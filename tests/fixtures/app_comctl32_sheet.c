@@ -84,6 +84,7 @@ __declspec(dllimport) void *__stdcall GetParent(void *hWnd);
 __declspec(dllimport) int __stdcall PeekMessageA(void *lpMsg, void *hWnd, unsigned int wMsgFilterMin,
                                                  unsigned int wMsgFilterMax, unsigned int wRemoveMsg);
 __declspec(dllimport) long __stdcall DispatchMessageA(const void *lpMsg);
+__declspec(dllimport) void *__stdcall CreatePropertySheetPageA(const PROPSHEETPAGEA *page);
 
 #define WM_INITDIALOG 0x0110U
 #define WM_NOTIFY 0x004EU
@@ -96,6 +97,11 @@ __declspec(dllimport) long __stdcall DispatchMessageA(const void *lpMsg);
 #define PSN_SETACTIVE ((unsigned int) -200)
 #define PSN_KILLACTIVE ((unsigned int) -201)
 #define PSN_APPLY ((unsigned int) -202)
+#define PSN_RESET ((unsigned int) -203)
+#define WM_KEYDOWN 0x0100U
+#define VK_LEFT 0x25U
+#define VK_RIGHT 0x27U
+#define PSBTN_CANCEL 5
 #define PSM_SETCURSEL (WM_USER + 101)
 #define PSM_CHANGED (WM_USER + 104)
 #define PSM_PRESSBUTTON (WM_USER + 113)
@@ -110,6 +116,8 @@ __declspec(dllimport) long __stdcall DispatchMessageA(const void *lpMsg);
 #define TBM_SETRANGE (WM_USER + 6)
 #define TBM_GETTHUMBRECT (WM_USER + 25)
 #define TBM_GETCHANNELRECT (WM_USER + 26)
+#define TBM_SETPAGESIZE (WM_USER + 21)
+#define TBM_GETPAGESIZE (WM_USER + 22)
 #define UDM_GETPOS (WM_USER + 104)
 #define UDM_SETPOS (WM_USER + 103)
 #define PM_REMOVE 1U
@@ -147,6 +155,8 @@ static const unsigned short second_template[] = {
 };
 
 static int told[PAGES][4];
+/* What a page answers PSN_KILLACTIVE: nonzero keeps it shown. */
+static long refuse;
 static void *page_windows[PAGES];
 
 static long __stdcall page_procedure(void *window, unsigned int message, unsigned int wparam,
@@ -168,8 +178,10 @@ static long __stdcall page_procedure(void *window, unsigned int message, unsigne
             told[which][1]++;
         } else if (header->code == PSN_APPLY) {
             told[which][2]++;
+        } else if (header->code == PSN_RESET) {
+            told[which][3]++;
         }
-        SetWindowLongA(window, 0, 0);
+        SetWindowLongA(window, 0, header->code == PSN_KILLACTIVE ? refuse : 0);
         return 1;
     }
     if (message == WM_TIMER) {
@@ -329,9 +341,11 @@ void mainCRTStartup(void)
         CALL(SendMessageA(bar, TBM_GETCHANNELRECT, 0, (long) &channel));
         CALL(SendMessageA(bar, TBM_SETPOS, 1, 0));
         CALL(SendMessageA(bar, TBM_GETTHUMBRECT, 0, (long) &thumb));
+        CALL(SendMessageA(bar, TBM_SETPAGESIZE, 0, 5));
         if (size_is(bar, 87, 24) && thumb.left == 8 && thumb.top == 2 && thumb.right == 19 &&
             thumb.bottom == 23 && channel.left == 8 && channel.top == 9 && channel.right == 79 &&
-            channel.bottom == 13 && SendMessageA(bar, TBM_GETPOS, 0, 0) == 0) {
+            channel.bottom == 13 && SendMessageA(bar, TBM_GETPOS, 0, 0) == 0 &&
+            SendMessageA(bar, TBM_GETPAGESIZE, 0, 0) == 5) {
             checks |= APP_SHEET_TRACKBAR;
         }
     }
@@ -355,6 +369,29 @@ void mainCRTStartup(void)
         }
     }
 
+    /*
+     * The tabs' arrows: Left, which the shown page refuses, keeps it; Left
+     * again goes to the first; Right to the second, the tab with the page.
+     */
+    {
+        int kept;
+        int left;
+
+        refuse = 1;
+        CALL(SendMessageA(tabs, WM_KEYDOWN, VK_LEFT, 0));
+        kept = SendMessageA(tabs, TCM_GETCURSEL, 0, 0) == 1 &&
+               (void *) SendMessageA(sheet, PSM_GETCURRENTPAGEHWND, 0, 0) == page_windows[1];
+        refuse = 0;
+        CALL(SendMessageA(tabs, WM_KEYDOWN, VK_LEFT, 0));
+        left = SendMessageA(tabs, TCM_GETCURSEL, 0, 0) == 0 &&
+               (void *) SendMessageA(sheet, PSM_GETCURRENTPAGEHWND, 0, 0) == page_windows[0];
+        CALL(SendMessageA(tabs, WM_KEYDOWN, VK_RIGHT, 0));
+        if (kept && left && SendMessageA(tabs, TCM_GETCURSEL, 0, 0) == 1 &&
+            (void *) SendMessageA(sheet, PSM_GETCURRENTPAGEHWND, 0, 0) == page_windows[1]) {
+            checks |= APP_SHEET_TABS;
+        }
+    }
+
     /* OK ends a modeless sheet: it names no page after (CX:934). */
     CALL(SendMessageA(sheet, PSM_PRESSBUTTON, PSBTN_OK, 0));
     pump();
@@ -362,6 +399,42 @@ void mainCRTStartup(void)
         checks |= APP_SHEET_ENDED;
     }
     CALL(DestroyWindow(sheet));
+
+    /*
+     * A sheet of pages made first, as handles: one is chosen by its handle;
+     * Cancel tells every page made PSN_RESET and ends it.
+     */
+    {
+        static void *handles[PAGES];
+        void *made;
+        int index;
+
+        page_windows[0] = 0;
+        page_windows[1] = 0;
+        for (index = 0; index < PAGES; index++) {
+            told[index][0] = 0;
+            told[index][3] = 0;
+            CALL(handles[index] = CreatePropertySheetPageA(&pages[index]));
+        }
+        header.dwFlags = PSH_MODELESS;
+        header.ppsp = (const PROPSHEETPAGEA *) handles;
+        CALL(made = (void *) PropertySheetA(&header));
+        if (made != 0) {
+            CALL(SendMessageA(made, PSM_SETCURSEL, 0, (long) handles[1]));
+            if (page_windows[1] != 0 &&
+                (void *) SendMessageA(made, PSM_GETCURRENTPAGEHWND, 0, 0) == page_windows[1]) {
+                checks |= APP_SHEET_BY_HANDLE;
+            }
+            CALL(SendMessageA(made, PSM_PRESSBUTTON, PSBTN_CANCEL, 0));
+            pump();
+            if (told[0][3] == 1 && told[1][3] == 1 &&
+                SendMessageA(made, PSM_GETCURRENTPAGEHWND, 0, 0) == 0) {
+                checks |= APP_SHEET_CANCEL;
+            }
+            CALL(DestroyWindow(made));
+        }
+        header.ppsp = pages;
+    }
 
     /* A modal sheet: its first page's timer presses OK, and PropertySheetA answers 1. */
     page_windows[0] = 0;

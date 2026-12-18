@@ -4650,6 +4650,9 @@ static void run_display_properties_suite(const SuiteContext *context)
         {"dprops_closed", APP_DPROPS_CLOSED},
         {"dprops_stack_balance", APP_DPROPS_STACK_BALANCE},
         {"dprops_strip", APP_DPROPS_STRIP},
+        {"dprops_preview", APP_DPROPS_PREVIEW},
+        {"dprops_tile", APP_DPROPS_TILE},
+        {"dprops_refused", APP_DPROPS_REFUSED},
     };
     /* clang-format on */
 
@@ -4672,6 +4675,9 @@ static void run_comctl32_sheet_suite(const SuiteContext *context)
         {"sheet_ended", APP_SHEET_ENDED},
         {"sheet_modal", APP_SHEET_MODAL},
         {"sheet_stack_balance", APP_SHEET_STACK_BALANCE},
+        {"sheet_tabs", APP_SHEET_TABS},
+        {"sheet_by_handle", APP_SHEET_BY_HANDLE},
+        {"sheet_cancel", APP_SHEET_CANCEL},
     };
     /* clang-format on */
 

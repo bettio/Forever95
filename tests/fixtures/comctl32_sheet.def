@@ -2,3 +2,4 @@ LIBRARY COMCTL32.DLL
 EXPORTS
 InitCommonControls@0
 PropertySheetA@4
+CreatePropertySheetPageA@4

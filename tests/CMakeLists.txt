@@ -22014,6 +22014,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: dprops_closed PASS"
                 "CHECK: dprops_stack_balance PASS"
                 "CHECK: dprops_strip PASS"
+                "CHECK: dprops_preview PASS"
+                "CHECK: dprops_tile PASS"
+                "CHECK: dprops_refused PASS"
                 "GUI: desktop served at 800x600"
                 "TEST_RESULT: PASS"
             REJECT
@@ -22048,6 +22051,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "CHECK: dprops_closed PASS"
                     "CHECK: dprops_stack_balance PASS"
                     "CHECK: dprops_strip PASS"
+                    "CHECK: dprops_preview PASS"
+                    "CHECK: dprops_tile PASS"
+                    "CHECK: dprops_refused PASS"
                     "GUI: desktop served at 800x600"
                     "TEST_RESULT: PASS"
                 REJECT
@@ -22147,7 +22153,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         # Our COMCTL32 (ADR-407): a sheet laid out as Windows 95's Display
         # Properties, its pages told as they come and go, Apply, the
         # trackbar's thumb and channel where Windows 95 put them, the up-down
-        # at its buddy's right edge, OK ending a modeless sheet and a modal one.
+        # at its buddy's right edge, the tabs' arrows and a page refusing to go,
+        # a page chosen by its handle, Cancel telling every page, OK ending a
+        # modeless sheet and a modal one.
         forever95_build_pe_fixture(
             NAME app_comctl32_sheet
             SOURCE app_comctl32_sheet.c
@@ -22171,6 +22179,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: sheet_ended PASS"
                 "CHECK: sheet_modal PASS"
                 "CHECK: sheet_stack_balance PASS"
+                "CHECK: sheet_tabs PASS"
+                "CHECK: sheet_by_handle PASS"
+                "CHECK: sheet_cancel PASS"
                 "CHECK: gui_released PASS"
                 "TEST_RESULT: PASS"
             REJECT

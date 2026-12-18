@@ -14,7 +14,9 @@
  * to 800 by 600 and applied, the box that warns answered OK, the box that
  * asks answered Yes, the size kept; then 640 by 480 again; OK closes it.
  * The Settings page's strip shows the hue circle, red at its left and cyan
- * at its middle. It reports what it found in its exit status (ADR-029).
+ * at its middle. Its preview shows the pattern picked; Apply keeps the
+ * tiling; 800 by 600 answered No goes back. It reports what it found in its
+ * exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -113,6 +115,8 @@ __declspec(dllimport) long __stdcall RegCloseKey(unsigned long hKey);
 #define WM_USER 0x0400U
 #define IDOK 1
 #define IDYES 6
+#define IDNO 7
+#define HKEY_CURRENT_USER 0x80000001UL
 #define LB_SETCURSEL 0x0186U
 #define LB_GETTEXT 0x0189U
 #define LB_GETCOUNT 0x018BU
@@ -286,8 +290,63 @@ static int resolution_kept(const char *expected)
     return read == 0 && app_text_equal((const char *) data, expected);
 }
 
+/* Control Panel\Desktop's TileWallpaper, as Apply keeps it. */
+static int tile_kept(const char *expected)
+{
+    unsigned long key;
+    unsigned long type = 0;
+    unsigned long size = 8;
+    unsigned char data[8];
+    long opened;
+    long read = 1;
+
+    CALL(opened = RegOpenKeyExA(HKEY_CURRENT_USER, "Control Panel\\Desktop", 0, KEY_READ, &key));
+    if (opened != 0) {
+        return 0;
+    }
+    CALL(read = RegQueryValueExA(key, "TileWallpaper", 0, &type, data, &size));
+    CALL(RegCloseKey(key));
+
+    return read == 0 && app_text_equal((const char *) data, expected);
+}
+
+/* The preview's screen, 18,19 into it: the pattern's first row, its first bit set, its second not. */
+static int preview_shows(void *preview)
+{
+    unsigned long waited;
+    RECT rect;
+
+    CALL(GetWindowRect(preview, &rect));
+    for (waited = 0; waited < WAIT_MS; waited += POLL_MS) {
+        void *dc;
+        unsigned long first;
+        unsigned long second;
+
+        CALL(dc = GetDC(0));
+        CALL(first = GetPixel(dc, rect.left + 18, rect.top + 19));
+        CALL(second = GetPixel(dc, rect.left + 19, rect.top + 19));
+        CALL(ReleaseDC(0, dc));
+        if (first == BLACK && second != BLACK) {
+            return 1;
+        }
+        CALL(Sleep(POLL_MS));
+    }
+
+    return 0;
+}
+
+static int change_size_answered(int position, int width, int height, const char *label,
+                                unsigned int answer);
+
 /* The Desktop area moved to @p position, applied, the warning answered OK and the question Yes. */
 static int change_size(int position, int width, int height, const char *label)
+{
+    return change_size_answered(position, width, height, label, IDYES);
+}
+
+/* The same, the question answered @p answer. */
+static int change_size_answered(int position, int width, int height, const char *label,
+                                unsigned int answer)
 {
     void *settings = page();
     void *bar = GetDlgItem(settings, 1202);
@@ -311,7 +370,7 @@ static int change_size(int position, int width, int height, const char *label)
         return 0;
     }
     CALL(shown = GetSystemMetrics(SM_CXSCREEN) == width && GetSystemMetrics(SM_CYSCREEN) == height);
-    CALL(PostMessageA(question, WM_COMMAND, IDYES, 0));
+    CALL(PostMessageA(question, WM_COMMAND, answer, 0));
 
     return shown && gone(question);
 }
@@ -364,9 +423,12 @@ void mainCRTStartup(void)
                 checks |= APP_DPROPS_BACKGROUND;
             }
 
-            /* Checks picked and applied: kept in WIN.INI, on the desktop at once. */
+            /* Checks picked: in the preview; applied: kept in WIN.INI, on the desktop at once. */
             CALL(SendMessageA(patterns, LB_SETCURSEL, 1, 0));
             CALL(SendMessageA(background, WM_COMMAND, (LBN_SELCHANGE << 16) | 1100, (long) patterns));
+            if (preview_shows(GetDlgItem(background, 1108))) {
+                checks |= APP_DPROPS_PREVIEW;
+            }
             if (IsWindowEnabled(GetDlgItem(sheet, ID_APPLY))) {
                 void *dc;
                 unsigned long corner;
@@ -380,6 +442,9 @@ void mainCRTStartup(void)
                     CALL(ReleaseDC(0, dc));
                     if (corner == BLACK && beside != BLACK) {
                         checks |= APP_DPROPS_PATTERN;
+                    }
+                    if (tile_kept("1")) {
+                        checks |= APP_DPROPS_TILE;
                     }
                 }
             }
@@ -405,6 +470,22 @@ void mainCRTStartup(void)
         }
         if (change_size(0, 640, 480, "640 by 480 pixels") && resolution_kept("640,480")) {
             checks |= APP_DPROPS_BACK;
+        }
+        /* 800 by 600 tried and answered No: 640 by 480 again, on the page too, and as kept. */
+        if (change_size_answered(1, 800, 600, "800 by 600 pixels", IDNO)) {
+            unsigned long waited;
+            int back = 0;
+
+            for (waited = 0; waited < WAIT_MS && !back; waited += POLL_MS) {
+                CALL(back = GetSystemMetrics(SM_CXSCREEN) == 640);
+                if (!back) {
+                    CALL(Sleep(POLL_MS));
+                }
+            }
+            if (back && GetSystemMetrics(SM_CYSCREEN) == 480 && resolution_kept("640,480") &&
+                text_is(GetDlgItem(page(), 1206), "640 by 480 pixels")) {
+                checks |= APP_DPROPS_REFUSED;
+            }
         }
         CALL(PostMessageA(sheet, PSM_PRESSBUTTON, PSBTN_OK, 0));
     }

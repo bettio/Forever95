@@ -2742,6 +2742,9 @@
 #define APP_SHEET_ENDED 0x0040
 #define APP_SHEET_MODAL 0x0080
 #define APP_SHEET_STACK_BALANCE 0x0100
+#define APP_SHEET_TABS 0x0200
+#define APP_SHEET_BY_HANDLE 0x0400
+#define APP_SHEET_CANCEL 0x0800
 
 /* gui.display_properties, one bit per check of Display Properties driven by hand (ADR-408). */
 #define APP_DPROPS_OPENED 0x0001
@@ -2754,6 +2757,9 @@
 #define APP_DPROPS_CLOSED 0x0080
 #define APP_DPROPS_STACK_BALANCE 0x0100
 #define APP_DPROPS_STRIP 0x0200
+#define APP_DPROPS_PREVIEW 0x0400
+#define APP_DPROPS_TILE 0x0800
+#define APP_DPROPS_REFUSED 0x1000
 
 /* gui.control_panel, one bit per check of the shell's ways into Display Properties (ADR-409). */
 #define APP_CPANEL_STARTED 0x0001
