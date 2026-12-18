@@ -36,9 +36,11 @@
  *   its picture's number; Cancel answers NULL and writes nothing (85R:42-44).
  *
  * The shell's namespace is shown as hand.shell shows it: My Computer with the
- * drives there are, and the Recycle Bin; no Network Neighborhood, Control
- * Panel, Printers, Dial-Up Networking or CD-ROM drive, and not the desktop
- * folder's own folders (PROVISIONAL).
+ * drives there are, a CD-ROM drive among them, each named by its label as
+ * 100BRWS showed them ("W95tflop (D:)", " (E:)" for a drive with no disc in),
+ * and the Recycle Bin; no Network Neighborhood, Control Panel, Printers or
+ * Dial-Up Networking, and not the desktop folder's own folders
+ * (PROVISIONAL). The labels are read before the box, as the folders are.
  *
  * Folders are read from their drives in the box's prepare, before any
  * gateway, as LB_DIR reads one; the message that follows puts them in the
@@ -63,6 +65,7 @@
 #include "thread.h"
 #include "user32_internal.h"
 #include "user_access.h"
+#include "volume.h"
 
 #define BIF_RETURNONLYFSDIRS 0x0001U
 #define BIF_STATUSTEXT 0x0004U
@@ -117,6 +120,7 @@
 #define IMAGE_FOLDER 3
 #define IMAGE_FOLDER_OPEN 4
 #define IMAGE_DRIVE 8
+#define IMAGE_CD 11
 #define IMAGE_NETWORK 17
 #define IMAGE_BIN 31
 #define IMAGE_DESKTOP 34
@@ -213,6 +217,8 @@ typedef struct
     uint32_t tree;
     /* The node OK took, its index + 1; 0 for none. */
     uint32_t chosen;
+    /* Each drive's label, A: first, as it was read before the box; "" for none. */
+    char labels[26][33];
     PhysAllocator *allocator;
     PhysRange range;
 } Browse;
@@ -247,15 +253,14 @@ static const char *display_name(const Browse *browse, const BrowseNode *node, ch
         idlist_shown_name(node_name(browse, node), out, size);
         return out;
     case BrowseDrive:
-    default:
-        /* No label is read: " (C:)" with its leading space (PROVISIONAL past C:). */
-        out[0] = ' ';
-        out[1] = '(';
-        out[2] = node->drive;
-        out[3] = ':';
-        out[4] = ')';
-        out[5] = '\0';
+    default: {
+        char upper = (node->drive >= 'a' && node->drive <= 'z') ? (char) (node->drive - 'a' + 'A')
+                                                                : node->drive;
+
+        shell32_drive_shown(upper >= 'A' && upper <= 'Z' ? browse->labels[upper - 'A'] : "",
+                            node->drive, out, (uint32_t) size);
         return out;
+    }
     }
 }
 
@@ -297,9 +302,9 @@ static int32_t bin_image(void)
     return image;
 }
 
-static int32_t image_of(browse_kind_t kind)
+static int32_t image_of(const BrowseNode *node)
 {
-    switch (kind) {
+    switch (node->kind) {
     case BrowseDesktop:
         return IMAGE_DESKTOP;
     case BrowseComputer:
@@ -311,6 +316,8 @@ static int32_t image_of(browse_kind_t kind)
     case BrowseFolder:
         return IMAGE_FOLDER;
     case BrowseDrive:
+        /* 100BRWS:20: a CD-ROM drive's own picture. */
+        return volume_is_cd_rom((uint8_t) node->drive) ? IMAGE_CD : IMAGE_DRIVE;
     default:
         return IMAGE_DRIVE;
     }
@@ -473,8 +480,8 @@ static bool show_node(const GuiCall *call, Browse *browse, BrowseNode *node, uin
     GuiTreeNew item = {
         .text = text,
         .text_length = (uint32_t) strlen(text),
-        .image = image_of(node->kind),
-        .selected_image = node->kind == BrowseFolder ? IMAGE_FOLDER_OPEN : image_of(node->kind),
+        .image = image_of(node),
+        .selected_image = node->kind == BrowseFolder ? IMAGE_FOLDER_OPEN : image_of(node),
         .children = node->has_folders || node->kind == BrowseNetwork ? 1 : 0,
         .param = (uint32_t) (node - browse->nodes) + 1U,
     };
@@ -502,6 +509,20 @@ static BrowseNode *add_node(const GuiCall *call, Browse *browse, uint32_t under,
     }
 
     return node;
+}
+
+/* Each drive's label, read before the gateway: a server's answer waits for it. */
+static void read_labels(Browse *browse)
+{
+    DWORD drives = k32_GetLogicalDrives();
+
+    for (uint32_t slot = 0; slot < 26U; slot++) {
+        browse->labels[slot][0] = '\0';
+        if ((drives & (1U << slot)) != 0) {
+            (void) kernel32_served_label((char) ('A' + slot), browse->labels[slot],
+                                         sizeof(browse->labels[slot]));
+        }
+    }
 }
 
 /* The drives there are, under My Computer: C:, and every letter a server offers. */
@@ -1267,7 +1288,7 @@ static DWORD answer_chosen(Browse *browse)
     DWORD given = size != 0 ? shell32_give_list(list, size) : 0U;
     char name[FILE_PATH_MAX];
     const char *shown = display_name(browse, node, name, sizeof(name));
-    int32_t image = image_of(node->kind);
+    int32_t image = image_of(node);
 
     if (given == 0) {
         return 0;
@@ -1334,6 +1355,7 @@ DWORD WINAPI sh32_SHBrowseForFolderA(const void *lpbi)
         title[0] = '\0';
     }
     root_of(browse);
+    read_labels(browse);
 
     gui_gateway_enter(&call, GuiOpMessageBox);
 

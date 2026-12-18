@@ -347,6 +347,11 @@ through the host's sound server, add
 
 with `pipewire` or `alsa` in place of `pa` where PulseAudio is not there.
 
+`hand.shell` has a CD-ROM drive as D:, the secondary channel's master, where `-cdrom` puts the
+image's own ISO: My Computer shows D: by that disc's label and opens it as any drive. In QEMU's
+monitor, `change ide1-cd0 <another>.iso` puts another disc in and `eject ide1-cd0` takes it out;
+the next look at D: finds the change.
+
 A disk with no ISO, as `hand.f95.img`, boots by itself; without `-no-reboot`, a restart starts
 its DOS again:
 

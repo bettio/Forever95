@@ -63,6 +63,8 @@ typedef enum gfx_icon_id_t
     GfxIconNetwork,
     /* The Recycle Bin with something in it. */
     GfxIconBinFull,
+    /* A CD-ROM drive (SHGetFileInfoA, the folder box). */
+    GfxIconCdrom,
     GfxIconCount
 } gfx_icon_id_t;
 

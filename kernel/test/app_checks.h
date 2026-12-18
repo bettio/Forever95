@@ -2818,6 +2818,11 @@
 #define APP_FS_CD_CHANGE_BACK 0x0004
 #define APP_FS_CD_CHANGE_STACK_BALANCE 0x0008
 
+/* gui.cd_drive, one bit per check of the CD-ROM drive in the shell (ADR-467). */
+#define APP_GUI_CD_DRIVE_INFO 0x0001
+#define APP_GUI_CD_DRIVE_TREE 0x0002
+#define APP_GUI_CD_DRIVE_ROW 0x0004
+
 /* fs.remount, one bit per check the remount program makes (ADR-183). */
 #define APP_FS_REMOUNT_BEFORE 0x0001
 #define APP_FS_REMOUNT_UNMOUNTED 0x0002

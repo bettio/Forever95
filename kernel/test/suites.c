@@ -390,6 +390,7 @@
 #define FS_CD_SUITE "fs.cd"
 #define FS_CD_EMPTY_SUITE "fs.cd_empty"
 #define FS_CD_CHANGE_SUITE "fs.cd_change"
+#define GUI_CD_DRIVE_SUITE "gui.cd_drive"
 #define FS_REMOUNT_SUITE "fs.remount"
 #define FS_PROFILE_SUITE "fs.profile"
 #define K32_PROFILE_BLANK_SUITE "k32.profile_blank"
@@ -5311,6 +5312,21 @@ static void run_fs_cd_change_suite(const SuiteContext *context)
     run_drive_checks(context, change_checks, sizeof(change_checks) / sizeof(change_checks[0]), 4, 2,
                      false, false);
 }
+
+#ifdef CONFIG_GUI
+/* The CD-ROM drive in the shell (ADR-467), over c_drive_cd with a disc in, SHELL.EXE beside it. */
+static void run_gui_cd_drive_suite(const SuiteContext *context)
+{
+    static const AppCheck shell_checks[] = {
+        {"gui_cd_drive_info", APP_GUI_CD_DRIVE_INFO},
+        {"gui_cd_drive_tree", APP_GUI_CD_DRIVE_TREE},
+        {"gui_cd_drive_row", APP_GUI_CD_DRIVE_ROW},
+    };
+
+    run_drive_checks(context, shell_checks, sizeof(shell_checks) / sizeof(shell_checks[0]), 4, 2,
+                     false, false);
+}
+#endif
 
 /*
  * C: unmounted and mounted again by the program, named init to be let
@@ -13970,6 +13986,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_fs_cd_empty_suite(context);
     } else if (strcmp(name, FS_CD_CHANGE_SUITE) == 0) {
         run_fs_cd_change_suite(context);
+#ifdef CONFIG_GUI
+    } else if (strcmp(name, GUI_CD_DRIVE_SUITE) == 0) {
+        run_gui_cd_drive_suite(context);
+#endif
     } else if (strcmp(name, FS_REMOUNT_SUITE) == 0) {
         run_fs_remount_suite(context);
     } else if (strcmp(name, K32_PROFILE_BLANK_SUITE) == 0) {

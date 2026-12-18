@@ -626,8 +626,9 @@ static const GfxIconImage *picture_of(int32_t image)
     case IMAGE_FOLDER_OPEN:
         return gfx_icon_system(GfxIconFolderOpen, TREE_IMAGE);
     case IMAGE_DRIVE:
-    case IMAGE_CD:
         return gfx_icon_system(GfxIconDrive, TREE_IMAGE);
+    case IMAGE_CD:
+        return gfx_icon_system(GfxIconCdrom, TREE_IMAGE);
     case IMAGE_NETWORK:
         return gfx_icon_system(GfxIconNetwork, TREE_IMAGE);
     case IMAGE_BIN:

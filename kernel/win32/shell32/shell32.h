@@ -77,6 +77,17 @@ uint32_t shell32_extract_icon(const struct GuiCall *call, const ExtractRead *rea
  */
 bool shell32_file_op_boot(PhysAllocator *allocator);
 
+/**
+ * @brief A drive's name as the shell shows it: its label as a name is shown, then its letter in
+ * brackets; " (C:)", with its leading space, for a drive with no label or none to read.
+ *
+ * @param label The drive's label, "" for none.
+ * @param letter The drive's letter.
+ * @param out Where the name goes.
+ * @param size The room at @p out.
+ */
+void shell32_drive_shown(const char *label, char letter, char *out, uint32_t size);
+
 DWORD WINAPI sh32_SHFileOperationA(void *lpFileOp);
 
 /**

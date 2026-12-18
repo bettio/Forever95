@@ -496,11 +496,14 @@ if(FOREVER95_GUI)
         SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive_ide.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
         COMPONENTS "${ata}" "${ramdisk}" "${fat}" "${display}")
+    # hand.shell's has the CD-ROM drive too, as D: (ADR-467), its own disc in it.
     forever95_build_system(
         NAME hand_ide_sound
         SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive_ide_sound.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
-        COMPONENTS "${ata}" "${ramdisk}" "${fat}" "${sb16}" "${audio}" "${display}")
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/cd.system"
+        COMPONENTS "${ata}" "${ramdisk}" "${fat}" "${sb16}" "${audio}" "${display}" "${atapi}"
+                   "${cdfs}")
 endif()
 # Drives C: and D: (ADR-195): a second FAT server, the same image told the
 # letter D by its one-byte .fat_config section, serves the primary channel's

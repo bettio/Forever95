@@ -1,0 +1,4 @@
+LIBRARY SHELL32.dll
+EXPORTS
+SHGetFileInfoA@20
+SHBrowseForFolderA@4

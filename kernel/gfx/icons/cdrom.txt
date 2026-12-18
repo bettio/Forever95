@@ -1,0 +1,57 @@
+a #000000
+b #168A16
+c #4A4A44
+d #66665F
+e #3CCC3C
+f #7C7C75
+g #86867F
+h #8A8A84
+i #999994
+j #A6A6A2
+k #86F286
+l #B4B4B0
+m #BCBCB9
+n #C2C2BE
+o #C5C5C1
+p #F0E08C
+q #CECECA
+r #A8E4EE
+s #D5D5D2
+t #DADAD6
+u #DDDDDB
+v #E6E6E3
+w #EEEEEC
+x #FFFFFF
+
+................................
+...................cccccc.......
+.................ccxxxxxxcc.....
+................cxxxxxxxxxxc....
+...............cxxxxxxxxwwwja...
+..............cxxxxxxxxwwwwwja..
+..............cxxxxxxxwwwwwwja..
+.............cxxxxxxxttwwwwwwja.
+.............cxxxxxxttttwwwwwja.
+.............cxrrrrttddttppppja.
+.............cxrrrrttddttppppja.
+........ccccccxxxwwwttttwwwwwjaa
+.......cnnnnncxxwwwwwttwwwwwwjaa
+......cnnnnnnncxwwwwwwwwwwwwjafa
+.....cqqqqqqqqcxwwwwwwwwwwwwjafa
+....cqqqqqqqqqqcjwwwwwwwwwwjaffa
+...cttttttttttttajjwwwwwwjjahffa
+..cttttttttttttttaajjjjjjaahhffa
+.ctttttttttttttttttaaaaaaiihhffa
+cxxxxxxxxxxxxxxxxxxxxxxxiiihhffa
+cwwwwwwwwwwwwwwwwwwwwwwwiiihhffa
+cwvvvvvvvgggggggggggggvviiihhffa
+cwuuuuuuuguuuuuuuuuuuguuiiihhfda
+cwsskesssgsssssssssssgssiiihhda.
+cwqqebqqqgggggggggggggqqiiihda..
+cwooooooooooooooooooooooiiida...
+cwmmmmmmmmmmmmmmmmxxjmmmiida....
+cwllllllllllllllllggglllida.....
+cgggggggggggggggggggggggda......
+aaaaaaaaaaaaaaaaaaaaaaaaa.......
+................................
+................................

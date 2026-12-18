@@ -28,6 +28,20 @@
 DWORD kernel32_served_attributes(const char *full, uint32_t *attributes_out);
 
 /**
+ * @brief A drive's label as its server keeps it, for the shell's names of drives.
+ *
+ * The thread's last error is left alone.
+ *
+ * @param letter The drive's letter.
+ * @param out Where the label goes, without the spaces at its end; "" when it has none or the
+ * server gives none.
+ * @param size The room at @p out.
+ * @return ERROR_SUCCESS, the server's error (ERROR_NOT_READY with no disc in), or
+ * ERROR_INVALID_DATA for a letter no server serves, as GetVolumeInformationA answers there
+ */
+DWORD kernel32_served_label(char letter, char *out, uint32_t size);
+
+/**
  * @brief One request naming entries of a served drive (an FS_OP_), its change told to the watches
  *
  * @return The server's error, or ERROR_NOT_READY

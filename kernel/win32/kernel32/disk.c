@@ -695,6 +695,38 @@ static bool put_volume_name(char *buffer, DWORD size, const char *name)
     return true;
 }
 
+DWORD kernel32_served_label(char letter, char *out, uint32_t size)
+{
+    volume_result_t result;
+    FsSlot *slot = volume_begin((uint8_t) letter, &result);
+    DWORD error = ERROR_NOT_READY;
+
+    out[0] = '\0';
+    if (slot == NULL) {
+        return result == VolumeNone ? ERROR_INVALID_DATA : ERROR_NOT_READY;
+    }
+    slot->op = FS_OP_VOLUME;
+    if (volume_ask(slot) == VolumeAnswered) {
+        error = slot->error;
+    }
+    if (error == ERROR_SUCCESS) {
+        /* A FAT label is eleven characters at most, a disc's 32. */
+        uint32_t length = 0;
+
+        while (length < 32U && length + 1U < size && slot->data[length] != '\0') {
+            out[length] = (char) slot->data[length];
+            length++;
+        }
+        while (length > 0 && out[length - 1U] == ' ') {
+            length--;
+        }
+        out[length] = '\0';
+    }
+    volume_end(slot);
+
+    return error;
+}
+
 /*
  * Q56DIR vol and volm: a root as GetDriveTypeA takes it, else 161 with
  * nothing written (c_dir, c_noslash); 13 for a letter nobody serves (z). The

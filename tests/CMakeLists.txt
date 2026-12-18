@@ -12363,31 +12363,34 @@ if(FOREVER95_GUI)
     # the Recycle Bin, its folder, desktop.ini and INFO's records. Held to the
     # special folders' phase. The disk and the registry start as the reference
     # machine's did: one shortcut in Recent and its value, and a bitmap's open
-    # command. Left out: the calls the probe found; the empty CD-ROM drive E:
-    # and the Start menu's Notepad.lnk the reference machine had; the shortcuts'
-    # bytes, which hold the files' times; SHGFI_SYSICONINDEX's image lists and
-    # its lines, which COMCTL32 makes on Windows 95 and this kernel's SHELL32
-    # does not; where INFO lies in RECYCLED's listing, which Windows 95 wrote
-    # after the probe's three calls had moved their files, and this kernel as
-    # each call ends. Replaced: the size of this disk's stand-in for Notepad,
-    # which the shortcut to it records; the attributes Windows 95 wrote in the
-    # shortcut to a missing document, values without a meaning; the types
-    # SHGFI_EXETYPE reads in the stand-ins for Notepad, Windows Help and the
-    # console program, which are text, and in its COMMAND.COM, which it lacks;
-    # the last error the first icon or name of a few targets left at 0. Masked:
-    # the pictures' depth and CRCs, the screen's depth and ours in the committed
-    # build; the system image list's index of a file's icon, which Windows 95
-    # gives in the order it met them; when the files went into the bin, and how
-    # long before the probe read INFO, a second at most.
+    # command, on the reference machine's drives, its empty CD-ROM drive E:
+    # among them (ADR-468). Left out: the calls the probe found; the Start
+    # menu's Notepad.lnk the reference machine had; the shortcuts' bytes, which
+    # hold the files' times; SHGFI_SYSICONINDEX's image lists and its lines,
+    # which COMCTL32 makes on Windows 95 and this kernel's SHELL32 does not;
+    # where INFO lies in RECYCLED's listing, which Windows 95 wrote after the
+    # probe's three calls had moved their files, and this kernel as each call
+    # ends. Replaced: the size of this disk's stand-in for Notepad, which the
+    # shortcut to it records; the attributes Windows 95 wrote in the shortcut to
+    # a missing document, values without a meaning; the types SHGFI_EXETYPE
+    # reads in the stand-ins for Notepad, Windows Help and the console program,
+    # which are text, and in its COMMAND.COM, which it lacks; the last error the
+    # first icon or name of a few targets left at 0. Masked: the pictures' depth
+    # and CRCs, the screen's depth and ours in the committed build; the system
+    # image list's index of a file's icon, which Windows 95 gives in the order
+    # it met them; when the files went into the bin, and how long before the
+    # probe read INFO, a second at most.
     forever95_add_w95t_test(Q85SHL2
         "53df9b4f342c4f3fec07b879248c248e2a82e4e4700cd2ba6c0fd56d13e93307"
         DISK w95t_recent
+        SLAVE_DRIVE flop
+        CD empty
         REGISTRY "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_recent_paint.txt"
         SKIP "\\|env2?\\|" "\\|time\\|p=" "\\|ord\\|" "\\|bind\\|" "\\|setup\\|"
              "\\|(lkb|boxes)\\|"
              "\\|bls\\|n=INFO\\|"
              "\\|il\\|" "\\|fi\\|f=[a-z]+\\|c=x[lso]\\|"
-             "\\|(fi|fic|fin|fty)\\|f=(cd|lnk)\\|"
+             "\\|(fi|fic|fin|fty)\\|f=lnk\\|"
         REPLACE "Q85SHL2|lnk2|fs=34304|" "Q85SHL2|lnk2|fs=103|"
                 "|n=Nosuch.lnk|sz=330|hs=0x0000004C|cl=0x88BA47D7|fl=0x0000001B|fa=0xBFF74AAC"
                 "|n=Nosuch.lnk|sz=330|hs=0x0000004C|cl=0x88BA47D7|fl=0x0000001B|fa=0x00000000"
@@ -27573,6 +27576,45 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "CHECK: volume_after_run PASS"
                 "CHECK: files_closed PASS"
                 "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+    endif()
+
+    # The CD-ROM drive in the shell (ADR-467), a disc labelled F95FILES in D::
+    # SHGetFileInfoA's name, type, attributes and pictures for it, the folder
+    # box's tree, and My Computer's row, its type and its room.
+    if(FOREVER95_GUI AND fs_cd_disc)
+        forever95_build_pe_fixture(
+            NAME app_gui_cd_drive
+            SOURCE app_gui_cd_drive.c
+            DEF kernel32_gui_cd_drive.def
+            LIBRARIES user32_gui_cd_drive.def shell32_gui_cd_drive.def
+            PROFILE minimal
+            GUI
+            OUT_VARIABLE gui_cd_drive_fixture)
+        get_property(cd_drive_test_disk GLOBAL PROPERTY FOREVER95_DISK_folders)
+        forever95_add_qemu_test(
+            NAME gui.cd_drive
+            APP "${gui_cd_drive_fixture}"
+            SYSTEM c_drive_cd
+            LIBRARIES "${FOREVER95_SHELL_PROGRAM}" "${cd_drive_test_disk}"
+            CD "${fs_cd_disc}"
+            TIMEOUT 90
+            LABELS "gui;component"
+            EXPECT
+                "TEST_BEGIN: gui.cd_drive"
+                "COMPONENT_OUT: cdfs: D: holds F95FILES"
+                "CHECK: volume_offered PASS"
+                "CHECK: gui_cd_drive_info PASS"
+                "CHECK: gui_cd_drive_tree PASS"
+                "CHECK: gui_cd_drive_row PASS"
+                "CHECK: volume_after_run PASS"
+                "CHECK: files_closed PASS"
+                "CHECK: volumes_released PASS"
+                "CHECK: gui_released PASS"
                 "TEST_RESULT: PASS"
             REJECT
                 "APP: fault"

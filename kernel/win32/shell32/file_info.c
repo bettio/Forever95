@@ -21,6 +21,7 @@
 #include "registry.h"
 #include "user32_internal.h"
 #include "user_access.h"
+#include "volume.h"
 
 /* SHGetFileInfoA's flags. */
 #define SHGFI_SMALLICON 0x00000001U
@@ -44,12 +45,16 @@
 #define CLASSES "SOFTWARE\\Classes\\"
 #define SHELL32_FILE "C:\\WINDOWS\\SYSTEM\\SHELL32.DLL"
 
-/* SHELL32's own icons by index: a document, a program, a folder, an open one, a disk drive. */
+/*
+ * SHELL32's own icons by index: a document, a program, a folder, an open one, a disk drive, a
+ * CD-ROM drive.
+ */
 #define SHELL_INDEX_DOCUMENT 0
 #define SHELL_INDEX_PROGRAM 2
 #define SHELL_INDEX_FOLDER 3
 #define SHELL_INDEX_FOLDER_OPEN 4
 #define SHELL_INDEX_DRIVE 8
+#define SHELL_INDEX_CDROM 11
 
 /* The SFGAO_ attributes Q85SHL2 read for each kind, asked and with an icon only (85:245-325). */
 #define ATTRIBUTES_DRIVE 0xF0000144U
@@ -162,6 +167,39 @@ static void pretty(char *name)
     }
 }
 
+/*
+ * A drive's name: its label shown as the shell shows a name, a space, then
+ * its letter in brackets (Q100SHL d: "W95tflop (D:)"); with no label the
+ * name starts with that space (85:246, " (C:)"), and so does a drive's with
+ * no disc in (85:273, " (E:)").
+ */
+void shell32_drive_shown(const char *label, char letter, char *out, uint32_t size)
+{
+    char shown[33];
+    size_t length = 0;
+    char upper = (letter >= 'a' && letter <= 'z') ? (char) (letter - 'a' + 'A') : letter;
+
+    while (length + 1 < sizeof(shown) && label[length] != '\0') {
+        shown[length] = label[length];
+        length++;
+    }
+    shown[length] = '\0';
+    pretty(shown);
+    if (size < length + 6U) {
+        if (size != 0) {
+            out[0] = '\0';
+        }
+        return;
+    }
+    memcpy(out, shown, length);
+    out[length] = ' ';
+    out[length + 1] = '(';
+    out[length + 2] = upper;
+    out[length + 3] = ':';
+    out[length + 4] = ')';
+    out[length + 5] = '\0';
+}
+
 /* A registered class's extension is hidden, unless the class says to show it (.dll's). */
 static bool extension_hidden(const InfoTarget *target)
 {
@@ -185,13 +223,15 @@ static void display_name(const InfoTarget *target, char *out)
         return;
     }
     if (target->kind == InfoDrive) {
-        /* No label is read here: " (C:)" with its leading space (PROVISIONAL past C:). */
-        out[0] = ' ';
-        out[1] = '(';
-        out[2] = target->full[0];
-        out[3] = ':';
-        out[4] = ')';
-        out[5] = '\0';
+        char label[33];
+        DWORD error = kernel32_served_label(target->full[0], label, sizeof(label));
+
+        /* Q85SHL2 cd: a drive with no disc leaves the error its label's lookup met (21). */
+        if (error != ERROR_SUCCESS) {
+            thread_set_last_error(error);
+        }
+        shell32_drive_shown(label, target->full[0], out,
+                            sizeof(((SHFILEINFOA *) 0)->szDisplayName));
         return;
     }
 
@@ -245,6 +285,11 @@ static void type_name(const InfoTarget *target, char *out, size_t size)
 /* SHELL32's index for a drive's, a folder's or a document's own picture, and its picture here. */
 static int32_t shell_index(const InfoTarget *target, uint32_t flags, uint32_t *picture_out)
 {
+    /* Q85SHL2 cd: a CD-ROM drive's own picture, SHELL32's 11th. */
+    if (target->kind == InfoDrive && volume_is_cd_rom((uint8_t) target->full[0])) {
+        *picture_out = GfxIconCdrom;
+        return SHELL_INDEX_CDROM;
+    }
     if (target->kind == InfoDrive) {
         *picture_out = GfxIconDrive;
         return SHELL_INDEX_DRIVE;

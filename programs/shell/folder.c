@@ -435,7 +435,10 @@ static FolderItem *item_of(const char *full, const WIN32_FIND_DATAA *found)
     return item;
 }
 
-/* The drives, as My Computer lists them: " (C:)" and its kin (SW:43). */
+/*
+ * The drives, as My Computer lists them: " (C:)" and its kin (SW:43), a
+ * CD-ROM drive a "CD-ROM Disc" (PROVISIONAL: run 11's machine showed none).
+ */
 static void fill_drives(Folder *folder)
 {
     DWORD drives = GetLogicalDrives();
@@ -461,7 +464,8 @@ static void fill_drives(Folder *folder)
         item->written.dwLowDateTime = 0;
         item->written.dwHighDateTime = 0;
         item->icon = shell_icon_of(root);
-        lstrcpynA(item->type, "Local Disk", sizeof(item->type));
+        lstrcpynA(item->type, GetDriveTypeA(root) == DRIVE_CDROM ? "CD-ROM Disc" : "Local Disk",
+                  sizeof(item->type));
         item->registered = TRUE;
         item->total_low = 0;
         item->total_high = 0;
