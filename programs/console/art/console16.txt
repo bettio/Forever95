@@ -1,16 +1,30 @@
+a #000000
+b #4A4A44
+c #B4B4B0
+d #BBBBB8
+e #C0C0C0
+f #C2C2BF
+g #CACAC6
+h #D1D1CE
+i #D8D8D6
+j #E0E0DD
+k #E7E7E4
+l #EEEEEC
+m #FFFFFF
+
 ................
-.kkkkkkkkkkkkkk.
-.kBBBBBBBBBBBBk.
-.kBBBBBBBBBBBBk.
-.kkkkkkkkkkkkkk.
-.kkkkkkkkkkkkkk.
-.kkgggggggggkkk.
-.kkkkkkkkkkkkkk.
-.kkkkkkkkkkkkkk.
-.kkwkkkkkkkkkkk.
-.kkkwkkkkkkkkkk.
-.kkwkkwwwkkkkkk.
-.kkkkkkkkkkkkkk.
-.kkkkkkkkkkkkkk.
-.kkkkkkkkkkkkkk.
+................
+.bbbbbbbbbbbbba.
+.bmmmmmmmmmmmma.
+.blaaaaaaaaaala.
+.blaaaaaaaaaaka.
+.blaeaaaaaaaaja.
+.blaaeaaaaaaaia.
+.blaeaaeeaaaaha.
+.blaaaaaaaaaaga.
+.blaaaaaaaaaafa.
+.blaaaaaaaaaada.
+.blccccccccccca.
+.aaaaaaaaaaaaaa.
+................
 ................
