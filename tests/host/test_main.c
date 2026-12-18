@@ -24,6 +24,7 @@ static const Suite suites[] = {
     {"libk", test_libk},
     {"boot_info", test_boot_info},
     {"f95_boot", test_f95_boot},
+    {"cab_read", test_cab_read},
     {"boot_objects", test_boot_objects},
     {"phys", test_phys},
     {"frames", test_frames},
