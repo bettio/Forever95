@@ -187,6 +187,7 @@ function(forever95_build_setup_machine)
                 "${FOREVER95_FREEDOS_DIR}/COMMAND.COM" "${FOREVER95_FREEDOS_DIR}/UDVD2.SYS"
                 "${FOREVER95_FREEDOS_DIR}/SHSUCDX.COM" "${FOREVER95_FREEDOS_DIR}/HIMEMX.EXE"
                 "${CMAKE_SOURCE_DIR}/tools/dos_disk.py"
+                "${CMAKE_SOURCE_DIR}/tools/media_files.py"
         COMMENT "Making Setup's FreeDOS machine ${MACHINE_NAME}"
         VERBATIM)
     set(kind "")
@@ -277,6 +278,7 @@ function(forever95_build_win95_machine)
                 ${put_arguments} --out "${disk}"
         DEPENDS "${windows}/MANIFEST" "${FOREVER95_MSDOS_DIR}/MANIFEST" ${cd}
                 "${CMAKE_SOURCE_DIR}/tools/dos_disk.py"
+                "${CMAKE_SOURCE_DIR}/tools/media_files.py"
         COMMENT "Making Setup's Windows 95 machine ${MACHINE_NAME}"
         VERBATIM)
     set(kind "")

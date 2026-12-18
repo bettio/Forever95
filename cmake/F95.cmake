@@ -182,6 +182,7 @@ function(forever95_build_f95_disk)
                 "${CMAKE_SOURCE_DIR}/tools/dos_disk.py" --kind ${F95_KIND} ${kind_arguments}
                 --base "${base}" --out "${disk}" ${file_arguments}
         DEPENDS "${base}" ${files} ${kind_inputs} "${CMAKE_SOURCE_DIR}/tools/dos_disk.py"
+                "${CMAKE_SOURCE_DIR}/tools/media_files.py"
         COMMENT "Making F95's ${F95_KIND} disk ${F95_NAME}"
         VERBATIM)
     if(F95_PC_INSTALLER)
