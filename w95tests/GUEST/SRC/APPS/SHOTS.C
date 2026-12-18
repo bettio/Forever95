@@ -270,7 +270,9 @@
  * combo box, trackbar and up-down of a box found by enumeration, their ids being what is
  * measured, and the shots named DP<n>:
  *   /display (SHOTSDP): Display Properties from CONTROL.EXE DESK.CPL, each of its four tabs
- *             photographed with its controls and their lists, then Cancel;
+ *             photographed with its controls and their lists, then Cancel; pages picked and
+ *             boxes closed by message (PSM_SETCURSEL, IDCANCEL), since keybd_event's keys never
+ *             reached its pages in V1's first boot;
  *   /display2 (SHOTSDP2): its opened lists and boxes: the fourth tab's two combo boxes dropped
  *             and Change Display Type's box; the first tab's Browse box, its first list's
  *             second item picked and Edit Pattern's box; the second and third tabs' first combo
@@ -426,6 +428,7 @@ typedef enum ShotsAct
     ShotsTracks,
     ShotsDropNth,
     ShotsListPick,
+    ShotsSheetPage,
     ShotsEnd
 } ShotsAct;
 
@@ -1661,7 +1664,7 @@ static const ShotsEntry shots_task_props[] = {
 #define SHOTS_V1_SHOT (PROBE_SHOT_TOPS | PROBE_SHOT_KIDS | PROBE_SHOT_TABS | PROBE_SHOT_KIDTEXT)
 
 /* /display: Display Properties from CONTROL.EXE DESK.CPL, each of its four tabs photographed
- * with its controls listed, then cancelled. */
+ * with its controls listed, its pages picked by message, then cancelled the same way. */
 static const ShotsEntry shots_display[] = {
     {ShotsLaunchLine, "CONTROL.EXE DESK.CPL", NULL, 0, 0},
     {ShotsWaitFor, "#32770", NULL, 20, 0},
@@ -1670,40 +1673,38 @@ static const ShotsEntry shots_display[] = {
     {ShotsLists, NULL, "first_tab", 0, 48},
     {ShotsCombos, NULL, "first_tab", 0, 0},
     {ShotsTracks, NULL, "first_tab", 0, 0},
-    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
+    {ShotsSheetPage, "#32770", NULL, 1, 0},
     {ShotsPause, NULL, NULL, 3, 0},
     {ShotsShotWith, "DP02", "second_tab", SHOTS_V1_SHOT, 0},
     {ShotsCombos, NULL, "second_tab", 0, 0},
     {ShotsTracks, NULL, "second_tab", 0, 0},
-    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
+    {ShotsSheetPage, "#32770", NULL, 2, 0},
     {ShotsPause, NULL, NULL, 3, 0},
     {ShotsShotWith, "DP03", "third_tab", SHOTS_V1_SHOT, 0},
     {ShotsCombos, NULL, "third_tab", 0, 0},
     {ShotsTracks, NULL, "third_tab", 0, 0},
-    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
+    {ShotsSheetPage, "#32770", NULL, 3, 0},
     {ShotsPause, NULL, NULL, 3, 0},
     {ShotsShotWith, "DP04", "fourth_tab", SHOTS_V1_SHOT, 0},
     {ShotsLists, NULL, "fourth_tab", 0, 48},
     {ShotsCombos, NULL, "fourth_tab", 0, 0},
     {ShotsTracks, NULL, "fourth_tab", 0, 0},
-    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsCommand, "#32770", NULL, IDCANCEL, 0},
     {ShotsPause, NULL, NULL, 3, 0},
     {ShotsShotWith, "DP05", "cancelled", PROBE_SHOT_TOPS, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
     {ShotsEnd, NULL, NULL, 0, 0},
 };
 
-/* /display2: Display Properties' opened lists and boxes, nothing applied: the fourth tab's
- * two combo boxes dropped and Change Display Type, the first tab's Browse and, with its first
- * list's second item picked, Edit Pattern; the second and third tabs' first combo box dropped. */
+/* /display2: Display Properties' opened lists and boxes, nothing applied, every page picked and
+ * every box closed by message: the fourth tab's two combo boxes dropped and Change Display
+ * Type; the first tab's Browse and, with its first list's second item picked, Edit Pattern;
+ * the second and third tabs' first combo box dropped. */
 static const ShotsEntry shots_display2[] = {
     {ShotsLaunchLine, "CONTROL.EXE DESK.CPL", NULL, 0, 0},
     {ShotsWaitFor, "#32770", NULL, 20, 0},
     {ShotsPause, NULL, NULL, 4, 0},
-    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
-    {ShotsPause, NULL, NULL, 2, 0},
-    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
-    {ShotsPause, NULL, NULL, 2, 0},
-    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
+    {ShotsSheetPage, "#32770", NULL, 3, 0},
     {ShotsPause, NULL, NULL, 3, 0},
     {ShotsDropNth, "#32770", NULL, 0, 1},
     {ShotsPause, NULL, NULL, 2, 0},
@@ -1718,14 +1719,14 @@ static const ShotsEntry shots_display2[] = {
     {ShotsPause, NULL, NULL, 4, 0},
     {ShotsShotWith, "DP08", "display_type", SHOTS_V1_SHOT, 0},
     {ShotsBoxText, NULL, NULL, 0, 0},
-    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsCommand, "#32770", NULL, IDCANCEL, 0},
     {ShotsPause, NULL, NULL, 3, 0},
-    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
+    {ShotsSheetPage, "#32770", NULL, 0, 0},
     {ShotsPause, NULL, NULL, 3, 0},
     {ShotsKidNamed, "#32770", "Browse", SHOTS_CLICK, 0},
     {ShotsPause, NULL, NULL, 4, 0},
-    {ShotsShotWith, "DP09", "browse", PROBE_SHOT_TOPS, 0},
-    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsShotWith, "DP09", "browse", SHOTS_V1_SHOT, 0},
+    {ShotsCommand, "#32770", NULL, IDCANCEL, 0},
     {ShotsPause, NULL, NULL, 3, 0},
     {ShotsListPick, "#32770", NULL, 0, 1},
     {ShotsPause, NULL, NULL, 2, 0},
@@ -1733,23 +1734,24 @@ static const ShotsEntry shots_display2[] = {
     {ShotsKidNamed, "#32770", "Edit Pattern", SHOTS_CLICK, 0},
     {ShotsPause, NULL, NULL, 4, 0},
     {ShotsShotWith, "DP11", "edit_pattern", SHOTS_V1_SHOT, 0},
-    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsCommand, "#32770", NULL, IDCANCEL, 0},
     {ShotsPause, NULL, NULL, 3, 0},
-    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
+    {ShotsSheetPage, "#32770", NULL, 1, 0},
     {ShotsPause, NULL, NULL, 3, 0},
     {ShotsDropNth, "#32770", NULL, 0, 1},
     {ShotsPause, NULL, NULL, 2, 0},
     {ShotsShotWith, "DP12", "second_combo1", SHOTS_V1_SHOT, 0},
     {ShotsDropNth, "#32770", NULL, 0, 0},
-    {ShotsChord, NULL, NULL, VK_CONTROL, VK_TAB},
+    {ShotsSheetPage, "#32770", NULL, 2, 0},
     {ShotsPause, NULL, NULL, 3, 0},
     {ShotsDropNth, "#32770", NULL, 0, 1},
     {ShotsPause, NULL, NULL, 2, 0},
     {ShotsShotWith, "DP13", "third_combo1", SHOTS_V1_SHOT, 0},
     {ShotsDropNth, "#32770", NULL, 0, 0},
-    {ShotsKey, NULL, NULL, VK_ESCAPE, 1},
+    {ShotsCommand, "#32770", NULL, IDCANCEL, 0},
     {ShotsPause, NULL, NULL, 3, 0},
     {ShotsShotWith, "DP14", "cancelled", PROBE_SHOT_TOPS, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
     {ShotsEnd, NULL, NULL, 0, 0},
 };
 
@@ -1761,6 +1763,7 @@ static const ShotsEntry shots_cpanel[] = {
     {ShotsShotWith, "DP20", "control_panel", PROBE_SHOT_TOPS | PROBE_SHOT_KIDS | PROBE_SHOT_LISTS, 0},
     {ShotsCloseAll, "CabinetWClass", NULL, 0, 0},
     {ShotsPause, NULL, NULL, 3, 0},
+    {ShotsWaitExit, NULL, NULL, 0, 0},
     {ShotsEnd, NULL, NULL, 0, 0},
 };
 
@@ -11370,6 +11373,30 @@ static void shots_tracks(const ShotsEntry *entry)
 }
 
 /*
+ * A property sheet's page entry->a picked with PSM_SETCURSEL, as its tab's click picks it: V1's
+ * first boot found that the keys keybd_event sends never reached Display Properties (its pages
+ * are DESKCP16.DLL's), where they reached Taskbar Properties in run 10.
+ */
+#define SHOTS_PSM_SETCURSEL (WM_USER + 101)
+
+static void shots_sheet_page(const ShotsEntry *entry)
+{
+    HWND sheet = shots_frontmost(entry->text != NULL ? entry->text : "#32770");
+    int answered = 0;
+    DWORD result = 0;
+
+    if (sheet != NULL) {
+        result = shots_send(sheet, SHOTS_PSM_SETCURSEL, (WPARAM) entry->a, 0, &answered);
+    }
+    probe_start("page");
+    probe_u32("i", (DWORD) entry->a);
+    probe_u32("found", (DWORD) (sheet != NULL));
+    probe_u32("ans", (DWORD) answered);
+    probe_u32("r", result);
+    probe_end();
+}
+
+/*
  * Item entry->b of the entry->a-th visible list box of the frontmost window of a class picked
  * as a click would pick it: selected, and its owner told with LBN_SELCHANGE, posted.
  */
@@ -11894,6 +11921,9 @@ static int shots_run(const ShotsEntry *entry)
             return 1;
         case ShotsListPick:
             shots_list_pick(entry);
+            return 1;
+        case ShotsSheetPage:
+            shots_sheet_page(entry);
             return 1;
         case ShotsEnd:
         default:
