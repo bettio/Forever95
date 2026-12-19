@@ -367,6 +367,42 @@ BOOL WINAPI k32_ResetEvent(DWORD hEvent)
 }
 
 /*
+ * A pulse lets go of the waiters there are now and leaves the event reset:
+ * every one of them for a manual-reset event, the longest waiter for an
+ * automatic one. Each is handed the event, since a WaitForMultipleObjects
+ * that looked at it again would find it reset. One waiting for all of its
+ * objects is woken to look again, as SetEvent wakes it, and so finds this
+ * one reset (PROVISIONAL). MsgWaitForMultipleObjects looks at its objects
+ * each tick rather than waiting on them, and misses a pulse between two
+ * looks (PROVISIONAL).
+ */
+BOOL WINAPI k32_PulseEvent(DWORD hEvent)
+{
+    SharedObject *object = event_of(hEvent);
+
+    if (object == NULL) {
+        return FALSE;
+    }
+
+    SharedEvent *event = &object->as.event;
+
+    if (event->manual_reset) {
+        Thread *waiter;
+
+        while ((waiter = wait_queue_pop(&event->waiters)) != NULL) {
+            bool all = waiter->wait.kind == ThreadWaitMany && waiter->wait.all;
+
+            scheduler_wake(waiter, all ? WAIT_OBJECT_0 : WAITABLE_HANDED);
+        }
+    } else {
+        (void) waitable_hand_off(&event->waiters);
+    }
+    event->signalled = false;
+
+    return TRUE;
+}
+
+/*
  * A mutex opened by name keeps its owner: bInitialOwner takes a new one only
  * (PROVISIONAL, as Windows NT does).
  */

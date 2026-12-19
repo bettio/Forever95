@@ -373,7 +373,8 @@ extern "C" {
     X(lstrlenW, 4, 782)                                                                            \
     X(RtlZeroMemory, 8, 593)                                                                       \
     X(QueryPerformanceFrequency, 4, 567)                                                           \
-    X(QueryPerformanceCounter, 4, 566)
+    X(QueryPerformanceCounter, 4, 566)                                                             \
+    X(PulseEvent, 4, 559)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

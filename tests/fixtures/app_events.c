@@ -9,7 +9,7 @@
  *
  * Events: made with and without a name, set and reset, waited for with no
  * time, with a time that runs out and for good by threads a SetEvent lets go,
- * opened twice by name, duplicated and closed. Q58REG saw Windows 95 answer
+ * opened twice by name, duplicated and closed, and pulsed. Q58REG saw Windows 95 answer
  * CreateEventA with the last error 0 and a look at an unset event with 258.
  * It reports what it found in its exit status (ADR-029).
  */
@@ -21,6 +21,11 @@ __declspec(dllimport) void *__stdcall CreateEventA(void *lpEventAttributes, int 
                                                    int bInitialState, const char *lpName);
 __declspec(dllimport) int __stdcall SetEvent(void *hEvent);
 __declspec(dllimport) int __stdcall ResetEvent(void *hEvent);
+__declspec(dllimport) int __stdcall PulseEvent(void *hEvent);
+__declspec(dllimport) unsigned long __stdcall WaitForMultipleObjects(unsigned long nCount,
+                                                                     void *const *lpHandles,
+                                                                     int bWaitAll,
+                                                                     unsigned long dwMilliseconds);
 __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
                                                                   unsigned long dwMilliseconds);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
@@ -163,6 +168,87 @@ static int wake_right(void)
     return right && CloseHandle(manual) && CloseHandle(automatic);
 }
 
+/* A thread waiting for either of two events; the main thread reads what it was told. */
+static volatile unsigned long many_woken = WAIT_FAILED;
+static void *many_events[2];
+
+static unsigned long __stdcall many_waiter(void *argument)
+{
+    (void) argument;
+    many_woken = WaitForMultipleObjects(2, many_events, 0, INFINITE);
+
+    return 0;
+}
+
+/*
+ * A pulse lets go of the waiters there are and leaves the event reset: both
+ * of a manual-reset event's, one of an automatic one's. With no waiter it is
+ * lost, and a WaitForMultipleObjects waiter learns which event it was.
+ */
+static int pulse_right(void)
+{
+    void *manual = CreateEventA(0, 1, 0, 0);
+    void *automatic = CreateEventA(0, 0, 0, 0);
+    void *other = CreateEventA(0, 1, 0, 0);
+    unsigned long first[2];
+    unsigned long second[2];
+    void *one;
+    void *two;
+    int pulsed;
+    int right;
+
+    woken[0] = woken[1] = WAIT_FAILED;
+    first[0] = (unsigned long) manual;
+    first[1] = 0;
+    second[0] = (unsigned long) manual;
+    second[1] = 1;
+    one = CreateThread(0, 0, waiter, first, 0, 0);
+    two = CreateThread(0, 0, waiter, second, 0, 0);
+    Sleep(50);
+    right = woken[0] == WAIT_FAILED && woken[1] == WAIT_FAILED;
+    CALL(pulsed = PulseEvent(manual));
+    right = right && pulsed && WaitForSingleObject(one, 1000) == WAIT_OBJECT_0 &&
+            WaitForSingleObject(two, 1000) == WAIT_OBJECT_0 && woken[0] == WAIT_OBJECT_0 &&
+            woken[1] == WAIT_OBJECT_0 && WaitForSingleObject(manual, 0) == WAIT_TIMEOUT;
+    CloseHandle(one);
+    CloseHandle(two);
+
+    woken[0] = woken[1] = WAIT_FAILED;
+    first[0] = (unsigned long) automatic;
+    second[0] = (unsigned long) automatic;
+    one = CreateThread(0, 0, waiter, first, 0, 0);
+    two = CreateThread(0, 0, waiter, second, 0, 0);
+    Sleep(50);
+    CALL(pulsed = PulseEvent(automatic));
+    Sleep(50);
+    right = right && pulsed &&
+            (woken[0] == WAIT_OBJECT_0) + (woken[1] == WAIT_OBJECT_0) == 1 &&
+            WaitForSingleObject(automatic, 0) == WAIT_TIMEOUT;
+    right = right && SetEvent(automatic) && WaitForSingleObject(one, 1000) == WAIT_OBJECT_0 &&
+            WaitForSingleObject(two, 1000) == WAIT_OBJECT_0;
+    CloseHandle(one);
+    CloseHandle(two);
+
+    CALL(pulsed = PulseEvent(manual));
+    right = right && pulsed && WaitForSingleObject(manual, 0) == WAIT_TIMEOUT;
+
+    many_events[0] = other;
+    many_events[1] = manual;
+    one = CreateThread(0, 0, many_waiter, 0, 0, 0);
+    Sleep(50);
+    right = right && many_woken == WAIT_FAILED;
+    CALL(pulsed = PulseEvent(manual));
+    right = right && pulsed && WaitForSingleObject(one, 1000) == WAIT_OBJECT_0 &&
+            many_woken == WAIT_OBJECT_0 + 1;
+    CloseHandle(one);
+
+    SetLastError(KEPT);
+    CALL(pulsed = PulseEvent((void *) 0x1234));
+    right = right && !pulsed && GetLastError() == ERROR_INVALID_HANDLE;
+
+    return right && CloseHandle(manual) && CloseHandle(automatic) && CloseHandle(other);
+}
+
 /* The name opens the same event, whose kind the first CreateEventA fixed. */
 static int named_right(void)
 {
@@ -236,6 +322,9 @@ void mainCRTStartup(void)
     }
     if (close_right()) {
         checks |= APP_EVENTS_CLOSE;
+    }
+    if (pulse_right()) {
+        checks |= APP_EVENTS_PULSE;
     }
     if (stack_balanced) {
         checks |= APP_EVENTS_STACK_BALANCE;

@@ -5720,6 +5720,7 @@ static void run_events_checks(const SuiteContext *context)
         {"events_named", APP_EVENTS_NAMED},
         {"events_close", APP_EVENTS_CLOSE},
         {"events_stack_balance", APP_EVENTS_STACK_BALANCE},
+        {"events_pulse", APP_EVENTS_PULSE},
     };
 
     run_self_checking_application(context, events_checks,

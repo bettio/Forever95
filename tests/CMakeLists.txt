@@ -4997,6 +4997,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: events_named PASS"
             "CHECK: events_close PASS"
             "CHECK: events_stack_balance PASS"
+            "CHECK: events_pulse PASS"
             "CHECK: objects_released PASS"
             "TEST_RESULT: PASS"
         REJECT

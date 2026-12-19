@@ -3,6 +3,8 @@ EXPORTS
 CreateEventA@16
 SetEvent@4
 ResetEvent@4
+PulseEvent@4
+WaitForMultipleObjects@16
 WaitForSingleObject@8
 CloseHandle@4
 GetCurrentProcess@0

@@ -808,6 +808,7 @@ DWORD WINAPI k32_OpenEventA(DWORD dwDesiredAccess, BOOL bInheritHandle, const ch
 BOOL WINAPI k32_SetEvent(DWORD hEvent);
 
 BOOL WINAPI k32_ResetEvent(DWORD hEvent);
+BOOL WINAPI k32_PulseEvent(DWORD hEvent);
 
 DWORD WINAPI k32_CreateFileMappingA(DWORD hFile, const void *lpFileMappingAttributes,
                                     DWORD flProtect, DWORD dwMaximumSizeHigh,
