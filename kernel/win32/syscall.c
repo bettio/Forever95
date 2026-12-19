@@ -414,6 +414,18 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         return;
     }
 
+#ifdef CONFIG_GUI
+    case SYSCALL_DISPLAY_EXCLUSIVE:
+    case SYSCALL_DISPLAY_MODE:
+    case SYSCALL_DISPLAY_BUFFERS:
+    case SYSCALL_DISPLAY_PRESENT:
+        /* A mode change tells windows, calling into programs from this call. */
+        thread_current()->serving = frame;
+        frame->eax = user32_display_call(id, frame->ecx, frame->edx, frame->ebx);
+        thread_current()->serving = NULL;
+        return;
+#endif
+
     case SYSCALL_TIME_MS:
         frame->eax = scheduler_milliseconds();
         return;
@@ -695,6 +707,13 @@ void syscall_dispatch(TrapFrame *frame)
     if (unwound_past_call(caller, frame, id)) {
         process_abort("callback unwound");
     }
+
+#ifdef CONFIG_GUI
+    /* What an exclusive program's screen left for a thread outside the window system (M4). */
+    if (user32_exclusive_pending) {
+        user32_exclusive_settle();
+    }
+#endif
 
     if (id / SYSCALL_NAMESPACE_SIZE == SYSCALL_PRIVATE_NAMESPACE) {
         serve_private(frame, id);

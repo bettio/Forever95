@@ -67,6 +67,31 @@ static void report_frame_hash(const char *scene, const GfxSurface *surface, cons
     serial_putc('\n');
 }
 
+void gfx_suites_report_shown(const char *scene)
+{
+    uint8_t digest[SHA256_DIGEST_SIZE];
+    char hex[SHA256_HEX_SIZE];
+    uint32_t width = 0;
+    uint32_t height = 0;
+
+    irq_window_enter();
+    bool shown = display_shown_hash(digest, &width, &height);
+    irq_window_leave();
+    if (!shown) {
+        return;
+    }
+    sha256_to_hex(digest, hex);
+    serial_write("GUI_FRAME_HASH: scene=");
+    serial_write(scene);
+    serial_write(" fmt=rgb24 w=");
+    serial_write_dec(width);
+    serial_write(" h=");
+    serial_write_dec(height);
+    serial_write(" sha256=");
+    serial_write(hex);
+    serial_putc('\n');
+}
+
 static bool probe_scene(const GfxSurface *surface)
 {
     int failed = -1;

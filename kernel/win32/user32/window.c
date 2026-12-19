@@ -512,6 +512,7 @@ static void lose_foreground(const GuiCall *call, uint32_t hwnd, uint32_t next)
     }
 
     tell_application(call, tid, false, next_tid);
+    user32_exclusive_deactivated(tid);
 
     uint32_t focus = state->focus;
 
@@ -1792,6 +1793,7 @@ static void free_family(const GuiCall *call, uint32_t hwnd, bool tell)
     user32_combo_forget(hwnd);
     user32_clipboard_forget(hwnd);
     user32_caret_forget(hwnd);
+    user32_exclusive_window_gone(hwnd);
     gui_props_release_window(&state->props, hwnd, user32_release_property_atom);
 
     GuiWindow *gone = user32_window(hwnd);
@@ -2249,6 +2251,7 @@ static void discard(uint32_t hwnd)
     user32_tree_forget(hwnd);
     user32_combo_forget(hwnd);
     user32_clipboard_forget(hwnd);
+    user32_exclusive_window_gone(hwnd);
     gui_props_release_window(&user32_desktop()->props, hwnd, user32_release_property_atom);
 
     GuiWindow *gone = user32_window(hwnd);
@@ -2951,6 +2954,7 @@ BOOL WINAPI u32_CloseWindow(DWORD hWnd)
 
 void user32_release_process(uint32_t pid)
 {
+    user32_exclusive_process_gone(pid);
     User32Desktop *state = user32_desktop();
     const GuiWindow *active = user32_window(state->active);
     const GuiWindow *focus = user32_window(state->focus);
@@ -5173,10 +5177,10 @@ void user32_screen_changed(const GuiCall *call, RECT old_screen)
             continue;
         }
         if (window->owner_tid == call->context.tid) {
-            (void) user32_send(call, screen_told[index], WM_DISPLAYCHANGE, SCREEN_BITS_PER_PIXEL,
+            (void) user32_send(call, screen_told[index], WM_DISPLAYCHANGE, display_reported_bits(),
                                size, NULL);
         } else {
-            user32_notify(window, WM_DISPLAYCHANGE, SCREEN_BITS_PER_PIXEL, size);
+            user32_notify(window, WM_DISPLAYCHANGE, display_reported_bits(), size);
         }
     }
 

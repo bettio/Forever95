@@ -1,0 +1,410 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * An exclusive DirectDraw program's screen (M4, ADR-415), for DDRAW.DLL's
+ * private calls: the window whose process took the screen with
+ * DDSCL_EXCLUSIVE, the mode a process set and the desktop's size to put back,
+ * the buffers of 16-bit words shared with the display server, and the word
+ * the program reads, (generation << 1) | held, to see them lost without a
+ * call. As Windows 95 with DirectX 6 does it (M3's Q106FULL and Q106LOST):
+ * giving the level back keeps the mode; RestoreDisplayMode and the end of the
+ * process that set it put the desktop's back; when the owner's application
+ * loses the foreground its window is minimized (unless
+ * DDSCL_NOWINDOWCHANGES), the desktop and its mode come back, and nothing
+ * returns by itself at a new activation. 16 bits are 5:5:5, as on QEMU's
+ * Cirrus. What waits for the display server is done where nothing holds the
+ * window system: a call of the owner's, or the gate's settle step at any
+ * thread's next call.
+ */
+
+#include "user32_internal.h"
+
+#include "address_space.h"
+#include "display.h"
+#include "gui_gateway.h"
+#include "libk.h"
+#include "phys.h"
+#include "physmap.h"
+#include "process.h"
+#include "served.h"
+#include "user_startup.h"
+
+#define DESKTOP_BITS 32U
+
+/* What 0xF046 fills in the program, as user_startup.h lays it out. */
+typedef struct
+{
+    uint32_t format;
+    uint32_t width;
+    uint32_t height;
+    uint32_t pitch;
+    uint32_t count;
+    uint32_t buffers[DISPLAY_SERVER_BUFFERS];
+    uint32_t state;
+} DisplayBuffersAnswer;
+
+static struct
+{
+    /* The level's holder: its process, window and DDSCL word; 0 when none. */
+    uint32_t pid;
+    uint32_t hwnd;
+    uint32_t level;
+    /* The screen is the owner's: its mode set and not lost since. */
+    bool held;
+    uint32_t generation;
+    /* The process whose mode the screen shows, and the desktop's size before it. */
+    uint32_t mode_pid;
+    uint32_t kept_width;
+    uint32_t kept_height;
+    /* The buffers, where they are in the owner's space, and the state word's page. */
+    DisplayBuffers buffers;
+    uint32_t buffer_at[DISPLAY_SERVER_BUFFERS];
+    PhysRange state_frame;
+    uint32_t state_at;
+    /* Work the window system cannot wait for, done at the next settle. */
+    bool show_desktop;
+    bool restore_mode;
+    bool release;
+    uint32_t release_pid;
+} exclusive;
+
+bool user32_exclusive_pending;
+
+static void write_state(void)
+{
+    if (exclusive.state_frame.size != 0) {
+        *(volatile uint32_t *) phys_to_virt(exclusive.state_frame.base) =
+            (exclusive.generation << 1) | (exclusive.held ? 1U : 0U);
+    }
+}
+
+static void lose(void)
+{
+    exclusive.held = false;
+    exclusive.generation++;
+    write_state();
+}
+
+static AddressSpace *space_of(uint32_t pid)
+{
+    Win32Process *process = process_find_running(pid);
+
+    return process != NULL ? process_address_space_of(process) : NULL;
+}
+
+/* The buffers given back: out of the owner's space while it is there, the screen the desktop's. */
+static void free_buffers(uint32_t pid)
+{
+    AddressSpace *space = space_of(pid);
+
+    if (exclusive.buffers.count == 0) {
+        return;
+    }
+    for (uint32_t i = 0; i < exclusive.buffers.count; i++) {
+        if (space != NULL) {
+            (void) address_space_release(space, exclusive.buffer_at[i]);
+        }
+        exclusive.buffer_at[i] = 0;
+    }
+    display_buffers_give();
+    exclusive.buffers.count = 0;
+}
+
+static void free_state(uint32_t pid)
+{
+    AddressSpace *space = space_of(pid);
+
+    if (exclusive.state_frame.size == 0) {
+        return;
+    }
+    if (space != NULL) {
+        (void) address_space_release(space, exclusive.state_at);
+    }
+    (void) phys_release_range(display_memory(), exclusive.state_frame);
+    exclusive.state_frame.size = 0;
+    exclusive.state_at = 0;
+}
+
+static void put_mode_back(void)
+{
+    if (exclusive.mode_pid == 0) {
+        return;
+    }
+    exclusive.mode_pid = 0;
+    display_report_bits(DESKTOP_BITS);
+    (void) user32_change_screen(exclusive.kept_width, exclusive.kept_height);
+}
+
+static void settle_later(void)
+{
+    user32_exclusive_pending = true;
+}
+
+void user32_exclusive_settle(void)
+{
+    if (!user32_exclusive_pending) {
+        return;
+    }
+    user32_exclusive_pending = false;
+    if (exclusive.release) {
+        exclusive.release = false;
+        free_buffers(exclusive.release_pid);
+        free_state(exclusive.release_pid);
+    }
+    if (exclusive.show_desktop) {
+        exclusive.show_desktop = false;
+        display_desktop_show();
+    }
+    if (exclusive.restore_mode) {
+        exclusive.restore_mode = false;
+        put_mode_back();
+    }
+}
+
+/* The level given up: the screen the desktop's again, the mode left as it is (Q106FULL lvnull). */
+static void give_up_level(void)
+{
+    lose();
+    exclusive.release = true;
+    exclusive.release_pid = exclusive.pid;
+    exclusive.show_desktop = true;
+    exclusive.pid = 0;
+    exclusive.hwnd = 0;
+    exclusive.level = 0;
+    settle_later();
+}
+
+static uint32_t take(uint32_t hwnd, uint32_t level)
+{
+    uint32_t pid = process_id(process_current());
+    GuiCall call;
+    bool mine;
+
+    if ((level & DISPLAY_DDSCL_EXCLUSIVE) == 0) {
+        if (exclusive.pid == pid) {
+            give_up_level();
+            user32_exclusive_settle();
+        }
+        return DISPLAY_CALL_DONE;
+    }
+    gui_gateway_enter(&call, GuiOpDisplayChange);
+    GuiWindow *window = user32_window(hwnd);
+
+    mine = window != NULL && window->owner_pid == pid;
+    gui_gateway_leave(&call);
+    if (!mine || (exclusive.pid != 0 && exclusive.pid != pid)) {
+        return DISPLAY_CALL_NOT_OWNER;
+    }
+    exclusive.pid = pid;
+    exclusive.hwnd = hwnd;
+    exclusive.level = level;
+
+    return DISPLAY_CALL_DONE;
+}
+
+static bool listed(uint32_t width, uint32_t height)
+{
+    DisplaySize sizes[DISPLAY_SERVER_MODES];
+    uint32_t count = display_sizes(sizes, DISPLAY_SERVER_MODES);
+
+    for (uint32_t i = 0; i < count; i++) {
+        if (sizes[i].width == width && sizes[i].height == height) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static uint32_t set_mode(uint32_t width, uint32_t height, uint32_t bits)
+{
+    uint32_t pid = process_id(process_current());
+    const GfxSurface *desktop = display_desktop();
+    GuiCall call;
+    bool in_front;
+
+    if (width == 0 && height == 0 && bits == 0) {
+        if (exclusive.mode_pid == pid) {
+            put_mode_back();
+        }
+        return DISPLAY_CALL_DONE;
+    }
+    if (exclusive.pid != pid) {
+        return DISPLAY_CALL_NOT_OWNER;
+    }
+    gui_gateway_enter(&call, GuiOpDisplayChange);
+    in_front = user32_desktop()->active == exclusive.hwnd;
+    gui_gateway_leave(&call);
+    if (!in_front) {
+        return DISPLAY_CALL_NOT_IN_FRONT;
+    }
+    if ((bits != 16U && bits != DESKTOP_BITS) || desktop == NULL || !listed(width, height)) {
+        return DISPLAY_CALL_NOT_LISTED;
+    }
+    if (exclusive.mode_pid == 0) {
+        exclusive.kept_width = desktop->width;
+        exclusive.kept_height = desktop->height;
+    }
+    exclusive.mode_pid = pid;
+    /* A new mode loses the buffers of the old one, as a mode change loses surfaces. */
+    free_buffers(pid);
+    display_report_bits(bits);
+    if (user32_change_screen(width, height) != 0) {
+        return DISPLAY_CALL_NOT_LISTED;
+    }
+    exclusive.held = true;
+    exclusive.generation++;
+    write_state();
+
+    return DISPLAY_CALL_DONE;
+}
+
+/* The word's page, read only in the owner's space, made once a level. */
+static bool make_state(AddressSpace *space)
+{
+    if (exclusive.state_frame.size != 0) {
+        return true;
+    }
+    if (phys_allocate_aligned_range(display_memory(), PHYS_FRAME_SIZE, PHYS_FRAME_SIZE,
+                                    &exclusive.state_frame) != PhysOk) {
+        exclusive.state_frame.size = 0;
+        return false;
+    }
+    memset(phys_to_virt(exclusive.state_frame.base), 0, PHYS_FRAME_SIZE);
+    if (address_space_share_anywhere(space, PHYS_FRAME_SIZE, exclusive.state_frame.base,
+                                     PAGE_READONLY, VmPageUser, &exclusive.state_at) != RegionsOk) {
+        (void) phys_release_range(display_memory(), exclusive.state_frame);
+        exclusive.state_frame.size = 0;
+        return false;
+    }
+
+    return true;
+}
+
+static uint32_t make_buffers(uint32_t count, uint32_t answer_at)
+{
+    Win32Process *caller = process_current();
+    AddressSpace *space = process_address_space_of(caller);
+    const GfxSurface *desktop = display_desktop();
+    DisplayBuffersAnswer answer;
+
+    if (exclusive.pid != process_id(caller)) {
+        return DISPLAY_CALL_NOT_OWNER;
+    }
+    free_buffers(process_id(caller));
+    if (count == 0) {
+        return DISPLAY_CALL_DONE;
+    }
+    if (!exclusive.held || desktop == NULL) {
+        return DISPLAY_CALL_NOT_IN_FRONT;
+    }
+    if (display_reported_bits() != 16U || count > DISPLAY_SERVER_BUFFERS) {
+        return DISPLAY_CALL_NOT_LISTED;
+    }
+    if (!make_state(space) || !display_buffers_take(count, desktop->width, desktop->height,
+                                                    DISPLAY_FORMAT_RGB555, &exclusive.buffers)) {
+        return DISPLAY_CALL_NO_MEMORY;
+    }
+    memset(&answer, 0, sizeof(answer));
+    for (uint32_t i = 0; i < count; i++) {
+        if (address_space_share_anywhere(space, exclusive.buffers.frames[i].size,
+                                         exclusive.buffers.frames[i].base, PAGE_READWRITE,
+                                         VmPageUser | VmPageWritable,
+                                         &exclusive.buffer_at[i]) != RegionsOk) {
+            exclusive.buffers.count = i;
+            free_buffers(process_id(caller));
+            return DISPLAY_CALL_NO_MEMORY;
+        }
+        answer.buffers[i] = exclusive.buffer_at[i];
+    }
+    answer.format = exclusive.buffers.format;
+    answer.width = exclusive.buffers.width;
+    answer.height = exclusive.buffers.height;
+    answer.pitch = exclusive.buffers.pitch;
+    answer.count = count;
+    answer.state = exclusive.state_at;
+    write_state();
+    if (!process_copy_out((void *) answer_at, &answer, sizeof(answer))) {
+        free_buffers(process_id(caller));
+        return DISPLAY_CALL_NO_MEMORY;
+    }
+
+    return DISPLAY_CALL_DONE;
+}
+
+static uint32_t present(uint32_t index, uint32_t rect_at)
+{
+    RECT rect = {0, 0, 0, 0};
+
+    if (exclusive.pid != process_id(process_current())) {
+        return DISPLAY_CALL_NOT_OWNER;
+    }
+    if (!exclusive.held || index >= exclusive.buffers.count) {
+        return DISPLAY_CALL_NOT_IN_FRONT;
+    }
+    if (rect_at != 0 && !process_copy_in(&rect, (const void *) rect_at, sizeof(rect))) {
+        return DISPLAY_CALL_NOT_LISTED;
+    }
+
+    return display_buffer_show(index, rect_at == 0, rect.left, rect.top, rect.right, rect.bottom)
+               ? DISPLAY_CALL_DONE
+               : DISPLAY_CALL_NOT_IN_FRONT;
+}
+
+uint32_t user32_display_call(uint32_t id, uint32_t ecx, uint32_t edx, uint32_t ebx)
+{
+    user32_exclusive_settle();
+    switch (id) {
+    case SYSCALL_DISPLAY_EXCLUSIVE:
+        return take(ecx, edx);
+    case SYSCALL_DISPLAY_MODE:
+        return set_mode(ecx, edx, ebx);
+    case SYSCALL_DISPLAY_BUFFERS:
+        return make_buffers(ecx, edx);
+    default:
+        return present(ecx, edx);
+    }
+}
+
+void user32_exclusive_deactivated(uint32_t tid)
+{
+    GuiWindow *window = user32_window(exclusive.hwnd);
+
+    if (exclusive.pid == 0 || !exclusive.held || window == NULL || window->owner_tid != tid) {
+        return;
+    }
+    lose();
+    if ((exclusive.level & DISPLAY_DDSCL_NOWINDOWCHANGES) == 0) {
+        (void) user32_post_window(exclusive.hwnd, WM_SYSCOMMAND, SC_MINIMIZE, 0);
+    }
+    exclusive.show_desktop = true;
+    exclusive.restore_mode = exclusive.mode_pid != 0;
+    settle_later();
+}
+
+void user32_exclusive_window_gone(uint32_t hwnd)
+{
+    if (hwnd != 0 && hwnd == exclusive.hwnd) {
+        give_up_level();
+    }
+}
+
+void user32_exclusive_process_gone(uint32_t pid)
+{
+    if (pid == exclusive.pid) {
+        give_up_level();
+    }
+    if (pid == exclusive.mode_pid) {
+        exclusive.restore_mode = true;
+        settle_later();
+    }
+}
+
+uint32_t user32_exclusive_state(void)
+{
+    return (exclusive.generation << 1) | (exclusive.held ? 1U : 0U);
+}

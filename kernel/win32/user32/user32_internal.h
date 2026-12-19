@@ -1018,6 +1018,14 @@ void user32_restore_window(const GuiCall *call, uint32_t hwnd);
 /** @brief Minimize a top-level window, as SC_MINIMIZE and SW_MINIMIZE do (ADR-188) */
 void user32_minimize_window(const GuiCall *call, uint32_t hwnd);
 
+/** @brief The screen's size changed as ChangeDisplaySettingsA changes it; DISP_CHANGE_ answer */
+LONG user32_change_screen(uint32_t width, uint32_t height);
+
+/* What an exclusive DirectDraw program's screen hears of the window system (exclusive.c). */
+void user32_exclusive_deactivated(uint32_t tid);
+void user32_exclusive_window_gone(uint32_t hwnd);
+void user32_exclusive_process_gone(uint32_t pid);
+
 /**
  * @brief Maximize a top-level window as its caption's button would
  */

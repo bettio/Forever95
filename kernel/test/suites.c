@@ -253,6 +253,7 @@
 #define GUI_PALETTE_USE_SUITE "gui.palette_use"
 #define GUI_ICON_FILES_SUITE "gui.icon_files"
 #define GUI_CURSOR_GONE_SUITE "gui.cursor_gone"
+#define GUI_EXCLUSIVE_SCREEN_SUITE "gui.exclusive_screen"
 #define GUI_SUSPEND_SEND_SUITE "gui.suspend_send"
 #define GUI_CARRY_STRINGS_SUITE "gui.carry_strings"
 #define USER_WINDOW_TEXT_SUITE "user.window_text"
@@ -12034,7 +12035,11 @@ static bool capture_frame(void)
     }
 
     frame_captured = true;
-    gfx_suites_report_frame(frame_scene, surface);
+    if (display_shown() != 0) {
+        gfx_suites_report_shown(frame_scene);
+    } else {
+        gfx_suites_report_frame(frame_scene, surface);
+    }
 
     if (frame_held) {
         gfx_suites_wait_for_capture(frame_scene);
@@ -12066,6 +12071,30 @@ static void run_gui_frame_checks(const SuiteContext *context, const char *scene,
 
     qemu_test_check("frame_captured", frame_captured);
     qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
+}
+
+/*
+ * M4: an exclusive program's 16-bit buffer on the screen, held by the
+ * screendump as the kernel says the screen shows it, its first wait for a
+ * message being its frame; then the program's own checks.
+ */
+static void run_exclusive_screen_checks(const SuiteContext *context)
+{
+    static const AppCheck exclusive_checks[] = {
+        {"excl_taken", APP_EXCL_TAKEN},       {"excl_mode", APP_EXCL_MODE},
+        {"excl_buffers", APP_EXCL_BUFFERS},   {"excl_shown", APP_EXCL_SHOWN},
+        {"excl_flip", APP_EXCL_FLIP},         {"excl_lost", APP_EXCL_LOST},
+        {"excl_restored", APP_EXCL_RESTORED},
+    };
+
+    frame_scene = "exclusive";
+    frame_captured = false;
+    frame_held = true;
+    user32_on_settled(capture_frame);
+    run_self_checking_application(context, exclusive_checks,
+                                  sizeof(exclusive_checks) / sizeof(exclusive_checks[0]));
+    user32_on_settled(NULL);
+    qemu_test_check("frame_captured", frame_captured);
 }
 
 /*
@@ -14405,6 +14434,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_icon_files_checks(context);
     } else if (strcmp(name, GUI_CURSOR_GONE_SUITE) == 0) {
         run_cursor_gone_checks(context);
+    } else if (strcmp(name, GUI_EXCLUSIVE_SCREEN_SUITE) == 0) {
+        run_exclusive_screen_checks(context);
     } else if (strcmp(name, GUI_SUSPEND_SEND_SUITE) == 0) {
         run_suspend_send_checks(context);
     } else if (strcmp(name, GUI_CARRY_STRINGS_SUITE) == 0) {

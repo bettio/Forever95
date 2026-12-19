@@ -2229,6 +2229,15 @@
 #define APP_CURSORGONE_MADE 0x0001
 #define APP_CURSORGONE_CLEAN 0x0002
 
+/* gui.exclusive_screen, one bit per check the exclusive-screen program makes (M4). */
+#define APP_EXCL_TAKEN 0x0001
+#define APP_EXCL_MODE 0x0002
+#define APP_EXCL_BUFFERS 0x0004
+#define APP_EXCL_SHOWN 0x0008
+#define APP_EXCL_FLIP 0x0010
+#define APP_EXCL_LOST 0x0020
+#define APP_EXCL_RESTORED 0x0040
+
 /* gui.suspend_send, one bit per check the suspend-send program makes (win32-gaps' holds). */
 #define APP_SUSPENDSEND_HELD 0x0001
 #define APP_SUSPENDSEND_DELIVERED 0x0002

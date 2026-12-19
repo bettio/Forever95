@@ -805,6 +805,13 @@ void user32_release_thread(uint32_t tid);
  */
 void user32_thread_ended(uint32_t tid);
 
+/* An exclusive DirectDraw program's screen (M4, exclusive.c): its private calls, and the
+ * work the window system leaves for the gate, done before a call when pending. */
+uint32_t user32_display_call(uint32_t id, uint32_t ecx, uint32_t edx, uint32_t ebx);
+extern bool user32_exclusive_pending;
+void user32_exclusive_settle(void);
+uint32_t user32_exclusive_state(void);
+
 /**
  * @brief The clipboard's owner, 0 for none, for the suites
  */

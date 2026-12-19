@@ -677,6 +677,33 @@ extern "C" {
 #define SYSTEM_SOUNDS_WAIT 1U
 #define SYSTEM_SOUNDS_OK 0U
 #define SYSTEM_SOUNDS_TAKEN 1U
+
+/*
+ * An exclusive DirectDraw program's screen (M4, ADR-415; DDRAW.DLL's): 0xF044
+ * takes or gives back the screen for a window of the caller's (ECX the window,
+ * EDX the DDSCL word: DDSCL_EXCLUSIVE takes, without it gives back); 0xF045 sets
+ * the screen's mode (ECX width, EDX height, EBX 16 or 32 bits; all 0 puts the
+ * desktop's back); 0xF046 makes or frees the buffers (ECX how many, 0 frees; EDX
+ * a DisplayBuffersAnswer to fill); 0xF047 shows a buffer, or a rectangle of the
+ * one shown (ECX the buffer, EDX a RECT or 0 for all of it), and returns once it
+ * is on the screen. EAX is a DISPLAY_CALL_ answer. The answer is ten dwords:
+ * format, width, height, pitch, count, four buffers' addresses, then the
+ * state word's address (exclusive.c's DisplayBuffersAnswer). The word at its
+ * state is (generation << 1) | held: a new generation means the buffers were
+ * lost, held that the screen is the owner's.
+ */
+#define SYSCALL_DISPLAY_EXCLUSIVE 0xF044
+#define SYSCALL_DISPLAY_MODE 0xF045
+#define SYSCALL_DISPLAY_BUFFERS 0xF046
+#define SYSCALL_DISPLAY_PRESENT 0xF047
+#define DISPLAY_CALL_DONE 0U
+#define DISPLAY_CALL_NOT_LISTED 1U
+#define DISPLAY_CALL_NOT_OWNER 2U
+#define DISPLAY_CALL_NOT_IN_FRONT 3U
+#define DISPLAY_CALL_NO_MEMORY 4U
+#define DISPLAY_DDSCL_NOWINDOWCHANGES 0x0004U
+#define DISPLAY_DDSCL_EXCLUSIVE 0x0010U
+
 #define SYSTEM_SOUNDS_NOT_HELPER 2U
 #define WAVE_OK 0U
 #define WAVE_NO_DEVICE 1U

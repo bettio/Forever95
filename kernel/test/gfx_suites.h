@@ -30,6 +30,9 @@ bool gfx_suites_run(const char *name, const SuiteContext *context);
  */
 void gfx_suites_report_frame(const char *scene, const GfxSurface *surface);
 
+/* An exclusive program's buffer the screen shows, hashed as the screen shows it (M4). */
+void gfx_suites_report_shown(const char *scene);
+
 /**
  * @brief Say the frame is ready, and hold it until the host has captured it
  */

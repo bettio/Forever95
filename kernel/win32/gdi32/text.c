@@ -15,6 +15,7 @@
 #include "gui_gateway.h"
 #include "gui_paint.h"
 #include "process.h"
+#include "served.h"
 #include "user32_internal.h"
 
 /*
@@ -1170,7 +1171,7 @@ LONG WINAPI g32_GetDeviceCaps(DWORD hdc, LONG nIndex)
             answer = (LONG) surface->height;
             break;
         case BITSPIXEL:
-            answer = SCREEN_BITS_PER_PIXEL;
+            answer = (LONG) display_reported_bits();
             break;
         case PLANES:
             answer = 1;

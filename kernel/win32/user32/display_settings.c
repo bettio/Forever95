@@ -232,6 +232,11 @@ static LONG change_screen(uint32_t width, uint32_t height)
     return changed == DisplayChangeDone ? DISP_CHANGE_SUCCESSFUL : DISP_CHANGE_FAILED;
 }
 
+LONG user32_change_screen(uint32_t width, uint32_t height)
+{
+    return change_screen(width, height);
+}
+
 /*
  * V1's answers (Q105CDS under CDS_TEST, Q105SWCH for real): flags Windows 95
  * does not know, or CDS_TEST with CDS_UPDATEREGISTRY, are bad flags; NULL is

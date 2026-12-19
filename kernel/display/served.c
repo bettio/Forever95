@@ -42,6 +42,8 @@
 /* An exclusive program's buffers in the server's space (M4), each as far apart as a surface may be.
  */
 #define BUFFER_SLOT_FIRST 0x40000000U
+/* Pixels a shown buffer's hash widens at a time, on the stack. */
+#define HASH_CHUNK 256U
 #define SURFACE_MAX 0x1000000U
 #define SIDE_MIN 64U
 #define SIDE_MAX 8192U
@@ -726,4 +728,76 @@ void display_desktop_show(void)
 uint32_t display_shown(void)
 {
     return served.shown;
+}
+
+/* The desktop is drawn at 32 bits whatever programs are told (M4: "DirectDraw only"). */
+static uint32_t reported_bits = 32U;
+
+uint32_t display_reported_bits(void)
+{
+    return reported_bits;
+}
+
+void display_report_bits(uint32_t bits)
+{
+    reported_bits = bits;
+}
+
+/*
+ * The shown buffer as the screen shows it, hashed as RGB24 rows (a test's
+ * GUI_FRAME_HASH): each word widened as the server widens it, its fields moved
+ * up, and the pointer over it as the server draws it.
+ */
+bool display_shown_hash(uint8_t digest[SHA256_DIGEST_SIZE], uint32_t *width, uint32_t *height)
+{
+    if (served.shown == 0) {
+        return false;
+    }
+
+    const DisplayBuffers *buffers = &served.buffers;
+    const uint8_t *words = phys_to_virt(buffers->frames[served.shown - 1U].base);
+    bool five_five_five = buffers->format == DISPLAY_FORMAT_RGB555;
+    uint8_t chunk[HASH_CHUNK * 3U];
+    Sha256 hash;
+
+    sha256_init(&hash);
+    for (uint32_t y = 0; y < buffers->height; y++) {
+        for (uint32_t x = 0; x < buffers->width; x += HASH_CHUNK) {
+            uint32_t count = buffers->width - x < HASH_CHUNK ? buffers->width - x : HASH_CHUNK;
+
+            for (uint32_t i = 0; i < count; i++) {
+                const uint8_t *at = words + y * buffers->pitch + (x + i) * 2U;
+                uint32_t word = (uint32_t) at[0] | ((uint32_t) at[1] << 8);
+                uint32_t red = five_five_five ? ((word >> 10) & 0x1FU) << 3 : (word >> 11) << 3;
+                uint32_t green =
+                    five_five_five ? ((word >> 5) & 0x1FU) << 3 : ((word >> 5) & 0x3FU) << 2;
+                uint32_t xrgb = red << 16 | green << 8 | (word & 0x1FU) << 3;
+                int32_t in_x = (int32_t) (x + i) - served.pointer_left;
+                int32_t in_y = (int32_t) y - served.pointer_top;
+                const GfxIconImage *image = served.pointer_image;
+
+                if (served.pointer_shown && in_x >= 0 && in_y >= 0 &&
+                    in_x < (int32_t) DISPLAY_POINTER_SIZE &&
+                    in_y < (int32_t) DISPLAY_POINTER_SIZE) {
+                    bool inside = image != NULL && (uint32_t) in_x < image->width &&
+                                  (uint32_t) in_y < image->height;
+                    bool keep = !inside || gfx_icon_masked(image, (uint32_t) in_x, (uint32_t) in_y);
+                    uint32_t colour =
+                        inside ? gfx_icon_xor(image, (uint32_t) in_x, (uint32_t) in_y) & 0x00FFFFFFU
+                               : 0;
+
+                    xrgb = (keep ? xrgb : 0U) ^ colour;
+                }
+                chunk[i * 3U] = (uint8_t) (xrgb >> 16);
+                chunk[i * 3U + 1U] = (uint8_t) (xrgb >> 8);
+                chunk[i * 3U + 2U] = (uint8_t) xrgb;
+            }
+            sha256_update(&hash, chunk, count * 3U);
+        }
+    }
+    sha256_final(&hash, digest);
+    *width = buffers->width;
+    *height = buffers->height;
+
+    return true;
 }

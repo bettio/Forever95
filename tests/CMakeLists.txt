@@ -19847,6 +19847,42 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # M4: an exclusive program's 16-bit screen through the display driver, held
+    # by its screendump, and what a focus loss and the level's end leave.
+    forever95_build_pe_fixture(
+        NAME app_gui_exclusive
+        SOURCE app_gui_exclusive.c
+        DEF kernel32_gui_exclusive.def
+        LIBRARIES user32_gui_exclusive.def gdi32_gui_exclusive.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_exclusive_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.exclusive_screen
+        APP "${gui_exclusive_fixture}"
+        SCREENDUMP "cd1260f638d78a6be330863b80558b97449544f7b580a1c19633ebb6981d8539"
+        LABELS "gui;gfx;win32"
+        TIMEOUT 60
+        EXPECT
+            "TEST_BEGIN: gui.exclusive_screen"
+            "GUI_FRAME_READY: scene=exclusive"
+            "GUI_FRAME_HASH: scene=exclusive fmt=rgb24 w=800 h=600 sha256=cd1260f638d78a6be330863b80558b97449544f7b580a1c19633ebb6981d8539"
+            "CHECK: excl_taken PASS"
+            "CHECK: excl_mode PASS"
+            "CHECK: excl_buffers PASS"
+            "CHECK: excl_shown PASS"
+            "CHECK: excl_flip PASS"
+            "CHECK: excl_lost PASS"
+            "CHECK: excl_restored PASS"
+            "CHECK: frame_captured PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # win32-gaps: a thread suspended while it waits in GetMessageA runs no
     # window procedure for a message sent to it until it is resumed.
     forever95_build_pe_fixture(

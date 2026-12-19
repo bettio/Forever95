@@ -18,6 +18,7 @@ extern "C" {
 #include "display_server.h"
 #include "icon.h"
 #include "phys.h"
+#include "sha256.h"
 
 /**
  * @brief Take a display server's offer (ADR-402): the desktop moves into its
@@ -137,6 +138,13 @@ void display_buffers_give(void);
  */
 bool display_buffer_show(uint32_t index, bool whole, int32_t left, int32_t top, int32_t right,
                          int32_t bottom);
+
+/** @brief The depth programs are told the screen has: 16 while an exclusive program's mode is. */
+uint32_t display_reported_bits(void);
+
+/** @brief The shown buffer as the screen shows it, hashed as RGB24 rows; false with none shown */
+bool display_shown_hash(uint8_t digest[SHA256_DIGEST_SIZE], uint32_t *width, uint32_t *height);
+void display_report_bits(uint32_t bits);
 
 /** @brief The desktop on the screen again, whole, waited for. */
 void display_desktop_show(void);
