@@ -701,6 +701,8 @@ extern "C" {
 #define DISPLAY_CALL_NOT_OWNER 2U
 #define DISPLAY_CALL_NOT_IN_FRONT 3U
 #define DISPLAY_CALL_NO_MEMORY 4U
+/* 0xF047's buffer for the desktop: GDI's drawing seen (FlipToGDISurface), the buffers kept. */
+#define DISPLAY_PRESENT_DESKTOP 0xFFFFFFFFU
 #define DISPLAY_DDSCL_NOWINDOWCHANGES 0x0004U
 #define DISPLAY_DDSCL_EXCLUSIVE 0x0010U
 

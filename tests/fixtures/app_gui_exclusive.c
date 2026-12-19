@@ -107,6 +107,7 @@ __declspec(dllimport) int __stdcall GetDeviceCaps(void *hdc, int nIndex);
 #define PRESENT_CALL 0xF047UL
 #define DONE 0UL
 #define NOT_IN_FRONT 3UL
+#define PRESENT_DESKTOP 0xFFFFFFFFUL
 #define DDSCL_FULLSCREEN 0x0001UL
 #define DDSCL_EXCLUSIVE 0x0010UL
 #define FORMAT_RGB555 3UL
@@ -244,6 +245,10 @@ void mainCRTStartup(void)
         if (private_call(PRESENT_CALL, 1, 0, 0) == DONE &&
             private_call(PRESENT_CALL, 5, 0, 0) == NOT_IN_FRONT) {
             checks |= APP_EXCL_FLIP;
+        }
+        if (private_call(PRESENT_CALL, PRESENT_DESKTOP, 0, 0) == DONE &&
+            private_call(PRESENT_CALL, 0, 0, 0) == DONE) {
+            checks |= APP_EXCL_DESKTOP;
         }
 
         before = *(volatile unsigned long *) buffers.state;

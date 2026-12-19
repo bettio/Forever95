@@ -2237,6 +2237,7 @@
 #define APP_EXCL_FLIP 0x0010
 #define APP_EXCL_LOST 0x0020
 #define APP_EXCL_RESTORED 0x0040
+#define APP_EXCL_DESKTOP 0x0080
 
 /* gui.exclusive_end: the exclusive-end program took the screen and set its mode (M4). */
 #define APP_EXCLEND_SET 0x0001

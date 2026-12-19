@@ -344,6 +344,11 @@ static uint32_t present(uint32_t index, uint32_t rect_at)
     if (exclusive.pid != process_id(process_current())) {
         return DISPLAY_CALL_NOT_OWNER;
     }
+    if (index == DISPLAY_PRESENT_DESKTOP) {
+        /* The level, the mode and the buffers stay; a buffer's next present shows it again. */
+        display_desktop_show();
+        return DISPLAY_CALL_DONE;
+    }
     if (!exclusive.held || index >= exclusive.buffers.count) {
         return DISPLAY_CALL_NOT_IN_FRONT;
     }

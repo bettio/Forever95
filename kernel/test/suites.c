@@ -12198,7 +12198,7 @@ static void run_exclusive_screen_checks(const SuiteContext *context)
         {"excl_taken", APP_EXCL_TAKEN},       {"excl_mode", APP_EXCL_MODE},
         {"excl_buffers", APP_EXCL_BUFFERS},   {"excl_shown", APP_EXCL_SHOWN},
         {"excl_flip", APP_EXCL_FLIP},         {"excl_lost", APP_EXCL_LOST},
-        {"excl_restored", APP_EXCL_RESTORED},
+        {"excl_restored", APP_EXCL_RESTORED}, {"excl_desktop", APP_EXCL_DESKTOP},
     };
 
     frame_scene = "exclusive";

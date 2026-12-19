@@ -19923,6 +19923,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: excl_flip PASS"
             "CHECK: excl_lost PASS"
             "CHECK: excl_restored PASS"
+            "CHECK: excl_desktop PASS"
             "CHECK: frame_captured PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
