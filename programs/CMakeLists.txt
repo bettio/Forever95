@@ -129,6 +129,23 @@ forever95_build_program(
     OUT_VARIABLE ddraw_library)
 set(FOREVER95_DDRAW_LIBRARY "${ddraw_library}" PARENT_SCOPE)
 
+# DSOUND.DLL, ours, in ring 3 (ADR-484): DirectX 3's DirectSound, which Windows
+# 95's reference has, at a base of our own beside DDRAW.DLL's, as DirectX 3's
+# lies in the shared arena too. It asks WINMM for the wave devices, so GUI
+# trees only; carried as a file on C: and as a boot module, never in the
+# kernel's image.
+forever95_build_program(
+    NAME DSOUND.DLL
+    DIRECTORY dsound
+    LIBRARY
+    EXPORTS dsound.def
+    IMAGE_BASE 0x7FD80000
+    ENTRY _DllMain@12
+    SOURCES dsound.c
+    IMPORTS winmm.def
+    OUT_VARIABLE dsound_library)
+set(FOREVER95_DSOUND_LIBRARY "${dsound_library}" PARENT_SCOPE)
+
 # W16HOST.EXE, the host a 16-bit Windows program runs in (ADR-269, ADR-276,
 # ADR-278): a windowed program, so GUI trees only, built from the VM host's
 # sources and its own. The kernel's LDT rule and the V86 monitor's decoder

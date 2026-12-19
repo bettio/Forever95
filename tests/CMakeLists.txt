@@ -23074,6 +23074,71 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "USER_EXCEPTION:"
                 "PANIC:"
                 "CPU_EXCEPTION:")
+
+        # DSOUND.DLL's exports (ADR-484), answering as DirectX 3's do with no
+        # wave device: no device made, whatever the GUID, NULL written out,
+        # none listed, and the DLL at its base within its slot. Its class
+        # object is a stub.
+        forever95_build_pe_fixture(
+            NAME app_dsound_none
+            SOURCE app_dsound_none.c
+            DEF kernel32_dsound_none.def
+            LIBRARIES dsound_dsound_none.def
+            PROFILE minimal
+            INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+            OUT_VARIABLE FOREVER95_APP_DSOUND_NONE_FIXTURE)
+
+        set(dsound_checks
+            "APP: entered"
+            "CHECK: dsound_create PASS"
+            "CHECK: dsound_create_refused PASS"
+            "CHECK: dsound_enumerate PASS"
+            "CHECK: dsound_enumerate_wide PASS"
+            "CHECK: dsound_unload PASS"
+            "CHECK: dsound_class_object PASS"
+            "CHECK: dsound_image PASS"
+            "CHECK: dsound_stack_balance PASS"
+            "DLL_STUB: DSOUND!DllGetClassObject"
+            "TEST_RESULT: PASS")
+
+        forever95_add_qemu_test(
+            NAME dsound.none
+            APP "${FOREVER95_APP_DSOUND_NONE_FIXTURE}"
+            LIBRARIES "${FOREVER95_DSOUND_LIBRARY}" "${FOREVER95_WINMM_LIBRARY}"
+            LABELS "dll;win32"
+            EXPECT ${dsound_checks}
+            REJECT
+                "PE_ERROR:"
+                "DLL_STUB: DSOUND!DirectSound"
+                "USER_EXCEPTION:"
+                "PANIC:"
+                "CPU_EXCEPTION:")
+
+        # The same answers with a Sound Blaster and its wave device, where
+        # DirectX 3 would list and open the device: that part is not built,
+        # and each call that would reach it says so once.
+        forever95_add_qemu_test(
+            NAME dsound.card
+            APP "${FOREVER95_APP_DSOUND_NONE_FIXTURE}"
+            SYSTEM wave
+            LIBRARIES "${FOREVER95_DSOUND_LIBRARY}" "${FOREVER95_WINMM_LIBRARY}"
+            SOUND sb16
+            LABELS "component;sound;dll;win32"
+            TIMEOUT 30
+            EXPECT
+                "COMPONENT_OUT: audio: offered 1 streams"
+                "CHECK: wave_offered PASS"
+                ${dsound_checks}
+                "CHECK: wave_after_run PASS"
+                "CHECK: wave_released PASS"
+                "DLL_STUB: DSOUND!DirectSoundCreate"
+                "DLL_STUB: DSOUND!DirectSoundEnumerateA"
+            REJECT
+                "PE_ERROR:"
+                "DLL_STUB: DSOUND!DirectSoundEnumerateW"
+                "USER_EXCEPTION:"
+                "PANIC:"
+                "CPU_EXCEPTION:")
     endif()
 
     # C: from the disk the boot carries (ADR-178): the FAT server mounts it

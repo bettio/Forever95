@@ -1,0 +1,7 @@
+LIBRARY DSOUND.DLL
+EXPORTS
+DirectSoundCreate@12 @1
+DirectSoundEnumerateA@8 @2
+DirectSoundEnumerateW@8 @3
+DllCanUnloadNow@0 @4
+DllGetClassObject@12 @5

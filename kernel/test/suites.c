@@ -348,6 +348,8 @@
 #define DDRAW_BLIT_SUITE "ddraw.blit"
 #define DDRAW_CHAIN_SUITE "ddraw.chain"
 #define DDRAW_STUBS_SUITE "ddraw.stubs"
+#define DSOUND_NONE_SUITE "dsound.none"
+#define DSOUND_CARD_SUITE "dsound.card"
 #define GUI_PINBALL_CALLS_SUITE "gui.pinball_calls"
 #define GUI_DISPLAY_MODES_SUITE "gui.display_modes"
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
@@ -4855,6 +4857,30 @@ static void run_ddraw_stubs_suite(const SuiteContext *context)
 
     run_self_checking_application(context, ddraw_stubs_checks,
                                   sizeof(ddraw_stubs_checks) / sizeof(ddraw_stubs_checks[0]));
+}
+
+/* DSOUND.DLL's program checks the same answers with a wave device and without (ADR-484). */
+static const AppCheck dsound_checks[] = {
+    {"dsound_create", APP_DSOUND_CREATE},
+    {"dsound_create_refused", APP_DSOUND_CREATE_REFUSED},
+    {"dsound_enumerate", APP_DSOUND_ENUMERATE},
+    {"dsound_enumerate_wide", APP_DSOUND_ENUMERATE_WIDE},
+    {"dsound_unload", APP_DSOUND_UNLOAD},
+    {"dsound_class_object", APP_DSOUND_CLASS_OBJECT},
+    {"dsound_image", APP_DSOUND_IMAGE},
+    {"dsound_stack_balance", APP_DSOUND_STACK_BALANCE},
+};
+
+static void run_dsound_none_suite(const SuiteContext *context)
+{
+    run_self_checking_application(context, dsound_checks,
+                                  sizeof(dsound_checks) / sizeof(dsound_checks[0]));
+}
+
+/* Over the Sound Blaster's start list, with the wave device DirectX 3 would open. */
+static void run_dsound_card_suite(const SuiteContext *context)
+{
+    run_wave_checks(context, dsound_checks, sizeof(dsound_checks) / sizeof(dsound_checks[0]), 2);
 }
 #endif
 
@@ -14145,6 +14171,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ddraw_chain_suite(context);
     } else if (strcmp(name, DDRAW_STUBS_SUITE) == 0) {
         run_ddraw_stubs_suite(context);
+    } else if (strcmp(name, DSOUND_NONE_SUITE) == 0) {
+        run_dsound_none_suite(context);
+    } else if (strcmp(name, DSOUND_CARD_SUITE) == 0) {
+        run_dsound_card_suite(context);
     } else if (strcmp(name, GUI_PINBALL_CALLS_SUITE) == 0) {
         run_pinball_calls_suite(context);
     } else if (strcmp(name, GUI_DISPLAY_MODES_SUITE) == 0) {

@@ -2902,6 +2902,16 @@
 #define APP_DDRAW_STUBS_UNWRITTEN 0x0002
 #define APP_DDRAW_STUBS_STACK_BALANCE 0x0004
 
+/* dsound.none and dsound.card, one bit per check their program makes (ADR-484). */
+#define APP_DSOUND_CREATE 0x0001
+#define APP_DSOUND_CREATE_REFUSED 0x0002
+#define APP_DSOUND_ENUMERATE 0x0004
+#define APP_DSOUND_ENUMERATE_WIDE 0x0008
+#define APP_DSOUND_UNLOAD 0x0010
+#define APP_DSOUND_CLASS_OBJECT 0x0020
+#define APP_DSOUND_IMAGE 0x0040
+#define APP_DSOUND_STACK_BALANCE 0x0080
+
 /* fs.mount, one bit per check the mount program makes (ADR-178). */
 #define APP_FS_MOUNT_PRESENT 0x0001
 #define APP_FS_MOUNT_MISSING 0x0002
