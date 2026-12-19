@@ -39,6 +39,9 @@
  */
 #define SURFACE_SLOT_A 0x30000000U
 #define SURFACE_SLOT_B 0x38000000U
+/* An exclusive program's buffers in the server's space (M4), each as far apart as a surface may be.
+ */
+#define BUFFER_SLOT_FIRST 0x40000000U
 #define SURFACE_MAX 0x1000000U
 #define SIDE_MIN 64U
 #define SIDE_MAX 8192U
@@ -72,6 +75,24 @@ static struct
     int32_t top;
     int32_t right;
     int32_t bottom;
+    /*
+     * An exclusive program's screen (M4): its buffers, which one the screen
+     * shows (0 the desktop, whose posts wait meanwhile), what was drawn in it
+     * and not posted, and the pointer's state to write with the next post.
+     */
+    DisplayBuffers buffers;
+    uint32_t shown;
+    bool buffer_pending;
+    int32_t buffer_left;
+    int32_t buffer_top;
+    int32_t buffer_right;
+    int32_t buffer_bottom;
+    bool pointer_pending;
+    bool pointer_shown;
+    int32_t pointer_left;
+    int32_t pointer_top;
+    const GfxIconImage *pointer_image;
+    bool pointer_sent;
 } served;
 
 bool display_is_served(void)
@@ -79,9 +100,43 @@ bool display_is_served(void)
     return served.in_use;
 }
 
+/* The pointer's picture as a card's cursor takes it: see-through where the mask is set or past it.
+ */
+static void write_pointer(DisplayServerHeader *header)
+{
+    const GfxIconImage *image = served.pointer_image;
+
+    header->pointer_shown = served.pointer_shown ? 1U : 0U;
+    header->pointer_left = served.pointer_left;
+    header->pointer_top = served.pointer_top;
+    /* The picture only when it changed: a move is its place alone. */
+    if (served.pointer_sent) {
+        return;
+    }
+
+    DisplayPointerColours *colours =
+        (DisplayPointerColours *) ((uint8_t *) header + DISPLAY_POINTER_COLOURS_AT);
+
+    for (uint32_t y = 0; y < DISPLAY_POINTER_SIZE; y++) {
+        for (uint32_t x = 0; x < DISPLAY_POINTER_SIZE; x++) {
+            uint32_t bit = y * DISPLAY_POINTER_SIZE + x;
+            bool inside = image != NULL && x < image->width && y < image->height;
+            uint8_t flag = (uint8_t) (0x80U >> (bit % 8U));
+
+            if (!inside || gfx_icon_masked(image, x, y)) {
+                header->pointer_and[bit / 8U] |= flag;
+            } else {
+                header->pointer_and[bit / 8U] &= (uint8_t) ~flag;
+            }
+            colours->xor_colour[bit] = inside ? gfx_icon_xor(image, x, y) & 0x00FFFFFFU : 0;
+        }
+    }
+    served.pointer_sent = true;
+}
+
 static void post(void)
 {
-    if (!served.in_use || !served.pending) {
+    if (!served.in_use) {
         return;
     }
 
@@ -91,15 +146,102 @@ static void post(void)
     if (served.changing || header->presented != posted) {
         return;
     }
-    header->left = served.left;
-    header->top = served.top;
-    header->right = served.right;
-    header->bottom = served.bottom;
+    if (served.shown == 0) {
+        if (!served.pending) {
+            return;
+        }
+        header->source = 0;
+        header->left = served.left;
+        header->top = served.top;
+        header->right = served.right;
+        header->bottom = served.bottom;
+        served.pending = false;
+    } else {
+        if (!served.buffer_pending) {
+            return;
+        }
+        if (served.pointer_pending) {
+            write_pointer(header);
+            served.pointer_pending = false;
+        }
+        header->source = served.shown;
+        header->left = served.buffer_left;
+        header->top = served.buffer_top;
+        header->right = served.buffer_right;
+        header->bottom = served.buffer_bottom;
+        served.buffer_pending = false;
+    }
     /* The rectangle is whole before the number says there is one. */
     __asm__ __volatile__("" : : : "memory");
     header->posted = posted + 1U;
-    served.pending = false;
     component_notify_from_kernel(served.server, served.server_generation, served.channel);
+}
+
+/* A rectangle of the shown buffer to post, cut to the buffer. */
+static void buffer_damage(int32_t left, int32_t top, int32_t right, int32_t bottom)
+{
+    if (left < 0) {
+        left = 0;
+    }
+    if (top < 0) {
+        top = 0;
+    }
+    if (right > (int32_t) served.buffers.width) {
+        right = (int32_t) served.buffers.width;
+    }
+    if (bottom > (int32_t) served.buffers.height) {
+        bottom = (int32_t) served.buffers.height;
+    }
+    if (left >= right || top >= bottom) {
+        return;
+    }
+    if (!served.buffer_pending) {
+        served.buffer_left = left;
+        served.buffer_top = top;
+        served.buffer_right = right;
+        served.buffer_bottom = bottom;
+        served.buffer_pending = true;
+        return;
+    }
+    served.buffer_left = left < served.buffer_left ? left : served.buffer_left;
+    served.buffer_top = top < served.buffer_top ? top : served.buffer_top;
+    served.buffer_right = right > served.buffer_right ? right : served.buffer_right;
+    served.buffer_bottom = bottom > served.buffer_bottom ? bottom : served.buffer_bottom;
+}
+
+static void pointer_box_damage(void)
+{
+    if (served.pointer_shown) {
+        buffer_damage(served.pointer_left, served.pointer_top,
+                      served.pointer_left + (int32_t) DISPLAY_POINTER_SIZE,
+                      served.pointer_top + (int32_t) DISPLAY_POINTER_SIZE);
+    }
+}
+
+void display_pointer(bool shown, int32_t x, int32_t y, const GfxIconImage *image)
+{
+    int32_t left = image != NULL ? x - image->hot_x : x;
+    int32_t top = image != NULL ? y - image->hot_y : y;
+
+    if (served.pointer_sent && shown == served.pointer_shown && left == served.pointer_left &&
+        top == served.pointer_top && image == served.pointer_image) {
+        return;
+    }
+    if (served.shown != 0) {
+        pointer_box_damage();
+    }
+    if (image != served.pointer_image) {
+        served.pointer_sent = false;
+    }
+    served.pointer_shown = shown;
+    served.pointer_left = left;
+    served.pointer_top = top;
+    served.pointer_image = image;
+    served.pointer_pending = true;
+    if (served.shown != 0) {
+        pointer_box_damage();
+        post();
+    }
 }
 
 void display_damage(int32_t left, int32_t top, int32_t right, int32_t bottom)
@@ -205,6 +347,7 @@ void display_served_server_ended(const Component *server)
         return;
     }
     served.in_use = false;
+    served.shown = 0;
     /* With no memory for it, the desktop stays in the surface, which is never given back. */
     if (!display_desktop_to_memory()) {
         serial_write_line("GUI: desktop stays in the display server's surface");
@@ -228,7 +371,8 @@ static bool in_thread(void)
 
 bool display_flush(void)
 {
-    if (!served.in_use) {
+    /* While a buffer is shown the desktop is not on the screen: its posts wait for its return. */
+    if (!served.in_use || served.shown != 0) {
         return true;
     }
     display_damage(0, 0, (int32_t) served.surface.width, (int32_t) served.surface.height);
@@ -447,4 +591,139 @@ display_change_t display_change(uint32_t width, uint32_t height)
     post();
 
     return DisplayChangeDone;
+}
+
+static uint32_t buffer_slot(uint32_t index)
+{
+    return BUFFER_SLOT_FIRST + index * SURFACE_MAX;
+}
+
+static void give_buffer(uint32_t index)
+{
+    if (served.in_use) {
+        (void) address_space_release(process_address_space_of(served.server->process),
+                                     buffer_slot(index));
+    }
+    (void) phys_release_range(display_memory(), served.buffers.frames[index]);
+}
+
+bool display_buffers_take(uint32_t count, uint32_t width, uint32_t height, uint32_t format,
+                          DisplayBuffers *out)
+{
+    if (!served.in_use || served.header->version < 3U || served.buffers.count != 0 || count == 0 ||
+        count > DISPLAY_SERVER_BUFFERS || width < SIDE_MIN || width > SIDE_MAX ||
+        height < SIDE_MIN || height > SIDE_MAX ||
+        (format != DISPLAY_FORMAT_RGB565 && format != DISPLAY_FORMAT_RGB555)) {
+        return false;
+    }
+
+    /* Rows of whole dwords, as a card's 16-bit modes keep them. */
+    uint32_t pitch = (width * 2U + 3U) & ~3U;
+    uint32_t size = (pitch * height + PHYS_FRAME_SIZE - 1U) & ~(PHYS_FRAME_SIZE - 1U);
+    AddressSpace *space = process_address_space_of(served.server->process);
+    DisplayServerHeader *header = served.header;
+    DisplayBuffers made = {count, format, width, height, pitch, {{0}}};
+
+    if (size > SURFACE_MAX) {
+        return false;
+    }
+    for (uint32_t i = 0; i < count; i++) {
+        bool taken = phys_allocate_aligned_range(display_memory(), size, PHYS_FRAME_SIZE,
+                                                 &made.frames[i]) == PhysOk;
+
+        if (taken) {
+            memset(phys_to_virt(made.frames[i].base), 0, made.frames[i].size);
+        }
+        if (!taken || address_space_share(space, buffer_slot(i), size, made.frames[i].base,
+                                          PAGE_READONLY, VmPageUser) != RegionsOk) {
+            if (taken) {
+                (void) phys_release_range(display_memory(), made.frames[i]);
+            }
+            for (uint32_t before = 0; before < i; before++) {
+                (void) address_space_release(space, buffer_slot(before));
+                (void) phys_release_range(display_memory(), made.frames[before]);
+            }
+            return false;
+        }
+        header->buffer_at[i] = buffer_slot(i);
+    }
+    header->buffer_format = format;
+    header->buffer_width = width;
+    header->buffer_height = height;
+    header->buffer_pitch = pitch;
+    served.buffers = made;
+    *out = made;
+
+    return true;
+}
+
+void display_buffers_give(void)
+{
+    if (served.buffers.count == 0) {
+        return;
+    }
+    display_desktop_show();
+    for (uint32_t i = 0; i < served.buffers.count; i++) {
+        give_buffer(i);
+    }
+    served.buffers.count = 0;
+}
+
+/* Whatever was posted is on the screen, waited for as a flush waits. */
+static bool wait_presented(void)
+{
+    for (uint32_t tick = 0; tick < FLUSH_TICKS; tick++) {
+        post();
+        if (!served.in_use) {
+            return false;
+        }
+        if (!served.buffer_pending && served.header->presented == served.header->posted) {
+            return true;
+        }
+        if (in_thread()) {
+            thread_sleep(1);
+        } else {
+            scheduler_run();
+        }
+    }
+    serial_write_line("GUI: the display server did not present a buffer in time");
+
+    return false;
+}
+
+bool display_buffer_show(uint32_t index, bool whole, int32_t left, int32_t top, int32_t right,
+                         int32_t bottom)
+{
+    if (!served.in_use || index >= served.buffers.count) {
+        return false;
+    }
+    if (served.shown != index + 1U) {
+        /* Another buffer, or the first: all of it, and the pointer over it. */
+        served.shown = index + 1U;
+        served.pointer_pending = true;
+        served.pointer_sent = false;
+        whole = true;
+    }
+    if (whole) {
+        buffer_damage(0, 0, (int32_t) served.buffers.width, (int32_t) served.buffers.height);
+    } else {
+        buffer_damage(left, top, right, bottom);
+    }
+
+    return wait_presented();
+}
+
+void display_desktop_show(void)
+{
+    if (served.shown == 0) {
+        return;
+    }
+    served.shown = 0;
+    served.buffer_pending = false;
+    (void) display_flush();
+}
+
+uint32_t display_shown(void)
+{
+    return served.shown;
 }

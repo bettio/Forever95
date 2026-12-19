@@ -15,6 +15,9 @@ extern "C" {
 #include <stdint.h>
 
 #include "component.h"
+#include "display_server.h"
+#include "icon.h"
+#include "phys.h"
 
 /**
  * @brief Take a display server's offer (ADR-402): the desktop moves into its
@@ -99,6 +102,55 @@ typedef enum
  * own size is done. The caller repaints what the new desktop shows.
  */
 display_change_t display_change(uint32_t width, uint32_t height);
+
+/* An exclusive program's buffers (M4), as display_buffers_take made them. */
+typedef struct
+{
+    uint32_t count;
+    uint32_t format;
+    uint32_t width;
+    uint32_t height;
+    uint32_t pitch;
+    PhysRange frames[DISPLAY_SERVER_BUFFERS];
+} DisplayBuffers;
+
+/**
+ * @brief Buffers of 16-bit words for an exclusive program's screen, shown to the server
+ *
+ * Each is frames of the kernel's, zeroed, mapped read only in the server's
+ * space; mapping them into the program is the caller's. Refused while a server
+ * of version 3 is not there, while buffers exist, or with no memory.
+ *
+ * @param format DISPLAY_FORMAT_RGB565 or DISPLAY_FORMAT_RGB555
+ */
+bool display_buffers_take(uint32_t count, uint32_t width, uint32_t height, uint32_t format,
+                          DisplayBuffers *out);
+
+/** @brief The buffers given back, the screen showing the desktop first. */
+void display_buffers_give(void);
+
+/**
+ * @brief A buffer on the screen, or a rectangle of the one shown, waited for
+ *
+ * The rectangle is the whole buffer when @p whole; the call returns once the
+ * server has presented it. False when it did not in time or has gone.
+ */
+bool display_buffer_show(uint32_t index, bool whole, int32_t left, int32_t top, int32_t right,
+                         int32_t bottom);
+
+/** @brief The desktop on the screen again, whole, waited for. */
+void display_desktop_show(void);
+
+/** @brief Whether the screen shows a buffer: 0 the desktop, else the buffer's number from 1. */
+uint32_t display_shown(void);
+
+/**
+ * @brief The pointer as the screen's cursor shows it, for a buffer's screen
+ *
+ * Called wherever the cursor is drawn or taken off; never waits. While a
+ * buffer is shown, the boxes it leaves and takes are posted with the buffer.
+ */
+void display_pointer(bool shown, int32_t x, int32_t y, const GfxIconImage *image);
 
 #ifdef __cplusplus
 }

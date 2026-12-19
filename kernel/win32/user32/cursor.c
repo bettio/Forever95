@@ -44,12 +44,15 @@ static void cursor_hide(GfxCursor *cursor, GfxSurface *surface)
 {
     damage_cursor(cursor);
     gfx_cursor_hide(cursor, surface);
+    display_pointer(false, cursor->x, cursor->y, cursor->image);
 }
 
 static void cursor_show(GfxCursor *cursor, GfxSurface *surface, int32_t x, int32_t y)
 {
     gfx_cursor_show(cursor, surface, x, y);
     damage_cursor(cursor);
+    /* Over an exclusive program's buffer the server draws it, as a card's cursor (M4). */
+    display_pointer(cursor->shown, cursor->x, cursor->y, cursor->image);
 }
 
 /*
