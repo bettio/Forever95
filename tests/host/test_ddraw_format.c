@@ -105,10 +105,22 @@ static void test_depths(void)
     host_expect_u32("4", ddraw_format_of_depth(4), DdrawFormatNone);
 }
 
+static void test_key_masks(void)
+{
+    host_expect_u32("an index", ddraw_format_key_mask(DdrawFormatPalette8), 0xFF);
+    host_expect_u32("5-5-5", ddraw_format_key_mask(DdrawFormatRgb555), 0x7FFF);
+    host_expect_u32("5-6-5", ddraw_format_key_mask(DdrawFormatRgb565), 0xFFFF);
+    host_expect_u32("24 bits", ddraw_format_key_mask(DdrawFormatRgb24), 0xFFFFFF);
+    host_expect_u32("32 bits, its top byte no colour's", ddraw_format_key_mask(DdrawFormatRgb32),
+                    0xFFFFFF);
+    host_expect_u32("no format", ddraw_format_key_mask(DdrawFormatNone), 0);
+}
+
 void test_ddraw_format(void)
 {
     test_described();
     test_round_trip();
     test_read();
     test_depths();
+    test_key_masks();
 }

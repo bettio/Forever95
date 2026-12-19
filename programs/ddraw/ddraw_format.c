@@ -103,6 +103,23 @@ uint32_t ddraw_format_bytes(ddraw_format_t format)
 }
 
 /* 16 bits are 5-6-5 on our display; PROVISIONAL until Q106DDRW's mode list. */
+/*
+ * A key leaves out the bits no colour has, 32 bits' top byte among them.
+ * PROVISIONAL until Q106SURF's key cases.
+ */
+uint32_t ddraw_format_key_mask(ddraw_format_t format)
+{
+    const FormatEntry *entry = entry_of(format);
+
+    if (entry == NULL) {
+        return 0;
+    }
+    if (entry->format == DdrawFormatPalette8) {
+        return 0xFFU;
+    }
+    return entry->red | entry->green | entry->blue;
+}
+
 ddraw_format_t ddraw_format_of_depth(uint32_t bits)
 {
     switch (bits) {

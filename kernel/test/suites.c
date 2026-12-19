@@ -345,6 +345,7 @@
 #define DDRAW_OBJECT_SUITE "ddraw.object"
 #define DDRAW_DISPLAY_SUITE "ddraw.display"
 #define DDRAW_SURFACE_SUITE "ddraw.surface"
+#define DDRAW_BLIT_SUITE "ddraw.blit"
 #define GUI_PINBALL_CALLS_SUITE "gui.pinball_calls"
 #define GUI_DISPLAY_MODES_SUITE "gui.display_modes"
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
@@ -4805,6 +4806,24 @@ static void run_ddraw_surface_suite(const SuiteContext *context)
 
     run_self_checking_application(context, ddraw_surface_checks,
                                   sizeof(ddraw_surface_checks) / sizeof(ddraw_surface_checks[0]));
+}
+
+static void run_ddraw_blit_suite(const SuiteContext *context)
+{
+    static const AppCheck ddraw_blit_checks[] = {
+        {"ddraw_blit_fill", APP_DDRAW_BLIT_FILL},
+        {"ddraw_blit_fill_refused", APP_DDRAW_BLIT_FILL_REFUSED},
+        {"ddraw_blit_copy", APP_DDRAW_BLIT_COPY},
+        {"ddraw_blit_overlap", APP_DDRAW_BLIT_OVERLAP},
+        {"ddraw_blit_stretch", APP_DDRAW_BLIT_STRETCH},
+        {"ddraw_blit_key", APP_DDRAW_BLIT_KEY},
+        {"ddraw_blit_refused", APP_DDRAW_BLIT_REFUSED},
+        {"ddraw_blit_busy", APP_DDRAW_BLIT_BUSY},
+        {"ddraw_blit_stack_balance", APP_DDRAW_BLIT_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, ddraw_blit_checks,
+                                  sizeof(ddraw_blit_checks) / sizeof(ddraw_blit_checks[0]));
 }
 #endif
 
@@ -14089,6 +14108,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ddraw_display_suite(context);
     } else if (strcmp(name, DDRAW_SURFACE_SUITE) == 0) {
         run_ddraw_surface_suite(context);
+    } else if (strcmp(name, DDRAW_BLIT_SUITE) == 0) {
+        run_ddraw_blit_suite(context);
     } else if (strcmp(name, GUI_PINBALL_CALLS_SUITE) == 0) {
         run_pinball_calls_suite(context);
     } else if (strcmp(name, GUI_DISPLAY_MODES_SUITE) == 0) {

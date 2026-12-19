@@ -563,6 +563,196 @@ static HRESULT WINAPI surface_unlock(IDirectDrawSurface *self, void *lpSurfaceDa
     return answer == DdrawUnlockDone ? DD_OK : DDERR_NOTLOCKED;
 }
 
+/* DirectX 3's Blt flags, and those DDRAW.DLL leaves to a card it does not have. */
+#define BLT_ALPHA 0x000001FFUL
+#define BLT_DEPTH 0x00F80000UL
+#define BLT_EFFECTS                                                                                \
+    (BLT_ALPHA | BLT_DEPTH | DDBLT_DDFX | DDBLT_DDROPS | DDBLT_KEYDEST | DDBLT_KEYDESTOVERRIDE |   \
+     DDBLT_ROP | DDBLT_ROTATIONANGLE)
+#define BLT_KNOWN                                                                                  \
+    (BLT_EFFECTS | DDBLT_ASYNC | DDBLT_COLORFILL | DDBLT_KEYSRC | DDBLT_KEYSRCOVERRIDE | DDBLT_WAIT)
+#define BLT_WITH_FX                                                                                \
+    (DDBLT_COLORFILL | DDBLT_DDFX | DDBLT_DDROPS | DDBLT_KEYDESTOVERRIDE | DDBLT_KEYSRCOVERRIDE |  \
+     DDBLT_ROP | DDBLT_ROTATIONANGLE)
+
+/* A program's rectangle, or the whole surface for none; is it a part with a pixel in it. */
+static BOOL blt_part(const SurfaceObject *surface, const RECT *rect, DdrawView *view)
+{
+    DdrawRect part;
+
+    part.left = 0;
+    part.top = 0;
+    part.right = (int32_t) surface->layout.width;
+    part.bottom = (int32_t) surface->layout.height;
+    if (rect != NULL) {
+        part.left = rect->left;
+        part.top = rect->top;
+        part.right = rect->right;
+        part.bottom = rect->bottom;
+    }
+    if (!ddraw_layout_rect_inside(&surface->layout, &part)) {
+        return FALSE;
+    }
+    view->pixels = surface->pixels + ddraw_layout_offset(&surface->layout, part.left, part.top);
+    view->pitch = surface->layout.pitch;
+    view->width = (uint32_t) (part.right - part.left);
+    view->height = (uint32_t) (part.bottom - part.top);
+    view->bytes_per_pixel = surface->layout.bytes_per_pixel;
+    return TRUE;
+}
+
+/* A blit holds its surfaces as a lock does, so neither changes hands while it runs. */
+static BOOL blt_hold(SurfaceObject *surface)
+{
+    uint32_t offset;
+    ddraw_lock_answer_t answer;
+
+    guard_take(surface);
+    answer = ddraw_lock_take(&surface->lock, &surface->layout, NULL, 0, &offset);
+    guard_give(surface);
+    return answer == DdrawLockTaken;
+}
+
+static void blt_let_go(SurfaceObject *surface)
+{
+    guard_take(surface);
+    ddraw_lock_give(&surface->lock, false, false, 0);
+    guard_give(surface);
+}
+
+/*
+ * A stretch within one surface goes through a copy of its source, the one
+ * blit here that asks the kernel for memory.
+ */
+static HRESULT blt_stretch_within(const DdrawView *destination, const DdrawView *source,
+                                  const DdrawKey *key)
+{
+    DdrawView copy;
+
+    copy.width = source->width;
+    copy.height = source->height;
+    copy.bytes_per_pixel = source->bytes_per_pixel;
+    copy.pitch = source->width * source->bytes_per_pixel;
+    copy.pixels = (uint8_t *) HeapAlloc(directdraw_heap, 0, copy.pitch * copy.height);
+    if (copy.pixels == NULL) {
+        return DDERR_OUTOFMEMORY;
+    }
+    ddraw_blit_copy(&copy, source, NULL);
+    ddraw_blit_stretch(destination, &copy, key);
+    HeapFree(directdraw_heap, 0, copy.pixels);
+    return DD_OK;
+}
+
+static HRESULT blt_copy(SurfaceObject *destination, const RECT *destination_rect,
+                        SurfaceObject *source, const RECT *source_rect, DWORD flags,
+                        const DDBLTFX *fx)
+{
+    DdrawView to;
+    DdrawView from;
+    DdrawKey key;
+    const DdrawKey *keying = NULL;
+    HRESULT answer = DD_OK;
+
+    if (!blt_part(destination, destination_rect, &to) || !blt_part(source, source_rect, &from)) {
+        return DDERR_INVALIDRECT;
+    }
+    if (source->format != destination->format) {
+        return DDERR_INVALIDPIXELFORMAT;
+    }
+    if ((flags & DDBLT_KEYSRCOVERRIDE) != 0) {
+        key.low = fx->ddckSrcColorkey.dwColorSpaceLowValue;
+        key.high = fx->ddckSrcColorkey.dwColorSpaceHighValue;
+        key.mask = ddraw_format_key_mask(source->format);
+        keying = &key;
+    }
+    if (!blt_hold(destination)) {
+        return DDERR_SURFACEBUSY;
+    }
+    if (source != destination && !blt_hold(source)) {
+        blt_let_go(destination);
+        return DDERR_SURFACEBUSY;
+    }
+    if (to.width == from.width && to.height == from.height) {
+        ddraw_blit_copy(&to, &from, keying);
+    } else if (source == destination) {
+        answer = blt_stretch_within(&to, &from, keying);
+    } else {
+        ddraw_blit_stretch(&to, &from, keying);
+    }
+    if (source != destination) {
+        blt_let_go(source);
+    }
+    blt_let_go(destination);
+    return answer;
+}
+
+/*
+ * Blt's checks, in an order still to be measured, then a fill or a copy done
+ * within the call: a blit is never still drawing. What DDRAW.DLL leaves to a
+ * card it does not have says so and fails, as the caps say it would.
+ * PROVISIONAL until Q106SURF's fill, copy and key cases.
+ */
+static HRESULT WINAPI surface_blt(IDirectDrawSurface *self, RECT *lpDestRect,
+                                  IDirectDrawSurface *lpDDSrcSurface, RECT *lpSrcRect,
+                                  DWORD dwFlags, DDBLTFX *lpDDBltFx)
+{
+    static unsigned char said_effects;
+    static unsigned char said_primary;
+    SurfaceInterface *held = surface_of(self);
+    SurfaceInterface *from;
+    SurfaceObject *destination;
+    DdrawView to;
+
+    if (held == NULL) {
+        return DDERR_INVALIDOBJECT;
+    }
+    if ((dwFlags & ~BLT_KNOWN) != 0 ||
+        ((dwFlags & DDBLT_KEYSRCOVERRIDE) != 0 && (dwFlags & DDBLT_KEYSRC) != 0) ||
+        ((dwFlags & DDBLT_KEYDESTOVERRIDE) != 0 && (dwFlags & DDBLT_KEYDEST) != 0)) {
+        return DDERR_INVALIDPARAMS;
+    }
+    if ((dwFlags & BLT_WITH_FX) != 0 &&
+        (lpDDBltFx == NULL || lpDDBltFx->dwSize != sizeof(*lpDDBltFx))) {
+        return DDERR_INVALIDPARAMS;
+    }
+    if ((dwFlags & BLT_EFFECTS) != 0) {
+        dll_stub_said("DDRAW!IDirectDrawSurface::Blt(effects)", &said_effects);
+        return DDERR_UNSUPPORTED;
+    }
+    destination = held->surface;
+    if ((dwFlags & DDBLT_COLORFILL) != 0) {
+        if (!blt_part(destination, lpDestRect, &to)) {
+            return DDERR_INVALIDRECT;
+        }
+        if (destination->pixels == NULL) {
+            dll_stub_said("DDRAW!IDirectDrawSurface::Blt(primary)", &said_primary);
+            return DDERR_UNSUPPORTED;
+        }
+        if (!blt_hold(destination)) {
+            return DDERR_SURFACEBUSY;
+        }
+        ddraw_blit_fill(&to, lpDDBltFx->dwFillColor);
+        blt_let_go(destination);
+        return DD_OK;
+    }
+    if (lpDDSrcSurface == NULL) {
+        return DDERR_INVALIDPARAMS;
+    }
+    from = surface_of(lpDDSrcSurface);
+    if (from == NULL) {
+        return DDERR_INVALIDOBJECT;
+    }
+    /* No surface has a key of its own while SetColorKey is not built. */
+    if ((dwFlags & DDBLT_KEYSRC) != 0) {
+        return DDERR_INVALIDPARAMS;
+    }
+    if (destination->pixels == NULL || from->surface->pixels == NULL) {
+        dll_stub_said("DDRAW!IDirectDrawSurface::Blt(primary)", &said_primary);
+        return DDERR_UNSUPPORTED;
+    }
+    return blt_copy(destination, lpDestRect, from->surface, lpSrcRect, dwFlags, lpDDBltFx);
+}
+
 #define SURFACE(field, function) DIRECTDRAW_ENTRY(IDirectDrawSurfaceVtbl, field, function)
 
 const IDirectDrawSurfaceVtbl directdraw_surface_methods = {
@@ -571,7 +761,7 @@ const IDirectDrawSurfaceVtbl directdraw_surface_methods = {
     SURFACE(Release, surface_release),
     SURFACE(AddAttachedSurface, directdraw_stub_IDirectDrawSurface_AddAttachedSurface),
     SURFACE(AddOverlayDirtyRect, directdraw_stub_IDirectDrawSurface_AddOverlayDirtyRect),
-    SURFACE(Blt, directdraw_stub_IDirectDrawSurface_Blt),
+    SURFACE(Blt, surface_blt),
     SURFACE(BltBatch, directdraw_stub_IDirectDrawSurface_BltBatch),
     SURFACE(BltFast, directdraw_stub_IDirectDrawSurface_BltFast),
     SURFACE(DeleteAttachedSurface, directdraw_stub_IDirectDrawSurface_DeleteAttachedSurface),

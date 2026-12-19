@@ -12,6 +12,7 @@
 #define _DIRECTDRAW_H_
 
 #include "ddraw.h"
+#include "ddraw_blit.h"
 #include "ddraw_caps.h"
 #include "ddraw_format.h"
 #include "ddraw_layout.h"
@@ -204,7 +205,6 @@ DWORD directdraw_video_free(DWORD total);
     X(IDirectDraw2, SetDisplayMode, 5)                                                             \
     X(IDirectDrawSurface, AddAttachedSurface, 1)                                                   \
     X(IDirectDrawSurface, AddOverlayDirtyRect, 1)                                                  \
-    X(IDirectDrawSurface, Blt, 5)                                                                  \
     X(IDirectDrawSurface, BltBatch, 3)                                                             \
     X(IDirectDrawSurface, BltFast, 5)                                                              \
     X(IDirectDrawSurface, DeleteAttachedSurface, 2)                                                \
