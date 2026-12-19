@@ -242,7 +242,15 @@ close every program and start the shell again. Windows 95's Registry Editor, `RE
 `C:\WINDOWS` too, started by typing `regedit` in the Start menu's Run box: it shows and edits the
 registry, exports and imports `.REG` files through Forever95's own Open and Save boxes, and
 finds, as Windows 95 does with no network, no computer to connect to and no printer to print
-on. Paint is in `C:\Program Files\Accessories`, as Windows 95 installs it, with its MFC DLLs in
+on. Display Properties is Forever95's own, `DESK.CPL` in `C:\WINDOWS\SYSTEM` opened by
+`CONTROL.EXE` in `C:\WINDOWS`: the desktop's context menu, Properties, or Start, Settings, Control
+Panel, which opens a folder of the applets, then Display, open it at its four pages. Background
+puts a pattern from `C:\WINDOWS\CONTROL.INI` or a wallpaper on the desktop, tiled or centred, and
+Settings changes the screen's size to any the display card lists, which Forever95 keeps if you
+say so within 15 seconds and puts back otherwise; Screen Saver and Appearance are there, grayed.
+It runs over Windows 95's `COMCTL32.DLL` when `local/` has it, and over Forever95's own, in
+`C:\WINDOWS\SYSTEM`, otherwise.
+Paint is in `C:\Program Files\Accessories`, as Windows 95 installs it, with its MFC DLLs in
 `C:\WINDOWS\SYSTEM`, and in the Start menu's Accessories beside Calculator and Notepad; WordPad
 is there too, beside it. A DOS program runs there as well: typed in the Run box,
 `c:\dos\hello.com` or `c:\dos\hello.exe` runs in Forever95's own DOS host, `DOSHOST.EXE` in
