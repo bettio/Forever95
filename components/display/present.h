@@ -86,6 +86,11 @@ void present_rect(const PresentScreen *screen, const PresentDesktop *desktop, in
  */
 void present_clear_outside(const PresentScreen *screen, const PresentDesktop *desktop);
 
+#define PRESENT_POINTER_SIZE 32U
+
+void present_pointer(const PresentScreen *screen, const uint8_t *and_mask, const uint32_t *colours,
+                     int32_t left, int32_t top);
+
 /**
  * @brief One desktop pixel as the screen stores it
  */

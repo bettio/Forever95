@@ -292,6 +292,63 @@ static bool adopt_boot_framebuffer(void)
     return true;
 }
 
+/* An exclusive program's words as the screen stores them (M4), made again when either changes. */
+static PresentTable words_table;
+static bool words_table_made;
+static PresentScreen words_table_screen;
+
+static bool same_field(PresentField a, PresentField b)
+{
+    return a.size == b.size && a.position == b.position;
+}
+
+static const PresentTable *words_table_for(present_words_t words)
+{
+    if (!words_table_made || words_table.words != words ||
+        !same_field(words_table_screen.red, screen.red) ||
+        !same_field(words_table_screen.green, screen.green) ||
+        !same_field(words_table_screen.blue, screen.blue)) {
+        present_table_make(&words_table, &screen, words);
+        words_table_screen = screen;
+        words_table_made = true;
+    }
+
+    return &words_table;
+}
+
+/*
+ * A post of an exclusive program's buffer (M4): its rectangle through the
+ * table, then, where the pointer's box meets it, the box from the buffer again
+ * and the pointer over it, so that no part of an old pointer stays.
+ */
+static void present_buffer(const DisplayServerHeader *header, uint32_t index, int32_t left,
+                           int32_t top, int32_t right, int32_t bottom)
+{
+    PresentBuffer buffer = {(const uint8_t *) header->buffer_at[index], header->buffer_width,
+                            header->buffer_height, header->buffer_pitch};
+    const PresentTable *table = words_table_for(
+        header->buffer_format == DISPLAY_FORMAT_RGB555 ? PresentWords555 : PresentWords565);
+
+    present_words_rect(&screen, table, &buffer, left, top, right, bottom);
+    if (!header->pointer_shown) {
+        return;
+    }
+
+    int32_t pointer_left = header->pointer_left;
+    int32_t pointer_top = header->pointer_top;
+    int32_t size = (int32_t) DISPLAY_POINTER_SIZE;
+
+    if (pointer_left >= right || pointer_top >= bottom || pointer_left + size <= left ||
+        pointer_top + size <= top) {
+        return;
+    }
+    present_words_rect(&screen, table, &buffer, pointer_left, pointer_top, pointer_left + size,
+                       pointer_top + size);
+    present_pointer(&screen, (const uint8_t *) (uintptr_t) header->pointer_and,
+                    (const uint32_t *) (control_at + DISPLAY_POINTER_COLOURS_AT), pointer_left,
+                    pointer_top);
+}
+
 static PresentDesktop desktop_of(const DisplayServerHeader *header)
 {
     return (PresentDesktop) {desktop_pixels, header->width, header->height, header->pitch};
@@ -402,9 +459,17 @@ void notified(microkit_channel ch)
         return;
     }
     if (has_screen) {
-        PresentDesktop desktop = desktop_of(header);
+        uint32_t source = header->source;
 
-        present_rect(&screen, &desktop, header->left, header->top, header->right, header->bottom);
+        if (source == 0) {
+            PresentDesktop desktop = desktop_of(header);
+
+            present_rect(&screen, &desktop, header->left, header->top, header->right,
+                         header->bottom);
+        } else if (source <= DISPLAY_SERVER_BUFFERS) {
+            present_buffer(header, source - 1U, header->left, header->top, header->right,
+                           header->bottom);
+        }
     }
     header->presented = posted;
     microkit_notify(KERNEL);

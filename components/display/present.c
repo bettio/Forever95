@@ -169,6 +169,45 @@ void present_words_rect(const PresentScreen *screen, const PresentTable *table,
     }
 }
 
+/*
+ * A pointer drawn as Windows draws a cursor, over what the screen shows: each
+ * pixel ANDed with its mask bit's all or nothing, then XORed with its colour
+ * as the screen stores it; cut at the screen's edges.
+ */
+void present_pointer(const PresentScreen *screen, const uint8_t *and_mask, const uint32_t *colours,
+                     int32_t left, int32_t top)
+{
+    uint32_t bytes = bytes_per_pixel(screen);
+
+    for (uint32_t row = 0; row < PRESENT_POINTER_SIZE; row++) {
+        int32_t y = top + (int32_t) row;
+
+        if (y < 0 || y >= (int32_t) screen->height) {
+            continue;
+        }
+        for (uint32_t column = 0; column < PRESENT_POINTER_SIZE; column++) {
+            int32_t x = left + (int32_t) column;
+
+            if (x < 0 || x >= (int32_t) screen->width) {
+                continue;
+            }
+
+            uint32_t bit = row * PRESENT_POINTER_SIZE + column;
+            bool keep = (and_mask[bit / 8U] & (0x80U >> (bit % 8U))) != 0;
+            uint8_t *at = screen->pixels + (uint32_t) y * screen->pitch + (uint32_t) x * bytes;
+            uint32_t value = 0;
+
+            for (uint32_t byte = 0; byte < bytes; byte++) {
+                value |= (uint32_t) at[byte] << (8U * byte);
+            }
+            value = (keep ? value : 0U) ^ present_pack(screen, colours[bit]);
+            for (uint32_t byte = 0; byte < bytes; byte++) {
+                at[byte] = (uint8_t) (value >> (8U * byte));
+            }
+        }
+    }
+}
+
 void present_clear_outside(const PresentScreen *screen, const PresentDesktop *desktop)
 {
     uint32_t bytes = bytes_per_pixel(screen);

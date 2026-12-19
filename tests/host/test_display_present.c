@@ -174,9 +174,43 @@ static void test_display_present_words(void)
                     wide[6 + 4] == 0xAAAAAAAA && wide[12] == 0xAAAAAAAA);
 }
 
+/* A pointer's picture: its top left pixel black, the next white, the next inverting, the rest left.
+ */
+static void test_display_present_pointer(void)
+{
+    uint32_t pixels[4 * 2];
+    uint8_t and_mask[PRESENT_POINTER_SIZE * PRESENT_POINTER_SIZE / 8];
+    uint32_t colours[PRESENT_POINTER_SIZE * PRESENT_POINTER_SIZE];
+    PresentScreen screen = screen_of((uint8_t *) pixels, 4, 2, 16, 32, (PresentField) {8, 16},
+                                     (PresentField) {8, 8}, (PresentField) {8, 0});
+
+    memset(and_mask, 0xFF, sizeof(and_mask));
+    memset(colours, 0, sizeof(colours));
+    and_mask[0] = 0x3F;
+    colours[1] = 0x00FFFFFF;
+    colours[2] = 0x00FFFFFF;
+    for (uint32_t i = 0; i < 8; i++) {
+        pixels[i] = 0x00123456;
+    }
+    present_pointer(&screen, and_mask, colours, 0, 0);
+    host_expect("a pointer's black, white, inverted and clear pixels",
+                pixels[0] == 0 && pixels[1] == 0x00FFFFFF && pixels[2] == 0x00EDCBA9 &&
+                    pixels[3] == 0x00123456 && pixels[4] == 0x00123456);
+
+    present_pointer(&screen, and_mask, colours, 3, 1);
+    host_expect("a pointer cut at the screen's corner",
+                pixels[7] == 0 && pixels[6] == 0x00123456 && pixels[3] == 0x00123456);
+
+    present_pointer(&screen, and_mask, colours, -1, 0);
+    host_expect("a pointer left of the screen draws its part on it",
+                pixels[0] == 0x00FFFFFF && pixels[1] == 0 && pixels[2] == 0x00EDCBA9 &&
+                    pixels[5] == 0x00123456);
+}
+
 void test_display_present(void)
 {
     test_display_present_formats();
     test_display_present_cuts();
     test_display_present_words();
+    test_display_present_pointer();
 }

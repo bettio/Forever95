@@ -16,16 +16,25 @@
  * magic and the version and offers the page with its surface
  * (COMPONENT_CALL_OFFER_DISPLAY); the kernel writes the surface's shape, then
  * posts what it drew, one rectangle at a time, and the server answers each
- * post once what it covers is on the screen.
+ * post once what it covers is on the screen. Since version 3 the page is two:
+ * the second holds the pointer's colours (DisplayPointerColours).
  */
 #define DISPLAY_SERVER_MAGIC 0x50534446U
-#define DISPLAY_SERVER_VERSION 2U
-#define DISPLAY_SERVER_REGION_SIZE 0x1000U
+#define DISPLAY_SERVER_VERSION 3U
+#define DISPLAY_SERVER_REGION_SIZE 0x2000U
 /* The most sizes a server lists (version 2). */
 #define DISPLAY_SERVER_MODES 32U
 
 /* The surface's pixels: 32 bits each, blue in the low byte, the high byte unused. */
 #define DISPLAY_FORMAT_XRGB8888 1U
+/* Version 3: an exclusive program's 16-bit words, blue lowest. */
+#define DISPLAY_FORMAT_RGB565 2U
+#define DISPLAY_FORMAT_RGB555 3U
+
+/* An exclusive program's buffers at most (version 3): a front one and three back ones. */
+#define DISPLAY_SERVER_BUFFERS 4U
+/* The pointer's side, in pixels (version 3). */
+#define DISPLAY_POINTER_SIZE 32U
 
 /* A size the server can show the desktop at. */
 typedef struct
@@ -76,7 +85,44 @@ typedef struct
     volatile uint32_t request_pitch;
     volatile uint32_t answered;
     volatile int32_t answer;
+    /*
+     * Version 3 (M4): what a post shows. 0 is the desktop; 1 to
+     * DISPLAY_SERVER_BUFFERS is that buffer of an exclusive program's, its
+     * words in @c buffer_format, @c buffer_width by @c buffer_height, rows
+     * @c buffer_pitch apart, mapped in the server's space at @c buffer_at,
+     * all written by the kernel before the post that first names them.
+     */
+    volatile uint32_t source;
+    volatile uint32_t buffer_format;
+    volatile uint32_t buffer_width;
+    volatile uint32_t buffer_height;
+    volatile uint32_t buffer_pitch;
+    volatile uint32_t buffer_at[DISPLAY_SERVER_BUFFERS];
+    /*
+     * The pointer over a buffer, as a card's cursor shows over an exclusive
+     * program's screen: whether it shows, where its picture's top left is,
+     * and the picture's AND mask, rows of four bytes, highest bit first; its
+     * colours are the second page's. Each pixel is the screen's ANDed with the
+     * mask and then XORed with the colour, as Windows draws a cursor. The
+     * kernel changes them only while no post is out, and posts the boxes the
+     * pointer leaves and takes.
+     */
+    volatile uint32_t pointer_shown;
+    volatile int32_t pointer_left;
+    volatile int32_t pointer_top;
+    volatile uint8_t pointer_and[DISPLAY_POINTER_SIZE * DISPLAY_POINTER_SIZE / 8U];
 } DisplayServerHeader;
+
+/* The second page (version 3): the pointer's XOR colours, 0x00RRGGBB, row by row. */
+typedef struct
+{
+    volatile uint32_t xor_colour[DISPLAY_POINTER_SIZE * DISPLAY_POINTER_SIZE];
+} DisplayPointerColours;
+
+#define DISPLAY_POINTER_COLOURS_AT 0x1000U
+
+_Static_assert(sizeof(DisplayServerHeader) <= DISPLAY_POINTER_COLOURS_AT,
+               "the header is the region's first page");
 
 /* A framebuffer as COMPONENT_CALL_MAP_FRAMEBUFFER describes the boot loader's. */
 typedef struct
