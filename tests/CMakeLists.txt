@@ -19906,6 +19906,26 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The same program faulting with its mode set, under one that waits for it.
+    forever95_add_qemu_test(
+        NAME gui.exclusive_crash
+        APP "${gui_exclusive_end_fixture}"
+        ARGS "/watch"
+        SYSTEM display
+        COMMAND_LINE "display gui.exclusive_crash"
+        LABELS "gui;win32"
+        TIMEOUT 30
+        EXPECT
+            "TEST_BEGIN: gui.exclusive_crash"
+            "USER_EXCEPTION:"
+            "CHECK: excl_crash_back PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: excl_crash_desktop PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:")
+
     forever95_add_qemu_test(
         NAME gui.exclusive_screen
         APP "${gui_exclusive_fixture}"

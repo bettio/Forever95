@@ -411,12 +411,13 @@ void user32_exclusive_process_gone(uint32_t pid)
         settle_later();
     }
     /*
-     * Its own thread ending it, with no GUI operation open, puts the screen
-     * back at once, as a crash leaves it too; the controller reaping it waits
-     * for a thread's next call.
+     * Its own thread ending it in a call of its own (ExitProcess), with no
+     * GUI operation open, puts the screen back at once, telling windows as a
+     * mode change does; ended any other way (a fault no handler took, the
+     * controller's reap), it waits for a thread's next call.
      */
     if (user32_exclusive_pending && thread != NULL && thread->state == ThreadRunning &&
-        !gui_gateway_held()) {
+        thread->serving != NULL && !gui_gateway_held()) {
         user32_exclusive_settle();
     }
 }

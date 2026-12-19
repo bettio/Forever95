@@ -2241,6 +2241,7 @@
 
 /* gui.exclusive_end: the exclusive-end program took the screen and set its mode (M4). */
 #define APP_EXCLEND_SET 0x0001
+#define APP_EXCLEND_CRASH_BACK 0x0002
 
 /* gui.suspend_send, one bit per check the suspend-send program makes (win32-gaps' holds). */
 #define APP_SUSPENDSEND_HELD 0x0001

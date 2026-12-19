@@ -3,3 +3,7 @@ EXPORTS
 GetModuleHandleA@4
 SetLastError@4
 ExitProcess@4
+GetCommandLineA@0
+CreateProcessA@40
+WaitForSingleObject@8
+CloseHandle@4

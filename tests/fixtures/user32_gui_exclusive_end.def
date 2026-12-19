@@ -4,3 +4,4 @@ RegisterClassA@4
 CreateWindowExA@48
 DefWindowProcA@16
 SetForegroundWindow@4
+GetSystemMetrics@4

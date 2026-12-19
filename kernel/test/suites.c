@@ -255,6 +255,7 @@
 #define GUI_CURSOR_GONE_SUITE "gui.cursor_gone"
 #define GUI_EXCLUSIVE_SCREEN_SUITE "gui.exclusive_screen"
 #define GUI_EXCLUSIVE_END_SUITE "gui.exclusive_end"
+#define GUI_EXCLUSIVE_CRASH_SUITE "gui.exclusive_crash"
 #define GUI_SUSPEND_SEND_SUITE "gui.suspend_send"
 #define GUI_CARRY_STRINGS_SUITE "gui.carry_strings"
 #define USER_WINDOW_TEXT_SUITE "user.window_text"
@@ -12169,29 +12170,51 @@ static void run_gui_frame_checks(const SuiteContext *context, const char *scene,
     qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
 }
 
+/* The desktop at its own mode again: 640x480, reported in 32 bits. */
+static bool desktop_back(void)
+{
+    const GfxSurface *desktop = display_desktop();
+
+    return desktop != NULL && desktop->width == 640U && desktop->height == 480U &&
+           display_reported_bits() == 32U;
+}
+
 /*
- * M4: an exclusive program's 16-bit buffer on the screen, held by the
- * screendump as the kernel says the screen shows it, its first wait for a
- * message being its frame; then the program's own checks.
- */
-/*
- * M4: a program that ends with its exclusive mode set, as a crash leaves it:
- * the desktop's mode back at its end, and nothing of the bigger screen kept.
+ * M4: a program that ends with its exclusive mode set: the desktop's mode
+ * back at its end, and nothing of the bigger screen kept.
  */
 static void run_exclusive_end_checks(const SuiteContext *context)
 {
     static const AppCheck end_checks[] = {
         {"excl_end_set", APP_EXCLEND_SET},
     };
-    const GfxSurface *desktop;
 
     run_self_checking_application(context, end_checks, sizeof(end_checks) / sizeof(end_checks[0]));
-    desktop = display_desktop();
-    qemu_test_check("excl_end_desktop", desktop != NULL && desktop->width == 640U &&
-                                            desktop->height == 480U &&
-                                            display_reported_bits() == 32U);
+    qemu_test_check("excl_end_desktop", desktop_back());
 }
 
+/*
+ * M4: a program that faults with its exclusive mode set, started by another
+ * that waits for it: the mode back at the waiter's next call. The faulting
+ * thread ends in no call of its own, where telling its windows would call
+ * into it outside the gate (the kernel's panic once).
+ */
+static void run_exclusive_crash_checks(const SuiteContext *context)
+{
+    static const AppCheck crash_checks[] = {
+        {"excl_crash_back", APP_EXCLEND_CRASH_BACK},
+    };
+
+    run_self_checking_application(context, crash_checks,
+                                  sizeof(crash_checks) / sizeof(crash_checks[0]));
+    qemu_test_check("excl_crash_desktop", desktop_back());
+}
+
+/*
+ * M4: an exclusive program's 16-bit buffer on the screen, held by the
+ * screendump as the kernel says the screen shows it, its first wait for a
+ * message being its frame; then the program's own checks.
+ */
 static void run_exclusive_screen_checks(const SuiteContext *context)
 {
     static const AppCheck exclusive_checks[] = {
@@ -14616,6 +14639,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_exclusive_screen_checks(context);
     } else if (strcmp(name, GUI_EXCLUSIVE_END_SUITE) == 0) {
         run_exclusive_end_checks(context);
+    } else if (strcmp(name, GUI_EXCLUSIVE_CRASH_SUITE) == 0) {
+        run_exclusive_crash_checks(context);
     } else if (strcmp(name, GUI_SUSPEND_SEND_SUITE) == 0) {
         run_suspend_send_checks(context);
     } else if (strcmp(name, GUI_CARRY_STRINGS_SUITE) == 0) {

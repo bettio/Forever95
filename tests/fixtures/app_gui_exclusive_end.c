@@ -44,6 +44,19 @@ __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
 __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg,
                                                     unsigned int wParam, long lParam);
 __declspec(dllimport) int __stdcall SetForegroundWindow(void *hWnd);
+__declspec(dllimport) char *__stdcall GetCommandLineA(void);
+__declspec(dllimport) int __stdcall CreateProcessA(const char *lpApplicationName,
+                                                   char *lpCommandLine, void *lpProcessAttributes,
+                                                   void *lpThreadAttributes, int bInheritHandles,
+                                                   unsigned long dwCreationFlags,
+                                                   void *lpEnvironment,
+                                                   const char *lpCurrentDirectory,
+                                                   void *lpStartupInfo,
+                                                   void *lpProcessInformation);
+__declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
+                                                                  unsigned long dwMilliseconds);
+__declspec(dllimport) int __stdcall CloseHandle(void *hObject);
+__declspec(dllimport) int __stdcall GetSystemMetrics(int nIndex);
 
 #define EXCLUSIVE_CALL 0xF044UL
 #define MODE_CALL 0xF045UL
@@ -52,6 +65,17 @@ __declspec(dllimport) int __stdcall SetForegroundWindow(void *hWnd);
 #define DDSCL_EXCLUSIVE 0x0010UL
 #define WS_POPUP 0x80000000UL
 #define WS_VISIBLE 0x10000000UL
+#define SM_CXSCREEN 0
+#define SM_CYSCREEN 1
+#define WAIT_OBJECT_0 0UL
+
+typedef struct
+{
+    void *hProcess;
+    void *hThread;
+    unsigned long dwProcessId;
+    unsigned long dwThreadId;
+} PROCESS_INFORMATION;
 
 static unsigned long private_call(unsigned long id, unsigned long ecx, unsigned long edx,
                                   unsigned long ebx)
@@ -66,11 +90,56 @@ static long __stdcall procedure(void *hwnd, unsigned int message, unsigned int w
     return DefWindowProcA(hwnd, message, wParam, lParam);
 }
 
+static int has_word(const char *line, const char *word)
+{
+    for (; *line != '\0'; line++) {
+        const char *a = line;
+        const char *b = word;
+
+        while (*b != '\0' && *a == *b) {
+            a++;
+            b++;
+        }
+        if (*b == '\0') {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
+/*
+ * /watch: this program again, with /crash, which faults with its mode set;
+ * this one's next call after its end finds the desktop's size again.
+ */
+static void watch(void)
+{
+    char line[] = "APP.EXE /crash";
+    unsigned long startup[17] = {68};
+    PROCESS_INFORMATION child;
+    unsigned long checks = 0;
+
+    if (CreateProcessA(0, line, 0, 0, 0, 0, 0, 0, startup, &child)) {
+        if (WaitForSingleObject(child.hProcess, 10000) == WAIT_OBJECT_0 &&
+            GetSystemMetrics(SM_CXSCREEN) == 640 && GetSystemMetrics(SM_CYSCREEN) == 480) {
+            checks |= APP_EXCLEND_CRASH_BACK;
+        }
+        CloseHandle(child.hThread);
+        CloseHandle(child.hProcess);
+    }
+    SetLastError(0);
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
     WNDCLASSA wc = {0};
     void *window;
+
+    if (has_word(GetCommandLineA(), "/watch")) {
+        watch();
+    }
 
     wc.lpfnWndProc = (void *) procedure;
     wc.hInstance = GetModuleHandleA(0);
@@ -83,6 +152,9 @@ void mainCRTStartup(void)
                      0) == DONE &&
         private_call(MODE_CALL, 800, 600, 16) == DONE) {
         checks |= APP_EXCLEND_SET;
+    }
+    if (has_word(GetCommandLineA(), "/crash")) {
+        *(volatile unsigned long *) 0 = checks;
     }
 
     SetLastError(0);
