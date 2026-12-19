@@ -10,3 +10,7 @@ LookupPrivilegeValueA@12
 OpenProcessToken@12
 OpenThreadToken@16
 SetSecurityDescriptorOwner@12
+OpenSCManagerA@12
+CloseServiceHandle@4
+RegSetValueExW@24
+RegCreateKeyExW@36

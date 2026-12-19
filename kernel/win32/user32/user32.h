@@ -329,7 +329,9 @@ extern "C" {
     X(SetClipboardViewer)                                                                          \
     X(CreateAcceleratorTableA)                                                                     \
     X(ChangeDisplaySettingsA)                                                                      \
-    X(EnumDisplaySettingsA)
+    X(EnumDisplaySettingsA)                                                                        \
+    X(LoadStringW)                                                                                 \
+    X(wsprintfW)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -886,6 +888,24 @@ uint32_t user32_request_close(uint32_t pid);
  * Never returns: the gateway stops the kernel.
  */
 void user32_class_probe(void);
+
+/*
+ * The names Windows 95's USER32 exports only as failing stubs: each answers as
+ * kernel32.h says of KERNEL32_W95_STUBS. Each is the name, how many DWORDs its
+ * arguments take and its answer; wsprintfW's caller removes its arguments
+ * itself.
+ */
+#define USER32_W95_STUBS(X)                                                                        \
+    X(LoadStringW, 4, 0)                                                                           \
+    X(wsprintfW, 0, 0)
+
+#define U32_W95_STUB_PARAMS_0 void
+#define U32_W95_STUB_PARAMS_4 DWORD, DWORD, DWORD, DWORD
+
+#define USER32_DECLARE_W95_STUB(name, dwords, answer)                                              \
+    DWORD WINAPI u32_##name(U32_W95_STUB_PARAMS_##dwords);
+
+USER32_W95_STUBS(USER32_DECLARE_W95_STUB)
 
 #ifdef __cplusplus
 }

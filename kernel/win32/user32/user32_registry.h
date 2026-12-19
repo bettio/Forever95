@@ -342,7 +342,9 @@ extern "C" {
     X(SetClipboardViewer, 4, 465)                                                                  \
     X(CreateAcceleratorTableA, 8, 66)                                                              \
     X(ChangeDisplaySettingsA, 8, 23)                                                               \
-    X(EnumDisplaySettingsA, 12, 183)
+    X(EnumDisplaySettingsA, 12, 183)                                                               \
+    X(LoadStringW, 16, 374)                                                                        \
+    X(wsprintfW, 0, 578)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

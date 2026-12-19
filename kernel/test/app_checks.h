@@ -864,13 +864,15 @@
 
 /*
  * advapi32.w95stubs, one bit per check the security program makes over
- * ADVAPI32's calls Windows 95 exports only as failing stubs (acrobat-setup).
+ * ADVAPI32's calls Windows 95 exports only as failing stubs (acrobat-setup;
+ * the service manager's and the wide registry calls, win32-gaps).
  */
 #define APP_ADVSTUBS_ANSWERS 0x0001
 #define APP_ADVSTUBS_TRUE_PAIR 0x0002
 #define APP_ADVSTUBS_ERRORS 0x0004
 #define APP_ADVSTUBS_UNWRITTEN 0x0008
 #define APP_ADVSTUBS_STACK_BALANCE 0x0010
+#define APP_ADVSTUBS_SERVICE_AND_WIDE 0x0020
 
 /* k32.badptr, one bit per check the pointer-check program makes (G1). */
 #define APP_BADPTR_READ 0x0001
@@ -2198,6 +2200,15 @@
 /* user.copydata, one bit per check of WM_COPYDATA between processes (ADR-217). */
 #define APP_COPYDATA_READ 0x0001
 #define APP_COPYDATA_ANSWERED 0x0002
+
+/*
+ * user.w95stubs, one bit per check the wide-call program makes over USER32's
+ * calls Windows 95 exports only as failing stubs (win32-gaps).
+ */
+#define APP_U32STUBS_ANSWERS 0x0001
+#define APP_U32STUBS_ERRORS 0x0002
+#define APP_U32STUBS_UNWRITTEN 0x0004
+#define APP_U32STUBS_STACK_BALANCE 0x0008
 
 /* gui.carry_strings: texts sent to another process's lists, edit and windows (ADR-287). */
 #define APP_CARRY_LIST 0x0001

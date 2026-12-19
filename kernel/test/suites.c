@@ -246,6 +246,7 @@
 #define GUI_ACTIVATION_SUITE "gui.activation"
 #define GUI_SHELL_HOOK_SUITE "gui.shell_hook"
 #define USER_COPYDATA_SUITE "user.copydata"
+#define USER_W95STUBS_SUITE "user.w95stubs"
 #define GUI_CARRY_STRINGS_SUITE "gui.carry_strings"
 #define USER_WINDOW_TEXT_SUITE "user.window_text"
 #define USER_DIALOG_LONG_TEXT_SUITE "user.dialog_long_text"
@@ -5541,6 +5542,7 @@ static void run_advapi32_w95stubs_checks(const SuiteContext *context)
         {"advstubs_errors", APP_ADVSTUBS_ERRORS},
         {"advstubs_unwritten", APP_ADVSTUBS_UNWRITTEN},
         {"advstubs_stack_balance", APP_ADVSTUBS_STACK_BALANCE},
+        {"advstubs_service_and_wide", APP_ADVSTUBS_SERVICE_AND_WIDE},
     };
 
     run_self_checking_application(context, advstubs_checks,
@@ -6929,6 +6931,19 @@ static void run_copydata_checks(const SuiteContext *context)
 
     run_self_checking_application(context, copydata_checks,
                                   sizeof(copydata_checks) / sizeof(copydata_checks[0]));
+}
+
+static void run_user_w95stubs_checks(const SuiteContext *context)
+{
+    static const AppCheck u32stubs_checks[] = {
+        {"u32stubs_answers", APP_U32STUBS_ANSWERS},
+        {"u32stubs_errors", APP_U32STUBS_ERRORS},
+        {"u32stubs_unwritten", APP_U32STUBS_UNWRITTEN},
+        {"u32stubs_stack_balance", APP_U32STUBS_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, u32stubs_checks,
+                                  sizeof(u32stubs_checks) / sizeof(u32stubs_checks[0]));
 }
 
 static void run_carry_strings_checks(const SuiteContext *context)
@@ -14114,6 +14129,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_shell_hook_checks(context);
     } else if (strcmp(name, USER_COPYDATA_SUITE) == 0) {
         run_copydata_checks(context);
+    } else if (strcmp(name, USER_W95STUBS_SUITE) == 0) {
+        run_user_w95stubs_checks(context);
     } else if (strcmp(name, GUI_CARRY_STRINGS_SUITE) == 0) {
         run_carry_strings_checks(context);
     } else if (strcmp(name, USER_WINDOW_TEXT_SUITE) == 0) {

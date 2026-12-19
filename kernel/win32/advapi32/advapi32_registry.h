@@ -19,9 +19,11 @@ extern "C" {
  * each name's place being its syscall ID within ADVAPI32's namespace. Only
  * what a measured program calls is here: the registry calls Windows 95's
  * COMCTL32, Q42SYS and Q58REG make, two of them by GetProcAddress,
- * REGEDIT's RegConnectRegistryA, and the security calls Acrobat Reader
- * 3.01's installer and uninstaller import, which Windows 95 exports only as
- * failing stubs (ADVAPI32_W95_STUBS in advapi32.h).
+ * REGEDIT's RegConnectRegistryA, and the calls Windows 95 exports only as
+ * failing stubs (ADVAPI32_W95_STUBS in advapi32.h): the security calls
+ * Acrobat Reader 3.01's installer and uninstaller import, the service
+ * manager's an InstallShield 5 engine imports, and the wide registry calls
+ * of a DirectX setup DLL.
  */
 #define ADVAPI32_EXPORTS(X)                                                                        \
     X(RegCloseKey, 4, 151)                                                                         \
@@ -52,7 +54,11 @@ extern "C" {
     X(LookupPrivilegeValueA, 12, 117)                                                              \
     X(OpenProcessToken, 12, 134)                                                                   \
     X(OpenThreadToken, 16, 139)                                                                    \
-    X(SetSecurityDescriptorOwner, 12, 213)
+    X(SetSecurityDescriptorOwner, 12, 213)                                                         \
+    X(OpenSCManagerA, 12, 135)                                                                     \
+    X(CloseServiceHandle, 4, 23)                                                                   \
+    X(RegSetValueExW, 24, 195)                                                                     \
+    X(RegCreateKeyExW, 36, 156)
 
 /*
  * Where ADVAPI32 sits: Windows 95's own place, 0xBFEC0000, which is inside

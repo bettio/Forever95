@@ -5651,7 +5651,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # acrobat-setup: ADVAPI32's security calls, which Windows 95 exports only
     # as failing stubs; Acrobat Reader 3.01's installer and uninstaller import
-    # them.
+    # them. win32-gaps: the service manager's calls an InstallShield 5 engine
+    # imports and the wide registry calls of a DirectX setup DLL, stubs too.
     forever95_build_pe_fixture(
         NAME app_advapi32_w95stubs
         SOURCE app_advapi32_w95stubs.c
@@ -5672,6 +5673,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: advstubs_errors PASS"
             "CHECK: advstubs_unwritten PASS"
             "CHECK: advstubs_stack_balance PASS"
+            "CHECK: advstubs_service_and_wide PASS"
             "CHECK: via_syscall_gate PASS"
             "TEST_RESULT: PASS"
         REJECT
@@ -19436,6 +19438,37 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_BEGIN: user.copydata"
             "CHECK: copydata_read PASS"
             "CHECK: copydata_answered PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # win32-gaps: USER32's LoadStringW and wsprintfW, which Windows 95 exports
+    # only as failing stubs and a DirectX setup DLL imports.
+    forever95_build_pe_fixture(
+        NAME app_user_w95stubs
+        SOURCE app_user_w95stubs.c
+        DEF kernel32_user_w95stubs.def
+        LIBRARIES user32_user_w95stubs.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE user_w95stubs_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.w95stubs
+        ALSO_CPU 486
+        APP "${user_w95stubs_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: user.w95stubs"
+            "CHECK: u32stubs_answers PASS"
+            "CHECK: u32stubs_errors PASS"
+            "CHECK: u32stubs_unwritten PASS"
+            "CHECK: u32stubs_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

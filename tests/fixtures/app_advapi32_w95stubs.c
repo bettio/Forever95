@@ -7,12 +7,12 @@
  * different compiler for a different target and keeps the Windows spelling of
  * the API it calls.
  *
- * The security program: ADVAPI32's security calls, which Windows 95 exports
- * only as failing stubs, each called once with buffers it could write. Each
- * must answer as Windows 95's does (TRUE for the two security-descriptor
- * calls, 0 for the rest), leave ERROR_CALL_NOT_IMPLEMENTED, write nothing, and
- * remove exactly its arguments. It reports what it found in its exit status
- * (ADR-029).
+ * The security program: ADVAPI32's calls Windows 95 exports only as failing
+ * stubs (the security calls, the service manager's and the wide registry
+ * calls), each called once with buffers it could write. Each must answer as
+ * Windows 95's does (TRUE for the two security-descriptor calls, 0 for the
+ * rest), leave ERROR_CALL_NOT_IMPLEMENTED, write nothing, and remove exactly
+ * its arguments. It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -38,6 +38,16 @@ __declspec(dllimport) unsigned long __stdcall OpenThreadToken(unsigned long, uns
                                                               unsigned long, unsigned long *);
 __declspec(dllimport) unsigned long __stdcall SetSecurityDescriptorOwner(void *, void *,
                                                                          unsigned long);
+__declspec(dllimport) unsigned long __stdcall OpenSCManagerA(const char *, const char *,
+                                                             unsigned long);
+__declspec(dllimport) unsigned long __stdcall CloseServiceHandle(unsigned long);
+__declspec(dllimport) long __stdcall RegSetValueExW(unsigned long, const unsigned short *,
+                                                    unsigned long, unsigned long,
+                                                    const unsigned char *, unsigned long);
+__declspec(dllimport) long __stdcall RegCreateKeyExW(unsigned long, const unsigned short *,
+                                                     unsigned long, unsigned short *,
+                                                     unsigned long, unsigned long, void *,
+                                                     unsigned long *, unsigned long *);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
@@ -45,6 +55,9 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define UNTOUCHED_ERROR 0x20005A5AUL
 #define SENTINEL 0xA5U
 #define BUFFER_SIZE 64
+#define HKEY_CURRENT_USER 0x80000001UL
+#define KEY_ALL_ACCESS 0xF003FUL
+#define REG_SZ 1UL
 
 static unsigned char buffer[BUFFER_SIZE];
 static unsigned long handle_out;
@@ -55,6 +68,9 @@ static int stack_balanced = 1;
 static int answers_right = 1;
 static int true_pair = 1;
 static int errors_right = 1;
+static int service_and_wide = 1;
+static const unsigned short key_name[] = {'S', 'o', 'f', 't', 'w', 'a', 'r', 'e', '\\', 'X', 0};
+static const unsigned short value_name[] = {'V', 0};
 
 static void arm(void)
 {
@@ -116,6 +132,23 @@ void mainCRTStartup(void)
     STUB(1, SetSecurityDescriptorOwner(buffer, buffer, 0), true_pair);
     if (true_pair) {
         checks |= APP_ADVSTUBS_TRUE_PAIR;
+    }
+
+    /*
+     * The service manager's and the wide registry calls: 0 each, which a
+     * registry call means as ERROR_SUCCESS though nothing was stored.
+     */
+    STUB(0, OpenSCManagerA(0, 0, KEY_ALL_ACCESS), service_and_wide);
+    STUB(0, CloseServiceHandle(0x5A5A5A5AUL), service_and_wide);
+    STUB(0,
+         (unsigned long) RegSetValueExW(HKEY_CURRENT_USER, value_name, 0, REG_SZ, buffer, 8),
+         service_and_wide);
+    STUB(0,
+         (unsigned long) RegCreateKeyExW(HKEY_CURRENT_USER, key_name, 0, 0, 0, KEY_ALL_ACCESS, 0,
+                                         &handle_out, &length_out),
+         service_and_wide);
+    if (service_and_wide) {
+        checks |= APP_ADVSTUBS_SERVICE_AND_WIDE;
     }
     if (errors_right) {
         checks |= APP_ADVSTUBS_ERRORS;
