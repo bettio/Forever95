@@ -441,6 +441,23 @@ def main():
          os.path.join(work, "refused.log"), "--slave-snapshot"], capture_output=True, text=True)
     expect("--slave-snapshot needs a slave",
            refusal.returncode == 2 and "--slave-snapshot needs --slave-drive" in refusal.stderr)
+    # A slave made outside the build may be a qcow2 image: QEMU reads it in place,
+    # through its snapshot alone, and the harness never copies it.
+    made = Path(work, "made.qcow2")
+    made.write_bytes(b"QFI\xfb" + bytes(508))
+    made_args = argparse.Namespace(qemu="qemu", memory=64, cpu=None, rtc=None, qmp_socket=None,
+                                   drive_copy="c.img", slave_copy=str(made), slave_snapshot=True,
+                                   iso=None, kernel="k", append=None, initrd=None, vga=None)
+    expect("a qcow2 slave is read as one, through the snapshot",
+           f"file={made},format=qcow2,if=ide,index=1,snapshot=on" in
+           harness.build_command(made_args))
+    refusal = subprocess.run(
+        [sys.executable, os.path.join(tools, "run_qemu_test.py"), "--kernel", "k", "--log",
+         os.path.join(work, "refused.log"), "--slave-drive", str(made)], capture_output=True,
+        text=True)
+    expect("a qcow2 slave needs --slave-snapshot",
+           refusal.returncode == 2 and "is a qcow2 image" in refusal.stderr and
+           not Path(work, "refused.slave.img").exists())
 
     args = argparse.Namespace(qemu="qemu", memory=64, cpu=None, rtc=None, qmp_socket=None,
                               drive_copy="c.img", slave_copy=None, iso=None, kernel=None,

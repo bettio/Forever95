@@ -108,14 +108,16 @@ def build_command(args):
     # build made and keeps what it wrote. An ISO boots first whichever is
     # there: a disk whose MBR has no code would otherwise be tried before it.
     # A slave the run only reads (--slave-snapshot) is the build's own, its few
-    # writes kept in QEMU's throwaway overlay instead of a copy of all of it.
+    # writes kept in QEMU's throwaway overlay instead of a copy of all of it; such a
+    # slave may be a qcow2 image made outside the build, read in place.
     drive_copy = getattr(args, "drive_copy", None)
     slave_copy = getattr(args, "slave_copy", None)
     if drive_copy:
         command += ["-drive", f"file={drive_copy},format=raw,if=ide,index=0"]
     if slave_copy:
         snapshot = ",snapshot=on" if getattr(args, "slave_snapshot", False) else ""
-        command += ["-drive", f"file={slave_copy},format=raw,if=ide,index=1{snapshot}"]
+        command += ["-drive",
+                    f"file={slave_copy},format={disk_format(slave_copy)},if=ide,index=1{snapshot}"]
     if (drive_copy or slave_copy) and args.iso:
         command += ["-boot", "d"]
 
@@ -195,6 +197,17 @@ def save_command(log, command):
 
 
 DISK_BLOCK = 4096
+QCOW2_MAGIC = b"QFI\xfb"
+
+
+def disk_format(path):
+    """QEMU's format for a disk: qcow2 when the file starts with qcow2's magic, else raw (a
+    file not there yet is a raw disk the build will make)."""
+    try:
+        with open(path, "rb") as reader:
+            return "qcow2" if reader.read(4) == QCOW2_MAGIC else "raw"
+    except OSError:
+        return "raw"
 
 
 def copy_disk(source, target):
@@ -752,7 +765,8 @@ def main():
     parser.add_argument("--slave-snapshot", action="store_true",
                         help="use --slave-drive as it is, not a copy: its writes go to QEMU's "
                              "throwaway overlay and are gone when the run ends, so each boot "
-                             "finds the disk the build made")
+                             "finds the disk the build made; the only way to give a qcow2 "
+                             "image as the slave")
     parser.add_argument("--sound", choices=("sb16",),
                         help="a sound card in the machine (ADR-380), its output played to "
                              "nothing")
@@ -900,6 +914,9 @@ def main():
             parser.error(f"putting files on the disk: {error}")
     if args.slave_snapshot and not args.slave_drive:
         parser.error("--slave-snapshot needs --slave-drive")
+    if args.slave_drive and not args.slave_snapshot and disk_format(args.slave_drive) == "qcow2":
+        parser.error(f"--slave-drive {args.slave_drive} is a qcow2 image, which a run never "
+                     "copies: give --slave-snapshot")
     args.slave_copy = None
     if args.slave_drive and args.slave_snapshot:
         args.slave_copy = args.slave_drive
