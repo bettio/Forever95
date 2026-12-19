@@ -357,6 +357,7 @@
 #define DDRAW_FLIP_SUITE "ddraw.flip"
 #define DDRAW_FLIP_SHOWN_SUITE "ddraw.flip_shown"
 #define DDRAW_LOST_SUITE "ddraw.lost"
+#define DDRAW_GDI_SUITE "ddraw.gdi"
 #define GUI_PINBALL_CALLS_SUITE "gui.pinball_calls"
 #define GUI_DISPLAY_MODES_SUITE "gui.display_modes"
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
@@ -4942,6 +4943,25 @@ static void run_ddraw_lost_suite(const SuiteContext *context)
 
     run_self_checking_application(context, ddraw_lost_checks,
                                   sizeof(ddraw_lost_checks) / sizeof(ddraw_lost_checks[0]));
+}
+
+static void run_ddraw_gdi_suite(const SuiteContext *context)
+{
+    static const AppCheck ddraw_gdi_checks[] = {
+        {"ddraw_gdi_not_found", APP_DDRAW_GDI_NOT_FOUND},
+        {"ddraw_gdi_normal_primary", APP_DDRAW_GDI_NORMAL_PRIMARY},
+        {"ddraw_gdi_chain_front", APP_DDRAW_GDI_CHAIN_FRONT},
+        {"ddraw_gdi_after_flip", APP_DDRAW_GDI_AFTER_FLIP},
+        {"ddraw_gdi_flipped_to", APP_DDRAW_GDI_FLIPPED_TO},
+        {"ddraw_gdi_flips_on", APP_DDRAW_GDI_FLIPS_ON},
+        {"ddraw_gdi_lost", APP_DDRAW_GDI_LOST},
+        {"ddraw_gdi_restored", APP_DDRAW_GDI_RESTORED},
+        {"ddraw_gdi_ended", APP_DDRAW_GDI_ENDED},
+        {"ddraw_gdi_stack_balance", APP_DDRAW_GDI_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, ddraw_gdi_checks,
+                                  sizeof(ddraw_gdi_checks) / sizeof(ddraw_gdi_checks[0]));
 }
 #endif
 
@@ -14343,6 +14363,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ddraw_flip_shown_suite(context);
     } else if (strcmp(name, DDRAW_LOST_SUITE) == 0) {
         run_ddraw_lost_suite(context);
+    } else if (strcmp(name, DDRAW_GDI_SUITE) == 0) {
+        run_ddraw_gdi_suite(context);
     } else if (strcmp(name, GUI_PINBALL_CALLS_SUITE) == 0) {
         run_pinball_calls_suite(context);
     } else if (strcmp(name, GUI_DISPLAY_MODES_SUITE) == 0) {

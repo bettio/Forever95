@@ -23269,8 +23269,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "DLL_STUB: DDRAW!IDirectDraw::CreatePalette"
                 "DLL_STUB: DDRAW!IDirectDraw::DuplicateSurface"
                 "DLL_STUB: DDRAW!IDirectDraw::EnumSurfaces"
-                "DLL_STUB: DDRAW!IDirectDraw::FlipToGDISurface"
-                "DLL_STUB: DDRAW!IDirectDraw::GetGDISurface"
                 "DLL_STUB: DDRAW!IDirectDrawSurface::AddAttachedSurface"
                 "DLL_STUB: DDRAW!IDirectDrawSurface::AddOverlayDirtyRect"
                 "DLL_STUB: DDRAW!IDirectDrawSurface::BltBatch"
@@ -23532,6 +23530,50 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: ddraw_lost_system_kept PASS"
                 "CHECK: ddraw_lost_ended PASS"
                 "CHECK: ddraw_lost_stack_balance PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "PE_ERROR:"
+                "DLL_STUB:"
+                "USER_EXCEPTION:"
+                "PANIC:"
+                "CPU_EXCEPTION:")
+
+        # The GDI surface (ADR-490): none without a primary, the normal level's
+        # primary, a chain's first front buffer wherever flips have moved it,
+        # FlipToGDISurface making it the front again, a lost chain, and a
+        # restored one starting from its front again.
+        forever95_build_pe_fixture(
+            NAME app_ddraw_gdi
+            SOURCE app_ddraw_gdi.c
+            DEF kernel32_ddraw_gdi.def
+            LIBRARIES ddraw_ddraw_gdi.def user32_ddraw_gdi.def
+            PROFILE minimal
+            INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+            OUT_VARIABLE FOREVER95_APP_DDRAW_GDI_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME ddraw.gdi
+            APP "${FOREVER95_APP_DDRAW_GDI_FIXTURE}"
+            SYSTEM display
+            LIBRARIES "${FOREVER95_DDRAW_LIBRARY}"
+            COMMAND_LINE "display ddraw.gdi"
+            VGA std
+            LABELS "dll;win32;component"
+            TIMEOUT 30
+            EXPECT
+                "CHECK: display_started PASS"
+                "GUI: desktop served by display 640x480"
+                "APP: entered"
+                "CHECK: ddraw_gdi_not_found PASS"
+                "CHECK: ddraw_gdi_normal_primary PASS"
+                "CHECK: ddraw_gdi_chain_front PASS"
+                "CHECK: ddraw_gdi_after_flip PASS"
+                "CHECK: ddraw_gdi_flipped_to PASS"
+                "CHECK: ddraw_gdi_flips_on PASS"
+                "CHECK: ddraw_gdi_lost PASS"
+                "CHECK: ddraw_gdi_restored PASS"
+                "CHECK: ddraw_gdi_ended PASS"
+                "CHECK: ddraw_gdi_stack_balance PASS"
                 "TEST_RESULT: PASS"
             REJECT
                 "PE_ERROR:"

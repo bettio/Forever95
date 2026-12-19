@@ -2969,6 +2969,18 @@
 #define APP_DDRAW_LOST_ENDED 0x0020
 #define APP_DDRAW_LOST_STACK_BALANCE 0x0040
 
+/* ddraw.gdi, one bit per check its program makes of the GDI surface (ADR-490). */
+#define APP_DDRAW_GDI_NOT_FOUND 0x0001
+#define APP_DDRAW_GDI_NORMAL_PRIMARY 0x0002
+#define APP_DDRAW_GDI_CHAIN_FRONT 0x0004
+#define APP_DDRAW_GDI_AFTER_FLIP 0x0008
+#define APP_DDRAW_GDI_FLIPPED_TO 0x0010
+#define APP_DDRAW_GDI_FLIPS_ON 0x0020
+#define APP_DDRAW_GDI_LOST 0x0040
+#define APP_DDRAW_GDI_RESTORED 0x0080
+#define APP_DDRAW_GDI_ENDED 0x0100
+#define APP_DDRAW_GDI_STACK_BALANCE 0x0200
+
 /* fs.mount, one bit per check the mount program makes (ADR-178). */
 #define APP_FS_MOUNT_PRESENT 0x0001
 #define APP_FS_MOUNT_MISSING 0x0002

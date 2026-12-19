@@ -344,6 +344,7 @@ static HRESULT create_chain(DirectDrawObject *owner, const DdrawMode *screen, DW
         last->attached = back;
         last = back;
     }
+    front->gdi_pixels = front->pixels;
     owner->primary = front;
     *out = (IDirectDrawSurface *) &front->first;
     return DD_OK;
@@ -795,6 +796,7 @@ static HRESULT chain_restore(SurfaceObject *front, const DdrawMode *screen)
         take_buffer(at, &buffers, index++);
         at = at->attached;
     } while (at != front);
+    front->gdi_pixels = front->pixels;
     front->shown_at = 0;
     return DD_OK;
 }
@@ -1071,6 +1073,113 @@ static HRESULT WINAPI surface_blt(IDirectDrawSurface *self, RECT *lpDestRect,
 #define FLIP_RING_MAX 16U
 
 /*
+ * The chain's memory moved along it, or between its front and @p wanted, as
+ * ddraw_chain_flipped orders it; refused while any buffer is locked
+ * (DDERR_SURFACEBUSY) or when @p wanted is not one of its back buffers
+ * (DDERR_INVALIDPARAMS), both PROVISIONAL. Under the DLL's lock.
+ */
+static HRESULT chain_move(SurfaceObject *front, const SurfaceObject *wanted)
+{
+    SurfaceObject *ring[FLIP_RING_MAX];
+    BYTE *memory[FLIP_RING_MAX];
+    DWORD buffers[FLIP_RING_MAX];
+    SurfaceObject *at = front;
+    uint32_t count = 0;
+    uint32_t target = 0;
+
+    do {
+        if (count == FLIP_RING_MAX) {
+            return DDERR_UNSUPPORTED;
+        }
+        if (at->lock.locked) {
+            return DDERR_SURFACEBUSY;
+        }
+        if (wanted != NULL && at == wanted && at != front) {
+            target = count;
+        }
+        ring[count] = at;
+        memory[count] = at->pixels;
+        buffers[count] = at->buffer;
+        count++;
+        at = at->attached;
+    } while (at != front);
+    if (wanted != NULL && target == 0) {
+        return DDERR_INVALIDPARAMS;
+    }
+    for (uint32_t index = 0; index < count; index++) {
+        uint32_t from = ddraw_chain_flipped(count, index, target);
+
+        ring[index]->pixels = memory[from];
+        ring[index]->buffer = buffers[from];
+    }
+    return DD_OK;
+}
+
+/* The chain's surface whose memory GDI treats as the screen: the first front buffer's. */
+static SurfaceObject *gdi_surface_of(SurfaceObject *primary)
+{
+    SurfaceObject *at = primary;
+
+    if (primary->front != primary) {
+        return primary;
+    }
+    do {
+        if (at->pixels == primary->gdi_pixels) {
+            return at;
+        }
+        at = at->attached;
+    } while (at != primary);
+    return primary;
+}
+
+/*
+ * GetGDISurface (ADR-490): a chain's first front buffer, wherever flips have
+ * moved its memory, as DirectX hands it out, or the primary at the normal
+ * level; with no primary DDERR_NOTFOUND, as DirectX 3 answers (Q106DDRW).
+ */
+HRESULT directdraw_gdi_surface(DirectDrawObject *owner, IDirectDrawSurface **out)
+{
+    SurfaceObject *surface;
+
+    if (owner->primary == NULL) {
+        return DDERR_NOTFOUND;
+    }
+    surface = gdi_surface_of(owner->primary);
+    hold(&surface->first);
+    *out = (IDirectDrawSurface *) &surface->first;
+    return DD_OK;
+}
+
+/*
+ * FlipToGDISurface's part in the chain (ADR-490): the first front buffer's
+ * memory made the front's again; with no primary DDERR_NOTFOUND (Q106DDRW);
+ * a lost chain DDERR_SURFACELOST. A primary with no chain has nothing to move.
+ */
+HRESULT directdraw_flip_to_gdi(DirectDrawObject *owner, BOOL *shown)
+{
+    SurfaceObject *primary = owner->primary;
+    SurfaceObject *gdi;
+    HRESULT answer = DD_OK;
+
+    *shown = FALSE;
+    if (primary == NULL) {
+        return DDERR_NOTFOUND;
+    }
+    if (primary->front != primary) {
+        return DD_OK;
+    }
+    if (surface_lost(primary)) {
+        return DDERR_SURFACELOST;
+    }
+    gdi = gdi_surface_of(primary);
+    if (gdi != primary) {
+        answer = chain_move(primary, gdi);
+    }
+    *shown = answer == DD_OK && primary->buffer != DIRECTDRAW_NO_BUFFER;
+    return answer;
+}
+
+/*
  * A flip moves the chain's memory along it, or to a target, the front taking
  * the next buffer's, as DirectX 6 does (Q106FULL; ddraw_chain_flipped), and
  * shows the front's new buffer through M4. It is done at the next vertical
@@ -1087,15 +1196,9 @@ static HRESULT WINAPI surface_flip(IDirectDrawSurface *self,
     static unsigned char said_unshown;
     SurfaceInterface *held = surface_checked(self);
     SurfaceInterface *wanted = NULL;
-    SurfaceObject *ring[FLIP_RING_MAX];
-    BYTE *memory[FLIP_RING_MAX];
-    DWORD buffers[FLIP_RING_MAX];
     SurfaceObject *front;
-    SurfaceObject *at;
     uint32_t frequency;
-    uint32_t count = 0;
-    uint32_t target = 0;
-    HRESULT answer = DD_OK;
+    HRESULT answer;
 
     if (held == NULL) {
         return DDERR_INVALIDOBJECT;
@@ -1123,35 +1226,7 @@ static HRESULT WINAPI surface_flip(IDirectDrawSurface *self,
         directdraw_wait_until(front->shown_at);
     }
     EnterCriticalSection(&directdraw_lock);
-    at = front;
-    do {
-        if (count == FLIP_RING_MAX) {
-            answer = DDERR_UNSUPPORTED;
-            break;
-        }
-        if (wanted != NULL && at == wanted->surface && at != front) {
-            target = count;
-        }
-        if (at->lock.locked) {
-            answer = DDERR_SURFACEBUSY;
-        }
-        ring[count] = at;
-        memory[count] = at->pixels;
-        buffers[count] = at->buffer;
-        count++;
-        at = at->attached;
-    } while (at != front);
-    if (answer == DD_OK && wanted != NULL && target == 0) {
-        answer = DDERR_INVALIDPARAMS;
-    }
-    if (answer == DD_OK) {
-        for (uint32_t index = 0; index < count; index++) {
-            uint32_t from = ddraw_chain_flipped(count, index, target);
-
-            ring[index]->pixels = memory[from];
-            ring[index]->buffer = buffers[from];
-        }
-    }
+    answer = chain_move(front, wanted != NULL ? wanted->surface : NULL);
     LeaveCriticalSection(&directdraw_lock);
     if (answer != DD_OK) {
         return answer;

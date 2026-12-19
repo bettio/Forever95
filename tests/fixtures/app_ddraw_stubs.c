@@ -110,14 +110,11 @@ static void object_stubs(IDirectDraw *dd)
     STUB(dd->lpVtbl->EnumSurfaces(dd, DDENUMSURFACES_ALL, OUT(DDSURFACEDESC *), NULL,
                                   CALLBACK_OF(LPDDENUMSURFACESCALLBACK)),
          UNSUPPORTED);
-    STUB(dd->lpVtbl->FlipToGDISurface(dd), UNSUPPORTED);
-    STUB(dd->lpVtbl->GetGDISurface(dd, OUT(IDirectDrawSurface **)), UNSUPPORTED);
 }
 
 static void second_stubs(IDirectDraw2 *dd2)
 {
     STUB(dd2->lpVtbl->Compact(dd2), UNSUPPORTED);
-    STUB(dd2->lpVtbl->GetGDISurface(dd2, OUT(IDirectDrawSurface **)), UNSUPPORTED);
 }
 
 static void surface_stubs(IDirectDrawSurface *surface)

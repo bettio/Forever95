@@ -150,6 +150,8 @@ struct SurfaceObject
     DWORD generation;
     /* The front's: when its last flip shows, at the next vertical blank (ADR-486). */
     uint64_t shown_at;
+    /* The front's: the memory GDI treats as the screen, its first buffer's (ADR-490). */
+    BYTE *gdi_pixels;
     /* The part a lock handed out, to show on the screen at its unlock. */
     RECT locked_part;
     BOOL locked_whole;
@@ -234,6 +236,9 @@ DWORD directdraw_display_set_mode(DWORD width, DWORD height, DWORD bits);
 #define DIRECTDRAW_DISPLAY_BUFFERS_MAX 4U
 #define DIRECTDRAW_DISPLAY_RGB555 3U
 #define DIRECTDRAW_NO_BUFFER 0xFFFFFFFFUL
+/* 0xF047's index for the desktop GDI draws on, the level, mode and buffers kept
+ * (the kernel's DISPLAY_PRESENT_DESKTOP). */
+#define DIRECTDRAW_DISPLAY_PRESENT_DESKTOP 0xFFFFFFFFUL
 
 typedef struct DirectDrawBuffers
 {
@@ -282,6 +287,21 @@ HRESULT directdraw_surface_create(DirectDrawObject *owner, const DdrawMode *scre
                                   DWORD video_total, DDSURFACEDESC *desc, IDirectDrawSurface **out,
                                   IUnknown *outer);
 
+/**
+ * @brief The surface whose memory GDI treats as the screen, held once more,
+ *        under the DLL's lock
+ *
+ * @return DDERR_NOTFOUND with no primary
+ */
+HRESULT directdraw_gdi_surface(DirectDrawObject *owner, IDirectDrawSurface **out);
+
+/**
+ * @brief Makes a chain's first front buffer the front again, under the DLL's lock
+ *
+ * @param shown Set when the desktop is to be shown in place of the chain's buffers
+ */
+HRESULT directdraw_flip_to_gdi(DirectDrawObject *owner, BOOL *shown);
+
 /** @brief Ends every surface of an object that ends, under the DLL's lock */
 void directdraw_surfaces_end(DirectDrawObject *owner);
 
@@ -306,8 +326,6 @@ DWORD directdraw_video_free(DWORD total);
     X(IDirectDraw, CreatePalette, 4)                                                               \
     X(IDirectDraw, DuplicateSurface, 2)                                                            \
     X(IDirectDraw, EnumSurfaces, 4)                                                                \
-    X(IDirectDraw, FlipToGDISurface, 0)                                                            \
-    X(IDirectDraw, GetGDISurface, 1)                                                               \
     X(IDirectDrawSurface, AddAttachedSurface, 1)                                                   \
     X(IDirectDrawSurface, AddOverlayDirtyRect, 1)                                                  \
     X(IDirectDrawSurface, BltBatch, 3)                                                             \

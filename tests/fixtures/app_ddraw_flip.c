@@ -304,12 +304,15 @@ static int memory_moves(IDirectDrawSurface *front, IDirectDrawSurface *back,
            back_word == 0x1111;
 }
 
-/* Only a chain's front flips, with no flag but DDFLIP_WAIT. */
+/*
+ * Only a chain's front flips, with no flag but DDFLIP_WAIT, to none of its
+ * back buffers or one of them, and with none of its buffers locked.
+ */
 static int flips_refused(IDirectDraw *dd, IDirectDrawSurface *front, IDirectDrawSurface *back)
 {
     IDirectDrawSurface *plain = NULL;
     DDSURFACEDESC desc;
-    HRESULT answers[3] = {DD_OK, DD_OK, DD_OK};
+    HRESULT answers[5] = {DD_OK, DD_OK, DD_OK, DD_OK, DD_OK};
 
     answers[0] = flip(back, NULL, DDFLIP_WAIT);
     answers[1] = flip(front, NULL, 0x00000002);
@@ -321,10 +324,16 @@ static int flips_refused(IDirectDraw *dd, IDirectDrawSurface *front, IDirectDraw
     desc.ddsCaps.dwCaps = DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY;
     if (dd->lpVtbl->CreateSurface(dd, &desc, &plain, NULL) == DD_OK && plain != NULL) {
         answers[2] = flip(plain, NULL, DDFLIP_WAIT);
+        answers[3] = flip(front, plain, DDFLIP_WAIT);
         plain->lpVtbl->Release(plain);
     }
+    if (lock(back, NULL, &desc) == DD_OK) {
+        answers[4] = flip(front, NULL, DDFLIP_WAIT);
+        unlock(back, NULL);
+    }
     return answers[0] == DDERR_NOTFLIPPABLE && answers[1] == DDERR_INVALIDPARAMS &&
-           answers[2] == DDERR_NOTFLIPPABLE;
+           answers[2] == DDERR_NOTFLIPPABLE && answers[3] == DDERR_INVALIDPARAMS &&
+           answers[4] == DDERR_SURFACEBUSY;
 }
 
 /*

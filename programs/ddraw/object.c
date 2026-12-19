@@ -687,6 +687,55 @@ static HRESULT WINAPI wait_for_vertical_blank(IDirectDraw *self, DWORD dwFlags, 
     return DD_OK;
 }
 
+/*
+ * GetGDISurface (ADR-490): checked here, answered by surface.c under the
+ * DLL's lock. NULL goes out first, as DirectX 3 writes it with
+ * DDERR_NOTFOUND (Q106DDRW); a pointer it cannot write is
+ * DDERR_INVALIDPARAMS, as DirectX 3 answers its other NULLs, PROVISIONAL.
+ */
+static HRESULT WINAPI get_gdi_surface(IDirectDraw *self, IDirectDrawSurface **lplpGDIDDSSurface)
+{
+    BOOL writable = !IsBadWritePtr(lplpGDIDDSSurface, sizeof(*lplpGDIDDSSurface));
+    DirectDrawInterface *held;
+    HRESULT answer;
+
+    EnterCriticalSection(&directdraw_lock);
+    held = interface_of(self);
+    if (held == NULL) {
+        answer = DDERR_INVALIDOBJECT;
+    } else if (!writable) {
+        answer = DDERR_INVALIDPARAMS;
+    } else {
+        *lplpGDIDDSSurface = NULL;
+        answer = directdraw_gdi_surface(held->object, lplpGDIDDSSurface);
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    return answer;
+}
+
+/*
+ * FlipToGDISurface (ADR-490): the chain's first front buffer made the front
+ * again, and the desktop GDI draws on shown in place of the buffers (M4's
+ * present of the desktop), so that a program's dialog is seen while it keeps
+ * the screen; its next flip shows the chain again. The desktop is shown with
+ * no lock of ours held.
+ */
+static HRESULT WINAPI flip_to_gdi_surface(IDirectDraw *self)
+{
+    DirectDrawInterface *held;
+    BOOL shown = FALSE;
+    HRESULT answer;
+
+    EnterCriticalSection(&directdraw_lock);
+    held = interface_of(self);
+    answer = held == NULL ? DDERR_INVALIDOBJECT : directdraw_flip_to_gdi(held->object, &shown);
+    LeaveCriticalSection(&directdraw_lock);
+    if (shown) {
+        directdraw_display_present(DIRECTDRAW_DISPLAY_PRESENT_DESKTOP, NULL);
+    }
+    return answer;
+}
+
 #define FIRST(field, function) DIRECTDRAW_ENTRY(IDirectDrawVtbl, field, function)
 #define SECOND(field, function) DIRECTDRAW_ENTRY(IDirectDraw2Vtbl, field, function)
 
@@ -701,11 +750,11 @@ const IDirectDrawVtbl directdraw_first_methods = {
     FIRST(DuplicateSurface, directdraw_stub_IDirectDraw_DuplicateSurface),
     FIRST(EnumDisplayModes, enum_display_modes),
     FIRST(EnumSurfaces, directdraw_stub_IDirectDraw_EnumSurfaces),
-    FIRST(FlipToGDISurface, directdraw_stub_IDirectDraw_FlipToGDISurface),
+    FIRST(FlipToGDISurface, flip_to_gdi_surface),
     FIRST(GetCaps, get_caps),
     FIRST(GetDisplayMode, get_display_mode),
     FIRST(GetFourCCCodes, get_fourcc_codes),
-    FIRST(GetGDISurface, directdraw_stub_IDirectDraw_GetGDISurface),
+    FIRST(GetGDISurface, get_gdi_surface),
     FIRST(GetMonitorFrequency, get_monitor_frequency),
     FIRST(GetScanLine, get_scan_line),
     FIRST(GetVerticalBlankStatus, get_vertical_blank_status),
@@ -727,11 +776,11 @@ const IDirectDraw2Vtbl directdraw_second_methods = {
     SECOND(DuplicateSurface, directdraw_stub_IDirectDraw_DuplicateSurface),
     SECOND(EnumDisplayModes, enum_display_modes),
     SECOND(EnumSurfaces, directdraw_stub_IDirectDraw_EnumSurfaces),
-    SECOND(FlipToGDISurface, directdraw_stub_IDirectDraw_FlipToGDISurface),
+    SECOND(FlipToGDISurface, flip_to_gdi_surface),
     SECOND(GetCaps, get_caps),
     SECOND(GetDisplayMode, get_display_mode),
     SECOND(GetFourCCCodes, get_fourcc_codes),
-    SECOND(GetGDISurface, directdraw_stub_IDirectDraw_GetGDISurface),
+    SECOND(GetGDISurface, get_gdi_surface),
     SECOND(GetMonitorFrequency, get_monitor_frequency),
     SECOND(GetScanLine, get_scan_line),
     SECOND(GetVerticalBlankStatus, get_vertical_blank_status),
