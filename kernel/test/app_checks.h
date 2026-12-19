@@ -925,6 +925,7 @@
 #define APP_SPAWN_CONTROL_SLOT_KEPT 0x0010
 #define APP_SPAWN_CONTROL_THREAD_HANDLE 0x0020
 #define APP_SPAWN_CONTROL_LONG_LINE 0x0040
+#define APP_SPAWN_CONTROL_LOADMODULE 0x0080
 
 /*
  * k32.systime, one bit per check the system time program makes (G1). The

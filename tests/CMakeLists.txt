@@ -4175,7 +4175,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
-    # The same program, /control: WinExec, which keeps no handle to its child,
+    # The same program, /control: WinExec and LoadModule, which keep no handle to their child,
     # and command lines up to the 1,023 bytes a child may be given.
     forever95_add_qemu_test(
         NAME process.spawn_control
@@ -4188,6 +4188,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT
             "TEST_BEGIN: process.spawn_control"
             "CHECK: spawn_winexec PASS"
+            "CHECK: spawn_loadmodule PASS"
             "CHECK: spawn_control_stack_balance PASS"
             "CHECK: spawn_open PASS"
             "CHECK: spawn_pool PASS"
@@ -4195,6 +4196,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: spawn_thread_handle PASS"
             "CHECK: spawn_long_line PASS"
             "APP_STDOUT: spawn: winexec child"
+            "APP_STDOUT: spawn: loadmodule child"
             "CHECK: processes_released PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: objects_released PASS"

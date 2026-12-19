@@ -5658,6 +5658,7 @@ static void run_spawn_control_checks(const SuiteContext *context)
 {
     static const AppCheck control_checks[] = {
         {"spawn_winexec", APP_SPAWN_CONTROL_WINEXEC},
+        {"spawn_loadmodule", APP_SPAWN_CONTROL_LOADMODULE},
         {"spawn_control_stack_balance", APP_SPAWN_CONTROL_STACK_BALANCE},
         {"spawn_open", APP_SPAWN_CONTROL_OPEN},
         {"spawn_pool", APP_SPAWN_CONTROL_POOL},

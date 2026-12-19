@@ -275,6 +275,7 @@ BOOL WINAPI k32_CreateProcessA(const char *lpApplicationName, char *lpCommandLin
 #define WINEXEC_STARTED 33U
 
 UINT WINAPI k32_WinExec(const char *lpCmdLine, UINT uCmdShow);
+DWORD WINAPI k32_LoadModule(const char *lpModuleName, const void *lpParameterBlock);
 
 DWORD WINAPI k32_OpenProcess(DWORD dwDesiredAccess, BOOL bInheritHandle, DWORD dwProcessId);
 

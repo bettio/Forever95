@@ -82,6 +82,8 @@ __declspec(dllimport) int __stdcall TerminateProcess(void *hProcess, unsigned in
 __declspec(dllimport) unsigned long __stdcall ResumeThread(void *hThread);
 __declspec(dllimport) void __stdcall ExitThread(unsigned long dwExitCode);
 __declspec(dllimport) unsigned int __stdcall WinExec(const char *lpCmdLine, unsigned int uCmdShow);
+__declspec(dllimport) unsigned long __stdcall LoadModule(const char *lpModuleName,
+                                                        void *lpParameterBlock);
 __declspec(dllimport) void *__stdcall OpenProcess(unsigned long dwDesiredAccess, int bInheritHandle,
                                                  unsigned long dwProcessId);
 __declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
@@ -163,6 +165,7 @@ typedef struct
 #define CHILD_THREAD_ENDS 'f'
 #define CHILD_LEFT_LINE 'g'
 #define CHILD_LINE_LENGTH 'h'
+#define CHILD_LOADMODULE 'm'
 #define THREAD_ENDS_CODE 0x77UL
 #define PROCESS_ENDS_CODE 0x66UL
 #define CYCLE_CHILDREN 16
@@ -371,6 +374,9 @@ static void child(char part)
         break;
     case CHILD_WINEXEC:
         app_write_text(GetStdHandle(STD_OUTPUT_HANDLE), "spawn: winexec child\r\n");
+        break;
+    case CHILD_LOADMODULE:
+        app_write_text(GetStdHandle(STD_OUTPUT_HANDLE), "spawn: loadmodule child\r\n");
         break;
     case CHILD_THREAD_ENDS:
         if (CreateThread(0, 0, outliving_thread, 0, 0, &tid) != 0) {
@@ -876,6 +882,37 @@ static int winexec_right(void)
     return right && answer == 0 && GetLastError() == ERROR_BAD_EXE_FORMAT;
 }
 
+/* LOADPARMS32, as LoadModule takes it. */
+typedef struct
+{
+    void *environment;
+    char *command_line;
+    unsigned short *show;
+    unsigned long reserved;
+} LOAD_PARAMETERS;
+
+/*
+ * LoadModule: a start from a module's name and a counted command line,
+ * which the child finds after its name; a program not there answers 2.
+ */
+static int loadmodule_right(void)
+{
+    static char counted[] = "\x08/child m\r";
+    static unsigned short show[2] = {2, SW_SHOWMINNOACTIVE};
+    LOAD_PARAMETERS block = {0, counted, show, 0};
+    unsigned long answer;
+    int right;
+
+    SetLastError(KEPT);
+    CALL(answer = LoadModule("C:\\APP.EXE", &block));
+    right = answer > 31 && GetLastError() == 0;
+    Sleep(300);
+    SetLastError(KEPT);
+    CALL(answer = LoadModule("C:\\W95T\\NOPE.EXE", &block));
+
+    return right && answer == ERROR_FILE_NOT_FOUND && GetLastError() == ERROR_FILE_NOT_FOUND;
+}
+
 /* Q54PROC open and open_bad: a new handle to a running child, none for an id nobody has. */
 static int open_right(void)
 {
@@ -1045,6 +1082,9 @@ static void control(void)
 
     if (winexec_right()) {
         checks |= APP_SPAWN_CONTROL_WINEXEC;
+    }
+    if (loadmodule_right()) {
+        checks |= APP_SPAWN_CONTROL_LOADMODULE;
     }
     if (open_right()) {
         checks |= APP_SPAWN_CONTROL_OPEN;

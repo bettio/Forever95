@@ -105,9 +105,9 @@ static void test_valid_image(void)
  * 3.01's installer imports, then lstrlenW and RtlZeroMemory, which an
  * InstallShield 5 engine and a DirectX setup DLL import, then
  * QueryPerformanceFrequency and QueryPerformanceCounter, then PulseEvent, then
- * GetLogicalDriveStringsA, then EnumSystemLocalesA.
+ * GetLogicalDriveStringsA, then EnumSystemLocalesA, then LoadModule.
  */
-#define K32_IMAGE_SHA256 "afd52576fbe7d1e22c89fa074a95fb108d6f465f51075a63864b46c087ee7d37"
+#define K32_IMAGE_SHA256 "b1f6dd2f7890370914a6e102cb8ea384c200256b23b40ebdfea1f7033787d604"
 
 static void test_bytes_pinned(void)
 {

@@ -1086,6 +1086,123 @@ UINT WINAPI k32_WinExec(const char *lpCmdLine, UINT uCmdShow)
     return WINEXEC_STARTED;
 }
 
+/* LOADPARMS32: the environment, the counted command line, the show command. */
+typedef struct
+{
+    uint32_t environment;
+    uint32_t command_line;
+    uint32_t show;
+    uint32_t reserved;
+} LoadParameters;
+
+/* What LOADPARMS32's show points at: 2, then the window's show command. */
+#define LOAD_SHOW_WORDS 2U
+#define LOAD_SHOW_NORMAL 1U
+
+/* A counted string's longest text: its count is one byte. */
+#define LOAD_LINE_MAX 255U
+
+/*
+ * The child's command line: the module's name, then the parameters'
+ * counted text up to the carriage return LoadModule's callers end it with.
+ */
+static DWORD read_load_line(uint32_t counted, SpawnArguments *arguments)
+{
+    char text[LOAD_LINE_MAX];
+    uint32_t name_length = (uint32_t) strlen(arguments->name);
+    uint8_t length = 0;
+    uint32_t used = 0;
+
+    memcpy(arguments->command_line, arguments->name, name_length + 1U);
+    if (counted == 0) {
+        return ERROR_SUCCESS;
+    }
+    if (!process_copy_in(&length, (const void *) (uintptr_t) counted, 1) ||
+        !process_copy_in(text, (const uint8_t *) (uintptr_t) counted + 1, length)) {
+        return ERROR_NOACCESS;
+    }
+    while (used < length && text[used] != '\r' && text[used] != '\0') {
+        used++;
+    }
+    if (used == 0) {
+        return ERROR_SUCCESS;
+    }
+    if (name_length + 1U + used + 1U > sizeof(arguments->command_line)) {
+        return ERROR_INVALID_PARAMETER;
+    }
+    arguments->command_line[name_length] = ' ';
+    memcpy(&arguments->command_line[name_length + 1U], text, used);
+    arguments->command_line[name_length + 1U + used] = '\0';
+
+    return ERROR_SUCCESS;
+}
+
+/*
+ * A program started as WinExec starts one, from its module's name and a
+ * LOADPARMS32: its environment (the caller's when there is none), its
+ * counted command line after the name, its show command from the second
+ * of the two words the block points at. It answers as WinExec does here,
+ * 33 for a start (PROVISIONAL: Windows 95's WinExec answered 10375 in
+ * Q63PROC, and its LoadModule is unmeasured).
+ */
+DWORD WINAPI k32_LoadModule(const char *lpModuleName, const void *lpParameterBlock)
+{
+    LoadParameters parameters = {0};
+    WORD show[LOAD_SHOW_WORDS] = {0, LOAD_SHOW_NORMAL};
+    PROCESS_INFORMATION information;
+    SpawnArguments *arguments;
+    LoadSet *set;
+    Located located;
+
+    if (lpModuleName == NULL ||
+        (lpParameterBlock != NULL &&
+         !process_copy_in(&parameters, lpParameterBlock, sizeof(parameters)))) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+    if (begin_start(&set, &arguments) != ERROR_SUCCESS) {
+        thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+        return 0;
+    }
+
+    DWORD error =
+        process_user_string(arguments->name, sizeof(arguments->name), lpModuleName) == UserAccessOk
+            ? ERROR_SUCCESS
+            : ERROR_FILE_NOT_FOUND;
+
+    if (error == ERROR_SUCCESS) {
+        error = read_load_line(parameters.command_line, arguments);
+    }
+    if (error == ERROR_SUCCESS && parameters.show != 0 &&
+        !process_copy_in(show, (const void *) (uintptr_t) parameters.show, sizeof(show))) {
+        error = ERROR_NOACCESS;
+    }
+    if (error == ERROR_SUCCESS && !locate(arguments->name, false, &located)) {
+        error = ERROR_FILE_NOT_FOUND;
+    }
+    if (error == ERROR_SUCCESS) {
+        memset(&arguments->startup, 0, sizeof(arguments->startup));
+        arguments->startup.cb = sizeof(arguments->startup);
+        arguments->startup.dwFlags = STARTF_USESHOWWINDOW;
+        arguments->startup.wShowWindow = show[1];
+        error = read_environment((const void *) (uintptr_t) parameters.environment, arguments);
+    }
+    if (error == ERROR_SUCCESS) {
+        error = start_child(arguments, &located, set, false, 0, &information);
+    }
+    load_set_end(set);
+    if (error != ERROR_SUCCESS) {
+        thread_set_last_error(error);
+        return error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND ? error : 0;
+    }
+
+    handle_table_close(process_handles(), information.hThread);
+    handle_table_close(process_handles(), information.hProcess);
+    thread_set_last_error(ERROR_SUCCESS);
+
+    return WINEXEC_STARTED;
+}
+
 /*
  * A command line the kernel holds, started as WinExec starts one, in
  * @p directory when it names one, for SHELL32's ShellExecuteA (ADR-190).
