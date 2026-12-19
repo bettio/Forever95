@@ -1,0 +1,4 @@
+; W95T list for the DirectX batch (M3) on a copy with no sound card: DirectSound's answers with no
+; device. Built and run by MAKEALL DXN; nothing is changed.
+Q106DSND 0 LINE - OUT\BIN\Q106DSND.EXE
+Q106DPOS 0 LINE - OUT\BIN\Q106DPOS.EXE
