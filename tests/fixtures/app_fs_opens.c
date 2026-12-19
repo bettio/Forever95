@@ -546,6 +546,47 @@ static int check_delete_on_close(void)
     return right;
 }
 
+/*
+ * A program may keep many files open at once (a game held 56 on one drive
+ * before its first cursor, beside its modules, where the FAT server once
+ * kept 64): a hundred made in a folder, all held together, then closed and
+ * deleted.
+ */
+#define MANY_FILES 100
+
+static void name_many(char *name, int i)
+{
+    name[9] = (char) ('0' + i / 100);
+    name[10] = (char) ('0' + i / 10 % 10);
+    name[11] = (char) ('0' + i % 10);
+}
+
+static int check_many_held(void)
+{
+    static void *held[MANY_FILES];
+    char name[] = "C:\\MANY\\F000.TMP";
+    int right;
+    int i;
+
+    CALL(right = CreateDirectoryA("C:\\MANY", 0) != 0);
+    for (i = 0; i < MANY_FILES; i++) {
+        name_many(name, i);
+        CALL(held[i] = CreateFileA(name, GENERIC_READ | GENERIC_WRITE, 0, 0, CREATE_ALWAYS,
+                                   FILE_ATTRIBUTE_NORMAL, 0));
+        right = right && held[i] != INVALID_HANDLE_VALUE;
+    }
+    for (i = 0; i < MANY_FILES; i++) {
+        name_many(name, i);
+        if (held[i] != INVALID_HANDLE_VALUE) {
+            CALL(CloseHandle(held[i]));
+            CALL(DeleteFileA(name));
+        }
+    }
+    CALL(right = RemoveDirectoryA("C:\\MANY") && right);
+    SetLastError(0);
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -568,6 +609,9 @@ void mainCRTStartup(void)
     }
     if (check_delete_on_close()) {
         checks |= APP_FS_OPENS_DELETE;
+    }
+    if (check_many_held()) {
+        checks |= APP_FS_OPENS_MANY;
     }
     if (stack_balanced) {
         checks |= APP_FS_OPENS_STACK_BALANCE;

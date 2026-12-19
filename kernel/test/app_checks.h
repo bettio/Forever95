@@ -3019,6 +3019,7 @@
 #define APP_FS_OPENS_NARROWED 0x0008
 #define APP_FS_OPENS_OVERLAPPED 0x0010
 #define APP_FS_OPENS_DELETE 0x0020
+#define APP_FS_OPENS_MANY 0x0040
 #define APP_FS_OPENS_STACK_BALANCE 0x0080
 
 /* fs.d: D:, the primary slave's FAT12 disk, beside C: (ADR-195). */

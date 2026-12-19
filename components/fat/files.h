@@ -18,10 +18,14 @@
  * and data.
  */
 
-/* The most opens at once: one for each of the kernel's file objects. */
-#define FILES_OPENS_MAX 128U
-/* The most files open at once. */
-#define FILES_MAX 64U
+/*
+ * The most opens at once, and the most files: an open's index is the low
+ * byte of its name. A program may keep its resource files open (a game held
+ * 56 on one drive before its first cursor); Windows 95 refused none of
+ * them (PROVISIONAL: its own limit is unmeasured).
+ */
+#define FILES_OPENS_MAX 256U
+#define FILES_MAX 256U
 /*
  * The most ranges locked at once, over every file: Windows 95 took the 300
  * Q75FIO2 asked of one file and refused none (PROVISIONAL past that).

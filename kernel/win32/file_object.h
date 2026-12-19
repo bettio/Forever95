@@ -21,8 +21,8 @@ extern "C" {
  * server so (volume_tell), wherever that happens.
  */
 
-/* The files open at once, machine-wide: as many as the FAT server keeps opens. */
-#define FILE_OBJECTS_MAX 128U
+/* The files open at once, machine-wide: a server's 256 opens on each of two drives. */
+#define FILE_OBJECTS_MAX 512U
 
 typedef struct FileObject
 {

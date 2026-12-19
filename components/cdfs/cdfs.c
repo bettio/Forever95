@@ -77,7 +77,8 @@ char cdfs_config[1] __attribute__((section(".cdfs_config"))) = {'D'};
 #define CLUSTER_BLOCKS 16U
 #define WINDOW_BLOCKS (BLOCK_WINDOW_SIZE / ISO9660_BLOCK_SIZE)
 
-#define OPENS_MAX 64U
+/* As the FAT server's: an open's index is the low byte of its name (PROVISIONAL). */
+#define OPENS_MAX 256U
 #define SEARCHES_MAX 32U
 #define GENERATIONS 0x00FFFFFFU
 
