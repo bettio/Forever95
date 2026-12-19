@@ -459,7 +459,6 @@ static void q107k_load_phase(void)
     q107k_load_case("self", q107k_path, &block);
     q107k_load_case("missing", "C:\\Q107NONE.EXE", &block);
     q107k_load_case("text", "C:\\WINDOWS\\WIN.INI", &block);
-    q107k_load_case("noblock", q107k_path, NULL);
 }
 
 /* ---- susp ----------------------------------------------------------------------------- */
@@ -554,5 +553,9 @@ void w95t_entry(void)
     q107k_load_phase();
     q107k_suspend_phase();
     probe_env("end");
+    /* Last: Windows 95's LoadModule faulted on a NULL block (M3's DirectX 3 boot), ending
+       the probe; a phase line with no case after it is that answer. */
+    probe_phase("lmodnull");
+    q107k_load_case("noblock", q107k_path, NULL);
     probe_finish();
 }

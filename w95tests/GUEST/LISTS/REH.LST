@@ -1,0 +1,4 @@
+; W95T list for M3's rehearsal: the two DirectDraw probes that change the screen and the
+; foreground, alone, on a throwaway copy with DirectX, before the batch. MAKEALL REH.
+Q106FULL 0 LINE - OUT\BIN\Q106FULL.EXE
+Q106LOST 0 LINE - OUT\BIN\Q106LOST.EXE

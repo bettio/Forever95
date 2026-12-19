@@ -1,0 +1,10 @@
+; W95T list for M3's batch on the DirectX 6 copy with the card, recorded: KERNEL32's and
+; USER32's answers, then DirectDraw and DirectSound but FULL and LOST, which the rehearsal ran on the same
+; copy (the batch with them stopped at a Program Manager box). MAKEALL DXC.
+Q107KRN 0 LINE - OUT\BIN\Q107KRN.EXE
+Q107CUR 0 LINE - OUT\BIN\Q107CUR.EXE
+Q106DDRW 0 LINE - OUT\BIN\Q106DDRW.EXE
+Q106SURF 0 LINE - OUT\BIN\Q106SURF.EXE
+Q106DSND 0 LINE - OUT\BIN\Q106DSND.EXE
+Q106DPOS 0 LINE - OUT\BIN\Q106DPOS.EXE
+Q106DMIX 0 LINE - OUT\BIN\Q106DMIX.EXE

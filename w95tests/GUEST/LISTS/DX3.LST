@@ -1,0 +1,13 @@
+; W95T list for M3 on a throwaway copy with Windows 95's own DirectX 3: KERNEL32's, USER32's
+; and VERSION.DLL's answers, then DirectDraw and DirectSound without the recorded mixing (no
+; recording on this boot); FULL and LOST change the screen and the foreground, so they run last.
+; MAKEALL DX3.
+Q107KRN 0 LINE - OUT\BIN\Q107KRN.EXE
+Q107CUR 0 LINE - OUT\BIN\Q107CUR.EXE
+Q108VER 0 LINE - OUT\BIN\Q108VER.EXE
+Q106DDRW 0 LINE - OUT\BIN\Q106DDRW.EXE
+Q106SURF 0 LINE - OUT\BIN\Q106SURF.EXE
+Q106DSND 0 LINE - OUT\BIN\Q106DSND.EXE
+Q106DPOS 0 LINE - OUT\BIN\Q106DPOS.EXE
+Q106FULL 0 LINE - OUT\BIN\Q106FULL.EXE
+Q106LOST 0 LINE - OUT\BIN\Q106LOST.EXE
