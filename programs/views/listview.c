@@ -57,7 +57,6 @@
 #define EDIT_STYLE 0x540000C5UL
 #define WM_MOUSEMOVE 0x0200U
 #define WM_LBUTTONUP 0x0202U
-#define MK_CONTROL 0x0008U
 /*
  * Type-ahead (SW8:8-19): keys within this many milliseconds make one search;
  * Windows 95's lies between 531 and 1082 (PROVISIONAL).

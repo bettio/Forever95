@@ -517,12 +517,7 @@ struct IBindCtx
 #define DROPEFFECT_LINK 4UL
 #define DROPEFFECT_SCROLL 0x80000000UL
 
-/* The keys and buttons a drag reports, as the mouse messages' MK_ flags, with OLE's own MK_ALT. */
-#define MK_LBUTTON 0x0001UL
-#define MK_RBUTTON 0x0002UL
-#define MK_SHIFT 0x0004UL
-#define MK_CONTROL 0x0008UL
-#define MK_MBUTTON 0x0010UL
+/* The keys and buttons a drag reports: the mouse messages' MK_ flags (win32.h), and OLE's own. */
 #define MK_ALT 0x0020UL
 
 typedef struct
