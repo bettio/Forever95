@@ -2225,6 +2225,10 @@
 #define APP_ICONFILE_DESTROYED 0x0010
 #define APP_ICONFILE_STACK_BALANCE 0x0020
 
+/* gui.cursor_gone, one bit per check the cursor-gone program makes (win32-gaps). */
+#define APP_CURSORGONE_MADE 0x0001
+#define APP_CURSORGONE_CLEAN 0x0002
+
 /* gui.carry_strings: texts sent to another process's lists, edit and windows (ADR-287). */
 #define APP_CARRY_LIST 0x0001
 #define APP_CARRY_DATA 0x0002

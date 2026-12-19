@@ -1882,6 +1882,11 @@ void user32_paint_scroll_bar(uint32_t hwnd, uint32_t bar);
 /* Put the cursor where the pointer is now, unless ShowCursor has hidden it. */
 void user32_move_cursor(void);
 
+/**
+ * @brief Take a picture about to be freed off the screen's cursor, which shows the arrow instead
+ */
+void user32_cursor_image_going(const GfxIconImage *image);
+
 /* What a text box can do now, which decides its context menu's grayed items. */
 typedef struct User32EditState
 {

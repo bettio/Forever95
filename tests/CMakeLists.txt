@@ -19632,6 +19632,32 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # win32-gaps: a cursor destroyed while the screen shows it is taken off in
+    # its own shape first, so the screen where it was comes back whole.
+    forever95_build_pe_fixture(
+        NAME app_gui_cursor_gone
+        SOURCE app_gui_cursor_gone.c
+        DEF kernel32_gui_cursor_gone.def
+        LIBRARIES user32_gui_cursor_gone.def gdi32_gui_cursor_gone.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_cursor_gone_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.cursor_gone
+        APP "${gui_cursor_gone_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.cursor_gone"
+            "CHECK: cursorgone_made PASS"
+            "CHECK: cursorgone_clean PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # ADR-287: texts sent to another process's list box, combo box and
     # multi-line edit, and a broadcast WM_WININICHANGE's section, reach it as
     # texts; an owner-drawn list keeps its data; CB_GETLBTEXT comes back.

@@ -1,0 +1,6 @@
+LIBRARY GDI32.dll
+EXPORTS
+CreateSolidBrush@4
+CreateBitmap@20
+DeleteObject@4
+GetPixel@12

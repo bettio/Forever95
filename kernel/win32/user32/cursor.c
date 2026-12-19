@@ -107,6 +107,30 @@ static void show(uint32_t cursor)
     reshape();
 }
 
+/*
+ * A picture about to be freed while the screen's cursor draws it, by
+ * DestroyCursor or its process's end: taken off in its own shape while that
+ * is still there, and put back as the arrow, what shown_image answers for a
+ * handle that is gone. Taken off later, it would be put back at a hot spot of
+ * nothing, from the wrong part of what it saved.
+ */
+void user32_cursor_image_going(const GfxIconImage *image)
+{
+    User32Desktop *state = user32_desktop();
+    GfxSurface *surface = user32_surface();
+
+    if (state->cursor.image != image) {
+        return;
+    }
+    if (surface != NULL && state->cursor.shown) {
+        cursor_hide(&state->cursor, surface);
+    }
+    gfx_cursor_set(&state->cursor, gfx_cursor_system(GfxCursorArrow));
+    if (drawing_depth == 0) {
+        user32_move_cursor();
+    }
+}
+
 uint32_t user32_set_cursor(const GuiCall *call, uint32_t cursor)
 {
     uint32_t *mine = user32_thread_cursor(call->context.pid, call->context.tid);

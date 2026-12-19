@@ -252,6 +252,7 @@
 #define USER_W95STUBS_SUITE "user.w95stubs"
 #define GUI_PALETTE_USE_SUITE "gui.palette_use"
 #define GUI_ICON_FILES_SUITE "gui.icon_files"
+#define GUI_CURSOR_GONE_SUITE "gui.cursor_gone"
 #define GUI_CARRY_STRINGS_SUITE "gui.carry_strings"
 #define USER_WINDOW_TEXT_SUITE "user.window_text"
 #define USER_DIALOG_LONG_TEXT_SUITE "user.dialog_long_text"
@@ -7028,6 +7029,17 @@ static void run_icon_files_checks(const SuiteContext *context)
 
     run_volume_checks(context, iconfile_checks,
                       sizeof(iconfile_checks) / sizeof(iconfile_checks[0]), 2, false);
+}
+
+static void run_cursor_gone_checks(const SuiteContext *context)
+{
+    static const AppCheck cursorgone_checks[] = {
+        {"cursorgone_made", APP_CURSORGONE_MADE},
+        {"cursorgone_clean", APP_CURSORGONE_CLEAN},
+    };
+
+    run_self_checking_application(context, cursorgone_checks,
+                                  sizeof(cursorgone_checks) / sizeof(cursorgone_checks[0]));
 }
 
 static void run_carry_strings_checks(const SuiteContext *context)
@@ -14226,6 +14238,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_palette_use_checks(context);
     } else if (strcmp(name, GUI_ICON_FILES_SUITE) == 0) {
         run_icon_files_checks(context);
+    } else if (strcmp(name, GUI_CURSOR_GONE_SUITE) == 0) {
+        run_cursor_gone_checks(context);
     } else if (strcmp(name, GUI_CARRY_STRINGS_SUITE) == 0) {
         run_carry_strings_checks(context);
     } else if (strcmp(name, USER_WINDOW_TEXT_SUITE) == 0) {

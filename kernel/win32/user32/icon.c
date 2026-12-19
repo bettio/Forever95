@@ -122,6 +122,7 @@ static void icon_released(uint32_t slot, void *context)
 
     (void) context;
     if (store->held) {
+        user32_cursor_image_going(&store->image);
         phys_release_range(store->allocator, store->range);
     }
     memset(store, 0, sizeof(*store));
