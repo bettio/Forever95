@@ -9286,6 +9286,25 @@ if(FOREVER95_GUI)
         list(APPEND shell_disk_files "${FOREVER95_W16HOST_PROGRAM}" "${w16_hello_program}"
             "${w16_demo_program}" "${w16_faults_program}")
     endif()
+    # A DirectDraw demo of mine in C:\DX, to run from the Run box: the screen
+    # at 800x600 in 16 bits, colour bars, a moving strip and a bouncing box
+    # flipped at the refresh's pace, Esc back to the desktop (ADR-488,
+    # ADR-489); our DDRAW.DLL in C:\WINDOWS\SYSTEM. ddraw.demo runs it too.
+    if(FOREVER95_CAN_BUILD_PE_FIXTURES)
+        forever95_build_pe_fixture(
+            NAME flipdemo
+            SOURCE flipdemo.c
+            DEF kernel32_flipdemo.def
+            LIBRARIES ddraw_flipdemo.def user32_flipdemo.def
+            PROFILE minimal
+            INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+            OUT_VARIABLE FOREVER95_FLIPDEMO_FIXTURE)
+        string(APPEND shell_disk_entries
+            "file WINDOWS\\SYSTEM\\DDRAW.DLL ${FOREVER95_DDRAW_LIBRARY}\n"
+            "dir DX\n"
+            "file DX\\FLIPDEMO.EXE ${FOREVER95_FLIPDEMO_FIXTURE}\n")
+        list(APPEND shell_disk_files "${FOREVER95_DDRAW_LIBRARY}" "${FOREVER95_FLIPDEMO_FIXTURE}")
+    endif()
     # Display Properties (ADR-408): CONTROL.EXE in C:\WINDOWS, DESK.CPL in its
     # SYSTEM and our patterns' CONTROL.INI; our COMCTL32 where Windows 95's
     # is not there (ADR-407).
@@ -23574,6 +23593,34 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: ddraw_gdi_restored PASS"
                 "CHECK: ddraw_gdi_ended PASS"
                 "CHECK: ddraw_gdi_stack_balance PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "PE_ERROR:"
+                "DLL_STUB:"
+                "USER_EXCEPTION:"
+                "PANIC:"
+                "CPU_EXCEPTION:")
+
+        # hand.shell's DirectDraw demo (C:\DX\FLIPDEMO.EXE) for thirty frames:
+        # the screen taken at 800x600 in 16 bits, every frame drawn and flipped
+        # with DD_OK, and the screen given back at its end.
+        forever95_add_qemu_test(
+            NAME ddraw.demo
+            APP "${FOREVER95_FLIPDEMO_FIXTURE}"
+            ARGS "/test"
+            SYSTEM display
+            LIBRARIES "${FOREVER95_DDRAW_LIBRARY}"
+            COMMAND_LINE "display ddraw.demo"
+            VGA std
+            LABELS "dll;win32;component"
+            TIMEOUT 30
+            EXPECT
+                "CHECK: display_started PASS"
+                "GUI: desktop served by display 640x480"
+                "APP: entered"
+                "CHECK: ddraw_demo_started PASS"
+                "CHECK: ddraw_demo_drawn PASS"
+                "CHECK: ddraw_demo_ended PASS"
                 "TEST_RESULT: PASS"
             REJECT
                 "PE_ERROR:"

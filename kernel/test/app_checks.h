@@ -2981,6 +2981,11 @@
 #define APP_DDRAW_GDI_ENDED 0x0100
 #define APP_DDRAW_GDI_STACK_BALANCE 0x0200
 
+/* ddraw.demo: hand.shell's DirectDraw demo, run for thirty frames (ADR-488). */
+#define APP_DDRAW_DEMO_STARTED 0x0001
+#define APP_DDRAW_DEMO_DRAWN 0x0002
+#define APP_DDRAW_DEMO_ENDED 0x0004
+
 /* fs.mount, one bit per check the mount program makes (ADR-178). */
 #define APP_FS_MOUNT_PRESENT 0x0001
 #define APP_FS_MOUNT_MISSING 0x0002
