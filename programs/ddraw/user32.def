@@ -1,0 +1,7 @@
+LIBRARY USER32.dll
+EXPORTS
+EnumDisplaySettingsA@12
+GetDC@4
+GetSystemMetrics@4
+IsWindow@4
+ReleaseDC@8

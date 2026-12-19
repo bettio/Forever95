@@ -206,6 +206,14 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/win32/advapi32/advapi32_registry.c"
         "${CMAKE_SOURCE_DIR}/programs/comdlg32/file_title.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_file_title.c"
+        "${CMAKE_SOURCE_DIR}/programs/ddraw/ddraw_format.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_ddraw_format.c"
+        "${CMAKE_SOURCE_DIR}/programs/ddraw/ddraw_caps.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_ddraw_caps.c"
+        "${CMAKE_SOURCE_DIR}/programs/ddraw/ddraw_modes.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_ddraw_modes.c"
+        "${CMAKE_SOURCE_DIR}/programs/ddraw/ddraw_level.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_ddraw_level.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/file_path.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_file_path.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/shell32/path_compact.c"
@@ -459,7 +467,7 @@ if(FOREVER95_HOST_CC)
     forever95_build_cd(NAME iso_joliet MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/cds/iso.txt"
                        LABEL ISOTEST JOLIET OUT_VARIABLE iso_joliet_cd)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list display_vbe display_present disk_image fat_match iso9660 device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list display_vbe display_present disk_image fat_match iso9660 device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -476,6 +484,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/init/hive.h"
         "${CMAKE_SOURCE_DIR}/programs/views/icon_layout.h"
         "${CMAKE_SOURCE_DIR}/programs/comdlg32/file_title.h"
+        "${CMAKE_SOURCE_DIR}/programs/ddraw/ddraw_*.h"
         "${CMAKE_SOURCE_DIR}/programs/shell/link.h"
         "${CMAKE_SOURCE_DIR}/programs/shell/folder_text.h"
         "${CMAKE_SOURCE_DIR}/programs/shell/progman_parse.h"
@@ -518,6 +527,7 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/kernel/win32/gdi32"
                 -I "${CMAKE_SOURCE_DIR}/kernel/win32/shell32"
                 -I "${CMAKE_SOURCE_DIR}/programs/comdlg32"
+                -I "${CMAKE_SOURCE_DIR}/programs/ddraw"
                 -I "${CMAKE_SOURCE_DIR}/kernel/win32/advapi32"
                 -I "${CMAKE_SOURCE_DIR}/kernel/io"
                 -I "${CMAKE_SOURCE_DIR}/kernel/component"
@@ -22827,6 +22837,50 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: ddraw_unload PASS"
                 "CHECK: ddraw_image PASS"
                 "CHECK: ddraw_stack_balance PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "PE_ERROR:"
+                "DLL_STUB:"
+                "USER_EXCEPTION:"
+                "PANIC:"
+                "CPU_EXCEPTION:")
+
+        # What a DirectDraw object says about the display (ADR-482, ADR-483),
+        # over the display driver on QEMU's standard card: its caps at
+        # DirectX 3's and DirectX 5's sizes, the video memory, the display's
+        # mode, the modes (each size the driver lists, at 16 and 32 bits) and
+        # the cooperative levels, exclusive mode one object's at a time.
+        forever95_build_pe_fixture(
+            NAME app_ddraw_display
+            SOURCE app_ddraw_display.c
+            DEF kernel32_ddraw_display.def
+            LIBRARIES ddraw_ddraw_display.def user32_ddraw_display.def
+            PROFILE minimal
+            INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+            OUT_VARIABLE FOREVER95_APP_DDRAW_DISPLAY_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME ddraw.display
+            APP "${FOREVER95_APP_DDRAW_DISPLAY_FIXTURE}"
+            SYSTEM display
+            LIBRARIES "${FOREVER95_DDRAW_LIBRARY}"
+            COMMAND_LINE "display ddraw.display"
+            VGA std
+            LABELS "dll;win32;component"
+            TIMEOUT 30
+            EXPECT
+                "CHECK: display_started PASS"
+                "GUI: desktop served by display 640x480"
+                "APP: entered"
+                "CHECK: ddraw_caps PASS"
+                "CHECK: ddraw_caps_refused PASS"
+                "CHECK: ddraw_video_memory PASS"
+                "CHECK: ddraw_display_mode PASS"
+                "CHECK: ddraw_modes PASS"
+                "CHECK: ddraw_modes_filtered PASS"
+                "CHECK: ddraw_levels PASS"
+                "CHECK: ddraw_exclusive PASS"
+                "CHECK: ddraw_display_stack_balance PASS"
                 "TEST_RESULT: PASS"
             REJECT
                 "PE_ERROR:"

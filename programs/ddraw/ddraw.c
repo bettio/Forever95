@@ -49,6 +49,15 @@ BOOL directdraw_same_guid(const GUID *a, const GUID *b)
     return TRUE;
 }
 
+void directdraw_zero(void *at, DWORD count)
+{
+    BYTE *byte = (BYTE *) at;
+
+    for (DWORD index = 0; index < count; index++) {
+        byte[index] = 0;
+    }
+}
+
 /*
  * DirectX 3 refuses a screen of fewer than 8 bits a pixel with a box of its
  * own; ours is always deeper. The drivers a GUID may name are those

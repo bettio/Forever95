@@ -24,6 +24,13 @@ static const GUID iid_second = DDRAW_IID_IDIRECTDRAW2;
 
 static DirectDrawObject *objects;
 
+/*
+ * The object holding exclusive mode, or NULL. One holds it at a time within
+ * a process; another process's exclusive mode comes with the screen's, in
+ * the display seam (ADR-483).
+ */
+static DirectDrawObject *exclusive_owner;
+
 static const void *methods_of(const DirectDrawObject *object, const DirectDrawInterface *held)
 {
     if (held == &object->first) {
@@ -67,6 +74,9 @@ static void destroy(DirectDrawObject *object)
     }
     if (*link != NULL) {
         *link = object->next;
+    }
+    if (exclusive_owner == object) {
+        exclusive_owner = NULL;
     }
     HeapFree(directdraw_heap, 0, object);
 }
@@ -177,6 +187,231 @@ static HRESULT WINAPI initialize(IDirectDraw *self, GUID *lpGUID)
     return answer;
 }
 
+/* A mode's description, as GetDisplayMode and EnumDisplayModes hand it out. */
+static void describe_mode(const DdrawMode *mode, DDSURFACEDESC *desc)
+{
+    ddraw_format_t format = ddraw_format_of_depth(mode->bits);
+    DdrawPixelWords words;
+
+    directdraw_zero(desc, sizeof(*desc));
+    desc->dwSize = sizeof(*desc);
+    desc->dwFlags = DDSD_HEIGHT | DDSD_WIDTH | DDSD_PITCH | DDSD_PIXELFORMAT | DDSD_REFRESHRATE;
+    desc->dwHeight = mode->height;
+    desc->dwWidth = mode->width;
+    desc->lPitch = (LONG) (mode->width * ddraw_format_bytes(format));
+    desc->dwRefreshRate = mode->refresh;
+    ddraw_format_words(format, &words);
+    desc->ddpfPixelFormat.dwSize = sizeof(DDPIXELFORMAT);
+    desc->ddpfPixelFormat.dwFlags = words.flags;
+    desc->ddpfPixelFormat.dwFourCC = words.fourcc;
+    desc->ddpfPixelFormat.dwRGBBitCount = words.bits;
+    desc->ddpfPixelFormat.dwRBitMask = words.red;
+    desc->ddpfPixelFormat.dwGBitMask = words.green;
+    desc->ddpfPixelFormat.dwBBitMask = words.blue;
+    desc->ddpfPixelFormat.dwRGBAlphaBitMask = words.alpha;
+}
+
+/* Whether a method's first argument is an interface of ours still held. */
+static BOOL held_now(void *self)
+{
+    BOOL held;
+
+    EnterCriticalSection(&directdraw_lock);
+    held = interface_of(self) != NULL;
+    LeaveCriticalSection(&directdraw_lock);
+    return held;
+}
+
+/* The video memory the display's mode leaves for surfaces. */
+static DWORD video_total(void)
+{
+    DdrawMode mode;
+
+    directdraw_display_mode(&mode);
+    return ddraw_caps_video_total(mode.width, mode.height,
+                                  ddraw_format_bytes(ddraw_format_of_depth(mode.bits)));
+}
+
+/* NULL, or a DDCAPS of a size GetCaps takes, all of it the program's to write. */
+static BOOL caps_writable(DDCAPS *caps)
+{
+    return caps == NULL ||
+           (!IsBadWritePtr(caps, sizeof(DWORD)) && ddraw_caps_size_taken(caps->dwSize) &&
+            !IsBadWritePtr(caps, caps->dwSize));
+}
+
+/*
+ * Both are checked before either is written, and each is written to its own
+ * size. A DDCAPS of DirectX 5's size, 0x16C bytes, is taken beside DirectX
+ * 3's 0x13C, with its video port and non-local memory fields at 0:
+ * Introduced in DirectX 5; not in Windows 95.
+ */
+static HRESULT WINAPI get_caps(IDirectDraw *self, DDCAPS *lpDDDriverCaps, DDCAPS *lpDDHELCaps)
+{
+    DWORD total;
+
+    if (!held_now(self)) {
+        return DDERR_INVALIDOBJECT;
+    }
+    if ((lpDDDriverCaps == NULL && lpDDHELCaps == NULL) || !caps_writable(lpDDDriverCaps) ||
+        !caps_writable(lpDDHELCaps)) {
+        return DDERR_INVALIDPARAMS;
+    }
+    total = video_total();
+    if (lpDDDriverCaps != NULL) {
+        ddraw_caps_fill(DdrawCapsDriver, lpDDDriverCaps->dwSize, total, total,
+                        (uint32_t *) lpDDDriverCaps);
+    }
+    if (lpDDHELCaps != NULL) {
+        ddraw_caps_fill(DdrawCapsEmulation, lpDDHELCaps->dwSize, 0, 0, (uint32_t *) lpDDHELCaps);
+    }
+    return DD_OK;
+}
+
+/*
+ * Video memory is counted for any kind of surface but one in system memory,
+ * which has none. Whether DirectX 3 takes no out-pointer at all, and what it
+ * answers for system memory, is PROVISIONAL until Q106DDRW's cases.
+ */
+static HRESULT WINAPI get_available_video_memory(IDirectDraw2 *self, DDSCAPS *lpDDSCaps,
+                                                 DWORD *lpdwTotal, DWORD *lpdwFree)
+{
+    DWORD total;
+
+    if (!held_now(self)) {
+        return DDERR_INVALIDOBJECT;
+    }
+    if (IsBadReadPtr(lpDDSCaps, sizeof(*lpDDSCaps)) || (lpdwTotal == NULL && lpdwFree == NULL) ||
+        (lpdwTotal != NULL && IsBadWritePtr(lpdwTotal, sizeof(*lpdwTotal))) ||
+        (lpdwFree != NULL && IsBadWritePtr(lpdwFree, sizeof(*lpdwFree)))) {
+        return DDERR_INVALIDPARAMS;
+    }
+    if ((lpDDSCaps->dwCaps & DDSCAPS_SYSTEMMEMORY) != 0) {
+        return DDERR_INVALIDCAPS;
+    }
+    total = video_total();
+    if (lpdwTotal != NULL) {
+        *lpdwTotal = total;
+    }
+    if (lpdwFree != NULL) {
+        *lpdwFree = total;
+    }
+    return DD_OK;
+}
+
+static HRESULT WINAPI get_display_mode(IDirectDraw *self, DDSURFACEDESC *lpDDSurfaceDesc)
+{
+    DdrawMode mode;
+
+    if (!held_now(self)) {
+        return DDERR_INVALIDOBJECT;
+    }
+    if (IsBadWritePtr(lpDDSurfaceDesc, sizeof(*lpDDSurfaceDesc)) ||
+        lpDDSurfaceDesc->dwSize != sizeof(*lpDDSurfaceDesc)) {
+        return DDERR_INVALIDPARAMS;
+    }
+    directdraw_display_mode(&mode);
+    describe_mode(&mode, lpDDSurfaceDesc);
+    return DD_OK;
+}
+
+/*
+ * Each mode the filter asks for, a description of its own each time; a
+ * callback that answers DDENUMRET_CANCEL ends the list. The program is
+ * called with no lock of ours held.
+ */
+static HRESULT WINAPI enum_display_modes(IDirectDraw *self, DWORD dwFlags,
+                                         DDSURFACEDESC *lpDDSurfaceDesc, void *lpContext,
+                                         LPDDENUMMODESCALLBACK lpEnumModesCallback)
+{
+    DdrawMode modes[DDRAW_MODES_MAX];
+    DdrawMode filter;
+    DDSURFACEDESC described;
+    DWORD filter_flags = 0;
+    uint32_t count;
+
+    if (!held_now(self)) {
+        return DDERR_INVALIDOBJECT;
+    }
+    if ((dwFlags & ~DDEDM_REFRESHRATES) != 0 || IsBadCodePtr((const void *) lpEnumModesCallback)) {
+        return DDERR_INVALIDPARAMS;
+    }
+    if (lpDDSurfaceDesc != NULL) {
+        if (IsBadReadPtr(lpDDSurfaceDesc, sizeof(*lpDDSurfaceDesc)) ||
+            lpDDSurfaceDesc->dwSize != sizeof(*lpDDSurfaceDesc)) {
+            return DDERR_INVALIDPARAMS;
+        }
+        filter_flags = lpDDSurfaceDesc->dwFlags;
+        filter.width = lpDDSurfaceDesc->dwWidth;
+        filter.height = lpDDSurfaceDesc->dwHeight;
+        filter.bits = lpDDSurfaceDesc->ddpfPixelFormat.dwRGBBitCount;
+        filter.refresh = lpDDSurfaceDesc->dwRefreshRate;
+    }
+    count = directdraw_display_modes(modes, DDRAW_MODES_MAX);
+    for (uint32_t index = 0; index < count; index++) {
+        if (filter_flags != 0 && !ddraw_modes_match(&modes[index], filter_flags, &filter)) {
+            continue;
+        }
+        describe_mode(&modes[index], &described);
+        if (lpEnumModesCallback(&described, lpContext) == DDENUMRET_CANCEL) {
+            break;
+        }
+    }
+    return DD_OK;
+}
+
+/* No surface of ours holds a FOURCC format: none is counted and none written. */
+static HRESULT WINAPI get_fourcc_codes(IDirectDraw *self, DWORD *lpNumCodes, DWORD *lpCodes)
+{
+    (void) lpCodes;
+
+    if (!held_now(self)) {
+        return DDERR_INVALIDOBJECT;
+    }
+    if (IsBadWritePtr(lpNumCodes, sizeof(*lpNumCodes))) {
+        return DDERR_INVALIDPARAMS;
+    }
+    *lpNumCodes = 0;
+    return DD_OK;
+}
+
+/*
+ * The level and its window are the object's; exclusive mode is one
+ * object's at a time. What exclusive mode does to the window and the screen
+ * comes with SetDisplayMode.
+ */
+static HRESULT WINAPI set_cooperative_level(IDirectDraw *self, HWND hWnd, DWORD dwFlags)
+{
+    BOOL window_valid = hWnd != NULL && IsWindow(hWnd);
+    DirectDrawInterface *held;
+    DirectDrawObject *object;
+    ddraw_level_answer_t answer;
+
+    EnterCriticalSection(&directdraw_lock);
+    held = interface_of(self);
+    if (held == NULL) {
+        LeaveCriticalSection(&directdraw_lock);
+        return DDERR_INVALIDOBJECT;
+    }
+    object = held->object;
+    answer = ddraw_level_check(dwFlags, hWnd != NULL, window_valid,
+                               exclusive_owner != NULL && exclusive_owner != object);
+    if (answer == DdrawLevelTaken) {
+        object->level = dwFlags;
+        object->window = hWnd;
+        if ((dwFlags & DDSCL_EXCLUSIVE) != 0) {
+            exclusive_owner = object;
+        } else if (exclusive_owner == object) {
+            exclusive_owner = NULL;
+        }
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    if (answer == DdrawLevelExclusiveHeld) {
+        return DDERR_EXCLUSIVEMODEALREADYSET;
+    }
+    return answer == DdrawLevelTaken ? DD_OK : DDERR_INVALIDPARAMS;
+}
+
 #define FIRST(field, function) DIRECTDRAW_ENTRY(IDirectDrawVtbl, field, function)
 #define SECOND(field, function) DIRECTDRAW_ENTRY(IDirectDraw2Vtbl, field, function)
 
@@ -189,19 +424,19 @@ const IDirectDrawVtbl directdraw_first_methods = {
     FIRST(CreatePalette, directdraw_stub_IDirectDraw_CreatePalette),
     FIRST(CreateSurface, directdraw_stub_IDirectDraw_CreateSurface),
     FIRST(DuplicateSurface, directdraw_stub_IDirectDraw_DuplicateSurface),
-    FIRST(EnumDisplayModes, directdraw_stub_IDirectDraw_EnumDisplayModes),
+    FIRST(EnumDisplayModes, enum_display_modes),
     FIRST(EnumSurfaces, directdraw_stub_IDirectDraw_EnumSurfaces),
     FIRST(FlipToGDISurface, directdraw_stub_IDirectDraw_FlipToGDISurface),
-    FIRST(GetCaps, directdraw_stub_IDirectDraw_GetCaps),
-    FIRST(GetDisplayMode, directdraw_stub_IDirectDraw_GetDisplayMode),
-    FIRST(GetFourCCCodes, directdraw_stub_IDirectDraw_GetFourCCCodes),
+    FIRST(GetCaps, get_caps),
+    FIRST(GetDisplayMode, get_display_mode),
+    FIRST(GetFourCCCodes, get_fourcc_codes),
     FIRST(GetGDISurface, directdraw_stub_IDirectDraw_GetGDISurface),
     FIRST(GetMonitorFrequency, directdraw_stub_IDirectDraw_GetMonitorFrequency),
     FIRST(GetScanLine, directdraw_stub_IDirectDraw_GetScanLine),
     FIRST(GetVerticalBlankStatus, directdraw_stub_IDirectDraw_GetVerticalBlankStatus),
     FIRST(Initialize, initialize),
     FIRST(RestoreDisplayMode, directdraw_stub_IDirectDraw_RestoreDisplayMode),
-    FIRST(SetCooperativeLevel, directdraw_stub_IDirectDraw_SetCooperativeLevel),
+    FIRST(SetCooperativeLevel, set_cooperative_level),
     FIRST(SetDisplayMode, directdraw_stub_IDirectDraw_SetDisplayMode),
     FIRST(WaitForVerticalBlank, directdraw_stub_IDirectDraw_WaitForVerticalBlank),
 };
@@ -215,20 +450,20 @@ const IDirectDraw2Vtbl directdraw_second_methods = {
     SECOND(CreatePalette, directdraw_stub_IDirectDraw_CreatePalette),
     SECOND(CreateSurface, directdraw_stub_IDirectDraw_CreateSurface),
     SECOND(DuplicateSurface, directdraw_stub_IDirectDraw_DuplicateSurface),
-    SECOND(EnumDisplayModes, directdraw_stub_IDirectDraw_EnumDisplayModes),
+    SECOND(EnumDisplayModes, enum_display_modes),
     SECOND(EnumSurfaces, directdraw_stub_IDirectDraw_EnumSurfaces),
     SECOND(FlipToGDISurface, directdraw_stub_IDirectDraw_FlipToGDISurface),
-    SECOND(GetCaps, directdraw_stub_IDirectDraw_GetCaps),
-    SECOND(GetDisplayMode, directdraw_stub_IDirectDraw_GetDisplayMode),
-    SECOND(GetFourCCCodes, directdraw_stub_IDirectDraw_GetFourCCCodes),
+    SECOND(GetCaps, get_caps),
+    SECOND(GetDisplayMode, get_display_mode),
+    SECOND(GetFourCCCodes, get_fourcc_codes),
     SECOND(GetGDISurface, directdraw_stub_IDirectDraw_GetGDISurface),
     SECOND(GetMonitorFrequency, directdraw_stub_IDirectDraw_GetMonitorFrequency),
     SECOND(GetScanLine, directdraw_stub_IDirectDraw_GetScanLine),
     SECOND(GetVerticalBlankStatus, directdraw_stub_IDirectDraw_GetVerticalBlankStatus),
     SECOND(Initialize, initialize),
     SECOND(RestoreDisplayMode, directdraw_stub_IDirectDraw_RestoreDisplayMode),
-    SECOND(SetCooperativeLevel, directdraw_stub_IDirectDraw_SetCooperativeLevel),
+    SECOND(SetCooperativeLevel, set_cooperative_level),
     SECOND(SetDisplayMode, directdraw_stub_IDirectDraw2_SetDisplayMode),
     SECOND(WaitForVerticalBlank, directdraw_stub_IDirectDraw_WaitForVerticalBlank),
-    SECOND(GetAvailableVidMem, directdraw_stub_IDirectDraw2_GetAvailableVidMem),
+    SECOND(GetAvailableVidMem, get_available_video_memory),
 };
