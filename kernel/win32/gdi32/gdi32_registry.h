@@ -184,7 +184,8 @@ extern "C" {
     X(GetOutlineTextMetricsA, 12, 282)                                                             \
     X(EnumFontsA, 16, 190)                                                                         \
     X(GetMetaFileA, 4, 272)                                                                        \
-    X(SetSystemPaletteUse, 8, 404)
+    X(SetSystemPaletteUse, 8, 404)                                                                 \
+    X(GetSystemPaletteUse, 4, 297)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

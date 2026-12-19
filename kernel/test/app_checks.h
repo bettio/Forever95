@@ -2212,6 +2212,11 @@
 #define APP_U32STUBS_UNWRITTEN 0x0004
 #define APP_U32STUBS_STACK_BALANCE 0x0008
 
+/* gui.palette_use, one bit per check the palette-use program makes (win32-gaps). */
+#define APP_PALUSE_ANSWERS 0x0001
+#define APP_PALUSE_ERROR_KEPT 0x0002
+#define APP_PALUSE_STACK_BALANCE 0x0004
+
 /* gui.carry_strings: texts sent to another process's lists, edit and windows (ADR-287). */
 #define APP_CARRY_LIST 0x0001
 #define APP_CARRY_DATA 0x0002

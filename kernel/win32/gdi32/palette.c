@@ -416,12 +416,21 @@ DWORD WINAPI g32_GetSystemPaletteEntries(DWORD hdc, DWORD iStartIndex, DWORD nEn
 /*
  * A screen with no palette has no system palette to share, so a program
  * asking for the static colours' entries is refused, SYSPAL_ERROR, whatever
- * its DC (ADR-396; PROVISIONAL until A1 measures Windows 95 at True Color).
+ * its DC, the last error left alone, as V1 measured Windows 95 at 24 bits
+ * (ADR-396; Q105CDS palset).
  */
 DWORD WINAPI g32_SetSystemPaletteUse(DWORD hdc, DWORD uUsage)
 {
     (void) hdc;
     (void) uUsage;
+
+    return SYSPAL_ERROR;
+}
+
+/* What it answers it reports as the use, the last error left alone (Q105CDS paluse). */
+DWORD WINAPI g32_GetSystemPaletteUse(DWORD hdc)
+{
+    (void) hdc;
 
     return SYSPAL_ERROR;
 }

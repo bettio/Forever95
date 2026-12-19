@@ -249,6 +249,7 @@
 #define GUI_SHELL_HOOK_SUITE "gui.shell_hook"
 #define USER_COPYDATA_SUITE "user.copydata"
 #define USER_W95STUBS_SUITE "user.w95stubs"
+#define GUI_PALETTE_USE_SUITE "gui.palette_use"
 #define GUI_CARRY_STRINGS_SUITE "gui.carry_strings"
 #define USER_WINDOW_TEXT_SUITE "user.window_text"
 #define USER_DIALOG_LONG_TEXT_SUITE "user.dialog_long_text"
@@ -6982,6 +6983,18 @@ static void run_user_w95stubs_checks(const SuiteContext *context)
 
     run_self_checking_application(context, u32stubs_checks,
                                   sizeof(u32stubs_checks) / sizeof(u32stubs_checks[0]));
+}
+
+static void run_palette_use_checks(const SuiteContext *context)
+{
+    static const AppCheck paluse_checks[] = {
+        {"paluse_answers", APP_PALUSE_ANSWERS},
+        {"paluse_error_kept", APP_PALUSE_ERROR_KEPT},
+        {"paluse_stack_balance", APP_PALUSE_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, paluse_checks,
+                                  sizeof(paluse_checks) / sizeof(paluse_checks[0]));
 }
 
 static void run_carry_strings_checks(const SuiteContext *context)
@@ -14174,6 +14187,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_copydata_checks(context);
     } else if (strcmp(name, USER_W95STUBS_SUITE) == 0) {
         run_user_w95stubs_checks(context);
+    } else if (strcmp(name, GUI_PALETTE_USE_SUITE) == 0) {
+        run_palette_use_checks(context);
     } else if (strcmp(name, GUI_CARRY_STRINGS_SUITE) == 0) {
         run_carry_strings_checks(context);
     } else if (strcmp(name, USER_WINDOW_TEXT_SUITE) == 0) {

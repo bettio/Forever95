@@ -1,0 +1,4 @@
+LIBRARY GDI32.dll
+EXPORTS
+GetSystemPaletteUse@4
+SetSystemPaletteUse@8

@@ -19539,6 +19539,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # win32-gaps: GetSystemPaletteUse on a screen with no palette, as run V1
+    # measured Windows 95 at 24 bits.
+    forever95_build_pe_fixture(
+        NAME app_palette_use
+        SOURCE app_palette_use.c
+        DEF kernel32_palette_use.def
+        LIBRARIES user32_palette_use.def gdi32_palette_use.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE palette_use_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.palette_use
+        APP "${palette_use_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.palette_use"
+            "CHECK: paluse_answers PASS"
+            "CHECK: paluse_error_kept PASS"
+            "CHECK: paluse_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # ADR-287: texts sent to another process's list box, combo box and
     # multi-line edit, and a broadcast WM_WININICHANGE's section, reach it as
     # texts; an owner-drawn list keeps its data; CB_GETLBTEXT comes back.

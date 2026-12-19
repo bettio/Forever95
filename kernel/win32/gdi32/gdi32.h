@@ -314,7 +314,8 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(GetOutlineTextMetricsA)                                                                      \
     X(EnumFontsA)                                                                                  \
     X(GetMetaFileA)                                                                                \
-    X(SetSystemPaletteUse)
+    X(SetSystemPaletteUse)                                                                         \
+    X(GetSystemPaletteUse)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -479,6 +480,7 @@ BOOL WINAPI g32_ResizePalette(DWORD hpal, DWORD nEntries);
 DWORD WINAPI g32_GetNearestPaletteIndex(DWORD hpal, DWORD crColor);
 DWORD WINAPI g32_GetSystemPaletteEntries(DWORD hdc, DWORD iStartIndex, DWORD nEntries, void *lppe);
 DWORD WINAPI g32_SetSystemPaletteUse(DWORD hdc, DWORD uUsage);
+DWORD WINAPI g32_GetSystemPaletteUse(DWORD hdc);
 DWORD WINAPI g32_GetNearestColor(DWORD hdc, DWORD crColor);
 DWORD WINAPI g32_CreateFontIndirectA(const void *lplf);
 BOOL WINAPI g32_GetTextExtentPoint32A(DWORD hdc, const char *lpString, LONG cbString, SIZE *lpSize);
