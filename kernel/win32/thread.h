@@ -218,6 +218,15 @@ void thread_run(Thread *thread);
 void thread_park(void);
 
 /**
+ * @brief Wait while SuspendThread holds the running thread
+ *
+ * Called with the kernel lock held, on the thread's way back to the program
+ * or into it, which a suspended thread does not go on with until its last
+ * ResumeThread wakes it. The lock is given up meanwhile.
+ */
+void thread_wait_while_suspended(void);
+
+/**
  * @brief End the running thread and let the next one run
  *
  * The thread keeps its slot, ThreadTerminated, until it is destroyed. The

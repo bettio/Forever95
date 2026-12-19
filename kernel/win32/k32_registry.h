@@ -377,7 +377,8 @@ extern "C" {
     X(PulseEvent, 4, 559)                                                                          \
     X(GetLogicalDriveStringsA, 8, 346)                                                             \
     X(EnumSystemLocalesA, 8, 208)                                                                  \
-    X(LoadModule, 8, 501)
+    X(LoadModule, 8, 501)                                                                          \
+    X(SuspendThread, 4, 683)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

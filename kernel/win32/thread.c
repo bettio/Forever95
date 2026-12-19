@@ -439,6 +439,9 @@ bool thread_enter_user(const TrapFrame *frame, uint32_t frame_size, uint32_t *re
         panic("a call into the program was made with no thread running");
     }
 
+    /* A suspended thread runs none of the program's code, a call of the kernel's into it either. */
+    thread_wait_while_suspended();
+
     /*
      * The frame goes where the CPU would put the next entry's, right below the
      * stack the TSS is about to name, exactly as a new thread's frame sits
@@ -1033,6 +1036,17 @@ uint32_t thread_wait(uint32_t tid)
     scheduler_block();
 
     return current->wait.result;
+}
+
+void thread_wait_while_suspended(void)
+{
+    Thread *thread = current_thread;
+
+    while (thread->suspend_count != 0) {
+        thread->wait.kind = ThreadWaitSuspended;
+        thread->wait.has_deadline = false;
+        scheduler_block();
+    }
 }
 
 void thread_park(void)

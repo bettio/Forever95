@@ -1522,22 +1522,71 @@ BOOL WINAPI k32_TerminateProcess(DWORD hProcess, UINT uExitCode)
     return TRUE;
 }
 
-/*
- * A held thread's count goes down by one, and at 0 the thread is queued; the
- * answer is the count before (Q54PROC held: 1). Resuming one that is not held
- * answers -1 and leaves the last error alone (Q54PROC resume_running).
- */
-DWORD WINAPI k32_ResumeThread(DWORD hThread)
+/* Windows' MAXIMUM_SUSPEND_COUNT: a thread suspended this often refuses another. */
+#define SUSPEND_COUNT_MAX 127U
+
+static Thread *thread_named(DWORD hThread)
 {
-    Thread *thread = hThread == K32_PSEUDO_THREAD
-                         ? thread_current()
-                         : handle_table_find_thread(process_handles(), hThread);
+    return hThread == K32_PSEUDO_THREAD ? thread_current()
+                                        : handle_table_find_thread(process_handles(), hThread);
+}
+
+/*
+ * Q63PROC's answers (run 5), the same for a thread of another process and
+ * for one blocked in a wait: the count before the call, and -1 with
+ * ERROR_NO_MORE_ITEMS for a thread that has ended. A thread that never ran
+ * is held off the run queue as CREATE_SUSPENDED holds one; any other stops
+ * where it next goes back to the program or into it, so a wait it is blocked
+ * in may end, and take its object, while it is suspended (PROVISIONAL: NT's
+ * takes it only after the resume). Past 127 it answers -1 with
+ * ERROR_SIGNAL_REFUSED, as NT does (PROVISIONAL).
+ */
+DWORD WINAPI k32_SuspendThread(DWORD hThread)
+{
+    Thread *thread = thread_named(hThread);
 
     if (thread == NULL) {
         thread_set_last_error(ERROR_INVALID_HANDLE);
         return 0xFFFFFFFFU;
     }
-    if (thread->suspend_count == 0 || thread->state != ThreadNew) {
+    if (thread->state == ThreadTerminated) {
+        thread_set_last_error(ERROR_NO_MORE_ITEMS);
+        return 0xFFFFFFFFU;
+    }
+    if (thread->suspend_count >= SUSPEND_COUNT_MAX) {
+        thread_set_last_error(ERROR_SIGNAL_REFUSED);
+        return 0xFFFFFFFFU;
+    }
+
+    DWORD previous = thread->suspend_count;
+
+    thread->suspend_count++;
+    if (previous == 0 && thread->state == ThreadNew) {
+        scheduler_remove(thread);
+    }
+
+    return previous;
+}
+
+/*
+ * The count before the call (Q54PROC held: 1), -1 with the last error kept
+ * for a thread that is not suspended, and -1 with ERROR_NO_MORE_ITEMS for one
+ * that has ended (Q63PROC). The last resume queues a thread that never ran,
+ * or wakes one held on its way.
+ */
+DWORD WINAPI k32_ResumeThread(DWORD hThread)
+{
+    Thread *thread = thread_named(hThread);
+
+    if (thread == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return 0xFFFFFFFFU;
+    }
+    if (thread->state == ThreadTerminated) {
+        thread_set_last_error(ERROR_NO_MORE_ITEMS);
+        return 0xFFFFFFFFU;
+    }
+    if (thread->suspend_count == 0) {
         return 0xFFFFFFFFU;
     }
 
@@ -1545,7 +1594,11 @@ DWORD WINAPI k32_ResumeThread(DWORD hThread)
 
     thread->suspend_count--;
     if (thread->suspend_count == 0) {
-        scheduler_add(thread);
+        if (thread->state == ThreadNew) {
+            scheduler_add(thread);
+        } else if (thread->state == ThreadBlocked && thread->wait.kind == ThreadWaitSuspended) {
+            scheduler_wake(thread, 0);
+        }
     }
 
     return previous;

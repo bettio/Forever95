@@ -72,7 +72,9 @@ typedef enum
     /* Init's wait for a component of the boot's list to end (ADR-184). */
     ThreadWaitEnds,
     /* WaitForMultipleObjects, until one or all are signalled or the time runs out (ADR-223). */
-    ThreadWaitMany
+    ThreadWaitMany,
+    /* SuspendThread's hold, on the way into the program, until the last ResumeThread. */
+    ThreadWaitSuspended
 } thread_wait_kind_t;
 
 /*

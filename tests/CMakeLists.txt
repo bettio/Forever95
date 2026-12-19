@@ -5742,6 +5742,38 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:")
 
+    # win32-gaps: SuspendThread and ResumeThread, Q63PROC's answers, and a
+    # suspended thread's code stopped wherever it was.
+    forever95_build_pe_fixture(
+        NAME app_suspend
+        SOURCE app_suspend.c
+        DEF kernel32_suspend.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_SUSPEND_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.suspend
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_SUSPEND_FIXTURE}"
+        LABELS "win32;thread"
+        TIMEOUT 30
+        EXPECT
+            "TEST_BEGIN: k32.suspend"
+            "CHECK: suspend_counts PASS"
+            "CHECK: suspend_stopped PASS"
+            "CHECK: suspend_waiting PASS"
+            "CHECK: suspend_unstarted PASS"
+            "CHECK: suspend_own PASS"
+            "CHECK: suspend_ended PASS"
+            "CHECK: suspend_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
     # TG27: the lstr calls, which answer as for no string when handed a bad
     # one, as Windows 95's do, rather than fault.
     forever95_build_pe_fixture(

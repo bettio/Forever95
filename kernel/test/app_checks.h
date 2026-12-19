@@ -2600,6 +2600,15 @@
 #define APP_SYSLOCALES_REFUSED 0x0008
 #define APP_SYSLOCALES_STACK_BALANCE 0x0010
 
+/* k32.suspend, one bit per check the suspend program makes (win32-gaps). */
+#define APP_SUSPEND_COUNTS 0x0001
+#define APP_SUSPEND_STOPPED 0x0002
+#define APP_SUSPEND_WAITING 0x0004
+#define APP_SUSPEND_UNSTARTED 0x0008
+#define APP_SUSPEND_OWN 0x0010
+#define APP_SUSPEND_ENDED 0x0020
+#define APP_SUSPEND_STACK_BALANCE 0x0040
+
 /* k32.events, one bit per check the events program makes (C1). */
 #define APP_EVENTS_UNNAMED 0x0001
 #define APP_EVENTS_MANUAL 0x0002

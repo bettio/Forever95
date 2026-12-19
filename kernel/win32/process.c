@@ -1659,6 +1659,18 @@ void process_return_to_user(TrapFrame *frame)
         }
         scheduler_preempt(frame);
 
+        /*
+         * Read with interrupts off, as they stay until the frame is returned
+         * with: a SuspendThread that runs before then is seen here.
+         */
+        if (thread_current()->suspend_count != 0) {
+            scheduler_lock_enter();
+            cpu_enable_interrupts();
+            thread_wait_while_suspended();
+            cpu_disable_interrupts();
+            continue;
+        }
+
         uint32_t error_code;
 
         if (user_frame_returnable(frame, &error_code)) {
