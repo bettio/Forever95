@@ -606,6 +606,7 @@ void WINAPI k32_Sleep(DWORD dwMilliseconds);
 DWORD WINAPI k32_GetTickCount(void);
 
 int WINAPI k32_lstrlenA(const char *lpString);
+int WINAPI k32_lstrlenW(const WCHAR *lpString);
 
 char *WINAPI k32_lstrcpyA(char *lpString1, const char *lpString2);
 
@@ -775,6 +776,7 @@ LONG WINAPI k32_InterlockedDecrement(LONG *lpAddend);
 LONG WINAPI k32_InterlockedExchange(LONG *Target, LONG Value);
 
 void WINAPI k32_RtlMoveMemory(void *Destination, const void *Source, DWORD Length);
+void WINAPI k32_RtlZeroMemory(void *Destination, DWORD Length);
 
 BOOL WINAPI k32_DisableThreadLibraryCalls(DWORD hLibModule);
 

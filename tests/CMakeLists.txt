@@ -4827,6 +4827,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: sysmisc_string_pointer PASS"
             "CHECK: sysmisc_string_pointer_w PASS"
             "CHECK: sysmisc_file_size PASS"
+            "CHECK: sysmisc_zero PASS"
             "CHECK: sysmisc_stack_balance PASS"
             "CHECK: via_syscall_gate PASS"
             "TEST_RESULT: PASS"
@@ -5705,6 +5706,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: lstr_stack_balance PASS"
             "CHECK: lstr_word_sort PASS"
             "CHECK: lstr_copy_limited PASS"
+            "CHECK: lstr_wide_length PASS"
             "CHECK: via_syscall_gate PASS"
             "TEST_RESULT: PASS"
         REJECT

@@ -431,6 +431,32 @@ int WINAPI k32_lstrlenA(const char *lpString)
     return (int) length;
 }
 
+/*
+ * One of the few wide calls that work on Windows 95. A pointer that cannot be
+ * read answers 0, as the ANSI one does.
+ */
+int WINAPI k32_lstrlenW(const WCHAR *lpString)
+{
+    const uint8_t *at = (const uint8_t *) lpString;
+    uint32_t length = 0;
+    WCHAR unit;
+
+    if (lpString == NULL) {
+        return 0;
+    }
+
+    /* By bytes, since nothing says a program's string is aligned. */
+    for (;;) {
+        if (!process_copy_in(&unit, at + sizeof(unit) * length, sizeof(unit))) {
+            return 0;
+        }
+        if (unit == 0) {
+            return (int) length;
+        }
+        length++;
+    }
+}
+
 char *WINAPI k32_lstrcpyA(char *lpString1, const char *lpString2)
 {
     uint32_t length;

@@ -102,9 +102,10 @@ static void test_valid_image(void)
  * RtlUnwind's moved under exports placed after the code,
  * UnhandledExceptionFilter as KERNEL32's code (ADR-263), DebugBreak as an INT
  * 3 (ADR-265), and MoveFileExA and FindResourceExA, which Acrobat Reader
- * 3.01's installer imports.
+ * 3.01's installer imports, then lstrlenW and RtlZeroMemory, which an
+ * InstallShield 5 engine and a DirectX setup DLL import.
  */
-#define K32_IMAGE_SHA256 "24a2da28dfd75b7609e291e89983fbfafee54c52e291d52c4e80e860dcff517a"
+#define K32_IMAGE_SHA256 "aa3b26fc66d9cc43e1197115ba5f2a57f232b4cfbb29cca148db3dd1d4067b68"
 
 static void test_bytes_pinned(void)
 {

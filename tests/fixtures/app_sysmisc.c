@@ -20,6 +20,7 @@
 __declspec(dllimport) long __stdcall InterlockedIncrement(long *lpAddend);
 __declspec(dllimport) long __stdcall InterlockedDecrement(long *lpAddend);
 __declspec(dllimport) long __stdcall InterlockedExchange(long *Target, long Value);
+__declspec(dllimport) void __stdcall RtlZeroMemory(void *Destination, unsigned long Length);
 __declspec(dllimport) void __stdcall RtlMoveMemory(void *Destination, const void *Source,
                                                    unsigned long Length);
 __declspec(dllimport) int __stdcall DisableThreadLibraryCalls(void *hLibModule);
@@ -127,6 +128,26 @@ static int move_right(void)
     CALL(RtlMoveMemory(text, text + 2, 5));
 
     return app_bytes_equal(text, "abcdedehi", 10);
+}
+
+/* RtlZeroMemory clears its range and nothing beside it; a length of 0 clears nothing. */
+static int zero_right(void)
+{
+    char text[10];
+    unsigned long i;
+
+    for (i = 0; i < 9; i++) {
+        text[i] = (char) ('a' + i);
+    }
+    text[9] = '\0';
+    CALL(RtlZeroMemory(text + 2, 0));
+    if (!app_bytes_equal(text, "abcdefghi", 10)) {
+        return 0;
+    }
+
+    CALL(RtlZeroMemory(text + 2, 5));
+
+    return app_bytes_equal(text, "ab\0\0\0\0\0hi", 10);
 }
 
 static int thread_calls_right(void)
@@ -286,6 +307,9 @@ void mainCRTStartup(void)
     }
     if (file_size_right()) {
         checks |= APP_SYSMISC_FILE_SIZE;
+    }
+    if (zero_right()) {
+        checks |= APP_SYSMISC_ZERO;
     }
     if (stack_balanced) {
         checks |= APP_SYSMISC_STACK_BALANCE;

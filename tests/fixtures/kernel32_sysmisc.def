@@ -4,6 +4,7 @@ InterlockedIncrement@4
 InterlockedDecrement@4
 InterlockedExchange@8
 RtlMoveMemory@12
+RtlZeroMemory@8
 DisableThreadLibraryCalls@4
 GetModuleHandleA@4
 GetThreadLocale@0

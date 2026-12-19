@@ -420,3 +420,26 @@ void WINAPI k32_RtlMoveMemory(void *Destination, const void *Source, DWORD Lengt
         done += chunk;
     }
 }
+
+/*
+ * A range the program cannot write ends the process here, as RtlMoveMemory's
+ * does, before anything is cleared.
+ */
+void WINAPI k32_RtlZeroMemory(void *Destination, DWORD Length)
+{
+    static const uint8_t zeros[MOVE_WINDOW_SIZE];
+
+    if (!process_user_writable(Destination, Length)) {
+        process_abort("RtlZeroMemory");
+    }
+
+    for (uint32_t done = 0; done < Length;) {
+        uint32_t chunk = Length - done < MOVE_WINDOW_SIZE ? Length - done : MOVE_WINDOW_SIZE;
+
+        if (!process_copy_out((uint8_t *) Destination + done, zeros, chunk)) {
+            process_abort("RtlZeroMemory");
+        }
+
+        done += chunk;
+    }
+}

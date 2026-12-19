@@ -19,6 +19,7 @@
 #include "app_support.h"
 
 __declspec(dllimport) int __stdcall lstrlenA(const char *lpString);
+__declspec(dllimport) int __stdcall lstrlenW(const unsigned short *lpString);
 __declspec(dllimport) char *__stdcall lstrcpyA(char *lpString1, const char *lpString2);
 __declspec(dllimport) char *__stdcall lstrcatA(char *lpString1, const char *lpString2);
 __declspec(dllimport) int __stdcall lstrcmpA(const char *lpString1, const char *lpString2);
@@ -47,6 +48,9 @@ static const char long_text[] = "0123456789abcdef0123456789ABCDEF0123456789abcde
                                 "0123456789abcdef0123456789ABCDEF0123456789abcdef0123456789ABCDEF";
 
 static char buffer[256];
+static const unsigned short wide_hello[] = {'h', 'e', 'l', 'l', 'o', 0};
+static unsigned short wide_long[200];
+static unsigned char odd_bytes[16];
 
 static int check_length(void)
 {
@@ -148,6 +152,31 @@ static int check_copy_limited(void)
     return none && three && long_copy && result[3] == 0 && result[4] == 0;
 }
 
+/* The wide one counts characters, from any address, and a bad pointer answers 0. */
+static int check_wide_length(void)
+{
+    int length[7];
+    unsigned short *odd = (unsigned short *) (odd_bytes + 1);
+
+    for (int index = 0; index < 199; index++) {
+        wide_long[index] = (unsigned short) ('A' + index % 26);
+    }
+    wide_long[199] = 0;
+    odd_bytes[1] = 'x';
+    odd_bytes[3] = 'y';
+
+    CALL(length[0] = lstrlenW(wide_hello));
+    CALL(length[1] = lstrlenW(wide_hello + 5));
+    CALL(length[2] = lstrlenW(wide_long));
+    CALL(length[3] = lstrlenW(0));
+    CALL(length[4] = lstrlenW((const unsigned short *) BAD_STRING));
+    CALL(length[5] = lstrlenW((const unsigned short *) KERNEL_STRING));
+    CALL(length[6] = lstrlenW(odd));
+
+    return length[0] == 5 && length[1] == 0 && length[2] == 199 && length[3] == 0 &&
+           length[4] == 0 && length[5] == 0 && length[6] == 2;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -172,6 +201,9 @@ void mainCRTStartup(void)
     }
     if (check_copy_limited()) {
         checks |= APP_LSTR_COPY_LIMITED;
+    }
+    if (check_wide_length()) {
+        checks |= APP_LSTR_WIDE_LENGTH;
     }
 
     CALL(error = GetLastError());

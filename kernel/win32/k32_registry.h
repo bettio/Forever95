@@ -369,7 +369,9 @@ extern "C" {
     X(GetNumberFormatA, 24, 357)                                                                   \
     X(OpenEventA, 12, 538)                                                                         \
     X(MoveFileExA, 12, 532)                                                                        \
-    X(FindResourceExA, 16, 256)
+    X(FindResourceExA, 16, 256)                                                                    \
+    X(lstrlenW, 4, 782)                                                                            \
+    X(RtlZeroMemory, 8, 593)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

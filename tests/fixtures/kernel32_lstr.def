@@ -1,6 +1,7 @@
 LIBRARY KERNEL32.dll
 EXPORTS
 lstrlenA@4
+lstrlenW@4
 lstrcpyA@8
 lstrcatA@8
 lstrcmpA@8

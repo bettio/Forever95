@@ -158,8 +158,10 @@ static void test_ordinals(void)
                 k32_registry_find("AddAtomA", &id) && k32_registry_ordinal(id) == 50);
     host_expect("GetProcAddress is its 374",
                 k32_registry_find("GetProcAddress", &id) && k32_registry_ordinal(id) == 374);
-    host_expect("lstrlenA is its 781, the last of ours",
+    host_expect("lstrlenA is its 781",
                 k32_registry_find("lstrlenA", &id) && k32_registry_ordinal(id) == 781);
+    host_expect("lstrlenW is its 782, the last of ours",
+                k32_registry_find("lstrlenW", &id) && k32_registry_ordinal(id) == 782);
     host_expect("ordinal 1, VxDCall0, is none of ours", !k32_registry_find_ordinal(1, &id));
     host_expect("36 is FreeLibrary16, which Windows 95 does not name",
                 k32_registry_find_ordinal(36, &id) &&

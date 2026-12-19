@@ -852,6 +852,7 @@
 #define APP_LSTR_STACK_BALANCE 0x0020
 #define APP_LSTR_WORD_SORT 0x0040
 #define APP_LSTR_COPY_LIMITED 0x0080
+#define APP_LSTR_WIDE_LENGTH 0x0100
 
 /*
  * k32.w95stubs, one bit per check the stub program makes over every name
@@ -2568,6 +2569,7 @@
 #define APP_SYSMISC_FILE_SIZE 0x0040
 #define APP_SYSMISC_STACK_BALANCE 0x0080
 #define APP_SYSMISC_STRING_POINTER_W 0x0100
+#define APP_SYSMISC_ZERO 0x0200
 
 /* k32.events, one bit per check the events program makes (C1). */
 #define APP_EVENTS_UNNAMED 0x0001

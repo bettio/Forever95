@@ -5646,6 +5646,7 @@ static void run_sysmisc_checks(const SuiteContext *context)
         {"sysmisc_string_pointer", APP_SYSMISC_STRING_POINTER},
         {"sysmisc_string_pointer_w", APP_SYSMISC_STRING_POINTER_W},
         {"sysmisc_file_size", APP_SYSMISC_FILE_SIZE},
+        {"sysmisc_zero", APP_SYSMISC_ZERO},
         {"sysmisc_stack_balance", APP_SYSMISC_STACK_BALANCE},
     };
 
@@ -7882,6 +7883,7 @@ static void run_lstr_checks(const SuiteContext *context)
         {"lstr_stack_balance", APP_LSTR_STACK_BALANCE},
         {"lstr_word_sort", APP_LSTR_WORD_SORT},
         {"lstr_copy_limited", APP_LSTR_COPY_LIMITED},
+        {"lstr_wide_length", APP_LSTR_WIDE_LENGTH},
     };
 
     run_self_checking_application(context, lstr_checks,
