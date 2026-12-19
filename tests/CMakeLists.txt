@@ -5720,6 +5720,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME app_system_locales
         SOURCE app_system_locales.c
         DEF kernel32_system_locales.def
+        LIBRARIES advapi32_system_locales.def
         PROFILE minimal
         OUT_VARIABLE FOREVER95_APP_SYSTEM_LOCALES_FIXTURE)
 
@@ -5734,6 +5735,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: syslocales_supported PASS"
             "CHECK: syslocales_stopped PASS"
             "CHECK: syslocales_refused PASS"
+            "CHECK: syslocales_stopped_in_key PASS"
             "CHECK: syslocales_stack_balance PASS"
             "CHECK: via_syscall_gate PASS"
             "TEST_RESULT: PASS"
@@ -19651,6 +19653,33 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_BEGIN: gui.cursor_gone"
             "CHECK: cursorgone_made PASS"
             "CHECK: cursorgone_clean PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # win32-gaps: a thread suspended while it waits in GetMessageA runs no
+    # window procedure for a message sent to it until it is resumed.
+    forever95_build_pe_fixture(
+        NAME app_gui_suspend_send
+        SOURCE app_gui_suspend_send.c
+        DEF kernel32_gui_suspend_send.def
+        LIBRARIES user32_gui_suspend_send.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_suspend_send_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.suspend_send
+        APP "${gui_suspend_send_fixture}"
+        LABELS "gui;win32;thread"
+        EXPECT
+            "TEST_BEGIN: gui.suspend_send"
+            "CHECK: suspendsend_held PASS"
+            "CHECK: suspendsend_delivered PASS"
+            "CHECK: suspendsend_ended PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

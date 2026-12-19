@@ -253,6 +253,7 @@
 #define GUI_PALETTE_USE_SUITE "gui.palette_use"
 #define GUI_ICON_FILES_SUITE "gui.icon_files"
 #define GUI_CURSOR_GONE_SUITE "gui.cursor_gone"
+#define GUI_SUSPEND_SEND_SUITE "gui.suspend_send"
 #define GUI_CARRY_STRINGS_SUITE "gui.carry_strings"
 #define USER_WINDOW_TEXT_SUITE "user.window_text"
 #define USER_DIALOG_LONG_TEXT_SUITE "user.dialog_long_text"
@@ -5581,6 +5582,7 @@ static void run_system_locales_checks(const SuiteContext *context)
         {"syslocales_supported", APP_SYSLOCALES_SUPPORTED},
         {"syslocales_stopped", APP_SYSLOCALES_STOPPED},
         {"syslocales_refused", APP_SYSLOCALES_REFUSED},
+        {"syslocales_stopped_in_key", APP_SYSLOCALES_STOPPED_IN_KEY},
         {"syslocales_stack_balance", APP_SYSLOCALES_STACK_BALANCE},
     };
 
@@ -7040,6 +7042,18 @@ static void run_cursor_gone_checks(const SuiteContext *context)
 
     run_self_checking_application(context, cursorgone_checks,
                                   sizeof(cursorgone_checks) / sizeof(cursorgone_checks[0]));
+}
+
+static void run_suspend_send_checks(const SuiteContext *context)
+{
+    static const AppCheck suspendsend_checks[] = {
+        {"suspendsend_held", APP_SUSPENDSEND_HELD},
+        {"suspendsend_delivered", APP_SUSPENDSEND_DELIVERED},
+        {"suspendsend_ended", APP_SUSPENDSEND_ENDED},
+    };
+
+    run_self_checking_application(context, suspendsend_checks,
+                                  sizeof(suspendsend_checks) / sizeof(suspendsend_checks[0]));
 }
 
 static void run_carry_strings_checks(const SuiteContext *context)
@@ -14240,6 +14254,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_icon_files_checks(context);
     } else if (strcmp(name, GUI_CURSOR_GONE_SUITE) == 0) {
         run_cursor_gone_checks(context);
+    } else if (strcmp(name, GUI_SUSPEND_SEND_SUITE) == 0) {
+        run_suspend_send_checks(context);
     } else if (strcmp(name, GUI_CARRY_STRINGS_SUITE) == 0) {
         run_carry_strings_checks(context);
     } else if (strcmp(name, USER_WINDOW_TEXT_SUITE) == 0) {

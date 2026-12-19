@@ -2229,6 +2229,11 @@
 #define APP_CURSORGONE_MADE 0x0001
 #define APP_CURSORGONE_CLEAN 0x0002
 
+/* gui.suspend_send, one bit per check the suspend-send program makes (win32-gaps' holds). */
+#define APP_SUSPENDSEND_HELD 0x0001
+#define APP_SUSPENDSEND_DELIVERED 0x0002
+#define APP_SUSPENDSEND_ENDED 0x0004
+
 /* gui.carry_strings: texts sent to another process's lists, edit and windows (ADR-287). */
 #define APP_CARRY_LIST 0x0001
 #define APP_CARRY_DATA 0x0002
@@ -2603,6 +2608,7 @@
 #define APP_SYSLOCALES_STOPPED 0x0004
 #define APP_SYSLOCALES_REFUSED 0x0008
 #define APP_SYSLOCALES_STACK_BALANCE 0x0010
+#define APP_SYSLOCALES_STOPPED_IN_KEY 0x0020
 
 /* k32.suspend, one bit per check the suspend program makes (win32-gaps). */
 #define APP_SUSPEND_COUNTS 0x0001
