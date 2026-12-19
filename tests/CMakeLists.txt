@@ -19858,6 +19858,33 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         GUI
         OUT_VARIABLE gui_exclusive_fixture)
 
+    forever95_build_pe_fixture(
+        NAME app_gui_exclusive_end
+        SOURCE app_gui_exclusive_end.c
+        DEF kernel32_gui_exclusive_end.def
+        LIBRARIES user32_gui_exclusive_end.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_exclusive_end_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.exclusive_end
+        APP "${gui_exclusive_end_fixture}"
+        SYSTEM display
+        COMMAND_LINE "display gui.exclusive_end"
+        LABELS "gui;win32"
+        TIMEOUT 30
+        EXPECT
+            "TEST_BEGIN: gui.exclusive_end"
+            "CHECK: excl_end_set PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: excl_end_desktop PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     forever95_add_qemu_test(
         NAME gui.exclusive_screen
         APP "${gui_exclusive_fixture}"

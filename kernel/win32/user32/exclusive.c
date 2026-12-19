@@ -31,6 +31,7 @@
 #include "physmap.h"
 #include "process.h"
 #include "served.h"
+#include "thread.h"
 #include "user_startup.h"
 
 #define DESKTOP_BITS 32U
@@ -395,12 +396,23 @@ void user32_exclusive_window_gone(uint32_t hwnd)
 
 void user32_exclusive_process_gone(uint32_t pid)
 {
+    const Thread *thread = thread_current();
+
     if (pid == exclusive.pid) {
         give_up_level();
     }
     if (pid == exclusive.mode_pid) {
         exclusive.restore_mode = true;
         settle_later();
+    }
+    /*
+     * Its own thread ending it, with no GUI operation open, puts the screen
+     * back at once, as a crash leaves it too; the controller reaping it waits
+     * for a thread's next call.
+     */
+    if (user32_exclusive_pending && thread != NULL && thread->state == ThreadRunning &&
+        !gui_gateway_held()) {
+        user32_exclusive_settle();
     }
 }
 

@@ -23,6 +23,11 @@ __attribute__((noreturn)) static void violation(const GuiCall *call, const char 
     panic("a GUI operation broke its synchronization class");
 }
 
+bool gui_gateway_held(void)
+{
+    return locked;
+}
+
 void gui_gateway_enter(GuiCall *call, gui_op_t op)
 {
     Thread *thread = thread_current();

@@ -44,6 +44,9 @@ typedef struct GuiCall
  * Every USER32 and GDI32 body starts here, and the call it fills is what the
  * GUI code is handed instead of any global notion of "the caller".
  */
+/** @brief Whether a GUI operation is open now: what may wait must wait for it to close */
+bool gui_gateway_held(void);
+
 void gui_gateway_enter(GuiCall *call, gui_op_t op);
 
 /**

@@ -2238,6 +2238,9 @@
 #define APP_EXCL_LOST 0x0020
 #define APP_EXCL_RESTORED 0x0040
 
+/* gui.exclusive_end: the exclusive-end program took the screen and set its mode (M4). */
+#define APP_EXCLEND_SET 0x0001
+
 /* gui.suspend_send, one bit per check the suspend-send program makes (win32-gaps' holds). */
 #define APP_SUSPENDSEND_HELD 0x0001
 #define APP_SUSPENDSEND_DELIVERED 0x0002
