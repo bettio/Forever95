@@ -62,6 +62,8 @@ static void test_rect(void)
     DdrawRect inverted = {5, 2, 3, 4};
     DdrawRect empty = {3, 2, 3, 4};
     DdrawRect negative = {-1, 0, 4, 4};
+    DdrawRect negative_top = {0, -1, 4, 4};
+    DdrawRect no_rows = {3, 2, 5, 2};
 
     ddraw_layout_make(16, 8, 2, &layout);
     host_expect("whole", ddraw_layout_rect_inside(&layout, &whole));
@@ -71,6 +73,8 @@ static void test_rect(void)
     host_expect("inverted", !ddraw_layout_rect_inside(&layout, &inverted));
     host_expect("empty", !ddraw_layout_rect_inside(&layout, &empty));
     host_expect("negative", !ddraw_layout_rect_inside(&layout, &negative));
+    host_expect("a negative top", !ddraw_layout_rect_inside(&layout, &negative_top));
+    host_expect("no rows", !ddraw_layout_rect_inside(&layout, &no_rows));
     host_expect_u32("a part's offset", ddraw_layout_offset(&layout, 3, 2), 2 * 32 + 3 * 2);
 }
 

@@ -223,6 +223,17 @@ static void test_stretch(void)
     blit_expected[64] = 0;
     blit_expected[65] = 1;
     blit_expect_memory("two thirds as wide");
+
+    blit_number();
+    to = blit_view(64, 8, 2, 4, 1);
+    from = blit_view(0, 8, 4, 2, 1);
+    ddraw_blit_stretch(&to, &from, NULL);
+    for (uint32_t y = 0; y < 4; y++) {
+        for (uint32_t x = 0; x < 2; x++) {
+            blit_expected[64 + y * 8 + x] = (uint8_t) ((y / 2) * 8 + x * 2);
+        }
+    }
+    blit_expect_memory("taller and narrower, each side by its own ratio");
 }
 
 static void test_keys(void)
