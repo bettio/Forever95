@@ -2897,6 +2897,11 @@
 #define APP_DDRAW_CHAIN_ENDS 0x0040
 #define APP_DDRAW_CHAIN_STACK_BALANCE 0x0080
 
+/* ddraw.stubs, one bit per check its program makes of what is not built (ADR-480). */
+#define APP_DDRAW_STUBS_FAILED 0x0001
+#define APP_DDRAW_STUBS_UNWRITTEN 0x0002
+#define APP_DDRAW_STUBS_STACK_BALANCE 0x0004
+
 /* fs.mount, one bit per check the mount program makes (ADR-178). */
 #define APP_FS_MOUNT_PRESENT 0x0001
 #define APP_FS_MOUNT_MISSING 0x0002

@@ -23003,6 +23003,77 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "USER_EXCEPTION:"
                 "PANIC:"
                 "CPU_EXCEPTION:")
+
+        # What DDRAW.DLL does not build (ADR-251, ADR-480): every stub method,
+        # the two stub exports and the unbuilt corners of the built methods,
+        # each answering its failure, writing nothing and saying once that it
+        # was reached. UpdateOverlay's line is not asserted: the lines of
+        # UpdateOverlayDisplay and UpdateOverlayZOrder begin with it.
+        forever95_build_pe_fixture(
+            NAME app_ddraw_stubs
+            SOURCE app_ddraw_stubs.c
+            DEF kernel32_ddraw_stubs.def
+            LIBRARIES ddraw_ddraw_stubs.def
+            PROFILE minimal
+            INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+            OUT_VARIABLE FOREVER95_APP_DDRAW_STUBS_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME ddraw.stubs
+            APP "${FOREVER95_APP_DDRAW_STUBS_FIXTURE}"
+            LIBRARIES "${FOREVER95_DDRAW_LIBRARY}"
+            LABELS "dll;win32"
+            EXPECT
+                "APP: entered"
+                "CHECK: ddraw_stubs_failed PASS"
+                "CHECK: ddraw_stubs_unwritten PASS"
+                "CHECK: ddraw_stubs_stack_balance PASS"
+                "DLL_STUB: DDRAW!IDirectDraw::Compact"
+                "DLL_STUB: DDRAW!IDirectDraw::CreateClipper"
+                "DLL_STUB: DDRAW!IDirectDraw::CreatePalette"
+                "DLL_STUB: DDRAW!IDirectDraw::DuplicateSurface"
+                "DLL_STUB: DDRAW!IDirectDraw::EnumSurfaces"
+                "DLL_STUB: DDRAW!IDirectDraw::FlipToGDISurface"
+                "DLL_STUB: DDRAW!IDirectDraw::GetGDISurface"
+                "DLL_STUB: DDRAW!IDirectDraw::GetMonitorFrequency"
+                "DLL_STUB: DDRAW!IDirectDraw::GetScanLine"
+                "DLL_STUB: DDRAW!IDirectDraw::GetVerticalBlankStatus"
+                "DLL_STUB: DDRAW!IDirectDraw::RestoreDisplayMode"
+                "DLL_STUB: DDRAW!IDirectDraw::SetDisplayMode"
+                "DLL_STUB: DDRAW!IDirectDraw::WaitForVerticalBlank"
+                "DLL_STUB: DDRAW!IDirectDraw2::SetDisplayMode"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::AddAttachedSurface"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::AddOverlayDirtyRect"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::BltBatch"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::BltFast"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::DeleteAttachedSurface"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::EnumAttachedSurfaces"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::EnumOverlayZOrders"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::Flip"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::GetClipper"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::GetColorKey"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::GetDC"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::GetOverlayPosition"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::GetPalette"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::ReleaseDC"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::SetClipper"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::SetColorKey"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::SetOverlayPosition"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::SetPalette"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::UpdateOverlayDisplay"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::UpdateOverlayZOrder"
+                "DLL_STUB: DDRAW!IDirectDraw::CreateSurface"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::Lock(primary)"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::Blt(primary)"
+                "DLL_STUB: DDRAW!IDirectDrawSurface::Blt(effects)"
+                "DLL_STUB: DDRAW!DirectDrawCreateClipper"
+                "DLL_STUB: DDRAW!DllGetClassObject"
+                "TEST_RESULT: PASS"
+            REJECT
+                "PE_ERROR:"
+                "USER_EXCEPTION:"
+                "PANIC:"
+                "CPU_EXCEPTION:")
     endif()
 
     # C: from the disk the boot carries (ADR-178): the FAT server mounts it

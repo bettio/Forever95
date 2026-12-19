@@ -1,0 +1,5 @@
+LIBRARY DDRAW.DLL
+EXPORTS
+DirectDrawCreate@12
+DirectDrawCreateClipper@12
+DllGetClassObject@12

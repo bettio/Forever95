@@ -347,6 +347,7 @@
 #define DDRAW_SURFACE_SUITE "ddraw.surface"
 #define DDRAW_BLIT_SUITE "ddraw.blit"
 #define DDRAW_CHAIN_SUITE "ddraw.chain"
+#define DDRAW_STUBS_SUITE "ddraw.stubs"
 #define GUI_PINBALL_CALLS_SUITE "gui.pinball_calls"
 #define GUI_DISPLAY_MODES_SUITE "gui.display_modes"
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
@@ -4842,6 +4843,18 @@ static void run_ddraw_chain_suite(const SuiteContext *context)
 
     run_self_checking_application(context, ddraw_chain_checks,
                                   sizeof(ddraw_chain_checks) / sizeof(ddraw_chain_checks[0]));
+}
+
+static void run_ddraw_stubs_suite(const SuiteContext *context)
+{
+    static const AppCheck ddraw_stubs_checks[] = {
+        {"ddraw_stubs_failed", APP_DDRAW_STUBS_FAILED},
+        {"ddraw_stubs_unwritten", APP_DDRAW_STUBS_UNWRITTEN},
+        {"ddraw_stubs_stack_balance", APP_DDRAW_STUBS_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, ddraw_stubs_checks,
+                                  sizeof(ddraw_stubs_checks) / sizeof(ddraw_stubs_checks[0]));
 }
 #endif
 
@@ -14130,6 +14143,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ddraw_blit_suite(context);
     } else if (strcmp(name, DDRAW_CHAIN_SUITE) == 0) {
         run_ddraw_chain_suite(context);
+    } else if (strcmp(name, DDRAW_STUBS_SUITE) == 0) {
+        run_ddraw_stubs_suite(context);
     } else if (strcmp(name, GUI_PINBALL_CALLS_SUITE) == 0) {
         run_pinball_calls_suite(context);
     } else if (strcmp(name, GUI_DISPLAY_MODES_SUITE) == 0) {
