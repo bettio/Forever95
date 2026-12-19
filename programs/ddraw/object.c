@@ -441,6 +441,104 @@ static HRESULT WINAPI create_surface(IDirectDraw *self, DDSURFACEDESC *lpDDSurfa
     return answer;
 }
 
+/*
+ * The display's refresh is kept from the clock (ADR-486), at 60 Hz, what
+ * DirectX 3's GetMonitorFrequency answers on QEMU's Cirrus card (Q106DDRW).
+ */
+#define REFRESH_RATE 60U
+
+static BOOL refresh_now(DdrawRefresh *refresh, uint64_t *now)
+{
+    DdrawMode mode;
+    uint32_t frequency;
+
+    directdraw_display_mode(&mode);
+    *now = directdraw_clock(&frequency);
+    return ddraw_refresh_make(refresh, frequency, REFRESH_RATE, mode.height);
+}
+
+static HRESULT WINAPI get_monitor_frequency(IDirectDraw *self, DWORD *lpdwFrequency)
+{
+    if (!held_now(self)) {
+        return DDERR_INVALIDOBJECT;
+    }
+    if (IsBadWritePtr(lpdwFrequency, sizeof(*lpdwFrequency))) {
+        return DDERR_INVALIDPARAMS;
+    }
+    *lpdwFrequency = REFRESH_RATE;
+    return DD_OK;
+}
+
+/* The line drawn now; none while the vertical blank is under way. */
+static HRESULT WINAPI get_scan_line(IDirectDraw *self, DWORD *lpdwScanLine)
+{
+    DdrawRefresh refresh;
+    uint64_t now;
+    uint32_t line;
+
+    if (!held_now(self)) {
+        return DDERR_INVALIDOBJECT;
+    }
+    if (IsBadWritePtr(lpdwScanLine, sizeof(*lpdwScanLine))) {
+        return DDERR_INVALIDPARAMS;
+    }
+    if (!refresh_now(&refresh, &now)) {
+        return DDERR_UNSUPPORTED;
+    }
+    if (!ddraw_refresh_line(&refresh, now, &line)) {
+        return DDERR_VERTICALBLANKINPROGRESS;
+    }
+    *lpdwScanLine = line;
+    return DD_OK;
+}
+
+static HRESULT WINAPI get_vertical_blank_status(IDirectDraw *self, BOOL *lpbIsInVB)
+{
+    DdrawRefresh refresh;
+    uint64_t now;
+
+    if (!held_now(self)) {
+        return DDERR_INVALIDOBJECT;
+    }
+    if (IsBadWritePtr(lpbIsInVB, sizeof(*lpbIsInVB))) {
+        return DDERR_INVALIDPARAMS;
+    }
+    if (!refresh_now(&refresh, &now)) {
+        return DDERR_UNSUPPORTED;
+    }
+    *lpbIsInVB = ddraw_refresh_in_blank(&refresh, now) ? TRUE : FALSE;
+    return DD_OK;
+}
+
+/*
+ * Waits for the next vertical blank to begin, or for the one under way, or
+ * else the next, to end. DirectX 3 uses no event: the flag that would
+ * signal one answers DDERR_UNSUPPORTED there, and an unknown flag
+ * DDERR_INVALIDPARAMS (Q106DDRW).
+ */
+static HRESULT WINAPI wait_for_vertical_blank(IDirectDraw *self, DWORD dwFlags, HANDLE hEvent)
+{
+    DdrawRefresh refresh;
+    uint64_t now;
+
+    (void) hEvent;
+    if (!held_now(self)) {
+        return DDERR_INVALIDOBJECT;
+    }
+    if (dwFlags == DDWAITVB_BLOCKBEGINEVENT) {
+        return DDERR_UNSUPPORTED;
+    }
+    if (dwFlags != DDWAITVB_BLOCKBEGIN && dwFlags != DDWAITVB_BLOCKEND) {
+        return DDERR_INVALIDPARAMS;
+    }
+    if (!refresh_now(&refresh, &now)) {
+        return DDERR_UNSUPPORTED;
+    }
+    directdraw_wait_until(dwFlags == DDWAITVB_BLOCKBEGIN ? ddraw_refresh_blank_begins(&refresh, now)
+                                                         : ddraw_refresh_blank_ends(&refresh, now));
+    return DD_OK;
+}
+
 #define FIRST(field, function) DIRECTDRAW_ENTRY(IDirectDrawVtbl, field, function)
 #define SECOND(field, function) DIRECTDRAW_ENTRY(IDirectDraw2Vtbl, field, function)
 
@@ -460,14 +558,14 @@ const IDirectDrawVtbl directdraw_first_methods = {
     FIRST(GetDisplayMode, get_display_mode),
     FIRST(GetFourCCCodes, get_fourcc_codes),
     FIRST(GetGDISurface, directdraw_stub_IDirectDraw_GetGDISurface),
-    FIRST(GetMonitorFrequency, directdraw_stub_IDirectDraw_GetMonitorFrequency),
-    FIRST(GetScanLine, directdraw_stub_IDirectDraw_GetScanLine),
-    FIRST(GetVerticalBlankStatus, directdraw_stub_IDirectDraw_GetVerticalBlankStatus),
+    FIRST(GetMonitorFrequency, get_monitor_frequency),
+    FIRST(GetScanLine, get_scan_line),
+    FIRST(GetVerticalBlankStatus, get_vertical_blank_status),
     FIRST(Initialize, initialize),
     FIRST(RestoreDisplayMode, directdraw_stub_IDirectDraw_RestoreDisplayMode),
     FIRST(SetCooperativeLevel, set_cooperative_level),
     FIRST(SetDisplayMode, directdraw_stub_IDirectDraw_SetDisplayMode),
-    FIRST(WaitForVerticalBlank, directdraw_stub_IDirectDraw_WaitForVerticalBlank),
+    FIRST(WaitForVerticalBlank, wait_for_vertical_blank),
 };
 
 const IDirectDraw2Vtbl directdraw_second_methods = {
@@ -486,13 +584,13 @@ const IDirectDraw2Vtbl directdraw_second_methods = {
     SECOND(GetDisplayMode, get_display_mode),
     SECOND(GetFourCCCodes, get_fourcc_codes),
     SECOND(GetGDISurface, directdraw_stub_IDirectDraw_GetGDISurface),
-    SECOND(GetMonitorFrequency, directdraw_stub_IDirectDraw_GetMonitorFrequency),
-    SECOND(GetScanLine, directdraw_stub_IDirectDraw_GetScanLine),
-    SECOND(GetVerticalBlankStatus, directdraw_stub_IDirectDraw_GetVerticalBlankStatus),
+    SECOND(GetMonitorFrequency, get_monitor_frequency),
+    SECOND(GetScanLine, get_scan_line),
+    SECOND(GetVerticalBlankStatus, get_vertical_blank_status),
     SECOND(Initialize, initialize),
     SECOND(RestoreDisplayMode, directdraw_stub_IDirectDraw_RestoreDisplayMode),
     SECOND(SetCooperativeLevel, set_cooperative_level),
     SECOND(SetDisplayMode, directdraw_stub_IDirectDraw2_SetDisplayMode),
-    SECOND(WaitForVerticalBlank, directdraw_stub_IDirectDraw_WaitForVerticalBlank),
+    SECOND(WaitForVerticalBlank, wait_for_vertical_blank),
     SECOND(GetAvailableVidMem, get_available_video_memory),
 };

@@ -2924,6 +2924,17 @@
 #define APP_DSOUND_IMAGE 0x0040
 #define APP_DSOUND_STACK_BALANCE 0x0080
 
+/* ddraw.vblank, one bit per check its program makes of the refresh (ADR-486). */
+#define APP_DDRAW_VBLANK_FREQUENCY 0x0001
+#define APP_DDRAW_VBLANK_STATUS 0x0002
+#define APP_DDRAW_VBLANK_SCAN_LINE 0x0004
+#define APP_DDRAW_VBLANK_BEGIN 0x0008
+#define APP_DDRAW_VBLANK_END 0x0010
+#define APP_DDRAW_VBLANK_REFUSED 0x0020
+#define APP_DDRAW_VBLANK_NO_OBJECT 0x0040
+#define APP_DDRAW_VBLANK_STACK_BALANCE 0x0080
+#define APP_DDRAW_VBLANK_ORDER 0x0100
+
 /* fs.mount, one bit per check the mount program makes (ADR-178). */
 #define APP_FS_MOUNT_PRESENT 0x0001
 #define APP_FS_MOUNT_MISSING 0x0002

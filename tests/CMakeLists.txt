@@ -220,6 +220,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ddraw_blit.c"
         "${CMAKE_SOURCE_DIR}/programs/ddraw/ddraw_chain.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_ddraw_chain.c"
+        "${CMAKE_SOURCE_DIR}/programs/ddraw/ddraw_refresh.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_ddraw_refresh.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/file_path.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_file_path.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/shell32/path_compact.c"
@@ -473,7 +475,7 @@ if(FOREVER95_HOST_CC)
     forever95_build_cd(NAME iso_joliet MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/cds/iso.txt"
                        LABEL ISOTEST JOLIET OUT_VARIABLE iso_joliet_cd)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list display_vbe display_present disk_image fat_match iso9660 device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list display_vbe display_present disk_image fat_match iso9660 device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -23269,12 +23271,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "DLL_STUB: DDRAW!IDirectDraw::EnumSurfaces"
                 "DLL_STUB: DDRAW!IDirectDraw::FlipToGDISurface"
                 "DLL_STUB: DDRAW!IDirectDraw::GetGDISurface"
-                "DLL_STUB: DDRAW!IDirectDraw::GetMonitorFrequency"
-                "DLL_STUB: DDRAW!IDirectDraw::GetScanLine"
-                "DLL_STUB: DDRAW!IDirectDraw::GetVerticalBlankStatus"
                 "DLL_STUB: DDRAW!IDirectDraw::RestoreDisplayMode"
                 "DLL_STUB: DDRAW!IDirectDraw::SetDisplayMode"
-                "DLL_STUB: DDRAW!IDirectDraw::WaitForVerticalBlank"
                 "DLL_STUB: DDRAW!IDirectDraw2::SetDisplayMode"
                 "DLL_STUB: DDRAW!IDirectDrawSurface::AddAttachedSurface"
                 "DLL_STUB: DDRAW!IDirectDrawSurface::AddOverlayDirtyRect"
@@ -23370,6 +23368,43 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             REJECT
                 "PE_ERROR:"
                 "DLL_STUB: DSOUND!DirectSoundEnumerateW"
+                "USER_EXCEPTION:"
+                "PANIC:"
+                "CPU_EXCEPTION:")
+
+        # The display's refresh as DDRAW.DLL keeps it from the performance
+        # counter (ADR-486): 60 Hz, the vertical blank coming and going, the
+        # scan line, and waits for the blank's beginning and end a refresh
+        # apart, with their refusals.
+        forever95_build_pe_fixture(
+            NAME app_ddraw_vblank
+            SOURCE app_ddraw_vblank.c
+            DEF kernel32_ddraw_vblank.def
+            LIBRARIES ddraw_ddraw_vblank.def user32_ddraw_vblank.def
+            PROFILE minimal
+            INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+            OUT_VARIABLE FOREVER95_APP_DDRAW_VBLANK_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME ddraw.vblank
+            APP "${FOREVER95_APP_DDRAW_VBLANK_FIXTURE}"
+            LIBRARIES "${FOREVER95_DDRAW_LIBRARY}"
+            LABELS "dll;win32"
+            EXPECT
+                "APP: entered"
+                "CHECK: ddraw_vblank_frequency PASS"
+                "CHECK: ddraw_vblank_status PASS"
+                "CHECK: ddraw_vblank_scan_line PASS"
+                "CHECK: ddraw_vblank_begin PASS"
+                "CHECK: ddraw_vblank_end PASS"
+                "CHECK: ddraw_vblank_order PASS"
+                "CHECK: ddraw_vblank_refused PASS"
+                "CHECK: ddraw_vblank_no_object PASS"
+                "CHECK: ddraw_vblank_stack_balance PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "PE_ERROR:"
+                "DLL_STUB:"
                 "USER_EXCEPTION:"
                 "PANIC:"
                 "CPU_EXCEPTION:")

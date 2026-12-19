@@ -112,18 +112,14 @@ static void object_stubs(IDirectDraw *dd)
          UNSUPPORTED);
     STUB(dd->lpVtbl->FlipToGDISurface(dd), UNSUPPORTED);
     STUB(dd->lpVtbl->GetGDISurface(dd, OUT(IDirectDrawSurface **)), UNSUPPORTED);
-    STUB(dd->lpVtbl->GetMonitorFrequency(dd, OUT(DWORD *)), UNSUPPORTED);
-    STUB(dd->lpVtbl->GetScanLine(dd, OUT(DWORD *)), UNSUPPORTED);
-    STUB(dd->lpVtbl->GetVerticalBlankStatus(dd, OUT(BOOL *)), UNSUPPORTED);
     STUB(dd->lpVtbl->RestoreDisplayMode(dd), UNSUPPORTED);
     STUB(dd->lpVtbl->SetDisplayMode(dd, 640, 480, 32), UNSUPPORTED);
-    STUB(dd->lpVtbl->WaitForVerticalBlank(dd, DDWAITVB_BLOCKBEGIN, NULL), UNSUPPORTED);
 }
 
 static void second_stubs(IDirectDraw2 *dd2)
 {
     STUB(dd2->lpVtbl->Compact(dd2), UNSUPPORTED);
-    STUB(dd2->lpVtbl->GetScanLine(dd2, OUT(DWORD *)), UNSUPPORTED);
+    STUB(dd2->lpVtbl->GetGDISurface(dd2, OUT(IDirectDrawSurface **)), UNSUPPORTED);
     STUB(dd2->lpVtbl->SetDisplayMode(dd2, 640, 480, 32, 60, 0), UNSUPPORTED);
 }
 

@@ -30,6 +30,12 @@
 /* As many sizes as a mode list holds, two depths each. */
 #define SIZES_MAX (DDRAW_MODES_MAX / 2U)
 
+/* The performance counter's two halves, as LARGE_INTEGER lays them out. */
+__declspec(dllimport) BOOL WINAPI QueryPerformanceCounter(DWORD *lpPerformanceCount);
+__declspec(dllimport) BOOL WINAPI QueryPerformanceFrequency(DWORD *lpFrequency);
+
+static DWORD clock_frequency;
+
 static DWORD read32(const BYTE *at)
 {
     return (DWORD) at[0] | ((DWORD) at[1] << 8) | ((DWORD) at[2] << 16) | ((DWORD) at[3] << 24);
@@ -74,4 +80,37 @@ uint32_t directdraw_display_modes(DdrawMode *modes, uint32_t capacity)
         sizes = 1;
     }
     return ddraw_modes_list(widths, heights, sizes, modes, capacity);
+}
+
+uint64_t directdraw_clock(uint32_t *frequency)
+{
+    DWORD count[2] = {0, 0};
+
+    if (clock_frequency == 0) {
+        DWORD rate[2] = {0, 0};
+
+        QueryPerformanceFrequency(rate);
+        clock_frequency = rate[0];
+    }
+    QueryPerformanceCounter(count);
+    *frequency = clock_frequency;
+    return ((uint64_t) count[1] << 32) | count[0];
+}
+
+/*
+ * Sleeps while more than a tick is left, then gives way until the clock
+ * comes (ddraw_refresh_sleep): a wait ends within a few counts of its time
+ * unless another thread runs then.
+ */
+void directdraw_wait_until(uint64_t when)
+{
+    for (;;) {
+        uint32_t frequency;
+        uint64_t now = directdraw_clock(&frequency);
+
+        if (now >= when) {
+            return;
+        }
+        Sleep(ddraw_refresh_sleep(when - now, frequency));
+    }
 }

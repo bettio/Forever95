@@ -352,6 +352,7 @@
 #define DDRAW_STUBS_SUITE "ddraw.stubs"
 #define DSOUND_NONE_SUITE "dsound.none"
 #define DSOUND_CARD_SUITE "dsound.card"
+#define DDRAW_VBLANK_SUITE "ddraw.vblank"
 #define GUI_PINBALL_CALLS_SUITE "gui.pinball_calls"
 #define GUI_DISPLAY_MODES_SUITE "gui.display_modes"
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
@@ -4883,6 +4884,24 @@ static void run_dsound_none_suite(const SuiteContext *context)
 static void run_dsound_card_suite(const SuiteContext *context)
 {
     run_wave_checks(context, dsound_checks, sizeof(dsound_checks) / sizeof(dsound_checks[0]), 2);
+}
+
+static void run_ddraw_vblank_suite(const SuiteContext *context)
+{
+    static const AppCheck ddraw_vblank_checks[] = {
+        {"ddraw_vblank_frequency", APP_DDRAW_VBLANK_FREQUENCY},
+        {"ddraw_vblank_status", APP_DDRAW_VBLANK_STATUS},
+        {"ddraw_vblank_scan_line", APP_DDRAW_VBLANK_SCAN_LINE},
+        {"ddraw_vblank_begin", APP_DDRAW_VBLANK_BEGIN},
+        {"ddraw_vblank_end", APP_DDRAW_VBLANK_END},
+        {"ddraw_vblank_order", APP_DDRAW_VBLANK_ORDER},
+        {"ddraw_vblank_refused", APP_DDRAW_VBLANK_REFUSED},
+        {"ddraw_vblank_no_object", APP_DDRAW_VBLANK_NO_OBJECT},
+        {"ddraw_vblank_stack_balance", APP_DDRAW_VBLANK_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, ddraw_vblank_checks,
+                                  sizeof(ddraw_vblank_checks) / sizeof(ddraw_vblank_checks[0]));
 }
 #endif
 
@@ -14224,6 +14243,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dsound_none_suite(context);
     } else if (strcmp(name, DSOUND_CARD_SUITE) == 0) {
         run_dsound_card_suite(context);
+    } else if (strcmp(name, DDRAW_VBLANK_SUITE) == 0) {
+        run_ddraw_vblank_suite(context);
     } else if (strcmp(name, GUI_PINBALL_CALLS_SUITE) == 0) {
         run_pinball_calls_suite(context);
     } else if (strcmp(name, GUI_DISPLAY_MODES_SUITE) == 0) {

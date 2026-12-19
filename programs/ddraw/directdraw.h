@@ -19,6 +19,7 @@
 #include "ddraw_layout.h"
 #include "ddraw_level.h"
 #include "ddraw_modes.h"
+#include "ddraw_refresh.h"
 #include "dll_stub.h"
 #include "win32.h"
 
@@ -170,6 +171,17 @@ void directdraw_display_mode(DdrawMode *mode);
  */
 uint32_t directdraw_display_modes(DdrawMode *modes, uint32_t capacity);
 
+/**
+ * @brief The clock the display's refresh is kept from (ADR-486): the
+ *        performance counter's count now
+ *
+ * @param frequency Its counts a second
+ */
+uint64_t directdraw_clock(uint32_t *frequency);
+
+/** @brief Returns once the clock has reached @p when */
+void directdraw_wait_until(uint64_t when);
+
 /** @brief A format's DDPIXELFORMAT, as DirectDraw hands it out */
 void directdraw_pixel_format(ddraw_format_t format, DDPIXELFORMAT *pixel_format);
 
@@ -209,12 +221,8 @@ DWORD directdraw_video_free(DWORD total);
     X(IDirectDraw, EnumSurfaces, 4)                                                                \
     X(IDirectDraw, FlipToGDISurface, 0)                                                            \
     X(IDirectDraw, GetGDISurface, 1)                                                               \
-    X(IDirectDraw, GetMonitorFrequency, 1)                                                         \
-    X(IDirectDraw, GetScanLine, 1)                                                                 \
-    X(IDirectDraw, GetVerticalBlankStatus, 1)                                                      \
     X(IDirectDraw, RestoreDisplayMode, 0)                                                          \
     X(IDirectDraw, SetDisplayMode, 3)                                                              \
-    X(IDirectDraw, WaitForVerticalBlank, 2)                                                        \
     X(IDirectDraw2, SetDisplayMode, 5)                                                             \
     X(IDirectDrawSurface, AddAttachedSurface, 1)                                                   \
     X(IDirectDrawSurface, AddOverlayDirtyRect, 1)                                                  \
