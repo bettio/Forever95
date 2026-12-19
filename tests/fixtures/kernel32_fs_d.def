@@ -1,6 +1,7 @@
 LIBRARY KERNEL32.dll
 EXPORTS
 GetLogicalDrives@0
+GetLogicalDriveStringsA@8
 GetDriveTypeA@4
 GetVolumeInformationA@32
 GetDiskFreeSpaceA@20

@@ -2912,6 +2912,7 @@
 #define APP_FS_D_RELATIVE 0x0100
 #define APP_FS_D_FULL_DIRECTORY 0x0200
 #define APP_FS_D_ACROSS 0x0400
+#define APP_FS_D_DRIVE_STRINGS 0x0800
 
 /* fs.dirs, one bit per check the directories program makes (ADR-179). */
 #define APP_FS_DIRS_MAKE 0x0001

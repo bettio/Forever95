@@ -104,9 +104,10 @@ static void test_valid_image(void)
  * 3 (ADR-265), and MoveFileExA and FindResourceExA, which Acrobat Reader
  * 3.01's installer imports, then lstrlenW and RtlZeroMemory, which an
  * InstallShield 5 engine and a DirectX setup DLL import, then
- * QueryPerformanceFrequency and QueryPerformanceCounter, then PulseEvent.
+ * QueryPerformanceFrequency and QueryPerformanceCounter, then PulseEvent, then
+ * GetLogicalDriveStringsA.
  */
-#define K32_IMAGE_SHA256 "7e30269faebe492c98010df80fafde552444e36108329c0f3808c23daf8e6f02"
+#define K32_IMAGE_SHA256 "1ee13bce51a5709c0d7cab67bafe1f411f00db237d9182a158059332410b27be"
 
 static void test_bytes_pinned(void)
 {

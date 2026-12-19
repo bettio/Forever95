@@ -27862,6 +27862,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "COMPONENT_OUT: fat_d: D: mounted, 1 sectors a cluster"
             "CHECK: volume_offered PASS"
             "CHECK: fs_d_drives PASS"
+            "CHECK: fs_d_drive_strings PASS"
             "CHECK: fs_d_volume PASS"
             "CHECK: fs_d_files PASS"
             "CHECK: fs_d_across PASS"

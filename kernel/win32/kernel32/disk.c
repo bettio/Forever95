@@ -420,6 +420,70 @@ DWORD WINAPI k32_GetLogicalDrives(void)
     return drives;
 }
 
+#define DRIVE_LETTER_COUNT 26U
+#define DRIVE_STRING_SIZE 4U
+#define DRIVE_LIST_MAX_SIZE (DRIVE_LETTER_COUNT * DRIVE_STRING_SIZE + 1U)
+
+/*
+ * Fills list with all drive strings, in lower case as Windows 95's, and the
+ * closing NUL, and returns the size with that NUL.
+ */
+static DWORD build_drive_list(DWORD drives, char list[DRIVE_LIST_MAX_SIZE])
+{
+    DWORD size = 0U;
+
+    for (DWORD index = 0U; index < DRIVE_LETTER_COUNT; index++) {
+        if ((drives & ((DWORD) 1U << index)) != 0U) {
+            list[size] = (char) ('a' + (int) index);
+            list[size + 1U] = ':';
+            list[size + 2U] = '\\';
+            list[size + 3U] = '\0';
+            size += DRIVE_STRING_SIZE;
+        }
+    }
+    list[size] = '\0';
+
+    return size + 1U;
+}
+
+/*
+ * A buffer too small for the whole list gets the strings that fit and no end
+ * of the list, and the answer is the size to come back with. One that cannot be
+ * written is answered 0 with ERROR_NOACCESS (PROVISIONAL).
+ */
+DWORD WINAPI k32_GetLogicalDriveStringsA(DWORD nBufferLength, char *lpBuffer)
+{
+    char list[DRIVE_LIST_MAX_SIZE];
+    DWORD list_size = build_drive_list(k32_GetLogicalDrives(), list);
+
+    if (nBufferLength == 0U) {
+        return list_size;
+    }
+
+    /* The whole buffer has to be writable, even where the list does not reach. */
+    if (!process_user_writable(lpBuffer, nBufferLength)) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return 0U;
+    }
+
+    DWORD copy_size = list_size;
+    DWORD result = list_size - 1U;
+
+    if (nBufferLength < list_size) {
+        /* The last byte stays free, so a string that would end on it is left out as well. */
+        copy_size = (nBufferLength - 1U) / DRIVE_STRING_SIZE * DRIVE_STRING_SIZE;
+        result = list_size;
+    }
+
+    /* Another thread may have taken the memory away since the check, so the copy can still fail. */
+    if (copy_size != 0U && !process_copy_out(lpBuffer, list, copy_size)) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return 0U;
+    }
+
+    return result;
+}
+
 /*
  * Q56DIR dtype: a root of a drive there is fixed, and the answer sets the
  * last error to 2 (c, c_lower, null, backslash; PROVISIONAL: why); any other

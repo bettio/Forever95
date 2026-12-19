@@ -231,6 +231,7 @@ BOOL WINAPI k32_Process32First(DWORD hSnapshot, void *lppe);
 BOOL WINAPI k32_Process32Next(DWORD hSnapshot, void *lppe);
 
 DWORD WINAPI k32_GetLogicalDrives(void);
+DWORD WINAPI k32_GetLogicalDriveStringsA(DWORD nBufferLength, char *lpBuffer);
 
 DWORD WINAPI k32_GetFileAttributesA(const char *lpFileName);
 

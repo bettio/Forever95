@@ -63,6 +63,8 @@ typedef struct
 } PROCESS_INFORMATION;
 
 __declspec(dllimport) unsigned long __stdcall GetLogicalDrives(void);
+__declspec(dllimport) unsigned long __stdcall GetLogicalDriveStringsA(unsigned long nBufferLength,
+                                                                     char *lpBuffer);
 __declspec(dllimport) unsigned int __stdcall GetDriveTypeA(const char *lpRootPathName);
 __declspec(dllimport) int __stdcall GetVolumeInformationA(
     const char *lpRootPathName, char *lpVolumeNameBuffer, unsigned long nVolumeNameSize,
@@ -193,6 +195,55 @@ static int check_drives(void)
     CALL(d_type = GetDriveTypeA("D:\\"));
     CALL(e_type = GetDriveTypeA("E:\\"));
     return drives == DRIVES_C_D && d_type == DRIVE_FIXED && e_type == DRIVE_NO_ROOT_DIR;
+}
+
+/* What a buffer held before a call, so a byte the call left alone shows. */
+#define UNWRITTEN 'X'
+#define ERROR_NOACCESS 998UL
+
+static unsigned long drive_strings(unsigned long size, char *buffer)
+{
+    unsigned long answer;
+
+    for (int index = 0; index < 16; index++) {
+        buffer[index] = UNWRITTEN;
+    }
+    /* A plain call: inlined into the checks' expressions, CALL's second look would not be its own. */
+    answer = GetLogicalDriveStringsA(size, size == 0 ? 0 : buffer);
+
+    return answer;
+}
+
+/*
+ * For C: and D:: each "x:\" in lower case while it fits below the buffer's
+ * length, then the list's terminator and the length without it (8), or the
+ * length a buffer needs (9), the strings that fitted left written. A buffer it
+ * cannot write: 0 and ERROR_NOACCESS (PROVISIONAL, as the kernel's rule is).
+ */
+static int check_drive_strings(void)
+{
+    static const char list[9] = {'c', ':', '\\', 0, 'd', ':', '\\', 0, 0};
+    char buffer[16];
+    int right = 1;
+
+    SetLastError(KEPT);
+    right = right && drive_strings(16, buffer) == 8 && app_bytes_equal(buffer, list, 9) &&
+            buffer[9] == UNWRITTEN;
+    right = right && drive_strings(9, buffer) == 8 && app_bytes_equal(buffer, list, 9) &&
+            buffer[9] == UNWRITTEN;
+    right = right && drive_strings(8, buffer) == 9 && app_bytes_equal(buffer, list, 4) &&
+            buffer[4] == UNWRITTEN;
+    right = right && drive_strings(5, buffer) == 9 && app_bytes_equal(buffer, list, 4) &&
+            buffer[4] == UNWRITTEN;
+    right = right && drive_strings(4, buffer) == 9 && buffer[0] == UNWRITTEN;
+    right = right && drive_strings(0, buffer) == 9;
+    right = right && GetLastError() == KEPT;
+
+    unsigned long bad;
+
+    CALL(bad = GetLogicalDriveStringsA(10, (char *) 0x1000));
+
+    return right && bad == 0 && GetLastError() == ERROR_NOACCESS;
 }
 
 /* Q72FLOP vol, floppym and free: W95TFLOP, 1995-0824, FAT, 2928 clusters of 512 bytes. */
@@ -694,6 +745,9 @@ void mainCRTStartup(void)
     }
     if (check_drives()) {
         checks |= APP_FS_D_DRIVES;
+    }
+    if (check_drive_strings()) {
+        checks |= APP_FS_D_DRIVE_STRINGS;
     }
     if (check_volume()) {
         checks |= APP_FS_D_VOLUME;

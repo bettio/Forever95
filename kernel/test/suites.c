@@ -5453,8 +5453,11 @@ static void run_fs_opens_suite(const SuiteContext *context)
  */
 static void run_fs_d_suite(const SuiteContext *context)
 {
+    /* One check a line, in the order the program makes them. */
+    /* clang-format off */
     static const AppCheck d_checks[] = {
         {"fs_d_drives", APP_FS_D_DRIVES},
+        {"fs_d_drive_strings", APP_FS_D_DRIVE_STRINGS},
         {"fs_d_volume", APP_FS_D_VOLUME},
         {"fs_d_files", APP_FS_D_FILES},
         {"fs_d_across", APP_FS_D_ACROSS},
@@ -5466,6 +5469,7 @@ static void run_fs_d_suite(const SuiteContext *context)
         {"fs_d_relative", APP_FS_D_RELATIVE},
         {"fs_d_stack_balance", APP_FS_D_STACK_BALANCE},
     };
+    /* clang-format on */
 
     run_drive_checks(context, d_checks, sizeof(d_checks) / sizeof(d_checks[0]), 4, 2, false, false);
 }
