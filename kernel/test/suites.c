@@ -344,6 +344,7 @@
 #define GUI_MMTASK_SUITE "gui.mmtask"
 #define DDRAW_OBJECT_SUITE "ddraw.object"
 #define DDRAW_DISPLAY_SUITE "ddraw.display"
+#define DDRAW_SURFACE_SUITE "ddraw.surface"
 #define GUI_PINBALL_CALLS_SUITE "gui.pinball_calls"
 #define GUI_DISPLAY_MODES_SUITE "gui.display_modes"
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
@@ -4786,6 +4787,24 @@ static void run_ddraw_display_suite(const SuiteContext *context)
 
     run_self_checking_application(context, ddraw_display_checks,
                                   sizeof(ddraw_display_checks) / sizeof(ddraw_display_checks[0]));
+}
+
+static void run_ddraw_surface_suite(const SuiteContext *context)
+{
+    static const AppCheck ddraw_surface_checks[] = {
+        {"ddraw_surface_level", APP_DDRAW_SURFACE_LEVEL},
+        {"ddraw_surface_refused", APP_DDRAW_SURFACE_REFUSED},
+        {"ddraw_surface_system", APP_DDRAW_SURFACE_SYSTEM},
+        {"ddraw_surface_video", APP_DDRAW_SURFACE_VIDEO},
+        {"ddraw_surface_primary", APP_DDRAW_SURFACE_PRIMARY},
+        {"ddraw_surface_lock", APP_DDRAW_SURFACE_LOCK},
+        {"ddraw_surface_counts", APP_DDRAW_SURFACE_COUNTS},
+        {"ddraw_surface_ends", APP_DDRAW_SURFACE_ENDS},
+        {"ddraw_surface_stack_balance", APP_DDRAW_SURFACE_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, ddraw_surface_checks,
+                                  sizeof(ddraw_surface_checks) / sizeof(ddraw_surface_checks[0]));
 }
 #endif
 
@@ -14068,6 +14087,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ddraw_object_suite(context);
     } else if (strcmp(name, DDRAW_DISPLAY_SUITE) == 0) {
         run_ddraw_display_suite(context);
+    } else if (strcmp(name, DDRAW_SURFACE_SUITE) == 0) {
+        run_ddraw_surface_suite(context);
     } else if (strcmp(name, GUI_PINBALL_CALLS_SUITE) == 0) {
         run_pinball_calls_suite(context);
     } else if (strcmp(name, GUI_DISPLAY_MODES_SUITE) == 0) {

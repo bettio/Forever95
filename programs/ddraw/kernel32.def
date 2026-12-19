@@ -11,3 +11,4 @@ IsBadCodePtr@4
 IsBadReadPtr@8
 IsBadWritePtr@8
 LeaveCriticalSection@4
+Sleep@4

@@ -227,6 +227,11 @@ typedef struct DDSURFACEDESC
 #define DDSCAPS_MODEX 0x00200000UL
 #define DDSCAPS_MIPMAP 0x00400000UL
 #define DDSCAPS_ALLOCONLOAD 0x04000000UL
+/*
+ * Introduced in DirectX 5; not in Windows 95.
+ * CreateSurface refuses it, as a bit DirectX 3 lacks, and no surface
+ * reports it. PROVISIONAL until Q106SURF's video memory cases.
+ */
 #define DDSCAPS_LOCALVIDMEM 0x10000000UL
 
 #define DDSCL_FULLSCREEN 0x00000001UL

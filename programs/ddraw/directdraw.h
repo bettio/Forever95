@@ -14,6 +14,7 @@
 #include "ddraw.h"
 #include "ddraw_caps.h"
 #include "ddraw_format.h"
+#include "ddraw_layout.h"
 #include "ddraw_level.h"
 #include "ddraw_modes.h"
 #include "dll_stub.h"
@@ -61,8 +62,14 @@ _Static_assert(DDRAW_CAPS_SIZE_DX3 == offsetof(DDCAPS, dwNLVBCaps) &&
                    DDRAW_CAPS_WORD_VIDEO_FREE * 4U == offsetof(DDCAPS, dwVidMemFree) &&
                    DDRAW_CAPS_WORD_SURFACE_CAPS * 4U == offsetof(DDCAPS, ddsCaps),
                "DDCAPS's words are where the caps are written");
+_Static_assert(DDRAW_LOCK_WAIT == DDLOCK_WAIT && DDRAW_LOCK_EVENT == DDLOCK_EVENT &&
+                   DDRAW_LOCK_READONLY == DDLOCK_READONLY &&
+                   DDRAW_LOCK_WRITEONLY == DDLOCK_WRITEONLY &&
+                   DDRAW_LOCK_NOSYSLOCK == DDLOCK_NOSYSLOCK,
+               "a lock's flags are DDLOCK_'s");
 
 typedef struct DirectDrawObject DirectDrawObject;
+typedef struct SurfaceObject SurfaceObject;
 
 /* One interface a program holds: what it calls through, its own count, and its object. */
 typedef struct DirectDrawInterface
@@ -83,7 +90,38 @@ struct DirectDrawObject
     /* The cooperative level last taken, DDSCL_*, and the window it was taken for. */
     DWORD level;
     HWND window;
+    /* Its surfaces, which end with it, and the primary among them. */
+    SurfaceObject *surfaces;
+    SurfaceObject *primary;
     DirectDrawObject *next;
+};
+
+/* One interface of a surface a program holds, counted as a DirectDraw object's are. */
+typedef struct SurfaceInterface
+{
+    const void *vtable;
+    LONG references;
+    SurfaceObject *surface;
+} SurfaceInterface;
+
+struct SurfaceObject
+{
+    SurfaceInterface first;
+    /* Every interface's count together: the surface ends when it reaches 0. */
+    LONG references;
+    DirectDrawObject *owner;
+    /* DDSCAPS_*, as GetCaps hands them out. */
+    DWORD caps;
+    ddraw_format_t format;
+    DdrawLayout layout;
+    /* NULL for the primary at the normal level, whose memory is the display's (ADR-483). */
+    BYTE *pixels;
+    /* What it takes of the video memory GetCaps counts: 0 in system memory. */
+    DWORD video_bytes;
+    /* Keeps two threads out of the lock's state at once, with no kernel call (ADR-482). */
+    volatile LONG guard;
+    DdrawLockState lock;
+    SurfaceObject *next;
 };
 
 /* Every call that reads or changes the DLL's objects does so under this one lock. */
@@ -92,6 +130,7 @@ extern HANDLE directdraw_heap;
 
 extern const IDirectDrawVtbl directdraw_first_methods;
 extern const IDirectDraw2Vtbl directdraw_second_methods;
+extern const IDirectDrawSurfaceVtbl directdraw_surface_methods;
 
 BOOL directdraw_same_guid(const GUID *a, const GUID *b);
 void directdraw_zero(void *at, DWORD count);
@@ -117,6 +156,25 @@ void directdraw_display_mode(DdrawMode *mode);
  */
 uint32_t directdraw_display_modes(DdrawMode *modes, uint32_t capacity);
 
+/** @brief A format's DDPIXELFORMAT, as DirectDraw hands it out */
+void directdraw_pixel_format(ddraw_format_t format, DDPIXELFORMAT *pixel_format);
+
+/**
+ * @brief Makes a surface of @p owner's, as CreateSurface asks, under the DLL's lock
+ *
+ * @param screen The display's mode, read before the lock was taken
+ * @param video_total The video memory that mode leaves for surfaces
+ */
+HRESULT directdraw_surface_create(DirectDrawObject *owner, const DdrawMode *screen,
+                                  DWORD video_total, DDSURFACEDESC *desc, IDirectDrawSurface **out,
+                                  IUnknown *outer);
+
+/** @brief Ends every surface of an object that ends, under the DLL's lock */
+void directdraw_surfaces_end(DirectDrawObject *owner);
+
+/** @brief The video memory the process's surfaces leave of @p total */
+DWORD directdraw_video_free(DWORD total);
+
 /*
  * A table's entry from a function of another but compatible signature: the
  * stubs take DWORDs where the methods take pointers, as the stack sees them.
@@ -133,7 +191,6 @@ uint32_t directdraw_display_modes(DdrawMode *modes, uint32_t capacity);
     X(IDirectDraw, Compact, 0)                                                                     \
     X(IDirectDraw, CreateClipper, 3)                                                               \
     X(IDirectDraw, CreatePalette, 4)                                                               \
-    X(IDirectDraw, CreateSurface, 3)                                                               \
     X(IDirectDraw, DuplicateSurface, 2)                                                            \
     X(IDirectDraw, EnumSurfaces, 4)                                                                \
     X(IDirectDraw, FlipToGDISurface, 0)                                                            \
@@ -144,7 +201,30 @@ uint32_t directdraw_display_modes(DdrawMode *modes, uint32_t capacity);
     X(IDirectDraw, RestoreDisplayMode, 0)                                                          \
     X(IDirectDraw, SetDisplayMode, 3)                                                              \
     X(IDirectDraw, WaitForVerticalBlank, 2)                                                        \
-    X(IDirectDraw2, SetDisplayMode, 5)
+    X(IDirectDraw2, SetDisplayMode, 5)                                                             \
+    X(IDirectDrawSurface, AddAttachedSurface, 1)                                                   \
+    X(IDirectDrawSurface, AddOverlayDirtyRect, 1)                                                  \
+    X(IDirectDrawSurface, Blt, 5)                                                                  \
+    X(IDirectDrawSurface, BltBatch, 3)                                                             \
+    X(IDirectDrawSurface, BltFast, 5)                                                              \
+    X(IDirectDrawSurface, DeleteAttachedSurface, 2)                                                \
+    X(IDirectDrawSurface, EnumAttachedSurfaces, 2)                                                 \
+    X(IDirectDrawSurface, EnumOverlayZOrders, 3)                                                   \
+    X(IDirectDrawSurface, Flip, 2)                                                                 \
+    X(IDirectDrawSurface, GetAttachedSurface, 2)                                                   \
+    X(IDirectDrawSurface, GetClipper, 1)                                                           \
+    X(IDirectDrawSurface, GetColorKey, 2)                                                          \
+    X(IDirectDrawSurface, GetDC, 1)                                                                \
+    X(IDirectDrawSurface, GetOverlayPosition, 2)                                                   \
+    X(IDirectDrawSurface, GetPalette, 1)                                                           \
+    X(IDirectDrawSurface, ReleaseDC, 1)                                                            \
+    X(IDirectDrawSurface, SetClipper, 1)                                                           \
+    X(IDirectDrawSurface, SetColorKey, 2)                                                          \
+    X(IDirectDrawSurface, SetOverlayPosition, 2)                                                   \
+    X(IDirectDrawSurface, SetPalette, 1)                                                           \
+    X(IDirectDrawSurface, UpdateOverlay, 5)                                                        \
+    X(IDirectDrawSurface, UpdateOverlayDisplay, 1)                                                 \
+    X(IDirectDrawSurface, UpdateOverlayZOrder, 2)
 
 #define DIRECTDRAW_STUB_ARGUMENTS_0 void *self
 #define DIRECTDRAW_STUB_ARGUMENTS_1 void *self, DWORD a1

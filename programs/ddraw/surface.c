@@ -1,0 +1,605 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: our own programs are Windows programs, not kernel code.
+ * They are built by a different compiler for a different target and keep the
+ * Windows spelling of the API they call.
+ */
+
+/*
+ * DirectDraw's surfaces (ADR-482). A surface is an object with one
+ * interface, IDirectDrawSurface, counted as a DirectDraw object's are
+ * (ADR-481), its pixels in DDRAW's own heap. A surface in "video memory" is
+ * in that heap too, counted against the total GetCaps reports, so that a
+ * program finds it full where a card's would be. The primary surface at the
+ * normal level is the screen's description alone until the display seam
+ * hands its memory over (ADR-483).
+ */
+
+#include "directdraw.h"
+
+static const GUID iid_unknown = DDRAW_IID_IUNKNOWN;
+static const GUID iid_surface = DDRAW_IID_IDIRECTDRAWSURFACE;
+
+/* The bytes the process's surfaces take of the video memory. */
+static DWORD video_used;
+
+#define CAPS_MEMORY (DDSCAPS_SYSTEMMEMORY | DDSCAPS_VIDEOMEMORY)
+#define CAPS_CHAIN (DDSCAPS_COMPLEX | DDSCAPS_FLIP)
+#define CAPS_BUFFERS (DDSCAPS_FRONTBUFFER | DDSCAPS_BACKBUFFER)
+
+/* What DirectX 3 has and DDRAW.DLL does not build: a surface asking for it says so. */
+#define CAPS_NOT_BUILT                                                                             \
+    (DDSCAPS_ALPHA | DDSCAPS_OVERLAY | DDSCAPS_PALETTE | DDSCAPS_PRIMARYSURFACELEFT |              \
+     DDSCAPS_TEXTURE | DDSCAPS_VISIBLE | DDSCAPS_WRITEONLY | DDSCAPS_ZBUFFER | DDSCAPS_OWNDC |     \
+     DDSCAPS_LIVEVIDEO | DDSCAPS_HWCODEC | DDSCAPS_MODEX | DDSCAPS_MIPMAP | DDSCAPS_ALLOCONLOAD)
+
+#define CAPS_KNOWN                                                                                 \
+    (DDSCAPS_OFFSCREENPLAIN | DDSCAPS_PRIMARYSURFACE | DDSCAPS_3DDEVICE | CAPS_MEMORY |            \
+     CAPS_CHAIN | CAPS_BUFFERS | CAPS_NOT_BUILT)
+
+/*
+ * A surface's guard, taken with one locked exchange and waited for only
+ * while another thread holds it, so that Lock and Unlock make no kernel
+ * call: a program locks its surfaces hundreds of times a frame.
+ */
+static void guard_take(SurfaceObject *surface)
+{
+    for (;;) {
+        LONG held = 1;
+
+        __asm__ __volatile__("xchgl %0, %1" : "+r"(held), "+m"(surface->guard) : : "memory");
+        if (held == 0) {
+            return;
+        }
+        Sleep(0);
+    }
+}
+
+static void guard_give(SurfaceObject *surface)
+{
+    __asm__ __volatile__("" : : : "memory");
+    surface->guard = 0;
+}
+
+/*
+ * The surface behind Lock's, Unlock's and Blt's first argument, read where
+ * it points with no kernel call to ask whether it can be: a pointer that is
+ * no surface at all faults here, where DirectX answers
+ * DDERR_INVALIDOBJECT. PROVISIONAL until Q106SURF's cases run in a child
+ * show what DirectX 3 does.
+ */
+static SurfaceInterface *surface_of(void *self)
+{
+    SurfaceInterface *held = (SurfaceInterface *) self;
+
+    if (held == NULL || held->vtable != &directdraw_surface_methods) {
+        return NULL;
+    }
+    return held;
+}
+
+/* The surface behind any other method's first argument, or NULL when it is none of ours. */
+static SurfaceInterface *surface_checked(void *self)
+{
+    if (self == NULL || IsBadWritePtr(self, sizeof(SurfaceInterface))) {
+        return NULL;
+    }
+    return surface_of(self);
+}
+
+static void hold(SurfaceInterface *held)
+{
+    held->references++;
+    held->surface->references++;
+}
+
+/* A surface's end gives back its pixels and its video memory, and its object forgets it. */
+static void surface_end(SurfaceObject *surface)
+{
+    DirectDrawObject *owner = surface->owner;
+    SurfaceObject **link = &owner->surfaces;
+
+    while (*link != NULL && *link != surface) {
+        link = &(*link)->next;
+    }
+    if (*link != NULL) {
+        *link = surface->next;
+    }
+    if (owner->primary == surface) {
+        owner->primary = NULL;
+    }
+    video_used -= surface->video_bytes;
+    surface->first.vtable = NULL;
+    if (surface->pixels != NULL) {
+        HeapFree(directdraw_heap, 0, surface->pixels);
+    }
+    HeapFree(directdraw_heap, 0, surface);
+}
+
+/*
+ * A DirectDraw object's surfaces end with it, held or not, as DirectX
+ * before DirectX 7 frees them. PROVISIONAL until Q106SURF's dd-first case.
+ */
+void directdraw_surfaces_end(DirectDrawObject *owner)
+{
+    while (owner->surfaces != NULL) {
+        surface_end(owner->surfaces);
+    }
+}
+
+DWORD directdraw_video_free(DWORD total)
+{
+    DWORD left;
+
+    EnterCriticalSection(&directdraw_lock);
+    left = video_used < total ? total - video_used : 0;
+    LeaveCriticalSection(&directdraw_lock);
+    return left;
+}
+
+/* A new surface of @p owner's, held once; its pixels are zeroed, so it never shows another's. */
+static SurfaceObject *surface_new(DirectDrawObject *owner, DWORD caps, ddraw_format_t format,
+                                  const DdrawLayout *layout, BOOL with_pixels)
+{
+    SurfaceObject *surface;
+
+    surface = (SurfaceObject *) HeapAlloc(directdraw_heap, HEAP_ZERO_MEMORY, sizeof(*surface));
+    if (surface == NULL) {
+        return NULL;
+    }
+    if (with_pixels) {
+        surface->pixels = (BYTE *) HeapAlloc(directdraw_heap, HEAP_ZERO_MEMORY, layout->size);
+        if (surface->pixels == NULL) {
+            HeapFree(directdraw_heap, 0, surface);
+            return NULL;
+        }
+    }
+    surface->first.vtable = &directdraw_surface_methods;
+    surface->first.references = 1;
+    surface->first.surface = surface;
+    surface->references = 1;
+    surface->owner = owner;
+    surface->caps = caps;
+    surface->format = format;
+    surface->layout.width = layout->width;
+    surface->layout.height = layout->height;
+    surface->layout.bytes_per_pixel = layout->bytes_per_pixel;
+    surface->layout.pitch = layout->pitch;
+    surface->layout.size = layout->size;
+    surface->next = owner->surfaces;
+    owner->surfaces = surface;
+    return surface;
+}
+
+/*
+ * The primary surface at the normal level: the screen's size and format,
+ * its memory the display's. A primary with back buffers is a flip chain,
+ * which needs exclusive mode and its count of back buffers. PROVISIONAL
+ * until Q106SURF's prim2, primsz and primbb.
+ */
+static HRESULT create_primary(DirectDrawObject *owner, const DdrawMode *screen,
+                              const DDSURFACEDESC *desc, DWORD caps, IDirectDrawSurface **out)
+{
+    static unsigned char said_chain;
+    ddraw_format_t format = ddraw_format_of_depth(screen->bits);
+    DdrawLayout layout;
+    SurfaceObject *surface;
+
+    if ((desc->dwFlags & (DDSD_WIDTH | DDSD_HEIGHT)) != 0) {
+        return DDERR_INVALIDPARAMS;
+    }
+    if ((caps & DDSCAPS_SYSTEMMEMORY) != 0) {
+        return DDERR_INVALIDCAPS;
+    }
+    if ((caps & CAPS_CHAIN) != 0) {
+        if ((owner->level & DDSCL_EXCLUSIVE) == 0) {
+            return DDERR_NOEXCLUSIVEMODE;
+        }
+        if ((desc->dwFlags & DDSD_BACKBUFFERCOUNT) == 0) {
+            return DDERR_INVALIDCAPS;
+        }
+        dll_stub_said("DDRAW!IDirectDraw::CreateSurface(flip chain)", &said_chain);
+        return DDERR_UNSUPPORTED;
+    }
+    if (owner->primary != NULL) {
+        return DDERR_PRIMARYSURFACEALREADYEXISTS;
+    }
+    if (!ddraw_layout_make(screen->width, screen->height, ddraw_format_bytes(format), &layout)) {
+        return DDERR_GENERIC;
+    }
+    surface = surface_new(owner, (caps & ~CAPS_MEMORY) | DDSCAPS_VISIBLE | DDSCAPS_VIDEOMEMORY,
+                          format, &layout, FALSE);
+    if (surface == NULL) {
+        return DDERR_OUTOFMEMORY;
+    }
+    owner->primary = surface;
+    *out = (IDirectDrawSurface *) &surface->first;
+    return DD_OK;
+}
+
+/*
+ * An offscreen surface, in the screen's format unless the description names
+ * another. One that asks for neither memory goes to video memory while it
+ * fits there, as DirectX places it on a card, then to system memory.
+ * PROVISIONAL until Q106SURF's create cases and its vm640 fill.
+ */
+static HRESULT create_offscreen(DirectDrawObject *owner, const DdrawMode *screen,
+                                const DDSURFACEDESC *desc, DWORD caps, DWORD video_total,
+                                IDirectDrawSurface **out)
+{
+    ddraw_format_t format = ddraw_format_of_depth(screen->bits);
+    DWORD memory = caps & CAPS_MEMORY;
+    DdrawPixelWords words;
+    DdrawLayout layout;
+    SurfaceObject *surface;
+    BOOL fits;
+
+    if ((desc->dwFlags & (DDSD_WIDTH | DDSD_HEIGHT)) != (DDSD_WIDTH | DDSD_HEIGHT) ||
+        desc->dwWidth == 0 || desc->dwHeight == 0) {
+        return DDERR_INVALIDPARAMS;
+    }
+    if ((desc->dwFlags & DDSD_PIXELFORMAT) != 0) {
+        words.flags = desc->ddpfPixelFormat.dwFlags;
+        words.fourcc = desc->ddpfPixelFormat.dwFourCC;
+        words.bits = desc->ddpfPixelFormat.dwRGBBitCount;
+        words.red = desc->ddpfPixelFormat.dwRBitMask;
+        words.green = desc->ddpfPixelFormat.dwGBitMask;
+        words.blue = desc->ddpfPixelFormat.dwBBitMask;
+        words.alpha = desc->ddpfPixelFormat.dwRGBAlphaBitMask;
+        format = ddraw_format_read(&words);
+        if (format == DdrawFormatNone) {
+            return DDERR_INVALIDPIXELFORMAT;
+        }
+    }
+    if (!ddraw_layout_make(desc->dwWidth, desc->dwHeight, ddraw_format_bytes(format), &layout)) {
+        return DDERR_OUTOFMEMORY;
+    }
+    fits = layout.size <= video_total && video_used <= video_total - layout.size;
+    if (memory != DDSCAPS_SYSTEMMEMORY) {
+        if (fits) {
+            memory = DDSCAPS_VIDEOMEMORY;
+        } else if (memory == DDSCAPS_VIDEOMEMORY) {
+            return DDERR_OUTOFVIDEOMEMORY;
+        } else {
+            memory = DDSCAPS_SYSTEMMEMORY;
+        }
+    }
+    surface = surface_new(owner, (caps & ~CAPS_MEMORY) | memory, format, &layout, TRUE);
+    if (surface == NULL) {
+        return DDERR_OUTOFMEMORY;
+    }
+    if (memory == DDSCAPS_VIDEOMEMORY) {
+        surface->video_bytes = layout.size;
+        video_used += layout.size;
+    }
+    *out = (IDirectDrawSurface *) &surface->first;
+    return DD_OK;
+}
+
+/*
+ * CreateSurface's checks, in an order still to be measured: the cooperative
+ * level first, with the out-pointer left alone, then the description and the
+ * out-pointer, which is NULL from then on. The caps are read whether or not
+ * DDSD_CAPS says so. PROVISIONAL until Q106SURF's create cases.
+ */
+HRESULT directdraw_surface_create(DirectDrawObject *owner, const DdrawMode *screen,
+                                  DWORD video_total, DDSURFACEDESC *desc, IDirectDrawSurface **out,
+                                  IUnknown *outer)
+{
+    static unsigned char said_kind;
+    DWORD caps;
+
+    if (owner->level == 0) {
+        return DDERR_NOCOOPERATIVELEVELSET;
+    }
+    if (IsBadReadPtr(desc, sizeof(*desc)) || desc->dwSize != sizeof(*desc) ||
+        IsBadWritePtr(out, sizeof(*out))) {
+        return DDERR_INVALIDPARAMS;
+    }
+    *out = NULL;
+    if (outer != NULL) {
+        return CLASS_E_NOAGGREGATION;
+    }
+    caps = desc->ddsCaps.dwCaps;
+    if ((caps & ~CAPS_KNOWN) != 0 || (caps & CAPS_BUFFERS) != 0 ||
+        (caps & CAPS_MEMORY) == CAPS_MEMORY ||
+        ((caps & CAPS_CHAIN) != 0 && (caps & CAPS_CHAIN) != CAPS_CHAIN)) {
+        return DDERR_INVALIDCAPS;
+    }
+    if ((caps & CAPS_NOT_BUILT) != 0 ||
+        ((caps & CAPS_CHAIN) != 0 && (caps & DDSCAPS_PRIMARYSURFACE) == 0)) {
+        dll_stub_said("DDRAW!IDirectDraw::CreateSurface", &said_kind);
+        return DDERR_UNSUPPORTED;
+    }
+    if ((caps & DDSCAPS_PRIMARYSURFACE) != 0) {
+        return create_primary(owner, screen, desc, caps, out);
+    }
+    return create_offscreen(owner, screen, desc, caps, video_total, out);
+}
+
+static void describe_surface(const SurfaceObject *surface, DDSURFACEDESC *desc)
+{
+    directdraw_zero(desc, sizeof(*desc));
+    desc->dwSize = sizeof(*desc);
+    desc->dwFlags = DDSD_CAPS | DDSD_HEIGHT | DDSD_WIDTH | DDSD_PITCH | DDSD_PIXELFORMAT;
+    desc->dwHeight = surface->layout.height;
+    desc->dwWidth = surface->layout.width;
+    desc->lPitch = (LONG) surface->layout.pitch;
+    directdraw_pixel_format(surface->format, &desc->ddpfPixelFormat);
+    desc->ddsCaps.dwCaps = surface->caps;
+}
+
+static HRESULT WINAPI surface_query_interface(IDirectDrawSurface *self, REFIID riid, void **ppvObj)
+{
+    SurfaceInterface *held;
+    HRESULT answer = E_NOINTERFACE;
+
+    EnterCriticalSection(&directdraw_lock);
+    held = surface_checked(self);
+    if (held == NULL) {
+        answer = DDERR_INVALIDOBJECT;
+    } else if (IsBadWritePtr(ppvObj, sizeof(*ppvObj)) || IsBadReadPtr(riid, sizeof(GUID))) {
+        answer = DDERR_INVALIDPARAMS;
+    } else {
+        *ppvObj = NULL;
+        if (directdraw_same_guid(riid, &iid_unknown) || directdraw_same_guid(riid, &iid_surface)) {
+            hold(&held->surface->first);
+            *ppvObj = &held->surface->first;
+            answer = DD_OK;
+        }
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    return answer;
+}
+
+static ULONG WINAPI surface_add_ref(IDirectDrawSurface *self)
+{
+    SurfaceInterface *held;
+    ULONG count = 0;
+
+    EnterCriticalSection(&directdraw_lock);
+    held = surface_checked(self);
+    if (held != NULL) {
+        hold(held);
+        count = (ULONG) held->references;
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    return count;
+}
+
+static ULONG WINAPI surface_release(IDirectDrawSurface *self)
+{
+    SurfaceInterface *held;
+    SurfaceObject *surface;
+    ULONG count = 0;
+
+    EnterCriticalSection(&directdraw_lock);
+    held = surface_checked(self);
+    if (held != NULL) {
+        surface = held->surface;
+        held->references--;
+        surface->references--;
+        count = (ULONG) held->references;
+        if (surface->references == 0) {
+            surface_end(surface);
+        }
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    return count;
+}
+
+/* Nothing is ever busy blitting: each blit is done within its call. */
+static HRESULT WINAPI surface_get_blt_status(IDirectDrawSurface *self, DWORD dwFlags)
+{
+    if (surface_checked(self) == NULL) {
+        return DDERR_INVALIDOBJECT;
+    }
+    if (dwFlags != DDGBS_CANBLT && dwFlags != DDGBS_ISBLTDONE) {
+        return DDERR_INVALIDPARAMS;
+    }
+    return DD_OK;
+}
+
+static HRESULT WINAPI surface_get_caps(IDirectDrawSurface *self, DDSCAPS *lpDDSCaps)
+{
+    SurfaceInterface *held = surface_checked(self);
+
+    if (held == NULL) {
+        return DDERR_INVALIDOBJECT;
+    }
+    if (IsBadWritePtr(lpDDSCaps, sizeof(*lpDDSCaps))) {
+        return DDERR_INVALIDPARAMS;
+    }
+    lpDDSCaps->dwCaps = held->surface->caps;
+    return DD_OK;
+}
+
+/* PROVISIONAL until Q106FULL's chain: a surface no chain holds cannot flip. */
+static HRESULT WINAPI surface_get_flip_status(IDirectDrawSurface *self, DWORD dwFlags)
+{
+    SurfaceInterface *held = surface_checked(self);
+
+    if (held == NULL) {
+        return DDERR_INVALIDOBJECT;
+    }
+    if (dwFlags != DDGFS_CANFLIP && dwFlags != DDGFS_ISFLIPDONE) {
+        return DDERR_INVALIDPARAMS;
+    }
+    if ((held->surface->caps & DDSCAPS_FLIP) == 0) {
+        return DDERR_NOTFLIPPABLE;
+    }
+    return DD_OK;
+}
+
+static HRESULT WINAPI surface_get_pixel_format(IDirectDrawSurface *self,
+                                               DDPIXELFORMAT *lpDDPixelFormat)
+{
+    SurfaceInterface *held = surface_checked(self);
+
+    if (held == NULL) {
+        return DDERR_INVALIDOBJECT;
+    }
+    if (IsBadWritePtr(lpDDPixelFormat, sizeof(*lpDDPixelFormat))) {
+        return DDERR_INVALIDPARAMS;
+    }
+    directdraw_pixel_format(held->surface->format, lpDDPixelFormat);
+    return DD_OK;
+}
+
+/* No pointer to the pixels: DirectX hands one out only within a lock. */
+static HRESULT WINAPI surface_get_surface_desc(IDirectDrawSurface *self,
+                                               DDSURFACEDESC *lpDDSurfaceDesc)
+{
+    SurfaceInterface *held = surface_checked(self);
+
+    if (held == NULL) {
+        return DDERR_INVALIDOBJECT;
+    }
+    if (IsBadWritePtr(lpDDSurfaceDesc, sizeof(*lpDDSurfaceDesc)) ||
+        lpDDSurfaceDesc->dwSize != sizeof(*lpDDSurfaceDesc)) {
+        return DDERR_INVALIDPARAMS;
+    }
+    describe_surface(held->surface, lpDDSurfaceDesc);
+    return DD_OK;
+}
+
+/* A surface CreateSurface made is initialized already, as every one is. */
+static HRESULT WINAPI surface_initialize(IDirectDrawSurface *self, IDirectDraw *lpDD,
+                                         DDSURFACEDESC *lpDDSurfaceDesc)
+{
+    (void) lpDD;
+    (void) lpDDSurfaceDesc;
+    return surface_checked(self) != NULL ? DDERR_ALREADYINITIALIZED : DDERR_INVALIDOBJECT;
+}
+
+/* Nothing is lost until the display's mode can change under a surface (ADR-483). */
+static HRESULT WINAPI surface_is_lost(IDirectDrawSurface *self)
+{
+    return surface_checked(self) != NULL ? DD_OK : DDERR_INVALIDOBJECT;
+}
+
+/*
+ * The description's pointer is checked for NULL alone, as the surface's
+ * own: no kernel call on the way. A lock of the primary waits for the
+ * display seam to hand its memory over (ADR-483).
+ */
+static HRESULT WINAPI surface_lock(IDirectDrawSurface *self, RECT *lpDestRect,
+                                   DDSURFACEDESC *lpDDSurfaceDesc, DWORD dwFlags, HANDLE hEvent)
+{
+    static unsigned char said_primary;
+    SurfaceInterface *held = surface_of(self);
+    SurfaceObject *surface;
+    DdrawRect part;
+    uint32_t offset = 0;
+    ddraw_lock_answer_t answer;
+
+    (void) hEvent;
+    if (held == NULL) {
+        return DDERR_INVALIDOBJECT;
+    }
+    if (lpDDSurfaceDesc == NULL || lpDDSurfaceDesc->dwSize != sizeof(*lpDDSurfaceDesc)) {
+        return DDERR_INVALIDPARAMS;
+    }
+    surface = held->surface;
+    if (surface->pixels == NULL) {
+        dll_stub_said("DDRAW!IDirectDrawSurface::Lock(primary)", &said_primary);
+        return DDERR_UNSUPPORTED;
+    }
+    if (lpDestRect != NULL) {
+        part.left = lpDestRect->left;
+        part.top = lpDestRect->top;
+        part.right = lpDestRect->right;
+        part.bottom = lpDestRect->bottom;
+    }
+    guard_take(surface);
+    answer = ddraw_lock_take(&surface->lock, &surface->layout, lpDestRect != NULL ? &part : NULL,
+                             dwFlags, &offset);
+    guard_give(surface);
+    if (answer == DdrawLockBusy) {
+        return DDERR_SURFACEBUSY;
+    }
+    if (answer != DdrawLockTaken) {
+        return DDERR_INVALIDPARAMS;
+    }
+    describe_surface(surface, lpDDSurfaceDesc);
+    lpDDSurfaceDesc->dwFlags |= DDSD_LPSURFACE;
+    lpDDSurfaceDesc->lpSurface = surface->pixels + offset;
+    return DD_OK;
+}
+
+static HRESULT WINAPI surface_restore(IDirectDrawSurface *self)
+{
+    return surface_checked(self) != NULL ? DD_OK : DDERR_INVALIDOBJECT;
+}
+
+/*
+ * DirectX 3's Unlock names the pointer Lock handed out, or NULL for the one
+ * lock there is; a pointer that names no lock leaves the surface locked.
+ * PROVISIONAL until Q106SURF's unlock cases.
+ */
+static HRESULT WINAPI surface_unlock(IDirectDrawSurface *self, void *lpSurfaceData)
+{
+    SurfaceInterface *held = surface_of(self);
+    SurfaceObject *surface;
+    BYTE *at = (BYTE *) lpSurfaceData;
+    BOOL inside;
+    ddraw_unlock_answer_t answer;
+
+    if (held == NULL) {
+        return DDERR_INVALIDOBJECT;
+    }
+    surface = held->surface;
+    if (surface->pixels == NULL) {
+        return DDERR_NOTLOCKED;
+    }
+    inside = at >= surface->pixels && at < surface->pixels + surface->layout.size;
+    guard_take(surface);
+    answer = ddraw_lock_give(&surface->lock, at != NULL, inside,
+                             inside ? (uint32_t) (at - surface->pixels) : 0);
+    guard_give(surface);
+    return answer == DdrawUnlockDone ? DD_OK : DDERR_NOTLOCKED;
+}
+
+#define SURFACE(field, function) DIRECTDRAW_ENTRY(IDirectDrawSurfaceVtbl, field, function)
+
+const IDirectDrawSurfaceVtbl directdraw_surface_methods = {
+    SURFACE(QueryInterface, surface_query_interface),
+    SURFACE(AddRef, surface_add_ref),
+    SURFACE(Release, surface_release),
+    SURFACE(AddAttachedSurface, directdraw_stub_IDirectDrawSurface_AddAttachedSurface),
+    SURFACE(AddOverlayDirtyRect, directdraw_stub_IDirectDrawSurface_AddOverlayDirtyRect),
+    SURFACE(Blt, directdraw_stub_IDirectDrawSurface_Blt),
+    SURFACE(BltBatch, directdraw_stub_IDirectDrawSurface_BltBatch),
+    SURFACE(BltFast, directdraw_stub_IDirectDrawSurface_BltFast),
+    SURFACE(DeleteAttachedSurface, directdraw_stub_IDirectDrawSurface_DeleteAttachedSurface),
+    SURFACE(EnumAttachedSurfaces, directdraw_stub_IDirectDrawSurface_EnumAttachedSurfaces),
+    SURFACE(EnumOverlayZOrders, directdraw_stub_IDirectDrawSurface_EnumOverlayZOrders),
+    SURFACE(Flip, directdraw_stub_IDirectDrawSurface_Flip),
+    SURFACE(GetAttachedSurface, directdraw_stub_IDirectDrawSurface_GetAttachedSurface),
+    SURFACE(GetBltStatus, surface_get_blt_status),
+    SURFACE(GetCaps, surface_get_caps),
+    SURFACE(GetClipper, directdraw_stub_IDirectDrawSurface_GetClipper),
+    SURFACE(GetColorKey, directdraw_stub_IDirectDrawSurface_GetColorKey),
+    SURFACE(GetDC, directdraw_stub_IDirectDrawSurface_GetDC),
+    SURFACE(GetFlipStatus, surface_get_flip_status),
+    SURFACE(GetOverlayPosition, directdraw_stub_IDirectDrawSurface_GetOverlayPosition),
+    SURFACE(GetPalette, directdraw_stub_IDirectDrawSurface_GetPalette),
+    SURFACE(GetPixelFormat, surface_get_pixel_format),
+    SURFACE(GetSurfaceDesc, surface_get_surface_desc),
+    SURFACE(Initialize, surface_initialize),
+    SURFACE(IsLost, surface_is_lost),
+    SURFACE(Lock, surface_lock),
+    SURFACE(ReleaseDC, directdraw_stub_IDirectDrawSurface_ReleaseDC),
+    SURFACE(Restore, surface_restore),
+    SURFACE(SetClipper, directdraw_stub_IDirectDrawSurface_SetClipper),
+    SURFACE(SetColorKey, directdraw_stub_IDirectDrawSurface_SetColorKey),
+    SURFACE(SetOverlayPosition, directdraw_stub_IDirectDrawSurface_SetOverlayPosition),
+    SURFACE(SetPalette, directdraw_stub_IDirectDrawSurface_SetPalette),
+    SURFACE(Unlock, surface_unlock),
+    SURFACE(UpdateOverlay, directdraw_stub_IDirectDrawSurface_UpdateOverlay),
+    SURFACE(UpdateOverlayDisplay, directdraw_stub_IDirectDrawSurface_UpdateOverlayDisplay),
+    SURFACE(UpdateOverlayZOrder, directdraw_stub_IDirectDrawSurface_UpdateOverlayZOrder),
+};
