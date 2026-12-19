@@ -1,0 +1,4 @@
+; W95T list for M3, a batched probe run on a throwaway copy of the reference: the KERNEL32 and
+; USER32 answers built here without a measurement. MAKEALL Q107.
+Q107KRN 0 LINE - OUT\BIN\Q107KRN.EXE
+Q107CUR 0 LINE - OUT\BIN\Q107CUR.EXE
