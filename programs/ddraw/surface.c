@@ -205,7 +205,7 @@ static SurfaceObject *surface_new(DirectDrawObject *owner, DWORD caps, ddraw_for
 static HRESULT create_chain(DirectDrawObject *owner, const DdrawMode *screen, DWORD backs,
                             DWORD caps, DWORD video_total, IDirectDrawSurface **out)
 {
-    ddraw_format_t format = ddraw_format_of_depth(screen->bits);
+    ddraw_format_t format = ddraw_format_of_screen(screen->bits);
     DWORD video_free = video_used < video_total ? video_total - video_used : 0;
     DdrawLayout layout;
     SurfaceObject *front;
@@ -259,7 +259,7 @@ static HRESULT create_primary(DirectDrawObject *owner, const DdrawMode *screen,
                               const DDSURFACEDESC *desc, DWORD caps, DWORD video_total,
                               IDirectDrawSurface **out)
 {
-    ddraw_format_t format = ddraw_format_of_depth(screen->bits);
+    ddraw_format_t format = ddraw_format_of_screen(screen->bits);
     DdrawLayout layout;
     SurfaceObject *surface;
 
@@ -304,7 +304,7 @@ static HRESULT create_offscreen(DirectDrawObject *owner, const DdrawMode *screen
                                 const DDSURFACEDESC *desc, DWORD caps, DWORD video_total,
                                 IDirectDrawSurface **out)
 {
-    ddraw_format_t format = ddraw_format_of_depth(screen->bits);
+    ddraw_format_t format = ddraw_format_of_screen(screen->bits);
     DWORD memory = caps & CAPS_MEMORY;
     DdrawPixelWords words;
     DdrawLayout layout;

@@ -2935,6 +2935,19 @@
 #define APP_DDRAW_VBLANK_STACK_BALANCE 0x0080
 #define APP_DDRAW_VBLANK_ORDER 0x0100
 
+/* ddraw.mode, one bit per check its program makes of the level and the mode (ADR-487). */
+#define APP_DDRAW_MODE_LEVEL 0x0001
+#define APP_DDRAW_MODE_SET 0x0002
+#define APP_DDRAW_MODE_DESCRIBED 0x0004
+#define APP_DDRAW_MODE_PROBE 0x0008
+#define APP_DDRAW_MODE_SECOND_FORM 0x0010
+#define APP_DDRAW_MODE_REFUSED 0x0020
+#define APP_DDRAW_MODE_GIVEN_BACK 0x0040
+#define APP_DDRAW_MODE_RESTORED 0x0080
+#define APP_DDRAW_MODE_RELEASED 0x0100
+#define APP_DDRAW_MODE_STACK_BALANCE 0x0200
+#define APP_DDRAW_MODE_NOT_HELD 0x0400
+
 /* fs.mount, one bit per check the mount program makes (ADR-178). */
 #define APP_FS_MOUNT_PRESENT 0x0001
 #define APP_FS_MOUNT_MISSING 0x0002

@@ -353,6 +353,7 @@
 #define DSOUND_NONE_SUITE "dsound.none"
 #define DSOUND_CARD_SUITE "dsound.card"
 #define DDRAW_VBLANK_SUITE "ddraw.vblank"
+#define DDRAW_MODE_SUITE "ddraw.mode"
 #define GUI_PINBALL_CALLS_SUITE "gui.pinball_calls"
 #define GUI_DISPLAY_MODES_SUITE "gui.display_modes"
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
@@ -4902,6 +4903,26 @@ static void run_ddraw_vblank_suite(const SuiteContext *context)
 
     run_self_checking_application(context, ddraw_vblank_checks,
                                   sizeof(ddraw_vblank_checks) / sizeof(ddraw_vblank_checks[0]));
+}
+
+static void run_ddraw_mode_suite(const SuiteContext *context)
+{
+    static const AppCheck ddraw_mode_checks[] = {
+        {"ddraw_mode_level", APP_DDRAW_MODE_LEVEL},
+        {"ddraw_mode_set", APP_DDRAW_MODE_SET},
+        {"ddraw_mode_described", APP_DDRAW_MODE_DESCRIBED},
+        {"ddraw_mode_probe", APP_DDRAW_MODE_PROBE},
+        {"ddraw_mode_second_form", APP_DDRAW_MODE_SECOND_FORM},
+        {"ddraw_mode_refused", APP_DDRAW_MODE_REFUSED},
+        {"ddraw_mode_given_back", APP_DDRAW_MODE_GIVEN_BACK},
+        {"ddraw_mode_not_held", APP_DDRAW_MODE_NOT_HELD},
+        {"ddraw_mode_restored", APP_DDRAW_MODE_RESTORED},
+        {"ddraw_mode_released", APP_DDRAW_MODE_RELEASED},
+        {"ddraw_mode_stack_balance", APP_DDRAW_MODE_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, ddraw_mode_checks,
+                                  sizeof(ddraw_mode_checks) / sizeof(ddraw_mode_checks[0]));
 }
 #endif
 
@@ -14245,6 +14266,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dsound_card_suite(context);
     } else if (strcmp(name, DDRAW_VBLANK_SUITE) == 0) {
         run_ddraw_vblank_suite(context);
+    } else if (strcmp(name, DDRAW_MODE_SUITE) == 0) {
+        run_ddraw_mode_suite(context);
     } else if (strcmp(name, GUI_PINBALL_CALLS_SUITE) == 0) {
         run_pinball_calls_suite(context);
     } else if (strcmp(name, GUI_DISPLAY_MODES_SUITE) == 0) {

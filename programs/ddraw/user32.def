@@ -5,3 +5,4 @@ GetDC@4
 GetSystemMetrics@4
 IsWindow@4
 ReleaseDC@8
+SetWindowPos@28

@@ -23271,9 +23271,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "DLL_STUB: DDRAW!IDirectDraw::EnumSurfaces"
                 "DLL_STUB: DDRAW!IDirectDraw::FlipToGDISurface"
                 "DLL_STUB: DDRAW!IDirectDraw::GetGDISurface"
-                "DLL_STUB: DDRAW!IDirectDraw::RestoreDisplayMode"
-                "DLL_STUB: DDRAW!IDirectDraw::SetDisplayMode"
-                "DLL_STUB: DDRAW!IDirectDraw2::SetDisplayMode"
                 "DLL_STUB: DDRAW!IDirectDrawSurface::AddAttachedSurface"
                 "DLL_STUB: DDRAW!IDirectDrawSurface::AddOverlayDirtyRect"
                 "DLL_STUB: DDRAW!IDirectDrawSurface::BltBatch"
@@ -23401,6 +23398,52 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: ddraw_vblank_refused PASS"
                 "CHECK: ddraw_vblank_no_object PASS"
                 "CHECK: ddraw_vblank_stack_balance PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "PE_ERROR:"
+                "DLL_STUB:"
+                "USER_EXCEPTION:"
+                "PANIC:"
+                "CPU_EXCEPTION:")
+
+        # Exclusive mode and the display's mode over M4's calls (ADR-487), on
+        # the display driver and QEMU's standard card: the window over the
+        # screen and topmost, 800x600 at 16 bits and 5:5:5, a game's 16x16
+        # probe surface, IDirectDraw2's form, the refusals, the normal level
+        # keeping the mode, RestoreDisplayMode and the object's end.
+        forever95_build_pe_fixture(
+            NAME app_ddraw_mode
+            SOURCE app_ddraw_mode.c
+            DEF kernel32_ddraw_mode.def
+            LIBRARIES ddraw_ddraw_mode.def user32_ddraw_mode.def gdi32_ddraw_mode.def
+            PROFILE minimal
+            INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+            OUT_VARIABLE FOREVER95_APP_DDRAW_MODE_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME ddraw.mode
+            APP "${FOREVER95_APP_DDRAW_MODE_FIXTURE}"
+            SYSTEM display
+            LIBRARIES "${FOREVER95_DDRAW_LIBRARY}"
+            COMMAND_LINE "display ddraw.mode"
+            VGA std
+            LABELS "dll;win32;component"
+            TIMEOUT 30
+            EXPECT
+                "CHECK: display_started PASS"
+                "GUI: desktop served by display 640x480"
+                "APP: entered"
+                "CHECK: ddraw_mode_level PASS"
+                "CHECK: ddraw_mode_set PASS"
+                "CHECK: ddraw_mode_described PASS"
+                "CHECK: ddraw_mode_probe PASS"
+                "CHECK: ddraw_mode_second_form PASS"
+                "CHECK: ddraw_mode_refused PASS"
+                "CHECK: ddraw_mode_given_back PASS"
+                "CHECK: ddraw_mode_not_held PASS"
+                "CHECK: ddraw_mode_restored PASS"
+                "CHECK: ddraw_mode_released PASS"
+                "CHECK: ddraw_mode_stack_balance PASS"
                 "TEST_RESULT: PASS"
             REJECT
                 "PE_ERROR:"

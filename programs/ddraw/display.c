@@ -30,6 +30,13 @@
 /* As many sizes as a mode list holds, two depths each. */
 #define SIZES_MAX (DDRAW_MODES_MAX / 2U)
 
+/* M4's calls for the screen an exclusive program takes (user_startup.h, ADR-415). */
+#define DISPLAY_EXCLUSIVE_CALL 0xF044UL
+#define DISPLAY_MODE_CALL 0xF045UL
+
+/* Not in win32.h: SetWindowPos's band for a window leaving the topmost ones. */
+#define HWND_NOTOPMOST ((HWND) (-2))
+
 /* The performance counter's two halves, as LARGE_INTEGER lays them out. */
 __declspec(dllimport) BOOL WINAPI QueryPerformanceCounter(DWORD *lpPerformanceCount);
 __declspec(dllimport) BOOL WINAPI QueryPerformanceFrequency(DWORD *lpFrequency);
@@ -113,4 +120,40 @@ void directdraw_wait_until(uint64_t when)
         }
         Sleep(ddraw_refresh_sleep(when - now, frequency));
     }
+}
+
+static DWORD display_call(DWORD id, DWORD ecx, DWORD edx, DWORD ebx)
+{
+    __asm__ __volatile__("int $0x30"
+                         : "+a"(id), "+c"(ecx), "+d"(edx), "+b"(ebx)
+                         :
+                         : "memory", "cc");
+    return id;
+}
+
+DWORD directdraw_display_exclusive(HWND window, DWORD level)
+{
+    return display_call(DISPLAY_EXCLUSIVE_CALL, (DWORD) window, level, 0);
+}
+
+DWORD directdraw_display_set_mode(DWORD width, DWORD height, DWORD bits)
+{
+    return display_call(DISPLAY_MODE_CALL, width, height, bits);
+}
+
+/*
+ * As DirectX 6 places the exclusive window at the level and at each mode
+ * (Q106FULL): moved over the whole screen, then into the topmost band, two
+ * SetWindowPos calls, neither activating it.
+ */
+void directdraw_display_cover(HWND window)
+{
+    SetWindowPos(window, HWND_TOP, 0, 0, GetSystemMetrics(SM_CXSCREEN),
+                 GetSystemMetrics(SM_CYSCREEN), SWP_NOZORDER | SWP_NOACTIVATE);
+    SetWindowPos(window, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+}
+
+void directdraw_display_uncover(HWND window)
+{
+    SetWindowPos(window, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
 }

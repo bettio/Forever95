@@ -149,6 +149,22 @@ static ULONG WINAPI add_ref(IDirectDraw *self)
 }
 
 /*
+ * The screen let go of when an exclusive object ends: the level given back,
+ * the window left as it was, and the mode it set put back, as DirectX 6 does
+ * (Q106FULL). It runs with no lock of ours held, as the kernel's change of
+ * mode tells windows, ours among them.
+ */
+static void let_go(HWND given_back, BOOL restore)
+{
+    if (given_back != NULL) {
+        directdraw_display_exclusive(given_back, 0);
+    }
+    if (restore) {
+        directdraw_display_set_mode(0, 0, 0);
+    }
+}
+
+/*
  * An interface no one holds loses its table; the object goes with its last
  * interface.
  */
@@ -157,6 +173,8 @@ static ULONG WINAPI release(IDirectDraw *self)
     DirectDrawInterface *held;
     DirectDrawObject *object;
     ULONG count = 0;
+    HWND given_back = NULL;
+    BOOL restore = FALSE;
 
     EnterCriticalSection(&directdraw_lock);
     held = interface_of(self);
@@ -169,10 +187,15 @@ static ULONG WINAPI release(IDirectDraw *self)
             held->vtable = NULL;
         }
         if (object->references == 0) {
+            if (exclusive_owner == object) {
+                given_back = object->window;
+            }
+            restore = object->mode_set;
             destroy(object);
         }
     }
     LeaveCriticalSection(&directdraw_lock);
+    let_go(given_back, restore);
     return count;
 }
 
@@ -203,11 +226,13 @@ void directdraw_pixel_format(ddraw_format_t format, DDPIXELFORMAT *pixel_format)
     pixel_format->dwRGBAlphaBitMask = words.alpha;
 }
 
-/* A mode's description, as GetDisplayMode and EnumDisplayModes hand it out. */
-static void describe_mode(const DdrawMode *mode, DDSURFACEDESC *desc)
+/*
+ * A mode's description in @p format, as GetDisplayMode hands out the
+ * screen's (ddraw_format_of_screen) and EnumDisplayModes the list's
+ * (ddraw_format_of_depth).
+ */
+static void describe_mode(const DdrawMode *mode, ddraw_format_t format, DDSURFACEDESC *desc)
 {
-    ddraw_format_t format = ddraw_format_of_depth(mode->bits);
-
     directdraw_zero(desc, sizeof(*desc));
     desc->dwSize = sizeof(*desc);
     desc->dwFlags = DDSD_HEIGHT | DDSD_WIDTH | DDSD_PITCH | DDSD_PIXELFORMAT | DDSD_REFRESHRATE;
@@ -236,7 +261,7 @@ static DWORD video_total(void)
 
     directdraw_display_mode(&mode);
     return ddraw_caps_video_total(mode.width, mode.height,
-                                  ddraw_format_bytes(ddraw_format_of_depth(mode.bits)));
+                                  ddraw_format_bytes(ddraw_format_of_screen(mode.bits)));
 }
 
 /* NULL, or a DDCAPS of a size GetCaps takes, all of it the program's to write. */
@@ -318,7 +343,7 @@ static HRESULT WINAPI get_display_mode(IDirectDraw *self, DDSURFACEDESC *lpDDSur
         return DDERR_INVALIDPARAMS;
     }
     directdraw_display_mode(&mode);
-    describe_mode(&mode, lpDDSurfaceDesc);
+    describe_mode(&mode, ddraw_format_of_screen(mode.bits), lpDDSurfaceDesc);
     return DD_OK;
 }
 
@@ -359,7 +384,7 @@ static HRESULT WINAPI enum_display_modes(IDirectDraw *self, DWORD dwFlags,
         if (filter_flags != 0 && !ddraw_modes_match(&modes[index], filter_flags, &filter)) {
             continue;
         }
-        describe_mode(&modes[index], &described);
+        describe_mode(&modes[index], ddraw_format_of_depth(modes[index].bits), &described);
         if (lpEnumModesCallback(&described, lpContext) == DDENUMRET_CANCEL) {
             break;
         }
@@ -384,15 +409,21 @@ static HRESULT WINAPI get_fourcc_codes(IDirectDraw *self, DWORD *lpNumCodes, DWO
 
 /*
  * The level and its window are the object's; exclusive mode is one
- * object's at a time. What exclusive mode does to the window and the screen
- * comes with SetDisplayMode.
+ * object's at a time, and the screen one process's (M4). Taking it covers
+ * the screen with the window, topmost; the normal level gives the screen
+ * back and takes the window out of the topmost band, keeping the mode, as
+ * DirectX 6 does (Q106FULL). The screen held by another process answers
+ * DDERR_EXCLUSIVEMODEALREADYSET, PROVISIONAL until a probe runs two. The
+ * system is asked with no lock of ours held: moving a window sends to it.
  */
 static HRESULT WINAPI set_cooperative_level(IDirectDraw *self, HWND hWnd, DWORD dwFlags)
 {
     BOOL window_valid = hWnd != NULL && IsWindow(hWnd);
+    BOOL taking = (dwFlags & DDSCL_EXCLUSIVE) != 0;
     DirectDrawInterface *held;
     DirectDrawObject *object;
     ddraw_level_answer_t answer;
+    HWND given_back = NULL;
 
     EnterCriticalSection(&directdraw_lock);
     held = interface_of(self);
@@ -403,20 +434,141 @@ static HRESULT WINAPI set_cooperative_level(IDirectDraw *self, HWND hWnd, DWORD 
     object = held->object;
     answer = ddraw_level_check(dwFlags, hWnd != NULL, window_valid,
                                exclusive_owner != NULL && exclusive_owner != object);
-    if (answer == DdrawLevelTaken) {
-        object->level = dwFlags;
-        object->window = hWnd;
-        if ((dwFlags & DDSCL_EXCLUSIVE) != 0) {
-            exclusive_owner = object;
-        } else if (exclusive_owner == object) {
-            exclusive_owner = NULL;
-        }
-    }
     LeaveCriticalSection(&directdraw_lock);
     if (answer == DdrawLevelExclusiveHeld) {
         return DDERR_EXCLUSIVEMODEALREADYSET;
     }
-    return answer == DdrawLevelTaken ? DD_OK : DDERR_INVALIDPARAMS;
+    if (answer != DdrawLevelTaken) {
+        return DDERR_INVALIDPARAMS;
+    }
+    if (taking && directdraw_display_exclusive(hWnd, dwFlags) != DIRECTDRAW_DISPLAY_DONE) {
+        return DDERR_EXCLUSIVEMODEALREADYSET;
+    }
+    EnterCriticalSection(&directdraw_lock);
+    if (!taking && exclusive_owner == object) {
+        given_back = object->window;
+        exclusive_owner = NULL;
+    }
+    object->level = dwFlags;
+    object->window = hWnd;
+    if (taking) {
+        exclusive_owner = object;
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    if (taking) {
+        directdraw_display_cover(hWnd);
+    } else if (given_back != NULL) {
+        directdraw_display_exclusive(given_back, 0);
+        directdraw_display_uncover(given_back);
+    }
+    return DD_OK;
+}
+
+/*
+ * SetDisplayMode, both forms: a mode DirectDraw lists, set by the screen's
+ * owner (M4), the window sized to it and kept topmost, as DirectX 6 does
+ * (Q106FULL). An unlisted size or depth answers DDERR_INVALIDMODE, as
+ * there. Without exclusive mode ours answers DDERR_NOEXCLUSIVEMODE, and a
+ * refresh rate the list lacks DDERR_INVALIDMODE, any flag
+ * DDERR_INVALIDPARAMS: PROVISIONAL until a probe tries them.
+ */
+static HRESULT set_mode(void *self, DWORD width, DWORD height, DWORD bits, DWORD refresh,
+                        DWORD flags)
+{
+    DdrawMode modes[DDRAW_MODES_MAX];
+    DdrawMode wanted;
+    DirectDrawInterface *held;
+    DirectDrawObject *object = NULL;
+    HWND window = NULL;
+    BOOL exclusive = FALSE;
+    BOOL listed = FALSE;
+    uint32_t count;
+
+    EnterCriticalSection(&directdraw_lock);
+    held = interface_of(self);
+    if (held != NULL) {
+        object = held->object;
+        exclusive = exclusive_owner == object;
+        window = object->window;
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    if (object == NULL) {
+        return DDERR_INVALIDOBJECT;
+    }
+    if (flags != 0) {
+        return DDERR_INVALIDPARAMS;
+    }
+    wanted.width = width;
+    wanted.height = height;
+    wanted.bits = bits;
+    wanted.refresh = refresh;
+    count = directdraw_display_modes(modes, DDRAW_MODES_MAX);
+    for (uint32_t index = 0; index < count && !listed; index++) {
+        listed = ddraw_modes_match(&modes[index],
+                                   DDSD_WIDTH | DDSD_HEIGHT | DDSD_PIXELFORMAT |
+                                       (refresh != 0 ? DDSD_REFRESHRATE : 0),
+                                   &wanted);
+    }
+    if (!listed) {
+        return DDERR_INVALIDMODE;
+    }
+    if (!exclusive) {
+        return DDERR_NOEXCLUSIVEMODE;
+    }
+    switch (directdraw_display_set_mode(width, height, bits)) {
+    case DIRECTDRAW_DISPLAY_DONE:
+        break;
+    case DIRECTDRAW_DISPLAY_NOT_LISTED:
+        return DDERR_INVALIDMODE;
+    case DIRECTDRAW_DISPLAY_NOT_OWNER:
+        return DDERR_NOEXCLUSIVEMODE;
+    case DIRECTDRAW_DISPLAY_NOT_IN_FRONT:
+        return DDERR_SURFACELOST;
+    default:
+        return DDERR_OUTOFVIDEOMEMORY;
+    }
+    EnterCriticalSection(&directdraw_lock);
+    if (interface_of(self) != NULL) {
+        object->mode_set = TRUE;
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    directdraw_display_cover(window);
+    return DD_OK;
+}
+
+static HRESULT WINAPI set_display_mode(IDirectDraw *self, DWORD dwWidth, DWORD dwHeight,
+                                       DWORD dwBPP)
+{
+    return set_mode(self, dwWidth, dwHeight, dwBPP, 0, 0);
+}
+
+static HRESULT WINAPI set_display_mode_second(IDirectDraw2 *self, DWORD dwWidth, DWORD dwHeight,
+                                              DWORD dwBPP, DWORD dwRefreshRate, DWORD dwFlags)
+{
+    return set_mode(self, dwWidth, dwHeight, dwBPP, dwRefreshRate, dwFlags);
+}
+
+/*
+ * The desktop's mode back, when this object set one, the window left where
+ * it is (Q106FULL); with none set DirectX 3 answers DD_OK too (Q106DDRW).
+ */
+static HRESULT WINAPI restore_display_mode(IDirectDraw *self)
+{
+    DirectDrawInterface *held;
+    BOOL restore = FALSE;
+
+    EnterCriticalSection(&directdraw_lock);
+    held = interface_of(self);
+    if (held != NULL) {
+        restore = held->object->mode_set;
+        held->object->mode_set = FALSE;
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    if (held == NULL) {
+        return DDERR_INVALIDOBJECT;
+    }
+    let_go(NULL, restore);
+    return DD_OK;
 }
 
 /* The display's mode is read before the lock is taken: it asks USER32 and GDI32. */
@@ -430,7 +582,7 @@ static HRESULT WINAPI create_surface(IDirectDraw *self, DDSURFACEDESC *lpDDSurfa
 
     directdraw_display_mode(&screen);
     total = ddraw_caps_video_total(screen.width, screen.height,
-                                   ddraw_format_bytes(ddraw_format_of_depth(screen.bits)));
+                                   ddraw_format_bytes(ddraw_format_of_screen(screen.bits)));
     EnterCriticalSection(&directdraw_lock);
     held = interface_of(self);
     if (held != NULL) {
@@ -562,9 +714,9 @@ const IDirectDrawVtbl directdraw_first_methods = {
     FIRST(GetScanLine, get_scan_line),
     FIRST(GetVerticalBlankStatus, get_vertical_blank_status),
     FIRST(Initialize, initialize),
-    FIRST(RestoreDisplayMode, directdraw_stub_IDirectDraw_RestoreDisplayMode),
+    FIRST(RestoreDisplayMode, restore_display_mode),
     FIRST(SetCooperativeLevel, set_cooperative_level),
-    FIRST(SetDisplayMode, directdraw_stub_IDirectDraw_SetDisplayMode),
+    FIRST(SetDisplayMode, set_display_mode),
     FIRST(WaitForVerticalBlank, wait_for_vertical_blank),
 };
 
@@ -588,9 +740,9 @@ const IDirectDraw2Vtbl directdraw_second_methods = {
     SECOND(GetScanLine, get_scan_line),
     SECOND(GetVerticalBlankStatus, get_vertical_blank_status),
     SECOND(Initialize, initialize),
-    SECOND(RestoreDisplayMode, directdraw_stub_IDirectDraw_RestoreDisplayMode),
+    SECOND(RestoreDisplayMode, restore_display_mode),
     SECOND(SetCooperativeLevel, set_cooperative_level),
-    SECOND(SetDisplayMode, directdraw_stub_IDirectDraw2_SetDisplayMode),
+    SECOND(SetDisplayMode, set_display_mode_second),
     SECOND(WaitForVerticalBlank, wait_for_vertical_blank),
     SECOND(GetAvailableVidMem, get_available_video_memory),
 };

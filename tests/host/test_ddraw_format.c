@@ -103,6 +103,11 @@ static void test_depths(void)
     host_expect_u32("32", ddraw_format_of_depth(32), DdrawFormatRgb32);
     host_expect_u32("15", ddraw_format_of_depth(15), DdrawFormatNone);
     host_expect_u32("4", ddraw_format_of_depth(4), DdrawFormatNone);
+    host_expect_u32("a 16-bit screen", ddraw_format_of_screen(16), DdrawFormatRgb555);
+    host_expect_u32("a 32-bit screen", ddraw_format_of_screen(32), DdrawFormatRgb32);
+    host_expect_u32("a 24-bit screen", ddraw_format_of_screen(24), DdrawFormatRgb24);
+    host_expect_u32("an 8-bit screen", ddraw_format_of_screen(8), DdrawFormatPalette8);
+    host_expect_u32("a 15-bit screen", ddraw_format_of_screen(15), DdrawFormatNone);
 }
 
 static void test_key_masks(void)

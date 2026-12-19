@@ -78,6 +78,12 @@ uint32_t ddraw_format_bytes(ddraw_format_t format);
 ddraw_format_t ddraw_format_of_depth(uint32_t bits);
 
 /**
+ * @brief The format a screen of @p bits holds: 5:5:5 at 16 bits, where the
+ *        mode list says 5:6:5 (ddraw_format_of_depth)
+ */
+ddraw_format_t ddraw_format_of_screen(uint32_t bits);
+
+/**
  * @brief The bits of a pixel that are its colour, those a source key compares
  *
  * @return Every bit of an index, the three masks of a colour, 0 for no format

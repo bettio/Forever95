@@ -99,6 +99,8 @@ struct DirectDrawObject
     /* The cooperative level last taken, DDSCL_*, and the window it was taken for. */
     DWORD level;
     HWND window;
+    /* It set the display's mode, which RestoreDisplayMode and its end put back. */
+    BOOL mode_set;
     /* Its surfaces, which end with it, and the primary among them. */
     SurfaceObject *surfaces;
     SurfaceObject *primary;
@@ -182,6 +184,35 @@ uint64_t directdraw_clock(uint32_t *frequency);
 /** @brief Returns once the clock has reached @p when */
 void directdraw_wait_until(uint64_t when);
 
+/* The display's calls' answers (M4, user_startup.h's DISPLAY_CALL_). */
+#define DIRECTDRAW_DISPLAY_DONE 0U
+#define DIRECTDRAW_DISPLAY_NOT_LISTED 1U
+#define DIRECTDRAW_DISPLAY_NOT_OWNER 2U
+#define DIRECTDRAW_DISPLAY_NOT_IN_FRONT 3U
+#define DIRECTDRAW_DISPLAY_NO_MEMORY 4U
+
+/**
+ * @brief Takes the screen for @p window with a DDSCL_ @p level holding
+ *        DDSCL_EXCLUSIVE, or gives it back with one that does not
+ *
+ * @return A DIRECTDRAW_DISPLAY_ answer
+ */
+DWORD directdraw_display_exclusive(HWND window, DWORD level);
+
+/**
+ * @brief Sets the screen's mode for the process holding the screen; 0, 0
+ *        and 0 put the desktop's back
+ *
+ * @return A DIRECTDRAW_DISPLAY_ answer
+ */
+DWORD directdraw_display_set_mode(DWORD width, DWORD height, DWORD bits);
+
+/** @brief Places @p window over the whole screen, in the topmost band */
+void directdraw_display_cover(HWND window);
+
+/** @brief Takes @p window out of the topmost band, where it is */
+void directdraw_display_uncover(HWND window);
+
 /** @brief A format's DDPIXELFORMAT, as DirectDraw hands it out */
 void directdraw_pixel_format(ddraw_format_t format, DDPIXELFORMAT *pixel_format);
 
@@ -221,9 +252,6 @@ DWORD directdraw_video_free(DWORD total);
     X(IDirectDraw, EnumSurfaces, 4)                                                                \
     X(IDirectDraw, FlipToGDISurface, 0)                                                            \
     X(IDirectDraw, GetGDISurface, 1)                                                               \
-    X(IDirectDraw, RestoreDisplayMode, 0)                                                          \
-    X(IDirectDraw, SetDisplayMode, 3)                                                              \
-    X(IDirectDraw2, SetDisplayMode, 5)                                                             \
     X(IDirectDrawSurface, AddAttachedSurface, 1)                                                   \
     X(IDirectDrawSurface, AddOverlayDirtyRect, 1)                                                  \
     X(IDirectDrawSurface, BltBatch, 3)                                                             \
