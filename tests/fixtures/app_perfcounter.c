@@ -56,11 +56,15 @@ static int frequency_right(void)
     return answer == 1 && count[0] == WINDOWS_95_RATE && count[1] == 0;
 }
 
-/* Never back, and more than one value within a single tick of GetTickCount. */
+/*
+ * Never back, and more than one value within one tick of GetTickCount: the
+ * most any tick of the loop saw, as the first may have little of itself left.
+ */
 static int monotonic_and_fine(int *fine)
 {
     unsigned long tick = GetTickCount();
     int values_in_tick = 0;
+    int most_in_a_tick = 0;
     int answer;
 
     CALL(answer = QueryPerformanceCounter(previous));
@@ -68,17 +72,26 @@ static int monotonic_and_fine(int *fine)
         return 0;
     }
     for (int read = 0; read < READS; read++) {
+        unsigned long now;
+
         CALL(answer = QueryPerformanceCounter(count));
         if (answer != 1 || !later_or_same()) {
             return 0;
         }
-        if (GetTickCount() == tick && (count[0] != previous[0] || count[1] != previous[1])) {
+        now = GetTickCount();
+        if (now != tick) {
+            tick = now;
+            values_in_tick = 0;
+        } else if (count[0] != previous[0] || count[1] != previous[1]) {
             values_in_tick++;
+            if (values_in_tick > most_in_a_tick) {
+                most_in_a_tick = values_in_tick;
+            }
         }
         previous[0] = count[0];
         previous[1] = count[1];
     }
-    *fine = values_in_tick >= 2;
+    *fine = most_in_a_tick >= 2;
 
     return 1;
 }
