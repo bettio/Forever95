@@ -2579,6 +2579,13 @@
 #define APP_PERFCOUNTER_BAD_BUFFER 0x0010
 #define APP_PERFCOUNTER_STACK_BALANCE 0x0020
 
+/* k32.system_locales, one bit per check the locale program makes (win32-gaps). */
+#define APP_SYSLOCALES_INSTALLED 0x0001
+#define APP_SYSLOCALES_SUPPORTED 0x0002
+#define APP_SYSLOCALES_STOPPED 0x0004
+#define APP_SYSLOCALES_REFUSED 0x0008
+#define APP_SYSLOCALES_STACK_BALANCE 0x0010
+
 /* k32.events, one bit per check the events program makes (C1). */
 #define APP_EVENTS_UNNAMED 0x0001
 #define APP_EVENTS_MANUAL 0x0002

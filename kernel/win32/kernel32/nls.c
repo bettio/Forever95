@@ -19,6 +19,7 @@
 #include "libk.h"
 #include "locale.h"
 #include "process.h"
+#include "registry.h"
 #include "sort.h"
 #include "thread.h"
 
@@ -776,6 +777,154 @@ BOOL WINAPI k32_EnumDateFormatsA(DWORD lpDateFmtEnumProc, DWORD Locale, DWORD dw
         enumerate_formats(lpDateFmtEnumProc, LOCALE_SSHORTDATE, LocaleListShortDate);
     } else {
         enumerate_formats(lpDateFmtEnumProc, LOCALE_SLONGDATE, LocaleListLongDate);
+    }
+
+    return TRUE;
+}
+
+#define LOCALE_LIST_COUNT 2U
+#define LOCALE_DIGITS 8U
+
+/* Only TRUE itself asks for more. */
+#define CALLBACK_GO_ON 1U
+
+typedef enum
+{
+    TellingGoesOn,
+    TellingStopped,
+    TellingTooDeep
+} TellingState;
+
+typedef struct
+{
+    uint32_t handle;
+    bool is_open;
+} LocaleList;
+
+static const char *const locale_list_paths[LOCALE_LIST_COUNT] = {
+    "System\\CurrentControlSet\\control\\Nls\\Locale",
+    "System\\CurrentControlSet\\control\\Nls\\AddLocales"};
+
+static bool is_hex_digit(char character)
+{
+    return (character >= '0' && character <= '9') || (character >= 'A' && character <= 'F') ||
+           (character >= 'a' && character <= 'f');
+}
+
+static bool copy_locale_name(const RegistryValueView *view, char text[LOCALE_DIGITS + 1U])
+{
+    if (view->name_length != LOCALE_DIGITS) {
+        return false;
+    }
+
+    for (uint32_t position = 0U; position < LOCALE_DIGITS; position++) {
+        if (!is_hex_digit(view->name[position])) {
+            return false;
+        }
+        text[position] = view->name[position];
+    }
+    text[LOCALE_DIGITS] = '\0';
+
+    return true;
+}
+
+static bool is_locale_installed(const RegistryValueView *view)
+{
+    return view->data_length > 0U && view->data[0] != 0U;
+}
+
+static TellingState tell_locale(uint32_t callback, const char text[LOCALE_DIGITS + 1U])
+{
+    const uint32_t arguments[1] = {0U};
+    uint32_t answer = 0U;
+
+    if (!process_call_user_with(callback, arguments, 1U, text, LOCALE_DIGITS + 1U, 0U, NULL,
+                                &answer)) {
+        return TellingTooDeep;
+    }
+
+    return answer == CALLBACK_GO_ON ? TellingGoesOn : TellingStopped;
+}
+
+static TellingState tell_locale_list(const Registry *registry, uint32_t handle, uint32_t callback,
+                                     bool installed_only)
+{
+    TellingState state = TellingGoesOn;
+    RegistryValueView view;
+
+    for (uint32_t index = 0U; state == TellingGoesOn &&
+                              registry_enum_value(registry, handle, index, &view) == RegistryOk;
+         index++) {
+        /* The callback may change the registry, so it must not depend on the view's memory. */
+        char text[LOCALE_DIGITS + 1U];
+
+        if (copy_locale_name(&view, text) && (!installed_only || is_locale_installed(&view))) {
+            state = tell_locale(callback, text);
+        }
+    }
+
+    return state;
+}
+
+static void close_locale_lists(Registry *registry, const LocaleList lists[LOCALE_LIST_COUNT])
+{
+    for (uint32_t list = 0U; list < LOCALE_LIST_COUNT; list++) {
+        if (lists[list].is_open) {
+            (void) registry_close(registry, lists[list].handle);
+        }
+    }
+}
+
+/*
+ * The registry's two lists name them, and both have to be there. An answer
+ * other than TRUE ends the list it is given in, and the other one is told all
+ * the same (PROVISIONAL). The reference machine has 50 locales installed and
+ * 93 supported (Q107KRN); the registry's defaults here give U.S. English
+ * alone, the one locale whose data this KERNEL32 has, where IsValidLocale
+ * accepts more.
+ */
+BOOL WINAPI k32_EnumSystemLocalesA(DWORD lpLocaleEnumProc, DWORD dwFlags)
+{
+    if (lpLocaleEnumProc == 0U) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    if (dwFlags != LCID_INSTALLED && dwFlags != LCID_SUPPORTED) {
+        thread_set_last_error(ERROR_INVALID_FLAGS);
+        return FALSE;
+    }
+
+    Registry *registry = registry_machine();
+    LocaleList lists[LOCALE_LIST_COUNT];
+    bool all_open = true;
+
+    for (uint32_t list = 0U; list < LOCALE_LIST_COUNT; list++) {
+        lists[list].handle = 0U;
+        lists[list].is_open =
+            registry_open(registry, REGISTRY_LOCAL_MACHINE, locale_list_paths[list], false,
+                          &lists[list].handle, NULL) == RegistryOk;
+        all_open = all_open && lists[list].is_open;
+    }
+    if (!all_open) {
+        close_locale_lists(registry, lists);
+        thread_set_last_error(ERROR_BADDB);
+        return FALSE;
+    }
+
+    TellingState state = TellingGoesOn;
+
+    /* An answer ends its own list alone: a stop leaves the next one its turn. */
+    for (uint32_t list = 0U; list < LOCALE_LIST_COUNT && state != TellingTooDeep; list++) {
+        state = tell_locale_list(registry, lists[list].handle, lpLocaleEnumProc,
+                                 dwFlags == LCID_INSTALLED);
+    }
+
+    /* The callback may delete either key, and only an open one can still be read. */
+    close_locale_lists(registry, lists);
+
+    /* Ending the program waits until here, so that this call leaves no list open. */
+    if (state == TellingTooDeep) {
+        process_abort("locale enumeration depth");
     }
 
     return TRUE;

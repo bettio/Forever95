@@ -5712,6 +5712,34 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:")
 
+    # win32-gaps: EnumSystemLocalesA over the registry's lists of locales, as
+    # Windows 95 reads them.
+    forever95_build_pe_fixture(
+        NAME app_system_locales
+        SOURCE app_system_locales.c
+        DEF kernel32_system_locales.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_SYSTEM_LOCALES_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.system_locales
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_SYSTEM_LOCALES_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.system_locales"
+            "CHECK: syslocales_installed PASS"
+            "CHECK: syslocales_supported PASS"
+            "CHECK: syslocales_stopped PASS"
+            "CHECK: syslocales_refused PASS"
+            "CHECK: syslocales_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
     # TG27: the lstr calls, which answer as for no string when handed a bad
     # one, as Windows 95's do, rather than fault.
     forever95_build_pe_fixture(

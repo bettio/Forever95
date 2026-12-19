@@ -176,6 +176,7 @@
 #define K32_W95STUBS_SUITE "k32.w95stubs"
 #define ADVAPI32_W95STUBS_SUITE "advapi32.w95stubs"
 #define K32_PERFCOUNTER_SUITE "k32.perfcounter"
+#define K32_SYSTEM_LOCALES_SUITE "k32.system_locales"
 #define K32_MULDIV_SUITE "k32.muldiv"
 #define K32_BADPTR_SUITE "k32.badptr"
 #define K32_PRIVHEAP_SUITE "k32.privheap"
@@ -5567,6 +5568,20 @@ static void run_perfcounter_checks(const SuiteContext *context)
 
     run_self_checking_application(context, perfcounter_checks,
                                   sizeof(perfcounter_checks) / sizeof(perfcounter_checks[0]));
+}
+
+static void run_system_locales_checks(const SuiteContext *context)
+{
+    static const AppCheck locales_checks[] = {
+        {"syslocales_installed", APP_SYSLOCALES_INSTALLED},
+        {"syslocales_supported", APP_SYSLOCALES_SUPPORTED},
+        {"syslocales_stopped", APP_SYSLOCALES_STOPPED},
+        {"syslocales_refused", APP_SYSLOCALES_REFUSED},
+        {"syslocales_stack_balance", APP_SYSLOCALES_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, locales_checks,
+                                  sizeof(locales_checks) / sizeof(locales_checks[0]));
 }
 
 static void run_badptr_checks(const SuiteContext *context)
@@ -13845,6 +13860,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_advapi32_w95stubs_checks(context);
     } else if (strcmp(name, K32_PERFCOUNTER_SUITE) == 0) {
         run_perfcounter_checks(context);
+    } else if (strcmp(name, K32_SYSTEM_LOCALES_SUITE) == 0) {
+        run_system_locales_checks(context);
     } else if (strcmp(name, K32_MULDIV_SUITE) == 0) {
         run_muldiv_checks(context);
     } else if (strcmp(name, K32_BADPTR_SUITE) == 0) {

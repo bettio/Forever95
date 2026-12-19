@@ -730,6 +730,7 @@ int WINAPI k32_GetTimeFormatA(DWORD Locale, DWORD dwFlags, const SYSTEMTIME *lpT
                               const char *lpFormat, char *lpTimeStr, int cchTime);
 
 BOOL WINAPI k32_EnumDateFormatsA(DWORD lpDateFmtEnumProc, DWORD Locale, DWORD dwFlags);
+BOOL WINAPI k32_EnumSystemLocalesA(DWORD lpLocaleEnumProc, DWORD dwFlags);
 
 BOOL WINAPI k32_EnumTimeFormatsA(DWORD lpTimeFmtEnumProc, DWORD Locale, DWORD dwFlags);
 

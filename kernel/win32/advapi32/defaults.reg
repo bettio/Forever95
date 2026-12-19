@@ -116,6 +116,11 @@ REGEDIT4
 [HKEY_LOCAL_MACHINE\System\CurrentControlSet\control\ComputerName\ComputerName]
 "ComputerName"="FOREVER95"
 
+[HKEY_LOCAL_MACHINE\System\CurrentControlSet\control\Nls\Locale]
+"00000409"="1"
+
+[HKEY_LOCAL_MACHINE\System\CurrentControlSet\control\Nls\AddLocales]
+
 [HKEY_LOCAL_MACHINE\Config\0001\Display]
 
 [HKEY_LOCAL_MACHINE\Config\0001\Enum]
