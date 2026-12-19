@@ -23278,7 +23278,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "DLL_STUB: DDRAW!IDirectDrawSurface::DeleteAttachedSurface"
                 "DLL_STUB: DDRAW!IDirectDrawSurface::EnumAttachedSurfaces"
                 "DLL_STUB: DDRAW!IDirectDrawSurface::EnumOverlayZOrders"
-                "DLL_STUB: DDRAW!IDirectDrawSurface::Flip"
                 "DLL_STUB: DDRAW!IDirectDrawSurface::GetClipper"
                 "DLL_STUB: DDRAW!IDirectDrawSurface::GetColorKey"
                 "DLL_STUB: DDRAW!IDirectDrawSurface::GetDC"
@@ -23448,6 +23447,92 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             REJECT
                 "PE_ERROR:"
                 "DLL_STUB:"
+                "USER_EXCEPTION:"
+                "PANIC:"
+                "CPU_EXCEPTION:")
+
+        # A flip chain on the screen in M4's buffers (ADR-488): bars drawn in
+        # the back buffer, flipped, a fill and a locked box on the front, held
+        # by the screendump as the screen shows them (the hash of the picture
+        # drawn, its 5:5:5 words widened by shifts); then the memory moving at
+        # each flip, a target, the refusals, a flip still drawing, flips paced
+        # by the refresh, and the chain lost at a new mode.
+        forever95_build_pe_fixture(
+            NAME app_ddraw_flip
+            SOURCE app_ddraw_flip.c
+            DEF kernel32_ddraw_flip.def
+            LIBRARIES ddraw_ddraw_flip.def user32_ddraw_flip.def
+            PROFILE minimal
+            INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+            OUT_VARIABLE FOREVER95_APP_DDRAW_FLIP_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME ddraw.flip
+            APP "${FOREVER95_APP_DDRAW_FLIP_FIXTURE}"
+            LIBRARIES "${FOREVER95_DDRAW_LIBRARY}"
+            SCREENDUMP "098cffc93459764697fdf1704630a4f3c7836508aaa0bac907fbb7c454f53716"
+            LABELS "dll;win32;gui;gfx"
+            TIMEOUT 60
+            EXPECT
+                "TEST_BEGIN: ddraw.flip"
+                "GUI_FRAME_READY: scene=flip"
+                "GUI_FRAME_HASH: scene=flip fmt=rgb24 w=800 h=600 sha256=098cffc93459764697fdf1704630a4f3c7836508aaa0bac907fbb7c454f53716"
+                "CHECK: ddraw_flip_made PASS"
+                "CHECK: ddraw_flip_drawn PASS"
+                "CHECK: ddraw_flip_moved PASS"
+                "CHECK: ddraw_flip_target PASS"
+                "CHECK: ddraw_flip_refused PASS"
+                "CHECK: ddraw_flip_still_drawing PASS"
+                "CHECK: ddraw_flip_paced PASS"
+                "CHECK: ddraw_flip_lost PASS"
+                "CHECK: ddraw_flip_ended PASS"
+                "CHECK: ddraw_flip_stack_balance PASS"
+                "CHECK: frame_captured PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "PE_ERROR:"
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:"
+                "CPU_EXCEPTION:")
+
+        # The same program held at its first flip: the screen shows a buffer
+        # drawn on after a flip either way, so the flip's own showing is held
+        # by a frame of its own (the bars and the grey box alone).
+        forever95_build_pe_fixture(
+            NAME app_ddraw_flip_shown
+            SOURCE app_ddraw_flip.c
+            DEF kernel32_ddraw_flip_shown.def
+            LIBRARIES ddraw_ddraw_flip.def user32_ddraw_flip.def
+            DEFINES FLIP_SHOWN
+            PROFILE minimal
+            INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+            OUT_VARIABLE FOREVER95_APP_DDRAW_FLIP_SHOWN_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME ddraw.flip_shown
+            APP "${FOREVER95_APP_DDRAW_FLIP_SHOWN_FIXTURE}"
+            LIBRARIES "${FOREVER95_DDRAW_LIBRARY}"
+            SCREENDUMP "e0d66741c5ea50d52a25bad49460778bb1fadf07589f40d132a33516e274e1be"
+            LABELS "dll;win32;gui;gfx"
+            TIMEOUT 60
+            EXPECT
+                "TEST_BEGIN: ddraw.flip_shown"
+                "GUI_FRAME_READY: scene=flip_shown"
+                "GUI_FRAME_HASH: scene=flip_shown fmt=rgb24 w=800 h=600 sha256=e0d66741c5ea50d52a25bad49460778bb1fadf07589f40d132a33516e274e1be"
+                "CHECK: ddraw_flip_made PASS"
+                "CHECK: ddraw_flip_drawn PASS"
+                "CHECK: ddraw_flip_ended PASS"
+                "CHECK: ddraw_flip_stack_balance PASS"
+                "CHECK: frame_captured PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "PE_ERROR:"
+                "DLL_STUB:"
+                "APP: fault"
                 "USER_EXCEPTION:"
                 "PANIC:"
                 "CPU_EXCEPTION:")

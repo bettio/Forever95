@@ -33,6 +33,8 @@
 /* M4's calls for the screen an exclusive program takes (user_startup.h, ADR-415). */
 #define DISPLAY_EXCLUSIVE_CALL 0xF044UL
 #define DISPLAY_MODE_CALL 0xF045UL
+#define DISPLAY_BUFFERS_CALL 0xF046UL
+#define DISPLAY_PRESENT_CALL 0xF047UL
 
 /* Not in win32.h: SetWindowPos's band for a window leaving the topmost ones. */
 #define HWND_NOTOPMOST ((HWND) (-2))
@@ -139,6 +141,28 @@ DWORD directdraw_display_exclusive(HWND window, DWORD level)
 DWORD directdraw_display_set_mode(DWORD width, DWORD height, DWORD bits)
 {
     return display_call(DISPLAY_MODE_CALL, width, height, bits);
+}
+
+DWORD directdraw_display_buffers(DWORD count, DirectDrawBuffers *answer)
+{
+    return display_call(DISPLAY_BUFFERS_CALL, count, (DWORD) answer, 0);
+}
+
+DWORD directdraw_display_present(DWORD index, const RECT *part)
+{
+    return display_call(DISPLAY_PRESENT_CALL, index, (DWORD) part, 0);
+}
+
+uint64_t directdraw_next_blank(uint32_t lines)
+{
+    DdrawRefresh refresh;
+    uint32_t frequency;
+    uint64_t now = directdraw_clock(&frequency);
+
+    if (!ddraw_refresh_make(&refresh, frequency, DIRECTDRAW_REFRESH_RATE, lines)) {
+        return now;
+    }
+    return ddraw_refresh_blank_begins(&refresh, now);
 }
 
 /*

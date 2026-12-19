@@ -90,6 +90,31 @@ static SurfaceInterface *surface_checked(void *self)
     return surface_of(self);
 }
 
+/*
+ * Whether a chain's buffer in M4's memory is lost: the screen's generation
+ * moved since it was made, at a new mode or a focus loss, or the level that
+ * held it was given back. The DLL's own memory is never lost. The word is
+ * read where it is, with no call (ADR-488).
+ */
+static BOOL surface_lost(const SurfaceObject *surface)
+{
+    const volatile DWORD *state;
+
+    if (surface->buffer == DIRECTDRAW_NO_BUFFER) {
+        return FALSE;
+    }
+    state = surface->owner->screen_state;
+    return state == NULL || (*state >> 1) != surface->generation;
+}
+
+/* What was drawn on a chain's front, shown: the screen is its buffer. */
+static void show(const SurfaceObject *surface, const RECT *part)
+{
+    if (surface->front == surface && surface->buffer != DIRECTDRAW_NO_BUFFER) {
+        directdraw_display_present(surface->buffer, part);
+    }
+}
+
 static void hold(SurfaceInterface *held)
 {
     held->references++;
@@ -113,7 +138,7 @@ static void surface_free(SurfaceObject *surface)
     }
     video_used -= surface->video_bytes;
     surface->first.vtable = NULL;
-    if (surface->pixels != NULL) {
+    if (surface->pixels != NULL && surface->buffer == DIRECTDRAW_NO_BUFFER) {
         HeapFree(directdraw_heap, 0, surface->pixels);
     }
     HeapFree(directdraw_heap, 0, surface);
@@ -121,11 +146,14 @@ static void surface_free(SurfaceObject *surface)
 
 /*
  * A chain ends with its front, every back buffer with it whatever its
- * count, as DirectX ends a complex surface's parts with their root.
- * PROVISIONAL until Q106FULL's rel cases.
+ * count, as DirectX ends a complex surface's parts with their root; a chain
+ * in M4's buffers gives them back. PROVISIONAL until Q106FULL's rel cases.
  */
 static void surface_end(SurfaceObject *surface)
 {
+    BOOL shown = surface->front == surface && surface->buffer != DIRECTDRAW_NO_BUFFER;
+    DirectDrawObject *owner = surface->owner;
+    DirectDrawBuffers none;
     SurfaceObject *back;
     SurfaceObject *after;
 
@@ -136,6 +164,10 @@ static void surface_end(SurfaceObject *surface)
         }
     }
     surface_free(surface);
+    if (shown) {
+        directdraw_display_buffers(0, &none);
+        owner->screen_state = NULL;
+    }
 }
 
 /*
@@ -178,6 +210,7 @@ static SurfaceObject *surface_new(DirectDrawObject *owner, DWORD caps, ddraw_for
             return NULL;
         }
     }
+    surface->buffer = DIRECTDRAW_NO_BUFFER;
     surface->first.vtable = &directdraw_surface_methods;
     surface->first.references = 1;
     surface->first.surface = surface;
@@ -196,22 +229,73 @@ static SurfaceObject *surface_new(DirectDrawObject *owner, DWORD caps, ddraw_for
 }
 
 /*
+ * M4's buffers for a chain of @p count at the screen's mode, the layout
+ * theirs, and the screen's word kept; M4's answers as DirectDraw's
+ * (PROVISIONAL: a screen not held DDERR_SURFACELOST, more buffers than M4
+ * makes DDERR_OUTOFVIDEOMEMORY).
+ */
+static HRESULT chain_buffers(DirectDrawObject *owner, DWORD count, DdrawLayout *layout,
+                             DirectDrawBuffers *buffers)
+{
+    if (count > DIRECTDRAW_DISPLAY_BUFFERS_MAX) {
+        return DDERR_OUTOFVIDEOMEMORY;
+    }
+    directdraw_zero(buffers, sizeof(*buffers));
+    switch (directdraw_display_buffers(count, buffers)) {
+    case DIRECTDRAW_DISPLAY_DONE:
+        break;
+    case DIRECTDRAW_DISPLAY_NOT_OWNER:
+        return DDERR_NOEXCLUSIVEMODE;
+    case DIRECTDRAW_DISPLAY_NOT_IN_FRONT:
+        return DDERR_SURFACELOST;
+    case DIRECTDRAW_DISPLAY_NO_MEMORY:
+        return DDERR_OUTOFVIDEOMEMORY;
+    default:
+        return DDERR_UNSUPPORTED;
+    }
+    if (buffers->format != DIRECTDRAW_DISPLAY_RGB555 || buffers->count != count ||
+        buffers->width != layout->width || buffers->height != layout->height ||
+        buffers->pitch < layout->width * layout->bytes_per_pixel || buffers->state == 0) {
+        directdraw_display_buffers(0, buffers);
+        return DDERR_GENERIC;
+    }
+    layout->pitch = buffers->pitch;
+    layout->size = buffers->pitch * buffers->height;
+    owner->screen_state = (const volatile DWORD *) buffers->state;
+    return DD_OK;
+}
+
+/* A buffer of a chain at a 16-bit mode takes M4's, made in the screen's generation now. */
+static void take_buffer(SurfaceObject *surface, const DirectDrawBuffers *buffers, DWORD index)
+{
+    surface->pixels = (BYTE *) buffers->buffers[index];
+    surface->buffer = index;
+    surface->generation = *surface->owner->screen_state >> 1;
+}
+
+/*
  * A flip chain, its front the screen and each back buffer in video memory,
  * as on a card whose frame buffer is the front; ddraw_chain.c has its caps
- * and its order. Each back buffer is held once by its attachment. Every
- * buffer has memory of its own, which a flip moves along the chain and D2
- * shows. PROVISIONAL until Q106FULL's chain cases.
+ * and its order. Each back buffer is held once by its attachment. At a
+ * 16-bit mode the buffers are M4's, which the display server shows from
+ * the first flip or the first drawing on the front, the screen keeping what
+ * it showed until then, as a card's does (ADR-488); at 32 bits, which M4
+ * does not show, they are the DLL's own memory. PROVISIONAL until
+ * Q106FULL's chain cases.
  */
 static HRESULT create_chain(DirectDrawObject *owner, const DdrawMode *screen, DWORD backs,
                             DWORD caps, DWORD video_total, IDirectDrawSurface **out)
 {
     ddraw_format_t format = ddraw_format_of_screen(screen->bits);
     DWORD video_free = video_used < video_total ? video_total - video_used : 0;
+    BOOL shown = format == DdrawFormatRgb555;
+    DirectDrawBuffers buffers;
     DdrawLayout layout;
     SurfaceObject *front;
     SurfaceObject *last;
     SurfaceObject *back;
     DWORD index;
+    HRESULT answer;
 
     if (owner->primary != NULL) {
         return DDERR_PRIMARYSURFACEALREADYEXISTS;
@@ -222,19 +306,35 @@ static HRESULT create_chain(DirectDrawObject *owner, const DdrawMode *screen, DW
     if (!ddraw_chain_fits(backs, layout.size, video_free)) {
         return DDERR_OUTOFVIDEOMEMORY;
     }
-    front = surface_new(owner, ddraw_chain_caps(caps, 0), format, &layout, TRUE);
+    if (shown) {
+        answer = chain_buffers(owner, backs + 1, &layout, &buffers);
+        if (answer != DD_OK) {
+            return answer;
+        }
+    }
+    front = surface_new(owner, ddraw_chain_caps(caps, 0), format, &layout, !shown);
     if (front == NULL) {
+        if (shown) {
+            directdraw_display_buffers(0, &buffers);
+            owner->screen_state = NULL;
+        }
         return DDERR_OUTOFMEMORY;
+    }
+    if (shown) {
+        take_buffer(front, &buffers, 0);
     }
     front->front = front;
     front->attached = front;
     front->backs = backs;
     last = front;
     for (index = 1; index <= backs; index++) {
-        back = surface_new(owner, ddraw_chain_caps(caps, index), format, &layout, TRUE);
+        back = surface_new(owner, ddraw_chain_caps(caps, index), format, &layout, !shown);
         if (back == NULL) {
             surface_end(front);
             return DDERR_OUTOFMEMORY;
+        }
+        if (shown) {
+            take_buffer(back, &buffers, index);
         }
         /* The ring stays closed as it grows, so the chain ends whole at any point. */
         back->front = front;
@@ -529,9 +629,16 @@ static HRESULT WINAPI surface_get_caps(IDirectDrawSurface *self, DDSCAPS *lpDDSC
 }
 
 /* PROVISIONAL until Q106FULL's chain: a surface no chain holds cannot flip. */
+/*
+ * A flip still to show, until the next vertical blank, is still drawing:
+ * both flags ask the same. PROVISIONAL until a probe samples it on a
+ * refresh QEMU keeps.
+ */
 static HRESULT WINAPI surface_get_flip_status(IDirectDrawSurface *self, DWORD dwFlags)
 {
     SurfaceInterface *held = surface_checked(self);
+    const SurfaceObject *front;
+    uint32_t frequency;
 
     if (held == NULL) {
         return DDERR_INVALIDOBJECT;
@@ -541,6 +648,10 @@ static HRESULT WINAPI surface_get_flip_status(IDirectDrawSurface *self, DWORD dw
     }
     if ((held->surface->caps & DDSCAPS_FLIP) == 0) {
         return DDERR_NOTFLIPPABLE;
+    }
+    front = held->surface->front;
+    if (front != NULL && directdraw_clock(&frequency) < front->shown_at) {
+        return DDERR_WASSTILLDRAWING;
     }
     return DD_OK;
 }
@@ -615,6 +726,9 @@ static HRESULT WINAPI surface_lock(IDirectDrawSurface *self, RECT *lpDestRect,
         return DDERR_INVALIDPARAMS;
     }
     surface = held->surface;
+    if (surface_lost(surface)) {
+        return DDERR_SURFACELOST;
+    }
     if (surface->pixels == NULL) {
         dll_stub_said("DDRAW!IDirectDrawSurface::Lock(primary)", &said_primary);
         return DDERR_UNSUPPORTED;
@@ -634,6 +748,10 @@ static HRESULT WINAPI surface_lock(IDirectDrawSurface *self, RECT *lpDestRect,
     }
     if (answer != DdrawLockTaken) {
         return DDERR_INVALIDPARAMS;
+    }
+    surface->locked_whole = lpDestRect == NULL;
+    if (lpDestRect != NULL) {
+        surface->locked_part = *lpDestRect;
     }
     describe_surface(surface, lpDDSurfaceDesc);
     lpDDSurfaceDesc->dwFlags |= DDSD_LPSURFACE;
@@ -671,7 +789,11 @@ static HRESULT WINAPI surface_unlock(IDirectDrawSurface *self, void *lpSurfaceDa
     answer = ddraw_lock_give(&surface->lock, at != NULL, inside,
                              inside ? (uint32_t) (at - surface->pixels) : 0);
     guard_give(surface);
-    return answer == DdrawUnlockDone ? DD_OK : DDERR_NOTLOCKED;
+    if (answer != DdrawUnlockDone) {
+        return DDERR_NOTLOCKED;
+    }
+    show(surface, surface->locked_whole ? NULL : &surface->locked_part);
+    return DD_OK;
 }
 
 /* DirectX 3's Blt flags, and those DDRAW.DLL leaves to a card it does not have. */
@@ -813,6 +935,7 @@ static HRESULT WINAPI surface_blt(IDirectDrawSurface *self, RECT *lpDestRect,
     SurfaceInterface *from;
     SurfaceObject *destination;
     DdrawView to;
+    HRESULT answer;
 
     if (held == NULL) {
         return DDERR_INVALIDOBJECT;
@@ -831,6 +954,9 @@ static HRESULT WINAPI surface_blt(IDirectDrawSurface *self, RECT *lpDestRect,
         return DDERR_UNSUPPORTED;
     }
     destination = held->surface;
+    if (surface_lost(destination)) {
+        return DDERR_SURFACELOST;
+    }
     if ((dwFlags & DDBLT_COLORFILL) != 0) {
         if (!blt_part(destination, lpDestRect, &to)) {
             return DDERR_INVALIDRECT;
@@ -844,6 +970,7 @@ static HRESULT WINAPI surface_blt(IDirectDrawSurface *self, RECT *lpDestRect,
         }
         ddraw_blit_fill(&to, lpDDBltFx->dwFillColor);
         blt_let_go(destination);
+        show(destination, lpDestRect);
         return DD_OK;
     }
     if (lpDDSrcSurface == NULL) {
@@ -857,14 +984,119 @@ static HRESULT WINAPI surface_blt(IDirectDrawSurface *self, RECT *lpDestRect,
     if ((dwFlags & DDBLT_KEYSRC) != 0) {
         return DDERR_INVALIDPARAMS;
     }
+    if (surface_lost(from->surface)) {
+        return DDERR_SURFACELOST;
+    }
     if (destination->pixels == NULL || from->surface->pixels == NULL) {
         dll_stub_said("DDRAW!IDirectDrawSurface::Blt(primary)", &said_primary);
         return DDERR_UNSUPPORTED;
     }
-    return blt_copy(destination, lpDestRect, from->surface, lpSrcRect, dwFlags, lpDDBltFx);
+    answer = blt_copy(destination, lpDestRect, from->surface, lpSrcRect, dwFlags, lpDDBltFx);
+    if (answer == DD_OK) {
+        show(destination, lpDestRect);
+    }
+    return answer;
 }
 
 #define SURFACE(field, function) DIRECTDRAW_ENTRY(IDirectDrawSurfaceVtbl, field, function)
+
+/* A chain no longer than this flips; a longer one cannot be made at any mode we list. */
+#define FLIP_RING_MAX 16U
+
+/*
+ * A flip moves the chain's memory along it, or to a target, the front taking
+ * the next buffer's, as DirectX 6 does (Q106FULL; ddraw_chain_flipped), and
+ * shows the front's new buffer through M4. It is done at the next vertical
+ * blank (ADR-486): a flip before that waits for it with DDFLIP_WAIT and
+ * answers DDERR_WASSTILLDRAWING without, as DirectX 6 does. Only a chain's
+ * front flips (DDERR_NOTFLIPPABLE, Q106FULL); a flag but DDFLIP_WAIT, a
+ * target not among its back buffers, and a buffer locked are refused,
+ * PROVISIONAL. A chain at 32 bits, which M4 does not show, moves its memory
+ * and says so once.
+ */
+static HRESULT WINAPI surface_flip(IDirectDrawSurface *self,
+                                   IDirectDrawSurface *lpDDSurfaceTargetOverride, DWORD dwFlags)
+{
+    static unsigned char said_unshown;
+    SurfaceInterface *held = surface_checked(self);
+    SurfaceInterface *wanted = NULL;
+    SurfaceObject *ring[FLIP_RING_MAX];
+    BYTE *memory[FLIP_RING_MAX];
+    DWORD buffers[FLIP_RING_MAX];
+    SurfaceObject *front;
+    SurfaceObject *at;
+    uint32_t frequency;
+    uint32_t count = 0;
+    uint32_t target = 0;
+    HRESULT answer = DD_OK;
+
+    if (held == NULL) {
+        return DDERR_INVALIDOBJECT;
+    }
+    if ((dwFlags & ~DDFLIP_WAIT) != 0) {
+        return DDERR_INVALIDPARAMS;
+    }
+    front = held->surface;
+    if (front->front != front) {
+        return DDERR_NOTFLIPPABLE;
+    }
+    if (lpDDSurfaceTargetOverride != NULL) {
+        wanted = surface_checked(lpDDSurfaceTargetOverride);
+        if (wanted == NULL) {
+            return DDERR_INVALIDOBJECT;
+        }
+    }
+    if (surface_lost(front)) {
+        return DDERR_SURFACELOST;
+    }
+    if (directdraw_clock(&frequency) < front->shown_at) {
+        if ((dwFlags & DDFLIP_WAIT) == 0) {
+            return DDERR_WASSTILLDRAWING;
+        }
+        directdraw_wait_until(front->shown_at);
+    }
+    EnterCriticalSection(&directdraw_lock);
+    at = front;
+    do {
+        if (count == FLIP_RING_MAX) {
+            answer = DDERR_UNSUPPORTED;
+            break;
+        }
+        if (wanted != NULL && at == wanted->surface && at != front) {
+            target = count;
+        }
+        if (at->lock.locked) {
+            answer = DDERR_SURFACEBUSY;
+        }
+        ring[count] = at;
+        memory[count] = at->pixels;
+        buffers[count] = at->buffer;
+        count++;
+        at = at->attached;
+    } while (at != front);
+    if (answer == DD_OK && wanted != NULL && target == 0) {
+        answer = DDERR_INVALIDPARAMS;
+    }
+    if (answer == DD_OK) {
+        for (uint32_t index = 0; index < count; index++) {
+            uint32_t from = ddraw_chain_flipped(count, index, target);
+
+            ring[index]->pixels = memory[from];
+            ring[index]->buffer = buffers[from];
+        }
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    if (answer != DD_OK) {
+        return answer;
+    }
+    if (front->buffer != DIRECTDRAW_NO_BUFFER) {
+        directdraw_display_present(front->buffer, NULL);
+    } else {
+        dll_stub_said("DDRAW!IDirectDrawSurface::Flip(a 32-bit screen)", &said_unshown);
+    }
+    front->shown_at = directdraw_next_blank(front->layout.height);
+    return DD_OK;
+}
 
 const IDirectDrawSurfaceVtbl directdraw_surface_methods = {
     SURFACE(QueryInterface, surface_query_interface),
@@ -878,7 +1110,7 @@ const IDirectDrawSurfaceVtbl directdraw_surface_methods = {
     SURFACE(DeleteAttachedSurface, directdraw_stub_IDirectDrawSurface_DeleteAttachedSurface),
     SURFACE(EnumAttachedSurfaces, directdraw_stub_IDirectDrawSurface_EnumAttachedSurfaces),
     SURFACE(EnumOverlayZOrders, directdraw_stub_IDirectDrawSurface_EnumOverlayZOrders),
-    SURFACE(Flip, directdraw_stub_IDirectDrawSurface_Flip),
+    SURFACE(Flip, surface_flip),
     SURFACE(GetAttachedSurface, surface_get_attached_surface),
     SURFACE(GetBltStatus, surface_get_blt_status),
     SURFACE(GetCaps, surface_get_caps),

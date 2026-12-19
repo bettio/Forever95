@@ -2948,6 +2948,18 @@
 #define APP_DDRAW_MODE_STACK_BALANCE 0x0200
 #define APP_DDRAW_MODE_NOT_HELD 0x0400
 
+/* ddraw.flip, one bit per check its program makes of a chain on the screen (ADR-488). */
+#define APP_DDRAW_FLIP_MADE 0x0001
+#define APP_DDRAW_FLIP_DRAWN 0x0002
+#define APP_DDRAW_FLIP_MOVED 0x0004
+#define APP_DDRAW_FLIP_TARGET 0x0008
+#define APP_DDRAW_FLIP_REFUSED 0x0010
+#define APP_DDRAW_FLIP_STILL_DRAWING 0x0020
+#define APP_DDRAW_FLIP_PACED 0x0040
+#define APP_DDRAW_FLIP_LOST 0x0080
+#define APP_DDRAW_FLIP_ENDED 0x0100
+#define APP_DDRAW_FLIP_STACK_BALANCE 0x0200
+
 /* fs.mount, one bit per check the mount program makes (ADR-178). */
 #define APP_FS_MOUNT_PRESENT 0x0001
 #define APP_FS_MOUNT_MISSING 0x0002

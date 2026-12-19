@@ -101,6 +101,11 @@ struct DirectDrawObject
     HWND window;
     /* It set the display's mode, which RestoreDisplayMode and its end put back. */
     BOOL mode_set;
+    /*
+     * While its chain is in M4's buffers, the screen's word, (generation << 1)
+     * | held, read where it is without a call; NULL otherwise.
+     */
+    const volatile DWORD *screen_state;
     /* Its surfaces, which end with it, and the primary among them. */
     SurfaceObject *surfaces;
     SurfaceObject *primary;
@@ -139,6 +144,15 @@ struct SurfaceObject
     SurfaceObject *attached;
     /* The front's count of back buffers, 0 for every other surface. */
     DWORD backs;
+    /* Which of M4's buffers its memory is now, or DIRECTDRAW_NO_BUFFER for the DLL's own. */
+    DWORD buffer;
+    /* The screen's generation its buffer was made in: a later one has lost it. */
+    DWORD generation;
+    /* The front's: when its last flip shows, at the next vertical blank (ADR-486). */
+    uint64_t shown_at;
+    /* The part a lock handed out, to show on the screen at its unlock. */
+    RECT locked_part;
+    BOOL locked_whole;
 };
 
 /* Every call that reads or changes the DLL's objects does so under this one lock. */
@@ -184,6 +198,15 @@ uint64_t directdraw_clock(uint32_t *frequency);
 /** @brief Returns once the clock has reached @p when */
 void directdraw_wait_until(uint64_t when);
 
+/*
+ * The display's refresh is kept from the clock (ADR-486), at 60 Hz, what
+ * DirectX 3's GetMonitorFrequency answers on QEMU's Cirrus card (Q106DDRW).
+ */
+#define DIRECTDRAW_REFRESH_RATE 60U
+
+/** @brief When the next vertical blank of a refresh of @p lines begins, on the clock */
+uint64_t directdraw_next_blank(uint32_t lines);
+
 /* The display's calls' answers (M4, user_startup.h's DISPLAY_CALL_). */
 #define DIRECTDRAW_DISPLAY_DONE 0U
 #define DIRECTDRAW_DISPLAY_NOT_LISTED 1U
@@ -206,6 +229,39 @@ DWORD directdraw_display_exclusive(HWND window, DWORD level);
  * @return A DIRECTDRAW_DISPLAY_ answer
  */
 DWORD directdraw_display_set_mode(DWORD width, DWORD height, DWORD bits);
+
+/* The buffers M4 makes for an exclusive program's chain, as 0xF046 answers them. */
+#define DIRECTDRAW_DISPLAY_BUFFERS_MAX 4U
+#define DIRECTDRAW_DISPLAY_RGB555 3U
+#define DIRECTDRAW_NO_BUFFER 0xFFFFFFFFUL
+
+typedef struct DirectDrawBuffers
+{
+    DWORD format;
+    DWORD width;
+    DWORD height;
+    DWORD pitch;
+    DWORD count;
+    DWORD buffers[DIRECTDRAW_DISPLAY_BUFFERS_MAX];
+    DWORD state;
+} DirectDrawBuffers;
+
+/**
+ * @brief Makes @p count of M4's buffers at the screen's mode, mapped into
+ *        the process, freeing any it had; 0 only frees them
+ *
+ * @return A DIRECTDRAW_DISPLAY_ answer
+ */
+DWORD directdraw_display_buffers(DWORD count, DirectDrawBuffers *answer);
+
+/**
+ * @brief Shows buffer @p index, or @p part of the one shown, returning once
+ *        it is on the screen
+ *
+ * @param part NULL for the whole buffer
+ * @return A DIRECTDRAW_DISPLAY_ answer
+ */
+DWORD directdraw_display_present(DWORD index, const RECT *part);
 
 /** @brief Places @p window over the whole screen, in the topmost band */
 void directdraw_display_cover(HWND window);
@@ -259,7 +315,6 @@ DWORD directdraw_video_free(DWORD total);
     X(IDirectDrawSurface, DeleteAttachedSurface, 2)                                                \
     X(IDirectDrawSurface, EnumAttachedSurfaces, 2)                                                 \
     X(IDirectDrawSurface, EnumOverlayZOrders, 3)                                                   \
-    X(IDirectDrawSurface, Flip, 2)                                                                 \
     X(IDirectDrawSurface, GetClipper, 1)                                                           \
     X(IDirectDrawSurface, GetColorKey, 2)                                                          \
     X(IDirectDrawSurface, GetDC, 1)                                                                \

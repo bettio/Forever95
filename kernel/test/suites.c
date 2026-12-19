@@ -354,6 +354,8 @@
 #define DSOUND_CARD_SUITE "dsound.card"
 #define DDRAW_VBLANK_SUITE "ddraw.vblank"
 #define DDRAW_MODE_SUITE "ddraw.mode"
+#define DDRAW_FLIP_SUITE "ddraw.flip"
+#define DDRAW_FLIP_SHOWN_SUITE "ddraw.flip_shown"
 #define GUI_PINBALL_CALLS_SUITE "gui.pinball_calls"
 #define GUI_DISPLAY_MODES_SUITE "gui.display_modes"
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
@@ -12158,6 +12160,56 @@ static void run_exclusive_screen_checks(const SuiteContext *context)
 }
 
 /*
+ * ddraw.flip (ADR-488): a flip chain on the screen through DDRAW.DLL, its
+ * first wait for a message being its frame, then its own checks.
+ */
+static void run_ddraw_flip_suite(const SuiteContext *context)
+{
+    static const AppCheck ddraw_flip_checks[] = {
+        {"ddraw_flip_made", APP_DDRAW_FLIP_MADE},
+        {"ddraw_flip_drawn", APP_DDRAW_FLIP_DRAWN},
+        {"ddraw_flip_moved", APP_DDRAW_FLIP_MOVED},
+        {"ddraw_flip_target", APP_DDRAW_FLIP_TARGET},
+        {"ddraw_flip_refused", APP_DDRAW_FLIP_REFUSED},
+        {"ddraw_flip_still_drawing", APP_DDRAW_FLIP_STILL_DRAWING},
+        {"ddraw_flip_paced", APP_DDRAW_FLIP_PACED},
+        {"ddraw_flip_lost", APP_DDRAW_FLIP_LOST},
+        {"ddraw_flip_ended", APP_DDRAW_FLIP_ENDED},
+        {"ddraw_flip_stack_balance", APP_DDRAW_FLIP_STACK_BALANCE},
+    };
+
+    frame_scene = "flip";
+    frame_captured = false;
+    frame_held = true;
+    user32_on_settled(capture_frame);
+    run_self_checking_application(context, ddraw_flip_checks,
+                                  sizeof(ddraw_flip_checks) / sizeof(ddraw_flip_checks[0]));
+    user32_on_settled(NULL);
+    qemu_test_check("frame_captured", frame_captured);
+}
+
+/* ddraw.flip_shown: the same program held at its first flip, its frame the flip's alone. */
+static void run_ddraw_flip_shown_suite(const SuiteContext *context)
+{
+    static const AppCheck ddraw_flip_shown_checks[] = {
+        {"ddraw_flip_made", APP_DDRAW_FLIP_MADE},
+        {"ddraw_flip_drawn", APP_DDRAW_FLIP_DRAWN},
+        {"ddraw_flip_ended", APP_DDRAW_FLIP_ENDED},
+        {"ddraw_flip_stack_balance", APP_DDRAW_FLIP_STACK_BALANCE},
+    };
+
+    frame_scene = "flip_shown";
+    frame_captured = false;
+    frame_held = true;
+    user32_on_settled(capture_frame);
+    run_self_checking_application(context, ddraw_flip_shown_checks,
+                                  sizeof(ddraw_flip_shown_checks) /
+                                      sizeof(ddraw_flip_shown_checks[0]));
+    user32_on_settled(NULL);
+    qemu_test_check("frame_captured", frame_captured);
+}
+
+/*
  * MVP-2 (TG23): two processes' windows at once. The lower program waits for
  * messages until it is asked to close; each round, the upper one comes up
  * over it and goes away, by closing itself or by faulting. Scene C is the
@@ -14268,6 +14320,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ddraw_vblank_suite(context);
     } else if (strcmp(name, DDRAW_MODE_SUITE) == 0) {
         run_ddraw_mode_suite(context);
+    } else if (strcmp(name, DDRAW_FLIP_SUITE) == 0) {
+        run_ddraw_flip_suite(context);
+    } else if (strcmp(name, DDRAW_FLIP_SHOWN_SUITE) == 0) {
+        run_ddraw_flip_shown_suite(context);
     } else if (strcmp(name, GUI_PINBALL_CALLS_SUITE) == 0) {
         run_pinball_calls_suite(context);
     } else if (strcmp(name, GUI_DISPLAY_MODES_SUITE) == 0) {

@@ -133,7 +133,6 @@ static void surface_stubs(IDirectDrawSurface *surface)
     STUB(surface->lpVtbl->EnumOverlayZOrders(surface, DDENUMOVERLAYZ_BACKTOFRONT, NULL,
                                              CALLBACK_OF(LPDDENUMSURFACESCALLBACK)),
          UNSUPPORTED);
-    STUB(surface->lpVtbl->Flip(surface, NULL, DDFLIP_WAIT), UNSUPPORTED);
     STUB(surface->lpVtbl->GetClipper(surface, OUT(IDirectDrawClipper **)), UNSUPPORTED);
     STUB(surface->lpVtbl->GetColorKey(surface, DDCKEY_SRCBLT, OUT(DDCOLORKEY *)), UNSUPPORTED);
     STUB(surface->lpVtbl->GetDC(surface, OUT(HDC *)), UNSUPPORTED);

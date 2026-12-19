@@ -448,6 +448,8 @@ static HRESULT WINAPI set_cooperative_level(IDirectDraw *self, HWND hWnd, DWORD 
     if (!taking && exclusive_owner == object) {
         given_back = object->window;
         exclusive_owner = NULL;
+        /* M4 frees the buffers and the word's page with the level: its chain is lost. */
+        object->screen_state = NULL;
     }
     object->level = dwFlags;
     object->window = hWnd;
@@ -593,12 +595,6 @@ static HRESULT WINAPI create_surface(IDirectDraw *self, DDSURFACEDESC *lpDDSurfa
     return answer;
 }
 
-/*
- * The display's refresh is kept from the clock (ADR-486), at 60 Hz, what
- * DirectX 3's GetMonitorFrequency answers on QEMU's Cirrus card (Q106DDRW).
- */
-#define REFRESH_RATE 60U
-
 static BOOL refresh_now(DdrawRefresh *refresh, uint64_t *now)
 {
     DdrawMode mode;
@@ -606,7 +602,7 @@ static BOOL refresh_now(DdrawRefresh *refresh, uint64_t *now)
 
     directdraw_display_mode(&mode);
     *now = directdraw_clock(&frequency);
-    return ddraw_refresh_make(refresh, frequency, REFRESH_RATE, mode.height);
+    return ddraw_refresh_make(refresh, frequency, DIRECTDRAW_REFRESH_RATE, mode.height);
 }
 
 static HRESULT WINAPI get_monitor_frequency(IDirectDraw *self, DWORD *lpdwFrequency)
@@ -617,7 +613,7 @@ static HRESULT WINAPI get_monitor_frequency(IDirectDraw *self, DWORD *lpdwFreque
     if (IsBadWritePtr(lpdwFrequency, sizeof(*lpdwFrequency))) {
         return DDERR_INVALIDPARAMS;
     }
-    *lpdwFrequency = REFRESH_RATE;
+    *lpdwFrequency = DIRECTDRAW_REFRESH_RATE;
     return DD_OK;
 }
 
