@@ -218,6 +218,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ddraw_layout.c"
         "${CMAKE_SOURCE_DIR}/programs/ddraw/ddraw_blit.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_ddraw_blit.c"
+        "${CMAKE_SOURCE_DIR}/programs/ddraw/ddraw_chain.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_ddraw_chain.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/file_path.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_file_path.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/shell32/path_compact.c"
@@ -471,7 +473,7 @@ if(FOREVER95_HOST_CC)
     forever95_build_cd(NAME iso_joliet MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/cds/iso.txt"
                        LABEL ISOTEST JOLIET OUT_VARIABLE iso_joliet_cd)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list display_vbe display_present disk_image fat_match iso9660 device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list display_vbe display_present disk_image fat_match iso9660 device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -22958,6 +22960,42 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: ddraw_blit_refused PASS"
                 "CHECK: ddraw_blit_busy PASS"
                 "CHECK: ddraw_blit_stack_balance PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "PE_ERROR:"
+                "DLL_STUB:"
+                "USER_EXCEPTION:"
+                "PANIC:"
+                "CPU_EXCEPTION:")
+
+        # A flip chain in exclusive mode (ADR-485): what CreateSurface
+        # refuses, the buffers' caps and memory, GetAttachedSurface along
+        # the chain, the counts, and the chain's end with its front or its
+        # DirectDraw object.
+        forever95_build_pe_fixture(
+            NAME app_ddraw_chain
+            SOURCE app_ddraw_chain.c
+            DEF kernel32_ddraw_chain.def
+            LIBRARIES ddraw_ddraw_chain.def user32_ddraw_chain.def
+            PROFILE minimal
+            INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+            OUT_VARIABLE FOREVER95_APP_DDRAW_CHAIN_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME ddraw.chain
+            APP "${FOREVER95_APP_DDRAW_CHAIN_FIXTURE}"
+            LIBRARIES "${FOREVER95_DDRAW_LIBRARY}"
+            LABELS "dll;win32"
+            EXPECT
+                "APP: entered"
+                "CHECK: ddraw_chain_refused PASS"
+                "CHECK: ddraw_chain_made PASS"
+                "CHECK: ddraw_chain_attached PASS"
+                "CHECK: ddraw_chain_two PASS"
+                "CHECK: ddraw_chain_memory PASS"
+                "CHECK: ddraw_chain_counts PASS"
+                "CHECK: ddraw_chain_ends PASS"
+                "CHECK: ddraw_chain_stack_balance PASS"
                 "TEST_RESULT: PASS"
             REJECT
                 "PE_ERROR:"

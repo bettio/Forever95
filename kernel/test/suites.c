@@ -346,6 +346,7 @@
 #define DDRAW_DISPLAY_SUITE "ddraw.display"
 #define DDRAW_SURFACE_SUITE "ddraw.surface"
 #define DDRAW_BLIT_SUITE "ddraw.blit"
+#define DDRAW_CHAIN_SUITE "ddraw.chain"
 #define GUI_PINBALL_CALLS_SUITE "gui.pinball_calls"
 #define GUI_DISPLAY_MODES_SUITE "gui.display_modes"
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
@@ -4824,6 +4825,23 @@ static void run_ddraw_blit_suite(const SuiteContext *context)
 
     run_self_checking_application(context, ddraw_blit_checks,
                                   sizeof(ddraw_blit_checks) / sizeof(ddraw_blit_checks[0]));
+}
+
+static void run_ddraw_chain_suite(const SuiteContext *context)
+{
+    static const AppCheck ddraw_chain_checks[] = {
+        {"ddraw_chain_refused", APP_DDRAW_CHAIN_REFUSED},
+        {"ddraw_chain_made", APP_DDRAW_CHAIN_MADE},
+        {"ddraw_chain_attached", APP_DDRAW_CHAIN_ATTACHED},
+        {"ddraw_chain_two", APP_DDRAW_CHAIN_TWO},
+        {"ddraw_chain_memory", APP_DDRAW_CHAIN_MEMORY},
+        {"ddraw_chain_counts", APP_DDRAW_CHAIN_COUNTS},
+        {"ddraw_chain_ends", APP_DDRAW_CHAIN_ENDS},
+        {"ddraw_chain_stack_balance", APP_DDRAW_CHAIN_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, ddraw_chain_checks,
+                                  sizeof(ddraw_chain_checks) / sizeof(ddraw_chain_checks[0]));
 }
 #endif
 
@@ -14110,6 +14128,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ddraw_surface_suite(context);
     } else if (strcmp(name, DDRAW_BLIT_SUITE) == 0) {
         run_ddraw_blit_suite(context);
+    } else if (strcmp(name, DDRAW_CHAIN_SUITE) == 0) {
+        run_ddraw_chain_suite(context);
     } else if (strcmp(name, GUI_PINBALL_CALLS_SUITE) == 0) {
         run_pinball_calls_suite(context);
     } else if (strcmp(name, GUI_DISPLAY_MODES_SUITE) == 0) {

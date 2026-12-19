@@ -97,7 +97,7 @@ static void hold(SurfaceInterface *held)
 }
 
 /* A surface's end gives back its pixels and its video memory, and its object forgets it. */
-static void surface_end(SurfaceObject *surface)
+static void surface_free(SurfaceObject *surface)
 {
     DirectDrawObject *owner = surface->owner;
     SurfaceObject **link = &owner->surfaces;
@@ -120,13 +120,34 @@ static void surface_end(SurfaceObject *surface)
 }
 
 /*
+ * A chain ends with its front, every back buffer with it whatever its
+ * count, as DirectX ends a complex surface's parts with their root.
+ * PROVISIONAL until Q106FULL's rel cases.
+ */
+static void surface_end(SurfaceObject *surface)
+{
+    SurfaceObject *back;
+    SurfaceObject *after;
+
+    if (surface->front == surface) {
+        for (back = surface->attached; back != surface; back = after) {
+            after = back->attached;
+            surface_free(back);
+        }
+    }
+    surface_free(surface);
+}
+
+/*
  * A DirectDraw object's surfaces end with it, held or not, as DirectX
  * before DirectX 7 frees them. PROVISIONAL until Q106SURF's dd-first case.
  */
 void directdraw_surfaces_end(DirectDrawObject *owner)
 {
     while (owner->surfaces != NULL) {
-        surface_end(owner->surfaces);
+        SurfaceObject *surface = owner->surfaces;
+
+        surface_end(surface->front != NULL ? surface->front : surface);
     }
 }
 
@@ -175,15 +196,69 @@ static SurfaceObject *surface_new(DirectDrawObject *owner, DWORD caps, ddraw_for
 }
 
 /*
+ * A flip chain, its front the screen and each back buffer in video memory,
+ * as on a card whose frame buffer is the front; ddraw_chain.c has its caps
+ * and its order. Each back buffer is held once by its attachment. Every
+ * buffer has memory of its own, which a flip moves along the chain and D2
+ * shows. PROVISIONAL until Q106FULL's chain cases.
+ */
+static HRESULT create_chain(DirectDrawObject *owner, const DdrawMode *screen, DWORD backs,
+                            DWORD caps, DWORD video_total, IDirectDrawSurface **out)
+{
+    ddraw_format_t format = ddraw_format_of_depth(screen->bits);
+    DWORD video_free = video_used < video_total ? video_total - video_used : 0;
+    DdrawLayout layout;
+    SurfaceObject *front;
+    SurfaceObject *last;
+    SurfaceObject *back;
+    DWORD index;
+
+    if (owner->primary != NULL) {
+        return DDERR_PRIMARYSURFACEALREADYEXISTS;
+    }
+    if (!ddraw_layout_make(screen->width, screen->height, ddraw_format_bytes(format), &layout)) {
+        return DDERR_GENERIC;
+    }
+    if (!ddraw_chain_fits(backs, layout.size, video_free)) {
+        return DDERR_OUTOFVIDEOMEMORY;
+    }
+    front = surface_new(owner, ddraw_chain_caps(caps, 0), format, &layout, TRUE);
+    if (front == NULL) {
+        return DDERR_OUTOFMEMORY;
+    }
+    front->front = front;
+    front->attached = front;
+    front->backs = backs;
+    last = front;
+    for (index = 1; index <= backs; index++) {
+        back = surface_new(owner, ddraw_chain_caps(caps, index), format, &layout, TRUE);
+        if (back == NULL) {
+            surface_end(front);
+            return DDERR_OUTOFMEMORY;
+        }
+        /* The ring stays closed as it grows, so the chain ends whole at any point. */
+        back->front = front;
+        back->attached = front;
+        back->video_bytes = layout.size;
+        video_used += layout.size;
+        last->attached = back;
+        last = back;
+    }
+    owner->primary = front;
+    *out = (IDirectDrawSurface *) &front->first;
+    return DD_OK;
+}
+
+/*
  * The primary surface at the normal level: the screen's size and format,
  * its memory the display's. A primary with back buffers is a flip chain,
  * which needs exclusive mode and its count of back buffers. PROVISIONAL
  * until Q106SURF's prim2, primsz and primbb.
  */
 static HRESULT create_primary(DirectDrawObject *owner, const DdrawMode *screen,
-                              const DDSURFACEDESC *desc, DWORD caps, IDirectDrawSurface **out)
+                              const DDSURFACEDESC *desc, DWORD caps, DWORD video_total,
+                              IDirectDrawSurface **out)
 {
-    static unsigned char said_chain;
     ddraw_format_t format = ddraw_format_of_depth(screen->bits);
     DdrawLayout layout;
     SurfaceObject *surface;
@@ -198,11 +273,10 @@ static HRESULT create_primary(DirectDrawObject *owner, const DdrawMode *screen,
         if ((owner->level & DDSCL_EXCLUSIVE) == 0) {
             return DDERR_NOEXCLUSIVEMODE;
         }
-        if ((desc->dwFlags & DDSD_BACKBUFFERCOUNT) == 0) {
+        if ((desc->dwFlags & DDSD_BACKBUFFERCOUNT) == 0 || desc->dwBackBufferCount == 0) {
             return DDERR_INVALIDCAPS;
         }
-        dll_stub_said("DDRAW!IDirectDraw::CreateSurface(flip chain)", &said_chain);
-        return DDERR_UNSUPPORTED;
+        return create_chain(owner, screen, desc->dwBackBufferCount, caps, video_total, out);
     }
     if (owner->primary != NULL) {
         return DDERR_PRIMARYSURFACEALREADYEXISTS;
@@ -315,7 +389,7 @@ HRESULT directdraw_surface_create(DirectDrawObject *owner, const DdrawMode *scre
         return DDERR_UNSUPPORTED;
     }
     if ((caps & DDSCAPS_PRIMARYSURFACE) != 0) {
-        return create_primary(owner, screen, desc, caps, out);
+        return create_primary(owner, screen, desc, caps, video_total, out);
     }
     return create_offscreen(owner, screen, desc, caps, video_total, out);
 }
@@ -330,6 +404,10 @@ static void describe_surface(const SurfaceObject *surface, DDSURFACEDESC *desc)
     desc->lPitch = (LONG) surface->layout.pitch;
     directdraw_pixel_format(surface->format, &desc->ddpfPixelFormat);
     desc->ddsCaps.dwCaps = surface->caps;
+    if (surface->backs != 0) {
+        desc->dwFlags |= DDSD_BACKBUFFERCOUNT;
+        desc->dwBackBufferCount = surface->backs;
+    }
 }
 
 static HRESULT WINAPI surface_query_interface(IDirectDrawSurface *self, REFIID riid, void **ppvObj)
@@ -383,12 +461,45 @@ static ULONG WINAPI surface_release(IDirectDrawSurface *self)
         held->references--;
         surface->references--;
         count = (ULONG) held->references;
-        if (surface->references == 0) {
+        /* A back buffer is its chain's, and ends only with the front. */
+        if (surface->references == 0 && (surface->front == NULL || surface->front == surface)) {
             surface_end(surface);
         }
     }
     LeaveCriticalSection(&directdraw_lock);
     return count;
+}
+
+/*
+ * The buffer a chain's buffer is attached to, when it has every cap asked
+ * for; nothing else has an attachment. PROVISIONAL until Q106FULL's att
+ * cases.
+ */
+static HRESULT WINAPI surface_get_attached_surface(IDirectDrawSurface *self, DDSCAPS *lpDDSCaps,
+                                                   IDirectDrawSurface **lplpDDAttachedSurface)
+{
+    SurfaceInterface *held;
+    SurfaceObject *attached;
+    HRESULT answer = DDERR_NOTFOUND;
+
+    EnterCriticalSection(&directdraw_lock);
+    held = surface_checked(self);
+    if (held == NULL) {
+        answer = DDERR_INVALIDOBJECT;
+    } else if (IsBadReadPtr(lpDDSCaps, sizeof(*lpDDSCaps)) ||
+               IsBadWritePtr(lplpDDAttachedSurface, sizeof(*lplpDDAttachedSurface))) {
+        answer = DDERR_INVALIDPARAMS;
+    } else {
+        attached = held->surface->attached;
+        *lplpDDAttachedSurface = NULL;
+        if (attached != NULL && ddraw_chain_matches(attached->caps, lpDDSCaps->dwCaps)) {
+            hold(&attached->first);
+            *lplpDDAttachedSurface = (IDirectDrawSurface *) &attached->first;
+            answer = DD_OK;
+        }
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    return answer;
 }
 
 /* Nothing is ever busy blitting: each blit is done within its call. */
@@ -768,7 +879,7 @@ const IDirectDrawSurfaceVtbl directdraw_surface_methods = {
     SURFACE(EnumAttachedSurfaces, directdraw_stub_IDirectDrawSurface_EnumAttachedSurfaces),
     SURFACE(EnumOverlayZOrders, directdraw_stub_IDirectDrawSurface_EnumOverlayZOrders),
     SURFACE(Flip, directdraw_stub_IDirectDrawSurface_Flip),
-    SURFACE(GetAttachedSurface, directdraw_stub_IDirectDrawSurface_GetAttachedSurface),
+    SURFACE(GetAttachedSurface, surface_get_attached_surface),
     SURFACE(GetBltStatus, surface_get_blt_status),
     SURFACE(GetCaps, surface_get_caps),
     SURFACE(GetClipper, directdraw_stub_IDirectDrawSurface_GetClipper),

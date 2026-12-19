@@ -2887,6 +2887,16 @@
 #define APP_DDRAW_BLIT_BUSY 0x0080
 #define APP_DDRAW_BLIT_STACK_BALANCE 0x0100
 
+/* ddraw.chain, one bit per check its program makes of a flip chain (ADR-485). */
+#define APP_DDRAW_CHAIN_REFUSED 0x0001
+#define APP_DDRAW_CHAIN_MADE 0x0002
+#define APP_DDRAW_CHAIN_ATTACHED 0x0004
+#define APP_DDRAW_CHAIN_TWO 0x0008
+#define APP_DDRAW_CHAIN_MEMORY 0x0010
+#define APP_DDRAW_CHAIN_COUNTS 0x0020
+#define APP_DDRAW_CHAIN_ENDS 0x0040
+#define APP_DDRAW_CHAIN_STACK_BALANCE 0x0080
+
 /* fs.mount, one bit per check the mount program makes (ADR-178). */
 #define APP_FS_MOUNT_PRESENT 0x0001
 #define APP_FS_MOUNT_MISSING 0x0002

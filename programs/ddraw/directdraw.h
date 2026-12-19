@@ -14,6 +14,7 @@
 #include "ddraw.h"
 #include "ddraw_blit.h"
 #include "ddraw_caps.h"
+#include "ddraw_chain.h"
 #include "ddraw_format.h"
 #include "ddraw_layout.h"
 #include "ddraw_level.h"
@@ -68,6 +69,12 @@ _Static_assert(DDRAW_LOCK_WAIT == DDLOCK_WAIT && DDRAW_LOCK_EVENT == DDLOCK_EVEN
                    DDRAW_LOCK_WRITEONLY == DDLOCK_WRITEONLY &&
                    DDRAW_LOCK_NOSYSLOCK == DDLOCK_NOSYSLOCK,
                "a lock's flags are DDLOCK_'s");
+_Static_assert(DDRAW_CHAIN_BACKBUFFER == DDSCAPS_BACKBUFFER &&
+                   DDRAW_CHAIN_FRONTBUFFER == DDSCAPS_FRONTBUFFER &&
+                   DDRAW_CHAIN_PRIMARYSURFACE == DDSCAPS_PRIMARYSURFACE &&
+                   DDRAW_CHAIN_VIDEOMEMORY == DDSCAPS_VIDEOMEMORY &&
+                   DDRAW_CHAIN_VISIBLE == DDSCAPS_VISIBLE,
+               "a chain's caps are DDSCAPS_'s");
 
 typedef struct DirectDrawObject DirectDrawObject;
 typedef struct SurfaceObject SurfaceObject;
@@ -123,6 +130,12 @@ struct SurfaceObject
     volatile LONG guard;
     DdrawLockState lock;
     SurfaceObject *next;
+    /* A flip chain's front, the front's own too, and NULL outside a chain (ADR-485). */
+    SurfaceObject *front;
+    /* The next buffer in its chain, the last back buffer's the front. */
+    SurfaceObject *attached;
+    /* The front's count of back buffers, 0 for every other surface. */
+    DWORD backs;
 };
 
 /* Every call that reads or changes the DLL's objects does so under this one lock. */
@@ -211,7 +224,6 @@ DWORD directdraw_video_free(DWORD total);
     X(IDirectDrawSurface, EnumAttachedSurfaces, 2)                                                 \
     X(IDirectDrawSurface, EnumOverlayZOrders, 3)                                                   \
     X(IDirectDrawSurface, Flip, 2)                                                                 \
-    X(IDirectDrawSurface, GetAttachedSurface, 2)                                                   \
     X(IDirectDrawSurface, GetClipper, 1)                                                           \
     X(IDirectDrawSurface, GetColorKey, 2)                                                          \
     X(IDirectDrawSurface, GetDC, 1)                                                                \

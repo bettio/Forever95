@@ -84,6 +84,7 @@ static const Suite suites[] = {
     {"ddraw_level", test_ddraw_level},
     {"ddraw_layout", test_ddraw_layout},
     {"ddraw_blit", test_ddraw_blit},
+    {"ddraw_chain", test_ddraw_chain},
     {"file_path", test_file_path},
     {"console_screen", test_console_screen},
     {"console_input", test_console_input},
