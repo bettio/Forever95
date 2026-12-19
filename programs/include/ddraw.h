@@ -251,8 +251,11 @@ typedef struct DDSURFACEDESC
 /*
  * Introduced in DirectX 5; not in Windows 95.
  * It asks DirectDraw not to hold the Win16 lock while a surface is locked.
- * Ours holds no such lock, so the flag is taken and changes nothing.
- * PROVISIONAL until Q106SURF's lock cases say whether DirectX 3 refuses it.
+ * Windows 95's DirectX 3 refuses it, as Q106SURF's lock cases show
+ * (DDERR_INVALIDPARAMS for 0x800 and 0x801, in system and video memory and
+ * on the primary), and DirectX 6 takes it. Programs written for DirectX 5
+ * pass it on every lock, so ours takes it; it holds no such lock, so the
+ * flag changes nothing.
  */
 #define DDLOCK_NOSYSLOCK 0x00000800UL
 
