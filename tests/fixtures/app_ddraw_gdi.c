@@ -12,6 +12,12 @@
  * it is the first front buffer's memory, wherever flips have moved it, and
  * FlipToGDISurface makes it the front again, the chain flipping on after;
  * a lost chain refuses it, and a restored one starts from its front again.
+ *
+ * Built with GDI_SHOWN it is ddraw.gdi_shown: a red frame flipped to the
+ * screen, then FlipToGDISurface, which shows the desktop GDI draws on: the
+ * suite holds the screen as it is then, the window's own background painted
+ * over it, where the red buffer would still show without the desktop's
+ * present.
  */
 
 #include "app_checks.h"
@@ -67,10 +73,16 @@ static HWND make_window(void)
     wc.lpfnWndProc = procedure;
     wc.hInstance = GetModuleHandleA(NULL);
     wc.lpszClassName = "DdrawGdi";
+#ifdef GDI_SHOWN
+    wc.hbrBackground = (HBRUSH) (COLOR_HIGHLIGHT + 1);
+#endif
     RegisterClassA(&wc);
     window = CreateWindowExA(0, "DdrawGdi", "", WS_POPUP | WS_VISIBLE, 0, 0, 640, 480, NULL, NULL,
                              wc.hInstance, NULL);
     SetForegroundWindow(window);
+#ifdef GDI_SHOWN
+    ShowCursor(FALSE);
+#endif
     return window;
 }
 
@@ -164,6 +176,71 @@ static int chain_made(IDirectDraw *dd, IDirectDrawSurface **front, IDirectDrawSu
     return (*front)->lpVtbl->GetAttachedSurface(*front, &caps, back) == DD_OK && *back != NULL;
 }
 
+#ifdef GDI_SHOWN
+/* The suite takes the frame the first time the program waits with everything painted. */
+static void hold_frame(HWND window)
+{
+    MSG msg;
+
+    SetTimer(window, 1, 300, NULL);
+    while (GetMessageA(&msg, NULL, 0, 0) > 0 && msg.message != WM_TIMER) {
+        DispatchMessageA(&msg);
+    }
+    KillTimer(window, 1);
+}
+
+/* The back filled red and flipped: the screen shows the chain. */
+static int red_shown(IDirectDrawSurface *front, IDirectDrawSurface *back)
+{
+    DDBLTFX fx;
+    RECT whole = {0, 0, WIDTH, HEIGHT};
+    HRESULT filled;
+    HRESULT flipped;
+
+    zero(&fx, sizeof(fx));
+    fx.dwSize = sizeof(fx);
+    fx.dwFillColor = 0x7C00;
+    BALANCED(filled = back->lpVtbl->Blt(back, &whole, NULL, NULL, DDBLT_COLORFILL | DDBLT_WAIT,
+                                        &fx));
+    BALANCED(flipped = front->lpVtbl->Flip(front, NULL, DDFLIP_WAIT));
+    return filled == DD_OK && flipped == DD_OK;
+}
+
+void mainCRTStartup(void)
+{
+    unsigned long checks = 0;
+    IDirectDraw *dd = NULL;
+    IDirectDrawSurface *front = NULL;
+    IDirectDrawSurface *back = NULL;
+    HWND window = make_window();
+    HRESULT answer = DDERR_GENERIC;
+
+    DirectDrawCreate(NULL, &dd, NULL);
+    if (window != NULL && dd != NULL &&
+        dd->lpVtbl->SetCooperativeLevel(dd, window, DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN) == DD_OK &&
+        dd->lpVtbl->SetDisplayMode(dd, WIDTH, HEIGHT, 16) == DD_OK &&
+        chain_made(dd, &front, &back)) {
+        checks |= APP_DDRAW_GDI_CHAIN_FRONT;
+        if (red_shown(front, back)) {
+            BALANCED(answer = dd->lpVtbl->FlipToGDISurface(dd));
+        }
+        if (answer == DD_OK) {
+            checks |= APP_DDRAW_GDI_FLIPPED_TO;
+        }
+        hold_frame(window);
+        if (front->lpVtbl->Release(front) == 0 && dd->lpVtbl->RestoreDisplayMode(dd) == DD_OK) {
+            checks |= APP_DDRAW_GDI_ENDED;
+        }
+    }
+    if (stack_balanced) {
+        checks |= APP_DDRAW_GDI_STACK_BALANCE;
+    }
+    if (dd != NULL) {
+        dd->lpVtbl->Release(dd);
+    }
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}
+#else
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -232,3 +309,4 @@ void mainCRTStartup(void)
     }
     ExitProcess(APP_CHECKS_STATUS(checks));
 }
+#endif

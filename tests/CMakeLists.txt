@@ -23690,6 +23690,45 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "USER_EXCEPTION:"
                 "PANIC:"
                 "CPU_EXCEPTION:")
+
+        # FlipToGDISurface showing the desktop (ADR-490): a red frame flipped
+        # to the screen, then the desktop GDI draws on, the program's window
+        # painted with its own background over it, held as the screen shows it.
+        forever95_build_pe_fixture(
+            NAME app_ddraw_gdi_shown
+            SOURCE app_ddraw_gdi.c
+            DEF kernel32_ddraw_gdi.def
+            LIBRARIES ddraw_ddraw_gdi.def user32_ddraw_gdi_shown.def
+            DEFINES GDI_SHOWN
+            PROFILE minimal
+            INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+            OUT_VARIABLE FOREVER95_APP_DDRAW_GDI_SHOWN_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME ddraw.gdi_shown
+            APP "${FOREVER95_APP_DDRAW_GDI_SHOWN_FIXTURE}"
+            LIBRARIES "${FOREVER95_DDRAW_LIBRARY}"
+            SCREENDUMP "ad1006a4a459eef4d9218d22be55d1f902783a5478a4332ca02813d32b928a8e"
+            LABELS "dll;win32;gui;gfx"
+            TIMEOUT 60
+            EXPECT
+                "TEST_BEGIN: ddraw.gdi_shown"
+                "GUI_FRAME_READY: scene=gdi_shown"
+                "GUI_FRAME_HASH: scene=gdi_shown fmt=rgb24 w=800 h=600 sha256=ad1006a4a459eef4d9218d22be55d1f902783a5478a4332ca02813d32b928a8e"
+                "CHECK: ddraw_gdi_chain_front PASS"
+                "CHECK: ddraw_gdi_flipped_to PASS"
+                "CHECK: ddraw_gdi_ended PASS"
+                "CHECK: ddraw_gdi_stack_balance PASS"
+                "CHECK: frame_captured PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "PE_ERROR:"
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:"
+                "CPU_EXCEPTION:")
     endif()
 
     # C: from the disk the boot carries (ADR-178): the FAT server mounts it

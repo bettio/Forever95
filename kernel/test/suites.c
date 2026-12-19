@@ -357,6 +357,7 @@
 #define DDRAW_MODE_SUITE "ddraw.mode"
 #define DDRAW_FLIP_SUITE "ddraw.flip"
 #define DDRAW_FLIP_SHOWN_SUITE "ddraw.flip_shown"
+#define DDRAW_GDI_SHOWN_SUITE "ddraw.gdi_shown"
 #define DDRAW_LOST_SUITE "ddraw.lost"
 #define DDRAW_GDI_SUITE "ddraw.gdi"
 #define DDRAW_DEMO_SUITE "ddraw.demo"
@@ -12284,6 +12285,27 @@ static void run_ddraw_flip_shown_suite(const SuiteContext *context)
     qemu_test_check("frame_captured", frame_captured);
 }
 
+/* FlipToGDISurface's desktop, held as the screen shows it (ADR-490). */
+static void run_ddraw_gdi_shown_suite(const SuiteContext *context)
+{
+    static const AppCheck ddraw_gdi_shown_checks[] = {
+        {"ddraw_gdi_chain_front", APP_DDRAW_GDI_CHAIN_FRONT},
+        {"ddraw_gdi_flipped_to", APP_DDRAW_GDI_FLIPPED_TO},
+        {"ddraw_gdi_ended", APP_DDRAW_GDI_ENDED},
+        {"ddraw_gdi_stack_balance", APP_DDRAW_GDI_STACK_BALANCE},
+    };
+
+    frame_scene = "gdi_shown";
+    frame_captured = false;
+    frame_held = true;
+    user32_on_settled(capture_frame);
+    run_self_checking_application(context, ddraw_gdi_shown_checks,
+                                  sizeof(ddraw_gdi_shown_checks) /
+                                      sizeof(ddraw_gdi_shown_checks[0]));
+    user32_on_settled(NULL);
+    qemu_test_check("frame_captured", frame_captured);
+}
+
 /*
  * MVP-2 (TG23): two processes' windows at once. The lower program waits for
  * messages until it is asked to close; each round, the upper one comes up
@@ -14399,6 +14421,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ddraw_flip_suite(context);
     } else if (strcmp(name, DDRAW_FLIP_SHOWN_SUITE) == 0) {
         run_ddraw_flip_shown_suite(context);
+    } else if (strcmp(name, DDRAW_GDI_SHOWN_SUITE) == 0) {
+        run_ddraw_gdi_shown_suite(context);
     } else if (strcmp(name, DDRAW_LOST_SUITE) == 0) {
         run_ddraw_lost_suite(context);
     } else if (strcmp(name, DDRAW_GDI_SUITE) == 0) {
