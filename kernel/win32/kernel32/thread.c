@@ -350,6 +350,35 @@ DWORD WINAPI k32_GetTickCount(void)
     return scheduler_ticks() * MILLISECONDS_PER_TICK;
 }
 
+/* Windows 95's counter runs at the PIT's input clock, and says so in this number. */
+#define PERFORMANCE_FREQUENCY 1193180U
+
+/*
+ * PROVISIONAL: a buffer that cannot be written answers FALSE, with
+ * ERROR_NOACCESS.
+ */
+static BOOL give_count(uint32_t *out, uint64_t count)
+{
+    uint32_t halves[2] = {(uint32_t) count, (uint32_t) (count >> 32)};
+
+    if (!process_copy_out(out, halves, sizeof(halves))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
+BOOL WINAPI k32_QueryPerformanceFrequency(uint32_t *lpFrequency)
+{
+    return give_count(lpFrequency, PERFORMANCE_FREQUENCY);
+}
+
+BOOL WINAPI k32_QueryPerformanceCounter(uint32_t *lpPerformanceCount)
+{
+    return give_count(lpPerformanceCount, scheduler_counts());
+}
+
 _Static_assert(THREAD_TLS_SLOTS == TLS_MINIMUM_AVAILABLE, "a thread holds a value for every slot");
 
 /*

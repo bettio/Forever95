@@ -604,6 +604,8 @@ int WINAPI k32_CompareStringA(DWORD Locale, DWORD dwCmpFlags, const char *lpStri
 void WINAPI k32_Sleep(DWORD dwMilliseconds);
 
 DWORD WINAPI k32_GetTickCount(void);
+BOOL WINAPI k32_QueryPerformanceFrequency(uint32_t *lpFrequency);
+BOOL WINAPI k32_QueryPerformanceCounter(uint32_t *lpPerformanceCount);
 
 int WINAPI k32_lstrlenA(const char *lpString);
 int WINAPI k32_lstrlenW(const WCHAR *lpString);

@@ -65,6 +65,7 @@ static uint32_t stress = 1;
 static uint32_t interrupts_since_tick;
 /* scheduler_milliseconds' last answer, which no later one goes below. */
 static uint32_t last_milliseconds;
+static uint64_t last_counts;
 
 /* Where the controller waits while threads run, and resumes once none can. */
 static KernelContext runner_context;
@@ -761,6 +762,36 @@ uint32_t scheduler_milliseconds(void)
         now = last_milliseconds;
     }
     last_milliseconds = now;
+
+    return now;
+}
+
+/*
+ * The same reading as scheduler_milliseconds, kept in the PIT's own counts:
+ * each tick its interrupts' whole periods, then what channel 0 has counted
+ * since its last reload. A stress run's faster interrupts leave the rate as
+ * it is, and the answer is never less than the last one, for the reason
+ * scheduler_milliseconds gives. The multiplies are 32 by 32 bits, which need
+ * no helper.
+ */
+uint64_t scheduler_counts(void)
+{
+    uint32_t flags = cpu_interrupts_save();
+    uint32_t divisor;
+    uint32_t elapsed = pit_elapsed(&divisor);
+    uint32_t periods = interrupts_since_tick;
+
+    if (pic_master_requested(PIT_IRQ_LINE) && elapsed < divisor / 2) {
+        periods++;
+    }
+
+    uint64_t now = (uint64_t) ticks * (divisor * stress) + periods * divisor + elapsed;
+
+    if (now < last_counts) {
+        now = last_counts;
+    }
+    last_counts = now;
+    cpu_interrupts_restore(flags);
 
     return now;
 }

@@ -5682,6 +5682,35 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:")
 
+    # win32-gaps: QueryPerformanceFrequency and QueryPerformanceCounter, at
+    # Windows 95's rate, the PIT's input clock.
+    forever95_build_pe_fixture(
+        NAME app_perfcounter
+        SOURCE app_perfcounter.c
+        DEF kernel32_perfcounter.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_PERFCOUNTER_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.perfcounter
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_PERFCOUNTER_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.perfcounter"
+            "CHECK: perfcounter_frequency PASS"
+            "CHECK: perfcounter_monotonic PASS"
+            "CHECK: perfcounter_fine PASS"
+            "CHECK: perfcounter_rate PASS"
+            "CHECK: perfcounter_bad_buffer PASS"
+            "CHECK: perfcounter_stack_balance PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
     # TG27: the lstr calls, which answer as for no string when handed a bad
     # one, as Windows 95's do, rather than fault.
     forever95_build_pe_fixture(

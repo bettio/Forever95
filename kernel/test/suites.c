@@ -175,6 +175,7 @@
 #define K32_LSTR_SUITE "k32.lstr"
 #define K32_W95STUBS_SUITE "k32.w95stubs"
 #define ADVAPI32_W95STUBS_SUITE "advapi32.w95stubs"
+#define K32_PERFCOUNTER_SUITE "k32.perfcounter"
 #define K32_MULDIV_SUITE "k32.muldiv"
 #define K32_BADPTR_SUITE "k32.badptr"
 #define K32_PRIVHEAP_SUITE "k32.privheap"
@@ -5547,6 +5548,21 @@ static void run_advapi32_w95stubs_checks(const SuiteContext *context)
 
     run_self_checking_application(context, advstubs_checks,
                                   sizeof(advstubs_checks) / sizeof(advstubs_checks[0]));
+}
+
+static void run_perfcounter_checks(const SuiteContext *context)
+{
+    static const AppCheck perfcounter_checks[] = {
+        {"perfcounter_frequency", APP_PERFCOUNTER_FREQUENCY},
+        {"perfcounter_monotonic", APP_PERFCOUNTER_MONOTONIC},
+        {"perfcounter_fine", APP_PERFCOUNTER_FINE},
+        {"perfcounter_rate", APP_PERFCOUNTER_RATE},
+        {"perfcounter_bad_buffer", APP_PERFCOUNTER_BAD_BUFFER},
+        {"perfcounter_stack_balance", APP_PERFCOUNTER_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, perfcounter_checks,
+                                  sizeof(perfcounter_checks) / sizeof(perfcounter_checks[0]));
 }
 
 static void run_badptr_checks(const SuiteContext *context)
@@ -13822,6 +13838,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_w95stubs_checks(context);
     } else if (strcmp(name, ADVAPI32_W95STUBS_SUITE) == 0) {
         run_advapi32_w95stubs_checks(context);
+    } else if (strcmp(name, K32_PERFCOUNTER_SUITE) == 0) {
+        run_perfcounter_checks(context);
     } else if (strcmp(name, K32_MULDIV_SUITE) == 0) {
         run_muldiv_checks(context);
     } else if (strcmp(name, K32_BADPTR_SUITE) == 0) {

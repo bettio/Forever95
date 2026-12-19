@@ -320,6 +320,9 @@ uint32_t scheduler_ticks(void);
 /** @brief Milliseconds since the machine started, to the millisecond (ADR-389). */
 uint32_t scheduler_milliseconds(void);
 
+/** @brief The PIT's input clock counted since the machine started, for QueryPerformanceCounter */
+uint64_t scheduler_counts(void);
+
 /**
  * @brief Make every quantum shorter than a tick, for a stress run
  *

@@ -2571,6 +2571,14 @@
 #define APP_SYSMISC_STRING_POINTER_W 0x0100
 #define APP_SYSMISC_ZERO 0x0200
 
+/* k32.perfcounter, one bit per check the counter program makes (win32-gaps). */
+#define APP_PERFCOUNTER_FREQUENCY 0x0001
+#define APP_PERFCOUNTER_MONOTONIC 0x0002
+#define APP_PERFCOUNTER_FINE 0x0004
+#define APP_PERFCOUNTER_RATE 0x0008
+#define APP_PERFCOUNTER_BAD_BUFFER 0x0010
+#define APP_PERFCOUNTER_STACK_BALANCE 0x0020
+
 /* k32.events, one bit per check the events program makes (C1). */
 #define APP_EVENTS_UNNAMED 0x0001
 #define APP_EVENTS_MANUAL 0x0002
