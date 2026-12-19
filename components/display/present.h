@@ -45,6 +45,39 @@ typedef struct
  * Right and bottom exclusive, cut to what both have: the desktop sits at the
  * screen's top left.
  */
+/*
+ * What a 16-bit buffer's word holds, as an exclusive DirectDraw program draws
+ * it (M4): red, green and blue in 5, 6 and 5 bits, or in 5 bits each with the
+ * top bit unused, blue lowest.
+ */
+typedef enum
+{
+    PresentWords565,
+    PresentWords555,
+} present_words_t;
+
+#define PRESENT_WORDS 65536U
+
+/* Every 16-bit word as the screen stores it, made once for a screen and a kind of word. */
+typedef struct
+{
+    present_words_t words;
+    uint32_t value[PRESENT_WORDS];
+} PresentTable;
+
+/* A buffer of 16-bit words, rows @c pitch bytes apart. */
+typedef struct
+{
+    const uint8_t *pixels;
+    uint32_t width;
+    uint32_t height;
+    uint32_t pitch;
+} PresentBuffer;
+
+void present_table_make(PresentTable *table, const PresentScreen *screen, present_words_t words);
+void present_words_rect(const PresentScreen *screen, const PresentTable *table,
+                        const PresentBuffer *buffer, int32_t left, int32_t top, int32_t right,
+                        int32_t bottom);
 void present_rect(const PresentScreen *screen, const PresentDesktop *desktop, int32_t left,
                   int32_t top, int32_t right, int32_t bottom);
 

@@ -7,7 +7,10 @@
 /*
  * The desktop onto the screen (ADR-403): its 32-bit pixels into whatever the
  * mode stores, each colour's top bits at its field's place. A screen whose
- * pixel is the desktop's own takes rows as they are. Pure.
+ * pixel is the desktop's own takes rows as they are. An exclusive program's
+ * 16-bit buffer goes through a table of every word (M4), each field widened as
+ * a card shows a 16-bit mode, its bits moved up with nothing below them, so
+ * that a screen of the buffer's own kind takes the words as they are. Pure.
  */
 
 #include "present.h"
@@ -58,25 +61,33 @@ static void copy_row(const PresentScreen *screen, uint8_t *into, const uint32_t 
     }
 }
 
+/* A rectangle cut to what the screen and the source both have; false when nothing is left. */
+static bool cut(const PresentScreen *screen, uint32_t source_width, uint32_t source_height,
+                int32_t *left, int32_t *top, int32_t *right, int32_t *bottom)
+{
+    uint32_t width = screen->width < source_width ? screen->width : source_width;
+    uint32_t height = screen->height < source_height ? screen->height : source_height;
+
+    if (*left < 0) {
+        *left = 0;
+    }
+    if (*top < 0) {
+        *top = 0;
+    }
+    if (*right > (int32_t) width) {
+        *right = (int32_t) width;
+    }
+    if (*bottom > (int32_t) height) {
+        *bottom = (int32_t) height;
+    }
+
+    return *left < *right && *top < *bottom;
+}
+
 void present_rect(const PresentScreen *screen, const PresentDesktop *desktop, int32_t left,
                   int32_t top, int32_t right, int32_t bottom)
 {
-    uint32_t width = screen->width < desktop->width ? screen->width : desktop->width;
-    uint32_t height = screen->height < desktop->height ? screen->height : desktop->height;
-
-    if (left < 0) {
-        left = 0;
-    }
-    if (top < 0) {
-        top = 0;
-    }
-    if (right > (int32_t) width) {
-        right = (int32_t) width;
-    }
-    if (bottom > (int32_t) height) {
-        bottom = (int32_t) height;
-    }
-    if (left >= right || top >= bottom) {
+    if (!cut(screen, desktop->width, desktop->height, &left, &top, &right, &bottom)) {
         return;
     }
 
@@ -88,6 +99,73 @@ void present_rect(const PresentScreen *screen, const PresentDesktop *desktop, in
         uint8_t *into = screen->pixels + (uint32_t) y * screen->pitch + (uint32_t) left * bytes;
 
         copy_row(screen, into, out_of, (uint32_t) (right - left));
+    }
+}
+
+static uint32_t widened(uint32_t value, uint32_t bits)
+{
+    return value << (8U - bits);
+}
+
+void present_table_make(PresentTable *table, const PresentScreen *screen, present_words_t words)
+{
+    table->words = words;
+    for (uint32_t word = 0; word < PRESENT_WORDS; word++) {
+        uint32_t red =
+            words == PresentWords565 ? widened(word >> 11, 5U) : widened((word >> 10) & 0x1FU, 5U);
+        uint32_t green = words == PresentWords565 ? widened((word >> 5) & 0x3FU, 6U)
+                                                  : widened((word >> 5) & 0x1FU, 5U);
+        uint32_t blue = widened(word & 0x1FU, 5U);
+
+        table->value[word] = present_pack(screen, red << 16 | green << 8 | blue);
+    }
+}
+
+/* Whether the screen stores the words as they are: 5:6:5 in 16 bits, or 5:5:5 in 15. */
+static bool same_as_words(const PresentScreen *screen, present_words_t words)
+{
+    uint32_t green_bits = words == PresentWords565 ? 6U : 5U;
+
+    return screen->bits_per_pixel == (words == PresentWords565 ? 16U : 15U) &&
+           screen->red.size == 5U && screen->red.position == 5U + green_bits &&
+           screen->green.size == green_bits && screen->green.position == 5U &&
+           screen->blue.size == 5U && screen->blue.position == 0U;
+}
+
+void present_words_rect(const PresentScreen *screen, const PresentTable *table,
+                        const PresentBuffer *buffer, int32_t left, int32_t top, int32_t right,
+                        int32_t bottom)
+{
+    if (!cut(screen, buffer->width, buffer->height, &left, &top, &right, &bottom)) {
+        return;
+    }
+
+    uint32_t bytes = bytes_per_pixel(screen);
+    bool as_they_are = same_as_words(screen, table->words);
+
+    for (int32_t y = top; y < bottom; y++) {
+        const uint16_t *out_of =
+            (const uint16_t *) (buffer->pixels + (uint32_t) y * buffer->pitch) + left;
+        uint8_t *into = screen->pixels + (uint32_t) y * screen->pitch + (uint32_t) left * bytes;
+        uint32_t count = (uint32_t) (right - left);
+
+        if (as_they_are) {
+            for (uint32_t x = 0; x < count; x++) {
+                ((uint16_t *) into)[x] = out_of[x];
+            }
+        } else if (bytes == 4U) {
+            for (uint32_t x = 0; x < count; x++) {
+                ((uint32_t *) into)[x] = table->value[out_of[x]];
+            }
+        } else {
+            for (uint32_t x = 0; x < count; x++) {
+                uint32_t value = table->value[out_of[x]];
+
+                for (uint32_t byte = 0; byte < bytes; byte++) {
+                    into[x * bytes + byte] = (uint8_t) (value >> (8U * byte));
+                }
+            }
+        }
     }
 }
 

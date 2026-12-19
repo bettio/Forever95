@@ -7,7 +7,8 @@
 /*
  * The display driver's presenting (ADR-403): the desktop's 32-bit pixels as
  * each kind of screen stores them, a rectangle cut to what both have, and the
- * screen past the desktop cleared.
+ * screen past the desktop cleared; and an exclusive program's 16-bit words, each
+ * field moved up as a card shows a 16-bit mode (M4).
  */
 
 #include "host_test.h"
@@ -99,8 +100,83 @@ static void test_display_present_cuts(void)
     host_expect("the desktop's part left", pixels[0] == 0x00FF0000 && pixels[6 + 3] == 0x00F8FCF8);
 }
 
+/* Red, green, blue and white; then each field's lowest step, black and two greys. */
+static const uint16_t words_565[DESKTOP_WIDTH * DESKTOP_HEIGHT] = {
+    0xF800, 0x07E0, 0x001F, 0xFFFF, 0x0821, 0x0000, 0x8410, 0x7BEF,
+};
+static const uint16_t words_555[DESKTOP_WIDTH] = {0x7C00, 0x03E0, 0x001F, 0x8000};
+static PresentTable table;
+
+static void test_display_present_words(void)
+{
+    uint8_t pixels[6 * 3 * 4];
+    uint32_t *wide = (uint32_t *) pixels;
+    PresentBuffer buffer = {(const uint8_t *) words_565, DESKTOP_WIDTH, DESKTOP_HEIGHT,
+                            DESKTOP_WIDTH * 2};
+    PresentBuffer row_555 = {(const uint8_t *) words_555, DESKTOP_WIDTH, 1, DESKTOP_WIDTH * 2};
+    PresentScreen screen = screen_of(pixels, 4, 2, 16, 32, (PresentField) {8, 16},
+                                     (PresentField) {8, 8}, (PresentField) {8, 0});
+
+    present_table_make(&table, &screen, PresentWords565);
+    memset(pixels, 0xAA, sizeof(pixels));
+    present_words_rect(&screen, &table, &buffer, 0, 0, 4, 2);
+    host_expect("5:6:5 onto 32 bits, each field moved up",
+                wide[0] == 0x00F80000 && wide[1] == 0x0000FC00 && wide[2] == 0x000000F8 &&
+                    wide[3] == 0x00F8FCF8);
+    host_expect("5:6:5's lowest steps, black and greys", wide[4] == 0x00080408 && wide[5] == 0 &&
+                                                             wide[6] == 0x00808080 &&
+                                                             wide[7] == 0x00787C78);
+
+    screen = screen_of(pixels, 4, 2, 12, 24, (PresentField) {8, 16}, (PresentField) {8, 8},
+                       (PresentField) {8, 0});
+    present_table_make(&table, &screen, PresentWords565);
+    memset(pixels, 0xAA, sizeof(pixels));
+    present_words_rect(&screen, &table, &buffer, 0, 0, 4, 2);
+    host_expect("5:6:5 onto 24 bits, blue first",
+                pixels[0] == 0x00 && pixels[1] == 0x00 && pixels[2] == 0xF8 && pixels[3] == 0x00 &&
+                    pixels[4] == 0xFC && pixels[5] == 0x00 && pixels[12] == 0x08 &&
+                    pixels[13] == 0x04 && pixels[14] == 0x08);
+
+    screen = screen_of(pixels, 4, 2, 8, 16, (PresentField) {5, 11}, (PresentField) {6, 5},
+                       (PresentField) {5, 0});
+    present_table_make(&table, &screen, PresentWords565);
+    memset(pixels, 0xAA, sizeof(pixels));
+    present_words_rect(&screen, &table, &buffer, 0, 0, 4, 2);
+    host_expect("5:6:5 onto 5:6:5, the words as they are",
+                memcmp(pixels, words_565, sizeof(words_565)) == 0);
+    host_expect("the table gives a 5:6:5 screen its own words",
+                table.value[0x7BEF] == 0x7BEF && table.value[0x0821] == 0x0821);
+
+    screen = screen_of(pixels, 4, 2, 16, 32, (PresentField) {8, 16}, (PresentField) {8, 8},
+                       (PresentField) {8, 0});
+    present_table_make(&table, &screen, PresentWords555);
+    memset(pixels, 0xAA, sizeof(pixels));
+    present_words_rect(&screen, &table, &row_555, 0, 0, 4, 1);
+    host_expect("5:5:5 onto 32 bits, its top bit unused",
+                wide[0] == 0x00F80000 && wide[1] == 0x0000F800 && wide[2] == 0x000000F8 &&
+                    wide[3] == 0);
+
+    screen = screen_of(pixels, 4, 2, 8, 15, (PresentField) {5, 10}, (PresentField) {5, 5},
+                       (PresentField) {5, 0});
+    present_table_make(&table, &screen, PresentWords555);
+    memset(pixels, 0xAA, sizeof(pixels));
+    present_words_rect(&screen, &table, &row_555, 0, 0, 4, 1);
+    host_expect("5:5:5 onto 5:5:5, the words as they are",
+                memcmp(pixels, words_555, sizeof(words_555)) == 0);
+
+    screen = screen_of(pixels, 6, 3, 24, 32, (PresentField) {8, 16}, (PresentField) {8, 8},
+                       (PresentField) {8, 0});
+    present_table_make(&table, &screen, PresentWords565);
+    memset(pixels, 0xAA, sizeof(pixels));
+    present_words_rect(&screen, &table, &buffer, -3, 1, 50, 50);
+    host_expect("words cut to the buffer's size",
+                wide[0] == 0xAAAAAAAA && wide[6] == 0x00080408 && wide[6 + 3] == 0x00787C78 &&
+                    wide[6 + 4] == 0xAAAAAAAA && wide[12] == 0xAAAAAAAA);
+}
+
 void test_display_present(void)
 {
     test_display_present_formats();
     test_display_present_cuts();
+    test_display_present_words();
 }
