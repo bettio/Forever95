@@ -22798,6 +22798,44 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "PANIC:")
     endif()
 
+    # Our DDRAW.DLL (ADR-480, ADR-481), a boot module loaded as a program's
+    # DLL: its exports answer as DirectX 3's do, and a DirectDraw object's
+    # interfaces are counted apart, the object living while one is held.
+    if(FOREVER95_GUI)
+        forever95_build_pe_fixture(
+            NAME app_ddraw_object
+            SOURCE app_ddraw_object.c
+            DEF kernel32_ddraw_object.def
+            LIBRARIES ddraw_ddraw_object.def
+            PROFILE minimal
+            INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+            OUT_VARIABLE FOREVER95_APP_DDRAW_OBJECT_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME ddraw.object
+            APP "${FOREVER95_APP_DDRAW_OBJECT_FIXTURE}"
+            LIBRARIES "${FOREVER95_DDRAW_LIBRARY}"
+            LABELS "dll;win32"
+            EXPECT
+                "APP: entered"
+                "CHECK: ddraw_enumerate PASS"
+                "CHECK: ddraw_create PASS"
+                "CHECK: ddraw_interfaces PASS"
+                "CHECK: ddraw_released PASS"
+                "CHECK: ddraw_initialized PASS"
+                "CHECK: ddraw_counts PASS"
+                "CHECK: ddraw_unload PASS"
+                "CHECK: ddraw_image PASS"
+                "CHECK: ddraw_stack_balance PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "PE_ERROR:"
+                "DLL_STUB:"
+                "USER_EXCEPTION:"
+                "PANIC:"
+                "CPU_EXCEPTION:")
+    endif()
+
     # C: from the disk the boot carries (ADR-178): the FAT server mounts it
     # through the RAM disk and offers it; what is there answers its
     # attributes under any case, what is not there the error its place

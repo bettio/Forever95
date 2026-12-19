@@ -112,6 +112,22 @@ forever95_build_program(
     OUT_VARIABLE mmtask_program)
 set(FOREVER95_MMTASK_PROGRAM "${mmtask_program}" PARENT_SCOPE)
 
+# DDRAW.DLL, ours, in ring 3 (ADR-480): DirectX 3's DirectDraw, which
+# Windows 95's reference has, at a base of our own, since DirectX 3's lies in
+# the shared arena. It draws for windowed programs, so GUI trees only;
+# carried as a file on C: and as a boot module, never in the kernel's image.
+forever95_build_program(
+    NAME DDRAW.DLL
+    DIRECTORY ddraw
+    LIBRARY
+    EXPORTS ddraw.def
+    IMAGE_BASE 0x7FD40000
+    ENTRY _DllMain@12
+    SOURCES ddraw.c object.c stubs.c
+    IMPORTS kernel32.def
+    OUT_VARIABLE ddraw_library)
+set(FOREVER95_DDRAW_LIBRARY "${ddraw_library}" PARENT_SCOPE)
+
 # W16HOST.EXE, the host a 16-bit Windows program runs in (ADR-269, ADR-276,
 # ADR-278): a windowed program, so GUI trees only, built from the VM host's
 # sources and its own. The kernel's LDT rule and the V86 monitor's decoder

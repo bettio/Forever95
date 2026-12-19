@@ -1,0 +1,8 @@
+LIBRARY DDRAW.DLL
+EXPORTS
+DirectDrawCreate@12 @6
+DirectDrawCreateClipper@12 @7
+DirectDrawEnumerateA@8 @8
+DirectDrawEnumerateW@8 @9
+DllCanUnloadNow@0 @10
+DllGetClassObject@12 @11

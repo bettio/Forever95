@@ -342,6 +342,7 @@
 #define GUI_WINMM_PLAYSOUND_SUITE "gui.winmm_playsound"
 #define GUI_WINMM_TIME_SUITE "gui.winmm_time"
 #define GUI_MMTASK_SUITE "gui.mmtask"
+#define DDRAW_OBJECT_SUITE "ddraw.object"
 #define GUI_PINBALL_CALLS_SUITE "gui.pinball_calls"
 #define GUI_DISPLAY_MODES_SUITE "gui.display_modes"
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
@@ -4746,6 +4747,25 @@ static void run_mmtask_suite(const SuiteContext *context)
 
     run_wave_checks(context, mmtask_checks, sizeof(mmtask_checks) / sizeof(mmtask_checks[0]), 4);
     qemu_test_check("mmtask_delivered", system_sounds_delivered() - before == 5U);
+}
+
+/* Our DDRAW.DLL's exports and its DirectDraw object (ADR-480, ADR-481). */
+static void run_ddraw_object_suite(const SuiteContext *context)
+{
+    static const AppCheck ddraw_object_checks[] = {
+        {"ddraw_enumerate", APP_DDRAW_OBJECT_ENUMERATE},
+        {"ddraw_create", APP_DDRAW_OBJECT_CREATE},
+        {"ddraw_interfaces", APP_DDRAW_OBJECT_INTERFACES},
+        {"ddraw_released", APP_DDRAW_OBJECT_RELEASED},
+        {"ddraw_initialized", APP_DDRAW_OBJECT_INITIALIZED},
+        {"ddraw_counts", APP_DDRAW_OBJECT_COUNTS},
+        {"ddraw_unload", APP_DDRAW_OBJECT_UNLOAD},
+        {"ddraw_image", APP_DDRAW_OBJECT_IMAGE},
+        {"ddraw_stack_balance", APP_DDRAW_OBJECT_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, ddraw_object_checks,
+                                  sizeof(ddraw_object_checks) / sizeof(ddraw_object_checks[0]));
 }
 #endif
 
@@ -14024,6 +14044,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_winmm_time_suite(context);
     } else if (strcmp(name, GUI_MMTASK_SUITE) == 0) {
         run_mmtask_suite(context);
+    } else if (strcmp(name, DDRAW_OBJECT_SUITE) == 0) {
+        run_ddraw_object_suite(context);
     } else if (strcmp(name, GUI_PINBALL_CALLS_SUITE) == 0) {
         run_pinball_calls_suite(context);
     } else if (strcmp(name, GUI_DISPLAY_MODES_SUITE) == 0) {
