@@ -331,9 +331,11 @@ extern "C" {
     X(ChangeDisplaySettingsA)                                                                      \
     X(EnumDisplaySettingsA)                                                                        \
     X(LoadStringW)                                                                                 \
-    X(wsprintfW)
+    X(wsprintfW)                                                                                   \
+    X(LoadCursorFromFileA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
+DWORD WINAPI u32_LoadCursorFromFileA(const char *lpFileName);
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
                                  DWORD dwStyle, LONG X, LONG Y, LONG nWidth, LONG nHeight,
                                  DWORD hWndParent, DWORD hMenu, DWORD hInstance, DWORD lpParam);

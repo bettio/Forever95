@@ -18,11 +18,13 @@
 #include "gui_paint.h"
 #include "icon.h"
 #include "libk.h"
+#include "load_set.h"
 #include "phys.h"
 #include "physmap.h"
 #include "process.h"
 #include "thread.h"
 #include "user32_internal.h"
+#include "user_access.h"
 
 /*
  * Icons and cursors (ADR-149). Each object's picture, an AND mask and an XOR
@@ -218,6 +220,52 @@ typedef struct IconRequest
 } IconRequest;
 
 /*
+ * A picture from its DIB, the caller's: decoded at its own shape, a cursor's
+ * hot spot set, then resized when the size or depth asked for is not its
+ * own; or NULL.
+ */
+static GuiIcon *icon_from_dib(uint32_t pid, gfx_icon_read_t read, void *dib, uint32_t size,
+                              const uint8_t hot[CURSOR_HOT_BYTES], const IconRequest *request)
+{
+    uint32_t width;
+    uint32_t height;
+    uint32_t bits;
+
+    if (gfx_icon_dib_shape(read, dib, size, &width, &height, &bits) != GfxIconOk) {
+        return NULL;
+    }
+
+    uint32_t want_width = request->width != 0 ? request->width : width;
+    uint32_t want_height = request->height != 0 ? request->height : height;
+    bool mono = bits == 1U;
+    GfxIconImage *natural;
+    GuiIcon *icon = icon_make(pid, width, height, mono, &natural);
+
+    if (icon == NULL) {
+        return NULL;
+    }
+    icon->cursor = request->cursor;
+    if (gfx_icon_dib_decode(read, dib, size, natural) != GfxIconOk) {
+        icon_destroy(icon->handle);
+        return NULL;
+    }
+    if (request->cursor) {
+        natural->hot_x = hot[0] | (hot[1] << 8);
+        natural->hot_y = hot[2] | (hot[3] << 8);
+    }
+    if (want_width == width && want_height == height && (!request->mono || mono)) {
+        return icon;
+    }
+
+    GuiIcon *resized =
+        icon_resized(pid, natural, want_width, want_height, mono || request->mono, request->cursor);
+
+    icon_destroy(icon->handle);
+
+    return resized;
+}
+
+/*
  * The picture a group resource holds for a request, as LoadImageA makes it
  * (gfx_icon_choose's choice, decoded, resized when the size asked for is
  * not the picture's), or NULL.
@@ -283,42 +331,7 @@ static GuiIcon *icon_from_source(uint32_t pid, const PeResourceSource *source, u
         dib.size -= CURSOR_HOT_BYTES;
     }
 
-    uint32_t width;
-    uint32_t height;
-    uint32_t bits;
-
-    if (gfx_icon_dib_shape(source_read, &dib, dib.size, &width, &height, &bits) != GfxIconOk) {
-        return NULL;
-    }
-
-    uint32_t want_width = request->width != 0 ? request->width : width;
-    uint32_t want_height = request->height != 0 ? request->height : height;
-    bool mono = bits == 1U;
-    GfxIconImage *natural;
-    GuiIcon *icon = icon_make(pid, width, height, mono, &natural);
-
-    if (icon == NULL) {
-        return NULL;
-    }
-    icon->cursor = request->cursor;
-    if (gfx_icon_dib_decode(source_read, &dib, dib.size, natural) != GfxIconOk) {
-        icon_destroy(icon->handle);
-        return NULL;
-    }
-    if (request->cursor) {
-        natural->hot_x = hot[0] | (hot[1] << 8);
-        natural->hot_y = hot[2] | (hot[3] << 8);
-    }
-    if (want_width == width && want_height == height && (!request->mono || mono)) {
-        return icon;
-    }
-
-    GuiIcon *resized =
-        icon_resized(pid, natural, want_width, want_height, mono || request->mono, request->cursor);
-
-    icon_destroy(icon->handle);
-
-    return resized;
+    return icon_from_dib(pid, source_read, &dib, dib.size, hot, request);
 }
 
 /* The picture a group of a loaded module holds for a request, or NULL. */
@@ -671,9 +684,150 @@ uint32_t user32_static_bitmap(const GuiCall *call, uint32_t instance, const char
     return instance != 0 ? load_bitmap_named(call, instance, &name, 0) : 0;
 }
 
+/* A file's bytes, read as a picture's DIB is. */
+typedef struct
+{
+    const uint8_t *bytes;
+    uint32_t size;
+} FileBytes;
+
+static bool file_bytes_read(void *context, uint32_t offset, void *out, uint32_t size)
+{
+    const FileBytes *file = context;
+
+    if (offset > file->size || size > file->size - offset) {
+        return false;
+    }
+    memcpy(out, file->bytes + offset, size);
+
+    return true;
+}
+
+/* An .ico or a .cur file: a 6-byte header, then 16 bytes a picture. */
+#define FILE_HEADER_BYTES 6U
+#define FILE_ENTRY_BYTES 16U
+#define FILE_TYPE_ICON 1U
+#define FILE_TYPE_CURSOR 2U
+
+/* Where a DIB's BITMAPINFOHEADER keeps its depth, and the bytes it needs for it. */
+#define DIB_BITS_OFFSET 14U
+#define DIB_BITS_END 16U
+
+static uint32_t file_word(const uint8_t *at)
+{
+    return (uint32_t) (at[0] | (at[1] << 8));
+}
+
+static uint32_t file_dword(const uint8_t *at)
+{
+    return file_word(at) | (file_word(at + 2) << 16);
+}
+
 /*
- * LR_LOADFROMFILE finds nothing: there is no file system (Windows 95 loaded
- * the probe's own .ICO, Q37ICON shared file=set).
+ * An .ico or a .cur file's picture for a request, as LoadImageA reads one
+ * with LR_LOADFROMFILE: the directory's entries, each picture's depth from
+ * its DIB, since a cursor's entry keeps its hot spot where an icon's keeps
+ * planes and depth; gfx_icon_choose's choice, decoded. Either kind of file
+ * serves either request, an icon read as a cursor with its hot spot at 0, 0
+ * (PROVISIONAL).
+ */
+static GuiIcon *icon_from_file_bytes(uint32_t pid, const uint8_t *bytes, uint32_t size,
+                                     const IconRequest *request)
+{
+    GfxIconEntry entries[GROUP_ENTRIES_MAX];
+
+    if (size < FILE_HEADER_BYTES || file_word(bytes) != 0) {
+        return NULL;
+    }
+
+    uint32_t type = file_word(bytes + 2);
+    uint32_t count = file_word(bytes + 4);
+
+    if ((type != FILE_TYPE_ICON && type != FILE_TYPE_CURSOR) || count == 0 ||
+        count > GROUP_ENTRIES_MAX || size < FILE_HEADER_BYTES + FILE_ENTRY_BYTES * count) {
+        return NULL;
+    }
+    for (uint32_t index = 0; index < count; index++) {
+        const uint8_t *entry = bytes + FILE_HEADER_BYTES + FILE_ENTRY_BYTES * index;
+        uint32_t length = file_dword(entry + 8);
+        uint32_t offset = file_dword(entry + 12);
+
+        if (offset > size || length > size - offset || length < DIB_BITS_END) {
+            return NULL;
+        }
+        entries[index].width = entry[0] != 0 ? entry[0] : 256U;
+        entries[index].height = entry[1] != 0 ? entry[1] : 256U;
+        entries[index].bits = file_word(bytes + offset + DIB_BITS_OFFSET);
+        entries[index].colors = type == FILE_TYPE_CURSOR ? 0U : entry[2];
+    }
+
+    uint32_t chosen = gfx_icon_choose(entries, count, request->width, request->height,
+                                      request->mono ? 1U : SCREEN_BITS_PER_PIXEL);
+
+    if (chosen >= count) {
+        return NULL;
+    }
+
+    const uint8_t *entry = bytes + FILE_HEADER_BYTES + FILE_ENTRY_BYTES * chosen;
+    FileBytes dib = {bytes + file_dword(entry + 12), file_dword(entry + 8)};
+    uint8_t hot[CURSOR_HOT_BYTES] = {0, 0, 0, 0};
+
+    if (type == FILE_TYPE_CURSOR) {
+        memcpy(hot, entry + 4, sizeof(hot));
+    }
+
+    return icon_from_dib(pid, file_bytes_read, &dib, dib.size, hot, request);
+}
+
+/* What a file's path may hold, its terminator included. */
+#define ICON_PATH_BYTES 260U
+
+/*
+ * LR_LOADFROMFILE: the file read whole before the gateway, where nothing may
+ * wait (ADR-200), found as a program's file is (PROVISIONAL: Windows 95's
+ * search for it is unmeasured), and its picture never shared. A file not
+ * there answers 0 with ERROR_FILE_NOT_FOUND (PROVISIONAL).
+ */
+static DWORD load_icon_file(const char *name, bool cursor, LONG cx, LONG cy, DWORD flags)
+{
+    IconRequest request = {cursor, (uint32_t) cx, (uint32_t) cy, (flags & LR_MONOCHROME) != 0};
+    char path[ICON_PATH_BYTES];
+    LoadSet *set = NULL;
+    uint32_t size = 0;
+    GuiCall call;
+    DWORD image = 0;
+
+    if (name == NULL || process_user_string(path, sizeof(path), name) != UserAccessOk) {
+        return 0;
+    }
+
+    const uint8_t *bytes = k32_program_file(path, &set, &size);
+
+    if (bytes == NULL) {
+        thread_set_last_error(ERROR_FILE_NOT_FOUND);
+        return 0;
+    }
+
+    gui_gateway_enter(&call, GuiOpLoadResource);
+
+    default_size(&request, flags);
+
+    GuiIcon *icon = icon_from_file_bytes(call.context.pid, bytes, size, &request);
+
+    if (icon != NULL) {
+        image = icon->handle;
+    }
+
+    gui_gateway_leave(&call);
+    load_set_end(set);
+
+    return image;
+}
+
+/*
+ * LR_LOADFROMFILE reads an icon or a cursor from its file (Windows 95 loaded
+ * the probe's own .ICO, Q37ICON shared file=set); a bitmap from a file is
+ * not built and answers 0.
  */
 DWORD WINAPI u32_LoadImageA(DWORD hInst, const char *name, DWORD type, LONG cx, LONG cy,
                             DWORD fuLoad)
@@ -682,9 +836,16 @@ DWORD WINAPI u32_LoadImageA(DWORD hInst, const char *name, DWORD type, LONG cx, 
     DWORD image = 0;
     bool created;
 
+    if ((fuLoad & LR_LOADFROMFILE) != 0) {
+        if ((type == IMAGE_ICON || type == IMAGE_CURSOR) && cx >= 0 && cy >= 0) {
+            return load_icon_file(name, type == IMAGE_CURSOR, cx, cy, fuLoad);
+        }
+        return 0;
+    }
+
     gui_gateway_enter(&call, GuiOpLoadResource);
 
-    if ((fuLoad & LR_LOADFROMFILE) == 0 && cx >= 0 && cy >= 0) {
+    if (cx >= 0 && cy >= 0) {
         if (type == IMAGE_BITMAP) {
             image = load_bitmap(&call, hInst, name, fuLoad);
         } else if (type == IMAGE_ICON || type == IMAGE_CURSOR) {
@@ -742,6 +903,12 @@ DWORD WINAPI u32_LoadCursorA(DWORD hInstance, const char *lpCursorName)
     gui_gateway_leave(&call);
 
     return handle;
+}
+
+/* LoadImageA from a file, at the cursor's default size (PROVISIONAL). */
+DWORD WINAPI u32_LoadCursorFromFileA(const char *lpFileName)
+{
+    return u32_LoadImageA(0, lpFileName, IMAGE_CURSOR, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE);
 }
 
 uint32_t user32_arrow_cursor(void)

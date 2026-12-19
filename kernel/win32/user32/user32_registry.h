@@ -344,7 +344,8 @@ extern "C" {
     X(ChangeDisplaySettingsA, 8, 23)                                                               \
     X(EnumDisplaySettingsA, 12, 183)                                                               \
     X(LoadStringW, 16, 374)                                                                        \
-    X(wsprintfW, 0, 578)
+    X(wsprintfW, 0, 578)                                                                           \
+    X(LoadCursorFromFileA, 4, 360)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

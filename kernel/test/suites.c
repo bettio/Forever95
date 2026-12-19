@@ -250,6 +250,7 @@
 #define USER_COPYDATA_SUITE "user.copydata"
 #define USER_W95STUBS_SUITE "user.w95stubs"
 #define GUI_PALETTE_USE_SUITE "gui.palette_use"
+#define GUI_ICON_FILES_SUITE "gui.icon_files"
 #define GUI_CARRY_STRINGS_SUITE "gui.carry_strings"
 #define USER_WINDOW_TEXT_SUITE "user.window_text"
 #define USER_DIALOG_LONG_TEXT_SUITE "user.dialog_long_text"
@@ -6995,6 +6996,21 @@ static void run_palette_use_checks(const SuiteContext *context)
 
     run_self_checking_application(context, paluse_checks,
                                   sizeof(paluse_checks) / sizeof(paluse_checks[0]));
+}
+
+static void run_icon_files_checks(const SuiteContext *context)
+{
+    static const AppCheck iconfile_checks[] = {
+        {"iconfile_written", APP_ICONFILE_WRITTEN},
+        {"iconfile_cursor", APP_ICONFILE_CURSOR},
+        {"iconfile_icon", APP_ICONFILE_ICON},
+        {"iconfile_refused", APP_ICONFILE_REFUSED},
+        {"iconfile_destroyed", APP_ICONFILE_DESTROYED},
+        {"iconfile_stack_balance", APP_ICONFILE_STACK_BALANCE},
+    };
+
+    run_volume_checks(context, iconfile_checks,
+                      sizeof(iconfile_checks) / sizeof(iconfile_checks[0]), 2, false);
 }
 
 static void run_carry_strings_checks(const SuiteContext *context)
@@ -14189,6 +14205,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_user_w95stubs_checks(context);
     } else if (strcmp(name, GUI_PALETTE_USE_SUITE) == 0) {
         run_palette_use_checks(context);
+    } else if (strcmp(name, GUI_ICON_FILES_SUITE) == 0) {
+        run_icon_files_checks(context);
     } else if (strcmp(name, GUI_CARRY_STRINGS_SUITE) == 0) {
         run_carry_strings_checks(context);
     } else if (strcmp(name, USER_WINDOW_TEXT_SUITE) == 0) {

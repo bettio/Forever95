@@ -1,0 +1,7 @@
+LIBRARY USER32.dll
+EXPORTS
+LoadCursorFromFileA@4
+LoadImageA@24
+GetIconInfo@8
+DestroyCursor@4
+DestroyIcon@4

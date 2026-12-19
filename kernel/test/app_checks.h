@@ -2217,6 +2217,14 @@
 #define APP_PALUSE_ERROR_KEPT 0x0002
 #define APP_PALUSE_STACK_BALANCE 0x0004
 
+/* gui.icon_files, one bit per check the icon-file program makes (win32-gaps). */
+#define APP_ICONFILE_WRITTEN 0x0001
+#define APP_ICONFILE_CURSOR 0x0002
+#define APP_ICONFILE_ICON 0x0004
+#define APP_ICONFILE_REFUSED 0x0008
+#define APP_ICONFILE_DESTROYED 0x0010
+#define APP_ICONFILE_STACK_BALANCE 0x0020
+
 /* gui.carry_strings: texts sent to another process's lists, edit and windows (ADR-287). */
 #define APP_CARRY_LIST 0x0001
 #define APP_CARRY_DATA 0x0002

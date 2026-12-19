@@ -17023,6 +17023,39 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # win32-gaps: LoadCursorFromFileA and LoadImageA's LR_LOADFROMFILE over a
+    # cursor file and an icon file of two sizes the program writes to C:.
+    forever95_build_pe_fixture(
+        NAME app_gui_icon_files
+        SOURCE app_gui_icon_files.c
+        DEF kernel32_gui_icon_files.def
+        LIBRARIES user32_gui_icon_files.def gdi32_gui_icon_files.def
+        PROFILE minimal
+        OUT_VARIABLE gui_icon_files_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.icon_files
+        APP "${gui_icon_files_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${wallpaper_disk}"
+        LABELS "gui;win32;component"
+        TIMEOUT 30
+        EXPECT
+            "TEST_BEGIN: gui.icon_files"
+            "COMPONENT: fat ready"
+            "CHECK: iconfile_written PASS"
+            "CHECK: iconfile_cursor PASS"
+            "CHECK: iconfile_icon PASS"
+            "CHECK: iconfile_refused PASS"
+            "CHECK: iconfile_destroyed PASS"
+            "CHECK: iconfile_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # ADR-202, Q100DLGX: another process's dialog told through the dialog item
     # calls and SetWindowTextA, the texts only kept, the rest sent, and each
     # read back from here and from there.
