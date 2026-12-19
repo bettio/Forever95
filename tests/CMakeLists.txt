@@ -23498,6 +23498,48 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "PANIC:"
                 "CPU_EXCEPTION:")
 
+        # A chain lost and restored (ADR-489), as Windows 95 with DirectX 6
+        # loses one: another thread's window in front, the window minimized,
+        # the desktop's mode back, the chain lost, its Restore refused until
+        # the mode is set again, then new buffers; a system-memory surface
+        # never lost.
+        forever95_build_pe_fixture(
+            NAME app_ddraw_lost
+            SOURCE app_ddraw_lost.c
+            DEF kernel32_ddraw_lost.def
+            LIBRARIES ddraw_ddraw_lost.def user32_ddraw_lost.def gdi32_ddraw_lost.def
+            PROFILE minimal
+            INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+            OUT_VARIABLE FOREVER95_APP_DDRAW_LOST_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME ddraw.lost
+            APP "${FOREVER95_APP_DDRAW_LOST_FIXTURE}"
+            SYSTEM display
+            LIBRARIES "${FOREVER95_DDRAW_LIBRARY}"
+            COMMAND_LINE "display ddraw.lost"
+            VGA std
+            LABELS "dll;win32;component"
+            TIMEOUT 30
+            EXPECT
+                "CHECK: display_started PASS"
+                "GUI: desktop served by display 640x480"
+                "APP: entered"
+                "CHECK: ddraw_lost_setup PASS"
+                "CHECK: ddraw_lost_away PASS"
+                "CHECK: ddraw_lost_again PASS"
+                "CHECK: ddraw_lost_restored PASS"
+                "CHECK: ddraw_lost_system_kept PASS"
+                "CHECK: ddraw_lost_ended PASS"
+                "CHECK: ddraw_lost_stack_balance PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "PE_ERROR:"
+                "DLL_STUB:"
+                "USER_EXCEPTION:"
+                "PANIC:"
+                "CPU_EXCEPTION:")
+
         # The same program held at its first flip: the screen shows a buffer
         # drawn on after a flip either way, so the flip's own showing is held
         # by a frame of its own (the bars and the grey box alone).

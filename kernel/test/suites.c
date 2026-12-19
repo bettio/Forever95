@@ -356,6 +356,7 @@
 #define DDRAW_MODE_SUITE "ddraw.mode"
 #define DDRAW_FLIP_SUITE "ddraw.flip"
 #define DDRAW_FLIP_SHOWN_SUITE "ddraw.flip_shown"
+#define DDRAW_LOST_SUITE "ddraw.lost"
 #define GUI_PINBALL_CALLS_SUITE "gui.pinball_calls"
 #define GUI_DISPLAY_MODES_SUITE "gui.display_modes"
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
@@ -4925,6 +4926,22 @@ static void run_ddraw_mode_suite(const SuiteContext *context)
 
     run_self_checking_application(context, ddraw_mode_checks,
                                   sizeof(ddraw_mode_checks) / sizeof(ddraw_mode_checks[0]));
+}
+
+static void run_ddraw_lost_suite(const SuiteContext *context)
+{
+    static const AppCheck ddraw_lost_checks[] = {
+        {"ddraw_lost_setup", APP_DDRAW_LOST_SETUP},
+        {"ddraw_lost_away", APP_DDRAW_LOST_AWAY},
+        {"ddraw_lost_again", APP_DDRAW_LOST_AGAIN},
+        {"ddraw_lost_restored", APP_DDRAW_LOST_RESTORED},
+        {"ddraw_lost_system_kept", APP_DDRAW_LOST_SYSTEM_KEPT},
+        {"ddraw_lost_ended", APP_DDRAW_LOST_ENDED},
+        {"ddraw_lost_stack_balance", APP_DDRAW_LOST_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, ddraw_lost_checks,
+                                  sizeof(ddraw_lost_checks) / sizeof(ddraw_lost_checks[0]));
 }
 #endif
 
@@ -14324,6 +14341,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ddraw_flip_suite(context);
     } else if (strcmp(name, DDRAW_FLIP_SHOWN_SUITE) == 0) {
         run_ddraw_flip_shown_suite(context);
+    } else if (strcmp(name, DDRAW_LOST_SUITE) == 0) {
+        run_ddraw_lost_suite(context);
     } else if (strcmp(name, GUI_PINBALL_CALLS_SUITE) == 0) {
         run_pinball_calls_suite(context);
     } else if (strcmp(name, GUI_DISPLAY_MODES_SUITE) == 0) {

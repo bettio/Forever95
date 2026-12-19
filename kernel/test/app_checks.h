@@ -2960,6 +2960,15 @@
 #define APP_DDRAW_FLIP_ENDED 0x0100
 #define APP_DDRAW_FLIP_STACK_BALANCE 0x0200
 
+/* ddraw.lost, one bit per check its program makes of a chain lost and restored (ADR-489). */
+#define APP_DDRAW_LOST_SETUP 0x0001
+#define APP_DDRAW_LOST_AWAY 0x0002
+#define APP_DDRAW_LOST_AGAIN 0x0004
+#define APP_DDRAW_LOST_RESTORED 0x0008
+#define APP_DDRAW_LOST_SYSTEM_KEPT 0x0010
+#define APP_DDRAW_LOST_ENDED 0x0020
+#define APP_DDRAW_LOST_STACK_BALANCE 0x0040
+
 /* fs.mount, one bit per check the mount program makes (ADR-178). */
 #define APP_FS_MOUNT_PRESENT 0x0001
 #define APP_FS_MOUNT_MISSING 0x0002

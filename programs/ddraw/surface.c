@@ -697,10 +697,20 @@ static HRESULT WINAPI surface_initialize(IDirectDrawSurface *self, IDirectDraw *
     return surface_checked(self) != NULL ? DDERR_ALREADYINITIALIZED : DDERR_INVALIDOBJECT;
 }
 
-/* Nothing is lost until the display's mode can change under a surface (ADR-483). */
+/*
+ * A chain's buffer is lost when the screen's generation moves or its level is
+ * given back (surface_lost), as DirectX 6 answers (Q106LOST, Q106FULL). The
+ * DLL's own memory never is, where Windows 95 loses any surface in video
+ * memory: PROVISIONAL until a probe holds one across a loss.
+ */
 static HRESULT WINAPI surface_is_lost(IDirectDrawSurface *self)
 {
-    return surface_checked(self) != NULL ? DD_OK : DDERR_INVALIDOBJECT;
+    SurfaceInterface *held = surface_checked(self);
+
+    if (held == NULL) {
+        return DDERR_INVALIDOBJECT;
+    }
+    return surface_lost(held->surface) ? DDERR_SURFACELOST : DD_OK;
 }
 
 /*
@@ -759,9 +769,66 @@ static HRESULT WINAPI surface_lock(IDirectDrawSurface *self, RECT *lpDestRect,
     return DD_OK;
 }
 
+/*
+ * A lost chain's front given new buffers by M4, the back buffers with it,
+ * when the screen is the program's again in the chain's mode; their pixels
+ * are zero, for the program to draw again.
+ */
+static HRESULT chain_restore(SurfaceObject *front, const DdrawMode *screen)
+{
+    const volatile DWORD *state = front->owner->screen_state;
+    DirectDrawBuffers buffers;
+    DdrawLayout layout = front->layout;
+    SurfaceObject *at = front;
+    DWORD index = 0;
+    HRESULT answer;
+
+    if (state == NULL || (*state & 1U) == 0 || screen->width != layout.width ||
+        screen->height != layout.height || ddraw_format_of_screen(screen->bits) != front->format) {
+        return DDERR_WRONGMODE;
+    }
+    answer = chain_buffers(front->owner, front->backs + 1, &layout, &buffers);
+    if (answer != DD_OK) {
+        return answer;
+    }
+    do {
+        take_buffer(at, &buffers, index++);
+        at = at->attached;
+    } while (at != front);
+    front->shown_at = 0;
+    return DD_OK;
+}
+
+/*
+ * A lost chain is restored through its front, as DirectX 6 restores it
+ * (Q106LOST, Q106FULL): a back buffer answers DDERR_IMPLICITLYCREATED, and
+ * the front DDERR_WRONGMODE until the program has set the chain's mode
+ * again, which takes the screen back; the level given back answers
+ * DDERR_WRONGMODE too, PROVISIONAL. A surface not lost answers DD_OK. The
+ * screen's mode is read before the lock is taken: it asks USER32 and GDI32.
+ */
 static HRESULT WINAPI surface_restore(IDirectDrawSurface *self)
 {
-    return surface_checked(self) != NULL ? DD_OK : DDERR_INVALIDOBJECT;
+    SurfaceInterface *held = surface_checked(self);
+    SurfaceObject *surface;
+    DdrawMode screen;
+    HRESULT answer;
+
+    if (held == NULL) {
+        return DDERR_INVALIDOBJECT;
+    }
+    surface = held->surface;
+    if (!surface_lost(surface)) {
+        return DD_OK;
+    }
+    if (surface->front != surface) {
+        return DDERR_IMPLICITLYCREATED;
+    }
+    directdraw_display_mode(&screen);
+    EnterCriticalSection(&directdraw_lock);
+    answer = chain_restore(surface, &screen);
+    LeaveCriticalSection(&directdraw_lock);
+    return answer;
 }
 
 /*

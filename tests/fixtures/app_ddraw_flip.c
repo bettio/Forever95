@@ -370,26 +370,30 @@ static int flips_paced(IDirectDrawSurface *front)
 }
 
 /*
- * A new mode loses the chain: its buffers are gone, and nothing reaches
- * them; giving the level back with the chain kept, the kernel takes even
- * the screen's word away, and the chain stays lost.
+ * A new mode loses the chain: its buffers are gone, nothing reaches them,
+ * and its front's Restore is refused in a mode not its own (Q106FULL);
+ * giving the level back with the chain kept, the kernel takes even the
+ * screen's word away, and the chain stays lost, its Restore refused.
  */
 static int lost(IDirectDraw *dd, HWND window, IDirectDrawSurface *front, IDirectDrawSurface *back)
 {
     DDSURFACEDESC desc;
-    HRESULT answers[7];
+    HRESULT answers[9];
 
     BALANCED(answers[0] = dd->lpVtbl->SetDisplayMode(dd, 640, 480, 16));
     answers[1] = lock(back, NULL, &desc);
     answers[2] = fill(front, 0, 0, 16, 16, 0);
     answers[3] = flip(front, NULL, DDFLIP_WAIT);
-    BALANCED(answers[4] = dd->lpVtbl->SetCooperativeLevel(dd, window, DDSCL_NORMAL));
-    answers[5] = lock(back, NULL, &desc);
-    answers[6] = flip(front, NULL, DDFLIP_WAIT);
+    BALANCED(answers[4] = front->lpVtbl->Restore(front));
+    BALANCED(answers[5] = dd->lpVtbl->SetCooperativeLevel(dd, window, DDSCL_NORMAL));
+    answers[6] = lock(back, NULL, &desc);
+    answers[7] = flip(front, NULL, DDFLIP_WAIT);
+    BALANCED(answers[8] = front->lpVtbl->Restore(front));
     return answers[0] == DD_OK && answers[1] == DDERR_SURFACELOST &&
            answers[2] == DDERR_SURFACELOST && answers[3] == DDERR_SURFACELOST &&
-           answers[4] == DD_OK && answers[5] == DDERR_SURFACELOST &&
-           answers[6] == DDERR_SURFACELOST;
+           answers[4] == DDERR_WRONGMODE && answers[5] == DD_OK &&
+           answers[6] == DDERR_SURFACELOST && answers[7] == DDERR_SURFACELOST &&
+           answers[8] == DDERR_WRONGMODE;
 }
 
 void mainCRTStartup(void)
