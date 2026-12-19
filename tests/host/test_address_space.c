@@ -323,6 +323,49 @@ static void test_share_keeps_its_frames(void)
     physmap_set_offset(0);
 }
 
+/*
+ * A share placed where it fits (an exclusive program's screen buffers, M4):
+ * past what the space holds already, its frames in order, refused when the
+ * arena has no room, and given back whole.
+ */
+static void test_share_anywhere(void)
+{
+    AddressSpace space;
+    uint32_t found = 0;
+    uint32_t flags = 0;
+    uint32_t first = 0;
+    uint32_t base = 0;
+    uint32_t unused = 0;
+    PhysRange owned;
+
+    with_kernel();
+    uint32_t baseline = free_frames();
+
+    phys_allocate_aligned_range(&allocator, 2 * PAGE, PAGE, &owned);
+    address_space_create(&space, &allocator, &kernel);
+    address_space_reserve(&space, 0, PAGE, RegionReservation, PROTECT_RW, &first);
+
+    host_expect_u32(
+        "a share where it fits",
+        address_space_share_anywhere(&space, 2 * PAGE, owned.base, PROTECT_RW, USER_RW, &base),
+        RegionsOk);
+    host_expect("not where the space already holds a region", base != 0 && base != first);
+    host_expect("its second page is the second frame",
+                vm_lookup(&space.vm, base + PAGE, &found, &flags) && found == owned.base + PAGE &&
+                    (flags & USER_RW) == USER_RW);
+    host_expect_u32(
+        "nothing fits",
+        address_space_share_anywhere(&space, 0x80000000U, owned.base, PROTECT_RW, USER_RW, &unused),
+        RegionsNoMemory);
+    host_expect_u32("released", address_space_release(&space, base), RegionsOk);
+    host_expect("unmapped", !vm_lookup(&space.vm, base, NULL, NULL));
+    address_space_destroy(&space);
+    phys_release_range(&allocator, owned);
+    host_expect_u32("nothing left behind", free_frames(), baseline);
+
+    physmap_set_offset(0);
+}
+
 void test_address_space(void)
 {
     test_commit_backs_each_page();
@@ -332,4 +375,5 @@ void test_address_space(void)
     test_refused_commit();
     test_destroy_frees_everything();
     test_share_keeps_its_frames();
+    test_share_anywhere();
 }

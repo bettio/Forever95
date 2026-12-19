@@ -115,6 +115,20 @@ regions_error_t address_space_release(AddressSpace *space, uint32_t base);
 regions_error_t address_space_share(AddressSpace *space, uint32_t address, uint32_t size,
                                     uint32_t frames, uint32_t protection, uint32_t page_flags);
 
+/**
+ * @brief Share frames where they fit: address_space_share at a base the map chooses
+ *
+ * For frames a program and another owner both reach, such as an exclusive
+ * program's screen buffers (M4), whose place in the program's space is not
+ * the kernel's to fix.
+ *
+ * @param[out] base_out Receives where the frames are mapped
+ * @return RegionsOk, or why nothing was mapped (RegionsNoMemory when nothing fits)
+ */
+regions_error_t address_space_share_anywhere(AddressSpace *space, uint32_t size, uint32_t frames,
+                                             uint32_t protection, uint32_t page_flags,
+                                             uint32_t *base_out);
+
 #ifdef __cplusplus
 }
 #endif

@@ -244,3 +244,24 @@ regions_error_t address_space_share(AddressSpace *space, uint32_t address, uint3
 
     return error;
 }
+
+regions_error_t address_space_share_anywhere(AddressSpace *space, uint32_t size, uint32_t frames,
+                                             uint32_t protection, uint32_t page_flags,
+                                             uint32_t *base_out)
+{
+    uint32_t base;
+    regions_error_t error =
+        regions_reserve(&space->regions, 0, size, RegionShared, protection, &base);
+
+    if (error != RegionsOk) {
+        return error;
+    }
+    /* The place found, then given back and shared: nothing else holds this space between. */
+    (void) regions_release(&space->regions, base, unshare_pages, space);
+    error = address_space_share(space, base, size, frames, protection, page_flags);
+    if (error == RegionsOk) {
+        *base_out = base;
+    }
+
+    return error;
+}
