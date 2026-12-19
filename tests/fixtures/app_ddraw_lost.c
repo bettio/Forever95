@@ -209,6 +209,22 @@ static int lost_away(HWND window, IDirectDrawSurface *front, IDirectDrawSurface 
 }
 
 /* The window active again but its mode not set: still lost, the front not restored. */
+/*
+ * Away, a copy from a lost buffer is refused as a fill into one is, and the
+ * mode cannot be set until the window is in front again, the desktop's mode
+ * kept: both ours, PROVISIONAL, as Q106LOST tried neither.
+ */
+static int away_refused(IDirectDraw *dd, IDirectDrawSurface *plain, IDirectDrawSurface *back)
+{
+    RECT part = {0, 0, 16, 16};
+    HRESULT copied;
+    HRESULT mode;
+
+    BALANCED(copied = plain->lpVtbl->Blt(plain, &part, back, &part, DDBLT_WAIT, NULL));
+    BALANCED(mode = dd->lpVtbl->SetDisplayMode(dd, WIDTH, HEIGHT, 16));
+    return copied == DDERR_SURFACELOST && mode == DDERR_SURFACELOST && screen_is(640, 480, 32);
+}
+
 static int lost_again(HWND window, IDirectDrawSurface *front, HANDLE thread, DWORD other_id)
 {
     PostThreadMessageA(other_id, WM_QUIT, 0, 0);
@@ -281,6 +297,9 @@ void mainCRTStartup(void)
         }
         if (lost_away(window, front, back, &thread, &other_id)) {
             checks |= APP_DDRAW_LOST_AWAY;
+        }
+        if (plain != NULL && away_refused(dd, plain, back)) {
+            checks |= APP_DDRAW_LOST_AWAY_REFUSED;
         }
         plain_kept = plain != NULL && answers_are(answers_of(plain), DD_OK, DD_OK);
         if (thread != NULL && lost_again(window, front, thread, other_id)) {

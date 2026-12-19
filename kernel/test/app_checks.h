@@ -2947,6 +2947,7 @@
 #define APP_DDRAW_MODE_RELEASED 0x0100
 #define APP_DDRAW_MODE_STACK_BALANCE 0x0200
 #define APP_DDRAW_MODE_NOT_HELD 0x0400
+#define APP_DDRAW_MODE_HELD_ELSEWHERE 0x0800
 
 /* ddraw.flip, one bit per check its program makes of a chain on the screen (ADR-488). */
 #define APP_DDRAW_FLIP_MADE 0x0001
@@ -2968,6 +2969,7 @@
 #define APP_DDRAW_LOST_SYSTEM_KEPT 0x0010
 #define APP_DDRAW_LOST_ENDED 0x0020
 #define APP_DDRAW_LOST_STACK_BALANCE 0x0040
+#define APP_DDRAW_LOST_AWAY_REFUSED 0x0080
 
 /* ddraw.gdi, one bit per check its program makes of the GDI surface (ADR-490). */
 #define APP_DDRAW_GDI_NOT_FOUND 0x0001

@@ -4921,6 +4921,7 @@ static void run_ddraw_mode_suite(const SuiteContext *context)
         {"ddraw_mode_refused", APP_DDRAW_MODE_REFUSED},
         {"ddraw_mode_given_back", APP_DDRAW_MODE_GIVEN_BACK},
         {"ddraw_mode_not_held", APP_DDRAW_MODE_NOT_HELD},
+        {"ddraw_mode_held_elsewhere", APP_DDRAW_MODE_HELD_ELSEWHERE},
         {"ddraw_mode_restored", APP_DDRAW_MODE_RESTORED},
         {"ddraw_mode_released", APP_DDRAW_MODE_RELEASED},
         {"ddraw_mode_stack_balance", APP_DDRAW_MODE_STACK_BALANCE},
@@ -4935,6 +4936,7 @@ static void run_ddraw_lost_suite(const SuiteContext *context)
     static const AppCheck ddraw_lost_checks[] = {
         {"ddraw_lost_setup", APP_DDRAW_LOST_SETUP},
         {"ddraw_lost_away", APP_DDRAW_LOST_AWAY},
+        {"ddraw_lost_away_refused", APP_DDRAW_LOST_AWAY_REFUSED},
         {"ddraw_lost_again", APP_DDRAW_LOST_AGAIN},
         {"ddraw_lost_restored", APP_DDRAW_LOST_RESTORED},
         {"ddraw_lost_system_kept", APP_DDRAW_LOST_SYSTEM_KEPT},

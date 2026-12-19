@@ -11,7 +11,9 @@
  * with its window, topmost; SetDisplayMode sets 800x600 at 16 bits, 5:5:5,
  * and sizes the window to it; the normal level keeps the mode and takes the
  * window out of the topmost band; RestoreDisplayMode, or the object's end,
- * puts the desktop's mode back.
+ * puts the desktop's mode back. Another process holding the level (a copy of
+ * this program started with /hold) refuses it to ours with
+ * DDERR_EXCLUSIVEMODEALREADYSET, as DirectX answers, until it lets go.
  */
 
 #include "app_checks.h"
@@ -28,6 +30,9 @@ __declspec(dllimport) BOOL WINAPI PostThreadMessageA(DWORD idThread, UINT Msg, W
 #define GAME_WIDTH 800L
 #define GAME_HEIGHT 600L
 #define CARD_BYTES 0x00400000UL
+#define HOLD_TAKEN "DdrawModeHeld"
+#define HOLD_LET_GO "DdrawModeLetGo"
+#define HOLD_WAIT_MS 10000UL
 #define DX3_CAPS_WORDS (0x13CU / 4U)
 #define WORD_VIDEO_TOTAL 15U
 #define SM_CXSCREEN 0
@@ -333,13 +338,100 @@ static int release_restores(HWND window)
            (GetWindowLongA(window, GWL_EXSTYLE) & (LONG) WS_EX_TOPMOST) != 0;
 }
 
+static int is_holder(void)
+{
+    const char *line = GetCommandLineA();
+
+    for (; line != NULL && *line != '\0'; line++) {
+        if (line[0] == '/' && line[1] == 'h' && line[2] == 'o' && line[3] == 'l' &&
+            line[4] == 'd') {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* The copy started with /hold: it takes the level and keeps it until told to let go. */
+static void hold_for_parent(void)
+{
+    HANDLE taken = CreateEventA(NULL, TRUE, FALSE, HOLD_TAKEN);
+    HANDLE let_go = CreateEventA(NULL, TRUE, FALSE, HOLD_LET_GO);
+    HWND window = make_window();
+    IDirectDraw *dd = NULL;
+
+    if (taken != NULL && let_go != NULL && window != NULL &&
+        DirectDrawCreate(NULL, &dd, NULL) == DD_OK && dd != NULL &&
+        dd->lpVtbl->SetCooperativeLevel(dd, window, DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN) == DD_OK) {
+        SetEvent(taken);
+        WaitForSingleObject(let_go, HOLD_WAIT_MS);
+    }
+    if (dd != NULL) {
+        dd->lpVtbl->Release(dd);
+    }
+    ExitProcess(0);
+}
+
+/*
+ * Another process holding the exclusive level: ours is refused it with
+ * DDERR_EXCLUSIVEMODEALREADYSET, and takes it once the other has let go.
+ */
+static int held_elsewhere(HWND window)
+{
+    static char command[] = "APP.EXE /hold";
+    HANDLE taken = CreateEventA(NULL, TRUE, FALSE, HOLD_TAKEN);
+    HANDLE let_go = CreateEventA(NULL, TRUE, FALSE, HOLD_LET_GO);
+    STARTUPINFOA startup;
+    PROCESS_INFORMATION child;
+    IDirectDraw *dd = NULL;
+    HRESULT refused = DD_OK;
+    HRESULT taken_after = DDERR_GENERIC;
+    int started;
+
+    zero(&startup, sizeof(startup));
+    startup.cb = sizeof(startup);
+    zero(&child, sizeof(child));
+    started = taken != NULL && let_go != NULL && DirectDrawCreate(NULL, &dd, NULL) == DD_OK &&
+              dd != NULL &&
+              CreateProcessA("C:\\APP.EXE", command, NULL, NULL, FALSE, 0, NULL, NULL, &startup,
+                             &child);
+    if (started && WaitForSingleObject(taken, HOLD_WAIT_MS) == WAIT_OBJECT_0) {
+        BALANCED(refused = dd->lpVtbl->SetCooperativeLevel(dd, window,
+                                                           DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN));
+    }
+    if (let_go != NULL) {
+        SetEvent(let_go);
+    }
+    if (started) {
+        WaitForSingleObject(child.hProcess, HOLD_WAIT_MS);
+        CloseHandle(child.hThread);
+        CloseHandle(child.hProcess);
+        SetForegroundWindow(window);
+        BALANCED(taken_after = dd->lpVtbl->SetCooperativeLevel(dd, window,
+                                                               DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN));
+    }
+    if (dd != NULL) {
+        dd->lpVtbl->Release(dd);
+    }
+    if (taken != NULL) {
+        CloseHandle(taken);
+    }
+    if (let_go != NULL) {
+        CloseHandle(let_go);
+    }
+    return refused == DDERR_EXCLUSIVEMODEALREADYSET && taken_after == DD_OK;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
     IDirectDraw *dd = NULL;
     IDirectDraw2 *dd2 = NULL;
-    HWND window = make_window();
+    HWND window;
 
+    if (is_holder()) {
+        hold_for_parent();
+    }
+    window = make_window();
     DirectDrawCreate(NULL, &dd, NULL);
     if (window != NULL && dd != NULL &&
         dd->lpVtbl->QueryInterface(dd, &iid_second, (void **) &dd2) == DD_OK) {
@@ -375,6 +467,9 @@ void mainCRTStartup(void)
         dd = NULL;
         if (release_restores(window)) {
             checks |= APP_DDRAW_MODE_RELEASED;
+        }
+        if (held_elsewhere(window)) {
+            checks |= APP_DDRAW_MODE_HELD_ELSEWHERE;
         }
         if (stack_balanced) {
             checks |= APP_DDRAW_MODE_STACK_BALANCE;

@@ -9,7 +9,8 @@
  * M4's buffers at 800x600 and 16 bits, as Windows 95 with DirectX 6 flips
  * one (Q106FULL): bars drawn in the back buffer with Lock and Blt, flipped
  * to the screen, then a fill, a copy and a locked box drawn on the front,
- * which the suite holds as the screen shows them; then the buffers' memory
+ * and the back filled and written, which the screen must not show; the suite
+ * holds the screen as it is then; then the buffers' memory
  * moving at each flip, a flip to a target, the refusals, a flip still
  * drawing, flips paced by the refresh, and the chain lost when the mode
  * changes and when the level is given back.
@@ -31,7 +32,6 @@ __declspec(dllimport) BOOL WINAPI KillTimer(HWND hWnd, UINT uIDEvent);
 #define WIDTH 800UL
 #define HEIGHT 600UL
 #define PITCH 1600L
-#define WM_TIMER 0x0113U
 /* A game's chain: the primary, flipping, complex, for 3D, one back buffer. */
 #define CHAIN_CAPS                                                                                 \
     (DDSCAPS_PRIMARYSURFACE | DDSCAPS_FLIP | DDSCAPS_COMPLEX | DDSCAPS_3DDEVICE)
@@ -246,6 +246,21 @@ static int front_drawn(IDirectDraw *dd, IDirectDrawSurface *front)
            answers[3] == DD_OK;
 }
 
+/* The back filled red and a word written into it: none of it reaches the screen. */
+static int back_unseen(IDirectDrawSurface *back)
+{
+    DDSURFACEDESC desc;
+    HRESULT answers[3];
+
+    answers[0] = fill(back, 0, 0, WIDTH, HEIGHT, 0x7C00);
+    answers[1] = lock(back, NULL, &desc);
+    if (answers[1] == DD_OK) {
+        *(WORD *) desc.lpSurface = 0x001F;
+    }
+    answers[2] = unlock(back, desc.lpSurface);
+    return answers[0] == DD_OK && answers[1] == DD_OK && answers[2] == DD_OK;
+}
+
 /* A wait for a message with the frame on the screen: the suite holds that frame. */
 static void hold_frame(HWND window)
 {
@@ -433,7 +448,7 @@ void mainCRTStartup(void)
         }
 #else
         if (front != NULL && back != NULL) {
-            if (back_flipped(front, back) && front_drawn(dd, front)) {
+            if (back_flipped(front, back) && front_drawn(dd, front) && back_unseen(back)) {
                 checks |= APP_DDRAW_FLIP_DRAWN;
             }
             hold_frame(window);
