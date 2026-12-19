@@ -1,0 +1,4 @@
+; W95T list for M3's 16-bit part: VERSION.DLL's answers past Q102VER. Its twin copies are deleted
+; again. The 16-bit Q108V16 and the install watcher Q108WAT are not W95T programs: they are
+; started by hand. MAKEALL Q108.
+Q108VER 0 LINE - OUT\BIN\Q108VER.EXE

@@ -1,0 +1,33 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * Q108VER's own version information: the raw, Unicode block it hands to
+ * VerQueryValueA as LoadResource gives it, and a file whose size it knows.
+ */
+
+1 VERSIONINFO
+FILEVERSION 1, 0, 8, 0
+PRODUCTVERSION 1, 0, 8, 0
+FILEFLAGSMASK 0x3F
+FILEFLAGS 0
+FILEOS 0x40004
+FILETYPE 1
+FILESUBTYPE 0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904B0"
+        BEGIN
+            VALUE "CompanyName", "W95T\0"
+            VALUE "FileDescription", "VERSION.DLL's answers\0"
+            VALUE "FileVersion", "1.0.8\0"
+            VALUE "ProductName", "W95T\0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0409, 1200
+    END
+END
