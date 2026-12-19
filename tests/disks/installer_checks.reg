@@ -1,0 +1,6 @@
+REGEDIT4
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Forever95 Tests\Kept]
+"Text"="from the disk"
+"Number"=dword:00000809
+"Bytes"=hex:09,08,00,00

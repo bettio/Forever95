@@ -10209,6 +10209,185 @@ if(FOREVER95_GUI)
                 "USER_EXCEPTION:")
     endif()
 
+    # The install watcher (app_install_watch.c): an installer run from its first
+    # box to its last and what it left held to a checks file; or, with no
+    # installer named, only what is there. gui.acrobat_setup's (M1, local),
+    # the gui.installer_checks tests' and local.game_disk's.
+    forever95_build_pe_fixture(
+        NAME app_install_watch
+        SOURCE app_install_watch.c
+        DEF kernel32_install_watch.def
+        LIBRARIES user32_install_watch.def advapi32_install_watch.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE install_watch_fixture)
+
+    # The watcher as INIT's shell with no installer to run, its checks file
+    # named on its command line: a C: whose SYSTEM.REG INIT reads, and a D: on
+    # the primary slave that the run reads through QEMU's snapshot, never
+    # copied, as it reads an image made outside the build. It holds a folder's
+    # files and folders on D: with their sizes and attributes, and a key with a
+    # string and a DWORD value. Its exit code is the bits of the six kinds of
+    # checks that held, all of them (ADR-029).
+    forever95_build_disk(
+        NAME installer_checks_d
+        IDE
+        MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/installer_checks_d.txt"
+        FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt"
+        OUT_VARIABLE installer_checks_d_disk)
+    set(installer_checks_c_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/installer_checks_c.txt")
+    forever95_write_if_changed("${installer_checks_c_manifest}"
+        "dir WINDOWS\n"
+        "file WINDOWS\\SYSTEM.REG ${CMAKE_CURRENT_SOURCE_DIR}/disks/installer_checks.reg\n"
+        "dir CHECKS\n"
+        "file CHECKS\\CHECKS.TXT ${CMAKE_CURRENT_SOURCE_DIR}/disks/installer_checks.txt\n"
+        "file CHECKS\\WRONG.TXT ${CMAKE_CURRENT_SOURCE_DIR}/disks/installer_checks_wrong.txt\n"
+        "fill CHECKS\\FULL.TXT 262144 x64\n")
+    forever95_build_disk(
+        NAME installer_checks_c
+        IDE
+        MANIFEST "${installer_checks_c_manifest}"
+        FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/installer_checks.reg"
+              "${CMAKE_CURRENT_SOURCE_DIR}/disks/installer_checks.txt"
+              "${CMAKE_CURRENT_SOURCE_DIR}/disks/installer_checks_wrong.txt"
+        OUT_VARIABLE installer_checks_c_disk)
+    forever95_add_runtime_test(
+        NAME gui.installer_checks
+        INIT
+        SHELL "${install_watch_fixture}"
+        SHELL_ARGS "C:\\CHECKS\\CHECKS.TXT"
+        SYSTEM c_ide_d_ide
+        DRIVE installer_checks_c
+        SLAVE_DRIVE installer_checks_d
+        SLAVE_SNAPSHOT
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;gui;component"
+        TIMEOUT 60
+        EXPECT
+            "INIT: the registry is kept in C:\\WINDOWS"
+            "INIT: D: mounted"
+            "ended, exit code 4183426032"
+            "INIT: shutting down"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "WATCH:"
+            "kept for this boot only"
+            "APP: fault"
+            "PANIC:")
+
+    # The same disks against checks that must each fail: a size, attributes, a
+    # folder and a key that are not there, a string's text, a DWORD's value,
+    # and a DWORD against four bytes of another type. The watcher names each,
+    # and the bits of files, keys and values are clear.
+    forever95_add_runtime_test(
+        NAME gui.installer_checks_wrong
+        INIT
+        SHELL "${install_watch_fixture}"
+        SHELL_ARGS "C:\\CHECKS\\WRONG.TXT"
+        SYSTEM c_ide_d_ide
+        DRIVE installer_checks_c
+        SLAVE_DRIVE installer_checks_d
+        SLAVE_SNAPSHOT
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;gui;component"
+        TIMEOUT 60
+        EXPECT
+            "INIT: the registry is kept in C:\\WINDOWS"
+            "INIT: D: mounted"
+            "WATCH: file D:\\Program Files\\Kept Folder\\DATA.BIN 70001 20"
+            "WATCH: file D:\\Program Files\\Kept Folder\\A Long Folder Name\\Read Only Notes.txt 29 20"
+            "WATCH: file D:\\Program Files\\Gone Folder -1 10"
+            "WATCH: key HKLM SOFTWARE\\Forever95 Tests\\Gone"
+            "WATCH: value HKLM SOFTWARE\\Forever95 Tests\\Kept Text from another disk"
+            "WATCH: value HKLM SOFTWARE\\Forever95 Tests\\Kept Number dword:00000810"
+            "WATCH: value HKLM SOFTWARE\\Forever95 Tests\\Kept Bytes dword:00000809"
+            "ended, exit code 4183425920"
+            "INIT: shutting down"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "kept for this boot only"
+            "APP: fault"
+            "PANIC:")
+
+    # A checks file that fills the watcher's room may go on past it: refused,
+    # and said, rather than held in part. Nothing is checked.
+    forever95_add_runtime_test(
+        NAME gui.installer_checks_full
+        INIT
+        SHELL "${install_watch_fixture}"
+        SHELL_ARGS "C:\\CHECKS\\FULL.TXT"
+        SYSTEM c_ide_d_ide
+        DRIVE installer_checks_c
+        SLAVE_DRIVE installer_checks_d
+        SLAVE_SNAPSHOT
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;gui;component"
+        TIMEOUT 60
+        EXPECT
+            "WATCH: no room for all of C:\\CHECKS\\FULL.TXT"
+            "ended, exit code 4183425024"
+            "INIT: shutting down"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "APP: fault"
+            "PANIC:")
+
+    # The pre-installed disk (local): an installed Windows 95 image as D:,
+    # read in place through QEMU's snapshot and never copied, and the
+    # program's registry value in C:'s SYSTEM.REG for INIT to read. The
+    # watcher holds the installed folder's every file and folder, with their
+    # sizes and attributes, and the value. Every path and name comes from
+    # what a copy has of its own, local/private.cmake
+    # (FOREVER95_PREINSTALLED_IMAGE, _SYSTEM_REG and _CHECKS); without it the
+    # test is left out.
+    include("${CMAKE_SOURCE_DIR}/local/private.cmake" OPTIONAL)
+    forever95_disk_image(
+        NAME preinstalled
+        IMAGE "${FOREVER95_PREINSTALLED_IMAGE}"
+        OUT_VARIABLE preinstalled_image)
+    if(preinstalled_image AND EXISTS "${FOREVER95_PREINSTALLED_SYSTEM_REG}" AND
+       EXISTS "${FOREVER95_PREINSTALLED_CHECKS}")
+        set(preinstalled_c_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/preinstalled_c.txt")
+        forever95_write_if_changed("${preinstalled_c_manifest}"
+            "dir WINDOWS\n"
+            "file WINDOWS\\SYSTEM.REG ${FOREVER95_PREINSTALLED_SYSTEM_REG}\n"
+            "dir CHECKS\n"
+            "file CHECKS\\CHECKS.TXT ${FOREVER95_PREINSTALLED_CHECKS}\n")
+        forever95_build_disk(
+            NAME preinstalled_c
+            IDE
+            MANIFEST "${preinstalled_c_manifest}"
+            FILES "${FOREVER95_PREINSTALLED_SYSTEM_REG}" "${FOREVER95_PREINSTALLED_CHECKS}"
+            OUT_VARIABLE preinstalled_c_disk)
+        forever95_add_runtime_test(
+            NAME local.game_disk
+            INIT
+            SHELL "${install_watch_fixture}"
+            SHELL_ARGS "C:\\CHECKS\\CHECKS.TXT"
+            SYSTEM c_ide_d_ide
+            DRIVE preinstalled_c
+            SLAVE_DRIVE preinstalled
+            SLAVE_SNAPSHOT
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+            LABELS "runtime;gui;component;local"
+            TIMEOUT 180
+            EXPECT
+                "INIT: the registry is kept in C:\\WINDOWS"
+                "INIT: D: mounted"
+                "ended, exit code 4183426032"
+                "INIT: shutting down"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "WATCH:"
+                "kept for this boot only"
+                "APP: fault"
+                "PANIC:")
+    endif()
+
     if(wordpad_ready)
         string(CONCAT wordpad_disk_entries
             "dir \"Program Files\"\n"
@@ -10394,14 +10573,6 @@ if(FOREVER95_GUI)
                 OUT_VARIABLE acrobat_setup_disk)
             forever95_write_if_changed("${CMAKE_CURRENT_BINARY_DIR}/acrobat_setup_input.txt"
                 "C:\\M1\\CHECKS.TXT\r\n")
-            forever95_build_pe_fixture(
-                NAME app_install_watch
-                SOURCE app_install_watch.c
-                DEF kernel32_install_watch.def
-                LIBRARIES user32_install_watch.def advapi32_install_watch.def
-                PROFILE minimal
-                GUI
-                OUT_VARIABLE install_watch_fixture)
             forever95_add_qemu_test(
                 NAME gui.acrobat_setup
                 APP "${install_watch_fixture}"

@@ -13,4 +13,5 @@ GetCurrentProcessId@0
 FindFirstFileA@8
 FindNextFileA@8
 FindClose@4
+GetCommandLineA@0
 ExitProcess@4

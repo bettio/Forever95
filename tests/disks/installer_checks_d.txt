@@ -1,0 +1,8 @@
+# D: for gui.installer_checks: a folder as an installer leaves one, held by the
+# install watcher's checks with no installer to run, read through QEMU's
+# snapshot as a disk made outside the build would be.
+dir "Program Files"
+dir "Program Files\Kept Folder"
+fill "Program Files\Kept Folder\DATA.BIN" 70000 x64
+dir "Program Files\Kept Folder\A Long Folder Name"
+file "Program Files\Kept Folder\A Long Folder Name\Read Only Notes.txt" programs_text.txt attr=RA

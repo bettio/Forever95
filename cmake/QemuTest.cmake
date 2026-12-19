@@ -204,7 +204,7 @@ function(forever95_build_boot_image)
 endfunction()
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SOUND;SOUND_EXPECT;CD_MEDIA"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT;SLAVE_SNAPSHOT" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SOUND;SOUND_EXPECT;CD_MEDIA"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS;BOOT_EXPECT;CD" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -321,13 +321,27 @@ function(forever95_add_qemu_test)
     if(TEST_SOUND_EXPECT)
         list(APPEND harness_args --sound-expect "${TEST_SOUND_EXPECT}")
     endif()
-    # SLAVE_DRIVE puts another such disk in the primary slave (ADR-195).
+    # SLAVE_DRIVE puts another such disk in the primary slave (ADR-195), or an
+    # image forever95_disk_image registered. SLAVE_SNAPSHOT reads it in place
+    # through QEMU's snapshot, never copied, its writes thrown away: the only
+    # way to attach an image made outside the build, which a run never writes.
+    if(TEST_SLAVE_SNAPSHOT AND NOT TEST_SLAVE_DRIVE)
+        message(FATAL_ERROR "${TEST_NAME}: SLAVE_SNAPSHOT needs SLAVE_DRIVE")
+    endif()
     if(TEST_SLAVE_DRIVE)
         get_property(slave GLOBAL PROPERTY FOREVER95_IDE_DISK_${TEST_SLAVE_DRIVE})
         if(NOT slave)
             message(FATAL_ERROR "${TEST_NAME}: no IDE disk called ${TEST_SLAVE_DRIVE}")
         endif()
+        get_property(made_outside GLOBAL PROPERTY FOREVER95_DISK_IMAGE_${TEST_SLAVE_DRIVE})
+        if(made_outside AND NOT TEST_SLAVE_SNAPSHOT)
+            message(FATAL_ERROR "${TEST_NAME}: the disk image ${TEST_SLAVE_DRIVE} is attached "
+                                "only with SLAVE_SNAPSHOT")
+        endif()
         list(APPEND harness_args --slave-drive "${slave}")
+        if(TEST_SLAVE_SNAPSHOT)
+            list(APPEND harness_args --slave-snapshot)
+        endif()
     endif()
     # CD puts discs in the secondary channel's CD drives, its master first, or its slave alone
     # beside an ISO (ADR-468): an image's path, or empty for a drive with no disc. CD_MEDIA is

@@ -9,13 +9,15 @@
  *
  * The watcher of gui.acrobat_setup: an installer run from its first box to
  * its last as a person runs it, and what it leaves checked against what it
- * left on Windows 95. STDIN.TXT names a checks file on C:, whose lines are
+ * left on Windows 95. Its command line, or else STDIN.TXT, names a checks
+ * file, whose lines are
  *
  *   start|<command>|<directory>      the installer to start
  *   close|<title>                    a window to close when it shows (the README)
  *   file|<path>|<size or -1>|<attr>  a file or folder there, its size and attributes
  *   key|<root>|<path>                a registry key there
- *   value|<root>|<key>|<name>|<text> a string value there with that text (@ the default)
+ *   value|<root>|<key>|<name>|<text> a string value there with that text (@ the default),
+ *                                    or a DWORD with that value, written dword:XXXXXXXX
  *   link|<path>|<reference>          a shortcut there, its fields as the reference's
  *   same|<path>|<reference>          a file with the reference's bytes
  *   empty|<folder>                   a folder with nothing in it
@@ -24,7 +26,9 @@
  * that button, as Enter answers it; the window named by close is closed when
  * it shows. The watcher waits for the installer's end, then checks, writing
  * each line that fails to its output; it reports in its exit status
- * (ADR-029).
+ * (ADR-029). With no start line there is no installer to run: it holds only
+ * what is there, a disk as an installer left it (local.game_disk) or a test's
+ * own (gui.installer_checks).
  */
 #include "app_checks.h"
 #include "app_support.h"
@@ -102,6 +106,7 @@ __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
 __declspec(dllimport) unsigned long __stdcall GetCurrentProcessId(void);
+__declspec(dllimport) char *__stdcall GetCommandLineA(void);
 __declspec(dllimport) void *__stdcall FindFirstFileA(const char *lpFileName, FIND_DATA *found);
 __declspec(dllimport) int __stdcall FindNextFileA(void *hFindFile, FIND_DATA *found);
 __declspec(dllimport) int __stdcall FindClose(void *hFindFile);
@@ -141,10 +146,12 @@ __declspec(dllimport) long __stdcall RegCloseKey(void *hKey);
 #define SMTO_ABORTIFHUNG 0x0002U
 #define KEY_READ 0x00020019UL
 #define REG_SZ 1UL
+#define REG_DWORD 4UL
 #define HKEY_CLASSES_ROOT ((void *) 0x80000000UL)
 #define HKEY_CURRENT_USER ((void *) 0x80000001UL)
 #define HKEY_LOCAL_MACHINE ((void *) 0x80000002UL)
-#define CHECKS_ROOM 32768
+/* Room for the lines of an installed program's whole folder: a game's take about 110 KB. */
+#define CHECKS_ROOM 262144
 #define FIELDS 6
 #define WATCH_TIME 240000UL
 #define POLL 500UL
@@ -178,7 +185,7 @@ static void say(const char *text)
 
 static void say_failed(const char *what, const Line *line)
 {
-    say("M1: ");
+    say("WATCH: ");
     say(what);
     for (int index = 1; index < line->count; index++) {
         say(" ");
@@ -393,8 +400,20 @@ static int value_right(const Line *line)
     app_fill(value_text, 0, sizeof(value_text));
     answer = RegQueryValueExA(key, name, 0, &type, value_text, &size);
     RegCloseKey(key);
+    if (answer != 0) {
+        return 0;
+    }
+    if (line->field[4][0] == 'd' && line->field[4][1] == 'w' && line->field[4][2] == 'o' &&
+        line->field[4][3] == 'r' && line->field[4][4] == 'd' && line->field[4][5] == ':') {
+        const unsigned char *bytes = (const unsigned char *) value_text;
 
-    return answer == 0 && type == REG_SZ && app_text_equal(value_text, line->field[4]);
+        return type == REG_DWORD && size == 4 &&
+               ((unsigned long) bytes[0] | (unsigned long) bytes[1] << 8 |
+                (unsigned long) bytes[2] << 16 | (unsigned long) bytes[3] << 24) ==
+                   hex(line->field[4] + 6);
+    }
+
+    return type == REG_SZ && app_text_equal(value_text, line->field[4]);
 }
 
 /* A counted string of a link's at @p at, against the reference's at its place. */
@@ -541,6 +560,26 @@ static unsigned long checked(char *text)
     return bits;
 }
 
+/* The command line past the program's own name, or NULL when nothing follows it. */
+static const char *argument_of(const char *line)
+{
+    if (*line == '"') {
+        for (line++; *line != '\0' && *line != '"'; line++) {
+        }
+        if (*line == '"') {
+            line++;
+        }
+    } else {
+        for (; *line != '\0' && *line != ' '; line++) {
+        }
+    }
+    while (*line == ' ') {
+        line++;
+    }
+
+    return *line != '\0' ? line : 0;
+}
+
 void mainCRTStartup(void)
 {
     static char name[300];
@@ -554,9 +593,14 @@ void mainCRTStartup(void)
     Line line;
     const char *directory = 0;
     unsigned long start;
+    const char *argument = argument_of(GetCommandLineA());
 
     app_fill(name, 0, sizeof(name));
-    if (!ReadFile(GetStdHandle(STD_INPUT_HANDLE), name, sizeof(name) - 1, &got, 0)) {
+    if (argument != 0) {
+        for (got = 0; argument[got] != '\0' && got + 1 < sizeof(name); got++) {
+            name[got] = argument[got];
+        }
+    } else if (!ReadFile(GetStdHandle(STD_INPUT_HANDLE), name, sizeof(name) - 1, &got, 0)) {
         ExitProcess(APP_CHECKS_STATUS(0));
     }
     for (unsigned long index = 0; index < got; index++) {
@@ -566,6 +610,13 @@ void mainCRTStartup(void)
     }
     got = read_all(name, checks_text, sizeof(checks_text) - 1);
     if (got == (unsigned long) -1) {
+        ExitProcess(APP_CHECKS_STATUS(0));
+    }
+    /* A file that fills the room may go on past it, and the lines past it would pass unread. */
+    if (got == sizeof(checks_text) - 1) {
+        say("WATCH: no room for all of ");
+        say(name);
+        say("\n");
         ExitProcess(APP_CHECKS_STATUS(0));
     }
     checks_text[got] = '\0';
@@ -586,10 +637,12 @@ void mainCRTStartup(void)
         }
     }
 
+    if (command[0] == '\0') {
+        ExitProcess(APP_CHECKS_STATUS(checked(checks_text)));
+    }
     app_fill(&startup, 0, sizeof(startup));
     startup.cb = sizeof(startup);
-    if (command[0] == '\0' ||
-        !CreateProcessA(0, command, 0, 0, 0, 0, 0, directory, &startup, &installer)) {
+    if (!CreateProcessA(0, command, 0, 0, 0, 0, 0, directory, &startup, &installer)) {
         ExitProcess(APP_CHECKS_STATUS(0));
     }
     checks |= APP_INSTALL_STARTED;

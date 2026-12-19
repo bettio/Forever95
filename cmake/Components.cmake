@@ -84,6 +84,23 @@ function(forever95_build_system)
         "${start_list}" ${SYSTEM_COMPONENTS})
 endfunction()
 
+# forever95_disk_image registers a disk image made outside the build as the
+# IDE disk NAME, for a test's SLAVE_DRIVE with SLAVE_SNAPSHOT: QEMU reads it in
+# place, raw or qcow2, and no run copies or writes it. A missing image leaves
+# OUT_VARIABLE empty, so the tests that need it are left out.
+function(forever95_disk_image)
+    cmake_parse_arguments(IMAGE "" "NAME;IMAGE;OUT_VARIABLE" "" ${ARGN})
+
+    set(${IMAGE_OUT_VARIABLE} "" PARENT_SCOPE)
+    if(NOT IMAGE_IMAGE OR NOT EXISTS "${IMAGE_IMAGE}")
+        message(STATUS "No disk image for ${IMAGE_NAME}: its tests are left out")
+        return()
+    endif()
+    set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_${IMAGE_NAME} "${IMAGE_IMAGE}")
+    set_property(GLOBAL PROPERTY FOREVER95_DISK_IMAGE_${IMAGE_NAME} TRUE)
+    set(${IMAGE_OUT_VARIABLE} "${IMAGE_IMAGE}" PARENT_SCOPE)
+endfunction()
+
 # A disk the RAM disk serves (ADR-180), made at build time from a manifest by
 # tools/disk_image.py with the bundled mtools, and written only where its
 # bytes change (tools/media_files.py). Its file is always C.DSK, the

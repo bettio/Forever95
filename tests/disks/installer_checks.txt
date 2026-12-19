@@ -1,0 +1,7 @@
+file|D:\Program Files\Kept Folder|-1|10
+file|D:\Program Files\Kept Folder\DATA.BIN|70000|20
+file|D:\Program Files\Kept Folder\A Long Folder Name|-1|10
+file|D:\Program Files\Kept Folder\A Long Folder Name\Read Only Notes.txt|29|21
+key|HKLM|SOFTWARE\Forever95 Tests\Kept
+value|HKLM|SOFTWARE\Forever95 Tests\Kept|Text|from the disk
+value|HKLM|SOFTWARE\Forever95 Tests\Kept|Number|dword:00000809
