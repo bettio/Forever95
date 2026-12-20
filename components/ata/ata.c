@@ -20,6 +20,14 @@
  * 0xFF has nothing there, and a drive that aborts IDENTIFY, or says it is a
  * packet device (a CD-ROM), is no disk; each answers BLOCK_ERROR_NO_DISK.
  * Sectors are addressed LBA28, so a disk of up to 128 GiB is served whole.
+ *
+ * A drive that can is put in multiple mode at its first request (SET
+ * MULTIPLE MODE, to the most IDENTIFY says it moves at a time), and read and
+ * written by READ and WRITE MULTIPLE: one wait and one string transfer for
+ * each block of up to that many sectors, where READ and WRITE SECTORS take a
+ * wait and 256 word accesses for each sector. On a virtualised machine every
+ * port access is an exit to the emulator, and QEMU fetches a READ SECTORS
+ * command's sectors a request at a time, polled for each.
  */
 
 #include <stdbool.h>
@@ -58,8 +66,14 @@ uintptr_t ata_control;
 
 #define COMMAND_READ 0x20U
 #define COMMAND_WRITE 0x30U
+#define COMMAND_READ_MULTIPLE 0xC4U
+#define COMMAND_WRITE_MULTIPLE 0xC5U
+#define COMMAND_SET_MULTIPLE 0xC6U
 #define COMMAND_FLUSH 0xE7U
 #define COMMAND_IDENTIFY 0xECU
+
+/* IDENTIFY's word whose low byte is the most sectors READ and WRITE MULTIPLE move at a time. */
+#define IDENTIFY_MULTIPLE 47
 
 /* The drive register's value for the master, its bit for the slave, and LBA addressing. */
 #define DRIVE_MASTER 0xA0U
@@ -81,6 +95,8 @@ typedef struct
     bool looked;
     bool present;
     uint32_t sectors;
+    /* The sectors moved at a time: the multiple mode set, or 1 for none. */
+    uint32_t block;
 } Drive;
 
 static Drive drives[DRIVES];
@@ -152,8 +168,11 @@ static uint8_t drive_select(uint32_t drive, uint8_t base)
     return (uint8_t) (base | (drive == SLAVE_CHANNEL ? DRIVE_SLAVE_BIT : 0U));
 }
 
-/* IDENTIFY DEVICE: whether a drive is a disk, and its size in LBA28 sectors. */
-static bool identify(uint32_t drive, uint32_t *sectors_out)
+/*
+ * IDENTIFY DEVICE: whether a drive is a disk, its size in LBA28 sectors and
+ * the most sectors it moves at a time in multiple mode (0 for none).
+ */
+static bool identify(uint32_t drive, uint32_t *sectors_out, uint32_t *multiple_out)
 {
     uint16_t words[256];
     uint8_t status;
@@ -177,23 +196,46 @@ static bool identify(uint32_t drive, uint32_t *sectors_out)
         read_register(REGISTER_LBA_HIGH) != 0 || !wait_for(true)) {
         return false;
     }
-    for (int i = 0; i < 256; i++) {
-        words[i] = (uint16_t) microkit_x86_ioport_read_16((microkit_ioport) ata_command_id,
-                                                          ata_command + REGISTER_DATA);
-    }
+    microkit_x86_ioport_read_16_rep((microkit_ioport) ata_command_id, ata_command + REGISTER_DATA,
+                                    words, 256);
     *sectors_out = (uint32_t) words[60] | ((uint32_t) words[61] << 16);
+    *multiple_out = words[IDENTIFY_MULTIPLE] & 0xFFU;
 
     return *sectors_out != 0;
 }
 
+/* SET MULTIPLE MODE to @p most sectors at a time; 1, a sector at a time, where it fails. */
+static uint32_t set_multiple(uint32_t drive, uint32_t most)
+{
+    if (most <= 1U) {
+        return 1U;
+    }
+    write_register(REGISTER_DRIVE, drive_select(drive, DRIVE_LBA));
+    (void) settle();
+    if (!wait_for(false)) {
+        return 1U;
+    }
+    write_register(REGISTER_COUNT, (uint8_t) most);
+    write_register(REGISTER_COMMAND, COMMAND_SET_MULTIPLE);
+    (void) settle();
+
+    return wait_for(false) ? most : 1U;
+}
+
 /*
- * Sectors moved between a drive's window and the drive, one at a time as PIO
- * moves them. The drive is selected first, then waited for: the status read
- * before the select would be the other drive's.
+ * Sectors moved between a drive's window and the drive, a block at a time as
+ * its multiple mode moves them, the last block what is left. The drive is
+ * selected first, then waited for: the status read before the select would
+ * be the other drive's.
  */
 static bool transfer(uint32_t drive, uint16_t *window, uint32_t label, uint32_t first,
                      uint32_t count)
 {
+    uint32_t block = drives[drive].block;
+    bool write = label == BLOCK_WRITE;
+    uint8_t command = block > 1U ? (write ? COMMAND_WRITE_MULTIPLE : COMMAND_READ_MULTIPLE)
+                                 : (write ? COMMAND_WRITE : COMMAND_READ);
+
     write_register(REGISTER_DRIVE,
                    drive_select(drive, (uint8_t) (DRIVE_LBA | ((first >> 24) & 0x0FU))));
     (void) settle();
@@ -204,26 +246,26 @@ static bool transfer(uint32_t drive, uint16_t *window, uint32_t label, uint32_t 
     write_register(REGISTER_LBA_LOW, (uint8_t) first);
     write_register(REGISTER_LBA_MIDDLE, (uint8_t) (first >> 8));
     write_register(REGISTER_LBA_HIGH, (uint8_t) (first >> 16));
-    write_register(REGISTER_COMMAND, label == BLOCK_WRITE ? COMMAND_WRITE : COMMAND_READ);
-    for (uint32_t sector = 0; sector < count; sector++) {
+    write_register(REGISTER_COMMAND, command);
+    for (uint32_t sector = 0; sector < count; sector += block) {
+        uint32_t sectors = count - sector < block ? count - sector : block;
         uint16_t *words = window + sector * (BLOCK_SECTOR_SIZE / 2U);
+        uint32_t many = sectors * (BLOCK_SECTOR_SIZE / 2U);
 
         (void) settle();
         if (!wait_for(true)) {
             return false;
         }
-        for (uint32_t i = 0; i < BLOCK_SECTOR_SIZE / 2U; i++) {
-            if (label == BLOCK_WRITE) {
-                microkit_x86_ioport_write_16((microkit_ioport) ata_command_id,
-                                             ata_command + REGISTER_DATA, words[i]);
-            } else {
-                words[i] = (uint16_t) microkit_x86_ioport_read_16((microkit_ioport) ata_command_id,
-                                                                  ata_command + REGISTER_DATA);
-            }
+        if (write) {
+            microkit_x86_ioport_write_16_rep((microkit_ioport) ata_command_id,
+                                             ata_command + REGISTER_DATA, words, many);
+        } else {
+            microkit_x86_ioport_read_16_rep((microkit_ioport) ata_command_id,
+                                            ata_command + REGISTER_DATA, words, many);
         }
     }
     /* A write is done when the drive is no longer busy with its last sector. */
-    if (label == BLOCK_WRITE) {
+    if (write) {
         (void) settle();
         return wait_for(false);
     }
@@ -257,16 +299,19 @@ void notified(microkit_channel ch)
 static void look_for(uint32_t drive)
 {
     Drive *found = &drives[drive];
+    uint32_t multiple = 0;
 
     if (found->looked) {
         return;
     }
     found->looked = true;
-    found->present = identify(drive, &found->sectors);
+    found->present = identify(drive, &found->sectors, &multiple);
     if (found->present) {
+        found->block = set_multiple(drive, multiple);
         say_number(drive == SLAVE_CHANNEL ? "the second IDE disk: " : "the IDE disk: ",
                    found->sectors);
-        microkit_dbg_puts(" sectors\n");
+        say_number(" sectors, ", found->block);
+        microkit_dbg_puts(" at a time\n");
     } else {
         microkit_dbg_puts(drive == SLAVE_CHANNEL ? "no second IDE disk\n" : "no IDE disk\n");
     }

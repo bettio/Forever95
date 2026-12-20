@@ -174,4 +174,33 @@ static inline void microkit_x86_ioport_write_32(microkit_ioport ioport_id, seL4_
     }
 }
 
+/*
+ * Ours, beside Microkit's calls: @p count words moved between one port and
+ * memory by a single REP INSW or REP OUTSW, as a drive's data port is read
+ * and written. A word at a time, each access is an exit to the emulator of a
+ * virtualised machine: 256 for a disk's sector, where one string instruction
+ * is one.
+ */
+static inline void microkit_x86_ioport_read_16_rep(microkit_ioport ioport_id, seL4_Word port_addr,
+                                                   void *words, seL4_Word count)
+{
+    if (microkit_ioport_given(ioport_id, "microkit_x86_ioport_read_16_rep")) {
+        __asm__ __volatile__("rep insw"
+                             : "+D"(words), "+c"(count)
+                             : "d"((uint16_t) port_addr)
+                             : "memory");
+    }
+}
+
+static inline void microkit_x86_ioport_write_16_rep(microkit_ioport ioport_id, seL4_Word port_addr,
+                                                    const void *words, seL4_Word count)
+{
+    if (microkit_ioport_given(ioport_id, "microkit_x86_ioport_write_16_rep")) {
+        __asm__ __volatile__("rep outsw"
+                             : "+S"(words), "+c"(count)
+                             : "d"((uint16_t) port_addr)
+                             : "memory");
+    }
+}
+
 #endif /* _MICROKIT_H_ */
