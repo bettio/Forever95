@@ -62,6 +62,32 @@ static void write_text(const char *text)
     CALL(WriteFile(out, text, app_strlen(text), &written, 0));
 }
 
+/*
+ * Twenty-four DLLs held at once, more than a process's module table once
+ * took (16): LIBB.DLL's bytes under twenty-four names, each moved from the
+ * base the first of them took.
+ */
+static int load_many(void)
+{
+    char name[] = "MANY00.DLL";
+    void *held[24];
+    int right = 1;
+    int i;
+
+    for (i = 0; i < 24; i++) {
+        name[4] = (char) ('0' + (i + 1) / 10);
+        name[5] = (char) ('0' + (i + 1) % 10);
+        held[i] = CALL(LoadLibraryA(name));
+        right = right && held[i] != 0;
+    }
+    for (i = 0; i < 24; i++) {
+        if (held[i] != 0) {
+            CALL(FreeLibrary(held[i]));
+        }
+    }
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     out = CALL(GetStdHandle(STD_OUTPUT_HANDLE));
@@ -172,6 +198,9 @@ void mainCRTStartup(void)
         checks |= APP_LOADLIB_LOAD_KERNEL32;
     }
 
+    if (load_many()) {
+        checks |= APP_LOADLIB_LOAD_MANY;
+    }
     if (stack_balanced) {
         checks |= APP_LOADLIB_STACK_BALANCE;
     }

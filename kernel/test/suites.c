@@ -3200,6 +3200,7 @@ static void run_load_library_checks(const SuiteContext *context)
         {"free_static_stays", APP_LOADLIB_FREE_STATIC_STAYS},
         {"free_bad", APP_LOADLIB_FREE_BAD},
         {"load_kernel32", APP_LOADLIB_LOAD_KERNEL32},
+        {"load_many", APP_LOADLIB_LOAD_MANY},
         {"stack_balance", APP_LOADLIB_STACK_BALANCE},
     };
 
@@ -9264,10 +9265,12 @@ static void run_w95t_checks(const SuiteContext *context)
 }
 
 /* Where everything a run placed ended up, to hold every later run to. */
+#define PLACEMENT_MODULES 32U
+
 typedef struct
 {
     uint32_t image;
-    uint32_t modules[MODULES_CAPACITY];
+    uint32_t modules[PLACEMENT_MODULES];
     size_t modules_len;
 } Placement;
 
@@ -9279,7 +9282,8 @@ static Placement placement_of_run(void)
     memset(&placement, 0, sizeof(placement));
     placement.image = process_loaded_image()->image.base;
 
-    while ((module = modules_in_order(process_modules(), placement.modules_len)) != NULL) {
+    while (placement.modules_len < PLACEMENT_MODULES &&
+           (module = modules_in_order(process_modules(), placement.modules_len)) != NULL) {
         placement.modules[placement.modules_len] = module->image.base;
         placement.modules_len++;
     }

@@ -16,6 +16,8 @@
 #include "libk.h"
 #include "modules.h"
 #include "panic.h"
+#include "phys.h"
+#include "physmap.h"
 #include "process_env.h"
 #include "system_dlls.h"
 #include "thread.h"
@@ -97,13 +99,41 @@ static void unmap_library(void *context, PhysRange image)
 {
     ModuleRegistry *registry = process_modules_of(context);
 
-    for (size_t slot = 0; slot < MODULES_CAPACITY; slot++) {
-        if (registry->modules[slot].in_use && registry->modules[slot].image.base == image.base) {
+    for (size_t slot = 0; slot < modules_slots(registry); slot++) {
+        if (modules_at(registry, slot)->in_use &&
+            modules_at(registry, slot)->image.base == image.base) {
             process_drop_module_file(context, slot);
             process_set_module_path(context, slot, NULL, NULL);
         }
     }
     app_unmap_library(process_address_space_of(context), image);
+}
+
+/* A chunk of a process's module records, in frames of its own: none in the kernel's image. */
+static uint32_t chunk_bytes(void)
+{
+    return (MODULES_CHUNK * (uint32_t) sizeof(Module) + PHYS_FRAME_SIZE - 1U) &
+           ~(PHYS_FRAME_SIZE - 1U);
+}
+
+static Module *module_chunk(void *context)
+{
+    PhysRange range;
+
+    if (phys_allocate_aligned_range(process_address_space_of(context)->allocator, chunk_bytes(),
+                                    PHYS_FRAME_SIZE, &range) != PhysOk) {
+        return NULL;
+    }
+    memset(phys_to_virt(range.base), 0, range.size);
+
+    return phys_to_virt(range.base);
+}
+
+static void module_room(void *context, Module *chunk)
+{
+    PhysRange range = {virt_to_phys_kernel_direct(chunk), chunk_bytes()};
+
+    (void) phys_release_range(process_address_space_of(context)->allocator, range);
 }
 
 /*
@@ -126,7 +156,7 @@ static void module_made(void *context, size_t slot, const char *canonical)
 {
     const ProcessDriveFiles *drive = drive_files();
     const char *path = drive != NULL ? drive->path_of(drive->context, canonical) : NULL;
-    Module *module = &process_modules_of(context)->modules[slot];
+    Module *module = modules_at(process_modules_of(context), slot);
 
     process_set_module_path(context, slot, path,
                             path != NULL ? drive->short_of(drive->context, canonical) : NULL);
@@ -295,8 +325,8 @@ static process_spawn_error_t spawn_empty(const BootObjectCatalog *catalog, PhysA
 
     library_catalog = catalog;
 
-    const ModuleLoader loader = {find_library,   map_library, unmap_library,
-                                 resolve_system, module_made, *process_out};
+    const ModuleLoader loader = {find_library, map_library, unmap_library, resolve_system,
+                                 module_chunk, module_room, module_made,   *process_out};
 
     modules_init(process_modules_of(*process_out), &loader);
 

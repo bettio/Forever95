@@ -1609,12 +1609,30 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     set(FOREVER95_TEXT_LIBRARY "${CMAKE_BINARY_DIR}/tests/modules/text/TEXT.DLL")
     forever95_write_if_changed("${FOREVER95_TEXT_LIBRARY}" "Not a DLL, only named like one.\n")
 
+    # Twenty-four DLLs held at once, more than a process's module table once
+    # took: LIBB.DLL's bytes under twenty-four names.
+    set(FOREVER95_MANY_LIBRARIES)
+    foreach(many RANGE 1 24)
+        if(many LESS 10)
+            set(many "0${many}")
+        endif()
+        set(many_copy "${CMAKE_BINARY_DIR}/tests/modules/many/MANY${many}.DLL")
+        add_custom_command(
+            OUTPUT "${many_copy}"
+            COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${FOREVER95_LIBB_FIXTURE}"
+                    "${many_copy}"
+            DEPENDS "${FOREVER95_LIBB_FIXTURE}"
+            VERBATIM)
+        list(APPEND FOREVER95_MANY_LIBRARIES "${many_copy}")
+    endforeach()
+    add_custom_target(many_libraries ALL DEPENDS ${FOREVER95_MANY_LIBRARIES})
+
     forever95_add_qemu_test(
         NAME k32.loadlibrary
         APP "${FOREVER95_APP_LOADLIB_FIXTURE}"
         LIBRARIES "${FOREVER95_LIBB_FIXTURE}" "${FOREVER95_LIBC_FIXTURE}"
                   "${FOREVER95_LIBD_FIXTURE}" "${FOREVER95_LIBF_FIXTURE}"
-                  "${FOREVER95_TEXT_LIBRARY}"
+                  "${FOREVER95_TEXT_LIBRARY}" ${FOREVER95_MANY_LIBRARIES}
         LABELS "win32;dll"
         EXPECT
             "CHECK: kernel_stack_restored PASS"
@@ -1631,6 +1649,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: free_static_stays PASS"
             "CHECK: free_bad PASS"
             "CHECK: load_kernel32 PASS"
+            "CHECK: load_many PASS"
             "CHECK: stack_balance PASS"
             "APP_STDOUT: FREE=cd"
             "APP_STDOUT: AGAIN=cd"

@@ -31,7 +31,7 @@ extern "C" {
 /* Two lists of {entry point, module base}, one per DLL that has an entry point. */
 #define USER_STARTUP_ATTACH_LIST 0x10
 #define USER_STARTUP_LIST_ENTRY_SIZE 8
-#define USER_STARTUP_LIST_LEN 16
+#define USER_STARTUP_LIST_LEN 64
 #define USER_STARTUP_DETACH_LIST                                                                   \
     (USER_STARTUP_ATTACH_LIST + USER_STARTUP_LIST_LEN * USER_STARTUP_LIST_ENTRY_SIZE)
 #define USER_STARTUP_BLOCK_SIZE                                                                    \

@@ -18,8 +18,18 @@ extern "C" {
 #include "format.h"
 #include "phys.h"
 
-/* A program's own imports are capped at PE_MAX_IMPORT_DLLS, so this covers them. */
-#define MODULES_CAPACITY 16
+/*
+ * A registry's modules come in chunks its owner gives as a process holds
+ * more DLLs at once (a game's plug-in framework holds more than 16), none
+ * of them in the kernel's image. A slot is a byte in the registry's lists,
+ * so a process holds 256 at most.
+ */
+#define MODULES_CHUNK 8
+#define MODULES_CHUNKS 32
+#define MODULES_SLOTS (MODULES_CHUNK * MODULES_CHUNKS)
+
+/* A module's long and short paths: MAX_PATH, as FILE_PATH_MAX is. */
+#define MODULES_PATH_SIZE 260
 
 /* Longer than any 8.3 name, and a longer one is simply never found. */
 #define MODULES_NAME_SIZE 64
@@ -52,6 +62,12 @@ typedef struct
     bool (*system)(const char *canonical, const char *symbol_name, uint32_t ordinal,
                    uint32_t *address_out, pe_error_t *error_out);
     /*
+     * Room for MODULES_CHUNK more modules, zeroed, or NULL when there is none;
+     * and that room given back, once the registry is destroyed.
+     */
+    struct Module *(*chunk)(void *context);
+    void (*unchunk)(void *context, struct Module *chunk);
+    /*
      * A slot has taken a new module, before its imports are resolved: whoever
      * owns memory learns where it came from (ADR-200). May be NULL.
      */
@@ -59,7 +75,7 @@ typedef struct
     void *context;
 } ModuleLoader;
 
-typedef struct
+typedef struct Module
 {
     char name[MODULES_NAME_SIZE];
     PeHeaders headers;
@@ -88,20 +104,29 @@ typedef struct
      * from two directories, a name answers the one loaded last (Q73NAME again).
      */
     uint32_t sequence;
-    /* Registry slots this module holds a reference on through its imports. */
-    uint8_t dependencies[MODULES_CAPACITY];
+    /* Registry slots this module holds a reference on through its imports: one an import DLL. */
+    uint8_t dependencies[PE_MAX_IMPORT_DLLS];
     size_t dependencies_len;
     /* Per module, because resolving one module's imports loads the next. */
     PeImportSummary imports;
+    /* Its slot in the registry. */
+    uint8_t slot;
+    /* What its owner keeps for it: a drive's hold on its file (ADR-200). */
+    void *held;
+    /* The file it was loaded from, long and short, or empty for one of the boot's. */
+    char path[MODULES_PATH_SIZE];
+    char short_path[MODULES_PATH_SIZE];
 } Module;
 
 /* Kept in .bss: at 16 modules the registry is far too large for any stack. */
 typedef struct
 {
     ModuleLoader loader;
-    Module modules[MODULES_CAPACITY];
+    /* The chunks taken so far, each MODULES_CHUNK modules. */
+    Module *chunks[MODULES_CHUNKS];
+    size_t chunks_len;
     /* Slots of ready modules, in the order they became ready. */
-    uint8_t order[MODULES_CAPACITY];
+    uint8_t order[MODULES_SLOTS];
     size_t order_len;
     /* Whose imports are being resolved: a slot, or MODULES_PROGRAM. */
     int importer;
@@ -109,7 +134,7 @@ typedef struct
     bool loading_data;
     /* The next module's sequence. */
     uint32_t sequence;
-    uint8_t program_dependencies[MODULES_CAPACITY];
+    uint8_t program_dependencies[PE_MAX_IMPORT_DLLS];
     size_t program_dependencies_len;
     /*
      * The first import to fail, which is the innermost one: a DLL missing from
@@ -130,6 +155,15 @@ typedef struct
  * @param loader How images are placed, copied in
  */
 void modules_init(ModuleRegistry *registry, const ModuleLoader *loader);
+
+/** @brief Give the registry's room back; its modules are already gone with their space */
+void modules_destroy(ModuleRegistry *registry);
+
+/** @brief The module in a slot below modules_slots(), in use or not */
+Module *modules_at(const ModuleRegistry *registry, size_t slot);
+
+/** @brief How many slots the registry has room for now */
+size_t modules_slots(const ModuleRegistry *registry);
 
 /**
  * @brief Spell a DLL name the way the registry compares it

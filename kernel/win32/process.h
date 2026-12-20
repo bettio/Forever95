@@ -159,14 +159,6 @@ struct FileObject;
 bool process_keep_file(Win32Process *process, struct FileObject *file);
 
 /**
- * @brief Take the frames the paths of the processes' modules from drives live in, at boot
- *
- * MAX_PATH for each module slot of each process (ADR-200): too much for the
- * kernel image's own memory.
- */
-bool process_paths_boot(PhysAllocator *allocator);
-
-/**
  * @brief Where the module in a slot came from: its full path, or NULL for none
  *
  * Set as each slot takes a module, so a slot taken again never keeps another's.

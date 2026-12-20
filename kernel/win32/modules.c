@@ -21,6 +21,67 @@ void modules_init(ModuleRegistry *registry, const ModuleLoader *loader)
     registry->importer = MODULES_PROGRAM;
 }
 
+void modules_destroy(ModuleRegistry *registry)
+{
+    for (size_t i = 0; i < registry->chunks_len; i++) {
+        registry->loader.unchunk(registry->loader.context, registry->chunks[i]);
+        registry->chunks[i] = NULL;
+    }
+    registry->chunks_len = 0;
+}
+
+Module *modules_at(const ModuleRegistry *registry, size_t slot)
+{
+    return &registry->chunks[slot / MODULES_CHUNK][slot % MODULES_CHUNK];
+}
+
+size_t modules_slots(const ModuleRegistry *registry)
+{
+    return registry->chunks_len * MODULES_CHUNK;
+}
+
+/*
+ * The last chunks given back while no module of theirs is in use, so that a
+ * process's FreeLibrary returns what its LoadLibraryA took; a slot keeps its
+ * number, as only the chunks after every one in use go.
+ */
+static void give_back_empty(ModuleRegistry *registry)
+{
+    while (registry->chunks_len > 0) {
+        Module *chunk = registry->chunks[registry->chunks_len - 1];
+
+        for (size_t i = 0; i < MODULES_CHUNK; i++) {
+            if (chunk[i].in_use) {
+                return;
+            }
+        }
+        registry->loader.unchunk(registry->loader.context, chunk);
+        registry->chunks[--registry->chunks_len] = NULL;
+    }
+}
+
+/* A free slot, from a chunk taken now when every one held is in use; -1 when none can be. */
+static int free_slot(ModuleRegistry *registry)
+{
+    for (size_t slot = 0; slot < modules_slots(registry); slot++) {
+        if (!modules_at(registry, slot)->in_use) {
+            return (int) slot;
+        }
+    }
+    if (registry->chunks_len == MODULES_CHUNKS || registry->loader.chunk == NULL) {
+        return -1;
+    }
+
+    Module *chunk = registry->loader.chunk(registry->loader.context);
+
+    if (chunk == NULL) {
+        return -1;
+    }
+    registry->chunks[registry->chunks_len++] = chunk;
+
+    return (int) (modules_slots(registry) - MODULES_CHUNK);
+}
+
 bool modules_canonical_name(const char *name, char out[MODULES_NAME_SIZE])
 {
     const char *file = name;
@@ -73,11 +134,11 @@ static int find_loaded(const ModuleRegistry *registry, const char *canonical)
 {
     int found = -1;
 
-    for (int slot = 0; slot < MODULES_CAPACITY; slot++) {
-        const Module *module = &registry->modules[slot];
+    for (int slot = 0; slot < (int) modules_slots(registry); slot++) {
+        const Module *module = modules_at(registry, (size_t) slot);
 
         if (module->in_use && !module->data && strcmp(module->name, canonical) == 0 &&
-            (found < 0 || module->sequence > registry->modules[found].sequence)) {
+            (found < 0 || module->sequence > modules_at(registry, (size_t) found)->sequence)) {
             found = slot;
         }
     }
@@ -135,7 +196,7 @@ static void remove_from_order(ModuleRegistry *registry, int slot)
  */
 static void release(ModuleRegistry *registry, int slot, module_entry_call_t detach)
 {
-    Module *module = &registry->modules[slot];
+    Module *module = modules_at(registry, (size_t) slot);
 
     if (module->pinned || module->references == 0) {
         return;
@@ -162,6 +223,7 @@ static void release(ModuleRegistry *registry, int slot, module_entry_call_t deta
     registry->loader.unmap(registry->loader.context, module->image);
     remove_from_order(registry, slot);
     memset(module, 0, sizeof(*module));
+    give_back_empty(registry);
 }
 
 static pe_error_t load(ModuleRegistry *registry, const char *canonical, bool pinned, bool fresh,
@@ -170,7 +232,7 @@ static pe_error_t load(ModuleRegistry *registry, const char *canonical, bool pin
     int slot = fresh ? -1 : find_loaded(registry, canonical);
 
     if (slot >= 0) {
-        Module *loaded = &registry->modules[slot];
+        Module *loaded = modules_at(registry, (size_t) slot);
         loaded->references++;
         loaded->pinned = loaded->pinned || pinned;
         *slot_out = slot;
@@ -183,16 +245,15 @@ static pe_error_t load(ModuleRegistry *registry, const char *canonical, bool pin
         return PeDllNotFound;
     }
 
-    for (slot = 0; slot < MODULES_CAPACITY && registry->modules[slot].in_use; slot++) {
+    slot = free_slot(registry);
+    if (slot < 0) {
+        return PeOutOfMemory;
     }
 
-    if (slot == MODULES_CAPACITY) {
-        return PeTooManyImportDlls;
-    }
-
-    Module *module = &registry->modules[slot];
+    Module *module = modules_at(registry, (size_t) slot);
 
     memset(module, 0, sizeof(*module));
+    module->slot = (uint8_t) slot;
     memcpy(module->name, canonical, sizeof(module->name));
     module->file = file;
 
@@ -200,6 +261,7 @@ static pe_error_t load(ModuleRegistry *registry, const char *canonical, bool pin
         registry->loader.map(registry->loader.context, file, &module->headers, &module->image);
 
     if (error != PeOk) {
+        give_back_empty(registry);
         return error;
     }
 
@@ -210,6 +272,7 @@ static pe_error_t load(ModuleRegistry *registry, const char *canonical, bool pin
 
     if (error != PeOk) {
         registry->loader.unmap(registry->loader.context, module->image);
+        give_back_empty(registry);
         return error;
     }
 
@@ -282,7 +345,7 @@ static bool holds(const uint8_t *dependencies, size_t length, int slot)
 static pe_error_t depend_on(ModuleRegistry *registry, const char *canonical, int *slot_out)
 {
     bool from_program = registry->importer == MODULES_PROGRAM;
-    Module *importer = from_program ? NULL : &registry->modules[registry->importer];
+    Module *importer = from_program ? NULL : modules_at(registry, (size_t) registry->importer);
     uint8_t *dependencies = from_program ? registry->program_dependencies : importer->dependencies;
     size_t *length =
         from_program ? &registry->program_dependencies_len : &importer->dependencies_len;
@@ -330,7 +393,8 @@ pe_error_t modules_resolve_import(void *context, const char *dll_name, const cha
     error = depend_on(registry, canonical, &slot);
 
     if (error == PeOk) {
-        error = modules_export(&registry->modules[slot], symbol_name, ordinal, address_out);
+        error =
+            modules_export(modules_at(registry, (size_t) slot), symbol_name, ordinal, address_out);
     }
 
     if (error != PeOk) {
@@ -350,13 +414,13 @@ const Module *modules_find(const ModuleRegistry *registry, const char *name)
 
     int slot = find_loaded(registry, canonical);
 
-    return slot >= 0 ? &registry->modules[slot] : NULL;
+    return slot >= 0 ? modules_at(registry, (size_t) slot) : NULL;
 }
 
 const Module *modules_find_handle(const ModuleRegistry *registry, uint32_t base)
 {
-    for (int slot = 0; slot < MODULES_CAPACITY; slot++) {
-        const Module *module = &registry->modules[slot];
+    for (size_t slot = 0; slot < modules_slots(registry); slot++) {
+        const Module *module = modules_at(registry, slot);
 
         if (module->in_use && module->ready && module->image.base == base) {
             return module;
@@ -397,13 +461,13 @@ const Module *modules_in_order(const ModuleRegistry *registry, size_t index)
         return NULL;
     }
 
-    return &registry->modules[registry->order[index]];
+    return modules_at(registry, registry->order[index]);
 }
 
 const Module *modules_attach(ModuleRegistry *registry, module_entry_call_t call)
 {
     for (size_t i = 0; i < registry->order_len; i++) {
-        Module *module = &registry->modules[registry->order[i]];
+        Module *module = modules_at(registry, registry->order[i]);
 
         if (module->attached) {
             continue;
@@ -422,7 +486,7 @@ const Module *modules_attach(ModuleRegistry *registry, module_entry_call_t call)
 void modules_detach(ModuleRegistry *registry, module_entry_call_t call)
 {
     for (size_t i = registry->order_len; i > 0; i--) {
-        Module *module = &registry->modules[registry->order[i - 1]];
+        Module *module = modules_at(registry, registry->order[i - 1]);
 
         if (!module->attached) {
             continue;
@@ -460,13 +524,13 @@ pe_error_t modules_load_library(ModuleRegistry *registry, const char *name, bool
          * Win32 sends the refusing DLL its detach as well before unloading it,
          * and everything this load brought in goes with it.
          */
-        registry->modules[refused - registry->modules].attached = true;
+        modules_at(registry, refused->slot)->attached = true;
         release(registry, slot, call);
 
         return PeDllInitFailed;
     }
 
-    *handle_out = registry->modules[slot].image.base;
+    *handle_out = modules_at(registry, (size_t) slot)->image.base;
 
     return PeOk;
 }
@@ -488,7 +552,7 @@ pe_error_t modules_load_data(ModuleRegistry *registry, const char *name, uint32_
     if (error != PeOk) {
         return error;
     }
-    *handle_out = registry->modules[slot].image.base;
+    *handle_out = modules_at(registry, (size_t) slot)->image.base;
 
     return PeOk;
 }
@@ -513,7 +577,7 @@ bool modules_free(ModuleRegistry *registry, uint32_t handle, module_entry_call_t
         return false;
     }
 
-    release(registry, (int) (module - registry->modules), call);
+    release(registry, (int) module->slot, call);
 
     return true;
 }

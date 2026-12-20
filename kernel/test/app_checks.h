@@ -551,6 +551,7 @@
 #define APP_LOADLIB_FREE_BAD 0x0800
 #define APP_LOADLIB_LOAD_KERNEL32 0x1000
 #define APP_LOADLIB_STACK_BALANCE 0x2000
+#define APP_LOADLIB_LOAD_MANY 0x4000
 
 /* k32.handles, one bit per check the handle lifetime program makes. */
 #define APP_HANDLES_CLOSE_BAD 0x0001

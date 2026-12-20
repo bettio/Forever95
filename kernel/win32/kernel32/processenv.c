@@ -360,8 +360,7 @@ DWORD WINAPI k32_GetModuleFileNameA(DWORD hModule, char *lpFilename, DWORD nSize
         }
 
         /* A DLL from a drive is named by its full path in capitals (Q73NAME dllname). */
-        path =
-            process_module_path(process_current(), (size_t) (module - process_modules()->modules));
+        path = process_module_path(process_current(), module->slot);
         if (path[0] == '\0') {
             memcpy(dll_path, DLL_DIRECTORY, sizeof(DLL_DIRECTORY) - 1);
             memcpy(&dll_path[sizeof(DLL_DIRECTORY) - 1], module->name, sizeof(module->name));

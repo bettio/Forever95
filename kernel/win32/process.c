@@ -152,8 +152,6 @@ struct Win32Process
     const uint8_t *io_map;
     /* The files it was loaded from, held while it runs (ADR-200). */
     struct FileObject *files[PROCESS_FILES_KEPT];
-    /* Each module slot's file, held while the module is loaded (ADR-200). */
-    struct FileObject *module_files[MODULES_CAPACITY];
 #ifdef CONFIG_GUI
     /* Its own descriptor table, which only a VM host asks for (ADR-267). */
     LdtTable ldt;
@@ -182,10 +180,6 @@ static uint32_t collect_pending;
  * the callbacks know which process they write for.
  */
 static Win32Process *recording;
-
-/* Every DLL of the process has an entry in each startup list (ADR-058). */
-_Static_assert(USER_STARTUP_LIST_LEN >= MODULES_CAPACITY,
-               "every DLL of the process fits a startup list");
 
 /*
  * Every implicit accessor below is for the current process, which has to
@@ -326,7 +320,11 @@ static bool record_attach(const Module *module, uint32_t reason)
 {
     (void) reason;
 
-    recording->attach_slots[recording->attach_len] = (size_t) (module - recording->modules.modules);
+    /* A start's DLLs with an entry point fill one page's lists at most (PROVISIONAL). */
+    if (recording->attach_len == USER_STARTUP_LIST_LEN) {
+        return false;
+    }
+    recording->attach_slots[recording->attach_len] = module->slot;
     put_startup_entry(recording, USER_STARTUP_ATTACH_LIST, recording->attach_len, module);
     recording->attach_len++;
 
@@ -419,10 +417,10 @@ __attribute__((noreturn)) void process_attach_refused(uint32_t index)
 
     /* The refusing DLL and every one after it never attached. */
     for (uint32_t i = index; i < current()->attach_len; i++) {
-        current()->modules.modules[current()->attach_slots[i]].attached = false;
+        modules_at(&current()->modules, current()->attach_slots[i])->attached = false;
     }
 
-    const Module *refused = &current()->modules.modules[current()->attach_slots[index]];
+    const Module *refused = modules_at(&current()->modules, current()->attach_slots[index]);
 
     memcpy(reason, "DllMain ", sizeof("DllMain ") - 1);
     memcpy(&reason[sizeof("DllMain ") - 1], refused->name, sizeof(refused->name));
@@ -576,6 +574,7 @@ static size_t release(Win32Process *process)
 #ifdef CONFIG_VM86
         vm86_low_release(&process->space.vm, &process->low_megabyte);
 #endif
+        modules_destroy(&process->modules);
         left_mapped = address_space_destroy(&process->space);
     }
 
@@ -1211,44 +1210,16 @@ static void give_files_back(Win32Process *process)
             process->files[i] = NULL;
         }
     }
-    for (size_t slot = 0; slot < MODULES_CAPACITY; slot++) {
+    for (size_t slot = 0; slot < modules_slots(&process->modules); slot++) {
         process_drop_module_file(process, slot);
     }
-}
-
-/* Two MAX_PATH rows, long and short, for each module slot of each process, taken at boot. */
-static char *module_paths;
-
-bool process_paths_boot(PhysAllocator *allocator)
-{
-    uint32_t size = PROCESS_POOL_SIZE * MODULES_CAPACITY * 2U * FILE_PATH_MAX;
-    PhysRange range;
-
-    if (phys_allocate_aligned_range(allocator,
-                                    (size + PHYS_FRAME_SIZE - 1U) & ~(PHYS_FRAME_SIZE - 1U),
-                                    PHYS_FRAME_SIZE, &range) != PhysOk) {
-        return false;
-    }
-    module_paths = phys_to_virt(range.base);
-    memset(module_paths, 0, size);
-
-    return true;
-}
-
-/* The slot's long path's row, or with @p short_form its short path's. */
-static char *path_row(const Win32Process *process, size_t slot, bool short_form)
-{
-    size_t index = (size_t) (process - processes);
-
-    return &module_paths[((index * MODULES_CAPACITY + slot) * 2U + (short_form ? 1U : 0U)) *
-                         FILE_PATH_MAX];
 }
 
 static void put_path(char *row, const char *path)
 {
     size_t length = path != NULL ? strlen(path) : 0;
 
-    if (length >= FILE_PATH_MAX) {
+    if (length >= MODULES_PATH_SIZE) {
         length = 0;
     }
     memcpy(row, path != NULL ? path : "", length);
@@ -1258,31 +1229,36 @@ static void put_path(char *row, const char *path)
 void process_set_module_path(Win32Process *process, size_t slot, const char *path,
                              const char *short_path)
 {
-    put_path(path_row(process, slot, false), path);
-    put_path(path_row(process, slot, true), path != NULL ? short_path : NULL);
+    Module *module = modules_at(&process->modules, slot);
+
+    put_path(module->path, path);
+    put_path(module->short_path, path != NULL ? short_path : NULL);
 }
 
 const char *process_module_path(const Win32Process *process, size_t slot)
 {
-    return path_row(process, slot, false);
+    return slot < modules_slots(&process->modules) ? modules_at(&process->modules, slot)->path : "";
 }
 
 const char *process_module_short_path(const Win32Process *process, size_t slot)
 {
-    return path_row(process, slot, true);
+    return slot < modules_slots(&process->modules) ? modules_at(&process->modules, slot)->short_path
+                                                   : "";
 }
 
 void process_keep_module_file(Win32Process *process, size_t slot, struct FileObject *file)
 {
     process_drop_module_file(process, slot);
-    process->module_files[slot] = file;
+    modules_at(&process->modules, slot)->held = file;
 }
 
 void process_drop_module_file(Win32Process *process, size_t slot)
 {
-    if (process->module_files[slot] != NULL) {
-        file_object_release(process->module_files[slot]);
-        process->module_files[slot] = NULL;
+    Module *module = modules_at(&process->modules, slot);
+
+    if (module->held != NULL) {
+        file_object_release(module->held);
+        module->held = NULL;
     }
 }
 

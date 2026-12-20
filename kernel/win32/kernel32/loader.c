@@ -69,7 +69,7 @@ static bool is_bare(const char *name)
 
 static size_t slot_of(const Module *module)
 {
-    return (size_t) (module - process_modules()->modules);
+    return module->slot;
 }
 
 /* The module's own full path, in capitals, or "" for a module of the boot's catalog. */
@@ -116,8 +116,8 @@ static uint32_t module_by_path(const char *canonical, const char *path, bool cat
     const ModuleRegistry *registry = process_modules();
     uint32_t unnamed = 0;
 
-    for (size_t slot = 0; slot < MODULES_CAPACITY; slot++) {
-        const Module *module = &registry->modules[slot];
+    for (size_t slot = 0; slot < modules_slots(registry); slot++) {
+        const Module *module = modules_at(registry, slot);
 
         if (!module->in_use || strcmp(module->name, canonical) != 0) {
             continue;
