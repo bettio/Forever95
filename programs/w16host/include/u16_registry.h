@@ -172,6 +172,7 @@
     X(287, GETLASTACTIVEPOPUP, W16Pascal, 2, u16_GetLastActivePopup)                               \
     X(290, REDRAWWINDOW, W16Pascal, 10, u16_RedrawWindow)                                          \
     X(320, SYSERRORBOX, W16Pascal, 14, u16_SysErrorBox)                                            \
+    X(370, GETWINDOWPLACEMENT, W16Pascal, 6, u16_GetWindowPlacement)                               \
     X(373, SUBTRACTRECT, W16Pascal, 12, u16_SubtractRect)                                          \
     X(403, UNREGISTERCLASS, W16Pascal, 6, u16_UnregisterClass)                                     \
     X(404, GETCLASSINFO, W16Pascal, 10, u16_GetClassInfo)                                          \

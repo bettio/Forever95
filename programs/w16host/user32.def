@@ -37,6 +37,7 @@ SetWindowPos@28
 MoveWindow@24
 GetWindowRect@8
 GetClientRect@8
+GetWindowPlacement@8
 ScreenToClient@8
 ClientToScreen@8
 WindowFromPoint@8

@@ -1,0 +1,15 @@
+=W16PLACE:place|n=normal|ok=1|length=22|changed=20|tail=1|flags=0|show=1
+=W16PLACE:where|n=normal|min_x=-1|min_y=-1|max_x=-1|max_y=-1|left=40|top=30|right=240|bottom=130
+=W16PLACE:place|n=length0|ok=0|length=0|changed=0|tail=1
+=W16PLACE:place|n=length44|ok=0|length=44|changed=0|tail=1
+=W16PLACE:place|n=maximized|ok=1|length=22|changed=20|tail=1|flags=2|show=3
+=W16PLACE:where|n=maximized|min_x=-1|min_y=-1|max_x=-4|max_y=-4|left=40|top=30|right=240|bottom=130
+=W16PLACE:place|n=minimized|ok=1|length=22|changed=20|tail=1|flags=2|show=2
+=W16PLACE:where|n=minimized|min_x=0|min_y=456|max_x=-4|max_y=-4|left=40|top=30|right=240|bottom=130
+=W16PLACE:place|n=restored|ok=1|length=22|changed=20|tail=1|flags=2|show=3
+=W16PLACE:where|n=restored|min_x=0|min_y=456|max_x=-3|max_y=-3|left=40|top=30|right=240|bottom=130
+=W16PLACE:place|n=restored_again|ok=1|length=22|changed=20|tail=1|flags=0|show=1
+=W16PLACE:where|n=restored_again|min_x=0|min_y=456|max_x=-3|max_y=-3|left=40|top=30|right=240|bottom=130
+=W16PLACE:place|n=child|ok=1|length=22|changed=20|tail=1|flags=0|show=1
+=W16PLACE:where|n=child|min_x=-1|min_y=-1|max_x=-1|max_y=-1|left=10|top=5|right=60|bottom=25
+=W16PLACE:place|n=destroyed|ok=0|length=22|changed=0|tail=1

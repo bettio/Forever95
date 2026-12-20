@@ -24599,6 +24599,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16STRS SOURCES strs.c strs.rc OUT_VARIABLE w16_strs_program)
             forever95_build_ne_fixture(NAME W16WIN SOURCES window.c OUT_VARIABLE w16_window_program)
             forever95_build_ne_fixture(NAME W16GEO SOURCES geometry.c OUT_VARIABLE w16_geometry_program)
+            forever95_build_ne_fixture(
+                NAME W16PLACE SOURCES place16.c IMPORTS GETWINDOWPLACEMENT USER
+                OUT_VARIABLE w16_place_program)
             forever95_build_ne_fixture(NAME W16TIMER SOURCES timer.c OUT_VARIABLE w16_timer_program)
             forever95_build_ne_fixture(NAME W16GDI SOURCES gdi.c OUT_VARIABLE w16_gdi_program)
             forever95_build_ne_fixture(NAME W16PAINT SOURCES paint.c OUT_VARIABLE w16_paint_program)
@@ -25950,6 +25953,27 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "APP: entered"
                     "RUN: exited"
                     "APP_EXIT: 16"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # USER's GetWindowPlacement for a 16-bit window (ADR-511): normal,
+            # maximized, minimized and restored, a child, a destroyed window,
+            # and lengths other than 22 refused with nothing written.
+            forever95_add_runtime_test(
+                NAME run.w16_placement
+                APP "${w16_place_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                LABELS "runtime;process;win32;win16;gui"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16PLACE.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 41"
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"

@@ -149,6 +149,46 @@ cpu_next_t u16_GetClientRect(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* WINDOWPLACEMENT16: length, flags, showCmd, the two points and the rectangle, all words. */
+#define WINDOWPLACEMENT16_BYTES 22U
+
+/*
+ * GetWindowPlacement(hWnd, lpwndpl): USER32's answer in 16-bit words. A
+ * structure whose length is not its 22 is refused, as USER32 refuses one not
+ * its 44, and nothing is written; the length stays as the program set it
+ * (ADR-511; PROVISIONAL until Q108V16).
+ */
+cpu_next_t u16_GetWindowPlacement(W16Host *host, GuestRegs *regs)
+{
+    uint32_t far = w16_arg32(host, regs, 0);
+    HWND hwnd = w16_hwnd_arg(host, regs, 4);
+    uint8_t bytes[WINDOWPLACEMENT16_BYTES];
+    WINDOWPLACEMENT place;
+    bool answer = false;
+
+    if (cpu_read(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, bytes, sizeof(bytes)) &&
+        (uint16_t) word_at(bytes) == WINDOWPLACEMENT16_BYTES) {
+        place.length = sizeof(place);
+        if (GetWindowPlacement(hwnd, &place)) {
+            put_word(bytes + 2, (int32_t) place.flags);
+            put_word(bytes + 4, (int32_t) place.showCmd);
+            put_word(bytes + 6, place.ptMinPosition.x);
+            put_word(bytes + 8, place.ptMinPosition.y);
+            put_word(bytes + 10, place.ptMaxPosition.x);
+            put_word(bytes + 12, place.ptMaxPosition.y);
+            put_word(bytes + 14, place.rcNormalPosition.left);
+            put_word(bytes + 16, place.rcNormalPosition.top);
+            put_word(bytes + 18, place.rcNormalPosition.right);
+            put_word(bytes + 20, place.rcNormalPosition.bottom);
+            answer = cpu_write(host->vm, (uint16_t) (far >> 16), far & DOS_OFFSET_MASK, bytes,
+                               sizeof(bytes));
+        }
+    }
+    w16_set_ax(regs, answer ? 1U : 0U);
+
+    return CpuGoOn;
+}
+
 static cpu_next_t map_point(W16Host *host, GuestRegs *regs, bool to_client)
 {
     uint32_t far = w16_arg32(host, regs, 0);

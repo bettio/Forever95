@@ -345,6 +345,7 @@ cpu_next_t u16_WindowFromPoint(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_IsIconic(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_GetWindowRect(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_GetClientRect(W16Host *host, GuestRegs *regs);
+cpu_next_t u16_GetWindowPlacement(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_EnableWindow(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_IsWindowEnabled(W16Host *host, GuestRegs *regs);
 cpu_next_t u16_GetWindowText(W16Host *host, GuestRegs *regs);
