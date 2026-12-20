@@ -389,6 +389,7 @@ static int controls(IDirectSound *ds)
     LONG pan = 1;
     DWORD frequency = 1;
     DWORD original = 1;
+    DWORD status = 1;
     int ok;
 
     if (buffer_made(ds, sizeof(DSBUFFERDESC), 0, SMALL, &format, &plain) != DS_OK ||
@@ -411,6 +412,8 @@ static int controls(IDirectSound *ds)
          full->lpVtbl->SetFrequency(full, 99) == DSERR_INVALIDPARAM &&
          full->lpVtbl->SetFrequency(full, DSBFREQUENCY_ORIGINAL) == DS_OK &&
          full->lpVtbl->GetFrequency(full, &original) == DS_OK && original == 22050;
+    /* A control leaves a stopped buffer stopped: it never played. */
+    ok = ok && full->lpVtbl->GetStatus(full, &status) == DS_OK && status == 0;
     return plain->lpVtbl->Release(plain) == 0 && full->lpVtbl->Release(full) == 0 && ok;
 }
 
