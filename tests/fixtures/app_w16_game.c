@@ -15,10 +15,11 @@
  * About box and that box's title; the command that ends it; and, optionally, a
  * key under HKEY_CURRENT_USER and a value in it the game keeps (a DWORD not 0
  * once the game has ended; "-" for none); and, optionally after those two,
- * pairs of a place to hold ("client X Y" or "window X Y") and a 24-bit BMP on
- * C: that the screen must show there, pixel for pixel, as the game first
- * shows itself, before any command (pictures taken from Windows 95's own
- * screen at the same moment). The watcher finds the game's
+ * pairs of a place to hold ("client X Y" or "window X Y", or "icon SIZE" for
+ * the game's own icon drawn as the Start menu draws it) and a 24-bit BMP on
+ * C: that must show there, pixel for pixel, as the game first shows itself,
+ * before any command (pictures taken from Windows 95's own screen). The
+ * watcher finds the game's
  * window by its process, posts each command and the click as the game's own
  * menu and mouse would send them, compares the region's pixels on the screen,
  * closes the About box with its OK, answers Yes to a box the game asks before
@@ -113,6 +114,21 @@ __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg,
                                                  unsigned int wParam, long lParam);
 __declspec(dllimport) int __stdcall ClientToScreen(void *hWnd, POINT *lpPoint);
 __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
+__declspec(dllimport) unsigned long __stdcall GetSysColor(int nIndex);
+__declspec(dllimport) int __stdcall FillRect(void *hDC, const RECT *lprc, void *hbr);
+__declspec(dllimport) int __stdcall DrawIconEx(void *hdc, int xLeft, int yTop, void *hIcon,
+                                              int cxWidth, int cyWidth, unsigned int istepIfAniCur,
+                                              void *hbrFlickerFreeDraw, unsigned int diFlags);
+__declspec(dllimport) int __stdcall DestroyIcon(void *hIcon);
+__declspec(dllimport) void *__stdcall CreateCompatibleDC(void *hdc);
+__declspec(dllimport) void *__stdcall CreateCompatibleBitmap(void *hdc, int cx, int cy);
+__declspec(dllimport) void *__stdcall SelectObject(void *hdc, void *h);
+__declspec(dllimport) int __stdcall DeleteDC(void *hdc);
+__declspec(dllimport) int __stdcall DeleteObject(void *ho);
+__declspec(dllimport) void *__stdcall CreateSolidBrush(unsigned long color);
+__declspec(dllimport) unsigned int __stdcall ExtractIconExA(const char *lpszFile, int nIconIndex,
+                                                           void **phiconLarge, void **phiconSmall,
+                                                           unsigned int nIcons);
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
 __declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
 __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int nYPos);
@@ -136,6 +152,8 @@ __declspec(dllimport) long __stdcall RegCloseKey(HKEY hKey);
 #define FILE_SHARE_READ 0x00000001UL
 #define OPEN_EXISTING 3UL
 #define INVALID_HANDLE_VALUE ((void *) -1)
+#define COLOR_MENU 4
+#define DI_NORMAL 0x0003U
 #define WATCH_TIME 60000UL
 #define END_WAIT 30000UL
 #define SETTLE 1500UL
@@ -357,12 +375,39 @@ static void report_wrong(unsigned long wrong, long x, long y, unsigned long seen
 }
 
 /*
- * Whether the screen shows the BMP @p path at @p place, in the window's
- * coordinates ("window X Y") or its client area's ("client X Y"). The picture
- * is a 24-bit BMP, bottom up, as Windows 95's screen gave it; GetPixel reads
- * the screen as a program does.
+ * The program's own first icon at @p size, drawn into a memory DC on the
+ * menu's colour, as the Start menu shows it (SHELL32's extraction): the DC,
+ * its bitmap and the icon are handed back to be let go, whatever comes of it.
  */
-static int held_one(void *window, const char *place_line, const char *path)
+static int drawn_icon(void *screen, const char *program, long size, void **dc_out,
+                      void **bitmap_out, void **old_out, void **icon_out)
+{
+    RECT all = {0, 0, size, size};
+    void *brush;
+
+    *dc_out = CreateCompatibleDC(screen);
+    *bitmap_out = CreateCompatibleBitmap(screen, (int) size, (int) size);
+    if (*dc_out == 0 || *bitmap_out == 0) {
+        return 0;
+    }
+    *old_out = SelectObject(*dc_out, *bitmap_out);
+    brush = CreateSolidBrush(GetSysColor(COLOR_MENU));
+    (void) FillRect(*dc_out, &all, brush);
+    (void) DeleteObject(brush);
+
+    return ExtractIconExA(program, 0, size >= 32 ? icon_out : 0, size >= 32 ? 0 : icon_out, 1) ==
+               1 &&
+           DrawIconEx(*dc_out, 0, 0, *icon_out, (int) size, (int) size, 0, 0, DI_NORMAL);
+}
+
+/*
+ * Whether the BMP @p path shows at @p place: on the screen in the window's
+ * coordinates ("window X Y") or its client area's ("client X Y"), or as the
+ * program's own icon at a size ("icon SIZE"), drawn as the Start menu draws
+ * it. The picture is a 24-bit BMP, bottom up, as Windows 95's screen gave
+ * it; GetPixel reads the screen as a program does.
+ */
+static int held_one(void *window, const char *place_line, const char *path, const char *program)
 {
     static unsigned char picture[PICTURE_ROOM];
     unsigned long size;
@@ -376,14 +421,18 @@ static int held_one(void *window, const char *place_line, const char *path)
     long height;
     long stride;
     long place[2];
-    POINT corner;
+    POINT corner = {0, 0};
     RECT frame;
     void *screen;
+    void *dc;
+    void *bitmap = 0;
+    void *old = 0;
+    void *icon = 0;
+    int placed = 0;
 
     size = read_picture(path, picture);
     if (size < BMP_HEADERS || picture[0] != 'B' || picture[1] != 'M' ||
-        picture[BMP_DEPTH_AT] != 24 || little32(&picture[BMP_COMPRESSION_AT]) != 0 ||
-        app_strlen(place_line) < 7 || numbers(place_line + 7, place, 2) != 2) {
+        picture[BMP_DEPTH_AT] != 24 || little32(&picture[BMP_COMPRESSION_AT]) != 0) {
         return 0;
     }
     bits = little32(&picture[BMP_BITS_AT]);
@@ -393,28 +442,31 @@ static int held_one(void *window, const char *place_line, const char *path)
     if (width <= 0 || height <= 0 || bits + (unsigned long) (stride * height) > size) {
         return 0;
     }
-    if (app_bytes_equal(place_line, "window ", 7) && GetWindowRect(window, &frame)) {
-        corner.x = frame.left + place[0];
-        corner.y = frame.top + place[1];
-    } else if (app_bytes_equal(place_line, "client ", 7)) {
-        corner.x = place[0];
-        corner.y = place[1];
-        if (!ClientToScreen(window, &corner)) {
-            return 0;
-        }
-    } else {
-        return 0;
-    }
 
     screen = GetDC(0);
-    for (long y = 0; y < height; y++) {
+    dc = screen;
+    if (app_bytes_equal(place_line, "window ", 7) && numbers(place_line + 7, place, 2) == 2 &&
+        GetWindowRect(window, &frame)) {
+        corner.x = frame.left + place[0];
+        corner.y = frame.top + place[1];
+        placed = 1;
+    } else if (app_bytes_equal(place_line, "client ", 7) && numbers(place_line + 7, place, 2) == 2) {
+        corner.x = place[0];
+        corner.y = place[1];
+        placed = ClientToScreen(window, &corner);
+    } else if (app_bytes_equal(place_line, "icon ", 5) && numbers(place_line + 5, place, 1) == 1 &&
+               place[0] == width && width == height) {
+        placed = drawn_icon(screen, program, width, &dc, &bitmap, &old, &icon);
+    }
+
+    for (long y = 0; placed && y < height; y++) {
         const unsigned char *row = &picture[bits + (unsigned long) ((height - 1 - y) * stride)];
 
         for (long x = 0; x < width; x++) {
             unsigned long wanted = (unsigned long) row[x * 3 + 2] |
                                    (unsigned long) row[x * 3 + 1] << 8 |
                                    (unsigned long) row[x * 3] << 16;
-            unsigned long seen = GetPixel(screen, corner.x + x, corner.y + y);
+            unsigned long seen = GetPixel(dc, corner.x + x, corner.y + y);
 
             if (seen != wanted) {
                 if (wrong == 0) {
@@ -427,12 +479,24 @@ static int held_one(void *window, const char *place_line, const char *path)
             }
         }
     }
+    if (dc != screen && dc != 0) {
+        if (old != 0) {
+            (void) SelectObject(dc, old);
+        }
+        (void) DeleteDC(dc);
+    }
+    if (bitmap != 0) {
+        (void) DeleteObject(bitmap);
+    }
+    if (icon != 0) {
+        (void) DestroyIcon(icon);
+    }
     (void) ReleaseDC(0, screen);
     if (wrong != 0) {
         report_wrong(wrong, first_x, first_y, first_seen, first_wanted);
     }
 
-    return wrong == 0;
+    return placed && wrong == 0;
 }
 
 /* Whether every hold STDIN.TXT names after the kept key and value holds; true for none. */
@@ -441,7 +505,7 @@ static int held(void *window, char **lines, int count)
     int all = 1;
 
     for (int at = KEPT_LINES; at + 1 < count; at += 2) {
-        all = held_one(window, lines[at], lines[at + 1]) && all;
+        all = held_one(window, lines[at], lines[at + 1], lines[0]) && all;
     }
 
     return all;

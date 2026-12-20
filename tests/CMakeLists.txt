@@ -25120,6 +25120,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 SOURCE app_w16_game.c
                 DEF kernel32_w16_game.def
                 LIBRARIES user32_w16_game.def gdi32_w16_game.def advapi32_w16_game.def
+                          shell32_w16_game.def
                 PROFILE minimal
                 OUT_VARIABLE FOREVER95_APP_W16_GAME_FIXTURE)
             forever95_build_pe_fixture(
@@ -25927,7 +25928,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             if(winmine_exe)
                 set(winmine_holds "")
                 if(winmine_board)
-                    set(winmine_holds "client 0 0" "${winmine_board}")
+                    list(APPEND winmine_holds "client 0 0" "${winmine_board}")
                 endif()
                 forever95_add_w16_game_test(winmine winmine.txt
                     ENTRIES "file WINDOWS\\WINMINE.EXE ${winmine_exe}\n"
@@ -25935,14 +25936,24 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     HOLDS ${winmine_holds})
             endif()
 
-            # Solitaire: a new deal, the deck turned onto the waste pile.
+            # Solitaire: a new deal, the deck turned onto the waste pile; its own
+            # 16x16 icon, as Windows 95's Start menu showed it (ADR-515; the
+            # other two games' small icons are shrunk there, unmeasured: B8).
             forever95_local_binary(
                 sol_exe "apps/SOL.EXE"
                 "c893af023528f919c67c7831d12e669837149c8ee3516b1bdd1b35d8998a114e")
+            forever95_local_binary(
+                sol_icon "w16/games/icon-sol.bmp"
+                "887087ae830f55aa74b3ba30275d12d5961ab2c0e56d00e9097e812b4d00147f")
             if(sol_exe)
+                set(sol_holds "")
+                if(sol_icon)
+                    list(APPEND sol_holds "icon 16" "${sol_icon}")
+                endif()
                 forever95_add_w16_game_test(sol sol.txt
                     ENTRIES "file WINDOWS\\SOL.EXE ${sol_exe}\n"
-                    FILES "${sol_exe}")
+                    FILES "${sol_exe}"
+                    HOLDS ${sol_holds})
             endif()
 
             # FreeCell, with Windows 95's 16-bit CARDS.DLL in C:\\WINDOWS\\SYSTEM: a
