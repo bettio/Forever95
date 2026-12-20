@@ -294,6 +294,7 @@ add_library(forever95_core OBJECT
     kernel/pe/reloc.c
     kernel/pe/exports.c
     kernel/pe/resource.c
+    kernel/pe/ne_resource.c
     kernel/pe/validate.c
     kernel/pe/classify.c
     kernel/win32/calendar.c

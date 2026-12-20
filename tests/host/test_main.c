@@ -179,6 +179,7 @@ static const Suite suites[] = {
     {"w16_entry", test_w16_entry},
     {"w16_user", test_w16_user},
     {"w16_res", test_w16_res},
+    {"w16_ne_resource", test_w16_ne_resource},
     {"w16_handles", test_w16_handles},
     {"w16_proc", test_w16_proc},
     {"w16_msg", test_w16_msg},

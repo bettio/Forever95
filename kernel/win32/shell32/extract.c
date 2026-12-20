@@ -12,7 +12,9 @@
  * The icons of another program's file, as a shell shows them (ADR-189). A
  * program is still a boot module, not a file on C: (ADR-168), so the name is
  * found as CreateProcessA finds a program: bare, or in the root of C:. Its
- * icon groups are read from its bytes as they are, without loading it.
+ * icon groups are read from its bytes as they are, without loading it: a PE
+ * image's resource directory, or a 16-bit Windows module's resource table
+ * (ADR-515).
  */
 
 #include "shell32.h"
@@ -21,6 +23,7 @@
 #include "kernel32.h"
 #include "libk.h"
 #include "load_set.h"
+#include "ne_resource.h"
 #include "process.h"
 #include "resource.h"
 #include "user32_internal.h"
@@ -37,6 +40,7 @@ typedef struct
 {
     PeHeaders headers;
     PeResourceFile file;
+    NeResourceFile ne_file;
     PeResourceSource source;
 } ExtractImage;
 
@@ -101,7 +105,14 @@ static extract_open_t open_image(const ExtractRead *read)
     if (pe_validate(bytes, size, PeImageWindowsExecutable, &image.headers) != PeOk &&
         pe_validate(bytes, size, PeImageExecutable, &image.headers) != PeOk &&
         pe_validate(bytes, size, PeImageLibrary, &image.headers) != PeOk) {
-        return ExtractNotImage;
+        /*
+         * A 16-bit module's groups are counted and taken as a PE's are, so
+         * one with none counts 0 and gives no icon (PROVISIONAL: Windows
+         * 95's answers for an NE file without icons are unmeasured, B8).
+         */
+        image.ne_file = (NeResourceFile) {bytes, size};
+        return ne_resource_file_source(&image.ne_file, &image.source) ? ExtractFound
+                                                                      : ExtractNotImage;
     }
 
     image.file = (PeResourceFile) {bytes, size, &image.headers};

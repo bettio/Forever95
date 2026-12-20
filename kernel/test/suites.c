@@ -420,6 +420,7 @@
 #define GUI_FOREIGN_NE_SUITE "gui.foreign_ne"
 #define GUI_W16_RUN_SUITE "gui.w16_run"
 #define GUI_W16_WATCH_SUITE "gui.w16_watch"
+#define GUI_W16_EXTRACT_ICON_SUITE "gui.w16_extract_icon"
 #define GUI_W16_GAME_SUITE "gui.w16_game"
 #define GUI_WRITE_README_SUITE "gui.write_readme"
 #define GUI_ACROBAT_SETUP_SUITE "gui.acrobat_setup"
@@ -5336,6 +5337,21 @@ static void run_w16_run_suite(const SuiteContext *context)
         {"w16_started", APP_W16_RUN_STARTED},   {"w16_ended", APP_W16_RUN_ENDED},
         {"w16_code", APP_W16_RUN_CODE},         {"w16_keys", APP_W16_RUN_KEYS},
         {"w16_unlisted", APP_W16_RUN_UNLISTED},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
+/* ADR-515: a 16-bit module's icons taken from its file on C:, as a shell takes them. */
+static void run_w16_extract_icon_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"w16_extract_count", APP_W16_EXTRACT_COUNT},
+        {"w16_extract_places", APP_W16_EXTRACT_PLACES},
+        {"w16_extract_numbered", APP_W16_EXTRACT_NUMBERED},
+        {"w16_extract_both", APP_W16_EXTRACT_BOTH},
+        {"w16_extract_file_info", APP_W16_EXTRACT_FILE_INFO},
+        {"w16_extract_none", APP_W16_EXTRACT_NONE},
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
@@ -14825,6 +14841,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_w16_run_suite(context);
     } else if (strcmp(name, GUI_W16_WATCH_SUITE) == 0) {
         run_w16_watch_suite(context);
+    } else if (strcmp(name, GUI_W16_EXTRACT_ICON_SUITE) == 0) {
+        run_w16_extract_icon_suite(context);
     } else if (strcmp(name, GUI_W16_GAME_SUITE) == 0) {
         run_w16_game_suite(context);
     } else if (strcmp(name, GUI_WRITE_README_SUITE) == 0) {

@@ -3473,6 +3473,17 @@
 #define APP_W16_RUN_KEYS 0x0008
 #define APP_W16_RUN_UNLISTED 0x0010
 
+/*
+ * gui.w16_extract_icon: a 16-bit module's icons taken from its file, as a
+ * shell takes them (ADR-515).
+ */
+#define APP_W16_EXTRACT_COUNT 0x0001
+#define APP_W16_EXTRACT_PLACES 0x0002
+#define APP_W16_EXTRACT_NUMBERED 0x0004
+#define APP_W16_EXTRACT_BOTH 0x0008
+#define APP_W16_EXTRACT_FILE_INFO 0x0010
+#define APP_W16_EXTRACT_NONE 0x0020
+
 /* gui.w16_watch: an installer from C: watched to its box and its end (ADR-283). */
 #define APP_W16_WATCH_STARTED 0x0001
 #define APP_W16_WATCH_DIALOG 0x0002

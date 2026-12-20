@@ -180,6 +180,7 @@ void test_w16_task(void);
 void test_w16_entry(void);
 void test_w16_user(void);
 void test_w16_res(void);
+void test_w16_ne_resource(void);
 void test_w16_handles(void);
 void test_w16_proc(void);
 void test_w16_msg(void);

@@ -7,6 +7,7 @@
 #include "resource.h"
 
 #include "libk.h"
+#include "ne_resource.h"
 
 #define DIRECTORY_SIZE 16
 #define DIRECTORY_NAMED_OFFSET 12
@@ -292,6 +293,10 @@ pe_resource_lookup_t pe_resource_find_language(const PeResourceSource *source,
     uint32_t target;
     pe_resource_lookup_t found;
 
+    /* A 16-bit module's resources have no languages (ADR-515). */
+    if (ne_resource_is_ne(source)) {
+        return ne_resource_find(source, type, name, out);
+    }
     if (source->directory_size == 0) {
         return PeResourceMissing;
     }
@@ -330,6 +335,9 @@ pe_resource_lookup_t pe_resource_entry(const PeResourceSource *source, uint32_t 
     uint32_t rva;
     uint32_t size;
 
+    if (ne_resource_is_ne(source)) {
+        return ne_resource_entry(source, entry_rva, out);
+    }
     if (entry_rva < source->directory_rva || !read_u32(source, offset, &rva) ||
         !read_u32(source, offset + 4, &size) || (uint64_t) rva + size > UINT32_MAX) {
         return PeResourceBroken;
@@ -348,6 +356,12 @@ pe_resource_lookup_t pe_resource_string(const PeResourceSource *source, uint16_t
     PeResourceName type = pe_resource_id(PE_RESOURCE_STRING);
     PeResourceName block = pe_resource_id((uint16_t) (id / STRINGS_PER_BLOCK + 1));
     PeResourceData data;
+
+    /* A 16-bit string table holds counted 8-bit strings, which nothing reads through here. */
+    if (ne_resource_is_ne(source)) {
+        return PeResourceMissing;
+    }
+
     pe_resource_lookup_t found = pe_resource_find(source, &type, &block, &data);
 
     if (found != PeResourceFound) {
@@ -407,6 +421,9 @@ uint32_t pe_resource_count(const PeResourceSource *source, const PeResourceName 
     uint16_t named;
     uint16_t numbered;
 
+    if (ne_resource_is_ne(source)) {
+        return ne_resource_count(source, type);
+    }
     if (type_directory(source, type, &offset) != PeResourceFound ||
         !read_u16(source, offset + DIRECTORY_NAMED_OFFSET, &named) ||
         !read_u16(source, offset + DIRECTORY_ID_OFFSET, &numbered)) {
@@ -449,6 +466,11 @@ pe_resource_lookup_t pe_resource_nth(const PeResourceSource *source, const PeRes
 {
     uint32_t offset;
     uint32_t name;
+
+    if (ne_resource_is_ne(source)) {
+        return ne_resource_nth(source, type, index, name_out);
+    }
+
     pe_resource_lookup_t found = type_directory(source, type, &offset);
 
     if (found != PeResourceFound) {

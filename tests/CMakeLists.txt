@@ -195,6 +195,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/pe/reloc.c"
         "${CMAKE_SOURCE_DIR}/kernel/pe/exports.c"
         "${CMAKE_SOURCE_DIR}/kernel/pe/resource.c"
+        "${CMAKE_SOURCE_DIR}/kernel/pe/ne_resource.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/handles.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/tls.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/k32_registry.c"
@@ -463,6 +464,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/w16host/iconres.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/template16.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_res.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_w16_ne_resource.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/handles16.c"
         "${CMAKE_SOURCE_DIR}/programs/w16host/widen16.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_w16_handles.c"
@@ -485,7 +487,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list display_vbe display_present disk_image fat_match iso9660 device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list display_vbe display_present disk_image fat_match iso9660 device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -24982,6 +24984,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 NAME W16RES SOURCES res.c res.rc res.icon res.cursor res.bitmap
                 OUT_VARIABLE w16_res_program)
             forever95_build_ne_fixture(
+                NAME W16ICONS SOURCES icons.c icons.rc demo.icon res.icon
+                OUT_VARIABLE w16_icons_program)
+            forever95_build_ne_fixture(
                 NAME W16DLG SOURCES dlg.c dlgjunk.asm dlg.rc res.icon OUT_VARIABLE w16_dlg_program)
             forever95_build_ne_fixture(NAME W16MORE SOURCES more.c OUT_VARIABLE w16_more_program)
             forever95_build_ne_fixture(NAME W16BCAST SOURCES bcast.c OUT_VARIABLE w16_bcast_program)
@@ -26501,6 +26506,51 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "PANIC:"
                     "CPU_EXCEPTION:"
                     "USER_EXCEPTION:")
+
+            # ADR-515: a 16-bit module's icons taken from its file on C:, as a
+            # shell takes them: W16ICONS's two groups, the named SUN and 7,
+            # counted, taken by their places in its resource table and by
+            # number, at both sizes and through SHGetFileInfoA, each told
+            # apart by its pixels; W16HELLO, which has no icon, counts none.
+            forever95_build_pe_fixture(
+                NAME app_w16_extract_icon
+                SOURCE app_w16_extract_icon.c
+                DEF kernel32_w16_extract_icon.def
+                LIBRARIES user32_w16_extract_icon.def gdi32_w16_extract_icon.def
+                          shell32_w16_extract_icon.def
+                PROFILE minimal
+                GUI
+                OUT_VARIABLE w16_extract_icon_fixture)
+            set(w16_icons_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/w16_icons.txt")
+            forever95_write_if_changed("${w16_icons_manifest}"
+                "file W16ICONS.EXE ${w16_icons_program}\n"
+                "file W16HELLO.EXE ${w16_hello_program}\n")
+            forever95_build_disk(
+                NAME w16_icons
+                MANIFEST "${w16_icons_manifest}"
+                FILES "${w16_icons_program}" "${w16_hello_program}"
+                OUT_VARIABLE w16_icons_disk)
+            forever95_add_qemu_test(
+                NAME gui.w16_extract_icon
+                APP "${w16_extract_icon_fixture}"
+                SYSTEM c_drive
+                LIBRARIES "${w16_icons_disk}"
+                LABELS "component;win32;gui;win16"
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "CHECK: w16_extract_count PASS"
+                    "CHECK: w16_extract_places PASS"
+                    "CHECK: w16_extract_numbered PASS"
+                    "CHECK: w16_extract_both PASS"
+                    "CHECK: w16_extract_file_info PASS"
+                    "CHECK: w16_extract_none PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
 
             # W1's Q101DLG: a 16-bit dialog from its template, the messages it
             # and a custom control get as it is made, its controls, Tab, an
