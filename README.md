@@ -309,11 +309,12 @@ them out; `cmake --build build-dev-gui --target pc-installer` makes them.
 `forever95-setup.iso` is Forever95's Setup CD, a data CD with nothing to boot, and
 `hand.f95setup.img` a FreeDOS machine with a CD driver and nothing of Forever95's, to install it on.
 At its prompt `d:\setup` runs Setup's DOS stage: it copies Forever95 to `C:\WINDOWS`, keeping in
-`C:\F95OLD` what it replaces, copies a Windows 95 CD's cabinets to `C:\WIN95` when one is in a CD
-drive (it asks for one, and ESC goes on without it), makes Forever95 the machine's start and starts
-it. Forever95's first start shows Setup's wizard, which takes Windows 95's programs that Forever95
-runs from a Windows source, if there is one, makes their Start menu shortcuts, and restarts the
-machine into Forever95. `tools/win95-cabinets.sh --cd win95.img` takes a Windows 95 disk image's CD
+`C:\F95OLD` what it replaces, makes Forever95 the machine's start and starts it. Forever95's first
+start shows Setup's wizard, which takes Windows 95's programs that Forever95 runs from a Windows
+source, if there is one, makes their Start menu shortcuts, and restarts the machine into Forever95.
+A Windows 95 CD is one: put it in a CD-ROM drive before the wizard comes, and Forever95 reads its
+`WIN95` folder itself (a copy of that folder in `C:\WIN95` is taken first, as an OEM's machine
+has it). `tools/win95-cabinets.sh --cd win95.img` takes a Windows 95 disk image's CD
 cabinets into `local/f95/win95cd`, from which the build makes a Windows 95 CD for the local tests;
 `tools/win95-machine.sh win95.img` takes its `C:\WINDOWS` and `C:\Program Files` into
 `local/f95/win95machine`, from which `hand.f95win95.img` is a Windows 95 machine at MS-DOS mode's

@@ -9473,13 +9473,14 @@ if(FOREVER95_GUI)
                         "2:F95: starting the kernel" "2:INIT: starting SHELL.EXE"
                         "1:COMPONENT_OUT: atapi: the CD-ROM drive: QEMU DVD-ROM"
                         "1:COMPONENT: cdfs ready" "2:COMPONENT: cdfs ready"
-            REJECT "SETUP: cannot" "INIT: the session ended to shut down")
+            REJECT "SETUP: cannot" "SETUP: put in a Windows 95 CD"
+                   "INIT: the session ended to shut down")
     endif()
     # The same with a Windows 95 CD in the second CD drive (local, made from
-    # Windows 95's own cabinets; ADR-459): SETUP copies its cabinets to
-    # C:\WIN95 by itself, and Setup takes every component Forever95 runs from
-    # them, each file of its size and each shortcut naming its program
-    # (ADR-456). The machine is larger, for the cabinets.
+    # Windows 95's own cabinets; ADR-459): Forever95 reads it as E:, and Setup
+    # takes every component Forever95 runs from its cabinets there (ADR-469),
+    # each file of its size and each shortcut naming its program (ADR-456),
+    # nothing copied to C:\WIN95. The machine is larger, for what it takes.
     # What it takes is held byte for byte, too, to the copies local/ pins of the
     # same Windows 95, put on the machine's copy in C:\F95TEST\REF: among them
     # MFC30.DLL, which goes on from one cabinet into the next, a 16-bit game
@@ -9516,11 +9517,11 @@ if(FOREVER95_GUI)
             TIMEOUT 900
             BOOT_INPUT "1:f95_setup_dos_cd.script:DOS: ready"
             BOOT_DONE "2:RUN: waiting for input"
-            BOOT_EXPECT "1:SETUP: copied 30 cabinets to C:\\WIN95"
+            BOOT_EXPECT "1:COMPONENT_OUT: cdfs_slave: E: holds WIN95"
                         "1:INIT: starting C:\\F95TEST\\SETWATCH.EXE"
                         "1:INIT: the session ended to restart" "2:INIT: starting SHELL.EXE"
             REJECT "SETUP: cannot" "SETUP: put in a Windows 95 CD"
-                   "INIT: the session ended to shut down"
+                   "SETUP: copying Windows 95's cabinets" "INIT: the session ended to shut down"
             LABELS local)
     endif()
     # Setup taking over Windows 95 (ADR-457; local, the reference's Windows):
@@ -9544,7 +9545,7 @@ if(FOREVER95_GUI)
             BOOT_DONE "2:RUN: waiting for input"
             BOOT_EXPECT "1:SETUP: Windows is in C:\\WINDOWS"
                         "1:SETUP: F95 starts this machine through C:\\WINDOWS\\WIN.COM"
-                        "1:SETUP: no CD-ROM drive" "1:INIT: starting C:\\F95TEST\\SETWATCH.EXE"
+                        "1:INIT: starting C:\\F95TEST\\SETWATCH.EXE"
                         "1:INIT: the session ended to restart" "2:F95: starting the kernel"
                         "2:INIT: starting SHELL.EXE"
             REJECT "SETUP: cannot" "INIT: the session ended to shut down"
@@ -9566,8 +9567,7 @@ if(FOREVER95_GUI)
             TIMEOUT 300
             BOOT_INPUT "1:f95_setup_folder.script:DOS: ready"
             BOOT_DONE "2:RUN: waiting for input"
-            BOOT_EXPECT "1:SETUP: no CD-ROM drive"
-                        "1:SETUP: F95 starts this machine from C:\\AUTOEXEC.BAT"
+            BOOT_EXPECT "1:SETUP: F95 starts this machine from C:\\AUTOEXEC.BAT"
                         "1:INIT: starting C:\\F95TEST\\SETWATCH.EXE"
                         "1:INIT: the session ended to restart" "2:F95: starting the kernel"
                         "2:INIT: starting SHELL.EXE"
@@ -9586,8 +9586,7 @@ if(FOREVER95_GUI)
             TIMEOUT 300
             BOOT_INPUT "1:f95_setup_folder.script:DOS: ready"
             BOOT_DONE "2:RUN: waiting for input"
-            BOOT_EXPECT "1:SETUP: no CD-ROM drive"
-                        "1:SETUP: F95 starts this machine from C:\\AUTOEXEC.BAT"
+            BOOT_EXPECT "1:SETUP: F95 starts this machine from C:\\AUTOEXEC.BAT"
                         "1:INIT: starting C:\\F95TEST\\SETWATCH.EXE"
                         "1:INIT: the session ended to restart" "2:F95: starting the kernel"
                         "2:INIT: starting SHELL.EXE"

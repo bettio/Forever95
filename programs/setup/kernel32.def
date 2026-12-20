@@ -16,6 +16,8 @@ GetFileSize@8
 VirtualAlloc@16
 VirtualFree@12
 FindFirstFileA@8
+GetLogicalDrives@0
+GetDriveTypeA@4
 FindNextFileA@8
 FindClose@4
 lstrlenA@4

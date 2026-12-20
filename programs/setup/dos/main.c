@@ -7,9 +7,9 @@
 /*
  * SETUP.EXE, the Setup CD's DOS stage (ADR-454). It copies Forever95's files
  * from the F95 folder beside it onto C:, as SETUP.INI's [Files] lists them,
- * keeping in C:\F95OLD whatever of the machine's own they replace; copies a
- * Windows 95 CD's cabinets to C:\WIN95 when DOS can read one; makes F95 the
- * machine's start; has Forever95's first start run what SETUP.INI names;
+ * keeping in C:\F95OLD whatever of the machine's own they replace; makes F95
+ * the machine's start; has Forever95's first start run what SETUP.INI names,
+ * whose Setup reads a Windows 95 CD itself (ADR-469);
  * and starts F95, which starts Forever95. What it does goes on COM1 too, a
  * "SETUP: " line a step, where a test follows it.
  *
@@ -49,7 +49,6 @@
 #define CONFIG_SYS "C:\\CONFIG.SYS"
 #define START_LIST "C:\\WINDOWS\\SYSTEM\\F95\\START.LST"
 #define START_LIST_TWO_DISKS "C:\\WINDOWS\\SYSTEM\\F95\\START2.LST"
-#define WIN95_FOLDER "C:\\WIN95\\"
 #define WINDOWS_FOLDER "C:\\WINDOWS"
 
 typedef struct Setup
@@ -439,84 +438,6 @@ static bool copy_files(void)
     return true;
 }
 
-/* Every cabinet of a Windows 95 CD's WIN95 folder into C:\WIN95, the source Forever95's Setup
- * reads. */
-static bool copy_cabinets(char letter)
-{
-    static Dos16Find found;
-    static char folder[] = "?:\\WIN95\\";
-    uint32_t count = 0;
-
-    folder[0] = letter;
-    if (!join(setup.value, folder, "*.CAB")) {
-        return false;
-    }
-    screen_start("Please wait");
-    screen_text(4, "Setup is copying the Windows 95 CD's cabinets to C:\\WIN95.");
-    say_path("SETUP: copying Windows 95's cabinets from ", folder, "");
-    if (!join(setup.target, WIN95_FOLDER, "X") || !make_folders(setup.target)) {
-        return false;
-    }
-    for (bool more = dos16_find_first(setup.value, ANY_FILE, &found); more;
-         more = dos16_find_next(&found)) {
-        if (!join(setup.source, folder, dos16_find_name(&found)) ||
-            !join(setup.target, WIN95_FOLDER, dos16_find_name(&found))) {
-            return fail("copy ", dos16_find_name(&found));
-        }
-        screen_line(6, setup.target);
-        if (!copy_bytes(setup.source, setup.target)) {
-            return false;
-        }
-        count++;
-    }
-    say_number("SETUP: copied ", count, " cabinets to C:\\WIN95");
-
-    return true;
-}
-
-/*
- * A Windows 95 CD is any CD with cabinets in its WIN95 folder. With none in
- * its drives, Setup asks for one: the Setup CD can come out, since every
- * file of its own is on C: by now.
- */
-static bool windows_cd(void)
-{
-    static Dos16Find found;
-    static char pattern[] = "?:\\WIN95\\*.CAB";
-    uint32_t count;
-    uint32_t first;
-
-    if (!dos16_cd_drives(&count, &first)) {
-        dos16_serial_line("SETUP: no CD-ROM drive for a Windows 95 CD");
-        return true;
-    }
-    for (;;) {
-        for (uint32_t drive = first; drive < first + count; drive++) {
-            pattern[0] = (char) ('A' + drive);
-            if (dos16_find_first(pattern, ANY_FILE, &found)) {
-                return copy_cabinets(pattern[0]);
-            }
-        }
-        screen_start("ENTER=Continue  ESC=Skip");
-        screen_text(4, "If you have a Windows 95 CD, Setup can copy its cabinets to "
-                       "C:\\WIN95. Forever95's Setup then takes Windows 95's programs from "
-                       "them.\n\nTo copy them, put the Windows 95 CD in a CD-ROM drive and press "
-                       "ENTER.\n\nTo go on without them, press ESC.");
-        dos16_keys_drop();
-        dos16_serial_line("SETUP: put in a Windows 95 CD, or press ESC");
-
-        uint32_t key;
-
-        do {
-            key = dos16_key();
-        } while (key != DOS16_KEY_ENTER && key != DOS16_KEY_ESCAPE);
-        if (key == DOS16_KEY_ESCAPE) {
-            dos16_serial_line("SETUP: no Windows 95 CD");
-            return true;
-        }
-    }
-}
-
 /* A text file Setup changes, read whole; an absent one is empty. */
 static bool read_for_edit(const char *path, uint32_t *length)
 {
@@ -720,7 +641,7 @@ int dos16_main(void)
         dos16_say("SETUP: Forever95 was not installed");
         return 1;
     }
-    if (!copy_files() || !windows_cd() || !make_start() || !make_first_start()) {
+    if (!copy_files() || !make_start() || !make_first_start()) {
         return 1;
     }
     start_f95();

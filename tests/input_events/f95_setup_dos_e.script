@@ -1,7 +1,6 @@
 # Setup's DOS stage from FreeDOS's prompt with a second hard disk, D:, so
-# the CD is E:: E:\SETUP typed, ENTER at its
-# welcome screen, and ESC at its question for a Windows 95 CD, each once
-# SETUP has said on COM1 that it waits for that key.
+# the CD is E:: E:\SETUP typed, and ENTER at its welcome screen once SETUP
+# has said on COM1 that it waits for that key.
 wait 1500 # the batch file that said it is ready ends, and the prompt comes
 tap e
 tap shift semicolon
@@ -14,5 +13,3 @@ tap p
 tap ret
 until SETUP: press ENTER to install Forever95
 tap ret
-until SETUP: put in a Windows 95 CD, or press ESC
-tap esc

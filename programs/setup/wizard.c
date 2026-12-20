@@ -49,7 +49,7 @@ static const char *const source_texts[SetupSourceCount] = {
 static const WORD source_rows[SetupSourceCount] = {78, 92, 106, 136};
 #define CABINET_PATH_ROW 120
 
-/* Where SETUP.EXE puts a Windows 95 CD's cabinets, and where an OEM's copy of the CD is. */
+/* A copy of a Windows 95 CD's cabinets on C:, where an OEM's copy of the CD is. */
 #define CABINETS_FOLDER "C:\\WIN95"
 
 static WORD template_words[TEMPLATE_WORDS];
@@ -137,8 +137,9 @@ static const void *make_template(void)
                       (WORD) (SETUP_ID_SOURCE_FIRST + source), CLASS_BUTTON, source_texts[source]);
         items++;
     }
+    /* The folder Setup found, which leaving the page reads back. */
     at = put_item(at, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, PAGE_LEFT + 16, CABINET_PATH_ROW,
-                  PAGE_WIDTH - 16, 12, SETUP_ID_CABINET_PATH, CLASS_EDIT, CABINETS_FOLDER);
+                  PAGE_WIDTH - 16, 12, SETUP_ID_CABINET_PATH, CLASS_EDIT, wizard_state->cabinets);
     items++;
     /* The progress bar is made at WM_INITDIALOG over this, a class of this program's own. */
     at = put_item(at, SS_LEFT, PAGE_LEFT, 84, PAGE_WIDTH, 10, SETUP_ID_PROGRESS, CLASS_STATIC, "");
@@ -398,6 +399,34 @@ static BOOL has_cabinets(const char *folder)
     return TRUE;
 }
 
+/*
+ * The cabinets Setup offers first: C:\WIN95's, else the WIN95 folder of a
+ * Windows 95 CD in a CD-ROM drive, the first drive's that has one (ADR-469);
+ * FALSE for none.
+ */
+static BOOL find_cabinets(char *folder)
+{
+    DWORD drives = GetLogicalDrives();
+
+    if (has_cabinets(CABINETS_FOLDER)) {
+        lstrcpyA(folder, CABINETS_FOLDER);
+        return TRUE;
+    }
+    for (int letter = 0; letter < 26; letter++) {
+        char root[4] = {(char) ('A' + letter), ':', '\\', '\0'};
+        char cd[] = "?:\\WIN95";
+
+        cd[0] = root[0];
+        if ((drives & (1UL << letter)) != 0 && GetDriveTypeA(root) == DRIVE_CDROM &&
+            has_cabinets(cd)) {
+            lstrcpyA(folder, cd);
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
 int setup_wizard_run(SetupState *state, HWND backdrop)
 {
     int result;
@@ -412,7 +441,7 @@ int setup_wizard_run(SetupState *state, HWND backdrop)
     lstrcpyA(state->cabinets, CABINETS_FOLDER);
     state->found[SetupSourceWindows] = setup_install_windows_found();
     state->found[SetupSourceSecondDisk] = setup_install_second_disk_found();
-    if (has_cabinets(CABINETS_FOLDER)) {
+    if (find_cabinets(state->cabinets)) {
         state->source = SetupSourceCabinets;
     }
     /* An old installation's files are copied whole; cabinets' must be decompressed. */

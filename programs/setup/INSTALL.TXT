@@ -5,7 +5,8 @@ Setup installs Forever95 on a PC that runs DOS: FreeDOS, or the MS-DOS of
 Windows 95 or Windows 98. Setup copies Forever95 into C:\WINDOWS, keeps in
 C:\F95OLD each file it replaces, makes Forever95 start with the PC, and
 starts it. Forever95's first start finishes Setup in a window, where it
-can take Windows 95's own programs from a Windows found on the PC.
+can take Windows 95's own programs from a Windows found on the PC, or from
+a Windows 95 CD: put it in a CD-ROM drive before that window comes.
 
 A PC that runs DOS already
 --------------------------
