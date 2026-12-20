@@ -344,6 +344,7 @@
 #define COMPONENT_WAVE_SUITE "component.wave"
 #define DSOUND_BUFFERS_SUITE "dsound.buffers"
 #define DSOUND_BUFFERS_NONE_SUITE "dsound.buffers_none"
+#define DSOUND_MIX_SUITE "dsound.mix"
 #define GUI_WINMM_WAVEOUT_SUITE "gui.winmm_waveout"
 #define GUI_WINMM_PLAYSOUND_SUITE "gui.winmm_playsound"
 #define GUI_WINMM_TIME_SUITE "gui.winmm_time"
@@ -4549,6 +4550,21 @@ static void run_dsound_buffers_suite(const SuiteContext *context)
     };
 
     run_wave_checks(context, buffers_checks, sizeof(buffers_checks) / sizeof(buffers_checks[0]), 2);
+    qemu_test_check("dsound_buffers_freed", sound_buffers_live() == 0);
+}
+
+/* DirectSound's buffers mixed by the audio server (ADR-493): the arpeggio played from one. */
+static void run_dsound_mix_suite(const SuiteContext *context)
+{
+    static const AppCheck mix_checks[] = {
+        {"dsound_mix_made", APP_SOUND_MIX_MADE},
+        {"dsound_mix_moved", APP_SOUND_MIX_MOVED},
+        {"dsound_mix_ended", APP_SOUND_MIX_ENDED},
+        {"dsound_mix_wrapped", APP_SOUND_MIX_WRAPPED},
+        {"dsound_mix_stopped", APP_SOUND_MIX_STOPPED},
+    };
+
+    run_wave_checks(context, mix_checks, sizeof(mix_checks) / sizeof(mix_checks[0]), 2);
     qemu_test_check("dsound_buffers_freed", sound_buffers_live() == 0);
 }
 
@@ -14422,6 +14438,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dsound_buffers_suite(context);
     } else if (strcmp(name, DSOUND_BUFFERS_NONE_SUITE) == 0) {
         run_dsound_buffers_none_suite(context);
+    } else if (strcmp(name, DSOUND_MIX_SUITE) == 0) {
+        run_dsound_mix_suite(context);
 #ifdef CONFIG_GUI
     } else if (strcmp(name, GUI_WINMM_WAVEOUT_SUITE) == 0) {
         run_winmm_waveout_suite(context);

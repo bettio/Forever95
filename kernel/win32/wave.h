@@ -41,6 +41,13 @@ void wave_process_ended(const Win32Process *process);
 /** @brief A server offered a device that plays: for the tests. */
 bool wave_ready(void);
 
+/** @brief @p component is the server whose device the kernel holds (ADR-493's calls are its alone).
+ */
+bool wave_is_server(const Component *component);
+
+/** @brief The server is told that a DirectSound buffer plays: it mixes it from its next piece. */
+void wave_kick(void);
+
 /** @brief A process holds the device's stream: for the tests. */
 bool wave_held(void);
 

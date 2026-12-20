@@ -136,6 +136,30 @@ uint32_t forever95_offer_sound(SoundServerHeader *region, void *data, uint32_t c
     return id;
 }
 
+uint32_t forever95_sound_next(uint32_t after, SoundServerBuffer *into, uint32_t room)
+{
+    uint32_t id = COMPONENT_CALL_SOUND_NEXT;
+    uint32_t name = after;
+    uint32_t to = (uint32_t) into;
+    uint32_t most = room;
+
+    __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(name), "+d"(to), "+b"(most) : : "memory");
+
+    return id;
+}
+
+uint32_t forever95_sound_done(uint32_t name, const void *state, uint32_t used)
+{
+    uint32_t id = COMPONENT_CALL_SOUND_DONE;
+    uint32_t which = name;
+    uint32_t from = (uint32_t) state;
+    uint32_t taken = used;
+
+    __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(which), "+d"(from), "+b"(taken) : : "memory");
+
+    return id;
+}
+
 uint32_t forever95_bios_megabyte(void)
 {
     uint32_t id = COMPONENT_CALL_BIOS_MEGABYTE;

@@ -130,6 +130,25 @@
 #define COMPONENT_CALL_MAP_FRAMEBUFFER 0xE00BU
 #define COMPONENT_FRAMEBUFFER_MAX 0x1000000U
 
+/*
+ * DirectSound's buffers, read by the audio server through the kernel
+ * (ADR-493), for the wave device's server alone: another component is ended.
+ * 0xE010, the next buffer: in, ECX the name of the buffer after which to look,
+ * 0 for the first, EDX where a sound_server.h SoundServerBuffer goes with its
+ * samples after it, EBX the most bytes of samples to copy (SOUND_SERVER_READ_MAX
+ * at most). Out: EAX the playing buffer with the least name past ECX, 0 when
+ * none plays; its head written and its samples copied from its read position,
+ * up to its end.
+ * 0xE011, a buffer mixed: in, ECX its name, EDX where the server's state for it
+ * is (SOUND_SERVER_BUFFER_STATE bytes, the generation it mixed with first, kept
+ * by the kernel for the next 0xE010), EBX the bytes of samples the mixer took.
+ * Out: EAX 0, or 1 for a buffer gone meanwhile. The read position moves on, a
+ * looping buffer wraps, one played once stops at its end, and its status area
+ * is written; a buffer set meanwhile keeps the position it was set to.
+ */
+#define COMPONENT_CALL_SOUND_NEXT 0xE010U
+#define COMPONENT_CALL_SOUND_DONE 0xE011U
+
 #define COMPONENT_BIOS_GIVEN 0U
 #define COMPONENT_BIOS_BUSY 1U
 #define COMPONENT_BIOS_NO_MEMORY 2U

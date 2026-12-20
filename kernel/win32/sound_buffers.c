@@ -9,6 +9,7 @@
 #include "libk.h"
 #include "phys.h"
 #include "physmap.h"
+#include "sound_server.h"
 #include "user_access.h"
 #include "user_startup.h"
 #include "wave.h"
@@ -43,6 +44,10 @@ typedef struct
     uint32_t next;
     uint32_t frame;
     uint32_t owner;
+    /* Gone with the record at its end, so never stale while the record lives. */
+    Win32Process *process;
+    /* Its name to the server, in the order buffers are made. */
+    uint32_t name;
     SoundBufferPlace place;
     SoundBufferSettings settings;
     /* Moved by every setting, so that the server starts its mixing of the buffer again. */
@@ -51,12 +56,15 @@ typedef struct
     uint32_t read;
     /* The status area's sequence as the kernel last wrote it: never read back from the program. */
     uint32_t sequence;
+    /* The server's state for the buffer, kept as it gives it: its first word the generation. */
+    uint8_t server_state[SOUND_SERVER_BUFFER_STATE];
 } SoundBufferRecord;
 
 _Static_assert(sizeof(SoundBufferRecord) <= FRAME, "a record fits its frame");
 
 static uint32_t first_record;
 static uint32_t live;
+static uint32_t last_name;
 
 static SoundBufferRecord *record_at(uint32_t frame)
 {
@@ -155,6 +163,8 @@ static uint32_t make(uint32_t place_at)
     memset(record, 0, sizeof(*record));
     record->frame = frame.base;
     record->owner = process_id(process);
+    record->process = process;
+    record->name = ++last_name;
     record->place = place;
     record->settings.play = SOUND_BUFFER_STOP;
     record->settings.position = SOUND_BUFFER_POSITION_KEPT;
@@ -194,6 +204,9 @@ static uint32_t set(uint32_t status, uint32_t settings_at)
     record->generation++;
     if (!write_status(&process_address_space_of(process)->vm, record)) {
         return SOUND_BUFFER_BAD_POINTER;
+    }
+    if (settings.play != SOUND_BUFFER_STOP) {
+        wave_kick();
     }
     return SOUND_BUFFER_OK;
 }
@@ -246,6 +259,133 @@ void sound_buffers_process_ended(const Win32Process *process)
         }
         at = next;
     }
+}
+
+/* The playing buffer with the least name past @p after: names only grow, so one given back drops
+ * out. */
+static SoundBufferRecord *next_playing(uint32_t after)
+{
+    SoundBufferRecord *best = NULL;
+
+    for (uint32_t at = first_record; at != 0;) {
+        SoundBufferRecord *record = record_at(at);
+
+        if (record->settings.play != SOUND_BUFFER_STOP && record->name > after &&
+            (best == NULL || record->name < best->name)) {
+            best = record;
+        }
+        at = record->next;
+    }
+    return best;
+}
+
+static SoundBufferRecord *named(uint32_t name)
+{
+    for (uint32_t at = first_record; at != 0;) {
+        SoundBufferRecord *record = record_at(at);
+
+        if (record->name == name) {
+            return record;
+        }
+        at = record->next;
+    }
+    return NULL;
+}
+
+/* From the program's memory into the server's, a chunk at a time: no buffer of the piece's size. */
+static bool copy_samples(const VmSpace *from, uint32_t at, uint32_t to, uint32_t bytes)
+{
+    uint8_t chunk[256];
+
+    while (bytes != 0) {
+        uint32_t piece = bytes < sizeof(chunk) ? bytes : sizeof(chunk);
+
+        if (!user_copy_from(from, chunk, at, piece) ||
+            !process_copy_out((void *) (uintptr_t) to, chunk, piece)) {
+            return false;
+        }
+        at += piece;
+        to += piece;
+        bytes -= piece;
+    }
+    return true;
+}
+
+/*
+ * The read position and the end are read once a call: the program writes the
+ * same memory meanwhile, as DirectSound's contract has it. A buffer whose
+ * memory has gone from its program stops.
+ */
+void sound_buffers_serve_next(TrapFrame *frame)
+{
+    uint32_t room = frame->ebx < SOUND_SERVER_READ_MAX ? frame->ebx : SOUND_SERVER_READ_MAX;
+    uint32_t after = frame->ecx;
+    uint32_t into = frame->edx;
+    SoundBufferRecord *record;
+
+    while ((record = next_playing(after)) != NULL) {
+        SoundServerBuffer head;
+        uint32_t read = record->read;
+        uint32_t bytes = record->place.bytes - read < room ? record->place.bytes - read : room;
+
+        memset(&head, 0, sizeof(head));
+        head.name = record->name;
+        head.rate =
+            record->settings.frequency != 0 ? record->settings.frequency : record->settings.rate;
+        head.channels = record->settings.channels;
+        head.bits = record->settings.bits;
+        head.play = record->settings.play;
+        head.volume = record->settings.volume;
+        head.pan = record->settings.pan;
+        head.generation = record->generation;
+        head.bytes = bytes;
+        memcpy(head.state, record->server_state, sizeof(head.state));
+        if (copy_samples(&process_address_space_of(record->process)->vm,
+                         record->place.samples + read, into + sizeof(head), bytes) &&
+            process_copy_out((void *) (uintptr_t) into, &head, sizeof(head))) {
+            frame->eax = record->name;
+            return;
+        }
+        record->settings.play = SOUND_BUFFER_STOP;
+        after = record->name;
+    }
+    frame->eax = 0;
+}
+
+/*
+ * Played once, a buffer stops at its end with its position back at 0, so that
+ * Play starts it again (PROVISIONAL: no probe ran a buffer to its end).
+ */
+void sound_buffers_serve_done(TrapFrame *frame)
+{
+    SoundBufferRecord *record = named(frame->ecx);
+    uint32_t frame_bytes;
+    uint32_t used = frame->ebx;
+    uint32_t mixed;
+
+    if (record == NULL ||
+        !process_copy_in(record->server_state, (const void *) (uintptr_t) frame->edx,
+                         sizeof(record->server_state))) {
+        frame->eax = 1;
+        return;
+    }
+    frame->eax = 0;
+    memcpy(&mixed, record->server_state, sizeof(mixed));
+    if (mixed != record->generation || record->settings.play == SOUND_BUFFER_STOP) {
+        return;
+    }
+    frame_bytes = record->settings.channels * record->settings.bits / 8U;
+    if (used > record->place.bytes - record->read) {
+        used = record->place.bytes - record->read;
+    }
+    record->read += used;
+    if (record->place.bytes - record->read < frame_bytes) {
+        record->read = 0;
+        if (record->settings.play == SOUND_BUFFER_ONCE) {
+            record->settings.play = SOUND_BUFFER_STOP;
+        }
+    }
+    (void) write_status(&process_address_space_of(record->process)->vm, record);
 }
 
 uint32_t sound_buffers_live(void)

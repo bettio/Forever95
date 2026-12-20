@@ -65,4 +65,37 @@ _Static_assert(sizeof(sound_pcm_queue_t) + SOUND_PCM_QUEUE_CAPACITY * sizeof(sou
  */
 uint32_t forever95_offer_sound(SoundServerHeader *region, void *data, uint32_t channel);
 
+/* DirectSound's buffers read through the kernel (ADR-493; component_abi.h's 0xE010 and 0xE011). */
+#define SOUND_SERVER_BUFFER_STATE 64U
+/* A piece's samples at the most: 1,024 frames at 48 kHz from 22,050 Hz, and two held, stereo
+ * 16-bit. */
+#define SOUND_SERVER_READ_MAX 9216U
+#define SOUND_SERVER_ONCE 1U
+#define SOUND_SERVER_LOOP 2U
+
+/* A buffer as 0xE010 answers it, its samples after it. */
+typedef struct
+{
+    uint32_t name;
+    /* The rate its samples are mixed at: the format's, or the frequency set. */
+    uint32_t rate;
+    uint32_t channels;
+    uint32_t bits;
+    uint32_t play;
+    int32_t volume;
+    int32_t pan;
+    /* Moved by every setting the program makes. */
+    uint32_t generation;
+    /* The samples copied after the head. */
+    uint32_t bytes;
+    uint32_t reserved;
+    uint8_t state[SOUND_SERVER_BUFFER_STATE];
+} SoundServerBuffer;
+
+/** @brief Component call 0xE010: the playing buffer named next after @p after, 0 for none. */
+uint32_t forever95_sound_next(uint32_t after, SoundServerBuffer *into, uint32_t room);
+
+/** @brief Component call 0xE011: the buffer mixed, its state back, @p used bytes taken. */
+uint32_t forever95_sound_done(uint32_t name, const void *state, uint32_t used);
+
 #endif /* _FOREVER95_SOUND_SERVER_H_ */

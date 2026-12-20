@@ -580,6 +580,18 @@ static uint32_t wave_close(uint32_t owner)
     return status == SOUND_S_IO_ERR ? WAVE_NO_DEVICE : WAVE_OK;
 }
 
+bool wave_is_server(const Component *component)
+{
+    return device.in_use && device.server == component;
+}
+
+void wave_kick(void)
+{
+    if (device.in_use) {
+        component_notify_from_kernel(device.server, device.server_generation, device.channel);
+    }
+}
+
 bool wave_ready(void)
 {
     return device.in_use && device.output;

@@ -2742,6 +2742,13 @@
 #define APP_SOUND_BUFFERS_ORPHANS 0x0020
 #define APP_SOUND_BUFFERS_NO_DEVICE 0x0040
 
+/* dsound.mix, one bit per check its program makes of DirectSound's buffers mixed (ADR-493). */
+#define APP_SOUND_MIX_MADE 0x0001
+#define APP_SOUND_MIX_MOVED 0x0002
+#define APP_SOUND_MIX_ENDED 0x0004
+#define APP_SOUND_MIX_WRAPPED 0x0008
+#define APP_SOUND_MIX_STOPPED 0x0010
+
 /* gui.winmm_waveout, one bit per check WINMM's waveOut program makes (ADR-387). */
 #define APP_WINMM_DEVICES 0x0001
 #define APP_WINMM_QUERY 0x0002

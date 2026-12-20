@@ -22384,6 +22384,47 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # DirectSound's buffers mixed by the audio server (ADR-493): C major's
+    # arpeggio played once from one buffer while silence loops in another, read
+    # by the server through the kernel a piece at a time; what QEMU's card played
+    # is the tune sample for sample. The arpeggio's position moves on and is back
+    # at 0 once it has stopped; the silence's wraps.
+    forever95_build_pe_fixture(
+        NAME app_sound_mix
+        SOURCE app_sound_mix.c
+        DEF kernel32_sound_mix.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_SOUND_MIX_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME dsound.mix
+        APP "${FOREVER95_APP_SOUND_MIX_FIXTURE}"
+        SYSTEM wave
+        SOUND sb16
+        SOUND_EXPECT "${CMAKE_SOURCE_DIR}/tests/sound/arpeggio_s16.txt"
+        LABELS "component;sound;win32"
+        TIMEOUT 30
+        EXPECT
+            "COMPONENT_OUT: audio: offered 1 streams"
+            "SOUND: 27561 frames, mono s16 at 22050 Hz, from frame "
+            "of the recording: as played"
+            "CHECK: wave_offered PASS"
+            "CHECK: dsound_mix_made PASS"
+            "CHECK: dsound_mix_moved PASS"
+            "CHECK: dsound_mix_ended PASS"
+            "CHECK: dsound_mix_wrapped PASS"
+            "CHECK: dsound_mix_stopped PASS"
+            "CHECK: wave_after_run PASS"
+            "CHECK: wave_released PASS"
+            "CHECK: dsound_buffers_freed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "USER_EXCEPTION:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "the driver refused a command of the mixer's")
+
     # WINMM's waveOut (ADR-387) over the same list: a program plays the
     # arpeggio as Windows programs do, four headers written to a device
     # opened with a function to call back, and the card's recording is the

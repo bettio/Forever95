@@ -100,7 +100,21 @@ typedef struct
     uint32_t ends[OUT_PIECES];
     uint32_t head;
     uint32_t count;
+    /* The last piece mixed a DirectSound buffer: the driver's stream is theirs as well. */
+    bool buffers;
 } Output;
+
+/*
+ * The server's state for a DirectSound buffer, which the kernel keeps between
+ * pieces (ADR-493): the generation it was made for first, as 0xE011 reads it.
+ */
+typedef struct
+{
+    uint32_t generation;
+    MixerStream mixer;
+} BufferState;
+
+_Static_assert(sizeof(BufferState) <= SOUND_SERVER_BUFFER_STATE, "the kernel keeps a whole state");
 
 static sound_queues_t driver;
 static sound_queues_t kernel;
@@ -111,6 +125,12 @@ static Output output;
 static uint32_t kernel_data_size;
 /* An output piece's sum, built here: too large for the stack it would share. */
 static int32_t sum[OUT_PIECE_FRAMES * 2U];
+/* A buffer's head and samples as the kernel copies them. */
+static union
+{
+    SoundServerBuffer head;
+    uint8_t bytes[sizeof(SoundServerBuffer) + SOUND_SERVER_READ_MAX];
+} buffer_read;
 
 /* sDDF's rates by their names; past 48 kHz the mixer takes none. */
 static const uint32_t rate_hz[] = {5512, 8000, 11025, 16000, 22050, 32000, 44100, 48000};
@@ -234,17 +254,88 @@ static void end_with_newest(uint32_t ends, bool *to_kernel)
     }
 }
 
-/* Output pieces mixed while the kernel's stream plays and the driver has room for them. */
+/*
+ * One buffer's frames into the piece's sum, from its read position; a looping
+ * buffer whose samples run out before the piece does is read again past its
+ * wrap. The kernel holds the buffer's mixing state between pieces.
+ */
+static void mix_buffer(uint32_t name)
+{
+    uint32_t filled = 0;
+
+    for (;;) {
+        SoundServerBuffer *head = &buffer_read.head;
+        BufferState *state = (BufferState *) head->state;
+        uint32_t used = 0;
+
+        if (state->generation != head->generation) {
+            MixerFormat format = {head->rate, head->channels, head->bits};
+
+            if (!mixer_stream_start(&state->mixer, &format, OUT_RATE)) {
+                forever95_sound_done(name, state, head->bytes);
+                return;
+            }
+            mixer_stream_gains(&state->mixer, head->volume, head->pan);
+            state->generation = head->generation;
+        }
+        filled += mixer_add(&state->mixer, buffer_read.bytes + sizeof(SoundServerBuffer),
+                            head->bytes, sum + filled * 2U, OUT_PIECE_FRAMES - filled, &used);
+        forever95_sound_done(name, state, used);
+        if (filled >= OUT_PIECE_FRAMES || used == 0 || used < head->bytes ||
+            head->play != SOUND_SERVER_LOOP ||
+            forever95_sound_next(name - 1U, &buffer_read.head, SOUND_SERVER_READ_MAX) != name) {
+            return;
+        }
+    }
+}
+
+/* Every playing buffer's frames into the piece's sum: true when any played. */
+static bool mix_buffers(void)
+{
+    uint32_t after = 0;
+    uint32_t name;
+    bool any = false;
+
+    while ((name = forever95_sound_next(after, &buffer_read.head, SOUND_SERVER_READ_MAX)) != 0) {
+        mix_buffer(name);
+        any = true;
+        after = name;
+    }
+    return any;
+}
+
+/* The driver's stream taken and playing before a piece goes to it. */
+static void driver_playing(bool *to_driver)
+{
+    if (output.state == StreamFree) {
+        ask_driver(SOUND_CMD_TAKE);
+        ask_driver(SOUND_CMD_PREPARE);
+        output.state = StreamPrepared;
+    }
+    if (output.state == StreamPrepared || output.state == StreamStopped) {
+        ask_driver(SOUND_CMD_START);
+        output.state = StreamPlaying;
+    }
+    *to_driver = true;
+}
+
+/*
+ * Output pieces mixed while the driver has room: the kernel's stream's pieces
+ * and every playing DirectSound buffer. With no buffer playing, a piece holds
+ * just the frames the stream gives, so a lone stream is never padded with
+ * silence; with one, every piece is whole.
+ */
 static void mix_more(bool *to_driver, bool *to_kernel)
 {
-    while (input.state == StreamPlaying && output.count < OUT_PIECES && input.waiting_count != 0) {
+    while (output.count < OUT_PIECES) {
         uint32_t made = 0;
         uint32_t ends = 0;
 
         for (uint32_t i = 0; i < OUT_PIECE_FRAMES * 2U; i++) {
             sum[i] = 0;
         }
-        while (made < OUT_PIECE_FRAMES && input.waiting_count != 0) {
+        while (input.state == StreamPlaying && made < OUT_PIECE_FRAMES &&
+               input.waiting_count != 0) {
             Piece *piece = &input.waiting[input.waiting_head];
             uint32_t used = 0;
 
@@ -263,10 +354,15 @@ static void mix_more(bool *to_driver, bool *to_kernel)
             input.waiting_head = (input.waiting_head + 1U) % SOUND_PCM_QUEUE_CAPACITY;
             input.waiting_count--;
         }
+        output.buffers = mix_buffers();
+        if (output.buffers) {
+            made = OUT_PIECE_FRAMES;
+        }
         if (made == 0) {
             end_with_newest(ends, to_kernel);
             break;
         }
+        driver_playing(to_driver);
 
         uint32_t slot = (output.head + output.count) % OUT_PIECES;
         uint32_t offset = kernel_data_size + slot * OUT_PIECE_BYTES;
@@ -282,7 +378,6 @@ static void mix_more(bool *to_driver, bool *to_kernel)
         request.status = SOUND_S_OK;
         request.latency_bytes = 0;
         sound_enqueue_pcm(&driver.pcm_req, &request);
-        *to_driver = true;
     }
 }
 
@@ -323,7 +418,7 @@ static void release(bool *to_kernel)
         input.waiting_head = (input.waiting_head + 1U) % SOUND_PCM_QUEUE_CAPACITY;
         input.waiting_count--;
     }
-    if (output.state != StreamFree) {
+    if (output.state != StreamFree && !output.buffers) {
         ask_driver(SOUND_CMD_RELEASE);
         output.state = StreamFree;
     }
@@ -365,7 +460,7 @@ static sound_status_t command(const sound_cmd_t *command, bool *to_driver, bool 
             return SOUND_S_BAD_MSG;
         }
         input.state = StreamStopped;
-        if (output.state == StreamPlaying) {
+        if (output.state == StreamPlaying && !output.buffers) {
             ask_driver(SOUND_CMD_STOP);
             output.state = StreamStopped;
             *to_driver = true;
@@ -435,6 +530,13 @@ static void from_driver(bool *to_driver, bool *to_kernel)
         answer_mixed(input.mixed_count, false, to_kernel);
     }
     mix_more(to_driver, to_kernel);
+    /* Nothing plays and nothing is queued: the card is let go until something plays again. */
+    if (output.count == 0 && input.state == StreamFree && !output.buffers &&
+        output.state != StreamFree) {
+        ask_driver(SOUND_CMD_RELEASE);
+        output.state = StreamFree;
+        *to_driver = true;
+    }
 }
 
 void notified(microkit_channel channel)

@@ -19,6 +19,7 @@
 #include "physmap.h"
 #include "scheduler.h"
 #include "serial.h"
+#include "sound_buffers.h"
 #include "sound_server.h"
 #include "thread.h"
 #include "user_access.h"
@@ -632,6 +633,19 @@ void component_calls_serve(TrapFrame *frame)
 
     case COMPONENT_CALL_OFFER_SOUND:
         serve_offer_sound(component, frame);
+        return;
+
+    case COMPONENT_CALL_SOUND_NEXT:
+    case COMPONENT_CALL_SOUND_DONE:
+        if (!wave_is_server(component)) {
+            refuse(component,
+                   "a buffer's call from a component not the sound server: ", frame->eax);
+        }
+        if (frame->eax == COMPONENT_CALL_SOUND_NEXT) {
+            sound_buffers_serve_next(frame);
+        } else {
+            sound_buffers_serve_done(frame);
+        }
         return;
 
 #ifdef CONFIG_GUI
