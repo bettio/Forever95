@@ -380,6 +380,40 @@ static int check_type(void)
     return right && longest == 255 && flags == 0x00004002UL && app_text_equal(system, "CDFS");
 }
 
+/*
+ * One file held open many times at once: a program keeps its resource files
+ * open, and a game runs from its CD (the CD server's opens, as the FAT
+ * server's; PROVISIONAL: Windows 95's limit is unmeasured).
+ */
+#define MANY_OPENS 100
+
+static int check_many_held(void)
+{
+    static void *held[MANY_OPENS];
+    unsigned long got = 0;
+    int right = 1;
+    int read;
+    int i;
+
+    for (i = 0; i < MANY_OPENS; i++) {
+        CALL(held[i] = CreateFileA("D:\\README.TXT", GENERIC_READ, FILE_SHARE_READ, 0,
+                                   OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0));
+        right = right && held[i] != INVALID_HANDLE_VALUE;
+    }
+    if (right) {
+        CALL(read = ReadFile(held[MANY_OPENS - 1], buffer, 10, &got, 0));
+        right = read && got == 10 && filled(buffer, 0, got);
+    }
+    for (i = 0; i < MANY_OPENS; i++) {
+        if (held[i] != INVALID_HANDLE_VALUE) {
+            CALL(read = CloseHandle(held[i]));
+            right = right && read;
+        }
+    }
+
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -404,6 +438,9 @@ void mainCRTStartup(void)
     }
     if (check_volume()) {
         checks |= APP_FS_CD_VOLUME;
+    }
+    if (check_many_held()) {
+        checks |= APP_FS_CD_MANY;
     }
     if (stack_balanced) {
         checks |= APP_FS_CD_STACK_BALANCE;

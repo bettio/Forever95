@@ -29192,6 +29192,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "CHECK: fs_cd_volume PASS"
                 "CHECK: fs_cd_stack_balance PASS"
                 "CHECK: fs_cd_type PASS"
+                "CHECK: fs_cd_many PASS"
                 "CHECK: volume_after_run PASS"
                 "CHECK: files_closed PASS"
                 "CHECK: volumes_released PASS"

@@ -3066,6 +3066,7 @@
 #define APP_FS_CD_VOLUME 0x0020
 #define APP_FS_CD_STACK_BALANCE 0x0040
 #define APP_FS_CD_TYPE 0x0080
+#define APP_FS_CD_MANY 0x0100
 
 /* fs.cd_empty, the same program built for an empty drive (Q77DRV nomedia). */
 #define APP_FS_CD_EMPTY_NAMES 0x0001
