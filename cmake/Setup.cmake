@@ -242,6 +242,32 @@ function(forever95_build_windows_cd out_variable)
     set(${out_variable} "${iso}" PARENT_SCOPE)
 endfunction()
 
+# forever95_build_cab(NAME <name> FILES <name in it>=<file>... OUT_VARIABLE <var>)
+# makes cabs/<name>.CAB, a cabinet of our own for Setup's tests (ADR-469): one
+# folder, stored without compression, holding each file under its name in it.
+# tools/cab_image.py writes it only when its bytes change.
+function(forever95_build_cab)
+    cmake_parse_arguments(CAB "" "NAME;OUT_VARIABLE" "FILES" ${ARGN})
+
+    set(cabinet "${CMAKE_BINARY_DIR}/cabs/${CAB_NAME}.CAB")
+    set(inputs "")
+    foreach(pair IN LISTS CAB_FILES)
+        string(REGEX REPLACE "^[^=]*=" "" file "${pair}")
+        list(APPEND inputs "${file}")
+    endforeach()
+    add_custom_command(
+        OUTPUT "${cabinet}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/cabs"
+        COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} ${Python3_EXECUTABLE} -I
+                "${CMAKE_SOURCE_DIR}/tools/cab_image.py" "${cabinet}" ${CAB_FILES}
+        DEPENDS ${inputs} "${CMAKE_SOURCE_DIR}/tools/cab_image.py"
+                "${CMAKE_SOURCE_DIR}/tools/disk_image.py" "${CMAKE_SOURCE_DIR}/tools/media_files.py"
+        COMMENT "Making the cabinet ${CAB_NAME}"
+        VERBATIM)
+    add_custom_target(cab_${CAB_NAME} ALL DEPENDS "${cabinet}")
+    set(${CAB_OUT_VARIABLE} "${cabinet}" PARENT_SCOPE)
+endfunction()
+
 # forever95_build_win95_machine(NAME <name> [CD <Setup CD name>] [BARE] [PC_INSTALLER]
 #                               [IMAGE <path>] OUT_VARIABLE <var>)
 # makes disks/setup/<name>/C.IMG, or IMAGE, a Windows 95 machine at the prompt MS-DOS

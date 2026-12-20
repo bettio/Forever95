@@ -1,0 +1,3 @@
+Not a program: the file a test CD's cabinet holds as Calculator's. The same
+machine has a cabinet in C:\WIN95, which Setup takes first, so this one never
+reaches C:\WINDOWS (ADR-469).

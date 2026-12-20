@@ -11,8 +11,8 @@
  * too many, past the end, an unknown label, and the writes of a read-only
  * drive. With no disc, or no drive, each says so. On a disc labelled
  * CHANGE1 the test changes the disc while the client reads: the client says
- * it waits, reads until the drive tells of the change, and then reads the
- * new disc's label.
+ * it waits, reads until the drive tells of the change, reads twice more
+ * before asking BLOCK_INFO, and then reads the new disc's label.
  */
 
 #include <stdbool.h>
@@ -96,6 +96,12 @@ static void wait_for_another_disc(void)
     }
     say("changed ", answer);
     say("read before asking ", call(BLOCK_READ, VOLUME_DESCRIPTOR, 1));
+    /*
+     * QEMU's drive answers the first two commands after a change itself, not
+     * ready and then a unit attention: only a third read is answered by the
+     * driver's own promise, CHANGED until BLOCK_INFO is asked (ADR-465).
+     */
+    say("still changed ", call(BLOCK_READ, VOLUME_DESCRIPTOR, 1));
     say("info again ", call(BLOCK_INFO, 0, 0));
     say("read again ", call(BLOCK_READ, VOLUME_DESCRIPTOR, 1));
     say_label("new label ");

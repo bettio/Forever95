@@ -1,0 +1,2 @@
+Not a program: the file a test cabinet in C:\WIN95 holds as Calculator's, which
+Setup takes from that folder before any CD-ROM drive's (ADR-469).

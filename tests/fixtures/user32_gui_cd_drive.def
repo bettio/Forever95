@@ -7,3 +7,9 @@ IsWindowVisible@4
 SendMessageA@16
 PostMessageA@16
 DestroyIcon@4
+GetIconInfo@8
+GetDC@4
+ReleaseDC@8
+UpdateWindow@4
+SetTimer@16
+KillTimer@8

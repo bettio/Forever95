@@ -10,8 +10,10 @@
  * The CD-ROM drive in the shell (ADR-467), with a disc labelled F95FILES in
  * D:: SHGetFileInfoA names it "F95files (D:)", a File Folder with a drive's
  * attributes, its picture SHELL32's 11th where C:'s is its 8th, the last
- * error left alone; the folder box shows it under My Computer after C:, by
- * that name and picture; and My Computer, opened from the desktop, lists it
+ * error left alone, and its icons, large and small, drawn otherwise than
+ * C:'s; the folder box shows it under My Computer after C:, by that name and
+ * picture, its row's picture drawn otherwise than C:'s once the box is on
+ * the screen; and My Computer, opened from the desktop, lists it
  * after C: as a CD-ROM Disc, with its room when selected. The windows of
  * SHELL.EXE are asked with pointers into a shared mapping. It reports what
  * it found in its exit status (ADR-029).
@@ -85,6 +87,34 @@ typedef struct
     long lParam;
 } TVITEMA;
 
+typedef struct
+{
+    int fIcon;
+    unsigned long xHotspot;
+    unsigned long yHotspot;
+    void *hbmMask;
+    void *hbmColor;
+} ICONINFO;
+
+typedef struct
+{
+    long bmType;
+    long bmWidth;
+    long bmHeight;
+    long bmWidthBytes;
+    unsigned short bmPlanes;
+    unsigned short bmBitsPixel;
+    void *bmBits;
+} BITMAP;
+
+typedef struct
+{
+    long left;
+    long top;
+    long right;
+    long bottom;
+} RECT;
+
 __declspec(dllimport) int __stdcall CreateProcessA(
     const char *lpApplicationName, char *lpCommandLine, void *lpProcessAttributes,
     void *lpThreadAttributes, int bInheritHandles, unsigned long dwCreationFlags,
@@ -122,6 +152,17 @@ __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg,
 __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
                                                  long lParam);
 __declspec(dllimport) int __stdcall DestroyIcon(void *hIcon);
+__declspec(dllimport) int __stdcall GetIconInfo(void *hIcon, ICONINFO *piconinfo);
+__declspec(dllimport) void *__stdcall GetDC(void *hWnd);
+__declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
+__declspec(dllimport) int __stdcall UpdateWindow(void *hWnd);
+__declspec(dllimport) unsigned int __stdcall SetTimer(void *hWnd, unsigned int nIDEvent,
+                                                      unsigned int uElapse, void *lpTimerFunc);
+__declspec(dllimport) int __stdcall KillTimer(void *hWnd, unsigned int uIDEvent);
+__declspec(dllimport) int __stdcall GetObjectA(void *h, int c, void *pv);
+__declspec(dllimport) long __stdcall GetBitmapBits(void *hbmp, long cbBuffer, void *lpvBits);
+__declspec(dllimport) int __stdcall DeleteObject(void *ho);
+__declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int nYPos);
 __declspec(dllimport) unsigned long __stdcall SHGetFileInfoA(const char *pszPath,
                                                             unsigned long dwFileAttributes,
                                                             SHFILEINFOA *psfi,
@@ -143,6 +184,7 @@ __declspec(dllimport) void *__stdcall SHBrowseForFolderA(BROWSEINFOA *lpbi);
 #define SHGFI_ICONLOCATION 0x00001000U
 #define BIF_RETURNONLYFSDIRS 0x0001U
 #define BFFM_INITIALIZED 1U
+#define TVM_GETITEMRECT 0x1104U
 #define TVM_GETNEXTITEM 0x110AU
 #define TVM_GETITEMA 0x110CU
 #define TVGN_NEXT 0x0001U
@@ -166,11 +208,24 @@ __declspec(dllimport) void *__stdcall SHBrowseForFolderA(BROWSEINFOA *lpbi);
 #define INDEX_DRIVE 8
 #define INDEX_CD 11
 #define DRIVE_ATTRIBUTES 0xF0000144UL
+/* A 32 by 32 icon's colour bits at 32 bits a pixel, the most read here. */
+#define ICON_BITS_MAX 4096L
+/* The tree's pictures are 16 by 16 and end 3 pixels before a row's label (tree.c). */
+#define TREE_PICTURE 16
+#define TREE_PICTURE_GAP 3
+/* The tree is read once the box is on the screen, a while after it starts. */
+#define TREE_TIMER 1U
+#define TREE_TIMER_MS 100U
 
 /* A page every process sees at one address, for the pointers the windows are asked with. */
 static unsigned long *page;
-/* What the folder box's tree showed, as its callback read it. */
+/* What the folder box's tree showed, as its callback and its timer read it. */
 static unsigned long tree_checks;
+/* The tree, and its rows of C: and D:, for the timer. */
+static void *tree_view;
+static void *tree_rows[2];
+static unsigned char disk_bits[ICON_BITS_MAX];
+static unsigned char cd_bits[ICON_BITS_MAX];
 
 static int same(const char *a, const char *b)
 {
@@ -201,6 +256,52 @@ static int holds(const char *text, const char *part)
     }
 
     return 0;
+}
+
+/* An icon's colour bits into @p bits, the icon and its bitmaps let go; 0 when unread. */
+static long icon_bits(void *icon, unsigned char *bits)
+{
+    ICONINFO info;
+    BITMAP picture;
+    long size = 0;
+
+    if (icon == 0) {
+        return 0;
+    }
+    if (GetIconInfo(icon, &info)) {
+        if (GetObjectA(info.hbmColor, sizeof(picture), &picture) &&
+            picture.bmWidthBytes * picture.bmHeight <= ICON_BITS_MAX) {
+            size = GetBitmapBits(info.hbmColor, picture.bmWidthBytes * picture.bmHeight, bits);
+        }
+        DeleteObject(info.hbmColor);
+        DeleteObject(info.hbmMask);
+    }
+    DestroyIcon(icon);
+
+    return size;
+}
+
+/*
+ * D:'s icon, of the size @p flags ask for, drawn otherwise than C:'s: the
+ * picture's number alone cannot tell the CD-ROM drive's picture from the
+ * hard disk's.
+ */
+static int drawn_otherwise(unsigned int flags)
+{
+    SHFILEINFOA disk;
+    SHFILEINFOA cd;
+    long disk_size;
+    long cd_size;
+
+    disk.hIcon = 0;
+    cd.hIcon = 0;
+    (void) SHGetFileInfoA("C:\\", 0, &disk, sizeof(disk), SHGFI_ICON | flags);
+    (void) SHGetFileInfoA("D:\\", 0, &cd, sizeof(cd), SHGFI_ICON | flags);
+    disk_size = icon_bits(disk.hIcon, disk_bits);
+    cd_size = icon_bits(cd.hIcon, cd_bits);
+
+    return disk_size > 0 && cd_size == disk_size &&
+           !app_bytes_equal(disk_bits, cd_bits, (unsigned long) disk_size);
 }
 
 /* SHGetFileInfoA's name, type, attributes and pictures of D: and of C:. */
@@ -236,6 +337,9 @@ static unsigned long check_info(void)
         disk.iIcon != INDEX_DRIVE) {
         return 0;
     }
+    if (!drawn_otherwise(0) || !drawn_otherwise(SHGFI_SMALLICON)) {
+        return 0;
+    }
 
     return APP_GUI_CD_DRIVE_INFO;
 }
@@ -256,7 +360,56 @@ static int tree_item(void *tree, void *item, char *text, int *image)
            (*image = got.iImage, 1);
 }
 
-/* My Computer, selected and open as the box starts: C: under it, then D:. */
+/*
+ * C:'s and D:'s pictures as the tree drew them differ somewhere: the rows'
+ * picture numbers alone cannot tell the CD-ROM drive's picture from the hard
+ * disk's. TVM_GETITEMRECT takes the item in the rectangle's first field.
+ */
+static int rows_drawn_otherwise(void)
+{
+    RECT first;
+    RECT second;
+    void *hdc;
+    int differ = 0;
+
+    first.left = (long) tree_rows[0];
+    second.left = (long) tree_rows[1];
+    if (SendMessageA(tree_view, TVM_GETITEMRECT, 1, (long) &first) == 0 ||
+        SendMessageA(tree_view, TVM_GETITEMRECT, 1, (long) &second) == 0) {
+        return 0;
+    }
+    hdc = GetDC(tree_view);
+    for (int y = 0; y < TREE_PICTURE && !differ; y++) {
+        for (int x = 0; x < TREE_PICTURE && !differ; x++) {
+            int from_label = x - TREE_PICTURE - TREE_PICTURE_GAP;
+
+            differ = GetPixel(hdc, (int) first.left + from_label, (int) first.top + y) !=
+                     GetPixel(hdc, (int) second.left + from_label, (int) second.top + y);
+        }
+    }
+    ReleaseDC(tree_view, hdc);
+
+    return differ;
+}
+
+/* The box is on the screen by now: the tree's rows are read, and the box cancelled. */
+static void __stdcall tree_drawn(void *box, unsigned int message, unsigned int id,
+                                 unsigned long time)
+{
+    (void) message;
+    (void) time;
+    KillTimer(box, id);
+    UpdateWindow(tree_view);
+    if (rows_drawn_otherwise()) {
+        tree_checks |= APP_GUI_CD_DRIVE_TREE;
+    }
+    PostMessageA(box, WM_COMMAND, IDCANCEL, 0);
+}
+
+/*
+ * My Computer, selected and open as the box starts: C: under it, then D:.
+ * Their pictures are read by a timer, once the box has been drawn.
+ */
 static int __stdcall browsed(void *box, unsigned int message, long lparam, long data)
 {
     void *tree;
@@ -287,7 +440,12 @@ static int __stdcall browsed(void *box, unsigned int message, long lparam, long 
     ok = ok && tree_item(tree, second, text, &second_image) && same(text, "F95files (D:)") &&
          second_image == INDEX_CD;
     if (ok) {
-        tree_checks |= APP_GUI_CD_DRIVE_TREE;
+        tree_view = tree;
+        tree_rows[0] = first;
+        tree_rows[1] = second;
+        if (SetTimer(box, TREE_TIMER, TREE_TIMER_MS, (void *) tree_drawn) != 0) {
+            return 0;
+        }
     }
     PostMessageA(box, WM_COMMAND, IDCANCEL, 0);
 

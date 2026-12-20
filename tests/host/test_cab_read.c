@@ -582,6 +582,66 @@ static void check_windows_95(void)
 }
 #endif
 
+/*
+ * A cabinet the build made with tools/cab_image.py (ADR-469), one stored
+ * folder with a stand-in for Calculator's file in it, read back whole, as
+ * Setup reads the cabinets it finds in C:\WIN95.
+ */
+#if defined(FOREVER95_CABS_DIR) && defined(FOREVER95_SETUP_TESTS_DIR)
+#define BUILT_STRINGIFY_VALUE(value) #value
+#define BUILT_STRINGIFY(value) BUILT_STRINGIFY_VALUE(value)
+#define BUILT_CABINET BUILT_STRINGIFY(FOREVER95_CABS_DIR) "/setup_folder.CAB"
+#define BUILT_SOURCE BUILT_STRINGIFY(FOREVER95_SETUP_TESTS_DIR) "/calc_folder.txt"
+#define BUILT_MOST 4096U
+
+static size_t read_small(const char *path, uint8_t *into)
+{
+    FILE *file = fopen(path, "rb");
+    size_t size;
+
+    if (file == NULL) {
+        return 0;
+    }
+    size = fread(into, 1, BUILT_MOST, file);
+    fclose(file);
+
+    return size;
+}
+
+static void check_built(void)
+{
+    static uint8_t built[BUILT_MOST];
+    static uint8_t source[BUILT_MOST];
+    size_t built_size = read_small(BUILT_CABINET, built);
+    size_t source_size = read_small(BUILT_SOURCE, source);
+    CabCabinet cabinet;
+    CabFolder folder = {0};
+    CabFile file = {0};
+    uint32_t cursor = 0;
+    uint32_t made = 0;
+
+    host_expect("built.read", built_size > 0 && built_size < BUILT_MOST && source_size > 0);
+    if (built_size == 0 || cab_open(built, (uint32_t) built_size, &cabinet) != CabOk) {
+        host_expect("built.open", false);
+        return;
+    }
+    host_expect_u32("built.folders", cabinet.folders_len, 1);
+    host_expect_u32("built.files", cabinet.files_len, 1);
+    host_expect("built.folder", cab_folder(&cabinet, 0, &folder) == CabOk);
+    host_expect_u32("built.stored", folder.compression, CAB_COMPRESSION_NONE);
+    host_expect("built.file", cab_file(&cabinet, &cursor, &file) == CabOk);
+    host_expect_string("built.file_name", file.name, "calc.exe");
+    host_expect_u32("built.file_size", file.size, (uint32_t) source_size);
+    host_expect("built.start", cab_stream_start(&stream, &cabinet, 0, &decoder, NULL, 0) == CabOk);
+    host_expect("built.block", cab_stream_next(&stream, NULL, NULL, block, &made) == CabOk);
+    host_expect("built.bytes", made == source_size && memcmp(block, source, source_size) == 0);
+}
+#else
+static void check_built(void)
+{
+}
+#endif
+
 void test_cab_read(void)
 {
     make_texts();
@@ -591,4 +651,5 @@ void test_cab_read(void)
     check_refusals();
     check_quantum();
     check_windows_95();
+    check_built();
 }

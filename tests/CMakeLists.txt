@@ -478,6 +478,12 @@ if(FOREVER95_HOST_CC)
                        LABEL ISOTEST OUT_VARIABLE iso_plain_cd)
     forever95_build_cd(NAME iso_joliet MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/cds/iso.txt"
                        LABEL ISOTEST JOLIET OUT_VARIABLE iso_joliet_cd)
+    # A cabinet of the build's own making (tools/cab_image.py, ADR-469), a
+    # stand-in for Calculator's file in it, which host.cab_read reads back
+    # where the build made it and runtime.f95_setup_cab_folder puts in C:\WIN95.
+    forever95_build_cab(NAME setup_folder
+                        FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
+                        OUT_VARIABLE setup_folder_cab)
 
     set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list display_vbe display_present disk_image fat_match iso9660 device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
 
@@ -529,6 +535,8 @@ if(FOREVER95_HOST_CC)
                 "-DFOREVER95_W95T_RESULTS=${CMAKE_SOURCE_DIR}/w95tests/REF/OSR2/RESULTS/AUTO"
                 "-DFOREVER95_LOCAL_DIR=${CMAKE_SOURCE_DIR}/local"
                 "-DFOREVER95_CDS_DIR=${CMAKE_BINARY_DIR}/cds"
+                "-DFOREVER95_CABS_DIR=${CMAKE_BINARY_DIR}/cabs"
+                "-DFOREVER95_SETUP_TESTS_DIR=${CMAKE_SOURCE_DIR}/tests/setup"
                 "-DFOREVER95_SCENE_PRIMITIVES_SHA256=\"${FOREVER95_SCENE_PRIMITIVES_SHA256}\""
                 -I "${CMAKE_SOURCE_DIR}/kernel/libk"
                 -I "${CMAKE_SOURCE_DIR}/kernel/boot"
@@ -9436,7 +9444,9 @@ if(FOREVER95_GUI)
     # first start runs the watcher, which starts F95SETUP, answers each page of
     # its wizard, checks what Setup left at its Finishing page and presses
     # Finish, and Setup restarts the machine. Boot 2 is the machine's own start:
-    # FreeDOS, its AUTOEXEC.BAT, F95, the desktop.
+    # FreeDOS, its AUTOEXEC.BAT, F95, the desktop. The machine has no second
+    # CD-ROM drive, so the second CD server of F95's boot set offers no E:
+    # (ADR-466).
     forever95_build_pe_fixture(
         NAME app_setup_watch
         SOURCE app_setup_watch.c
@@ -9473,8 +9483,39 @@ if(FOREVER95_GUI)
                         "2:F95: starting the kernel" "2:INIT: starting SHELL.EXE"
                         "1:COMPONENT_OUT: atapi: the CD-ROM drive: QEMU DVD-ROM"
                         "1:COMPONENT: cdfs ready" "2:COMPONENT: cdfs ready"
+                        "1:COMPONENT_OUT: cdfs_slave: E: has no CD-ROM drive"
+                        "2:COMPONENT_OUT: cdfs_slave: E: has no CD-ROM drive"
             REJECT "SETUP: cannot" "SETUP: put in a Windows 95 CD"
-                   "INIT: the session ended to shut down")
+                   "INIT: the session ended to shut down" "INIT: E: mounted")
+    endif()
+    # The same machine with a folder of cabinets in C:\WIN95, as an OEM's
+    # machine has Windows 95's (ADR-469): ours holds a stand-in for Calculator's
+    # one file, and the second CD-ROM drive has a disc whose \WIN95 holds
+    # another. Setup looks at C:\WIN95 before any CD-ROM drive, so it takes
+    # Calculator from there, and nothing else, as no other component is whole.
+    forever95_build_cab(NAME setup_decoy
+                        FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_cd.txt"
+                        OUT_VARIABLE setup_decoy_cab)
+    set(setup_decoy_manifest "${CMAKE_CURRENT_BINARY_DIR}/setup/decoy_cd.txt")
+    forever95_write_if_changed("${setup_decoy_manifest}"
+                               "dir WIN95\nfile WIN95\\DECOY.CAB ${setup_decoy_cab}\n")
+    forever95_build_cd(NAME setup_decoy MANIFEST "${setup_decoy_manifest}" LABEL DECOY
+                       FILES "${setup_decoy_cab}" OUT_VARIABLE setup_decoy_cd)
+    if(setup_freedos_disk AND setup_folder_cab AND setup_decoy_cd)
+        forever95_add_f95_test(
+            NAME runtime.f95_setup_cab_folder
+            DISK setup_freedos
+            CD "${setup_test_cd}" "${setup_decoy_cd}"
+            FILE "C:\\WIN95\\F95TEST.CAB=${setup_folder_cab}"
+                 "C:\\F95TEST\\CHECKS.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_cab_folder.txt"
+            BOOTS 2
+            TIMEOUT 180
+            BOOT_INPUT "1:f95_setup_dos.script:DOS: ready"
+            BOOT_DONE "2:RUN: waiting for input"
+            BOOT_EXPECT "1:COMPONENT_OUT: atapi: the second CD-ROM drive: QEMU DVD-ROM"
+                        "1:INIT: E: mounted" "1:INIT: starting C:\\F95TEST\\SETWATCH.EXE"
+                        "1:INIT: the session ended to restart" "2:INIT: starting SHELL.EXE"
+            REJECT "SETUP: cannot" "INIT: the session ended to shut down")
     endif()
     # The same with a Windows 95 CD in the second CD drive (local, made from
     # Windows 95's own cabinets; ADR-459): Forever95 reads it as E:, and Setup
@@ -29265,13 +29306,15 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
 
     # The CD-ROM drive in the shell (ADR-467), a disc labelled F95FILES in D::
     # SHGetFileInfoA's name, type, attributes and pictures for it, the folder
-    # box's tree, and My Computer's row, its type and its room.
+    # box's tree, and My Computer's row, its type and its room. The pictures
+    # are held as drawn too, the icons' bits and the tree's rows: each other
+    # than C:'s.
     if(FOREVER95_GUI AND fs_cd_disc)
         forever95_build_pe_fixture(
             NAME app_gui_cd_drive
             SOURCE app_gui_cd_drive.c
             DEF kernel32_gui_cd_drive.def
-            LIBRARIES user32_gui_cd_drive.def shell32_gui_cd_drive.def
+            LIBRARIES user32_gui_cd_drive.def shell32_gui_cd_drive.def gdi32_gui_cd_drive.def
             PROFILE minimal
             GUI
             OUT_VARIABLE gui_cd_drive_fixture)
@@ -30506,10 +30549,13 @@ forever95_add_qemu_test(
         "USER_EXCEPTION:")
 
 # The ATAPI component (ADR-465) on the secondary channel, with a client on each of its drives:
-# a data disc in the master's drive and no slave; an empty drive; and a disc changed while the
-# master's client reads it, by the script's cd step (ADR-468).
+# a data disc in the master's drive and no slave; an empty drive; a disc changed while the
+# master's client reads it, by the script's cd step (ADR-468); and a disc in each drive, each
+# read into its own drive's window.
 forever95_build_cd(NAME atapi_basic MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/cds/basic.txt"
                    LABEL F95TEST OUT_VARIABLE atapi_basic_cd)
+forever95_build_cd(NAME atapi_slave MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/cds/basic.txt"
+                   LABEL SLAVE OUT_VARIABLE atapi_slave_cd)
 forever95_build_cd(NAME atapi_change1 MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/cds/basic.txt"
                    LABEL CHANGE1 OUT_VARIABLE atapi_change1_cd)
 forever95_build_cd(NAME atapi_change2 MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/cds/basic.txt"
@@ -30577,6 +30623,7 @@ if(atapi_basic_cd)
             "COMPONENT_OUT: master: waiting for another disc"
             "COMPONENT_OUT: master: changed 8"
             "COMPONENT_OUT: master: read before asking 8"
+            "COMPONENT_OUT: master: still changed 8"
             "COMPONENT_OUT: master: info again 0"
             "COMPONENT_OUT: master: read again 0"
             "COMPONENT_OUT: master: new label CHANGE2"
@@ -30585,6 +30632,33 @@ if(atapi_basic_cd)
         REJECT
             "APP: fault"
             "USER_EXCEPTION:")
+    if(atapi_slave_cd)
+        forever95_add_qemu_test(
+            NAME component.atapi_slave
+            SUITE component.atapi
+            APP "${FOREVER95_COMPONENT_TEST_APP}"
+            SYSTEM atapi_blocks
+            CD "${atapi_basic_cd}" "${atapi_slave_cd}"
+            LABELS "component"
+            EXPECT
+                "COMPONENT_OUT: atapi: the CD-ROM drive: QEMU DVD-ROM"
+                "COMPONENT_OUT: atapi: the second CD-ROM drive: QEMU DVD-ROM"
+                "COMPONENT_OUT: master: label F95TEST"
+                "COMPONENT_OUT: slave: info 0"
+                "COMPONENT_OUT: slave: block size 2048"
+                "COMPONENT_OUT: slave: blocks 220"
+                "COMPONENT_OUT: slave: read the volume 0"
+                "COMPONENT_OUT: slave: standard 1"
+                "COMPONENT_OUT: slave: label SLAVE"
+                "COMPONENT_OUT: slave: whole window 0"
+                "COMPONENT_OUT: slave: write 7"
+                "COMPONENT_OUT: slave: sync 7"
+                "CHECK: component_ata PASS"
+                "CHECK: components_released PASS"
+            REJECT
+                "APP: fault"
+                "USER_EXCEPTION:")
+    endif()
 endif()
 
 # A component's image keeps its protections: a write to its own constants
