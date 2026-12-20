@@ -8,7 +8,7 @@
  * A task's global heap holding many blocks at once, as an installer's first
  * minute takes them: seventy-five blocks of 4,000 bytes and fifteen of
  * 40,004, each locked, found zeroed and written, then read back; every other
- * block freed and taken again.
+ * block freed and taken again; then one block taken and freed 5,000 times.
  */
 #include "kit.h"
 
@@ -17,6 +17,8 @@
 #define BLOCKS (SMALL_BLOCKS + LARGE_BLOCKS)
 #define SMALL_BYTES 4000L
 #define LARGE_BYTES 40004L
+/* More than all of the backend's reservations' slots, were a freed block's not taken again. */
+#define CYCLES 5000
 
 const char w16_name[] = "W16BLKS";
 
@@ -34,6 +36,7 @@ int w16_main(void)
     int kept = 0;
     int freed = 0;
     int again = 0;
+    int cycles = 0;
     int index;
 
     for (index = 0; index < BLOCKS; index++) {
@@ -77,6 +80,13 @@ int w16_main(void)
             GlobalFree(handles[index]);
         }
     }
+    for (index = 0; index < CYCLES; index++) {
+        HGLOBAL handle = GlobalAlloc(GMEM_MOVEABLE, SMALL_BYTES);
+
+        if (handle != NULL && GlobalFree(handle) == NULL) {
+            cycles++;
+        }
+    }
 
     w16_line("blocks");
     w16_dec("made", made);
@@ -84,6 +94,7 @@ int w16_main(void)
     w16_dec("kept", kept);
     w16_dec("freed", freed);
     w16_dec("again", again);
+    w16_dec("cycles", cycles);
     w16_flush();
     return 43;
 }

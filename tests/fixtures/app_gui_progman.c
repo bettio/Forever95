@@ -294,7 +294,8 @@ static unsigned long check_server(void)
 
     /*
      * A command line in quotes is the target whole, with no arguments; without
-     * them, a long path is cut at its first space (98P2:145-162).
+     * them, a long path is cut at its first space (98P2:145-162). An AddItem
+     * that names no working directory gets its target's folder (98P2:30-45).
      */
     void *target = 0;
 
@@ -306,6 +307,7 @@ static unsigned long check_server(void)
         CloseHandle(target);
         if (executed("[AddItem(\"C:\\Long Folder Name\\A long target name.txt\",Long)]") &&
             read_link(GROUP "\\Long.lnk") > 0x4C && (bytes[0x14] & 0x20) == 0 &&
+            (bytes[0x14] & 0x10) != 0 &&
             executed("[AddItem(C:\\Long Folder Name\\A long target name.txt,Long2)]") &&
             read_link(GROUP "\\Long2.lnk") > 0x4C && (bytes[0x14] & 0x20) != 0) {
             checks |= APP_PROGMAN_QUOTED;
