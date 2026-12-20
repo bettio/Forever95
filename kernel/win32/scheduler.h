@@ -334,6 +334,16 @@ void scheduler_time_init(void);
 bool scheduler_tsc_measured(void);
 
 /**
+ * @brief What channel 0 has counted into the current period, by the timestamp counter
+ *
+ * For a test (ADR-416), with interrupts off, beside the PIT's own count.
+ *
+ * @param counts where the count goes
+ * @return false while no rate is measured
+ */
+bool scheduler_tsc_into_period(uint32_t *counts);
+
+/**
  * @brief Make every quantum shorter than a tick, for a stress run
  *
  * The timer interrupts @p factor times a tick, and each interrupt that finds

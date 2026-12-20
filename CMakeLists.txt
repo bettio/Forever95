@@ -608,6 +608,7 @@ forever95_add_kernel(kernel.elf
     kernel/test/component_suites.c
     kernel/test/qemu_test.c
     kernel/test/context_probe.S
+    kernel/test/cpu_tsc_probe.S
     kernel/test/cpu_vme_probe.S
     kernel/test/suites.c
     kernel/test/test_main.c)

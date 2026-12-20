@@ -19,6 +19,7 @@
 #include "component_suites.h"
 #include "console.h"
 #include "cpu.h"
+#include "cpu_tsc.h"
 #include "cpu_vme.h"
 #include "exports.h"
 #include "file_object.h"
@@ -5902,6 +5903,16 @@ static void run_advapi32_w95stubs_checks(const SuiteContext *context)
                                   sizeof(advstubs_checks) / sizeof(advstubs_checks[0]));
 }
 
+/* CPUID leaf 1's EDX, read apart from cpu_tsc_reported (cpu_tsc_probe.S). */
+uint32_t cpu_tsc_leaf1_edx_for_test(void);
+
+#define CPUID_EDX_TSC 0x00000010U
+
+/*
+ * The counter program; and whether the kernel reads time by a timestamp
+ * counter is the CPU's own TSC bit, which QEMU's 486 leaves clear beside
+ * others it sets (ADR-416).
+ */
 static void run_perfcounter_checks(const SuiteContext *context)
 {
     static const AppCheck perfcounter_checks[] = {
@@ -5915,6 +5926,8 @@ static void run_perfcounter_checks(const SuiteContext *context)
 
     run_self_checking_application(context, perfcounter_checks,
                                   sizeof(perfcounter_checks) / sizeof(perfcounter_checks[0]));
+    qemu_test_check("perfcounter_tsc_as_cpuid",
+                    cpu_tsc_reported() == ((cpu_tsc_leaf1_edx_for_test() & CPUID_EDX_TSC) != 0U));
 }
 
 /*
@@ -5923,14 +5936,74 @@ static void run_perfcounter_checks(const SuiteContext *context)
  * stay under the bound, a mutant's thousands do not.
  */
 #define PERFCOUNTER_PIT_READS_MAX 200U
+#define PERFCOUNTER_SAMPLES 64U
+#define PERFCOUNTER_AGREED_MIN 48U
+
+/* Channel 0's own count into the current period, read with interrupts off. */
+static uint32_t pit_now(uint32_t *divisor)
+{
+    uint32_t flags = cpu_interrupts_save();
+    uint32_t counted = pit_elapsed(divisor);
+
+    cpu_interrupts_restore(flags);
+
+    return counted;
+}
+
+/*
+ * The counter's reading of the current period beside the PIT's own count,
+ * read together with interrupts off, a sixteenth of a period apart over four
+ * periods: how many agree within an eighth of a period. Between samples the
+ * timer's interrupts are taken (the suite runs with them off), so each period
+ * begins for the counter too; a sample at a period's end, its interrupt not
+ * yet taken, may not agree.
+ */
+static uint32_t tsc_agreements(void)
+{
+    uint32_t agreed = 0;
+
+    irq_window_enter();
+    for (uint32_t sample = 0; sample < PERFCOUNTER_SAMPLES; sample++) {
+        uint32_t flags = cpu_interrupts_save();
+        uint32_t divisor;
+        uint32_t by_tsc = 0;
+        bool measured = scheduler_tsc_into_period(&by_tsc);
+        uint32_t by_pit = pit_elapsed(&divisor);
+
+        cpu_interrupts_restore(flags);
+
+        uint32_t apart = by_tsc > by_pit ? by_tsc - by_pit : by_pit - by_tsc;
+
+        if (measured && apart < divisor / 8U) {
+            agreed++;
+        }
+        for (;;) {
+            uint32_t now = pit_now(&divisor);
+            uint32_t moved = now >= by_pit ? now - by_pit : now + divisor - by_pit;
+
+            if (moved >= divisor / 16U) {
+                break;
+            }
+        }
+    }
+    irq_window_leave();
+
+    return agreed;
+}
 
 static void run_perfcounter_tsc_checks(const SuiteContext *context)
 {
     uint32_t reads = pit_reads();
+    uint32_t divisor;
 
     run_perfcounter_checks(context);
     qemu_test_check("perfcounter_tsc_measured", scheduler_tsc_measured());
     qemu_test_check("perfcounter_no_pit", pit_reads() - reads < PERFCOUNTER_PIT_READS_MAX);
+
+    reads = pit_reads();
+    (void) pit_now(&divisor);
+    qemu_test_check("perfcounter_pit_counted", pit_reads() == reads + 1U);
+    qemu_test_check("perfcounter_tsc_agrees", tsc_agreements() >= PERFCOUNTER_AGREED_MIN);
 }
 
 static void run_system_locales_checks(const SuiteContext *context)

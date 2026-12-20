@@ -804,6 +804,11 @@ bool scheduler_tsc_measured(void)
     return tsc_per_period != 0;
 }
 
+bool scheduler_tsc_into_period(uint32_t *counts)
+{
+    return tsc_elapsed(pit_divisor(), counts);
+}
+
 void scheduler_tick(uint32_t line, void *context, const TrapFrame *frame)
 {
     (void) line;

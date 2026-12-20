@@ -5757,6 +5757,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: perfcounter_rate PASS"
             "CHECK: perfcounter_bad_buffer PASS"
             "CHECK: perfcounter_stack_balance PASS"
+            "CHECK: perfcounter_tsc_as_cpuid PASS"
             "CHECK: via_syscall_gate PASS"
             "TEST_RESULT: PASS"
         REJECT
@@ -5779,8 +5780,11 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: perfcounter_rate PASS"
             "CHECK: perfcounter_bad_buffer PASS"
             "CHECK: perfcounter_stack_balance PASS"
+            "CHECK: perfcounter_tsc_as_cpuid PASS"
             "CHECK: perfcounter_tsc_measured PASS"
             "CHECK: perfcounter_no_pit PASS"
+            "CHECK: perfcounter_pit_counted PASS"
+            "CHECK: perfcounter_tsc_agrees PASS"
             "CHECK: via_syscall_gate PASS"
             "TEST_RESULT: PASS"
         REJECT
