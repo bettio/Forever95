@@ -5907,6 +5907,7 @@ static void run_privheap_checks(const SuiteContext *context)
         {"privheap_destroy", APP_PRIVHEAP_DESTROY},
         {"privheap_validate", APP_PRIVHEAP_VALIDATE},
         {"privheap_critsec", APP_PRIVHEAP_CRITSEC},
+        {"privheap_far", APP_PRIVHEAP_FAR},
         {"privheap_stack_balance", APP_PRIVHEAP_STACK_BALANCE},
     };
 

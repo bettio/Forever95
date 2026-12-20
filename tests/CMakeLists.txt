@@ -4129,6 +4129,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: privheap_destroy PASS"
             "CHECK: privheap_validate PASS"
             "CHECK: privheap_critsec PASS"
+            "CHECK: privheap_far PASS"
             "CHECK: privheap_stack_balance PASS"
             "CHECK: via_syscall_gate PASS"
             "TEST_RESULT: PASS"

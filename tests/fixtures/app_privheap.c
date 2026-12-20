@@ -118,6 +118,28 @@ static int bounded_right(void *bounded)
     return right;
 }
 
+/*
+ * A growable heap goes on growing past eight segments of 1 MB (a game's C
+ * runtime heap held more while loading a level): 24 MB in blocks of 64 KB.
+ */
+static int grows_far(void)
+{
+    void *heap;
+    int right;
+    unsigned long i;
+
+    CALL(heap = HeapCreate(0, 4096, 0));
+    right = heap != 0;
+    for (i = 0; right && i < 384; i++) {
+        void *block;
+
+        CALL(block = HeapAlloc(heap, 0, 65536));
+        right = block != 0;
+    }
+    CALL(right = heap != 0 && HeapDestroy(heap) != 0 && right);
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -175,6 +197,9 @@ void mainCRTStartup(void)
         CALL(DeleteCriticalSection(&section));
     }
 
+    if (grows_far()) {
+        checks |= APP_PRIVHEAP_FAR;
+    }
     if (stack_balanced) {
         checks |= APP_PRIVHEAP_STACK_BALANCE;
     }

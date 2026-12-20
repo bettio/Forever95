@@ -342,9 +342,26 @@ void heap_destroy(Heap *heap)
     heap->segments_len = 0;
 }
 
+/* What the heap's segments reserve together. */
+static uint32_t held_bytes(const Heap *heap)
+{
+    uint32_t held = 0;
+
+    for (uint32_t i = 0; i < heap->segments_len; i++) {
+        uint32_t size = heap->segments[i].limit - heap->segments[i].base;
+
+        held = held > UINT32_MAX - size ? UINT32_MAX : held + size;
+    }
+
+    return held;
+}
+
 /*
  * A block that needs a segment of its own gets one of at least @p room, when
- * the space can be had, else one just big enough.
+ * the space can be had, else one just big enough. A new segment reserves at
+ * least what the others do together, so a heap's few segments reach as far
+ * as a program's memory goes (a game's C runtime heap outgrew eight of 1 MB
+ * while loading a level; PROVISIONAL: Windows 95's growth is unmeasured).
  */
 static heap_error_t alloc_block(Heap *heap, uint32_t need, uint32_t room, uint32_t *block_out)
 {
@@ -360,10 +377,13 @@ static heap_error_t alloc_block(Heap *heap, uint32_t need, uint32_t room, uint32
     }
 
     uint32_t reserve = need + HEAP_FIRST_BLOCK_OFFSET;
+    uint32_t held = held_bytes(heap);
+
     if (reserve < HEAP_GROWTH) {
         reserve = HEAP_GROWTH;
     }
     if (!(room > reserve && add_segment(heap, room, HEAP_PAGE_SIZE)) &&
+        !(held > reserve && add_segment(heap, held, HEAP_PAGE_SIZE)) &&
         !add_segment(heap, reserve, HEAP_PAGE_SIZE)) {
         return HeapNoMemory;
     }

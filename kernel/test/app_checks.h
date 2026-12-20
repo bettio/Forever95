@@ -888,6 +888,7 @@
 #define APP_PRIVHEAP_VALIDATE 0x0008
 #define APP_PRIVHEAP_CRITSEC 0x0010
 #define APP_PRIVHEAP_STACK_BALANCE 0x0020
+#define APP_PRIVHEAP_FAR 0x0040
 
 /* k32.procsetup, one bit per check the process set-up program makes (G1). */
 #define APP_PROCSETUP_PSEUDO 0x0001
