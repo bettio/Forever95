@@ -59,6 +59,10 @@
 #define DSOUND_IID_IDIRECTSOUND3DBUFFER                                                            \
     DSOUND_GUID(IDirectSound3DBuffer, 0x279AFA86UL, 0x4981, 0x11CE, 0xA5, 0x21, 0x00, 0x20, 0xAF,  \
                 0x0B, 0xE5, 0x60)
+/* Introduced in DirectX 5; not in Windows 95. Named only to be refused. */
+#define DSOUND_IID_IKSPROPERTYSET                                                                  \
+    DSOUND_GUID(IKsPropertySet, 0x31EFAC30UL, 0x515C, 0x11D0, 0xA9, 0xAA, 0x00, 0xAA, 0x00, 0x61,  \
+                0xBE, 0x93)
 
 /* WAVEFORMATEX, laid out as MMSYSTEM's headers pack it: 18 bytes. */
 #pragma pack(push, 1)
@@ -94,10 +98,10 @@ typedef struct
 #define DSBCAPS_LOCHARDWARE 0x00000004UL
 #define DSBCAPS_LOCSOFTWARE 0x00000008UL
 /*
- * Introduced in DirectX 6; not in Windows 95.
- * Windows 95's DirectX 3 refuses a buffer that asks for it (Q106DSND's early
- * probe on its card), DirectX 6 takes it; DirectSound3D's positions are not
- * built, so a buffer that asks for them plays as any other (ADR-494).
+ * DirectX 3's, which Windows 95's reference refuses on its card (Q106DSND's
+ * early probe): taken as DirectX 6 takes it, not in Windows 95 as such. Such a
+ * buffer hands out IDirectSound3DBuffer, whose positions are kept and not
+ * heard: it plays as any other (ADR-494).
  */
 #define DSBCAPS_CTRL3D 0x00000010UL
 #define DSBCAPS_CTRLFREQUENCY 0x00000020UL
@@ -177,8 +181,40 @@ typedef struct
     WAVEFORMATEX *lpwfxFormat;
 } DSBUFFERDESC;
 
+/* DirectSound3D's values, as Direct3D's headers give them. */
+typedef float D3DVALUE;
+
+typedef struct
+{
+    D3DVALUE x;
+    D3DVALUE y;
+    D3DVALUE z;
+} D3DVECTOR;
+
+typedef struct
+{
+    DWORD dwSize;
+    D3DVECTOR vPosition;
+    D3DVECTOR vVelocity;
+    DWORD dwInsideConeAngle;
+    DWORD dwOutsideConeAngle;
+    D3DVECTOR vConeOrientation;
+    LONG lConeOutsideVolume;
+    D3DVALUE flMinDistance;
+    D3DVALUE flMaxDistance;
+    DWORD dwMode;
+} DS3DBUFFER;
+
+#define DS3DMODE_NORMAL 0UL
+#define DS3DMODE_HEADRELATIVE 1UL
+#define DS3DMODE_DISABLE 2UL
+#define DS3D_IMMEDIATE 0UL
+#define DS3D_DEFERRED 1UL
+#define DS3D_DEFAULTCONEANGLE 360UL
+
 typedef struct IDirectSound IDirectSound;
 typedef struct IDirectSoundBuffer IDirectSoundBuffer;
+typedef struct IDirectSound3DBuffer IDirectSound3DBuffer;
 
 typedef BOOL(WINAPI *LPDSENUMCALLBACKA)(GUID *lpGuid, char *lpcstrDescription, char *lpcstrModule,
                                         void *lpContext);
@@ -246,6 +282,46 @@ typedef struct IDirectSoundBufferVtbl
 struct IDirectSoundBuffer
 {
     const IDirectSoundBufferVtbl *lpVtbl;
+};
+
+/* IDirectSound3DBuffer's methods, in DirectX 3's order. */
+typedef struct IDirectSound3DBufferVtbl
+{
+    HRESULT(WINAPI *QueryInterface)(IDirectSound3DBuffer *self, REFIID riid, void **ppvObj);
+    ULONG(WINAPI *AddRef)(IDirectSound3DBuffer *self);
+    ULONG(WINAPI *Release)(IDirectSound3DBuffer *self);
+    HRESULT(WINAPI *GetAllParameters)(IDirectSound3DBuffer *self, DS3DBUFFER *lpDs3dBuffer);
+    HRESULT(WINAPI *GetConeAngles)(IDirectSound3DBuffer *self, DWORD *lpdwInsideConeAngle,
+                                   DWORD *lpdwOutsideConeAngle);
+    HRESULT(WINAPI *GetConeOrientation)(IDirectSound3DBuffer *self, D3DVECTOR *lpvOrientation);
+    HRESULT(WINAPI *GetConeOutsideVolume)(IDirectSound3DBuffer *self, LONG *lplConeOutsideVolume);
+    HRESULT(WINAPI *GetMaxDistance)(IDirectSound3DBuffer *self, D3DVALUE *lpflMaxDistance);
+    HRESULT(WINAPI *GetMinDistance)(IDirectSound3DBuffer *self, D3DVALUE *lpflMinDistance);
+    HRESULT(WINAPI *GetMode)(IDirectSound3DBuffer *self, DWORD *lpdwMode);
+    HRESULT(WINAPI *GetPosition)(IDirectSound3DBuffer *self, D3DVECTOR *lpvPosition);
+    HRESULT(WINAPI *GetVelocity)(IDirectSound3DBuffer *self, D3DVECTOR *lpvVelocity);
+    HRESULT(WINAPI *SetAllParameters)(IDirectSound3DBuffer *self, const DS3DBUFFER *lpcDs3dBuffer,
+                                      DWORD dwApply);
+    HRESULT(WINAPI *SetConeAngles)(IDirectSound3DBuffer *self, DWORD dwInsideConeAngle,
+                                   DWORD dwOutsideConeAngle, DWORD dwApply);
+    HRESULT(WINAPI *SetConeOrientation)(IDirectSound3DBuffer *self, D3DVALUE x, D3DVALUE y,
+                                        D3DVALUE z, DWORD dwApply);
+    HRESULT(WINAPI *SetConeOutsideVolume)(IDirectSound3DBuffer *self, LONG lConeOutsideVolume,
+                                          DWORD dwApply);
+    HRESULT(WINAPI *SetMaxDistance)(IDirectSound3DBuffer *self, D3DVALUE flMaxDistance,
+                                    DWORD dwApply);
+    HRESULT(WINAPI *SetMinDistance)(IDirectSound3DBuffer *self, D3DVALUE flMinDistance,
+                                    DWORD dwApply);
+    HRESULT(WINAPI *SetMode)(IDirectSound3DBuffer *self, DWORD dwMode, DWORD dwApply);
+    HRESULT(WINAPI *SetPosition)(IDirectSound3DBuffer *self, D3DVALUE x, D3DVALUE y, D3DVALUE z,
+                                 DWORD dwApply);
+    HRESULT(WINAPI *SetVelocity)(IDirectSound3DBuffer *self, D3DVALUE x, D3DVALUE y, D3DVALUE z,
+                                 DWORD dwApply);
+} IDirectSound3DBufferVtbl;
+
+struct IDirectSound3DBuffer
+{
+    const IDirectSound3DBufferVtbl *lpVtbl;
 };
 
 #endif

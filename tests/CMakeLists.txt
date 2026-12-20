@@ -23535,7 +23535,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: dsound_device_controls PASS"
                 "CHECK: dsound_device_locked PASS"
                 "CHECK: dsound_device_cursors PASS"
-                "CHECK: dsound_device_no_3d PASS"
+                "CHECK: dsound_device_3d PASS"
                 "CHECK: dsound_device_duplicated PASS"
                 "CHECK: dsound_device_orphaned PASS"
                 "CHECK: dsound_device_stack_balance PASS"

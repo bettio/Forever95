@@ -142,7 +142,7 @@ forever95_build_program(
     EXPORTS dsound.def
     IMAGE_BASE 0x7FD80000
     ENTRY _DllMain@12
-    SOURCES dsound.c device.c buffer.c dsound_rules.c
+    SOURCES dsound.c device.c buffer.c buffer3d.c dsound_rules.c
     IMPORTS kernel32.def winmm.def
     OUT_VARIABLE dsound_library)
 set(FOREVER95_DSOUND_LIBRARY "${dsound_library}" PARENT_SCOPE)

@@ -46,6 +46,7 @@ typedef struct
 
 static const GUID iid_unknown = DSOUND_IID_IUNKNOWN;
 static const GUID iid_buffer = DSOUND_IID_IDIRECTSOUNDBUFFER;
+static const GUID iid_3d_buffer = DSOUND_IID_IDIRECTSOUND3DBUFFER;
 
 static const IDirectSoundBufferVtbl buffer_vtable;
 
@@ -163,7 +164,17 @@ static HRESULT WINAPI buffer_query_interface(IDirectSoundBuffer *self, REFIID ri
         *ppvObj = self;
         return DS_OK;
     }
-    /* DirectSound3D, property sets and notifications are not built: a game then pans. */
+    /*
+     * A buffer made with DSBCAPS_CTRL3D hands out its 3D face, as DirectX 6
+     * did: a program that probes it calls into it whatever the answer.
+     */
+    if (directsound_same_guid(riid, &iid_3d_buffer) &&
+        (buffer_of(self)->shape.flags & DSOUND_RULES_3D) != 0 && !buffer_of(self)->shape.primary) {
+        self->lpVtbl->AddRef(self);
+        *ppvObj = &buffer_of(self)->face3d;
+        return DS_OK;
+    }
+    /* Property sets and notifications are not built: a program goes on without them. */
     return E_NOINTERFACE;
 }
 
@@ -670,6 +681,7 @@ static SoundBufferObject *buffer_object(DirectSoundObject *owner)
         buffer->face.lpVtbl = &buffer_vtable;
         buffer->references = 1;
         buffer->owner = owner;
+        directsound_buffer_3d_start(buffer);
     }
     return buffer;
 }

@@ -9,8 +9,9 @@
  * (ADR-494), answering as DirectX 6 did on the reference's card (Q106DSND):
  * the device listed and opened, the object's interfaces, caps and levels,
  * buffers by flags, sizes and formats, the primary, the controls, Lock's
- * pieces, the cursors and the status, a duplicate, and a buffer outliving its
- * object. It reports what it found in its exit status (ADR-029).
+ * pieces, the cursors and the status, a 3D buffer's other face, a duplicate,
+ * and a buffer outliving its object. It reports what it found in its exit
+ * status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -39,6 +40,7 @@ static const GUID iid_unknown = DSOUND_IID_IUNKNOWN;
 static const GUID iid_directsound = DSOUND_IID_IDIRECTSOUND;
 static const GUID iid_buffer = DSOUND_IID_IDIRECTSOUNDBUFFER;
 static const GUID iid_3d_buffer = DSOUND_IID_IDIRECTSOUND3DBUFFER;
+static const GUID iid_ks_property_set = DSOUND_IID_IKSPROPERTYSET;
 
 static unsigned long before_call;
 static int stack_balanced = 1;
@@ -490,24 +492,74 @@ static int cursors(IDirectSound *ds)
     return buffer->lpVtbl->Release(buffer) == 0 && ok;
 }
 
-/* DirectSound3D is not built: the probe buffer's 3D interface is refused, the out pointer kept. */
-static int no_3d(IDirectSound *ds)
+/* A float's bits, compared without the FPU. */
+static unsigned long bits_of(D3DVALUE value)
+{
+    union
+    {
+        D3DVALUE value;
+        unsigned long bits;
+    } both;
+
+    both.value = value;
+    return both.bits;
+}
+
+/*
+ * The probe buffer's 3D face, as DirectX 6 handed it out: one object with the
+ * buffer, their count shared, DirectSound3D's defaults; no property sets on
+ * either face; no 3D face on a buffer made without DSBCAPS_CTRL3D.
+ */
+static int three_d(IDirectSound *ds)
 {
     WAVEFORMATEX format = format_of(WAVE_FORMAT_PCM, 1, 11025, 16);
     IDirectSoundBuffer *probe;
-    void *three_d = GARBAGE;
-    void *self = NULL;
+    IDirectSoundBuffer *plain;
+    IDirectSound3DBuffer *face = NULL;
+    void *refused = GARBAGE;
+    void *property = GARBAGE;
+    void *unknown = NULL;
+    void *flat = GARBAGE;
+    DS3DBUFFER values;
+    DWORD mode = 5;
+    unsigned long minimum;
+    unsigned long maximum;
+    unsigned long toward;
     int ok;
 
     if (buffer_made(ds, sizeof(DSBUFFERDESC), DSBCAPS_STATIC | DSBCAPS_CTRL3D, 1024, &format,
-                    &probe) != DS_OK) {
+                    &probe) != DS_OK ||
+        buffer_made(ds, sizeof(DSBUFFERDESC), 0, 1024, &format, &plain) != DS_OK) {
         return 0;
     }
-    ok = probe->lpVtbl->QueryInterface(probe, &iid_3d_buffer, &three_d) == E_NOINTERFACE &&
-         three_d == GARBAGE &&
-         probe->lpVtbl->QueryInterface(probe, &iid_buffer, &self) == DS_OK && self == probe &&
-         probe->lpVtbl->Release(probe) == 1;
-    return probe->lpVtbl->Release(probe) == 0 && ok;
+    ok = probe->lpVtbl->QueryInterface(probe, &iid_3d_buffer, (void **) &face) == DS_OK &&
+         face != NULL && (void *) face != (void *) probe &&
+         face->lpVtbl->QueryInterface(face, &iid_ks_property_set, &property) == E_NOINTERFACE &&
+         property == GARBAGE &&
+         probe->lpVtbl->QueryInterface(probe, &iid_ks_property_set, &refused) == E_NOINTERFACE &&
+         refused == GARBAGE &&
+         face->lpVtbl->QueryInterface(face, &iid_unknown, &unknown) == DS_OK &&
+         unknown == (void *) probe &&
+         plain->lpVtbl->QueryInterface(plain, &iid_3d_buffer, &flat) == E_NOINTERFACE &&
+         flat == GARBAGE;
+    if (!ok) {
+        return 0;
+    }
+    values.dwSize = sizeof(values);
+    ok = face->lpVtbl->GetAllParameters(face, &values) == DS_OK &&
+         face->lpVtbl->GetMode(face, &mode) == DS_OK && mode == DS3DMODE_NORMAL;
+    minimum = bits_of(values.flMinDistance);
+    maximum = bits_of(values.flMaxDistance);
+    toward = bits_of(values.vConeOrientation.z);
+    ok = ok && minimum == 0x3F800000UL && maximum == 0x4E6E6B28UL && toward == 0x3F800000UL &&
+         values.dwInsideConeAngle == 360 && values.dwOutsideConeAngle == 360 &&
+         values.lConeOutsideVolume == 0;
+    values.dwSize = 0;
+    ok = ok && face->lpVtbl->GetAllParameters(face, &values) == DSERR_INVALIDPARAM;
+    /* Three references through the 3D face's queries and the buffer's own. */
+    ok = ok && face->lpVtbl->Release(face) == 2 && face->lpVtbl->Release(face) == 1 &&
+         probe->lpVtbl->Release(probe) == 0 && plain->lpVtbl->Release(plain) == 0;
+    return ok;
 }
 
 static int duplicated(IDirectSound *ds)
@@ -596,8 +648,8 @@ void mainCRTStartup(void)
         if (cursors(ds)) {
             checks |= APP_DSOUND_DEVICE_CURSORS;
         }
-        if (no_3d(ds)) {
-            checks |= APP_DSOUND_DEVICE_NO_3D;
+        if (three_d(ds)) {
+            checks |= APP_DSOUND_DEVICE_3D;
         }
         if (duplicated(ds)) {
             checks |= APP_DSOUND_DEVICE_DUPLICATED;

@@ -4955,7 +4955,7 @@ static void run_dsound_device_suite(const SuiteContext *context)
         {"dsound_device_controls", APP_DSOUND_DEVICE_CONTROLS},
         {"dsound_device_locked", APP_DSOUND_DEVICE_LOCKED},
         {"dsound_device_cursors", APP_DSOUND_DEVICE_CURSORS},
-        {"dsound_device_no_3d", APP_DSOUND_DEVICE_NO_3D},
+        {"dsound_device_3d", APP_DSOUND_DEVICE_3D},
         {"dsound_device_duplicated", APP_DSOUND_DEVICE_DUPLICATED},
         {"dsound_device_orphaned", APP_DSOUND_DEVICE_ORPHANED},
         {"dsound_device_stack_balance", APP_DSOUND_DEVICE_STACK_BALANCE},

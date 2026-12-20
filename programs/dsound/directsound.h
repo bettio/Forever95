@@ -77,6 +77,9 @@ struct SoundBufferObject
     DWORD frequency;
     /* The primary's: it plays as long as the program says. */
     DWORD primary_play;
+    /* A DSBCAPS_CTRL3D buffer's other face, which shares its reference count. */
+    IDirectSound3DBuffer face3d;
+    DS3DBUFFER three_d;
 };
 
 struct DirectSoundObject
@@ -110,5 +113,6 @@ HRESULT directsound_buffer_make(DirectSoundObject *owner, const DSBUFFERDESC *de
 HRESULT directsound_buffer_duplicate(DirectSoundObject *owner, SoundBufferObject *original,
                                      IDirectSoundBuffer **made);
 void directsound_buffer_orphan(SoundBufferObject *buffer);
+void directsound_buffer_3d_start(SoundBufferObject *buffer);
 
 #endif
