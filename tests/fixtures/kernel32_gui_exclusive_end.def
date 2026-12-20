@@ -7,3 +7,5 @@ GetCommandLineA@0
 CreateProcessA@40
 WaitForSingleObject@8
 CloseHandle@4
+CreateEventA@16
+SetEvent@4

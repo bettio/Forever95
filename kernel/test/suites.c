@@ -12306,14 +12306,17 @@ static void run_exclusive_end_checks(const SuiteContext *context)
 
 /*
  * M4: a program that faults with its exclusive mode set, started by another
- * that waits for it: the mode back at the waiter's next call. The faulting
- * thread ends in no call of its own, where telling its windows would call
- * into it outside the gate (the kernel's panic once).
+ * that waits for it: the mode back at the waiter's next call, and the screen
+ * the faulting program's alone while it holds it. The faulting thread ends in
+ * no call of its own, where telling its windows would call into it outside
+ * the gate (the kernel's panic once).
  */
 static void run_exclusive_crash_checks(const SuiteContext *context)
 {
     static const AppCheck crash_checks[] = {
         {"excl_crash_back", APP_EXCLEND_CRASH_BACK},
+        {"excl_crash_foreign", APP_EXCLEND_FOREIGN},
+        {"excl_crash_not_owner", APP_EXCLEND_NOT_OWNER},
     };
 
     run_self_checking_application(context, crash_checks,

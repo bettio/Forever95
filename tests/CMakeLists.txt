@@ -20140,6 +20140,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_BEGIN: gui.exclusive_crash"
             "USER_EXCEPTION:"
             "CHECK: excl_crash_back PASS"
+            "CHECK: excl_crash_foreign PASS"
+            "CHECK: excl_crash_not_owner PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: excl_crash_desktop PASS"
             "TEST_RESULT: PASS"
