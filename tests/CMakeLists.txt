@@ -9425,6 +9425,7 @@ if(FOREVER95_GUI)
         NAME live
         MANIFEST "${live_dir}/disk.txt"
         FILES ${live_files}
+        PART_OF release-live
         OUT_VARIABLE live_disk)
     forever95_add_hand_image(
         NAME live
@@ -9438,6 +9439,44 @@ if(FOREVER95_GUI)
         PROGRAMS "run-qemu.sh=${CMAKE_SOURCE_DIR}/tools/release/live/run-qemu.sh"
                  "run-kvm.sh=${CMAKE_SOURCE_DIR}/tools/release/run-kvm.sh"
         TEXTS "README.txt=${CMAKE_SOURCE_DIR}/tools/release/live/README.txt")
+
+    # release-preinstalled-assets (ADR-418): the desktop machine with every program of local/ that
+    # hand.shell carries, installed on a 512 MiB C: so that installers fit, which no run
+    # writes; C: and D: on the primary channel, D: a person's own disk given to run-qemu.sh --d and
+    # kept from run to run, the CD-ROM drives after them. Local only, never shared: Windows'
+    # programs are on it.
+    forever95_add_release(preinstalled-assets)
+    forever95_write_if_changed("${shell_dir}/preinstalled.txt"
+        "# The preinstalled machine's C: (ADR-418): hand.shell's programs in their folders\n"
+        "# and the Start Menu's shortcuts to them.\n"
+        "dir WINDOWS\n"
+        "dir WINDOWS\\SYSTEM\n"
+        "dir WINDOWS\\TEMP\n"
+        "${shell_disk_entries}"
+        "${shell_links}")
+    forever95_build_disk(
+        NAME release_preinstalled_c
+        IDE
+        IDE_MIB 512
+        MANIFEST "${shell_dir}/preinstalled.txt"
+        FILES ${shell_disk_files}
+        PART_OF release-preinstalled-assets
+        OUT_VARIABLE release_preinstalled_c_disk)
+    get_property(preinstalled_ide_disk GLOBAL PROPERTY FOREVER95_IDE_DISK_release_preinstalled_c)
+    forever95_add_hand_image(
+        NAME preinstalled
+        APP "${FOREVER95_SHELL_PROGRAM}"
+        DISK release_preinstalled_c
+        SYSTEM preinstalled
+        INIT
+        IDE_ONLY
+        ISO "${FOREVER95_RELEASE_DIR}/preinstalled-assets/forever95.iso"
+        PART_OF release-preinstalled-assets)
+    forever95_release_files(preinstalled-assets
+        PROGRAMS "run-qemu.sh=${CMAKE_SOURCE_DIR}/tools/release/preinstalled-assets/run-qemu.sh"
+                 "run-kvm.sh=${CMAKE_SOURCE_DIR}/tools/release/run-kvm.sh"
+        FILES "c.img=${preinstalled_ide_disk}"
+        TEXTS "README.txt=${CMAKE_SOURCE_DIR}/tools/release/preinstalled-assets/README.txt")
 
     # Forever95 started from DOS by F95 (ADR-450), on hand.shell's C: with a
     # DOS that boots: FreeDOS's for the committed test and image, Windows 95's
@@ -9740,6 +9779,7 @@ if(FOREVER95_GUI)
         NAME release_c
         IDE
         MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/release_c.txt"
+        PART_OF release-qemu
         OUT_VARIABLE release_c_disk)
     get_property(qemu_system GLOBAL PROPERTY FOREVER95_SYSTEM_hand_ide_sound_MODULES)
     get_property(qemu_ide_disk GLOBAL PROPERTY FOREVER95_IDE_DISK_release_c)

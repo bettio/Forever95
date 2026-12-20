@@ -556,9 +556,10 @@ endfunction()
 # screenshot twins name c_drive, whose C: is always the RAM disk's. The image
 # and its disk belong to hand-images, outside the default build; a test that
 # boots one (forever95_add_shots_test) puts it into images. A release's image
-# names its target in PART_OF and its file in ISO (ADR-418).
+# names its target in PART_OF and its file in ISO (ADR-418); IDE_ONLY leaves
+# DISK's RAM disk out, for a start list with no RAM disk.
 function(forever95_add_hand_image)
-    cmake_parse_arguments(HAND "CONSOLE_VIEW;INIT" "NAME;APP;ARGS;SYSTEM;DISK;ISO;PART_OF"
+    cmake_parse_arguments(HAND "CONSOLE_VIEW;INIT;IDE_ONLY" "NAME;APP;ARGS;SYSTEM;DISK;ISO;PART_OF"
                           "LIBRARIES" ${ARGN})
 
     if(NOT HAND_SYSTEM)
@@ -580,7 +581,9 @@ function(forever95_add_hand_image)
         if(disk STREQUAL "")
             message(FATAL_ERROR "${HAND_NAME}: no disk called ${HAND_DISK}")
         endif()
-        list(APPEND HAND_LIBRARIES "${disk}")
+        if(NOT HAND_IDE_ONLY)
+            list(APPEND HAND_LIBRARIES "${disk}")
+        endif()
     endif()
 
     set(app_name APP.EXE)

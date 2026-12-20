@@ -117,9 +117,11 @@ endfunction()
 # FOREVER95_DISK_FILES_<NAME> name what made it, for a disk whose manifest
 # includes this one's. With FAT12, the disk is instead the second
 # IDE disk Q72FLOP measured D: on (ADR-195), D.IMG, which only
-# FOREVER95_IDE_DISK_<NAME> names: it has no C.DSK.
+# FOREVER95_IDE_DISK_<NAME> names: it has no C.DSK. PART_OF makes it part of
+# that target alone instead of the default build: a release's disk (ADR-418).
 function(forever95_build_disk)
-    cmake_parse_arguments(DISK "IDE;FAT12" "NAME;MANIFEST;OUT_VARIABLE;IDE_MIB" "FILES" ${ARGN})
+    cmake_parse_arguments(DISK "IDE;FAT12" "NAME;MANIFEST;OUT_VARIABLE;IDE_MIB;PART_OF" "FILES"
+                          ${ARGN})
 
     set(directory "${CMAKE_BINARY_DIR}/disks/${DISK_NAME}")
     if(DISK_FAT12)
@@ -160,7 +162,12 @@ function(forever95_build_disk)
                 "${CMAKE_SOURCE_DIR}/tools/media_files.py"
         COMMENT "Making the disk ${DISK_NAME}"
         VERBATIM)
-    add_custom_target(disk_${DISK_NAME} ALL DEPENDS ${outputs})
+    if(DISK_PART_OF)
+        add_custom_target(disk_${DISK_NAME} DEPENDS ${outputs})
+        add_dependencies(${DISK_PART_OF} disk_${DISK_NAME})
+    else()
+        add_custom_target(disk_${DISK_NAME} ALL DEPENDS ${outputs})
+    endif()
 
     set_property(GLOBAL PROPERTY FOREVER95_DISK_${DISK_NAME} "${file}")
     set_property(GLOBAL PROPERTY FOREVER95_DISK_MANIFEST_${DISK_NAME} "${DISK_MANIFEST}")

@@ -301,6 +301,12 @@ with no hard disk that boots it, and Start, Programs holds its demos: a DirectDr
 Windows ones and a DOS one. A program brought on another CD (`--cd FILE`) finds Forever95's DLLs
 in `C:\WINDOWS\SYSTEM`.
 
+`make release-preinstalled-assets` makes `release/preinstalled-assets/`: the desktop machine with
+every program of `local/` that `hand.shell` carries installed in its folders on a C: of 512 MiB
+(`c.img`), and the CD it starts from (`forever95.iso`). It holds Microsoft's files: keep it to
+yourself. No run writes its C:; `run-qemu.sh --d FILE` attaches a disk of your own as D:, raw or
+qcow2, which keeps what is installed on it from run to run and from one release to the next.
+
 `F95.COM`, Forever95's own DOS command, starts Forever95 from DOS as `WIN.COM` started Windows
 95: Setup (below) puts it at the end of a DOS machine's `AUTOEXEC.BAT`. Shut Down's "Restart the
 computer in MS-DOS mode?" restarts the machine into DOS's prompt, and `exit` there starts

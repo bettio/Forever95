@@ -14,9 +14,10 @@ The build's own graph says what each target reaches:
   - the default build reaches nothing in release/;
   - whatever writes into release/ waits for release_guard, which lets only
     master's tip make a release;
-  - nothing releases reaches comes from local/, where Microsoft's files are,
+  - nothing a release reaches comes from local/, where Microsoft's files are,
     by either name local/ has (a worktree's link, or where it leads), but
-    for a release's own local/ part.
+    for a release's own local/ part and the releases LOCAL_RELEASES names,
+    made to carry local/'s programs.
 """
 import os
 import subprocess
@@ -28,7 +29,11 @@ RELEASES = {
              "boot/MODULES.TXT", "boot/INIT.EXE", "boot/START.LST", "boot/C.DSK",
              "boot/CONSOLE.EXE", "boot/builtin.dll"),
     "live": ("forever95-live.iso", "run-qemu.sh", "run-kvm.sh", "README.txt"),
+    "preinstalled-assets": ("forever95.iso", "c.img", "run-qemu.sh", "run-kvm.sh", "README.txt"),
 }
+# The releases made with local/'s programs on them, never shared: the only ones
+# that may reach local/.
+LOCAL_RELEASES = ("preinstalled-assets",)
 GUARD = "release_guard"
 
 
@@ -65,12 +70,15 @@ def main():
         everything = set()
         failures.append(str(error))
 
+    public = set()
     for name, files in RELEASES.items():
         try:
             reached = inputs(ninja, build, f"release-{name}")
         except RuntimeError as error:
             failures.append(str(error))
             continue
+        if name not in LOCAL_RELEASES:
+            public |= reached
         for file in files:
             path = f"release/{name}/{file}"
             if path not in reached:
@@ -89,11 +97,11 @@ def main():
             continue
         if not any(word == GUARD or word.endswith("/" + GUARD) for word in reached):
             failures.append(f"{path} is made without waiting for {GUARD}")
-    for path in sorted(everything):
+    for path in sorted(public):
         parts = path.split("/")
         own_local = len(parts) > 3 and parts[0] == "release" and parts[2] == "local"
         if not own_local and from_local(source, build, path):
-            failures.append(f"releases reaches {path}, from local/")
+            failures.append(f"a release meant to be shared reaches {path}, from local/")
 
     print(f"release: {', '.join(made) or 'no release files'}")
     for failure in failures:

@@ -9,7 +9,8 @@
 # master's tip with nothing uncommitted. Everything else is built with cmake.
 
 BUILD ?= $(firstword $(wildcard build-test-gui) build-dev-gui)
-RELEASES := releases release-setup release-qemu release-live
+RELEASES := releases release-setup release-qemu release-live \
+	release-preinstalled-assets
 
 .PHONY: $(RELEASES)
 $(RELEASES):

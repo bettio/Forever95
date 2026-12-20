@@ -558,6 +558,20 @@ forever95_build_system(
     COMPONENTS "${ata}" "${fat}" "${atapi}" "${cdfs}"
     SECTIONS "fat_d:.fat_config=${fat_d_config}" "cdfs:.cdfs_config=${cdfs_e_config}"
              "cdfs_slave:.cdfs_config=${cdfs_f_config}")
+# The preinstalled machine's (ADR-418): C: and D: on the primary channel's two
+# disks, D: a person's own when there is one, the CD-ROM drives after them as
+# E: and F:, the wave device and the display driver.
+if(FOREVER95_GUI)
+    forever95_build_system(
+        NAME preinstalled
+        SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_ide_d_ide.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/cd2.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/sound.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
+        COMPONENTS "${ata}" "${fat}" "${atapi}" "${cdfs}" "${sb16}" "${audio}" "${display}"
+        SECTIONS "fat_d:.fat_config=${fat_d_config}" "cdfs:.cdfs_config=${cdfs_e_config}"
+                 "cdfs_slave:.cdfs_config=${cdfs_f_config}")
+endif()
 # The ATA component asked by a client of its block calls alone.
 forever95_build_system(
     NAME ata_blocks

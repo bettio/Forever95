@@ -32,6 +32,9 @@ For release/qemu, a program's folder with a space and a comma in its path:
     and --list lists the folders under local/ that hold a program.
 For release/live: the CD alone, read only in the secondary master, booted
 (-boot d), no hard disk; sound, --cd, KVM and options as above.
+For release/preinstalled-assets: C: the release's disk, snapshot=on; the
+machine's CD read only and booted; --d FILE the person's own D:, raw or qcow2
+by its name, kept (neither snapshot=on nor read only); --cd, KVM, options.
 """
 import os
 import shlex
@@ -264,6 +267,58 @@ def check_live(templates, work, failures):
     expect(status != 0, "a --cd without a file is taken")
 
 
+def check_preinstalled(templates, work, failures):
+    folder = os.path.join(work, "preinstalled-assets")
+    os.makedirs(folder)
+    for name, source in (("run-qemu.sh", "preinstalled-assets/run-qemu.sh"),
+                         ("run-kvm.sh", "run-kvm.sh")):
+        shutil.copy(os.path.join(templates, source), os.path.join(folder, name))
+        os.chmod(os.path.join(folder, name), 0o755)
+    for name in ("forever95.iso", "c.img"):
+        open(os.path.join(folder, name), "wb").close()
+    qcow = os.path.join(work, "Mine.QCOW2")
+    raw = os.path.join(work, "mine.img")
+    second = os.path.join(work, "pre-second.iso")
+    for name in (qcow, raw, second):
+        open(name, "wb").close()
+
+    def expect(condition, message):
+        if not condition:
+            failures.append(f"preinstalled-assets: {message}")
+
+    words, status = run(folder, "run-qemu.sh", "-display", "sdl")
+    expect(status == 0, f"run-qemu.sh --print ended with {status}")
+    by_index = {drive.get("index"): drive for drive in drives(words)}
+    disk = by_index.get("0", {})
+    expect(disk.get("file") == os.path.join(folder, "c.img") and disk.get("snapshot") == "on",
+           "C: is not the release's disk, never written")
+    cd = by_index.get("2", {})
+    expect(cd.get("file") == os.path.join(folder, "forever95.iso")
+           and cd.get("media") == "cdrom" and cd.get("readonly") == "on",
+           "the machine's CD is not a read-only CD in the secondary master")
+    expect("1" not in by_index and "3" not in by_index, "a D: or a second CD with no option")
+    expect(words[words.index("-boot") + 1] == "d" if "-boot" in words else False,
+           "the machine does not boot its CD")
+    expect("-snapshot" not in words, "-snapshot covers every drive, the person's D: too")
+    expect(words[-2:] == ["-display", "sdl"], f"the options passed on end in {words[-2:]}")
+
+    words, status = run(folder, "run-kvm.sh", "--d", qcow, "--cd", second)
+    by_index = {drive.get("index"): drive for drive in drives(words)}
+    d_drive = by_index.get("1", {})
+    expect(status == 0 and words[1:3] == ["-accel", "kvm"], "run-kvm.sh asks for no KVM")
+    expect(d_drive.get("file") == os.path.realpath(qcow) and d_drive.get("format") == "qcow2",
+           f"--d with a .qcow2 attaches {d_drive}")
+    expect("snapshot" not in d_drive and "readonly" not in d_drive,
+           "the person's D: is not kept: it is snapshot=on or read only")
+    expect(by_index.get("3", {}).get("file") == os.path.realpath(second),
+           "--cd puts no CD in the secondary slave")
+    words, status = run(folder, "run-qemu.sh", "--d", raw)
+    d_drive = {drive.get("index"): drive for drive in drives(words)}.get("1", {})
+    expect(status == 0 and d_drive.get("format") == "raw", f"--d with a raw disk attaches {d_drive}")
+    _, status = run(folder, "run-qemu.sh", "--d", os.path.join(work, "missing.qcow2"))
+    expect(status != 0, "a --d without a disk is taken")
+
+
 def main():
     templates, work = sys.argv[1], sys.argv[2]
     shutil.rmtree(work, ignore_errors=True)
@@ -272,6 +327,7 @@ def main():
     check_setup(templates, work, failures)
     check_qemu(templates, work, failures)
     check_live(templates, work, failures)
+    check_preinstalled(templates, work, failures)
     shutil.rmtree(work, ignore_errors=True)
     for failure in failures:
         print(f"FAIL {failure}")

@@ -1,0 +1,55 @@
+Forever95 with Windows' programs preinstalled, from master @COMMIT@
+
+Local only: this machine carries programs of Microsoft's taken from local/.
+Never share anything in this folder.
+
+  run-qemu.sh     the machine in QEMU (qemu-system-i386)
+  run-kvm.sh      the same with KVM, many times faster where the host has it
+  forever95.iso   the CD it starts from: Forever95, its desktop as the shell
+  c.img           its C:, 512 MB, with the programs installed in their folders
+
+Every start is a clean machine: QEMU keeps what the machine writes to C: in a
+temporary file it deletes when it quits, so c.img never changes. A new release
+brings a new C:.
+
+What is on C:
+  What this tree's local/ has of: Calculator, Notepad, Paint, WordPad, Write,
+  REGEDIT, TASKMAN, Windows 95's 16-bit games and NT 4.0's Pinball (Start >
+  Programs > Accessories), MS-DOS Prompt with Windows 95's COMMAND.COM, EDIT,
+  MORE, CHOICE, FIND and SORT, Windows 95's COMCTL32, and installers in
+  C:\SETUP; and Forever95's own: Display Properties, the sound scheme, the
+  DirectDraw demo (C:\DX), the 16-bit demos (C:\WIN16) and the DOS hello
+  programs (C:\DOS).
+
+Your own D:
+  ./run-kvm.sh --d /path/to/d.qcow2    (a raw disk works too)
+  D: is kept: install programs there and they stay from run to run, and from
+  release to release. End with Start > Shut Down before you close QEMU, so
+  that everything written reaches the disk. To keep a state of D: you can go
+  back to, with QEMU closed:
+    qemu-img snapshot -c NAME d.qcow2     saves it
+    qemu-img snapshot -a NAME d.qcow2     goes back to it
+    qemu-img snapshot -l d.qcow2          lists them
+  QEMU lets one machine at a time use a disk.
+
+Options, for both scripts
+  --d FILE    your own disk as D:
+  --cd FILE   a CD in the second CD-ROM drive, F: (the machine's CD is E:)
+  --print     print the QEMU command instead of running it
+  Any other option goes to QEMU as it is: -display sdl, for one, which a
+  program that takes the whole screen wants.
+  QEMU=PATH runs another qemu-system-i386; MEMORY=MB gives the machine other
+  than 256 MB; SOUND=pipewire, alsa or none for a host without PulseAudio
+  (the machine has a Sound Blaster 16); RUN_DIR=PATH keeps serial.log and
+  qmp.sock in that folder, for two machines at once.
+
+Going back
+  Quitting QEMU throws C:'s changes away. Within a run, QEMU's monitor
+  (Ctrl+Alt+2 in its window, Ctrl+Alt+1 to come back) saves and restores the
+  whole machine: savevm NAME, then loadvm NAME. With --d the saved points are
+  kept in your D: until you delete them (qemu-img snapshot -d NAME).
+
+When something hangs
+  Leave QEMU running. serial.log holds what the machine wrote to its serial
+  line, and qmp.sock, QEMU's control socket, lets a debugger look inside the
+  running machine.
