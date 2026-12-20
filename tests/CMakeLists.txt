@@ -22544,6 +22544,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: playsound_alias_id PASS"
                 "CHECK: playsound_default PASS"
                 "CHECK: playsound_mmio PASS"
+                "CHECK: playsound_mmio_seek PASS"
                 "CHECK: playsound_stack_balance PASS"
                 "CHECK: wave_after_run PASS"
                 "CHECK: wave_released PASS"

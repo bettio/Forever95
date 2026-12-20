@@ -6,4 +6,5 @@ mmioClose@8
 mmioDescend@16
 mmioOpenA@12
 mmioRead@12
+mmioSeek@12
 sndPlaySoundA@8

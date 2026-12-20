@@ -141,6 +141,24 @@ HMMIO WINAPI mmioOpenA(char *szFilename, MMIOINFO *lpmmioinfo, DWORD dwOpenFlags
 }
 
 /* The bytes read, 0 at the file's end, -1 for a handle that is none or a read that failed. */
+/*
+ * The file moved as SetFilePointer moves it, SEEK_SET, SEEK_CUR and SEEK_END
+ * being its three origins: the new position, or -1 for a bad origin or a
+ * handle no longer open.
+ */
+LONG WINAPI mmioSeek(HMMIO hmmio, LONG lOffset, int iOrigin)
+{
+    Mmio *mmio = mmio_of(hmmio);
+    DWORD at;
+
+    if (mmio == 0 || iOrigin < 0 || iOrigin > 2) {
+        return -1;
+    }
+    at = SetFilePointer(mmio->file, lOffset, 0, (DWORD) iOrigin);
+
+    return at == 0xFFFFFFFFUL ? -1 : (LONG) at;
+}
+
 LONG WINAPI mmioRead(HMMIO hmmio, char *pch, LONG cch)
 {
     Mmio *mmio = mmio_of(hmmio);

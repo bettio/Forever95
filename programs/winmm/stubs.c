@@ -137,7 +137,6 @@
     X(mmioOpenW, 3, 0)                                                                             \
     X(mmioRenameA, 4, MMSYSERR_NOTSUPPORTED)                                                       \
     X(mmioRenameW, 4, MMSYSERR_NOTSUPPORTED)                                                       \
-    X(mmioSeek, 3, -1)                                                                             \
     X(mmioSendMessage, 4, 0)                                                                       \
     X(mmioSetBuffer, 4, MMSYSERR_NOTSUPPORTED)                                                     \
     X(mmioSetInfo, 3, MMSYSERR_NOTSUPPORTED)                                                       \

@@ -110,6 +110,7 @@ typedef struct
 __declspec(dllimport) void *__stdcall mmioOpenA(char *szFilename, MMIOINFO *lpmmioinfo,
                                                 unsigned long dwOpenFlags);
 __declspec(dllimport) long __stdcall mmioRead(void *hmmio, char *pch, long cch);
+__declspec(dllimport) long __stdcall mmioSeek(void *hmmio, long lOffset, int iOrigin);
 __declspec(dllimport) unsigned int __stdcall mmioDescend(void *hmmio, MMCKINFO *lpck,
                                                          const MMCKINFO *lpckParent,
                                                          unsigned int wFlags);
@@ -369,6 +370,41 @@ static int mmio_walked(void)
     return ok && answer == 0 && got == -1;
 }
 
+/*
+ * mmioSeek on the tune's file (a game moves through its WAVs so): from the
+ * start, from where it stands and from the end, a read where it lands, a bad
+ * origin, and a handle closed.
+ */
+static int mmio_seeks(void)
+{
+    MMCKINFO riff;
+    void *mmio = open_form(&riff);
+    long at;
+    long got;
+    int ok;
+
+    if (mmio == 0) {
+        return 0;
+    }
+    CALL(at = mmioSeek(mmio, 0, 1));
+    ok = at == 12;
+    CALL(at = mmioSeek(mmio, 20, 0));
+    CALL(got = mmioRead(mmio, (char *) read_back, 16));
+    ok = ok && at == 20 && got == 16 && same_bytes(read_back, tune_wav + 20, 16);
+    CALL(at = mmioSeek(mmio, 0, 2));
+    ok = ok && at == HEADER + TUNE_BYTES;
+    CALL(at = mmioSeek(mmio, -4, 1));
+    CALL(got = mmioRead(mmio, (char *) read_back, 16));
+    ok = ok && at == HEADER + TUNE_BYTES - 4 && got == 4 &&
+         same_bytes(read_back, tune_wav + HEADER + TUNE_BYTES - 4, 4);
+    CALL(at = mmioSeek(mmio, 0, 3));
+    ok = ok && at == -1;
+    CALL(mmioClose(mmio, 0));
+    CALL(at = mmioSeek(mmio, 0, 0));
+
+    return ok && at == -1;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -428,6 +464,9 @@ void mainCRTStartup(void)
     }
     if (mmio_walked()) {
         checks |= APP_PLAYSOUND_MMIO;
+    }
+    if (mmio_seeks()) {
+        checks |= APP_PLAYSOUND_MMIO_SEEK;
     }
     if (stack_balanced) {
         checks |= APP_PLAYSOUND_STACK_BALANCE;
