@@ -20323,6 +20323,29 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A display call made inside a mode change's own send, from the program's
+    # window procedure, as a game's may: the change goes on calling into the
+    # program after it.
+    forever95_add_qemu_test(
+        NAME gui.exclusive_nested
+        APP "${gui_exclusive_fixture}"
+        ARGS "/nested"
+        SYSTEM display
+        COMMAND_LINE "display gui.exclusive_nested"
+        LABELS "gui;win32"
+        TIMEOUT 30
+        EXPECT
+            "TEST_BEGIN: gui.exclusive_nested"
+            "CHECK: excl_taken PASS"
+            "CHECK: excl_mode PASS"
+            "CHECK: excl_nested PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # win32-gaps: a thread suspended while it waits in GetMessageA runs no
     # window procedure for a message sent to it until it is resumed.
     forever95_build_pe_fixture(

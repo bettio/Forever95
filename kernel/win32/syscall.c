@@ -338,14 +338,18 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         serve_kernel_probe(frame);
         return;
 
-    case SYSCALL_COPY_PROBE:
+    case SYSCALL_COPY_PROBE: {
         if (!copy_probe_allowed) {
             refuse(id);
         }
+
+        TrapFrame *outer = thread_current()->serving;
+
         thread_current()->serving = frame;
         frame->eax = serve_copy_probe(frame);
-        thread_current()->serving = NULL;
+        thread_current()->serving = outer;
         return;
+    }
 
     case SYSCALL_TICKS:
         frame->eax = scheduler_ticks();
@@ -368,16 +372,15 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         return;
 
     case SYSCALL_VM86_RUN:
-        thread_current()->serving = frame;
-        frame->eax = vm86_run_serve(frame->ecx, false, 0);
-        thread_current()->serving = NULL;
-        return;
+    case SYSCALL_VM86_RUN_TIMED: {
+        TrapFrame *outer = thread_current()->serving;
 
-    case SYSCALL_VM86_RUN_TIMED:
         thread_current()->serving = frame;
-        frame->eax = vm86_run_serve(frame->ecx, true, frame->edx);
-        thread_current()->serving = NULL;
+        frame->eax = id == SYSCALL_VM86_RUN_TIMED ? vm86_run_serve(frame->ecx, true, frame->edx)
+                                                  : vm86_run_serve(frame->ecx, false, 0);
+        thread_current()->serving = outer;
         return;
+    }
 #endif
 
     case SYSCALL_FOREIGN_PROGRAM:
@@ -420,12 +423,19 @@ static void serve_private(TrapFrame *frame, uint32_t id)
     case SYSCALL_DISPLAY_EXCLUSIVE:
     case SYSCALL_DISPLAY_MODE:
     case SYSCALL_DISPLAY_BUFFERS:
-    case SYSCALL_DISPLAY_PRESENT:
-        /* A mode change tells windows, calling into programs from this call. */
+    case SYSCALL_DISPLAY_PRESENT: {
+        /*
+         * A mode change tells windows, calling into programs from this call;
+         * a window procedure may make another display call meanwhile, whose
+         * end gives the outer call its own frame back.
+         */
+        TrapFrame *outer = thread_current()->serving;
+
         thread_current()->serving = frame;
         frame->eax = user32_display_call(id, frame->ecx, frame->edx, frame->ebx);
-        thread_current()->serving = NULL;
+        thread_current()->serving = outer;
         return;
+    }
 
     case SYSCALL_DISPLAY_MEMORY:
         frame->eax = display_card_memory();

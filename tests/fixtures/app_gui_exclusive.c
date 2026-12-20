@@ -138,6 +138,7 @@ __declspec(dllimport) int __stdcall GetDeviceCaps(void *hdc, int nIndex);
 #define IDC_ARROW ((const char *) 32512)
 #define MB_OK 0x0000U
 #define WM_COMMAND 0x0111U
+#define WM_DISPLAYCHANGE 0x007EU
 #define IDOK 1U
 #define BOX_CAPTION "Over"
 #define WS_BORDER 0x00800000UL
@@ -166,8 +167,17 @@ static unsigned long private_call(unsigned long id, unsigned long ecx, unsigned 
 static void *instance;
 static void *front_ready;
 
+/* /nested: each WM_DISPLAYCHANGE makes a display call of its own, as a game's window procedure may. */
+static int nest_display_calls;
+static int nested_calls;
+
 static long __stdcall procedure(void *hwnd, unsigned int message, unsigned int wParam, long lParam)
 {
+    if (message == WM_DISPLAYCHANGE && nest_display_calls) {
+        (void) private_call(PRESENT_CALL, 0, 0, 0);
+        nested_calls++;
+    }
+
     return DefWindowProcA(hwnd, message, wParam, lParam);
 }
 
@@ -307,6 +317,15 @@ void mainCRTStartup(void)
     wc.lpszClassName = "OverWindow";
     wc.hbrBackground = (void *) (COLOR_WINDOW + 1);
     RegisterClassA(&wc);
+    if (has_word(GetCommandLineA(), "/nested")) {
+        /*
+         * A second window of its own, made first so that the screen's is the
+         * active one: the mode change sends to it again after the nested call.
+         */
+        nest_display_calls = 1;
+        thread = CreateWindowExA(0, "ExclusiveScreen", "Second", WS_POPUP | WS_VISIBLE, 0, 0, 100,
+                                 100, 0, 0, instance, 0);
+    }
     window = CreateWindowExA(0, "ExclusiveScreen", "", WS_POPUP | WS_VISIBLE, 0, 0, 640, 480, 0, 0,
                              instance, 0);
     SetForegroundWindow(window);
@@ -320,6 +339,18 @@ void mainCRTStartup(void)
     }
     if (private_call(MODE_CALL, 800, 600, 16) == DONE && depth_and_width(window, 16, 800)) {
         checks |= APP_EXCL_MODE;
+    }
+    if (nest_display_calls) {
+        /* Both windows heard the change, each making its call: the change went on after the first. */
+        if (nested_calls >= 2) {
+            checks |= APP_EXCL_NESTED;
+        }
+        (void) private_call(MODE_CALL, 0, 0, 0);
+        (void) private_call(EXCLUSIVE_CALL, (unsigned long) window, 0, 0);
+        DestroyWindow(thread);
+        DestroyWindow(window);
+        SetLastError(0);
+        ExitProcess(APP_CHECKS_STATUS(checks));
     }
     if (private_call(BUFFERS_CALL, 2, (unsigned long) &buffers, 0) == DONE &&
         buffers.format == FORMAT_RGB555 && buffers.width == 800 && buffers.height == 600 &&

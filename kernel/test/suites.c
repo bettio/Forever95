@@ -260,6 +260,7 @@
 #define GUI_EXCLUSIVE_BOX_SUITE "gui.exclusive_box"
 #define GUI_EXCLUSIVE_BOX_GONE_SUITE "gui.exclusive_box_gone"
 #define GUI_EXCLUSIVE_WINDOWS_SUITE "gui.exclusive_windows"
+#define GUI_EXCLUSIVE_NESTED_SUITE "gui.exclusive_nested"
 #define GUI_EXCLUSIVE_END_SUITE "gui.exclusive_end"
 #define GUI_EXCLUSIVE_CRASH_SUITE "gui.exclusive_crash"
 #define GUI_SUSPEND_SEND_SUITE "gui.suspend_send"
@@ -12490,6 +12491,22 @@ static void run_exclusive_windows_checks(const SuiteContext *context)
     qemu_test_check("frame_captured", frame_captured);
 }
 
+/*
+ * A display call made inside a mode change's own send, from the program's
+ * window procedure: the change goes on calling into the program after it.
+ */
+static void run_exclusive_nested_checks(const SuiteContext *context)
+{
+    static const AppCheck nested_checks[] = {
+        {"excl_taken", APP_EXCL_TAKEN},
+        {"excl_mode", APP_EXCL_MODE},
+        {"excl_nested", APP_EXCL_NESTED},
+    };
+
+    run_self_checking_application(context, nested_checks,
+                                  sizeof(nested_checks) / sizeof(nested_checks[0]));
+}
+
 /* Whether a box was over the buffer at a settle before this one. */
 static bool box_was_over;
 
@@ -14973,6 +14990,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_exclusive_box_gone_checks(context);
     } else if (strcmp(name, GUI_EXCLUSIVE_WINDOWS_SUITE) == 0) {
         run_exclusive_windows_checks(context);
+    } else if (strcmp(name, GUI_EXCLUSIVE_NESTED_SUITE) == 0) {
+        run_exclusive_nested_checks(context);
     } else if (strcmp(name, GUI_EXCLUSIVE_END_SUITE) == 0) {
         run_exclusive_end_checks(context);
     } else if (strcmp(name, GUI_EXCLUSIVE_CRASH_SUITE) == 0) {
