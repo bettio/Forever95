@@ -30,6 +30,30 @@
 #define CONTINUE_EXECUTION 0
 #define CONTINUE_SEARCH 1
 #define FLAGS_RESUMED 0x0202U
+/*
+ * The guest's memory comes in slots of 64 KiB carved from reservations of
+ * 16 MiB: a task's global blocks, an installer's dozens, would each take one
+ * of the process's address space regions (the kernel keeps 64 a process) if
+ * each were reserved apart. Each block's pages are committed as before and no
+ * further, so a write past them page faults as it did (W3's F8); each is a
+ * run of committed pages, of which the kernel keeps 128 a process, so a task
+ * holds about a hundred blocks at once (PROVISIONAL: Windows 95 holds
+ * thousands).
+ */
+#define SLOT_SIZE 0x10000U
+#define CHUNK_SLOTS 256U
+#define CHUNKS_MOST 16U
+
+typedef struct
+{
+    uint32_t base;
+    /* At an allocation's first slot, how many slots it spans; 0 elsewhere. */
+    uint16_t span[CHUNK_SLOTS];
+    bool used[CHUNK_SLOTS];
+} MemoryChunk;
+
+/* One task a process (ADR-276), so one set of chunks. */
+static MemoryChunk memory_chunks[CHUNKS_MOST];
 #define FLAG_INTERRUPT 0x0200U
 
 /* An entry block: a far jump to the relay, then each entry's push of its index and a jump back. */
@@ -369,17 +393,55 @@ static void segments_clear(Vm *vm, uint16_t first, uint32_t count)
     (void) private_call(SYSCALL_LDT_CLEAR, first, count);
 }
 
+/* The first free run of @p count slots in @p chunk, or CHUNK_SLOTS when there is none. */
+static uint32_t free_slots(const MemoryChunk *chunk, uint32_t count)
+{
+    uint32_t run = 0;
+
+    for (uint32_t at = 0; at < CHUNK_SLOTS; at++) {
+        run = chunk->used[at] ? 0 : run + 1U;
+        if (run == count) {
+            return at + 1U - count;
+        }
+    }
+
+    return CHUNK_SLOTS;
+}
+
 static bool memory_reserve(Vm *vm, uint32_t size, uint32_t *linear_out)
 {
-    void *at = VirtualAlloc(0, size, MEM_RESERVE, PAGE_NOACCESS);
+    uint32_t count = (size + SLOT_SIZE - 1U) / SLOT_SIZE;
 
     (void) vm;
-    if (at == 0) {
+    if (count == 0 || count > CHUNK_SLOTS) {
         return false;
     }
-    *linear_out = (uint32_t) (uintptr_t) at;
+    for (uint32_t index = 0; index < CHUNKS_MOST; index++) {
+        MemoryChunk *chunk = &memory_chunks[index];
+        uint32_t first;
 
-    return true;
+        if (chunk->base == 0) {
+            void *at = VirtualAlloc(0, CHUNK_SLOTS * SLOT_SIZE, MEM_RESERVE, PAGE_NOACCESS);
+
+            if (at == 0) {
+                return false;
+            }
+            chunk->base = (uint32_t) (uintptr_t) at;
+        }
+        first = free_slots(chunk, count);
+        if (first == CHUNK_SLOTS) {
+            continue;
+        }
+        for (uint32_t at = first; at < first + count; at++) {
+            chunk->used[at] = true;
+        }
+        chunk->span[first] = (uint16_t) count;
+        *linear_out = chunk->base + first * SLOT_SIZE;
+
+        return true;
+    }
+
+    return false;
 }
 
 static bool memory_commit(Vm *vm, uint32_t linear, uint32_t size)
@@ -392,7 +454,27 @@ static bool memory_commit(Vm *vm, uint32_t linear, uint32_t size)
 static void memory_release(Vm *vm, uint32_t linear)
 {
     (void) vm;
-    (void) VirtualFree((void *) (uintptr_t) linear, 0, MEM_RELEASE);
+    for (uint32_t index = 0; index < CHUNKS_MOST; index++) {
+        MemoryChunk *chunk = &memory_chunks[index];
+        uint32_t first;
+        uint32_t count;
+
+        if (chunk->base == 0 || linear < chunk->base ||
+            linear - chunk->base >= CHUNK_SLOTS * SLOT_SIZE) {
+            continue;
+        }
+        first = (linear - chunk->base) / SLOT_SIZE;
+        count = chunk->span[first];
+        if (count == 0) {
+            return;
+        }
+        (void) VirtualFree((void *) (uintptr_t) linear, count * SLOT_SIZE, MEM_DECOMMIT);
+        for (uint32_t at = first; at < first + count; at++) {
+            chunk->used[at] = false;
+        }
+        chunk->span[first] = 0;
+        return;
+    }
 }
 
 static void *host_at(Vm *vm, uint32_t linear, uint32_t size)
