@@ -11,6 +11,7 @@
 #include "physmap.h"
 #include "process.h"
 #include "scheduler.h"
+#include "sound_buffers.h"
 #include "sound_server.h"
 #include "thread.h"
 #include "user_startup.h"
@@ -309,6 +310,7 @@ void wave_server_ended(const Component *server)
 
 void wave_process_ended(const Win32Process *process)
 {
+    sound_buffers_process_ended(process);
     if (!device.in_use || device.owner == 0 || device.owner != process_id(process)) {
         return;
     }

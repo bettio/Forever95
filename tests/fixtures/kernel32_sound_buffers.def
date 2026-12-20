@@ -1,0 +1,8 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+CreateProcessA@40
+WaitForSingleObject@8
+CloseHandle@4
+GetExitCodeProcess@8
+GetCommandLineA@0
+ExitProcess@4

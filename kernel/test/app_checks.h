@@ -2733,6 +2733,15 @@
 #define APP_WAVE_LARGE 0x0100
 #define APP_WAVE_ROOM 0x0200
 
+/* dsound.buffers, one bit per check its program makes of DirectSound's buffers (ADR-492). */
+#define APP_SOUND_BUFFERS_MADE 0x0001
+#define APP_SOUND_BUFFERS_SET 0x0002
+#define APP_SOUND_BUFFERS_REFUSED 0x0004
+#define APP_SOUND_BUFFERS_MANY 0x0008
+#define APP_SOUND_BUFFERS_GIVEN_BACK 0x0010
+#define APP_SOUND_BUFFERS_ORPHANS 0x0020
+#define APP_SOUND_BUFFERS_NO_DEVICE 0x0040
+
 /* gui.winmm_waveout, one bit per check WINMM's waveOut program makes (ADR-387). */
 #define APP_WINMM_DEVICES 0x0001
 #define APP_WINMM_QUERY 0x0002

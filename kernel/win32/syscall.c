@@ -23,6 +23,7 @@
 #include "process.h"
 #include "registry.h"
 #include "scheduler.h"
+#include "sound_buffers.h"
 #include "syscall_limits.h"
 #include "system_sounds.h"
 #include "thread.h"
@@ -434,6 +435,14 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         uint32_t value;
 
         frame->eax = wave_serve(frame->ecx, frame->edx, frame->ebx, &value);
+        frame->edx = value;
+        return;
+    }
+
+    case SYSCALL_SOUND_BUFFER: {
+        uint32_t value;
+
+        frame->eax = sound_buffers_serve(frame->ecx, frame->edx, frame->ebx, &value);
         frame->edx = value;
         return;
     }

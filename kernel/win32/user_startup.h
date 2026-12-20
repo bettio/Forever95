@@ -660,6 +660,50 @@ extern "C" {
 #define WAVE_OP_CAPS 9U
 
 /*
+ * DirectSound's buffers (ADR-492; DSOUND.DLL's): 0xF070, ECX the operation.
+ * A buffer is the program's own memory, which the kernel copies from for the
+ * audio server while it plays, and a status area of its own, which the
+ * kernel writes; nothing is mapped.
+ *   SOUND_BUFFER_OP_MAKE: EDX where a SoundBufferPlace is, three dwords: the
+ *     samples, their bytes, and the status area, whose address names the
+ *     buffer from then on. SOUND_BUFFER_NO_DEVICE with no device to play on.
+ *   SOUND_BUFFER_OP_SET: EDX the buffer, EBX its SoundBufferSettings, eight
+ *     dwords: the format's rate, channels and bits; SOUND_BUFFER_STOP, _ONCE
+ *     or _LOOP; the read position, or SOUND_BUFFER_POSITION_KEPT; the volume
+ *     and the pan in hundredths of a decibel; the frequency, 0 for the
+ *     format's rate. What the mixer does not take is SOUND_BUFFER_BAD_FORMAT.
+ *   SOUND_BUFFER_OP_GIVE: EDX the buffer: forgotten.
+ * A program's buffers go with it at its end. The status area is four dwords:
+ * a sequence, odd while the kernel writes the rest; the read position in
+ * bytes; the state, SOUND_BUFFER_STOP, _ONCE or _LOOP; and the settings'
+ * generation, moved by every SOUND_BUFFER_OP_SET. A program reads them
+ * between two equal even sequences.
+ */
+#define SYSCALL_SOUND_BUFFER 0xF070
+#define SOUND_BUFFER_OP_MAKE 0U
+#define SOUND_BUFFER_OP_SET 1U
+#define SOUND_BUFFER_OP_GIVE 2U
+#define SOUND_BUFFER_OK 0U
+#define SOUND_BUFFER_NO_DEVICE 1U
+#define SOUND_BUFFER_NO_MEMORY 2U
+#define SOUND_BUFFER_NOT_FOUND 3U
+#define SOUND_BUFFER_BAD_FORMAT 4U
+#define SOUND_BUFFER_BAD_POINTER 5U
+#define SOUND_BUFFER_BAD_CALL 6U
+#define SOUND_BUFFER_STOP 0U
+#define SOUND_BUFFER_ONCE 1U
+#define SOUND_BUFFER_LOOP 2U
+#define SOUND_BUFFER_POSITION_KEPT 0xFFFFFFFFU
+/* The mixer's rates (components/audio/mixer.h), and DirectSound's volume and pan. */
+#define SOUND_BUFFER_RATE_MIN 4000U
+#define SOUND_BUFFER_RATE_MAX 48000U
+#define SOUND_BUFFER_VOLUME_MIN (-10000)
+#define SOUND_BUFFER_PAN_MAX 10000
+/* DirectSound's largest buffer (DSBSIZE_MAX). */
+#define SOUND_BUFFER_BYTES_MAX 0x0FFFFFFFU
+#define SOUND_BUFFER_STATUS_BYTES 16U
+
+/*
  * Milliseconds since the machine started, to the millisecond, for WINMM's
  * timeGetTime (ADR-389): the ticks and channel 0's count within the tick. EAX
  * is the time; it wraps after 49.7 days, as Windows 95's does.

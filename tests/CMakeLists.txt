@@ -22332,6 +22332,58 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # DirectSound's buffers (ADR-492): made, written, set and given back through
+    # private call 0xF070, refused where the mixer would not take them, sixty-four
+    # at once, and every one freed with the program that made it, a copy of the
+    # program ending with three; with no sound card, none is made.
+    forever95_build_pe_fixture(
+        NAME app_sound_buffers
+        SOURCE app_sound_buffers.c
+        DEF kernel32_sound_buffers.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_SOUND_BUFFERS_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME dsound.buffers
+        APP "${FOREVER95_APP_SOUND_BUFFERS_FIXTURE}"
+        SYSTEM wave
+        SOUND sb16
+        LABELS "component;sound;win32"
+        TIMEOUT 30
+        EXPECT
+            "COMPONENT_OUT: audio: offered 1 streams"
+            "CHECK: wave_offered PASS"
+            "CHECK: dsound_buffers_made PASS"
+            "CHECK: dsound_buffers_set PASS"
+            "CHECK: dsound_buffers_refused PASS"
+            "CHECK: dsound_buffers_many PASS"
+            "CHECK: dsound_buffers_given_back PASS"
+            "CHECK: dsound_buffers_orphans PASS"
+            "CHECK: wave_after_run PASS"
+            "CHECK: wave_released PASS"
+            "CHECK: dsound_buffers_freed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "USER_EXCEPTION:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME dsound.buffers_none
+        APP "${FOREVER95_APP_SOUND_BUFFERS_FIXTURE}"
+        ARGS "/none"
+        LABELS "sound;win32"
+        TIMEOUT 30
+        EXPECT
+            "CHECK: dsound_buffers_no_device PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "USER_EXCEPTION:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     # WINMM's waveOut (ADR-387) over the same list: a program plays the
     # arpeggio as Windows programs do, four headers written to a device
     # opened with a function to call back, and the card's recording is the

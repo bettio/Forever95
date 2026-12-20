@@ -53,6 +53,7 @@
 #include "serial.h"
 #include "shared_objects.h"
 #include "shared_views.h"
+#include "sound_buffers.h"
 #include "syscall.h"
 #include "system_dlls.h"
 #include "system_sounds.h"
@@ -341,6 +342,8 @@
 #define COMPONENT_VOLUME_SUITE "component.volume"
 #define COMPONENT_RESTART_SUITE "component.restart"
 #define COMPONENT_WAVE_SUITE "component.wave"
+#define DSOUND_BUFFERS_SUITE "dsound.buffers"
+#define DSOUND_BUFFERS_NONE_SUITE "dsound.buffers_none"
 #define GUI_WINMM_WAVEOUT_SUITE "gui.winmm_waveout"
 #define GUI_WINMM_PLAYSOUND_SUITE "gui.winmm_playsound"
 #define GUI_WINMM_TIME_SUITE "gui.winmm_time"
@@ -4531,6 +4534,33 @@ static void run_component_wave_suite(const SuiteContext *context)
     };
 
     run_wave_checks(context, wave_checks, sizeof(wave_checks) / sizeof(wave_checks[0]), 2);
+}
+
+/* DirectSound's buffers over the same list (ADR-492); every one freed with its program. */
+static void run_dsound_buffers_suite(const SuiteContext *context)
+{
+    static const AppCheck buffers_checks[] = {
+        {"dsound_buffers_made", APP_SOUND_BUFFERS_MADE},
+        {"dsound_buffers_set", APP_SOUND_BUFFERS_SET},
+        {"dsound_buffers_refused", APP_SOUND_BUFFERS_REFUSED},
+        {"dsound_buffers_many", APP_SOUND_BUFFERS_MANY},
+        {"dsound_buffers_given_back", APP_SOUND_BUFFERS_GIVEN_BACK},
+        {"dsound_buffers_orphans", APP_SOUND_BUFFERS_ORPHANS},
+    };
+
+    run_wave_checks(context, buffers_checks, sizeof(buffers_checks) / sizeof(buffers_checks[0]), 2);
+    qemu_test_check("dsound_buffers_freed", sound_buffers_live() == 0);
+}
+
+/* With no sound card there is no buffer to make. */
+static void run_dsound_buffers_none_suite(const SuiteContext *context)
+{
+    static const AppCheck none_checks[] = {
+        {"dsound_buffers_no_device", APP_SOUND_BUFFERS_NO_DEVICE},
+    };
+
+    run_self_checking_application(context, none_checks,
+                                  sizeof(none_checks) / sizeof(none_checks[0]));
 }
 
 #ifdef CONFIG_GUI
@@ -14388,6 +14418,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_component_restart_suite(context);
     } else if (strcmp(name, COMPONENT_WAVE_SUITE) == 0) {
         run_component_wave_suite(context);
+    } else if (strcmp(name, DSOUND_BUFFERS_SUITE) == 0) {
+        run_dsound_buffers_suite(context);
+    } else if (strcmp(name, DSOUND_BUFFERS_NONE_SUITE) == 0) {
+        run_dsound_buffers_none_suite(context);
 #ifdef CONFIG_GUI
     } else if (strcmp(name, GUI_WINMM_WAVEOUT_SUITE) == 0) {
         run_winmm_waveout_suite(context);
