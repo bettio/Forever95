@@ -2,7 +2,11 @@ LIBRARY KERNEL32.dll
 EXPORTS
 CloseHandle@4
 CreateEventA@16
+DeleteCriticalSection@4
+EnterCriticalSection@4
 ExitProcess@4
 GetTickCount@0
+InitializeCriticalSection@4
+LeaveCriticalSection@4
 Sleep@4
 WaitForSingleObject@8

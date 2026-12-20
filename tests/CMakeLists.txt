@@ -22782,6 +22782,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: time_self_kill PASS"
                 "CHECK: time_stack_balance PASS"
                 "CHECK: time_system PASS"
+                "CHECK: time_kill_running PASS"
                 "TEST_RESULT: PASS"
             REJECT
                 "DLL_STUB:"

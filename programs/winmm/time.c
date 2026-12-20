@@ -16,6 +16,13 @@
  * past one or more of its deadlines calls back once for each, at once, so
  * that it is called back as often as its period says (PROVISIONAL until A1
  * measures Windows 95's). A timer may kill itself from its own callback.
+ *
+ * A kill waits for nothing: no callback starts once it is made, and one
+ * already under way runs to its end after the kill has returned. Windows 95's
+ * timeKillEvent does not wait for a callback (a kill that waits came with
+ * Windows XP's TIME_KILL_SYNCHRONOUS), and a program may kill a timer while
+ * holding a lock its callback is waiting for, where a kill that waited would
+ * never return.
  */
 
 #include "winmm.h"
@@ -39,10 +46,7 @@ typedef struct
     DWORD user;
     HANDLE stop;
     HANDLE thread;
-    DWORD thread_id;
     volatile BOOL killed;
-    /* Killed from its own callback: its thread gives the slot back, as no kill waits for it. */
-    volatile BOOL killed_itself;
 } Timer;
 
 static Timer timers[TIMERS];
@@ -108,7 +112,7 @@ static void fire(Timer *timer)
     }
 }
 
-/* A timer's slot back, its handles closed: by its kill, or by its own thread at its end. */
+/* A timer's slot back, its handles closed, by its own thread at its end. */
 static void release(Timer *timer)
 {
     CloseHandle(timer->stop);
@@ -121,32 +125,27 @@ static DWORD WINAPI run_timer(void *parameter)
     Timer *timer = (Timer *) parameter;
     DWORD next = timeGetTime() + timer->delay;
 
-    for (;;) {
+    while (!timer->killed) {
         DWORD now = timeGetTime();
         DWORD wait = (long) (next - now) > 0 ? next - now : 0;
 
         if (WaitForSingleObject(timer->stop, wait) == WAIT_OBJECT_0) {
             break;
         }
-        do {
+        while (!timer->killed) {
             fire(timer);
             next += timer->delay;
-        } while ((timer->flags & TIME_PERIODIC) != 0 && !timer->killed &&
-                 (long) (timeGetTime() - next) >= 0);
-        if ((timer->flags & TIME_PERIODIC) == 0 || timer->killed) {
+            if ((timer->flags & TIME_PERIODIC) == 0 || (long) (timeGetTime() - next) < 0) {
+                break;
+            }
+        }
+        if ((timer->flags & TIME_PERIODIC) == 0) {
             break;
         }
     }
-    /*
-     * A one-shot timer that fired, or one killed from its own callback, gives
-     * its slot back; a timer killed from elsewhere leaves that to its kill,
-     * which waits for this thread to end.
-     */
+    /* Fired once, or killed from anywhere: no kill waits for this thread to give the slot back. */
     EnterCriticalSection(&winmm_lock);
-    if (timer->id != 0 &&
-        (timer->killed_itself || (!timer->killed && (timer->flags & TIME_PERIODIC) == 0))) {
-        release(timer);
-    }
+    release(timer);
     LeaveCriticalSection(&winmm_lock);
 
     return 0;
@@ -155,6 +154,7 @@ static DWORD WINAPI run_timer(void *parameter)
 UINT WINAPI timeSetEvent(UINT delay, UINT resolution, DWORD callback, DWORD user, UINT flags)
 {
     Timer *timer = 0;
+    DWORD thread_id;
 
     if (delay < TIME_PERIOD_MIN || delay > TIME_PERIOD_MAX || resolution > TIME_PERIOD_MAX ||
         callback == 0) {
@@ -179,9 +179,8 @@ UINT WINAPI timeSetEvent(UINT delay, UINT resolution, DWORD callback, DWORD user
     timer->callback = callback;
     timer->user = user;
     timer->killed = FALSE;
-    timer->killed_itself = FALSE;
     timer->stop = CreateEventA(0, TRUE, FALSE, 0);
-    timer->thread = CreateThread(0, 0, run_timer, timer, 0, &timer->thread_id);
+    timer->thread = CreateThread(0, 0, run_timer, timer, 0, &thread_id);
     if (timer->stop == 0 || timer->thread == 0) {
         if (timer->stop != 0) {
             CloseHandle(timer->stop);
@@ -200,36 +199,18 @@ UINT WINAPI timeSetEvent(UINT delay, UINT resolution, DWORD callback, DWORD user
 
 MMRESULT WINAPI timeKillEvent(UINT id)
 {
-    Timer *timer = 0;
-    HANDLE thread;
-    BOOL own = FALSE;
+    MMRESULT answer = TIMERR_NOCANDO;
 
     EnterCriticalSection(&winmm_lock);
-    for (int i = 0; i < TIMERS && timer == 0; i++) {
+    for (int i = 0; i < TIMERS; i++) {
         if (id != 0 && timers[i].id == id && !timers[i].killed) {
-            timer = &timers[i];
+            timers[i].killed = TRUE;
+            SetEvent(timers[i].stop);
+            answer = TIMERR_NOERROR;
+            break;
         }
     }
-    if (timer == 0) {
-        LeaveCriticalSection(&winmm_lock);
-        return TIMERR_NOCANDO;
-    }
-    timer->killed = TRUE;
-    SetEvent(timer->stop);
-    own = timer->thread_id == GetCurrentThreadId();
-    timer->killed_itself = own;
-    thread = timer->thread;
-    LeaveCriticalSection(&winmm_lock);
-    /* From its own callback, the timer's thread ends itself once the callback returns. */
-    if (own) {
-        return TIMERR_NOERROR;
-    }
-    WaitForSingleObject(thread, INFINITE);
-    EnterCriticalSection(&winmm_lock);
-    if (timer->id == id) {
-        release(timer);
-    }
     LeaveCriticalSection(&winmm_lock);
 
-    return TIMERR_NOERROR;
+    return answer;
 }

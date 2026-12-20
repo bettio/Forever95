@@ -2803,6 +2803,7 @@
 #define APP_TIME_SELF_KILL 0x0080
 #define APP_TIME_STACK_BALANCE 0x0100
 #define APP_TIME_SYSTEM 0x0200
+#define APP_TIME_KILL_RUNNING 0x0400
 
 /* gui.display_modes, one bit per check of the display settings program (ADR-405). */
 #define APP_MODES_LIST 0x0001

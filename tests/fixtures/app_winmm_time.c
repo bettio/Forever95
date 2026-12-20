@@ -14,8 +14,10 @@
  * A periodic timer of 20 ms calls back about 25 times in half a second, and
  * not once after its kill; a second kill is refused, and so are timers with
  * no delay, too long a delay or no callback. A timer may set an event instead,
- * and may kill itself from its own callback. It reports what it found in its
- * exit status (ADR-029).
+ * and may kill itself from its own callback. A kill made while holding what
+ * the timer's callback waits for returns at once, as Windows 95's waits for no
+ * callback; the callback under way ends after it, and no other starts. It
+ * reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -29,6 +31,22 @@ __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
                                                                   unsigned long dwMilliseconds);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
+
+/* The SDK's layout, which our KERNEL32 keeps. */
+typedef struct
+{
+    void *DebugInfo;
+    long LockCount;
+    long RecursionCount;
+    void *OwningThread;
+    void *LockSemaphore;
+    unsigned long SpinCount;
+} CRITICAL_SECTION;
+
+__declspec(dllimport) void __stdcall InitializeCriticalSection(CRITICAL_SECTION *section);
+__declspec(dllimport) void __stdcall EnterCriticalSection(CRITICAL_SECTION *section);
+__declspec(dllimport) void __stdcall LeaveCriticalSection(CRITICAL_SECTION *section);
+__declspec(dllimport) void __stdcall DeleteCriticalSection(CRITICAL_SECTION *section);
 
 typedef struct
 {
@@ -83,6 +101,9 @@ static volatile long self_fired;
 static volatile unsigned int self_id;
 static volatile unsigned int self_kill_answer = 0xFFFF;
 
+static CRITICAL_SECTION held;
+static volatile long blocked_calls = 0;
+
 static unsigned long before_call;
 static int stack_balanced = 1;
 
@@ -125,6 +146,20 @@ static void __stdcall kills_itself(unsigned int id, unsigned int message, unsign
     }
 }
 
+/* Waits for what the main thread holds while it kills this timer. */
+static void __stdcall blocks(unsigned int id, unsigned int message, unsigned long user,
+                             unsigned long first, unsigned long second)
+{
+    (void) id;
+    (void) message;
+    (void) user;
+    (void) first;
+    (void) second;
+    blocked_calls++;
+    EnterCriticalSection(&held);
+    LeaveCriticalSection(&held);
+}
+
 /* timeGetTime over 300 ms: never back, at least one step under the tick, and with GetTickCount. */
 static int steps_under_tick(void)
 {
@@ -158,6 +193,7 @@ void mainCRTStartup(void)
     MMTIME time = {0, {0}};
     unsigned long before;
     unsigned int id;
+    unsigned int answer;
     void *event;
 
     if (steps_under_tick()) {
@@ -221,6 +257,21 @@ void mainCRTStartup(void)
         timeKillEvent(self_id) == TIMERR_NOCANDO) {
         checks |= APP_TIME_SELF_KILL;
     }
+
+    CALL(InitializeCriticalSection(&held));
+    CALL(EnterCriticalSection(&held));
+    CALL(id = timeSetEvent(10, 0, blocks, 0, TIME_PERIODIC));
+    for (int wait = 0; wait < 100 && blocked_calls == 0; wait++) {
+        CALL(Sleep(10));
+    }
+    CALL(answer = timeKillEvent(id));
+    CALL(LeaveCriticalSection(&held));
+    CALL(Sleep(100));
+    if (id != 0 && answer == TIMERR_NOERROR && blocked_calls == 1 &&
+        timeKillEvent(id) == TIMERR_NOCANDO) {
+        checks |= APP_TIME_KILL_RUNNING;
+    }
+    CALL(DeleteCriticalSection(&held));
 
     if (stack_balanced) {
         checks |= APP_TIME_STACK_BALANCE;
