@@ -268,6 +268,9 @@ DWORD directdraw_display_buffers(DWORD count, DirectDrawBuffers *answer);
  */
 DWORD directdraw_display_present(DWORD index, const RECT *part);
 
+/** @brief The card's memory in bytes as its BIOS says, 0 where it is not known */
+DWORD directdraw_display_memory(void);
+
 /** @brief Places @p window over the whole screen, in the topmost band */
 void directdraw_display_cover(HWND window);
 

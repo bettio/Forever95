@@ -74,10 +74,14 @@ static void test_kinds(void)
 
 static void test_video_total(void)
 {
-    host_expect_u32("640x480x32", ddraw_caps_video_total(640, 480, 4), 0x400000 - 1228800);
-    host_expect_u32("800x600x16", ddraw_caps_video_total(800, 600, 2), 0x400000 - 960000);
-    host_expect_u32("1280x1024x32 leaves none", ddraw_caps_video_total(1280, 1024, 4), 0);
-    host_expect_u32("a side past the largest", ddraw_caps_video_total(0x10000, 1, 1), 0);
+    host_expect_u32("640x480x32", ddraw_caps_video_total(0, 640, 480, 4), 0x400000 - 1228800);
+    host_expect_u32("800x600x16", ddraw_caps_video_total(0, 800, 600, 2), 0x400000 - 960000);
+    host_expect_u32("1280x1024x32 leaves none", ddraw_caps_video_total(0, 1280, 1024, 4), 0);
+    host_expect_u32("a side past the largest", ddraw_caps_video_total(0, 0x10000, 1, 1), 0);
+    host_expect_u32("a 16 MiB card at 1280x1024x16",
+                    ddraw_caps_video_total(0x1000000, 1280, 1024, 2), 0xD80000);
+    host_expect_u32("a 16 MiB card at 1280x1024x32",
+                    ddraw_caps_video_total(0x1000000, 1280, 1024, 4), 0xB00000);
 }
 
 void test_ddraw_caps(void)

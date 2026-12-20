@@ -260,7 +260,7 @@ static DWORD video_total(void)
     DdrawMode mode;
 
     directdraw_display_mode(&mode);
-    return ddraw_caps_video_total(mode.width, mode.height,
+    return ddraw_caps_video_total(directdraw_display_memory(), mode.width, mode.height,
                                   ddraw_format_bytes(ddraw_format_of_screen(mode.bits)));
 }
 
@@ -583,7 +583,7 @@ static HRESULT WINAPI create_surface(IDirectDraw *self, DDSURFACEDESC *lpDDSurfa
     HRESULT answer = DDERR_INVALIDOBJECT;
 
     directdraw_display_mode(&screen);
-    total = ddraw_caps_video_total(screen.width, screen.height,
+    total = ddraw_caps_video_total(directdraw_display_memory(), screen.width, screen.height,
                                    ddraw_format_bytes(ddraw_format_of_screen(screen.bits)));
     EnterCriticalSection(&directdraw_lock);
     held = interface_of(self);

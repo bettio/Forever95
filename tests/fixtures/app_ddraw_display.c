@@ -33,10 +33,13 @@ __declspec(dllimport) BOOL WINAPI EnumDisplaySettingsA(const char *lpszDeviceNam
 #define WORD_VIDEO_FREE 16U
 #define WORD_SURFACE_CAPS 33U
 
-/* The desktop the program starts on: 640x480 at 32 bits, its bytes out of a 4 MiB card. */
+/*
+ * The desktop the program starts on: 640x480 at 32 bits, its bytes out of the
+ * card's 16 MiB, QEMU's standard VGA's as its BIOS says.
+ */
 #define DESKTOP_WIDTH 640UL
 #define DESKTOP_HEIGHT 480UL
-#define VIDEO_TOTAL (0x00400000UL - DESKTOP_WIDTH * DESKTOP_HEIGHT * 4UL)
+#define VIDEO_TOTAL (0x01000000UL - DESKTOP_WIDTH * DESKTOP_HEIGHT * 4UL)
 
 #define CHAIN_CAPS                                                                                 \
     (DDSCAPS_BACKBUFFER | DDSCAPS_COMPLEX | DDSCAPS_FLIP | DDSCAPS_FRONTBUFFER |                   \

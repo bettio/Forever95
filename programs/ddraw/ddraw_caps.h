@@ -60,9 +60,9 @@ void ddraw_caps_fill(ddraw_caps_kind_t kind, uint32_t size, uint32_t video_total
 
 /**
  * @brief The video memory a display mode leaves for surfaces: the card's
- * less the screen
+ * @p card bytes (0 where not known) less the screen
  */
-uint32_t ddraw_caps_video_total(uint32_t width, uint32_t height, uint32_t bytes);
+uint32_t ddraw_caps_video_total(uint32_t card, uint32_t width, uint32_t height, uint32_t bytes);
 
 #ifdef __cplusplus
 }

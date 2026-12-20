@@ -35,6 +35,7 @@
 #define DISPLAY_MODE_CALL 0xF045UL
 #define DISPLAY_BUFFERS_CALL 0xF046UL
 #define DISPLAY_PRESENT_CALL 0xF047UL
+#define DISPLAY_MEMORY_CALL 0xF048UL
 
 /* Not in win32.h: SetWindowPos's band for a window leaving the topmost ones. */
 #define HWND_NOTOPMOST ((HWND) (-2))
@@ -151,6 +152,22 @@ DWORD directdraw_display_buffers(DWORD count, DirectDrawBuffers *answer)
 DWORD directdraw_display_present(DWORD index, const RECT *part)
 {
     return display_call(DISPLAY_PRESENT_CALL, index, (DWORD) part, 0);
+}
+
+/*
+ * The card's memory as the display server read it from the card's BIOS, 0
+ * where none knows it; asked once a process, as it does not change in a boot.
+ */
+DWORD directdraw_display_memory(void)
+{
+    static DWORD memory;
+    static BOOL asked;
+
+    if (!asked) {
+        memory = display_call(DISPLAY_MEMORY_CALL, 0, 0, 0);
+        asked = TRUE;
+    }
+    return memory;
 }
 
 uint64_t directdraw_next_blank(uint32_t lines)

@@ -86,16 +86,18 @@ void ddraw_caps_fill(ddraw_caps_kind_t kind, uint32_t size, uint32_t video_total
 }
 
 /*
- * PROVISIONAL: a 4 MiB card, less the screen's bytes, until Q106DDRW's
- * traces say how much DirectX 3 counts.
+ * PROVISIONAL: the card's memory (the VBE BIOS's figure, @p card) less the
+ * screen's bytes; 4 MiB, the reference's Cirrus, where that is not known (0),
+ * until Q106DDRW's traces say how much DirectX 3 counts.
  */
-uint32_t ddraw_caps_video_total(uint32_t width, uint32_t height, uint32_t bytes)
+uint32_t ddraw_caps_video_total(uint32_t card, uint32_t width, uint32_t height, uint32_t bytes)
 {
+    uint32_t total = card != 0 ? card : DDRAW_VIDEO_MEMORY;
     uint32_t screen;
 
     if (width > SIDE_MAX || height > SIDE_MAX || bytes > 4U) {
         return 0;
     }
     screen = width * height * bytes;
-    return screen < DDRAW_VIDEO_MEMORY ? DDRAW_VIDEO_MEMORY - screen : 0;
+    return screen < total ? total - screen : 0;
 }

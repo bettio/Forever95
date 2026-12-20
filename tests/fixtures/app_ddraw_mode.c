@@ -29,7 +29,8 @@ __declspec(dllimport) BOOL WINAPI PostThreadMessageA(DWORD idThread, UINT Msg, W
 #define DESKTOP_BITS 32
 #define GAME_WIDTH 800L
 #define GAME_HEIGHT 600L
-#define CARD_BYTES 0x00400000UL
+/* QEMU's standard VGA's memory, as its BIOS says. */
+#define CARD_BYTES 0x01000000UL
 #define HOLD_TAKEN "DdrawModeHeld"
 #define HOLD_LET_GO "DdrawModeLetGo"
 #define HOLD_WAIT_MS 10000UL
