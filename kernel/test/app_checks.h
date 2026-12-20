@@ -263,6 +263,7 @@
 #define APP_SHELL_LINK_REFUSED 0x0010
 #define APP_SHELL_LINK_SERVER 0x0020
 #define APP_SHELL_LINK_DESCRIPTION 0x0040
+#define APP_SHELL_LINK_DOT 0x0080
 
 /* ole.guids: OLE32's GUIDs as text and what the registry says of a class (ADR-251). */
 #define APP_OLE_GUIDS_WRITTEN 0x0001

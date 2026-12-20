@@ -547,6 +547,42 @@ static int refusals_right(void)
            other == 0;
 }
 
+/*
+ * A link saved through a name with "." in it, as an installer named its Start
+ * menu links on Windows 95: the file where the name leads, its relative path
+ * counted from the folder as named, the "." one ".." more.
+ */
+static int dot_right(void)
+{
+    static const char named[] = "C:\\WINDOWS\\Start Menu\\Programs\\.\\Link Group\\Dot.lnk";
+    static const char relative[] = "..\\..\\..\\..\\LINKNOTE.EXE";
+    IShellLinkA *link = new_link();
+    IPersistFile *file = 0;
+    unsigned long size;
+    unsigned long at = 0x4C;
+    int right;
+
+    if (link == 0) {
+        return 0;
+    }
+    right = link->lpVtbl->SetPath(link, cases[1].given) == S_OK &&
+            link->lpVtbl->SetWorkingDirectory(link, cases[1].working) == S_OK &&
+            link->lpVtbl->QueryInterface(link, &iid_persist_file, (void **) &file) == S_OK &&
+            file->lpVtbl->Save(file, wide_of(named), 0) == S_OK;
+    if (file != 0) {
+        (void) file->lpVtbl->Release(file);
+    }
+    (void) link->lpVtbl->Release(link);
+    size = right ? read_link(GROUP "\\Dot.lnk") : 0;
+    if (size < at + 2) {
+        return 0;
+    }
+    at += 2 + (bytes[at] | (bytes[at + 1] << 8));
+    at += read32(bytes + at);
+
+    return at + 2 <= size && same_counted(bytes + at, relative);
+}
+
 /* SetDescription's text in the link, counted before the relative path, and loaded back. */
 static int description_right(void)
 {
@@ -674,6 +710,9 @@ void mainCRTStartup(void)
     }
     if (description_right()) {
         checks |= APP_SHELL_LINK_DESCRIPTION;
+    }
+    if (dot_right()) {
+        checks |= APP_SHELL_LINK_DOT;
     }
     CoUninitialize();
 

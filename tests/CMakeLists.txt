@@ -15159,6 +15159,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: shell_link_refused PASS"
             "CHECK: shell_link_server PASS"
             "CHECK: shell_link_description PASS"
+            "CHECK: shell_link_dot PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

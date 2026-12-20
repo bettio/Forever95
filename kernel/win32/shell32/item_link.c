@@ -135,11 +135,23 @@ DWORD shell32_item_link(DWORD request)
     uint32_t size = link_write(&spec, bytes, sizeof(bytes));
     bool existed;
     KernelFile file;
+    char stored[FILE_PATH_MAX];
+    int32_t part;
 
     if (size == 0) {
         return ERROR_INSUFFICIENT_BUFFER;
     }
-    error = kernel32_file_store(asked.link, bytes, size, &existed, &file);
+    /*
+     * The file goes where its name leads, a "." in it resolved as any file
+     * call resolves one, while the relative path inside it is counted from
+     * the folder as named, as Windows 95's was: an installer named its links
+     * "...\Programs\.\...", and their relative paths climbed one ".." more
+     * than there are folders.
+     */
+    if (process_path_full(asked.link, stored, &part) != FilePathOk) {
+        return ERROR_INVALID_NAME;
+    }
+    error = kernel32_file_store(stored, bytes, size, &existed, &file);
     if (error == ERROR_SUCCESS) {
         kernel32_file_forget(&file);
     }
