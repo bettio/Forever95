@@ -7,5 +7,6 @@ GetWindowTextA@12
 IsWindow@4
 PostMessageA@16
 ClientToScreen@8
+GetWindowRect@8
 GetDC@4
 ReleaseDC@8

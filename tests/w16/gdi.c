@@ -5,15 +5,18 @@
  */
 
 /*
- * GDI's objects and a DC's state through a 16-bit program: a pen, a brush,
- * a font and a bitmap made and read back by GetObject as 16-bit structures,
- * whole and cut short; selections into a memory DC and back; its colours
- * and mode saved and restored; a clipping region; the screen's sizes.
- * Then drawing on a 32-bit bitmap and copying it, the System font's
- * TEXTMETRIC as 16-bit words, text extents packed and as a SIZE, and an
- * opaque ExtTextOut's rectangle read back. Then a palette made, selected
- * and realized; the system palette's first entries; and a DIB whose bits
- * fill a huge block past its first 64 KiB, its top row in the second.
+ * GDI's objects and a DC's state through a 16-bit program: a pen, a brush, a
+ * font and a bitmap made and read back by GetObject as 16-bit structures,
+ * whole and cut short; selections into a memory DC and back; its colours and
+ * mode saved and restored; a clipping region; the screen's sizes, and its
+ * counts of colours, brushes and pens as a 16-bit program is answered above 8
+ * bits a pixel (2048; PROVISIONAL), through a memory DC and through the
+ * desktop window's DC, which is given back. Then drawing on a 32-bit bitmap
+ * and copying it, the System font's TEXTMETRIC as 16-bit words, text extents
+ * packed and as a SIZE, and an opaque ExtTextOut's rectangle read back. Then a
+ * palette made, selected and realized; the system palette's first entries; and
+ * a DIB whose bits fill a huge block past its first 64 KiB, its top row in the
+ * second.
  */
 #include "kit.h"
 
@@ -185,6 +188,7 @@ int w16_main(void)
     HPEN pen = CreatePen(PS_SOLID, 3, RGB(1, 2, 3));
     HBRUSH brush = CreateSolidBrush(RGB(10, 20, 30));
     HBITMAP bitmap = CreateBitmap(8, 4, 1, 1, bits);
+    HDC desktop;
     LOGPEN pen16;
     LOGBRUSH brush16;
     BITMAP bitmap16;
@@ -271,6 +275,17 @@ int w16_main(void)
     w16_dec("vert", GetDeviceCaps(dc, VERTRES));
     w16_dec("logpixelsy", GetDeviceCaps(dc, LOGPIXELSY));
     w16_dec("numcolors", GetDeviceCaps(dc, NUMCOLORS));
+    w16_dec("numbrushes", GetDeviceCaps(dc, NUMBRUSHES));
+    w16_dec("numpens", GetDeviceCaps(dc, NUMPENS));
+    w16_hex("rastercaps", (WORD) GetDeviceCaps(dc, RASTERCAPS), 4);
+    w16_dec("past", GetDeviceCaps(dc, 110));
+    w16_flush();
+
+    desktop = GetDC(GetDesktopWindow());
+    w16_line("desktop");
+    w16_dec("made", desktop != NULL);
+    w16_dec("numcolors", GetDeviceCaps(desktop, NUMCOLORS));
+    w16_dec("released", ReleaseDC(GetDesktopWindow(), desktop));
     w16_flush();
 
     draw();

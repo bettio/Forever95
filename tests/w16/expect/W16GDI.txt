@@ -5,7 +5,8 @@
 =W16GDI:select|old_is_black=1|back=1|bitmap_old=1|font_old=1
 =W16GDI:state|bk=00FFFFFF|text=00000000|mode=2|saved=1|restored=1|text_back=00020202|bk_back=00010101|mode_back=1
 =W16GDI:clip|kind=2|deleted=1
-=W16GDI:caps|horz=640|vert=480|logpixelsy=96|numcolors=-1
+=W16GDI:caps|horz=640|vert=480|logpixelsy=96|numcolors=2048|numbrushes=2048|numpens=2048|rastercaps=EEB9|past=0
+=W16GDI:desktop|made=1|numcolors=2048|released=1
 =W16GDI:draw|white=1|blank=00FFFFFF|set=001E140A|got=001E140A
 =W16GDI:draw_line|old_pos=00000000|line=1|pos=00050009|on_line=00000000|past_end=00FFFFFF|blt=1|copied=001E140A
 =W16GDI:metrics|got=1|height=16|ascent=13|descent=3|internal=3|external=0|ave=7|max=14|weight=700

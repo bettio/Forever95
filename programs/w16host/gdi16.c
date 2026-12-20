@@ -22,6 +22,15 @@
 #define LOGFONT16_BYTES 50U
 #define PALETTE16_BYTES 2U
 #define LOGFONT16_FACE 18U
+/* GetDeviceCaps' indexes that a 16-bit caller hears another answer to. */
+#define BITSPIXEL16 12
+#define NUMBRUSHES16 16U
+#define NUMPENS16 18U
+#define NUMCOLORS16 24U
+#define RASTERCAPS16 38U
+#define CAPS_LAST16 108U
+#define RC_GDI20_STATE16 0x0020U
+#define MANY_COLORS16 0x0800U
 
 static void put16(uint8_t *at, uint32_t value)
 {
@@ -396,11 +405,44 @@ cpu_next_t g16_GetBkMode(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
-/* GetDeviceCaps(hdc, nIndex): a word; NUMCOLORS' -1 stays -1. */
+/* The counts that MANY_COLORS16 answers; 17 and 19, which name nothing, go with them. */
+static bool counts_by_color(uint16_t index)
+{
+    switch (index) {
+    case NUMBRUSHES16:
+    case NUMBRUSHES16 + 1U:
+    case NUMPENS16:
+    case NUMPENS16 + 1U:
+    case NUMCOLORS16:
+        return true;
+    default:
+        return false;
+    }
+}
+
+/*
+ * GetDeviceCaps(hdc, nIndex): a word, GDI32's answer but in three places
+ * (PROVISIONAL until a probe asks): an index past 108 answers 0; RASTERCAPS
+ * has RC_GDI20_STATE; and on a device of more than 8 bits a pixel, NUMBRUSHES,
+ * NUMPENS and NUMCOLORS answer 2048 where GDI32 answers -1 or nothing. A
+ * Windows 3.x program takes a NUMCOLORS of 2 or less for a monochrome screen:
+ * on -1, WinMine starts black and white.
+ */
 cpu_next_t g16_GetDeviceCaps(W16Host *host, GuestRegs *regs)
 {
-    w16_set_ax(regs, (uint16_t) GetDeviceCaps(w16_hdc_arg(host, regs, 2),
-                                              (int16_t) w16_arg16(host, regs, 0)));
+    HDC dc = w16_hdc_arg(host, regs, 2);
+    uint16_t index = w16_arg16(host, regs, 0);
+    uint16_t answer = 0;
+
+    if (index <= CAPS_LAST16) {
+        answer = (uint16_t) GetDeviceCaps(dc, index);
+        if (index == RASTERCAPS16) {
+            answer |= RC_GDI20_STATE16;
+        } else if (counts_by_color(index) && GetDeviceCaps(dc, BITSPIXEL16) > 8) {
+            answer = MANY_COLORS16;
+        }
+    }
+    w16_set_ax(regs, answer);
 
     return CpuGoOn;
 }

@@ -2002,7 +2002,9 @@ BOOL WINAPI u32_GetClientRect(DWORD hWnd, RECT *lpRect)
  * A DC over the whole client of one of the caller's own windows, or with
  * NULL the screen's, which reaches over every window (Q06METR, Q10CHILD and
  * Q12BUTN read pixels through it). Another thread's window is refused
- * (PROVISIONAL).
+ * (PROVISIONAL). The desktop window's DC is the screen's, as a program that
+ * asks the screen's capabilities through GetDC(GetDesktopWindow()) needs it
+ * (WinMine's colour; PROVISIONAL: how Windows 95 clips it is unmeasured).
  */
 uint32_t user32_screen_dc(const GuiCall *call)
 {
@@ -2021,7 +2023,7 @@ DWORD WINAPI u32_GetDC(DWORD hWnd)
 
     gui_gateway_enter(&call, GuiOpGetDC);
 
-    if (hWnd != 0) {
+    if (hWnd != 0 && hWnd != USER32_DESKTOP_WINDOW) {
         hdc = user32_window_dc(&call, hWnd);
     } else {
         hdc = user32_screen_dc(&call);
@@ -2225,8 +2227,10 @@ LONG WINAPI u32_ReleaseDC(DWORD hWnd, DWORD hDC)
     gui_gateway_enter(&call, GuiOpReleaseDC);
 
     const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hDC);
+    /* The desktop window's DC is the screen's, which no window holds (GetDC). */
+    DWORD window = hWnd == USER32_DESKTOP_WINDOW ? 0 : hWnd;
 
-    if (dc != NULL && dc->hwnd == hWnd && dc->owner_tid == call.context.tid) {
+    if (dc != NULL && dc->hwnd == window && dc->owner_tid == call.context.tid) {
         gui_dc_free(&user32_desktop()->dcs, hDC);
         released = 1;
     }

@@ -25840,13 +25840,41 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             # app_w16_game.c as its STDIN.TXT says: the game's window, a click
             # whose pixels change, its About box (SHELL's), its end through its
             # menu, and what it keeps in the registry. ENTRIES and FILES add the
-            # game's own files to the disk.
+            # game's own files to the disk. HOLDS gives pairs of a place and a
+            # picture of Windows 95's screen there (local, pinned) that the
+            # screen must show as the game first shows itself, each picture on
+            # the disk as C:\\HOLDn.BMP and named after the script's lines.
             function(forever95_add_w16_game_test name input)
-                cmake_parse_arguments(PARSE_ARGV 2 GAME "" "" "ENTRIES;FILES")
+                cmake_parse_arguments(PARSE_ARGV 2 GAME "" "" "ENTRIES;FILES;HOLDS")
                 set(manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/w16_${name}.txt")
+                set(script "${CMAKE_CURRENT_SOURCE_DIR}/w16/run/${input}")
                 string(CONCAT entries "dir WINDOWS\n" "dir WINDOWS\\SYSTEM\n"
                     "file WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\n"
                     ${GAME_ENTRIES})
+                set(hold_lines "")
+                set(hold 0)
+                list(LENGTH GAME_HOLDS hold_items)
+                while(hold LESS hold_items)
+                    math(EXPR picture_at "${hold} + 1")
+                    math(EXPR number "${hold} / 2 + 1")
+                    list(GET GAME_HOLDS ${hold} place)
+                    list(GET GAME_HOLDS ${picture_at} picture)
+                    string(APPEND entries "file HOLD${number}.BMP ${picture}\n")
+                    list(APPEND GAME_FILES "${picture}")
+                    string(APPEND hold_lines "${place}\nC:\\HOLD${number}.BMP\n")
+                    math(EXPR hold "${hold} + 2")
+                endwhile()
+                if(hold_lines)
+                    # The kept key and value come first: "-" for a game that keeps none.
+                    file(STRINGS "${script}" script_lines)
+                    list(LENGTH script_lines script_count)
+                    string(REPLACE ";" "\n" script_text "${script_lines}")
+                    if(script_count LESS 12)
+                        string(APPEND script_text "\n-\n-")
+                    endif()
+                    set(script "${CMAKE_CURRENT_BINARY_DIR}/w16/run/${input}")
+                    forever95_write_if_changed("${script}" "${script_text}\n${hold_lines}")
+                endif()
                 file(CONFIGURE OUTPUT "${manifest}" CONTENT "${entries}" @ONLY)
                 forever95_build_disk(
                     NAME w16_${name}
@@ -25859,7 +25887,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     APP "${FOREVER95_APP_W16_GAME_FIXTURE}"
                     SYSTEM c_drive
                     LIBRARIES "${disk}"
-                    INPUT "${CMAKE_CURRENT_SOURCE_DIR}/w16/run/${input}"
+                    INPUT "${script}"
                     LABELS "component;win32;process;gui;win16;local;games"
                     EXPECT
                         "CHECK: volume_offered PASS"
@@ -25869,6 +25897,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                         "CHECK: w16_game_about PASS"
                         "CHECK: w16_game_ended PASS"
                         "CHECK: w16_game_kept PASS"
+                        "CHECK: w16_game_held PASS"
                         "CHECK: space_destroyed PASS"
                         "CHECK: volumes_released PASS"
                         "TEST_RESULT: PASS"
@@ -25879,14 +25908,26 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                         "PANIC:")
             endfunction()
 
-            # Minesweeper: a new game, the first cell opened.
+            # Minesweeper: a new game, the first cell opened; its first board, in
+            # colour, held to the one Windows 95 showed at True Color (the
+            # w16-games guest run's crop, local; ADR-514): the 152 columns
+            # WinMine paints, as Windows 95's window is 2 pixels wider than the
+            # 158 WinMine asks for (unmeasured, B8).
             forever95_local_binary(
                 winmine_exe "apps/WINMINE.EXE"
                 "2bf854d0e50d13f4cb8b28be2f44a7888d376e6bf49e50be53eb3cf764c3a3dc")
+            forever95_local_binary(
+                winmine_board "w16/games/winmine-board.bmp"
+                "7f0a61b02c520a817b030f68d4b306f536ab7d788214efe68f09940ecc225897")
             if(winmine_exe)
+                set(winmine_holds "")
+                if(winmine_board)
+                    set(winmine_holds "client 0 0" "${winmine_board}")
+                endif()
                 forever95_add_w16_game_test(winmine winmine.txt
                     ENTRIES "file WINDOWS\\WINMINE.EXE ${winmine_exe}\n"
-                    FILES "${winmine_exe}")
+                    FILES "${winmine_exe}"
+                    HOLDS ${winmine_holds})
             endif()
 
             # Solitaire: a new deal, the deck turned onto the waste pile.

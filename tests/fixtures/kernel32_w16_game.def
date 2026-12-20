@@ -6,6 +6,8 @@ CreateProcessA@40
 WaitForSingleObject@8
 GetExitCodeProcess@8
 CloseHandle@4
+CreateFileA@28
+WriteFile@20
 Sleep@4
 GetTickCount@0
 ExitProcess@4
