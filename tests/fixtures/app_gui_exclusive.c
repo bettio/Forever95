@@ -92,6 +92,7 @@ __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
 __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
                                                  long lParam);
 __declspec(dllimport) char *__stdcall GetCommandLineA(void);
+__declspec(dllimport) int __stdcall UpdateWindow(void *hWnd);
 __declspec(dllimport) void *__stdcall SetCursor(void *hCursor);
 __declspec(dllimport) int __stdcall SetCursorPos(int X, int Y);
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
@@ -139,6 +140,20 @@ __declspec(dllimport) int __stdcall GetDeviceCaps(void *hdc, int nIndex);
 #define WM_COMMAND 0x0111U
 #define IDOK 1U
 #define BOX_CAPTION "Over"
+#define WS_BORDER 0x00800000UL
+#define COLOR_WINDOW 5
+/* 5:5:5 green, a stripe across the screen that /windows presents alone. */
+#define STRIPE_WORD 0x03E0U
+#define STRIPE_TOP 500UL
+#define STRIPE_BOTTOM 520UL
+
+typedef struct
+{
+    long left;
+    long top;
+    long right;
+    long bottom;
+} PRESENT_RECT;
 
 static unsigned long private_call(unsigned long id, unsigned long ecx, unsigned long edx,
                                   unsigned long ebx)
@@ -288,6 +303,10 @@ void mainCRTStartup(void)
     wc.hInstance = instance;
     wc.lpszClassName = "ExclusiveScreen";
     RegisterClassA(&wc);
+    /* /windows: windows of its own over its screen, white inside a border. */
+    wc.lpszClassName = "OverWindow";
+    wc.hbrBackground = (void *) (COLOR_WINDOW + 1);
+    RegisterClassA(&wc);
     window = CreateWindowExA(0, "ExclusiveScreen", "", WS_POPUP | WS_VISIBLE, 0, 0, 640, 480, 0, 0,
                              instance, 0);
     SetForegroundWindow(window);
@@ -321,6 +340,56 @@ void mainCRTStartup(void)
         }
         block(&buffers);
         Sleep(80);
+        if (has_word(GetCommandLineA(), "/windows")) {
+            /*
+             * Windows of its own above its screen (ADR-417): one under the
+             * pointer, one closed again, one never shown; then a stripe away
+             * from them all presented alone. The suite holds the frame of the
+             * wait after it: the stripe, the window under the pointer and the
+             * pointer over it, the buffer where the closed one was.
+             */
+            static const PRESENT_RECT stripe = {0, STRIPE_TOP, 800, STRIPE_BOTTOM};
+            static const PRESENT_RECT corner = {0, 0, 1, 1};
+            unsigned char *rows = (unsigned char *) buffers.buffers[0];
+            void *under = CreateWindowExA(0, "OverWindow", "", WS_POPUP | WS_BORDER | WS_VISIBLE,
+                                          410, 310, 90, 60, window, 0, instance, 0);
+            void *closed = CreateWindowExA(0, "OverWindow", "", WS_POPUP | WS_BORDER | WS_VISIBLE,
+                                           100, 400, 150, 80, window, 0, instance, 0);
+            void *hidden = CreateWindowExA(0, "OverWindow", "", WS_POPUP | WS_BORDER, 20, 20, 100,
+                                           100, window, 0, instance, 0);
+
+            SetCursorPos(430, 330);
+            /* Painted with no wait for messages: the program's first wait is its last. */
+            UpdateWindow(under);
+            UpdateWindow(closed);
+            /* A present waits for the screen: both windows are on it before one closes. */
+            (void) private_call(PRESENT_CALL, 0, (unsigned long) &corner, 0);
+            DestroyWindow(closed);
+            UpdateWindow(window);
+            /* Again: what the closed window leaves is on the screen before the stripe goes. */
+            (void) private_call(PRESENT_CALL, 0, (unsigned long) &corner, 0);
+            for (unsigned long y = STRIPE_TOP; y < STRIPE_BOTTOM; y++) {
+                unsigned short *row = (unsigned short *) (rows + y * buffers.pitch);
+
+                for (unsigned long x = 0; x < buffers.width; x++) {
+                    row[x] = STRIPE_WORD;
+                }
+            }
+            if (private_call(PRESENT_CALL, 0, (unsigned long) &stripe, 0) == DONE &&
+                (*(volatile unsigned long *) buffers.state & 1UL) != 0) {
+                checks |= APP_EXCL_WINDOWS_KEPT;
+            }
+            SetTimer(window, 1, 300, 0);
+            while (GetMessageA(&msg, 0, 0, 0) > 0 && msg.message != WM_TIMER) {
+                DispatchMessageA(&msg);
+            }
+            KillTimer(window, 1);
+            DestroyWindow(hidden);
+            DestroyWindow(under);
+            DestroyWindow(window);
+            SetLastError(0);
+            ExitProcess(APP_CHECKS_STATUS(checks));
+        }
         if (has_word(GetCommandLineA(), "/box")) {
             /*
              * A box of its own over its screen (ADR-417), the pointer over the box:

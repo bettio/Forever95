@@ -259,6 +259,7 @@
 #define GUI_EXCLUSIVE_SCREEN_SUITE "gui.exclusive_screen"
 #define GUI_EXCLUSIVE_BOX_SUITE "gui.exclusive_box"
 #define GUI_EXCLUSIVE_BOX_GONE_SUITE "gui.exclusive_box_gone"
+#define GUI_EXCLUSIVE_WINDOWS_SUITE "gui.exclusive_windows"
 #define GUI_EXCLUSIVE_END_SUITE "gui.exclusive_end"
 #define GUI_EXCLUSIVE_CRASH_SUITE "gui.exclusive_crash"
 #define GUI_SUSPEND_SEND_SUITE "gui.suspend_send"
@@ -12464,6 +12465,31 @@ static void run_exclusive_box_checks(const SuiteContext *context)
     qemu_test_check("frame_captured", frame_captured);
 }
 
+/*
+ * ADR-417: windows of the program's own above its screen, one under the
+ * pointer, one closed, one never shown, and a stripe presented alone after
+ * them: held at the program's first wait.
+ */
+static void run_exclusive_windows_checks(const SuiteContext *context)
+{
+    static const AppCheck windows_checks[] = {
+        {"excl_taken", APP_EXCL_TAKEN},
+        {"excl_mode", APP_EXCL_MODE},
+        {"excl_buffers", APP_EXCL_BUFFERS},
+        {"excl_shown", APP_EXCL_SHOWN},
+        {"excl_windows_kept", APP_EXCL_WINDOWS_KEPT},
+    };
+
+    frame_scene = "exclusive_windows";
+    frame_captured = false;
+    frame_held = true;
+    user32_on_settled(capture_frame);
+    run_self_checking_application(context, windows_checks,
+                                  sizeof(windows_checks) / sizeof(windows_checks[0]));
+    user32_on_settled(NULL);
+    qemu_test_check("frame_captured", frame_captured);
+}
+
 /* Whether a box was over the buffer at a settle before this one. */
 static bool box_was_over;
 
@@ -14945,6 +14971,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_exclusive_box_checks(context);
     } else if (strcmp(name, GUI_EXCLUSIVE_BOX_GONE_SUITE) == 0) {
         run_exclusive_box_gone_checks(context);
+    } else if (strcmp(name, GUI_EXCLUSIVE_WINDOWS_SUITE) == 0) {
+        run_exclusive_windows_checks(context);
     } else if (strcmp(name, GUI_EXCLUSIVE_END_SUITE) == 0) {
         run_exclusive_end_checks(context);
     } else if (strcmp(name, GUI_EXCLUSIVE_CRASH_SUITE) == 0) {

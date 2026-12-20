@@ -22,3 +22,4 @@ DestroyWindow@4
 MessageBoxA@16
 FindWindowA@8
 PostMessageA@16
+UpdateWindow@4

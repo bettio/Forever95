@@ -20297,6 +20297,32 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # ADR-417: windows of the program's own above its screen, one under the
+    # pointer, one closed, one never shown, and a stripe presented alone.
+    forever95_add_qemu_test(
+        NAME gui.exclusive_windows
+        APP "${gui_exclusive_fixture}"
+        ARGS "/windows"
+        SCREENDUMP "953db19bb0db62a494489ad0e8ad3a5d985e6a14a59f056fdeb2ac738d263e39"
+        LABELS "gui;gfx;win32"
+        TIMEOUT 60
+        EXPECT
+            "TEST_BEGIN: gui.exclusive_windows"
+            "GUI_FRAME_READY: scene=exclusive_windows"
+            "GUI_FRAME_HASH: scene=exclusive_windows fmt=rgb24 w=800 h=600 sha256=953db19bb0db62a494489ad0e8ad3a5d985e6a14a59f056fdeb2ac738d263e39"
+            "CHECK: excl_taken PASS"
+            "CHECK: excl_mode PASS"
+            "CHECK: excl_buffers PASS"
+            "CHECK: excl_shown PASS"
+            "CHECK: excl_windows_kept PASS"
+            "CHECK: frame_captured PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # win32-gaps: a thread suspended while it waits in GetMessageA runs no
     # window procedure for a message sent to it until it is resumed.
     forever95_build_pe_fixture(
