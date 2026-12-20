@@ -87,6 +87,7 @@ static const Suite suites[] = {
     {"ddraw_chain", test_ddraw_chain},
     {"ddraw_refresh", test_ddraw_refresh},
     {"mixer_streams", test_mixer_streams},
+    {"dsound_rules", test_dsound_rules},
     {"file_path", test_file_path},
     {"console_screen", test_console_screen},
     {"console_input", test_console_input},

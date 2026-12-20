@@ -271,7 +271,14 @@ static void mix_buffer(uint32_t name)
         if (state->generation != head->generation) {
             MixerFormat format = {head->rate, head->channels, head->bits};
 
-            if (!mixer_stream_start(&state->mixer, &format, OUT_RATE)) {
+            /*
+             * A new volume or pan keeps the stream's phase and the frames it
+             * interpolates between, so the sound goes on without a step.
+             */
+            if ((state->generation == 0 || format.rate != state->mixer.format.rate ||
+                 format.channels != state->mixer.format.channels ||
+                 format.bits != state->mixer.format.bits) &&
+                !mixer_stream_start(&state->mixer, &format, OUT_RATE)) {
                 forever95_sound_done(name, state, head->bytes);
                 return;
             }

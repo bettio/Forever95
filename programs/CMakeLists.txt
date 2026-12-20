@@ -129,11 +129,12 @@ forever95_build_program(
     OUT_VARIABLE ddraw_library)
 set(FOREVER95_DDRAW_LIBRARY "${ddraw_library}" PARENT_SCOPE)
 
-# DSOUND.DLL, ours, in ring 3 (ADR-484): DirectX 3's DirectSound, which Windows
-# 95's reference has, at a base of our own beside DDRAW.DLL's, as DirectX 3's
-# lies in the shared arena too. It asks WINMM for the wave devices, so GUI
-# trees only; carried as a file on C: and as a boot module, never in the
-# kernel's image.
+# DSOUND.DLL, ours, in ring 3 (ADR-484, ADR-494): DirectX 3's DirectSound,
+# which Windows 95's reference has, at a base of our own beside DDRAW.DLL's, as
+# DirectX 3's lies in the shared arena too. It asks WINMM for the wave devices,
+# and plays its buffers through the kernel's records and the audio server's
+# mixer, so GUI trees only; carried as a file on C: and as a boot module, never
+# in the kernel's image.
 forever95_build_program(
     NAME DSOUND.DLL
     DIRECTORY dsound
@@ -141,8 +142,8 @@ forever95_build_program(
     EXPORTS dsound.def
     IMAGE_BASE 0x7FD80000
     ENTRY _DllMain@12
-    SOURCES dsound.c
-    IMPORTS winmm.def
+    SOURCES dsound.c device.c buffer.c dsound_rules.c
+    IMPORTS kernel32.def winmm.def
     OUT_VARIABLE dsound_library)
 set(FOREVER95_DSOUND_LIBRARY "${dsound_library}" PARENT_SCOPE)
 

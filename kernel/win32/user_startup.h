@@ -668,8 +668,10 @@ extern "C" {
  *     samples, their bytes, and the status area, whose address names the
  *     buffer from then on. SOUND_BUFFER_NO_DEVICE with no device to play on.
  *   SOUND_BUFFER_OP_SET: EDX the buffer, EBX its SoundBufferSettings, eight
- *     dwords: the format's rate, channels and bits; SOUND_BUFFER_STOP, _ONCE
- *     or _LOOP; the read position, or SOUND_BUFFER_POSITION_KEPT; the volume
+ *     dwords: the format's rate, channels and bits; SOUND_BUFFER_STOP, _ONCE,
+ *     _LOOP or _PLAY_KEPT, the state the buffer is in now, which may have
+ *     ended since the program looked; the read position, or
+ *     SOUND_BUFFER_POSITION_KEPT; the volume
  *     and the pan in hundredths of a decibel; the frequency, 0 for the
  *     format's rate. What the mixer does not take is SOUND_BUFFER_BAD_FORMAT.
  *   SOUND_BUFFER_OP_GIVE: EDX the buffer: forgotten.
@@ -694,6 +696,7 @@ extern "C" {
 #define SOUND_BUFFER_ONCE 1U
 #define SOUND_BUFFER_LOOP 2U
 #define SOUND_BUFFER_POSITION_KEPT 0xFFFFFFFFU
+#define SOUND_BUFFER_PLAY_KEPT 0xFFFFFFFFU
 /* The mixer's rates (components/audio/mixer.h), and DirectSound's volume and pan. */
 #define SOUND_BUFFER_RATE_MIN 4000U
 #define SOUND_BUFFER_RATE_MAX 48000U

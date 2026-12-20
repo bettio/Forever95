@@ -50,8 +50,13 @@ typedef struct
     uint32_t name;
     SoundBufferPlace place;
     SoundBufferSettings settings;
-    /* Moved by every setting, so that the server starts its mixing of the buffer again. */
+    /* Moved by every setting, so that the server takes the buffer's settings again. */
     uint32_t generation;
+    /*
+     * The generation that last put the read position somewhere: what the
+     * server mixed before it is not where the program now wants to play.
+     */
+    uint32_t placed;
     /* Where the mixer reads next, in bytes into the samples. */
     uint32_t read;
     /* The status area's sequence as the kernel last wrote it: never read back from the program. */
@@ -126,7 +131,8 @@ static bool settings_taken(const SoundBufferSettings *settings, uint32_t bytes)
 {
     if (settings->rate < SOUND_BUFFER_RATE_MIN || settings->rate > SOUND_BUFFER_RATE_MAX ||
         (settings->channels != 1U && settings->channels != 2U) ||
-        (settings->bits != 8U && settings->bits != 16U) || settings->play > SOUND_BUFFER_LOOP ||
+        (settings->bits != 8U && settings->bits != 16U) ||
+        (settings->play > SOUND_BUFFER_LOOP && settings->play != SOUND_BUFFER_PLAY_KEPT) ||
         (settings->frequency != 0 && (settings->frequency < SOUND_BUFFER_RATE_MIN ||
                                       settings->frequency > SOUND_BUFFER_RATE_MAX)) ||
         settings->volume > 0 || settings->volume < SOUND_BUFFER_VOLUME_MIN ||
@@ -195,13 +201,17 @@ static uint32_t set(uint32_t status, uint32_t settings_at)
     if (!settings_taken(&settings, record->place.bytes)) {
         return SOUND_BUFFER_BAD_FORMAT;
     }
+    if (settings.play == SOUND_BUFFER_PLAY_KEPT) {
+        settings.play = record->settings.play;
+    }
+    record->settings = settings;
+    record->generation++;
     if (settings.position != SOUND_BUFFER_POSITION_KEPT) {
         uint32_t frame_bytes = settings.channels * settings.bits / 8U;
 
         record->read = settings.position - settings.position % frame_bytes;
+        record->placed = record->generation;
     }
-    record->settings = settings;
-    record->generation++;
     if (!write_status(&process_address_space_of(process)->vm, record)) {
         return SOUND_BUFFER_BAD_POINTER;
     }
@@ -370,8 +380,13 @@ void sound_buffers_serve_done(TrapFrame *frame)
         return;
     }
     frame->eax = 0;
+    /*
+     * A volume, a pan, a frequency or a stop changed nothing the server read,
+     * so what it mixed moves the position on: only a position set since makes
+     * it stale. Its frames are already on their way to the card either way.
+     */
     memcpy(&mixed, record->server_state, sizeof(mixed));
-    if (mixed != record->generation || record->settings.play == SOUND_BUFFER_STOP) {
+    if ((int32_t) (mixed - record->placed) < 0) {
         return;
     }
     frame_bytes = record->settings.channels * record->settings.bits / 8U;

@@ -1,0 +1,12 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+DeleteCriticalSection@4
+EnterCriticalSection@4
+HeapAlloc@12
+HeapCreate@12
+HeapDestroy@4
+HeapFree@12
+InitializeCriticalSection@4
+IsBadReadPtr@8
+IsBadWritePtr@8
+LeaveCriticalSection@4

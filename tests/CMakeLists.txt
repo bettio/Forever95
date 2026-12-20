@@ -224,6 +224,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ddraw_refresh.c"
         "${CMAKE_SOURCE_DIR}/components/audio/mixer.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_mixer.c"
+        "${CMAKE_SOURCE_DIR}/programs/dsound/dsound_rules.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_dsound_rules.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/file_path.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_file_path.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/shell32/path_compact.c"
@@ -477,7 +479,7 @@ if(FOREVER95_HOST_CC)
     forever95_build_cd(NAME iso_joliet MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/cds/iso.txt"
                        LABEL ISOTEST JOLIET OUT_VARIABLE iso_joliet_cd)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list display_vbe display_present disk_image fat_match iso9660 device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list display_vbe display_present disk_image fat_match iso9660 device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -23495,12 +23497,24 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "PANIC:"
                 "CPU_EXCEPTION:")
 
-        # The same answers with a Sound Blaster and its wave device, where
-        # DirectX 3 would list and open the device: that part is not built,
-        # and each call that would reach it says so once.
+        # DSOUND.DLL with the Sound Blaster's wave device (ADR-494), answering as
+        # DirectX 6 did on the reference's card (Q106DSND): the device listed
+        # and opened, the object's interfaces, caps and levels, buffers by
+        # flags, sizes and formats, the primary, the controls, Lock's pieces,
+        # the cursors and the status, a duplicate, and a buffer outliving its
+        # object; the kernel holds no buffer's record after the run.
+        forever95_build_pe_fixture(
+            NAME app_dsound_device
+            SOURCE app_dsound_device.c
+            DEF kernel32_dsound_device.def
+            LIBRARIES dsound_dsound_device.def
+            PROFILE minimal
+            INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+            OUT_VARIABLE FOREVER95_APP_DSOUND_DEVICE_FIXTURE)
+
         forever95_add_qemu_test(
-            NAME dsound.card
-            APP "${FOREVER95_APP_DSOUND_NONE_FIXTURE}"
+            NAME dsound.device
+            APP "${FOREVER95_APP_DSOUND_DEVICE_FIXTURE}"
             SYSTEM wave
             LIBRARIES "${FOREVER95_DSOUND_LIBRARY}" "${FOREVER95_WINMM_LIBRARY}"
             SOUND sb16
@@ -23509,17 +23523,92 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             EXPECT
                 "COMPONENT_OUT: audio: offered 1 streams"
                 "CHECK: wave_offered PASS"
-                ${dsound_checks}
+                "APP: entered"
+                "CHECK: dsound_device_listed PASS"
+                "CHECK: dsound_device_opened PASS"
+                "CHECK: dsound_device_queried PASS"
+                "CHECK: dsound_device_caps PASS"
+                "CHECK: dsound_device_levels PASS"
+                "CHECK: dsound_device_made PASS"
+                "CHECK: dsound_device_refused PASS"
+                "CHECK: dsound_device_primary PASS"
+                "CHECK: dsound_device_controls PASS"
+                "CHECK: dsound_device_locked PASS"
+                "CHECK: dsound_device_cursors PASS"
+                "CHECK: dsound_device_no_3d PASS"
+                "CHECK: dsound_device_duplicated PASS"
+                "CHECK: dsound_device_orphaned PASS"
+                "CHECK: dsound_device_stack_balance PASS"
                 "CHECK: wave_after_run PASS"
                 "CHECK: wave_released PASS"
-                "DLL_STUB: DSOUND!DirectSoundCreate"
-                "DLL_STUB: DSOUND!DirectSoundEnumerateA"
+                "CHECK: dsound_buffers_freed PASS"
+                "TEST_RESULT: PASS"
             REJECT
                 "PE_ERROR:"
-                "DLL_STUB: DSOUND!DirectSoundEnumerateW"
+                "DLL_STUB:"
                 "USER_EXCEPTION:"
                 "PANIC:"
                 "CPU_EXCEPTION:")
+
+        # C major's arpeggio through DSOUND.DLL as a game plays its sounds
+        # (ADR-494): the primary set to 22,050 Hz stereo and playing, then
+        # dsound.play the tune once from a buffer with a game's controls, set
+        # again and again while it plays, and dsound.stream the tune streamed
+        # through a movie player's looping buffer, refilled behind its play
+        # cursor across its end. Each time what QEMU's card played is the tune
+        # sample for sample.
+        foreach(variant play stream)
+            if(variant STREQUAL "stream")
+                set(dsound_defines DEFINES STREAM)
+                set(dsound_kept
+                    "CHECK: dsound_play_refilled PASS"
+                    "CHECK: dsound_play_wrapped PASS")
+            else()
+                set(dsound_defines)
+                set(dsound_kept
+                    "CHECK: dsound_play_ended PASS"
+                    "CHECK: dsound_play_controlled PASS")
+            endif()
+            forever95_build_pe_fixture(
+                NAME app_dsound_${variant}
+                SOURCE app_dsound_play.c
+                DEF kernel32_dsound_device.def
+                LIBRARIES dsound_dsound_play.def
+                PROFILE minimal
+                INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+                ${dsound_defines}
+                OUT_VARIABLE dsound_fixture)
+
+            forever95_add_qemu_test(
+                NAME dsound.${variant}
+                APP "${dsound_fixture}"
+                SYSTEM wave
+                LIBRARIES "${FOREVER95_DSOUND_LIBRARY}" "${FOREVER95_WINMM_LIBRARY}"
+                SOUND sb16
+                SOUND_EXPECT "${CMAKE_SOURCE_DIR}/tests/sound/arpeggio_s16.txt"
+                LABELS "component;sound;dll;win32"
+                TIMEOUT 30
+                EXPECT
+                    "COMPONENT_OUT: audio: offered 1 streams"
+                    "SOUND: 27561 frames, mono s16 at 22050 Hz, from frame "
+                    "of the recording: as played"
+                    "CHECK: wave_offered PASS"
+                    "CHECK: dsound_play_made PASS"
+                    "CHECK: dsound_play_moved PASS"
+                    ${dsound_kept}
+                    "CHECK: dsound_play_stopped PASS"
+                    "CHECK: wave_after_run PASS"
+                    "CHECK: wave_released PASS"
+                    "CHECK: dsound_buffers_freed PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "PE_ERROR:"
+                    "DLL_STUB:"
+                    "USER_EXCEPTION:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "the driver refused a command of the mixer's")
+        endforeach()
 
         # The display's refresh as DDRAW.DLL keeps it from the performance
         # counter (ADR-486): 60 Hz, the vertical blank coming and going, the

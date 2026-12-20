@@ -356,7 +356,9 @@
 #define DDRAW_CHAIN_SUITE "ddraw.chain"
 #define DDRAW_STUBS_SUITE "ddraw.stubs"
 #define DSOUND_NONE_SUITE "dsound.none"
-#define DSOUND_CARD_SUITE "dsound.card"
+#define DSOUND_DEVICE_SUITE "dsound.device"
+#define DSOUND_PLAY_SUITE "dsound.play"
+#define DSOUND_STREAM_SUITE "dsound.stream"
 #define DDRAW_VBLANK_SUITE "ddraw.vblank"
 #define DDRAW_MODE_SUITE "ddraw.mode"
 #define DDRAW_FLIP_SUITE "ddraw.flip"
@@ -4917,7 +4919,7 @@ static void run_ddraw_stubs_suite(const SuiteContext *context)
                                   sizeof(ddraw_stubs_checks) / sizeof(ddraw_stubs_checks[0]));
 }
 
-/* DSOUND.DLL's program checks the same answers with a wave device and without (ADR-484). */
+/* DSOUND.DLL's program checks DirectX 3's answers with no wave device (ADR-484). */
 static const AppCheck dsound_checks[] = {
     {"dsound_create", APP_DSOUND_CREATE},
     {"dsound_create_refused", APP_DSOUND_CREATE_REFUSED},
@@ -4935,10 +4937,62 @@ static void run_dsound_none_suite(const SuiteContext *context)
                                   sizeof(dsound_checks) / sizeof(dsound_checks[0]));
 }
 
-/* Over the Sound Blaster's start list, with the wave device DirectX 3 would open. */
-static void run_dsound_card_suite(const SuiteContext *context)
+/*
+ * Over the Sound Blaster's start list, the device opened as DirectX 6 opened
+ * the reference's (ADR-494); every buffer's record gone with its object.
+ */
+static void run_dsound_device_suite(const SuiteContext *context)
 {
-    run_wave_checks(context, dsound_checks, sizeof(dsound_checks) / sizeof(dsound_checks[0]), 2);
+    static const AppCheck device_checks[] = {
+        {"dsound_device_listed", APP_DSOUND_DEVICE_LISTED},
+        {"dsound_device_opened", APP_DSOUND_DEVICE_OPENED},
+        {"dsound_device_queried", APP_DSOUND_DEVICE_QUERIED},
+        {"dsound_device_caps", APP_DSOUND_DEVICE_CAPS},
+        {"dsound_device_levels", APP_DSOUND_DEVICE_LEVELS},
+        {"dsound_device_made", APP_DSOUND_DEVICE_MADE},
+        {"dsound_device_refused", APP_DSOUND_DEVICE_REFUSED},
+        {"dsound_device_primary", APP_DSOUND_DEVICE_PRIMARY},
+        {"dsound_device_controls", APP_DSOUND_DEVICE_CONTROLS},
+        {"dsound_device_locked", APP_DSOUND_DEVICE_LOCKED},
+        {"dsound_device_cursors", APP_DSOUND_DEVICE_CURSORS},
+        {"dsound_device_no_3d", APP_DSOUND_DEVICE_NO_3D},
+        {"dsound_device_duplicated", APP_DSOUND_DEVICE_DUPLICATED},
+        {"dsound_device_orphaned", APP_DSOUND_DEVICE_ORPHANED},
+        {"dsound_device_stack_balance", APP_DSOUND_DEVICE_STACK_BALANCE},
+    };
+
+    run_wave_checks(context, device_checks, sizeof(device_checks) / sizeof(device_checks[0]), 2);
+    qemu_test_check("dsound_buffers_freed", sound_buffers_live() == 0);
+}
+
+/* The arpeggio played once from a buffer of DSOUND.DLL's, its controls moved as it plays. */
+static void run_dsound_play_suite(const SuiteContext *context)
+{
+    static const AppCheck play_checks[] = {
+        {"dsound_play_made", APP_DSOUND_PLAY_MADE},
+        {"dsound_play_moved", APP_DSOUND_PLAY_MOVED},
+        {"dsound_play_ended", APP_DSOUND_PLAY_ENDED},
+        {"dsound_play_controlled", APP_DSOUND_PLAY_CONTROLLED},
+        {"dsound_play_stopped", APP_DSOUND_PLAY_STOPPED},
+    };
+
+    run_wave_checks(context, play_checks, sizeof(play_checks) / sizeof(play_checks[0]), 2);
+    qemu_test_check("dsound_buffers_freed", sound_buffers_live() == 0);
+}
+
+/* The arpeggio streamed through a looping buffer refilled behind its play cursor. */
+static void run_dsound_stream_suite(const SuiteContext *context)
+{
+    static const AppCheck stream_checks[] = {
+        {"dsound_play_made", APP_DSOUND_PLAY_MADE},
+        {"dsound_play_moved", APP_DSOUND_PLAY_MOVED},
+        {"dsound_play_refilled", APP_DSOUND_PLAY_REFILLED},
+        {"dsound_play_wrapped", APP_DSOUND_PLAY_WRAPPED},
+        {"dsound_play_stopped", APP_DSOUND_PLAY_STOPPED},
+    };
+
+    run_wave_checks(context, stream_checks, sizeof(stream_checks) / sizeof(stream_checks[0]), 2);
+    qemu_test_check("dsound_buffers_freed", sound_buffers_live() == 0);
 }
 
 static void run_ddraw_vblank_suite(const SuiteContext *context)
@@ -14468,8 +14522,12 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ddraw_stubs_suite(context);
     } else if (strcmp(name, DSOUND_NONE_SUITE) == 0) {
         run_dsound_none_suite(context);
-    } else if (strcmp(name, DSOUND_CARD_SUITE) == 0) {
-        run_dsound_card_suite(context);
+    } else if (strcmp(name, DSOUND_DEVICE_SUITE) == 0) {
+        run_dsound_device_suite(context);
+    } else if (strcmp(name, DSOUND_PLAY_SUITE) == 0) {
+        run_dsound_play_suite(context);
+    } else if (strcmp(name, DSOUND_STREAM_SUITE) == 0) {
+        run_dsound_stream_suite(context);
     } else if (strcmp(name, DDRAW_VBLANK_SUITE) == 0) {
         run_ddraw_vblank_suite(context);
     } else if (strcmp(name, DDRAW_MODE_SUITE) == 0) {

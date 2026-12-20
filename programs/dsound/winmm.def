@@ -1,3 +1,4 @@
 LIBRARY WINMM.dll
 EXPORTS
+waveOutGetDevCapsA@12
 waveOutGetNumDevs@0
