@@ -2,31 +2,53 @@
 # Copyright 2026 Davide Bettio <davide@uninstall.it>
 #
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
-"""Hold that release/ gets only release images, and none made from local/.
+"""Hold what release/ gets: the release targets' files only, none from local/.
 
   test_release.py NINJA BUILD_DIR SOURCE_DIR
 
-The images meant for release go in <tree>/release/ (ADR-461), made only by
-the release target, which the default build leaves out. The build's own
-graph says what each target reaches: release must reach the Setup CD in
-release/, the default build must reach nothing in release/, and nothing
-release reaches may come from local/, where Microsoft's files are, by either
-name local/ has (a worktree's link to it, or where the link leads).
+Each release is a folder of <tree>/release/ (ADR-418), made by its
+release-<name> target, part of releases, which the default build leaves out.
+The build's own graph says what each target reaches:
+  - release-<name> reaches the files RELEASES names for it, and releases
+    reaches them too;
+  - the default build reaches nothing in release/;
+  - whatever writes into release/ waits for release_guard, which lets only
+    master's tip make a release;
+  - nothing releases reaches comes from local/, where Microsoft's files are,
+    by either name local/ has (a worktree's link, or where it leads), but
+    for a release's own local/ part.
 """
 import os
 import subprocess
 import sys
 
-SETUP_CD = "release/forever95-setup.iso"
+RELEASES = {
+    "setup": ("forever95-setup.iso", "run-qemu.sh", "run-kvm.sh", "README.txt"),
+}
+GUARD = "release_guard"
+
+
+def ninja_tool(ninja, build, *arguments):
+    """The words a ninja tool prints, or a RuntimeError."""
+    result = subprocess.run([ninja, "-C", build, "-t", *arguments], capture_output=True,
+                            text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"ninja -t {' '.join(arguments)}: {result.stderr.strip()}")
+    return result.stdout
 
 
 def inputs(ninja, build, target):
     """Everything @p target reaches, as build.ninja names it."""
-    result = subprocess.run([ninja, "-C", build, "-t", "inputs", target],
-                            capture_output=True, text=True)
-    if result.returncode != 0:
-        raise RuntimeError(f"ninja -t inputs {target}: {result.stderr.strip()}")
-    return set(result.stdout.split())
+    return set(ninja_tool(ninja, build, "inputs", target).split())
+
+
+def from_local(source, build, path):
+    """Whether @p path, as build.ninja names it, is a file under local/."""
+    local = os.path.join(source, "local")
+    roots = {local + os.sep, os.path.realpath(local) + os.sep}
+    absolute = path if os.path.isabs(path) else os.path.join(build, path)
+    return any(name.startswith(root) for name in (absolute, os.path.realpath(absolute))
+               for root in roots)
 
 
 def main():
@@ -34,26 +56,42 @@ def main():
     failures = []
     default = inputs(ninja, build, "all")
     try:
-        release = inputs(ninja, build, "release")
+        everything = inputs(ninja, build, "releases")
     except RuntimeError as error:
-        release = set()
+        everything = set()
         failures.append(str(error))
 
-    if SETUP_CD not in release:
-        failures.append(f"release does not make {SETUP_CD}")
+    for name, files in RELEASES.items():
+        try:
+            reached = inputs(ninja, build, f"release-{name}")
+        except RuntimeError as error:
+            failures.append(str(error))
+            continue
+        for file in files:
+            path = f"release/{name}/{file}"
+            if path not in reached:
+                failures.append(f"release-{name} does not make {path}")
+            if path not in everything:
+                failures.append(f"releases does not make {path}")
     for path in sorted(default):
         if path.startswith("release/"):
             failures.append(f"the default build makes {path}")
-    local = os.path.join(source, "local")
-    roots = {local + os.sep, os.path.realpath(local) + os.sep}
-    for path in sorted(release):
-        absolute = path if os.path.isabs(path) else os.path.join(build, path)
-        if any(name.startswith(root) for name in (absolute, os.path.realpath(absolute))
-               for root in roots):
-            failures.append(f"release reaches {path}, from local/")
+    made = sorted(path for path in everything if path.startswith("release/"))
+    for path in made:
+        try:
+            reached = inputs(ninja, build, path)
+        except RuntimeError as error:
+            failures.append(str(error))
+            continue
+        if not any(word == GUARD or word.endswith("/" + GUARD) for word in reached):
+            failures.append(f"{path} is made without waiting for {GUARD}")
+    for path in sorted(everything):
+        parts = path.split("/")
+        own_local = len(parts) > 3 and parts[0] == "release" and parts[2] == "local"
+        if not own_local and from_local(source, build, path):
+            failures.append(f"releases reaches {path}, from local/")
 
-    images = sorted(path for path in release if path.startswith("release/"))
-    print(f"release: {', '.join(images) or 'no images'}")
+    print(f"release: {', '.join(made) or 'no release files'}")
     for failure in failures:
         print(f"FAIL {failure}")
     print("release: " + ("FAIL" if failures else "PASS"))

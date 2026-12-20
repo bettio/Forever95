@@ -9426,13 +9426,9 @@ if(FOREVER95_GUI)
                     "1:INIT: the session ended to restart in MS-DOS mode" "1:RUN: restart"
                     "2:F95: MS-DOS mode" "2:F95: starting the kernel" "2:INIT: starting SHELL.EXE")
     # The tests boot their DOS on hand.shell's C: and put F95's files on their
-    # own copy, so a new kernel remakes no disk; the hand disks, F95's files
-    # on them, are pc-installer's, made where a person boots them.
+    # own copy, so a new kernel remakes no disk.
     forever95_build_f95_disk(NAME f95_freedos KIND freedos BASE hand_shell BASE_ONLY
                              OUT_VARIABLE f95_freedos_disk)
-    forever95_build_f95_disk(NAME f95_freedos_hand KIND freedos BASE hand_shell PC_INSTALLER
-                             IMAGE "${CMAKE_CURRENT_BINARY_DIR}/hand.f95.img"
-                             OUT_VARIABLE f95_freedos_hand_disk)
     if(f95_freedos_disk)
         forever95_f95_test_files(KIND freedos OUT_VARIABLE f95_freedos_files)
         forever95_add_f95_test(NAME runtime.f95_freedos DISK f95_freedos
@@ -9459,9 +9455,6 @@ if(FOREVER95_GUI)
     endif()
     forever95_build_f95_disk(NAME f95_msdos KIND msdos BASE hand_shell BASE_ONLY
                              OUT_VARIABLE f95_msdos_disk)
-    forever95_build_f95_disk(NAME f95_msdos_hand KIND msdos BASE hand_shell PC_INSTALLER
-                             IMAGE "${CMAKE_CURRENT_BINARY_DIR}/hand.f95dos.img"
-                             OUT_VARIABLE f95_msdos_hand_disk)
     if(f95_msdos_disk)
         forever95_f95_test_files(KIND msdos OUT_VARIABLE f95_msdos_files)
         forever95_add_f95_test(NAME runtime.f95_msdos DISK f95_msdos
@@ -9688,47 +9681,25 @@ if(FOREVER95_GUI)
             REJECT "SETUP: cannot" "INIT: the session ended to shut down"
             LABELS local)
     endif()
-    # The Setup CD as it is published, its first start F95SETUP itself, a
-    # release image (release/forever95-setup.iso), and machines for a person to
-    # install it on: the FreeDOS machine (hand.f95setup.img), room enough for a
-    # Windows 95 CD's cabinets, and, locally, the Windows 95 machine with the CD
-    # copied into C:\F95SETUP (hand.f95win95.img, never shared). No test uses
-    # them: they are the pc-installer target's, not the default build's, and the
-    # two machines are hand images too.
-    forever95_build_setup_cd(NAME setup_published FIRST_START F95SETUP.EXE TREE
-                             RELEASE forever95-setup.iso OUT_VARIABLE setup_published_cd)
-    forever95_build_setup_machine(NAME setup_freedos_hand SIZE 256 PC_INSTALLER
-                                  IMAGE "${CMAKE_CURRENT_BINARY_DIR}/hand.f95setup.img"
-                                  OUT_VARIABLE setup_freedos_hand_disk)
-    forever95_build_win95_machine(NAME setup_win95_hand CD setup_published PC_INSTALLER
-                                  IMAGE "${CMAKE_CURRENT_BINARY_DIR}/hand.f95win95.img"
-                                  OUT_VARIABLE setup_win95_hand_disk)
-    # A blank disk, as a new PC's, for a person to prepare from a boot floppy
-    # (FDISK, FORMAT, SYS) and install Forever95 on from Setup's CD, as its
-    # INSTALL.TXT says (ADR-463): a sparse file with nothing written, made by
-    # pc-installer and by hand-images.
-    set(blank_disk "${CMAKE_CURRENT_BINARY_DIR}/hand.f95blank.img")
-    add_custom_command(
-        OUTPUT "${blank_disk}"
-        COMMAND ${Python3_EXECUTABLE} -I -c
-                "import sys; open(sys.argv[1], 'wb').truncate(256 << 20)" "${blank_disk}"
-        COMMENT "Making the blank disk hand.f95blank"
-        VERBATIM)
-    add_custom_target(hand.f95blank_disk DEPENDS "${blank_disk}")
-    add_dependencies(pc-installer hand.f95blank_disk)
-    add_dependencies(hand-images hand.f95blank_disk)
-    # The build's own graph holds that: nothing pc-installer makes is among
-    # what the default build reaches.
-    if(CMAKE_GENERATOR MATCHES "Ninja")
-        add_test(NAME tools.pc_installer
-            COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_pc_installer.py"
-                    "${CMAKE_MAKE_PROGRAM}" "${CMAKE_BINARY_DIR}")
-        set_tests_properties(tools.pc_installer PROPERTIES
-            LABELS "host"
-            PASS_REGULAR_EXPRESSION "pc_installer: PASS")
-    endif()
-    # release/ holds only what release makes, and release reaches nothing made
-    # from local/ (ADR-461).
+    # release-setup (ADR-418): the Setup CD as it is published, its first start
+    # F95SETUP itself (release/setup/forever95-setup.iso, the release), a FreeDOS
+    # machine to try it on with room for a Windows CD's cabinets
+    # (machine-freedos.img), and the scripts that start it in QEMU with the
+    # README. No test uses them, and only release-setup makes them, from
+    # master's tip.
+    forever95_add_release(setup)
+    forever95_build_setup_cd(NAME setup_published FIRST_START F95SETUP.EXE
+                             RELEASE setup/forever95-setup.iso OUT_VARIABLE setup_published_cd)
+    forever95_build_setup_machine(NAME setup_freedos_release SIZE 256
+                                  RELEASE setup/machine-freedos.img
+                                  OUT_VARIABLE setup_freedos_release_disk)
+    forever95_release_files(setup
+        PROGRAMS "run-qemu.sh=${CMAKE_SOURCE_DIR}/tools/release/setup/run-qemu.sh"
+                 "run-kvm.sh=${CMAKE_SOURCE_DIR}/tools/release/run-kvm.sh"
+        TEXTS "README.txt=${CMAKE_SOURCE_DIR}/tools/release/setup/README.txt")
+    # The build's own graph holds that release/ holds only what the release
+    # targets make, each after release_guard, and nothing made from local/
+    # outside a release's own local/ (ADR-418).
     if(CMAKE_GENERATOR MATCHES "Ninja")
         add_test(NAME tools.release
             COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_release.py"
@@ -9737,6 +9708,22 @@ if(FOREVER95_GUI)
             LABELS "host"
             PASS_REGULAR_EXPRESSION "release: PASS")
     endif()
+    # The scripts a release starts its machine with, by the QEMU command each
+    # prints: the release's disk never written, its CDs read only, the options.
+    add_test(NAME tools.release_scripts
+        COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_release_scripts.py"
+                "${CMAKE_SOURCE_DIR}/tools/release" "${CMAKE_CURRENT_BINARY_DIR}/release_scripts")
+    set_tests_properties(tools.release_scripts PROPERTIES
+        LABELS "host"
+        PASS_REGULAR_EXPRESSION "release_scripts: PASS")
+    # A release only from master's tip with nothing uncommitted, and its files
+    # put in place by a rename, only when their bytes change.
+    add_test(NAME tools.release_tools
+        COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_release_tools.py"
+                "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_CURRENT_BINARY_DIR}/release_tools")
+    set_tests_properties(tools.release_tools PROPERTIES
+        LABELS "host"
+        PASS_REGULAR_EXPRESSION "release_tools: PASS")
     # A medium is written only where its bytes change: a Setup CD made again
     # from the same files and its folder's files are left as they were, so
     # nothing made from them is made again. A test's own folders and files go

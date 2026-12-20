@@ -2,13 +2,79 @@
 #
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 #
-# The images meant for release, in <tree>/release/ and nothing else there
-# (ADR-461): Forever95's Setup CD today (forever95-setup.iso), and in time the
-# live CD, the boot floppy and the USB stick. Only what we may publish goes
-# in, so nothing made from local/. The default build leaves them out;
-# `cmake --build <tree> --target release` makes them, each written straight
-# into release/, and only when its bytes change. tools.release holds both
-# from the build's own graph.
+# The releases (ADR-418): each a folder of <tree>/release/, what a person runs
+# and uses from the commit the tree was built at: release/setup/ today, the
+# Setup CD and a machine to install it on. `cmake --build <tree> --target
+# releases` makes them all, release-<name> one; the root Makefile passes
+# `make releases` and `make release-<name>` on. The default build makes none
+# of them.
+#
+# Only the release targets write there, and only from master's tip with
+# nothing uncommitted (tools/release_guard.py), so a release stays as it was
+# while other work rebuilds the tree around it. A release's own files are
+# copies, each put in place by a rename and only when its bytes change
+# (tools/release_files.py, tools/media_files.py): a machine running from the
+# old file keeps it. Nothing a release holds outside its local/ comes from
+# local/; tools.release holds both from the build's own graph.
 
 set(FOREVER95_RELEASE_DIR "${CMAKE_BINARY_DIR}/release")
-add_custom_target(release)
+set(FOREVER95_RELEASE_COMMIT "${CMAKE_BINARY_DIR}/release_commit.txt")
+add_custom_target(releases)
+
+# forever95_add_release(<name>) makes release-<name>, part of releases. Each
+# target that writes into release/<name>/ is made after release_guard, which
+# refuses a tree that is not master's tip and writes the commit's words into
+# FOREVER95_RELEASE_COMMIT when they change.
+function(forever95_add_release name)
+    if(NOT TARGET release_guard)
+        add_custom_target(release_guard
+            COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/release_guard.py"
+                    "${CMAKE_SOURCE_DIR}" "${FOREVER95_RELEASE_COMMIT}"
+            BYPRODUCTS "${FOREVER95_RELEASE_COMMIT}"
+            COMMENT "Checking that the tree is master's tip"
+            VERBATIM)
+    endif()
+    add_custom_target(release-${name})
+    add_dependencies(release-${name} release_guard)
+    add_dependencies(releases release-${name})
+endfunction()
+
+# forever95_release_files(<name> [PROGRAMS NAME=PATH...] [FILES NAME=PATH...]
+#                         [TEXTS NAME=PATH...])
+# puts a release's own files in release/<name>/: PROGRAMS executable, FILES
+# as they are, TEXTS with @COMMIT@ replaced by the commit they were made at.
+# Each NAME may name a folder below release/<name>/ too.
+function(forever95_release_files name)
+    cmake_parse_arguments(RELEASE "" "" "PROGRAMS;FILES;TEXTS" ${ARGN})
+
+    set(directory "${FOREVER95_RELEASE_DIR}/${name}")
+    set(arguments "")
+    set(outputs "")
+    set(inputs "")
+    foreach(kind IN ITEMS PROGRAMS FILES TEXTS)
+        string(TOLOWER "${kind}" option)
+        string(REGEX REPLACE "s$" "" option "${option}")
+        foreach(entry IN LISTS RELEASE_${kind})
+            string(REGEX MATCH "^[^=]*" file "${entry}")
+            string(REGEX REPLACE "^[^=]*=" "" path "${entry}")
+            list(APPEND arguments --${option} "${entry}")
+            list(APPEND outputs "${directory}/${file}")
+            list(APPEND inputs "${path}")
+        endforeach()
+    endforeach()
+    set(commit "")
+    if(RELEASE_TEXTS)
+        set(commit "${FOREVER95_RELEASE_COMMIT}")
+    endif()
+    add_custom_command(
+        OUTPUT ${outputs}
+        COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/release_files.py"
+                --dir "${directory}" --commit-file "${FOREVER95_RELEASE_COMMIT}" ${arguments}
+        DEPENDS ${inputs} ${commit} "${CMAKE_SOURCE_DIR}/tools/release_files.py"
+                "${CMAKE_SOURCE_DIR}/tools/media_files.py"
+        COMMENT "Putting release/${name}'s own files in place"
+        VERBATIM)
+    add_custom_target(release_files_${name} DEPENDS ${outputs})
+    add_dependencies(release_files_${name} release_guard)
+    add_dependencies(release-${name} release_files_${name})
+endfunction()

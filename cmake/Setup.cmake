@@ -21,23 +21,16 @@ else()
                    "opt/freedos's CD driver")
 endif()
 
-# What a person installs Forever95 from, and the machines to try it on:
-# Setup's CD as it is published, which is a release image too
-# (cmake/Release.cmake), and the hand machines (README.md). No test needs
-# them, so the default build leaves them out; `cmake --build <tree> --target
-# pc-installer` makes them.
-add_custom_target(pc-installer)
-
 # forever95_setup_target(<target> <output> <kind>) makes <target> for
-# <output>: part of the default build when <kind> is empty, of pc-installer
-# alone for PC_INSTALLER, and of release and pc-installer for RELEASE.
+# <output>: part of the default build when <kind> is empty, and for RELEASE of
+# release-setup (cmake/Release.cmake), what a person installs Forever95 from
+# and a machine to try it on, which no test needs: made only from master's
+# tip, after release_guard.
 function(forever95_setup_target target output kind)
-    if(kind)
+    if(kind STREQUAL "RELEASE")
         add_custom_target(${target} DEPENDS "${output}")
-        add_dependencies(pc-installer ${target})
-        if(kind STREQUAL "RELEASE")
-            add_dependencies(release ${target})
-        endif()
+        add_dependencies(${target} release_guard)
+        add_dependencies(release-setup ${target})
     else()
         add_custom_target(${target} ALL DEPENDS "${output}")
     endif()
@@ -90,8 +83,8 @@ function(forever95_setup_files)
 endfunction()
 
 # forever95_build_setup_cd(NAME <name> FIRST_START <command> [WORDS <words>]
-#                          [EXTRA "ENTRY=PATH"...] [TREE]
-#                          [PC_INSTALLER | RELEASE <file>] OUT_VARIABLE <var>)
+#                          [EXTRA "ENTRY=PATH"...] [TREE] [RELEASE <file>]
+#                          OUT_VARIABLE <var>)
 # makes disks/setup/<name>/F95SETUP.ISO: SETUP.EXE, INSTALL.TXT (how a person
 # installs Forever95, on a PC with DOS or with none yet; ADR-463), Forever95's
 # own files, and SETUP.INI, whose FirstStart= is what INIT starts at Forever95's first
@@ -99,26 +92,22 @@ endfunction()
 # files, a watcher and what it checks. FOREVER95_SETUP_CD_<name> names it.
 # With TREE its files are in disks/setup/<name>/TREE too, which
 # FOREVER95_SETUP_TREE_<name> names: what a Windows 95 machine carries as a
-# person copies the CD onto C:. PC_INSTALLER makes the CD part of
-# pc-installer instead of the default build; RELEASE makes it a release
-# image, release/<file>, part of release and pc-installer. setup_cd.py
-# writes neither the CD nor the folder's files where they already hold the
-# same bytes.
+# person copies the CD onto C:. RELEASE makes it release/<file>, part of
+# release-setup instead of the default build. setup_cd.py writes neither the
+# CD nor the folder's files where they already hold the same bytes.
 function(forever95_build_setup_cd)
-    cmake_parse_arguments(CD "TREE;PC_INSTALLER" "NAME;FIRST_START;WORDS;RELEASE;OUT_VARIABLE"
-                          "EXTRA" ${ARGN})
+    cmake_parse_arguments(CD "TREE" "NAME;FIRST_START;WORDS;RELEASE;OUT_VARIABLE" "EXTRA"
+                          ${ARGN})
 
     get_property(setup_exe GLOBAL PROPERTY FOREVER95_SETUP_DOS_PROGRAM)
     set(directory "${CMAKE_BINARY_DIR}/disks/setup/${CD_NAME}")
     set(iso "${directory}/F95SETUP.ISO")
     set(kind "")
-    if(CD_PC_INSTALLER)
-        set(kind PC_INSTALLER)
-    endif()
     if(CD_RELEASE)
         set(iso "${FOREVER95_RELEASE_DIR}/${CD_RELEASE}")
         set(kind RELEASE)
     endif()
+    get_filename_component(iso_directory "${iso}" DIRECTORY)
     forever95_setup_files(DIRECTORY "${directory}" WORDS "${CD_WORDS}" OUT_VARIABLE entries)
     list(APPEND entries ${CD_EXTRA})
 
@@ -137,7 +126,7 @@ function(forever95_build_setup_cd)
     add_custom_command(
         OUTPUT "${iso}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${directory}"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${FOREVER95_RELEASE_DIR}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${iso_directory}"
         COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} ${Python3_EXECUTABLE} -I
                 "${CMAKE_SOURCE_DIR}/tools/setup_cd.py" --xorriso "${FOREVER95_XORRISO}"
                 --setup "${setup_exe}" --first-start "${CD_FIRST_START}" ${file_arguments}
@@ -154,17 +143,17 @@ function(forever95_build_setup_cd)
     set(${CD_OUT_VARIABLE} "${iso}" PARENT_SCOPE)
 endfunction()
 
-# forever95_build_setup_machine(NAME <name> [SIZE <MiB>] [BARE] [PC_INSTALLER]
-#                               [IMAGE <path>] OUT_VARIABLE <var>)
-# makes disks/setup/<name>/C.IMG, or IMAGE, the FreeDOS machine, on a fresh disk of
+# forever95_build_setup_machine(NAME <name> [SIZE <MiB>] [BARE] [RELEASE <file>]
+#                               OUT_VARIABLE <var>)
+# makes disks/setup/<name>/C.IMG, the FreeDOS machine, on a fresh disk of
 # SIZE MiB (64 when not given), which FOREVER95_IDE_DISK_<name> names for
 # forever95_add_f95_test. The variable is empty when FreeDOS's files are
 # missing. BARE makes it FreeDOS as FORMAT and SYS leave it, with no drivers
-# and no FDCONFIG.SYS (ADR-463). PC_INSTALLER makes the machine part of
-# pc-installer instead of the default build; hand-images makes a machine at
-# IMAGE too, as it makes the hand images.
+# and no FDCONFIG.SYS (ADR-463). RELEASE makes it release/<file> instead, a
+# machine to try the Setup CD on, part of release-setup and not of the
+# default build.
 function(forever95_build_setup_machine)
-    cmake_parse_arguments(MACHINE "BARE;PC_INSTALLER" "NAME;SIZE;IMAGE;OUT_VARIABLE" "" ${ARGN})
+    cmake_parse_arguments(MACHINE "BARE" "NAME;SIZE;RELEASE;OUT_VARIABLE" "" ${ARGN})
 
     set(${MACHINE_OUT_VARIABLE} "" PARENT_SCOPE)
     if(NOT FOREVER95_CAN_BUILD_SETUP_MACHINE)
@@ -181,8 +170,11 @@ function(forever95_build_setup_machine)
 
     set(directory "${CMAKE_BINARY_DIR}/disks/setup/${MACHINE_NAME}")
     set(disk "${directory}/C.IMG")
-    if(MACHINE_IMAGE)
-        set(disk "${MACHINE_IMAGE}")
+    set(kind "")
+    if(MACHINE_RELEASE)
+        set(disk "${FOREVER95_RELEASE_DIR}/${MACHINE_RELEASE}")
+        get_filename_component(directory "${disk}" DIRECTORY)
+        set(kind RELEASE)
     endif()
     add_custom_command(
         OUTPUT "${disk}"
@@ -199,14 +191,7 @@ function(forever95_build_setup_machine)
                 "${CMAKE_SOURCE_DIR}/tools/media_files.py"
         COMMENT "Making Setup's FreeDOS machine ${MACHINE_NAME}"
         VERBATIM)
-    set(kind "")
-    if(MACHINE_PC_INSTALLER)
-        set(kind PC_INSTALLER)
-    endif()
     forever95_setup_target(setup_machine_${MACHINE_NAME} "${disk}" "${kind}")
-    if(MACHINE_IMAGE)
-        add_dependencies(hand-images setup_machine_${MACHINE_NAME})
-    endif()
 
     set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_${MACHINE_NAME} "${disk}")
     set(${MACHINE_OUT_VARIABLE} "${disk}" PARENT_SCOPE)
@@ -268,23 +253,19 @@ function(forever95_build_cab)
     set(${CAB_OUT_VARIABLE} "${cabinet}" PARENT_SCOPE)
 endfunction()
 
-# forever95_build_win95_machine(NAME <name> [CD <Setup CD name>] [BARE] [PC_INSTALLER]
-#                               [IMAGE <path>] OUT_VARIABLE <var>)
-# makes disks/setup/<name>/C.IMG, or IMAGE, a Windows 95 machine at the prompt MS-DOS
+# forever95_build_win95_machine(NAME <name> [BARE] OUT_VARIABLE <var>)
+# makes disks/setup/<name>/C.IMG, a Windows 95 machine at the prompt MS-DOS
 # mode gives (ADR-459): MS-DOS 7.1 from local/msdos, the reference's
 # C:\WINDOWS and C:\Program Files from local/f95/win95machine
-# (tools/win95-machine.sh), and with CD that Setup CD's files in C:\F95SETUP,
-# where a person copies them from Windows, which MS-DOS mode reads no CD for.
-# A test's machine takes no CD: the test puts the files into its own copy of
-# the machine (forever95_add_f95_test's PUT), and the machine is made again
+# (tools/win95-machine.sh). A test puts the Setup CD's files into its own copy
+# of the machine (forever95_add_f95_test's PUT), as a person copies them from
+# Windows, which MS-DOS mode reads no CD for, and the machine is made again
 # only when Windows' files change. BARE makes it no Windows at all, MS-DOS 7.1
 # as Windows' own SYS leaves a disk a person prepared from a boot floppy
-# (ADR-463). Microsoft's, so local only, never shared.
-# The variable is empty when local/ does not have them. PC_INSTALLER makes
-# the machine part of pc-installer instead of the default build;
-# hand-images makes a machine at IMAGE too, as it makes the hand images.
+# (ADR-463). Microsoft's, so local only, never shared, and in no release
+# (ADR-418). The variable is empty when local/ does not have them.
 function(forever95_build_win95_machine)
-    cmake_parse_arguments(MACHINE "BARE;PC_INSTALLER" "NAME;CD;IMAGE;OUT_VARIABLE" "" ${ARGN})
+    cmake_parse_arguments(MACHINE "BARE" "NAME;OUT_VARIABLE" "" ${ARGN})
 
     set(${MACHINE_OUT_VARIABLE} "" PARENT_SCOPE)
     set(windows "${CMAKE_SOURCE_DIR}/local/f95/win95machine")
@@ -297,43 +278,20 @@ function(forever95_build_win95_machine)
         set(windows_arguments --bare --size 64)
         set(windows_inputs "")
     endif()
-    set(put_arguments "")
-    set(cd "")
-    if(MACHINE_CD)
-        get_property(cd GLOBAL PROPERTY FOREVER95_SETUP_CD_${MACHINE_CD})
-        get_property(tree GLOBAL PROPERTY FOREVER95_SETUP_TREE_${MACHINE_CD})
-        if(NOT tree)
-            message(FATAL_ERROR "${MACHINE_NAME}: the Setup CD ${MACHINE_CD} keeps no TREE")
-        endif()
-        set(put_arguments --put "${tree}=F95SETUP")
-    endif()
     set(directory "${CMAKE_BINARY_DIR}/disks/setup/${MACHINE_NAME}")
     set(disk "${directory}/C.IMG")
-    if(MACHINE_IMAGE)
-        set(disk "${MACHINE_IMAGE}")
-    endif()
     add_custom_command(
         OUTPUT "${disk}"
         COMMAND ${CMAKE_COMMAND} -E make_directory "${directory}"
         COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} ${Python3_EXECUTABLE} -I
                 "${CMAKE_SOURCE_DIR}/tools/dos_disk.py" --kind msdos --machine ${windows_arguments}
-                --msdos "${FOREVER95_MSDOS_DIR}" ${put_arguments} --out "${disk}"
-        DEPENDS ${windows_inputs} "${FOREVER95_MSDOS_DIR}/MANIFEST" ${cd}
+                --msdos "${FOREVER95_MSDOS_DIR}" --out "${disk}"
+        DEPENDS ${windows_inputs} "${FOREVER95_MSDOS_DIR}/MANIFEST"
                 "${CMAKE_SOURCE_DIR}/tools/dos_disk.py"
                 "${CMAKE_SOURCE_DIR}/tools/media_files.py"
         COMMENT "Making Setup's Windows 95 machine ${MACHINE_NAME}"
         VERBATIM)
-    set(kind "")
-    if(MACHINE_PC_INSTALLER)
-        set(kind PC_INSTALLER)
-    endif()
-    forever95_setup_target(setup_machine_${MACHINE_NAME} "${disk}" "${kind}")
-    if(MACHINE_IMAGE)
-        add_dependencies(hand-images setup_machine_${MACHINE_NAME})
-    endif()
-    if(MACHINE_CD)
-        add_dependencies(setup_machine_${MACHINE_NAME} setup_cd_${MACHINE_CD})
-    endif()
+    forever95_setup_target(setup_machine_${MACHINE_NAME} "${disk}" "")
 
     set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_${MACHINE_NAME} "${disk}")
     set(${MACHINE_OUT_VARIABLE} "${disk}" PARENT_SCOPE)

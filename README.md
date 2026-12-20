@@ -294,42 +294,41 @@ console's window until a line starts with Ctrl+Z, with `CONSOLE.EXE`,
 Forever95's own console window (`programs/`). Run `cmake --preset dev-gui` again after adding files to
 `local/`. A target that does not exist means its files were not found.
 
-`hand.f95.img` has no ISO beside it: it is a disk that starts DOS, as a PC's did, with
-`hand.shell`'s C: on it. FreeDOS starts from it, from bootstrap's `opt/freedos`, and its
-`AUTOEXEC.BAT` ends with `C:\WINDOWS\F95.COM`, Forever95's own DOS command, which starts
-Forever95 from DOS as `WIN.COM` started Windows 95. Shut Down's "Restart the computer in MS-DOS
-mode?" restarts the machine into DOS's prompt, and `exit` there starts Forever95 again.
-`hand.f95dos.img` is the same disk with Windows 95's own MS-DOS 7.1, which
-`tools/msdos-files.sh win95.img` takes into `local/msdos`: its `IO.SYS` starts
-`C:\WINDOWS\WIN.COM`, which is F95 too, as it started Windows 95. F8, pressed as it starts,
-gives its startup menu, whose "Command prompt only" stops at DOS's prompt, where `f95` starts
-Forever95. That disk holds Microsoft's files: keep it to yourself. The default build leaves
-them out; `cmake --build build-dev-gui --target pc-installer` makes them.
+`F95.COM`, Forever95's own DOS command, starts Forever95 from DOS as `WIN.COM` started Windows
+95: Setup (below) puts it at the end of a DOS machine's `AUTOEXEC.BAT`. Shut Down's "Restart the
+computer in MS-DOS mode?" restarts the machine into DOS's prompt, and `exit` there starts
+Forever95 again. With Windows 95's own MS-DOS 7.1, which `tools/msdos-files.sh win95.img` takes
+into `local/msdos`, its `IO.SYS` starts `C:\WINDOWS\WIN.COM`, which is F95 too, as it started
+Windows 95; F8, pressed as it starts, gives its startup menu, whose "Command prompt only" stops at
+DOS's prompt, where `f95` starts Forever95. The tests start Forever95 from both DOSes.
 
-`forever95-setup.iso` is Forever95's Setup CD, a data CD with nothing to boot, and
-`hand.f95setup.img` a FreeDOS machine with a CD driver and nothing of Forever95's, to install it on.
-At its prompt `d:\setup` runs Setup's DOS stage: it copies Forever95 to `C:\WINDOWS`, keeping in
-`C:\F95OLD` what it replaces, makes Forever95 the machine's start and starts it. Forever95's first
-start shows Setup's wizard, which takes Windows 95's programs that Forever95 runs from a Windows
-source, if there is one, makes their Start menu shortcuts, and restarts the machine into Forever95.
-A Windows 95 CD is one: put it in a CD-ROM drive before the wizard comes, and Forever95 reads its
-`WIN95` folder itself (a copy of that folder in `C:\WIN95` is taken first, as an OEM's machine
-has it). `tools/win95-cabinets.sh --cd win95.img` takes a Windows 95 disk image's CD
-cabinets into `local/f95/win95cd`, from which the build makes a Windows 95 CD for the local tests;
+The releases are folders of the tree's `release/`, each something to run and use: `make
+releases` at the repository's root makes them all, `make release-<name>` one (or `cmake --build
+<tree> --target release-<name>`). They are made only from `master`'s tip with nothing
+uncommitted, and the default build makes none of them. `make release-setup` makes
+`release/setup/`: `forever95-setup.iso`, Forever95's Setup CD, a data CD with nothing to boot;
+`machine-freedos.img`, a FreeDOS machine with a CD driver and nothing of Forever95's, to install
+it on; and `run-qemu.sh` and `run-kvm.sh`, which start that machine in QEMU with the CD in its
+drive, the machine's disk never written, so every start is a clean PC. Its `README.txt` says how.
+At the machine's prompt `d:\setup` runs Setup's DOS stage: it copies Forever95 to `C:\WINDOWS`,
+keeping in `C:\F95OLD` what it replaces, makes Forever95 the machine's start and starts it.
+Forever95's first start shows Setup's wizard, which takes Windows 95's programs that Forever95
+runs from a Windows source, if there is one, makes their Start menu shortcuts, and restarts the
+machine into Forever95. A Windows 95 CD is one: put it in a CD-ROM drive before the wizard comes
+(`run-qemu.sh --cd FILE` puts one in the second drive), and Forever95 reads its `WIN95` folder
+itself (a copy of that folder in `C:\WIN95` is taken first, as an OEM's machine has it).
+`tools/win95-cabinets.sh --cd win95.img` takes a Windows 95 disk image's CD cabinets into
+`local/f95/win95cd`, from which the build makes a Windows 95 CD for the local tests;
 `tools/win95-machine.sh win95.img` takes its `C:\WINDOWS` and `C:\Program Files` into
-`local/f95/win95machine`, from which `hand.f95win95.img` is a Windows 95 machine at MS-DOS mode's
-prompt with the Setup CD copied into `C:\F95SETUP`, where `c:\f95setup\setup` takes it over. Both
-folders, and the CD and the machine made from them, hold Microsoft's files: keep them to yourself.
-The default build leaves these out, since no test needs them;
-`cmake --build build-dev-gui --target pc-installer` makes the Setup CD and its machines. The Setup
-CD goes in `build-dev-gui/release/`, which holds only the images meant for release, none made from
-`local/`; `cmake --build build-dev-gui --target release` makes them alone.
+`local/f95/win95machine`, from which the local tests make a Windows 95 machine at MS-DOS mode's
+prompt for Setup to take over. Both folders, and what is made from them, hold Microsoft's files:
+keep them to yourself. Nothing in a release comes from `local/`.
 
 A PC with no DOS yet takes DOS from a boot floppy first, as the CD's `INSTALL.TXT` says: FDISK,
 FORMAT (and SYS, for FreeDOS), the CD copied into `C:\F95SETUP`, then `C:\F95SETUP\SETUP` from the
-hard disk. `hand.f95blank.img`, also pc-installer's, is a blank disk to try it on, with a boot
-floppy of your own: FreeDOS's (its 1.4 Floppy Edition, `FD14-FloppyEdition.zip`, starts its own
-installer; leave it for a prompt) or a Windows 95 or 98 startup disk.
+hard disk. To try it in QEMU, give it a blank disk of your own (`truncate -s 256M blank.img`) and
+a boot floppy of your own: FreeDOS's (its 1.4 Floppy Edition, `FD14-FloppyEdition.zip`, starts its
+own installer; leave it for a prompt) or a Windows 95 or 98 startup disk.
 
 ### 4. Run one
 
@@ -361,28 +360,20 @@ image's own ISO: My Computer shows D: by that disc's label and opens it as any d
 monitor, `change ide1-cd0 <another>.iso` puts another disc in and `eject ide1-cd0` takes it out;
 the next look at D: finds the change.
 
-A disk with no ISO, as `hand.f95.img`, boots by itself; without `-no-reboot`, a restart starts
-its DOS again:
+Setup's release starts its machine itself, with KVM or without:
 
 ```sh
-qemu-system-i386 -drive file=build-dev-gui/tests/hand.f95.img,format=raw,if=ide,index=0 \
-    -m 64 -vga std -serial stdio
+build-dev-gui/release/setup/run-kvm.sh
+build-dev-gui/release/setup/run-qemu.sh --cd win95.iso -display sdl
 ```
 
-Setup's CD goes in its CD drive; a Windows 95 CD, if you have one, can go in a second, with
-`-drive file=win95.iso,format=raw,if=ide,index=3,media=cdrom` added:
+A Windows 95 CD, if you have one, goes in the second CD-ROM drive with `--cd`, and any other
+option goes to QEMU. On a blank disk of your own, the boot floppy goes in the floppy drive, and
+the machine starts from it until the hard disk has DOS:
 
 ```sh
-qemu-system-i386 -drive file=build-dev-gui/tests/hand.f95setup.img,format=raw,if=ide,index=0 \
-    -cdrom build-dev-gui/release/forever95-setup.iso -m 64 -vga std -serial stdio
-```
-
-On the blank disk, the boot floppy goes in the floppy drive, and the machine starts from it until
-the hard disk has DOS:
-
-```sh
-qemu-system-i386 -drive file=build-dev-gui/tests/hand.f95blank.img,format=raw,if=ide,index=0 \
-    -drive file=boot.img,format=raw,if=floppy -cdrom build-dev-gui/release/forever95-setup.iso \
+qemu-system-i386 -drive file=blank.img,format=raw,if=ide,index=0 \
+    -drive file=boot.img,format=raw,if=floppy -cdrom build-dev-gui/release/setup/forever95-setup.iso \
     -boot order=ac -m 64 -vga std -serial stdio
 ```
 

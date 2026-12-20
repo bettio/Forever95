@@ -115,24 +115,19 @@ function(forever95_f95_boot_set)
 endfunction()
 
 # forever95_build_f95_disk(NAME <name> KIND msdos|freedos BASE <IDE disk>
-#                          [WORDS <the kernel's words>] [BASE_ONLY]
-#                          [IMAGE <path>] [PC_INSTALLER] OUT_VARIABLE <var>)
-# makes disks/f95/<name>/C.IMG, or IMAGE, from the IDE disk
+#                          [WORDS <the kernel's words>] [BASE_ONLY] OUT_VARIABLE <var>)
+# makes disks/f95/<name>/C.IMG from the IDE disk
 # forever95_build_disk named BASE: that DOS, F95 as C:\WINDOWS\F95.COM, and in
 # C:\WINDOWS\SYSTEM\F95 the kernel and the boot modules a hand image's GRUB
 # menu names, C: on the IDE disk and the CD-ROM drives (start list
 # c_ide_cd). WORDS go on the
 # kernel's command line. BASE_ONLY leaves F95's files out: a test puts them
 # on its own copy (forever95_f95_test_files), so the disk is not made again
-# with every kernel. PC_INSTALLER makes the disk part of pc-installer
-# (cmake/Setup.cmake) instead of the default build, as a hand image is,
-# written straight to IMAGE, and hand-images makes a disk at IMAGE too, as
-# it makes the hand images. FOREVER95_IDE_DISK_<name> names it, for
+# with every kernel. FOREVER95_IDE_DISK_<name> names it, for
 # forever95_add_f95_test. The variable is empty when the disk's DOS is
 # missing.
 function(forever95_build_f95_disk)
-    cmake_parse_arguments(F95 "BASE_ONLY;PC_INSTALLER" "NAME;KIND;BASE;WORDS;IMAGE;OUT_VARIABLE" ""
-                          ${ARGN})
+    cmake_parse_arguments(F95 "BASE_ONLY" "NAME;KIND;BASE;WORDS;OUT_VARIABLE" "" ${ARGN})
 
     set(${F95_OUT_VARIABLE} "" PARENT_SCOPE)
     if(F95_KIND STREQUAL "freedos" AND NOT FOREVER95_CAN_BUILD_FREEDOS_DISK)
@@ -149,9 +144,6 @@ function(forever95_build_f95_disk)
 
     set(directory "${CMAKE_BINARY_DIR}/disks/f95/${F95_NAME}")
     set(disk "${directory}/C.IMG")
-    if(F95_IMAGE)
-        set(disk "${F95_IMAGE}")
-    endif()
     set(file_arguments "")
     set(files "")
     if(NOT F95_BASE_ONLY)
@@ -187,15 +179,7 @@ function(forever95_build_f95_disk)
                 "${CMAKE_SOURCE_DIR}/tools/media_files.py"
         COMMENT "Making F95's ${F95_KIND} disk ${F95_NAME}"
         VERBATIM)
-    if(F95_PC_INSTALLER)
-        add_custom_target(f95_disk_${F95_NAME} DEPENDS "${disk}")
-        add_dependencies(pc-installer f95_disk_${F95_NAME})
-        if(F95_IMAGE)
-            add_dependencies(hand-images f95_disk_${F95_NAME})
-        endif()
-    else()
-        add_custom_target(f95_disk_${F95_NAME} ALL DEPENDS "${disk}")
-    endif()
+    add_custom_target(f95_disk_${F95_NAME} ALL DEPENDS "${disk}")
     add_dependencies(f95_disk_${F95_NAME} disk_${F95_BASE} f95_program)
 
     set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_${F95_NAME} "${disk}")

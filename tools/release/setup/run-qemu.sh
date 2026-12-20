@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Copyright 2026 Davide Bettio <davide@uninstall.it>
+#
+# SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+#
+# Starts a PC with FreeDOS and Forever95's Setup CD in its CD-ROM drive, in
+# QEMU, to try Setup: README.txt beside it says how. The PC's disk is never
+# written: QEMU keeps what the machine writes in a temporary file it deletes
+# when it quits, so every start is a clean PC.
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+qemu=${QEMU:-qemu-system-i386}
+run=${RUN_DIR:-$here}
+
+usage()
+{
+    cat <<'EOF'
+usage: run-qemu.sh [--cd FILE] [--print] [QEMU OPTION]...
+  --cd FILE   another CD in the second CD-ROM drive
+  --print     print the QEMU command instead of running it
+Any other option goes to QEMU as it is (-display sdl, for one).
+QEMU=PATH runs another qemu-system-i386; MEMORY=MB gives the PC more memory;
+RUN_DIR=PATH keeps serial.log and qmp.sock there instead of beside this script.
+EOF
+}
+
+accelerator=()
+second_cd=()
+extra=()
+print=no
+while [ $# -gt 0 ]; do
+    case $1 in
+        --kvm)
+            accelerator=(-accel kvm)
+            shift ;;
+        --cd)
+            if [ $# -lt 2 ] || [ ! -f "$2" ]; then
+                echo "run-qemu.sh: --cd needs a CD image that exists" >&2
+                exit 2
+            fi
+            second_cd=(-drive "file=$(realpath "$2"),format=raw,if=ide,index=3,media=cdrom,readonly=on")
+            shift 2 ;;
+        --print)
+            print=yes
+            shift ;;
+        -h|--help)
+            usage
+            exit 0 ;;
+        *)
+            extra+=("$1")
+            shift ;;
+    esac
+done
+
+command=("$qemu" ${accelerator[@]+"${accelerator[@]}"}
+    -m "${MEMORY:-64}" -vga std
+    -drive "file=$here/machine-freedos.img,format=raw,if=ide,index=0,snapshot=on"
+    -drive "file=$here/forever95-setup.iso,format=raw,if=ide,index=2,media=cdrom,readonly=on"
+    ${second_cd[@]+"${second_cd[@]}"}
+    -boot c
+    -chardev "stdio,id=serial0,logfile=$run/serial.log" -serial chardev:serial0
+    -qmp "unix:$run/qmp.sock,server=on,wait=off"
+    ${extra[@]+"${extra[@]}"})
+
+if [ "$print" = yes ]; then
+    printf '%q ' "${command[@]}"
+    printf '\n'
+    exit 0
+fi
+exec "${command[@]}"
