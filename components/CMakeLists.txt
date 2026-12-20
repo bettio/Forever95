@@ -504,6 +504,16 @@ if(FOREVER95_GUI)
                "${CMAKE_CURRENT_SOURCE_DIR}/system/cd.system"
         COMPONENTS "${ata}" "${ramdisk}" "${fat}" "${sb16}" "${audio}" "${display}" "${atapi}"
                    "${cdfs}")
+    # The live CD's (ADR-418): C: on the RAM disk alone, so that a PC's own
+    # disks are never touched, the wave device, the display driver, and the
+    # CD-ROM drive as D:, the live CD in it.
+    forever95_build_system(
+        NAME live
+        SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/sound.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/cd.system"
+        COMPONENTS "${ramdisk}" "${fat}" "${sb16}" "${audio}" "${display}" "${atapi}" "${cdfs}")
 endif()
 # Drives C: and D: (ADR-195): a second FAT server, the same image told the
 # letter D by its one-byte .fat_config section, serves the primary channel's

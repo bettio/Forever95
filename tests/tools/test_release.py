@@ -27,6 +27,7 @@ RELEASES = {
     "qemu": ("run-qemu.sh", "run-kvm.sh", "README.txt", "c.img", "boot/forever95.elf",
              "boot/MODULES.TXT", "boot/INIT.EXE", "boot/START.LST", "boot/C.DSK",
              "boot/CONSOLE.EXE", "boot/builtin.dll"),
+    "live": ("forever95-live.iso", "run-qemu.sh", "run-kvm.sh", "README.txt"),
 }
 GUARD = "release_guard"
 

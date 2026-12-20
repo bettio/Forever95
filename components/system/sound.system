@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ The wave device alone (ADR-386), as c_drive_ide_sound.system has it beside
+ drive C:: the Sound Blaster 16's driver and the audio server, which offers the
+ kernel its queues; for the releases' machines (ADR-418), merged with a drive's
+ description. A machine with no card at 220h boots as before, the driver saying
+ so, with no sound.
+-->
+<system>
+    <memory_region name="sound_state" size="0x1000" />
+    <memory_region name="sound_cmd_req" size="0x1000" />
+    <memory_region name="sound_cmd_res" size="0x1000" />
+    <memory_region name="sound_pcm_req" size="0x2000" />
+    <memory_region name="sound_pcm_res" size="0x2000" />
+    <memory_region name="sound_data" size="0x28000" />
+    <memory_region name="sound_ring" size="0x10000" />
+    <memory_region name="sound_kernel" size="0x7000" />
+    <protection_domain name="sb16" priority="200">
+        <program_image path="sb16.elf" />
+        <map mr="sound_state" vaddr="0x10000000" perms="rw" setvar_vaddr="state_at" />
+        <map mr="sound_cmd_req" vaddr="0x10010000" perms="rw" setvar_vaddr="cmd_req_at" />
+        <map mr="sound_cmd_res" vaddr="0x10020000" perms="rw" setvar_vaddr="cmd_res_at" />
+        <map mr="sound_pcm_req" vaddr="0x10030000" perms="rw" setvar_vaddr="pcm_req_at" />
+        <map mr="sound_pcm_res" vaddr="0x10040000" perms="rw" setvar_vaddr="pcm_res_at" />
+        <map mr="sound_data" vaddr="0x10100000" perms="r" setvar_vaddr="data_at"
+             setvar_size="data_size" />
+        <map mr="sound_ring" vaddr="0x10200000" perms="rw" setvar_vaddr="ring_at"
+             setvar_size="ring_size" />
+        <setvar symbol="data_paddr" region_paddr="sound_data" />
+        <setvar symbol="ring_paddr" region_paddr="sound_ring" />
+        <ioport id="0" addr="0x220" size="16" setvar_id="card_id" setvar_addr="card_base" />
+        <ioport id="1" addr="0xC4" size="3" setvar_id="dma_id" />
+        <ioport id="2" addr="0xD4" size="5" setvar_id="dma_control_id" />
+        <ioport id="3" addr="0x8B" size="1" setvar_id="dma_page_id" />
+        <irq id="10" pin="5" trigger="edge" setvar_id="irq" />
+    </protection_domain>
+    <protection_domain name="audio" priority="150">
+        <program_image path="audio.elf" />
+        <map mr="sound_state" vaddr="0x10000000" perms="r" setvar_vaddr="state_at" />
+        <map mr="sound_cmd_req" vaddr="0x10010000" perms="rw" setvar_vaddr="cmd_req_at" />
+        <map mr="sound_cmd_res" vaddr="0x10020000" perms="rw" setvar_vaddr="cmd_res_at" />
+        <map mr="sound_pcm_req" vaddr="0x10030000" perms="rw" setvar_vaddr="pcm_req_at" />
+        <map mr="sound_pcm_res" vaddr="0x10040000" perms="rw" setvar_vaddr="pcm_res_at" />
+        <map mr="sound_data" vaddr="0x10100000" perms="rw" setvar_vaddr="data_at"
+             setvar_size="data_size" />
+        <map mr="sound_kernel" vaddr="0x10300000" perms="rw" setvar_vaddr="kernel_at"
+             setvar_size="kernel_size" />
+        <setvar symbol="data_paddr" region_paddr="sound_data" />
+    </protection_domain>
+    <channel>
+        <end pd="audio" id="0" />
+        <end pd="sb16" id="0" />
+    </channel>
+</system>

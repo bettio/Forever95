@@ -8987,7 +8987,6 @@ if(FOREVER95_GUI)
     # FreeCell's CARDS.DLL in its SYSTEM, and GALLERY in C:\GALLERY. Its Start
     # menu shows those this tree has through
     # shortcuts in C:\WINDOWS\Start Menu, as Windows 95 keeps them (ADR-221).
-    # The other images keep their one program as a module, and no shell.
     # Our Glass sound scheme (ADR-393): the seven files tools/make_sounds.py makes,
     # for the disks whose C:\WINDOWS\MEDIA the registry's defaults name them in.
     set(glass_dir "${CMAKE_CURRENT_BINARY_DIR}/sounds/glass")
@@ -9351,6 +9350,94 @@ if(FOREVER95_GUI)
         DISK hand_shell
         SYSTEM hand_ide_sound
         INIT)
+
+    # release-live (ADR-418, ADR-461): Forever95's desktop from its own CD, C:
+    # in memory, with only Forever95's own programs, each where hand.shell keeps
+    # it and on the Start menu, and our ring-3 DLLs in C:\WINDOWS\SYSTEM for a
+    # program brought on another CD: hand.shell without local/'s programs, so
+    # that it may be published. Its start list touches no hard disk.
+    forever95_add_release(live)
+    set(live_dir "${CMAKE_CURRENT_BINARY_DIR}/release_live")
+    set(live_programs "WINDOWS\\Start Menu\\Programs")
+    set(live_entries "")
+    set(live_files "")
+    foreach(entry IN ITEMS
+            "WINDOWS\\SYSTEM\\COMDLG32.DLL=${FOREVER95_COMDLG32_LIBRARY}"
+            "WINDOWS\\SYSTEM\\OLE32.DLL=${FOREVER95_OLE32_LIBRARY}"
+            "WINDOWS\\SYSTEM\\OLEAUT32.DLL=${FOREVER95_OLEAUT32_LIBRARY}"
+            "WINDOWS\\SYSTEM\\OLEDLG.DLL=${FOREVER95_OLEDLG_LIBRARY}"
+            "WINDOWS\\SYSTEM\\WINSPOOL.DRV=${FOREVER95_WINSPOOL_LIBRARY}"
+            "WINDOWS\\SYSTEM\\VERSION.DLL=${FOREVER95_VERSION_LIBRARY}"
+            "WINDOWS\\SYSTEM\\COMCTL32.DLL=${FOREVER95_COMCTL32_LIBRARY}"
+            "WINDOWS\\SYSTEM\\DSOUND.DLL=${FOREVER95_DSOUND_LIBRARY}"
+            "WINDOWS\\SYSTEM\\WINMM.DLL=${FOREVER95_WINMM_LIBRARY}"
+            "WINDOWS\\SYSTEM\\MMTASK.EXE=${FOREVER95_MMTASK_PROGRAM}"
+            "WINDOWS\\SYSTEM\\DOSHOST.EXE=${FOREVER95_DOSHOST_PROGRAM}"
+            "DOS\\HELLO.COM=${FOREVER95_DOS_DIR}/HELLO.COM"
+            "DOS\\HELLO.EXE=${FOREVER95_DOS_DIR}/HELLO.EXE"
+            "WINDOWS\\INF\\APPS.INF=${CMAKE_SOURCE_DIR}/programs/vmhost/APPS.INF"
+            "WINDOWS\\CONTROL.EXE=${FOREVER95_CONTROL_PROGRAM}"
+            "WINDOWS\\SYSTEM\\DESK.CPL=${FOREVER95_DESK_APPLET}"
+            "WINDOWS\\CONTROL.INI=${CMAKE_SOURCE_DIR}/programs/desk/control.ini")
+        string(REGEX MATCH "^[^=]*" live_name "${entry}")
+        string(REGEX REPLACE "^[^=]*=" "" live_file "${entry}")
+        string(APPEND live_entries "file ${live_name} ${live_file}\n")
+        list(APPEND live_files "${live_file}")
+    endforeach()
+    string(APPEND live_entries "${glass_disk_entries}"
+        "link \"${live_programs}\\MS-DOS Hello.lnk\" DOS\\HELLO.COM\n")
+    list(APPEND live_files ${glass_sounds})
+    if(FOREVER95_CAN_BUILD_NE_FIXTURES)
+        string(APPEND live_entries
+            "file WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\n"
+            "dir WIN16\n"
+            "file WIN16\\HELLO.EXE ${w16_hello_program}\n"
+            "file WIN16\\DEMO.EXE ${w16_demo_program}\n"
+            "file WIN16\\FAULTS.EXE ${w16_faults_program}\n"
+            "link \"${live_programs}\\16-bit Demo.lnk\" WIN16\\DEMO.EXE\n"
+            "link \"${live_programs}\\16-bit Faults.lnk\" WIN16\\FAULTS.EXE\n")
+        list(APPEND live_files "${FOREVER95_W16HOST_PROGRAM}" "${w16_hello_program}"
+            "${w16_demo_program}" "${w16_faults_program}")
+    endif()
+    if(FOREVER95_CAN_BUILD_PE_FIXTURES)
+        string(APPEND live_entries
+            "file WINDOWS\\SYSTEM\\DDRAW.DLL ${FOREVER95_DDRAW_LIBRARY}\n"
+            "dir DX\n"
+            "file DX\\FLIPDEMO.EXE ${FOREVER95_FLIPDEMO_FIXTURE}\n"
+            "link \"${live_programs}\\DirectDraw Demo.lnk\" DX\\FLIPDEMO.EXE\n")
+        list(APPEND live_files "${FOREVER95_DDRAW_LIBRARY}" "${FOREVER95_FLIPDEMO_FIXTURE}")
+    endif()
+    forever95_write_if_changed("${live_dir}/disk.txt"
+        "# The live CD's C: (ADR-418): Forever95 alone, its programs in their\n"
+        "# folders and on the Start menu, its DLLs in C:\\WINDOWS\\SYSTEM.\n"
+        "dir WINDOWS\n"
+        "dir WINDOWS\\SYSTEM\n"
+        "dir WINDOWS\\TEMP\n"
+        "dir WINDOWS\\INF\n"
+        "dir DOS\n"
+        "dir \"WINDOWS\\Start Menu\"\n"
+        "dir \"${live_programs}\"\n"
+        "dir \"${live_programs}\\StartUp\"\n"
+        "dir \"WINDOWS\\Recent\"\n"
+        "dir \"WINDOWS\\Desktop\"\n"
+        "${live_entries}")
+    forever95_build_disk(
+        NAME live
+        MANIFEST "${live_dir}/disk.txt"
+        FILES ${live_files}
+        OUT_VARIABLE live_disk)
+    forever95_add_hand_image(
+        NAME live
+        APP "${FOREVER95_SHELL_PROGRAM}"
+        DISK live
+        SYSTEM live
+        INIT
+        ISO "${FOREVER95_RELEASE_DIR}/live/forever95-live.iso"
+        PART_OF release-live)
+    forever95_release_files(live
+        PROGRAMS "run-qemu.sh=${CMAKE_SOURCE_DIR}/tools/release/live/run-qemu.sh"
+                 "run-kvm.sh=${CMAKE_SOURCE_DIR}/tools/release/run-kvm.sh"
+        TEXTS "README.txt=${CMAKE_SOURCE_DIR}/tools/release/live/README.txt")
 
     # Forever95 started from DOS by F95 (ADR-450), on hand.shell's C: with a
     # DOS that boots: FreeDOS's for the committed test and image, Windows 95's

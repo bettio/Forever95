@@ -30,6 +30,8 @@ For release/qemu, a program's folder with a space and a comma in its path:
     to QEMU; sound by PulseAudio unless SOUND=none; --cd and KVM as setup's;
   - a folder with two programs, a missing file and no program are refused,
     and --list lists the folders under local/ that hold a program.
+For release/live: the CD alone, read only in the secondary master, booted
+(-boot d), no hard disk; sound, --cd, KVM and options as above.
 """
 import os
 import shlex
@@ -224,6 +226,44 @@ def check_qemu(templates, work, failures):
     expect(listing == ["local/nt4/winmine"], f"--list lists {listing}")
 
 
+def check_live(templates, work, failures):
+    folder = os.path.join(work, "live")
+    os.makedirs(folder)
+    for name, source in (("run-qemu.sh", "live/run-qemu.sh"), ("run-kvm.sh", "run-kvm.sh")):
+        shutil.copy(os.path.join(templates, source), os.path.join(folder, name))
+        os.chmod(os.path.join(folder, name), 0o755)
+    open(os.path.join(folder, "forever95-live.iso"), "wb").close()
+    second = os.path.join(work, "live-second.iso")
+    open(second, "wb").close()
+
+    def expect(condition, message):
+        if not condition:
+            failures.append(f"live: {message}")
+
+    words, status = run(folder, "run-qemu.sh", "-display", "sdl")
+    expect(status == 0, f"run-qemu.sh --print ended with {status}")
+    by_index = {drive.get("index"): drive for drive in drives(words)}
+    cd = by_index.get("2", {})
+    expect(cd.get("file") == os.path.join(folder, "forever95-live.iso")
+           and cd.get("media") == "cdrom" and cd.get("readonly") == "on",
+           "the live CD is not a read-only CD in the secondary master")
+    expect(set(by_index) == {"2"}, f"drives other than the CD: {sorted(by_index)}")
+    expect(words[words.index("-boot") + 1] == "d" if "-boot" in words else False,
+           "the PC does not boot its CD")
+    expect("-snapshot" not in words and "-kernel" not in words, "not a boot from the CD alone")
+    expect("-audiodev" in words and "pa,id=sound0" in words, "no PulseAudio sound by default")
+    expect(words[-2:] == ["-display", "sdl"], f"the options passed on end in {words[-2:]}")
+
+    words, status = run(folder, "run-kvm.sh", "--cd", second, environment={"SOUND": "none"})
+    expect(status == 0 and words[1:3] == ["-accel", "kvm"], "run-kvm.sh asks for no KVM")
+    expect("-audiodev" not in words, "SOUND=none still adds a sound card")
+    slave = {drive.get("index"): drive for drive in drives(words)}.get("3", {})
+    expect(slave.get("file") == os.path.realpath(second) and slave.get("readonly") == "on",
+           "--cd puts no read-only CD in the secondary slave")
+    _, status = run(folder, "run-qemu.sh", "--cd", os.path.join(work, "missing.iso"))
+    expect(status != 0, "a --cd without a file is taken")
+
+
 def main():
     templates, work = sys.argv[1], sys.argv[2]
     shutil.rmtree(work, ignore_errors=True)
@@ -231,6 +271,7 @@ def main():
     failures = []
     check_setup(templates, work, failures)
     check_qemu(templates, work, failures)
+    check_live(templates, work, failures)
     shutil.rmtree(work, ignore_errors=True)
     for failure in failures:
         print(f"FAIL {failure}")

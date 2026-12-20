@@ -294,6 +294,13 @@ build-dev-gui/release/qemu/run-kvm.sh local/apps/nt4/WINMINE.EXE
 build-dev-gui/release/qemu/run-qemu.sh -display sdl my-program/ -- /argument
 ```
 
+`make release-live` makes `release/live/`: `forever95-live.iso`, Forever95 started from its own
+CD with only Forever95's own programs, its C: in memory, which touches no hard disk; nothing on it
+comes from `local/`, so it may be published. `run-qemu.sh` and `run-kvm.sh` beside it start a PC
+with no hard disk that boots it, and Start, Programs holds its demos: a DirectDraw one, two 16-bit
+Windows ones and a DOS one. A program brought on another CD (`--cd FILE`) finds Forever95's DLLs
+in `C:\WINDOWS\SYSTEM`.
+
 `F95.COM`, Forever95's own DOS command, starts Forever95 from DOS as `WIN.COM` started Windows
 95: Setup (below) puts it at the end of a DOS machine's `AUTOEXEC.BAT`. Shut Down's "Restart the
 computer in MS-DOS mode?" restarts the machine into DOS's prompt, and `exit` there starts

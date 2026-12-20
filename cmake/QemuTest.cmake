@@ -101,10 +101,14 @@ endfunction()
 # named as the kernel finds it. APP_ARGUMENTS and NEXT_ARGUMENTS are the
 # module line's tail, " -- ..." or nothing; APP_NAME is the name the program
 # goes by, APP.EXE unless it is INIT.EXE. PART_OF names the target that makes
-# the image, images (the default build) unless another is named.
+# the image, images (the default build) unless another is named; a release's
+# (release-<name>) waits for release_guard. OUTPUT puts the image there, in
+# tests/<NAME>.iso's place. The files are staged only where their bytes
+# change, and the image is made beside the old one and renamed over it, so a
+# machine booted from the old image keeps it.
 function(forever95_build_boot_image)
     cmake_parse_arguments(IMAGE ""
-        "NAME;KERNEL;COMMAND_LINE;APP;APP_NAME;APP_ARGUMENTS;NEXT_APP;NEXT_ARGUMENTS;INPUT;OUT_VARIABLE;PART_OF"
+        "NAME;KERNEL;COMMAND_LINE;APP;APP_NAME;APP_ARGUMENTS;NEXT_APP;NEXT_ARGUMENTS;INPUT;OUT_VARIABLE;PART_OF;OUTPUT"
         "LIBRARIES" ${ARGN})
 
     if(NOT IMAGE_APP_NAME)
@@ -122,6 +126,10 @@ function(forever95_build_boot_image)
 
     set(iso_root "${CMAKE_BINARY_DIR}/tests/iso/${IMAGE_NAME}")
     set(iso_file "${CMAKE_BINARY_DIR}/tests/${IMAGE_NAME}.iso")
+    if(IMAGE_OUTPUT)
+        set(iso_file "${IMAGE_OUTPUT}")
+    endif()
+    get_filename_component(iso_directory "${iso_file}" DIRECTORY)
 
     set(FOREVER95_KERNEL_FILE "${IMAGE_KERNEL}")
     set(FOREVER95_COMMAND_LINE "${IMAGE_COMMAND_LINE}")
@@ -154,51 +162,60 @@ function(forever95_build_boot_image)
     set(copy_app_command ${CMAKE_COMMAND} -E true)
     if(IMAGE_APP)
         set(copy_app_command
-            ${CMAKE_COMMAND} -E copy "${IMAGE_APP}" "${iso_root}/boot/${IMAGE_APP_NAME}")
+            ${CMAKE_COMMAND} -E copy_if_different "${IMAGE_APP}"
+            "${iso_root}/boot/${IMAGE_APP_NAME}")
         list(APPEND iso_inputs "${IMAGE_APP}")
     endif()
     set(copy_next_command ${CMAKE_COMMAND} -E true)
     if(IMAGE_NEXT_APP)
         set(copy_next_command
-            ${CMAKE_COMMAND} -E copy "${IMAGE_NEXT_APP}" "${iso_root}/boot/NEXT.EXE")
+            ${CMAKE_COMMAND} -E copy_if_different "${IMAGE_NEXT_APP}"
+            "${iso_root}/boot/NEXT.EXE")
         list(APPEND iso_inputs "${IMAGE_NEXT_APP}")
     endif()
     set(copy_input_command ${CMAKE_COMMAND} -E true)
     if(IMAGE_INPUT)
         set(copy_input_command
-            ${CMAKE_COMMAND} -E copy "${IMAGE_INPUT}" "${iso_root}/boot/STDIN.TXT")
+            ${CMAKE_COMMAND} -E copy_if_different "${IMAGE_INPUT}"
+            "${iso_root}/boot/STDIN.TXT")
         list(APPEND iso_inputs "${IMAGE_INPUT}")
     endif()
     set(copy_library_commands "")
     foreach(library library_name IN ZIP_LISTS IMAGE_LIBRARIES library_names)
         list(APPEND copy_library_commands
-            COMMAND ${CMAKE_COMMAND} -E copy "${library}" "${iso_root}/boot/${library_name}")
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${library}"
+                    "${iso_root}/boot/${library_name}")
         list(APPEND iso_inputs "${library}")
     endforeach()
     if(FOREVER95_COMDLG32_LIBRARY)
         list(APPEND copy_library_commands
-            COMMAND ${CMAKE_COMMAND} -E copy "${FOREVER95_COMDLG32_LIBRARY}"
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${FOREVER95_COMDLG32_LIBRARY}"
                     "${iso_root}/boot/builtin.dll")
         list(APPEND iso_inputs "${FOREVER95_COMDLG32_LIBRARY}")
     endif()
 
     add_custom_command(
         OUTPUT "${iso_file}"
-        COMMAND ${CMAKE_COMMAND} -E copy
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
                 $<TARGET_FILE:${IMAGE_KERNEL}> "${iso_root}/boot/${IMAGE_KERNEL}"
         COMMAND ${copy_app_command}
         COMMAND ${copy_next_command}
         COMMAND ${copy_input_command}
         ${copy_library_commands}
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${iso_directory}"
         COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV}
                 "${FOREVER95_GRUB_MKRESCUE}" -d "${FOREVER95_GRUB_MODULE_DIR}"
-                -o "${iso_file}" "${iso_root}"
+                -o "${iso_file}.new" "${iso_root}"
+        COMMAND ${CMAKE_COMMAND} -E rename "${iso_file}.new" "${iso_file}"
         DEPENDS ${iso_inputs}
         COMMENT "Building boot image for ${IMAGE_NAME}"
         VERBATIM)
 
     add_custom_target(${IMAGE_NAME}_image DEPENDS "${iso_file}")
     add_dependencies(${IMAGE_PART_OF} ${IMAGE_NAME}_image)
+    if(IMAGE_PART_OF MATCHES "^release-")
+        add_dependencies(${IMAGE_NAME}_image release_guard)
+    endif()
 
     set(${IMAGE_OUT_VARIABLE} "${iso_file}" PARENT_SCOPE)
 endfunction()
@@ -538,9 +555,11 @@ endfunction()
 # is written to it is kept; without it, C: is the RAM disk's (ADR-194). The
 # screenshot twins name c_drive, whose C: is always the RAM disk's. The image
 # and its disk belong to hand-images, outside the default build; a test that
-# boots one (forever95_add_shots_test) puts it into images.
+# boots one (forever95_add_shots_test) puts it into images. A release's image
+# names its target in PART_OF and its file in ISO (ADR-418).
 function(forever95_add_hand_image)
-    cmake_parse_arguments(HAND "CONSOLE_VIEW;INIT" "NAME;APP;ARGS;SYSTEM;DISK" "LIBRARIES" ${ARGN})
+    cmake_parse_arguments(HAND "CONSOLE_VIEW;INIT" "NAME;APP;ARGS;SYSTEM;DISK;ISO;PART_OF"
+                          "LIBRARIES" ${ARGN})
 
     if(NOT HAND_SYSTEM)
         set(HAND_SYSTEM hand_ide)
@@ -586,6 +605,9 @@ function(forever95_add_hand_image)
         set(app_arguments " -- ${HAND_ARGS}")
     endif()
 
+    if(NOT HAND_PART_OF)
+        set(HAND_PART_OF hand-images)
+    endif()
     forever95_build_boot_image(
         NAME "${HAND_NAME}"
         KERNEL forever95.elf
@@ -594,8 +616,9 @@ function(forever95_add_hand_image)
         APP_NAME "${app_name}"
         APP_ARGUMENTS "${app_arguments}"
         LIBRARIES ${HAND_LIBRARIES}
+        OUTPUT "${HAND_ISO}"
         OUT_VARIABLE iso_file
-        PART_OF hand-images)
+        PART_OF ${HAND_PART_OF})
 
     if(HAND_SYSTEM MATCHES "^(c_drive|hand)_ide(_sound)?$")
         get_property(ide_disk GLOBAL PROPERTY FOREVER95_IDE_DISK_${HAND_DISK})

@@ -1,0 +1,41 @@
+Forever95's live CD, from master @COMMIT@
+
+forever95-live.iso is the release: Forever95 started from its own CD, with
+only Forever95's own programs, its C: in memory. Everything else in this
+folder is for trying it in QEMU.
+
+  run-qemu.sh   a PC with no hard disk that boots the CD, in QEMU
+                (qemu-system-i386)
+  run-kvm.sh    the same PC with KVM, many times faster where the host has it
+
+What is on it
+  The desktop, its folder windows, the Start menu and the taskbar; Display
+  Properties (Start > Settings > Control Panel); the system sounds; and, from
+  Start > Run: c:\dx\flipdemo.exe (a DirectDraw demo: Esc ends it),
+  c:\win16\demo.exe and c:\win16\hello.exe (16-bit Windows programs),
+  c:\win16\faults.exe (16-bit faults and their boxes), c:\dos\hello.com (a
+  DOS program in its window). C:\WINDOWS\SYSTEM holds Forever95's own DLLs,
+  for a program brought on another CD (--cd).
+
+C: is in memory: everything written goes when the machine stops. Shut Down
+ends the session.
+
+Options, for both scripts
+  --cd FILE   another CD in the second CD-ROM drive
+  --print     print the QEMU command instead of running it
+  Any other option goes to QEMU as it is: -display sdl, for one, which the
+  DirectDraw demo, taking the whole screen, wants.
+  QEMU=PATH runs another qemu-system-i386; MEMORY=MB gives the PC other than
+  256 MB; SOUND=pipewire, alsa or none for a host without PulseAudio (the PC
+  has a Sound Blaster 16); RUN_DIR=PATH keeps serial.log and qmp.sock in that
+  folder, for two machines at once.
+
+Going back
+  Within a run, QEMU's monitor (Ctrl+Alt+2 in its window, Ctrl+Alt+1 to come
+  back) saves and restores the whole machine: savevm NAME, then loadvm NAME as
+  often as you like. The saved points go when QEMU quits.
+
+When something hangs
+  Leave QEMU running. serial.log holds what the machine wrote to its serial
+  line, and qmp.sock, QEMU's control socket, lets a debugger look inside the
+  running machine.
