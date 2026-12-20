@@ -312,8 +312,21 @@ static packet_result_t packet(uint32_t drive, const uint8_t command[PACKET_BYTES
 
         uint32_t bytes = read_register(REGISTER_BYTES_LOW) |
                          ((uint32_t) read_register(REGISTER_BYTES_HIGH) << 8);
+        /*
+         * As much as the buffer takes in whole words, in one string transfer:
+         * a word at a time, each of a disc's blocks is 1024 exits to the
+         * emulator of a virtualised machine. What goes past the buffer is read
+         * and dropped a word at a time.
+         */
+        uint32_t whole = 0;
 
-        for (uint32_t i = 0; i < bytes; i += 2U) {
+        if (at < length) {
+            whole = (length - at < bytes ? length - at : bytes) & ~1U;
+            microkit_x86_ioport_read_16_rep((microkit_ioport) ata_command_id,
+                                            ata_command + REGISTER_DATA, buffer + at, whole / 2U);
+            at += whole;
+        }
+        for (uint32_t i = whole; i < bytes; i += 2U) {
             uint16_t word = read_data();
 
             if (at < length) {
