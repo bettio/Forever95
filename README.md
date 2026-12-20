@@ -196,33 +196,25 @@ leaves them out.
 ```sh
 . ./tools/env.sh
 cmake --preset dev-gui
-for name in calc notepad winmine freecell solitaire gallery mspaint wordpad console shell; do
-    cmake --build build-dev-gui --target tests/hand.$name.iso tests/hand.$name.img
-done
+cmake --build build-dev-gui --target tests/hand.shell.iso tests/hand.shell.img
 ```
 
 The default build leaves the bootable images out; `cmake --build build-dev-gui --target
-hand-images` makes every one the tree knows at once.
+hand-images` makes every one the tree knows at once: `hand.shell`, and those the screenshot tests
+boot.
 
-Each ISO holds GRUB, the Forever95 kernel, `INIT.EXE`, and one program
-together with the DLLs it needs. Init is the first program to run: it shows
-the kernel's log in a console window titled Forever95, and starts the program
-that `SYSTEM.INI`'s `[boot] shell=` names. Every image carries a C: drive, a FAT32 disk, which
-init mounts before it starts the program and unmounts when you shut down; if it cannot mount it,
-it asks in a dialog box whether to try again, to go on without it, or to shut down. Beside each
-ISO the build writes the same disk as a file of its own, `hand.<name>.img`, of 64 MiB: attached as
+`hand.shell.iso` holds GRUB, the Forever95 kernel, `INIT.EXE` and `SHELL.EXE`. Init is the first
+program to run: it shows the kernel's log in a console window titled Forever95, and starts the
+program that `SYSTEM.INI`'s `[boot] shell=` names. The image carries a C: drive, a FAT32 disk,
+which init mounts before it starts the program and unmounts when you shut down; if it cannot mount
+it, it asks in a dialog box whether to try again, to go on without it, or to shut down. Beside the
+ISO the build writes the same disk as a file of its own, `hand.shell.img`, of 64 MiB: attached as
 the machine's first IDE disk, it is C:, and what the programs write to it is there at the next
 boot: their files, their INI files, and the registry, which init keeps in `C:\WINDOWS` as
 `SYSTEM.REG` and `USER.REG`. Without it, C: is the image's own copy of the disk, served from
 memory, and every boot starts from that copy again. The build writes the `.img` again whenever its
-disk changes: keep the copy you use elsewhere, as you would the ISO. `hand.notepad` opens
-`C:\README.TXT` on it: change it and save it with File, Save. `hand.gallery` is a gallery of the
-common controls, one of this project's own test programs, run with Windows 95's `COMCTL32.DLL`.
-`hand.mspaint` is Windows 95's Paint over MFC 3.0's DLLs and Forever95's OLE: draw, copy and
-paste, and save and open pictures as `.BMP` files on C: through Forever95's own Open and Save As
-boxes. `hand.wordpad` is Windows 95's WordPad over its own rich edit control and the same DLLs:
-type and format text, and save and open it as RTF or text on C:.
-`hand.shell` carries all of those programs that were found at once, with `SHELL.EXE`, Forever95's
+disk changes: keep the copy you use elsewhere, as you would the ISO.
+`hand.shell` carries every program of `local/` that was found, with `SHELL.EXE`, Forever95's
 own shell (`programs/`), in place of a program: a taskbar that stays above every window, with a
 Start menu that starts them, each shown with its own icon, a button for each window, which brings
 it to the front, minimizes it when it is in front and restores it when it is minimized, and a
@@ -288,11 +280,19 @@ shell is up: it plays the sounds the registry's sound scheme names, at the start
 and when a program beeps or shows a message box. The scheme is Forever95's own, Glass, whose
 seven sounds `tools/make_sounds.py` makes at every build, in `C:\WINDOWS\MEDIA`. With no card
 in the machine the image is silent.
-`hand.console` needs nothing from `local/` and has no init: it runs one of
-the project's console test programs, which echoes what is typed into its
-console's window until a line starts with Ctrl+Z, with `CONSOLE.EXE`,
-Forever95's own console window (`programs/`). Run `cmake --preset dev-gui` again after adding files to
-`local/`. A target that does not exist means its files were not found.
+Run `cmake --preset dev-gui` again after adding files to `local/`. A target that does not exist
+means its files were not found.
+
+`make release-qemu` makes `release/qemu/`: Forever95 booted straight into one program, with no
+desktop, the program given to its `run-qemu.sh` or `run-kvm.sh` as its `.EXE` or `.COM` file, or
+as a folder that holds it and the DLLs it loads. `boot/` holds the kernel and everything such a
+boot needs, Forever95's own DLLs and the hosts of DOS and 16-bit programs among them, and `c.img`
+a blank C:, which no run writes. Its `README.txt` says how:
+
+```sh
+build-dev-gui/release/qemu/run-kvm.sh local/apps/nt4/WINMINE.EXE
+build-dev-gui/release/qemu/run-qemu.sh -display sdl my-program/ -- /argument
+```
 
 `F95.COM`, Forever95's own DOS command, starts Forever95 from DOS as `WIN.COM` started Windows
 95: Setup (below) puts it at the end of a DOS machine's `AUTOEXEC.BAT`. Shut Down's "Restart the
@@ -333,8 +333,8 @@ own installer; leave it for a prompt) or a Windows 95 or 98 startup disk.
 ### 4. Run one
 
 ```sh
-qemu-system-i386 -cdrom build-dev-gui/tests/hand.winmine.iso \
-    -drive file=build-dev-gui/tests/hand.winmine.img,format=raw,if=ide,index=0 -boot d \
+qemu-system-i386 -cdrom build-dev-gui/tests/hand.shell.iso \
+    -drive file=build-dev-gui/tests/hand.shell.img,format=raw,if=ide,index=0 -boot d \
     -m 64 -vga std -serial stdio -no-reboot
 ```
 
@@ -400,7 +400,7 @@ taken from a Windows 95 disk image into `local/win95`:
 ```sh
 tools/win95-assets.sh win95.img
 cmake --preset dev-gui-win95
-cmake --build build-dev-gui-win95 --target tests/hand.notepad.iso
+cmake --build build-dev-gui-win95 --target tests/hand.shell.iso
 ```
 
 Images built this way contain Microsoft's files. Keep them to yourself.

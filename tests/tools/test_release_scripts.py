@@ -19,6 +19,17 @@ folder of WORK_DIR beside stand-ins for the release's files, and run with
     used; any other option goes to QEMU after the script's own;
   - the serial line is logged and QEMU's control socket made in the
     release's folder, or in RUN_DIR when it is given.
+For release/qemu, a program's folder with a space and a comma in its path:
+  - the program, its folder's DLLs and MODULES.TXT's modules are the
+    kernel's modules, each line short enough and with no space or comma in
+    its path, the kernel's command line within 127 bytes; a DLL of the
+    program's own takes the place of the boot's of that name; a file that is
+    not a DLL stays out;
+  - SYSTEM.INI starts the program with the arguments after --; C: is the
+    release's blank disk, snapshot=on; QEMU options before the program go
+    to QEMU; sound by PulseAudio unless SOUND=none; --cd and KVM as setup's;
+  - a folder with two programs, a missing file and no program are refused,
+    and --list lists the folders under local/ that hold a program.
 """
 import os
 import shlex
@@ -116,12 +127,110 @@ def check_setup(templates, work, failures):
     expect(status != 0, "a --cd with nothing after it is taken")
 
 
+def check_qemu(templates, work, failures):
+    folder = os.path.join(work, "qemu")
+    boot = os.path.join(folder, "boot")
+    os.makedirs(boot)
+    for name, source in (("run-qemu.sh", "qemu/run-qemu.sh"), ("run-kvm.sh", "run-kvm.sh")):
+        shutil.copy(os.path.join(templates, source), os.path.join(folder, name))
+        os.chmod(os.path.join(folder, name), 0o755)
+    modules = ("INIT.EXE INIT.EXE\nSTART.LST START.LST\nbuiltin.dll BUILTIN COMDLG32.DLL\n"
+               "COMCTL32.DLL COMCTL32.DLL\nW16HOST.EXE W16HOST.EXE\n")
+    with open(os.path.join(boot, "MODULES.TXT"), "w") as listing:
+        listing.write(modules)
+    for name in ("forever95.elf", "INIT.EXE", "START.LST", "builtin.dll", "COMCTL32.DLL",
+                 "W16HOST.EXE"):
+        open(os.path.join(boot, name), "wb").close()
+    open(os.path.join(folder, "c.img"), "wb").close()
+    program = os.path.join(work, "Program Files", "a,b", "game")
+    os.makedirs(program)
+    for name in ("GAME.EXE", "COMCTL32.DLL", "extra.dll", "README.TXT"):
+        open(os.path.join(program, name), "wb").close()
+    two = os.path.join(work, "two")
+    os.makedirs(two)
+    for name in ("ONE.EXE", "TWO.EXE"):
+        open(os.path.join(two, name), "wb").close()
+    local = os.path.join(folder, "local", "nt4", "winmine")
+    os.makedirs(local)
+    open(os.path.join(local, "WINMINE.EXE"), "wb").close()
+    cd = os.path.join(work, "disc.iso")
+    open(cd, "wb").close()
+
+    def expect(condition, message):
+        if not condition:
+            failures.append(f"qemu: {message}")
+
+    def initrd(words):
+        return words[words.index("-initrd") + 1].split(",") if "-initrd" in words else []
+
+    scratch = os.path.join(work, "scratch")
+    os.makedirs(scratch)
+    result = subprocess.run([os.path.join(folder, "run-qemu.sh"), "--print", "-display", "sdl",
+                             program, "--", "/auto", "fast"], capture_output=True, text=True,
+                            env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                                 "TMPDIR": scratch}, cwd="/")
+    expect(result.returncode == 0, f"run-qemu.sh --print ended with {result.returncode}: "
+                                   f"{result.stderr.strip()}")
+    lines = result.stdout.splitlines()
+    words = shlex.split(lines[0]) if lines else []
+    loaded = initrd(words)
+    names = [module.split(" ", 1)[1] for module in loaded if " " in module]
+    expect("GAME.EXE" in names, f"the program is not a module: {names}")
+    expect("extra.dll" in names, "the folder's DLL is not a module")
+    expect("README.TXT" not in names, "a file that is not a DLL is a module")
+    expect(names.count("COMCTL32.DLL") == 1, "both COMCTL32.DLLs are modules")
+    expect("BUILTIN COMDLG32.DLL" in names and "INIT.EXE" in names and "START.LST" in names,
+           f"MODULES.TXT's modules are missing: {names}")
+    expect("SYSTEM.INI" in names, "no SYSTEM.INI")
+    expect(len(loaded) == 8, f"{len(loaded)} modules where the program, its two DLLs, four of "
+                             f"MODULES.TXT's and SYSTEM.INI make 8: {loaded}")
+    for module in loaded:
+        path = module.split(" ", 1)[0]
+        expect(len(module) <= 255 and path.startswith(os.path.join(scratch, "forever95.")),
+               f"a module not linked into the script's scratch folder: {module!r}")
+    kernel = words[words.index("-kernel") + 1] if "-kernel" in words else ""
+    expect(len(kernel) + len(" exit=qemu") <= 127, f"the kernel's command line passes 127: {kernel}")
+    expect(words[words.index("-append") + 1] == "exit=qemu" if "-append" in words else False,
+           "no exit=qemu")
+    disk = {drive.get("index"): drive for drive in drives(words)}.get("0", {})
+    expect(disk.get("file") == os.path.join(folder, "c.img") and disk.get("snapshot") == "on",
+           "C: is not the release's blank disk, never written")
+    expect("-snapshot" not in words, "-snapshot covers every drive")
+    expect(words[-2:] == ["-display", "sdl"], f"the QEMU options end in {words[-2:]}")
+    expect(any(line.strip() == "# SYSTEM.INI: [boot] shell=GAME.EXE /auto fast" for line in lines),
+           f"SYSTEM.INI does not start the program with its arguments: {lines[1:]}")
+    expect("-audiodev" in words and "pa,id=sound0" in words, "no PulseAudio sound by default")
+
+    words, status = run(folder, "run-qemu.sh", os.path.join(local, "WINMINE.EXE"),
+                        environment={"SOUND": "none"})
+    expect(status == 0 and "-audiodev" not in words, "SOUND=none still adds a sound card")
+    expect([module.split(" ", 1)[1] for module in initrd(words)].count("WINMINE.EXE") == 1,
+           "a program file is not its own module")
+
+    words, status = run(folder, "run-kvm.sh", "--cd", cd, local)
+    expect(status == 0 and words[1:3] == ["-accel", "kvm"], "run-kvm.sh asks for no KVM")
+    drive = {drive.get("index"): drive for drive in drives(words)}.get("2", {})
+    expect(drive.get("file") == os.path.realpath(cd) and drive.get("media") == "cdrom"
+           and drive.get("readonly") == "on", "--cd puts no read-only CD in the drive")
+
+    _, status = run(folder, "run-qemu.sh", two)
+    expect(status != 0, "a folder with two programs is taken")
+    _, status = run(folder, "run-qemu.sh", program, os.path.join(work, "missing.dll"))
+    expect(status != 0, "a missing file is taken")
+    _, status = run(folder, "run-qemu.sh")
+    expect(status != 0, "no program is taken")
+    listing = subprocess.run([os.path.join(folder, "run-qemu.sh"), "--list"],
+                             capture_output=True, text=True).stdout.split()
+    expect(listing == ["local/nt4/winmine"], f"--list lists {listing}")
+
+
 def main():
     templates, work = sys.argv[1], sys.argv[2]
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)
     failures = []
     check_setup(templates, work, failures)
+    check_qemu(templates, work, failures)
     shutil.rmtree(work, ignore_errors=True)
     for failure in failures:
         print(f"FAIL {failure}")

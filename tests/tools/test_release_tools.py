@@ -18,6 +18,7 @@ release_files.py:
     but for a program's lost executable bit, put back;
   - replaces a changed file by a new one, so a reader holding the old one
     keeps its bytes;
+  - leaves a blank stretch of a file a hole in its copy;
   - refuses a name outside the release's folder.
 """
 import os
@@ -148,6 +149,17 @@ def check_files(tools, work, failures):
     leftovers = [name for name in os.listdir(os.path.join(release, "boot"))
                  if name.startswith(".release-")]
     expect(not leftovers, f"scratch files left: {leftovers}")
+
+    disk = os.path.join(sources, "blank.img")
+    with open(disk, "wb") as blank:
+        blank.truncate(4 << 20)
+        blank.seek((4 << 20) - 512)
+        blank.write(b"\x55" * 512)
+    expect(files(tools, release, commit_file, "--file", f"c.img={disk}") == 0,
+           "the disk's copy failed")
+    copy = os.stat(os.path.join(release, "c.img"))
+    expect(copy.st_size == 4 << 20 and copy.st_blocks * 512 < 1 << 20,
+           f"a blank disk's copy takes {copy.st_blocks * 512} bytes of room")
 
     expect(files(tools, release, commit_file, "--file", f"../outside={sources}/data.bin") != 0,
            "a name outside the folder is taken")

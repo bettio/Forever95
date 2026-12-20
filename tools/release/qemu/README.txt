@@ -1,0 +1,53 @@
+Forever95 straight into a program, from master @COMMIT@
+
+Boots Forever95 in QEMU straight into the program you name: no desktop, the
+program alone, as Forever95 can also start a machine.
+
+  run-qemu.sh   in QEMU (qemu-system-i386)
+  run-kvm.sh    the same with KVM, many times faster where the host has it
+  boot/         the kernel and everything a boot needs: the components (disk,
+                display, sound, CD-ROM drive), INIT, the console window, our
+                DLLs, and the hosts of DOS and 16-bit Windows programs
+  c.img         a blank C:, for what the program saves during a run
+
+Every start is a clean machine: QEMU keeps what the machine writes in a
+temporary file it deletes when it quits, so c.img never changes.
+
+Starting a program
+  ./run-kvm.sh FOLDER          the one .EXE or .COM in FOLDER, with its DLLs
+  ./run-kvm.sh PROGRAM.EXE     that program alone
+  ./run-kvm.sh PROGRAM.EXE X.DLL Y.DLL -- ARGUMENTS
+                               with those DLLs, and ARGUMENTS for the program
+  ./run-kvm.sh --list          the folders under local/ that hold a program
+
+  A DLL of the program's own takes the place of ours of the same name. Keep
+  one folder for each program, and for each version of it: its program and
+  the DLLs it loads, each under the name the program asks for. local/ beside
+  this file is a place for such folders; releases leave it as it is.
+
+  A program that opens files of its own (help, data) needs them on a drive;
+  C: starts blank.
+
+When the program ends, INIT asks: R starts it again, S shuts the machine
+down and quits QEMU.
+
+Options, for both scripts, before the program
+  --cd FILE   a CD in the CD-ROM drive, D:
+  --print     print the QEMU command instead of running it
+  Any other option goes to QEMU as it is: -display sdl, for one, which a
+  program that takes the whole screen wants.
+  QEMU=PATH runs another qemu-system-i386; MEMORY=MB gives the machine other
+  than 256 MB; SOUND=pipewire, alsa or none for a host without PulseAudio
+  (the machine has a Sound Blaster 16); RUN_DIR=PATH keeps serial.log and
+  qmp.sock in that folder, for two machines at once.
+
+Going back
+  Quitting QEMU throws the run away. Within a run, QEMU's monitor (Ctrl+Alt+2
+  in its window, Ctrl+Alt+1 to come back) saves and restores the whole
+  machine: savevm NAME, then loadvm NAME as often as you like. The saved
+  points go when QEMU quits.
+
+When something hangs
+  Leave QEMU running. serial.log holds what the machine wrote to its serial
+  line, and qmp.sock, QEMU's control socket, lets a debugger look inside the
+  running machine.

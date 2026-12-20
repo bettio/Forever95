@@ -40,12 +40,13 @@ function(forever95_add_release name)
 endfunction()
 
 # forever95_release_files(<name> [PROGRAMS NAME=PATH...] [FILES NAME=PATH...]
-#                         [TEXTS NAME=PATH...])
+#                         [TEXTS NAME=PATH...] [TARGETS <target>...])
 # puts a release's own files in release/<name>/: PROGRAMS executable, FILES
 # as they are, TEXTS with @COMMIT@ replaced by the commit they were made at.
-# Each NAME may name a folder below release/<name>/ too.
+# Each NAME may name a folder below release/<name>/ too. TARGETS names the
+# targets whose files a PATH's generator expression names.
 function(forever95_release_files name)
-    cmake_parse_arguments(RELEASE "" "" "PROGRAMS;FILES;TEXTS" ${ARGN})
+    cmake_parse_arguments(RELEASE "" "" "PROGRAMS;FILES;TEXTS;TARGETS" ${ARGN})
 
     set(directory "${FOREVER95_RELEASE_DIR}/${name}")
     set(arguments "")
@@ -70,7 +71,8 @@ function(forever95_release_files name)
         OUTPUT ${outputs}
         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/release_files.py"
                 --dir "${directory}" --commit-file "${FOREVER95_RELEASE_COMMIT}" ${arguments}
-        DEPENDS ${inputs} ${commit} "${CMAKE_SOURCE_DIR}/tools/release_files.py"
+        DEPENDS ${inputs} ${RELEASE_TARGETS} ${commit}
+                "${CMAKE_SOURCE_DIR}/tools/release_files.py"
                 "${CMAKE_SOURCE_DIR}/tools/media_files.py"
         COMMENT "Putting release/${name}'s own files in place"
         VERBATIM)

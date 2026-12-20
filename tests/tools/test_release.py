@@ -24,6 +24,9 @@ import sys
 
 RELEASES = {
     "setup": ("forever95-setup.iso", "run-qemu.sh", "run-kvm.sh", "README.txt"),
+    "qemu": ("run-qemu.sh", "run-kvm.sh", "README.txt", "c.img", "boot/forever95.elf",
+             "boot/MODULES.TXT", "boot/INIT.EXE", "boot/START.LST", "boot/C.DSK",
+             "boot/CONSOLE.EXE", "boot/builtin.dll"),
 }
 GUARD = "release_guard"
 

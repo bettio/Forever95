@@ -8043,12 +8043,6 @@ if(FOREVER95_GUI)
             "INPUT_READY:"
             ${close_expect}
         REJECT ${FOREVER95_W95T_REJECT})
-    # For a person to boot and try: the runtime kernel runs the unchanged
-    # U11FORM, which waits for them.
-    forever95_add_hand_image(
-        NAME hand.u11form
-        APP "${FOREVER95_W95T_U11FORM_HAND}"
-        INIT)
 
     # Space clicks the button that has the focus, as a click on it does.
     forever95_add_qemu_test(
@@ -8079,14 +8073,6 @@ if(FOREVER95_GUI)
             "APP_EXIT: 0"
             ${click_expect}
         REJECT ${FOREVER95_W95T_REJECT})
-    # For a person to boot and click: the runtime kernel runs the unchanged
-    # U07BCMD, which waits for them, counting its button's clicks in its
-    # title. Nothing tests it; the tests above do the same with the host's
-    # clicks.
-    forever95_add_hand_image(
-        NAME hand.u07bcmd
-        APP "${FOREVER95_W95T_U07BCMD}"
-        INIT)
     forever95_add_qemu_test(
         NAME gui.click_none
         SUITE gui.click
@@ -8285,12 +8271,6 @@ if(FOREVER95_GUI)
             "RUN: exited"
             "APP_EXIT: 0"
             "RUN: done")
-    # For a person to boot and type into: the runtime kernel runs the
-    # unchanged U10KEY, whose title shows what is typed until Enter ends it.
-    forever95_add_hand_image(
-        NAME hand.u10key
-        APP "${FOREVER95_W95T_U10KEY}"
-        INIT)
 
     # Windows 95's own Calculator, copied by hand from an installation into
     # local/ and never committed. Nothing holds it to a verdict yet: the
@@ -8332,11 +8312,6 @@ if(FOREVER95_GUI)
             if(game_name STREQUAL "sol")
                 set(game_name solitaire)
             endif()
-            forever95_add_hand_image(
-                NAME hand.${game_name}
-                APP "${FOREVER95_NT4_DIR}/${game}.EXE"
-                LIBRARIES ${games_libraries}
-                INIT)
             # The screenshots are of the program alone, as Windows 95's were.
             forever95_add_hand_image(
                 NAME shots_image.${game_name}
@@ -8374,12 +8349,8 @@ if(FOREVER95_GUI)
     endif()
 
     set(FOREVER95_CALC_EXE "${PROJECT_SOURCE_DIR}/local/CALC.EXE"
-        CACHE FILEPATH "Windows 95 CALC.EXE, for the hand.calc image")
+        CACHE FILEPATH "Windows 95 CALC.EXE, for its tests and screenshots")
     if(EXISTS "${FOREVER95_CALC_EXE}")
-        forever95_add_hand_image(
-            NAME hand.calc
-            APP "${FOREVER95_CALC_EXE}"
-            INIT)
         forever95_add_hand_image(
             NAME shots_image.calc
             APP "${FOREVER95_CALC_EXE}"
@@ -8549,34 +8520,24 @@ if(FOREVER95_GUI)
         forever95_add_shots_test(NAME console_k IMAGE hand.console_k ${shots_runs})
     endif()
 
-    # GALLERY, the common controls' gallery, for a person to try, with
-    # Windows 95's own COMCTL32 (a local copy only, held to its bytes as
-    # w95t.q48cca has it).
+    # GALLERY, the common controls' gallery, and Windows 95's own COMCTL32 (a
+    # local copy only, held to its bytes as w95t.q48cca has it), which
+    # hand.shell's C: carries.
     forever95_local_binary(gallery_comctl32 "sys/COMCTL32.DLL"
         "414ad041beda71f38aadf843b18e994d2a5c1f18d606be4a40c893f971896dca")
     if(gallery_comctl32)
         forever95_historical_binary(gallery_exe "w95tests/REF/OSR2/BIN/GALLERY.EXE"
             "0224a7b4dfb6a9edad0c253726a7e3200c7b0f72f3a5b40c145e25069d65c9e1")
-        forever95_add_hand_image(
-            NAME hand.gallery
-            APP "${gallery_exe}"
-            LIBRARIES "${gallery_comctl32}"
-            INIT)
     endif()
 
     # Windows 95's own Notepad, copied by hand into local/ and never
     # committed, as CALC.EXE is. Its dialogs are COMDLG32's cancelled ones
     # (ADR-111), so it opens the file its command line names and saves it
-    # under that name. The image boots with C: and opens C:\README.TXT; the
-    # tests type into it, read the box's text back and close it.
+    # under that name. The tests type into it, read the box's text back and
+    # close it.
     set(FOREVER95_NOTEPAD_EXE "${PROJECT_SOURCE_DIR}/local/NOTEPAD.EXE"
-        CACHE FILEPATH "Windows 95 NOTEPAD.EXE, for the hand.notepad image")
+        CACHE FILEPATH "Windows 95 NOTEPAD.EXE, for its tests and screenshots")
     if(EXISTS "${FOREVER95_NOTEPAD_EXE}")
-        forever95_add_hand_image(
-            NAME hand.notepad
-            APP "${FOREVER95_NOTEPAD_EXE}"
-            ARGS "C:\\README.TXT"
-            INIT)
         forever95_add_hand_image(
             NAME shots_image.notepad
             APP "${FOREVER95_NOTEPAD_EXE}"
@@ -9018,28 +8979,9 @@ if(FOREVER95_GUI)
         set(wordpad_system_files ${wordpad_libraries} "${FOREVER95_COMDLG32_LIBRARY}")
     endif()
 
-    # Windows 95's Paint over MFC 3.0's DLLs and our OLE DLLs, every one a
-    # module, as GALLERY's image carries COMCTL32 (local copies only).
-    if(mspaint_ready)
-        forever95_add_hand_image(
-            NAME hand.mspaint
-            APP "${mspaint_exe}"
-            LIBRARIES ${mspaint_libraries}
-            INIT)
-    endif()
-
-    # Windows 95's WordPad, its DLLs modules as Paint's are (local copies only).
-    if(wordpad_ready)
-        forever95_add_hand_image(
-            NAME hand.wordpad
-            APP "${wordpad_exe}"
-            LIBRARIES ${wordpad_libraries}
-            INIT)
-    endif()
-
-    # SHELL.EXE as the shell of an image that carries every program the
-    # others carry one at a time (ADR-186), so that they can be tried
-    # together, each in a folder of its C: as Windows 95 keeps them, and
+    # SHELL.EXE as the shell of an image that carries every program this tree
+    # has (ADR-186), so that they can be tried together, each in a folder of
+    # its C: as Windows 95 keeps them, and
     # started from there (ADR-200): CALC and Notepad in C:\WINDOWS,
     # COMCTL32.DLL in its SYSTEM, Windows 95's own games in C:\WINDOWS with
     # FreeCell's CARDS.DLL in its SYSTEM, and GALLERY in C:\GALLERY. Its Start
@@ -9697,6 +9639,52 @@ if(FOREVER95_GUI)
         PROGRAMS "run-qemu.sh=${CMAKE_SOURCE_DIR}/tools/release/setup/run-qemu.sh"
                  "run-kvm.sh=${CMAKE_SOURCE_DIR}/tools/release/run-kvm.sh"
         TEXTS "README.txt=${CMAKE_SOURCE_DIR}/tools/release/setup/README.txt")
+    # release-qemu (ADR-418): Forever95 booted straight into a program a person
+    # names, the program and its DLLs given to run-qemu.sh. boot/ holds the
+    # kernel and every module such a boot needs, MODULES.TXT naming each as the
+    # kernel finds it: INIT and the hand images' start list with sound and the
+    # CD-ROM drive, a RAM disk's C: for a machine started without its disk, the
+    # console window, our ring-3 DLLs and the hosts of DOS and 16-bit programs.
+    # c.img is a blank C: but for the folders INIT keeps the registry and the
+    # INI files in. Nothing in it comes from local/: the programs are the
+    # person's own.
+    forever95_add_release(qemu)
+    forever95_build_disk(
+        NAME release_c
+        IDE
+        MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/release_c.txt"
+        OUT_VARIABLE release_c_disk)
+    get_property(qemu_system GLOBAL PROPERTY FOREVER95_SYSTEM_hand_ide_sound_MODULES)
+    get_property(qemu_ide_disk GLOBAL PROPERTY FOREVER95_IDE_DISK_release_c)
+    set(qemu_boot "boot/INIT.EXE=${FOREVER95_INIT_PROGRAM}")
+    set(qemu_modules "INIT.EXE INIT.EXE\n")
+    foreach(module IN LISTS qemu_system release_c_disk)
+        get_filename_component(module_name "${module}" NAME)
+        list(APPEND qemu_boot "boot/${module_name}=${module}")
+        string(APPEND qemu_modules "${module_name} ${module_name}\n")
+    endforeach()
+    list(APPEND qemu_boot "boot/CONSOLE.EXE=${FOREVER95_CONSOLE_PROGRAM}"
+                          "boot/builtin.dll=${FOREVER95_COMDLG32_LIBRARY}")
+    string(APPEND qemu_modules "CONSOLE.EXE CONSOLE.EXE\nbuiltin.dll BUILTIN COMDLG32.DLL\n")
+    foreach(program IN ITEMS ${FOREVER95_OLE32_LIBRARY} ${FOREVER95_OLEAUT32_LIBRARY}
+                             ${FOREVER95_OLEDLG_LIBRARY} ${FOREVER95_WINSPOOL_LIBRARY}
+                             ${FOREVER95_VERSION_LIBRARY} ${FOREVER95_COMCTL32_LIBRARY}
+                             ${FOREVER95_DDRAW_LIBRARY} ${FOREVER95_DSOUND_LIBRARY}
+                             ${FOREVER95_WINMM_LIBRARY} ${FOREVER95_MMTASK_PROGRAM}
+                             ${FOREVER95_DOSHOST_PROGRAM} ${FOREVER95_W16HOST_PROGRAM})
+        get_filename_component(program_name "${program}" NAME)
+        list(APPEND qemu_boot "boot/${program_name}=${program}")
+        string(APPEND qemu_modules "${program_name} ${program_name}\n")
+    endforeach()
+    set(qemu_module_list "${CMAKE_CURRENT_BINARY_DIR}/release_qemu/MODULES.TXT")
+    forever95_write_if_changed("${qemu_module_list}" "${qemu_modules}")
+    forever95_release_files(qemu
+        PROGRAMS "run-qemu.sh=${CMAKE_SOURCE_DIR}/tools/release/qemu/run-qemu.sh"
+                 "run-kvm.sh=${CMAKE_SOURCE_DIR}/tools/release/run-kvm.sh"
+        FILES "boot/forever95.elf=$<TARGET_FILE:forever95.elf>" ${qemu_boot}
+              "boot/MODULES.TXT=${qemu_module_list}" "c.img=${qemu_ide_disk}"
+        TEXTS "README.txt=${CMAKE_SOURCE_DIR}/tools/release/qemu/README.txt"
+        TARGETS forever95.elf)
     # The build's own graph holds that release/ holds only what the release
     # targets make, each after release_guard, and nothing made from local/
     # outside a release's own local/ (ADR-418).
@@ -19360,14 +19348,6 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         "3d8f2278cb1e6b1dad6e4c0f2a19ab5584d83d89853d06e12f63d9ec62c0c24a")
     forever95_add_console_typed_test(runtime.console_i03upper I03UPPER
         "20e0bb3c95d91bfb8c36841f66e24cf77c85cecf4fdf1f98ba10682ec19bb3b7")
-
-    # A console program for a person to type into, in its console's window.
-    forever95_historical_binary(FOREVER95_W95T_I02ECHO_HAND "w95tests/REF/OSR2/BIN/I02ECHO.EXE"
-        "3d8f2278cb1e6b1dad6e4c0f2a19ab5584d83d89853d06e12f63d9ec62c0c24a")
-    forever95_add_hand_image(
-        NAME hand.console
-        APP "${FOREVER95_W95T_I02ECHO_HAND}"
-        CONSOLE_VIEW)
 
     # T7: Q57CON makes itself a console, as a windowed program, and goes
     # through the console's calls, its window, its keys typed into the window

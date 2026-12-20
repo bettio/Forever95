@@ -12,7 +12,8 @@ Each NAME (it may name a folder below DIR) becomes a copy of PATH: a
 A copy is made beside the old file and renamed over it, and only when its
 bytes differ (media_files.install), so a person running a release keeps the
 file they started with: a shell reads a script as it runs it, and QEMU keeps
-its disks open. Nothing is ever written in place.
+its disks open. Nothing is ever written in place, and a copy leaves its
+source's zeroed stretches as holes, so a blank disk takes no room.
 """
 import argparse
 import os
@@ -35,21 +36,30 @@ def entry(text):
     return name, path
 
 
-def place(directory, name, data, executable):
-    """Put @p data at @p directory/@p name unless it holds those bytes already; whether it did."""
+def place(directory, name, source, data, executable):
+    """Put @p source's bytes, or @p data when it is given, at @p directory/@p name unless it
+    holds them already; whether it did. A file is compared before anything is written, and
+    copied with its zeroed stretches left holes (media_files.copy_sparse), so a blank disk
+    costs no writes."""
     out = os.path.join(directory, name)
     folder = os.path.dirname(out)
     os.makedirs(folder, exist_ok=True)
     mode = 0o755 if executable else 0o644
-    handle, made = tempfile.mkstemp(prefix=".release-", dir=folder)
-    try:
-        with os.fdopen(handle, "wb") as writer:
-            writer.write(data)
-        os.chmod(made, mode)
-        placed = media_files.install(made, out)
-    finally:
-        if os.path.exists(made):
-            os.unlink(made)
+    placed = False
+    if data is not None or not media_files.same_bytes(source, out):
+        handle, made = tempfile.mkstemp(prefix=".release-", dir=folder)
+        try:
+            if data is None:
+                os.close(handle)
+                media_files.copy_sparse(source, made)
+            else:
+                with os.fdopen(handle, "wb") as writer:
+                    writer.write(data)
+            os.chmod(made, mode)
+            placed = media_files.install(made, out)
+        finally:
+            if os.path.exists(made):
+                os.unlink(made)
     if not placed and stat.S_IMODE(os.stat(out).st_mode) != mode:
         os.chmod(out, mode)
     return placed
@@ -72,11 +82,11 @@ def main():
     for items, executable, filled in ((args.program, True, False), (args.file, False, False),
                                       (args.text, False, True)):
         for name, path in items:
-            with open(path, "rb") as source:
-                data = source.read()
+            data = None
             if filled:
-                data = data.replace(b"@COMMIT@", commit.encode("utf-8"))
-            if place(args.dir, name, data, executable):
+                with open(path, "rb") as source:
+                    data = source.read().replace(b"@COMMIT@", commit.encode("utf-8"))
+            if place(args.dir, name, path, data, executable):
                 placed.append(name)
     print(f"release_files: {len(placed)} of {sum(map(len, (args.program, args.file, args.text)))} "
           f"placed in {args.dir}")
