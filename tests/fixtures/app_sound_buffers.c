@@ -213,15 +213,24 @@ static int made_and_shown(Made *made)
            shown.generation == 0;
 }
 
-/* A setting shows at once: the position in whole frames, the state, the generation moved. */
+/*
+ * A setting shows at once: the position in whole frames, kept where none is
+ * given, the state, the generation moved. The positions are read while the
+ * buffer has never played, so that only these settings write its status: a
+ * looping buffer is mixed by the audio server, which moves its position as
+ * it goes, and may do so before the program reads it.
+ */
 static int set_and_shown(const Made *made)
 {
-    Settings looping = stereo(BUFFER_LOOP, 4002);
+    Settings placed = stereo(BUFFER_STOP, 4002);
     Settings kept = stereo(BUFFER_STOP, POSITION_KEPT);
+    Settings looping = stereo(BUFFER_LOOP, POSITION_KEPT);
+    Settings stopped = stereo(BUFFER_STOP, POSITION_KEPT);
     Status first;
     Status second;
+    Status third;
 
-    if (set(made, &looping) != BUFFER_OK) {
+    if (set(made, &placed) != BUFFER_OK) {
         return 0;
     }
     first = read_status(made);
@@ -229,10 +238,18 @@ static int set_and_shown(const Made *made)
         return 0;
     }
     second = read_status(made);
+    if (set(made, &looping) != BUFFER_OK) {
+        return 0;
+    }
+    third = read_status(made);
+    if (set(made, &stopped) != BUFFER_OK) {
+        return 0;
+    }
 
-    return first.position == 4000 && first.state == BUFFER_LOOP && first.generation == 1 &&
+    return first.position == 4000 && first.state == BUFFER_STOP && first.generation == 1 &&
            second.position == 4000 && second.state == BUFFER_STOP && second.generation == 2 &&
-           second.sequence > first.sequence;
+           second.sequence > first.sequence && third.state == BUFFER_LOOP &&
+           third.generation == 3 && third.sequence > second.sequence;
 }
 
 static int refused(const Made *made)
