@@ -83,6 +83,9 @@ static struct
      * and not posted, and the pointer's state to write with the next post.
      */
     DisplayBuffers buffers;
+    /* The server's copy of the words the screen shows, taken with the buffers (version 4). */
+    PhysRange copy;
+    bool copy_taken;
     uint32_t shown;
     bool buffer_pending;
     int32_t buffer_left;
@@ -133,6 +136,7 @@ static void write_pointer(DisplayServerHeader *header)
             colours->xor_colour[bit] = inside ? gfx_icon_xor(image, x, y) & 0x00FFFFFFU : 0;
         }
     }
+    header->pointer_picture++;
     served.pointer_sent = true;
 }
 
@@ -609,6 +613,43 @@ static void give_buffer(uint32_t index)
     (void) phys_release_range(display_memory(), served.buffers.frames[index]);
 }
 
+/*
+ * The server's copy of the words the screen shows (version 4): as large as a
+ * buffer, mapped in the server's space alone, read and written by the server,
+ * which then writes the card's memory only where the words change. Without
+ * one the server writes every row a post names.
+ */
+static bool take_copy(AddressSpace *space, uint32_t size)
+{
+    if (phys_allocate_aligned_range(display_memory(), size, PHYS_FRAME_SIZE, &served.copy) !=
+        PhysOk) {
+        return false;
+    }
+    memset(phys_to_virt(served.copy.base), 0, served.copy.size);
+    if (address_space_share(space, buffer_slot(DISPLAY_SERVER_BUFFERS), size, served.copy.base,
+                            PAGE_READWRITE, VmPageUser | VmPageWritable) != RegionsOk) {
+        (void) phys_release_range(display_memory(), served.copy);
+        return false;
+    }
+    served.copy_taken = true;
+
+    return true;
+}
+
+static void give_copy(void)
+{
+    if (!served.copy_taken) {
+        return;
+    }
+    if (served.in_use) {
+        served.header->shown_copy_at = 0;
+        (void) address_space_release(process_address_space_of(served.server->process),
+                                     buffer_slot(DISPLAY_SERVER_BUFFERS));
+    }
+    (void) phys_release_range(display_memory(), served.copy);
+    served.copy_taken = false;
+}
+
 bool display_buffers_take(uint32_t count, uint32_t width, uint32_t height, uint32_t format,
                           DisplayBuffers *out)
 {
@@ -653,6 +694,10 @@ bool display_buffers_take(uint32_t count, uint32_t width, uint32_t height, uint3
     header->buffer_width = width;
     header->buffer_height = height;
     header->buffer_pitch = pitch;
+    header->shown_copy_at = 0;
+    if (header->version >= 4U && take_copy(space, size)) {
+        header->shown_copy_at = buffer_slot(DISPLAY_SERVER_BUFFERS);
+    }
     served.buffers = made;
     *out = made;
 
@@ -668,6 +713,7 @@ void display_buffers_give(void)
     for (uint32_t i = 0; i < served.buffers.count; i++) {
         give_buffer(i);
     }
+    give_copy();
     served.buffers.count = 0;
 }
 

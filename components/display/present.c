@@ -170,6 +170,114 @@ void present_words_rect(const PresentScreen *screen, const PresentTable *table,
 }
 
 /*
+ * Whether @p count words differ, and their copy, two words at a time where
+ * both runs allow it: a row is compared at every present, and a byte at a
+ * time it costs more than converting it would.
+ */
+static bool words_differ(const uint8_t *first, const uint8_t *second, uint32_t count)
+{
+    const uint16_t *a = (const uint16_t *) (const void *) first;
+    const uint16_t *b = (const uint16_t *) (const void *) second;
+
+    if (count != 0 && ((uintptr_t) a & 2U) != 0) {
+        if (*a++ != *b++) {
+            return true;
+        }
+        count--;
+    }
+    if (((uintptr_t) b & 2U) == 0) {
+        const uint32_t *wide_a = (const uint32_t *) (const void *) a;
+        const uint32_t *wide_b = (const uint32_t *) (const void *) b;
+
+        for (; count >= 2U; count -= 2U) {
+            if (*wide_a++ != *wide_b++) {
+                return true;
+            }
+        }
+        a = (const uint16_t *) (const void *) wide_a;
+        b = (const uint16_t *) (const void *) wide_b;
+    }
+    for (; count != 0; count--) {
+        if (*a++ != *b++) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static void words_copy(uint8_t *into, const uint8_t *out_of, uint32_t count)
+{
+    uint16_t *to = (uint16_t *) (void *) into;
+    const uint16_t *from = (const uint16_t *) (const void *) out_of;
+
+    if (count != 0 && ((uintptr_t) to & 2U) != 0) {
+        *to++ = *from++;
+        count--;
+    }
+    if (((uintptr_t) from & 2U) == 0) {
+        uint32_t *wide_to = (uint32_t *) (void *) to;
+        const uint32_t *wide_from = (const uint32_t *) (const void *) from;
+
+        for (; count >= 2U; count -= 2U) {
+            *wide_to++ = *wide_from++;
+        }
+        to = (uint16_t *) (void *) wide_to;
+        from = (const uint16_t *) (const void *) wide_from;
+    }
+    for (; count != 0; count--) {
+        *to++ = *from++;
+    }
+}
+
+/*
+ * The rows of a rectangle whose words differ from @p shown's, a copy of the
+ * words the screen shows laid out as the buffer is, written and copied there;
+ * the rows from @p forced_top to @p forced_bottom are written whatever they
+ * hold, where the screen shows something else (a pointer's picture). A row
+ * the screen already shows is not written again: a program that presents an
+ * unchanged picture many times a second would otherwise keep rewriting the
+ * card's memory, which an emulator then has to show again each time. Gives
+ * how many rows were written.
+ */
+uint32_t present_words_changed(const PresentScreen *screen, const PresentTable *table,
+                               const PresentBuffer *buffer, uint8_t *shown, int32_t left,
+                               int32_t top, int32_t right, int32_t bottom, int32_t forced_top,
+                               int32_t forced_bottom)
+{
+    if (!cut(screen, buffer->width, buffer->height, &left, &top, &right, &bottom)) {
+        return 0;
+    }
+
+    uint32_t count = (uint32_t) (right - left);
+    uint32_t written = 0;
+    int32_t run = -1;
+
+    for (int32_t y = top; y <= bottom; y++) {
+        bool write = false;
+
+        if (y < bottom) {
+            uint32_t at = (uint32_t) y * buffer->pitch + (uint32_t) left * 2U;
+
+            write = (y >= forced_top && y < forced_bottom) ||
+                    words_differ(buffer->pixels + at, shown + at, count);
+            if (write) {
+                words_copy(shown + at, buffer->pixels + at, count);
+                written++;
+            }
+        }
+        if (write && run < 0) {
+            run = y;
+        } else if (!write && run >= 0) {
+            present_words_rect(screen, table, buffer, left, run, right, y);
+            run = -1;
+        }
+    }
+
+    return written;
+}
+
+/*
  * A pointer drawn as Windows draws a cursor, over what the screen shows: each
  * pixel ANDed with its mask bit's all or nothing, then XORed with its colour
  * as the screen stores it; cut at the screen's edges.

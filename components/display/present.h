@@ -78,6 +78,10 @@ void present_table_make(PresentTable *table, const PresentScreen *screen, presen
 void present_words_rect(const PresentScreen *screen, const PresentTable *table,
                         const PresentBuffer *buffer, int32_t left, int32_t top, int32_t right,
                         int32_t bottom);
+uint32_t present_words_changed(const PresentScreen *screen, const PresentTable *table,
+                               const PresentBuffer *buffer, uint8_t *shown, int32_t left,
+                               int32_t top, int32_t right, int32_t bottom, int32_t forced_top,
+                               int32_t forced_bottom);
 void present_rect(const PresentScreen *screen, const PresentDesktop *desktop, int32_t left,
                   int32_t top, int32_t right, int32_t bottom);
 

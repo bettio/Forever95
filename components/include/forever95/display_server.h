@@ -20,7 +20,7 @@
  * the second holds the pointer's colours (DisplayPointerColours).
  */
 #define DISPLAY_SERVER_MAGIC 0x50534446U
-#define DISPLAY_SERVER_VERSION 3U
+#define DISPLAY_SERVER_VERSION 4U
 #define DISPLAY_SERVER_REGION_SIZE 0x2000U
 /* The most sizes a server lists (version 2). */
 #define DISPLAY_SERVER_MODES 32U
@@ -111,6 +111,15 @@ typedef struct
     volatile int32_t pointer_left;
     volatile int32_t pointer_top;
     volatile uint8_t pointer_and[DISPLAY_POINTER_SIZE * DISPLAY_POINTER_SIZE / 8U];
+    /*
+     * Version 4: where in the server's space the kernel mapped a buffer of
+     * the buffers' own size and shape, read and written by the server alone:
+     * its copy of the words the screen shows, so that it writes the card's
+     * memory only where they change. 0 for none. Written with the buffers.
+     */
+    volatile uint32_t shown_copy_at;
+    /* Version 4: counted up each time the kernel writes a new picture for the pointer. */
+    volatile uint32_t pointer_picture;
 } DisplayServerHeader;
 
 /* The second page (version 3): the pointer's XOR colours, 0x00RRGGBB, row by row. */

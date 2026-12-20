@@ -174,6 +174,51 @@ static void test_display_present_words(void)
                     wide[6 + 4] == 0xAAAAAAAA && wide[12] == 0xAAAAAAAA);
 }
 
+/*
+ * Only the rows that differ from the copy of what the screen shows are
+ * written, and copied there, so that an unchanged picture presented again
+ * writes nothing; rows under the pointer are written whatever they hold.
+ */
+static void test_display_present_changed(void)
+{
+    uint16_t words[4 * 3] = {
+        0xF800, 0x07E0, 0x001F, 0xFFFF, 0x0821, 0x0000,
+        0x8410, 0x7BEF, 0x1111, 0x2222, 0x3333, 0x4444,
+    };
+    uint16_t shown[4 * 3];
+    uint8_t pixels[4 * 3 * 4];
+    uint32_t *wide = (uint32_t *) pixels;
+    PresentBuffer buffer = {(const uint8_t *) words, 4, 3, 8};
+    PresentScreen screen = screen_of(pixels, 4, 3, 16, 32, (PresentField) {8, 16},
+                                     (PresentField) {8, 8}, (PresentField) {8, 0});
+
+    present_table_make(&table, &screen, PresentWords565);
+    memcpy(shown, words, sizeof(words));
+    shown[5] = 0x1234;
+    memset(pixels, 0xAA, sizeof(pixels));
+    host_expect(
+        "only the row that differs from what the screen shows is written",
+        present_words_changed(&screen, &table, &buffer, (uint8_t *) shown, 0, 0, 4, 3, 0, 0) == 1 &&
+            wide[0] == 0xAAAAAAAA && wide[4] == 0x00080408 && wide[8] == 0xAAAAAAAA);
+    host_expect("and copied, so that presenting it again writes nothing",
+                shown[5] == 0x0000 &&
+                    present_words_changed(&screen, &table, &buffer, (uint8_t *) shown, 0, 0, 4, 3,
+                                          0, 0) == 0);
+    host_expect(
+        "a row under the pointer is written whatever it holds",
+        present_words_changed(&screen, &table, &buffer, (uint8_t *) shown, 0, 0, 4, 3, 2, 3) == 1 &&
+            wide[8] == table.value[0x1111] && wide[0] == 0xAAAAAAAA);
+    words[3] = 0x0001;
+    host_expect(
+        "a word changed outside the rectangle is left for its own post",
+        present_words_changed(&screen, &table, &buffer, (uint8_t *) shown, 0, 0, 3, 3, 0, 0) == 0);
+    host_expect(
+        "and written by it",
+        present_words_changed(&screen, &table, &buffer, (uint8_t *) shown, 2, 0, 4, 3, 0, 0) == 1 &&
+            wide[3] == table.value[0x0001] && wide[2] == table.value[0x001F] &&
+            wide[1] == 0xAAAAAAAA);
+}
+
 /* A pointer's picture: its top left pixel black, the next white, the next inverting, the rest left.
  */
 static void test_display_present_pointer(void)
@@ -212,5 +257,6 @@ void test_display_present(void)
     test_display_present_formats();
     test_display_present_cuts();
     test_display_present_words();
+    test_display_present_changed();
     test_display_present_pointer();
 }

@@ -317,9 +317,64 @@ static const PresentTable *words_table_for(present_words_t words)
 }
 
 /*
- * A post of an exclusive program's buffer (M4): its rectangle through the
- * table, then, where the pointer's box meets it, the box from the buffer again
- * and the pointer over it, so that no part of an old pointer stays.
+ * The kernel's copy of the words the screen shows (version 4), good while the
+ * screen holds what presents of buffers of its shape left there: from a whole
+ * present on, until the desktop or a mode change writes the screen. The box
+ * the pointer was last drawn in holds the pointer instead: it is written again
+ * where the pointer moves, changes its picture or goes, or where the words
+ * under it change, and not otherwise.
+ */
+static bool copy_good;
+static uint32_t copy_at;
+static PresentBuffer copy_shape;
+static bool pointer_drawn;
+static int32_t pointer_drawn_left;
+static int32_t pointer_drawn_top;
+static uint32_t pointer_drawn_picture;
+
+static void copy_dropped(void)
+{
+    copy_good = false;
+    pointer_drawn = false;
+}
+
+static int32_t within(int32_t value, int32_t low, int32_t high)
+{
+    return value < low ? low : (value > high ? high : value);
+}
+
+/*
+ * The rectangle's rows the screen does not show yet, in three bands about the
+ * rows from @p box_top to @p box_bottom; whether a row of the middle one was
+ * written.
+ */
+static bool present_rows(const PresentTable *table, const PresentBuffer *buffer, uint8_t *shown,
+                         int32_t left, int32_t top, int32_t right, int32_t bottom,
+                         int32_t forced_top, int32_t forced_bottom, int32_t box_top,
+                         int32_t box_bottom)
+{
+    int32_t edges[4] = {top, within(box_top, top, bottom), 0, bottom};
+    bool under = false;
+
+    edges[2] = within(box_bottom, edges[1], bottom);
+    for (int band = 0; band < 3; band++) {
+        if (edges[band] < edges[band + 1] &&
+            present_words_changed(&screen, table, buffer, shown, left, edges[band], right,
+                                  edges[band + 1], forced_top, forced_bottom) != 0 &&
+            band == 1) {
+            under = true;
+        }
+    }
+
+    return under;
+}
+
+/*
+ * A post of an exclusive program's buffer (M4): the rows of its rectangle
+ * whose words the screen does not show yet, through the table, then, where
+ * the pointer's box meets it and the pointer or what is under it changed, the
+ * box from the buffer again and the pointer over it, so that no part of an
+ * old pointer stays.
  */
 static void present_buffer(const DisplayServerHeader *header, uint32_t index, int32_t left,
                            int32_t top, int32_t right, int32_t bottom)
@@ -328,18 +383,47 @@ static void present_buffer(const DisplayServerHeader *header, uint32_t index, in
                             header->buffer_height, header->buffer_pitch};
     const PresentTable *table = words_table_for(
         header->buffer_format == DISPLAY_FORMAT_RGB555 ? PresentWords555 : PresentWords565);
-
-    present_words_rect(&screen, table, &buffer, left, top, right, bottom);
-    if (!header->pointer_shown) {
-        return;
-    }
-
+    uint8_t *shown = (uint8_t *) (uintptr_t) header->shown_copy_at;
+    int32_t size = (int32_t) DISPLAY_POINTER_SIZE;
+    bool showing = header->pointer_shown != 0;
     int32_t pointer_left = header->pointer_left;
     int32_t pointer_top = header->pointer_top;
-    int32_t size = (int32_t) DISPLAY_POINTER_SIZE;
+    bool meets = showing && pointer_left < right && pointer_top < bottom &&
+                 pointer_left + size > left && pointer_top + size > top;
+    bool same_pointer = pointer_drawn && showing && pointer_drawn_left == pointer_left &&
+                        pointer_drawn_top == pointer_top &&
+                        pointer_drawn_picture == header->pointer_picture;
+    bool redraw = meets;
 
-    if (pointer_left >= right || pointer_top >= bottom || pointer_left + size <= left ||
-        pointer_top + size <= top) {
+    if (shown == NULL) {
+        present_words_rect(&screen, table, &buffer, left, top, right, bottom);
+    } else {
+        if (header->shown_copy_at != copy_at || buffer.width != copy_shape.width ||
+            buffer.height != copy_shape.height || buffer.pitch != copy_shape.pitch) {
+            copy_dropped();
+            same_pointer = false;
+            copy_at = header->shown_copy_at;
+            copy_shape = buffer;
+        }
+        if (copy_good) {
+            bool forced = pointer_drawn && !same_pointer;
+            bool under = present_rows(
+                table, &buffer, shown, left, top, right, bottom, forced ? pointer_drawn_top : 0,
+                forced ? pointer_drawn_top + size : 0, pointer_top, pointer_top + size);
+
+            redraw = meets && (!same_pointer || under);
+        } else {
+            (void) present_words_changed(&screen, table, &buffer, shown, left, top, right, bottom,
+                                         top, bottom);
+            copy_good = left <= 0 && top <= 0 && right >= (int32_t) buffer.width &&
+                        bottom >= (int32_t) buffer.height;
+        }
+    }
+    if (!showing) {
+        pointer_drawn = false;
+        return;
+    }
+    if (!redraw) {
         return;
     }
     present_words_rect(&screen, table, &buffer, pointer_left, pointer_top, pointer_left + size,
@@ -347,6 +431,10 @@ static void present_buffer(const DisplayServerHeader *header, uint32_t index, in
     present_pointer(&screen, (const uint8_t *) (uintptr_t) header->pointer_and,
                     (const uint32_t *) (control_at + DISPLAY_POINTER_COLOURS_AT), pointer_left,
                     pointer_top);
+    pointer_drawn = true;
+    pointer_drawn_left = pointer_left;
+    pointer_drawn_top = pointer_top;
+    pointer_drawn_picture = header->pointer_picture;
 }
 
 static PresentDesktop desktop_of(const DisplayServerHeader *header)
@@ -463,6 +551,8 @@ void notified(microkit_channel ch)
 
         if (source == 0) {
             PresentDesktop desktop = desktop_of(header);
+
+            copy_dropped();
 
             present_rect(&screen, &desktop, header->left, header->top, header->right,
                          header->bottom);
