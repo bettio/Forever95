@@ -11,11 +11,13 @@
 /*
  * mmio, reading files by their RIFF chunks (ADR-394). A file is opened through
  * OpenFile, so a bare name is looked for where OpenFile looks, and the open's
- * access and sharing bits are OpenFile's own. It is read straight through:
- * MMIO_ALLOCBUF takes no buffer of ours, since no call built here shows one.
- * Writing, memory files, I/O procedures and the open's other uses are not
- * built (stubs.c): an open that asks for them cannot open. No probe has
- * measured Windows 95's mmio, so every answer here is PROVISIONAL.
+ * access and sharing bits are OpenFile's own. An open without MMIO_ALLOCBUF is
+ * read straight through; one with it reads through a buffer of its own, which
+ * a program may read in place (mmioGetInfo, mmioAdvance, mmioSetInfo), as
+ * DirectX's samples read a WAV's samples and games copied them. Writing,
+ * memory files, a buffer the caller gives, I/O procedures and the open's other
+ * uses are not built (stubs.c): an open that asks for them cannot open. No
+ * probe has measured Windows 95's mmio, so every answer here is PROVISIONAL.
  */
 
 #include "winmm.h"
@@ -42,10 +44,21 @@ typedef struct
 __declspec(dllimport) int WINAPI OpenFile(const char *lpFileName, OFSTRUCT *lpReOpenBuff,
                                           UINT uStyle);
 
+/*
+ * With a buffer, the file stands at disk_at, the buffer holds the bytes from
+ * buffer_at to end_read, and the open stands at next.
+ */
 typedef struct
 {
     DWORD magic;
     HANDLE file;
+    DWORD flags;
+    char *buffer;
+    LONG size;
+    char *next;
+    char *end_read;
+    LONG buffer_at;
+    LONG disk_at;
 } Mmio;
 
 static Mmio *opened[MMIO_OPENS];
@@ -65,16 +78,97 @@ static Mmio *mmio_of(HMMIO handle)
     return found;
 }
 
-static BOOL read_all(Mmio *mmio, void *to, DWORD bytes)
+/* Where the open stands, or -1. */
+static LONG tell(Mmio *mmio)
+{
+    DWORD at;
+
+    if (mmio->buffer != 0) {
+        return mmio->buffer_at + (LONG) (mmio->next - mmio->buffer);
+    }
+    at = SetFilePointer(mmio->file, 0, 0, FILE_CURRENT);
+
+    return at == 0xFFFFFFFFUL ? -1 : (LONG) at;
+}
+
+/* The open moved to AT, within the buffer where the buffer holds AT. */
+static BOOL seek_to(Mmio *mmio, LONG at)
+{
+    if (at < 0) {
+        return FALSE;
+    }
+    if (mmio->buffer != 0 && at >= mmio->buffer_at &&
+        at <= mmio->buffer_at + (LONG) (mmio->end_read - mmio->buffer)) {
+        mmio->next = mmio->buffer + (at - mmio->buffer_at);
+        return TRUE;
+    }
+    if (SetFilePointer(mmio->file, at, 0, FILE_BEGIN) != (DWORD) at) {
+        return FALSE;
+    }
+    if (mmio->buffer != 0) {
+        mmio->buffer_at = at;
+        mmio->disk_at = at;
+        mmio->next = mmio->buffer;
+        mmio->end_read = mmio->buffer;
+    }
+
+    return TRUE;
+}
+
+/* The buffer filled with the bytes after the ones it held: their count, 0 at the end, -1. */
+static LONG fill(Mmio *mmio)
 {
     DWORD got = 0;
 
-    return ReadFile(mmio->file, to, bytes, &got, 0) && got == bytes;
+    mmio->buffer_at = mmio->disk_at;
+    mmio->next = mmio->buffer;
+    mmio->end_read = mmio->buffer;
+    if (!ReadFile(mmio->file, mmio->buffer, (DWORD) mmio->size, &got, 0)) {
+        return -1;
+    }
+    mmio->end_read = mmio->buffer + got;
+    mmio->disk_at += (LONG) got;
+
+    return (LONG) got;
 }
 
-static BOOL seek_to(Mmio *mmio, DWORD at)
+/* Up to BYTES read on from where the open stands: their count, or -1. */
+static LONG take(Mmio *mmio, char *to, LONG bytes)
 {
-    return SetFilePointer(mmio->file, (LONG) at, 0, FILE_BEGIN) == at;
+    DWORD got = 0;
+    LONG done = 0;
+
+    if (mmio->buffer == 0) {
+        return ReadFile(mmio->file, to, (DWORD) bytes, &got, 0) ? (LONG) got : -1;
+    }
+    while (done < bytes) {
+        LONG held = (LONG) (mmio->end_read - mmio->next);
+        LONG part = held < bytes - done ? held : bytes - done;
+
+        if (held == 0) {
+            LONG filled = fill(mmio);
+
+            if (filled < 0) {
+                return -1;
+            }
+            if (filled == 0) {
+                break;
+            }
+            continue;
+        }
+        for (LONG i = 0; i < part; i++) {
+            to[done + i] = mmio->next[i];
+        }
+        mmio->next += part;
+        done += part;
+    }
+
+    return done;
+}
+
+static BOOL read_all(Mmio *mmio, void *to, DWORD bytes)
+{
+    return take(mmio, (char *) to, (LONG) bytes) == (LONG) bytes;
 }
 
 /* Where the chunk ends, its pad byte past an odd size included. */
@@ -114,12 +208,24 @@ HMMIO WINAPI mmioOpenA(char *szFilename, MMIOINFO *lpmmioinfo, DWORD dwOpenFlags
         return open_failed(lpmmioinfo, MMIOERR_CANNOTOPEN);
     }
     mmio = (Mmio *) HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(*mmio));
+    if (mmio != 0 && (dwOpenFlags & MMIO_ALLOCBUF) != 0) {
+        mmio->size = lpmmioinfo != 0 && lpmmioinfo->cchBuffer > 0 ? lpmmioinfo->cchBuffer
+                                                                  : MMIO_DEFAULTBUFFER;
+        mmio->buffer = (char *) HeapAlloc(GetProcessHeap(), 0, (DWORD) mmio->size);
+        mmio->next = mmio->buffer;
+        mmio->end_read = mmio->buffer;
+        if (mmio->buffer == 0) {
+            HeapFree(GetProcessHeap(), 0, mmio);
+            mmio = 0;
+        }
+    }
     EnterCriticalSection(&winmm_lock);
     for (int i = 0; i < MMIO_OPENS && slot < 0 && mmio != 0; i++) {
         if (opened[i] == 0) {
             slot = i;
             mmio->magic = MMIO_MAGIC;
             mmio->file = (HANDLE) file;
+            mmio->flags = dwOpenFlags;
             opened[i] = mmio;
         }
     }
@@ -127,6 +233,9 @@ HMMIO WINAPI mmioOpenA(char *szFilename, MMIOINFO *lpmmioinfo, DWORD dwOpenFlags
     if (slot < 0) {
         CloseHandle((HANDLE) file);
         if (mmio != 0) {
+            if (mmio->buffer != 0) {
+                HeapFree(GetProcessHeap(), 0, mmio->buffer);
+            }
             HeapFree(GetProcessHeap(), 0, mmio);
         }
         return open_failed(lpmmioinfo, MMIOERR_OUTOFMEMORY);
@@ -140,29 +249,35 @@ HMMIO WINAPI mmioOpenA(char *szFilename, MMIOINFO *lpmmioinfo, DWORD dwOpenFlags
     return (HMMIO) mmio;
 }
 
-/* The bytes read, 0 at the file's end, -1 for a handle that is none or a read that failed. */
 /*
- * The file moved as SetFilePointer moves it, SEEK_SET, SEEK_CUR and SEEK_END
- * being its three origins: the new position, or -1 for a bad origin or a
- * handle no longer open.
+ * The open moved as SetFilePointer moves a file, SEEK_SET, SEEK_CUR and
+ * SEEK_END being its three origins: the new position, or -1 for a bad
+ * origin, a position before the start or a handle no longer open.
  */
 LONG WINAPI mmioSeek(HMMIO hmmio, LONG lOffset, int iOrigin)
 {
     Mmio *mmio = mmio_of(hmmio);
-    DWORD at;
+    LONG from = 0;
 
     if (mmio == 0 || iOrigin < 0 || iOrigin > 2) {
         return -1;
     }
-    at = SetFilePointer(mmio->file, lOffset, 0, (DWORD) iOrigin);
+    if (iOrigin == 1) {
+        from = tell(mmio);
+    } else if (iOrigin == 2) {
+        from = (LONG) GetFileSize(mmio->file, 0);
+    }
+    if (from < 0 || !seek_to(mmio, from + lOffset)) {
+        return -1;
+    }
 
-    return at == 0xFFFFFFFFUL ? -1 : (LONG) at;
+    return from + lOffset;
 }
 
+/* The bytes read, 0 at the file's end, -1 for a handle that is none or a read that failed. */
 LONG WINAPI mmioRead(HMMIO hmmio, char *pch, LONG cch)
 {
     Mmio *mmio = mmio_of(hmmio);
-    DWORD got = 0;
 
     if (mmio == 0 || cch < 0) {
         return -1;
@@ -171,7 +286,7 @@ LONG WINAPI mmioRead(HMMIO hmmio, char *pch, LONG cch)
         return 0;
     }
 
-    return ReadFile(mmio->file, pch, (DWORD) cch, &got, 0) ? (LONG) got : -1;
+    return take(mmio, pch, cch);
 }
 
 /*
@@ -199,11 +314,12 @@ MMRESULT WINAPI mmioDescend(HMMIO hmmio, MMCKINFO *lpck, const MMCKINFO *lpckPar
         end = lpckParent->dwDataOffset + lpckParent->cksize;
     }
     for (;;) {
-        DWORD at = SetFilePointer(mmio->file, 0, 0, FILE_CURRENT);
+        LONG where = tell(mmio);
+        DWORD at = (DWORD) where;
         DWORD head[2];
         BOOL found;
 
-        if (at == 0xFFFFFFFFUL) {
+        if (where < 0) {
             return MMIOERR_CANNOTSEEK;
         }
         if (at + 8 > end || !read_all(mmio, head, sizeof(head))) {
@@ -230,7 +346,7 @@ MMRESULT WINAPI mmioDescend(HMMIO hmmio, MMCKINFO *lpck, const MMCKINFO *lpckPar
         if (found) {
             return MMSYSERR_NOERROR;
         }
-        if (!seek_to(mmio, chunk_end(lpck))) {
+        if (!seek_to(mmio, (LONG) chunk_end(lpck))) {
             return MMIOERR_CANNOTSEEK;
         }
     }
@@ -249,7 +365,7 @@ MMRESULT WINAPI mmioAscend(HMMIO hmmio, MMCKINFO *lpck, UINT wFlags)
         return MMSYSERR_INVALPARAM;
     }
 
-    return seek_to(mmio, chunk_end(lpck)) ? MMSYSERR_NOERROR : MMIOERR_CANNOTSEEK;
+    return seek_to(mmio, (LONG) chunk_end(lpck)) ? MMSYSERR_NOERROR : MMIOERR_CANNOTSEEK;
 }
 
 MMRESULT WINAPI mmioClose(HMMIO hmmio, UINT wFlags)
@@ -269,7 +385,110 @@ MMRESULT WINAPI mmioClose(HMMIO hmmio, UINT wFlags)
     LeaveCriticalSection(&winmm_lock);
     CloseHandle(mmio->file);
     mmio->magic = 0;
+    if (mmio->buffer != 0) {
+        HeapFree(GetProcessHeap(), 0, mmio->buffer);
+    }
     HeapFree(GetProcessHeap(), 0, mmio);
+
+    return MMSYSERR_NOERROR;
+}
+
+/*
+ * The open's state for reading its buffer in place: the buffer, where the
+ * open stands in it and where its bytes end, the file's places of both. An
+ * open without a buffer shows none, and no I/O procedure's address
+ * (PROVISIONAL: Windows 95's DOS procedure is MMSYSTEM's own).
+ */
+MMRESULT WINAPI mmioGetInfo(HMMIO hmmio, MMIOINFO *lpmmioinfo, UINT wFlags)
+{
+    Mmio *mmio = mmio_of(hmmio);
+    MMIOINFO info;
+
+    (void) wFlags;
+    if (mmio == 0) {
+        return MMSYSERR_INVALHANDLE;
+    }
+    if (lpmmioinfo == 0) {
+        return MMSYSERR_INVALPARAM;
+    }
+    for (DWORD i = 0; i < sizeof(info); i++) {
+        ((BYTE *) &info)[i] = 0;
+    }
+    info.dwFlags = mmio->flags;
+    info.fccIOProc = FOURCC_DOS;
+    info.cchBuffer = mmio->buffer != 0 ? mmio->size : 0;
+    info.pchBuffer = mmio->buffer;
+    info.pchNext = mmio->next;
+    info.pchEndRead = mmio->end_read;
+    info.pchEndWrite = mmio->buffer;
+    info.lBufOffset = mmio->buffer != 0 ? mmio->buffer_at : tell(mmio);
+    info.lDiskOffset = mmio->buffer != 0 ? mmio->disk_at : info.lBufOffset;
+    info.adwInfo[0] = (DWORD) mmio->file;
+    info.hmmio = hmmio;
+    *lpmmioinfo = info;
+
+    return MMSYSERR_NOERROR;
+}
+
+/*
+ * The program's reading in place taken back: the open stands where its
+ * pchNext does. Pointers outside the buffer are refused; an open without a
+ * buffer takes nothing.
+ */
+MMRESULT WINAPI mmioSetInfo(HMMIO hmmio, const MMIOINFO *lpmmioinfo, UINT wFlags)
+{
+    Mmio *mmio = mmio_of(hmmio);
+
+    (void) wFlags;
+    if (mmio == 0) {
+        return MMSYSERR_INVALHANDLE;
+    }
+    if (lpmmioinfo == 0) {
+        return MMSYSERR_INVALPARAM;
+    }
+    if (mmio->buffer == 0) {
+        return MMSYSERR_NOERROR;
+    }
+    if (lpmmioinfo->pchNext < mmio->buffer || lpmmioinfo->pchNext > mmio->end_read) {
+        return MMSYSERR_INVALPARAM;
+    }
+    mmio->next = lpmmioinfo->pchNext;
+
+    return MMSYSERR_NOERROR;
+}
+
+/*
+ * The buffer filled with the file's next bytes, after those it held, and the
+ * program's MMIOINFO told: at the file's end it holds none. Only reading is
+ * built: an open without a buffer answers MMIOERR_UNBUFFERED, MMIO_WRITE
+ * MMIOERR_CANNOTWRITE.
+ */
+MMRESULT WINAPI mmioAdvance(HMMIO hmmio, MMIOINFO *lpmmioinfo, UINT wFlags)
+{
+    Mmio *mmio = mmio_of(hmmio);
+
+    if (mmio == 0) {
+        return MMSYSERR_INVALHANDLE;
+    }
+    if (mmio->buffer == 0) {
+        return MMIOERR_UNBUFFERED;
+    }
+    if (wFlags == MMIO_WRITE) {
+        return MMIOERR_CANNOTWRITE;
+    }
+    if (wFlags != MMIO_READ) {
+        return MMSYSERR_INVALPARAM;
+    }
+    if (fill(mmio) < 0) {
+        return MMIOERR_CANNOTREAD;
+    }
+    if (lpmmioinfo != 0) {
+        lpmmioinfo->pchNext = mmio->next;
+        lpmmioinfo->pchEndRead = mmio->end_read;
+        lpmmioinfo->pchEndWrite = mmio->buffer;
+        lpmmioinfo->lBufOffset = mmio->buffer_at;
+        lpmmioinfo->lDiskOffset = mmio->disk_at;
+    }
 
     return MMSYSERR_NOERROR;
 }

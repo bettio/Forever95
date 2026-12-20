@@ -2782,6 +2782,7 @@
 #define APP_PLAYSOUND_STACK_BALANCE 0x0400
 #define APP_PLAYSOUND_MMIO 0x0800
 #define APP_PLAYSOUND_MMIO_SEEK 0x1000
+#define APP_PLAYSOUND_MMIO_IN_PLACE 0x2000
 
 /* gui.pinball_calls, one bit per check of the calls NT 4.0's 3D Pinball needs (ADR-395, 396). */
 #define APP_PINBALL_MCI_OPEN 0x0001

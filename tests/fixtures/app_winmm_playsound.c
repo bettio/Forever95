@@ -26,7 +26,9 @@
  *     names one;
  *   - mmio (ADR-394): the tune's file walked down to its WAVE form, its
  *     "fmt " chunk and its samples, each read back as written, a chunk that
- *     is not there not found, and a file that is not there not opened.
+ *     is not there not found, and a file that is not there not opened; its
+ *     samples read in place from the open's buffer, as DirectX's samples
+ *     read a WAV.
  * It reports what it found in its exit status (ADR-029).
  */
 
@@ -117,6 +119,12 @@ __declspec(dllimport) unsigned int __stdcall mmioDescend(void *hmmio, MMCKINFO *
 __declspec(dllimport) unsigned int __stdcall mmioAscend(void *hmmio, MMCKINFO *lpck,
                                                         unsigned int wFlags);
 __declspec(dllimport) unsigned int __stdcall mmioClose(void *hmmio, unsigned int wFlags);
+__declspec(dllimport) unsigned int __stdcall mmioGetInfo(void *hmmio, MMIOINFO *lpmmioinfo,
+                                                         unsigned int wFlags);
+__declspec(dllimport) unsigned int __stdcall mmioSetInfo(void *hmmio, const MMIOINFO *lpmmioinfo,
+                                                         unsigned int wFlags);
+__declspec(dllimport) unsigned int __stdcall mmioAdvance(void *hmmio, MMIOINFO *lpmmioinfo,
+                                                         unsigned int wFlags);
 
 #define FOURCC(a, b, c, d)                                                                         \
     ((unsigned long) (a) | (unsigned long) (b) << 8 | (unsigned long) (c) << 16 |                  \
@@ -126,6 +134,8 @@ __declspec(dllimport) unsigned int __stdcall mmioClose(void *hmmio, unsigned int
 #define MMIO_FINDCHUNK 0x0010U
 #define MMIO_FINDRIFF 0x0020U
 #define MMIOERR_CHUNKNOTFOUND 265U
+#define MMIOERR_UNBUFFERED 266U
+#define MMIO_DEFAULTBUFFER 8192L
 #define TUNE_FILE "C:\\WINDOWS\\TUNE.WAV"
 #define QUIET_FILE "C:\\WINDOWS\\QUIET.WAV"
 
@@ -405,6 +415,63 @@ static int mmio_seeks(void)
     return ok && at == -1;
 }
 
+/*
+ * The tune's samples read in place, as DirectX's samples read a WAV: from
+ * the buffer an MMIO_ALLOCBUF open holds, refilled by mmioAdvance at its
+ * end, the open's place taken back by mmioSetInfo (the file's end next); an
+ * open without a buffer has none to advance.
+ */
+static int mmio_in_place(void)
+{
+    static char tune[] = TUNE_FILE;
+    MMCKINFO riff;
+    MMCKINFO chunk;
+    MMIOINFO info;
+    void *mmio = open_form(&riff);
+    unsigned int answer;
+    unsigned long i;
+    long at;
+    long got;
+    int ok;
+
+    if (mmio == 0) {
+        return 0;
+    }
+    app_fill(&chunk, 0, sizeof(chunk));
+    chunk.ckid = FOURCC('d', 'a', 't', 'a');
+    CALL(answer = mmioDescend(mmio, &chunk, &riff, MMIO_FINDCHUNK));
+    ok = answer == 0;
+    app_fill(&info, 0, sizeof(info));
+    CALL(answer = mmioGetInfo(mmio, &info, 0));
+    ok = ok && answer == 0 && info.cchBuffer == MMIO_DEFAULTBUFFER && info.pchBuffer != 0;
+    for (i = 0; ok && i < TUNE_BYTES; i++) {
+        if (info.pchNext == info.pchEndRead) {
+            CALL(answer = mmioAdvance(mmio, &info, MMIO_READ));
+            ok = answer == 0 && info.pchNext != info.pchEndRead;
+        }
+        if (ok) {
+            read_back[i] = (unsigned char) *info.pchNext++;
+        }
+    }
+    CALL(answer = mmioSetInfo(mmio, &info, 0));
+    CALL(at = mmioSeek(mmio, 0, 1));
+    CALL(got = mmioRead(mmio, (char *) read_back + TUNE_BYTES, 16));
+    ok = ok && answer == 0 && at == HEADER + TUNE_BYTES && got == 0 &&
+         same_bytes(read_back, tune_wav + HEADER, TUNE_BYTES);
+    CALL(mmioClose(mmio, 0));
+    CALL(mmio = mmioOpenA(tune, 0, MMIO_READ));
+    if (mmio == 0) {
+        return 0;
+    }
+    app_fill(&info, 0, sizeof(info));
+    CALL(answer = mmioGetInfo(mmio, &info, 0));
+    ok = ok && answer == 0 && info.cchBuffer == 0 && info.pchBuffer == 0;
+    CALL(answer = mmioAdvance(mmio, &info, MMIO_READ));
+    CALL(mmioClose(mmio, 0));
+
+    return ok && answer == MMIOERR_UNBUFFERED;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -467,6 +534,9 @@ void mainCRTStartup(void)
     }
     if (mmio_seeks()) {
         checks |= APP_PLAYSOUND_MMIO_SEEK;
+    }
+    if (mmio_in_place()) {
+        checks |= APP_PLAYSOUND_MMIO_IN_PLACE;
     }
     if (stack_balanced) {
         checks |= APP_PLAYSOUND_STACK_BALANCE;

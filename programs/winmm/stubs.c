@@ -127,10 +127,8 @@
     X(mixerMessage, 4, MMSYSERR_NODRIVER)                                                          \
     X(mixerOpen, 5, MMSYSERR_NODRIVER)                                                             \
     X(mixerSetControlDetails, 3, MMSYSERR_NODRIVER)                                                \
-    X(mmioAdvance, 3, MMSYSERR_NOTSUPPORTED)                                                       \
     X(mmioCreateChunk, 3, MMSYSERR_NOTSUPPORTED)                                                   \
     X(mmioFlush, 2, MMSYSERR_NOTSUPPORTED)                                                         \
-    X(mmioGetInfo, 3, MMSYSERR_NOTSUPPORTED)                                                       \
     X(mmioInstallIOProc16, 3, 0)                                                                   \
     X(mmioInstallIOProcA, 3, 0)                                                                    \
     X(mmioInstallIOProcW, 3, 0)                                                                    \
@@ -139,7 +137,6 @@
     X(mmioRenameW, 4, MMSYSERR_NOTSUPPORTED)                                                       \
     X(mmioSendMessage, 4, 0)                                                                       \
     X(mmioSetBuffer, 4, MMSYSERR_NOTSUPPORTED)                                                     \
-    X(mmioSetInfo, 3, MMSYSERR_NOTSUPPORTED)                                                       \
     X(mmioStringToFOURCCA, 2, 0)                                                                   \
     X(mmioStringToFOURCCW, 2, 0)                                                                   \
     X(mmioWrite, 3, -1)                                                                            \
