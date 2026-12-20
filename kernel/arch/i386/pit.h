@@ -53,6 +53,17 @@ void pit_set_rate(uint32_t factor);
  */
 uint32_t pit_elapsed(uint32_t *divisor);
 
+/** @brief The divisor channel 0 counts down from, read from no port */
+uint32_t pit_divisor(void);
+
+/**
+ * @brief How many times pit_elapsed has read channel 0
+ *
+ * Each read takes ports a virtual machine's monitor answers (ADR-416); a
+ * test holds that a measured timestamp counter took the reads over.
+ */
+uint32_t pit_reads(void);
+
 #ifdef __cplusplus
 }
 #endif

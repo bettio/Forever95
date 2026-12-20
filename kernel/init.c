@@ -352,6 +352,7 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     fpu_init();
     pit_init();
     set_stress();
+    scheduler_time_init();
     irq_register(PIT_IRQ_LINE, scheduler_tick, NULL);
     irq_unmask(PIT_IRQ_LINE);
     uint16_t lines_wanted = 1U << PIT_IRQ_LINE;

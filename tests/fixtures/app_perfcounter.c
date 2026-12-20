@@ -9,8 +9,10 @@
  *
  * The counter program: QueryPerformanceFrequency answers Windows 95's rate,
  * the PIT's input clock; QueryPerformanceCounter never goes back, moves within
- * a tick, and keeps that rate against the tick count over a sleep. It reports
- * what it found in its exit status (ADR-029).
+ * a tick, and keeps that rate against the tick count over a sleep. With
+ * /late it reads nothing until the kernel has measured the timestamp
+ * counter's rate (ADR-416). It reports what it found in its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -22,10 +24,13 @@ __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
+__declspec(dllimport) char *__stdcall GetCommandLineA(void);
 
 #define ERROR_NOACCESS 998UL
 #define WINDOWS_95_RATE 1193180UL
 #define READS 2000
+/* The kernel measures the counter's rate over its first 16 timer periods, then every 128. */
+#define LATE_MS 400UL
 #define SLEEP_MS 300UL
 /* A tick is 10 ms; the two clocks' readings around the sleep may each be one tick apart. */
 #define SLACK_MS 25L
@@ -133,11 +138,32 @@ static int bad_buffer_right(void)
            GetLastError() == ERROR_NOACCESS;
 }
 
+static int has_word(const char *line, const char *word)
+{
+    for (; *line != '\0'; line++) {
+        const char *a = line;
+        const char *b = word;
+
+        while (*b != '\0' && *a == *b) {
+            a++;
+            b++;
+        }
+        if (*b == '\0') {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
     int fine = 0;
 
+    if (has_word(GetCommandLineA(), "/late")) {
+        CALL(Sleep(LATE_MS));
+    }
     if (frequency_right()) {
         checks |= APP_PERFCOUNTER_FREQUENCY;
     }

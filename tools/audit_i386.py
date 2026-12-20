@@ -66,11 +66,13 @@ FORBIDDEN_REGISTERS = [
     ("cr4", re.compile(r"%cr4\b")),
 ]
 
-# The one place a later CPU's instructions may stand (ADR-400): the functions
-# whose names start so, and only the names given. cpu_vme_ runs CPUID once
-# EFLAGS.ID has been seen to change, and touches CR4 only where CPUID reports
-# VME, so an 80386 never reaches either.
+# The places a later CPU's instructions may stand (ADR-400, ADR-416): the
+# functions whose names start so, and only the names given. cpu_vme_ runs
+# CPUID once EFLAGS.ID has been seen to change, and touches CR4 only where
+# CPUID reports VME; cpu_tsc_ the same, and reads the timestamp counter only
+# where CPUID reports one. An 80386 never reaches any of them.
 GUARDED = [
+    ("cpu_tsc_", {"cpuid", "rdtsc"}),
     ("cpu_vme_", {"cpuid", "cr4"}),
 ]
 

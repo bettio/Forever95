@@ -247,6 +247,7 @@ endif()
 add_library(forever95_core OBJECT
     kernel/arch/i386/boot.S
     kernel/arch/i386/context.S
+    kernel/arch/i386/cpu_tsc.S
     kernel/arch/i386/cpu_vme.S
     kernel/arch/i386/exceptions.S
     kernel/arch/i386/fpu.c

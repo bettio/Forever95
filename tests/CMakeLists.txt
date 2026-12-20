@@ -5764,6 +5764,30 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:")
 
+    # ADR-416: the same reads once the timestamp counter's rate is measured,
+    # which read no PIT. The .486 twin above, with no counter, reads the PIT.
+    forever95_add_qemu_test(
+        NAME k32.perfcounter_tsc
+        APP "${FOREVER95_APP_PERFCOUNTER_FIXTURE}"
+        ARGS "/late"
+        LABELS "win32"
+        EXPECT
+            "TEST_BEGIN: k32.perfcounter_tsc"
+            "CHECK: perfcounter_frequency PASS"
+            "CHECK: perfcounter_monotonic PASS"
+            "CHECK: perfcounter_fine PASS"
+            "CHECK: perfcounter_rate PASS"
+            "CHECK: perfcounter_bad_buffer PASS"
+            "CHECK: perfcounter_stack_balance PASS"
+            "CHECK: perfcounter_tsc_measured PASS"
+            "CHECK: perfcounter_no_pit PASS"
+            "CHECK: via_syscall_gate PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:")
+
     # win32-gaps: EnumSystemLocalesA over the registry's lists of locales, as
     # Windows 95 reads them.
     forever95_build_pe_fixture(

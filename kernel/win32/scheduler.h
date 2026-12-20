@@ -324,6 +324,16 @@ uint32_t scheduler_milliseconds(void);
 uint64_t scheduler_counts(void);
 
 /**
+ * @brief Find whether the CPU has a timestamp counter to read time by
+ *
+ * Once at boot, before the timer's line is opened (ADR-416).
+ */
+void scheduler_time_init(void);
+
+/** @brief Whether the timestamp counter's rate is measured, so time reads take no port */
+bool scheduler_tsc_measured(void);
+
+/**
  * @brief Make every quantum shorter than a tick, for a stress run
  *
  * The timer interrupts @p factor times a tick, and each interrupt that finds

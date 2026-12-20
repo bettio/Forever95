@@ -10,6 +10,7 @@
 
 #include "component_irq.h"
 #include "cpu.h"
+#include "cpu_tsc.h"
 #include "deadlines.h"
 #include "fpu.h"
 #include "gdt.h"
@@ -67,6 +68,33 @@ static uint32_t interrupts_since_tick;
 /* scheduler_milliseconds' last answer, which no later one goes below. */
 static uint32_t last_milliseconds;
 static uint64_t last_counts;
+
+/*
+ * The timestamp counter, where the CPU has one (ADR-416): taken at each timer
+ * interrupt, it tells how far into its period a reading is with no port
+ * access, where the PIT takes several, each one an exit to a virtual
+ * machine's monitor. Its rate is measured against the interrupts themselves,
+ * a window of periods at a time, so a reading stays on the ticks; until the
+ * first window is measured, and on a CPU without the counter, the PIT is read
+ * as before. The first window is short, so that a program's first second
+ * reads the PIT little.
+ */
+#define TSC_FIRST_WINDOW_SHIFT 4U
+#define TSC_WINDOW_SHIFT 7U
+/* Fewer of the counter's steps to a period than this tell too little of it. */
+#define TSC_PERIOD_MIN 1024U
+/* A period's steps scaled below this, times a divisor, still fit 32 bits. */
+#define TSC_SCALED_LIMIT (1U << 18)
+
+static bool tsc_present;
+static uint64_t tsc_at_period;
+static bool tsc_window_open;
+static uint64_t tsc_window_start;
+static uint32_t tsc_window_periods;
+static uint32_t tsc_window_shift = TSC_FIRST_WINDOW_SHIFT;
+/* The counter's steps to a timer period, 0 while not measured; scaled down by tsc_scale. */
+static uint32_t tsc_per_period;
+static uint32_t tsc_scale;
 
 /* Where the controller waits while threads run, and resumes once none can. */
 static KernelContext runner_context;
@@ -685,11 +713,105 @@ static void serve_deadlines(void)
     cpu_interrupts_restore(flags);
 }
 
+/* A window's last period ended: the counter's rate, and the next window from here. */
+static void tsc_window_measured(uint64_t now)
+{
+    uint64_t steps = (now - tsc_window_start) >> tsc_window_shift;
+    uint32_t per_period = steps >= TSC_PERIOD_MIN && steps <= UINT32_MAX ? (uint32_t) steps : 0U;
+    uint32_t scale = 0;
+
+    while ((per_period >> scale) >= TSC_SCALED_LIMIT) {
+        scale++;
+    }
+    tsc_per_period = per_period;
+    tsc_scale = scale;
+    tsc_window_start = now;
+    tsc_window_periods = 0;
+    tsc_window_shift = TSC_WINDOW_SHIFT;
+}
+
+/* A timer interrupt: its period began now, by the counter. */
+static void tsc_period_began(uint64_t now)
+{
+    tsc_at_period = now;
+    if (!tsc_window_open) {
+        tsc_window_open = true;
+        tsc_window_start = now;
+        tsc_window_periods = 0;
+        return;
+    }
+    if (++tsc_window_periods == (1U << tsc_window_shift)) {
+        tsc_window_measured(now);
+    }
+}
+
+/*
+ * What channel 0 has counted since its period began, by the counter, with
+ * interrupts off: no port is read. Past the period's end, its interrupt not
+ * taken yet, the reading stands at the end. False while no rate is measured.
+ */
+static bool tsc_elapsed(uint32_t divisor, uint32_t *elapsed)
+{
+    uint32_t per_period = tsc_per_period;
+
+    if (per_period == 0) {
+        return false;
+    }
+
+    uint64_t since = cpu_tsc_read() - tsc_at_period;
+    uint32_t counted = divisor - 1U;
+
+    if (since < per_period) {
+        uint32_t share = ((uint32_t) since >> tsc_scale) * divisor / (per_period >> tsc_scale);
+
+        counted = share < counted ? share : counted;
+    }
+    *elapsed = counted;
+
+    return true;
+}
+
+/*
+ * The interrupts since the last tick and what channel 0 has counted into
+ * the current one, with interrupts off: by the timestamp counter where one is
+ * measured, else from the PIT, where a reload whose interrupt is still
+ * requested counts already (scheduler_milliseconds).
+ */
+static uint32_t into_tick(uint32_t *periods, uint32_t *divisor)
+{
+    uint32_t elapsed;
+
+    *periods = interrupts_since_tick;
+    *divisor = pit_divisor();
+    if (tsc_elapsed(*divisor, &elapsed)) {
+        return elapsed;
+    }
+    elapsed = pit_elapsed(divisor);
+    if (pic_master_requested(PIT_IRQ_LINE) && elapsed < *divisor / 2) {
+        (*periods)++;
+    }
+
+    return elapsed;
+}
+
+void scheduler_time_init(void)
+{
+    tsc_present = cpu_tsc_reported();
+}
+
+bool scheduler_tsc_measured(void)
+{
+    return tsc_per_period != 0;
+}
+
 void scheduler_tick(uint32_t line, void *context, const TrapFrame *frame)
 {
     (void) line;
     (void) context;
 
+    if (tsc_present) {
+        tsc_period_began(cpu_tsc_read());
+    }
     stats.ticks++;
     if (++interrupts_since_tick >= stress) {
         interrupts_since_tick = 0;
@@ -735,7 +857,8 @@ void scheduler_tick(uint32_t line, void *context, const TrapFrame *frame)
 /*
  * Milliseconds since the machine started, to the millisecond (ADR-389): the
  * ticks, the interrupts since the last one, and what channel 0 has counted
- * since its last reload, all read with interrupts off. A reload whose
+ * since its last reload, all read with interrupts off; that count by the
+ * timestamp counter where the CPU has one (ADR-416). A reload whose
  * interrupt is still requested counts already: the latched count then shows
  * the new period's start, less than half of it gone. QEMU's count can show
  * the reload before its timer requests the interrupt, so the answer is never
@@ -745,13 +868,10 @@ uint32_t scheduler_milliseconds(void)
 {
     uint32_t flags = cpu_interrupts_save();
     uint32_t divisor;
-    uint32_t elapsed = pit_elapsed(&divisor);
-    uint32_t periods = interrupts_since_tick;
+    uint32_t periods;
+    uint32_t elapsed = into_tick(&periods, &divisor);
     uint32_t whole = ticks;
 
-    if (pic_master_requested(PIT_IRQ_LINE) && elapsed < divisor / 2) {
-        periods++;
-    }
     cpu_interrupts_restore(flags);
 
     /* Microseconds into the tick: each interrupt's period is the tick's share. */
@@ -780,13 +900,8 @@ uint64_t scheduler_counts(void)
 {
     uint32_t flags = cpu_interrupts_save();
     uint32_t divisor;
-    uint32_t elapsed = pit_elapsed(&divisor);
-    uint32_t periods = interrupts_since_tick;
-
-    if (pic_master_requested(PIT_IRQ_LINE) && elapsed < divisor / 2) {
-        periods++;
-    }
-
+    uint32_t periods;
+    uint32_t elapsed = into_tick(&periods, &divisor);
     uint64_t now = (uint64_t) ticks * (divisor * stress) + periods * divisor + elapsed;
 
     if (now < last_counts) {
@@ -810,6 +925,10 @@ void scheduler_set_stress(uint32_t factor)
     stress = factor == 0 || factor > PIT_STRESS_MAX ? 1U : factor;
     interrupts_since_tick = 0;
     pit_set_rate(stress);
+    /* The period changed: the counter's rate is measured again. */
+    tsc_per_period = 0;
+    tsc_window_open = false;
+    tsc_window_shift = TSC_FIRST_WINDOW_SHIFT;
 
     cpu_interrupts_restore(flags);
 }

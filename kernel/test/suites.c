@@ -177,6 +177,7 @@
 #define K32_W95STUBS_SUITE "k32.w95stubs"
 #define ADVAPI32_W95STUBS_SUITE "advapi32.w95stubs"
 #define K32_PERFCOUNTER_SUITE "k32.perfcounter"
+#define K32_PERFCOUNTER_TSC_SUITE "k32.perfcounter_tsc"
 #define K32_SYSTEM_LOCALES_SUITE "k32.system_locales"
 #define K32_SUSPEND_SUITE "k32.suspend"
 #define K32_MULDIV_SUITE "k32.muldiv"
@@ -5914,6 +5915,22 @@ static void run_perfcounter_checks(const SuiteContext *context)
 
     run_self_checking_application(context, perfcounter_checks,
                                   sizeof(perfcounter_checks) / sizeof(perfcounter_checks[0]));
+}
+
+/*
+ * ADR-416: the same program, its reads made once the timestamp counter's rate
+ * is measured; they read no PIT. Its few reads before (the program's start)
+ * stay under the bound, a mutant's thousands do not.
+ */
+#define PERFCOUNTER_PIT_READS_MAX 200U
+
+static void run_perfcounter_tsc_checks(const SuiteContext *context)
+{
+    uint32_t reads = pit_reads();
+
+    run_perfcounter_checks(context);
+    qemu_test_check("perfcounter_tsc_measured", scheduler_tsc_measured());
+    qemu_test_check("perfcounter_no_pit", pit_reads() - reads < PERFCOUNTER_PIT_READS_MAX);
 }
 
 static void run_system_locales_checks(const SuiteContext *context)
@@ -14421,6 +14438,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_advapi32_w95stubs_checks(context);
     } else if (strcmp(name, K32_PERFCOUNTER_SUITE) == 0) {
         run_perfcounter_checks(context);
+    } else if (strcmp(name, K32_PERFCOUNTER_TSC_SUITE) == 0) {
+        run_perfcounter_tsc_checks(context);
     } else if (strcmp(name, K32_SYSTEM_LOCALES_SUITE) == 0) {
         run_system_locales_checks(context);
     } else if (strcmp(name, K32_SUSPEND_SUITE) == 0) {

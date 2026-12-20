@@ -27,6 +27,9 @@ _Static_assert(DIVISOR / PIT_STRESS_MAX > 1, "the fastest stress rate still divi
 /* The divisor channel 0 counts down from, as pit_set_rate last set it. */
 static uint32_t current_divisor = DIVISOR;
 
+/* pit_elapsed's reads of channel 0. */
+static uint32_t reads;
+
 void pit_init(void)
 {
     pit_set_rate(1);
@@ -48,6 +51,7 @@ void pit_set_rate(uint32_t factor)
 
 uint32_t pit_elapsed(uint32_t *divisor)
 {
+    reads++;
     ioport_outb(MODE_COMMAND, CHANNEL0_LATCH);
 
     uint32_t low = ioport_inb(CHANNEL0_DATA);
@@ -56,4 +60,14 @@ uint32_t pit_elapsed(uint32_t *divisor)
     *divisor = current_divisor;
 
     return count == 0 || count > current_divisor ? 0 : current_divisor - count;
+}
+
+uint32_t pit_divisor(void)
+{
+    return current_divisor;
+}
+
+uint32_t pit_reads(void)
+{
+    return reads;
 }
