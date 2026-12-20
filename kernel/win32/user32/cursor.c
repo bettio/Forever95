@@ -47,6 +47,17 @@ static void cursor_hide(GfxCursor *cursor, GfxSurface *surface)
     display_pointer(false, cursor->x, cursor->y, cursor->image);
 }
 
+/*
+ * The cursor taken off the desktop's surface for a drawing there. The pointer
+ * a display server draws over an exclusive program's buffer stays: the drawing
+ * never reaches the screen, and the pointer would be put back as it was (M4).
+ */
+static void cursor_hide_for_drawing(GfxCursor *cursor, GfxSurface *surface)
+{
+    damage_cursor(cursor);
+    gfx_cursor_hide(cursor, surface);
+}
+
 static void cursor_show(GfxCursor *cursor, GfxSurface *surface, int32_t x, int32_t y)
 {
     gfx_cursor_show(cursor, surface, x, y);
@@ -286,7 +297,7 @@ static void begin(const GuiRegion *region, bool carets)
     drawing_bounds = bounds;
     if (gfx_cursor_covers(&state->cursor,
                           gfx_rect(bounds.left, bounds.top, bounds.right, bounds.bottom))) {
-        cursor_hide(&state->cursor, surface);
+        cursor_hide_for_drawing(&state->cursor, surface);
         hidden_for_drawing = true;
     }
     if (touches_outline(bounds)) {
