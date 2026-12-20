@@ -191,12 +191,6 @@ static void name_of(const char *target, char *out)
 }
 
 /*
- * AddItem(command line, name, icon file, icon index, x, y, folder, hot key,
- * minimized): its shortcut in the conversation's group; ten arguments are
- * refused whole (98P2:25-27).
- */
-
-/*
  * The folder an item's target is in, its working directory when AddItem names
  * none (98P2:30-45): the root keeps its backslash, any other folder loses it.
  */
@@ -214,6 +208,12 @@ static void folder_of(const char *target, char *out)
     }
     lstrcpynA(out, target, end + 1);
 }
+
+/*
+ * AddItem(command line, name, icon file, icon index, x, y, folder, hot key,
+ * minimized): its shortcut in the conversation's group; ten arguments are
+ * refused whole (98P2:25-27).
+ */
 static BOOL add_item(Conversation *talk)
 {
     static ItemLinkRequest request;
