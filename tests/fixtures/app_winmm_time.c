@@ -265,6 +265,8 @@ void mainCRTStartup(void)
         CALL(Sleep(10));
     }
     CALL(answer = timeKillEvent(id));
+    /* Held past the next period: behind when its callback returns, the timer catches up nothing. */
+    CALL(Sleep(50));
     CALL(LeaveCriticalSection(&held));
     CALL(Sleep(100));
     if (id != 0 && answer == TIMERR_NOERROR && blocked_calls == 1 &&
