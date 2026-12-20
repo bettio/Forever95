@@ -522,7 +522,8 @@ void gui_paint_caption(GfxSurface *surface, const GuiWindow *window, const char 
  * with button face inside them; a thin border is one line of the window
  * frame colour.
  */
-static void frame_in(GfxSurface *surface, const GuiWindow *window, RECT clip)
+static void frame_in(GfxSurface *surface, const GuiWindow *window, RECT clip,
+                     int32_t menu_bar_height)
 {
     GfxRect limit = to_gfx(clip);
     GfxRect outer = to_gfx(window->window);
@@ -569,9 +570,15 @@ static void frame_in(GfxSurface *surface, const GuiWindow *window, RECT clip)
 
     /*
      * A client edge is sunken: shadow grey above and left, white below and
-     * right, and inside it black and light grey (Q16EDIT).
+     * right, and inside it black and light grey (Q16EDIT). It goes around
+     * what is below a menu bar, as Windows 95 drew Solitaire's (the w16-games
+     * run).
      */
     if ((window->ex_style & WS_EX_CLIENTEDGE) != 0) {
+        client.top += menu_bar_height;
+        if (client.top > client.bottom) {
+            client.top = client.bottom;
+        }
         edge_in(surface, &limit, to_gfx(client), GUI_EDGE_SUNKEN, 0);
     }
 }
@@ -968,13 +975,14 @@ void gui_paint_scroll_bar(GfxSurface *surface, const GuiWindow *window, uint32_t
 }
 
 void gui_paint_frame(GfxSurface *surface, const GuiWindow *window, const char *title, bool active,
-                     const GfxIconImage *icon, bool grip, const GuiRegion *visible)
+                     const GfxIconImage *icon, bool grip, int32_t menu_bar_height,
+                     const GuiRegion *visible)
 {
     for (uint32_t index = 0; index < visible->count; index++) {
         RECT clip = gui_rect_intersect(
             gui_rect_intersect(visible->rects[index], screen_of(surface)), window->window);
 
-        frame_in(surface, window, clip);
+        frame_in(surface, window, clip, menu_bar_height);
         scroll_bars_in(surface, window, clip, grip);
     }
 

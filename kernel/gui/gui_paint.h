@@ -175,10 +175,13 @@ void gui_paint_size_box(GfxSurface *surface, const GuiRegion *visible, RECT rect
  * and one down as DrawIconEx draws it (Q37ICON small), or NULL for none
  * @param grip Whether its size box, where both scroll bars meet, shows the
  * size grip, as one that sizes a window does (gui_window_box_sizes)
+ * @param menu_bar_height How tall its menu bar is, 0 for none: a client edge
+ * goes around what is below it, the bar being USER32's to draw
  * @param visible What of the window may be drawn on, in screen coordinates
  */
 void gui_paint_frame(GfxSurface *surface, const GuiWindow *window, const char *title, bool active,
-                     const GfxIconImage *icon, bool grip, const GuiRegion *visible);
+                     const GfxIconImage *icon, bool grip, int32_t menu_bar_height,
+                     const GuiRegion *visible);
 
 /**
  * @brief Draw only the caption, as activation changes it

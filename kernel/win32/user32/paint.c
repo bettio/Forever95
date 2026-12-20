@@ -711,8 +711,11 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
     if (caption_only) {
         gui_paint_caption(surface, window, title, active, icon, &visible);
     } else {
+        RECT bar = user32_menu_bar_rect(window);
+
         gui_paint_frame(surface, window, title, active, icon,
-                        gui_window_box_sizes(&user32_desktop()->windows, window) != NULL, &visible);
+                        gui_window_box_sizes(&user32_desktop()->windows, window) != NULL,
+                        bar.bottom - bar.top, &visible);
     }
     user32_draw_end();
 }

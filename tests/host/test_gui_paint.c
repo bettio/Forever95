@@ -109,7 +109,7 @@ static void test_frame_pixels(void)
     reset();
     gui_region_init(&whole, window.window);
     gui_paint_frame(&surface, &window, "", true, caption_icon(),
-                    (window.style & WS_THICKFRAME) != 0, &whole);
+                    (window.style & WS_THICKFRAME) != 0, 0, &whole);
 
     expect_pixel("the outer top edge", 300, 40, LIGHT_3D);
     expect_pixel("the inner top edge", 300, 41, WHITE);
@@ -139,6 +139,35 @@ static void test_frame_pixels(void)
     expect_pixel("nothing outside the window", 360, 280, SENTINEL);
 }
 
+/*
+ * A frame with a menu bar and a client edge, as 16-bit Solitaire makes it:
+ * the edge goes around what is below the bar, its top lines on the bar's
+ * next two rows and its right side starting there, as Windows 95 drew it
+ * (the w16-games run); the bar's own rows are USER32's, not the frame's.
+ */
+static void test_frame_menu_edge(void)
+{
+    GuiWindow window = u02_window();
+    GuiRegion whole;
+
+    window.ex_style = WS_EX_CLIENTEDGE;
+    reset();
+    gui_region_init(&whole, window.window);
+    gui_paint_frame(&surface, &window, "", true, caption_icon(), false, 19, &whole);
+
+    expect_pixel("the bar's last row is not the frame's", 200, 81, SENTINEL);
+    expect_pixel("the bar's right end is not the edge's", 355, 81, SENTINEL);
+    expect_pixel("the bar's left end is not the edge's", 44, 81, SENTINEL);
+    expect_pixel("the edge's outer top line, below the bar", 200, 82, SHADOW);
+    expect_pixel("the edge's inner top line", 200, 83, BLACK);
+    expect_pixel("the outer right line starts on the outer top line's row", 355, 82, WHITE);
+    expect_pixel("the inner right line starts on the inner top line's row", 354, 83, LIGHT_3D);
+    expect_pixel("the outer top line reaches the inner right line's column", 354, 82, SHADOW);
+    expect_pixel("the outer left line", 44, 100, SHADOW);
+    expect_pixel("the inner left line", 45, 100, BLACK);
+    expect_pixel("the client is not the frame's", 200, 84, SENTINEL);
+}
+
 static void test_caption(void)
 {
     GuiWindow window = u02_window();
@@ -148,7 +177,7 @@ static void test_caption(void)
     reset();
     gui_region_init(&whole, window.window);
     gui_paint_frame(&surface, &window, "U02PAINT", false, caption_icon(),
-                    (window.style & WS_THICKFRAME) != 0, &whole);
+                    (window.style & WS_THICKFRAME) != 0, 0, &whole);
     expect_pixel("an inactive caption is grey", 300, 50, SHADOW);
 
     gui_paint_caption(&surface, &window, "U02PAINT", true, caption_icon(), &whole);
@@ -436,7 +465,7 @@ static void test_covered(void)
     gui_region_init(&visible, window.window);
     gui_region_subtract(&visible, above);
     gui_paint_frame(&surface, &window, "U02PAINT U02PAINT U02PAINT", true, caption_icon(),
-                    (window.style & WS_THICKFRAME) != 0, &visible);
+                    (window.style & WS_THICKFRAME) != 0, 0, &visible);
     gui_paint_fill(&surface, &visible, window.client, WHITE);
     GfxFace face = spleen();
 
@@ -783,6 +812,7 @@ static void test_bar_track_sides(void)
 void test_gui_paint(void)
 {
     test_frame_pixels();
+    test_frame_menu_edge();
     test_caption();
     test_caption_ellipsis();
     test_caption_disabled_button();

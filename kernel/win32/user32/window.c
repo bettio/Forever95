@@ -187,14 +187,32 @@ bool user32_send_with(const GuiCall *call, uint32_t hwnd, uint32_t message, uint
                         result_out);
 }
 
+/*
+ * Windows 95's order, as its Solitaire's frame showed it (the w16-games run):
+ * the menu bar across the frame's client, as wide as user32_menu_bar_rect
+ * paints it, then the client edge around what is below the bar.
+ */
 RECT user32_styled_client_of(const GuiWindow *window, RECT placed)
 {
-    RECT client = gui_frame_client_ex(window->style, window->ex_style, placed);
+    RECT client = gui_frame_client_ex(window->style, window->ex_style & ~WS_EX_CLIENTEDGE, placed);
 
     if (window->menu != 0) {
-        client.top += user32_menu_bar_height(window, client);
+        client.top += user32_menu_bar_height(
+            window, gui_frame_client(window->style, window->ex_style, placed));
         if (client.top > client.bottom) {
             client.top = client.bottom;
+        }
+    }
+    if ((window->ex_style & WS_EX_CLIENTEDGE) != 0) {
+        client.left += GUI_FRAME_CLIENT_EDGE;
+        client.top += GUI_FRAME_CLIENT_EDGE;
+        client.right -= GUI_FRAME_CLIENT_EDGE;
+        client.bottom -= GUI_FRAME_CLIENT_EDGE;
+        if (client.right < client.left) {
+            client.right = client.left;
+        }
+        if (client.bottom < client.top) {
+            client.bottom = client.top;
         }
     }
     /* The bars are inside a client edge, below a menu bar (Q23SCROL, Q22MEMO). */

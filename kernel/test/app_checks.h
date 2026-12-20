@@ -3484,6 +3484,15 @@
 #define APP_W16_EXTRACT_FILE_INFO 0x0010
 #define APP_W16_EXTRACT_NONE 0x0020
 
+/*
+ * gui.w16_menu_edge: the frame 16-bit Solitaire makes, a menu bar and a client
+ * edge, as Windows 95 lays it out and draws it (ADR-516).
+ */
+#define APP_W16_MENU_EDGE_CLIENT 0x0001
+#define APP_W16_MENU_EDGE_HIT 0x0002
+#define APP_W16_MENU_EDGE_CORNER 0x0004
+#define APP_W16_MENU_EDGE_BARE 0x0008
+
 /* gui.w16_watch: an installer from C: watched to its box and its end (ADR-283). */
 #define APP_W16_WATCH_STARTED 0x0001
 #define APP_W16_WATCH_DIALOG 0x0002

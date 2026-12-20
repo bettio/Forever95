@@ -421,6 +421,7 @@
 #define GUI_W16_RUN_SUITE "gui.w16_run"
 #define GUI_W16_WATCH_SUITE "gui.w16_watch"
 #define GUI_W16_EXTRACT_ICON_SUITE "gui.w16_extract_icon"
+#define GUI_W16_MENU_EDGE_SUITE "gui.w16_menu_edge"
 #define GUI_W16_GAME_SUITE "gui.w16_game"
 #define GUI_WRITE_README_SUITE "gui.write_readme"
 #define GUI_ACROBAT_SETUP_SUITE "gui.acrobat_setup"
@@ -5355,6 +5356,19 @@ static void run_w16_extract_icon_suite(const SuiteContext *context)
     };
 
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+}
+
+/* ADR-516: the frame 16-bit Solitaire makes, laid out and drawn as Windows 95's. */
+static void run_w16_menu_edge_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"w16_menu_edge_client", APP_W16_MENU_EDGE_CLIENT},
+        {"w16_menu_edge_hit", APP_W16_MENU_EDGE_HIT},
+        {"w16_menu_edge_corner", APP_W16_MENU_EDGE_CORNER},
+        {"w16_menu_edge_bare", APP_W16_MENU_EDGE_BARE},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
 }
 
 /* ADR-283: a 16-bit installer from C: watched to its box, which is answered, and its end. */
@@ -14843,6 +14857,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_w16_watch_suite(context);
     } else if (strcmp(name, GUI_W16_EXTRACT_ICON_SUITE) == 0) {
         run_w16_extract_icon_suite(context);
+    } else if (strcmp(name, GUI_W16_MENU_EDGE_SUITE) == 0) {
+        run_w16_menu_edge_suite(context);
     } else if (strcmp(name, GUI_W16_GAME_SUITE) == 0) {
         run_w16_game_suite(context);
     } else if (strcmp(name, GUI_WRITE_README_SUITE) == 0) {

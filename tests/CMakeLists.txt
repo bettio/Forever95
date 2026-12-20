@@ -25945,10 +25945,19 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_local_binary(
                 sol_icon "w16/games/icon-sol.bmp"
                 "887087ae830f55aa74b3ba30275d12d5961ab2c0e56d00e9097e812b4d00147f")
+            # Its frame's top right: the menu bar's last 40 columns, the client
+            # edge below the bar and the table under it, as Windows 95 drew them
+            # (ADR-516).
+            forever95_local_binary(
+                sol_frame "w16/games/sol-frame.bmp"
+                "fc5eadde0439a72b620762e19b2d79f2b8bc68f842aee0728e16a0efa388de71")
             if(sol_exe)
                 set(sol_holds "")
                 if(sol_icon)
                     list(APPEND sol_holds "icon 16" "${sol_icon}")
+                endif()
+                if(sol_frame)
+                    list(APPEND sol_holds "window 557 22" "${sol_frame}")
                 endif()
                 forever95_add_w16_game_test(sol sol.txt
                     ENTRIES "file WINDOWS\\SOL.EXE ${sol_exe}\n"
@@ -26562,6 +26571,38 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "APP: fault"
                     "USER_EXCEPTION:"
                     "PANIC:")
+
+            # ADR-516: the frame 16-bit Solitaire makes, made by a 32-bit
+            # program: a menu bar across the frame and the client edge around
+            # what is below it, as Windows 95 drew Solitaire's (the w16-games
+            # run): the client where the parts' sizes put it, the bar's rows
+            # hit as HTMENU, the edge's corner's pixels, and the same frame
+            # without the edge.
+            forever95_build_pe_fixture(
+                NAME app_w16_menu_edge
+                SOURCE app_w16_menu_edge.c
+                DEF kernel32_w16_menu_edge.def
+                LIBRARIES user32_w16_menu_edge.def gdi32_w16_menu_edge.def
+                PROFILE minimal
+                GUI
+                OUT_VARIABLE w16_menu_edge_fixture)
+            forever95_add_qemu_test(
+                NAME gui.w16_menu_edge
+                APP "${w16_menu_edge_fixture}"
+                LABELS "gui;win32;win16"
+                EXPECT
+                    "TEST_BEGIN: gui.w16_menu_edge"
+                    "CHECK: w16_menu_edge_client PASS"
+                    "CHECK: w16_menu_edge_hit PASS"
+                    "CHECK: w16_menu_edge_corner PASS"
+                    "CHECK: w16_menu_edge_bare PASS"
+                    "CHECK: gui_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "APP: fault"
+                    "FAIL_REASON:"
+                    "PANIC:"
+                    "USER_EXCEPTION:")
 
             # W1's Q101DLG: a 16-bit dialog from its template, the messages it
             # and a custom control get as it is made, its controls, Tab, an
