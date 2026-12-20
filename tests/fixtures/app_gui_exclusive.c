@@ -197,6 +197,23 @@ static void bars(const BUFFERS *buffers)
     }
 }
 
+/*
+ * A block written into the shown buffer with no present after it: the
+ * screen scans it out as a card scans its video memory (M4's scan-out).
+ */
+static void block(const BUFFERS *buffers)
+{
+    unsigned char *rows = (unsigned char *) buffers->buffers[0];
+
+    for (unsigned long y = 200; y < 264; y++) {
+        unsigned short *row = (unsigned short *) (rows + y * buffers->pitch);
+
+        for (unsigned long x = 300; x < 396; x++) {
+            row[x] = 0x7C00;
+        }
+    }
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -236,6 +253,8 @@ void mainCRTStartup(void)
         if (private_call(PRESENT_CALL, 0, 0, 0) == DONE) {
             checks |= APP_EXCL_SHOWN;
         }
+        block(&buffers);
+        Sleep(80);
         /* A wait for a message, with the bars on the screen: the suite holds that frame. */
         SetTimer(window, 1, 300, 0);
         while (GetMessageA(&msg, 0, 0, 0) > 0 && msg.message != WM_TIMER) {

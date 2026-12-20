@@ -30,9 +30,11 @@
 #include "phys.h"
 #include "physmap.h"
 #include "process.h"
+#include "scheduler.h"
 #include "served.h"
 #include "thread.h"
 #include "user_startup.h"
+#include "vm.h"
 
 #define DESKTOP_BITS 32U
 
@@ -95,6 +97,59 @@ static AddressSpace *space_of(uint32_t pid)
     Win32Process *process = process_find_running(pid);
 
     return process != NULL ? process_address_space_of(process) : NULL;
+}
+
+/* A page map of the largest buffer the display takes: 16 MiB of 4 KiB pages. */
+#define SCAN_MAP_BYTES 512U
+
+/*
+ * The shown buffer scanned out as a card scans its video memory: what the
+ * owner wrote there since the last look reaches the screen whether a
+ * DirectDraw call presented it or not (a movie player decodes into the
+ * primary through a pointer kept from a Lock). The rows its dirtied pages
+ * hold are presented at the next post and the pages marked clean again, at
+ * most once a tick, from where pending work is served with interrupts off:
+ * the owner cannot write between the look and the clearing.
+ */
+void user32_exclusive_scan_out(void)
+{
+    static uint32_t looked_at;
+    uint32_t shown = display_shown();
+    uint32_t now = scheduler_ticks();
+
+    if (exclusive.buffers.count == 0 || shown == 0 || shown > exclusive.buffers.count ||
+        now == looked_at) {
+        return;
+    }
+    looked_at = now;
+
+    AddressSpace *space = space_of(exclusive.pid);
+    uint32_t index = shown - 1U;
+    uint32_t pitch = exclusive.buffers.pitch;
+    uint32_t size = pitch * exclusive.buffers.height;
+    uint32_t pages = (size + PHYS_FRAME_SIZE - 1U) / PHYS_FRAME_SIZE;
+    uint8_t map[SCAN_MAP_BYTES];
+
+    if (space == NULL || exclusive.buffer_at[index] == 0 || pages > SCAN_MAP_BYTES * 8U ||
+        vm_dirty_pages(&space->vm, exclusive.buffer_at[index], size, map, pages) == 0) {
+        return;
+    }
+    vm_clear_dirty_range(&space->vm, exclusive.buffer_at[index], size);
+
+    uint32_t first = pages;
+    uint32_t last = 0;
+
+    for (uint32_t page = 0; page < pages; page++) {
+        if ((map[page / 8U] & (1U << (page % 8U))) != 0) {
+            first = page < first ? page : first;
+            last = page;
+        }
+    }
+
+    uint32_t bottom = ((last + 1U) * PHYS_FRAME_SIZE + pitch - 1U) / pitch;
+
+    display_buffer_rows(index, first * PHYS_FRAME_SIZE / pitch,
+                        bottom < exclusive.buffers.height ? bottom : exclusive.buffers.height);
 }
 
 /* The buffers given back: out of the owner's space while it is there, the screen the desktop's. */

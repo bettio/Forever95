@@ -715,6 +715,14 @@ bool display_buffer_show(uint32_t index, bool whole, int32_t left, int32_t top, 
     return wait_presented();
 }
 
+void display_buffer_rows(uint32_t index, uint32_t top, uint32_t bottom)
+{
+    if (!served.in_use || served.shown != index + 1U || top >= bottom) {
+        return;
+    }
+    buffer_damage(0, (int32_t) top, (int32_t) served.buffers.width, (int32_t) bottom);
+}
+
 void display_desktop_show(void)
 {
     if (served.shown == 0) {

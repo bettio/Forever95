@@ -810,6 +810,8 @@ void user32_thread_ended(uint32_t tid);
 uint32_t user32_display_call(uint32_t id, uint32_t ecx, uint32_t edx, uint32_t ebx);
 extern bool user32_exclusive_pending;
 void user32_exclusive_settle(void);
+/* The shown buffer's pages its owner wrote, presented as a card scans out video memory. */
+void user32_exclusive_scan_out(void);
 uint32_t user32_exclusive_state(void);
 
 /**

@@ -27,6 +27,7 @@
 
 #ifdef CONFIG_GUI
 #include "served.h"
+#include "user32.h"
 #endif
 
 /*
@@ -299,6 +300,7 @@ void scheduler_serve_pending(void)
     init_services_wake_readers();
     component_irqs_serve();
 #ifdef CONFIG_GUI
+    user32_exclusive_scan_out();
     display_serve_pending();
 #endif
 

@@ -139,6 +139,14 @@ void display_buffers_give(void);
 bool display_buffer_show(uint32_t index, bool whole, int32_t left, int32_t top, int32_t right,
                          int32_t bottom);
 
+/**
+ * @brief Rows of the shown buffer written outside any present, presented at the next post
+ *
+ * Nothing when @p index is not the buffer shown: the scan-out of an exclusive
+ * program's buffer (M4).
+ */
+void display_buffer_rows(uint32_t index, uint32_t top, uint32_t bottom);
+
 /** @brief The depth programs are told the screen has: 16 while an exclusive program's mode is. */
 uint32_t display_reported_bits(void);
 
