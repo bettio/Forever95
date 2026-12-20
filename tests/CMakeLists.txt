@@ -10537,6 +10537,96 @@ if(FOREVER95_GUI)
                 "PANIC:")
     endif()
 
+    # An installer run from its CD to its last box (local), as a person runs
+    # it: every box answered with its default button, but its DirectX
+    # question with No; then what it left held to what the same installer
+    # left on Windows 95 (its files and folders, shortcuts and registry
+    # values). C: is a 512 MiB disk with the system files the installer's
+    # programs load, a blank D: puts the CD at E: as the reference machine
+    # had it, and every specific comes from local/private.cmake
+    # (FOREVER95_INSTALLER_DISC, _CHECKS and _LINKS). Each run writes the
+    # whole install, about 230 MB, so the test is registered only with
+    # -DFOREVER95_INSTALLER_RUN=ON and never runs in a full ctest.
+    option(FOREVER95_INSTALLER_RUN "Register the local installer run, which writes its install" OFF)
+    if(FOREVER95_INSTALLER_RUN)
+        include("${CMAKE_SOURCE_DIR}/local/private.cmake" OPTIONAL)
+    endif()
+    if(FOREVER95_INSTALLER_RUN AND EXISTS "${FOREVER95_INSTALLER_DISC}" AND
+       EXISTS "${FOREVER95_INSTALLER_CHECKS}")
+        set(installer_links "")
+        set(installer_link_files "")
+        set(installer_link_number 0)
+        foreach(link IN LISTS FOREVER95_INSTALLER_LINKS)
+            math(EXPR installer_link_number "${installer_link_number} + 1")
+            string(APPEND installer_links "file INSTALL\\LNK${installer_link_number}.LNK ${link}\n")
+            list(APPEND installer_link_files "${link}")
+        endforeach()
+        set(installer_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/installer_setup.txt")
+        forever95_write_if_changed("${installer_manifest}"
+            "dir WINDOWS\n"
+            "dir WINDOWS\\SYSTEM\n"
+            "dir WINDOWS\\TEMP\n"
+            "dir \"WINDOWS\\Start Menu\"\n"
+            "dir \"WINDOWS\\Start Menu\\Programs\"\n"
+            "file WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\n"
+            "file WINDOWS\\SYSTEM\\VERSION.DLL ${FOREVER95_VERSION_LIBRARY}\n"
+            "file WINDOWS\\SYSTEM\\OLE32.DLL ${FOREVER95_OLE32_LIBRARY}\n"
+            "file WINDOWS\\SYSTEM\\OLEAUT32.DLL ${FOREVER95_OLEAUT32_LIBRARY}\n"
+            "file WINDOWS\\SYSTEM\\WINSPOOL.DRV ${FOREVER95_WINSPOOL_LIBRARY}\n"
+            "file WINDOWS\\SYSTEM\\WINMM.DLL ${FOREVER95_WINMM_LIBRARY}\n"
+            "file WINDOWS\\SYSTEM\\COMCTL32.DLL ${FOREVER95_COMCTL32_LIBRARY}\n"
+            "dir INSTALL\n"
+            "file INSTALL\\CHECKS.TXT ${FOREVER95_INSTALLER_CHECKS}\n"
+            "${installer_links}")
+        forever95_build_disk(
+            NAME installer_setup
+            IDE
+            IDE_MIB 512
+            MANIFEST "${installer_manifest}"
+            FILES "${FOREVER95_W16HOST_PROGRAM}" "${FOREVER95_VERSION_LIBRARY}"
+                  "${FOREVER95_OLE32_LIBRARY}" "${FOREVER95_OLEAUT32_LIBRARY}"
+                  "${FOREVER95_WINSPOOL_LIBRARY}" "${FOREVER95_WINMM_LIBRARY}"
+                  "${FOREVER95_COMCTL32_LIBRARY}" "${FOREVER95_INSTALLER_CHECKS}"
+                  ${installer_link_files}
+            OUT_VARIABLE installer_setup_disk)
+        forever95_write_if_changed("${CMAKE_CURRENT_BINARY_DIR}/disks/installer_d.txt" "dir D\n")
+        forever95_build_disk(
+            NAME installer_d
+            IDE
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/installer_d.txt"
+            OUT_VARIABLE installer_d_disk)
+        forever95_add_runtime_test(
+            NAME gui.installer_setup
+            INIT
+            SHELL "${install_watch_fixture}"
+            SHELL_ARGS "C:\\INSTALL\\CHECKS.TXT"
+            SYSTEM c_ide_d_ide_cd
+            DRIVE installer_setup
+            SLAVE_DRIVE installer_d
+            CD "${FOREVER95_INSTALLER_DISC}"
+            MEMORY 128
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+            LABELS "runtime;gui;component;win16;local"
+            TIMEOUT 2700
+            EXPECT
+                "INIT: the registry is kept in C:\\WINDOWS"
+                "INIT: E: mounted"
+                "LOADED: E:\\"
+                "LOADED: C:\\WINDOWS\\SYSTEM\\VERSION.DLL"
+                "LOADED: C:\\WINDOWS\\SYSTEM\\OLE32.DLL"
+                "ended, exit code 4183426043"
+                "INIT: shutting down"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "WATCH:"
+                "APP: fault"
+                "DLL_STUB:"
+                "K32_UNIMPLEMENTED:"
+                "PANIC:"
+                "USER_EXCEPTION:")
+    endif()
+
     if(wordpad_ready)
         string(CONCAT wordpad_disk_entries
             "dir \"Program Files\"\n"
