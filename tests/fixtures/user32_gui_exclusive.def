@@ -5,7 +5,9 @@ CreateWindowExA@48
 DefWindowProcA@16
 ShowWindow@8
 SetForegroundWindow@4
-ShowCursor@4
+LoadCursorA@8
+SetCursor@4
+SetCursorPos@8
 GetDC@4
 ReleaseDC@8
 GetSystemMetrics@4

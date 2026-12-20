@@ -84,7 +84,9 @@ __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg
                                                     unsigned int wParam, long lParam);
 __declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
 __declspec(dllimport) int __stdcall SetForegroundWindow(void *hWnd);
-__declspec(dllimport) int __stdcall ShowCursor(int bShow);
+__declspec(dllimport) void *__stdcall LoadCursorA(void *hInstance, const char *lpCursorName);
+__declspec(dllimport) void *__stdcall SetCursor(void *hCursor);
+__declspec(dllimport) int __stdcall SetCursorPos(int X, int Y);
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
 __declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
 __declspec(dllimport) int __stdcall GetSystemMetrics(int nIndex);
@@ -125,6 +127,7 @@ __declspec(dllimport) int __stdcall GetDeviceCaps(void *hdc, int nIndex);
 #define WM_QUIT 0x0012U
 #define WM_TIMER 0x0113U
 #define PM_REMOVE 1U
+#define IDC_ARROW ((const char *) 32512)
 
 static unsigned long private_call(unsigned long id, unsigned long ecx, unsigned long edx,
                                   unsigned long ebx)
@@ -231,13 +234,13 @@ void mainCRTStartup(void)
 
     instance = GetModuleHandleA(0);
     wc.lpfnWndProc = (void *) procedure;
+    wc.hCursor = LoadCursorA(0, IDC_ARROW);
     wc.hInstance = instance;
     wc.lpszClassName = "ExclusiveScreen";
     RegisterClassA(&wc);
     window = CreateWindowExA(0, "ExclusiveScreen", "", WS_POPUP | WS_VISIBLE, 0, 0, 640, 480, 0, 0,
                              instance, 0);
     SetForegroundWindow(window);
-    ShowCursor(0);
 
     if (private_call(MEMORY_CALL, 0, 0, 0) == STANDARD_VGA_MEMORY) {
         checks |= APP_EXCL_MEMORY;
@@ -256,6 +259,12 @@ void mainCRTStartup(void)
         checks |= APP_EXCL_BUFFERS;
     }
     if ((checks & APP_EXCL_BUFFERS) != 0) {
+        /*
+         * The pointer stands still in the rows the block below changes: the
+         * screen writes those rows again and must draw the pointer over them.
+         */
+        SetCursorPos(400, 220);
+        SetCursor(wc.hCursor);
         bars(&buffers);
         if (private_call(PRESENT_CALL, 0, 0, 0) == DONE) {
             checks |= APP_EXCL_SHOWN;

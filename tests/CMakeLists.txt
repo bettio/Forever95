@@ -20150,13 +20150,13 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     forever95_add_qemu_test(
         NAME gui.exclusive_screen
         APP "${gui_exclusive_fixture}"
-        SCREENDUMP "8bf08b6bae8ea99dd1c0eaacb7e37fe3c0c639726fc8b33ecbf89465a3bf5fbe"
+        SCREENDUMP "12689456b8267c557050c421587644b3dc8215809ad699bd5ab4a96860824209"
         LABELS "gui;gfx;win32"
         TIMEOUT 60
         EXPECT
             "TEST_BEGIN: gui.exclusive_screen"
             "GUI_FRAME_READY: scene=exclusive"
-            "GUI_FRAME_HASH: scene=exclusive fmt=rgb24 w=800 h=600 sha256=8bf08b6bae8ea99dd1c0eaacb7e37fe3c0c639726fc8b33ecbf89465a3bf5fbe"
+            "GUI_FRAME_HASH: scene=exclusive fmt=rgb24 w=800 h=600 sha256=12689456b8267c557050c421587644b3dc8215809ad699bd5ab4a96860824209"
             "CHECK: excl_taken PASS"
             "CHECK: excl_mode PASS"
             "CHECK: excl_buffers PASS"

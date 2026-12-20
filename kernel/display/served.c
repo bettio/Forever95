@@ -377,17 +377,26 @@ static bool in_thread(void)
 
 bool display_flush(void)
 {
-    /* While a buffer is shown the desktop is not on the screen: its posts wait for its return. */
-    if (!served.in_use || served.shown != 0) {
+    if (!served.in_use) {
         return true;
     }
-    display_damage(0, 0, (int32_t) served.surface.width, (int32_t) served.surface.height);
+    /*
+     * While a buffer is shown the desktop is not on the screen: its posts wait
+     * for its return, and the flush waits for the buffer's own, the pointer the
+     * server draws over it included.
+     */
+    if (served.shown == 0) {
+        display_damage(0, 0, (int32_t) served.surface.width, (int32_t) served.surface.height);
+    }
     for (uint32_t tick = 0; tick < FLUSH_TICKS; tick++) {
         post();
         if (!served.in_use) {
             return true;
         }
-        if (!served.pending && served.header->presented == served.header->posted) {
+
+        bool waiting = served.shown == 0 ? served.pending : served.buffer_pending;
+
+        if (!waiting && served.header->presented == served.header->posted) {
             return true;
         }
         if (in_thread()) {
