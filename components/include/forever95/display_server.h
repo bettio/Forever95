@@ -20,7 +20,7 @@
  * the second holds the pointer's colours (DisplayPointerColours).
  */
 #define DISPLAY_SERVER_MAGIC 0x50534446U
-#define DISPLAY_SERVER_VERSION 4U
+#define DISPLAY_SERVER_VERSION 5U
 #define DISPLAY_SERVER_REGION_SIZE 0x2000U
 /* The most sizes a server lists (version 2). */
 #define DISPLAY_SERVER_MODES 32U
@@ -35,6 +35,8 @@
 #define DISPLAY_SERVER_BUFFERS 4U
 /* The pointer's side, in pixels (version 3). */
 #define DISPLAY_POINTER_SIZE 32U
+/* The most rectangles of the desktop a post draws over a shown buffer (version 5). */
+#define DISPLAY_OVERLAY_MAX 16U
 
 /* A size the server can show the desktop at. */
 typedef struct
@@ -42,6 +44,15 @@ typedef struct
     uint32_t width;
     uint32_t height;
 } DisplayMode;
+
+/* A rectangle of the screen, right and bottom outside it (version 5). */
+typedef struct
+{
+    int32_t left;
+    int32_t top;
+    int32_t right;
+    int32_t bottom;
+} DisplayRect;
 
 typedef struct
 {
@@ -126,6 +137,16 @@ typedef struct
      * it knows of none.
      */
     volatile uint32_t card_memory;
+    /*
+     * Version 5: the windows above an exclusive program's own, which Windows
+     * 95's GDI draws on the screen over its picture (ADR-417): rectangles of
+     * the desktop, in the buffers' coordinates, drawn over a shown buffer and
+     * under the pointer; and a number the kernel counts up whenever they, or
+     * what the desktop shows in them, change. Written with a buffer's post.
+     */
+    volatile uint32_t overlay_count;
+    volatile uint32_t overlay_changed;
+    volatile DisplayRect overlay[DISPLAY_OVERLAY_MAX];
 } DisplayServerHeader;
 
 /* The second page (version 3): the pointer's XOR colours, 0x00RRGGBB, row by row. */

@@ -85,6 +85,13 @@ __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg
 __declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
 __declspec(dllimport) int __stdcall SetForegroundWindow(void *hWnd);
 __declspec(dllimport) void *__stdcall LoadCursorA(void *hInstance, const char *lpCursorName);
+__declspec(dllimport) int __stdcall MessageBoxA(void *hWnd, const char *lpText,
+                                                const char *lpCaption, unsigned int uType);
+__declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
+                                                  const char *lpWindowName);
+__declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                 long lParam);
+__declspec(dllimport) char *__stdcall GetCommandLineA(void);
 __declspec(dllimport) void *__stdcall SetCursor(void *hCursor);
 __declspec(dllimport) int __stdcall SetCursorPos(int X, int Y);
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
@@ -128,6 +135,10 @@ __declspec(dllimport) int __stdcall GetDeviceCaps(void *hdc, int nIndex);
 #define WM_TIMER 0x0113U
 #define PM_REMOVE 1U
 #define IDC_ARROW ((const char *) 32512)
+#define MB_OK 0x0000U
+#define WM_COMMAND 0x0111U
+#define IDOK 1U
+#define BOX_CAPTION "Over"
 
 static unsigned long private_call(unsigned long id, unsigned long ecx, unsigned long edx,
                                   unsigned long ebx)
@@ -152,6 +163,45 @@ static int depth_and_width(void *hwnd, int bits, int width)
 
     ReleaseDC(hwnd, dc);
     return answer;
+}
+
+/*
+ * /box: the program's own box closed once the suite has held its frame, which
+ * it takes while the box waits; no switch reaches this thread meanwhile.
+ */
+static unsigned long __stdcall closer(void *parameter)
+{
+    void *box = 0;
+
+    (void) parameter;
+    for (int tries = 0; tries < 100 && box == 0; tries++) {
+        Sleep(20);
+        box = FindWindowA(0, BOX_CAPTION);
+    }
+    Sleep(500);
+    if (box != 0) {
+        PostMessageA(box, WM_COMMAND, IDOK, 0);
+    }
+
+    return 0;
+}
+
+static int has_word(const char *line, const char *word)
+{
+    for (; *line != '\0'; line++) {
+        const char *a = line;
+        const char *b = word;
+
+        while (*b != '\0' && *a == *b) {
+            a++;
+            b++;
+        }
+        if (*b == '\0') {
+            return 1;
+        }
+    }
+
+    return 0;
 }
 
 /* Another application's window in front: what loses the exclusive screen. */
@@ -271,6 +321,31 @@ void mainCRTStartup(void)
         }
         block(&buffers);
         Sleep(80);
+        if (has_word(GetCommandLineA(), "/box")) {
+            /*
+             * A box of its own over its screen (ADR-417), the pointer over the box:
+             * gui.exclusive_box holds the frame while the box waits. Then the box
+             * gone and a present: gui.exclusive_box_gone holds the frame of the
+             * wait after it, the buffer where the box was.
+             */
+            SetCursorPos(430, 330);
+            thread = CreateThread(0, 0, closer, 0, 0, &other_id);
+            MessageBoxA(window, "Drawn over the program's screen", BOX_CAPTION, MB_OK);
+            WaitForSingleObject(thread, 5000);
+            CloseHandle(thread);
+            if ((*(volatile unsigned long *) buffers.state & 1UL) != 0 &&
+                private_call(PRESENT_CALL, 0, 0, 0) == DONE) {
+                checks |= APP_EXCL_BOX_KEPT;
+            }
+            SetTimer(window, 1, 300, 0);
+            while (GetMessageA(&msg, 0, 0, 0) > 0 && msg.message != WM_TIMER) {
+                DispatchMessageA(&msg);
+            }
+            KillTimer(window, 1);
+            DestroyWindow(window);
+            SetLastError(0);
+            ExitProcess(APP_CHECKS_STATUS(checks));
+        }
         /* A wait for a message, with the bars on the screen: the suite holds that frame. */
         SetTimer(window, 1, 300, 0);
         while (GetMessageA(&msg, 0, 0, 0) > 0 && msg.message != WM_TIMER) {

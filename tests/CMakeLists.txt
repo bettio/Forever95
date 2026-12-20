@@ -20244,6 +20244,59 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # ADR-417: a box of the program's own over its exclusive screen, drawn over
+    # its buffer as Windows 95's GDI draws it on the screen, the screen still
+    # the program's after it.
+    forever95_add_qemu_test(
+        NAME gui.exclusive_box
+        APP "${gui_exclusive_fixture}"
+        ARGS "/box"
+        SCREENDUMP "f8b9abc45c15da5ec789f633e12016a21305dfe95d578d100eb08fc31c023f3f"
+        LABELS "gui;gfx;win32"
+        TIMEOUT 60
+        EXPECT
+            "TEST_BEGIN: gui.exclusive_box"
+            "GUI_FRAME_READY: scene=exclusive_box"
+            "GUI_FRAME_HASH: scene=exclusive_box fmt=rgb24 w=800 h=600 sha256=f8b9abc45c15da5ec789f633e12016a21305dfe95d578d100eb08fc31c023f3f"
+            "CHECK: excl_taken PASS"
+            "CHECK: excl_mode PASS"
+            "CHECK: excl_buffers PASS"
+            "CHECK: excl_shown PASS"
+            "CHECK: excl_box_kept PASS"
+            "CHECK: frame_captured PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # ADR-417: the same box closed and a present after it: the program's
+    # picture where the box was.
+    forever95_add_qemu_test(
+        NAME gui.exclusive_box_gone
+        APP "${gui_exclusive_fixture}"
+        ARGS "/box"
+        SCREENDUMP "b21540544ff7ca2b894e2ef7682118ae15b4c83ad3c4b62a941a0a99110f412e"
+        LABELS "gui;gfx;win32"
+        TIMEOUT 60
+        EXPECT
+            "TEST_BEGIN: gui.exclusive_box_gone"
+            "GUI_FRAME_READY: scene=exclusive_box_gone"
+            "GUI_FRAME_HASH: scene=exclusive_box_gone fmt=rgb24 w=800 h=600 sha256=b21540544ff7ca2b894e2ef7682118ae15b4c83ad3c4b62a941a0a99110f412e"
+            "CHECK: excl_taken PASS"
+            "CHECK: excl_mode PASS"
+            "CHECK: excl_buffers PASS"
+            "CHECK: excl_shown PASS"
+            "CHECK: excl_box_kept PASS"
+            "CHECK: frame_captured PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # win32-gaps: a thread suspended while it waits in GetMessageA runs no
     # window procedure for a message sent to it until it is resumed.
     forever95_build_pe_fixture(

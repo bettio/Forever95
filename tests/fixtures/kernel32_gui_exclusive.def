@@ -9,3 +9,4 @@ Sleep@4
 CloseHandle@4
 SetLastError@4
 ExitProcess@4
+GetCommandLineA@0

@@ -147,6 +147,23 @@ bool display_buffer_show(uint32_t index, bool whole, int32_t left, int32_t top, 
  */
 void display_buffer_rows(uint32_t index, uint32_t top, uint32_t bottom);
 
+/**
+ * @brief The desktop's rectangles drawn over a shown buffer: the windows above
+ *        an exclusive program's own (ADR-417)
+ *
+ * Posted when they differ from the last, or when @p drawn, a drawing on the
+ * desktop, meets one of them; the areas they leave and take are presented
+ * again. Kept while the desktop is shown, for the next buffer's post.
+ *
+ * @param rects the rectangles, at most DISPLAY_OVERLAY_MAX
+ * @param count how many
+ * @param drawn what a drawing just changed on the desktop, or NULL
+ */
+void display_overlay_set(const DisplayRect *rects, uint32_t count, const DisplayRect *drawn);
+
+/** @brief How many of the desktop's rectangles are drawn over a shown buffer now (ADR-417) */
+uint32_t display_overlay_count(void);
+
 /** @brief The depth programs are told the screen has: 16 while an exclusive program's mode is. */
 uint32_t display_reported_bits(void);
 

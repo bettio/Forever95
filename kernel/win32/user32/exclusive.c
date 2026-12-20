@@ -392,6 +392,71 @@ static uint32_t make_buffers(uint32_t count, uint32_t answer_at)
     return DISPLAY_CALL_DONE;
 }
 
+/*
+ * The windows above the program's own, which Windows 95's GDI draws on the
+ * screen over its picture (ADR-417): every top-level window shown and stacked
+ * above it, by its frame; past DISPLAY_OVERLAY_MAX the last takes in the rest.
+ * Read with the window system held: inside a drawing, or the gateway entered.
+ */
+static uint32_t windows_above(DisplayRect *rects)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    GuiWindow *own = user32_window(exclusive.hwnd);
+    uint32_t count = 0;
+
+    if (own == NULL) {
+        return 0;
+    }
+
+    uint32_t depth = gui_window_depth(windows, own);
+
+    for (uint32_t at = 0; at < depth; at++) {
+        const GuiWindow *window = gui_window_at_depth(windows, at);
+
+        if (window == NULL || !gui_window_shown(windows, window) ||
+            window->window.left >= window->window.right ||
+            window->window.top >= window->window.bottom) {
+            continue;
+        }
+
+        DisplayRect rect = {window->window.left, window->window.top, window->window.right,
+                            window->window.bottom};
+
+        if (count < DISPLAY_OVERLAY_MAX) {
+            rects[count++] = rect;
+            continue;
+        }
+
+        DisplayRect *last = &rects[count - 1];
+
+        last->left = rect.left < last->left ? rect.left : last->left;
+        last->top = rect.top < last->top ? rect.top : last->top;
+        last->right = rect.right > last->right ? rect.right : last->right;
+        last->bottom = rect.bottom > last->bottom ? rect.bottom : last->bottom;
+    }
+
+    return count;
+}
+
+void user32_exclusive_overlay(const RECT *drawn)
+{
+    if (exclusive.pid == 0 || !exclusive.held || display_shown() == 0) {
+        return;
+    }
+
+    DisplayRect rects[DISPLAY_OVERLAY_MAX];
+    uint32_t count = windows_above(rects);
+
+    if (drawn == NULL) {
+        display_overlay_set(rects, count, NULL);
+        return;
+    }
+
+    DisplayRect at = {drawn->left, drawn->top, drawn->right, drawn->bottom};
+
+    display_overlay_set(rects, count, &at);
+}
+
 static uint32_t present(uint32_t index, uint32_t rect_at)
 {
     RECT rect = {0, 0, 0, 0};
@@ -410,6 +475,12 @@ static uint32_t present(uint32_t index, uint32_t rect_at)
     if (rect_at != 0 && !process_copy_in(&rect, (const void *) rect_at, sizeof(rect))) {
         return DISPLAY_CALL_NOT_LISTED;
     }
+
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+    user32_exclusive_overlay(NULL);
+    gui_gateway_leave(&call);
 
     return display_buffer_show(index, rect_at == 0, rect.left, rect.top, rect.right, rect.bottom)
                ? DISPLAY_CALL_DONE

@@ -331,6 +331,8 @@ static bool pointer_drawn;
 static int32_t pointer_drawn_left;
 static int32_t pointer_drawn_top;
 static uint32_t pointer_drawn_picture;
+/* The overlay's number when its windows were last drawn over the buffer (version 5). */
+static uint32_t overlay_drawn;
 
 static void copy_dropped(void)
 {
@@ -343,15 +345,20 @@ static int32_t within(int32_t value, int32_t low, int32_t high)
     return value < low ? low : (value > high ? high : value);
 }
 
+static PresentDesktop desktop_of(const DisplayServerHeader *header)
+{
+    return (PresentDesktop) {desktop_pixels, header->width, header->height, header->pitch};
+}
+
 /*
  * The rectangle's rows the screen does not show yet, in three bands about the
  * rows from @p box_top to @p box_bottom; whether a row of the middle one was
- * written.
+ * written, and in @p written whether any was.
  */
 static bool present_rows(const PresentTable *table, const PresentBuffer *buffer, uint8_t *shown,
                          int32_t left, int32_t top, int32_t right, int32_t bottom,
                          int32_t forced_top, int32_t forced_bottom, int32_t box_top,
-                         int32_t box_bottom)
+                         int32_t box_bottom, bool *written)
 {
     int32_t edges[4] = {top, within(box_top, top, bottom), 0, bottom};
     bool under = false;
@@ -360,13 +367,54 @@ static bool present_rows(const PresentTable *table, const PresentBuffer *buffer,
     for (int band = 0; band < 3; band++) {
         if (edges[band] < edges[band + 1] &&
             present_words_changed(&screen, table, buffer, shown, left, edges[band], right,
-                                  edges[band + 1], forced_top, forced_bottom) != 0 &&
-            band == 1) {
-            under = true;
+                                  edges[band + 1], forced_top, forced_bottom) != 0) {
+            *written = true;
+            under = under || band == 1;
         }
     }
 
     return under;
+}
+
+/* Whether a window above an exclusive program's own meets the rectangle (version 5). */
+static bool overlay_meets(const DisplayServerHeader *header, uint32_t count, int32_t left,
+                          int32_t top, int32_t right, int32_t bottom)
+{
+    for (uint32_t i = 0; i < count; i++) {
+        if (header->overlay[i].left < right && left < header->overlay[i].right &&
+            header->overlay[i].top < bottom && top < header->overlay[i].bottom) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/*
+ * The windows above an exclusive program's own, from the desktop over the
+ * buffer (version 5, ADR-417), within the clip; whether one of them meets it.
+ */
+static bool present_overlay(const DisplayServerHeader *header, uint32_t count, int32_t clip_left,
+                            int32_t clip_top, int32_t clip_right, int32_t clip_bottom)
+{
+    PresentDesktop desktop = desktop_of(header);
+    bool met = false;
+
+    for (uint32_t i = 0; i < count; i++) {
+        int32_t left = header->overlay[i].left > clip_left ? header->overlay[i].left : clip_left;
+        int32_t top = header->overlay[i].top > clip_top ? header->overlay[i].top : clip_top;
+        int32_t right =
+            header->overlay[i].right < clip_right ? header->overlay[i].right : clip_right;
+        int32_t bottom =
+            header->overlay[i].bottom < clip_bottom ? header->overlay[i].bottom : clip_bottom;
+
+        if (left < right && top < bottom) {
+            present_rect(&screen, &desktop, left, top, right, bottom);
+            met = true;
+        }
+    }
+
+    return met;
 }
 
 /*
@@ -394,9 +442,14 @@ static void present_buffer(const DisplayServerHeader *header, uint32_t index, in
                         pointer_drawn_top == pointer_top &&
                         pointer_drawn_picture == header->pointer_picture;
     bool redraw = meets;
+    uint32_t overlays = header->overlay_count <= DISPLAY_OVERLAY_MAX ? header->overlay_count : 0U;
+    uint32_t overlay_now = header->overlay_changed;
+    bool overlay_moved = overlay_now != overlay_drawn;
+    bool written = false;
 
     if (shown == NULL) {
         present_words_rect(&screen, table, &buffer, left, top, right, bottom);
+        written = true;
     } else {
         if (header->shown_copy_at != copy_at || buffer.width != copy_shape.width ||
             buffer.height != copy_shape.height || buffer.pitch != copy_shape.pitch) {
@@ -407,18 +460,34 @@ static void present_buffer(const DisplayServerHeader *header, uint32_t index, in
         }
         if (copy_good) {
             bool forced = pointer_drawn && !same_pointer;
-            bool under = present_rows(
-                table, &buffer, shown, left, top, right, bottom, forced ? pointer_drawn_top : 0,
-                forced ? pointer_drawn_top + size : 0, pointer_top, pointer_top + size);
+            int32_t forced_top = forced ? pointer_drawn_top : 0;
+            int32_t forced_bottom = forced ? pointer_drawn_top + size : 0;
+
+            if (overlay_moved) {
+                /* What windows above left or took, posted whole: the buffer there again first. */
+                forced_top = forced && forced_top < top ? forced_top : top;
+                forced_bottom = forced && forced_bottom > bottom ? forced_bottom : bottom;
+            }
+
+            bool under = present_rows(table, &buffer, shown, left, top, right, bottom, forced_top,
+                                      forced_bottom, pointer_top, pointer_top + size, &written);
 
             redraw = meets && (!same_pointer || under);
         } else {
             (void) present_words_changed(&screen, table, &buffer, shown, left, top, right, bottom,
                                          top, bottom);
+            written = true;
             copy_good = left <= 0 && top <= 0 && right >= (int32_t) buffer.width &&
                         bottom >= (int32_t) buffer.height;
         }
     }
+    if (overlays != 0 && (written || overlay_moved)) {
+        (void) present_overlay(header, overlays, 0, 0, INT32_MAX, INT32_MAX);
+        /* Over the pointer's box too: the pointer goes over the windows again. */
+        redraw = redraw || overlay_meets(header, overlays, pointer_left, pointer_top,
+                                         pointer_left + size, pointer_top + size);
+    }
+    overlay_drawn = overlay_now;
     if (!showing) {
         pointer_drawn = false;
         return;
@@ -428,6 +497,8 @@ static void present_buffer(const DisplayServerHeader *header, uint32_t index, in
     }
     present_words_rect(&screen, table, &buffer, pointer_left, pointer_top, pointer_left + size,
                        pointer_top + size);
+    (void) present_overlay(header, overlays, pointer_left, pointer_top, pointer_left + size,
+                           pointer_top + size);
     present_pointer(&screen, (const uint8_t *) (uintptr_t) header->pointer_and,
                     (const uint32_t *) (control_at + DISPLAY_POINTER_COLOURS_AT), pointer_left,
                     pointer_top);
@@ -435,11 +506,6 @@ static void present_buffer(const DisplayServerHeader *header, uint32_t index, in
     pointer_drawn_left = pointer_left;
     pointer_drawn_top = pointer_top;
     pointer_drawn_picture = header->pointer_picture;
-}
-
-static PresentDesktop desktop_of(const DisplayServerHeader *header)
-{
-    return (PresentDesktop) {desktop_pixels, header->width, header->height, header->pitch};
 }
 
 /* The sizes the kernel may ask for: the card's True Color ones, or the desktop's alone. */

@@ -257,6 +257,8 @@
 #define GUI_ICON_FILES_SUITE "gui.icon_files"
 #define GUI_CURSOR_GONE_SUITE "gui.cursor_gone"
 #define GUI_EXCLUSIVE_SCREEN_SUITE "gui.exclusive_screen"
+#define GUI_EXCLUSIVE_BOX_SUITE "gui.exclusive_box"
+#define GUI_EXCLUSIVE_BOX_GONE_SUITE "gui.exclusive_box_gone"
 #define GUI_EXCLUSIVE_END_SUITE "gui.exclusive_end"
 #define GUI_EXCLUSIVE_CRASH_SUITE "gui.exclusive_crash"
 #define GUI_SUSPEND_SEND_SUITE "gui.suspend_send"
@@ -12441,6 +12443,67 @@ static void run_exclusive_screen_checks(const SuiteContext *context)
 }
 
 /*
+ * ADR-417: the same program with a box of its own over its screen, held as it
+ * waits: the box drawn over the buffer, as Windows 95's GDI draws it on the
+ * screen, and the screen still the program's after it.
+ */
+static void run_exclusive_box_checks(const SuiteContext *context)
+{
+    static const AppCheck box_checks[] = {
+        {"excl_taken", APP_EXCL_TAKEN},       {"excl_mode", APP_EXCL_MODE},
+        {"excl_buffers", APP_EXCL_BUFFERS},   {"excl_shown", APP_EXCL_SHOWN},
+        {"excl_box_kept", APP_EXCL_BOX_KEPT},
+    };
+
+    frame_scene = "exclusive_box";
+    frame_captured = false;
+    frame_held = true;
+    user32_on_settled(capture_frame);
+    run_self_checking_application(context, box_checks, sizeof(box_checks) / sizeof(box_checks[0]));
+    user32_on_settled(NULL);
+    qemu_test_check("frame_captured", frame_captured);
+}
+
+/* Whether a box was over the buffer at a settle before this one. */
+static bool box_was_over;
+
+/* The first settle after the box has gone from over the buffer. */
+static bool capture_box_gone(void)
+{
+    if (display_overlay_count() != 0) {
+        box_was_over = true;
+        return false;
+    }
+    if (!box_was_over) {
+        return false;
+    }
+
+    return capture_frame();
+}
+
+/*
+ * ADR-417: the same box closed, and a present after it: the buffer shows where
+ * the box was, held at the program's wait after the box has gone.
+ */
+static void run_exclusive_box_gone_checks(const SuiteContext *context)
+{
+    static const AppCheck box_checks[] = {
+        {"excl_taken", APP_EXCL_TAKEN},       {"excl_mode", APP_EXCL_MODE},
+        {"excl_buffers", APP_EXCL_BUFFERS},   {"excl_shown", APP_EXCL_SHOWN},
+        {"excl_box_kept", APP_EXCL_BOX_KEPT},
+    };
+
+    frame_scene = "exclusive_box_gone";
+    frame_captured = false;
+    frame_held = true;
+    box_was_over = false;
+    user32_on_settled(capture_box_gone);
+    run_self_checking_application(context, box_checks, sizeof(box_checks) / sizeof(box_checks[0]));
+    user32_on_settled(NULL);
+    qemu_test_check("frame_captured", frame_captured);
+}
+
+/*
  * ddraw.flip (ADR-488): a flip chain on the screen through DDRAW.DLL, its
  * first wait for a message being its frame, then its own checks.
  */
@@ -14878,6 +14941,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_cursor_gone_checks(context);
     } else if (strcmp(name, GUI_EXCLUSIVE_SCREEN_SUITE) == 0) {
         run_exclusive_screen_checks(context);
+    } else if (strcmp(name, GUI_EXCLUSIVE_BOX_SUITE) == 0) {
+        run_exclusive_box_checks(context);
+    } else if (strcmp(name, GUI_EXCLUSIVE_BOX_GONE_SUITE) == 0) {
+        run_exclusive_box_gone_checks(context);
     } else if (strcmp(name, GUI_EXCLUSIVE_END_SUITE) == 0) {
         run_exclusive_end_checks(context);
     } else if (strcmp(name, GUI_EXCLUSIVE_CRASH_SUITE) == 0) {

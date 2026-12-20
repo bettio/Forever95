@@ -812,6 +812,12 @@ extern bool user32_exclusive_pending;
 void user32_exclusive_settle(void);
 /* The shown buffer's pages its owner wrote, presented as a card scans out video memory. */
 void user32_exclusive_scan_out(void);
+/*
+ * The windows above the exclusive program's own, drawn over its buffer (ADR-417):
+ * told to the display server at a present, and at a drawing's end with its
+ * bounds in @p drawn. With the window system held.
+ */
+void user32_exclusive_overlay(const RECT *drawn);
 uint32_t user32_exclusive_state(void);
 
 /**

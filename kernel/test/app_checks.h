@@ -2243,6 +2243,7 @@
 #define APP_EXCL_RESTORED 0x0040
 #define APP_EXCL_DESKTOP 0x0080
 #define APP_EXCL_MEMORY 0x0100
+#define APP_EXCL_BOX_KEPT 0x0200
 
 /* gui.exclusive_end: the exclusive-end program took the screen and set its mode (M4). */
 #define APP_EXCLEND_SET 0x0001

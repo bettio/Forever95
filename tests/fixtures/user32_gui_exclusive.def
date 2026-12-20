@@ -19,3 +19,6 @@ DispatchMessageA@4
 PostThreadMessageA@16
 IsIconic@4
 DestroyWindow@4
+MessageBoxA@16
+FindWindowA@8
+PostMessageA@16

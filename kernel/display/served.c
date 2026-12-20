@@ -98,6 +98,10 @@ static struct
     int32_t pointer_top;
     const GfxIconImage *pointer_image;
     bool pointer_sent;
+    /* The desktop over a shown buffer: the windows above an exclusive program's (version 5). */
+    DisplayRect overlay[DISPLAY_OVERLAY_MAX];
+    uint32_t overlay_count;
+    uint32_t overlay_changed;
 } served;
 
 bool display_is_served(void)
@@ -169,6 +173,16 @@ static void post(void)
         if (served.pointer_pending) {
             write_pointer(header);
             served.pointer_pending = false;
+        }
+        if (header->version >= 5U) {
+            for (uint32_t i = 0; i < served.overlay_count; i++) {
+                header->overlay[i].left = served.overlay[i].left;
+                header->overlay[i].top = served.overlay[i].top;
+                header->overlay[i].right = served.overlay[i].right;
+                header->overlay[i].bottom = served.overlay[i].bottom;
+            }
+            header->overlay_count = served.overlay_count;
+            header->overlay_changed = served.overlay_changed;
         }
         header->source = served.shown;
         header->left = served.buffer_left;
@@ -724,6 +738,7 @@ void display_buffers_give(void)
     }
     give_copy();
     served.buffers.count = 0;
+    served.overlay_count = 0;
 }
 
 /* Whatever was posted is on the screen, waited for as a flush waits. */
@@ -770,6 +785,60 @@ bool display_buffer_show(uint32_t index, bool whole, int32_t left, int32_t top, 
     return wait_presented();
 }
 
+static bool rects_meet(const DisplayRect *a, const DisplayRect *b)
+{
+    return a->left < b->right && b->left < a->right && a->top < b->bottom && b->top < a->bottom;
+}
+
+void display_overlay_set(const DisplayRect *rects, uint32_t count, const DisplayRect *drawn)
+{
+    bool same = count == served.overlay_count;
+    bool met = false;
+
+    if (count > DISPLAY_OVERLAY_MAX) {
+        count = DISPLAY_OVERLAY_MAX;
+        same = false;
+    }
+    for (uint32_t i = 0; i < count; i++) {
+        const DisplayRect *now = &rects[i];
+
+        if (same) {
+            const DisplayRect *was = &served.overlay[i];
+
+            same = now->left == was->left && now->top == was->top && now->right == was->right &&
+                   now->bottom == was->bottom;
+        }
+        met = met || (drawn != NULL && rects_meet(now, drawn));
+    }
+    if (same && !met) {
+        return;
+    }
+
+    bool showing = served.in_use && served.shown != 0;
+
+    /* The areas the windows leave show the buffer again, and those they take the desktop. */
+    for (uint32_t i = 0; showing && i < served.overlay_count; i++) {
+        buffer_damage(served.overlay[i].left, served.overlay[i].top, served.overlay[i].right,
+                      served.overlay[i].bottom);
+    }
+    for (uint32_t i = 0; i < count; i++) {
+        served.overlay[i] = rects[i];
+        if (showing) {
+            buffer_damage(rects[i].left, rects[i].top, rects[i].right, rects[i].bottom);
+        }
+    }
+    served.overlay_count = count;
+    served.overlay_changed++;
+    if (showing) {
+        post();
+    }
+}
+
+uint32_t display_overlay_count(void)
+{
+    return served.overlay_count;
+}
+
 void display_buffer_rows(uint32_t index, uint32_t top, uint32_t bottom)
 {
     if (!served.in_use || served.shown != index + 1U || top >= bottom) {
@@ -811,10 +880,28 @@ void display_report_bits(uint32_t bits)
     reported_bits = bits;
 }
 
+/* A shown buffer's pixel where a window above the program's is: the desktop's (version 5). */
+static uint32_t overlaid(uint32_t x, uint32_t y, uint32_t xrgb)
+{
+    for (uint32_t i = 0; i < served.overlay_count; i++) {
+        const DisplayRect *rect = &served.overlay[i];
+
+        if ((int32_t) x >= rect->left && (int32_t) x < rect->right && (int32_t) y >= rect->top &&
+            (int32_t) y < rect->bottom && x < served.surface.width && y < served.surface.height) {
+            const uint8_t *at = served.surface.pixels + y * served.surface.pitch + x * 4U;
+
+            return *(const uint32_t *) at & 0x00FFFFFFU;
+        }
+    }
+
+    return xrgb;
+}
+
 /*
  * The shown buffer as the screen shows it, hashed as RGB24 rows (a test's
  * GUI_FRAME_HASH): each word widened as the server widens it, its fields moved
- * up, and the pointer over it as the server draws it.
+ * up, the desktop where a window above the program's is, and the pointer over
+ * it all as the server draws it.
  */
 bool display_shown_hash(uint8_t digest[SHA256_DIGEST_SIZE], uint32_t *width, uint32_t *height)
 {
@@ -839,7 +926,7 @@ bool display_shown_hash(uint8_t digest[SHA256_DIGEST_SIZE], uint32_t *width, uin
                 uint32_t red = five_five_five ? ((word >> 10) & 0x1FU) << 3 : (word >> 11) << 3;
                 uint32_t green =
                     five_five_five ? ((word >> 5) & 0x1FU) << 3 : ((word >> 5) & 0x3FU) << 2;
-                uint32_t xrgb = red << 16 | green << 8 | (word & 0x1FU) << 3;
+                uint32_t xrgb = overlaid(x + i, y, red << 16 | green << 8 | (word & 0x1FU) << 3);
                 int32_t in_x = (int32_t) (x + i) - served.pointer_left;
                 int32_t in_y = (int32_t) y - served.pointer_top;
                 const GfxIconImage *image = served.pointer_image;

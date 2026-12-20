@@ -354,6 +354,7 @@ void user32_draw_end(void)
     hidden_for_drawing = false;
     display_damage(drawing_bounds.left, drawing_bounds.top, drawing_bounds.right,
                    drawing_bounds.bottom);
+    user32_exclusive_overlay(&drawing_bounds);
 }
 
 /* Drawn and taken away between user32_draw_begin and end, so the cursor stays whole. */
