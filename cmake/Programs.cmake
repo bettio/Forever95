@@ -64,6 +64,8 @@ function(forever95_build_program)
         list(APPEND made_includes -I "${header_dir}")
     endforeach()
 
+    # -O2, as the kernel and the components are built and with the same two
+    # guards (ADR-255): what is released is what the tests ran (ADR-418).
     set(objects "")
     foreach(source IN LISTS PROGRAM_SOURCES)
         get_filename_component(stem "${source}" NAME_WE)
@@ -71,7 +73,8 @@ function(forever95_build_program)
         add_custom_command(
             OUTPUT "${object}"
             COMMAND "${FOREVER95_FIXTURE_CLANG}" --target=i386-pc-windows-gnu -ffreestanding
-                    -march=i386 -fno-stack-protector -O1
+                    -march=i386 -fno-stack-protector -O2 -fno-strict-aliasing
+                    -fno-delete-null-pointer-checks
                     -I "${CMAKE_SOURCE_DIR}/programs/include" -I "${source_dir}"
                     ${made_includes} -c "${source_dir}/${source}" -o "${object}"
             DEPENDS "${source_dir}/${source}" ${program_headers}

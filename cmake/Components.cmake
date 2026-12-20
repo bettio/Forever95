@@ -15,6 +15,9 @@
 # the INCLUDES given. DEFINES are its compile definitions, for a variant of a
 # component built from the same sources.
 
+# -O2, as the kernel's (ADR-255) and for the same reasons kept from assuming
+# that pointers of two types never alias and that a used pointer is not NULL:
+# what is released is what the tests ran, at the speed it runs at (ADR-418).
 set(FOREVER95_COMPONENT_FLAGS
     -ffreestanding
     -fno-stack-protector
@@ -24,7 +27,9 @@ set(FOREVER95_COMPONENT_FLAGS
     -m32
     -mpreferred-stack-boundary=2
     -mincoming-stack-boundary=2
-    -O1
+    -O2
+    -fno-strict-aliasing
+    -fno-delete-null-pointer-checks
     -Wall
     -Wextra
     -Werror=implicit-function-declaration
