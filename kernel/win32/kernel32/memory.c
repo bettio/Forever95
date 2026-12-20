@@ -317,7 +317,7 @@ static SIZE_T reserved_bytes(const RegionMap *map)
 {
     SIZE_T total = 0;
 
-    for (size_t i = 0; i < REGIONS_CAPACITY; i++) {
+    for (size_t i = 0; i < map->regions_capacity; i++) {
         if (map->regions[i].used) {
             total += map->regions[i].range.size;
         }

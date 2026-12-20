@@ -6,6 +6,9 @@
 
 #include "host_test.h"
 
+#include <stdlib.h>
+#include <string.h>
+
 #include "regions.h"
 
 #define KIB 1024U
@@ -67,9 +70,47 @@ static bool refuse_second(PhysRange range, uint32_t protection, void *context)
     return ((Recorded *) context)->len < 2;
 }
 
+/*
+ * Room for a map's tables from the host's heap, each table up to limit bytes
+ * (0 for no limit), counting what it holds so that a finished map can be seen
+ * to have given it all back.
+ */
+typedef struct
+{
+    size_t limit;
+    size_t held;
+} Room;
+
+static Room unlimited;
+
+static void *host_room(void *old, size_t old_bytes, size_t bytes, size_t *size_out, void *context)
+{
+    Room *room = context;
+
+    if (bytes == 0) {
+        free(old);
+        room->held -= old_bytes;
+        return NULL;
+    }
+    if (room->limit != 0 && bytes > room->limit) {
+        return NULL;
+    }
+
+    unsigned char *grown = realloc(old, bytes);
+
+    if (grown == NULL) {
+        return NULL;
+    }
+    memset(grown + old_bytes, 0, bytes - old_bytes);
+    room->held += bytes - old_bytes;
+    *size_out = bytes;
+
+    return grown;
+}
+
 static void with_arena(RegionMap *map)
 {
-    regions_init(map, ARENA_BASE, ARENA_LIMIT);
+    regions_init(map, ARENA_BASE, ARENA_LIMIT, host_room, &unlimited);
 }
 
 static uint32_t reserve(RegionMap *map, uint32_t address, uint32_t size)
@@ -360,15 +401,19 @@ static void test_refusals(void)
     host_expect("refused release keeps the reservation", regions_lookup(&map, base) != NULL);
 }
 
+/* A table its room cannot grow past 64 regions refuses the next, and changes nothing. */
+#define LIMITED_REGIONS 64
+
 static void test_table_exhaustion(void)
 {
     RegionMap map;
-    with_arena(&map);
+    Room limited = {LIMITED_REGIONS * sizeof(Region), 0};
+    regions_init(&map, ARENA_BASE, ARENA_LIMIT, host_room, &limited);
 
     uint32_t first = reserve(&map, 0, 1);
     uint32_t base = 0;
     Recorded recorded = {0};
-    for (int i = 1; i < REGIONS_CAPACITY; i++) {
+    for (int i = 1; i < LIMITED_REGIONS; i++) {
         reserve(&map, 0, 1);
     }
 
@@ -384,16 +429,19 @@ static void test_table_exhaustion(void)
 
 /*
  * Every other page committed makes one run each, until there is no room left
- * for a commit's worst case; a refused commit reports nothing and changes
- * nothing.
+ * for a commit's worst case in runs the room cannot grow past 128; a refused
+ * commit reports nothing and changes nothing.
  */
+#define LIMITED_RUNS 128
+
 static void test_runs_exhaustion(void)
 {
     RegionMap map;
     Recorded recorded = {0};
-    with_arena(&map);
+    Room limited = {LIMITED_RUNS * sizeof(RegionRun), 0};
+    regions_init(&map, ARENA_BASE, ARENA_LIMIT, host_room, &limited);
 
-    uint32_t base = reserve(&map, 0, 2 * REGIONS_COMMITTED_CAPACITY * REGIONS_PAGE_SIZE);
+    uint32_t base = reserve(&map, 0, 2 * LIMITED_RUNS * REGIONS_PAGE_SIZE);
     uint32_t page = 0;
 
     while (regions_commit(&map, base + 2 * page * REGIONS_PAGE_SIZE, 1, PROTECT_A, record,
@@ -401,7 +449,7 @@ static void test_runs_exhaustion(void)
         page++;
     }
 
-    host_expect_u32("room kept for a split and a run", page, REGIONS_COMMITTED_CAPACITY - 1);
+    host_expect_u32("room kept for a split and a run", page, LIMITED_RUNS - 1);
 
     recorded.len = 0;
     host_expect("refused again", regions_commit(&map, base + 2 * page * REGIONS_PAGE_SIZE, 1,
@@ -411,6 +459,40 @@ static void test_runs_exhaustion(void)
                 !regions_is_committed(&map, range_of(base + 2 * page * REGIONS_PAGE_SIZE, 1)));
     host_expect("a decommit that splits nothing still fits",
                 regions_decommit(&map, base, 1, record_released, &recorded) == RegionsOk);
+}
+
+/*
+ * With room to grow, a map holds far more than its tables' first sizes: three
+ * hundred regions and two thousand runs, as a program of thirty modules and a
+ * busy heap makes; finished, it has given back everything it took.
+ */
+static void test_tables_grow(void)
+{
+    RegionMap map;
+    Room grown = {0, 0};
+    Recorded recorded = {0};
+    uint32_t base = 0;
+    bool all = true;
+
+    regions_init(&map, ARENA_BASE, ARENA_LIMIT, host_room, &grown);
+    for (int i = 0; i < 300 && all; i++) {
+        all = regions_reserve(&map, 0, 1, RegionReservation, PROTECT_A, &base) == RegionsOk;
+    }
+    host_expect("three hundred regions", all && map.regions_capacity >= 300);
+
+    base = reserve(&map, 0, 2000 * REGIONS_PAGE_SIZE);
+    for (uint32_t page = 0; page < 2000 && all; page++) {
+        recorded.len = 0;
+        all = regions_commit(&map, base + page * REGIONS_PAGE_SIZE, 1,
+                             page % 2 != 0 ? PROTECT_B : PROTECT_A, record, &recorded) == RegionsOk;
+    }
+    host_expect("two thousand runs, each page its own", all && map.committed_len == 2000);
+    host_expect("the first region kept through the growth",
+                regions_lookup(&map, ARENA_BASE) != NULL);
+
+    regions_finish(&map);
+    host_expect("finished, everything given back",
+                grown.held == 0 && map.regions == NULL && map.committed == NULL);
 }
 
 /*
@@ -545,6 +627,7 @@ void test_regions(void)
     test_refusals();
     test_table_exhaustion();
     test_runs_exhaustion();
+    test_tables_grow();
     test_images();
     test_protect();
     test_query();

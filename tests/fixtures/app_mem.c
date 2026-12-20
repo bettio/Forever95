@@ -366,12 +366,13 @@ static int check_noaccess_reserve(void)
 /* OR of every byte, so a single byte left dirty shows in what is printed. */
 /*
  * Many reservations held at once, then one more committed a page at a time
- * in alternating protections: as many regions and runs of committed pages
- * as a program of a dozen modules, its heaps and its DIB sections holds
- * (Paint, whose Cut was refused its stream's next page).
+ * in alternating protections: more regions and runs of committed pages than
+ * a program of thirty modules holds with its heaps (a game loading its second
+ * level was refused its next page with 62 regions and 128 runs; Paint, with a
+ * dozen modules, was once refused its stream's next page).
  */
-#define MANY_RESERVATIONS 48
-#define MANY_PAGES 50
+#define MANY_RESERVATIONS 300
+#define MANY_PAGES 600
 
 static int check_many(void)
 {

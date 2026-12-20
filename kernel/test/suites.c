@@ -3522,7 +3522,7 @@ static size_t program_reservation_count(PhysRange stack)
     const RegionMap *map = process_memory();
     size_t count = 0;
 
-    for (size_t index = 0; index < REGIONS_CAPACITY; index++) {
+    for (size_t index = 0; index < map->regions_capacity; index++) {
         const Region *region = &map->regions[index];
 
         if (region->used && region->kind == RegionReservation && region->range.base != stack.base) {
@@ -3774,7 +3774,7 @@ static SIZE_T reserved_bytes(const RegionMap *map)
 {
     SIZE_T total = 0;
 
-    for (size_t i = 0; i < REGIONS_CAPACITY; i++) {
+    for (size_t i = 0; i < map->regions_capacity; i++) {
         if (map->regions[i].used) {
             total += map->regions[i].range.size;
         }

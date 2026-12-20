@@ -38,20 +38,58 @@ static bool overlaps(PhysRange a, PhysRange b)
     return a.base < range_end(b) && b.base < range_end(a);
 }
 
+/* A table's first size, in entries; each growth doubles it. */
+#define TABLE_FIRST_ENTRIES 16U
+
+/*
+ * A table grown through the map's room to hold at least @p needed entries,
+ * twice as large at a time; false, the table as it was, when there is no room.
+ */
+static bool grow_table(RegionMap *map, void **table, size_t *capacity, size_t entry, size_t needed)
+{
+    size_t entries = *capacity != 0 ? *capacity * 2U : TABLE_FIRST_ENTRIES;
+    size_t size = 0;
+
+    while (entries < needed) {
+        entries *= 2U;
+    }
+    if (map->room == NULL || entries > SIZE_MAX / entry) {
+        return false;
+    }
+
+    void *grown = map->room(*table, *capacity * entry, entries * entry, &size, map->room_context);
+
+    if (grown == NULL) {
+        return false;
+    }
+    *table = grown;
+    *capacity = size / entry;
+
+    return true;
+}
+
 static Region *free_slot(RegionMap *map)
 {
-    for (size_t i = 0; i < REGIONS_CAPACITY; i++) {
+    for (size_t i = 0; i < map->regions_capacity; i++) {
         if (!map->regions[i].used) {
             return &map->regions[i];
         }
     }
 
-    return NULL;
+    size_t first_new = map->regions_capacity;
+    void *table = map->regions;
+
+    if (!grow_table(map, &table, &map->regions_capacity, sizeof(Region), first_new + 1U)) {
+        return NULL;
+    }
+    map->regions = table;
+
+    return &map->regions[first_new];
 }
 
 static const Region *region_overlapping(const RegionMap *map, PhysRange range)
 {
-    for (size_t i = 0; i < REGIONS_CAPACITY; i++) {
+    for (size_t i = 0; i < map->regions_capacity; i++) {
         const Region *region = &map->regions[i];
 
         if (region->used && overlaps(region->range, range)) {
@@ -64,7 +102,7 @@ static const Region *region_overlapping(const RegionMap *map, PhysRange range)
 
 static const Region *region_containing(const RegionMap *map, PhysRange range)
 {
-    for (size_t i = 0; i < REGIONS_CAPACITY; i++) {
+    for (size_t i = 0; i < map->regions_capacity; i++) {
         const Region *region = &map->regions[i];
 
         if (region->used && range_set_contains(&region->range, 1, range)) {
@@ -116,11 +154,24 @@ static void delete_run_at(RegionMap *map, size_t index)
 /*
  * A span cut out of the runs needs a new entry only when it falls strictly
  * inside one, and setting a span needs one more for its own run. Asking first,
- * with the worst case, lets a caller refuse before it has changed anything.
+ * with the worst case, lets a caller refuse before it has changed anything:
+ * the table grows here, or the caller refuses.
  */
-static bool runs_have_room(const RegionMap *map, size_t extra)
+static bool runs_have_room(RegionMap *map, size_t extra)
 {
-    return map->committed_len + extra <= REGIONS_COMMITTED_CAPACITY;
+    if (map->committed_len + extra <= map->committed_capacity) {
+        return true;
+    }
+
+    void *table = map->committed;
+
+    if (!grow_table(map, &table, &map->committed_capacity, sizeof(RegionRun),
+                    map->committed_len + extra)) {
+        return false;
+    }
+    map->committed = table;
+
+    return true;
 }
 
 static void remove_runs(RegionMap *map, PhysRange span)
@@ -204,11 +255,33 @@ static void report_committed(const RegionMap *map, PhysRange span, regions_decom
     }
 }
 
-void regions_init(RegionMap *map, uint32_t arena_base, uint32_t arena_limit)
+void regions_init(RegionMap *map, uint32_t arena_base, uint32_t arena_limit, regions_room_fn room,
+                  void *room_context)
 {
     memset(map, 0, sizeof(*map));
     map->arena_base = arena_base;
     map->arena_limit = arena_limit;
+    map->room = room;
+    map->room_context = room_context;
+}
+
+void regions_finish(RegionMap *map)
+{
+    size_t size = 0;
+
+    if (map->room != NULL && map->regions != NULL) {
+        (void) map->room(map->regions, map->regions_capacity * sizeof(Region), 0, &size,
+                         map->room_context);
+    }
+    if (map->room != NULL && map->committed != NULL) {
+        (void) map->room(map->committed, map->committed_capacity * sizeof(RegionRun), 0, &size,
+                         map->room_context);
+    }
+    map->regions = NULL;
+    map->regions_capacity = 0;
+    map->committed = NULL;
+    map->committed_capacity = 0;
+    map->committed_len = 0;
 }
 
 regions_error_t regions_reserve(RegionMap *map, uint32_t address, uint32_t size, region_kind_t kind,
@@ -314,7 +387,7 @@ regions_error_t regions_release(RegionMap *map, uint32_t base, regions_decommit_
 {
     Region *region = NULL;
 
-    for (size_t i = 0; i < REGIONS_CAPACITY; i++) {
+    for (size_t i = 0; i < map->regions_capacity; i++) {
         if (map->regions[i].used && map->regions[i].range.base == base) {
             region = &map->regions[i];
             break;
@@ -371,7 +444,7 @@ static uint64_t next_region_base(const RegionMap *map, uint64_t from)
 {
     uint64_t next = map->arena_limit;
 
-    for (size_t i = 0; i < REGIONS_CAPACITY; i++) {
+    for (size_t i = 0; i < map->regions_capacity; i++) {
         const Region *region = &map->regions[i];
 
         if (region->used && region->range.base >= from && region->range.base < next) {

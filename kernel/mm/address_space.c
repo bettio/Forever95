@@ -7,6 +7,8 @@
 #include "address_space.h"
 
 #include "frames.h"
+#include "libk.h"
+#include "physmap.h"
 
 typedef struct
 {
@@ -89,7 +91,7 @@ static bool share_pages(PhysRange range, uint32_t protection, void *context)
 /* The kind decides whether a region's frames go back with it. */
 static regions_decommit_fn decommit_for(const AddressSpace *space, uint32_t base)
 {
-    for (size_t i = 0; i < REGIONS_CAPACITY; i++) {
+    for (size_t i = 0; i < space->regions.regions_capacity; i++) {
         const Region *region = &space->regions.regions[i];
 
         if (region->used && region->range.base == base) {
@@ -119,18 +121,54 @@ static void undo_refused_commit(AddressSpace *space, uint32_t address, uint32_t 
     }
 }
 
+/*
+ * Room for the region map's tables (regions_room_fn): whole frames of the
+ * space's allocator, the old table copied in and its frames given back. A
+ * table's size is its entries' whole frames, so a table's bytes rounded up to
+ * a frame are the frames it was given.
+ */
+static void *table_room(void *old, size_t old_bytes, size_t bytes, size_t *size_out, void *context)
+{
+    AddressSpace *space = context;
+    PhysRange taken = {0, 0};
+    void *table = NULL;
+
+    if (bytes != 0) {
+        uint64_t size = ((uint64_t) bytes + VM_PAGE_SIZE - 1U) & ~(uint64_t) (VM_PAGE_SIZE - 1U);
+
+        if (size > 0xFFFFFFFFULL || phys_allocate_aligned_range(space->allocator, (uint32_t) size,
+                                                                VM_PAGE_SIZE, &taken) != PhysOk) {
+            return NULL;
+        }
+        table = phys_to_virt(taken.base);
+        memset(table, 0, taken.size);
+        if (old != NULL) {
+            memcpy(table, old, old_bytes);
+        }
+        *size_out = taken.size;
+    }
+    if (old != NULL) {
+        PhysRange given = {virt_to_phys_kernel_direct(old),
+                           (uint32_t) ((old_bytes + VM_PAGE_SIZE - 1U) & ~(VM_PAGE_SIZE - 1U))};
+
+        (void) phys_release_range(space->allocator, given);
+    }
+
+    return table;
+}
+
 bool address_space_create(AddressSpace *space, PhysAllocator *allocator, const VmSpace *kernel)
 {
     space->allocator = allocator;
     space->changes = 0;
-    regions_init(&space->regions, VM_USER_BASE, VM_SHARED_BASE);
+    regions_init(&space->regions, VM_USER_BASE, VM_SHARED_BASE, table_room, space);
 
     return vm_space_create(&space->vm, allocator, kernel) == VmOk;
 }
 
 size_t address_space_destroy(AddressSpace *space)
 {
-    for (size_t i = 0; i < REGIONS_CAPACITY; i++) {
+    for (size_t i = 0; i < space->regions.regions_capacity; i++) {
         const Region *region = &space->regions.regions[i];
 
         if (region->used) {
@@ -138,6 +176,7 @@ size_t address_space_destroy(AddressSpace *space)
                             region->kind == RegionShared ? unshare_pages : decommit_pages, space);
         }
     }
+    regions_finish(&space->regions);
 
     return vm_space_destroy(&space->vm);
 }

@@ -57,6 +57,14 @@ static bool is_zero_page(uint32_t pa)
     return true;
 }
 
+/*
+ * The region map's tables take a frame each, the first time each is needed
+ * (the regions' at the first reservation, the runs' at the first commit), and
+ * go back with the space.
+ */
+#define REGION_TABLE 1U
+#define RUN_TABLE 1U
+
 static uint32_t reserve(AddressSpace *space, uint32_t size)
 {
     uint32_t base = 0;
@@ -80,12 +88,14 @@ static void test_commit_backs_each_page(void)
     host_expect("the kernel is there", vm_lookup(&space.vm, 0x00100000U, NULL, NULL));
 
     uint32_t base = reserve(&space, 16 * 1024);
-    host_expect_u32("a reservation takes no frame", free_frames(), baseline - 1);
+    host_expect_u32("a reservation takes no frame but its table's", free_frames(),
+                    baseline - 1 - REGION_TABLE);
     host_expect("nothing mapped yet", !vm_lookup(&space.vm, base, NULL, NULL));
 
     host_expect("committed",
                 address_space_commit(&space, base, 2 * PAGE, PROTECT_RW, USER_RW) == RegionsOk);
-    host_expect_u32("two frames and a table", free_frames(), baseline - 4);
+    host_expect_u32("two frames, a page table and the runs' table", free_frames(),
+                    baseline - 4 - REGION_TABLE - RUN_TABLE);
     host_expect("each page its own frame", vm_lookup(&space.vm, base, &first, &flags) &&
                                                vm_lookup(&space.vm, base + PAGE, &second, NULL) &&
                                                first != second);
@@ -98,14 +108,16 @@ static void test_commit_backs_each_page(void)
     host_expect("the same frame, now read-only", vm_lookup(&space.vm, base, &second, &flags) &&
                                                      second == first &&
                                                      flags == (VmPagePresent | VmPageUser));
-    host_expect_u32("no frame taken for it", free_frames(), baseline - 4);
+    host_expect_u32("no frame taken for it", free_frames(),
+                    baseline - 4 - REGION_TABLE - RUN_TABLE);
 
     host_expect("decommit one", address_space_decommit(&space, base, PAGE) == RegionsOk);
     host_expect("unmapped", !vm_lookup(&space.vm, base, NULL, NULL));
-    host_expect_u32("its frame back", free_frames(), baseline - 3);
+    host_expect_u32("its frame back", free_frames(), baseline - 3 - REGION_TABLE - RUN_TABLE);
 
     host_expect("release", address_space_release(&space, base) == RegionsOk);
-    host_expect_u32("every frame and the table back", free_frames(), baseline - 1);
+    host_expect_u32("every frame and the page table back, the map's tables kept", free_frames(),
+                    baseline - 1 - REGION_TABLE - RUN_TABLE);
 
     host_expect_u32("nothing left to count", (uint32_t) address_space_destroy(&space), 0);
     host_expect_u32("the directory back", free_frames(), baseline);
@@ -300,8 +312,8 @@ static void test_share_keeps_its_frames(void)
                     (flags & USER_RW) == USER_RW);
     host_expect("committed, as far as the map can tell",
                 regions_is_committed(&space.regions, (PhysRange) {0x01000000U, 2 * PAGE}));
-    host_expect("no frame of the space's own taken",
-                free_frames() + 1 >= taken && free_frames() <= taken);
+    host_expect("no frame of the space's own taken but a page table and the map's tables",
+                free_frames() + 1 + REGION_TABLE + RUN_TABLE >= taken && free_frames() <= taken);
     host_expect_u32("not on a reservation's start",
                     address_space_share(&space, 0x01020100U, PAGE, owned.base, PROTECT_RW, USER_RW),
                     RegionsInvalidAddress);
