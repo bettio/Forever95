@@ -10502,6 +10502,7 @@ if(FOREVER95_GUI)
         set(preinstalled_c_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/preinstalled_c.txt")
         forever95_write_if_changed("${preinstalled_c_manifest}"
             "dir WINDOWS\n"
+            "dir WINDOWS\\TEMP\n"
             "file WINDOWS\\SYSTEM.REG ${FOREVER95_PREINSTALLED_SYSTEM_REG}\n"
             "dir CHECKS\n"
             "file CHECKS\\CHECKS.TXT ${FOREVER95_PREINSTALLED_CHECKS}\n")
