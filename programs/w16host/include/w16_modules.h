@@ -6,8 +6,9 @@
 
 /*
  * The system modules a 16-bit Windows program imports from, KERNEL, USER,
- * GDI, KEYBOARD, SHELL and SOUND, with every export Windows 95's own have, by ordinal
- * and name (programs/w16host/modules, turned into C by tools/w16_modules.py).
+ * GDI, KEYBOARD, SHELL, SOUND, MMSYSTEM and VER, with every export
+ * Windows 95's own have, by ordinal and name (programs/w16host/modules,
+ * turned into C by tools/w16_modules.py).
  * They are facts, like the 32-bit registries' ordinals: an export W16HOST.EXE
  * answers is one of these, and one it does not answer still has its name, so
  * that a call to it can say which it was.
@@ -31,6 +32,7 @@ typedef enum
     W16ModuleShell,
     W16ModuleSound,
     W16ModuleMmsystem,
+    W16ModuleVer,
     W16ModuleCount
 } w16_module_t;
 

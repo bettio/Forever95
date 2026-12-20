@@ -461,6 +461,12 @@ cpu_next_t mm16_timeGetDevCaps(W16Host *host, GuestRegs *regs);
 cpu_next_t mm16_timePeriod(W16Host *host, GuestRegs *regs);
 cpu_next_t mm16_timeGetTime(W16Host *host, GuestRegs *regs);
 
+/* VER's built entries (ver16.c, ADR-511). */
+cpu_next_t ver16_GetFileVersionInfoSize(W16Host *host, GuestRegs *regs);
+cpu_next_t ver16_GetFileVersionInfo(W16Host *host, GuestRegs *regs);
+cpu_next_t ver16_VerLanguageName(W16Host *host, GuestRegs *regs);
+cpu_next_t ver16_VerQueryValue(W16Host *host, GuestRegs *regs);
+
 /* The task's libraries (module16.c): -1 when none is the one asked for. */
 int32_t w16_library_named(const W16Host *host, const char *name, uint32_t length);
 int32_t w16_library_of(const W16Host *host, uint16_t handle);

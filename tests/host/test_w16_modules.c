@@ -20,7 +20,7 @@ static uint16_t ordinal_of(w16_module_t module, const char *name)
 
 /*
  * Windows 95's KRNL386.EXE, USER.EXE, GDI.EXE, KEYBOARD.DRV, SHELL.DLL,
- * MMSOUND.DRV and MMSYSTEM.DLL export this many names.
+ * MMSOUND.DRV, MMSYSTEM.DLL and VER.DLL export this many names.
  */
 static void test_counts(void)
 {
@@ -31,6 +31,7 @@ static void test_counts(void)
     host_expect_u32("SHELL", w16_modules[W16ModuleShell].count, 34);
     host_expect_u32("SOUND", w16_modules[W16ModuleSound].count, 18);
     host_expect_u32("MMSYSTEM", w16_modules[W16ModuleMmsystem].count, 169);
+    host_expect_u32("VER", w16_modules[W16ModuleVer].count, 12);
 }
 
 /* The calls SETUP.EXE's startup makes first, at the ordinals it imports them by. */
@@ -50,6 +51,9 @@ static void test_ordinals(void)
     host_expect_u32("SetVoiceNote", ordinal_of(W16ModuleSound, "SETVOICENOTE"), 4);
     host_expect_u32("sndPlaySound", ordinal_of(W16ModuleMmsystem, "SNDPLAYSOUND"), 2);
     host_expect_u32("timeGetTime", ordinal_of(W16ModuleMmsystem, "TIMEGETTIME"), 607);
+    host_expect_u32("GetFileVersionInfoSize", ordinal_of(W16ModuleVer, "GETFILEVERSIONINFOSIZE"),
+                    6);
+    host_expect_u32("VerQueryValue", ordinal_of(W16ModuleVer, "VERQUERYVALUE"), 11);
 
     const W16Export *entry = w16_export_at(W16ModuleUser, 174);
 

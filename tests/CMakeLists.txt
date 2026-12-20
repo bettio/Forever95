@@ -24659,6 +24659,12 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                         TIMEBEGINPERIOD MMSYSTEM TIMEENDPERIOD MMSYSTEM TIMEGETTIME MMSYSTEM
                         TIMEGETSYSTEMTIME MMSYSTEM
                 OUT_VARIABLE w16_mmsys_program)
+            forever95_build_ne_fixture(
+                NAME W16VER
+                SOURCES ver16.c ver16.rc
+                IMPORTS GETFILEVERSIONINFOSIZE VER GETFILEVERSIONINFO VER VERQUERYVALUE VER
+                        VERLANGUAGENAME VER
+                OUT_VARIABLE w16_ver_program)
             forever95_build_ne_fixture(NAME W16OWN SOURCES own.c OUT_VARIABLE w16_own_program)
             forever95_build_ne_fixture(
                 NAME W16FLT SOURCES faults.c limits.asm OUT_VARIABLE w16_flt_program)
@@ -25800,6 +25806,47 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "DLL_STUB:"
                     "PE_ERROR:"
                     "no Sound Blaster"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # VER for a 16-bit program (ADR-511), over our VERSION.DLL: the
+            # sizes, blocks and queries of a PE's and of the program's own
+            # version information, a text file's and a missing file's, a block
+            # too small refused, the names and cuts of VerLanguageName, and a
+            # bare name found in C:\WINDOWS before C:\WINDOWS\SYSTEM.
+            set(ver16_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/ver16.txt")
+            forever95_write_if_changed("${ver16_manifest}"
+                "dir VER\n"
+                "file VER\\SELF.EXE ${FOREVER95_APP_VERSION_INFO_FIXTURE}\n"
+                "file VER\\W16VER.EXE ${w16_ver_program}\n"
+                "file VER\\NOTE.TXT ${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt\n"
+                "dir WINDOWS\n"
+                "file WINDOWS\\TWIN.EXE ${w16_ver_program}\n"
+                "dir WINDOWS\\SYSTEM\n"
+                "file WINDOWS\\SYSTEM\\TWIN.EXE ${FOREVER95_APP_VERSION_INFO_FIXTURE}\n")
+            forever95_build_disk(
+                NAME ver16
+                MANIFEST "${ver16_manifest}"
+                FILES "${FOREVER95_APP_VERSION_INFO_FIXTURE}" "${w16_ver_program}"
+                      "${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt"
+                OUT_VARIABLE ver16_disk)
+            forever95_add_runtime_test(
+                NAME run.ver16_info
+                APP "${w16_ver_program}"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}" "${FOREVER95_VERSION_LIBRARY}"
+                          "${ver16_disk}"
+                LABELS "runtime;process;win32;win16;gui;dll"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16VER.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 37"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
                     "PANIC:"
                     "CPU_EXCEPTION:"
                     "USER_EXCEPTION:")

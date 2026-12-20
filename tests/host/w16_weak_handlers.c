@@ -44,3 +44,9 @@ W16_WEAK_HANDLER(mm16_timeGetSystemTime)
 W16_WEAK_HANDLER(mm16_timeGetDevCaps)
 W16_WEAK_HANDLER(mm16_timePeriod)
 W16_WEAK_HANDLER(mm16_timeGetTime)
+
+/* VER's (ver16.c, over VERSION.DLL). */
+W16_WEAK_HANDLER(ver16_GetFileVersionInfoSize)
+W16_WEAK_HANDLER(ver16_GetFileVersionInfo)
+W16_WEAK_HANDLER(ver16_VerLanguageName)
+W16_WEAK_HANDLER(ver16_VerQueryValue)

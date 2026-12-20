@@ -11,7 +11,8 @@
 
 "build" compiles each .c with wcc and each .asm with wasm, links the objects
 with wlink, binds the resources of a .rc (at most one, compiled by wrc), marks
-the module for Windows 3.10 and verifies it. An .icon, a .cursor, a .bitmap or
+the module for Windows 3.10, zeroes a version block's file date (wrc writes
+the time it ran there) and verifies it. An .icon, a .cursor, a .bitmap or
 a .corebitmap (OS/2 1.x's header) source is a picture drawn as character art,
 in icon_gen.py's form (a bitmap's rows any length, all one), written as the
 .ico, .cur or .bmp file of its name in the object directory, where the .rc
@@ -76,6 +77,12 @@ NE_NONRESIDENT_NAMES = 0x2C
 NE_MODULE_REFERENCE_COUNT = 0x1E
 NE_TARGET_OS = 0x36
 NE_EXPECTED_VERSION = 0x3E
+NE_RESOURCE_TABLE = 0x24
+# A version block's fixed part: its signature, 20 bytes in, then its file date 44 bytes on.
+RT_VERSION = 0x8010
+VERSION_SIGNATURE = 0xFEEF04BD
+VERSION_FIXED_AT = 20
+VERSION_DATE_AT = 44
 TARGET_WINDOWS = 2
 WINDOWS_310 = 0x030A
 SYSTEM_MODULES = ("KERNEL", "USER", "GDI", "KEYBOARD")
@@ -118,11 +125,33 @@ def imported_modules(data, ne):
     return modules
 
 
+def unstamp_versions(data, ne):
+    """Zeroes each version block's file date, the time wrc ran, as Windows 95's own modules
+    have it, so the same sources build the same bytes."""
+    table = ne + struct.unpack_from("<H", data, ne + NE_RESOURCE_TABLE)[0]
+    # A module with no resources has its resource table where its resident names start.
+    if table == ne + struct.unpack_from("<H", data, ne + NE_RESIDENT_NAMES)[0]:
+        return
+    shift = struct.unpack_from("<H", data, table)[0]
+    at = table + 2
+    while True:
+        kind, count = struct.unpack_from("<HH", data, at)
+        if kind == 0:
+            return
+        for index in range(count):
+            fixed = (struct.unpack_from("<H", data, at + 8 + 12 * index)[0] << shift) + \
+                VERSION_FIXED_AT
+            if kind == RT_VERSION and struct.unpack_from("<I", data, fixed)[0] == VERSION_SIGNATURE:
+                struct.pack_into("<II", data, fixed + VERSION_DATE_AT, 0, 0)
+        at += 8 + 12 * count
+
+
 def mark(path):
     with open(path, "rb") as stream:
         data = bytearray(stream.read())
     ne = read_header(data)
     struct.pack_into("<H", data, ne + NE_EXPECTED_VERSION, WINDOWS_310)
+    unstamp_versions(data, ne)
     with open(path, "wb") as stream:
         stream.write(data)
 

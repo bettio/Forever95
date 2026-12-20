@@ -15,6 +15,7 @@
 #include "sh16_registry.h"
 #include "snd16_registry.h"
 #include "u16_registry.h"
+#include "ver16_registry.h"
 #include "w16_handlers.h"
 
 #define W16_BUILT(ordinal, name, kind, bytes, handler) {ordinal, kind, bytes, handler, #name},
@@ -26,6 +27,7 @@ static const W16Built keyboard_built[] = {W16_KEYBOARD_ENTRIES(W16_BUILT)};
 static const W16Built shell_built[] = {W16_SHELL_ENTRIES(W16_BUILT)};
 static const W16Built sound_built[] = {W16_SOUND_ENTRIES(W16_BUILT)};
 static const W16Built mmsystem_built[] = {W16_MMSYSTEM_ENTRIES(W16_BUILT)};
+static const W16Built ver_built[] = {W16_VER_ENTRIES(W16_BUILT)};
 
 const W16Registry w16_registries[W16ModuleCount] = {
     {kernel_built, sizeof(kernel_built) / sizeof(kernel_built[0])},
@@ -35,4 +37,5 @@ const W16Registry w16_registries[W16ModuleCount] = {
     {shell_built, sizeof(shell_built) / sizeof(shell_built[0])},
     {sound_built, sizeof(sound_built) / sizeof(sound_built[0])},
     {mmsystem_built, sizeof(mmsystem_built) / sizeof(mmsystem_built[0])},
+    {ver_built, sizeof(ver_built) / sizeof(ver_built[0])},
 };
