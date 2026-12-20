@@ -10380,6 +10380,43 @@ if(FOREVER95_GUI)
             "APP: fault"
             "PANIC:")
 
+    # A 512 MiB IDE disk (ADR-512): the FAT server serves its 4 KiB clusters,
+    # and the watcher, as INIT's shell, finds a file and a folder on it.
+    set(big_disk_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/big_disk.txt")
+    forever95_write_if_changed("${big_disk_manifest}"
+        "dir WINDOWS\n"
+        "dir BIG\n"
+        "file BIG\\NOTE.TXT ${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt\n"
+        "file BIG\\CHECKS.TXT ${CMAKE_CURRENT_SOURCE_DIR}/disks/big_disk.txt\n")
+    forever95_build_disk(
+        NAME big_disk
+        IDE
+        IDE_MIB 512
+        MANIFEST "${big_disk_manifest}"
+        FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt"
+              "${CMAKE_CURRENT_SOURCE_DIR}/disks/big_disk.txt"
+        OUT_VARIABLE big_disk_disk)
+    forever95_add_runtime_test(
+        NAME fs.big_disk
+        INIT
+        SHELL "${install_watch_fixture}"
+        SHELL_ARGS "C:\\BIG\\CHECKS.TXT"
+        SYSTEM c_ide
+        DRIVE big_disk
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;gui;component"
+        TIMEOUT 60
+        EXPECT
+            "COMPONENT_OUT: fat: C: mounted, 8 sectors a cluster"
+            "ended, exit code 4183426032"
+            "INIT: shutting down"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "WATCH:"
+            "APP: fault"
+            "PANIC:")
+
     # The pre-installed disk (local): an installed Windows 95 image as D:,
     # read in place through QEMU's snapshot and never copied, and the
     # program's registry value in C:'s SYSTEM.REG for INIT to read. The

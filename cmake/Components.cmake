@@ -114,7 +114,7 @@ endfunction()
 # IDE disk Q72FLOP measured D: on (ADR-195), D.IMG, which only
 # FOREVER95_IDE_DISK_<NAME> names: it has no C.DSK.
 function(forever95_build_disk)
-    cmake_parse_arguments(DISK "IDE;FAT12" "NAME;MANIFEST;OUT_VARIABLE" "FILES" ${ARGN})
+    cmake_parse_arguments(DISK "IDE;FAT12" "NAME;MANIFEST;OUT_VARIABLE;IDE_MIB" "FILES" ${ARGN})
 
     set(directory "${CMAKE_BINARY_DIR}/disks/${DISK_NAME}")
     if(DISK_FAT12)
@@ -139,6 +139,10 @@ function(forever95_build_disk)
     if(DISK_IDE)
         list(APPEND outputs "${directory}/C.IMG")
         set(ide_arguments --ide "${directory}/C.IMG")
+        # IDE_MIB: a disk of another size than 64 MiB (ADR-512), still sparse.
+        if(DISK_IDE_MIB)
+            list(APPEND ide_arguments --ide-mib "${DISK_IDE_MIB}")
+        endif()
         set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_${DISK_NAME} "${directory}/C.IMG")
     endif()
     add_custom_command(

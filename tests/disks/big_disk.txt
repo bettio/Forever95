@@ -1,0 +1,2 @@
+file|C:\BIG\NOTE.TXT|29|20
+file|C:\BIG|-1|10

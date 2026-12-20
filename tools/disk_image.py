@@ -64,6 +64,9 @@ With --ide, the same files also go on a disk for an IDE drive (ADR-194): a
 raw file of 64 MiB, small enough to copy, one FAT32 partition at sector 63
 with a sector a cluster, and an MBR whose code asks the BIOS for its next
 device (int 18h), so a boot from a CD-ROM beside it needs no boot order.
+--ide-mib makes it another size, from 64 MiB to 8 GiB, its clusters as
+Windows 95's FORMAT chooses them for FAT32: a sector below 260 MB, 4 KiB from
+there (ADR-512). It stays sparse: what is written is what the files fill.
 
 With --fat12, OUT is instead the second IDE disk Q72FLOP measured D: on
 (ADR-195), as w95tests/HOST/DISK2.SH made it for the reference machine: 4 MB
@@ -72,7 +75,7 @@ active, an MBR with no code) from sector 63 to the end of cylinder 2,
 formatted as a 1.44 MB floppy is: a sector a cluster, 224 root entries, the
 label W95TFLOP and the serial 1995-0824.
 
-  disk_image.py MANIFEST OUT [--raw RAW] [--ide IDE]
+  disk_image.py MANIFEST OUT [--raw RAW] [--ide IDE [--ide-mib MIB]]
   disk_image.py --fat12 MANIFEST OUT
 """
 
@@ -110,6 +113,13 @@ PARTITION_CHS_END = bytes([0xFE, 0xBF, 0x08])
 IDE_SECTORS = 131072
 IDE_PARTITION_SECTORS = IDE_SECTORS - PARTITION_START
 IDE_CLUSTER_SECTORS = 1
+# Its other sizes (ADR-512): Windows 95's FORMAT gives FAT32 a sector a cluster below 260 MB,
+# then 4 KiB to 8 GB; a partition entry's CHS stops at cylinder 1023, head 254, sector 63.
+IDE_MIB = 64
+IDE_MIB_MOST = 8192
+IDE_SMALL_SECTORS = 260 * 1000 * 1000 // SECTOR
+IDE_LARGE_CLUSTER_SECTORS = 8
+CHS_MOST = bytes([0xFE, 0xFF, 0xFF])
 # int 18h, then a loop: a BIOS whose int 18h returns is given nothing to run.
 IDE_BOOT_CODE = bytes([0xCD, 0x18, 0xEB, 0xFE])
 SERIAL = "19951108"
@@ -396,13 +406,22 @@ def chs(sector, heads=HEADS):
     return bytes([head, in_track | (cylinder >> 2 & 0xC0), cylinder & 0xFF])
 
 
-def ide_boot_record():
+def ide_shape(mib):
+    """An IDE disk's sectors, its partition's and its clusters' (ADR-194, ADR-512)."""
+    sectors = mib * 1024 * 1024 // SECTOR
+    partition = sectors - PARTITION_START
+    cluster = IDE_CLUSTER_SECTORS if partition < IDE_SMALL_SECTORS else IDE_LARGE_CLUSTER_SECTORS
+    return sectors, partition, cluster
+
+
+def ide_boot_record(partition=IDE_PARTITION_SECTORS):
     """The IDE disk's MBR: code that hands the boot on, one active FAT32 (LBA) partition."""
     record = bytearray(SECTOR)
     record[0:len(IDE_BOOT_CODE)] = IDE_BOOT_CODE
-    last = PARTITION_START + IDE_PARTITION_SECTORS - 1
-    entry = (bytes([0x80]) + chs(PARTITION_START) + bytes([0x0C]) + chs(last) +
-             struct.pack("<II", PARTITION_START, IDE_PARTITION_SECTORS))
+    last = PARTITION_START + partition - 1
+    end = chs(last) if last // (HEADS * TRACK_SECTORS) <= 1023 else CHS_MOST
+    entry = (bytes([0x80]) + chs(PARTITION_START) + bytes([0x0C]) + end +
+             struct.pack("<II", PARTITION_START, partition))
     record[446:462] = entry
     record[510:512] = b"\x55\xaa"
     return bytes(record)
@@ -454,7 +473,7 @@ def batches(entries):
         yield run_of
 
 
-def write_volume(raw, entries, work, ide=False, fat12=False):
+def write_volume(raw, entries, work, ide=False, fat12=False, ide_mib=IDE_MIB):
     environment = dict(os.environ)
     environment.update({"MTOOLS_SKIP_CHECK": "1", "MTOOLSRC": os.devnull,
                         "SOURCE_DATE_EPOCH": str(EPOCH), "TZ": "UTC"})
@@ -467,7 +486,8 @@ def write_volume(raw, entries, work, ide=False, fat12=False):
                    "-N", FAT12_SERIAL, "::"]
     else:
         if ide:
-            shape = ["-T", str(IDE_PARTITION_SECTORS), "-c", str(IDE_CLUSTER_SECTORS)]
+            _sectors, partition, cluster = ide_shape(ide_mib)
+            shape = ["-T", str(partition), "-c", str(cluster)]
         else:
             shape = ["-T", str(PARTITION_SECTORS), "-c", str(CLUSTER_SECTORS), "-L",
                      str(FAT_SECTORS)]
@@ -548,7 +568,7 @@ def scratch(out):
     return media_files.scratch_dir("disk_image-", 256 << 20, os.path.dirname(os.path.abspath(out)))
 
 
-def make(manifest, out, raw_out=None, ide_out=None):
+def make(manifest, out, raw_out=None, ide_out=None, ide_mib=IDE_MIB):
     entries = read_manifest(manifest)
     work = scratch(out)
     try:
@@ -558,19 +578,20 @@ def make(manifest, out, raw_out=None, ide_out=None):
             handle.truncate(DISK_SECTORS * SECTOR)
         write_volume(raw, entries, work)
         if ide_out is not None:
-            make_ide(entries, ide_out, work)
+            make_ide(entries, ide_out, work, ide_mib)
         return write_sparse(raw, out, work)
     finally:
         media_files.remove(work)
 
 
-def make_ide(entries, out, work):
-    """The same files on the IDE disk, written whole: a raw image a drive serves as it is."""
+def make_ide(entries, out, work, mib=IDE_MIB):
+    """The same files on the IDE disk: a raw image a drive serves as it is, its holes kept."""
+    sectors, partition, _cluster = ide_shape(mib)
     made = os.path.join(work, "ide.img")
     with open(made, "wb") as handle:
-        handle.write(ide_boot_record())
-        handle.truncate(IDE_SECTORS * SECTOR)
-    write_volume(made, entries, work, ide=True)
+        handle.write(ide_boot_record(partition))
+        handle.truncate(sectors * SECTOR)
+    write_volume(made, entries, work, ide=True, ide_mib=mib)
     media_files.install(made, out)
 
 
@@ -595,16 +616,21 @@ def main(argv):
     parser.add_argument("out")
     parser.add_argument("--raw", help="also keep the whole disk, sparse, at this path")
     parser.add_argument("--ide", help="also make the 64 MiB disk an IDE drive serves, here")
+    parser.add_argument("--ide-mib", type=int, default=IDE_MIB,
+                        help="the IDE disk's size in MiB, %d to %d" % (IDE_MIB, IDE_MIB_MOST))
     parser.add_argument("--fat12", action="store_true",
                         help="make OUT the FAT12 second disk Q72FLOP measured D: on")
     args = parser.parse_args(argv)
     if args.fat12 and (args.raw or args.ide):
         parser.error("--fat12 makes one raw disk, and takes neither --raw nor --ide")
+    if not IDE_MIB <= args.ide_mib <= IDE_MIB_MOST:
+        parser.error("--ide-mib %d: an IDE disk is %d to %d MiB" % (args.ide_mib, IDE_MIB,
+                                                                     IDE_MIB_MOST))
     try:
         if args.fat12:
             make_fat12(args.manifest, args.out)
         else:
-            make(args.manifest, args.out, args.raw, args.ide)
+            make(args.manifest, args.out, args.raw, args.ide, args.ide_mib)
     except DiskError as error:
         print("disk_image: %s" % error, file=sys.stderr)
         return 1

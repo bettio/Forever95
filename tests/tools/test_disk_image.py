@@ -219,6 +219,30 @@ def main():
         expect(listing.returncode == 0 and "REV      TXT         9 1996-01-01  12:00" in listing.stdout,
                "mtools reads the IDE disk's entries back: %r" % listing.stdout)
 
+        # A bigger IDE disk (ADR-512): 512 MiB, 4 KiB clusters, sparse; the size's bounds.
+        big = os.path.join(work, "BIG.IMG")
+        expect(tool.main([manifest, os.path.join(work, "BIG.DSK"), "--ide", big,
+                          "--ide-mib", "512"]) == 0, "a manifest makes a 512 MiB IDE disk")
+        expect(os.path.getsize(big) == 512 * 1024 * 1024, "the bigger disk is 512 MiB")
+        expect(os.stat(big).st_blocks * 512 < 8 * 1024 * 1024,
+               "the bigger disk keeps its holes: %d bytes" % (os.stat(big).st_blocks * 512))
+        with open(big, "rb") as handle:
+            drive = handle.read(64 * 512)
+        expect(drive[446:462] == bytes.fromhex("800101000c4504413f000000c1ff0f00"),
+               "the bigger disk's partition entry: %s" % drive[446:462].hex())
+        boot = drive[63 * 512:64 * 512]
+        expect(struct.unpack("<HBHB", boot[11:17])[:2] == (512, 8), "4 KiB clusters")
+        expect(struct.unpack("<I", boot[32:36])[0] == 1048513, "the bigger partition's sectors")
+        listing = mtools(["mdir", "-/", "-i", big + "@@32256", "::"])
+        expect(listing.returncode == 0 and "REV      TXT         9 1996-01-01  12:00" in listing.stdout,
+               "mtools reads the bigger disk's entries back: %r" % listing.stdout)
+        for wrong in ("32", "8193"):
+            try:
+                tool.main([manifest, os.path.join(work, "NO.DSK"), "--ide", big, "--ide-mib", wrong])
+                expect(False, "--ide-mib %s is refused" % wrong)
+            except SystemExit as stop:
+                expect(stop.code == 2, "--ide-mib %s is refused" % wrong)
+
         # The second IDE disk Q72FLOP measured D: on (ADR-195), as DISK2.SH made it.
         second = os.path.join(work, "D.IMG")
         expect(tool.main(["--fat12", manifest, second]) == 0, "a manifest makes the FAT12 disk")
