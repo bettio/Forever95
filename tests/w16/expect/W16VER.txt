@@ -42,4 +42,4 @@
 =W16VER:language|n=it8|id=0410|size=8|answer=18|text=Italian
 =W16VER:language|n=us0|id=0409|size=0|answer=23|text=English (United States)
 =W16VER:language|n=us1|id=0409|size=1|answer=23|text=
-=W16VER:language|n=unknown|id=1234|size=64|answer=0|text=
+=W16VER:language|n=unknown|id=1234|size=64|answer=16|text=Language Neutral

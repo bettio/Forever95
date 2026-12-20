@@ -661,12 +661,14 @@ static const LanguageName language_names[] = {
 /*
  * The language's name, cut to fit @p nSize with its NUL; the answer is the
  * whole name's length all the same (W2: "Italian" in 8 bytes, 18). A
- * language VER.DLL has no name for answers 0 and an empty name
- * (PROVISIONAL).
+ * language VER.DLL has no name for is named as language 0, "Language
+ * Neutral", as VER.DLL names it (M3's Q108VER: every number up to 5000h with
+ * no name of its own). With nSize 0 nothing is written, where Windows 95's
+ * call faults (Q108VER's last case).
  */
 DWORD WINAPI VerLanguageNameA(DWORD wLang, char *szLang, DWORD nSize)
 {
-    const char *name = "";
+    const char *name = language_names[0].name;
     DWORD length = 0;
 
     for (DWORD index = 0; index < sizeof(language_names) / sizeof(language_names[0]); index++) {

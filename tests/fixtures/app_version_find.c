@@ -160,7 +160,10 @@ static unsigned long in_use_right(void)
                : 0;
 }
 
-/* W2: the whole name's length, the name cut to fit with its NUL. */
+/*
+ * W2: the whole name's length, the name cut to fit with its NUL; M3's
+ * Q108VER: a language with no name of its own named as language 0.
+ */
 static unsigned long names_right(void)
 {
     char name[32];
@@ -171,7 +174,7 @@ static unsigned long names_right(void)
     unsigned long unknown = VerLanguageNameA(0x1234, none, sizeof(none));
 
     return whole == 23 && app_text_equal(name, "English (United States)") && cut_length == 18 &&
-                   app_text_equal(cut, "Italian") && unknown == 0 && none[0] == '\0'
+                   app_text_equal(cut, "Italian") && unknown == 16 && app_text_equal(none, "Languag")
                ? APP_VERSION_FIND_NAMES
                : 0;
 }
