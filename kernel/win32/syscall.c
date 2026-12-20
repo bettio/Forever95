@@ -41,6 +41,7 @@
 #ifdef CONFIG_GUI
 #include "gdi32.h"
 #include "ldt_table.h"
+#include "served.h"
 #include "shell32.h"
 #include "user32.h"
 #endif
@@ -424,6 +425,10 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         thread_current()->serving = frame;
         frame->eax = user32_display_call(id, frame->ecx, frame->edx, frame->ebx);
         thread_current()->serving = NULL;
+        return;
+
+    case SYSCALL_DISPLAY_MEMORY:
+        frame->eax = display_card_memory();
         return;
 #endif
 

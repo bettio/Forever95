@@ -779,6 +779,11 @@ void display_desktop_show(void)
     (void) display_flush();
 }
 
+uint32_t display_card_memory(void)
+{
+    return served.in_use && served.header->version >= 4U ? served.header->card_memory : 0;
+}
+
 uint32_t display_shown(void)
 {
     return served.shown;

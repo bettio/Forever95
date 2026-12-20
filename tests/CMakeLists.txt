@@ -20165,6 +20165,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: excl_lost PASS"
             "CHECK: excl_restored PASS"
             "CHECK: excl_desktop PASS"
+            "CHECK: excl_memory PASS"
             "CHECK: frame_captured PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

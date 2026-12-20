@@ -737,12 +737,15 @@ extern "C" {
  * format, width, height, pitch, count, four buffers' addresses, then the
  * state word's address (exclusive.c's DisplayBuffersAnswer). The word at its
  * state is (generation << 1) | held: a new generation means the buffers were
- * lost, held that the screen is the owner's.
+ * lost, held that the screen is the owner's. 0xF048 answers the card's memory
+ * in bytes, as its BIOS says, or 0 when no display server knows it: what
+ * DirectDraw counts as video memory.
  */
 #define SYSCALL_DISPLAY_EXCLUSIVE 0xF044
 #define SYSCALL_DISPLAY_MODE 0xF045
 #define SYSCALL_DISPLAY_BUFFERS 0xF046
 #define SYSCALL_DISPLAY_PRESENT 0xF047
+#define SYSCALL_DISPLAY_MEMORY 0xF048
 #define DISPLAY_CALL_DONE 0U
 #define DISPLAY_CALL_NOT_LISTED 1U
 #define DISPLAY_CALL_NOT_OWNER 2U

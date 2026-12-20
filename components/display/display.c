@@ -513,6 +513,7 @@ void init(void)
         return;
     }
     if (!configured("adopt") && read_card()) {
+        header->card_memory = card.memory_kib * 1024U;
         has_screen = set_size(header->width, header->height);
     }
     publish_sizes(header);

@@ -13,7 +13,9 @@
  * screen shows it; then a flip; then another thread's window in front, which
  * loses the screen, minimizes the window and brings the desktop's mode back;
  * then the mode again, the level given back, and the desktop's mode put back.
- * It reports what it found in its exit status (ADR-029).
+ * Before all of it, the card's memory as the display server read it from the
+ * card's BIOS: 16 MiB on QEMU's standard VGA. It reports what it found in its
+ * exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -105,6 +107,8 @@ __declspec(dllimport) int __stdcall GetDeviceCaps(void *hdc, int nIndex);
 #define MODE_CALL 0xF045UL
 #define BUFFERS_CALL 0xF046UL
 #define PRESENT_CALL 0xF047UL
+#define MEMORY_CALL 0xF048UL
+#define STANDARD_VGA_MEMORY (16UL * 1024UL * 1024UL)
 #define DONE 0UL
 #define NOT_IN_FRONT 3UL
 #define PRESENT_DESKTOP 0xFFFFFFFFUL
@@ -235,6 +239,9 @@ void mainCRTStartup(void)
     SetForegroundWindow(window);
     ShowCursor(0);
 
+    if (private_call(MEMORY_CALL, 0, 0, 0) == STANDARD_VGA_MEMORY) {
+        checks |= APP_EXCL_MEMORY;
+    }
     if (private_call(EXCLUSIVE_CALL, (unsigned long) window, DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN,
                      0) == DONE) {
         checks |= APP_EXCL_TAKEN;

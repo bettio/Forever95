@@ -160,6 +160,9 @@ void display_desktop_show(void);
 /** @brief Whether the screen shows a buffer: 0 the desktop, else the buffer's number from 1. */
 uint32_t display_shown(void);
 
+/** @brief The card's memory in bytes as its BIOS says; 0 when no display server knows it. */
+uint32_t display_card_memory(void);
+
 /**
  * @brief The pointer as the screen's cursor shows it, for a buffer's screen
  *

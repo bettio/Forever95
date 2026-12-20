@@ -120,6 +120,12 @@ typedef struct
     volatile uint32_t shown_copy_at;
     /* Version 4: counted up each time the kernel writes a new picture for the pointer. */
     volatile uint32_t pointer_picture;
+    /*
+     * Version 4: the card's memory in bytes, as its BIOS says (VBE's
+     * TotalMemory), written by the server once it has read the card; 0 while
+     * it knows of none.
+     */
+    volatile uint32_t card_memory;
 } DisplayServerHeader;
 
 /* The second page (version 3): the pointer's XOR colours, 0x00RRGGBB, row by row. */
