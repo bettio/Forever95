@@ -116,7 +116,7 @@ DWORD shell32_item_link(DWORD request)
     spec.id_list_size = list_size;
     spec.link_folder = link_folder;
     spec.description = asked.description[0] != '\0' ? asked.description : NULL;
-    spec.working_directory = asked.working[0] != '\0' ? asked.working : target_folder;
+    spec.working_directory = asked.working[0] != '\0' ? asked.working : NULL;
     spec.arguments = asked.arguments[0] != '\0' ? asked.arguments : NULL;
     spec.icon_location = asked.icon[0] != '\0' ? asked.icon : NULL;
     spec.icon_index = asked.icon_index;

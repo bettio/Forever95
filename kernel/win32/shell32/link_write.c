@@ -137,13 +137,16 @@ static uint32_t put_counted(const char *text, uint8_t *out, uint32_t at, uint32_
 uint32_t link_write(const LinkSpec *spec, uint8_t *out, uint32_t capacity)
 {
     char relative[260];
-    uint32_t flags = HAS_ID_LIST | HAS_LINK_INFO | HAS_RELATIVE_PATH | HAS_WORKING_DIR;
+    uint32_t flags = HAS_ID_LIST | HAS_LINK_INFO | HAS_RELATIVE_PATH;
     uint32_t path_size = (uint32_t) strlen(spec->target) + 1;
     uint32_t info_size = INFO_HEADER + VOLUME_SIZE + path_size + 1;
     uint32_t at = LINK_HEADER_SIZE;
 
     if (spec->description != NULL) {
         flags |= HAS_NAME;
+    }
+    if (spec->working_directory != NULL) {
+        flags |= HAS_WORKING_DIR;
     }
     if (spec->arguments != NULL) {
         flags |= HAS_ARGUMENTS;
@@ -203,7 +206,7 @@ uint32_t link_write(const LinkSpec *spec, uint8_t *out, uint32_t capacity)
     if (at != 0) {
         at = put_counted(relative, out, at, capacity);
     }
-    if (at != 0) {
+    if (at != 0 && spec->working_directory != NULL) {
         at = put_counted(spec->working_directory, out, at, capacity);
     }
     if (at != 0 && spec->arguments != NULL) {

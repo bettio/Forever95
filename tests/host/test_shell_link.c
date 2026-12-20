@@ -315,6 +315,44 @@ static void test_write_description(void)
                                  strcmp(read.working_directory, "C:\\WINDOWS") == 0);
 }
 
+/*
+ * No working directory, as an installer's IShellLinkA given an empty one
+ * writes it (a game's installer's uninstall link on Windows 95): no 10h flag,
+ * and the arguments straight after the relative path.
+ */
+static void test_write_no_working_directory(void)
+{
+    static const IdListEntry entries[2] = {
+        {"WINDOWS", "", 0, 0x5D35, 0x65B6, 0x10, true},
+        {"NOTEPAD.EXE", "", 34304, 0x2165, 0x6000, 0x20, false},
+    };
+    static const char words[] = "-f";
+    uint8_t list[256];
+    uint8_t out[512];
+    LinkSpec spec;
+
+    memset(&spec, 0, sizeof(spec));
+    spec.id_list = list;
+    spec.id_list_size = idlist_build('C', entries, 2, IdListNamesShown, list, sizeof(list));
+    spec.target = "C:\\WINDOWS\\NOTEPAD.EXE";
+    spec.link_folder = "C:\\WINDOWS\\Start Menu\\Programs\\Group";
+    spec.arguments = words;
+    spec.show = 1;
+
+    uint32_t size = link_write(&spec, out, sizeof(out));
+    uint32_t flags = out[0x14] | (uint32_t) out[0x15] << 8;
+    uint32_t words_at = size - 2 - (sizeof(words) - 1);
+    uint32_t relative_at = words_at - 2 - 20;
+
+    host_expect("a link with no working directory is written", size != 0);
+    host_expect_u32("no working directory flagged", flags, 0x2BU);
+    host_expect("the relative path, then the arguments",
+                size > relative_at + 22 && out[relative_at] == 20 &&
+                    memcmp(out + relative_at + 2, "..\\..\\..\\NOTEPAD.EXE", 20) == 0 &&
+                    out[words_at] == sizeof(words) - 1 &&
+                    memcmp(out + words_at + 2, words, sizeof(words) - 1) == 0);
+}
+
 static void test_relative(void)
 {
     char out[64];
@@ -396,6 +434,7 @@ void test_shell_link(void)
     test_write_document();
     test_write_arguments();
     test_write_description();
+    test_write_no_working_directory();
     test_relative();
     test_idlists();
 }

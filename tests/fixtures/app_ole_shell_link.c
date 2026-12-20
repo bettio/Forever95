@@ -583,6 +583,46 @@ static int dot_right(void)
     return at + 2 <= size && same_counted(bytes + at, relative);
 }
 
+/*
+ * A link given no working directory, as an installer's uninstall link on
+ * Windows 95: none written (no 10h flag), the arguments straight after the
+ * relative path (a target still there, so named as the file system names it).
+ */
+static int no_working_right(void)
+{
+    static const char name[] = GROUP "\\Bare.lnk";
+    IShellLinkA *link = new_link();
+    IPersistFile *file = 0;
+    unsigned long size;
+    unsigned long at = 0x4C;
+    int right;
+
+    if (link == 0) {
+        return 0;
+    }
+    right = link->lpVtbl->SetPath(link, cases[1].given) == S_OK &&
+            link->lpVtbl->SetWorkingDirectory(link, "") == S_OK &&
+            link->lpVtbl->SetArguments(link, cases[1].arguments) == S_OK &&
+            link->lpVtbl->QueryInterface(link, &iid_persist_file, (void **) &file) == S_OK &&
+            file->lpVtbl->Save(file, wide_of(name), 0) == S_OK;
+    if (file != 0) {
+        (void) file->lpVtbl->Release(file);
+    }
+    (void) link->lpVtbl->Release(link);
+    size = right ? read_link(name) : 0;
+    if (size < at + 2 || read32(bytes + 0x14) != 0x2BUL) {
+        return 0;
+    }
+    at += 2 + (bytes[at] | (bytes[at + 1] << 8));
+    at += read32(bytes + at);
+    if (at + 2 > size || !same_counted(bytes + at, cases[1].relative)) {
+        return 0;
+    }
+    at += 2 + app_strlen(cases[1].relative);
+
+    return at + 2 <= size && same_counted(bytes + at, cases[1].arguments);
+}
+
 /* SetDescription's text in the link, counted before the relative path, and loaded back. */
 static int description_right(void)
 {
@@ -713,6 +753,9 @@ void mainCRTStartup(void)
     }
     if (dot_right()) {
         checks |= APP_SHELL_LINK_DOT;
+    }
+    if (no_working_right()) {
+        checks |= APP_SHELL_LINK_NO_WORKING;
     }
     CoUninitialize();
 

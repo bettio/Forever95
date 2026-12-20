@@ -195,6 +195,25 @@ static void name_of(const char *target, char *out)
  * minimized): its shortcut in the conversation's group; ten arguments are
  * refused whole (98P2:25-27).
  */
+
+/*
+ * The folder an item's target is in, its working directory when AddItem names
+ * none (98P2:30-45): the root keeps its backslash, any other folder loses it.
+ */
+static void folder_of(const char *target, char *out)
+{
+    int end = 0;
+
+    for (int at = 0; target[at] != '\0'; at++) {
+        if (target[at] == '\\') {
+            end = at;
+        }
+    }
+    if (end == 2 && target[1] == ':') {
+        end = 3;
+    }
+    lstrcpynA(out, target, end + 1);
+}
 static BOOL add_item(Conversation *talk)
 {
     static ItemLinkRequest request;
@@ -224,6 +243,8 @@ static BOOL add_item(Conversation *talk)
     request.icon_index = progman_number(&command, 3, 0);
     if (command.count >= 7 && command.given[6]) {
         lstrcpynA(request.working, command.arguments[6], MAX_PATH);
+    } else {
+        folder_of(request.target, request.working);
     }
     request.hot_key = (DWORD) progman_number(&command, 7, 0);
     request.show = progman_number(&command, 8, 0) != 0 ? 7 : 1;

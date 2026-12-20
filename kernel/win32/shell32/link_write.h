@@ -38,6 +38,10 @@ typedef struct
     const char *link_folder;
     /* NULL for none: what IShellLinkA's SetDescription gave (ADR-289). */
     const char *description;
+    /*
+     * NULL for none: an installer's IShellLinkA given an empty one (a game's
+     * installer's uninstall link on Windows 95 holds none).
+     */
     const char *working_directory;
     /* The target's arguments, NULL for none (PROGMAN's AddItem, 98P2:30-45). */
     const char *arguments;
