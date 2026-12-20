@@ -13,7 +13,7 @@
  * holds what the card played to tests/sound/arpeggio_s16.txt, whose numbers
  * this program makes its samples from as sound_check.py does. Before the
  * open, a write and a wait are refused, and so are opens of three channels
- * and of 96000 Hz, which the card lacks; while it holds the device, a second
+ * and of 48000 and 96000 Hz, which the card lacks; while it holds the device, a second
  * open of its own and a child's are busy; its buffers finish in the order
  * they were written; after its close a write is refused again. The open
  * tells its slots and their size: the list's 128 KiB of samples in pieces
@@ -88,7 +88,11 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 #define WAVE_SLOTS 32UL
 #define WAVE_SLOT_SIZE 4096UL
 
-/* sDDF's numbers for a take: S16 is format 5, 22050 Hz rate 4 and 96000 Hz rate 10. */
+/*
+ * sDDF's numbers for a take: S16 is format 5, 22050 Hz rate 4, 48000 Hz rate 7
+ * (a rate the Sound Blaster does not list, refused though the mixer could take
+ * it) and 96000 Hz rate 10.
+ */
 #define PARAMS(channels, format, rate) ((channels) | ((format) << 8) | ((rate) << 16))
 #define TUNE_PARAMS PARAMS(1UL, 5UL, 4UL)
 
@@ -259,7 +263,8 @@ void mainCRTStartup(void)
         checks |= APP_WAVE_NOT_OPEN;
     }
     if (wave(WAVE_OP_OPEN, PARAMS(3UL, 5UL, 4UL), 0, 0) == WAVE_BAD_FORMAT &&
-        wave(WAVE_OP_OPEN, PARAMS(1UL, 5UL, 10UL), 0, 0) == WAVE_BAD_FORMAT) {
+        wave(WAVE_OP_OPEN, PARAMS(1UL, 5UL, 10UL), 0, 0) == WAVE_BAD_FORMAT &&
+        wave(WAVE_OP_OPEN, PARAMS(1UL, 5UL, 7UL), 0, 0) == WAVE_BAD_FORMAT) {
         checks |= APP_WAVE_BAD_FORMAT;
     }
     if (wave(WAVE_OP_OPEN, TUNE_PARAMS, 0, &value) == WAVE_OK) {

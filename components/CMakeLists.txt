@@ -119,7 +119,7 @@ set(FOREVER95_COMPONENT_SB16 "${sb16}" PARENT_SCOPE)
 forever95_build_component(
     NAME audio.elf
     DIRECTORY audio
-    SOURCES audio.c
+    SOURCES audio.c mixer.c
     OUT_VARIABLE audio)
 set(FOREVER95_COMPONENT_AUDIO "${audio}" PARENT_SCOPE)
 forever95_build_component(

@@ -5,16 +5,19 @@
  */
 
 /*
- * The audio server (ADR-386): between the kernel and a sound driver, in the
- * place sDDF gives a virtualiser. Towards the driver it is a client of sDDF's
- * sound queues, as the start list wires them; towards the kernel it serves
- * the same queues in a region of its own, which it offers to the kernel
- * (forever95/sound_server.h). It passes commands both ways as they are, and
- * buffers with their addresses turned: the kernel names a buffer by its
- * offset in the data region, the driver by its physical address. A buffer the
- * data region does not hold never reaches the driver: it comes back refused.
- * The kernel keeps a stream to one process at a time; a mixer of several
- * would go here.
+ * The audio server (ADR-386, ADR-491): between the kernel and a sound driver,
+ * in the place sDDF gives a virtualiser, with a mixer. Towards the kernel it
+ * serves sDDF's queues in a region of its own, which it offers to the kernel
+ * (forever95/sound_server.h), and answers the commands for the kernel's
+ * stream as the driver does, taking what the driver says it takes. Towards the
+ * driver it keeps one stream of its own, 16-bit stereo at 22,050 Hz, into which
+ * the mixer (mixer.c) turns the kernel's pieces, in output pieces of its own at
+ * the data region's end. A kernel piece goes back once the output piece
+ * holding its last frame has been played, so a buffer finishes when it has been
+ * heard; one never mixed goes back with len 0 when its stream is released, as
+ * the driver hands back what it never played. While the kernel's stream is the
+ * only input, the driver's stream follows it: taken, started, stopped and
+ * released with it, so a pause is heard at once.
  */
 
 #include <stdbool.h>
@@ -22,11 +25,27 @@
 
 #include "forever95/sound_server.h"
 #include "microkit.h"
+#include "mixer.h"
 #include "sddf/sound/queue.h"
 #include "sddf/sound/sound.h"
 
 #define DRIVER 0U
 #define KERNEL 1U
+
+/* sDDF's stream on either side. */
+#define STREAM 0U
+
+/* The output: QEMU's Sound Blaster 16 stalls at 44.1 kHz stereo under load (PROVISIONAL). */
+#define OUT_RATE 22050U
+#define OUT_PIECE_FRAMES 1024U
+#define OUT_PIECE_BYTES (OUT_PIECE_FRAMES * MIXER_OUT_FRAME_BYTES)
+/*
+ * Output pieces at the driver at once, about 0.37 s: the driver answers a
+ * piece at the end of its ring's tenth-second block, so two blocks at least
+ * must be queued, or the card plays a gap before the answers come.
+ */
+#define OUT_PIECES 8U
+#define OUT_AREA (OUT_PIECES * OUT_PIECE_BYTES)
 
 /* Written by the start list from its setvars: the driver's queues, the data region, the kernel's.
  */
@@ -41,9 +60,60 @@ uintptr_t data_paddr;
 uintptr_t kernel_at;
 uintptr_t kernel_size;
 
+typedef enum
+{
+    StreamFree,
+    StreamTaken,
+    StreamPrepared,
+    StreamPlaying,
+    StreamStopped,
+} stream_state_t;
+
+/* A kernel piece waiting, and the bytes of it mixed so far. */
+typedef struct
+{
+    sound_pcm_t request;
+    uint32_t taken;
+} Piece;
+
+/* The kernel's stream, as the driver kept it for the kernel before the mixer. */
+typedef struct
+{
+    stream_state_t state;
+    MixerStream mixer;
+    /* Pieces not yet mixed whole, oldest first. */
+    Piece waiting[SOUND_PCM_QUEUE_CAPACITY];
+    uint32_t waiting_head;
+    uint32_t waiting_count;
+    /* Pieces mixed whole, waiting for the output piece they end in to be played, oldest first. */
+    sound_pcm_t mixed[SOUND_PCM_QUEUE_CAPACITY];
+    uint32_t mixed_head;
+    uint32_t mixed_count;
+} Input;
+
+/* The driver's stream as the server asked it, and its output pieces at the driver, oldest first. */
+typedef struct
+{
+    stream_state_t state;
+    uint32_t next_cookie;
+    /* The mixed kernel pieces that end in each output piece. */
+    uint32_t ends[OUT_PIECES];
+    uint32_t head;
+    uint32_t count;
+} Output;
+
 static sound_queues_t driver;
 static sound_queues_t kernel;
 static bool offered;
+static Input input;
+static Output output;
+/* The data region's first part is the kernel's; the output pieces are past it. */
+static uint32_t kernel_data_size;
+/* An output piece's sum, built here: too large for the stack it would share. */
+static int32_t sum[OUT_PIECE_FRAMES * 2U];
+
+/* sDDF's rates by their names; past 48 kHz the mixer takes none. */
+static const uint32_t rate_hz[] = {5512, 8000, 11025, 16000, 22050, 32000, 44100, 48000};
 
 static void print_number(uint32_t value)
 {
@@ -90,10 +160,15 @@ void init(void)
         microkit_dbg_puts("its region for the kernel is too small\n");
         return;
     }
+    if (data_size < OUT_AREA + SOUND_PCM_BUFFER_SIZE) {
+        microkit_dbg_puts("its data region is too small for the mixer\n");
+        return;
+    }
+    kernel_data_size = (uint32_t) data_size - OUT_AREA;
     sound_queues_init_buffers(&kernel);
     header->magic = SOUND_SERVER_MAGIC;
     header->version = SOUND_SERVER_VERSION;
-    header->data_size = (uint32_t) data_size;
+    header->data_size = kernel_data_size;
     header->reserved = 0;
     copy_state(&header->state, shared);
     if (forever95_offer_sound(header, (void *) data_at, KERNEL) != 1) {
@@ -106,18 +181,223 @@ void init(void)
     microkit_dbg_puts(shared->ready ? " streams\n" : " streams: the driver is not ready\n");
 }
 
-/* The kernel's requests to the driver, a buffer's offset turned into its address. */
-static void from_kernel(bool *to_driver, bool *to_kernel)
+/* A command to the driver for the server's own stream; its answer is the server's alone. */
+static void ask_driver(sound_cmd_code_t code)
 {
     sound_cmd_t command;
-    sound_pcm_t buffer;
 
-    while (sound_dequeue_cmd(&kernel.cmd_req, &command) == 0) {
-        sound_enqueue_cmd(&driver.cmd_req, &command);
+    command.code = code;
+    command.cookie = ++output.next_cookie;
+    command.stream_id = STREAM;
+    if (code == SOUND_CMD_TAKE) {
+        command.set_params.channels = 2;
+        command.set_params.format = SOUND_PCM_FMT_S16;
+        command.set_params.rate = SOUND_PCM_RATE_22050;
+    } else {
+        command.status = SOUND_S_OK;
+    }
+    sound_enqueue_cmd(&driver.cmd_req, &command);
+}
+
+static void answer_piece(sound_pcm_t *request, bool played, bool *to_kernel)
+{
+    if (!played) {
+        request->len = 0;
+    }
+    request->status = SOUND_S_OK;
+    request->latency_bytes = 0;
+    sound_enqueue_pcm(&kernel.pcm_res, request);
+    *to_kernel = true;
+}
+
+/* The oldest mixed pieces, @p count of them, back to the kernel. */
+static void answer_mixed(uint32_t count, bool played, bool *to_kernel)
+{
+    while (count != 0 && input.mixed_count != 0) {
+        answer_piece(&input.mixed[input.mixed_head], played, to_kernel);
+        input.mixed_head = (input.mixed_head + 1U) % SOUND_PCM_QUEUE_CAPACITY;
+        input.mixed_count--;
+        count--;
+    }
+}
+
+/*
+ * Pieces mixed whole into nothing more: an interpolating stream holds its last
+ * frame for the next piece. They end with the output piece before, or at once.
+ */
+static void end_with_newest(uint32_t ends, bool *to_kernel)
+{
+    if (output.count != 0) {
+        output.ends[(output.head + output.count - 1U) % OUT_PIECES] += ends;
+    } else {
+        answer_mixed(ends, true, to_kernel);
+    }
+}
+
+/* Output pieces mixed while the kernel's stream plays and the driver has room for them. */
+static void mix_more(bool *to_driver, bool *to_kernel)
+{
+    while (input.state == StreamPlaying && output.count < OUT_PIECES && input.waiting_count != 0) {
+        uint32_t made = 0;
+        uint32_t ends = 0;
+
+        for (uint32_t i = 0; i < OUT_PIECE_FRAMES * 2U; i++) {
+            sum[i] = 0;
+        }
+        while (made < OUT_PIECE_FRAMES && input.waiting_count != 0) {
+            Piece *piece = &input.waiting[input.waiting_head];
+            uint32_t used = 0;
+
+            made += mixer_add(
+                &input.mixer,
+                (const uint8_t *) data_at + piece->request.io_or_offset + piece->taken,
+                piece->request.len - piece->taken, sum + made * 2U, OUT_PIECE_FRAMES - made, &used);
+            piece->taken += used;
+            if (piece->request.len - piece->taken >= input.mixer.frame_bytes) {
+                break;
+            }
+            input.mixed[(input.mixed_head + input.mixed_count) % SOUND_PCM_QUEUE_CAPACITY] =
+                piece->request;
+            input.mixed_count++;
+            ends++;
+            input.waiting_head = (input.waiting_head + 1U) % SOUND_PCM_QUEUE_CAPACITY;
+            input.waiting_count--;
+        }
+        if (made == 0) {
+            end_with_newest(ends, to_kernel);
+            break;
+        }
+
+        uint32_t slot = (output.head + output.count) % OUT_PIECES;
+        uint32_t offset = kernel_data_size + slot * OUT_PIECE_BYTES;
+        sound_pcm_t request;
+
+        mixer_out(sum, made, (uint8_t *) data_at + offset);
+        output.ends[slot] = ends;
+        output.count++;
+        request.cookie = slot;
+        request.stream_id = STREAM;
+        request.io_or_offset = data_paddr + offset;
+        request.len = made * MIXER_OUT_FRAME_BYTES;
+        request.status = SOUND_S_OK;
+        request.latency_bytes = 0;
+        sound_enqueue_pcm(&driver.pcm_req, &request);
         *to_driver = true;
     }
+}
+
+static sound_status_t take(const sound_pcm_set_params_t *params)
+{
+    const sound_pcm_info_t *info = &((const SoundServerHeader *) kernel_at)->state.stream_info[0];
+    MixerFormat format;
+
+    if (input.state != StreamFree) {
+        return SOUND_S_BUSY;
+    }
+    if (params->rate >= sizeof(rate_hz) / sizeof(rate_hz[0]) ||
+        (info->rates & (1UL << params->rate)) == 0 || params->channels < 1 ||
+        params->channels > 2 ||
+        (params->format != SOUND_PCM_FMT_U8 && params->format != SOUND_PCM_FMT_S16)) {
+        return SOUND_S_NOT_SUPP;
+    }
+    format.rate = rate_hz[params->rate];
+    format.channels = params->channels;
+    format.bits = params->format == SOUND_PCM_FMT_U8 ? 8U : 16U;
+    if (!mixer_stream_start(&input.mixer, &format, OUT_RATE)) {
+        return SOUND_S_NOT_SUPP;
+    }
+    input.state = StreamTaken;
+    if (output.state == StreamFree) {
+        ask_driver(SOUND_CMD_TAKE);
+        ask_driver(SOUND_CMD_PREPARE);
+        output.state = StreamPrepared;
+    }
+    return SOUND_S_OK;
+}
+
+/* Every piece never mixed whole goes back unplayed, and the driver hands back what it holds. */
+static void release(bool *to_kernel)
+{
+    while (input.waiting_count != 0) {
+        answer_piece(&input.waiting[input.waiting_head].request, false, to_kernel);
+        input.waiting_head = (input.waiting_head + 1U) % SOUND_PCM_QUEUE_CAPACITY;
+        input.waiting_count--;
+    }
+    if (output.state != StreamFree) {
+        ask_driver(SOUND_CMD_RELEASE);
+        output.state = StreamFree;
+    }
+    /* With nothing at the driver, what it would hand back is handed back here. */
+    if (output.count == 0) {
+        answer_mixed(input.mixed_count, false, to_kernel);
+    }
+    input.state = StreamFree;
+}
+
+static sound_status_t command(const sound_cmd_t *command, bool *to_driver, bool *to_kernel)
+{
+    if (command->stream_id != STREAM) {
+        return SOUND_S_BAD_MSG;
+    }
+    switch (command->code) {
+    case SOUND_CMD_TAKE:
+        *to_driver = true;
+        return take(&command->set_params);
+    case SOUND_CMD_PREPARE:
+        if (input.state != StreamTaken) {
+            return SOUND_S_BAD_MSG;
+        }
+        input.state = StreamPrepared;
+        return SOUND_S_OK;
+    case SOUND_CMD_START:
+        if (input.state != StreamPrepared && input.state != StreamStopped) {
+            return SOUND_S_BAD_MSG;
+        }
+        input.state = StreamPlaying;
+        if (output.state == StreamPrepared || output.state == StreamStopped) {
+            ask_driver(SOUND_CMD_START);
+            output.state = StreamPlaying;
+            *to_driver = true;
+        }
+        return SOUND_S_OK;
+    case SOUND_CMD_STOP:
+        if (input.state != StreamPlaying) {
+            return SOUND_S_BAD_MSG;
+        }
+        input.state = StreamStopped;
+        if (output.state == StreamPlaying) {
+            ask_driver(SOUND_CMD_STOP);
+            output.state = StreamStopped;
+            *to_driver = true;
+        }
+        return SOUND_S_OK;
+    case SOUND_CMD_RELEASE:
+        if (input.state == StreamFree) {
+            return SOUND_S_BAD_MSG;
+        }
+        release(to_kernel);
+        *to_driver = true;
+        return SOUND_S_OK;
+    }
+    return SOUND_S_BAD_MSG;
+}
+
+/* The kernel's commands answered here, its pieces kept for the mixer. */
+static void from_kernel(bool *to_driver, bool *to_kernel)
+{
+    sound_cmd_t request;
+    sound_pcm_t buffer;
+
+    while (sound_dequeue_cmd(&kernel.cmd_req, &request) == 0) {
+        request.status = command(&request, to_driver, to_kernel);
+        sound_enqueue_cmd(&kernel.cmd_res, &request);
+        *to_kernel = true;
+    }
     while (sound_dequeue_pcm(&kernel.pcm_req, &buffer) == 0) {
-        if (buffer.io_or_offset >= data_size || buffer.len > data_size - buffer.io_or_offset) {
+        if (buffer.stream_id != STREAM || input.state == StreamFree ||
+            buffer.io_or_offset >= kernel_data_size ||
+            buffer.len > kernel_data_size - buffer.io_or_offset ||
+            input.waiting_count + input.mixed_count >= SOUND_PCM_QUEUE_CAPACITY) {
             buffer.status = SOUND_S_BAD_MSG;
             buffer.len = 0;
             buffer.latency_bytes = 0;
@@ -125,27 +405,36 @@ static void from_kernel(bool *to_driver, bool *to_kernel)
             *to_kernel = true;
             continue;
         }
-        buffer.io_or_offset += data_paddr;
-        sound_enqueue_pcm(&driver.pcm_req, &buffer);
-        *to_driver = true;
+        input.waiting[(input.waiting_head + input.waiting_count) % SOUND_PCM_QUEUE_CAPACITY] =
+            (Piece) {buffer, 0};
+        input.waiting_count++;
     }
+    mix_more(to_driver, to_kernel);
 }
 
-/* The driver's answers to the kernel, a buffer's address turned back into its offset. */
-static void from_driver(bool *to_kernel)
+/* The driver's answers: an output piece played, or handed back, ends the kernel pieces in it. */
+static void from_driver(bool *to_driver, bool *to_kernel)
 {
-    sound_cmd_t command;
+    sound_cmd_t answer;
     sound_pcm_t buffer;
 
-    while (sound_dequeue_cmd(&driver.cmd_res, &command) == 0) {
-        sound_enqueue_cmd(&kernel.cmd_res, &command);
-        *to_kernel = true;
+    while (sound_dequeue_cmd(&driver.cmd_res, &answer) == 0) {
+        if (answer.status != SOUND_S_OK) {
+            microkit_dbg_puts("the driver refused a command of the mixer's\n");
+        }
     }
     while (sound_dequeue_pcm(&driver.pcm_res, &buffer) == 0) {
-        buffer.io_or_offset -= data_paddr;
-        sound_enqueue_pcm(&kernel.pcm_res, &buffer);
-        *to_kernel = true;
+        if (output.count == 0 || buffer.cookie != output.head) {
+            continue;
+        }
+        answer_mixed(output.ends[output.head], buffer.len != 0, to_kernel);
+        output.head = (output.head + 1U) % OUT_PIECES;
+        output.count--;
     }
+    if (output.count == 0 && output.state == StreamFree) {
+        answer_mixed(input.mixed_count, false, to_kernel);
+    }
+    mix_more(to_driver, to_kernel);
 }
 
 void notified(microkit_channel channel)
@@ -159,7 +448,7 @@ void notified(microkit_channel channel)
     if (channel == KERNEL) {
         from_kernel(&to_driver, &to_kernel);
     } else if (channel == DRIVER) {
-        from_driver(&to_kernel);
+        from_driver(&to_driver, &to_kernel);
     }
     if (to_driver) {
         microkit_notify(DRIVER);

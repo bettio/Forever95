@@ -18,7 +18,7 @@
     <memory_region name="sound_cmd_res" size="0x1000" />
     <memory_region name="sound_pcm_req" size="0x2000" />
     <memory_region name="sound_pcm_res" size="0x2000" />
-    <memory_region name="sound_data" size="0x20000" />
+    <memory_region name="sound_data" size="0x28000" />
     <memory_region name="sound_ring" size="0x10000" />
     <memory_region name="sound_kernel" size="0x7000" />
     <protection_domain name="ramdisk" priority="200">
