@@ -10380,6 +10380,73 @@ if(FOREVER95_GUI)
             "APP: fault"
             "PANIC:")
 
+    # The watcher's answer and wait lines, over a stand-in installer that asks
+    # Yes or No and leaves its answer as a folder: an answer line has the box
+    # answered No where Enter would answer Yes; a wait of a second stops the
+    # watch before an installer that takes ten has ended. The exit code is the
+    # bits that held: started, ended (answer) or not (wait), and the six
+    # kinds of checks.
+    forever95_build_pe_fixture(
+        NAME app_installer_box
+        SOURCE app_installer_box.c
+        DEF kernel32_installer_box.def
+        LIBRARIES user32_installer_box.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE installer_box_fixture)
+    set(installer_box_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/installer_box.txt")
+    forever95_write_if_changed("${installer_box_manifest}"
+        "dir WINDOWS\n"
+        "dir BOX\n"
+        "file BOX\\BOX.EXE ${installer_box_fixture}\n"
+        "file BOX\\ANSWER.TXT ${CMAKE_CURRENT_SOURCE_DIR}/disks/installer_answer.txt\n"
+        "file BOX\\WAIT.TXT ${CMAKE_CURRENT_SOURCE_DIR}/disks/installer_wait.txt\n")
+    forever95_build_disk(
+        NAME installer_box
+        IDE
+        MANIFEST "${installer_box_manifest}"
+        FILES "${installer_box_fixture}" "${CMAKE_CURRENT_SOURCE_DIR}/disks/installer_answer.txt"
+              "${CMAKE_CURRENT_SOURCE_DIR}/disks/installer_wait.txt"
+        OUT_VARIABLE installer_box_disk)
+    forever95_add_runtime_test(
+        NAME gui.installer_answer
+        INIT
+        SHELL "${install_watch_fixture}"
+        SHELL_ARGS "C:\\BOX\\ANSWER.TXT"
+        SYSTEM c_ide
+        DRIVE installer_box
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;gui;component"
+        TIMEOUT 60
+        EXPECT
+            "ended, exit code 4183426041"
+            "INIT: shutting down"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "WATCH:"
+            "APP: fault"
+            "PANIC:")
+    forever95_add_runtime_test(
+        NAME gui.installer_wait
+        INIT
+        SHELL "${install_watch_fixture}"
+        SHELL_ARGS "C:\\BOX\\WAIT.TXT"
+        SYSTEM c_ide
+        DRIVE installer_box
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;gui;component"
+        TIMEOUT 60
+        EXPECT
+            "ended, exit code 4183426033"
+            "INIT: shutting down"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "WATCH:"
+            "APP: fault"
+            "PANIC:")
+
     # A 512 MiB IDE disk (ADR-512): the FAT server serves its 4 KiB clusters,
     # and the watcher, as INIT's shell, finds a file and a folder on it.
     set(big_disk_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/big_disk.txt")

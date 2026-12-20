@@ -6,5 +6,7 @@ GetClassNameA@12
 GetWindowTextA@12
 IsWindowVisible@4
 GetDlgItem@8
+EnumChildWindows@12
+GetDlgCtrlID@4
 SendMessageTimeoutA@28
 PostMessageA@16

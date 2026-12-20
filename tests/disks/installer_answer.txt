@@ -1,0 +1,3 @@
+start|C:\BOX\BOX.EXE|C:\BOX
+answer|*|No
+file|C:\BOX\NO|-1|10

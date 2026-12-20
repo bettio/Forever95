@@ -1,0 +1,2 @@
+start|C:\BOX\BOX.EXE /sleep|C:\BOX
+wait|1

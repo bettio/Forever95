@@ -14,6 +14,10 @@
  *
  *   start|<command>|<directory>      the installer to start
  *   close|<title>                    a window to close when it shows (the README)
+ *   answer|<title>|<label>           a box whose title is <title> (* any) and that has a
+ *                                    control reading <label> (& left out, without case)
+ *                                    answered with that control: a question's No
+ *   wait|<seconds>                   how long the installer may take (240 by default)
  *   file|<path>|<size or -1>|<attr>  a file or folder there, its size and attributes
  *   key|<root>|<path>                a registry key there
  *   value|<root>|<key>|<name>|<text> a string value there with that text (@ the default),
@@ -23,8 +27,8 @@
  *   empty|<folder>                   a folder with nothing in it
  *
  * Every box of another process that has a default button is answered with
- * that button, as Enter answers it; the window named by close is closed when
- * it shows. The watcher waits for the installer's end, then checks, writing
+ * that button, as Enter answers it, unless an answer line names another of
+ * its buttons; the window named by close is closed when it shows. The watcher waits for the installer's end, then checks, writing
  * each line that fails to its output; it reports in its exit status
  * (ADR-029). With no start line there is no installer to run: it holds only
  * what is there, a disk as an installer left it (local.game_disk) or a test's
@@ -111,6 +115,9 @@ __declspec(dllimport) void *__stdcall FindFirstFileA(const char *lpFileName, FIN
 __declspec(dllimport) int __stdcall FindNextFileA(void *hFindFile, FIND_DATA *found);
 __declspec(dllimport) int __stdcall FindClose(void *hFindFile);
 __declspec(dllimport) int __stdcall EnumWindows(WNDENUMPROC lpEnumFunc, long lParam);
+__declspec(dllimport) int __stdcall EnumChildWindows(void *hWndParent, WNDENUMPROC lpEnumFunc,
+                                                    long lParam);
+__declspec(dllimport) int __stdcall GetDlgCtrlID(void *hwnd);
 __declspec(dllimport) unsigned long __stdcall GetWindowThreadProcessId(void *hWnd,
                                                                        unsigned long *lpdwProcessId);
 __declspec(dllimport) int __stdcall GetClassNameA(void *hWnd, char *lpClassName, int nMaxCount);
@@ -159,6 +166,7 @@ __declspec(dllimport) long __stdcall RegCloseKey(void *hKey);
 #define ANSWERED_MOST 32
 #define LINK_ROOM 2048
 #define LEAST_BOXES 5
+#define ANSWERS_MOST 8
 
 static char checks_text[CHECKS_ROOM];
 static char value_text[512];
@@ -168,6 +176,24 @@ static void *answered[ANSWERED_MOST];
 static unsigned long answered_count;
 static const char *close_title;
 static int closed;
+static unsigned long watch_time = WATCH_TIME;
+
+/* An answer line: the box's title (* any) and what the control to press reads. */
+typedef struct
+{
+    const char *title;
+    const char *label;
+} Answer;
+
+/* The control an answer line looks for among a box's children, and what it found. */
+typedef struct
+{
+    const char *label;
+    void *found;
+} Looking;
+
+static Answer answers[ANSWERS_MOST];
+static unsigned long answers_count;
 
 /* One line of the checks file, split at its bars. */
 typedef struct
@@ -299,10 +325,62 @@ static int was_answered(void *hwnd)
     return 0;
 }
 
+/* Whether a control's @p label reads @p text, its mnemonic's & left out, without case. */
+static int label_is(const char *label, const char *text)
+{
+    for (;; label++) {
+        char one;
+        char other;
+
+        if (*label == '&') {
+            continue;
+        }
+        one = *label >= 'a' && *label <= 'z' ? (char) (*label - 'a' + 'A') : *label;
+        other = *text >= 'a' && *text <= 'z' ? (char) (*text - 'a' + 'A') : *text;
+        if (one != other) {
+            return 0;
+        }
+        if (one == '\0') {
+            return 1;
+        }
+        text++;
+    }
+}
+
+static int __stdcall labelled(void *child, long lparam)
+{
+    static char text[256];
+    Looking *looking = (Looking *) lparam;
+
+    if (GetWindowTextA(child, text, sizeof(text)) > 0 && label_is(text, looking->label)) {
+        looking->found = child;
+        return 0;
+    }
+
+    return 1;
+}
+
+/* The control an answer line presses in box @p hwnd, or NULL when the line is not for it. */
+static void *answer_control(void *hwnd, const Answer *line)
+{
+    static char text[256];
+    Looking looking;
+
+    if (!app_text_equal(line->title, "*") &&
+        (GetWindowTextA(hwnd, text, sizeof(text)) <= 0 || !app_text_equal(text, line->title))) {
+        return 0;
+    }
+    looking.label = line->label;
+    looking.found = 0;
+    (void) EnumChildWindows(hwnd, labelled, (long) &looking);
+
+    return looking.found;
+}
+
 /*
- * A box of another process answered with its default button, once; the
- * window close names closed. A box with no default, as a progress box, is
- * left alone.
+ * A box of another process answered with its default button, once, or with
+ * the control an answer line names; the window close names closed. A box
+ * with no default and no answer line, as a progress box, is left alone.
  */
 static int __stdcall answer(void *hwnd, long lparam)
 {
@@ -325,8 +403,23 @@ static int __stdcall answer(void *hwnd, long lparam)
         }
         return 1;
     }
-    if (GetClassNameA(hwnd, text, sizeof(text)) == 0 || !app_text_equal(text, "#32770") ||
-        SendMessageTimeoutA(hwnd, DM_GETDEFID, 0, 0, SMTO_ABORTIFHUNG, 5000, &id) == 0 ||
+    if (GetClassNameA(hwnd, text, sizeof(text)) == 0 || !app_text_equal(text, "#32770")) {
+        return 1;
+    }
+    for (unsigned long index = 0; index < answers_count; index++) {
+        void *control = answer_control(hwnd, &answers[index]);
+
+        if (control != 0) {
+            Sleep(SETTLE);
+            if (PostMessageA(hwnd, WM_COMMAND, (unsigned long) GetDlgCtrlID(control),
+                             (long) control) &&
+                answered_count < ANSWERED_MOST) {
+                answered[answered_count++] = hwnd;
+            }
+            return 1;
+        }
+    }
+    if (SendMessageTimeoutA(hwnd, DM_GETDEFID, 0, 0, SMTO_ABORTIFHUNG, 5000, &id) == 0 ||
         ((id >> 16) & 0xFFFFUL) != DC_HASDEFID) {
         return 1;
     }
@@ -634,6 +727,13 @@ void mainCRTStartup(void)
             directory = line.field[2];
         } else if (app_text_equal(line.field[0], "close") && line.count >= 2) {
             close_title = line.field[1];
+        } else if (app_text_equal(line.field[0], "answer") && line.count >= 3 &&
+                   answers_count < ANSWERS_MOST) {
+            answers[answers_count].title = line.field[1];
+            answers[answers_count].label = line.field[2];
+            answers_count++;
+        } else if (app_text_equal(line.field[0], "wait") && line.count >= 2) {
+            watch_time = (unsigned long) number(line.field[1]) * 1000UL;
         }
     }
 
@@ -653,7 +753,7 @@ void mainCRTStartup(void)
      * WordPad is still converting the README.
      */
     start = GetTickCount();
-    while (GetTickCount() - start < WATCH_TIME) {
+    while (GetTickCount() - start < watch_time) {
         int ended = WaitForSingleObject(installer.hProcess, POLL) == WAIT_OBJECT_0;
 
         if (ended && (close_title == 0 || closed)) {
