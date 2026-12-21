@@ -10,6 +10,7 @@
 -->
 <system>
     <memory_region name="block_window" size="0x10000" />
+    <memory_region name="ata_prd" size="0x1000" />
     <protection_domain name="ata" priority="200">
         <program_image path="ata.elf" />
         <map mr="block_window" vaddr="0x10000000" perms="rw" setvar_vaddr="block_window"
@@ -19,6 +20,12 @@
         <ioport id="1" addr="0x3F6" size="1" setvar_id="ata_control_id"
                 setvar_addr="ata_control" />
         <irq id="2" pin="14" vector="46" trigger="edge" setvar_id="ata_irq" />
+        <map mr="ata_prd" vaddr="0x10020000" perms="rw" setvar_vaddr="prd_table" />
+        <pci_ioport id="3" class="0x01" subclass="0x01" prog_if="0x80" prog_if_mask="0x81"
+                    bar="4" offset="0" size="8" bus_master="true" setvar_id="ata_dma_id"
+                    setvar_addr="ata_dma" />
+        <setvar symbol="block_window_paddr" region_paddr="block_window" />
+        <setvar symbol="prd_paddr" region_paddr="ata_prd" />
     </protection_domain>
     <protection_domain name="ataclient" priority="100">
         <program_image path="ataclient.elf" />

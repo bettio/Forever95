@@ -31,6 +31,15 @@
  * wait and 256 word accesses for each sector. On a virtualised machine every
  * port access is an exit to the emulator, and QEMU fetches a READ SECTORS
  * command's sectors a request at a time, polled for each.
+ *
+ * Where the controller is a PCI bus master (the start list's PCI grant
+ * found its channel's bus-master ports, ADR-571) and the drive says a DMA
+ * mode is selected, as the firmware leaves it, a request is one READ or
+ * WRITE DMA between the drive and the window itself, which the start list
+ * took where a device reaches and whose address it wrote here (ADR-574):
+ * one interrupt, and no word through a port. The controller's timings stay
+ * the firmware's. A DMA request that fails takes the channel back to
+ * programmed I/O.
  */
 
 #include <stdbool.h>
@@ -55,6 +64,17 @@ uintptr_t ata_control_id;
 uintptr_t ata_control;
 /* The channel's interrupt, its id as the start list wrote it. */
 uintptr_t ata_irq;
+/*
+ * The channel's bus-master ports, which the kernel found, 0 for none; the
+ * windows' physical addresses; the table of the transfer's regions, and its
+ * own physical address (ADR-574).
+ */
+uintptr_t ata_dma_id;
+uintptr_t ata_dma;
+uintptr_t block_window_paddr;
+uintptr_t slave_window_paddr;
+uintptr_t prd_table;
+uintptr_t prd_paddr;
 
 #define REGISTER_DATA 0U
 #define REGISTER_COUNT 2U
@@ -74,12 +94,43 @@ uintptr_t ata_irq;
 #define COMMAND_WRITE 0x30U
 #define COMMAND_READ_MULTIPLE 0xC4U
 #define COMMAND_WRITE_MULTIPLE 0xC5U
+#define COMMAND_READ_DMA 0xC8U
+#define COMMAND_WRITE_DMA 0xCAU
 #define COMMAND_SET_MULTIPLE 0xC6U
 #define COMMAND_FLUSH 0xE7U
 #define COMMAND_IDENTIFY 0xECU
 
 /* IDENTIFY's word whose low byte is the most sectors READ and WRITE MULTIPLE move at a time. */
 #define IDENTIFY_MULTIPLE 47
+/*
+ * IDENTIFY's words that say DMA: its capabilities (bit 8, DMA), which words
+ * are valid (bit 2, word 88), and the modes, multiword in 63 and Ultra in 88,
+ * each with the one selected in its high byte.
+ */
+#define IDENTIFY_CAPABILITIES 49
+#define IDENTIFY_CAPABILITY_DMA 0x0100U
+#define IDENTIFY_VALID 53
+#define IDENTIFY_VALID_ULTRA 0x0004U
+#define IDENTIFY_MULTIWORD 63
+#define IDENTIFY_ULTRA 88
+#define IDENTIFY_SELECTED 0xFF00U
+
+/*
+ * A channel's bus-master registers (SFF-8038i): the command, with its start
+ * bit and its direction (set: the controller writes memory, as a read from
+ * the drive); the status, whose interrupt and error bits a one clears; the
+ * table's physical address. A table entry is a region's address and its
+ * byte count, 0 for 64 KiB, the last marked; no region may cross a 64 KiB
+ * boundary, which the window, aligned to its 64 KiB, never does.
+ */
+#define BUS_MASTER_COMMAND 0U
+#define BUS_MASTER_STATUS 2U
+#define BUS_MASTER_TABLE 4U
+#define BUS_MASTER_START 0x01U
+#define BUS_MASTER_TO_MEMORY 0x08U
+#define BUS_MASTER_ERROR 0x02U
+#define BUS_MASTER_INTERRUPT 0x04U
+#define TABLE_LAST 0x80000000U
 
 /* The drive register's value for the master, its bit for the slave, and LBA addressing. */
 #define DRIVE_MASTER 0xA0U
@@ -116,9 +167,13 @@ typedef struct
     uint32_t sectors;
     /* The sectors moved at a time: the multiple mode set, or 1 for none. */
     uint32_t block;
+    /* Its requests go by DMA (ADR-574). */
+    bool dma;
 } Drive;
 
 static Drive drives[DRIVES];
+/* A DMA request failed once: the channel's drives keep to programmed I/O. */
+static bool dma_failed;
 
 static uint8_t read_register(uint32_t which)
 {
@@ -222,7 +277,7 @@ static uint8_t drive_select(uint32_t drive, uint8_t base)
  * IDENTIFY DEVICE: whether a drive is a disk, its size in LBA28 sectors and
  * the most sectors it moves at a time in multiple mode (0 for none).
  */
-static bool identify(uint32_t drive, uint32_t *sectors_out, uint32_t *multiple_out)
+static bool identify(uint32_t drive, uint32_t *sectors_out, uint32_t *multiple_out, bool *dma_out)
 {
     uint16_t words[256];
     uint8_t status;
@@ -250,6 +305,10 @@ static bool identify(uint32_t drive, uint32_t *sectors_out, uint32_t *multiple_o
                                     words, 256);
     *sectors_out = (uint32_t) words[60] | ((uint32_t) words[61] << 16);
     *multiple_out = words[IDENTIFY_MULTIPLE] & 0xFFU;
+    *dma_out = (words[IDENTIFY_CAPABILITIES] & IDENTIFY_CAPABILITY_DMA) != 0 &&
+               ((words[IDENTIFY_MULTIWORD] & IDENTIFY_SELECTED) != 0 ||
+                ((words[IDENTIFY_VALID] & IDENTIFY_VALID_ULTRA) != 0 &&
+                 (words[IDENTIFY_ULTRA] & IDENTIFY_SELECTED) != 0));
 
     return *sectors_out != 0;
 }
@@ -328,6 +387,91 @@ static bool transfer(uint32_t drive, uint16_t *window, uint32_t label, uint32_t 
     return !write || wait_interrupt(&status);
 }
 
+static uint8_t bus_master_read(uint32_t which)
+{
+    return (uint8_t) microkit_x86_ioport_read_8((microkit_ioport) ata_dma_id, ata_dma + which);
+}
+
+static void bus_master_write(uint32_t which, uint8_t value)
+{
+    microkit_x86_ioport_write_8((microkit_ioport) ata_dma_id, ata_dma + which, value);
+}
+
+/*
+ * The bus master's interrupt, waited for as programmed I/O's is: a
+ * notification that finds the transfer still going is waited past, the line
+ * acknowledged each time once the drive's status has taken its interrupt
+ * back. False for the time passing.
+ */
+static bool wait_transfer(void)
+{
+    for (uint32_t i = 0; i < INTERRUPT_TRIES; i++) {
+        bool came = forever95_wait_channel((unsigned int) ata_irq, INTERRUPT_MS);
+        bool done = (bus_master_read(BUS_MASTER_STATUS) & BUS_MASTER_INTERRUPT) != 0;
+
+        if (done) {
+            (void) read_register(REGISTER_STATUS);
+        }
+        if (came) {
+            microkit_irq_ack((microkit_channel) ata_irq);
+        }
+        if (done) {
+            return true;
+        }
+        if (!came) {
+            return false;
+        }
+    }
+
+    return false;
+}
+
+/*
+ * Sectors moved between the window and the drive by DMA: one table entry,
+ * the whole request, which must be exact, since a controller given fewer
+ * bytes than the drive moves ends the transfer without an interrupt. The
+ * order is the controller's: the table, the direction and the status
+ * cleared, then the drive's command, then the start.
+ */
+static bool transfer_dma(uint32_t drive, uint32_t window_paddr, uint32_t label, uint32_t first,
+                         uint32_t count)
+{
+    volatile uint32_t *table = (volatile uint32_t *) prd_table;
+    bool write = label == BLOCK_WRITE;
+    uint8_t direction = write ? 0U : BUS_MASTER_TO_MEMORY;
+    uint8_t status;
+    bool done;
+
+    write_register(REGISTER_DRIVE,
+                   drive_select(drive, (uint8_t) (DRIVE_LBA | ((first >> 24) & 0x0FU))));
+    (void) settle();
+    if (!wait_for(false)) {
+        return false;
+    }
+    table[0] = window_paddr;
+    table[1] = ((count * BLOCK_SECTOR_SIZE) & 0xFFFFU) | TABLE_LAST;
+    microkit_x86_ioport_write_32((microkit_ioport) ata_dma_id, ata_dma + BUS_MASTER_TABLE,
+                                 prd_paddr);
+    bus_master_write(BUS_MASTER_COMMAND, direction);
+    bus_master_write(BUS_MASTER_STATUS, (uint8_t) (bus_master_read(BUS_MASTER_STATUS) |
+                                                   BUS_MASTER_ERROR | BUS_MASTER_INTERRUPT));
+    write_register(REGISTER_COUNT, (uint8_t) count);
+    write_register(REGISTER_LBA_LOW, (uint8_t) first);
+    write_register(REGISTER_LBA_MIDDLE, (uint8_t) (first >> 8));
+    write_register(REGISTER_LBA_HIGH, (uint8_t) (first >> 16));
+    write_register(REGISTER_COMMAND, write ? COMMAND_WRITE_DMA : COMMAND_READ_DMA);
+    bus_master_write(BUS_MASTER_COMMAND, (uint8_t) (direction | BUS_MASTER_START));
+
+    done = wait_transfer();
+    bus_master_write(BUS_MASTER_COMMAND, direction);
+    status = bus_master_read(BUS_MASTER_STATUS);
+    bus_master_write(BUS_MASTER_STATUS,
+                     (uint8_t) (status | BUS_MASTER_ERROR | BUS_MASTER_INTERRUPT));
+
+    return done && (status & BUS_MASTER_ERROR) == 0 &&
+           (read_register(REGISTER_STATUS) & (STATUS_BUSY | STATUS_ERROR | STATUS_FAULT)) == 0;
+}
+
 static bool flush(uint32_t drive)
 {
     uint8_t status;
@@ -375,14 +519,17 @@ static void look_for(uint32_t drive)
 {
     Drive *found = &drives[drive];
     uint32_t multiple = 0;
+    bool dma = false;
 
     if (found->looked) {
         return;
     }
     found->looked = true;
-    found->present = identify(drive, &found->sectors, &multiple);
+    found->present = identify(drive, &found->sectors, &multiple, &dma);
     if (found->present) {
         found->block = set_multiple(drive, multiple);
+        found->dma = dma && !dma_failed && ata_dma != 0 && prd_paddr != 0 &&
+                     (drive == SLAVE_CHANNEL ? slave_window_paddr : block_window_paddr) != 0;
     }
     /* From here on the drives interrupt; identify() masked them while it polled. */
     microkit_x86_ioport_write_8((microkit_ioport) ata_control_id, ata_control, 0);
@@ -394,7 +541,7 @@ static void look_for(uint32_t drive)
         say_number(drive == SLAVE_CHANNEL ? "the second IDE disk: " : "the IDE disk: ",
                    found->sectors);
         say_number(" sectors, ", found->block);
-        microkit_dbg_puts(" at a time, by interrupts\n");
+        microkit_dbg_puts(found->dma ? " at a time, by DMA\n" : " at a time, by interrupts\n");
     } else {
         microkit_dbg_puts(drive == SLAVE_CHANNEL ? "no second IDE disk\n" : "no IDE disk\n");
     }
@@ -447,6 +594,18 @@ microkit_msginfo protected(microkit_channel ch, microkit_msginfo msginfo)
         return microkit_msginfo_new(BLOCK_ERROR_RANGE, 0);
     }
 
+    if (served->dma) {
+        uint32_t paddr = drive == SLAVE_CHANNEL ? slave_window_paddr : block_window_paddr;
+
+        if (transfer_dma(drive, paddr, label, first, count)) {
+            return microkit_msginfo_new(BLOCK_OK, 0);
+        }
+        /* Programmed I/O from here on: the reset that follows looks for the drives again. */
+        microkit_dbg_puts("DMA failed: programmed I/O from now on\n");
+        dma_failed = true;
+        reset_channel();
+        return microkit_msginfo_new(BLOCK_ERROR_IO, 0);
+    }
     if (!transfer(drive, (uint16_t *) window, label, first, count)) {
         reset_channel();
         return microkit_msginfo_new(BLOCK_ERROR_IO, 0);

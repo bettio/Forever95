@@ -587,6 +587,11 @@ forever95_build_system(
     NAME ata_blocks
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/ata_blocks.system"
     COMPONENTS "${ata}" "${ataclient}")
+# The same with no PCI grant: programmed I/O and the interrupt (ADR-573).
+forever95_build_system(
+    NAME ata_pio
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/ata_pio.system"
+    COMPONENTS "${ata}" "${ataclient}")
 # The disk the primary slave serves as D: (ADR-195), DISK2.SH's FAT12 disk.
 forever95_build_disk(
     NAME flop

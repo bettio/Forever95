@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ The ATA component (ADR-194) and a client of its block calls, as
+ ata_blocks.system has them but with no PCI grant, no window's address and no
+ table: the driver serves the client by programmed I/O and its interrupt
+ (ADR-573), as on a machine whose IDE controller is no bus master.
+-->
+<system>
+    <memory_region name="block_window" size="0x10000" />
+    <protection_domain name="ata" priority="200">
+        <program_image path="ata.elf" />
+        <map mr="block_window" vaddr="0x10000000" perms="rw" setvar_vaddr="block_window"
+             setvar_size="block_window_size" />
+        <ioport id="0" addr="0x1F0" size="8" setvar_id="ata_command_id"
+                setvar_addr="ata_command" />
+        <ioport id="1" addr="0x3F6" size="1" setvar_id="ata_control_id"
+                setvar_addr="ata_control" />
+        <irq id="2" pin="14" vector="46" trigger="edge" setvar_id="ata_irq" />
+    </protection_domain>
+    <protection_domain name="ataclient" priority="100">
+        <program_image path="ataclient.elf" />
+        <map mr="block_window" vaddr="0x10000000" perms="rw" setvar_vaddr="block_window" />
+    </protection_domain>
+    <channel>
+        <end pd="ataclient" id="0" pp="true" />
+        <end pd="ata" id="0" />
+    </channel>
+</system>
