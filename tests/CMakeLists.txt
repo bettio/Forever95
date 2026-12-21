@@ -30974,6 +30974,7 @@ forever95_add_qemu_test(
 # The IDE disk (ADR-194): the ATA component serves a client its size, the
 # MBR's signature, sectors written and read back and a sync, and refuses
 # what the RAM disk refuses; with no drive, each request says there is none.
+# Each block's transfer waits for the channel's interrupt (ADR-573).
 # QEMU's drives take multiple mode at 16 sectors, so the run written and read
 # back crosses two of its blocks and ends in part of a third.
 forever95_add_qemu_test(
@@ -30983,7 +30984,7 @@ forever95_add_qemu_test(
     DRIVE mount
     LABELS "component"
     EXPECT
-        "COMPONENT_OUT: ata: the IDE disk: 131072 sectors, 16 at a time"
+        "COMPONENT_OUT: ata: the IDE disk: 131072 sectors, 16 at a time, by interrupts"
         "COMPONENT_OUT: ataclient: info 0"
         "COMPONENT_OUT: ataclient: sectors 131072"
         "COMPONENT_OUT: ataclient: read sector 0 0"
@@ -31016,8 +31017,8 @@ forever95_add_qemu_test(
     SLAVE_DRIVE flop
     LABELS "component"
     EXPECT
-        "COMPONENT_OUT: ata: the IDE disk: 131072 sectors, 16 at a time"
-        "COMPONENT_OUT: ata: the second IDE disk: 8064 sectors, 16 at a time"
+        "COMPONENT_OUT: ata: the IDE disk: 131072 sectors, 16 at a time, by interrupts"
+        "COMPONENT_OUT: ata: the second IDE disk: 8064 sectors, 16 at a time, by interrupts"
         "COMPONENT_OUT: master: info 0"
         "COMPONENT_OUT: master: sectors 131072"
         "COMPONENT_OUT: master: read sector 0 0"

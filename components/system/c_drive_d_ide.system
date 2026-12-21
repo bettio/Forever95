@@ -33,6 +33,7 @@
                 setvar_addr="ata_command" />
         <ioport id="1" addr="0x3F6" size="1" setvar_id="ata_control_id"
                 setvar_addr="ata_control" />
+        <irq id="2" pin="14" vector="46" trigger="edge" setvar_id="ata_irq" />
     </protection_domain>
     <protection_domain name="fat" priority="150">
         <program_image path="fat.elf" />

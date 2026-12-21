@@ -25,10 +25,10 @@ typedef struct
     uint32_t generation;
     uint32_t channel;
     /*
-     * Its last interrupt ended its owner's timed wait for it (ADR-572): the
-     * owner's own deadline kept the run going, and the next one is the
-     * owner's to ask for, so neither it nor its acknowledgement is a device
-     * heard lately (ADR-385).
+     * Its owner waits for it inside an entry point (ADR-572): each interrupt
+     * answers a request the owner made and waits on with a deadline of its
+     * own, so neither it nor its acknowledgement is a device heard lately,
+     * which would keep a run going a second past the last request (ADR-385).
      */
     bool awaited;
 } ComponentIrqLine;
@@ -104,12 +104,20 @@ bool component_irq_ack(const Component *component, uint32_t channel)
             if (!lines[line].awaited) {
                 note_heard();
             }
-            lines[line].awaited = false;
             return true;
         }
     }
 
     return false;
+}
+
+void component_irq_awaited(const Component *component, uint32_t channel)
+{
+    for (uint32_t line = 0; line < IRQ_LINES; line++) {
+        if (lines[line].owner == component && lines[line].channel == channel) {
+            lines[line].awaited = true;
+        }
+    }
 }
 
 bool component_irq_channel(const Component *component, uint32_t channel)
@@ -151,7 +159,6 @@ void component_irqs_serve(void)
 
     for (uint32_t line = 0; now != 0; line++, now >>= 1) {
         if ((now & 1U) != 0 && lines[line].owner != NULL) {
-            lines[line].awaited = lines[line].owner->awaiting == lines[line].channel;
             component_notify_from_kernel(lines[line].owner, lines[line].generation,
                                          lines[line].channel);
             if (!lines[line].awaited) {

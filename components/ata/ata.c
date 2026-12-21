@@ -11,10 +11,13 @@
  * written stays on the disk after the boot. The two drives share the
  * channel's registers, which only one component may be given, so one
  * component serves both, a request at a time. Each request is ATA
- * programmed I/O, polled: the drive's interrupt is masked (nIEN), and the
- * channel's IRQ stays shut in the PIC. The ports are the start list's
- * grants (ADR-193), reached through Microkit's x86 port calls. A component
- * has no timer (ADR-177), so every wait is a bounded count of status reads.
+ * programmed I/O, and the driver sleeps until the channel's interrupt says
+ * the drive is ready for the next block, or done (ADR-573): it waits for its
+ * line inside the protected call (ADR-572), so the processor runs whatever
+ * else can while the drive works. The ports and the line are the start
+ * list's grants (ADR-193, ADR-380). Looking for a drive is polled, with the
+ * drive's interrupt masked (nIEN), and so are the few waits for a drive to
+ * take a command: a bounded count of status reads.
  *
  * A drive is looked for at its first request: a status that reads 0x00 or
  * 0xFF has nothing there, and a drive that aborts IDENTIFY, or says it is a
@@ -34,6 +37,7 @@
 #include <stdint.h>
 
 #include "forever95/block.h"
+#include "forever95/wait_channel.h"
 #include "microkit.h"
 
 /*
@@ -49,6 +53,8 @@ uintptr_t ata_command_id;
 uintptr_t ata_command;
 uintptr_t ata_control_id;
 uintptr_t ata_control;
+/* The channel's interrupt, its id as the start list wrote it. */
+uintptr_t ata_irq;
 
 #define REGISTER_DATA 0U
 #define REGISTER_COUNT 2U
@@ -90,9 +96,22 @@ uintptr_t ata_control;
 /* How many status reads a wait takes at most (PROVISIONAL: ample under QEMU's TCG). */
 #define WAIT_READS 4000000U
 
+/*
+ * How long a drive may take to interrupt, and how many times a notification
+ * may come while the drive still says it is busy (one left from before, or
+ * another device's on a shared line), before the request fails (PROVISIONAL:
+ * a drive spinning up takes seconds).
+ */
+#define INTERRUPT_MS 10000U
+#define INTERRUPT_TRIES 64U
+/* The device control register's software reset, held while the drives start again. */
+#define CONTROL_RESET 0x04U
+
 typedef struct
 {
     bool looked;
+    /* Said once, though a reset has it looked for again. */
+    bool told;
     bool present;
     uint32_t sectors;
     /* The sectors moved at a time: the multiple mode set, or 1 for none. */
@@ -142,6 +161,37 @@ static bool wait_for(bool data)
         }
         if (!data || (status & STATUS_DATA) != 0) {
             return true;
+        }
+    }
+
+    return false;
+}
+
+/*
+ * The drive no longer busy, by its interrupt: its status read, which takes
+ * the drive's interrupt back, before the line is acknowledged, so an edge
+ * that comes after is kept by the controller until then. A notification
+ * that finds the drive still busy is waited past. False for an error, or
+ * for the time passing with the drive busy.
+ */
+static bool wait_interrupt(uint8_t *status_out)
+{
+    for (uint32_t i = 0; i < INTERRUPT_TRIES; i++) {
+        bool came = forever95_wait_channel((unsigned int) ata_irq, INTERRUPT_MS);
+        uint8_t status = read_register(REGISTER_STATUS);
+
+        if (came) {
+            microkit_irq_ack((microkit_channel) ata_irq);
+        }
+        if (status == 0xFFU) {
+            return false;
+        }
+        if ((status & STATUS_BUSY) == 0) {
+            *status_out = status;
+            return (status & (STATUS_ERROR | STATUS_FAULT)) == 0;
+        }
+        if (!came) {
+            return false;
         }
     }
 
@@ -251,9 +301,16 @@ static bool transfer(uint32_t drive, uint16_t *window, uint32_t label, uint32_t 
         uint32_t sectors = count - sector < block ? count - sector : block;
         uint16_t *words = window + sector * (BLOCK_SECTOR_SIZE / 2U);
         uint32_t many = sectors * (BLOCK_SECTOR_SIZE / 2U);
+        uint8_t status;
 
+        /*
+         * A read's every block comes with an interrupt; a write's first block
+         * is asked for without one, and each next one with the interrupt that
+         * says the last was taken.
+         */
         (void) settle();
-        if (!wait_for(true)) {
+        if (write && sector == 0 ? !wait_for(true)
+                                 : !wait_interrupt(&status) || (status & STATUS_DATA) == 0) {
             return false;
         }
         if (write) {
@@ -264,26 +321,44 @@ static bool transfer(uint32_t drive, uint16_t *window, uint32_t label, uint32_t 
                                             ata_command + REGISTER_DATA, words, many);
         }
     }
-    /* A write is done when the drive is no longer busy with its last sector. */
-    if (write) {
-        (void) settle();
-        return wait_for(false);
-    }
 
-    return true;
+    /* A write is done when the interrupt after its last block says the drive took it. */
+    uint8_t status;
+
+    return !write || wait_interrupt(&status);
 }
 
 static bool flush(uint32_t drive)
 {
+    uint8_t status;
+
     write_register(REGISTER_DRIVE, drive_select(drive, DRIVE_LBA));
     (void) settle();
     if (!wait_for(false)) {
         return false;
     }
     write_register(REGISTER_COMMAND, COMMAND_FLUSH);
-    (void) settle();
 
-    return wait_for(false);
+    return wait_interrupt(&status);
+}
+
+/*
+ * The channel's drives started again (SRST), after a request the drive did
+ * not finish in time: each is looked for again at its next request, since a
+ * reset takes a drive out of multiple mode.
+ */
+static void reset_channel(void)
+{
+    microkit_x86_ioport_write_8((microkit_ioport) ata_control_id, ata_control,
+                                CONTROL_RESET | CONTROL_NO_INTERRUPT);
+    (void) settle();
+    microkit_x86_ioport_write_8((microkit_ioport) ata_control_id, ata_control,
+                                CONTROL_NO_INTERRUPT);
+    (void) settle();
+    (void) wait_for(false);
+    for (uint32_t drive = 0; drive < DRIVES; drive++) {
+        drives[drive].looked = false;
+    }
 }
 
 void init(void)
@@ -308,10 +383,18 @@ static void look_for(uint32_t drive)
     found->present = identify(drive, &found->sectors, &multiple);
     if (found->present) {
         found->block = set_multiple(drive, multiple);
+    }
+    /* From here on the drives interrupt; identify() masked them while it polled. */
+    microkit_x86_ioport_write_8((microkit_ioport) ata_control_id, ata_control, 0);
+    if (found->told) {
+        return;
+    }
+    found->told = true;
+    if (found->present) {
         say_number(drive == SLAVE_CHANNEL ? "the second IDE disk: " : "the IDE disk: ",
                    found->sectors);
         say_number(" sectors, ", found->block);
-        microkit_dbg_puts(" at a time\n");
+        microkit_dbg_puts(" at a time, by interrupts\n");
     } else {
         microkit_dbg_puts(drive == SLAVE_CHANNEL ? "no second IDE disk\n" : "no IDE disk\n");
     }
@@ -340,7 +423,11 @@ microkit_msginfo protected(microkit_channel ch, microkit_msginfo msginfo)
         if (!served->present) {
             return microkit_msginfo_new(BLOCK_ERROR_NO_DISK, 0);
         }
-        return microkit_msginfo_new(flush(drive) ? BLOCK_OK : BLOCK_ERROR_IO, 0);
+        if (!flush(drive)) {
+            reset_channel();
+            return microkit_msginfo_new(BLOCK_ERROR_IO, 0);
+        }
+        return microkit_msginfo_new(BLOCK_OK, 0);
     }
     if ((label != BLOCK_READ && label != BLOCK_WRITE) || microkit_msginfo_get_count(msginfo) != 2 ||
         window_size < BLOCK_WINDOW_SIZE) {
@@ -360,6 +447,10 @@ microkit_msginfo protected(microkit_channel ch, microkit_msginfo msginfo)
         return microkit_msginfo_new(BLOCK_ERROR_RANGE, 0);
     }
 
-    return microkit_msginfo_new(
-        transfer(drive, (uint16_t *) window, label, first, count) ? BLOCK_OK : BLOCK_ERROR_IO, 0);
+    if (!transfer(drive, (uint16_t *) window, label, first, count)) {
+        reset_channel();
+        return microkit_msginfo_new(BLOCK_ERROR_IO, 0);
+    }
+
+    return microkit_msginfo_new(BLOCK_OK, 0);
 }

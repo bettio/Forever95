@@ -163,6 +163,12 @@ bool components_boot(PhysAllocator *allocator);
 uint32_t components_live(void);
 
 /**
+ * @brief Whether a component waits for a channel inside an entry point (ADR-572): a device's
+ *        transfer under way, which no user is waited for while it lasts
+ */
+bool components_awaiting(void);
+
+/**
  * @brief How many shared regions hold frames
  */
 uint32_t component_regions_live(void);

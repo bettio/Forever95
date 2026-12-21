@@ -626,6 +626,7 @@ static void serve_wait_channel(Component *component, TrapFrame *frame)
     uint32_t deadline = scheduler_ticks() + ticks;
 
     component->awaiting = channel;
+    component_irq_awaited(component, channel);
     for (;;) {
         if ((component->pending & bit) != 0) {
             component->pending &= ~bit;

@@ -45,6 +45,15 @@ void component_irqs_open(const Component *component);
 bool component_irq_ack(const Component *component, uint32_t channel);
 
 /**
+ * @brief Mark one of a component's interrupts as one it waits for inside an entry point (ADR-572)
+ *
+ * From then on, for as long as it holds the line, its interrupts do not
+ * keep a run going (ADR-385): each answers a request with a deadline of its
+ * own.
+ */
+void component_irq_awaited(const Component *component, uint32_t channel);
+
+/**
  * @brief Whether a channel is one of a component's interrupts
  */
 bool component_irq_channel(const Component *component, uint32_t channel);

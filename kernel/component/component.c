@@ -73,6 +73,18 @@ bool components_boot(PhysAllocator *allocator)
     return component_pci_boot(allocator);
 }
 
+bool components_awaiting(void)
+{
+    for (uint32_t i = 0; components != NULL && i < COMPONENT_CAPACITY; i++) {
+        if (components[i].in_use && !components[i].ended &&
+            components[i].awaiting != COMPONENT_NO_CHANNEL) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 uint32_t component_regions_live(void)
 {
     uint32_t live = 0;

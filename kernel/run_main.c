@@ -140,13 +140,17 @@ static void run_application(void)
 }
 
 #ifdef CONFIG_GUI
-/* Said once, the first time the program waits for its user. */
+/*
+ * Said once, the first time the program waits for its user: not while a
+ * driver waits for its device inside a request (ADR-572), as the disk does
+ * while init mounts a drive, which the user does not wait for.
+ */
 static bool waiting_for_user(void)
 {
     static bool said;
     bool waiting = user32_any_waiting();
 
-    if (waiting && !said) {
+    if (waiting && !said && !components_awaiting()) {
         said = true;
         serial_write_line("RUN: waiting for input");
     }
