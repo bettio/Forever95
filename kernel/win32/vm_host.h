@@ -57,6 +57,17 @@ bool vm_host_give_program(AddressSpace *space, PhysRange bytes, pe_file_kind_t k
  */
 uint32_t vm_host_serve_program(const VmHostProgram *program, uint32_t block_address);
 
+/**
+ * @brief Serve SYSCALL_BOOT_MODULE: a boot module's file, by name, for a VM host
+ *
+ * @param program The caller's program, of kind PeFileOther for a process that hosts none
+ * @param block_address The caller's block: the name, a buffer and the buffer's size
+ * @return The module's size, its bytes in the buffer when the buffer holds them all;
+ *         0 for no such module, one of no bytes, a caller hosting no program, or a
+ *         block, name or buffer the caller cannot hand over
+ */
+uint32_t vm_host_serve_module(const VmHostProgram *program, uint32_t block_address);
+
 #ifdef __cplusplus
 }
 #endif

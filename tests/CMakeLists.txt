@@ -25241,6 +25241,18 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(NAME W16WEP SOURCES wep.c OUT_VARIABLE w16_wep_program)
             forever95_build_ne_fixture(
                 NAME W16WEPL LIBRARY SOURCES weplib.c HEAP 1024 OUT_VARIABLE w16_wepl_library)
+            # ADR-540's order: W16NESTL's bytes under W16LIB.DLL's name, a module
+            # that a drive's W16LIB.DLL comes before (its entry would end the task).
+            set(w16_decoy_dir "${CMAKE_CURRENT_BINARY_DIR}/w16decoy")
+            set(w16_decoy_library "${w16_decoy_dir}/W16LIB.DLL")
+            add_custom_command(
+                OUTPUT "${w16_decoy_library}"
+                COMMAND "${CMAKE_COMMAND}" -E make_directory "${w16_decoy_dir}"
+                COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${w16_nestl_library}"
+                        "${w16_decoy_library}"
+                DEPENDS "${w16_nestl_library}"
+                VERBATIM)
+            add_custom_target(w16_decoy_library ALL DEPENDS "${w16_decoy_library}")
 
             forever95_build_pe_fixture(
                 NAME app_w16_wait
@@ -25335,6 +25347,55 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 APP "${FOREVER95_APP_W16_RUN_FIXTURE}"
                 SYSTEM c_drive
                 LIBRARIES "${FOREVER95_DISK_W16}"
+                INPUT "${CMAKE_CURRENT_SOURCE_DIR}/w16/run/use.txt"
+                LABELS "component;win32;process;gui;win16"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16USE.txt"
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\W16\\W16USE.EXE"
+                    "CHECK: w16_started PASS"
+                    "CHECK: w16_ended PASS"
+                    "CHECK: w16_code PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+
+            # ADR-540: the same program booted straight, as the qemu release boots
+            # one, with its two libraries as modules beside it and no drive: both
+            # from the boot's modules, the imported one at the load and the other
+            # by LoadLibrary, its WEP's profile kept in memory.
+            forever95_add_runtime_test(
+                NAME run.w16_module_library
+                APP "${w16_use_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}" "${w16_dll_library}" "${w16_lib_library}"
+                LABELS "runtime;process;win32;gui;win16"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16USE.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 26"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # ADR-540's order: C:\W16's libraries on the drive and a module of
+            # W16LIB.DLL's name beside them (W16NESTL's bytes, whose entry would
+            # end the task): the drive's file comes first.
+            forever95_add_qemu_test(
+                NAME gui.w16_dll_drive_first
+                SUITE gui.w16_run
+                APP "${FOREVER95_APP_W16_RUN_FIXTURE}"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_W16}" "${w16_decoy_library}"
                 INPUT "${CMAKE_CURRENT_SOURCE_DIR}/w16/run/use.txt"
                 LABELS "component;win32;process;gui;win16"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16USE.txt"
@@ -26149,6 +26210,29 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     ENTRIES "file WINDOWS\\FREECELL.EXE ${freecell_exe}\n"
                             "file WINDOWS\\SYSTEM\\CARDS.DLL ${cards_dll}\n"
                     FILES "${freecell_exe}" "${cards_dll}")
+
+                # ADR-540: FreeCell booted straight, as the qemu release boots it,
+                # CARDS.DLL a module beside it and no drive: its window up and
+                # waiting, then closed by Alt+F4, which asks nothing with no game
+                # dealt.
+                forever95_add_runtime_test(
+                    NAME run.w16_freecell_module
+                    APP "${freecell_exe}"
+                    LIBRARIES "${FOREVER95_W16HOST_PROGRAM}" "${cards_dll}"
+                    INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/altf4_freecell.script"
+                    INPUT_READY "RUN: waiting for input"
+                    LABELS "runtime;gui;input;win16;local;games"
+                    EXPECT
+                        "RUN: waiting for input"
+                        "RUN: exited"
+                        "APP_EXIT: 0"
+                        "RUN: done"
+                    REJECT
+                        "DLL_STUB:"
+                        "PE_ERROR:"
+                        "PANIC:"
+                        "CPU_EXCEPTION:"
+                        "USER_EXCEPTION:")
             endif()
 
             # ADR-283, M1: the installer's 16-bit deleter, _ISDEL.EXE (local,

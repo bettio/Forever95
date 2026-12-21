@@ -512,6 +512,18 @@ extern "C" {
 #define SYSCALL_FOREIGN_PROGRAM 0xF029
 
 /*
+ * A boot module's whole file, for a VM host (ADR-540): a 16-bit program's
+ * library that no drive has, as the catalog answers for a PE program's
+ * (ADR-200). ECX points at three words: the module's name, a string, then a
+ * buffer and its size. EAX comes back with the module's size, the bytes
+ * copied into the buffer only when it holds them all, so a host asks with no
+ * buffer first; 0 for no module of that name, a module of no bytes, or a
+ * caller that hosts no program. APP.EXE names the boot's program, as it does
+ * for every lookup in the catalog.
+ */
+#define SYSCALL_BOOT_MODULE 0xF090
+
+/*
  * The calling process's own low megabyte, for real-mode code (ADR-271): user
  * pages over linear 0 to 1 MiB, zeroed when first given. EAX comes back 0, as
  * it does for a process that has it already, or ERROR_NOT_ENOUGH_MEMORY.

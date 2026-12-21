@@ -10,8 +10,10 @@
 #include <stdint.h>
 
 #include "abi.h"
+#include "boot_objects.h"
 #include "physmap.h"
 #include "process.h"
+#include "process_spawn.h"
 #include "regions.h"
 #include "user_access.h"
 #include "user_startup.h"
@@ -91,4 +93,38 @@ uint32_t vm_host_serve_program(const VmHostProgram *program, uint32_t block_addr
     }
 
     return 1;
+}
+
+/*
+ * The catalog is never written (boot_objects_intact), so the size a host is
+ * told first is the size it is copied later, and the copy needs no section
+ * against the host's other threads: they can only change the buffer.
+ */
+uint32_t vm_host_serve_module(const VmHostProgram *program, uint32_t block_address)
+{
+    uint32_t block[3];
+    char name[BOOT_MODULE_NAME_SIZE];
+    uint32_t length = 0;
+    const BootObject *module;
+
+    if (abi_kind(program->kind) == 0 ||
+        !process_copy_in(block, (const void *) (uintptr_t) block_address, sizeof(block)) ||
+        !process_user_string_length((const char *) (uintptr_t) block[0], sizeof(name) - 1U,
+                                    &length) ||
+        length >= sizeof(name) ||
+        !process_copy_in(name, (const void *) (uintptr_t) block[0], length)) {
+        return 0;
+    }
+    name[length] = '\0';
+    module = process_spawn_find_program(name);
+    if (module == NULL) {
+        return 0;
+    }
+    if (block[1] != 0 && block[2] >= module->bytes.size &&
+        !process_copy_out((void *) (uintptr_t) block[1], boot_object_data(module),
+                          module->bytes.size)) {
+        return 0;
+    }
+
+    return module->bytes.size;
 }

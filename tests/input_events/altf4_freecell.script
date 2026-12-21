@@ -1,0 +1,4 @@
+# Alt+F4 on 16-bit FreeCell booted straight, its window the active one and no
+# game dealt, so it ends on the press without asking.
+down alt
+down f4

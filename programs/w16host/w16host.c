@@ -34,6 +34,7 @@
 #include "win32.h"
 
 #define SYSCALL_FOREIGN_PROGRAM 0xF029UL
+#define SYSCALL_BOOT_MODULE 0xF090UL
 #define PROGRAM_NE 3UL
 #define PATH_SIZE 260
 
@@ -43,6 +44,14 @@ typedef struct
     DWORD address;
     DWORD size;
 } ForeignProgram;
+
+/* What 0xF090 reads: a boot module's name, and where its bytes go. */
+typedef struct
+{
+    DWORD name;
+    DWORD buffer;
+    DWORD size;
+} BootModuleBlock;
 
 /* Statics, so they start zeroed with no C runtime to zero them, and stay off the stack. */
 static Vm vm;
@@ -525,6 +534,51 @@ static void os_yield(void *context)
     Sleep(0);
 }
 
+static DWORD boot_module(const char *name, uint8_t *buffer, DWORD size)
+{
+    BootModuleBlock block = {(DWORD) (uintptr_t) name, (DWORD) (uintptr_t) buffer, size};
+    DWORD answer = SYSCALL_BOOT_MODULE;
+    BootModuleBlock *pointer = &block;
+
+    __asm__ __volatile__("int $0x30" : "+a"(answer), "+c"(pointer) : : "edx", "memory", "cc");
+
+    return answer;
+}
+
+/*
+ * A library no drive has, from the boot's module of its file's name
+ * (ADR-540), as the kernel answers a PE program's DLL from its catalog
+ * (ADR-200): a program booted straight finds the libraries beside it.
+ */
+static bool read_module(const char *path, const uint8_t **bytes_out, uint32_t *size_out)
+{
+    const char *name = path;
+    DWORD size;
+    uint8_t *bytes;
+
+    for (const char *at = path; *at != '\0'; at++) {
+        if (*at == '\\' || *at == '/' || *at == ':') {
+            name = at + 1;
+        }
+    }
+    size = boot_module(name, 0, 0);
+    if (size == 0) {
+        return false;
+    }
+    bytes = VirtualAlloc(0, size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    if (bytes == 0) {
+        return false;
+    }
+    if (boot_module(name, bytes, size) != size) {
+        VirtualFree(bytes, 0, MEM_RELEASE);
+        return false;
+    }
+    *bytes_out = bytes;
+    *size_out = size;
+
+    return true;
+}
+
 /* A library's file, read whole into memory of its own. */
 static bool os_read_file(void *context, const char *path, const uint8_t **bytes_out,
                          uint32_t *size_out)
@@ -537,7 +591,8 @@ static bool os_read_file(void *context, const char *path, const uint8_t **bytes_
 
     (void) context;
     if (file == INVALID_HANDLE_VALUE) {
-        return false;
+        return GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES &&
+               read_module(path, bytes_out, size_out);
     }
     size = GetFileSize(file, 0);
     if (size != 0 && size != 0xFFFFFFFFUL) {
