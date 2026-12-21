@@ -30528,6 +30528,37 @@ forever95_add_qemu_test(
         "PANIC:"
         "CPU_EXCEPTION:")
 
+# PCI port grants (ADR-571): primary, given the IDE controller's bus-master
+# slice for the primary channel, reads it above the ISA ports, its function
+# mastering the bus while it runs; secondary, given the secondary channel's,
+# reads its own, then the primary's, and is refused it. The TSS's map holds
+# the primary's ports for it alone, none for a process without ports, as a
+# virtual-8086 host is; bus mastering is given back once both have gone.
+forever95_add_qemu_test(
+    NAME component.pci_ports
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM pci_ports
+    LABELS "component"
+    ALLOW_FAULTS "vector=0D"
+    EXPECT
+        "COMPONENT_OUT: primary: read the bus master's status, id 2 above the ISA ports"
+        "COMPONENT: primary ready"
+        "COMPONENT_OUT: secondary: read the bus master's status, id 3 above the ISA ports"
+        "COMPONENT: secondary failed ended before it was ready"
+        "CHECK: component_pci_ports PASS"
+        "CHECK: component_pci_ports_granted PASS"
+        "CHECK: component_pci_bus_master_held PASS"
+        "CHECK: component_pci_ports_open PASS"
+        "CHECK: component_pci_ports_none_without_ports PASS"
+        "CHECK: component_pci_ports_closed_for_others PASS"
+        "CHECK: component_pci_bus_master_given_back PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "read a port it was not given"
+        "no bus-master ports"
+        "APP: fault")
+
 # Interrupts for components (ADR-380): irqtest, given the Sound Blaster 16's
 # ports and its line, takes each interrupt it has the card raise once, as a
 # notification, and the one raised while it has not acknowledged the last

@@ -8,7 +8,7 @@
 
 #include "libk.h"
 
-#define HEADER_SIZE 44U
+#define HEADER_SIZE 48U
 #define COMPONENT_SIZE (2U * COMPONENT_NAME_SIZE + 20U)
 #define CHANNEL_SIZE 8U
 #define REGION_SIZE 4U
@@ -16,6 +16,7 @@
 #define IOPORT_SIZE 8U
 #define IRQ_SIZE 4U
 #define PADDR_SIZE 8U
+#define PCI_IOPORT_SIZE 20U
 #define PATCH_SIZE 12U
 #define PAGE_SIZE 0x1000U
 
@@ -28,8 +29,9 @@
 #define HEADER_IOPORTS 24U
 #define HEADER_IRQS 28U
 #define HEADER_PADDRS 32U
-#define HEADER_PATCHES 36U
-#define HEADER_DATA 40U
+#define HEADER_PCI_IOPORTS 36U
+#define HEADER_PATCHES 40U
+#define HEADER_DATA 44U
 
 #define COMPONENT_IMAGE COMPONENT_NAME_SIZE
 #define COMPONENT_PRIORITY (2U * COMPONENT_NAME_SIZE)
@@ -64,6 +66,20 @@
 #define PADDR_LENGTH 1U
 #define PADDR_REGION 2U
 #define PADDR_ADDRESS 4U
+
+#define PCI_IOPORT_COMPONENT 0U
+#define PCI_IOPORT_ID 1U
+#define PCI_IOPORT_BAR 2U
+#define PCI_IOPORT_FLAGS 3U
+#define PCI_IOPORT_CLASS 4U
+#define PCI_IOPORT_SUBCLASS 5U
+#define PCI_IOPORT_PROG_IF 6U
+#define PCI_IOPORT_PROG_IF_MASK 7U
+#define PCI_IOPORT_VENDOR 8U
+#define PCI_IOPORT_DEVICE 10U
+#define PCI_IOPORT_OFFSET 12U
+#define PCI_IOPORT_SIZE_AT 14U
+#define PCI_IOPORT_ADDRESS 16U
 
 #define PATCH_ADDRESS 0U
 #define PATCH_DATA_OFFSET 4U
@@ -321,16 +337,17 @@ static start_list_error_t check_ioport(const StartList *list, uint32_t index)
  * ones still never reaches: the DMA controllers and their page registers, the
  * interrupt controllers, the timer, the keyboard controller, the CMOS clock,
  * port A with its A20 gate and reset, the coprocessor's ports (QEMU's test
- * exit among them) and COM1, the kernel's log. Port B (61h) and the POST port
- * (80h) stay open: BIOS code waits on them.
+ * exit among them), COM1, the kernel's log, and PCI's configuration ports
+ * (ADR-570). Port B (61h) and the POST port (80h) stay open: BIOS code waits
+ * on them.
  */
 static const struct
 {
     uint16_t base;
     uint16_t size;
-} kernel_ports[] = {{0x00U, 0x20U}, {0x20U, 2U},  {0x40U, 4U},  {0x60U, 1U},
-                    {0x64U, 1U},    {0x70U, 2U},  {0x81U, 15U}, {0x92U, 1U},
-                    {0xA0U, 2U},    {0xC0U, 32U}, {0xF0U, 16U}, {0x3F8U, 8U}};
+} kernel_ports[] = {{0x00U, 0x20U}, {0x20U, 2U},  {0x40U, 4U}, {0x60U, 1U}, {0x64U, 1U},
+                    {0x70U, 2U},    {0x81U, 15U}, {0x92U, 1U}, {0xA0U, 2U}, {0xC0U, 32U},
+                    {0xF0U, 16U},   {0x3F8U, 8U}, {0xCF8U, 8U}};
 
 bool start_list_port_kernels(uint32_t port)
 {
@@ -387,8 +404,12 @@ bool start_list_port_map(const StartList *list, uint32_t index,
     return any;
 }
 
-/* The lines a component may be given: the Sound Blaster 16's 5 (ADR-380). */
-static const uint8_t allowed_irqs[] = {5U};
+/*
+ * The lines a component may be given: the Sound Blaster 16's 5 (ADR-380),
+ * and the IDE channels' 14 and 15, which a controller in compatibility mode
+ * raises as an ISA device does (ADR-571).
+ */
+static const uint8_t allowed_irqs[] = {5U, 14U, 15U};
 
 bool start_list_irq_allowed(uint32_t line)
 {
@@ -459,6 +480,51 @@ static start_list_error_t check_paddr(const StartList *list, uint32_t index)
     return StartListOk;
 }
 
+/*
+ * A known component and register, a slice of at most a register's ports
+ * inside the I/O space, flags it knows, a symbol inside the arena or none,
+ * and an id no port grant of its component uses: a PCI grant's id is one of
+ * Microkit's I/O port ids, as a fixed grant's is. Where its ports are, and
+ * whether they collide with others, is the kernel's to find when it starts
+ * the list (ADR-571).
+ */
+static start_list_error_t check_pci_ioport(const StartList *list, uint32_t index)
+{
+    StartListPciIoport grant;
+    uint32_t length;
+
+    start_list_pci_ioport(list, index, &grant);
+    length = (grant.flags & START_LIST_PCI_WIDE_SYMBOL) != 0 ? 8U : 4U;
+    if (grant.component >= list->components || grant.id >= COMPONENT_CHANNELS ||
+        grant.bar >= START_LIST_PCI_BARS || grant.size == 0 ||
+        grant.size > START_LIST_PCI_PORTS_MAX ||
+        grant.offset + grant.size > START_LIST_PCI_IO_SPACE ||
+        (grant.flags & ~(START_LIST_PCI_BUS_MASTER | START_LIST_PCI_WIDE_SYMBOL)) != 0 ||
+        (grant.address != 0 &&
+         (grant.address < COMPONENT_ARENA_BASE || grant.address >= COMPONENT_ARENA_END ||
+          length > COMPONENT_ARENA_END - grant.address))) {
+        return StartListBadPciIoport;
+    }
+    for (uint32_t i = 0; i < list->ioports; i++) {
+        StartListIoport fixed;
+
+        start_list_ioport(list, i, &fixed);
+        if (fixed.component == grant.component && fixed.id == grant.id) {
+            return StartListBadPciIoport;
+        }
+    }
+    for (uint32_t other = 0; other < index; other++) {
+        StartListPciIoport earlier;
+
+        start_list_pci_ioport(list, other, &earlier);
+        if (earlier.component == grant.component && earlier.id == grant.id) {
+            return StartListBadPciIoport;
+        }
+    }
+
+    return StartListOk;
+}
+
 start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList *out)
 {
     StartList list;
@@ -481,13 +547,15 @@ start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList 
     list.ioports = read_u32(bytes, HEADER_IOPORTS);
     list.irqs = read_u32(bytes, HEADER_IRQS);
     list.paddrs = read_u32(bytes, HEADER_PADDRS);
+    list.pci_ioports = read_u32(bytes, HEADER_PCI_IOPORTS);
     list.patches = read_u32(bytes, HEADER_PATCHES);
     list.data_size = read_u32(bytes, HEADER_DATA);
     if (list.components == 0 || list.components > START_LIST_COMPONENTS_MAX ||
         list.channels > START_LIST_CHANNELS_MAX || list.regions > START_LIST_REGIONS_MAX ||
         list.maps > START_LIST_MAPS_MAX || list.ioports > START_LIST_IOPORTS_MAX ||
         list.irqs > START_LIST_IRQS_MAX || list.paddrs > START_LIST_PADDRS_MAX ||
-        list.patches > START_LIST_PATCHES_MAX || list.data_size > size) {
+        list.pci_ioports > START_LIST_PCI_IOPORTS_MAX || list.patches > START_LIST_PATCHES_MAX ||
+        list.data_size > size) {
         return StartListBadCounts;
     }
 
@@ -498,7 +566,8 @@ start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList 
     list.ioports_at = list.maps_at + (size_t) list.maps * MAP_SIZE;
     list.irqs_at = list.ioports_at + (size_t) list.ioports * IOPORT_SIZE;
     list.paddrs_at = list.irqs_at + (size_t) list.irqs * IRQ_SIZE;
-    list.patches_at = list.paddrs_at + (size_t) list.paddrs * PADDR_SIZE;
+    list.pci_ioports_at = list.paddrs_at + (size_t) list.paddrs * PADDR_SIZE;
+    list.patches_at = list.pci_ioports_at + (size_t) list.pci_ioports * PCI_IOPORT_SIZE;
     list.data_at = list.patches_at + (size_t) list.patches * PATCH_SIZE;
     if (list.data_at > size || list.data_size != size - list.data_at) {
         return StartListTruncated;
@@ -561,6 +630,13 @@ start_list_error_t start_list_read(const uint8_t *bytes, size_t size, StartList 
     }
     for (uint32_t i = 0; i < list.paddrs; i++) {
         start_list_error_t error = check_paddr(&list, i);
+
+        if (error != StartListOk) {
+            return error;
+        }
+    }
+    for (uint32_t i = 0; i < list.pci_ioports; i++) {
+        start_list_error_t error = check_pci_ioport(&list, i);
 
         if (error != StartListOk) {
             return error;
@@ -648,6 +724,25 @@ void start_list_paddr(const StartList *list, uint32_t index, StartListPaddr *out
     out->length = entry[PADDR_LENGTH];
     out->region = read_u16(entry, PADDR_REGION);
     out->address = read_u32(entry, PADDR_ADDRESS);
+}
+
+void start_list_pci_ioport(const StartList *list, uint32_t index, StartListPciIoport *out)
+{
+    const uint8_t *entry = list->bytes + list->pci_ioports_at + index * PCI_IOPORT_SIZE;
+
+    out->component = entry[PCI_IOPORT_COMPONENT];
+    out->id = entry[PCI_IOPORT_ID];
+    out->bar = entry[PCI_IOPORT_BAR];
+    out->flags = entry[PCI_IOPORT_FLAGS];
+    out->class_code = entry[PCI_IOPORT_CLASS];
+    out->subclass = entry[PCI_IOPORT_SUBCLASS];
+    out->prog_if = entry[PCI_IOPORT_PROG_IF];
+    out->prog_if_mask = entry[PCI_IOPORT_PROG_IF_MASK];
+    out->vendor = read_u16(entry, PCI_IOPORT_VENDOR);
+    out->device_id = read_u16(entry, PCI_IOPORT_DEVICE);
+    out->offset = read_u16(entry, PCI_IOPORT_OFFSET);
+    out->size = read_u16(entry, PCI_IOPORT_SIZE_AT);
+    out->address = read_u32(entry, PCI_IOPORT_ADDRESS);
 }
 
 bool start_list_region_physical(const StartList *list, uint32_t region)
@@ -742,6 +837,8 @@ const char *start_list_error_text(start_list_error_t error)
         return "an interrupt it may not be given";
     case StartListBadPaddr:
         return "a bad physical address";
+    case StartListBadPciIoport:
+        return "a PCI grant it may not be given";
     case StartListBadPatch:
         return "a bad patch";
     }

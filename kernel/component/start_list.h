@@ -27,12 +27,12 @@ extern "C" {
  * its entries.
  *
  * The layout, little-endian: a header ("F95S", version, components, channels,
- * regions, maps, ports, interrupts, addresses, patches, data bytes), then each
- * of those in that order, and the patches' data.
+ * regions, maps, ports, interrupts, addresses, PCI port grants, patches, data
+ * bytes), then each of those in that order, and the patches' data.
  */
 
 #define START_LIST_MODULE_NAME "START.LST"
-#define START_LIST_VERSION 5U
+#define START_LIST_VERSION 6U
 #define START_LIST_COMPONENTS_MAX 16U
 #define START_LIST_PRIORITY_MAX 254U
 #define START_LIST_STACK_MIN 0x1000U
@@ -86,6 +86,20 @@ extern "C" {
 #define START_LIST_PADDRS_MAX 32U
 #define START_LIST_PHYSICAL_PAGES_MAX 0x100U
 
+/*
+ * A PCI port grant (ADR-571): a slice of one I/O register of the first
+ * function a match names, found when the kernel starts the list, its first
+ * port written at a symbol of the component's. A register holds 256 ports
+ * at most, and the I/O space has 65,536.
+ */
+#define START_LIST_PCI_IOPORTS_MAX 16U
+#define START_LIST_PCI_BARS 6U
+#define START_LIST_PCI_PORTS_MAX 0x100U
+#define START_LIST_PCI_IO_SPACE 0x10000U
+/* The function masters the bus while its component runs; its symbol is eight bytes, not four. */
+#define START_LIST_PCI_BUS_MASTER 0x1U
+#define START_LIST_PCI_WIDE_SYMBOL 0x2U
+
 /* Which end of a channel may notify the other, and which may call it. */
 #define START_LIST_FIRST_NOTIFIES 0x1U
 #define START_LIST_SECOND_NOTIFIES 0x2U
@@ -108,7 +122,8 @@ typedef enum
     StartListBadIoport,
     StartListBadIrq,
     StartListBadPaddr,
-    StartListBadPatch
+    StartListBadPatch,
+    StartListBadPciIoport
 } start_list_error_t;
 
 typedef struct
@@ -174,6 +189,29 @@ typedef struct
     uint32_t length;
 } StartListPaddr;
 
+/*
+ * A PCI port grant: its component's place, its I/O port id, the register,
+ * the slice's offset and size, flags, the match (vendor and device
+ * 0xFFFF for any, class, subclass, the programming interface under its
+ * mask), and where its first port is written, 0 for nowhere.
+ */
+typedef struct
+{
+    uint32_t component;
+    uint32_t id;
+    uint32_t bar;
+    uint32_t flags;
+    uint32_t class_code;
+    uint32_t subclass;
+    uint32_t prog_if;
+    uint32_t prog_if_mask;
+    uint32_t vendor;
+    uint32_t device_id;
+    uint32_t offset;
+    uint32_t size;
+    uint32_t address;
+} StartListPciIoport;
+
 typedef struct
 {
     uint32_t address;
@@ -191,6 +229,7 @@ typedef struct
     uint32_t ioports;
     uint32_t irqs;
     uint32_t paddrs;
+    uint32_t pci_ioports;
     uint32_t patches;
     uint32_t data_size;
     size_t components_at;
@@ -200,6 +239,7 @@ typedef struct
     size_t ioports_at;
     size_t irqs_at;
     size_t paddrs_at;
+    size_t pci_ioports_at;
     size_t patches_at;
     size_t data_at;
 } StartList;
@@ -275,6 +315,11 @@ bool start_list_irq_allowed(uint32_t line);
  * @brief The index-th physical address written into a component, as start_list_read checked it
  */
 void start_list_paddr(const StartList *list, uint32_t index, StartListPaddr *out);
+
+/**
+ * @brief The index-th PCI port grant, as start_list_read checked it
+ */
+void start_list_pci_ioport(const StartList *list, uint32_t index, StartListPciIoport *out);
 
 /**
  * @brief Whether any component is told the region's physical address, so that the kernel

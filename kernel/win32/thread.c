@@ -1072,7 +1072,7 @@ void thread_make_current(Thread *thread)
     tss_set_kernel_stack(thread_entry_stack());
     /* Ring 3 reaches only the ports its own process was given (ADR-193). */
     if (thread->process != NULL) {
-        tss_set_io_ports(process_id(thread->process), process_io_map(thread->process));
+        tss_set_io_ports(process_id(thread->process), process_io_ports(thread->process));
     } else {
         tss_set_io_ports(0, NULL);
     }

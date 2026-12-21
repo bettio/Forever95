@@ -21,6 +21,7 @@
 #include "scheduler.h"
 #include "serial.h"
 #include "thread.h"
+#include "tss.h"
 
 #ifdef CONFIG_VM86
 #include "low.h"
@@ -66,6 +67,7 @@
 #define COMPONENT_MODULE_READ_SUITE "component.module_read"
 #define COMPONENT_RAMDISK_SUITE "component.ramdisk"
 #define PCI_ENUMERATE_SUITE "pci.enumerate"
+#define COMPONENT_PCI_PORTS_SUITE "component.pci_ports"
 
 #define HELLO_COMPONENT "hello.elf"
 #define WIN32_CALL_COMPONENT "win32_call.elf"
@@ -756,6 +758,68 @@ static void run_pci_enumerate(void)
                         bar.present && bar.io && bar.size == 16U && bar.base >= 0x400U);
 }
 
+#define OTHER_OWNER 0xFFFFFFF0U
+
+static bool bus_mastering(const PciFunction *function)
+{
+    return function != NULL &&
+           (pci_config_machine()->read(NULL, pci_address(function->bus, function->device,
+                                                         function->function, PCI_COMMAND)) &
+            PCI_COMMAND_BUS_MASTER) != 0;
+}
+
+/*
+ * Pci_ports (components/tests/pci_ports.system): primary, given the IDE
+ * controller's bus-master slice for the primary channel, reads it and is
+ * ready, its function mastering the bus while it runs; secondary, given the
+ * secondary channel's, reads its own, then the primary's, and the CPU
+ * refuses it, though the primary's ranges were open before it ran (ADR-571).
+ * The TSS's map opens the primary's ports for it alone: closed for a process
+ * without ports, as a virtual-8086 host is, and for an owner whose ports are
+ * others. Once both have gone, nobody holds bus mastering.
+ */
+static void run_pci_ports(const SuiteContext *context)
+{
+    ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
+    component_boot_result_t result =
+        component_boot_start(context->catalog, context->allocator, &report);
+    Component *primary = report.ready_len >= 1 ? component_of(report.ready[0]) : NULL;
+    PciMatch ide_match = {PCI_ANY_ID, PCI_ANY_ID, 0x01U, 0x01U, 0x80U, 0x81U};
+    const PciFunction *ide = component_pci_find(&ide_match);
+    bool granted = primary != NULL && primary->ports.high_count == 1 &&
+                   primary->ports.high[0].base >= 0x400U && primary->ports.high[0].size == 8U;
+    uint32_t base = granted ? primary->ports.high[0].base : 0;
+
+    qemu_test_check("component_pci_ports", result == ComponentBootStopped && report.ready_len == 1);
+    qemu_test_check("component_pci_ports_granted", granted);
+    qemu_test_check("component_pci_bus_master_held", bus_mastering(ide));
+
+    /* An owner no process ever is, whose ports are none above the ISA ones. */
+    TssPorts others;
+    bool open_for_it = false;
+    bool none_without_ports = false;
+    bool closed_for_others = false;
+
+    memset(others.low, 0xFF, sizeof(others.low));
+    others.high_count = 0;
+    if (granted) {
+        tss_set_io_ports(process_id(report.ready[0]), &primary->ports);
+        open_for_it = tss_port_open(base) && tss_port_open(base + 7U) && !tss_port_open(base + 8U);
+        tss_set_io_ports(process_id(report.ready[0]), NULL);
+        none_without_ports = !tss_port_open(base) && !tss_port_open(0x1F0U);
+        tss_set_io_ports(OTHER_OWNER, &others);
+        closed_for_others = !tss_port_open(base);
+        tss_set_io_ports(OTHER_OWNER, NULL);
+    }
+    qemu_test_check("component_pci_ports_open", open_for_it);
+    qemu_test_check("component_pci_ports_none_without_ports", none_without_ports);
+    qemu_test_check("component_pci_ports_closed_for_others", closed_for_others);
+
+    end_components(context, before);
+    qemu_test_check("component_pci_bus_master_given_back", ide != NULL && !bus_mastering(ide));
+}
+
 bool component_suites_run(const char *name, const SuiteContext *context)
 {
     if (strcmp(name, COMPONENT_HELLO_SUITE) == 0) {
@@ -814,6 +878,8 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_protect(context);
     } else if (strcmp(name, PCI_ENUMERATE_SUITE) == 0) {
         run_pci_enumerate();
+    } else if (strcmp(name, COMPONENT_PCI_PORTS_SUITE) == 0) {
+        run_pci_ports(context);
     } else {
         return false;
     }

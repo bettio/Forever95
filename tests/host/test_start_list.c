@@ -11,7 +11,7 @@
 #include "start_list.h"
 
 #define LIST_SIZE 1024U
-#define HEADER_SIZE 44U
+#define HEADER_SIZE 48U
 #define ENTRY_SIZE (2U * COMPONENT_NAME_SIZE + 20U)
 #define CHANNEL_SIZE 8U
 #define REGION_SIZE 4U
@@ -19,6 +19,7 @@
 #define IOPORT_SIZE 8U
 #define IRQ_SIZE 4U
 #define PADDR_SIZE 8U
+#define PCI_IOPORT_SIZE 20U
 #define PATCH_SIZE 12U
 
 static uint8_t bytes[LIST_SIZE];
@@ -82,6 +83,23 @@ typedef struct
     uint32_t address;
 } TestPaddr;
 
+typedef struct
+{
+    uint8_t component;
+    uint8_t id;
+    uint8_t bar;
+    uint8_t flags;
+    uint8_t class_code;
+    uint8_t subclass;
+    uint8_t prog_if;
+    uint8_t prog_if_mask;
+    uint16_t vendor;
+    uint16_t device_id;
+    uint16_t offset;
+    uint16_t size;
+    uint32_t address;
+} TestPciIoport;
+
 /* The channels, regions and maps the next build writes, which the tests set before building. */
 static const TestChannel *build_channels;
 static uint32_t build_channel_count;
@@ -95,6 +113,8 @@ static const TestIrq *build_irqs;
 static uint32_t build_irq_count;
 static const TestPaddr *build_paddrs;
 static uint32_t build_paddr_count;
+static const TestPciIoport *build_pci;
+static uint32_t build_pci_count;
 
 static void put_u32(size_t offset, uint32_t value)
 {
@@ -115,8 +135,9 @@ static size_t build(const TestComponent *components, uint32_t count, const TestP
     put_u32(24, build_ioport_count);
     put_u32(28, build_irq_count);
     put_u32(32, build_paddr_count);
-    put_u32(36, patch_count);
-    put_u32(40, data_size);
+    put_u32(36, build_pci_count);
+    put_u32(40, patch_count);
+    put_u32(44, data_size);
     for (uint32_t i = 0; i < count; i++) {
         size_t entry = HEADER_SIZE + i * ENTRY_SIZE;
 
@@ -179,7 +200,25 @@ static size_t build(const TestComponent *components, uint32_t count, const TestP
         memcpy(entry + 2, &build_paddrs[i].region, sizeof(build_paddrs[i].region));
         put_u32(paddrs_at + i * PADDR_SIZE + 4, build_paddrs[i].address);
     }
-    size_t patches_at = paddrs_at + build_paddr_count * PADDR_SIZE;
+    size_t pci_at = paddrs_at + build_paddr_count * PADDR_SIZE;
+    for (uint32_t i = 0; i < build_pci_count; i++) {
+        uint8_t *entry = bytes + pci_at + i * PCI_IOPORT_SIZE;
+
+        entry[0] = build_pci[i].component;
+        entry[1] = build_pci[i].id;
+        entry[2] = build_pci[i].bar;
+        entry[3] = build_pci[i].flags;
+        entry[4] = build_pci[i].class_code;
+        entry[5] = build_pci[i].subclass;
+        entry[6] = build_pci[i].prog_if;
+        entry[7] = build_pci[i].prog_if_mask;
+        memcpy(entry + 8, &build_pci[i].vendor, sizeof(build_pci[i].vendor));
+        memcpy(entry + 10, &build_pci[i].device_id, sizeof(build_pci[i].device_id));
+        memcpy(entry + 12, &build_pci[i].offset, sizeof(build_pci[i].offset));
+        memcpy(entry + 14, &build_pci[i].size, sizeof(build_pci[i].size));
+        put_u32(pci_at + i * PCI_IOPORT_SIZE + 16, build_pci[i].address);
+    }
+    size_t patches_at = pci_at + build_pci_count * PCI_IOPORT_SIZE;
     for (uint32_t i = 0; i < patch_count; i++) {
         put_u32(patches_at + i * PATCH_SIZE, patches[i].address);
         put_u32(patches_at + i * PATCH_SIZE + 4, patches[i].data_offset);
@@ -277,6 +316,15 @@ static void test_start_list_refuses_structure(void)
     host_expect_u32("the version before the BIOS", start_list_read(bytes, size, &list),
                     StartListBadVersion);
 
+    size = build(components, 2, patches, 2, 6);
+    put_u32(4, 5);
+    host_expect_u32("the version before PCI grants", start_list_read(bytes, size, &list),
+                    StartListBadVersion);
+
+    size = build(components, 2, patches, 2, 6);
+    put_u32(36, START_LIST_PCI_IOPORTS_MAX + 1);
+    host_expect_u32("too many PCI grants", start_list_read(bytes, size, &list), StartListBadCounts);
+
     size = build(components, 0, patches, 0, 0);
     host_expect_u32("no components", start_list_read(bytes, size, &list), StartListBadCounts);
 
@@ -285,7 +333,7 @@ static void test_start_list_refuses_structure(void)
     host_expect_u32("too many components", start_list_read(bytes, size, &list), StartListBadCounts);
 
     size = build(components, 2, patches, 2, 6);
-    put_u32(36, START_LIST_PATCHES_MAX + 1);
+    put_u32(40, START_LIST_PATCHES_MAX + 1);
     host_expect_u32("too many patches", start_list_read(bytes, size, &list), StartListBadCounts);
 
     size = build(components, 2, patches, 2, 6);
@@ -749,14 +797,97 @@ static void test_start_list_reads_irqs(void)
     build_channels = NULL;
     build_channel_count = 0;
 
-    host_expect("the Sound Blaster 16's line and no other",
-                start_list_irq_allowed(5) && !start_list_irq_allowed(0) &&
-                    !start_list_irq_allowed(7) && !start_list_irq_allowed(14));
+    host_expect("the Sound Blaster 16's line and the IDE channels', no other",
+                start_list_irq_allowed(5) && start_list_irq_allowed(14) &&
+                    start_list_irq_allowed(15) && !start_list_irq_allowed(0) &&
+                    !start_list_irq_allowed(7) && !start_list_irq_allowed(13));
+}
+
+static start_list_error_t read_pci(const TestPciIoport *grants, uint32_t count)
+{
+    static const TestIoport fixed[1] = {{0, 0, 0x1F0, 8}};
+    TestComponent components[2] = {server, client};
+    TestPatch patches[2] = {name_patch, other_patch};
+    StartList list;
+    start_list_error_t error;
+
+    build_ioports = fixed;
+    build_ioport_count = 1;
+    build_pci = grants;
+    build_pci_count = count;
+    error = start_list_read(bytes, build(components, 2, patches, 2, 6), &list);
+    build_ioports = NULL;
+    build_ioport_count = 0;
+    build_pci = NULL;
+    build_pci_count = 0;
+
+    return error;
+}
+
+/*
+ * PCI port grants (ADR-571): read back as written, and refused when no
+ * kernel could resolve them, whatever the machine: an unknown component or
+ * register, too many ports or none, ports past the I/O space, flags it does
+ * not know, a symbol outside the arena, an id another grant of its
+ * component uses.
+ */
+static void test_start_list_reads_pci_ioports(void)
+{
+    static const TestPciIoport ide = {
+        0, 2, 4,         START_LIST_PCI_BUS_MASTER, 0x01, 0x01, 0x80, 0x81, 0xFFFF, 0xFFFF,
+        0, 8, 0x00402000};
+    TestComponent components[2] = {server, client};
+    TestPatch patches[2] = {name_patch, other_patch};
+    StartList list;
+    StartListPciIoport grant;
+
+    build_pci = &ide;
+    build_pci_count = 1;
+    host_expect_u32("a PCI grant read",
+                    start_list_read(bytes, build(components, 2, patches, 2, 6), &list),
+                    StartListOk);
+    build_pci = NULL;
+    build_pci_count = 0;
+    host_expect_u32("one PCI grant", list.pci_ioports, 1);
+    start_list_pci_ioport(&list, 0, &grant);
+    host_expect("its fields",
+                grant.component == 0 && grant.id == 2 && grant.bar == 4 &&
+                    grant.flags == START_LIST_PCI_BUS_MASTER && grant.class_code == 0x01 &&
+                    grant.subclass == 0x01 && grant.prog_if == 0x80 && grant.prog_if_mask == 0x81 &&
+                    grant.vendor == 0xFFFF && grant.device_id == 0xFFFF && grant.offset == 0 &&
+                    grant.size == 8 && grant.address == 0x00402000);
+
+    TestPciIoport refused[9];
+
+    for (uint32_t i = 0; i < 9; i++) {
+        refused[i] = ide;
+    }
+    refused[0].component = 2;
+    refused[1].id = 62;
+    refused[2].bar = 6;
+    refused[3].size = 0;
+    refused[4].size = START_LIST_PCI_PORTS_MAX + 1;
+    refused[5].offset = 0xFFFC;
+    refused[6].flags = 0x4;
+    refused[7].address = 0x1000;
+    refused[8].id = 0; /* the fixed ports' id */
+    for (uint32_t i = 0; i < 9; i++) {
+        host_expect_u32("a PCI grant refused", read_pci(&refused[i], 1), StartListBadPciIoport);
+    }
+
+    TestPciIoport twice[2] = {ide, ide};
+
+    host_expect_u32("an id twice in a component", read_pci(twice, 2), StartListBadPciIoport);
+    twice[1].component = 1;
+    host_expect_u32("the same id in another component", read_pci(twice, 2), StartListOk);
+    refused[0] = ide;
+    refused[0].address = 0;
+    host_expect_u32("no symbol", read_pci(&refused[0], 1), StartListOk);
 }
 
 static void test_start_list_names_errors(void)
 {
-    for (int error = StartListTruncated; error <= StartListBadPatch; error++) {
+    for (int error = StartListTruncated; error <= StartListBadPciIoport; error++) {
         host_expect("every refusal has its words",
                     strcmp(start_list_error_text((start_list_error_t) error), "unknown") != 0);
     }
@@ -851,6 +982,9 @@ static void test_start_list_reads_bios(void)
     host_expect("port B and the POST port open", port_open(map, 0x61) && port_open(map, 0x80));
     host_expect("another component's closed",
                 !port_open(map, 0x220) && !port_open(map, 0x22F) && port_open(map, 0x230));
+    host_expect("the BIOS's map below 0x400 alone, PCI's configuration ports the kernel's",
+                START_LIST_IO_MAP_BYTES * 8U == 0x400U && start_list_port_kernels(0xCF8) &&
+                    start_list_port_kernels(0xCFF) && !start_list_port_kernels(0xD00));
     host_expect("the kernel's closed",
                 !port_open(map, 0x00) && !port_open(map, 0x21) && !port_open(map, 0x43) &&
                     !port_open(map, 0x60) && !port_open(map, 0x64) && !port_open(map, 0x71) &&
@@ -891,6 +1025,7 @@ void test_start_list(void)
     test_start_list_reads_ioports();
     test_start_list_reads_irqs();
     test_start_list_reads_paddrs();
+    test_start_list_reads_pci_ioports();
     test_start_list_refuses_structure();
     test_start_list_reads_channels();
     test_start_list_callers();

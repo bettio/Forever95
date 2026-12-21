@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ PCI port grants (ADR-571): primary is given the IDE controller's
+ bus-master slice for the primary channel, with Bus Master Enable, and
+ reads its status; secondary, the same program given the secondary
+ channel's slice, reads its own, then the primary's, and is refused it,
+ though primary's ranges were open in the TSS's map before it ran. Each
+ slice is found where the firmware put the controller's fifth register.
+-->
+<system>
+    <protection_domain name="primary" priority="20">
+        <program_image path="pciports.elf" />
+        <pci_ioport id="2" class="0x01" subclass="0x01" prog_if="0x80" prog_if_mask="0x81"
+                    bar="4" offset="0" size="8" bus_master="true" setvar_id="pci_id"
+                    setvar_addr="pci_base" />
+    </protection_domain>
+    <protection_domain name="secondary" priority="10">
+        <program_image path="pciports.elf" />
+        <pci_ioport id="3" class="0x01" subclass="0x01" prog_if="0x80" prog_if_mask="0x84"
+                    bar="4" offset="8" size="8" setvar_id="pci_id" setvar_addr="pci_base" />
+    </protection_domain>
+</system>

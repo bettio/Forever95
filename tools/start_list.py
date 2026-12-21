@@ -40,7 +40,7 @@ import component_image  # noqa: E402
 import elf32  # noqa: E402
 
 MAGIC = b"F95S"
-VERSION = 5
+VERSION = 6
 NAME_SIZE = 64
 COMPONENTS_MAX = 16
 PRIORITY_MAX = 254
@@ -72,7 +72,7 @@ FLAG_UNOWNED_PORTS = 0x2
 # with no RAM in it, the display driver's.
 FLAG_FRAMEBUFFER = 0x4
 # The 8259 lines a component may be given (ADR-380): the Sound Blaster 16's.
-ALLOWED_IRQS = (5,)
+ALLOWED_IRQS = (5, 14, 15)
 # Microkit's x86 vectors, which the 8259 fixes here: accepted, and not used.
 VECTOR_MAX = 107
 IRQ_EDGE = 1
@@ -80,7 +80,7 @@ PADDRS_MAX = 32
 # A region whose physical address a component is told is taken where an ISA device reaches it.
 PHYSICAL_MAX = 0x100000
 
-HEADER = struct.Struct("<4sIIIIIIIIII")
+HEADER = struct.Struct("<4sIIIIIIIIIII")
 COMPONENT = struct.Struct(f"<{NAME_SIZE}s{NAME_SIZE}sIIIII")
 CHANNEL = struct.Struct("<BBBBB3x")
 REGION = struct.Struct("<I")
@@ -88,6 +88,16 @@ MAP = struct.Struct("<BBHI")
 IOPORT = struct.Struct("<BBHH2x")
 IRQ = struct.Struct("<BBBB")
 PADDR = struct.Struct("<BBHI")
+# A PCI port grant (ADR-571): component, id, register, flags, class, subclass, interface and
+# its mask, vendor, device, offset, size, and the symbol its first port is written at.
+PCI_IOPORT = struct.Struct("<BBBBBBBBHHHHI")
+PCI_IOPORTS_MAX = 16
+PCI_BARS = 6
+PCI_PORTS_MAX = 0x100
+PCI_IO_SPACE = 0x10000
+PCI_ANY_ID = 0xFFFF
+PCI_FLAG_BUS_MASTER = 1
+PCI_FLAG_WIDE_SYMBOL = 2
 PATCH = struct.Struct("<III")
 
 # A channel's flags: which end may notify the other, and which may call it.
@@ -105,6 +115,8 @@ ALLOWED_ATTRIBUTES = {
     "memory_region": {"name", "size", "page_size"},
     "map": {"mr", "vaddr", "perms", "cached", "setvar_vaddr", "setvar_size"},
     "ioport": {"id", "addr", "size", "setvar_id", "setvar_addr"},
+    "pci_ioport": {"id", "vendor", "device", "class", "subclass", "prog_if", "prog_if_mask", "bar",
+                   "offset", "size", "bus_master", "setvar_id", "setvar_addr"},
     "irq": {"id", "pin", "vector", "ioapic", "trigger", "polarity", "setvar_id"},
     "setvar": {"symbol", "region_paddr"},
     "vm86": {"bios", "ports"},
@@ -160,6 +172,7 @@ class Component:
         self.maps = []
         self.ioports = []
         self.ioport_ids = 0
+        self.pci_ioports = []
         self.irqs = []
         self.irq_ids = 0
         self.paddrs = []
@@ -242,6 +255,58 @@ def read_ioport(element, component):
     for setvar, value in (("setvar_id", ioport_id), ("setvar_addr", base)):
         if element.get(setvar) is not None:
             component.setvars.append((element.get(setvar), value))
+
+
+class PciIoport:
+    def __init__(self, ioport_id, match, bar, offset, size, bus_master, symbol):
+        self.ioport_id = ioport_id
+        self.match = match
+        self.bar = bar
+        self.offset = offset
+        self.size = size
+        self.bus_master = bus_master
+        self.symbol = symbol
+        self.address = 0
+        self.wide = False
+
+
+def read_pci_ioport(element, component):
+    """A slice of a PCI function's I/O register, found by the kernel when it starts the list.
+
+    The function is the first a match names: vendor and device (any when left out), class,
+    subclass, and the programming interface's bits under prog_if_mask (ADR-571). The id is one
+    of the component's I/O port ids; setvar_addr's symbol is written by the kernel.
+    """
+    check_attributes(element)
+    what = f"{component.name}'s pci_ioport"
+    ioport_id = number(element.get("id", ""), f"{what} id")
+    if not 0 <= ioport_id < CHANNEL_IDS:
+        raise DescriptionError(f"{what} id {ioport_id} is not between 0 and {CHANNEL_IDS - 1}")
+    if component.ioport_ids & (1 << ioport_id):
+        raise DescriptionError(f"{component.name} has two ioports with id {ioport_id}")
+    match = (number(element.get("vendor", str(PCI_ANY_ID)), f"{what} vendor"),
+             number(element.get("device", str(PCI_ANY_ID)), f"{what} device"),
+             number(element.get("class", ""), f"{what} class"),
+             number(element.get("subclass", ""), f"{what} subclass"),
+             number(element.get("prog_if", "0"), f"{what} prog_if"),
+             number(element.get("prog_if_mask", "0"), f"{what} prog_if_mask"))
+    if not all(0 <= value <= 0xFFFF for value in match[:2]) or \
+            not all(0 <= value <= 0xFF for value in match[2:]):
+        raise DescriptionError(f"{what} {ioport_id} matches values out of range")
+    bar = number(element.get("bar", ""), f"{what} bar")
+    offset = number(element.get("offset", "0"), f"{what} offset")
+    size = number(element.get("size", ""), f"{what} size")
+    if not 0 <= bar < PCI_BARS:
+        raise DescriptionError(f"{what} {ioport_id} names register {bar}, not 0 to {PCI_BARS - 1}")
+    if not 0 < size <= PCI_PORTS_MAX or offset < 0 or offset + size > PCI_IO_SPACE:
+        raise DescriptionError(f"{what} {ioport_id} asks for {size} ports at {offset}: at most "
+                               f"{PCI_PORTS_MAX}, inside the I/O space")
+    bus_master = boolean(element.get("bus_master", "false"), f"{what} bus_master")
+    component.ioport_ids |= 1 << ioport_id
+    if element.get("setvar_id") is not None:
+        component.setvars.append((element.get("setvar_id"), ioport_id))
+    component.pci_ioports.append(PciIoport(ioport_id, match, bar, offset, size, bus_master,
+                                           element.get("setvar_addr")))
 
 
 def read_irq(element, component):
@@ -391,6 +456,7 @@ def read_component(index, element, regions):
     images = []
     maps = []
     ioports = []
+    pci_ioports = []
     irqs = []
     setvars = []
     vm86 = []
@@ -408,6 +474,9 @@ def read_component(index, element, regions):
             continue
         if child.tag == "ioport":
             ioports.append(child)
+            continue
+        if child.tag == "pci_ioport":
+            pci_ioports.append(child)
             continue
         if child.tag == "irq":
             irqs.append(child)
@@ -431,6 +500,8 @@ def read_component(index, element, regions):
         read_map(element_map, component, regions)
     for element_ioport in ioports:
         read_ioport(element_ioport, component)
+    for element_pci in pci_ioports:
+        read_pci_ioport(element_pci, component)
     for element_irq in irqs:
         read_irq(element_irq, component)
     for element_setvar in setvars:
@@ -486,6 +557,8 @@ def read_system(text):
               for _, base, size in component.ioports]
     if len(grants) > IOPORTS_MAX:
         raise DescriptionError(f"more than {IOPORTS_MAX} ioports")
+    if sum(len(component.pci_ioports) for component in components) > PCI_IOPORTS_MAX:
+        raise DescriptionError(f"more than {PCI_IOPORTS_MAX} pci_ioports")
     for position, (component, base, size) in enumerate(grants):
         for other, other_base, other_size in grants[:position]:
             if other_base < base + size and base < other_base + other_size:
@@ -610,6 +683,18 @@ def add_patches(component, image, sections):
             raise DescriptionError(f"{name} is {symbol.size} bytes, not a word")
         symbol_patch(image, name, bytes(symbol.size))
         component.addresses.append((region.index, symbol.value, symbol.size))
+    # A PCI grant's first port is the kernel's to write, when it starts the list (ADR-571).
+    for grant in component.pci_ioports:
+        if grant.symbol is None:
+            continue
+        symbol = image.symbol(grant.symbol)
+        if symbol is None:
+            raise DescriptionError(f"no symbol {grant.symbol} for its setvar_addr")
+        if symbol.size not in (4, 8):
+            raise DescriptionError(f"{grant.symbol} is {symbol.size} bytes, not a word")
+        symbol_patch(image, grant.symbol, bytes(symbol.size))
+        grant.address = symbol.value
+        grant.wide = symbol.size == 8
     for name, data in sections:
         component.patches.append(section_patch(component, image, name, data))
 
@@ -663,11 +748,20 @@ def encode(components, channels, regions):
     addresses = [PADDR.pack(position, length, region, address)
                  for position, component in enumerate(components)
                  for region, address, length in component.addresses]
+    pci = [PCI_IOPORT.pack(position, grant.ioport_id, grant.bar,
+                           (PCI_FLAG_BUS_MASTER if grant.bus_master else 0) |
+                           (PCI_FLAG_WIDE_SYMBOL if grant.wide else 0),
+                           grant.match[2], grant.match[3], grant.match[4], grant.match[5],
+                           grant.match[0], grant.match[1], grant.offset, grant.size,
+                           grant.address)
+           for position, component in enumerate(components)
+           for grant in component.pci_ioports]
     header = HEADER.pack(MAGIC, VERSION, len(entries), len(links), len(areas), len(maps),
-                         len(ports), len(interrupts), len(addresses), len(patches), len(data))
+                         len(ports), len(interrupts), len(addresses), len(pci), len(patches),
+                         len(data))
     return (header + b"".join(entries) + b"".join(links) + b"".join(areas) + b"".join(maps) +
-            b"".join(ports) + b"".join(interrupts) + b"".join(addresses) + b"".join(patches) +
-            bytes(data))
+            b"".join(ports) + b"".join(interrupts) + b"".join(addresses) + b"".join(pci) +
+            b"".join(patches) + bytes(data))
 
 
 def make(system_text, image_paths, sections=()):
@@ -706,6 +800,11 @@ def make(system_text, image_paths, sections=()):
                           f"{'rw' if mapping.writable else 'r'}")
         for ioport_id, base, size in component.ioports:
             report.append(f"   ioport {ioport_id} 0x{base:X} {size} ports")
+        for grant in component.pci_ioports:
+            report.append(f"   pci_ioport {grant.ioport_id} class {grant.match[2]:02X}:"
+                          f"{grant.match[3]:02X} interface {grant.match[4]:02X}/"
+                          f"{grant.match[5]:02X} bar {grant.bar}+{grant.offset} {grant.size} ports"
+                          f"{' bus master' if grant.bus_master else ''}")
         for irq_id, line in component.irqs:
             report.append(f"   irq {irq_id} line {line} edge")
         for region, name in component.paddrs:

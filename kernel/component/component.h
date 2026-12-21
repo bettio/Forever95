@@ -18,11 +18,13 @@ extern "C" {
 #include "boot_objects.h"
 #include "component_abi.h"
 #include "component_elf.h"
+#include "component_pci.h"
 #include "phys.h"
 #include "process.h"
 #include "process_pool.h"
 #include "start_list.h"
 #include "trap_frame.h"
+#include "tss.h"
 #include "wait_queue.h"
 
 /*
@@ -109,8 +111,11 @@ typedef struct Component
     uint32_t mapped_len;
     /* The catalog it was started from, which the modules it reads come from. */
     const BootObjectCatalog *catalog;
-    /* The ports its list gave it, a bit clear for each, as the TSS's map holds them (ADR-193). */
-    uint8_t io_map[START_LIST_IO_MAP_BYTES];
+    /* The ports its list gave it, as the TSS's map takes them (ADR-193, ADR-571). */
+    TssPorts ports;
+    /* The PCI functions it has master the bus, by their place in the kernel's table (ADR-571). */
+    uint32_t masters[START_LIST_PCI_IOPORTS_MAX];
+    uint32_t masters_len;
     /* Whether its list gave it the BIOS's megabyte (ADR-401). */
     bool bios;
     /* Whether its list lets it map a framebuffer (ADR-402). */
@@ -141,6 +146,8 @@ typedef struct
     uint32_t patches;
     /* The list's regions, by their place in it. */
     ComponentRegion *const *regions;
+    /* Where the list's PCI port grants found their ports, by their place in it, or NULL. */
+    const ComponentPciPorts *pci_ports;
 } ComponentSetup;
 
 /**

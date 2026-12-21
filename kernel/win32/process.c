@@ -148,8 +148,8 @@ struct Win32Process
 
     /* The native component it is, for one that is no Win32 program (ADR-176). */
     struct Component *component;
-    /* The ports a component was given, as the TSS's map holds them, or NULL (ADR-193). */
-    const uint8_t *io_map;
+    /* The ports a component was given, as the TSS's map takes them, or NULL (ADR-193, ADR-571). */
+    const struct TssPorts *io_ports;
     /* The files it was loaded from, held while it runs (ADR-200). */
     struct FileObject *files[PROCESS_FILES_KEPT];
 #ifdef CONFIG_GUI
@@ -517,14 +517,14 @@ void process_set_component(Win32Process *process, struct Component *component)
     process->component = component;
 }
 
-const uint8_t *process_io_map(const Win32Process *process)
+const struct TssPorts *process_io_ports(const Win32Process *process)
 {
-    return process->io_map;
+    return process->io_ports;
 }
 
-void process_set_io_map(Win32Process *process, const uint8_t *map)
+void process_set_io_ports(Win32Process *process, const struct TssPorts *ports)
 {
-    process->io_map = map;
+    process->io_ports = ports;
 }
 
 /* Whether any thread slot, a zombie's included, still belongs to the process. */

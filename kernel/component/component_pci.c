@@ -15,6 +15,11 @@
 typedef struct
 {
     PciFunction function;
+    /* Its registers, decoded the first time a grant names it. */
+    bool sized;
+    PciBar bars[PCI_BARS];
+    /* The running components holding a grant that has it master the bus. */
+    uint32_t masters;
 } PciEntry;
 
 static PciEntry *entries;
@@ -94,4 +99,118 @@ const PciFunction *component_pci_find(const PciMatch *match)
     }
 
     return NULL;
+}
+
+static const PciBar *bar_of(uint32_t function, uint32_t index)
+{
+    PciEntry *entry = &entries[function];
+
+    if (!entry->sized) {
+        for (uint32_t i = 0; i < PCI_BARS; i++) {
+            (void) pci_bar_read(pci_config_machine(), &entry->function, i, &entry->bars[i]);
+        }
+        entry->sized = true;
+    }
+
+    return &entry->bars[index];
+}
+
+static bool overlaps(uint32_t base, uint32_t size, uint32_t other_base, uint32_t other_size)
+{
+    return base < other_base + other_size && other_base < base + size;
+}
+
+/* Clear of the kernel's ports, the list's fixed grants and the grants found before it. */
+static bool ports_free(const StartList *list, uint32_t base, uint32_t size,
+                       const ComponentPciPorts *found, uint32_t index)
+{
+    for (uint32_t port = base; port < base + size; port++) {
+        if (start_list_port_kernels(port)) {
+            return false;
+        }
+    }
+    for (uint32_t i = 0; i < list->ioports; i++) {
+        StartListIoport fixed;
+
+        start_list_ioport(list, i, &fixed);
+        if (overlaps(base, size, fixed.base, fixed.size)) {
+            return false;
+        }
+    }
+    for (uint32_t i = 0; i < index; i++) {
+        StartListPciIoport earlier;
+
+        start_list_pci_ioport(list, i, &earlier);
+        if (found[i].base != 0 && overlaps(base, size, found[i].base, earlier.size)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static ComponentPciPorts resolve_one(const StartList *list, const ComponentPciPorts *found,
+                                     uint32_t index)
+{
+    ComponentPciPorts none = {0, 0};
+    StartListPciIoport grant;
+
+    start_list_pci_ioport(list, index, &grant);
+
+    PciMatch match = {(uint16_t) grant.vendor,    (uint16_t) grant.device_id,
+                      (uint8_t) grant.class_code, (uint8_t) grant.subclass,
+                      (uint8_t) grant.prog_if,    (uint8_t) grant.prog_if_mask};
+    uint32_t function = 0;
+
+    while (function < entries_len && !pci_matches(&entries[function].function, &match)) {
+        function++;
+    }
+    if (function == entries_len) {
+        return none;
+    }
+
+    const PciBar *bar = bar_of(function, grant.bar);
+    uint32_t base = bar->base + grant.offset;
+
+    if (!bar->present || !bar->io || grant.offset + grant.size > bar->size ||
+        base < START_LIST_IO_PORTS || base + grant.size > START_LIST_PCI_IO_SPACE ||
+        !ports_free(list, base, grant.size, found, index)) {
+        return none;
+    }
+
+    ComponentPciPorts ports = {base, function};
+
+    return ports;
+}
+
+void component_pci_resolve(const StartList *list,
+                           ComponentPciPorts found[START_LIST_PCI_IOPORTS_MAX])
+{
+    for (uint32_t i = 0; i < START_LIST_PCI_IOPORTS_MAX; i++) {
+        found[i].base = 0;
+        found[i].function = 0;
+    }
+    for (uint32_t i = 0; i < list->pci_ioports; i++) {
+        found[i] = resolve_one(list, found, i);
+    }
+}
+
+void component_pci_master(uint32_t function, bool take)
+{
+    if (function >= entries_len) {
+        return;
+    }
+
+    PciEntry *entry = &entries[function];
+
+    if (take) {
+        if (entry->masters++ == 0) {
+            pci_command_change(pci_config_machine(), &entry->function,
+                               PCI_COMMAND_IO | PCI_COMMAND_BUS_MASTER, 0);
+        }
+        return;
+    }
+    if (entry->masters != 0 && --entry->masters == 0) {
+        pci_command_change(pci_config_machine(), &entry->function, 0, PCI_COMMAND_BUS_MASTER);
+    }
 }

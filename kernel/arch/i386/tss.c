@@ -65,8 +65,10 @@ _Static_assert(offsetof(TaskSegment, io_map) == sizeof(TaskState),
                "the I/O map follows the task state");
 
 static TaskSegment task_segment;
-/* The process whose map is in io_map; 0 is no process's. */
+/* The process whose ports are in io_map; 0 is no process's. Its ranges above the low ports. */
 static uint32_t io_map_owner;
+static TssPortRange opened[TSS_HIGH_RANGES_MAX];
+static uint32_t opened_count;
 
 /* A base at the limit has no bits after it, so every port is refused. */
 #define IO_MAP_NONE ((uint16_t) sizeof(TaskSegment))
@@ -82,17 +84,44 @@ void tss_init(void)
     gdt_install_task_state((uint32_t) (uintptr_t) &task_segment, sizeof(task_segment));
 }
 
-void tss_set_io_ports(uint32_t owner, const uint8_t *map)
+static void set_range(const TssPortRange *range, bool open)
 {
-    if (map == NULL) {
+    for (uint32_t port = range->base; port < (uint32_t) range->base + range->size; port++) {
+        uint8_t bit = (uint8_t) (1U << (port % 8U));
+
+        if (open) {
+            task_segment.io_map[port / 8U] &= (uint8_t) ~bit;
+        } else {
+            task_segment.io_map[port / 8U] |= bit;
+        }
+    }
+}
+
+void tss_set_io_ports(uint32_t owner, const TssPorts *ports)
+{
+    if (ports == NULL) {
         task_segment.state.io_map_base = IO_MAP_NONE;
         return;
     }
     if (owner != io_map_owner) {
-        memcpy(task_segment.io_map, map, sizeof(task_segment.io_map));
+        for (uint32_t i = 0; i < opened_count; i++) {
+            set_range(&opened[i], false);
+        }
+        memcpy(task_segment.io_map, ports->low, sizeof(ports->low));
+        opened_count = ports->high_count <= TSS_HIGH_RANGES_MAX ? ports->high_count : 0;
+        for (uint32_t i = 0; i < opened_count; i++) {
+            opened[i] = ports->high[i];
+            set_range(&opened[i], true);
+        }
         io_map_owner = owner;
     }
     task_segment.state.io_map_base = (uint16_t) offsetof(TaskSegment, io_map);
+}
+
+bool tss_port_open(uint32_t port)
+{
+    return task_segment.state.io_map_base != IO_MAP_NONE && port < TSS_IO_PORTS &&
+           (task_segment.io_map[port / 8U] & (1U << (port % 8U))) == 0;
 }
 
 void tss_set_kernel_stack(uint32_t top)

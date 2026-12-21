@@ -16,6 +16,7 @@ extern "C" {
 
 #include "pci.h"
 #include "phys.h"
+#include "start_list.h"
 
 /*
  * The machine's PCI functions, found once at boot, before any component
@@ -48,6 +49,37 @@ const PciFunction *component_pci_function(uint32_t index);
  * @brief The first function, in the walk's order, that a match names, or NULL
  */
 const PciFunction *component_pci_find(const PciMatch *match);
+
+/* Where a start list's PCI port grant found its ports (ADR-571). */
+typedef struct
+{
+    /* Its first port, or 0 when it found none. */
+    uint32_t base;
+    /* The function's place in the table, when it found one. */
+    uint32_t function;
+} ComponentPciPorts;
+
+/**
+ * @brief Find the ports of each of a start list's PCI port grants, once, before it starts
+ *
+ * A grant's ports are its offset into the named I/O register of the first
+ * function its match names, in the walk's order. It finds none, 0, when no
+ * function matches, the register decodes no I/O or too few ports, or its
+ * ports would lie below 0x400, where the fixed grants are, or take one of
+ * the kernel's or an earlier grant's. A register is sized the first time a
+ * grant names its function, before any component reaches it.
+ */
+void component_pci_resolve(const StartList *list,
+                           ComponentPciPorts found[START_LIST_PCI_IOPORTS_MAX]);
+
+/**
+ * @brief One more holder, or one fewer, of a function's bus mastering (ADR-571)
+ *
+ * The first holder turns the function's I/O decoding and bus mastering on;
+ * the last to go turns bus mastering off, so a device a driver left behind
+ * reaches no memory once nobody drives it.
+ */
+void component_pci_master(uint32_t function, bool take);
 
 #ifdef __cplusplus
 }

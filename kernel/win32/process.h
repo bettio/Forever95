@@ -104,13 +104,15 @@ struct Component *process_component(const Win32Process *process);
  */
 void process_set_component(Win32Process *process, struct Component *component);
 
+struct TssPorts;
+
 /**
  * @brief The ports a component may reach, as tss_set_io_ports takes them, or
- *        NULL for none (ADR-193)
+ *        NULL for none (ADR-193, ADR-571)
  */
-const uint8_t *process_io_map(const Win32Process *process);
+const struct TssPorts *process_io_ports(const Win32Process *process);
 
-void process_set_io_map(Win32Process *process, const uint8_t *map);
+void process_set_io_ports(Win32Process *process, const struct TssPorts *ports);
 
 /**
  * @brief Give back everything a process holds, and its slot

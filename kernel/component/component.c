@@ -382,15 +382,39 @@ static bool map_regions(AddressSpace *space, Component *component, const Compone
  * The ports its list gives it (ADR-193), which its process reaches from
  * ring 3 while it runs, and in virtual-8086 mode too; a component given none
  * keeps every port refused. With the BIOS's megabyte comes what its list
- * says of it (ADR-401): the unowned ports, for the video BIOS.
+ * says of it (ADR-401): the unowned ports below 0x400, for the video BIOS,
+ * and never one above. A PCI port grant's ports, above 0x400, are those its
+ * list's start found (ADR-571).
  */
-_Static_assert(START_LIST_IO_MAP_BYTES == TSS_IO_MAP_BYTES, "the list's ports are the TSS's");
+_Static_assert(START_LIST_IO_MAP_BYTES == TSS_LOW_MAP_BYTES,
+               "the list's fixed ports are the TSS's");
+_Static_assert(START_LIST_PCI_IOPORTS_MAX <= TSS_HIGH_RANGES_MAX,
+               "every PCI port grant of a component fits the TSS's ranges");
+
+static bool grant_pci_ports(Component *component, const ComponentSetup *setup)
+{
+    for (uint32_t i = 0; setup->pci_ports != NULL && i < setup->list->pci_ioports; i++) {
+        StartListPciIoport grant;
+
+        start_list_pci_ioport(setup->list, i, &grant);
+        if (grant.component != setup->index || setup->pci_ports[i].base == 0) {
+            continue;
+        }
+        component->ports.high[component->ports.high_count].base =
+            (uint16_t) setup->pci_ports[i].base;
+        component->ports.high[component->ports.high_count].size = (uint16_t) grant.size;
+        component->ports.high_count++;
+    }
+
+    return component->ports.high_count != 0;
+}
 
 static void grant_ports(Win32Process *process, Component *component, const ComponentSetup *setup)
 {
     bool any = false;
 
-    memset(component->io_map, 0xFF, sizeof(component->io_map));
+    memset(component->ports.low, 0xFF, sizeof(component->ports.low));
+    component->ports.high_count = 0;
     component->bios = false;
     component->framebuffer = false;
     if (setup != NULL && setup->list != NULL) {
@@ -399,9 +423,64 @@ static void grant_ports(Win32Process *process, Component *component, const Compo
         start_list_component(setup->list, setup->index, &entry);
         component->bios = (entry.flags & START_LIST_BIOS) != 0;
         component->framebuffer = (entry.flags & START_LIST_FRAMEBUFFER) != 0;
-        any = start_list_port_map(setup->list, setup->index, component->io_map);
+        any = start_list_port_map(setup->list, setup->index, component->ports.low);
+        any = grant_pci_ports(component, setup) || any;
     }
-    process_set_io_map(process, any ? component->io_map : NULL);
+    process_set_io_ports(process, any ? &component->ports : NULL);
+}
+
+/*
+ * Where each of its PCI port grants found its ports, written at the symbol
+ * its list names, four bytes or eight: 0 for a grant that found none, so a
+ * driver knows to do without (ADR-571).
+ */
+static bool apply_pci_ports(AddressSpace *space, const ComponentSetup *setup)
+{
+    for (uint32_t i = 0; setup != NULL && setup->list != NULL && i < setup->list->pci_ioports;
+         i++) {
+        StartListPciIoport grant;
+
+        start_list_pci_ioport(setup->list, i, &grant);
+        if (grant.component != setup->index || grant.address == 0) {
+            continue;
+        }
+
+        uint64_t base = setup->pci_ports != NULL ? setup->pci_ports[i].base : 0;
+        uint32_t length = (grant.flags & START_LIST_PCI_WIDE_SYMBOL) != 0 ? 8U : 4U;
+
+        if (!user_copy_to(&space->vm, grant.address, &base, length)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/* The functions its grants have master the bus, held while it runs (ADR-571). */
+static void take_masters(Component *component, const ComponentSetup *setup)
+{
+    component->masters_len = 0;
+    for (uint32_t i = 0; setup != NULL && setup->list != NULL && setup->pci_ports != NULL &&
+                         i < setup->list->pci_ioports;
+         i++) {
+        StartListPciIoport grant;
+
+        start_list_pci_ioport(setup->list, i, &grant);
+        if (grant.component != setup->index || setup->pci_ports[i].base == 0 ||
+            (grant.flags & START_LIST_PCI_BUS_MASTER) == 0) {
+            continue;
+        }
+        component_pci_master(setup->pci_ports[i].function, true);
+        component->masters[component->masters_len++] = setup->pci_ports[i].function;
+    }
+}
+
+static void give_masters(Component *component)
+{
+    for (uint32_t i = 0; i < component->masters_len; i++) {
+        component_pci_master(component->masters[i], false);
+    }
+    component->masters_len = 0;
 }
 
 /* What a component that never started counted, and what a released one did. */
@@ -456,7 +535,8 @@ component_start_error_t component_start(PhysAllocator *allocator, const BootObje
     if (!load_image(space, image, &elf)) {
         goto cleanup;
     }
-    if (!apply_patches(space, setup) || !apply_addresses(space, setup)) {
+    if (!apply_patches(space, setup) || !apply_addresses(space, setup) ||
+        !apply_pci_ports(space, setup)) {
         error = ComponentStartBadPatch;
         goto cleanup;
     }
@@ -475,6 +555,7 @@ component_start_error_t component_start(PhysAllocator *allocator, const BootObje
         error = ComponentStartIrqTaken;
         goto cleanup;
     }
+    take_masters(component, setup);
 
     component->process = process;
     component->catalog = catalog;
@@ -585,6 +666,7 @@ void component_process_ended(Win32Process *process)
     component->ended = true;
     component->pending = 0;
     component_irqs_release(component);
+    give_masters(component);
 
     /*
      * The drives it served fail what it had not answered (ADR-178), and so

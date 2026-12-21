@@ -32,6 +32,8 @@ typedef struct
     PhysAllocator *allocator;
     StartList list;
     ComponentRegion *regions[START_LIST_REGIONS_MAX];
+    /* Where its PCI port grants found their ports, once, before it started (ADR-571). */
+    ComponentPciPorts pci_ports[START_LIST_PCI_IOPORTS_MAX];
     Component *entries[START_LIST_COMPONENTS_MAX];
     uint32_t generations[START_LIST_COMPONENTS_MAX];
 } StartedList;
@@ -87,7 +89,8 @@ static bool start_one(const BootObjectCatalog *catalog, PhysAllocator *allocator
         return false;
     }
 
-    ComponentSetup setup = {list, index, entry->first_patch, entry->patches, regions};
+    ComponentSetup setup = {list,           index,   entry->first_patch,
+                            entry->patches, regions, started.pci_ports};
     Win32Process *process;
     component_elf_error_t image_error = ComponentElfOk;
     component_start_error_t started =
@@ -219,6 +222,8 @@ component_boot_result_t component_boot_start(const BootObjectCatalog *catalog,
 
     uint32_t regions_len = 0;
     component_boot_result_t result = ComponentBootStopped;
+
+    component_pci_resolve(&list, started.pci_ports);
 
     if (take_regions(allocator, &list, started.regions, &regions_len)) {
         result =
@@ -377,8 +382,8 @@ static component_restart_t restart_one(uint32_t index)
         return ComponentRestartFailed;
     }
 
-    ComponentSetup setup = {&started.list, index, entry.first_patch, entry.patches,
-                            started.regions};
+    ComponentSetup setup = {&started.list, index,           entry.first_patch,
+                            entry.patches, started.regions, started.pci_ports};
     Win32Process *process;
     component_elf_error_t image_error = ComponentElfOk;
     component_start_error_t result =

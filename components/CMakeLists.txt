@@ -46,8 +46,8 @@ set(FOREVER95_COMPONENT_MODREAD "${modread}" PARENT_SCOPE)
 
 foreach(component IN ITEMS ping pong late raw_notify server client kick raw_call writer reader
                           vandal queue_server queue_client doomed stuck toyfs restart_server
-                          restart_client ports noports irqtest irqkick raw_ack dmaprobe dmapeer
-                          sndclient sndmisuse nobios display_probe)
+                          restart_client ports noports pciports irqtest irqkick raw_ack dmaprobe
+                          dmapeer sndclient sndmisuse nobios display_probe)
     forever95_build_component(
         NAME ${component}.elf
         DIRECTORY tests
@@ -373,6 +373,11 @@ forever95_build_system(
     NAME ioport
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/ioport.system"
     COMPONENTS "${ports}" "${noports}")
+# PCI port grants (ADR-571): the IDE controller's bus-master slices, found at start.
+forever95_build_system(
+    NAME pci_ports
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/pci_ports.system"
+    COMPONENTS "${pciports}")
 # The BIOS's megabyte and the unowned ports, and the BIOS refused without them (ADR-401).
 forever95_build_system(
     NAME bios
