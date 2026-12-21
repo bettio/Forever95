@@ -20,6 +20,10 @@
  * as the registry changes, two seconds after a change, at once for a
  * RegFlushKey, and a last time at the shut down: as X.NEW, then put in place
  * of X.REG, so a boot ended between finds one or the other.
+ *
+ * Where: C:\WINDOWS, or D:\FOREVER95 when D: holds that folder (ADR-418): a
+ * person's own D: keeps the registry from one release's clean C: to the next,
+ * so the programs installed on D: keep their keys. A program never sees where.
  */
 
 #include "hive.h"
@@ -30,12 +34,11 @@
 #define KEEP_FIRST_SIZE 0x10000UL
 #define KEEP_ROOTS 2
 
-static const char *const keep_files[KEEP_ROOTS] = {"C:\\WINDOWS\\SYSTEM.REG",
-                                                   "C:\\WINDOWS\\USER.REG"};
-static const char *const keep_new[KEEP_ROOTS] = {"C:\\WINDOWS\\SYSTEM.NEW",
-                                                 "C:\\WINDOWS\\USER.NEW"};
-static const char *const keep_bad[KEEP_ROOTS] = {"C:\\WINDOWS\\SYSTEM.BAD",
-                                                 "C:\\WINDOWS\\USER.BAD"};
+static const char *const keep_names[KEEP_ROOTS] = {"SYSTEM", "USER"};
+static char keep_folder[INIT_LINE_SIZE];
+static char keep_files[KEEP_ROOTS][INIT_LINE_SIZE];
+static char keep_new[KEEP_ROOTS][INIT_LINE_SIZE];
+static char keep_bad[KEEP_ROOTS][INIT_LINE_SIZE];
 
 static CRITICAL_SECTION keep_lock;
 static BOOL keep_armed;
@@ -350,17 +353,46 @@ static DWORD WINAPI keeper(void *unused)
     }
 }
 
+static BOOL folder_there(char letter, const char *path)
+{
+    DWORD attributes = GetFileAttributesA(path);
+
+    return drive_mounted(letter) && attributes != INVALID_FILE_ATTRIBUTES &&
+           (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
+}
+
+static void name_files(const char *folder)
+{
+    static const char *const kinds[] = {".REG", ".NEW", ".BAD"};
+
+    (void) text_append(keep_folder, 0, folder);
+    for (int index = 0; index < KEEP_ROOTS; index++) {
+        char *const outs[] = {keep_files[index], keep_new[index], keep_bad[index]};
+
+        for (int kind = 0; kind < 3; kind++) {
+            DWORD length = text_append(outs[kind], 0, folder);
+
+            length = text_append(outs[kind], length, "\\");
+            length = text_append(outs[kind], length, keep_names[index]);
+            (void) text_append(outs[kind], length, kinds[kind]);
+        }
+    }
+}
+
 void keep_start(void)
 {
     DWORD generation = 0;
-    DWORD attributes;
     DWORD id;
+    BOOL there;
 
     InitializeCriticalSection(&keep_lock);
-    attributes = GetFileAttributesA("C:\\WINDOWS");
+    there = folder_there('D', "D:\\FOREVER95");
+    name_files(there ? "D:\\FOREVER95" : "C:\\WINDOWS");
+    if (!there) {
+        there = folder_there('C', keep_folder);
+    }
     if (!snapshot(&keep_defaults, &keep_defaults_size, &keep_defaults_length, &generation) ||
-        !drive_mounted('C') || attributes == INVALID_FILE_ATTRIBUTES ||
-        (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0 || !load(0) || !load(1)) {
+        !there || !load(0) || !load(1)) {
         init_log_write_text("the registry is kept for this boot only");
         return;
     }
@@ -368,7 +400,7 @@ void keep_start(void)
     keep_saved = generation;
     keep_armed = TRUE;
     CreateThread(0, 0, keeper, 0, 0, &id);
-    init_log_write_text("the registry is kept in C:\\WINDOWS");
+    say("the registry is kept in ", keep_folder, 0, 0);
 }
 
 void keep_shut_down(void)

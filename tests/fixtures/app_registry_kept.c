@@ -20,7 +20,9 @@
  *   /b  finds the defaults standing beside a SYSTEM.REG that was not
  *       REGEDIT4, kept aside as SYSTEM.BAD;
  *   /n  finds what a SYSTEM.NEW left without its SYSTEM.REG said made, and
- *       the .NEW put in the .REG's place.
+ *       the .NEW put in the .REG's place;
+ *   /d  as /l, from D:\FOREVER95, where a person's own D: keeps the registry
+ *       (ADR-418).
  * Its exit code is 0 when all held, else the number of the check that did not.
  */
 
@@ -198,7 +200,7 @@ static int gone(void *root, const char *path)
     return RegOpenKeyA(root, path, &key) == ERROR_FILE_NOT_FOUND;
 }
 
-static unsigned long loads(void)
+static unsigned long loads(const char *system_reg, const char *user_reg)
 {
     static const unsigned char answer[4] = {42, 0, 0, 0};
 
@@ -212,7 +214,7 @@ static unsigned long loads(void)
         return 3;
     }
 
-    return as_made("C:\\WINDOWS\\SYSTEM.REG") && as_made("C:\\WINDOWS\\USER.REG") ? 0 : 4;
+    return as_made(system_reg) && as_made(user_reg) ? 0 : 4;
 }
 
 static unsigned long recovers(void)
@@ -245,7 +247,9 @@ void mainCRTStartup(void)
     case 's':
         ExitProcess(saves());
     case 'l':
-        ExitProcess(loads());
+        ExitProcess(loads("C:\\WINDOWS\\SYSTEM.REG", "C:\\WINDOWS\\USER.REG"));
+    case 'd':
+        ExitProcess(loads("D:\\FOREVER95\\SYSTEM.REG", "D:\\FOREVER95\\USER.REG"));
     case 'b':
         ExitProcess(refuses());
     case 'n':

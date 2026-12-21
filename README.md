@@ -305,7 +305,11 @@ in `C:\WINDOWS\SYSTEM`.
 every program of `local/` that `hand.shell` carries installed in its folders on a C: of 512 MiB
 (`c.img`), and the CD it starts from (`forever95.iso`). It holds Microsoft's files: keep it to
 yourself. No run writes its C:; `run-qemu.sh --d FILE` attaches a disk of your own as D:, raw or
-qcow2, which keeps what is installed on it from run to run and from one release to the next.
+qcow2, which keeps what is installed on it from run to run and from one release to the next. When
+D: holds a `FOREVER95` folder, Forever95 keeps the registry there instead of in `C:\WINDOWS`, so the
+programs installed on D: keep their settings, and the shell starts what the registry's `Run` keys
+name as it comes up, as Explorer does: a batch file there can put back what an installer left in
+`C:\WINDOWS\SYSTEM`.
 
 `F95.COM`, Forever95's own DOS command, starts Forever95 from DOS as `WIN.COM` started Windows
 95: Setup (below) puts it at the end of a DOS machine's `AUTOEXEC.BAT`. Shut Down's "Restart the

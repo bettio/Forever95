@@ -24,8 +24,12 @@ What is on C:
 Your own D:
   ./run-kvm.sh --d /path/to/d.qcow2    (a raw disk works too)
   D: is kept: install programs there and they stay from run to run, and from
-  release to release. End with Start > Shut Down before you close QEMU, so
-  that everything written reaches the disk. To keep a state of D: you can go
+  release to release. When D: holds a FOREVER95 folder, Forever95 keeps the
+  registry in it, so what installers set there stays too; and the shell
+  starts what the registry's Run keys name as it comes up, so a batch file
+  on D: can put back what an installer left in C:\WINDOWS\SYSTEM. End with
+  Start > Shut Down before you close QEMU, so that everything written reaches
+  the disk. To keep a state of D: you can go
   back to, with QEMU closed:
     qemu-img snapshot -c NAME d.qcow2     saves it
     qemu-img snapshot -a NAME d.qcow2     goes back to it

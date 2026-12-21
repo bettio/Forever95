@@ -61,6 +61,41 @@ int shell_bar_top(void)
     return shell_screen_height() - SHELL_BAR_HEIGHT;
 }
 
+/*
+ * What a Run key names, started as the shell comes up, as Explorer starts it:
+ * each value's command line, in the key's order (ADR-418). A person's own D:
+ * names its batch file there, which puts back what installers left in
+ * C:\WINDOWS\SYSTEM before a release's clean C:. PROVISIONAL: Windows 95's
+ * order across the keys, its RunOnce and its StartUp folder are not measured.
+ */
+static void run_startup(HKEY root)
+{
+    HKEY key;
+
+    if (RegOpenKeyA(root, "Software\\Microsoft\\Windows\\CurrentVersion\\Run", &key) != 0) {
+        return;
+    }
+    for (DWORD index = 0;; index++) {
+        char name[MAX_PATH];
+        char command[2 * MAX_PATH];
+        DWORD name_size = sizeof(name);
+        DWORD size = sizeof(command);
+        DWORD type = 0;
+        LONG answer = RegEnumValueA(key, index, name, &name_size, 0, &type, (BYTE *) command, &size);
+
+        if (answer == ERROR_MORE_DATA) {
+            continue;
+        }
+        if (answer != 0) {
+            break;
+        }
+        if (type == REG_SZ && command[0] != '\0') {
+            WinExec(command, SW_SHOWNORMAL);
+        }
+    }
+    RegCloseKey(key);
+}
+
 void WinMainCRTStartup(void)
 {
     RECT work = {0, 0, shell_screen_width(), shell_bar_top()};
@@ -82,6 +117,8 @@ void WinMainCRTStartup(void)
     shell_desktop_watch();
     /* Explorer's desktop takes the foreground as it appears (run 11's Q95PEERA fgc). */
     SetForegroundWindow(shell_desktop());
+    run_startup(HKEY_LOCAL_MACHINE);
+    run_startup(HKEY_CURRENT_USER);
 
     while (GetMessageA(&message, 0, 0, 0) > 0) {
         TranslateMessage(&message);

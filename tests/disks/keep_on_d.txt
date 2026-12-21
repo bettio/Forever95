@@ -1,0 +1,5 @@
+# A person's own D: with the registry's kept files in D:\FOREVER95 (ADR-418),
+# runtime.registry_on_d's: the same files as keep_loaded's C:\WINDOWS holds.
+dir FOREVER95
+file FOREVER95\SYSTEM.REG keep_system.reg
+file FOREVER95\USER.REG keep_user.reg

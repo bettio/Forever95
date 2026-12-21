@@ -1599,6 +1599,7 @@ __declspec(dllimport) HWND WINAPI GetClipboardOwner(void);
 /* What our OLE32.DLL keeps of classes, in the registry, and its wide strings. */
 #define HKEY_CLASSES_ROOT ((HKEY) 0x80000000UL)
 #define ERROR_SUCCESS 0L
+#define ERROR_MORE_DATA 234L
 #define REG_SZ 1UL
 #define CP_ACP 0U
 __declspec(dllimport) LONG WINAPI RegQueryValueA(HKEY hKey, const char *lpSubKey, char *lpValue,

@@ -4565,6 +4565,42 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "PANIC:")
 
+    # A person's own D: keeps the registry from one release's clean C: to the
+    # next (ADR-418): with D:\FOREVER95 there, init reads SYSTEM.REG and
+    # USER.REG from it, and the values they make are there for the shell,
+    # though C: has no registry files at all.
+    forever95_build_disk(
+        NAME keep_on_d
+        IDE
+        MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_on_d.txt"
+        FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_system.reg"
+              "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_user.reg"
+        OUT_VARIABLE keep_on_d_disk)
+    forever95_add_runtime_test(
+        NAME runtime.registry_on_d
+        INIT
+        SHELL "${FOREVER95_APP_REGISTRY_KEPT_FIXTURE}"
+        SHELL_ARGS "/d"
+        SYSTEM c_drive_d_ide
+        LIBRARIES "${keep_disk}"
+        SLAVE_DRIVE keep_on_d
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;process;component"
+        TIMEOUT 30
+        EXPECT
+            "INIT: D: mounted"
+            "INIT: the registry is kept in D:\\FOREVER95"
+            "ended, exit code 0"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "kept for this boot only"
+            "kept in C:\\WINDOWS"
+            "not REGEDIT4"
+            "could not"
+            "APP: fault"
+            "PANIC:")
+
     # ADR-192, ADR-194: what a program changes outlives the boot. Booted twice
     # on one IDE disk, the shell's first boot sets values of every kind and
     # deletes defaults, writes WIN.INI with a flush and C:\PERSIST.INI without
@@ -11278,6 +11314,44 @@ if(FOREVER95_GUI)
     # menu with the mouse and the keys, opens SHELL32's Shut Down box, whose
     # Enter ends the session, and init shuts down (ADR-203, ADR-220).
     get_property(shell_test_disk GLOBAL PROPERTY FOREVER95_DISK_shell)
+    # The shell starts what the registry's Run keys name as it comes up, as
+    # Explorer does (ADR-418): on a C: whose kept registry names C:\HELLO.EXE
+    # under HKEY_LOCAL_MACHINE's Run key, that program runs and says so;
+    # nothing else would start it. The keys of runtime.shell then shut down.
+    set(run_key_dir "${CMAKE_CURRENT_BINARY_DIR}/disks_run_key")
+    forever95_write_if_changed("${run_key_dir}/run_key.txt"
+        "# runtime.shell_run_key's C:: a Run key in the kept registry, and its program.\n"
+        "dir WINDOWS\n"
+        "file WINDOWS\\SYSTEM.REG ${CMAKE_CURRENT_SOURCE_DIR}/disks/run_key.reg\n"
+        "file HELLO.EXE ${FOREVER95_PLAIN_APP}\n")
+    forever95_build_disk(
+        NAME run_key
+        MANIFEST "${run_key_dir}/run_key.txt"
+        FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/run_key.reg" "${FOREVER95_PLAIN_APP}"
+        OUT_VARIABLE run_key_disk)
+    forever95_add_runtime_test(
+        NAME runtime.shell_run_key
+        INIT
+        SHELL "${FOREVER95_SHELL_PROGRAM}"
+        SYSTEM c_drive
+        CONSOLE_VIEW
+        LIBRARIES "${run_key_disk}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/runtime_shell.script"
+        INPUT_READY "RUN: waiting for input"
+        LABELS "runtime;gui;input;component"
+        TIMEOUT 40
+        EXPECT
+            "INIT: the registry is kept in C:\\WINDOWS"
+            "INIT: starting SHELL.EXE"
+            "LOADED: C:\\HELLO.EXE"
+            "APP_STDOUT: W95T|P12LERR|PASS"
+            "INIT: the session ended to shut down"
+            "RUN: done"
+        REJECT
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     forever95_add_runtime_test(
         NAME runtime.shell
         INIT
