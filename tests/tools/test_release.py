@@ -34,6 +34,13 @@ RELEASES = {
 # The releases made with local/'s programs on them, never shared: the only ones
 # that may reach local/.
 LOCAL_RELEASES = ("preinstalled-assets",)
+
+# What a release has to carry for the programs it is made for: the desktop with
+# a person's own programs on D: runs DirectX games, which import our DirectDraw
+# and DirectSound, and WINMM beneath them.
+CARRIES = {
+    "preinstalled-assets": ("programs/DDRAW.DLL", "programs/DSOUND.DLL", "programs/WINMM.DLL"),
+}
 GUARD = "release_guard"
 
 
@@ -77,6 +84,9 @@ def main():
         except RuntimeError as error:
             failures.append(str(error))
             continue
+        for path in CARRIES.get(name, ()):
+            if path not in reached:
+                failures.append(f"release-{name} does not carry {path}")
         if name not in LOCAL_RELEASES:
             public |= reached
         for file in files:

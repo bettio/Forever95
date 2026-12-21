@@ -9345,11 +9345,15 @@ if(FOREVER95_GUI)
             PROFILE minimal
             INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
             OUT_VARIABLE FOREVER95_FLIPDEMO_FIXTURE)
+        # DirectSound beside DirectDraw: the DirectX games a person runs from
+        # the preinstalled release, made from this list, import both.
         string(APPEND shell_disk_entries
             "file WINDOWS\\SYSTEM\\DDRAW.DLL ${FOREVER95_DDRAW_LIBRARY}\n"
+            "file WINDOWS\\SYSTEM\\DSOUND.DLL ${FOREVER95_DSOUND_LIBRARY}\n"
             "dir DX\n"
             "file DX\\FLIPDEMO.EXE ${FOREVER95_FLIPDEMO_FIXTURE}\n")
-        list(APPEND shell_disk_files "${FOREVER95_DDRAW_LIBRARY}" "${FOREVER95_FLIPDEMO_FIXTURE}")
+        list(APPEND shell_disk_files "${FOREVER95_DDRAW_LIBRARY}" "${FOREVER95_DSOUND_LIBRARY}"
+             "${FOREVER95_FLIPDEMO_FIXTURE}")
     endif()
     # Display Properties (ADR-408): CONTROL.EXE in C:\WINDOWS, DESK.CPL in its
     # SYSTEM and our patterns' CONTROL.INI; our COMCTL32 where Windows 95's
