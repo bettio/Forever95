@@ -23,6 +23,14 @@
  * client: every read answers BLOCK_ERROR_CHANGED until it asks BLOCK_INFO
  * again, whose answer says so too. The tray is never locked, as Windows 95
  * never locked it (Q77MED).
+ *
+ * Where the controller is a PCI bus master (the start list's PCI grant
+ * found the secondary channel's bus-master ports, ADR-571) and the drive
+ * says a DMA mode is selected, a read of the disc's blocks is one PACKET
+ * with its DMA bit, straight into the window, whose address the start list
+ * wrote here, and the driver sleeps until the channel's interrupt says it is
+ * done (ADR-575). Only then is the drive let interrupt; the small commands
+ * stay polled, as they were.
  */
 
 #include <stddef.h>
@@ -30,6 +38,7 @@
 #include <stdint.h>
 
 #include "forever95/block.h"
+#include "forever95/wait_channel.h"
 #include "microkit.h"
 
 /*
@@ -45,6 +54,18 @@ uintptr_t ata_command_id;
 uintptr_t ata_command;
 uintptr_t ata_control_id;
 uintptr_t ata_control;
+/*
+ * The channel's interrupt, its bus-master ports, 0 for none, the windows'
+ * physical addresses, and the table of a transfer's regions with its own
+ * (ADR-575).
+ */
+uintptr_t ata_irq;
+uintptr_t ata_dma_id;
+uintptr_t ata_dma;
+uintptr_t block_window_paddr;
+uintptr_t slave_window_paddr;
+uintptr_t prd_table;
+uintptr_t prd_paddr;
 
 #define REGISTER_DATA 0U
 #define REGISTER_FEATURES 1U
@@ -101,6 +122,37 @@ uintptr_t ata_control;
 #define SENSE_NOT_READY_YET 0x04U
 #define SENSE_NO_MEDIUM 0x3AU
 
+/*
+ * IDENTIFY PACKET DEVICE's words that say DMA, as a disk's IDENTIFY has them:
+ * the capability (word 49, bit 8), and a multiword (63) or Ultra (88, valid
+ * when word 53's bit 2 says so) mode selected in the high byte.
+ */
+#define IDENTIFY_CAPABILITIES 49
+#define IDENTIFY_CAPABILITY_DMA 0x0100U
+#define IDENTIFY_VALID 53
+#define IDENTIFY_VALID_ULTRA 0x0004U
+#define IDENTIFY_MULTIWORD 63
+#define IDENTIFY_ULTRA 88
+#define IDENTIFY_SELECTED 0xFF00U
+
+/* PACKET's features: its data by DMA. */
+#define FEATURES_DMA 0x01U
+
+/* A channel's bus-master registers (SFF-8038i), as the ATA component drives them (ADR-574). */
+#define BUS_MASTER_COMMAND 0U
+#define BUS_MASTER_STATUS 2U
+#define BUS_MASTER_TABLE 4U
+#define BUS_MASTER_START 0x01U
+#define BUS_MASTER_ACTIVE 0x01U
+#define BUS_MASTER_TO_MEMORY 0x08U
+#define BUS_MASTER_ERROR 0x02U
+#define BUS_MASTER_INTERRUPT 0x04U
+#define TABLE_LAST 0x80000000U
+
+/* How long a drive may take to end a DMA read, and how many stray notifications are waited past. */
+#define INTERRUPT_MS 10000U
+#define INTERRUPT_TRIES 64U
+
 /* A disc's blocks, and as many of them as the window holds. */
 #define CD_BLOCK_SIZE 2048U
 #define CD_WINDOW_BLOCKS (BLOCK_WINDOW_SIZE / CD_BLOCK_SIZE)
@@ -138,6 +190,8 @@ typedef enum
 typedef struct
 {
     bool present;
+    /* Its reads go by DMA (ADR-575). */
+    bool dma;
     /* The disc's size in blocks, while it is known; 0 until BLOCK_INFO asks. */
     uint32_t blocks;
     /* A disc taken out or put in since the client last asked BLOCK_INFO. */
@@ -219,7 +273,7 @@ static void say_text(const char *before, const char *text)
  * IDENTIFY PACKET DEVICE: whether a drive is a CD-ROM, and its model, the
  * trailing blanks taken off. A disk, or nothing at all, refuses it.
  */
-static bool identify(uint32_t drive, char *model)
+static bool identify(uint32_t drive, char *model, bool *dma)
 {
     uint16_t words[256];
     uint8_t status;
@@ -247,6 +301,10 @@ static bool identify(uint32_t drive, char *model)
     if ((words[0] & GENERAL_KIND_MASK) != GENERAL_PACKET || GENERAL_TYPE(words[0]) != TYPE_CD_ROM) {
         return false;
     }
+    *dma = (words[IDENTIFY_CAPABILITIES] & IDENTIFY_CAPABILITY_DMA) != 0 &&
+           ((words[IDENTIFY_MULTIWORD] & IDENTIFY_SELECTED) != 0 ||
+            ((words[IDENTIFY_VALID] & IDENTIFY_VALID_ULTRA) != 0 &&
+             (words[IDENTIFY_ULTRA] & IDENTIFY_SELECTED) != 0));
     for (uint32_t i = 0; i < MODEL_CHARACTERS; i++) {
         uint16_t word = words[MODEL_FIRST_WORD + i / 2U];
 
@@ -421,6 +479,114 @@ static bool capacity(uint32_t drive, uint32_t *blocks)
     return true;
 }
 
+/* The drive's status as the alternate register reads it, which takes no interrupt back. */
+static uint8_t alternate_status(void)
+{
+    return (uint8_t) microkit_x86_ioport_read_8((microkit_ioport) ata_control_id, ata_control);
+}
+
+static uint8_t bus_master_read(uint32_t which)
+{
+    return (uint8_t) microkit_x86_ioport_read_8((microkit_ioport) ata_dma_id, ata_dma + which);
+}
+
+static void bus_master_write(uint32_t which, uint8_t value)
+{
+    microkit_x86_ioport_write_8((microkit_ioport) ata_dma_id, ata_dma + which, value);
+}
+
+/*
+ * The bus master's interrupt: a notification that finds the transfer still
+ * going is waited past, the line acknowledged each time once the drive's
+ * status has taken its interrupt back. The transfer is done when the
+ * interrupt bit is set and the bus master has stopped, or the drive is idle,
+ * as after an error before any data: an interrupt in the middle, a disc
+ * changed, is not its end. False for the time passing.
+ */
+static bool wait_transfer(void)
+{
+    for (uint32_t i = 0; i < INTERRUPT_TRIES; i++) {
+        bool came = forever95_wait_channel((unsigned int) ata_irq, INTERRUPT_MS);
+        uint8_t status = bus_master_read(BUS_MASTER_STATUS);
+        bool done = (status & BUS_MASTER_INTERRUPT) != 0 &&
+                    ((status & BUS_MASTER_ACTIVE) == 0 ||
+                     (alternate_status() & (STATUS_BUSY | STATUS_DATA)) == 0);
+
+        if (came || done) {
+            (void) read_register(REGISTER_STATUS);
+        }
+        if (came) {
+            microkit_irq_ack((microkit_channel) ata_irq);
+        }
+        if (done) {
+            return true;
+        }
+        if (!came) {
+            return false;
+        }
+    }
+
+    return false;
+}
+
+/*
+ * One packet command whose data goes by DMA into the window, @p length bytes
+ * exactly, the table's one entry: the drive takes its packet as programmed
+ * I/O, then the bus master moves the data, and the drive interrupts, let to
+ * for this command alone. PacketCheck is the drive's CHECK CONDITION.
+ */
+static packet_result_t packet_dma(uint32_t drive, const uint8_t command[PACKET_BYTES],
+                                  uint32_t window_paddr, uint32_t length)
+{
+    volatile uint32_t *table = (volatile uint32_t *) prd_table;
+    uint8_t status;
+    bool done;
+
+    write_register(REGISTER_DRIVE, drive_select(drive));
+    (void) settle();
+    status = wait_not_busy();
+    if (status == 0xFFU || (status & STATUS_DATA) != 0) {
+        return PacketFailed;
+    }
+    table[0] = window_paddr;
+    table[1] = (length & 0xFFFFU) | TABLE_LAST;
+    microkit_x86_ioport_write_32((microkit_ioport) ata_dma_id, ata_dma + BUS_MASTER_TABLE,
+                                 prd_paddr);
+    bus_master_write(BUS_MASTER_COMMAND, BUS_MASTER_TO_MEMORY);
+    bus_master_write(BUS_MASTER_STATUS, (uint8_t) (bus_master_read(BUS_MASTER_STATUS) |
+                                                   BUS_MASTER_ERROR | BUS_MASTER_INTERRUPT));
+    microkit_x86_ioport_write_8((microkit_ioport) ata_control_id, ata_control, 0);
+    write_register(REGISTER_FEATURES, FEATURES_DMA);
+    write_register(REGISTER_BYTES_LOW, 0);
+    write_register(REGISTER_BYTES_HIGH, 0);
+    write_register(REGISTER_COMMAND, COMMAND_PACKET);
+    (void) settle();
+    status = wait_not_busy();
+    if (status == 0xFFU || (status & (STATUS_FAULT | STATUS_ERROR)) != 0 ||
+        (status & STATUS_DATA) == 0) {
+        microkit_x86_ioport_write_8((microkit_ioport) ata_control_id, ata_control,
+                                    CONTROL_NO_INTERRUPT);
+        return status != 0xFFU && (status & STATUS_ERROR) != 0 ? PacketCheck : PacketFailed;
+    }
+    for (uint32_t i = 0; i < PACKET_BYTES; i += 2U) {
+        write_data((uint16_t) (command[i] | (command[i + 1U] << 8)));
+    }
+    bus_master_write(BUS_MASTER_COMMAND, BUS_MASTER_TO_MEMORY | BUS_MASTER_START);
+
+    done = wait_transfer();
+    bus_master_write(BUS_MASTER_COMMAND, BUS_MASTER_TO_MEMORY);
+    bus_master_write(BUS_MASTER_STATUS, (uint8_t) (bus_master_read(BUS_MASTER_STATUS) |
+                                                   BUS_MASTER_ERROR | BUS_MASTER_INTERRUPT));
+    status = wait_not_busy();
+    microkit_x86_ioport_write_8((microkit_ioport) ata_control_id, ata_control,
+                                CONTROL_NO_INTERRUPT);
+    if (!done || status == 0xFFU || (status & STATUS_FAULT) != 0) {
+        return PacketFailed;
+    }
+
+    return (status & STATUS_ERROR) != 0 ? PacketCheck : PacketDone;
+}
+
 static packet_result_t read_blocks(uint32_t drive, uint8_t *window, uint32_t first, uint32_t count)
 {
     uint8_t command[PACKET_BYTES] = {SCSI_READ_10,
@@ -432,6 +598,12 @@ static packet_result_t read_blocks(uint32_t drive, uint8_t *window, uint32_t fir
                                      0,
                                      (uint8_t) (count >> 8),
                                      (uint8_t) count};
+
+    if (drives[drive].dma) {
+        return packet_dma(drive, command,
+                          drive == SLAVE_CHANNEL ? slave_window_paddr : block_window_paddr,
+                          count * CD_BLOCK_SIZE);
+    }
 
     return packet(drive, command, window, count * CD_BLOCK_SIZE);
 }
@@ -506,10 +678,15 @@ void init(void)
         const char *which =
             drive == SLAVE_CHANNEL ? "the second CD-ROM drive: " : "the CD-ROM drive: ";
 
-        drives[drive].present = identify(drive, model);
+        bool dma = false;
+
+        drives[drive].present = identify(drive, model, &dma);
         drives[drive].changed = true;
+        drives[drive].dma = dma && ata_dma != 0 && prd_paddr != 0 &&
+                            (drive == SLAVE_CHANNEL ? slave_window_paddr : block_window_paddr) != 0;
         if (drives[drive].present) {
             say_text(which, model);
+            microkit_dbg_puts(drives[drive].dma ? "reads by DMA\n" : "reads by programmed I/O\n");
         } else {
             microkit_dbg_puts(drive == SLAVE_CHANNEL ? "no second CD-ROM drive\n"
                                                      : "no CD-ROM drive\n");
@@ -517,9 +694,16 @@ void init(void)
     }
 }
 
+/*
+ * An interrupt that came while no request waited for it, as a CD-ROM drive's
+ * when its disc changes: its line is let through again, or it would stay
+ * masked and every later request would wait out its time.
+ */
 void notified(microkit_channel ch)
 {
-    (void) ch;
+    if (ata_irq != 0 && ch == (microkit_channel) ata_irq) {
+        microkit_irq_ack(ch);
+    }
 }
 
 microkit_msginfo protected(microkit_channel ch, microkit_msginfo msginfo)

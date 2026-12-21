@@ -127,6 +127,7 @@ uintptr_t prd_paddr;
 #define BUS_MASTER_STATUS 2U
 #define BUS_MASTER_TABLE 4U
 #define BUS_MASTER_START 0x01U
+#define BUS_MASTER_ACTIVE 0x01U
 #define BUS_MASTER_TO_MEMORY 0x08U
 #define BUS_MASTER_ERROR 0x02U
 #define BUS_MASTER_INTERRUPT 0x04U
@@ -387,6 +388,12 @@ static bool transfer(uint32_t drive, uint16_t *window, uint32_t label, uint32_t 
     return !write || wait_interrupt(&status);
 }
 
+/* The drive's status as the alternate register reads it, which takes no interrupt back. */
+static uint8_t alternate_status(void)
+{
+    return (uint8_t) microkit_x86_ioport_read_8((microkit_ioport) ata_control_id, ata_control);
+}
+
 static uint8_t bus_master_read(uint32_t which)
 {
     return (uint8_t) microkit_x86_ioport_read_8((microkit_ioport) ata_dma_id, ata_dma + which);
@@ -401,15 +408,21 @@ static void bus_master_write(uint32_t which, uint8_t value)
  * The bus master's interrupt, waited for as programmed I/O's is: a
  * notification that finds the transfer still going is waited past, the line
  * acknowledged each time once the drive's status has taken its interrupt
- * back. False for the time passing.
+ * back. The transfer is done when the interrupt bit is set and the bus
+ * master has stopped, or the drive is idle, as after an error before any
+ * data: an interrupt in the middle, a disc changed, is not its end. False
+ * for the time passing.
  */
 static bool wait_transfer(void)
 {
     for (uint32_t i = 0; i < INTERRUPT_TRIES; i++) {
         bool came = forever95_wait_channel((unsigned int) ata_irq, INTERRUPT_MS);
-        bool done = (bus_master_read(BUS_MASTER_STATUS) & BUS_MASTER_INTERRUPT) != 0;
+        uint8_t status = bus_master_read(BUS_MASTER_STATUS);
+        bool done = (status & BUS_MASTER_INTERRUPT) != 0 &&
+                    ((status & BUS_MASTER_ACTIVE) == 0 ||
+                     (alternate_status() & (STATUS_BUSY | STATUS_DATA)) == 0);
 
-        if (done) {
+        if (came || done) {
             (void) read_register(REGISTER_STATUS);
         }
         if (came) {
@@ -509,9 +522,16 @@ void init(void)
 {
 }
 
+/*
+ * An interrupt that came while no request waited for it, as a CD-ROM drive's
+ * when its disc changes: its line is let through again, or it would stay
+ * masked and every later request would wait out its time.
+ */
 void notified(microkit_channel ch)
 {
-    (void) ch;
+    if (ata_irq != 0 && ch == (microkit_channel) ata_irq) {
+        microkit_irq_ack(ch);
+    }
 }
 
 /* A drive looked for once, at its first request, and said so. */

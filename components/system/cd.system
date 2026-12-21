@@ -17,6 +17,7 @@
 <system>
     <memory_region name="cd_window" size="0x10000" />
     <memory_region name="cd_requests" size="0x42000" />
+    <memory_region name="atapi_prd" size="0x1000" />
     <protection_domain name="atapi" priority="200">
         <program_image path="atapi.elf" />
         <map mr="cd_window" vaddr="0x10000000" perms="rw" setvar_vaddr="block_window"
@@ -25,6 +26,13 @@
                 setvar_addr="ata_command" />
         <ioport id="1" addr="0x376" size="1" setvar_id="ata_control_id"
                 setvar_addr="ata_control" />
+        <irq id="2" pin="15" vector="47" trigger="edge" setvar_id="ata_irq" />
+        <map mr="atapi_prd" vaddr="0x10020000" perms="rw" setvar_vaddr="prd_table" />
+        <pci_ioport id="3" class="0x01" subclass="0x01" prog_if="0x80" prog_if_mask="0x84"
+                    bar="4" offset="8" size="8" bus_master="true" setvar_id="ata_dma_id"
+                    setvar_addr="ata_dma" />
+        <setvar symbol="block_window_paddr" region_paddr="cd_window" />
+        <setvar symbol="prd_paddr" region_paddr="atapi_prd" />
     </protection_domain>
     <protection_domain name="cdfs" priority="150">
         <program_image path="cdfs.elf" />

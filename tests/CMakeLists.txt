@@ -31121,6 +31121,7 @@ if(atapi_basic_cd)
         CD "${atapi_basic_cd}"
         LABELS "component"
         EXPECT
+            "COMPONENT_OUT: atapi: reads by DMA"
             "COMPONENT_OUT: atapi: the CD-ROM drive: QEMU DVD-ROM"
             "COMPONENT_OUT: atapi: no second CD-ROM drive"
             "COMPONENT_OUT: master: info 0"
