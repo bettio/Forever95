@@ -7,6 +7,7 @@
 #ifndef _FAT_H_
 #define _FAT_H_
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "ff.h"
@@ -32,5 +33,11 @@ uint32_t fat_name_error(FRESULT result);
  * @brief Begin a line of the debug output with the drive's name, "C:" or the one its list gave
  */
 void fat_say_drive(const char *after);
+
+/**
+ * @brief Whether this server has a disk: its own block channel's, or the RAM
+ *        disk it falls back on. A disk it cannot use still counts.
+ */
+bool fat_disk_there(void);
 
 #endif /* _FAT_H_ */

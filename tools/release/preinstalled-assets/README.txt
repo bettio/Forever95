@@ -23,6 +23,7 @@ What is on C:
 
 Your own D:
   ./run-kvm.sh --d /path/to/d.qcow2    (a raw disk works too)
+  Without --d the machine has no D:.
   D: is kept: install programs there and they stay from run to run, and from
   release to release. When D: holds a FOREVER95 folder, Forever95 keeps the
   registry in it, so what installers set there stays too; and the shell

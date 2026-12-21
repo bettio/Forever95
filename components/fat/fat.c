@@ -106,6 +106,16 @@ void init(void)
         fat_say_drive(" has no room for its requests\n");
         return;
     }
+    /*
+     * A letter past C: is a disk's only while the disk is there, as Windows 95
+     * gives a second disk a letter only when it finds the disk; C: is always
+     * offered, and init asks about it when it cannot be mounted (ADR-195's
+     * amendment, ADR-183).
+     */
+    if (fat_config[0] != 'C' && !fat_disk_there()) {
+        fat_say_drive(" has no disk\n");
+        return;
+    }
     region->magic = FS_REGION_MAGIC;
     region->version = FS_REGION_VERSION;
     region->slots = FS_SLOTS;

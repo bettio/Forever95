@@ -80,6 +80,16 @@ static DRESULT result_of(uint32_t label)
     }
 }
 
+bool fat_disk_there(void)
+{
+    if (ask_size(FAT_BLOCK_CHANNEL) != BLOCK_ERROR_NO_DISK) {
+        return true;
+    }
+
+    return (microkit_pps & (1ULL << FAT_FALLBACK_CHANNEL)) != 0 &&
+           ask_size(FAT_FALLBACK_CHANNEL) != BLOCK_ERROR_NO_DISK;
+}
+
 DSTATUS disk_initialize(BYTE pdrv)
 {
     if (pdrv != 0) {

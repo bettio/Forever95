@@ -4606,6 +4606,31 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "PANIC:")
 
+    # A D: whose disk is not there has no letter (ADR-195's amendment): its
+    # FAT server offers none, as Windows 95 gives a second disk a letter only
+    # when it finds the disk, so init asks nothing about it and goes on to its
+    # shell. C: is always offered, and asked about (runtime.init_mount_fail).
+    forever95_add_runtime_test(
+        NAME runtime.init_no_d
+        INIT
+        SHELL "${FOREVER95_PLAIN_APP}"
+        SYSTEM c_drive_d_ide
+        LIBRARIES "${keep_disk}"
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;process;component"
+        TIMEOUT 30
+        EXPECT
+            "COMPONENT_OUT: fat_d: D: has no disk"
+            "INIT: C: mounted"
+            "APP_STDOUT: W95T|P12LERR|PASS"
+            "ended, exit code 0"
+            "RUN: done"
+        REJECT
+            "D: could not be mounted"
+            "INIT: D: mounted"
+            "APP: fault"
+            "PANIC:")
+
     # ADR-192, ADR-194: what a program changes outlives the boot. Booted twice
     # on one IDE disk, the shell's first boot sets values of every kind and
     # deletes defaults, writes WIN.INI with a flush and C:\PERSIST.INI without
