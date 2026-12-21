@@ -9313,19 +9313,21 @@ if(FOREVER95_GUI)
         string(APPEND shell_links
             "link \"${programs_folder}\\MS-DOS Prompt.lnk\" WINDOWS\\COMMAND.COM\n")
     endif()
-    # The Win16 host beside it, and in C:\WIN16 to run from the Run box a
+    # The Win16 host beside it, with the VERSION.DLL its VER module reads
+    # files through (ADR-511), and in C:\WIN16 to run from the Run box a
     # 16-bit "Hello, world!" box (ADR-278), a 16-bit window program with its
     # menu, painting, clock and About box (ADR-283), and the fault demo, a
     # button for each case of Windows 95's fault table (ADR-293 to ADR-297).
     if(FOREVER95_CAN_BUILD_NE_FIXTURES)
         string(APPEND shell_disk_entries
             "file WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\n"
+            "file WINDOWS\\SYSTEM\\VERSION.DLL ${FOREVER95_VERSION_LIBRARY}\n"
             "dir WIN16\n"
             "file WIN16\\HELLO.EXE ${w16_hello_program}\n"
             "file WIN16\\DEMO.EXE ${w16_demo_program}\n"
             "file WIN16\\FAULTS.EXE ${w16_faults_program}\n")
-        list(APPEND shell_disk_files "${FOREVER95_W16HOST_PROGRAM}" "${w16_hello_program}"
-            "${w16_demo_program}" "${w16_faults_program}")
+        list(APPEND shell_disk_files "${FOREVER95_W16HOST_PROGRAM}" "${FOREVER95_VERSION_LIBRARY}"
+            "${w16_hello_program}" "${w16_demo_program}" "${w16_faults_program}")
     endif()
     # A DirectDraw demo of mine in C:\DX, to run from the Run box: the screen
     # at 800x600 in 16 bits, colour bars, a moving strip and a bouncing box
