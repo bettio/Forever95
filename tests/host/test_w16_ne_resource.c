@@ -221,9 +221,10 @@ static void test_wrong(void)
 
     build();
     put16(NE_AT + 0x26, TABLE_AT + 2 + 8 + 12 - NE_AT);
-    host_expect("ne_resource: a type whose entries run past the table is broken",
+    host_expect("ne_resource: a type whose entries run past the table is broken, and counts none",
                 source_of(&ne, FILE_BYTES, &source) &&
-                    pe_resource_find(&source, &groups, &seven, &data) == PeResourceBroken);
+                    pe_resource_find(&source, &groups, &seven, &data) == PeResourceBroken &&
+                    pe_resource_count(&source, &groups) == 0);
 
     build();
     put16(NE_AT + 0x26, TABLE_AT + 2 + 8 + 24 - NE_AT);
