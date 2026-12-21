@@ -24,6 +24,13 @@ typedef struct
     Component *owner;
     uint32_t generation;
     uint32_t channel;
+    /*
+     * Its last interrupt ended its owner's timed wait for it (ADR-572): the
+     * owner's own deadline kept the run going, and the next one is the
+     * owner's to ask for, so neither it nor its acknowledgement is a device
+     * heard lately (ADR-385).
+     */
+    bool awaited;
 } ComponentIrqLine;
 
 static ComponentIrqLine lines[IRQ_LINES];
@@ -74,6 +81,7 @@ bool component_irqs_grant(Component *component, const ComponentSetup *setup)
         lines[grant.line].owner = component;
         lines[grant.line].generation = component->generation;
         lines[grant.line].channel = grant.id;
+        lines[grant.line].awaited = false;
     }
 
     return true;
@@ -93,7 +101,21 @@ bool component_irq_ack(const Component *component, uint32_t channel)
     for (uint32_t line = 0; line < IRQ_LINES; line++) {
         if (lines[line].owner == component && lines[line].channel == channel) {
             irq_unmask(line);
-            note_heard();
+            if (!lines[line].awaited) {
+                note_heard();
+            }
+            lines[line].awaited = false;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool component_irq_channel(const Component *component, uint32_t channel)
+{
+    for (uint32_t line = 0; line < IRQ_LINES; line++) {
+        if (lines[line].owner == component && lines[line].channel == channel) {
             return true;
         }
     }
@@ -129,9 +151,12 @@ void component_irqs_serve(void)
 
     for (uint32_t line = 0; now != 0; line++, now >>= 1) {
         if ((now & 1U) != 0 && lines[line].owner != NULL) {
+            lines[line].awaited = lines[line].owner->awaiting == lines[line].channel;
             component_notify_from_kernel(lines[line].owner, lines[line].generation,
                                          lines[line].channel);
-            note_heard();
+            if (!lines[line].awaited) {
+                note_heard();
+            }
         }
     }
 }

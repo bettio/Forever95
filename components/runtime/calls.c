@@ -19,6 +19,7 @@
 #include "forever95/fs_server.h"
 #include "forever95/module.h"
 #include "forever95/sound_server.h"
+#include "forever95/wait_channel.h"
 #include "microkit.h"
 
 RuntimeEvent runtime_wait(uint32_t signal, uint32_t reply_due, uint32_t reply)
@@ -50,6 +51,16 @@ void runtime_irq_ack(uint32_t channel)
     uint32_t id = COMPONENT_CALL_IRQ_ACK;
 
     __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(channel) : : "edx", "memory");
+}
+
+bool forever95_wait_channel(unsigned int channel, uint32_t milliseconds)
+{
+    uint32_t id = COMPONENT_CALL_WAIT_CHANNEL;
+    uint32_t number = channel;
+
+    __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(number), "+d"(milliseconds) : : "memory");
+
+    return id != 0;
 }
 
 uint32_t runtime_ppcall(uint32_t channel, uint32_t msginfo)

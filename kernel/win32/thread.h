@@ -369,6 +369,13 @@ void thread_wait_for_ends(WaitQueue *waiters);
 void thread_wait_for_component(WaitQueue *waiting);
 
 /**
+ * @brief Wait as thread_wait_for_component does, for at most @p ticks (ADR-572)
+ *
+ * @return Whether the time passed before anything woke it
+ */
+bool thread_wait_for_component_timed(WaitQueue *waiting, uint32_t ticks);
+
+/**
  * @brief Block a component's thread on a callee's queue until its call is answered
  *
  * Untimed, and woken only by the reply, which hands over its message info; with

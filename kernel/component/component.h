@@ -97,6 +97,8 @@ typedef struct Component
     uint64_t calls;
     /* The channels notified while it did not wait, which its next wait takes. */
     uint64_t pending;
+    /* The channel a timed wait inside an entry point is for, or COMPONENT_NO_CHANNEL (ADR-572). */
+    uint32_t awaiting;
     /* The threads of the components calling it, in the order they called. */
     WaitQueue callers;
     /* The call it took and has not answered yet, and that caller's reservation then. */

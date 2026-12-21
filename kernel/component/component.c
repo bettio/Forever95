@@ -545,6 +545,7 @@ component_start_error_t component_start(PhysAllocator *allocator, const BootObje
         goto cleanup;
     }
     grant_ports(process, component, setup);
+    component->awaiting = COMPONENT_NO_CHANNEL;
     if (!place_page(space) || !protect_image(space, &elf) ||
         process_create_component_thread(process, round_up(stack_size, REGIONS_GRANULARITY)) !=
             ThreadOk) {

@@ -600,6 +600,51 @@ static void serve_wait(Component *component, TrapFrame *frame)
     }
 }
 
+/*
+ * A timed wait for one channel inside an entry point (ADR-572): the channel's
+ * notification is taken when it comes, the others are left for the next
+ * wait, and callers stay queued, so the call being answered is never
+ * replaced. The wait blocks with a deadline, the one way a deadline is set.
+ */
+#define WAIT_CHANNEL_TICK_MS 10U
+
+static void serve_wait_channel(Component *component, TrapFrame *frame)
+{
+    uint32_t channel = frame->ecx;
+    uint32_t milliseconds = frame->edx;
+
+    if (channel >= COMPONENT_CHANNELS ||
+        (!component_irq_channel(component, channel) && component->links[channel].peer == NULL)) {
+        refuse(component, "to wait for channel ", channel);
+    }
+    if (milliseconds == 0 || milliseconds > COMPONENT_WAIT_CHANNEL_MAX) {
+        refuse(component, "to wait for milliseconds ", milliseconds);
+    }
+
+    uint64_t bit = (uint64_t) 1 << channel;
+    uint32_t ticks = (milliseconds + WAIT_CHANNEL_TICK_MS - 1U) / WAIT_CHANNEL_TICK_MS;
+    uint32_t deadline = scheduler_ticks() + ticks;
+
+    component->awaiting = channel;
+    for (;;) {
+        if ((component->pending & bit) != 0) {
+            component->pending &= ~bit;
+            frame->eax = 1;
+            break;
+        }
+
+        int32_t left = (int32_t) (deadline - scheduler_ticks());
+
+        if (left <= 0 || thread_wait_for_component_timed(&component->waiting, (uint32_t) left)) {
+            /* A notification that came with the deadline is still taken. */
+            frame->eax = (component->pending & bit) != 0 ? 1U : 0U;
+            component->pending &= ~bit;
+            break;
+        }
+    }
+    component->awaiting = COMPONENT_NO_CHANNEL;
+}
+
 void component_calls_serve(TrapFrame *frame)
 {
     Component *component = component_of(process_current());
@@ -657,6 +702,10 @@ void component_calls_serve(TrapFrame *frame)
         serve_map_framebuffer(component, frame);
         return;
 #endif
+
+    case COMPONENT_CALL_WAIT_CHANNEL:
+        serve_wait_channel(component, frame);
+        return;
 
     case COMPONENT_CALL_IRQ_ACK:
         if (!component_irq_ack(component, frame->ecx)) {

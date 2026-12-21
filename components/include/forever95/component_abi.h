@@ -149,6 +149,19 @@
 #define COMPONENT_CALL_SOUND_NEXT 0xE010U
 #define COMPONENT_CALL_SOUND_DONE 0xE011U
 
+/*
+ * Wait for one channel inside an entry point (ADR-572), as a driver waits
+ * for its device's interrupt while it answers a protected call, which
+ * Microkit's loop cannot: in, ECX the channel, one of its interrupts or a
+ * channel whose other end notifies it, EDX the most milliseconds to wait,
+ * 1 to COMPONENT_WAIT_CHANNEL_MAX. Out: EAX 1 when that channel notified,
+ * its notification taken, 0 when the time passed. Notifications on its
+ * other channels stay for its next wait, and calls wait their turn. Any
+ * other channel, or time, ends the component.
+ */
+#define COMPONENT_CALL_WAIT_CHANNEL 0xE018U
+#define COMPONENT_WAIT_CHANNEL_MAX 60000U
+
 #define COMPONENT_BIOS_GIVEN 0U
 #define COMPONENT_BIOS_BUSY 1U
 #define COMPONENT_BIOS_NO_MEMORY 2U

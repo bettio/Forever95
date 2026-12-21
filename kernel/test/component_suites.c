@@ -68,6 +68,7 @@
 #define COMPONENT_RAMDISK_SUITE "component.ramdisk"
 #define PCI_ENUMERATE_SUITE "pci.enumerate"
 #define COMPONENT_PCI_PORTS_SUITE "component.pci_ports"
+#define COMPONENT_WAIT_CHANNEL_SUITE "component.wait_channel"
 
 #define HELLO_COMPONENT "hello.elf"
 #define WIN32_CALL_COMPONENT "win32_call.elf"
@@ -858,7 +859,8 @@ bool component_suites_run(const char *name, const SuiteContext *context)
                strcmp(name, COMPONENT_SOUND_U8_SUITE) == 0 ||
                strcmp(name, COMPONENT_SOUND_TAIL_SUITE) == 0 ||
                strcmp(name, COMPONENT_SOUND_REFUSALS_SUITE) == 0 ||
-               strcmp(name, COMPONENT_SOUND_NONE_SUITE) == 0) {
+               strcmp(name, COMPONENT_SOUND_NONE_SUITE) == 0 ||
+               strcmp(name, COMPONENT_WAIT_CHANNEL_SUITE) == 0) {
         run_sound(context);
     } else if (strcmp(name, COMPONENT_IOPORT_SUITE) == 0) {
         run_ioport(context);

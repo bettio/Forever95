@@ -47,7 +47,7 @@ set(FOREVER95_COMPONENT_MODREAD "${modread}" PARENT_SCOPE)
 foreach(component IN ITEMS ping pong late raw_notify server client kick raw_call writer reader
                           vandal queue_server queue_client doomed stuck toyfs restart_server
                           restart_client ports noports pciports irqtest irqkick raw_ack dmaprobe
-                          dmapeer sndclient sndmisuse nobios display_probe)
+                          dmapeer sndclient sndmisuse nobios display_probe waiter waitasker)
     forever95_build_component(
         NAME ${component}.elf
         DIRECTORY tests
@@ -373,6 +373,11 @@ forever95_build_system(
     NAME ioport
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/ioport.system"
     COMPONENTS "${ports}" "${noports}")
+# A timed wait for one channel inside an entry point (ADR-572).
+forever95_build_system(
+    NAME wait_channel
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/wait_channel.system"
+    COMPONENTS "${waiter}" "${waitasker}")
 # PCI port grants (ADR-571): the IDE controller's bus-master slices, found at start.
 forever95_build_system(
     NAME pci_ports

@@ -45,6 +45,11 @@ void component_irqs_open(const Component *component);
 bool component_irq_ack(const Component *component, uint32_t channel);
 
 /**
+ * @brief Whether a channel is one of a component's interrupts
+ */
+bool component_irq_channel(const Component *component, uint32_t channel);
+
+/**
  * @brief Take back the lines of a component that has ended: masked, their top halves gone
  */
 void component_irqs_release(const Component *component);

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ A timed wait for one channel inside an entry point (ADR-572): the waiter,
+ given the Sound Blaster 16's ports and line, waits for its interrupt while
+ it answers the asker's call.
+-->
+<system>
+    <protection_domain name="waiter" priority="30">
+        <program_image path="waiter.elf" />
+        <ioport id="0" addr="0x220" size="16" setvar_id="card_id" setvar_addr="card_base" />
+        <irq id="10" pin="5" vector="37" trigger="edge" setvar_id="irq" />
+    </protection_domain>
+    <protection_domain name="waitasker" priority="20">
+        <program_image path="waitasker.elf" />
+    </protection_domain>
+    <channel>
+        <end pd="waitasker" id="0" pp="true" />
+        <end pd="waiter" id="0" />
+    </channel>
+</system>

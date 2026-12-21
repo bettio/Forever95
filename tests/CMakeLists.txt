@@ -30528,6 +30528,33 @@ forever95_add_qemu_test(
         "PANIC:"
         "CPU_EXCEPTION:")
 
+# A timed wait for one channel inside an entry point (ADR-572): the waiter,
+# answering its asker's call, has the Sound Blaster 16 raise its interrupt;
+# a wait for another channel passes its 50 ms with the interrupt left for
+# later, the wait for the interrupt takes it at once, a second one raised is
+# waited for and taken, and a wait with nothing raised passes its time. No
+# interrupt a wait took reaches the waiter's loop after the call.
+forever95_add_qemu_test(
+    NAME component.wait_channel
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM wait_channel
+    SOUND sb16
+    LABELS "component;sound"
+    EXPECT
+        "COMPONENT_OUT: waiter: other channel 0"
+        "COMPONENT_OUT: waiter: interrupt kept 1"
+        "COMPONENT_OUT: waiter: interrupt 1"
+        "COMPONENT_OUT: waiter: nothing more 0"
+        "COMPONENT_OUT: waitasker: answered 0"
+        "CHECK: component_sound PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "notified in the loop"
+        "no Sound Blaster"
+        "APP: fault"
+        "USER_EXCEPTION:")
+
 # PCI port grants (ADR-571): primary, given the IDE controller's bus-master
 # slice for the primary channel, reads it above the ISA ports, its function
 # mastering the bus while it runs; secondary, given the secondary channel's,
