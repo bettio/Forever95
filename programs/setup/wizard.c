@@ -9,14 +9,15 @@
  */
 
 /*
- * The Setup Wizard, as Windows 95's Setup showed its own: a picture on the
- * left, the page's heading and text on the right, an etched line, then
- * Back, Next and Cancel (ADR-455). One dialog holds every page's controls,
- * and a page shows its own. Its template is made here, in memory, as
- * INIT's are; the picture is a stand-in until one is drawn for it.
+ * The Setup Wizard's pages over Setup's screen, beside its sidebar of steps
+ * (background.c), as Windows 98's Setup showed its own: the page's heading
+ * and text, an etched line, then Back, Next and Cancel (ADR-455, ADR-600).
+ * One dialog holds every page's controls, and a page shows its own. Its
+ * template is made here, in memory, as INIT's are.
  */
 
 #include "f95setup.h"
+#include "look.h"
 
 /* The atoms of the system classes the template names. */
 #define CLASS_BUTTON 0x0080
@@ -24,19 +25,17 @@
 #define CLASS_STATIC 0x0082
 
 #define TEMPLATE_WORDS 2048
-#define WIZARD_WIDTH 317
+#define WIZARD_WIDTH 230
 #define WIZARD_HEIGHT 195
-#define PAGE_LEFT 95
-#define PAGE_WIDTH 215
-#define PICTURE_COLOUR RGB(0, 128, 128)
+#define PAGE_LEFT 10
+#define PAGE_WIDTH 210
+/* The buttons, right-aligned: Back against Next, then a gap before Cancel. */
+#define BUTTON_WIDTH 50
+#define CANCEL_LEFT (WIZARD_WIDTH - 7 - BUTTON_WIDTH)
+#define NEXT_LEFT (CANCEL_LEFT - 12 - BUTTON_WIDTH)
+#define BACK_LEFT (NEXT_LEFT - BUTTON_WIDTH)
 /* The heading in bold, a size above the text's. */
 #define HEADING_HEIGHT 16
-
-static const char *const step_texts[SETUP_STEPS] = {
-    "1.  Choosing where Windows' programs come from",
-    "2.  Copying files to your computer",
-    "3.  Restarting your computer",
-};
 
 static const char *const source_texts[SetupSourceCount] = {
     "&None: Forever95's own programs only",
@@ -54,7 +53,6 @@ static const WORD source_rows[SetupSourceCount] = {78, 92, 106, 136};
 
 static WORD template_words[TEMPLATE_WORDS];
 static SetupState *wizard_state;
-static HFONT step_font;
 
 static WORD *put_word(WORD *at, WORD value)
 {
@@ -106,7 +104,8 @@ static const void *make_template(void)
     WORD *count;
     WORD items = 0;
 
-    at = put_dword(at, WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME | DS_CENTER | DS_SETFONT);
+    /* Not DS_CENTER: the wizard goes beside the sidebar, placed at WM_INITDIALOG. */
+    at = put_dword(at, WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME | DS_SETFONT);
     at = put_dword(at, 0);
     count = at;
     at = put_word(at, 0);
@@ -120,17 +119,10 @@ static const void *make_template(void)
     at = put_word(at, 8);
     at = put_text(at, "MS Sans Serif");
 
-    at = put_item(at, SS_OWNERDRAW, 7, 7, 80, 155, SETUP_ID_PICTURE, CLASS_STATIC, "");
-    items++;
     at = put_item(at, SS_LEFT, PAGE_LEFT, 7, PAGE_WIDTH, 14, SETUP_ID_HEADING, CLASS_STATIC, "");
     items++;
     at = put_item(at, SS_LEFT, PAGE_LEFT, 26, PAGE_WIDTH, 48, SETUP_ID_TEXT, CLASS_STATIC, "");
     items++;
-    for (WORD step = 0; step < SETUP_STEPS; step++) {
-        at = put_item(at, SS_LEFT, PAGE_LEFT + 10, (WORD) (82 + step * 14), PAGE_WIDTH - 10, 10,
-                      (WORD) (SETUP_ID_STEP_FIRST + step), CLASS_STATIC, step_texts[step]);
-        items++;
-    }
     for (WORD source = 0; source < SetupSourceCount; source++) {
         at = put_item(at, BS_AUTORADIOBUTTON | WS_TABSTOP | (source == 0 ? WS_GROUP : 0),
                       PAGE_LEFT + 4, source_rows[source], PAGE_WIDTH - 4, 12,
@@ -149,14 +141,14 @@ static const void *make_template(void)
     items++;
     at = put_item(at, SS_ETCHEDHORZ, 7, 168, WIZARD_WIDTH - 14, 1, SETUP_ID_LINE, CLASS_STATIC, "");
     items++;
-    at = put_item(at, BS_PUSHBUTTON | WS_TABSTOP | WS_GROUP, 148, 175, 50, 14, SETUP_ID_BACK,
-                  CLASS_BUTTON, "< &Back");
+    at = put_item(at, BS_PUSHBUTTON | WS_TABSTOP | WS_GROUP, BACK_LEFT, 175, BUTTON_WIDTH, 14,
+                  SETUP_ID_BACK, CLASS_BUTTON, "< &Back");
     items++;
-    at = put_item(at, BS_DEFPUSHBUTTON | WS_TABSTOP, 198, 175, 50, 14, SETUP_ID_NEXT, CLASS_BUTTON,
-                  "&Next >");
+    at = put_item(at, BS_DEFPUSHBUTTON | WS_TABSTOP, NEXT_LEFT, 175, BUTTON_WIDTH, 14,
+                  SETUP_ID_NEXT, CLASS_BUTTON, "&Next >");
     items++;
-    at = put_item(at, BS_PUSHBUTTON | WS_TABSTOP, 260, 175, 50, 14, SETUP_ID_CANCEL, CLASS_BUTTON,
-                  "Cancel");
+    at = put_item(at, BS_PUSHBUTTON | WS_TABSTOP, CANCEL_LEFT, 175, BUTTON_WIDTH, 14,
+                  SETUP_ID_CANCEL, CLASS_BUTTON, "Cancel");
     items++;
     *count = items;
 
@@ -178,8 +170,8 @@ static void show_page(HWND dialog, SetupState *state, setup_page_t page)
     switch (page) {
     case SetupPageWelcome:
         text = "This wizard sets up Forever95 on your computer. It can also take Windows 95's "
-               "programs from a Windows you have, so that they run on Forever95.\n\nSetup takes "
-               "three steps:";
+               "programs from a Windows you have, so that they run on Forever95.\n\nClick Next "
+               "to go on.";
         break;
     case SetupPageSource:
         text = "Setup can take Windows 95's programs from a Windows you have: Calculator, "
@@ -202,9 +194,6 @@ static void show_page(HWND dialog, SetupState *state, setup_page_t page)
     }
     SetDlgItemTextA(dialog, SETUP_ID_HEADING, headings[page]);
     SetDlgItemTextA(dialog, SETUP_ID_TEXT, text);
-    for (int step = 0; step < SETUP_STEPS; step++) {
-        show(dialog, SETUP_ID_STEP_FIRST + step, page == SetupPageWelcome);
-    }
     for (int source = 0; source < SetupSourceCount; source++) {
         show(dialog, SETUP_ID_SOURCE_FIRST + source, page == SetupPageSource);
     }
@@ -219,21 +208,9 @@ static void show_page(HWND dialog, SetupState *state, setup_page_t page)
     if (page != SetupPageCopying) {
         SetFocus(GetDlgItem(dialog, SETUP_ID_NEXT));
     }
-}
-
-static void draw_picture(const DRAWITEMSTRUCT *item)
-{
-    HBRUSH brush = CreateSolidBrush(PICTURE_COLOUR);
-    HICON icon = LoadIconA(0, IDI_APPLICATION);
-    RECT area = item->rcItem;
-
-    FillRect(item->hDC, &area, brush);
-    DeleteObject(brush);
-    DrawEdge(item->hDC, &area, BDR_SUNKENOUTER, BF_RECT);
-    if (icon != 0) {
-        DrawIcon(item->hDC, (area.left + area.right) / 2 - 16, (area.top + area.bottom) / 2 - 16,
-                 icon);
-    }
+    setup_background_step(page == SetupPageCopying     ? SetupStepCopying
+                          : page == SetupPageFinishing ? SetupStepFinishing
+                                                       : SetupStepCollecting);
 }
 
 static void start_copying(HWND dialog, SetupState *state)
@@ -250,6 +227,7 @@ static void start_copying(HWND dialog, SetupState *state)
     GetDlgItemTextA(dialog, SETUP_ID_CABINET_PATH, state->cabinets, SETUP_PATH_SIZE);
     /* The plan is the work's first step: until it tells its total, the folders are all. */
     state->steps_total = setup_install_steps(state);
+    state->copy_started = GetTickCount();
     SendDlgItemMessageA(dialog, SETUP_ID_PROGRESS, SETUP_PROGRESS_SET, 0,
                         (LPARAM) state->steps_total);
     show_page(dialog, state, SetupPageCopying);
@@ -290,19 +268,17 @@ static void make_progress(HWND dialog, SetupState *state)
 
 static void init_wizard(HWND dialog, SetupState *state)
 {
-    HFONT dialog_font = (HFONT) SendMessageA(dialog, WM_GETFONT, 0, 0);
-    LOGFONTA look;
+    RECT frame;
+    SetupLookPlace place;
 
     state->wizard = dialog;
+    GetWindowRect(dialog, &frame);
+    place = setup_look_place(GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN),
+                             frame.right - frame.left, frame.bottom - frame.top);
+    SetWindowPos(dialog, 0, place.x, place.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER);
     state->heading_font = CreateFontA(-HEADING_HEIGHT, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
                                       ANSI_CHARSET, 0, 0, 0, 0, "MS Sans Serif");
     SendDlgItemMessageA(dialog, SETUP_ID_HEADING, WM_SETFONT, (WPARAM) state->heading_font, 0);
-    /* The step Setup is at, in bold: the first, while the wizard asks. */
-    if (dialog_font != 0 && GetObjectA(dialog_font, sizeof(look), &look) != 0) {
-        look.lfWeight = FW_BOLD;
-        step_font = CreateFontIndirectA(&look);
-        SendDlgItemMessageA(dialog, SETUP_ID_STEP_FIRST, WM_SETFONT, (WPARAM) step_font, 0);
-    }
     make_progress(dialog, state);
     CheckRadioButton(dialog, SETUP_ID_SOURCE_FIRST, SETUP_ID_SOURCE_FIRST + SetupSourceCount - 1,
                      SETUP_ID_SOURCE_FIRST + state->source);
@@ -349,12 +325,6 @@ static BOOL WINAPI wizard_proc(HWND dialog, UINT message, WPARAM wparam, LPARAM 
     case WM_INITDIALOG:
         init_wizard(dialog, state);
         return FALSE;
-    case WM_DRAWITEM:
-        if (wparam == SETUP_ID_PICTURE) {
-            draw_picture((const DRAWITEMSTRUCT *) lparam);
-            return TRUE;
-        }
-        return FALSE;
     case WM_COMMAND:
         command(dialog, state, (WORD) (wparam & 0xFFFF));
         return TRUE;
@@ -367,6 +337,8 @@ static BOOL WINAPI wizard_proc(HWND dialog, UINT message, WPARAM wparam, LPARAM 
         SendDlgItemMessageA(dialog, SETUP_ID_PROGRESS, SETUP_PROGRESS_SET, wparam,
                             (LPARAM) state->steps_total);
         SetDlgItemTextA(dialog, SETUP_ID_FILE, (const char *) lparam);
+        setup_background_time(setup_look_minutes_left((DWORD) wparam, state->steps_total,
+                                                      GetTickCount() - state->copy_started));
         return TRUE;
     case SETUP_WM_DONE:
         SendDlgItemMessageA(dialog, SETUP_ID_PROGRESS, SETUP_PROGRESS_SET, state->steps_total,
@@ -456,9 +428,6 @@ int setup_wizard_run(SetupState *state, HWND backdrop)
     result = DialogBoxIndirectParamA(state->instance, make_template(), backdrop, wizard_proc, 0);
     if (state->heading_font != 0) {
         DeleteObject(state->heading_font);
-    }
-    if (step_font != 0) {
-        DeleteObject(step_font);
     }
 
     return result;

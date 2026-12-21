@@ -28,6 +28,7 @@ static const Suite suites[] = {
     {"cab_index", test_cab_index},
     {"f95_setup", test_f95_setup},
     {"f95_components", test_f95_components},
+    {"setup_look", test_setup_look},
     {"boot_objects", test_boot_objects},
     {"phys", test_phys},
     {"frames", test_frames},

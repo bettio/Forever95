@@ -26,3 +26,4 @@ lstrcatA@8
 MultiByteToWideChar@24
 MoveFileA@8
 CopyFileA@12
+GetTickCount@0

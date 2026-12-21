@@ -647,10 +647,15 @@ static const uint16_t edit_context_escape[] = {0x29};
 static const uint16_t keyboard_menu_escape[] = {0x29, 0x29};
 #define KEYBOARD_MENU_ESCAPE_LEN (sizeof(keyboard_menu_escape) / sizeof(keyboard_menu_escape[0]))
 #define EDIT_CONTEXT_ESCAPE_LEN (sizeof(edit_context_escape) / sizeof(edit_context_escape[0]))
+/* Setup asks whether to quit when its wizard is closed: Enter is its default, Yes. */
+static const uint16_t setup_quit_yes[] = {0x28};
+#define SETUP_QUIT_YES_LEN (sizeof(setup_quit_yes) / sizeof(setup_quit_yes[0]))
 #endif
 #define GUI_WINDOW_SUITE "gui.window"
 #define GUI_WINDOW_SCREENDUMP_SUITE "gui.window_screendump"
 #define GUI_WINDOW_SCENE "window"
+#define GUI_SETUP_SCREENDUMP_SUITE "gui.setup_screendump"
+#define GUI_SETUP_SCENE "setup"
 #define GUI_CLOSE_SUITE "gui.close"
 #define GUI_CLICK_TITLE_SIZE 128U
 
@@ -15515,6 +15520,9 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_input_checks(context, GUI_WINDOW_SCENE, false, 0);
     } else if (strcmp(name, GUI_WINDOW_SCREENDUMP_SUITE) == 0) {
         run_gui_input_checks(context, GUI_WINDOW_SCENE, true, 0);
+    } else if (strcmp(name, GUI_SETUP_SCREENDUMP_SUITE) == 0) {
+        run_gui_input_answered(context, GUI_SETUP_SCENE, true, 0, setup_quit_yes,
+                               SETUP_QUIT_YES_LEN);
     } else if (strcmp(name, GUI_CLOSE_SUITE) == 0) {
         run_gui_close_checks(context);
     } else if (!gfx_suites_run(name, context)) {

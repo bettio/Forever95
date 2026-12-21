@@ -7,5 +7,5 @@ SelectObject@8
 SetBkMode@8
 SetTextColor@8
 TextOutA@20
-GetObjectA@12
-CreateFontIndirectA@4
+Polygon@12
+CreatePen@12

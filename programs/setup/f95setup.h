@@ -21,6 +21,7 @@
 
 /* What win32.h does not name yet, as Windows 95's headers do. */
 typedef HGDIOBJ HFONT;
+typedef HGDIOBJ HPEN;
 
 #define WM_ERASEBKGND 0x0014
 #define WM_USER 0x0400
@@ -44,6 +45,10 @@ typedef HGDIOBJ HFONT;
 #define INVALID_FILE_SIZE 0xFFFFFFFFUL
 #define SM_CYSCREEN 1
 #define EWX_REBOOT 0x00000002UL
+#define DT_WORDBREAK 0x00000010U
+#define DT_NOPREFIX 0x00000800U
+#define PS_SOLID 0
+#define FW_NORMAL 400
 
 __declspec(dllimport) BOOL WINAPI ExitWindowsEx(UINT uFlags, DWORD dwReserved);
 __declspec(dllimport) BOOL WINAPI CopyFileA(const char *lpExistingFileName,
@@ -53,12 +58,10 @@ __declspec(dllimport) BOOL WINAPI CopyFileA(const char *lpExistingFileName,
 #define SETUP_ID_NEXT 1
 #define SETUP_ID_CANCEL 2
 #define SETUP_ID_BACK 3
-#define SETUP_ID_PICTURE 100
 /* The page's heading: a watcher reads it to tell one page from the next. */
 #define SETUP_ID_HEADING 101
 #define SETUP_ID_TEXT 102
 #define SETUP_ID_LINE 103
-#define SETUP_ID_STEP_FIRST 110
 #define SETUP_ID_SOURCE_FIRST 120
 #define SETUP_ID_SOURCE_NONE (SETUP_ID_SOURCE_FIRST + SetupSourceNone)
 #define SETUP_ID_CABINET_PATH 130
@@ -72,7 +75,17 @@ __declspec(dllimport) BOOL WINAPI CopyFileA(const char *lpExistingFileName,
 #define SETUP_WM_TOTAL (WM_USER + 102)
 
 #define SETUP_PATH_SIZE 260
-#define SETUP_STEPS 3
+
+/* The sidebar's steps, in their order (background.c, ADR-600). */
+typedef enum
+{
+    SetupStepPreparing,
+    SetupStepCollecting,
+    SetupStepCopying,
+    SetupStepFinishing,
+    SetupStepRestarting,
+    SetupStepCount
+} setup_step_t;
 
 typedef enum
 {
@@ -138,9 +151,17 @@ typedef struct SetupState
     HFONT heading_font;
     /* What the copying page's work does, set before it starts. */
     DWORD steps_total;
+    /* When the copying began, for the time it has left. */
+    DWORD copy_started;
     BOOL succeeded;
     const char *failure;
 } SetupState;
+
+/* background.c */
+HWND setup_background_create(HINSTANCE instance, BOOL first_start);
+void setup_background_step(setup_step_t step);
+/* SETUP_LOOK_TIME_UNKNOWN until the pace is known (look.h). */
+void setup_background_time(DWORD minutes);
 
 /* wizard.c */
 int setup_wizard_run(SetupState *state, HWND backdrop);

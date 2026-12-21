@@ -17,16 +17,13 @@ GetDlgItem@8
 SetDlgItemTextA@12
 EnableWindow@8
 SetFocus@4
-LoadIconA@8
 DrawEdge@16
-DrawIcon@16
 IsDlgButtonChecked@8
 SendDlgItemMessageA@20
 MessageBoxA@16
 GetWindowRect@8
 MapWindowPoints@16
 DestroyWindow@4
-SendMessageA@16
 CheckRadioButton@16
 EndDialog@8
 PostMessageA@16
@@ -35,3 +32,5 @@ SetWindowLongA@12
 InvalidateRect@12
 GetSysColorBrush@4
 GetDlgItemTextA@16
+DrawTextA@20
+SetWindowPos@28

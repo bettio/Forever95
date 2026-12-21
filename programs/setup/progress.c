@@ -9,16 +9,15 @@
  */
 
 /*
- * The copying page's progress bar: a sunken frame filled with blocks of the
- * selection's colour from the left, as Windows 95's progress bars were. A
- * class of this program's own: COMCTL32's would make Setup need Windows'
- * own DLL before it has taken any (ADR-455).
+ * The copying page's progress bar: a sunken frame filled from the left in
+ * the selection's colour, in one piece, as Windows 98's Setup filled its
+ * own (ADR-600). A class of this program's own: COMCTL32's would make Setup
+ * need Windows' own DLL before it has taken any (ADR-455).
  */
 
 #include "f95setup.h"
+#include "look.h"
 
-#define BLOCK_WIDTH 8
-#define BLOCK_GAP 2
 #define INSET 2
 /* The window's extra words: the steps done, and all of them. */
 #define WORD_DONE 0
@@ -36,20 +35,14 @@ static void paint(HWND window)
     GetClientRect(window, &client);
     FillRect(dc, &client, GetSysColorBrush(COLOR_BTNFACE));
     DrawEdge(dc, &client, BDR_SUNKENOUTER, BF_RECT);
-    if (total > 0) {
-        LONG inner = client.right - client.left - 2 * INSET;
-        LONG filled = inner * (done > total ? total : done) / total;
-        HBRUSH brush = GetSysColorBrush(COLOR_HIGHLIGHT);
+    LONG filled =
+        setup_look_fill(client.right - client.left - 2 * INSET, (DWORD) done, (DWORD) total);
 
-        for (LONG x = 0; x < filled; x += BLOCK_WIDTH + BLOCK_GAP) {
-            RECT block = {client.left + INSET + x, client.top + INSET,
-                          client.left + INSET + x + BLOCK_WIDTH, client.bottom - INSET};
+    if (filled > 0) {
+        RECT bar = {client.left + INSET, client.top + INSET, client.left + INSET + filled,
+                    client.bottom - INSET};
 
-            if (block.right > client.left + INSET + filled) {
-                block.right = client.left + INSET + filled;
-            }
-            FillRect(dc, &block, brush);
-        }
+        FillRect(dc, &bar, GetSysColorBrush(COLOR_HIGHLIGHT));
     }
     EndPaint(window, &paint_info);
 }

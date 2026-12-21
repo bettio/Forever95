@@ -88,6 +88,7 @@ set(FOREVER95_SCENE_CURSOR_KEY_SHA256 "08e76d74b50ca35748d30616a0c29e5bc2e49b5c9
 set(FOREVER95_SCENE_CURSOR_KEY_MOVE_SHA256 "7e0b08c358ab7f0c14a1db0d7d6d29123d4386f469b541ee0dfea001e8b539b7")
 set(FOREVER95_SCENE_CURSOR_KEY_SIZE_SHA256 "f0bb57c308b8b5a0c0a081bf88cf76db70a2debaa2fbee6a9f423185d60ccf0f")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
+set(FOREVER95_SCENE_SETUP_SHA256 "b11a1304257df35742b0cd9d5e924a65dee76018d7981971c0795442c9560c17")
 # A local build with Windows 95's own fonts draws every other scene's text in
 # them, so those scenes are not held to these values there (QemuTest.cmake).
 if(FOREVER95_WIN95_FONTS)
@@ -119,6 +120,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_cab_index.c"
         "${CMAKE_SOURCE_DIR}/programs/setup/components.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_f95_components.c"
+        "${CMAKE_SOURCE_DIR}/programs/setup/look.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_setup_look.c"
         "${CMAKE_SOURCE_DIR}/programs/setup/dos/setup_text.c"
         "${CMAKE_SOURCE_DIR}/programs/setup/dos/setup_ini.c"
         "${CMAKE_SOURCE_DIR}/programs/setup/dos/setup_start.c"
@@ -489,7 +492,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci display_vbe display_present disk_image fat_match iso9660 device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci display_vbe display_present disk_image fat_match iso9660 device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -9568,6 +9571,34 @@ if(FOREVER95_GUI)
         forever95_add_f95_test(NAME runtime.f95_msdos DISK f95_msdos
                                FILE ${f95_msdos_files} ${f95_mode_steps} LABELS local)
     endif()
+    # Setup's screen in the manner of Windows 98's Setup (ADR-600): the blue, the
+    # sidebar of Setup's steps with the one under way marked, and the wizard's
+    # first page beside it. F95SETUP runs as when it is run again from the Run
+    # box (SYSTEM.INI's shell is the desktop's), so that quitting ends it: the
+    # scene is held once the pointer is out of the way, then the wizard is
+    # closed and the box that asks is answered Yes.
+    forever95_system_ini(setup_wizard_ini gui.setup_wizard "SHELL.EXE" "")
+    forever95_add_qemu_test(
+        NAME gui.setup_wizard
+        SUITE gui.setup_screendump
+        APP "${FOREVER95_SETUP_PROGRAM}"
+        LIBRARIES "${FOREVER95_OLE32_LIBRARY}" "${setup_wizard_ini}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/setup_wizard.script"
+        SCREENDUMP "${FOREVER95_SCENE_SETUP_SHA256}"
+        LABELS "gui;gfx;input"
+        EXPECT
+            "GUI: desktop served by display 640x480"
+            "GUI_TOP_WINDOW: title=Forever95 Setup Wizard"
+            "GUI_FRAME_READY: scene=setup"
+            "GUI_FRAME_HASH: scene=setup fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_SETUP_SHA256}"
+            "CHECK: click_program_waited PASS"
+            "CHECK: click_program_waited_again PASS"
+            "CHECK: click_close_requested PASS"
+            "CHECK: click_program_exited PASS"
+            "APP_EXIT: 1"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT ${FOREVER95_W95T_REJECT})
     # Forever95's Setup (ADR-454, ADR-455) on a FreeDOS machine with a CD
     # driver and nothing of Forever95's (ADR-459). Boot 1: at FreeDOS's prompt
     # the script types D:\SETUP and answers its screens; SETUP copies the CD's
