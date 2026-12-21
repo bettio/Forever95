@@ -316,6 +316,48 @@ static void check_paths(void)
     host_expect("paths.copy_over", setup_paths_copy(true, true) == SetupCopyOver);
 }
 
+/* What setup_text_bar writes: @p filled cells done of @p width, then @p percent. */
+static void expected_bar(char *out, uint32_t width, uint32_t filled, const char *percent)
+{
+    uint32_t at = 0;
+
+    for (uint32_t i = 0; i < width; i++) {
+        out[at++] = i < filled ? SETUP_TEXT_BAR_DONE : SETUP_TEXT_BAR_TO_GO;
+    }
+    strcpy(out + at, percent);
+}
+
+static void check_text_bar(void)
+{
+    char bar[10 + SETUP_TEXT_BAR_EXTRA + 1];
+    char expected[10 + SETUP_TEXT_BAR_EXTRA + 1];
+
+    setup_text_bar(bar, 10, 0, 4);
+    expected_bar(expected, 10, 0, "    0%");
+    host_expect_string("text.bar_empty", bar, expected);
+    setup_text_bar(bar, 10, 1, 3);
+    expected_bar(expected, 10, 3, "   33%");
+    host_expect_string("text.bar_third", bar, expected);
+    setup_text_bar(bar, 10, 2, 4);
+    expected_bar(expected, 10, 5, "   50%");
+    host_expect_string("text.bar_half", bar, expected);
+    setup_text_bar(bar, 10, 4, 4);
+    expected_bar(expected, 10, 10, "  100%");
+    host_expect_string("text.bar_full", bar, expected);
+    setup_text_bar(bar, 10, 5, 4);
+    host_expect_string("text.bar_past", bar, expected);
+    setup_text_bar(bar, 10, 0, 0);
+    expected_bar(expected, 10, 0, "    0%");
+    host_expect_string("text.bar_no_work", bar, expected);
+    /* Counts past 16 bits, whose products would pass 32 bits unscaled. */
+    setup_text_bar(bar, 10, 0x18000, 0x30000);
+    expected_bar(expected, 10, 5, "   50%");
+    host_expect_string("text.bar_big", bar, expected);
+    setup_text_bar(bar, 10, 1, 100);
+    expected_bar(expected, 10, 0, "    1%");
+    host_expect_string("text.bar_one", bar, expected);
+}
+
 void test_f95_setup(void)
 {
     check_text_same();
@@ -328,4 +370,5 @@ void test_f95_setup(void)
     check_start_add();
     check_win_com_settings();
     check_paths();
+    check_text_bar();
 }

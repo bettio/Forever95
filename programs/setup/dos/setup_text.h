@@ -70,4 +70,17 @@ const char *setup_text_line_end(const char *text, uint32_t length);
 void setup_text_put(SetupOutput *output, const char *text, uint32_t length);
 void setup_text_put_string(SetupOutput *output, const char *text);
 
+/* A text-mode bar's cells: CP437's full block for what is done, its light shade for the rest. */
+#define SETUP_TEXT_BAR_DONE '\xDB'
+#define SETUP_TEXT_BAR_TO_GO '\xB0'
+/* What a bar adds after its cells: two blanks, the percentage in three columns, and its sign. */
+#define SETUP_TEXT_BAR_EXTRA 6U
+
+/**
+ * @brief A bar of @p width cells, @p done of @p total of them filled, then
+ *        the percentage, into @p out, which holds width +
+ *        SETUP_TEXT_BAR_EXTRA + 1
+ */
+void setup_text_bar(char *out, uint32_t width, uint32_t done, uint32_t total);
+
 #endif

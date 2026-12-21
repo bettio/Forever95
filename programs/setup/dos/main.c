@@ -32,6 +32,9 @@
 #define INI_SIZE 0x1000U
 /* What a copy goes through; and a text Setup changes, read into one, rewritten into the other. */
 #define COPY_SIZE 0x2000U
+/* The copy screen's bar, a filled one, in the manner of Windows 98's Setup (ADR-600). */
+#define COPY_BAR_WIDTH 50U
+#define COPY_BAR_ROW 8U
 #define EDIT_SIZE 0x1800U
 #define ENVIRONMENT_READ 0x1000U
 #define DOS_VERSION_LOWEST 3U
@@ -403,6 +406,14 @@ static bool keep_copy(const char *path)
     return make_folders(setup.aside) && copy_bytes(path, setup.aside);
 }
 
+static void show_copy_bar(uint32_t done)
+{
+    static char bar[COPY_BAR_WIDTH + SETUP_TEXT_BAR_EXTRA + 1];
+
+    setup_text_bar(bar, COPY_BAR_WIDTH, done, setup.files);
+    screen_line(COPY_BAR_ROW, bar);
+}
+
 static bool copy_files(void)
 {
     uint32_t cursor = 0;
@@ -421,10 +432,12 @@ static bool copy_files(void)
         dos16_text_add(&line, ": ");
         dos16_text_add(&line, setup.target);
         screen_line(6, line.text);
+        show_copy_bar(copied - 1);
         if (!make_folders(setup.target) || !replace_file(setup.source, setup.target)) {
             return false;
         }
     }
+    show_copy_bar(copied);
     say_number("SETUP: copied ", copied, " files");
 
     /* With a second hard disk, the installed system mounts it as D: (ADR-458). */

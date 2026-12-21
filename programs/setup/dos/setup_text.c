@@ -119,3 +119,33 @@ void setup_text_put_string(SetupOutput *output, const char *text)
 {
     setup_text_put(output, text, setup_text_length(text));
 }
+
+void setup_text_bar(char *out, uint32_t width, uint32_t done, uint32_t total)
+{
+    uint32_t filled = width;
+    uint32_t percent = 100;
+    uint32_t at = 0;
+
+    if (total == 0) {
+        filled = 0;
+        percent = 0;
+    } else if (done < total) {
+        /* Both halves within 16 bits first, so that no product passes 32 bits. */
+        while (total > 0xFFFFU) {
+            total >>= 1;
+            done >>= 1;
+        }
+        filled = width * done / total;
+        percent = 100 * done / total;
+    }
+    for (uint32_t i = 0; i < width; i++) {
+        out[at++] = i < filled ? SETUP_TEXT_BAR_DONE : SETUP_TEXT_BAR_TO_GO;
+    }
+    out[at++] = ' ';
+    out[at++] = ' ';
+    out[at++] = percent >= 100 ? '1' : ' ';
+    out[at++] = percent >= 10 ? (char) ('0' + percent / 10 % 10) : ' ';
+    out[at++] = (char) ('0' + percent % 10);
+    out[at++] = '%';
+    out[at] = '\0';
+}
