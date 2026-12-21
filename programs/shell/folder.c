@@ -1273,7 +1273,7 @@ static void fill_places(Folder *folder, HINSTANCE instance)
     if (folder->kind == FolderControls) {
         folder->place_current = folder->place_count;
         add_place(folder, "Control Panel", FOLDER_CONTROLS, 2,
-                  LoadIconA(instance, MAKEINTRESOURCEA(SHELL_ICON_SETTINGS)));
+                  LoadIconA(instance, MAKEINTRESOURCEA(SHELL_ICON_CONTROL_PANEL)));
     }
     add_place(folder, "Recycle Bin", FOLDER_BIN, 1,
               LoadIconA(instance, MAKEINTRESOURCEA(SHELL_ICON_BIN)));
@@ -2688,7 +2688,7 @@ static void name_folder(HINSTANCE instance, Folder *folder)
     /* Its picture is Start > Settings' row's, as Windows 95's is. */
     if (folder->kind == FolderControls) {
         lstrcpynA(folder->shown, "Control Panel", MAX_PATH);
-        folder->big_icon = LoadIconA(instance, MAKEINTRESOURCEA(SHELL_ICON_SETTINGS));
+        folder->big_icon = LoadIconA(instance, MAKEINTRESOURCEA(SHELL_ICON_CONTROL_PANEL));
         folder->small_icon = 0;
         return;
     }

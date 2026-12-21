@@ -1,0 +1,53 @@
+a #000000
+b #5A0A08
+c #000080
+d #010C87
+e #03188F
+f #8E1410
+g #168A16
+h #18287C
+i #042496
+j #06309D
+k #073CA4
+l #545454
+m #0948AC
+n #0A54B3
+o #A86A00
+p #D82A20
+q #0C60BA
+r #5F656E
+s #0D6CC1
+t #2E4EC4
+u #3CCC3C
+v #0F78C9
+w #1084D0
+x #F0A818
+y #FF6A5A
+z #B2B8C2
+A #C0C0C0
+B #FFE08A
+C #D9DDE3
+D #E6E9EE
+E #EAEDF1
+F #EEF0F4
+G #F2F4F6
+H #F7F8F9
+I #FBFBFC
+J #FFFFFF
+
+................
+llllllllllllllla
+lAAAAAAAAAAAAAAa
+lAcdeijkmnqsvwAa
+lAcdeijkmnqsvwAa
+lAJJJJJJJppJttAa
+lbbbbbbbJpfJthAa
+byppppppaIIuIIAa
+lrJCCCzaHHuugHAa
+lArBxoaGGGGGGGAa
+lAFrxaFFFFFFFFAa
+lArJxzaEEEEEEEAa
+lrBxxxoaDDDDDDAa
+byppppppaAAAAAAa
+aaaaaaaaaaaaaaaa
+................

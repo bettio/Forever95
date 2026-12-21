@@ -653,7 +653,8 @@ add_custom_command(
 # drawn until their own are (PROVISIONAL). A local build with Windows 95's
 # assets shows Explorer's and SHELL32's instead, with Explorer's Start logo
 # and banner as BITMAPs 1 and 2, which the shell draws its own in place of
-# where they are missing (win95-assets.sh).
+# where they are missing (win95-assets.sh). Icon 14, the Control Panel's, is
+# Windows 95's Settings picture there until its own is taken (PROVISIONAL).
 set(shell_win95 "${FOREVER95_WIN95_ASSETS}/shell")
 if(FOREVER95_WIN95_ASSETS AND EXISTS "${shell_win95}/MANIFEST")
     message(STATUS "drawing the shell in Windows 95's pictures")
@@ -661,7 +662,7 @@ if(FOREVER95_WIN95_ASSETS AND EXISTS "${shell_win95}/MANIFEST")
     set(shell_rc_lines)
     foreach(picture IN ITEMS "1:computer" "2:computer" "3:bin" "4:programs" "5:documents"
                              "6:settings" "7:help" "8:run" "9:shutdown" "10:folder"
-                             "11:document" "12:taskbar" "13:binfull")
+                             "11:document" "12:taskbar" "13:binfull" "14:settings")
         string(REPLACE ":" ";" parts "${picture}")
         list(GET parts 0 number)
         list(GET parts 1 name)
@@ -675,9 +676,9 @@ else()
     set(shell_icons "${shell_icon}")
     set(shell_rc_lines "1 ICON \"${shell_icon}\"\n")
     foreach(picture IN ITEMS "2:computer:shell" "3:bin:shell" "4:folder:shell" "5:document:shell"
-                             "6:shell:shell" "7:document:shell" "8:shell:shell" "9:computer:shell"
+                             "6:settings:shell" "7:document:shell" "8:run:shell" "9:computer:shell"
                              "10:folder:shell" "11:document:shell" "12:shell:shell"
-                             "13:binfull:shell")
+                             "13:binfull:shell" "14:control_panel:shell")
         string(REPLACE ":" ";" parts "${picture}")
         list(GET parts 0 number)
         list(GET parts 1 art_name)

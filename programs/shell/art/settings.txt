@@ -1,0 +1,51 @@
+a #000000
+b #44474D
+c #4A4A44
+d #66665F
+e #8A8E96
+f #B4B4B0
+g #BABAB6
+h #C0C0BC
+i #C5C5C2
+j #CBCBC8
+k #D1D1CE
+l #D7D7D4
+m #DADAD6
+n #DDDDDA
+o #E2E2E0
+p #E8E8E6
+q #EEEEEC
+r #FFFFFF
+
+................................
+................................
+................................
+................................
+..ccccccccccccccccccccccccccca..
+..crrrrrrrrrrrrrrrrrrrrrrrrrra..
+..crqqqqqqqqqqqqqqqqqqqqqqqqqa..
+..crpppppppppppppppppppppppppa..
+..crppppdddppppddrppppddrppppa..
+..crooeeeeeeaoodaroooodarooooa..
+..crooebbbbbaoodaroooodarooooa..
+..crnnemmmmmanndarnnnndarnnnna..
+..crnnebbbbbanndarnneeeeeeanna..
+..crllaaaaaaalldarllebbbbballa..
+..crlllldarlllldarllemmmmmalla..
+..crkkkkdarkkkkdarkkebbbbbakka..
+..crkkkkdarkkkkdarkkaaaaaaakka..
+..crjjjjdarjjjjdarjjjjdarjjjja..
+..crjjjjdarjjeeeeeeajjdarjjjja..
+..criiiidariiebbbbbaiidariiiia..
+..criiiidariiemmmmmaiidariiiia..
+..crhhhhdarhhebbbbbahhdarhhhha..
+..crhhhhdarhhaaaaaaahhdarhhhha..
+..crggggrrrggggrrrggggrrrgggga..
+..crggggggggggggggggggggggggga..
+..crfffffffffffffffffffffffffa..
+..crfffffffffffffffffffffffffa..
+..aaaaaaaaaaaaaaaaaaaaaaaaaaaa..
+................................
+................................
+................................
+................................

@@ -103,7 +103,7 @@ static int banner_height;
 static HICON folder_icon;
 static HICON document_icon;
 static HICON taskbar_icon;
-static HICON settings_icon;
+static HICON control_panel_icon;
 
 static int text_length(const char *text)
 {
@@ -352,7 +352,7 @@ static HMENU build(const Shell *shell)
                  */
                 if (shell_applet_there("DESK.CPL")) {
                     StartEntry *controls =
-                        new_entry(sub, StartCommand, "&Control Panel", settings_icon);
+                        new_entry(sub, StartCommand, "&Control Panel", control_panel_icon);
 
                     if (controls != 0) {
                         controls->mnemonic = 'C';
@@ -535,7 +535,7 @@ void shell_start_prepare(Shell *shell)
     folder_icon = LoadIconA(shell->instance, MAKEINTRESOURCEA(SHELL_ICON_FOLDER));
     document_icon = LoadIconA(shell->instance, MAKEINTRESOURCEA(SHELL_ICON_DOCUMENT));
     taskbar_icon = LoadIconA(shell->instance, MAKEINTRESOURCEA(SHELL_ICON_TASKBAR));
-    settings_icon = LoadIconA(shell->instance, MAKEINTRESOURCEA(SHELL_ICON_SETTINGS));
+    control_panel_icon = LoadIconA(shell->instance, MAKEINTRESOURCEA(SHELL_ICON_CONTROL_PANEL));
     banner_height = 6 * TOP_ROW + TOP_SEPARATOR;
     banner = shell_banner_make(shell->instance, BANNER_WIDTH, banner_height);
 }
