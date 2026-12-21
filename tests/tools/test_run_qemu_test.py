@@ -451,6 +451,8 @@ def main():
     expect("a qcow2 slave is read as one, through the snapshot",
            f"file={made},format=qcow2,if=ide,index=1,snapshot=on" in
            harness.build_command(made_args))
+    # A copy an older harness made of it would answer for this one.
+    Path(work, "refused.slave.img").unlink(missing_ok=True)
     refusal = subprocess.run(
         [sys.executable, os.path.join(tools, "run_qemu_test.py"), "--kernel", "k", "--log",
          os.path.join(work, "refused.log"), "--slave-drive", str(made)], capture_output=True,
