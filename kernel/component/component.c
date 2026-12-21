@@ -6,6 +6,7 @@
 
 #include "component.h"
 #include "component_irq.h"
+#include "component_pci.h"
 
 #include "tss.h"
 
@@ -68,7 +69,8 @@ bool components_boot(PhysAllocator *allocator)
         wait_queue_init(&components[i].callers);
     }
 
-    return true;
+    /* Before any start list, which may name a function a driver is given (ADR-570). */
+    return component_pci_boot(allocator);
 }
 
 uint32_t component_regions_live(void)

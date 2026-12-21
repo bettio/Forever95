@@ -1,0 +1,56 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _COMPONENT_PCI_H_
+#define _COMPONENT_PCI_H_
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "pci.h"
+#include "phys.h"
+
+/*
+ * The machine's PCI functions, found once at boot, before any component
+ * starts (ADR-570): the table the start lists' PCI grants are resolved
+ * against (ADR-571). It is taken in frames at boot, sized from what the walk
+ * found, so no run grows the kernel's memory and no machine is too big for
+ * it.
+ */
+
+/**
+ * @brief Walk the machine's PCI buses and keep what was found
+ *
+ * A machine that does not answer mechanism #1 has no functions.
+ *
+ * @return false when the table's frames could not be taken
+ */
+bool component_pci_boot(PhysAllocator *allocator);
+
+/**
+ * @brief How many functions the boot found
+ */
+uint32_t component_pci_count(void);
+
+/**
+ * @brief The index-th function found, in the walk's order, or NULL past the last
+ */
+const PciFunction *component_pci_function(uint32_t index);
+
+/**
+ * @brief The first function, in the walk's order, that a match names, or NULL
+ */
+const PciFunction *component_pci_find(const PciMatch *match);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _COMPONENT_PCI_H_ */

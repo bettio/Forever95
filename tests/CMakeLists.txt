@@ -298,6 +298,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_component_elf.c"
         "${CMAKE_SOURCE_DIR}/kernel/component/start_list.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_start_list.c"
+        "${CMAKE_SOURCE_DIR}/kernel/component/pci.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_pci.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_display_vbe.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_display_present.c"
         "${CMAKE_SOURCE_DIR}/components/ramdisk/disk_image.c"
@@ -487,7 +489,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list display_vbe display_present disk_image fat_match iso9660 device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci display_vbe display_present disk_image fat_match iso9660 device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -30504,6 +30506,27 @@ forever95_add_qemu_test(
     REJECT
         "read a port it was not given"
         "APP: fault")
+
+# PCI found by the kernel (ADR-570): the walk at boot finds QEMU's pc
+# machine, the i440FX first and the PIIX3's IDE function, a bus master whose
+# channels are in compatibility mode, its bus-master ports a 16-port I/O
+# register above the ISA ports, which the start lists' grants give drivers.
+forever95_add_qemu_test(
+    NAME pci.enumerate
+    APP "${FOREVER95_MODULE_PROBE}"
+    ALSO_CPU 486
+    LABELS "boot"
+    EXPECT
+        "PCI: 00:00.0 8086:1237 06:00:00"
+        "PCI: 00:01.1 8086:7010 01:01:80"
+        "CHECK: pci_present PASS"
+        "CHECK: pci_host_bridge PASS"
+        "CHECK: pci_ide_found PASS"
+        "CHECK: pci_ide_bus_master_ports PASS"
+        "TEST_RESULT: PASS"
+    REJECT
+        "PANIC:"
+        "CPU_EXCEPTION:")
 
 # Interrupts for components (ADR-380): irqtest, given the Sound Blaster 16's
 # ports and its line, takes each interrupt it has the card raise once, as a

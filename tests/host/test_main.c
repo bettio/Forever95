@@ -104,6 +104,7 @@ static const Suite suites[] = {
     {"kernel_log", test_kernel_log},
     {"component_elf", test_component_elf},
     {"start_list", test_start_list},
+    {"pci", test_pci},
     {"disk_image", test_disk_image},
     {"fat_match", test_fat_match},
     {"iso9660", test_iso9660},

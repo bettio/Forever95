@@ -8,8 +8,10 @@
 
 #include "component.h"
 #include "component_boot.h"
+#include "component_pci.h"
 #include "irq.h"
 #include "libk.h"
+#include "pci_config.h"
 #include "phys.h"
 #include "physmap.h"
 #include "pic.h"
@@ -17,6 +19,7 @@
 #include "qemu_test.h"
 #include "ring.h"
 #include "scheduler.h"
+#include "serial.h"
 #include "thread.h"
 
 #ifdef CONFIG_VM86
@@ -62,6 +65,7 @@
 #define COMPONENT_PROTECT_SUITE "component.protect"
 #define COMPONENT_MODULE_READ_SUITE "component.module_read"
 #define COMPONENT_RAMDISK_SUITE "component.ramdisk"
+#define PCI_ENUMERATE_SUITE "pci.enumerate"
 
 #define HELLO_COMPONENT "hello.elf"
 #define WIN32_CALL_COMPONENT "win32_call.elf"
@@ -694,6 +698,64 @@ static void run_protect(const SuiteContext *context)
     end_components(context, before);
 }
 
+static void write_hex(uint32_t value, uint32_t digits)
+{
+    static const char hex[] = "0123456789ABCDEF";
+
+    while (digits != 0) {
+        digits--;
+        serial_putc(hex[(value >> (4U * digits)) & 0xFU]);
+    }
+}
+
+/*
+ * Pci.enumerate: the walk the boot made (ADR-570), each function it found
+ * said as bus:device.function, vendor:device and class:subclass:interface;
+ * on QEMU's pc machine the i440FX first, at 00:00.0, and the PIIX3's IDE
+ * function, a bus master whose channels are in compatibility mode, its
+ * fifth register sixteen ports above the ISA ones.
+ */
+static void run_pci_enumerate(void)
+{
+    uint32_t count = component_pci_count();
+
+    for (uint32_t i = 0; i < count; i++) {
+        const PciFunction *function = component_pci_function(i);
+
+        serial_write("PCI: ");
+        write_hex(function->bus, 2);
+        serial_putc(':');
+        write_hex(function->device, 2);
+        serial_putc('.');
+        write_hex(function->function, 1);
+        serial_putc(' ');
+        write_hex(function->vendor, 4);
+        serial_putc(':');
+        write_hex(function->device_id, 4);
+        serial_putc(' ');
+        write_hex(function->class_code, 2);
+        serial_putc(':');
+        write_hex(function->subclass, 2);
+        serial_putc(':');
+        write_hex(function->prog_if, 2);
+        serial_putc('\n');
+    }
+
+    const PciFunction *host = component_pci_function(0);
+    PciMatch ide_match = {PCI_ANY_ID, PCI_ANY_ID, 0x01U, 0x01U, 0x80U, 0x85U};
+    const PciFunction *ide = component_pci_find(&ide_match);
+    PciBar bar = {false, false, 0, 0};
+
+    qemu_test_check("pci_present", pci_config_present() && count != 0);
+    qemu_test_check("pci_host_bridge", host != NULL && host->bus == 0 && host->device == 0 &&
+                                           host->function == 0 && host->class_code == 0x06U &&
+                                           host->subclass == 0x00U);
+    qemu_test_check("pci_ide_found", ide != NULL);
+    qemu_test_check("pci_ide_bus_master_ports",
+                    ide != NULL && pci_bar_read(pci_config_machine(), ide, 4, &bar) &&
+                        bar.present && bar.io && bar.size == 16U && bar.base >= 0x400U);
+}
+
 bool component_suites_run(const char *name, const SuiteContext *context)
 {
     if (strcmp(name, COMPONENT_HELLO_SUITE) == 0) {
@@ -750,6 +812,8 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_ramdisk(context);
     } else if (strcmp(name, COMPONENT_PROTECT_SUITE) == 0) {
         run_protect(context);
+    } else if (strcmp(name, PCI_ENUMERATE_SUITE) == 0) {
+        run_pci_enumerate();
     } else {
         return false;
     }

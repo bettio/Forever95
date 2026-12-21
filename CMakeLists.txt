@@ -255,6 +255,7 @@ add_library(forever95_core OBJECT
     kernel/arch/i386/idt.c
     kernel/arch/i386/irq.c
     kernel/arch/i386/paging.c
+    kernel/arch/i386/pci_config.c
     kernel/arch/i386/pic.c
     kernel/arch/i386/pit.c
     kernel/arch/i386/fw_cfg.c
@@ -273,6 +274,8 @@ add_library(forever95_core OBJECT
     kernel/component/component_calls.c
     kernel/component/component_elf.c
     kernel/component/component_irq.c
+    kernel/component/component_pci.c
+    kernel/component/pci.c
     kernel/component/start_list.c
     kernel/io/char_device.c
     kernel/io/kernel_log.c
