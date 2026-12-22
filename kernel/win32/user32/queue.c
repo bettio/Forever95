@@ -300,6 +300,10 @@ static bool deliver_notice(const GuiCall *call, GuiQueue *queue)
 
     if (window != NULL && window->owner_tid == call->context.tid) {
         user32_send(call, notice.hwnd, notice.message, notice.wParam, notice.lParam, NULL);
+        /* Another thread activated it: the focus follows here, on its own (Q113ACT). */
+        if (notice.message == WM_ACTIVATE && (notice.wParam & 0xFFFFU) != WA_INACTIVE) {
+            user32_focus_activated(call, notice.hwnd);
+        }
     }
 
     return true;

@@ -645,8 +645,9 @@ void user32_minimize_window(const GuiCall *call, uint32_t hwnd)
  * A minimized window asks its program first (WM_QUERYOPEN), and stays as it
  * is when told no; then goes back where it was, maximized if it was, and is
  * activated before it is told where it went (Q41MDIB, restoretop:
- * WINDOWPOSCHANGING 0x8120, the activation, then WINDOWPOSCHANGED). A
- * maximized one goes back where it was.
+ * WINDOWPOSCHANGING 0x8120, the activation, then WINDOWPOSCHANGED), and told
+ * once more that it is active at the end, naming no window (Q95OWN rswr,
+ * Q113ACT restored). A maximized one goes back where it was.
  */
 void user32_restore_window(const GuiCall *call, uint32_t hwnd)
 {
@@ -682,6 +683,11 @@ void user32_restore_window(const GuiCall *call, uint32_t hwnd)
             user32_place_window_active(call, hwnd, window->restored, SWP_OPENING);
         }
         user32_tell_owned_popups(call, hwnd, true);
+        window = user32_window(hwnd);
+        if (window != NULL && user32_desktop()->active == hwnd &&
+            window->owner_tid == call->context.tid) {
+            user32_send(call, hwnd, WM_ACTIVATE, WA_ACTIVE, 0, NULL);
+        }
         return;
     }
 

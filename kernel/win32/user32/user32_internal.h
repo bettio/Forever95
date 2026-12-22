@@ -605,9 +605,17 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd);
 void user32_repair_now(const GuiCall *call, uint32_t hwnd);
 
 /*
+ * With a window's activation, when the caller is about to give the focus to
+ * the window or a control in it: the window takes none on the way (Q28DLG
+ * modeless, Q31DLGX ind_create, Q33COMBO dlg).
+ */
+#define USER32_ACTIVATE_FOR_FOCUS 0x10000U
+
+/*
  * Make a top-level window the foreground one because it was clicked: the
  * window that had it is told first, then it goes on top, and what was
- * covered of it is drawn again.
+ * covered of it is drawn again. @p how is what WM_ACTIVATE says did it,
+ * with USER32_ACTIVATE_FOR_FOCUS or not.
  */
 void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how);
 
@@ -674,10 +682,15 @@ bool user32_scroll_track(const GuiCall *call, uint32_t hwnd, uint32_t command, P
 void user32_set_focus(const GuiCall *call, uint32_t hwnd);
 
 /*
- * Give the focus to a window SetForegroundWindow or SetActiveWindow
- * activated, when it is the calling thread's and holds no focus yet.
+ * Give the focus to the calling thread's window that has just been told it
+ * is active, when its procedure left the focus outside it: a program that
+ * keeps WM_ACTIVATE from DefWindowProcA gets the focus all the same (Q113ACT
+ * kept). A minimized window gets none.
  */
 void user32_focus_activated(const GuiCall *call, uint32_t hwnd);
+
+/* The window that takes the foreground when the active one @p leaving gives it up, or 0. */
+uint32_t user32_next_active(uint32_t leaving);
 
 /* Take the front of the system's input, if it is for one of the caller's windows. */
 void user32_claim_input(const GuiCall *call, GuiQueue *queue);

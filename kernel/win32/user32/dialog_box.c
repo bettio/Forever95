@@ -291,7 +291,7 @@ static void focus_control(const GuiCall *call, uint32_t dialog, uint32_t control
         const GuiWindow *made = user32_window(dialog);
 
         if (made != NULL && made->parent == 0 && user32_desktop()->active != dialog) {
-            user32_activate(call, dialog, WA_ACTIVE);
+            user32_activate(call, dialog, WA_ACTIVE | USER32_ACTIVATE_FOR_FOCUS);
         }
 
         const GuiWindow *window = user32_window(dialog);

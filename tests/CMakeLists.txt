@@ -13179,6 +13179,17 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|mouse\\|"
         LABELS "gui;gfx")
 
+    # The focus follows every activation: shown, placed, activated by a call,
+    # given the foreground by one that goes, restored; by a program that keeps
+    # WM_ACTIVATE to itself and by one that hands it to DefWindowProcA. With
+    # its windows minimized or gone, the foreground went to another program's
+    # window on Windows 95, and there is no other here.
+    forever95_add_w95t_test(Q113ACT
+        "68ff3628934e0b9456107c26d8db01142b3900834b9e9f4103876e2bfffc45ed"
+        REPLACE "|active=null|focus=null|front=other" "|active=null|focus=null|front=null"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        LABELS gui)
+
     # USER32's small calls of a viewer's setup and of MFC's programs: CopyIcon,
     # the help ids, WindowFromDC and DrawTextW, which only fails. Windows 95
     # still names the window of a DC given back to its cache; here that HDC

@@ -404,7 +404,7 @@ void user32_dialog_first_focus(const GuiCall *call, uint32_t dialog, uint32_t ne
     const GuiWindow *made = user32_window(dialog);
 
     if (made != NULL && made->parent == 0 && user32_desktop()->active != dialog) {
-        user32_activate(call, dialog, WA_ACTIVE);
+        user32_activate(call, dialog, WA_ACTIVE | USER32_ACTIVATE_FOR_FOCUS);
     }
     user32_set_focus(call, next);
     check_default(call, dialog, old, next);

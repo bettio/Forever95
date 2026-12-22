@@ -541,9 +541,11 @@ static void lose_foreground(const GuiCall *call, uint32_t hwnd, uint32_t next)
 }
 
 /*
- * The window becomes the foreground one and goes on top. DefWindowProcA's
- * WM_ACTIVATE then gives it the focus. @p how is WA_ACTIVE, or WA_CLICKACTIVE
- * when a click did it, as Win32 tells the two apart.
+ * The window becomes the foreground one and goes on top, and the focus
+ * follows it, unless USER32_ACTIVATE_FOR_FOCUS in @p how says that the
+ * caller is about to put it in there itself. The rest of @p how is
+ * WA_ACTIVE, or WA_CLICKACTIVE when a click did it, as Win32 tells the two
+ * apart.
  */
 static RECT covered_bounds(const GuiWindow *window);
 
@@ -608,14 +610,19 @@ static void gain_foreground(const GuiCall *call, uint32_t hwnd, uint32_t previou
         tell_application(call, window->owner_tid, true, previous_tid);
     }
 
-    tell(call, hwnd, WM_NCACTIVATE, TRUE, named);
-    tell(call, hwnd, WM_ACTIVATE, how | minimized_word(hwnd), named);
+    /*
+     * A dialog activated from its own program's window while nothing has the
+     * focus, as when DialogBox has disabled the owner that had it, hears no
+     * WM_SETFOCUS (Q100CFND dm1, dm2 and dm4 against dl1 and dl2).
+     */
+    bool unfocused_dialog =
+        same_application && state->focus == 0 && window->class_atom == USER32_DIALOG_ATOM;
+    uint32_t said = how & ~USER32_ACTIVATE_FOR_FOCUS;
 
-    /* A child on the desktop takes the focus only now (Q43USER, end_m; PROVISIONAL for others). */
-    window = user32_window(hwnd);
-    if (window != NULL && styled_child(window) && state->focus != hwnd &&
-        window->owner_tid == call->context.tid) {
-        user32_set_focus(call, hwnd);
+    tell(call, hwnd, WM_NCACTIVATE, TRUE, named);
+    tell(call, hwnd, WM_ACTIVATE, said | minimized_word(hwnd), named);
+    if ((how & USER32_ACTIVATE_FOR_FOCUS) == 0 && !unfocused_dialog) {
+        user32_focus_activated(call, hwnd);
     }
 }
 
@@ -660,7 +667,7 @@ static bool ended_dialog_owner(const GuiWindow *going, const GuiWindow *owner)
            (owner->style & WS_MINIMIZE) == 0;
 }
 
-static uint32_t next_active(uint32_t leaving)
+uint32_t user32_next_active(uint32_t leaving)
 {
     User32Desktop *state = user32_desktop();
     const GuiWindow *going = user32_window(leaving);
@@ -817,7 +824,7 @@ static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
     }
 
     uint32_t tid = owner_tid_of(hwnd);
-    uint32_t next = next_active(hwnd);
+    uint32_t next = user32_next_active(hwnd);
 
     lose_foreground(call, hwnd, next);
     if (next == 0) {
@@ -1076,7 +1083,7 @@ void user32_minimized_gives_way(const GuiCall *call, uint32_t hwnd)
     }
 
     uint32_t tid = owner_tid_of(hwnd);
-    uint32_t next = next_active(hwnd);
+    uint32_t next = user32_next_active(hwnd);
 
     lose_foreground(call, hwnd, next);
     if (next != 0) {
@@ -1161,7 +1168,7 @@ DWORD WINAPI u32_SetFocus(DWORD hWnd)
 
         if (root != NULL && root->hwnd != state->active &&
             (root->owner_hwnd != 0 || root->visible)) {
-            user32_activate(&call, root->hwnd, WA_ACTIVE);
+            user32_activate(&call, root->hwnd, WA_ACTIVE | USER32_ACTIVATE_FOR_FOCUS);
         }
         user32_set_focus(&call, hWnd);
     }
@@ -1439,10 +1446,7 @@ static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible)
      * procedure answered WM_INITDIALOG with FALSE or shows it from inside, is
      * activated first and raised, then shown as an active one is (86F:37-46:
      * SHOWWINDOW, then WINDOWPOSCHANGING 0x3, NCACTIVATE, ACTIVATE and
-     * SETFOCUS, then 0x57). It takes the focus only from another window: one
-     * activated while nothing has it, as when DialogBox has disabled the
-     * owner that had it, hears no WM_SETFOCUS (run 12's Q100CFND dm1, dm2
-     * and dm4 against dl1 and dl2; 86R:135-142, the Color box).
+     * SETFOCUS, then 0x57; 86R:135-142, the Color box, with no focus to take).
      */
     bool activate_first = !already_active && shown != NULL &&
                           shown->class_atom == USER32_DIALOG_ATOM && !made_visible &&
@@ -1465,9 +1469,6 @@ static void show_made(const GuiCall *call, uint32_t hwnd, bool made_visible)
         tell_owner_behind(call, hwnd);
         if (user32_window(hwnd) != NULL) {
             gain_foreground(call, hwnd, before, before_tid, WA_ACTIVE);
-        }
-        if (user32_window(hwnd) != NULL && state->focus != 0 && !within(hwnd, state->focus)) {
-            user32_set_focus(call, hwnd);
         }
         already_active = true;
     }
@@ -6081,19 +6082,13 @@ void WINAPI u32_SwitchToThisWindow(DWORD hWnd, BOOL fAltTab)
     (void) u32_SetForegroundWindow(hWnd);
 }
 
-/*
- * A window activated by a call takes the focus itself when the focus is not
- * inside it already: COMCTL32's property sheet, still hidden, takes it
- * before its first page is made (Q50CCC ps_make: KILLFOCUS p w=s), as
- * DefDlgProcA gives back only a control the dialog had. PROVISIONAL for a
- * visible window, and for SetActiveWindow.
- */
 void user32_focus_activated(const GuiCall *call, uint32_t hwnd)
 {
+    const User32Desktop *state = user32_desktop();
     const GuiWindow *window = user32_window(hwnd);
 
-    if (window != NULL && window->owner_tid == call->context.tid &&
-        !within(hwnd, user32_desktop()->focus)) {
+    if (window != NULL && state->active == hwnd && window->owner_tid == call->context.tid &&
+        (window->style & WS_MINIMIZE) == 0 && !within(hwnd, state->focus)) {
         user32_set_focus(call, hwnd);
     }
 }
@@ -6119,7 +6114,6 @@ BOOL WINAPI u32_SetForegroundWindow(DWORD hWnd)
             uint32_t activated_hwnd = top->hwnd;
 
             user32_activate(&call, activated_hwnd, WA_ACTIVE);
-            user32_focus_activated(&call, activated_hwnd);
         }
         activated = TRUE;
     }
