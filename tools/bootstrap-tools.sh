@@ -195,6 +195,28 @@ if [ "$(cat "$FREEDOS_DIR/.packages-sha256" 2>/dev/null)" != "$FREEDOS_STAMP" ];
     printf '%s\n' "$FREEDOS_STAMP" > "$FREEDOS_DIR/.packages-sha256"
 fi
 
+# Setup's CD carries FreeDOS 1.4's base group (ADR-603), each package's zip as
+# FreeDOS's repository serves it, its sources inside: fetched into the cache
+# only, each checked against tools/freedos-base.txt's SHA-256, never unpacked
+# here and never committed.
+FREEDOS14_URL="https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/1.4"
+mkdir -p "$CACHE_DIR"
+while read -r package digest size _group; do
+    case "$package" in
+    '' | '#'*) continue ;;
+    esac
+    archive="$CACHE_DIR/freedos-$package-$digest.zip"
+    if [ ! -s "$archive" ]; then
+        log "downloading FreeDOS 1.4's $package"
+        curl -fSL --no-progress-meter -o "$archive.part" "$FREEDOS14_URL/base/$package.zip"
+        mv "$archive.part" "$archive"
+    fi
+    if [ "$(sha256sum "$archive" | cut -d' ' -f1)" != "$digest" ]; then
+        printf "FreeDOS 1.4's %s does not match its pinned digest: %s\n" "$package" "$archive" >&2
+        exit 1
+    fi
+done < "$PROJECT_ROOT/tools/freedos-base.txt"
+
 log "verifying"
 PATH="$TOOLS_DIR/usr/bin:$TOOLS_DIR/usr/sbin:$PATH"
 LD_LIBRARY_PATH="$TOOLS_DIR/usr/lib/x86_64-linux-gnu:${LD_LIBRARY_PATH:-}"

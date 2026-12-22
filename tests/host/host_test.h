@@ -56,7 +56,10 @@ void test_f95_setup(void);
 void test_f95_components(void);
 void test_setup_look(void);
 void test_setup_mbr(void);
+void test_setup_zip(void);
+void test_setup_freedos(void);
 void test_setup_volume(void);
+void test_setup_packages(void);
 void test_setup_target(void);
 
 void test_boot_objects(void);

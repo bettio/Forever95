@@ -45,4 +45,11 @@ void cab_inflate_start(CabInflate *state);
 cab_inflate_result_t cab_inflate_block(CabInflate *state, const uint8_t *in, uint32_t in_size,
                                        uint8_t *out, uint32_t out_size);
 
+/**
+ * @brief Inflate a deflate stream with no MSZIP signature, a ZIP entry's,
+ *        into exactly @p out_size bytes
+ */
+cab_inflate_result_t cab_inflate_raw(CabInflate *state, const uint8_t *in, uint32_t in_size,
+                                     uint8_t *out, uint32_t out_size);
+
 #endif

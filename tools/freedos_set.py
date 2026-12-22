@@ -1,0 +1,322 @@
+#!/usr/bin/env python3
+# Copyright 2026 Davide Bettio <davide@uninstall.it>
+#
+# SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+"""Make what Setup's CD says of the FreeDOS it carries (ADR-603).
+
+  FREEDOS.INI  [FreeDOS] Version=; [Groups], what the wizard offers, each
+               GROUP=its name; [Packages], each PACKAGE=GROUP, its files'
+               bytes and how many they are with their folders, then the same
+               of its sources. The packages of the group ALWAYS are no
+               choice: they start FreeDOS.
+  BOOT.BIN     three sectors: the master boot record's code FreeDOS's FDISK
+               writes, then the FAT16 and the FAT32 boot sector its SYS writes,
+               the one that reads by sector number
+
+The packages are FreeDOS's own zips, as tools/bootstrap-tools.sh fetched them,
+each pinned by tools/freedos-base.txt; the CD carries them as they are, with
+their sources. The boot code is inside FDISK.EXE and SYS.COM, which UPX
+packed: it is unpacked here, each checked against the sums UPX keeps, and
+each sector against the hash it has below.
+
+  freedos_set.py --list LIST --cache DIR --out DIR [--package NAME...]
+"""
+import argparse
+import hashlib
+import os
+import re
+import struct
+import sys
+import zipfile
+import zlib
+
+VERSION = "1.4"
+ALWAYS = "ALWAYS"
+# The wizard's page has room for these six; the letter after each & chooses the group.
+GROUPS = [
+    ("DISK", "&Disk tools"),
+    ("FILES", "&File and text commands"),
+    ("MEMORY", "&Memory and drivers"),
+    ("KEYBOARD", "&Keyboards and languages"),
+    ("EDITORS", "&Editors and programming"),
+    ("HELP", "&Help and examples"),
+]
+SHORT_NAME = re.compile(r"^[A-Z0-9_$~!#%&@^'(){}`-]{1,8}(\.[A-Z0-9_$~!#%&@^'(){}`-]{1,3})?$")
+
+SECTOR = 512
+# Each boot sector's place in its program once unpacked, and what it is there.
+MBR = ("fdisk", "BIN/FDISK.EXE", 0xD5B2,
+       "b3dd99593c7f7e1a5f5b3d01bb65c757385a168c6de04f6f181f297027c5ef92")
+FAT16 = ("kernel", "BIN/SYS.COM", 0x2EC8,
+         "39586cd0f55f7732791a990770163d4af9827623e418203921d6f23819b94cb5")
+FAT32 = ("kernel", "BIN/SYS.COM", 0x32C8,
+         "eb86f238f70d559f3dc66d082fc55c8459c77b4fe9e2fa9d48c440cf4a7c9a74")
+
+# What UPX says of its packing: a .COM's NRV2B through 16 bits at a time, an .EXE's through 8.
+UPX_DOS_COM = 1
+UPX_DOS_EXE = 3
+UPX_NRV2B_LE16 = 4
+UPX_NRV2B_8 = 3
+# The filter that makes calls and jumps absolute, their high byte first.
+UPX_FILTER_CALLS = 6
+COM_START = 0x100
+
+
+class Package:
+    def __init__(self, name, digest, size, group):
+        self.name = name
+        self.digest = digest
+        self.size = size
+        self.group = group
+
+    @property
+    def dos_name(self):
+        return self.name.upper()
+
+
+def read_list(path):
+    """The pinned packages, in the list's order."""
+    packages = []
+    with open(path, encoding="ascii") as lines:
+        for number, line in enumerate(lines, 1):
+            fields = line.split()
+            if not fields or fields[0].startswith("#"):
+                continue
+            if len(fields) != 4:
+                raise ValueError(f"{path}:{number}: a package, its SHA-256, its size, its group")
+            package = Package(fields[0], fields[1], int(fields[2]), fields[3])
+            if package.group != ALWAYS and package.group not in dict(GROUPS):
+                raise ValueError(f"{path}:{number}: no group is called {package.group}")
+            packages.append(package)
+    return packages
+
+
+def package_path(cache, package):
+    return os.path.join(cache, f"freedos-{package.name}-{package.digest}.zip")
+
+
+def open_package(cache, package):
+    """The package's zip, its bytes the pinned ones, every name in it one DOS can use."""
+    path = package_path(cache, package)
+    with open(path, "rb") as file:
+        digest = hashlib.sha256(file.read()).hexdigest()
+    if digest != package.digest:
+        raise ValueError(f"{path} does not hold the pinned package")
+    archive = zipfile.ZipFile(path)
+    for entry in archive.infolist():
+        parts = entry.filename.rstrip("/").split("/")
+        if not all(SHORT_NAME.match(part.upper()) for part in parts):
+            raise ValueError(f"{package.name}: {entry.filename} is no DOS path")
+        if entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
+            raise ValueError(f"{package.name}: {entry.filename} is packed in a way Setup cannot read")
+    return archive
+
+
+def is_source(name):
+    return name.upper().startswith("SOURCE/")
+
+
+def sizes(archive):
+    """The bytes of the package's files and how many they are, folders with them;
+    then the same of its sources."""
+    answer = []
+    for sources in (False, True):
+        entries = [entry for entry in archive.infolist()
+                   if not entry.is_dir() and is_source(entry.filename) == sources]
+        folders = {entry.filename[:at].upper() for entry in entries
+                   for at, char in enumerate(entry.filename) if char == "/"}
+        answer += [sum(entry.file_size for entry in entries), len(entries) + len(folders)]
+    return answer
+
+
+class PackedCopy:
+    """An item that repeats bytes which the result has already."""
+
+    def __init__(self, distance, length):
+        self.distance = distance
+        self.length = length
+
+
+def whole_byte(source):
+    """Take the next byte of the stream, or complain that there is none."""
+    for byte in source:
+        return byte
+    raise ValueError("stream stops before its end")
+
+
+def single_bits(source, size):
+    """Yield the single bits of the stream, taking a group only when a bit of it is needed."""
+    while True:
+        group = 0
+        for shift in range(0, size, 8):
+            group |= whole_byte(source) << shift
+        for place in reversed(range(size)):
+            yield group >> place & 1
+
+
+def long_number(flags):
+    """Read a number written as pairs of a digit and a flag that tells whether it is complete."""
+    number = 1
+    complete = False
+    while not complete:
+        number = number * 2 + next(flags)
+        complete = next(flags)
+    return number
+
+
+def copy_length(flags, distance):
+    """Read the length of a copy, which depends in part on how far back the copy reaches."""
+    high = next(flags)
+    short = high * 2 + next(flags)
+    length = short + 1 if short else long_number(flags) + 3
+    return length + 1 if distance > 3328 else length
+
+
+def read_items(source, flags):
+    """Yield the items up to the end mark: an int for a plain byte, a PackedCopy for a repeat."""
+    distance = 1
+    while True:
+        if next(flags):
+            yield whole_byte(source)
+            continue
+        number = long_number(flags)
+        if number != 2:
+            distance = (number - 3) * 256 + whole_byte(source) + 1
+            # The end mark is a distance of 0 in 32 bits, but Python's numbers do not wrap.
+            if distance & 0xFFFFFFFF == 0:
+                return
+        yield PackedCopy(distance, copy_length(flags, distance))
+
+
+def nrv2b(packed, bits):
+    """Unpack an NRV2B stream whose single bits come in groups of 8 or 16.
+
+    Raises ValueError if the stream is cut short or refers to bytes before the result.
+    """
+    # Both readers must share one iterator, since whole bytes lie between the groups of bits.
+    source = iter(packed)
+    flags = single_bits(source, bits)
+    result = bytearray()
+    for item in read_items(source, flags):
+        if isinstance(item, PackedCopy):
+            if item.distance > len(result):
+                raise ValueError("distance reaches before the beginning")
+            # Byte by byte, because a copy may go on into bytes that it has itself added.
+            for _ in range(item.length):
+                result.append(result[-item.distance])
+        else:
+            result.append(item)
+    return bytes(result)
+
+
+def calls_relative(code, start):
+    """Undo UPX's filter 6: each call's and jump's operand relative again, low byte first.
+
+    UPX added to each operand its own place, the byte after the opcode's.
+    """
+    out = bytearray(code)
+    at = 0
+    while at + 3 <= len(out):
+        if out[at] in (0xE8, 0xE9):
+            absolute = out[at + 1] << 8 | out[at + 2]
+            struct.pack_into("<H", out, at + 1, (absolute - (at + 1) - start) & 0xFFFF)
+            at += 3
+        else:
+            at += 1
+    return bytes(out)
+
+
+def unpack_upx(program):
+    """A DOS program as it was before UPX packed it."""
+    header = program.find(b"UPX!")
+    if header < 0:
+        raise ValueError("not packed by UPX")
+    kind, method = program[header + 5], program[header + 6]
+    unpacked_sum, packed_sum = struct.unpack_from("<II", program, header + 8)
+    if (kind, method) == (UPX_DOS_COM, UPX_NRV2B_LE16):
+        size, packed_size = struct.unpack_from("<HH", program, header + 16)
+        filter_id, places, bits = program[header + 20], [header + 22], 16
+    elif (kind, method) == (UPX_DOS_EXE, UPX_NRV2B_8):
+        size = int.from_bytes(program[header + 16:header + 19], "little")
+        packed_size = int.from_bytes(program[header + 19:header + 22], "little")
+        filter_id, places, bits = program[header + 25], range(header + 27, header + 48), 8
+    else:
+        raise ValueError(f"packed by UPX as {kind}, {method}, which this does not know")
+    start = next((place for place in places
+                  if zlib.adler32(program[place:place + packed_size]) == packed_sum), None)
+    if start is None:
+        raise ValueError("UPX's packed bytes are not what their sum says")
+    unpacked = nrv2b(program[start:start + packed_size], bits)
+    if len(unpacked) != size or zlib.adler32(unpacked) != unpacked_sum:
+        raise ValueError("UPX's unpacked bytes are not what their sum says")
+    # The sum is the filtered bytes': the filter is undone after it.
+    if filter_id == UPX_FILTER_CALLS:
+        return calls_relative(unpacked, COM_START)
+    if filter_id != 0:
+        raise ValueError(f"UPX's filter {filter_id}, which this does not know")
+    return unpacked
+
+
+def boot_code(cache, packages):
+    """BOOT.BIN's three sectors, whichever packages the CD offers."""
+    by_name = {package.name: package for package in packages}
+    unpacked = {}
+    sectors = b""
+    for name, path, at, digest in (MBR, FAT16, FAT32):
+        if path not in unpacked:
+            unpacked[path] = unpack_upx(open_package(cache, by_name[name]).read(path))
+        sector = unpacked[path][at:at + SECTOR]
+        if hashlib.sha256(sector).hexdigest() != digest:
+            raise ValueError(f"{path} has another boot sector at {at:#x}")
+        sectors += sector
+    return sectors
+
+
+def set_text(cache, packages):
+    """FREEDOS.INI, for the packages the CD carries."""
+    used = {package.group for package in packages}
+    lines = ["; The FreeDOS packages this CD carries, for Setup's wizard.",
+             "[FreeDOS]", f"Version={VERSION}", "", "[Groups]",
+             *(f"{group}={name}" for group, name in GROUPS if group in used), "", "[Packages]"]
+    for package in packages:
+        numbers = " ".join(str(number) for number in sizes(open_package(cache, package)))
+        lines.append(f"{package.dos_name}={package.group} {numbers}")
+    return ("\r\n".join(lines) + "\r\n").encode("ascii")
+
+
+def write_if_changed(path, data):
+    try:
+        with open(path, "rb") as file:
+            if file.read() == data:
+                return
+    except FileNotFoundError:
+        pass
+    with open(path, "wb") as file:
+        file.write(data)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--list", required=True, help="tools/freedos-base.txt")
+    parser.add_argument("--cache", required=True, help="where the packages' zips are")
+    parser.add_argument("--out", required=True, help="the folder FREEDOS.INI and BOOT.BIN go to")
+    parser.add_argument("--package", action="append",
+                        help="a package the CD carries; every one of the list when none is named")
+    args = parser.parse_args()
+    try:
+        every = read_list(args.list)
+        names = args.package or [package.name for package in every]
+        carried = [package for package in every if package.name in names]
+        if len(carried) != len(set(names)):
+            raise ValueError("a package asked for is not in the list")
+        os.makedirs(args.out, exist_ok=True)
+        write_if_changed(os.path.join(args.out, "FREEDOS.INI"), set_text(args.cache, carried))
+        write_if_changed(os.path.join(args.out, "BOOT.BIN"), boot_code(args.cache, every))
+    except (OSError, ValueError, zipfile.BadZipFile) as error:
+        print(f"freedos_set: {error}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -341,16 +341,14 @@ void cab_inflate_start(CabInflate *state)
     state->window_filled = 0;
 }
 
-cab_inflate_result_t cab_inflate_block(CabInflate *state, const uint8_t *in, uint32_t in_size,
-                                       uint8_t *out, uint32_t out_size)
+/* A deflate stream from byte @p first of @p in, into exactly @p out_size bytes. */
+static cab_inflate_result_t inflate_stream(CabInflate *state, const uint8_t *in, uint32_t in_size,
+                                           uint32_t first, uint8_t *out, uint32_t out_size)
 {
-    Bits b = {in, in_size, 2, 0, 0, false};
+    Bits b = {in, in_size, first, 0, 0, false};
     Output output = {state, out, out_size, 0};
     uint32_t last = 0;
 
-    if (in_size < 2 || in[0] != 'C' || in[1] != 'K') {
-        return CabInflateNoSignature;
-    }
     while (last == 0) {
         Huffman literals;
         Huffman distances;
@@ -384,4 +382,20 @@ cab_inflate_result_t cab_inflate_block(CabInflate *state, const uint8_t *in, uin
     }
 
     return output.at == out_size ? CabInflateOk : CabInflateWrongSize;
+}
+
+cab_inflate_result_t cab_inflate_block(CabInflate *state, const uint8_t *in, uint32_t in_size,
+                                       uint8_t *out, uint32_t out_size)
+{
+    if (in_size < 2 || in[0] != 'C' || in[1] != 'K') {
+        return CabInflateNoSignature;
+    }
+
+    return inflate_stream(state, in, in_size, 2, out, out_size);
+}
+
+cab_inflate_result_t cab_inflate_raw(CabInflate *state, const uint8_t *in, uint32_t in_size,
+                                     uint8_t *out, uint32_t out_size)
+{
+    return inflate_stream(state, in, in_size, 0, out, out_size);
 }
