@@ -24,11 +24,13 @@
  *     deleted, and so on until none is left; every copy is deleted again;
  *   - names: every language id up to 5000h whose name is its own, not the
  *     name of id 0, and how many answer that name or nothing;
- *   - cuts: a name cut by nSize 0, 1, 8, 23 and 24, and unknown ids;
+ *   - cuts: a name cut by nSize 1, 8, 23 and 24, and unknown ids;
  *   - raw: VerQueryValueA on the program's own RT_VERSION as LoadResource
  *     gives it, a binary node and a text node;
  *   - short: GetFileVersionInfoA with dwLen 100 and 0, and how many bytes
- *     each wrote.
+ *     each wrote;
+ *   - zero: a name with nSize 0, last of all, because it ended the probe on
+ *     Windows 95.
  *
  * The calls are taken with GetProcAddress, so no VERSION.LIB is needed.
  */
@@ -296,13 +298,18 @@ static void q108v_cuts_phase(void)
 {
     q108v_cut("us", 0x0409, 260);
     q108v_cut("it8", 0x0410, 8);
-    q108v_cut("us0", 0x0409, 0);
     q108v_cut("us1", 0x0409, 1);
     q108v_cut("us23", 0x0409, 23);
     q108v_cut("us24", 0x0409, 24);
     q108v_cut("unknown1", 0x0001, 260);
     q108v_cut("unknown1234", 0x1234, 260);
+}
+
+/* The unknown id first: for a known one, a size of 0 is what faulted. */
+static void q108v_zero_phase(void)
+{
     q108v_cut("unknown0", 0x1234, 0);
+    q108v_cut("us0", 0x0409, 0);
 }
 
 /* @p count bytes at @p bytes as hex, 16 a line. */
@@ -441,7 +448,9 @@ void w95t_entry(void)
         q108v_short_phase();
         probe_phase("raw");
         q108v_raw_phase();
+        probe_env("end");
+        probe_phase("zero");
+        q108v_zero_phase();
     }
-    probe_env("end");
     probe_finish();
 }
