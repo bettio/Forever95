@@ -23,13 +23,14 @@
 /*
  * The menu loop (ADR-106): a menu bar pressed with the mouse, or a popup
  * menu from TrackPopupMenuEx. Like the move loop it holds the capture and
- * reads the system's queue itself, blocking while it is empty, and hands
- * nothing out while it runs; unlike it, it reads the keyboard's records in
+ * reads the system's queue itself, blocking while it is empty, and hands no
+ * input out while it runs; unlike it, it reads the keyboard's records in
  * their turn too, and leaves a press outside the menu in the queue for the
  * window it lands on (Q20MENU, menu_outside). Each time the queue runs dry
- * the owner is sent WM_ENTERIDLE, naming the popup open, if any. The
- * program's timers still come due while it runs, after its input, as
- * Windows 95's do (Q48CCA, status_menu: the probe's steps go on inside it).
+ * the owner is sent WM_ENTERIDLE, naming the popup open, if any. What the
+ * program posts is dispatched while it runs, before its input (Q41MDIB,
+ * remax), and its timers still come due, after it, as Windows 95's do
+ * (Q48CCA, status_menu: the probe's steps go on inside it).
  *
  * A popup opens in a window of class #32768 (menu_window.c), which the
  * loop draws itself as it changes. It keeps what was under it and puts it
@@ -1758,6 +1759,26 @@ static bool send_due_timers(const MenuLoop *loop)
 }
 
 /*
+ * Dispatch the oldest message the program posted, whichever window of the
+ * thread's it is for; false when there is none (Q41MDIB, remax: the client's
+ * own, posted while the frame's menu was open).
+ */
+static bool dispatch_posted(const MenuLoop *loop)
+{
+    MSG posted;
+
+    if (!user32_take_posted(loop->call, &posted)) {
+        return false;
+    }
+    /* What the message filters take is not dispatched (PROVISIONAL). */
+    if (!user32_filter_message(loop->call, &posted, USER32_MSGF_MENU)) {
+        (void) user32_dispatch(loop->call, &posted);
+    }
+
+    return true;
+}
+
+/*
  * What WM_ENTERIDLE names: the window of the deepest level whose item is
  * selected, or the open level's when none is; nothing with only the bar
  * armed, nor for a popup menu alone until a deeper level has opened, after
@@ -1796,9 +1817,9 @@ static void tell_idle(MenuLoop *loop, bool popup_named)
 
 /*
  * Read the queue until the loop ends, telling the owner each time it is
- * idle; false when the owner went meanwhile. A timer handed out ends the
- * idle as input does, so the owner is told again after it (PROVISIONAL:
- * Q48CCA's timers each queued a key).
+ * idle; false when the owner went meanwhile. Input and what the program
+ * posted end the idle, so the owner is told again after them, and a timer
+ * handed out does not (Q82MENU, mhover's count of the times it was told).
  */
 static menu_outcome_t run(MenuLoop *loop, bool popup_named)
 {
@@ -1810,6 +1831,10 @@ static menu_outcome_t run(MenuLoop *loop, bool popup_named)
         if (user32_window(loop->owner) == NULL) {
             return MenuCancelled;
         }
+        if (dispatch_posted(loop)) {
+            told_idle = false;
+            continue;
+        }
         if (!user32_peek_input(&record)) {
             const HoverWait *hover = next_hover(loop);
 
@@ -1819,7 +1844,6 @@ static menu_outcome_t run(MenuLoop *loop, bool popup_named)
                 continue;
             }
             if (send_due_timers(loop)) {
-                told_idle = false;
                 continue;
             }
             if (!told_idle) {

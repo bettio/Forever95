@@ -116,6 +116,34 @@ static void test_quit(void)
                 take(&anything, 0, &message) == WM_QUIT && message.wParam == 10);
 }
 
+/*
+ * A menu that is open has what the program posts dispatched (Q41MDIB, remax):
+ * the oldest first, and nothing else that waits.
+ */
+static void test_take_posted(void)
+{
+    MSG message;
+
+    reset();
+
+    GuiWindow *window = visible_window(TID);
+
+    invalidate(window);
+    gui_queue_quit(&queue, 7);
+    host_expect("a quit and a paint are not messages posted",
+                !gui_queue_take_posted(&queue, &message) && message.message == 0);
+
+    post(window->hwnd, MARK, 1);
+    post(0, MARK, 2);
+    host_expect("the oldest posted", gui_queue_take_posted(&queue, &message) &&
+                                         message.hwnd == window->hwnd && message.wParam == 1);
+    host_expect("then the thread's own", gui_queue_take_posted(&queue, &message) &&
+                                             message.hwnd == 0 && message.wParam == 2);
+    host_expect("and no more", !gui_queue_take_posted(&queue, &message));
+    host_expect("the quit waits for the program's own loop",
+                take(&anything, 0, &message) == WM_QUIT && message.wParam == 7);
+}
+
 /* A timer that fell behind fires once, not once per period missed (Q05TIMER). */
 static void test_timer_coalescing(void)
 {
@@ -532,6 +560,7 @@ void test_gui_queue(void)
     test_ahead_of_input();
     test_order();
     test_quit();
+    test_take_posted();
     test_timer_coalescing();
     test_timer_steps();
     test_timers();

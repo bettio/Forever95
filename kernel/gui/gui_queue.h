@@ -165,6 +165,13 @@ bool gui_queue_take_notice(GuiQueue *queue, MSG *out);
 bool gui_queue_ahead_of_input(const GuiQueue *queue, const GuiFilter *filter);
 
 /**
+ * @brief Take the oldest message posted, whatever it is, and nothing else
+ *
+ * @return false when nothing is posted; a quit asked for is not looked at
+ */
+bool gui_queue_take_posted(GuiQueue *queue, MSG *out);
+
+/**
  * @brief Queue pointer input for the thread
  *
  * @param input WM_MOUSEMOVE, WM_LBUTTONDOWN or WM_LBUTTONUP, with the window

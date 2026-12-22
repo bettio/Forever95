@@ -20099,6 +20099,31 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # What a program posts while its menu is open.
+    forever95_build_pe_fixture(
+        NAME app_gui_menu_waits
+        SOURCE app_gui_menu_waits.c
+        DEF kernel32_menu_waits.def
+        LIBRARIES user32_menu_waits.def
+        PROFILE minimal
+        OUT_VARIABLE gui_menu_waits_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.menu_waits
+        ALSO_CPU 486
+        APP "${gui_menu_waits_fixture}"
+        LABELS "gui;win32"
+        TIMEOUT 30
+        EXPECT
+            "TEST_BEGIN: gui.menu_waits"
+            "CHECK: gui_menu_waits_posted PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # What PeekMessageA without PM_REMOVE sees of the mouse and the keyboard: an
     # MFC program calls GetMessageA only once it has seen something.
     forever95_build_pe_fixture(

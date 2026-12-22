@@ -1850,7 +1850,8 @@ static void mark_destroying(GuiWindow *window)
 
 /*
  * The windows a window owns go before it does (PROVISIONAL: Q24FIND's owner
- * outlived its box, so the order was never measured).
+ * outlived its box, so the order was never measured). The windows its open
+ * menu is in are the menu loop's, which takes them away as it ends.
  */
 static void destroy_owned(const GuiCall *call, uint32_t hwnd)
 {
@@ -1861,7 +1862,8 @@ static void destroy_owned(const GuiCall *call, uint32_t hwnd)
         for (GuiWindow *window = gui_window_next(&user32_desktop()->windows, &cursor);
              window != NULL && owned == 0;
              window = gui_window_next(&user32_desktop()->windows, &cursor)) {
-            if (window->owner_hwnd == hwnd && !window->destroying) {
+            if (window->owner_hwnd == hwnd && !window->destroying &&
+                !user32_is_menu_window(window)) {
                 owned = window->hwnd;
             }
         }

@@ -578,6 +578,7 @@
 #define GUI_SIMPLE_STATIC_SUITE "gui.simple_static"
 #define GUI_CONTROL_MESSAGES_SUITE "gui.control_messages"
 #define GUI_MENU_TIMERS_SUITE "gui.menu_timers"
+#define GUI_MENU_WAITS_SUITE "gui.menu_waits"
 #define GUI_PEEK_INPUT_SUITE "gui.peek_input"
 #define GUI_RESIZE_CHILDREN_SUITE "gui.resize_children"
 #define GUI_MONO_BRUSH_SUITE "gui.mono_brush"
@@ -12381,6 +12382,12 @@ static const StatusCheck gui_clip_paint_checks[] = {
 
 #define GUI_CLIP_PAINT_CHECKS_LEN (sizeof(gui_clip_paint_checks) / sizeof(gui_clip_paint_checks[0]))
 
+static const StatusCheck gui_menu_waits_checks[] = {
+    {"gui_menu_waits_posted", APP_GUI_MENU_WAITS_POSTED},
+};
+
+#define GUI_MENU_WAITS_CHECKS_LEN (sizeof(gui_menu_waits_checks) / sizeof(gui_menu_waits_checks[0]))
+
 static const StatusCheck user_char_class_checks[] = {
     {"char_class_lower", APP_CHAR_CLASS_LOWER},
     {"char_class_alphanumeric", APP_CHAR_CLASS_ALPHANUMERIC},
@@ -15794,6 +15801,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, user_menu_sends_checks, USER_MENU_SENDS_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLIP_PAINT_SUITE) == 0) {
         run_gui_status_checks(context, gui_clip_paint_checks, GUI_CLIP_PAINT_CHECKS_LEN);
+    } else if (strcmp(name, GUI_MENU_WAITS_SUITE) == 0) {
+        run_gui_status_checks(context, gui_menu_waits_checks, GUI_MENU_WAITS_CHECKS_LEN);
     } else if (strcmp(name, USER_CHAR_CLASS_SUITE) == 0) {
         run_gui_status_checks(context, user_char_class_checks, USER_CHAR_CLASS_CHECKS_LEN);
     } else if (strcmp(name, GUI_FATAL_BOX_SUITE) == 0) {

@@ -1075,6 +1075,12 @@ void user32_wait_for_input_or_timer(const GuiCall *call);
  */
 bool user32_take_due_timer(const GuiCall *call, MSG *timer_out);
 
+/**
+ * @brief Take the oldest message posted to the caller's thread, for a modal
+ *        loop to dispatch; a WM_QUIT stays for the program's own loop
+ */
+bool user32_take_posted(const GuiCall *call, MSG *message_out);
+
 /* Show a drag outline over @p rect, replacing any shown, or take it away. */
 void user32_show_outline(RECT rect);
 void user32_hide_outline(void);

@@ -2093,6 +2093,9 @@
 #define APP_GUI_MENU_TIMERS_STACK_BALANCE 0x0004
 #define APP_GUI_MENU_TIMERS_IDLE_PAINT 0x0008
 
+/* gui.menu_waits, one bit per thing a program does while its menu is open. */
+#define APP_GUI_MENU_WAITS_POSTED 0x0001
+
 /* user.menuex, one bit per check the extended-menu program makes (Q82MEX). */
 #define APP_USER_MENUEX_LOADS 0x0001
 #define APP_USER_MENUEX_ITEMS 0x0002

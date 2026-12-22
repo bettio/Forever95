@@ -337,6 +337,15 @@ static GuiTimer *due_timer(GuiQueue *queue, const GuiFilter *filter, uint32_t no
     return best;
 }
 
+bool gui_queue_take_posted(GuiQueue *queue, MSG *out)
+{
+    static const GuiFilter anything;
+
+    memset(out, 0, sizeof(*out));
+
+    return take_posted(queue, &anything, true, out);
+}
+
 bool gui_queue_ahead_of_input(const GuiQueue *queue, const GuiFilter *filter)
 {
     for (uint32_t offset = 0; offset < queue->posted_count; offset++) {

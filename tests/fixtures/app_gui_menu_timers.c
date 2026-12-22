@@ -311,8 +311,8 @@ static void register_class(const char *name, void *procedure)
 
 /*
  * The timers run inside TrackPopupMenu, and the keys they press choose the
- * first item; the owner is told the menu is idle again after each tick
- * (PROVISIONAL: Q48CCA's timers each pressed a key).
+ * first item; the owner is told the menu is idle again after a key, not
+ * after a tick that pressed none (Q82MENU, mhover's count).
  */
 static unsigned long check_menu_timers(void)
 {
@@ -342,7 +342,7 @@ static unsigned long check_menu_timers(void)
     if (chosen == (int) ITEM_FIRST && ticks_inside == 3) {
         checks |= APP_GUI_MENU_TIMERS_INSIDE;
     }
-    if (idles == 3 && idles_at_tick[1] == 1 && idles_at_tick[2] == 2 && idles_at_tick[3] == 3) {
+    if (idles == 2 && idles_at_tick[1] == 1 && idles_at_tick[2] == 1 && idles_at_tick[3] == 2) {
         checks |= APP_GUI_MENU_TIMERS_IDLE;
     }
 

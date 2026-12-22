@@ -1035,6 +1035,25 @@ void user32_wait_for_input_until(const GuiCall *call, uint32_t deadline)
     wait_on_queue(call, true, deadline);
 }
 
+bool user32_take_posted(const GuiCall *call, MSG *message_out)
+{
+    GuiQueue *queue = caller_queue(call, false);
+    bool taken;
+
+    if (queue == NULL) {
+        return false;
+    }
+
+    gui_lock();
+    taken = gui_queue_take_posted(queue, message_out);
+    gui_unlock();
+    if (taken) {
+        user32_dde_carry_take(call, message_out);
+    }
+
+    return taken;
+}
+
 bool user32_take_due_timer(const GuiCall *call, MSG *timer_out)
 {
     GuiQueue *queue = caller_queue(call, false);
