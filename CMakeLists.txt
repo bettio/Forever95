@@ -421,6 +421,7 @@ target_compile_definitions(forever95_core PUBLIC CONFIG_VM86=1)
 target_sources(forever95_core PRIVATE
     kernel/arch/i386/vm86/decode.c
     kernel/arch/i386/vm86/low.c
+    kernel/arch/i386/vm86/protected.c
     kernel/arch/i386/vm86/run.c)
 
 # Every build reads the registry's defaults, which are made before the kernel.

@@ -36,6 +36,7 @@
 
 #ifdef CONFIG_VM86
 #include "low.h"
+#include "protected.h"
 #include "run.h"
 #endif
 
@@ -372,12 +373,16 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         return;
 
     case SYSCALL_VM86_RUN:
-    case SYSCALL_VM86_RUN_TIMED: {
+    case SYSCALL_VM86_RUN_TIMED:
+    case SYSCALL_PROTECTED_RUN: {
         TrapFrame *outer = thread_current()->serving;
 
         thread_current()->serving = frame;
-        frame->eax = id == SYSCALL_VM86_RUN_TIMED ? vm86_run_serve(frame->ecx, true, frame->edx)
-                                                  : vm86_run_serve(frame->ecx, false, 0);
+        if (id == SYSCALL_PROTECTED_RUN) {
+            frame->eax = vm86_protected_serve(frame->ecx, frame->edx);
+        } else {
+            frame->eax = vm86_run_serve(frame->ecx, id == SYSCALL_VM86_RUN_TIMED, frame->edx);
+        }
         thread_current()->serving = outer;
         return;
     }

@@ -49,7 +49,9 @@ typedef struct
  * the decision holds only until something can change it (ADR-353).
  *
  * @param frame The frame about to be returned with
- * @param fault_out Where the fault a refused code or stack selector would raise goes
+ * @param fault_out Where the fault a refused code or stack selector would raise goes, or
+ *                  NULL for a caller with no use for it (thread_enter_user, on whose stack
+ *                  calls into the program nest)
  * @return false when the code or stack selector cannot be returned to
  */
 bool user_frame_returnable(TrapFrame *frame, UserFrameFault *fault_out);

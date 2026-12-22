@@ -417,6 +417,7 @@
 #define VM86_RUN_SUITE "vm86.run"
 #define VM86_FLAGS_SUITE "vm86.flags"
 #define VM86_STOPPED_SUITE "vm86.stopped"
+#define VM86_PROTECTED_SUITE "vm86.protected"
 #define GUI_FOREIGN_NE_SUITE "gui.foreign_ne"
 #define GUI_W16_RUN_SUITE "gui.w16_run"
 #define GUI_W16_WATCH_SUITE "gui.w16_watch"
@@ -5617,6 +5618,35 @@ static void run_vm86_stopped_suite(const SuiteContext *context)
         {"hidden", APP_V86S_HIDDEN},
         {"nested", APP_V86S_NESTED},
         {"untimed", APP_V86S_UNTIMED},
+    };
+
+    scheduler_reset_stats();
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+    qemu_test_check("timer_kernel_ticks", kernel_ticks_accounted(scheduler_stats()));
+}
+
+/*
+ * ADR-334: a VM host's protected-mode code, run through the process's own
+ * descriptor table until it faults or its deadline comes.
+ */
+static void run_vm86_protected_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"registers", APP_PRUN_REGISTERS},
+        {"interrupts", APP_PRUN_INTERRUPTS},
+        {"privileged", APP_PRUN_PRIVILEGED},
+        {"gate", APP_PRUN_GATE},
+        {"page", APP_PRUN_PAGE},
+        {"absent", APP_PRUN_ABSENT},
+        {"refused", APP_PRUN_REFUSED},
+        {"nulled", APP_PRUN_NULLED},
+        {"deadline", APP_PRUN_DEADLINE},
+        {"past", APP_PRUN_PAST},
+        {"step", APP_PRUN_STEP},
+        {"popf", APP_PRUN_POPF},
+        {"flat", APP_PRUN_FLAT},
+        {"threads", APP_PRUN_THREADS},
+        {"not_run", APP_PRUN_NOT_RUN},
     };
 
     scheduler_reset_stats();
@@ -14976,6 +15006,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_vm86_flags_suite(context);
     } else if (strcmp(name, VM86_STOPPED_SUITE) == 0) {
         run_vm86_stopped_suite(context);
+    } else if (strcmp(name, VM86_PROTECTED_SUITE) == 0) {
+        run_vm86_protected_suite(context);
     } else if (strcmp(name, GUI_FOREIGN_NE_SUITE) == 0) {
         run_foreign_ne_suite(context);
 #ifdef CONFIG_GUI

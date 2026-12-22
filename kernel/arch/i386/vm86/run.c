@@ -9,44 +9,15 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "block.h"
 #include "decode.h"
 #include "libk.h"
-#include "low.h"
 #include "panic.h"
 #include "physmap.h"
 #include "process.h"
 #include "scheduler.h"
 #include "thread.h"
 #include "user_startup.h"
-
-/* The host's block (SYSCALL_VM86_RUN): GuestRegs, then what ended the run. */
-typedef struct
-{
-    uint32_t eax, ebx, ecx, edx, esi, edi, ebp, esp, eip, eflags;
-    uint16_t cs, ss, ds, es, fs, gs;
-    uint32_t vector;
-    uint32_t error;
-    uint32_t address;
-} Vm86Block;
-
-_Static_assert(sizeof(Vm86Block) == 64, "the host's block is 64 bytes");
-
-struct Vm86Run
-{
-    uint32_t block_address;
-    const Vm86Low *low;
-    /* The guest's interrupt flag: the real one stays on. */
-    bool interrupts;
-    /* The guest's NT: in the real flags it would make the kernel's own IRET a task return. */
-    bool nested;
-    /* SYSCALL_VM86_RUN_TIMED's deadline, on GetTickCount's clock. */
-    bool timed;
-    uint32_t until;
-    /* Whether the host asked to hear the guest turn its interrupts on (VM86_EFLAGS_WINDOW). */
-    bool window;
-    /* An STI turned them on: the run ends after one more instruction, the real TF set for it. */
-    bool shadow;
-};
 
 /*
  * The flags real-mode code keeps: the arithmetic ones and DF. IF is on and
@@ -69,8 +40,7 @@ struct Vm86Run
 /* What ends no run: the monitor did the instruction itself. */
 #define EMULATED 0xFFFFFFFFU
 
-/* Whether a timed run's deadline has come, the tick count read as GetTickCount reads it. */
-static bool deadline_passed(const Vm86Run *run)
+bool vm86_deadline_passed(const Vm86Run *run)
 {
     uint32_t now = scheduler_ticks() * MILLISECONDS_PER_TICK;
 
@@ -112,7 +82,7 @@ uint32_t vm86_run_serve(uint32_t block_address, bool timed, uint32_t until)
     run.window = timed && (block.eflags & VM86_EFLAGS_WINDOW) != 0;
 
     /* A deadline already past ends the run before its first instruction. */
-    if (deadline_passed(&run)) {
+    if (vm86_deadline_passed(&run)) {
         block.eflags = given_flags(&run, block.eflags & ~VM86_EFLAGS_WINDOW);
         block.vector = VM86_STOPPED_DEADLINE;
         block.error = 0;
@@ -423,7 +393,7 @@ void vm86_return(TrapFrame *frame)
     Vm86Run *run = thread != NULL ? thread->vm86_run : NULL;
     Vm86Block block;
 
-    if (run == NULL || run->shadow || !deadline_passed(run)) {
+    if (run == NULL || run->shadow || !vm86_deadline_passed(run)) {
         return;
     }
     block.vector = VM86_STOPPED_DEADLINE;

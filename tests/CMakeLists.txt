@@ -30669,6 +30669,49 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # ADR-334: a VM host's protected-mode code run through the process's own
+    # descriptor table, of either width, until it faults, as the processor
+    # raised it, or its deadline comes; a CS or SS nothing can run with ending
+    # the run before it starts, a fault in flat code it reached ending it too,
+    # and two threads each in a run of its own at once.
+    forever95_build_pe_fixture(
+        NAME app_vm86_protected
+        SOURCE app_vm86_protected.c
+        DEF kernel32_vm86_protected.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_VM86_PROTECTED_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME vm86.protected
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_VM86_PROTECTED_FIXTURE}"
+        LABELS "win32;thread"
+        EXPECT
+            "APP: entered"
+            "CHECK: registers PASS"
+            "CHECK: interrupts PASS"
+            "CHECK: privileged PASS"
+            "CHECK: gate PASS"
+            "CHECK: page PASS"
+            "CHECK: absent PASS"
+            "CHECK: refused PASS"
+            "CHECK: nulled PASS"
+            "CHECK: deadline PASS"
+            "CHECK: past PASS"
+            "CHECK: step PASS"
+            "CHECK: popf PASS"
+            "CHECK: flat PASS"
+            "CHECK: threads PASS"
+            "CHECK: not_run PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: timer_kernel_ticks PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "USER_EXCEPTION:"
+            "APP: fault"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     # ADR-269: no DOSHOST.EXE anywhere, so a DOS program answers 193 as before.
     forever95_add_qemu_test(
         NAME k32.foreign_no_host

@@ -154,6 +154,8 @@ static bool stack_refused(const TrapFrame *frame, UserFrameFault *fault)
 
 bool user_frame_returnable(TrapFrame *frame, UserFrameFault *fault_out)
 {
+    UserFrameFault fault;
+
     /* The IRET loads a virtual-8086 frame's segments as paragraphs, which cannot fault. */
     if (trap_frame_from_v86(frame)) {
         return true;
@@ -167,7 +169,14 @@ bool user_frame_returnable(TrapFrame *frame, UserFrameFault *fault_out)
         }
     }
 
-    return !code_refused(frame, fault_out) && !stack_refused(frame, fault_out);
+    if (!code_refused(frame, &fault) && !stack_refused(frame, &fault)) {
+        return true;
+    }
+    if (fault_out != NULL) {
+        *fault_out = fault;
+    }
+
+    return false;
 }
 
 void user_frame_refuse(TrapFrame *frame, const UserFrameFault *fault)

@@ -611,6 +611,20 @@ extern "C" {
 #define VM86_EFLAGS_WINDOW 0x100000U
 
 /*
+ * A VM host's protected-mode code (ADR-334), through the process's own
+ * descriptor table. ECX points at SYSCALL_VM86_RUN's block, its registers
+ * taken whole, EDX is the deadline as SYSCALL_VM86_RUN_TIMED's. It ends as
+ * VM86_EVENT_FAULT at the first fault, as the processor raised it and at the
+ * instruction: INT n is vector 13 with error n * 8 + 2, and a port, CLI, STI
+ * and HLT vector 13 with error 0; or as VM86_EVENT_STOPPED at the deadline. A
+ * CS or SS that cannot be loaded is a fault before the first instruction, and
+ * a data selector that cannot is null. EFLAGS' IF is not looked at, and comes
+ * back clear: it is on while the code runs, and the flag its program sees is
+ * the host's to keep.
+ */
+#define SYSCALL_PROTECTED_RUN 0xF033
+
+/*
  * A DOS host's console text, to the console's serial mirror as WriteConsoleA
  * would send it, but not drawn (ADR-306): the host draws the screen from its
  * program's video memory itself. ECX points at three words: the console

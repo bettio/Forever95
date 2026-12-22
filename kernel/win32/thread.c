@@ -23,6 +23,7 @@
 #include "shared_objects.h"
 #include "trap_return.h"
 #include "tss.h"
+#include "user_frame.h"
 #include "user_startup.h"
 #include "volume.h"
 #include "wait_queue.h"
@@ -435,7 +436,7 @@ TrapFrame *thread_set_entry(Thread *thread, uint32_t eip, uint32_t user_esp)
     return frame;
 }
 
-bool thread_enter_user(const TrapFrame *frame, uint32_t frame_size, uint32_t *result_out)
+bool thread_enter_user(TrapFrame *frame, uint32_t frame_size, uint32_t *result_out)
 {
     Thread *thread = current_thread;
 
@@ -452,13 +453,16 @@ bool thread_enter_user(const TrapFrame *frame, uint32_t frame_size, uint32_t *re
      * below the top of its kernel stack. It lies below the live stack, where
      * an interrupt's own frame would land, so it is built with interrupts off
      * and the kernel lock given up first (ADR-352): the call's return enters
-     * the kernel, and takes the lock again, like any entry.
+     * the kernel, and takes the lock again, like any entry. Whether the
+     * processor can return with it is decided here too, interrupts off, since
+     * another thread may have changed the process's table until now (ADR-353).
      */
     uint32_t flags = cpu_interrupts_save();
     uint32_t kernel_stack = (cpu_stack_pointer() - USER_CALL_STACK_MARGIN) & ~3U;
 
     if (thread->user_call_depth == THREAD_USER_CALL_DEPTH ||
-        kernel_stack < thread->kernel_stack.base + USER_CALL_STACK_RESERVE) {
+        kernel_stack < thread->kernel_stack.base + USER_CALL_STACK_RESERVE ||
+        !user_frame_returnable(frame, NULL)) {
         cpu_interrupts_restore(flags);
         return false;
     }

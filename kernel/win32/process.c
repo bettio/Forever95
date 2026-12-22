@@ -48,6 +48,7 @@
 
 #ifdef CONFIG_VM86
 #include "low.h"
+#include "protected.h"
 #include "run.h"
 #endif
 
@@ -1622,7 +1623,8 @@ static void give_up_kernel(void)
  * point. Whether the frame can be returned with is decided without the lock,
  * interrupts off; a fault that finds is the lock's work, and the frame it
  * leaves is decided on again. A virtual-8086 run is ended or kept on under
- * the lock too, after the preemption point as before.
+ * the lock too, after the preemption point as before; a protected-mode one,
+ * whose frame needs that decision, before it (ADR-334).
  */
 void process_return_to_user(TrapFrame *frame)
 {
@@ -1643,6 +1645,14 @@ void process_return_to_user(TrapFrame *frame)
             cpu_disable_interrupts();
             continue;
         }
+
+#ifdef CONFIG_VM86
+        if (vm86_protected_due()) {
+            scheduler_lock_enter();
+            cpu_enable_interrupts();
+            vm86_protected_stop(frame);
+        }
+#endif
 
         UserFrameFault fault;
 
@@ -1931,10 +1941,17 @@ static void report_fault(const TrapFrame *frame, uint32_t eip, uint32_t cr2)
 /*
  * A fault from flat code has its line whether a frame takes it or not; one
  * from a VM host's 16-bit code is the host's to serve, INT 21h among them, and
- * has its line only when it ends the process (ADR-265, ADR-268).
+ * has its line only when it ends the process (ADR-265, ADR-268). One in a VM
+ * host's protected-mode run ends the run instead, whatever the code (ADR-334).
  */
 void process_fault(TrapFrame *frame, uint32_t cr2)
 {
+#ifdef CONFIG_VM86
+    if (vm86_protected_running()) {
+        vm86_protected_fault(frame, cr2);
+    }
+#endif
+
     Thread *thread = thread_current();
     uint32_t code = exception_code(frame);
     uint32_t eip = frame->eip;

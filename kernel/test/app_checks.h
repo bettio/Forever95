@@ -208,6 +208,23 @@
 #define APP_V86S_NESTED 0x0100
 #define APP_V86S_UNTIMED 0x0200
 
+/* vm86.protected (ADR-334): protected-mode code run through the process's own table. */
+#define APP_PRUN_REGISTERS 0x0001
+#define APP_PRUN_INTERRUPTS 0x0002
+#define APP_PRUN_PRIVILEGED 0x0004
+#define APP_PRUN_GATE 0x0008
+#define APP_PRUN_PAGE 0x0010
+#define APP_PRUN_ABSENT 0x0020
+#define APP_PRUN_REFUSED 0x0040
+#define APP_PRUN_NULLED 0x0080
+#define APP_PRUN_DEADLINE 0x0100
+#define APP_PRUN_PAST 0x0200
+#define APP_PRUN_STEP 0x0400
+#define APP_PRUN_POPF 0x0800
+#define APP_PRUN_FLAT 0x1000
+#define APP_PRUN_THREADS 0x2000
+#define APP_PRUN_NOT_RUN 0x4000
+
 /* k32.seh_unwind, one bit per check the unwind program makes (ADR-247). */
 #define APP_SEHU_ORDER 0x0001
 #define APP_SEHU_RECORD 0x0002
