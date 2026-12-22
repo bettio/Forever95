@@ -12,9 +12,9 @@
  * invalidated, a band validated through them, an ellipse invalidated, each
  * read back with GetUpdateRgn and GetUpdateRect; the paint that follows,
  * whose DC's clip box is complex and whose drawing and erasing land only on
- * what was owed; RedrawWindow with a region; and the region ScrollWindowEx
- * fills. One bit per rule that held, with the app_checks signature
- * (ADR-029).
+ * what was owed; RedrawWindow with a region; the region ScrollWindowEx
+ * fills; and the children ScrollWindow takes along with the whole client.
+ * One bit per rule that held, with the app_checks signature (ADR-029).
  */
 
 #include "app_checks.h"
@@ -61,6 +61,8 @@ typedef struct
     RECT rcBound;
 } RGNDATAHEADER;
 
+#define WS_CHILD 0x40000000UL
+#define WS_VISIBLE 0x10000000UL
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define SW_SHOW 5
 #define COLOR_WINDOW 5
@@ -103,6 +105,9 @@ __declspec(dllimport) int __stdcall ScrollWindowEx(void *hWnd, int dx, int dy,
                                                    const RECT *prcScroll, const RECT *prcClip,
                                                    void *hrgnUpdate, RECT *prcUpdate,
                                                    unsigned int flags);
+__declspec(dllimport) int __stdcall ScrollWindow(void *hWnd, int XAmount, int YAmount,
+                                                 const RECT *lpRect, const RECT *lpClipRect);
+__declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) void *__stdcall CreateRectRgn(int nLeftRect, int nTopRect, int nRightRect,
                                                     int nBottomRect);
 __declspec(dllimport) void *__stdcall CreateEllipticRgn(int nLeftRect, int nTopRect,
@@ -322,6 +327,29 @@ static unsigned long check_scroll(void)
                : 0;
 }
 
+/*
+ * ScrollWindow with no rectangle takes every child along, one scrolled out of
+ * the window already too: that is how it comes back.
+ */
+static unsigned long check_children(void)
+{
+    RECT before;
+    RECT after;
+    void *child;
+
+    CALL(child = CreateWindowExA(0, "STATIC", "", WS_CHILD | WS_VISIBLE, 10, -80, 40, 20, window,
+                                 0, GetModuleHandleA(0), 0));
+    CALL(GetWindowRect(child, &before));
+    CALL(ScrollWindow(window, 0, 90, 0, 0));
+    CALL(GetWindowRect(child, &after));
+    CALL(DestroyWindow(child));
+
+    return child != 0 && same_rect(&after, before.left, before.top + 90, before.right,
+                                   before.bottom + 90)
+               ? APP_GUI_UPDATE_CHILDREN
+               : 0;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class;
@@ -350,6 +378,7 @@ void mainCRTStartup(void)
         bits |= check_erase();
         bits |= check_redraw();
         bits |= check_scroll();
+        bits |= check_children();
         CALL(DestroyWindow(window));
         CALL(DeleteObject(scratch));
     }

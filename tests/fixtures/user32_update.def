@@ -18,3 +18,5 @@ GetUpdateRgn@12
 GetUpdateRect@12
 RedrawWindow@16
 ScrollWindowEx@32
+ScrollWindow@20
+GetWindowRect@8

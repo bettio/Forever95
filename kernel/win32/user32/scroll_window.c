@@ -134,8 +134,8 @@ static uint32_t region_kind(const GuiRegion *left)
  * one when it is the client. Each is told WM_MOVE, and nothing more
  * (Q30DRAW, scr_children and scr_old).
  */
-static void carry_children(const GuiCall *call, const GuiWindow *window, RECT scroll, int32_t dx,
-                           int32_t dy)
+static void carry_children(const GuiCall *call, const GuiWindow *window, const RECT *scroll,
+                           int32_t dx, int32_t dy)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     GuiWindowList carried;
@@ -147,7 +147,7 @@ static void carry_children(const GuiCall *call, const GuiWindow *window, RECT sc
         if (child == NULL) {
             break;
         }
-        if (!gui_rect_is_empty(gui_rect_intersect(child->window, scroll))) {
+        if (scroll == NULL || !gui_rect_is_empty(gui_rect_intersect(child->window, *scroll))) {
             user32_carry_window(child, dx, dy);
             gui_window_list_add(windows, &carried, child);
         }
@@ -237,7 +237,7 @@ static uint32_t scroll_window(const GuiCall *call, DWORD hWnd, LONG dx, LONG dy,
     }
 
     if ((flags & SW_SCROLLCHILDREN) != 0) {
-        carry_children(call, window, prcScroll == NULL ? window->window : source_screen, dx, dy);
+        carry_children(call, window, prcScroll == NULL ? NULL : &source_screen, dx, dy);
         window = user32_window(hWnd);
         if (window == NULL) {
             return SCROLL_ERROR;
