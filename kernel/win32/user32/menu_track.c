@@ -273,7 +273,8 @@ static void take_system_menu(MenuLoop *loop)
         loop->system = window->system_menu;
         return;
     }
-    loop->system = gui_menu_system_create(menus(), window->owner_pid);
+    loop->system = gui_menu_system_create(menus(), window->owner_pid,
+                                          (window->ex_style & WS_EX_MDICHILD) != 0);
     loop->system_made = loop->system != 0;
 }
 

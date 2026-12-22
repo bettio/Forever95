@@ -1157,8 +1157,51 @@ static void menu_text(GfxSurface *surface, const GuiRegion *clip, int32_t x, int
     }
 }
 
+/*
+ * Where a maximized MDI child's icon and buttons lie in their items: the
+ * icon 4 pixels in and one down; the buttons a caption's own size, two down,
+ * the first two in from its item's left, the others at theirs (Q41MDIB
+ * bar_icon and bar_end). One held down is drawn so (PROVISIONAL).
+ */
+#define BAR_ICON_LEFT 4
+#define BAR_ICON_TOP 1
+#define BAR_ICON_SIZE 16
+#define BAR_BUTTON_WIDTH 16
+#define BAR_BUTTON_HEIGHT 14
+#define BAR_BUTTON_TOP 2
+#define BAR_FIRST_BUTTON_LEFT 2
+
+static void menu_picture(GfxSurface *surface, RECT limit_rect, RECT place, const GuiMenuItem *item,
+                         bool pushed, const GfxIconImage *icon)
+{
+    GfxRect limit = to_gfx(limit_rect);
+
+    if (item->bitmap == GUI_MENU_PICTURE_SYSTEM) {
+        if (icon != NULL) {
+            gfx_icon_draw(surface, &limit, place.left + BAR_ICON_LEFT, place.top + BAR_ICON_TOP,
+                          BAR_ICON_SIZE, BAR_ICON_SIZE, icon,
+                          GFX_ICON_DRAW_MASK | GFX_ICON_DRAW_IMAGE, NULL, false);
+        }
+        return;
+    }
+
+    bool grayed = item->bitmap == GUI_MENU_PICTURE_MINIMIZE_GRAYED ||
+                  item->bitmap == GUI_MENU_PICTURE_CLOSE_GRAYED;
+    bool first = item->bitmap == GUI_MENU_PICTURE_MINIMIZE ||
+                 item->bitmap == GUI_MENU_PICTURE_MINIMIZE_GRAYED;
+    int32_t left = place.left + (first ? BAR_FIRST_BUTTON_LEFT : 0);
+    RECT button = {left, place.top + BAR_BUTTON_TOP, left + BAR_BUTTON_WIDTH,
+                   place.top + BAR_BUTTON_TOP + BAR_BUTTON_HEIGHT};
+    const GuiGlyph *glyph = first                                      ? &minimize_glyph
+                            : item->bitmap == GUI_MENU_PICTURE_RESTORE ? &restore_glyph
+                                                                       : &close_glyph;
+
+    caption_button_in(surface, &limit, button, glyph, pushed && !grayed, !grayed);
+}
+
 void gui_paint_menu_bar(GfxSurface *surface, const GuiRegion *visible, RECT bar,
-                        const GuiMenu *menu, uint32_t highlighted, bool byte_aligned)
+                        const GuiMenu *menu, uint32_t highlighted, bool byte_aligned,
+                        const GfxIconImage *icon)
 {
     GfxFace face = gui_font_interface_face(GuiFontMenu);
     int32_t text_top = bar.top + (GUI_MENU_BAR_ITEM_HEIGHT - gfx_face_height(&face)) / 2;
@@ -1177,6 +1220,10 @@ void gui_paint_menu_bar(GfxSurface *surface, const GuiRegion *visible, RECT bar,
             bool selected = position == highlighted;
 
             if (gui_menu_owner_drawn(item)) {
+                continue;
+            }
+            if (gui_menu_picture(item)) {
+                menu_picture(surface, clip_rect, place, item, selected, icon);
                 continue;
             }
             if (selected) {

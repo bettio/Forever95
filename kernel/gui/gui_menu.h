@@ -97,6 +97,22 @@ extern "C" {
  */
 #define GUI_MENU_SEPARATOR (GUI_MF_SEPARATOR | GUI_MF_ENABLE_MASK)
 
+/*
+ * The pictures a frame's menu bar has for its maximized MDI child: the child's
+ * icon and the buttons, which are drawn, not bitmaps. Each stands in an item's
+ * bitmap, by the number later SDKs give it (HBMMENU_SYSTEM and the others).
+ */
+#define GUI_MENU_PICTURE_SYSTEM 1U
+#define GUI_MENU_PICTURE_RESTORE 2U
+#define GUI_MENU_PICTURE_MINIMIZE 3U
+#define GUI_MENU_PICTURE_CLOSE 5U
+#define GUI_MENU_PICTURE_CLOSE_GRAYED 6U
+#define GUI_MENU_PICTURE_MINIMIZE_GRAYED 7U
+
+/* How wide the items are that show them (Q41MDIB max: 14 to 34, then 18 each). */
+#define GUI_MENU_PICTURE_ICON_WIDTH 20
+#define GUI_MENU_PICTURE_BUTTON_WIDTH 18
+
 /* CheckMenuItem's and EnableMenuItem's answer for an item that is not there. */
 #define GUI_MENU_NO_ITEM 0xFFFFFFFFU
 
@@ -385,9 +401,11 @@ typedef struct GuiMenuSystemState
  * selected, and the popup is what GetSystemMenu answers (Q27KMENU). Every
  * item starts enabled; gui_menu_system_ready sets them.
  *
+ * @param mdi_child An MDI client's child's: closed by Ctrl+F4, and with Next
+ *        below Close, which Ctrl+F6 does
  * @return the outer menu, or 0 when the pool is full
  */
-uint32_t gui_menu_system_create(GuiMenus *menus, uint32_t owner_pid);
+uint32_t gui_menu_system_create(GuiMenus *menus, uint32_t owner_pid, bool mdi_child);
 
 /**
  * @brief Set a system menu popup's states for a window about to open it
@@ -451,6 +469,13 @@ bool gui_menu_command_popup(GuiMenus *menus, uint32_t handle, uint32_t command, 
  * whatever was asked).
  */
 bool gui_menu_owner_drawn(const GuiMenuItem *item);
+
+/**
+ * @brief Whether an item shows one of the window system's own pictures, a
+ *        maximized MDI child's icon or a button of its (GUI_MENU_PICTURE_SYSTEM
+ *        and its kin): as wide as the picture, whatever the font
+ */
+bool gui_menu_picture(const GuiMenuItem *item);
 
 /* What gui_menu_bar_hit and gui_menu_popup_hit answer for a point on no item. */
 #define GUI_MENU_NO_POSITION 0xFFFFFFFFU

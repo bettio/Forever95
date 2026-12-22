@@ -519,7 +519,7 @@ static void test_system_menu(void)
 
     init_menus(&menus);
 
-    uint32_t outer = gui_menu_system_create(&menus, OWNER);
+    uint32_t outer = gui_menu_system_create(&menus, OWNER, false);
     uint32_t popup = gui_menu_submenu(&menus, outer, 0);
 
     host_expect("two menus", outer != 0 && popup != 0 && gui_menu_live(&menus) == 2);
@@ -573,6 +573,32 @@ static void test_system_menu(void)
 
     host_expect("both go with the outer menu",
                 gui_menu_destroy(&menus, outer) && gui_menu_live(&menus) == 0);
+}
+
+/*
+ * An MDI client's child's own, as on Windows 95 (PROVISIONAL): Ctrl+F4 closes
+ * it, Next comes last.
+ */
+static void test_mdi_system_menu(void)
+{
+    static GuiMenus menus;
+    char close[GUI_MENU_TEXT_SIZE];
+    char next[GUI_MENU_TEXT_SIZE];
+    uint32_t length = 0;
+
+    init_menus(&menus);
+
+    uint32_t popup = gui_menu_submenu(&menus, gui_menu_system_create(&menus, OWNER, true), 0);
+
+    expect_answer("nine items", gui_menu_item_count(&menus, popup), 9);
+    expect_answer("Close after the first line", gui_menu_item_id(&menus, popup, 6), 0xF060);
+    expect_answer("a line of its own", gui_menu_state(&menus, popup, 7, GUI_MF_BYPOSITION), 0x803);
+    expect_answer("Next last", gui_menu_item_id(&menus, popup, 8), 0xF040);
+    host_expect("their texts",
+                gui_menu_string(&menus, popup, 0xF060, 0, close, sizeof(close), &length) &&
+                    gui_menu_string(&menus, popup, 0xF040, 0, next, sizeof(next), &length));
+    host_expect_string("Close by Ctrl+F4", close, "&Close\tCtrl+F4");
+    host_expect_string("Next by Ctrl+F6", next, "Nex&t\tCtrl+F6");
 }
 
 /* A menu of @p count items, each a command's text or NULL for a separator. */
@@ -650,7 +676,7 @@ static void test_geometry(void)
                     (uint32_t) gui_menu_accelerator_left(gui_menu_find(&menus, edit), &face), 84);
     (void) gui_menu_destroy(&menus, edit);
 
-    uint32_t outer = gui_menu_system_create(&menus, OWNER);
+    uint32_t outer = gui_menu_system_create(&menus, OWNER, false);
     uint32_t system = gui_menu_submenu(&menus, outer, 0);
     int32_t width = 0;
     int32_t height = 0;
@@ -1098,6 +1124,7 @@ void test_gui_menu(void)
     test_built_menu();
     test_program_menu();
     test_system_menu();
+    test_mdi_system_menu();
     test_geometry();
     test_owner_drawn();
 

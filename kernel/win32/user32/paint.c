@@ -615,10 +615,23 @@ static void draw_bar_item(const GuiCall *call, uint32_t hwnd, uint32_t position,
     user32_draw_menu_item(call, &draw);
 }
 
+/* The small icon a frame's menu bar shows for its maximized MDI child, or NULL. */
+static const GfxIconImage *bar_icon(const GuiMenu *menu)
+{
+    if (menu == NULL || menu->count == 0 || !gui_menu_picture(&menu->items[0])) {
+        return NULL;
+    }
+
+    const GuiWindow *child = user32_window(menu->items[0].data);
+
+    return child != NULL ? user32_caption_icon(child) : NULL;
+}
+
 /* The menu bar, or the part of it @p area covers, drawn as it is. */
 static void paint_bar_area(const GuiWindow *window, RECT area)
 {
     GfxSurface *surface = user32_surface();
+    const GuiMenu *menu = gui_menu_find(&user32_desktop()->menus, window->menu);
     GuiRegion visible;
 
     if (surface == NULL) {
@@ -627,9 +640,8 @@ static void paint_bar_area(const GuiWindow *window, RECT area)
 
     user32_visible(window, area, &visible);
     user32_draw_begin(&visible);
-    gui_paint_menu_bar(surface, &visible, user32_menu_bar_rect(window),
-                       gui_menu_find(&user32_desktop()->menus, window->menu), bar_highlight(window),
-                       byte_aligned(window));
+    gui_paint_menu_bar(surface, &visible, user32_menu_bar_rect(window), menu, bar_highlight(window),
+                       byte_aligned(window), bar_icon(menu));
     user32_draw_end();
 }
 

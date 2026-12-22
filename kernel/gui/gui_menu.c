@@ -421,6 +421,12 @@ bool gui_menu_owner_drawn(const GuiMenuItem *item)
     return (item->flags & GUI_MF_OWNERDRAW) != 0;
 }
 
+bool gui_menu_picture(const GuiMenuItem *item)
+{
+    return (item->flags & GUI_MF_BITMAP) != 0 && item->bitmap >= GUI_MENU_PICTURE_SYSTEM &&
+           item->bitmap <= GUI_MENU_PICTURE_MINIMIZE_GRAYED;
+}
+
 bool gui_menu_put(GuiMenus *menus, uint32_t handle, uint32_t position, const GuiMenuItem *item)
 {
     GuiMenu *menu = gui_menu_find(menus, handle);
@@ -737,12 +743,13 @@ bool gui_menu_string(GuiMenus *menus, uint32_t handle, uint32_t item, uint32_t f
 #define SC_MOVE 0xF010U
 #define SC_MINIMIZE 0xF020U
 #define SC_MAXIMIZE 0xF030U
+#define SC_NEXTWINDOW 0xF040U
 #define SC_CLOSE 0xF060U
 #define SC_RESTORE 0xF120U
 
 #define SYSTEM_MENU_GRAYED (GUI_MF_GRAYED | GUI_MF_DISABLED)
 
-uint32_t gui_menu_system_create(GuiMenus *menus, uint32_t owner_pid)
+uint32_t gui_menu_system_create(GuiMenus *menus, uint32_t owner_pid, bool mdi_child)
 {
     static const struct
     {
@@ -750,9 +757,8 @@ uint32_t gui_menu_system_create(GuiMenus *menus, uint32_t owner_pid)
         uint32_t flags;
         const char *text;
     } items[] = {
-        {SC_RESTORE, 0, "&Restore"},     {SC_MOVE, 0, "&Move"},         {SC_SIZE, 0, "&Size"},
-        {SC_MINIMIZE, 0, "Mi&nimize"},   {SC_MAXIMIZE, 0, "Ma&ximize"}, {0, GUI_MENU_SEPARATOR, ""},
-        {SC_CLOSE, 0, "&Close\tAlt+F4"},
+        {SC_RESTORE, 0, "&Restore"},   {SC_MOVE, 0, "&Move"},         {SC_SIZE, 0, "&Size"},
+        {SC_MINIMIZE, 0, "Mi&nimize"}, {SC_MAXIMIZE, 0, "Ma&ximize"}, {0, GUI_MENU_SEPARATOR, ""},
     };
     uint32_t outer = gui_menu_new(menus, owner_pid);
     uint32_t popup = gui_menu_new(menus, owner_pid);
@@ -771,6 +777,12 @@ uint32_t gui_menu_system_create(GuiMenus *menus, uint32_t owner_pid)
     for (uint32_t index = 0; index < sizeof(items) / sizeof(items[0]); index++) {
         (void) gui_menu_append(menus, popup, items[index].flags, items[index].id,
                                items[index].text);
+    }
+    (void) gui_menu_append(menus, popup, 0, SC_CLOSE,
+                           mdi_child ? "&Close\tCtrl+F4" : "&Close\tAlt+F4");
+    if (mdi_child) {
+        (void) gui_menu_append(menus, popup, GUI_MENU_SEPARATOR, 0, "");
+        (void) gui_menu_append(menus, popup, 0, SC_NEXTWINDOW, "Nex&t\tCtrl+F6");
     }
 
     return outer;
@@ -982,6 +994,11 @@ static int32_t owner_drawn_width(const GuiMenuItem *item, const GfxFace *face)
 
 static int32_t bar_item_width(const GuiMenuItem *item, const GfxFace *face, bool byte_aligned)
 {
+    if (gui_menu_picture(item)) {
+        return item->bitmap == GUI_MENU_PICTURE_SYSTEM ? GUI_MENU_PICTURE_ICON_WIDTH
+                                                       : GUI_MENU_PICTURE_BUTTON_WIDTH;
+    }
+
     int32_t width = gui_menu_owner_drawn(item)
                         ? owner_drawn_width(item, face)
                         : 2 * GUI_MENU_BAR_PADDING + gui_menu_label_width(item->text, face);

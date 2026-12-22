@@ -1123,6 +1123,9 @@ void user32_paint_caption_buttons(uint32_t hwnd);
 /** @brief The window whose system menu's popup is @p popup, as GetSystemMenu gave it, or NULL */
 GuiWindow *user32_system_menu_window(uint32_t popup);
 
+/** @brief The popup of a window's own system menu, made if it has none; 0 for one that gets none */
+uint32_t user32_system_popup(GuiWindow *window);
+
 /** @brief Gray a window's close box, or ungray it, and draw it again if that changed it */
 void user32_gray_close(GuiWindow *window, bool grayed);
 

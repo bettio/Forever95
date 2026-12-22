@@ -6479,11 +6479,24 @@ void user32_gray_close(GuiWindow *window, bool grayed)
     }
 }
 
+uint32_t user32_system_popup(GuiWindow *window)
+{
+    GuiMenus *menus = &user32_desktop()->menus;
+
+    if (window->system_menu == 0 && (window->style & WS_SYSMENU) != 0) {
+        window->system_menu = gui_menu_system_create(menus, window->owner_pid,
+                                                     (window->ex_style & WS_EX_MDICHILD) != 0);
+    }
+
+    return window->system_menu != 0 ? gui_menu_submenu(menus, window->system_menu, 0) : 0;
+}
+
 /*
  * The first call makes the window its own copy of the system menu, which
  * later calls answer and the menu loop opens; reverting drops the copy and
  * answers 0, and the next call makes a fresh one (Q27KMENU, revert). A
- * window without WS_SYSMENU has none.
+ * window without WS_SYSMENU is made none, but keeps the one it has: a
+ * maximized MDI child's is in its frame's menu bar (Q41MDIB max).
  */
 DWORD WINAPI u32_GetSystemMenu(DWORD hWnd, BOOL bRevert)
 {
@@ -6495,25 +6508,20 @@ DWORD WINAPI u32_GetSystemMenu(DWORD hWnd, BOOL bRevert)
     User32Desktop *state = user32_desktop();
     GuiWindow *window = user32_window(hWnd);
 
-    if (window != NULL && (window->style & WS_SYSMENU) != 0) {
-        if (bRevert) {
-            if (window->system_menu != 0) {
-                gui_menu_destroy(&state->menus, window->system_menu);
-                window->system_menu = 0;
-            }
-            /*
-             * The fresh copy's Close is enabled, and so is the close box from
-             * its next paint (PROVISIONAL: no paint after a revert measured):
-             * the revert draws nothing, and the grayed box stays on the
-             * screen meanwhile (Q27KMENU revert_now and revert_later).
-             */
-            window->close_grayed = false;
-        } else {
-            if (window->system_menu == 0) {
-                window->system_menu = gui_menu_system_create(&state->menus, window->owner_pid);
-            }
-            popup = gui_menu_submenu(&state->menus, window->system_menu, 0);
+    if (window != NULL && !bRevert) {
+        popup = user32_system_popup(window);
+    } else if (window != NULL && (window->style & WS_SYSMENU) != 0) {
+        if (window->system_menu != 0) {
+            gui_menu_destroy(&state->menus, window->system_menu);
+            window->system_menu = 0;
         }
+        /*
+         * The fresh copy's Close is enabled, and so is the close box from its
+         * next paint (PROVISIONAL: no paint after a revert measured): the
+         * revert draws nothing, and the grayed box stays on the screen
+         * meanwhile (Q27KMENU revert_now and revert_later).
+         */
+        window->close_grayed = false;
     }
 
     gui_gateway_leave(&call);

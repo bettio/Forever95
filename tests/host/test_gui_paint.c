@@ -447,7 +447,7 @@ static void test_menu_submenu_arrow(void)
     int32_t height;
 
     init_menus(&menus);
-    uint32_t outer = gui_menu_system_create(&menus, 1);
+    uint32_t outer = gui_menu_system_create(&menus, 1, false);
     uint32_t system = gui_menu_submenu(&menus, outer, 0);
     uint32_t edit = gui_menu_new(&menus, 1);
 

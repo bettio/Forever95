@@ -270,9 +270,12 @@ void gui_paint_group_box(GfxSurface *surface, const GuiRegion *visible, RECT rec
  *
  * @param highlighted A position, or GUI_MENU_NO_POSITION
  * @param byte_aligned Whether the window's class has CS_BYTEALIGNCLIENT
+ * @param icon What GUI_MENU_PICTURE_SYSTEM's item shows, the maximized MDI
+ *             child's small icon, or NULL
  */
 void gui_paint_menu_bar(GfxSurface *surface, const GuiRegion *visible, RECT bar,
-                        const GuiMenu *menu, uint32_t highlighted, bool byte_aligned);
+                        const GuiMenu *menu, uint32_t highlighted, bool byte_aligned,
+                        const GfxIconImage *icon);
 
 /**
  * @brief Draw a popup menu at @p popup, as gui_menu_popup_size sized it
