@@ -50,14 +50,6 @@ static size_t decode(Ps2Mouse *mouse, InputEvent out[PS2_MOUSE_EVENTS_MAX])
         dy = -delta(mouse->packet[2], (flags & Y_SIGN) != 0);
     }
 
-    if (dx != 0 || dy != 0) {
-        memset(&out[count], 0, sizeof(out[count]));
-        out[count].type = InputPointerMove;
-        out[count].u.move.dx = dx;
-        out[count].u.move.dy = dy;
-        count++;
-    }
-
     uint8_t buttons = flags & BUTTONS_MASK;
     uint8_t changed = buttons ^ mouse->buttons;
 
@@ -77,6 +69,14 @@ static size_t decode(Ps2Mouse *mouse, InputEvent out[PS2_MOUSE_EVENTS_MAX])
     }
 
     mouse->buttons = buttons;
+
+    if (dx != 0 || dy != 0) {
+        memset(&out[count], 0, sizeof(out[count]));
+        out[count].type = InputPointerMove;
+        out[count].u.move.dx = dx;
+        out[count].u.move.dy = dy;
+        count++;
+    }
 
     return count;
 }

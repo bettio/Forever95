@@ -11806,6 +11806,7 @@ static const StatusCheck gui_mouse_checks[] = {
     {"gui_mouse_released_off", APP_GUI_MOUSE_RELEASED_OFF},
     {"gui_mouse_shift", APP_GUI_MOUSE_SHIFT},
     {"gui_mouse_through", APP_GUI_MOUSE_THROUGH},
+    {"gui_mouse_press_first", APP_GUI_MOUSE_PRESS_FIRST},
 };
 
 #define GUI_MOUSE_CHECKS_LEN (sizeof(gui_mouse_checks) / sizeof(gui_mouse_checks[0]))

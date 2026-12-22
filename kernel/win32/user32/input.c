@@ -665,9 +665,10 @@ static void produce_button(uint8_t button, bool pressed)
  * that position (Q29BASE msgpos), while what each record means is still
  * decided at the caller's next GetMessageA, as Windows 95 has it wait in
  * the system's queue.
- * A move comes first, then each button, in the order the flags are listed;
- * an absolute move places the pointer at a fraction of the screen, and a
- * relative one takes it as far as the mouse's own counts would (ADR-630).
+ * Each button comes first, in the order the flags are listed, where the
+ * pointer is before the call moves it (Q112MOVE call); an absolute move then
+ * places the pointer at a fraction of the screen, and a relative one takes
+ * it as far as the mouse's own counts would (Q112MOVE mv, ADR-630).
  */
 void WINAPI u32_mouse_event(DWORD dwFlags, DWORD dx, DWORD dy, DWORD cButtons, DWORD dwExtraInfo)
 {
@@ -677,20 +678,6 @@ void WINAPI u32_mouse_event(DWORD dwFlags, DWORD dx, DWORD dy, DWORD cButtons, D
     (void) cButtons;
     (void) dwExtraInfo;
     gui_gateway_enter(&call, GuiOpMouseEvent);
-
-    if ((dwFlags & MOUSEEVENTF_MOVE) != 0) {
-        memset(&event, 0, sizeof(event));
-        if ((dwFlags & MOUSEEVENTF_ABSOLUTE) != 0) {
-            event.type = InputPointerAbsolute;
-            event.u.absolute.x = (uint16_t) dx;
-            event.u.absolute.y = (uint16_t) dy;
-        } else {
-            event.type = InputPointerMove;
-            event.u.move.dx = (int32_t) dx;
-            event.u.move.dy = (int32_t) dy;
-        }
-        produce(&event);
-    }
 
     if ((dwFlags & MOUSEEVENTF_LEFTDOWN) != 0) {
         produce_button(InputButtonLeft, true);
@@ -709,6 +696,20 @@ void WINAPI u32_mouse_event(DWORD dwFlags, DWORD dx, DWORD dy, DWORD cButtons, D
     }
     if ((dwFlags & MOUSEEVENTF_MIDDLEUP) != 0) {
         produce_button(InputButtonMiddle, false);
+    }
+
+    if ((dwFlags & MOUSEEVENTF_MOVE) != 0) {
+        memset(&event, 0, sizeof(event));
+        if ((dwFlags & MOUSEEVENTF_ABSOLUTE) != 0) {
+            event.type = InputPointerAbsolute;
+            event.u.absolute.x = (uint16_t) dx;
+            event.u.absolute.y = (uint16_t) dy;
+        } else {
+            event.type = InputPointerMove;
+            event.u.move.dx = (int32_t) dx;
+            event.u.move.dy = (int32_t) dy;
+        }
+        produce(&event);
     }
     user32_route_input();
 

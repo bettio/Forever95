@@ -86,9 +86,9 @@ static void test_buttons(void)
 
     host_expect_u32("seven events", (uint32_t) feed(bytes, sizeof(bytes)), 7);
     host_expect("left down", is_button(0, InputButtonLeft, true));
-    host_expect("the move comes first", is_move(1, 1, 0));
-    host_expect("then left up", is_button(2, InputButtonLeft, false));
-    host_expect("then right down", is_button(3, InputButtonRight, true));
+    host_expect("left up before the move", is_button(1, InputButtonLeft, false));
+    host_expect("and right down", is_button(2, InputButtonRight, true));
+    host_expect("the move comes last", is_move(3, 1, 0));
     host_expect("middle down", is_button(4, InputButtonMiddle, true));
     host_expect("right up", is_button(5, InputButtonRight, false));
     host_expect("middle up", is_button(6, InputButtonMiddle, false));
@@ -106,8 +106,8 @@ static void test_resync(void)
 
     host_expect_u32("a press and a move", (uint32_t) feed(bytes, sizeof(bytes)), 2);
     host_expect_u32("two bytes dropped", mouse.desyncs, 2);
-    host_expect("the move", is_move(0, 3, 0));
-    host_expect("the press", is_button(1, InputButtonLeft, true));
+    host_expect("the press", is_button(0, InputButtonLeft, true));
+    host_expect("the move", is_move(1, 3, 0));
 }
 
 static void test_repeated(void)

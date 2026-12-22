@@ -1548,6 +1548,7 @@
 #define APP_GUI_MOUSE_RELEASED_OFF 0x0040
 #define APP_GUI_MOUSE_SHIFT 0x0080
 #define APP_GUI_MOUSE_THROUGH 0x0100
+#define APP_GUI_MOUSE_PRESS_FIRST 0x0200
 
 /*
  * The gui.click_activate test (TG25): two processes' windows, the lower one

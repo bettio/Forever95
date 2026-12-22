@@ -23,7 +23,7 @@ extern "C" {
  */
 #define PS2_MOUSE_PACKET_SIZE 3U
 
-/* A move, and a change of each of the three buttons. */
+/* A change of each of the three buttons, and a move. */
 #define PS2_MOUSE_EVENTS_MAX 4U
 
 typedef struct
@@ -46,9 +46,10 @@ void ps2_mouse_init(Ps2Mouse *mouse);
 /**
  * @brief Take one byte from the mouse
  *
- * A complete packet gives the motion first, if there was any, then one
- * event per button that changed, left, right, middle. The timestamps are
- * left for the caller.
+ * A complete packet gives one event per button that changed, left, right,
+ * middle, and then the motion, if there was any: Windows 95 tells a press
+ * where the pointer was before the report moved it (Q112CNTS). The
+ * timestamps are left for the caller.
  *
  * @param out Room for PS2_MOUSE_EVENTS_MAX events
  * @return How many events the byte completed

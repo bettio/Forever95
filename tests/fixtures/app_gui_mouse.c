@@ -16,9 +16,10 @@
  * dragged off onto the child before it is released. Last, it holds Shift
  * down with keybd_event, and a move tells the child so. Then a child that
  * lets the pointer through, over another made after it and so below it,
- * hands a press to the one below, and where nothing lies below, to a. One
- * bit per thing the windows were told as they should have been, with the
- * app_checks signature (ADR-029).
+ * hands a press to the one below, and where nothing lies below, to a. A
+ * press and a move given in one call are told in that order, the press where
+ * the pointer was (Q112MOVE call). One bit per thing the windows were told as
+ * they should have been, with the app_checks signature (ADR-029).
  */
 
 #include "app_checks.h"
@@ -130,6 +131,7 @@ static int hit_seen;
 static int moved_after_hit;
 static int kid_moves;
 static long kid_last_move;
+static long kid_last_press;
 static unsigned int kid_last_keys;
 static int commands;
 static unsigned int command_wparam;
@@ -161,6 +163,8 @@ static long __stdcall kid_proc(void *hwnd, unsigned int message, unsigned int wp
         if (hit_seen && lparam == PACK(70, 30)) {
             moved_after_hit = 1;
         }
+    } else if (message == WM_LBUTTONDOWN) {
+        kid_last_press = lparam;
     }
     return DefWindowProcA(hwnd, message, wparam, lparam);
 }
@@ -346,6 +350,16 @@ void mainCRTStartup(void)
             bits |= APP_GUI_MOUSE_THROUGH;
         }
     }
+
+    place(KID_X, KID_Y);
+    pump();
+    mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_LEFTDOWN, 5, 0, 0, 0);
+    pump();
+    if (kid_last_press == PACK(70, 30) && kid_last_move == PACK(80, 30)) {
+        bits |= APP_GUI_MOUSE_PRESS_FIRST;
+    }
+    mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+    pump();
 
     DestroyWindow(window_b);
     DestroyWindow(window_a);
