@@ -99,6 +99,8 @@ typedef struct MenuLevel
     uint32_t save_at;
     bool items_owed;
     bool system_open;
+    /* The item whose menu is the next level; the pointer may have selected another since. */
+    uint32_t opener;
 } MenuLevel;
 
 typedef enum
@@ -109,15 +111,18 @@ typedef enum
 } menu_outcome_t;
 
 /*
- * What the pointer resting on an item does once its delay has passed: open
- * the popup item's level, or close the levels above the one it moved to.
+ * What waits on the resting pointer, the level it is about and the tick it
+ * happens at. The selected item's menu opens, and the levels above the
+ * pointer's close, each on a delay of its own: going back to the item that
+ * opened them stops no close, and its menu opens again after it (Q96HOVX,
+ * hs 12 and 13; Q100MHOV).
  */
-typedef enum
+typedef struct
 {
-    HoverNone,
-    HoverOpen,
-    HoverClose
-} hover_t;
+    bool waits;
+    uint32_t level;
+    uint32_t due;
+} HoverWait;
 
 /*
  * The delay, in steps of the 55 ms grid timers fire on (ADR-199): a level
@@ -180,10 +185,9 @@ typedef struct MenuLoop
     bool leftward;
     /* A level deeper than the first has opened since the loop began. */
     bool deeper_opened;
-    /* What the resting pointer does when its delay is up, from which level, and when. */
-    hover_t hover;
-    uint32_t hover_level;
-    uint32_t hover_due;
+    /* The menu of the item the pointer rests on, and the levels it left. */
+    HoverWait opening;
+    HoverWait closing;
 } MenuLoop;
 
 /* The command chosen reaches the owner as a posted WM_COMMAND, after the loop (Q20MENU). */
@@ -669,6 +673,7 @@ static void push_level(MenuLoop *loop)
     level->save_at = loop->save_at;
     level->items_owed = loop->items_owed;
     level->system_open = loop->system_open;
+    level->opener = loop->selected;
     loop->popup = 0;
     loop->popup_window = 0;
     loop->selected = GUI_MENU_NO_POSITION;
@@ -982,11 +987,32 @@ static uint32_t level_at(const MenuLoop *loop, int32_t x, int32_t y)
     return NO_LEVEL;
 }
 
-static void wait_hover(MenuLoop *loop, hover_t hover, uint32_t level)
+static void start_waiting(HoverWait *wait, uint32_t level)
 {
-    loop->hover = hover;
-    loop->hover_level = level;
-    loop->hover_due = gui_timer_due(scheduler_ticks(), HOVER_STEPS);
+    wait->waits = true;
+    wait->level = level;
+    wait->due = gui_timer_due(scheduler_ticks(), HOVER_STEPS);
+}
+
+/* A key or a press does at once what it does: nothing opens or closes by itself after it. */
+static void stop_waiting(MenuLoop *loop)
+{
+    loop->opening.waits = false;
+    loop->closing.waits = false;
+}
+
+/*
+ * The delay of the resting pointer's that is up first, or NULL while none
+ * runs. A close begins with the item's own delay or before it, so it is
+ * never the later of the two.
+ */
+static const HoverWait *next_hover(const MenuLoop *loop)
+{
+    if (loop->closing.waits) {
+        return &loop->closing;
+    }
+
+    return loop->opening.waits ? &loop->opening : NULL;
 }
 
 /* The open level's fields and a level's under it, traded, so either can be worked as the open one.
@@ -994,8 +1020,9 @@ static void wait_hover(MenuLoop *loop, hover_t hover, uint32_t level)
 static void trade_level(MenuLoop *loop, uint32_t level)
 {
     MenuLevel *under = &loop->under[level];
-    MenuLevel open = {loop->popup, loop->popup_window, loop->popup_rect, loop->selected,
-                      loop->saved, loop->save_at,      loop->items_owed, loop->system_open};
+    MenuLevel open = {loop->popup,      loop->popup_window, loop->popup_rect,
+                      loop->selected,   loop->saved,        loop->save_at,
+                      loop->items_owed, loop->system_open,  under->opener};
 
     loop->popup = under->popup;
     loop->popup_window = under->popup_window;
@@ -1008,12 +1035,56 @@ static void trade_level(MenuLoop *loop, uint32_t level)
     *under = open;
 }
 
+/* An item of any level selected by the mouse, the levels above it as they are. */
+static void select_on_level(MenuLoop *loop, uint32_t level, uint32_t position)
+{
+    if (level == loop->depth) {
+        select_item(loop, position, true);
+        return;
+    }
+    trade_level(loop, level);
+    select_item(loop, position, true);
+    trade_level(loop, level);
+}
+
 /*
- * The pointer on a level under the open one. Its item that opened the next
- * level keeps it open, and stops it closing. A press on another item closes
- * the levels above at once, and that level is the open one again (true).
- * Resting on another item selects it at once, the levels above still open,
- * and closes them after the delay (82D: hov 15-17, hcl).
+ * The pointer selects another item of a level. That level stays: an item
+ * under it that the pointer passed over on its way gives the selection back
+ * to the one that opened the level, and the close begun there stops
+ * (Q96HOVX, hs 2 and 4). The levels above it close after the delay, which
+ * the first item left them for began: the item that opened them does not
+ * start it over (hs 12), nor does any other (PROVISIONAL: not measured).
+ * The item's own menu opens after a delay from now.
+ */
+static void point_at(MenuLoop *loop, uint32_t level, uint32_t position)
+{
+    for (uint32_t under = 0; under < level; under++) {
+        select_on_level(loop, under, loop->under[under].opener);
+    }
+    if (loop->closing.waits && loop->closing.level < level) {
+        loop->closing.waits = false;
+    }
+    select_on_level(loop, level, position);
+    if (level < loop->depth && !(loop->closing.waits && loop->closing.level == level)) {
+        start_waiting(&loop->closing, level);
+    }
+
+    const GuiMenu *menu =
+        gui_menu_find(menus(), level < loop->depth ? loop->under[level].popup : loop->popup);
+
+    loop->opening.waits = false;
+    if (menu != NULL && position < menu->count && menu->items[position].submenu != 0) {
+        start_waiting(&loop->opening, level);
+    }
+}
+
+/*
+ * The pointer on a level under the open one. A press on any item but the
+ * one that opened the next level closes the levels above at once, and that
+ * level is the open one again (true). Resting on another item selects it at
+ * once, the levels above still open (82D: hov 15-17, hcl). A further move on
+ * the item selected changes nothing, but starts again a close that a key
+ * stopped (PROVISIONAL: not measured).
  */
 static bool back_to_level(MenuLoop *loop, uint32_t level, int32_t x, int32_t y, bool press)
 {
@@ -1025,53 +1096,34 @@ static bool back_to_level(MenuLoop *loop, uint32_t level, int32_t x, int32_t y, 
     if (position == GUI_MENU_NO_POSITION || (menu->items[position].flags & GUI_MF_SEPARATOR) != 0) {
         return false;
     }
-    if (position == under->selected) {
-        if (loop->hover == HoverClose && level + 1U == loop->depth) {
-            loop->hover = HoverNone;
-        }
-        return false;
-    }
-    if (press) {
+    if (press && position != under->opener) {
         while (loop->depth > level) {
             close_level(loop, false);
         }
         return true;
     }
-
-    trade_level(loop, level);
-    select_item(loop, position, true);
-    trade_level(loop, level);
-    wait_hover(loop, HoverClose, level);
+    if (position != under->selected || (position != under->opener && next_hover(loop) == NULL)) {
+        point_at(loop, level, position);
+    }
 
     return false;
 }
 
-/* The resting pointer's delay is up: a level opens, or the levels above the pointer's close. */
+/* A delay of the resting pointer's is up: the levels above it close, or its item's menu opens. */
 static void hover_now(MenuLoop *loop)
 {
-    hover_t hover = loop->hover;
-    const GuiMenuItem *item;
-
-    loop->hover = HoverNone;
-    /* What the pointer closed announces its parent's item as the mouse's (82:19-21). */
-    if (hover == HoverClose) {
-        while (loop->depth > loop->hover_level) {
+    if (loop->closing.waits) {
+        loop->closing.waits = false;
+        /* What the pointer closed announces its parent's item as the mouse's (82:19-21). */
+        while (loop->depth > loop->closing.level) {
             close_level_by(loop, true, true);
         }
+        return;
     }
-    item = popup_item(loop, loop->selected);
-    if (loop->depth == loop->hover_level && item != NULL && item->submenu != 0) {
-        if (hover == HoverOpen) {
-            (void) open_submenu(loop, false);
-        } else {
-            wait_hover(loop, HoverOpen, loop->depth);
-        }
+    loop->opening.waits = false;
+    if (loop->depth == loop->opening.level) {
+        (void) open_submenu(loop, false);
     }
-}
-
-static bool hover_due(const MenuLoop *loop)
-{
-    return loop->hover != HoverNone && (int32_t) (loop->hover_due - scheduler_ticks()) <= 0;
 }
 
 /* @p leave_out says the record is not to be dropped: it is the window's, or taken already. */
@@ -1109,6 +1161,9 @@ static menu_outcome_t on_pointer(MenuLoop *loop, const GuiInputRecord *record, b
         bool press = record->message == WM_LBUTTONDOWN ||
                      (loop->right_button && record->message == WM_RBUTTONDOWN);
 
+        if (press) {
+            stop_waiting(loop);
+        }
         if (level < loop->depth && !back_to_level(loop, level, record->x, record->y, press)) {
             return MenuGoOn;
         }
@@ -1119,10 +1174,6 @@ static menu_outcome_t on_pointer(MenuLoop *loop, const GuiInputRecord *record, b
                                 : GUI_MENU_NO_POSITION;
 
         if (position != GUI_MENU_NO_POSITION) {
-            uint32_t before = loop->selected;
-
-            select_item(loop, position, true);
-
             const GuiMenuItem *item = popup_item(loop, position);
 
             /*
@@ -1131,15 +1182,12 @@ static menu_outcome_t on_pointer(MenuLoop *loop, const GuiInputRecord *record, b
              * (SHOTSW16: Alt+F selects New, the pointer resting on it
              * opens its level).
              */
-            if (loop->selected != before && loop->hover != HoverClose) {
-                loop->hover = HoverNone;
-                if (item != NULL && item->submenu != 0) {
-                    wait_hover(loop, HoverOpen, loop->depth);
-                }
-            } else if (loop->hover == HoverNone && item != NULL && item->submenu != 0 && !press &&
-                       !release) {
-                wait_hover(loop, HoverOpen, loop->depth);
+            if (position != loop->selected && (item->flags & GUI_MF_SEPARATOR) == 0) {
+                point_at(loop, loop->depth, position);
+            } else if (next_hover(loop) == NULL && item->submenu != 0 && !press && !release) {
+                start_waiting(&loop->opening, loop->depth);
             }
+            item = popup_item(loop, position);
 
             /* A press on a popup item opens it at once, nothing selected (82:372-375). */
             if (press && item != NULL && item->submenu != 0 && position == loop->selected) {
@@ -1513,8 +1561,12 @@ static menu_outcome_t on_key(MenuLoop *loop, const GuiInputRecord *record)
     if (record->message != WM_KEYDOWN && record->message != WM_SYSKEYDOWN) {
         return MenuGoOn;
     }
-    /* A key takes over from the resting pointer (PROVISIONAL: not measured). */
-    loop->hover = HoverNone;
+    /*
+     * A key takes over from the resting pointer: no menu opens by itself
+     * after it (Q96HOVR, hkd and hkx), and no level closes (PROVISIONAL: not
+     * measured).
+     */
+    stop_waiting(loop);
 
     bool on_bar = loop->bar_item != GUI_MENU_NO_POSITION;
 
@@ -1664,7 +1716,9 @@ static menu_outcome_t run(MenuLoop *loop, bool popup_named)
             return MenuCancelled;
         }
         if (!user32_peek_input(&record)) {
-            if (hover_due(loop)) {
+            const HoverWait *hover = next_hover(loop);
+
+            if (hover != NULL && (int32_t) (hover->due - scheduler_ticks()) <= 0) {
                 hover_now(loop);
                 told_idle = false;
                 continue;
@@ -1686,8 +1740,8 @@ static menu_outcome_t run(MenuLoop *loop, bool popup_named)
                 continue;
             }
             /* Untimed unless a level waits on the pointer: a stalled loop must look stalled. */
-            if (loop->hover != HoverNone) {
-                user32_wait_for_input_until(loop->call, loop->hover_due);
+            if (hover != NULL) {
+                user32_wait_for_input_until(loop->call, hover->due);
             } else {
                 user32_wait_for_input_or_timer(loop->call);
             }

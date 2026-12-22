@@ -11844,6 +11844,49 @@ if(FOREVER95_GUI)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # The Start menu as a hand works it: a folder's menu open, the pointer
+    # comes to rest on the next folder, whose menu opens in its place, and a
+    # shortcut chosen there starts its program.
+    set(start_menu_dir "${CMAKE_CURRENT_BINARY_DIR}/disks_start_menu")
+    set(start_menu_programs "WINDOWS\\Start Menu\\Programs")
+    forever95_write_if_changed("${start_menu_dir}/start_menu.txt"
+        "# runtime.start_menu_rest's C:: two folders under Programs, each with a shortcut.\n"
+        "dir WINDOWS\n"
+        "file HELLO.EXE ${FOREVER95_PLAIN_APP}\n"
+        "file HELLO2.EXE ${FOREVER95_PLAIN_APP}\n"
+        "dir \"WINDOWS\\Start Menu\"\n"
+        "dir \"${start_menu_programs}\"\n"
+        "dir \"${start_menu_programs}\\First\"\n"
+        "dir \"${start_menu_programs}\\Second\"\n"
+        "link \"${start_menu_programs}\\First\\Two.lnk\" HELLO2.EXE\n"
+        "link \"${start_menu_programs}\\Second\\One.lnk\" HELLO.EXE\n")
+    forever95_build_disk(
+        NAME start_menu
+        MANIFEST "${start_menu_dir}/start_menu.txt"
+        FILES "${FOREVER95_PLAIN_APP}"
+        OUT_VARIABLE start_menu_disk)
+    forever95_add_runtime_test(
+        NAME runtime.start_menu_rest
+        INIT
+        SHELL "${FOREVER95_SHELL_PROGRAM}"
+        SYSTEM c_drive
+        CONSOLE_VIEW
+        LIBRARIES "${start_menu_disk}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/start_menu_rest.script"
+        INPUT_READY "RUN: waiting for input"
+        LABELS "runtime;gui;input;component"
+        TIMEOUT 40
+        EXPECT
+            "INIT: starting SHELL.EXE"
+            "LOADED: C:\\HELLO.EXE"
+            "INIT: the session ended to shut down"
+            "RUN: done"
+        REJECT
+            "LOADED: C:\\HELLO2.EXE"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     forever95_add_runtime_test(
         NAME runtime.shell
         INIT
@@ -19203,6 +19246,37 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: user_menu_cascade_hover PASS"
             "CHECK: user_menu_cascade_params PASS"
             "CHECK: user_menu_cascade_keyed_hover PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # The pointer over a menu's items while the menu of one is open, moved as a
+    # hand moves it: what closes, what opens and what stays (Q96HOVX,
+    # Q100MHOV).
+    forever95_build_pe_fixture(
+        NAME app_user_menu_crossing
+        SOURCE app_user_menu_crossing.c
+        DEF kernel32_menu_crossing.def
+        LIBRARIES user32_menu_crossing.def
+        PROFILE minimal
+        OUT_VARIABLE user_menu_crossing_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.menu_crossing
+        APP "${user_menu_crossing_fixture}"
+        LABELS "gui;win32;input"
+        TIMEOUT 30
+        EXPECT
+            "TEST_BEGIN: user.menu_crossing"
+            "CHECK: user_menu_crossing_rest PASS"
+            "CHECK: user_menu_crossing_enter PASS"
+            "CHECK: user_menu_crossing_back PASS"
+            "CHECK: user_menu_crossing_key PASS"
+            "CHECK: user_menu_crossing_press PASS"
+            "CHECK: user_menu_crossing_click PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

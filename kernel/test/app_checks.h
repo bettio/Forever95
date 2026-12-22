@@ -2060,6 +2060,14 @@
 #define APP_USER_MENU_CASCADE_PARAMS 0x0040
 #define APP_USER_MENU_CASCADE_KEYED_HOVER 0x0080
 
+/* user.menu_crossing, one bit per check the program crossing a menu's items makes (Q96HOVX). */
+#define APP_USER_MENU_CROSSING_REST 0x0001
+#define APP_USER_MENU_CROSSING_ENTER 0x0002
+#define APP_USER_MENU_CROSSING_BACK 0x0004
+#define APP_USER_MENU_CROSSING_KEY 0x0008
+#define APP_USER_MENU_CROSSING_PRESS 0x0010
+#define APP_USER_MENU_CROSSING_CLICK 0x0020
+
 /* user.menu_sends, one bit per check the sends-inside-loops program makes (run 9, part C). */
 #define APP_USER_MENU_SENDS_MENU 0x0001
 #define APP_USER_MENU_SENDS_MOVE 0x0002

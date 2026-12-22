@@ -1,0 +1,28 @@
+# The Start menu by a hand's moves: Start, Programs, and its first folder,
+# whose menu opens. Then the second folder, reached by one move and nudged by
+# another, as a hand that comes to rest does: the first folder's menu closes
+# and the second's opens beside it, and the click chooses its shortcut, which
+# starts C:\HELLO.EXE. With the first's menu still open, the click would land
+# beside every menu and start nothing. Shut Down... then ends the session.
+wait 5000
+move -291 227
+click left
+wait 1000
+move 61 -199
+wait 1000
+move 130 0
+wait 1000
+move 0 22
+wait 100
+move 1 0
+wait 1500
+move 80 0
+wait 200
+click left
+until LOADED: C:\HELLO.EXE
+wait 1000
+tap ctrl esc
+wait 1000
+tap u
+wait 2000
+tap ret

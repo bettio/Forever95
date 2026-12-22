@@ -1,0 +1,18 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+CreateWindowExA@48
+DestroyWindow@4
+ShowWindow@8
+DefWindowProcA@16
+CreatePopupMenu@0
+AppendMenuA@16
+DestroyMenu@4
+TrackPopupMenu@28
+SetTimer@16
+KillTimer@8
+FindWindowA@8
+IsWindowVisible@4
+GetWindowRect@8
+keybd_event@16
+mouse_event@20
