@@ -277,7 +277,7 @@ typedef struct
 static const Limit limits[] = {
     {"fill", 1800},
     {"hatch", 13000},
-    {"text_page", 21000},
+    {"text_page", 8400},
     {"copy_from_screen", 900},
     {"copy_to_screen", 900},
     {"copy_up", 900},
@@ -287,17 +287,17 @@ static const Limit limits[] = {
     {"stretch", 260000},
     {"picture_8", 5500},
     {"picture_24", 5500},
-    {"letter", 40},
+    {"letter", 30},
     {"icon", 400},
-    {"scroll_line", 1500},
+    {"scroll_line", 1100},
     {"small", 20},
     {"small_under_pointer", 80},
     {"caret_move", 20},
     {"typed", 70},
-    {"box_typed", 20000},
-    {"menu_open", 2600},
-    {"move", 3500},
-    {"repaint", 19500},
+    {"box_typed", 9600},
+    {"menu_open", 1800},
+    {"move", 2200},
+    {"repaint", 10500},
 };
 
 static int limited;

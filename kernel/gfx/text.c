@@ -84,17 +84,6 @@ GfxRect gfx_text_extent(const GfxFace *face, int32_t x, int32_t y, const char *b
     return gfx_rect(x, y, clamped(right), clamped((int64_t) y + gfx_face_height(face)));
 }
 
-static void fill(GfxSurface *surface, GfxRect area, uint32_t color)
-{
-    for (int32_t row = area.top; row < area.bottom; row++) {
-        uint32_t *pixels = gfx_surface_row(surface, (uint32_t) row);
-
-        for (int32_t column = area.left; column < area.right; column++) {
-            pixels[column] = color;
-        }
-    }
-}
-
 /* Columns [from, to) of one row, inside the area. */
 static void span(uint32_t *pixels, GfxRect area, int64_t from, int64_t to, uint32_t color)
 {
@@ -106,12 +95,76 @@ static void span(uint32_t *pixels, GfxRect area, int64_t from, int64_t to, uint3
     }
 }
 
+/* The columns a word of a glyph's row holds. */
+#define WORD_COLUMNS 32
+/* Further from the pen than such a glyph's pixels ever are, leaning and emboldened. */
+#define FAR_FROM_PEN 512
+
+/*
+ * A glyph whose rows fit in a word, unscaled, as nearly all text is. A row
+ * is one word of bits, the first column's at the top, cut to the area before
+ * any pixel is looked at, so that what is left to do is the bits set
+ * (ADR-782).
+ */
+static void draw_words(GfxSurface *surface, GfxRect area, int32_t pen, int32_t y,
+                       const GfxFace *face, const uint8_t *rows, int32_t width, uint32_t color)
+{
+    uint32_t stride = ((uint32_t) width + 7U) / 8U;
+    int32_t reach = width + (face->bold ? 1 : 0);
+    int32_t ascent = gfx_face_ascent(face);
+    int32_t first = area.top > y ? area.top - y : 0;
+    int32_t last = gfx_face_height(face);
+
+    if (last > area.bottom - y) {
+        last = area.bottom - y;
+    }
+    for (int32_t row = first; row < last; row++) {
+        const uint8_t *bytes = rows + (uint32_t) row * stride;
+        uint32_t bits = 0;
+
+        for (uint32_t index = 0; index < stride; index++) {
+            bits |= (uint32_t) bytes[index] << (24U - 8U * index);
+        }
+        if (bits == 0) {
+            continue;
+        }
+        if (face->bold) {
+            bits |= bits >> 1;
+        }
+
+        int32_t left = pen + (face->italic ? italic_shift(ascent, row) : 0);
+        int32_t from = left > area.left ? left : area.left;
+        int32_t shown = (left + reach < area.right ? left + reach : area.right) - from;
+
+        if (shown <= 0) {
+            continue;
+        }
+        bits = (bits << (from - left)) & (UINT32_MAX << (WORD_COLUMNS - shown));
+
+        uint32_t *pixel = gfx_surface_row(surface, (uint32_t) (y + row)) + from;
+
+        for (; bits != 0; bits <<= 1, pixel++) {
+            if ((bits & (1U << (WORD_COLUMNS - 1))) != 0) {
+                *pixel = color;
+            }
+        }
+    }
+}
+
 static void draw_glyph(GfxSurface *surface, GfxRect area, int64_t pen, int32_t y,
                        const GfxFace *face, uint8_t byte, uint32_t color)
 {
     uint32_t width = gfx_font_width(face->font, byte);
     uint32_t stride = (width + 7U) / 8U;
     const uint8_t *rows = gfx_font_rows(face->font, byte);
+
+    if (face->scale == 1 && width < WORD_COLUMNS) {
+        if (pen + FAR_FROM_PEN > area.left && pen - FAR_FROM_PEN < area.right) {
+            draw_words(surface, area, (int32_t) pen, y, face, rows, (int32_t) width, color);
+        }
+        return;
+    }
+
     int32_t scale = face->scale;
     int32_t ascent = gfx_face_ascent(face);
     /* What one pixel of the strike covers: the scale, and one more emboldened. */
@@ -166,7 +219,7 @@ void gfx_draw_text(GfxSurface *surface, const GfxRect *clip, int32_t x, int32_t 
     uint32_t color = gfx_surface_pack(surface, foreground);
 
     if (background != NULL) {
-        fill(surface, area, gfx_surface_pack(surface, *background));
+        gfx_fill_rect(surface, NULL, area, *background);
     }
 
     int64_t pen = x;

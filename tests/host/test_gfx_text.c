@@ -232,8 +232,131 @@ static void test_extent_holds_all(void)
     host_expect_u32("pixels drawn outside the extent", outside, 0);
 }
 
+static uint32_t text_seed;
+
+static int32_t text_random(int32_t low, int32_t high)
+{
+    text_seed = text_seed * 1103515245U + 12345U;
+
+    return low + (int32_t) ((text_seed >> 16) % (uint32_t) (high - low + 1));
+}
+
+/* Whether a glyph's strike has ink at a column, any column, of one of its rows. */
+static bool strike_has(const GfxFont *font, uint8_t byte, int32_t column, int32_t row)
+{
+    uint32_t width = gfx_font_width(font, byte);
+    const uint8_t *bits = gfx_font_rows(font, byte) + (uint32_t) row * ((width + 7U) / 8U);
+
+    return column >= 0 && (uint32_t) column < width &&
+           (bits[column / 8] & (0x80U >> (column % 8))) != 0;
+}
+
+/*
+ * Whether a glyph with its pen at (0, 0) has ink at (x, y), as text.h says:
+ * a column of the strike covers the scale, the emboldened glyph is there
+ * once more a pixel to the right, and an italic row is moved to the right by
+ * half the rows above the baseline, rounded down, and one.
+ */
+static bool glyph_has(const GfxFace *face, uint8_t byte, int32_t x, int32_t y)
+{
+    int32_t scale = face->scale;
+    int32_t above = gfx_face_ascent(face) - y;
+
+    if (y < 0 || y >= gfx_face_height(face)) {
+        return false;
+    }
+    if (face->italic) {
+        x -= (above >= 0 ? above / 2 : (above - 1) / 2) + 1;
+    }
+
+    return (x >= 0 && strike_has(face->font, byte, x / scale, y / scale)) ||
+           (face->bold && x >= 1 && strike_has(face->font, byte, (x - 1) / scale, y / scale));
+}
+
+/* A random text on the surface, drawn, and compared a pixel at a time with what the header says. */
+static bool drawn_as_said(void)
+{
+    static const int32_t jumps[4] = {-40000, 40000, -600, 600};
+    GfxFace face = gfx_face_plain(gfx_font_at((uint32_t) text_random(0, 9999) % gfx_font_count()));
+    GfxRect clip = gfx_rect(text_random(-3, WIDTH), text_random(-3, HEIGHT),
+                            text_random(0, WIDTH + 3), text_random(0, HEIGHT + 3));
+    char line[6];
+    int32_t dx[6];
+    int32_t x = text_random(-40, WIDTH);
+    int32_t y = text_random(-20, HEIGHT);
+    int32_t length = text_random(1, 6);
+    bool spaced = text_random(0, 2) == 0;
+    bool as_said = true;
+
+    face.bold = text_random(0, 1) == 1;
+    face.italic = text_random(0, 1) == 1;
+    if (text_random(0, 3) == 0) {
+        /* As far to the left as the widest glyph so large still reaches the surface from. */
+        face.scale = (uint8_t) text_random(2, 60);
+        x -= text_random(0, 1) * face.scale * text_random(0, 12);
+        y -= text_random(0, 1) * face.scale * text_random(0, 12);
+    }
+    for (int32_t i = 0; i < length; i++) {
+        line[i] = (char) text_random(0, 255);
+        dx[i] = text_random(0, 9) == 0 ? jumps[text_random(0, 3)] : text_random(-12, 30);
+    }
+    reset();
+    gfx_draw_text(&surface, &clip, x, y, &face, line, (uint32_t) length, spaced ? dx : NULL, INK,
+                  NULL);
+
+    GfxRect extent = gfx_text_extent(&face, x, y, line, (uint32_t) length, spaced ? dx : NULL);
+
+    for (int32_t row = 0; row < (int32_t) HEIGHT; row++) {
+        for (int32_t column = 0; column < (int32_t) WIDTH; column++) {
+            bool within = column >= clip.left && column < clip.right && row >= clip.top &&
+                          row < clip.bottom && column >= extent.left && column < extent.right;
+            int32_t pen = x;
+            bool ink = false;
+
+            for (int32_t i = 0; within && i < length; i++) {
+                ink = ink || glyph_has(&face, (uint8_t) line[i], column - pen, row - y);
+                pen += spaced ? dx[i] : gfx_face_advance(&face, (uint8_t) line[i]);
+            }
+            as_said = as_said && storage[row * (int32_t) STRIDE + column] == (ink ? INK : SENTINEL);
+        }
+    }
+
+    return as_said;
+}
+
+/* Every strike, style and place in the end: whichever way a glyph is drawn (ADR-782). */
+static void test_as_said(void)
+{
+    uint32_t wrong = 0;
+    uint32_t stray = 0;
+
+    text_seed = 1;
+    for (uint32_t round = 0; round < 4000; round++) {
+        wrong += drawn_as_said() ? 0U : 1U;
+    }
+    host_expect_u32("texts drawn otherwise than said", wrong, 0);
+
+    /* A row's last byte has nothing past the glyph's width, which is not looked at. */
+    for (uint32_t index = 0; index < gfx_font_count(); index++) {
+        const GfxFont *font = gfx_font_at(index);
+
+        for (uint32_t byte = 0; byte < 256; byte++) {
+            uint32_t width = gfx_font_width(font, (uint8_t) byte);
+            uint32_t stride = (width + 7U) / 8U;
+            const uint8_t *rows = gfx_font_rows(font, (uint8_t) byte);
+
+            for (uint32_t row = 0; width % 8U != 0 && row < font->height; row++) {
+                stray +=
+                    (rows[row * stride + stride - 1U] & (0xFFU >> (width % 8U))) != 0 ? 1U : 0U;
+            }
+        }
+    }
+    host_expect_u32("rows with ink past their glyph", stray, 0);
+}
+
 void test_gfx_text(void)
 {
+    test_as_said();
     test_extent_holds_all();
     test_metrics();
     test_code_page_map();
