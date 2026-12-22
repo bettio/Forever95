@@ -1,0 +1,6 @@
+; W95T list for the pointer's acceleration, on a throwaway copy of the reference: how far
+; mouse_event's moves and the mouse's own counts take the pointer, and SPI_SETMOUSE.
+; Q112CNTS waits for whoever drives the machine to send the counts. MAKEALL Q112.
+Q112MOVE 0 LINE - OUT\BIN\Q112MOUS.EXE /move
+Q112SETM 0 LINE - OUT\BIN\Q112MOUS.EXE /set
+Q112CNTS 0 LINE - OUT\BIN\Q112MOUS.EXE /counts
