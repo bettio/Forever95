@@ -7597,6 +7597,7 @@ static void run_activation_checks(const SuiteContext *context)
         {"activation_desktop", APP_GUI_ACTIVATION_DESKTOP},
         {"activation_drawn_after", APP_GUI_ACTIVATION_DRAWN_AFTER},
         {"activation_caption", APP_GUI_ACTIVATION_CAPTION},
+        {"activation_bounced", APP_GUI_ACTIVATION_BOUNCED},
     };
 
     run_self_checking_application(context, activation_checks,

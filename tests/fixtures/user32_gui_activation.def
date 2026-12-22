@@ -11,5 +11,7 @@ SetForegroundWindow@4
 GetForegroundWindow@0
 PeekMessageA@20
 DispatchMessageA@4
+SetFocus@4
+GetFocus@0
 mouse_event@20
 DefWindowProcA@16

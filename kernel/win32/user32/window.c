@@ -780,12 +780,13 @@ static bool focus_within(uint32_t hwnd, uint32_t focus)
  * A child destroyed with the focus in it, or hidden holding it itself
  * (hide_with), hands the focus to its parent, which is told WM_SETFOCUS
  * naming the child. A parent that gives it straight back (Notepad's does,
- * to the box it is replacing) gets it again, three rounds in all, after
- * which the focus is dropped with nobody told (Q22MEMO, wrap_command).
+ * to the box it is replacing) gets it again: three times in all as a child
+ * is destroyed, as it is hidden, before it is told WM_DESTROY and after
+ * that, and then the focus is dropped with nobody told (Q22MEMO,
+ * wrap_command; Q40MDI, destroywin). A child only hidden is asked for it
+ * once (PROVISIONAL).
  */
-#define FOCUS_HAND_BACK_ROUNDS 3U
-
-static void hand_on_focus(const GuiCall *call, uint32_t hwnd)
+static void hand_on_focus(const GuiCall *call, uint32_t hwnd, uint32_t rounds)
 {
     User32Desktop *state = user32_desktop();
     const GuiWindow *window = user32_window(hwnd);
@@ -802,17 +803,13 @@ static void hand_on_focus(const GuiCall *call, uint32_t hwnd)
         return;
     }
 
-    for (uint32_t round = 0; round < FOCUS_HAND_BACK_ROUNDS; round++) {
+    for (uint32_t round = 0; round < rounds && focus_within(hwnd, state->focus); round++) {
         uint32_t focus = state->focus;
 
         state->focus = parent;
         user32_send(call, focus, WM_KILLFOCUS, parent, 0, NULL);
         user32_send(call, parent, WM_SETFOCUS, focus, 0, NULL);
-        if (!focus_within(hwnd, state->focus)) {
-            return;
-        }
     }
-    state->focus = 0;
 }
 
 static uint32_t others_above(const GuiWindow *window);
@@ -824,12 +821,12 @@ static uint32_t others_above(const GuiWindow *window);
  * thread only hears of it when it next looks for a message (PROVISIONAL:
  * never measured across threads).
  */
-static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
+static void hand_on_foreground(const GuiCall *call, uint32_t hwnd, uint32_t rounds)
 {
     User32Desktop *state = user32_desktop();
 
     if (state->active != hwnd) {
-        hand_on_focus(call, hwnd);
+        hand_on_focus(call, hwnd, rounds);
         return;
     }
 
@@ -1654,9 +1651,9 @@ static void hide_with(const GuiCall *call, uint32_t hwnd, bool tell, uint32_t ch
     User32Desktop *state = user32_desktop();
 
     if (state->active == hwnd) {
-        hand_on_foreground(call, hwnd);
+        hand_on_foreground(call, hwnd, 1);
     } else if (state->focus == hwnd) {
-        hand_on_focus(call, hwnd);
+        hand_on_focus(call, hwnd, 1);
     }
 }
 
@@ -1948,6 +1945,7 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
     }
 
     bool top_level_went = false;
+    uint32_t rounds = window->visible ? 2U : 1U;
 
     if (window->visible) {
         send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, SWP_DESTROYING);
@@ -1977,8 +1975,12 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
         send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_DESTROYED);
     }
 
-    hand_on_foreground(call, hwnd);
+    hand_on_foreground(call, hwnd, rounds);
     send_destroy(call, hwnd);
+    hand_on_focus(call, hwnd, 1);
+    if (focus_within(hwnd, user32_desktop()->focus)) {
+        user32_desktop()->focus = 0;
+    }
 
     /*
      * The window the pointer was last over going moves the pointer again

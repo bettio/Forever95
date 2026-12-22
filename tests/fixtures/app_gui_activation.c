@@ -17,7 +17,8 @@
  *
  * Then how a window comes to have it: one brought to the top is activated
  * before anything of it is drawn, and one pressed on its caption as the press
- * is handled, where a press inside it does so before.
+ * is handled, where a press inside it does so before. And how a child with
+ * the focus leaves it as it is destroyed, to a parent that gives it back.
  */
 
 #include "app_checks.h"
@@ -68,13 +69,17 @@ __declspec(dllimport) void *__stdcall GetForegroundWindow(void);
 __declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd, unsigned int wMsgFilterMin,
                                                  unsigned int wMsgFilterMax, unsigned int wRemoveMsg);
 __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
+__declspec(dllimport) void *__stdcall SetFocus(void *hWnd);
+__declspec(dllimport) void *__stdcall GetFocus(void);
 __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned long dx,
                                                  unsigned long dy, unsigned long cButtons,
                                                  unsigned long dwExtraInfo);
 __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg,
                                                     unsigned int wParam, long lParam);
 
+#define WM_DESTROY 0x0002U
 #define WM_ACTIVATE 0x0006U
+#define WM_SETFOCUS 0x0007U
 #define WM_ERASEBKGND 0x0014U
 #define WM_MOUSEACTIVATE 0x0021U
 #define WM_NCPAINT 0x0085U
@@ -89,6 +94,7 @@ __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg
 #define SCREEN_WIDTH 640UL
 #define SCREEN_HEIGHT 480UL
 #define HWND_TOP ((void *) 0)
+#define WS_CHILD 0x40000000UL
 #define WS_POPUP 0x80000000UL
 #define WS_VISIBLE 0x10000000UL
 #define WS_BORDER 0x00800000UL
@@ -125,6 +131,16 @@ static struct
     void *active;
 } press;
 
+/* A parent that gives its child the focus back, and how often it was given it. */
+static struct
+{
+    void *parent;
+    void *child;
+    int before;
+    int after;
+    int destroyed;
+} bounce;
+
 static void note_order(unsigned int message, unsigned int wparam)
 {
     order.count++;
@@ -145,6 +161,14 @@ static long __stdcall procedure(void *hwnd, unsigned int message, unsigned int w
     if (hwnd == press.window && hwnd != 0 &&
         (message == WM_NCLBUTTONDOWN || message == WM_LBUTTONDOWN)) {
         press.active = GetForegroundWindow();
+    }
+    if (hwnd == bounce.child && hwnd != 0 && message == WM_DESTROY) {
+        bounce.destroyed = 1;
+    }
+    if (hwnd == bounce.parent && hwnd != 0 && message == WM_SETFOCUS) {
+        *(bounce.destroyed ? &bounce.after : &bounce.before) += 1;
+        SetFocus(bounce.child);
+        return 0;
     }
 
     answer = DefWindowProcA(hwnd, message, wparam, lparam);
@@ -258,6 +282,42 @@ static unsigned long check_caption(void)
     pump();
 
     return on_caption && inside ? APP_GUI_ACTIVATION_CAPTION : 0;
+}
+
+/* How often a parent that gives the focus back is given it as its child is destroyed. */
+static int bounced(unsigned long shown, int before, int after)
+{
+    void *parent = made_active("b", 60);
+    void *child = CreateWindowExA(0, class_name, "", WS_CHILD | shown, 10, 10, 60, 30, parent, 0,
+                                  GetModuleHandleA(0), 0);
+
+    SetFocus(child);
+    app_fill(&bounce, 0, sizeof(bounce));
+    bounce.parent = parent;
+    bounce.child = child;
+    DestroyWindow(child);
+    bounce.parent = 0;
+    bounce.child = 0;
+
+    int left_alone = GetFocus() == 0;
+
+    DestroyWindow(parent);
+    pump();
+
+    return left_alone && bounce.before == before && bounce.after == after;
+}
+
+/*
+ * A child destroyed hands its focus on as it is hidden, before it is told
+ * WM_DESTROY and after that (Q40MDI, destroywin); one hidden already has
+ * nothing to do first.
+ */
+static unsigned long check_bounced(void)
+{
+    int shown = bounced(WS_VISIBLE, 2, 1);
+    int hidden = bounced(0, 1, 1);
+
+    return shown && hidden ? APP_GUI_ACTIVATION_BOUNCED : 0;
 }
 
 void mainCRTStartup(void)
@@ -394,6 +454,7 @@ void mainCRTStartup(void)
 
     checks |= check_drawn_after();
     checks |= check_caption();
+    checks |= check_bounced();
 
     /* Only the taskbar and a desktop left, a tool window under everything, never active. */
     void *desktop = CreateWindowExA(WS_EX_TOOLWINDOW, class_name, "p", WS_POPUP, 0, 0, 640, 480, 0,

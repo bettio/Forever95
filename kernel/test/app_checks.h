@@ -2268,6 +2268,7 @@
 #define APP_GUI_ACTIVATION_DESKTOP 0x0200
 #define APP_GUI_ACTIVATION_DRAWN_AFTER 0x0400
 #define APP_GUI_ACTIVATION_CAPTION 0x0800
+#define APP_GUI_ACTIVATION_BOUNCED 0x1000
 
 /* gui.shell_hook, one bit per check of what a shell hears (ADR-216). */
 #define APP_SHELL_HOOK_ANSWERS 0x0001
