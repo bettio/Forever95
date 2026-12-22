@@ -1,0 +1,18 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+CreateFileA@28
+ReadFile@20
+WriteFile@20
+CloseHandle@4
+CreateDirectoryA@8
+GetFileAttributesA@4
+GetCommandLineA@0
+GetDiskFreeSpaceA@20
+DeviceIoControl@32
+GetLocalTime@4
+GetTickCount@0
+lstrcmpiA@8
+lstrlenA@4
+lstrcpyA@8
+lstrcatA@8
+ExitProcess@4

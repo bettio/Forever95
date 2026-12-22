@@ -122,6 +122,12 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_f95_components.c"
         "${CMAKE_SOURCE_DIR}/programs/setup/look.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_setup_look.c"
+        "${CMAKE_SOURCE_DIR}/programs/setup/mbr.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_setup_mbr.c"
+        "${CMAKE_SOURCE_DIR}/programs/setup/fat_volume.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_setup_volume.c"
+        "${CMAKE_SOURCE_DIR}/programs/setup/target.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_setup_target.c"
         "${CMAKE_SOURCE_DIR}/programs/setup/dos/setup_text.c"
         "${CMAKE_SOURCE_DIR}/programs/setup/dos/setup_ini.c"
         "${CMAKE_SOURCE_DIR}/programs/setup/dos/setup_start.c"
@@ -500,7 +506,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci display_vbe display_present disk_image fat_match fat_partition iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_volume setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci display_vbe display_present disk_image fat_match fat_partition iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -4722,6 +4728,87 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "could not"
             "APP: fault"
             "PANIC:")
+
+    # Setup's disk work on a C: with no partition (ADR-603), by the program INIT
+    # runs as Setup's CD has it: boot 1 makes the disk one volume, C:\WINDOWS and a
+    # value in the registry on it; INIT, which could not mount C: when it
+    # started, finds it mounted at the shut down, keeps the registry there and
+    # unmounts it. Boot 2 starts with both there and puts other boot code on the
+    # disk; a system's file then makes it one Setup leaves alone.
+    forever95_build_pe_fixture(
+        NAME app_setup_disk
+        SOURCE app_setup_disk.c
+        DEF kernel32_setup_disk.def
+        LIBRARIES advapi32_setup_disk.def
+        PROFILE minimal
+        INCLUDES "${CMAKE_SOURCE_DIR}/programs/include" "${CMAKE_SOURCE_DIR}/programs/setup"
+        SOURCES "${CMAKE_SOURCE_DIR}/programs/setup/disk.c"
+                "${CMAKE_SOURCE_DIR}/programs/setup/target.c"
+                "${CMAKE_SOURCE_DIR}/programs/setup/mbr.c"
+                "${CMAKE_SOURCE_DIR}/programs/setup/fat_volume.c"
+                "${CMAKE_SOURCE_DIR}/programs/dos16/libc.c"
+        OUT_VARIABLE setup_disk_fixture)
+    get_filename_component(setup_disk_program "${setup_disk_fixture}" NAME)
+    set(setup_disk_ini "${CMAKE_BINARY_DIR}/tests/init/runtime.setup_disk/SYSTEM.INI")
+    forever95_write_if_changed("${setup_disk_ini}" "[boot]\r\nsetup=${setup_disk_program}\r\n")
+    forever95_add_runtime_test(
+        NAME runtime.setup_disk
+        INIT
+        SYSTEM c_ide
+        DRIVE used
+        BOOTS 2
+        LIBRARIES "${setup_disk_fixture}" "${setup_disk_ini}"
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;process;component"
+        TIMEOUT 40
+        BOOT_EXPECT
+            "1:INIT: C: could not be mounted, error 26"
+            "1:INIT: the registry is kept for this boot only"
+            "1:COMPONENT_OUT: fat: C: mounted, 4 sectors a cluster"
+            "1:app_setup_disk.exe ended, exit code 1"
+            "1:INIT: C: mounted since"
+            "1:INIT: the registry is kept in C:\\WINDOWS"
+            "1:INIT: C: unmounted"
+            "2:INIT: C: mounted"
+            "2:INIT: the registry is kept in C:\\WINDOWS"
+            "2:app_setup_disk.exe ended, exit code 2"
+            "2:INIT: C: unmounted"
+        REJECT
+            "press R to try"
+            "could not be written"
+            "could not be unmounted"
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # A drive INIT could not mount at its start may be a person's own, mounted
+    # by the shut down: with a registry's file in its C:\WINDOWS, this boot's
+    # registry is not written there, and the next boot has the person's.
+    set(setup_disk_kept_ini "${CMAKE_BINARY_DIR}/tests/init/runtime.setup_disk_kept/SYSTEM.INI")
+    forever95_write_if_changed("${setup_disk_kept_ini}"
+        "[boot]\r\nsetup=${setup_disk_program} /kept\r\n")
+    forever95_add_runtime_test(
+        NAME runtime.setup_disk_kept
+        INIT
+        SYSTEM c_ide
+        DRIVE used
+        BOOTS 2
+        LIBRARIES "${setup_disk_fixture}" "${setup_disk_kept_ini}"
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;process;component"
+        TIMEOUT 40
+        BOOT_EXPECT
+            "1:app_setup_disk.exe ended, exit code 1"
+            "1:INIT: C: mounted since"
+            "1:INIT: C: unmounted"
+            "2:INIT: the registry is kept in C:\\WINDOWS"
+            "2:app_setup_disk.exe ended, exit code 2"
+        REJECT
+            "press R to try"
+            "is not REGEDIT4"
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
 
     # A person's own D: keeps the registry from one release's clean C: to the
     # next (ADR-418): with D:\FOREVER95 there, init reads SYSTEM.REG and

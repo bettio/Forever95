@@ -615,6 +615,18 @@ add_custom_command(
 add_custom_target(disk_q111 ALL DEPENDS "${q111_dir}/Q111B.IMG" "${q111_dir}/Q111A.IMG")
 set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_q111b "${q111_dir}/Q111B.IMG")
 set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_q111a "${q111_dir}/Q111A.IMG")
+# A disk that held something once and has no partition now: its first 8 MB are
+# the bytes a DOS FORMAT leaves, which a new volume must not show.
+set(used_image "${CMAKE_BINARY_DIR}/disks/used/C.IMG")
+add_custom_command(
+    OUTPUT "${used_image}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/disks/used"
+    COMMAND ${Python3_EXECUTABLE} -I -c
+            "f = open(r'${used_image}', 'wb'); f.write(bytes([0xF6]) * (8 << 20)); f.truncate(131040 * 512)"
+    COMMENT "Making a used disk with no partition"
+    VERBATIM)
+add_custom_target(disk_used ALL DEPENDS "${used_image}")
+set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_used "${used_image}")
 # A disk with nothing on it, all of it a hole in its file: 130 cylinders of 16
 # heads and 63 sectors, which vwin32.disk partitions and formats.
 set(blank_image "${CMAKE_BINARY_DIR}/disks/blank/D.IMG")
