@@ -40,8 +40,9 @@
 #define MARKER_ROOM 14
 #define MARKER_WIDTH 6
 #define MARKER_HEIGHT 9
-/* The time text's two lines, this far above the screen's bottom. */
+/* The time text's two lines, this far above the screen's bottom, each taller than its letters. */
 #define TIME_BOTTOM 32
+#define TIME_LINE 16
 
 static const char *const step_texts[SetupStepCount] = {
     "Preparing to set up Forever95",
@@ -135,7 +136,7 @@ static void paint(HWND window)
     }
 
     if (time_text[0] != '\0') {
-        RECT estimate = {MARGIN, client.bottom - TIME_BOTTOM - 2 * TIME_HEIGHT,
+        RECT estimate = {MARGIN, client.bottom - TIME_BOTTOM - 2 * TIME_LINE,
                          sidebar.right - MARGIN, client.bottom - TIME_BOTTOM};
 
         SelectObject(dc, time_font);
