@@ -667,7 +667,7 @@ static void produce_button(uint8_t button, bool pressed)
  * the system's queue.
  * A move comes first, then each button, in the order the flags are listed;
  * an absolute move places the pointer at a fraction of the screen, and a
- * relative one moves it with no acceleration (ADR-086).
+ * relative one takes it as far as the mouse's own counts would (ADR-630).
  */
 void WINAPI u32_mouse_event(DWORD dwFlags, DWORD dx, DWORD dy, DWORD cButtons, DWORD dwExtraInfo)
 {

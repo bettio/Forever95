@@ -15,6 +15,28 @@ static int32_t clamp(int32_t value, int32_t low, int32_t high)
     return value > high ? high : value;
 }
 
+/*
+ * How far @p counts take the pointer along one axis, worked in 16 bits, as on
+ * Windows 95: counts past them lose their high bits, and so does a distance
+ * doubled past them (Q112MOVE big).
+ */
+static int16_t accelerated(const GuiPointerSpeed *speed, int32_t counts)
+{
+    uint16_t distance = (uint16_t) counts;
+    uint16_t size = (distance & 0x8000U) != 0 ? (uint16_t) (0U - distance) : distance;
+
+    if (speed->speed == 0 || size <= speed->thresholds[0]) {
+        return (int16_t) distance;
+    }
+
+    distance = (uint16_t) (distance << 1);
+    if (speed->speed == 2 && size > speed->thresholds[1]) {
+        distance = (uint16_t) (distance << 1);
+    }
+
+    return (int16_t) distance;
+}
+
 void gui_pointer_init(GuiPointer *pointer, RECT screen)
 {
     pointer->x = screen.left + (screen.right - screen.left) / 2;
@@ -22,6 +44,9 @@ void gui_pointer_init(GuiPointer *pointer, RECT screen)
     pointer->keys = 0;
     pointer->button = 0;
     pointer->seen = false;
+    pointer->speed.thresholds[0] = GUI_POINTER_THRESHOLD;
+    pointer->speed.thresholds[1] = 0;
+    pointer->speed.speed = GUI_POINTER_SPEED;
 }
 
 static uint32_t key_of(uint8_t button)
@@ -42,8 +67,10 @@ gui_pointer_change_t gui_pointer_apply(GuiPointer *pointer, const InputEvent *ev
 {
     switch (event->type) {
     case InputPointerMove: {
-        int32_t x = clamp(pointer->x + event->u.move.dx, screen.left, screen.right - 1);
-        int32_t y = clamp(pointer->y + event->u.move.dy, screen.top, screen.bottom - 1);
+        int16_t right = (int16_t) (pointer->x + accelerated(&pointer->speed, event->u.move.dx));
+        int16_t down = (int16_t) (pointer->y + accelerated(&pointer->speed, event->u.move.dy));
+        int32_t x = clamp(right, screen.left, screen.right - 1);
+        int32_t y = clamp(down, screen.top, screen.bottom - 1);
 
         pointer->seen = true;
         if (x == pointer->x && y == pointer->y) {

@@ -251,17 +251,11 @@ class Driver:
     def move_to(self, x, y):
         if not self.held:
             for _ in range(HOME_STEPS):
-                self.send([{"type": "rel", "data": {"axis": "x", "value": -100}},
-                           {"type": "rel", "data": {"axis": "y", "value": -100}}])
+                self.send(harness.motion_events(-100, -100))
             self.x, self.y = 0, 0
-        # PS/2 packets carry 9-bit deltas, so a long way goes in steps.
-        while (x, y) != (self.x, self.y):
-            dx = max(-100, min(100, x - self.x))
-            dy = max(-100, min(100, y - self.y))
-            self.send([{"type": "rel", "data": {"axis": "x", "value": dx}},
-                       {"type": "rel", "data": {"axis": "y", "value": dy}}])
-            self.x += dx
-            self.y += dy
+        for report in harness.move_reports(x - self.x, y - self.y):
+            self.send(harness.motion_events(*report))
+        self.x, self.y = x, y
 
     def type_text(self, text):
         for character in text:

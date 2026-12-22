@@ -18,16 +18,32 @@ extern "C" {
 #include "user32_abi.h"
 
 /*
+ * SPI_SETMOUSE's setting, in the three words Windows 95 keeps it in: a move
+ * of more counts than the first threshold goes twice as far, and at speed 2
+ * one of more than the second as well goes four times as far. At speed 0
+ * every move goes as far as its counts (Q112MOVE, Q112CNTS).
+ */
+typedef struct GuiPointerSpeed
+{
+    uint16_t thresholds[2];
+    uint16_t speed;
+} GuiPointerSpeed;
+
+/* Windows 95's own setting, with none in its registry (Q31DLGX spi, Q112SETM start). */
+#define GUI_POINTER_THRESHOLD 2U
+#define GUI_POINTER_SPEED 1U
+
+/*
  * The pointer as the window system follows it (ADR-083). Devices report
  * motion; the pointer is where that motion has taken it, from the middle of
- * the screen, kept on the screen, and moved exactly as far as the device
- * said, with no acceleration (FOREVER95_CHOICE). Each of the three buttons
- * makes its own messages (Q26RBTN).
+ * the screen, kept on the screen, further for a quick move than its counts
+ * say (ADR-630). Each of the three buttons makes its own messages (Q26RBTN).
  */
 typedef struct GuiPointer
 {
     int32_t x;
     int32_t y;
+    GuiPointerSpeed speed;
     /* The MK_* bits of the buttons held down. */
     uint32_t keys;
     /* The MK_* bit of the button that last went down or up. */
@@ -116,14 +132,16 @@ const GuiInputRecord *gui_input_queue_at(const GuiInputQueue *queue, uint32_t in
 void gui_input_queue_remove(GuiInputQueue *queue, uint32_t index);
 
 /**
- * @brief Put the pointer in the middle of the screen, nothing held
+ * @brief Put the pointer in the middle of the screen, nothing held, at
+ *        Windows 95's own speed
  */
 void gui_pointer_init(GuiPointer *pointer, RECT screen);
 
 /**
  * @brief Follow one device event
  *
- * A relative move that ends where the pointer already was changes nothing,
+ * A relative move goes as far as the pointer's speed makes of its counts,
+ * each axis on its own. One that ends where the pointer already was changes nothing,
  * and neither does a key or a button that is already as it says. A place given
  * absolutely is the pixel its fraction of the screen falls in, and is a
  * move even when the pointer is there already, as Windows 95 makes one.

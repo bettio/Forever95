@@ -277,6 +277,28 @@ def main():
                [rel("x", 3), rel("y", -127)],
                [rel("x", -1), rel("y", 0), harness.button_event("left", True)],
                [rel("x", 0), rel("y", 2), harness.button_event("right", False)]])
+
+    def goes(reports):
+        """Where reports take a pointer that doubles more than two counts on an axis."""
+        far = [[count * 2 if abs(count) > 2 else count for count in report] for report in reports]
+        return sum(x for x, _ in far), sum(y for _, y in far)
+
+    ways = [harness.move_reports(x, y) for x in range(-1300, 1301) for y in (0, x, -x // 3, 7)]
+    ends = [(x, y) for x in range(-1300, 1301) for y in (0, x, -x // 3, 7)]
+    expect("a move's reports take the pointer just as many pixels", [goes(way) for way in ways] == ends)
+    expect("and each fits one report",
+           all(abs(count) <= 127 for way in ways for report in way for count in report))
+    with open(script, "w", encoding="utf-8") as file:
+        file.write("move -41 20\n")
+    expect("an odd pixel is a report of its own, well after the rest",
+           harness.read_input_script(script) == [
+               [rel("x", -20), rel("y", 10)], {"wait": harness.FEW_COUNTS_APART_SECONDS},
+               [rel("x", -1), rel("y", 0)]])
+    with open(script, "w", encoding="utf-8") as file:
+        file.write("move 600 0\n")
+    expect("long reports follow one another", harness.read_input_script(script) == [
+        [rel("x", 127), rel("y", 0)], [rel("x", 127), rel("y", 0)], [rel("x", 46), rel("y", 0)]])
+
     for bad in ("counts 128 0", "counts 0 -128", "counts 1", "counts 1 2 press", "counts 1 2 tap a"):
         with open(script, "w", encoding="utf-8") as file:
             file.write(bad + "\n")

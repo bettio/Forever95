@@ -10,7 +10,8 @@
  * A program that works its own mouse with mouse_event. Window a, at 40,40,
  * holds a push button and a child of its own class; window b is shown after
  * it, over its lower right corner, so a starts inactive. The pointer is
- * placed on the child absolutely and moved on relatively, the child is
+ * placed on the child absolutely and moved on relatively, by a move quick
+ * enough for Windows 95 to take it twice as far, the child is
  * clicked, which activates a, the button is clicked, and then pressed and
  * dragged off onto the child before it is released. Last, it holds Shift
  * down with keybd_event, and a move tells the child so. Then a child that
@@ -275,7 +276,7 @@ void mainCRTStartup(void)
         bits |= APP_GUI_MOUSE_ABSOLUTE;
     }
 
-    mouse_event(MOUSEEVENTF_MOVE, 10, 0, 0, 0);
+    mouse_event(MOUSEEVENTF_MOVE, 5, 0, 0, 0);
     pump();
     if (kid_last_move == PACK(80, 30)) {
         bits |= APP_GUI_MOUSE_RELATIVE;

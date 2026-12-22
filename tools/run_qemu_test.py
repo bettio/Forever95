@@ -12,6 +12,7 @@ the guest's behaviour into a conventional status for CTest.
 
 import argparse
 import hashlib
+import itertools
 import json
 import os
 import re
@@ -54,6 +55,12 @@ INPUT_PACING_SECONDS = 0.03
 EVENT_PREFIX = "INPUT_EVENT: "
 # The most counts an axis of one report of QEMU's PS/2 mouse holds: it splits a longer motion.
 MOUSE_REPORT_MAX = 127
+# The pointer as Windows 95 and Forever95 start it: a report of more counts than this on an axis
+# takes it twice as far along that axis.
+POINTER_THRESHOLD = 2
+# How long a move's last few counts wait behind the rest of it. Reports that reach the guest
+# together are one movement to it, and these would then go twice as far with the others.
+FEW_COUNTS_APART_SECONDS = 0.1
 # What --cd takes for a CD drive with no disc in it.
 CD_EMPTY = "empty"
 
@@ -283,6 +290,33 @@ def motion_events(dx, dy):
             {"type": "rel", "data": {"axis": "y", "value": dy}}]
 
 
+def axis_counts(distance):
+    """The counts on one axis, a report each, that take the pointer @p distance pixels."""
+    counts = []
+    sign = -1 if distance < 0 else 1
+    left = abs(distance)
+    while left // 2 > POINTER_THRESHOLD:
+        count = min(left // 2, MOUSE_REPORT_MAX)
+        counts.append(sign * count)
+        left -= 2 * count
+    while left > 0:
+        count = min(left, POINTER_THRESHOLD)
+        counts.append(sign * count)
+        left -= count
+    return counts
+
+
+def move_reports(dx, dy):
+    """The mouse's reports, as (x, y) counts, that take the pointer @p dx, @p dy pixels.
+
+    A long move takes half as many counts, which the pointer's acceleration
+    doubles, and an odd pixel a report of its own. It holds while the pointer
+    is at the speed it starts with: past a program's SPI_SETMOUSE, only the
+    counts themselves say where the pointer goes.
+    """
+    return list(itertools.zip_longest(axis_counts(dx), axis_counts(dy), fillvalue=0))
+
+
 def read_input_script(path, media=None):
     """Return one input-send-event batch per script step.
 
@@ -290,7 +324,10 @@ def read_input_script(path, media=None):
       down QCODE / up QCODE / tap QCODE...   keys, by QEMU qcode; tap presses
                                             them in order and releases them
                                             in reverse, as a chord
-      move DX DY                            relative motion, y down
+      move DX DY                            the pointer moved that many pixels,
+                                            y down, at the speed it starts with;
+                                            after a program sets another, use
+                                            counts (move_reports)
       counts DX DY [press|release BUTTON]   one report of the mouse as it is:
                                             its counts, 127 an axis at most,
                                             and a button's change with them
@@ -317,7 +354,10 @@ def read_input_script(path, media=None):
             batches += [[key_event(key, True)] for key in rest]
             batches += [[key_event(key, False)] for key in reversed(rest)]
         elif verb == "move" and len(rest) == 2:
-            batches.append(motion_events(int(rest[0]), int(rest[1])))
+            for index, report in enumerate(move_reports(int(rest[0]), int(rest[1]))):
+                if index and any(0 < abs(count) <= POINTER_THRESHOLD for count in report):
+                    batches.append({"wait": FEW_COUNTS_APART_SECONDS})
+                batches.append(motion_events(*report))
         elif verb == "counts" and (len(rest) == 2 or (len(rest) == 4 and
                                                       rest[2] in ("press", "release"))) and all(
                 abs(int(count)) <= MOUSE_REPORT_MAX for count in rest[:2]):

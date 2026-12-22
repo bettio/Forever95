@@ -138,6 +138,34 @@ def test_settle():
     expect("a change under a mask does not keep it waiting", driver.taken == 2)
 
 
+class FakePointer:
+    """QEMU's end of Driver.move_to: a pointer on a 640x480 screen that doubles over 2 counts."""
+
+    def __init__(self):
+        self.at = [320, 240]
+
+    def execute(self, command, arguments):
+        assert command == "input-send-event"
+        for event in arguments["events"]:
+            axis = "xy".index(event["data"]["axis"])
+            count = event["data"]["value"]
+            assert abs(count) <= 127
+            place = self.at[axis] + (count * 2 if abs(count) > 2 else count)
+            self.at[axis] = max(0, min((640, 480)[axis] - 1, place))
+
+
+def test_move_to():
+    shots.STEP_PACING_SECONDS = 0
+    pointer = FakePointer()
+    driver = shots.Driver(pointer, None)
+    for place in ((5, 7), (639, 479), (103, 300), (0, 0), (320, 241)):
+        driver.move_to(*place)
+        expect(f"the pointer goes to {place}", tuple(pointer.at) == place)
+    driver.held = True
+    driver.move_to(20, 30)
+    expect("with a button held it goes there straight", pointer.at == [20, 30])
+
+
 def test_wait_for_pixel():
     shots.SETTLE_POLL_SECONDS = 0.001
     driver = FakeDriver(2)
@@ -312,6 +340,7 @@ def test_trace():
 test_bmp()
 test_differing()
 test_settle()
+test_move_to()
 test_wait_for_pixel()
 test_steps_and_budgets()
 test_parts()

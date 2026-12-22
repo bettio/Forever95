@@ -41,7 +41,7 @@ static InputEvent button(uint8_t which, bool pressed)
     return event;
 }
 
-/* The pointer starts in the middle, moves as far as it is told and stays on the screen. */
+/* The pointer starts in the middle, goes further for a quick move and stays on the screen. */
 static void test_pointer(void)
 {
     GuiPointer pointer;
@@ -51,10 +51,14 @@ static void test_pointer(void)
     host_expect("it starts in the middle", pointer.x == 320 && pointer.y == 240);
     host_expect("unseen", !pointer.seen);
 
-    event = move(10, -20);
-    host_expect("a move moves it", gui_pointer_apply(&pointer, &event, screen) == GuiPointerMoved &&
-                                       pointer.x == 330 && pointer.y == 220);
-    host_expect("by exactly as much, and it is seen now", pointer.seen);
+    event = move(2, -1);
+    host_expect("a slow move goes as far as its counts, and it is seen now",
+                gui_pointer_apply(&pointer, &event, screen) == GuiPointerMoved &&
+                    pointer.x == 322 && pointer.y == 239 && pointer.seen);
+    event = move(4, -9);
+    host_expect("a quicker one twice as far",
+                gui_pointer_apply(&pointer, &event, screen) == GuiPointerMoved &&
+                    pointer.x == 330 && pointer.y == 221);
 
     event = move(-1000, 1000);
     host_expect("a long move stops at the edge",
@@ -140,6 +144,52 @@ static void test_pointer(void)
                                gui_pointer_is_button(WM_MBUTTONDBLCLK) &&
                                !gui_pointer_is_button(WM_MOUSEMOVE) &&
                                !gui_pointer_is_button(WM_MBUTTONDBLCLK + 1U));
+}
+
+typedef struct
+{
+    GuiPointerSpeed speed;
+    int32_t counts;
+    int32_t distance;
+} SpeedCase;
+
+/*
+ * What each setting makes of a move's counts, from Q112MOVE's trace: the
+ * same on both axes and both ways, and each axis on its own.
+ */
+static void test_speed(void)
+{
+    static const SpeedCase cases[] = {
+        {{{2, 0}, 1}, 2, 2},       {{{2, 0}, 1}, 3, 6},     {{{2, 0}, 1}, 100, 200},
+        {{{0, 0}, 0}, 100, 100},   {{{2, 0}, 0}, 100, 100}, {{{0, 0}, 1}, 1, 2},
+        {{{4, 6}, 2}, 4, 4},       {{{4, 6}, 2}, 5, 10},    {{{4, 6}, 2}, 6, 12},
+        {{{4, 6}, 2}, 7, 28},      {{{10, 4}, 2}, 10, 10},  {{{10, 4}, 2}, 11, 44},
+        {{{3, 5}, 3}, 20, 40},     {{{2, 0}, 2}, 2, 2},     {{{2, 0}, 2}, 3, 12},
+        {{{65535, 0}, 1}, 40, 40},
+    };
+    GuiPointer pointer;
+    InputEvent event;
+    bool right = true;
+    bool up = true;
+
+    for (uint32_t index = 0; index < sizeof(cases) / sizeof(cases[0]); index++) {
+        gui_pointer_init(&pointer, screen);
+        pointer.speed = cases[index].speed;
+        event = move(cases[index].counts, 0);
+        gui_pointer_apply(&pointer, &event, screen);
+        right = right && pointer.x == 320 + cases[index].distance && pointer.y == 240;
+        event = move(0, -cases[index].counts);
+        gui_pointer_apply(&pointer, &event, screen);
+        up = up && pointer.x == 320 + cases[index].distance &&
+             pointer.y == 240 - cases[index].distance;
+    }
+    host_expect("each setting takes a move across as far as Windows 95 does", right);
+    host_expect("and one up as far", up);
+
+    gui_pointer_init(&pointer, screen);
+    event = move(1, 3);
+    gui_pointer_apply(&pointer, &event, screen);
+    host_expect("each axis on its own", pointer.x == 321 && pointer.y == 246);
 }
 
 static GuiWindow *top_level(RECT rect, RECT client)
@@ -368,6 +418,7 @@ static void test_double_click(void)
 void test_gui_input(void)
 {
     test_pointer();
+    test_speed();
     test_hit();
     test_system_queue();
     test_system_queue_remove();
