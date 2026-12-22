@@ -524,6 +524,29 @@ extern "C" {
 #define SYSCALL_BOOT_MODULE 0xF090
 
 /*
+ * A drive's disk beneath its partitions (ADR-602), which Windows 95 gives a
+ * program no way to: its size, and the sectors that no partition has, the
+ * partition record's above all. What is in the drive's volume is VWIN32's
+ * (kernel32/vwin32.c). ECX points at five words: the operation, the drive's
+ * letter in capitals, the first sector from the disk's start, how many, 65535
+ * at most, and the address they go to or come from. EAX comes back 0 or a
+ * Win32 error: 15 for a letter with no hard disk, 5 for a sector in a
+ * partition, whatever its type, 27 for one past the disk's end, and 19 for a
+ * write by a program that has not locked the drive at level 0. The next
+ * requests go by a new record at once, and the drive is mounted again when
+ * the lock goes.
+ *
+ * The information is six words at the address, the sectors not looked at: the
+ * disk's sectors; its first FAT partition's first sector, its size and its
+ * record's type byte, all 0 for a disk with none; 1 while a volume is
+ * mounted; and the number a PC's BIOS would know the disk by, from 80h.
+ */
+#define SYSCALL_DISK 0xF0B0
+#define DISK_CALL_INFORMATION 0
+#define DISK_CALL_READ 1
+#define DISK_CALL_WRITE 2
+
+/*
  * The calling process's own low megabyte, for real-mode code (ADR-271): user
  * pages over linear 0 to 1 MiB, zeroed when first given. EAX comes back 0, as
  * it does for a process that has it already, or ERROR_NOT_ENOUGH_MEMORY.

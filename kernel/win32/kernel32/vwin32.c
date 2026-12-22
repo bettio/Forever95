@@ -27,6 +27,7 @@
 #include "libk.h"
 #include "process.h"
 #include "thread.h"
+#include "user_startup.h"
 #include "volume.h"
 #include "volume_lock.h"
 
@@ -88,6 +89,8 @@
 #define ERROR_SECTOR_NOT_FOUND 27U
 
 #define SECTOR_SIZE 512U
+/* What a DISKIO's count holds, and so SYSCALL_DISK's. */
+#define DISK_CALL_SECTORS_MAX 0xFFFFU
 /* The first hard disk's BIOS number. */
 #define FIRST_HARD_DISK 0x80U
 /* 6Fh's block, and its flags: the drive and its disk both have a protected-mode driver. */
@@ -123,7 +126,28 @@ typedef struct
     uint32_t first;
     uint32_t length;
     uint8_t type;
+    bool mounted;
 } DriveDisk;
+
+/* What SYSCALL_DISK is handed, and its information, word by word as user_startup.h has them. */
+typedef struct
+{
+    uint32_t operation;
+    uint32_t letter;
+    uint32_t first;
+    uint32_t count;
+    uint32_t buffer;
+} DiskCall;
+
+typedef struct
+{
+    uint32_t sectors;
+    uint32_t partition_first;
+    uint32_t partition_sectors;
+    uint32_t partition_type;
+    uint32_t mounted;
+    uint32_t number;
+} DiskInformation;
 
 /* What every handle to VWIN32 names. It has no state, so no handle holds it or lets it go. */
 static char vwin32_driver;
@@ -297,6 +321,7 @@ static DWORD drive_disk(uint32_t letter, DriveDisk *out)
     out->first = volume_read_once(&slot->results[1]);
     out->length = volume_read_once(&slot->results[2]);
     out->type = (uint8_t) volume_read_once(&slot->results[3]);
+    out->mounted = volume_read_once(&slot->results[4]) != 0;
     volume_end(slot);
 
     return ERROR_SUCCESS;
@@ -503,27 +528,28 @@ static bool buffer_usable(const DiskIo *io, bool write)
 }
 
 /*
- * The volume's sectors into the program's buffer or out of it, FS_SECTORS_MAX
- * at a time. Each request says how many the whole call moves, so one that
- * runs past the volume's end is refused before any (Q111VW32 across).
+ * The volume's sectors, or the disk's, into the program's buffer or out of
+ * it, FS_SECTORS_MAX at a time. Each request says how many the whole call
+ * moves, so one that runs past the end is refused before any (Q111VW32
+ * across). The answer is a Win32 error, ERROR_NOACCESS for the buffer.
  */
-static uint32_t move_sectors(uint32_t letter, const DiskIo *io, bool write)
+static DWORD move_sectors(uint32_t letter, uint32_t base, const DiskIo *io, bool write)
 {
     uint32_t done = 0;
 
     if (!buffer_usable(io, write)) {
-        return BAD_POINTER;
+        return ERROR_NOACCESS;
     }
     do {
         uint32_t left = io->count - done;
         uint32_t part = left < FS_SECTORS_MAX ? left : FS_SECTORS_MAX;
-        const uint32_t arguments[4] = {FS_SECTORS_VOLUME, io->start + done, part, left};
+        const uint32_t arguments[4] = {base, io->start + done, part, left};
         void *buffer = (void *) (uintptr_t) (io->buffer + done * SECTOR_SIZE);
         FsSlot *slot =
             begin_drive(letter, write ? FS_OP_WRITE_SECTORS : FS_OP_READ_SECTORS, arguments);
 
         if (slot == NULL) {
-            return DISK_NOT_READY;
+            return ERROR_NOT_READY;
         }
 
         bool copied = !write || process_copy_in(slot->data, buffer, part * SECTOR_SIZE);
@@ -537,15 +563,15 @@ static uint32_t move_sectors(uint32_t letter, const DiskIo *io, bool write)
         }
         volume_end(slot);
         if (!copied) {
-            return BAD_POINTER;
+            return ERROR_NOACCESS;
         }
         if (error != ERROR_SUCCESS) {
-            return disk_error(error);
+            return error;
         }
         done += part;
     } while (done < io->count);
 
-    return DOS_OK;
+    return ERROR_SUCCESS;
 }
 
 /*
@@ -569,7 +595,9 @@ static uint32_t absolute(const Registers *registers, uint32_t drive, bool write)
     io.count = get_u16(packed + 4);
     io.buffer = get_u32(packed + 6);
 
-    return move_sectors(letter, &io, write);
+    DWORD moved = move_sectors(letter, FS_SECTORS_VOLUME, &io, write);
+
+    return moved == ERROR_NOACCESS ? BAD_POINTER : disk_error(moved);
 }
 
 /* INT 25h and INT 26h know no FAT32 volume (Q111VW32 int25), and count drives from 0. */
@@ -647,6 +675,80 @@ static uint32_t drive_info(const Registers *registers)
         return absolute(registers, registers->edx & 0xFFU, (registers->esi & ABSOLUTE_WRITE) != 0);
     default:
         return DOS_INVALID_FUNCTION;
+    }
+}
+
+/* ---- the disk beneath, which VWIN32 does not reach ------------------------------------------- */
+
+static DWORD disk_information(uint32_t letter, void *program_buffer)
+{
+    DriveDisk disk;
+    DWORD error = drive_disk(letter, &disk);
+
+    if (error != ERROR_SUCCESS) {
+        return error;
+    }
+
+    const DiskInformation information = {
+        .sectors = disk.sectors,
+        .partition_first = disk.first,
+        .partition_sectors = disk.length,
+        .partition_type = disk.type,
+        .mounted = disk.mounted ? 1U : 0U,
+        .number = disk_number(letter),
+    };
+
+    return process_copy_out(program_buffer, &information, sizeof(information)) ? ERROR_SUCCESS
+                                                                               : ERROR_NOACCESS;
+}
+
+/*
+ * A new partition record leaves nothing of the volume there was, its shape
+ * included: 440Dh's 60h gives the new partition's from then on.
+ */
+static DWORD disk_sectors(const DiskCall *call, uint32_t letter, bool write)
+{
+    const DiskIo io = {call->first, call->count, call->buffer};
+
+    if (call->count > DISK_CALL_SECTORS_MAX) {
+        return ERROR_INVALID_PARAMETER;
+    }
+    if (write && !volume_held_alone(letter)) {
+        return ERROR_WRITE_PROTECT;
+    }
+
+    DWORD error = move_sectors(letter, FS_SECTORS_DISK, &io, write);
+
+    if (write && error == ERROR_SUCCESS && call->first == 0 && call->count != 0) {
+        shapes[letter - 'A'].known = false;
+    }
+
+    return error;
+}
+
+uint32_t k32_disk_serve(uint32_t request)
+{
+    DiskCall call;
+
+    if (!process_copy_in(&call, (const void *) (uintptr_t) request, sizeof(call))) {
+        return ERROR_NOACCESS;
+    }
+
+    uint32_t letter =
+        call.letter >= 'A' && call.letter <= 'Z' ? letter_of(call.letter - 'A' + 1U) : 0;
+
+    if (letter == 0) {
+        return ERROR_INVALID_DRIVE;
+    }
+
+    switch (call.operation) {
+    case DISK_CALL_INFORMATION:
+        return disk_information(letter, (void *) (uintptr_t) call.buffer);
+    case DISK_CALL_READ:
+    case DISK_CALL_WRITE:
+        return disk_sectors(&call, letter, call.operation == DISK_CALL_WRITE);
+    default:
+        return ERROR_INVALID_FUNCTION;
     }
 }
 

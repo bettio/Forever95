@@ -687,6 +687,13 @@ bool volume_give_lock(uint32_t letter)
     return true;
 }
 
+bool volume_held_alone(uint32_t letter)
+{
+    const VolumeLock *lock = volume_lock_of(letter);
+
+    return lock->exclusive && lock->program == process_id(process_current());
+}
+
 bool volume_ask_lock_flag(uint32_t letter, uint32_t *changed_out)
 {
     Volume *volume = volume_of_letter(letter);

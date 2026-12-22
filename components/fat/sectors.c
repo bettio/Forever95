@@ -47,17 +47,29 @@ static bool disk_size(FsSlot *slot, uint32_t *sectors_out)
     return true;
 }
 
+/* The disk's first sector, where its partition record is; NULL with the slot's error set. */
+static const uint8_t *read_record(FsSlot *slot)
+{
+    static uint8_t record[BLOCK_SECTOR_SIZE];
+
+    if (disk_read(DISK, record, 0, 1) != RES_OK) {
+        slot->error = ERROR_READ_FAULT;
+        return NULL;
+    }
+
+    return record;
+}
+
 /* The volume's place on the disk, all zeros for a disk with none; false when it cannot be read. */
 static bool volume_place(FsSlot *slot, uint32_t disk_sectors, FatPartition *out)
 {
-    static uint8_t record[BLOCK_SECTOR_SIZE];
     const FATFS *volume = fat_volume();
+    const uint8_t *record = read_record(slot);
 
     out->first = 0;
     out->sectors = 0;
     out->type = 0;
-    if (disk_read(DISK, record, 0, 1) != RES_OK) {
-        slot->error = ERROR_READ_FAULT;
+    if (record == NULL) {
         return false;
     }
     if (volume != NULL) {
@@ -82,6 +94,28 @@ void sectors_disk(FsSlot *slot)
     slot->results[2] = place.sectors;
     slot->results[3] = place.type;
     slot->results[4] = fat_volume() != NULL ? 1U : 0U;
+}
+
+/*
+ * Sectors asked for by the disk's own numbers are those no partition has, of
+ * whatever system, nor a volume that is the whole disk: what is in the volume
+ * is asked for by the volume's numbers, and the rest is nobody's here.
+ */
+static bool outside_partitions(FsSlot *slot, uint32_t first, uint32_t count)
+{
+    const FATFS *volume = fat_volume();
+    const uint8_t *record = read_record(slot);
+
+    if (record == NULL) {
+        return false;
+    }
+    if ((volume != NULL && volume->volbase == 0) ||
+        (count != 0 && partition_overlaps(record, first, count))) {
+        slot->error = ERROR_ACCESS_DENIED;
+        return false;
+    }
+
+    return true;
 }
 
 /*
@@ -112,6 +146,9 @@ static bool request_place(FsSlot *slot, uint32_t *first_out, uint32_t *count_out
     }
     if (first > place.sectors || whole > place.sectors - first) {
         slot->error = ERROR_SECTOR_NOT_FOUND;
+        return false;
+    }
+    if (slot->arguments[0] == FS_SECTORS_DISK && !outside_partitions(slot, first, whole)) {
         return false;
     }
     *first_out = place.first + first;
@@ -164,5 +201,9 @@ void sectors_write(FsSlot *slot)
         volume->free_clst = COUNT_UNKNOWN;
         volume->last_clst = COUNT_UNKNOWN;
         files_forget_sectors();
+    }
+    if (slot->arguments[0] == FS_SECTORS_DISK && first == 0) {
+        /* A new partition record: the volume mounted by the old one is no more. */
+        fat_unmount();
     }
 }

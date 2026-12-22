@@ -7,6 +7,9 @@ SetFilePointer@16
 CloseHandle@4
 DeviceIoControl@32
 GetFileAttributesA@4
+WritePrivateProfileStringA@16
+FindFirstChangeNotificationA@12
+FindCloseChangeNotification@4
 GetLastError@0
 SetLastError@4
 GetCommandLineA@0

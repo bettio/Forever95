@@ -30154,9 +30154,10 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
 
     # C:'s sectors written past its files under a lock (ADR-602): an open
     # file, a directory and the free clusters are read from the disk again, a
-    # write of several requests is one, and a child that ends with C: locked
-    # and its boot sector wiped leaves a volume that is looked at again, twice
-    # with the parent's repair.
+    # write of several requests is one, what the INI calls hold is out before
+    # a lock is given, a folder watched refuses level 0, and a child that ends
+    # with C: locked and its boot sector wiped leaves a volume that is looked
+    # at again, twice with the parent's repair.
     forever95_build_pe_fixture(
         NAME app_vwin32_write
         SOURCE app_vwin32_write.c
@@ -30176,6 +30177,8 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "CHECK: vwin32_write_directory PASS"
             "CHECK: vwin32_write_free_space PASS"
             "CHECK: vwin32_write_long PASS"
+            "CHECK: vwin32_write_ini PASS"
+            "CHECK: vwin32_write_watched PASS"
             "CHECK: vwin32_write_ended PASS"
             "CHECK: vwin32_write_stack_balance PASS"
             "COMPONENT_OUT: fat: C: cannot be mounted: FatFs says 13"
@@ -30188,6 +30191,60 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "APP: fault"
             "USER_EXCEPTION:"
             "PANIC:")
+
+    # An empty disk made into a drive (ADR-602), as an installer does: its
+    # size, a partition record written by the private call under a level 0
+    # lock and by nothing less, a FAT32 volume made of the parameters 440Dh
+    # gives for a partition nobody has formatted, and a file kept on it. The
+    # disk is one volume with no record first, and gets another record last.
+    forever95_build_pe_fixture(
+        NAME app_vwin32_disk
+        SOURCE app_vwin32_disk.c
+        DEF kernel32_vwin32_disk.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_VWIN32_DISK_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME vwin32.disk
+        APP "${FOREVER95_APP_VWIN32_DISK_FIXTURE}"
+        SYSTEM c_drive_d_ide
+        LIBRARIES "${FOREVER95_DISK_MOUNT}"
+        SLAVE_DRIVE blank
+        LABELS "component;win32"
+        EXPECT
+            "COMPONENT_OUT: fat_d: D: cannot be mounted: FatFs says 13"
+            "CHECK: volume_offered PASS"
+            "CHECK: vwin32_disk_blank PASS"
+            "CHECK: vwin32_disk_unlocked PASS"
+            "CHECK: vwin32_disk_whole PASS"
+            "CHECK: vwin32_disk_record PASS"
+            "CHECK: vwin32_disk_parameters PASS"
+            "CHECK: vwin32_disk_formatted PASS"
+            "CHECK: vwin32_disk_file PASS"
+            "CHECK: vwin32_disk_again PASS"
+            "CHECK: vwin32_disk_stack_balance PASS"
+            "COMPONENT_OUT: fat_d: D: mounted, 1 sectors a cluster"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # The volume as another reader of FAT finds it, on the disk the program
+    # left: mtools, which made every other disk of these tests.
+    add_test(NAME vwin32.disk_read_back
+        COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} MTOOLS_SKIP_CHECK=1
+                mcopy -i "${CMAKE_CURRENT_BINARY_DIR}/logs/vwin32.disk.slave.img@@1M"
+                "::/HELLO.TXT" -)
+    set_tests_properties(vwin32.disk PROPERTIES FIXTURES_SETUP vwin32_disk)
+    set_tests_properties(vwin32.disk_read_back PROPERTIES
+        FIXTURES_REQUIRED vwin32_disk
+        LABELS component
+        PASS_REGULAR_EXPRESSION "the disk was empty")
 
     # INI files on C: (ADR-191), by a program named init: Q71INI's cache, a
     # file another read writes back, files and directories that are not

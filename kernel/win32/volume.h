@@ -197,6 +197,11 @@ bool volume_take_lock(uint32_t letter, uint32_t level, uint32_t permissions, boo
 bool volume_give_lock(uint32_t letter);
 
 /**
+ * @brief Whether the current program holds the drive at level 0, alone on its volume
+ */
+bool volume_held_alone(uint32_t letter);
+
+/**
  * @brief The lock's flag, asked by the current program, which forgets it
  *
  * @return false when the program holds no lock of the volume

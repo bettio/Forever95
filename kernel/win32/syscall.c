@@ -391,6 +391,10 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         frame->eax = vm_host_serve_module(process_vm_host_program(process_current()), frame->ecx);
         return;
 
+    case SYSCALL_DISK:
+        frame->eax = k32_disk_serve(frame->ecx);
+        return;
+
     case SYSCALL_CONSOLE_ORIGIN:
         frame->eax = process_console_origin(process_current());
         return;

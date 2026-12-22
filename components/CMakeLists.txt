@@ -615,6 +615,17 @@ add_custom_command(
 add_custom_target(disk_q111 ALL DEPENDS "${q111_dir}/Q111B.IMG" "${q111_dir}/Q111A.IMG")
 set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_q111b "${q111_dir}/Q111B.IMG")
 set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_q111a "${q111_dir}/Q111A.IMG")
+# A disk with nothing on it, all of it a hole in its file: 130 cylinders of 16
+# heads and 63 sectors, which vwin32.disk partitions and formats.
+set(blank_image "${CMAKE_BINARY_DIR}/disks/blank/D.IMG")
+add_custom_command(
+    OUTPUT "${blank_image}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/disks/blank"
+    COMMAND ${Python3_EXECUTABLE} -I -c "open(r'${blank_image}', 'wb').truncate(131040 * 512)"
+    COMMENT "Making an empty disk"
+    VERBATIM)
+add_custom_target(disk_blank ALL DEPENDS "${blank_image}")
+set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_blank "${blank_image}")
 # Both drives of the primary channel, each to a client of its own (ADR-195).
 forever95_build_system(
     NAME ata_two

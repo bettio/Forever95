@@ -112,10 +112,12 @@
  *   at most FS_SECTORS_MAX, [3] how many the call this is a part of still
  *   moves from there. Out: the sectors in data, data_length their bytes.
  *   ERROR_SECTOR_NOT_FOUND when any of those [3] lies past the volume's end,
- *   or the disk's.
+ *   or the disk's; ERROR_ACCESS_DENIED when one asked for by the disk's own
+ *   numbers lies in a partition, whatever its type.
  * FS_OP_WRITE_SECTORS: arguments as FS_OP_READ_SECTORS's; the sectors in
  *   data, data_length their bytes. They are on the disk itself when it
- *   answers, and the volume's files are read from the disk again.
+ *   answers, and the volume's files are read from the disk again. A new
+ *   partition record, the disk's sector 0, unmounts the volume.
  * FS_OP_REMOUNT: nothing. FS_OP_UNMOUNT and FS_OP_MOUNT in one, for a volume
  *   whose sectors were written past its files (ADR-602). It answers as the
  *   mount does, and may be told without waiting, as a close.

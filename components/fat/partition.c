@@ -80,6 +80,28 @@ bool partition_at(const uint8_t *record, uint32_t first, uint32_t disk_sectors, 
     return false;
 }
 
+/* An entry that runs past the disk's end still keeps what it covers. */
+bool partition_overlaps(const uint8_t *record, uint32_t first, uint32_t count)
+{
+    if (!has_record(record)) {
+        return false;
+    }
+    for (uint32_t i = 0; i < ENTRIES; i++) {
+        const uint8_t *entry = record + TABLE_AT + i * ENTRY_SIZE;
+        uint32_t start = read_u32(entry + ENTRY_FIRST);
+        uint32_t sectors = read_u32(entry + ENTRY_SECTORS);
+
+        if (entry[ENTRY_TYPE] == 0 || sectors == 0) {
+            continue;
+        }
+        if (first >= start ? first - start < sectors : count > start - first) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 bool partition_first_fat(const uint8_t *record, uint32_t disk_sectors, FatPartition *out)
 {
     if (!has_record(record)) {

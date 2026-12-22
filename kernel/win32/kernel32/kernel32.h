@@ -243,6 +243,14 @@ DWORD WINAPI k32_GetFileAttributesA(const char *lpFileName);
  */
 bool k32_open_driver(const char *lpFileName, void *lpSecurityAttributes, DWORD *handle_out);
 
+/**
+ * @brief SYSCALL_DISK: a drive's disk, its size and the sectors outside its partitions (ADR-602)
+ *
+ * @param request Where the program's five words are (user_startup.h)
+ * @return 0, or a Win32 error
+ */
+uint32_t k32_disk_serve(uint32_t request);
+
 BOOL WINAPI k32_DeviceIoControl(DWORD hDevice, DWORD dwIoControlCode, const void *lpInBuffer,
                                 DWORD nInBufferSize, void *lpOutBuffer, DWORD nOutBufferSize,
                                 DWORD *lpBytesReturned, void *lpOverlapped);

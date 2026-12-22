@@ -44,4 +44,13 @@ bool partition_at(const uint8_t *record, uint32_t first, uint32_t disk_sectors, 
  */
 bool partition_first_fat(const uint8_t *record, uint32_t disk_sectors, FatPartition *out);
 
+/**
+ * @brief Whether any of a stretch of the disk's sectors lies in a partition,
+ *        of whatever type
+ *
+ * @param count At least 1
+ * @return false for a disk with no partition record
+ */
+bool partition_overlaps(const uint8_t *record, uint32_t first, uint32_t count);
+
 #endif /* _PARTITION_H_ */

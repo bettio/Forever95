@@ -11,10 +11,13 @@
  * tests/disks/mount.txt makes. A sector written past FatFs is what everyone
  * reads next: a file kept open, a directory just looked into, the FAT the
  * free clusters are counted in. A volume with a file open is not mounted
- * again when its lock goes, or the file would be lost. And a program that
- * ends with the volume locked and its boot sector wiped, this one started
- * again, leaves a volume with no file system, which a lock and the sector
- * put back make whole. It reports what it found in its exit status (ADR-029).
+ * again when its lock goes, or the file would be lost. What the INI calls
+ * still hold is on the disk once the volume is locked, and a folder being
+ * watched refuses level 0. And a program that ends with the volume locked and
+ * its boot sector wiped, this one started again, leaves a volume with no file
+ * system, whose parameters are still the old ones, and which a lock and the
+ * sector put back make whole. It reports what it found in its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -71,6 +74,14 @@ __declspec(dllimport) int __stdcall DeviceIoControl(void *hDevice, unsigned long
                                                     unsigned long *lpBytesReturned,
                                                     void *lpOverlapped);
 __declspec(dllimport) unsigned long __stdcall GetFileAttributesA(const char *lpFileName);
+__declspec(dllimport) int __stdcall WritePrivateProfileStringA(const char *lpAppName,
+                                                               const char *lpKeyName,
+                                                               const char *lpString,
+                                                               const char *lpFileName);
+__declspec(dllimport) void *__stdcall FindFirstChangeNotificationA(const char *lpPathName,
+                                                                   int bWatchSubtree,
+                                                                   unsigned long dwNotifyFilter);
+__declspec(dllimport) int __stdcall FindCloseChangeNotification(void *hChangeHandle);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 __declspec(dllimport) char *__stdcall GetCommandLineA(void);
@@ -105,6 +116,8 @@ __declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned 
 #define LOCK_VOLUME 0x084AUL
 #define UNLOCK_VOLUME 0x086AUL
 #define LOCK_LEVEL 0x0870UL
+#define DEVICE_PARAMETERS 0x4860UL
+#define FILE_NOTIFY_CHANGE_FILE_NAME 1UL
 #define NO_LEVEL 0xFFFFUL
 #define NO_ANSWER 0xFFFFFFFFUL
 
@@ -188,10 +201,19 @@ static int write_sectors(unsigned long first, unsigned long count, void *buffer)
     return move_sectors(first, count, buffer, ABSOLUTE_WRITE) == 0;
 }
 
+/* What 60h answers in. */
+static unsigned char parameters[128];
+
 /* 440Dh on C:, with a lock's level. */
 static unsigned long volume_call(unsigned long function, unsigned long level, unsigned long *eax)
 {
     DIOC_REGISTERS registers = {3 | (level << 8), 0, function, 0x440D, 0, 0, 0};
+
+    if (function == DEVICE_PARAMETERS) {
+        registers.reg_EDX = (unsigned long) parameters;
+    }
+
+
     unsigned long error = ask(VWIN32_DIOC_DOS_IOCTL, &registers);
 
     if (eax != 0) {
@@ -380,6 +402,34 @@ static int check_long(void)
            read_sectors(first, LONG_WRITE, back) && app_bytes_equal(back, many, sizeof(many));
 }
 
+/* A value just written, which the INI calls keep half a second, in the sectors under a lock. */
+static int check_ini(void)
+{
+    unsigned long offset = 0;
+    int written;
+    int right;
+
+    CALL(written = WritePrivateProfileStringA("LOCKED", "KEPT", "ONDISK", "C:\\RAW.INI"));
+    right = written && locked(0) && find_bytes(data_sector, "[LOCKED]\r\nKEPT=ONDISK", 21, &offset);
+
+    return right && unlocked();
+}
+
+static int check_watched(void)
+{
+    void *watch;
+    int refused;
+
+    CALL(watch = FindFirstChangeNotificationA("C:\\", 0, FILE_NOTIFY_CHANGE_FILE_NAME));
+    if (watch == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    refused = !locked(0) && locked(1) && unlocked();
+    CALL(FindCloseChangeNotification(watch));
+
+    return refused && locked(0) && unlocked();
+}
+
 /* The child: C: locked for good, and its boot sector wiped. */
 static int wipe(void)
 {
@@ -423,7 +473,10 @@ static int check_ended(void)
     CALL(CloseHandle(child.hProcess));
 
     return status == CHILD_STATUS && volume_call(LOCK_LEVEL, 0, &level) == 0 &&
-           level == NO_LEVEL && root_error() == ERROR_GEN_FAILURE && locked(0) &&
+           level == NO_LEVEL && root_error() == ERROR_GEN_FAILURE &&
+           volume_call(DEVICE_PARAMETERS, 0, 0) == 0 &&
+           u32_at(parameters + 28) == total_sectors && u32_at(parameters + 32) == fat_sectors &&
+           parameters[9] == boot[13] && u16_at(parameters + 22) == u16_at(boot + 26) && locked(0) &&
            write_sectors(0, 1, boot) && unlocked() && root_error() == 0;
 }
 
@@ -456,6 +509,12 @@ void mainCRTStartup(void)
         }
         if (check_long()) {
             checks |= APP_VWIN32_WRITE_LONG;
+        }
+        if (check_ini()) {
+            checks |= APP_VWIN32_WRITE_INI;
+        }
+        if (check_watched()) {
+            checks |= APP_VWIN32_WRITE_WATCHED;
         }
         if (check_ended()) {
             checks |= APP_VWIN32_WRITE_ENDED;

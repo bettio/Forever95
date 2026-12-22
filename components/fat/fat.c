@@ -170,7 +170,7 @@ static void answer_mount(FsSlot *slot)
 }
 
 /* Init's unmount at shut down: nothing FatFs holds is lost with the machine. */
-static void answer_unmount(void)
+void fat_unmount(void)
 {
     if (!mounted) {
         return;
@@ -372,7 +372,7 @@ static void answer(FsSlot *slot)
         answer_mount(slot);
         break;
     case FS_OP_UNMOUNT:
-        answer_unmount();
+        fat_unmount();
         break;
     case FS_OP_ATTRIBUTES:
         answer_attributes(slot);
@@ -488,7 +488,7 @@ static void answer(FsSlot *slot)
         sectors_write(slot);
         break;
     case FS_OP_REMOUNT:
-        answer_unmount();
+        fat_unmount();
         answer_mount(slot);
         break;
     default:

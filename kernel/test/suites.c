@@ -435,6 +435,7 @@
 #define FS_REMOUNT_SUITE "fs.remount"
 #define VWIN32_READ_SUITE "vwin32.read"
 #define VWIN32_WRITE_SUITE "vwin32.write"
+#define VWIN32_DISK_SUITE "vwin32.disk"
 #define FS_PROFILE_SUITE "fs.profile"
 #define K32_PROFILE_BLANK_SUITE "k32.profile_blank"
 #define FS_PROFILE_KILLED_SUITE "fs.profile_killed"
@@ -5760,12 +5761,36 @@ static void run_vwin32_write_suite(const SuiteContext *context)
         {"vwin32_write_directory", APP_VWIN32_WRITE_DIRECTORY},
         {"vwin32_write_free_space", APP_VWIN32_WRITE_FREE_SPACE},
         {"vwin32_write_long", APP_VWIN32_WRITE_LONG},
+        {"vwin32_write_ini", APP_VWIN32_WRITE_INI},
+        {"vwin32_write_watched", APP_VWIN32_WRITE_WATCHED},
         {"vwin32_write_ended", APP_VWIN32_WRITE_ENDED},
         {"vwin32_write_stack_balance", APP_VWIN32_WRITE_STACK_BALANCE},
     };
 
     run_volume_checks(context, write_checks, sizeof(write_checks) / sizeof(write_checks[0]), 2,
                       false);
+}
+
+/*
+ * An empty D: partitioned and formatted (ADR-602), over c_drive_d_ide's four
+ * components: C: is the RAM disk's, D: an IDE disk with nothing on it.
+ */
+static void run_vwin32_disk_suite(const SuiteContext *context)
+{
+    static const AppCheck disk_checks[] = {
+        {"vwin32_disk_blank", APP_VWIN32_DISK_BLANK},
+        {"vwin32_disk_unlocked", APP_VWIN32_DISK_UNLOCKED},
+        {"vwin32_disk_whole", APP_VWIN32_DISK_WHOLE},
+        {"vwin32_disk_record", APP_VWIN32_DISK_RECORD},
+        {"vwin32_disk_parameters", APP_VWIN32_DISK_PARAMETERS},
+        {"vwin32_disk_formatted", APP_VWIN32_DISK_FORMATTED},
+        {"vwin32_disk_file", APP_VWIN32_DISK_FILE},
+        {"vwin32_disk_again", APP_VWIN32_DISK_AGAIN},
+        {"vwin32_disk_stack_balance", APP_VWIN32_DISK_STACK_BALANCE},
+    };
+
+    run_drive_checks(context, disk_checks, sizeof(disk_checks) / sizeof(disk_checks[0]), 4, 2,
+                     false, false);
 }
 
 /*
@@ -14928,6 +14953,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_vwin32_read_suite(context);
     } else if (strcmp(name, VWIN32_WRITE_SUITE) == 0) {
         run_vwin32_write_suite(context);
+    } else if (strcmp(name, VWIN32_DISK_SUITE) == 0) {
+        run_vwin32_disk_suite(context);
     } else if (strcmp(name, K32_PROFILE_BLANK_SUITE) == 0) {
         run_profile_blank_suite(context);
     } else if (strcmp(name, FS_PROFILE_SUITE) == 0) {

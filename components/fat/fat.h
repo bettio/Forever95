@@ -40,6 +40,11 @@ void fat_say_drive(const char *after);
 FATFS *fat_volume(void);
 
 /**
+ * @brief Close every open and every search, and unmount the volume if it is mounted
+ */
+void fat_unmount(void);
+
+/**
  * @brief Whether this server has a disk: its own block channel's, or the RAM
  *        disk it falls back on. A disk it cannot use still counts.
  */

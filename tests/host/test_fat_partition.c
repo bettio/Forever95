@@ -68,12 +68,37 @@ static void check_fat_types(void)
     host_expect("no other type is", all);
 }
 
+/* What lies outside every partition, FAT or not: the record, the gap after it, the disk's end. */
+static void check_overlaps(void)
+{
+    uint8_t record[SECTOR];
+
+    start(record);
+    host_expect("no partition, nothing to keep", !partition_overlaps(record, 0, DISK_SECTORS));
+    put_entry(record, 1, 0x83, 2048, 1000);
+    host_expect("the record is free", !partition_overlaps(record, 0, 1));
+    host_expect("so is the gap to the partition", !partition_overlaps(record, 0, 2048));
+    host_expect("but not one sector more", partition_overlaps(record, 0, 2049));
+    host_expect("nor its first", partition_overlaps(record, 2048, 1));
+    host_expect("nor its last", partition_overlaps(record, 3047, 1));
+    host_expect("nor all around it", partition_overlaps(record, 1, DISK_SECTORS - 1));
+    host_expect("past it is free", !partition_overlaps(record, 3048, 1000));
+    put_entry(record, 3, 0x07, 4000, 0xFFFFFFFFU);
+    host_expect("one that runs past the disk keeps the rest",
+                partition_overlaps(record, 4000, 1) && !partition_overlaps(record, 3999, 1));
+    put_entry(record, 3, 0, 4000, 1000);
+    host_expect("an entry of no type keeps nothing", !partition_overlaps(record, 4000, 1));
+    record[511] = 0;
+    host_expect("nor does a sector that is no record", !partition_overlaps(record, 2048, 1));
+}
+
 void test_fat_partition(void)
 {
     uint8_t record[SECTOR];
     FatPartition found = {7, 7, 7};
 
     check_fat_types();
+    check_overlaps();
 
     start(record);
     put_entry(record, 0, 0x07, 63, 1000);
