@@ -64,7 +64,8 @@
 #define EVENT_RX_FIFO_FULL 0x0040U
 #define EVENT_BUS_ERROR 0x8000U
 #define EVENTS_RX_LOST (EVENT_RX_RING_FULL | EVENT_RX_FIFO_FULL)
-#define EVENTS_RX (EVENT_RX_OK | EVENT_RX_ERROR | EVENTS_RX_LOST)
+#define EVENTS_RX_OVER (EVENT_RX_OK | EVENTS_RX_LOST)
+#define EVENTS_RX (EVENTS_RX_OVER | EVENT_RX_ERROR)
 #define EVENTS_TX (EVENT_TX_OK | EVENT_TX_ERROR)
 #define EVENTS_ALL (EVENTS_RX | EVENTS_TX | EVENT_LINK | EVENT_BUS_ERROR)
 /* Every bit, which clears them all. */
@@ -467,8 +468,14 @@ static void handle_irq(void)
         if (events == 0) {
             return;
         }
-        /* Taken before the work, so that what comes meanwhile raises the interrupt again. */
-        card_write_16(EVENT_STATUS, events);
+        /*
+         * Taken before the work, so that what comes meanwhile raises the
+         * interrupt again. Those about receiving are cleared together
+         * (Realtek's programming guide): a full card's is over only with the
+         * ring's, which stays until there is room, and the card then receives
+         * again once RX_OK is cleared.
+         */
+        card_write_16(EVENT_STATUS, (events & EVENTS_RX) != 0 ? events | EVENTS_RX_OVER : events);
         if ((events & EVENT_BUS_ERROR) != 0) {
             restart("a bus error");
             continue;

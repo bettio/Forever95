@@ -44,6 +44,8 @@ static void card_out(uint32_t port, uint32_t value);
 #define TX_OWN 0x2000U
 /* An interrupt line still up after this many interrupts would never go down. */
 #define INTERRUPTS_MAX 20U
+/* More reads of the events in one interrupt than any needs. */
+#define LOOKS_MAX 100U
 
 /* The card, as Realtek's guide has it. A reset there does not take its events, nor their mask. */
 static struct
@@ -69,6 +71,10 @@ static struct
     uint32_t tx_due;
     uint32_t out_of_turn;
     uint32_t resets;
+    /* Nothing goes into the ring after an overflow, until the driver ends it as the card wants. */
+    bool rx_stopped;
+    /* The times its events were read in one interrupt. */
+    uint32_t looks;
 } fake;
 
 static _Alignas(16) uint8_t shared[NET_SHARED_SIZE];
@@ -137,7 +143,8 @@ static uint32_t card_in(uint32_t port, uint32_t bytes)
     case RX_WRITTEN:
         return fake.written;
     case EVENT_STATUS:
-        return fake.status;
+        /* A driver that would look for ever is let go, to be told of below. */
+        return ++fake.looks < LOOKS_MAX ? fake.status : 0;
     case TX_CONFIGURATION:
         return fake.tx_configuration | 0x74000000U;
     case MEDIA_STATUS:
@@ -173,6 +180,7 @@ static void card_out(uint32_t port, uint32_t value)
             fake.tx_configuration = 0;
             fake.read_pointer = 0xFFF0U;
             fake.written = 0;
+            fake.rx_stopped = false;
             fake.tx_next = 0;
             fake.tx_due = 0;
             for (uint32_t i = 0; i < TX_DESCRIPTORS; i++) {
@@ -196,9 +204,20 @@ static void card_out(uint32_t port, uint32_t value)
         fake.mask = value;
         break;
     case EVENT_STATUS:
-        /* An overflow is not over before there is room again. */
+        /*
+         * As Realtek's programming guide has it: an overflow is not over before
+         * there is room again, one of the card's own memory ends with the ring's
+         * event alone, and receiving goes on once RX_OK is cleared after that.
+         */
         if (ring_used() != 0) {
             value &= ~EVENTS_RX_LOST;
+        } else {
+            if ((value & EVENT_RX_RING_FULL) == 0) {
+                value &= ~EVENT_RX_FIFO_FULL;
+            }
+            if ((value & EVENT_RX_OK) != 0) {
+                fake.rx_stopped = false;
+            }
         }
         fake.status &= ~value;
         break;
@@ -226,8 +245,10 @@ static uint32_t interrupts(void)
 
     while (line_up() && count < INTERRUPTS_MAX) {
         acknowledged = 0;
+        fake.looks = 0;
         rtl8139_notified(IRQ_CHANNEL);
         host_expect_u32("each interrupt acknowledged once", acknowledged, 1U);
+        host_expect("and its events read no more than they need", fake.looks < LOOKS_MAX);
         count++;
     }
 
@@ -239,8 +260,12 @@ static void card_receives(uint8_t value, uint32_t length, uint32_t header_status
 {
     uint32_t bytes = (RTL8139_RING_HEADER + length + 4U + 3U) & ~3U;
 
+    if (fake.rx_stopped) {
+        return;
+    }
     if (ring_used() + bytes >= RTL8139_RING_SIZE) {
         fake.status |= EVENT_RX_RING_FULL;
+        fake.rx_stopped = true;
         return;
     }
 
@@ -392,6 +417,21 @@ static void check_card_missing(void)
     host_expect("its client's frames come back", client_gets_back() == 3U && tx_told == 1U);
 }
 
+/* A frame after an overflow, the client's buffers given back first. */
+static void check_card_receives_again(const char *what, const NetInfo *found)
+{
+    net_buff_desc_t frame = {0, 0, 0};
+    uint32_t before = found->rx_frames;
+
+    while (net_dequeue_active(&client_rx, &frame) == 0) {
+        client_gives_buffers(1);
+    }
+    card_receives(1, 100, 1);
+    host_expect_u32(what, interrupts(), 1U);
+    host_expect_u32("the next frame comes", found->rx_frames, before + 1U);
+}
+
+/* Frames of every length, more of them than the ring has room for, one after the other. */
 static void check_card_receiving(void)
 {
     NetInfo *found = start_with_card();
@@ -423,6 +463,13 @@ static void check_card_receiving(void)
     }
     host_expect("an overflow is over once the ring is empty", interrupts() < INTERRUPTS_MAX);
     host_expect("and counted", found->rx_overflows != 0 && found->restarts == 0);
+    check_card_receives_again("after a full ring", found);
+
+    /* The card's own memory full, with nothing in the ring: the driver has no frame to take. */
+    fake.status |= EVENT_RX_FIFO_FULL;
+    fake.rx_stopped = true;
+    host_expect("a full card is over too", interrupts() < INTERRUPTS_MAX);
+    check_card_receives_again("after a full card", found);
 }
 
 /* The client holds every buffer: the ring fills, the overflow stays, and the line goes quiet. */
@@ -461,6 +508,7 @@ static void check_card_waiting(void)
     host_expect_u32("every frame there was room for", taken, NET_BUFFERS + in_ring);
     host_expect_u32("in order", wrong, 0U);
     host_expect("receiving is told of again", (fake.mask & EVENTS_RX) == EVENTS_RX && !line_up());
+    check_card_receives_again("and goes on", found);
     host_expect_u32("the card not reset", found->restarts, 0U);
 }
 
