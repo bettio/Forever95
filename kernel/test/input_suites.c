@@ -18,12 +18,25 @@
 
 #define INPUT_EVENTS_SUITE "input.events"
 #define INPUT_GATHERED_SUITE "input.gathered"
+#define INPUT_AFTER_WHEEL_SUITE "input.after_wheel"
 #define IRQ_INPUT_RING_SUITE "irq.input_ring"
 #define IRQ_INPUT_RING_OPEN_SUITE "irq.input_ring_open"
 
 /* Events this suite makes up itself, told apart by their stamps. */
 #define RING_PROBE_EVENTS 6U
 #define RING_PROBE_FIRST_STAMP 100U
+
+/* The controller's ports, and what the mouse is told through them. */
+#define PS2_DATA 0x60
+#define PS2_STATUS 0x64
+#define PS2_COMMAND 0x64
+#define PS2_STATUS_OUTPUT_FULL 0x01
+#define PS2_STATUS_INPUT_FULL 0x02
+#define PS2_TO_MOUSE 0xD4
+#define MOUSE_GET_ID 0xF2
+#define MOUSE_SET_RATE 0xF3
+#define MOUSE_ACK 0xFA
+#define MOUSE_ID_WHEEL 0x03
 
 #define COM1_DATA 0x3F8
 #define COM1_LINE_STATUS 0x3FD
@@ -236,6 +249,54 @@ static void run_input_events_checks(bool together)
     qemu_test_check("input_kernel_ticks", scheduler_stats()->kernel_ticks == 0);
 }
 
+static uint8_t mouse_byte(void)
+{
+    while ((ioport_inb(PS2_STATUS) & PS2_STATUS_OUTPUT_FULL) == 0) {
+    }
+
+    return ioport_inb(PS2_DATA);
+}
+
+/* One byte to the mouse, past the driver, and whether it was acknowledged. */
+static bool tell_mouse(uint8_t value)
+{
+    ioport_outb(PS2_COMMAND, PS2_TO_MOUSE);
+    while ((ioport_inb(PS2_STATUS) & PS2_STATUS_INPUT_FULL) != 0) {
+    }
+    ioport_outb(PS2_DATA, value);
+
+    return mouse_byte() == MOUSE_ACK;
+}
+
+static uint8_t mouse_id(void)
+{
+    return tell_mouse(MOUSE_GET_ID) ? mouse_byte() : 0xFF;
+}
+
+/*
+ * A mouse left sending a wheel's four-byte packets, as a DOS driver leaves
+ * one that is told the rates 200, 100 and 80 in a row, sends the standard
+ * ones once the driver has started, set as Windows 95 sets it (ADR-631). What
+ * the host then injects comes back as from any mouse.
+ */
+static void run_input_after_wheel_checks(void)
+{
+    static const uint8_t knock[] = {200, 100, 80};
+    bool told = true;
+
+    for (uint32_t i = 0; i < sizeof(knock); i++) {
+        told = tell_mouse(MOUSE_SET_RATE) && tell_mouse(knock[i]) && told;
+    }
+    qemu_test_check("mouse_left_with_wheel", told && mouse_id() == MOUSE_ID_WHEEL);
+
+    I8042Devices devices = i8042_init(input_system_ring(), scheduler_ticks);
+
+    qemu_test_check("mouse_standard_again", devices.mouse && mouse_id() != MOUSE_ID_WHEEL);
+    qemu_test_check("mouse_set_as_windows_95", devices.mouse_resolution == I8042_MOUSE_RESOLUTION &&
+                                                   devices.mouse_rate == I8042_MOUSE_RATE);
+    run_input_events_checks(false);
+}
+
 /*
  * A thread's kernel code reaches the ring through steps that each put
  * interrupts back as they found them, on or off, and the ring stays whole
@@ -296,6 +357,11 @@ bool input_suites_run(const char *name, const SuiteContext *context)
 
     if (strcmp(name, INPUT_GATHERED_SUITE) == 0) {
         run_input_events_checks(true);
+        return true;
+    }
+
+    if (strcmp(name, INPUT_AFTER_WHEEL_SUITE) == 0) {
+        run_input_after_wheel_checks();
         return true;
     }
 

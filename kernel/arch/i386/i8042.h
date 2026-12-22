@@ -21,6 +21,10 @@ extern "C" {
 #define I8042_KEYBOARD_IRQ 1U
 #define I8042_MOUSE_IRQ 12U
 
+/* How the mouse is asked to report: 3 is 8 counts a millimetre, and 40 reports a second. */
+#define I8042_MOUSE_RESOLUTION 3U
+#define I8042_MOUSE_RATE 40U
+
 typedef uint32_t (*i8042_clock_t)(void);
 
 typedef struct
@@ -28,13 +32,17 @@ typedef struct
     bool controller;
     bool keyboard;
     bool mouse;
+    /* What the mouse says it is set to, once it has been set up. */
+    uint8_t mouse_resolution;
+    uint8_t mouse_rate;
 } I8042Devices;
 
 /**
  * @brief Bring up the PS/2 controller and whichever of its two devices answer
  *
  * The keyboard is left sending scan code set 1 through the controller's
- * translation, the mouse sending standard packets, and each open line's top
+ * translation, the mouse sending standard packets as Windows 95's driver
+ * asks for them (ADR-631), and each open line's top
  * half decoding into the ring (ADR-081). A device that does not answer keeps
  * its line masked.
  *

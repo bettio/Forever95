@@ -369,6 +369,10 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     serial_write_dec(input.keyboard ? 1 : 0);
     serial_write(" mouse=");
     serial_write_dec(input.mouse ? 1 : 0);
+    serial_write(" resolution=");
+    serial_write_dec(input.mouse_resolution);
+    serial_write(" rate=");
+    serial_write_dec(input.mouse_rate);
     serial_putc('\n');
 
     if (input.keyboard) {
