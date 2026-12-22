@@ -242,8 +242,8 @@ void gui_paint_button_focus(GfxSurface *surface, const GuiRegion *visible, RECT 
  *        left at x, y: 13 by 13 pixels, the lines as Windows 95 draws them
  *        (Q18RES)
  *
- * @param check BST_UNCHECKED, BST_CHECKED or BST_INDETERMINATE; an
- *              indeterminate box is drawn checked (PROVISIONAL)
+ * @param check BST_UNCHECKED, BST_CHECKED or BST_INDETERMINATE, whose mark
+ *              is gray on a pattern (Q45PIX)
  * @param disabled Drawn as a disabled control's: the inside in the button
  *                 face's colour (Solitaire's Keep score, run 4's shot L07)
  *                 and the mark in the shadow colour

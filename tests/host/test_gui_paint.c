@@ -18,6 +18,10 @@
 #include "gui_region.h"
 #include "icon.h"
 
+#define STRINGIFY_VALUE(x) #x
+#define STRINGIFY(x) STRINGIFY_VALUE(x)
+#define THIRD_STATE_TRACE STRINGIFY(FOREVER95_W95T_RESULTS) "/Q45PIX.TXT"
+
 #define WIDTH 640
 #define HEIGHT 480
 #define SENTINEL 0x00A5A5A5U
@@ -367,6 +371,54 @@ static void test_check_mark_disabled(void)
     gui_paint_check_mark(&surface, &whole, 100, 120, true, 1, true);
     expect_pixel("a disabled radio button likewise", 106, 125, SHADOW);
     expect_pixel("round its dot", 104, 125, LIGHT);
+}
+
+/*
+ * A three-state box in its third state, held to what Q45PIX read back on
+ * Windows 95: its control was 20 pixels high, so the box started on row 3.
+ */
+static void test_check_mark_third_state(void)
+{
+    static const struct
+    {
+        char letter;
+        GfxColor color;
+    } legend[] = {{'S', LIGHT}, {'G', SHADOW}, {'K', BLACK}, {'W', WHITE}, {'0', LIGHT_3D}};
+    FILE *trace = fopen(THIRD_STATE_TRACE, "rb");
+    char line[256];
+    GuiRegion whole;
+    int32_t rows = 0;
+
+    host_expect("the third state has its trace", trace != NULL);
+    if (trace == NULL) {
+        return;
+    }
+    reset();
+    gui_region_init(&whole, (RECT) {0, 0, WIDTH, HEIGHT});
+    gui_paint_check_mark(&surface, &whole, 100, 103, false, 2, false);
+    while (fgets(line, sizeof(line), trace) != NULL) {
+        int y;
+        char row[17];
+
+        if (sscanf(line, "Q45PIX|px|f=check3|y=%d|x=0|r0=%16s", &y, row) != 2 || y < 3 || y > 15) {
+            continue;
+        }
+        rows++;
+        for (int32_t x = 0; x < 13; x++) {
+            for (size_t index = 0; index < sizeof(legend) / sizeof(legend[0]); index++) {
+                if (legend[index].letter == row[x]) {
+                    expect_pixel("the third state is Windows 95's", 100 + x, 100 + y,
+                                 legend[index].color);
+                }
+            }
+        }
+    }
+    fclose(trace);
+    host_expect_u32("the third state's rows", (uint32_t) rows, 13);
+
+    gui_paint_check_mark(&surface, &whole, 100, 100, false, 2, true);
+    expect_pixel("disabled, its inside is the face's alone", 102, 102, LIGHT);
+    expect_pixel("disabled, its mark is the shadow's still", 109, 103, SHADOW);
 }
 
 /* The memory the menus live in, which the kernel takes from frames at boot. */
@@ -819,6 +871,7 @@ void test_gui_paint(void)
     test_caption_help_button();
     test_caption_grayed_close();
     test_check_mark_disabled();
+    test_check_mark_third_state();
     test_menu_submenu_arrow();
     test_covered();
     test_desktop_and_brushes();

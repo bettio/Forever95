@@ -1045,9 +1045,19 @@ static char radio_at(int32_t x, int32_t y)
     return away > 10 ? 'w' : 'k';
 }
 
-static GfxColor check_color(char code, bool checked, bool disabled, bool *draw)
+#define CHECK_THIRD_STATE 2U
+
+/*
+ * A box in its third state is highlight and face by turns inside, highlight
+ * where @p even, its mark in the shadow colour (Q45PIX, check3). A disabled
+ * one's inside is the face's alone, as another disabled box's (PROVISIONAL).
+ */
+static GfxColor check_color(char code, uint32_t check, bool disabled, bool even, bool *draw)
 {
-    uint32_t inside = disabled ? GUI_COLOR_BTNFACE : GUI_COLOR_WINDOW;
+    bool third = check == CHECK_THIRD_STATE;
+    uint32_t inside = disabled || (third && !even) ? GUI_COLOR_BTNFACE
+                      : third                      ? GUI_COLOR_BTNHIGHLIGHT
+                                                   : GUI_COLOR_WINDOW;
 
     *draw = true;
 
@@ -1061,9 +1071,9 @@ static GfxColor check_color(char code, bool checked, bool disabled, bool *draw)
     case 'L':
         return gui_system_color(GUI_COLOR_3DLIGHT);
     case 'k':
-        return gui_system_color(!checked   ? inside
-                                : disabled ? GUI_COLOR_BTNSHADOW
-                                           : GUI_COLOR_WINDOWTEXT);
+        return gui_system_color(check == 0          ? inside
+                                : disabled || third ? GUI_COLOR_BTNSHADOW
+                                                    : GUI_COLOR_WINDOWTEXT);
     case 'w':
         return gui_system_color(inside);
     default:
@@ -1083,7 +1093,8 @@ void gui_paint_check_mark(GfxSurface *surface, const GuiRegion *visible, int32_t
         for (int32_t row = 0; row < CHECK_MARK_SIZE; row++) {
             for (int32_t column = 0; column < CHECK_MARK_SIZE; column++) {
                 bool draw;
-                GfxColor color = check_color(at(column, row), check != 0, disabled, &draw);
+                GfxColor color =
+                    check_color(at(column, row), check, disabled, (row + column) % 2 == 0, &draw);
 
                 if (draw) {
                     gfx_fill_rect(surface, &clip,

@@ -12928,7 +12928,7 @@ if(FOREVER95_GUI)
                 "=0x0027F2D1" "=0x0000FF01" "=0x000CFB41" "=0x0000FF01"
                 "=0x00A8A040" "=0x00000000" "=0x00F6000C" "=0x00000000"
                 "=0x00D80180" "=0x00000000"
-                "crc=0xE7E6B27A" "crc=0x56F0ACC2" "crc=0x3E587D5F" "crc=0xA1E4C686"
+                "crc=0xE7E6B27A" "crc=0x56F0ACC2" "crc=0x3E587D5F" "crc=0x92BF279D"
                 "crc=0xA3992128" "crc=0x0A28F9BD"
         SKIP "\\|env2?\\|" "\\|getdib\\|f=g32\\|"
         ALSO_CPU 486)
