@@ -29,6 +29,8 @@ endif()
 set(FOREVER95_FREEDOS_LIST "${CMAKE_SOURCE_DIR}/tools/freedos-set.txt")
 set(FOREVER95_FREEDOS_CACHE "${CMAKE_SOURCE_DIR}/opt/.cache-tools")
 set(FOREVER95_FREEDOS_PACKAGES "")
+# Those the CD carries a part of, which freedos_set.py makes (its LEFT_OUT).
+set(FOREVER95_FREEDOS_PARTS "")
 set(freedos_missing "")
 file(STRINGS "${FOREVER95_FREEDOS_LIST}" freedos_lines REGEX "^[a-z]")
 foreach(line IN LISTS freedos_lines)
@@ -37,6 +39,9 @@ foreach(line IN LISTS freedos_lines)
     list(GET fields 1 digest)
     set(archive "${FOREVER95_FREEDOS_CACHE}/freedos-${package}-${digest}.zip")
     list(APPEND FOREVER95_FREEDOS_PACKAGES "${package}=${archive}")
+    if("part" IN_LIST fields)
+        list(APPEND FOREVER95_FREEDOS_PARTS "${package}")
+    endif()
     if(NOT EXISTS "${archive}")
         list(APPEND freedos_missing "${package}")
     endif()
@@ -189,8 +194,9 @@ endfunction()
 
 # forever95_setup_packages(DIRECTORY <dir> [PACKAGES <name>...] OUT_VARIABLE <var>)
 # sets <var> to \FREEDOS's files on a Setup CD, each ENTRY=PATH: each package's
-# zip as it was fetched, FREEDOS.INI and BOOT.BIN, which freedos_set.py makes
-# in <dir>. No PACKAGES is every one.
+# zip as it was fetched, but for those the CD carries a part of, and
+# FREEDOS.INI and BOOT.BIN, which freedos_set.py makes in <dir> with these. No
+# PACKAGES is every one.
 function(forever95_setup_packages)
     cmake_parse_arguments(SET "" "DIRECTORY;OUT_VARIABLE" "PACKAGES" ${ARGN})
 
@@ -198,6 +204,7 @@ function(forever95_setup_packages)
                 "FREEDOS\\BOOT.BIN=${SET_DIRECTORY}/BOOT.BIN")
     set(arguments "")
     set(archives "")
+    set(parts "")
     foreach(pair IN LISTS FOREVER95_FREEDOS_PACKAGES)
         string(REGEX REPLACE "=.*$" "" package "${pair}")
         string(REGEX REPLACE "^[^=]*=" "" archive "${pair}")
@@ -208,10 +215,14 @@ function(forever95_setup_packages)
         endif()
         list(APPEND arguments --package "${package}")
         string(TOUPPER "${package}" name)
+        if(package IN_LIST FOREVER95_FREEDOS_PARTS)
+            set(archive "${SET_DIRECTORY}/${name}.ZIP")
+            list(APPEND parts "${archive}")
+        endif()
         list(APPEND entries "FREEDOS\\${name}.ZIP=${archive}")
     endforeach()
     add_custom_command(
-        OUTPUT "${SET_DIRECTORY}/FREEDOS.INI" "${SET_DIRECTORY}/BOOT.BIN"
+        OUTPUT "${SET_DIRECTORY}/FREEDOS.INI" "${SET_DIRECTORY}/BOOT.BIN" ${parts}
         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/freedos_set.py"
                 --list "${FOREVER95_FREEDOS_LIST}" --cache "${FOREVER95_FREEDOS_CACHE}"
                 --out "${SET_DIRECTORY}" ${arguments}

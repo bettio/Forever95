@@ -22,6 +22,7 @@ sectors do.
 """
 import hashlib
 import importlib.util
+import io
 import os
 import shutil
 import struct
@@ -160,6 +161,39 @@ def make_package(cache, name, entries):
     return f"{name} {digest} {len(data)}"
 
 
+def check_part(freedos_set, cache, listed):
+    """A package with something in it that is not free: the CD carries the rest, which says so."""
+    inner = io.BytesIO()
+    with zipfile.ZipFile(inner, "w") as sources:
+        for name in ("Free.c", "Rar/Bound.c", "License.txt"):
+            sources.writestr(name, name)
+    whole = make_package(cache, "omega", [("BIN/OMEGA.EXE", b"o" * 40), ("BIN/OMEGARAR.EXE", b"r"),
+                                          ("SOURCE/OMEGA/SOURCES.ZIP", inner.getvalue())])
+    listed.write_text(f"{whole} archiver DISK part\n")
+    refused("a part of a package nobody knows is refused", freedos_set.read_list, str(listed))
+    freedos_set.LEFT_OUT["omega"] = {
+        "files": r"BIN/OMEGARAR\.EXE", "sources": "SOURCE/OMEGA/SOURCES.ZIP",
+        "in_sources": r"Rar/[^/]*", "licences": {"License.txt": "DOC/OMEGA/LICENSE.TXT"},
+        "note": "DOC/OMEGA/README.CD", "text": ("Without RAR.",)}
+    package = freedos_set.read_list(str(listed))[0]
+    archive = freedos_set.open_package(str(cache), package)
+    data = freedos_set.free_part(archive, "omega")
+    expect("a part is the same each time it is made",
+           data == freedos_set.free_part(archive, "omega"))
+    part = zipfile.ZipFile(io.BytesIO(data))
+    expect("the package without what is not free, and with its licence and a note",
+           sorted(part.namelist()) == ["BIN/OMEGA.EXE", "DOC/OMEGA/LICENSE.TXT",
+                                       "DOC/OMEGA/README.CD", "SOURCE/OMEGA/SOURCES.ZIP"])
+    sources = zipfile.ZipFile(io.BytesIO(part.read("SOURCE/OMEGA/SOURCES.ZIP")))
+    expect("nor is it in the sources", sources.namelist() == ["Free.c", "License.txt"])
+    expect("the note says what it lacks", part.read("DOC/OMEGA/README.CD") == b"Without RAR.\r\n")
+    expect("the sizes are the part's", "OMEGA=DISK 67 6 " in
+           freedos_set.set_text(str(cache), [package]).decode("ascii"))
+    freedos_set.LEFT_OUT["omega"]["files"] = "BIN/OTHER.EXE"
+    refused("a rule that leaves out nothing is refused", freedos_set.free_part, archive, "omega")
+    del freedos_set.LEFT_OUT["omega"]
+
+
 def check_set(freedos_set, work):
     cache = work / "cache"
     cache.mkdir()
@@ -197,6 +231,8 @@ def check_set(freedos_set, work):
             str(cache), packages, {"delta": [("PLAY", "FOLDER", "GAMES/DELTA/OTHER.EXE")]})
     refused("a command that starts nowhere is refused", freedos_set.set_text, str(cache),
             packages, {"delta": [("PLAY", "THERE", "GAMES/DELTA/DELTA.EXE")]})
+
+    check_part(freedos_set, cache, listed)
 
     listed.write_text(f"{long_name} base DISK\n")
     refused("a name DOS cannot use is refused", freedos_set.set_text, str(cache),

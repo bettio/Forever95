@@ -17,7 +17,9 @@
 
 The packages are FreeDOS's own zips, as tools/bootstrap-tools.sh fetched them,
 each pinned by tools/freedos-set.txt; the CD carries them as they are, with
-their sources. The boot code is inside FDISK.EXE and SYS.COM, which UPX
+their sources, but for one the list marks "part", which has something in it
+that is not free software: PACKAGE.ZIP is made here of the rest, and says so
+(LEFT_OUT). The boot code is inside FDISK.EXE and SYS.COM, which UPX
 packed: it is unpacked here, each checked against the sums UPX keeps, and
 each sector against the hash it has below.
 
@@ -25,6 +27,7 @@ each sector against the hash it has below.
 """
 import argparse
 import hashlib
+import io
 import os
 import re
 import struct
@@ -48,6 +51,25 @@ GROUPS = [
 # its other files where one is, so that it starts in its own, or HERE for one
 # that takes the names of files, and the program in the package.
 COMMANDS = {}
+# What is left out of a package marked "part": its files, by their names, then
+# those of the archive its sources are in; the texts of its licences, which
+# are in that archive alone, and where they go; and what the package then says.
+# 7-Zip's RAR unpacker may not be used to make a packer, which is no free
+# software: 7ZA.EXE has it, 7ZR.EXE and 7ZM.EXE do not (what 7ZR I lists).
+LEFT_OUT = {
+    "7zip": {
+        "files": r"BIN/7ZA\.EXE",
+        "sources": "SOURCE/7ZIP/SOURCES.ZIP",
+        "in_sources": r"CPP/7zip/Compress/Rar[^/]*|DOC/unRarLicense\.txt",
+        "licences": {"DOC/License.txt": "DOC/7ZIP/LICENSE.TXT",
+                     "DOC/copying.txt": "DOC/7ZIP/COPYING.TXT"},
+        "note": "DOC/7ZIP/README.CD",
+        "text": ("This is FreeDOS 1.4's package 7zip without 7-Zip's RAR unpacker, whose",
+                 "licence is not one of free software. Left out: BIN\\7ZA.EXE, and from the",
+                 "sources CPP/7zip/Compress/Rar* and that licence's text. 7ZR.EXE is 7-Zip",
+                 "without RAR: it knows 7z, zip, gzip, bzip2, xz, lzma and tar."),
+    },
+}
 # A command's batch file is no longer than this.
 COMMAND_BYTES = 128
 SHORT_NAME = re.compile(r"^[A-Z0-9_$~!#%&@^'(){}`-]{1,8}(\.[A-Z0-9_$~!#%&@^'(){}`-]{1,3})?$")
@@ -72,11 +94,12 @@ COM_START = 0x100
 
 
 class Package:
-    def __init__(self, name, digest, size, group):
+    def __init__(self, name, digest, size, group, part=False):
         self.name = name
         self.digest = digest
         self.size = size
         self.group = group
+        self.part = part
 
     @property
     def dos_name(self):
@@ -91,10 +114,12 @@ def read_list(path):
             fields = line.split()
             if not fields or fields[0].startswith("#"):
                 continue
-            if len(fields) != 5:
+            if len(fields) not in (5, 6) or fields[5:] not in ([], ["part"]):
                 raise ValueError(f"{path}:{number}: a package, its SHA-256, its size, its folder, "
-                                 "its group")
-            package = Package(fields[0], fields[1], int(fields[2]), fields[4])
+                                 "its group, and part for one the CD carries a part of")
+            package = Package(fields[0], fields[1], int(fields[2]), fields[4], len(fields) == 6)
+            if package.part and package.name not in LEFT_OUT:
+                raise ValueError(f"{path}:{number}: what {package.name} is a part of is not said")
             if package.group != ALWAYS and package.group not in dict(GROUPS):
                 raise ValueError(f"{path}:{number}: no group is called {package.group}")
             packages.append(package)
@@ -120,6 +145,52 @@ def open_package(cache, package):
         if entry.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED):
             raise ValueError(f"{package.name}: {entry.filename} is packed in a way Setup cannot read")
     return archive
+
+
+def without(archive, unwanted, add=()):
+    """A zip's bytes again, less the files whose whole names @p unwanted matches, more those of
+    @p add; the dates stay, so the same package always gives the same."""
+    out = io.BytesIO()
+    pattern = re.compile(unwanted)
+    entries = archive.infolist()
+    left = [entry for entry in entries if pattern.fullmatch(entry.filename)]
+    if not left:
+        raise ValueError(f"nothing in it is called {unwanted}")
+    replaced = dict(add)
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as made:
+        for entry in entries:
+            if entry in left:
+                continue
+            data = replaced.pop(entry.filename, None)
+            again = zipfile.ZipInfo(entry.filename, entry.date_time)
+            again.compress_type = zipfile.ZIP_STORED if entry.is_dir() else zipfile.ZIP_DEFLATED
+            again.external_attr = entry.external_attr
+            made.writestr(again, archive.read(entry) if data is None else data)
+        for name, data in replaced.items():
+            again = zipfile.ZipInfo(name, max(entry.date_time for entry in entries))
+            again.compress_type = zipfile.ZIP_DEFLATED
+            made.writestr(again, data)
+    return out.getvalue()
+
+
+def free_part(archive, name):
+    """The zip the CD carries of a package marked "part"."""
+    rule = LEFT_OUT[name]
+    sources = zipfile.ZipFile(io.BytesIO(archive.read(rule["sources"])))
+    add = {rule["sources"]: without(sources, rule["in_sources"]),
+           rule["note"]: ("\r\n".join(rule["text"]) + "\r\n").encode("ascii")}
+    for text, place in rule["licences"].items():
+        lines = sources.read(text).decode("ascii", "replace").splitlines()
+        add[place] = ("\r\n".join(lines) + "\r\n").encode("ascii", "replace")
+    return without(archive, rule["files"], add)
+
+
+def carried_package(cache, package):
+    """The package as the CD carries it."""
+    archive = open_package(cache, package)
+    if not package.part:
+        return archive
+    return zipfile.ZipFile(io.BytesIO(free_part(archive, package.name)))
 
 
 def is_source(name):
@@ -308,7 +379,7 @@ def set_text(cache, packages, commands=None):
              "[FreeDOS]", f"Version={VERSION}", "", "[Groups]",
              *(f"{group}={name}" for group, name in GROUPS if group in used), "", "[Packages]"]
     for package in packages:
-        archive = open_package(cache, package)
+        archive = carried_package(cache, package)
         its_commands = command_lines(package, archive, COMMANDS if commands is None else commands)
         numbers = sizes(archive)
         numbers[0] += COMMAND_BYTES * len(its_commands)
@@ -346,6 +417,10 @@ def main():
         if len(carried) != len(set(names)):
             raise ValueError("a package asked for is not in the list")
         os.makedirs(args.out, exist_ok=True)
+        for package in carried:
+            if package.part:
+                write_if_changed(os.path.join(args.out, package.dos_name + ".ZIP"),
+                                 free_part(open_package(args.cache, package), package.name))
         write_if_changed(os.path.join(args.out, "FREEDOS.INI"), set_text(args.cache, carried))
         write_if_changed(os.path.join(args.out, "BOOT.BIN"), boot_code(args.cache, every))
     except (OSError, ValueError, zipfile.BadZipFile) as error:
