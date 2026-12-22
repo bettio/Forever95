@@ -410,7 +410,7 @@ static uint32_t list_of(Browse *browse, const BrowseNode *node, uint8_t *out, ui
         entry->folder = true;
     }
 
-    return idlist_build(up->drive, entries, depth, IdListNamesShown, out, capacity);
+    return idlist_build(up->drive, entries, depth, out, capacity);
 }
 
 /* Whether OK may answer the node, as the flags ask. */

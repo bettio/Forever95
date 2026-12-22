@@ -12,8 +12,8 @@
  * The shell's special folders and their item ID lists, as run 9's Q85SHL2
  * measured SHGetSpecialFolderLocation and SHGetPathFromIDListA (85:575-761):
  * a folder of the file system is My Computer, the drive and an item for each
- * name on its path, each spelled as the search found it; the desktop is the
- * empty list; the bin, the network and My Computer are items of their own.
+ * name on its path; the desktop is the empty list; the bin, the network and
+ * My Computer are items of their own.
  */
 
 #include "shell32.h"
@@ -146,8 +146,7 @@ bool shell32_special_path(uint32_t csidl, char path[FILE_PATH_MAX])
     return true;
 }
 
-uint32_t shell32_path_list(const char *full, idlist_names_t names, uint8_t *out, uint32_t capacity,
-                           DWORD *error_out)
+uint32_t shell32_path_list(const char *full, uint8_t *out, uint32_t capacity, DWORD *error_out)
 {
     /* Each name's long form and alias, kept apart from the next search's entry. */
     char long_names[FILE_PATH_MAX + PATH_NAMES_MAX];
@@ -203,28 +202,22 @@ uint32_t shell32_path_list(const char *full, idlist_names_t names, uint8_t *out,
         }
     }
 
-    return idlist_build(full[0], items, count, names, out, capacity);
+    return idlist_build(full[0], items, count, out, capacity);
 }
 
-uint32_t shell32_path_list_with(const char *folder, const char *name, idlist_names_t names,
-                                uint8_t *out, uint32_t capacity, DWORD *error_out)
+uint32_t shell32_path_list_with(const char *folder, const char *name, uint8_t *out,
+                                uint32_t capacity, DWORD *error_out)
 {
-    uint32_t size = shell32_path_list(folder, names, out, capacity, error_out);
-    char shown[FILE_PATH_MAX];
-    IdListEntry missing = {shown, "", 0, 0, 0, 0, false};
+    uint32_t size = shell32_path_list(folder, out, capacity, error_out);
+    IdListEntry missing = {name, "", 0, 0, 0, 0, false};
     uint8_t item[IDLIST_COMPUTER_SIZE + IDLIST_DRIVE_SIZE + IDLIST_ITEM_HEADER + FILE_PATH_MAX + 4];
 
     if (size == 0) {
         return 0;
     }
-    if (names == IdListNamesShown) {
-        idlist_shown_name(name, shown, sizeof(shown));
-    } else {
-        memcpy(shown, name, strlen(name) + 1);
-    }
 
     /* The item alone, as a list of one under the drive, moved in over the terminator. */
-    uint32_t one = idlist_build(folder[0], &missing, 1, names, item, sizeof(item));
+    uint32_t one = idlist_build(folder[0], &missing, 1, item, sizeof(item));
     uint32_t item_size = one - IDLIST_COMPUTER_SIZE - IDLIST_DRIVE_SIZE - IDLIST_TERMINATOR_SIZE;
 
     if (one == 0 || size + item_size > capacity) {
@@ -293,7 +286,7 @@ DWORD shell32_special_list(uint32_t csidl, uint8_t *out, uint32_t capacity, uint
 
         DWORD error;
 
-        *size_out = shell32_path_list(path, IdListNamesFound, out, capacity, &error);
+        *size_out = shell32_path_list(path, out, capacity, &error);
         if (*size_out == 0) {
             /* A folder that is not there: Favorites and NetHood, ERROR_FILE_NOT_FOUND (85:627). */
             thread_set_last_error(ERROR_FILE_NOT_FOUND);
@@ -376,7 +369,7 @@ DWORD WINAPI sh32_ILCreateFromPath(const char *pszPath)
         full[length - 1] = '\0';
     }
 
-    uint32_t size = shell32_path_list(full, IdListNamesFound, list, sizeof(list), &error);
+    uint32_t size = shell32_path_list(full, list, sizeof(list), &error);
 
     return size != 0 ? shell32_give_list(list, size) : 0;
 }

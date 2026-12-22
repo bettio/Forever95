@@ -287,10 +287,9 @@ static void write_link(const char *full, const FsFindEntry *entry, bool found,
     memcpy(folder, full, folder_length);
     folder[folder_length] = '\0';
     if (found) {
-        list_size = shell32_path_list(full, IdListNamesShown, list, sizeof(list), &error);
+        list_size = shell32_path_list(full, list, sizeof(list), &error);
     } else {
-        list_size =
-            shell32_path_list_with(folder, name, IdListNamesShown, list, sizeof(list), &error);
+        list_size = shell32_path_list_with(folder, name, list, sizeof(list), &error);
     }
     if (list_size == 0) {
         return;

@@ -15,8 +15,8 @@
 #define KIND_NAME 0x30U
 /* The byte after a name item's kind, as every RecentDocs value holds it (98R kdb). */
 #define NAME_ITEM_FLAG 0x81U
-/* An item's attributes word: the entry's attributes with this bit (Q94PM, 85:89-96). */
-#define ITEM_ATTRIBUTES_BIT 0x8000U
+/* In an item's attributes: its name was in capitals, and is kept as it is shown (Q94PM). */
+#define ITEM_NAME_SHOWN 0x8000U
 
 static const uint8_t my_computer[16] = {0xE0, 0x4F, 0xD0, 0x20, 0xEA, 0x3A, 0x69, 0x10,
                                         0xA2, 0xD8, 0x08, 0x00, 0x2B, 0x30, 0x30, 0x9D};
@@ -107,13 +107,26 @@ void idlist_shown_name(const char *name, char *out, size_t size)
     out[length] = '\0';
 }
 
-/* An item of kind @p kind at @p out: the fixed part, then the name and the alias. */
-static uint32_t put_item(uint8_t kind, uint8_t flag, const IdListEntry *entry, const char *name,
-                         uint8_t *out, uint32_t capacity)
+/*
+ * An item of kind @p kind at @p out: the fixed part, then the name and the
+ * alias. A name in capitals with no other form beside it is kept as Explorer
+ * shows it, and marked, for its path to have it back as it was.
+ */
+static uint32_t put_item(uint8_t kind, uint8_t flag, const IdListEntry *entry, uint8_t *out,
+                         uint32_t capacity)
 {
-    const char *alias = entry != NULL ? entry->alias : "";
+    char shown[260];
+    const char *name = entry->name;
+    uint32_t attributes = entry->attributes & 0xFFU;
+
+    if (kind != KIND_NAME && entry->alias[0] == '\0' && is_short_capitals(name)) {
+        idlist_shown_name(name, shown, sizeof(shown));
+        name = shown;
+        attributes |= ITEM_NAME_SHOWN;
+    }
+
     uint32_t name_size = (uint32_t) strlen(name) + 1;
-    uint32_t alias_size = (uint32_t) strlen(alias) + 1;
+    uint32_t alias_size = (uint32_t) strlen(entry->alias) + 1;
     uint32_t size = IDLIST_ITEM_HEADER + name_size + alias_size;
 
     if (size > capacity || size > 0xFFFFU) {
@@ -123,20 +136,18 @@ static uint32_t put_item(uint8_t kind, uint8_t flag, const IdListEntry *entry, c
     put16(out, size);
     out[2] = kind;
     out[3] = flag;
-    if (entry != NULL) {
-        put32(out + 4, entry->size);
-        put16(out + 8, entry->date);
-        put16(out + 10, entry->time);
-        put16(out + 12, ITEM_ATTRIBUTES_BIT | (entry->attributes & 0xFFU));
-    }
+    put32(out + 4, entry->size);
+    put16(out + 8, entry->date);
+    put16(out + 10, entry->time);
+    put16(out + 12, attributes);
     memcpy(out + IDLIST_ITEM_HEADER, name, name_size);
-    memcpy(out + IDLIST_ITEM_HEADER + name_size, alias, alias_size);
+    memcpy(out + IDLIST_ITEM_HEADER + name_size, entry->alias, alias_size);
 
     return size;
 }
 
-uint32_t idlist_build(char drive, const IdListEntry *entries, uint32_t count, idlist_names_t names,
-                      uint8_t *out, uint32_t capacity)
+uint32_t idlist_build(char drive, const IdListEntry *entries, uint32_t count, uint8_t *out,
+                      uint32_t capacity)
 {
     uint32_t at = IDLIST_COMPUTER_SIZE + IDLIST_DRIVE_SIZE;
 
@@ -158,15 +169,7 @@ uint32_t idlist_build(char drive, const IdListEntry *entries, uint32_t count, id
     memcpy(drive_item + IDLIST_DRIVE_SIZE - sizeof(drive_tail), drive_tail, sizeof(drive_tail));
 
     for (uint32_t i = 0; i < count; i++) {
-        char shown[260];
-        const char *name = entries[i].name;
-
-        if (names == IdListNamesShown && entries[i].alias[0] == '\0') {
-            idlist_shown_name(name, shown, sizeof(shown));
-            name = shown;
-        }
-
-        uint32_t size = put_item(entries[i].folder ? KIND_FOLDER : KIND_FILE, 0, &entries[i], name,
+        uint32_t size = put_item(entries[i].folder ? KIND_FOLDER : KIND_FILE, 0, &entries[i],
                                  out + at, capacity - at - IDLIST_TERMINATOR_SIZE);
 
         if (size == 0) {
@@ -181,7 +184,9 @@ uint32_t idlist_build(char drive, const IdListEntry *entries, uint32_t count, id
 
 uint32_t idlist_name_item(const char *name, uint8_t *out, uint32_t capacity)
 {
-    return put_item(KIND_NAME, NAME_ITEM_FLAG, NULL, name, out, capacity);
+    const IdListEntry entry = {name, "", 0, 0, 0, 0, false};
+
+    return put_item(KIND_NAME, NAME_ITEM_FLAG, &entry, out, capacity);
 }
 
 uint32_t idlist_size(const uint8_t *list, uint32_t capacity, uint32_t *items_out)
@@ -276,12 +281,8 @@ bool idlist_path(const uint8_t *list, uint32_t list_size, char *out, size_t size
                 return false;
             }
             name_length = strlen(name);
-            /*
-             * A name with no alias after it is an 8.3 entry's, kept in capitals
-             * whatever the item shows (98F:56-74: "W95t" names C:\W95T).
-             */
-            if (IDLIST_ITEM_HEADER + name_length + 1 < item_size &&
-                item[IDLIST_ITEM_HEADER + name_length + 1] == 0) {
+            /* "W95t", marked, names C:\W95T (98F:56-74). */
+            if ((get16(item + 12) & ITEM_NAME_SHOWN) != 0) {
                 for (size_t i = 0; i < name_length; i++) {
                     name[i] = capital(name[i]);
                 }

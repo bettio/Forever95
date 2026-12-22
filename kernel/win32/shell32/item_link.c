@@ -100,10 +100,8 @@ DWORD shell32_item_link(DWORD request)
     target_folder[name - asked.target > 3 ? name - asked.target - 1 : name - asked.target] = '\0';
 
     found = kernel32_entry_of(asked.target, &entry) == ERROR_SUCCESS;
-    list_size = found
-                    ? shell32_path_list(asked.target, IdListNamesShown, list, sizeof(list), &error)
-                    : shell32_path_list_with(target_folder, name, IdListNamesShown, list,
-                                             sizeof(list), &error);
+    list_size = found ? shell32_path_list(asked.target, list, sizeof(list), &error)
+                      : shell32_path_list_with(target_folder, name, list, sizeof(list), &error);
     if (list_size == 0) {
         return error != ERROR_SUCCESS ? error : ERROR_PATH_NOT_FOUND;
     }

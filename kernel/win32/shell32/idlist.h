@@ -42,15 +42,6 @@ typedef struct
     bool folder;
 } IdListEntry;
 
-/* How an item spells a name that is the entry's only one. */
-typedef enum
-{
-    /* As the search found it: SHGetSpecialFolderLocation's "WINDOWS" (85:576). */
-    IdListNamesFound,
-    /* As Explorer shows it, first letter capital: a shortcut's "Windows" (Q94PM). */
-    IdListNamesShown
-} idlist_names_t;
-
 /**
  * @brief An 8.3 name as Explorer shows it: its first letter capital, the rest small
  *
@@ -63,10 +54,14 @@ void idlist_shown_name(const char *name, char *out, size_t size);
 /**
  * @brief The list for a path on drive @p drive, through @p entries, its folders and its end
  *
+ * A name in capitals that is its entry's only one is kept as Explorer shows
+ * it, with a bit in the item's attributes that says so; any other as it is,
+ * its alias after it (Q94PM; 98P2:82-103; BRX:112-163).
+ *
  * @return the list's size with its terminator, or 0 when it does not fit @p capacity
  */
-uint32_t idlist_build(char drive, const IdListEntry *entries, uint32_t count, idlist_names_t names,
-                      uint8_t *out, uint32_t capacity);
+uint32_t idlist_build(char drive, const IdListEntry *entries, uint32_t count, uint8_t *out,
+                      uint32_t capacity);
 
 /**
  * @brief An item made from a name alone: kind 0x30, no size, date or attributes
@@ -87,7 +82,8 @@ uint32_t idlist_name_item(const char *name, uint8_t *out, uint32_t capacity);
 uint32_t idlist_size(const uint8_t *list, uint32_t capacity, uint32_t *items_out);
 
 /**
- * @brief The file-system path a list names: its drive, then each item's long name
+ * @brief The file-system path a list names: its drive, then each item's long
+ *        name, back in capitals where the item says it was
  *
  * @return false for a list that is not My Computer, a drive and file-system
  *         items, or a path longer than @p size

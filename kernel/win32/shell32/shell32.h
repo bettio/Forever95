@@ -183,14 +183,13 @@ bool shell32_special_path(uint32_t csidl, char path[FILE_PATH_MAX]);
  * @param[out] error_out The search's error when a name is not there
  * @return the list's size, or 0
  */
-uint32_t shell32_path_list(const char *full, idlist_names_t names, uint8_t *out, uint32_t capacity,
-                           DWORD *error_out);
+uint32_t shell32_path_list(const char *full, uint8_t *out, uint32_t capacity, DWORD *error_out);
 
 /**
  * @brief As shell32_path_list for @p folder, then an item made from @p name alone
  */
-uint32_t shell32_path_list_with(const char *folder, const char *name, idlist_names_t names,
-                                uint8_t *out, uint32_t capacity, DWORD *error_out);
+uint32_t shell32_path_list_with(const char *folder, const char *name, uint8_t *out,
+                                uint32_t capacity, DWORD *error_out);
 
 /**
  * @brief A list from the program's memory, item by item; its size, or 0
