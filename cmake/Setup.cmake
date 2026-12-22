@@ -33,6 +33,8 @@ set(FOREVER95_FREEDOS_PACKAGES "")
 # Those the CD carries a part of, which freedos_set.py makes (its LEFT_OUT).
 set(FOREVER95_FREEDOS_PARTS "")
 set(freedos_missing "")
+# The list is read here, so a change of it alone has to bring CMake back here.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${FOREVER95_FREEDOS_LIST}")
 file(STRINGS "${FOREVER95_FREEDOS_LIST}" freedos_lines REGEX "^[a-z]")
 foreach(line IN LISTS freedos_lines)
     string(REPLACE " " ";" fields "${line}")

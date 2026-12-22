@@ -104,6 +104,10 @@ def main():
     ninja, build, source = sys.argv[1], sys.argv[2], sys.argv[3]
     refused = set(sys.argv[4:])
     failures = []
+    # The query tool: inputs leaves out what build.ninja itself is made from.
+    if not any(line.endswith("/tools/freedos-set.txt")
+               for line in ninja_tool(ninja, build, "query", "build.ninja").splitlines()):
+        failures.append("a change of tools/freedos-set.txt alone does not configure the build again")
     default = inputs(ninja, build, "all")
     try:
         everything = inputs(ninja, build, "releases")
