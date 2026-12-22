@@ -551,9 +551,9 @@ set(FOREVER95_OLEDLG_LIBRARY "${oledlg_library}" PARENT_SCOPE)
 forever95_build_program(
     NAME F95SETUP.EXE
     DIRECTORY setup
-    SOURCES f95setup.c background.c look.c wizard.c progress.c install.c files.c cabinets.c links.c
-            components.c cab.c cab_inflate.c cab_quantum.c cab_index.c media.c packages.c zip.c
-            freedos.c disk.c target.c mbr.c fat_volume.c dos/setup_ini.c dos/setup_text.c
+    SOURCES f95setup.c background.c look.c wizard.c template.c progress.c install.c files.c cabinets.c
+            links.c components.c cab.c cab_inflate.c cab_quantum.c cab_index.c media.c packages.c
+            zip.c freedos.c disk.c target.c mbr.c fat_volume.c dos/setup_ini.c dos/setup_text.c
             dos/setup_paths.c ../dos16/libc.c
     IMPORTS kernel32.def user32.def gdi32.def ole32.def advapi32.def
     HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/setup/f95setup.h"

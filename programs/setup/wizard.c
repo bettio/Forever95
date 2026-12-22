@@ -25,11 +25,7 @@
 #include "f95setup.h"
 #include "look.h"
 #include "packages.h"
-
-/* The atoms of the system classes the template names. */
-#define CLASS_BUTTON 0x0080
-#define CLASS_EDIT 0x0081
-#define CLASS_STATIC 0x0082
+#include "template.h"
 
 #define TEMPLATE_WORDS 4096
 #define WIZARD_WIDTH 230
@@ -77,122 +73,58 @@ static const setup_page_t dos_pages[] = {SetupPageWelcome, SetupPageSource, Setu
 static WORD template_words[TEMPLATE_WORDS];
 static SetupState *wizard_state;
 
-static WORD *put_word(WORD *at, WORD value)
-{
-    *at = value;
-
-    return at + 1;
-}
-
-static WORD *put_dword(WORD *at, DWORD value)
-{
-    at = put_word(at, (WORD) (value & 0xFFFF));
-
-    return put_word(at, (WORD) (value >> 16));
-}
-
-/* A template's text is Unicode; nothing here is past ASCII. */
-static WORD *put_text(WORD *at, const char *text)
-{
-    while (*text != '\0') {
-        at = put_word(at, (WORD) (unsigned char) *text++);
-    }
-
-    return put_word(at, 0);
-}
-
-static WORD *put_item(WORD *at, DWORD style, WORD x, WORD y, WORD cx, WORD cy, WORD id,
-                      WORD class_atom, const char *text)
-{
-    if (((at - template_words) & 1) != 0) {
-        at = put_word(at, 0);
-    }
-    at = put_dword(at, WS_CHILD | WS_VISIBLE | style);
-    at = put_dword(at, 0);
-    at = put_word(at, x);
-    at = put_word(at, y);
-    at = put_word(at, cx);
-    at = put_word(at, cy);
-    at = put_word(at, id);
-    at = put_word(at, 0xFFFF);
-    at = put_word(at, class_atom);
-    at = put_text(at, text);
-
-    return put_word(at, 0);
-}
-
 static const void *make_template(void)
 {
-    WORD *at = template_words;
-    WORD *count;
-    WORD items = 0;
+    SetupTemplate template;
 
     /* Not DS_CENTER: the wizard goes beside the sidebar, placed at WM_INITDIALOG. */
-    at = put_dword(at, WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME | DS_SETFONT);
-    at = put_dword(at, 0);
-    count = at;
-    at = put_word(at, 0);
-    at = put_word(at, 0);
-    at = put_word(at, 0);
-    at = put_word(at, WIZARD_WIDTH);
-    at = put_word(at, WIZARD_HEIGHT);
-    at = put_word(at, 0);
-    at = put_word(at, 0);
-    at = put_text(at, "Forever95 Setup Wizard");
-    at = put_word(at, 8);
-    at = put_text(at, "MS Sans Serif");
-
-    at = put_item(at, SS_LEFT, PAGE_LEFT, 7, PAGE_WIDTH, 14, SETUP_ID_HEADING, CLASS_STATIC, "");
-    items++;
-    at = put_item(at, SS_LEFT, PAGE_LEFT, 26, PAGE_WIDTH, 48, SETUP_ID_TEXT, CLASS_STATIC, "");
-    items++;
+    setup_template_start(&template, template_words,
+                         WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME, WIZARD_WIDTH,
+                         WIZARD_HEIGHT, "Forever95 Setup Wizard");
+    setup_template_item(&template, SS_LEFT, PAGE_LEFT, 7, PAGE_WIDTH, 14, SETUP_ID_HEADING,
+                        SETUP_CLASS_STATIC, "");
+    setup_template_item(&template, SS_LEFT, PAGE_LEFT, 26, PAGE_WIDTH, 48, SETUP_ID_TEXT,
+                        SETUP_CLASS_STATIC, "");
     for (WORD source = 0; source < SetupSourceCount; source++) {
-        at = put_item(at, BS_AUTORADIOBUTTON | WS_TABSTOP | (source == 0 ? WS_GROUP : 0),
-                      PAGE_LEFT + 4, source_rows[source], PAGE_WIDTH - 4, 12,
-                      (WORD) (SETUP_ID_SOURCE_FIRST + source), CLASS_BUTTON, source_texts[source]);
-        items++;
+        setup_template_item(
+            &template, BS_AUTORADIOBUTTON | WS_TABSTOP | (source == 0 ? WS_GROUP : 0),
+            PAGE_LEFT + 4, source_rows[source], PAGE_WIDTH - 4, 12,
+            (WORD) (SETUP_ID_SOURCE_FIRST + source), SETUP_CLASS_BUTTON, source_texts[source]);
     }
     /* The folder Setup found, which leaving the page reads back. */
-    at = put_item(at, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, PAGE_LEFT + 16, CABINET_PATH_ROW,
-                  PAGE_WIDTH - 16, 12, SETUP_ID_CABINET_PATH, CLASS_EDIT, wizard_state->cabinets);
-    items++;
-    at = put_item(at, SS_LEFT | SS_NOPREFIX, PAGE_LEFT, 26, PAGE_WIDTH, 136, SETUP_ID_LONG_TEXT,
-                  CLASS_STATIC, "");
-    items++;
+    setup_template_item(&template, ES_AUTOHSCROLL | WS_BORDER | WS_TABSTOP, PAGE_LEFT + 16,
+                        CABINET_PATH_ROW, PAGE_WIDTH - 16, 12, SETUP_ID_CABINET_PATH,
+                        SETUP_CLASS_EDIT, wizard_state->cabinets);
+    setup_template_item(&template, SS_LEFT | SS_NOPREFIX, PAGE_LEFT, 26, PAGE_WIDTH, 136,
+                        SETUP_ID_LONG_TEXT, SETUP_CLASS_STATIC, "");
     /* FreeDOS's groups are named once the CD's list is read; the sources' box comes after them. */
     for (WORD group = 0; group <= SETUP_GROUPS_MOST; group++) {
         WORD row = group < SETUP_GROUPS_MOST ? (WORD) (GROUPS_ROW + group * GROUP_HEIGHT)
                                              : (WORD) SOURCES_ROW;
 
-        at = put_item(at, BS_AUTOCHECKBOX | WS_TABSTOP | (group == 0 ? WS_GROUP : 0), PAGE_LEFT + 4,
-                      row, PAGE_WIDTH - SIZE_WIDTH - 8, GROUP_HEIGHT,
-                      (WORD) (SETUP_ID_GROUP_FIRST + group), CLASS_BUTTON,
-                      group < SETUP_GROUPS_MOST ? "" : "FreeDOS's &source code");
-        items++;
-        at = put_item(at, SS_RIGHT, PAGE_LEFT + PAGE_WIDTH - SIZE_WIDTH, (WORD) (row + 2),
-                      SIZE_WIDTH, 9, (WORD) (SETUP_ID_GROUP_SIZE_FIRST + group), CLASS_STATIC, "");
-        items++;
+        setup_template_item(&template, BS_AUTOCHECKBOX | WS_TABSTOP | (group == 0 ? WS_GROUP : 0),
+                            PAGE_LEFT + 4, row, PAGE_WIDTH - SIZE_WIDTH - 8, GROUP_HEIGHT,
+                            (WORD) (SETUP_ID_GROUP_FIRST + group), SETUP_CLASS_BUTTON,
+                            group < SETUP_GROUPS_MOST ? "" : "FreeDOS's &source code");
+        setup_template_item(&template, SS_RIGHT, PAGE_LEFT + PAGE_WIDTH - SIZE_WIDTH,
+                            (WORD) (row + 2), SIZE_WIDTH, 9,
+                            (WORD) (SETUP_ID_GROUP_SIZE_FIRST + group), SETUP_CLASS_STATIC, "");
     }
-    at = put_item(at, SS_LEFT, PAGE_LEFT, ROOM_ROW, PAGE_WIDTH, 9, SETUP_ID_ROOM, CLASS_STATIC, "");
-    items++;
+    setup_template_item(&template, SS_LEFT, PAGE_LEFT, ROOM_ROW, PAGE_WIDTH, 9, SETUP_ID_ROOM,
+                        SETUP_CLASS_STATIC, "");
     /* The progress bar is made at WM_INITDIALOG over this, a class of this program's own. */
-    at = put_item(at, SS_LEFT, PAGE_LEFT, 84, PAGE_WIDTH, 10, SETUP_ID_PROGRESS, CLASS_STATIC, "");
-    items++;
-    at = put_item(at, SS_LEFT | SS_NOPREFIX, PAGE_LEFT, 100, PAGE_WIDTH, 10, SETUP_ID_FILE,
-                  CLASS_STATIC, "");
-    items++;
-    at = put_item(at, SS_ETCHEDHORZ, 7, 168, WIZARD_WIDTH - 14, 1, SETUP_ID_LINE, CLASS_STATIC, "");
-    items++;
-    at = put_item(at, BS_PUSHBUTTON | WS_TABSTOP | WS_GROUP, BACK_LEFT, 175, BUTTON_WIDTH, 14,
-                  SETUP_ID_BACK, CLASS_BUTTON, "< &Back");
-    items++;
-    at = put_item(at, BS_DEFPUSHBUTTON | WS_TABSTOP, NEXT_LEFT, 175, BUTTON_WIDTH, 14,
-                  SETUP_ID_NEXT, CLASS_BUTTON, "&Next >");
-    items++;
-    at = put_item(at, BS_PUSHBUTTON | WS_TABSTOP, CANCEL_LEFT, 175, BUTTON_WIDTH, 14,
-                  SETUP_ID_CANCEL, CLASS_BUTTON, "Cancel");
-    items++;
-    *count = items;
+    setup_template_item(&template, SS_LEFT, PAGE_LEFT, 84, PAGE_WIDTH, 10, SETUP_ID_PROGRESS,
+                        SETUP_CLASS_STATIC, "");
+    setup_template_item(&template, SS_LEFT | SS_NOPREFIX, PAGE_LEFT, 100, PAGE_WIDTH, 10,
+                        SETUP_ID_FILE, SETUP_CLASS_STATIC, "");
+    setup_template_item(&template, SS_ETCHEDHORZ, 7, 168, WIZARD_WIDTH - 14, 1, SETUP_ID_LINE,
+                        SETUP_CLASS_STATIC, "");
+    setup_template_item(&template, BS_PUSHBUTTON | WS_TABSTOP | WS_GROUP, BACK_LEFT, 175,
+                        BUTTON_WIDTH, 14, SETUP_ID_BACK, SETUP_CLASS_BUTTON, "< &Back");
+    setup_template_item(&template, BS_DEFPUSHBUTTON | WS_TABSTOP, NEXT_LEFT, 175, BUTTON_WIDTH, 14,
+                        SETUP_ID_NEXT, SETUP_CLASS_BUTTON, "&Next >");
+    setup_template_item(&template, BS_PUSHBUTTON | WS_TABSTOP, CANCEL_LEFT, 175, BUTTON_WIDTH, 14,
+                        SETUP_ID_CANCEL, SETUP_CLASS_BUTTON, "Cancel");
 
     return template_words;
 }
