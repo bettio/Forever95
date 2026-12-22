@@ -24,7 +24,11 @@ static const char listing[] = "; what this CD carries\r\n"
                               "KERNEL=ALWAYS 300 3 7000 40\r\n"
                               "FDISK=DISK 1000 10 20 2\r\n"
                               "FIND=FILES 50 1 0 0\r\n"
-                              "FORMAT=DISK 24 4 5 6\r\n";
+                              "FORMAT=DISK 24 4 5 6\r\n"
+                              "[Commands]\r\n"
+                              "FIND=LOOK HERE EDIT/FIND/FIND.COM\r\n"
+                              "FDISK=CHESS FOLDER GAMES/CHESS/CHESS.EXE\r\n"
+                              "FIND=LOOK2 HERE BIN/FIND2.COM\r\n";
 static const uint32_t listing_length = sizeof(listing) - 1;
 
 static void check_groups(void)
@@ -79,6 +83,81 @@ static void check_sizes(void)
                     15);
 }
 
+static void check_commands(void)
+{
+    SetupCommand command;
+    uint32_t cursor = 0;
+
+    host_expect_u32("packages.command",
+                    setup_packages_command(listing, listing_length, "FIND", &cursor, &command),
+                    SetupPackagesOk);
+    host_expect_string("packages.command_name", command.name, "LOOK");
+    host_expect_string("packages.command_program", command.program, "EDIT/FIND/FIND.COM");
+    host_expect("packages.command_here", !command.in_its_folder);
+    host_expect_u32("packages.command_second",
+                    setup_packages_command(listing, listing_length, "FIND", &cursor, &command),
+                    SetupPackagesOk);
+    host_expect_string("packages.command_second_name", command.name, "LOOK2");
+    host_expect_u32("packages.command_end",
+                    setup_packages_command(listing, listing_length, "FIND", &cursor, &command),
+                    SetupPackagesEnd);
+    cursor = 0;
+    host_expect_u32("packages.command_in_folder",
+                    setup_packages_command(listing, listing_length, "FDISK", &cursor, &command),
+                    SetupPackagesOk);
+    host_expect("packages.command_folder", command.in_its_folder);
+    cursor = 0;
+    host_expect_u32("packages.no_command",
+                    setup_packages_command(listing, listing_length, "FORMAT", &cursor, &command),
+                    SetupPackagesEnd);
+}
+
+static void expect_bad_command(const char *what, const char *line)
+{
+    char text[160] = "[Commands]\r\n";
+    SetupCommand command;
+    uint32_t cursor = 0;
+
+    strcat(text, line);
+    host_expect_u32(what,
+                    setup_packages_command(text, (uint32_t) strlen(text), "A", &cursor, &command),
+                    SetupPackagesBad);
+}
+
+static void expect_target(const char *what, const char *name, const char *wanted)
+{
+    char out[64] = "";
+
+    host_expect(what, setup_packages_target(name, (uint32_t) strlen(name), "C:\\FREEDOS", out,
+                                            sizeof(out)));
+    host_expect_string(what, out, wanted);
+}
+
+/* Where FDNPKG.CFG puts what is no part of FreeDOS's own folder. */
+static void check_places(void)
+{
+    char out[32];
+
+    expect_target("packages.place_game", "GAMES/ZMIY/ZMIY.EXE", "C:\\GAMES\\ZMIY\\ZMIY.EXE");
+    expect_target("packages.place_editor", "edit/uhex/uhex.com", "C:\\APPS\\UHEX\\UHEX.COM");
+    expect_target("packages.place_sound", "SOUND/DOSMID/DOSMID.EXE",
+                  "C:\\APPS\\DOSMID\\DOSMID.EXE");
+    expect_target("packages.place_application", "APPS/A.EXE", "C:\\APPS\\A.EXE");
+    expect_target("packages.place_utility", "UTIL/TESTDISK/A.TXT", "C:\\UTIL\\TESTDISK\\A.TXT");
+    expect_target("packages.place_own", "DOC/GAMES/A.TXT", "C:\\FREEDOS\\DOC\\GAMES\\A.TXT");
+    /* 14 characters and their end. */
+    host_expect("packages.place_fits",
+                setup_packages_target("GAMES/AB.EX", 11, "C:\\FREEDOS", out, 15));
+    host_expect("packages.place_too_long",
+                !setup_packages_target("GAMES/AB.EX", 11, "C:\\FREEDOS", out, 14));
+    host_expect("packages.place_above",
+                !setup_packages_target("GAMES/../A.EXE", 14, "C:\\FREEDOS", out, sizeof(out)));
+    host_expect("packages.link", setup_packages_is_link("LINKS/UHEX.BAT", 14) &&
+                                     setup_packages_is_link("batlinks/A.BAT", 14));
+    host_expect("packages.no_link", !setup_packages_is_link("BIN/LINKS/A.BAT", 15) &&
+                                        !setup_packages_is_link("LINKS", 5));
+}
+
 static void check_targets(void)
 {
     static const char mixed[] = "BIN/HimemX.exe";
@@ -124,6 +203,11 @@ static void check_bad(void)
     expect_bad("packages.short_line", "FDISK=DISK 1 2 3\r\n");
     expect_bad("packages.long_line", "FDISK=DISK 1 2 3 4 5\r\n");
     expect_bad("packages.no_number", "FDISK=DISK 1 x 3 4\r\n");
+    expect_bad_command("packages.command_where", "A=ZMIY THERE GAMES/A.EXE\r\n");
+    expect_bad_command("packages.command_where_longer", "A=ZMIY HEREBY GAMES/A.EXE\r\n");
+    expect_bad_command("packages.command_short", "A=ZMIY FOLDER\r\n");
+    expect_bad_command("packages.command_long", "A=ZMIY FOLDER GAMES/A.EXE B\r\n");
+    expect_bad_command("packages.command_long_name", "A=NINECHARS HERE GAMES/A.EXE\r\n");
 }
 
 void test_setup_packages(void)
@@ -131,6 +215,8 @@ void test_setup_packages(void)
     check_groups();
     check_packages();
     check_sizes();
+    check_commands();
+    check_places();
     check_targets();
     check_bad();
 }

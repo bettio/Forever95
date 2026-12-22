@@ -180,6 +180,23 @@ def check_set(freedos_set, work):
            [line for line in lines if line.startswith(("DISK=", "FILES=", "HELP="))] ==
            ["DISK=&Disk tools"])
     expect("each line ends CR LF", "\n" not in text.replace("\r\n", ""))
+    expect("no command where there is none", "[Commands]" not in lines)
+
+    # A package whose program is in a folder of its own, with a link to it.
+    game = make_package(cache, "delta", [("GAMES/DELTA/DELTA.EXE", b"d" * 500),
+                                         ("LINKS/DELTA.BAT", b"games\\delta\\delta.exe")])
+    listed.write_text(f"{game} games HELP\n")
+    packages = freedos_set.read_list(str(listed))
+    lines = freedos_set.set_text(str(cache), packages, {
+        "delta": [("PLAY", "FOLDER", "GAMES/DELTA/DELTA.EXE")]}).decode("ascii").split("\r\n")
+    expect("its command's batch file counts and its link does not",
+           "DELTA=HELP 628 4 0 0" in lines)
+    expect("the command, after all the packages",
+           lines[-4:] == ["", "[Commands]", "DELTA=PLAY FOLDER GAMES/DELTA/DELTA.EXE", ""])
+    refused("a command for a program the package lacks is refused", freedos_set.set_text,
+            str(cache), packages, {"delta": [("PLAY", "FOLDER", "GAMES/DELTA/OTHER.EXE")]})
+    refused("a command that starts nowhere is refused", freedos_set.set_text, str(cache),
+            packages, {"delta": [("PLAY", "THERE", "GAMES/DELTA/DELTA.EXE")]})
 
     listed.write_text(f"{long_name} base DISK\n")
     refused("a name DOS cannot use is refused", freedos_set.set_text, str(cache),

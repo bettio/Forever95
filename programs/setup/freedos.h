@@ -22,15 +22,22 @@
 #include <stdint.h>
 
 /**
- * @brief FDCONFIG.SYS for FreeDOS in @p dos_dir into @p out; false when
- *        @p size cannot hold it
+ * @brief FDCONFIG.SYS for FreeDOS in @p dos_dir into @p out, with its ANSI
+ *        driver at the prompt when @p ansi; false when @p size cannot hold it
  */
-bool setup_freedos_config(const char *dos_dir, char *out, uint32_t size);
+bool setup_freedos_config(const char *dos_dir, bool ansi, char *out, uint32_t size);
 
 /**
  * @brief FDAUTO.BAT for FreeDOS in @p dos_dir, starting @p f95 into @p out;
  *        false when @p size cannot hold it
  */
 bool setup_freedos_autoexec(const char *dos_dir, const char *f95, char *out, uint32_t size);
+
+/**
+ * @brief The batch file that starts @p program from any folder, in the
+ *        program's own when @p in_its_folder, into @p out; false when
+ *        @p size cannot hold it
+ */
+bool setup_freedos_command(const char *program, bool in_its_folder, char *out, uint32_t size);
 
 #endif

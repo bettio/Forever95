@@ -21,12 +21,18 @@
 #define KERNEL_SYS "C:\\KERNEL.SYS"
 /* FreeDOS's kernel for a 386, which Forever95 needs anyway, takes the name its boot code loads. */
 #define KERNEL_386 DOS_DIR "\\BIN\\KERNL386.SYS"
+/* With it FreeDOS's prompt draws what programs send as ANSI's sequences. */
+#define NANSI_SYS DOS_DIR "\\BIN\\NANSI.SYS"
+#define COMMAND_FOLDER DOS_DIR "\\LINKS\\"
 #define FDCONFIG_SYS "C:\\FDCONFIG.SYS"
 #define FDAUTO_BAT "C:\\FDAUTO.BAT"
 #define START_LIST "C:\\WINDOWS\\SYSTEM\\F95\\START.LST"
 #define START_LIST_TWO_DISKS "C:\\WINDOWS\\SYSTEM\\F95\\START2.LST"
 #define ASIDE_FOLDER "C:\\F95OLD"
 #define START_TEXT_SIZE 1024U
+#define COMMAND_TEXT_SIZE 256U
+/* A package has no more commands than this: their paths go into its list too. */
+#define COMMANDS_MOST 8U
 #define FILE_ATTRIBUTE_ARCHIVE 0x00000020UL
 /* The kernel's copy, the two start files and the boot code. */
 #define START_STEPS 4U
@@ -206,9 +212,43 @@ static BOOL make_folder_of(const char *path, char *last)
     return setup_file_make_folders(path);
 }
 
+/* The batch file of each of the package's commands, and its path into the package's @p list. */
+static BOOL write_commands(SetupState *state, const SetupPackage *package, char *list,
+                           DWORD *length)
+{
+    const SetupMedia *media = &state->media;
+    SetupCommand command;
+    uint32_t cursor = 0;
+    DWORD written = 0;
+    setup_packages_result_t next;
+
+    while ((next = setup_packages_command(media->packages, media->packages_length, package->name,
+                                          &cursor, &command)) == SetupPackagesOk) {
+        char program[SETUP_PATH_SIZE];
+        char path[SETUP_PATH_SIZE];
+        char text[COMMAND_TEXT_SIZE];
+
+        wsprintfA(path, COMMAND_FOLDER "%s.BAT", command.name);
+        setup_tell(state, path);
+        if (written++ == COMMANDS_MOST ||
+            !setup_packages_target(command.program, lstrlenA(command.program), DOS_DIR, program,
+                                   SETUP_PATH_SIZE) ||
+            !setup_freedos_command(program, command.in_its_folder, text, sizeof(text)) ||
+            !setup_file_make_folders(path) || !setup_file_put_aside(path) ||
+            !setup_file_write(path, text, lstrlenA(text))) {
+            return FALSE;
+        }
+        lstrcatA(path, "\r\n");
+        lstrcpyA(list + *length, path);
+        *length += lstrlenA(path);
+    }
+
+    return next == SetupPackagesEnd;
+}
+
 /*
- * One package's files under C:\FREEDOS, and their list beside them, a path a
- * line, by which FreeDOS's package manager knows what the package brought.
+ * One package's files, and their list beside FreeDOS's others, a path a line,
+ * by which FreeDOS's package manager knows what the package brought.
  */
 static BOOL unpack(SetupState *state, const SetupPackage *package, const SetupZip *zip)
 {
@@ -216,8 +256,8 @@ static BOOL unpack(SetupState *state, const SetupPackage *package, const SetupZi
     char last_folder[SETUP_PATH_SIZE] = "";
     DWORD at = zip->directory;
     DWORD length = 0;
-    BYTE *list = VirtualAlloc(0, (zip->entries + 1) * SETUP_PATH_SIZE, MEM_COMMIT | MEM_RESERVE,
-                              PAGE_READWRITE);
+    BYTE *list = VirtualAlloc(0, (zip->entries + COMMANDS_MOST + 1) * SETUP_PATH_SIZE,
+                              MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     BOOL done = list != 0;
 
     for (DWORD i = 0; done && i < zip->entries; i++) {
@@ -228,7 +268,7 @@ static BOOL unpack(SetupState *state, const SetupPackage *package, const SetupZi
             break;
         }
         at = entry.next;
-        if (entry.folder ||
+        if (entry.folder || setup_packages_is_link(entry.name, entry.name_length) ||
             (!state->sources && setup_packages_is_source(entry.name, entry.name_length))) {
             continue;
         }
@@ -243,6 +283,7 @@ static BOOL unpack(SetupState *state, const SetupPackage *package, const SetupZi
         lstrcpyA((char *) list + length, target);
         length += lstrlenA(target);
     }
+    done = done && write_commands(state, package, (char *) list, &length);
     wsprintfA(target, DOS_DIR "\\PACKAGES\\%s.LST", package->name);
     done = done && setup_file_make_folders(target) && setup_file_write(target, list, length);
     setup_file_release(list);
@@ -322,7 +363,7 @@ static BOOL write_start_files(SetupState *state)
 {
     char text[START_TEXT_SIZE];
 
-    return setup_freedos_config(DOS_DIR, text, sizeof(text)) &&
+    return setup_freedos_config(DOS_DIR, setup_file_exists(NANSI_SYS), text, sizeof(text)) &&
            write_text(state, FDCONFIG_SYS, text) &&
            setup_freedos_autoexec(DOS_DIR, F95_COM, text, sizeof(text)) &&
            write_text(state, FDAUTO_BAT, text) && setup_file_make_folders(DOS_DIR "\\TEMP\\");

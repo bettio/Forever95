@@ -8,7 +8,9 @@
                GROUP=its name; [Packages], each PACKAGE=GROUP, its files'
                bytes and how many they are with their folders, then the same
                of its sources. The packages of the group ALWAYS are no
-               choice: they start FreeDOS.
+               choice: they start FreeDOS. [Commands], each PACKAGE=what is
+               typed at the prompt, FOLDER or HERE, and the program in the
+               package.
   BOOT.BIN     three sectors: the master boot record's code FreeDOS's FDISK
                writes, then the FAT16 and the FAT32 boot sector its SYS writes,
                the one that reads by sector number
@@ -41,6 +43,13 @@ GROUPS = [
     ("EDITORS", "&Editors and programming"),
     ("HELP", "&Help and examples"),
 ]
+# What Setup makes a program in a folder of its own start by from any folder:
+# each package's commands, each its name, FOLDER for a program that looks for
+# its other files where one is, so that it starts in its own, or HERE for one
+# that takes the names of files, and the program in the package.
+COMMANDS = {}
+# A command's batch file is no longer than this.
+COMMAND_BYTES = 128
 SHORT_NAME = re.compile(r"^[A-Z0-9_$~!#%&@^'(){}`-]{1,8}(\.[A-Z0-9_$~!#%&@^'(){}`-]{1,3})?$")
 
 SECTOR = 512
@@ -117,13 +126,19 @@ def is_source(name):
     return name.upper().startswith("SOURCE/")
 
 
+def is_link(name):
+    """Whether a package's file only starts its program from elsewhere: Setup writes its own."""
+    return name.upper().startswith(("LINKS/", "BATLINKS/"))
+
+
 def sizes(archive):
     """The bytes of the package's files and how many they are, folders with them;
     then the same of its sources."""
     answer = []
     for sources in (False, True):
         entries = [entry for entry in archive.infolist()
-                   if not entry.is_dir() and is_source(entry.filename) == sources]
+                   if not entry.is_dir() and is_source(entry.filename) == sources and
+                   not is_link(entry.filename)]
         folders = {entry.filename[:at].upper() for entry in entries
                    for at, char in enumerate(entry.filename) if char == "/"}
         answer += [sum(entry.file_size for entry in entries), len(entries) + len(folders)]
@@ -273,15 +288,35 @@ def boot_code(cache, packages):
     return sectors
 
 
-def set_text(cache, packages):
+def command_lines(package, archive, commands):
+    """[Commands]'s lines for a package: each program one that is in it."""
+    lines = []
+    for name, where, program in commands.get(package.name, ()):
+        if program not in [entry.upper() for entry in archive.namelist()]:
+            raise ValueError(f"{package.name}: no {program} for the command {name}")
+        if where not in ("FOLDER", "HERE") or not re.fullmatch(r"[A-Z0-9]{1,8}", name):
+            raise ValueError(f"{package.name}: {name} {where} is no command")
+        lines.append(f"{package.dos_name}={name} {where} {program}")
+    return lines
+
+
+def set_text(cache, packages, commands=None):
     """FREEDOS.INI, for the packages the CD carries."""
     used = {package.group for package in packages}
+    typed = []
     lines = ["; The FreeDOS packages this CD carries, for Setup's wizard.",
              "[FreeDOS]", f"Version={VERSION}", "", "[Groups]",
              *(f"{group}={name}" for group, name in GROUPS if group in used), "", "[Packages]"]
     for package in packages:
-        numbers = " ".join(str(number) for number in sizes(open_package(cache, package)))
-        lines.append(f"{package.dos_name}={package.group} {numbers}")
+        archive = open_package(cache, package)
+        its_commands = command_lines(package, archive, COMMANDS if commands is None else commands)
+        numbers = sizes(archive)
+        numbers[0] += COMMAND_BYTES * len(its_commands)
+        numbers[1] += len(its_commands)
+        lines.append(f"{package.dos_name}={package.group} {' '.join(map(str, numbers))}")
+        typed += its_commands
+    if typed:
+        lines += ["", "[Commands]", *typed]
     return ("\r\n".join(lines) + "\r\n").encode("ascii")
 
 

@@ -15,6 +15,21 @@
 
 #define LINE_SIZE 96U
 #define ALWAYS "ALWAYS"
+#define IN_ITS_FOLDER "FOLDER"
+#define WHERE_ONE_IS "HERE"
+
+/*
+ * The folders of a package that are no part of FreeDOS's own, and where they
+ * go on its drive, by FDNPKG.CFG: so FDNPKG can go on with what Setup installs.
+ */
+static const struct
+{
+    const char *from;
+    const char *to;
+} places[] = {
+    {"GAMES/", "GAMES\\"}, {"APPS/", "APPS\\"}, {"EDIT/", "APPS\\"},
+    {"SOUND/", "APPS\\"},  {"UTIL/", "UTIL\\"},
+};
 
 static bool same(const char *text, uint32_t length, const char *word)
 {
@@ -25,6 +40,17 @@ static bool same(const char *text, uint32_t length, const char *word)
     }
 
     return word[length] == '\0';
+}
+
+static bool equal(const char *text, const char *word)
+{
+    uint32_t length = 0;
+
+    while (text[length] != '\0') {
+        length++;
+    }
+
+    return same(text, length, word);
 }
 
 /* Where "KEY=" ends in a line, its key's length in @p key; 0 for a line without one. */
@@ -166,6 +192,57 @@ setup_packages_result_t setup_packages_next(const char *text, uint32_t length, u
     return SetupPackagesOk;
 }
 
+/* The word of @p line from @p at, whole, into @p out of @p size bytes. */
+static bool read_word(const char *line, uint32_t *at, char *out, uint32_t size)
+{
+    uint32_t from = skip_blanks(line, *at);
+
+    *at = word_end(line, from);
+    if (*at == from || *at - from >= size) {
+        return false;
+    }
+    for (uint32_t i = 0; i < *at - from; i++) {
+        out[i] = line[from + i];
+    }
+    out[*at - from] = '\0';
+
+    return true;
+}
+
+setup_packages_result_t setup_packages_command(const char *text, uint32_t length,
+                                               const char *package, uint32_t *cursor,
+                                               SetupCommand *command)
+{
+    char line[LINE_SIZE];
+    char where[sizeof(IN_ITS_FOLDER)];
+    uint32_t key;
+    uint32_t at;
+
+    for (;;) {
+        switch (setup_ini_line(text, length, "Commands", cursor, line, LINE_SIZE)) {
+        case SetupIniOk:
+            break;
+        case SetupIniEnd:
+            return SetupPackagesEnd;
+        default:
+            return SetupPackagesBad;
+        }
+        at = after_key(line, &key);
+        if (at != 0 && same(line, key, package)) {
+            break;
+        }
+    }
+    if (!read_word(line, &at, command->name, sizeof(command->name)) ||
+        !read_word(line, &at, where, sizeof(where)) ||
+        !read_word(line, &at, command->program, sizeof(command->program)) || line[at] != '\0') {
+        return SetupPackagesBad;
+    }
+    command->in_its_folder = equal(where, IN_ITS_FOLDER);
+
+    return command->in_its_folder || equal(where, WHERE_ONE_IS) ? SetupPackagesOk
+                                                                : SetupPackagesBad;
+}
+
 bool setup_packages_chosen(const SetupPackage *package, uint32_t groups)
 {
     return package->group == SETUP_GROUP_ALWAYS || (groups >> package->group & 1U) != 0;
@@ -176,14 +253,35 @@ static char capital(char c)
     return c >= 'a' && c <= 'z' ? (char) (c - 'a' + 'A') : c;
 }
 
-bool setup_packages_is_source(const char *name, uint32_t name_length)
+static bool is_in(const char *name, uint32_t name_length, const char *folder)
 {
-    static const char sources[] = "SOURCE/";
-
-    for (uint32_t i = 0; sources[i] != '\0'; i++) {
-        if (i >= name_length || capital(name[i]) != sources[i]) {
+    for (uint32_t i = 0; folder[i] != '\0'; i++) {
+        if (i >= name_length || capital(name[i]) != folder[i]) {
             return false;
         }
+    }
+
+    return true;
+}
+
+bool setup_packages_is_source(const char *name, uint32_t name_length)
+{
+    return is_in(name, name_length, "SOURCE/");
+}
+
+bool setup_packages_is_link(const char *name, uint32_t name_length)
+{
+    return is_in(name, name_length, "LINKS/") || is_in(name, name_length, "BATLINKS/");
+}
+
+/* @p text added at @p at, when it leaves room for the end of @p out. */
+static bool append(char *out, uint32_t size, uint32_t *at, const char *text)
+{
+    for (; *text != '\0'; text++) {
+        if (*at + 1 >= size) {
+            return false;
+        }
+        out[(*at)++] = *text;
     }
 
     return true;
@@ -192,22 +290,33 @@ bool setup_packages_is_source(const char *name, uint32_t name_length)
 bool setup_packages_target(const char *name, uint32_t name_length, const char *dos_dir, char *out,
                            uint32_t size)
 {
+    const char drive[] = {dos_dir[0], ':', '\\', '\0'};
+    const char *folder = 0;
     uint32_t at = 0;
+    uint32_t from = 0;
     uint32_t entry;
 
-    while (dos_dir[at] != '\0') {
-        if (at + 1 >= size) {
-            return false;
+    for (uint32_t i = 0; i < sizeof(places) / sizeof(places[0]); i++) {
+        if (is_in(name, name_length, places[i].from)) {
+            folder = places[i].to;
+            while (name[from] != '/') {
+                from++;
+            }
+            from++;
         }
-        out[at] = dos_dir[at];
-        at++;
     }
-    if (at + 1 + name_length + 1 > size) {
+    if (folder != 0 ? !append(out, size, &at, drive)
+                    : !append(out, size, &at, dos_dir) || !append(out, size, &at, "\\")) {
         return false;
     }
-    out[at++] = '\\';
     entry = at;
-    for (uint32_t i = 0; i < name_length; i++) {
+    if (folder != 0 && !append(out, size, &at, folder)) {
+        return false;
+    }
+    if (name_length - from >= size - at) {
+        return false;
+    }
+    for (uint32_t i = from; i < name_length; i++) {
         out[at++] = name[i] == '/' ? '\\' : capital(name[i]);
     }
     out[at] = '\0';
