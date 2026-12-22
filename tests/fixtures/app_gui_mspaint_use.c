@@ -305,6 +305,9 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define LOOK_MS 20UL
 #define SPRAY_MS 1500UL
 
+/* Past the time in which a second press in one place is a double-click, 500 ms. */
+#define DOUBLE_CLICK_MS 600UL
+
 static void *paint;
 static unsigned long checks;
 
@@ -375,11 +378,21 @@ static int gone(void *window)
     return 1;
 }
 
+/* Where and when the left button last went down. */
+static long pressed_x;
+static long pressed_y;
+static unsigned long pressed_at;
+
 static void pointer_to(long x, long y, unsigned long buttons)
 {
     unsigned long dx = ((unsigned long) x * 65536UL + 639UL) / 640UL;
     unsigned long dy = ((unsigned long) y * 65536UL + 479UL) / 480UL;
 
+    if ((buttons & MOUSEEVENTF_LEFTDOWN) != 0) {
+        pressed_x = x;
+        pressed_y = y;
+        pressed_at = GetTickCount();
+    }
     mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE | buttons, dx, dy, 0, 0);
     pump(STEP_MS);
 }
@@ -436,14 +449,21 @@ static int colour_box_shows(unsigned long colour, unsigned long ms)
 /*
  * A colour for the left button, picked when the colour box shows it. A
  * swatch already chosen is not clicked: a second click on it soon after the
- * first would be a double-click, which opens Edit Colors.
+ * first would be a double-click, which opens Edit Colors. Paint's own colour
+ * goes back to black when it opens a picture, so the swatch clicked last may
+ * have to be clicked again: that waits until the two clicks are two.
  */
 static void swatch(int column, int row, unsigned long colour)
 {
     RECT colors = rect_of(BAR_COLORS, COLORS);
+    long x = colors.left + 40 + 16 * column;
+    long y = colors.top + 16 + 16 * row;
 
     if (!colour_box_shows(colour, 0)) {
-        click_at(colors.left + 40 + 16 * column, colors.top + 16 + 16 * row);
+        while (x == pressed_x && y == pressed_y && GetTickCount() - pressed_at < DOUBLE_CLICK_MS) {
+            pump(LOOK_MS);
+        }
+        click_at(x, y);
         (void) colour_box_shows(colour, WAIT_MS);
     }
     chosen_column = column;
