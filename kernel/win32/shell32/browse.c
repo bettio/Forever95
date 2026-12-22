@@ -1277,8 +1277,7 @@ static void root_of(Browse *browse)
             return;
         }
     }
-    browse->known =
-        size != 0 && idlist_path(list, size, path, sizeof(path)) && root_folder(browse, path);
+    browse->known = size != 0 && shell32_path_of(list, size, path) && root_folder(browse, path);
 }
 
 /*

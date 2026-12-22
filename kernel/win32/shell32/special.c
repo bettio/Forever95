@@ -429,22 +429,31 @@ uint32_t shell32_read_list(DWORD pidl, uint8_t *out, uint32_t capacity)
     }
 }
 
+bool shell32_path_of(const uint8_t *list, uint32_t size, char path[FILE_PATH_MAX])
+{
+    char desktop[FILE_PATH_MAX];
+
+    if (!idlist_on_desktop(list)) {
+        return idlist_path(list, size, NULL, path, FILE_PATH_MAX);
+    }
+
+    return shell32_special_path(CSIDL_DESKTOPDIRECTORY, desktop) &&
+           idlist_path(list, size, desktop, path, FILE_PATH_MAX);
+}
+
 bool shell32_list_path(DWORD pidl, char path[FILE_PATH_MAX])
 {
     uint8_t list[LIST_MAX];
     uint32_t size = pidl != 0 ? shell32_read_list(pidl, list, sizeof(list)) : 0;
 
-    if (size == IDLIST_TERMINATOR_SIZE) {
-        return shell32_special_path(CSIDL_DESKTOPDIRECTORY, path);
-    }
-
-    return size != 0 && idlist_path(list, size, path, FILE_PATH_MAX);
+    return size != 0 && shell32_path_of(list, size, path);
 }
 
 /*
  * #222: the file-system path a list names; the desktop's empty list names the
- * desktop's folder. A list of anything else answers FALSE with an empty path
- * (85:602, 614: Control Panel and Printers).
+ * desktop's folder, and a list that begins with a file or a folder starts
+ * there (Q113PARS, path child). A list of anything else answers FALSE with an
+ * empty path (85:602, 614: Control Panel and Printers).
  */
 BOOL WINAPI sh32_SHGetPathFromIDListA(DWORD pidl, char *pszPath)
 {

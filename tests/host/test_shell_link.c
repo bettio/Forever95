@@ -424,12 +424,12 @@ static void test_item_names(void)
     host_expect_string("kept as it is", name, "Long Folder Name");
     host_expect_u32("a file's is marked too", item_attributes(list, 5, name, sizeof(name)), 0x8020);
     host_expect_string("shown", name, "Notes.txt");
-    host_expect("their path", idlist_path(list, size, path, sizeof(path)));
+    host_expect("their path", idlist_path(list, size, NULL, path, sizeof(path)));
     host_expect_string("each name as it was", path, "C:\\W95T\\MiXed\\Long Folder Name\\NOTES.TXT");
 
     /* The mark alone says so: a name with no alias and no mark is as it is. */
     list[IDLIST_COMPUTER_SIZE + IDLIST_DRIVE_SIZE + 13] = 0;
-    host_expect("the path without the mark", idlist_path(list, size, path, sizeof(path)));
+    host_expect("the path without the mark", idlist_path(list, size, NULL, path, sizeof(path)));
     host_expect_string("the name as the item has it", path,
                        "C:\\W95t\\MiXed\\Long Folder Name\\NOTES.TXT");
 }
@@ -458,10 +458,41 @@ static void test_drive_items(void)
 
     uint32_t size = idlist_build(item, NULL, 0, list, sizeof(list));
 
-    host_expect("a CD-ROM drive's path", idlist_path(list, size, path, sizeof(path)));
+    host_expect("a CD-ROM drive's path", idlist_path(list, size, NULL, path, sizeof(path)));
     host_expect_string("is its root", path, "D:\\");
     list[IDLIST_COMPUTER_SIZE + 2] = 0x2E;
-    host_expect("Control Panel is no path", !idlist_path(list, size, path, sizeof(path)));
+    host_expect("Control Panel is no path", !idlist_path(list, size, NULL, path, sizeof(path)));
+}
+
+/*
+ * A list that begins on the desktop: with nothing, it is the desktop's
+ * folder; with a file or a folder, that starts there (Q113PARS, path child).
+ */
+static void test_desktop_lists(void)
+{
+    static const IdListEntry entries[2] = {
+        {"FOLD", "", 0, 0x5D35, 0x60B9, 0x10, true},
+        {"Read me.txt", "README~1.TXT", 120, 0x5D35, 0x60B9, 0x20, false}};
+    static const uint8_t nothing[2] = {0, 0};
+    uint8_t list[256];
+    char path[64];
+    uint32_t size = c_list(entries, 2, list, sizeof(list)) - IDLIST_ROOT_SIZE;
+    const uint8_t *there = list + IDLIST_ROOT_SIZE;
+
+    host_expect("C:'s list does not begin on the desktop", !idlist_on_desktop(list));
+    host_expect("a folder's does", idlist_on_desktop(there));
+    host_expect("and so does an empty one", idlist_on_desktop(nothing));
+    host_expect("its path", idlist_path(there, size, "C:\\WINDOWS\\DESKTOP", path, sizeof(path)));
+    host_expect_string("is under the desktop's folder", path,
+                       "C:\\WINDOWS\\DESKTOP\\FOLD\\Read me.txt");
+    host_expect("a desktop at a root", idlist_path(there, size, "D:\\", path, sizeof(path)));
+    host_expect_string("needs no backslash more", path, "D:\\FOLD\\Read me.txt");
+    host_expect("the empty list's path", idlist_path(nothing, 2, "C:\\DESK", path, sizeof(path)));
+    host_expect_string("is the desktop's folder", path, "C:\\DESK");
+    host_expect("no path without the desktop's",
+                !idlist_path(there, size, NULL, path, sizeof(path)));
+    host_expect("nor one too long", !idlist_path(there, size, "C:\\WINDOWS\\DESKTOP", path, 35));
+    host_expect("My Computer alone has none", !idlist_path(list, 0, NULL, path, sizeof(path)));
 }
 
 /* The lists SHGetSpecialFolderLocation answers with, and the names RecentDocs keeps. */
@@ -484,22 +515,22 @@ static void test_idlists(void)
     host_expect_u32("Recent's list: 98 bytes (85:641)", size, 98);
     host_expect_u32("its size read back", idlist_size(list, sizeof(list), &items), 98);
     host_expect_u32("four items", items, 4);
-    host_expect("its path", idlist_path(list, size, path, sizeof(path)));
+    host_expect("its path", idlist_path(list, size, NULL, path, sizeof(path)));
     host_expect_string("C:\\WINDOWS\\Recent, as found", path, "C:\\WINDOWS\\Recent");
     host_expect_u32("Programs' list: 136 bytes (85:589)", c_list(programs, 3, list, sizeof(list)),
                     136);
-    host_expect("a path too long for its room", !idlist_path(list, 136, path, 20));
+    host_expect("a path too long for its room", !idlist_path(list, 136, NULL, path, 20));
     host_expect_u32("a list cut short has no size", idlist_size(list, 100, NULL), 0);
 
     size = c_list(recent, 0, list, sizeof(list));
-    host_expect("the drive alone", idlist_path(list, size, path, sizeof(path)));
+    host_expect("the drive alone", idlist_path(list, size, NULL, path, sizeof(path)));
     host_expect_string("is its root", path, "C:\\");
 
     static const IdListEntry w95t[1] = {{"W95T", "", 0, 0, 0, 0x10, true}};
 
     size = c_list(w95t, 1, list, sizeof(list));
     host_expect_u32("a folder's list as shown: 67 bytes (98F:69)", size, 67);
-    host_expect("its path", idlist_path(list, size, path, sizeof(path)));
+    host_expect("its path", idlist_path(list, size, NULL, path, sizeof(path)));
     host_expect_string("an 8.3 name back in capitals (98F:74)", path, "C:\\W95T");
 
     char name[32];
@@ -532,5 +563,6 @@ void test_shell_link(void)
     test_relative();
     test_item_names();
     test_drive_items();
+    test_desktop_lists();
     test_idlists();
 }

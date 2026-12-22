@@ -544,7 +544,7 @@ void WINAPI sh32_SHAddToRecentDocs(UINT uFlags, DWORD pv)
         uint8_t list[LIST_MAX];
         uint32_t size = shell32_read_list(pv, list, sizeof(list));
 
-        if (size != 0 && idlist_path(list, size, path, sizeof(path))) {
+        if (size > IDLIST_TERMINATOR_SIZE && shell32_path_of(list, size, path)) {
             add_path(path);
         }
     }

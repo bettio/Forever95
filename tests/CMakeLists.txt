@@ -22977,7 +22977,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:")
 
     # A path of any depth has a list of items, and the list is read back as
-    # the path: forty folders, a letter each.
+    # the path: forty folders, a letter each. One that begins with a file or a
+    # folder is read from the desktop's folder.
     forever95_build_pe_fixture(
         NAME app_shell_path_lists
         SOURCE app_shell_path_lists.c
@@ -23001,6 +23002,10 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: deep: 42 items 727 bytes <C:\\A\\B\\C\\D\\E\\F\\G\\H\\I\\J\\K\\L\\M\\N\\O\\P\\Q\\R\\S\\T\\U\\V\\W\\X\\Y\\Z\\A\\B\\C\\D\\E\\F\\G\\H\\I\\J\\K\\L\\M\\N>\r"
             "APP_STDOUT: file: 4 items 93 bytes <C:\\FOLD\\README.TXT>\r"
             "APP_STDOUT: nowhere: no list\r"
+            "APP_STDOUT: from the folder: 2 items 48 bytes <C:\\WINDOWS\\DESKTOP\\FOLD\\README.TXT>\r"
+            "APP_STDOUT: the file alone: 1 items 28 bytes <C:\\WINDOWS\\DESKTOP\\README.TXT>\r"
+            "APP_STDOUT: the drive alone: 3 items 73 bytes refused <>\r"
+            "APP_STDOUT: nothing: 0 items 2 bytes <C:\\WINDOWS\\DESKTOP>\r"
             "APP_EXIT: 0"
             "TEST_RESULT: PASS"
         REJECT

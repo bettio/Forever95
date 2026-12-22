@@ -285,55 +285,67 @@ static bool append(char *out, size_t size, size_t *length, const char *text, siz
     return true;
 }
 
-bool idlist_path(const uint8_t *list, uint32_t list_size, char *out, size_t size)
+static bool is_entry(const uint8_t *item)
 {
-    uint32_t at = 0;
+    return item[2] == KIND_FOLDER || item[2] == KIND_FILE;
+}
+
+bool idlist_on_desktop(const uint8_t *list)
+{
+    return get16(list) == 0 || is_entry(list);
+}
+
+/* A file's or a folder's name at the end of the path at @p out. */
+static bool append_entry(char *out, size_t size, size_t *length, const uint8_t *item,
+                         uint32_t item_size)
+{
+    char name[260];
+
+    if (!is_entry(item) || !idlist_item_name(item, item_size, name, sizeof(name))) {
+        return false;
+    }
+    /* "W95t", marked, names C:\W95T (98F:56-74). */
+    if ((get16(item + 12) & ITEM_NAME_SHOWN) != 0) {
+        for (char *at = name; *at != '\0'; at++) {
+            *at = capital(*at);
+        }
+    }
+
+    return (out[*length - 1] == '\\' || append(out, size, length, "\\", 1)) &&
+           append(out, size, length, name, strlen(name));
+}
+
+bool idlist_path(const uint8_t *list, uint32_t list_size, const char *desktop, char *out,
+                 size_t size)
+{
     size_t length = 0;
-    uint32_t index = 0;
 
     if (idlist_size(list, list_size, NULL) == 0 || size == 0) {
         return false;
     }
     out[0] = '\0';
-    for (;; index++) {
-        uint32_t item_size = get16(list + at);
-        const uint8_t *item = list + at;
-
-        if (item_size == 0) {
-            break;
+    if (idlist_on_desktop(list)) {
+        if (desktop == NULL || desktop[0] == '\0' ||
+            !append(out, size, &length, desktop, strlen(desktop))) {
+            return false;
         }
-        if (index == 0) {
-            if (item[2] != KIND_ROOT || item_size != IDLIST_COMPUTER_SIZE ||
-                memcmp(item + 4, my_computer, sizeof(my_computer)) != 0) {
-                return false;
-            }
-        } else if (index == 1) {
-            if ((item[2] & KIND_CLASS_MASK) != KIND_DRIVE || item[2] == KIND_COMPUTER_ITEM ||
-                item_size < 6 || !append(out, size, &length, (const char *) item + 3, 3)) {
-                return false;
-            }
-        } else {
-            char name[260];
-            size_t name_length = 0;
+    } else {
+        const uint8_t *drive = list + IDLIST_COMPUTER_SIZE;
 
-            if ((item[2] != KIND_FOLDER && item[2] != KIND_FILE) ||
-                !idlist_item_name(item, item_size, name, sizeof(name))) {
-                return false;
-            }
-            name_length = strlen(name);
-            /* "W95t", marked, names C:\W95T (98F:56-74). */
-            if ((get16(item + 12) & ITEM_NAME_SHOWN) != 0) {
-                for (size_t i = 0; i < name_length; i++) {
-                    name[i] = capital(name[i]);
-                }
-            }
-            if ((index > 2 && !append(out, size, &length, "\\", 1)) ||
-                !append(out, size, &length, name, name_length)) {
-                return false;
-            }
+        if (list[2] != KIND_ROOT || get16(list) != IDLIST_COMPUTER_SIZE ||
+            memcmp(list + 4, my_computer, sizeof(my_computer)) != 0 || get16(drive) < 6 ||
+            (drive[2] & KIND_CLASS_MASK) != KIND_DRIVE || drive[2] == KIND_COMPUTER_ITEM ||
+            !append(out, size, &length, (const char *) drive + 3, 3)) {
+            return false;
         }
-        at += item_size;
+        list = drive + get16(drive);
+    }
+    while (get16(list) != 0) {
+        if (!append_entry(out, size, &length, list, get16(list))) {
+            return false;
+        }
+        list += get16(list);
     }
 
-    return index >= 2;
+    return true;
 }

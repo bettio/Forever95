@@ -9,7 +9,9 @@
  *
  * Item ID lists made from paths and read back as paths. ILCreateFromPath
  * makes a list of a path of any depth: here one of forty folders, a letter
- * each, whose list is 727 bytes.
+ * each, whose list is 727 bytes. A list that begins with a file or a folder
+ * starts from the desktop's folder, as a list relative to another folder does
+ * when it is read on its own (Q113PARS, path child).
  */
 
 #include "app_support.h"
@@ -84,6 +86,22 @@ static void show_list(const char *what, const unsigned char *list)
     end_line();
 }
 
+/* The list of a path without its first items. */
+static void show_rest(const char *what, const char *path, int skipped)
+{
+    unsigned char *list = ILCreateFromPath(path);
+    unsigned char *rest = list;
+
+    if (list == 0) {
+        return;
+    }
+    while (skipped-- > 0) {
+        rest += item_size(rest);
+    }
+    show_list(what, rest);
+    SHFree(list);
+}
+
 static void show_path(const char *what, const char *path)
 {
     unsigned char *list = ILCreateFromPath(path);
@@ -117,6 +135,10 @@ void mainCRTStartup(void)
     show_path("deep", deep);
     show_path("file", "C:\\FOLD\\README.TXT");
     show_path("nowhere", "C:\\FOLD\\NOWHERE.TXT");
+    show_rest("from the folder", "C:\\FOLD\\README.TXT", 2);
+    show_rest("the file alone", "C:\\FOLD\\README.TXT", 3);
+    show_rest("the drive alone", "C:\\FOLD\\README.TXT", 1);
+    show_rest("nothing", "C:\\FOLD\\README.TXT", 4);
 
     ExitProcess(0);
 }

@@ -106,13 +106,22 @@ uint32_t idlist_name_item(const char *name, uint8_t *out, uint32_t capacity);
 uint32_t idlist_size(const uint8_t *list, uint32_t capacity, uint32_t *items_out);
 
 /**
+ * @brief Whether a list begins on the desktop, with nothing or with a file or
+ *        a folder that lies there
+ */
+bool idlist_on_desktop(const uint8_t *list);
+
+/**
  * @brief The file-system path a list names: its drive, then each item's long
  *        name, back in capitals where the item says it was
  *
- * @return false for a list that is not My Computer, a drive and file-system
- *         items, or a path longer than @p size
+ * @param desktop The folder of a list that begins on the desktop, or NULL to
+ *                take none
+ * @return false for a list of anything but file-system items after My
+ *         Computer and a drive, or a path longer than @p size
  */
-bool idlist_path(const uint8_t *list, uint32_t list_size, char *out, size_t size);
+bool idlist_path(const uint8_t *list, uint32_t list_size, const char *desktop, char *out,
+                 size_t size);
 
 /**
  * @brief The name an item made by idlist_name_item or idlist_build carries

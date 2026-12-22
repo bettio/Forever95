@@ -231,8 +231,14 @@ DWORD shell32_special_list(uint32_t csidl, uint8_t *out, uint32_t capacity, uint
 DWORD shell32_give_list(const uint8_t *list, uint32_t size);
 
 /**
- * @brief The file-system path a program's ID list names, the desktop's folder for
- *        the empty list (SHGetPathFromIDListA's rule)
+ * @brief The file-system path a list names: one that holds nothing names the
+ *        desktop's folder, and one that begins with a file or a folder starts
+ *        from there (Q113PARS, path)
+ */
+bool shell32_path_of(const uint8_t *list, uint32_t size, char path[FILE_PATH_MAX]);
+
+/**
+ * @brief The file-system path a program's list names (SHGetPathFromIDListA's rule)
  *
  * @return false when the list is unreadable or names no file-system place
  */
