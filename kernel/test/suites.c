@@ -5765,6 +5765,7 @@ static void run_vwin32_write_suite(const SuiteContext *context)
         {"vwin32_write_watched", APP_VWIN32_WRITE_WATCHED},
         {"vwin32_write_ended", APP_VWIN32_WRITE_ENDED},
         {"vwin32_write_stack_balance", APP_VWIN32_WRITE_STACK_BALANCE},
+        {"vwin32_write_beside", APP_VWIN32_WRITE_BESIDE},
     };
 
     run_volume_checks(context, write_checks, sizeof(write_checks) / sizeof(write_checks[0]), 2,

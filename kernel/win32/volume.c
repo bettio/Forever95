@@ -51,6 +51,11 @@ typedef struct
     WaitQueue free_slots;
     /* The threads whose requests a lock holds back, each with its slot, or none for a mapping. */
     WaitQueue held_back;
+    /*
+     * While a level 0 lock is decided, one more than the slot of the thread that asks for it, else
+     * 0: no other request begins meanwhile (any_file_open).
+     */
+    uint32_t deciding;
 } Volume;
 
 /* A request told while its volume had no free slot. */
@@ -258,12 +263,20 @@ static void release_slot(Volume *volume, uint32_t index)
     volume->view->slot[index].state = FS_SLOT_FREE;
     volume->busy[index] = false;
     volume->abandoned[index] = false;
+    if (volume->deciding == index + 1U) {
+        /* Decided, or its thread is gone: every request that waited may begin. */
+        volume->deciding = 0;
+        wake_all(&volume->free_slots);
+    }
     if (volume->ready && take_told((uint32_t) (volume - volumes), &next)) {
         ask_told(volume, index, next.op, next.argument);
         return;
     }
-    if (lock_of(volume)->held >= 2) {
-        /* The first to wait may be one that must leave the slot to the lock's owner. */
+    if (lock_of(volume)->held >= 2 || volume->deciding != 0) {
+        /*
+         * The first to wait may be one that must leave the slot to the lock's
+         * owner, or one a lock being decided keeps waiting.
+         */
         wake_all(&volume->free_slots);
     } else {
         wake_one(&volume->free_slots);
@@ -383,7 +396,8 @@ FsSlot *volume_begin(uint32_t letter, volume_result_t *result)
         }
 
         bool leaves_slots =
-            may_be_held_back(volume) && busy_slots(volume) >= FS_SLOTS - SLOTS_FOR_OWNER;
+            volume->deciding != 0 ||
+            (may_be_held_back(volume) && busy_slots(volume) >= FS_SLOTS - SLOTS_FOR_OWNER);
 
         for (uint32_t i = 0; i < FS_SLOTS; i++) {
             if (volume->busy[i] || leaves_slots) {
@@ -627,16 +641,48 @@ const VolumeLock *volume_lock_of(uint32_t letter)
     return &locks[(letter & ~0x20U) - 'A'];
 }
 
-/* A request of another thread, asked and not told, which may be opening a file. */
-static bool request_under_way(const Volume *volume)
+/* A request asked and not told, which may be opening a file, but for the one in slot @p but. */
+static bool request_under_way(const Volume *volume, uint32_t but)
 {
     for (uint32_t i = 0; i < FS_SLOTS; i++) {
-        if (volume->busy[i] && !volume->abandoned[i]) {
+        if (i != but && volume->busy[i] && !volume->abandoned[i]) {
             return true;
         }
     }
 
     return false;
+}
+
+/*
+ * Whether a file is open on a volume nobody has locked, as level 0 asks. A
+ * request under way may be opening one, so those are answered first, and none
+ * begins until this has looked: a program that only searches the drive at
+ * that moment, as init does for the session's sounds, refuses nobody a lock.
+ * The slot taken here marks the drive, and is given back like any other if
+ * the thread is destroyed. Another program's lock ends the wait, as it has
+ * the answer then: it may hold back the very requests waited for, and its own
+ * must begin again (volume_take_lock wakes this thread).
+ */
+static bool any_file_open(Volume *volume, uint32_t letter)
+{
+    volume_result_t result;
+    uint32_t index = FS_SLOTS;
+    FsSlot *slot = volume_begin(letter, &result);
+
+    if (slot == NULL) {
+        return file_objects_on(letter & ~0x20U) || request_under_way(volume, FS_SLOTS);
+    }
+    (void) volume_of_slot(slot, &index);
+    volume->deciding = index + 1U;
+    while (volume->ready && lock_of(volume)->program == 0 && request_under_way(volume, index)) {
+        thread_wait_for_reply(&volume->free_slots);
+    }
+
+    bool open = file_objects_on(letter & ~0x20U) || request_under_way(volume, index);
+
+    volume_end(slot);
+
+    return open;
 }
 
 bool volume_take_lock(uint32_t letter, uint32_t level, uint32_t permissions, bool watched)
@@ -647,10 +693,18 @@ bool volume_take_lock(uint32_t letter, uint32_t level, uint32_t permissions, boo
         return false;
     }
 
-    bool files_open = watched || file_objects_on(letter & ~0x20U) || request_under_way(volume);
+    /* Only the first lock of level 0 minds: under another program's, requests may wait for long. */
+    bool files_open =
+        watched || (level == 0 && lock_of(volume)->program == 0 && any_file_open(volume, letter));
 
-    return volume_lock_take(lock_of(volume), process_id(process_current()), level, permissions,
-                            files_open);
+    bool taken = volume_lock_take(lock_of(volume), process_id(process_current()), level,
+                                  permissions, files_open);
+
+    if (taken && volume->deciding != 0) {
+        wake_all(&volume->free_slots);
+    }
+
+    return taken;
 }
 
 /* What a lock held back or left no slot for looks again. */

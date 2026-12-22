@@ -14,6 +14,7 @@ GetLastError@0
 SetLastError@4
 GetCommandLineA@0
 CreateProcessA@40
+CreateThread@24
 WaitForSingleObject@8
 GetExitCodeProcess@8
 ExitProcess@4

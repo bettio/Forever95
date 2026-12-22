@@ -3111,6 +3111,7 @@
 #define APP_VWIN32_WRITE_WATCHED 0x0020
 #define APP_VWIN32_WRITE_ENDED 0x0040
 #define APP_VWIN32_WRITE_STACK_BALANCE 0x0080
+#define APP_VWIN32_WRITE_BESIDE 0x0100
 
 /* vwin32.disk, one bit per check of an empty disk made into a drive (ADR-602). */
 #define APP_VWIN32_DISK_BLANK 0x0001

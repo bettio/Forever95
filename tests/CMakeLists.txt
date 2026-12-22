@@ -30181,6 +30181,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "CHECK: vwin32_write_watched PASS"
             "CHECK: vwin32_write_ended PASS"
             "CHECK: vwin32_write_stack_balance PASS"
+            "CHECK: vwin32_write_beside PASS"
             "COMPONENT_OUT: fat: C: cannot be mounted: FatFs says 13"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"

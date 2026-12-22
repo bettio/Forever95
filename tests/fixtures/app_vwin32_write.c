@@ -13,7 +13,8 @@
  * free clusters are counted in. A volume with a file open is not mounted
  * again when its lock goes, or the file would be lost. What the INI calls
  * still hold is on the disk once the volume is locked, and a folder being
- * watched refuses level 0. And a program that ends with the volume locked and
+ * watched refuses level 0, while a thread that only asks the drive for a file
+ * does not, however often. And a program that ends with the volume locked and
  * its boot sector wiped, this one started again, leaves a volume with no file
  * system, whose parameters are still the old ones, and which a lock and the
  * sector put back make whole. It reports what it found in its exit status
@@ -90,6 +91,11 @@ __declspec(dllimport) int __stdcall CreateProcessA(
     void *lpThreadAttributes, int bInheritHandles, unsigned long dwCreationFlags,
     void *lpEnvironment, const char *lpCurrentDirectory, STARTUPINFOA *lpStartupInfo,
     PROCESS_INFORMATION *lpProcessInformation);
+__declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
+                                                  unsigned long dwStackSize,
+                                                  unsigned long(__stdcall *lpStartAddress)(void *),
+                                                  void *lpParameter, unsigned long dwCreationFlags,
+                                                  unsigned long *lpThreadId);
 __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
                                                                   unsigned long dwMilliseconds);
 __declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned long *lpExitCode);
@@ -128,6 +134,7 @@ __declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned 
 #define CHILD_ARGUMENT "child"
 #define CHILD_STATUS 7UL
 #define CHILD_MS 10000UL
+#define INFINITE 0xFFFFFFFFUL
 
 typedef struct
 {
@@ -489,6 +496,47 @@ static int is_child(void)
     return length > argument && app_bytes_equal(line + length - argument, CHILD_ARGUMENT, argument);
 }
 
+static volatile int asking;
+static volatile unsigned long asked;
+
+static unsigned long __stdcall ask_without_pause(void *unused)
+{
+    (void) unused;
+    while (asking) {
+        GetFileAttributesA("C:\\NOSUCH.TXT");
+        asked++;
+    }
+
+    return 0;
+}
+
+/* Level 0 asks for no file open, and a request under way is none, whatever it may come to. */
+static int check_beside(void)
+{
+    void *thread;
+    unsigned long before;
+    int right = 1;
+
+    asking = 1;
+    CALL(thread = CreateThread(0, 0, ask_without_pause, 0, 0, 0));
+    if (thread == 0) {
+        return 0;
+    }
+    while (asked < 3) {
+        CALL(GetFileAttributesA("C:\\"));
+    }
+    before = asked;
+    for (int i = 0; i < 40; i++) {
+        right = right && locked(0) && unlocked();
+    }
+    right = right && asked > before;
+    asking = 0;
+    CALL(WaitForSingleObject(thread, INFINITE));
+    CALL(CloseHandle(thread));
+
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -515,6 +563,9 @@ void mainCRTStartup(void)
         }
         if (check_watched()) {
             checks |= APP_VWIN32_WRITE_WATCHED;
+        }
+        if (check_beside()) {
+            checks |= APP_VWIN32_WRITE_BESIDE;
         }
         if (check_ended()) {
             checks |= APP_VWIN32_WRITE_ENDED;
