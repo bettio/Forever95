@@ -1439,6 +1439,49 @@ DWORD WINAPI k32_OpenProcess(DWORD dwDesiredAccess, BOOL bInheritHandle, DWORD d
     return handle;
 }
 
+/* The one processor Windows 95 runs on. */
+#define PROCESSOR_MASK 1U
+
+BOOL WINAPI k32_GetProcessAffinityMask(DWORD hProcess, DWORD *lpProcessAffinityMask,
+                                       DWORD *lpSystemAffinityMask)
+{
+    DWORD mask = PROCESSOR_MASK;
+
+    /* Both pointers are tried first, whatever the handle is. */
+    if (!process_user_writable(lpProcessAffinityMask, sizeof(mask)) ||
+        !process_user_writable(lpSystemAffinityMask, sizeof(mask))) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    if (named_process(hProcess) == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+
+    return process_copy_out(lpProcessAffinityMask, &mask, sizeof(mask)) &&
+           process_copy_out(lpSystemAffinityMask, &mask, sizeof(mask));
+}
+
+/*
+ * The Windows a running process's program was linked for, its major number in
+ * the high word; an id of 0 is the caller's own process. MFC asks it to decide
+ * how a program for Windows 3.1 looks.
+ */
+DWORD WINAPI k32_GetProcessVersion(DWORD dwProcessId)
+{
+    Win32Process *process =
+        dwProcessId != 0 ? process_find_running(dwProcessId) : process_current();
+
+    if (process == NULL) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+
+    const PeHeaders *headers = &process_loaded_image_of(process)->headers;
+
+    return ((DWORD) headers->major_subsystem_version << 16) | headers->minor_subsystem_version;
+}
+
 /* STILL_ACTIVE until the process has ended, its status after (Q54PROC running, reaped). */
 BOOL WINAPI k32_GetExitCodeProcess(DWORD hProcess, DWORD *lpExitCode)
 {

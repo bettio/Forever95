@@ -174,6 +174,10 @@ static pe_error_t read_optional_header(const uint8_t *file, uint32_t file_size,
         return PeNotCui;
     }
 
+    read_u16(file, file_size, base + PE_OPT_MAJOR_SUBSYSTEM_VERSION_OFFSET,
+             &out->major_subsystem_version);
+    read_u16(file, file_size, base + PE_OPT_MINOR_SUBSYSTEM_VERSION_OFFSET,
+             &out->minor_subsystem_version);
     read_u32(file, file_size, base + PE_OPT_ADDRESS_OF_ENTRY_POINT_OFFSET,
              &out->address_of_entry_point);
     read_u32(file, file_size, base + PE_OPT_IMAGE_BASE_OFFSET, &out->image_base);

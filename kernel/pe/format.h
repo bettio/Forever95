@@ -62,6 +62,8 @@ extern "C" {
 #define PE_OPT_FILE_ALIGNMENT_OFFSET 36
 #define PE_OPT_SIZE_OF_IMAGE_OFFSET 56
 #define PE_OPT_SIZE_OF_HEADERS_OFFSET 60
+#define PE_OPT_MAJOR_SUBSYSTEM_VERSION_OFFSET 48
+#define PE_OPT_MINOR_SUBSYSTEM_VERSION_OFFSET 50
 #define PE_OPT_SUBSYSTEM_OFFSET 68
 #define PE_OPT_SIZE_OF_HEAP_RESERVE_OFFSET 80
 #define PE_OPT_SIZE_OF_HEAP_COMMIT_OFFSET 84
@@ -255,6 +257,12 @@ _Static_assert(offsetof(IMAGE_OPTIONAL_HEADER32, SizeOfImage) == PE_OPT_SIZE_OF_
                "SizeOfImage offset");
 _Static_assert(offsetof(IMAGE_OPTIONAL_HEADER32, SizeOfHeaders) == PE_OPT_SIZE_OF_HEADERS_OFFSET,
                "SizeOfHeaders offset");
+_Static_assert(offsetof(IMAGE_OPTIONAL_HEADER32, MajorSubsystemVersion) ==
+                   PE_OPT_MAJOR_SUBSYSTEM_VERSION_OFFSET,
+               "MajorSubsystemVersion offset");
+_Static_assert(offsetof(IMAGE_OPTIONAL_HEADER32, MinorSubsystemVersion) ==
+                   PE_OPT_MINOR_SUBSYSTEM_VERSION_OFFSET,
+               "MinorSubsystemVersion offset");
 _Static_assert(offsetof(IMAGE_OPTIONAL_HEADER32, Subsystem) == PE_OPT_SUBSYSTEM_OFFSET,
                "Subsystem offset");
 _Static_assert(offsetof(IMAGE_OPTIONAL_HEADER32, SizeOfHeapReserve) ==
@@ -420,6 +428,9 @@ typedef struct
     uint16_t characteristics;
     uint16_t magic;
     uint16_t subsystem;
+    /* The Windows the program was linked for, which GetProcessVersion answers. */
+    uint16_t major_subsystem_version;
+    uint16_t minor_subsystem_version;
 } PeHeaders;
 
 /**

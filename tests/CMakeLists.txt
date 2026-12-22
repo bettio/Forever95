@@ -5989,6 +5989,69 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "FAIL_REASON:"
             "PANIC:")
 
+    # A type's resources listed by name, as Windows 95's EnumResourceNamesA
+    # gives them: named ones first, in the directory's order.
+    forever95_build_pe_fixture(
+        NAME app_resource_names
+        SOURCE app_resource_names.c
+        DEF kernel32_resource_names.def
+        RESOURCES app_resource_names.rc
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_RESOURCE_NAMES_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.resource_names
+        ALSO_CPU 486
+        SUITE w95t.run
+        APP "${FOREVER95_APP_RESOURCE_NAMES_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "APP_STDOUT: all ANT ZEBRA 7 300 -> 1 error 17185\r"
+            "APP_STDOUT: own ANT ZEBRA 7 300 -> 1 error 17185\r"
+            "APP_STDOUT: stop ANT ZEBRA 7 -> 0 error 17185\r"
+            "APP_STDOUT: named LEAF -> 1 error 17185\r"
+            "APP_STDOUT: absent -> 0 error 17185\r"
+            "APP_STDOUT: unknown -> 0 error 17185\r"
+            "APP_EXIT: 0"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # The small calls of a picture viewer and of its setup: the processors a
+    # process may run on, the Windows a program was linked for, characters'
+    # types by their newer name, and two W names Windows 95 only fails.
+    forever95_build_pe_fixture(
+        NAME app_k32_viewers
+        SOURCE app_k32_viewers.c
+        DEF kernel32_k32_viewers.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_K32_VIEWERS_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.viewers
+        ALSO_CPU 486
+        SUITE w95t.run
+        APP "${FOREVER95_APP_K32_VIEWERS_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "APP_STDOUT: mask 00000001 00004321 00000001 00000001\r"
+            "APP_STDOUT: mask_bad 00000000 00000006 5A5A5A5A 5A5A5A5A\r"
+            "APP_STDOUT: mask_unwritable 00000000 00000057 5A5A5A5A\r"
+            "APP_STDOUT: version 00040000 00004321\r"
+            "APP_STDOUT: version_id 00040000 00004321\r"
+            "APP_STDOUT: version_bad 00000000 00000057\r"
+            "APP_STDOUT: types 00000001 00004321 00000182 00000084 00000048\r"
+            "APP_STDOUT: copy 00000000 00000078 00000042\r"
+            "APP_STDOUT: zone 00000000 00000078\r"
+            "APP_EXIT: 0"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # acrobat-setup: MoveFileExA as Windows 95 answers it, every documented
     # flag refused before any file is looked at.
     forever95_build_pe_fixture(

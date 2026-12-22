@@ -1099,6 +1099,13 @@ BOOL WINAPI k32_GetStringTypeA(DWORD Locale, DWORD dwInfoType, const char *lpSrc
     return TRUE;
 }
 
+/* Both names answer alike (PROVISIONAL). */
+BOOL WINAPI k32_GetStringTypeExA(DWORD Locale, DWORD dwInfoType, const char *lpSrcStr, int cchSrc,
+                                 WORD *lpCharType)
+{
+    return k32_GetStringTypeA(Locale, dwInfoType, lpSrcStr, cchSrc, lpCharType);
+}
+
 /*
  * Q53GAME lcmap: upper and lower case each count the NUL of a -1 text, a
  * destination of 0 asks how much is needed, both cases at once is error

@@ -1,0 +1,15 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * Resources of two types, one numbered and one named, whose names the
+ * directory puts in an order of its own.
+ */
+
+300 RCDATA { "three hundred" }
+ZEBRA RCDATA { "zebra" }
+7 RCDATA { "seven" }
+ANT RCDATA { "ant" }
+
+LEAF PLANTS { "leaf" }

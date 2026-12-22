@@ -17,8 +17,10 @@
 
 #include "kernel32.h"
 
+#include "libk.h"
 #include "module_resources.h"
 #include "process.h"
+#include "thread.h"
 
 /* A module loaded as data is named by its odd handle, its base plus one (Q82RISK datafile). */
 static uint32_t module_of(DWORD hModule)
@@ -114,4 +116,56 @@ BOOL WINAPI k32_FreeResource(DWORD hResData)
     (void) hResData;
 
     return FALSE;
+}
+
+/*
+ * The type's directory in its own order: its named resources first, then its
+ * numbered ones, each given to the callback with the module and the type as
+ * the caller spelt them, until one answers 0, which is the enumeration's own
+ * answer. A module without resources and a type it does not have are FALSE
+ * with the last error left alone; a type that is no name is 87.
+ *
+ * A name past PE_RESOURCE_NAME_MAX, which FindResourceA would not find here
+ * either, is left out. An exception the callback leaves alone ends the program
+ * here (ADR-266), where Windows 95's call answers FALSE (PROVISIONAL).
+ */
+BOOL WINAPI k32_EnumResourceNamesA(DWORD hModule, const char *lpType, DWORD lpEnumFunc,
+                                   DWORD lParam)
+{
+    PeResourceSource source;
+    PeResourceName type;
+
+    if (!module_resource_name(lpType, &type)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
+    if (!module_resources(module_of(hModule), &source)) {
+        return FALSE;
+    }
+
+    uint32_t count = pe_resource_count(&source, &type);
+
+    for (uint32_t index = 0; index < count; index++) {
+        PeResourceName name;
+        uint32_t answer = 0;
+
+        if (pe_resource_nth(&source, &type, index, &name) != PeResourceFound) {
+            continue;
+        }
+
+        uint32_t arguments[] = {hModule, (uint32_t) (uintptr_t) lpType, name.id, lParam};
+        uint32_t name_size = name.by_id ? 0 : (uint32_t) strlen(name.name) + 1;
+        bool called = name.by_id ? process_call_user(lpEnumFunc, arguments, 4, &answer)
+                                 : process_call_user_with(lpEnumFunc, arguments, 4, name.name,
+                                                          name_size, 2, NULL, &answer);
+
+        if (!called) {
+            process_abort("resource enumeration depth");
+        }
+        if (answer == 0) {
+            return FALSE;
+        }
+    }
+
+    return count != 0;
 }

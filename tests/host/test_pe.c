@@ -89,6 +89,8 @@ static void build_valid(PeBuilder *builder)
     put_u32(builder, opt + PE_OPT_FILE_ALIGNMENT_OFFSET, 0x200);
     put_u32(builder, opt + PE_OPT_SIZE_OF_IMAGE_OFFSET, IMAGE_SIZE);
     put_u32(builder, opt + PE_OPT_SIZE_OF_HEADERS_OFFSET, HEADERS_SIZE);
+    put_u16(builder, opt + PE_OPT_MAJOR_SUBSYSTEM_VERSION_OFFSET, 3);
+    put_u16(builder, opt + PE_OPT_MINOR_SUBSYSTEM_VERSION_OFFSET, 10);
     put_u16(builder, opt + PE_OPT_SUBSYSTEM_OFFSET, IMAGE_SUBSYSTEM_WINDOWS_CUI);
     put_u32(builder, opt + PE_OPT_NUMBER_OF_RVA_AND_SIZES_OFFSET, IMAGE_NUMBEROF_DIRECTORY_ENTRIES);
 
@@ -149,6 +151,8 @@ static void test_valid_image(void)
     host_expect_u32("machine", headers.machine, IMAGE_FILE_MACHINE_I386);
     host_expect_u32("magic", headers.magic, IMAGE_NT_OPTIONAL_HDR32_MAGIC);
     host_expect_u32("subsystem", headers.subsystem, IMAGE_SUBSYSTEM_WINDOWS_CUI);
+    host_expect_u32("the Windows it was linked for", headers.major_subsystem_version, 3);
+    host_expect_u32("and its minor number", headers.minor_subsystem_version, 10);
     host_expect_u32("image base", headers.image_base, 0x400000);
     host_expect_u32("size of image", headers.size_of_image, IMAGE_SIZE);
     host_expect_u32("entry point", headers.address_of_entry_point, 0x1000);

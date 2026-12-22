@@ -379,7 +379,13 @@ extern "C" {
     X(EnumSystemLocalesA, 8, 208)                                                                  \
     X(LoadModule, 8, 501)                                                                          \
     X(SuspendThread, 4, 683)                                                                       \
-    X(DeviceIoControl, 32, 188)
+    X(DeviceIoControl, 32, 188)                                                                    \
+    X(EnumResourceNamesA, 16, 202)                                                                 \
+    X(GetProcessAffinityMask, 12, 375)                                                             \
+    X(GetProcessVersion, 4, 381)                                                                   \
+    X(GetStringTypeExA, 20, 399)                                                                   \
+    X(SystemTimeToTzSpecificLocalTime, 12, 685)                                                    \
+    X(lstrcpyW, 8, 776)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

@@ -95,7 +95,9 @@ KERNEL32_STUBS(KERNEL32_DECLARE_STUB)
     X(WriteConsoleInputW, 4, 0)                                                                    \
     X(WriteConsoleOutputCharacterW, 5, 0)                                                          \
     X(WriteConsoleOutputW, 5, 0)                                                                   \
-    X(WriteConsoleW, 5, 0)
+    X(WriteConsoleW, 5, 0)                                                                         \
+    X(SystemTimeToTzSpecificLocalTime, 3, 0)                                                       \
+    X(lstrcpyW, 2, 0)
 
 #define K32_W95_STUB_PARAMS_0 void
 #define K32_W95_STUB_PARAMS_1 DWORD
@@ -207,6 +209,9 @@ UINT WINAPI k32_SetHandleCount(UINT uNumber);
 BOOL WINAPI k32_GetStringTypeA(DWORD Locale, DWORD dwInfoType, const char *lpSrcStr, int cchSrc,
                                WORD *lpCharType);
 
+BOOL WINAPI k32_GetStringTypeExA(DWORD Locale, DWORD dwInfoType, const char *lpSrcStr, int cchSrc,
+                                 WORD *lpCharType);
+
 int WINAPI k32_LCMapStringA(DWORD Locale, DWORD dwMapFlags, const char *lpSrcStr, int cchSrc,
                             char *lpDestStr, int cchDest);
 
@@ -298,6 +303,11 @@ UINT WINAPI k32_WinExec(const char *lpCmdLine, UINT uCmdShow);
 DWORD WINAPI k32_LoadModule(const char *lpModuleName, const void *lpParameterBlock);
 
 DWORD WINAPI k32_OpenProcess(DWORD dwDesiredAccess, BOOL bInheritHandle, DWORD dwProcessId);
+
+BOOL WINAPI k32_GetProcessAffinityMask(DWORD hProcess, DWORD *lpProcessAffinityMask,
+                                       DWORD *lpSystemAffinityMask);
+
+DWORD WINAPI k32_GetProcessVersion(DWORD dwProcessId);
 
 BOOL WINAPI k32_ReadConsoleA(DWORD hConsoleInput, void *lpBuffer, DWORD nNumberOfCharsToRead,
                              DWORD *lpNumberOfCharsRead, void *lpReserved);
@@ -655,6 +665,9 @@ void *WINAPI k32_LockResource(DWORD hResData);
 DWORD WINAPI k32_SizeofResource(DWORD hModule, DWORD hResInfo);
 
 BOOL WINAPI k32_FreeResource(DWORD hResData);
+
+BOOL WINAPI k32_EnumResourceNamesA(DWORD hModule, const char *lpType, DWORD lpEnumFunc,
+                                   DWORD lParam);
 
 UINT WINAPI k32_GetPrivateProfileIntA(const char *lpAppName, const char *lpKeyName, LONG nDefault,
                                       const char *lpFileName);
