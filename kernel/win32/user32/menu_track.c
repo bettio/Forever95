@@ -444,12 +444,12 @@ static void draw_popup_item(const MenuLoop *loop, uint32_t position, uint32_t ac
 }
 
 /*
- * An item drawn again as its selection changed: only it, so that its
- * owner-drawn neighbours keep what their owner drew, and an owner-drawn one
- * by its owner (Q39ODRAW menu_popup: ODA_SELECT for the item left, then for
- * the item reached).
+ * One item drawn again, so that its owner-drawn neighbours keep what their
+ * owner drew, and an owner-drawn one by its owner, told why by @p action: as
+ * the selection changes, ODA_SELECT for the item left, then for the item
+ * reached (Q39ODRAW menu_popup).
  */
-static void redraw_popup_item(const MenuLoop *loop, uint32_t position)
+static void redraw_popup_item(const MenuLoop *loop, uint32_t position, uint32_t action)
 {
     const GuiMenu *menu = gui_menu_find(menus(), loop->popup);
 
@@ -457,7 +457,7 @@ static void redraw_popup_item(const MenuLoop *loop, uint32_t position)
         return;
     }
     if (gui_menu_owner_drawn(&menu->items[position])) {
-        draw_popup_item(loop, position, ODA_SELECT);
+        draw_popup_item(loop, position, action);
         return;
     }
     draw_popup_area(loop, gui_menu_popup_item(menu, loop->popup_rect, position));
@@ -655,8 +655,8 @@ static void select_item(MenuLoop *loop, uint32_t position, bool by_mouse)
     loop->selected = position;
     user32_menu_window_select(loop->popup_window, position);
     mark_hilite(loop->popup, position);
-    redraw_popup_item(loop, before);
-    redraw_popup_item(loop, position);
+    redraw_popup_item(loop, before, ODA_SELECT);
+    redraw_popup_item(loop, position, ODA_SELECT);
     tell_selected(loop, by_mouse);
 }
 
@@ -701,16 +701,26 @@ static void restore_level(MenuLoop *loop)
 
 /*
  * The open level closed, and its parent the open one again, its item, still
- * drawn selected, announced again: each level that closes does so, and a
- * loop that ends announces none (82:104-108, 475-480).
+ * drawn selected, announced again: each level that closes does so
+ * (82:104-108, 475-480). What the level covered of its parent came back as
+ * it was when the level opened: where the pointer has selected another item
+ * since, that one and the one it left are drawn again whole, an owner-drawn
+ * one as a window's repaint asks for it (PROVISIONAL: not measured).
  */
 static void close_level_by(MenuLoop *loop, bool announce, bool by_mouse)
 {
     if (loop->depth == 0) {
         return;
     }
+
+    uint32_t opener = loop->under[loop->depth - 1U].opener;
+
     close_popup(loop);
     restore_level(loop);
+    if (loop->selected != opener) {
+        redraw_popup_item(loop, opener, ODA_DRAWENTIRE);
+        redraw_popup_item(loop, loop->selected, ODA_DRAWENTIRE);
+    }
     if (announce) {
         tell_selected(loop, by_mouse);
     }
@@ -721,11 +731,21 @@ static void close_level(MenuLoop *loop, bool announce)
     close_level_by(loop, announce, false);
 }
 
-static void close_levels(MenuLoop *loop, bool announce)
+static void close_levels(MenuLoop *loop)
 {
     while (loop->depth > 0) {
-        close_level(loop, announce);
+        close_level(loop, true);
     }
+}
+
+/* Every level gone, the first too, as the loop ends: none is announced or drawn again. */
+static void drop_levels(MenuLoop *loop)
+{
+    while (loop->depth > 0) {
+        close_popup(loop);
+        restore_level(loop);
+    }
+    close_popup(loop);
 }
 
 static uint32_t step(const MenuLoop *loop, bool forward);
@@ -904,7 +924,7 @@ static menu_outcome_t choose(MenuLoop *loop, bool keyboard)
     loop->selected = GUI_MENU_NO_POSITION;
     user32_menu_window_select(loop->popup_window, GUI_MENU_NO_POSITION);
     mark_hilite(loop->popup, GUI_MENU_NO_POSITION);
-    redraw_popup_item(loop, before);
+    redraw_popup_item(loop, before, ODA_SELECT);
 
     return MenuChosen;
 }
@@ -1619,7 +1639,7 @@ static menu_outcome_t on_key(MenuLoop *loop, const GuiInputRecord *record)
             return MenuGoOn;
         }
         if (on_bar) {
-            close_levels(loop, true);
+            close_levels(loop);
             move_sideways(loop, record->vk);
         }
         return MenuGoOn;
@@ -1805,15 +1825,13 @@ static void finish(MenuLoop *loop, bool track)
 {
     user32_release_capture(loop->call);
     if (loop->quiet) {
-        close_levels(loop, false);
-        close_popup(loop);
+        drop_levels(loop);
     }
     user32_send(loop->call, loop->owner, WM_MENUSELECT, pack(0, MENU_CLOSED), 0, NULL);
     if (!loop->quiet) {
         user32_send(loop->call, loop->owner, WM_EXITMENULOOP, track ? TRUE : FALSE, 0, NULL);
     }
-    close_levels(loop, false);
-    close_popup(loop);
+    drop_levels(loop);
     highlight_bar(loop, GUI_MENU_NO_POSITION);
 
     /*

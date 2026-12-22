@@ -19254,13 +19254,13 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:")
 
     # The pointer over a menu's items while the menu of one is open, moved as a
-    # hand moves it: what closes, what opens and what stays (Q96HOVX,
-    # Q100MHOV).
+    # hand moves it: what closes, what opens, what stays and what is drawn
+    # again (Q96HOVX, Q100MHOV).
     forever95_build_pe_fixture(
         NAME app_user_menu_crossing
         SOURCE app_user_menu_crossing.c
         DEF kernel32_menu_crossing.def
-        LIBRARIES user32_menu_crossing.def
+        LIBRARIES user32_menu_crossing.def gdi32_menu_crossing.def
         PROFILE minimal
         OUT_VARIABLE user_menu_crossing_fixture)
 
@@ -19277,6 +19277,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: user_menu_crossing_key PASS"
             "CHECK: user_menu_crossing_press PASS"
             "CHECK: user_menu_crossing_click PASS"
+            "CHECK: user_menu_crossing_edge PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

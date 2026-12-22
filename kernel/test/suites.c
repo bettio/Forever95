@@ -12322,6 +12322,7 @@ static const StatusCheck user_menu_crossing_checks[] = {
     {"user_menu_crossing_key", APP_USER_MENU_CROSSING_KEY},
     {"user_menu_crossing_press", APP_USER_MENU_CROSSING_PRESS},
     {"user_menu_crossing_click", APP_USER_MENU_CROSSING_CLICK},
+    {"user_menu_crossing_edge", APP_USER_MENU_CROSSING_EDGE},
 };
 
 #define USER_MENU_CROSSING_CHECKS_LEN                                                              \

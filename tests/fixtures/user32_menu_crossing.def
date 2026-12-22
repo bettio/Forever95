@@ -16,3 +16,7 @@ IsWindowVisible@4
 GetWindowRect@8
 keybd_event@16
 mouse_event@20
+GetDC@4
+ReleaseDC@8
+GetSysColor@4
+FillRect@12

@@ -2067,6 +2067,7 @@
 #define APP_USER_MENU_CROSSING_KEY 0x0008
 #define APP_USER_MENU_CROSSING_PRESS 0x0010
 #define APP_USER_MENU_CROSSING_CLICK 0x0020
+#define APP_USER_MENU_CROSSING_EDGE 0x0040
 
 /* user.menu_sends, one bit per check the sends-inside-loops program makes (run 9, part C). */
 #define APP_USER_MENU_SENDS_MENU 0x0001
