@@ -23494,9 +23494,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
-    # The Explorer-style Open box over files of the program's own: a pattern
-    # given as the name filters its list until another type is chosen, and a
-    # starting folder may end in a backslash.
+    # The Explorer-style file boxes over files of the program's own: a pattern
+    # given as the name filters the list until another type is chosen, a
+    # starting folder may end in a backslash, and which extension a name gets.
     forever95_build_pe_fixture(
         NAME app_gui_file_box
         SOURCE app_gui_file_box.c
@@ -23517,6 +23517,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_BEGIN: gui.file_box"
             "CHECK: file_box_pattern PASS"
             "CHECK: file_box_folder PASS"
+            "CHECK: file_box_extension PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

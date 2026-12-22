@@ -1,3 +1,4 @@
 LIBRARY COMDLG32.dll
 EXPORTS
 GetOpenFileNameA@4
+GetSaveFileNameA@4

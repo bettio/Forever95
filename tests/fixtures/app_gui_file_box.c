@@ -12,7 +12,10 @@
  *   - a pattern given in the file name's place is what the list shows, until
  *     another type is chosen: the first type here has a blank after its own
  *     pattern, which no name matches;
- *   - a starting folder written with a backslash at its end is that folder.
+ *   - a starting folder written with a backslash at its end is that folder;
+ *   - a name with no extension gets the type's, three characters at most of
+ *     what follows its pattern's first dot, or the program's own where that is
+ *     no extension, and the box tells when it is not the program's.
  * It reports what held in its exit status (ADR-029).
  */
 
@@ -51,6 +54,7 @@ typedef struct
 } NMHDR;
 
 __declspec(dllimport) int __stdcall GetOpenFileNameA(OPENFILENAMEA *lpofn);
+__declspec(dllimport) int __stdcall GetSaveFileNameA(OPENFILENAMEA *lpofn);
 __declspec(dllimport) int __stdcall CreateDirectoryA(const char *lpPathName,
                                                      void *lpSecurityAttributes);
 __declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
@@ -72,6 +76,7 @@ __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, 
 #define WM_KEYDOWN 0x0100U
 #define WM_COMMAND 0x0111U
 #define VK_END 0x23U
+#define IDOK 1U
 #define IDCANCEL 2U
 #define CMB1 0x0470
 #define LST2 0x0461
@@ -79,6 +84,7 @@ __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, 
 #define CDN_FOLDERCHANGE (0U - 603U)
 #define CDM_GETFOLDERPATH (0x0400U + 102U)
 #define OFN_ENABLEHOOK 0x00000020UL
+#define OFN_EXTENSIONDIFFERENT 0x00000400UL
 #define OFN_EXPLORER 0x00080000UL
 #define GENERIC_WRITE 0x40000000UL
 #define CREATE_NEW 1UL
@@ -115,29 +121,58 @@ static unsigned int __stdcall looking_hook(void *child, unsigned int message, un
     return 0;
 }
 
-static int look(const char *pattern, const char *start)
+/* Accepts the box as it comes up, with the name it was given. */
+static unsigned int __stdcall accepting_hook(void *child, unsigned int message, unsigned int wparam,
+                                             long lparam)
 {
-    static OPENFILENAMEA box;
+    (void) wparam;
+
+    if (message == WM_NOTIFY && ((const NMHDR *) lparam)->code == CDN_FOLDERCHANGE) {
+        PostMessageA(GetParent(child), WM_COMMAND, IDOK, 0);
+    }
+
+    return 0;
+}
+
+static OPENFILENAMEA box;
+
+static void set_up(const char *types, const char *given, const char *start, void *hook)
+{
     unsigned long at = 0;
 
     app_fill(&box, 0, sizeof(box));
-    for (; pattern[at] != '\0'; at++) {
-        name[at] = pattern[at];
+    for (; given[at] != '\0'; at++) {
+        name[at] = given[at];
     }
     name[at] = '\0';
-    folder[0] = '\0';
-    listed = -1;
-    listed_after = -1;
     box.lStructSize = sizeof(box);
-    box.lpstrFilter = "Notes\0 *.not \0Others\0*.oth\0";
+    box.lpstrFilter = types;
     box.nFilterIndex = 1;
     box.lpstrFile = name;
     box.nMaxFile = sizeof(name);
     box.lpstrInitialDir = start;
     box.Flags = OFN_EXPLORER | OFN_ENABLEHOOK;
-    box.lpfnHook = (void *) looking_hook;
+    box.lpfnHook = hook;
+}
+
+static int look(const char *pattern, const char *start)
+{
+    set_up("Notes\0 *.not \0Others\0*.oth\0", pattern, start, (void *) looking_hook);
+    folder[0] = '\0';
+    listed = -1;
+    listed_after = -1;
 
     return !GetOpenFileNameA(&box);
+}
+
+/* Whether NEW saved as that type is that file, and told to be of another extension or not. */
+static int saved_as(const char *types, const char *extension, const char *expected, int different)
+{
+    set_up(types, "NEW", "C:\\BOX", (void *) accepting_hook);
+    box.lpstrDefExt = extension;
+
+    return GetSaveFileNameA(&box) && app_text_equal(name, expected) &&
+           ((box.Flags & OFN_EXTENSIONDIFFERENT) != 0) == different;
 }
 
 static int make_file(const char *path)
@@ -167,6 +202,14 @@ static int check_folder(void)
            app_text_equal(folder, "C:\\");
 }
 
+static int check_extension(void)
+{
+    return saved_as("Notes\0 *.not \0", "xyz", "C:\\BOX\\NEW.not", 1) &&
+           saved_as("All\0*.*\0", "text", "C:\\BOX\\NEW.tex", 0) &&
+           saved_as("Packed\0*.tar.gz\0", "xyz", "C:\\BOX\\NEW.tar", 1) &&
+           saved_as("Bare\0*.\0", "xyz", "C:\\BOX\\NEW", 1);
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -174,6 +217,7 @@ void mainCRTStartup(void)
     if (make_files()) {
         checks |= check_pattern() ? APP_GUI_FILE_BOX_PATTERN : 0;
         checks |= check_folder() ? APP_GUI_FILE_BOX_FOLDER : 0;
+        checks |= check_extension() ? APP_GUI_FILE_BOX_EXTENSION : 0;
     }
 
     ExitProcess(APP_CHECKS_STATUS(checks));

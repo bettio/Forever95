@@ -61,6 +61,7 @@
 #define BOX_FILTERS 32
 #define BOX_CHAIN 32
 #define BOX_TEXT 64
+#define DEFAULT_EXTENSION_ADDED 3
 
 /* The template and the controls, as dlgs.h numbers them. */
 #define NEWFILEOPENORD 1547
@@ -1416,35 +1417,33 @@ static void offsets(const char *path, WORD *offset, WORD *extension)
     *extension = (WORD) (dot >= 0 ? dot + 1 : lstrlenA(path));
 }
 
-/* The default extension at the start and at each type change (99R:249-792). */
+/*
+ * The default extension at the start and at each type change: what follows the
+ * first dot of the type's pattern, up to the next one's, or the caller's where
+ * that has wildcards (99R:249-792). "*." has none.
+ */
 static void choose_default_extension(ExplorerBox *state)
 {
     const char *caller_extension = state->caller->lpstrDefExt;
     int index = (int) SendDlgItemMessageA(state->box, CMB1_ID, CB_GETCURSEL, 0, 0);
-    const char *pattern = index >= 0 && index < state->filters ? state->filter_pattern[index] : "";
-    char first[BOX_TEXT];
+    const char *at = index >= 0 && index < state->filters ? state->filter_pattern[index] : "";
     int length = 0;
 
     state->default_extension[0] = '\0';
     if (caller_extension == NULL) {
         return;
     }
-    while (pattern[length] != '\0' && pattern[length] != ';' && length < BOX_TEXT - 1) {
-        first[length] = pattern[length];
-        length++;
+    while (*at != '\0' && *at != '.') {
+        at++;
     }
-    first[length] = '\0';
 
-    const char *dot = NULL;
+    BOOL found = *at == '.';
 
-    for (const char *at = first; *at != '\0'; at++) {
-        if (*at == '.') {
-            dot = at;
-        }
+    while (found && *++at != '\0' && *at != ';' && length < BOX_TEXT - 1) {
+        state->default_extension[length++] = *at;
     }
-    if (dot != NULL && !has_wildcards(dot + 1) && dot[1] != '\0') {
-        copy_text(state->default_extension, dot + 1, BOX_TEXT);
-    } else {
+    state->default_extension[length] = '\0';
+    if (!found || has_wildcards(state->default_extension)) {
         copy_text(state->default_extension, caller_extension, BOX_TEXT);
     }
 }
@@ -1496,7 +1495,8 @@ static BOOL extension_known(const ExplorerBox *state, const char *extension)
  * The default extension goes on a name with none, a trailing dot counting as
  * none, and on one whose extension the box does not know, unless the result
  * would not fit lpstrFile (99R:249-792: "NEW." makes NEW..dat, "NEW.XYZ"
- * NEW.XYZ.dat).
+ * NEW.XYZ.dat). Its first three characters alone do (PROVISIONAL), so the blank
+ * in a type written "Text files | *.txt |" stays out of the name.
  */
 static void add_default_extension(const ExplorerBox *state, char *path)
 {
@@ -1516,7 +1516,7 @@ static void add_default_extension(const ExplorerBox *state, char *path)
         return;
     }
     path[length] = '.';
-    lstrcpyA(path + length + 1, state->default_extension);
+    lstrcpynA(path + length + 1, state->default_extension, DEFAULT_EXTENSION_ADDED + 1);
 }
 
 /* The answer written into the caller's structure (86:177-180; 86T:294-300). */
@@ -1546,9 +1546,13 @@ static BOOL answer(ExplorerBox *state, const char *path)
     lstrcpyA(caller->lpstrFile, path);
     /* An extension other than lpstrDefExt's, case aside, is told (86T:630; 99F:70). */
     caller->Flags &= ~OFN_EXTENSIONDIFFERENT;
-    if (caller->lpstrDefExt != NULL &&
-        lstrcmpiA(extension != 0 ? path + extension : "", caller->lpstrDefExt) != 0) {
-        caller->Flags |= OFN_EXTENSIONDIFFERENT;
+    if (caller->lpstrDefExt != NULL) {
+        char expected[DEFAULT_EXTENSION_ADDED + 1];
+
+        lstrcpynA(expected, caller->lpstrDefExt, sizeof(expected));
+        if (lstrcmpiA(extension != 0 ? path + extension : "", expected) != 0) {
+            caller->Flags |= OFN_EXTENSIONDIFFERENT;
+        }
     }
     if (IsDlgButtonChecked(state->box, CHX1_ID) == BST_CHECKED) {
         caller->Flags |= OFN_READONLY;

@@ -7392,6 +7392,7 @@ static void run_file_box_checks(const SuiteContext *context)
     static const AppCheck file_box_checks[] = {
         {"file_box_pattern", APP_GUI_FILE_BOX_PATTERN},
         {"file_box_folder", APP_GUI_FILE_BOX_FOLDER},
+        {"file_box_extension", APP_GUI_FILE_BOX_EXTENSION},
     };
 
     run_volume_checks(context, file_box_checks,
