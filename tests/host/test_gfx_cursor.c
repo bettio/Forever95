@@ -126,8 +126,47 @@ static void test_hot_spot_and_inversion(void)
     host_expect("put back", untouched());
 }
 
+/*
+ * A cursor knows which part of its picture draws anything, for every time it
+ * is shown: another picture brings its own, or it would be cut to the last
+ * one's.
+ */
+static void test_another_picture(void)
+{
+    static uint32_t inverting[GFX_CURSOR_SIDE * GFX_CURSOR_SIDE];
+    static uint8_t mask[GFX_CURSOR_SIDE * GFX_CURSOR_SIDE / 8];
+    GfxCursor cursor;
+    uint32_t corners = 0;
+
+    for (uint32_t index = 0; index < GFX_CURSOR_SIDE * GFX_CURSOR_SIDE; index++) {
+        inverting[index] = GFX_RGB(0xFF, 0xFF, 0xFF);
+        mask[index / 8U] = 0xFF;
+    }
+
+    const GfxIconImage whole = {
+        .width = GFX_CURSOR_SIDE, .height = GFX_CURSOR_SIDE, .mask = mask, .color = inverting};
+
+    reset();
+    gfx_cursor_init(&cursor, gfx_cursor_system(GfxCursorArrow));
+    gfx_cursor_set(&cursor, &whole);
+    gfx_cursor_show(&cursor, &surface, 8, 0);
+    corners += gfx_surface_read(&surface, 8, 0) != GROUND;
+    corners += gfx_surface_read(&surface, WIDTH - 1, 0) != GROUND;
+    corners += gfx_surface_read(&surface, 8, HEIGHT - 1) != GROUND;
+    corners += gfx_surface_read(&surface, WIDTH - 1, HEIGHT - 1) != GROUND;
+    host_expect_u32("corners of a picture bigger than the last one", corners, 4);
+    gfx_cursor_hide(&cursor, &surface);
+    host_expect("all of it put back", untouched());
+
+    gfx_cursor_set(&cursor, gfx_cursor_system(GfxCursorArrow));
+    gfx_cursor_show(&cursor, &surface, 8, 0);
+    host_expect("a smaller one covers no more than itself",
+                !gfx_cursor_covers(&cursor, gfx_rect(WIDTH - 4, 0, WIDTH, HEIGHT)));
+}
+
 void test_gfx_cursor(void)
 {
+    test_another_picture();
     test_show_hide();
     test_edge();
     test_hot_spot_and_inversion();

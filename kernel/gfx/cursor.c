@@ -10,22 +10,6 @@
 
 #define WHITE GFX_RGB(0xFF, 0xFF, 0xFF)
 
-void gfx_cursor_init(GfxCursor *cursor, const GfxIconImage *image)
-{
-    cursor->image = image;
-    cursor->shown = false;
-    cursor->x = 0;
-    cursor->y = 0;
-    cursor->saved_rect = gfx_rect(0, 0, 0, 0);
-}
-
-void gfx_cursor_set(GfxCursor *cursor, const GfxIconImage *image)
-{
-    if (!cursor->shown) {
-        cursor->image = image;
-    }
-}
-
 static int32_t side(uint32_t size)
 {
     return size < GFX_CURSOR_SIDE ? (int32_t) size : GFX_CURSOR_SIDE;
@@ -58,6 +42,28 @@ static GfxRect drawn_box(const GfxIconImage *image)
     return box.left < box.right ? box : gfx_rect(0, 0, 0, 0);
 }
 
+static void set_picture(GfxCursor *cursor, const GfxIconImage *image)
+{
+    cursor->image = image;
+    cursor->drawn = image != NULL ? drawn_box(image) : gfx_rect(0, 0, 0, 0);
+}
+
+void gfx_cursor_init(GfxCursor *cursor, const GfxIconImage *image)
+{
+    set_picture(cursor, image);
+    cursor->shown = false;
+    cursor->x = 0;
+    cursor->y = 0;
+    cursor->saved_rect = gfx_rect(0, 0, 0, 0);
+}
+
+void gfx_cursor_set(GfxCursor *cursor, const GfxIconImage *image)
+{
+    if (!cursor->shown) {
+        set_picture(cursor, image);
+    }
+}
+
 /* Where the picture's top left goes for the pointer at x, y. */
 static int32_t left_of(const GfxCursor *cursor)
 {
@@ -83,7 +89,7 @@ void gfx_cursor_show(GfxCursor *cursor, GfxSurface *surface, int32_t x, int32_t 
 
     int32_t left = left_of(cursor);
     int32_t top = top_of(cursor);
-    GfxRect drawn = drawn_box(image);
+    GfxRect drawn = cursor->drawn;
     GfxRect rect = gfx_rect_intersect(
         gfx_rect(left + drawn.left, top + drawn.top, left + drawn.right, top + drawn.bottom),
         gfx_surface_bounds(surface));

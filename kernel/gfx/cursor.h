@@ -32,6 +32,8 @@ extern "C" {
 typedef struct GfxCursor
 {
     const GfxIconImage *image;
+    /* The part of the picture that changes what is under it, worked out as the picture is set. */
+    GfxRect drawn;
     bool shown;
     /* The pointer, where the picture's hot spot was, when it was shown. */
     int32_t x;
