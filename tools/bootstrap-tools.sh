@@ -149,14 +149,15 @@ freedos_take() {
         "$archive" "$member" "$FREEDOS_DIR/$name"
 }
 
-# A package from one of the repository's groups (base, drivers, ...).
+# A package from one of the repository's groups (base, drivers, ...): what it
+# prints is its place in the cache, so its log goes to the error stream.
 freedos_package() {
     group="$1"
     package="$2"
     digest="$3"
     archive="$CACHE_DIR/freedos-$package-$digest.zip"
     if [ ! -s "$archive" ]; then
-        log "downloading FreeDOS's $package"
+        log "downloading FreeDOS's $package" >&2
         curl -fSL --no-progress-meter -o "$archive.part" "$FREEDOS_URL/$group/$package.zip"
         mv "$archive.part" "$archive"
     fi

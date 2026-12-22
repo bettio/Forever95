@@ -10360,6 +10360,16 @@ if(FOREVER95_GUI)
     set_tests_properties(tools.setup_media PROPERTIES
         LABELS "host"
         PASS_REGULAR_EXPRESSION "setup_media: PASS")
+    # bootstrap-tools.sh on a new machine, with small files made by the test in
+    # the place of what it downloads: all of it at the first run, and nothing
+    # asked of the network at the next.
+    add_test(NAME tools.bootstrap_tools
+        COMMAND ${Python3_EXECUTABLE} -I
+                "${CMAKE_SOURCE_DIR}/tests/tools/test_bootstrap_tools.py" "${CMAKE_SOURCE_DIR}"
+                "${CMAKE_CURRENT_BINARY_DIR}/bootstrap_tools")
+    set_tests_properties(tools.bootstrap_tools PROPERTIES
+        LABELS "host"
+        PASS_REGULAR_EXPRESSION "bootstrap_tools: PASS")
     # What Setup's CD says of the FreeDOS it carries, and the boot code taken
     # out of FreeDOS's programs (tools/freedos_set.py), on packages made by the
     # test, and on FreeDOS's own where bootstrap-tools.sh fetched them.
