@@ -72,6 +72,7 @@
 #define COMPONENT_PCI_IRQ_SUITE "component.pci_irq"
 #define COMPONENT_PCI_IRQ_TAKEN_SUITE "component.pci_irq_taken"
 #define COMPONENT_PCI_IRQ_SHARED_SUITE "component.pci_irq_shared"
+#define COMPONENT_NET_SUITE "component.net"
 #define COMPONENT_WAIT_CHANNEL_SUITE "component.wait_channel"
 
 #define HELLO_COMPONENT "hello.elf"
@@ -977,6 +978,30 @@ static void run_pci_irq_shared(const SuiteContext *context)
     qemu_test_check("component_pci_irq_released", line_given_back(card->interrupt_line));
 }
 
+/*
+ * The RTL8139's driver and a client of its queues (components/system/
+ * rtl8139.system, components/tests/net_client.system.in), both ready, with a
+ * card or without one (ADR-692); what became of the frames the client says
+ * itself. The card writes to memory on its own, so it must be stopped once
+ * its driver has gone.
+ */
+static void run_net(const SuiteContext *context)
+{
+    const PciFunction *card = component_pci_find(&rtl8139_match);
+    ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
+    component_boot_result_t result =
+        component_boot_start(context->catalog, context->allocator, &report);
+
+    qemu_test_check("component_net", result == ComponentBootStarted && report.ready_len == 2);
+    qemu_test_check("component_net_card_on", card == NULL || bus_mastering(card));
+
+    end_components(context, before);
+    qemu_test_check("component_net_card_stopped",
+                    card == NULL ||
+                        (!bus_mastering(card) && command_has(card, PCI_COMMAND_INTERRUPT_OFF)));
+}
+
 bool component_suites_run(const char *name, const SuiteContext *context)
 {
     if (strcmp(name, COMPONENT_HELLO_SUITE) == 0) {
@@ -1044,6 +1069,8 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_pci_irq_taken(context);
     } else if (strcmp(name, COMPONENT_PCI_IRQ_SHARED_SUITE) == 0) {
         run_pci_irq_shared(context);
+    } else if (strcmp(name, COMPONENT_NET_SUITE) == 0) {
+        run_net(context);
     } else {
         return false;
     }

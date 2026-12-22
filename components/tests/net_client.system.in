@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ The client's side of a network driver (ADR-691), one of the tests' clients by
+ name; merged with the driver's own description
+ (components/system/rtl8139.system).
+-->
+<system>
+    <protection_domain name="@NET_CLIENT@" priority="100">
+        <program_image path="@NET_CLIENT@.elf" />
+        <map mr="net_shared" vaddr="0x10000000" perms="rw" setvar_vaddr="shared_at" />
+        <map mr="net_rx_data" vaddr="0x10100000" perms="rw" setvar_vaddr="rx_data_at" />
+        <map mr="net_tx_data" vaddr="0x10200000" perms="rw" setvar_vaddr="tx_data_at" />
+        <setvar symbol="rx_data_paddr" region_paddr="net_rx_data" />
+        <setvar symbol="tx_data_paddr" region_paddr="net_tx_data" />
+    </protection_domain>
+    <channel>
+        <end pd="@NET_CLIENT@" id="0" />
+        <end pd="rtl8139" id="0" />
+    </channel>
+    <channel>
+        <end pd="@NET_CLIENT@" id="1" />
+        <end pd="rtl8139" id="1" />
+    </channel>
+</system>

@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ The network card's driver (ADR-692) and what it shares with its client
+ (ADR-691); merged with a description of the client, which maps net_shared,
+ net_rx_data and net_tx_data and has the two channels. The card's own ring is
+ 32 KB, and a frame that starts at its end goes on past it. A machine with no
+ RTL8139 boots as before, the driver saying so.
+-->
+<system>
+    <memory_region name="net_shared" size="0x5000" />
+    <memory_region name="net_rx_data" size="0x20000" />
+    <memory_region name="net_tx_data" size="0x20000" />
+    <memory_region name="rtl8139_ring" size="0x9000" />
+    <protection_domain name="rtl8139" priority="190">
+        <program_image path="rtl8139.elf" />
+        <map mr="net_shared" vaddr="0x10000000" perms="rw" setvar_vaddr="shared_at" />
+        <map mr="net_rx_data" vaddr="0x10100000" perms="rw" setvar_vaddr="rx_data_at" />
+        <map mr="net_tx_data" vaddr="0x10200000" perms="rw" setvar_vaddr="tx_data_at" />
+        <map mr="rtl8139_ring" vaddr="0x10300000" perms="r" setvar_vaddr="ring_at" />
+        <setvar symbol="rx_data_paddr" region_paddr="net_rx_data" />
+        <setvar symbol="tx_data_paddr" region_paddr="net_tx_data" />
+        <setvar symbol="ring_paddr" region_paddr="rtl8139_ring" />
+        <pci_ioport id="0" vendor="0x10EC" device="0x8139" class="0x02" subclass="0x00" bar="0"
+                    size="256" bus_master="true" setvar_id="card_id" setvar_addr="card_base" />
+        <pci_irq id="10" pci_ioport="0" setvar_id="irq" setvar_line="irq_line" />
+    </protection_domain>
+</system>

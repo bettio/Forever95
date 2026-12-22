@@ -116,6 +116,13 @@ forever95_build_component(
     SOURCES sb16.c
     OUT_VARIABLE sb16)
 set(FOREVER95_COMPONENT_SB16 "${sb16}" PARENT_SCOPE)
+
+# The RTL8139's driver (ADR-692), over sDDF's network class (ADR-691).
+forever95_build_component(
+    NAME rtl8139.elf
+    DIRECTORY rtl8139
+    SOURCES rtl8139.c rx_ring.c
+    OUT_VARIABLE rtl8139)
 # The audio server (ADR-386): sDDF's virtualiser between the kernel and a sound driver.
 forever95_build_component(
     NAME audio.elf
@@ -395,6 +402,21 @@ forever95_build_system(
     NAME pci_irq_shared
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/pci_irq_shared.system"
     COMPONENTS "${rtltimer}" "${ne2kirq}" "${twokicks}")
+# The RTL8139's driver with each of the tests' network clients (ADR-692): one
+# description of a client's side, by the client's name.
+foreach(NET_CLIENT IN ITEMS netcard)
+    forever95_build_component(
+        NAME ${NET_CLIENT}.elf
+        DIRECTORY tests
+        SOURCES ${NET_CLIENT}.c netkit.c test_print.c
+        OUT_VARIABLE client)
+    set(description "${CMAKE_CURRENT_BINARY_DIR}/${NET_CLIENT}.system")
+    configure_file(tests/net_client.system.in "${description}" @ONLY)
+    forever95_build_system(
+        NAME ${NET_CLIENT}
+        SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/rtl8139.system" "${description}"
+        COMPONENTS "${rtl8139}" "${client}")
+endforeach()
 # The BIOS's megabyte and the unowned ports, and the BIOS refused without them (ADR-401).
 forever95_build_system(
     NAME bios

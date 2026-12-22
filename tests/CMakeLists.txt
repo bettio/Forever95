@@ -315,6 +315,10 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_start_list.c"
         "${CMAKE_SOURCE_DIR}/kernel/component/pci.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_pci.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_net_queue.c"
+        "${CMAKE_SOURCE_DIR}/components/rtl8139/rx_ring.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_rtl8139.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_rtl8139_ring.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_display_vbe.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_display_present.c"
         "${CMAKE_SOURCE_DIR}/components/ramdisk/disk_image.c"
@@ -512,7 +516,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci display_vbe display_present disk_image fat_match fat_partition iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -523,6 +527,8 @@ if(FOREVER95_HOST_CC)
     file(GLOB_RECURSE host_test_headers CONFIGURE_DEPENDS
         "${CMAKE_SOURCE_DIR}/kernel/*.h"
         "${CMAKE_SOURCE_DIR}/components/include/forever95/*.h"
+        "${CMAKE_SOURCE_DIR}/components/include/sddf/network/*.h"
+        "${CMAKE_SOURCE_DIR}/components/rtl8139/*.h"
         "${CMAKE_SOURCE_DIR}/components/fat/match.h"
         "${CMAKE_SOURCE_DIR}/components/fat/partition.h"
         "${CMAKE_SOURCE_DIR}/components/cdfs/*.h"
@@ -601,8 +607,10 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/components/fat"
                 -I "${CMAKE_SOURCE_DIR}/components/cdfs"
                 -I "${CMAKE_SOURCE_DIR}/components/display"
+                -I "${CMAKE_SOURCE_DIR}/components/rtl8139"
                 -o "${host_test_binary}" ${host_test_sources}
         DEPENDS ${host_test_sources} ${host_test_headers} ${host_test_defs}
+                "${CMAKE_SOURCE_DIR}/components/rtl8139/rtl8139.c"
                 "${FOREVER95_FONT_INC}" "${FOREVER95_ICONS_INC}" "${FOREVER95_W16_MODULE_DATA}"
         COMMENT "Building host-native unit tests"
         VERBATIM)
@@ -31636,6 +31644,60 @@ forever95_add_qemu_test(
         "timer: interrupt 5"
         "the kernel let an unknown call through"
         "APP: fault")
+
+# The RTL8139's driver (ADR-692) and a client of sDDF's network class
+# (ADR-691), the card with no network behind it. A frame too short goes filled
+# with zeros up to Ethernet's least, many more go than the card takes at once
+# or than there are buffers, and what it cannot send comes back.
+forever95_add_qemu_test(
+    NAME component.net_card
+    SUITE component.net
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM netcard
+    PCI_CARDS rtl8139
+    LABELS "component" "net"
+    EXPECT
+        "COMPONENT_OUT: rtl8139: RTL8139 at "
+        "h, line 11, address 52:54:00:12:34:56, version 74800000h, link up"
+        "COMPONENT: rtl8139 ready"
+        "COMPONENT_OUT: netcard: a card, link 1"
+        "COMPONENT_OUT: netcard: a frame of 14 bytes, zeros from 14"
+        "COMPONENT_OUT: netcard: a frame of 14 bytes, zeros up to 60"
+        "COMPONENT_OUT: netcard: sent 3"
+        "COMPONENT_OUT: netcard: refused 4"
+        "COMPONENT_OUT: netcard: sent 203"
+        "COMPONENT_OUT: netcard: errors 0"
+        "COMPONENT_OUT: netcard: card resets 0"
+        "COMPONENT: netcard ready"
+        "CHECK: component_net PASS"
+        "CHECK: component_net_card_on PASS"
+        "CHECK: component_net_card_stopped PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "more of the buffer changed"
+        "come back"
+        "APP: fault"
+        "USER_EXCEPTION:")
+# With a network card, but none of the driver's, the boot goes on without a network.
+forever95_add_qemu_test(
+    NAME component.net_absent
+    SUITE component.net
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM netcard
+    PCI_CARDS ne2k_pci
+    LABELS "component" "net"
+    EXPECT
+        "COMPONENT_OUT: rtl8139: no RTL8139"
+        "COMPONENT: rtl8139 ready"
+        "COMPONENT_OUT: netcard: no card"
+        "COMPONENT: netcard ready"
+        "CHECK: component_net PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "APP: fault"
+        "USER_EXCEPTION:")
 
 # Interrupts for components (ADR-380): irqtest, given the Sound Blaster 16's
 # ports and its line, takes each interrupt it has the card raise once, as a
