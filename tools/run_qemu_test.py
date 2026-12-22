@@ -91,8 +91,10 @@ def build_command(args):
 
     # The time a guest only waits through, skipped (ADR-633): whenever the processor has nothing
     # to do, the machine's time jumps to its next timer. The PC's clock, which QEMU otherwise
-    # runs by the host's, goes with it.
-    if getattr(args, "may_skip_idle", False) and os.environ.get("FOREVER95_SKIP_IDLE"):
+    # runs by the host's, goes with it. A test that measures time always runs so: the host's own
+    # work then neither delays the timer's interrupts nor loses any.
+    if getattr(args, "guest_time", False) or (getattr(args, "may_skip_idle", False) and
+                                              os.environ.get("FOREVER95_SKIP_IDLE")):
         command += ["-icount", "shift=0,sleep=off"]
         clock.append("clock=vm")
     if clock:
@@ -871,6 +873,9 @@ def main():
                         help="nothing outside the guest goes by the host's time: with "
                              "FOREVER95_SKIP_IDLE in the environment, the time the guest only "
                              "waits through is skipped")
+    parser.add_argument("--guest-time", action="store_true",
+                        help="skip it always: the guest's time goes by the instructions it runs, "
+                             "whatever else the host is doing")
     parser.add_argument("--rtc", metavar="DATETIME",
                         help="start the guest's clock here, as YYYY-MM-DDTHH:MM:SS")
     parser.add_argument("--timeout", type=float, default=10.0)

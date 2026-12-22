@@ -25,7 +25,9 @@
 # that runs longer than the default by design; CTest's grows with it.
 #
 # REAL_TIME is the reason why a test keeps the host's time when the others skip
-# what their guests only wait through (FOREVER95_SKIP_IDLE, ADR-633).
+# what their guests only wait through (FOREVER95_SKIP_IDLE, ADR-633). GUEST_TIME
+# always gives a test its guest's own time, which no busy host stretches: for
+# one that measures time.
 #
 # VGA names QEMU's display card (std, cirrus, none), its default unless given.
 # ALSO_CPU names a QEMU CPU model to run the same image on as a second test,
@@ -224,7 +226,7 @@ function(forever95_build_boot_image)
 endfunction()
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT;SLAVE_SNAPSHOT" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;REAL_TIME;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SOUND;SOUND_EXPECT;CD_MEDIA"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT;SLAVE_SNAPSHOT;GUEST_TIME" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;REAL_TIME;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SOUND;SOUND_EXPECT;CD_MEDIA"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS;BOOT_EXPECT;CD" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -446,10 +448,17 @@ function(forever95_add_qemu_test)
     # screendump do, and would find the guest far ahead of them. REAL_TIME
     # keeps another test out, and is the reason.
     set(idle_label "")
-    if(NOT (TEST_REAL_TIME OR TEST_INPUT_SCRIPT OR TEST_DRIVE OR TEST_SLAVE_DRIVE OR TEST_CD OR
-            TEST_SOUND OR TEST_BOOTS OR TEST_SCREENDUMP OR TEST_SHOT_DUMPS OR TEST_ISO))
+    if(TEST_REAL_TIME OR TEST_INPUT_SCRIPT OR TEST_DRIVE OR TEST_SLAVE_DRIVE OR TEST_CD OR
+       TEST_SOUND OR TEST_BOOTS OR TEST_SCREENDUMP OR TEST_SHOT_DUMPS OR TEST_ISO)
+        if(TEST_GUEST_TIME)
+            message(FATAL_ERROR "${TEST_NAME}: GUEST_TIME, with something that needs the host's")
+        endif()
+    else()
         list(APPEND harness_args --may-skip-idle)
         set(idle_label "skips_idle;")
+    endif()
+    if(TEST_GUEST_TIME)
+        list(APPEND harness_args --guest-time)
     endif()
 
     set(library_names "")

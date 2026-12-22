@@ -6105,10 +6105,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # ADR-416: the same reads once the timestamp counter's rate is measured,
     # which read no PIT. The .486 twin above, with no counter, reads the PIT.
+    # The rate is measured by the timer's interrupts, and a busy host loses
+    # some, so the counter and the PIT are compared on the guest's own time.
     forever95_add_qemu_test(
         NAME k32.perfcounter_tsc
         APP "${FOREVER95_APP_PERFCOUNTER_FIXTURE}"
         ARGS "/late"
+        GUEST_TIME
         LABELS "win32"
         EXPECT
             "TEST_BEGIN: k32.perfcounter_tsc"
@@ -24910,6 +24913,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         forever95_add_qemu_test(
             NAME ddraw.vblank
             APP "${FOREVER95_APP_DDRAW_VBLANK_FIXTURE}"
+            GUEST_TIME
             LIBRARIES "${FOREVER95_DDRAW_LIBRARY}"
             LABELS "dll;win32"
             EXPECT

@@ -51,7 +51,8 @@ needs a slave.
 The time a guest only waits through is skipped when a test allows it
 (--may-skip-idle) and the environment asks for it (FOREVER95_SKIP_IDLE), never
 for one of the two alone, and the PC's clock then goes with the guest's time,
-whatever date it starts from.
+whatever date it starts from. A test that measures time has it always
+(--guest-time).
 
   test_run_qemu_test.py TOOLS_DIR WORK_DIR
 """
@@ -450,11 +451,11 @@ def main():
     expect("no card unless named", "-vga" not in command(None, None, None))
 
     # The time a guest only waits through (ADR-633).
-    def clocked(may_skip_idle, asked, rtc=None):
+    def clocked(may_skip_idle, asked, rtc=None, guest_time=False):
         args = argparse.Namespace(qemu="qemu", memory=64, cpu=None, rtc=rtc, qmp_socket=None,
                                   drive_copy=None, slave_copy=None, iso=None, kernel="k",
                                   append=None, initrd=None, vga=None,
-                                  may_skip_idle=may_skip_idle)
+                                  may_skip_idle=may_skip_idle, guest_time=guest_time)
         os.environ.pop("FOREVER95_SKIP_IDLE", None)
         if asked:
             os.environ["FOREVER95_SKIP_IDLE"] = "1"
@@ -471,6 +472,9 @@ def main():
            clocked(False, True, date) == (None, [f"base={date}"]) and
            clocked(True, False, date) == (None, [f"base={date}"]) and
            clocked(True, False) == (None, []))
+    expect("a test that measures time has the guest's, asked for or not",
+           clocked(True, False, None, True) == ("shift=0,sleep=off", ["clock=vm"]) and
+           clocked(True, True, None, True) == ("shift=0,sleep=off", ["clock=vm"]))
 
     # A run's disk copy: 4 MiB with two blocks of data and free space at its
     # end, copied over a longer file an earlier run left there.
