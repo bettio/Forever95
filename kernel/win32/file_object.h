@@ -107,6 +107,13 @@ void file_object_handle_closed(FileObject *file);
  */
 uint32_t file_objects_live(void);
 
+/**
+ * @brief Whether any file or search of a drive is open, whichever program holds it
+ *
+ * @param letter 'A' to 'Z'
+ */
+bool file_objects_on(uint32_t letter);
+
 #ifdef __cplusplus
 }
 #endif

@@ -44,6 +44,13 @@ typedef struct
 bool kernel32_changes_watched(void);
 
 /**
+ * @brief Whether any program watches a folder of the drive, which a level 0 lock refuses (ADR-602)
+ *
+ * @param letter 'A' to 'Z'
+ */
+bool kernel32_drive_watched(uint32_t letter);
+
+/**
  * @brief Place a full path, before what changes it: its folder must be there
  */
 void kernel32_change_place(const char *full, ChangePlace *out);

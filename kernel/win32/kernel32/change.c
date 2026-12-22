@@ -42,6 +42,20 @@ bool kernel32_changes_watched(void)
     return shared_objects_next(shared_objects_machine(), SharedObjectChange, NULL) != NULL;
 }
 
+bool kernel32_drive_watched(uint32_t letter)
+{
+    SharedObject *object = NULL;
+
+    while ((object = shared_objects_next(shared_objects_machine(), SharedObjectChange, object)) !=
+           NULL) {
+        if ((uint8_t) object->as.change.folder[0] == letter) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 static void upper(char *text)
 {
     for (; *text != '\0'; text++) {

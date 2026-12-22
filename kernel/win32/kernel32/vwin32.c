@@ -9,15 +9,18 @@
  * Windows 95. It opens \\.\VWIN32 and hands DeviceIoControl the registers of
  * an interrupt: INT 21h's 44h, 7303h and 7305h, INT 25h and INT 26h. What
  * DOS refuses is a success of DeviceIoControl's, with the carry set and the
- * error in AX. Each answer is Q111VW32's, Q111VW2W's, Q111VW16's or
- * Q111FMT's unless it says otherwise.
+ * error in AX. Sectors are written only by a program that has locked their
+ * volume (ADR-602, volume_lock.h). Each answer is Q111VW32's, Q111VW2W's,
+ * Q111VW16's or Q111FMT's unless it says otherwise.
  */
 
 #include <stdbool.h>
 #include <stdint.h>
 
 #include "abi.h"
+#include "change.h"
 #include "disk_shape.h"
+#include "fs_drive_error.h"
 #include "fs_protocol.h"
 #include "handle_table.h"
 #include "kernel32.h"
@@ -25,6 +28,7 @@
 #include "process.h"
 #include "thread.h"
 #include "volume.h"
+#include "volume_lock.h"
 
 /* VWIN32's control codes. */
 #define VWIN32_DOS_IOCTL 1U
@@ -41,6 +45,7 @@
 /* 440Dh's categories in CH, any volume's and FAT32's, and its minor codes in CL. */
 #define CATEGORY_DISK 0x08U
 #define CATEGORY_FAT32 0x48U
+#define MINOR_LOCK 0x4AU
 #define MINOR_PARAMETERS 0x60U
 #define MINOR_MEDIA_ID 0x66U
 #define MINOR_UNLOCK 0x6AU
@@ -57,6 +62,7 @@
 #define DOS_ACCESS_DENIED 0x0005U
 #define DOS_INVALID_HANDLE 0x0006U
 #define DOS_INVALID_DRIVE 0x000FU
+#define DISK_LOCKED 0x0107U
 #define DISK_NO_DRIVE 0x0207U
 #define DISK_WRITE_PROTECTED 0x0300U
 #define DISK_NO_SECTOR 0x0408U
@@ -78,6 +84,7 @@
 /* A call done leaves these flags: interrupts, zero, parity, and the bit that is always set. */
 #define FLAGS_DONE 0x00000246U
 
+#define ERROR_WRITE_PROTECT 19U
 #define ERROR_SECTOR_NOT_FOUND 27U
 
 #define SECTOR_SIZE 512U
@@ -88,7 +95,6 @@
 #define DRIVE_MAP_FLAGS 0x03U
 /* 7303h's block. */
 #define FREE_SPACE_SIZE 44U
-#define LOCK_NONE 0xFFFFU
 
 /* DIOC_REGISTERS. */
 typedef struct
@@ -217,11 +223,20 @@ static uint8_t disk_number(uint32_t letter)
     return number;
 }
 
+/*
+ * A write that no lock of the program's allows answers as Windows 95's does
+ * once its user has chosen to go on, in the box that asks about an old disk
+ * utility (Q111NOLK). The box itself is not shown (PROVISIONAL).
+ */
 static uint32_t disk_error(DWORD error)
 {
     switch (error) {
     case ERROR_SUCCESS:
         return DOS_OK;
+    case ERROR_WRITE_PROTECT:
+        return DISK_WRITE_PROTECTED;
+    case FS_DRIVE_LOCKED:
+        return DISK_LOCKED;
     case ERROR_NOT_READY:
         return DISK_NOT_READY;
     case ERROR_SECTOR_NOT_FOUND:
@@ -231,21 +246,37 @@ static uint32_t disk_error(DWORD error)
     }
 }
 
-/* The drive's request asked, its slot kept for the answer; NULL with the error for none. */
-static FsSlot *ask_drive(uint32_t letter, uint32_t op, const uint32_t arguments[4], DWORD *error)
+/* A slot with the drive's request in it, or NULL when its server has ended. */
+static FsSlot *begin_drive(uint32_t letter, uint32_t op, const uint32_t arguments[4])
 {
     volume_result_t result;
     FsSlot *slot = volume_begin(letter, &result);
+
+    if (slot != NULL) {
+        slot->op = op;
+        if (arguments != NULL) {
+            memcpy(slot->arguments, arguments, 4 * sizeof(arguments[0]));
+        }
+    }
+
+    return slot;
+}
+
+static DWORD ask(FsSlot *slot)
+{
+    return volume_ask(slot) == VolumeAnswered ? slot->error : ERROR_NOT_READY;
+}
+
+/* The drive's request asked, its slot kept for the answer; NULL with the error for none. */
+static FsSlot *ask_drive(uint32_t letter, uint32_t op, const uint32_t arguments[4], DWORD *error)
+{
+    FsSlot *slot = begin_drive(letter, op, arguments);
 
     if (slot == NULL) {
         *error = ERROR_NOT_READY;
         return NULL;
     }
-    slot->op = op;
-    if (arguments != NULL) {
-        memcpy(slot->arguments, arguments, 4 * sizeof(arguments[0]));
-    }
-    *error = volume_ask(slot) == VolumeAnswered ? slot->error : ERROR_NOT_READY;
+    *error = ask(slot);
     if (*error != ERROR_SUCCESS) {
         volume_end(slot);
         return NULL;
@@ -367,12 +398,31 @@ static uint32_t drive_map(uint32_t letter, void *program_block)
     return process_copy_out(program_block, block, size) ? DOS_OK : BAD_POINTER;
 }
 
+/*
+ * The first lock of a volume finds everything on its disk: the server writes
+ * what it holds before any sector is read or written, and what the INI calls
+ * hold goes out here. The shape is kept for 60h, whatever the program makes
+ * of the boot sector.
+ */
+static uint32_t lock_volume(uint32_t letter, uint32_t level, uint32_t permissions)
+{
+    if (volume_lock_level(volume_lock_of(letter)) == VOLUME_LOCK_NO_LEVEL) {
+        k32_profile_drive_closing(letter);
+        (void) read_shape(letter);
+    }
+
+    return volume_take_lock(letter, level, permissions, kernel32_drive_watched(letter))
+               ? DOS_OK
+               : DOS_ACCESS_DENIED;
+}
+
 /* 440Dh answers 60h and 6Fh with EAX 0, and the others with it as it was or their own answer. */
 static uint32_t block_ioctl(Registers *registers)
 {
     uint32_t category = (registers->ecx >> 8) & 0xFFU;
     uint32_t letter = letter_of(registers->ebx & 0xFFU);
     void *block = (void *) (uintptr_t) registers->edx;
+    uint32_t changed;
     uint32_t error;
 
     if (category != CATEGORY_DISK && category != CATEGORY_FAT32) {
@@ -391,12 +441,23 @@ static uint32_t block_ioctl(Registers *registers)
         break;
     case MINOR_MEDIA_ID:
         return media_id(letter, block);
+    case MINOR_LOCK:
+        return lock_volume(letter, (registers->ebx >> 8) & 0xFFU, registers->edx & 0xFFFFU);
     case MINOR_UNLOCK:
+        if (!volume_give_lock(letter)) {
+            return DOS_ACCESS_DENIED;
+        }
+        registers->eax = volume_lock_level(volume_lock_of(letter));
+        return DOS_OK;
     case MINOR_LOCK_FLAG:
-        return DOS_ACCESS_DENIED;
+        if (!volume_ask_lock_flag(letter, &changed)) {
+            return DOS_ACCESS_DENIED;
+        }
+        registers->eax = changed;
+        return DOS_OK;
     case MINOR_LOCK_LEVEL:
-        registers->eax = LOCK_NONE;
-        registers->ecx = 0;
+        registers->eax = volume_lock_level(volume_lock_of(letter));
+        registers->ecx = volume_lock_permissions(volume_lock_of(letter));
         return DOS_OK;
     default:
         return DOS_INVALID_FUNCTION;
@@ -432,36 +493,54 @@ static uint32_t dos_ioctl(Registers *registers)
 
 /* ---- sectors --------------------------------------------------------------------------------- */
 
+static bool buffer_usable(const DiskIo *io, bool write)
+{
+    void *buffer = (void *) (uintptr_t) io->buffer;
+    uint32_t size = io->count * SECTOR_SIZE;
+
+    return size == 0 ||
+           (write ? process_user_readable(buffer, size) : process_user_writable(buffer, size));
+}
+
 /*
- * The volume's sectors into the program's buffer, FS_SECTORS_MAX at a time.
- * Each request says how many the whole call moves, so one that runs past the
- * volume's end is refused before any (Q111VW32 across).
+ * The volume's sectors into the program's buffer or out of it, FS_SECTORS_MAX
+ * at a time. Each request says how many the whole call moves, so one that
+ * runs past the volume's end is refused before any (Q111VW32 across).
  */
-static uint32_t read_sectors(uint32_t letter, const DiskIo *io)
+static uint32_t move_sectors(uint32_t letter, const DiskIo *io, bool write)
 {
     uint32_t done = 0;
 
-    if (io->count != 0 &&
-        !process_user_writable((void *) (uintptr_t) io->buffer, io->count * SECTOR_SIZE)) {
+    if (!buffer_usable(io, write)) {
         return BAD_POINTER;
     }
     do {
         uint32_t left = io->count - done;
         uint32_t part = left < FS_SECTORS_MAX ? left : FS_SECTORS_MAX;
         const uint32_t arguments[4] = {FS_SECTORS_VOLUME, io->start + done, part, left};
-        DWORD error;
-        FsSlot *slot = ask_drive(letter, FS_OP_READ_SECTORS, arguments, &error);
+        void *buffer = (void *) (uintptr_t) (io->buffer + done * SECTOR_SIZE);
+        FsSlot *slot =
+            begin_drive(letter, write ? FS_OP_WRITE_SECTORS : FS_OP_READ_SECTORS, arguments);
 
         if (slot == NULL) {
-            return disk_error(error);
+            return DISK_NOT_READY;
         }
 
-        bool copied = process_copy_out((void *) (uintptr_t) (io->buffer + done * SECTOR_SIZE),
-                                       slot->data, part * SECTOR_SIZE);
+        bool copied = !write || process_copy_in(slot->data, buffer, part * SECTOR_SIZE);
+        DWORD error = ERROR_SUCCESS;
 
+        if (copied) {
+            slot->data_length = write ? part * SECTOR_SIZE : 0;
+            error = ask(slot);
+            copied = write || error != ERROR_SUCCESS ||
+                     process_copy_out(buffer, slot->data, part * SECTOR_SIZE);
+        }
         volume_end(slot);
         if (!copied) {
             return BAD_POINTER;
+        }
+        if (error != ERROR_SUCCESS) {
+            return disk_error(error);
         }
         done += part;
     } while (done < io->count);
@@ -489,12 +568,8 @@ static uint32_t absolute(const Registers *registers, uint32_t drive, bool write)
     io.start = get_u32(packed);
     io.count = get_u16(packed + 4);
     io.buffer = get_u32(packed + 6);
-    if (write) {
-        /* Nothing can be locked yet, and nothing is written without a lock. */
-        return DISK_WRITE_PROTECTED;
-    }
 
-    return read_sectors(letter, &io);
+    return move_sectors(letter, &io, write);
 }
 
 /* INT 25h and INT 26h know no FAT32 volume (Q111VW32 int25), and count drives from 0. */

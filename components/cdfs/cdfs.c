@@ -15,7 +15,7 @@
  *
  * The disc is asked about at each request, and read anew when the drive
  * tells of another: an empty drive answers as Windows 95's did
- * (fs_no_medium.h), and a mount always succeeds, so a boot with no disc in
+ * (fs_drive_error.h), and a mount always succeeds, so a boot with no disc in
  * asks nobody anything. A disc's volume and entries answer what Windows
  * 95's CDFS measured (Q77MED); whatever would change a disc answers
  * ERROR_ACCESS_DENIED (PROVISIONAL: measured only with no disc in). A file
@@ -29,7 +29,7 @@
 #include <stdint.h>
 
 #include "forever95/block.h"
-#include "forever95/fs_no_medium.h"
+#include "forever95/fs_drive_error.h"
 #include "forever95/fs_protocol.h"
 #include "forever95/fs_server.h"
 #include "iso9660.h"
@@ -714,7 +714,8 @@ static void answer(FsSlot *slot)
     }
     for (int tries = 0; tries < 2; tries++) {
         if (!disc_ready()) {
-            slot->error = fs_no_medium_error(slot->op, strcmp(slot->name, "\\") == 0);
+            slot->error =
+                fs_drive_error(slot->op, strcmp(slot->name, "\\") == 0, FS_DRIVE_NO_MEDIUM);
             break;
         }
         slot->error = 0;

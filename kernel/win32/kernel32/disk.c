@@ -484,12 +484,35 @@ DWORD WINAPI k32_GetLogicalDriveStringsA(DWORD nBufferLength, char *lpBuffer)
     return result;
 }
 
+/* The last error a look for the drive's label leaves: 2 for a volume that has none. */
+static DWORD label_error(char letter)
+{
+    volume_result_t result;
+    FsSlot *slot = volume_begin((uint8_t) letter, &result);
+
+    if (slot == NULL) {
+        return result == VolumeNone ? ERROR_FILE_NOT_FOUND : ERROR_NOT_READY;
+    }
+    slot->op = FS_OP_VOLUME;
+
+    DWORD error = volume_ask(slot) == VolumeAnswered ? slot->error : ERROR_NOT_READY;
+
+    if (error == ERROR_SUCCESS && slot->data[0] == '\0') {
+        error = ERROR_FILE_NOT_FOUND;
+    }
+    volume_end(slot);
+
+    return error;
+}
+
 /*
- * Q56DIR dtype: a root of a drive there is fixed, and the answer sets the
- * last error to 2 (c, c_lower, null, backslash; PROVISIONAL: why); any other
- * name has no root and keeps the error (a, z, c_noslash, c_dir), "" with 161.
- * A CD-ROM drive's root is one, disc or not, and keeps the error (Q77DRV
- * dtype, the drive empty).
+ * Q56DIR dtype: a root of a drive there is fixed; any other name has no root
+ * and keeps the error (a, z, c_noslash, c_dir), "" with 161. Windows 95 looks
+ * for the volume's label on the way, and leaves what that answered: 2 with
+ * no label (c, c_lower, null, backslash), nothing with one, and the drive's
+ * refusal when the volume is locked or has no file system (Q111LV0, Q111LV4,
+ * Q111FMT fixed). A CD-ROM drive's root is one, disc or not, and keeps the
+ * error (Q77DRV dtype, the drive empty).
  */
 DWORD WINAPI k32_GetDriveTypeA(const char *lpRootPathName)
 {
@@ -501,7 +524,11 @@ DWORD WINAPI k32_GetDriveTypeA(const char *lpRootPathName)
             return DRIVE_CDROM;
         }
         if (drive_there(letter)) {
-            thread_set_last_error(ERROR_FILE_NOT_FOUND);
+            DWORD error = label_error(letter);
+
+            if (error != ERROR_SUCCESS) {
+                thread_set_last_error(error);
+            }
             return DRIVE_FIXED;
         }
         return DRIVE_NO_ROOT_DIR;

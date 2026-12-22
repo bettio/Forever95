@@ -16,9 +16,12 @@
 #include "abi.h"
 #include "calendar.h"
 #include "cpu.h"
+#include "file_object.h"
+#include "fs_drive_error.h"
 #include "kernel32.h"
 #include "libk.h"
 #include "physmap.h"
+#include "process.h"
 #include "rtc.h"
 #include "scheduler.h"
 #include "serial.h"
@@ -46,6 +49,8 @@ typedef struct
     /* The thread waiting for each slot's answer, and the threads waiting for a slot. */
     WaitQueue answered[FS_SLOTS];
     WaitQueue free_slots;
+    /* The threads whose requests a lock holds back, each with its slot, or none for a mapping. */
+    WaitQueue held_back;
 } Volume;
 
 /* A request told while its volume had no free slot. */
@@ -55,6 +60,13 @@ typedef struct
     uint32_t op;
     uint32_t argument;
 } VolumeTold;
+
+/* The slots another program's requests leave free while a lock may hold some of them back. */
+#define SLOTS_FOR_OWNER 2U
+
+/* CreateFileA's disposition that neither makes a file nor empties one. */
+#define OPEN_EXISTING 3U
+#define ERROR_WRITE_PROTECT 19U
 
 /* DOS's first day, 1980-01-01, as FAT stamps it. */
 #define DOS_FIRST_DATE 0x0021U
@@ -68,6 +80,13 @@ static bool automount = true;
  * another open since (ADR-183).
  */
 static uint32_t epochs[VOLUME_DRIVES];
+/*
+ * Each drive's lock, which is its program's whatever becomes of the drive's
+ * server, and whether sectors of the volume were written past its files since
+ * it was last mounted (ADR-602).
+ */
+static VolumeLock locks[VOLUME_DRIVES];
+static bool raw_written[VOLUME_DRIVES];
 /* Every volume's told requests, in the order they were told. */
 static VolumeTold told[VOLUME_TOLD_MAX];
 static uint32_t told_count;
@@ -102,15 +121,20 @@ static Volume *volume_of_slot(const FsSlot *slot, uint32_t *index)
     return NULL;
 }
 
-static bool any_busy(const Volume *volume)
+static uint32_t busy_slots(const Volume *volume)
 {
+    uint32_t busy = 0;
+
     for (uint32_t i = 0; i < FS_SLOTS; i++) {
-        if (volume->busy[i]) {
-            return true;
-        }
+        busy += volume->busy[i] ? 1U : 0U;
     }
 
-    return false;
+    return busy;
+}
+
+static bool any_busy(const Volume *volume)
+{
+    return busy_slots(volume) != 0;
 }
 
 /* A volume whose server has ended goes once no slot of it is in use. */
@@ -213,6 +237,19 @@ static void drop_told(uint32_t drive)
     }
 }
 
+static VolumeLock *lock_of(const Volume *volume)
+{
+    return &locks[volume - volumes];
+}
+
+/* Whether another program's lock, at level 2 or 3, may hold back what the current one asks. */
+static bool may_be_held_back(const Volume *volume)
+{
+    const VolumeLock *lock = lock_of(volume);
+
+    return !lock->exclusive && lock->held >= 2 && lock->program != process_id(process_current());
+}
+
 /* A slot given back goes first to a request told while none was free. */
 static void release_slot(Volume *volume, uint32_t index)
 {
@@ -225,7 +262,12 @@ static void release_slot(Volume *volume, uint32_t index)
         ask_told(volume, index, next.op, next.argument);
         return;
     }
-    wake_one(&volume->free_slots);
+    if (lock_of(volume)->held >= 2) {
+        /* The first to wait may be one that must leave the slot to the lock's owner. */
+        wake_all(&volume->free_slots);
+    } else {
+        wake_one(&volume->free_slots);
+    }
     settle(volume);
 }
 
@@ -245,6 +287,7 @@ bool volume_offer(Component *server, uint32_t letter, ComponentRegion *region, u
         wait_queue_init(&volume->answered[i]);
     }
     wait_queue_init(&volume->free_slots);
+    wait_queue_init(&volume->held_back);
     volume->in_use = true;
     volume->ready = true;
     volume->generation = generation;
@@ -315,6 +358,7 @@ void volume_server_ended(const Component *server)
             wake_all(&volume->answered[i]);
         }
         wake_all(&volume->free_slots);
+        wake_all(&volume->held_back);
         settle(volume);
     }
 }
@@ -337,8 +381,12 @@ FsSlot *volume_begin(uint32_t letter, volume_result_t *result)
             *result = VolumeNotReady;
             return NULL;
         }
+
+        bool leaves_slots =
+            may_be_held_back(volume) && busy_slots(volume) >= FS_SLOTS - SLOTS_FOR_OWNER;
+
         for (uint32_t i = 0; i < FS_SLOTS; i++) {
-            if (volume->busy[i]) {
+            if (volume->busy[i] || leaves_slots) {
                 continue;
             }
 
@@ -354,13 +402,109 @@ FsSlot *volume_begin(uint32_t letter, volume_result_t *result)
     }
 }
 
+/*
+ * What a request wants of a locked volume; false for one that no lock
+ * stops: a close, and what mounts the volume or asks of its disk alone. An
+ * open that may make or empty its file writes, whatever its access: one of
+ * a file that is there waits for its writes (Q111LOCK openw, make;
+ * PROVISIONAL for OPEN_ALWAYS on a file that is there).
+ */
+static bool lock_use_of(const FsSlot *slot, volume_lock_use_t *use_out)
+{
+    switch (slot->op) {
+    case FS_OP_CLOSE:
+    case FS_OP_FIND_CLOSE:
+    case FS_OP_ACCESSED:
+    case FS_OP_MOUNT:
+    case FS_OP_UNMOUNT:
+    case FS_OP_REMOUNT:
+    case FS_OP_DISK:
+        return false;
+    case FS_OP_READ_SECTORS:
+        *use_out = VolumeLockUseRawRead;
+        return true;
+    case FS_OP_WRITE_SECTORS:
+        *use_out = VolumeLockUseRawWrite;
+        return true;
+    case FS_OP_OPEN:
+        *use_out = slot->arguments[2] == OPEN_EXISTING ? VolumeLockUseRead : VolumeLockUseWrite;
+        return true;
+    case FS_OP_WRITE:
+    case FS_OP_SET_END:
+    case FS_OP_MAKE_DIRECTORY:
+    case FS_OP_REMOVE_DIRECTORY:
+    case FS_OP_DELETE:
+    case FS_OP_MOVE:
+    case FS_OP_SET_ATTRIBUTES:
+    case FS_OP_SET_TIMES:
+    case FS_OP_COPY:
+        *use_out = VolumeLockUseWrite;
+        return true;
+    default:
+        *use_out = VolumeLockUseRead;
+        return true;
+    }
+}
+
+/* The error of a request a lock refuses, in the shape its reason has. */
+static uint32_t lock_error(const FsSlot *slot, volume_lock_verdict_t verdict)
+{
+    bool root = slot->name[0] == '\\' && slot->name[1] == '\0';
+
+    switch (verdict) {
+    case VolumeLockRefusesAll:
+        return fs_drive_error(slot->op, root, FS_DRIVE_LOCKED);
+    case VolumeLockRefusesFormatting:
+        return fs_drive_error(slot->op, root, FS_DRIVE_FORMATTING);
+    default:
+        return ERROR_WRITE_PROTECT;
+    }
+}
+
+/*
+ * The verdict on a use of the volume by the current program, waited for while
+ * a lock holds it back; false when the volume's server ended meanwhile.
+ */
+static bool judge_use(Volume *volume, volume_lock_use_t use, volume_lock_verdict_t *verdict_out)
+{
+    uint32_t generation = volume->generation;
+    uint32_t program = process_id(process_current());
+
+    for (;;) {
+        if (!volume->in_use || volume->generation != generation || !volume->ready) {
+            return false;
+        }
+        *verdict_out = volume_lock_judge(lock_of(volume), program, use);
+        if (*verdict_out != VolumeLockHolds) {
+            return true;
+        }
+        thread_wait_for_reply(&volume->held_back);
+    }
+}
+
 volume_result_t volume_ask(FsSlot *slot)
 {
     uint32_t index;
     Volume *volume = volume_of_slot(slot, &index);
+    volume_lock_use_t use = VolumeLockUseRead;
+    volume_lock_verdict_t verdict = VolumeLockAllows;
 
     if (volume == NULL || !volume->ready) {
         return VolumeNotReady;
+    }
+
+    bool judged = lock_use_of(slot, &use);
+
+    if (judged && !judge_use(volume, use, &verdict)) {
+        return VolumeNotReady;
+    }
+    if (verdict != VolumeLockAllows) {
+        slot->error = lock_error(slot, verdict);
+        slot->state = FS_SLOT_ANSWERED;
+        return VolumeAnswered;
+    }
+    if (use == VolumeLockUseRawWrite) {
+        raw_written[volume - volumes] = true;
     }
 
     stamp_slot(slot);
@@ -371,8 +515,14 @@ volume_result_t volume_ask(FsSlot *slot)
     while (slot->state != FS_SLOT_ANSWERED && volume->ready) {
         thread_wait_for_reply(&volume->answered[index]);
     }
+    if (slot->state != FS_SLOT_ANSWERED) {
+        return VolumeNotReady;
+    }
+    if (judged && slot->error == 0) {
+        volume_lock_used(lock_of(volume), process_id(process_current()), use);
+    }
 
-    return slot->state == FS_SLOT_ANSWERED ? VolumeAnswered : VolumeNotReady;
+    return VolumeAnswered;
 }
 
 void volume_end(FsSlot *slot)
@@ -470,6 +620,114 @@ uint32_t volume_unmount(uint32_t letter)
     }
 
     return error;
+}
+
+const VolumeLock *volume_lock_of(uint32_t letter)
+{
+    return &locks[(letter & ~0x20U) - 'A'];
+}
+
+/* A request of another thread, asked and not told, which may be opening a file. */
+static bool request_under_way(const Volume *volume)
+{
+    for (uint32_t i = 0; i < FS_SLOTS; i++) {
+        if (volume->busy[i] && !volume->abandoned[i]) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool volume_take_lock(uint32_t letter, uint32_t level, uint32_t permissions, bool watched)
+{
+    Volume *volume = volume_of_letter(letter);
+
+    if (volume == NULL || !volume->in_use) {
+        return false;
+    }
+
+    bool files_open = watched || file_objects_on(letter & ~0x20U) || request_under_way(volume);
+
+    return volume_lock_take(lock_of(volume), process_id(process_current()), level, permissions,
+                            files_open);
+}
+
+/* What a lock held back or left no slot for looks again. */
+static void wake_held_back(Volume *volume)
+{
+    wake_all(&volume->held_back);
+    wake_all(&volume->free_slots);
+}
+
+bool volume_give_lock(uint32_t letter)
+{
+    Volume *volume = volume_of_letter(letter);
+    uint32_t program = process_id(process_current());
+
+    if (volume == NULL || lock_of(volume)->program != program) {
+        return false;
+    }
+
+    VolumeLock *lock = lock_of(volume);
+    uint32_t drive = (uint32_t) (volume - volumes);
+    bool looks = lock->held == 1 || volume_lock_formatting(lock);
+
+    if (looks && raw_written[drive] && !file_objects_on(letter & ~0x20U)) {
+        /* Before the wait: another thread of the program may write sectors meanwhile. */
+        raw_written[drive] = false;
+        (void) ask_drive(letter, FS_OP_REMOUNT);
+        epochs[drive]++;
+    }
+    if (!volume_lock_give(lock, program)) {
+        return false;
+    }
+    wake_held_back(volume);
+
+    return true;
+}
+
+bool volume_ask_lock_flag(uint32_t letter, uint32_t *changed_out)
+{
+    Volume *volume = volume_of_letter(letter);
+
+    return volume != NULL &&
+           volume_lock_flag(lock_of(volume), process_id(process_current()), changed_out);
+}
+
+bool volume_map_allowed(uint32_t letter)
+{
+    Volume *volume = volume_of_letter(letter);
+    volume_lock_verdict_t verdict;
+
+    /* A drive that is gone says so itself, when the file is asked for its size. */
+    if (volume == NULL || !judge_use(volume, VolumeLockUseMap, &verdict)) {
+        return true;
+    }
+    if (verdict != VolumeLockAllows) {
+        return false;
+    }
+    volume_lock_used(lock_of(volume), process_id(process_current()), VolumeLockUseMap);
+
+    return true;
+}
+
+void volume_drop_locks(uint32_t program)
+{
+    for (uint32_t drive = 0; drive < VOLUME_DRIVES; drive++) {
+        Volume *volume = &volumes[drive];
+
+        if (locks[drive].program != program) {
+            continue;
+        }
+        memset(&locks[drive], 0, sizeof(locks[drive]));
+        if (raw_written[drive] && !file_objects_on('A' + drive)) {
+            raw_written[drive] = false;
+            epochs[drive]++;
+            (void) volume_tell('A' + drive, FS_OP_REMOUNT, 0);
+        }
+        wake_held_back(volume);
+    }
 }
 
 bool volume_ready(uint32_t letter)

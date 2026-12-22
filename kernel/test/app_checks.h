@@ -3102,6 +3102,14 @@
 #define APP_VWIN32_READ_END 0x0008
 #define APP_VWIN32_READ_STACK_BALANCE 0x0010
 
+/* vwin32.write, one bit per check the sector writing program makes (ADR-602). */
+#define APP_VWIN32_WRITE_OPEN_FILE 0x0001
+#define APP_VWIN32_WRITE_DIRECTORY 0x0002
+#define APP_VWIN32_WRITE_FREE_SPACE 0x0004
+#define APP_VWIN32_WRITE_LONG 0x0008
+#define APP_VWIN32_WRITE_ENDED 0x0010
+#define APP_VWIN32_WRITE_STACK_BALANCE 0x0020
+
 /* fs.profile, one bit per check the profile files program makes (ADR-191). */
 #define APP_FS_PROFILE_CACHE 0x0001
 #define APP_FS_PROFILE_EVICT 0x0002

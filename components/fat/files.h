@@ -61,6 +61,11 @@ void files_close_all(void);
  */
 bool files_sync_all(void);
 
+/**
+ * @brief Drop the sector FatFs keeps of each open file, once files_sync_all wrote it
+ */
+void files_forget_sectors(void);
+
 void files_read(FsSlot *slot);
 void files_write(FsSlot *slot);
 void files_size(FsSlot *slot);

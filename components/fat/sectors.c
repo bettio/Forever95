@@ -5,9 +5,10 @@
  */
 
 /*
- * The disk's sectors, read past FatFs (ADR-601). FatFs keeps a sector of the
- * FAT or of a directory in its window and one of each open file in the file's
- * own buffer: what it holds is written before any sector is read here, so
+ * The disk's sectors, read and written past FatFs (ADR-601). FatFs keeps a
+ * sector of the FAT or of a directory in its window and one of each open
+ * file in the file's own buffer: what it holds is written before any sector
+ * is read or written here, and what a write replaced is dropped after, so
  * that the volume and its sectors never disagree.
  */
 
@@ -26,8 +27,10 @@
 #include "partition.h"
 #include "win32_errors.h"
 
-/* FatFs's one drive. */
+/* FatFs's one drive, the sector no window holds, and a count FatFs makes again. */
 #define DISK 0
+#define NO_SECTOR ((LBA_t) 0 - 1)
+#define COUNT_UNKNOWN 0xFFFFFFFFU
 
 /* The disk looked for as a mount looks for it, and its size; false with the slot's error set. */
 static bool disk_size(FsSlot *slot, uint32_t *sectors_out)
@@ -134,4 +137,32 @@ void sectors_read(FsSlot *slot)
         return;
     }
     slot->data_length = count * BLOCK_SECTOR_SIZE;
+}
+
+void sectors_write(FsSlot *slot)
+{
+    uint32_t first;
+    uint32_t count;
+    FATFS *volume = fat_volume();
+
+    if (!request_place(slot, &first, &count)) {
+        return;
+    }
+    if (slot->data_length != count * BLOCK_SECTOR_SIZE) {
+        slot->error = ERROR_INVALID_PARAMETER;
+        return;
+    }
+    if (!files_sync_all() || (count != 0 && (disk_write(DISK, slot->data, first, count) != RES_OK ||
+                                             disk_ioctl(DISK, CTRL_SYNC, NULL) != RES_OK))) {
+        slot->error = ERROR_WRITE_FAULT;
+        return;
+    }
+    if (volume != NULL) {
+        volume->winsect = NO_SECTOR;
+        volume->wflag = 0;
+        /* The free clusters are counted again: the FAT may be other than it was. */
+        volume->free_clst = COUNT_UNKNOWN;
+        volume->last_clst = COUNT_UNKNOWN;
+        files_forget_sectors();
+    }
 }

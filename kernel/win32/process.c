@@ -37,6 +37,7 @@
 #include "user_frame.h"
 #include "user_startup.h"
 #include "vm_host.h"
+#include "volume.h"
 #include "wait_queue.h"
 #include "wave.h"
 
@@ -561,6 +562,8 @@ static size_t release(Win32Process *process)
     if (process->has_space) {
         /* Events and mappings are the machine's; a handle or a view held a reference. */
         handle_table_release_objects(&process->handles);
+        /* Its files are closed now, so a volume it had locked can be mounted again (ADR-602). */
+        volume_drop_locks(process_id(process));
         thread_destroy_process(process, &process->space);
         if (execution_context_loaded() == process) {
             execution_context_load_space(NULL);

@@ -550,6 +550,16 @@ bool files_sync_all(void)
     return synced;
 }
 
+/* FatFs reads a file's sector again when its buffer holds none: 0 is none. */
+void files_forget_sectors(void)
+{
+    for (uint32_t i = 0; i < FILES_MAX; i++) {
+        if (files[i].in_use) {
+            files[i].file.sect = 0;
+        }
+    }
+}
+
 /*
  * Q70FIO stamp: a close dates the file's last access today, a write or not
  * (open_only, write_closed; the date stays while it is open, write_open),

@@ -16,6 +16,7 @@ extern "C" {
 
 #include "component.h"
 #include "fs_protocol.h"
+#include "volume_lock.h"
 
 /*
  * The drives file systems' servers offer the kernel (ADR-178): one volume a
@@ -31,9 +32,10 @@ extern "C" {
 /*
  * The requests told and not yet in a slot, every volume's together: a close
  * for every file object, and an access dated for as many handles again
- * (PROVISIONAL: a program closing more duplicates while every slot is taken).
+ * (PROVISIONAL: a program closing more duplicates while every slot is taken);
+ * and each drive mounted again, once, for a lock its program ended with.
  */
-#define VOLUME_TOLD_MAX 256U
+#define VOLUME_TOLD_MAX (256U + VOLUME_DRIVES)
 
 typedef enum
 {
@@ -166,6 +168,55 @@ uint32_t volume_mount(uint32_t letter);
  * @return As volume_mount's
  */
 uint32_t volume_unmount(uint32_t letter);
+
+/**
+ * @brief The drive's lock, for its level, its permissions and its flag (ADR-602)
+ *
+ * @param letter 'A' to 'Z'
+ */
+const VolumeLock *volume_lock_of(uint32_t letter);
+
+/**
+ * @brief A lock of the drive's volume for the current program
+ *
+ * Level 0 is refused while any file of the volume is open or asked for.
+ *
+ * @param watched Whether something else of the volume is held open: a folder watched
+ */
+bool volume_take_lock(uint32_t letter, uint32_t level, uint32_t permissions, bool watched);
+
+/**
+ * @brief The current program gives its last lock of the volume back
+ *
+ * The volume is mounted again first, waiting for its server, when its sectors
+ * were written past its files and the lock that goes is the formatting lock
+ * or the last: whatever was made of it is what everyone finds then.
+ *
+ * @return false when the program holds none
+ */
+bool volume_give_lock(uint32_t letter);
+
+/**
+ * @brief The lock's flag, asked by the current program, which forgets it
+ *
+ * @return false when the program holds no lock of the volume
+ */
+bool volume_ask_lock_flag(uint32_t letter, uint32_t *changed_out);
+
+/**
+ * @brief Whether the current program may map a file of the volume, waiting while a lock holds it
+ */
+bool volume_map_allowed(uint32_t letter);
+
+/**
+ * @brief A program ended: the locks it still holds go, from wherever the kernel is
+ *
+ * To be called once its files are closed. A volume whose sectors it wrote is
+ * mounted again without waiting.
+ *
+ * @param program Its process ID
+ */
+void volume_drop_locks(uint32_t program);
 
 /**
  * @brief Whether a drive has a volume, its server living or not

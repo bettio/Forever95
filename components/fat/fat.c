@@ -27,7 +27,7 @@
 #include "fat.h"
 #include "files.h"
 #include "forever95/block.h"
-#include "forever95/fs_no_medium.h"
+#include "forever95/fs_drive_error.h"
 #include "forever95/fs_server.h"
 #include "microkit.h"
 #include "names.h"
@@ -50,6 +50,8 @@ char fat_config[1] __attribute__((section(".fat_config"))) = {'C'};
 
 static FATFS volume;
 static bool mounted;
+/* Why, while it is not: a disk with no file system answers other errors than one never mounted. */
+static uint32_t unmounted_reason = FS_DRIVE_NO_MEDIUM;
 /*
  * The moment of the request being answered, which FatFs stamps every change
  * with, and the hundredths past its even second, which a creation keeps.
@@ -155,6 +157,7 @@ static void answer_mount(FsSlot *slot)
 
     FRESULT result = f_mount(&volume, "", 1);
 
+    unmounted_reason = result == FR_NO_FILESYSTEM ? FS_DRIVE_NO_FILE_SYSTEM : FS_DRIVE_NO_MEDIUM;
     if (result != FR_OK) {
         fat_say_drive(" cannot be mounted: ");
         say("FatFs says ", result, "\n");
@@ -176,6 +179,7 @@ static void answer_unmount(void)
     files_close_all();
     f_mount(NULL, "", 0);
     mounted = false;
+    unmounted_reason = FS_DRIVE_NO_MEDIUM;
     fat_say_drive(" unmounted\n");
 }
 
@@ -330,16 +334,17 @@ static bool answered_unmounted(uint32_t op)
     case FS_OP_UNMOUNT:
     case FS_OP_DISK:
     case FS_OP_READ_SECTORS:
+    case FS_OP_WRITE_SECTORS:
+    case FS_OP_REMOUNT:
         return true;
     default:
         return false;
     }
 }
 
-/* A drive with nothing mounted answers as Windows 95's empty CD-ROM drive did (fs_no_medium.h). */
 static uint32_t unmounted_error(const FsSlot *slot)
 {
-    return fs_no_medium_error(slot->op, is_root(slot->name));
+    return fs_drive_error(slot->op, is_root(slot->name), unmounted_reason);
 }
 
 static void answer(FsSlot *slot)
@@ -347,7 +352,7 @@ static void answer(FsSlot *slot)
     request_stamp = ((DWORD) slot->dos_date << 16) | slot->dos_time;
     request_hundredths = (BYTE) (slot->hundredths < 200U ? slot->hundredths : 0U);
     slot->error = 0;
-    if (slot->op != FS_OP_WRITE) {
+    if (slot->op != FS_OP_WRITE && slot->op != FS_OP_WRITE_SECTORS) {
         slot->data_length = 0;
     }
 #ifdef FAT_ENDS_ON_DIE
@@ -478,6 +483,13 @@ static void answer(FsSlot *slot)
         break;
     case FS_OP_READ_SECTORS:
         sectors_read(slot);
+        break;
+    case FS_OP_WRITE_SECTORS:
+        sectors_write(slot);
+        break;
+    case FS_OP_REMOUNT:
+        answer_unmount();
+        answer_mount(slot);
         break;
     default:
         slot->error = ERROR_INVALID_FUNCTION;

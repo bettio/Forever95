@@ -89,15 +89,17 @@
  * FS_OP_COPY: name, the file copied, and the copy's name in name2;
  *   arguments[0] 1 to refuse a copy's name that is there.
  * FS_OP_MOUNT: nothing. The volume is mounted, or was already: until a mount
- *   answers 0, every other request answers ERROR_NOT_READY. One that fails
+ *   answers 0, every request but those of the disk below is refused, as
+ *   fs_drive_error.h says: for a drive with no medium, or, once a mount has
+ *   found no FAT on the disk, for one with no file system. A mount that fails
  *   says why: ERROR_NOT_READY for a disk with no medium, ERROR_NOT_DOS_DISK
  *   for one with no FAT on it, ERROR_GEN_FAILURE for anything else
  *   (ADR-183).
  * FS_OP_UNMOUNT: nothing. Every open and every search is closed, what FatFs
  *   held of a file written to the disk first, and the volume unmounted, or
- *   it was already: until the next mount, every request but a mount answers
- *   ERROR_NOT_READY. The kernel's names for those opens and searches name
- *   nothing from then on (ADR-183).
+ *   it was already: until the next mount, the drive answers as one with no
+ *   medium. The kernel's names for those opens and searches name nothing from
+ *   then on (ADR-183).
  * FS_OP_ACCESSED: arguments[0] an open. Its file's access is dated today, as
  *   a close dates it, for a handle closed while another handle names the
  *   same open (ADR-205). Told without waiting, as a close.
@@ -111,8 +113,14 @@
  *   moves from there. Out: the sectors in data, data_length their bytes.
  *   ERROR_SECTOR_NOT_FOUND when any of those [3] lies past the volume's end,
  *   or the disk's.
- * These two are answered whether the volume is mounted or not, by a server of
- * a disk: a partition that is not formatted yet has no volume to mount.
+ * FS_OP_WRITE_SECTORS: arguments as FS_OP_READ_SECTORS's; the sectors in
+ *   data, data_length their bytes. They are on the disk itself when it
+ *   answers, and the volume's files are read from the disk again.
+ * FS_OP_REMOUNT: nothing. FS_OP_UNMOUNT and FS_OP_MOUNT in one, for a volume
+ *   whose sectors were written past its files (ADR-602). It answers as the
+ *   mount does, and may be told without waiting, as a close.
+ * These four are answered whether the volume is mounted or not, by a server
+ * of a disk: a partition that is not formatted yet has no volume to mount.
  */
 #define FS_OP_ATTRIBUTES 1U
 #define FS_OP_FREE_SPACE 2U
@@ -142,11 +150,13 @@
 #define FS_OP_ACCESSED 26U
 #define FS_OP_DISK 27U
 #define FS_OP_READ_SECTORS 28U
+#define FS_OP_WRITE_SECTORS 29U
+#define FS_OP_REMOUNT 30U
 
 /* FS_OP_VOLUME's file system for a disc's ISO 9660, which a program is told is CDFS. */
 #define FS_VOLUME_CDFS 9660U
 
-/* What FS_OP_READ_SECTORS counts from, and the most it reads. */
+/* What FS_OP_READ_SECTORS and FS_OP_WRITE_SECTORS count from, and the most they move. */
 #define FS_SECTORS_VOLUME 0U
 #define FS_SECTORS_DISK 1U
 #define FS_SECTOR_SIZE 512U

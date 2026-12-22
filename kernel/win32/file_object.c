@@ -70,9 +70,10 @@ void file_object_hold(FileObject *file)
 /*
  * A server that has ended has nothing open to close, and a told request
  * that finds no room is lost with it (PROVISIONAL: the queue holds one for
- * every file object, so only a server that has ended refuses one). An open
- * an unmount closed, or a server that has ended since, is not told at all:
- * its name may be another open's now (ADR-183).
+ * every file object, and room beside them for what a volume's lock tells, so
+ * only a server that has ended refuses one). An open an unmount closed, or a
+ * server that has ended since, is not told at all: its name may be another
+ * open's now (ADR-183).
  */
 void file_object_release(FileObject *file)
 {
@@ -92,6 +93,20 @@ void file_object_handle_closed(FileObject *file)
         volume_tell(file->drive, FS_OP_ACCESSED, file->open);
     }
     file_object_release(file);
+}
+
+bool file_objects_on(uint32_t letter)
+{
+    for (uint32_t i = 0; i < FILE_OBJECTS_MAX; i++) {
+        const FileObject *file = &file_objects[i];
+
+        if (file->in_use && file->device == FILE_DEVICE_NONE && (file->drive & ~0x20U) == letter &&
+            file_object_current(file)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 uint32_t file_objects_live(void)

@@ -20,6 +20,7 @@
 #include "thread.h"
 #include "user_access.h"
 #include "vm.h"
+#include "volume.h"
 
 /*
  * File mappings, Windows 95's way of sharing memory and of reading a file as
@@ -390,6 +391,12 @@ DWORD WINAPI k32_CreateFileMappingA(DWORD hFile, const void *lpFileMappingAttrib
 
     if (!known_protection(protection)) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return 0;
+    }
+
+    /* Q111LOCK map: a volume locked at level 1 may let no file be mapped (ADR-602). */
+    if (file != NULL && !volume_map_allowed(file->drive)) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
         return 0;
     }
 
