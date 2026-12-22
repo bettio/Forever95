@@ -300,7 +300,8 @@ static pe_error_t read_sections(const uint8_t *file, uint32_t file_size, PeHeade
         read_u32(file, file_size, entry + PE_SECTION_CHARACTERISTICS_OFFSET,
                  &section->characteristics);
 
-        uint64_t virtual_end = (uint64_t) section->virtual_address + section->virtual_size;
+        uint64_t virtual_end =
+            (uint64_t) section->virtual_address + pe_section_memory_size(section);
 
         if (virtual_end > 0x100000000ULL) {
             return PeRvaOverflow;
@@ -313,9 +314,10 @@ static pe_error_t read_sections(const uint8_t *file, uint32_t file_size, PeHeade
         /*
          * PointerToRawData is only meaningful when the section has raw bytes.
          * Linkers leave a stale value there for .bss, and validating it would
-         * reject images that are perfectly well formed.
+         * reject images that are perfectly well formed. Others leave .bss a
+         * raw size and no place, and then the size names nothing in the file.
          */
-        if (section->size_of_raw_data != 0) {
+        if (section->size_of_raw_data != 0 && section->pointer_to_raw_data != 0) {
             uint64_t raw_end = (uint64_t) section->pointer_to_raw_data + section->size_of_raw_data;
 
             if (raw_end > 0x100000000ULL) {
@@ -349,13 +351,20 @@ static pe_error_t check_entry_point(const PeHeaders *headers, pe_image_kind_t ki
     return PeOk;
 }
 
+uint32_t pe_section_memory_size(const PeSection *section)
+{
+    return section->virtual_size != 0 ? section->virtual_size : section->size_of_raw_data;
+}
+
 uint32_t pe_section_copy_size(const PeSection *section)
 {
-    if (section->virtual_size != 0 && section->virtual_size < section->size_of_raw_data) {
-        return section->virtual_size;
+    uint32_t in_memory = pe_section_memory_size(section);
+
+    if (section->pointer_to_raw_data == 0) {
+        return 0;
     }
 
-    return section->size_of_raw_data;
+    return in_memory < section->size_of_raw_data ? in_memory : section->size_of_raw_data;
 }
 
 const PeSection *pe_find_section(const PeHeaders *headers, const char *name)

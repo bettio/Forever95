@@ -460,6 +460,46 @@ static void test_mapping(void)
                 all_zero(image + HEADERS_SIZE, 0x1000 - HEADERS_SIZE));
 }
 
+/*
+ * .bss as older linkers write it: a raw size and no place in the file. The
+ * size, even one past the file's end, names nothing there: it is only what the
+ * section takes in memory where there is no virtual size.
+ */
+static void test_bss_without_a_place(void)
+{
+    const uint32_t flags = IMAGE_SCN_MEM_READ | IMAGE_SCN_MEM_WRITE;
+    PeBuilder builder;
+    PeHeaders headers;
+    static uint8_t image[IMAGE_SIZE];
+
+    build_valid(&builder);
+    put_section(&builder, 2, ".bss", 0, 0x3000, 0x200, 0, flags);
+    host_expect("sized bss parses",
+                pe_validate(builder.bytes, builder.size, PeImageExecutable, &headers) == PeOk);
+
+    const PeSection *bss = pe_find_section(&headers, ".bss");
+
+    host_expect_u32("sized bss takes its raw size", pe_section_memory_size(bss), 0x200);
+    host_expect_u32("sized bss copies nothing", pe_section_copy_size(bss), 0);
+
+    memset(image, 0xAA, sizeof(image));
+    host_expect("sized bss maps",
+                pe_map_image(&headers, builder.bytes, builder.size, image, IMAGE_SIZE) == PeOk);
+    host_expect("sized bss zeroed", all_zero(image + 0x3000, 0x1000));
+
+    put_section(&builder, 2, ".bss", 0x180, 0x3000, 0x200, 0, flags);
+    host_expect("bss with both sizes parses",
+                pe_validate(builder.bytes, builder.size, PeImageExecutable, &headers) == PeOk);
+    host_expect_u32("its virtual size wins", pe_section_memory_size(bss), 0x180);
+    host_expect_u32("and nothing is copied", pe_section_copy_size(bss), 0);
+
+    builder.size = 0x800;
+    put_section(&builder, 2, ".bss", 0, 0x3000, 0x1000, 0, flags);
+    expect_error("bss larger than the file", &builder, PeOk);
+    put_section(&builder, 2, ".bss", 0, 0x3000, IMAGE_SIZE - 0x3000 + 1U, 0, flags);
+    expect_error("sized bss past the image", &builder, PeSectionOutsideImage);
+}
+
 static void test_mapping_rejections(void)
 {
     PeBuilder builder;
@@ -576,5 +616,6 @@ void test_pe(void)
     test_data_directory_bounds();
     test_import_names();
     test_mapping();
+    test_bss_without_a_place();
     test_mapping_rejections();
 }

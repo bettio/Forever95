@@ -635,6 +635,16 @@ def mutate(input_path, defect, output_path):
         # bytes. A literal SizeOfRawData copy drags them into .data.
         at = image.section(".data")["at"]
         image.put_u32(at + 16, 0x400)
+    elif defect == "sized-bss":
+        # As Watcom's and older Microsoft linkers write .bss: its size as the
+        # raw one, no virtual size and no place in the file. A copy that
+        # looks at the size alone takes the headers and the code for it.
+        bss = image.section(".bss")
+        alignment = image.u32(image.opt + 36)
+        blocks = (bss["virtual_size"] + alignment - 1) // alignment
+        image.put_u32(bss["at"] + 8, 0)
+        image.put_u32(bss["at"] + 16, blocks * alignment)
+        image.put_u32(bss["at"] + 20, 0)
     elif defect == "unknown-dll":
         # A name no system DLL has: GDI32, the first choice, became one when
         # the GUI arrived.

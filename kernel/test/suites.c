@@ -1991,12 +1991,18 @@ static bool section_matches_file(const PeSection *section)
     return memcmp(mapped, file, copy_size) == 0;
 }
 
-static bool section_is_zero(const PeSection *section)
+/* A linker that leaves .bss no virtual size gives it as the raw one. */
+static uint32_t bss_size(const PeSection *section)
+{
+    return section->virtual_size != 0 ? section->virtual_size : section->size_of_raw_data;
+}
+
+static bool bss_is_zero(const PeSection *section)
 {
     const uint8_t *mapped =
         win32_bytes(process_loaded_image()->image.base + section->virtual_address);
 
-    for (uint32_t i = 0; i < section->virtual_size; i++) {
+    for (uint32_t i = 0; i < bss_size(section); i++) {
         if (mapped[i] != 0) {
             return false;
         }
@@ -2055,14 +2061,16 @@ static bool image_page_flags_are(uint32_t rva, uint32_t expected)
            flags == expected;
 }
 
-static bool image_is_protected(const PeSection *text, const PeSection *data)
+static bool image_is_protected(const PeSection *text, const PeSection *data, const PeSection *bss)
 {
     const uint32_t read_only = VmPagePresent | VmPageUser;
     const uint32_t writable = read_only | VmPageWritable;
 
-    return text != NULL && data != NULL && image_page_flags_are(0, read_only) &&
+    return text != NULL && data != NULL && bss != NULL && image_page_flags_are(0, read_only) &&
            image_page_flags_are(text->virtual_address, read_only) &&
-           image_page_flags_are(data->virtual_address, writable);
+           image_page_flags_are(data->virtual_address, writable) &&
+           image_page_flags_are(bss->virtual_address, writable) &&
+           image_page_flags_are(bss->virtual_address + bss_size(bss) - 1U, writable);
 }
 
 static bool entry_point_is_in_image(void)
@@ -2213,10 +2221,10 @@ static void run_pe_map_checks(const SuiteContext *context)
 
     qemu_test_check("section_text", text != NULL && section_matches_file(text));
     qemu_test_check("section_data", data != NULL && section_matches_file(data));
-    qemu_test_check("bss_zero", bss != NULL && bss->size_of_raw_data == 0 && section_is_zero(bss));
+    qemu_test_check("bss_zero", bss != NULL && bss->pointer_to_raw_data == 0 && bss_is_zero(bss));
     qemu_test_check("raw_clipped", image_gaps_are_zero());
     qemu_test_check("entrypoint_in_image", entry_point_is_in_image());
-    qemu_test_check("image_protection", image_is_protected(text, data));
+    qemu_test_check("image_protection", image_is_protected(text, data, bss));
 }
 
 /*

@@ -457,11 +457,21 @@ pe_error_t pe_validate(const uint8_t *file, uint32_t file_size, pe_image_kind_t 
 const char *pe_error_text(pe_error_t error);
 
 /**
+ * @brief Bytes a section takes in memory
+ *
+ * Its virtual size, or its raw size where the linker left the virtual one 0,
+ * as Watcom's and older Microsoft ones do.
+ */
+uint32_t pe_section_memory_size(const PeSection *section);
+
+/**
  * @brief Bytes of a section that are copied from the file
  *
  * ADR-009: SizeOfRawData is rounded up to FileAlignment by real linkers, so a
- * literal copy of it overruns into the next section. The virtual size wins
- * when it is smaller and non-zero.
+ * literal copy of it overruns into the next section. The size in memory wins
+ * when it is smaller. A section with no place in the file (PointerToRawData
+ * 0) has nothing to copy, whatever raw size it gives: older linkers give .bss
+ * its size there, and Windows 95 reads none of it (PROVISIONAL).
  */
 uint32_t pe_section_copy_size(const PeSection *section);
 

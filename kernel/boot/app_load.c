@@ -99,15 +99,14 @@ static bool protect_image(AddressSpace *space, const PeHeaders *headers, PhysRan
 
     for (size_t i = 0; i < headers->sections_len; i++) {
         const PeSection *section = &headers->sections[i];
-        uint32_t copied = pe_section_copy_size(section);
-        uint32_t extent = section->virtual_size > copied ? section->virtual_size : copied;
+        uint32_t size = pe_section_memory_size(section);
 
-        if ((section->characteristics & IMAGE_SCN_MEM_WRITE) == 0 || extent == 0) {
+        if ((section->characteristics & IMAGE_SCN_MEM_WRITE) == 0 || size == 0) {
             continue;
         }
 
         uint32_t start = page_down((uint64_t) image.base + section->virtual_address);
-        uint32_t end = page_up((uint64_t) image.base + section->virtual_address + extent);
+        uint32_t end = page_up((uint64_t) image.base + section->virtual_address + size);
 
         if (address_space_commit(space, start, end - start, PAGE_READWRITE,
                                  VmPageWritable | VmPageUser) != RegionsOk) {

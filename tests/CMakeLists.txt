@@ -1389,6 +1389,25 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # A .bss with a raw size, no virtual one and no place in the file, as older
+    # linkers write it: zeros that the program can write.
+    forever95_add_pe_defect("sized_bss" "sized-bss" sized_bss_fixture)
+
+    forever95_add_qemu_test(
+        NAME pe.map_sized_bss
+        SUITE pe.map
+        APP "${sized_bss_fixture}"
+        LABELS "pe"
+        EXPECT
+            "CHECK: bss_zero PASS"
+            "CHECK: raw_clipped PASS"
+            "CHECK: image_protection PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     # M18. The DLL at the end of the chain, which is also a DLL where the program
     # belongs: the loader has to tell the two kinds apart (ADR-043).
     # Linked a megabyte apart, so both load where they asked to be and D13RELO
