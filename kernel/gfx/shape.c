@@ -467,15 +467,33 @@ static void draw_rounded(GfxSurface *surface, const GfxRect *clip, GfxRect box,
     }
 }
 
-/* The ceiling of numerator / denominator, the denominator positive. */
-static int32_t ceil_ratio(int32_t numerator, int32_t denominator)
+/*
+ * The column where an edge meets the top of row @p y, to the nearest,
+ * halves up. An edge that crosses more columns than rows is met 3/16 of a
+ * row lower: any part from there to 1/5 draws all of Windows 95's polygons
+ * that have such an edge, and why it does is not known (PROVISIONAL:
+ * Q100GSHP, Q113GDI). Coordinates are 16 bits wide, as Windows 95's GDI has
+ * them.
+ */
+static int32_t edge_column(GfxPoint top, GfxPoint bottom, int32_t y)
 {
-    int32_t quotient = numerator / denominator;
+    bool leftwards = bottom.x < top.x;
+    uint32_t across = (uint32_t) (leftwards ? top.x - bottom.x : bottom.x - top.x);
+    uint32_t down = (uint32_t) (bottom.y - top.y);
+    uint32_t walked = across * (uint32_t) (y - top.y);
+    /* What is left of a column, in sixteenths of a row's share of the edge. */
+    uint32_t rest = 16U * (walked % down) + (across > down ? 3U * across : 0U);
+    uint32_t columns = walked / down + rest / (16U * down);
 
-    return numerator % denominator != 0 && numerator > 0 ? quotient + 1 : quotient;
+    rest %= 16U * down;
+    if (leftwards) {
+        return top.x - (int32_t) (columns + (rest > 8U * down ? 1U : 0U));
+    }
+
+    return top.x + (int32_t) (columns + (rest >= 8U * down ? 1U : 0U));
 }
 
-/* Where each row's top meets the edges, pixel by pixel: the first column at or after it. */
+/* Where each row's top meets the edges, from the left. */
 static int32_t polygon_crossings[GFX_POLYGON_MAX_POINTS];
 /* Each crossing's edge: 1 going down the screen, -1 going up. */
 static int32_t polygon_directions[GFX_POLYGON_MAX_POINTS];
@@ -503,16 +521,9 @@ void gfx_polygon_runs(const GfxPoint *points, uint32_t count, bool winding,
                 continue;
             }
 
-            int32_t rise = to.y - from.y;
-            int32_t numerator = from.x * rise + (y - from.y) * (to.x - from.x);
-            int32_t direction = rise > 0 ? 1 : -1;
-
-            if (rise < 0) {
-                rise = -rise;
-                numerator = -numerator;
-            }
-
-            int32_t column = ceil_ratio(numerator, rise);
+            bool down = from.y < to.y;
+            int32_t direction = down ? 1 : -1;
+            int32_t column = down ? edge_column(from, to, y) : edge_column(to, from, y);
             uint32_t at = crossings++;
 
             while (at > 0 && polygon_crossings[at - 1U] > column) {

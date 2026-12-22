@@ -32,7 +32,10 @@ typedef struct GuiRgn
     RECT *rects;
     uint32_t capacity;
     uint32_t count;
-    /* The smallest rectangle holding the region; 0, 0, 0, 0 when it is empty. */
+    /*
+     * A rectangle holding the region, which GetRgnBox answers: the smallest,
+     * but of a polygon's region the points' own; 0, 0, 0, 0 when it is empty.
+     */
     RECT box;
 } GuiRgn;
 

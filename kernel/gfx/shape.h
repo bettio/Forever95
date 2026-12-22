@@ -123,13 +123,13 @@ uint32_t gfx_bezier_points(const GfxPoint curve[4], GfxPoint *points, uint32_t c
  * @brief Polygon: the points joined in order, the last back to the first
  *
  * Each edge is drawn as LineTo draws it, and the inside is filled
- * alternately: on each row, a pixel whose left edge lies at or after one
- * crossing of the edges with the row's top and before the next, taking the
- * crossings in pairs (Q52BMP2, poly_h: all 256 pixels). With the style's
- * winding set, a pixel is filled where the edges crossed so far, each
- * downward one counting one and each upward one minus one, do not sum to
- * none (WINDING, PROVISIONAL: Q66GDI's star). Fewer than two points or more
- * than GFX_POLYGON_MAX_POINTS draw nothing.
+ * alternately: on each row, the pixels from one crossing of the edges with
+ * the row's top to the next, taking the crossings in pairs, each rounded to
+ * the nearest column (Q100GSHP's sixteen polygons, Q52BMP2's poly_h). With
+ * the style's winding set, a pixel is filled where the edges crossed so
+ * far, each downward one counting one and each upward one minus one, do not
+ * sum to none. Fewer than two points or more than GFX_POLYGON_MAX_POINTS
+ * draw nothing.
  */
 void gfx_draw_polygon(GfxSurface *surface, const GfxRect *clip, const GfxPoint *points,
                       uint32_t count, const GfxShapeStyle *style);

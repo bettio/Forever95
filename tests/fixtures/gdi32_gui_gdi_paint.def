@@ -28,3 +28,6 @@ PolyBezierTo@12
 Rectangle@20
 ExtFloodFill@20
 StretchBlt@44
+GetRgnBox@8
+OffsetRgn@12
+PtInRegion@12

@@ -40,6 +40,14 @@ typedef struct
 
 typedef struct
 {
+    long left;
+    long top;
+    long right;
+    long bottom;
+} RECT;
+
+typedef struct
+{
     long bmType;
     long bmWidth;
     long bmHeight;
@@ -78,6 +86,9 @@ __declspec(dllimport) int __stdcall GetPolyFillMode(void *hdc);
 __declspec(dllimport) void *__stdcall CreatePolygonRgn(const POINT *lppt, int cPoints,
                                                       int fnPolyFillMode);
 __declspec(dllimport) int __stdcall FillRgn(void *hdc, void *hrgn, void *hbr);
+__declspec(dllimport) int __stdcall GetRgnBox(void *hrgn, RECT *lprc);
+__declspec(dllimport) int __stdcall OffsetRgn(void *hrgn, int x, int y);
+__declspec(dllimport) int __stdcall PtInRegion(void *hrgn, int x, int y);
 __declspec(dllimport) void *__stdcall CreateRectRgn(int nLeftRect, int nTopRect, int nRightRect,
                                                    int nBottomRect);
 __declspec(dllimport) int __stdcall SelectClipRgn(void *hdc, void *hrgn);
@@ -106,6 +117,8 @@ __declspec(dllimport) int __stdcall ExtFloodFill(void *hdc, int nXStart, int nYS
 #define NULL_PEN 8
 #define ALTERNATE 1
 #define WINDING 2
+#define NULLREGION 1
+#define COMPLEXREGION 3
 #define BLACK 0x000000UL
 #define WHITE 0xFFFFFFUL
 #define DIB_RGB_COLORS 0
@@ -273,6 +286,49 @@ static void check_fill_mode(void)
     canvas_close();
 }
 
+/* Whether the region is of that type and answers that box. */
+static int has_box(void *region, int type, long left, long top, long right, long bottom)
+{
+    RECT box = {-1, -1, -1, -1};
+    int got;
+
+    CALL(got = GetRgnBox(region, &box));
+
+    return got == type && box.left == left && box.top == top && box.right == right &&
+           box.bottom == bottom;
+}
+
+/*
+ * A polygon's region answers its points' own box, though the star's first
+ * pixels lie two rows below its tip, and keeps it when it is moved; a fill
+ * mode of 0 is WINDING and 3 ALTERNATE; two points make an empty region and
+ * one makes none (Q100GSHP, polygons).
+ */
+static int polygon_boxes_hold(void)
+{
+    static const POINT star[5] = {{16, 2}, {8, 27}, {29, 12}, {3, 12}, {24, 27}};
+    void *winding;
+    void *alternate;
+    void *line;
+    void *dot;
+    int held;
+
+    CALL(winding = CreatePolygonRgn(star, 5, 0));
+    CALL(alternate = CreatePolygonRgn(star, 5, 3));
+    CALL(line = CreatePolygonRgn(star, 2, ALTERNATE));
+    CALL(dot = CreatePolygonRgn(star, 1, ALTERNATE));
+    held = has_box(winding, COMPLEXREGION, 3, 2, 29, 27) && !PtInRegion(winding, 16, 2) &&
+           PtInRegion(winding, 16, 4) && PtInRegion(winding, 16, 17) &&
+           !PtInRegion(alternate, 16, 17) && has_box(line, NULLREGION, 0, 0, 0, 0) && dot == 0 &&
+           OffsetRgn(winding, 10, 20) == COMPLEXREGION &&
+           has_box(winding, COMPLEXREGION, 13, 22, 39, 47);
+    DeleteObject(winding);
+    DeleteObject(alternate);
+    DeleteObject(line);
+
+    return held;
+}
+
 /*
  * A polygon's region holds the pixels its fill would, FillRgn brushes
  * them; ExtSelectClipRgn cuts the clip by a region, and RGN_COPY with none
@@ -292,7 +348,7 @@ static void check_regions(void)
     CALL(polygon = CreatePolygonRgn(triangle, 3, ALTERNATE));
     CALL(filled = FillRgn(canvas, polygon, GetStockObject(BLACK_BRUSH)));
     if (polygon != 0 && filled && black_at(2, 2) && black_at(3, 3) && black_at(7, 7) &&
-        !black_at(12, 12) && !black_at(20, 20)) {
+        !black_at(12, 12) && !black_at(20, 20) && polygon_boxes_hold()) {
         checks |= APP_GUI_GDIP_POLYGON_REGION;
     }
     DeleteObject(polygon);

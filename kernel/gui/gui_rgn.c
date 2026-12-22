@@ -501,7 +501,12 @@ void gui_rgn_offset(GuiRgn *rgn, int32_t dx, int32_t dy)
         rgn->rects[index].bottom += dy;
     }
 
-    update_box(rgn);
+    if (rgn->count != 0) {
+        rgn->box.left += dx;
+        rgn->box.right += dx;
+        rgn->box.top += dy;
+        rgn->box.bottom += dy;
+    }
 }
 
 uint32_t gui_rgn_type(const GuiRgn *rgn)

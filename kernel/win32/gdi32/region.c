@@ -150,21 +150,49 @@ static void add_run(void *context, int32_t y, int32_t left, int32_t right)
 }
 
 /*
- * The pixels Polygon fills with the points and that fill mode, ALTERNATE or
- * WINDING (any other is ALTERNATE), and nothing of its outline
- * (PROVISIONAL: Q100GDI). Fewer than three points, more than
- * GFX_POLYGON_MAX_POINTS, or points that cannot be read answer 0.
+ * The points the program gave, and the rectangle that holds them, which is the
+ * region's box even where the region does not reach (Q100GSHP rastar). The
+ * upper half of a coordinate counts for nothing on Windows 95.
+ */
+static bool read_points(const POINT *given, uint32_t count, RECT *box_out)
+{
+    if (!process_copy_in(polygon_given, given, count * sizeof(POINT))) {
+        return false;
+    }
+    for (uint32_t index = 0; index < count; index++) {
+        GfxPoint point = {(int16_t) polygon_given[index].x, (int16_t) polygon_given[index].y};
+
+        polygon_points[index] = point;
+        if (index == 0) {
+            *box_out = (RECT) {point.x, point.y, point.x, point.y};
+        }
+        box_out->left = point.x < box_out->left ? point.x : box_out->left;
+        box_out->top = point.y < box_out->top ? point.y : box_out->top;
+        box_out->right = point.x > box_out->right ? point.x : box_out->right;
+        box_out->bottom = point.y > box_out->bottom ? point.y : box_out->bottom;
+    }
+
+    return true;
+}
+
+/* ALTERNATE's bit, the only one looked at: 0 fills by winding and 3 does not (Q100GSHP). */
+#define FILL_ALTERNATE 1
+
+/*
+ * The pixels Polygon fills with the points and that fill mode, and nothing
+ * of its outline (Q100GSHP's regions and pictures). Fewer than two points
+ * answer 0 and two an empty region; more than GFX_POLYGON_MAX_POINTS
+ * (PROVISIONAL: Windows 95 takes 8192), or points that cannot be read,
+ * answer 0.
  */
 DWORD WINAPI g32_CreatePolygonRgn(const POINT *lppt, LONG cPoints, LONG fnPolyFillMode)
 {
     GuiCall call;
-    uint32_t count = cPoints < 3 || (uint32_t) cPoints > GFX_POLYGON_MAX_POINTS ? 0 : cPoints;
+    uint32_t count = cPoints < 2 || (uint32_t) cPoints > GFX_POLYGON_MAX_POINTS ? 0 : cPoints;
+    RECT box;
 
-    if (count == 0 || !process_copy_in(polygon_given, lppt, count * sizeof(POINT))) {
+    if (count == 0 || !read_points(lppt, count, &box)) {
         return 0;
-    }
-    for (uint32_t index = 0; index < count; index++) {
-        polygon_points[index] = (GfxPoint) {polygon_given[index].x, polygon_given[index].y};
     }
 
     gui_gateway_enter(&call, GuiOpGdiObject);
@@ -173,10 +201,16 @@ DWORD WINAPI g32_CreatePolygonRgn(const POINT *lppt, LONG cPoints, LONG fnPolyFi
     DWORD handle = new_region(call.context.pid, &building.region);
 
     if (handle != 0) {
-        gfx_polygon_runs(polygon_points, count, fnPolyFillMode == GUI_WINDING, add_run, &building);
-        if (!building.held) {
+        gfx_polygon_runs(polygon_points, count, (fnPolyFillMode & FILL_ALTERNATE) == 0, add_run,
+                         &building);
+
+        GuiRgn *rgn = user32_region(building.region);
+
+        if (!building.held || rgn == NULL) {
             drop_region(call.context.pid, handle);
             handle = 0;
+        } else if (rgn->count != 0) {
+            rgn->box = box;
         }
     }
 

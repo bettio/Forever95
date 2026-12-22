@@ -8,6 +8,7 @@
 
 #include "shape.h"
 
+#include <ctype.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -668,6 +669,99 @@ static void test_polygon(void)
                                             gfx_surface_read(&surface, 8, 8) == WHITE));
 }
 
+/* The pixels one polygon's runs hold, one byte each, over a canvas of 64 by 64. */
+static uint8_t run_pixels[64][64];
+
+static void put_run(void *context, int32_t y, int32_t left, int32_t right)
+{
+    (void) context;
+    for (int32_t x = left; x <= right; x++) {
+        run_pixels[y][x] = 1;
+    }
+}
+
+/*
+ * One of Q100GSHP's polygons without its outline, against the rows of its
+ * picture: "x=3|y=4|0=000C000|1=-|...", each row's pixels as hexadecimal
+ * digits from column x, four to a digit, "-" for a row like the one before.
+ * A row the trace does not name is empty.
+ */
+static void expect_runs(const char *name, const GfxPoint *points, uint32_t count, bool winding,
+                        uint32_t area)
+{
+    static uint8_t wanted[64][64];
+    FILE *file = fopen(STRINGIFY(FOREVER95_W95T_RESULTS) "/Q100GSHP.TXT", "rb");
+    char head[64];
+    char line[256];
+    uint32_t read = 0;
+    uint32_t wrong = 0;
+
+    host_expect("Q100GSHP's trace opens", file != NULL);
+    if (file == NULL) {
+        return;
+    }
+    memset(wanted, 0, sizeof(wanted));
+    memset(run_pixels, 0, sizeof(run_pixels));
+    snprintf(head, sizeof(head), "Q100GSHP|b|f=%s|", name);
+    while (fgets(line, sizeof(line), file) != NULL) {
+        unsigned x0;
+        unsigned y0;
+        char *at = line + strlen(head);
+
+        if (strncmp(line, head, strlen(head)) != 0 || sscanf(at, "x=%u|y=%u", &x0, &y0) != 2) {
+            continue;
+        }
+        at = strchr(strchr(at, '|') + 1, '|');
+        for (uint32_t row = y0; at != NULL && row < 64U; row++) {
+            char *digit = strchr(at, '=') + 1;
+
+            at = strchr(digit, '|');
+            if (*digit == '-') {
+                memcpy(wanted[row], wanted[row - 1U], sizeof(wanted[row]));
+                continue;
+            }
+            for (uint32_t x = x0; isxdigit((unsigned char) *digit); digit++) {
+                char one[2] = {*digit, '\0'};
+                unsigned long bits = strtoul(one, NULL, 16);
+
+                for (uint32_t bit = 0; bit < 4U; bit++, x++) {
+                    wanted[row][x] = (bits >> (3U - bit)) & 1U;
+                }
+            }
+        }
+    }
+    fclose(file);
+
+    gfx_polygon_runs(points, count, winding, put_run, NULL);
+    for (uint32_t y = 0; y < 64U; y++) {
+        for (uint32_t x = 0; x < 64U; x++) {
+            read += wanted[y][x];
+            wrong += wanted[y][x] != run_pixels[y][x] ? 1U : 0U;
+        }
+    }
+    host_expect_u32("the trace's rows hold the polygon's area", read, area);
+    host_expect_u32("a polygon's rows run as Windows 95's", wrong, 0);
+}
+
+/*
+ * Run 12's polygons, whose edges are steep, shallow, crossing and both: a
+ * crossing is rounded to the nearest column, and a shallow edge's is taken
+ * a little below the row's top.
+ */
+static void test_polygon_runs(void)
+{
+    static const GfxPoint star[5] = {{16, 2}, {8, 27}, {29, 12}, {3, 12}, {24, 27}};
+    static const GfxPoint steep[3] = {{10, 2}, {4, 26}, {20, 26}};
+    static const GfxPoint bow[4] = {{2, 2}, {20, 12}, {20, 2}, {2, 12}};
+
+    expect_runs("rastar", star, 5, false, 150);
+    expect_runs("rwstar", star, 5, true, 216);
+    expect_runs("rasteep", steep, 3, false, 182);
+    expect_runs("rwsteep", steep, 3, true, 182);
+    expect_runs("rabow", bow, 4, false, 90);
+    expect_runs("rwbow", bow, 4, true, 90);
+}
+
 /* An arc from the right of an ellipse to its left is its upper half, the end's pixel left out. */
 static void test_arc(void)
 {
@@ -729,6 +823,7 @@ void test_gfx_shape(void)
     test_xor_twice();
     test_pattern();
     test_polygon();
+    test_polygon_runs();
     test_arc();
     free(trace);
     trace = NULL;
