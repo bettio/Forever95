@@ -1445,6 +1445,15 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUTPUT "FOREVER95-DATA-MARKER"
         OUT_VARIABLE FOREVER95_APP_FIXTURE)
 
+    # A linked program takes its place only once checked, and one with the bytes
+    # of the file there leaves that file alone.
+    add_test(NAME tools.pe_place
+        COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_pe_place.py"
+                "${CMAKE_SOURCE_DIR}/tools" "${FOREVER95_APP_FIXTURE}")
+    set_tests_properties(tools.pe_place PROPERTIES
+        LABELS "host;pe"
+        PASS_REGULAR_EXPRESSION "pe_place: PASS")
+
     forever95_add_qemu_test(
         NAME pe.parse
         APP "${FOREVER95_APP_FIXTURE}"

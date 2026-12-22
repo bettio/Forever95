@@ -12,6 +12,7 @@ applied, so a rejection test can only fail for the reason it names.
 
 import argparse
 import hashlib
+import os
 import struct
 import sys
 
@@ -83,6 +84,10 @@ class Pe:
     @property
     def section_count(self):
         return self.u16(self.coff + 2)
+
+    @property
+    def time_stamp(self):
+        return self.u32(self.coff + 4)
 
     @property
     def characteristics(self):
@@ -294,6 +299,7 @@ def verify(path, options):
     require(image.image_base == options.image_base,
             "image base is 0x%08X, expected 0x%08X" % (image.image_base, options.image_base))
     require(image.section_count <= 32, "%d sections, the loader accepts 32" % image.section_count)
+    require(image.time_stamp == 0, "a time stamp is set, so two links of the same objects differ")
 
     # A library is held to what Visual C++ 2.0 links: /DLL with
     # /SUBSYSTEM:WINDOWS, as every preserved DLL is. It may have no entry
@@ -411,8 +417,28 @@ def verify(path, options):
 
     if options.report:
         write_report(options.report, path, data, image, options)
+    if options.place:
+        place(path, data, options.place)
 
     return 0
+
+
+def place(path, data, target):
+    """Move a checked image to where the build looks for it.
+
+    With the same bytes there already, that file stays, its date with it, and
+    ninja makes none of the disks and CDs that hold it again.
+    """
+    try:
+        with open(target, "rb") as there:
+            same = there.read() == data
+    except FileNotFoundError:
+        same = False
+
+    if same:
+        os.unlink(path)
+    else:
+        os.replace(path, target)
 
 
 def parse_def(path):
@@ -511,7 +537,7 @@ def write_report(report_path, path, data, image, options):
                      % (source, source.rsplit(".", 1)[0]))
 
     lines += [
-        "  ld -m i386pe %s --image-base 0x%X %s%s%s%s -o %s"
+        "  ld -m i386pe --no-insert-timestamp %s --image-base 0x%X %s%s%s%s -o %s"
         % (link, options.image_base, relocation_options, objects, exports, libraries,
            path.rsplit("/", 1)[-1]),
         "",
@@ -750,6 +776,8 @@ def main():
     check.add_argument("--image-base", type=lambda text: int(text, 0), default=0x400000)
     check.add_argument("--relocatable", action="store_true",
                        help="require a base relocation table rather than its absence")
+    check.add_argument("--place", metavar="FILE",
+                       help="move the checked image there, unless the file there has its bytes")
 
     change = commands.add_parser("mutate", help="write a copy with one defect applied")
     change.add_argument("--input", required=True)

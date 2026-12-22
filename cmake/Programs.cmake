@@ -50,7 +50,11 @@ function(forever95_build_program)
         set(link_exports "")
     endif()
 
-    file(MAKE_DIRECTORY "${build_dir}")
+    # Linked beside its place, with no time stamp, and put there once checked,
+    # if its bytes are new: a link that changes nothing leaves the disks and
+    # CDs the program is on as they are.
+    set(linked_file "${build_dir}/linked/${PROGRAM_NAME}")
+    file(MAKE_DIRECTORY "${build_dir}/linked")
 
     # The sources are compiled with no dependency file, so every header they
     # could include is an input, or a changed declaration would leave a stale
@@ -125,12 +129,12 @@ function(forever95_build_program)
     endforeach()
     add_custom_command(
         OUTPUT "${program_file}"
-        COMMAND "${FOREVER95_FIXTURE_LD}" -m i386pe --subsystem ${subsystem}
-                -e ${entry} ${link_shape}
+        COMMAND "${FOREVER95_FIXTURE_LD}" -m i386pe --no-insert-timestamp
+                --subsystem ${subsystem} -e ${entry} ${link_shape}
                 ${objects} ${link_exports} ${resource_inputs} ${import_libraries}
-                -o "${program_file}"
+                -o "${linked_file}"
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
-                verify "${program_file}" --profile minimal ${verify_kind}
+                verify "${linked_file}" --place "${program_file}" --profile minimal ${verify_kind}
                 --report "${program_file}.txt" --entry ${entry} ${report_sources}
                 ${verify_imports}
         DEPENDS ${objects} ${link_exports} ${resource_inputs} ${import_libraries}

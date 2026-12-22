@@ -92,6 +92,11 @@ function(forever95_build_pe_fixture)
     set(object_file "${fixture_dir}/${FIXTURE_NAME}.o")
     set(fixture_file "${fixture_dir}/${FIXTURE_NAME}.exe")
 
+    # Linked beside its place and put there once checked, if its bytes are new
+    # (Programs.cmake).
+    set(linked_file "${fixture_dir}/linked/${FIXTURE_NAME}.exe")
+    file(MAKE_DIRECTORY "${fixture_dir}/linked")
+
     # INCLUDES and SOURCES build a fixture around a program's own sources under
     # test: each source is compiled as the fixture is, to an object of its own,
     # and the directories' headers are inputs of every object, since the
@@ -148,7 +153,8 @@ function(forever95_build_pe_fixture)
         COMMENT "Compiling PE fixture ${FIXTURE_NAME}"
         VERBATIM)
 
-    set(verify_arguments verify "${fixture_file}" --profile "${FIXTURE_PROFILE}"
+    set(verify_arguments verify "${linked_file}" --place "${fixture_file}"
+        --profile "${FIXTURE_PROFILE}"
         --report "${fixture_file}.txt" --source "${FIXTURE_SOURCE}"
         --image-base "${FIXTURE_IMAGE_BASE}")
 
@@ -205,10 +211,11 @@ function(forever95_build_pe_fixture)
 
     add_custom_command(
         OUTPUT "${fixture_file}"
-        COMMAND "${FOREVER95_FIXTURE_LD}" -m i386pe --subsystem ${subsystem}
+        COMMAND "${FOREVER95_FIXTURE_LD}" -m i386pe --no-insert-timestamp
+                --subsystem ${subsystem}
                 -e mainCRTStartup --image-base "${FIXTURE_IMAGE_BASE}" ${relocation_options}
                 ${export_options} "${object_file}" ${extra_objects} ${resource_inputs}
-                ${export_inputs} ${import_libraries} -o "${fixture_file}"
+                ${export_inputs} ${import_libraries} -o "${linked_file}"
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
                 ${verify_arguments}
         DEPENDS "${object_file}" ${extra_objects} ${resource_inputs} ${export_inputs}
@@ -284,6 +291,8 @@ function(forever95_build_pe_library)
     string(MAKE_C_IDENTIFIER "${LIBRARY_NAME}" target_stem)
     set(object_file "${fixture_dir}/${target_stem}.o")
     set(library_file "${fixture_dir}/lib/${LIBRARY_NAME}")
+    set(linked_file "${fixture_dir}/lib/linked/${LIBRARY_NAME}")
+    file(MAKE_DIRECTORY "${fixture_dir}/lib/linked")
 
     set(import_libraries "")
     set(definitions "")
@@ -307,7 +316,8 @@ function(forever95_build_pe_library)
         COMMENT "Compiling PE fixture library ${LIBRARY_NAME}"
         VERBATIM)
 
-    set(verify_arguments verify "${library_file}" --profile minimal --library
+    set(verify_arguments verify "${linked_file}" --place "${library_file}"
+        --profile minimal --library
         --report "${library_file}.txt" --source "${LIBRARY_SOURCE}"
         --image-base "${LIBRARY_IMAGE_BASE}"
         --exports-path "${source_dir}/${LIBRARY_EXPORTS}")
@@ -322,12 +332,12 @@ function(forever95_build_pe_library)
     # --kill-at makes the export names undecorated, as a Visual C++ .def does.
     add_custom_command(
         OUTPUT "${library_file}"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${fixture_dir}/lib"
-        COMMAND "${FOREVER95_FIXTURE_LD}" -m i386pe --dll --kill-at --subsystem windows:4.0
+        COMMAND "${FOREVER95_FIXTURE_LD}" -m i386pe --no-insert-timestamp
+                --dll --kill-at --subsystem windows:4.0
                 -e ${entry} --image-base "${LIBRARY_IMAGE_BASE}"
                 --enable-reloc-section --disable-dynamicbase
                 "${object_file}" "${source_dir}/${LIBRARY_EXPORTS}" ${import_libraries}
-                -o "${library_file}"
+                -o "${linked_file}"
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
                 ${verify_arguments}
         DEPENDS "${object_file}" "${source_dir}/${LIBRARY_EXPORTS}" ${import_libraries}
