@@ -52,7 +52,18 @@ typedef struct
 void idlist_shown_name(const char *name, char *out, size_t size);
 
 /**
- * @brief The list for a path on drive @p drive, through @p entries, its folders and its end
+ * @brief A drive's item: 0x20 with its type, its root, and at its end a check
+ *        of its name, so that a drive with another disc in is another item
+ *
+ * @param type As GetDriveTypeA answers it: 1 for a drive that is not there
+ * @param shown The drive's name as Explorer shows it, " (C:)"
+ */
+void idlist_drive_item(char letter, uint32_t type, const char *shown,
+                       uint8_t out[IDLIST_DRIVE_SIZE]);
+
+/**
+ * @brief The list for a path under @p drive, a drive's item, through
+ *        @p entries, its folders and its end
  *
  * A name in capitals that is its entry's only one is kept as Explorer shows
  * it, with a bit in the item's attributes that says so; any other as it is,
@@ -60,8 +71,8 @@ void idlist_shown_name(const char *name, char *out, size_t size);
  *
  * @return the list's size with its terminator, or 0 when it does not fit @p capacity
  */
-uint32_t idlist_build(char drive, const IdListEntry *entries, uint32_t count, uint8_t *out,
-                      uint32_t capacity);
+uint32_t idlist_build(const uint8_t drive[IDLIST_DRIVE_SIZE], const IdListEntry *entries,
+                      uint32_t count, uint8_t *out, uint32_t capacity);
 
 /**
  * @brief An item made from a name alone: kind 0x30, no size, date or attributes

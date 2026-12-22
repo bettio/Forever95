@@ -177,6 +177,20 @@ UINT WINAPI sh32_ExtractIconExA(const char *lpszFile, LONG nIconIndex, DWORD *ph
  */
 bool shell32_special_path(uint32_t csidl, char path[FILE_PATH_MAX]);
 
+/* What GetDriveTypeA answers, which a drive's item keeps. */
+#define DRIVE_NO_ROOT_DIR 1U
+#define DRIVE_FIXED 3U
+#define DRIVE_CDROM 5U
+
+/**
+ * @brief A drive's item, its label asked of its server; before any gateway
+ *
+ * The last error is the label's where there is none to be had: 21 with no
+ * disc in the drive, 13 for a drive that is not there (Q85SHL2 cd, Q113PARS
+ * no_drive).
+ */
+void shell32_drive_item(char letter, uint8_t out[IDLIST_DRIVE_SIZE]);
+
 /**
  * @brief The item ID list of a full path, each name found by a search; before any gateway
  *

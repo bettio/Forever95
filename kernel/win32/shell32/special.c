@@ -26,6 +26,7 @@
 #include "process.h"
 #include "registry.h"
 #include "thread.h"
+#include "volume.h"
 
 #define S_OK 0x00000000U
 #define E_INVALIDARG 0x80070057U
@@ -146,6 +147,26 @@ bool shell32_special_path(uint32_t csidl, char path[FILE_PATH_MAX])
     return true;
 }
 
+void shell32_drive_item(char letter, uint8_t out[IDLIST_DRIVE_SIZE])
+{
+    char label[33];
+    char shown[40];
+    DWORD error = kernel32_served_label(letter, label, sizeof(label));
+    uint32_t type = DRIVE_FIXED;
+
+    if (error != ERROR_SUCCESS) {
+        label[0] = '\0';
+        thread_set_last_error(error);
+    }
+    if (volume_is_cd_rom((uint8_t) letter)) {
+        type = DRIVE_CDROM;
+    } else if (error == ERROR_INVALID_DATA) {
+        type = DRIVE_NO_ROOT_DIR;
+    }
+    shell32_drive_shown(label, letter, shown, sizeof(shown));
+    idlist_drive_item(letter, type, shown, out);
+}
+
 uint32_t shell32_path_list(const char *full, uint8_t *out, uint32_t capacity, DWORD *error_out)
 {
     /* Each name's long form and alias, kept apart from the next search's entry. */
@@ -156,6 +177,7 @@ uint32_t shell32_path_list(const char *full, uint8_t *out, uint32_t capacity, DW
     FsFindEntry entry;
     uint32_t count = 0;
     size_t used = 0;
+    uint8_t drive[IDLIST_DRIVE_SIZE];
     size_t at = 3;
     size_t length = strlen(full);
 
@@ -202,7 +224,9 @@ uint32_t shell32_path_list(const char *full, uint8_t *out, uint32_t capacity, DW
         }
     }
 
-    return idlist_build(full[0], items, count, out, capacity);
+    shell32_drive_item(full[0], drive);
+
+    return idlist_build(drive, items, count, out, capacity);
 }
 
 uint32_t shell32_path_list_with(const char *folder, const char *name, uint8_t *out,
@@ -216,8 +240,11 @@ uint32_t shell32_path_list_with(const char *folder, const char *name, uint8_t *o
         return 0;
     }
 
-    /* The item alone, as a list of one under the drive, moved in over the terminator. */
-    uint32_t one = idlist_build(folder[0], &missing, 1, item, sizeof(item));
+    /*
+     * The item alone, as a list of one under the drive, moved in over the
+     * terminator: the drive's own item is the one the folder's list begins with.
+     */
+    uint32_t one = idlist_build(out + IDLIST_COMPUTER_SIZE, &missing, 1, item, sizeof(item));
     uint32_t item_size = one - IDLIST_COMPUTER_SIZE - IDLIST_DRIVE_SIZE - IDLIST_TERMINATOR_SIZE;
 
     if (one == 0 || size + item_size > capacity) {

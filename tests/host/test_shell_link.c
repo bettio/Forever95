@@ -135,6 +135,16 @@ static void test_refused(void)
     host_expect("another CLSID is refused", !link_read(cut, sizeof(cut), &link));
 }
 
+/* A list of entries under a C: with no label, which every list measured is under. */
+static uint32_t c_list(const IdListEntry *entries, uint32_t count, uint8_t *out, uint32_t capacity)
+{
+    uint8_t drive[IDLIST_DRIVE_SIZE];
+
+    idlist_drive_item('c', 3, " (C:)", drive);
+
+    return idlist_build(drive, entries, count, out, capacity);
+}
+
 /* The Windows folder and Notepad as Q94PM's links name them. */
 static const IdListEntry q94_windows = {"WINDOWS", "", 0, 0x5D35, 0x60B9, 0x10, true};
 
@@ -160,7 +170,7 @@ static uint32_t q94_link(const char *target, const IdListEntry *program, const c
 
     memset(&spec, 0, sizeof(spec));
     spec.id_list = list;
-    spec.id_list_size = idlist_build('C', entries, 2, list, sizeof(list));
+    spec.id_list_size = c_list(entries, 2, list, sizeof(list));
     spec.target = target;
     spec.link_folder = "C:\\WINDOWS\\Start Menu\\Programs\\W95T Q94";
     spec.working_directory = "C:\\WINDOWS";
@@ -208,7 +218,7 @@ static void test_write_document(void)
 
     memset(&spec, 0, sizeof(spec));
     spec.id_list = list;
-    spec.id_list_size = idlist_build('C', entries, 4, list, sizeof(list));
+    spec.id_list_size = c_list(entries, 4, list, sizeof(list));
     host_expect_u32("the document's list: Q85SHL2's 131 bytes", spec.id_list_size, 131);
     spec.target = "C:\\W95T\\TMP\\Q85\\Q85DOC.TXT";
     spec.link_folder = "C:\\WINDOWS\\Recent";
@@ -245,7 +255,7 @@ static void test_write_arguments(void)
 
     memset(&spec, 0, sizeof(spec));
     spec.id_list = list;
-    spec.id_list_size = idlist_build('C', entries, 2, list, sizeof(list));
+    spec.id_list_size = c_list(entries, 2, list, sizeof(list));
     spec.target = "C:\\WINDOWS\\NOTEPAD.EXE";
     spec.link_folder = "C:\\WINDOWS\\Start Menu\\Programs\\Group";
     spec.working_directory = "C:\\WINDOWS";
@@ -288,7 +298,7 @@ static void test_write_description(void)
 
     memset(&spec, 0, sizeof(spec));
     spec.id_list = list;
-    spec.id_list_size = idlist_build('C', entries, 2, list, sizeof(list));
+    spec.id_list_size = c_list(entries, 2, list, sizeof(list));
     spec.target = "C:\\WINDOWS\\NOTEPAD.EXE";
     spec.link_folder = "C:\\WINDOWS\\Start Menu\\Programs\\Group";
     spec.description = words;
@@ -333,7 +343,7 @@ static void test_write_no_working_directory(void)
 
     memset(&spec, 0, sizeof(spec));
     spec.id_list = list;
-    spec.id_list_size = idlist_build('C', entries, 2, list, sizeof(list));
+    spec.id_list_size = c_list(entries, 2, list, sizeof(list));
     spec.target = "C:\\WINDOWS\\NOTEPAD.EXE";
     spec.link_folder = "C:\\WINDOWS\\Start Menu\\Programs\\Group";
     spec.arguments = words;
@@ -400,7 +410,7 @@ static void test_item_names(void)
     uint8_t list[256];
     char name[64];
     char path[64];
-    uint32_t size = idlist_build('C', entries, 4, list, sizeof(list));
+    uint32_t size = c_list(entries, 4, list, sizeof(list));
 
     host_expect_u32("a name in capitals is marked", item_attributes(list, 2, name, sizeof(name)),
                     0x8010);
@@ -424,6 +434,36 @@ static void test_item_names(void)
                        "C:\\W95t\\MiXed\\Long Folder Name\\NOTES.TXT");
 }
 
+/*
+ * A drive's item: 23h for a fixed disk and 11h EEh after " (C:)" (Q94PM), a
+ * CD-ROM drive's 25h; and the check follows the name (PROVISIONAL but for "
+ * (C:)"). Control Panel's item stands in a drive's place, and is no path.
+ */
+static void test_drive_items(void)
+{
+    static const uint8_t c_drive[IDLIST_DRIVE_SIZE] = {
+        0x19, 0x00, 0x23, 0x43, 0x3A, 0x5C, 0, 0, 0, 0,    0,    0,   0,
+        0,    0,    0,    0,    0,    0,    0, 0, 0, 0x00, 0x11, 0xEE};
+    uint8_t item[IDLIST_DRIVE_SIZE];
+    uint8_t list[64];
+    char path[8];
+
+    idlist_drive_item('C', 3, " (C:)", item);
+    host_expect("C:'s item: Windows 95's bytes", memcmp(item, c_drive, sizeof(item)) == 0);
+    idlist_drive_item('d', 5, "W95tflop (D:)", item);
+    host_expect_u32("a CD-ROM drive's kind", item[2], 0x25);
+    host_expect_u32("its letter", item[3], 'D');
+    host_expect_u32("the check of a name with a label", (uint32_t) item[23] | item[24] << 8,
+                    0xD9CD);
+
+    uint32_t size = idlist_build(item, NULL, 0, list, sizeof(list));
+
+    host_expect("a CD-ROM drive's path", idlist_path(list, size, path, sizeof(path)));
+    host_expect_string("is its root", path, "D:\\");
+    list[IDLIST_COMPUTER_SIZE + 2] = 0x2E;
+    host_expect("Control Panel is no path", !idlist_path(list, size, path, sizeof(path)));
+}
+
 /* The lists SHGetSpecialFolderLocation answers with, and the names RecentDocs keeps. */
 static void test_idlists(void)
 {
@@ -439,25 +479,25 @@ static void test_idlists(void)
     uint8_t list[256];
     char path[64];
     uint32_t items = 0;
-    uint32_t size = idlist_build('C', recent, 2, list, sizeof(list));
+    uint32_t size = c_list(recent, 2, list, sizeof(list));
 
     host_expect_u32("Recent's list: 98 bytes (85:641)", size, 98);
     host_expect_u32("its size read back", idlist_size(list, sizeof(list), &items), 98);
     host_expect_u32("four items", items, 4);
     host_expect("its path", idlist_path(list, size, path, sizeof(path)));
     host_expect_string("C:\\WINDOWS\\Recent, as found", path, "C:\\WINDOWS\\Recent");
-    host_expect_u32("Programs' list: 136 bytes (85:589)",
-                    idlist_build('C', programs, 3, list, sizeof(list)), 136);
+    host_expect_u32("Programs' list: 136 bytes (85:589)", c_list(programs, 3, list, sizeof(list)),
+                    136);
     host_expect("a path too long for its room", !idlist_path(list, 136, path, 20));
     host_expect_u32("a list cut short has no size", idlist_size(list, 100, NULL), 0);
 
-    size = idlist_build('C', recent, 0, list, sizeof(list));
+    size = c_list(recent, 0, list, sizeof(list));
     host_expect("the drive alone", idlist_path(list, size, path, sizeof(path)));
     host_expect_string("is its root", path, "C:\\");
 
     static const IdListEntry w95t[1] = {{"W95T", "", 0, 0, 0, 0x10, true}};
 
-    size = idlist_build('C', w95t, 1, list, sizeof(list));
+    size = c_list(w95t, 1, list, sizeof(list));
     host_expect_u32("a folder's list as shown: 67 bytes (98F:69)", size, 67);
     host_expect("its path", idlist_path(list, size, path, sizeof(path)));
     host_expect_string("an 8.3 name back in capitals (98F:74)", path, "C:\\W95T");
@@ -491,5 +531,6 @@ void test_shell_link(void)
     test_write_no_working_directory();
     test_relative();
     test_item_names();
+    test_drive_items();
     test_idlists();
 }

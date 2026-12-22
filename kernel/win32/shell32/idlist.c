@@ -9,7 +9,10 @@
 #include "libk.h"
 
 #define KIND_ROOT 0x1FU
-#define KIND_DRIVE 0x23U
+/* A drive's: its type is added. Control Panel's and Printers' share the range. */
+#define KIND_DRIVE 0x20U
+#define KIND_COMPUTER_ITEM 0x2EU
+#define KIND_CLASS_MASK 0x70U
 #define KIND_FOLDER 0x31U
 #define KIND_FILE 0x32U
 #define KIND_NAME 0x30U
@@ -20,12 +23,6 @@
 
 static const uint8_t my_computer[16] = {0xE0, 0x4F, 0xD0, 0x20, 0xEA, 0x3A, 0x69, 0x10,
                                         0xA2, 0xD8, 0x08, 0x00, 0x2B, 0x30, 0x30, 0x9D};
-
-/*
- * What a drive's item ends with in every list measured (Q94PM's two links,
- * Q85SHL2's four): not understood, so written as it was.
- */
-static const uint8_t drive_tail[2] = {0x11, 0xEE};
 
 static void put16(uint8_t *at, uint32_t value)
 {
@@ -146,27 +143,60 @@ static uint32_t put_item(uint8_t kind, uint8_t flag, const IdListEntry *entry, u
     return size;
 }
 
-uint32_t idlist_build(char drive, const IdListEntry *entries, uint32_t count, uint8_t *out,
-                      uint32_t capacity)
+/* A character shifted this far has left the 8-bit result, so earlier ones cannot matter. */
+#define CHECK_BITS 8U
+
+/*
+ * The two bytes that end a drive's item: 0x11 0xEE for " (C:)" in every list
+ * measured (Q94PM, Q85SHL2, 98P2:54-115).
+ */
+static void name_check(const char *name, uint8_t check_out[2])
+{
+    /* Plain char may be signed, which would spoil characters from 0x80 up. */
+    const uint8_t *text = (const uint8_t *) name;
+    uint32_t length = 0U;
+    uint32_t sum = 0U;
+
+    while (text[length] != 0U) {
+        sum += text[length];
+        length++;
+    }
+
+    uint32_t mix = 0U;
+
+    for (uint32_t shift = 0U; shift < CHECK_BITS && shift < length; shift++) {
+        mix ^= (uint32_t) text[length - 1U - shift] << shift;
+    }
+
+    check_out[0] = (uint8_t) mix;
+    check_out[1] = (uint8_t) sum;
+}
+
+void idlist_drive_item(char letter, uint32_t type, const char *shown,
+                       uint8_t out[IDLIST_DRIVE_SIZE])
+{
+    memset(out, 0, IDLIST_DRIVE_SIZE);
+    put16(out, IDLIST_DRIVE_SIZE);
+    out[2] = (uint8_t) (KIND_DRIVE | type);
+    out[3] = (uint8_t) capital(letter);
+    out[4] = ':';
+    out[5] = '\\';
+    name_check(shown, out + IDLIST_DRIVE_SIZE - 2);
+}
+
+uint32_t idlist_build(const uint8_t drive[IDLIST_DRIVE_SIZE], const IdListEntry *entries,
+                      uint32_t count, uint8_t *out, uint32_t capacity)
 {
     uint32_t at = IDLIST_COMPUTER_SIZE + IDLIST_DRIVE_SIZE;
 
     if (capacity < at + IDLIST_TERMINATOR_SIZE) {
         return 0;
     }
-    memset(out, 0, at);
+    memset(out, 0, IDLIST_COMPUTER_SIZE);
     put16(out, IDLIST_COMPUTER_SIZE);
     out[2] = KIND_ROOT;
     memcpy(out + 4, my_computer, sizeof(my_computer));
-
-    uint8_t *drive_item = out + IDLIST_COMPUTER_SIZE;
-
-    put16(drive_item, IDLIST_DRIVE_SIZE);
-    drive_item[2] = KIND_DRIVE;
-    drive_item[3] = (uint8_t) capital(drive);
-    drive_item[4] = ':';
-    drive_item[5] = '\\';
-    memcpy(drive_item + IDLIST_DRIVE_SIZE - sizeof(drive_tail), drive_tail, sizeof(drive_tail));
+    memcpy(out + IDLIST_COMPUTER_SIZE, drive, IDLIST_DRIVE_SIZE);
 
     for (uint32_t i = 0; i < count; i++) {
         uint32_t size = put_item(entries[i].folder ? KIND_FOLDER : KIND_FILE, 0, &entries[i],
@@ -268,8 +298,8 @@ bool idlist_path(const uint8_t *list, uint32_t list_size, char *out, size_t size
                 return false;
             }
         } else if (index == 1) {
-            if (item[2] != KIND_DRIVE || item_size < 6 ||
-                !append(out, size, &length, (const char *) item + 3, 3)) {
+            if ((item[2] & KIND_CLASS_MASK) != KIND_DRIVE || item[2] == KIND_COMPUTER_ITEM ||
+                item_size < 6 || !append(out, size, &length, (const char *) item + 3, 3)) {
                 return false;
             }
         } else {
