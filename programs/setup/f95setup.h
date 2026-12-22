@@ -19,6 +19,8 @@
 
 #include "win32.h"
 
+#include "files.h"
+
 /* What win32.h does not name yet, as Windows 95's headers do. */
 typedef HGDIOBJ HFONT;
 typedef HGDIOBJ HPEN;
@@ -42,7 +44,6 @@ typedef HGDIOBJ HPEN;
 #define SM_CXSCREEN 0
 #define WS_BORDER 0x00800000UL
 #define ES_AUTOHSCROLL 0x00000080UL
-#define INVALID_FILE_SIZE 0xFFFFFFFFUL
 #define SM_CYSCREEN 1
 #define EWX_REBOOT 0x00000002UL
 #define DT_WORDBREAK 0x00000010U
@@ -73,8 +74,6 @@ __declspec(dllimport) BOOL WINAPI CopyFileA(const char *lpExistingFileName,
 #define SETUP_WM_DONE (WM_USER + 101)
 /* wParam: every step the work takes, once its plan has it. */
 #define SETUP_WM_TOTAL (WM_USER + 102)
-
-#define SETUP_PATH_SIZE 260
 
 /* The sidebar's steps, in their order (background.c, ADR-600). */
 typedef enum

@@ -195,27 +195,6 @@ BOOL setup_cabinets_has(const char *name)
     return cab_index_find(&cabinets.index, name) != 0;
 }
 
-/* The folders a file's path needs, made where they are not there yet. */
-static BOOL make_folders(const char *path)
-{
-    char folder[SETUP_PATH_SIZE];
-
-    for (DWORD at = 3; path[at] != '\0'; at++) {
-        if (path[at] != '\\') {
-            continue;
-        }
-        for (DWORD i = 0; i < at; i++) {
-            folder[i] = path[i];
-        }
-        folder[at] = '\0';
-        if (GetFileAttributesA(folder) == INVALID_FILE_ATTRIBUTES && !CreateDirectoryA(folder, 0)) {
-            return FALSE;
-        }
-    }
-
-    return TRUE;
-}
-
 /*
  * Each taken file's bytes, in the order cab_index_order gives: one stream a
  * folder, from its first block, each file written as its stretch goes by.
@@ -277,7 +256,7 @@ BOOL setup_cabinets_take(SetupTake *takes, DWORD count, HWND wizard, DWORD first
             made = 0;
         }
         streaming = entry;
-        if (!make_folders(take->target)) {
+        if (!setup_file_make_folders(take->target)) {
             taken = FALSE;
             break;
         }

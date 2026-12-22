@@ -49,11 +49,6 @@ static bool cabinets_have(void *context, const SetupFile *file)
     return setup_cabinets_has(file->name) != FALSE;
 }
 
-static BOOL exists(const char *path)
-{
-    return GetFileAttributesA(path) != INVALID_FILE_ATTRIBUTES;
-}
-
 /* A Windows installed in C:\WINDOWS has its components' files where Windows 95 put them. */
 static bool in_place(void *context, const SetupFile *file)
 {
@@ -61,19 +56,21 @@ static bool in_place(void *context, const SetupFile *file)
 
     (void) context;
 
-    return setup_components_path(file, 'C', path, SETUP_PATH_SIZE) && exists(path);
+    return setup_components_path(file, 'C', path, SETUP_PATH_SIZE) && setup_file_exists(path);
 }
 
 /* Windows 95 or 98 in C:\WINDOWS, by the 16-bit system it starts from. */
 BOOL setup_install_windows_found(void)
 {
-    return exists("C:\\WINDOWS\\SYSTEM\\USER.EXE") && exists("C:\\WINDOWS\\SYSTEM\\KRNL386.EXE");
+    return setup_file_exists("C:\\WINDOWS\\SYSTEM\\USER.EXE") &&
+           setup_file_exists("C:\\WINDOWS\\SYSTEM\\KRNL386.EXE");
 }
 
 /* An old installation in D:\WINDOWS, a second disk's (ADR-458). */
 BOOL setup_install_second_disk_found(void)
 {
-    return exists("D:\\WINDOWS\\SYSTEM\\USER.EXE") && exists("D:\\WINDOWS\\SYSTEM\\KRNL386.EXE");
+    return setup_file_exists("D:\\WINDOWS\\SYSTEM\\USER.EXE") &&
+           setup_file_exists("D:\\WINDOWS\\SYSTEM\\KRNL386.EXE");
 }
 
 /* A second disk's old installation has each file where Windows 95 put it on its own C:. */
@@ -83,7 +80,7 @@ static bool on_second_disk(void *context, const SetupFile *file)
 
     (void) context;
 
-    return setup_components_path(file, 'D', path, SETUP_PATH_SIZE) && exists(path);
+    return setup_components_path(file, 'D', path, SETUP_PATH_SIZE) && setup_file_exists(path);
 }
 
 static BOOL append(char *out, const char *more)
@@ -241,27 +238,6 @@ static BOOL set_scheme(const SetupState *state)
     return TRUE;
 }
 
-/* The folders a file's path needs, made where they are not there yet. */
-static BOOL make_folders(const char *path)
-{
-    char folder[SETUP_PATH_SIZE];
-
-    for (DWORD at = 3; path[at] != '\0'; at++) {
-        if (path[at] != '\\') {
-            continue;
-        }
-        for (DWORD i = 0; i < at; i++) {
-            folder[i] = path[i];
-        }
-        folder[at] = '\0';
-        if (!exists(folder) && !CreateDirectoryA(folder, 0)) {
-            return FALSE;
-        }
-    }
-
-    return TRUE;
-}
-
 /* A folder made where it is not there yet. */
 static BOOL make_folder(const char *path)
 {
@@ -301,7 +277,8 @@ DWORD WINAPI setup_install_thread(void *context)
      * (ADR-457).
      */
     PostMessageA(state->wizard, SETUP_WM_STEP, step++, (LPARAM) START_MENU);
-    if (setup_install_windows_found() && exists(START_MENU) && !exists(START_MENU_ASIDE) &&
+    if (setup_install_windows_found() && setup_file_exists(START_MENU) &&
+        !setup_file_exists(START_MENU_ASIDE) &&
         (!make_folder("C:\\F95OLD") || !make_folder("C:\\F95OLD\\WINDOWS") ||
          !MoveFileA(START_MENU, START_MENU_ASIDE))) {
         return fail(state, "Setup could not keep Windows' Start menu aside in C:\\F95OLD.");
@@ -321,7 +298,7 @@ DWORD WINAPI setup_install_thread(void *context)
     for (DWORD take = 0; state->source == SetupSourceSecondDisk && take < state->takes_len;
          take++) {
         PostMessageA(state->wizard, SETUP_WM_STEP, step + take, (LPARAM) state->takes[take].target);
-        if (!make_folders(state->takes[take].target) ||
+        if (!setup_file_make_folders(state->takes[take].target) ||
             !CopyFileA(state->takes[take].source, state->takes[take].target, FALSE)) {
             return fail(state, "Setup could not copy Windows' programs from the second disk. "
                                "Forever95 is installed; run Setup again to take them.");

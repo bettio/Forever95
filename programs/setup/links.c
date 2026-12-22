@@ -90,27 +90,6 @@ static const GUID CLSID_ShellLink = {0x00021401, 0, 0, {0xC0, 0, 0, 0, 0, 0, 0, 
 static const GUID IID_IShellLinkA = {0x000214EE, 0, 0, {0xC0, 0, 0, 0, 0, 0, 0, 0x46}};
 static const GUID IID_IPersistFile = {0x0000010B, 0, 0, {0xC0, 0, 0, 0, 0, 0, 0, 0x46}};
 
-/* The folders a path needs, made where they are not there yet. */
-static BOOL make_folders(const char *path)
-{
-    char folder[SETUP_PATH_SIZE];
-
-    for (DWORD at = 3; path[at] != '\0'; at++) {
-        if (path[at] != '\\') {
-            continue;
-        }
-        for (DWORD i = 0; i < at; i++) {
-            folder[i] = path[i];
-        }
-        folder[at] = '\0';
-        if (GetFileAttributesA(folder) == INVALID_FILE_ATTRIBUTES && !CreateDirectoryA(folder, 0)) {
-            return FALSE;
-        }
-    }
-
-    return TRUE;
-}
-
 /* The folder a program is in, where its shortcut starts it. */
 static void folder_of(const char *path, char *out)
 {
@@ -133,7 +112,7 @@ static BOOL make_one(const SetupShortcut *shortcut)
     IPersistFile *file = 0;
     BOOL made = FALSE;
 
-    if (!make_folders(shortcut->path) ||
+    if (!setup_file_make_folders(shortcut->path) ||
         MultiByteToWideChar(CP_ACP, 0, shortcut->path, -1, wide, SETUP_PATH_SIZE) == 0 ||
         CoCreateInstance(&CLSID_ShellLink, 0, CLSCTX_INPROC_SERVER, &IID_IShellLinkA,
                          (void **) &link) < 0) {
