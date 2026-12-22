@@ -170,8 +170,8 @@ static void check_resumable(const Thread *next)
 
 /*
  * Eager, on every switch between threads (i386-cpu-contract section 6.2): the
- * thread giving the CPU up keeps its x87 state, and the next one gets its own
- * back or, the first time it runs, a freshly initialized unit, never the state
+ * thread giving the CPU up keeps its x87 and SSE state, and the next one gets
+ * its own back or, the first time it runs, initialized registers, never those
  * of whoever ran before it. A thread that has ended has nothing to keep.
  */
 static void keep_fpu(Thread *prev)
@@ -180,19 +180,16 @@ static void keep_fpu(Thread *prev)
         return;
     }
 
-    fpu_save(&prev->fpu);
+    fpu_keep(prev->fpu);
     prev->fpu_valid = true;
 }
 
 static void load_fpu(const Thread *next)
 {
     if (next->fpu_valid) {
-        fpu_restore(&next->fpu);
-        return;
-    }
-    fpu_reset();
-    if (next->fpu_control != 0) {
-        fpu_set_control(next->fpu_control);
+        fpu_give_back(next->fpu);
+    } else {
+        fpu_start(next->fpu_control);
     }
 }
 

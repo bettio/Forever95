@@ -7,6 +7,7 @@
 #include "fpu.h"
 
 #include "cpu.h"
+#include "cpu_sse.h"
 
 /* CR0.MP: WAIT honours TS. CR0.EM: every x87 instruction raises #NM. CR0.TS: task switched. */
 #define CR0_MONITOR_COPROCESSOR 0x00000002U
@@ -20,7 +21,18 @@
 /* Nothing an x87 can write, so reading it back means no x87 answered. */
 #define NO_ANSWER 0x5A5AU
 
-void fpu_init(void)
+/* Programs use the SSE registers, so a switch keeps them too. */
+static bool sse_kept;
+
+/* FXSAVE's area after FNINIT and with MXCSR as a reset leaves it: every exception masked. */
+static const FpuThreadState initial_state = {.bytes = {
+                                                 [0] = 0x7F,
+                                                 [1] = 0x03,
+                                                 [24] = 0x80,
+                                                 [25] = 0x1F,
+                                             }};
+
+bool fpu_init(void)
 {
     uint32_t cr0 = cpu_read_cr0();
 
@@ -33,7 +45,14 @@ void fpu_init(void)
     cr0 |= CR0_MONITOR_COPROCESSOR;
     cpu_write_cr0(cr0);
 
-    fpu_reset();
+    sse_kept = cpu_sse_reported();
+    if (sse_kept) {
+        cpu_sse_enable();
+    }
+
+    fpu_start(0);
+
+    return sse_kept;
 }
 
 /*
@@ -63,12 +82,32 @@ void fpu_restore(const FpuState *state)
     __asm__ __volatile__("frstor %0" : : "m"(*state));
 }
 
-void fpu_reset(void)
+void fpu_keep(FpuThreadState *state)
 {
-    __asm__ __volatile__("fninit");
+    if (sse_kept) {
+        cpu_sse_save(state);
+    } else {
+        fpu_save((FpuState *) state);
+    }
 }
 
-void fpu_set_control(uint16_t control)
+void fpu_give_back(const FpuThreadState *state)
 {
-    __asm__ __volatile__("fldcw %0" : : "m"(control));
+    if (sse_kept) {
+        cpu_sse_restore(state);
+    } else {
+        fpu_restore((const FpuState *) state);
+    }
+}
+
+void fpu_start(uint16_t control)
+{
+    if (sse_kept) {
+        cpu_sse_restore(&initial_state);
+    } else {
+        __asm__ __volatile__("fninit");
+    }
+    if (control != 0) {
+        __asm__ __volatile__("fldcw %0" : : "m"(control));
+    }
 }

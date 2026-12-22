@@ -7046,6 +7046,32 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         DEFINES PREEMPT
         OUT_VARIABLE x87_preempt_fixture)
 
+    # The SSE registers, which each thread has to itself where the CPU has
+    # them (ADR-661). QEMU's default CPU does; the 486 of the .486 twins does
+    # not, and there every switch keeps the x87's state alone.
+    forever95_build_pe_fixture(
+        NAME app_sse
+        SOURCE app_sse.c
+        DEF kernel32_sse.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_SSE_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME sched.sse
+        SUITE w95t.run
+        APP "${FOREVER95_APP_SSE_FIXTURE}"
+        LABELS "sched;thread"
+        EXPECT
+            "CPU: SSE registers for programs"
+            "APP_STDOUT: SSE=kept"
+            "APP_EXIT: 0"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
     # A stress run cuts every quantum to a fraction of a tick and keeps time
     # (ADR-354): the timer interrupts twenty times as often, a second still
     # counts about a hundred ticks, and spinning threads are preempted at

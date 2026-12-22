@@ -386,6 +386,17 @@ bool thread_wait_for_component_timed(WaitQueue *waiting, uint32_t ticks);
 uint32_t thread_wait_for_reply(WaitQueue *callers);
 
 /**
+ * @brief Take the memory every thread slot's x87 and SSE state is kept in
+ *
+ * Neither the thread table nor a kernel stack has the 512 bytes to spare: the
+ * table is in the kernel's image, and calls into a program that nest as deep
+ * as they may go use all of a stack but the room each has to leave.
+ *
+ * @return false when the frames could not be had
+ */
+bool thread_fpu_boot(PhysAllocator *allocator);
+
+/**
  * @brief Take the pool of critical-section objects from frames at boot
  *
  * @return false when the frames could not be had

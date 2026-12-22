@@ -66,14 +66,22 @@ FORBIDDEN_REGISTERS = [
     ("cr4", re.compile(r"%cr4\b")),
 ]
 
-# The places a later CPU's instructions may stand (ADR-400, ADR-416): the
-# functions whose names start so, and only the names given. cpu_vme_ runs
+# The places a later CPU's instructions may stand (ADR-400, ADR-416, ADR-661):
+# the functions whose names start so, and only the names given. cpu_vme_ runs
 # CPUID once EFLAGS.ID has been seen to change, and touches CR4 only where
 # CPUID reports VME; cpu_tsc_ the same, and reads the timestamp counter only
-# where CPUID reports one. An 80386 never reaches any of them.
+# where CPUID reports one; cpu_sse_ the same, for the SSE registers. An 80386
+# never reaches any of them.
 GUARDED = [
+    ("cpu_sse_", {"cpuid", "cr4", "fxsave"}),
     ("cpu_tsc_", {"cpuid", "rdtsc"}),
     ("cpu_vme_", {"cpuid", "cr4"}),
+]
+
+# The same for a test program, whose C names carry an underscore: the one that
+# checks what a program finds in the SSE registers.
+GUARDED_PE = [
+    ("_cpu_sse_", {"xmm", "mxcsr"}),
 ]
 
 PREFIXES = {
@@ -90,8 +98,8 @@ def compile_mnemonics():
     return [(name, re.compile(r"^(?:" + pattern + r")$")) for name, pattern in FORBIDDEN_MNEMONICS]
 
 
-def guarded(symbol, name):
-    return any(symbol.startswith(prefix) and name in names for prefix, names in GUARDED)
+def guarded(symbol, name, places):
+    return any(symbol.startswith(prefix) and name in names for prefix, names in places)
 
 
 def classify(mnemonic, patterns):
@@ -115,7 +123,7 @@ def has_section(objdump, path, name):
     return any(line.split()[1:2] == [name] for line in result.stdout.splitlines())
 
 
-def audit(objdump, path, patterns, options=()):
+def audit(objdump, path, patterns, options=(), places=GUARDED):
     """Return (name, where, text) for every forbidden instruction in path."""
     result = subprocess.run([objdump, "-d", "--no-show-raw-insn", *options, path],
                             capture_output=True, text=True, check=False)
@@ -145,14 +153,14 @@ def audit(objdump, path, patterns, options=()):
         where = f"{path} {symbol} {match.group(1)}"
         name = classify(words[0], patterns)
         if name is not None:
-            if not guarded(symbol, name):
+            if not guarded(symbol, name, places):
                 hits.append((name, where, text))
             continue
 
         operands = " ".join(words[1:])
         for register_name, pattern in FORBIDDEN_REGISTERS:
             if pattern.search(operands):
-                if not guarded(symbol, register_name):
+                if not guarded(symbol, register_name, places):
                     hits.append((register_name, where, text))
                 break
 
@@ -184,7 +192,7 @@ def main():
             hits.extend(audit(args.objdump, path, patterns))
             audited += 1
         for path in args.pe:
-            hits.extend(audit(args.pe_objdump, path, patterns))
+            hits.extend(audit(args.pe_objdump, path, patterns, places=GUARDED_PE))
             audited += 1
         for path in args.elf16:
             hits.extend(audit(args.objdump, path, patterns, ("-m", "i8086", "-j", ".text")))

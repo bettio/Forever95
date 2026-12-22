@@ -349,7 +349,9 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     idt_set_kernel_interrupt_handler(scheduler_kernel_interrupted);
     idt_set_user_return_handler(process_return_to_user);
     pic_init();
-    fpu_init();
+    if (fpu_init()) {
+        serial_write_line("CPU: SSE registers for programs");
+    }
     pit_init();
     set_stress();
     scheduler_time_init();
@@ -432,9 +434,9 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     shared_views_init(shared_views_machine(), VM_SHARED_VIEWS_BASE,
                       VM_SHARED_VIEWS_SIZE - SHARED_VIEWS_GRANULE);
     if (!shared_objects_boot(&boot->allocator, kernel32_mapping_teardown) ||
-        !atoms_boot(&boot->allocator) || !thread_sections_boot(&boot->allocator) ||
-        !consoles_boot(&boot->allocator) || !components_boot(&boot->allocator) ||
-        !toolhelp_boot(&boot->allocator)) {
+        !atoms_boot(&boot->allocator) || !thread_fpu_boot(&boot->allocator) ||
+        !thread_sections_boot(&boot->allocator) || !consoles_boot(&boot->allocator) ||
+        !components_boot(&boot->allocator) || !toolhelp_boot(&boot->allocator)) {
         panic("the machine's object table could not be made");
     }
     report("registry", registry_boot(&boot->allocator));

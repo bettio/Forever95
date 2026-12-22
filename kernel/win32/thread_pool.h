@@ -214,10 +214,11 @@ typedef struct Thread
 #endif
 
     /*
-     * Its x87 state while it is not running. A thread that has never been
-     * switched away from has none yet and starts from FNINIT's (ADR-061).
+     * Where its x87 and SSE state is while it is not running, in memory taken
+     * at boot (thread_fpu_boot). A thread that has never been switched away
+     * from has none yet and starts with initialized registers (ADR-061).
      */
-    FpuState fpu;
+    FpuThreadState *fpu;
     bool fpu_valid;
 
     /*

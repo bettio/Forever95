@@ -29,13 +29,26 @@ typedef struct
 
 _Static_assert(sizeof(FpuState) == FPU_STATE_SIZE, "FNSAVE writes 108 bytes");
 
+/*
+ * What a thread that is not running keeps: FXSAVE's area, the SSE registers
+ * beside the x87's state, or FNSAVE's in its first bytes on a CPU without SSE.
+ */
+#define FPU_THREAD_STATE_SIZE 512U
+
+typedef struct
+{
+    uint8_t bytes[FPU_THREAD_STATE_SIZE];
+} __attribute__((aligned(16))) FpuThreadState;
+
 /**
- * @brief Let programs use the x87 and put it in its initial state
+ * @brief Let programs use the x87, and the SSE registers where the CPU has them
  *
  * Sets CR0 so an x87 instruction runs on the unit instead of raising #NM,
  * and never traps for a lazy switch: the switch is eager (ADR-061).
+ *
+ * @return Whether programs can use the SSE registers (ADR-661)
  */
-void fpu_init(void);
+bool fpu_init(void);
 
 /**
  * @brief Check that there is an x87 and it answers as one after FNINIT
@@ -43,27 +56,37 @@ void fpu_init(void);
 bool fpu_is_present(void);
 
 /**
- * @brief Save the x87 state into a thread's area
+ * @brief Save the x87 state as a CONTEXT's FloatSave holds it
  *
- * FNSAVE also reinitializes the unit, so nothing of this thread's state is
- * left behind for the next one.
+ * FNSAVE also reinitializes the unit. The SSE registers stay as they are, as
+ * in fpu_restore: a Windows 95 CONTEXT has no place for them.
  */
 void fpu_save(FpuState *state);
 
 /**
- * @brief Load a thread's saved x87 state
+ * @brief Load an x87 state fpu_save saved
  */
 void fpu_restore(const FpuState *state);
 
 /**
- * @brief Give the x87 the state a new thread starts with
+ * @brief Keep the registers of a thread that gives the CPU up
+ *
+ * The x87 is reinitialized, so nothing of this thread's state is left behind
+ * for the next one, which gets the rest replaced by its own.
  */
-void fpu_reset(void);
+void fpu_keep(FpuThreadState *state);
 
 /**
- * @brief Load the x87 control word
+ * @brief Give a thread back the registers fpu_keep kept
  */
-void fpu_set_control(uint16_t control);
+void fpu_give_back(const FpuThreadState *state);
+
+/**
+ * @brief Give a thread that runs for the first time initialized registers
+ *
+ * @param control The x87 control word it starts with, or 0 for FNINIT's
+ */
+void fpu_start(uint16_t control);
 
 #ifdef __cplusplus
 }

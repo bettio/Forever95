@@ -41,6 +41,9 @@
 static ThreadPool thread_pool;
 static Thread *current_thread;
 
+/* One for each slot of the pool. */
+static FpuThreadState *fpu_states;
+
 /*
  * A critical section's state, which Windows 95 keeps out of the program's
  * structure: the structure only names the object (ADR-160). The object also
@@ -204,6 +207,7 @@ thread_error_t thread_create(Win32Process *process, AddressSpace *space, uint32_
         return ThreadNoMemory;
     }
     mark_kernel_stack(&thread->kernel_stack);
+    thread->fpu = &fpu_states[slot];
 
     if (!reserve_stack(space, stack_size, thread) || !commit_block(space, thread)) {
         thread_destroy(space, thread);
@@ -785,6 +789,19 @@ void thread_sleep(uint32_t ticks)
     wait->has_deadline = ticks != THREAD_NO_DEADLINE;
     wait->deadline = scheduler_ticks() + ticks;
     scheduler_block();
+}
+
+bool thread_fpu_boot(PhysAllocator *allocator)
+{
+    PhysRange range;
+
+    if (phys_allocate_aligned_range(allocator, THREAD_POOL_SIZE * sizeof(FpuThreadState),
+                                    PHYS_FRAME_SIZE, &range) != PhysOk) {
+        return false;
+    }
+    fpu_states = phys_to_virt(range.base);
+
+    return true;
 }
 
 bool thread_sections_boot(PhysAllocator *allocator)
