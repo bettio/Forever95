@@ -22937,6 +22937,45 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A folder named by a path that ends in a backslash, as a picture viewer
+    # asks for the names its folder tree starts with: the backslash adds
+    # nothing where the path is looked up, and leaves no name where the
+    # attributes are given.
+    forever95_build_pe_fixture(
+        NAME app_shell_file_info_folder
+        SOURCE app_shell_file_info_folder.c
+        DEF kernel32_shell_file_info_folder.def
+        LIBRARIES shell32_shell_file_info_folder.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE shell_file_info_folder_fixture)
+
+    get_property(file_info_test_disk GLOBAL PROPERTY FOREVER95_DISK_folders)
+    forever95_add_qemu_test(
+        NAME shell.file_info_folder
+        SUITE w95t.run
+        APP "${shell_file_info_folder_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${file_info_test_disk}"
+        TIMEOUT 60
+        LABELS "gui;component"
+        EXPECT
+            "CHECK: volume_offered PASS"
+            "APP_STDOUT: C:\\FOLD <Fold> <File Folder>\r"
+            "APP_STDOUT: C:\\FOLD\\ <Fold> <File Folder>\r"
+            "APP_STDOUT: C:\\FOLD\\Sub Folder\\ <Sub Folder> <File Folder>\r"
+            "APP_STDOUT: C:\\WINDOWS\\Desktop\\ <Desktop> <File Folder>\r"
+            "APP_STDOUT: C:\\NOWHERE\\ refused <> <>\r"
+            "APP_STDOUT: C:\\ < (C:)> <File Folder>\r"
+            "APP_STDOUT: C:\\FOLD as a folder <Fold> <File Folder>\r"
+            "APP_STDOUT: C:\\FOLD\\ as a folder <> <File Folder>\r"
+            "APP_EXIT: 0"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # SHELL.EXE's folder windows as they open (ADR-227): one a folder, each on a
     # thread of its own, sized and placed as run 11 measured, found again in
     # any spelling and restored, Backspace bringing up the parent's, and every

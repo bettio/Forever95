@@ -484,6 +484,15 @@ static bool find_target(const char *path, uint32_t given_attributes, bool use_gi
             target->given_mismatch = true;
         }
     } else {
+        /*
+         * The path is made a list of items to be looked up, and a backslash at
+         * its end adds none (Q113PARS, windows_slash): the folder has its name.
+         */
+        char *end = target->full + strlen(target->full);
+
+        if (end[-1] == '\\') {
+            end[-1] = '\0';
+        }
         if (kernel32_served_attributes(target->full, &attributes) != ERROR_SUCCESS) {
             thread_set_last_error(ERROR_FILE_NOT_FOUND);
             return false;
