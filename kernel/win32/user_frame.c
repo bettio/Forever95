@@ -13,13 +13,10 @@
 #include "fpu.h"
 #include "gdt.h"
 #include "idt.h"
+#include "ldt_table.h"
 #include "libk.h"
 #include "process.h"
 #include "thread.h"
-
-#ifdef CONFIG_GUI
-#include "ldt_table.h"
-#endif
 
 /*
  * The flags a program may set: the arithmetic ones, TF, DF, AC and ID. IF
@@ -76,7 +73,6 @@ void user_frame_continue(TrapFrame *frame, uint32_t context_address)
     }
 }
 
-#ifdef CONFIG_GUI
 /* The entry an LDT selector names in the running process's table, as the processor will read it. */
 static bool local_descriptor(uint32_t selector, LdtDescriptor *descriptor)
 {
@@ -85,20 +81,15 @@ static bool local_descriptor(uint32_t selector, LdtDescriptor *descriptor)
     return thread != NULL && thread->process != NULL &&
            ldt_table_find(process_ldt(thread->process), selector, descriptor);
 }
-#endif
 
 static bool returnable_data(uint32_t slot)
 {
     uint32_t selector = TRAP_FRAME_SELECTOR(slot);
 
     if ((selector & SELECTOR_LOCAL) != 0) {
-#ifdef CONFIG_GUI
         LdtDescriptor descriptor;
 
         return local_descriptor(selector, &descriptor) && ldt_data_loadable(descriptor);
-#else
-        return false;
-#endif
     }
 
     return (selector & ~3U) == 0 || selector == GDT_SELECTOR_USER_CODE ||
@@ -106,57 +97,62 @@ static bool returnable_data(uint32_t slot)
 }
 
 /*
- * Whether the return would fault on CS, and with which error code. A table
- * holds only present descriptors (ldt_check), so what the processor would
- * raise is #GP: on the selector, or with 0 for an EIP past CS's limit.
+ * Whether the return would fault on CS, and how: #GP on the selector, #NP
+ * for a segment that is not present, or #GP(0) for an EIP past CS's limit
+ * (Intel SDM vol. 2, IRET).
  */
-static bool code_refused(const TrapFrame *frame, uint32_t *error_code)
+static bool code_refused(const TrapFrame *frame, UserFrameFault *fault)
 {
     uint32_t selector = TRAP_FRAME_SELECTOR(frame->cs);
+    LdtDescriptor descriptor;
 
-    *error_code = selector & ~3U;
+    fault->vector = IDT_VECTOR_GENERAL_PROTECTION;
+    fault->error_code = selector & ~3U;
     if ((selector & SELECTOR_LOCAL) == 0) {
         return selector != GDT_SELECTOR_USER_CODE;
     }
-
-#ifdef CONFIG_GUI
-    LdtDescriptor descriptor;
-
-    if ((selector & 3U) != SELECTOR_RPL_3 || !local_descriptor(selector, &descriptor) ||
-        !ldt_code_loadable(descriptor, 0)) {
+    if ((selector & 3U) != SELECTOR_RPL_3 || !local_descriptor(selector, &descriptor)) {
+        return true;
+    }
+    if (!ldt_code_loadable(descriptor, 0)) {
+        if (ldt_code_loadable(ldt_descriptor_as_present(descriptor), 0)) {
+            fault->vector = IDT_VECTOR_NOT_PRESENT;
+        }
         return true;
     }
     if (!ldt_code_loadable(descriptor, frame->eip)) {
-        *error_code = 0;
+        fault->error_code = 0;
         return true;
     }
 
     return false;
-#else
-    return true;
-#endif
 }
 
-static bool stack_refused(const TrapFrame *frame, uint32_t *error_code)
+/* The same for SS: a segment that is not present raises #SS. */
+static bool stack_refused(const TrapFrame *frame, UserFrameFault *fault)
 {
     uint32_t selector = TRAP_FRAME_SELECTOR(frame->user_ss);
+    LdtDescriptor descriptor;
 
-    *error_code = selector & ~3U;
+    fault->vector = IDT_VECTOR_GENERAL_PROTECTION;
+    fault->error_code = selector & ~3U;
     if ((selector & SELECTOR_LOCAL) == 0) {
         return selector != GDT_SELECTOR_USER_DATA;
     }
+    if ((selector & 3U) != SELECTOR_RPL_3 || !local_descriptor(selector, &descriptor)) {
+        return true;
+    }
+    if (!ldt_stack_loadable(descriptor)) {
+        if (ldt_stack_loadable(ldt_descriptor_as_present(descriptor))) {
+            fault->vector = IDT_VECTOR_STACK_FAULT;
+        }
+        return true;
+    }
 
-#ifdef CONFIG_GUI
-    LdtDescriptor descriptor;
-
-    return (selector & 3U) != SELECTOR_RPL_3 || !local_descriptor(selector, &descriptor) ||
-           !ldt_stack_loadable(descriptor);
-#else
-    return true;
-#endif
+    return false;
 }
 
-bool user_frame_returnable(TrapFrame *frame, uint32_t *error_code_out)
+bool user_frame_returnable(TrapFrame *frame, UserFrameFault *fault_out)
 {
     /* The IRET loads a virtual-8086 frame's segments as paragraphs, which cannot fault. */
     if (trap_frame_from_v86(frame)) {
@@ -171,13 +167,13 @@ bool user_frame_returnable(TrapFrame *frame, uint32_t *error_code_out)
         }
     }
 
-    return !code_refused(frame, error_code_out) && !stack_refused(frame, error_code_out);
+    return !code_refused(frame, fault_out) && !stack_refused(frame, fault_out);
 }
 
-void user_frame_refuse(TrapFrame *frame, uint32_t error_code)
+void user_frame_refuse(TrapFrame *frame, const UserFrameFault *fault)
 {
     /* What the processor raises at the return, in the program instead. */
-    frame->vector = IDT_VECTOR_GENERAL_PROTECTION;
-    frame->error_code = error_code;
+    frame->vector = fault->vector;
+    frame->error_code = fault->error_code;
     process_fault(frame, 0);
 }

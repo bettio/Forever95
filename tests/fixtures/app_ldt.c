@@ -5,9 +5,10 @@
  */
 
 /*
- * ADR-267: a process's own descriptor table, as a VM host will use it. 16-bit
+ * ADR-267: a process's own descriptor table, as a VM host uses it. 16-bit
  * code is entered through it and comes back; what the table refuses changes
- * nothing; a frame's selectors outlive a call while their entries stand and
+ * nothing, and it takes a program's segment over any addresses, present or not
+ * (ADR-333); a frame's selectors outlive a call while their entries stand and
  * are nulled once cleared; a thread preempted in 16-bit code goes on there;
  * the table grows; and a child has none of it. Each check is a bit of the exit
  * code (ADR-029).
@@ -335,16 +336,11 @@ static int rights_right(void)
 static int refused_right(void)
 {
     static const unsigned long kinds[][4] = {
-        {0x400000UL, 0xFFUL, 0x92UL, FLAGS_16BIT},       /* ring 0 */
-        {0x400000UL, 0xFFUL, 0x72UL, FLAGS_16BIT},       /* not present */
-        {0x400000UL, 0xFFUL, 0xE2UL, FLAGS_16BIT},       /* an LDT */
-        {0x400000UL, 0xFFUL, 0xECUL, FLAGS_16BIT},       /* a call gate */
-        {0x400000UL, 0xFFUL, 0xFEUL, FLAGS_16BIT},       /* conforming code */
-        {0x400000UL, 0xFFUL, DATA16, 0x2UL},             /* the reserved bit */
-        {0x400000UL, 0xFFFUL, 0xF6UL, 0x4UL},            /* 32-bit expand-down */
-        {0x3FF000UL, 0xFFFUL, DATA16, FLAGS_16BIT},      /* below the arena */
-        {0x7FFF0001UL, 0xFFFFUL, DATA16, FLAGS_16BIT},   /* past it */
-        {0x400000UL, 0xFFFFFUL, DATA16, FLAGS_GRANULAR_32BIT}, /* 4 GiB */
+        {0x400000UL, 0xFFUL, 0x92UL, FLAGS_16BIT}, /* ring 0 */
+        {0x400000UL, 0xFFUL, 0xB2UL, FLAGS_16BIT}, /* ring 1 */
+        {0x400000UL, 0xFFUL, 0xE2UL, FLAGS_16BIT}, /* an LDT */
+        {0x400000UL, 0xFFUL, 0xECUL, FLAGS_16BIT}, /* a call gate */
+        {0, 0, 0, 0},                              /* an empty entry */
     };
     int right = 1;
 
@@ -384,6 +380,35 @@ static int refused_right(void)
     edge->selector = SELECTOR(REFUSED_INDEX);
     edge->count = 1;
     right = right && ldt_set(edge) == ERROR_NOACCESS;
+
+    return right && rights(SELECTOR(REFUSED_INDEX)) == 0;
+}
+
+/*
+ * What a DPMI client may set, each put and read back by the processor: LAR's
+ * answer, which a segment that is not present has too, and LSL's limit.
+ */
+static int taken_right(void)
+{
+    static const unsigned long kinds[][6] = {
+        {0UL, 0xFFFFFUL, DATA16, FLAGS_GRANULAR_32BIT, 0x00C0F200UL, 0xFFFFFFFFUL}, /* 4 GiB */
+        {0x400UL, 0x2FFUL, DATA16, FLAGS_16BIT, 0x0000F200UL, 0x2FFUL},      /* the low megabyte */
+        {0xC0000000UL, 0xFFFFUL, DATA16, FLAGS_16BIT, 0x0000F200UL, 0xFFFFUL}, /* the kernel's */
+        {0xFFFFFFFFUL, 0xFFFFUL, DATA16, FLAGS_16BIT, 0x0000F200UL, 0xFFFFUL}, /* one that wraps */
+        {0x400000UL, 0xFFUL, 0x72UL, FLAGS_16BIT, 0x00007200UL, 0xFFUL},     /* not present */
+        {0x400000UL, 0xFFUL, 0xFEUL, FLAGS_16BIT, 0x0000FE00UL, 0xFFUL},     /* conforming code */
+        {0x400000UL, 0xFFFUL, 0xF6UL, 0x4UL, 0x0040F600UL, 0xFFFUL},         /* 32-bit expand-down */
+    };
+    int right = 1;
+
+    for (unsigned long kind = 0; kind < sizeof(kinds) / sizeof(kinds[0]); kind++) {
+        Descriptor made = descriptor(kinds[kind][0], kinds[kind][1], kinds[kind][2], kinds[kind][3]);
+
+        right = right && ldt_set_one(REFUSED_INDEX, made) == 0 &&
+                rights(SELECTOR(REFUSED_INDEX)) == kinds[kind][4] &&
+                limit_of(SELECTOR(REFUSED_INDEX)) == kinds[kind][5];
+    }
+    ldt_clear(SELECTOR(REFUSED_INDEX), 1);
 
     return right && rights(SELECTOR(REFUSED_INDEX)) == 0;
 }
@@ -528,6 +553,9 @@ void mainCRTStartup(void)
     }
     if (refused_right()) {
         bits |= APP_LDT_REFUSED;
+    }
+    if (taken_right()) {
+        bits |= APP_LDT_TAKEN;
     }
     if (all_or_none_right()) {
         bits |= APP_LDT_ALL_OR_NONE;

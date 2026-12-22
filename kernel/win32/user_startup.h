@@ -488,7 +488,7 @@ extern "C" {
  * entry, or with none in and ERROR_INVALID_PARAMETER (a descriptor ldt_check
  * refuses, or entries past the 8192nd), ERROR_NOT_ENOUGH_MEMORY or
  * ERROR_NOACCESS. SYSCALL_LDT_CLEAR empties ECX's entry and the EDX - 1 after
- * it, those the table has, and EAX comes back 0. GUI builds only.
+ * it, those the table has, and EAX comes back 0.
  */
 #define SYSCALL_LDT_SET 0xF026
 #define SYSCALL_LDT_CLEAR 0xF027
@@ -499,7 +499,7 @@ extern "C" {
  * outside the stack the kernel made for the thread, names none, and such a
  * fault ends the process (ADR-268). FS reaches only the block's first 16
  * bytes, so a VM host writes the word at its linear address, which
- * SYSCALL_FLAT_STACK_FIELD answers in EAX. GUI builds only.
+ * SYSCALL_FLAT_STACK_FIELD answers in EAX.
  */
 #define THREAD_FLAT_STACK_OFFSET 0xFFCU
 #define SYSCALL_FLAT_STACK_FIELD 0xF028

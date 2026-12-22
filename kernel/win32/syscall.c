@@ -18,6 +18,7 @@
 #include "init_services.h"
 #include "k32_registry.h"
 #include "kernel32.h"
+#include "ldt_table.h"
 #include "libk.h"
 #include "panic.h"
 #include "process.h"
@@ -40,7 +41,6 @@
 
 #ifdef CONFIG_GUI
 #include "gdi32.h"
-#include "ldt_table.h"
 #include "served.h"
 #include "shell32.h"
 #include "user32.h"
@@ -495,6 +495,8 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         frame->eax = shell32_malloc_query(frame->ecx, frame->edx);
         return;
 
+#endif
+
     case SYSCALL_LDT_SET:
         frame->eax = ldt_table_serve_set(process_ldt(process_current()), process_space()->allocator,
                                          frame->ecx);
@@ -508,7 +510,6 @@ static void serve_private(TrapFrame *frame, uint32_t id)
     case SYSCALL_FLAT_STACK_FIELD:
         frame->eax = thread_current()->tib + THREAD_FLAT_STACK_OFFSET;
         return;
-#endif
 
     case SYSCALL_WAIT_THREAD:
         frame->eax = thread_wait(frame->ecx);

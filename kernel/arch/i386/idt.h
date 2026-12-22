@@ -17,6 +17,10 @@ extern "C" {
 /** Breakpoint vector, raised by int3. */
 #define IDT_VECTOR_BREAKPOINT 3
 
+/** What loading CS or a data segment register with a segment that is not present raises, and SS. */
+#define IDT_VECTOR_NOT_PRESENT 11
+#define IDT_VECTOR_STACK_FAULT 12
+
 /** General protection, which a selector the processor refuses raises. */
 #define IDT_VECTOR_GENERAL_PROTECTION 13
 

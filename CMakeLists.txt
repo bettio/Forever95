@@ -253,6 +253,7 @@ add_library(forever95_core OBJECT
     kernel/arch/i386/exceptions.S
     kernel/arch/i386/fpu.c
     kernel/arch/i386/gdt.c
+    kernel/arch/i386/ldt_check.c
     kernel/arch/i386/idt.c
     kernel/arch/i386/irq.c
     kernel/arch/i386/paging.c
@@ -376,6 +377,7 @@ add_library(forever95_core OBJECT
     kernel/win32/vm_host.c
     kernel/win32/deadlines.c
     kernel/win32/kernel_lock.c
+    kernel/win32/ldt_table.c
     kernel/win32/run_queue.c
     kernel/win32/wait_queue.c
     kernel/win32/object_pool.c
@@ -491,8 +493,6 @@ if(FOREVER95_GUI)
         kernel/input/ps2_mouse.c
         kernel/input/input_system.c
         kernel/arch/i386/i8042.c
-        kernel/arch/i386/ldt_check.c
-        kernel/win32/ldt_table.c
         kernel/win32/gdi32/gdi32_registry.c
         kernel/win32/gdi32/text.c
         kernel/win32/gdi32/object.c

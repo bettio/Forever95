@@ -15,6 +15,7 @@
 
 /* Access bytes: present, DPL 3, code or data. */
 #define CODE_READABLE 0xFAU
+#define CODE_NOT_PRESENT 0x7AU
 #define CODE_EXECUTE_ONLY 0xF8U
 #define CODE_CONFORMING 0xFEU
 #define DATA_WRITABLE 0xF2U
@@ -42,44 +43,48 @@ static LdtDescriptor make(uint32_t base, uint32_t limit, uint32_t access, uint32
     return descriptor;
 }
 
-void test_ldt_check(void)
+/* What a table may hold: any code or data at privilege 3, wherever it lies and however far it
+ * reaches. */
+static void test_allowed(void)
 {
-    host_expect("16-bit readable code in the arena",
+    host_expect("16-bit readable code",
                 ldt_descriptor_allowed(make(0x400000U, 0xFFFFU, CODE_READABLE, FLAGS_16BIT)));
-    host_expect("16-bit data in the arena",
+    host_expect("16-bit data",
                 ldt_descriptor_allowed(make(0x400000U, 0xFFFFU, DATA_WRITABLE, FLAGS_16BIT)));
-    host_expect("a segment ending at the arena's last byte",
-                ldt_descriptor_allowed(make(0x7FFF0000U, 0xFFFFU, DATA_WRITABLE, FLAGS_16BIT)));
-    host_expect("one byte past the arena",
-                !ldt_descriptor_allowed(make(0x7FFF0001U, 0xFFFFU, DATA_WRITABLE, FLAGS_16BIT)));
-    host_expect("a base below the arena",
-                !ldt_descriptor_allowed(make(0x3FF000U, 0xFFFU, DATA_WRITABLE, FLAGS_16BIT)));
-    host_expect(
-        "4 GiB from the arena's start",
-        !ldt_descriptor_allowed(make(0x400000U, 0xFFFFFU, DATA_WRITABLE, FLAGS_GRANULAR_32BIT)));
+    host_expect("the low megabyte's",
+                ldt_descriptor_allowed(make(0x000400U, 0x2FFU, DATA_WRITABLE, FLAGS_16BIT)));
+    host_expect("4 GiB from 0",
+                ldt_descriptor_allowed(make(0U, 0xFFFFFU, DATA_WRITABLE, FLAGS_GRANULAR_32BIT)));
+    host_expect("a base where the kernel is, whose pages keep it out",
+                ldt_descriptor_allowed(make(0xC0000000U, 0xFFFFU, DATA_WRITABLE, FLAGS_16BIT)));
+    host_expect("one that wraps at 4 GiB",
+                ldt_descriptor_allowed(make(0xFFFFFFFFU, 0xFFFFU, DATA_WRITABLE, FLAGS_16BIT)));
     host_expect_u32("a granular limit counts pages",
                     ldt_descriptor_limit(make(0x400000U, 1U, DATA_WRITABLE, FLAGS_GRANULAR_32BIT)),
                     0x1FFFU);
     host_expect_u32("the base from its three pieces",
                     ldt_descriptor_base(make(0x12345678U, 0xFU, DATA_WRITABLE, FLAGS_16BIT)),
                     0x12345678U);
-    host_expect("ring 0 data", !ldt_descriptor_allowed(make(0x400000U, 0xFFU, DATA_RING0, 0)));
-    host_expect("not present",
-                !ldt_descriptor_allowed(make(0x400000U, 0xFFU, DATA_NOT_PRESENT, 0)));
-    host_expect("a system descriptor",
-                !ldt_descriptor_allowed(make(0x400000U, 0xFFU, SYSTEM_LDT, 0)));
-    host_expect("a call gate", !ldt_descriptor_allowed(make(0x400000U, 0xFFU, CALL_GATE, 0)));
+    host_expect("one that is not present",
+                ldt_descriptor_allowed(make(0x400000U, 0xFFU, DATA_NOT_PRESENT, 0)));
     host_expect("conforming code",
-                !ldt_descriptor_allowed(make(0x400000U, 0xFFFFU, CODE_CONFORMING, 0)));
-    host_expect("the reserved bit",
-                !ldt_descriptor_allowed(make(0x400000U, 0xFFFFU, DATA_WRITABLE, FLAGS_RESERVED)));
+                ldt_descriptor_allowed(make(0x400000U, 0xFFFFU, CODE_CONFORMING, 0)));
+    host_expect("the bit the 386 reserves, which it does not read",
+                ldt_descriptor_allowed(make(0x400000U, 0xFFFFU, DATA_WRITABLE, FLAGS_RESERVED)));
     host_expect("16-bit expand-down data",
                 ldt_descriptor_allowed(make(0x400000U, 0x0FFFU, DATA_EXPAND_DOWN, FLAGS_16BIT)));
-    host_expect("32-bit expand-down data reaches 4 GiB",
-                !ldt_descriptor_allowed(make(0x400000U, 0x0FFFU, DATA_EXPAND_DOWN, FLAGS_32BIT)));
-    host_expect("16-bit expand-down data whose 64 KiB passes the arena",
-                !ldt_descriptor_allowed(make(0x7FFF8000U, 0x0FFFU, DATA_EXPAND_DOWN, FLAGS_16BIT)));
+    host_expect("32-bit expand-down data",
+                ldt_descriptor_allowed(make(0x400000U, 0x0FFFU, DATA_EXPAND_DOWN, FLAGS_32BIT)));
+    host_expect("not ring 0 data", !ldt_descriptor_allowed(make(0x400000U, 0xFFU, DATA_RING0, 0)));
+    host_expect("nor a system descriptor",
+                !ldt_descriptor_allowed(make(0x400000U, 0xFFU, SYSTEM_LDT, 0)));
+    host_expect("nor a call gate", !ldt_descriptor_allowed(make(0x400000U, 0xFFU, CALL_GATE, 0)));
+    host_expect("nor an empty entry", !ldt_descriptor_allowed(make(0, 0, 0, 0)));
+}
 
+/* What each register may be loaded with, and what only the present bit keeps out. */
+static void test_loadable(void)
+{
     LdtDescriptor code = make(0x400000U, 0x0FFFU, CODE_READABLE, FLAGS_16BIT);
     host_expect("CS at its limit", ldt_code_loadable(code, 0x0FFFU));
     host_expect("CS past its limit", !ldt_code_loadable(code, 0x1000U));
@@ -94,4 +99,21 @@ void test_ldt_check(void)
                 !ldt_data_loadable(make(0x400000U, 0xFFFFU, CODE_EXECUTE_ONLY, 0)));
     host_expect("DS with read-only data",
                 ldt_data_loadable(make(0x400000U, 0xFFFFU, DATA_READ_ONLY, 0)));
+
+    LdtDescriptor absent_code = make(0x400000U, 0x0FFFU, CODE_NOT_PRESENT, FLAGS_16BIT);
+    LdtDescriptor absent_data = make(0x400000U, 0x0FFFU, DATA_NOT_PRESENT, FLAGS_16BIT);
+
+    host_expect("CS not present", !ldt_code_loadable(absent_code, 0));
+    host_expect("but for that bit", ldt_code_loadable(ldt_descriptor_as_present(absent_code), 0));
+    host_expect("SS not present", !ldt_stack_loadable(absent_data));
+    host_expect("but for its bit", ldt_stack_loadable(ldt_descriptor_as_present(absent_data)));
+    host_expect("DS not present", !ldt_data_loadable(absent_data));
+    host_expect("the bit does not make an empty entry code",
+                !ldt_code_loadable(ldt_descriptor_as_present(make(0, 0, 0, 0)), 0));
+}
+
+void test_ldt_check(void)
+{
+    test_allowed();
+    test_loadable();
 }

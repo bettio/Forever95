@@ -82,10 +82,6 @@ static void test_sets(void)
     host_expect("neither set", cpu_segment_get(&vm, pair, &now) && now.high == 0);
     host_expect_u32("the backend not asked", fake.sets, 0);
 
-    descriptors[1] = cpu_descriptor(0x00100000, 0x0FFF, CpuSegmentData16);
-    host_expect("below the arena refused", !cpu_segments_set(&vm, pair, 2, descriptors));
-    descriptors[1] = cpu_descriptor(0x7FFFF000, 0x1FFF, CpuSegmentData16);
-    host_expect("past it refused", !cpu_segments_set(&vm, pair, 2, descriptors));
     descriptors[1] = cpu_descriptor(base + 0x1000, 0x0FFF, CpuSegmentData16);
     descriptors[1].high &= ~0x1000U;
     host_expect("a system descriptor refused", !cpu_segments_set(&vm, pair, 2, descriptors));
@@ -110,6 +106,12 @@ static void test_sets(void)
     cpu_segments_clear(&vm, pair, 2);
     host_expect("cleared", cpu_segment_get(&vm, pair, &now) && now.high == 0 && now.low == 0);
     host_expect_u32("by the backend too", fake.clears, 1);
+
+    /* The whole of the address space, as a DOS extender's program has it (ADR-333). */
+    descriptors[0] = cpu_descriptor(0, 0xFFFFFFFF, CpuSegmentData16);
+    host_expect("from 0 to 4 GB", cpu_segments_set(&vm, pair, 1, descriptors));
+    host_expect("in pages", cpu_segment_get(&vm, pair, &now) && now.low == 0x0000FFFF &&
+                                now.high == 0x008FF300);
 }
 
 /* An address is inside its segment's limit, up for code and data, down for expand-down data. */

@@ -30,6 +30,13 @@ extern "C" {
  */
 void user_frame_continue(TrapFrame *frame, uint32_t context_address);
 
+/** The fault a return to ring 3 would raise on its code or stack selector */
+typedef struct
+{
+    uint32_t vector;
+    uint32_t error_code;
+} UserFrameFault;
+
 /**
  * @brief Make a frame going back to ring 3 one the processor can return with,
  *        if only its data segment registers stand in the way
@@ -42,10 +49,10 @@ void user_frame_continue(TrapFrame *frame, uint32_t context_address);
  * the decision holds only until something can change it (ADR-353).
  *
  * @param frame The frame about to be returned with
- * @param error_code_out Where a refused code or stack selector's #GP error code goes
+ * @param fault_out Where the fault a refused code or stack selector would raise goes
  * @return false when the code or stack selector cannot be returned to
  */
-bool user_frame_returnable(TrapFrame *frame, uint32_t *error_code_out);
+bool user_frame_returnable(TrapFrame *frame, UserFrameFault *fault_out);
 
 /**
  * @brief End a frame that cannot be returned to as the fault the return would raise
@@ -54,9 +61,9 @@ bool user_frame_returnable(TrapFrame *frame, uint32_t *error_code_out);
  * fault does (ADR-264).
  *
  * @param frame The frame user_frame_returnable() refused
- * @param error_code The error code it gave
+ * @param fault The fault it gave
  */
-void user_frame_refuse(TrapFrame *frame, uint32_t error_code);
+void user_frame_refuse(TrapFrame *frame, const UserFrameFault *fault);
 
 #ifdef __cplusplus
 }

@@ -21,21 +21,21 @@ typedef struct
     uint32_t high;
 } LdtDescriptor;
 
-/** The arena a program's descriptors may span, as its pages may (ADR-055). */
-#define LDT_ARENA_BASE 0x00400000U
-#define LDT_ARENA_END 0x80000000U
-
 /**
  * @brief Whether a program may put a descriptor in its own table
  *
- * Only what a ring 3 program could have from the processor anyway: a present
- * code or data segment at DPL 3, never conforming code, never a system
- * descriptor or a gate (a call gate would be a way into ring 0), and only
- * over the program's own arena, without wrapping. An expand-down segment
- * must be a 16-bit one, whose top is 64 KiB above its base: a 32-bit one
- * reaches up to 4 GiB.
+ * Any code or data segment at DPL 3, over any addresses, present or not: it
+ * reaches nothing the flat segments every program has do not, and what a
+ * program may touch is its pages' to say (ADR-333). Never a system descriptor
+ * or a gate, a call gate being a way into ring 0, nor another privilege.
  */
 bool ldt_descriptor_allowed(LdtDescriptor descriptor);
+
+/**
+ * @brief The descriptor were it present: what tells a load that faults for that alone
+ *        (#NP, or #SS for the stack) from one that faults whatever the bit says
+ */
+LdtDescriptor ldt_descriptor_as_present(LdtDescriptor descriptor);
 
 /** @brief The descriptor's base address */
 uint32_t ldt_descriptor_base(LdtDescriptor descriptor);
@@ -43,13 +43,14 @@ uint32_t ldt_descriptor_base(LdtDescriptor descriptor);
 /** @brief The descriptor's last valid offset, its granularity applied */
 uint32_t ldt_descriptor_limit(LdtDescriptor descriptor);
 
-/** @brief Whether CS may be loaded with the descriptor and go on at @p eip */
+/** @brief Whether CS may be loaded with the descriptor, present, and go on at @p eip */
 bool ldt_code_loadable(LdtDescriptor descriptor, uint32_t eip);
 
 /** @brief Whether SS may be loaded with the descriptor: present writable data at DPL 3 */
 bool ldt_stack_loadable(LdtDescriptor descriptor);
 
-/** @brief Whether DS, ES, FS or GS may be loaded with it: data, or readable code, at DPL 3 */
+/** @brief Whether DS, ES, FS or GS may be loaded with it: present data, or readable code, at DPL 3
+ */
 bool ldt_data_loadable(LdtDescriptor descriptor);
 
 #ifdef __cplusplus

@@ -71,14 +71,12 @@ void gdt_set_thread_data(uint32_t base, uint32_t size);
  */
 void gdt_install_task_state(uint32_t base, uint32_t size);
 
-#ifdef CONFIG_GUI
 /**
  * @brief Point the LDT's descriptor at a process's own table and load LDTR from it
  *
  * A size of 0 empties the descriptor and loads no table (ADR-267).
  */
 void gdt_set_local_table(uint32_t base, uint32_t size);
-#endif
 
 /**
  * @brief Load FS with the thread-data selector

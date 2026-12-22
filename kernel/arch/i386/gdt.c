@@ -168,7 +168,6 @@ void gdt_set_thread_data(uint32_t base, uint32_t size)
     load();
 }
 
-#ifdef CONFIG_GUI
 /*
  * LLDT reads the descriptor from the table in memory, so no LGDT is needed;
  * LDTR keeps what it read, so it is loaded again whenever the table moves.
@@ -184,7 +183,6 @@ void gdt_set_local_table(uint32_t base, uint32_t size)
     set_entry(index_of(GDT_SELECTOR_LDT), base, size - 1U, ACCESS_LOCAL_TABLE, FLAGS_SYSTEM);
     __asm__ __volatile__("lldt %w0" : : "r"((uint16_t) GDT_SELECTOR_LDT) : "memory");
 }
-#endif
 
 void gdt_load_thread_selector(void)
 {

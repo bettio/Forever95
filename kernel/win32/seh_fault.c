@@ -112,7 +112,6 @@ static void fill_context(CONTEXT *context, const TrapFrame *frame)
     context->SegSs = TRAP_FRAME_SELECTOR(frame->user_ss);
 }
 
-#ifdef CONFIG_GUI
 /*
  * The flat stack the thread block names for a fault taken elsewhere. The word
  * is the program's to write, so it is held to the stack the kernel made for
@@ -136,7 +135,6 @@ static bool named_stack(uint32_t *below)
 
     return true;
 }
-#endif
 
 bool seh_fault_deliver(TrapFrame *frame, uint32_t code, uint32_t cr2, uint32_t *record_address)
 {
@@ -146,14 +144,8 @@ bool seh_fault_deliver(TrapFrame *frame, uint32_t code, uint32_t cr2, uint32_t *
     /* Below the stack pointer, which nothing else uses: interrupts take the kernel's stack. */
     uint32_t below = frame->user_esp;
 
-    if (!is_flat(frame)) {
-#ifdef CONFIG_GUI
-        if (!named_stack(&below)) {
-            return false;
-        }
-#else
+    if (!is_flat(frame) && !named_stack(&below)) {
         return false;
-#endif
     }
 
     fill_record(&record, frame, code, cr2);

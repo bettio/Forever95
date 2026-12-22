@@ -149,6 +149,8 @@
 #define K32_SEH_CONTINUE_SUITE "k32.seh_continue"
 #define K32_SEH_TOP_SUITE "k32.seh_top"
 #define PROCESS_FAULT_SEH_SUITE "process.fault_seh"
+#define PROCESS_LDT_SUITE "process.ldt"
+#define PROCESS_LDT_FAULT_SUITE "process.ldt_fault"
 #define DLL_WINSPOOL_SUITE "dll.winspool"
 #define DLL_WINSPOOL_STUBS_SUITE "dll.winspool_stubs"
 #define DLL_VERSION_INFO_SUITE "dll.version_info"
@@ -221,8 +223,6 @@
 #define GUI_TASKBAR_SUITE "gui.taskbar"
 #define GUI_TOPMOST_SUITE "gui.topmost"
 #define GUI_MINIMIZE_SUITE "gui.minimize"
-#define GUI_LDT_SUITE "gui.ldt"
-#define GUI_LDT_FAULT_SUITE "gui.ldt_fault"
 #define GUI_VM_PM16_SUITE "gui.vm_pm16"
 #define GUI_EXTRACT_ICON_SUITE "gui.extract_icon"
 #define DLL_SYSTEM_ORDINALS_SUITE "dll.system_ordinals"
@@ -5507,6 +5507,40 @@ static void run_foreign_ne_suite(const SuiteContext *context)
 }
 
 /*
+ * ADR-267: a process's own descriptor table, as a VM host uses it. Only the
+ * program sees its segments, so the checks are its own.
+ */
+static void run_process_ldt_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"far_call", APP_LDT_FAR_CALL},   {"rights", APP_LDT_RIGHTS},
+        {"refused", APP_LDT_REFUSED},     {"all_or_none", APP_LDT_ALL_OR_NONE},
+        {"kept", APP_LDT_KEPT},           {"nulled", APP_LDT_NULLED},
+        {"preempted", APP_LDT_PREEMPTED}, {"grown", APP_LDT_GROWN},
+        {"child", APP_LDT_CHILD},         {"taken", APP_LDT_TAKEN},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
+/*
+ * ADR-268: faults from 16-bit code reach the program's frames on the flat
+ * stack its thread names, with what a VM host needs to serve them.
+ */
+static void run_process_ldt_fault_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"int21", APP_LDTF_INT21},           {"privileged", APP_LDTF_PRIVILEGED},
+        {"breakpoint", APP_LDTF_BREAKPOINT}, {"went_on", APP_LDTF_WENT_ON},
+        {"stale_cs", APP_LDTF_STALE_CS},     {"gate", APP_LDTF_GATE},
+        {"field", APP_LDTF_FIELD},           {"kernel", APP_LDTF_KERNEL},
+        {"absent", APP_LDTF_ABSENT},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
+/*
  * ADR-271: a process's own low megabyte, given and given back, so
  * space_destroyed holds its table and its frames too.
  */
@@ -7965,39 +7999,6 @@ static void run_gui_extract_icon_checks(const SuiteContext *context)
 
     run_self_checking_application(context, extract_checks,
                                   sizeof(extract_checks) / sizeof(extract_checks[0]));
-}
-
-/*
- * ADR-267: a process's own descriptor table, as a VM host uses it. Only the
- * program sees its segments, so the checks are its own.
- */
-static void run_gui_ldt_checks(const SuiteContext *context)
-{
-    static const AppCheck checks[] = {
-        {"far_call", APP_LDT_FAR_CALL},   {"rights", APP_LDT_RIGHTS},
-        {"refused", APP_LDT_REFUSED},     {"all_or_none", APP_LDT_ALL_OR_NONE},
-        {"kept", APP_LDT_KEPT},           {"nulled", APP_LDT_NULLED},
-        {"preempted", APP_LDT_PREEMPTED}, {"grown", APP_LDT_GROWN},
-        {"child", APP_LDT_CHILD},
-    };
-
-    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
-}
-
-/*
- * ADR-268: faults from 16-bit code reach the program's frames on the flat
- * stack its thread names, with what a VM host needs to serve them.
- */
-static void run_gui_ldt_fault_checks(const SuiteContext *context)
-{
-    static const AppCheck checks[] = {
-        {"int21", APP_LDTF_INT21},           {"privileged", APP_LDTF_PRIVILEGED},
-        {"breakpoint", APP_LDTF_BREAKPOINT}, {"went_on", APP_LDTF_WENT_ON},
-        {"stale_cs", APP_LDTF_STALE_CS},     {"gate", APP_LDTF_GATE},
-        {"field", APP_LDTF_FIELD},
-    };
-
-    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
 }
 
 /*
@@ -14963,6 +14964,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_foreign_no_host_suite(context);
     } else if (strcmp(name, K32_FOREIGN_CATALOG_SUITE) == 0) {
         run_foreign_catalog_suite(context);
+    } else if (strcmp(name, PROCESS_LDT_SUITE) == 0) {
+        run_process_ldt_suite(context);
+    } else if (strcmp(name, PROCESS_LDT_FAULT_SUITE) == 0) {
+        run_process_ldt_fault_suite(context);
     } else if (strcmp(name, VM86_LOW_MEMORY_SUITE) == 0) {
         run_vm86_low_memory_suite(context);
     } else if (strcmp(name, VM86_RUN_SUITE) == 0) {
@@ -15076,10 +15081,6 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_topmost_checks(context);
     } else if (strcmp(name, GUI_MINIMIZE_SUITE) == 0) {
         run_gui_minimize_checks(context);
-    } else if (strcmp(name, GUI_LDT_SUITE) == 0) {
-        run_gui_ldt_checks(context);
-    } else if (strcmp(name, GUI_LDT_FAULT_SUITE) == 0) {
-        run_gui_ldt_fault_checks(context);
     } else if (strcmp(name, GUI_VM_PM16_SUITE) == 0) {
         run_gui_vm_pm16_checks(context);
     } else if (strcmp(name, GUI_EXTRACT_ICON_SUITE) == 0) {

@@ -8104,115 +8104,120 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "RUN: done")
 endif()
 
+forever95_build_pe_fixture(
+    NAME app_ldt
+    SOURCE app_ldt.c
+    DEF kernel32_ldt.def
+    PROFILE minimal
+    OUT_VARIABLE FOREVER95_APP_LDT_FIXTURE)
+
+# ADR-267: a process's own descriptor table. 16-bit code entered through
+# it and back, what it refuses changing nothing, a frame's selectors kept
+# while their entries stand and nulled once cleared, a thread preempted in
+# 16-bit code going on there, the table grown twice, and a child with none
+# of it; and a program's segment taken over any addresses, present or not
+# (ADR-333). Each check is the program's own (ADR-029).
+forever95_add_qemu_test(
+    NAME process.ldt
+    APP "${FOREVER95_APP_LDT_FIXTURE}"
+    LABELS "process;win32"
+    EXPECT
+        "APP: entered"
+        "CHECK: far_call PASS"
+        "CHECK: rights PASS"
+        "CHECK: refused PASS"
+        "CHECK: taken PASS"
+        "CHECK: all_or_none PASS"
+        "CHECK: kept PASS"
+        "CHECK: nulled PASS"
+        "CHECK: preempted PASS"
+        "CHECK: grown PASS"
+        "CHECK: child PASS"
+        "CHECK: space_destroyed PASS"
+        "TEST_RESULT: PASS"
+    REJECT
+        "PE_ERROR:"
+        "K32_UNIMPLEMENTED:"
+        "USER_EXCEPTION:"
+        "APP: fault"
+        "PANIC:"
+        "CPU_EXCEPTION:")
+
+forever95_build_pe_fixture(
+    NAME app_ldt_fault
+    SOURCE app_ldt_fault.c
+    DEF kernel32_ldt_fault.def
+    PROFILE minimal
+    OUT_VARIABLE FOREVER95_APP_LDT_FAULT_FIXTURE)
+
+forever95_build_pe_fixture(
+    NAME app_ldt_fault_lost
+    SOURCE app_ldt_fault.c
+    DEF kernel32_ldt_fault.def
+    PROFILE minimal
+    DEFINES LOST_CASE=1
+    OUT_VARIABLE FOREVER95_APP_LDT_FAULT_LOST_FIXTURE)
+
+# ADR-268: faults from 16-bit code on a 16-bit stack reach the program's
+# frames on the flat stack its thread block names, unprinted: INT 21h, a
+# privileged instruction and INT 3, each gone on from, the opcode read at
+# CS's base; INT 30h refused there as a closed gate (ADR-267); the kernel's
+# memory kept from a selector over it by its pages, and a segment that is not
+# present refused at its load (ADR-333); and a thread whose CS another thread
+# cleared, given its fault and going on once its handler puts the entry back.
+forever95_add_qemu_test(
+    NAME process.ldt_fault
+    APP "${FOREVER95_APP_LDT_FAULT_FIXTURE}"
+    LABELS "process;win32"
+    EXPECT
+        "APP: entered"
+        "CHECK: int21 PASS"
+        "CHECK: privileged PASS"
+        "CHECK: breakpoint PASS"
+        "CHECK: went_on PASS"
+        "CHECK: stale_cs PASS"
+        "CHECK: field PASS"
+        "CHECK: gate PASS"
+        "CHECK: kernel PASS"
+        "CHECK: absent PASS"
+        "CHECK: space_destroyed PASS"
+        "TEST_RESULT: PASS"
+    REJECT
+        "PE_ERROR:"
+        "K32_UNIMPLEMENTED:"
+        "USER_EXCEPTION:"
+        "APP: fault"
+        "PANIC:"
+        "CPU_EXCEPTION:")
+
+# ADR-268: the thread block names a flat stack outside the thread's own,
+# so INT 21h in 16-bit code cannot be delivered, and the process ends with
+# the fault's line.
+forever95_add_qemu_test(
+    NAME process.ldt_fault_lost
+    SUITE k32.exitprocess
+    APP "${FOREVER95_APP_LDT_FAULT_LOST_FIXTURE}"
+    LABELS "process;win32;negative"
+    EXPECT_FAILURE
+    EXPECT
+        "APP: entered"
+        "USER_EXCEPTION: pid=1 tid="
+        " vector=0D"
+        " error=0000010A"
+        "PROCESS_EXIT: pid=1 reason=exception code=C0000005"
+        "CHECK: exit_code FAIL"
+    REJECT
+        "TEST_RESULT: PASS"
+        "APP_EXIT:"
+        "PANIC:"
+        "CPU_EXCEPTION:")
+
 # A Windows GUI program is loaded only by a kernel built with the GUI: a
 # serial kernel refuses U09TIME as it always has. A GUI kernel runs it, and
 # the preserved window programs are held to what Windows 95 recorded for them.
 forever95_historical_binary(FOREVER95_W95T_U09TIME "w95tests/REF/OSR2/BIN/U09TIME.EXE"
     "5d4546de3095802f63cbc6cfc5ddf29124e999b0165ac82e7e37a3ef06a57be5")
 if(FOREVER95_GUI)
-    forever95_build_pe_fixture(
-        NAME app_ldt
-        SOURCE app_ldt.c
-        DEF kernel32_ldt.def
-        PROFILE minimal
-        OUT_VARIABLE FOREVER95_APP_LDT_FIXTURE)
-
-    # ADR-267: a process's own descriptor table. 16-bit code entered through
-    # it and back, what it refuses changing nothing, a frame's selectors kept
-    # while their entries stand and nulled once cleared, a thread preempted in
-    # 16-bit code going on there, the table grown twice, and a child with none
-    # of it. Each check is the program's own (ADR-029).
-    forever95_add_qemu_test(
-        NAME gui.ldt
-        APP "${FOREVER95_APP_LDT_FIXTURE}"
-        LABELS "win32;gui"
-        EXPECT
-            "APP: entered"
-            "CHECK: far_call PASS"
-            "CHECK: rights PASS"
-            "CHECK: refused PASS"
-            "CHECK: all_or_none PASS"
-            "CHECK: kept PASS"
-            "CHECK: nulled PASS"
-            "CHECK: preempted PASS"
-            "CHECK: grown PASS"
-            "CHECK: child PASS"
-            "CHECK: space_destroyed PASS"
-            "TEST_RESULT: PASS"
-        REJECT
-            "PE_ERROR:"
-            "K32_UNIMPLEMENTED:"
-            "USER_EXCEPTION:"
-            "APP: fault"
-            "PANIC:"
-            "CPU_EXCEPTION:")
-
-    forever95_build_pe_fixture(
-        NAME app_ldt_fault
-        SOURCE app_ldt_fault.c
-        DEF kernel32_ldt_fault.def
-        PROFILE minimal
-        OUT_VARIABLE FOREVER95_APP_LDT_FAULT_FIXTURE)
-
-    forever95_build_pe_fixture(
-        NAME app_ldt_fault_lost
-        SOURCE app_ldt_fault.c
-        DEF kernel32_ldt_fault.def
-        PROFILE minimal
-        DEFINES LOST_CASE=1
-        OUT_VARIABLE FOREVER95_APP_LDT_FAULT_LOST_FIXTURE)
-
-    # ADR-268: faults from 16-bit code on a 16-bit stack reach the program's
-    # frames on the flat stack its thread block names, unprinted: INT 21h, a
-    # privileged instruction and INT 3, each gone on from, the opcode read at
-    # CS's base; INT 30h refused there as a closed gate (ADR-267); and a
-    # thread whose CS another thread cleared, given its fault and going on once
-    # its handler puts the entry back.
-    forever95_add_qemu_test(
-        NAME gui.ldt_fault
-        APP "${FOREVER95_APP_LDT_FAULT_FIXTURE}"
-        LABELS "win32;gui"
-        EXPECT
-            "APP: entered"
-            "CHECK: int21 PASS"
-            "CHECK: privileged PASS"
-            "CHECK: breakpoint PASS"
-            "CHECK: went_on PASS"
-            "CHECK: stale_cs PASS"
-            "CHECK: field PASS"
-            "CHECK: gate PASS"
-            "CHECK: space_destroyed PASS"
-            "TEST_RESULT: PASS"
-        REJECT
-            "PE_ERROR:"
-            "K32_UNIMPLEMENTED:"
-            "USER_EXCEPTION:"
-            "APP: fault"
-            "PANIC:"
-            "CPU_EXCEPTION:")
-
-    # ADR-268: the thread block names a flat stack outside the thread's own,
-    # so INT 21h in 16-bit code cannot be delivered, and the process ends with
-    # the fault's line.
-    forever95_add_qemu_test(
-        NAME gui.ldt_fault_lost
-        SUITE k32.exitprocess
-        APP "${FOREVER95_APP_LDT_FAULT_LOST_FIXTURE}"
-        LABELS "win32;gui;negative"
-        EXPECT_FAILURE
-        EXPECT
-            "APP: entered"
-            "USER_EXCEPTION: pid=1 tid="
-            " vector=0D"
-            " error=0000010A"
-            "PROCESS_EXIT: pid=1 reason=exception code=C0000005"
-            "CHECK: exit_code FAIL"
-        REJECT
-            "TEST_RESULT: PASS"
-            "APP_EXIT:"
-            "PANIC:"
-            "CPU_EXCEPTION:")
-
     # ADR-276: the VM host's native backend, built from programs/vmhost into
     # the fixture, runs the fixture's own 16-bit code on the LDT: entries by
     # each convention, a call back into 16-bit code from inside one, Catch and

@@ -12,6 +12,7 @@
 #include "gdt.h"
 #include "k32_image.h"
 #include "kernel32.h"
+#include "ldt_table.h"
 #include "libk.h"
 #include "object_pool.h"
 #include "paging.h"
@@ -28,7 +29,6 @@
 #include "waitable.h"
 
 #ifdef CONFIG_GUI
-#include "ldt_table.h"
 #include "user32.h"
 #endif
 
@@ -1112,10 +1112,8 @@ void thread_make_current(Thread *thread)
     gdt_set_thread_data(thread->tib, sizeof(Win32ThreadBlock));
     gdt_load_thread_selector();
 
-#ifdef CONFIG_GUI
     /* Its process's own table or none, so no other process's selectors resolve (ADR-267). */
     ldt_table_load(thread->process != NULL ? process_ldt(thread->process) : NULL);
-#endif
 }
 
 Thread *thread_current(void)

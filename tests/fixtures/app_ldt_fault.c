@@ -10,7 +10,10 @@
  * INT 21h is C0000005 naming vector 13 and its gate's error 0x10A, CLI is
  * C0000096 and INT 3 a breakpoint past its byte, each read at CS's base; the
  * handler goes on past each. INT 30h there is no call but the #GP of a closed
- * gate, 0x182, at the instruction. A second thread spinning in 16-bit code has its
+ * gate, 0x182, at the instruction. A selector over the kernel's memory reads
+ * and writes none of it: each is the page fault a flat pointer there would
+ * raise, and a selector whose segment is not present is refused at its load,
+ * vector 11 (ADR-333). A second thread spinning in 16-bit code has its
  * CS cleared by this one, is given the fault at its return, and goes on once
  * its handler puts the entry back. With LOST_CASE the thread block names a
  * flat stack outside the thread's own, and INT 21h ends the process.
@@ -82,17 +85,29 @@ typedef struct Frame
 #define CODE_INDEX 1UL
 #define DATA_INDEX 2UL
 #define STACK_INDEX 3UL
+#define KERNEL_INDEX 4UL
+#define ABSENT_INDEX 5UL
 #define SPIN_INDEX 9UL
 #define CODE_SELECTOR SELECTOR(CODE_INDEX)
 #define DATA_SELECTOR SELECTOR(DATA_INDEX)
 #define STACK_SELECTOR SELECTOR(STACK_INDEX)
+#define ABSENT_SELECTOR SELECTOR(ABSENT_INDEX)
 #define SPIN_SELECTOR SELECTOR(SPIN_INDEX)
 
 #define CODE16 0xFAUL
 #define DATA16 0xF2UL
+#define DATA16_ABSENT 0x72UL
+
+/* The direct map, where every process's directory has the kernel's pages (ADR-052). */
+#define KERNEL_MEMORY 0xC0000000UL
 
 #define STACK16_SIZE 0x400UL
+#define NOT_PRESENT 11UL
 #define GENERAL_PROTECTION 13UL
+#define PAGE_FAULT 14UL
+/* A page fault's error code: ring 3's, the page there, a write's too. */
+#define READ_REFUSED 5UL
+#define WRITE_REFUSED 7UL
 #define INT21_GATE_ERROR 0x10AUL
 #define BREAKPOINT_GATE_ERROR 0x1AUL
 #define SYSCALL_GATE_ERROR 0x182UL
@@ -110,9 +125,11 @@ typedef struct
 /*
  * The 16-bit code, in the data section, where check-i386's 32-bit reading does
  * not look. serve16, with the data selector in DX and a stack selector in CX,
- * moves to the 16-bit stack, takes INT 21h, CLI, INT 3 and INT 30h, marks that
- * it went on, and comes back on the flat stack; spin16 waits through the data selector
- * for the word after the mark to be set.
+ * moves to the 16-bit stack, takes INT 21h, CLI, INT 3 and INT 30h, reads and
+ * writes through the selector over the kernel (index 4) and loads the one that
+ * is not present (index 5), marks that it went on, and comes back on the flat
+ * stack; spin16 waits through the data selector for the word after the mark to
+ * be set.
  */
 __asm__(".data\n"
         ".p2align 4\n"
@@ -138,6 +155,20 @@ __asm__(".data\n"
         ".globl _gate_at\n"
         "_gate_at:\n"
         "    int $0x30\n"
+        "    movw $0x27, %ax\n"
+        "    movw %ax, %es\n"
+        ".globl _kernel_read_at\n"
+        "_kernel_read_at:\n"
+        "    movw %es:0, %ax\n"
+        ".globl _kernel_write_at\n"
+        "_kernel_write_at:\n"
+        "    movw %ax, %es:0\n"
+        "    movw $0x2F, %ax\n"
+        ".globl _absent_at\n"
+        "_absent_at:\n"
+        "    movw %ax, %es\n"
+        "    xorw %ax, %ax\n"
+        "    movw %ax, %es\n"
         "    movw $0x5A5A, %ds:0\n"
         "    lssl %ds:4, %esp\n"
         "    popw %ds\n"
@@ -163,6 +194,9 @@ extern const unsigned char int21_at[];
 extern const unsigned char cli_at[];
 extern const unsigned char int3_at[];
 extern const unsigned char gate_at[];
+extern const unsigned char kernel_read_at[];
+extern const unsigned char kernel_write_at[];
+extern const unsigned char absent_at[];
 extern const unsigned char spin16[];
 extern const unsigned char code16_end[];
 
@@ -220,7 +254,7 @@ typedef struct
     unsigned long sp;
 } Seen;
 
-static Seen seen[4];
+static Seen seen[7];
 static unsigned long taken;
 static volatile unsigned long stale_seen;
 static unsigned long spinner_field;
@@ -278,7 +312,10 @@ static void pop_frame(const Frame *frame)
     __asm__ __volatile__("movl %0, %%fs:0" : : "r"(frame->next) : "memory");
 }
 
-/* What a VM host would do: INT 21h served, CLI and INT 30h skipped, INT 3 already past its byte. */
+/*
+ * What a VM host would do: INT 21h served, CLI, INT 30h, the kernel's memory
+ * and the absent segment skipped, INT 3 already past its byte.
+ */
 static unsigned long __cdecl serving_handler(EXCEPTION_RECORD *record, Frame *frame,
                                              CONTEXT *context, void *dispatcher)
 {
@@ -302,8 +339,12 @@ static unsigned long __cdecl serving_handler(EXCEPTION_RECORD *record, Frame *fr
 
     if (record->ExceptionCode == 0xC0000005UL &&
         (record->ExceptionInformation[3] == INT21_GATE_ERROR ||
-         record->ExceptionInformation[3] == SYSCALL_GATE_ERROR)) {
+         record->ExceptionInformation[3] == SYSCALL_GATE_ERROR ||
+         record->ExceptionInformation[2] == NOT_PRESENT)) {
         context->Eip += 2;
+    } else if (record->ExceptionCode == 0xC0000005UL &&
+               record->ExceptionInformation[2] == PAGE_FAULT) {
+        context->Eip += 4;
     } else if (record->ExceptionCode == 0xC0000096UL) {
         context->Eip += 1;
     } else if (record->ExceptionCode != 0x80000003UL) {
@@ -313,13 +354,28 @@ static unsigned long __cdecl serving_handler(EXCEPTION_RECORD *record, Frame *fr
     return CONTINUE_EXECUTION;
 }
 
-static int seen_right(const Seen *note, unsigned long code, unsigned long error, const void *at)
+static int fault_right(const Seen *note, unsigned long code, unsigned long vector,
+                       unsigned long error, const void *at)
 {
-    return note->code == code && note->parameters == 4 &&
-           note->information[2] == GENERAL_PROTECTION && note->information[3] == error &&
-           note->cs == CODE_SELECTOR && note->ss == STACK_SELECTOR && note->ds == DATA_SELECTOR &&
+    return note->code == code && note->parameters == 4 && note->information[2] == vector &&
+           note->information[3] == error && note->cs == CODE_SELECTOR &&
+           note->ss == STACK_SELECTOR && note->ds == DATA_SELECTOR &&
            note->eip == (unsigned long) ((const unsigned char *) at - code16) &&
            note->sp == STACK16_SIZE;
+}
+
+static int seen_right(const Seen *note, unsigned long code, unsigned long error, const void *at)
+{
+    return fault_right(note, code, GENERAL_PROTECTION, error, at);
+}
+
+/* Refused by the page, at the kernel's address, a read and then a write. */
+static int kernel_right(const Seen *read, const Seen *write)
+{
+    return fault_right(read, 0xC0000005UL, PAGE_FAULT, READ_REFUSED, kernel_read_at) &&
+           read->information[0] == 0 && read->information[1] == KERNEL_MEMORY &&
+           fault_right(write, 0xC0000005UL, PAGE_FAULT, WRITE_REFUSED, kernel_write_at) &&
+           write->information[0] == 1 && write->information[1] == KERNEL_MEMORY;
 }
 
 /* The entry is back, so the thread goes on where it was. */
@@ -403,7 +459,9 @@ void mainCRTStartup(void)
 
     if (set_code(CODE_INDEX) != 0 ||
         ldt_set_one(DATA_INDEX, (unsigned long) marks, sizeof(marks) - 1UL, DATA16) != 0 ||
-        ldt_set_one(STACK_INDEX, (unsigned long) stack16, STACK16_SIZE - 1UL, DATA16) != 0) {
+        ldt_set_one(STACK_INDEX, (unsigned long) stack16, STACK16_SIZE - 1UL, DATA16) != 0 ||
+        ldt_set_one(KERNEL_INDEX, KERNEL_MEMORY, 0xFFFFUL, DATA16) != 0 ||
+        ldt_set_one(ABSENT_INDEX, (unsigned long) marks, sizeof(marks) - 1UL, DATA16_ABSENT) != 0) {
         ExitProcess(APP_CHECKS_STATUS(0));
     }
 
@@ -430,7 +488,13 @@ void mainCRTStartup(void)
         seen[3].information[0] == 0 && seen[3].information[1] == 0xFFFFFFFFUL) {
         checks |= APP_LDTF_GATE;
     }
-    if (answer == CODE_SELECTOR && marks[0] == MARK && taken == 4) {
+    if (kernel_right(&seen[4], &seen[5])) {
+        checks |= APP_LDTF_KERNEL;
+    }
+    if (fault_right(&seen[6], 0xC0000005UL, NOT_PRESENT, ABSENT_SELECTOR & ~3UL, absent_at)) {
+        checks |= APP_LDTF_ABSENT;
+    }
+    if (answer == CODE_SELECTOR && marks[0] == MARK && taken == 7) {
         checks |= APP_LDTF_WENT_ON;
     }
     if (stale_cs_right()) {

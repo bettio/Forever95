@@ -35,9 +35,7 @@ extern "C" {
 typedef struct ProcessHandles ProcessHandles;
 typedef struct TlsSlots TlsSlots;
 typedef struct ProcessEnv ProcessEnv;
-#ifdef CONFIG_GUI
 typedef struct LdtTable LdtTable;
-#endif
 typedef struct VmHostProgram VmHostProgram;
 #ifdef CONFIG_VM86
 typedef struct Vm86Low Vm86Low;
@@ -326,12 +324,10 @@ PeImportSummary *process_import_summary_of(Win32Process *process);
  */
 VmSpace *process_space(void);
 
-#ifdef CONFIG_GUI
 /**
  * @brief The process's own descriptor table, empty until it asks for one (ADR-267)
  */
 LdtTable *process_ldt(Win32Process *process);
-#endif
 
 /**
  * @brief The program the process was started to host, none for any other (ADR-269)

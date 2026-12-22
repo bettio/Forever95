@@ -110,7 +110,7 @@
 #define APP_FSEH_CONTEXT 0x0010
 #define APP_FSEH_BREAKPOINT 0x0020
 
-/* gui.ldt (ADR-267): a process's own descriptor table. */
+/* process.ldt (ADR-267, ADR-333): a process's own descriptor table. */
 #define APP_LDT_FAR_CALL 0x0001
 #define APP_LDT_RIGHTS 0x0002
 #define APP_LDT_REFUSED 0x0004
@@ -120,8 +120,10 @@
 #define APP_LDT_PREEMPTED 0x0040
 #define APP_LDT_GROWN 0x0080
 #define APP_LDT_CHILD 0x0100
+#define APP_LDT_TAKEN 0x0200
 
-/* gui.ldt_fault (ADR-268): faults from 16-bit code, on the flat stack the thread names. */
+/* process.ldt_fault (ADR-268, ADR-333): faults from 16-bit code, on the flat stack the thread
+ * names. */
 #define APP_LDTF_INT21 0x0001
 #define APP_LDTF_PRIVILEGED 0x0002
 #define APP_LDTF_BREAKPOINT 0x0004
@@ -129,6 +131,8 @@
 #define APP_LDTF_STALE_CS 0x0010
 #define APP_LDTF_FIELD 0x0020
 #define APP_LDTF_GATE 0x0040
+#define APP_LDTF_KERNEL 0x0080
+#define APP_LDTF_ABSENT 0x0100
 
 /* gui.vm_pm16 (ADR-276): the VM host's native backend, from 16-bit code on the LDT. */
 #define APP_PM16_PASCAL 0x0001

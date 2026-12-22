@@ -20,6 +20,7 @@
 #include "k32_image.h"
 #include "k32_registry.h"
 #include "kernel32.h"
+#include "ldt_table.h"
 #include "libk.h"
 #include "paging.h"
 #include "panic.h"
@@ -42,7 +43,6 @@
 #include "wave.h"
 
 #ifdef CONFIG_GUI
-#include "ldt_table.h"
 #include "user32.h"
 #endif
 
@@ -153,10 +153,8 @@ struct Win32Process
     const struct TssPorts *io_ports;
     /* The files it was loaded from, held while it runs (ADR-200). */
     struct FileObject *files[PROCESS_FILES_KEPT];
-#ifdef CONFIG_GUI
     /* Its own descriptor table, which only a VM host asks for (ADR-267). */
     LdtTable ldt;
-#endif
     /* The DOS or 16-bit program it hosts, in its own arena (ADR-269). */
     VmHostProgram hosted;
 #ifdef CONFIG_VM86
@@ -583,9 +581,7 @@ static size_t release(Win32Process *process)
 
     process_leave_console(process);
     component_process_released(process);
-#ifdef CONFIG_GUI
     ldt_table_release(&process->ldt);
-#endif
     process->released = true;
     execution_context_forget(process);
 
@@ -607,12 +603,10 @@ size_t process_reap(Win32Process *process)
     return left_mapped;
 }
 
-#ifdef CONFIG_GUI
 LdtTable *process_ldt(Win32Process *process)
 {
     return &process->ldt;
 }
-#endif
 
 VmHostProgram *process_vm_host_program(Win32Process *process)
 {
@@ -1650,14 +1644,14 @@ void process_return_to_user(TrapFrame *frame)
             continue;
         }
 
-        uint32_t error_code;
+        UserFrameFault fault;
 
-        if (user_frame_returnable(frame, &error_code)) {
+        if (user_frame_returnable(frame, &fault)) {
             break;
         }
         scheduler_lock_enter();
         cpu_enable_interrupts();
-        user_frame_refuse(frame, error_code);
+        user_frame_refuse(frame, &fault);
         cpu_disable_interrupts();
     }
 
@@ -1834,10 +1828,8 @@ static bool is_privileged_opcode(uint8_t opcode)
  */
 #define BREAKPOINT_GATE_ERROR 0x1AU
 
-#ifdef CONFIG_GUI
 /* A selector of the process's own table rather than the GDT's. */
 #define SELECTOR_LOCAL 0x4U
-#endif
 
 /*
  * The instruction's byte at EIP and @p offset past it, at CS's base for code
@@ -1846,19 +1838,16 @@ static bool is_privileged_opcode(uint8_t opcode)
 static bool code_byte(const TrapFrame *frame, uint32_t offset, uint8_t *byte)
 {
     uint32_t base = 0;
-
-#ifdef CONFIG_GUI
     uint32_t selector = TRAP_FRAME_SELECTOR(frame->cs);
     LdtDescriptor descriptor;
 
     if ((selector & SELECTOR_LOCAL) != 0) {
         if (!ldt_table_find(&current()->ldt, selector, &descriptor) ||
-            !ldt_descriptor_allowed(descriptor)) {
+            !ldt_code_loadable(descriptor, frame->eip + offset)) {
             return false;
         }
         base = ldt_descriptor_base(descriptor);
     }
-#endif
 
     return process_space() != NULL &&
            user_copy_from(process_space(), byte, base + frame->eip + offset, sizeof(*byte));
