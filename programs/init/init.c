@@ -33,6 +33,9 @@
 #define DOS_MARK "C:\\WINDOWS\\SYSTEM\\F95\\MSDOS.TAG"
 #define DOS_MARK_TEXT "Forever95 restarted this computer in MS-DOS mode.\r\n"
 
+/* Room for a number of the Mouse key's, as text. */
+#define MOUSE_TEXT_SIZE 16
+
 /* An answer to the question, from the keyboard or from STDIN.TXT. */
 #define ANSWER_RESTART 'R'
 #define ANSWER_SHUT_DOWN 'S'
@@ -254,6 +257,70 @@ static void restore_wallpaper(void)
 }
 
 /*
+ * A number the Mouse key holds as text, or @p missing when it holds none by
+ * @p name: digits up to anything else, after spaces and a sign (PROVISIONAL:
+ * no run has given Windows 95 anything but digits).
+ */
+static int kept_number(HKEY key, const char *name, int missing)
+{
+    char text[MOUSE_TEXT_SIZE];
+    DWORD size = sizeof(text);
+    DWORD type = 0;
+    DWORD at = 0;
+    BOOL below = FALSE;
+    int number = 0;
+
+    if (RegQueryValueExA(key, name, 0, &type, (BYTE *) text, &size) != ERROR_SUCCESS ||
+        type != REG_SZ) {
+        return missing;
+    }
+    while (at < size && text[at] == ' ') {
+        at++;
+    }
+    if (at < size && (text[at] == '-' || text[at] == '+')) {
+        below = text[at] == '-';
+        at++;
+    }
+    for (; at < size && text[at] >= '0' && text[at] <= '9'; at++) {
+        number = number * 10 + (text[at] - '0');
+    }
+
+    return below ? -number : number;
+}
+
+/*
+ * How far a quick move takes the pointer, as the last session left it in the
+ * Mouse key, in force from this one's start: each value alone has Windows
+ * 95's own in place of a missing one, and only speed 2 has a use for the
+ * second threshold, which is 0 for any other (Q112RD1, Q112RD2). Set with no
+ * flags, so that nothing is written back and no window told. With no key,
+ * USER32 starts at that setting by itself.
+ */
+static void restore_mouse(void)
+{
+    int setting[3];
+    HKEY key;
+    HINSTANCE user32;
+    SystemParametersInfoAProcedure set;
+
+    if (RegOpenKeyA(HKEY_CURRENT_USER, "Control Panel\\Mouse", &key) != ERROR_SUCCESS) {
+        return;
+    }
+    setting[2] = kept_number(key, "MouseSpeed", 1);
+    setting[0] = kept_number(key, "MouseThreshold1", 2);
+    setting[1] = setting[2] == 2 ? kept_number(key, "MouseThreshold2", 10) : 0;
+    RegCloseKey(key);
+
+    user32 = LoadLibraryA("USER32.DLL");
+    set = user32 != 0
+              ? (SystemParametersInfoAProcedure) GetProcAddress(user32, "SystemParametersInfoA")
+              : 0;
+    if (set != 0) {
+        set(SPI_SETMOUSE, 0, setting, 0);
+    }
+}
+
+/*
  * The desktop's pattern the last session kept in WIN.INI's [Desktop]
  * Pattern=, set again before the shell starts, as its wallpaper is (ADR-406):
  * SPI_SETDESKPATTERN with no string reads it there. With none kept, nothing
@@ -364,6 +431,7 @@ void mainCRTStartup(void)
     keep_start();
     supervise_start();
     restore_mode();
+    restore_mouse();
     restore_pattern();
     restore_wallpaper();
 

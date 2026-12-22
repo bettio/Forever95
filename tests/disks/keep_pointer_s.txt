@@ -1,0 +1,4 @@
+# A disk whose kept registry holds the mouse's speed alone.
+dir WINDOWS
+file WINDOWS\SYSTEM.REG keep_system.reg
+file WINDOWS\USER.REG keep_pointer_s.reg

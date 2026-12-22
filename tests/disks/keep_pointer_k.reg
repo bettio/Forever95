@@ -1,0 +1,7 @@
+REGEDIT4
+
+; written by hand
+[HKEY_USERS\.Default\Control Panel\Mouse]
+"MouseSpeed"="1"
+"MouseThreshold1"="5"
+"MouseThreshold2"="9"

@@ -1,0 +1,4 @@
+# A disk whose kept registry holds a mouse setting, its second threshold one its speed has no use for.
+dir WINDOWS
+file WINDOWS\SYSTEM.REG keep_system.reg
+file WINDOWS\USER.REG keep_pointer_k.reg

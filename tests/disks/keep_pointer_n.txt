@@ -1,0 +1,4 @@
+# A disk whose kept registry holds a threshold below 0.
+dir WINDOWS
+file WINDOWS\SYSTEM.REG keep_system.reg
+file WINDOWS\USER.REG keep_pointer_n.reg

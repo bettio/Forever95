@@ -11950,6 +11950,45 @@ if(FOREVER95_GUI)
                 "APP: fault"
                 "PANIC:")
 
+        # The mouse setting the kept registry holds is in force before the
+        # shell starts, as Windows 95 takes it (ADR-630): whole; the speed
+        # alone, with Windows 95's own thresholds; and one below 0.
+        forever95_build_pe_fixture(
+            NAME app_init_pointer
+            SOURCE app_init_pointer.c
+            DEF kernel32_init_pointer.def
+            LIBRARIES user32_init_pointer.def advapi32_init_pointer.def
+            PROFILE minimal
+            OUT_VARIABLE init_pointer_fixture)
+        foreach(kept k s n)
+            forever95_build_disk(
+                NAME keep_pointer_${kept}
+                IDE
+                MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_pointer_${kept}.txt"
+                FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_system.reg"
+                      "${CMAKE_CURRENT_SOURCE_DIR}/disks/keep_pointer_${kept}.reg"
+                OUT_VARIABLE keep_pointer_disk)
+            forever95_add_runtime_test(
+                NAME runtime.pointer_kept_${kept}
+                INIT
+                SHELL "${init_pointer_fixture}"
+                SHELL_ARGS "/${kept}"
+                SYSTEM c_drive
+                LIBRARIES "${keep_pointer_disk}"
+                INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+                LABELS "runtime;gui;component"
+                TIMEOUT 40
+                EXPECT
+                    "INIT: the registry is kept in C:\\WINDOWS"
+                    "ended, exit code 0"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "could not"
+                    "APP: fault"
+                    "PANIC:")
+        endforeach()
+
         # The desktop's pattern WIN.INI keeps is set again before the shell
         # starts (ADR-406): its first row black at the session's start.
         forever95_build_disk(
