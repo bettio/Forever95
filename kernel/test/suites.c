@@ -5789,6 +5789,8 @@ static void run_vwin32_disk_suite(const SuiteContext *context)
         {"vwin32_disk_again", APP_VWIN32_DISK_AGAIN},
         {"vwin32_disk_stack_balance", APP_VWIN32_DISK_STACK_BALANCE},
         {"vwin32_disk_kept_shape", APP_VWIN32_DISK_KEPT_SHAPE},
+        {"vwin32_disk_ini_in_memory", APP_VWIN32_DISK_INI_IN_MEMORY},
+        {"vwin32_disk_ini_on_disk", APP_VWIN32_DISK_INI_ON_DISK},
     };
 
     run_drive_checks(context, disk_checks, sizeof(disk_checks) / sizeof(disk_checks[0]), 4, 2,

@@ -366,6 +366,15 @@ static DWORD load(const char *path)
         }
         profiles.cached = false;
     }
+    /*
+     * Kept in memory, a drive being there without a volume: it may have one
+     * since, as the disk Setup has just formatted has, so the file is asked
+     * for there again. Every write to such a text is in memory already.
+     */
+    if (profiles.cached && profiles.backing == ProfileBackingMemory &&
+        volume_exists((uint8_t) profiles.path[0])) {
+        profiles.cached = false;
+    }
     if (profiles.cached && strcmp(profiles.path, path) == 0) {
         return ERROR_SUCCESS;
     }

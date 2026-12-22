@@ -10,3 +10,5 @@ GetVolumeInformationA@32
 GetLastError@0
 SetLastError@4
 ExitProcess@4
+GetPrivateProfileStringA@24
+WritePrivateProfileStringA@16

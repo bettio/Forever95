@@ -46,6 +46,13 @@ __declspec(dllimport) int __stdcall GetVolumeInformationA(
     unsigned long *lpVolumeSerialNumber, unsigned long *lpMaximumComponentLength,
     unsigned long *lpFileSystemFlags, char *lpFileSystemNameBuffer,
     unsigned long nFileSystemNameSize);
+__declspec(dllimport) unsigned long __stdcall GetPrivateProfileStringA(
+    const char *lpAppName, const char *lpKeyName, const char *lpDefault, char *lpReturnedString,
+    unsigned long nSize, const char *lpFileName);
+__declspec(dllimport) int __stdcall WritePrivateProfileStringA(const char *lpAppName,
+                                                               const char *lpKeyName,
+                                                               const char *lpString,
+                                                               const char *lpFileName);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
@@ -449,6 +456,39 @@ static int check_file(void)
            is_information(&information, PARTITION_FIRST, PARTITION_SECTORS, TYPE_FAT32_LBA, 1);
 }
 
+static int kept_is(const char *value, unsigned long length)
+{
+    char kept[16];
+
+    clear(kept, sizeof(kept));
+    CALL(GetPrivateProfileStringA("kept", "key", "", kept, sizeof(kept), "D:\\KEPT.INI"));
+
+    return app_bytes_equal(kept, value, length + 1);
+}
+
+/* While the drive has no volume, an INI file on it is kept in memory. */
+static int check_ini_in_memory(void)
+{
+    int written;
+
+    CALL(written = WritePrivateProfileStringA("kept", "key", "early", "D:\\KEPT.INI"));
+
+    return written && kept_is("early", 5);
+}
+
+/* Once it has one, the same file goes there, though nothing else was asked of INI files between. */
+static int check_ini_on_disk(void)
+{
+    int written;
+    unsigned long attributes;
+
+    CALL(written = WritePrivateProfileStringA("kept", "key", "late", "D:\\KEPT.INI"));
+    CALL(WritePrivateProfileStringA(0, 0, 0, "D:\\KEPT.INI"));
+    CALL(attributes = GetFileAttributesA("D:\\KEPT.INI"));
+
+    return written && attributes != INVALID_FILE_ATTRIBUTES && kept_is("late", 4);
+}
+
 /* Another record: the partition it makes has parameters of its own, not the last volume's. */
 static int check_again(void)
 {
@@ -471,6 +511,9 @@ void mainCRTStartup(void)
     if (check_blank()) {
         checks |= APP_VWIN32_DISK_BLANK;
     }
+    if (check_ini_in_memory()) {
+        checks |= APP_VWIN32_DISK_INI_IN_MEMORY;
+    }
     if (check_unlocked()) {
         checks |= APP_VWIN32_DISK_UNLOCKED;
     }
@@ -485,6 +528,9 @@ void mainCRTStartup(void)
     }
     if (check_formatted()) {
         checks |= APP_VWIN32_DISK_FORMATTED;
+    }
+    if (check_ini_on_disk()) {
+        checks |= APP_VWIN32_DISK_INI_ON_DISK;
     }
     if (check_file()) {
         checks |= APP_VWIN32_DISK_FILE;
