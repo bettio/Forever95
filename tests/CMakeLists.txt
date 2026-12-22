@@ -19285,6 +19285,33 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # An open menu whose items its owner draws, painted as a window is: with
+    # keys waiting as it opens, and where a window lay over it.
+    forever95_build_pe_fixture(
+        NAME app_user_menu_paint
+        SOURCE app_user_menu_paint.c
+        DEF kernel32_menu_paint.def
+        LIBRARIES user32_menu_paint.def gdi32_menu_paint.def
+        PROFILE minimal
+        OUT_VARIABLE user_menu_paint_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.menu_paint
+        APP "${user_menu_paint_fixture}"
+        LABELS "gui;win32;input"
+        EXPECT
+            "TEST_BEGIN: user.menu_paint"
+            "CHECK: user_menu_paint_waiting PASS"
+            "CHECK: user_menu_paint_edge PASS"
+            "CHECK: user_menu_paint_uncovered PASS"
+            "CHECK: user_menu_paint_other_thread PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A send from another thread is answered inside a menu's loop and the
     # keyboard move's, as Windows 95 answers it (run 9's answers, part C).
     forever95_build_pe_fixture(

@@ -2069,6 +2069,12 @@
 #define APP_USER_MENU_CROSSING_CLICK 0x0020
 #define APP_USER_MENU_CROSSING_EDGE 0x0040
 
+/* user.menu_paint, one bit per check the program with an owner-drawn menu open makes. */
+#define APP_USER_MENU_PAINT_WAITING 0x0001
+#define APP_USER_MENU_PAINT_EDGE 0x0002
+#define APP_USER_MENU_PAINT_UNCOVERED 0x0004
+#define APP_USER_MENU_PAINT_OTHER_THREAD 0x0008
+
 /* user.menu_sends, one bit per check the sends-inside-loops program makes (run 9, part C). */
 #define APP_USER_MENU_SENDS_MENU 0x0001
 #define APP_USER_MENU_SENDS_MOVE 0x0002

@@ -579,6 +579,7 @@
 #define USER_MENU_LEVELS_SUITE "user.menu_levels"
 #define USER_MENU_CASCADE_SUITE "user.menu_cascade"
 #define USER_MENU_CROSSING_SUITE "user.menu_crossing"
+#define USER_MENU_PAINT_SUITE "user.menu_paint"
 #define USER_MENU_SENDS_SUITE "user.menu_sends"
 #define GUI_CLIP_PAINT_SUITE "gui.clip_paint"
 #define GUI_BOX_FACE_SUITE "gui.box_face"
@@ -12328,6 +12329,16 @@ static const StatusCheck user_menu_crossing_checks[] = {
 #define USER_MENU_CROSSING_CHECKS_LEN                                                              \
     (sizeof(user_menu_crossing_checks) / sizeof(user_menu_crossing_checks[0]))
 
+static const StatusCheck user_menu_paint_checks[] = {
+    {"user_menu_paint_waiting", APP_USER_MENU_PAINT_WAITING},
+    {"user_menu_paint_edge", APP_USER_MENU_PAINT_EDGE},
+    {"user_menu_paint_uncovered", APP_USER_MENU_PAINT_UNCOVERED},
+    {"user_menu_paint_other_thread", APP_USER_MENU_PAINT_OTHER_THREAD},
+};
+
+#define USER_MENU_PAINT_CHECKS_LEN                                                                 \
+    (sizeof(user_menu_paint_checks) / sizeof(user_menu_paint_checks[0]))
+
 static const StatusCheck user_menu_sends_checks[] = {
     {"user_menu_sends_menu", APP_USER_MENU_SENDS_MENU},
     {"user_menu_sends_move", APP_USER_MENU_SENDS_MOVE},
@@ -15516,6 +15527,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, user_menu_cascade_checks, USER_MENU_CASCADE_CHECKS_LEN);
     } else if (strcmp(name, USER_MENU_CROSSING_SUITE) == 0) {
         run_gui_status_checks(context, user_menu_crossing_checks, USER_MENU_CROSSING_CHECKS_LEN);
+    } else if (strcmp(name, USER_MENU_PAINT_SUITE) == 0) {
+        run_gui_status_checks(context, user_menu_paint_checks, USER_MENU_PAINT_CHECKS_LEN);
     } else if (strcmp(name, USER_MENU_SENDS_SUITE) == 0) {
         run_gui_status_checks(context, user_menu_sends_checks, USER_MENU_SENDS_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLIP_PAINT_SUITE) == 0) {

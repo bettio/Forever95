@@ -88,6 +88,18 @@ typedef struct
 
 static uint32_t *saved_pixels;
 
+/*
+ * What a level's owner-drawn items still wait for from their owner: to be
+ * drawn at all, or, drawn once a deeper level had opened, only for the strip
+ * that one covers, which it keeps as it was before.
+ */
+typedef enum
+{
+    ItemsDrawn,
+    ItemsUnderLevel,
+    ItemsUndrawn
+} items_owed_t;
+
 /* A level under the one open, kept as it was while a deeper one is open. */
 typedef struct MenuLevel
 {
@@ -97,7 +109,7 @@ typedef struct MenuLevel
     uint32_t selected;
     bool saved;
     uint32_t save_at;
-    bool items_owed;
+    items_owed_t items_owed;
     bool system_open;
     /* The item whose menu is the next level; the pointer may have selected another since. */
     uint32_t opener;
@@ -173,8 +185,8 @@ typedef struct MenuLoop
     bool chosen_system;
     /* A press ended the loop and its release, queued behind it, is the loop's too. */
     bool drop_release;
-    /* The open popup's owner-drawn items are still to be drawn whole by its owner. */
-    bool items_owed;
+    /* What the open popup's owner-drawn items still wait for. */
+    items_owed_t items_owed;
     /* Where the open level's pixels are kept, and where the next level's would go. */
     uint32_t save_at;
     uint32_t save_next;
@@ -463,29 +475,6 @@ static void redraw_popup_item(const MenuLoop *loop, uint32_t position, uint32_t 
     draw_popup_area(loop, gui_menu_popup_item(menu, loop->popup_rect, position));
 }
 
-/*
- * The open popup's owner-drawn items drawn whole by its owner, once the
- * loop has nothing queued to take: Windows 95 paints a popup as any window,
- * after the input queued for it (Q39ODRAW menu_popup: Down, Down and Enter
- * queued, no ODA_DRAWENTIRE at all).
- */
-static void draw_owed_items(MenuLoop *loop)
-{
-    if (!loop->items_owed) {
-        return;
-    }
-
-    loop->items_owed = false;
-    for (uint32_t position = 0;; position++) {
-        const GuiMenu *menu = gui_menu_find(menus(), loop->popup);
-
-        if (menu == NULL || position >= menu->count) {
-            return;
-        }
-        draw_popup_item(loop, position, ODA_DRAWENTIRE);
-    }
-}
-
 /* A popup's size, its owner-drawn items measured first, the first time it opens (Q82MDRW). */
 static bool popup_size(MenuLoop *loop, uint32_t popup, int32_t *width_out, int32_t *height_out)
 {
@@ -543,9 +532,7 @@ static bool show_level(MenuLoop *loop, uint32_t popup, RECT rect)
         loop->save_next += size;
     }
     draw_popup(loop);
-    for (uint32_t position = 0; position < menu->count; position++) {
-        loop->items_owed = loop->items_owed || gui_menu_owner_drawn(&menu->items[position]);
-    }
+    loop->items_owed = ItemsUndrawn;
 
     return true;
 }
@@ -603,7 +590,7 @@ static void close_popup(MenuLoop *loop)
     loop->popup = 0;
     loop->popup_window = 0;
     loop->selected = GUI_MENU_NO_POSITION;
-    loop->items_owed = false;
+    loop->items_owed = ItemsDrawn;
 }
 
 static const GuiMenuItem *popup_item(const MenuLoop *loop, uint32_t position)
@@ -678,7 +665,7 @@ static void push_level(MenuLoop *loop)
     loop->popup_window = 0;
     loop->selected = GUI_MENU_NO_POSITION;
     loop->saved = false;
-    loop->items_owed = false;
+    loop->items_owed = ItemsDrawn;
     loop->system_open = false;
 }
 
@@ -1053,6 +1040,94 @@ static void trade_level(MenuLoop *loop, uint32_t level)
     loop->items_owed = under->items_owed;
     loop->system_open = under->system_open;
     *under = open;
+}
+
+/*
+ * The owner-drawn items a level owes, drawn whole by its owner. One drawn
+ * under a deeper level is drawn once more when that has closed, for the
+ * strip it covered comes back from before (PROVISIONAL: not measured).
+ */
+static void draw_owed_items(MenuLoop *loop, bool under)
+{
+    if (loop->items_owed == ItemsDrawn || (under && loop->items_owed == ItemsUnderLevel)) {
+        return;
+    }
+
+    loop->items_owed = under ? ItemsUnderLevel : ItemsDrawn;
+    for (uint32_t position = 0;; position++) {
+        const GuiMenu *menu = gui_menu_find(menus(), loop->popup);
+
+        if (menu == NULL || position >= menu->count) {
+            return;
+        }
+        if (gui_menu_owner_drawn(&menu->items[position])) {
+            draw_popup_item(loop, position, ODA_DRAWENTIRE);
+        }
+    }
+}
+
+/*
+ * What another window uncovered of a level as it went, drawn again: the
+ * frame, the ground and the plain items there, and by its owner each item
+ * of the owner's that it touches (PROVISIONAL: not measured). The loop hands
+ * out no messages, so nothing else would paint a menu's window.
+ */
+static void draw_uncovered(MenuLoop *loop)
+{
+    GuiWindow *window = user32_window(loop->popup_window);
+
+    if (window == NULL ||
+        !(gui_update_pending(window) || window->frame_whole || window->frame_dirty)) {
+        return;
+    }
+
+    RECT area = gui_rect_offset(window->update, window->client.left, window->client.top);
+
+    if (window->frame_whole) {
+        area = window->window;
+    } else if (window->frame_dirty) {
+        area = gui_rect_union(area, window->frame_area);
+    }
+    window->frame_whole = false;
+    window->frame_dirty = false;
+    window->frame_area = (RECT) {0, 0, 0, 0};
+    window->update_erase = false;
+    user32_update_clear(window);
+
+    draw_popup_area(loop, area);
+    for (uint32_t position = 0;; position++) {
+        const GuiMenu *menu = gui_menu_find(menus(), loop->popup);
+
+        if (menu == NULL || position >= menu->count) {
+            return;
+        }
+
+        RECT touched =
+            gui_rect_intersect(gui_menu_popup_item(menu, loop->popup_rect, position), area);
+
+        if (gui_menu_owner_drawn(&menu->items[position]) && !gui_rect_is_empty(touched)) {
+            draw_popup_item(loop, position, ODA_DRAWENTIRE);
+        }
+    }
+}
+
+/*
+ * Every open level drawn where it has to be, from the first level up, once
+ * the loop has nothing queued to take: Windows 95 paints a popup as any
+ * window, after the input queued for it (Q39ODRAW menu_popup: Down, Down and
+ * Enter queued, no ODA_DRAWENTIRE at all). A key that waited already may
+ * have opened a deeper level by then.
+ */
+static void draw_levels(MenuLoop *loop)
+{
+    for (uint32_t level = 0; level < loop->depth; level++) {
+        trade_level(loop, level);
+        draw_uncovered(loop);
+        draw_owed_items(loop, true);
+        trade_level(loop, level);
+    }
+    draw_uncovered(loop);
+    draw_owed_items(loop, false);
 }
 
 /* An item of any level selected by the mouse, the levels above it as they are. */
@@ -1754,11 +1829,13 @@ static menu_outcome_t run(MenuLoop *loop, bool popup_named)
                  * before its menu opened).
                  */
                 user32_update_family(loop->call, loop->owner);
-                draw_owed_items(loop);
+                draw_levels(loop);
                 told_idle = true;
                 tell_idle(loop, popup_named);
                 continue;
             }
+            /* Another thread's window may have uncovered a level meanwhile. */
+            draw_levels(loop);
             /* Untimed unless a level waits on the pointer: a stalled loop must look stalled. */
             if (hover != NULL) {
                 user32_wait_for_input_until(loop->call, hover->due);

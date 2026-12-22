@@ -164,29 +164,51 @@ void user32_menu_window_release(uint32_t pid)
     }
 }
 
+/* The level's menu drawn as it is now, within @p visible. */
+static void draw(const GuiWindow *window, const GuiRegion *visible)
+{
+    const GuiMenu *menu = gui_menu_find(&user32_desktop()->menus, window->control_state);
+    GfxSurface *surface = user32_surface();
+
+    if (menu != NULL && surface != NULL) {
+        user32_draw_begin(visible);
+        gui_paint_menu_popup(surface, visible, window->window, menu,
+                             window->menu_highlight != 0 ? window->menu_highlight - 1U
+                                                         : GUI_MENU_NO_POSITION);
+        user32_draw_end();
+    }
+}
+
 /* The level's menu drawn again where the window asks to be painted. */
 static void paint(const GuiCall *call, uint32_t hwnd)
 {
     PAINTSTRUCT painted;
     uint32_t hdc = user32_begin_paint(call, hwnd, &painted);
     const GuiWindow *window = user32_window(hwnd);
-    const GuiMenu *menu =
-        window != NULL ? gui_menu_find(&user32_desktop()->menus, window->control_state) : NULL;
-    GfxSurface *surface = user32_surface();
 
-    if (menu != NULL && surface != NULL) {
+    if (window != NULL) {
         GuiRegion visible;
 
         user32_visible(window, window->window, &visible);
-        user32_draw_begin(&visible);
-        gui_paint_menu_popup(surface, &visible, window->window, menu,
-                             window->menu_highlight != 0 ? window->menu_highlight - 1U
-                                                         : GUI_MENU_NO_POSITION);
-        user32_draw_end();
+        draw(window, &visible);
     }
     if (hdc != 0) {
         user32_end_paint(call, hdc);
     }
+}
+
+/*
+ * The frame alone. The loop and WM_PAINT draw it with the rest, but a window
+ * of the menu's own thread that goes from over it has it asked for at once,
+ * and the loop never hears that it is owed.
+ */
+static void paint_frame(const GuiWindow *window)
+{
+    GuiRegion visible;
+
+    user32_visible(window, window->window, &visible);
+    gui_region_subtract(&visible, window->client);
+    draw(window, &visible);
 }
 
 uint32_t user32_menu_window_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
@@ -203,7 +225,9 @@ uint32_t user32_menu_window_procedure(const GuiCall *call, uint32_t hwnd, uint32
     case WM_ERASEBKGND:
         return TRUE;
     case WM_NCPAINT:
-        /* The menu's frame is part of what the loop and WM_PAINT draw. */
+        if (window != NULL) {
+            paint_frame(window);
+        }
         return 0;
     default:
         return user32_def_window_proc(call, hwnd, message, wparam, lparam);
