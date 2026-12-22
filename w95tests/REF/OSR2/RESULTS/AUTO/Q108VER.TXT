@@ -1,0 +1,153 @@
+Q108VER|env|when=start|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q108VER|env2|when=start|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
+Q108VER|have|version=set|size=set|info=set|query=set|name=set
+Q108VER|cwd|dir=C:\W95T
+Q108VER|own|path=C:\W95T\OUT\BIN\Q108VER.
+Q108VER|size|n=bare_user|name=USER.EXE|size=484|handle=0x00000000|err=48879
+Q108VER|size|n=bare_lower|name=user.exe|size=484|handle=0x00000000|err=48879
+Q108VER|size|n=bare_user32|name=USER32.DLL|size=832|handle=0x00000000|err=0
+Q108VER|size|n=bare_ver|name=VER.DLL|size=480|handle=0x00000000|err=48879
+Q108VER|size|n=bare_notepad|name=NOTEPAD.EXE|size=844|handle=0x00000000|err=0
+Q108VER|size|n=bare_own|name=Q108VER.EXE|size=436|handle=0x00000000|err=0
+Q108VER|size|n=bare_missing|name=NOSUCH.DLL|size=0|handle=0x00000000|err=2
+Q108VER|size|n=relative|name=..\WINDOWS\SYSTEM\USER.E|size=484|handle=0x00000000|err=48879
+Q108VER|twin|place=cwd|path=C:\W95T\Q108TW32.DLL|size=832|made=1
+Q108VER|twin|place=windows|path=C:\WINDOWS\Q108TW32.DLL|size=480|made=1
+Q108VER|twin|place=system|path=C:\WINDOWS\SYSTEM\Q108TW|size=484|made=1
+Q108VER|twin|place=own|path=C:\W95T\OUT\BIN\Q108TW32|size=488|made=1
+Q108VER|twin|place=path|path=C:\WINDOWS\COMMAND\Q108T|size=476|made=1
+Q108VER|twin|sizes_unique=1
+Q108VER|order|step=0|size=488|err=48879|found=own
+Q108VER|order|step=1|size=832|err=0|found=cwd
+Q108VER|order|step=2|size=484|err=48879|found=system
+Q108VER|order|step=3|size=480|err=48879|found=windows
+Q108VER|order|step=4|size=476|err=48879|found=path
+Q108VER|order|step=5|size=0|err=2|found=none
+Q108VER|neutral|ret=16|text=Language Neutral
+Q108VER|name|id=0x00000400|ret=24|text=Process Default Language
+Q108VER|name|id=0x00000401|ret=21|text=Arabic (Saudi Arabia)
+Q108VER|name|id=0x00000402|ret=9|text=Bulgarian
+Q108VER|name|id=0x00000403|ret=7|text=Catalan
+Q108VER|name|id=0x00000404|ret=16|text=Chinese (Taiwan)
+Q108VER|name|id=0x00000405|ret=5|text=Czech
+Q108VER|name|id=0x00000406|ret=6|text=Danish
+Q108VER|name|id=0x00000407|ret=17|text=German (Standard)
+Q108VER|name|id=0x00000408|ret=5|text=Greek
+Q108VER|name|id=0x00000409|ret=23|text=English (United States)
+Q108VER|name|id=0x0000040A|ret=26|text=Spanish (Traditional Sor
+Q108VER|name|id=0x0000040B|ret=7|text=Finnish
+Q108VER|name|id=0x0000040C|ret=17|text=French (Standard)
+Q108VER|name|id=0x0000040D|ret=6|text=Hebrew
+Q108VER|name|id=0x0000040E|ret=9|text=Hungarian
+Q108VER|name|id=0x0000040F|ret=9|text=Icelandic
+Q108VER|name|id=0x00000410|ret=18|text=Italian (Standard)
+Q108VER|name|id=0x00000411|ret=8|text=Japanese
+Q108VER|name|id=0x00000412|ret=6|text=Korean
+Q108VER|name|id=0x00000413|ret=16|text=Dutch (Standard)
+Q108VER|name|id=0x00000414|ret=18|text=Norwegian (Bokmal)
+Q108VER|name|id=0x00000415|ret=6|text=Polish
+Q108VER|name|id=0x00000416|ret=22|text=Portuguese (Brazilian)
+Q108VER|name|id=0x00000418|ret=8|text=Romanian
+Q108VER|name|id=0x00000419|ret=7|text=Russian
+Q108VER|name|id=0x0000041A|ret=8|text=Croatian
+Q108VER|name|id=0x0000041B|ret=6|text=Slovak
+Q108VER|name|id=0x0000041C|ret=8|text=Albanian
+Q108VER|name|id=0x0000041D|ret=7|text=Swedish
+Q108VER|name|id=0x0000041E|ret=4|text=Thai
+Q108VER|name|id=0x0000041F|ret=7|text=Turkish
+Q108VER|name|id=0x00000421|ret=10|text=Indonesian
+Q108VER|name|id=0x00000422|ret=9|text=Ukrainian
+Q108VER|name|id=0x00000423|ret=10|text=Belarusian
+Q108VER|name|id=0x00000424|ret=7|text=Slovene
+Q108VER|name|id=0x00000425|ret=8|text=Estonian
+Q108VER|name|id=0x00000426|ret=7|text=Latvian
+Q108VER|name|id=0x00000427|ret=10|text=Lithuanian
+Q108VER|name|id=0x00000429|ret=5|text=Farsi
+Q108VER|name|id=0x0000042D|ret=6|text=Basque
+Q108VER|name|id=0x00000436|ret=9|text=Afrikaans
+Q108VER|name|id=0x00000438|ret=8|text=Faeroese
+Q108VER|name|id=0x00000801|ret=13|text=Arabic (Iraq)
+Q108VER|name|id=0x00000804|ret=13|text=Chinese (PRC)
+Q108VER|name|id=0x00000807|ret=14|text=German (Swiss)
+Q108VER|name|id=0x00000809|ret=17|text=English (British)
+Q108VER|name|id=0x0000080A|ret=17|text=Spanish (Mexican)
+Q108VER|name|id=0x0000080C|ret=16|text=French (Belgian)
+Q108VER|name|id=0x00000810|ret=15|text=Italian (Swiss)
+Q108VER|name|id=0x00000812|ret=14|text=Korean (JoHab)
+Q108VER|name|id=0x00000813|ret=15|text=Dutch (Belgian)
+Q108VER|name|id=0x00000814|ret=19|text=Norwegian (Nynorsk)
+Q108VER|name|id=0x00000816|ret=21|text=Portuguese (Standard)
+Q108VER|name|id=0x0000081A|ret=7|text=Serbian
+Q108VER|name|id=0x0000081D|ret=17|text=Swedish (Finland)
+Q108VER|name|id=0x00000C01|ret=14|text=Arabic (Egypt)
+Q108VER|name|id=0x00000C04|ret=19|text=Chinese (Hong Kong)
+Q108VER|name|id=0x00000C07|ret=17|text=German (Austrian)
+Q108VER|name|id=0x00000C09|ret=20|text=English (Australian)
+Q108VER|name|id=0x00000C0A|ret=21|text=Spanish (Modern Sort)
+Q108VER|name|id=0x00000C0C|ret=17|text=French (Canadian)
+Q108VER|name|id=0x00000C1A|ret=7|text=Serbian
+Q108VER|name|id=0x00001001|ret=14|text=Arabic (Libya)
+Q108VER|name|id=0x00001004|ret=19|text=Chinese (Singapore)
+Q108VER|name|id=0x00001007|ret=19|text=German (Luxembourg)
+Q108VER|name|id=0x00001009|ret=18|text=English (Canadian)
+Q108VER|name|id=0x0000100A|ret=19|text=Spanish (Guatemala)
+Q108VER|name|id=0x0000100C|ret=14|text=French (Swiss)
+Q108VER|name|id=0x00001401|ret=16|text=Arabic (Algeria)
+Q108VER|name|id=0x00001407|ret=22|text=German (Liechtenstein)
+Q108VER|name|id=0x00001409|ret=21|text=English (New Zealand)
+Q108VER|name|id=0x0000140A|ret=20|text=Spanish (Costa Rica)
+Q108VER|name|id=0x0000140C|ret=19|text=French (Luxembourg)
+Q108VER|name|id=0x00001801|ret=16|text=Arabic (Morocco)
+Q108VER|name|id=0x00001809|ret=17|text=English (Ireland)
+Q108VER|name|id=0x0000180A|ret=16|text=Spanish (Panama)
+Q108VER|name|id=0x00001C01|ret=16|text=Arabic (Tunisia)
+Q108VER|name|id=0x00001C09|ret=22|text=English (South Africa)
+Q108VER|name|id=0x00001C0A|ret=28|text=Spanish (Dominican Repub
+Q108VER|name|id=0x00002001|ret=13|text=Arabic (Oman)
+Q108VER|name|id=0x00002009|ret=17|text=English (Jamaica)
+Q108VER|name|id=0x0000200A|ret=19|text=Spanish (Venezuela)
+Q108VER|name|id=0x00002401|ret=14|text=Arabic (Yemen)
+Q108VER|name|id=0x00002409|ret=19|text=English (Caribbean)
+Q108VER|name|id=0x0000240A|ret=18|text=Spanish (Colombia)
+Q108VER|name|id=0x00002801|ret=14|text=Arabic (Syria)
+Q108VER|name|id=0x00002809|ret=16|text=English (Belize)
+Q108VER|name|id=0x0000280A|ret=14|text=Spanish (Peru)
+Q108VER|name|id=0x00002C01|ret=15|text=Arabic (Jordan)
+Q108VER|name|id=0x00002C09|ret=18|text=English (Trinidad)
+Q108VER|name|id=0x00002C0A|ret=19|text=Spanish (Argentina)
+Q108VER|name|id=0x00003001|ret=16|text=Arabic (Lebanon)
+Q108VER|name|id=0x0000300A|ret=17|text=Spanish (Ecuador)
+Q108VER|name|id=0x00003401|ret=15|text=Arabic (Kuwait)
+Q108VER|name|id=0x0000340A|ret=15|text=Spanish (Chile)
+Q108VER|name|id=0x00003801|ret=15|text=Arabic (U.A.E.)
+Q108VER|name|id=0x0000380A|ret=17|text=Spanish (Uruguay)
+Q108VER|name|id=0x00003C01|ret=16|text=Arabic (Bahrain)
+Q108VER|name|id=0x00003C0A|ret=18|text=Spanish (Paraguay)
+Q108VER|name|id=0x00004001|ret=14|text=Arabic (Qatar)
+Q108VER|name|id=0x0000400A|ret=17|text=Spanish (Bolivia)
+Q108VER|name|id=0x0000440A|ret=21|text=Spanish (El Salvador)
+Q108VER|name|id=0x0000480A|ret=18|text=Spanish (Honduras)
+Q108VER|name|id=0x00004C0A|ret=19|text=Spanish (Nicaragua)
+Q108VER|names|as_neutral=20376|as_nothing=0
+Q108VER|cut|n=us|id=0x00000409|size=260|ret=23|text=English (United States)
+Q108VER|cut|n=it8|id=0x00000410|size=8|ret=18|text=Italian
+Q108VER|cut|n=us1|id=0x00000409|size=1|ret=23|text=
+Q108VER|cut|n=us23|id=0x00000409|size=23|ret=23|text=English (United States
+Q108VER|cut|n=us24|id=0x00000409|size=24|ret=23|text=English (United States)
+Q108VER|cut|n=unknown1|id=0x00000001|size=260|ret=16|text=Language Neutral
+Q108VER|cut|n=unknown1234|id=0x00001234|size=260|ret=16|text=Language Neutral
+Q108VER|short|n=user_exe|size=484|len=100|ok=1|err=48879|written=100
+Q108VER|short|n=user_exe|size=484|len=0|ok=1|err=48879|written=0
+Q108VER|short|n=user32|size=832|len=100|ok=1|err=0|written=100
+Q108VER|short|n=user32|size=832|len=0|ok=1|err=0|written=0
+Q108VER|raw|block=set|bytes=436
+Q108VER|rawhead|at=0|hex=B40134000000560053005F00
+Q108VER|rawhead|at=16|hex=5200530049004F004E005F00
+Q108VER|rawhead|at=32|hex=46004F0000000000BD04EFFE
+Q108VER|rawhead|at=48|hex=000001000000080000000100
+Q108VER|raw|n=root|path=\|ok=1|len=52|delta=40
+Q108VER|raw|n=translation|path=\VarFileInfo\Translation|ok=1|len=4|delta=432
+Q108VER|raw|n=text|path=\StringFileInfo\040904B0|ok=0|len=21845|delta=-1
+Q108VER|raw|n=table|path=\StringFileInfo\040904B0|ok=0|len=21845|delta=-1
+Q108VER|env|when=end|bpp=24|planes=1|ncol=-1|raster=0xFFFFEEB9|scr=640,480|dpi=96|work=0,0,640,452
+Q108VER|env2|when=end|tray=1|pm=1|pmicon=0|fg=other|caps=0|num=0|dblclk=500|blink=500|syscrc=0xEB08AE18
