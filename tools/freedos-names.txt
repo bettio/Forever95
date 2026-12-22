@@ -4,6 +4,7 @@
 #
 # Each line: the package | its name | what it is
 ambhelp   | Help in AMB format      | FreeDOS's help in English, French, German and Spanish, as the AMB reader shows it.
+ambread   | AMB reader              | Shows books in the AMB format, FreeDOS's help among them.
 append    | Append                  | Lets programs open files of other folders as if they were in the current one.
 assign    | Assign                  | Makes the letter of one drive stand for another.
 attrib    | Attrib                  | Shows and changes files' attributes: read-only, hidden, system and archive.

@@ -1,4 +1,5 @@
-# The packages of FreeDOS 1.4 that Setup's CD carries (ADR-603), its base group:
+# The packages of FreeDOS 1.4 that Setup's CD carries (ADR-603), its base group
+# and AMBREAD, which one of that group needs to be read:
 # each package's zip as FreeDOS's repository serves it, its sources inside,
 # pinned by SHA-256 and fetched into the cache by tools/bootstrap-tools.sh,
 # never committed. SHSUCDX is left out: its licence grants no redistribution
@@ -10,7 +11,8 @@
 # it that is not free: the CD carries the rest of it (freedos_set.py's LEFT_OUT).
 # "needs=" names the one a package does not work without, which Setup installs
 # with it. The wizard's names for them are in freedos-names.txt.
-ambhelp 2571291d621e907e5002b616b9e09171692b8cc32324cd27038d75a7098443b6 1468782 base HELP
+ambhelp 2571291d621e907e5002b616b9e09171692b8cc32324cd27038d75a7098443b6 1468782 base HELP needs=ambread
+ambread 6bf759f63182634e6bc9ea228950cb49ef23b7e452546cd3fd74d141b62b88f7 37057 tools HELP
 append b729db26fb764a003533d303385566699af2fec3339c398df6d8f94059a009ac 58411 base FILES
 assign f1c23ec2cc05efae94f048947aa50e071db294628987dcd9dd1713dcfbcc372c 85089 base FILES
 attrib 6a32c47d5319c11f1e748ab320d678704166f34d0cd6ef4b857fdaf182f4ed69 25297 base FILES
