@@ -426,6 +426,21 @@ bool user32_peek_input(GuiInputRecord *record_out)
     return true;
 }
 
+uint32_t user32_buttons_queued(void)
+{
+    const GuiInputQueue *input = &user32_desktop()->input;
+    uint32_t buttons = 0;
+    const GuiInputRecord *record;
+
+    for (uint32_t index = 0; (record = gui_input_queue_at(input, index)) != NULL; index++) {
+        if (!gui_keyboard_is_key_message(record->message) && record->message != WM_MOUSEMOVE) {
+            buttons++;
+        }
+    }
+
+    return buttons;
+}
+
 void user32_drop_input(void)
 {
     User32Desktop *state = user32_desktop();

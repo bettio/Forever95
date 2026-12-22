@@ -8,9 +8,14 @@
  * the API it calls.
  *
  * What goes on in a program while one of its menus is open and waits, each
- * step taken from inside WM_ENTERIDLE: a message it posts is dispatched, and
- * the owner told again after it that the menu is idle (Q41MDIB, remax). A
- * thread clicks the desktop if a menu stays open for two seconds, so that a
+ * step taken from inside WM_ENTERIDLE:
+ *   - a message it posts is dispatched, and the owner told again after it that
+ *     the menu is idle (Q41MDIB, remax);
+ *   - an item put in front of the open one leaves that one marked, as Windows
+ *     95 takes the mark off a place (Q41MDIB, bar);
+ *   - a second press on the menu's title, no double click's, closes it as it
+ *     is let go (PROVISIONAL).
+ * A thread clicks the desktop if a menu stays open for two seconds, so that a
  * step that never comes ends the program with its check failed. It reports
  * what it found in its exit status (ADR-029).
  */
@@ -31,6 +36,14 @@ typedef struct
     const char *lpszMenuName;
     const char *lpszClassName;
 } WNDCLASSA;
+
+typedef struct
+{
+    long left;
+    long top;
+    long right;
+    long bottom;
+} RECT;
 
 typedef struct
 {
@@ -74,6 +87,18 @@ __declspec(dllimport) void *__stdcall CreateMenu(void);
 __declspec(dllimport) void *__stdcall CreatePopupMenu(void);
 __declspec(dllimport) int __stdcall AppendMenuA(void *hMenu, unsigned int uFlags,
                                                 unsigned int uIDNewItem, const char *lpNewItem);
+__declspec(dllimport) int __stdcall InsertMenuA(void *hMenu, unsigned int uPosition,
+                                                unsigned int uFlags, unsigned int uIDNewItem,
+                                                const char *lpNewItem);
+__declspec(dllimport) int __stdcall DeleteMenu(void *hMenu, unsigned int uPosition,
+                                               unsigned int uFlags);
+__declspec(dllimport) int __stdcall SetMenu(void *hWnd, void *hMenu);
+__declspec(dllimport) unsigned int __stdcall GetMenuState(void *hMenu, unsigned int uId,
+                                                          unsigned int uFlags);
+__declspec(dllimport) int __stdcall GetMenuItemRect(void *hWnd, void *hMenu, unsigned int uItem,
+                                                    RECT *lprcItem);
+__declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
+                                                  const char *lpWindowName);
 __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
                                                  unsigned long dwFlags, unsigned long dwExtraInfo);
 __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned long dx,
@@ -90,6 +115,8 @@ __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned
 #define PM_REMOVE 0x0001U
 #define MF_STRING 0x0000U
 #define MF_POPUP 0x0010U
+#define MF_HILITE 0x0080U
+#define MF_BYPOSITION 0x0400U
 #define VK_ESCAPE 0x1B
 #define SCAN_ESCAPE 0x01
 #define KEYEVENTF_KEYUP 0x0002UL
@@ -110,16 +137,20 @@ typedef enum
     StepNone,
     StepPost,
     StepPosted,
+    StepInsert,
+    StepPressAgain,
     StepLeave
 } step_t;
 
 static void *window_m;
+static void *bar;
 static volatile step_t step;
 static volatile int menu_open;
 static volatile int stuck;
 static volatile int done;
 static int posted_inside;
 static int commands;
+static RECT title;
 
 static void escape(void)
 {
@@ -154,6 +185,15 @@ static void take_step(void)
     case StepPosted:
         posted_inside *= 2;
         escape();
+        break;
+    case StepInsert:
+        InsertMenuA(bar, 0, MF_BYPOSITION | MF_STRING, 900, "New");
+        escape();
+        break;
+    case StepPressAgain:
+        /* Further from the first press than a double click's second may be. */
+        step = StepNone;
+        click_at((unsigned long) title.right - 3, (unsigned long) title.top + 5);
         break;
     case StepNone:
     case StepLeave:
@@ -229,7 +269,31 @@ static unsigned long check_steps(void)
         checks |= APP_GUI_MENU_WAITS_POSTED;
     }
 
+    if (by_keys(StepInsert) && (GetMenuState(bar, 0, MF_BYPOSITION) & MF_HILITE) == 0 &&
+        (GetMenuState(bar, 1, MF_BYPOSITION) & MF_HILITE) != 0) {
+        checks |= APP_GUI_MENU_WAITS_MARK_KEPT;
+    }
+    DeleteMenu(bar, 0, MF_BYPOSITION);
+
     return checks;
+}
+
+static unsigned long check_second_press(void)
+{
+    int before = stuck;
+
+    SetMenu(window_m, bar);
+    pump();
+    GetMenuItemRect(window_m, bar, 0, &title);
+    step = StepPressAgain;
+    menu_open = 1;
+    click_at((unsigned long) title.left + 3, (unsigned long) title.top + 5);
+    pump();
+    menu_open = 0;
+
+    return stuck == before && commands == 0 && step == StepNone && FindWindowA("#32768", 0) != 0
+               ? APP_GUI_MENU_WAITS_SECOND_PRESS
+               : 0;
 }
 
 void mainCRTStartup(void)
@@ -237,7 +301,6 @@ void mainCRTStartup(void)
     WNDCLASSA window_class;
     unsigned long checks = 0;
     unsigned long id;
-    void *bar = CreateMenu();
     void *file = CreatePopupMenu();
     void *watcher;
 
@@ -247,6 +310,7 @@ void mainCRTStartup(void)
     window_class.lpszClassName = "F95_MENU_WAITS";
     RegisterClassA(&window_class);
 
+    bar = CreateMenu();
     AppendMenuA(file, MF_STRING, 101, "&Open");
     AppendMenuA(file, MF_STRING, 102, "&Close");
     AppendMenuA(bar, MF_POPUP, (unsigned int) file, "&File");
@@ -258,6 +322,7 @@ void mainCRTStartup(void)
     watcher = CreateThread(0, 0, (void *) watch, 0, 0, &id);
     if (window_m != 0 && watcher != 0) {
         checks |= check_steps();
+        checks |= check_second_press();
     }
     done = 1;
     WaitForSingleObject(watcher, 5000);

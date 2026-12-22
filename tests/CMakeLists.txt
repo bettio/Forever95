@@ -20099,7 +20099,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
-    # What a program posts while its menu is open.
+    # What a program posts and changes while its menu is open, and the menu's
+    # title pressed a second time.
     forever95_build_pe_fixture(
         NAME app_gui_menu_waits
         SOURCE app_gui_menu_waits.c
@@ -20117,6 +20118,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT
             "TEST_BEGIN: gui.menu_waits"
             "CHECK: gui_menu_waits_posted PASS"
+            "CHECK: gui_menu_waits_mark_kept PASS"
+            "CHECK: gui_menu_waits_second_press PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

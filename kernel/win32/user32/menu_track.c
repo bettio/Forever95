@@ -61,6 +61,7 @@
 #define SYSTEM_POSITION 0xFFFFFFFEU
 
 #define SC_CLOSE 0xF060U
+#define SC_RESTORE 0xF120U
 
 #define TPM_CENTERALIGN 0x0004U
 #define TPM_RIGHTALIGN 0x0008U
@@ -174,6 +175,8 @@ typedef struct MenuLoop
     int32_t pointer_y;
     /* The owner is told the loop is idle before the next record is read. */
     bool idle_now;
+    /* A press on what opened the menu, not a double click's second, closes it as it is let go. */
+    bool toggling;
     uint16_t chosen;
     /*
      * The system menu's outer menu, when the loop may show it, whether the
@@ -293,16 +296,29 @@ static void ready_system_menu(const MenuLoop *loop)
     gui_menu_system_ready(menus(), system_popup(loop), state);
 }
 
-/* The item selected in an open menu reads MF_HILITE in GetMenuState, and only it (Q27KMENU). */
-static void mark_hilite(uint32_t handle, uint32_t position)
+/* Whether the menu is a minimized window's: its icon stands for the bar, and is told of nothing. */
+static bool of_icon(const MenuLoop *loop)
+{
+    const GuiWindow *window = user32_window(loop->owner);
+
+    return window != NULL && (window->style & WS_MINIMIZE) != 0;
+}
+
+/*
+ * The item selected in an open menu reads MF_HILITE in GetMenuState, and only
+ * it (Q27KMENU), and so does the bar's. The mark is taken from the place
+ * @p from: an item put in front of the marked one meanwhile leaves it marked
+ * (Q41MDIB, bar: File, once a child was maximized with File's menu open).
+ */
+static void mark_hilite(uint32_t handle, uint32_t from, uint32_t to)
 {
     GuiMenu *menu = gui_menu_find(menus(), handle);
 
-    for (uint32_t index = 0; menu != NULL && index < menu->count; index++) {
-        menu->items[index].flags &= ~GUI_MF_HILITE;
-        if (index == position) {
-            menu->items[index].flags |= GUI_MF_HILITE;
-        }
+    if (menu != NULL && from < menu->count) {
+        menu->items[from].flags &= ~GUI_MF_HILITE;
+    }
+    if (menu != NULL && to < menu->count) {
+        menu->items[to].flags |= GUI_MF_HILITE;
     }
 }
 
@@ -586,7 +602,7 @@ static void close_popup(MenuLoop *loop)
     } else {
         user32_uncover(loop->call, rect, 0);
     }
-    mark_hilite(loop->popup, GUI_MENU_NO_POSITION);
+    mark_hilite(loop->popup, loop->selected, GUI_MENU_NO_POSITION);
     loop->system_open = false;
     loop->popup = 0;
     loop->popup_window = 0;
@@ -642,7 +658,7 @@ static void select_item(MenuLoop *loop, uint32_t position, bool by_mouse)
 
     loop->selected = position;
     user32_menu_window_select(loop->popup_window, position);
-    mark_hilite(loop->popup, position);
+    mark_hilite(loop->popup, before, position);
     redraw_popup_item(loop, before, ODA_SELECT);
     redraw_popup_item(loop, position, ODA_SELECT);
     tell_selected(loop, by_mouse);
@@ -784,41 +800,59 @@ static bool open_submenu(MenuLoop *loop, bool keyboard)
 }
 
 /*
- * A bar item selected: WM_MENUSELECT with its position (Q20MENU, menu_keys).
- * The system menu's place names its outer menu, and nothing on the caption
- * is drawn selected (Q27KMENU, escaped).
+ * The owner told of the bar's place selected: WM_MENUSELECT with an item's
+ * position (Q20MENU, menu_keys), or its id when it is a command (Q41MDIB
+ * btn_close: 0xF060), and the item's own state, MF_HILITE with it: one put in
+ * the bar where the one selected was has none (btn_close: a maximized child's
+ * picture, 0x8014). The system menu's place names its outer menu.
+ */
+static void tell_bar_item(const MenuLoop *loop, bool by_mouse)
+{
+    const GuiMenu *bar = gui_menu_find(menus(), loop->bar);
+    uint32_t mouse = by_mouse ? GUI_MF_MOUSESELECT : 0;
+
+    if (loop->bar_item == SYSTEM_POSITION) {
+        user32_send(loop->call, loop->owner, WM_MENUSELECT,
+                    pack(0, GUI_MF_SYSMENU | GUI_MF_HILITE | GUI_MF_POPUP | mouse), loop->system,
+                    NULL);
+    } else if (bar != NULL && loop->bar_item < bar->count) {
+        const GuiMenuItem *item = &bar->items[loop->bar_item];
+        uint32_t state = item->flags & (GUI_MF_GRAYED | GUI_MF_DISABLED | GUI_MF_POPUP |
+                                        GUI_MF_OWNERDRAW | GUI_MF_BITMAP | GUI_MF_HILITE);
+
+        user32_send(loop->call, loop->owner, WM_MENUSELECT,
+                    pack(item->submenu != 0 ? loop->bar_item : item->id, state | mouse), loop->bar,
+                    NULL);
+    }
+}
+
+/*
+ * A bar item selected, or the system menu's place, for which nothing on the
+ * caption is drawn selected (Q27KMENU, escaped) and, on an icon, nothing is
+ * told (Q41MDIB, icon_click).
  */
 static void select_bar_item(MenuLoop *loop, uint32_t position, bool by_mouse)
 {
     const GuiMenu *bar = gui_menu_find(menus(), loop->bar);
+    uint32_t marked = position == SYSTEM_POSITION ? GUI_MENU_NO_POSITION : position;
 
-    if (position == SYSTEM_POSITION) {
-        loop->bar_item = position;
-        highlight_bar(loop, GUI_MENU_NO_POSITION);
-        user32_send(loop->call, loop->owner, WM_MENUSELECT,
-                    pack(0, GUI_MF_SYSMENU | GUI_MF_HILITE | GUI_MF_POPUP |
-                                (by_mouse ? GUI_MF_MOUSESELECT : 0)),
-                    loop->system, NULL);
+    if (position != SYSTEM_POSITION && (bar == NULL || position >= bar->count)) {
         return;
     }
 
-    if (bar == NULL || position >= bar->count) {
-        return;
-    }
-
-    uint32_t state = bar->items[position].flags &
-                     (GUI_MF_GRAYED | GUI_MF_DISABLED | GUI_MF_POPUP | GUI_MF_OWNERDRAW);
-
+    mark_hilite(loop->bar, loop->bar_item, marked);
     loop->bar_item = position;
-    highlight_bar(loop, position);
-    user32_send(loop->call, loop->owner, WM_MENUSELECT,
-                pack(position, state | GUI_MF_HILITE | (by_mouse ? GUI_MF_MOUSESELECT : 0)),
-                loop->bar, NULL);
+    highlight_bar(loop, marked);
+    if (!of_icon(loop)) {
+        tell_bar_item(loop, by_mouse);
+    }
 }
 
 /*
  * The system menu, readied for the window, told as a system menu and opened
- * under the caption's left end, over any menu bar (Q27KMENU, system).
+ * under the caption's left end, over any menu bar (Q27KMENU, system). An
+ * icon's opens over the icon, or under it where there is no room, and leaves
+ * it to be pressed again (Q41MDIB, icon_dbl; PROVISIONAL: its exact place).
  */
 static void open_system_popup(MenuLoop *loop)
 {
@@ -831,11 +865,21 @@ static void open_system_popup(MenuLoop *loop)
 
     /* Over the line under the caption, as a bar's popups are over the bar's (Q27KMENU's pixels). */
     RECT below = gui_frame_client(window->style, window->ex_style, window->window);
+    RECT icon = window->window;
+    bool minimized = of_icon(loop);
 
     ready_system_menu(loop);
     user32_send(loop->call, loop->owner, WM_INITMENUPOPUP, popup, pack(0, TRUE), NULL);
-    if (open_popup(loop, popup, below.left, below.top - 1, 0, NULL)) {
-        loop->system_open = true;
+
+    int32_t width = 0;
+    int32_t height = 0;
+
+    if (minimized && popup_size(loop, popup, &width, &height)) {
+        int32_t top = icon.top >= height ? icon.top - height : icon.bottom;
+
+        loop->system_open = open_popup(loop, popup, icon.left, top, 0, NULL);
+    } else if (!minimized) {
+        loop->system_open = open_popup(loop, popup, below.left, below.top - 1, 0, NULL);
     }
 }
 
@@ -867,11 +911,28 @@ static void open_bar_popup(MenuLoop *loop)
     }
 }
 
-/* Another bar item, by the mouse or by Left and Right: its popup replaces the one open. */
-static void move_to_bar_item(MenuLoop *loop, uint32_t position, bool by_mouse)
+/*
+ * The open menu closed, each level announcing the item it hung from, the bar's
+ * last, as the keyboard and the mouse alike leave a bar item for the next
+ * (Q20MENU, menu_keys; Q41MDIB, btn_close).
+ */
+static void leave_popup(MenuLoop *loop, bool by_mouse)
 {
+    if (loop->popup == 0) {
+        return;
+    }
+    while (loop->depth > 0) {
+        close_level_by(loop, true, by_mouse);
+    }
     close_popup(loop);
-    select_bar_item(loop, position, by_mouse);
+    tell_bar_item(loop, by_mouse);
+}
+
+/* The bar item the pointer comes to: its popup replaces the one open. */
+static void move_to_bar_item(MenuLoop *loop, uint32_t position)
+{
+    leave_popup(loop, true);
+    select_bar_item(loop, position, true);
     open_bar_popup(loop);
 }
 
@@ -911,10 +972,48 @@ static menu_outcome_t choose(MenuLoop *loop, bool keyboard)
 
     loop->selected = GUI_MENU_NO_POSITION;
     user32_menu_window_select(loop->popup_window, GUI_MENU_NO_POSITION);
-    mark_hilite(loop->popup, GUI_MENU_NO_POSITION);
+    mark_hilite(loop->popup, before, GUI_MENU_NO_POSITION);
     redraw_popup_item(loop, before, ODA_SELECT);
 
     return MenuChosen;
+}
+
+/*
+ * Whether a press on what the menu hangs from, the part of the owner @p hit
+ * names, is the second of a double click, the press that opened the menu
+ * being the first.
+ */
+static bool pressed_twice(const MenuLoop *loop, const GuiInputRecord *record, uint32_t hit)
+{
+    return gui_double_click(&user32_desktop()->double_click, WM_LBUTTONDOWN, loop->owner, hit,
+                            record->time, record->x, record->y, gui_metric(GUI_SM_CXDOUBLECLK),
+                            gui_metric(GUI_SM_CYDOUBLECLK));
+}
+
+/*
+ * The mouse on the icon of a minimized window whose menu is open: the second
+ * press of a double click restores it (Q41MDIB, icon_dbl), and another press
+ * closes the menu as it is let go (PROVISIONAL).
+ */
+static menu_outcome_t on_icon(MenuLoop *loop, const GuiInputRecord *record, bool release)
+{
+    const GuiMenu *popup = gui_menu_find(menus(), system_popup(loop));
+    GuiMenuPlace place;
+
+    if (record->message == WM_LBUTTONDOWN && pressed_twice(loop, record, HTCAPTION)) {
+        if (popup == NULL || !gui_menu_locate(menus(), popup->handle, SC_RESTORE, false, &place) ||
+            (place.menu->items[place.position].flags & (GUI_MF_GRAYED | GUI_MF_DISABLED)) != 0) {
+            return MenuCancelled;
+        }
+        loop->chosen = SC_RESTORE;
+        loop->chosen_system = true;
+        return MenuChosen;
+    }
+    if (record->message == WM_LBUTTONDOWN) {
+        loop->toggling = true;
+    }
+
+    return release && loop->toggling ? MenuCancelled : MenuGoOn;
 }
 
 /* A press on the system menu's icon while that menu is open closes the window (Q27KMENU,
@@ -1239,6 +1338,10 @@ static menu_outcome_t on_pointer(MenuLoop *loop, const GuiInputRecord *record, b
         loop->drop_release = true;
         return MenuChosen;
     }
+    if (level == NO_LEVEL && loop->system_open && of_icon(loop) &&
+        holds(user32_window(loop->owner)->window, record->x, record->y)) {
+        return on_icon(loop, record, release);
+    }
     if (popup != NULL && level != NO_LEVEL) {
         /* Taken off the queue first, so GetKeyState has the button as the message says. */
         if (right && !loop->right_button) {
@@ -1306,20 +1409,46 @@ static menu_outcome_t on_pointer(MenuLoop *loop, const GuiInputRecord *record, b
     }
 
     if (bar_position != GUI_MENU_NO_POSITION) {
-        if (bar_position != loop->bar_item ||
-            (loop->popup == 0 && record->message == WM_LBUTTONDOWN)) {
+        if (bar_position != loop->bar_item) {
             if (record->message != WM_LBUTTONUP) {
-                move_to_bar_item(loop, bar_position, true);
+                move_to_bar_item(loop, bar_position);
             }
+            loop->toggling = false;
             return MenuGoOn;
         }
         /*
-         * A press on the open bar item only makes Windows 95 go idle, even
-         * with the release queued behind it, and the release does nothing
-         * (menu_toggle).
+         * A command among the bar's items is chosen by the release over it
+         * (Q41MDIB btn_close); one grayed ends the loop with nothing, as a
+         * popup's does (PROVISIONAL).
+         */
+        const GuiMenu *bar = gui_menu_find(menus(), loop->bar);
+        const GuiMenuItem *item = &bar->items[bar_position];
+
+        if (release && item->submenu == 0) {
+            if ((item->flags & (GUI_MF_GRAYED | GUI_MF_DISABLED)) != 0) {
+                return MenuCancelled;
+            }
+            loop->chosen = item->id;
+            loop->chosen_system = false;
+            return MenuChosen;
+        }
+        /* The item selected already, by Alt say, only opens (PROVISIONAL). */
+        if (record->message == WM_LBUTTONDOWN && loop->popup == 0) {
+            open_bar_popup(loop);
+            return MenuGoOn;
+        }
+        /*
+         * The second press of a double click on the open bar item only makes
+         * Windows 95 go idle, even with the release queued behind it, and the
+         * release does nothing (menu_toggle). Another press closes the menu
+         * as it is let go (PROVISIONAL).
          */
         if (record->message == WM_LBUTTONDOWN) {
+            loop->toggling = !pressed_twice(loop, record, HTMENU);
             loop->idle_now = true;
+        }
+        if (release && loop->toggling) {
+            return MenuCancelled;
         }
         return MenuGoOn;
     }
@@ -1327,6 +1456,13 @@ static menu_outcome_t on_pointer(MenuLoop *loop, const GuiInputRecord *record, b
     if (record->message == WM_LBUTTONDOWN) {
         *leave_out = true;
         loop->left_press = true;
+        return MenuCancelled;
+    }
+
+    /* Held on a command of the bar's and let go elsewhere, it chooses none (PROVISIONAL). */
+    if (release && loop->popup == 0 && loop->bar_item != SYSTEM_POSITION &&
+        loop->bar_item != GUI_MENU_NO_POSITION &&
+        gui_menu_submenu(menus(), loop->bar, loop->bar_item) == 0) {
         return MenuCancelled;
     }
 
@@ -1487,8 +1623,7 @@ static void move_sideways(MenuLoop *loop, uint32_t vk)
         return;
     }
 
-    close_popup(loop);
-    select_bar_item(loop, loop->bar_item, false);
+    leave_popup(loop, false);
     select_bar_item(loop, next, false);
     open_from_keyboard(loop);
 }
@@ -1671,13 +1806,16 @@ static menu_outcome_t on_key(MenuLoop *loop, const GuiInputRecord *record)
     case VK_F10:
         return MenuCancelled;
     case VK_ESCAPE:
+        /* An icon has no bar place to go back to (Q41MDIB, icon_esc). */
+        if (of_icon(loop)) {
+            return MenuCancelled;
+        }
         if (loop->depth > 0) {
             close_level(loop, true);
             return MenuGoOn;
         }
         if (loop->popup != 0 && on_bar) {
-            close_popup(loop);
-            select_bar_item(loop, loop->bar_item, false);
+            leave_popup(loop, false);
             return MenuGoOn;
         }
         return MenuCancelled;
@@ -1933,17 +2071,19 @@ static void finish(MenuLoop *loop, bool track)
         user32_send(loop->call, loop->owner, WM_EXITMENULOOP, track ? TRUE : FALSE, 0, NULL);
     }
     drop_levels(loop);
+    mark_hilite(loop->bar, loop->bar_item, GUI_MENU_NO_POSITION);
     highlight_bar(loop, GUI_MENU_NO_POSITION);
 
     /*
      * The window under the pointer is hit-tested once as the loop goes, and
-     * three times when a press outside the menu ended it (Q20MENU,
-     * menu_outside); why three was not found.
+     * once more for each press and release still queued: three times when a
+     * click outside the menu ended it (Q20MENU, menu_outside), twice when a
+     * double click's second press did (Q41MDIB, icon_dbl).
      */
     User32Desktop *state = user32_desktop();
     const GuiWindow *under =
         gui_window_from_point(&state->windows, state->pointer.x, state->pointer.y);
-    uint32_t times = loop->left_press ? 3 : 1;
+    uint32_t times = 1U + user32_buttons_queued();
 
     for (uint32_t index = 0; under != NULL && index < times; index++) {
         uint32_t hwnd = under->hwnd;

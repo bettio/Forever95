@@ -1301,6 +1301,11 @@ uint32_t user32_track_popup_menu(const GuiCall *call, uint32_t menu, uint32_t fl
 bool user32_peek_input(GuiInputRecord *record_out);
 
 /**
+ * @brief How many presses and releases of the mouse's buttons no thread has taken yet
+ */
+uint32_t user32_buttons_queued(void);
+
+/**
  * @brief Take the record user32_peek_input saw; a key moves the key state
  */
 void user32_drop_input(void);

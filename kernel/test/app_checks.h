@@ -2095,6 +2095,8 @@
 
 /* gui.menu_waits, one bit per thing a program does while its menu is open. */
 #define APP_GUI_MENU_WAITS_POSTED 0x0001
+#define APP_GUI_MENU_WAITS_MARK_KEPT 0x0004
+#define APP_GUI_MENU_WAITS_SECOND_PRESS 0x0008
 
 /* user.menuex, one bit per check the extended-menu program makes (Q82MEX). */
 #define APP_USER_MENUEX_LOADS 0x0001
