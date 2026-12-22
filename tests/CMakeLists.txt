@@ -4610,6 +4610,29 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     # FAT server offers none, as Windows 95 gives a second disk a letter only
     # when it finds the disk, so init asks nothing about it and goes on to its
     # shell. C: is always offered, and asked about (runtime.init_mount_fail).
+    # A D: without D:\FOREVER95 keeps nothing: the registry stays in C:\WINDOWS
+    # (ADR-418), though D: is mounted.
+    forever95_add_runtime_test(
+        NAME runtime.registry_d_plain
+        INIT
+        SHELL "${FOREVER95_PLAIN_APP}"
+        SYSTEM c_drive_d_ide
+        LIBRARIES "${keep_disk}"
+        SLAVE_DRIVE keep
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;process;component"
+        TIMEOUT 30
+        EXPECT
+            "INIT: D: mounted"
+            "INIT: the registry is kept in C:\\WINDOWS"
+            "ended, exit code 0"
+            "RUN: done"
+        REJECT
+            "kept in D:"
+            "kept for this boot only"
+            "APP: fault"
+            "PANIC:")
+
     forever95_add_runtime_test(
         NAME runtime.init_no_d
         INIT
@@ -11379,19 +11402,25 @@ if(FOREVER95_GUI)
     # Enter ends the session, and init shuts down (ADR-203, ADR-220).
     get_property(shell_test_disk GLOBAL PROPERTY FOREVER95_DISK_shell)
     # The shell starts what the registry's Run keys name as it comes up, as
-    # Explorer does (ADR-418): on a C: whose kept registry names C:\HELLO.EXE
-    # under HKEY_LOCAL_MACHINE's Run key, that program runs and says so;
-    # nothing else would start it. The keys of runtime.shell then shut down.
+    # Explorer does (ADR-418): HKEY_LOCAL_MACHINE's C:\HELLO.EXE, after a
+    # value too long for its buffer and one that is no text, which start
+    # nothing (HELLO3.EXE, named by the second), then HKEY_CURRENT_USER's
+    # C:\HELLO2.EXE; nothing else would start them. The keys of runtime.shell
+    # then shut down.
     set(run_key_dir "${CMAKE_CURRENT_BINARY_DIR}/disks_run_key")
     forever95_write_if_changed("${run_key_dir}/run_key.txt"
         "# runtime.shell_run_key's C:: a Run key in the kept registry, and its program.\n"
         "dir WINDOWS\n"
         "file WINDOWS\\SYSTEM.REG ${CMAKE_CURRENT_SOURCE_DIR}/disks/run_key.reg\n"
-        "file HELLO.EXE ${FOREVER95_PLAIN_APP}\n")
+        "file WINDOWS\\USER.REG ${CMAKE_CURRENT_SOURCE_DIR}/disks/run_key_user.reg\n"
+        "file HELLO.EXE ${FOREVER95_PLAIN_APP}\n"
+        "file HELLO2.EXE ${FOREVER95_PLAIN_APP}\n"
+        "file HELLO3.EXE ${FOREVER95_PLAIN_APP}\n")
     forever95_build_disk(
         NAME run_key
         MANIFEST "${run_key_dir}/run_key.txt"
-        FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/run_key.reg" "${FOREVER95_PLAIN_APP}"
+        FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/run_key.reg"
+              "${CMAKE_CURRENT_SOURCE_DIR}/disks/run_key_user.reg" "${FOREVER95_PLAIN_APP}"
         OUT_VARIABLE run_key_disk)
     forever95_add_runtime_test(
         NAME runtime.shell_run_key
@@ -11408,10 +11437,12 @@ if(FOREVER95_GUI)
             "INIT: the registry is kept in C:\\WINDOWS"
             "INIT: starting SHELL.EXE"
             "LOADED: C:\\HELLO.EXE"
+            "LOADED: C:\\HELLO2.EXE"
             "APP_STDOUT: W95T|P12LERR|PASS"
             "INIT: the session ended to shut down"
             "RUN: done"
         REJECT
+            "LOADED: C:\\HELLO3.EXE"
             "APP: fault"
             "USER_EXCEPTION:"
             "PANIC:")

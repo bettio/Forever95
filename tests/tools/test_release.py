@@ -20,6 +20,7 @@ The build's own graph says what each target reaches:
     made to carry local/'s programs.
 """
 import os
+import re
 import subprocess
 import sys
 
@@ -35,12 +36,42 @@ RELEASES = {
 # that may reach local/.
 LOCAL_RELEASES = ("preinstalled-assets",)
 
-# What a release has to carry for the programs it is made for: the desktop with
-# a person's own programs on D: runs DirectX games, which import our DirectDraw
-# and DirectSound, and WINMM beneath them.
+# What a release's disks have to carry for the programs it is made for, by the
+# names its manifests give them: the desktop with a person's own programs on D:
+# runs DirectX games, which import our DirectDraw and DirectSound, and WINMM.
 CARRIES = {
-    "preinstalled-assets": ("programs/DDRAW.DLL", "programs/DSOUND.DLL", "programs/WINMM.DLL"),
+    "preinstalled-assets": ("WINDOWS\\SYSTEM\\DDRAW.DLL", "WINDOWS\\SYSTEM\\DSOUND.DLL",
+                            "WINDOWS\\SYSTEM\\WINMM.DLL"),
 }
+
+# A disk a release is made from, as build.ninja names it: made by the release
+# alone, never by the default build.
+DISK = re.compile(r"^disks/[^/]+/C\.(DSK|IMG)$")
+
+# A manifest's line that puts a file on a disk: a name, then where it comes from.
+FILE_LINE = re.compile(r'^file\s+("[^"]*"|\S+)\s+("[^"]*"|\S+)\s*$')
+
+
+def manifest(build, path):
+    """The (name, source) pairs of the disk manifest @p path, or None for another file.
+
+    A manifest's sources are read from it, not from the build's graph: ninja's
+    inputs tool was seen to leave such a file out (2026-12-21).
+    """
+    full = path if os.path.isabs(path) else os.path.join(build, path)
+    if not full.endswith(".txt") or not os.path.isfile(full):
+        return None
+    pairs, kinds = [], set()
+    with open(full, encoding="utf-8", errors="replace") as text:
+        for line in text:
+            words = line.split()
+            if not words or words[0].startswith("#"):
+                continue
+            kinds.add(words[0])
+            found = FILE_LINE.match(line.strip())
+            if found:
+                pairs.append((found.group(1).strip('"'), found.group(2).strip('"')))
+    return pairs if kinds and kinds <= {"dir", "file", "link"} else None
 GUARD = "release_guard"
 
 
@@ -84,11 +115,22 @@ def main():
         except RuntimeError as error:
             failures.append(str(error))
             continue
-        for path in CARRIES.get(name, ()):
-            if path not in reached:
-                failures.append(f"release-{name} does not carry {path}")
+        on_disks = []
+        for path in sorted(reached):
+            on_disks.extend(manifest(build, path) or ())
+        carried = {disk_name.upper() for disk_name, _ in on_disks}
+        for wanted in CARRIES.get(name, ()):
+            if wanted.upper() not in carried:
+                failures.append(f"release-{name}'s disks do not carry {wanted}")
+        for path in sorted(reached):
+            if DISK.match(path) and path in default:
+                failures.append(f"the default build makes {path}, a disk release-{name} uses")
         if name not in LOCAL_RELEASES:
             public |= reached
+            for disk_name, origin in on_disks:
+                if from_local(source, build, origin):
+                    failures.append(f"release-{name} puts {origin}, from local/, on a disk as "
+                                    f"{disk_name}")
         for file in files:
             path = f"release/{name}/{file}"
             if path not in reached:

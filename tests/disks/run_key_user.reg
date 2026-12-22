@@ -1,0 +1,6 @@
+REGEDIT4
+
+; HKEY_CURRENT_USER's Run key, read after HKEY_LOCAL_MACHINE's.
+[HKEY_USERS\.Default\Software\Microsoft\Windows\CurrentVersion\Run]
+"Hello2"="C:\\HELLO2.EXE"
+
