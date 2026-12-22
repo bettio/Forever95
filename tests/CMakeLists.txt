@@ -4479,6 +4479,40 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A boot whose own SYSTEM.INI names a program in [boot] setup=, as Setup's CD
+    # has it (ADR-603): INIT runs that and not the shell=, and asks nothing about
+    # C:, an empty disk that cannot be mounted. At the shut down it looks at the
+    # drive once more, which has no volume still.
+    set(init_setup_ini "${CMAKE_BINARY_DIR}/tests/init/runtime.init_setup/SYSTEM.INI")
+    forever95_write_if_changed("${init_setup_ini}"
+        "[boot]\r\nshell=NOTTHIS.EXE\r\nsetup=P12LERR.EXE\r\n")
+    forever95_add_runtime_test(
+        NAME runtime.init_setup
+        INIT
+        SYSTEM c_ide
+        DRIVE blank
+        LIBRARIES "${FOREVER95_PLAIN_APP}" "${init_setup_ini}"
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "runtime;process;component;historical"
+        TIMEOUT 30
+        EXPECT
+            "INIT: C: could not be mounted, error 26"
+            "INIT: going on without C:"
+            "INIT: the registry is kept for this boot only"
+            "INIT: starting P12LERR.EXE"
+            "INIT: P12LERR.EXE ended, exit code 0"
+            "INIT: shutting down"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "press R to try"
+            "NOTTHIS.EXE"
+            "mounted since"
+            "INIT: the registry is kept in"
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Without a SYSTEM.INI there is no shell, and an R is no answer: only S is.
     forever95_add_runtime_test(
         NAME runtime.init_no_shell

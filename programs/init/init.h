@@ -127,24 +127,30 @@ BOOL keys_next(HANDLE input, char *key);
 void keys_end(HANDLE input, const InitKeys *keys);
 
 /**
- * @brief Mount every drive a server offers, asking what to do about one that fails
+ * @brief Mount every drive a server offers, asking what to do about one that
+ *        fails, or going on without it when nobody @p may_ask
  *
  * @return FALSE when the answer was to shut down
  */
-BOOL mount_drives(HANDLE input);
+BOOL mount_drives(HANDLE input, BOOL may_ask);
 
 /**
- * @brief Whether init has a drive mounted
+ * @brief Whether init has a drive mounted, or has noticed that it is
  */
 BOOL drive_mounted(char letter);
 
 /**
- * @brief Unmount every drive mount_drives mounted
+ * @brief Count in the drives mount_drives went on without that are mounted since
+ */
+void notice_drives(void);
+
+/**
+ * @brief Unmount every drive mount_drives mounted or notice_drives counted in
  */
 void unmount_drives(void);
 
 /**
- * @brief Mount again every drive mount_drives mounted, once its server has started again
+ * @brief Mount the same drives again, once their server has started again
  */
 void remount_drives(void);
 

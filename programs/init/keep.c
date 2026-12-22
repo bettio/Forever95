@@ -21,6 +21,10 @@
  * RegFlushKey, and a last time at the shut down: as X.NEW, then put in place
  * of X.REG, so a boot ended between finds one or the other.
  *
+ * Setup's CD starts with no C:\WINDOWS, on a disk it may not have formatted
+ * yet (ADR-603). When Setup has made one by the shut down, the registry as it
+ * is then is written there once, beside no file of another registry.
+ *
  * Where: C:\WINDOWS, or D:\FOREVER95 when D: holds that folder (ADR-418): a
  * person's own D: keeps the registry from one release's clean C: to the next,
  * so the programs installed on D: keep their keys. A program never sees where.
@@ -42,6 +46,8 @@ static char keep_bad[KEEP_ROOTS][INIT_LINE_SIZE];
 
 static CRITICAL_SECTION keep_lock;
 static BOOL keep_armed;
+/* C:\WINDOWS was not there at the start: whether it is, the shut down looks again. */
+static BOOL keep_no_folder;
 static BOOL keep_ending;
 static DWORD keep_saved;
 /* The registry as the defaults made it, taken before anything changed it. */
@@ -391,8 +397,13 @@ void keep_start(void)
     if (!there) {
         there = folder_there('C', keep_folder);
     }
-    if (!snapshot(&keep_defaults, &keep_defaults_size, &keep_defaults_length, &generation) ||
-        !there || !load(0) || !load(1)) {
+    if (!snapshot(&keep_defaults, &keep_defaults_size, &keep_defaults_length, &generation)) {
+        init_log_write_text("the registry is kept for this boot only");
+        return;
+    }
+    keep_saved = generation;
+    keep_no_folder = !there;
+    if (!there || !load(0) || !load(1)) {
         init_log_write_text("the registry is kept for this boot only");
         return;
     }
@@ -403,8 +414,25 @@ void keep_start(void)
     say("the registry is kept in ", keep_folder, 0, 0);
 }
 
+/* Whether a registry was kept in the folder before: its files are never written over. */
+static BOOL files_there(void)
+{
+    for (int index = 0; index < KEEP_ROOTS; index++) {
+        if (GetFileAttributesA(keep_files[index]) != INVALID_FILE_ATTRIBUTES ||
+            GetFileAttributesA(keep_new[index]) != INVALID_FILE_ATTRIBUTES) {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
 void keep_shut_down(void)
 {
+    if (keep_no_folder && folder_there('C', keep_folder) && !files_there()) {
+        keep_armed = TRUE;
+        say("the registry is kept in ", keep_folder, 0, 0);
+    }
     if (!keep_armed) {
         return;
     }

@@ -12,8 +12,10 @@
  * The drives the boot's servers offer, mounted by init before the shell
  * starts (ADR-183): each letter in turn, and a drive that cannot be mounted
  * asked about, in a dialog box or in the console, to try again, to go on
- * without it, or to shut down. Whatever was mounted is unmounted again at
- * shut down, so nothing a server holds is lost with the machine.
+ * without it, or to shut down. Setup's own CD starts with a disk that may be
+ * empty, so its boot asks nothing (ADR-603). Whatever was mounted, by init or
+ * since, is unmounted again at shut down, so nothing a server holds is lost
+ * with the machine.
  */
 
 #include "init.h"
@@ -28,6 +30,8 @@
 #define DRIVE_LETTERS 26
 
 static BOOL mounted[DRIVE_LETTERS];
+/* Drives a server offers that init went on without. */
+static BOOL left_out[DRIVE_LETTERS];
 
 /* "C:" and the text after it. */
 static void say_drive(char letter, const char *before, const char *after)
@@ -88,7 +92,7 @@ static char ask(HANDLE input, char letter, DWORD error)
     return answer;
 }
 
-BOOL mount_drives(HANDLE input)
+BOOL mount_drives(HANDLE input, BOOL may_ask)
 {
     for (char letter = 'A'; letter <= 'Z'; letter++) {
         for (;;) {
@@ -104,12 +108,13 @@ BOOL mount_drives(HANDLE input)
             }
             say_drive_error(letter, " could not be mounted, error ", error);
 
-            char answer = ask(input, letter, error);
+            char answer = may_ask ? ask(input, letter, error) : ANSWER_CONTINUE;
 
             if (answer == ANSWER_SHUT_DOWN) {
                 return FALSE;
             }
             if (answer == ANSWER_CONTINUE) {
+                left_out[letter - 'A'] = TRUE;
                 say_drive(letter, "going on without ", "");
                 break;
             }
@@ -120,9 +125,26 @@ BOOL mount_drives(HANDLE input)
     return TRUE;
 }
 
+/*
+ * A drive init went on without may have a volume since: Setup formats its
+ * disk, and the kernel mounts it as the last lock goes (ADR-602). Its server,
+ * asked to mount it, answers the same for a drive that is mounted already.
+ */
+void notice_drives(void)
+{
+    for (char letter = 'A'; letter <= 'Z'; letter++) {
+        if (left_out[letter - 'A'] && init_mount(letter) == 0) {
+            left_out[letter - 'A'] = FALSE;
+            mounted[letter - 'A'] = TRUE;
+            say_drive(letter, "", " mounted since");
+        }
+    }
+}
+
 /* No question now: the shell may be running, and its user is not init's. */
 void remount_drives(void)
 {
+    notice_drives();
     for (char letter = 'A'; letter <= 'Z'; letter++) {
         if (!mounted[letter - 'A']) {
             continue;

@@ -334,6 +334,7 @@ static void leave_dos_mark(void)
 static void shut_down(void)
 {
     init_log_write_text("shutting down");
+    notice_drives();
     keep_shut_down();
     unmount_drives();
     init_end_others();
@@ -346,11 +347,18 @@ void mainCRTStartup(void)
     static char command_line[SHELL_SIZE];
     char name[SHELL_SIZE];
     HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
+    BOOL setup;
 
     /* Init is not to be ended from its own console. */
     SetConsoleCtrlHandler(0, TRUE);
     log_view_start();
-    if (!mount_drives(input)) {
+    /*
+     * With no drive mounted yet, SYSTEM.INI is the boot's own, whatever a
+     * disk's says: the one Setup's CD brings names its wizard (ADR-603).
+     */
+    GetPrivateProfileStringA("boot", "setup", "", shell, sizeof(shell), "SYSTEM.INI");
+    setup = shell[0] != '\0';
+    if (!mount_drives(input, !setup)) {
         shut_down();
     }
     keep_start();
@@ -359,7 +367,9 @@ void mainCRTStartup(void)
     restore_pattern();
     restore_wallpaper();
 
-    GetPrivateProfileStringA("boot", "shell", "", shell, sizeof(shell), "SYSTEM.INI");
+    if (!setup) {
+        GetPrivateProfileStringA("boot", "shell", "", shell, sizeof(shell), "SYSTEM.INI");
+    }
     program_name(shell, name, sizeof(name));
 
     for (;;) {
