@@ -281,6 +281,7 @@ static const Limit limits[] = {
     {"copy_from_screen", 900},
     {"copy_to_screen", 900},
     {"copy_up", 900},
+    {"copy_right", 3100},
     {"invert", 10000},
     {"sprite", 120},
     {"stretch", 260000},
@@ -440,6 +441,13 @@ static void draw_up_the_screen(int index)
 {
     (void) index;
     BitBlt(screen_dc, 0, 0, width, height - LINE_HEIGHT, screen_dc, 0, LINE_HEIGHT, SRCCOPY);
+}
+
+/* Along the same rows, as a window dragged straight to the right. */
+static void draw_to_the_right(int index)
+{
+    (void) index;
+    BitBlt(screen_dc, 8, 0, width - 8, height, screen_dc, 0, 0, SRCCOPY);
 }
 
 static void draw_sprite(int index)
@@ -619,6 +627,7 @@ static void measure_canvas(void)
     measure("copy_from_screen", 2, draw_from_screen);
     measure("copy_to_screen", 2, draw_to_screen);
     measure("copy_up", 2, draw_up_the_screen);
+    measure("copy_right", 2, draw_to_the_right);
     measure("invert", 2, draw_invert);
     measure("sprite", 100, draw_sprite);
     measure("stretch", 1, draw_stretch);

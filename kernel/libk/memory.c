@@ -47,8 +47,14 @@ void *memmove(void *dest, const void *src, size_t n)
     if (d < s || d >= s + n) {
         copy_forward(dest, src, n);
     } else {
-        for (size_t i = n; i > 0; i--) {
-            d[i - 1] = s[i - 1];
+        /* From the end, so that nothing is read after it is written: the odd bytes, then words. */
+        size_t left = n;
+
+        for (; left % 4U != 0; left--) {
+            d[left - 1U] = s[left - 1U];
+        }
+        for (; left != 0; left -= 4U) {
+            *(uint32_t *) (d + left - 4U) = *(const uint32_t *) (s + left - 4U);
         }
     }
 

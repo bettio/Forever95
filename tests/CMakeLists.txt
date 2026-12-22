@@ -620,6 +620,7 @@ if(FOREVER95_HOST_CC)
                 -o "${host_test_binary}" ${host_test_sources}
         DEPENDS ${host_test_sources} ${host_test_headers} ${host_test_defs}
                 "${CMAKE_SOURCE_DIR}/components/rtl8139/rtl8139.c"
+                "${CMAKE_SOURCE_DIR}/kernel/libk/memory.c"
                 "${FOREVER95_FONT_INC}" "${FOREVER95_ICONS_INC}" "${FOREVER95_W16_MODULE_DATA}"
         COMMENT "Building host-native unit tests"
         VERBATIM)
