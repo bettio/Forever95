@@ -194,8 +194,47 @@ static void test_clipping(void)
     expect_text("nothing visible", all, 0, 0, many, 0, true);
 }
 
+/*
+ * A drawing call says beforehand which pixels it can touch, by the extent:
+ * whatever the face's style and the advances a program gave, those going back
+ * included, nothing may be drawn outside it.
+ */
+static void test_extent_holds_all(void)
+{
+    static const int32_t advances[][4] = {
+        {6, 6, 6, 6}, {2, 2, 2, 2}, {9, -5, 3, 0}, {-4, -4, -4, 9}};
+    GfxColor paper = PAPER;
+    uint32_t outside = 0;
+
+    for (uint32_t style = 0; style < 8; style++) {
+        GfxFace face = gfx_face_plain(gfx_font_system());
+
+        face.bold = (style & 1U) != 0;
+        face.italic = (style & 2U) != 0;
+        face.scale = (style & 4U) != 0 ? 2 : 1;
+        for (size_t spacing = 0; spacing < sizeof(advances) / sizeof(advances[0]); spacing++) {
+            const int32_t *dx = spacing == 0 ? NULL : advances[spacing];
+            GfxRect extent = gfx_text_extent(&face, 14, 2, "WA_/", 4, dx);
+
+            reset();
+            gfx_draw_text(&surface, NULL, 14, 2, &face, "WA_/", 4, dx, INK,
+                          spacing % 2 == 0 ? &paper : NULL);
+            for (int32_t y = 0; y < HEIGHT; y++) {
+                for (int32_t x = 0; x < WIDTH; x++) {
+                    bool within = x >= extent.left && x < extent.right && y >= extent.top &&
+                                  y < extent.bottom;
+
+                    outside += storage[y * STRIDE + x] != SENTINEL && !within ? 1U : 0U;
+                }
+            }
+        }
+    }
+    host_expect_u32("pixels drawn outside the extent", outside, 0);
+}
+
 void test_gfx_text(void)
 {
+    test_extent_holds_all();
     test_metrics();
     test_code_page_map();
     test_opaque_and_transparent();

@@ -464,8 +464,87 @@ static void test_down_arrow(void)
     host_expect_u32("the arrows' rows in a 15 by 9 button", wrong, 0);
 }
 
+#define REACH_SIDE 48
+#define REACH_AT 20
+#define REACH_SIZE_MAX 14
+
+static uint32_t reach_pixels[REACH_SIDE * REACH_SIDE];
+
+/* The pixels a figure drew outside what gui_edge_reach says it can, cleared as they are counted. */
+static uint32_t drawn_outside(RECT rect)
+{
+    RECT reach = gui_edge_reach(rect);
+    uint32_t outside = 0;
+
+    for (int32_t y = 0; y < REACH_SIDE; y++) {
+        for (int32_t x = 0; x < REACH_SIDE; x++) {
+            uint32_t *pixel = &reach_pixels[y * REACH_SIDE + x];
+            bool within = x >= reach.left && x < reach.right && y >= reach.top && y < reach.bottom;
+
+            outside += *pixel != DESKTOP && !within ? 1U : 0U;
+            *pixel = DESKTOP;
+        }
+    }
+
+    return outside;
+}
+
+/* Every edge and control, in rectangles of up to 14 pixels, empty ones and ones drawn backwards. */
+static void test_reach(void)
+{
+    static const uint32_t types[] = {
+        GUI_DFCS_BUTTONCHECK, GUI_DFCS_BUTTONRADIO,    GUI_DFCS_BUTTONPUSH,
+        GUI_DFCS_SCROLLUP,    GUI_DFCS_SCROLLDOWN,     GUI_DFCS_SCROLLLEFT,
+        GUI_DFCS_SCROLLRIGHT, GUI_DFCS_SCROLLCOMBOBOX, GUI_DFCS_SCROLLSIZEGRIP,
+    };
+    static const uint32_t states[] = {0,
+                                      GUI_DFCS_PUSHED,
+                                      GUI_DFCS_INACTIVE,
+                                      GUI_DFCS_CHECKED,
+                                      GUI_DFCS_PUSHED | GUI_DFCS_INACTIVE,
+                                      GUI_DFCS_FLAT};
+    uint32_t edges = 0;
+    uint32_t controls = 0;
+
+    gfx_surface_init(&surface, reach_pixels, REACH_SIDE, REACH_SIDE,
+                     REACH_SIDE * GFX_BYTES_PER_PIXEL, gfx_format_xrgb8888());
+    for (uint32_t index = 0; index < REACH_SIDE * REACH_SIDE; index++) {
+        reach_pixels[index] = DESKTOP;
+    }
+
+    for (int32_t width = -REACH_SIZE_MAX; width <= REACH_SIZE_MAX; width++) {
+        for (int32_t height = -REACH_SIZE_MAX; height <= REACH_SIZE_MAX; height++) {
+            const RECT rect = {REACH_AT, REACH_AT, REACH_AT + width, REACH_AT + height};
+
+            for (uint32_t flags = 0; flags <= (GUI_BF_RECT | GUI_BF_DIAGONAL); flags++) {
+                RECT moved = rect;
+
+                (void) gui_edge_draw(&surface, NULL, &moved, GUI_EDGE_RAISED,
+                                     flags | GUI_BF_MIDDLE);
+                edges += drawn_outside(rect);
+            }
+            for (size_t type = 0; type < sizeof(types) / sizeof(types[0]); type++) {
+                for (size_t state = 0; state < sizeof(states) / sizeof(states[0]); state++) {
+                    RECT button = rect;
+                    RECT arrow = rect;
+
+                    (void) gui_edge_frame_control(&surface, NULL, &button, GUI_DFC_BUTTON,
+                                                  types[type] | states[state]);
+                    (void) gui_edge_frame_control(&surface, NULL, &arrow, GUI_DFC_SCROLL,
+                                                  types[type] | states[state]);
+                    controls += drawn_outside(rect);
+                }
+            }
+        }
+    }
+    host_expect_u32("pixels an edge draws past its reach", edges, 0);
+    host_expect_u32("pixels a control draws past its reach", controls, 0);
+}
+
 void test_gui_edge(void)
 {
+    test_reach();
+
     host_expect("the Q19DRAW trace can be read", load_trace(TRACE_PATH));
     if (trace == NULL) {
         return;

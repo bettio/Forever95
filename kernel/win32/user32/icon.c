@@ -1407,7 +1407,7 @@ static BOOL draw_icon(const GuiCall *call, DWORD hdc, LONG x, LONG y, DWORD icon
     RECT area = {left, top, left + (int32_t) width, top + (int32_t) height};
 
     user32_dc_drawing(dc, area);
-    if (surface == NULL || !user32_dc_visible(dc, dc->clip, &visible)) {
+    if (surface == NULL || !user32_dc_visible(dc, area, &visible)) {
         return TRUE;
     }
 

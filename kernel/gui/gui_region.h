@@ -54,6 +54,14 @@ RECT gui_rect_intersect(RECT a, RECT b);
 RECT gui_rect_union(RECT a, RECT b);
 
 /**
+ * @brief A rectangle with its sides in order, each moved out by @p by
+ *
+ * Every pixel a figure can reach whose corners a program gave: either way
+ * round, and as far out as numbers go, where a side stops.
+ */
+RECT gui_rect_around(RECT rect, uint32_t by);
+
+/**
  * @brief Whether a rectangle holds no pixel
  */
 bool gui_rect_is_empty(RECT rect);

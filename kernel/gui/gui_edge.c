@@ -13,6 +13,7 @@
 
 #include "draw.h"
 #include "gui_paint.h"
+#include "gui_region.h"
 #include "shape.h"
 
 typedef struct Ring
@@ -553,6 +554,14 @@ static void draw_scroll(GfxSurface *surface, const GfxRect *clip, RECT rect, uin
     } else {
         draw_arrow(surface, clip, rect, kind, shift, color(GUI_COLOR_BTNTEXT));
     }
+}
+
+RECT gui_edge_reach(RECT rect)
+{
+    uint32_t back_x = rect.right < rect.left ? (uint32_t) rect.left - (uint32_t) rect.right : 0;
+    uint32_t back_y = rect.bottom < rect.top ? (uint32_t) rect.top - (uint32_t) rect.bottom : 0;
+
+    return gui_rect_around(rect, GLYPH_SIZE / 2 + (back_x > back_y ? back_x : back_y));
 }
 
 bool gui_edge_frame_control(GfxSurface *surface, const GfxRect *clip, RECT *rect, uint32_t type,

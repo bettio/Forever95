@@ -26,6 +26,28 @@ RECT gui_rect_intersect(RECT a, RECT b)
     return result;
 }
 
+static int32_t plane_limited(int64_t position)
+{
+    if (position < INT32_MIN) {
+        return INT32_MIN;
+    }
+
+    return position > INT32_MAX ? INT32_MAX : (int32_t) position;
+}
+
+RECT gui_rect_around(RECT rect, uint32_t by)
+{
+    bool leftward = rect.right < rect.left;
+    bool upward = rect.bottom < rect.top;
+
+    return (RECT) {
+        plane_limited((int64_t) (leftward ? rect.right : rect.left) - by),
+        plane_limited((int64_t) (upward ? rect.bottom : rect.top) - by),
+        plane_limited((int64_t) (leftward ? rect.left : rect.right) + by),
+        plane_limited((int64_t) (upward ? rect.top : rect.bottom) + by),
+    };
+}
+
 RECT gui_rect_union(RECT a, RECT b)
 {
     if (gui_rect_is_empty(a)) {

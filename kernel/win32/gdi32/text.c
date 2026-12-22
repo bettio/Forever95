@@ -152,33 +152,14 @@ static const int32_t *added_space(const GuiDc *dc, const GfxFace *face, uint32_t
     return spaced;
 }
 
-/*
- * One run of text into a DC: ETO_OPAQUE fills @p rect with the background
- * colour first, ETO_CLIPPED keeps the text inside it, and the text's own
- * cells are filled too unless the background mode is TRANSPARENT (Q35FONT
- * eo, ec, edx, enull). Only where the DC may draw and no window above covers
- * it (ADR-076).
- */
-/*
- * Every pixel a run of text can reach from its cell's top left: its width, an
- * italic's lean and a bold's overhang past it, the strike's height. A run
- * whose characters were placed one by one may go back on itself: all of the
- * DC's clip, then.
- */
+/* Every pixel a run of text can reach: gfx_draw_text draws nothing outside its extent. */
 static RECT text_reach(const GuiDc *dc, const GfxFace *face, int32_t x, int32_t y, uint32_t length,
                        const int32_t *dx)
 {
-    int32_t left = gui_dc_screen_x(dc, x);
-    int32_t top = gui_dc_screen_y(dc, y);
-    int32_t height = gfx_face_height(face);
-    int32_t lean = gfx_face_overhang(face) + height;
+    GfxRect extent =
+        gfx_text_extent(face, gui_dc_screen_x(dc, x), gui_dc_screen_y(dc, y), text, length, dx);
 
-    if (dx != NULL) {
-        return dc->clip;
-    }
-
-    return (RECT) {left - lean, top - 1, left + gfx_text_width(face, text, length, NULL) + lean + 1,
-                   top + height + 1};
+    return (RECT) {extent.left, extent.top, extent.right, extent.bottom};
 }
 
 /*
@@ -203,6 +184,13 @@ static RECT sides_in_order(const RECT *rect)
     return ordered;
 }
 
+/*
+ * One run of text into a DC: ETO_OPAQUE fills @p rect with the background
+ * colour first, ETO_CLIPPED keeps the text inside it, and the text's own
+ * cells are filled too unless the background mode is TRANSPARENT (Q35FONT
+ * eo, ec, edx, enull). Only where the DC may draw and no window above covers
+ * it (ADR-076).
+ */
 static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RECT *asked,
                      uint32_t length, const int32_t *dx)
 {
@@ -243,10 +231,14 @@ static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RE
 
         limit = gui_rect_intersect(limit, within);
     }
-    if (length != 0) {
-        user32_dc_drawing(dc, limit);
+    if (length == 0) {
+        return;
     }
-    if (length != 0 && user32_dc_visible(dc, limit, &visible)) {
+
+    RECT reach = text_reach(dc, &face, x, y, length, dx);
+
+    user32_dc_drawing(dc, limit);
+    if (user32_dc_visible(dc, gui_rect_intersect(limit, reach), &visible)) {
         const GfxColor *background =
             dc->background_mode == GUI_BK_OPAQUE ? &dc->background_color : NULL;
 
@@ -256,7 +248,7 @@ static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RE
             gui_paint_text_face(surface, part, gui_dc_screen_x(dc, x), gui_dc_screen_y(dc, y),
                                 &face, text, length, dx, dc->text_color, background);
         }
-        user32_dc_end(dc, &visible, text_reach(dc, &face, x, y, length, dx));
+        user32_dc_end(dc, &visible, reach);
     }
 }
 

@@ -134,9 +134,15 @@ static void traffic_posted(void)
     if (traffic.clock == NULL) {
         return;
     }
-    traffic.seen.posts++;
-    traffic.seen.pixels +=
+
+    uint32_t pixels =
         (uint32_t) (served.right - served.left) * (uint32_t) (served.bottom - served.top);
+
+    traffic.seen.posts++;
+    traffic.seen.pixels += pixels;
+    if (pixels <= DISPLAY_TRAFFIC_SMALL) {
+        traffic.seen.small_posts++;
+    }
     traffic.posted_since = traffic.pending_since;
     traffic.out = true;
 }

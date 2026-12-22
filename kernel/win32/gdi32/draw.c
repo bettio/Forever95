@@ -76,34 +76,29 @@ static GfxShapeStyle style_of(const GuiDc *dc)
     return style;
 }
 
-/*
- * Every pixel a shape can reach: its box in order (a line's runs from its
- * start to its end, either way), and its pen's width around it.
- */
+/* Every pixel a shape can reach: its box, a line's from start to end, and its pen around it. */
 static RECT reach_of(const Shape *shape)
 {
-    int32_t pen = (int32_t) shape->style.pen_width + 1;
-    int32_t left = shape->box.left < shape->box.right ? shape->box.left : shape->box.right;
-    int32_t right = shape->box.left < shape->box.right ? shape->box.right : shape->box.left;
-    int32_t top = shape->box.top < shape->box.bottom ? shape->box.top : shape->box.bottom;
-    int32_t bottom = shape->box.top < shape->box.bottom ? shape->box.bottom : shape->box.top;
+    RECT box = {shape->box.left, shape->box.top, shape->box.right, shape->box.bottom};
 
-    return (RECT) {left - pen, top - pen, right + pen + 1, bottom + pen + 1};
+    return gui_rect_around(box, shape->style.pen_width + 2U);
 }
 
 /*
  * What is visible of the DC's window at this moment, as every drawing call
- * clips to, and what its clip allows of it.
+ * clips to, and what its clip allows of it; of that, only what the shape can
+ * reach, so that the pointer stays and the screen is sent no more (ADR-780).
  */
 static void draw(const GuiDc *dc, const Shape *shape)
 {
     GfxSurface *surface = user32_dc_surface(dc);
+    RECT reach = reach_of(shape);
     GuiRegion visible;
     User32Parts parts;
     const GuiRegion *part;
 
-    user32_dc_drawing(dc, reach_of(shape));
-    if (surface == NULL || !user32_dc_visible(dc, dc->clip, &visible)) {
+    user32_dc_drawing(dc, reach);
+    if (surface == NULL || !user32_dc_visible(dc, reach, &visible)) {
         return;
     }
 
@@ -142,7 +137,7 @@ static void draw(const GuiDc *dc, const Shape *shape)
             }
         }
     }
-    user32_dc_end(dc, &visible, reach_of(shape));
+    user32_dc_end(dc, &visible, reach);
 }
 
 /* The position moves to the end even when the pen draws nothing. */

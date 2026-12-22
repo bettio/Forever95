@@ -377,6 +377,7 @@
 #define GUI_DISPLAY_MODES_SUITE "gui.display_modes"
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
 #define GUI_DRAW_SPEED_SUITE "gui.draw_speed"
+#define GUI_DRAW_SENT_SUITE "gui.draw_sent"
 #define GUI_DESK_PATTERN_SUITE "gui.desk_pattern"
 #define GUI_COMCTL32_SHEET_SUITE "gui.comctl32_sheet"
 #define GUI_DISPLAY_PROPERTIES_SUITE "gui.display_properties"
@@ -4718,10 +4719,11 @@ static void report_count(const char *name, uint64_t value)
 /*
  * How long drawing takes, which the program says itself, a line for each kind;
  * and, over the display driver, what the program's drawing sent it: how many
- * posts of how many pixels in all, and how long their answers took, the sum
- * and the longest, in the performance counter's steps.
+ * posts of how many pixels in all, how many of the posts were small, and how
+ * long their answers took, the sum and the longest, in the performance
+ * counter's steps.
  */
-static void run_draw_speed_suite(const SuiteContext *context)
+static DisplayTraffic run_draw_speed_suite(const SuiteContext *context)
 {
     static const AppCheck speed_checks[] = {
         {"draw_speed_ended", APP_DRAW_SPEED_ENDED},
@@ -4736,10 +4738,29 @@ static void run_draw_speed_suite(const SuiteContext *context)
     display_traffic_watch(NULL);
     serial_write("DISPLAY_TRAFFIC: posts=");
     serial_write_dec(seen.posts);
+    serial_write(" small=");
+    serial_write_dec(seen.small_posts);
     report_count(" pixels=", seen.pixels);
     report_count(" waited=", seen.waited);
     report_count(" longest=", seen.longest);
     serial_putc('\n');
+
+    return seen;
+}
+
+/* How many small changes the program makes with "/slowly", app_draw_speed.c's SLOW_TIMES. */
+#define DRAW_SENT_CHANGES 20U
+
+/*
+ * The program told to change a little of the screen now and then, over the
+ * display driver: each change is a post of its own, of what changed and not
+ * of the window around it.
+ */
+static void run_draw_sent_suite(const SuiteContext *context)
+{
+    DisplayTraffic seen = run_draw_speed_suite(context);
+
+    qemu_test_check("draw_sent_little", seen.small_posts >= DRAW_SENT_CHANGES);
 }
 
 /* Our shell at a change of the screen's mode (ADR-405), over the display driver and C:. */
@@ -14977,7 +14998,9 @@ void suites_run(const char *name, const SuiteContext *context)
     } else if (strcmp(name, GUI_DISPLAY_MODES_SUITE) == 0) {
         run_display_modes_suite(context);
     } else if (strcmp(name, GUI_DRAW_SPEED_SUITE) == 0) {
-        run_draw_speed_suite(context);
+        (void) run_draw_speed_suite(context);
+    } else if (strcmp(name, GUI_DRAW_SENT_SUITE) == 0) {
+        run_draw_sent_suite(context);
     } else if (strcmp(name, GUI_DISPLAY_SHELL_SUITE) == 0) {
         run_display_shell_suite(context);
     } else if (strcmp(name, GUI_DESK_PATTERN_SUITE) == 0) {

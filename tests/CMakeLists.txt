@@ -24408,7 +24408,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             NAME gui.draw_speed_shown
             SUITE gui.draw_speed
             APP "${draw_speed_fixture}"
-            ARGS "/slowly c"
             SYSTEM display
             COMMAND_LINE "display gui.draw_speed"
             VGA std
@@ -24424,6 +24423,35 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "APP: fault"
                 "USER_EXCEPTION:"
                 "PANIC:")
+
+        # What a small change sends the display driver (ADR-780): the pixels
+        # that changed, not the window they are in: a few pixels filled, away
+        # from the pointer and under it.
+        foreach(change fill:s pointer:p)
+            string(REPLACE ":" ";" change "${change}")
+            list(GET change 0 changed)
+            list(GET change 1 letter)
+            forever95_add_qemu_test(
+                NAME gui.draw_sent_${changed}
+                SUITE gui.draw_sent
+                APP "${draw_speed_fixture}"
+                ARGS "/slowly ${letter}"
+                SYSTEM display
+                COMMAND_LINE "display gui.draw_sent"
+                VGA std
+                LABELS "gui;win32;gfx;component"
+                TIMEOUT 30
+                EXPECT
+                    "CHECK: display_started PASS"
+                    "CHECK: draw_speed_ended PASS"
+                    "CHECK: draw_sent_little PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "did not present in time"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+        endforeach()
 
         # Display Properties (ADR-408): "CONTROL.EXE DESK.CPL" over the display
         # driver and C: with our patterns' CONTROL.INI, driven from another

@@ -71,7 +71,7 @@ static void fill_screen(const GuiDc *dc, RECT area, GfxColor color)
     const GuiRegion *part;
 
     user32_dc_drawing(dc, area);
-    if (surface == NULL || !user32_dc_visible(dc, dc->clip, &visible)) {
+    if (surface == NULL || !user32_dc_visible(dc, area, &visible)) {
         return;
     }
 
@@ -166,12 +166,13 @@ static BOOL draw_shape(shape_kind_t kind, DWORD hdc, RECT *lprc, uint32_t first,
 
     if (dc != NULL && process_copy_in(&rect, lprc, sizeof(rect))) {
         RECT screen = gui_dc_screen_rect(dc, rect);
+        RECT reach = gui_edge_reach(screen);
         RECT moved = screen;
 
         user32_dc_drawing(dc, screen);
 
         bool shown =
-            surface != NULL && user32_dc_visible(dc, dc->clip, &visible) && visible.count != 0;
+            surface != NULL && user32_dc_visible(dc, reach, &visible) && visible.count != 0;
 
         bool worked = false;
 
@@ -193,7 +194,7 @@ static BOOL draw_shape(shape_kind_t kind, DWORD hdc, RECT *lprc, uint32_t first,
                     worked = true;
                 }
             }
-            user32_dc_end(dc, &visible, screen);
+            user32_dc_end(dc, &visible, reach);
         }
         /* With nothing drawn the figure is still worked out, for its answer and rectangle. */
         if (!worked) {
@@ -864,9 +865,15 @@ static void outline_screen(const GuiDc *dc, outline_kind_t kind, RECT area, GfxC
     RECT pieces[4];
     uint32_t count = outline_pieces(kind, area, pieces);
     uint32_t phase = ((uint32_t) (dc->origin_x + dc->origin_y) + 1U) & 1U;
+    RECT reach = {0, 0, 0, 0};
+
+    /* The pieces, not the rectangle: an empty one's sides are outside it. */
+    for (uint32_t at = 0; at < count; at++) {
+        reach = gui_rect_union(reach, pieces[at]);
+    }
 
     user32_dc_drawing(dc, area);
-    if (surface == NULL || count == 0 || !user32_dc_visible(dc, dc->clip, &visible)) {
+    if (surface == NULL || count == 0 || !user32_dc_visible(dc, reach, &visible)) {
         return;
     }
 
@@ -895,7 +902,7 @@ static void outline_screen(const GuiDc *dc, outline_kind_t kind, RECT area, GfxC
             }
         }
     }
-    user32_dc_end(dc, &visible, area);
+    user32_dc_end(dc, &visible, reach);
 }
 
 /*

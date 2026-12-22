@@ -53,10 +53,14 @@ void display_damage(int32_t left, int32_t top, int32_t right, int32_t bottom);
  */
 void display_serve_pending(void);
 
+/* The most pixels of a post counted as a small one: a caret and a few letters, not a window. */
+#define DISPLAY_TRAFFIC_SMALL 4096U
+
 /* What a display server was sent of the desktop, and how long its answers took. */
 typedef struct
 {
     uint32_t posts;
+    uint32_t small_posts;
     uint64_t pixels;
     /* From the first drawing a post tells of to its answer, in the clock's counts. */
     uint64_t waited;

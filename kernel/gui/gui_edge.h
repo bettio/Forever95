@@ -103,6 +103,15 @@ bool gui_edge_draw(GfxSurface *surface, const GfxRect *clip, RECT *rect, uint32_
 bool gui_edge_frame_control(GfxSurface *surface, const GfxRect *clip, RECT *rect, uint32_t type,
                             uint32_t state);
 
+/**
+ * @brief Every pixel gui_edge_draw or gui_edge_frame_control can draw for @p rect
+ *
+ * More than the rectangle: a check box and a radio button keep their 12
+ * pixels in a smaller one, about its middle, and a diagonal edge of one given
+ * backwards runs out of it by its longer side.
+ */
+RECT gui_edge_reach(RECT rect);
+
 #ifdef __cplusplus
 }
 #endif

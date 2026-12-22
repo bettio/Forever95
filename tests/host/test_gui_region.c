@@ -248,6 +248,17 @@ static uint32_t area_of(const GuiRegion *region)
 }
 
 /* A strip and the update a scroll carried below it, as Q30DRAW's scr_pending leaves them. */
+static void test_around(void)
+{
+    RECT backwards = gui_rect_around((RECT) {30, 40, 10, 20}, 3);
+    RECT empty = gui_rect_around((RECT) {5, 5, 5, 5}, 6);
+    RECT far = gui_rect_around((RECT) {INT32_MIN + 1, 0, INT32_MAX - 1, 7}, 2);
+
+    host_expect("sides put in order", same(backwards, 7, 17, 33, 43));
+    host_expect("room around an empty one", same(empty, -1, -1, 11, 11));
+    host_expect("sides stop at the edge of the plane", same(far, INT32_MIN, -2, INT32_MAX, 9));
+}
+
 static void test_add(void)
 {
     GuiRegion region;
@@ -267,6 +278,7 @@ static void test_add(void)
 void test_gui_region(void)
 {
     test_rects();
+    test_around();
     test_subtract();
     test_fragmented();
     test_box_face();
