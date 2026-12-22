@@ -20,6 +20,7 @@
 #include "format.h"
 #include "gui_dialog.h"
 #include "resource.h"
+#include "template_bytes.h"
 
 #define STRINGIFY_VALUE(x) #x
 #define STRINGIFY(x) STRINGIFY_VALUE(x)
@@ -80,28 +81,28 @@ static bool load_image(const char *path, Image *image)
     return true;
 }
 
-static const uint8_t *dialog(const Image *image, const char *name, uint32_t *size)
+static bool dialog(const Image *image, const char *name, GuiTemplate *source)
 {
     PeResourceName type = pe_resource_id(PE_RESOURCE_DIALOG);
     PeResourceName resource = pe_resource_named(name);
     PeResourceData data;
 
     if (pe_resource_find(&image->source, &type, &resource, &data) != PeResourceFound) {
-        return NULL;
+        return false;
     }
 
-    *size = data.size;
+    *source = template_bytes(image->bytes, data.rva, data.rva + data.size);
 
-    return image->bytes + data.rva;
+    return true;
 }
 
-static void expect_item(const GuiDialogTemplate *header, const uint8_t *bytes, uint32_t size,
-                        uint32_t *offset, uint16_t id, uint16_t class_id, const char *title,
+static void expect_item(const GuiDialogTemplate *header, const GuiTemplate *source,
+                        uint32_t *address, uint16_t id, uint16_t class_id, const char *title,
                         uint32_t style)
 {
     GuiDialogItem item;
 
-    host_expect("item read", gui_dialog_item(header, bytes, size, offset, &item));
+    host_expect("item read", gui_dialog_item(header, source, address, &item));
     host_expect_u32("item id", item.id, id);
     host_expect("item class is a system one", item.window_class.by_id);
     host_expect_u32("item class", item.window_class.id, class_id);
@@ -112,8 +113,8 @@ static void expect_item(const GuiDialogTemplate *header, const uint8_t *bytes, u
 static void test_q18dlg(void)
 {
     static Image image;
-    uint32_t size;
-    uint32_t offset;
+    GuiTemplate source;
+    uint32_t items;
     GuiDialogTemplate header;
 
     host_expect("Q18RES.EXE loads", load_image(Q18RES_PATH, &image));
@@ -121,14 +122,14 @@ static void test_q18dlg(void)
         return;
     }
 
-    const uint8_t *bytes = dialog(&image, "Q18DLG", &size);
+    bool there = dialog(&image, "Q18DLG", &source);
 
-    host_expect("Q18DLG is there", bytes != NULL);
-    if (bytes == NULL) {
+    host_expect("Q18DLG is there", there);
+    if (!there) {
         return;
     }
 
-    host_expect("header read", gui_dialog_header(bytes, size, 0, &header, &offset));
+    host_expect("header read", gui_dialog_header(&source, &header, &items));
     /* The template's style and DS_SETFONT, as NCCREATE showed them on Windows 95. */
     host_expect_u32("style", header.style, 0x00CA0044U);
     host_expect_u32("eight controls", header.count, 8);
@@ -141,28 +142,27 @@ static void test_q18dlg(void)
     host_expect_u32("point size", header.point_size, 8);
     host_expect_string("face", header.face, "MS Sans Serif");
 
-    expect_item(&header, bytes, size, &offset, 121, 0x80, "Hex", 0x50000004U);
-    expect_item(&header, bytes, size, &offset, 122, 0x80, "Dec", 0x50000004U);
-    expect_item(&header, bytes, size, &offset, 123, 0x80, "Oct", 0x50000004U);
-    expect_item(&header, bytes, size, &offset, 125, 0x80, "Inv", 0x50010003U);
-    expect_item(&header, bytes, size, &offset, 126, 0x80, "Hyp", 0x50010003U);
-    expect_item(&header, bytes, size, &offset, 401, 0x82, "", 0x50020000U);
-    expect_item(&header, bytes, size, &offset, 402, 0x82, "", 0x50020001U);
-    expect_item(&header, bytes, size, &offset, 403, 0x82, "7", 0x50020002U);
+    expect_item(&header, &source, &items, 121, 0x80, "Hex", 0x50000004U);
+    expect_item(&header, &source, &items, 122, 0x80, "Dec", 0x50000004U);
+    expect_item(&header, &source, &items, 123, 0x80, "Oct", 0x50000004U);
+    expect_item(&header, &source, &items, 125, 0x80, "Inv", 0x50010003U);
+    expect_item(&header, &source, &items, 126, 0x80, "Hyp", 0x50010003U);
+    expect_item(&header, &source, &items, 401, 0x82, "", 0x50020000U);
+    expect_item(&header, &source, &items, 402, 0x82, "", 0x50020001U);
+    expect_item(&header, &source, &items, 403, 0x82, "7", 0x50020002U);
 
     GuiDialogItem past;
 
-    host_expect("nothing past the last control",
-                !gui_dialog_item(&header, bytes, size, &offset, &past));
-    host_expect("a template cut short is refused",
-                !gui_dialog_header(bytes, 20, 0, &header, &offset));
+    host_expect("nothing past the last control", !gui_dialog_item(&header, &source, &items, &past));
+    source.end = source.start + 20;
+    host_expect("a template cut short is refused", !gui_dialog_header(&source, &header, &items));
 }
 
 static void test_calc(void)
 {
     static Image image;
-    uint32_t size;
-    uint32_t offset;
+    GuiTemplate source;
+    uint32_t items;
     GuiDialogTemplate header;
     GuiDialogItem item;
 
@@ -171,28 +171,27 @@ static void test_calc(void)
         return;
     }
 
-    const uint8_t *bytes = dialog(&image, "SC", &size);
-
-    host_expect("SC read", bytes != NULL && gui_dialog_header(bytes, size, 0, &header, &offset));
+    host_expect("SC read",
+                dialog(&image, "SC", &source) && gui_dialog_header(&source, &header, &items));
     host_expect_string("SC's class", header.window_class.text, "SciCalc");
     host_expect_string("SC's title", header.title.text, "Calculator");
     host_expect_u32("SC's controls", header.count, 14);
     for (uint32_t index = 0; index < header.count; index++) {
-        host_expect("SC's control read", gui_dialog_item(&header, bytes, size, &offset, &item));
+        host_expect("SC's control read", gui_dialog_item(&header, &source, &items, &item));
     }
     host_expect_u32("SC's last control", item.id, 414);
 
-    bytes = dialog(&image, "SB", &size);
-    host_expect("SB read", bytes != NULL && gui_dialog_header(bytes, size, 0, &header, &offset));
+    host_expect("SB read",
+                dialog(&image, "SB", &source) && gui_dialog_header(&source, &header, &items));
     host_expect("SB has no class of its own", header.window_class.text[0] == '\0');
-    host_expect("SB's first control", gui_dialog_item(&header, bytes, size, &offset, &item));
+    host_expect("SB's first control", gui_dialog_item(&header, &source, &items, &item));
     host_expect_u32("SB's list box", item.window_class.id, 0x83);
 }
 
 /* Templates written here word by word, as a program builds one for the indirect calls. */
 typedef struct
 {
-    uint8_t bytes[256];
+    uint8_t bytes[512];
     uint32_t at;
 } Built;
 
@@ -282,40 +281,42 @@ static void test_extended(void)
     static Built built;
     GuiDialogTemplate header;
     GuiDialogItem item;
-    uint32_t offset;
+    uint32_t items;
 
     for (uint32_t start = 0; start < 4; start += 2) {
         uint32_t header_end = build_extended(&built, start, 1);
+        GuiTemplate source = template_bytes(built.bytes, start, built.at);
 
-        host_expect("an extended header",
-                    gui_dialog_header(built.bytes, built.at, start, &header, &offset) &&
-                        header.extended && offset == header_end);
+        host_expect("an extended header", gui_dialog_header(&source, &header, &items) &&
+                                              header.extended && items == header_end);
         host_expect_u32("its help id", header.help_id, 0x55);
         host_expect_u32("its style", header.style, 0x80C80040U);
         host_expect_u32("its controls", header.count, 3);
         host_expect_u32("bold", header.weight, 700);
         host_expect_u32("italic", header.italic, 1);
         host_expect_string("its face", header.face, "MS Sans Serif");
-        host_expect("the text box",
-                    gui_dialog_item(&header, built.bytes, built.at, &offset, &item));
+        host_expect("the text box", gui_dialog_item(&header, &source, &items, &item));
         host_expect_u32("an id past 16 bits", item.id, 0x12345U);
         host_expect_u32("its help id", item.help_id, 0x66);
         host_expect_u32("a client edge", item.ex_style, 0x200);
         host_expect("the label with data",
-                    gui_dialog_item(&header, built.bytes, built.at, &offset, &item) &&
-                        item.id == 20);
+                    gui_dialog_item(&header, &source, &items, &item) && item.id == 20);
         host_expect("the data skipped, counted without its size",
-                    gui_dialog_item(&header, built.bytes, built.at, &offset, &item) &&
-                        item.id == 21 && strcmp(item.title.text, "next") == 0);
+                    gui_dialog_item(&header, &source, &items, &item) && item.id == 21 &&
+                        strcmp(item.title.text, "next") == 0);
         for (uint32_t cut = start; cut < header_end; cut++) {
-            if (gui_dialog_header(built.bytes, cut, start, &header, &offset)) {
+            source.end = cut;
+            if (gui_dialog_header(&source, &header, &items)) {
                 host_expect("an extended header cut short is refused", false);
             }
         }
     }
 
     build_extended(&built, 0, 2);
-    host_expect("only version 1", !gui_dialog_header(built.bytes, built.at, 0, &header, &offset));
+
+    GuiTemplate newer = template_bytes(built.bytes, 0, built.at);
+
+    host_expect("only version 1", !gui_dialog_header(&newer, &header, &items));
 }
 
 /* A plain template's creation data counts only what follows its size word (Q31DLGX, ind_cdata). */
@@ -324,7 +325,7 @@ static void test_plain_data(void)
     static Built built;
     GuiDialogTemplate header;
     GuiDialogItem item;
-    uint32_t offset;
+    uint32_t items;
 
     memset(&built, 0, sizeof(built));
     put32(&built, 0x80C80000U);
@@ -360,13 +361,56 @@ static void test_plain_data(void)
     put_text(&built, "next");
     put16(&built, 0);
 
-    host_expect("a plain header",
-                gui_dialog_header(built.bytes, built.at, 0, &header, &offset) && !header.extended);
+    GuiTemplate source = template_bytes(built.bytes, 0, built.at);
+
+    host_expect("a plain header", gui_dialog_header(&source, &header, &items) && !header.extended);
     host_expect("the label with data",
-                gui_dialog_item(&header, built.bytes, built.at, &offset, &item) && item.id == 20);
-    host_expect("the next item found",
-                gui_dialog_item(&header, built.bytes, built.at, &offset, &item) && item.id == 21 &&
-                    strcmp(item.title.text, "next") == 0);
+                gui_dialog_item(&header, &source, &items, &item) && item.id == 20);
+    host_expect("the next item found", gui_dialog_item(&header, &source, &items, &item) &&
+                                           item.id == 21 && strcmp(item.title.text, "next") == 0);
+}
+
+/* A title longer than a name holds is cut there, and read whole from where it is. */
+static void test_long_title(void)
+{
+    static Built built;
+    static char title[150];
+    GuiDialogTemplate header;
+    char whole[200];
+    char part[10];
+    uint32_t items;
+
+    memset(title, 'a', sizeof(title) - 1);
+    title[0] = 'T';
+    title[sizeof(title) - 2] = 'z';
+    memset(&built, 0, sizeof(built));
+    put32(&built, 0x80C80000U);
+    put32(&built, 0);
+    for (uint32_t index = 0; index < 5; index++) {
+        put16(&built, 0);
+    }
+    put16(&built, 0);
+    put16(&built, 0);
+    put_text(&built, title);
+
+    GuiTemplate source = template_bytes(built.bytes, 0, built.at);
+
+    host_expect("a header with a long title", gui_dialog_header(&source, &header, &items));
+    host_expect_u32("the title cut", (uint32_t) strlen(header.title.text),
+                    GUI_DIALOG_TEXT_SIZE - 1U);
+    host_expect_u32("its whole length known", header.title.length, 149);
+    host_expect_u32("the whole of it",
+                    gui_dialog_name_copy(&source, &header.title, whole, sizeof(whole)), 149);
+    host_expect_string("as it was written", whole, title);
+    host_expect_u32("no more than fits",
+                    gui_dialog_name_copy(&source, &header.title, part, sizeof(part)), 9);
+    host_expect_string("from its start", part, "Taaaaaaaa");
+    host_expect_u32("nothing into nothing", gui_dialog_name_copy(&source, &header.title, part, 0),
+                    0);
+    host_expect(
+        "a number has no text",
+        gui_dialog_name_copy(&source, &(GuiDialogName) {.by_id = true}, part, sizeof(part)) == 0 &&
+            part[0] == '\0');
 }
 
 typedef struct
@@ -409,5 +453,6 @@ void test_gui_dialog(void)
     test_calc();
     test_extended();
     test_plain_data();
+    test_long_title();
     test_units();
 }

@@ -6,7 +6,6 @@
 
 #include "gui_menu.h"
 
-#include "codepage.h"
 #include "gui_font.h"
 #include "gui_frame.h"
 #include "libk.h"
@@ -18,7 +17,6 @@
 #define LOW_MASK 0xFFFFU
 
 #define TEMPLATE_HEADER_SIZE 4U
-#define CODE_PAGE_ANSI 1252U
 
 #define TEMPLATE_PLAIN 0U
 #define TEMPLATE_EXTENDED 1U
@@ -28,13 +26,6 @@
 
 /* The flags a template item may carry, besides MF_END which only ends a list. */
 #define TEMPLATE_FLAGS 0x7F7FU
-
-typedef struct
-{
-    const uint8_t *bytes;
-    uint32_t size;
-    uint32_t offset;
-} Reader;
 
 static uint32_t handle_of(ObjectPoolRef ref)
 {
@@ -54,66 +45,6 @@ static bool ref_of(uint32_t handle, ObjectPoolRef *ref)
     ref->generation = handle >> GENERATION_SHIFT;
 
     return ref->index < GUI_MENU_CAPACITY;
-}
-
-static bool read_u16(Reader *reader, uint16_t *out)
-{
-    if (reader->offset + 2 > reader->size) {
-        return false;
-    }
-
-    memcpy(out, reader->bytes + reader->offset, sizeof(*out));
-    reader->offset += 2;
-
-    return true;
-}
-
-static bool read_u32(Reader *reader, uint32_t *out)
-{
-    if (reader->offset + 4 > reader->size) {
-        return false;
-    }
-
-    memcpy(out, reader->bytes + reader->offset, sizeof(*out));
-    reader->offset += 4;
-
-    return true;
-}
-
-/* Extended items lie on DWORDs of memory, wherever the template starts. */
-static void align_dword(Reader *reader)
-{
-    while (((uintptr_t) (reader->bytes + reader->offset) & 3U) != 0) {
-        reader->offset++;
-    }
-}
-
-/* A NUL-terminated UTF-16 string, kept in 1252 as far as it fits. */
-static bool read_text(Reader *reader, char *out, uint32_t out_size)
-{
-    uint32_t length = 0;
-
-    for (;;) {
-        uint16_t character;
-        uint8_t byte;
-
-        if (!read_u16(reader, &character)) {
-            return false;
-        }
-        if (character == 0) {
-            break;
-        }
-        if (!codepage_from_unicode(CODE_PAGE_ANSI, character, &byte)) {
-            byte = '?';
-        }
-        if (length + 1 < out_size) {
-            out[length++] = (char) byte;
-        }
-    }
-
-    out[length] = '\0';
-
-    return true;
 }
 
 void gui_menus_init(GuiMenus *menus, GuiMenuStore store)
@@ -258,8 +189,8 @@ static uint32_t new_menu(GuiMenus *menus, uint32_t owner_pid)
 }
 
 /* One level of items into @p handle, to the one marked MF_END. */
-static bool read_items(GuiMenus *menus, uint32_t owner_pid, Reader *reader, uint32_t handle,
-                       uint32_t depth)
+static bool read_items(GuiMenus *menus, uint32_t owner_pid, GuiTemplateReader *reader,
+                       uint32_t handle, uint32_t depth)
 {
     if (depth >= GUI_MENU_DEPTH) {
         return false;
@@ -272,8 +203,9 @@ static bool read_items(GuiMenus *menus, uint32_t owner_pid, Reader *reader, uint
 
         memset(&item, 0, sizeof(item));
 
-        if (!read_u16(reader, &flags) || ((flags & GUI_MF_POPUP) == 0 && !read_u16(reader, &id)) ||
-            !read_text(reader, item.text, sizeof(item.text))) {
+        if (!gui_template_u16(reader, &flags) ||
+            ((flags & GUI_MF_POPUP) == 0 && !gui_template_u16(reader, &id)) ||
+            !gui_template_text(reader, item.text, sizeof(item.text), NULL)) {
             return false;
         }
 
@@ -314,7 +246,7 @@ static bool read_items(GuiMenus *menus, uint32_t owner_pid, Reader *reader, uint
 }
 
 /* An extended template's items into @p handle, to the one marked last. */
-static bool read_extended_items(GuiMenus *menus, uint32_t owner_pid, Reader *reader,
+static bool read_extended_items(GuiMenus *menus, uint32_t owner_pid, GuiTemplateReader *reader,
                                 uint32_t handle, uint32_t depth)
 {
     if (depth >= GUI_MENU_DEPTH) {
@@ -329,9 +261,10 @@ static bool read_extended_items(GuiMenus *menus, uint32_t owner_pid, Reader *rea
         GuiMenuItem item;
 
         memset(&item, 0, sizeof(item));
-        align_dword(reader);
-        if (!read_u32(reader, &type) || !read_u32(reader, &state) || !read_u32(reader, &id) ||
-            !read_u16(reader, &info) || !read_text(reader, item.text, sizeof(item.text))) {
+        gui_template_align(reader);
+        if (!gui_template_u32(reader, &type) || !gui_template_u32(reader, &state) ||
+            !gui_template_u32(reader, &id) || !gui_template_u16(reader, &info) ||
+            !gui_template_text(reader, item.text, sizeof(item.text), NULL)) {
             return false;
         }
 
@@ -341,11 +274,11 @@ static bool read_extended_items(GuiMenus *menus, uint32_t owner_pid, Reader *rea
         if ((info & EXTENDED_POPUP) != 0) {
             uint32_t help_id;
 
-            align_dword(reader);
+            gui_template_align(reader);
             item.flags |= GUI_MF_POPUP;
             item.own_id = true;
             item.submenu = new_menu(menus, owner_pid);
-            if (item.submenu == 0 || !read_u32(reader, &help_id) ||
+            if (item.submenu == 0 || !gui_template_u32(reader, &help_id) ||
                 !read_extended_items(menus, owner_pid, reader, item.submenu, depth + 1)) {
                 if (item.submenu != 0) {
                     gui_menu_destroy(menus, item.submenu);
@@ -602,20 +535,22 @@ bool gui_menu_radio(GuiMenus *menus, uint32_t handle, uint32_t first, uint32_t l
     return true;
 }
 
-uint32_t gui_menu_load(GuiMenus *menus, uint32_t owner_pid, const uint8_t *bytes, uint32_t size)
+uint32_t gui_menu_load(GuiMenus *menus, uint32_t owner_pid, const GuiTemplate *source)
 {
-    Reader reader = {bytes, size, 0};
+    GuiTemplateReader reader;
     uint16_t version;
     uint16_t header_size;
     uint32_t help_id = 0;
 
-    if (bytes == NULL || !read_u16(&reader, &version) || !read_u16(&reader, &header_size) ||
+    gui_template_reader_init(&reader, source, source->start);
+    if (!gui_template_u16(&reader, &version) || !gui_template_u16(&reader, &header_size) ||
         (version != TEMPLATE_PLAIN && version != TEMPLATE_EXTENDED) ||
-        (version == TEMPLATE_EXTENDED && !read_u32(&reader, &help_id))) {
+        (version == TEMPLATE_EXTENDED && !gui_template_u32(&reader, &help_id))) {
         return 0;
     }
 
-    reader.offset = TEMPLATE_HEADER_SIZE + header_size;
+    /* The size the header gives counts from after it. */
+    gui_template_reader_init(&reader, source, source->start + TEMPLATE_HEADER_SIZE + header_size);
 
     uint32_t handle = new_menu(menus, owner_pid);
 

@@ -31,15 +31,10 @@
 #define WM_INITMENU 0x0116U
 #define WM_INITMENUPOPUP 0x0117U
 
-/* A resource larger than this is refused rather than copied (PROVISIONAL). */
-#define RESOURCE_BYTES_MAX 4096U
-
 /* LoadStringA copies through a buffer this big, a piece at a time. */
 #define STRING_CHUNK 64U
 
 #define CODE_PAGE_ANSI 1252U
-
-static uint8_t resource_bytes[RESOURCE_BYTES_MAX];
 
 static bool read_image(void *context, uint32_t rva, void *out, uint32_t size)
 {
@@ -86,39 +81,51 @@ bool user32_resource_find_named(uint32_t instance, uint16_t type, const PeResour
     return find_named(instance, type, name, data_out);
 }
 
-const uint8_t *user32_resource_bytes_named(uint32_t instance, uint16_t type,
-                                           const PeResourceName *name, PeResourceData *data_out)
+static bool read_program(void *context, uint32_t address, void *out, uint32_t size)
 {
-    if (!find_named(instance, type, name, data_out) || data_out->size > RESOURCE_BYTES_MAX ||
-        !read_image((void *) (uintptr_t) instance, data_out->rva, resource_bytes, data_out->size)) {
-        return NULL;
-    }
+    (void) context;
 
-    return resource_bytes;
+    return process_copy_in(out, (const void *) (uintptr_t) address, size);
 }
 
-const uint8_t *user32_resource_bytes(uint32_t instance, uint16_t type, const char *name,
-                                     PeResourceData *data_out)
+GuiTemplate user32_template_at(uint32_t address)
+{
+    return (GuiTemplate) {.read = read_program, .start = address, .end = UINT32_MAX};
+}
+
+bool user32_resource_template_named(uint32_t instance, uint16_t type, const PeResourceName *name,
+                                    GuiTemplate *source_out)
+{
+    PeResourceData data;
+
+    if (!find_named(instance, type, name, &data)) {
+        return false;
+    }
+
+    *source_out = user32_template_at(instance + data.rva);
+    source_out->end = source_out->start + data.size;
+
+    return true;
+}
+
+bool user32_resource_template(uint32_t instance, uint16_t type, const char *name,
+                              GuiTemplate *source_out)
 {
     PeResourceName resource;
 
-    if (!user32_resource_name(name, &resource)) {
-        return NULL;
-    }
-
-    return user32_resource_bytes_named(instance, type, &resource, data_out);
+    return user32_resource_name(name, &resource) &&
+           user32_resource_template_named(instance, type, &resource, source_out);
 }
 
 uint32_t user32_load_menu(const GuiCall *call, uint32_t instance, const PeResourceName *name)
 {
-    PeResourceData data;
-    const uint8_t *bytes = user32_resource_bytes_named(instance, PE_RESOURCE_MENU, name, &data);
+    GuiTemplate source;
 
-    if (bytes == NULL) {
+    if (!user32_resource_template_named(instance, PE_RESOURCE_MENU, name, &source)) {
         return 0;
     }
 
-    return gui_menu_load(&user32_desktop()->menus, call->context.pid, bytes, data.size);
+    return gui_menu_load(&user32_desktop()->menus, call->context.pid, &source);
 }
 
 static bool flush_string(char *buffer, uint32_t written, const char *chunk, uint32_t length)
@@ -216,6 +223,8 @@ DWORD WINAPI u32_LoadBitmapA(DWORD hInstance, const char *lpBitmapName)
 
 DWORD WINAPI u32_LoadAcceleratorsA(DWORD hInstance, const char *lpTableName)
 {
+    /* As much of the resource as a table keeps. */
+    static uint8_t entries[GUI_ACCEL_ENTRIES * GUI_ACCEL_RESOURCE_ENTRY];
     GuiCall call;
     User32Desktop *state = user32_desktop();
     uint32_t handle = 0;
@@ -224,16 +233,12 @@ DWORD WINAPI u32_LoadAcceleratorsA(DWORD hInstance, const char *lpTableName)
     gui_gateway_enter(&call, GuiOpLoadResource);
 
     if (user32_resource_find(hInstance, PE_RESOURCE_ACCELERATOR, lpTableName, &data)) {
+        uint32_t size = data.size < sizeof(entries) ? data.size : (uint32_t) sizeof(entries);
+
         handle = gui_accel_loaded(&state->resources, call.context.pid, hInstance, data.rva);
-
-        const uint8_t *bytes =
-            handle == 0
-                ? user32_resource_bytes(hInstance, PE_RESOURCE_ACCELERATOR, lpTableName, &data)
-                : NULL;
-
-        if (bytes != NULL) {
+        if (handle == 0 && read_image((void *) (uintptr_t) hInstance, data.rva, entries, size)) {
             handle = gui_accel_create(&state->resources, call.context.pid, hInstance, data.rva,
-                                      bytes, data.size);
+                                      entries, size);
         }
     }
 
@@ -413,39 +418,22 @@ DWORD WINAPI u32_LoadMenuA(DWORD hInstance, const char *lpMenuName)
 }
 
 /*
- * A template in the program's memory has no length: as much is read as can
- * be, a page at a time, up to MENU_TEMPLATE_SIZE (PROVISIONAL, as a
- * dialog's), and the reader refuses one that runs past what was read. NULL,
- * a version past 1 and a template running off its page answer NULL, with no
- * fault and the last error kept (Q82MEX ver2, Q82RISK loadnull and runoff).
- * The template is put as far into the buffer's first DWORD as its address is
- * into one, so an extended template's items fall on the DWORDs they were
- * laid out on.
+ * A template in the program's memory has no length: it is read to its last
+ * item. NULL, a version past 1 and a template running off its page answer
+ * NULL, with no fault and the last error kept (Q82MEX ver2, Q82RISK loadnull
+ * and runoff).
  */
-#define MENU_TEMPLATE_SIZE 4096U
-
 DWORD WINAPI u32_LoadMenuIndirectA(DWORD lpMenuTemplate)
 {
-    static uint32_t buffer[(MENU_TEMPLATE_SIZE + 4U) / 4U];
-    uint8_t *bytes = (uint8_t *) buffer + (lpMenuTemplate & 3U);
     GuiCall call;
-    uint32_t copied = 0;
     uint32_t handle = 0;
 
     gui_gateway_enter(&call, GuiOpMenu);
 
-    while (lpMenuTemplate != 0 && copied < MENU_TEMPLATE_SIZE) {
-        uint32_t at = lpMenuTemplate + copied;
-        uint32_t room = VM_PAGE_SIZE - (at & (VM_PAGE_SIZE - 1U));
-        uint32_t piece = room < MENU_TEMPLATE_SIZE - copied ? room : MENU_TEMPLATE_SIZE - copied;
+    if (lpMenuTemplate != 0) {
+        GuiTemplate source = user32_template_at(lpMenuTemplate);
 
-        if (!process_copy_in(bytes + copied, (const void *) (uintptr_t) at, piece)) {
-            break;
-        }
-        copied += piece;
-    }
-    if (copied != 0) {
-        handle = gui_menu_load(&user32_desktop()->menus, call.context.pid, bytes, copied);
+        handle = gui_menu_load(&user32_desktop()->menus, call.context.pid, &source);
     }
 
     gui_gateway_leave(&call);

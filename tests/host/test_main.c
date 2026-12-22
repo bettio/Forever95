@@ -158,6 +158,7 @@ static const Suite suites[] = {
     {"gui_gdi", test_gui_gdi},
     {"gui_menu", test_gui_menu},
     {"gui_text_store", test_gui_text_store},
+    {"gui_template", test_gui_template},
     {"gui_dialog", test_gui_dialog},
     {"input_gather", test_input_gather},
     {"input_ring", test_input_ring},

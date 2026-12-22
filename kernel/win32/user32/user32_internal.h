@@ -2219,16 +2219,16 @@ bool user32_resource_find(uint32_t instance, uint16_t type, const char *name,
 bool user32_resource_find_named(uint32_t instance, uint16_t type, const PeResourceName *name,
                                 PeResourceData *data_out);
 
-/*
- * A resource's bytes, copied into a buffer that the next call reuses, or
- * NULL when it is not there or too large to copy.
- */
-const uint8_t *user32_resource_bytes(uint32_t instance, uint16_t type, const char *name,
-                                     PeResourceData *data_out);
+/* A template in the program's memory, whose end only its own fields tell. */
+GuiTemplate user32_template_at(uint32_t address);
+
+/* A menu's or dialog's template in the resources of the module at @p instance; false when none. */
+bool user32_resource_template(uint32_t instance, uint16_t type, const char *name,
+                              GuiTemplate *source_out);
 
 /* The same, for a name already copied in. */
-const uint8_t *user32_resource_bytes_named(uint32_t instance, uint16_t type,
-                                           const PeResourceName *name, PeResourceData *data_out);
+bool user32_resource_template_named(uint32_t instance, uint16_t type, const PeResourceName *name,
+                                    GuiTemplate *source_out);
 
 /* A menu loaded from the module at @p instance for the caller's process, or 0. */
 uint32_t user32_load_menu(const GuiCall *call, uint32_t instance, const PeResourceName *name);

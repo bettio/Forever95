@@ -22,6 +22,7 @@
 #include "gui_menu.h"
 #include "gui_resource.h"
 #include "resource.h"
+#include "template_bytes.h"
 
 #define STRINGIFY_VALUE(x) #x
 #define STRINGIFY(x) STRINGIFY_VALUE(x)
@@ -121,6 +122,13 @@ static void init_menus(GuiMenus *pool)
     gui_menus_init(pool, store);
 }
 
+static uint32_t load_menu(const void *bytes, uint32_t start, uint32_t end)
+{
+    GuiTemplate source = template_bytes(bytes, start, end);
+
+    return gui_menu_load(&menus, OWNER, &source);
+}
+
 static void expect_answer(const char *what, uint32_t answer, uint32_t expected)
 {
     host_expect_u32(what, answer, expected);
@@ -139,7 +147,7 @@ static void test_menu_calls(const Image *image)
 
     init_menus(&menus);
 
-    uint32_t menu = gui_menu_load(&menus, OWNER, bytes, data.size);
+    uint32_t menu = load_menu(bytes, 0, data.size);
 
     host_expect("menu loaded", menu != 0);
     host_expect_u32("menu, File, View, Help", gui_menu_live(&menus), 4);
@@ -190,8 +198,7 @@ static void test_menu_calls(const Image *image)
     expect_answer("check_after_gray", gui_menu_check(&menus, menu, 302, GUI_MF_CHECKED), 0);
     expect_answer("enable_after_check", gui_menu_enable(&menus, menu, 302, MF_ENABLED), 3);
 
-    uint32_t popup_menu =
-        gui_menu_load(&menus, OWNER, resource(image, 4, pe_resource_id(4), &data), data.size);
+    uint32_t popup_menu = load_menu(resource(image, 4, pe_resource_id(4), &data), 0, data.size);
 
     host_expect("loadmenu_number", popup_menu != 0);
     host_expect("loadmenu_number p0", gui_menu_submenu(&menus, popup_menu, 0) != 0);
@@ -216,7 +223,7 @@ static void test_command_popup(const Image *image)
 
     init_menus(&menus);
 
-    uint32_t menu = gui_menu_load(&menus, OWNER, bytes, data.size);
+    uint32_t menu = load_menu(bytes, 0, data.size);
 
     host_expect("301 is in the menu",
                 gui_menu_command_popup(&menus, menu, 301, &popup, &position, &flags));
@@ -240,10 +247,9 @@ static void test_broken_templates(void)
     static const uint8_t extended[] = {1, 0, 4, 0, 0, 0, 0, 0};
 
     init_menus(&menus);
-    host_expect("an unended popup is refused",
-                gui_menu_load(&menus, OWNER, unended, sizeof(unended)) == 0);
+    host_expect("an unended popup is refused", load_menu(unended, 0, sizeof(unended)) == 0);
     host_expect("an extended template with no items is refused",
-                gui_menu_load(&menus, OWNER, extended, sizeof(extended)) == 0);
+                load_menu(extended, 0, sizeof(extended)) == 0);
     host_expect_u32("nothing left behind", gui_menu_live(&menus), 0);
 
     /* Popups nested deeper than a menu may be. */
@@ -258,7 +264,7 @@ static void test_broken_templates(void)
     }
     deep[offset] = 0x80;
     deep[offset + 2] = 7;
-    host_expect("too deep is refused", gui_menu_load(&menus, OWNER, deep, sizeof(deep)) == 0);
+    host_expect("too deep is refused", load_menu(deep, 0, sizeof(deep)) == 0);
     host_expect_u32("nothing left behind either", gui_menu_live(&menus), 0);
 }
 
@@ -347,7 +353,7 @@ static void test_menu_queries(const Image *image)
 
     init_menus(&menus);
 
-    uint32_t menu = gui_menu_load(&menus, OWNER, bytes, data.size);
+    uint32_t menu = load_menu(bytes, 0, data.size);
     uint32_t file = gui_menu_submenu(&menus, menu, 0);
     uint32_t view = gui_menu_submenu(&menus, menu, 1);
     char text[GUI_MENU_TEXT_SIZE];
@@ -827,6 +833,9 @@ static void test_item_pool(void)
     (void) gui_menu_destroy(&menus, menu);
 }
 
+/* Its version and the size of what follows, before that. */
+#define TEMPLATE_HEADER_SIZE 4U
+
 /* A template built as Q82MENU builds its own, a word at a time. */
 typedef struct
 {
@@ -903,7 +912,7 @@ static void test_extended_template(void)
     build_extended(&tpl, 1);
     host_expect_u32("the template is 360 bytes, as Q82MEX's", tpl.length, 360);
 
-    uint32_t bar = gui_menu_load(&menus, OWNER, (const uint8_t *) tpl.words, tpl.length);
+    uint32_t bar = load_menu(tpl.words, 0, tpl.length);
     GuiMenu *menu = gui_menu_find(&menus, bar);
 
     host_expect("an extended template loads", menu != NULL && menu->count == 3);
@@ -948,12 +957,22 @@ static void test_extended_template(void)
     (void) gui_menu_destroy(&menus, bar);
 
     build_extended(&tpl, 2);
-    host_expect("version 2 is refused",
-                gui_menu_load(&menus, OWNER, (const uint8_t *) tpl.words, tpl.length) == 0);
+    host_expect("version 2 is refused", load_menu(tpl.words, 0, tpl.length) == 0);
     build_extended(&tpl, 1);
-    host_expect("a template cut short is refused",
-                gui_menu_load(&menus, OWNER, (const uint8_t *) tpl.words, tpl.length - 4) == 0);
-    host_expect("no template is refused", gui_menu_load(&menus, OWNER, NULL, 0) == 0);
+    host_expect("a template cut short is refused", load_menu(tpl.words, 0, tpl.length - 4) == 0);
+    host_expect("no template is refused", load_menu(tpl.words, 0, 0) == 0);
+
+    /* Off a DWORD, its items lie on those of memory all the same: two bytes on from the header. */
+    static uint8_t moved[sizeof(tpl.words) + 4];
+    uint32_t header_end = TEMPLATE_HEADER_SIZE + 4U;
+
+    memcpy(moved + 2, tpl.words, header_end);
+    memcpy(moved + 2 + header_end + 2, (const uint8_t *) tpl.words + header_end,
+           tpl.length - header_end);
+    bar = load_menu(moved, 2, tpl.length + 4U);
+    host_expect("one that starts off a DWORD loads",
+                bar != 0 && gui_menu_item_count(&menus, bar) == 3);
+    (void) gui_menu_destroy(&menus, bar);
 
     /* As in a menu of REGEDIT's, a popup item with no text is a line that keeps its menu. */
     memset(&tpl, 0, sizeof(tpl));
@@ -962,7 +981,7 @@ static void test_extended_template(void)
     tpl_dword(&tpl, 0);
     tpl_ex(&tpl, 0, 0, 0xFFFFFFFFU, 0x81, "", 0);
     tpl_ex(&tpl, 0, 0, 0x8000, 0x80, "&Key", 0);
-    bar = gui_menu_load(&menus, OWNER, (const uint8_t *) tpl.words, tpl.length);
+    bar = load_menu(tpl.words, 0, tpl.length);
     menu = gui_menu_find(&menus, bar);
     host_expect("a popup item with no text loads", menu != NULL && menu->count == 1);
     if (menu != NULL) {
@@ -993,7 +1012,7 @@ static void test_extended_template(void)
     tpl_word(&tpl, GUI_MF_RIGHTJUSTIFY | GUI_MF_END);
     tpl_word(&tpl, 203);
     tpl_text(&tpl, "&Help");
-    bar = gui_menu_load(&menus, OWNER, (const uint8_t *) tpl.words, tpl.length);
+    bar = load_menu(tpl.words, 0, tpl.length);
     host_expect("the plain form loads", bar != 0 && gui_menu_item_count(&menus, bar) == 2);
     host_expect_u32("its separator's state is 3",
                     gui_menu_state(&menus, gui_menu_submenu(&menus, bar, 0), 1, GUI_MF_BYPOSITION),

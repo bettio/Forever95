@@ -14,6 +14,8 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "gui_template.h"
+
 /*
  * Dialog templates (ADR-104): the DIALOG resource a program makes a window
  * from, and the dialog units its sizes are given in. Only the plain
@@ -39,15 +41,15 @@ extern "C" {
 /*
  * A class, menu or title: a number, or a string turned into code page 1252.
  * A string longer than text holds is cut there, and read whole from the
- * template's bytes by where it is and how long (gui_dialog_name_copy).
+ * template by where it is and how long (gui_dialog_name_copy).
  */
 typedef struct GuiDialogName
 {
     bool by_id;
     uint16_t id;
     char text[GUI_DIALOG_TEXT_SIZE];
-    /* The string's offset in the template's bytes, and its length in characters. */
-    uint32_t at;
+    /* Where the string is, and its length in characters. */
+    uint32_t address;
     uint32_t length;
 } GuiDialogName;
 
@@ -90,36 +92,28 @@ typedef struct GuiDialogItem
 /**
  * @brief Read a template's header, a DLGTEMPLATE or a DLGTEMPLATEEX
  *
- * @param start Where in @p bytes the template begins: a template copied from
- *        memory is put as far into a DWORD as its address was, so that its
- *        items fall on DWORDs as Windows lays them out
- * @param[out] offset_out Where the first item starts
- * @return false for a template that runs past its bytes, or an extended one
- *         of a version other than 1
+ * @param[out] items_out Where its first item is
+ * @return false for a template that runs past its end, or an extended one of
+ *         a version other than 1
  */
-bool gui_dialog_header(const uint8_t *bytes, uint32_t size, uint32_t start, GuiDialogTemplate *out,
-                       uint32_t *offset_out);
+bool gui_dialog_header(const GuiTemplate *source, GuiDialogTemplate *out, uint32_t *items_out);
 
 /**
- * @brief Read the item at @p offset and move @p offset past it
- *
- * Items start on a DWORD of the bytes given, so a template copied from
- * memory keeps its address's offset within a DWORD.
+ * @brief Read the item at @p address, or on the next DWORD, and move @p address past it
  *
  * @param header The template's header, which says how its items are laid out
- * @return false for an item that runs past the bytes
+ * @return false for an item that runs past the template's end
  */
+bool gui_dialog_item(const GuiDialogTemplate *header, const GuiTemplate *source, uint32_t *address,
+                     GuiDialogItem *out);
+
 /**
- * @brief A name's whole string from the template's bytes, cut to fit @p out_size with its
- *        terminator
+ * @brief A name's whole string from the template, cut to fit @p out_size with its terminator
  *
  * @return how many characters were written
  */
-uint32_t gui_dialog_name_copy(const uint8_t *bytes, uint32_t size, const GuiDialogName *name,
-                              char *out, uint32_t out_size);
-
-bool gui_dialog_item(const GuiDialogTemplate *header, const uint8_t *bytes, uint32_t size,
-                     uint32_t *offset, GuiDialogItem *out);
+uint32_t gui_dialog_name_copy(const GuiTemplate *source, const GuiDialogName *name, char *out,
+                              uint32_t out_size);
 
 /**
  * @brief Dialog units across, as pixels, for base units @p base

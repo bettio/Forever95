@@ -1,0 +1,14 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+DefWindowProcA@16
+DestroyWindow@4
+LoadMenuA@8
+LoadMenuIndirectA@4
+DestroyMenu@4
+GetMenuItemCount@4
+GetMenuItemID@8
+GetMenuStringA@20
+CreateDialogParamA@20
+CreateDialogIndirectParamA@20
+GetDlgItemTextA@16

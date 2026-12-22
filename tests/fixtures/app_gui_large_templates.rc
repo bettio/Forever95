@@ -1,0 +1,65 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * A menu and a dialog whose templates are each more than 4096 bytes.
+ */
+
+LARGE MENU
+BEGIN
+    MENUITEM "Item 1 of a menu whose template is longer than a page of memory, as a picture viewer's is", 101
+    MENUITEM "Item 2 of a menu whose template is longer than a page of memory, as a picture viewer's is", 102
+    MENUITEM "Item 3 of a menu whose template is longer than a page of memory, as a picture viewer's is", 103
+    MENUITEM "Item 4 of a menu whose template is longer than a page of memory, as a picture viewer's is", 104
+    MENUITEM "Item 5 of a menu whose template is longer than a page of memory, as a picture viewer's is", 105
+    MENUITEM "Item 6 of a menu whose template is longer than a page of memory, as a picture viewer's is", 106
+    MENUITEM "Item 7 of a menu whose template is longer than a page of memory, as a picture viewer's is", 107
+    MENUITEM "Item 8 of a menu whose template is longer than a page of memory, as a picture viewer's is", 108
+    MENUITEM "Item 9 of a menu whose template is longer than a page of memory, as a picture viewer's is", 109
+    MENUITEM "Item 10 of a menu whose template is longer than a page of memory, as a picture viewer's is", 110
+    MENUITEM "Item 11 of a menu whose template is longer than a page of memory, as a picture viewer's is", 111
+    MENUITEM "Item 12 of a menu whose template is longer than a page of memory, as a picture viewer's is", 112
+    MENUITEM "Item 13 of a menu whose template is longer than a page of memory, as a picture viewer's is", 113
+    MENUITEM "Item 14 of a menu whose template is longer than a page of memory, as a picture viewer's is", 114
+    MENUITEM "Item 15 of a menu whose template is longer than a page of memory, as a picture viewer's is", 115
+    MENUITEM "Item 16 of a menu whose template is longer than a page of memory, as a picture viewer's is", 116
+    MENUITEM "Item 17 of a menu whose template is longer than a page of memory, as a picture viewer's is", 117
+    MENUITEM "Item 18 of a menu whose template is longer than a page of memory, as a picture viewer's is", 118
+    MENUITEM "Item 19 of a menu whose template is longer than a page of memory, as a picture viewer's is", 119
+    MENUITEM "Item 20 of a menu whose template is longer than a page of memory, as a picture viewer's is", 120
+    MENUITEM "Item 21 of a menu whose template is longer than a page of memory, as a picture viewer's is", 121
+    MENUITEM "Item 22 of a menu whose template is longer than a page of memory, as a picture viewer's is", 122
+    MENUITEM "Item 23 of a menu whose template is longer than a page of memory, as a picture viewer's is", 123
+    MENUITEM "Item 24 of a menu whose template is longer than a page of memory, as a picture viewer's is", 124
+END
+
+LARGE DIALOG 0, 0, 310, 204
+STYLE 0x80C80000
+CAPTION "Large"
+BEGIN
+    LTEXT "Label 1 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 201, 4, 4, 300, 8
+    LTEXT "Label 2 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 202, 4, 12, 300, 8
+    LTEXT "Label 3 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 203, 4, 20, 300, 8
+    LTEXT "Label 4 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 204, 4, 28, 300, 8
+    LTEXT "Label 5 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 205, 4, 36, 300, 8
+    LTEXT "Label 6 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 206, 4, 44, 300, 8
+    LTEXT "Label 7 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 207, 4, 52, 300, 8
+    LTEXT "Label 8 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 208, 4, 60, 300, 8
+    LTEXT "Label 9 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 209, 4, 68, 300, 8
+    LTEXT "Label 10 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 210, 4, 76, 300, 8
+    LTEXT "Label 11 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 211, 4, 84, 300, 8
+    LTEXT "Label 12 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 212, 4, 92, 300, 8
+    LTEXT "Label 13 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 213, 4, 100, 300, 8
+    LTEXT "Label 14 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 214, 4, 108, 300, 8
+    LTEXT "Label 15 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 215, 4, 116, 300, 8
+    LTEXT "Label 16 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 216, 4, 124, 300, 8
+    LTEXT "Label 17 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 217, 4, 132, 300, 8
+    LTEXT "Label 18 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 218, 4, 140, 300, 8
+    LTEXT "Label 19 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 219, 4, 148, 300, 8
+    LTEXT "Label 20 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 220, 4, 156, 300, 8
+    LTEXT "Label 21 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 221, 4, 164, 300, 8
+    LTEXT "Label 22 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 222, 4, 172, 300, 8
+    LTEXT "Label 23 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 223, 4, 180, 300, 8
+    LTEXT "Label 24 of a dialog whose template is longer than a page of memory, as a picture viewer's is", 224, 4, 188, 300, 8
+END

@@ -14,6 +14,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "gui_template.h"
 #include "object_pool.h"
 #include "text.h"
 #include "user32_abi.h"
@@ -176,20 +177,20 @@ typedef struct GuiMenuPlace
 void gui_menus_init(GuiMenus *menus, GuiMenuStore store);
 
 /**
- * @brief Build a menu, and every popup under it, from a MENU resource
+ * @brief Build a menu, and every popup under it, from a menu's template
  *
  * The plain template (version 0) and the extended one (version 1, MENUEX) are
  * read, as Windows 95 reads them (Q82MEX): an extended template's help ids go
  * to the bar and to each popup's menu, and its popup items keep their own ids.
  * An item with no text is a separator, an extended popup item too, which keeps
  * its menu (REGEDIT's menus have such items). Any other version is refused, as
- * are a template that runs past its bytes, nests deeper than GUI_MENU_DEPTH,
- * or holds more items than a menu can. Nothing is left behind on refusal. An
+ * are a template that runs past its end, nests deeper than GUI_MENU_DEPTH, or
+ * holds more items than a menu can. Nothing is left behind on refusal. An
  * item's text is turned into code page 1252 and cut to fit.
  *
  * @return The top menu's handle, or 0
  */
-uint32_t gui_menu_load(GuiMenus *menus, uint32_t owner_pid, const uint8_t *bytes, uint32_t size);
+uint32_t gui_menu_load(GuiMenus *menus, uint32_t owner_pid, const GuiTemplate *source);
 
 /**
  * @brief An empty menu, a program's own (CreateMenu, CreatePopupMenu) or one

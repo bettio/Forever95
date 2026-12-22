@@ -379,6 +379,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_menu.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_menu_cascade.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_dialog.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_template.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_template.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_dialog.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_resource.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_icon.c"
@@ -522,7 +524,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -16286,6 +16288,36 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_dialog_focus_told PASS"
             "CHECK: gui_dialog_focus_modeless PASS"
             "CHECK: gui_dialog_focus_passed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # Menus and dialogs whose templates are longer than a page, from resources
+    # and from memory that ends where they do, and dialogs made while a control
+    # of another is, deeper than four.
+    forever95_build_pe_fixture(
+        NAME app_gui_large_templates
+        SOURCE app_gui_large_templates.c
+        DEF kernel32_gui_large_templates.def
+        LIBRARIES user32_gui_large_templates.def
+        RESOURCES app_gui_large_templates.rc
+        PROFILE minimal
+        OUT_VARIABLE gui_large_templates_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.large_templates
+        SUITE w95t.run
+        APP "${gui_large_templates_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "APP_STDOUT: menu resource: 24 items, last 124 Item 24 of a menu whose template is longer than a page of memory, as a picture viewer's is\r"
+            "APP_STDOUT: dialog resource: made, last Label 24 of a dialog whose template is longer than a page of memory, as a picture viewer's is\r"
+            "APP_STDOUT: menu in memory: 120 items, last 420 Row 120, in the program's memory\r"
+            "APP_STDOUT: dialog in memory: made, last Row 120, in the program's memory\r"
+            "APP_STDOUT: dialogs inside one another: 7\r"
+            "APP_EXIT: 0"
             "TEST_RESULT: PASS"
         REJECT
             "APP: fault"

@@ -63,16 +63,6 @@
 /* A template's x of -32768 is CW_USEDEFAULT, as RC writes it. */
 #define TEMPLATE_USE_DEFAULT (-32768)
 
-/*
- * Each dialog being made has its own copy of its template, since a dialog's
- * procedure may make another while the first is still being made.
- */
-#define TEMPLATE_SIZE 4096U
-#define TEMPLATE_DEPTH 4U
-
-static uint8_t templates[TEMPLATE_DEPTH][TEMPLATE_SIZE];
-static uint32_t templates_used;
-
 static uint32_t pack(uint32_t low, uint32_t high)
 {
     return (low & 0xFFFFU) | (high << 16);
@@ -107,18 +97,12 @@ static bool template_class(const GuiDialogName *name, char *out, uint32_t out_si
 }
 
 /*
- * A dialog's controls in template order. In a dialog with DS_3DLOOK a
- * control's WS_BORDER is drawn as a sunken client edge (Q28DLG, the list
- * box). With a font, each control is told it after it is made.
- */
-/*
  * A template's text as its window is made with it: read whole from the
- * template's bytes when it is longer than the item read holds (the Acrobat
+ * template when it is longer than the item read holds (the Acrobat
  * installer's paragraphs, 243 characters), into a run of the text store held
  * for the creation; cut to that only when the store has no room for it.
  */
-static const char *whole_name(const uint8_t *bytes, uint32_t size, const GuiDialogName *name,
-                              GuiTextRun *run)
+static const char *whole_name(const GuiTemplate *source, const GuiDialogName *name, GuiTextRun *run)
 {
     GuiTextStore *store = &user32_desktop()->windows.texts;
 
@@ -129,7 +113,7 @@ static const char *whole_name(const uint8_t *bytes, uint32_t size, const GuiDial
 
     char *whole = gui_text_store_at(store, *run);
 
-    (void) gui_dialog_name_copy(bytes, size, name, whole, name->length + 1U);
+    (void) gui_dialog_name_copy(source, name, whole, name->length + 1U);
 
     return whole;
 }
@@ -139,10 +123,17 @@ static void release_name(GuiTextRun *run)
     gui_text_store_release(&user32_desktop()->windows.texts, run);
 }
 
+/*
+ * A dialog's controls in template order, the first at @p address. Each is
+ * read as its turn comes, so nothing of the template is held while the
+ * program's code runs. In a dialog with DS_3DLOOK a control's WS_BORDER is
+ * drawn as a sunken client edge (Q28DLG, the list box). With a font, each
+ * control is told it after it is made.
+ */
 /* From Wine's DIALOG_CreateControls32 (user32/dialog.c), changed November 2026. */
 static bool create_controls(const GuiCall *call, uint32_t dialog, uint32_t instance,
-                            const uint8_t *bytes, const GuiDialogTemplate *header, uint32_t offset,
-                            uint32_t size, uint32_t font)
+                            const GuiTemplate *source, const GuiDialogTemplate *header,
+                            uint32_t address, uint32_t font)
 {
     const GuiWindow *window = user32_window(dialog);
     int32_t base_x = window->dialog_base_x;
@@ -154,7 +145,7 @@ static bool create_controls(const GuiCall *call, uint32_t dialog, uint32_t insta
         char class_name[GUI_CLASS_NAME_SIZE];
         GuiTextRun whole = {0, 0};
 
-        if (!gui_dialog_item(header, bytes, size, &offset, &control) ||
+        if (!gui_dialog_item(header, source, &address, &control) ||
             !template_class(&control.window_class, class_name, sizeof(class_name))) {
             return false;
         }
@@ -188,7 +179,7 @@ static bool create_controls(const GuiCall *call, uint32_t dialog, uint32_t insta
             /* An extended template's id past 16 bits is cut to them (Q31DLGX, ex_create). */
             .menu = control.id & 0xFFFFU,
             .instance = instance,
-            .name = control.title.by_id ? title : whole_name(bytes, size, &control.title, &whole),
+            .name = control.title.by_id ? title : whole_name(source, &control.title, &whole),
             .class_name = class_name,
         };
 
@@ -321,14 +312,14 @@ typedef struct DialogRequest
 } DialogRequest;
 
 /* From Wine's DIALOG_CreateIndirect (user32/dialog.c), changed November 2026. */
-static uint32_t make_window(const GuiCall *call, const DialogRequest *request, const uint8_t *bytes,
-                            uint32_t size, uint32_t start, GuiDialogTemplate *header,
-                            uint32_t *offset_out)
+static uint32_t make_window(const GuiCall *call, const DialogRequest *request,
+                            const GuiTemplate *source, GuiDialogTemplate *header,
+                            uint32_t *items_out)
 {
     char class_name[GUI_CLASS_NAME_SIZE];
     GuiTextRun whole = {0, 0};
 
-    if (!gui_dialog_header(bytes, size, start, header, offset_out)) {
+    if (!gui_dialog_header(source, header, items_out)) {
         return 0;
     }
     if (header->window_class.by_id || header->window_class.text[0] == '\0') {
@@ -403,7 +394,7 @@ static uint32_t make_window(const GuiCall *call, const DialogRequest *request, c
         .parent = request->parent,
         .menu = menu,
         .instance = request->instance,
-        .name = header->title.by_id ? "" : whole_name(bytes, size, &header->title, &whole),
+        .name = header->title.by_id ? "" : whole_name(source, &header->title, &whole),
         .class_name = class_name,
     };
     uint32_t hwnd = user32_create_window(call, &create);
@@ -440,69 +431,21 @@ static uint32_t make_window(const GuiCall *call, const DialogRequest *request, c
  * but its controls are still told the font: the Calculator's display is in
  * MS Sans Serif 8 on Windows 95 (run 3's shot C02).
  */
-/*
- * A template in the program's memory has no length: as much is copied as can
- * be read, a page at a time, up to TEMPLATE_SIZE (PROVISIONAL), and the
- * reader refuses one that runs past it. It is put as far into the buffer's
- * first DWORD as its address is into one, so that its items fall on the
- * DWORDs Windows lays them out on.
- */
-static bool template_from_memory(uint32_t address, uint8_t *bytes, uint32_t *size_out,
-                                 uint32_t *start_out)
-{
-    uint32_t start = address & 3U;
-    uint32_t copied = 0;
-
-    while (start + copied < TEMPLATE_SIZE) {
-        uint32_t at = address + copied;
-        uint32_t room = VM_PAGE_SIZE - (at & (VM_PAGE_SIZE - 1U));
-        uint32_t piece =
-            room < TEMPLATE_SIZE - start - copied ? room : TEMPLATE_SIZE - start - copied;
-
-        if (!process_copy_in(bytes + start + copied, (const void *) (uintptr_t) at, piece)) {
-            break;
-        }
-        copied += piece;
-    }
-
-    *size_out = start + copied;
-    *start_out = start;
-
-    return copied != 0;
-}
-
 /* From Wine's DIALOG_CreateIndirect (user32/dialog.c), changed November 2026. */
 static uint32_t create_dialog(const GuiCall *call, const DialogRequest *request)
 {
-    PeResourceData data;
+    GuiTemplate source;
     GuiDialogTemplate header;
-    uint32_t offset;
-    uint32_t size;
-    uint32_t start = 0;
+    uint32_t items;
 
-    if (templates_used == TEMPLATE_DEPTH) {
+    if (request->template_address != 0) {
+        source = user32_template_at(request->template_address);
+    } else if (!user32_resource_template(request->instance, PE_RESOURCE_DIALOG,
+                                         request->template_name, &source)) {
         return 0;
     }
 
-    uint8_t *bytes = templates[templates_used];
-
-    if (request->template_address != 0) {
-        if (!template_from_memory(request->template_address, bytes, &size, &start)) {
-            return 0;
-        }
-    } else {
-        const uint8_t *found = user32_resource_bytes(request->instance, PE_RESOURCE_DIALOG,
-                                                     request->template_name, &data);
-
-        if (found == NULL || data.size > TEMPLATE_SIZE) {
-            return 0;
-        }
-        memcpy(bytes, found, data.size);
-        size = data.size;
-    }
-    templates_used++;
-
-    uint32_t hwnd = make_window(call, request, bytes, size, start, &header, &offset);
+    uint32_t hwnd = make_window(call, request, &source, &header, &items);
     GuiWindow *window = user32_window(hwnd);
     uint32_t font = window != NULL ? window->font : 0;
 
@@ -516,12 +459,10 @@ static uint32_t create_dialog(const GuiCall *call, const DialogRequest *request)
         user32_send(call, hwnd, WM_SETFONT, font, 0, NULL);
     }
     if (user32_window(hwnd) != NULL &&
-        !create_controls(call, hwnd, request->instance, bytes, &header, offset, size, font)) {
+        !create_controls(call, hwnd, request->instance, &source, &header, items, font)) {
         user32_destroy_window(call, hwnd);
         hwnd = 0;
     }
-    templates_used--;
-
     window = user32_window(hwnd);
     if (window == NULL) {
         return 0;
