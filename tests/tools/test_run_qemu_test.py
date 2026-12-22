@@ -267,6 +267,25 @@ def main():
     except ValueError:
         pass
 
+    def rel(axis, value):
+        return {"type": "rel", "data": {"axis": axis, "value": value}}
+
+    with open(script, "w", encoding="utf-8") as file:
+        file.write("counts 3 -127\ncounts -1 0 press left\ncounts 0 2 release right\n")
+    expect("counts are one report as it is, with a button's change in it when one is named",
+           harness.read_input_script(script) == [
+               [rel("x", 3), rel("y", -127)],
+               [rel("x", -1), rel("y", 0), harness.button_event("left", True)],
+               [rel("x", 0), rel("y", 2), harness.button_event("right", False)]])
+    for bad in ("counts 128 0", "counts 0 -128", "counts 1", "counts 1 2 press", "counts 1 2 tap a"):
+        with open(script, "w", encoding="utf-8") as file:
+            file.write(bad + "\n")
+        try:
+            harness.read_input_script(script)
+            expect("counts fit one report, with a button or none: " + bad, False)
+        except ValueError:
+            pass
+
     with open(script, "w", encoding="utf-8") as file:
         file.write("until SETUP: press  ENTER # its prompt\n")
     expect("until keeps its text whole, up to a comment",

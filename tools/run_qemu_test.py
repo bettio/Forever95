@@ -52,6 +52,8 @@ GOLDEN_MISMATCH = "screendump does not match the golden hash"
 INPUT_READY_MARKER = "INPUT_READY:"
 INPUT_PACING_SECONDS = 0.03
 EVENT_PREFIX = "INPUT_EVENT: "
+# The most counts an axis of one report of QEMU's PS/2 mouse holds: it splits a longer motion.
+MOUSE_REPORT_MAX = 127
 # What --cd takes for a CD drive with no disc in it.
 CD_EMPTY = "empty"
 
@@ -276,6 +278,11 @@ def button_event(button, down):
     return {"type": "btn", "data": {"down": down, "button": button}}
 
 
+def motion_events(dx, dy):
+    return [{"type": "rel", "data": {"axis": "x", "value": dx}},
+            {"type": "rel", "data": {"axis": "y", "value": dy}}]
+
+
 def read_input_script(path, media=None):
     """Return one input-send-event batch per script step.
 
@@ -284,6 +291,9 @@ def read_input_script(path, media=None):
                                             them in order and releases them
                                             in reverse, as a chord
       move DX DY                            relative motion, y down
+      counts DX DY [press|release BUTTON]   one report of the mouse as it is:
+                                            its counts, 127 an axis at most,
+                                            and a button's change with them
       press BUTTON / release BUTTON / click BUTTON
       wait MS                               a pause before the next step, for
                                             a window to come up that nothing
@@ -307,8 +317,13 @@ def read_input_script(path, media=None):
             batches += [[key_event(key, True)] for key in rest]
             batches += [[key_event(key, False)] for key in reversed(rest)]
         elif verb == "move" and len(rest) == 2:
-            batches.append([{"type": "rel", "data": {"axis": "x", "value": int(rest[0])}},
-                            {"type": "rel", "data": {"axis": "y", "value": int(rest[1])}}])
+            batches.append(motion_events(int(rest[0]), int(rest[1])))
+        elif verb == "counts" and (len(rest) == 2 or (len(rest) == 4 and
+                                                      rest[2] in ("press", "release"))) and all(
+                abs(int(count)) <= MOUSE_REPORT_MAX for count in rest[:2]):
+            batches.append(motion_events(int(rest[0]), int(rest[1])))
+            if len(rest) == 4:
+                batches[-1].append(button_event(rest[3], rest[2] == "press"))
         elif verb in ("press", "release") and len(rest) == 1:
             batches.append([button_event(rest[0], verb == "press")])
         elif verb == "click" and len(rest) == 1:
