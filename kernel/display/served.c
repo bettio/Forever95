@@ -104,6 +104,58 @@ static struct
     uint32_t overlay_changed;
 } served;
 
+/* The desktop's posts as a suite counts them; with no clock nothing is. */
+static struct
+{
+    uint64_t (*clock)(void);
+    DisplayTraffic seen;
+    /* When what is not posted yet, and what the post now out tells of, were first drawn. */
+    uint64_t pending_since;
+    uint64_t posted_since;
+    bool out;
+} traffic;
+
+void display_traffic_watch(uint64_t (*clock)(void))
+{
+    memset(&traffic, 0, sizeof(traffic));
+    traffic.clock = clock;
+    if (clock != NULL) {
+        traffic.pending_since = clock();
+    }
+}
+
+DisplayTraffic display_traffic(void)
+{
+    return traffic.seen;
+}
+
+static void traffic_posted(void)
+{
+    if (traffic.clock == NULL) {
+        return;
+    }
+    traffic.seen.posts++;
+    traffic.seen.pixels +=
+        (uint32_t) (served.right - served.left) * (uint32_t) (served.bottom - served.top);
+    traffic.posted_since = traffic.pending_since;
+    traffic.out = true;
+}
+
+static void traffic_answered(void)
+{
+    if (!traffic.out || served.header->presented != served.header->posted) {
+        return;
+    }
+
+    uint64_t waited = traffic.clock() - traffic.posted_since;
+
+    traffic.out = false;
+    traffic.seen.waited += waited;
+    if (waited > traffic.seen.longest) {
+        traffic.seen.longest = waited;
+    }
+}
+
 bool display_is_served(void)
 {
     return served.in_use;
@@ -165,6 +217,7 @@ static void post(void)
         header->top = served.top;
         header->right = served.right;
         header->bottom = served.bottom;
+        traffic_posted();
         served.pending = false;
     } else {
         if (!served.buffer_pending) {
@@ -285,6 +338,9 @@ void display_damage(int32_t left, int32_t top, int32_t right, int32_t bottom)
         return;
     }
     if (!served.pending) {
+        if (traffic.clock != NULL) {
+            traffic.pending_since = traffic.clock();
+        }
         served.left = left;
         served.top = top;
         served.right = right;
@@ -358,6 +414,9 @@ bool display_served_offer(Component *server, ComponentRegion *control, Component
 
 void display_served_notified(void)
 {
+    if (served.in_use) {
+        traffic_answered();
+    }
     post();
 }
 

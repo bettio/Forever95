@@ -376,6 +376,7 @@
 #define GUI_PINBALL_CALLS_SUITE "gui.pinball_calls"
 #define GUI_DISPLAY_MODES_SUITE "gui.display_modes"
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
+#define GUI_DRAW_SPEED_SUITE "gui.draw_speed"
 #define GUI_DESK_PATTERN_SUITE "gui.desk_pattern"
 #define GUI_COMCTL32_SHEET_SUITE "gui.comctl32_sheet"
 #define GUI_DISPLAY_PROPERTIES_SUITE "gui.display_properties"
@@ -4705,6 +4706,40 @@ static void run_display_modes_suite(const SuiteContext *context)
 
     run_self_checking_application(context, modes_checks,
                                   sizeof(modes_checks) / sizeof(modes_checks[0]));
+}
+
+static void report_count(const char *name, uint64_t value)
+{
+    serial_write(name);
+    serial_write_hex8((uint32_t) (value >> 32));
+    serial_write_hex8((uint32_t) value);
+}
+
+/*
+ * How long drawing takes, which the program says itself, a line for each kind;
+ * and, over the display driver, what the program's drawing sent it: how many
+ * posts of how many pixels in all, and how long their answers took, the sum
+ * and the longest, in the performance counter's steps.
+ */
+static void run_draw_speed_suite(const SuiteContext *context)
+{
+    static const AppCheck speed_checks[] = {
+        {"draw_speed_ended", APP_DRAW_SPEED_ENDED},
+    };
+
+    display_traffic_watch(scheduler_counts);
+    run_self_checking_application(context, speed_checks,
+                                  sizeof(speed_checks) / sizeof(speed_checks[0]));
+
+    DisplayTraffic seen = display_traffic();
+
+    display_traffic_watch(NULL);
+    serial_write("DISPLAY_TRAFFIC: posts=");
+    serial_write_dec(seen.posts);
+    report_count(" pixels=", seen.pixels);
+    report_count(" waited=", seen.waited);
+    report_count(" longest=", seen.longest);
+    serial_putc('\n');
 }
 
 /* Our shell at a change of the screen's mode (ADR-405), over the display driver and C:. */
@@ -14941,6 +14976,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_pinball_calls_suite(context);
     } else if (strcmp(name, GUI_DISPLAY_MODES_SUITE) == 0) {
         run_display_modes_suite(context);
+    } else if (strcmp(name, GUI_DRAW_SPEED_SUITE) == 0) {
+        run_draw_speed_suite(context);
     } else if (strcmp(name, GUI_DISPLAY_SHELL_SUITE) == 0) {
         run_display_shell_suite(context);
     } else if (strcmp(name, GUI_DESK_PATTERN_SUITE) == 0) {

@@ -2872,6 +2872,9 @@
 #define APP_MODES_TASKBAR 0x0200
 #define APP_MODES_WALLPAPER 0x0400
 
+/* gui.draw_speed: the drawing program got to its end; its numbers are lines, not checks. */
+#define APP_DRAW_SPEED_ENDED 0x0001
+
 /* gui.display_shell, one bit per check of our shell at a change of mode (ADR-405). */
 #define APP_DSHELL_STARTED 0x0001
 #define APP_DSHELL_UP 0x0002

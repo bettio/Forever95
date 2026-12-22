@@ -1,0 +1,14 @@
+LIBRARY GDI32.dll
+EXPORTS
+CreateCompatibleDC@4
+CreateCompatibleBitmap@12
+SelectObject@8
+DeleteObject@4
+DeleteDC@4
+CreateSolidBrush@4
+CreateHatchBrush@8
+PatBlt@24
+BitBlt@36
+StretchBlt@44
+TextOutA@20
+SetDIBitsToDevice@48

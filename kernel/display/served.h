@@ -53,6 +53,28 @@ void display_damage(int32_t left, int32_t top, int32_t right, int32_t bottom);
  */
 void display_serve_pending(void);
 
+/* What a display server was sent of the desktop, and how long its answers took. */
+typedef struct
+{
+    uint32_t posts;
+    uint64_t pixels;
+    /* From the first drawing a post tells of to its answer, in the clock's counts. */
+    uint64_t waited;
+    uint64_t longest;
+} DisplayTraffic;
+
+/**
+ * @brief Count the desktop's posts from now on, for a suite that measures them
+ *
+ * @param clock What the waits are read by; until one is given nothing is counted
+ */
+void display_traffic_watch(uint64_t (*clock)(void));
+
+/**
+ * @brief What was counted since display_traffic_watch
+ */
+DisplayTraffic display_traffic(void);
+
 /**
  * @brief Wait until the whole desktop is on the screen: before a frame is captured
  *

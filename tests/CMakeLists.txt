@@ -24381,6 +24381,50 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "PANIC:")
         endforeach()
 
+        # How long drawing takes: the program's own lines, measured as its head
+        # says; over the display driver, what the drawing sent it as well.
+        forever95_build_pe_fixture(
+            NAME app_draw_speed
+            SOURCE app_draw_speed.c
+            DEF kernel32_draw_speed.def
+            LIBRARIES user32_draw_speed.def gdi32_draw_speed.def
+            PROFILE minimal
+            OUT_VARIABLE draw_speed_fixture)
+        forever95_add_qemu_test(
+            NAME gui.draw_speed
+            APP "${draw_speed_fixture}"
+            LABELS "gui;win32;gfx"
+            TIMEOUT 60
+            EXPECT
+                "SPEED:640x480|copy_to_screen|n=2|"
+                "SPEED:640x480|repaint|n=3|"
+                "CHECK: draw_speed_ended PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+        forever95_add_qemu_test(
+            NAME gui.draw_speed_shown
+            SUITE gui.draw_speed
+            APP "${draw_speed_fixture}"
+            ARGS "/slowly c"
+            SYSTEM display
+            COMMAND_LINE "display gui.draw_speed"
+            VGA std
+            LABELS "gui;win32;gfx;component"
+            TIMEOUT 60
+            EXPECT
+                "CHECK: display_started PASS"
+                "CHECK: draw_speed_ended PASS"
+                "DISPLAY_TRAFFIC: posts="
+                "TEST_RESULT: PASS"
+            REJECT
+                "did not present in time"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
         # Display Properties (ADR-408): "CONTROL.EXE DESK.CPL" over the display
         # driver and C: with our patterns' CONTROL.INI, driven from another
         # process as a person would: a pattern applied, 800x600 applied and
