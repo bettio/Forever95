@@ -91,7 +91,7 @@ typedef struct Module
      */
     bool pinned;
     bool in_use;
-    /* DllMain has accepted DLL_PROCESS_ATTACH and not yet seen the detach. */
+    /* DllMain has been sent DLL_PROCESS_ATTACH, or is about to be, and not yet the detach. */
     bool attached;
     /*
      * Loaded as data (LOAD_LIBRARY_AS_DATAFILE): mapped for its resources,
@@ -125,7 +125,7 @@ typedef struct
     /* The chunks taken so far, each MODULES_CHUNK modules. */
     Module *chunks[MODULES_CHUNKS];
     size_t chunks_len;
-    /* Slots of ready modules, in the order they became ready. */
+    /* Slots of ready modules, each moved to the end when its attach ends. */
     uint8_t order[MODULES_SLOTS];
     size_t order_len;
     /* Whose imports are being resolved: a slot, or MODULES_PROGRAM. */
@@ -220,10 +220,10 @@ pe_error_t modules_export(const Module *module, const char *symbol_name, uint32_
                           uint32_t *address_out);
 
 /**
- * @brief The ready modules in the order they became ready
+ * @brief The ready modules in the order their attaches ended
  *
- * A module becomes ready once everything it imports is, so this is the order
- * in which to attach them, and its reverse the order in which to detach.
+ * Those not attached yet come in the order they became ready, which is after
+ * everything they import. The reverse is the order in which to detach.
  *
  * @return The index-th module, or NULL past the end
  */
@@ -237,16 +237,15 @@ const Module *modules_in_order(const ModuleRegistry *registry, size_t index);
 typedef bool (*module_entry_call_t)(const Module *module, uint32_t reason);
 
 /**
- * @brief Attach every ready module that has not been, dependencies first
+ * @brief Attach what the program imports, dependencies first
  *
  * A module with no entry point has nothing to call and counts as attached.
  *
  * @param registry Registry whose modules to attach
  * @param call Makes the DLL_PROCESS_ATTACH call; false is a refusal
- * @return NULL, or the first module that refused, which stays unattached and
- * leaves every module after it unattached as well
+ * @return Whether every module accepted; nothing after a refusal is called
  */
-const Module *modules_attach(ModuleRegistry *registry, module_entry_call_t call);
+bool modules_attach(ModuleRegistry *registry, module_entry_call_t call);
 
 /**
  * @brief Detach every attached module, in the reverse of the attach order
@@ -260,8 +259,8 @@ void modules_detach(ModuleRegistry *registry, module_entry_call_t call);
  * @brief LoadLibraryA's half of the registry
  *
  * The module and everything it imports are loaded if they are not already,
- * then every module that is not yet attached is attached, which is exactly
- * what this load brought in. A module loaded this way can be freed again.
+ * then those of them that have not been are attached. A module loaded this
+ * way can be freed again.
  *
  * @param registry Registry to load into
  * @param name The name LoadLibraryA was given

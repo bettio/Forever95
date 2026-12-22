@@ -360,10 +360,10 @@ static void fill_startup_block(Win32Process *process, uint32_t entry)
     process->detach_len = 0;
 
     recording = process;
-    const Module *refused = modules_attach(&process->modules, record_attach);
+    bool recorded = modules_attach(&process->modules, record_attach);
     recording = NULL;
 
-    if (refused != NULL) {
+    if (!recorded) {
         panic("recording a DLL attach cannot be refused");
     }
 

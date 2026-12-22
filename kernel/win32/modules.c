@@ -464,23 +464,57 @@ const Module *modules_in_order(const ModuleRegistry *registry, size_t index)
     return modules_at(registry, registry->order[index]);
 }
 
-const Module *modules_attach(ModuleRegistry *registry, module_entry_call_t call)
+/*
+ * Attach one module, what it imports first. Each is marked before its entry
+ * point is called, as Windows 95 marks it, so a load made inside a DllMain
+ * starts what it needs that has not started yet and never the module whose
+ * DllMain is running (Q90LOAD2 nest). A module goes to the end of the order
+ * once its call is over, and the detaches run in the reverse of that.
+ *
+ * The entry point is the program's code, which may free what is being
+ * attached here, so each module is held until its turn is over.
+ */
+static bool attach(ModuleRegistry *registry, int slot, module_entry_call_t call)
 {
-    for (size_t i = 0; i < registry->order_len; i++) {
-        Module *module = modules_at(registry, registry->order[i]);
+    Module *module = modules_at(registry, (size_t) slot);
+    bool accepted = true;
 
-        if (module->attached) {
-            continue;
-        }
-
-        if (module->headers.address_of_entry_point != 0 && !call(module, DLL_PROCESS_ATTACH)) {
-            return module;
-        }
-
-        module->attached = true;
+    if (module->attached) {
+        return true;
     }
 
-    return NULL;
+    module->attached = true;
+    module->references++;
+
+    for (size_t i = 0; accepted && i < module->dependencies_len; i++) {
+        accepted = attach(registry, module->dependencies[i], call);
+    }
+
+    if (!accepted) {
+        /* It was never called, so it gets no detach either. */
+        module->attached = false;
+    } else {
+        if (module->headers.address_of_entry_point != 0) {
+            accepted = call(module, DLL_PROCESS_ATTACH);
+        }
+        remove_from_order(registry, slot);
+        registry->order[registry->order_len++] = (uint8_t) slot;
+    }
+
+    release(registry, slot, call);
+
+    return accepted;
+}
+
+bool modules_attach(ModuleRegistry *registry, module_entry_call_t call)
+{
+    for (size_t i = 0; i < registry->program_dependencies_len; i++) {
+        if (!attach(registry, registry->program_dependencies[i], call)) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 void modules_detach(ModuleRegistry *registry, module_entry_call_t call)
@@ -516,21 +550,27 @@ pe_error_t modules_load_library(ModuleRegistry *registry, const char *name, bool
         return error;
     }
 
-    /* Everything attached already stays so; only what this load brought is new. */
-    const Module *refused = modules_attach(registry, call);
+    Module *module = modules_at(registry, (size_t) slot);
 
-    if (refused != NULL) {
-        /*
-         * Win32 sends the refusing DLL its detach as well before unloading it,
-         * and everything this load brought in goes with it.
-         */
-        modules_at(registry, refused->slot)->attached = true;
-        release(registry, slot, call);
+    module->references++;
 
+    bool accepted = attach(registry, slot, call);
+    uint32_t base = module->image.base;
+
+    /*
+     * Win32 sends the refusing DLL its detach as well before unloading it, and
+     * everything this load brought in goes with it. The load's own reference
+     * may be gone already, if a DllMain gave it back.
+     */
+    if (!accepted && module->references > 1) {
+        module->references--;
+    }
+    release(registry, slot, call);
+
+    if (!accepted) {
         return PeDllInitFailed;
     }
-
-    *handle_out = modules_at(registry, (size_t) slot)->image.base;
+    *handle_out = base;
 
     return PeOk;
 }

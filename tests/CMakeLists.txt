@@ -1552,6 +1552,57 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # A DllMain that loads a library: NESTM imports NESTN and NESTP, and NESTN's
+    # DllMain loads NESTP before its turn (Q90LOAD2 nest). NESTF's frees NESTF.
+    foreach(nest N P M F)
+        string(TOLOWER "${nest}" nest_stem)
+        set(nest_imports DEF kernel32_attach_dll.def)
+        if(nest STREQUAL "N")
+            set(nest_imports DEF kernel32_nest_dll.def)
+        elseif(nest STREQUAL "F")
+            set(nest_imports DEF kernel32_nest_free.def)
+        elseif(nest STREQUAL "M")
+            list(APPEND nest_imports LIBRARIES lib_nestn.def lib_nestp.def)
+        endif()
+        forever95_build_pe_library(
+            NAME NEST${nest}.DLL
+            SOURCE lib_nest.c
+            DEFINES NEST_${nest}
+            EXPORTS lib_nest${nest_stem}.def
+            ${nest_imports}
+            ENTRY _DllMain@12
+            OUT_VARIABLE FOREVER95_NEST${nest}_FIXTURE)
+    endforeach()
+
+    forever95_build_pe_fixture(
+        NAME app_nest
+        SOURCE app_nest.c
+        DEF kernel32_nest.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_NEST_FIXTURE)
+
+    # Each is started once, NESTP inside NESTN's DllMain; at the end they go in
+    # the reverse of the order their attaches ended. NESTF goes when its DllMain
+    # is over, not under it.
+    forever95_add_qemu_test(
+        NAME pe.dll_attach_nested
+        SUITE w95t.run
+        APP "${FOREVER95_APP_NEST_FIXTURE}"
+        LIBRARIES "${FOREVER95_NESTM_FIXTURE}" "${FOREVER95_NESTN_FIXTURE}"
+                  "${FOREVER95_NESTP_FIXTURE}" "${FOREVER95_NESTF_FIXTURE}"
+        LABELS "pe;dll"
+        EXPECT
+            "APP_STDOUT: SELF=f.f"
+            "APP_STDOUT: ATTACH=n(p)m"
+            "APP_STDOUT: DETACH=MNP"
+            "APP_EXIT: 0"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "APP: fault"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     forever95_build_pe_library(
         NAME LIBF.DLL
         SOURCE lib_f.c

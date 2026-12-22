@@ -259,10 +259,15 @@ endfunction()
 #
 # ENTRY is the entry symbol, _DllMain@12 for a DLL with one; without it the DLL
 # has no entry point. DEF and LIBRARIES are what the DLL itself imports, as for
-# a program.
+# a program, and DEFINES lets one source build several DLLs.
 function(forever95_build_pe_library)
     cmake_parse_arguments(LIBRARY ""
-        "NAME;SOURCE;EXPORTS;DEF;ENTRY;IMAGE_BASE;OUT_VARIABLE" "LIBRARIES" ${ARGN})
+        "NAME;SOURCE;EXPORTS;DEF;ENTRY;IMAGE_BASE;OUT_VARIABLE" "LIBRARIES;DEFINES" ${ARGN})
+
+    set(library_defines "")
+    foreach(define IN LISTS LIBRARY_DEFINES)
+        list(APPEND library_defines "-D${define}")
+    endforeach()
 
     if(NOT LIBRARY_IMAGE_BASE)
         set(LIBRARY_IMAGE_BASE 0x10000000)
@@ -276,8 +281,8 @@ function(forever95_build_pe_library)
     set(fixture_dir "${CMAKE_BINARY_DIR}/tests/fixtures")
     set(source_dir "${CMAKE_SOURCE_DIR}/tests/fixtures")
 
-    get_filename_component(source_stem "${LIBRARY_SOURCE}" NAME_WE)
-    set(object_file "${fixture_dir}/${source_stem}.o")
+    string(MAKE_C_IDENTIFIER "${LIBRARY_NAME}" target_stem)
+    set(object_file "${fixture_dir}/${target_stem}.o")
     set(library_file "${fixture_dir}/lib/${LIBRARY_NAME}")
 
     set(import_libraries "")
@@ -296,7 +301,7 @@ function(forever95_build_pe_library)
         OUTPUT "${object_file}"
         COMMAND "${FOREVER95_FIXTURE_CLANG}" --target=i386-pc-windows-gnu -ffreestanding
                 -march=i386 -fno-stack-protector -O1
-                -I "${CMAKE_SOURCE_DIR}/kernel/test"
+                -I "${CMAKE_SOURCE_DIR}/kernel/test" ${library_defines}
                 -c "${source_dir}/${LIBRARY_SOURCE}" -o "${object_file}"
         DEPENDS "${source_dir}/${LIBRARY_SOURCE}"
         COMMENT "Compiling PE fixture library ${LIBRARY_NAME}"
@@ -330,7 +335,6 @@ function(forever95_build_pe_library)
         COMMENT "Linking and checking PE fixture library ${LIBRARY_NAME}"
         VERBATIM)
 
-    string(MAKE_C_IDENTIFIER "${LIBRARY_NAME}" target_stem)
     add_custom_target(pe_library_build_${target_stem} ALL DEPENDS "${library_file}")
 
     set_property(GLOBAL APPEND PROPERTY FOREVER95_AUDIT_PE_FILES "${library_file}")

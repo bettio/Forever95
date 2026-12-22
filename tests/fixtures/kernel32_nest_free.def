@@ -1,0 +1,5 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+FreeLibrary@4
+GetStdHandle@4
+WriteFile@20
