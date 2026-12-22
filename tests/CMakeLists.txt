@@ -89,6 +89,7 @@ set(FOREVER95_SCENE_CURSOR_KEY_MOVE_SHA256 "7e0b08c358ab7f0c14a1db0d7d6d29123d43
 set(FOREVER95_SCENE_CURSOR_KEY_SIZE_SHA256 "f0bb57c308b8b5a0c0a081bf88cf76db70a2debaa2fbee6a9f423185d60ccf0f")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
 set(FOREVER95_SCENE_SETUP_SHA256 "b11a1304257df35742b0cd9d5e924a65dee76018d7981971c0795442c9560c17")
+set(FOREVER95_SCENE_SETUP_COMPONENTS_SHA256 "b7f7a2101603e8d38313f055cf8e2e1f5ab6917e0e9f376ff05395d8666a4bbd")
 # A local build with Windows 95's own fonts draws every other scene's text in
 # them, so those scenes are not held to these values there (QemuTest.cmake).
 if(FOREVER95_WIN95_FONTS)
@@ -10046,6 +10047,49 @@ if(FOREVER95_GUI)
             "GUI_TOP_WINDOW: title=Forever95 Setup Wizard"
             "GUI_FRAME_READY: scene=setup"
             "GUI_FRAME_HASH: scene=setup fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_SETUP_SHA256}"
+            "CHECK: click_program_waited PASS"
+            "CHECK: click_program_waited_again PASS"
+            "CHECK: click_close_requested PASS"
+            "CHECK: click_program_exited PASS"
+            "APP_EXIT: 1"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT ${FOREVER95_W95T_REJECT})
+    # FreeDOS's page of the wizard, which only a PC started from Setup's CD
+    # shows (ADR-603): Setup's own pages over a CD's list, a disk and sizes made
+    # up in the program, so that the picture is held whatever the real ones
+    # become. A group is left out by a press on its check box, and the sources
+    # taken by the space bar on their row, the last, which scrolls the list.
+    set(setup_dir "${CMAKE_SOURCE_DIR}/programs/setup")
+    set(setup_pages_sources pages.c)
+    foreach(source IN ITEMS wizard.c freedos_page.c checklist.c template.c background.c look.c
+            progress.c packages.c target.c mbr.c dos/setup_ini.c dos/setup_text.c dos/setup_paths.c
+            ../dos16/libc.c)
+        list(APPEND setup_pages_sources "../../../programs/setup/${source}")
+    endforeach()
+    forever95_build_program(
+        NAME SETPAGES.EXE
+        DIRECTORY ../tests/fixtures/setup_pages
+        SOURCES ${setup_pages_sources}
+        IMPORTS kernel32.def user32.def gdi32.def
+        HEADERS "${setup_dir}/f95setup.h" "${setup_dir}/freedos_page.h" "${setup_dir}/checklist.h"
+                "${setup_dir}/template.h" "${setup_dir}/packages.h" "${setup_dir}/media.h"
+                "${setup_dir}/disk.h" "${setup_dir}/target.h" "${setup_dir}/look.h"
+                "${setup_dir}/dos/setup_ini.h" "${setup_dir}/dos/setup_text.h"
+        RESOURCES "${FOREVER95_SETUP_RESOURCES}"
+        RESOURCE_INPUTS ${FOREVER95_SETUP_ICONS}
+        OUT_VARIABLE setup_pages_program)
+    forever95_add_qemu_test(
+        NAME gui.setup_components
+        SUITE gui.setup_screendump
+        APP "${setup_pages_program}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/setup_components.script"
+        SCREENDUMP "${FOREVER95_SCENE_SETUP_COMPONENTS_SHA256}"
+        LABELS "gui;gfx;input"
+        EXPECT
+            "GUI_TOP_WINDOW: title=Forever95 Setup Wizard"
+            "GUI_FRAME_READY: scene=setup"
+            "GUI_FRAME_HASH: scene=setup fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_SETUP_COMPONENTS_SHA256}"
             "CHECK: click_program_waited PASS"
             "CHECK: click_program_waited_again PASS"
             "CHECK: click_close_requested PASS"

@@ -1,0 +1,15 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GetModuleHandleA@4
+ExitProcess@4
+lstrcmpiA@8
+CreateThread@24
+CloseHandle@4
+FindFirstFileA@8
+GetLogicalDrives@0
+GetDriveTypeA@4
+FindClose@4
+lstrlenA@4
+lstrcpyA@8
+lstrcatA@8
+GetTickCount@0

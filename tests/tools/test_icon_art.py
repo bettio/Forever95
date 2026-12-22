@@ -9,7 +9,8 @@ by digits and letters as the high-colour icons are, and follows each way the
 art leaves the tree: icon_gen.py reads every pixel's colour and the mask and
 takes the picture as 8 bits deep; program_art.py makes an icon of two 8-bit
 pictures, each with a table of only the colours its art names, which reads
-back pixel for pixel; icon_gen.picture_file does the same for one picture.
+back pixel for pixel; icon_gen.picture_file does the same for one picture,
+and program_art.py's ico16 for a small one alone.
 Art in the 16 standard colours keeps its 4-bit form everywhere. Art whose
 colours no blank line ends, that names a character twice or uses one it
 never named, is refused, and so is own-colour art for a bitmap.
@@ -158,6 +159,18 @@ def main():
             back = checked("the standard icon read back", lambda: gen.icon_from_file(plain_icon, 32))
             check("the standard icon comes back pixel for pixel",
                   back is not None and matches(back, gen.PALETTE, plain_rows))
+
+        small_icon = os.path.join(scratch, "small.ico")
+        if checked("an icon of a small picture alone made",
+                   lambda: art.ico16(small, small_icon)) is None and os.path.exists(small_icon):
+            data = open(small_icon, "rb").read()
+            check("it has one picture, 16 pixels", struct.unpack_from("<HHHBB", data, 0) ==
+                  (0, 1, 1, 16, 16))
+            back = checked("the small icon read back", lambda: gen.icon_from_file(small_icon, 16))
+            check("the small icon comes back pixel for pixel",
+                  back is not None and matches(back, small_colours, small_rows))
+        check("a large picture refused for a small icon",
+              refused(lambda: art.ico16(large, os.path.join(scratch, "wrong.ico"))))
 
         if picture is not None:
             one = os.path.join(scratch, "one.ico")

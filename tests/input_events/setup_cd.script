@@ -4,9 +4,11 @@ tap ret
 until SETUP: Your Hard Disk
 tap ret
 until SETUP: FreeDOS Components
-# The file commands are left out by their letter, which another page's control
-# has too; Enter is Next from their box as well.
-tap alt f
+# The file commands are left out by the space bar on their row of the list, which
+# is two tabs past Next; Enter is Next from the list as well.
+tap tab
+tap tab
+tap spc
 tap ret
 until SETUP: Windows' Programs
 tap ret

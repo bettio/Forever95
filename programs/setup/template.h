@@ -22,6 +22,7 @@
 #define SETUP_CLASS_BUTTON 0x0080
 #define SETUP_CLASS_EDIT 0x0081
 #define SETUP_CLASS_STATIC 0x0082
+#define SETUP_CLASS_LISTBOX 0x0083
 
 typedef struct SetupTemplate
 {

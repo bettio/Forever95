@@ -29,6 +29,13 @@
 /* The group of the packages that are no choice. */
 #define SETUP_GROUP_ALWAYS 0xFFFFFFFFU
 
+/* What the wizard offers: what the CD's list calls it, and its name. */
+typedef struct SetupGroup
+{
+    char key[SETUP_PACKAGE_NAME];
+    char name[SETUP_GROUP_NAME];
+} SetupGroup;
+
 /* What files take: their bytes, and how many they are, folders with them. */
 typedef struct SetupPackageSize
 {
@@ -80,10 +87,9 @@ typedef enum
 } setup_packages_result_t;
 
 /**
- * @brief The name [Groups] gives its group @p index into @p name, of
- *        SETUP_GROUP_NAME bytes; false past the last one
+ * @brief The group at @p index in [Groups]; false past the last one
  */
-bool setup_packages_group(const char *text, uint32_t length, uint32_t index, char *name);
+bool setup_packages_group(const char *text, uint32_t length, uint32_t index, SetupGroup *group);
 
 /**
  * @brief How many packages [Packages] has, for the room a list of them takes

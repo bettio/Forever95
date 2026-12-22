@@ -1,0 +1,14 @@
+LIBRARY GDI32.dll
+EXPORTS
+CreateSolidBrush@4
+DeleteObject@4
+CreateFontA@56
+SelectObject@8
+SetBkMode@8
+SetTextColor@8
+TextOutA@20
+Polygon@12
+CreatePen@12
+BitBlt@36
+CreateCompatibleDC@4
+DeleteDC@4

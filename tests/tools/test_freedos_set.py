@@ -210,9 +210,10 @@ def check_set(freedos_set, work):
     lines = text.split("\r\n")
     expect("a package's files and its sources, counted apart", "ALPHA=ALWAYS 111 4 7 3" in lines)
     expect("a package without sources", "BETA=DISK 1000 2 0 0" in lines)
-    expect("the groups the packages are in, and no other",
-           [line for line in lines if line.startswith(("DISK=", "FILES=", "HELP="))] ==
-           ["DISK=&Disk tools"])
+    name, about = next(group[1:] for group in freedos_set.GROUPS if group[0] == "DISK")
+    at = lines.index("[Groups]")
+    expect("the groups the packages are in, and no other, and what each is",
+           lines[at:at + 6] == ["[Groups]", f"DISK={name}", "", "[About]", f"DISK={about}", ""])
     expect("each line ends CR LF", "\n" not in text.replace("\r\n", ""))
     expect("no command where there is none", "[Commands]" not in lines)
 

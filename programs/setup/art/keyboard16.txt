@@ -1,0 +1,22 @@
+a #000000
+b #808080
+c #C0C0C0
+d #FFFFFF
+e #DFDFDF
+
+................
+................
+................
+.bbbbbbbbbbbbbb.
+bdddddddddddddda
+bdcacacacacacaca
+bdeeeeeeeeeeeeca
+bdcacacacacacaca
+bdeeeeeeeeeeeeca
+bdcacacacacacaca
+bdeeeeeeeeeeeeca
+bdcacaaaaaaacaca
+bdccccccccccccca
+.aaaaaaaaaaaaaa.
+................
+................

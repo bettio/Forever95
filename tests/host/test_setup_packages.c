@@ -33,13 +33,29 @@ static const uint32_t listing_length = sizeof(listing) - 1;
 
 static void check_groups(void)
 {
-    char name[SETUP_GROUP_NAME];
+    SetupGroup group;
 
-    host_expect("packages.first_group", setup_packages_group(listing, listing_length, 0, name));
-    host_expect_string("packages.first_group_name", name, "Disk tools");
-    host_expect("packages.second_group", setup_packages_group(listing, listing_length, 1, name));
-    host_expect_string("packages.second_group_name", name, "File and text commands");
-    host_expect("packages.no_third", !setup_packages_group(listing, listing_length, 2, name));
+    host_expect("packages.first_group", setup_packages_group(listing, listing_length, 0, &group));
+    host_expect_string("packages.first_group_key", group.key, "DISK");
+    host_expect_string("packages.first_group_name", group.name, "Disk tools");
+    host_expect("packages.second_group", setup_packages_group(listing, listing_length, 1, &group));
+    host_expect_string("packages.second_group_key", group.key, "FILES");
+    host_expect_string("packages.second_group_name", group.name, "File and text commands");
+    host_expect("packages.no_third", !setup_packages_group(listing, listing_length, 2, &group));
+}
+
+/* A longer key or name than there is room for is cut, not written past it. */
+static void check_long_group(void)
+{
+    static const char text[] =
+        "[Groups]\r\n"
+        "NINECHARS=A name that is longer than the room a group has for it.\r\n";
+    SetupGroup group;
+
+    host_expect("packages.long_group", setup_packages_group(text, sizeof(text) - 1, 0, &group));
+    host_expect_string("packages.long_group_key", group.key, "NINECHAR");
+    host_expect_u32("packages.long_group_name", (uint32_t) strlen(group.name),
+                    SETUP_GROUP_NAME - 1);
 }
 
 static SetupPackage packages[4];
@@ -234,6 +250,7 @@ static void check_bad(void)
 void test_setup_packages(void)
 {
     check_groups();
+    check_long_group();
     check_packages();
     check_choice();
     check_room();

@@ -34,6 +34,12 @@ GetSysColorBrush@4
 GetDlgItemTextA@16
 DrawTextA@20
 SetWindowPos@28
-CheckDlgButton@12
 SendMessageA@16
 wsprintfA
+CallWindowProcA@20
+DrawFocusRect@8
+DrawIconEx@36
+GetParent@4
+GetSysColor@4
+LoadBitmapA@8
+LoadImageA@24

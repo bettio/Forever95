@@ -1,0 +1,16 @@
+# FreeDOS's page of Setup's wizard (ADR-603), the third: a group is left out by
+# a press on its check box, then by two quick ones more taken and left out again,
+# which open no box. By the keys the last row, the sources, is taken and a row
+# above it selected. The pointer ends over the bare blue.
+tap ret
+tap ret
+move -51 -16
+click left
+click left
+click left
+tap end
+tap spc
+tap up
+tap up
+tap up
+move 300 230

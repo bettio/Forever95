@@ -17,14 +17,15 @@
  *
  * On a PC started from Setup's own CD two pages come before Windows'
  * programs (ADR-603): the hard disk's, which says what Setup makes of it or
- * why it leaves it alone, and FreeDOS's, with its packages in groups by what
- * they are for, as Windows 98's Select Components had its own. Nothing is
- * written to the disk before the copying page.
+ * why it leaves it alone, and FreeDOS's (freedos_page.c). Nothing is written to
+ * the disk before the copying page.
  */
 
 #include "f95setup.h"
+
+#include "checklist.h"
+#include "freedos_page.h"
 #include "look.h"
-#include "packages.h"
 #include "template.h"
 
 #define TEMPLATE_WORDS 4096
@@ -51,14 +52,6 @@ static const char *const source_texts[SetupSourceCount] = {
 static const WORD source_rows[SetupSourceCount] = {78, 92, 106, 136};
 #define CABINET_PATH_ROW 120
 
-/* FreeDOS's groups, a row each under the page's text, their sizes at the page's right. */
-#define GROUPS_ROW 60
-#define GROUP_HEIGHT 12
-#define SIZE_WIDTH 44
-#define SOURCES_ROW (GROUPS_ROW + SETUP_GROUPS_MOST * GROUP_HEIGHT + 4)
-#define ROOM_ROW 152
-/* What Forever95 writes besides Setup, and Windows' programs when they are taken. */
-#define ROOM_SPARE_KB 10240UL
 #define TEXT_SIZE 640
 
 /* A copy of a Windows 95 CD's cabinets on C:, where an OEM's copy of the CD is. */
@@ -97,21 +90,7 @@ static const void *make_template(void)
                         SETUP_CLASS_EDIT, wizard_state->cabinets);
     setup_template_item(&template, SS_LEFT | SS_NOPREFIX, PAGE_LEFT, 26, PAGE_WIDTH, 136,
                         SETUP_ID_LONG_TEXT, SETUP_CLASS_STATIC, "");
-    /* FreeDOS's groups are named once the CD's list is read; the sources' box comes after them. */
-    for (WORD group = 0; group <= SETUP_GROUPS_MOST; group++) {
-        WORD row = group < SETUP_GROUPS_MOST ? (WORD) (GROUPS_ROW + group * GROUP_HEIGHT)
-                                             : (WORD) SOURCES_ROW;
-
-        setup_template_item(&template, BS_AUTOCHECKBOX | WS_TABSTOP | (group == 0 ? WS_GROUP : 0),
-                            PAGE_LEFT + 4, row, PAGE_WIDTH - SIZE_WIDTH - 8, GROUP_HEIGHT,
-                            (WORD) (SETUP_ID_GROUP_FIRST + group), SETUP_CLASS_BUTTON,
-                            group < SETUP_GROUPS_MOST ? "" : "FreeDOS's &source code");
-        setup_template_item(&template, SS_RIGHT, PAGE_LEFT + PAGE_WIDTH - SIZE_WIDTH,
-                            (WORD) (row + 2), SIZE_WIDTH, 9,
-                            (WORD) (SETUP_ID_GROUP_SIZE_FIRST + group), SETUP_CLASS_STATIC, "");
-    }
-    setup_template_item(&template, SS_LEFT, PAGE_LEFT, ROOM_ROW, PAGE_WIDTH, 9, SETUP_ID_ROOM,
-                        SETUP_CLASS_STATIC, "");
+    setup_freedos_page_items(&template);
     /* The progress bar is made at WM_INITDIALOG over this, a class of this program's own. */
     setup_template_item(&template, SS_LEFT, PAGE_LEFT, 84, PAGE_WIDTH, 10, SETUP_ID_PROGRESS,
                         SETUP_CLASS_STATIC, "");
@@ -189,87 +168,6 @@ static void disk_text(const SetupDisk *disk, char *text)
     }
 }
 
-/* A size in KB as "12.3 MB", in tenths rounded up: nothing that takes room shows none. */
-static void size_text(DWORD kilobytes, char *text)
-{
-    DWORD tenths = (kilobytes * 10 + 1023) / 1024;
-
-    wsprintfA(text, "%lu.%lu MB", tenths / 10, tenths % 10);
-}
-
-static void read_groups(HWND dialog, SetupState *state)
-{
-    for (int group = 0; group < SETUP_GROUPS_MOST; group++) {
-        setup_packages_choose(&state->media.packages, (uint32_t) group,
-                              IsDlgButtonChecked(dialog, SETUP_ID_GROUP_FIRST + group) ==
-                                  BST_CHECKED);
-    }
-    state->sources = IsDlgButtonChecked(dialog, SETUP_ID_SOURCES) == BST_CHECKED;
-}
-
-static DWORD room_needed(const SetupState *state)
-{
-    return setup_media_room(&state->media, state->sources, state->disk.cluster_bytes) +
-           ROOM_SPARE_KB;
-}
-
-/* The page's sizes: the sources' one goes by the groups chosen, and so does the room. */
-static void show_room(HWND dialog, SetupState *state)
-{
-    const SetupMedia *media = &state->media;
-    DWORD cluster = state->disk.cluster_bytes;
-    char needed[24];
-    char there[24];
-    char text[96];
-
-    read_groups(dialog, state);
-    size_text(setup_media_room(media, TRUE, cluster) - setup_media_room(media, FALSE, cluster),
-              text);
-    SetDlgItemTextA(dialog, SETUP_ID_GROUP_SIZE_FIRST + SETUP_GROUPS_MOST, text);
-    size_text(room_needed(state), needed);
-    size_text(state->disk.free_kb, there);
-    wsprintfA(text, "Setup needs %s; drive C: has %s free.", needed, there);
-    SetDlgItemTextA(dialog, SETUP_ID_ROOM, text);
-}
-
-/* FreeDOS's groups as the CD lists them, all of them chosen at first. */
-static void name_groups(HWND dialog, const SetupState *state)
-{
-    const SetupMedia *media = &state->media;
-    char name[SETUP_GROUP_NAME];
-    char size[24];
-
-    for (int group = 0; group < SETUP_GROUPS_MOST; group++) {
-        if (!setup_packages_group(media->freedos, media->freedos_length, (uint32_t) group, name)) {
-            break;
-        }
-        SetDlgItemTextA(dialog, SETUP_ID_GROUP_FIRST + group, name);
-        CheckDlgButton(dialog, SETUP_ID_GROUP_FIRST + group, BST_CHECKED);
-        size_text(setup_packages_room(setup_packages_group_size(&media->packages, (uint32_t) group),
-                                      state->disk.cluster_bytes),
-                  size);
-        SetDlgItemTextA(dialog, SETUP_ID_GROUP_SIZE_FIRST + group, size);
-    }
-}
-
-/* A group's row shows on FreeDOS's page when the CD has the group. */
-static void show_groups(HWND dialog, const SetupState *state, BOOL shown)
-{
-    char name[SETUP_GROUP_NAME];
-
-    for (int group = 0; group < SETUP_GROUPS_MOST; group++) {
-        BOOL there =
-            shown && setup_packages_group(state->media.freedos, state->media.freedos_length,
-                                          (uint32_t) group, name);
-
-        show(dialog, SETUP_ID_GROUP_FIRST + group, there);
-        show(dialog, SETUP_ID_GROUP_SIZE_FIRST + group, there);
-    }
-    show(dialog, SETUP_ID_SOURCES, shown);
-    show(dialog, SETUP_ID_GROUP_SIZE_FIRST + SETUP_GROUPS_MOST, shown);
-    show(dialog, SETUP_ID_ROOM, shown);
-}
-
 /*
  * The page @p step after the one shown, one before it at -1; the one shown
  * where there is none, as after a disk that Setup leaves alone.
@@ -328,9 +226,8 @@ static void show_page(HWND dialog, SetupState *state, setup_page_t page)
         SetDlgItemTextA(dialog, SETUP_ID_LONG_TEXT, composed);
         break;
     case SetupPageFreedos:
-        text = "Setup installs FreeDOS, which starts the computer and then Forever95.\n\nChoose "
-               "what else of FreeDOS to install:";
-        show_room(dialog, state);
+        /* This page has its own text (freedos_page.c): the list starts higher than this one ends.
+         */
         break;
     case SetupPageSource:
         text = state->cd_start
@@ -364,9 +261,9 @@ static void show_page(HWND dialog, SetupState *state, setup_page_t page)
     }
     SetDlgItemTextA(dialog, SETUP_ID_HEADING, headings[page]);
     SetDlgItemTextA(dialog, SETUP_ID_TEXT, text);
-    show(dialog, SETUP_ID_TEXT, page != SetupPageDisk);
+    show(dialog, SETUP_ID_TEXT, page != SetupPageDisk && page != SetupPageFreedos);
     show(dialog, SETUP_ID_LONG_TEXT, page == SetupPageDisk);
-    show_groups(dialog, state, page == SetupPageFreedos);
+    setup_freedos_page_show(dialog, state, page == SetupPageFreedos);
     for (int source = 0; source < SetupSourceCount; source++) {
         show(dialog, SETUP_ID_SOURCE_FIRST + source, page == SetupPageSource);
     }
@@ -487,7 +384,7 @@ static void init_wizard(HWND dialog, SetupState *state)
         EnableWindow(GetDlgItem(dialog, SETUP_ID_SOURCE_FIRST + source), state->found[source]);
     }
     if (state->cd_start) {
-        name_groups(dialog, state);
+        setup_freedos_page_start(dialog, state);
     }
     show_page(dialog, state, SetupPageWelcome);
 }
@@ -498,7 +395,7 @@ static void next(HWND dialog, SetupState *state)
         EndDialog(dialog, SETUP_ID_NEXT);
         return;
     }
-    if (state->page == SetupPageFreedos && room_needed(state) > state->disk.free_kb) {
+    if (state->page == SetupPageFreedos && !setup_freedos_page_fits(state)) {
         setup_say("Drive C: has not enough room");
         MessageBoxA(dialog,
                     "Drive C: has not enough room for all of this. Clear the check boxes of what "
@@ -534,10 +431,6 @@ static void command(HWND dialog, SetupState *state, WORD id)
         }
         break;
     default:
-        if (state->page == SetupPageFreedos && id >= SETUP_ID_GROUP_FIRST &&
-            id <= SETUP_ID_SOURCES) {
-            show_room(dialog, state);
-        }
         break;
     }
 }
@@ -600,6 +493,9 @@ static BOOL WINAPI wizard_proc(HWND dialog, UINT message, WPARAM wparam, LPARAM 
 {
     SetupState *state = wizard_state;
 
+    if (setup_freedos_page_message(dialog, state, message, wparam, lparam)) {
+        return TRUE;
+    }
     switch (message) {
     case WM_INITDIALOG:
         init_wizard(dialog, state);
@@ -694,6 +590,7 @@ int setup_wizard_run(SetupState *state, HWND backdrop)
     if (state->heading_font != 0) {
         DeleteObject(state->heading_font);
     }
+    setup_checklist_end();
 
     return result;
 }

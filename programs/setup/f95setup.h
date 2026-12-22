@@ -26,6 +26,7 @@
 /* What win32.h does not name yet, as Windows 95's headers do. */
 typedef HGDIOBJ HFONT;
 typedef HGDIOBJ HPEN;
+typedef HGDIOBJ HBITMAP;
 
 #define WM_ERASEBKGND 0x0014
 #define WM_USER 0x0400
@@ -35,7 +36,7 @@ typedef HGDIOBJ HPEN;
 #define DS_MODALFRAME 0x00000080UL
 #define DS_CENTER 0x00000800UL
 #define BS_DEFPUSHBUTTON 0x00000001UL
-#define BS_AUTOCHECKBOX 0x00000003UL
+#define BS_GROUPBOX 0x00000007UL
 #define BS_AUTORADIOBUTTON 0x00000009UL
 #define SS_OWNERDRAW 0x0000000DUL
 #define SS_ETCHEDHORZ 0x00000010UL
@@ -50,6 +51,10 @@ typedef HGDIOBJ HPEN;
 #define ES_AUTOHSCROLL 0x00000080UL
 #define SM_CYSCREEN 1
 #define EWX_REBOOT 0x00000002UL
+#define WM_LBUTTONDBLCLK 0x0203
+#define LBS_DISABLENOSCROLL 0x00001000UL
+#define LB_SETITEMDATA 0x019A
+#define LR_SHARED 0x00008000U
 #define DT_WORDBREAK 0x00000010U
 #define DT_NOPREFIX 0x00000800U
 #define PS_SOLID 0
@@ -72,12 +77,15 @@ __declspec(dllimport) BOOL WINAPI CopyFileA(const char *lpExistingFileName,
 #define SETUP_ID_CABINET_PATH 130
 #define SETUP_ID_PROGRESS 140
 #define SETUP_ID_FILE 141
-/* FreeDOS's page: a check box a group with its size beside it, the sources', and the room. */
-#define SETUP_GROUPS_MOST 6
-#define SETUP_ID_GROUP_FIRST 150
-#define SETUP_ID_SOURCES (SETUP_ID_GROUP_FIRST + SETUP_GROUPS_MOST)
-#define SETUP_ID_GROUP_SIZE_FIRST 160
-#define SETUP_ID_ROOM 170
+/* FreeDOS's page: its list, the room, and what the list's selected row is. */
+#define SETUP_ID_PARTS_TEXT 149
+#define SETUP_ID_PARTS 150
+#define SETUP_ID_NEEDED 151
+#define SETUP_ID_FREE 152
+#define SETUP_ID_ABOUT 153
+#define SETUP_ID_NEEDED_LABEL 160
+#define SETUP_ID_FREE_LABEL 161
+#define SETUP_ID_ABOUT_FRAME 162
 /* The text of a page with nothing below it. */
 #define SETUP_ID_LONG_TEXT 171
 

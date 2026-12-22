@@ -1,0 +1,22 @@
+a #000000
+b #404040
+c #707070
+d #C0C0C0
+e #E8D060
+
+................
+...d.d.d.d.d....
+...d.d.d.d.d....
+..aaaaaaaaaaaa..
+..abbbbbbbbbba..
+ddabccbbbbbbbadd
+..abccbbbbbbba..
+ddabbbbbbbbbbadd
+..abbbbbbbbbba..
+ddabbbbbbbbbbadd
+..abbbbbbbbeba..
+ddabbbbbbbbbbadd
+..aaaaaaaaaaaa..
+...d.d.d.d.d....
+...d.d.d.d.d....
+................

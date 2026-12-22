@@ -5,12 +5,12 @@
 """Make what Setup's CD says of the FreeDOS it carries (ADR-603).
 
   FREEDOS.INI  [FreeDOS] Version=; [Groups], what the wizard offers, each
-               GROUP=its name; [Packages], each PACKAGE=GROUP, its files'
-               bytes and how many they are with their folders, then the same
-               of its sources. The packages of the group ALWAYS are no
-               choice: they start FreeDOS. [Commands], each PACKAGE=what is
-               typed at the prompt, FOLDER or HERE, and the program in the
-               package.
+               GROUP=its name; [About], each GROUP=what the wizard says of
+               it; [Packages], each PACKAGE=GROUP, its files' bytes and how
+               many they are with their folders, then the same of its
+               sources. The packages of the group ALWAYS are no choice: they
+               start FreeDOS. [Commands], each PACKAGE=what is typed at the
+               prompt, FOLDER or HERE, and the program in the package.
   BOOT.BIN     three sectors: the master boot record's code FreeDOS's FDISK
                writes, then the FAT16 and the FAT32 boot sector its SYS writes,
                the one that reads by sector number
@@ -37,14 +37,14 @@ import zlib
 
 VERSION = "1.4"
 ALWAYS = "ALWAYS"
-# The wizard's page has room for these six; the letter after each & chooses the group.
+# What the wizard lists, in this order: each group's name, and what the page says of it in a line.
 GROUPS = [
-    ("DISK", "&Disk tools"),
-    ("FILES", "&File and text commands"),
-    ("MEMORY", "&Memory and drivers"),
-    ("KEYBOARD", "&Keyboards and languages"),
-    ("EDITORS", "&Editors and programming"),
-    ("HELP", "&Help and examples"),
+    ("DISK", "Disk tools", "Programs that check, repair, copy and format disks."),
+    ("FILES", "File and text commands", "Commands that copy, find, compare and sort files."),
+    ("MEMORY", "Memory and drivers", "Memory managers, and drivers for a mouse and more."),
+    ("KEYBOARD", "Keyboards and languages", "Keyboard layouts and characters of other languages."),
+    ("EDITORS", "Editors and programming", "Text editors, and a debugger."),
+    ("HELP", "Help and examples", "FreeDOS's help, and examples of its start files."),
 ]
 # What Setup makes a program in a folder of its own start by from any folder:
 # each package's commands, each its name, FOLDER for a program that looks for
@@ -120,7 +120,7 @@ def read_list(path):
             package = Package(fields[0], fields[1], int(fields[2]), fields[4], len(fields) == 6)
             if package.part and package.name not in LEFT_OUT:
                 raise ValueError(f"{path}:{number}: what {package.name} is a part of is not said")
-            if package.group != ALWAYS and package.group not in dict(GROUPS):
+            if package.group != ALWAYS and package.group not in [group for group, _, _ in GROUPS]:
                 raise ValueError(f"{path}:{number}: no group is called {package.group}")
             packages.append(package)
     return packages
@@ -373,11 +373,12 @@ def command_lines(package, archive, commands):
 
 def set_text(cache, packages, commands=None):
     """FREEDOS.INI, for the packages the CD carries."""
-    used = {package.group for package in packages}
+    used = [group for group in GROUPS if group[0] in {package.group for package in packages}]
     typed = []
     lines = ["; The FreeDOS packages this CD carries, for Setup's wizard.",
              "[FreeDOS]", f"Version={VERSION}", "", "[Groups]",
-             *(f"{group}={name}" for group, name in GROUPS if group in used), "", "[Packages]"]
+             *(f"{group}={name}" for group, name, _ in used), "", "[About]",
+             *(f"{group}={about}" for group, _, about in used), "", "[Packages]"]
     for package in packages:
         archive = carried_package(cache, package)
         its_commands = command_lines(package, archive, COMMANDS if commands is None else commands)

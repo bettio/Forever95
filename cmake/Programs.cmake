@@ -105,8 +105,9 @@ function(forever95_build_program)
         if(NOT IS_ABSOLUTE "${script}")
             set(script "${source_dir}/${script}")
         endif()
-        set(resource_file "${build_dir}/${PROGRAM_DIRECTORY}.res")
-        set(resource_object "${build_dir}/${PROGRAM_DIRECTORY}.res.obj")
+        get_filename_component(resource_stem "${source_dir}" NAME)
+        set(resource_file "${build_dir}/${resource_stem}.res")
+        set(resource_object "${build_dir}/${resource_stem}.res.obj")
         add_custom_command(
             OUTPUT "${resource_object}"
             COMMAND "${FOREVER95_FIXTURE_RC}" /fo "${resource_file}" "${script}"

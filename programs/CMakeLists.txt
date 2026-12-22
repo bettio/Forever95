@@ -548,13 +548,51 @@ set(FOREVER95_OLEDLG_LIBRARY "${oledlg_library}" PARENT_SCOPE)
 # F95SETUP.EXE, the part of Setup that runs in Forever95 (ADR-455): its first
 # start's shell, the Setup Wizard over the backdrop, and the Windows programs
 # it takes. The Setup CD carries it into C:\WINDOWS (cmake/Setup.cmake).
+# Its pictures are ICONs by name: APP, the first of them, is the program's own
+# in folder windows, and each of the others is a row's on FreeDOS's page, under
+# the name FREEDOS.INI gives the row's group (tools/freedos_set.py).
+set(setup_made "${CMAKE_CURRENT_BINARY_DIR}/setup")
+set(setup_art "${CMAKE_CURRENT_SOURCE_DIR}/setup/art")
+set(setup_system_art "${CMAKE_SOURCE_DIR}/kernel/gfx/icons")
+set(setup_icons "")
+set(setup_rc_lines "")
+foreach(picture IN ITEMS
+        "APP=${setup_system_art}/computer.txt=${setup_system_art}/computer16.txt"
+        "DISK=${setup_system_art}/drive16.txt" "FILES=${setup_system_art}/document16.txt"
+        "MEMORY=${setup_art}/memory16.txt" "KEYBOARD=${setup_art}/keyboard16.txt"
+        "EDITORS=${setup_art}/editors16.txt" "HELP=${setup_art}/help16.txt"
+        "SOURCES=${setup_art}/sources16.txt")
+    string(REPLACE "=" ";" arts "${picture}")
+    list(POP_FRONT arts name)
+    set(kind ico16)
+    list(LENGTH arts count)
+    if(count EQUAL 2)
+        set(kind ico)
+    endif()
+    set(icon "${setup_made}/${name}.ico")
+    add_custom_command(
+        OUTPUT "${icon}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${setup_made}"
+        COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/program_art.py" ${kind} ${arts}
+                "${icon}"
+        DEPENDS "${CMAKE_SOURCE_DIR}/tools/program_art.py" "${CMAKE_SOURCE_DIR}/tools/icon_gen.py"
+                ${arts}
+        COMMENT "Drawing Setup's picture ${name}"
+        VERBATIM)
+    list(APPEND setup_icons "${icon}")
+    string(APPEND setup_rc_lines "${name} ICON \"${icon}\"\n")
+endforeach()
+set(setup_resources "${setup_made}/setup.rc")
+forever95_write_if_changed("${setup_resources}" "${setup_rc_lines}")
 forever95_build_program(
     NAME F95SETUP.EXE
     DIRECTORY setup
-    SOURCES f95setup.c background.c look.c wizard.c template.c progress.c install.c files.c cabinets.c
-            links.c components.c cab.c cab_inflate.c cab_quantum.c cab_index.c media.c packages.c
-            zip.c freedos.c disk.c target.c mbr.c fat_volume.c dos/setup_ini.c dos/setup_text.c
-            dos/setup_paths.c ../dos16/libc.c
+    SOURCES f95setup.c background.c look.c wizard.c template.c freedos_page.c checklist.c progress.c
+            install.c files.c cabinets.c links.c components.c cab.c cab_inflate.c cab_quantum.c
+            cab_index.c media.c packages.c zip.c freedos.c disk.c target.c mbr.c fat_volume.c
+            dos/setup_ini.c dos/setup_text.c dos/setup_paths.c ../dos16/libc.c
+    RESOURCES "${setup_resources}"
+    RESOURCE_INPUTS ${setup_icons}
     IMPORTS kernel32.def user32.def gdi32.def ole32.def advapi32.def
     HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/setup/f95setup.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/setup/components.h"
@@ -573,6 +611,8 @@ forever95_build_program(
             "${CMAKE_CURRENT_SOURCE_DIR}/setup/dos/setup_text.h"
     OUT_VARIABLE setup_program)
 set(FOREVER95_SETUP_PROGRAM "${setup_program}" PARENT_SCOPE)
+set(FOREVER95_SETUP_RESOURCES "${setup_resources}" PARENT_SCOPE)
+set(FOREVER95_SETUP_ICONS "${setup_icons}" PARENT_SCOPE)
 
 # The console window draws its own glyphs, a table for each cell of its font
 # list: Spleen's through code page 437, drawings of the bytes whose

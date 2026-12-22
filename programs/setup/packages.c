@@ -82,21 +82,30 @@ static uint32_t group_line(const char *text, uint32_t length, uint32_t index, ch
     return 0;
 }
 
-bool setup_packages_group(const char *text, uint32_t length, uint32_t index, char *name)
+/* @p from up to its end, or as much of it as @p size leaves room for. */
+static void copy_text(const char *from, char *to, uint32_t size)
+{
+    uint32_t at = 0;
+
+    while (from[at] != '\0' && at + 1 < size) {
+        to[at] = from[at];
+        at++;
+    }
+    to[at] = '\0';
+}
+
+bool setup_packages_group(const char *text, uint32_t length, uint32_t index, SetupGroup *group)
 {
     char line[LINE_SIZE];
     uint32_t key;
     uint32_t from = group_line(text, length, index, line, &key);
-    uint32_t at = 0;
 
     if (from == 0) {
         return false;
     }
-    while (line[from + at] != '\0' && at + 1 < SETUP_GROUP_NAME) {
-        name[at] = line[from + at];
-        at++;
-    }
-    name[at] = '\0';
+    copy_text(line + from, group->name, sizeof(group->name));
+    line[key] = '\0';
+    copy_text(line, group->key, sizeof(group->key));
 
     return true;
 }
