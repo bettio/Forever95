@@ -1,0 +1,17 @@
+Q113WTHR|dll|r=1|missing=0
+Q113WTHR|up|f=first|r=0x00000000|wsa=0|err=0|ds=0|ask=0x00000101|n=70|last=394
+Q113WTHR|data|v=0x00000101|h=0x00000101|s=32767|d=65467|p=kept
+Q113WTHR|text|d=Microsoft Windows Socket|s=Running on Windows 95.
+Q113WTHR|up|f=second|r=0x00000000|wsa=0|err=0|ds=0|ask=0x00000101|n=70|last=394
+Q113WTHR|data|v=0x00000101|h=0x00000101|s=32767|d=65467|p=kept
+Q113WTHR|text|d=Microsoft Windows Socket|s=Running on Windows 95.
+Q113WTHR|both|mine=0|theirs=0|after=10047|sock=0x00000001|down=0|same_text=0|text=1.2.3.4
+Q113WTHR|down|f=two|r=0x00000000|wsa=6|err=6|ds=0
+Q113WTHR|down|f=three|r=-1|wsa=10093|err=10093|ds=0
+Q113WTHR|up|f=again|r=0x00000000|wsa=0|err=0|ds=0|ask=0x00000101|n=70|last=394
+Q113WTHR|data|v=0x00000101|h=0x00000101|s=32767|d=65467|p=kept
+Q113WTHR|text|d=Microsoft Windows Socket|s=Running on Windows 95.
+Q113WTHR|child|code=10093
+Q113WTHR|down|f=again|r=0x00000000|wsa=0|err=0|ds=0
+Q113WTHR|mouse|n=0
+W95T|Q113WTHR|PASS

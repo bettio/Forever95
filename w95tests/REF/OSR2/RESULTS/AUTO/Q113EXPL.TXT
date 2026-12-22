@@ -1,0 +1,17 @@
+Q113EXPL|proc|f=SHGetDesktopFolder|r=1|ord=1
+Q113EXPL|proc|f=SHGetMalloc|r=1|ord=1
+Q113EXPL|proc|f=SHGetDataFromIDListA|r=1|ord=1
+Q113EXPL|proc|f=SHGetPathFromIDListA|r=1|ord=1
+Q113EXPL|proc|f=ShellExecuteExA|r=1|ord=1
+Q113EXPL|exec|f=open|r=1|err=14|inst=ran|i42=0|i33=0|proc=null|mask=0x00000440|box=0
+Q113EXPL|top|f=open|class=CabinetWClass|title=Q113f|mine=0|front=1
+Q113EXPL|exec|f=explore|r=1|err=1155|inst=ran|i42=1|i33=0|proc=null|mask=0x0000044C|box=0
+Q113EXPL|exec|f=properties|r=1|err=0|inst=ran|i42=1|i33=0|proc=null|mask=0x0000044C|box=0
+Q113EXPL|top|f=properties|class=#32770|title=zeta Properties|mine=1|front=1
+Q113EXPL|exec|f=plain|r=0|err=1155|inst=0x0000001F|proc=null|mask=0x00000440|box=0
+Q113EXPL|exec|f=no_file|r=0|err=2|inst=0x00000002|proc=null|mask=0x0000044C|box=0
+Q113EXPL|exec|f=program|r=1|err=14|inst=ran|i42=0|i33=0|proc=null|mask=0x00000444|box=0
+Q113EXPL|exec|f=folder|r=1|err=14|inst=ran|i42=0|i33=0|proc=null|mask=0x00000444|box=0
+Q113EXPL|top|f=folder|class=CabinetWClass|title=Q113f|mine=0|front=1
+Q113EXPL|mouse|n=0
+W95T|Q113EXPL|PASS

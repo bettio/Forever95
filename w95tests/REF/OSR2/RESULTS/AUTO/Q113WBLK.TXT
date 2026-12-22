@@ -1,0 +1,12 @@
+Q113WBLK|dll|r=1|missing=0
+Q113WBLK|hook|f=first|r=0x00000001|wsa=0|err=0|ds=0|own=0
+Q113WBLK|hook|f=second|r=0x00000001|wsa=0|err=0|ds=0|own=1
+Q113WBLK|unhook|f=first|r=0x00000000|wsa=0|err=0|ds=0
+Q113WBLK|unhook|f=second|r=0x00000000|wsa=0|err=0|ds=0
+Q113WBLK|hook|f=null|r=0x00000001|wsa=0|err=0|ds=0|default=1
+Q113WBLK|unhook|f=null|r=0x00000000|wsa=0|err=0|ds=0
+Q113WBLK|block|f=is|r=0x00000000|wsa=0|err=0|ds=0
+Q113WBLK|block|f=cancel|r=0x00000000|wsa=0|err=0|ds=0
+Q113WBLK|called|n=0
+Q113WBLK|mouse|n=0
+W95T|Q113WBLK|PASS

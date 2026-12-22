@@ -1,0 +1,107 @@
+Q113WSA|dll|r=1|missing=0
+Q113WSA|do|f=socket|r=-1|wsa=10093|err=10093|ds=0
+Q113WSA|do|f=close|r=-1|wsa=10093|err=10093|ds=0
+Q113WSA|do|f=ioctl|r=-1|wsa=10093|err=10093|ds=0
+Q113WSA|do|f=select|r=-1|wsa=10093|err=10093|ds=0
+Q113WSA|do|f=hostname|r=-1|wsa=10093|err=10093|ds=0
+Q113WSA|do|f=byname|r=0x00000000|wsa=10093|err=10093|ds=0
+Q113WSA|do|f=byaddr|r=0x00000000|wsa=10093|err=10093|ds=0
+Q113WSA|do|f=service|r=0x00000000|wsa=10093|err=10093|ds=0
+Q113WSA|do|f=protocol|r=0x00000000|wsa=10093|err=10093|ds=0
+Q113WSA|do|f=htons|r=0x000A3412|wsa=keep|err=keep|ds=0
+Q113WSA|do|f=htonl|r=0x78563412|wsa=keep|err=keep|ds=0
+Q113WSA|do|f=inet_addr|r=0x04030201|wsa=0|err=0|ds=0
+Q113WSA|do|f=inet_ntoa|r=0x00000001|wsa=0|err=0|ds=0
+Q113WSA|do|f=blocking|r=0x00000000|wsa=0|err=0|ds=0
+Q113WSA|do|f=set_last|r=0x00000000|wsa=10044|err=10044|ds=0
+Q113WSA|down|f=unstarted|r=-1|wsa=10093|err=10093|ds=0
+Q113WSA|up|f=0.0|r=0x0000276C|wsa=10092|err=10092|ds=0|ask=0x00000000|n=0|last=0
+Q113WSA|up|f=0.1|r=0x0000276C|wsa=10092|err=10092|ds=0|ask=0x00000100|n=0|last=0
+Q113WSA|up|f=1.0|r=0x0000276C|wsa=10092|err=10092|ds=0|ask=0x00000001|n=0|last=0
+Q113WSA|up|f=1.1|r=0x00000000|wsa=0|err=0|ds=0|ask=0x00000101|n=70|last=394
+Q113WSA|data|v=0x00000101|h=0x00000101|s=32767|d=65467|p=kept
+Q113WSA|text|d=Microsoft Windows Socket|s=Running on Windows 95.
+Q113WSA|down|f=1.1|r=0x00000000|wsa=0|err=0|ds=0
+Q113WSA|up|f=1.2|r=0x00000000|wsa=0|err=0|ds=0|ask=0x00000201|n=70|last=394
+Q113WSA|data|v=0x00000101|h=0x00000101|s=32767|d=65467|p=kept
+Q113WSA|text|d=Microsoft Windows Socket|s=Running on Windows 95.
+Q113WSA|down|f=1.2|r=0x00000000|wsa=0|err=0|ds=0
+Q113WSA|up|f=2.0|r=0x00000000|wsa=0|err=0|ds=0|ask=0x00000002|n=70|last=394
+Q113WSA|data|v=0x00000101|h=0x00000101|s=32767|d=65467|p=kept
+Q113WSA|text|d=Microsoft Windows Socket|s=Running on Windows 95.
+Q113WSA|down|f=2.0|r=0x00000000|wsa=0|err=0|ds=0
+Q113WSA|up|f=2.2|r=0x00000000|wsa=0|err=0|ds=0|ask=0x00000202|n=70|last=394
+Q113WSA|data|v=0x00000101|h=0x00000101|s=32767|d=65467|p=kept
+Q113WSA|text|d=Microsoft Windows Socket|s=Running on Windows 95.
+Q113WSA|down|f=2.2|r=0x00000000|wsa=0|err=0|ds=0
+Q113WSA|up|f=2.1|r=0x00000000|wsa=0|err=0|ds=0|ask=0x00000102|n=70|last=394
+Q113WSA|data|v=0x00000101|h=0x00000101|s=32767|d=65467|p=kept
+Q113WSA|text|d=Microsoft Windows Socket|s=Running on Windows 95.
+Q113WSA|down|f=2.1|r=0x00000000|wsa=0|err=0|ds=0
+Q113WSA|up|f=FF|r=0x00000000|wsa=0|err=0|ds=0|ask=0x0000FFFF|n=70|last=394
+Q113WSA|data|v=0x00000101|h=0x00000101|s=32767|d=65467|p=kept
+Q113WSA|text|d=Microsoft Windows Socket|s=Running on Windows 95.
+Q113WSA|down|f=FF|r=0x00000000|wsa=0|err=0|ds=0
+Q113WSA|up|f=base|r=0x00000000|wsa=0|err=0|ds=0|ask=0x00000101|n=70|last=394
+Q113WSA|data|v=0x00000101|h=0x00000101|s=32767|d=65467|p=kept
+Q113WSA|text|d=Microsoft Windows Socket|s=Running on Windows 95.
+Q113WSA|up|f=0.0|r=0x0000276C|wsa=10092|err=10092|ds=0|ask=0x00000000|n=0|last=0
+Q113WSA|up|f=0.1|r=0x0000276C|wsa=10092|err=10092|ds=0|ask=0x00000100|n=0|last=0
+Q113WSA|up|f=1.0|r=0x0000276C|wsa=10092|err=10092|ds=0|ask=0x00000001|n=0|last=0
+Q113WSA|up|f=1.1|r=0x00000000|wsa=0|err=0|ds=0|ask=0x00000101|n=70|last=394
+Q113WSA|data|v=0x00000101|h=0x00000101|s=32767|d=65467|p=kept
+Q113WSA|text|d=Microsoft Windows Socket|s=Running on Windows 95.
+Q113WSA|down|f=1.1|r=0x00000000|wsa=0|err=0|ds=0
+Q113WSA|up|f=1.2|r=0x0000276C|wsa=10092|err=10092|ds=0|ask=0x00000201|n=0|last=0
+Q113WSA|up|f=2.0|r=0x0000276C|wsa=10092|err=10092|ds=0|ask=0x00000002|n=0|last=0
+Q113WSA|up|f=2.2|r=0x0000276C|wsa=10092|err=10092|ds=0|ask=0x00000202|n=0|last=0
+Q113WSA|up|f=2.1|r=0x0000276C|wsa=10092|err=10092|ds=0|ask=0x00000102|n=0|last=0
+Q113WSA|up|f=FF|r=0x0000276C|wsa=10092|err=10092|ds=0|ask=0x0000FFFF|n=0|last=0
+Q113WSA|do|f=socket|r=-1|wsa=10047|err=10047|ds=0
+Q113WSA|do|f=close|r=-1|wsa=10038|err=10038|ds=0
+Q113WSA|do|f=ioctl|r=-1|wsa=10038|err=10038|ds=0
+Q113WSA|do|f=select|r=0x00000000|wsa=0|err=0|ds=0
+Q113WSA|do|f=hostname|r=0x00000000|wsa=2|err=2|ds=0
+Q113WSA|do|f=byname|r=0x00000000|wsa=11004|err=11004|ds=0
+Q113WSA|do|f=byaddr|r=0x00000000|wsa=11004|err=11004|ds=0
+Q113WSA|do|f=service|r=0x00000000|wsa=11003|err=11003|ds=0
+Q113WSA|do|f=protocol|r=0x00000000|wsa=11003|err=11003|ds=0
+Q113WSA|do|f=htons|r=0x000A3412|wsa=keep|err=keep|ds=0
+Q113WSA|do|f=htonl|r=0x78563412|wsa=keep|err=keep|ds=0
+Q113WSA|do|f=inet_addr|r=0x04030201|wsa=0|err=0|ds=0
+Q113WSA|do|f=inet_ntoa|r=0x00000001|wsa=0|err=0|ds=0
+Q113WSA|do|f=blocking|r=0x00000000|wsa=0|err=0|ds=0
+Q113WSA|do|f=set_last|r=0x00000000|wsa=10044|err=10044|ds=0
+Q113WSA|down|f=one|r=0x00000000|wsa=6|err=6|ds=0
+Q113WSA|down|f=two|r=-1|wsa=10093|err=10093|ds=0
+Q113WSA|down|f=three|r=-1|wsa=10093|err=10093|ds=0
+Q113WSA|do|f=socket|r=-1|wsa=10093|err=10093|ds=0
+Q113WSA|do|f=close|r=-1|wsa=10093|err=10093|ds=0
+Q113WSA|do|f=ioctl|r=-1|wsa=10093|err=10093|ds=0
+Q113WSA|do|f=select|r=-1|wsa=10093|err=10093|ds=0
+Q113WSA|do|f=hostname|r=-1|wsa=10093|err=10093|ds=0
+Q113WSA|do|f=byname|r=0x00000000|wsa=10093|err=10093|ds=0
+Q113WSA|do|f=byaddr|r=0x00000000|wsa=10093|err=10093|ds=0
+Q113WSA|do|f=service|r=0x00000000|wsa=10093|err=10093|ds=0
+Q113WSA|do|f=protocol|r=0x00000000|wsa=10093|err=10093|ds=0
+Q113WSA|do|f=htons|r=0x000A3412|wsa=keep|err=keep|ds=0
+Q113WSA|do|f=htonl|r=0x78563412|wsa=keep|err=keep|ds=0
+Q113WSA|do|f=inet_addr|r=0x04030201|wsa=0|err=0|ds=0
+Q113WSA|do|f=inet_ntoa|r=0x00000001|wsa=0|err=0|ds=0
+Q113WSA|do|f=blocking|r=0x00000000|wsa=0|err=0|ds=0
+Q113WSA|do|f=set_last|r=0x00000000|wsa=10044|err=10044|ds=0
+Q113WSA|addr|f=1.2.3.4|r=0x04030201|wsa=0|err=0|ds=0
+Q113WSA|addr|f=1.2.3|r=0x03000201|wsa=0|err=0|ds=0
+Q113WSA|addr|f=1.2|r=0x02000001|wsa=0|err=0|ds=0
+Q113WSA|addr|f=1|r=0x01000000|wsa=0|err=0|ds=0
+Q113WSA|addr|f=|r=0x00000000|wsa=0|err=0|ds=0
+Q113WSA|addr|f=256.1.1.1|r=-1|wsa=0|err=0|ds=0
+Q113WSA|addr|f=0x7F.1|r=0x0100007F|wsa=0|err=0|ds=0
+Q113WSA|addr|f=010.1.1.1|r=0x01010108|wsa=0|err=0|ds=0
+Q113WSA|addr|f=1.2.3.4 x|r=0x04030201|wsa=0|err=0|ds=0
+Q113WSA|addr|f=1.2.3.4.5|r=-1|wsa=0|err=0|ds=0
+Q113WSA|addr|f= 1.2.3.4|r=0x00000000|wsa=0|err=0|ds=0
+Q113WSA|addr|f=abc|r=-1|wsa=0|err=0|ds=0
+Q113WSA|addr|f=255.255.255.255|r=-1|wsa=0|err=0|ds=0
+Q113WSA|mouse|n=0
+W95T|Q113WSA|PASS

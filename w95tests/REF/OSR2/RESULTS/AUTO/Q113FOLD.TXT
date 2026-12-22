@@ -1,0 +1,68 @@
+Q113FOLD|proc|f=SHGetDesktopFolder|r=1|ord=1
+Q113FOLD|proc|f=SHGetMalloc|r=1|ord=1
+Q113FOLD|proc|f=SHGetDataFromIDListA|r=1|ord=1
+Q113FOLD|proc|f=SHGetPathFromIDListA|r=1|ord=1
+Q113FOLD|proc|f=ShellExecuteExA|r=1|ord=1
+Q113FOLD|desk|f=first|r=0x00000000|err=keep
+Q113FOLD|desk|f=second|r=0x00000000|err=keep
+Q113FOLD|ref|same=1|add=4|rel=3|rel2=2
+Q113FOLD|qi|f=desktop|i=unknown|r=0x00000000|p=2|same=1
+Q113FOLD|qi|f=desktop|i=folder|r=0x00000000|p=2|same=1
+Q113FOLD|qi|f=desktop|i=persist|r=0x80004002|p=0|same=0
+Q113FOLD|qi|f=desktop|i=persist_folder|r=0x80004002|p=0|same=0
+Q113FOLD|qi|f=desktop|i=enum|r=0x80004002|p=0|same=0
+Q113FOLD|qi|f=desktop|i=menu|r=0x80004002|p=0|same=0
+Q113FOLD|qi|f=desktop|i=icon|r=0x80004002|p=0|same=0
+Q113FOLD|qi|f=desktop|i=view|r=0x80004002|p=0|same=0
+Q113FOLD|qi|f=desktop|i=data|r=0x80004002|p=0|same=0
+Q113FOLD|qi|f=desktop|i=drop|r=0x80004002|p=0|same=0
+Q113FOLD|qi|f=desktop|i=made_up|r=0x80004002|p=0|same=0
+Q113FOLD|enum|f=folders|r=0x00000000|err=keep|flags=0x00000020|obj=1
+Q113FOLD|item|f=folders|i=0|cb=20|t=0x0000001F|k=2|n=My Computer|a=0xB0000154
+Q113FOLD|item|f=folders|i=1|cb=20|t=0x0000001F|k=2|n=Recycle Bin|a=0x20000144
+Q113FOLD|end|f=folders|n=2|r=0x00000001|got=0|item=0|ref=0
+Q113FOLD|enum|f=files|r=0x00000000|err=keep|flags=0x00000040|obj=1
+Q113FOLD|end|f=files|n=0|r=0x00000001|got=0|item=0|ref=0
+Q113FOLD|enum|f=both|r=0x00000000|err=keep|flags=0x00000060|obj=1
+Q113FOLD|item|f=both|i=0|cb=20|t=0x0000001F|k=2|n=My Computer|a=0xB0000154
+Q113FOLD|item|f=both|i=1|cb=20|t=0x0000001F|k=2|n=Recycle Bin|a=0x20000144
+Q113FOLD|end|f=both|n=2|r=0x00000001|got=0|item=0|ref=0
+Q113FOLD|enum|f=hidden|r=0x00000000|err=keep|flags=0x000000E0|obj=1
+Q113FOLD|item|f=hidden|i=0|cb=20|t=0x0000001F|k=2|n=My Computer|a=0xB0000154
+Q113FOLD|item|f=hidden|i=1|cb=20|t=0x0000001F|k=2|n=Recycle Bin|a=0x20000144
+Q113FOLD|end|f=hidden|n=2|r=0x00000001|got=0|item=0|ref=0
+Q113FOLD|enum|f=thirty|r=0x00000000|err=keep|flags=0x00000030|obj=1
+Q113FOLD|end|f=thirty|n=2|r=0x00000001|got=0|item=0|ref=0
+Q113FOLD|enum|f=none|r=0x00000000|err=keep|flags=0x00000000|obj=1
+Q113FOLD|end|f=none|n=0|r=0x00000001|got=0|item=0|ref=0
+Q113FOLD|bind|f=computer|r=0x00000000|err=keep
+Q113FOLD|qi|f=computer|i=unknown|r=0x00000000|p=2|same=1
+Q113FOLD|qi|f=computer|i=folder|r=0x00000000|p=2|same=1
+Q113FOLD|qi|f=computer|i=persist|r=0x80004002|p=0|same=0
+Q113FOLD|qi|f=computer|i=persist_folder|r=0x00000000|p=2|same=0
+Q113FOLD|qi|f=computer|i=enum|r=0x80004002|p=0|same=0
+Q113FOLD|qi|f=computer|i=menu|r=0x80004002|p=0|same=0
+Q113FOLD|qi|f=computer|i=icon|r=0x80004002|p=0|same=0
+Q113FOLD|qi|f=computer|i=view|r=0x80004002|p=0|same=0
+Q113FOLD|qi|f=computer|i=data|r=0x80004002|p=0|same=0
+Q113FOLD|qi|f=computer|i=drop|r=0x80004002|p=0|same=0
+Q113FOLD|qi|f=computer|i=made_up|r=0x80004002|p=0|same=0
+Q113FOLD|enum|f=folders|r=0x00000000|err=keep|flags=0x00000020|obj=1
+Q113FOLD|item|f=folders|i=0|cb=25|t=0x00000023|k=2|n= (C:)|a=0xF0000144
+Q113FOLD|end|f=folders|n=1|r=0x00000001|got=0|item=0|ref=0
+Q113FOLD|enum|f=files|r=0x00000000|err=keep|flags=0x00000040|obj=1
+Q113FOLD|item|f=files|i=0|cb=25|t=0x00000023|k=2|n= (C:)|a=0xF0000144
+Q113FOLD|end|f=files|n=1|r=0x00000001|got=0|item=0|ref=0
+Q113FOLD|enum|f=both|r=0x00000000|err=keep|flags=0x00000060|obj=1
+Q113FOLD|end|f=both|n=1|r=0x00000001|got=0|item=0|ref=0
+Q113FOLD|name|f=computer|r=0x00000000|err=0|flags=0x00000000|k=2|n=My Computer
+Q113FOLD|name|f=computer|r=0x00000000|err=0|flags=0x00000001|k=2|n=My Computer
+Q113FOLD|name|f=computer|r=0x00000000|err=0|flags=0x00001000|k=2|n=My Computer
+Q113FOLD|name|f=computer|r=0x00000000|err=0|flags=0x00004000|k=2|n=My Computer
+Q113FOLD|name|f=computer|r=0x00000000|err=0|flags=0x00008000|k=2|n=My Computer
+Q113FOLD|name|f=computer|r=0x00000000|err=0|flags=0x00008001|k=2|n=My Computer
+Q113FOLD|name|f=empty|r=0x00000000|err=0|k=2|n=Desktop
+Q113FOLD|attr|f=no_items|r=0x00000000|err=0|a=0xF0000050
+Q113FOLD|attr|f=empty|r=0x00000000|err=0|a=0xF0000050
+Q113FOLD|mouse|n=0
+W95T|Q113FOLD|PASS

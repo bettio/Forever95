@@ -1,0 +1,104 @@
+Q113LIST|proc|f=SHGetDesktopFolder|r=1|ord=1
+Q113LIST|proc|f=SHGetMalloc|r=1|ord=1
+Q113LIST|proc|f=SHGetDataFromIDListA|r=1|ord=1
+Q113LIST|proc|f=SHGetPathFromIDListA|r=1|ord=1
+Q113LIST|proc|f=ShellExecuteExA|r=1|ord=1
+Q113LIST|open|f=bind|r=0x00000000|err=0
+Q113LIST|enum|f=folders|r=0x00000000|err=keep|flags=0x00000020|obj=1
+Q113LIST|item|f=folders|i=0|cb=22|t=0x00000031|k=1|n=Sub|a=0xE0000177
+Q113LIST|item|f=folders|i=1|cb=26|t=0x00000031|k=1|n=Empty|a=0x60000177
+Q113LIST|end|f=folders|n=2|r=0x00000001|got=0|item=0|ref=0
+Q113LIST|enum|f=files|r=0x00000000|err=keep|flags=0x00000040|obj=1
+Q113LIST|item|f=files|i=0|cb=32|t=0x00000032|k=2|n=zeta|a=0x40000177
+Q113LIST|item|f=files|i=1|cb=48|t=0x00000032|k=1|n=Alpha beta gamma.dat|a=0x40000177
+Q113LIST|item|f=files|i=2|cb=24|t=0x00000032|k=2|n=Beta|a=0x40000177
+Q113LIST|item|f=files|i=3|cb=26|t=0x00000032|k=1|n=noext|a=0x40000177
+Q113LIST|end|f=files|n=4|r=0x00000001|got=0|item=0|ref=0
+Q113LIST|enum|f=both|r=0x00000000|err=keep|flags=0x00000060|obj=1
+Q113LIST|item|f=both|i=0|cb=32|t=0x00000032|k=2|n=zeta|a=0x40000177
+Q113LIST|item|f=both|i=1|cb=22|t=0x00000031|k=1|n=Sub|a=0xE0000177
+Q113LIST|item|f=both|i=2|cb=48|t=0x00000032|k=1|n=Alpha beta gamma.dat|a=0x40000177
+Q113LIST|item|f=both|i=3|cb=26|t=0x00000031|k=1|n=Empty|a=0x60000177
+Q113LIST|item|f=both|i=4|cb=24|t=0x00000032|k=2|n=Beta|a=0x40000177
+Q113LIST|item|f=both|i=5|cb=26|t=0x00000032|k=1|n=noext|a=0x40000177
+Q113LIST|end|f=both|n=6|r=0x00000001|got=0|item=0|ref=0
+Q113LIST|enum|f=all|r=0x00000000|err=keep|flags=0x000000E0|obj=1
+Q113LIST|item|f=all|i=0|cb=32|t=0x00000032|k=2|n=zeta|a=0x40000177
+Q113LIST|item|f=all|i=1|cb=22|t=0x00000031|k=1|n=Sub|a=0xE0000177
+Q113LIST|item|f=all|i=2|cb=48|t=0x00000032|k=1|n=Alpha beta gamma.dat|a=0x40000177
+Q113LIST|item|f=all|i=3|cb=26|t=0x00000031|k=1|n=Empty|a=0x60000177
+Q113LIST|item|f=all|i=4|cb=24|t=0x00000032|k=2|n=Hide|a=0x40000177
+Q113LIST|item|f=all|i=5|cb=28|t=0x00000031|k=1|n=Hidden|a=0x60000177
+Q113LIST|item|f=all|i=6|cb=24|t=0x00000032|k=2|n=Beta|a=0x40000177
+Q113LIST|item|f=all|i=7|cb=26|t=0x00000032|k=1|n=noext|a=0x40000177
+Q113LIST|end|f=all|n=8|r=0x00000001|got=0|item=0|ref=0
+Q113LIST|enum|f=hidden_only|r=0x00000000|err=keep|flags=0x00000080|obj=1
+Q113LIST|end|f=hidden_only|n=0|r=0x00000001|got=0|item=0|ref=0
+Q113LIST|enum|f=thirty|r=0x00000000|err=keep|flags=0x00000030|obj=1
+Q113LIST|end|f=thirty|n=2|r=0x00000001|got=0|item=0|ref=0
+Q113LIST|lref|add=2|rel=1
+Q113LIST|qi|f=list|i=unknown|r=0x00000000|p=2|same=1
+Q113LIST|qi|f=list|i=folder|r=0x80004002|p=0|same=0
+Q113LIST|qi|f=list|i=persist|r=0x80004002|p=0|same=0
+Q113LIST|qi|f=list|i=persist_folder|r=0x80004002|p=0|same=0
+Q113LIST|qi|f=list|i=enum|r=0x00000000|p=2|same=1
+Q113LIST|qi|f=list|i=menu|r=0x80004002|p=0|same=0
+Q113LIST|qi|f=list|i=icon|r=0x80004002|p=0|same=0
+Q113LIST|qi|f=list|i=view|r=0x80004002|p=0|same=0
+Q113LIST|qi|f=list|i=data|r=0x80004002|p=0|same=0
+Q113LIST|qi|f=list|i=drop|r=0x80004002|p=0|same=0
+Q113LIST|qi|f=list|i=made_up|r=0x80004002|p=0|same=0
+Q113LIST|next|f=none|r=0x00000000|got=1|set=1
+Q113LIST|next|f=one|r=0x00000000|got=1|set=1
+Q113LIST|next|f=one_uncounted|r=0x00000000|got=9|set=1
+Q113LIST|next|f=two|r=0x00000000|got=1|set=1
+Q113LIST|next|f=many|r=0x00000000|got=1|set=1
+Q113LIST|next|f=past|r=0x00000000|got=1|set=1
+Q113LIST|step|f=reset|r=0x80004001|err=18
+Q113LIST|next|f=after_reset|r=0x00000001|got=0|set=0
+Q113LIST|step|f=skip|r=0x80004001|err=18
+Q113LIST|next|f=after_skip|r=0x00000001|got=0|set=0
+Q113LIST|step|f=clone|r=0x80004005|err=18|p=1
+Q113LIST|name|f=file|r=0x00000000|err=18|flags=0x00000000|k=1|tail=Alpha beta gamma.dat|path=0
+Q113LIST|name|f=file|r=0x00000000|err=18|flags=0x00000001|k=1|tail=Alpha beta gamma.dat|path=0
+Q113LIST|name|f=file|r=0x00000000|err=18|flags=0x00008000|k=2|tail=Alpha beta gamma.dat|path=1
+Q113LIST|name|f=file|r=0x00000000|err=18|flags=0x00008001|k=1|tail=Alpha beta gamma.dat|path=0
+Q113LIST|data|f=file|r=0x00000000|err=keep|fmt=1|cb=320|last=320
+Q113LIST|find|a=0x00000001|size=10|high=0|n=Alpha beta gamma.dat|s=ALPHAB~1.DAT
+Q113LIST|time|c=0x00000000|a=0x00000000|w=0xCCFFC500|wh=0x01BAF1EC|r0=0x00000000|r1=0x00000000
+Q113LIST|data|f=file_318|r=0x80070057|err=keep|fmt=1|cb=318|last=0
+Q113LIST|data|f=file_317|r=0x80070057|err=keep|fmt=1|cb=317|last=0
+Q113LIST|data|f=file_600|r=0x00000000|err=keep|fmt=1|cb=600|last=320
+Q113LIST|find|a=0x00000001|size=10|high=0|n=Alpha beta gamma.dat|s=ALPHAB~1.DAT
+Q113LIST|time|c=0x00000000|a=0x00000000|w=0xCCFFC500|wh=0x01BAF1EC|r0=0x00000000|r1=0x00000000
+Q113LIST|data|f=sub|r=0x00000000|err=keep|fmt=1|cb=320|last=320
+Q113LIST|find|a=0x00000010|size=0|high=0|n=Sub|s=SUB
+Q113LIST|time|c=0x00000000|a=0x00000000|w=0x32B8C300|wh=0x01DD91F4|r0=0x00000000|r1=0x00000000
+Q113LIST|data|f=exe|r=0x00000000|err=keep|fmt=1|cb=320|last=320
+Q113LIST|find|a=0x00000000|size=2|high=0|n=Beta.exe|s=
+Q113LIST|time|c=0x00000000|a=0x00000000|w=0xCCFFC500|wh=0x01BAF1EC|r0=0x00000000|r1=0x00000000
+Q113LIST|data|f=net|r=0x80070057|err=keep|fmt=2|cb=600|last=0
+Q113LIST|data|f=described|r=0x80070057|err=keep|fmt=3|cb=600|last=0
+Q113LIST|data|f=zero|r=0x80070057|err=keep|fmt=0|cb=600|last=0
+Q113LIST|cmp|f=same|ok=1|sign=0
+Q113LIST|cmp|f=file_exe|ok=1|sign=-1
+Q113LIST|cmp|f=exe_file|ok=1|sign=1
+Q113LIST|cmp|f=sub_file|ok=1|sign=-1
+Q113LIST|cmp|f=file_sub|ok=1|sign=1
+Q113LIST|ui|f=file|i=menu|r=0x00000000|p=1
+Q113LIST|ui|f=file|i=icon|r=0x00000000|p=1
+Q113LIST|ui|f=file|i=view|r=0x80070057|p=0
+Q113LIST|ui|f=file|i=data|r=0x00000000|p=1
+Q113LIST|ui|f=file|i=drop|r=0x80004005|p=0
+Q113LIST|ui|f=file|i=made_up|r=0x80070057|p=0
+Q113LIST|ui|f=sub|i=menu|r=0x00000000|p=1
+Q113LIST|ui|f=sub|i=icon|r=0x00000000|p=1
+Q113LIST|ui|f=sub|i=view|r=0x80070057|p=0
+Q113LIST|ui|f=sub|i=data|r=0x00000000|p=1
+Q113LIST|ui|f=sub|i=drop|r=0x00000000|p=1
+Q113LIST|ui|f=sub|i=made_up|r=0x80070057|p=0
+Q113LIST|bind|f=file|r=0x80004002|err=keep
+Q113LIST|bind|f=sub_menu|r=0x80004002|err=keep
+Q113LIST|bind|f=storage|r=0x80004001|err=keep
+Q113LIST|mouse|n=0
+W95T|Q113LIST|PASS

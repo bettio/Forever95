@@ -1,0 +1,13 @@
+Q113WSEL|dll|r=1|missing=0
+Q113WSEL|sel|f=null_0|r=0x00000000|wsa=0|err=0|ds=0
+Q113WSEL|sel|f=null_500|r=0x00000000|wsa=0|err=0|ds=0
+Q113WSEL|sel|f=empty_0|r=0x00000000|wsa=0|err=0|ds=0
+Q113WSEL|sel|f=empty_500|r=0x00000000|wsa=0|err=0|ds=0
+Q113WSEL|sel|f=minus|r=0x00000000|wsa=0|err=0|ds=0
+Q113WSEL|sel|f=invalid|r=-1|wsa=10038|err=10038|ds=0
+Q113WSEL|left|n=1
+Q113WSEL|sel|f=file|r=-1|wsa=10038|err=10038|ds=0
+Q113WSEL|left|n=1|has=1
+Q113WSEL|ever|w=0x00000000|r=0x00000000|wsa=0x00000000
+Q113WSEL|mouse|n=0
+W95T|Q113WSEL|PASS

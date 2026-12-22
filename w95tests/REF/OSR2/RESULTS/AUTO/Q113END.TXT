@@ -1,0 +1,5 @@
+Q113END|box|f=posted|r=0x00000007|err=keep|late=0|tenths=0|sent=0x00000000|is=0
+Q113END|box|f=sent|r=0x00000007|err=keep|late=0|tenths=0|sent=0x00000055|is=0
+Q113END|box|f=sent_owned|r=0x00000007|err=keep|late=0|tenths=0|sent=0x00000000|is=0
+Q113END|mouse|n=0
+W95T|Q113END|PASS

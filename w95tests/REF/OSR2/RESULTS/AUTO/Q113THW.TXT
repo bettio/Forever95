@@ -1,0 +1,13 @@
+Q113THW|proc|f=TerminateThread|r=1
+Q113THW|win|f=before|is=1|shown=1|tid=1|found=1|destroyed=0
+Q113THW|kill|f=pumping|r=0x00000001|err=keep|now=0x00000102|then=0x00000000|code=0x00000077
+Q113THW|win|f=after|is=0|shown=0|tid=0|found=0|destroyed=0
+Q113THW|win|f=later|is=0|shown=0|tid=0|found=0|destroyed=0
+Q113THW|win|f=before|is=1|shown=1|tid=1|found=1|destroyed=0
+Q113THW|send|done=0
+Q113THW|kill|f=busy|r=0x00000001|err=keep|now=0x00000102|then=0x00000000|code=0x00000077
+Q113THW|win|f=after|is=0|shown=0|tid=0|found=0|destroyed=0
+Q113THW|send|done=1|w=0x00000000|r=0x00000000|err=0x00000000|quick=1
+Q113THW|win|f=later|is=0|shown=0|tid=0|found=0|destroyed=0
+Q113THW|mouse|n=0
+W95T|Q113THW|PASS
