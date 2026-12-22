@@ -14,6 +14,9 @@
  * before gone too, the topmost window that is no tool window takes it, and
  * with none left the shell's desktop, as Explorer's did when a program
  * started from the Run box closed (Q95LNCH, Q100RUNB).
+ *
+ * Then how a window comes to have it: one brought to the top is activated
+ * before anything of it is drawn.
  */
 
 #include "app_checks.h"
@@ -67,6 +70,10 @@ __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg,
                                                     unsigned int wParam, long lParam);
 
+#define WM_ACTIVATE 0x0006U
+#define WM_ERASEBKGND 0x0014U
+#define WM_NCPAINT 0x0085U
+#define HWND_TOP ((void *) 0)
 #define WS_POPUP 0x80000000UL
 #define WS_VISIBLE 0x10000000UL
 #define WS_BORDER 0x00800000UL
@@ -86,8 +93,31 @@ __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg
 
 static const char class_name[] = "F95_ACTIVATION";
 
+/* What a window was told while it is listened to, by the order it came in; 0 for never. */
+static struct
+{
+    void *window;
+    unsigned int count;
+    unsigned int activated;
+    unsigned int drawn;
+} order;
+
+static void note_order(unsigned int message, unsigned int wparam)
+{
+    order.count++;
+    if (message == WM_ACTIVATE && (wparam & 0xFFFFU) != 0 && order.activated == 0) {
+        order.activated = order.count;
+    } else if ((message == WM_NCPAINT || message == WM_ERASEBKGND) && order.drawn == 0) {
+        order.drawn = order.count;
+    }
+}
+
 static long __stdcall procedure(void *hwnd, unsigned int message, unsigned int wparam, long lparam)
 {
+    if (hwnd == order.window && hwnd != 0) {
+        note_order(message, wparam);
+    }
+
     return DefWindowProcA(hwnd, message, wparam, lparam);
 }
 
@@ -135,6 +165,25 @@ static void *made_taskbar(void)
     pump();
 
     return window;
+}
+
+/* A window brought up over the active one is activated, then drawn (Q95OWN, rswr). */
+static unsigned long check_drawn_after(void)
+{
+    void *under = made_active("u", 60);
+    void *over = made_active("o", 100);
+
+    app_fill(&order, 0, sizeof(order));
+    order.window = under;
+    SetWindowPos(under, HWND_TOP, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE);
+    order.window = 0;
+    pump();
+    DestroyWindow(under);
+    DestroyWindow(over);
+    pump();
+
+    return order.activated != 0 && order.drawn > order.activated ? APP_GUI_ACTIVATION_DRAWN_AFTER
+                                                                 : 0;
 }
 
 void mainCRTStartup(void)
@@ -268,6 +317,8 @@ void mainCRTStartup(void)
     if (GetForegroundWindow() == s) {
         checks |= APP_GUI_ACTIVATION_FALLBACK;
     }
+
+    checks |= check_drawn_after();
 
     /* Only the taskbar and a desktop left, a tool window under everything, never active. */
     void *desktop = CreateWindowExA(WS_EX_TOOLWINDOW, class_name, "p", WS_POPUP, 0, 0, 640, 480, 0,

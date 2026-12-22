@@ -2266,6 +2266,7 @@
 #define APP_GUI_ACTIVATION_OWNER 0x0080
 #define APP_GUI_ACTIVATION_OWNED 0x0100
 #define APP_GUI_ACTIVATION_DESKTOP 0x0200
+#define APP_GUI_ACTIVATION_DRAWN_AFTER 0x0400
 
 /* gui.shell_hook, one bit per check of what a shell hears (ADR-216). */
 #define APP_SHELL_HOOK_ANSWERS 0x0001

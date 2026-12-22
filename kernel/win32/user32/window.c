@@ -4042,12 +4042,18 @@ typedef struct Placement
     bool to_bottom;
     /* Worked out when the placement is asked: whether it goes on, and what it changes. */
     bool live;
-    uint32_t after;
-    RECT old_client;
     bool moved;
     bool sized;
     bool raised;
     bool reframed;
+    uint32_t after;
+    RECT old_client;
+    /* A top-level window to be activated is drawn after that: what it is drawn, kept till then. */
+    bool waits;
+    bool owes_drawing;
+    bool draws_later;
+    bool draws_erased;
+    uint32_t draws_region;
 } Placement;
 
 /*
@@ -4281,6 +4287,20 @@ static void draw_placed(const GuiCall *call, uint32_t hwnd, uint32_t region, boo
     }
 }
 
+/* The same for a window placed, once it is activated when the placement activates it. */
+static void draw_or_wait(const GuiCall *call, Placement *placement, uint32_t region,
+                         bool always_erase, bool later, User32Repairs *repairs)
+{
+    if (!placement->waits) {
+        draw_placed(call, placement->hwnd, region, always_erase, later, repairs);
+        return;
+    }
+    placement->owes_drawing = true;
+    placement->draws_region = region;
+    placement->draws_erased = always_erase;
+    placement->draws_later = later;
+}
+
 /*
  * A window that keeps its size takes its pixels along; one that changes
  * size or frame is drawn again, now when it is redrawn and otherwise from
@@ -4334,7 +4354,7 @@ static void owe_what_parent_owes(const GuiCall *call, GuiWindow *window)
     }
 }
 
-static void make_move(const GuiCall *call, const Placement *placement, User32Repairs *repairs)
+static void make_move(const GuiCall *call, Placement *placement, User32Repairs *repairs)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     uint32_t hwnd = placement->hwnd;
@@ -4486,9 +4506,9 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
              * already (Q50CCC hd_make: a header made empty, never painted,
              * then placed: NCPAINT 1 in its first paint).
              */
-            draw_placed(call, hwnd,
-                        (whole_frame && !later) || owed_whole ? 1 : USER32_NCPAINT_PART_REGION,
-                        erases, later, repairs);
+            draw_or_wait(call, placement,
+                         (whole_frame && !later) || owed_whole ? 1 : USER32_NCPAINT_PART_REGION,
+                         erases, later, repairs);
         }
     }
 
@@ -4538,7 +4558,7 @@ static void make_move(const GuiCall *call, const Placement *placement, User32Rep
 }
 
 /* What the window had covered of it is drawn now, frame and background (Q19DRAW, swp_top). */
-static void make_raise(const GuiCall *call, const Placement *placement, User32Repairs *repairs)
+static void make_raise(const GuiCall *call, Placement *placement, User32Repairs *repairs)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     GuiWindow *window = user32_window(placement->hwnd);
@@ -4552,8 +4572,8 @@ static void make_raise(const GuiCall *call, const Placement *placement, User32Re
     gui_window_raise(windows, window);
     if (!gui_rect_is_empty(covered) && gui_window_shown(windows, window)) {
         user32_invalidate(window, covered, true, true);
-        draw_placed(call, placement->hwnd, USER32_NCPAINT_PART_REGION, false, paints_later(window),
-                    repairs);
+        draw_or_wait(call, placement, USER32_NCPAINT_PART_REGION, false, paints_later(window),
+                     repairs);
     }
 }
 
@@ -4601,7 +4621,7 @@ static void make_lower(const GuiCall *call, const Placement *placement, User32Re
  * it, and on top when it asks to be (Q36RGN ncpaint: o shown at a new place
  * each time, over m; PROVISIONAL: what it is told of the move is not).
  */
-static void make_shown(const GuiCall *call, const Placement *placement, User32Repairs *repairs)
+static void make_shown(const GuiCall *call, Placement *placement, User32Repairs *repairs)
 {
     GuiWindow *window = user32_window(placement->hwnd);
 
@@ -4655,7 +4675,7 @@ static void make_shown(const GuiCall *call, const Placement *placement, User32Re
         if (window->parent != 0 && !paints_later(window)) {
             draw_after_parent(call, window, window->window, true, repairs);
         } else {
-            draw_placed(call, placement->hwnd, 1, false, paints_later(window), repairs);
+            draw_or_wait(call, placement, 1, false, paints_later(window), repairs);
         }
     } else {
         RECT owed = window->window;
@@ -4782,8 +4802,9 @@ static void tell_placed(const GuiCall *call, const Placement *placement)
 /*
  * The placements made in their phases. The first that may activate its
  * window does so once all of them are made, before any is told (Q31DLGX,
- * defer_raise). What is under the pointer may have changed, so it moves over
- * it again (Q15NCWIN, reset).
+ * defer_raise) and before anything is drawn (Q41MDIB restoretop, Q95OWN
+ * rswr). What is under the pointer may have changed, so it moves over it
+ * again (Q15NCWIN, reset).
  */
 static void place_all(const GuiCall *call, Placement *placements, uint32_t count, uint32_t activate)
 {
@@ -4795,12 +4816,13 @@ static void place_all(const GuiCall *call, Placement *placements, uint32_t count
     }
 
     for (uint32_t index = 0; index < count; index++) {
-        const Placement *placement = &placements[index];
+        Placement *placement = &placements[index];
 
         if (!placement->live) {
             continue;
         }
         made = true;
+        placement->waits = activate != 0;
         if (placement->kind == PlaceMove) {
             make_move(call, placement, &repairs);
         } else if (placement->kind == PlaceRaise) {
@@ -4811,11 +4833,18 @@ static void place_all(const GuiCall *call, Placement *placements, uint32_t count
             make_shown(call, placement, &repairs);
         }
     }
-    user32_repairs_run(call, &repairs);
-
     if (activate != 0 && user32_window(activate) != NULL) {
         user32_activate(call, activate, WA_ACTIVE);
     }
+    for (uint32_t index = 0; index < count; index++) {
+        const Placement *placement = &placements[index];
+
+        if (placement->owes_drawing) {
+            draw_placed(call, placement->hwnd, placement->draws_region, placement->draws_erased,
+                        placement->draws_later, &repairs);
+        }
+    }
+    user32_repairs_run(call, &repairs);
 
     for (uint32_t index = 0; index < count; index++) {
         if (placements[index].live) {
