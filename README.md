@@ -34,8 +34,8 @@ the driver needs, HIMEMX, for the FreeDOS machine Setup's CD installs
 Forever95 on, and the memory manager JEMM386, under which a test starts
 Forever95 through VCPI. FreeDOS 1.4's base packages, 14 MB with their
 sources, stay as FreeDOS publishes them: Setup's CD carries them, for a PC
-with nothing on its hard disk, and without them it is a CD for PCs that run
-DOS already.
+with nothing on its hard disk. Without them it is a CD for PCs that run DOS
+already, and `make release-setup` refuses and says what to run.
 
 ```sh
 ./tools/build-cross-toolchain.sh   # i386-elf binutils and gcc into opt/cross

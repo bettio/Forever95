@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 """Hold what release/ gets: the release targets' files only, none from local/.
 
-  test_release.py NINJA BUILD_DIR SOURCE_DIR
+  test_release.py NINJA BUILD_DIR SOURCE_DIR [REFUSED...]
 
 Each release is a folder of <tree>/release/ (ADR-418), made by its
 release-<name> target, part of releases, which the default build leaves out.
@@ -17,7 +17,9 @@ The build's own graph says what each target reaches:
   - nothing a release reaches comes from local/, where Microsoft's files are,
     by either name local/ has (a worktree's link, or where it leads), but
     for a release's own local/ part and the releases LOCAL_RELEASES names,
-    made to carry local/'s programs.
+    made to carry local/'s programs;
+  - a REFUSED release, one this tree cannot make whole, has its target too,
+    which reaches no file of release/<name>/.
 """
 import os
 import re
@@ -100,6 +102,7 @@ def from_local(source, build, path):
 
 def main():
     ninja, build, source = sys.argv[1], sys.argv[2], sys.argv[3]
+    refused = set(sys.argv[4:])
     failures = []
     default = inputs(ninja, build, "all")
     try:
@@ -114,6 +117,10 @@ def main():
             reached = inputs(ninja, build, f"release-{name}")
         except RuntimeError as error:
             failures.append(str(error))
+            continue
+        if name in refused:
+            failures.extend(f"release-{name} is refused in this tree and makes {path}"
+                            for path in sorted(reached) if path.startswith(f"release/{name}/"))
             continue
         on_disks = []
         for path in sorted(reached):

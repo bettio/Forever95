@@ -1,0 +1,52 @@
+# Copyright 2026 Davide Bettio <davide@uninstall.it>
+#
+# SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+#
+# forever95_refuse_release (cmake/Release.cmake), held in a project of its own
+# with one release and that one refused: the default build does not meet it;
+# release-part and releases fail and say why; release/ is not there after.
+#
+#   cmake -DMODULE=<cmake/Release.cmake> -DWORK=<folder> -DGENERATOR=<generator>
+#         -DMAKE_PROGRAM=<ninja> -P test_release_refused.cmake
+
+set(reason "a part of it is missing")
+set(failures 0)
+
+function(expect what)
+    if(NOT (${ARGN}))
+        message("FAIL ${what}")
+        math(EXPR count "${failures} + 1")
+        set(failures ${count} PARENT_SCOPE)
+    endif()
+endfunction()
+
+file(REMOVE_RECURSE "${WORK}")
+file(WRITE "${WORK}/CMakeLists.txt"
+     "cmake_minimum_required(VERSION 3.21)\n"
+     "project(refused LANGUAGES NONE)\n"
+     "include(\"${MODULE}\")\n"
+     "forever95_refuse_release(part \"${reason}\")\n")
+execute_process(
+    COMMAND "${CMAKE_COMMAND}" -S "${WORK}" -B "${WORK}/build" -G "${GENERATOR}"
+            "-DCMAKE_MAKE_PROGRAM=${MAKE_PROGRAM}"
+    RESULT_VARIABLE result OUTPUT_VARIABLE said ERROR_VARIABLE said)
+expect("the project is configured: ${said}" result EQUAL 0)
+
+execute_process(COMMAND "${CMAKE_COMMAND}" --build "${WORK}/build"
+                RESULT_VARIABLE result OUTPUT_VARIABLE said ERROR_VARIABLE said)
+string(FIND "${said}" "${reason}" at)
+expect("the default build does not meet it: ${said}" result EQUAL 0 AND at EQUAL -1)
+foreach(target IN ITEMS release-part releases)
+    execute_process(COMMAND "${CMAKE_COMMAND}" --build "${WORK}/build" --target ${target}
+                    RESULT_VARIABLE result OUTPUT_VARIABLE said ERROR_VARIABLE said)
+    string(FIND "${said}" "release-part is not made: ${reason}" at)
+    expect("${target} says why and fails: ${said}" NOT result EQUAL 0 AND at GREATER -1)
+endforeach()
+expect("nothing is written for it" NOT EXISTS "${WORK}/build/release")
+
+if(failures EQUAL 0)
+    file(REMOVE_RECURSE "${WORK}")
+    message("release_refused: PASS")
+else()
+    message("release_refused: FAIL")
+endif()

@@ -39,6 +39,19 @@ function(forever95_add_release name)
     add_dependencies(releases release-${name})
 endfunction()
 
+# forever95_refuse_release(<name> <reason>) is for a tree that cannot make the
+# release whole: release-<name> writes nothing, says why, and fails, and so
+# does releases, which it is part of. A release with a part missing would look
+# like one.
+function(forever95_refuse_release name reason)
+    add_custom_target(release-${name}
+        COMMAND ${CMAKE_COMMAND} -E echo "release-${name} is not made: ${reason}"
+        COMMAND ${CMAKE_COMMAND} -E false
+        VERBATIM)
+    add_dependencies(releases release-${name})
+    set_property(GLOBAL APPEND PROPERTY FOREVER95_REFUSED_RELEASES "${name}")
+endfunction()
+
 # forever95_release_files(<name> [PROGRAMS NAME=PATH...] [FILES NAME=PATH...]
 #                         [TEXTS NAME=PATH...] [TARGETS <target>...])
 # puts a release's own files in release/<name>/: PROGRAMS executable, FILES

@@ -10256,25 +10256,32 @@ if(FOREVER95_GUI)
     # (machine-empty.img) and one with FreeDOS and room for a Windows CD's
     # cabinets (machine-freedos.img); and the scripts that start them in QEMU
     # with the README. No test uses them, and only release-setup makes them,
-    # from master's tip.
-    forever95_add_release(setup)
-    forever95_build_setup_cd(NAME setup_published FIRST_START F95SETUP.EXE BOOT
-                             RELEASE setup/forever95-setup.iso OUT_VARIABLE setup_published_cd)
-    set(setup_empty_disk "${CMAKE_BINARY_DIR}/disks/setup/machine_empty/C.IMG")
-    add_custom_command(
-        OUTPUT "${setup_empty_disk}"
-        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/disks/setup/machine_empty"
-        COMMAND ${Python3_EXECUTABLE} -I -c "open(r'${setup_empty_disk}', 'wb').truncate(512 << 20)"
-        COMMENT "Making the empty disk of the setup release"
-        VERBATIM)
-    forever95_build_setup_machine(NAME setup_freedos_release SIZE 256
-                                  RELEASE setup/machine-freedos.img
-                                  OUT_VARIABLE setup_freedos_release_disk)
-    forever95_release_files(setup
-        PROGRAMS "run-qemu.sh=${CMAKE_SOURCE_DIR}/tools/release/setup/run-qemu.sh"
-                 "run-kvm.sh=${CMAKE_SOURCE_DIR}/tools/release/run-kvm.sh"
-        FILES "machine-empty.img=${setup_empty_disk}"
-        TEXTS "README.txt=${CMAKE_SOURCE_DIR}/tools/release/setup/README.txt")
+    # from master's tip. Where bootstrap-tools.sh has not fetched what the CD and
+    # the FreeDOS machine are made of, it is refused.
+    if(FOREVER95_CAN_BOOT_SETUP_CD AND FOREVER95_CAN_BUILD_SETUP_MACHINE)
+        forever95_add_release(setup)
+        forever95_build_setup_cd(NAME setup_published FIRST_START F95SETUP.EXE BOOT
+                                 RELEASE setup/forever95-setup.iso OUT_VARIABLE setup_published_cd)
+        set(setup_empty_disk "${CMAKE_BINARY_DIR}/disks/setup/machine_empty/C.IMG")
+        add_custom_command(
+            OUTPUT "${setup_empty_disk}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/disks/setup/machine_empty"
+            COMMAND ${Python3_EXECUTABLE} -I -c "open(r'${setup_empty_disk}', 'wb').truncate(512 << 20)"
+            COMMENT "Making the empty disk of the setup release"
+            VERBATIM)
+        forever95_build_setup_machine(NAME setup_freedos_release SIZE 256
+                                      RELEASE setup/machine-freedos.img
+                                      OUT_VARIABLE setup_freedos_release_disk)
+        forever95_release_files(setup
+            PROGRAMS "run-qemu.sh=${CMAKE_SOURCE_DIR}/tools/release/setup/run-qemu.sh"
+                     "run-kvm.sh=${CMAKE_SOURCE_DIR}/tools/release/run-kvm.sh"
+            FILES "machine-empty.img=${setup_empty_disk}"
+            TEXTS "README.txt=${CMAKE_SOURCE_DIR}/tools/release/setup/README.txt")
+    else()
+        string(CONCAT refused "FreeDOS's packages, or GRUB's image for a CD, are missing: run "
+                              "tools/bootstrap-tools.sh, then cmake on this tree again")
+        forever95_refuse_release(setup "${refused}")
+    endif()
     # release-qemu (ADR-418): Forever95 booted straight into a program a person
     # names, the program and its DLLs given to run-qemu.sh. boot/ holds the
     # kernel and every module such a boot needs, MODULES.TXT naming each as the
@@ -10324,15 +10331,28 @@ if(FOREVER95_GUI)
         TARGETS forever95.elf)
     # The build's own graph holds that release/ holds only what the release
     # targets make, each after release_guard, and nothing made from local/
-    # outside a release's own local/ (ADR-418).
+    # outside a release's own local/ (ADR-418); and that a refused release
+    # makes nothing.
     if(CMAKE_GENERATOR MATCHES "Ninja")
+        get_property(refused_releases GLOBAL PROPERTY FOREVER95_REFUSED_RELEASES)
         add_test(NAME tools.release
             COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_release.py"
-                    "${CMAKE_MAKE_PROGRAM}" "${CMAKE_BINARY_DIR}" "${CMAKE_SOURCE_DIR}")
+                    "${CMAKE_MAKE_PROGRAM}" "${CMAKE_BINARY_DIR}" "${CMAKE_SOURCE_DIR}"
+                    ${refused_releases})
         set_tests_properties(tools.release PROPERTIES
             LABELS "host"
             PASS_REGULAR_EXPRESSION "release: PASS")
     endif()
+    # A release a tree cannot make whole, in a project of its own: its target
+    # and releases say why and fail, and nothing is written.
+    add_test(NAME tools.release_refused
+        COMMAND ${CMAKE_COMMAND} "-DMODULE=${CMAKE_SOURCE_DIR}/cmake/Release.cmake"
+                "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/release_refused"
+                "-DGENERATOR=${CMAKE_GENERATOR}" "-DMAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}"
+                -P "${CMAKE_SOURCE_DIR}/tests/tools/test_release_refused.cmake")
+    set_tests_properties(tools.release_refused PROPERTIES
+        LABELS "host"
+        PASS_REGULAR_EXPRESSION "release_refused: PASS")
     # The scripts a release starts its machine with, by the QEMU command each
     # prints: the release's disk never written, its CDs read only, the options.
     add_test(NAME tools.release_scripts
