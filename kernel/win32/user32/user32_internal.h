@@ -343,6 +343,12 @@ void user32_repairs_run(const GuiCall *call, const User32Repairs *repairs);
 bool user32_owes_whole(const GuiWindow *window);
 
 /**
+ * @brief Hand an area of the screen to the windows it holds, from the top
+ *        down, and draw the calling thread's now
+ */
+void user32_share_screen(const GuiCall *call, RECT area);
+
+/**
  * @brief What a placement touched in a window that clips its children, handed to them and to it
  *
  * @param area The touched area, a region of the pool in screen coordinates; the
@@ -1948,6 +1954,15 @@ bool user32_restore_bits(const GuiWindow *window, const GuiRegion *seen, RECT *o
  *        pop-up above it keeps; NULL for the desktop
  */
 void user32_saved_bits_touched(const GuiWindow *window, RECT area);
+
+/** @brief The same, in what the levels of an open menu keep (menu_track.c) */
+void user32_menu_bits_touched(const GuiWindow *window, RECT area);
+
+/**
+ * @brief Whether what a window draws may lie under @p keeper: not the keeper's
+ *        own, nor a window's above it; always for the desktop, NULL
+ */
+bool user32_lies_under(const GuiWindow *window, const GuiWindow *keeper);
 
 /**
  * @brief A window placed anew, from @p old: a pop-up keeping bits gives its

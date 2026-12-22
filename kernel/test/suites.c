@@ -12385,6 +12385,7 @@ static const StatusCheck gui_clip_paint_checks[] = {
 
 static const StatusCheck gui_menu_waits_checks[] = {
     {"gui_menu_waits_posted", APP_GUI_MENU_WAITS_POSTED},
+    {"gui_menu_waits_drawn_under", APP_GUI_MENU_WAITS_DRAWN_UNDER},
     {"gui_menu_waits_mark_kept", APP_GUI_MENU_WAITS_MARK_KEPT},
     {"gui_menu_waits_second_press", APP_GUI_MENU_WAITS_SECOND_PRESS},
 };

@@ -793,29 +793,35 @@ static void copy_bits(RECT rect, bool restore)
     copy_bits_with(rect, rect, saved_bits, SAVED_BITS_WIDTH, restore);
 }
 
+bool user32_lies_under(const GuiWindow *window, const GuiWindow *keeper)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+
+    if (window == NULL) {
+        return true;
+    }
+    for (const GuiWindow *up = window; up != NULL; up = gui_window_parent(windows, up)) {
+        if (up == keeper) {
+            return false;
+        }
+    }
+
+    return gui_window_depth(windows, gui_window_root(windows, window)) >=
+           gui_window_depth(windows, keeper);
+}
+
 /*
  * A window under the one keeping bits painted @p area of the screen, or the
  * desktop did (@p window NULL): the keeper, its own windows and those above
- * it cover nothing it keeps.
+ * it cover nothing it keeps. An open menu's levels keep theirs apart.
  */
 void user32_saved_bits_touched(const GuiWindow *window, RECT area)
 {
-    GuiWindows *windows = &user32_desktop()->windows;
     const GuiWindow *keeper = user32_window(saved_bits_owner);
 
-    if (keeper == NULL) {
+    user32_menu_bits_touched(window, area);
+    if (keeper == NULL || !user32_lies_under(window, keeper)) {
         return;
-    }
-    if (window != NULL) {
-        for (const GuiWindow *up = window; up != NULL; up = gui_window_parent(windows, up)) {
-            if (up->hwnd == saved_bits_owner) {
-                return;
-            }
-        }
-        if (gui_window_depth(windows, gui_window_root(windows, window)) <
-            gui_window_depth(windows, keeper)) {
-            return;
-        }
     }
 
     saved_bits_stale = gui_rect_union(saved_bits_stale, gui_rect_intersect(area, saved_bits_rect));
@@ -1648,6 +1654,43 @@ void user32_share_out(const GuiCall *call, GuiWindow *window, uint32_t area)
     RECT share = within_parents(&user32_desktop()->windows, window, window->client);
 
     (void) give_turn(call, window, share, area, false, false);
+}
+
+/*
+ * An area of the screen handed to the windows there and drawn now, frames
+ * and backgrounds, as a parent's is to its children: what an open menu
+ * covered and no longer keeps as it is (Q41MDIB, btn_close).
+ */
+void user32_share_screen(const GuiCall *call, RECT area)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    GuiWindowList reached;
+    RECT screen = gui_screen_rect();
+    uint32_t left = user32_region_new();
+    bool more = user32_region_set_rect(left, gui_rect_intersect(area, screen));
+
+    user32_paint_desktop(area);
+    gui_window_list_start(windows, &reached);
+    for (uint32_t depth = 0; more; depth++) {
+        GuiWindow *window = gui_window_at_depth(windows, depth);
+
+        if (window == NULL) {
+            break;
+        }
+        if (window->visible && !gui_rect_is_empty(gui_rect_intersect(window->window, area))) {
+            gui_window_list_add(windows, &reached, window);
+            more = give_area(call, window, screen, left, false, true);
+        }
+    }
+    user32_region_free(left);
+
+    for (uint32_t index = 0; index < reached.count; index++) {
+        const GuiWindow *window = gui_window_list_at(windows, &reached, index);
+
+        if (window != NULL && window->owner_tid == call->context.tid) {
+            user32_paint_now(call, window->hwnd);
+        }
+    }
 }
 
 void user32_owe_whole(const GuiCall *call, GuiWindow *window)

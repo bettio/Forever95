@@ -2096,6 +2096,7 @@
 
 /* gui.menu_waits, one bit per thing a program does while its menu is open. */
 #define APP_GUI_MENU_WAITS_POSTED 0x0001
+#define APP_GUI_MENU_WAITS_DRAWN_UNDER 0x0002
 #define APP_GUI_MENU_WAITS_MARK_KEPT 0x0004
 #define APP_GUI_MENU_WAITS_SECOND_PRESS 0x0008
 

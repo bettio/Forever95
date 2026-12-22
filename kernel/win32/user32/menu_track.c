@@ -36,7 +36,7 @@
  * loop draws itself as it changes. It keeps what was under it and puts it
  * back when it goes, as Windows 95's menu class, which saves the bits under
  * it, does: the windows under a menu are not asked to paint when it closes
- * (Q20MENU).
+ * (Q20MENU), but for what they drew there meanwhile (Q41MDIB, btn_close).
  */
 
 #define WM_INITMENU 0x0116U
@@ -89,6 +89,17 @@ typedef struct
 #define MENU_SAVED_PIXELS ((uint32_t) GUI_SCREEN_BOOT_WIDTH * (uint32_t) GUI_SCREEN_BOOT_HEIGHT)
 
 static uint32_t *saved_pixels;
+
+/*
+ * The windows of the levels that keep pixels, where they are, and the box of
+ * what windows under them drew since: that is painted again, not put back.
+ */
+static struct
+{
+    uint32_t hwnd;
+    RECT rect;
+    RECT stale;
+} keepers[GUI_MENU_DEPTH];
 
 /*
  * What a level's owner-drawn items still wait for from their owner: to be
@@ -371,8 +382,11 @@ bool user32_menu_track_init(PhysAllocator *allocator)
     return true;
 }
 
-/* Save or restore what a level covers, row by row, from @p at in the saved pixels. */
-static void keep_pixels(RECT rect, bool restore, uint32_t at)
+/*
+ * Save what a level covers, or restore it but for @p stale, row by row, from
+ * @p at in the saved pixels.
+ */
+static void keep_pixels(RECT rect, bool restore, uint32_t at, RECT stale)
 {
     GfxSurface *surface = user32_surface();
     GuiRegion area;
@@ -386,20 +400,67 @@ static void keep_pixels(RECT rect, bool restore, uint32_t at)
     uint32_t stride = (uint32_t) (kept.right - kept.left);
 
     gui_region_init(&area, kept);
+    if (!gui_rect_is_empty(stale)) {
+        gui_region_subtract(&area, stale);
+    }
     user32_draw_begin(&area);
-    for (int32_t y = kept.top; y < kept.bottom; y++) {
-        uint32_t *row = gfx_surface_row(surface, (uint32_t) y);
-        uint32_t *copy = &saved_pixels[at + (uint32_t) (y - kept.top) * stride];
+    for (uint32_t piece = 0; piece < area.count; piece++) {
+        RECT part = area.rects[piece];
 
-        for (int32_t x = kept.left; x < kept.right; x++) {
-            if (restore) {
-                row[x] = copy[x - kept.left];
-            } else {
-                copy[x - kept.left] = row[x];
+        for (int32_t y = part.top; y < part.bottom; y++) {
+            uint32_t *row = gfx_surface_row(surface, (uint32_t) y);
+            uint32_t *copy = &saved_pixels[at + (uint32_t) (y - kept.top) * stride];
+
+            for (int32_t x = part.left; x < part.right; x++) {
+                if (restore) {
+                    row[x] = copy[x - kept.left];
+                } else {
+                    copy[x - kept.left] = row[x];
+                }
             }
         }
     }
     user32_draw_end();
+}
+
+/* A level's window keeps pixels from now on; @return false when no more can. */
+static bool keeper_add(uint32_t hwnd, RECT rect)
+{
+    for (uint32_t index = 0; index < GUI_MENU_DEPTH; index++) {
+        if (keepers[index].hwnd == 0) {
+            keepers[index].hwnd = hwnd;
+            keepers[index].rect = rect;
+            keepers[index].stale = (RECT) {0, 0, 0, 0};
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/* A level's window keeps none any more: what it kept that no longer holds. */
+static RECT keeper_drop(uint32_t hwnd)
+{
+    for (uint32_t index = 0; index < GUI_MENU_DEPTH; index++) {
+        if (keepers[index].hwnd == hwnd) {
+            keepers[index].hwnd = 0;
+            return keepers[index].stale;
+        }
+    }
+
+    return (RECT) {0, 0, 0, 0};
+}
+
+void user32_menu_bits_touched(const GuiWindow *window, RECT area)
+{
+    for (uint32_t index = 0; index < GUI_MENU_DEPTH; index++) {
+        const GuiWindow *keeper = user32_window(keepers[index].hwnd);
+
+        if (keeper != NULL && user32_lies_under(window, keeper)) {
+            keepers[index].stale =
+                gui_rect_union(keepers[index].stale, gui_rect_intersect(area, keepers[index].rect));
+        }
+    }
 }
 
 /* The open popup, or the part of it @p area covers, drawn as it is. */
@@ -542,10 +603,10 @@ static bool show_level(MenuLoop *loop, uint32_t popup, RECT rect)
     loop->popup_rect = rect;
     loop->selected = GUI_MENU_NO_POSITION;
     loop->save_at = loop->save_next;
-    loop->saved =
-        saved_pixels != NULL && !loop->quiet && loop->save_next + size <= MENU_SAVED_PIXELS;
+    loop->saved = saved_pixels != NULL && !loop->quiet &&
+                  loop->save_next + size <= MENU_SAVED_PIXELS && keeper_add(hwnd, rect);
     if (loop->saved) {
-        keep_pixels(rect, false, loop->save_at);
+        keep_pixels(rect, false, loop->save_at, (RECT) {0, 0, 0, 0});
         loop->save_next += size;
     }
     draw_popup(loop);
@@ -593,14 +654,20 @@ static void close_popup(MenuLoop *loop)
         return;
     }
 
-    RECT rect = loop->popup_rect;
+    RECT owed = loop->popup_rect;
 
+    if (loop->saved) {
+        owed = keeper_drop(loop->popup_window);
+    }
     user32_menu_window_give_back(loop->popup_window);
     if (loop->saved) {
-        keep_pixels(rect, true, loop->save_at);
+        keep_pixels(loop->popup_rect, true, loop->save_at, owed);
         loop->save_next = loop->save_at;
+        if (!gui_rect_is_empty(owed)) {
+            user32_share_screen(loop->call, owed);
+        }
     } else {
-        user32_uncover(loop->call, rect, 0);
+        user32_uncover(loop->call, owed, 0);
     }
     mark_hilite(loop->popup, loop->selected, GUI_MENU_NO_POSITION);
     loop->system_open = false;

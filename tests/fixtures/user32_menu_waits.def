@@ -4,6 +4,8 @@ RegisterClassA@4
 CreateWindowExA@48
 DestroyWindow@4
 ShowWindow@8
+UpdateWindow@4
+InvalidateRect@12
 PeekMessageA@20
 DispatchMessageA@4
 SendMessageA@16
@@ -18,5 +20,11 @@ SetMenu@8
 GetMenuState@12
 GetMenuItemRect@16
 FindWindowA@8
+GetWindowRect@8
 keybd_event@16
 mouse_event@20
+GetDC@4
+ReleaseDC@8
+BeginPaint@8
+EndPaint@8
+FillRect@12

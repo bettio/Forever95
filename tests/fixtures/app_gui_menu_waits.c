@@ -11,6 +11,8 @@
  * step taken from inside WM_ENTERIDLE:
  *   - a message it posts is dispatched, and the owner told again after it that
  *     the menu is idle (Q41MDIB, remax);
+ *   - what it draws under the menu is there once the menu has closed, and none
+ *     of it comes over the menu (Q41MDIB, btn_close);
  *   - an item put in front of the open one leaves that one marked, as Windows
  *     95 takes the mark off a place (Q41MDIB, bar);
  *   - a second press on the menu's title, no double click's, closes it as it
@@ -47,6 +49,16 @@ typedef struct
 
 typedef struct
 {
+    void *hdc;
+    int fErase;
+    RECT rcPaint;
+    int fRestore;
+    int fIncUpdate;
+    unsigned char rgbReserved[32];
+} PAINTSTRUCT;
+
+typedef struct
+{
     void *hwnd;
     unsigned int message;
     unsigned int wParam;
@@ -74,6 +86,8 @@ __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
                                                      void *hMenu, void *hInstance, void *lpParam);
 __declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
 __declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
+__declspec(dllimport) int __stdcall UpdateWindow(void *hWnd);
+__declspec(dllimport) int __stdcall InvalidateRect(void *hWnd, const RECT *lpRect, int bErase);
 __declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd, unsigned int wMsgFilterMin,
                                                  unsigned int wMsgFilterMax, unsigned int wRemoveMsg);
 __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
@@ -99,12 +113,22 @@ __declspec(dllimport) int __stdcall GetMenuItemRect(void *hWnd, void *hMenu, uns
                                                     RECT *lprcItem);
 __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
                                                   const char *lpWindowName);
+__declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
                                                  unsigned long dwFlags, unsigned long dwExtraInfo);
 __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned long dx,
                                                  unsigned long dy, unsigned long cButtons,
                                                  unsigned long dwExtraInfo);
+__declspec(dllimport) void *__stdcall GetDC(void *hWnd);
+__declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
+__declspec(dllimport) void *__stdcall BeginPaint(void *hWnd, PAINTSTRUCT *lpPaint);
+__declspec(dllimport) int __stdcall EndPaint(void *hWnd, const PAINTSTRUCT *lpPaint);
+__declspec(dllimport) int __stdcall FillRect(void *hDC, const RECT *lprc, void *hbr);
+__declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int nYPos);
+__declspec(dllimport) void *__stdcall CreateSolidBrush(unsigned long crColor);
+__declspec(dllimport) int __stdcall DeleteObject(void *hObject);
 
+#define WM_PAINT 0x000FU
 #define WM_COMMAND 0x0111U
 #define WM_SYSCOMMAND 0x0112U
 #define WM_ENTERIDLE 0x0121U
@@ -126,6 +150,8 @@ __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned
 #define MOUSEEVENTF_ABSOLUTE 0x8000UL
 #define SCREEN_WIDTH 640UL
 #define SCREEN_HEIGHT 480UL
+#define WHITE 0x00FFFFFFUL
+#define RED 0x000000FFUL
 
 /* How long a menu may stay open before the watcher closes it, and how often it looks. */
 #define STUCK_LOOKS 40
@@ -137,6 +163,7 @@ typedef enum
     StepNone,
     StepPost,
     StepPosted,
+    StepDraw,
     StepInsert,
     StepPressAgain,
     StepLeave
@@ -150,6 +177,8 @@ static volatile int stuck;
 static volatile int done;
 static int posted_inside;
 static int commands;
+static int menu_whole;
+static unsigned long color = WHITE;
 static RECT title;
 
 static void escape(void)
@@ -172,6 +201,29 @@ static void click_at(unsigned long x, unsigned long y)
     mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
 }
 
+static unsigned long pixel_at(int x, int y)
+{
+    void *screen = GetDC(0);
+    unsigned long pixel = GetPixel(screen, x, y);
+
+    ReleaseDC(0, screen);
+
+    return pixel;
+}
+
+/* The owner draws all of itself in another colour; none of it may show on the menu's own edge. */
+static void draw_under(void)
+{
+    RECT popup;
+
+    color = RED;
+    InvalidateRect(window_m, 0, 0);
+    UpdateWindow(window_m);
+    menu_whole = GetWindowRect(FindWindowA("#32768", 0), &popup) &&
+                 pixel_at((int) popup.left + 1, (int) popup.top + 10) != RED &&
+                 pixel_at((int) popup.right + 5, (int) popup.top + 10) == RED;
+}
+
 static void take_step(void)
 {
     step_t now = step;
@@ -184,6 +236,10 @@ static void take_step(void)
         break;
     case StepPosted:
         posted_inside *= 2;
+        escape();
+        break;
+    case StepDraw:
+        draw_under();
         escape();
         break;
     case StepInsert:
@@ -214,6 +270,17 @@ static long __stdcall m_proc(void *hwnd, unsigned int message, unsigned int wpar
     }
     if (message == WM_COMMAND) {
         commands++;
+        return 0;
+    }
+    if (message == WM_PAINT) {
+        PAINTSTRUCT paint;
+        RECT whole = {0, 0, 640, 480};
+        void *dc = BeginPaint(hwnd, &paint);
+        void *brush = CreateSolidBrush(color);
+
+        FillRect(dc, &whole, brush);
+        DeleteObject(brush);
+        EndPaint(hwnd, &paint);
         return 0;
     }
 
@@ -264,9 +331,17 @@ static int by_keys(step_t first)
 static unsigned long check_steps(void)
 {
     unsigned long checks = 0;
+    RECT popup_place;
 
     if (by_keys(StepPost) && posted_inside == 2) {
         checks |= APP_GUI_MENU_WAITS_POSTED;
+    }
+
+    GetMenuItemRect(window_m, bar, 0, &title);
+    popup_place = title;
+    if (by_keys(StepDraw) && menu_whole &&
+        pixel_at((int) popup_place.left + 10, (int) popup_place.bottom + 15) == RED) {
+        checks |= APP_GUI_MENU_WAITS_DRAWN_UNDER;
     }
 
     if (by_keys(StepInsert) && (GetMenuState(bar, 0, MF_BYPOSITION) & MF_HILITE) == 0 &&
