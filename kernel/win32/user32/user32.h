@@ -332,7 +332,12 @@ extern "C" {
     X(EnumDisplaySettingsA)                                                                        \
     X(LoadStringW)                                                                                 \
     X(wsprintfW)                                                                                   \
-    X(LoadCursorFromFileA)
+    X(LoadCursorFromFileA)                                                                         \
+    X(CopyIcon)                                                                                    \
+    X(WindowFromDC)                                                                                \
+    X(SetWindowContextHelpId)                                                                      \
+    X(GetWindowContextHelpId)                                                                      \
+    X(DrawTextW)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_LoadCursorFromFileA(const char *lpFileName);
@@ -373,6 +378,7 @@ DWORD WINAPI u32_GetDCEx(DWORD hWnd, DWORD hrgnClip, DWORD flags);
 DWORD WINAPI u32_LoadImageA(DWORD hInst, const char *name, DWORD type, LONG cx, LONG cy,
                             DWORD fuLoad);
 DWORD WINAPI u32_CopyImage(DWORD h, DWORD type, LONG cx, LONG cy, DWORD flags);
+DWORD WINAPI u32_CopyIcon(DWORD hIcon);
 DWORD WINAPI u32_CreateIconIndirect(const ICONINFO *piconinfo);
 DWORD WINAPI u32_CreateIcon(DWORD hInstance, LONG nWidth, LONG nHeight, DWORD cPlanes,
                             DWORD cBitsPixel, const uint8_t *lpbANDbits, const uint8_t *lpbXORbits);
@@ -516,6 +522,9 @@ DWORD WINAPI u32_FindWindowExA(DWORD hwndParent, DWORD hwndChildAfter, const cha
                                const char *lpszWindow);
 LONG WINAPI u32_MapWindowPoints(DWORD hWndFrom, DWORD hWndTo, POINT *lpPoints, DWORD cPoints);
 DWORD WINAPI u32_WindowFromPoint(LONG x, LONG y);
+DWORD WINAPI u32_WindowFromDC(DWORD hDC);
+BOOL WINAPI u32_SetWindowContextHelpId(DWORD hWnd, DWORD dwContextHelpId);
+DWORD WINAPI u32_GetWindowContextHelpId(DWORD hWnd);
 DWORD WINAPI u32_GetWindowThreadProcessId(DWORD hWnd, DWORD *lpdwProcessId);
 DWORD WINAPI u32_GetForegroundWindow(void);
 DWORD WINAPI u32_SetActiveWindow(DWORD hWnd);
@@ -914,10 +923,12 @@ void user32_class_probe(void);
  */
 #define USER32_W95_STUBS(X)                                                                        \
     X(LoadStringW, 4, 0)                                                                           \
-    X(wsprintfW, 0, 0)
+    X(wsprintfW, 0, 0)                                                                             \
+    X(DrawTextW, 5, 0)
 
 #define U32_W95_STUB_PARAMS_0 void
 #define U32_W95_STUB_PARAMS_4 DWORD, DWORD, DWORD, DWORD
+#define U32_W95_STUB_PARAMS_5 DWORD, DWORD, DWORD, DWORD, DWORD
 
 #define USER32_DECLARE_W95_STUB(name, dwords, answer)                                              \
     DWORD WINAPI u32_##name(U32_W95_STUB_PARAMS_##dwords);

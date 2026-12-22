@@ -104,6 +104,8 @@ typedef struct GuiWindow
     uint32_t owner_hwnd;
     /* A child's id: the hMenu it was created with. */
     uint32_t id;
+    /* SetWindowContextHelpId's, 0 to start with. */
+    uint32_t help_id;
     /* A top-level window's menu, or 0. */
     uint32_t menu;
     /* The icons WM_SETICON gave it, small and big, or 0: its class's show otherwise. */

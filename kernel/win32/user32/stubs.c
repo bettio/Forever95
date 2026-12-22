@@ -27,6 +27,7 @@ USER32_W95_STUBS(USER32_CHECK_W95_STUB)
 #define U32_W95_STUB_ARGS_4                                                                        \
     DWORD a0 U32_W95_STUB_UNUSED, DWORD a1 U32_W95_STUB_UNUSED, DWORD a2 U32_W95_STUB_UNUSED,      \
         DWORD a3 U32_W95_STUB_UNUSED
+#define U32_W95_STUB_ARGS_5 U32_W95_STUB_ARGS_4, DWORD a4 U32_W95_STUB_UNUSED
 
 /*
  * The answer and the last error are the whole of what they do: no argument

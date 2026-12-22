@@ -996,7 +996,9 @@ static bool own_unshared(const GuiCall *call, uint32_t handle)
  * for 0), resized as LoadImageA resizes (Q37ICON copy16: 2x2 blocks
  * averaged); with LR_COPYFROMRESOURCE loaded again from the resource it came
  * from, which may hold a picture of that size; with LR_COPYRETURNORG the
- * original when the size is its own (Q37ICON copy, org=yes).
+ * original when the size is its own (Q37ICON copy, org=yes). It is what the
+ * type asked for says it is: a cursor copied as an icon keeps its hot spot
+ * and reads back as an icon (Q113SMAL cursor).
  */
 static uint32_t copy_icon(const GuiCall *call, uint32_t handle, uint32_t type, LONG cx, LONG cy,
                           uint32_t flags)
@@ -1031,11 +1033,15 @@ static uint32_t copy_icon(const GuiCall *call, uint32_t handle, uint32_t type, L
         copy = icon_resized(call->context.pid, from, request.width, request.height,
                             from->mono || request.mono, cursor);
     }
-    if (copy != NULL && (flags & LR_COPYDELETEORG) != 0 && own_unshared(call, handle)) {
+    if (copy == NULL) {
+        return 0;
+    }
+    copy->cursor = type == IMAGE_CURSOR;
+    if ((flags & LR_COPYDELETEORG) != 0 && own_unshared(call, handle)) {
         icon_destroy(handle);
     }
 
-    return copy != NULL ? copy->handle : 0;
+    return copy->handle;
 }
 
 DWORD WINAPI u32_CopyImage(DWORD h, DWORD type, LONG cx, LONG cy, DWORD flags)
@@ -1056,6 +1062,12 @@ DWORD WINAPI u32_CopyImage(DWORD h, DWORD type, LONG cx, LONG cy, DWORD flags)
     gui_gateway_leave(&call);
 
     return copy;
+}
+
+/* CopyImage asked for an icon, whatever it is given (PROVISIONAL). */
+DWORD WINAPI u32_CopyIcon(DWORD hIcon)
+{
+    return u32_CopyImage(hIcon, IMAGE_ICON, 0, 0, 0);
 }
 
 /*

@@ -463,6 +463,62 @@ DWORD WINAPI u32_WindowFromPoint(LONG x, LONG y)
     return hwnd;
 }
 
+/*
+ * The window a DC draws in, whichever program's: the desktop for the
+ * screen's, none for a DC a program made (Q113SMAL from). Windows 95 still
+ * names the window of a DC given back to its cache; here that HDC names
+ * nothing.
+ */
+DWORD WINAPI u32_WindowFromDC(DWORD hDC)
+{
+    GuiCall call;
+    DWORD hwnd = 0;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hDC);
+
+    if (dc != NULL && !dc->memory && !dc->information && !dc->created) {
+        hwnd = dc->hwnd != 0 ? dc->hwnd : USER32_DESKTOP_WINDOW;
+    }
+
+    gui_gateway_leave(&call);
+
+    return hwnd;
+}
+
+/* Each window's own: a child has none of its parent's (Q113SMAL help). */
+BOOL WINAPI u32_SetWindowContextHelpId(DWORD hWnd, DWORD dwContextHelpId)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpWindowLong);
+
+    GuiWindow *window = user32_window(hWnd);
+
+    if (window != NULL) {
+        window->help_id = dwContextHelpId;
+    }
+
+    gui_gateway_leave(&call);
+
+    return window != NULL ? TRUE : FALSE;
+}
+
+DWORD WINAPI u32_GetWindowContextHelpId(DWORD hWnd)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiWindow *window = user32_window(hWnd);
+    DWORD help_id = window != NULL ? window->help_id : 0;
+
+    gui_gateway_leave(&call);
+
+    return help_id;
+}
+
 DWORD WINAPI u32_GetWindowThreadProcessId(DWORD hWnd, DWORD *lpdwProcessId)
 {
     GuiCall call;

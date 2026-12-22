@@ -13179,6 +13179,16 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|mouse\\|"
         LABELS "gui;gfx")
 
+    # USER32's small calls of a viewer's setup and of MFC's programs: CopyIcon,
+    # the help ids, WindowFromDC and DrawTextW, which only fails. Windows 95
+    # still names the window of a DC given back to its cache; here that HDC
+    # names nothing.
+    forever95_add_w95t_test(Q113SMAL
+        "68ff3628934e0b9456107c26d8db01142b3900834b9e9f4103876e2bfffc45ed"
+        REPLACE "|released=win|" "|released=null|"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        LABELS gui)
+
     # Windows 95's structured exception handling (Q100SEH, run 12), held
     # whole, each case in a child of its own (ADR-263, ADR-265): RaiseException's
     # record and CONTEXT, the dispatch's order, flags and answers, RtlUnwind,
