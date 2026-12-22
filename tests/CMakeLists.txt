@@ -30224,6 +30224,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "CHECK: vwin32_disk_file PASS"
             "CHECK: vwin32_disk_again PASS"
             "CHECK: vwin32_disk_stack_balance PASS"
+            "CHECK: vwin32_disk_kept_shape PASS"
             "COMPONENT_OUT: fat_d: D: mounted, 1 sectors a cluster"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"

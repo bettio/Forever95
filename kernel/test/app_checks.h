@@ -3123,6 +3123,7 @@
 #define APP_VWIN32_DISK_FILE 0x0040
 #define APP_VWIN32_DISK_AGAIN 0x0080
 #define APP_VWIN32_DISK_STACK_BALANCE 0x0100
+#define APP_VWIN32_DISK_KEPT_SHAPE 0x0200
 
 /* fs.profile, one bit per check the profile files program makes (ADR-191). */
 #define APP_FS_PROFILE_CACHE 0x0001

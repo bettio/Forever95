@@ -13,9 +13,10 @@
  * the record, and a sector of the new partition refused to the call that
  * writes records; the partition's parameters as 440Dh gives them, from which
  * a FAT32 volume is made, sector by sector, under the formatting lock; and
- * once unlocked, a drive that keeps a file. Before that the disk is one FAT32
- * volume with no record, whose sectors are then all the volume's; and at the
- * end another record makes another partition, whose parameters are its own. It
+ * once that is gone, a drive that keeps a file, its parameters those of its
+ * boot sector when it was locked. Before that the disk is one FAT32 volume
+ * with no record, whose sectors are then all the volume's; and at the end
+ * another record makes another partition, whose parameters are its own. It
  * reports what it found in its exit status (ADR-029).
  */
 
@@ -386,11 +387,36 @@ static int check_parameters(void)
            u16_at(parameters + 46) == 6;
 }
 
-/* A FAT32 volume from those parameters and no more. */
+/* A FAT32 volume from those parameters and no more, a drive once the formatting lock is gone. */
 static int check_formatted(void)
 {
     return volume_call(LOCK_VOLUME, 0, FORMATTING) && make_volume(0) &&
-           volume_call(UNLOCK_VOLUME, 0, 0) && volume_call(UNLOCK_VOLUME, 0, 0) && is_fat32();
+           volume_call(UNLOCK_VOLUME, 0, 0) && is_fat32() && volume_call(UNLOCK_VOLUME, 0, 0) &&
+           is_fat32();
+}
+
+/*
+ * The parameters stay those the boot sector had when the volume was locked,
+ * whatever the program makes of the sector after: here 62 sectors a track,
+ * which no new volume would have.
+ */
+static int check_kept_shape(void)
+{
+    static unsigned char boot[SECTOR];
+    int right;
+
+    if (!volume_call(LOCK_VOLUME, 0, 0) || !read_volume(0, boot)) {
+        return 0;
+    }
+    boot[24] = 62;
+    right = write_volume(0, 1, boot) && volume_call(UNLOCK_VOLUME, 0, 0) &&
+            volume_call(LOCK_VOLUME, 0, 0) && write_volume(0, 1, zeros);
+    clear(parameters, sizeof(parameters));
+    right = right && volume_call(DEVICE_PARAMETERS, 0, (unsigned long) parameters) &&
+            u16_at(parameters + 20) == 62;
+    boot[24] = 63;
+
+    return right && write_volume(0, 1, boot) && volume_call(UNLOCK_VOLUME, 0, 0) && is_fat32();
 }
 
 static int check_file(void)
@@ -462,6 +488,9 @@ void mainCRTStartup(void)
     }
     if (check_file()) {
         checks |= APP_VWIN32_DISK_FILE;
+    }
+    if (check_kept_shape()) {
+        checks |= APP_VWIN32_DISK_KEPT_SHAPE;
     }
     if (check_again()) {
         checks |= APP_VWIN32_DISK_AGAIN;

@@ -9,16 +9,16 @@
  *
  * What the probe of VWIN32's writes does not reach (ADR-602), over the disk
  * tests/disks/mount.txt makes. A sector written past FatFs is what everyone
- * reads next: a file kept open, a directory just looked into, the FAT the
- * free clusters are counted in. A volume with a file open is not mounted
- * again when its lock goes, or the file would be lost. What the INI calls
- * still hold is on the disk once the volume is locked, and a folder being
- * watched refuses level 0, while a thread that only asks the drive for a file
- * does not, however often. And a program that ends with the volume locked and
- * its boot sector wiped, this one started again, leaves a volume with no file
- * system, whose parameters are still the old ones, and which a lock and the
- * sector put back make whole. It reports what it found in its exit status
- * (ADR-029).
+ * reads next: a file kept open, a directory just looked into, also while the
+ * volume is still locked, the FAT the free clusters are counted in. A volume
+ * with a file open is not mounted again when its lock goes, or the file would
+ * be lost. What the INI calls still hold is on the disk once the volume is
+ * locked, and a folder being watched refuses level 0, while a thread that only
+ * asks the drive for a file does not, however often. And a program that ends
+ * with the volume locked and its boot sector wiped, this one started again,
+ * leaves a volume with no file system, whose parameters are still the old
+ * ones, and which a lock and the sector put back make whole. It reports what
+ * it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -357,8 +357,25 @@ static int check_directory(void)
     SetLastError(0);
     CALL(old = GetFileAttributesA("C:\\RAW.BIN"));
 
-    return after == before && old == INVALID_FILE_ATTRIBUTES &&
-           GetLastError() == ERROR_FILE_NOT_FOUND;
+    if (after != before || old != INVALID_FILE_ATTRIBUTES ||
+        GetLastError() != ERROR_FILE_NOT_FOUND) {
+        return 0;
+    }
+
+    /* The same with the lock still held, so that nothing is mounted again before the look. */
+    if (!locked(1)) {
+        return 0;
+    }
+    CALL(old = GetFileAttributesA("C:\\NEW.BIN"));
+    pattern[offset] = 'T';
+    pattern[offset + 1] = 'W';
+    pattern[offset + 2] = 'O';
+    if (!write_sectors(sector, 1, pattern)) {
+        return 0;
+    }
+    CALL(after = GetFileAttributesA("C:\\TWO.BIN"));
+
+    return unlocked() && old == before && after == before;
 }
 
 /* 7303h's count, which has no cap; GetDiskFreeSpaceA's hides what a 4 GB volume loses. */
