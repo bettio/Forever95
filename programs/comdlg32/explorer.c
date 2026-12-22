@@ -2700,12 +2700,14 @@ static void rect_in_parent(HWND window, RECT *out)
 
 /*
  * The caller's template beside the box's own controls (86T:31-32, 92-103,
- * 121-138). With a stc32 static it is stretched over the standard controls'
- * area and the template's controls past it move as far right and down as it
- * grew; without one the whole template goes below the area, at the
- * template's own width. The box grows to hold the child. A stc32 anywhere
- * but the template's corner moving the standard controls with it is
- * PROVISIONAL. The hook's empty child is as high as the box and 0 wide.
+ * 121-138). With a stc32 static it takes the size of the standard controls'
+ * area, and the template's controls past it move as far right and down as it
+ * grew. One larger than the area, in either direction, shrinks alone: what
+ * was past it stays, and so does the child's size (Q113OPEN, wider, larger,
+ * narrow, flat). Without one the whole template goes below the area, at the
+ * template's own width. The box grows to hold the child. A stc32 away from
+ * the template's corner moves the standard controls as far (CX:72-118). The
+ * hook's empty child is as high as the box and 0 wide.
  */
 static void lay_out_child(ExplorerBox *state, SIZE *size)
 {
@@ -2734,7 +2736,9 @@ static void lay_out_child(ExplorerBox *state, SIZE *size)
 
         rect_in_parent(spot_window, &spot);
         grow_x = client.right - (spot.right - spot.left);
+        grow_x = grow_x > 0 ? grow_x : 0;
         grow_y = client.bottom - (spot.bottom - spot.top);
+        grow_y = grow_y > 0 ? grow_y : 0;
         for (control = GetWindow(state->child, GW_CHILD); control != 0;
              control = GetWindow(control, GW_HWNDNEXT)) {
             RECT at;

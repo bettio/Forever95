@@ -13262,6 +13262,18 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|mouse\\|"
         LABELS "gui;gfx")
 
+    # An Open box with a program's own template, its static 1119 smaller than
+    # the standard controls' area, the same, taller, wider and both, with
+    # controls of its own past it, on its edges and inside: where each goes
+    # when the box makes room, and that nothing moves back for a static larger
+    # than the area. Left out: the file list's window, which Windows 95 makes
+    # only after the program was told that the box is ready.
+    forever95_add_w95t_test(Q113OPEN
+        "75609304d4448cc42b2598a643673c09bda28cb11f7273b8e348e0168d3fd5c8"
+        DISK w95t
+        SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|w=theirs\\|id=1121\\|"
+        LABELS win32)
+
     # The focus follows every activation: shown, placed, activated by a call,
     # given the foreground by one that goes, restored; by a program that keeps
     # WM_ACTIVATE to itself and by one that hands it to DefWindowProcA. With
