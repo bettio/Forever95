@@ -14,7 +14,7 @@
                the one that reads by sector number
 
 The packages are FreeDOS's own zips, as tools/bootstrap-tools.sh fetched them,
-each pinned by tools/freedos-base.txt; the CD carries them as they are, with
+each pinned by tools/freedos-set.txt; the CD carries them as they are, with
 their sources. The boot code is inside FDISK.EXE and SYS.COM, which UPX
 packed: it is unpacked here, each checked against the sums UPX keeps, and
 each sector against the hash it has below.
@@ -82,9 +82,10 @@ def read_list(path):
             fields = line.split()
             if not fields or fields[0].startswith("#"):
                 continue
-            if len(fields) != 4:
-                raise ValueError(f"{path}:{number}: a package, its SHA-256, its size, its group")
-            package = Package(fields[0], fields[1], int(fields[2]), fields[3])
+            if len(fields) != 5:
+                raise ValueError(f"{path}:{number}: a package, its SHA-256, its size, its folder, "
+                                 "its group")
+            package = Package(fields[0], fields[1], int(fields[2]), fields[4])
             if package.group != ALWAYS and package.group not in dict(GROUPS):
                 raise ValueError(f"{path}:{number}: no group is called {package.group}")
             packages.append(package)
@@ -297,7 +298,7 @@ def write_if_changed(path, data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--list", required=True, help="tools/freedos-base.txt")
+    parser.add_argument("--list", required=True, help="tools/freedos-set.txt")
     parser.add_argument("--cache", required=True, help="where the packages' zips are")
     parser.add_argument("--out", required=True, help="the folder FREEDOS.INI and BOOT.BIN go to")
     parser.add_argument("--package", action="append",

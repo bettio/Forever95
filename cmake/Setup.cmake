@@ -23,10 +23,10 @@ else()
                    "opt/freedos's CD driver")
 endif()
 
-# FreeDOS 1.4's base packages (tools/freedos-base.txt), as bootstrap fetched
+# FreeDOS 1.4's packages (tools/freedos-set.txt), as bootstrap fetched
 # them: with them, and GRUB's image for a CD, a Setup CD starts a PC. Without
 # them it is the data CD SETUP.EXE is on, and says nothing of FreeDOS.
-set(FOREVER95_FREEDOS_LIST "${CMAKE_SOURCE_DIR}/tools/freedos-base.txt")
+set(FOREVER95_FREEDOS_LIST "${CMAKE_SOURCE_DIR}/tools/freedos-set.txt")
 set(FOREVER95_FREEDOS_CACHE "${CMAKE_SOURCE_DIR}/opt/.cache-tools")
 set(FOREVER95_FREEDOS_PACKAGES "")
 set(freedos_missing "")

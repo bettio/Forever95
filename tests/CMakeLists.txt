@@ -10552,7 +10552,7 @@ if(FOREVER95_GUI)
     # test, and on FreeDOS's own where bootstrap-tools.sh fetched them.
     add_test(NAME tools.freedos_set
         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_freedos_set.py"
-                "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_SOURCE_DIR}/tools/freedos-base.txt"
+                "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_SOURCE_DIR}/tools/freedos-set.txt"
                 "${CMAKE_SOURCE_DIR}/opt/.cache-tools" "${CMAKE_CURRENT_BINARY_DIR}/freedos_set")
     set_tests_properties(tools.freedos_set PROPERTIES
         LABELS "host"

@@ -200,19 +200,19 @@ if [ "$(cat "$FREEDOS_DIR/.packages-sha256" 2>/dev/null)" != "$FREEDOS_STAMP" ];
     printf '%s\n' "$FREEDOS_STAMP" > "$FREEDOS_DIR/.packages-sha256"
 fi
 
-# Setup's CD carries FreeDOS 1.4's base group (ADR-603), each package's zip as
+# Setup's CD carries packages of FreeDOS 1.4 (ADR-603), each one's zip as
 # FreeDOS's repository serves it, its sources inside: fetched into the cache
-# only, each checked against tools/freedos-base.txt's SHA-256, never unpacked
+# only, each checked against tools/freedos-set.txt's SHA-256, never unpacked
 # here and never committed.
 FREEDOS14_URL="https://www.ibiblio.org/pub/micro/pc-stuff/freedos/files/repositories/1.4"
 mkdir -p "$CACHE_DIR"
-while read -r package digest size _group; do
+while read -r package digest size folder _group; do
     case "$package" in
     '' | '#'*) continue ;;
     esac
-    fetch "FreeDOS 1.4's $package" "$FREEDOS14_URL/base/$package.zip" "$digest" \
+    fetch "FreeDOS 1.4's $package" "$FREEDOS14_URL/$folder/$package.zip" "$digest" \
         "$CACHE_DIR/freedos-$package-$digest.zip"
-done < "$PROJECT_ROOT/tools/freedos-base.txt"
+done < "$PROJECT_ROOT/tools/freedos-set.txt"
 
 log "verifying"
 PATH="$TOOLS_DIR/usr/bin:$TOOLS_DIR/usr/sbin:$PATH"

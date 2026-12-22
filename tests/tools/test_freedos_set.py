@@ -149,7 +149,7 @@ def check_unpacking(freedos_set):
 
 
 def make_package(cache, name, entries):
-    """A package's zip in the cache under its hash; its line for the list, without the group."""
+    """A package's zip in the cache under its hash; its line for the list, without the folder and the group."""
     path = cache / "made.zip"
     with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
         for entry, data in entries:
@@ -168,7 +168,7 @@ def check_set(freedos_set, work):
     second = make_package(cache, "beta", [("BIN/BETA.EXE", b"b" * 1000)])
     long_name = make_package(cache, "gamma", [("BIN/TOOLONGNAME.COM", b"c")])
     listed = work / "list.txt"
-    listed.write_text(f"# two packages\n{first} ALWAYS\n\n{second} DISK\n")
+    listed.write_text(f"# two packages\n{first} base ALWAYS\n\n{second} disk DISK\n")
 
     packages = freedos_set.read_list(str(listed))
     expect("the list's packages in its order", [p.dos_name for p in packages] == ["ALPHA", "BETA"])
@@ -181,14 +181,14 @@ def check_set(freedos_set, work):
            ["DISK=&Disk tools"])
     expect("each line ends CR LF", "\n" not in text.replace("\r\n", ""))
 
-    listed.write_text(f"{long_name} DISK\n")
+    listed.write_text(f"{long_name} base DISK\n")
     refused("a name DOS cannot use is refused", freedos_set.set_text, str(cache),
             freedos_set.read_list(str(listed)))
-    listed.write_text(f"{first} NOWHERE\n")
+    listed.write_text(f"{first} base NOWHERE\n")
     refused("a group nobody knows is refused", freedos_set.read_list, str(listed))
     listed.write_text(f"{first}\n")
     refused("a line without a group is refused", freedos_set.read_list, str(listed))
-    listed.write_text(f"{first} ALWAYS\n")
+    listed.write_text(f"{first} base ALWAYS\n")
     alpha = freedos_set.read_list(str(listed))[0]
     path = Path(freedos_set.package_path(str(cache), alpha))
     path.write_bytes(path.read_bytes() + b"\0")

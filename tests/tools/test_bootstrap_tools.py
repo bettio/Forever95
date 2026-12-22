@@ -39,9 +39,10 @@ PACKAGES = {"qemu-system-x86": ("qemu-system-i386",),
 FREEDOS_13 = {"kernel": ("base", "KERNL386.SYS"), "freecom": ("base", "COMMAND.COM"),
               "udvd2": ("drivers", "UDVD2.SYS"), "shsucdx": ("base", "SHSUCDX.COM"),
               "himemx": ("base", "HIMEMX.EXE"), "jemm": ("base", "JEMM386.EXE")}
-FREEDOS_14 = ("append", "kernel")
+# FreeDOS 1.4's: the repository's folder each is in.
+FREEDOS_14 = {"append": "unix", "kernel": "base"}
 # One file of each kind, by a part of its address.
-KINDS = ("mtools_1.0", "ow-snapshot", "1.3/base/kernel", "1.4/base/append")
+KINDS = ("mtools_1.0", "ow-snapshot", "1.3/base/kernel", "1.4/unix/append")
 PAGE = "<html>Sign in to this network</html>\n"
 
 CURL = r"""#!/bin/sh
@@ -145,7 +146,7 @@ class Machine:
         (folder / "tools").mkdir(parents=True)
         (folder / "bin").mkdir()
         (folder / "tools" / "bootstrap-tools.sh").write_text(script, encoding="utf-8")
-        (folder / "tools" / "freedos-base.txt").write_text(base_list, encoding="ascii")
+        (folder / "tools" / "freedos-set.txt").write_text(base_list, encoding="ascii")
         for name, text in (("curl", CURL), ("dpkg-deb", DPKG_DEB)):
             (folder / "bin" / name).write_text(text, encoding="ascii")
             (folder / "bin" / name).chmod(0o755)
@@ -190,10 +191,10 @@ def made_up(source, server):
         pin(f"FREEDOS_{package.upper()}_SHA256", f"{FREEDOS}/1.3/{group}/{package}.zip",
             archive((f"BIN/{program}", f"APPINFO/{package.upper()}.LSM")))
     base_list = "# The packages.\n"
-    for package in FREEDOS_14:
+    for package, folder in FREEDOS_14.items():
         data = archive((f"BIN/{package.upper()}.EXE", f"SOURCE/{package.upper()}.C"))
-        server.serve(f"{FREEDOS}/1.4/base/{package}.zip", data)
-        base_list += f"{package} {sha256(data)} {len(data)} FILES\n"
+        server.serve(f"{FREEDOS}/1.4/{folder}/{package}.zip", data)
+        base_list += f"{package} {sha256(data)} {len(data)} {folder} FILES\n"
     return script, base_list
 
 
@@ -238,7 +239,7 @@ def main():
             path.write_bytes(page)
     result = machine.run()
     expect("a page an earlier run left is replaced",
-           result.returncode == 0 and server.asked() == [f"{FREEDOS}/1.4/base/append.zip"],
+           result.returncode == 0 and server.asked() == [f"{FREEDOS}/1.4/unix/append.zip"],
            result.stderr[-300:])
 
     shutil.rmtree(work, ignore_errors=True)
