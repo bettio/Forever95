@@ -4717,16 +4717,18 @@ static void report_count(const char *name, uint64_t value)
 }
 
 /*
- * How long drawing takes, which the program says itself, a line for each kind;
- * and, over the display driver, what the program's drawing sent it: how many
- * posts of how many pixels in all, how many of the posts were small, and how
- * long their answers took, the sum and the longest, in the performance
- * counter's steps.
+ * How long drawing takes, which the program says itself, a line for each kind,
+ * and whether each kept to its limit, where it was asked to hold them; and,
+ * over the display driver, what the program's drawing sent it: how many posts
+ * of how many pixels in all, how many of the posts were small, and how long
+ * their answers took, the sum and the longest, in the performance counter's
+ * steps.
  */
 static DisplayTraffic run_draw_speed_suite(const SuiteContext *context)
 {
     static const AppCheck speed_checks[] = {
         {"draw_speed_ended", APP_DRAW_SPEED_ENDED},
+        {"draw_speed_kept", APP_DRAW_SPEED_KEPT},
     };
 
     display_traffic_watch(scheduler_counts);

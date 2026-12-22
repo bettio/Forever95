@@ -59,6 +59,8 @@ typedef struct
     uint32_t height;
     uint32_t pitch;
     GfxFormat format;
+    /* The format is gfx_format_xrgb8888's: a stored pixel is its colour, its top byte 0. */
+    bool plain;
 } GfxSurface;
 
 typedef enum

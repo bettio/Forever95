@@ -1015,10 +1015,214 @@ static void test_dithered(void)
     host_expect_u32("blue the same", white_cells(&brush, quarter, &as_said), 16);
 }
 
+/* ---- every operation, by its definition ------------------------------------- */
+
+/* Wider than two of gfx_blt's runs of pixels and a part of a third. */
+#define PLAIN_WIDTH 150
+#define PLAIN_HEIGHT 7
+#define PLAIN_ROUNDS 24
+
+static uint32_t plain_pixels[2][PLAIN_WIDTH * PLAIN_HEIGHT];
+static uint32_t plain_before[2][PLAIN_WIDTH * PLAIN_HEIGHT];
+static uint32_t plain_seed;
+
+static uint32_t plain_random(uint32_t below)
+{
+    plain_seed = plain_seed * 1103515245U + 12345U;
+
+    return (plain_seed >> 16) % below;
+}
+
+/* Any colour, and black, white and one other often enough for the rules that look for them. */
+static GfxColor plain_color(void)
+{
+    static const GfxColor often[3] = {BLACK, WHITE, GFX_RGB(0x12, 0x80, 0xEE)};
+    uint32_t which = plain_random(6);
+
+    return which < 3 ? often[which] : plain_random(0x10000) << 8 ^ plain_random(0x10000);
+}
+
+/* A bit of the result is the bit of the operation's index that its inputs' bits name. */
+static GfxColor defined_rop(uint8_t index, GfxColor pattern, GfxColor source, GfxColor destination)
+{
+    GfxColor result = 0;
+
+    for (uint32_t inputs = 0; inputs < 8; inputs++) {
+        if ((index >> inputs & 1U) != 0) {
+            result |= ((inputs & 4U) != 0 ? pattern : ~pattern) &
+                      ((inputs & 2U) != 0 ? source : ~source) &
+                      ((inputs & 1U) != 0 ? destination : ~destination);
+        }
+    }
+
+    return result & 0x00FFFFFFU;
+}
+
+/* A source pixel as a destination of one kind or the other takes it (Q34BMP, Q100MONO). */
+static GfxColor defined_source(const GfxSource *source, GfxColor color, bool destination_mono)
+{
+    bool white = gfx_mono_is_white(color);
+
+    if (source->mono) {
+        return destination_mono ? (white ? WHITE : BLACK) : (white ? source->one : source->zero);
+    }
+    if (!destination_mono) {
+        return color;
+    }
+    if (source->to_mono == GfxMonoKey) {
+        white = color == source->key;
+    } else if (source->to_mono == GfxMonoSum) {
+        white = GFX_COLOR_RED(color) + GFX_COLOR_GREEN(color) + GFX_COLOR_BLUE(color) >=
+                GFX_MONO_SUM_THRESHOLD;
+    }
+
+    return white ? WHITE : BLACK;
+}
+
+static bool holds(GfxRect rect, int32_t x, int32_t y)
+{
+    return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
+}
+
+/* What a blit leaves at (x, y), from the pixels as they were before it: @p to and @p from. */
+static uint32_t defined_blt(const GfxBlt *blt, const GfxSurface *to, const GfxSurface *from,
+                            int32_t x, int32_t y)
+{
+    uint32_t stored = gfx_surface_row(to, (uint32_t) y)[x];
+    GfxColor source = BLACK;
+    GfxColor pattern = blt->brush != NULL ? gfx_brush_at(blt->brush, x, y) : BLACK;
+
+    if (!holds(blt->rect, x, y) || !holds(blt->clip, x, y)) {
+        return stored;
+    }
+    if (blt->source != NULL && gfx_rop3_uses_source(blt->rop)) {
+        if (!holds(gfx_surface_bounds(from), x + blt->source_dx, y + blt->source_dy)) {
+            return stored;
+        }
+        source = defined_source(blt->source,
+                                gfx_surface_read(from, (uint32_t) (x + blt->source_dx),
+                                                 (uint32_t) (y + blt->source_dy)),
+                                blt->destination_mono);
+    }
+    if (blt->destination_mono) {
+        pattern = gfx_mono_is_white(pattern) ? WHITE : BLACK;
+    }
+
+    GfxColor result = defined_rop(blt->rop, pattern, source, gfx_surface_unpack(to, stored));
+
+    if (blt->destination_mono) {
+        result = gfx_mono_is_white(result) ? WHITE : BLACK;
+    }
+
+    return gfx_surface_pack(to, result);
+}
+
+/* Whether a random blit of the operation leaves what the definition says, everywhere. */
+static bool blt_as_defined(uint8_t rop)
+{
+    static const GfxFormat formats[3] = {{32, {16, 8}, {8, 8}, {0, 8}},
+                                         {32, {0, 8}, {8, 8}, {16, 8}},
+                                         {32, {11, 5}, {5, 6}, {0, 5}}};
+    static const gfx_mono_rule_t to_mono[3] = {GfxMonoKey, GfxMonoWeighted, GfxMonoSum};
+    GfxSurface surfaces[2];
+    GfxSurface before[2];
+    GfxSource source = {.mono = plain_random(3) == 0,
+                        .zero = plain_color(),
+                        .one = plain_color(),
+                        .key = plain_color(),
+                        .to_mono = to_mono[plain_random(3)]};
+    uint8_t rows[GFX_PATTERN_SIZE];
+    GfxBrush brush;
+    /* On one surface every other time, and then along one row every fourth. */
+    uint32_t from = plain_random(2);
+    int32_t down = plain_random(4) == 0 ? 0 : (int32_t) plain_random(9) - 4;
+    int32_t left = (int32_t) plain_random(PLAIN_WIDTH) - 20;
+    int32_t top = (int32_t) plain_random(PLAIN_HEIGHT) - 2;
+    bool same = true;
+
+    for (uint32_t which = 0; which < 2; which++) {
+        const GfxFormat *format = &formats[plain_random(5) < 3 ? 0 : plain_random(3)];
+
+        (void) gfx_surface_init(&surfaces[which], plain_pixels[which], PLAIN_WIDTH, PLAIN_HEIGHT,
+                                PLAIN_WIDTH * GFX_BYTES_PER_PIXEL, format);
+        (void) gfx_surface_init(&before[which], plain_before[which], PLAIN_WIDTH, PLAIN_HEIGHT,
+                                PLAIN_WIDTH * GFX_BYTES_PER_PIXEL, format);
+        for (uint32_t i = 0; i < PLAIN_WIDTH * PLAIN_HEIGHT; i++) {
+            plain_pixels[which][i] = gfx_surface_pack(&surfaces[which], plain_color());
+        }
+    }
+    memcpy(plain_before, plain_pixels, sizeof(plain_before));
+    for (uint32_t y = 0; y < GFX_PATTERN_SIZE; y++) {
+        rows[y] = (uint8_t) plain_random(256);
+    }
+    if (plain_random(2) == 0) {
+        gfx_brush_bits(&brush, rows, plain_color(), plain_color());
+    } else {
+        gfx_brush_solid(&brush, plain_color());
+    }
+    brush.origin_x = (int32_t) plain_random(20) - 10;
+    brush.origin_y = (int32_t) plain_random(20) - 10;
+    source.surface = &surfaces[from];
+
+    GfxBlt blt = {&surfaces[0],
+                  plain_random(4) == 0,
+                  gfx_rect(left, top, left + (int32_t) plain_random(PLAIN_WIDTH + 30),
+                           top + (int32_t) plain_random(PLAIN_HEIGHT + 3)),
+                  gfx_rect((int32_t) plain_random(12) - 6, (int32_t) plain_random(3) - 1,
+                           PLAIN_WIDTH + 6 - (int32_t) plain_random(12), PLAIN_HEIGHT),
+                  plain_random(8) == 0 ? NULL : &source,
+                  (int32_t) plain_random(180) - 90,
+                  down,
+                  plain_random(8) == 0 ? NULL : &brush,
+                  rop};
+
+    gfx_blt(&blt);
+    for (int32_t y = 0; y < PLAIN_HEIGHT; y++) {
+        for (int32_t x = 0; x < PLAIN_WIDTH; x++) {
+            same = same && gfx_surface_row(&surfaces[0], (uint32_t) y)[x] ==
+                               defined_blt(&blt, &before[0], &before[from], x, y);
+        }
+    }
+
+    return same && memcmp(plain_pixels[1], plain_before[1], sizeof(plain_pixels[1])) == 0;
+}
+
+/*
+ * The 256 operations over colour and monochrome surfaces of three layouts,
+ * between two of them or over each other on one, with any brush or none:
+ * each pixel by its definition, whatever way gfx_blt takes to it (ADR-781).
+ */
+static void test_operations(void)
+{
+    plain_seed = 1;
+    for (uint32_t rop = 0; rop < 256; rop++) {
+        bool as_defined = true;
+        bool uses[3] = {false, false, false};
+        char what[64];
+
+        for (uint32_t round = 0; round < PLAIN_ROUNDS; round++) {
+            as_defined = blt_as_defined((uint8_t) rop) && as_defined;
+        }
+        for (uint32_t inputs = 0; inputs < 8; inputs++) {
+            for (uint32_t which = 0; which < 3; which++) {
+                uses[which] =
+                    uses[which] || (rop >> inputs & 1U) != (rop >> (inputs ^ (1U << which)) & 1U);
+            }
+        }
+        snprintf(what, sizeof(what), "operation %02X, a pixel at a time", (unsigned int) rop);
+        host_expect(what, as_defined);
+        snprintf(what, sizeof(what), "operation %02X's inputs", (unsigned int) rop);
+        host_expect(what, gfx_rop3_uses_destination((uint8_t) rop) == uses[0] &&
+                              gfx_rop3_uses_source((uint8_t) rop) == uses[1] &&
+                              gfx_rop3_uses_pattern((uint8_t) rop) == uses[2]);
+    }
+}
+
 void test_gfx_bitmap(void)
 {
     test_rle();
     test_dithered();
+    test_operations();
     load_trace();
     host_expect("Q34BMP's trace is there", trace_count > 400);
     if (trace_count == 0) {

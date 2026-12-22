@@ -6,6 +6,8 @@
 
 #include "surface.h"
 
+#define CHANNELS 0x00FFFFFFU
+
 static const GfxFormat xrgb8888 = {
     .bits_per_pixel = 32,
     .red = {16, 8},
@@ -16,6 +18,11 @@ static const GfxFormat xrgb8888 = {
 const GfxFormat *gfx_format_xrgb8888(void)
 {
     return &xrgb8888;
+}
+
+static bool same_channel(GfxChannel a, GfxChannel b)
+{
+    return a.shift == b.shift && a.bits == b.bits;
 }
 
 static bool channel_fits(GfxChannel channel, uint32_t bits_per_pixel)
@@ -100,6 +107,9 @@ gfx_surface_result_t gfx_surface_init(GfxSurface *out, void *pixels, uint32_t wi
     out->height = height;
     out->pitch = pitch;
     out->format = *format;
+    out->plain = same_channel(format->red, xrgb8888.red) &&
+                 same_channel(format->green, xrgb8888.green) &&
+                 same_channel(format->blue, xrgb8888.blue);
 
     return GfxSurfaceOk;
 }
@@ -144,6 +154,10 @@ uint32_t gfx_surface_pack(const GfxSurface *surface, GfxColor color)
 {
     const GfxFormat *format = &surface->format;
 
+    if (surface->plain) {
+        return color & CHANNELS;
+    }
+
     return pack_channel(GFX_COLOR_RED(color), format->red) |
            pack_channel(GFX_COLOR_GREEN(color), format->green) |
            pack_channel(GFX_COLOR_BLUE(color), format->blue);
@@ -167,6 +181,10 @@ static uint32_t unpack_channel(uint32_t pixel, GfxChannel channel)
 GfxColor gfx_surface_unpack(const GfxSurface *surface, uint32_t pixel)
 {
     const GfxFormat *format = &surface->format;
+
+    if (surface->plain) {
+        return pixel & CHANNELS;
+    }
 
     return GFX_RGB(unpack_channel(pixel, format->red), unpack_channel(pixel, format->green),
                    unpack_channel(pixel, format->blue));

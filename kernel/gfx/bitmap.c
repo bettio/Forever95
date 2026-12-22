@@ -6,6 +6,8 @@
 
 #include "bitmap.h"
 
+#include "libk.h"
+
 #include <stddef.h>
 
 #define WHITE GFX_RGB(0xFF, 0xFF, 0xFF)
@@ -22,44 +24,86 @@ static const GfxColor vga_colors[16] = {
     GFX_RGB(0, 0, 255),     GFX_RGB(255, 0, 255), GFX_RGB(0, 255, 255), GFX_RGB(255, 255, 255),
 };
 
-GfxColor gfx_rop3(uint8_t index, GfxColor pattern, GfxColor source, GfxColor destination)
+/*
+ * A raster operation under one pattern colour, as what it makes of a source
+ * word and a destination word: base, with the bits turned over that source
+ * has where the source is set, destination where the destination is, and
+ * both where the two are. Every one of the 256 operations is such a sum, so
+ * one short loop does them all, a word at a time (ADR-781).
+ */
+typedef struct
 {
-    GfxColor result = 0;
+    uint32_t base;
+    uint32_t source;
+    uint32_t destination;
+    uint32_t both;
+} BltRule;
 
-    for (uint32_t term = 0; term < 8; term++) {
-        if ((index & (1U << term)) == 0) {
-            continue;
-        }
+/* The products of an operation's sum that one of its inputs is in, and SRCCOPY's only one. */
+#define TERMS_OF_DESTINATION 0xAAU
+#define TERMS_OF_SOURCE 0xCCU
+#define TERMS_OF_PATTERN 0xF0U
+#define TERMS_OF_SRCCOPY 0x04U
 
-        GfxColor p = (term & 4U) != 0 ? pattern : ~pattern;
-        GfxColor s = (term & 2U) != 0 ? source : ~source;
-        GfxColor d = (term & 1U) != 0 ? destination : ~destination;
+/*
+ * The products of its inputs that an operation is the exclusive or of: bit
+ * n for the product of those n names, the destination by 1, the source by 2
+ * and the pattern by 4. The product of none, bit 0's, is every bit set.
+ */
+static uint32_t rop_terms(uint8_t index)
+{
+    uint32_t terms = index;
 
-        result |= p & s & d;
-    }
+    terms ^= (terms & 0x55U) << 1;
+    terms ^= (terms & 0x33U) << 2;
+    terms ^= (terms & 0x0FU) << 4;
 
-    return result & CHANNELS;
+    return terms;
 }
 
-/* Whether the result changes with one input: compare the halves its bit splits. */
-static bool depends(uint8_t index, uint32_t shift, uint8_t mask)
+/* The two products of @p terms that only the pattern tells apart, under its colour. */
+static uint32_t under_pattern(uint32_t terms, GfxColor pattern)
 {
-    return ((index ^ (index >> shift)) & mask) != 0;
+    return ((terms & 0x01U) != 0 ? CHANNELS : 0U) ^
+           ((terms & 0x10U) != 0 ? pattern & CHANNELS : 0U);
+}
+
+static BltRule rule_of(uint32_t terms, GfxColor pattern)
+{
+    return (BltRule) {
+        .base = under_pattern(terms, pattern),
+        .source = under_pattern(terms >> 2, pattern),
+        .destination = under_pattern(terms >> 1, pattern),
+        .both = under_pattern(terms >> 3, pattern),
+    };
+}
+
+static GfxColor rule_result(const BltRule *rule, GfxColor source, GfxColor destination)
+{
+    return rule->base ^ (source & rule->source) ^
+           (destination & (rule->destination ^ (source & rule->both)));
+}
+
+GfxColor gfx_rop3(uint8_t index, GfxColor pattern, GfxColor source, GfxColor destination)
+{
+    BltRule rule = rule_of(rop_terms(index), pattern);
+
+    return rule_result(&rule, source, destination);
 }
 
 bool gfx_rop3_uses_source(uint8_t index)
 {
-    return depends(index, 2, 0x33);
+    return (rop_terms(index) & TERMS_OF_SOURCE) != 0;
 }
 
 bool gfx_rop3_uses_pattern(uint8_t index)
 {
-    return depends(index, 4, 0x0F);
+    return (rop_terms(index) & TERMS_OF_PATTERN) != 0;
 }
 
 bool gfx_rop3_uses_destination(uint8_t index)
 {
-    return depends(index, 1, 0x55);
+    return (rop_terms(index) & TERMS_OF_DESTINATION) != 0;
 }
 
 bool gfx_mono_is_white(GfxColor color)
@@ -246,30 +290,86 @@ static void write_pixel(GfxSurface *surface, int32_t x, int32_t y, GfxColor colo
     gfx_surface_row(surface, (uint32_t) y)[x] = gfx_surface_pack(surface, color);
 }
 
-static void blt_pixel(const GfxBlt *blt, int32_t x, int32_t y, bool uses_source)
+/* Pixels made ready at once, so that what holds them on the stack stays small. */
+#define RUN_PIXELS 64U
+
+/* What a source that is not there gives. */
+static const GfxColor black_run[RUN_PIXELS];
+
+/* A row's rules: one for all of it, or one for each column of an 8 by 8 pattern, by x % 8. */
+typedef struct
 {
-    GfxColor source = BLACK;
+    BltRule rules[GFX_PATTERN_SIZE];
+    uint32_t count;
+} RowRules;
 
-    if (uses_source) {
-        GfxColor raw = read_pixel(blt->source->surface, x + blt->source_dx, y + blt->source_dy);
+static void row_rules(RowRules *row, uint32_t terms, const GfxBrush *brush, int32_t y,
+                      bool destination_mono)
+{
+    bool patterned = brush != NULL && brush->patterned && (terms & TERMS_OF_PATTERN) != 0;
 
-        source = source_color(blt->source, raw, blt->destination_mono);
+    row->count = patterned ? GFX_PATTERN_SIZE : 1U;
+    for (uint32_t x = 0; x < row->count; x++) {
+        row->rules[x] = rule_of(terms, pattern_color(brush, (int32_t) x, y, destination_mono));
+    }
+}
+
+/* At most RUN_PIXELS pixels laid from (x, y) on, with as many colours of the source. */
+static void lay_run(GfxSurface *surface, int32_t x, int32_t y, uint32_t count,
+                    const GfxColor *source, const RowRules *row, bool mono)
+{
+    uint32_t *stored = gfx_surface_row(surface, (uint32_t) y) + x;
+    GfxColor unpacked[RUN_PIXELS];
+    GfxColor *to = surface->plain ? stored : unpacked;
+
+    if (!surface->plain) {
+        for (uint32_t i = 0; i < count; i++) {
+            unpacked[i] = gfx_surface_unpack(surface, stored[i]);
+        }
+    }
+    for (uint32_t first = 0; first < row->count && first < count; first++) {
+        const BltRule *rule = &row->rules[((uint32_t) x + first) & (row->count - 1U)];
+
+        for (uint32_t i = first; i < count; i += row->count) {
+            to[i] = rule_result(rule, source[i], to[i]);
+        }
+    }
+    if (mono) {
+        for (uint32_t i = 0; i < count; i++) {
+            to[i] = gfx_mono_of(to[i]);
+        }
+    }
+    if (!surface->plain) {
+        for (uint32_t i = 0; i < count; i++) {
+            stored[i] = gfx_surface_pack(surface, unpacked[i]);
+        }
+    }
+}
+
+/* The colours a run of a blit takes from its source: its stored pixels, or @p run made of them. */
+static const GfxColor *source_run(const GfxBlt *blt, bool as_stored, int32_t x, int32_t y,
+                                  uint32_t count, GfxColor run[RUN_PIXELS])
+{
+    const GfxSource *source = blt->source;
+    const uint32_t *stored =
+        gfx_surface_row(source->surface, (uint32_t) (y + blt->source_dy)) + (x + blt->source_dx);
+
+    if (as_stored) {
+        return stored;
+    }
+    for (uint32_t i = 0; i < count; i++) {
+        run[i] = source_color(source, gfx_surface_unpack(source->surface, stored[i]),
+                              blt->destination_mono);
     }
 
-    GfxColor pattern = pattern_color(blt->brush, x, y, blt->destination_mono);
-    GfxColor destination = read_pixel(blt->destination, x, y);
-    GfxColor result = gfx_rop3(blt->rop, pattern, source, destination);
-
-    if (blt->destination_mono) {
-        result = gfx_mono_of(result);
-    }
-    write_pixel(blt->destination, x, y, result);
+    return run;
 }
 
 void gfx_blt(const GfxBlt *blt)
 {
+    uint32_t terms = rop_terms(blt->rop);
     bool uses_source =
-        gfx_rop3_uses_source(blt->rop) && blt->source != NULL && blt->source->surface != NULL;
+        (terms & TERMS_OF_SOURCE) != 0 && blt->source != NULL && blt->source->surface != NULL;
     GfxRect area = gfx_rect_intersect(blt->rect, blt->clip);
 
     area = gfx_rect_intersect(area, gfx_surface_bounds(blt->destination));
@@ -288,19 +388,48 @@ void gfx_blt(const GfxBlt *blt)
 
     /*
      * On one surface, walk away from where the source lies, so that no
-     * pixel is read after it has been written.
+     * pixel is read after it has been written: row by row, and along one
+     * row run by run, each read whole before it is laid.
      */
     bool same = uses_source && blt->source->surface->pixels == blt->destination->pixels;
     bool upward = same && blt->source_dy < 0;
-    bool leftward = same && blt->source_dy == 0 && blt->source_dx < 0;
+    bool along = same && blt->source_dy == 0 && blt->source_dx != 0;
+    bool leftward = along && blt->source_dx < 0;
+    bool as_stored =
+        uses_source && blt->source->surface->plain && !blt->source->mono && !blt->destination_mono;
+    bool copies = terms == TERMS_OF_SRCCOPY && as_stored && blt->destination->plain;
+    uint32_t span = (uint32_t) (area.right - area.left);
+    RowRules rules;
+
+    row_rules(&rules, terms, blt->brush, area.top, blt->destination_mono);
+    if (rules.count == 1U && (terms & (TERMS_OF_SOURCE | TERMS_OF_DESTINATION)) == 0) {
+        gfx_fill_rect(blt->destination, NULL, area, rules.rules[0].base);
+        return;
+    }
 
     for (int32_t step = 0; step < area.bottom - area.top; step++) {
         int32_t y = upward ? area.bottom - 1 - step : area.top + step;
+        GfxColor run[RUN_PIXELS];
+        uint32_t count;
 
-        for (int32_t column = 0; column < area.right - area.left; column++) {
-            int32_t x = leftward ? area.right - 1 - column : area.left + column;
+        if (copies) {
+            memmove(gfx_surface_row(blt->destination, (uint32_t) y) + area.left,
+                    source_run(blt, true, area.left, y, span, run), span * GFX_BYTES_PER_PIXEL);
+            continue;
+        }
+        if (rules.count != 1U) {
+            row_rules(&rules, terms, blt->brush, y, blt->destination_mono);
+        }
+        for (uint32_t done = 0; done < span; done += count) {
+            count = span - done < RUN_PIXELS ? span - done : RUN_PIXELS;
 
-            blt_pixel(blt, x, y, uses_source);
+            int32_t x =
+                leftward ? area.right - (int32_t) (done + count) : area.left + (int32_t) done;
+
+            lay_run(blt->destination, x, y, count,
+                    uses_source ? source_run(blt, as_stored && !along, x, y, count, run)
+                                : black_run,
+                    &rules, blt->destination_mono);
         }
     }
 }

@@ -25,8 +25,11 @@
  * types a letter, s fills a few pixels, p fills them under the pointer, and n
  * changes nothing; /busy N does it beside N threads that never wait.
  *
- * It is a measure, not a check: its exit status says only that it got to its
- * end (ADR-029).
+ * With /limits, for a clock that counts instructions, each kind of drawing at
+ * 640 by 480 has as many steps as it may take, and the exit status says
+ * whether they all kept to them (ADR-029); a line says which did not:
+ *
+ *     SPEED_OVER:<what>|a time=<steps>|limit=<steps>
  */
 
 #include "app_checks.h"
@@ -260,6 +263,73 @@ static char *add_dec(char *at, unsigned long value)
     return add_text(at, digits);
 }
 
+/*
+ * The steps each kind may take a time, twice what it took when the limit was
+ * last set: room for what else changes, and none for a drawing gone back to a
+ * pixel at a time.
+ */
+typedef struct
+{
+    const char *what;
+    unsigned long steps;
+} Limit;
+
+static const Limit limits[] = {
+    {"fill", 1800},
+    {"hatch", 13000},
+    {"text_page", 21000},
+    {"copy_from_screen", 900},
+    {"copy_to_screen", 900},
+    {"copy_up", 900},
+    {"invert", 10000},
+    {"sprite", 120},
+    {"stretch", 260000},
+    {"picture_8", 5500},
+    {"picture_24", 5500},
+    {"letter", 40},
+    {"icon", 400},
+    {"scroll_line", 1500},
+    {"small", 20},
+    {"small_under_pointer", 80},
+    {"caret_move", 20},
+    {"typed", 70},
+    {"box_typed", 20000},
+    {"menu_open", 2600},
+    {"move", 3500},
+    {"repaint", 19500},
+};
+
+static int limited;
+static int over;
+
+/* A kind of drawing with no limit is over it: a new one gets its own. */
+static void hold_to_limit(const char *what, unsigned long steps)
+{
+    unsigned long length = app_strlen(what);
+    unsigned long limit = 0;
+    char line[128];
+    char *at = add_text(line, "SPEED_OVER:");
+
+    for (unsigned int index = 0; index < sizeof(limits) / sizeof(limits[0]); index++) {
+        if (app_strlen(limits[index].what) == length &&
+            app_bytes_equal(limits[index].what, what, length)) {
+            limit = limits[index].steps;
+        }
+    }
+    if (!limited || steps <= limit) {
+        return;
+    }
+
+    over = 1;
+    at = add_text(at, what);
+    at = add_text(at, "|a time=");
+    at = add_dec(at, steps);
+    at = add_text(at, "|limit=");
+    at = add_dec(at, limit);
+    *at++ = '\n';
+    app_write(GetStdHandle(STD_OUTPUT_HANDLE), line, (unsigned long) (at - line));
+}
+
 static void say(const char *what, unsigned long times, unsigned long counts)
 {
     char line[128];
@@ -276,6 +346,7 @@ static void say(const char *what, unsigned long times, unsigned long counts)
     at = add_dec(at, counts);
     *at++ = '\n';
     app_write(GetStdHandle(STD_OUTPUT_HANDLE), line, (unsigned long) (at - line));
+    hold_to_limit(what, counts / times);
 }
 
 static void measure(const char *what, int times, void (*draw)(int))
@@ -685,9 +756,10 @@ void mainCRTStartup(void)
 
     if (slowly != 0) {
         draw_slowly(*slowly, busy != 0 ? *busy - '0' : 0);
-        ExitProcess(APP_CHECKS_STATUS(APP_DRAW_SPEED_ENDED));
+        ExitProcess(APP_CHECKS_STATUS(APP_DRAW_SPEED_ENDED | APP_DRAW_SPEED_KEPT));
     }
 
+    limited = after_word(GetCommandLineA(), "/limits") != 0;
     measure_size(640, 480);
     if (after_word(GetCommandLineA(), "/1024") != 0 && change_size(1024, 768)) {
         measure_size(1024, 768);
@@ -699,5 +771,5 @@ void mainCRTStartup(void)
     DeleteObject(solid[0]);
     DeleteObject(solid[1]);
     DeleteObject(hatched);
-    ExitProcess(APP_CHECKS_STATUS(APP_DRAW_SPEED_ENDED));
+    ExitProcess(APP_CHECKS_STATUS(APP_DRAW_SPEED_ENDED | (over ? 0U : APP_DRAW_SPEED_KEPT)));
 }

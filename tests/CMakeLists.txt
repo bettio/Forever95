@@ -24393,12 +24393,15 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         forever95_add_qemu_test(
             NAME gui.draw_speed
             APP "${draw_speed_fixture}"
+            ARGS "/limits"
+            GUEST_TIME
             LABELS "gui;win32;gfx"
             TIMEOUT 60
             EXPECT
                 "SPEED:640x480|copy_to_screen|n=2|"
                 "SPEED:640x480|repaint|n=3|"
                 "CHECK: draw_speed_ended PASS"
+                "CHECK: draw_speed_kept PASS"
                 "TEST_RESULT: PASS"
             REJECT
                 "APP: fault"
