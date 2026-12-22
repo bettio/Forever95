@@ -31796,6 +31796,37 @@ forever95_add_qemu_test(
         "never came back"
         "APP: fault"
         "USER_EXCEPTION:")
+# As much as the driver and its client can do, with the machine idle and beside
+# a component that never waits: every frame comes, however long it takes. A run
+# by hand that times the log's lines says how fast it was.
+forever95_add_qemu_test(
+    NAME component.net_speed
+    SUITE component.net_busy
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM netspeed
+    NET peer
+    LABELS "component" "net"
+    EXPECT
+        "COMPONENT_OUT: netspeed: frames sent 20000"
+        "COMPONENT_OUT: netspeed: frames received 20000"
+        "COMPONENT_OUT: netspeed: round trips 2000"
+        "COMPONENT_OUT: netspeed: beside a busy component"
+        "COMPONENT_OUT: netspeed: frames sent 1500"
+        "COMPONENT_OUT: netspeed: frames received 1500"
+        "COMPONENT_OUT: netspeed: round trips 50"
+        "COMPONENT_OUT: netspeed: errors 0"
+        "COMPONENT_OUT: netspeed: card resets 0"
+        "NET: the peer took 23552 frames and sent 23561"
+        "COMPONENT: netspeed ready"
+        "CHECK: component_net PASS"
+        "CHECK: component_net_card_on PASS"
+        "CHECK: component_net_card_stopped PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "no buffer came back"
+        "APP: fault"
+        "USER_EXCEPTION:")
 
 # Interrupts for components (ADR-380): irqtest, given the Sound Blaster 16's
 # ports and its line, takes each interrupt it has the card raise once, as a

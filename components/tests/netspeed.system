@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ A network driver's client that measures it, and a component that keeps the
+ processor busy beside them (ADR-692); merged with the driver's own
+ description (components/system/rtl8139.system).
+-->
+<system>
+    <memory_region name="busy" size="0x1000" />
+    <protection_domain name="busy" priority="120">
+        <program_image path="busy.elf" />
+        <map mr="busy" vaddr="0x10000000" perms="rw" setvar_vaddr="busy_at" />
+    </protection_domain>
+    <protection_domain name="netspeed" priority="100">
+        <program_image path="netspeed.elf" />
+        <map mr="net_shared" vaddr="0x10000000" perms="rw" setvar_vaddr="shared_at" />
+        <map mr="net_rx_data" vaddr="0x10100000" perms="rw" setvar_vaddr="rx_data_at" />
+        <map mr="net_tx_data" vaddr="0x10200000" perms="rw" setvar_vaddr="tx_data_at" />
+        <map mr="busy" vaddr="0x10300000" perms="rw" setvar_vaddr="busy_at" />
+        <setvar symbol="rx_data_paddr" region_paddr="net_rx_data" />
+        <setvar symbol="tx_data_paddr" region_paddr="net_tx_data" />
+    </protection_domain>
+    <channel>
+        <end pd="netspeed" id="0" />
+        <end pd="rtl8139" id="0" />
+    </channel>
+    <channel>
+        <end pd="netspeed" id="1" />
+        <end pd="rtl8139" id="1" />
+    </channel>
+    <channel>
+        <end pd="netspeed" id="2" />
+        <end pd="busy" id="0" />
+    </channel>
+</system>

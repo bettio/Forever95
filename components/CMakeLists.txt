@@ -417,6 +417,21 @@ foreach(NET_CLIENT IN ITEMS netcard netdhcp netecho netburst netlink)
         SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/rtl8139.system" "${description}"
         COMPONENTS "${rtl8139}" "${client}")
 endforeach()
+# And with one that measures it, beside a component that never waits.
+forever95_build_component(
+    NAME netspeed.elf
+    DIRECTORY tests
+    SOURCES netspeed.c netkit.c netpeer.c test_print.c
+    OUT_VARIABLE netspeed)
+forever95_build_component(
+    NAME busy.elf
+    DIRECTORY tests
+    SOURCES busy.c
+    OUT_VARIABLE busy)
+forever95_build_system(
+    NAME netspeed
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/rtl8139.system" "${CMAKE_CURRENT_SOURCE_DIR}/tests/netspeed.system"
+    COMPONENTS "${rtl8139}" "${busy}" "${netspeed}")
 # The BIOS's megabyte and the unowned ports, and the BIOS refused without them (ADR-401).
 forever95_build_system(
     NAME bios
