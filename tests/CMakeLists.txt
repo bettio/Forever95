@@ -31698,6 +31698,104 @@ forever95_add_qemu_test(
     REJECT
         "APP: fault"
         "USER_EXCEPTION:")
+# An address offered by QEMU's own network (ADR-693), asked for through the
+# driver: the first thing a machine does on a network.
+forever95_add_qemu_test(
+    NAME component.net_dhcp
+    SUITE component.net
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM netdhcp
+    NET user
+    LABELS "component" "net"
+    EXPECT
+        "h, line 11, address 52:54:00:95:00:01, version 74800000h, link up"
+        "COMPONENT_OUT: netdhcp: offered 10.0.2.15 by 10.0.2.2"
+        "COMPONENT: netdhcp ready"
+        "CHECK: component_net PASS"
+        "CHECK: component_net_card_on PASS"
+        "CHECK: component_net_card_stopped PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "APP: fault"
+        "USER_EXCEPTION:")
+# Frames of every length there and back, twice over and several at once, each
+# held byte for byte to what was sent (ADR-692).
+forever95_add_qemu_test(
+    NAME component.net_echo
+    SUITE component.net
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM netecho
+    NET peer
+    LABELS "component" "net"
+    EXPECT
+        "COMPONENT_OUT: netecho: frames back 2982"
+        "COMPONENT_OUT: netecho: not as they were sent 0"
+        "COMPONENT_OUT: netecho: card resets 0"
+        "NET: the peer took 2982 frames and sent 2982"
+        "COMPONENT: netecho ready"
+        "CHECK: component_net PASS"
+        "CHECK: component_net_card_on PASS"
+        "CHECK: component_net_card_stopped PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "APP: fault"
+        "USER_EXCEPTION:")
+# Two hundred frames sent at once to a client that gives no buffer back until
+# its 64 and the card's ring are full: all of them come, in order.
+forever95_add_qemu_test(
+    NAME component.net_overflow
+    SUITE component.net
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM netburst
+    NET peer
+    LABELS "component" "net"
+    EXPECT
+        "COMPONENT_OUT: netburst: frames taken with every buffer held 64"
+        "COMPONENT_OUT: netburst: frames in all 200"
+        "COMPONENT_OUT: netburst: out of order or damaged 0"
+        "COMPONENT_OUT: netburst: card resets 0"
+        "NET: the peer took 1 frames and sent 200"
+        "COMPONENT: netburst ready"
+        "CHECK: component_net PASS"
+        "CHECK: component_net_card_on PASS"
+        "CHECK: component_net_card_stopped PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "never went without a buffer"
+        "APP: fault"
+        "USER_EXCEPTION:")
+# The cable pulled out and put back: the driver says both, what it is handed
+# in between comes back unsent, and the card works again afterwards.
+forever95_add_qemu_test(
+    NAME component.net_link
+    SUITE component.net
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM netlink
+    NET peer
+    INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/net_link.script"
+    INPUT_READY "waiting for the cable to go"
+    LABELS "component" "net"
+    EXPECT
+        "COMPONENT_OUT: rtl8139: link down"
+        "COMPONENT_OUT: netlink: sent without a cable, and given back 1"
+        "COMPONENT_OUT: rtl8139: link up"
+        "NET: the peer took 2 frames and sent 2"
+        "COMPONENT: netlink ready"
+        "CHECK: component_net PASS"
+        "CHECK: component_net_card_on PASS"
+        "CHECK: component_net_card_stopped PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "no answer"
+        "a wrong answer"
+        "nothing changed"
+        "never came back"
+        "APP: fault"
+        "USER_EXCEPTION:")
 
 # Interrupts for components (ADR-380): irqtest, given the Sound Blaster 16's
 # ports and its line, takes each interrupt it has the card raise once, as a
@@ -32442,6 +32540,15 @@ add_test(NAME tools.sound_check
 set_tests_properties(tools.sound_check PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "sound_check: PASS")
+
+# The other end of a test's network cable (ADR-693): which frames it sends
+# back, how often, and how it reads the socket QEMU's end is on.
+add_test(NAME tools.net_peer
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_net_peer.py"
+            "${CMAKE_SOURCE_DIR}/tools")
+set_tests_properties(tools.net_peer PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "net_peer: PASS")
 
 # Our Glass sound scheme (ADR-393): the seven files tools/make_sounds.py makes at
 # every build, held to the bytes their SHA-256s pin.

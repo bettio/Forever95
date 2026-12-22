@@ -1,0 +1,5 @@
+# The network cable pulled out, and put back once the client has done without it (ADR-693).
+link down
+until sent without a cable
+until waiting for the cable
+link up

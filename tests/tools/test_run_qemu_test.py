@@ -589,6 +589,21 @@ def main():
     expect("no PCI card asked for, QEMU's machine as it is",
            "-nic" not in harness.build_command(args))
 
+    # A test's network (ADR-693): its card has the first of those slots.
+    args.net = "user"
+    args.pci_card = ["ne2k_pci"]
+    cards = harness.build_command(args)
+    expect("a card on QEMU's network, which reaches nothing outside, before the others",
+           cards[cards.index("-netdev") + 1] == "user,id=net,restrict=on" and
+           "rtl8139,netdev=net,mac=52:54:00:95:00:01,addr=3,romfile=" in cards and
+           "ne2k_pci,addr=4,romfile=" in cards and "-nic" not in cards)
+    args.net = "peer"
+    args.net_socket = "/s/net.sock"
+    cards = harness.build_command(args)
+    expect("a card whose network is the peer's socket",
+           cards[cards.index("-netdev") + 1] ==
+           "stream,id=net,server=off,addr.type=unix,addr.path=/s/net.sock")
+
     # A script changes a CD drive's disc as a person does: over QMP, from --cd-media's folder.
     cd_script = os.path.join(work, "cd.script")
     with open(cd_script, "w", encoding="utf-8") as file:
@@ -611,6 +626,19 @@ def main():
         expect("a disc needs --cd-media", False)
     except ValueError:
         pass
+    # And pulls the network's cable out, or puts it back.
+    with open(cd_script, "w", encoding="utf-8") as file:
+        file.write("link down\nlink up\n")
+    cable = harness.read_input_script(cd_script)
+    expect("link steps say which way", cable == [{"link": False}, {"link": True}])
+    for bad in ("link\n", "link off\n"):
+        with open(cd_script, "w", encoding="utf-8") as file:
+            file.write(bad)
+        try:
+            harness.read_input_script(cd_script)
+            expect("a link step needs up or down: " + bad.strip(), False)
+        except ValueError:
+            pass
     asked = []
     sock = os.path.join(work, "cd.qmp")
     Path(sock).unlink(missing_ok=True)
@@ -633,14 +661,22 @@ def main():
     class Guest:
         stdin = io.BytesIO()
 
-    harness.inject_input(Guest, sock, discs, time.monotonic() + 10)
+    harness.inject_input(Guest, sock, discs + cable, time.monotonic() + 10)
     serving.join(10)
     server.close()
-    expect("the cd steps go to QEMU as a medium changed and a tray emptied",
+    expect("the steps go to QEMU as a medium changed, a tray emptied, and the link set",
            asked[1:] == [{"execute": "blockdev-change-medium",
                           "arguments": {"device": "ide1-cd0", "filename": "/media/W95TCD1.ISO",
                                         "format": "raw", "read-only-mode": "read-only"}},
-                         {"execute": "eject", "arguments": {"device": "ide1-cd1", "force": True}}])
+                         {"execute": "eject", "arguments": {"device": "ide1-cd1", "force": True}},
+                         {"execute": "set_link", "arguments": {"name": "net", "up": False}},
+                         {"execute": "set_link", "arguments": {"name": "net", "up": True}}])
+    refusal = subprocess.run(
+        [sys.executable, os.path.join(tools, "run_qemu_test.py"), "--kernel", "k", "--log",
+         os.path.join(work, "refused.log"), "--net", "peer", "--boots", "2"],
+        capture_output=True, text=True)
+    expect("a network's peer has one boot to answer",
+           refusal.returncode == 2 and "--net peer answers one boot" in refusal.stderr)
     refusal = subprocess.run(
         [sys.executable, os.path.join(tools, "run_qemu_test.py"), "--kernel", "k", "--log",
          os.path.join(work, "refused.log"), "--disk-put", "SETUP=F95SETUP"],

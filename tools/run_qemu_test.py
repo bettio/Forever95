@@ -32,6 +32,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import dos_disk  # noqa: E402
+import net_peer  # noqa: E402
 import sound_check  # noqa: E402
 
 PASS_MARKER = "TEST_RESULT: PASS"
@@ -65,6 +66,11 @@ FEW_COUNTS_APART_SECONDS = 0.1
 CD_EMPTY = "empty"
 # The first PCI slot QEMU's pc machine leaves free: the bridges and the display have those before.
 PCI_FIRST_FREE_SLOT = 3
+# A test's network (ADR-693): what QEMU calls it, the address of the card on it, and QEMU's own
+# one, which answers the guest and reaches nothing outside.
+NET_ID = "net"
+NET_ADDRESS = "52:54:00:95:00:01"
+NET_USER = f"user,id={NET_ID},restrict=on"
 
 # SHOTS' photographs (PROBESH): a probe's line saying it has just taken one, and its name.
 # The screen stays as photographed until the probe's next step, so a screendump taken when
@@ -124,14 +130,22 @@ def build_command(args):
                        f"{sound_check.audiodev_options(args.sound_tune)}")
         command += ["-audiodev", backend, "-device", f"{args.sound},audiodev=sound"]
 
-    # PCI cards with no network behind them (ADR-690), in the slots from the first free one on,
-    # so that the firmware gives each the same interrupt line at every run. The network card QEMU
-    # adds by itself would take that slot.
-    pci_cards = getattr(args, "pci_card", None)
-    if pci_cards:
+    # The PCI cards: the one on the test's network (ADR-693), then those with no network behind
+    # them (ADR-690). They take the slots from the first free one on, so that the firmware gives
+    # each the same interrupt line at every run. The network card QEMU adds by itself, unless it
+    # is told of a network, would take that slot.
+    pci_cards = list(getattr(args, "pci_card", None) or [])
+    net = getattr(args, "net", None)
+    if net:
+        backend = NET_USER
+        if net == "peer":
+            backend = f"stream,id={NET_ID},server=off,addr.type=unix,addr.path={args.net_socket}"
+        command += ["-netdev", backend]
+        pci_cards.insert(0, f"rtl8139,netdev={NET_ID},mac={NET_ADDRESS}")
+    elif pci_cards:
         command += ["-nic", "none"]
-        for slot, card in enumerate(pci_cards, start=PCI_FIRST_FREE_SLOT):
-            command += ["-device", f"{card},addr={slot},romfile="]
+    for slot, card in enumerate(pci_cards, start=PCI_FIRST_FREE_SLOT):
+        command += ["-device", f"{card},addr={slot},romfile="]
 
     # The IDE disks (ADR-194, ADR-195): the primary channel's master and its
     # slave, each a copy made for the run, so a run starts from the disk the
@@ -363,6 +377,8 @@ def read_input_script(path, media=None):
                                             master (0) or slave (1) given DISC, a
                                             file in @p media, or emptied, as a
                                             person changes a disc
+      link down / link up                   the cable of the test's network pulled
+                                            out, or put back
     """
     batches = []
     for number, raw in enumerate(Path(path).read_text(encoding="utf-8").splitlines(), 1):
@@ -399,6 +415,8 @@ def read_input_script(path, media=None):
                 rest[1] == "eject" or media is not None):
             disc = None if rest[1] == "eject" else os.path.join(media, rest[1])
             batches.append({"cd": int(rest[0]), "disc": disc})
+        elif verb == "link" and rest in (["up"], ["down"]):
+            batches.append({"link": rest[0] == "up"})
         else:
             raise ValueError(f"{path}:{number}: cannot read: {raw}")
     return batches
@@ -429,6 +447,11 @@ def inject_input(process, qmp_socket, batches, deadline, output=None, read_more=
                     qmp.execute("blockdev-change-medium",
                                 {"device": drive, "filename": events["disc"], "format": "raw",
                                  "read-only-mode": "read-only"})
+                continue
+            if isinstance(events, dict) and "link" in events:
+                if qmp is None:
+                    qmp = Qmp(qmp_socket, deadline)
+                qmp.execute("set_link", {"name": NET_ID, "up": events["link"]})
                 continue
             if isinstance(events, dict) and "until" in events:
                 found = output().find(events["until"], seen)
@@ -850,6 +873,10 @@ def main():
     parser.add_argument("--pci-card", action="append", choices=("rtl8139", "ne2k_pci"),
                         help="put a network card with no network in the machine; repeatable, "
                              "each in the next free PCI slot")
+    parser.add_argument("--net", choices=("user", "peer"),
+                        help="an RTL8139 on a network (ADR-693): QEMU's own, which offers an "
+                             "address and reaches nothing outside, or a peer of the tests that "
+                             "sends frames back (tools/net_peer.py)")
     parser.add_argument("--sound-expect", metavar="TUNE",
                         help="the tune the card must have played (ADR-382): what it played is "
                              "recorded as <log>.wav and held to it")
@@ -960,6 +987,8 @@ def main():
 
     if args.screendump and not args.golden:
         parser.error("--screendump needs --golden")
+    if args.net == "peer" and args.boots > 1:
+        parser.error("--net peer answers one boot")
 
     # A boot that names its own end, as one whose guest never stops by itself, is a series too.
     args.series = args.boots > 1 or bool(args.expect_boot or args.boot_input or args.boot_done)
@@ -1038,10 +1067,18 @@ def main():
 
     socket_dir = None
     args.qmp_socket = None
-    if args.screendump or input_batches is not None or args.shot_dumps or args.boot_batches:
+    needs_qmp = bool(args.screendump or input_batches is not None or args.shot_dumps or
+                     args.boot_batches)
+    if needs_qmp or args.net == "peer":
         # A Unix socket path is short, which a build tree's path may not be.
         socket_dir = tempfile.mkdtemp(prefix="f95-qmp-")
+    if needs_qmp:
         args.qmp_socket = os.path.join(socket_dir, "qmp.sock")
+    # The peer listens before QEMU starts, which connects to it once.
+    peer = None
+    if args.net == "peer":
+        args.net_socket = os.path.join(socket_dir, "net.sock")
+        peer = net_peer.Peer(args.net_socket)
     if args.screendump:
         screendump = Path(args.screendump)
         screendump.parent.mkdir(parents=True, exist_ok=True)
@@ -1066,6 +1103,7 @@ def main():
         else:
             output, timed_out, failures = run_boots(args, command)
     finally:
+        peer_summary = peer.close() if peer is not None else None
         if shot_dumper is not None:
             shot_dumper.close()
         if socket_dir:
@@ -1084,6 +1122,9 @@ def main():
             failures += frame_failures
             if summary:
                 output += summary + "\n"
+
+    if peer_summary:
+        output += peer_summary + "\n"
 
     if args.sound_wav:
         try:

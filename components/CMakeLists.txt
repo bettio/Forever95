@@ -404,11 +404,11 @@ forever95_build_system(
     COMPONENTS "${rtltimer}" "${ne2kirq}" "${twokicks}")
 # The RTL8139's driver with each of the tests' network clients (ADR-692): one
 # description of a client's side, by the client's name.
-foreach(NET_CLIENT IN ITEMS netcard)
+foreach(NET_CLIENT IN ITEMS netcard netdhcp netecho netburst netlink)
     forever95_build_component(
         NAME ${NET_CLIENT}.elf
         DIRECTORY tests
-        SOURCES ${NET_CLIENT}.c netkit.c test_print.c
+        SOURCES ${NET_CLIENT}.c netkit.c netpeer.c test_print.c
         OUT_VARIABLE client)
     set(description "${CMAKE_CURRENT_BINARY_DIR}/${NET_CLIENT}.system")
     configure_file(tests/net_client.system.in "${description}" @ONLY)

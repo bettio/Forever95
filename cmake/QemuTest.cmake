@@ -226,7 +226,7 @@ function(forever95_build_boot_image)
 endfunction()
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT;SLAVE_SNAPSHOT;GUEST_TIME" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;REAL_TIME;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SOUND;SOUND_EXPECT;CD_MEDIA"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT;SLAVE_SNAPSHOT;GUEST_TIME" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;REAL_TIME;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SOUND;SOUND_EXPECT;CD_MEDIA;NET"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS;BOOT_EXPECT;CD;PCI_CARDS" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -345,6 +345,13 @@ function(forever95_add_qemu_test)
     foreach(card IN LISTS TEST_PCI_CARDS)
         list(APPEND harness_args --pci-card "${card}")
     endforeach()
+    # NET puts an RTL8139 on a network of its own in the machine (ADR-693), in
+    # PCI slot 3: user, QEMU's, which offers an address and reaches nothing
+    # outside, or peer, the harness's, which sends frames back
+    # (tools/net_peer.py). An INPUT_SCRIPT can pull its cable out.
+    if(TEST_NET)
+        list(APPEND harness_args --net "${TEST_NET}")
+    endif()
     # SOUND_EXPECT records what the card played beside the log and holds it to
     # that tune file, sample for sample (ADR-382).
     if(TEST_SOUND_EXPECT)
@@ -451,12 +458,12 @@ function(forever95_add_qemu_test)
 
     # With FOREVER95_SKIP_IDLE in the environment, the time a guest only waits
     # through is skipped (ADR-633), where nothing outside the guest goes by
-    # the host's time: injected input, a disk, a CD, a sound card and a
-    # screendump do, and would find the guest far ahead of them. REAL_TIME
-    # keeps another test out, and is the reason.
+    # the host's time: injected input, a disk, a CD, a sound card, the other
+    # end of a network and a screendump do, and would find the guest far ahead
+    # of them. REAL_TIME keeps another test out, and is the reason.
     set(idle_label "")
     if(TEST_REAL_TIME OR TEST_INPUT_SCRIPT OR TEST_DRIVE OR TEST_SLAVE_DRIVE OR TEST_CD OR
-       TEST_SOUND OR TEST_BOOTS OR TEST_SCREENDUMP OR TEST_SHOT_DUMPS OR TEST_ISO)
+       TEST_SOUND OR TEST_NET OR TEST_BOOTS OR TEST_SCREENDUMP OR TEST_SHOT_DUMPS OR TEST_ISO)
         if(TEST_GUEST_TIME)
             message(FATAL_ERROR "${TEST_NAME}: GUEST_TIME, with something that needs the host's")
         endif()
