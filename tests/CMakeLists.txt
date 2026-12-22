@@ -24426,8 +24426,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
         # What a small change sends the display driver (ADR-780): the pixels
         # that changed, not the window they are in: a few pixels filled, away
-        # from the pointer and under it.
-        foreach(change fill:s pointer:p)
+        # from the pointer and under it; a text cursor moved, and a letter
+        # typed with one.
+        foreach(change fill:s pointer:p caret:c letter:t)
             string(REPLACE ":" ";" change "${change}")
             list(GET change 0 changed)
             list(GET change 1 letter)

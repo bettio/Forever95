@@ -481,6 +481,24 @@ LONG WINAPI u32_ShowCursor(BOOL bShow)
     return count;
 }
 
+/* Where a caret goes, inside its window's client; empty for one not made, shown and lit. */
+static RECT caret_place(uint32_t slot)
+{
+    const GuiCaret *caret = user32_caret_slot(slot);
+    const GuiWindow *window = caret != NULL ? user32_window(caret->owner) : NULL;
+
+    if (caret == NULL || !gui_caret_drawn(caret) || window == NULL ||
+        !gui_window_shown(&user32_desktop()->windows, window)) {
+        return (RECT) {0, 0, 0, 0};
+    }
+
+    RECT screen = {window->client.left + caret->position.x, window->client.top + caret->position.y,
+                   window->client.left + caret->position.x + caret->width,
+                   window->client.top + caret->position.y + caret->height};
+
+    return gui_rect_intersect(screen, window->client);
+}
+
 /*
  * A caret goes on where its window's client is now, if it is made, shown and
  * lit, but not over what the window still owes a paint: that is drawn there
@@ -491,18 +509,15 @@ static void caret_draw(GfxSurface *surface, uint32_t slot)
 {
     CaretShown *shown = &carets_shown[slot];
     const GuiCaret *caret = user32_caret_slot(slot);
-    const GuiWindow *window = caret != NULL ? user32_window(caret->owner) : NULL;
+    RECT place = caret_place(slot);
 
-    if (shown->drawn || caret == NULL || !gui_caret_drawn(caret) || window == NULL ||
-        !gui_window_shown(&user32_desktop()->windows, window)) {
+    if (shown->drawn || gui_rect_is_empty(place)) {
         return;
     }
 
-    RECT screen = {window->client.left + caret->position.x, window->client.top + caret->position.y,
-                   window->client.left + caret->position.x + caret->width,
-                   window->client.top + caret->position.y + caret->height};
+    const GuiWindow *window = user32_window(caret->owner);
 
-    user32_visible(window, gui_rect_intersect(screen, window->client), &shown->region);
+    user32_visible(window, place, &shown->region);
     if (!gui_rect_is_empty(window->update)) {
         gui_region_subtract(&shown->region, gui_rect_offset(window->update, window->client.left,
                                                             window->client.top));
@@ -513,15 +528,15 @@ static void caret_draw(GfxSurface *surface, uint32_t slot)
 }
 
 /*
- * Every caret comes off the screen, and each one that should be on goes back
- * from what its thread's caret says now. Changed inside a drawing of its own,
- * so that the cursor and the outline stay whole.
+ * A caret comes off the screen, and goes back if it should be on, from what
+ * its thread's caret says now. Changed inside a drawing of its own, so that
+ * the cursor and the outline stay whole: a drawing of where it was and where
+ * it goes, no more, since all of it is sent to the screen (ADR-780).
  */
 void user32_caret_changed(uint32_t slot)
 {
     GfxSurface *surface = user32_surface();
     GuiRegion area;
-    RECT screen = gui_screen_rect();
 
     if (surface == NULL || slot >= USER32_QUEUE_CAPACITY) {
         return;
@@ -531,7 +546,16 @@ void user32_caret_changed(uint32_t slot)
         return;
     }
 
-    gui_region_init(&area, screen);
+    RECT reach = caret_place(slot);
+
+    if (carets_shown[slot].drawn) {
+        reach = gui_rect_union(reach, gui_region_bounds(&carets_shown[slot].region));
+    }
+    if (gui_rect_is_empty(reach)) {
+        return;
+    }
+
+    gui_region_init(&area, reach);
     user32_draw_begin(&area);
     caret_undraw(surface, slot);
     carets_shown[slot].hidden_for_drawing = true;
