@@ -226,6 +226,7 @@ void test_rtl8139_ring(void);
 void test_disk_image(void);
 void test_fat_match(void);
 void test_fat_partition(void);
+void test_sharing(void);
 void test_iso9660(void);
 void test_device_names(void);
 void test_disk_shape(void);

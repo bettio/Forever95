@@ -23,6 +23,7 @@
 #include "fat.h"
 #include "files.h"
 #include "names.h"
+#include "sharing.h"
 #include "win32_errors.h"
 
 /* CreateFileA's dispositions. */
@@ -80,21 +81,10 @@ typedef struct
     bool delete_on_close;
 } FatOpen;
 
-/*
- * A range of a file one open has locked (Q55FILE lock): it alone may read and
- * write those bytes until it unlocks them or closes.
- */
-typedef struct
-{
-    bool in_use;
-    const FatOpen *owner;
-    uint32_t offset;
-    uint32_t length;
-} FatLock;
-
 static FatFile files[FILES_MAX];
 static FatOpen opens[FILES_OPENS_MAX];
-static FatLock locks[FILES_LOCKS_MAX];
+static SharingLock lock_table[FILES_LOCKS_MAX];
+static const SharingLocks locks = {lock_table, FILES_LOCKS_MAX};
 
 /* The generations an open's name holds, above its slot's 8 bits. */
 #define OPEN_GENERATIONS 0x00FFFFFFU
@@ -127,66 +117,11 @@ static FatOpen *open_of(FsSlot *slot)
     return open;
 }
 
-/*
- * Whether two ranges share a byte. A range of nothing shares none: Q55FILE
- * lock_zero locked one where no lock stood, so one inside a locked range, or a
- * read of no bytes there, is PROVISIONAL.
- */
-static bool ranges_meet(uint32_t first, uint32_t first_length, uint32_t second,
-                        uint32_t second_length)
-{
-    if (first_length == 0 || second_length == 0) {
-        return false;
-    }
-
-    return first >= second ? first - second < second_length : second - first < first_length;
-}
-
-/* Whether bytes of an open's file are locked by any other open of it (h2_locked, h2_span). */
-static bool locked_by_other(const FatOpen *open, uint32_t offset, uint32_t length)
-{
-    for (uint32_t i = 0; i < FILES_LOCKS_MAX; i++) {
-        if (locks[i].in_use && locks[i].owner != open && locks[i].owner->file == open->file &&
-            ranges_meet(offset, length, locks[i].offset, locks[i].length)) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-/* Q55FILE lock_kept: a close undoes every lock its open had. */
-static void unlock_all(const FatOpen *open)
-{
-    for (uint32_t i = 0; i < FILES_LOCKS_MAX; i++) {
-        if (locks[i].in_use && locks[i].owner == open) {
-            locks[i].in_use = false;
-        }
-    }
-}
-
-/* Windows 95 counts an open asking for no access as a reader (Q55FILE share, noaccess). */
-static uint32_t counted_access(uint32_t access)
-{
-    return access == 0 ? FS_ACCESS_READ : access;
-}
-
-/* Whether an open of this access and sharing may stand beside another open of the same file. */
-static bool may_share(uint32_t access, uint32_t share, const FatOpen *other)
-{
-    uint32_t mine = counted_access(access);
-    uint32_t theirs = counted_access(other->access);
-
-    return ((mine & FS_ACCESS_READ) == 0 || (other->share & FS_SHARE_READ) != 0) &&
-           ((mine & FS_ACCESS_WRITE) == 0 || (other->share & FS_SHARE_WRITE) != 0) &&
-           ((theirs & FS_ACCESS_READ) == 0 || (share & FS_SHARE_READ) != 0) &&
-           ((theirs & FS_ACCESS_WRITE) == 0 || (share & FS_SHARE_WRITE) != 0);
-}
-
 static bool shared_with_all(const FatFile *file, uint32_t access, uint32_t share)
 {
     for (uint32_t i = 0; i < FILES_OPENS_MAX; i++) {
-        if (opens[i].in_use && opens[i].file == file && !may_share(access, share, &opens[i])) {
+        if (opens[i].in_use && opens[i].file == file &&
+            !sharing_allows(access, share, opens[i].access, opens[i].share)) {
             return false;
         }
     }
@@ -524,7 +459,7 @@ void files_close_all(void)
 {
     for (uint32_t i = 0; i < FILES_OPENS_MAX; i++) {
         if (opens[i].in_use) {
-            unlock_all(&opens[i]);
+            sharing_unlock_all(&locks, &opens[i]);
             opens[i].in_use = false;
         }
     }
@@ -589,7 +524,7 @@ void files_close(FsSlot *slot)
 
     FatFile *file = open->file;
 
-    unlock_all(open);
+    sharing_unlock_all(&locks, open);
     open->in_use = false;
     file->opens--;
     if (open->delete_on_close && file->opens != 0) {
@@ -625,7 +560,7 @@ void files_read(FsSlot *slot)
         return;
     }
 
-    if (locked_by_other(open, offset, count)) {
+    if (sharing_locked_by_other(&locks, open, open->file, offset, count)) {
         slot->error = ERROR_LOCK_VIOLATION;
         return;
     }
@@ -689,7 +624,7 @@ void files_write(FsSlot *slot)
         return;
     }
 
-    if (locked_by_other(open, offset, count)) {
+    if (sharing_locked_by_other(&locks, open, open->file, offset, count)) {
         slot->error = ERROR_LOCK_VIOLATION;
         return;
     }
@@ -844,61 +779,23 @@ void files_set_times(FsSlot *slot)
     }
 }
 
-/*
- * Q55FILE lock: a range that meets any range of the file already locked, by
- * this open or another, is refused (lock_same, lock_overlap, lock2_inside);
- * one beside it, past the end, or of no bytes is had (lock2_next, lock_past,
- * lock_zero).
- */
 void files_lock(FsSlot *slot)
 {
     FatOpen *open = open_of(slot);
-    uint32_t offset = slot->arguments[1];
-    uint32_t length = slot->arguments[2];
-    FatLock *free_lock = NULL;
 
-    if (open == NULL) {
-        return;
-    }
-    for (uint32_t i = 0; i < FILES_LOCKS_MAX; i++) {
-        if (!locks[i].in_use) {
-            free_lock = free_lock != NULL ? free_lock : &locks[i];
-        } else if (locks[i].owner->file == open->file &&
-                   ranges_meet(offset, length, locks[i].offset, locks[i].length)) {
-            slot->error = ERROR_LOCK_VIOLATION;
-            return;
-        }
-    }
-    /* PROVISIONAL: what Windows 95 answers with every lock taken. */
-    if (free_lock == NULL) {
+    if (open != NULL &&
+        !sharing_lock(&locks, open, open->file, slot->arguments[1], slot->arguments[2])) {
         slot->error = ERROR_LOCK_VIOLATION;
-        return;
     }
-    free_lock->in_use = true;
-    free_lock->owner = open;
-    free_lock->offset = offset;
-    free_lock->length = length;
 }
 
-/*
- * Q55FILE unlock: only the very range an open locked, by that open; anything
- * else is refused (unlock_none, unlock_part, unlock_by_h2, unlock_again).
- */
 void files_unlock(FsSlot *slot)
 {
     FatOpen *open = open_of(slot);
 
-    if (open == NULL) {
-        return;
+    if (open != NULL && !sharing_unlock(&locks, open, slot->arguments[1], slot->arguments[2])) {
+        slot->error = ERROR_LOCK_VIOLATION;
     }
-    for (uint32_t i = 0; i < FILES_LOCKS_MAX; i++) {
-        if (locks[i].in_use && locks[i].owner == open && locks[i].offset == slot->arguments[1] &&
-            locks[i].length == slot->arguments[2]) {
-            locks[i].in_use = false;
-            return;
-        }
-    }
-    slot->error = ERROR_LOCK_VIOLATION;
 }
 
 /* Where a file's entry lies, from a FIL opened on it for that; false when it is no file. */

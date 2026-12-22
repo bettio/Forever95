@@ -182,7 +182,8 @@ add_custom_command(
 forever95_build_component(
     NAME fat.elf
     DIRECTORY fat
-    SOURCES fat.c files.c entries.c search.c match.c diskio.c names.c partition.c sectors.c
+    SOURCES fat.c files.c sharing.c entries.c search.c match.c diskio.c names.c partition.c
+            sectors.c
             "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
             "${CMAKE_SOURCE_DIR}/kernel/win32/calendar.c"
             "${fatfs_dir}/ff.c" "${fatfs_dir}/ffunicode.c"
@@ -194,7 +195,8 @@ set(FOREVER95_COMPONENT_FAT "${fat}" PARENT_SCOPE)
 forever95_build_component(
     NAME fat_dies.elf
     DIRECTORY fat
-    SOURCES fat.c files.c entries.c search.c match.c diskio.c names.c partition.c sectors.c
+    SOURCES fat.c files.c sharing.c entries.c search.c match.c diskio.c names.c partition.c
+            sectors.c
             "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
             "${CMAKE_SOURCE_DIR}/kernel/win32/calendar.c"
             "${fatfs_dir}/ff.c" "${fatfs_dir}/ffunicode.c"

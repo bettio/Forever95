@@ -118,6 +118,7 @@ static const Suite suites[] = {
     {"disk_image", test_disk_image},
     {"fat_match", test_fat_match},
     {"fat_partition", test_fat_partition},
+    {"sharing", test_sharing},
     {"iso9660", test_iso9660},
     {"device_names", test_device_names},
     {"disk_shape", test_disk_shape},
