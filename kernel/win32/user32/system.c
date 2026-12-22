@@ -10,6 +10,7 @@
 #include "codepage.h"
 #include "gui_atom.h"
 #include "gui_gateway.h"
+#include "kernel32.h"
 #include "libk.h"
 #include "process.h"
 #include "syscall.h"
@@ -99,6 +100,25 @@ char *WINAPI u32_CharUpperA(char *lpsz)
 char *WINAPI u32_CharLowerA(char *lpsz)
 {
     return convert_one_or_string(lpsz, codepage_lower_1252);
+}
+
+/*
+ * CT_CTYPE1's bits, by which these characters are told: a letter of neither
+ * case is not alphanumeric (PROVISIONAL).
+ */
+#define C1_UPPER 0x0001U
+#define C1_LOWER 0x0002U
+#define C1_DIGIT 0x0004U
+
+BOOL WINAPI u32_IsCharLowerA(DWORD ch)
+{
+    return (k32_character_type((uint8_t) ch) & C1_LOWER) != 0 ? TRUE : FALSE;
+}
+
+BOOL WINAPI u32_IsCharAlphaNumericA(DWORD ch)
+{
+    return (k32_character_type((uint8_t) ch) & (C1_UPPER | C1_LOWER | C1_DIGIT)) != 0 ? TRUE
+                                                                                      : FALSE;
 }
 
 /*

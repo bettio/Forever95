@@ -19988,6 +19988,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Which characters are lower case, and which are letters or digits, over
+    # code page 1252.
+    forever95_build_pe_fixture(
+        NAME app_char_class
+        SOURCE app_char_class.c
+        DEF kernel32_char_class.def
+        LIBRARIES user32_char_class.def
+        PROFILE minimal
+        OUT_VARIABLE char_class_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.char_class
+        APP "${char_class_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: user.char_class"
+            "CHECK: char_class_lower PASS"
+            "CHECK: char_class_alphanumeric PASS"
+            "CHECK: char_class_all PASS"
+            "CHECK: char_class_low_byte PASS"
+            "CHECK: char_class_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A box laid out as our Save As box, over a red window: its face round a
     # dozen controls is painted whole, the gaps between them included.
     forever95_build_pe_fixture(

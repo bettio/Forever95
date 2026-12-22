@@ -1,0 +1,4 @@
+LIBRARY USER32.dll
+EXPORTS
+IsCharLowerA@4
+IsCharAlphaNumericA@4

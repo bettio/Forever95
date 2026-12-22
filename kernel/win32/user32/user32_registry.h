@@ -353,7 +353,9 @@ extern "C" {
     X(DrawTextW, 20, 168)                                                                          \
     X(RegisterHotKey, 16, 429)                                                                     \
     X(UnregisterHotKey, 8, 556)                                                                    \
-    X(AttachThreadInput, 12, 8)
+    X(AttachThreadInput, 12, 8)                                                                    \
+    X(IsCharLowerA, 4, 335)                                                                        \
+    X(IsCharAlphaNumericA, 4, 332)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

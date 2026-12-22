@@ -2050,6 +2050,13 @@
 #define APP_GUI_CLIP_SHOWN 0x0100
 #define APP_GUI_CLIP_SHOWN_INACTIVE 0x0200
 
+/* user.char_class, one bit per rule of IsCharLowerA and IsCharAlphaNumericA. */
+#define APP_CHAR_CLASS_LOWER 0x0001
+#define APP_CHAR_CLASS_ALPHANUMERIC 0x0002
+#define APP_CHAR_CLASS_ALL 0x0004
+#define APP_CHAR_CLASS_LOW_BYTE 0x0008
+#define APP_CHAR_CLASS_STACK_BALANCE 0x0010
+
 /* gui.pages: a page moved where its non-clipping sheet still owes a paint, as MFC 3.0 moves one. */
 #define APP_GUI_PAGES_CONTROL 0x0001
 #define APP_GUI_PAGES_FACE 0x0002

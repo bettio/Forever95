@@ -1058,6 +1058,11 @@ static bool copy_text(const char *source, int count, uint32_t *length_out)
     return true;
 }
 
+uint16_t k32_character_type(uint8_t character)
+{
+    return ctype1_1252[character];
+}
+
 /*
  * Every locale answers with code page 1252's types: one locale is installed
  * here, and Q53GAME asked Windows 95 about 0x409 only.

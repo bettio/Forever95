@@ -340,7 +340,9 @@ extern "C" {
     X(DrawTextW)                                                                                   \
     X(RegisterHotKey)                                                                              \
     X(UnregisterHotKey)                                                                            \
-    X(AttachThreadInput)
+    X(AttachThreadInput)                                                                           \
+    X(IsCharLowerA)                                                                                \
+    X(IsCharAlphaNumericA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_LoadCursorFromFileA(const char *lpFileName);
@@ -419,6 +421,8 @@ BOOL WINAPI u32_CheckRadioButton(DWORD hDlg, LONG nIDFirstButton, LONG nIDLastBu
 BOOL WINAPI u32_CheckDlgButton(DWORD hDlg, LONG nIDButton, DWORD uCheck);
 LONG WINAPI u32_FillRect(DWORD hDC, const RECT *lprc, DWORD hbr);
 char *WINAPI u32_CharUpperA(char *lpsz);
+BOOL WINAPI u32_IsCharLowerA(DWORD ch);
+BOOL WINAPI u32_IsCharAlphaNumericA(DWORD ch);
 BOOL WINAPI u32_MessageBeep(DWORD uType);
 DWORD WINAPI u32_SetCursor(DWORD hCursor);
 LONG WINAPI u32_ShowCursor(BOOL bShow);
