@@ -24,6 +24,9 @@
 #include <stdint.h>
 
 #define SETUP_PACKAGE_NAME 9U
+#define SETUP_PACKAGE_TITLE 40U
+/* The place in the list that no package has. */
+#define SETUP_PACKAGE_NONE 0xFFFFFFFFU
 #define SETUP_GROUP_NAME 48U
 #define SETUP_COMMAND_PROGRAM 64U
 /* The group of the packages that are no choice. */
@@ -46,11 +49,17 @@ typedef struct SetupPackageSize
 typedef struct SetupPackage
 {
     char name[SETUP_PACKAGE_NAME];
+    /* What the wizard calls it. */
+    char title[SETUP_PACKAGE_TITLE];
     /* Its group's place in [Groups]. */
     uint32_t group;
     SetupPackageSize files;
     SetupPackageSize sources;
+    /* The place in the list of the one it does not work without, which comes with it. */
+    uint32_t needs;
     bool chosen;
+    /* The choice setup_packages_put_back goes back to. */
+    bool kept;
 } SetupPackage;
 
 /* The CD's packages, in [Packages]'s order. */
@@ -97,9 +106,9 @@ bool setup_packages_group(const char *text, uint32_t length, uint32_t index, Set
 uint32_t setup_packages_count(const char *text, uint32_t length);
 
 /**
- * @brief Read [Packages] into @p list, which has room for its count of them,
- *        every one chosen; false when a line is no package, or one of a group
- *        [Groups] does not have
+ * @brief Read [Packages] and [Needs] into @p list, which has room for its
+ *        count of packages, every one chosen; false when a line is no package,
+ *        or names a group or a package the lists do not have
  */
 bool setup_packages_read(const char *text, uint32_t length, SetupPackageList *list);
 
@@ -112,14 +121,33 @@ setup_packages_result_t setup_packages_command(const char *text, uint32_t length
                                                SetupCommand *command);
 
 /**
- * @brief Whether Setup installs the list's package at @p index
+ * @brief Whether Setup installs the list's package at @p index: one chosen,
+ *        one that is no choice, or one that another chosen needs
  */
 bool setup_packages_installs(const SetupPackageList *list, uint32_t index);
+
+/**
+ * @brief The first package chosen that needs the one at @p index;
+ *        SETUP_PACKAGE_NONE when none does
+ */
+uint32_t setup_packages_needed_by(const SetupPackageList *list, uint32_t index);
 
 /**
  * @brief Choose every package of @p group, or none
  */
 void setup_packages_choose(SetupPackageList *list, uint32_t group, bool chosen);
+
+/**
+ * @brief Keep every choice as it is, for setup_packages_put_back
+ */
+void setup_packages_keep(SetupPackageList *list);
+
+void setup_packages_put_back(SetupPackageList *list);
+
+/**
+ * @brief How many packages of @p group Setup installs, and how many it has
+ */
+uint32_t setup_packages_installed(const SetupPackageList *list, uint32_t group, uint32_t *all);
 
 /**
  * @brief How much of @p group Setup installs

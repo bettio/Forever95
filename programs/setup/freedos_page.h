@@ -12,6 +12,7 @@
  * The wizard's page on FreeDOS (ADR-603): the parts of it the CD has, by what
  * they are for, in a list as Windows 95's Setup had for its own components,
  * with the room they need, the room there is, and what the selected one is.
+ * Its Details button opens a box on the packages of that one alone.
  */
 
 #ifndef _FREEDOS_PAGE_H_

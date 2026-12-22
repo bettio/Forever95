@@ -14,11 +14,11 @@ was. The unpacking is held on a program packed here by hand: a match, a
 repeated offset and a long length, through 8 bits and through 16, and the
 calls UPX makes absolute.
 
-  test_freedos_set.py TOOLS_DIR LIST CACHE WORK_DIR
+  test_freedos_set.py TOOLS_DIR LIST NAMES CACHE WORK_DIR
 
 Where CACHE holds FreeDOS's own packages, the whole list is read too: every
-package is the pinned one, and the three sectors start and end as boot
-sectors do.
+package is the pinned one, each that is a choice has its name and a line on
+what it is, and the three sectors start and end as boot sectors do.
 """
 import hashlib
 import importlib.util
@@ -161,6 +161,11 @@ def make_package(cache, name, entries):
     return f"{name} {digest} {len(data)}"
 
 
+# What the wizard calls the packages made here.
+NAMES = {name: (name.capitalize(), f"What {name} is.")
+         for name in ("beta", "gamma", "delta", "omega")}
+
+
 def check_part(freedos_set, cache, listed):
     """A package with something in it that is not free: the CD carries the rest, which says so."""
     inner = io.BytesIO()
@@ -188,7 +193,7 @@ def check_part(freedos_set, cache, listed):
     expect("nor is it in the sources", sources.namelist() == ["Free.c", "License.txt"])
     expect("the note says what it lacks", part.read("DOC/OMEGA/README.CD") == b"Without RAR.\r\n")
     expect("the sizes are the part's", "OMEGA=DISK 67 6 " in
-           freedos_set.set_text(str(cache), [package]).decode("ascii"))
+           freedos_set.set_text(str(cache), [package], NAMES).decode("ascii"))
     freedos_set.LEFT_OUT["omega"]["files"] = "BIN/OTHER.EXE"
     refused("a rule that leaves out nothing is refused", freedos_set.free_part, archive, "omega")
     del freedos_set.LEFT_OUT["omega"]
@@ -206,14 +211,36 @@ def check_set(freedos_set, work):
 
     packages = freedos_set.read_list(str(listed))
     expect("the list's packages in its order", [p.dos_name for p in packages] == ["ALPHA", "BETA"])
-    text = freedos_set.set_text(str(cache), packages).decode("ascii")
+    text = freedos_set.set_text(str(cache), packages, NAMES).decode("ascii")
     lines = text.split("\r\n")
     expect("a package's files and its sources, counted apart", "ALPHA=ALWAYS 111 4 7 3" in lines)
-    expect("a package without sources", "BETA=DISK 1000 2 0 0" in lines)
+    expect("a package without sources, and its name", "BETA=DISK 1000 2 0 0 Beta" in lines)
     name, about = next(group[1:] for group in freedos_set.GROUPS if group[0] == "DISK")
     at = lines.index("[Groups]")
-    expect("the groups the packages are in, and no other, and what each is",
-           lines[at:at + 6] == ["[Groups]", f"DISK={name}", "", "[About]", f"DISK={about}", ""])
+    expect("the groups the packages are in, and no other",
+           lines[at:at + 3] == ["[Groups]", f"DISK={name}", ""])
+    at = lines.index("[About]")
+    expect("what each group and each package that is a choice is",
+           lines[at:] == ["[About]", f"DISK={about}", "BETA=What beta is.", ""])
+    expect("no need where there is none", "[Needs]" not in lines)
+    refused("a package with no name for the wizard is refused", freedos_set.set_text, str(cache),
+            packages, {})
+
+    listed.write_text(f"{first} base DISK needs=beta\n{second} disk DISK\n")
+    packages = freedos_set.read_list(str(listed))
+    lines = freedos_set.set_text(str(cache), packages,
+                                 dict(NAMES, alpha=("Alpha", "It."))).decode("ascii").split("\r\n")
+    at = lines.index("[Needs]")
+    expect("what a package needs", lines[at:at + 3] == ["[Needs]", "ALPHA=BETA", ""])
+    refused("a CD without what a package on it needs is refused", freedos_set.set_text, str(cache),
+            packages[:1], dict(NAMES, alpha=("Alpha", "It.")))
+    listed.write_text(f"{first} base DISK needs=gamma\n{second} disk DISK\n")
+    refused("a need of a package that is not listed is refused", freedos_set.read_list,
+            str(listed))
+    listed.write_text(f"{first} base DISK needs=beta\n{second} disk DISK needs=alpha\n")
+    refused("a need of one that needs another is refused", freedos_set.read_list, str(listed))
+    listed.write_text(f"{first} base DISK whole\n")
+    refused("a mark nobody knows is refused", freedos_set.read_list, str(listed))
     expect("each line ends CR LF", "\n" not in text.replace("\r\n", ""))
     expect("no command where there is none", "[Commands]" not in lines)
 
@@ -222,22 +249,23 @@ def check_set(freedos_set, work):
                                          ("LINKS/DELTA.BAT", b"games\\delta\\delta.exe")])
     listed.write_text(f"{game} games HELP\n")
     packages = freedos_set.read_list(str(listed))
-    lines = freedos_set.set_text(str(cache), packages, {
+    lines = freedos_set.set_text(str(cache), packages, NAMES, {
         "delta": [("PLAY", "FOLDER", "GAMES/DELTA/DELTA.EXE")]}).decode("ascii").split("\r\n")
     expect("its command's batch file counts and its link does not",
-           "DELTA=HELP 628 4 0 0" in lines)
+           "DELTA=HELP 628 4 0 0 Delta" in lines)
     expect("the command, after all the packages",
            lines[-4:] == ["", "[Commands]", "DELTA=PLAY FOLDER GAMES/DELTA/DELTA.EXE", ""])
     refused("a command for a program the package lacks is refused", freedos_set.set_text,
-            str(cache), packages, {"delta": [("PLAY", "FOLDER", "GAMES/DELTA/OTHER.EXE")]})
+            str(cache), packages, NAMES, {"delta": [("PLAY", "FOLDER", "GAMES/DELTA/OTHER.EXE")]})
     refused("a command that starts nowhere is refused", freedos_set.set_text, str(cache),
-            packages, {"delta": [("PLAY", "THERE", "GAMES/DELTA/DELTA.EXE")]})
+            packages, NAMES, {"delta": [("PLAY", "THERE", "GAMES/DELTA/DELTA.EXE")]})
 
     check_part(freedos_set, cache, listed)
+    check_names(freedos_set, work)
 
     listed.write_text(f"{long_name} base DISK\n")
     refused("a name DOS cannot use is refused", freedos_set.set_text, str(cache),
-            freedos_set.read_list(str(listed)))
+            freedos_set.read_list(str(listed)), NAMES)
     listed.write_text(f"{first} base NOWHERE\n")
     refused("a group nobody knows is refused", freedos_set.read_list, str(listed))
     listed.write_text(f"{first}\n")
@@ -250,11 +278,26 @@ def check_set(freedos_set, work):
             alpha)
 
 
-def check_real(tools, listed, cache, freedos_set, work):
+def check_names(freedos_set, work):
+    """The names' file: a package once, its name and its line no longer than the wizard has room for."""
+    names = work / "names.txt"
+    names.write_text("# names\n\nalpha | Alpha, a letter | The first.\n7beta|B|b\n")
+    expect("each package's name and line", freedos_set.read_names(str(names)) ==
+           {"alpha": ["Alpha, a letter", "The first."], "7beta": ["B", "b"]})
+    long_name, long_line = freedos_set.NAME_LENGTH + 1, freedos_set.ABOUT_LENGTH + 1
+    for what, line in (("named twice", "alpha | A | a\nalpha | B | b"), ("with no line", "alpha | A |"),
+                       ("with no name", "alpha | The first."),
+                       ("with a name too long", f"alpha | {'n' * long_name} | a"),
+                       ("with a line too long", f"alpha | A | {'l' * long_line}")):
+        names.write_text(line + "\n")
+        refused(f"a package {what} is refused", freedos_set.read_names, str(names))
+
+
+def check_real(tools, listed, names, cache, freedos_set, work):
     """FreeDOS's own packages, where bootstrap fetched them."""
     out = work / "set"
     command = [sys.executable, "-I", os.path.join(tools, "freedos_set.py"), "--list", listed,
-               "--cache", cache, "--out", str(out)]
+               "--names", names, "--cache", cache, "--out", str(out)]
     result = subprocess.run(command, capture_output=True, text=True)
     expect(f"the set is made: {result.stderr.strip()}", result.returncode == 0)
     if result.returncode != 0:
@@ -272,6 +315,9 @@ def check_real(tools, listed, cache, freedos_set, work):
     expect("what starts FreeDOS is no choice",
            {p.name for p in packages if p.group == freedos_set.ALWAYS} ==
            {"kernel", "freecom", "himemx"})
+    expect("every other one has its name, and no name is of a package that is not listed",
+           set(freedos_set.read_names(names)) ==
+           {p.name for p in packages if p.group != freedos_set.ALWAYS})
 
     written = [os.stat(out / name).st_ctime_ns for name in ("FREEDOS.INI", "BOOT.BIN")]
     time.sleep(0.05)
@@ -290,7 +336,7 @@ def check_real(tools, listed, cache, freedos_set, work):
 
 
 def main():
-    tools, listed, cache, work = sys.argv[1], sys.argv[2], sys.argv[3], Path(sys.argv[4])
+    tools, listed, names, cache, work = *sys.argv[1:5], Path(sys.argv[5])
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     spec = importlib.util.spec_from_file_location("freedos_set",
@@ -302,7 +348,7 @@ def main():
     check_set(freedos_set, work)
     packages = freedos_set.read_list(listed)
     if all(os.path.exists(freedos_set.package_path(cache, package)) for package in packages):
-        check_real(tools, listed, cache, freedos_set, work)
+        check_real(tools, listed, names, cache, freedos_set, work)
     else:
         print("freedos_set: FreeDOS's own packages are not in the cache; run bootstrap-tools.sh")
     for failure in failures:

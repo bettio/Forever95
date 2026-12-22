@@ -6,7 +6,10 @@
 # Each line: the package, its zip's SHA-256, its size in bytes, the repository's
 # folder it is in, and the group Setup's wizard offers it in
 # (tools/freedos_set.py names them); ALWAYS is no choice, what starts FreeDOS
-# and lets F95 start Forever95.
+# and lets F95 start Forever95. "part" after that is a package with something in
+# it that is not free: the CD carries the rest of it (freedos_set.py's LEFT_OUT).
+# "needs=" names the one a package does not work without, which Setup installs
+# with it. The wizard's names for them are in freedos-names.txt.
 ambhelp 2571291d621e907e5002b616b9e09171692b8cc32324cd27038d75a7098443b6 1468782 base HELP
 append b729db26fb764a003533d303385566699af2fec3339c398df6d8f94059a009ac 58411 base FILES
 assign f1c23ec2cc05efae94f048947aa50e071db294628987dcd9dd1713dcfbcc372c 85089 base FILES
@@ -22,7 +25,7 @@ deltree af3867c4c2c98369da497ecf50c9a6b45fea1fb5967e9333a3420d5dda5cc521 38651 b
 devload 967b3882368b4b8a3505c945f02a238971b4dcf06d71cd727e2171f820173b7c 81268 base MEMORY
 diskcomp 7196fcaaf498d6beee68ef5a6eaadef8615e1e6c30913808bc75729ff033c98d 25491 base DISK
 diskcopy 4f02114bb159a2e83c90c69ecdad20e9c9a02b34e72c04e73da3dbb72f894987 234628 base DISK
-display 1ae9498e8b4ba12db3fcf0d83fea0cb0fa4c44ee0a02ac5e1ee9a29700cca459 76867 base KEYBOARD
+display 1ae9498e8b4ba12db3fcf0d83fea0cb0fa4c44ee0a02ac5e1ee9a29700cca459 76867 base KEYBOARD needs=cpidos
 edit 6fc7bb68283f22387d0d5f310bf0cfc40af37324ad6bea7a574b57287bbb9841 132858 base EDITORS
 edlin 9db8a0b50bc4be5c2358cd0fa1fb6fc77342c6d5175a6b1084547c370e428f8a 377009 base EDITORS
 exe2bin d7848a9bd26a717c88146e198b1dd173a6c9758221d72a5da2bd4c6c2151d511 41758 base EDITORS
@@ -40,7 +43,7 @@ himemx 99b44e5bbb878105486e172675a460f645cdfb5a86cc1cf1e0e549fa31f29ce6 38958 ba
 htmlhelp fe3a466befd36fcdb95d7c0e3f23e9d2223f6f5c8f8b196a9f7c8621ef507b0e 2737152 base HELP
 jemm c67daebcd8f64e5977d1b2538a8c68d9ef8078cce6f9641f4469cc1b6dd96165 534964 base MEMORY
 kernel 43ed55fec6e795bb24e658302c7fae9eec9eb8dfeaba15734317b3f8302706d6 772692 base ALWAYS
-keyb 470a6c1f2a0710de37df25477ec81074b472cc81c340dd427ddebf1d54aa9ae4 65969 base KEYBOARD
+keyb 470a6c1f2a0710de37df25477ec81074b472cc81c340dd427ddebf1d54aa9ae4 65969 base KEYBOARD needs=keyb_lay
 keyb_lay 861e58d4d88ffe2e21890e121b21415936062c8e3234e19d07f99cb390904067 201772 base KEYBOARD
 label 1c91a8216c61fba449f4ee1b8aa9a0d064d1c52df52b0b85832cf5bd572271f4 84039 base DISK
 lbacache 21ca3fa717e6c6f3bc705869a4b84ffcc58ef5ca7929d8a57bb2c932afbe6ae0 148163 base DISK

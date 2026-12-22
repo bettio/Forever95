@@ -89,7 +89,9 @@ set(FOREVER95_SCENE_CURSOR_KEY_MOVE_SHA256 "7e0b08c358ab7f0c14a1db0d7d6d29123d43
 set(FOREVER95_SCENE_CURSOR_KEY_SIZE_SHA256 "f0bb57c308b8b5a0c0a081bf88cf76db70a2debaa2fbee6a9f423185d60ccf0f")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
 set(FOREVER95_SCENE_SETUP_SHA256 "b11a1304257df35742b0cd9d5e924a65dee76018d7981971c0795442c9560c17")
-set(FOREVER95_SCENE_SETUP_COMPONENTS_SHA256 "b7f7a2101603e8d38313f055cf8e2e1f5ab6917e0e9f376ff05395d8666a4bbd")
+set(FOREVER95_SCENE_SETUP_COMPONENTS_SHA256 "d5acb6ae25da74056829aefd02dfe6519040e1fd71bf488fb5a5aecb8b824941")
+set(FOREVER95_SCENE_SETUP_CHOICES_SHA256 "cfcb4c6f8afa881790fb8e4633fbabb11913c171f0bd319bfbb681aee4cd63f1")
+set(FOREVER95_SCENE_SETUP_DETAILS_SHA256 "88ff817161e722fcb54397245990f672256574f79271c76fdfa48efc7ee73641")
 # A local build with Windows 95's own fonts draws every other scene's text in
 # them, so those scenes are not held to these values there (QemuTest.cmake).
 if(FOREVER95_WIN95_FONTS)
@@ -10058,8 +10060,7 @@ if(FOREVER95_GUI)
     # FreeDOS's page of the wizard, which only a PC started from Setup's CD
     # shows (ADR-603): Setup's own pages over a CD's list, a disk and sizes made
     # up in the program, so that the picture is held whatever the real ones
-    # become. A group is left out by a press on its check box, and the sources
-    # taken by the space bar on their row, the last, which scrolls the list.
+    # become.
     set(setup_dir "${CMAKE_SOURCE_DIR}/programs/setup")
     set(setup_pages_sources pages.c)
     foreach(source IN ITEMS wizard.c freedos_page.c checklist.c template.c background.c look.c
@@ -10079,25 +10080,38 @@ if(FOREVER95_GUI)
         RESOURCES "${FOREVER95_SETUP_RESOURCES}"
         RESOURCE_INPUTS ${FOREVER95_SETUP_ICONS}
         OUT_VARIABLE setup_pages_program)
-    forever95_add_qemu_test(
-        NAME gui.setup_components
-        SUITE gui.setup_screendump
-        APP "${setup_pages_program}"
-        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/setup_components.script"
-        SCREENDUMP "${FOREVER95_SCENE_SETUP_COMPONENTS_SHA256}"
-        LABELS "gui;gfx;input"
-        EXPECT
-            "GUI_TOP_WINDOW: title=Forever95 Setup Wizard"
-            "GUI_FRAME_READY: scene=setup"
-            "GUI_FRAME_HASH: scene=setup fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_SETUP_COMPONENTS_SHA256}"
-            "CHECK: click_program_waited PASS"
-            "CHECK: click_program_waited_again PASS"
-            "CHECK: click_close_requested PASS"
-            "CHECK: click_program_exited PASS"
-            "APP_EXIT: 1"
-            "CHECK: gui_released PASS"
-            "TEST_RESULT: PASS"
-        REJECT ${FOREVER95_W95T_REJECT})
+    # Three pictures. components is the list's end, with a group left out by its
+    # check box, one of which a part is taken, and the sources selected; choices
+    # its top, after the keys took the sources and left the first group out;
+    # details the box for the packages of one group, opened by two clicks on its
+    # name: one of them is left out, and one that another needs stays.
+    set(setup_scene_components "${FOREVER95_SCENE_SETUP_COMPONENTS_SHA256}")
+    set(setup_scene_choices "${FOREVER95_SCENE_SETUP_CHOICES_SHA256}")
+    set(setup_scene_details "${FOREVER95_SCENE_SETUP_DETAILS_SHA256}")
+    set(setup_title_components "Forever95 Setup Wizard")
+    set(setup_title_choices "Forever95 Setup Wizard")
+    set(setup_title_details "Keyboards and languages")
+    foreach(scene IN ITEMS components choices details)
+        forever95_add_qemu_test(
+            NAME gui.setup_${scene}
+            SUITE gui.setup_screendump
+            APP "${setup_pages_program}"
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/setup_${scene}.script"
+            SCREENDUMP "${setup_scene_${scene}}"
+            LABELS "gui;gfx;input"
+            EXPECT
+                "GUI_TOP_WINDOW: title=${setup_title_${scene}}"
+                "GUI_FRAME_READY: scene=setup"
+                "GUI_FRAME_HASH: scene=setup fmt=rgb24 w=640 h=480 sha256=${setup_scene_${scene}}"
+                "CHECK: click_program_waited PASS"
+                "CHECK: click_program_waited_again PASS"
+                "CHECK: click_close_requested PASS"
+                "CHECK: click_program_exited PASS"
+                "APP_EXIT: 1"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT ${FOREVER95_W95T_REJECT})
+    endforeach()
     # Forever95's Setup (ADR-454, ADR-455) on a FreeDOS machine with a CD
     # driver and nothing of Forever95's (ADR-459). Boot 1: at FreeDOS's prompt
     # the script types D:\SETUP and answers its screens; SETUP copies the CD's
@@ -10188,7 +10202,7 @@ if(FOREVER95_GUI)
     # itself. The CD carries what starts FreeDOS and a package of two groups.
     # setup_cd_disk then reads the disk with mtools.
     if(FOREVER95_CAN_BOOT_SETUP_CD)
-        set(setup_boot_packages kernel freecom himemx deltree exe2bin)
+        set(setup_boot_packages kernel freecom himemx deltree exe2bin keyb keyb_lay mkeyb)
         forever95_build_setup_cd(NAME setup_boot FIRST_START F95SETUP.EXE WORDS exit=qemu BOOT
                                  PACKAGES ${setup_boot_packages} OUT_VARIABLE setup_boot_cd)
         set(setup_disk_check
@@ -10225,7 +10239,7 @@ if(FOREVER95_GUI)
         add_test(NAME runtime.setup_cd_disk
             COMMAND ${setup_disk_check} "${CMAKE_CURRENT_BINARY_DIR}/logs/runtime.setup_cd.img"
                     ${setup_disk_facts} --cd-file WINDOWS/SYSTEM/F95/START.LST --fat 32 --chs 16 63
-                    --package kernel freecom himemx exe2bin --without deltree)
+                    --package kernel freecom himemx exe2bin keyb keyb_lay --without deltree mkeyb)
         # A disk that has a volume with files and no system on it: they stay, and
         # the disk starts FreeDOS from then on. The PC has a second disk, which the
         # system installed mounts as D: by the start list for two. Windows'
@@ -10597,6 +10611,7 @@ if(FOREVER95_GUI)
     add_test(NAME tools.freedos_set
         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_freedos_set.py"
                 "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_SOURCE_DIR}/tools/freedos-set.txt"
+                "${CMAKE_SOURCE_DIR}/tools/freedos-names.txt"
                 "${CMAKE_SOURCE_DIR}/opt/.cache-tools" "${CMAKE_CURRENT_BINARY_DIR}/freedos_set")
     set_tests_properties(tools.freedos_set PROPERTIES
         LABELS "host"

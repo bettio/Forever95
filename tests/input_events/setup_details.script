@@ -1,0 +1,18 @@
+# The box Details opens on FreeDOS's page (ADR-603), by two clicks on a group's
+# name. A press beside its last row, where a check box would be, changes nothing.
+# By the keys a package that another needs is left out, which changes nothing
+# either, then one that none needs; and the first of them is selected again.
+tap ret
+tap ret
+move 20 7
+click left
+click left
+move -145 -22
+click left
+tap home
+tap down
+tap spc
+tap down
+tap spc
+tap up
+move 394 229

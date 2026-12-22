@@ -27,6 +27,7 @@ endif()
 # them: with them, and GRUB's image for a CD, a Setup CD starts a PC. Without
 # them it is the data CD SETUP.EXE is on, and says nothing of FreeDOS.
 set(FOREVER95_FREEDOS_LIST "${CMAKE_SOURCE_DIR}/tools/freedos-set.txt")
+set(FOREVER95_FREEDOS_NAMES "${CMAKE_SOURCE_DIR}/tools/freedos-names.txt")
 set(FOREVER95_FREEDOS_CACHE "${CMAKE_SOURCE_DIR}/opt/.cache-tools")
 set(FOREVER95_FREEDOS_PACKAGES "")
 # Those the CD carries a part of, which freedos_set.py makes (its LEFT_OUT).
@@ -224,9 +225,11 @@ function(forever95_setup_packages)
     add_custom_command(
         OUTPUT "${SET_DIRECTORY}/FREEDOS.INI" "${SET_DIRECTORY}/BOOT.BIN" ${parts}
         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/freedos_set.py"
-                --list "${FOREVER95_FREEDOS_LIST}" --cache "${FOREVER95_FREEDOS_CACHE}"
+                --list "${FOREVER95_FREEDOS_LIST}" --names "${FOREVER95_FREEDOS_NAMES}"
+                --cache "${FOREVER95_FREEDOS_CACHE}"
                 --out "${SET_DIRECTORY}" ${arguments}
-        DEPENDS "${CMAKE_SOURCE_DIR}/tools/freedos_set.py" "${FOREVER95_FREEDOS_LIST}" ${archives}
+        DEPENDS "${CMAKE_SOURCE_DIR}/tools/freedos_set.py" "${FOREVER95_FREEDOS_LIST}"
+                "${FOREVER95_FREEDOS_NAMES}" ${archives}
         COMMENT "Listing the FreeDOS packages of a Setup CD"
         VERBATIM)
     set(${SET_OUT_VARIABLE} "${entries}" PARENT_SCOPE)

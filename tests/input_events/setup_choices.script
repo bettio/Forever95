@@ -1,0 +1,12 @@
+# FreeDOS's page of Setup's wizard (ADR-603) by the keys alone: from the list, two
+# tabs past Next, the sources on its last row are taken, and the first group is
+# left out, which the count below the list tells.
+tap ret
+tap ret
+tap tab
+tap tab
+tap end
+tap spc
+tap home
+tap spc
+move 249 214

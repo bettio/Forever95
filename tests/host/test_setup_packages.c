@@ -22,9 +22,10 @@ static const char listing[] = "; what this CD carries\r\n"
                               "[Groups]\r\nDISK=Disk tools\r\nFILES=File and text commands\r\n\r\n"
                               "[Packages]\r\n"
                               "KERNEL=ALWAYS 300 3 7000 40\r\n"
-                              "FDISK=DISK 1000 10 20 2\r\n"
-                              "FIND=FILES 50 1 0 0\r\n"
-                              "FORMAT=DISK 24 4 5 6\r\n"
+                              "FDISK=DISK 1000 10 20 2 Fdisk, a tool\r\n"
+                              "FIND=FILES 50 1 0 0 Find\r\n"
+                              "FORMAT=DISK 24 4 5 6 Format\r\n"
+                              "[Needs]\r\nFIND=FORMAT\r\n"
                               "[Commands]\r\n"
                               "FIND=LOOK HERE EDIT/FIND/FIND.COM\r\n"
                               "FDISK=CHESS FOLDER GAMES/CHESS/CHESS.EXE\r\n"
@@ -78,15 +79,26 @@ static void check_packages(void)
         host_expect_string("packages.name", packages[i].name, names[i]);
         host_expect_u32("packages.group", packages[i].group, groups[i]);
         host_expect("packages.chosen_at_first", packages[i].chosen);
+        host_expect_u32("packages.needs", packages[i].needs, i == 2 ? 3 : SETUP_PACKAGE_NONE);
     }
+    host_expect_string("packages.title", packages[1].title, "Fdisk, a tool");
+    host_expect_string("packages.no_title", packages[0].title, "");
     EXPECT_SIZE("packages.files", packages[1].files, 1000, 10);
     EXPECT_SIZE("packages.sources", packages[1].sources, 20, 2);
 }
 
-/* DISK has FDISK and FORMAT, FILES has FIND, and KERNEL is no choice. */
+/*
+ * DISK has FDISK and FORMAT, FILES has FIND, and KERNEL is no choice. FIND,
+ * which needs FORMAT, is out of the way here.
+ */
 static void check_choice(void)
 {
+    uint32_t all;
+
     read_list();
+    packages[2].needs = SETUP_PACKAGE_NONE;
+    host_expect_u32("packages.installed_of_all", setup_packages_installed(&list, 0, &all), 2);
+    host_expect_u32("packages.all_of_them", all, 2);
     host_expect_u32("packages.choice_all", setup_packages_choice(&list, 0), SetupChoiceAll);
     host_expect_u32("packages.choice_of_no_group", setup_packages_choice(&list, 5),
                     SetupChoiceNone);
@@ -96,6 +108,8 @@ static void check_choice(void)
     host_expect("packages.one_left_out",
                 setup_packages_installs(&list, 1) && !setup_packages_installs(&list, 3));
     host_expect_u32("packages.choice_part", setup_packages_choice(&list, 0), SetupChoicePart);
+    host_expect_u32("packages.one_of_two", setup_packages_installed(&list, 0, &all), 1);
+    host_expect_u32("packages.two_still", all, 2);
     EXPECT_SIZE("packages.group_size_part", setup_packages_group_size(&list, 0), 1000, 10);
     EXPECT_SIZE("packages.installed", setup_packages_installed_size(&list, false), 1350, 14);
     EXPECT_SIZE("packages.installed_sources", setup_packages_installed_size(&list, true), 8370, 56);
@@ -111,6 +125,36 @@ static void check_choice(void)
     setup_packages_choose(&list, 0, true);
     host_expect("packages.group_chosen",
                 setup_packages_installs(&list, 1) && setup_packages_installs(&list, 3));
+}
+
+/* FIND needs FORMAT: with FIND chosen, FORMAT is installed whatever was chosen for it. */
+static void check_needs(void)
+{
+    read_list();
+    setup_packages_choose(&list, 0, false);
+    host_expect("packages.needed_comes", setup_packages_installs(&list, 3));
+    host_expect_u32("packages.needed_by", setup_packages_needed_by(&list, 3), 2);
+    host_expect_u32("packages.needed_by_none", setup_packages_needed_by(&list, 1),
+                    SETUP_PACKAGE_NONE);
+    host_expect_u32("packages.needed_part", setup_packages_choice(&list, 0), SetupChoicePart);
+    EXPECT_SIZE("packages.needed_size", setup_packages_installed_size(&list, false), 374, 8);
+    packages[2].chosen = false;
+    host_expect("packages.needed_no_more", !setup_packages_installs(&list, 3));
+    host_expect_u32("packages.needed_by_no_more", setup_packages_needed_by(&list, 3),
+                    SETUP_PACKAGE_NONE);
+}
+
+/* What a box's Cancel does. */
+static void check_kept(void)
+{
+    read_list();
+    packages[1].chosen = false;
+    setup_packages_keep(&list);
+    packages[1].chosen = true;
+    packages[3].chosen = false;
+    setup_packages_put_back(&list);
+    host_expect("packages.put_back",
+                !packages[1].chosen && packages[2].chosen && packages[3].chosen);
 }
 
 static void check_room(void)
@@ -231,6 +275,21 @@ static void expect_bad(const char *what, const char *line)
     host_expect(what, !setup_packages_read(text, (uint32_t) strlen(text), &bad));
 }
 
+/* A line longer than any the CD has counts as a package, and is no good one. */
+static void check_long_line(void)
+{
+    static const char text[] =
+        "[Groups]\r\nDISK=Disk tools\r\n[Packages]\r\n"
+        "FDISK=DISK 1 2 3 4 A title that goes on and on, past the room the wizard has for one, "
+        "and then past the end of all that a line of the list may hold\r\n"
+        "FORMAT=DISK 1 2 3 4 Format\r\n";
+    SetupPackageList two = {packages, 2};
+
+    host_expect_u32("packages.count_with_long_line", setup_packages_count(text, sizeof(text) - 1),
+                    2);
+    host_expect("packages.long_line_read", !setup_packages_read(text, sizeof(text) - 1, &two));
+}
+
 static void check_bad(void)
 {
     expect_bad("packages.no_group", "FDISK=NOWHERE 1 2 3 4\r\n");
@@ -238,7 +297,8 @@ static void check_bad(void)
     expect_bad("packages.no_key", "FDISK\r\n");
     expect_bad("packages.long_name", "NINECHARS=DISK 1 2 3 4\r\n");
     expect_bad("packages.short_line", "FDISK=DISK 1 2 3\r\n");
-    expect_bad("packages.long_line", "FDISK=DISK 1 2 3 4 5\r\n");
+    expect_bad("packages.number_with_more", "FDISK=DISK 1 2 3 4x\r\n");
+    expect_bad("packages.needs_no_package", "FDISK=DISK 1 2 3 4\r\n[Needs]\r\nFDISK=OTHER\r\n");
     expect_bad("packages.no_number", "FDISK=DISK 1 x 3 4\r\n");
     expect_bad_command("packages.command_where", "A=ZMIY THERE GAMES/A.EXE\r\n");
     expect_bad_command("packages.command_where_longer", "A=ZMIY HEREBY GAMES/A.EXE\r\n");
@@ -253,9 +313,12 @@ void test_setup_packages(void)
     check_long_group();
     check_packages();
     check_choice();
+    check_needs();
+    check_kept();
     check_room();
     check_commands();
     check_places();
     check_targets();
+    check_long_line();
     check_bad();
 }

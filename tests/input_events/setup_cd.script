@@ -4,11 +4,24 @@ tap ret
 until SETUP: Your Hard Disk
 tap ret
 until SETUP: FreeDOS Components
-# The file commands are left out by the space bar on their row of the list, which
-# is two tabs past Next; Enter is Next from the list as well.
+# In the list, two tabs past Next, a letter goes to its row, and the space bar
+# leaves the file commands out. In the box Details opens for the keyboards MKEYB
+# is left out, and Keyb's layouts are too, which come all the same, as Keyb needs
+# them. Enter is OK in the box, and Next from the list.
 tap tab
 tap tab
+tap f
 tap spc
+tap k
+tap alt d
+until SETUP: Keyboards and languages
+wait 300
+tap down
+tap spc
+tap down
+tap spc
+tap ret
+wait 300
 tap ret
 until SETUP: Windows' Programs
 tap ret

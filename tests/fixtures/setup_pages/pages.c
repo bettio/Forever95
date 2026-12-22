@@ -30,14 +30,20 @@ static const char listing[] =
     "[Groups]\r\nDISK=Disk tools\r\nFILES=File and text commands\r\n"
     "MEMORY=Memory and drivers\r\nKEYBOARD=Keyboards and languages\r\n"
     "EDITORS=Editors and programming\r\nHELP=Help and examples\r\n"
+    "[Packages]\r\nKERNEL=ALWAYS 260000 20 1500000 300\r\n"
+    "CHKDSK=DISK 1900000 40 900000 60 Chkdsk\r\nFDISK=DISK 1200000 30 800000 90 Fdisk\r\n"
+    "FIND=FILES 2100000 50 700000 40 Find\r\nXCOPY=FILES 3200000 60 500000 30 Xcopy\r\n"
+    "MEM=MEMORY 2400000 40 600000 50 Mem\r\n"
+    "MKEYB=KEYBOARD 1700000 14 90000 8 MKEYB\r\n"
+    "KEYB_LAY=KEYBOARD 310000 9 0 0 Keyboard layouts\r\n"
+    "KEYB=KEYBOARD 240000 12 400000 20 Keyb\r\n"
+    "EDIT=EDITORS 1600000 20 900000 70 Edit\r\nHTMLHELP=HELP 9000000 90 300000 10 Help\r\n"
+    "[Needs]\r\nKEYB=KEYB_LAY\r\n"
     "[About]\r\nDISK=Programs that check, repair, copy and format disks.\r\n"
     "FILES=Commands that copy, find, compare and sort files.\r\n"
     "KEYBOARD=Keyboard layouts and characters of other languages.\r\n"
-    "[Packages]\r\nKERNEL=ALWAYS 260000 20 1500000 300\r\n"
-    "CHKDSK=DISK 1900000 40 900000 60\r\nFDISK=DISK 1200000 30 800000 90\r\n"
-    "FIND=FILES 2100000 50 700000 40\r\nXCOPY=FILES 3200000 60 500000 30\r\n"
-    "MEM=MEMORY 2400000 40 600000 50\r\nKEYB=KEYBOARD 2300000 30 400000 20\r\n"
-    "EDIT=EDITORS 1600000 20 900000 70\r\nHTMLHELP=HELP 9000000 90 300000 10\r\n";
+    "KEYB_LAY=The layouts of other countries, which Keyb gives the keyboard, and what each "
+    "key is.\r\n";
 
 static SetupState state;
 static SetupPackage packages[PACKAGES_MOST];

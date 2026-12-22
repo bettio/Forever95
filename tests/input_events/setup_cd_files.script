@@ -8,6 +8,13 @@ tap ret
 until SETUP: Your Hard Disk
 tap ret
 until SETUP: FreeDOS Components
+# What is left out in the box Details opens comes back with its Cancel.
+tap alt d
+until SETUP: File and text commands
+wait 300
+tap spc
+tap esc
+wait 300
 tap ret
 until SETUP: Windows' Programs
 tap alt f

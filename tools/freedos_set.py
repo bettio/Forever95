@@ -5,12 +5,14 @@
 """Make what Setup's CD says of the FreeDOS it carries (ADR-603).
 
   FREEDOS.INI  [FreeDOS] Version=; [Groups], what the wizard offers, each
-               GROUP=its name; [About], each GROUP=what the wizard says of
-               it; [Packages], each PACKAGE=GROUP, its files' bytes and how
-               many they are with their folders, then the same of its
-               sources. The packages of the group ALWAYS are no choice: they
-               start FreeDOS. [Commands], each PACKAGE=what is typed at the
-               prompt, FOLDER or HERE, and the program in the package.
+               GROUP=its name; [Packages], each PACKAGE=GROUP, its files'
+               bytes and how many they are with their folders, the same of
+               its sources, then its name. The packages of the group ALWAYS
+               are no choice: they start FreeDOS. [Needs], each PACKAGE=the
+               one it does not work without; [About], each GROUP= and
+               PACKAGE=what the wizard says of it; [Commands], each
+               PACKAGE=what is typed at the prompt, FOLDER or HERE, and the
+               program in the package.
   BOOT.BIN     three sectors: the master boot record's code FreeDOS's FDISK
                writes, then the FAT16 and the FAT32 boot sector its SYS writes,
                the one that reads by sector number
@@ -23,7 +25,7 @@ that is not free software: PACKAGE.ZIP is made here of the rest, and says so
 packed: it is unpacked here, each checked against the sums UPX keeps, and
 each sector against the hash it has below.
 
-  freedos_set.py --list LIST --cache DIR --out DIR [--package NAME...]
+  freedos_set.py --list LIST --names NAMES --cache DIR --out DIR [--package NAME...]
 """
 import argparse
 import hashlib
@@ -70,6 +72,9 @@ LEFT_OUT = {
                  "without RAR: it knows 7z, zip, gzip, bzip2, xz, lzma and tar."),
     },
 }
+# What the wizard has room for: a name in its row, and two lines in the box below them.
+NAME_LENGTH = 30
+ABOUT_LENGTH = 90
 # A command's batch file is no longer than this.
 COMMAND_BYTES = 128
 SHORT_NAME = re.compile(r"^[A-Z0-9_$~!#%&@^'(){}`-]{1,8}(\.[A-Z0-9_$~!#%&@^'(){}`-]{1,3})?$")
@@ -94,12 +99,13 @@ COM_START = 0x100
 
 
 class Package:
-    def __init__(self, name, digest, size, group, part=False):
+    def __init__(self, name, digest, size, group, part=False, needs=None):
         self.name = name
         self.digest = digest
         self.size = size
         self.group = group
         self.part = part
+        self.needs = needs
 
     @property
     def dos_name(self):
@@ -114,16 +120,40 @@ def read_list(path):
             fields = line.split()
             if not fields or fields[0].startswith("#"):
                 continue
-            if len(fields) not in (5, 6) or fields[5:] not in ([], ["part"]):
+            marks = [mark for mark in fields[5:] if mark == "part" or mark.startswith("needs=")]
+            if len(fields) < 5 or marks != fields[5:]:
                 raise ValueError(f"{path}:{number}: a package, its SHA-256, its size, its folder, "
-                                 "its group, and part for one the CD carries a part of")
-            package = Package(fields[0], fields[1], int(fields[2]), fields[4], len(fields) == 6)
+                                 "its group, part for one the CD carries a part of, and needs= the "
+                                 "one it does not work without")
+            package = Package(fields[0], fields[1], int(fields[2]), fields[4], "part" in marks,
+                              next((mark[6:] for mark in marks if mark != "part"), None))
             if package.part and package.name not in LEFT_OUT:
                 raise ValueError(f"{path}:{number}: what {package.name} is a part of is not said")
             if package.group != ALWAYS and package.group not in [group for group, _, _ in GROUPS]:
                 raise ValueError(f"{path}:{number}: no group is called {package.group}")
             packages.append(package)
+    by_name = {package.name: package for package in packages}
+    for package in packages:
+        if package.needs and (package.needs not in by_name or by_name[package.needs].needs):
+            raise ValueError(f"{path}: {package.name} needs {package.needs}, which is not listed, or "
+                             "needs another itself")
     return packages
+
+
+def read_names(path):
+    """What the wizard calls each package, and what it says of it."""
+    names = {}
+    with open(path, encoding="ascii") as lines:
+        for number, line in enumerate(lines, 1):
+            if not line.strip() or line.startswith("#"):
+                continue
+            fields = [field.strip() for field in line.split("|")]
+            if len(fields) != 3 or not all(fields) or fields[0] in names:
+                raise ValueError(f"{path}:{number}: a package, its name, and what it is, once")
+            if len(fields[1]) > NAME_LENGTH or len(fields[2]) > ABOUT_LENGTH:
+                raise ValueError(f"{path}:{number}: the wizard has no room for this of {fields[0]}")
+            names[fields[0]] = fields[1:]
+    return names
 
 
 def package_path(cache, package):
@@ -371,22 +401,36 @@ def command_lines(package, archive, commands):
     return lines
 
 
-def set_text(cache, packages, commands=None):
+def set_text(cache, packages, names, commands=None):
     """FREEDOS.INI, for the packages the CD carries."""
     used = [group for group in GROUPS if group[0] in {package.group for package in packages}]
     typed = []
+    needs = []
+    abouts = [f"{group}={about}" for group, _, about in used]
     lines = ["; The FreeDOS packages this CD carries, for Setup's wizard.",
              "[FreeDOS]", f"Version={VERSION}", "", "[Groups]",
-             *(f"{group}={name}" for group, name, _ in used), "", "[About]",
-             *(f"{group}={about}" for group, _, about in used), "", "[Packages]"]
+             *(f"{group}={name}" for group, name, _ in used), "", "[Packages]"]
     for package in packages:
         archive = carried_package(cache, package)
         its_commands = command_lines(package, archive, COMMANDS if commands is None else commands)
         numbers = sizes(archive)
         numbers[0] += COMMAND_BYTES * len(its_commands)
         numbers[1] += len(its_commands)
-        lines.append(f"{package.dos_name}={package.group} {' '.join(map(str, numbers))}")
+        line = f"{package.dos_name}={package.group} {' '.join(map(str, numbers))}"
+        if package.group != ALWAYS:
+            if package.name not in names:
+                raise ValueError(f"{package.name} has no name for the wizard")
+            line += f" {names[package.name][0]}"
+            abouts.append(f"{package.dos_name}={names[package.name][1]}")
+        lines.append(line)
+        if package.needs:
+            if package.needs not in [carried.name for carried in packages]:
+                raise ValueError(f"{package.name} needs {package.needs}, which the CD lacks")
+            needs.append(f"{package.dos_name}={package.needs.upper()}")
         typed += its_commands
+    if needs:
+        lines += ["", "[Needs]", *needs]
+    lines += ["", "[About]", *abouts]
     if typed:
         lines += ["", "[Commands]", *typed]
     return ("\r\n".join(lines) + "\r\n").encode("ascii")
@@ -406,6 +450,7 @@ def write_if_changed(path, data):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--list", required=True, help="tools/freedos-set.txt")
+    parser.add_argument("--names", required=True, help="tools/freedos-names.txt")
     parser.add_argument("--cache", required=True, help="where the packages' zips are")
     parser.add_argument("--out", required=True, help="the folder FREEDOS.INI and BOOT.BIN go to")
     parser.add_argument("--package", action="append",
@@ -422,7 +467,8 @@ def main():
             if package.part:
                 write_if_changed(os.path.join(args.out, package.dos_name + ".ZIP"),
                                  free_part(open_package(args.cache, package), package.name))
-        write_if_changed(os.path.join(args.out, "FREEDOS.INI"), set_text(args.cache, carried))
+        write_if_changed(os.path.join(args.out, "FREEDOS.INI"),
+                         set_text(args.cache, carried, read_names(args.names)))
         write_if_changed(os.path.join(args.out, "BOOT.BIN"), boot_code(args.cache, every))
     except (OSError, ValueError, zipfile.BadZipFile) as error:
         print(f"freedos_set: {error}", file=sys.stderr)

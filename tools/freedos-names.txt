@@ -1,0 +1,58 @@
+# What Setup's wizard calls each package of freedos-set.txt that is a choice,
+# and what its Details box says of it, in two lines of the box at most
+# (tools/freedos_set.py, ADR-603).
+#
+# Each line: the package | its name | what it is
+ambhelp   | Help in AMB format      | FreeDOS's help in English, French, German and Spanish, as the AMB reader shows it.
+append    | Append                  | Lets programs open files of other folders as if they were in the current one.
+assign    | Assign                  | Makes the letter of one drive stand for another.
+attrib    | Attrib                  | Shows and changes files' attributes: read-only, hidden, system and archive.
+chkdsk    | Chkdsk                  | Checks a disk for errors, and repairs them.
+choice    | Choice                  | Lets a batch file ask a question and wait for the answer.
+comp      | Comp                    | Compares two files byte by byte.
+cpidos    | Code pages              | The characters of other languages, for Display to show.
+ctmouse   | CuteMouse               | The mouse driver for DOS programs.
+debug     | Debug                   | Looks into programs and memory, changes them, and runs a program step by step.
+defrag    | Defrag                  | Puts the pieces of each file together, so that the disk works faster.
+deltree   | Deltree                 | Deletes a folder with everything in it.
+devload   | Devload                 | Loads a device driver from the prompt, without a restart.
+diskcomp  | Diskcomp                | Compares two floppy disks.
+diskcopy  | Diskcopy                | Copies a floppy disk to another, or to a file and back.
+display   | Display                 | Shows the characters of another language on the screen.
+edit      | Edit                    | A text editor with menus and windows.
+edlin     | Edlin                   | A text editor that works line by line.
+exe2bin   | Exe2bin                 | Makes a .COM program, or a driver, of an .EXE file.
+fc        | FC                      | Compares files, and shows the lines that differ.
+fdapm     | FDAPM                   | Saves power, restarts the computer or turns it off.
+fdhelper  | Help commands           | The commands Help, Apropos and Whatis, and other batch files.
+fdisk     | Fdisk                   | Makes, shows and deletes the partitions of a hard disk.
+fdxms     | FDXMS                   | Another driver for extended memory, in place of HimemX.
+fdxms286  | FDXMS 286               | A driver for extended memory on a computer with a 286.
+find      | Find                    | Shows the lines of files that hold a text.
+format    | Format                  | Makes a disk ready for files. Everything the disk holds is lost.
+graphics  | Graphics                | Lets the Print Screen key print graphics.
+htmlhelp  | Help in HTML format     | FreeDOS's help as the command Help shows it, and its viewer.
+jemm      | Jemm386                 | Gives programs expanded memory, and leaves them more of the first megabyte.
+keyb      | Keyb                    | Sets the keyboard to the layout of another country.
+keyb_lay  | Keyboard layouts        | The layouts of other countries, for Keyb.
+label     | Label                   | Gives a disk a name, or another one.
+lbacache  | LBAcache                | Keeps what is read from disks in memory, to read it faster the next time.
+mem       | Mem                     | Shows how much memory is used, and how much is free.
+mirror    | Mirror                  | Records where a disk's files are, for the day they have to be recovered.
+mkeyb     | MKEYB                   | A keyboard driver for other countries that takes very little memory.
+mode      | Mode                    | Sets up the screen, the keyboard, printers and serial ports.
+more      | More                    | Shows a text a screen at a time.
+move      | Move                    | Moves files and folders, and gives folders other names.
+nansi     | Nansi                   | Lets programs use colors and move the cursor at the prompt.
+nlsfunc   | NLSFunc                 | Gives programs the rules of other countries, for dates and sorting.
+print     | Print                   | Prints files in the background, while other work goes on.
+recover   | Recover                 | Saves what can still be read of a damaged disk or file.
+replace   | Replace                 | Replaces the files of a folder with those of the same name in another.
+samcfg    | Sample start files      | Examples of CONFIG.SYS and AUTOEXEC.BAT.
+share     | Share                   | Lets programs share files, and lock them, without harm to them.
+sort      | Sort                    | Sorts the lines of a text.
+swsubst   | Subst and Join          | Makes a folder stand for a drive, or a drive for a folder.
+tree      | Tree                    | Draws a drive's folders as a tree.
+undelete  | Undelete                | Brings back deleted files from FAT16 and FAT32 disks.
+unformat  | Unformat                | Brings back a disk that was formatted by mistake.
+xcopy     | Xcopy                   | Copies files and folders, with everything below them.

@@ -13,7 +13,7 @@
 #include "dos/setup_ini.h"
 #include "dos/setup_paths.h"
 
-#define LINE_SIZE 96U
+#define LINE_SIZE 128U
 #define ALWAYS "ALWAYS"
 #define IN_ITS_FOLDER "FOLDER"
 #define WHERE_ONE_IS "HERE"
@@ -196,11 +196,25 @@ static setup_packages_result_t next_package(const char *text, uint32_t length, u
         !read_number(line, &end, &package->files.bytes) ||
         !read_number(line, &end, &package->files.count) ||
         !read_number(line, &end, &package->sources.bytes) ||
-        !read_number(line, &end, &package->sources.count) || line[end] != '\0') {
+        !read_number(line, &end, &package->sources.count) ||
+        (line[end] != '\0' && line[end] != ' ')) {
         return SetupPackagesBad;
     }
+    /* What is left of the line; one that is no choice has no need of a title. */
+    copy_text(line + skip_blanks(line, end), package->title, sizeof(package->title));
 
     return SetupPackagesOk;
+}
+
+static uint32_t find_package(const SetupPackageList *list, const char *name)
+{
+    for (uint32_t i = 0; i < list->count; i++) {
+        if (equal(list->packages[i].name, name)) {
+            return i;
+        }
+    }
+
+    return SETUP_PACKAGE_NONE;
 }
 
 uint32_t setup_packages_count(const char *text, uint32_t length)
@@ -223,6 +237,17 @@ bool setup_packages_read(const char *text, uint32_t length, SetupPackageList *li
     for (uint32_t i = 0; i < list->count; i++) {
         if (next_package(text, length, &cursor, &list->packages[i]) != SetupPackagesOk) {
             return false;
+        }
+    }
+    for (uint32_t i = 0; i < list->count; i++) {
+        char needed[SETUP_PACKAGE_NAME];
+
+        list->packages[i].needs = SETUP_PACKAGE_NONE;
+        if (setup_ini_get(text, length, "Needs", list->packages[i].name, needed, sizeof(needed))) {
+            list->packages[i].needs = find_package(list, needed);
+            if (list->packages[i].needs == SETUP_PACKAGE_NONE) {
+                return false;
+            }
         }
     }
 
@@ -284,7 +309,34 @@ bool setup_packages_installs(const SetupPackageList *list, uint32_t index)
 {
     const SetupPackage *package = &list->packages[index];
 
-    return package->group == SETUP_GROUP_ALWAYS || package->chosen;
+    return package->group == SETUP_GROUP_ALWAYS || package->chosen ||
+           setup_packages_needed_by(list, index) != SETUP_PACKAGE_NONE;
+}
+
+/* One that is needed needs nothing itself: freedos_set.py sees to it. */
+uint32_t setup_packages_needed_by(const SetupPackageList *list, uint32_t index)
+{
+    for (uint32_t i = 0; i < list->count; i++) {
+        if (list->packages[i].needs == index && list->packages[i].chosen) {
+            return i;
+        }
+    }
+
+    return SETUP_PACKAGE_NONE;
+}
+
+void setup_packages_keep(SetupPackageList *list)
+{
+    for (uint32_t i = 0; i < list->count; i++) {
+        list->packages[i].kept = list->packages[i].chosen;
+    }
+}
+
+void setup_packages_put_back(SetupPackageList *list)
+{
+    for (uint32_t i = 0; i < list->count; i++) {
+        list->packages[i].chosen = list->packages[i].kept;
+    }
 }
 
 void setup_packages_choose(SetupPackageList *list, uint32_t group, bool chosen)
@@ -296,21 +348,27 @@ void setup_packages_choose(SetupPackageList *list, uint32_t group, bool chosen)
     }
 }
 
-setup_choice_t setup_packages_choice(const SetupPackageList *list, uint32_t group)
+uint32_t setup_packages_installed(const SetupPackageList *list, uint32_t group, uint32_t *all)
 {
-    bool some = false;
-    bool all = true;
+    uint32_t installed = 0;
 
+    *all = 0;
     for (uint32_t i = 0; i < list->count; i++) {
         if (list->packages[i].group == group) {
-            bool installed = setup_packages_installs(list, i);
-
-            some = some || installed;
-            all = all && installed;
+            (*all)++;
+            installed += setup_packages_installs(list, i) ? 1U : 0U;
         }
     }
 
-    return !some ? SetupChoiceNone : all ? SetupChoiceAll : SetupChoicePart;
+    return installed;
+}
+
+setup_choice_t setup_packages_choice(const SetupPackageList *list, uint32_t group)
+{
+    uint32_t all;
+    uint32_t installed = setup_packages_installed(list, group, &all);
+
+    return installed == 0 ? SetupChoiceNone : installed == all ? SetupChoiceAll : SetupChoicePart;
 }
 
 static char capital(char c)
