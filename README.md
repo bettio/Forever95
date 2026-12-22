@@ -32,7 +32,10 @@ DOS, and without them that disk and its test are left out. With them come
 FreeDOS's CD driver and CD extender, UDVD2 and SHSUCDX, and the XMS manager
 the driver needs, HIMEMX, for the FreeDOS machine Setup's CD installs
 Forever95 on, and the memory manager JEMM386, under which a test starts
-Forever95 through VCPI.
+Forever95 through VCPI. FreeDOS 1.4's base packages, 14 MB with their
+sources, stay as FreeDOS publishes them: Setup's CD carries them, for a PC
+with nothing on its hard disk, and without them it is a CD for PCs that run
+DOS already.
 
 ```sh
 ./tools/build-cross-toolchain.sh   # i386-elf binutils and gcc into opt/cross
@@ -323,11 +326,19 @@ The releases are folders of the tree's `release/`, each something to run and use
 releases` at the repository's root makes them all, `make release-<name>` one (or `cmake --build
 <tree> --target release-<name>`). They are made only from `master`'s tip with nothing
 uncommitted, and the default build makes none of them. `make release-setup` makes
-`release/setup/`: `forever95-setup.iso`, Forever95's Setup CD, a data CD with nothing to boot;
-`machine-freedos.img`, a FreeDOS machine with a CD driver and nothing of Forever95's, to install
-it on; and `run-qemu.sh` and `run-kvm.sh`, which start that machine in QEMU with the CD in its
-drive, the machine's disk never written, so every start is a clean PC. Its `README.txt` says how.
-At the machine's prompt `d:\setup` runs Setup's DOS stage: it copies Forever95 to `C:\WINDOWS`,
+`release/setup/`: `forever95-setup.iso`, Forever95's Setup CD; `machine-empty.img`, an empty hard
+disk to install it on, and `machine-freedos.img`, a FreeDOS machine with a CD driver and nothing
+of Forever95's; and `run-qemu.sh` and `run-kvm.sh`, which start the first in QEMU with the CD in
+its drive, or with `--freedos` the second, the machine's disk never written, so every start is a
+clean PC. Its `README.txt` says how.
+
+A PC with nothing on its hard disk starts from the CD: Setup's wizard makes one partition of the
+disk, formats it, and installs FreeDOS, with the groups of its packages left chosen, and Forever95,
+then restarts the PC from its hard disk. A disk with one FAT partition and no system keeps its
+files; any other disk is left as it is, and the wizard says why.
+
+On a PC that runs DOS, as the FreeDOS machine does, `d:\setup` at its prompt runs Setup's DOS
+stage: it copies Forever95 to `C:\WINDOWS`,
 keeping in `C:\F95OLD` what it replaces, makes Forever95 the machine's start and starts it.
 Forever95's first start shows Setup's wizard, which takes Windows 95's programs that Forever95
 runs from a Windows source, if there is one, makes their Start menu shortcuts, and restarts the
@@ -341,7 +352,8 @@ itself (a copy of that folder in `C:\WIN95` is taken first, as an OEM's machine 
 prompt for Setup to take over. Both folders, and what is made from them, hold Microsoft's files:
 keep them to yourself. Nothing in a release comes from `local/`.
 
-A PC with no DOS yet takes DOS from a boot floppy first, as the CD's `INSTALL.TXT` says: FDISK,
+A PC with no DOS that cannot start from a CD takes DOS from a boot floppy first, as the CD's
+`INSTALL.TXT` says: FDISK,
 FORMAT (and SYS, for FreeDOS), the CD copied into `C:\F95SETUP`, then `C:\F95SETUP\SETUP` from the
 hard disk. To try it in QEMU, give it a blank disk of your own (`truncate -s 256M blank.img`) and
 a boot floppy of your own: FreeDOS's (its 1.4 Floppy Edition, `FD14-FloppyEdition.zip`, starts its

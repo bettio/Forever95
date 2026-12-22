@@ -3,28 +3,42 @@ Forever95's Setup, from master @COMMIT@
 forever95-setup.iso is the release: Forever95's Setup CD. Everything else in
 this folder is for trying it in QEMU.
 
-  run-qemu.sh          a PC with FreeDOS and the Setup CD in its CD-ROM drive,
-                       in QEMU (qemu-system-i386)
+  run-qemu.sh          a PC with an empty hard disk and the Setup CD in its
+                       CD-ROM drive, in QEMU (qemu-system-i386)
   run-kvm.sh           the same PC with KVM, many times faster where the host
                        has it
-  machine-freedos.img  that PC's hard disk: FreeDOS, its CD driver, nothing of
-                       Forever95's
+  machine-empty.img    that PC's hard disk, 512 MB with nothing on it
+  machine-freedos.img  another PC's, for --freedos: FreeDOS, its CD driver,
+                       nothing of Forever95's
 
 Every start is a clean PC. QEMU keeps what the machine writes in a temporary
-file it deletes when it quits, so machine-freedos.img never changes. A restart
-inside the machine keeps it: Setup restarts the PC twice.
+file it deletes when it quits, so neither disk image ever changes. A restart
+inside the machine keeps what it wrote: Setup restarts the PC.
 
-Trying Setup
-  1. ./run-kvm.sh, or ./run-qemu.sh where there is no KVM.
+Trying Setup on a PC with nothing on it
+  1. ./run-kvm.sh, or ./run-qemu.sh where there is no KVM. The hard disk is
+     empty, so the PC starts from the CD.
+  2. Setup's wizard comes up. Next, or Enter, goes from page to page: the hard
+     disk, FreeDOS's components, Windows' programs.
+  3. Setup asks before it formats the disk: Yes, or the Y key. Then it copies
+     everything, which takes a few minutes without KVM.
+  4. Finish restarts the PC, from its hard disk now: FreeDOS's menu shows for
+     five seconds, then Forever95's desktop comes up.
+
+Trying it on a PC that has FreeDOS
+  1. ./run-kvm.sh --freedos
   2. At FreeDOS's prompt type d:\setup and press Enter.
   3. Setup's screen: Enter installs. Setup copies Forever95 to C:\WINDOWS,
      keeping in C:\F95OLD what it replaces, and restarts the PC into it.
   4. Forever95's first start shows Setup's wizard; Next, then Finish, which
      restarts the PC into Forever95's desktop.
-  INSTALL.TXT on the CD tells the rest, for a real PC too.
+
+INSTALL.TXT on the CD tells the rest, for a real PC too.
 
 Options, for both scripts
-  --cd FILE   another CD in the second CD-ROM drive
+  --freedos   the PC that has FreeDOS already
+  --cd FILE   another CD in the second CD-ROM drive, a Windows 95 one for its
+              programs
   --print     print the QEMU command instead of running it
   Any other option goes to QEMU as it is: -display sdl, for one.
   QEMU=PATH runs another qemu-system-i386; MEMORY=MB gives the PC more than

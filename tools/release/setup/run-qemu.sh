@@ -3,10 +3,11 @@
 #
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 #
-# Starts a PC with FreeDOS and Forever95's Setup CD in its CD-ROM drive, in
-# QEMU, to try Setup: README.txt beside it says how. The PC's disk is never
-# written: QEMU keeps what the machine writes in a temporary file it deletes
-# when it quits, so every start is a clean PC.
+# Starts a PC with an empty hard disk and Forever95's Setup CD in its CD-ROM
+# drive, in QEMU, to try Setup, or with --freedos one that has FreeDOS already:
+# README.txt beside it says how. The PC's disk is never written: QEMU keeps
+# what the machine writes in a temporary file it deletes when it quits, so
+# every start is a clean PC.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -16,7 +17,8 @@ run=${RUN_DIR:-$here}
 usage()
 {
     cat <<'EOF'
-usage: run-qemu.sh [--cd FILE] [--print] [QEMU OPTION]...
+usage: run-qemu.sh [--freedos] [--cd FILE] [--print] [QEMU OPTION]...
+  --freedos   a PC that runs FreeDOS already, instead of one with an empty disk
   --cd FILE   another CD in the second CD-ROM drive
   --print     print the QEMU command instead of running it
 Any other option goes to QEMU as it is (-display sdl, for one).
@@ -29,10 +31,14 @@ accelerator=()
 second_cd=()
 extra=()
 print=no
+machine=empty
 while [ $# -gt 0 ]; do
     case $1 in
         --kvm)
             accelerator=(-accel kvm)
+            shift ;;
+        --freedos)
+            machine=freedos
             shift ;;
         --cd)
             if [ $# -lt 2 ] || [ ! -f "$2" ]; then
@@ -55,10 +61,10 @@ done
 
 command=("$qemu" ${accelerator[@]+"${accelerator[@]}"}
     -m "${MEMORY:-64}" -vga std
-    -drive "file=$here/machine-freedos.img,format=raw,if=ide,index=0,snapshot=on"
+    -drive "file=$here/machine-$machine.img,format=raw,if=ide,index=0,snapshot=on"
     -drive "file=$here/forever95-setup.iso,format=raw,if=ide,index=2,media=cdrom,readonly=on"
     ${second_cd[@]+"${second_cd[@]}"}
-    -boot c
+    -boot order=cd
     -chardev "stdio,id=serial0,logfile=$run/serial.log" -serial chardev:serial0
     -qmp "unix:$run/qmp.sock,server=on,wait=off"
     ${extra[@]+"${extra[@]}"})

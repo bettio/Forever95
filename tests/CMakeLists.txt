@@ -10249,21 +10249,31 @@ if(FOREVER95_GUI)
             REJECT "SETUP: cannot" "INIT: the session ended to shut down"
             LABELS local)
     endif()
-    # release-setup (ADR-418): the Setup CD as it is published, its first start
-    # F95SETUP itself (release/setup/forever95-setup.iso, the release), a FreeDOS
-    # machine to try it on with room for a Windows CD's cabinets
-    # (machine-freedos.img), and the scripts that start it in QEMU with the
-    # README. No test uses them, and only release-setup makes them, from
-    # master's tip.
+    # release-setup (ADR-418): the Setup CD as it is published, which a PC may
+    # start from and which carries all of FreeDOS's base packages (ADR-603), its
+    # first start from a DOS F95SETUP itself (release/setup/forever95-setup.iso,
+    # the release); two machines to try it on, one with an empty disk
+    # (machine-empty.img) and one with FreeDOS and room for a Windows CD's
+    # cabinets (machine-freedos.img); and the scripts that start them in QEMU
+    # with the README. No test uses them, and only release-setup makes them,
+    # from master's tip.
     forever95_add_release(setup)
-    forever95_build_setup_cd(NAME setup_published FIRST_START F95SETUP.EXE
+    forever95_build_setup_cd(NAME setup_published FIRST_START F95SETUP.EXE BOOT
                              RELEASE setup/forever95-setup.iso OUT_VARIABLE setup_published_cd)
+    set(setup_empty_disk "${CMAKE_BINARY_DIR}/disks/setup/machine_empty/C.IMG")
+    add_custom_command(
+        OUTPUT "${setup_empty_disk}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/disks/setup/machine_empty"
+        COMMAND ${Python3_EXECUTABLE} -I -c "open(r'${setup_empty_disk}', 'wb').truncate(512 << 20)"
+        COMMENT "Making the empty disk of the setup release"
+        VERBATIM)
     forever95_build_setup_machine(NAME setup_freedos_release SIZE 256
                                   RELEASE setup/machine-freedos.img
                                   OUT_VARIABLE setup_freedos_release_disk)
     forever95_release_files(setup
         PROGRAMS "run-qemu.sh=${CMAKE_SOURCE_DIR}/tools/release/setup/run-qemu.sh"
                  "run-kvm.sh=${CMAKE_SOURCE_DIR}/tools/release/run-kvm.sh"
+        FILES "machine-empty.img=${setup_empty_disk}"
         TEXTS "README.txt=${CMAKE_SOURCE_DIR}/tools/release/setup/README.txt")
     # release-qemu (ADR-418): Forever95 booted straight into a program a person
     # names, the program and its DLLs given to run-qemu.sh. boot/ holds the
