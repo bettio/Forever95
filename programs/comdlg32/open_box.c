@@ -811,6 +811,19 @@ static BOOL folder_of_exists(const char *path)
     return attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
 }
 
+/* The program is told which of its filters was chosen last, however the box ends. */
+static void box_filter_told(const OpenBox *box)
+{
+    HWND types = GetDlgItem(box->hwnd, CMB1);
+    LRESULT index = types != NULL && box->copy.lpstrFilter != NULL
+                        ? SendMessageA(types, CB_GETCURSEL, 0, 0)
+                        : CB_ERR;
+
+    if (index != CB_ERR) {
+        box->caller->nFilterIndex = (DWORD) index + 1;
+    }
+}
+
 /*
  * OK: a pattern becomes lst1's, a folder's name opens it; anything else is
  * the file chosen, qualified with the current folder unless OFN_NOVALIDATE
@@ -822,7 +835,6 @@ static void box_ok(OpenBox *box)
 {
     HWND hwnd = box->hwnd;
     HWND folders = GetDlgItem(hwnd, LST2);
-    HWND types = GetDlgItem(hwnd, CMB1);
     OPENFILENAMEA *caller = box->caller;
     char text[BOX_PATH];
     char chosen[BOX_PATH];
@@ -892,13 +904,7 @@ static void box_ok(OpenBox *box)
     if (caller->lpstrFileTitle != NULL && caller->nMaxFileTitle > 0) {
         lstrcpynA(caller->lpstrFileTitle, chosen + offset, (int) caller->nMaxFileTitle);
     }
-    if (types != NULL && box->copy.lpstrFilter != NULL) {
-        LRESULT index = SendMessageA(types, CB_GETCURSEL, 0, 0);
-
-        if (index != CB_ERR) {
-            caller->nFilterIndex = (DWORD) index + 1;
-        }
-    }
+    box_filter_told(box);
     if ((box->copy.Flags & OFN_HIDEREADONLY) == 0) {
         if (IsDlgButtonChecked(hwnd, CHX1) == BST_CHECKED) {
             caller->Flags |= OFN_READONLY;
@@ -916,6 +922,7 @@ static BOOL box_command(OpenBox *box, int id, int code)
         box_ok(box);
         return TRUE;
     case IDCANCEL:
+        box_filter_told(box);
         EndDialog(box->hwnd, FALSE);
         return TRUE;
     case CMB1:
@@ -1030,6 +1037,12 @@ static BOOL WINAPI open_procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM
         box_draw(box, (const DRAWITEMSTRUCT *) lparam);
         return TRUE;
     case WM_COMMAND:
+        /* What a hook posts to end the box itself, with the answer the program is to have. */
+        if (LOWORD(wparam) == IDABORT) {
+            box_filter_told(box);
+            EndDialog(hwnd, LOWORD(lparam));
+            return TRUE;
+        }
         return box_command(box, (int) LOWORD(wparam), (int) HIWORD(wparam));
     default:
         return FALSE;

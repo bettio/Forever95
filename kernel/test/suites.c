@@ -11911,6 +11911,7 @@ static const StatusCheck gui_comdlg_checks[] = {
     {"comdlg_stack_balance", APP_COMDLG_STACK_BALANCE},
     {"comdlg_no_printer", APP_COMDLG_NO_PRINTER},
     {"comdlg_type_keys", APP_COMDLG_TYPE_KEYS},
+    {"comdlg_hook_ends", APP_COMDLG_HOOK_ENDS},
     {"comdlg_font_faces", APP_COMDLG_FONT_FACES},
     {"comdlg_sample_framed", APP_COMDLG_SAMPLE_FRAMED},
     {"comdlg_ended_by_hook", APP_COMDLG_ENDED_BY_HOOK},

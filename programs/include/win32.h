@@ -901,6 +901,7 @@ __declspec(dllimport) int WINAPI lstrlenA(const char *lpString);
 #define EM_SETSEL 0x00B1
 #define IDOK 1
 #define IDCANCEL 2
+#define IDABORT 3
 #define IDYES 6
 #define MB_YESNO 0x0004U
 #define MB_DEFBUTTON2 0x0100U

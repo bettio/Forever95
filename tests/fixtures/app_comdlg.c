@@ -12,7 +12,8 @@
  * with no error, which is what keeps Notepad from asking again; ended by
  * the hook itself they answer what it ended them with. Page Setup
  * and Print, told not to warn, answer that
- * there is no printer; a Find structure of another size or naming no owner
+ * there is no printer; an old-style Open box ended by its hook answers what
+ * the hook said; a Find structure of another size or naming no owner
  * gets no box; and
  * GetFileTitleA reads a path as Windows 95 did. The Font box lists Terminal,
  * but not when CF_NOVECTORFONTS asks it to leave out the OEM_CHARSET
@@ -195,6 +196,57 @@ static int check_type_keys(void)
     return !answer && type_told == 2;
 }
 
+#define WM_INITDIALOG 0x0110U
+#define CB_SETCURSEL 0x014EU
+#define IDABORT 3U
+
+/* How the hook below ends its box: the command it posts, and the answer it gives with it. */
+static unsigned int end_command;
+static long end_answer;
+
+/* A hook of the old-style box chooses the second type, then ends the box itself. */
+static unsigned int __stdcall ending_hook(void *box, unsigned int message, unsigned int wparam,
+                                          long lparam)
+{
+    (void) wparam;
+    (void) lparam;
+
+    if (message == WM_INITDIALOG) {
+        SendMessageA(GetDlgItem(box, CMB1), CB_SETCURSEL, 1, 0);
+        PostMessageA(box, WM_COMMAND, end_command, end_answer);
+    }
+
+    return 0;
+}
+
+/* Whether a box ended so answers that, having told which type was chosen last. */
+static int ends_with(unsigned int command, long told, int expected)
+{
+    static char name[260];
+    int answer;
+
+    app_fill(structure, 0, sizeof(structure));
+    structure[0] = 76;
+    structure[3] = (unsigned long) "First\0*.bmp\0Second\0*.pcx\0";
+    structure[6] = 1;
+    structure[7] = (unsigned long) name;
+    structure[8] = sizeof(name);
+    structure[13] = OFN_ENABLEHOOK;
+    structure[17] = (unsigned long) ending_hook;
+    end_command = command;
+    end_answer = told;
+    CALL(answer = GetOpenFileNameA(structure));
+
+    return answer == expected && structure[6] == 2;
+}
+
+/* The hook's answer is the box's when it is TRUE and nothing else (PROVISIONAL). */
+static int check_hook_ends(void)
+{
+    return ends_with(IDABORT, 1, 1) && ends_with(IDABORT, 0, 0) && ends_with(IDABORT, 2, 0) &&
+           ends_with(IDCANCEL, 0, 0);
+}
+
 #define PD_NOWARNING 0x00000080UL
 #define PD_RETURNDEFAULT 0x00000400UL
 #define PSD_NOWARNING 0x00000080UL
@@ -279,7 +331,6 @@ static int check_title(void)
     return copied && answer[1] == 5 && title[0] == 'X' && answer[2] == -1 && answer[3] == 5;
 }
 
-#define WM_INITDIALOG 0x0110U
 #define CB_FINDSTRINGEXACT 0x0158U
 #define CB_ERR (-1L)
 #define CF_SCREENFONTS 0x00000001UL
@@ -400,6 +451,9 @@ void mainCRTStartup(void)
     }
     if (check_type_keys()) {
         bits |= APP_COMDLG_TYPE_KEYS;
+    }
+    if (check_hook_ends()) {
+        bits |= APP_COMDLG_HOOK_ENDS;
     }
     if (check_font_faces()) {
         bits |= APP_COMDLG_FONT_FACES;

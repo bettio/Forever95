@@ -18424,8 +18424,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:")
 
     # Notepad's COMDLG32 calls: the dialogs cancelled with no error, no Find
-    # box for a structure that names no owner, and GetFileTitleA; the Font
-    # box's faces with and without CF_NOVECTORFONTS.
+    # box for a structure that names no owner, and GetFileTitleA; an old-style
+    # Open box its hook ends; the Font box's faces with and without
+    # CF_NOVECTORFONTS.
     forever95_build_pe_fixture(
         NAME app_comdlg
         SOURCE app_comdlg.c
@@ -18448,6 +18449,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: comdlg_stack_balance PASS"
             "CHECK: comdlg_no_printer PASS"
             "CHECK: comdlg_type_keys PASS"
+            "CHECK: comdlg_hook_ends PASS"
             "CHECK: comdlg_font_faces PASS"
             "CHECK: comdlg_sample_framed PASS"
             "CHECK: comdlg_ended_by_hook PASS"
