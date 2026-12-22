@@ -481,6 +481,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_window.c
         kernel/gui/gui_text_store.c
         kernel/gui/gui_arrange.c
+        kernel/gui/gui_mdi.c
         kernel/gui/gui_atom.c
         kernel/gui/gui_prop.c
         kernel/gui/gui_hook.c
@@ -592,6 +593,7 @@ if(FOREVER95_GUI)
         kernel/win32/user32/dde.c
         kernel/win32/user32/window.c
         kernel/win32/user32/arrange.c
+        kernel/win32/user32/mdi.c
         kernel/win32/user32/session.c
         kernel/win32/user32/shell_hook.c
         kernel/win32/user32/switch.c

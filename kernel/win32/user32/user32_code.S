@@ -183,6 +183,12 @@ user32_code:
     int $IDT_SYSCALL_VECTOR
     ret $16
 
+.org USER32_CODE_MDI_CLIENT_PROC, 0xCC
+    movl $SYSCALL_CLASS_PROCEDURE, %eax
+    movl $USER32_CLASS_MDI_CLIENT, %ecx
+    int $IDT_SYSCALL_VECTOR
+    ret $16
+
 .org USER32_CODE_SIZE, 0
 .globl user32_code_end
 user32_code_end:

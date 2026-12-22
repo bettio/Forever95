@@ -369,6 +369,12 @@ LONG WINAPI u32_ScrollWindowEx(DWORD hWnd, LONG dx, LONG dy, const RECT *prcScro
     return (LONG) kind;
 }
 
+void user32_scroll_children(const GuiCall *call, uint32_t hwnd, int32_t dx, int32_t dy)
+{
+    (void) scroll_window(call, hwnd, dx, dy, NULL, NULL, NULL, 0,
+                         SW_INVALIDATE | SW_ERASE | SW_SCROLLCHILDREN);
+}
+
 /*
  * The older call: what is uncovered is owed with an erase, and the children
  * go along when the whole client scrolls. Its answer is the kind of region

@@ -1778,6 +1778,7 @@ static void free_family(const GuiCall *call, uint32_t hwnd, bool tell)
     user32_combo_forget(hwnd);
     user32_clipboard_forget(hwnd);
     user32_caret_forget(hwnd);
+    user32_mdi_forget(hwnd);
     user32_exclusive_window_gone(hwnd);
     gui_props_release_window(&state->props, hwnd, user32_release_property_atom);
 
@@ -1985,7 +1986,8 @@ static void tell_size(const GuiCall *call, uint32_t hwnd)
  * reckoned before WM_CREATE: a progress bar that gives itself an edge there
  * is told its new size and its old place (Q48CCA, progress: 296,14 at
  * 21,51). Only that case was measured (PROVISIONAL for a child that moves
- * itself in WM_CREATE).
+ * itself in WM_CREATE). One made minimized or maximized is that only now, and
+ * its parents hear of it after.
  */
 static void announce_child(const GuiCall *call, uint32_t hwnd, RECT created_client)
 {
@@ -2003,6 +2005,7 @@ static void announce_child(const GuiCall *call, uint32_t hwnd, RECT created_clie
     user32_send(call, hwnd, WM_SIZE, 0,
                 pack(client.right - client.left, client.bottom - client.top), NULL);
     user32_send(call, hwnd, WM_MOVE, 0, pack(created.left, created.top), NULL);
+    user32_zoom_new_child(call, hwnd);
     notify_parents(call, hwnd, WM_CREATE);
 }
 
@@ -2216,7 +2219,7 @@ DWORD WINAPI u32_RegisterClassExA(const WNDCLASSEXA *lpWndClass)
     return atom;
 }
 
-static const GuiClass *find_class(const GuiCall *call, const char *class_name, uint32_t instance)
+const GuiClass *user32_find_class(const GuiCall *call, const char *class_name, uint32_t instance)
 {
     const GuiClassTable *classes = &user32_desktop()->classes;
     char name[GUI_CLASS_NAME_SIZE];
@@ -2379,6 +2382,8 @@ typedef struct CreatePayload
     char names[CREATE_NAMES_SIZE];
 } CreatePayload;
 
+_Static_assert(CREATE_NAMES_SIZE >= sizeof(MDICREATESTRUCTA), "an MDI child's fits there");
+
 /* @p size bytes of @p text in a fixed block of the program's global memory: its address, or 0. */
 static uint32_t global_copy(const char *text, uint32_t size, uint32_t *block_out)
 {
@@ -2403,6 +2408,21 @@ static uint32_t global_copy(const char *text, uint32_t size, uint32_t *block_out
 }
 
 /*
+ * An MDI child's MDICREATESTRUCTA follows its CREATESTRUCTA, whose
+ * lpCreateParams points at it (Q40MDI, mk_a to mk_d).
+ */
+static uint32_t lay_out_mdi(CreatePayload *payload, const MDICREATESTRUCTA *mdi)
+{
+    uint32_t size = (uint32_t) (sizeof(CREATESTRUCTA) + sizeof(*mdi));
+
+    memcpy(payload->names, mdi, sizeof(*mdi));
+    payload->create.lpCreateParams =
+        process_call_user_payload_address(size) + (uint32_t) sizeof(CREATESTRUCTA);
+
+    return size;
+}
+
+/*
  * A kernel-made window's names in the payload, the title first. A title too
  * long to share it with the class's name goes in a block of the program's
  * global memory for the creation, as DDE's data goes (dde.c), and is cut to
@@ -2415,7 +2435,7 @@ static uint32_t lay_out_names(CreatePayload *payload, const User32Create *reques
     if (request->name == NULL) {
         payload->create.lpszName = request->name_address;
         payload->create.lpszClass = request->class_address;
-        return sizeof(CREATESTRUCTA);
+        return request->mdi != NULL ? lay_out_mdi(payload, request->mdi) : sizeof(CREATESTRUCTA);
     }
 
     uint32_t name_length = (uint32_t) strlen(request->name) + 1;
@@ -2459,7 +2479,7 @@ static uint32_t lay_out_names(CreatePayload *payload, const User32Create *reques
  * (PROVISIONAL: Q100CBT).
  */
 static bool cbt_refuses(const GuiCall *call, uint32_t hwnd, const CreatePayload *creation,
-                        uint32_t creation_size)
+                        uint32_t creation_size, bool mdi)
 {
     CbtCreatePayload payload;
     uint32_t size = (uint32_t) sizeof(CBT_CREATEWNDA) + creation_size;
@@ -2472,6 +2492,9 @@ static bool cbt_refuses(const GuiCall *call, uint32_t hwnd, const CreatePayload 
         uint32_t was = process_call_user_payload_address(creation_size);
         uint32_t moved = payload.cbt.lpcs - was;
 
+        if (mdi) {
+            payload.create.lpCreateParams += moved;
+        }
         /* Only names inside the payload move with it; one in a global block stays. */
         if (payload.create.lpszName - was < creation_size) {
             payload.create.lpszName += moved;
@@ -2621,7 +2644,7 @@ static uint32_t create_window(const GuiCall *call, const User32Create *request,
 
     uint32_t payload_size = lay_out_names(&payload, request, name_block);
 
-    if (cbt_refuses(call, hwnd, &payload, payload_size)) {
+    if (cbt_refuses(call, hwnd, &payload, payload_size, request->mdi != NULL)) {
         if (user32_window(hwnd) != NULL) {
             discard(hwnd);
         }
@@ -2632,11 +2655,15 @@ static uint32_t create_window(const GuiCall *call, const User32Create *request,
         return 0;
     }
 
-    MINMAXINFO limits = gui_frame_minmax(window->style, user32_desktop()->work_area);
+    MINMAXINFO limits = user32_proposed_limits(window);
     RECT proposed = placed;
 
-    /* Not to a pop-up that cannot be sized (Q28DLG, Q28B: none before WM_NCCREATE). */
-    if (parent == NULL && ((dwStyle & WS_THICKFRAME) != 0 || (dwStyle & WS_POPUP) == 0)) {
+    /*
+     * Not to a pop-up that cannot be sized (Q28DLG, Q28B: none before
+     * WM_NCCREATE), nor to a child, but for an MDI client's (Q40MDI mk_a).
+     */
+    if (request->mdi != NULL ||
+        (parent == NULL && ((dwStyle & WS_THICKFRAME) != 0 || (dwStyle & WS_POPUP) == 0))) {
         user32_send_with(call, hwnd, WM_GETMINMAXINFO, 0, &limits, sizeof(limits), NULL, NULL);
     }
 
@@ -2706,15 +2733,21 @@ static uint32_t create_window(const GuiCall *call, const User32Create *request,
 
 uint32_t user32_create_window(const GuiCall *call, const User32Create *request)
 {
+    User32Create child;
+    MDICREATESTRUCTA told;
+    bool mdi = user32_mdi_child_request(call, request, &child, &told);
     uint32_t name_block = 0;
-    uint32_t hwnd = create_window(call, request, &name_block);
+    uint32_t hwnd = create_window(call, mdi ? &child : request, &name_block);
     GlobalMemory *global = process_global_memory();
 
     if (name_block != 0 && global != NULL) {
         (void) global_free(global, name_block);
     }
+    if (mdi && hwnd != 0) {
+        user32_mdi_child_made(call, hwnd, (child.style & WS_VISIBLE) != 0);
+    }
 
-    return hwnd;
+    return user32_window(hwnd) != NULL ? hwnd : 0;
 }
 
 DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const char *lpWindowName,
@@ -2727,7 +2760,7 @@ DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const
 
     User32Create request = {
         .ex_style = dwExStyle,
-        .window_class = find_class(&call, lpClassName, hInstance),
+        .window_class = user32_find_class(&call, lpClassName, hInstance),
         .style = dwStyle,
         .x = X,
         .y = Y,
@@ -2829,13 +2862,9 @@ static gui_op_t show_operation(LONG command)
     return zooms ? GuiOpShowWindowWait : GuiOpShowWindow;
 }
 
-BOOL WINAPI u32_ShowWindow(DWORD hWnd, LONG nCmdShow)
+BOOL user32_show_command(const GuiCall *call, uint32_t hWnd, LONG nCmdShow)
 {
-    GuiCall call;
     BOOL was_visible = FALSE;
-
-    gui_gateway_enter(&call, show_operation(nCmdShow));
-
     GuiWindow *window = user32_window(hWnd);
 
     /*
@@ -2848,14 +2877,12 @@ BOOL WINAPI u32_ShowWindow(DWORD hWnd, LONG nCmdShow)
                         nCmdShow == SW_RESTORE;
 
     if (window != NULL && changes_size &&
-        user32_cbt(&call, USER32_HCBT_MINMAX, hWnd, (uint32_t) nCmdShow, NULL, 0) != 0) {
-        was_visible = window->visible ? SHOW_WAS_VISIBLE : FALSE;
-        gui_gateway_leave(&call);
-        return was_visible;
+        user32_cbt(call, USER32_HCBT_MINMAX, hWnd, (uint32_t) nCmdShow, NULL, 0) != 0) {
+        return window->visible ? SHOW_WAS_VISIBLE : FALSE;
     }
     window = user32_window(hWnd);
 
-    if (window != NULL && (window->owner_tid == call.context.tid || window->parent == 0)) {
+    if (window != NULL && (window->owner_tid == call->context.tid || window->parent == 0)) {
         was_visible = window->visible ? SHOW_WAS_VISIBLE : FALSE;
 
         bool minimizing = nCmdShow == SW_MINIMIZE || nCmdShow == SW_SHOWMINNOACTIVE ||
@@ -2865,20 +2892,20 @@ BOOL WINAPI u32_ShowWindow(DWORD hWnd, LONG nCmdShow)
             (nCmdShow == SW_SHOWNOACTIVATE || nCmdShow == SW_SHOWNA) && window->parent == 0;
 
         if (minimizing && window->parent == 0) {
-            show_minimized(&call, hWnd, nCmdShow == SW_SHOWMINIMIZED);
+            show_minimized(call, hWnd, nCmdShow == SW_SHOWMINIMIZED);
         } else if (minimizing) {
             /* A child becomes a bar in its parent, shown if it was not (Q80SHL kids: k3). */
-            user32_minimize_window(&call, hWnd);
+            user32_minimize_window(call, hWnd);
             window = user32_window(hWnd);
             if (window != NULL && !window->visible) {
-                show(&call, hWnd);
+                show(call, hWnd);
             }
         } else if (inactive && !window->visible) {
-            show_inactive(&call, hWnd);
+            show_inactive(call, hWnd);
         } else if (nCmdShow != SW_HIDE && !window->visible) {
-            show(&call, hWnd);
+            show(call, hWnd);
         } else if (nCmdShow == SW_HIDE && window->visible) {
-            hide(&call, hWnd);
+            hide(call, hWnd);
         }
 
         /* A shown maximized or minimized window goes back where it was (Q23SCROL, restore_window).
@@ -2887,14 +2914,25 @@ BOOL WINAPI u32_ShowWindow(DWORD hWnd, LONG nCmdShow)
         if (window != NULL && window->visible &&
             (nCmdShow == SW_RESTORE || nCmdShow == SW_SHOWNORMAL) &&
             (window->style & (WS_MAXIMIZE | WS_MINIMIZE)) != 0) {
-            user32_restore_window(&call, hWnd);
+            user32_restore_window(call, hWnd);
         }
         window = user32_window(hWnd);
         if (window != NULL && window->visible && nCmdShow == SW_SHOWMAXIMIZED &&
             (window->style & WS_MAXIMIZE) == 0) {
-            user32_maximize_window(&call, hWnd);
+            user32_maximize_window(call, hWnd);
         }
     }
+
+    return was_visible;
+}
+
+BOOL WINAPI u32_ShowWindow(DWORD hWnd, LONG nCmdShow)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, show_operation(nCmdShow));
+
+    BOOL was_visible = user32_show_command(&call, hWnd, nCmdShow);
 
     gui_gateway_leave(&call);
 
@@ -3395,6 +3433,7 @@ static void carry_children(GuiWindow *window, int32_t dx, int32_t dy)
 
         child->window = gui_rect_offset(child->window, dx, dy);
         child->client = gui_rect_offset(child->client, dx, dy);
+        child->restored = gui_rect_offset(child->restored, dx, dy);
         carry_children(child, dx, dy);
     }
 }
@@ -3946,6 +3985,8 @@ typedef struct Placement
     bool has_told;
     /* Put under every other window as it moves: a window minimized (Q41MDIB, mintop). */
     bool to_bottom;
+    /* WM_MDINEXT's child: told it goes under the others, not after the lowest (Q40MDI next). */
+    bool under_all;
     /* Worked out when the placement is asked: whether it goes on, and what it changes. */
     bool live;
     bool moved;
@@ -4015,7 +4056,7 @@ static void ask_move(const GuiCall *call, Placement *placement)
 
     placement->after = (flags & SWP_NOZORDER) == 0 ? tell_owned_above(call, hwnd) : 0;
     if (placement->to_bottom) {
-        placement->after = lowest_other(hwnd);
+        placement->after = placement->under_all ? HWND_BOTTOM : lowest_other(hwnd);
     }
     placement->placed =
         ask_placement(call, hwnd, placement->placed, flags | placement->told_also,
@@ -5173,6 +5214,31 @@ void user32_cycle_windows(const GuiCall *call, uint32_t next, uint32_t old)
     place_all(call, placements, 2, next);
 }
 
+void user32_cycle_children(const GuiCall *call, uint32_t next, uint32_t old)
+{
+    const GuiWindow *raised = user32_window(next);
+    const GuiWindow *lowered = user32_window(old);
+
+    if (raised == NULL || lowered == NULL) {
+        return;
+    }
+
+    Placement placements[2] = {
+        {.hwnd = next,
+         .kind = PlaceMove,
+         .flags = SWP_NOSIZE | SWP_NOMOVE,
+         .placed = raised->window},
+        {.hwnd = old,
+         .kind = PlaceMove,
+         .flags = SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE,
+         .placed = lowered->window,
+         .to_bottom = true,
+         .under_all = true},
+    };
+
+    place_all(call, placements, 2, 0);
+}
+
 static void place_window_told(const GuiCall *call, uint32_t hwnd, RECT placed, uint32_t flags,
                               const RECT *told)
 {
@@ -6007,7 +6073,7 @@ BOOL WINAPI u32_GetClassInfoA(DWORD hInstance, const char *lpClassName, WNDCLASS
 
     gui_gateway_enter(&call, GuiOpQuery);
 
-    const GuiClass *found = find_class(&call, lpClassName, hInstance);
+    const GuiClass *found = user32_find_class(&call, lpClassName, hInstance);
 
     if (found != NULL) {
         memset(&description, 0, sizeof(description));
@@ -6477,6 +6543,11 @@ void user32_gray_close(GuiWindow *window, bool grayed)
         window->close_grayed = grayed;
         user32_paint_caption_buttons(window->hwnd);
     }
+}
+
+bool user32_lowest_window(const GuiWindow *window)
+{
+    return !anything_below(&user32_desktop()->windows, window);
 }
 
 uint32_t user32_system_popup(GuiWindow *window)

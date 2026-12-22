@@ -101,11 +101,22 @@ static RECT ask_rect(const GuiCall *call, uint32_t hwnd, uint32_t message, uint3
     return answered;
 }
 
+MINMAXINFO user32_proposed_limits(const GuiWindow *window)
+{
+    const GuiWindow *parent =
+        window != NULL ? gui_window_parent(&user32_desktop()->windows, window) : NULL;
+    RECT area = user32_desktop()->work_area;
+
+    if (parent != NULL) {
+        area = gui_rect_offset(parent->client, -parent->client.left, -parent->client.top);
+    }
+
+    return gui_frame_minmax(window != NULL ? window->style : 0, area);
+}
+
 static MINMAXINFO ask_limits(const GuiCall *call, uint32_t hwnd)
 {
-    const GuiWindow *window = user32_window(hwnd);
-    MINMAXINFO limits =
-        gui_frame_minmax(window != NULL ? window->style : 0, user32_desktop()->work_area);
+    MINMAXINFO limits = user32_proposed_limits(user32_window(hwnd));
     MINMAXINFO answered;
     uint32_t address = 0;
 
@@ -160,15 +171,19 @@ static void track_move(const GuiCall *call, uint32_t hwnd, POINT start)
     if (!wait_for_drag(call, hwnd, start)) {
         const GuiWindow *window = user32_window(hwnd);
 
+        if (window == NULL) {
+            return;
+        }
         /*
-         * A minimized window clicked and let go opens its system menu (Q41MDIB,
-         * icon_click: SC_KEYMENU after SC_MOVE; ' ' for a top-level window as
-         * Alt+Space, PROVISIONAL where an MDI child's was '-').
+         * Brought to the top, a minimized window opens its system menu too,
+         * a child's by '-', as Alt+- does (Q41MDIB, icon_click), any other's
+         * by ' ' (PROVISIONAL).
          */
+        user32_place_window(call, hwnd, window->window, SWP_TO_TOP);
+        window = user32_window(hwnd);
         if (window != NULL && (window->style & WS_MINIMIZE) != 0) {
-            user32_send(call, hwnd, WM_SYSCOMMAND, SC_KEYMENU, ' ', NULL);
-        } else if (window != NULL) {
-            user32_place_window(call, hwnd, window->window, SWP_TO_TOP);
+            user32_send(call, hwnd, WM_SYSCOMMAND, SC_KEYMENU,
+                        (window->style & WS_CHILD) != 0 ? '-' : ' ', NULL);
         }
         return;
     }

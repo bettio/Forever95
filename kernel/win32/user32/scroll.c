@@ -165,7 +165,7 @@ static BOOL enable_control(const GuiCall *call, DWORD hwnd, DWORD arrows)
  * Show or hide bars by their style bits and give the window its new frame,
  * once for both; false if nothing changed.
  */
-static bool set_shown(const GuiCall *call, uint32_t hwnd, uint32_t bits, bool shown)
+bool user32_show_scroll_bars(const GuiCall *call, uint32_t hwnd, uint32_t bits, bool shown)
 {
     GuiWindow *window = user32_window(hwnd);
 
@@ -188,10 +188,10 @@ static bool set_shown(const GuiCall *call, uint32_t hwnd, uint32_t bits, bool sh
 static void after_change(const GuiCall *call, uint32_t hwnd, uint32_t bar,
                          gui_scroll_visibility_t visibility, bool redraw)
 {
-    if (visibility == GuiScrollShow && set_shown(call, hwnd, style_bit(bar), true)) {
+    if (visibility == GuiScrollShow && user32_show_scroll_bars(call, hwnd, style_bit(bar), true)) {
         return;
     }
-    if (visibility == GuiScrollHide && set_shown(call, hwnd, style_bit(bar), false)) {
+    if (visibility == GuiScrollHide && user32_show_scroll_bars(call, hwnd, style_bit(bar), false)) {
         return;
     }
     if (redraw) {
@@ -451,7 +451,7 @@ BOOL WINAPI u32_ShowScrollBar(DWORD hWnd, LONG wBar, BOOL bShow)
     } else if (bar_window(&call, hWnd, bar, true) != NULL) {
         uint32_t bits = wBar == (LONG) SB_BOTH ? WS_VSCROLL | WS_HSCROLL : style_bit(bar);
 
-        (void) set_shown(&call, hWnd, bits, bShow != FALSE);
+        (void) user32_show_scroll_bars(&call, hWnd, bits, bShow != FALSE);
         done = TRUE;
     }
 

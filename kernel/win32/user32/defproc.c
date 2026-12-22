@@ -227,14 +227,22 @@ static uint32_t on_seticon(const GuiCall *call, GuiWindow *window, uint32_t hwnd
     return previous;
 }
 
-static uint32_t on_settext(const GuiCall *call, GuiWindow *window, uint32_t hwnd, uint32_t text)
+void user32_take_title(GuiWindow *window, uint32_t text)
 {
     if (text == 0) {
         gui_window_text_clear(&user32_desktop()->windows, window);
     } else {
         copy_title(window, text);
     }
+}
 
+void user32_text_changed(const GuiCall *call, uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return;
+    }
     if (gui_window_shown(&user32_desktop()->windows, window) &&
         (window->style & WS_CAPTION) == WS_CAPTION) {
         user32_paint_nonclient(call, hwnd, true);
@@ -245,6 +253,12 @@ static uint32_t on_settext(const GuiCall *call, GuiWindow *window, uint32_t hwnd
     if (window != NULL && window->visible) {
         user32_shell_tell_listed(HSHELL_REDRAW, window);
     }
+}
+
+static uint32_t on_settext(const GuiCall *call, GuiWindow *window, uint32_t hwnd, uint32_t text)
+{
+    user32_take_title(window, text);
+    user32_text_changed(call, hwnd);
 
     return 0;
 }
@@ -323,7 +337,9 @@ static void ask_for_menu(const GuiCall *call, uint32_t hwnd, uint32_t message, u
 /*
  * The menu the keyboard asked for is the top-level window's: a child's
  * request goes on to its parent, and the window's own runs its menu loop
- * with the character, 0 for Alt or F10 alone (Q27KMENU).
+ * with the character, 0 for Alt or F10 alone (Q27KMENU). Alt+- is the
+ * nearest child's own that has a system menu, which it opens (Q41MDIB
+ * alt_minus).
  */
 static void on_keymenu(const GuiCall *call, uint32_t hwnd, uint32_t wparam, uint32_t lparam)
 {
@@ -332,28 +348,62 @@ static void on_keymenu(const GuiCall *call, uint32_t hwnd, uint32_t wparam, uint
     if (window == NULL) {
         return;
     }
-    if (window->parent != 0) {
+    if (window->parent == 0) {
+        user32_menu_keyboard_track(call, hwnd, lparam & 0xFFU);
+    } else if ((lparam & 0xFFU) == '-' && (window->style & WS_SYSMENU) != 0) {
+        user32_menu_keyboard_track(call, hwnd, ' ');
+    } else {
         user32_send(call, window->parent, WM_SYSCOMMAND, wparam, lparam, NULL);
-        return;
     }
-
-    user32_menu_keyboard_track(call, hwnd, lparam & 0xFFU);
 }
 
 /* What a maximize and a restore add to SWP_FRAMECHANGED (Q15NCWIN). */
 #define SWP_STATECHANGED 0x8000U
 
+/* A rectangle told in a window's parent's client, or on the screen when it has no parent. */
+static RECT on_screen(const GuiWindow *window, RECT placed)
+{
+    const GuiWindow *parent = gui_window_parent(&user32_desktop()->windows, window);
+
+    return parent != NULL ? gui_rect_offset(placed, parent->client.left, parent->client.top)
+                          : placed;
+}
+
+/*
+ * A window opened from its icon is given the focus last, and a top-level one
+ * is told once more that it is active, naming no window (Q41MDIB icon_dbl and
+ * restoretop; Q95OWN rswr; Q100CBT min_restore; Q113ACT restored).
+ */
+static void focus_opened(const GuiCall *call, uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL || window->owner_tid != call->context.tid) {
+        return;
+    }
+    if (window->parent == 0 && user32_desktop()->active != hwnd) {
+        return;
+    }
+    user32_set_focus(call, hwnd);
+    window = user32_window(hwnd);
+    if (window != NULL && window->parent == 0) {
+        user32_send(call, hwnd, WM_ACTIVATE, WA_ACTIVE, 0, NULL);
+    }
+}
+
 /*
  * A window is maximized where WM_GETMINMAXINFO says, its frame just off the
  * screen, and remembers where it was; its caption shows the restore button
  * before it moves (Q15NCWIN, maximize). It fills the work area, which is the
- * whole screen unless a shell set one aside for its taskbar (ADR-185).
+ * whole screen unless a shell set one aside for its taskbar (ADR-185). A
+ * child fills its parent's client, its caption out of sight too for an MDI
+ * client's (Q41MDIB max; PROVISIONAL for any other).
  */
-void user32_maximize_window(const GuiCall *call, uint32_t hwnd)
+static void maximize(const GuiCall *call, uint32_t hwnd, uint32_t more_flags)
 {
     GuiWindow *window = user32_window(hwnd);
 
-    if (window == NULL || window->parent != 0 || (window->style & WS_MAXIMIZE) != 0) {
+    if (window == NULL || (window->style & WS_MAXIMIZE) != 0) {
         return;
     }
 
@@ -374,14 +424,23 @@ void user32_maximize_window(const GuiCall *call, uint32_t hwnd)
     if (!minimized) {
         window->restored = window->window;
     }
+    window->maximized_from_icon = minimized;
     window->maximized_at = (POINT) {placed.left, placed.top};
+    placed = on_screen(window, placed);
     window->style = (window->style & ~WS_MINIMIZE) | WS_MAXIMIZE;
     user32_paint_nonclient(call, hwnd, true);
     if (minimized) {
-        user32_place_window_active(call, hwnd, placed, SWP_FRAMECHANGED | SWP_STATECHANGED);
+        user32_place_window_active(call, hwnd, placed,
+                                   SWP_FRAMECHANGED | SWP_STATECHANGED | more_flags);
+        focus_opened(call, hwnd);
     } else {
-        user32_place_window(call, hwnd, placed, SWP_FRAMECHANGED | SWP_STATECHANGED);
+        user32_place_window(call, hwnd, placed, SWP_FRAMECHANGED | SWP_STATECHANGED | more_flags);
     }
+}
+
+void user32_maximize_window(const GuiCall *call, uint32_t hwnd)
+{
+    maximize(call, hwnd, 0);
 }
 
 /* What a minimize and a restore from it add to their placements (Q41MDIB, mintop, restoretop). */
@@ -398,12 +457,17 @@ void user32_maximize_window(const GuiCall *call, uint32_t hwnd)
 
 /*
  * A child is minimized to a 160x24 bar at its parent's client's bottom left,
- * under its siblings (Q80SHL close: cc at 0,99 in a 123-high client; the
- * next beside it PROVISIONAL), and the activation stays where it was.
+ * under its siblings (Q80SHL close: cc at 0,99 in a 123-high client; Q41MDIB
+ * minimize: the next beside it), and the activation stays where it was. Its
+ * caption is drawn first, and one that is under them all already keeps its
+ * place among them (Q41MDIB minimize: 0x8174 and 0x8170), as @p flags may ask.
  */
-static void minimize_child(const GuiCall *call, uint32_t hwnd)
+static void minimize_child(const GuiCall *call, uint32_t hwnd, uint32_t flags)
 {
     GuiWindows *windows = &user32_desktop()->windows;
+
+    user32_paint_nonclient(call, hwnd, true);
+
     GuiWindow *window = user32_window(hwnd);
     const GuiWindow *parent = window != NULL ? gui_window_parent(windows, window) : NULL;
 
@@ -423,11 +487,37 @@ static void minimize_child(const GuiCall *call, uint32_t hwnd)
     window->style = (window->style & ~WS_MAXIMIZE) | WS_MINIMIZE;
     window->size_told = true;
     window->minimized_at = place;
-    user32_place_window_low(call, hwnd,
-                            (RECT) {client.left + place.x, client.top + place.y,
-                                    client.left + place.x + GUI_MINIMIZED_WIDTH,
-                                    client.top + place.y + GUI_MINIMIZED_HEIGHT},
-                            SWP_MINIMIZING);
+
+    RECT placed = {client.left + place.x, client.top + place.y,
+                   client.left + place.x + GUI_MINIMIZED_WIDTH,
+                   client.top + place.y + GUI_MINIMIZED_HEIGHT};
+
+    if ((flags & SWP_NOZORDER) != 0 || user32_lowest_window(window)) {
+        user32_place_window(call, hwnd, placed, flags | SWP_NOZORDER);
+    } else {
+        user32_place_window_low(call, hwnd, placed, flags);
+    }
+}
+
+/*
+ * A child made minimized or maximized has been told the size and the place it
+ * was made with, and is that now, still unseen: it is shown after.
+ */
+void user32_zoom_new_child(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+    uint32_t zoomed = window != NULL ? window->style & (WS_MINIMIZE | WS_MAXIMIZE) : 0;
+
+    if (zoomed == 0) {
+        return;
+    }
+
+    window->style &= ~zoomed;
+    if ((zoomed & WS_MINIMIZE) != 0) {
+        minimize_child(call, hwnd, SWP_MINIMIZING & ~SWP_SHOWWINDOW);
+    } else {
+        maximize(call, hwnd, SWP_NOACTIVATE);
+    }
 }
 
 /*
@@ -476,42 +566,6 @@ void user32_tell_owned_popups(const GuiCall *call, uint32_t hwnd, bool opening)
         user32_send(call, gui_window_list_hwnd(windows, &owned, index), WM_SHOWWINDOW,
                     opening ? TRUE : FALSE, opening ? SW_PARENTOPENING : SW_PARENTCLOSING, NULL);
     }
-}
-
-/*
- * MDI is not built: no window here is an MDI frame's client or an MDI
- * child, so these are only for the programs that import them, as MFC30
- * does for its MDI frames. Reached, each ends the program, as ADR-026's
- * traps do, until a program needs MDI.
- */
-LONG WINAPI u32_DefFrameProcA(DWORD hWnd, DWORD hWndMDIClient, DWORD uMsg, DWORD wParam,
-                              LONG lParam)
-{
-    (void) hWnd;
-    (void) hWndMDIClient;
-    (void) uMsg;
-    (void) wParam;
-    (void) lParam;
-
-    process_unimplemented("DefFrameProcA");
-}
-
-LONG WINAPI u32_DefMDIChildProcA(DWORD hWnd, DWORD uMsg, DWORD wParam, LONG lParam)
-{
-    (void) hWnd;
-    (void) uMsg;
-    (void) wParam;
-    (void) lParam;
-
-    process_unimplemented("DefMDIChildProcA");
-}
-
-BOOL WINAPI u32_TranslateMDISysAccel(DWORD hWndClient, const MSG *lpMsg)
-{
-    (void) hWndClient;
-    (void) lpMsg;
-
-    process_unimplemented("TranslateMDISysAccel");
 }
 
 /*
@@ -589,7 +643,7 @@ void user32_minimize_window(const GuiCall *call, uint32_t hwnd)
         return;
     }
     if (window->parent != 0) {
-        minimize_child(call, hwnd);
+        minimize_child(call, hwnd, SWP_MINIMIZING);
         return;
     }
 
@@ -684,11 +738,7 @@ void user32_restore_window(const GuiCall *call, uint32_t hwnd)
             user32_place_window_active(call, hwnd, window->restored, SWP_OPENING);
         }
         user32_tell_owned_popups(call, hwnd, true);
-        window = user32_window(hwnd);
-        if (window != NULL && user32_desktop()->active == hwnd &&
-            window->owner_tid == call->context.tid) {
-            user32_send(call, hwnd, WM_ACTIVATE, WA_ACTIVE, 0, NULL);
-        }
+        focus_opened(call, hwnd);
         return;
     }
 
@@ -702,6 +752,43 @@ void user32_restore_window(const GuiCall *call, uint32_t hwnd)
     window = user32_window(hwnd);
     if (window != NULL) {
         user32_place_window(call, hwnd, window->restored, SWP_FRAMECHANGED | SWP_STATECHANGED);
+    }
+}
+
+void user32_restore_for_new(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL && (window->style & WS_MAXIMIZE) != 0) {
+        window->style &= ~WS_MAXIMIZE;
+        user32_place_window(call, hwnd, window->restored, SWP_FRAMECHANGED | SWP_STATECHANGED);
+    }
+}
+
+/*
+ * The child maximized before another is goes back as ShowWindow with
+ * SW_SHOWNOACTIVATE puts it, unseen (Q41MDIB, max_next: 0x8074), an icon if
+ * it was one.
+ */
+void user32_restore_behind(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL || (window->style & WS_MAXIMIZE) == 0) {
+        return;
+    }
+
+    if (window->maximized_from_icon) {
+        minimize_child(call, hwnd, SWP_MINIMIZING | SWP_NOZORDER);
+        return;
+    }
+    window->style &= ~WS_MAXIMIZE;
+    user32_place_window(call, hwnd, window->restored,
+                        SWP_FRAMECHANGED | SWP_STATECHANGED | SWP_SHOWWINDOW | SWP_NOACTIVATE |
+                            SWP_NOZORDER);
+    window = user32_window(hwnd);
+    if (window != NULL) {
+        window->visible = true;
     }
 }
 
@@ -823,7 +910,8 @@ static void on_syskeydown(const GuiCall *call, const GuiWindow *window, uint32_t
 /*
  * A top-level window whose size may change asks what its limits are
  * (Q15NCWIN: WM_GETMINMAXINFO comes from inside WM_WINDOWPOSCHANGING); a
- * WS_CHILD one, as a combo box's list is, does not (Q33COMBO, cb_drop). A
+ * WS_CHILD one, as a combo box's list is, does not (Q33COMBO, cb_drop), but
+ * for an MDI client's child (Q40MDI, Q41MDIB). A
  * sizable window that is not minimized is then kept within the tracking
  * sizes the program answers: ArrangeWindows placed Q80SHL's a1 20 high, and
  * it came out 27, the least a window can be tracked to (80:264); a minimized
@@ -837,14 +925,15 @@ static void on_windowposchanging(const GuiCall *call, const GuiWindow *window, u
     WINDOWPOS position;
     uint32_t address = 0;
 
-    if (window->parent != 0 || (window->style & WS_CHILD) != 0 ||
+    if (((window->parent != 0 || (window->style & WS_CHILD) != 0) &&
+         (window->ex_style & WS_EX_MDICHILD) == 0) ||
         (window->style & (WS_POPUP | WS_THICKFRAME)) == WS_POPUP ||
         !process_copy_in(&position, (const void *) (uintptr_t) lparam, sizeof(position)) ||
         (position.flags & SWP_NOSIZE) != 0) {
         return;
     }
 
-    MINMAXINFO limits = gui_frame_minmax(window->style, user32_desktop()->work_area);
+    MINMAXINFO limits = user32_proposed_limits(window);
 
     if (!user32_send_with(call, hwnd, WM_GETMINMAXINFO, 0, &limits, sizeof(limits), &address,
                           NULL) ||

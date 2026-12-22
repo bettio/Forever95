@@ -556,19 +556,15 @@ static RECT to_screen(const GuiWindow *window, RECT rect)
     return moved;
 }
 
-/*
- * The frame asks the window for its title, as Windows 95's does when it draws
- * the caption (Q01CREAT), and draws what the window answers.
- */
-static void ask_title(const GuiCall *call, uint32_t hwnd, char *title, uint32_t size)
+void user32_ask_title(const GuiCall *call, uint32_t hwnd, uint32_t count, char *title,
+                      uint32_t size)
 {
     static const uint8_t buffer[CAPTION_TEXT_SIZE];
     uint32_t address = 0;
 
     title[0] = '\0';
 
-    if (user32_send_with(call, hwnd, WM_GETTEXT, CAPTION_TEXT_SIZE - 1, buffer, sizeof(buffer),
-                         &address, NULL) &&
+    if (user32_send_with(call, hwnd, WM_GETTEXT, count, buffer, sizeof(buffer), &address, NULL) &&
         process_user_string(title, size, (const char *) (uintptr_t) address) != UserAccessOk) {
         title[0] = '\0';
     }
@@ -696,7 +692,11 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
     /* Only a caption shows the title, so only a window with one is asked for it (Q11CLICK). */
     title[0] = '\0';
     if ((window->style & WS_CAPTION) == WS_CAPTION) {
-        ask_title(call, hwnd, title, sizeof(title));
+        /*
+         * As Windows 95's does when it draws the caption, with what the window
+         * answers in it (Q01CREAT).
+         */
+        user32_ask_title(call, hwnd, CAPTION_TEXT_SIZE - 1, title, sizeof(title));
     }
 
     window = user32_window(hwnd);

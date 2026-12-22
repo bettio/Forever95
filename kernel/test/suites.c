@@ -579,6 +579,9 @@
 #define GUI_CONTROL_MESSAGES_SUITE "gui.control_messages"
 #define GUI_MENU_TIMERS_SUITE "gui.menu_timers"
 #define GUI_MENU_WAITS_SUITE "gui.menu_waits"
+#define GUI_MDI_SUITE "gui.mdi"
+#define GUI_MDI_FRAME_SUITE "gui.mdi_frame"
+#define GUI_MDI_FRAME_SCREENDUMP_SUITE "gui.mdi_frame_screendump"
 #define GUI_PEEK_INPUT_SUITE "gui.peek_input"
 #define GUI_RESIZE_CHILDREN_SUITE "gui.resize_children"
 #define GUI_MONO_BRUSH_SUITE "gui.mono_brush"
@@ -12392,6 +12395,20 @@ static const StatusCheck gui_menu_waits_checks[] = {
 
 #define GUI_MENU_WAITS_CHECKS_LEN (sizeof(gui_menu_waits_checks) / sizeof(gui_menu_waits_checks[0]))
 
+static const StatusCheck gui_mdi_checks[] = {
+    {"mdi_made", APP_GUI_MDI_MADE},
+    {"mdi_list", APP_GUI_MDI_LIST},
+    {"mdi_keys", APP_GUI_MDI_KEYS},
+    {"mdi_maximized", APP_GUI_MDI_MAXIMIZED},
+    {"mdi_placed", APP_GUI_MDI_PLACED},
+    {"mdi_bars", APP_GUI_MDI_BARS},
+    {"mdi_more", APP_GUI_MDI_MORE},
+    {"mdi_closed", APP_GUI_MDI_CLOSED},
+    {"mdi_stack_balance", APP_GUI_MDI_STACK_BALANCE},
+};
+
+#define GUI_MDI_CHECKS_LEN (sizeof(gui_mdi_checks) / sizeof(gui_mdi_checks[0]))
+
 static const StatusCheck user_char_class_checks[] = {
     {"char_class_lower", APP_CHAR_CLASS_LOWER},
     {"char_class_alphanumeric", APP_CHAR_CLASS_ALPHANUMERIC},
@@ -12670,6 +12687,7 @@ static void run_gui_uncover_checks(const SuiteContext *context)
 #define GUI_TOOL_WINDOW_SCENE "tool_window"
 #define GUI_ABOUT_BOX_SCENE "about_box"
 #define GUI_BROWSE_BOX_SCENE "browse_box"
+#define GUI_MDI_FRAME_SCENE "mdi_frame"
 
 static const char *frame_scene;
 static bool frame_captured;
@@ -15807,6 +15825,12 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_clip_paint_checks, GUI_CLIP_PAINT_CHECKS_LEN);
     } else if (strcmp(name, GUI_MENU_WAITS_SUITE) == 0) {
         run_gui_status_checks(context, gui_menu_waits_checks, GUI_MENU_WAITS_CHECKS_LEN);
+    } else if (strcmp(name, GUI_MDI_SUITE) == 0) {
+        run_gui_status_checks(context, gui_mdi_checks, GUI_MDI_CHECKS_LEN);
+    } else if (strcmp(name, GUI_MDI_FRAME_SUITE) == 0) {
+        run_gui_frame_checks(context, GUI_MDI_FRAME_SCENE, false);
+    } else if (strcmp(name, GUI_MDI_FRAME_SCREENDUMP_SUITE) == 0) {
+        run_gui_frame_checks(context, GUI_MDI_FRAME_SCENE, true);
     } else if (strcmp(name, USER_CHAR_CLASS_SUITE) == 0) {
         run_gui_status_checks(context, user_char_class_checks, USER_CHAR_CLASS_CHECKS_LEN);
     } else if (strcmp(name, GUI_FATAL_BOX_SUITE) == 0) {

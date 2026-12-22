@@ -42,11 +42,9 @@
 #define WM_INITMENU 0x0116U
 #define WM_INITMENUPOPUP 0x0117U
 #define WM_MENUSELECT 0x011FU
-#define WM_ENTERIDLE 0x0121U
 #define WM_ENTERMENULOOP 0x0211U
 #define WM_EXITMENULOOP 0x0212U
 #define WM_NEXTMENU 0x0213U
-#define WM_MENUCHAR 0x0120U
 
 /* What WM_MENUCHAR's answer asks for in its high word. */
 #define MNC_CLOSE 1U
@@ -288,9 +286,9 @@ static void drop_system_menu(MenuLoop *loop)
 }
 
 /* The system menu's states follow the window each time it opens (Q27KMENU, max_open). */
-static void ready_system_menu(const MenuLoop *loop)
+static void ready_system_popup(uint32_t popup, uint32_t hwnd, bool from_task)
 {
-    const GuiWindow *window = user32_window(loop->owner);
+    const GuiWindow *window = user32_window(hwnd);
 
     if (window == NULL) {
         return;
@@ -302,10 +300,15 @@ static void ready_system_menu(const MenuLoop *loop)
         .sizable = (window->style & WS_THICKFRAME) != 0,
         .minimize_box = (window->style & WS_MINIMIZEBOX) != 0,
         .maximize_box = (window->style & WS_MAXIMIZEBOX) != 0,
-        .from_task = loop->from_task,
+        .from_task = from_task,
     };
 
-    gui_menu_system_ready(menus(), system_popup(loop), state);
+    gui_menu_system_ready(menus(), popup, state);
+}
+
+static void ready_system_menu(const MenuLoop *loop)
+{
+    ready_system_popup(system_popup(loop), loop->owner, loop->from_task);
 }
 
 /* Whether the menu is a minimized window's: its icon stands for the bar, and is told of nothing. */
@@ -973,6 +976,10 @@ static void open_bar_popup(MenuLoop *loop)
     int32_t width;
     int32_t height;
 
+    /* A maximized MDI child's own system menu, behind its icon. */
+    if (gui_menu_picture(&bar->items[loop->bar_item])) {
+        ready_system_popup(popup, bar->items[loop->bar_item].data, false);
+    }
     user32_send(loop->call, loop->owner, WM_INITMENUPOPUP, popup, pack(loop->bar_item, 0), NULL);
     if (popup_size(loop, popup, &width, &height)) {
         (void) show_level(loop, popup, gui_menu_cascade_drop(item, width, height, screen));

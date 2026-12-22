@@ -45,7 +45,8 @@
  * The same loop runs the boxes the system makes from templates of its own
  * (user32_system_box, SHELL32's about box): laid out as the dialog manager
  * lays out a template, each control saying its own text, and ended by OK,
- * Esc or the close box.
+ * Esc or the close box. MDI's "Select Window" tells its owner WM_ENTERIDLE,
+ * as any other dialog does (Q41MDIB, more).
  */
 
 #define MB_TYPEMASK 0x000FU
@@ -171,6 +172,8 @@ typedef struct MessageBoxState
     char text[MESSAGE_BOX_TEXT_SIZE];
     /* The control first focused, when it is not the default button. */
     uint32_t focus_id;
+    /* The owner is told WM_ENTERIDLE as nothing waits. */
+    bool tells_idle;
 } MessageBoxState;
 
 static MessageBoxState boxes[MESSAGE_BOX_DEPTH];
@@ -645,14 +648,24 @@ static uint32_t run_box(GuiCall *call, MessageBoxState *state, uint32_t box, uin
     user32_set_focus(
         call, user32_dialog_item(box, state->focus_id != 0 ? state->focus_id : state->default_id));
 
+    bool told_idle = !state->tells_idle || owner == 0;
+
     while (!state->done && user32_window(box) != NULL) {
         MSG message;
+        bool taken_now = !told_idle && user32_take_message(call, &message);
 
-        if (!user32_get_message(call, &message)) {
+        /* Nothing is waiting: the owner of a box that tells it is told once, as a dialog's is. */
+        if (!told_idle && !taken_now) {
+            told_idle = true;
+            user32_send(call, owner, WM_ENTERIDLE, USER32_MSGF_DIALOGBOX, box, NULL);
+            continue;
+        }
+        if (taken_now ? message.message == WM_QUIT : !user32_get_message(call, &message)) {
             /* A WM_QUIT ends the box unanswered and is left for the program's own loop. */
             user32_post_quit(call, message.wParam);
             break;
         }
+        told_idle = !state->tells_idle || owner == 0;
         /* What the message filters take, the box never sees (PROVISIONAL). */
         if (user32_filter_message(call, &message, USER32_MSGF_MESSAGEBOX)) {
             continue;
@@ -758,7 +771,9 @@ static uint32_t create_from_template(const GuiCall *call, uint32_t owner, const 
     /*
      * DS_CENTER takes the middle of the work area (SHOTSB4: the replace box at
      * (452 - 254) / 2 above a taskbar); a box SHELL32 centres itself over its
-     * dimmed screen, Shut Down's, takes the screen's (146,129).
+     * dimmed screen, Shut Down's, takes the screen's (146,129). DS_CENTERMOUSE
+     * moves nothing: "Select Window" opens clear of the pointer, which is over
+     * the frame's menu bar still (Q41MDIB, more).
      */
     if (layout->centred) {
         RECT area =
@@ -855,8 +870,11 @@ uint32_t user32_system_box(GuiCall *call, uint32_t owner, const User32Box *layou
     state->icon = layout->painted;
     state->handler = layout->handler;
     state->context = layout->context;
+    state->tells_idle = layout->tells_idle;
     owner = owner_of(call, owner);
 
+    bool waits = layout->owner_waits && owner != 0;
+    bool owner_was_disabled = waits && user32_enable_window(call, owner, false);
     uint32_t box = create_from_template(call, owner, layout);
 
     /* Its controls may tell it of their first states while it is made (a tree's selection). */
@@ -867,9 +885,13 @@ uint32_t user32_system_box(GuiCall *call, uint32_t owner, const User32Box *layou
 
     if (box != 0 && user32_window(box) != NULL) {
         /* A template's box disables its owner once made, as before its messages were measured. */
-        bool owner_was_disabled = owner != 0 && user32_enable_window(call, owner, false);
-
+        if (!waits) {
+            owner_was_disabled = owner != 0 && user32_enable_window(call, owner, false);
+        }
         return run_box(call, state, box, owner, owner_was_disabled);
+    }
+    if (waits && !owner_was_disabled) {
+        (void) user32_enable_window(call, owner, true);
     }
     memset(state, 0, sizeof(*state));
 

@@ -602,6 +602,7 @@ static void release_runs(GuiWindows *windows, GuiWindow *window)
     gui_text_store_release(&windows->texts, &window->text_run);
     gui_text_store_release(&windows->texts, &window->edit_undo_run);
     gui_text_store_release(&windows->texts, &window->edit_kept_run);
+    gui_text_store_release(&windows->texts, &window->mdi.title);
 }
 
 bool gui_window_free(GuiWindows *windows, uint32_t hwnd)

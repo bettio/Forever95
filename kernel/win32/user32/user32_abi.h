@@ -127,6 +127,27 @@ typedef struct
     uint32_t dwExStyle;
 } CREATESTRUCTA;
 
+/* What WM_MDICREATE's lParam points at, and the lpCreateParams of the child it makes. */
+typedef struct
+{
+    uint32_t szClass;
+    uint32_t szTitle;
+    uint32_t hOwner;
+    int32_t x;
+    int32_t y;
+    int32_t cx;
+    int32_t cy;
+    uint32_t style;
+    uint32_t lParam;
+} MDICREATESTRUCTA;
+
+/* What an MDI client window's lpCreateParams points at. */
+typedef struct
+{
+    uint32_t hWindowMenu;
+    uint32_t idFirstChild;
+} CLIENTCREATESTRUCT;
+
 /* What a WH_CBT hook is handed with HCBT_CREATEWND, the CREATESTRUCTA after it here. */
 typedef struct
 {
@@ -286,6 +307,8 @@ _Static_assert(sizeof(WNDCLASSEXA) == 48, "WNDCLASSEXA is 48 bytes");
 _Static_assert(sizeof(CREATESTRUCTA) == 48, "CREATESTRUCTA is 48 bytes");
 _Static_assert(offsetof(CREATESTRUCTA, cy) == 16, "the size comes before the position");
 _Static_assert(offsetof(CREATESTRUCTA, dwExStyle) == 44, "the extended style is last");
+_Static_assert(sizeof(MDICREATESTRUCTA) == 36, "MDICREATESTRUCTA is 36 bytes");
+_Static_assert(sizeof(CLIENTCREATESTRUCT) == 8, "CLIENTCREATESTRUCT is 8 bytes");
 _Static_assert(sizeof(PAINTSTRUCT) == 64, "PAINTSTRUCT is 64 bytes");
 _Static_assert(offsetof(PAINTSTRUCT, rcPaint) == 8, "rcPaint follows fErase");
 _Static_assert(sizeof(MINMAXINFO) == 40, "MINMAXINFO is 40 bytes");
@@ -472,6 +495,7 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define VK_DIVIDE 0x6FU
 #define VK_F1 0x70U
 #define VK_F4 0x73U
+#define VK_F6 0x75U
 #define VK_F10 0x79U
 #define VK_NUMLOCK 0x90U
 #define VK_SCROLL 0x91U
@@ -495,6 +519,8 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define SC_MOVE 0xF010U
 #define SC_MINIMIZE 0xF020U
 #define SC_MAXIMIZE 0xF030U
+#define SC_NEXTWINDOW 0xF040U
+#define SC_PREVWINDOW 0xF050U
 #define SC_CLOSE 0xF060U
 #define SC_VSCROLL 0xF070U
 #define SC_HSCROLL 0xF080U
@@ -546,6 +572,28 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define WM_ENABLE 0x000AU
 #define WM_CANCELMODE 0x001FU
 #define WM_CHILDACTIVATE 0x0022U
+/* What an MDI client window takes, and WM_MDIACTIVATE, which it sends its children too. */
+#define WM_MDICREATE 0x0220U
+#define WM_MDIDESTROY 0x0221U
+#define WM_MDIACTIVATE 0x0222U
+#define WM_MDIRESTORE 0x0223U
+#define WM_MDINEXT 0x0224U
+#define WM_MDIMAXIMIZE 0x0225U
+#define WM_MDITILE 0x0226U
+#define WM_MDICASCADE 0x0227U
+#define WM_MDIICONARRANGE 0x0228U
+#define WM_MDIGETACTIVE 0x0229U
+#define WM_MDISETMENU 0x0230U
+#define WM_MDIREFRESHMENU 0x0234U
+/* A client window's style: its children have the styles they ask for, and no others. */
+#define MDIS_ALLCHILDSTYLES 0x0001U
+
+/* A menu's loop asks its window about a letter no item answers. */
+#define WM_MENUCHAR 0x0120U
+#define WM_ENTERIDLE 0x0121U
+
+/* A dialog with its middle at the pointer. */
+#define DS_CENTERMOUSE 0x1000U
 #define WS_DISABLED 0x08000000U
 #define WS_EX_NOPARENTNOTIFY 0x00000004U
 #define HTERROR (-2)
@@ -710,6 +758,8 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define WS_MINIMIZE 0x20000000U
 #define WS_MAXIMIZEBOX 0x00010000U
 #define WS_MAXIMIZE 0x01000000U
+#define WS_OVERLAPPEDWINDOW                                                                        \
+    (WS_CAPTION | WS_SYSMENU | WS_THICKFRAME | WS_MINIMIZEBOX | WS_MAXIMIZEBOX)
 #define WS_EX_DLGMODALFRAME 0x00000001U
 #define WS_EX_WINDOWEDGE 0x00000100U
 #define WS_EX_CLIENTEDGE 0x00000200U

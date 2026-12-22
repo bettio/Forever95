@@ -193,6 +193,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_ops.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_window.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_arrange.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_mdi.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_queue.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_paint.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_frame.c"
@@ -404,6 +405,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_text_store.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_text_store.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_arrange.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_mdi.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_queue.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_paint.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_edge.c"
@@ -558,7 +560,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -13181,13 +13183,12 @@ if(FOREVER95_GUI)
 
     # Combo boxes (Q33COMBO). Replaced, as the reference machine's: its
     # console (after=) and ACTIVATEAPP's thread; its keyboard, which set
-    # lParam's bit 27 (rsv=4); the ComboBox class's atom, which this window
-    # system fixes at its template ordinal; and the MDIClient class, not
-    # made yet. Left out: the paints after the dialog was moved partly off the
-    # screen and back, which Windows 95 sends from inside SetWindowPos and
-    # this kernel does not yet (the drops' placement is held); and in the
-    # committed tree, whose MS Sans Serif is Wine's copy, the text rows of the
-    # drop-down list's field.
+    # lParam's bit 27 (rsv=4); and the ComboBox class's atom, which this
+    # window system fixes at its template ordinal. Left out: the paints after
+    # the dialog was moved partly off the screen and back, which Windows 95
+    # sends from inside SetWindowPos and this kernel does not yet (the drops'
+    # placement is held); and in the committed tree, whose MS Sans Serif is
+    # Wine's copy, the text rows of the drop-down list's field.
     set(q33combo_skip "\\|place\\|[0-9]+\\|[SGDRX]\\|")
     if(NOT FOREVER95_WIN95_FONTS)
         list(APPEND q33combo_skip "\\|px\\|f=cl_(shut|focus)\\|y=([5-9]|1[0-4])\\|")
@@ -13198,8 +13199,6 @@ if(FOREVER95_GUI)
         REPLACE "|after=other|" "|after=null|" "|l=tid" "|l=0"
                 "|up=0|rsv=4" "|up=0" "|up=1|rsv=4" "|up=1"
                 "atom=0x0000C048" "atom=0x00000085"
-                "n=MDIClient|r=1|style=0x00000000|cls=0|wnd=22|brush=13|arrow=1"
-                "n=MDIClient|r=0|style=0x00000000|cls=0|wnd=0|brush=0|arrow=0"
         SKIP ${q33combo_skip}
         TIMEOUT 120
         ALSO_CPU 486)
@@ -15719,6 +15718,69 @@ if(FOREVER95_GUI)
              "(\\|mi\\|t=1\\|id=0\\|item=(300|401)\\|)w=[0-9]+" "\\1w=*"
              "(\\|di\\|t=[45]\\|id=[56]\\|)item=-?[0-9]+" "\\1item=*"
         SKIP ${q39odraw_skip}
+        TIMEOUT 120
+        ALSO_CPU 486)
+
+    # MDI (Q40MDI): a client window and its children made, activated by each
+    # way there is, closed, and one put outside the client, whose scroll bars
+    # come and go. Replaced, as the reference machine's: its console (after=)
+    # and ACTIVATEAPP's thread, its menus' handles (0x0280 the frame's,
+    # 0x0294 child a's system menu and 0x0298 the popup in it) and the menu
+    # window's, and WM_MDICREATE's answers, windows.
+    forever95_add_w95t_test(Q40MDI
+        "fedc03de86b492a13e7a2104a549923921f9ac4eb1ba774071475725d8061b5a"
+        UNINDEX
+        REPLACE "|f|after=other|pos=0,0|size=0,0|flags=0x00000043"
+                "|f|after=null|pos=0,0|size=0,0|flags=0x00000043"
+                "|f|after=other|pos=10,10|size=600,400|flags=0x00001847"
+                "|f|after=null|pos=10,10|size=600,400|flags=0x00001847"
+                "|l=tid" "|l=0"
+                "|r=0x00000280" "|r=0x00002001"
+                "=0x00000294" "=0x0000200D" "=0x00000298" "=0x00002011"
+                "|w=0x00000002|l=0x00000088" "|w=0x00000002|l=0x0000037E"
+                "|R|0220|r=0x00000710" "|R|0220|r=0x0000028A"
+                "|R|0220|r=0x0000071C" "|R|0220|r=0x00000296"
+        MASK "(\\|cs\\|name=d\\|.*\\|cs=)(same|new)" "\\1*"
+        SKIP "\\|env2?\\|"
+        TIMEOUT 60
+        ALSO_CPU 486)
+
+    # MDI again (Q41MDIB): children maximized and what the frame's bar and
+    # title show then, the frame's menu changed, ten more children and the
+    # Window menu's "More Windows", tiled, cascaded, minimized and arranged, a
+    # minimized one clicked and double clicked, and the frame minimized and
+    # restored. Replaced as in Q40MDI, with the bar's popups' handles (the ids
+    # of its items) and the frame's place as it is restored: on Windows 95 it
+    # rises from under another program's window, here it is the only one. Left
+    # out: icon_click's hit tests, one more there as the pointer comes.
+    forever95_add_w95t_test(Q41MDIB
+        "9c9569fde6fef2e68e63275a7970c1e47d410497733e2f57784db3147a4b5dcb"
+        UNINDEX
+        REPLACE "|f|after=other|pos=0,0|size=0,0|flags=0x00000043"
+                "|f|after=null|pos=0,0|size=0,0|flags=0x00000043"
+                "|f|after=other|pos=10,10|size=600,400|flags=0x00001847"
+                "|f|after=null|pos=10,10|size=600,400|flags=0x00001847"
+                "|WINDOWPOSCHANGING|f|after=other|pos=10,10|size=600,400|flags=0x00008120"
+                "|WINDOWPOSCHANGING|f|after=null|pos=10,10|size=600,400|flags=0x00008120"
+                "|WINDOWPOSCHANGED|f|after=other|pos=10,10|size=600,400|flags=0x00008120"
+                "|WINDOWPOSCHANGED|f|after=null|pos=10,10|size=600,400|flags=0x00008124"
+                "|l=tid" "|l=0"
+                "=0x000002B4" "=0x00002001" "=0x000002B8" "=0x00002005"
+                "=0x000002C8" "=0x0000200D" "=0x000002CC" "=0x00002011"
+                "=0x000002D0" "=0x0000203D" "=0x000002D4" "=0x00002041"
+                "=0x000002E0" "=0x0000201D" "=0x000002E4" "=0x00002021"
+                "=0x000002E8" "=0x0000202D" "=0x000002F4" "=0x00002039"
+                "|r=0x02BC02B4" "|r=0x20092001"
+                "|id=696|" "|id=8197|" "|id=700|" "|id=8201|"
+                "|id=748|" "|id=8241|" "|id=752|" "|id=8245|" "|id=756|" "|id=8249|"
+                "|w=0x00000002|l=0x00000088" "|w=0x00000002|l=0x0000037E"
+                "=0x00000728" "=0x0000028A" "=0x0000072C" "=0x0000028E"
+                "=0x00000730" "=0x00000292" "=0x00000734" "=0x00000296"
+                "=0x00000738" "=0x0000029A" "=0x0000073C" "=0x0000029E"
+                "=0x00000740" "=0x000002A2" "=0x00000744" "=0x000002A6"
+                "=0x00000748" "=0x000002AA" "=0x0000074C" "=0x000002AE"
+                "=0x00000750" "=0x000002B2" "=0x00000754" "=0x000002B6"
+        SKIP "\\|env2?\\|" "\\|icon_click\\|[0-9]+\\|[SR]\\|NCHITTEST\\|"
         TIMEOUT 120
         ALSO_CPU 486)
 
@@ -19314,29 +19376,6 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_RESULT: PASS"
             "APP_EXIT:")
 
-    # MDI is not built: its three calls are traps until a program needs them
-    # (ADR-026), here TranslateMDISysAccel.
-    forever95_build_pe_fixture(
-        NAME app_mdi_trap
-        SOURCE app_mdi_trap.c
-        LIBRARIES user32_mdi_trap.def
-        PROFILE minimal
-        OUT_VARIABLE mdi_trap_fixture)
-
-    forever95_add_qemu_test(
-        NAME gui.mdi_trap
-        SUITE k32.exitprocess
-        APP "${mdi_trap_fixture}"
-        LABELS "gui;win32;negative"
-        EXPECT_FAILURE
-        EXPECT
-            "APP: entered"
-            "K32_UNIMPLEMENTED: TranslateMDISysAccel"
-            "CHECK: exit_code FAIL"
-        REJECT
-            "TEST_RESULT: PASS"
-            "APP_EXIT:")
-
     # A hook type that is not built ends the program that asks for it, as
     # ADR-026's traps do: it must never come back as if it had worked.
     forever95_build_pe_fixture(
@@ -20016,6 +20055,72 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "PANIC:"
             "USER_EXCEPTION:")
+
+    # A program with an MDI client: its children made, listed, gone through,
+    # maximized, arranged, scrolled and closed; and its frame with one child
+    # maximized, as the traces do not show it: the child's icon and buttons in
+    # the menu bar and its name in the title. Pinned after looking at it.
+    set(FOREVER95_SCENE_MDI_FRAME_SHA256
+        "b1eaf0e9b08de73d1cd3d6a1b041bd29514a7ccb764a97e6716de9ddb5e4a31e")
+    forever95_build_pe_fixture(
+        NAME app_gui_mdi
+        SOURCE app_gui_mdi.c
+        DEF kernel32_mdi.def
+        LIBRARIES user32_mdi.def
+        PROFILE minimal
+        OUT_VARIABLE gui_mdi_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.mdi
+        APP "${gui_mdi_fixture}"
+        LABELS "gui;win32"
+        TIMEOUT 30
+        EXPECT
+            "TEST_BEGIN: gui.mdi"
+            "CHECK: mdi_made PASS"
+            "CHECK: mdi_list PASS"
+            "CHECK: mdi_keys PASS"
+            "CHECK: mdi_maximized PASS"
+            "CHECK: mdi_placed PASS"
+            "CHECK: mdi_bars PASS"
+            "CHECK: mdi_more PASS"
+            "CHECK: mdi_closed PASS"
+            "CHECK: mdi_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME gui.mdi_frame
+        APP "${gui_mdi_fixture}"
+        ARGS "/scene"
+        LABELS "gui;gfx"
+        EXPECT
+            "APP_EXIT: 0"
+            "GUI_FRAME_HASH: scene=mdi_frame fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_MDI_FRAME_SHA256}"
+            "CHECK: frame_captured PASS"
+            "CHECK: process_exited PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT "APP: fault" "PANIC:" "USER_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME gui.mdi_frame_screendump
+        APP "${gui_mdi_fixture}"
+        ARGS "/scene"
+        SCREENDUMP "${FOREVER95_SCENE_MDI_FRAME_SHA256}"
+        LABELS "gui;gfx"
+        EXPECT
+            "GUI: desktop served by display 640x480"
+            "GUI_FRAME_READY: scene=mdi_frame"
+            "APP_EXIT: 0"
+            "GUI_FRAME_HASH: scene=mdi_frame fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_MDI_FRAME_SHA256}"
+            "CHECK: frame_captured PASS"
+            "TEST_RESULT: PASS"
+        REJECT "APP: fault" "PANIC:" "USER_EXCEPTION:")
 
     # Which characters are lower case, and which are letters or digits, over
     # code page 1252.

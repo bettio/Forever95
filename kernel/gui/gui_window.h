@@ -14,6 +14,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "gui_mdi.h"
 #include "gui_region.h"
 #include "gui_scrollbar.h"
 #include "gui_text_store.h"
@@ -232,6 +233,8 @@ typedef struct GuiWindow
     POINT minimized_at;
     /* Whether a minimized window was maximized, and goes back maximized. */
     bool restore_maximized;
+    /* It was an icon when it was maximized, and is one again once another MDI child is. */
+    bool maximized_from_icon;
     /* A popup hidden as its owner was minimized, which comes back with it. */
     bool hidden_with_owner;
     /* An EDIT's selection: where it was started and where the caret is, in characters. */
@@ -256,6 +259,8 @@ typedef struct GuiWindow
      * inside its client and took the style off its window.
      */
     bool edit_border;
+    /* An MDI frame's client window: what it keeps of its children. */
+    GuiMdiClient mdi;
     /*
      * A placement under way is about to bring this child up: asked again
      * from inside its WM_CHILDACTIVATE, that changes nothing (Q40MDI act_msg).

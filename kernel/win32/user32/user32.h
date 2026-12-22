@@ -342,7 +342,8 @@ extern "C" {
     X(UnregisterHotKey)                                                                            \
     X(AttachThreadInput)                                                                           \
     X(IsCharLowerA)                                                                                \
-    X(IsCharAlphaNumericA)
+    X(IsCharAlphaNumericA)                                                                         \
+    X(CreateMDIWindowA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_LoadCursorFromFileA(const char *lpFileName);
@@ -524,6 +525,9 @@ LONG WINAPI u32_DefFrameProcA(DWORD hWnd, DWORD hWndMDIClient, DWORD uMsg, DWORD
                               LONG lParam);
 LONG WINAPI u32_DefMDIChildProcA(DWORD hWnd, DWORD uMsg, DWORD wParam, LONG lParam);
 BOOL WINAPI u32_TranslateMDISysAccel(DWORD hWndClient, const MSG *lpMsg);
+DWORD WINAPI u32_CreateMDIWindowA(const char *lpClassName, const char *lpWindowName, DWORD dwStyle,
+                                  LONG X, LONG Y, LONG nWidth, LONG nHeight, DWORD hWndParent,
+                                  DWORD hInstance, LONG lParam);
 DWORD WINAPI u32_GetParent(DWORD hWnd);
 BOOL WINAPI u32_IsChild(DWORD hWndParent, DWORD hWnd);
 LONG WINAPI u32_GetWindowTextLengthA(DWORD hWnd);

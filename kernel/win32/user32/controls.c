@@ -259,6 +259,15 @@ void user32_register_system_classes(GuiClassTable *classes)
     entry.unnamed = true;
     (void) gui_class_register_atom(classes, GUI_CLASS_SYSTEM, USER32_TREE_CLASS, &entry,
                                    USER32_TREE_ATOM);
+
+    /* An MDI frame's client window, the application's background behind its children (Q33COMBO). */
+    entry.style = 0;
+    entry.wndproc = procedure_address(USER32_CODE_MDI_CLIENT_PROC);
+    entry.background = GUI_COLOR_APPWORKSPACE + 1;
+    entry.window_extra = 22;
+    entry.unnamed = false;
+    (void) gui_class_register_atom(classes, GUI_CLASS_SYSTEM, USER32_MDI_CLIENT_CLASS, &entry,
+                                   USER32_MDI_CLIENT_ATOM);
 }
 
 /* A control's text, however long, as its window keeps it. */
@@ -1661,6 +1670,10 @@ uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
         case USER32_CLASS_TREE:
             result = user32_tree_procedure(&call, arguments[0], arguments[1], arguments[2],
                                            arguments[3]);
+            break;
+        case USER32_CLASS_MDI_CLIENT:
+            result = user32_mdi_client_procedure(&call, arguments[0], arguments[1], arguments[2],
+                                                 arguments[3]);
             break;
         case USER32_CLASS_DIALOG:
             if (user32_is_message_box(arguments[0])) {

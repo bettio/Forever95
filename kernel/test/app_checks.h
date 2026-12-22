@@ -2100,6 +2100,17 @@
 #define APP_GUI_MENU_WAITS_MARK_KEPT 0x0004
 #define APP_GUI_MENU_WAITS_SECOND_PRESS 0x0008
 
+/* gui.mdi, one bit per check the program with an MDI client makes. */
+#define APP_GUI_MDI_MADE 0x0001
+#define APP_GUI_MDI_LIST 0x0002
+#define APP_GUI_MDI_KEYS 0x0004
+#define APP_GUI_MDI_MAXIMIZED 0x0008
+#define APP_GUI_MDI_PLACED 0x0010
+#define APP_GUI_MDI_BARS 0x0020
+#define APP_GUI_MDI_MORE 0x0040
+#define APP_GUI_MDI_CLOSED 0x0080
+#define APP_GUI_MDI_STACK_BALANCE 0x0100
+
 /* user.menuex, one bit per check the extended-menu program makes (Q82MEX). */
 #define APP_USER_MENUEX_LOADS 0x0001
 #define APP_USER_MENUEX_ITEMS 0x0002

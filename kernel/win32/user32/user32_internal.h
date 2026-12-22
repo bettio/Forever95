@@ -253,6 +253,15 @@ GfxSurface *user32_surface(void);
 void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_only);
 
 /**
+ * @brief The title a window answers WM_GETTEXT with, empty when it answers none
+ *
+ * @param count The size it is told, at most 256
+ * @param title Room for @p size bytes, the NUL included
+ */
+void user32_ask_title(const GuiCall *call, uint32_t hwnd, uint32_t count, char *title,
+                      uint32_t size);
+
+/**
  * @brief Send WM_ERASEBKGND with a DC clipped to what needs erasing
  *
  * The window owes no erase from before the message on, but for one that it
@@ -1140,6 +1149,12 @@ bool user32_track_system_command(const GuiCall *call, uint32_t hwnd, uint32_t co
 MINMAXINFO user32_min_max_info(const GuiCall *call, uint32_t hwnd);
 
 /**
+ * @brief The limits WM_GETMINMAXINFO proposes: a child, maximized, fills its
+ *        parent's client, any other window the work area
+ */
+MINMAXINFO user32_proposed_limits(const GuiWindow *window);
+
+/**
  * @brief A press on a window's caption makes its top-level window the active
  *        one, by WA_CLICKACTIVE
  *
@@ -1154,8 +1169,20 @@ void user32_caption_pressed(const GuiCall *call, uint32_t hwnd, uint32_t hit, ui
 /** @brief A double click on the caption: held until let go, then maximize or restore */
 void user32_caption_double_clicked(const GuiCall *call, uint32_t hwnd, uint32_t lparam);
 
+/** @brief WM_SETTEXT's text, the program's at @p text or none for 0, kept as the window's */
+void user32_take_title(GuiWindow *window, uint32_t text);
+
+/** @brief A window's text has changed: its caption is drawn again and the shell told */
+void user32_text_changed(const GuiCall *call, uint32_t hwnd);
+
 /** @brief A maximized or minimized window back where it was, as SC_RESTORE and SW_RESTORE put it */
 void user32_restore_window(const GuiCall *call, uint32_t hwnd);
+
+/** @brief A maximized MDI child back where it was as a new one is made, its caption drawn once */
+void user32_restore_for_new(const GuiCall *call, uint32_t hwnd);
+
+/** @brief A maximized MDI child back where it was, drawn and activated by none of it */
+void user32_restore_behind(const GuiCall *call, uint32_t hwnd);
 
 /** @brief Minimize a top-level window, as SC_MINIMIZE and SW_MINIMIZE do (ADR-188) */
 void user32_minimize_window(const GuiCall *call, uint32_t hwnd);
@@ -1169,7 +1196,7 @@ void user32_exclusive_window_gone(uint32_t hwnd);
 void user32_exclusive_process_gone(uint32_t pid);
 
 /**
- * @brief Maximize a top-level window as its caption's button would
+ * @brief Maximize a window as its caption's button would: a child in its parent's client
  */
 void user32_maximize_window(const GuiCall *call, uint32_t hwnd);
 
@@ -1407,6 +1434,12 @@ bool user32_erase_with(const GuiCall *call, uint32_t hwnd, uint32_t hdc, uint32_
  */
 void user32_hide_quietly(const GuiCall *call, uint32_t hwnd);
 
+/** @brief ShowWindow's work, WH_CBT's leave asked too; its answer */
+BOOL user32_show_command(const GuiCall *call, uint32_t hwnd, LONG command);
+
+/** @brief A child made minimized or maximized becomes that, before it is shown */
+void user32_zoom_new_child(const GuiCall *call, uint32_t hwnd);
+
 /** @brief Hide a window as ShowWindow(SW_HIDE) does */
 void user32_hide_window(const GuiCall *call, uint32_t hwnd);
 
@@ -1425,6 +1458,17 @@ bool user32_take_message(GuiCall *call, MSG *message_out);
  */
 void user32_scroll_change(const GuiCall *call, uint32_t hwnd, uint32_t bar,
                           const GuiScrollChange *change);
+
+/**
+ * @brief A window's bars shown or hidden by their style bits, its frame made
+ *        again once for both
+ *
+ * @return false when nothing changed
+ */
+bool user32_show_scroll_bars(const GuiCall *call, uint32_t hwnd, uint32_t bits, bool shown);
+
+/** @brief A whole client scrolled with every child of it, as ScrollWindow does */
+void user32_scroll_children(const GuiCall *call, uint32_t hwnd, int32_t dx, int32_t dy);
 
 /**
  * @brief The LISTBOX class's procedure
@@ -1647,6 +1691,13 @@ uint32_t user32_dialog_key(const GuiCall *call, uint32_t dialog, const MSG *mess
  */
 #define USER32_TREE_CLASS "SysTreeView32"
 #define USER32_TREE_ATOM 0x0089U
+/* An MDI frame's client window (Q33COMBO cls); its atom is not measured (PROVISIONAL). */
+#define USER32_MDI_CLIENT_CLASS "MDIClient"
+#define USER32_MDI_CLIENT_ATOM 0x008AU
+/* What a client window posts itself to see to its scroll bars, Windows 95's own (Q40MDI mk_a). */
+#define USER32_WM_MDI_BARS 0x003FU
+/* What it posts itself to arrange its icons, once its bars are seen to (Q41MDIB arrange). */
+#define USER32_WM_MDI_ARRANGE 0x10ADU
 
 /** @brief Take the memory under Alt+Tab's box, at boot (ADR-218) */
 bool user32_switch_boot(PhysAllocator *allocator);
@@ -1700,8 +1751,14 @@ void user32_switch_forget(uint32_t hwnd);
 /** @brief Forget that a process was idle, as it is released */
 void user32_idle_release(uint32_t pid);
 
+/** @brief Whether nothing is under a window among its siblings, or on the desktop */
+bool user32_lowest_window(const GuiWindow *window);
+
 /** @brief Alt+Esc's placement: @p next raised and activated, @p old put at the bottom */
 void user32_cycle_windows(const GuiCall *call, uint32_t next, uint32_t old);
+
+/** @brief WM_MDINEXT's: the child @p next raised, and activated, @p old put under its siblings */
+void user32_cycle_children(const GuiCall *call, uint32_t next, uint32_t old);
 
 /**
  * @brief Make the system's menu window, hidden, as the desktop is set up
@@ -1840,6 +1897,10 @@ typedef struct User32Box
     /* The button Enter presses and the control first focused; OK when 0. */
     uint32_t default_id;
     uint32_t focus_id;
+    /* Its owner is disabled before the box is made, not once it is. */
+    bool owner_waits;
+    /* Its owner is told WM_ENTERIDLE, as a dialog's is; a message box's is told nothing. */
+    bool tells_idle;
     const User32BoxHandler *handler;
     void *context;
 } User32Box;
@@ -2388,10 +2449,37 @@ typedef struct User32Create
     uint32_t class_address;
     const char *name;
     const char *class_name;
+    /* An MDI child's: what its CREATESTRUCTA's lpCreateParams points at; or NULL. */
+    const MDICREATESTRUCTA *mdi;
 } User32Create;
 
 /* CreateWindowExA's work; the window, or 0. */
 uint32_t user32_create_window(const GuiCall *call, const User32Create *request);
+
+/** @brief The class a program names, by a name or an atom, from a module of its own; or NULL */
+const GuiClass *user32_find_class(const GuiCall *call, const char *class_name, uint32_t instance);
+
+/* The multiple document interface (mdi.c). */
+uint32_t user32_mdi_client_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
+                                     uint32_t wparam, uint32_t lparam);
+
+/**
+ * @brief Whether a window about to be made is an MDI client's child, and how it is made then
+ *
+ * @param[out] request The window as it is made: its styles, its place and its id
+ * @param[out] told What its lpCreateParams points at, which @p request names
+ */
+bool user32_mdi_child_request(const GuiCall *call, const User32Create *asked, User32Create *request,
+                              MDICREATESTRUCTA *told);
+
+/**
+ * @brief What an MDI client does with a child once it is made: counts it, and
+ *        lists and activates one asked for @p shown
+ */
+void user32_mdi_child_made(const GuiCall *call, uint32_t hwnd, bool shown);
+
+/** @brief A window that goes: a client window that kept it as its active child forgets it */
+void user32_mdi_forget(uint32_t hwnd);
 
 /**
  * @brief A client window's children tiled or cascaded, as TileWindows and CascadeWindows do
