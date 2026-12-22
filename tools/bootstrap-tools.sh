@@ -69,6 +69,30 @@ done
 
 mkdir -p "$TOOLS_DIR/.packages" "$CACHE_DIR"
 
+digest_of() {
+    sha256sum "$1" 2>/dev/null | cut -d' ' -f1
+}
+
+# A file into the cache, unless it is there: what it is called here, where it
+# comes from, its SHA-256 and its place. It takes that place only once its
+# bytes are the right ones: the error page a server sends for a file, or a
+# network's sign-in page, would stay there and fail every later run. One that
+# is wrong there already is fetched again. The log goes to the error stream,
+# as a caller's output may be a file's name.
+fetch() {
+    if [ "$(digest_of "$4")" = "$3" ]; then
+        return 0
+    fi
+    log "downloading $1" >&2
+    curl -fSL --no-progress-meter -o "$4.part" "$2"
+    if [ "$(digest_of "$4.part")" != "$3" ]; then
+        rm -f "$4.part"
+        printf '%s: what came from %s is not the file: its SHA-256 differs\n' "$1" "$2" >&2
+        exit 1
+    fi
+    mv "$4.part" "$4"
+}
+
 INDEX="$CACHE_DIR/Packages-$SUITE"
 if [ ! -s "$INDEX" ]; then
     log "fetching package index for $SUITE"
@@ -77,17 +101,20 @@ if [ ! -s "$INDEX" ]; then
     mv "$INDEX.part" "$INDEX"
 fi
 
-# Emit the pool path of the newest stanza for the named binary package.
+# Emit the pool path of the newest stanza for the named binary package, and the
+# SHA-256 the index has for it.
 resolve_package() {
     awk -v want="$1" '
         /^Package: /  { pkg = $2 }
-        /^Filename: / { if (pkg == want) { print $2 } }
+        /^Filename: / { file = $2 }
+        /^SHA256: /   { if (pkg == want) { print file, $2 } }
     ' "$INDEX" | tail -1
 }
 
 missing=""
 for pkg in $PACKAGES; do
-    path=$(resolve_package "$pkg")
+    found=$(resolve_package "$pkg")
+    path=${found% *}
     if [ -z "$path" ]; then
         missing="$missing $pkg"
         continue
@@ -102,11 +129,7 @@ for pkg in $PACKAGES; do
     fi
 
     deb="$CACHE_DIR/$(basename "$path")"
-    if [ ! -s "$deb" ]; then
-        log "downloading $pkg"
-        curl -fSL --no-progress-meter -o "$deb.part" "$MIRROR/$path"
-        mv "$deb.part" "$deb"
-    fi
+    fetch "$pkg" "$MIRROR/$path" "${found#* }" "$deb"
 
     log "extracting $pkg"
     dpkg-deb -x "$deb" "$TOOLS_DIR"
@@ -122,15 +145,7 @@ fi
 # one is replaced rather than trusted.
 if [ "$(cat "$WATCOM_DIR/.snapshot-sha256" 2>/dev/null)" != "$WATCOM_SHA256" ]; then
     archive="$CACHE_DIR/ow-snapshot-$WATCOM_SHA256.tar.xz"
-    if [ ! -s "$archive" ]; then
-        log "downloading Open Watcom"
-        curl -fSL --no-progress-meter -o "$archive.part" "$WATCOM_URL"
-        mv "$archive.part" "$archive"
-    fi
-    if [ "$(sha256sum "$archive" | cut -d' ' -f1)" != "$WATCOM_SHA256" ]; then
-        printf 'Open Watcom snapshot does not match its pinned digest: %s\n' "$archive" >&2
-        exit 1
-    fi
+    fetch "Open Watcom" "$WATCOM_URL" "$WATCOM_SHA256" "$archive"
 
     log "extracting Open Watcom"
     rm -rf "$WATCOM_DIR"
@@ -150,21 +165,10 @@ freedos_take() {
 }
 
 # A package from one of the repository's groups (base, drivers, ...): what it
-# prints is its place in the cache, so its log goes to the error stream.
+# prints is its place in the cache.
 freedos_package() {
-    group="$1"
-    package="$2"
-    digest="$3"
-    archive="$CACHE_DIR/freedos-$package-$digest.zip"
-    if [ ! -s "$archive" ]; then
-        log "downloading FreeDOS's $package" >&2
-        curl -fSL --no-progress-meter -o "$archive.part" "$FREEDOS_URL/$group/$package.zip"
-        mv "$archive.part" "$archive"
-    fi
-    if [ "$(sha256sum "$archive" | cut -d' ' -f1)" != "$digest" ]; then
-        printf "FreeDOS's %s does not match its pinned digest: %s\n" "$package" "$archive" >&2
-        exit 1
-    fi
+    archive="$CACHE_DIR/freedos-$2-$3.zip"
+    fetch "FreeDOS's $2" "$FREEDOS_URL/$1/$2.zip" "$3" "$archive"
     printf '%s\n' "$archive"
 }
 
@@ -206,16 +210,8 @@ while read -r package digest size _group; do
     case "$package" in
     '' | '#'*) continue ;;
     esac
-    archive="$CACHE_DIR/freedos-$package-$digest.zip"
-    if [ ! -s "$archive" ]; then
-        log "downloading FreeDOS 1.4's $package"
-        curl -fSL --no-progress-meter -o "$archive.part" "$FREEDOS14_URL/base/$package.zip"
-        mv "$archive.part" "$archive"
-    fi
-    if [ "$(sha256sum "$archive" | cut -d' ' -f1)" != "$digest" ]; then
-        printf "FreeDOS 1.4's %s does not match its pinned digest: %s\n" "$package" "$archive" >&2
-        exit 1
-    fi
+    fetch "FreeDOS 1.4's $package" "$FREEDOS14_URL/base/$package.zip" "$digest" \
+        "$CACHE_DIR/freedos-$package-$digest.zip"
 done < "$PROJECT_ROOT/tools/freedos-base.txt"
 
 log "verifying"

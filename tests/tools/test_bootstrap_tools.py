@@ -15,6 +15,9 @@ package lists.
   - The next one asks for nothing: a machine that has it all needs no network.
   - With nothing fetched and the network down the script stops, says why, and
     leaves nothing in the cache that a later run would take for a file.
+  - A network's sign-in page in a file's place stops it too, and stays out of
+    the cache, so that the next run gets the file; one that an earlier run left
+    there is replaced.
 """
 import hashlib
 import io
@@ -37,6 +40,9 @@ FREEDOS_13 = {"kernel": ("base", "KERNL386.SYS"), "freecom": ("base", "COMMAND.C
               "udvd2": ("drivers", "UDVD2.SYS"), "shsucdx": ("base", "SHSUCDX.COM"),
               "himemx": ("base", "HIMEMX.EXE"), "jemm": ("base", "JEMM386.EXE")}
 FREEDOS_14 = ("append", "kernel")
+# One file of each kind, by a part of its address.
+KINDS = ("mtools_1.0", "ow-snapshot", "1.3/base/kernel", "1.4/base/append")
+PAGE = "<html>Sign in to this network</html>\n"
 
 CURL = r"""#!/bin/sh
 out=
@@ -53,6 +59,9 @@ if [ "$NETWORK" = down ]; then
     exit 7
 fi
 file=$SERVER/files/$(printf '%s' "$url" | tr -c 'A-Za-z0-9.' '_')
+case $url in
+*"$PAGE_FOR"*) file=$SERVER/page ;;
+esac
 if [ ! -f "$file" ]; then
     echo "curl: (22) The requested URL returned error: 404" >&2
     exit 22
@@ -111,6 +120,7 @@ class Server:
     def __init__(self, folder):
         self.folder = folder
         (folder / "files").mkdir(parents=True)
+        (folder / "page").write_text(PAGE, encoding="ascii")
         self.addresses = []
 
     def serve(self, address, data):
@@ -140,18 +150,19 @@ class Machine:
             (folder / "bin" / name).write_text(text, encoding="ascii")
             (folder / "bin" / name).chmod(0o755)
 
-    def run(self, network="up"):
+    def run(self, network="up", page_for="no address"):
         env = {name: value for name, value in os.environ.items()
                if name not in ("TOOLS_DIR", "CACHE_DIR", "WATCOM_DIR", "FREEDOS_DIR", "MIRROR")}
         env.update(PATH=f"{self.root / 'bin'}{os.pathsep}{env['PATH']}", SUITE="test",
-                   PACKAGES=" ".join(PACKAGES), SERVER=str(self.server.folder), NETWORK=network)
+                   PACKAGES=" ".join(PACKAGES), SERVER=str(self.server.folder), NETWORK=network,
+                   PAGE_FOR=page_for)
         return subprocess.run(["sh", str(self.root / "tools" / "bootstrap-tools.sh")], env=env,
                               capture_output=True, text=True)
 
     def cached(self):
         """The files a later run would find in the cache."""
-        cache = self.root / "opt" / ".cache-tools"
-        return sorted(path.name for path in cache.glob("*") if path.suffix != ".part")
+        return sorted(path for path in (self.root / "opt" / ".cache-tools").glob("*")
+                      if path.suffix != ".part")
 
 
 def made_up(source, server):
@@ -208,7 +219,27 @@ def main():
     expect("with no network the script stops", result.returncode != 0)
     expect("and says why", "Could not connect" in result.stderr, result.stderr[-300:])
     expect("and leaves nothing for a file in the cache", not machine.cached(),
-           " ".join(machine.cached()))
+           str(machine.cached()))
+
+    machine = Machine(work / "signed_out", script, base_list, server)
+    page = PAGE.encode("ascii")
+    for kind in KINDS:
+        result = machine.run(page_for=kind)
+        said = result.stderr.strip().splitlines()[-1:]
+        expect(f"a page for {kind} stops the script, which names it",
+               result.returncode != 0 and said and kind in said[0], str(said))
+        expect(f"and it stays out of the cache ({kind})",
+               all(path.read_bytes() != page for path in machine.cached()))
+    result = machine.run()
+    expect("the next run gets the files", result.returncode == 0, result.stderr[-300:])
+    server.asked()
+    for path in machine.cached():
+        if path.name.startswith("freedos-append-"):
+            path.write_bytes(page)
+    result = machine.run()
+    expect("a page an earlier run left is replaced",
+           result.returncode == 0 and server.asked() == [f"{FREEDOS}/1.4/base/append.zip"],
+           result.stderr[-300:])
 
     shutil.rmtree(work, ignore_errors=True)
     for failure in failures:
