@@ -53,6 +53,14 @@ void files_accessed(FsSlot *slot);
  * @brief Close every open and every file, writing what FatFs holds of each, for an unmount
  */
 void files_close_all(void);
+
+/**
+ * @brief Write what FatFs holds of every open file, and with it of the volume
+ *
+ * @return false when any of it could not be written
+ */
+bool files_sync_all(void);
+
 void files_read(FsSlot *slot);
 void files_write(FsSlot *slot);
 void files_size(FsSlot *slot);

@@ -201,6 +201,18 @@ static bool refused_by_handle(DWORD hFile, bool write)
     return true;
 }
 
+/*
+ * Why a handle that is no file and no stream cannot be read, written or
+ * flushed: a driver's is a file to KERNEL32, opened for neither (Q111VW32 h).
+ */
+static DWORD no_stream_error(DWORD hFile)
+{
+    const Win32HandleEntry *entry = handle_table_find(process_handles(), hFile);
+
+    return entry != NULL && entry->type == Win32HandleDriver ? ERROR_ACCESS_DENIED
+                                                             : ERROR_INVALID_HANDLE;
+}
+
 BOOL WINAPI k32_WriteFile(DWORD hFile, const void *lpBuffer, DWORD nNumberOfBytesToWrite,
                           DWORD *lpNumberOfBytesWritten, void *lpOverlapped)
 {
@@ -273,7 +285,7 @@ static bool write_device(DWORD hFile, const void *lpBuffer, DWORD nNumberOfBytes
     const Win32HandleEntry *entry = handle_table_find_char(process_handles(), hFile);
 
     if (entry == NULL) {
-        thread_set_last_error(ERROR_INVALID_HANDLE);
+        thread_set_last_error(no_stream_error(hFile));
 
         return false;
     }
@@ -399,7 +411,7 @@ static bool read_device(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead,
     const Win32HandleEntry *entry = handle_table_find_char(process_handles(), hFile);
 
     if (entry == NULL) {
-        thread_set_last_error(ERROR_INVALID_HANDLE);
+        thread_set_last_error(no_stream_error(hFile));
 
         return false;
     }
@@ -469,7 +481,7 @@ BOOL WINAPI k32_FlushFileBuffers(DWORD hFile)
     const Win32HandleEntry *entry = handle_table_find_char(process_handles(), hFile);
 
     if (entry == NULL) {
-        thread_set_last_error(ERROR_INVALID_HANDLE);
+        thread_set_last_error(no_stream_error(hFile));
 
         return FALSE;
     }
@@ -640,6 +652,11 @@ DWORD WINAPI k32_CreateFileA(const char *lpFileName, DWORD dwDesiredAccess, DWOR
                              DWORD dwFlagsAndAttributes, DWORD hTemplateFile)
 {
     DWORD handle;
+
+    if (k32_open_driver(lpFileName, lpSecurityAttributes, &handle)) {
+        return handle;
+    }
+
     console_name_t console =
         path_readable(lpFileName) ? console_name(lpFileName, dwDesiredAccess) : ConsoleNameNone;
 

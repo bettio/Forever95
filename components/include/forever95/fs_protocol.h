@@ -101,6 +101,18 @@
  * FS_OP_ACCESSED: arguments[0] an open. Its file's access is dated today, as
  *   a close dates it, for a handle closed while another handle names the
  *   same open (ADR-205). Told without waiting, as a close.
+ * FS_OP_DISK: nothing. Out: results[0] the disk's sectors, [1] the first
+ *   sector of the volume's partition and [2] its sectors, both 0 for a disk
+ *   with no FAT partition, [3] the partition's type byte, [4] 1 while the
+ *   volume is mounted (ADR-601).
+ * FS_OP_READ_SECTORS: arguments[0] what the first is counted from, the
+ *   volume's start or the disk's (FS_SECTORS_*), [1] the first, [2] how many,
+ *   at most FS_SECTORS_MAX, [3] how many the call this is a part of still
+ *   moves from there. Out: the sectors in data, data_length their bytes.
+ *   ERROR_SECTOR_NOT_FOUND when any of those [3] lies past the volume's end,
+ *   or the disk's.
+ * These two are answered whether the volume is mounted or not, by a server of
+ * a disk: a partition that is not formatted yet has no volume to mount.
  */
 #define FS_OP_ATTRIBUTES 1U
 #define FS_OP_FREE_SPACE 2U
@@ -128,9 +140,17 @@
 #define FS_OP_MOUNT 24U
 #define FS_OP_UNMOUNT 25U
 #define FS_OP_ACCESSED 26U
+#define FS_OP_DISK 27U
+#define FS_OP_READ_SECTORS 28U
 
 /* FS_OP_VOLUME's file system for a disc's ISO 9660, which a program is told is CDFS. */
 #define FS_VOLUME_CDFS 9660U
+
+/* What FS_OP_READ_SECTORS counts from, and the most it reads. */
+#define FS_SECTORS_VOLUME 0U
+#define FS_SECTORS_DISK 1U
+#define FS_SECTOR_SIZE 512U
+#define FS_SECTORS_MAX (FS_DATA_SIZE / FS_SECTOR_SIZE)
 
 /* The times FS_OP_SET_TIMES sets. */
 #define FS_TIMES_CREATION 1U

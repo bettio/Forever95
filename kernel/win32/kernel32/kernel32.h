@@ -235,6 +235,18 @@ DWORD WINAPI k32_GetLogicalDriveStringsA(DWORD nBufferLength, char *lpBuffer);
 
 DWORD WINAPI k32_GetFileAttributesA(const char *lpFileName);
 
+/**
+ * @brief CreateFileA for a name of the form \\.\NAME, a virtual device driver's (ADR-601)
+ *
+ * @param[out] handle_out The driver's handle, or INVALID_HANDLE_VALUE with the last error set
+ * @return false, with nothing done, for any other name
+ */
+bool k32_open_driver(const char *lpFileName, void *lpSecurityAttributes, DWORD *handle_out);
+
+BOOL WINAPI k32_DeviceIoControl(DWORD hDevice, DWORD dwIoControlCode, const void *lpInBuffer,
+                                DWORD nInBufferSize, void *lpOutBuffer, DWORD nOutBufferSize,
+                                DWORD *lpBytesReturned, void *lpOverlapped);
+
 DWORD WINAPI k32_GetCurrentDirectoryA(DWORD nBufferLength, char *lpBuffer);
 
 BOOL WINAPI k32_SetCurrentDirectoryA(const char *lpPathName);

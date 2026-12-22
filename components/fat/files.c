@@ -537,6 +537,19 @@ void files_close_all(void)
     }
 }
 
+bool files_sync_all(void)
+{
+    bool synced = true;
+
+    for (uint32_t i = 0; i < FILES_MAX; i++) {
+        if (files[i].in_use && f_sync(&files[i].file) != FR_OK) {
+            synced = false;
+        }
+    }
+
+    return synced;
+}
+
 /*
  * Q70FIO stamp: a close dates the file's last access today, a write or not
  * (open_only, write_closed; the date stays while it is open, write_open),

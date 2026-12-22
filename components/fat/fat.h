@@ -35,6 +35,11 @@ uint32_t fat_name_error(FRESULT result);
 void fat_say_drive(const char *after);
 
 /**
+ * @brief The volume while it is mounted, or NULL
+ */
+FATFS *fat_volume(void);
+
+/**
  * @brief Whether this server has a disk: its own block channel's, or the RAM
  *        disk it falls back on. A disk it cannot use still counts.
  */

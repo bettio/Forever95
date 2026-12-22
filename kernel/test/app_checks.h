@@ -3095,6 +3095,13 @@
 #define APP_FS_REMOUNT_STALE 0x0008
 #define APP_FS_REMOUNT_STACK_BALANCE 0x0010
 
+/* vwin32.read, one bit per check the sector reading program makes (ADR-601). */
+#define APP_VWIN32_READ_BOOT 0x0001
+#define APP_VWIN32_READ_OPEN_FILE 0x0002
+#define APP_VWIN32_READ_LONG 0x0004
+#define APP_VWIN32_READ_END 0x0008
+#define APP_VWIN32_READ_STACK_BALANCE 0x0010
+
 /* fs.profile, one bit per check the profile files program makes (ADR-191). */
 #define APP_FS_PROFILE_CACHE 0x0001
 #define APP_FS_PROFILE_EVICT 0x0002

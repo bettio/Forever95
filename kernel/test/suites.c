@@ -433,6 +433,7 @@
 #define FS_CD_CHANGE_SUITE "fs.cd_change"
 #define GUI_CD_DRIVE_SUITE "gui.cd_drive"
 #define FS_REMOUNT_SUITE "fs.remount"
+#define VWIN32_READ_SUITE "vwin32.read"
 #define FS_PROFILE_SUITE "fs.profile"
 #define K32_PROFILE_BLANK_SUITE "k32.profile_blank"
 #define FS_PROFILE_KILLED_SUITE "fs.profile_killed"
@@ -5734,6 +5735,20 @@ static void run_fs_remount_suite(const SuiteContext *context)
 
     run_volume_checks_as(context, remount_checks,
                          sizeof(remount_checks) / sizeof(remount_checks[0]), 2, false, true);
+}
+
+/* C:'s sectors through VWIN32 (ADR-601), over the same list and disk as fs.mount. */
+static void run_vwin32_read_suite(const SuiteContext *context)
+{
+    static const AppCheck read_checks[] = {
+        {"vwin32_read_boot", APP_VWIN32_READ_BOOT},
+        {"vwin32_read_open_file", APP_VWIN32_READ_OPEN_FILE},
+        {"vwin32_read_long", APP_VWIN32_READ_LONG},
+        {"vwin32_read_end", APP_VWIN32_READ_END},
+        {"vwin32_read_stack_balance", APP_VWIN32_READ_STACK_BALANCE},
+    };
+
+    run_volume_checks(context, read_checks, sizeof(read_checks) / sizeof(read_checks[0]), 2, false);
 }
 
 /*
@@ -14892,6 +14907,8 @@ void suites_run(const char *name, const SuiteContext *context)
 #endif
     } else if (strcmp(name, FS_REMOUNT_SUITE) == 0) {
         run_fs_remount_suite(context);
+    } else if (strcmp(name, VWIN32_READ_SUITE) == 0) {
+        run_vwin32_read_suite(context);
     } else if (strcmp(name, K32_PROFILE_BLANK_SUITE) == 0) {
         run_profile_blank_suite(context);
     } else if (strcmp(name, FS_PROFILE_SUITE) == 0) {

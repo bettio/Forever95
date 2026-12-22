@@ -174,7 +174,8 @@ add_custom_command(
 forever95_build_component(
     NAME fat.elf
     DIRECTORY fat
-    SOURCES fat.c files.c entries.c search.c match.c diskio.c names.c "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
+    SOURCES fat.c files.c entries.c search.c match.c diskio.c names.c partition.c sectors.c
+            "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
             "${CMAKE_SOURCE_DIR}/kernel/win32/calendar.c"
             "${fatfs_dir}/ff.c" "${fatfs_dir}/ffunicode.c"
     INCLUDES "${fatfs_dir}" "${CMAKE_SOURCE_DIR}/kernel/win32"
@@ -185,7 +186,8 @@ set(FOREVER95_COMPONENT_FAT "${fat}" PARENT_SCOPE)
 forever95_build_component(
     NAME fat_dies.elf
     DIRECTORY fat
-    SOURCES fat.c files.c entries.c search.c match.c diskio.c names.c "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
+    SOURCES fat.c files.c entries.c search.c match.c diskio.c names.c partition.c sectors.c
+            "${CMAKE_SOURCE_DIR}/kernel/win32/codepage.c"
             "${CMAKE_SOURCE_DIR}/kernel/win32/calendar.c"
             "${fatfs_dir}/ff.c" "${fatfs_dir}/ffunicode.c"
     INCLUDES "${fatfs_dir}" "${CMAKE_SOURCE_DIR}/kernel/win32"
@@ -598,6 +600,21 @@ forever95_build_disk(
     FAT12
     MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/flop.txt"
     OUT_VARIABLE flop_disk)
+# The scratch disks the VWIN32 probe locked and wrote on Windows 95, by the
+# script that made them for that run: q111b is FAT32, q111a FAT16.
+set(q111_dir "${CMAKE_BINARY_DIR}/disks/q111")
+set(q111_script "${CMAKE_SOURCE_DIR}/w95tests/HOST/DISK111.SH")
+add_custom_command(
+    OUTPUT "${q111_dir}/Q111B.IMG" "${q111_dir}/Q111A.IMG"
+    COMMAND ${CMAKE_COMMAND} -E rm -rf "${q111_dir}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${q111_dir}"
+    COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} sh "${q111_script}" "${q111_dir}"
+    DEPENDS "${q111_script}"
+    COMMENT "Making the VWIN32 probe's scratch disks"
+    VERBATIM)
+add_custom_target(disk_q111 ALL DEPENDS "${q111_dir}/Q111B.IMG" "${q111_dir}/Q111A.IMG")
+set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_q111b "${q111_dir}/Q111B.IMG")
+set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_q111a "${q111_dir}/Q111A.IMG")
 # Both drives of the primary channel, each to a client of its own (ADR-195).
 forever95_build_system(
     NAME ata_two

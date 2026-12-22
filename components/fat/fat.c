@@ -32,6 +32,7 @@
 #include "microkit.h"
 #include "names.h"
 #include "search.h"
+#include "sectors.h"
 #include "win32_errors.h"
 
 /* What a file with no attribute set reads as. */
@@ -89,6 +90,11 @@ static void say(const char *before, uint32_t value, const char *after)
         microkit_dbg_putc(digits[--length]);
     }
     microkit_dbg_puts(after);
+}
+
+FATFS *fat_volume(void)
+{
+    return mounted ? &volume : NULL;
 }
 
 void fat_say_drive(const char *after)
@@ -316,6 +322,20 @@ static void end_now(void)
 }
 #endif
 
+/* The requests answered with nothing mounted: to mount, and those of the disk itself (ADR-601). */
+static bool answered_unmounted(uint32_t op)
+{
+    switch (op) {
+    case FS_OP_MOUNT:
+    case FS_OP_UNMOUNT:
+    case FS_OP_DISK:
+    case FS_OP_READ_SECTORS:
+        return true;
+    default:
+        return false;
+    }
+}
+
 /* A drive with nothing mounted answers as Windows 95's empty CD-ROM drive did (fs_no_medium.h). */
 static uint32_t unmounted_error(const FsSlot *slot)
 {
@@ -336,7 +356,7 @@ static void answer(FsSlot *slot)
         end_now();
     }
 #endif
-    if (!mounted && slot->op != FS_OP_MOUNT && slot->op != FS_OP_UNMOUNT) {
+    if (!mounted && !answered_unmounted(slot->op)) {
         slot->error = unmounted_error(slot);
         slot->state = FS_SLOT_ANSWERED;
         return;
@@ -452,6 +472,12 @@ static void answer(FsSlot *slot)
         break;
     case FS_OP_FIND_CLOSE:
         search_close(slot);
+        break;
+    case FS_OP_DISK:
+        sectors_disk(slot);
+        break;
+    case FS_OP_READ_SECTORS:
+        sectors_read(slot);
         break;
     default:
         slot->error = ERROR_INVALID_FUNCTION;

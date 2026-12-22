@@ -65,7 +65,9 @@ typedef enum
     /* A watch on a folder (ADR-224). */
     Win32HandleChange,
     /* Toolhelp's snapshot of the running programs (ADR-232), which no other handle names. */
-    Win32HandleSnapshot
+    Win32HandleSnapshot,
+    /* A virtual device driver opened by its name, \\.\VWIN32 (ADR-601). It holds nothing. */
+    Win32HandleDriver
 } win32_handle_type_t;
 
 typedef struct

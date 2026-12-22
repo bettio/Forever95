@@ -106,9 +106,9 @@ static void test_valid_image(void)
  * InstallShield 5 engine and a DirectX setup DLL import, then
  * QueryPerformanceFrequency and QueryPerformanceCounter, then PulseEvent, then
  * GetLogicalDriveStringsA, then EnumSystemLocalesA, then LoadModule, then
- * SuspendThread.
+ * SuspendThread, then DeviceIoControl.
  */
-#define K32_IMAGE_SHA256 "3247f19d0632cee25bb8547321564ae5b16bd97d2866fda0f2d93d1bca9fadbd"
+#define K32_IMAGE_SHA256 "fabe19e2a72f84d10dbd5f7e20bd65e7d8f8923d70ada637ad1501a4211ca2da"
 
 static void test_bytes_pinned(void)
 {

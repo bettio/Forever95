@@ -311,10 +311,14 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/components/display/vbe.c"
         "${CMAKE_SOURCE_DIR}/components/display/present.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_fat_match.c"
+        "${CMAKE_SOURCE_DIR}/components/fat/partition.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_fat_partition.c"
         "${CMAKE_SOURCE_DIR}/components/cdfs/iso9660.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_iso9660.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/device_names.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_device_names.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/disk_shape.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_disk_shape.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/surface.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/draw.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/shape.c"
@@ -492,7 +496,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci display_vbe display_present disk_image fat_match iso9660 device_names reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci display_vbe display_present disk_image fat_match fat_partition iso9660 device_names disk_shape reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_dialog input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -504,6 +508,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/*.h"
         "${CMAKE_SOURCE_DIR}/components/include/forever95/*.h"
         "${CMAKE_SOURCE_DIR}/components/fat/match.h"
+        "${CMAKE_SOURCE_DIR}/components/fat/partition.h"
         "${CMAKE_SOURCE_DIR}/components/cdfs/*.h"
         "${CMAKE_SOURCE_DIR}/components/display/*.h"
         "${CMAKE_SOURCE_DIR}/programs/init/hive.h"
@@ -3959,6 +3964,28 @@ set_tests_properties(w95t.q72flop_keep PROPERTIES
     FIXTURES_REQUIRED w95t_q72flop_disk
     LABELS "w95t;historical"
     PASS_REGULAR_EXPRESSION "fat_entries: the disk matches")
+
+# VWIN32's disk calls (ADR-601), reading only: Q111VW32 on C:, and Q111LETR on
+# every letter, Q111B in the primary slave as on the reference machine. Only
+# the machine differs: C:'s boot sector was mtools' to write, not Windows 95's
+# FORMAT, and D: is the last disk here, where the reference machine had
+# Q111A and the run's own disk after it. GetFileType leaves garbage as the
+# error for a driver's handle, another in each boot of the reference machine.
+forever95_add_w95t_test(Q111VW32
+    "46990a6e640cb4c283948e48d0425aa162de2d125d45c3e3884f2dc87b470b4b"
+    DISK w95t
+    SLAVE_DRIVE q111b
+    REPLACE "oem=MSWIN4.1" "oem=MTOO4049"
+    MASK "(\\|c=type\\|r=0x00000000\\|err=)0x[0-9A-F]+$" "\\1*"
+    LABELS win32)
+forever95_add_w95t_test(Q111LETR
+    "46990a6e640cb4c283948e48d0425aa162de2d125d45c3e3884f2dc87b470b4b"
+    DISK w95t
+    SLAVE_DRIVE q111b
+    REPLACE "mask=0x0000003C" "mask=0x0000000C"
+            "oem=MSWIN4.1" "oem=MTOO4049"
+    DROP_SPANS "\\|root=E:" "\\|mouse\\|"
+    LABELS win32)
 
 forever95_add_w95t_test(C06STR
     "c9b6651da4abd59c75ba2c1f24b6246bf7dd0a3f3eb8381800a5aaf9e01cfec0")
@@ -29997,6 +30024,39 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "TEST_RESULT: PASS"
         REJECT
             "cannot be mounted"
+            "refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # C:'s sectors through VWIN32 (ADR-601): a file still open is on them, a
+    # read of several requests is one read, and a read past the end moves
+    # nothing.
+    forever95_build_pe_fixture(
+        NAME app_vwin32_read
+        SOURCE app_vwin32_read.c
+        DEF kernel32_vwin32_read.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_VWIN32_READ_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME vwin32.read
+        APP "${FOREVER95_APP_VWIN32_READ_FIXTURE}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_MOUNT}"
+        LABELS "component;win32"
+        EXPECT
+            "CHECK: volume_offered PASS"
+            "CHECK: vwin32_read_boot PASS"
+            "CHECK: vwin32_read_open_file PASS"
+            "CHECK: vwin32_read_long PASS"
+            "CHECK: vwin32_read_end PASS"
+            "CHECK: vwin32_read_stack_balance PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
             "refused"
             "APP: fault"
             "USER_EXCEPTION:"
