@@ -392,20 +392,26 @@ uint32_t gui_gdi_create_hatch_brush(GuiGdiObjects *objects, uint32_t owner_pid, 
         return 0;
     }
 
-    GuiGdiObject model = {.kind = GuiGdiBrush, .visible = true, .color = color};
+    return gui_gdi_create_styled_brush(objects, owner_pid, GUI_BS_HATCHED, color, style);
+}
 
-    model.style = GUI_BS_HATCHED;
-    model.hatch = style;
+uint32_t gui_gdi_create_styled_brush(GuiGdiObjects *objects, uint32_t owner_pid, uint32_t style,
+                                     GfxColor color, uint32_t hatch)
+{
+    GuiGdiObject model = {.kind = GuiGdiBrush, .visible = style != GUI_BS_NULL, .color = color};
+
+    model.style = style;
+    model.hatch = hatch;
 
     return create(objects, owner_pid, &model);
 }
 
 uint32_t gui_gdi_create_pattern_brush(GuiGdiObjects *objects, uint32_t owner_pid,
-                                      uint32_t bitmap_copy)
+                                      uint32_t bitmap_copy, uint32_t style)
 {
     GuiGdiObject model = {.kind = GuiGdiBrush, .visible = true};
 
-    model.style = GUI_BS_PATTERN;
+    model.style = style;
     model.pattern_bitmap = bitmap_copy;
 
     return create(objects, owner_pid, &model);
@@ -776,9 +782,8 @@ uint32_t gui_gdi_describe(const GuiGdiObjects *objects, uint32_t handle, uint8_t
         put_u32(out, 4, colorref(object.color));
         put_u32(out, 8,
                 object.pattern                   ? GUI_HALFTONE_BITMAP
-                : object.style == GUI_BS_HATCHED ? object.hatch
                 : object.style == GUI_BS_PATTERN ? object.pattern_bitmap
-                                                 : 0);
+                                                 : object.hatch);
         return GUI_LOGBRUSH_SIZE;
     case GuiGdiFont:
         return describe_font(&object, out);

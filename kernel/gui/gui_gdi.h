@@ -131,11 +131,18 @@ typedef enum
     GuiGdiMetafile
 } gui_gdi_kind_t;
 
-/* A brush's LOGBRUSH style. */
+/*
+ * A brush's LOGBRUSH style. A brush made from a DIB is a pattern whose
+ * colours are its own; BS_INDEXED and BS_MONOPATTERN are drawn solid and
+ * only read back as given (Q113GDI brush).
+ */
 #define GUI_BS_SOLID 0U
 #define GUI_BS_NULL 1U
 #define GUI_BS_HATCHED 2U
 #define GUI_BS_PATTERN 3U
+#define GUI_BS_INDEXED 4U
+#define GUI_BS_DIBPATTERN 5U
+#define GUI_BS_MONOPATTERN 9U
 
 /*
  * A bitmap as GDI describes it. Its pixels are kept by the window system
@@ -286,14 +293,26 @@ uint32_t gui_gdi_create_hatch_brush(GuiGdiObjects *objects, uint32_t owner_pid, 
                                     GfxColor color);
 
 /**
+ * @brief A brush with no bitmap, of CreateBrushIndirect's given style: null,
+ *        hatched, indexed or a mono pattern
+ *
+ * The colour and the hatch are read back as given, whatever is drawn.
+ *
+ * @return Its handle, or 0 when the table is full
+ */
+uint32_t gui_gdi_create_styled_brush(GuiGdiObjects *objects, uint32_t owner_pid, uint32_t style,
+                                     GfxColor color, uint32_t hatch);
+
+/**
  * @brief A pattern brush drawing @p bitmap_copy, a bitmap made for it alone
  *
  * The brush owns the copy: deleting the brush deletes it.
  *
+ * @param style GUI_BS_PATTERN, or GUI_BS_DIBPATTERN for one made from a DIB
  * @return Its handle, or 0 when the table is full
  */
 uint32_t gui_gdi_create_pattern_brush(GuiGdiObjects *objects, uint32_t owner_pid,
-                                      uint32_t bitmap_copy);
+                                      uint32_t bitmap_copy, uint32_t style);
 
 /**
  * @brief A new bitmap object described by @p bitmap

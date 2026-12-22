@@ -49,6 +49,10 @@ extern "C" {
 #define GUI_BK_TRANSPARENT 1U
 #define GUI_BK_OPAQUE 2U
 
+/* SetICMMode's modes a DC can be in. */
+#define GUI_ICM_OFF 1U
+#define GUI_ICM_ON 2U
+
 typedef struct GuiDc
 {
     uint32_t hdc;
@@ -142,6 +146,8 @@ typedef struct GuiDc
     uint32_t visible_hwnd;
     /* GetDCEx's DCX_LOCKWINDOWUPDATE: it draws whatever window is locked. */
     bool lock_proof;
+    /* SetICMMode's, kept and read back: no colour is ever matched here. */
+    uint32_t icm_mode;
 } GuiDc;
 
 /* A state SaveDC kept: its DC, which level it is, and the DC as it was. */

@@ -498,41 +498,57 @@ static int32_t polygon_crossings[GFX_POLYGON_MAX_POINTS];
 /* Each crossing's edge: 1 going down the screen, -1 going up. */
 static int32_t polygon_directions[GFX_POLYGON_MAX_POINTS];
 
-void gfx_polygon_runs(const GfxPoint *points, uint32_t count, bool winding,
-                      void (*emit)(void *context, int32_t y, int32_t left, int32_t right),
-                      void *context)
+/* Row @p y's crossings with a polygon's edges, put among the @p crossings there already are. */
+static uint32_t cross_edges(const GfxPoint *points, uint32_t count, int32_t y, uint32_t crossings)
+{
+    for (uint32_t index = 0; index < count; index++) {
+        GfxPoint from = points[index];
+        GfxPoint to = points[(index + 1U) % count];
+
+        if (from.y == to.y || y < min_i32(from.y, to.y) || y >= max_i32(from.y, to.y)) {
+            continue;
+        }
+
+        bool down = from.y < to.y;
+        int32_t column = down ? edge_column(from, to, y) : edge_column(to, from, y);
+        uint32_t at = crossings++;
+
+        while (at > 0 && polygon_crossings[at - 1U] > column) {
+            polygon_crossings[at] = polygon_crossings[at - 1U];
+            polygon_directions[at] = polygon_directions[at - 1U];
+            at--;
+        }
+        polygon_crossings[at] = column;
+        polygon_directions[at] = down ? 1 : -1;
+    }
+
+    return crossings;
+}
+
+void gfx_polygons_runs(const GfxPoint *points, const uint32_t *counts, uint32_t polygons,
+                       bool winding,
+                       void (*emit)(void *context, int32_t y, int32_t left, int32_t right),
+                       void *context)
 {
     int32_t top = points[0].y;
     int32_t bottom = points[0].y;
+    uint32_t total = 0;
 
-    for (uint32_t index = 1; index < count; index++) {
+    for (uint32_t polygon = 0; polygon < polygons; polygon++) {
+        total += counts[polygon];
+    }
+    for (uint32_t index = 1; index < total; index++) {
         top = min_i32(top, points[index].y);
         bottom = max_i32(bottom, points[index].y);
     }
 
     for (int32_t y = top; y < bottom; y++) {
         uint32_t crossings = 0;
+        uint32_t first = 0;
 
-        for (uint32_t index = 0; index < count; index++) {
-            GfxPoint from = points[index];
-            GfxPoint to = points[(index + 1U) % count];
-
-            if (from.y == to.y || y < min_i32(from.y, to.y) || y >= max_i32(from.y, to.y)) {
-                continue;
-            }
-
-            bool down = from.y < to.y;
-            int32_t direction = down ? 1 : -1;
-            int32_t column = down ? edge_column(from, to, y) : edge_column(to, from, y);
-            uint32_t at = crossings++;
-
-            while (at > 0 && polygon_crossings[at - 1U] > column) {
-                polygon_crossings[at] = polygon_crossings[at - 1U];
-                polygon_directions[at] = polygon_directions[at - 1U];
-                at--;
-            }
-            polygon_crossings[at] = column;
-            polygon_directions[at] = direction;
+        for (uint32_t polygon = 0; polygon < polygons; polygon++) {
+            crossings = cross_edges(&points[first], counts[polygon], y, crossings);
+            first += counts[polygon];
         }
 
         if (!winding) {
@@ -558,6 +574,13 @@ void gfx_polygon_runs(const GfxPoint *points, uint32_t count, bool winding,
             }
         }
     }
+}
+
+void gfx_polygon_runs(const GfxPoint *points, uint32_t count, bool winding,
+                      void (*emit)(void *context, int32_t y, int32_t left, int32_t right),
+                      void *context)
+{
+    gfx_polygons_runs(points, &count, 1, winding, emit, context);
 }
 
 /* What a fill's runs are brushed into. */

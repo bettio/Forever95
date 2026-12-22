@@ -208,6 +208,14 @@ uint32_t gdi32_select_clip(GuiDc *dc, DWORD hrgn);
 /* A bitmap from a packed DIB (header, table, bits) in the caller's memory, or 0. */
 uint32_t gdi32_bitmap_from_packed(uint32_t pid, const void *packed);
 
+/*
+ * A packed DIB's pixels in its own colours, in frames user32_scratch_release
+ * gives back; false for one that cannot be read. DIB_PAL_COLORS indexes the
+ * default palette.
+ */
+bool gdi32_packed_surface(const void *packed, uint32_t usage, PhysRange *range_out,
+                          GfxSurface *surface_out);
+
 #ifdef __cplusplus
 }
 #endif

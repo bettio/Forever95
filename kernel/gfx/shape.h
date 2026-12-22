@@ -144,6 +144,15 @@ void gfx_polygon_runs(const GfxPoint *points, uint32_t count, bool winding,
                       void *context);
 
 /**
+ * @brief gfx_polygon_runs for several polygons filled as one shape, each
+ *        with its count of the points, GFX_POLYGON_MAX_POINTS in all at most
+ */
+void gfx_polygons_runs(const GfxPoint *points, const uint32_t *counts, uint32_t polygons,
+                       bool winding,
+                       void (*emit)(void *context, int32_t y, int32_t left, int32_t right),
+                       void *context);
+
+/**
  * @brief Polyline: the points joined in order, not back to the first
  *
  * Each segment is drawn as LineTo draws it, so the last point is left out.

@@ -185,7 +185,12 @@ extern "C" {
     X(EnumFontsA, 16, 190)                                                                         \
     X(GetMetaFileA, 4, 272)                                                                        \
     X(SetSystemPaletteUse, 8, 404)                                                                 \
-    X(GetSystemPaletteUse, 4, 297)
+    X(GetSystemPaletteUse, 4, 297)                                                                 \
+    X(CreateBrushIndirect, 4, 132)                                                                 \
+    X(CreateDIBPatternBrushPt, 8, 140)                                                             \
+    X(CreatePolyPolygonRgn, 16, 162)                                                               \
+    X(SetICMMode, 8, 387)                                                                          \
+    X(ResetDCA, 8, 358)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

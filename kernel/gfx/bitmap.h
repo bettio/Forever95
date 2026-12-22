@@ -113,8 +113,7 @@ void gfx_brush_dithered(GfxBrush *brush, GfxColor color);
 /**
  * @brief A hatch style's 8 rows, a set bit drawn in the hatch's colour
  *
- * HS_DIAGCROSS is Windows 95's (Q34BMP hatch_o); the others are the usual
- * patterns, unmeasured (PROVISIONAL).
+ * Windows 95's own (Q113GDI hatch0 to hatch5).
  *
  * @return False for a style that does not exist
  */

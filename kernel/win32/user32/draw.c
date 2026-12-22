@@ -103,7 +103,7 @@ static bool patterned(const GuiDc *dc, DWORD brush)
         return false;
     }
 
-    return object.style == GUI_BS_HATCHED || object.style == GUI_BS_PATTERN ||
+    return object.style == GUI_BS_HATCHED || object.pattern_bitmap != 0 ||
            (object.visible && gdi32_holds_mono(dc));
 }
 

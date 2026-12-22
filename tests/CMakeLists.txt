@@ -13170,6 +13170,15 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|(setrgn|hit)\\|" "\\|(rgn|rects|px)\\|f=winrgn\\|"
         ALSO_CPU 486)
 
+    # GDI32's small calls that viewers, players and MFC's programs ask for:
+    # DeleteObject given a DC, CreateBrushIndirect for every style with the
+    # pixels each fills, CreateDIBPatternBrushPt, CreatePolyPolygonRgn,
+    # SetICMMode and ResetDCA.
+    forever95_add_w95t_test(Q113GDI
+        "b9edd799751fb713a8dfcfbdeede27e1bf45844eacded703e04d42c6c4ff78fa"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        LABELS "gui;gfx")
+
     # Windows 95's structured exception handling (Q100SEH, run 12), held
     # whole, each case in a child of its own (ADR-263, ADR-265): RaiseException's
     # record and CONTEXT, the dispatch's order, flags and answers, RtlUnwind,

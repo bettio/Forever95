@@ -611,7 +611,7 @@ static void test_brushes(void)
     host_expect_u32("no hatch style 6", gui_gdi_create_hatch_brush(&objects, PID, 6, RED), 0);
 
     uint32_t bitmap = gui_gdi_create_bitmap(&objects, PID, &copy);
-    uint32_t pattern = gui_gdi_create_pattern_brush(&objects, PID, bitmap);
+    uint32_t pattern = gui_gdi_create_pattern_brush(&objects, PID, bitmap, GUI_BS_PATTERN);
 
     gui_gdi_describe(&objects, pattern, out);
     host_expect("a pattern brush is BS_PATTERN naming its bitmap",
@@ -623,6 +623,26 @@ static void test_brushes(void)
                 gui_gdi_delete(&objects, pattern, false, count_freed, NULL));
     host_expect_u32("  and frees its bitmap copy with it", freed_count, 2);
     host_expect_u32("  which is gone", gui_gdi_object_type(&objects, bitmap), 0);
+
+    bitmap = gui_gdi_create_bitmap(&objects, PID, &copy);
+    pattern = gui_gdi_create_pattern_brush(&objects, PID, bitmap, GUI_BS_DIBPATTERN);
+    gui_gdi_describe(&objects, pattern, out);
+    host_expect("a DIB's brush is BS_DIBPATTERN and names no bitmap (Q113GDI packed)",
+                read_u32(out, 0) == GUI_BS_DIBPATTERN && read_u32(out, 4) == 0 &&
+                    read_u32(out, 8) == 0);
+    freed_count = 0;
+    gui_gdi_delete(&objects, pattern, false, count_freed, NULL);
+    host_expect_u32("  and takes its copy with it too", freed_count, 2);
+
+    uint32_t hollow = gui_gdi_create_styled_brush(&objects, PID, GUI_BS_NULL, RED, 5);
+    GuiGdiObject found;
+
+    gui_gdi_describe(&objects, hollow, out);
+    host_expect("a hollow brush reads back its colour and hatch (Q113GDI hollow)",
+                read_u32(out, 0) == GUI_BS_NULL && read_u32(out, 4) == 0x0000FFU &&
+                    read_u32(out, 8) == 5);
+    host_expect("  and draws nothing", gui_gdi_find(&objects, hollow, &found) && !found.visible);
+    gui_gdi_delete(&objects, hollow, false, count_freed, NULL);
 
     freed_count = 0;
     gui_gdi_create_bitmap(&objects, PID, &copy);

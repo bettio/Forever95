@@ -315,7 +315,12 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(EnumFontsA)                                                                                  \
     X(GetMetaFileA)                                                                                \
     X(SetSystemPaletteUse)                                                                         \
-    X(GetSystemPaletteUse)
+    X(GetSystemPaletteUse)                                                                         \
+    X(CreateBrushIndirect)                                                                         \
+    X(CreateDIBPatternBrushPt)                                                                     \
+    X(CreatePolyPolygonRgn)                                                                        \
+    X(SetICMMode)                                                                                  \
+    X(ResetDCA)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -366,6 +371,7 @@ BOOL WINAPI g32_LPtoDP(DWORD hdc, POINT *lpPoints, LONG nCount);
 DWORD WINAPI g32_CreateDCA(const char *lpszDriver, const char *lpszDevice, const char *lpszOutput,
                            const void *lpInitData);
 BOOL WINAPI g32_DeleteDC(DWORD hdc);
+DWORD WINAPI g32_ResetDCA(DWORD hdc, const void *lpInitData);
 LONG WINAPI g32_StartDocA(DWORD hdc, const void *lpdi);
 LONG WINAPI g32_EndDoc(DWORD hdc);
 LONG WINAPI g32_StartPage(DWORD hdc);
@@ -393,6 +399,8 @@ BOOL WINAPI g32_PolylineTo(DWORD hdc, const POINT *lpPoints, LONG nCount);
 LONG WINAPI g32_SetPolyFillMode(DWORD hdc, LONG iPolyFillMode);
 LONG WINAPI g32_GetPolyFillMode(DWORD hdc);
 DWORD WINAPI g32_CreatePolygonRgn(const POINT *lppt, LONG cPoints, LONG fnPolyFillMode);
+DWORD WINAPI g32_CreatePolyPolygonRgn(const POINT *lppt, const LONG *lpPolyCounts, LONG nCount,
+                                      LONG fnPolyFillMode);
 BOOL WINAPI g32_FillRgn(DWORD hdc, DWORD hrgn, DWORD hbr);
 LONG WINAPI g32_ExtSelectClipRgn(DWORD hdc, DWORD hrgn, LONG fnMode);
 BOOL WINAPI g32_RoundRect(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect,
@@ -465,6 +473,8 @@ LONG WINAPI g32_GetStretchBltMode(DWORD hdc);
 DWORD WINAPI g32_SetPixel(DWORD hdc, LONG X, LONG Y, DWORD crColor);
 DWORD WINAPI g32_CreatePatternBrush(DWORD hbmp);
 DWORD WINAPI g32_CreateHatchBrush(LONG fnStyle, DWORD clrref);
+DWORD WINAPI g32_CreateBrushIndirect(const void *lplb);
+DWORD WINAPI g32_CreateDIBPatternBrushPt(const void *lpPackedDIB, DWORD iUsage);
 BOOL WINAPI g32_SetBrushOrgEx(DWORD hdc, LONG nXOrg, LONG nYOrg, POINT *lppt);
 BOOL WINAPI g32_GetBrushOrgEx(DWORD hdc, POINT *lppt);
 BOOL WINAPI g32_UnrealizeObject(DWORD hgdiobj);
@@ -507,6 +517,7 @@ LONG WINAPI g32_SaveDC(DWORD hdc);
 BOOL WINAPI g32_RestoreDC(DWORD hdc, LONG nSavedDC);
 LONG WINAPI g32_SetROP2(DWORD hdc, LONG fnDrawMode);
 LONG WINAPI g32_GetROP2(DWORD hdc);
+LONG WINAPI g32_SetICMMode(DWORD hdc, LONG iEnableICM);
 BOOL WINAPI g32_SetWindowOrgEx(DWORD hdc, LONG X, LONG Y, POINT *lpPoint);
 BOOL WINAPI g32_GetWindowOrgEx(DWORD hdc, POINT *lpPoint);
 BOOL WINAPI g32_OffsetWindowOrgEx(DWORD hdc, LONG nXOffset, LONG nYOffset, POINT *lpPoint);

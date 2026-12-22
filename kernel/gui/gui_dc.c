@@ -100,6 +100,7 @@ GuiDc *gui_dc_create(GuiDcs *dcs, uint32_t owner_pid, uint32_t owner_tid, uint32
     dc->meta_region = 0;
     dc->visible_flags = 0;
     dc->visible_hwnd = 0;
+    dc->icm_mode = GUI_ICM_OFF;
 
     return dc;
 }

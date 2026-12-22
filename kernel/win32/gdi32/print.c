@@ -244,6 +244,29 @@ BOOL WINAPI g32_DeleteDC(DWORD hdc)
     return deleted;
 }
 
+/*
+ * New settings for a printer's DC, which is what programs call this for,
+ * and there is no printer. A DC of the display answers TRUE whatever it is
+ * given and stays as it was, and a memory DC FALSE (Q113GDI reset; an
+ * information context's is PROVISIONAL). Windows 95's answer is not the
+ * DC's handle either.
+ */
+DWORD WINAPI g32_ResetDCA(DWORD hdc, const void *lpInitData)
+{
+    GuiCall call;
+
+    (void) lpInitData;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiDc *dc = gdi32_own_dc(&call, hdc);
+    DWORD reset = dc != NULL && !dc->memory ? TRUE : FALSE;
+
+    gui_gateway_leave(&call);
+
+    return reset;
+}
+
 LONG WINAPI g32_StartDocA(DWORD hdc, const void *lpdi)
 {
     (void) hdc;

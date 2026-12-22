@@ -434,3 +434,35 @@ BOOL WINAPI g32_DPtoLP(DWORD hdc, POINT *lpPoints, LONG nCount)
 {
     return convert(hdc, lpPoints, nCount, false);
 }
+
+/* SetICMMode's question; the two answers are modes a DC can be in. */
+#define ICM_QUERY 3
+
+/*
+ * The mode the DC is in after the call, ICM_OFF to start with, or 0 for a
+ * mode there is not; turning it on clears the last error (Q113GDI icm). No
+ * colour is matched: there is no profile to match by.
+ */
+LONG WINAPI g32_SetICMMode(DWORD hdc, LONG iEnableICM)
+{
+    GuiCall call;
+    LONG mode = 0;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GuiDc *dc = gdi32_own_dc(&call, hdc);
+
+    if (dc != NULL && iEnableICM >= (LONG) GUI_ICM_OFF && iEnableICM <= ICM_QUERY) {
+        if (iEnableICM != ICM_QUERY) {
+            dc->icm_mode = (uint32_t) iEnableICM;
+        }
+        if (iEnableICM == (LONG) GUI_ICM_ON) {
+            thread_set_last_error(ERROR_SUCCESS);
+        }
+        mode = (LONG) dc->icm_mode;
+    }
+
+    gui_gateway_leave(&call);
+
+    return mode;
+}

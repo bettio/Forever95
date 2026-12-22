@@ -363,17 +363,18 @@ static bool dib_surface(const Dib *source, const void *bits, uint32_t first, uin
 /* ---- brushes ----------------------------------------------------------------- */
 
 /*
- * The DC's brush as a blit lays it: solid, hatched over the background
- * colour (also in TRANSPARENT mode, Q34BMP hatch_t), or a pattern whose
- * monochrome bits take the DC's text colour for 0 and background colour for
- * 1 (Q34BMP mpat). The origin is where the brush was realized, on the
- * surface of the DC it was realized in, or the DC's own for a brush never
- * selected, in device coordinates: a window DC's count from its client's
- * corner (Q52BMP2 origin window).
+ * The DC's brush as a blit lays it: solid, as a hatch past the last one is
+ * (Q113GDI hatch6); hatched over the background colour (also in TRANSPARENT
+ * mode, Q34BMP hatch_t); or a pattern, whose monochrome bits take the DC's
+ * text colour for 0 and background colour for 1 (Q34BMP mpat). The origin
+ * is where the brush was realized, on the surface of the DC it was realized
+ * in, or the DC's own for a brush never selected, in device coordinates: a
+ * window DC's count from its client's corner (Q52BMP2 origin window).
  */
 bool gdi32_brush(const GuiDc *dc, uint32_t handle, GfxBrush *brush_out)
 {
     GuiGdiObject object;
+    uint8_t rows[GFX_PATTERN_SIZE];
 
     if (!gui_gdi_find(objects(), handle, &object) || object.kind != GuiGdiBrush ||
         !object.visible) {
@@ -385,14 +386,9 @@ bool gdi32_brush(const GuiDc *dc, uint32_t handle, GfxBrush *brush_out)
                                                            0xAA, 0x55, 0xAA, 0x55};
 
         gfx_brush_bits(brush_out, halftone, dc->background_color, dc->text_color);
-    } else if (object.style == GUI_BS_HATCHED) {
-        uint8_t rows[GFX_PATTERN_SIZE];
-
-        if (!gfx_hatch_rows(object.hatch, rows)) {
-            return false;
-        }
+    } else if (object.style == GUI_BS_HATCHED && gfx_hatch_rows(object.hatch, rows)) {
         gfx_brush_bits(brush_out, rows, object.color, dc->background_color);
-    } else if (object.style == GUI_BS_PATTERN) {
+    } else if (object.pattern_bitmap != 0) {
         GuiGdiObject copy;
         GfxSurface surface;
 
@@ -1847,6 +1843,14 @@ DWORD WINAPI g32_CreateDIBitmap(DWORD hdc, const void *lpbmih, DWORD fdwInit, co
     }
 
     return bitmap;
+}
+
+bool gdi32_packed_surface(const void *packed, uint32_t usage, PhysRange *range_out,
+                          GfxSurface *surface_out)
+{
+    return dib_read(packed, usage, 0, &dib) &&
+           dib_surface(&dib, (const uint8_t *) packed + dib.header_bytes, 0, dib.height, range_out,
+                       surface_out);
 }
 
 uint32_t gdi32_bitmap_from_packed(uint32_t pid, const void *packed)

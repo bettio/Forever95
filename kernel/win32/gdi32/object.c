@@ -235,6 +235,10 @@ DWORD WINAPI g32_SelectObject(DWORD hdc, DWORD hgdiobj)
     return previous;
 }
 
+/*
+ * A DC the program made goes as DeleteDC would have it, and one USER32 lent
+ * it answers TRUE and stays: it is ReleaseDC's (Q113GDI del).
+ */
 DWORD WINAPI g32_DeleteObject(DWORD hObject)
 {
     GuiCall call;
@@ -253,6 +257,11 @@ DWORD WINAPI g32_DeleteObject(DWORD hObject)
                                     user32_gdi_freed, &deleting)
             ? TRUE
             : FALSE;
+
+    if (gui_dc_find(&state->dcs, hObject) != NULL && gdi32_own_dc(&call, hObject) != NULL) {
+        (void) gdi32_delete_memory_dc(&call, hObject);
+        deleted = TRUE;
+    }
 
     gui_gateway_leave(&call);
 
@@ -472,16 +481,45 @@ BOOL WINAPI g32_MoveToEx(DWORD hdc, LONG X, LONG Y, POINT *lpPoint)
 }
 
 /*
- * A pattern brush keeps its own copy of the bitmap's top-left 8 by 8
- * pixels, so the bitmap can go first; a monochrome bitmap stays one, to
- * take the colours of the DC it is drawn in (Q34BMP mpat).
+ * A brush of a surface's top-left 8 by 8 pixels, which it keeps its own copy
+ * of, so that what they came from can go first; a monochrome one's take the
+ * colours of the DC it is drawn in (Q34BMP mpat).
  */
+static DWORD pattern_brush(uint32_t pid, const GfxSurface *source, bool mono, uint32_t style)
+{
+    GfxSurface copy;
+    DWORD brush = 0;
+    GuiGdiBitmapInfo info = {
+        .width = source->width < GFX_PATTERN_SIZE ? source->width : GFX_PATTERN_SIZE,
+        .height = source->height < GFX_PATTERN_SIZE ? source->height : GFX_PATTERN_SIZE,
+        .planes = 1,
+        .bits = mono ? 1U : SCREEN_BITS_PER_PIXEL,
+        .type = mono ? 0U : GUI_BITMAP_TYPE_DEVICE,
+    };
+    DWORD bitmap = user32_bitmap_create(pid, &info);
+
+    if (bitmap != 0 && user32_bitmap_surface(bitmap, &copy)) {
+        for (uint32_t y = 0; y < info.height; y++) {
+            for (uint32_t x = 0; x < info.width; x++) {
+                gfx_surface_row(&copy, y)[x] = gfx_surface_read(source, x, y);
+            }
+        }
+        brush = gui_gdi_create_pattern_brush(&user32_desktop()->gdi, pid, bitmap, style);
+    }
+    if (bitmap != 0 && brush == 0) {
+        uint32_t deleting = pid;
+
+        gui_gdi_delete(&user32_desktop()->gdi, bitmap, false, user32_gdi_freed, &deleting);
+    }
+
+    return brush;
+}
+
 DWORD WINAPI g32_CreatePatternBrush(DWORD hbmp)
 {
     GuiCall call;
     GuiGdiObject object;
     GfxSurface source;
-    GfxSurface copy;
     DWORD brush = 0;
 
     gui_gateway_enter(&call, GuiOpGdiObject);
@@ -490,35 +528,109 @@ DWORD WINAPI g32_CreatePatternBrush(DWORD hbmp)
         user32_bitmap_surface(hbmp, &source)) {
         bool mono = (object.bitmap.section ? object.bitmap.section_bpp
                                            : object.bitmap.planes * object.bitmap.bits) == 1U;
-        GuiGdiBitmapInfo info = {
-            .width =
-                object.bitmap.width < GFX_PATTERN_SIZE ? object.bitmap.width : GFX_PATTERN_SIZE,
-            .height =
-                object.bitmap.height < GFX_PATTERN_SIZE ? object.bitmap.height : GFX_PATTERN_SIZE,
-            .planes = 1,
-            .bits = mono ? 1U : SCREEN_BITS_PER_PIXEL,
-            .type = mono ? 0U : GUI_BITMAP_TYPE_DEVICE,
-        };
 
         user32_bitmap_pull(hbmp);
-
-        DWORD bitmap = user32_bitmap_create(call.context.pid, &info);
-
-        if (bitmap != 0 && user32_bitmap_surface(bitmap, &copy)) {
-            for (uint32_t y = 0; y < info.height; y++) {
-                for (uint32_t x = 0; x < info.width; x++) {
-                    gfx_surface_row(&copy, y)[x] = gfx_surface_read(&source, x, y);
-                }
-            }
-            brush = gui_gdi_create_pattern_brush(&user32_desktop()->gdi, call.context.pid, bitmap);
-        }
-        if (bitmap != 0 && brush == 0) {
-            uint32_t deleting = call.context.pid;
-
-            gui_gdi_delete(&user32_desktop()->gdi, bitmap, false, user32_gdi_freed, &deleting);
-        }
+        brush = pattern_brush(call.context.pid, &source, mono, GUI_BS_PATTERN);
     }
 
+    gui_gateway_leave(&call);
+
+    return brush;
+}
+
+/*
+ * A pattern in the DIB's own colours, one of a bit a pixel too (Q113GDI
+ * packed). DIB_PAL_COLORS indexes the default palette, where Windows 95
+ * takes the DC's it is drawn in (PROVISIONAL), and a DIB that cannot be read
+ * answers 0 (PROVISIONAL).
+ */
+DWORD WINAPI g32_CreateDIBPatternBrushPt(const void *lpPackedDIB, DWORD iUsage)
+{
+    GuiCall call;
+    PhysRange range;
+    GfxSurface source;
+    DWORD brush = 0;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    if (gdi32_packed_surface(lpPackedDIB, iUsage, &range, &source)) {
+        brush = pattern_brush(call.context.pid, &source, false, GUI_BS_DIBPATTERN);
+        user32_scratch_release(range);
+    }
+
+    gui_gateway_leave(&call);
+
+    return brush;
+}
+
+/* BS_DIBPATTERN's packed DIB, in a block of Global memory. */
+static DWORD global_dib_brush(DWORD block, DWORD usage)
+{
+    GlobalMemory *global = process_global_memory();
+    uint32_t pointer = 0;
+    bool locked = false;
+    DWORD brush = 0;
+
+    if (global != NULL && global_lock(global, block, &pointer) == GlobalOk && pointer != 0) {
+        brush = g32_CreateDIBPatternBrushPt((const void *) (uintptr_t) pointer, usage);
+        (void) global_unlock(global, block, &locked);
+    }
+
+    return brush;
+}
+
+/* LOGBRUSH's styles that make a brush of another. */
+#define BS_DIBPATTERNPT 6U
+#define BS_DIBPATTERN8X8 8U
+
+/* CreateBrushIndirect's hatches: past HS_DIAGCROSS, two that draw solid (PROVISIONAL: no more). */
+#define HATCH_GIVEN_MAX 7U
+
+/*
+ * Every style of LOGBRUSH as Windows 95 takes it (Q113GDI brush): a hollow
+ * brush keeps its colour and hatch, a solid one no hatch; hatches 6 and 7
+ * and the styles BS_INDEXED and BS_MONOPATTERN are drawn solid; and
+ * BS_PATTERN8X8 answers 0, as every style past those does (PROVISIONAL).
+ */
+DWORD WINAPI g32_CreateBrushIndirect(const void *lplb)
+{
+    GuiCall call;
+    /* LOGBRUSH: the style, the colour or a DIB's usage, the hatch or what the pattern is. */
+    DWORD given[3];
+    DWORD brush = 0;
+
+    if (!process_copy_in(given, lplb, sizeof(given))) {
+        return 0;
+    }
+
+    switch (given[0]) {
+    case GUI_BS_SOLID:
+        return g32_CreateSolidBrush(given[1]);
+    case GUI_BS_PATTERN:
+        return g32_CreatePatternBrush(given[2]);
+    case GUI_BS_DIBPATTERN:
+        return global_dib_brush(given[2], given[1] & 0xFFFFU);
+    case BS_DIBPATTERNPT:
+        return g32_CreateDIBPatternBrushPt((const void *) (uintptr_t) given[2], given[1] & 0xFFFFU);
+    case GUI_BS_HATCHED:
+        if (given[2] > HATCH_GIVEN_MAX) {
+            return 0;
+        }
+        break;
+    case GUI_BS_NULL:
+    case GUI_BS_INDEXED:
+    case GUI_BS_MONOPATTERN:
+        break;
+    case BS_DIBPATTERN8X8:
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return 0;
+    default:
+        return 0;
+    }
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+    brush = gui_gdi_create_styled_brush(&user32_desktop()->gdi, call.context.pid, given[0],
+                                        gdi32_color(given[1]), given[2]);
     gui_gateway_leave(&call);
 
     return brush;
