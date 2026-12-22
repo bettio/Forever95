@@ -13,8 +13,8 @@
  * (tools/freedos_set.py, ADR-603): the groups the wizard offers, by what they
  * are for, each package's group and sizes, and the commands that start its
  * programs. The packages of no group are always installed: they start FreeDOS.
- * A choice is a bit for each group, in the order [Groups] has them. No Windows
- * call, so the host tests hold it.
+ * The others are chosen one by one, and a group is as its packages are. No
+ * Windows call, so the host tests hold it.
  */
 
 #ifndef _PACKAGES_H_
@@ -39,10 +39,27 @@ typedef struct SetupPackageSize
 typedef struct SetupPackage
 {
     char name[SETUP_PACKAGE_NAME];
+    /* Its group's place in [Groups]. */
     uint32_t group;
     SetupPackageSize files;
     SetupPackageSize sources;
+    bool chosen;
 } SetupPackage;
+
+/* The CD's packages, in [Packages]'s order. */
+typedef struct SetupPackageList
+{
+    SetupPackage *packages;
+    uint32_t count;
+} SetupPackageList;
+
+/* How much of a group is installed. */
+typedef enum
+{
+    SetupChoiceNone,
+    SetupChoicePart,
+    SetupChoiceAll
+} setup_choice_t;
 
 /* What is typed at the prompt for a program that is in a folder of its own. */
 typedef struct SetupCommand
@@ -58,7 +75,7 @@ typedef enum
 {
     SetupPackagesOk,
     SetupPackagesEnd,
-    /* A line that is no package, or one of a group [Groups] does not have. */
+    /* A line that says no such thing. */
     SetupPackagesBad
 } setup_packages_result_t;
 
@@ -69,11 +86,16 @@ typedef enum
 bool setup_packages_group(const char *text, uint32_t length, uint32_t index, char *name);
 
 /**
- * @brief The next package of [Packages]
- * @param cursor Where the search goes on from: 0 the first time
+ * @brief How many packages [Packages] has, for the room a list of them takes
  */
-setup_packages_result_t setup_packages_next(const char *text, uint32_t length, uint32_t *cursor,
-                                            SetupPackage *package);
+uint32_t setup_packages_count(const char *text, uint32_t length);
+
+/**
+ * @brief Read [Packages] into @p list, which has room for its count of them,
+ *        every one chosen; false when a line is no package, or one of a group
+ *        [Groups] does not have
+ */
+bool setup_packages_read(const char *text, uint32_t length, SetupPackageList *list);
 
 /**
  * @brief The next command [Commands] has for the package called @p package
@@ -84,9 +106,19 @@ setup_packages_result_t setup_packages_command(const char *text, uint32_t length
                                                SetupCommand *command);
 
 /**
- * @brief Whether a choice of @p groups installs a package
+ * @brief Whether Setup installs the list's package at @p index
  */
-bool setup_packages_chosen(const SetupPackage *package, uint32_t groups);
+bool setup_packages_installs(const SetupPackageList *list, uint32_t index);
+
+/**
+ * @brief Choose every package of @p group, or none
+ */
+void setup_packages_choose(SetupPackageList *list, uint32_t group, bool chosen);
+
+/**
+ * @brief How much of @p group Setup installs
+ */
+setup_choice_t setup_packages_choice(const SetupPackageList *list, uint32_t group);
 
 /**
  * @brief Whether a package's file @p name, as its archive spells it, is one
@@ -110,11 +142,15 @@ bool setup_packages_target(const char *name, uint32_t name_length, const char *d
                            uint32_t size);
 
 /**
- * @brief What the packages of group @p group take, SETUP_GROUP_ALWAYS for
- *        those that are no choice, with their sources when @p sources
+ * @brief What the packages of @p group take without their sources: those
+ *        Setup installs of them, or all when it installs none
  */
-SetupPackageSize setup_packages_size(const char *text, uint32_t length, uint32_t group,
-                                     bool sources);
+SetupPackageSize setup_packages_group_size(const SetupPackageList *list, uint32_t group);
+
+/**
+ * @brief What everything Setup installs takes, with the sources when @p sources
+ */
+SetupPackageSize setup_packages_installed_size(const SetupPackageList *list, bool sources);
 
 /**
  * @brief The most room, in KB, @p size takes in clusters of @p cluster_bytes

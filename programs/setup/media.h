@@ -20,6 +20,8 @@
 
 #include "win32.h"
 
+#include "packages.h"
+
 typedef struct SetupMedia
 {
     /* The drive the CD is in, "E:\\". */
@@ -27,9 +29,11 @@ typedef struct SetupMedia
     /* SETUP.INI, FREEDOS.INI and FreeDOS's boot code, read whole. */
     const char *files;
     DWORD files_length;
-    const char *packages;
-    DWORD packages_length;
+    const char *freedos;
+    DWORD freedos_length;
     const BYTE *boot;
+    /* FREEDOS.INI's packages, each chosen until the wizard is told otherwise. */
+    SetupPackageList packages;
     /* Forever95's own files, and their bytes. */
     DWORD files_count;
     DWORD files_bytes;
@@ -43,10 +47,10 @@ struct SetupState;
 BOOL setup_media_open(SetupMedia *media);
 
 /**
- * @brief The room, in KB, FreeDOS and Forever95 take in clusters of
- *        @p cluster_bytes with the package groups @p groups
+ * @brief The room, in KB, the packages chosen and Forever95 take in clusters
+ *        of @p cluster_bytes
  */
-DWORD setup_media_room(const SetupMedia *media, DWORD groups, BOOL sources, DWORD cluster_bytes);
+DWORD setup_media_room(const SetupMedia *media, BOOL sources, DWORD cluster_bytes);
 
 /**
  * @brief The steps setup_media_install tells of

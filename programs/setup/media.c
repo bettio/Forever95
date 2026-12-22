@@ -94,6 +94,17 @@ static void count_files(SetupMedia *media)
     }
 }
 
+static BOOL list_packages(SetupMedia *media)
+{
+    SetupPackageList *list = &media->packages;
+
+    list->count = setup_packages_count(media->freedos, media->freedos_length);
+    list->packages = VirtualAlloc(0, list->count * sizeof(*list->packages),
+                                  MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+
+    return list->packages != 0 && setup_packages_read(media->freedos, media->freedos_length, list);
+}
+
 BOOL setup_media_open(SetupMedia *media)
 {
     DWORD drives = GetLogicalDrives();
@@ -106,11 +117,11 @@ BOOL setup_media_open(SetupMedia *media)
             continue;
         }
         media->files = (const char *) read_from(media, "SETUP.INI", &media->files_length);
-        media->packages =
-            (const char *) read_from(media, "FREEDOS\\FREEDOS.INI", &media->packages_length);
+        media->freedos =
+            (const char *) read_from(media, "FREEDOS\\FREEDOS.INI", &media->freedos_length);
         media->boot = read_from(media, "FREEDOS\\BOOT.BIN", &boot_length);
-        if (media->files != 0 && media->packages != 0 && media->boot != 0 &&
-            boot_length == SETUP_BOOT_SIZE) {
+        if (media->files != 0 && media->freedos != 0 && media->boot != 0 &&
+            boot_length == SETUP_BOOT_SIZE && list_packages(media)) {
             count_files(media);
             return media->files_count > 0;
         }
@@ -119,27 +130,9 @@ BOOL setup_media_open(SetupMedia *media)
     return FALSE;
 }
 
-/* What the groups chosen take, those that are no choice with them. */
-static SetupPackageSize chosen_size(const SetupMedia *media, DWORD groups, BOOL sources)
+DWORD setup_media_room(const SetupMedia *media, BOOL sources, DWORD cluster_bytes)
 {
-    SetupPackageSize size = {0, 0};
-    SetupPackage package;
-    uint32_t cursor = 0;
-
-    while (setup_packages_next(media->packages, media->packages_length, &cursor, &package) ==
-           SetupPackagesOk) {
-        if (setup_packages_chosen(&package, groups)) {
-            size.bytes += package.files.bytes + (sources ? package.sources.bytes : 0);
-            size.count += package.files.count + (sources ? package.sources.count : 0);
-        }
-    }
-
-    return size;
-}
-
-DWORD setup_media_room(const SetupMedia *media, DWORD groups, BOOL sources, DWORD cluster_bytes)
-{
-    SetupPackageSize size = chosen_size(media, groups, sources);
+    SetupPackageSize size = setup_packages_installed_size(&media->packages, sources);
 
     size.bytes += media->files_bytes;
     size.count += media->files_count;
@@ -150,7 +143,7 @@ DWORD setup_media_room(const SetupMedia *media, DWORD groups, BOOL sources, DWOR
 DWORD setup_media_steps(const SetupState *state)
 {
     return (state->disk.target == SetupTargetEmpty ? SETUP_DISK_STEPS : 0) +
-           chosen_size(&state->media, state->groups, state->sources).count +
+           setup_packages_installed_size(&state->media.packages, state->sources).count +
            state->media.files_count + START_STEPS;
 }
 
@@ -222,7 +215,7 @@ static BOOL write_commands(SetupState *state, const SetupPackage *package, char 
     DWORD written = 0;
     setup_packages_result_t next;
 
-    while ((next = setup_packages_command(media->packages, media->packages_length, package->name,
+    while ((next = setup_packages_command(media->freedos, media->freedos_length, package->name,
                                           &cursor, &command)) == SetupPackagesOk) {
         char program[SETUP_PATH_SIZE];
         char path[SETUP_PATH_SIZE];
@@ -294,12 +287,9 @@ static BOOL unpack(SetupState *state, const SetupPackage *package, const SetupZi
 static BOOL install_packages(SetupState *state)
 {
     const SetupMedia *media = &state->media;
-    SetupPackage package;
-    uint32_t cursor = 0;
-    setup_packages_result_t next;
 
-    while ((next = setup_packages_next(media->packages, media->packages_length, &cursor,
-                                       &package)) == SetupPackagesOk) {
+    for (DWORD i = 0; i < media->packages.count; i++) {
+        const SetupPackage *package = &media->packages.packages[i];
         char name[SETUP_PATH_SIZE];
         DWORD first = state->step;
         DWORD length;
@@ -307,24 +297,24 @@ static BOOL install_packages(SetupState *state)
         SetupZip zip;
         BOOL done;
 
-        if (!setup_packages_chosen(&package, state->groups)) {
+        if (!setup_packages_installs(&media->packages, i)) {
             continue;
         }
-        wsprintfA(name, "FREEDOS\\%s.ZIP", package.name);
+        wsprintfA(name, "FREEDOS\\%s.ZIP", package->name);
         bytes = read_from(media, name, &length);
         if (bytes == 0) {
             return FALSE;
         }
-        done = setup_zip_open(&zip, bytes, length) == SetupZipOk && unpack(state, &package, &zip);
+        done = setup_zip_open(&zip, bytes, length) == SetupZipOk && unpack(state, package, &zip);
         setup_file_release((BYTE *) bytes);
         if (!done) {
             return FALSE;
         }
         /* The folders count too, which are told of with no step of their own. */
-        state->step = first + package.files.count + (state->sources ? package.sources.count : 0);
+        state->step = first + package->files.count + (state->sources ? package->sources.count : 0);
     }
 
-    return next == SetupPackagesEnd;
+    return TRUE;
 }
 
 /* What the DOS stage does on a PC that has a DOS (dos/main.c). */

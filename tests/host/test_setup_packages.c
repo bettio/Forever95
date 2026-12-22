@@ -42,41 +42,63 @@ static void check_groups(void)
     host_expect("packages.no_third", !setup_packages_group(listing, listing_length, 2, name));
 }
 
+static SetupPackage packages[4];
+static SetupPackageList list = {packages, 4};
+
+static void read_list(void)
+{
+    host_expect("packages.read", setup_packages_read(listing, listing_length, &list));
+}
+
 static void check_packages(void)
 {
     static const char *const names[] = {"KERNEL", "FDISK", "FIND", "FORMAT"};
     static const uint32_t groups[] = {SETUP_GROUP_ALWAYS, 0, 1, 0};
-    SetupPackage package;
-    uint32_t cursor = 0;
 
+    host_expect_u32("packages.count", setup_packages_count(listing, listing_length), 4);
+    host_expect_u32("packages.count_none", setup_packages_count("[Groups]\r\nA=B\r\n", 15), 0);
+    read_list();
     for (uint32_t i = 0; i < 4; i++) {
-        host_expect_u32("packages.next",
-                        setup_packages_next(listing, listing_length, &cursor, &package),
-                        SetupPackagesOk);
-        host_expect_string("packages.name", package.name, names[i]);
-        host_expect_u32("packages.group", package.group, groups[i]);
-        host_expect("packages.always_chosen",
-                    setup_packages_chosen(&package, 0) == (groups[i] == SETUP_GROUP_ALWAYS));
-        host_expect("packages.chosen", setup_packages_chosen(&package, 1U) == (groups[i] != 1));
-        host_expect("packages.all_chosen", setup_packages_chosen(&package, 3U));
-        if (i == 1) {
-            EXPECT_SIZE("packages.files", package.files, 1000, 10);
-            EXPECT_SIZE("packages.sources", package.sources, 20, 2);
-        }
+        host_expect_string("packages.name", packages[i].name, names[i]);
+        host_expect_u32("packages.group", packages[i].group, groups[i]);
+        host_expect("packages.chosen_at_first", packages[i].chosen);
     }
-    host_expect_u32("packages.end", setup_packages_next(listing, listing_length, &cursor, &package),
-                    SetupPackagesEnd);
+    EXPECT_SIZE("packages.files", packages[1].files, 1000, 10);
+    EXPECT_SIZE("packages.sources", packages[1].sources, 20, 2);
 }
 
-static void check_sizes(void)
+/* DISK has FDISK and FORMAT, FILES has FIND, and KERNEL is no choice. */
+static void check_choice(void)
 {
-    EXPECT_SIZE("packages.size_group", setup_packages_size(listing, listing_length, 0, false), 1024,
-                14);
-    EXPECT_SIZE("packages.size_sources", setup_packages_size(listing, listing_length, 0, true),
-                1049, 22);
-    EXPECT_SIZE("packages.size_always",
-                setup_packages_size(listing, listing_length, SETUP_GROUP_ALWAYS, true), 7300, 43);
-    EXPECT_SIZE("packages.size_none", setup_packages_size(listing, listing_length, 5, true), 0, 0);
+    read_list();
+    host_expect_u32("packages.choice_all", setup_packages_choice(&list, 0), SetupChoiceAll);
+    host_expect_u32("packages.choice_of_no_group", setup_packages_choice(&list, 5),
+                    SetupChoiceNone);
+    EXPECT_SIZE("packages.group_size", setup_packages_group_size(&list, 0), 1024, 14);
+
+    packages[3].chosen = false;
+    host_expect("packages.one_left_out",
+                setup_packages_installs(&list, 1) && !setup_packages_installs(&list, 3));
+    host_expect_u32("packages.choice_part", setup_packages_choice(&list, 0), SetupChoicePart);
+    EXPECT_SIZE("packages.group_size_part", setup_packages_group_size(&list, 0), 1000, 10);
+    EXPECT_SIZE("packages.installed", setup_packages_installed_size(&list, false), 1350, 14);
+    EXPECT_SIZE("packages.installed_sources", setup_packages_installed_size(&list, true), 8370, 56);
+
+    setup_packages_choose(&list, 0, false);
+    host_expect_u32("packages.choice_none", setup_packages_choice(&list, 0), SetupChoiceNone);
+    host_expect_u32("packages.other_group_stays", setup_packages_choice(&list, 1), SetupChoiceAll);
+    /* What it would take, while it takes nothing. */
+    EXPECT_SIZE("packages.group_size_none", setup_packages_group_size(&list, 0), 1024, 14);
+
+    setup_packages_choose(&list, SETUP_GROUP_ALWAYS, false);
+    host_expect("packages.always_installed", setup_packages_installs(&list, 0));
+    setup_packages_choose(&list, 0, true);
+    host_expect("packages.group_chosen",
+                setup_packages_installs(&list, 1) && setup_packages_installs(&list, 3));
+}
+
+static void check_room(void)
+{
     /* 10 files of 1000 bytes in clusters of 8 KB may take 10 of them. */
     host_expect_u32("packages.room", setup_packages_room((SetupPackageSize) {10000, 10}, 8192), 90);
     host_expect_u32("packages.room_small", setup_packages_room((SetupPackageSize) {10000, 10}, 512),
@@ -186,12 +208,11 @@ static void check_targets(void)
 static void expect_bad(const char *what, const char *line)
 {
     char text[160] = "[Groups]\r\nDISK=Disk tools\r\n[Packages]\r\n";
-    SetupPackage package;
-    uint32_t cursor = 0;
+    SetupPackageList bad = {packages, 1};
 
     strcat(text, line);
-    host_expect_u32(what, setup_packages_next(text, (uint32_t) strlen(text), &cursor, &package),
-                    SetupPackagesBad);
+    host_expect_u32(what, setup_packages_count(text, (uint32_t) strlen(text)), 1);
+    host_expect(what, !setup_packages_read(text, (uint32_t) strlen(text), &bad));
 }
 
 static void check_bad(void)
@@ -214,7 +235,8 @@ void test_setup_packages(void)
 {
     check_groups();
     check_packages();
-    check_sizes();
+    check_choice();
+    check_room();
     check_commands();
     check_places();
     check_targets();

@@ -156,7 +156,8 @@ static bool find_group(const char *text, uint32_t length, const char *word, uint
     return false;
 }
 
-setup_packages_result_t setup_packages_next(const char *text, uint32_t length, uint32_t *cursor,
+/* The next package of [Packages], the search going on from @p cursor. */
+static setup_packages_result_t next_package(const char *text, uint32_t length, uint32_t *cursor,
                                             SetupPackage *package)
 {
     char line[LINE_SIZE];
@@ -180,6 +181,7 @@ setup_packages_result_t setup_packages_next(const char *text, uint32_t length, u
         package->name[i] = line[i];
     }
     package->name[key] = '\0';
+    package->chosen = true;
     end = word_end(line, at);
     if (!find_group(text, length, line + at, end - at, &package->group) ||
         !read_number(line, &end, &package->files.bytes) ||
@@ -190,6 +192,32 @@ setup_packages_result_t setup_packages_next(const char *text, uint32_t length, u
     }
 
     return SetupPackagesOk;
+}
+
+uint32_t setup_packages_count(const char *text, uint32_t length)
+{
+    char line[LINE_SIZE];
+    uint32_t cursor = 0;
+    uint32_t count = 0;
+
+    while (setup_ini_line(text, length, "Packages", &cursor, line, LINE_SIZE) != SetupIniEnd) {
+        count++;
+    }
+
+    return count;
+}
+
+bool setup_packages_read(const char *text, uint32_t length, SetupPackageList *list)
+{
+    uint32_t cursor = 0;
+
+    for (uint32_t i = 0; i < list->count; i++) {
+        if (next_package(text, length, &cursor, &list->packages[i]) != SetupPackagesOk) {
+            return false;
+        }
+    }
+
+    return true;
 }
 
 /* The word of @p line from @p at, whole, into @p out of @p size bytes. */
@@ -243,9 +271,37 @@ setup_packages_result_t setup_packages_command(const char *text, uint32_t length
                                                                 : SetupPackagesBad;
 }
 
-bool setup_packages_chosen(const SetupPackage *package, uint32_t groups)
+bool setup_packages_installs(const SetupPackageList *list, uint32_t index)
 {
-    return package->group == SETUP_GROUP_ALWAYS || (groups >> package->group & 1U) != 0;
+    const SetupPackage *package = &list->packages[index];
+
+    return package->group == SETUP_GROUP_ALWAYS || package->chosen;
+}
+
+void setup_packages_choose(SetupPackageList *list, uint32_t group, bool chosen)
+{
+    for (uint32_t i = 0; i < list->count; i++) {
+        if (list->packages[i].group == group) {
+            list->packages[i].chosen = chosen;
+        }
+    }
+}
+
+setup_choice_t setup_packages_choice(const SetupPackageList *list, uint32_t group)
+{
+    bool some = false;
+    bool all = true;
+
+    for (uint32_t i = 0; i < list->count; i++) {
+        if (list->packages[i].group == group) {
+            bool installed = setup_packages_installs(list, i);
+
+            some = some || installed;
+            all = all && installed;
+        }
+    }
+
+    return !some ? SetupChoiceNone : all ? SetupChoiceAll : SetupChoicePart;
 }
 
 static char capital(char c)
@@ -324,17 +380,36 @@ bool setup_packages_target(const char *name, uint32_t name_length, const char *d
     return setup_paths_entry(out + entry);
 }
 
-SetupPackageSize setup_packages_size(const char *text, uint32_t length, uint32_t group,
-                                     bool sources)
+static void add_size(SetupPackageSize *size, const SetupPackageSize *more)
+{
+    size->bytes += more->bytes;
+    size->count += more->count;
+}
+
+SetupPackageSize setup_packages_group_size(const SetupPackageList *list, uint32_t group)
+{
+    bool none = setup_packages_choice(list, group) == SetupChoiceNone;
+    SetupPackageSize size = {0, 0};
+
+    for (uint32_t i = 0; i < list->count; i++) {
+        if (list->packages[i].group == group && (none || setup_packages_installs(list, i))) {
+            add_size(&size, &list->packages[i].files);
+        }
+    }
+
+    return size;
+}
+
+SetupPackageSize setup_packages_installed_size(const SetupPackageList *list, bool sources)
 {
     SetupPackageSize size = {0, 0};
-    SetupPackage package;
-    uint32_t cursor = 0;
 
-    while (setup_packages_next(text, length, &cursor, &package) == SetupPackagesOk) {
-        if (package.group == group) {
-            size.bytes += package.files.bytes + (sources ? package.sources.bytes : 0);
-            size.count += package.files.count + (sources ? package.sources.count : 0);
+    for (uint32_t i = 0; i < list->count; i++) {
+        if (setup_packages_installs(list, i)) {
+            add_size(&size, &list->packages[i].files);
+            if (sources) {
+                add_size(&size, &list->packages[i].sources);
+            }
         }
     }
 

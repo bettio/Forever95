@@ -156,8 +156,7 @@ typedef struct SetupState
     BOOL cd_start;
     SetupMedia media;
     SetupDisk disk;
-    /* FreeDOS's package groups chosen, a bit each in the CD's order, and their sources. */
-    DWORD groups;
+    /* The sources of FreeDOS's packages chosen (media) are too. */
     BOOL sources;
     /* What the CD brings is on the disk, which starts Forever95. */
     BOOL installed;

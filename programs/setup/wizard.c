@@ -267,19 +267,17 @@ static void size_text(DWORD kilobytes, char *text)
 
 static void read_groups(HWND dialog, SetupState *state)
 {
-    state->groups = 0;
     for (int group = 0; group < SETUP_GROUPS_MOST; group++) {
-        if (IsDlgButtonChecked(dialog, SETUP_ID_GROUP_FIRST + group) == BST_CHECKED) {
-            state->groups |= 1UL << group;
-        }
+        setup_packages_choose(&state->media.packages, (uint32_t) group,
+                              IsDlgButtonChecked(dialog, SETUP_ID_GROUP_FIRST + group) ==
+                                  BST_CHECKED);
     }
     state->sources = IsDlgButtonChecked(dialog, SETUP_ID_SOURCES) == BST_CHECKED;
 }
 
 static DWORD room_needed(const SetupState *state)
 {
-    return setup_media_room(&state->media, state->groups, state->sources,
-                            state->disk.cluster_bytes) +
+    return setup_media_room(&state->media, state->sources, state->disk.cluster_bytes) +
            ROOM_SPARE_KB;
 }
 
@@ -293,8 +291,7 @@ static void show_room(HWND dialog, SetupState *state)
     char text[96];
 
     read_groups(dialog, state);
-    size_text(setup_media_room(media, state->groups, TRUE, cluster) -
-                  setup_media_room(media, state->groups, FALSE, cluster),
+    size_text(setup_media_room(media, TRUE, cluster) - setup_media_room(media, FALSE, cluster),
               text);
     SetDlgItemTextA(dialog, SETUP_ID_GROUP_SIZE_FIRST + SETUP_GROUPS_MOST, text);
     size_text(room_needed(state), needed);
@@ -304,25 +301,22 @@ static void show_room(HWND dialog, SetupState *state)
 }
 
 /* FreeDOS's groups as the CD lists them, all of them chosen at first. */
-static void name_groups(HWND dialog, SetupState *state)
+static void name_groups(HWND dialog, const SetupState *state)
 {
     const SetupMedia *media = &state->media;
     char name[SETUP_GROUP_NAME];
     char size[24];
 
     for (int group = 0; group < SETUP_GROUPS_MOST; group++) {
-        if (!setup_packages_group(media->packages, media->packages_length, (uint32_t) group,
-                                  name)) {
+        if (!setup_packages_group(media->freedos, media->freedos_length, (uint32_t) group, name)) {
             break;
         }
         SetDlgItemTextA(dialog, SETUP_ID_GROUP_FIRST + group, name);
         CheckDlgButton(dialog, SETUP_ID_GROUP_FIRST + group, BST_CHECKED);
-        size_text(setup_packages_room(setup_packages_size(media->packages, media->packages_length,
-                                                          (uint32_t) group, false),
+        size_text(setup_packages_room(setup_packages_group_size(&media->packages, (uint32_t) group),
                                       state->disk.cluster_bytes),
                   size);
         SetDlgItemTextA(dialog, SETUP_ID_GROUP_SIZE_FIRST + group, size);
-        state->groups |= 1UL << group;
     }
 }
 
@@ -333,7 +327,7 @@ static void show_groups(HWND dialog, const SetupState *state, BOOL shown)
 
     for (int group = 0; group < SETUP_GROUPS_MOST; group++) {
         BOOL there =
-            shown && setup_packages_group(state->media.packages, state->media.packages_length,
+            shown && setup_packages_group(state->media.freedos, state->media.freedos_length,
                                           (uint32_t) group, name);
 
         show(dialog, SETUP_ID_GROUP_FIRST + group, there);
