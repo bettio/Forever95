@@ -518,6 +518,21 @@ bool gui_window_shown(GuiWindows *windows, const GuiWindow *window)
     return false;
 }
 
+bool gui_window_drawn(GuiWindows *windows, const GuiWindow *window)
+{
+    if (!gui_window_shown(windows, window)) {
+        return false;
+    }
+    for (const GuiWindow *up = gui_window_parent(windows, window); up != NULL;
+         up = gui_window_parent(windows, up)) {
+        if ((up->style & WS_MINIMIZE) != 0) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 /* The next sibling below @p window in its family, or NULL. */
 static GuiWindow *sibling_below(GuiWindows *windows, const GuiWindow *window)
 {

@@ -12378,6 +12378,7 @@ static const StatusCheck gui_clip_paint_checks[] = {
     {"gui_clip_order", APP_GUI_CLIP_ORDER},
     {"gui_clip_shown", APP_GUI_CLIP_SHOWN},
     {"gui_clip_shown_inactive", APP_GUI_CLIP_SHOWN_INACTIVE},
+    {"gui_clip_moved_kept", APP_GUI_CLIP_MOVED_KEPT},
 };
 
 #define GUI_CLIP_PAINT_CHECKS_LEN (sizeof(gui_clip_paint_checks) / sizeof(gui_clip_paint_checks[0]))

@@ -768,6 +768,16 @@ static void test_children(void)
     a->visible = true;
     host_expect("and shows them again", gui_window_shown(&windows, nested));
 
+    host_expect("what is shown is drawn", gui_window_drawn(&windows, nested));
+    a->style = WS_MINIMIZE;
+    host_expect("a minimized parent has nothing of its children to draw",
+                gui_window_drawn(&windows, a) && gui_window_shown(&windows, nested) &&
+                    !gui_window_drawn(&windows, first) && !gui_window_drawn(&windows, nested));
+    a->style = 0;
+    first->visible = false;
+    host_expect("nor has a hidden one", !gui_window_drawn(&windows, nested));
+    first->visible = true;
+
     gui_window_free(&windows, a->hwnd);
     host_expect("an orphan is never seen",
                 !gui_window_shown(&windows, first) && gui_window_parent(&windows, first) == NULL);

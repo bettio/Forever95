@@ -2050,6 +2050,7 @@
 #define APP_GUI_CLIP_ORDER 0x0080
 #define APP_GUI_CLIP_SHOWN 0x0100
 #define APP_GUI_CLIP_SHOWN_INACTIVE 0x0200
+#define APP_GUI_CLIP_MOVED_KEPT 0x0400
 
 /* user.char_class, one bit per rule of IsCharLowerA and IsCharAlphaNumericA. */
 #define APP_CHAR_CLASS_LOWER 0x0001

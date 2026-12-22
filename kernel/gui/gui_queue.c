@@ -305,15 +305,16 @@ static bool take_posted(GuiQueue *queue, const GuiFilter *filter, bool remove, M
 /*
  * The top window first: USER looks for a window to paint from the top of the
  * stack down (Q09EXPOS, where the window moved away painted before the one
- * it uncovered), and a parent before its children, which draw over it.
+ * it uncovered), and a parent before its children, which draw over it. None
+ * inside a minimized window is asked (Q41MDIB, mintop).
  */
 static GuiWindow *paint_candidate(const GuiQueue *queue, GuiWindows *windows,
                                   const GuiFilter *filter)
 {
     for (GuiWindow *window = gui_window_next_in_paint_order(windows, NULL); window != NULL;
          window = gui_window_next_in_paint_order(windows, window)) {
-        if (window->owner_tid == queue->tid && gui_window_shown(windows, window) &&
-            gui_paint_wanted(window) && allows(filter, window->hwnd, WM_PAINT)) {
+        if (window->owner_tid == queue->tid && gui_paint_wanted(window) &&
+            allows(filter, window->hwnd, WM_PAINT) && gui_window_drawn(windows, window)) {
             return window;
         }
     }

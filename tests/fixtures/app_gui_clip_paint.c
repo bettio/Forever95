@@ -10,10 +10,11 @@
  * What a window that clips its children, and its children, are told of their
  * frames and backgrounds inside the calls that place or destroy them, as
  * Q48CCA saw Windows 95 tell its controls' parent and its controls. A child
- * resized and left owing any of itself has its parent erased first: one
- * moved as well is drawn whole, one grown in place by part, and one that
- * never painted owes its whole frame again. One with no frame that only
- * shrank, owing nothing, is told nothing. What a child's going uncovers of a
+ * resized and left owing any of itself has its parent erased first: one of a
+ * class that redraws is drawn whole, one of another grown in place by part,
+ * and one that never painted owes its whole frame again. One with no frame
+ * that only shrank, moved or not, takes its pixels with it and is told
+ * nothing. What a child's going uncovers of a
  * sibling is repaired at once, after the parent. A child under what its
  * parent owed is told again when the parent is resized. A sibling under a
  * child drawn after its parent is drawn again with it. Every window is told
@@ -98,6 +99,8 @@ __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 #define SW_SHOW 5
 #define SW_SHOWNOACTIVATE 4
 #define COLOR_WINDOW 5
+#define CS_VREDRAW 0x0001UL
+#define CS_HREDRAW 0x0002UL
 
 #define TOLD_MAX 16
 /* NCPAINT for the whole window, by its wParam of 1, and by a region. */
@@ -148,11 +151,11 @@ static long __stdcall told_proc(void *hwnd, unsigned int message, unsigned int w
     return DefWindowProcA(hwnd, message, wparam, lparam);
 }
 
-static void register_class(const char *name)
+static void register_class(const char *name, unsigned long style)
 {
     WNDCLASSA wc;
 
-    wc.style = 0;
+    wc.style = style;
     wc.lpfnWndProc = (void *) told_proc;
     wc.cbClsExtra = 0;
     wc.cbWndExtra = 0;
@@ -165,10 +168,15 @@ static void register_class(const char *name)
     RegisterClassA(&wc);
 }
 
+static void *child_of(const char *name, long id, int x, int y, int cx, int cy)
+{
+    return CreateWindowExA(0, name, "", WS_CHILD | WS_VISIBLE, x, y, cx, cy, parent, (void *) id,
+                           GetModuleHandleA(0), 0);
+}
+
 static void *child(long id, int x, int y, int cx, int cy)
 {
-    return CreateWindowExA(0, "F95_CLIP_K", "", WS_CHILD | WS_VISIBLE, x, y, cx, cy, parent,
-                           (void *) id, GetModuleHandleA(0), 0);
+    return child_of("F95_CLIP_K", id, x, y, cx, cy);
 }
 
 /* Every paint owed, painted, so that nothing is owed before a step. */
@@ -203,16 +211,33 @@ static int told_exactly(const long *expected, unsigned int pairs)
     return 1;
 }
 
-/* Moved and narrowed: the parent erased first, then the child drawn whole. */
-static unsigned long check_moved(void *k1)
+/*
+ * Moved and narrowed, of a class that redraws, as the controls' (Q48CCA): the
+ * parent erased first, then the child drawn whole.
+ */
+static unsigned long check_moved(void)
 {
     static const long expected[] = {0, ERASED, 1, NC_WHOLE, 1, ERASED};
+    void *k1 = child_of("F95_CLIP_R", 1, 10, 10, 100, 20);
 
     pump();
     listen();
     SetWindowPos(k1, 0, 20, 15, 80, 20, SWP_NOZORDER | SWP_NOACTIVATE);
 
-    return told_exactly(expected, 3) ? APP_GUI_CLIP_MOVED : 0;
+    return k1 != 0 && told_exactly(expected, 3) ? APP_GUI_CLIP_MOVED : 0;
+}
+
+/* The same of a class that does not: its pixels go with it, and it is told nothing (PROVISIONAL). */
+static unsigned long check_moved_kept(void)
+{
+    static const long expected[] = {0, ERASED};
+    void *k9 = child(9, 150, 10, 100, 20);
+
+    pump();
+    listen();
+    SetWindowPos(k9, 0, 160, 15, 80, 20, SWP_NOZORDER | SWP_NOACTIVATE);
+
+    return k9 != 0 && told_exactly(expected, 1) ? APP_GUI_CLIP_MOVED_KEPT : 0;
 }
 
 /* Grown in place, of a class that does not redraw: the parent first, then the child by part. */
@@ -384,21 +409,21 @@ static unsigned long check_shown_inactive(void)
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
-    void *k1;
     void *k2;
 
-    register_class("F95_CLIP_P");
-    register_class("F95_CLIP_K");
+    register_class("F95_CLIP_P", 0);
+    register_class("F95_CLIP_K", 0);
+    register_class("F95_CLIP_R", CS_HREDRAW | CS_VREDRAW);
     parent = CreateWindowExA(0, "F95_CLIP_P", "clip",
                              WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_VISIBLE, 40, 40, 400, 300,
                              0, 0, GetModuleHandleA(0), 0);
-    k1 = parent != 0 ? child(1, 10, 10, 100, 20) : 0;
     k2 = parent != 0 ? child(2, 10, 50, 100, 20) : 0;
-    if (parent == 0 || k1 == 0 || k2 == 0) {
+    if (parent == 0 || k2 == 0) {
         ExitProcess(APP_CHECKS_STATUS(0));
     }
 
-    checks |= check_moved(k1);
+    checks |= check_moved();
+    checks |= check_moved_kept();
     checks |= check_grown(k2);
     checks |= check_shrunk(k2);
     checks |= check_never_painted();

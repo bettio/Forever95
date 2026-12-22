@@ -385,7 +385,6 @@ void user32_maximize_window(const GuiCall *call, uint32_t hwnd)
 }
 
 /* What a minimize and a restore from it add to their placements (Q41MDIB, mintop, restoretop). */
-#define SWP_NOCOPYBITS 0x0100U
 #define SWP_MINIMIZING                                                                             \
     (SWP_STATECHANGED | SWP_NOCOPYBITS | SWP_SHOWWINDOW | SWP_FRAMECHANGED | SWP_NOACTIVATE)
 #define SWP_OPENING (SWP_STATECHANGED | SWP_NOCOPYBITS | SWP_FRAMECHANGED)

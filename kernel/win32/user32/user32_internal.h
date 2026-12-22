@@ -339,6 +339,29 @@ void user32_repairs_add(User32Repairs *repairs, uint32_t hwnd);
  */
 void user32_repairs_run(const GuiCall *call, const User32Repairs *repairs);
 
+/* Whether a window owes a paint of all of itself, whatever it has been told since. */
+bool user32_owes_whole(const GuiWindow *window);
+
+/**
+ * @brief What a placement touched in a window that clips its children, handed to them and to it
+ *
+ * @param area The touched area, a region of the pool in screen coordinates; the
+ *             children's shares are taken out of it
+ */
+void user32_share_out(const GuiCall *call, GuiWindow *window, uint32_t area);
+
+/* A window owes all of itself, frame and background, and those inside it with it. */
+void user32_owe_whole(const GuiCall *call, GuiWindow *window);
+
+/**
+ * @brief Draw now the frames and backgrounds that a window owes, and its children's if it clips
+ *        them
+ */
+void user32_paint_now(const GuiCall *call, uint32_t hwnd);
+
+/* The same for the children alone. */
+void user32_repair_children(const GuiCall *call, uint32_t hwnd);
+
 /*
  * Add what an area of the screen covers of a window's client to its update
  * region, and with @p children the same for every visible child it reaches,

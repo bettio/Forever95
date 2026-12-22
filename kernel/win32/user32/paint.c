@@ -666,7 +666,11 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
     char title[CAPTION_TEXT_SIZE];
     const GuiWindow *window = user32_window(hwnd);
 
-    if (window == NULL || !window->visible) {
+    /*
+     * Under a hidden parent, or in a minimized one, nothing is drawn, nor its
+     * title asked for (Q41MDIB, max_next and mintop).
+     */
+    if (window == NULL || !gui_window_drawn(&user32_desktop()->windows, window)) {
         return;
     }
     if (!caption_only && window->menu != 0 && (window->style & WS_MINIMIZE) == 0) {
@@ -1358,6 +1362,10 @@ void user32_repair_now(const GuiCall *call, uint32_t hwnd)
     }
 
     window = user32_window(hwnd);
+    /* A minimized window has no background to erase (Q41MDIB, minimize). */
+    if (window != NULL && (window->style & WS_MINIMIZE) != 0) {
+        window->update_erase = false;
+    }
     if (window != NULL && window->update_erase) {
         (void) user32_erase(call, hwnd);
     }
@@ -1444,6 +1452,261 @@ void user32_repairs_run(const GuiCall *call, const User32Repairs *repairs)
     for (uint32_t index = 0; index < count; index++) {
         user32_repair_now(call, ordered[index]);
     }
+}
+
+/*
+ * Whether a window owes all of itself: its whole frame, or everything of its
+ * client that its parents let show, whatever it has been told of its frame
+ * since (Q40MDI, mk_b: a child brought up before it ever painted is told its
+ * whole frame again).
+ */
+bool user32_owes_whole(const GuiWindow *window)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+
+    if (window->frame_whole) {
+        return true;
+    }
+    if (gui_rect_is_empty(window->client)) {
+        return window->paint_owed;
+    }
+
+    RECT showing = gui_rect_offset(within_parents(windows, window, window->client),
+                                   -window->client.left, -window->client.top);
+
+    return !gui_rect_is_empty(showing) && window->update_region == 0 &&
+           gui_rect_equal(gui_rect_intersect(window->update, showing), showing);
+}
+
+/* How many pixels of a region lie inside a rectangle. */
+static uint32_t pixels_inside(uint32_t region, RECT rect)
+{
+    const GuiRgn *rgn = user32_region(region);
+    uint32_t pixels = 0;
+
+    for (uint32_t index = 0; rgn != NULL && index < rgn->count; index++) {
+        RECT part = gui_rect_intersect(rgn->rects[index], rect);
+
+        if (!gui_rect_is_empty(part)) {
+            pixels += (uint32_t) (part.right - part.left) * (uint32_t) (part.bottom - part.top);
+        }
+    }
+
+    return pixels;
+}
+
+/* A window owes an area, or all of itself, erased first, and its frame when @p framed. */
+static void owe_share(const GuiCall *call, GuiWindow *window, uint32_t area, bool whole,
+                      bool framed)
+{
+    const GuiRgn *rgn = user32_region(area);
+    /* A part added to what is owed whole leaves it so, and no part makes it whole (icon_dbl). */
+    bool owed_whole = whole || user32_owes_whole(window);
+
+    if (whole) {
+        user32_invalidate_client(window, window->window, true, false);
+    } else {
+        for (uint32_t index = 0; rgn != NULL && index < rgn->count; index++) {
+            user32_invalidate_client(window, rgn->rects[index], true, false);
+        }
+    }
+    /* Touched on its frame alone, it is erased all the same (Q41MDIB, max: f). */
+    window->update_erase = true;
+    if (framed && owed_whole) {
+        window->frame_whole = true;
+    } else if (framed && rgn != NULL) {
+        window->frame_dirty = true;
+        window->frame_area = gui_rect_union(window->frame_area, rgn->box);
+    }
+    if (window->owner_tid != call->context.tid) {
+        user32_queue_changed(window->owner_tid);
+    }
+}
+
+typedef struct ShareTurn
+{
+    uint32_t left;
+    bool whole;
+} ShareTurn;
+
+static bool anything_left(uint32_t region)
+{
+    const GuiRgn *rgn = user32_region(region);
+
+    return rgn != NULL && rgn->count != 0U;
+}
+
+static uint32_t rect_pixels(RECT rect)
+{
+    uint32_t width = (uint32_t) rect.right - (uint32_t) rect.left;
+    uint32_t height = (uint32_t) rect.bottom - (uint32_t) rect.top;
+
+    return width * height;
+}
+
+static bool hides_those_below(GuiWindows *windows, const GuiWindow *window)
+{
+    if ((window->ex_style & WS_EX_TRANSPARENT) != 0U) {
+        return false;
+    }
+
+    const GuiWindow *parent = gui_window_parent(windows, window);
+
+    if (parent == NULL) {
+        return true;
+    }
+
+    return (window->style & WS_CLIPSIBLINGS) != 0U && (parent->style & WS_CLIPCHILDREN) != 0U;
+}
+
+static bool begin_turn(ShareTurn *turn, RECT share, uint32_t area, bool whole)
+{
+    turn->left = area;
+    turn->whole = whole;
+    if (gui_rect_is_empty(share) || !anything_left(area)) {
+        return false;
+    }
+
+    uint32_t full = rect_pixels(share);
+    bool owes = full != 0U;
+
+    if (owes && !whole) {
+        uint32_t left = pixels_inside(turn->left, share);
+
+        turn->whole = left == full;
+        owes = left != 0U;
+    }
+
+    return owes;
+}
+
+/*
+ * An area is shared out from the top window down: each owes what of it shows
+ * there, and one with WS_CLIPCHILDREN only what the windows inside it leave. One
+ * whose whole part is in the area owes all of itself, and so does everything
+ * inside it, covered or not (Q41MDIB, mdirestore: b and a under c). What a
+ * window takes is gone for those below it and for its parent (Q40MDI, mk_b:
+ * nothing is erased behind a new child). A child takes nothing if it does not
+ * clip its siblings (Q32SBAR, showbar; Q48CCA, updown) or its parent does not
+ * clip its children, and a transparent window never does. Answers whether some
+ * of the area is left.
+ */
+static bool give_turn(const GuiCall *call, GuiWindow *window, RECT share, uint32_t area, bool whole,
+                      bool framed)
+{
+    ShareTurn turn;
+
+    if (!begin_turn(&turn, share, area, whole)) {
+        return anything_left(area);
+    }
+
+    GuiWindows *windows = &user32_desktop()->windows;
+    bool clips_children = (window->style & WS_CLIPCHILDREN) != 0U;
+
+    if (!clips_children) {
+        owe_share(call, window, turn.left, turn.whole, framed);
+    }
+
+    /* The share is already cut to what can show, so the limits from further up reach the
+       children through it. */
+    RECT within = gui_rect_intersect(share, window->client);
+
+    for (uint32_t depth = 0U; anything_left(turn.left); depth++) {
+        GuiWindow *child = gui_window_child_at(windows, window, depth);
+
+        if (child == NULL) {
+            break;
+        }
+        if (child->visible) {
+            (void) give_turn(call, child, gui_rect_intersect(child->window, within), turn.left,
+                             turn.whole, true);
+        }
+    }
+
+    if (clips_children && anything_left(turn.left)) {
+        owe_share(call, window, turn.left, turn.whole, framed);
+    }
+
+    if (hides_those_below(windows, window)) {
+        (void) user32_region_combine_rect(turn.left, share, GUI_RGN_DIFF);
+    }
+
+    return anything_left(area);
+}
+
+/* The same for a window by itself, its share what lies in @p within. */
+static bool give_area(const GuiCall *call, GuiWindow *window, RECT within, uint32_t area,
+                      bool whole, bool framed)
+{
+    RECT share = gui_rect_intersect(window->window, within);
+
+    return give_turn(call, window, share, area, whole, framed);
+}
+
+void user32_share_out(const GuiCall *call, GuiWindow *window, uint32_t area)
+{
+    RECT share = within_parents(&user32_desktop()->windows, window, window->client);
+
+    (void) give_turn(call, window, share, area, false, false);
+}
+
+void user32_owe_whole(const GuiCall *call, GuiWindow *window)
+{
+    RECT within = within_parents(&user32_desktop()->windows, window, window->window);
+    uint32_t area = user32_region_new();
+
+    (void) user32_region_set_rect(area, within);
+    (void) give_area(call, window, within, area, true, true);
+    user32_region_free(area);
+}
+
+/*
+ * The children of a window that clips them are drawn with it, frame and
+ * background, and theirs if they clip theirs too (Q30DRAW, show: p's q).
+ */
+void user32_repair_children(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    GuiWindowList children;
+    const GuiWindow *window = user32_window(hwnd);
+
+    /* What a minimized window holds does not show (Q41MDIB, mintop). */
+    if (window == NULL || (window->style & (WS_CLIPCHILDREN | WS_MINIMIZE)) != WS_CLIPCHILDREN) {
+        return;
+    }
+    gui_window_list_start(windows, &children);
+    for (uint32_t depth = 0;; depth++) {
+        const GuiWindow *child = gui_window_child_at(windows, window, depth);
+
+        if (child == NULL) {
+            break;
+        }
+        if (child->visible) {
+            gui_window_list_add(windows, &children, child);
+        }
+    }
+    for (uint32_t index = 0; index < children.count; index++) {
+        uint32_t child = gui_window_list_hwnd(windows, &children, index);
+
+        user32_repair_now(call, child);
+        user32_repair_children(call, child);
+    }
+}
+
+void user32_paint_now(const GuiCall *call, uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    /* What a parent that does not clip it still owes is painted over it: it waits for that. */
+    for (const GuiWindow *parent = window != NULL ? user32_window(window->parent) : NULL;
+         parent != NULL && (parent->style & WS_CLIPCHILDREN) == 0;
+         parent = user32_window(parent->parent)) {
+        if (gui_update_pending(parent)) {
+            return;
+        }
+    }
+    user32_repair_now(call, hwnd);
+    user32_repair_children(call, hwnd);
 }
 
 void user32_uncover(const GuiCall *call, RECT area, uint32_t gone)

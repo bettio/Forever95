@@ -256,6 +256,11 @@ typedef struct GuiWindow
      * inside its client and took the style off its window.
      */
     bool edit_border;
+    /*
+     * A placement under way is about to bring this child up: asked again
+     * from inside its WM_CHILDACTIVATE, that changes nothing (Q40MDI act_msg).
+     */
+    bool raising;
     /* GWL_USERDATA: whatever the program keeps there. */
     uint32_t user_data;
     /*
@@ -538,6 +543,12 @@ GuiWindow *gui_window_child_at(GuiWindows *windows, const GuiWindow *parent, uin
  * @brief Whether a window can be seen at all: it and every parent visible
  */
 bool gui_window_shown(GuiWindows *windows, const GuiWindow *window);
+
+/**
+ * @brief Whether a window has anything to draw on: it is shown, and none of
+ *        its parents is minimized
+ */
+bool gui_window_drawn(GuiWindows *windows, const GuiWindow *window);
 
 /**
  * @brief The next window after @p window in painting order, or NULL
