@@ -205,6 +205,24 @@ DWORD kernel32_path_forms(const char *full, char *long_out, char *short_out);
 DWORD kernel32_entry_of(const char *full, FsFindEntry *entry_out);
 
 /**
+ * @brief FindFirstFileA's search for a full path, its last name the pattern
+ *
+ * The search is a handle of the running process's, as the call's own is: it
+ * is closed by FindClose, or when the process ends.
+ *
+ * @param[out] entry_out The first entry found
+ * @return ERROR_SUCCESS, or the search's error (ERROR_NOT_READY for a drive no server serves)
+ */
+DWORD kernel32_search_first(const char *full, FsFindEntry *entry_out, DWORD *handle_out);
+
+/**
+ * @brief The next entry of a search
+ *
+ * @return ERROR_SUCCESS, ERROR_NO_MORE_FILES at its end, or why there is none
+ */
+DWORD kernel32_search_next(DWORD handle, FsFindEntry *entry_out);
+
+/**
  * @brief A served drive's serial number, as GetVolumeInformationA gives it; 0 when it has none
  */
 uint32_t kernel32_volume_serial(uint8_t letter);

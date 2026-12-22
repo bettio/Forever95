@@ -1593,9 +1593,8 @@ BOOL WINAPI k32_DeleteFileA(const char *lpFileName)
 }
 
 /* The entry a search found, as WIN32_FIND_DATAA holds it; false for a block not the program's. */
-static bool put_find_data(const FsSlot *slot, void *lpFindFileData)
+static bool put_find_data(const FsFindEntry *entry, void *lpFindFileData)
 {
-    const FsFindEntry *entry = (const FsFindEntry *) slot->data;
     WIN32_FIND_DATAA data;
 
     memset(&data, 0, sizeof(data));
@@ -1665,6 +1664,46 @@ static DWORD find_device(device_name_t device, device_form_t form, const char *t
     return handle;
 }
 
+DWORD kernel32_search_first(const char *full, FsFindEntry *entry_out, DWORD *handle_out)
+{
+    volume_result_t result;
+    uint32_t epoch = volume_epoch((uint8_t) full[0]);
+    FsSlot *slot = volume_begin((uint8_t) full[0], &result);
+
+    if (slot == NULL) {
+        return ERROR_NOT_READY;
+    }
+    slot->op = FS_OP_FIND_FIRST;
+    memcpy(slot->name, full + 2, strlen(full + 2) + 1);
+
+    DWORD error = volume_ask(slot) == VolumeAnswered ? slot->error : ERROR_NOT_READY;
+
+    if (error == ERROR_SUCCESS && !found_entry(slot)) {
+        error = ERROR_GEN_FAILURE;
+    }
+    if (error == ERROR_SUCCESS) {
+        uint32_t search = slot->results[0];
+        FileObject *find = file_object_create_search(full[0], search, epoch);
+
+        if (find == NULL) {
+            volume_tell(full[0], FS_OP_FIND_CLOSE, search);
+            error = ERROR_NO_MORE_SEARCH_HANDLES;
+        } else {
+            *handle_out = handle_table_add(process_handles(), Win32HandleFind, find);
+            if (*handle_out == WIN32_HANDLE_NONE) {
+                file_object_release(find);
+                error = ERROR_NO_MORE_SEARCH_HANDLES;
+            }
+        }
+    }
+    if (error == ERROR_SUCCESS) {
+        memcpy(entry_out, slot->data, sizeof(*entry_out));
+    }
+    volume_end(slot);
+
+    return error;
+}
+
 /*
  * A served drive's server searches (Q56DIR find, Q69NAME wild); an answer
  * leaves the last error as it was. Elsewhere nothing is ever found: a name is
@@ -1675,7 +1714,6 @@ DWORD WINAPI k32_FindFirstFileA(const char *lpFileName, void *lpFindFileData)
     char full[FILE_PATH_MAX];
     DWORD error = ERROR_SUCCESS;
     char first;
-    volume_result_t result;
     device_form_t form;
     char device_text[DEVICE_NAME_SIZE];
     device_name_t device = device_of(lpFileName, &form, device_text);
@@ -1698,41 +1736,14 @@ DWORD WINAPI k32_FindFirstFileA(const char *lpFileName, void *lpFindFileData)
         return INVALID_HANDLE_VALUE;
     }
 
-    uint32_t epoch = volume_epoch((uint8_t) full[0]);
-    FsSlot *slot = volume_begin((uint8_t) full[0], &result);
+    FsFindEntry entry;
+    DWORD handle = WIN32_HANDLE_NONE;
 
-    if (slot == NULL) {
-        thread_set_last_error(ERROR_NOT_READY);
-        return INVALID_HANDLE_VALUE;
+    error = kernel32_search_first(full, &entry, &handle);
+    if (error == ERROR_SUCCESS && !put_find_data(&entry, lpFindFileData)) {
+        handle_table_close(process_handles(), handle);
+        error = ERROR_NOACCESS;
     }
-    slot->op = FS_OP_FIND_FIRST;
-    memcpy(slot->name, full + 2, strlen(full + 2) + 1);
-    error = volume_ask(slot) == VolumeAnswered ? slot->error : ERROR_NOT_READY;
-    if (error == ERROR_SUCCESS && !found_entry(slot)) {
-        error = ERROR_GEN_FAILURE;
-    }
-
-    uint32_t search = slot->results[0];
-    FileObject *find =
-        error == ERROR_SUCCESS ? file_object_create_search(full[0], search, epoch) : NULL;
-    uint32_t handle = WIN32_HANDLE_NONE;
-
-    if (error == ERROR_SUCCESS && find == NULL) {
-        volume_tell(full[0], FS_OP_FIND_CLOSE, search);
-        error = ERROR_NO_MORE_SEARCH_HANDLES;
-    }
-    if (find != NULL) {
-        handle = handle_table_add(process_handles(), Win32HandleFind, find);
-        if (handle == WIN32_HANDLE_NONE) {
-            file_object_release(find);
-            error = ERROR_NO_MORE_SEARCH_HANDLES;
-        } else if (!put_find_data(slot, lpFindFileData)) {
-            handle_table_close(process_handles(), handle);
-            handle = WIN32_HANDLE_NONE;
-            error = ERROR_NOACCESS;
-        }
-    }
-    volume_end(slot);
     if (error != ERROR_SUCCESS) {
         thread_set_last_error(error);
         return INVALID_HANDLE_VALUE;
@@ -2289,22 +2300,20 @@ DWORD WINAPI k32_GetShortPathNameA(const char *lpszLongPath, char *lpszShortPath
 }
 
 /* A handle that names no search is invalid (Q56DIR close2), and past the last entry 18. */
-BOOL WINAPI k32_FindNextFileA(DWORD hFindFile, void *lpFindFileData)
+DWORD kernel32_search_next(DWORD handle, FsFindEntry *entry_out)
 {
-    const Win32HandleEntry *entry = handle_table_find(process_handles(), hFindFile);
+    const Win32HandleEntry *entry = handle_table_find(process_handles(), handle);
     volume_result_t result;
 
     if (entry == NULL || entry->type != Win32HandleFind) {
-        thread_set_last_error(ERROR_INVALID_HANDLE);
-        return FALSE;
+        return ERROR_INVALID_HANDLE;
     }
 
     const FileObject *find = entry->object;
 
     /* A device's search found it alone, and ends as a search does (PROVISIONAL). */
     if (find->device != FILE_DEVICE_NONE) {
-        thread_set_last_error(ERROR_NO_MORE_FILES);
-        return FALSE;
+        return ERROR_NO_MORE_FILES;
     }
 
     /* A search an unmount closed, or a server that ended since, finds nothing more (ADR-183). */
@@ -2315,8 +2324,7 @@ BOOL WINAPI k32_FindNextFileA(DWORD hFindFile, void *lpFindFileData)
         slot = NULL;
     }
     if (slot == NULL) {
-        thread_set_last_error(ERROR_NOT_READY);
-        return FALSE;
+        return ERROR_NOT_READY;
     }
     slot->op = FS_OP_FIND_NEXT;
     slot->arguments[0] = find->open;
@@ -2326,10 +2334,22 @@ BOOL WINAPI k32_FindNextFileA(DWORD hFindFile, void *lpFindFileData)
     if (error == ERROR_SUCCESS && !found_entry(slot)) {
         error = ERROR_GEN_FAILURE;
     }
-    if (error == ERROR_SUCCESS && !put_find_data(slot, lpFindFileData)) {
-        error = ERROR_NOACCESS;
+    if (error == ERROR_SUCCESS) {
+        memcpy(entry_out, slot->data, sizeof(*entry_out));
     }
     volume_end(slot);
+
+    return error;
+}
+
+BOOL WINAPI k32_FindNextFileA(DWORD hFindFile, void *lpFindFileData)
+{
+    FsFindEntry entry;
+    DWORD error = kernel32_search_next(hFindFile, &entry);
+
+    if (error == ERROR_SUCCESS && !put_find_data(&entry, lpFindFileData)) {
+        error = ERROR_NOACCESS;
+    }
 
     return answered(error);
 }
