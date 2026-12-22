@@ -873,60 +873,6 @@ static void test_rle(void)
                 !gfx_rle_decode(cut_absolute, sizeof(cut_absolute), 8, 4, 3, out, 4));
 }
 
-/*
- * A run of a row is read and written as its pixels are one at a time, at
- * every depth a DIB section has, from a pixel that is not the row's first.
- */
-static void test_row_runs(void)
-{
-    static const GfxColor table[4] = {GFX_RGB(0, 0, 0), GFX_RGB(255, 255, 255), GFX_RGB(255, 0, 0),
-                                      GFX_RGB(0, 0, 255)};
-    static const GfxRowFormat formats[] = {
-        {1, table, 2, GfxFieldsNone}, {4, table, 4, GfxFieldsNone}, {8, table, 4, GfxFieldsNone},
-        {16, NULL, 0, GfxFieldsNone}, {16, NULL, 0, GfxFields555},  {16, NULL, 0, GfxFields565},
-        {24, NULL, 0, GfxFieldsNone}, {32, NULL, 0, GfxFieldsNone}, {32, NULL, 0, GfxFields888},
-    };
-    enum
-    {
-        WIDTH = 21,
-        FIRST = 3,
-        COUNT = 15
-    };
-
-    for (size_t f = 0; f < sizeof(formats) / sizeof(formats[0]); f++) {
-        const GfxRowFormat *format = &formats[f];
-        uint8_t one[WIDTH * 4];
-        uint8_t run[WIDTH * 4];
-        GfxColor colors[COUNT];
-        GfxColor read[COUNT];
-        char label[64];
-        bool same;
-
-        for (uint32_t i = 0; i < sizeof(one); i++) {
-            one[i] = (uint8_t) (i * 37U + 11U);
-        }
-        memcpy(run, one, sizeof(run));
-        for (uint32_t i = 0; i < COUNT; i++) {
-            colors[i] = GFX_RGB(i * 17U, 255U - i * 13U, i * 101U);
-            gfx_row_write(one, FIRST + i, format, colors[i]);
-        }
-        gfx_row_write_run(run, FIRST, COUNT, format, colors);
-        same = memcmp(one, run, sizeof(one)) == 0;
-
-        for (uint32_t i = 0; i < sizeof(one); i++) {
-            one[i] = (uint8_t) (i * 53U + 7U);
-        }
-        gfx_row_read_run(one, FIRST, COUNT, format, read);
-        for (uint32_t i = 0; i < COUNT; i++) {
-            same = same && read[i] == gfx_row_read(one, FIRST + i, format);
-        }
-
-        snprintf(label, sizeof(label), "row runs: %u bits, fields %u, as pixel by pixel",
-                 (unsigned) format->bits, (unsigned) format->fields);
-        host_expect(label, same);
-    }
-}
-
 /* How many of a brush's 64 cells are white, and whether each is as @p white says. */
 static uint32_t white_cells(const GfxBrush *brush, bool (*white)(uint32_t x, uint32_t y),
                             bool *as_said)
@@ -1363,11 +1309,189 @@ static void test_operations(void)
     }
 }
 
+/* ---- rows of every format ---------------------------------------------------- */
+
+/* Longer than GfxFoundColors has places. */
+#define ROW_PIXELS 700U
+#define ROW_FORMATS 1500U
+
+/* A format with its table, and a row of it with the colours to store there. */
+typedef struct RandomRow
+{
+    GfxColor table[256];
+    GfxRowFormat format;
+    uint8_t bytes[ROW_PIXELS * 4U];
+    uint32_t first;
+    uint32_t count;
+    GfxColor colors[ROW_PIXELS];
+} RandomRow;
+
+/* Tables as short and as long as they may be, with colours twice in them and their top bytes set.
+ */
+static void random_format(RandomRow *row)
+{
+    static const GfxRowFormat kinds[] = {
+        {1, NULL, 0, GfxFieldsNone}, {4, NULL, 0, GfxFieldsNone},  {8, NULL, 0, GfxFieldsNone},
+        {8, NULL, 0, GfxFieldsNone}, {16, NULL, 0, GfxFieldsNone}, {16, NULL, 0, GfxFields555},
+        {16, NULL, 0, GfxFields565}, {24, NULL, 0, GfxFieldsNone}, {32, NULL, 0, GfxFieldsNone},
+        {32, NULL, 0, GfxFields888},
+    };
+    static const uint32_t counts[] = {0, 1, 2, 3, 16, 40, 255, 256};
+
+    row->format = kinds[plain_random(sizeof(kinds) / sizeof(kinds[0]))];
+    if (row->format.bits > 8 || plain_random(16) == 0) {
+        return;
+    }
+    row->format.table = row->table;
+    row->format.table_count = plain_random(2) == 0
+                                  ? counts[plain_random(sizeof(counts) / sizeof(counts[0]))]
+                                  : 1U << row->format.bits;
+    for (uint32_t index = 0; index < 256; index++) {
+        row->table[index] = plain_color() ^ plain_random(2) << 30;
+    }
+    if (plain_random(3) == 0) {
+        row->table[0] = BLACK;
+        row->table[1] = WHITE;
+    }
+}
+
+/* Colours of the table, near them and any other, often one after the other the same. */
+static void random_colors(RandomRow *row)
+{
+    row->first = plain_random(20);
+    row->count = plain_random(4) == 0 ? ROW_PIXELS - row->first : plain_random(40);
+    for (uint32_t i = 0; i < sizeof(row->bytes); i++) {
+        row->bytes[i] = (uint8_t) plain_random(256);
+    }
+    for (uint32_t i = 0; i < row->count; i++) {
+        uint32_t which = plain_random(4);
+
+        if (which == 0 && i != 0) {
+            row->colors[i] = row->colors[i - 1U];
+        } else if (which == 1 && row->format.table_count != 0) {
+            row->colors[i] =
+                (row->table[plain_random(row->format.table_count)] ^ plain_random(4)) & 0x00FFFFFFU;
+        } else {
+            row->colors[i] = plain_color();
+        }
+    }
+}
+
+/* The table's nearest colour, the first of equals; but a black and white one has a rule of its own.
+ */
+static uint32_t nearest_as_said(const GfxRowFormat *format, GfxColor color)
+{
+    uint32_t nearest = 0;
+    uint32_t least = UINT32_MAX;
+
+    if (format->table_count == 2 && (format->table[0] & 0x00FFFFFFU) == BLACK &&
+        (format->table[1] & 0x00FFFFFFU) == WHITE) {
+        return gfx_mono_is_white(color) ? 1U : 0U;
+    }
+    for (uint32_t index = 0; index < format->table_count; index++) {
+        uint32_t distance = 0;
+
+        for (uint32_t shift = 0; shift < 24U; shift += 8U) {
+            int32_t gap = (int32_t) (color >> shift & 0xFFU) -
+                          (int32_t) (format->table[index] >> shift & 0xFFU);
+
+            distance += (uint32_t) (gap * gap);
+        }
+        if (distance < least) {
+            nearest = index;
+            least = distance;
+        }
+    }
+
+    return nearest;
+}
+
+/*
+ * Runs of rows of random formats: read, stored and settled as gfx_row_read
+ * and gfx_row_write do it a pixel at a time, nothing beside the run touched,
+ * and the index of the nearest colour as it is defined.
+ */
+static void test_random_rows(void)
+{
+    static GfxFoundColors found;
+    static RandomRow row;
+    bool same_read = true;
+    bool same_written = true;
+    bool same_settled = true;
+    bool nearest = true;
+
+    plain_seed = 2;
+    for (uint32_t round = 0; round < ROW_FORMATS * 3U; round++) {
+        static GfxColor read[ROW_PIXELS];
+        static uint8_t one_by_one[ROW_PIXELS * 4U];
+
+        /* Three rows of a format, so that what one looked for serves the next. */
+        if (round % 3U == 0) {
+            random_format(&row);
+            gfx_found_forget(&found);
+        }
+        random_colors(&row);
+
+        gfx_row_read_run(row.bytes, row.first, row.count, &row.format, read);
+        memcpy(one_by_one, row.bytes, sizeof(one_by_one));
+        for (uint32_t i = 0; i < row.count; i++) {
+            same_read = same_read && read[i] == gfx_row_read(row.bytes, row.first + i, &row.format);
+            nearest = nearest && gfx_row_index(&row.format, row.colors[i]) ==
+                                     nearest_as_said(&row.format, row.colors[i]);
+            gfx_row_write(one_by_one, row.first + i, &row.format, row.colors[i]);
+        }
+
+        gfx_row_write_run(row.bytes, row.first, row.count, &row.format, row.colors, &found);
+        same_written = same_written && memcmp(one_by_one, row.bytes, sizeof(one_by_one)) == 0;
+
+        gfx_row_settle(row.colors, row.count, &row.format, &found);
+        for (uint32_t i = 0; i < row.count; i++) {
+            same_settled = same_settled &&
+                           row.colors[i] == gfx_row_read(one_by_one, row.first + i, &row.format);
+        }
+    }
+    host_expect("rows: read in runs as a pixel at a time", same_read);
+    host_expect("rows: stored in runs as a pixel at a time", same_written);
+    host_expect("rows: settled to what a row gives back", same_settled);
+    host_expect("rows: a colour's index is its nearest's", nearest);
+}
+
+/*
+ * What was found in one table is not taken for another's, however often it
+ * was forgotten in between: also when the turns have come round to its own.
+ */
+static void test_found_turns(void)
+{
+    static const GfxColor tables[2][2] = {{GFX_RGB(255, 0, 0), GFX_RGB(0, 0, 255)},
+                                          {GFX_RGB(0, 0, 255), GFX_RGB(255, 0, 0)}};
+    static GfxFoundColors found;
+    bool right = true;
+
+    memset(&found, 0, sizeof(found));
+    for (uint32_t turns = 1; turns < 600; turns++) {
+        GfxColor color = GFX_RGB(255, 0, 0);
+
+        for (uint32_t which = 0; which < 2; which++) {
+            GfxRowFormat format = {8, tables[which], 2, GfxFieldsNone};
+            uint8_t index = 9;
+
+            for (uint32_t turn = 0; turn < turns; turn++) {
+                gfx_found_forget(&found);
+            }
+            gfx_row_write_run(&index, 0, 1, &format, &color, &found);
+            right = right && index == which;
+        }
+    }
+    host_expect("rows: a colour found is forgotten with its table", right);
+}
+
 void test_gfx_bitmap(void)
 {
     test_rle();
     test_dithered();
     test_operations();
+    test_random_rows();
+    test_found_turns();
     load_trace();
     host_expect("Q34BMP's trace is there", trace_count > 400);
     if (trace_count == 0) {
@@ -1381,6 +1505,5 @@ void test_gfx_bitmap(void)
     test_getdib();
     test_dib_blits();
     test_rows();
-    test_row_runs();
     test_obm();
 }

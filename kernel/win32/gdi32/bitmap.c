@@ -51,6 +51,9 @@ typedef struct Dib
 static Dib dib;
 static uint8_t row[DIB_ROW_MAX];
 
+/* The colours one call has looked for in the table of the rows it writes. */
+static GfxFoundColors found;
+
 /* A compressed DIB's rows, decoded once for the call that reads them (dib_unpack, dib_done). */
 static PhysRange unpacked_range;
 static const uint8_t *unpacked;
@@ -129,22 +132,20 @@ static bool dib_fields(const void *info, uint32_t header_size, uint32_t bits,
 static bool dib_table(const void *info, uint32_t header_size, uint32_t usage,
                       uint32_t rgb_entry_bytes, DWORD palette, Dib *out)
 {
-    const uint8_t *table = (const uint8_t *) info + header_size;
     uint32_t entry_bytes = usage == DIB_PAL_COLORS ? 2U : rgb_entry_bytes;
+    /* Colours in a table lie as a row's pixels do at 24 or 32 bits. */
+    GfxRowFormat entries = {rgb_entry_bytes * 8U, NULL, 0, GfxFieldsNone};
 
-    for (uint32_t index = 0; index < out->colors; index++) {
-        uint8_t entry[4];
+    if (!process_copy_in(row, (const uint8_t *) info + header_size, out->colors * entry_bytes)) {
+        return false;
+    }
+    if (usage != DIB_PAL_COLORS) {
+        gfx_row_read_run(row, 0, out->colors, &entries, out->table);
+    }
+    for (uint32_t index = 0; usage == DIB_PAL_COLORS && index < out->colors; index++) {
+        uint32_t entry = (uint32_t) row[index * 2U] | ((uint32_t) row[index * 2U + 1U] << 8);
 
-        if (!process_copy_in(entry, table + index * entry_bytes, entry_bytes)) {
-            return false;
-        }
-        if (usage == DIB_PAL_COLORS) {
-            uint32_t palette_index = (uint32_t) entry[0] | ((uint32_t) entry[1] << 8);
-
-            out->table[index] = gdi32_palette_color(palette, palette_index);
-        } else {
-            out->table[index] = GFX_RGB(entry[2], entry[1], entry[0]);
-        }
+        out->table[index] = gdi32_palette_color(palette, entry);
     }
     out->header_bytes = header_size + out->colors * entry_bytes;
 
@@ -319,39 +320,47 @@ static bool dib_scan(const Dib *source, const void *bits, uint32_t scan)
     return process_copy_in(row, (const uint8_t *) bits + scan * source->stride, source->stride);
 }
 
-/* The surface row a DIB's scan lands on. */
+/* The row a DIB's scan lands on, top row first; and the scan that lands on a row. */
 static uint32_t dib_row_of(const Dib *source, uint32_t scan)
 {
     return source->top_down ? scan : source->height - 1U - scan;
 }
 
+/* What a drawing that reads @p read of a DIB can have of it. */
+static GfxRect dib_part(const Dib *source, GfxRect read)
+{
+    return gfx_rect_intersect(read,
+                              gfx_rect(0, 0, (int32_t) source->width, (int32_t) source->height));
+}
+
 /*
- * A DIB's scans first .. first + count - 1 decoded into a scratch surface of
- * its whole size, top row first; the rows it does not hold stay black.
+ * A part of a DIB decoded, from the bits of its scans first .. first + count
+ * - 1, into a scratch surface as large as the part, top row first; the rows
+ * of it that the bits do not hold, or that cannot be read, are black.
  */
 static bool dib_surface(const Dib *source, const void *bits, uint32_t first, uint32_t count,
-                        PhysRange *range_out, GfxSurface *surface_out)
+                        GfxRect part, PhysRange *range_out, GfxSurface *surface_out)
 {
     GfxRowFormat format = dib_format(source);
+    uint32_t width = (uint32_t) (part.right - part.left);
+    uint32_t height = (uint32_t) (part.bottom - part.top);
 
     if (!dib_unpack(source, bits)) {
         return false;
     }
-    if (!user32_scratch(source->width, source->height, range_out, surface_out)) {
+    if (!user32_scratch(width, height, range_out, surface_out)) {
         dib_done();
         return false;
     }
     irq_window_enter();
-    memset(surface_out->pixels, 0, gfx_surface_size(surface_out));
-    for (uint32_t scan = first; scan < first + count && scan < source->height; scan++) {
-        if (!dib_scan(source, bits, scan - first)) {
-            break;
-        }
+    for (uint32_t y = 0; y < height; y++) {
+        GfxColor *pixels = gfx_surface_row(surface_out, y);
+        uint32_t scan = dib_row_of(source, (uint32_t) part.top + y);
 
-        uint32_t *pixels = gfx_surface_row(surface_out, dib_row_of(source, scan));
-
-        for (uint32_t x = 0; x < source->width; x++) {
-            pixels[x] = gfx_row_read(row, x, &format);
+        if (scan >= first && scan - first < count && dib_scan(source, bits, scan - first)) {
+            gfx_row_read_run(row, (uint32_t) part.left, width, &format, pixels);
+        } else {
+            memset(pixels, 0, width * GFX_BYTES_PER_PIXEL);
         }
     }
     irq_window_leave();
@@ -1207,22 +1216,15 @@ static void ddb_store(uint32_t handle, const GuiGdiBitmapInfo *info, const uint8
         return;
     }
     for (uint32_t y = 0; y < info->height && y * stride < bytes; y++) {
-        uint32_t *pixels = gfx_surface_row(&surface, y);
         uint32_t take = bytes - y * stride < own_stride ? bytes - y * stride : own_stride;
-
-        for (uint32_t x = 0; x < info->width; x++) {
-            gfx_row_write(row, x, &format, pixels[x]);
-        }
-        if (!process_copy_in(row, bits + y * stride, take)) {
-            return;
-        }
-
         /* A partial last row keeps the pixels its bytes do not reach. */
         uint32_t whole = take * 8U / depth_of(info);
 
-        for (uint32_t x = 0; x < info->width && x < whole; x++) {
-            pixels[x] = gfx_row_read(row, x, &format);
+        if (!process_copy_in(row, bits + y * stride, take)) {
+            return;
         }
+        gfx_row_read_run(row, 0, whole < info->width ? whole : info->width, &format,
+                         gfx_surface_row(&surface, y));
     }
     user32_bitmap_settle(handle, gfx_surface_bounds(&surface));
 }
@@ -1366,6 +1368,7 @@ LONG WINAPI g32_GetBitmapBits(DWORD hbmp, LONG cbBuffer, void *lpvBits)
         uint32_t stride = gfx_ddb_stride(object.bitmap.width, depth_of(&object.bitmap));
 
         user32_bitmap_pull(hbmp);
+        gfx_found_forget(&found);
         for (uint32_t y = 0; y < object.bitmap.height && stride <= DIB_ROW_MAX; y++) {
             uint32_t left = (uint32_t) cbBuffer - (uint32_t) copied;
             uint32_t take = stride < left ? stride : left;
@@ -1374,9 +1377,8 @@ LONG WINAPI g32_GetBitmapBits(DWORD hbmp, LONG cbBuffer, void *lpvBits)
                 break;
             }
             memset(row, 0, stride);
-            for (uint32_t x = 0; x < object.bitmap.width; x++) {
-                gfx_row_write(row, x, &format, gfx_surface_read(&surface, x, y));
-            }
+            gfx_row_write_run(row, 0, object.bitmap.width, &format, gfx_surface_row(&surface, y),
+                              &found);
             if (!process_copy_out((uint8_t *) lpvBits + copied, row, take)) {
                 break;
             }
@@ -1479,18 +1481,19 @@ LONG WINAPI g32_GetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLi
 
                 ok = process_copy_out(table_out + index * 4U, quad, sizeof(quad));
             }
+            gfx_found_forget(&found);
             for (uint32_t scan = uStartScan;
                  ok && lpvBits != NULL && scan < uStartScan + cScanLines && scan < info->height;
                  scan++) {
-                uint32_t y = top_down ? scan : info->height - 1U - scan;
+                const GfxColor *colors =
+                    gfx_surface_row(&surface, top_down ? scan : info->height - 1U - scan);
 
                 memset(row, 0, stride);
-                for (uint32_t x = 0; x < info->width; x++) {
-                    GfxColor color = gfx_surface_read(&surface, x, y);
-
-                    if (!keyed) {
-                        gfx_row_write(row, x, &format, color);
-                    } else if ((color & 0x00FFFFFFU) == (dc->background_color & 0x00FFFFFFU)) {
+                if (!keyed) {
+                    gfx_row_write_run(row, 0, info->width, &format, colors, &found);
+                }
+                for (uint32_t x = 0; keyed && x < info->width; x++) {
+                    if ((colors[x] & 0x00FFFFFFU) == (dc->background_color & 0x00FFFFFFU)) {
                         row[x / 8U] |= (uint8_t) (0x80U >> (x % 8U));
                     }
                 }
@@ -1545,9 +1548,7 @@ LONG WINAPI g32_SetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLi
             if (!dib_scan(&dib, lpvBits, scan - uStartScan)) {
                 break;
             }
-            for (uint32_t x = 0; x < info->width; x++) {
-                gfx_surface_row(&surface, y)[x] = gfx_row_read(row, x, &format);
-            }
+            gfx_row_read_run(row, 0, info->width, &format, gfx_surface_row(&surface, y));
             top = y < top ? y : top;
             bottom = y + 1U > bottom ? y + 1U : bottom;
             lines++;
@@ -1588,8 +1589,7 @@ LONG WINAPI g32_SetDIBitsToDevice(DWORD hdc, LONG XDest, LONG YDest, DWORD dwWid
     GuiDc *dc = gdi32_own_dc(&call, hdc);
 
     if (dc != NULL && dwWidth <= BITMAP_SIDE_MAX && dwHeight <= BITMAP_SIDE_MAX &&
-        dib_read(lpbmi, fuColorUse, dc->palette, &dib) &&
-        dib_surface(&dib, lpvBits, uStartScan, cScanLines, &range, &source.surface)) {
+        dib_read(lpbmi, fuColorUse, dc->palette, &dib)) {
         int32_t top = dib_top(&dib, YSrc, (int32_t) dwHeight);
         uint32_t first_row = dib_row_of(&dib, uStartScan);
         uint32_t last_scan = uStartScan + cScanLines - 1U;
@@ -1608,15 +1608,24 @@ LONG WINAPI g32_SetDIBitsToDevice(DWORD hdc, LONG XDest, LONG YDest, DWORD dwWid
         if (top + (rect.bottom - rect.top) > held_bottom) {
             rect.bottom = rect.top + (held_bottom - top);
         }
+
+        GfxRect part = dib_part(&dib, gfx_rect(XSrc, top, XSrc + (rect.right - rect.left),
+                                               top + (rect.bottom - rect.top)));
+
         source.screen = false;
         source.mono = false;
         source.key = 0;
         source.dib = true;
-        if (cScanLines != 0 && !gfx_rect_is_empty(rect)) {
-            blit(dc, rect, &source, XSrc, top, 0x00CC0020U, NULL);
-        }
-        user32_scratch_release(range);
         lines = (LONG) cScanLines;
+        if (cScanLines == 0 || gfx_rect_is_empty(part)) {
+            /* Nothing of it to draw. */
+        } else if (dib_surface(&dib, lpvBits, uStartScan, cScanLines, part, &range,
+                               &source.surface)) {
+            blit(dc, rect, &source, XSrc - part.left, top - part.top, 0x00CC0020U, NULL);
+            user32_scratch_release(range);
+        } else {
+            lines = 0;
+        }
     }
 
     gui_gateway_leave(&call);
@@ -1643,16 +1652,28 @@ LONG WINAPI g32_StretchDIBits(DWORD hdc, LONG XDest, LONG YDest, LONG nDestWidth
     GuiDc *dc = gdi32_own_dc(&call, hdc);
 
     if (dc != NULL && nSrcHeight >= 0 && nSrcWidth >= 0 &&
-        dib_read(lpBitsInfo, iUsage, dc->palette, &dib) &&
-        dib_surface(&dib, lpBits, 0, dib.height, &range, &source.surface)) {
+        dib_read(lpBitsInfo, iUsage, dc->palette, &dib)) {
+        int32_t x = gui_dc_screen_x(dc, XDest);
+        int32_t y = gui_dc_screen_y(dc, YDest);
+        int32_t top = dib_top(&dib, YSrc, nSrcHeight);
+        GfxRect part = dib_part(&dib, gfx_rect(XSrc, top, XSrc + nSrcWidth, top + nSrcHeight));
+
         source.screen = false;
         source.mono = false;
         source.key = 0;
         source.dib = true;
-        stretch(dc, gui_dc_screen_x(dc, XDest), gui_dc_screen_y(dc, YDest), nDestWidth, nDestHeight,
-                &source, XSrc, dib_top(&dib, YSrc, nSrcHeight), nSrcWidth, nSrcHeight, dwRop);
-        user32_scratch_release(range);
         lines = nSrcHeight;
+        if (!gfx_rop3_uses_source(rop_index(dwRop))) {
+            stretch(dc, x, y, nDestWidth, nDestHeight, NULL, 0, 0, 0, 0, dwRop);
+        } else if (gfx_rect_is_empty(part)) {
+            /* Nothing of it to draw. */
+        } else if (dib_surface(&dib, lpBits, 0, dib.height, part, &range, &source.surface)) {
+            stretch(dc, x, y, nDestWidth, nDestHeight, &source, XSrc - part.left, top - part.top,
+                    nSrcWidth, nSrcHeight, dwRop);
+            user32_scratch_release(range);
+        } else {
+            lines = 0;
+        }
     }
 
     gui_gateway_leave(&call);
@@ -1838,7 +1859,8 @@ bool gdi32_packed_surface(const void *packed, uint32_t usage, PhysRange *range_o
                           GfxSurface *surface_out)
 {
     return dib_read(packed, usage, 0, &dib) &&
-           dib_surface(&dib, (const uint8_t *) packed + dib.header_bytes, 0, dib.height, range_out,
+           dib_surface(&dib, (const uint8_t *) packed + dib.header_bytes, 0, dib.height,
+                       gfx_rect(0, 0, (int32_t) dib.width, (int32_t) dib.height), range_out,
                        surface_out);
 }
 
@@ -1869,11 +1891,8 @@ uint32_t gdi32_bitmap_from_packed(uint32_t pid, const void *packed)
             break;
         }
 
-        uint32_t *pixels = gfx_surface_row(&surface, dib_row_of(&dib, scan));
-
-        for (uint32_t x = 0; x < dib.width; x++) {
-            pixels[x] = gfx_row_read(row, x, &format);
-        }
+        gfx_row_read_run(row, 0, dib.width, &format,
+                         gfx_surface_row(&surface, dib_row_of(&dib, scan)));
     }
     user32_bitmap_settle(handle, gfx_surface_bounds(&surface));
     dib_done();

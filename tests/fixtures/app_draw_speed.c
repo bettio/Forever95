@@ -10,8 +10,8 @@
  * How long the window system takes to draw: fills, copies, a stretch, a
  * picture of a program's own, text, icons, a scroll, a caret typed along,
  * letters typed into a text box, a window moved over others, a menu opened,
- * and the whole screen painted again. Each is done a few times and leaves a
- * line,
+ * and the whole screen painted again; and a DIB section shown and drawn into.
+ * Each is done a few times and leaves a line,
  *
  *     SPEED:<width>x<height>|<what>|n=<times>|counts=<steps>
  *
@@ -139,6 +139,9 @@ __declspec(dllimport) long __stdcall ChangeDisplaySettingsA(void *lpDevMode, uns
 
 __declspec(dllimport) void *__stdcall CreateCompatibleDC(void *hdc);
 __declspec(dllimport) void *__stdcall CreateCompatibleBitmap(void *hdc, int nWidth, int nHeight);
+__declspec(dllimport) void *__stdcall CreateDIBSection(void *hdc, const void *pbmi,
+                                                       unsigned int iUsage, void **ppvBits,
+                                                       void *hSection, unsigned long dwOffset);
 __declspec(dllimport) void *__stdcall SelectObject(void *hdc, void *hgdiobj);
 __declspec(dllimport) int __stdcall DeleteObject(void *hObject);
 __declspec(dllimport) int __stdcall DeleteDC(void *hdc);
@@ -231,6 +234,9 @@ static struct
     unsigned long table[256];
 } picture_info;
 static unsigned char picture_bits[PICTURE_WIDTH * PICTURE_HEIGHT * 3];
+/* A DIB section of the same size and 8 bits, and the DC it is drawn into through. */
+static void *section_dc;
+static unsigned long *section_words;
 static char box_text[BOX_LINES * (LINE_LETTERS + 2) + 1];
 static void *box;
 static unsigned long menu_started;
@@ -285,8 +291,12 @@ static const Limit limits[] = {
     {"invert", 10000},
     {"sprite", 120},
     {"stretch", 7000},
-    {"picture_8", 5500},
-    {"picture_24", 5500},
+    {"picture_8", 1600},
+    {"picture_part", 100},
+    {"picture_24", 1700},
+    {"section_drawn", 25500},
+    {"section_filled", 4500},
+    {"section_shown", 1800},
     {"letter", 30},
     {"icon", 400},
     {"scroll_line", 1100},
@@ -513,6 +523,37 @@ static void draw_picture(int index)
                       picture_bits, &picture_info, 0);
 }
 
+/* A part of it as large as a sprite, as a game shows what has changed. */
+static void draw_picture_part(int index)
+{
+    (void) index;
+    SetDIBitsToDevice(screen_dc, 0, 0, SPRITE, SPRITE, 100, 100, 0, PICTURE_HEIGHT, picture_bits,
+                      &picture_info, 0);
+}
+
+/* GDI's drawing into the section, here a copy of many colours, each looked for in its table. */
+static void draw_section_drawn(int index)
+{
+    (void) index;
+    BitBlt(section_dc, 0, 0, PICTURE_WIDTH, PICTURE_HEIGHT, screen_dc, 0, 0, SRCCOPY);
+}
+
+static void draw_section_filled(int index)
+{
+    RECT all = {0, 0, PICTURE_WIDTH, PICTURE_HEIGHT};
+
+    FillRect(section_dc, &all, solid[index & 1]);
+}
+
+/* The section shown once the program has written every pixel of it, as a game does each frame. */
+static void draw_section_shown(int index)
+{
+    for (int word = 0; word < PICTURE_WIDTH * PICTURE_HEIGHT / 4; word++) {
+        section_words[word] = (unsigned long) (word + index) * 0x01010101UL;
+    }
+    BitBlt(screen_dc, 0, 0, PICTURE_WIDTH, PICTURE_HEIGHT, section_dc, 0, 0, SRCCOPY);
+}
+
 static void draw_box_typed(int index)
 {
     SendMessageA(box, WM_CHAR, (unsigned int) ('a' + index % 26), 1);
@@ -557,7 +598,7 @@ static void measure_menu(void)
     say("menu_open", (unsigned long) times, counts);
 }
 
-static void measure_picture(const char *what, unsigned int bits)
+static void set_picture(unsigned int bits)
 {
     picture_info.header[0] = sizeof(picture_info.header);
     picture_info.header[1] = PICTURE_WIDTH;
@@ -569,7 +610,28 @@ static void measure_picture(const char *what, unsigned int bits)
     for (unsigned long index = 0; index < sizeof(picture_bits); index++) {
         picture_bits[index] = (unsigned char) (index * 7);
     }
-    measure(what, 4, draw_picture);
+}
+
+static void measure_pictures(void)
+{
+    void *section;
+
+    set_picture(8);
+    measure("picture_8", 4, draw_picture);
+    measure("picture_part", 20, draw_picture_part);
+
+    section = CreateDIBSection(screen_dc, &picture_info, 0, (void **) &section_words, 0, 0);
+    section_dc = CreateCompatibleDC(screen_dc);
+    SelectObject(section_dc, section);
+
+    set_picture(24);
+    measure("picture_24", 4, draw_picture);
+    /* What the screen shows now has 256 colours the section's table has not. */
+    measure("section_drawn", 1, draw_section_drawn);
+    measure("section_filled", 4, draw_section_filled);
+    measure("section_shown", 4, draw_section_shown);
+    DeleteDC(section_dc);
+    DeleteObject(section);
 }
 
 /* Letters typed into the middle of a text box that shows two dozen lines, as Notepad's does. */
@@ -631,8 +693,7 @@ static void measure_canvas(void)
     measure("invert", 2, draw_invert);
     measure("sprite", 100, draw_sprite);
     measure("stretch", 1, draw_stretch);
-    measure_picture("picture_8", 8);
-    measure_picture("picture_24", 24);
+    measure_pictures();
     measure("letter", 200, draw_letter);
     measure("icon", 100, draw_icon);
     measure("scroll_line", 20, draw_scroll);

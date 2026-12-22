@@ -327,13 +327,44 @@ void gfx_row_write(uint8_t *row, uint32_t x, const GfxRowFormat *format, GfxColo
 void gfx_row_read_run(const uint8_t *row, uint32_t first, uint32_t count,
                       const GfxRowFormat *format, GfxColor *out);
 
+/* Twice the colours a table can have, so that each lies in its first place or near it. */
+#define GFX_FOUND_PLACES 512U
+
 /**
- * @brief Store @p count colours as the pixels of a row from @p first on
+ * @brief Colours already looked for in one format's table, with their indexes
  *
- * What gfx_row_write does one pixel at a time, in one pass.
+ * A colour is stored as the nearest of its table's, for which the whole
+ * table is searched: with this, once a colour and not once a pixel. Begun,
+ * and begun again for another table, by gfx_found_forget.
+ */
+typedef struct GfxFoundColors
+{
+    uint32_t turn;
+    uint32_t count;
+    uint32_t keys[GFX_FOUND_PLACES];
+    uint8_t indexes[GFX_FOUND_PLACES];
+} GfxFoundColors;
+
+void gfx_found_forget(GfxFoundColors *found);
+
+/**
+ * @brief Store @p count colours from pixel @p first of a row on
+ *
+ * What gfx_row_write stores one pixel at a time, in one pass, for a DIB
+ * section's rows written after every drawing into it.
+ *
+ * @param found The colours looked for since the format's first run
  */
 void gfx_row_write_run(uint8_t *row, uint32_t first, uint32_t count, const GfxRowFormat *format,
-                       const GfxColor *colors);
+                       const GfxColor *colors, GfxFoundColors *found);
+
+/**
+ * @brief Make @p count colours what a row of the format gives back of them
+ *
+ * What gfx_row_read reads where gfx_row_write has stored one.
+ */
+void gfx_row_settle(GfxColor *colors, uint32_t count, const GfxRowFormat *format,
+                    GfxFoundColors *found);
 
 /**
  * @brief The table index a colour is stored as

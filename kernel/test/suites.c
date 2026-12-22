@@ -11707,6 +11707,7 @@ static const StatusCheck gui_bitmap_checks[] = {
     {"bitmaps_limits", APP_GUI_BITMAPS_LIMITS},
     {"bitmaps_stack_balance", APP_GUI_BITMAPS_STACK_BALANCE},
     {"bitmaps_core", APP_GUI_BITMAPS_CORE},
+    {"bitmaps_dib_parts", APP_GUI_BITMAPS_DIB_PARTS},
 };
 
 #define GUI_BITMAP_CHECKS_LEN (sizeof(gui_bitmap_checks) / sizeof(gui_bitmap_checks[0]))

@@ -184,6 +184,8 @@ __declspec(dllimport) unsigned long __stdcall SetBkColor(void *hdc, unsigned lon
 #define SRCAND 0x008800C6UL
 #define DSTINVERT 0x00550009UL
 #define PATCOPY 0x00F00021UL
+#define WHITENESS 0x00FF0062UL
+#define BLACKNESS 0x00000042UL
 #define CLR_INVALID 0xFFFFFFFFUL
 
 #define RED 0x000000FFUL
@@ -513,6 +515,170 @@ static unsigned long check_core(void *window_dc)
                : 0;
 }
 
+#define PICTURE_CX 24
+#define PICTURE_CY 10
+#define FIELD_CX 60
+#define FIELD_CY 34
+
+/* A bitmap of the screen's depth in a DC of its own, to draw in and compare. */
+typedef struct
+{
+    void *dc;
+    void *bitmap;
+    unsigned long pixels[FIELD_CX * FIELD_CY];
+} Field;
+
+static Field whole;
+static Field drawn;
+static Field expected;
+static unsigned char picture[PICTURE_CX * PICTURE_CY * 3];
+
+static void field_open(Field *field, int width, int height)
+{
+    field->dc = CreateCompatibleDC(screen);
+    field->bitmap = CreateCompatibleBitmap(screen, width, height);
+    SelectObject(field->dc, field->bitmap);
+}
+
+static void field_close(Field *field)
+{
+    DeleteDC(field->dc);
+    DeleteObject(field->bitmap);
+}
+
+static void fields_clear(void)
+{
+    PatBlt(drawn.dc, 0, 0, FIELD_CX, FIELD_CY, WHITENESS);
+    PatBlt(expected.dc, 0, 0, FIELD_CX, FIELD_CY, WHITENESS);
+}
+
+static int fields_same(void)
+{
+    GetBitmapBits(drawn.bitmap, sizeof(drawn.pixels), drawn.pixels);
+    GetBitmapBits(expected.bitmap, sizeof(expected.pixels), expected.pixels);
+
+    return app_bytes_equal(drawn.pixels, expected.pixels, sizeof(drawn.pixels));
+}
+
+/* The picture's part with its top left corner at @p x and @p y, drawn as it is and stretched. */
+static int part_as_of_whole(int x, int y, int width, int height)
+{
+    int down = info.header.biHeight < 0;
+    int from = down ? y : PICTURE_CY - y - height;
+    int lines;
+    int same;
+
+    fields_clear();
+    CALL(lines = SetDIBitsToDevice(drawn.dc, 3, 2, (unsigned long) width, (unsigned long) height, x,
+                                   from, 0, PICTURE_CY, picture, &info, DIB_RGB_COLORS));
+    BitBlt(expected.dc, 3, 2, width, height, whole.dc, x, y, SRCCOPY);
+    same = lines == PICTURE_CY && fields_same();
+
+    /* Twice as wide and three times as high, mirrored; then shrunk to a half. */
+    fields_clear();
+    CALL(lines = StretchDIBits(drawn.dc, 55, 1, -2 * width, 3 * height, x, from, width, height,
+                               picture, &info, DIB_RGB_COLORS, SRCCOPY));
+    StretchBlt(expected.dc, 55, 1, -2 * width, 3 * height, whole.dc, x, y, width, height, SRCCOPY);
+    same = same && lines == height && fields_same();
+
+    fields_clear();
+    StretchDIBits(drawn.dc, 1, 1, width / 2, height / 2, x, from, width, height, picture, &info,
+                  DIB_RGB_COLORS, SRCCOPY);
+    StretchBlt(expected.dc, 1, 1, width / 2, height / 2, whole.dc, x, y, width, height, SRCCOPY);
+
+    return same && fields_same();
+}
+
+/* Scans @p first .. @p first + @p count - 1 handed over alone: only their rows are drawn. */
+static int band_as_of_whole(int first, int count)
+{
+    int down = info.header.biHeight < 0;
+    int top = down ? first : PICTURE_CY - first - count;
+    int stride = PICTURE_CX * info.header.biBitCount / 8;
+    int lines;
+
+    fields_clear();
+    CALL(lines = SetDIBitsToDevice(drawn.dc, 3, 2, PICTURE_CX, PICTURE_CY, 0, 0,
+                                   (unsigned int) first, (unsigned int) count,
+                                   picture + first * stride, &info, DIB_RGB_COLORS));
+    BitBlt(expected.dc, 3, 2 + top, PICTURE_CX, count, whole.dc, 0, top, SRCCOPY);
+
+    return lines == count && fields_same();
+}
+
+/* Bits that cannot be read are black, not what the memory taken for them held: here, white. */
+static int unreadable_is_black(void)
+{
+    Field *left = &expected;
+
+    field_open(left, PICTURE_CX, PICTURE_CY);
+    PatBlt(left->dc, 0, 0, PICTURE_CX, PICTURE_CY, WHITENESS);
+    field_close(left);
+
+    field_open(&expected, FIELD_CX, FIELD_CY);
+    fields_clear();
+    CALL(StretchDIBits(drawn.dc, 2, 2, PICTURE_CX, PICTURE_CY, 0, 0, PICTURE_CX, PICTURE_CY,
+                       (const void *) 0x10, &info, DIB_RGB_COLORS, SRCCOPY));
+    PatBlt(expected.dc, 2, 2, PICTURE_CX, PICTURE_CY, BLACKNESS);
+
+    return fields_same();
+}
+
+/*
+ * A part of a DIB is what the same part of the whole is: from inside it,
+ * from partly off it on every side, and from past it, which draws nothing;
+ * in bands of scans; bottom up and top down, of 8 bits and of 24. An
+ * operation that reads no source needs none of it.
+ */
+static unsigned long check_dib_parts(void)
+{
+    static const struct
+    {
+        int x;
+        int y;
+        int width;
+        int height;
+    } parts[] = {{0, 0, PICTURE_CX, PICTURE_CY}, {5, 3, 8, 4}, {-4, -2, 12, 6}, {18, 7, 12, 8},
+                 {30, 2, 4, 4}};
+    int right = 1;
+
+    field_open(&whole, PICTURE_CX, PICTURE_CY);
+    field_open(&drawn, FIELD_CX, FIELD_CY);
+    field_open(&expected, FIELD_CX, FIELD_CY);
+    for (unsigned long index = 0; index < sizeof(picture); index++) {
+        picture[index] = (unsigned char) (index * 29UL + index / 7UL);
+    }
+    for (int kind = 0; kind < 4; kind++) {
+        header(PICTURE_CX, kind % 2 == 0 ? PICTURE_CY : -PICTURE_CY,
+               (unsigned short) (kind < 2 ? 8 : 24));
+        for (unsigned long index = 0; kind < 2 && index < 256; index++) {
+            info.colors[index] = index * 0x00050B03UL;
+        }
+        SetDIBitsToDevice(whole.dc, 0, 0, PICTURE_CX, PICTURE_CY, 0, 0, 0, PICTURE_CY, picture,
+                          &info, DIB_RGB_COLORS);
+        for (unsigned long index = 0; index < sizeof(parts) / sizeof(parts[0]); index++) {
+            right = part_as_of_whole(parts[index].x, parts[index].y, parts[index].width,
+                                     parts[index].height) &&
+                    right;
+        }
+        right = band_as_of_whole(0, 4) && band_as_of_whole(4, 3) && band_as_of_whole(7, 3) && right;
+    }
+
+    fields_clear();
+    CALL(StretchDIBits(drawn.dc, 2, 2, 8, 8, 100, 100, 2, 2, picture, &info, DIB_RGB_COLORS,
+                       BLACKNESS));
+    PatBlt(expected.dc, 2, 2, 8, 8, BLACKNESS);
+    right = fields_same() && GetPixel(drawn.dc, 9, 9) == BLACK && right;
+    field_close(&expected);
+    right = unreadable_is_black() && right;
+
+    field_close(&whole);
+    field_close(&drawn);
+    field_close(&expected);
+
+    return right ? APP_GUI_BITMAPS_DIB_PARTS : 0;
+}
+
 /*
  * A mono pattern in the DC's colours, a hatch over its background (HS_CROSS
  * crosses at row 4 and column 4, Q52BMP2 hatch), and the brush origin, which
@@ -662,6 +828,7 @@ void mainCRTStartup(void)
         bits |= check_section();
         bits |= check_dibs(window_dc);
         bits |= check_core(window_dc);
+        bits |= check_dib_parts();
         bits |= check_brushes(dc);
         bits |= check_palette(dc);
         bits |= check_limits(dc);

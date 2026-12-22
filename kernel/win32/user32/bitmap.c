@@ -65,6 +65,9 @@ static uint32_t default_pixel;
 
 static uint8_t row_buffer[ROW_BYTES];
 
+/* The colours one call has looked for in the table of the bitmap it settles. */
+static GfxFoundColors found;
+
 /* One bit a page of a section's bytes, as vm_dirty_pages fills it; a page past it counts as dirty.
  */
 #define DIRTY_MAP_PAGES (BITMAP_BYTES_MAX / PAGE_SIZE + 2U)
@@ -185,26 +188,6 @@ GfxColor *user32_bitmap_table(uint32_t bitmap)
 
     return (GfxColor *) (base +
                          (size_t) object.bitmap.width * object.bitmap.height * GFX_BYTES_PER_PIXEL);
-}
-
-/* How a bitmap's declared depth stores a colour: its colours are the only ones it keeps. */
-static GfxColor settled(const GuiGdiBitmapInfo *info, const GfxColor *table, GfxColor color)
-{
-    uint32_t bits = info->section ? info->section_bpp : info->planes * info->bits;
-    GfxColor own[GFX_DIB_TABLE_MAX];
-    GfxRowFormat format = {bits, table, info->section_colors, info->section_fields};
-    uint8_t row[4] = {0, 0, 0, 0};
-
-    if (bits >= 24) {
-        return color;
-    }
-    if (!info->section || table == NULL) {
-        format.table = own;
-        format.table_count = gfx_dib_default_table(bits, own);
-    }
-    gfx_row_write(row, 0, &format, color);
-
-    return gfx_row_read(row, 0, &format);
 }
 
 /* Whether a row's bytes lie on a page dirty_map marks, counted from the page at first. */
@@ -342,16 +325,26 @@ void user32_bitmap_settle(uint32_t bitmap, GfxRect rect)
     const GuiGdiBitmapInfo *info = &object.bitmap;
     const GfxColor *table = user32_bitmap_table(bitmap);
     uint32_t depth = info->section ? info->section_bpp : info->planes * info->bits;
+    uint32_t width = (uint32_t) (rect.right - rect.left);
 
-    /* At 24 bits and more every colour is kept as it is. */
+    /*
+     * Each colour is what the bitmap's depth keeps of it: a device bitmap
+     * holds the default table's colours, a section its own table's or what
+     * its channels hold. At 24 bits and more every colour is kept.
+     */
     if (depth < 24) {
+        GfxColor own[GFX_DIB_TABLE_MAX];
+        GfxRowFormat kept = {depth, table, info->section_colors, info->section_fields};
+
+        if (!info->section || table == NULL) {
+            kept.table = own;
+            kept.table_count = gfx_dib_default_table(depth, own);
+        }
+        gfx_found_forget(&found);
         irq_window_enter();
         for (int32_t y = rect.top; y < rect.bottom; y++) {
-            uint32_t *row = gfx_surface_row(&surface, (uint32_t) y);
-
-            for (int32_t x = rect.left; x < rect.right; x++) {
-                row[x] = settled(info, table, row[x]);
-            }
+            gfx_row_settle(gfx_surface_row(&surface, (uint32_t) y) + rect.left, width, &kept,
+                           &found);
         }
         irq_window_leave();
     }
@@ -396,8 +389,8 @@ void user32_bitmap_settle(uint32_t bitmap, GfxRect rect)
             store->stale = true;
             break;
         }
-        gfx_row_write_run(row_buffer, (uint32_t) rect.left, (uint32_t) (rect.right - rect.left),
-                          &format, gfx_surface_row(&surface, (uint32_t) y) + rect.left);
+        gfx_row_write_run(row_buffer, (uint32_t) rect.left, width, &format,
+                          gfx_surface_row(&surface, (uint32_t) y) + rect.left, &found);
         if (!process_copy_out(bytes, row_buffer, stride)) {
             store->stale = true;
             break;

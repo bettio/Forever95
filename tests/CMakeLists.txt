@@ -17711,6 +17711,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: bitmaps_limits PASS"
             "CHECK: bitmaps_stack_balance PASS"
             "CHECK: bitmaps_core PASS"
+            "CHECK: bitmaps_dib_parts PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

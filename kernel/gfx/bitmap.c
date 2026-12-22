@@ -750,20 +750,22 @@ static uint32_t field_write(uint32_t channel, uint32_t width)
     return channel < half ? 0U : (channel - half) >> (8U - width);
 }
 
+/* The colour an index of 1, 4 or 8 bits stands for: past the table, black. */
+static GfxColor indexed_color(const GfxRowFormat *format, uint32_t index)
+{
+    return format->table != NULL && index < format->table_count ? format->table[index] & CHANNELS
+                                                                : BLACK;
+}
+
 GfxColor gfx_row_read(const uint8_t *row, uint32_t x, const GfxRowFormat *format)
 {
-    uint32_t index;
-
     switch (format->bits) {
     case 1:
-        index = (row[x / 8U] >> (7U - x % 8U)) & 1U;
-        break;
+        return indexed_color(format, (row[x / 8U] >> (7U - x % 8U)) & 1U);
     case 4:
-        index = (row[x / 2U] >> ((x % 2U) != 0 ? 0U : 4U)) & 0x0FU;
-        break;
+        return indexed_color(format, (row[x / 2U] >> ((x % 2U) != 0 ? 0U : 4U)) & 0x0FU);
     case 8:
-        index = row[x];
-        break;
+        return indexed_color(format, row[x]);
     case 16: {
         uint32_t word = (uint32_t) row[x * 2U] | ((uint32_t) row[x * 2U + 1U] << 8);
 
@@ -786,29 +788,16 @@ GfxColor gfx_row_read(const uint8_t *row, uint32_t x, const GfxRowFormat *format
     default:
         return BLACK;
     }
-
-    if (format->table == NULL || index >= format->table_count) {
-        return BLACK;
-    }
-
-    return format->table[index] & CHANNELS;
-}
-
-static uint32_t distance(GfxColor a, GfxColor b)
-{
-    int32_t red = (int32_t) GFX_COLOR_RED(a) - (int32_t) GFX_COLOR_RED(b);
-    int32_t green = (int32_t) GFX_COLOR_GREEN(a) - (int32_t) GFX_COLOR_GREEN(b);
-    int32_t blue = (int32_t) GFX_COLOR_BLUE(a) - (int32_t) GFX_COLOR_BLUE(b);
-
-    return (uint32_t) (red * red + green * green + blue * blue);
 }
 
 uint32_t gfx_row_index(const GfxRowFormat *format, GfxColor color)
 {
+    int32_t red = (int32_t) GFX_COLOR_RED(color);
+    int32_t green = (int32_t) GFX_COLOR_GREEN(color);
+    int32_t blue = (int32_t) GFX_COLOR_BLUE(color);
     uint32_t best = 0;
     uint32_t best_distance = UINT32_MAX;
 
-    color &= CHANNELS;
     if (format->table == NULL || format->table_count == 0) {
         return 0;
     }
@@ -816,16 +805,95 @@ uint32_t gfx_row_index(const GfxRowFormat *format, GfxColor color)
         (format->table[1] & CHANNELS) == WHITE) {
         return gfx_mono_is_white(color) ? 1U : 0U;
     }
-    for (uint32_t index = 0; index < format->table_count; index++) {
-        uint32_t gap = distance(color, format->table[index]);
 
-        if (gap < best_distance) {
+    /* A channel at a time: most colours are too far by the first already. */
+    for (uint32_t index = 0; index < format->table_count && best_distance != 0; index++) {
+        GfxColor entry = format->table[index];
+        int32_t gap = green - (int32_t) GFX_COLOR_GREEN(entry);
+        uint32_t distance = (uint32_t) (gap * gap);
+
+        if (distance >= best_distance) {
+            continue;
+        }
+        gap = red - (int32_t) GFX_COLOR_RED(entry);
+        distance += (uint32_t) (gap * gap);
+        if (distance >= best_distance) {
+            continue;
+        }
+        gap = blue - (int32_t) GFX_COLOR_BLUE(entry);
+        distance += (uint32_t) (gap * gap);
+        if (distance < best_distance) {
             best = index;
-            best_distance = gap;
+            best_distance = distance;
         }
     }
 
     return best;
+}
+
+/* A turn of GfxFoundColors, in a key's top byte: a colour kept in an earlier one is forgotten. */
+#define FOUND_TURN 0x01000000U
+
+/* As many colours as a table has fill half the places, so a search for a free one always ends. */
+#define FOUND_MOST (GFX_FOUND_PLACES / 2U)
+
+void gfx_found_forget(GfxFoundColors *found)
+{
+    found->count = 0;
+    found->turn += FOUND_TURN;
+    if (found->turn == 0) {
+        memset(found->keys, 0, sizeof(found->keys));
+        found->turn = FOUND_TURN;
+    }
+}
+
+/* What gfx_row_index says of a colour, asked once a turn. */
+static uint32_t found_index(const GfxRowFormat *format, GfxColor color, GfxFoundColors *found)
+{
+    color &= CHANNELS;
+
+    /* Every channel has a part in it, so a ramp's colours and a cube's all lie apart. */
+    uint32_t first = (color + (color >> 5) + (color >> 11)) % GFX_FOUND_PLACES;
+    uint32_t place = first;
+
+    while (found->keys[place] != (color | found->turn)) {
+        if ((found->keys[place] & ~CHANNELS) == found->turn) {
+            place = (place + 1U) % GFX_FOUND_PLACES;
+            continue;
+        }
+        if (found->count == FOUND_MOST) {
+            gfx_found_forget(found);
+            place = first;
+        }
+        found->indexes[place] = (uint8_t) gfx_row_index(format, color);
+        found->keys[place] = color | found->turn;
+        found->count++;
+    }
+
+    return found->indexes[place];
+}
+
+/* What a pixel of 1, 4 or 8 bits holds of an index: one bit, whether it is the first. */
+static uint32_t kept_index(uint32_t bits, uint32_t index)
+{
+    if (bits == 1U) {
+        return index != 0 ? 1U : 0U;
+    }
+
+    return index & ((1U << bits) - 1U);
+}
+
+static void put_index(uint8_t *row, uint32_t x, uint32_t bits, uint32_t index)
+{
+    if (bits == 8U) {
+        row[x] = (uint8_t) index;
+    } else {
+        uint32_t shift = 8U - bits - (x * bits) % 8U;
+        uint32_t mask = ((1U << bits) - 1U) << shift;
+        uint8_t *byte = &row[x * bits / 8U];
+
+        *byte = (uint8_t) ((*byte & ~mask) | (index << shift));
+    }
 }
 
 void gfx_row_write(uint8_t *row, uint32_t x, const GfxRowFormat *format, GfxColor color)
@@ -835,25 +903,10 @@ void gfx_row_write(uint8_t *row, uint32_t x, const GfxRowFormat *format, GfxColo
     uint32_t blue = GFX_COLOR_BLUE(color);
 
     switch (format->bits) {
-    case 1: {
-        uint8_t bit = (uint8_t) (0x80U >> (x % 8U));
-
-        if (gfx_row_index(format, color) != 0) {
-            row[x / 8U] |= bit;
-        } else {
-            row[x / 8U] &= (uint8_t) ~bit;
-        }
-        break;
-    }
-    case 4: {
-        uint32_t index = gfx_row_index(format, color) & 0x0FU;
-        uint32_t shift = (x % 2U) != 0 ? 0U : 4U;
-
-        row[x / 2U] = (uint8_t) ((row[x / 2U] & ~(0x0FU << shift)) | (index << shift));
-        break;
-    }
+    case 1:
+    case 4:
     case 8:
-        row[x] = (uint8_t) gfx_row_index(format, color);
+        put_index(row, x, format->bits, kept_index(format->bits, gfx_row_index(format, color)));
         break;
     case 16: {
         uint32_t word = ((red >> 3) << 10) | ((green >> 3) << 5) | (blue >> 3);
@@ -887,24 +940,40 @@ void gfx_row_write(uint8_t *row, uint32_t x, const GfxRowFormat *format, GfxColo
 void gfx_row_read_run(const uint8_t *row, uint32_t first, uint32_t count,
                       const GfxRowFormat *format, GfxColor *out)
 {
-    if (format->bits == 24 || format->bits == 32) {
+    uint32_t done = 0;
+
+    if (format->bits == 8U && format->table != NULL) {
+        const GfxColor *table = format->table;
+        const uint8_t *in = row + first;
+        uint32_t colors = format->table_count;
+
+        /* A full table has a colour for every byte. */
+        for (; colors > UINT8_MAX && done < count; done++) {
+            out[done] = table[in[done]] & CHANNELS;
+        }
+        for (; done < count; done++) {
+            out[done] = in[done] < colors ? table[in[done]] & CHANNELS : BLACK;
+        }
+    } else if (format->bits == 24U || format->bits == 32U) {
         uint32_t step = format->bits / 8U;
         const uint8_t *in = row + first * step;
 
-        for (uint32_t i = 0; i < count; i++, in += step) {
-            out[i] = (GfxColor) in[0] | ((GfxColor) in[1] << 8) | ((GfxColor) in[2] << 16);
+        /* By words: past three bytes lies the next pixel's first, so the last goes by itself. */
+        for (; done + 1U < count; done++, in += step) {
+            out[done] = ((GfxColor) in[0] | ((GfxColor) in[1] << 8) | ((GfxColor) in[2] << 16) |
+                         ((GfxColor) in[3] << 24)) &
+                        CHANNELS;
         }
-        return;
     }
-    for (uint32_t i = 0; i < count; i++) {
-        out[i] = gfx_row_read(row, first + i, format);
+    for (; done < count; done++) {
+        out[done] = gfx_row_read(row, first + done, format);
     }
 }
 
 void gfx_row_write_run(uint8_t *row, uint32_t first, uint32_t count, const GfxRowFormat *format,
-                       const GfxColor *colors)
+                       const GfxColor *colors, GfxFoundColors *found)
 {
-    if (format->bits == 24 || format->bits == 32) {
+    if (format->bits == 24U || format->bits == 32U) {
         uint32_t step = format->bits / 8U;
         uint8_t *out = row + first * step;
 
@@ -915,8 +984,59 @@ void gfx_row_write_run(uint8_t *row, uint32_t first, uint32_t count, const GfxRo
         }
         return;
     }
+    if (format->bits == 16U) {
+        for (uint32_t i = 0; i < count; i++) {
+            gfx_row_write(row, first + i, format, colors[i]);
+        }
+        return;
+    }
+
+    GfxColor before = 0;
+    uint32_t kept = 0;
+
     for (uint32_t i = 0; i < count; i++) {
-        gfx_row_write(row, first + i, format, colors[i]);
+        GfxColor color = colors[i];
+
+        /* Most of a drawing's pixels are of the colour before them. */
+        if (i == 0 || color != before) {
+            before = color;
+            kept = kept_index(format->bits, found_index(format, color, found));
+        }
+        put_index(row, first + i, format->bits, kept);
+    }
+}
+
+/* What a row of fewer than 24 bits a pixel gives back of a colour. */
+static GfxColor settled_color(const GfxRowFormat *format, GfxColor color, GfxFoundColors *found)
+{
+    if (format->bits == 16U) {
+        uint8_t kept[2];
+
+        gfx_row_write(kept, 0, format, color);
+
+        return gfx_row_read(kept, 0, format);
+    }
+
+    return indexed_color(format, kept_index(format->bits, found_index(format, color, found)));
+}
+
+void gfx_row_settle(GfxColor *colors, uint32_t count, const GfxRowFormat *format,
+                    GfxFoundColors *found)
+{
+    GfxColor before = 0;
+    GfxColor settled = 0;
+
+    if (format->bits >= 24U) {
+        return;
+    }
+    for (uint32_t i = 0; i < count; i++) {
+        GfxColor color = colors[i];
+
+        if (i == 0 || color != before) {
+            before = color;
+            settled = settled_color(format, color, found);
+        }
+        colors[i] = settled;
     }
 }
 

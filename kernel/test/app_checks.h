@@ -1642,6 +1642,7 @@
 #define APP_GUI_BITMAPS_LIMITS 0x0100
 #define APP_GUI_BITMAPS_STACK_BALANCE 0x0200
 #define APP_GUI_BITMAPS_CORE 0x0400
+#define APP_GUI_BITMAPS_DIB_PARTS 0x0800
 
 /*
  * The gui.regions test (F3): region objects made, read back, combined,
