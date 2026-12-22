@@ -1,0 +1,18 @@
+; W95T list for VWIN32's disk calls: what only reads, then locks, writes and a formatter's calls
+; on two scratch disks. Run on a throwaway copy of the reference, HOST/DISK111.SH's Q111B.IMG
+; (FAT32) as the primary slave, INT 13h's disk 81h, and its Q111A.IMG (FAT16) on the secondary
+; channel. The reference machine has no A: under Windows 95, so no floppy. MAKEALL Q111.
+; Q111NOLK makes Windows 95 ask, "Old Disk Utility Write Error": press Y at each box.
+Q111VW32 0 LINE - OUT\BIN\Q111VW32.EXE
+Q111LETR 0 LINE - OUT\BIN\Q111VW32.EXE /letters
+Q111VW2W 0 LINE - OUT\BIN\Q111VW32.EXE /fat32
+Q111VW16 0 LINE - OUT\BIN\Q111VW32.EXE /fat16
+Q111FMT 0 LINE - OUT\BIN\Q111VW32.EXE /format
+Q111LOCK 0 LINE - OUT\BIN\Q111VW32.EXE /files
+Q111END 0 LINE - OUT\BIN\Q111VW32.EXE /end
+Q111LV0 0 LINE - OUT\BIN\Q111VW32.EXE /level0
+Q111LV1 0 LINE - OUT\BIN\Q111VW32.EXE /level1
+Q111LV2 0 LINE - OUT\BIN\Q111VW32.EXE /level2
+Q111LV3 0 LINE - OUT\BIN\Q111VW32.EXE /level3
+Q111LV4 0 LINE - OUT\BIN\Q111VW32.EXE /level4
+Q111NOLK 0 LINE - OUT\BIN\Q111VW32.EXE /nolock

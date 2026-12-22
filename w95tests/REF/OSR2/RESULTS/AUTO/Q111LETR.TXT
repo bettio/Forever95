@@ -1,0 +1,28 @@
+Q111LETR|open|valid=1|err=0x00000000
+Q111LETR|drives|mask=0x0000003C
+Q111LETR|volume|root=C:\|type=3|ok=1|err=0x00000002|label=|fs=FAT32|serial=set
+Q111LETR|map08|ok=1|err=0x00000000|ret=0x0000001C|cf=0|eax=0x00000000
+Q111LETR|mapped|used=16|flags=0x00000003|unit=0x00000080|letters=0x00000000|start=63|start_high=0
+Q111LETR|x7305|ok=1|err=0x00000000|ret=0x0000001C|cf=0|eax=0x00007305
+Q111LETR|boot|oem=MSWIN4.1|bps=512|spc=8|hidden=63|few=0|total=8385867|fat16=........|fat32=FAT32   |sig=0x0000AA55
+Q111LETR|int25|ok=1|err=0x00000000|ret=0x0000001C|cf=1|eax=0x00000001
+Q111LETR|volume|root=D:\|type=3|ok=1|err=0x00000000|label=Q111B|fs=FAT32|serial=set
+Q111LETR|map08|ok=1|err=0x00000000|ret=0x0000001C|cf=0|eax=0x00000000
+Q111LETR|mapped|used=16|flags=0x00000003|unit=0x00000081|letters=0x00000000|start=2048|start_high=0
+Q111LETR|x7305|ok=1|err=0x00000000|ret=0x0000001C|cf=0|eax=0x00007305
+Q111LETR|boot|oem=MTOO4049|bps=512|spc=1|hidden=2048|few=0|total=127984|fat16=........|fat32=FAT32   |sig=0x0000AA55
+Q111LETR|int25|ok=1|err=0x00000000|ret=0x0000001C|cf=1|eax=0x00000001
+Q111LETR|volume|root=E:\|type=3|ok=1|err=0x00000000|label=Q111A|fs=FAT|serial=set
+Q111LETR|map08|ok=1|err=0x00000000|ret=0x0000001C|cf=0|eax=0x00000000
+Q111LETR|mapped|used=16|flags=0x00000003|unit=0x00000082|letters=0x00000000|start=63|start_high=0
+Q111LETR|x7305|ok=1|err=0x00000000|ret=0x0000001C|cf=0|eax=0x00007305
+Q111LETR|boot|oem=MTOO4049|bps=512|spc=2|hidden=63|few=64449|total=0|fat16=FAT16   |fat32=V.......|sig=0x0000AA55
+Q111LETR|int25|ok=1|err=0x00000000|ret=0x0000001C|cf=0|eax=0x00000004
+Q111LETR|volume|root=F:\|type=3|ok=1|err=0x00000000|label=XCHG|fs=FAT|serial=set
+Q111LETR|map08|ok=1|err=0x00000000|ret=0x0000001C|cf=0|eax=0x00000000
+Q111LETR|mapped|used=16|flags=0x00000003|unit=0x00000083|letters=0x00000000|start=63|start_high=0
+Q111LETR|x7305|ok=1|err=0x00000000|ret=0x0000001C|cf=0|eax=0x00007305
+Q111LETR|boot|oem=MTOO4049|bps=512|spc=4|hidden=63|few=0|total=129969|fat16=FAT16   |fat32=V.......|sig=0x0000AA55
+Q111LETR|int25|ok=1|err=0x00000000|ret=0x0000001C|cf=0|eax=0x00000005
+Q111LETR|mouse|n=0
+W95T|Q111LETR|PASS

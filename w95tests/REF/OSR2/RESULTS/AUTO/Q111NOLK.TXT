@@ -1,0 +1,20 @@
+Q111NOLK|open|valid=1|err=0x00000000
+Q111NOLK|scratch|label=Q111B|there=1|root=D:\
+Q111NOLK|boot_read|ok=1|err=0x00000000|ret=0x0000001C|cf=0|eax=0x00007305
+Q111NOLK|boot|oem=MTOO4049|bps=512|spc=1|hidden=2048|few=0|total=127984|fat16=........|fat32=FAT32   |sig=0x0000AA55
+Q111NOLK|last_read|ok=1|err=0x00000000|ret=0x0000001C|cf=0|eax=0x00007305
+Q111NOLK|write|ok=1|err=0x00000000|ret=0x0000001C|cf=1|eax=0x00000300
+Q111NOLK|read_back|ok=1|err=0x00000000|ret=0x0000001C|cf=0|eax=0x00007305
+Q111NOLK|stuck|turned=0
+Q111NOLK|again|ok=1|err=0x00000000|ret=0x0000001C|cf=1|eax=0x00000300
+Q111NOLK|read_back|ok=1|err=0x00000000|ret=0x0000001C|cf=0|eax=0x00007305
+Q111NOLK|stuck|turned=0
+Q111NOLK|scratch|label=Q111A|there=1|root=E:\
+Q111NOLK|boot_read|ok=1|err=0x00000000|ret=0x0000001C|cf=0|eax=0x00007305
+Q111NOLK|boot|oem=MTOO4049|bps=512|spc=2|hidden=63|few=64449|total=0|fat16=FAT16   |fat32=V.......|sig=0x0000AA55
+Q111NOLK|last_read|ok=1|err=0x00000000|ret=0x0000001C|cf=0|eax=0x00000004
+Q111NOLK|write16|ok=1|err=0x00000000|ret=0x0000001C|cf=1|eax=0x00000300
+Q111NOLK|read_back|ok=1|err=0x00000000|ret=0x0000001C|cf=0|eax=0x00007305
+Q111NOLK|stuck|turned=0
+Q111NOLK|mouse|n=0
+W95T|Q111NOLK|PASS
