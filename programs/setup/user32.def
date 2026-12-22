@@ -34,3 +34,6 @@ GetSysColorBrush@4
 GetDlgItemTextA@16
 DrawTextA@20
 SetWindowPos@28
+CheckDlgButton@12
+SendMessageA@16
+wsprintfA

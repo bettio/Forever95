@@ -1,0 +1,23 @@
+# The same on a disk with files and no system: back a page and on again, then
+# Windows' programs from a folder of cabinets on a CD, with one CD drive.
+tap ret
+until SETUP: Your Hard Disk
+tap alt b
+until SETUP: Welcome to Forever95 Setup
+tap ret
+until SETUP: Your Hard Disk
+tap ret
+until SETUP: FreeDOS Components
+tap ret
+until SETUP: Windows' Programs
+tap alt f
+tap ret
+# No disk is formatted here. Setup's CD is taken out for the other.
+until SETUP: Where are the Windows 95 cabinets?
+wait 500
+cd 0 setup_decoy.ISO
+wait 500
+tap ret
+until SETUP: Finishing Setup
+wait 500
+tap ret

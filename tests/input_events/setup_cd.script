@@ -1,0 +1,24 @@
+# Setup's wizard on a PC started from its CD with an empty disk (ADR-603), by
+# the keyboard alone: Enter is Next on every page.
+tap ret
+until SETUP: Your Hard Disk
+tap ret
+until SETUP: FreeDOS Components
+# The file commands are left out by their letter, which another page's control
+# has too; Enter is Next from their box as well.
+tap alt f
+tap ret
+until SETUP: Windows' Programs
+tap ret
+# Enter does not format the disk: Setup stays where it was, and asks again.
+until SETUP: Format the hard disk?
+wait 500
+tap ret
+wait 500
+tap ret
+until SETUP: Format the hard disk?
+wait 500
+tap y
+until SETUP: Finishing Setup
+wait 500
+tap ret

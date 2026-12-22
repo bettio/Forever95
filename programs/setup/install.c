@@ -10,7 +10,8 @@
 
 /*
  * What the copying page does, on a thread of its own so that the wizard
- * keeps painting (ADR-455, ADR-456):
+ * keeps painting (ADR-455, ADR-456), after what Setup's own CD brings when
+ * the PC started from it (media.c, ADR-603):
  *   1. the plan: every component the source has all the files of, each file
  *      once, and the shortcuts their programs get;
  *   2. the folders with long names that SETUP.EXE, in DOS, could not make:
@@ -41,6 +42,8 @@ static const char *const folders[] = {
 };
 
 #define FOLDERS (sizeof(folders) / sizeof(folders[0]))
+/* The wizard shows a file's name no longer than this before the next one's. */
+#define TELL_MS 100UL
 
 static bool cabinets_have(void *context, const SetupFile *file)
 {
@@ -255,21 +258,62 @@ static DWORD fail(SetupState *state, const char *failure)
     if (state->failure == 0) {
         state->failure = failure;
     }
+    setup_say("failed");
     state->succeeded = FALSE;
     PostMessageA(state->wizard, SETUP_WM_DONE, FALSE, 0);
 
     return 1;
 }
 
+void setup_tell(SetupState *state, const char *path)
+{
+    DWORD now = GetTickCount();
+
+    state->step++;
+    if (now - state->told_at >= TELL_MS) {
+        state->told_at = now;
+        /* Not posted: the path is the caller's, and changes with the next step. */
+        SendMessageA(state->wizard, SETUP_WM_STEP, state->step, (LPARAM) path);
+    }
+}
+
+/*
+ * From Setup's own CD, the disk and everything the CD brings come first; the
+ * Windows 95 CD may then have to take its place in the drive.
+ */
+static BOOL install_from_cd(SetupState *state)
+{
+    const char *failure = setup_media_install(state);
+    BOOL there = TRUE;
+
+    if (failure != 0) {
+        fail(state, failure);
+        return FALSE;
+    }
+    state->installed = TRUE;
+    if (state->source == SetupSourceCabinets) {
+        SendMessageA(state->wizard, SETUP_WM_ASK_CABINETS, 0, (LPARAM) &there);
+        if (!there) {
+            state->source = SetupSourceNone;
+        }
+    }
+
+    return TRUE;
+}
+
 DWORD WINAPI setup_install_thread(void *context)
 {
     SetupState *state = context;
-    DWORD step = 0;
+    DWORD step;
 
+    if (state->cd_start && !install_from_cd(state)) {
+        return 1;
+    }
+    step = state->step;
     if (!setup_install_plan(state)) {
         return fail(state, "Setup could not plan what to take.");
     }
-    PostMessageA(state->wizard, SETUP_WM_TOTAL, setup_install_steps(state), 0);
+    PostMessageA(state->wizard, SETUP_WM_TOTAL, step + setup_install_steps(state), 0);
 
     /*
      * A Windows taken over keeps its Start menu aside, whole, unless an
@@ -320,6 +364,7 @@ DWORD WINAPI setup_install_thread(void *context)
                                "run Setup again to set them.");
         }
     }
+    setup_say("done");
     state->succeeded = TRUE;
     PostMessageA(state->wizard, SETUP_WM_DONE, TRUE, 0);
 

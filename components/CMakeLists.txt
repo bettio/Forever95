@@ -570,6 +570,19 @@ forever95_build_system(
     COMPONENTS "${ata}" "${fat}" "${atapi}" "${cdfs}"
     SECTIONS "fat_d:.fat_config=${fat_d_config}" "cdfs:.cdfs_config=${cdfs_e_config}"
              "cdfs_slave:.cdfs_config=${cdfs_f_config}")
+# The list Setup's CD starts a PC with (ADR-603): the disk it prepares as C:,
+# a second one as D:, the CD-ROM drives after them as E: and F:, where the CD
+# is, and the display driver, as nothing of the PC's own sets a screen up.
+if(FOREVER95_GUI)
+    forever95_build_system(
+        NAME setup_cd
+        SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_ide_d_ide.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/cd2.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
+        COMPONENTS "${ata}" "${fat}" "${atapi}" "${cdfs}" "${display}"
+        SECTIONS "fat_d:.fat_config=${fat_d_config}" "cdfs:.cdfs_config=${cdfs_e_config}"
+                 "cdfs_slave:.cdfs_config=${cdfs_f_config}")
+endif()
 # The preinstalled machine's (ADR-418): C: and D: on the primary channel's two
 # disks, D: a person's own when there is one, the CD-ROM drives after them as
 # E: and F:, the wave device and the display driver.
@@ -627,17 +640,51 @@ add_custom_command(
     VERBATIM)
 add_custom_target(disk_used ALL DEPENDS "${used_image}")
 set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_used "${used_image}")
-# A disk with nothing on it, all of it a hole in its file: 130 cylinders of 16
-# heads and 63 sectors, which vwin32.disk partitions and formats.
-set(blank_image "${CMAKE_BINARY_DIR}/disks/blank/D.IMG")
-add_custom_command(
-    OUTPUT "${blank_image}"
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/disks/blank"
-    COMMAND ${Python3_EXECUTABLE} -I -c "open(r'${blank_image}', 'wb').truncate(131040 * 512)"
-    COMMENT "Making an empty disk"
-    VERBATIM)
-add_custom_target(disk_blank ALL DEPENDS "${blank_image}")
-set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_blank "${blank_image}")
+# Two disks of 12 MB, each one FAT16 volume from sector 63. small has nothing on
+# it, and less room than Setup asks for, though more than FreeDOS and Forever95
+# take alone. taken has what Setup knows a Windows 95 by, the file its volume
+# starts from, and its folder.
+foreach(disk IN ITEMS small taken)
+    set(disk_image "${CMAKE_BINARY_DIR}/disks/${disk}/C.IMG")
+    set(disk_env ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} MTOOLS_SKIP_CHECK=1)
+    set(disk_files "")
+    if(disk STREQUAL "taken")
+        set(disk_files COMMAND ${disk_env} mmd -i "${disk_image}@@32256" ::/WINDOWS
+                       COMMAND ${disk_env} mcopy -i "${disk_image}@@32256"
+                               "${CMAKE_SOURCE_DIR}/tests/setup/calc_cd.txt" ::/IO.SYS)
+    endif()
+    add_custom_command(
+        OUTPUT "${disk_image}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/disks/${disk}"
+        COMMAND ${Python3_EXECUTABLE} -I -c
+                "f = open(r'${disk_image}', 'wb'); f.write(bytes(446) + bytes.fromhex('80010100060f3f173f000000415e0000') + bytes(48) + bytes.fromhex('55aa')); f.truncate(24192 * 512)"
+        COMMAND ${disk_env} mformat -i "${disk_image}@@32256" -T 24129 -h 16 -s 63 -H 63 -c 2 -r 32
+                -N 19970824 ::
+        ${disk_files}
+        COMMENT "Making the ${disk} disk, one volume of 12 MB"
+        VERBATIM)
+    add_custom_target(disk_${disk} ALL DEPENDS "${disk_image}")
+    set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_${disk} "${disk_image}")
+endforeach()
+# Disks with nothing on them, all of each a hole in its file: blank, 130
+# cylinders of 16 heads and 63 sectors, which vwin32.disk partitions and
+# formats; and blank_big, 520 MiB, large enough for Setup to make it FAT32, and
+# a size QEMU's BIOS gives half the heads other BIOSes do (kernel/win32/disk_shape.c).
+foreach(blank IN ITEMS blank=131040 blank_big=1064960)
+    string(REGEX MATCH "^([^=]*)=(.*)$" matched "${blank}")
+    set(blank_name "${CMAKE_MATCH_1}")
+    set(blank_sectors "${CMAKE_MATCH_2}")
+    set(blank_image "${CMAKE_BINARY_DIR}/disks/${blank_name}/D.IMG")
+    add_custom_command(
+        OUTPUT "${blank_image}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/disks/${blank_name}"
+        COMMAND ${Python3_EXECUTABLE} -I -c
+                "open(r'${blank_image}', 'wb').truncate(${blank_sectors} * 512)"
+        COMMENT "Making an empty disk of ${blank_sectors} sectors"
+        VERBATIM)
+    add_custom_target(disk_${blank_name} ALL DEPENDS "${blank_image}")
+    set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_${blank_name} "${blank_image}")
+endforeach()
 # Both drives of the primary channel, each to a client of its own (ADR-195).
 forever95_build_system(
     NAME ata_two

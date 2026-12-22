@@ -215,7 +215,8 @@ function(forever95_f95_test_files)
 endfunction()
 
 # forever95_add_f95_test(NAME <test> DISK <F95 disk> [SLAVE <disk>] [CD <ISO>...]
-#                        [SLAVE_SNAPSHOT] [PUT "DIR=FOLDER"...] [FILE "C:\\PATH=FILE"...]
+#                        [CD_FIRST] [CD_MEDIA <dir>] [SLAVE_SNAPSHOT] [PUT "DIR=FOLDER"...]
+#                        [FILE "C:\\PATH=FILE"...]
 #                        [BOOTS <n>]
 #                        [BOOT_INPUT "N:SCRIPT:READY"...] [BOOT_DONE "N:TEXT"...]
 #                        [BOOT_EXPECT "N:TEXT"...] [EXPECT ...] [REJECT ...]
@@ -225,7 +226,9 @@ endfunction()
 # copied once for the test too, or with SLAVE_SNAPSHOT used as the build
 # left it, its writes thrown away at each boot's end, for a test that only
 # reads it; each CD is a data CD in a drive of the
-# secondary channel, the master first (ADR-459). Each PUT puts a folder's
+# secondary channel, the master first (ADR-459). With CD_FIRST the BIOS
+# starts the first CD before the disk, at every boot (ADR-603); CD_MEDIA is
+# where a script's cd steps find the discs they name. Each PUT puts a folder's
 # files into C:\FOLDER of the test's copy of its disk before the first boot,
 # and each FILE a single file at its path: what the test runs, kept off a
 # disk that is then made only when its own files change. Each BOOT_INPUT plays
@@ -234,7 +237,7 @@ endfunction()
 # well, and otherwise a boot finishes at the runtime kernel's RUN: done. The
 # timeout is each boot's own.
 function(forever95_add_f95_test)
-    cmake_parse_arguments(TEST "SLAVE_SNAPSHOT" "NAME;DISK;SLAVE;BOOTS;TIMEOUT"
+    cmake_parse_arguments(TEST "SLAVE_SNAPSHOT;CD_FIRST" "NAME;DISK;SLAVE;BOOTS;TIMEOUT;CD_MEDIA"
                           "CD;PUT;FILE;BOOT_INPUT;BOOT_DONE;BOOT_EXPECT;EXPECT;REJECT;LABELS"
                           ${ARGN})
 
@@ -275,6 +278,12 @@ function(forever95_add_f95_test)
     foreach(cd IN LISTS TEST_CD)
         list(APPEND harness_args --cd "${cd}")
     endforeach()
+    if(TEST_CD_FIRST)
+        list(APPEND harness_args --cd-first)
+    endif()
+    if(TEST_CD_MEDIA)
+        list(APPEND harness_args --cd-media "${TEST_CD_MEDIA}")
+    endif()
     # mtools puts the folders, from the tools bootstrap fetched.
     set(environment "")
     foreach(entry IN LISTS TEST_PUT)

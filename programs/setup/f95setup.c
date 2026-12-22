@@ -15,11 +15,17 @@
  * takes Windows' programs from a source the user picks in its wizard, makes
  * SHELL.EXE the shell from then on, and restarts the machine into F95. Run
  * again later, from the Run box, it does the same work and just closes.
+ *
+ * Setup's own CD starts it as "F95SETUP.EXE /CD" on a PC that may have
+ * nothing on its disk (ADR-603): the wizard then prepares the disk and puts
+ * FreeDOS and Forever95 on it first, and the restart is into them.
  */
 
 #include "f95setup.h"
 
 #define DESKTOP_SHELL "SHELL.EXE"
+#define CD_ARGUMENT "/CD"
+#define SAY_SIZE 160
 
 void WinMainCRTStartup(void);
 
@@ -35,28 +41,73 @@ static BOOL is_first_start(void)
     return lstrcmpiA(shell, DESKTOP_SHELL) != 0;
 }
 
+/* Setup's one argument, the last word of its command line. */
+static BOOL is_cd_start(void)
+{
+    const char *line = GetCommandLineA();
+    DWORD length = lstrlenA(line);
+    DWORD word = sizeof(CD_ARGUMENT) - 1;
+
+    return length > word && lstrcmpiA(line + length - word, CD_ARGUMENT) == 0;
+}
+
+void setup_say(const char *text)
+{
+    char line[SAY_SIZE];
+    DWORD written;
+
+    if (lstrlenA(text) + sizeof("SETUP: \r\n") <= SAY_SIZE) {
+        wsprintfA(line, "SETUP: %s\r\n", text);
+        WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), line, lstrlenA(line), &written, 0);
+    }
+}
+
+/* What the wizard tells and asks of, when the CD started the PC: the CD's lists, and the disk. */
+static BOOL read_cd(HWND backdrop)
+{
+    while (!setup_media_open(&state.media)) {
+        if (MessageBoxA(backdrop,
+                        "Setup cannot read its CD in any CD-ROM drive. Put the CD in the drive "
+                        "again, then click OK.\n\nTo restart the computer, click Cancel.",
+                        "Forever95 Setup", MB_OKCANCEL | MB_ICONEXCLAMATION) != IDOK) {
+            return FALSE;
+        }
+    }
+    setup_disk_look(&state.disk);
+
+    return TRUE;
+}
+
 void WinMainCRTStartup(void)
 {
     HWND backdrop;
     int result;
 
     state.instance = GetModuleHandleA(0);
-    state.first_start = is_first_start();
+    state.cd_start = is_cd_start();
+    state.first_start = state.cd_start || is_first_start();
     backdrop = setup_background_create(state.instance, state.first_start);
     if (backdrop == 0 || !setup_progress_register(state.instance)) {
         ExitProcess(1);
     }
-    result = setup_wizard_run(&state, backdrop);
+    result =
+        state.cd_start && !read_cd(backdrop) ? SETUP_ID_CANCEL : setup_wizard_run(&state, backdrop);
 
     /*
      * The first start ends with the desktop as the shell, whether Setup
      * finished or was quit: Forever95 is installed either way, and Setup
-     * can be run again. The write reaches the disk before the restart.
+     * can be run again. From the CD it is installed only once Setup has done
+     * it, and the CD's own SYSTEM.INI, which starts Setup, stands in for the
+     * disk's until the disk has one: what it says of Setup stays behind. The
+     * write reaches the disk before the restart.
      */
     if (state.first_start) {
         setup_background_step(SetupStepRestarting);
-        WritePrivateProfileStringA("boot", "shell", DESKTOP_SHELL, "SYSTEM.INI");
-        WritePrivateProfileStringA(0, 0, 0, "SYSTEM.INI");
+        if (!state.cd_start || state.installed) {
+            WritePrivateProfileStringA("boot", "setup", 0, "SYSTEM.INI");
+            WritePrivateProfileStringA("boot", "shell", DESKTOP_SHELL, "SYSTEM.INI");
+            WritePrivateProfileStringA(0, 0, 0, "SYSTEM.INI");
+        }
         ExitWindowsEx(EWX_REBOOT, 0);
     }
     ExitProcess(result == SETUP_ID_NEXT ? 0 : 1);

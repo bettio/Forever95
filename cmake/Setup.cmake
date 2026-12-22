@@ -3,10 +3,12 @@
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 #
 # Forever95's Setup CD (ADR-454) and the machines Setup's tests install it on
-# (ADR-459). The CD is a data CD: SETUP.EXE, its DOS stage, copies the CD's
-# F95 folder onto C: and starts F95. It carries Forever95's own files and
-# nothing of Microsoft's; Windows' programs come from a Windows source at
-# Forever95's first start.
+# (ADR-459). On a PC with a DOS, SETUP.EXE, its DOS stage, copies the CD's
+# F95 folder onto C: and starts F95. A PC may start from the CD too, and
+# Setup's wizard then puts FreeDOS and Forever95 on its hard disk (ADR-603).
+# The CD carries Forever95's own files, FreeDOS's packages as FreeDOS
+# publishes them, and nothing of Microsoft's; Windows' programs come from a
+# Windows source the wizard asks for.
 #
 # The FreeDOS machine is FreeDOS, as bootstrap fetched it, with its CD
 # driver, and nothing of Forever95's: what a person who installed FreeDOS
@@ -20,6 +22,109 @@ else()
     message(STATUS "Setup's FreeDOS machine: left out, run tools/bootstrap-tools.sh for "
                    "opt/freedos's CD driver")
 endif()
+
+# FreeDOS 1.4's base packages (tools/freedos-base.txt), as bootstrap fetched
+# them: with them, and GRUB's image for a CD, a Setup CD starts a PC. Without
+# them it is the data CD SETUP.EXE is on, and says nothing of FreeDOS.
+set(FOREVER95_FREEDOS_LIST "${CMAKE_SOURCE_DIR}/tools/freedos-base.txt")
+set(FOREVER95_FREEDOS_CACHE "${CMAKE_SOURCE_DIR}/opt/.cache-tools")
+set(FOREVER95_FREEDOS_PACKAGES "")
+set(freedos_missing "")
+file(STRINGS "${FOREVER95_FREEDOS_LIST}" freedos_lines REGEX "^[a-z]")
+foreach(line IN LISTS freedos_lines)
+    string(REPLACE " " ";" fields "${line}")
+    list(GET fields 0 package)
+    list(GET fields 1 digest)
+    set(archive "${FOREVER95_FREEDOS_CACHE}/freedos-${package}-${digest}.zip")
+    list(APPEND FOREVER95_FREEDOS_PACKAGES "${package}=${archive}")
+    if(NOT EXISTS "${archive}")
+        list(APPEND freedos_missing "${package}")
+    endif()
+endforeach()
+if(FOREVER95_GUI AND FOREVER95_GRUB_MKIMAGE AND NOT freedos_missing AND
+   EXISTS "${FOREVER95_GRUB_MODULE_DIR}/cdboot.img")
+    set(FOREVER95_CAN_BOOT_SETUP_CD TRUE)
+else()
+    set(FOREVER95_CAN_BOOT_SETUP_CD FALSE)
+    if(FOREVER95_GUI)
+        message(STATUS "Setup's CD: starts no PC and carries no FreeDOS, run "
+                       "tools/bootstrap-tools.sh for FreeDOS 1.4's packages")
+    endif()
+endif()
+
+# GRUB as a PC's BIOS loads it from a CD, made once a tree: it goes on with
+# the CD's own \BOOT\GRUB.CFG.
+function(forever95_setup_grub_image out_variable)
+    set(directory "${CMAKE_BINARY_DIR}/disks/setup/grub")
+    set(image "${directory}/BOOT.IMG")
+    get_property(made GLOBAL PROPERTY FOREVER95_SETUP_GRUB_IMAGE_MADE)
+    if(NOT made)
+        file(CONFIGURE OUTPUT "${directory}/early.cfg" CONTENT "configfile $prefix/GRUB.CFG\n" @ONLY)
+        add_custom_command(
+            OUTPUT "${image}"
+            COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} "${FOREVER95_GRUB_MKIMAGE}"
+                    -O i386-pc-eltorito -d "${FOREVER95_GRUB_MODULE_DIR}" -p /BOOT
+                    -c "${directory}/early.cfg" -o "${image}"
+                    biosdisk iso9660 part_msdos fat normal configfile test multiboot vbe chain boot
+            DEPENDS "${directory}/early.cfg"
+            COMMENT "Making GRUB's image for the Setup CD"
+            VERBATIM)
+        add_custom_target(setup_grub_image DEPENDS "${image}")
+        set_property(GLOBAL PROPERTY FOREVER95_SETUP_GRUB_IMAGE_MADE TRUE)
+    endif()
+    set(${out_variable} "${image}" PARENT_SCOPE)
+endfunction()
+
+# forever95_setup_boot(DIRECTORY <dir> F95 <ENTRY=PATH>... [WORDS <words>]
+#                      OUT_VARIABLE <var>)
+# sets <var> to what the Setup CD starts a PC with, each ENTRY=PATH for
+# setup_cd.py's --at: GRUB, its menu, and in \BOOT the modules that are not
+# among F95, the files of the CD's F95 folder: the menu names those where they
+# are. The SYSTEM.INI there names the wizard as what INIT runs, whatever the
+# PC's disk holds.
+function(forever95_setup_boot)
+    cmake_parse_arguments(BOOT "" "DIRECTORY;WORDS;OUT_VARIABLE" "F95" ${ARGN})
+
+    get_property(start_list GLOBAL PROPERTY FOREVER95_SYSTEM_setup_cd_MODULES)
+    set(system_ini "${BOOT_DIRECTORY}/SYSTEM.INI")
+    forever95_write_if_changed("${system_ini}" "[boot]\r\nsetup=F95SETUP.EXE /CD\r\n")
+    forever95_setup_grub_image(image)
+
+    set(modules "")
+    foreach(file IN ITEMS "${FOREVER95_INIT_PROGRAM}" ${start_list} "${system_ini}"
+            "${FOREVER95_CONSOLE_PROGRAM}" "${FOREVER95_SETUP_PROGRAM}"
+            "${FOREVER95_OLE32_LIBRARY}")
+        get_filename_component(name "${file}" NAME)
+        list(APPEND modules "${name}=${file}")
+    endforeach()
+    list(APPEND modules "BUILTIN COMDLG32.DLL=${FOREVER95_COMDLG32_LIBRARY}")
+
+    set(at "BOOT\\BOOT.IMG=${image}" "BOOT\\GRUB.CFG=${BOOT_DIRECTORY}/GRUB.CFG")
+    set(FOREVER95_MODULE_LINE "")
+    foreach(module IN LISTS modules)
+        string(REGEX REPLACE "=.*$" "" name "${module}")
+        string(REGEX REPLACE "^[^=]*=" "" file "${module}")
+        set(place "")
+        foreach(pair IN LISTS BOOT_F95)
+            string(REGEX REPLACE "^[^=]*=" "" theirs "${pair}")
+            if(theirs STREQUAL file)
+                string(REGEX REPLACE "=.*$" "" entry "${pair}")
+                string(REPLACE "\\" "/" entry "${entry}")
+                set(place "/F95/${entry}")
+            endif()
+        endforeach()
+        if(NOT place)
+            get_filename_component(short "${file}" NAME)
+            string(TOUPPER "${short}" short)
+            set(place "/BOOT/${short}")
+            list(APPEND at "BOOT\\${short}=${file}")
+        endif()
+        string(APPEND FOREVER95_MODULE_LINE "    module ${place} ${name}\n")
+    endforeach()
+    set(FOREVER95_COMMAND_LINE "${BOOT_WORDS}")
+    configure_file("${CMAKE_SOURCE_DIR}/grub/setup.cfg.in" "${BOOT_DIRECTORY}/GRUB.CFG" @ONLY)
+    set(${BOOT_OUT_VARIABLE} "${at}" PARENT_SCOPE)
+endfunction()
 
 # forever95_setup_target(<target> <output> <kind>) makes <target> for
 # <output>: part of the default build when <kind> is empty, and for RELEASE of
@@ -82,22 +187,60 @@ function(forever95_setup_files)
     set(${FILES_OUT_VARIABLE} "${entries}" PARENT_SCOPE)
 endfunction()
 
+# forever95_setup_packages(DIRECTORY <dir> [PACKAGES <name>...] OUT_VARIABLE <var>)
+# sets <var> to \FREEDOS's files on a Setup CD, each ENTRY=PATH: each package's
+# zip as it was fetched, FREEDOS.INI and BOOT.BIN, which freedos_set.py makes
+# in <dir>. No PACKAGES is every one.
+function(forever95_setup_packages)
+    cmake_parse_arguments(SET "" "DIRECTORY;OUT_VARIABLE" "PACKAGES" ${ARGN})
+
+    set(entries "FREEDOS\\FREEDOS.INI=${SET_DIRECTORY}/FREEDOS.INI"
+                "FREEDOS\\BOOT.BIN=${SET_DIRECTORY}/BOOT.BIN")
+    set(arguments "")
+    set(archives "")
+    foreach(pair IN LISTS FOREVER95_FREEDOS_PACKAGES)
+        string(REGEX REPLACE "=.*$" "" package "${pair}")
+        string(REGEX REPLACE "^[^=]*=" "" archive "${pair}")
+        # The boot code comes from kernel's and fdisk's, on the CD or not.
+        list(APPEND archives "${archive}")
+        if(SET_PACKAGES AND NOT package IN_LIST SET_PACKAGES)
+            continue()
+        endif()
+        list(APPEND arguments --package "${package}")
+        string(TOUPPER "${package}" name)
+        list(APPEND entries "FREEDOS\\${name}.ZIP=${archive}")
+    endforeach()
+    add_custom_command(
+        OUTPUT "${SET_DIRECTORY}/FREEDOS.INI" "${SET_DIRECTORY}/BOOT.BIN"
+        COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/freedos_set.py"
+                --list "${FOREVER95_FREEDOS_LIST}" --cache "${FOREVER95_FREEDOS_CACHE}"
+                --out "${SET_DIRECTORY}" ${arguments}
+        DEPENDS "${CMAKE_SOURCE_DIR}/tools/freedos_set.py" "${FOREVER95_FREEDOS_LIST}" ${archives}
+        COMMENT "Listing the FreeDOS packages of a Setup CD"
+        VERBATIM)
+    set(${SET_OUT_VARIABLE} "${entries}" PARENT_SCOPE)
+endfunction()
+
 # forever95_build_setup_cd(NAME <name> FIRST_START <command> [WORDS <words>]
-#                          [EXTRA "ENTRY=PATH"...] [TREE] [RELEASE <file>]
-#                          OUT_VARIABLE <var>)
+#                          [EXTRA "ENTRY=PATH"...] [BOOT] [PACKAGES <name>...]
+#                          [TREE] [RELEASE <file>] OUT_VARIABLE <var>)
 # makes disks/setup/<name>/F95SETUP.ISO: SETUP.EXE, INSTALL.TXT (how a person
 # installs Forever95, on a PC with DOS or with none yet; ADR-463), Forever95's
 # own files, and SETUP.INI, whose FirstStart= is what INIT starts at Forever95's first
 # start. A test's CD gives WORDS for the kernel (exit=qemu) and its EXTRA
 # files, a watcher and what it checks. FOREVER95_SETUP_CD_<name> names it.
+# With BOOT a PC starts from it too, and it carries FreeDOS's packages in
+# \FREEDOS, those PACKAGES names or all of them, with the list and the boot
+# code tools/freedos_set.py makes of them; where they were not fetched it is
+# the data CD alone.
 # With TREE its files are in disks/setup/<name>/TREE too, which
 # FOREVER95_SETUP_TREE_<name> names: what a Windows 95 machine carries as a
 # person copies the CD onto C:. RELEASE makes it release/<file>, part of
 # release-setup instead of the default build. setup_cd.py writes neither the
 # CD nor the folder's files where they already hold the same bytes.
 function(forever95_build_setup_cd)
-    cmake_parse_arguments(CD "TREE" "NAME;FIRST_START;WORDS;RELEASE;OUT_VARIABLE" "EXTRA"
-                          ${ARGN})
+    cmake_parse_arguments(CD "TREE;BOOT" "NAME;FIRST_START;WORDS;RELEASE;OUT_VARIABLE"
+                          "EXTRA;PACKAGES" ${ARGN})
 
     get_property(setup_exe GLOBAL PROPERTY FOREVER95_SETUP_DOS_PROGRAM)
     set(directory "${CMAKE_BINARY_DIR}/disks/setup/${CD_NAME}")
@@ -118,6 +261,20 @@ function(forever95_build_setup_cd)
         list(APPEND file_arguments --file "${entry}")
         list(APPEND files "${file}")
     endforeach()
+    set(boot_targets "")
+    if(CD_BOOT AND FOREVER95_CAN_BOOT_SETUP_CD)
+        forever95_setup_boot(DIRECTORY "${directory}/boot" F95 ${entries} WORDS "${CD_WORDS}"
+                             OUT_VARIABLE at)
+        forever95_setup_packages(DIRECTORY "${directory}/freedos" PACKAGES ${CD_PACKAGES}
+                                 OUT_VARIABLE packages)
+        foreach(entry IN LISTS at packages)
+            string(REGEX REPLACE "^[^=]*=" "" file "${entry}")
+            list(APPEND file_arguments --at "${entry}")
+            list(APPEND files "${file}")
+        endforeach()
+        list(APPEND file_arguments --boot "BOOT\\BOOT.IMG")
+        set(boot_targets setup_grub_image)
+    endif()
     set(tree_arguments "")
     if(CD_TREE)
         set(tree_arguments --tree "${directory}/TREE")
@@ -137,7 +294,7 @@ function(forever95_build_setup_cd)
         COMMENT "Making the Setup CD ${CD_NAME}"
         VERBATIM)
     forever95_setup_target(setup_cd_${CD_NAME} "${iso}" "${kind}")
-    add_dependencies(setup_cd_${CD_NAME} setup_dos_program f95_program f95_kernel)
+    add_dependencies(setup_cd_${CD_NAME} setup_dos_program f95_program f95_kernel ${boot_targets})
 
     set_property(GLOBAL PROPERTY FOREVER95_SETUP_CD_${CD_NAME} "${iso}")
     set(${CD_OUT_VARIABLE} "${iso}" PARENT_SCOPE)

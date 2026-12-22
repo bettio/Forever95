@@ -9977,6 +9977,137 @@ if(FOREVER95_GUI)
                         "1:INIT: the session ended to restart" "2:INIT: starting SHELL.EXE"
             REJECT "SETUP: cannot" "INIT: the session ended to shut down")
     endif()
+    # A PC started from Setup's own CD (ADR-603), as one with nothing on its hard
+    # disk is: GRUB starts Forever95 from the CD, INIT asks nothing of the disk
+    # it cannot mount and runs the wizard the CD's SYSTEM.INI names, and by the
+    # keyboard alone the disk is made one FAT32 volume, FreeDOS's packages of the
+    # groups left chosen and Forever95's files put on it. Setup restarts the PC,
+    # whose BIOS looks at the CD first at every boot: boot 2 is GRUB's menu,
+    # which finds Forever95 on the disk and starts that, FreeDOS and F95, by
+    # itself. The CD carries what starts FreeDOS and a package of two groups.
+    # setup_cd_disk then reads the disk with mtools.
+    if(FOREVER95_CAN_BOOT_SETUP_CD)
+        set(setup_boot_packages kernel freecom himemx deltree exe2bin)
+        forever95_build_setup_cd(NAME setup_boot FIRST_START F95SETUP.EXE WORDS exit=qemu BOOT
+                                 PACKAGES ${setup_boot_packages} OUT_VARIABLE setup_boot_cd)
+        set(setup_disk_check
+            ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} ${Python3_EXECUTABLE} -I
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/check_setup_disk.py")
+        set(setup_disk_facts
+            --xorriso "${FOREVER95_XORRISO}"
+            --boot "${CMAKE_BINARY_DIR}/disks/setup/setup_boot/freedos/BOOT.BIN"
+            --cache "${FOREVER95_FREEDOS_CACHE}" --list "${FOREVER95_FREEDOS_LIST}")
+        foreach(entry IN ITEMS "WINDOWS/F95.COM" "WINDOWS/F95SETUP.EXE"
+                "WINDOWS/SYSTEM/F95/KERNEL.ELF" "WINDOWS/SYSTEM/OLE32.DLL" "WINDOWS/INF/APPS.INF")
+            list(APPEND setup_disk_facts --cd-file "${entry}")
+        endforeach()
+        list(APPEND setup_disk_facts --cd "${setup_boot_cd}")
+        forever95_add_f95_test(
+            NAME runtime.setup_cd
+            DISK blank_big
+            CD "${setup_boot_cd}"
+            CD_FIRST
+            BOOTS 2
+            TIMEOUT 240
+            BOOT_INPUT "1:setup_cd.script:SETUP: Welcome to Forever95 Setup"
+            BOOT_DONE "2:RUN: waiting for input"
+            BOOT_EXPECT "1:INIT: C: could not be mounted, error 26" "1:INIT: going on without C:"
+                        "1:INIT: starting F95SETUP.EXE" "1:SETUP: formatting drive C:"
+                        "1:COMPONENT_OUT: fat: C: mounted, 8 sectors a cluster"
+                        "1:SETUP: installing FreeDOS" "1:SETUP: copying Forever95's files"
+                        "1:SETUP: done" "1:INIT: the session ended to restart"
+                        "1:INIT: C: mounted since" "1:INIT: C: unmounted" "1:RUN: restart"
+                        "2:F95: starting the kernel" "2:INIT: C: mounted"
+                        "2:INIT: starting SHELL.EXE"
+            REJECT "SETUP: failed" "SETUP: Quit Setup?" "press R to try"
+                   "INIT: the session ended to shut down")
+        add_test(NAME runtime.setup_cd_disk
+            COMMAND ${setup_disk_check} "${CMAKE_CURRENT_BINARY_DIR}/logs/runtime.setup_cd.img"
+                    ${setup_disk_facts} --cd-file WINDOWS/SYSTEM/F95/START.LST --fat 32 --chs 16 63
+                    --package kernel freecom himemx exe2bin --without deltree)
+        # A disk that has a volume with files and no system on it: they stay, and
+        # the disk starts FreeDOS from then on. The PC has a second disk, which the
+        # system installed mounts as D: by the start list for two. Windows'
+        # programs come from a folder of cabinets on another CD, which takes
+        # Setup's place in the PC's one CD drive when Setup asks for it, and is out
+        # again by boot 2.
+        if(setup_decoy_cd)
+            get_filename_component(setup_cds "${setup_decoy_cd}" DIRECTORY)
+            forever95_add_f95_test(
+                NAME runtime.setup_cd_files
+                DISK q111a
+                SLAVE q111b
+                SLAVE_SNAPSHOT
+                FILE "C:\\NOTES\\LETTER.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_cd.txt"
+                CD "${setup_boot_cd}"
+                CD_FIRST
+                CD_MEDIA "${setup_cds}"
+                BOOTS 2
+                TIMEOUT 240
+                BOOT_INPUT "1:setup_cd_files.script:SETUP: Welcome to Forever95 Setup"
+                BOOT_DONE "2:RUN: waiting for input"
+                BOOT_EXPECT "1:INIT: C: mounted" "1:SETUP: installing FreeDOS" "1:SETUP: done"
+                            "1:INIT: the session ended to restart" "1:RUN: restart"
+                            "2:F95: starting the kernel"
+                            "2:INIT: the registry is kept in C:\\WINDOWS"
+                            "2:INIT: D: mounted" "2:INIT: starting SHELL.EXE"
+                REJECT "SETUP: failed" "SETUP: Format the hard disk?" "SETUP: formatting drive C:"
+                       "INIT: the session ended to shut down")
+            get_property(q111a_disk GLOBAL PROPERTY FOREVER95_IDE_DISK_q111a)
+            add_test(NAME runtime.setup_cd_files_disk
+                COMMAND ${setup_disk_check}
+                        "${CMAKE_CURRENT_BINARY_DIR}/logs/runtime.setup_cd_files.img"
+                        ${setup_disk_facts} --fat 16 --aside "${q111a_disk}"
+                        --cd-file
+                        WINDOWS/SYSTEM/F95/START.LST=WINDOWS/SYSTEM/F95/START2.LST
+                        --package ${setup_boot_packages}
+                        --file "NOTES/LETTER.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_cd.txt"
+                        --file "WINDOWS/CALC.EXE=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_cd.txt")
+        endif()
+        # A disk with a system on it is left alone, to the byte: the wizard says
+        # so, its Next does nothing, and Setup restarts the PC when it is left.
+        # Its C:\WINDOWS is where INIT keeps the registry, which nothing changed.
+        get_property(taken_disk GLOBAL PROPERTY FOREVER95_IDE_DISK_taken)
+        forever95_add_f95_test(
+            NAME runtime.setup_cd_system
+            DISK taken
+            CD "${setup_boot_cd}"
+            CD_FIRST
+            TIMEOUT 120
+            BOOT_INPUT "1:setup_cd_system.script:SETUP: Welcome to Forever95 Setup"
+            BOOT_EXPECT "1:INIT: the registry is kept in C:\\WINDOWS" "1:SETUP: Your Hard Disk"
+                        "1:SETUP: Quit Setup?" "1:INIT: the session ended to restart"
+                        "1:RUN: restart"
+            REJECT "SETUP: FreeDOS Components" "SETUP: installing"
+                   "INIT: the session ended to shut down")
+        add_test(NAME runtime.setup_cd_system_disk
+            COMMAND ${CMAKE_COMMAND} -E compare_files "${taken_disk}"
+                    "${CMAKE_CURRENT_BINARY_DIR}/logs/runtime.setup_cd_system.img")
+        # A disk without the room Setup asks for: a box says so, and Setup stays
+        # on FreeDOS's page until less is chosen or it is left, the disk untouched.
+        get_property(small_disk GLOBAL PROPERTY FOREVER95_IDE_DISK_small)
+        forever95_add_f95_test(
+            NAME runtime.setup_cd_room
+            DISK small
+            CD "${setup_boot_cd}"
+            CD_FIRST
+            TIMEOUT 120
+            BOOT_INPUT "1:setup_cd_room.script:SETUP: Welcome to Forever95 Setup"
+            BOOT_EXPECT "1:SETUP: Drive C: has not enough room" "1:SETUP: Quit Setup?"
+                        "1:INIT: the session ended to restart" "1:RUN: restart"
+            REJECT "SETUP: Windows' Programs" "SETUP: installing"
+                   "INIT: the session ended to shut down")
+        add_test(NAME runtime.setup_cd_room_disk
+            COMMAND ${CMAKE_COMMAND} -E compare_files "${small_disk}"
+                    "${CMAKE_CURRENT_BINARY_DIR}/logs/runtime.setup_cd_room.img")
+        foreach(name IN ITEMS setup_cd setup_cd_files setup_cd_system setup_cd_room)
+            if(TEST runtime.${name}_disk)
+                set_tests_properties(runtime.${name} PROPERTIES FIXTURES_SETUP ${name})
+                set_tests_properties(runtime.${name}_disk PROPERTIES
+                    FIXTURES_REQUIRED ${name} LABELS "runtime;f95")
+            endif()
+        endforeach()
+    endif()
     # The same with a Windows 95 CD in the second CD drive (local, made from
     # Windows 95's own cabinets; ADR-459): Forever95 reads it as E:, and Setup
     # takes every component Forever95 runs from its cabinets there (ADR-469),

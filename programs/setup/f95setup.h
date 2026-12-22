@@ -19,7 +19,9 @@
 
 #include "win32.h"
 
+#include "disk.h"
 #include "files.h"
+#include "media.h"
 
 /* What win32.h does not name yet, as Windows 95's headers do. */
 typedef HGDIOBJ HFONT;
@@ -33,12 +35,14 @@ typedef HGDIOBJ HPEN;
 #define DS_MODALFRAME 0x00000080UL
 #define DS_CENTER 0x00000800UL
 #define BS_DEFPUSHBUTTON 0x00000001UL
+#define BS_AUTOCHECKBOX 0x00000003UL
 #define BS_AUTORADIOBUTTON 0x00000009UL
 #define SS_OWNERDRAW 0x0000000DUL
 #define SS_ETCHEDHORZ 0x00000010UL
 #define SS_NOPREFIX 0x00000080UL
 #define WS_CAPTION 0x00C00000UL
 #define SS_LEFT 0x00000000UL
+#define SS_RIGHT 0x00000002UL
 #define BS_PUSHBUTTON 0x00000000UL
 #define COLOR_BTNFACE 15
 #define SM_CXSCREEN 0
@@ -68,12 +72,22 @@ __declspec(dllimport) BOOL WINAPI CopyFileA(const char *lpExistingFileName,
 #define SETUP_ID_CABINET_PATH 130
 #define SETUP_ID_PROGRESS 140
 #define SETUP_ID_FILE 141
+/* FreeDOS's page: a check box a group with its size beside it, the sources', and the room. */
+#define SETUP_GROUPS_MOST 6
+#define SETUP_ID_GROUP_FIRST 150
+#define SETUP_ID_SOURCES (SETUP_ID_GROUP_FIRST + SETUP_GROUPS_MOST)
+#define SETUP_ID_GROUP_SIZE_FIRST 160
+#define SETUP_ID_ROOM 170
+/* The text of a page with nothing below it. */
+#define SETUP_ID_LONG_TEXT 171
 
 /* The wizard's work tells it how far it has got, and when it has ended. */
 #define SETUP_WM_STEP (WM_USER + 100)
 #define SETUP_WM_DONE (WM_USER + 101)
 /* wParam: every step the work takes, once its plan has it. */
 #define SETUP_WM_TOTAL (WM_USER + 102)
+/* lParam: a BOOL set to whether the folder of cabinets is there, the user asked for its CD. */
+#define SETUP_WM_ASK_CABINETS (WM_USER + 103)
 
 /* The sidebar's steps, in their order (background.c, ADR-600). */
 typedef enum
@@ -86,9 +100,12 @@ typedef enum
     SetupStepCount
 } setup_step_t;
 
+/* The wizard's pages; the disk's and FreeDOS's are the CD start's alone. */
 typedef enum
 {
     SetupPageWelcome,
+    SetupPageDisk,
+    SetupPageFreedos,
     SetupPageSource,
     SetupPageCopying,
     SetupPageFinishing
@@ -135,6 +152,15 @@ typedef struct SetupState
     HINSTANCE instance;
     /* Forever95's first start: SYSTEM.INI's shell is not yet the desktop's. */
     BOOL first_start;
+    /* Started from Setup's own CD, which prepares the PC's disk itself (ADR-603). */
+    BOOL cd_start;
+    SetupMedia media;
+    SetupDisk disk;
+    /* FreeDOS's package groups chosen, a bit each in the CD's order, and their sources. */
+    DWORD groups;
+    BOOL sources;
+    /* What the CD brings is on the disk, which starts Forever95. */
+    BOOL installed;
     setup_page_t page;
     setup_source_t source;
     BOOL found[SetupSourceCount];
@@ -150,11 +176,18 @@ typedef struct SetupState
     HFONT heading_font;
     /* What the copying page's work does, set before it starts. */
     DWORD steps_total;
+    /* The step under way, and when the wizard was last told of one. */
+    DWORD step;
+    DWORD told_at;
     /* When the copying began, for the time it has left. */
     DWORD copy_started;
     BOOL succeeded;
     const char *failure;
 } SetupState;
+
+/* f95setup.c */
+/* What Setup does, a line on the console it has none of: the serial line, where a test follows. */
+void setup_say(const char *text);
 
 /* background.c */
 HWND setup_background_create(HINSTANCE instance, BOOL first_start);
@@ -177,6 +210,8 @@ BOOL setup_install_second_disk_found(void);
 BOOL setup_install_plan(SetupState *state);
 DWORD setup_install_steps(const SetupState *state);
 DWORD WINAPI setup_install_thread(void *context);
+/* The next step under way, its file at @p path: the wizard is told a few times a second. */
+void setup_tell(SetupState *state, const char *path);
 
 /* cabinets.c */
 BOOL setup_cabinets_open(const char *folder);

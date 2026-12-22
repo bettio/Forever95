@@ -10,7 +10,10 @@ A Setup CD made again from the same files is left as it was, and so is each
 file of its folder; a changed file makes a new CD and is written again in the
 folder, beside files left as they were, and a file no longer on the CD leaves
 the folder. "Left as it was" is the file's change time: a file written again
-gets a new one, even when its bytes and its date are the same. put_into()
+gets a new one, even when its bytes and its date are the same. A CD given a
+file to start a PC by has El Torito's record and that file's image, found by
+its catalog; one given none has no such record, and a file that is not on the
+CD is refused. put_into()
 puts a folder's files and folders into C:\\FOLDER of a disk already made,
 beside what the disk holds; put_files_into() puts single files at their
 paths, making the folders missing; both refuse a disk with no partition.
@@ -106,6 +109,44 @@ def check_cd(tools, xorriso, work):
            tree_one.is_file())
 
 
+def check_boot_cd(tools, xorriso, work):
+    """What a PC's BIOS reads of a CD: the boot record, its catalog, the image it loads."""
+    (work / "SETUP.EXE").write_bytes(b"MZ setup")
+    (work / "ONE.TXT").write_bytes(b"first file\r\n")
+    image = work / "BOOT.IMG"
+    image.write_bytes(bytes(range(256)) * 20)
+    out = work / "BOOTCD.ISO"
+    command = [sys.executable, "-I", os.path.join(tools, "setup_cd.py"), "--xorriso", xorriso,
+               "--setup", str(work / "SETUP.EXE"), "--first-start", "F95SETUP.EXE", "--out",
+               str(out), "--file", f"WINDOWS\\ONE.TXT={work / 'ONE.TXT'}"]
+    subprocess.run(command, check=True)
+    record = out.read_bytes()[17 * 2048:18 * 2048]
+    expect("a CD given nothing to start by has no boot record", b"EL TORITO" not in record)
+
+    subprocess.run(command + ["--at", f"BOOT\\BOOT.IMG={image}", "--boot", "BOOT\\BOOT.IMG"],
+                   check=True)
+    disc = out.read_bytes()
+    record = disc[17 * 2048:18 * 2048]
+    expect("a CD given one has El Torito's",
+           record[:7] == b"\x00CD001\x01" and record[7:30] == b"EL TORITO SPECIFICATION")
+    entry = disc[int.from_bytes(record[71:75], "little") * 2048 + 32:][:32]
+    expect("a BIOS may start it, with no disk emulated, four sectors first",
+           entry[0] == 0x88 and entry[1] == 0 and entry[6:8] == b"\x04\x00")
+    first = int.from_bytes(entry[8:12], "little") * 2048
+    expect("its image is the file, but for the table a loader finds itself by",
+           disc[first:first + 8] == image.read_bytes()[:8] and
+           disc[first + 64:first + len(image.read_bytes())] == image.read_bytes()[64:])
+
+    out.unlink()
+    result = subprocess.run(command + ["--at", f"BOOT\\BOOT.IMG={image}", "--boot",
+                                       "BOOT\\OTHER.IMG"], capture_output=True)
+    expect("a boot file the CD does not carry is refused",
+           result.returncode != 0 and not out.exists())
+    result = subprocess.run(command + ["--at", f"BOOT\\LONGNAMES.IMG={image}"],
+                            capture_output=True)
+    expect("and a name DOS cannot use", result.returncode != 0 and not out.exists())
+
+
 def mtools_read(image, start, path):
     """A file of @p image's volume, or None."""
     result = subprocess.run(["mtype", "-i", f"{image}@@{start * 512}", f"::/{path}"],
@@ -199,6 +240,7 @@ def main():
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     check_cd(tools, xorriso, work)
+    check_boot_cd(tools, xorriso, work)
     check_put(tools, work)
     check_install(tools, work)
     for failure in failures:

@@ -131,9 +131,10 @@ def build_command(args):
         command += ["-boot", "d"]
 
     # A disk boot (ADR-450): the BIOS starts the master's own boot code, as a
-    # machine with DOS on its disk starts, and DOS starts the kernel.
+    # machine with DOS on its disk starts, and DOS starts the kernel. With
+    # --cd-first it starts the CD in the first CD drive before it (ADR-603).
     if getattr(args, "disk_boot", False):
-        command += ["-boot", "c"]
+        command += ["-boot", "order=dc" if getattr(args, "cd_first", False) else "c"]
     elif args.iso:
         command += ["-cdrom", args.iso]
     else:
@@ -855,6 +856,9 @@ def main():
                         help="boot the --drive disk through the BIOS, with no ISO and no "
                              "kernel of the harness's: the disk's DOS starts the kernel "
                              "(ADR-450)")
+    parser.add_argument("--cd-first", action="store_true",
+                        help="with --disk-boot, start the first --cd before the disk, as a PC "
+                             "whose BIOS looks at the CD-ROM drive first (ADR-603)")
     parser.add_argument("--rtc", metavar="DATETIME",
                         help="start the guest's clock here, as YYYY-MM-DDTHH:MM:SS")
     parser.add_argument("--timeout", type=float, default=10.0)
@@ -913,6 +917,8 @@ def main():
 
     if args.disk_boot and (args.iso or args.kernel or not args.drive):
         parser.error("--disk-boot needs --drive, and takes no --iso or --kernel")
+    if args.cd_first and not (args.disk_boot and args.cd):
+        parser.error("--cd-first needs --disk-boot and --cd")
     if (args.disk_put or args.disk_file) and not args.drive:
         parser.error("--disk-put and --disk-file need --drive")
     if len(args.cd) > (1 if args.iso else 2):

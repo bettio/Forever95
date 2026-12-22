@@ -27,3 +27,12 @@ MultiByteToWideChar@24
 MoveFileA@8
 CopyFileA@12
 GetTickCount@0
+GetCommandLineA@0
+GetStdHandle@4
+DeviceIoControl@32
+GetDiskFreeSpaceA@20
+GetLocalTime@4
+SetFileAttributesA@8
+SetFileTime@16
+DosDateTimeToFileTime@12
+LocalFileTimeToFileTime@8
