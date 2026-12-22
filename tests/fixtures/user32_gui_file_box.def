@@ -1,0 +1,6 @@
+LIBRARY USER32.dll
+EXPORTS
+GetParent@4
+GetDlgItem@8
+PostMessageA@16
+SendMessageA@16

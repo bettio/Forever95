@@ -23494,6 +23494,39 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The Explorer-style Open box over files of the program's own: a pattern
+    # given as the name filters its list until another type is chosen, and a
+    # starting folder may end in a backslash.
+    forever95_build_pe_fixture(
+        NAME app_gui_file_box
+        SOURCE app_gui_file_box.c
+        DEF kernel32_gui_file_box.def
+        LIBRARIES user32_gui_file_box.def comdlg32_gui_file_box.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_file_box_fixture)
+
+    get_property(file_box_disk GLOBAL PROPERTY FOREVER95_DISK_folders)
+    forever95_add_qemu_test(
+        NAME gui.file_box
+        APP "${gui_file_box_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${file_box_disk}"
+        LABELS "gui;component"
+        EXPECT
+            "TEST_BEGIN: gui.file_box"
+            "CHECK: file_box_pattern PASS"
+            "CHECK: file_box_folder PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # The Recycle Bin's verbs a shell reaches through private calls (ADR-229):
     # files listed, put back into a folder made again and onto a taken name,
     # deleted for good, and the bin emptied, each box answered Yes and

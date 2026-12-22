@@ -2101,6 +2101,10 @@
 #define APP_GUI_MENU_WAITS_MARK_KEPT 0x0004
 #define APP_GUI_MENU_WAITS_SECOND_PRESS 0x0008
 
+/* gui.file_box, one bit per check the program that opens file boxes on its own files makes. */
+#define APP_GUI_FILE_BOX_PATTERN 0x0001
+#define APP_GUI_FILE_BOX_FOLDER 0x0002
+
 /* gui.mdi, one bit per check the program with an MDI client makes. */
 #define APP_GUI_MDI_MADE 0x0001
 #define APP_GUI_MDI_LIST 0x0002

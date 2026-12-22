@@ -2629,21 +2629,28 @@ static void first_name(ExplorerBox *state)
     char *name;
     int length;
 
-    /*
-     * A pattern there, as Notepad's "*.txt", leaves the edit empty (SE7:402,
-     * SW21's every box; PROVISIONAL: whether it filters the list was not seen).
-     */
-    if (caller->lpstrFile == NULL || caller->lpstrFile[0] == '\0' ||
-        has_wildcards(caller->lpstrFile)) {
+    if (caller->lpstrFile == NULL || caller->lpstrFile[0] == '\0') {
         return;
     }
-    state->first_name = TRUE;
     name = caller->lpstrFile;
     for (char *at = caller->lpstrFile; *at != '\0'; at++) {
         if (*at == '\\' || (*at == ':' && at == caller->lpstrFile + 1)) {
             name = at + 1;
         }
     }
+    /*
+     * A pattern there, as Notepad's "*.txt", leaves the edit empty (SE7:402,
+     * SW21's every box) and is what the list shows until another type is
+     * chosen: a type whose own pattern has a blank after it, which no name
+     * matches, is not looked at before (PROVISIONAL).
+     */
+    if (has_wildcards(caller->lpstrFile)) {
+        if (has_wildcards(name)) {
+            copy_text(state->pattern, name, BOX_PATH);
+        }
+        return;
+    }
+    state->first_name = TRUE;
     if (name == caller->lpstrFile) {
         copy_text(state->edit_shown, caller->lpstrFile, BOX_PATH);
         copy_text(state->edit_spec, caller->lpstrFile, BOX_PATH);
@@ -2677,6 +2684,12 @@ static void start_place(ExplorerBox *state, char *folder)
         if (GetFullPathNameA(caller->lpstrInitialDir, BOX_PATH, folder, &part) == 0 ||
             !is_folder(folder)) {
             folder[0] = '\0';
+        }
+        /* A folder written with a backslash at its end is shown by its name too. */
+        int length = lstrlenA(folder);
+
+        if (length > 3 && folder[length - 1] == '\\') {
+            folder[length - 1] = '\0';
         }
     }
     if (folder[0] == '\0' && state->first_folder[0] != '\0' && is_folder(state->first_folder)) {

@@ -235,6 +235,7 @@
 #define GUI_SAVED_BITS_STALE_SUITE "gui.saved_bits_stale"
 #define GUI_FIND_WINDOW_EX_SUITE "gui.find_window_ex"
 #define GUI_SHELL_FOLDERS_SUITE "gui.shell_folders"
+#define GUI_FILE_BOX_SUITE "gui.file_box"
 #define SHELL_BIN_VERBS_SUITE "shell.bin_verbs"
 #define SHELL_COPY_SELF_SUITE "shell.copy_self"
 #define SHELL_APP_PATHS_SUITE "shell.app_paths"
@@ -7384,6 +7385,17 @@ static void run_shell_folders_checks(const SuiteContext *context)
 
     run_volume_checks(context, folder_checks, sizeof(folder_checks) / sizeof(folder_checks[0]), 2,
                       false);
+}
+
+static void run_file_box_checks(const SuiteContext *context)
+{
+    static const AppCheck file_box_checks[] = {
+        {"file_box_pattern", APP_GUI_FILE_BOX_PATTERN},
+        {"file_box_folder", APP_GUI_FILE_BOX_FOLDER},
+    };
+
+    run_volume_checks(context, file_box_checks,
+                      sizeof(file_box_checks) / sizeof(file_box_checks[0]), 2, false);
 }
 
 static void run_link_icon_checks(const SuiteContext *context)
@@ -15359,6 +15371,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_saved_bits_stale_checks(context);
     } else if (strcmp(name, GUI_SHELL_FOLDERS_SUITE) == 0) {
         run_shell_folders_checks(context);
+    } else if (strcmp(name, GUI_FILE_BOX_SUITE) == 0) {
+        run_file_box_checks(context);
     } else if (strcmp(name, SHELL_BIN_VERBS_SUITE) == 0) {
         run_bin_verbs_checks(context);
     } else if (strcmp(name, SHELL_COPY_SELF_SUITE) == 0) {
