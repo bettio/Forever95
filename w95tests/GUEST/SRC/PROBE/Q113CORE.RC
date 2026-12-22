@@ -1,0 +1,38 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * What Q113RES lists: a type by name whose resources have names and numbers,
+ * written here in neither order, and one of the numbered types.
+ */
+
+ZEBRA Q113KIND
+BEGIN
+    1, 2
+END
+
+20 Q113KIND
+BEGIN
+    3, 4
+END
+
+Alpha Q113KIND
+BEGIN
+    5, 6
+END
+
+3 Q113KIND
+BEGIN
+    7, 8
+END
+
+200 RCDATA
+BEGIN
+    9, 10
+END
+
+FIRST RCDATA
+BEGIN
+    11, 12
+END
