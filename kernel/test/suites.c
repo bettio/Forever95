@@ -590,6 +590,7 @@
 #define USER_MENU_SENDS_SUITE "user.menu_sends"
 #define GUI_CLIP_PAINT_SUITE "gui.clip_paint"
 #define USER_CHAR_CLASS_SUITE "user.char_class"
+#define GUI_FATAL_BOX_SUITE "gui.fatal_box"
 #define GUI_BOX_FACE_SUITE "gui.box_face"
 #define GUI_EDIT_HOLLOW_SUITE "gui.edit_hollow"
 #define GUI_BAR_SHOWN_SUITE "gui.bar_shown"
@@ -12388,6 +12389,14 @@ static const StatusCheck user_char_class_checks[] = {
 #define USER_CHAR_CLASS_CHECKS_LEN                                                                 \
     (sizeof(user_char_class_checks) / sizeof(user_char_class_checks[0]))
 
+static const StatusCheck gui_fatal_box_checks[] = {
+    {"gui_fatal_box", APP_GUI_FATAL_BOX},
+    {"gui_fatal_closed", APP_GUI_FATAL_CLOSED},
+    {"gui_fatal_quiet", APP_GUI_FATAL_QUIET},
+};
+
+#define GUI_FATAL_BOX_CHECKS_LEN (sizeof(gui_fatal_box_checks) / sizeof(gui_fatal_box_checks[0]))
+
 static const StatusCheck gui_box_face_checks[] = {
     {"gui_box_face_ended", APP_GUI_BOX_FACE_ENDED},
     {"gui_box_face_gap", APP_GUI_BOX_FACE_GAP},
@@ -15784,6 +15793,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_clip_paint_checks, GUI_CLIP_PAINT_CHECKS_LEN);
     } else if (strcmp(name, USER_CHAR_CLASS_SUITE) == 0) {
         run_gui_status_checks(context, user_char_class_checks, USER_CHAR_CLASS_CHECKS_LEN);
+    } else if (strcmp(name, GUI_FATAL_BOX_SUITE) == 0) {
+        run_gui_status_checks(context, gui_fatal_box_checks, GUI_FATAL_BOX_CHECKS_LEN);
     } else if (strcmp(name, GUI_BOX_FACE_SUITE) == 0) {
         run_gui_status_checks(context, gui_box_face_checks, GUI_BOX_FACE_CHECKS_LEN);
     } else if (strcmp(name, GUI_RAISE_ACROSS_SUITE) == 0) {

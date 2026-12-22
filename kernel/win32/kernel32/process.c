@@ -18,9 +18,13 @@
 #include "process_spawn.h"
 #include "registry.h"
 #include "scheduler.h"
+#include "serial.h"
 #include "thread.h"
 #include "vm_host.h"
 #include "volume.h"
+#ifdef CONFIG_GUI
+#include "user32.h"
+#endif
 
 /*
  * Removes its own 4 bytes of argument like every other Win32 entry point. It
@@ -30,6 +34,45 @@
 void WINAPI k32_ExitProcess(UINT uExitCode)
 {
     process_exit(uExitCode);
+}
+
+/* The most of a program's last words that are shown, and what it exits with. */
+#define FATAL_TEXT_SIZE 512U
+#define FATAL_EXIT_CODE 0xFFFFFFFFU
+#define SEM_NOGPFAULTERRORBOX 0x0002U
+
+/*
+ * The program's text, or words of the system's own for NULL, in a box titled
+ * "Program Error" whose one button is Close, unless the program asked for no
+ * such boxes; then the program ends. With no window system the text goes to
+ * the log, on one line, since nothing of a program's may look like the
+ * kernel's.
+ */
+void WINAPI k32_FatalAppExitA(UINT uAction, const char *lpMessageText)
+{
+    char text[FATAL_TEXT_SIZE] = "This program cannot go on after an error, and will be closed.";
+
+    (void) uAction;
+
+    if (lpMessageText != NULL &&
+        process_user_string(text, sizeof(text), lpMessageText) == UserAccessFault) {
+        text[0] = '\0';
+    }
+    if ((process_error_mode() & SEM_NOGPFAULTERRORBOX) == 0) {
+#ifdef CONFIG_GUI
+        user32_fatal_box(text);
+#else
+        for (char *next = text; *next != '\0'; next++) {
+            if ((uint8_t) *next < ' ') {
+                *next = ' ';
+            }
+        }
+        serial_write("APP_FATAL: ");
+        serial_write_line(text);
+#endif
+    }
+
+    process_exit(FATAL_EXIT_CODE);
 }
 
 /*

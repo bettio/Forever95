@@ -119,6 +119,7 @@ KERNEL32_W95_STUBS(KERNEL32_DECLARE_W95_STUB)
    bytes each one removes, and the fixture .def files, which programs link
    against, are checked against it. */
 void WINAPI k32_ExitProcess(UINT uExitCode);
+void WINAPI k32_FatalAppExitA(UINT uAction, const char *lpMessageText);
 
 /** @brief What GetStringTypeA's CT_CTYPE1 says of a character of code page 1252 */
 uint16_t k32_character_type(uint8_t character);

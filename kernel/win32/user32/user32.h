@@ -919,6 +919,12 @@ void user32_clipboard_release(void);
 uint32_t user32_request_close(uint32_t pid);
 
 /**
+ * @brief The box a program's last words are shown in, until its Close is
+ *        chosen (FatalAppExitA); for the calling thread, outside the gateway
+ */
+void user32_fatal_box(const char *text);
+
+/**
  * @brief Break a synchronization class on purpose (SYSCALL_GUI_CLASS_PROBE)
  *
  * Never returns: the gateway stops the kernel.

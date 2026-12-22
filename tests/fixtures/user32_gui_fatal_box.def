@@ -1,0 +1,7 @@
+LIBRARY USER32.dll
+EXPORTS
+FindWindowA@8
+GetWindow@8
+GetWindowTextA@12
+GetClassNameA@12
+keybd_event@16

@@ -107,9 +107,9 @@ static void test_valid_image(void)
  * QueryPerformanceFrequency and QueryPerformanceCounter, then PulseEvent, then
  * GetLogicalDriveStringsA, then EnumSystemLocalesA, then LoadModule, then
  * SuspendThread, then DeviceIoControl, then the six a picture viewer and its
- * setup import, EnumResourceNamesA first.
+ * setup import, EnumResourceNamesA first, then FatalAppExitA.
  */
-#define K32_IMAGE_SHA256 "eb620e7c75e6e6e15af7569afa8a61cc5e27865be2762654cd335edab427b58c"
+#define K32_IMAGE_SHA256 "ec6db3df55de71ffb004ea8861bd5c50ceb852ab769171325bf7eb615cc1fe50"
 
 static void test_bytes_pinned(void)
 {

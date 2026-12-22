@@ -70,6 +70,10 @@
 #define IDIGNORE 5U
 #define IDYES 6U
 #define IDNO 7U
+#define IDCLOSE 8U
+
+/* A type of the system's own, past any a program's MessageBoxA can give: one button, Close. */
+#define BOX_CLOSE_ONLY 0x80000000U
 
 #define DC_HASDEFID 0x534BU
 
@@ -202,6 +206,8 @@ static const char *button_text(uint32_t id)
         return "&Ignore";
     case IDYES:
         return "&Yes";
+    case IDCLOSE:
+        return "&Close";
     default:
         return "&No";
     }
@@ -229,6 +235,11 @@ static void buttons_of(MessageBoxState *state, uint32_t type)
         state->ids[index] = sets[kind][index + 1];
     }
     state->lone_ok = kind == MB_OK;
+    if ((type & BOX_CLOSE_ONLY) != 0) {
+        state->ids[0] = IDCLOSE;
+        state->count = 1;
+        state->lone_ok = false;
+    }
 
     uint32_t default_index = (type & MB_DEFMASK) >> 8;
 
@@ -910,6 +921,18 @@ void user32_message_box_to_front(const GuiCall *call, uint32_t owner)
     }
 }
 
+/* Its icon and where it stands are MessageBoxA's (PROVISIONAL). */
+void user32_fatal_box(const char *text)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpMessageBox);
+
+    (void) user32_message_box(&call, 0, text, "Program Error", MB_ICONHAND | BOX_CLOSE_ONLY);
+
+    gui_gateway_leave(&call);
+}
+
 /* The strings are the program's and are copied; a NULL caption is "Error", as Windows 95's. */
 LONG WINAPI u32_MessageBoxA(DWORD hWnd, const char *lpText, const char *lpCaption, DWORD uType)
 {
@@ -931,7 +954,7 @@ LONG WINAPI u32_MessageBoxA(DWORD hWnd, const char *lpText, const char *lpCaptio
         memcpy(caption, "Error", sizeof("Error"));
     }
 
-    answer = user32_message_box(&call, hWnd, text, caption, uType);
+    answer = user32_message_box(&call, hWnd, text, caption, uType & ~BOX_CLOSE_ONLY);
 
     gui_gateway_leave(&call);
 

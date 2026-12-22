@@ -4576,6 +4576,33 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CPU_EXCEPTION:"
             "USER_EXCEPTION:")
 
+    # FatalAppExitA with no window system: the program's last words, on one
+    # line of the log and never a line of their own, then its end.
+    if(NOT FOREVER95_GUI)
+        forever95_build_pe_fixture(
+            NAME app_fatal_exit
+            SOURCE app_fatal_exit.c
+            DEF kernel32_fatal_exit.def
+            PROFILE minimal
+            OUT_VARIABLE fatal_exit_fixture)
+
+        forever95_add_runtime_test(
+            NAME runtime.fatal_app_exit
+            APP "${fatal_exit_fixture}"
+            LABELS "runtime;process;win32"
+            EXPECT
+                "APP: entered"
+                "APP_FATAL: no room for the map  APP_EXIT: 0"
+                "RUN: exited"
+                "APP_EXIT: 4294967295"
+                "RUN: done"
+            REJECT
+                "came back"
+                "PANIC:"
+                "CPU_EXCEPTION:"
+                "USER_EXCEPTION:")
+    endif()
+
     # T8: init's private calls, from a program the runtime kernel boots as
     # INIT.EXE: the log from its first line after more than the early ring
     # holds, a line of init's, a read woken by a later line, three children
@@ -20010,6 +20037,33 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: char_class_all PASS"
             "CHECK: char_class_low_byte PASS"
             "CHECK: char_class_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # FatalAppExitA seen from the program that started the one calling it: the
+    # box with its one button, the end once it is pressed, and none asked for.
+    forever95_build_pe_fixture(
+        NAME app_gui_fatal_box
+        SOURCE app_gui_fatal_box.c
+        DEF kernel32_gui_fatal_box.def
+        LIBRARIES user32_gui_fatal_box.def
+        PROFILE minimal
+        OUT_VARIABLE gui_fatal_box_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.fatal_box
+        APP "${gui_fatal_box_fixture}"
+        LABELS "gui;win32"
+        TIMEOUT 30
+        EXPECT
+            "TEST_BEGIN: gui.fatal_box"
+            "CHECK: gui_fatal_box PASS"
+            "CHECK: gui_fatal_closed PASS"
+            "CHECK: gui_fatal_quiet PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

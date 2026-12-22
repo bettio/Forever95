@@ -385,7 +385,8 @@ extern "C" {
     X(GetProcessVersion, 4, 381)                                                                   \
     X(GetStringTypeExA, 20, 399)                                                                   \
     X(SystemTimeToTzSpecificLocalTime, 12, 685)                                                    \
-    X(lstrcpyW, 8, 776)
+    X(lstrcpyW, 8, 776)                                                                            \
+    X(FatalAppExitA, 8, 235)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since
