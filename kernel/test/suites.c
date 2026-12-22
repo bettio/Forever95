@@ -6827,6 +6827,7 @@ static void run_gui_mspaint_tools_checks(const SuiteContext *context)
         {"tools_fill", APP_MSPAINT_TOOLS_FILL},
         {"tools_fill_around", APP_MSPAINT_TOOLS_FILL_AROUND},
         {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+        {"mspaint_waits", APP_MSPAINT_USE_WAITED},
     };
 
     run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
@@ -6840,6 +6841,7 @@ static void run_gui_mspaint_files_checks(const SuiteContext *context)
         {"mspaint_started", APP_MSPAINT_USE_STARTED}, {"files_saved", APP_MSPAINT_FILES_SAVED},
         {"files_new", APP_MSPAINT_FILES_NEW},         {"files_opened", APP_MSPAINT_FILES_OPENED},
         {"files_resaved", APP_MSPAINT_FILES_RESAVED}, {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+        {"mspaint_waits", APP_MSPAINT_USE_WAITED},
     };
 
     run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
@@ -6862,6 +6864,7 @@ static void run_gui_mspaint_edit_checks(const SuiteContext *context)
         {"edit_zoomed", APP_MSPAINT_EDIT_ZOOMED},
         {"edit_undone_saved", APP_MSPAINT_EDIT_UNDONE_SAVED},
         {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+        {"mspaint_waits", APP_MSPAINT_USE_WAITED},
     };
 
     run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
@@ -6880,6 +6883,7 @@ static void run_gui_mspaint_formats_checks(const SuiteContext *context)
         {"formats_opened", APP_MSPAINT_FORMATS_OPENED},
         {"formats_palette", APP_MSPAINT_FORMATS_PALETTE},
         {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+        {"mspaint_waits", APP_MSPAINT_USE_WAITED},
     };
 
     run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
@@ -6896,6 +6900,7 @@ static void run_gui_mspaint_view_checks(const SuiteContext *context)
         {"view_bitmap", APP_MSPAINT_VIEW_BITMAP},
         {"view_zoom", APP_MSPAINT_VIEW_ZOOM},
         {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+        {"mspaint_waits", APP_MSPAINT_USE_WAITED},
     };
 
     run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
@@ -6908,6 +6913,7 @@ static void run_gui_mspaint_big_checks(const SuiteContext *context)
         {"mspaint_started", APP_MSPAINT_USE_STARTED},
         {"big_copied", APP_MSPAINT_BIG_COPIED},
         {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+        {"mspaint_waits", APP_MSPAINT_USE_WAITED},
     };
 
     run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
@@ -6923,6 +6929,7 @@ static void run_gui_mspaint_spray_checks(const SuiteContext *context)
         {"spray_color_erased", APP_MSPAINT_SPRAY_COLOR_ERASED},
         {"spray_picked", APP_MSPAINT_SPRAY_PICKED},
         {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+        {"mspaint_waits", APP_MSPAINT_USE_WAITED},
     };
 
     run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
@@ -6937,6 +6944,7 @@ static void run_gui_mspaint_text_checks(const SuiteContext *context)
         {"text_opaque", APP_MSPAINT_TEXT_OPAQUE},
         {"text_transparent", APP_MSPAINT_TEXT_TRANSPARENT},
         {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+        {"mspaint_waits", APP_MSPAINT_USE_WAITED},
     };
 
     run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
@@ -6955,6 +6963,7 @@ static void run_gui_mspaint_shapes_checks(const SuiteContext *context)
         {"shapes_right", APP_MSPAINT_SHAPES_RIGHT},
         {"shapes_filled", APP_MSPAINT_SHAPES_FILLED},
         {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+        {"mspaint_waits", APP_MSPAINT_USE_WAITED},
     };
 
     run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
@@ -6972,6 +6981,7 @@ static void run_gui_mspaint_select_checks(const SuiteContext *context)
         {"select_copy_to", APP_MSPAINT_SELECT_COPY_TO},
         {"select_pasted", APP_MSPAINT_SELECT_PASTED},
         {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+        {"mspaint_waits", APP_MSPAINT_USE_WAITED},
     };
 
     run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
@@ -6989,6 +6999,7 @@ static void run_gui_mspaint_image_checks(const SuiteContext *context)
         {"image_cleared", APP_MSPAINT_IMAGE_CLEARED},
         {"image_black_white", APP_MSPAINT_IMAGE_BLACK_WHITE},
         {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+        {"mspaint_waits", APP_MSPAINT_USE_WAITED},
     };
 
     run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
@@ -7006,6 +7017,7 @@ static void run_gui_mspaint_boxes_checks(const SuiteContext *context)
         {"boxes_about", APP_MSPAINT_BOXES_ABOUT},
         {"boxes_wallpaper", APP_MSPAINT_BOXES_WALLPAPER},
         {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+        {"mspaint_waits", APP_MSPAINT_USE_WAITED},
     };
 
     run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),
@@ -7020,6 +7032,7 @@ static void run_gui_mspaint_wallpaper_checks(const SuiteContext *context)
         {"wallpaper_kept", APP_MSPAINT_WALLPAPER_KEPT},
         {"wallpaper_centred", APP_MSPAINT_WALLPAPER_CENTRED},
         {"mspaint_closed", APP_MSPAINT_USE_CLOSED},
+        {"mspaint_waits", APP_MSPAINT_USE_WAITED},
     };
 
     run_volume_checks(context, mspaint_checks, sizeof(mspaint_checks) / sizeof(mspaint_checks[0]),

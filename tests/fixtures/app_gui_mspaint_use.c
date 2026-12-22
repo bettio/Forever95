@@ -32,7 +32,8 @@
  *   /image  Flip and Rotate's right angle, Stretch and Skew's skew, Invert
  *           twice, three Undos, Clear Image, Attributes' black and white;
  *   /boxes  the boxes that only answer: printing's three, Help Topics,
- *           About, and Set As Wallpaper before the picture is saved;
+ *           About, and Set As Wallpaper before the picture is saved, with
+ *           the Save As it offers then;
  *   /wallpaper a small picture saved and set as the desktop's wallpaper,
  *           tiled then centred, read on the desktop and in the registry;
  *   /big    a 1024x768 picture selected and copied whole, its DIB read from
@@ -45,6 +46,10 @@
  * Paint's own reckoning, read give or take one, and a rotation is read
  * either way (run 12 only flipped). It reports through its exit status
  * (ADR-029).
+ *
+ * Nothing here pauses for a fixed time in the hope that Paint is done: each
+ * wait is for what Paint must do, and one that runs out fails its role
+ * (mspaint_waits), whatever the role's other checks say.
  */
 
 #include "app_checks.h"
@@ -167,6 +172,7 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
                                                  unsigned long dwFlags, unsigned long dwExtraInfo);
 
 #define PAINT_CLASS "MSPaintApp"
+#define WM_NULL 0x0000
 #define WM_SETTEXT 0x000C
 #define WM_CLOSE 0x0010
 #define WM_COMMAND 0x0111
@@ -227,7 +233,6 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define ID_VIEW_COLOR_BOX 59416
 #define ID_VIEW_STATUS_BAR 59393
 #define ID_VIEW_ZOOM_CUSTOM 37672
-#define ID_VIEW_THUMBNAIL 37676
 #define ID_VIEW_BITMAP 37673
 
 /* Its windows: the view's image window, the tool box and the colour box, in their bars. */
@@ -290,15 +295,24 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define NO_PIXEL 0xFFFFFFFFUL
 
 #define WAIT_MS 120000UL
-#define ASK_MS 10000UL
-#define STEP_MS 60UL
-#define SETTLE_MS 1500UL
+#define SHOW_MS 10000UL
+#define STEP_MS 20UL
 
-/* How often a file Paint is still writing is looked at again. */
-#define SETTLE_STEP_MS 200UL
+/* How long a wait lasts once another has run out: the role has failed, and has only to say where. */
+#define FAILED_MS 2000UL
+
+/* How often what is waited for is looked for, and how long the airbrush is held. */
+#define LOOK_MS 20UL
+#define SPRAY_MS 1500UL
 
 static void *paint;
 static unsigned long checks;
+
+/* Something waited for never came. */
+static int ran_out;
+
+/* The picture has changed since it was last saved, so Paint asks about it when it closes. */
+static int unsaved;
 
 /* The left button's colour, black when Paint starts. */
 static int chosen_column;
@@ -319,8 +333,19 @@ static void pump(unsigned long ms)
     } while (GetTickCount() - start < ms);
 }
 
-/* A top-level window of the class and title, visible, or 0 after a wait. */
-static void *wait_window(const char *kind, const char *title, unsigned long ms)
+/* Whether a wait begun at @p start has gone on for @p ms, which no wait of a passing role does. */
+static int over(unsigned long start, unsigned long ms)
+{
+    if (GetTickCount() - start < (ran_out && ms > FAILED_MS ? FAILED_MS : ms)) {
+        return 0;
+    }
+    ran_out = 1;
+
+    return 1;
+}
+
+/* A top-level window of the class and title once it shows, or 0 if it never does. */
+static void *wait_window(const char *kind, const char *title)
 {
     unsigned long start = GetTickCount();
 
@@ -330,8 +355,8 @@ static void *wait_window(const char *kind, const char *title, unsigned long ms)
         if (found != 0 && IsWindowVisible(found)) {
             return found;
         }
-        pump(50);
-    } while (GetTickCount() - start < ms);
+        pump(LOOK_MS);
+    } while (!over(start, WAIT_MS));
 
     return 0;
 }
@@ -341,10 +366,10 @@ static int gone(void *window)
     unsigned long start = GetTickCount();
 
     while (IsWindow(window) && IsWindowVisible(window)) {
-        if (GetTickCount() - start > WAIT_MS) {
+        if (over(start, WAIT_MS)) {
             return 0;
         }
-        pump(50);
+        pump(LOOK_MS);
     }
 
     return 1;
@@ -383,17 +408,25 @@ static void tool(int column, int row)
     click_at(tools.left + 18 + 25 * column, tools.top + 12 + 25 * row);
 }
 
-/* Until the colour box's square for the left button, at its top left, shows a colour. */
+/*
+ * Until the colour box's square for the left button, at its top left, shows
+ * a colour; with @p ms 0, whether it does now. The box is looked for each
+ * time, as Paint places it while it starts.
+ */
 static int colour_box_shows(unsigned long colour, unsigned long ms)
 {
-    RECT colors = rect_of(BAR_COLORS, COLORS);
     unsigned long start = GetTickCount();
     void *screen = GetDC(0);
     int shown;
 
-    while (!(shown = GetPixel(screen, colors.left + 13, colors.top + 21) == colour) &&
-           GetTickCount() - start < ms) {
-        pump(STEP_MS);
+    for (;;) {
+        RECT colors = rect_of(BAR_COLORS, COLORS);
+
+        shown = GetPixel(screen, colors.left + 13, colors.top + 21) == colour;
+        if (shown || ms == 0 || over(start, ms)) {
+            break;
+        }
+        pump(LOOK_MS);
     }
     (void) ReleaseDC(0, screen);
 
@@ -445,7 +478,6 @@ static void command(unsigned int id)
 {
     settle();
     (void) PostMessageA(paint, WM_COMMAND, id, 0);
-    pump(SETTLE_MS);
 }
 
 /* A command that opens nothing: sent, so it is done, a picture saved, when the send returns. */
@@ -453,7 +485,17 @@ static void done(unsigned int id)
 {
     settle();
     (void) SendMessageA(paint, WM_COMMAND, id, 0);
-    pump(STEP_MS);
+}
+
+/*
+ * Until Paint has done what it was last told: it answers a message sent to
+ * it only once it is back at its messages, a picture its Save As names
+ * written by then. What it has to say about a file it says later, once it
+ * has nothing else to do.
+ */
+static void finished(void)
+{
+    (void) SendMessageA(paint, WM_NULL, 0, 0);
 }
 
 /* Where the picture's corner is on the screen: Paint leaves three pixels round it. */
@@ -481,19 +523,41 @@ static int canvas_shows(long x, long y, unsigned long colour)
     int shown = 0;
 
     canvas_origin(&left, &top);
-    do {
+    for (;;) {
         for (long dy = -1; dy <= 1 && !shown; dy++) {
             for (long dx = -1; dx <= 1 && !shown; dx++) {
                 shown = GetPixel(screen, left + x + dx, top + y + dy) == colour;
             }
         }
-        if (!shown) {
-            pump(100);
+        if (shown || over(start, WAIT_MS)) {
+            break;
         }
-    } while (!shown && GetTickCount() - start < WAIT_MS);
+        pump(LOOK_MS);
+    }
     (void) ReleaseDC(0, screen);
 
     return shown;
+}
+
+/* Until the screen shows a colour at a point, or, with @p shown 0, no longer does. */
+static int screen_turns(long x, long y, unsigned long colour, int shown)
+{
+    unsigned long start = GetTickCount();
+    void *screen = GetDC(0);
+    int turned;
+
+    while (!(turned = (GetPixel(screen, (int) x, (int) y) == colour) == shown) &&
+           !over(start, SHOW_MS)) {
+        pump(LOOK_MS);
+    }
+    (void) ReleaseDC(0, screen);
+
+    return turned;
+}
+
+static int screen_shows(long x, long y, unsigned long colour)
+{
+    return screen_turns(x, y, colour, 1);
 }
 
 static void canvas_click(long x, long y)
@@ -519,7 +583,6 @@ static void canvas_drag_with(long x0, long y0, long x1, long y1, unsigned long d
         pointer_to(left + x0 + (x1 - x0) * step / 8, top + y0 + (y1 - y0) * step / 8, 0);
     }
     pointer_to(left + x1, top + y1, up);
-    pump(SETTLE_MS);
 }
 
 static void canvas_drag(long x0, long y0, long x1, long y1)
@@ -538,7 +601,6 @@ static void canvas_hold(long x, long y, unsigned long ms)
     pointer_to(left + x, top + y, MOUSEEVENTF_LEFTDOWN);
     pump(ms);
     pointer_to(left + x, top + y, MOUSEEVENTF_LEFTUP);
-    pump(SETTLE_MS);
 }
 
 /* A key pressed and let go, as the keyboard sends it to the window with the focus. */
@@ -583,25 +645,31 @@ static void type_into(void *box, int id, const char *text)
     (void) SendMessageA(GetDlgItem(box, id), WM_SETTEXT, 0, (long) text);
 }
 
+/* A box closed by one of its buttons, and what that has Paint do done. */
+static int closed_with(void *box, unsigned int button)
+{
+    (void) PostMessageA(box, WM_COMMAND, button, 0);
+    if (!gone(box)) {
+        return 0;
+    }
+    finished();
+
+    return 1;
+}
+
 /* A file box of ours, its name typed and OK pressed. */
 static int through_box(unsigned int id, const char *title, const char *path)
 {
     void *box;
 
-    settle();
-    (void) PostMessageA(paint, WM_COMMAND, id, 0);
-    box = wait_window("#32770", title, WAIT_MS);
+    command(id);
+    box = wait_window("#32770", title);
     if (box == 0) {
         return 0;
     }
     type_into(box, EDT1, path);
-    (void) PostMessageA(box, WM_COMMAND, IDOK, 0);
-    if (!gone(box)) {
-        return 0;
-    }
-    pump(SETTLE_MS);
 
-    return 1;
+    return closed_with(box, IDOK);
 }
 
 /*
@@ -613,9 +681,8 @@ static int save_as_type(const char *path, int type)
     void *box;
     void *types;
 
-    settle();
-    (void) PostMessageA(paint, WM_COMMAND, ID_FILE_SAVE_AS, 0);
-    box = wait_window("#32770", "Save As", WAIT_MS);
+    command(ID_FILE_SAVE_AS);
+    box = wait_window("#32770", "Save As");
     if (box == 0) {
         return 0;
     }
@@ -624,24 +691,21 @@ static int save_as_type(const char *path, int type)
     (void) SendMessageA(box, WM_COMMAND, ((unsigned int) CBN_SELENDOK << 16) | CMB1,
                         (long) types);
     type_into(box, EDT1, path);
-    (void) PostMessageA(box, WM_COMMAND, IDOK, 0);
-    if (!gone(box)) {
-        return 0;
-    }
-    pump(SETTLE_MS);
 
-    return 1;
+    return closed_with(box, IDOK);
 }
 
-/* Paint asking whether to save, answered No, if it asks within a while. */
-static void decline_saving(void)
+/* Paint's question, answered @p id. */
+static int answer_asked(unsigned int id)
 {
-    void *asked = wait_window("#32770", "Paint", ASK_MS);
+    void *asked = wait_window("#32770", "Paint");
 
-    if (asked != 0) {
-        (void) PostMessageA(asked, WM_COMMAND, IDNO, 0);
-        (void) gone(asked);
+    if (asked == 0) {
+        return 0;
     }
+    (void) PostMessageA(asked, WM_COMMAND, id, 0);
+
+    return gone(asked);
 }
 
 static unsigned long little(const unsigned char *bytes)
@@ -802,6 +866,21 @@ static int titled(const char *start)
     return 1;
 }
 
+/* Until the title starts so. */
+static int retitled(const char *title)
+{
+    unsigned long start = GetTickCount();
+
+    while (!titled(title)) {
+        if (over(start, WAIT_MS)) {
+            return 0;
+        }
+        pump(LOOK_MS);
+    }
+
+    return 1;
+}
+
 /*
  * Each tool drawn with the mouse, then their pixels in the picture saved;
  * then the white round the shapes filled from below them, which reaches
@@ -880,9 +959,9 @@ static void use_files(void)
         pixel(path, 0, 0) == RED && pixel(path, 639, 479) == RED) {
         checks |= APP_MSPAINT_FILES_SAVED;
     }
+    /* The picture has just been saved: a new one comes with no question. */
     command(ID_FILE_NEW);
-    decline_saving();
-    if (titled("untitled - paint")) {
+    if (retitled("untitled - paint")) {
         checks |= APP_MSPAINT_FILES_NEW;
     }
     if (through_box(ID_FILE_OPEN, "Open", path) && titled("test")) {
@@ -901,9 +980,8 @@ static int paint_box(unsigned int id, const char *title, int edit, const char *t
 {
     void *box;
 
-    settle();
-    (void) PostMessageA(paint, WM_COMMAND, id, 0);
-    box = wait_window("#32770", title, WAIT_MS);
+    command(id);
+    box = wait_window("#32770", title);
     if (box == 0) {
         return 0;
     }
@@ -913,13 +991,8 @@ static int paint_box(unsigned int id, const char *title, int edit, const char *t
     if (other != 0) {
         type_into(box, other, other_text);
     }
-    (void) PostMessageA(box, WM_COMMAND, IDOK, 0);
-    if (!gone(box)) {
-        return 0;
-    }
-    pump(SETTLE_MS);
 
-    return 1;
+    return closed_with(box, IDOK);
 }
 
 /* The picture on the clipboard, as a DIB or a bitmap, once Paint has put it there. */
@@ -931,8 +1004,8 @@ static int picture_copied(void)
         if (IsClipboardFormatAvailable(CF_DIB) || IsClipboardFormatAvailable(CF_BITMAP)) {
             return 1;
         }
-        pump(100);
-    } while (GetTickCount() - start < WAIT_MS);
+        pump(LOOK_MS);
+    } while (!over(start, WAIT_MS));
 
     return 0;
 }
@@ -967,8 +1040,8 @@ static int clipboard_holds_dib(long width, long height)
         if (held) {
             return 1;
         }
-        pump(100);
-    } while (GetTickCount() - start < WAIT_MS);
+        pump(LOOK_MS);
+    } while (!over(start, WAIT_MS));
 
     return 0;
 }
@@ -997,7 +1070,7 @@ static void use_edit(void)
     }
 
     command(ID_FILE_NEW);
-    decline_saving();
+    (void) answer_asked(IDNO);
     done(ID_EDIT_PASTE);
     if (through_box(ID_FILE_SAVE_AS, "Save As", path) && pixel(path, 5, 5) == RED &&
         pixel(path, 40, 20) == BLACK && pixel(path, 59, 35) == BLACK && pixel(path, 60, 35) == RED) {
@@ -1066,14 +1139,10 @@ static void use_edit(void)
         }
     }
 
-    settle();
-    (void) PostMessageA(paint, WM_COMMAND, ID_OPTIONS_EDIT_COLORS, 0);
-    colors = wait_window("#32770", "Edit Colors", WAIT_MS);
-    if (colors != 0) {
-        (void) PostMessageA(colors, WM_COMMAND, IDCANCEL, 0);
-        if (gone(colors)) {
-            checks |= APP_MSPAINT_EDIT_COLORS;
-        }
+    command(ID_OPTIONS_EDIT_COLORS);
+    colors = wait_window("#32770", "Edit Colors");
+    if (colors != 0 && closed_with(colors, IDCANCEL)) {
+        checks |= APP_MSPAINT_EDIT_COLORS;
     }
     done(ID_VIEW_ZOOM_LARGE);
     done(ID_VIEW_ZOOM_NORMAL);
@@ -1082,26 +1151,12 @@ static void use_edit(void)
     }
 }
 
-/*
- * Whether the file a Save As made shows a colour at a pixel, at a depth.
- * Paint writes it after its box has gone, and may still be writing when the
- * box's settling time is over, the more so when other threads have their
- * turns meanwhile: the file is read again until it shows the colour, or the
- * time a box is given has passed.
- */
+/* Whether the file a Save As made shows a colour at a pixel, at a depth. */
 static int stored_as(const char *path, long x, long y, unsigned long colour, unsigned int depth)
 {
-    unsigned long start = GetTickCount();
     unsigned int bits = 0;
 
-    while (stored(path, x, y, &bits) != colour || bits != depth) {
-        if (GetTickCount() - start > ASK_MS) {
-            return 0;
-        }
-        pump(SETTLE_STEP_MS);
-    }
-
-    return 1;
+    return stored(path, x, y, &bits) == colour && bits == depth;
 }
 
 /*
@@ -1114,14 +1169,19 @@ static int stored_as(const char *path, long x, long y, unsigned long colour, uns
  */
 static void use_formats(void)
 {
-    /* Get Colors takes a palette into a 24-bit picture only, as Paint's new one is. */
-    if (through_box(ID_OPTIONS_SAVE_COLORS, "Save Colors", "C:\\TEST.PAL") &&
-        riff_palette("C:\\TEST.PAL") &&
-        through_box(ID_OPTIONS_GET_COLORS, "Get Colors", "C:\\TEST.PAL") &&
-        wait_window("#32770", "Paint", ASK_MS) == 0) {
+    /*
+     * Get Colors takes a palette into a 24-bit picture only, as Paint's new
+     * one is. With a box of Paint's open to complain, its colour box takes
+     * no click, and the next colour picked never shows.
+     */
+    int got = through_box(ID_OPTIONS_SAVE_COLORS, "Save Colors", "C:\\TEST.PAL") &&
+              riff_palette("C:\\TEST.PAL") &&
+              through_box(ID_OPTIONS_GET_COLORS, "Get Colors", "C:\\TEST.PAL");
+
+    swatch(SWATCH_RED);
+    if (got && colour_box_shows(RED, 0) && FindWindowA("#32770", "Paint") == 0) {
         checks |= APP_MSPAINT_FORMATS_PALETTE;
     }
-    swatch(SWATCH_RED);
     tool(TOOL_FILL);
     canvas_click(5, 5);
     (void) canvas_shows(5, 5, RED);
@@ -1159,7 +1219,6 @@ static void use_formats(void)
 static void toggle(unsigned int id)
 {
     (void) SendMessageA(paint, WM_COMMAND, id, 0);
-    pump(SETTLE_MS);
 }
 
 /* Whether a window of Paint's by its bar's id and its own shows. */
@@ -1171,10 +1230,9 @@ static int bar_shows(int bar, int id)
 /*
  * The picture red; the colour box hidden and shown again, its square for
  * the left button red at once; the tool box and the status bar hidden and
- * shown again; the picture magnified, its thumbnail, shown with it or then,
- * showing red at once;
- * View Bitmap showing the picture at the screen's corner until a click; and
- * Custom Zoom's box up and closed.
+ * shown again; the picture magnified, its thumbnail, shown with it, showing
+ * red; View Bitmap showing the picture at the screen's corner until a click;
+ * and Custom Zoom's box up and closed.
  */
 static void use_view(void)
 {
@@ -1206,31 +1264,21 @@ static void use_view(void)
     }
 
     done(ID_VIEW_ZOOM_LARGE);
-    thumbnail = wait_window(0, "Thumbnail", ASK_MS);
-    if (thumbnail == 0) {
-        done(ID_VIEW_THUMBNAIL);
-        thumbnail = wait_window(0, "Thumbnail", WAIT_MS);
-    }
-    if (thumbnail != 0 && GetWindowRect(GetWindow(thumbnail, GW_CHILD), &view)) {
-        void *screen = GetDC(0);
-
-        if (GetPixel(screen, (int) (view.left + view.right) / 2,
-                     (int) (view.top + view.bottom) / 2) == RED) {
-            checks |= APP_MSPAINT_VIEW_THUMBNAIL;
-        }
-        (void) ReleaseDC(0, screen);
+    thumbnail = wait_window(0, "Thumbnail");
+    if (thumbnail != 0 && GetWindowRect(GetWindow(thumbnail, GW_CHILD), &view) &&
+        screen_shows((view.left + view.right) / 2, (view.top + view.bottom) / 2, RED)) {
+        checks |= APP_MSPAINT_VIEW_THUMBNAIL;
     }
     done(ID_VIEW_ZOOM_NORMAL);
 
-    command(ID_VIEW_BITMAP);
-    {
-        void *screen = GetDC(0);
-        int shown = GetPixel(screen, 5, 5) == RED && GetPixel(screen, 200, 200) == RED;
+    /* The screen's corner is not red until then. */
+    if (screen_turns(5, 5, RED, 0)) {
+        int shown;
 
-        (void) ReleaseDC(0, screen);
+        command(ID_VIEW_BITMAP);
+        shown = screen_shows(5, 5, RED) && screen_shows(200, 200, RED);
         click_at(320, 240);
-        pump(SETTLE_MS);
-        if (shown && IsWindowVisible(paint)) {
+        if (shown && screen_turns(5, 5, RED, 0) && IsWindowVisible(paint)) {
             checks |= APP_MSPAINT_VIEW_BITMAP;
         }
     }
@@ -1238,6 +1286,7 @@ static void use_view(void)
     if (paint_box(ID_VIEW_ZOOM_CUSTOM, "Custom Zoom", 0, 0, 0, 0)) {
         checks |= APP_MSPAINT_VIEW_ZOOM;
     }
+    unsaved = 1;
 }
 
 /*
@@ -1294,7 +1343,7 @@ static void use_spray(void)
 
     red_with_square(120, 20, 160, 60);
     tool(TOOL_AIRBRUSH);
-    canvas_hold(60, 60, 1500);
+    canvas_hold(60, 60, SPRAY_MS);
     tool(TOOL_ERASER);
     canvas_drag(20, 120, 100, 120);
     (void) canvas_shows(80, 120, WHITE);
@@ -1345,7 +1394,7 @@ static void use_text(void)
     tool(TOOL_TEXT);
     option(0, 2);
     canvas_drag(20, 20, 180, 70);
-    fonts = wait_window(0, "Fonts", WAIT_MS) != 0;
+    fonts = wait_window(0, "Fonts") != 0;
     key('W');
     key('W');
     tool(TOOL_PENCIL);
@@ -1373,12 +1422,11 @@ static void use_text(void)
  * On red, in black: a curve bent once through its middle, a triangle closed
  * with a double click, a rounded rectangle, a brush stroke, the widest line,
  * a line in the background's white with the right button, and a rectangle
- * filled without its outline.
+ * filled without its outline, all of it the background's white.
  */
 static void use_shapes(void)
 {
     static const char *const path = "C:\\SHAPES.BMP";
-    unsigned long filled;
 
     swatch(SWATCH_RED);
     tool(TOOL_FILL);
@@ -1405,7 +1453,7 @@ static void use_shapes(void)
     tool(TOOL_RECTANGLE);
     option(2, 3);
     canvas_drag(130, 190, 190, 250);
-    (void) canvas_shows(160, 190, BLACK);
+    (void) canvas_shows(160, 220, WHITE);
     if (!through_box(ID_FILE_SAVE_AS, "Save As", path)) {
         return;
     }
@@ -1434,8 +1482,14 @@ static void use_shapes(void)
         pixel(path, 120, 240) == WHITE && pixel(path, 121, 240) == RED) {
         checks |= APP_MSPAINT_SHAPES_RIGHT;
     }
-    filled = pixel(path, 160, 220);
-    if (filled != RED && filled != NO_PIXEL) {
+    /*
+     * Paint asks for a pixel more on each side when there is no outline, and
+     * GDI, with no pen, leaves the last column and row out.
+     */
+    if (pixel(path, 160, 220) == WHITE && pixel(path, 129, 189) == WHITE &&
+        pixel(path, 128, 220) == RED && pixel(path, 160, 188) == RED &&
+        pixel(path, 189, 249) == WHITE && pixel(path, 190, 220) == RED &&
+        pixel(path, 160, 250) == RED) {
         checks |= APP_MSPAINT_SHAPES_FILLED;
     }
 }
@@ -1514,38 +1568,19 @@ static void use_select(void)
     }
 }
 
-/* Paint asking, answered @p id, if it asks within a while. */
-static int answer_asked(unsigned int id)
-{
-    void *asked = wait_window("#32770", "Paint", ASK_MS);
-
-    if (asked == 0) {
-        return 0;
-    }
-    (void) PostMessageA(asked, WM_COMMAND, id, 0);
-
-    return gone(asked);
-}
-
 /* One of Paint's own boxes, one of its buttons clicked, then OK. */
 static int paint_box_click(unsigned int id, const char *title, int button)
 {
     void *box;
 
-    settle();
-    (void) PostMessageA(paint, WM_COMMAND, id, 0);
-    box = wait_window("#32770", title, WAIT_MS);
+    command(id);
+    box = wait_window("#32770", title);
     if (box == 0) {
         return 0;
     }
     (void) SendMessageA(GetDlgItem(box, button), BM_CLICK, 0, 0);
-    (void) PostMessageA(box, WM_COMMAND, IDOK, 0);
-    if (!gone(box)) {
-        return 0;
-    }
-    pump(SETTLE_MS);
 
-    return 1;
+    return closed_with(box, IDOK);
 }
 
 /*
@@ -1617,14 +1652,14 @@ static void use_image(void)
     tool(TOOL_FILL);
     canvas_click(5, 5);
     (void) canvas_shows(5, 5, RED);
-    settle();
-    (void) PostMessageA(paint, WM_COMMAND, ID_IMAGE_ATTRIBUTES, 0);
-    box = wait_window("#32770", "Attributes", WAIT_MS);
+    command(ID_IMAGE_ATTRIBUTES);
+    box = wait_window("#32770", "Attributes");
     if (box != 0) {
         (void) SendMessageA(GetDlgItem(box, ATTRIBUTES_BLACK_WHITE), BM_CLICK, 0, 0);
         (void) PostMessageA(box, WM_COMMAND, IDOK, 0);
         if (answer_asked(IDYES) && gone(box)) {
-            pump(SETTLE_MS);
+            /* The colour box is black and white from now on, with no red to settle on. */
+            swatch(SWATCH_BLACK);
             done(ID_FILE_SAVE);
             colour = stored(path, 5, 5, &bits);
             if (colour == BLACK || colour == WHITE) {
@@ -1634,29 +1669,22 @@ static void use_image(void)
     }
 }
 
-/* A box Paint opens that only answers: up within a while, then dismissed, Paint still there. */
+/* A box Paint opens that only answers: up, then dismissed, Paint still there. */
 static int answers(unsigned int id)
 {
     void *box;
 
     command(id);
-    box = wait_window("#32770", 0, WAIT_MS);
-    if (box == 0) {
-        return 0;
-    }
-    (void) PostMessageA(box, WM_COMMAND, IDOK, 0);
-    if (!gone(box)) {
-        return 0;
-    }
-    pump(SETTLE_MS);
+    box = wait_window("#32770", 0);
 
-    return IsWindow(paint) && IsWindowVisible(paint);
+    return box != 0 && closed_with(box, IDOK) && IsWindow(paint) && IsWindowVisible(paint);
 }
 
 /*
  * Each box that only answers, one at a time, Paint still there after each.
  * The picture is changed first: Paint offers Set As Wallpaper only for a
- * picture with something on it, and for one never saved it says it must be.
+ * picture with something on it, and for one never saved it says it must be,
+ * then opens Save As.
  */
 static void use_boxes(void)
 {
@@ -1680,24 +1708,13 @@ static void use_boxes(void)
         checks |= APP_MSPAINT_BOXES_ABOUT;
     }
     if (answers(ID_FILE_WALLPAPER_TILED)) {
-        checks |= APP_MSPAINT_BOXES_WALLPAPER;
+        void *box = wait_window("#32770", "Save As");
+
+        if (box != 0 && closed_with(box, IDCANCEL)) {
+            checks |= APP_MSPAINT_BOXES_WALLPAPER;
+        }
     }
-}
-
-/* Until the screen shows a colour at a point, or a while has gone. */
-static int screen_shows(long x, long y, unsigned long colour)
-{
-    unsigned long start = GetTickCount();
-    void *screen = GetDC(0);
-    int shown;
-
-    while (!(shown = GetPixel(screen, (int) x, (int) y) == colour) &&
-           GetTickCount() - start < ASK_MS) {
-        pump(100);
-    }
-    (void) ReleaseDC(0, screen);
-
-    return shown;
+    unsaved = 1;
 }
 
 /* Whether the Desktop key's value is @p expected, letters compared without case. */
@@ -1764,13 +1781,16 @@ static void use_wallpaper(void)
         screen_shows(510, 330, BLUE)) {
         checks |= APP_MSPAINT_WALLPAPER_TILED;
     }
+    finished();
     if (desktop_value("Wallpaper", "C:\\WALL.BMP") && desktop_value("TileWallpaper", "1")) {
         checks |= APP_MSPAINT_WALLPAPER_KEPT;
     }
     command(ID_FILE_WALLPAPER_CENTERED);
-    if (screen_shows(300, 250, RED) && screen_shows(610, 410, TEAL) &&
-        desktop_value("TileWallpaper", "0")) {
-        checks |= APP_MSPAINT_WALLPAPER_CENTRED;
+    if (screen_shows(300, 250, RED) && screen_shows(610, 410, TEAL)) {
+        finished();
+        if (desktop_value("TileWallpaper", "0")) {
+            checks |= APP_MSPAINT_WALLPAPER_CENTRED;
+        }
     }
 }
 
@@ -1806,6 +1826,33 @@ static void use_big(void)
             checks |= APP_MSPAINT_BIG_COPIED;
         }
     }
+    unsaved = 1;
+}
+
+/*
+ * Paint closed and ended: its question whether to save answered No, and
+ * asked only of a picture that has changed since it was saved.
+ */
+static int closes(void *process)
+{
+    unsigned long start = GetTickCount();
+    int asked = 0;
+
+    (void) PostMessageA(paint, WM_CLOSE, 0, 0);
+    while (WaitForSingleObject(process, 0) != 0) {
+        void *question = FindWindowA("#32770", "Paint");
+
+        if (question != 0 && IsWindowVisible(question) && !asked) {
+            asked = 1;
+            (void) PostMessageA(question, WM_COMMAND, IDNO, 0);
+        }
+        if (over(start, WAIT_MS)) {
+            return 0;
+        }
+        pump(LOOK_MS);
+    }
+
+    return asked == unsaved;
 }
 
 void mainCRTStartup(void)
@@ -1818,10 +1865,9 @@ void mainCRTStartup(void)
     if (!CreateProcessA(0, command_line, 0, 0, 0, 0, 0, 0, &startup, &started)) {
         ExitProcess(APP_CHECKS_STATUS(checks));
     }
-    paint = wait_window(PAINT_CLASS, 0, WAIT_MS);
-    if (paint != 0) {
+    paint = wait_window(PAINT_CLASS, 0);
+    if (paint != 0 && colour_box_shows(BLACK, WAIT_MS)) {
         checks |= APP_MSPAINT_USE_STARTED;
-        pump(SETTLE_MS);
         if (asked_for("/tools")) {
             use_tools();
         } else if (asked_for("/files")) {
@@ -1850,12 +1896,12 @@ void mainCRTStartup(void)
             use_big();
         }
         settle();
-        (void) PostMessageA(paint, WM_CLOSE, 0, 0);
-        decline_saving();
-    }
-    if (WaitForSingleObject(started.hProcess, WAIT_MS) == 0 &&
-        GetExitCodeProcess(started.hProcess, &code) && code == 0) {
-        checks |= APP_MSPAINT_USE_CLOSED;
+        if (closes(started.hProcess) && GetExitCodeProcess(started.hProcess, &code) && code == 0) {
+            checks |= APP_MSPAINT_USE_CLOSED;
+        }
+        if (!ran_out) {
+            checks |= APP_MSPAINT_USE_WAITED;
+        }
     }
     (void) CloseHandle(started.hThread);
     (void) CloseHandle(started.hProcess);

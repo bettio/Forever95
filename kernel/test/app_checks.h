@@ -362,11 +362,12 @@
 
 /*
  * gui.mspaint_tools, gui.mspaint_files, gui.mspaint_edit and the roles after
- * them: Paint used, its pictures read back (ADR-251). Each role's bits follow
- * the two they share.
+ * them: Paint used, its pictures read back (ADR-251). Each role's own bits
+ * lie between the first two and the last, which they share.
  */
 #define APP_MSPAINT_USE_STARTED 0x0001
 #define APP_MSPAINT_USE_CLOSED 0x0002
+#define APP_MSPAINT_USE_WAITED 0x1000
 #define APP_MSPAINT_TOOLS_SAVED 0x0004
 #define APP_MSPAINT_TOOLS_PENCIL 0x0008
 #define APP_MSPAINT_TOOLS_LINE 0x0010
