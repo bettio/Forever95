@@ -6,6 +6,7 @@
 
 #include "pic.h"
 
+#include "cpu.h"
 #include "ioport.h"
 
 #define MASTER_COMMAND 0x20
@@ -30,6 +31,10 @@
 #define OCW3_READ_IN_SERVICE 0x0B
 /* OCW3: the next read of the command port is the IRR, the lines requesting. */
 #define OCW3_READ_REQUESTS 0x0A
+
+/* The edge/level registers, a bit a line, set for level: lines 0 to 7, then 8 to 15. */
+#define MASTER_TRIGGER 0x4D0
+#define SLAVE_TRIGGER 0x4D1
 
 #define LINES_PER_CONTROLLER 8U
 #define SPURIOUS_LINE 7U
@@ -82,6 +87,22 @@ uint16_t pic_open_lines(void)
     uint16_t masked = (uint16_t) (ioport_inb(MASTER_DATA) | (ioport_inb(SLAVE_DATA) << 8));
 
     return (uint16_t) ~masked;
+}
+
+void pic_set_level(uint32_t line, bool level)
+{
+    uint16_t port = line < LINES_PER_CONTROLLER ? MASTER_TRIGGER : SLAVE_TRIGGER;
+    uint8_t bit = (uint8_t) (1U << (line % LINES_PER_CONTROLLER));
+    uint32_t flags = cpu_interrupts_save();
+    uint8_t others = (uint8_t) (ioport_inb(port) & ~bit);
+
+    ioport_outb(port, (uint8_t) (level ? others | bit : others));
+    cpu_interrupts_restore(flags);
+}
+
+uint16_t pic_level_lines(void)
+{
+    return (uint16_t) (ioport_inb(MASTER_TRIGGER) | (ioport_inb(SLAVE_TRIGGER) << 8));
 }
 
 void pic_end_of_interrupt(uint32_t line)

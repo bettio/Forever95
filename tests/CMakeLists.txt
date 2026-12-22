@@ -31547,6 +31547,96 @@ forever95_add_qemu_test(
         "no bus-master ports"
         "APP: fault")
 
+# A PCI card's interrupt (ADR-690): timer, given the RTL8139's ports and the
+# interrupt that goes with them, takes those the card's own timer raises, on
+# line 11, which the suite first puts back to edge and the kernel makes
+# level. The first is acknowledged with the card still raising it, so it comes
+# again; the third is a new one, and there is no fourth. The NE2000 on the
+# same line, driven by nobody and left raising it, is stopped, so timer is
+# told of nothing that is not its own.
+forever95_add_qemu_test(
+    NAME component.pci_irq
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM pci_irq
+    PCI_CARDS rtl8139 ne2k_pci
+    LABELS "component"
+    EXPECT
+        "COMPONENT_OUT: timer: line 11"
+        "COMPONENT_OUT: timer: interrupt 1"
+        "COMPONENT_OUT: timer: interrupt 2"
+        "COMPONENT_OUT: timer: interrupt 3"
+        "COMPONENT: timer ready"
+        "CHECK: component_pci_irq_cards PASS"
+        "CHECK: component_pci_irq_edge_before PASS"
+        "CHECK: component_pci_irq PASS"
+        "CHECK: component_pci_irq_level PASS"
+        "CHECK: component_pci_irq_neighbour_stopped PASS"
+        "CHECK: component_pci_irq_released PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "timer: interrupt 4"
+        "told of"
+        "no card"
+        "no interrupt line"
+        "APP: fault")
+
+# A line the kernel uses itself is not given to a card on it (ADR-690): the
+# component is told that it has none and says so, and the list goes on.
+forever95_add_qemu_test(
+    NAME component.pci_irq_taken
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM pci_irq
+    PCI_CARDS rtl8139
+    LABELS "component"
+    EXPECT
+        "COMPONENT_OUT: timer: no interrupt line"
+        "COMPONENT: timer ready"
+        "CHECK: component_pci_irq_held PASS"
+        "CHECK: component_pci_irq_without PASS"
+        "CHECK: component_pci_irq_kept PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "timer: interrupt"
+        "no card"
+        "APP: fault")
+
+# Two PCI cards on one line (ADR-690), each component taking its own card's
+# interrupts from it. Ne2k raises one in init() and stays there: the line
+# waits for its acknowledgement, or timer would be told without end. Then it
+# ends with another raised and not acknowledged: the kernel stops its card and
+# waits for it no more, so the interrupt timer asks for afterwards comes.
+forever95_add_qemu_test(
+    NAME component.pci_irq_shared
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM pci_irq_shared
+    PCI_CARDS rtl8139 ne2k_pci
+    LABELS "component"
+    EXPECT
+        "COMPONENT_OUT: timer: line 11"
+        "COMPONENT_OUT: timer: interrupt 3"
+        "COMPONENT_OUT: ne2k: line 11"
+        "COMPONENT_OUT: timer: told of an interrupt that is not its card's"
+        "COMPONENT_OUT: ne2k: interrupt 1"
+        "COMPONENT: ne2k ready"
+        "COMPONENT: ne2k refused syscall FFFFFFFF"
+        "COMPONENT_OUT: timer: kicked after interrupt 3"
+        "COMPONENT_OUT: timer: interrupt 4"
+        "COMPONENT: kicks ready"
+        "CHECK: component_pci_irq_cards PASS"
+        "CHECK: component_pci_irq_shared PASS"
+        "CHECK: component_pci_irq_ended_stopped PASS"
+        "CHECK: component_pci_irq_released PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "told of interrupts without end"
+        "ne2k: interrupt 2"
+        "timer: interrupt 5"
+        "the kernel let an unknown call through"
+        "APP: fault")
+
 # Interrupts for components (ADR-380): irqtest, given the Sound Blaster 16's
 # ports and its line, takes each interrupt it has the card raise once, as a
 # notification, and the one raised while it has not acknowledged the last

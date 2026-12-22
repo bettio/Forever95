@@ -8,9 +8,11 @@
 
 #include <stddef.h>
 
+#include "irq.h"
 #include "libk.h"
 #include "pci_config.h"
 #include "physmap.h"
+#include "pic.h"
 
 typedef struct
 {
@@ -20,6 +22,8 @@ typedef struct
     PciBar bars[PCI_BARS];
     /* The running components holding a grant that has it master the bus. */
     uint32_t masters;
+    /* The running components given its interrupt. */
+    uint32_t interrupts;
 } PciEntry;
 
 static PciEntry *entries;
@@ -212,5 +216,62 @@ void component_pci_master(uint32_t function, bool take)
     }
     if (entry->masters != 0 && --entry->masters == 0) {
         pci_command_change(pci_config_machine(), &entry->function, 0, PCI_COMMAND_BUS_MASTER);
+    }
+}
+
+void component_pci_resolve_irqs(const StartList *list,
+                                const ComponentPciPorts ports[START_LIST_PCI_IOPORTS_MAX],
+                                uint32_t lines[START_LIST_PCI_IRQS_MAX])
+{
+    uint16_t refused =
+        (uint16_t) (PIC_EDGE_ONLY_LINES | irq_lines_taken() | start_list_irq_lines(list));
+
+    for (uint32_t i = 0; i < START_LIST_PCI_IRQS_MAX; i++) {
+        lines[i] = PCI_NO_LINE;
+    }
+    for (uint32_t i = 0; i < list->pci_irqs; i++) {
+        StartListPciIrq grant;
+
+        start_list_pci_irq(list, i, &grant);
+        if (ports[grant.pci_ioport].base != 0) {
+            lines[i] =
+                pci_interrupt_line(&entries[ports[grant.pci_ioport].function].function, refused);
+        }
+    }
+}
+
+/*
+ * The firmware may have left a card with its interrupt raised, one it tried
+ * to start the machine from: nobody would ever quiet it.
+ */
+static void silence_undriven(uint32_t line)
+{
+    for (uint32_t i = 0; i < entries_len; i++) {
+        if (entries[i].interrupts == 0 && pci_raises_line(&entries[i].function, line)) {
+            pci_command_change(pci_config_machine(), &entries[i].function,
+                               PCI_COMMAND_INTERRUPT_OFF, 0);
+        }
+    }
+}
+
+void component_pci_interrupt(uint32_t function, bool take)
+{
+    if (function >= entries_len) {
+        return;
+    }
+
+    PciEntry *entry = &entries[function];
+
+    if (take) {
+        if (entry->interrupts++ == 0) {
+            pic_set_level(entry->function.interrupt_line, true);
+            silence_undriven(entry->function.interrupt_line);
+            pci_command_change(pci_config_machine(), &entry->function, 0,
+                               PCI_COMMAND_INTERRUPT_OFF);
+        }
+        return;
+    }
+    if (entry->interrupts != 0 && --entry->interrupts == 0) {
+        pci_command_change(pci_config_machine(), &entry->function, PCI_COMMAND_INTERRUPT_OFF, 0);
     }
 }

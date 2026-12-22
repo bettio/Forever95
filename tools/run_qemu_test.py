@@ -63,6 +63,8 @@ POINTER_THRESHOLD = 2
 FEW_COUNTS_APART_SECONDS = 0.1
 # What --cd takes for a CD drive with no disc in it.
 CD_EMPTY = "empty"
+# The first PCI slot QEMU's pc machine leaves free: the bridges and the display have those before.
+PCI_FIRST_FREE_SLOT = 3
 
 # SHOTS' photographs (PROBESH): a probe's line saying it has just taken one, and its name.
 # The screen stays as photographed until the probe's next step, so a screendump taken when
@@ -121,6 +123,15 @@ def build_command(args):
             backend = (f"wav,id=sound,path={args.sound_wav},"
                        f"{sound_check.audiodev_options(args.sound_tune)}")
         command += ["-audiodev", backend, "-device", f"{args.sound},audiodev=sound"]
+
+    # PCI cards with no network behind them (ADR-690), in the slots from the first free one on,
+    # so that the firmware gives each the same interrupt line at every run. The network card QEMU
+    # adds by itself would take that slot.
+    pci_cards = getattr(args, "pci_card", None)
+    if pci_cards:
+        command += ["-nic", "none"]
+        for slot, card in enumerate(pci_cards, start=PCI_FIRST_FREE_SLOT):
+            command += ["-device", f"{card},addr={slot},romfile="]
 
     # The IDE disks (ADR-194, ADR-195): the primary channel's master and its
     # slave, each a copy made for the run, so a run starts from the disk the
@@ -836,6 +847,9 @@ def main():
     parser.add_argument("--sound", choices=("sb16",),
                         help="a sound card in the machine (ADR-380), its output played to "
                              "nothing")
+    parser.add_argument("--pci-card", action="append", choices=("rtl8139", "ne2k_pci"),
+                        help="put a network card with no network in the machine; repeatable, "
+                             "each in the next free PCI slot")
     parser.add_argument("--sound-expect", metavar="TUNE",
                         help="the tune the card must have played (ADR-382): what it played is "
                              "recorded as <log>.wav and held to it")

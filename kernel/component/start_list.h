@@ -27,12 +27,13 @@ extern "C" {
  * its entries.
  *
  * The layout, little-endian: a header ("F95S", version, components, channels,
- * regions, maps, ports, interrupts, addresses, PCI port grants, patches, data
- * bytes), then each of those in that order, and the patches' data.
+ * regions, maps, ports, interrupts, addresses, PCI port grants, PCI
+ * interrupts, patches, data bytes), then each of those in that order, and the
+ * patches' data.
  */
 
 #define START_LIST_MODULE_NAME "START.LST"
-#define START_LIST_VERSION 6U
+#define START_LIST_VERSION 7U
 #define START_LIST_COMPONENTS_MAX 16U
 #define START_LIST_PRIORITY_MAX 254U
 #define START_LIST_STACK_MIN 0x1000U
@@ -100,6 +101,15 @@ extern "C" {
 #define START_LIST_PCI_BUS_MASTER 0x1U
 #define START_LIST_PCI_WIDE_SYMBOL 0x2U
 
+/*
+ * A PCI interrupt (ADR-690): that of the function one of the component's PCI
+ * port grants found, on whichever 8259 line the firmware gave it, which the
+ * kernel writes at a symbol of the component's. A port grant has one at most.
+ */
+#define START_LIST_PCI_IRQS_MAX START_LIST_PCI_IOPORTS_MAX
+/* Its line's symbol is eight bytes, not four. */
+#define START_LIST_PCI_IRQ_WIDE_SYMBOL 0x1U
+
 /* Which end of a channel may notify the other, and which may call it. */
 #define START_LIST_FIRST_NOTIFIES 0x1U
 #define START_LIST_SECOND_NOTIFIES 0x2U
@@ -123,7 +133,8 @@ typedef enum
     StartListBadIrq,
     StartListBadPaddr,
     StartListBadPatch,
-    StartListBadPciIoport
+    StartListBadPciIoport,
+    StartListBadPciIrq
 } start_list_error_t;
 
 typedef struct
@@ -212,6 +223,20 @@ typedef struct
     uint32_t address;
 } StartListPciIoport;
 
+/*
+ * A PCI interrupt: its component's place, its channel for it, the port
+ * grant's place in the list, flags, and where its line is written, 0 for
+ * nowhere.
+ */
+typedef struct
+{
+    uint32_t component;
+    uint32_t id;
+    uint32_t pci_ioport;
+    uint32_t flags;
+    uint32_t address;
+} StartListPciIrq;
+
 typedef struct
 {
     uint32_t address;
@@ -230,6 +255,7 @@ typedef struct
     uint32_t irqs;
     uint32_t paddrs;
     uint32_t pci_ioports;
+    uint32_t pci_irqs;
     uint32_t patches;
     uint32_t data_size;
     size_t components_at;
@@ -240,6 +266,7 @@ typedef struct
     size_t irqs_at;
     size_t paddrs_at;
     size_t pci_ioports_at;
+    size_t pci_irqs_at;
     size_t patches_at;
     size_t data_at;
 } StartList;
@@ -312,6 +339,12 @@ void start_list_irq(const StartList *list, uint32_t index, StartListIrq *out);
 bool start_list_irq_allowed(uint32_t line);
 
 /**
+ * @brief The lines the list gives by number, one bit each: an ISA device's, which gives an edge
+ *        and shares its line with no PCI card (ADR-690)
+ */
+uint16_t start_list_irq_lines(const StartList *list);
+
+/**
  * @brief The index-th physical address written into a component, as start_list_read checked it
  */
 void start_list_paddr(const StartList *list, uint32_t index, StartListPaddr *out);
@@ -320,6 +353,11 @@ void start_list_paddr(const StartList *list, uint32_t index, StartListPaddr *out
  * @brief The index-th PCI port grant, as start_list_read checked it
  */
 void start_list_pci_ioport(const StartList *list, uint32_t index, StartListPciIoport *out);
+
+/**
+ * @brief The index-th PCI interrupt, as start_list_read checked it
+ */
+void start_list_pci_irq(const StartList *list, uint32_t index, StartListPciIrq *out);
 
 /**
  * @brief Whether any component is told the region's physical address, so that the kernel

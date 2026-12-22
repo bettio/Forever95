@@ -227,7 +227,7 @@ endfunction()
 
 function(forever95_add_qemu_test)
     cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT;SLAVE_SNAPSHOT;GUEST_TIME" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;REAL_TIME;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SOUND;SOUND_EXPECT;CD_MEDIA"
-        "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS;BOOT_EXPECT;CD" ${ARGN})
+        "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS;BOOT_EXPECT;CD;PCI_CARDS" ${ARGN})
 
     if(NOT TEST_NAME)
         message(FATAL_ERROR "forever95_add_qemu_test requires NAME")
@@ -338,6 +338,13 @@ function(forever95_add_qemu_test)
     if(TEST_SOUND)
         list(APPEND harness_args --sound "${TEST_SOUND}")
     endif()
+    # PCI_CARDS puts network cards with no network behind them in the machine
+    # (ADR-690), QEMU's rtl8139 and ne2k_pci, in the PCI slots from 3 on; the
+    # firmware gives those in 3 and 4 one interrupt line. The card QEMU adds by
+    # itself is left out.
+    foreach(card IN LISTS TEST_PCI_CARDS)
+        list(APPEND harness_args --pci-card "${card}")
+    endforeach()
     # SOUND_EXPECT records what the card played beside the log and holds it to
     # that tune file, sample for sample (ADR-382).
     if(TEST_SOUND_EXPECT)

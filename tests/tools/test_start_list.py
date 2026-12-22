@@ -46,15 +46,15 @@ def channel(*ends):
     return "<channel>" + "".join(f"<end {end} />" for end in ends) + "</channel>"
 
 
-HEADER = struct.Struct("<4sIIIIIIIIIII")
+HEADER = struct.Struct("<4sIIIIIIIIIIII")
 ENTRY = struct.Struct("<64s64sIIIII")
 
 
 def read_list(data, with_maps=False, with_ioports=False, with_irqs=False, with_paddrs=False,
-              with_pci=False):
+              with_pci=False, with_pci_irqs=False):
     """The list's parts: header fields, components, channels, patches with their bytes."""
-    (magic, version, count, channels, regions, maps, ioports, irqs, paddrs, pci_ioports, patches,
-     data_size) = HEADER.unpack_from(data)
+    (magic, version, count, channels, regions, maps, ioports, irqs, paddrs, pci_ioports, pci_irqs,
+     patches, data_size) = HEADER.unpack_from(data)
     components = []
     for index in range(count):
         name, image, priority, stack, first, many, _ = ENTRY.unpack_from(
@@ -77,7 +77,10 @@ def read_list(data, with_maps=False, with_ioports=False, with_irqs=False, with_p
     pci_at = paddrs_at + paddrs * 8
     found = [struct.unpack_from("<BBBBBBBBHHHHI", data, pci_at + index * 20)
              for index in range(pci_ioports)]
-    patches_at = pci_at + pci_ioports * 20
+    pci_irqs_at = pci_at + pci_ioports * 20
+    raised = [struct.unpack_from("<BBBBI", data, pci_irqs_at + index * 8)
+              for index in range(pci_irqs)]
+    patches_at = pci_irqs_at + pci_irqs * 8
     data_at = patches_at + patches * 12
     written = []
     for index in range(patches):
@@ -91,6 +94,8 @@ def read_list(data, with_maps=False, with_ioports=False, with_irqs=False, with_p
         return told, written
     if with_pci:
         return found, written
+    if with_pci_irqs:
+        return raised, written
     if with_maps:
         return areas, placed, written
     return (magic, version, data_size == len(data) - data_at), components, links, written
@@ -124,7 +129,7 @@ def main():
         channel('pd="gamma" id="0" setvar_id="microkit_pps"', 'pd="alpha" id="4"'),
     ), [hello])
     header, components, links, written = read_list(data)
-    if header != (b"F95S", 6, True):
+    if header != (b"F95S", 7, True):
         failures.append(f"the header reads {header}")
     expected = [("beta", "hello.elf", 50, 0x4000, 0, 3), ("alpha", "hello.elf", 10, 0x2000, 3, 3),
                 ("gamma", "hello.elf", 10, 0x2000, 6, 4)]
@@ -463,6 +468,61 @@ def main():
         *[ported(f"p{index}", 1, pci()) for index in range(17)]), "more than 16 pci_ioports")
     refused("a PCI grant's symbol that is missing",
             system(ported("a", 1, pci(setvar_addr="no_such_symbol"))), "no symbol no_such_symbol")
+
+    # PCI interrupts (ADR-690): each that of the function one of its component's port grants finds,
+    # which the list names by its place in the whole list; its id is a channel's, and its line the
+    # kernel's to write.
+    def pci_irq(**attributes):
+        attributes = {"id": "10", "pci_ioport": "2", **attributes}
+        return ("<pci_irq" + "".join(f' {key}="{value}"' for key, value in attributes.items()
+                                    if value is not None) + " />")
+
+    data, report = start_list.make(system(
+        ported("lan", 20,
+               pci_irq(pci_ioport="3", setvar_id="microkit_notifications",
+                       setvar_line="microkit_pps"),
+               pci(), pci(id="3")),
+        ported("cd", 10, pci(), pci_irq(id="4")),
+    ), [hello])
+    raised, written = read_list(data, with_pci_irqs=True)
+    if raised != [(0, 10, 1, 1, pps_at), (1, 4, 2, 0, 0)]:
+        failures.append(f"the PCI interrupts read {raised}")
+    if (irqs_at, (1 << 10).to_bytes(8, "little")) not in written or \
+            (irqs_at, (1 << 4).to_bytes(8, "little")) not in written:
+        failures.append("a PCI interrupt's id was not written into microkit_irqs")
+    if (notifications_at, (10).to_bytes(8, "little")) not in written:
+        failures.append("a PCI interrupt's setvar_id was not written")
+    if any(address == pps_at and value != (0).to_bytes(8, "little") for address, value in written):
+        failures.append("a PCI interrupt's setvar_line was patched at build time")
+    if "pci_irq 10 of pci_ioport 3" not in report:
+        failures.append("the report does not say the PCI interrupt")
+    refused("a PCI interrupt with no port grant", system(ported("a", 1, pci_irq())),
+            "a's pci_irq 10 names pci_ioport 2, which it does not have")
+    refused("another component's port grant",
+            system(ported("a", 2, pci_irq()), ported("b", 1, pci())),
+            "a's pci_irq 10 names pci_ioport 2, which it does not have")
+    refused("a fixed grant of ports", system(ported(
+        "a", 1, '<ioport id="2" addr="0x1F0" size="8" />', pci_irq())),
+            "names pci_ioport 2, which it does not have")
+    refused("a port grant's interrupt twice", system(ported(
+        "a", 1, pci(), pci_irq(), pci_irq(id="11"))), "two pci_irqs of pci_ioport 2")
+    refused("a PCI interrupt's id an irq uses", system(ported("a", 1, pci(), irq(), pci_irq())),
+            "two irqs with id 10")
+    refused("a PCI interrupt's id past 61", system(ported("a", 1, pci(), pci_irq(id="62"))),
+            "is not between 0 and 61")
+    refused("a PCI interrupt's id a channel uses", system(
+        ported("a", 2, pci(), pci_irq(id="0")), domain("b", priority="1"),
+        channel('pd="a" id="0"', 'pd="b" id="0"')), "channel id 0 is its irq's")
+    refused("a PCI interrupt of no port grant", system(ported(
+        "a", 1, pci(), pci_irq(pci_ioport=None))), "a's pci_irq pci_ioport is not a number")
+    refused("a PCI interrupt's line", system(ported("a", 1, pci(), pci_irq(line="11"))),
+            "attribute line of pci_irq is not supported")
+    refused("a PCI interrupt's symbol that is missing",
+            system(ported("a", 1, pci(), pci_irq(setvar_line="no_such_symbol"))),
+            "no symbol no_such_symbol for its setvar_line")
+    refused("a PCI interrupt's symbol that is not a word",
+            system(ported("a", 1, pci(), pci_irq(setvar_line="microkit_name"))),
+            "microkit_name is 64 bytes, not a word")
 
     # Physical addresses (ADR-381): Microkit's region_paddr setvar, written by the kernel.
     def told(name, priority, vaddr="0x10000000", mr="dma", symbol="microkit_ioports", maps=True):

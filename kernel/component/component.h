@@ -150,6 +150,8 @@ typedef struct
     ComponentRegion *const *regions;
     /* Where the list's PCI port grants found their ports, by their place in it, or NULL. */
     const ComponentPciPorts *pci_ports;
+    /* The line each of its PCI interrupts found, or PCI_NO_LINE, by their place in it, or NULL. */
+    const uint32_t *pci_lines;
 } ComponentSetup;
 
 /**

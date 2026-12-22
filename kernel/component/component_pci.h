@@ -81,6 +81,30 @@ void component_pci_resolve(const StartList *list,
  */
 void component_pci_master(uint32_t function, bool take);
 
+/**
+ * @brief Find the line of each of a start list's PCI interrupts, once, before it starts (ADR-690)
+ *
+ * The line the firmware gave the function that the interrupt's port grant
+ * found, or PCI_NO_LINE: when that grant found no ports, when the function
+ * raises no line, and when the line is the kernel's, an ISA device's the
+ * list names, or edge-triggered on every machine.
+ *
+ * @param ports What component_pci_resolve found for the same list
+ */
+void component_pci_resolve_irqs(const StartList *list,
+                                const ComponentPciPorts ports[START_LIST_PCI_IOPORTS_MAX],
+                                uint32_t lines[START_LIST_PCI_IRQS_MAX]);
+
+/**
+ * @brief One more holder, or one fewer, of a function's interrupt (ADR-690)
+ *
+ * The first holder makes the function's line level-triggered, as PCI raises
+ * it, stops every function nobody drives from raising that line, and lets
+ * this one raise it; the last to go stops this one too, so a card its driver
+ * left behind does not hold a line others share.
+ */
+void component_pci_interrupt(uint32_t function, bool take);
+
 #ifdef __cplusplus
 }
 #endif

@@ -9,6 +9,7 @@
 #include "component.h"
 #include "component_boot.h"
 #include "component_pci.h"
+#include "ioport.h"
 #include "irq.h"
 #include "libk.h"
 #include "pci_config.h"
@@ -68,6 +69,9 @@
 #define COMPONENT_RAMDISK_SUITE "component.ramdisk"
 #define PCI_ENUMERATE_SUITE "pci.enumerate"
 #define COMPONENT_PCI_PORTS_SUITE "component.pci_ports"
+#define COMPONENT_PCI_IRQ_SUITE "component.pci_irq"
+#define COMPONENT_PCI_IRQ_TAKEN_SUITE "component.pci_irq_taken"
+#define COMPONENT_PCI_IRQ_SHARED_SUITE "component.pci_irq_shared"
 #define COMPONENT_WAIT_CHANNEL_SUITE "component.wait_channel"
 
 #define HELLO_COMPONENT "hello.elf"
@@ -413,6 +417,19 @@ static void spare_top_half(uint32_t line, void *context, const TrapFrame *frame)
     (void) frame;
 }
 
+/* Masked again, and free for another top half. */
+static bool line_given_back(uint32_t line)
+{
+    bool masked = (pic_open_lines() & (1U << line)) == 0;
+    bool free = irq_register(line, spare_top_half, NULL) == IrqOk;
+
+    if (free) {
+        irq_unregister(line);
+    }
+
+    return masked && free;
+}
+
 /*
  * Irq (components/tests/irq.system): irqtest takes the five interrupts it
  * has the card raise, the fifth only once the kick has it acknowledge the
@@ -431,14 +448,7 @@ static void run_irq(const SuiteContext *context)
     qemu_test_check("component_irq", result == ComponentBootStopped && report.ready_len == 2);
 
     end_components(context, before);
-
-    bool masked = (pic_open_lines() & (1U << COMPONENT_IRQ_LINE)) == 0;
-    bool free = irq_register(COMPONENT_IRQ_LINE, spare_top_half, NULL) == IrqOk;
-
-    if (free) {
-        irq_unregister(COMPONENT_IRQ_LINE);
-    }
-    qemu_test_check("component_irq_released", masked && free);
+    qemu_test_check("component_irq_released", line_given_back(COMPONENT_IRQ_LINE));
 }
 
 #ifdef CONFIG_VM86
@@ -761,12 +771,17 @@ static void run_pci_enumerate(void)
 
 #define OTHER_OWNER 0xFFFFFFF0U
 
-static bool bus_mastering(const PciFunction *function)
+static bool command_has(const PciFunction *function, uint32_t bit)
 {
     return function != NULL &&
            (pci_config_machine()->read(NULL, pci_address(function->bus, function->device,
                                                          function->function, PCI_COMMAND)) &
-            PCI_COMMAND_BUS_MASTER) != 0;
+            bit) != 0;
+}
+
+static bool bus_mastering(const PciFunction *function)
+{
+    return command_has(function, PCI_COMMAND_BUS_MASTER);
 }
 
 /*
@@ -819,6 +834,147 @@ static void run_pci_ports(const SuiteContext *context)
 
     end_components(context, before);
     qemu_test_check("component_pci_bus_master_given_back", ide != NULL && !bus_mastering(ide));
+}
+
+/* The network cards the harness puts in the machine (PCI_CARDS), whose line is the same. */
+static const PciMatch rtl8139_match = {0x10ECU, 0x8139U, 0x02U, 0x00U, 0, 0};
+static const PciMatch ne2000_match = {0x10ECU, 0x8029U, 0x02U, 0x00U, 0, 0};
+
+#define NE2000_COMMAND 0x00U
+#define NE2000_STATUS 0x07U
+#define NE2000_ADDRESS_HIGH 0x09U
+#define NE2000_COUNT_LOW 0x0AU
+#define NE2000_DATA_CONFIGURATION 0x0EU
+#define NE2000_MASK 0x0FU
+#define NE2000_DATA 0x10U
+#define NE2000_TRANSFERRED 0x40U
+
+/*
+ * The NE2000 left raising its line, as firmware that tried to start the
+ * machine from a card may leave it: two bytes read from its memory, and the
+ * interrupt that says so not taken.
+ */
+static bool raise_ne2000(const PciFunction *card)
+{
+    PciBar bar = {false, false, 0, 0};
+
+    if (!pci_bar_read(pci_config_machine(), card, 0, &bar) || !bar.present || !bar.io) {
+        return false;
+    }
+
+    uint16_t base = (uint16_t) bar.base;
+
+    ioport_outb((uint16_t) (base + NE2000_COMMAND), 0x21);
+    ioport_outb((uint16_t) (base + NE2000_DATA_CONFIGURATION), 0x49);
+    ioport_outb((uint16_t) (base + NE2000_MASK), NE2000_TRANSFERRED);
+    ioport_outb((uint16_t) (base + NE2000_ADDRESS_HIGH), 0x40);
+    ioport_outb((uint16_t) (base + NE2000_COUNT_LOW), 2);
+    ioport_outb((uint16_t) (base + NE2000_COMMAND), 0x0A);
+    (void) ioport_inw((uint16_t) (base + NE2000_DATA));
+
+    return (ioport_inb((uint16_t) (base + NE2000_STATUS)) & NE2000_TRANSFERRED) != 0;
+}
+
+/*
+ * Pci_irq (components/tests/pci_irq.system): timer takes the interrupts of
+ * its RTL8139 on the line the firmware gave the card, which the kernel makes
+ * level-triggered though it finds it at edge; the first, acknowledged with
+ * the card still raising it, comes again (ADR-690). The NE2000 on the same
+ * line, which nobody drives and which was left raising it, is stopped. Once
+ * timer has gone, its card is stopped too, the line masked and free.
+ */
+static void run_pci_irq(const SuiteContext *context)
+{
+    const PciFunction *card = component_pci_find(&rtl8139_match);
+    const PciFunction *neighbour = component_pci_find(&ne2000_match);
+    bool found = card != NULL && neighbour != NULL &&
+                 card->interrupt_line == neighbour->interrupt_line && raise_ne2000(neighbour);
+
+    qemu_test_check("component_pci_irq_cards", found);
+    if (!found) {
+        return;
+    }
+
+    uint32_t line = card->interrupt_line;
+
+    /* As the end of a driver leaves its card. */
+    pci_command_change(pci_config_machine(), card, PCI_COMMAND_INTERRUPT_OFF, 0);
+    pic_set_level(line, false);
+    qemu_test_check("component_pci_irq_edge_before", (pic_level_lines() & (1U << line)) == 0);
+
+    ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
+    component_boot_result_t result =
+        component_boot_start(context->catalog, context->allocator, &report);
+
+    qemu_test_check("component_pci_irq", result == ComponentBootStarted && report.ready_len == 1);
+    qemu_test_check("component_pci_irq_level", (pic_level_lines() & (1U << line)) != 0);
+    qemu_test_check("component_pci_irq_neighbour_stopped",
+                    command_has(neighbour, PCI_COMMAND_INTERRUPT_OFF) &&
+                        !command_has(card, PCI_COMMAND_INTERRUPT_OFF));
+
+    end_components(context, before);
+    qemu_test_check("component_pci_irq_released",
+                    line_given_back(line) && command_has(card, PCI_COMMAND_INTERRUPT_OFF));
+}
+
+/*
+ * A line the kernel has a top half on is not given to a card (ADR-690):
+ * timer is told that it has none, and is ready all the same.
+ */
+static void run_pci_irq_taken(const SuiteContext *context)
+{
+    const PciFunction *card = component_pci_find(&rtl8139_match);
+    bool held = card != NULL && irq_register(card->interrupt_line, spare_top_half, NULL) == IrqOk;
+
+    qemu_test_check("component_pci_irq_held", held);
+    if (!held) {
+        return;
+    }
+
+    ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
+    component_boot_result_t result =
+        component_boot_start(context->catalog, context->allocator, &report);
+
+    qemu_test_check("component_pci_irq_without",
+                    result == ComponentBootStarted && report.ready_len == 1);
+    end_components(context, before);
+    qemu_test_check("component_pci_irq_kept",
+                    irq_register(card->interrupt_line, spare_top_half, NULL) == IrqTaken);
+    irq_unregister(card->interrupt_line);
+}
+
+/*
+ * Pci_irq_shared (components/tests/pci_irq_shared.system): timer and ne2k
+ * each take their own card's interrupts from one line (ADR-690). Ne2k raises
+ * its first while it cannot take any yet, and ends with its second raised
+ * and not acknowledged: its card is stopped, and timer's next one comes.
+ */
+static void run_pci_irq_shared(const SuiteContext *context)
+{
+    const PciFunction *card = component_pci_find(&rtl8139_match);
+    const PciFunction *other = component_pci_find(&ne2000_match);
+    bool found = card != NULL && other != NULL && card->interrupt_line == other->interrupt_line;
+
+    qemu_test_check("component_pci_irq_cards", found);
+    if (!found) {
+        return;
+    }
+
+    ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
+    component_boot_result_t result =
+        component_boot_start(context->catalog, context->allocator, &report);
+
+    qemu_test_check("component_pci_irq_shared",
+                    result == ComponentBootStarted && report.ready_len == 3);
+    qemu_test_check("component_pci_irq_ended_stopped",
+                    command_has(other, PCI_COMMAND_INTERRUPT_OFF) &&
+                        !command_has(card, PCI_COMMAND_INTERRUPT_OFF));
+
+    end_components(context, before);
+    qemu_test_check("component_pci_irq_released", line_given_back(card->interrupt_line));
 }
 
 bool component_suites_run(const char *name, const SuiteContext *context)
@@ -882,6 +1038,12 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_pci_enumerate();
     } else if (strcmp(name, COMPONENT_PCI_PORTS_SUITE) == 0) {
         run_pci_ports(context);
+    } else if (strcmp(name, COMPONENT_PCI_IRQ_SUITE) == 0) {
+        run_pci_irq(context);
+    } else if (strcmp(name, COMPONENT_PCI_IRQ_TAKEN_SUITE) == 0) {
+        run_pci_irq_taken(context);
+    } else if (strcmp(name, COMPONENT_PCI_IRQ_SHARED_SUITE) == 0) {
+        run_pci_irq_shared(context);
     } else {
         return false;
     }

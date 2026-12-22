@@ -47,10 +47,15 @@ extern "C" {
 #define PCI_BUSES_REGISTER 0x18U
 #define PCI_INTERRUPT 0x3CU
 
+/* No 8259 line, in pci_interrupt_line's answer: line 0 is the timer's. */
+#define PCI_NO_LINE 0U
+
 /* The command register's bits for decoding I/O and memory, and for a bus master. */
 #define PCI_COMMAND_IO 0x0001U
 #define PCI_COMMAND_MEMORY 0x0002U
 #define PCI_COMMAND_BUS_MASTER 0x0004U
+/* PCI 2.3's: the function never raises its interrupt pin. Older functions ignore it. */
+#define PCI_COMMAND_INTERRUPT_OFF 0x0400U
 
 #define PCI_HEADER_GENERAL 0x00U
 #define PCI_HEADER_BRIDGE 0x01U
@@ -159,6 +164,24 @@ bool pci_bar_read(const PciConfig *config, const PciFunction *function, uint32_t
  */
 void pci_command_change(const PciConfig *config, const PciFunction *function, uint16_t set,
                         uint16_t clear);
+
+/**
+ * @brief The 8259 line the firmware gave a function's interrupt, if a driver may have it
+ *
+ * @param refused The lines it may not have, one bit per IRQ, the timer's among them
+ * @return PCI_NO_LINE for a function with no interrupt pin, one the firmware
+ *         connected to no line, and one on a refused line
+ */
+uint32_t pci_interrupt_line(const PciFunction *function, uint16_t refused);
+
+/**
+ * @brief Whether a function would raise a line through its interrupt pin
+ *
+ * An IDE controller with a channel in compatibility mode is said to raise
+ * none: that channel raises 14 or 15 as an ISA device does, and some
+ * controllers stop those too on PCI_COMMAND_INTERRUPT_OFF.
+ */
+bool pci_raises_line(const PciFunction *function, uint32_t line);
 
 #ifdef __cplusplus
 }

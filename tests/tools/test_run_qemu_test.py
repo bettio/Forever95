@@ -576,6 +576,19 @@ def main():
         expect("--cd refuses more drives than the channel has: " + " ".join(refused),
                refusal.returncode == 2 and "--cd takes at most" in refusal.stderr)
 
+    # PCI cards (ADR-690): each in a slot of its own from the first free one on, no network
+    # behind them, and QEMU's own network card left out so that the slots are theirs.
+    args = argparse.Namespace(qemu="qemu", memory=64, cpu=None, rtc=None, qmp_socket=None,
+                              drive_copy=None, slave_copy=None, iso=None, kernel="k",
+                              append=None, initrd=None, vga=None, pci_card=["rtl8139", "ne2k_pci"])
+    cards = harness.build_command(args)
+    expect("two PCI cards in the first free slots, and no other",
+           cards[cards.index("-nic") + 1] == "none" and
+           "rtl8139,addr=3,romfile=" in cards and "ne2k_pci,addr=4,romfile=" in cards)
+    args.pci_card = None
+    expect("no PCI card asked for, QEMU's machine as it is",
+           "-nic" not in harness.build_command(args))
+
     # A script changes a CD drive's disc as a person does: over QMP, from --cd-media's folder.
     cd_script = os.path.join(work, "cd.script")
     with open(cd_script, "w", encoding="utf-8") as file:

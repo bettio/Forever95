@@ -70,7 +70,7 @@ bool components_boot(PhysAllocator *allocator)
     }
 
     /* Before any start list, which may name a function a driver is given (ADR-570). */
-    return component_pci_boot(allocator);
+    return component_irqs_boot(allocator) && component_pci_boot(allocator);
 }
 
 bool components_awaiting(void)
@@ -468,6 +468,28 @@ static bool apply_pci_ports(AddressSpace *space, const ComponentSetup *setup)
     return true;
 }
 
+/* The line of each of its PCI interrupts, written the same way: 0 for one it cannot have. */
+static bool apply_pci_lines(AddressSpace *space, const ComponentSetup *setup)
+{
+    for (uint32_t i = 0; setup != NULL && setup->list != NULL && i < setup->list->pci_irqs; i++) {
+        StartListPciIrq grant;
+
+        start_list_pci_irq(setup->list, i, &grant);
+        if (grant.component != setup->index || grant.address == 0) {
+            continue;
+        }
+
+        uint64_t line = setup->pci_lines != NULL ? setup->pci_lines[i] : PCI_NO_LINE;
+        uint32_t length = (grant.flags & START_LIST_PCI_IRQ_WIDE_SYMBOL) != 0 ? 8U : 4U;
+
+        if (!user_copy_to(&space->vm, grant.address, &line, length)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
 /* The functions its grants have master the bus, held while it runs (ADR-571). */
 static void take_masters(Component *component, const ComponentSetup *setup)
 {
@@ -548,7 +570,7 @@ component_start_error_t component_start(PhysAllocator *allocator, const BootObje
         goto cleanup;
     }
     if (!apply_patches(space, setup) || !apply_addresses(space, setup) ||
-        !apply_pci_ports(space, setup)) {
+        !apply_pci_ports(space, setup) || !apply_pci_lines(space, setup)) {
         error = ComponentStartBadPatch;
         goto cleanup;
     }

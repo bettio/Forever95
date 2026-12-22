@@ -47,7 +47,8 @@ set(FOREVER95_COMPONENT_MODREAD "${modread}" PARENT_SCOPE)
 foreach(component IN ITEMS ping pong late raw_notify server client kick raw_call writer reader
                           vandal queue_server queue_client doomed stuck toyfs restart_server
                           restart_client ports noports pciports irqtest irqkick raw_ack dmaprobe
-                          dmapeer sndclient sndmisuse nobios display_probe waiter waitasker)
+                          dmapeer sndclient sndmisuse nobios display_probe waiter waitasker
+                          rtltimer ne2kirq twokicks)
     forever95_build_component(
         NAME ${component}.elf
         DIRECTORY tests
@@ -385,6 +386,15 @@ forever95_build_system(
     NAME pci_ports
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/pci_ports.system"
     COMPONENTS "${pciports}")
+# PCI cards' interrupts (ADR-690): one card's, and two cards' on one line.
+forever95_build_system(
+    NAME pci_irq
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/pci_irq.system"
+    COMPONENTS "${rtltimer}")
+forever95_build_system(
+    NAME pci_irq_shared
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/pci_irq_shared.system"
+    COMPONENTS "${rtltimer}" "${ne2kirq}" "${twokicks}")
 # The BIOS's megabyte and the unowned ports, and the BIOS refused without them (ADR-401).
 forever95_build_system(
     NAME bios

@@ -40,7 +40,7 @@ import component_image  # noqa: E402
 import elf32  # noqa: E402
 
 MAGIC = b"F95S"
-VERSION = 6
+VERSION = 7
 NAME_SIZE = 64
 COMPONENTS_MAX = 16
 PRIORITY_MAX = 254
@@ -80,7 +80,7 @@ PADDRS_MAX = 32
 # A region whose physical address a component is told is taken where an ISA device reaches it.
 PHYSICAL_MAX = 0x100000
 
-HEADER = struct.Struct("<4sIIIIIIIIIII")
+HEADER = struct.Struct("<4sIIIIIIIIIIII")
 COMPONENT = struct.Struct(f"<{NAME_SIZE}s{NAME_SIZE}sIIIII")
 CHANNEL = struct.Struct("<BBBBB3x")
 REGION = struct.Struct("<I")
@@ -98,6 +98,10 @@ PCI_IO_SPACE = 0x10000
 PCI_ANY_ID = 0xFFFF
 PCI_FLAG_BUS_MASTER = 1
 PCI_FLAG_WIDE_SYMBOL = 2
+# A PCI interrupt (ADR-690): component, channel id, its port grant's place in the list, flags, and
+# the symbol its line is written at. A port grant has one at most, so they need no count of their own.
+PCI_IRQ = struct.Struct("<BBBBI")
+PCI_IRQ_FLAG_WIDE_SYMBOL = 1
 PATCH = struct.Struct("<III")
 
 # A channel's flags: which end may notify the other, and which may call it.
@@ -117,6 +121,7 @@ ALLOWED_ATTRIBUTES = {
     "ioport": {"id", "addr", "size", "setvar_id", "setvar_addr"},
     "pci_ioport": {"id", "vendor", "device", "class", "subclass", "prog_if", "prog_if_mask", "bar",
                    "offset", "size", "bus_master", "setvar_id", "setvar_addr"},
+    "pci_irq": {"id", "pci_ioport", "setvar_id", "setvar_line"},
     "irq": {"id", "pin", "vector", "ioapic", "trigger", "polarity", "setvar_id"},
     "setvar": {"symbol", "region_paddr"},
     "vm86": {"bios", "ports"},
@@ -175,6 +180,7 @@ class Component:
         self.pci_ioports = []
         self.irqs = []
         self.irq_ids = 0
+        self.pci_irqs = []
         self.paddrs = []
         self.addresses = []
         self.flags = 0
@@ -309,18 +315,51 @@ def read_pci_ioport(element, component):
                                            element.get("setvar_addr")))
 
 
-def read_irq(element, component):
-    """Microkit's x86 IOAPIC interrupt, its pin read as the 8259's line (ADR-380).
-
-    The id is a channel's, so no channel of the component may use it too.
-    """
-    check_attributes(element)
-    irq_id = number(element.get("id", ""), f"{component.name}'s irq id")
+def read_irq_id(element, component):
+    """An interrupt's id: a channel's, so no channel of the component may use it too."""
+    irq_id = number(element.get("id", ""), f"{component.name}'s {element.tag} id")
     if not 0 <= irq_id < CHANNEL_IDS:
-        raise DescriptionError(f"{component.name}'s irq id {irq_id} is not between 0 and "
+        raise DescriptionError(f"{component.name}'s {element.tag} id {irq_id} is not between 0 and "
                                f"{CHANNEL_IDS - 1}")
     if component.irq_ids & (1 << irq_id):
         raise DescriptionError(f"{component.name} has two irqs with id {irq_id}")
+    component.irq_ids |= 1 << irq_id
+    if element.get("setvar_id") is not None:
+        component.setvars.append((element.get("setvar_id"), irq_id))
+    return irq_id
+
+
+class PciIrq:
+    def __init__(self, irq_id, grant, symbol):
+        self.irq_id = irq_id
+        self.grant = grant
+        self.symbol = symbol
+        self.address = 0
+        self.wide = False
+
+
+def read_pci_irq(element, component):
+    """The interrupt of the PCI function one of the component's pci_ioports finds (ADR-690).
+
+    The firmware chose its line, which other cards may share: setvar_line's symbol is written by
+    the kernel, 0 when the component cannot have it.
+    """
+    check_attributes(element)
+    irq_id = read_irq_id(element, component)
+    ioport_id = number(element.get("pci_ioport", ""), f"{component.name}'s pci_irq pci_ioport")
+    found = [grant for grant in component.pci_ioports if grant.ioport_id == ioport_id]
+    if not found:
+        raise DescriptionError(f"{component.name}'s pci_irq {irq_id} names pci_ioport {ioport_id}, "
+                               "which it does not have")
+    if any(irq.grant is found[0] for irq in component.pci_irqs):
+        raise DescriptionError(f"{component.name} has two pci_irqs of pci_ioport {ioport_id}")
+    component.pci_irqs.append(PciIrq(irq_id, found[0], element.get("setvar_line")))
+
+
+def read_irq(element, component):
+    """Microkit's x86 IOAPIC interrupt, its pin read as the 8259's line (ADR-380)."""
+    check_attributes(element)
+    irq_id = read_irq_id(element, component)
     line = number(element.get("pin", ""), f"{component.name}'s irq pin")
     if line not in ALLOWED_IRQS:
         raise DescriptionError(f"{component.name} asks for interrupt {line}, which no component "
@@ -337,10 +376,7 @@ def read_irq(element, component):
     if vector is not None and not 0 <= number(vector, f"{component.name}'s irq vector") <= VECTOR_MAX:
         raise DescriptionError(f"{component.name}'s irq vector {vector} is not between 0 and "
                                f"{VECTOR_MAX}")
-    component.irq_ids |= 1 << irq_id
     component.irqs.append((irq_id, line))
-    if element.get("setvar_id") is not None:
-        component.setvars.append((element.get("setvar_id"), irq_id))
 
 
 def read_setvar(element, component, regions):
@@ -458,6 +494,7 @@ def read_component(index, element, regions):
     ioports = []
     pci_ioports = []
     irqs = []
+    pci_irqs = []
     setvars = []
     vm86 = []
     framebuffers = []
@@ -480,6 +517,9 @@ def read_component(index, element, regions):
             continue
         if child.tag == "irq":
             irqs.append(child)
+            continue
+        if child.tag == "pci_irq":
+            pci_irqs.append(child)
             continue
         if child.tag == "setvar":
             setvars.append(child)
@@ -504,6 +544,8 @@ def read_component(index, element, regions):
         read_pci_ioport(element_pci, component)
     for element_irq in irqs:
         read_irq(element_irq, component)
+    for element_irq in pci_irqs:
+        read_pci_irq(element_irq, component)
     for element_setvar in setvars:
         read_setvar(element_setvar, component, regions)
     if len(vm86) > 1:
@@ -652,6 +694,19 @@ def check_maps_clear_of_image(component, image):
                                    f"0x{mapping.vaddr:X} overlaps its image")
 
 
+def kernel_written(image, name, setvar):
+    """Where the kernel writes what it finds as it starts the list, and whether in eight bytes."""
+    if name is None:
+        return 0, False
+    symbol = image.symbol(name)
+    if symbol is None:
+        raise DescriptionError(f"no symbol {name} for its {setvar}")
+    if symbol.size not in (4, 8):
+        raise DescriptionError(f"{name} is {symbol.size} bytes, not a word")
+    symbol_patch(image, name, bytes(symbol.size))
+    return symbol.value, symbol.size == 8
+
+
 def add_patches(component, image, sections):
     for name, data in (("microkit_name", component.name.encode("ascii").ljust(NAME_SIZE, b"\0")),
                        ("microkit_notifications", component.notifications.to_bytes(8, "little")),
@@ -683,18 +738,11 @@ def add_patches(component, image, sections):
             raise DescriptionError(f"{name} is {symbol.size} bytes, not a word")
         symbol_patch(image, name, bytes(symbol.size))
         component.addresses.append((region.index, symbol.value, symbol.size))
-    # A PCI grant's first port is the kernel's to write, when it starts the list (ADR-571).
+    # A PCI grant's first port, and its function's interrupt line (ADR-571, ADR-690).
     for grant in component.pci_ioports:
-        if grant.symbol is None:
-            continue
-        symbol = image.symbol(grant.symbol)
-        if symbol is None:
-            raise DescriptionError(f"no symbol {grant.symbol} for its setvar_addr")
-        if symbol.size not in (4, 8):
-            raise DescriptionError(f"{grant.symbol} is {symbol.size} bytes, not a word")
-        symbol_patch(image, grant.symbol, bytes(symbol.size))
-        grant.address = symbol.value
-        grant.wide = symbol.size == 8
+        grant.address, grant.wide = kernel_written(image, grant.symbol, "setvar_addr")
+    for irq in component.pci_irqs:
+        irq.address, irq.wide = kernel_written(image, irq.symbol, "setvar_line")
     for name, data in sections:
         component.patches.append(section_patch(component, image, name, data))
 
@@ -756,12 +804,17 @@ def encode(components, channels, regions):
                            grant.address)
            for position, component in enumerate(components)
            for grant in component.pci_ioports]
+    grants = [grant for component in components for grant in component.pci_ioports]
+    pci_interrupts = [PCI_IRQ.pack(position, irq.irq_id, grants.index(irq.grant),
+                                   PCI_IRQ_FLAG_WIDE_SYMBOL if irq.wide else 0, irq.address)
+                      for position, component in enumerate(components)
+                      for irq in component.pci_irqs]
     header = HEADER.pack(MAGIC, VERSION, len(entries), len(links), len(areas), len(maps),
-                         len(ports), len(interrupts), len(addresses), len(pci), len(patches),
-                         len(data))
+                         len(ports), len(interrupts), len(addresses), len(pci),
+                         len(pci_interrupts), len(patches), len(data))
     return (header + b"".join(entries) + b"".join(links) + b"".join(areas) + b"".join(maps) +
             b"".join(ports) + b"".join(interrupts) + b"".join(addresses) + b"".join(pci) +
-            b"".join(patches) + bytes(data))
+            b"".join(pci_interrupts) + b"".join(patches) + bytes(data))
 
 
 def make(system_text, image_paths, sections=()):
@@ -807,6 +860,8 @@ def make(system_text, image_paths, sections=()):
                           f"{' bus master' if grant.bus_master else ''}")
         for irq_id, line in component.irqs:
             report.append(f"   irq {irq_id} line {line} edge")
+        for irq in component.pci_irqs:
+            report.append(f"   pci_irq {irq.irq_id} of pci_ioport {irq.grant.ioport_id}")
         for region, name in component.paddrs:
             report.append(f"   paddr {name} of {region.name}")
     for first, second in channels:

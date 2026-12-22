@@ -284,6 +284,73 @@ static void check_command(const Seen *seen)
     host_expect("pci_command_clear", fake->registers[1] == 0x02800001U);
 }
 
+/*
+ * The line a driver may have of a function's (ADR-690): the one the
+ * firmware wrote, unless the function has no pin, no line, or one of those
+ * refused, each by its own bit.
+ */
+static void check_interrupt_line(const Seen *seen)
+{
+    const PciFunction *disk = seen_at(seen, 1, 0, 0);
+
+    host_expect("pci_line_disk", disk != NULL);
+    if (disk == NULL) {
+        return;
+    }
+
+    PciFunction card = *disk;
+
+    host_expect_u32("pci_line", pci_interrupt_line(&card, 0x2107U), 11U);
+    host_expect_u32("pci_line_refused", pci_interrupt_line(&card, 0x0800U), PCI_NO_LINE);
+    host_expect_u32("pci_line_neighbours_refused", pci_interrupt_line(&card, 0xF7FFU), 11U);
+    card.interrupt_line = 15U;
+    host_expect_u32("pci_line_last", pci_interrupt_line(&card, 0), 15U);
+    card.interrupt_line = 16U;
+    host_expect_u32("pci_line_past_the_controllers", pci_interrupt_line(&card, 0), PCI_NO_LINE);
+    card.interrupt_line = 0xFFU;
+    host_expect_u32("pci_line_connected_to_none", pci_interrupt_line(&card, 0), PCI_NO_LINE);
+    card = *disk;
+    card.interrupt_pin = 0;
+    host_expect_u32("pci_line_without_a_pin", pci_interrupt_line(&card, 0), PCI_NO_LINE);
+}
+
+/*
+ * Which functions would raise a line if nobody stopped them (ADR-690): not
+ * an IDE controller with a channel in compatibility mode, whose interrupts
+ * are the ISA lines' the disks' driver waits on.
+ */
+static void check_raises_line(const Seen *seen)
+{
+    const PciFunction *disk = seen_at(seen, 1, 0, 0);
+
+    if (disk == NULL) {
+        return;
+    }
+
+    PciFunction function = *disk;
+
+    host_expect("pci_raises", pci_raises_line(&function, 11U));
+    host_expect("pci_raises_another", !pci_raises_line(&function, 10U));
+    function.interrupt_pin = 0;
+    host_expect("pci_raises_without_a_pin", !pci_raises_line(&function, 11U));
+
+    function = *disk;
+    function.subclass = 0x01U;
+    function.prog_if = 0x80U;
+    host_expect("pci_raises_ide_compatible", !pci_raises_line(&function, 11U));
+    function.prog_if = 0x81U;
+    host_expect("pci_raises_ide_primary_native", !pci_raises_line(&function, 11U));
+    function.prog_if = 0x84U;
+    host_expect("pci_raises_ide_secondary_native", !pci_raises_line(&function, 11U));
+    function.prog_if = 0x85U;
+    host_expect("pci_raises_ide_native", pci_raises_line(&function, 11U));
+
+    /* The same numbers under another class are no IDE controller's. */
+    function.class_code = 0x02U;
+    function.prog_if = 0x00U;
+    host_expect("pci_raises_other_class", pci_raises_line(&function, 11U));
+}
+
 void test_pci(void)
 {
     Seen seen;
@@ -297,6 +364,8 @@ void test_pci(void)
     check_matches(&seen);
     check_bars(&seen);
     check_command(&seen);
+    check_interrupt_line(&seen);
+    check_raises_line(&seen);
 
     memcpy(fakes, pristine, sizeof(fakes));
 }

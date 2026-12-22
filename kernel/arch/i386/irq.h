@@ -53,6 +53,11 @@ irq_result_t irq_register(uint32_t line, irq_handler_t handler, void *context);
 void irq_unregister(uint32_t line);
 
 /**
+ * @brief The lines that have a top half, one bit per IRQ
+ */
+uint16_t irq_lines_taken(void);
+
+/**
  * @brief Let one line through, and the slave's cascade with it
  */
 void irq_unmask(uint32_t line);

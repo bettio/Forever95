@@ -18,6 +18,14 @@
 /* An I/O register decodes 16 address lines at most; its upper half may read as zeros. */
 #define IO_SPACE_MASK 0xFFFFU
 
+/* The 8259s' lines; firmware writes FFh where a pin is connected to none. */
+#define INTERRUPT_LINES 16U
+
+/* An IDE controller, and its interface's bits that say each channel is in native mode. */
+#define CLASS_STORAGE 0x01U
+#define SUBCLASS_IDE 0x01U
+#define IDE_BOTH_NATIVE 0x05U
+
 uint32_t pci_address(uint32_t bus, uint32_t device, uint32_t function, uint32_t offset)
 {
     return ((bus & 0xFFU) << 16) | ((device & 0x1FU) << 11) | ((function & 0x7U) << 8) |
@@ -173,6 +181,27 @@ bool pci_matches(const PciFunction *function, const PciMatch *match)
            (match->device_id == PCI_ANY_ID || match->device_id == function->device_id) &&
            match->class_code == function->class_code && match->subclass == function->subclass &&
            ((function->prog_if ^ match->prog_if) & match->prog_if_mask) == 0;
+}
+
+uint32_t pci_interrupt_line(const PciFunction *function, uint16_t refused)
+{
+    uint32_t line = function->interrupt_line;
+
+    if (function->interrupt_pin == 0 || line >= INTERRUPT_LINES || (refused & (1U << line)) != 0) {
+        return PCI_NO_LINE;
+    }
+
+    return line;
+}
+
+bool pci_raises_line(const PciFunction *function, uint32_t line)
+{
+    if (function->class_code == CLASS_STORAGE && function->subclass == SUBCLASS_IDE &&
+        (function->prog_if & IDE_BOTH_NATIVE) != IDE_BOTH_NATIVE) {
+        return false;
+    }
+
+    return function->interrupt_pin != 0 && function->interrupt_line == line;
 }
 
 void pci_command_change(const PciConfig *config, const PciFunction *function, uint16_t set,

@@ -46,6 +46,19 @@ irq_result_t irq_register(uint32_t line, irq_handler_t handler, void *context)
     return IrqOk;
 }
 
+uint16_t irq_lines_taken(void)
+{
+    uint16_t taken = 0;
+
+    for (uint32_t line = 0; line < IRQ_LINES; line++) {
+        if (lines[line].handler != NULL) {
+            taken |= (uint16_t) (1U << line);
+        }
+    }
+
+    return taken;
+}
+
 /*
  * The masks are read, changed and written back, so a top half that masks its
  * line between the read and the write would be undone: each change is one

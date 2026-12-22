@@ -34,6 +34,8 @@ typedef struct
     ComponentRegion *regions[START_LIST_REGIONS_MAX];
     /* Where its PCI port grants found their ports, once, before it started (ADR-571). */
     ComponentPciPorts pci_ports[START_LIST_PCI_IOPORTS_MAX];
+    /* The line each of its PCI interrupts found, then too (ADR-690). */
+    uint32_t pci_lines[START_LIST_PCI_IRQS_MAX];
     Component *entries[START_LIST_COMPONENTS_MAX];
     uint32_t generations[START_LIST_COMPONENTS_MAX];
 } StartedList;
@@ -89,8 +91,13 @@ static bool start_one(const BootObjectCatalog *catalog, PhysAllocator *allocator
         return false;
     }
 
-    ComponentSetup setup = {list,           index,   entry->first_patch,
-                            entry->patches, regions, started.pci_ports};
+    ComponentSetup setup = {list,
+                            index,
+                            entry->first_patch,
+                            entry->patches,
+                            regions,
+                            started.pci_ports,
+                            started.pci_lines};
     Win32Process *process;
     component_elf_error_t image_error = ComponentElfOk;
     component_start_error_t started =
@@ -224,6 +231,7 @@ component_boot_result_t component_boot_start(const BootObjectCatalog *catalog,
     component_boot_result_t result = ComponentBootStopped;
 
     component_pci_resolve(&list, started.pci_ports);
+    component_pci_resolve_irqs(&list, started.pci_ports, started.pci_lines);
 
     if (take_regions(allocator, &list, started.regions, &regions_len)) {
         result =
@@ -382,8 +390,9 @@ static component_restart_t restart_one(uint32_t index)
         return ComponentRestartFailed;
     }
 
-    ComponentSetup setup = {&started.list, index,           entry.first_patch,
-                            entry.patches, started.regions, started.pci_ports};
+    ComponentSetup setup = {&started.list,    index,           entry.first_patch,
+                            entry.patches,    started.regions, started.pci_ports,
+                            started.pci_lines};
     Win32Process *process;
     component_elf_error_t image_error = ComponentElfOk;
     component_start_error_t result =

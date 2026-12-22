@@ -23,6 +23,13 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+/*
+ * The lines that are edge-triggered on every machine, one bit each: the
+ * timer's, the keyboard's, the cascade, the clock's and the coprocessor's,
+ * whose bits in the edge/level registers are reserved.
+ */
+#define PIC_EDGE_ONLY_LINES 0x2107U
+
 /**
  * @brief Move both controllers off the exception vectors and mask every line
  *
@@ -50,6 +57,19 @@ void pic_mask(uint32_t line);
  * @brief The lines let through, one bit per IRQ, read back from both mask registers
  */
 uint16_t pic_open_lines(void);
+
+/**
+ * @brief Say how a line's devices raise it: a PCI card holds its line until its driver quiets
+ *        it, an ISA one gives an edge
+ *
+ * @param line One whose trigger can be set: none of PIC_EDGE_ONLY_LINES
+ */
+void pic_set_level(uint32_t line, bool level);
+
+/**
+ * @brief The level-triggered lines, one bit per IRQ, read back from the edge/level registers
+ */
+uint16_t pic_level_lines(void);
 
 /**
  * @brief Tell the controllers an interrupt on a line has been served
