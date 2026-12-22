@@ -7,6 +7,7 @@
 #include "idlist.h"
 
 #include "libk.h"
+#include "sort.h"
 
 #define KIND_ROOT 0x1FU
 /* A drive's: its type is added. Control Panel's and Printers' share the range. */
@@ -290,9 +291,165 @@ static bool is_entry(const uint8_t *item)
     return item[2] == KIND_FOLDER || item[2] == KIND_FILE;
 }
 
+static bool is_computer(const uint8_t *item)
+{
+    return item[2] == KIND_ROOT && get16(item) == IDLIST_COMPUTER_SIZE &&
+           memcmp(item + 4, my_computer, sizeof(my_computer)) == 0;
+}
+
+static bool is_drive(const uint8_t *item)
+{
+    return get16(item) == IDLIST_DRIVE_SIZE && (item[2] & KIND_CLASS_MASK) == KIND_DRIVE &&
+           item[2] != KIND_COMPUTER_ITEM;
+}
+
 bool idlist_on_desktop(const uint8_t *list)
 {
     return get16(list) == 0 || is_entry(list);
+}
+
+idlist_place_t idlist_place(const uint8_t *list)
+{
+    if (get16(list) == 0) {
+        return IdListDesktop;
+    }
+    if (!is_entry(list)) {
+        if (!is_computer(list)) {
+            return IdListOther;
+        }
+        list += get16(list);
+        if (get16(list) == 0) {
+            return IdListComputer;
+        }
+        if (!is_drive(list)) {
+            return IdListOther;
+        }
+        list += get16(list);
+        if (get16(list) == 0) {
+            return IdListDrive;
+        }
+    }
+
+    const uint8_t *last = list;
+
+    for (; get16(list) != 0; list += get16(list)) {
+        if (!is_entry(list)) {
+            return IdListOther;
+        }
+        last = list;
+    }
+
+    return last[2] == KIND_FOLDER ? IdListFolder : IdListFile;
+}
+
+bool idlist_read_entry(const uint8_t *item, IdListEntry *entry_out)
+{
+    uint32_t size = get16(item);
+    uint32_t names[2] = {IDLIST_ITEM_HEADER, 0};
+    uint32_t at = IDLIST_ITEM_HEADER;
+
+    if (size <= IDLIST_ITEM_HEADER || !is_entry(item)) {
+        return false;
+    }
+    for (uint32_t name = 0; name < 2; name++) {
+        names[name] = at;
+        while (at < size && item[at] != 0) {
+            at++;
+        }
+        if (at == size) {
+            return false;
+        }
+        at++;
+    }
+    *entry_out = (IdListEntry) {
+        .name = (const char *) item + names[0],
+        .alias = (const char *) item + names[1],
+        .size = get16(item + 4) | get16(item + 6) << 16,
+        .date = (uint16_t) get16(item + 8),
+        .time = (uint16_t) get16(item + 10),
+        .attributes = get16(item + 12) & ~ITEM_NAME_SHOWN,
+        .folder = item[2] == KIND_FOLDER,
+    };
+
+    return true;
+}
+
+static bool read_name(void *context, uint32_t offset, uint8_t *out, uint32_t count)
+{
+    memcpy(out, (const char *) context + offset, count);
+
+    return true;
+}
+
+/* As lstrcmpiA orders them. */
+static int32_t compare_names(const char *first, const char *second)
+{
+    const SortText texts[2] = {{read_name, (void *) (uintptr_t) first, (uint32_t) strlen(first)},
+                               {read_name, (void *) (uintptr_t) second, (uint32_t) strlen(second)}};
+    sort_result_t result = sort_compare(&texts[0], &texts[1], SORT_IGNORE_CASE);
+
+    return result == SortLess ? -1 : result == SortGreater ? 1 : 0;
+}
+
+static int32_t compare_numbers(uint32_t first, uint32_t second)
+{
+    return first < second ? -1 : first > second ? 1 : 0;
+}
+
+/* Which kind of item comes first: My Computer, the desktop's others, a drive, a file or folder. */
+static uint32_t rank_of(const uint8_t *item)
+{
+    return is_computer(item) ? 0U : is_drive(item) ? 2U : is_entry(item) ? 3U : 1U;
+}
+
+static int32_t compare_items(const uint8_t *first, const uint8_t *second, uint32_t by)
+{
+    IdListEntry one;
+    IdListEntry other;
+    int32_t order = compare_numbers(rank_of(first), rank_of(second));
+
+    if (order != 0) {
+        return order;
+    }
+    if (is_drive(first)) {
+        order = compare_numbers(first[3], second[3]);
+        if (order == 0) {
+            order = compare_numbers(get16(first + IDLIST_DRIVE_SIZE - 2),
+                                    get16(second + IDLIST_DRIVE_SIZE - 2));
+        }
+        return order != 0 ? order : compare_numbers(first[2], second[2]);
+    }
+    if (!idlist_read_entry(first, &one) || !idlist_read_entry(second, &other)) {
+        order = compare_numbers(get16(first), get16(second));
+        return order != 0 ? order : memcmp(first, second, get16(first));
+    }
+    if (one.folder != other.folder) {
+        return one.folder ? -1 : 1;
+    }
+    if (by == IDLIST_BY_SIZE) {
+        order = compare_numbers(one.size, other.size);
+    } else if (by == IDLIST_BY_DATE) {
+        /* The newest first. */
+        order = compare_numbers((uint32_t) other.date << 16 | other.time,
+                                (uint32_t) one.date << 16 | one.time);
+    }
+
+    return order != 0 ? order : compare_names(one.name, other.name);
+}
+
+int32_t idlist_compare(const uint8_t *first, const uint8_t *second, uint32_t by)
+{
+    while (get16(first) != 0 && get16(second) != 0) {
+        int32_t order = compare_items(first, second, by);
+
+        if (order != 0 || by != IDLIST_BY_NAME) {
+            return order;
+        }
+        first += get16(first);
+        second += get16(second);
+    }
+
+    return compare_numbers(get16(first) != 0, get16(second) != 0);
 }
 
 /* A file's or a folder's name at the end of the path at @p out. */
@@ -332,9 +489,7 @@ bool idlist_path(const uint8_t *list, uint32_t list_size, const char *desktop, c
     } else {
         const uint8_t *drive = list + IDLIST_COMPUTER_SIZE;
 
-        if (list[2] != KIND_ROOT || get16(list) != IDLIST_COMPUTER_SIZE ||
-            memcmp(list + 4, my_computer, sizeof(my_computer)) != 0 || get16(drive) < 6 ||
-            (drive[2] & KIND_CLASS_MASK) != KIND_DRIVE || drive[2] == KIND_COMPUTER_ITEM ||
+        if (!is_computer(list) || !is_drive(drive) ||
             !append(out, size, &length, (const char *) drive + 3, 3)) {
             return false;
         }

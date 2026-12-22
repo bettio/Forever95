@@ -495,6 +495,112 @@ static void test_desktop_lists(void)
     host_expect("My Computer alone has none", !idlist_path(list, 0, NULL, path, sizeof(path)));
 }
 
+/* What a list names, and what an item says of its file (ADR-663). */
+static void test_places(void)
+{
+    static const IdListEntry entries[2] = {
+        {"FOLD", "", 0, 0x5D35, 0x60B9, 0x10, true},
+        {"Read me.txt", "README~1.TXT", 0x12345, 0x5D35, 0x60B9, 0x21, false}};
+    static const uint8_t nothing[2] = {0, 0};
+    uint8_t list[256];
+    IdListEntry entry;
+    uint32_t size = c_list(entries, 0, list, sizeof(list));
+
+    host_expect("nothing is the desktop", idlist_place(nothing) == IdListDesktop);
+    host_expect("My Computer and C: is a drive", idlist_place(list) == IdListDrive);
+    list[IDLIST_COMPUTER_SIZE] = 0;
+    list[IDLIST_COMPUTER_SIZE + 1] = 0;
+    host_expect("alone it is My Computer", idlist_place(list) == IdListComputer);
+    list[4]++;
+    host_expect("another item of its size is not", idlist_place(list) == IdListOther);
+
+    size = c_list(entries, 1, list, sizeof(list));
+    host_expect("a folder on C:", idlist_place(list) == IdListFolder);
+    host_expect("the same on the desktop", idlist_place(list + IDLIST_ROOT_SIZE) == IdListFolder);
+    host_expect("no list begins with a drive",
+                idlist_place(list + IDLIST_COMPUTER_SIZE) == IdListOther);
+    size = c_list(entries, 2, list, sizeof(list));
+    host_expect("a file in it", size != 0 && idlist_place(list) == IdListFile);
+
+    const uint8_t *file = list + IDLIST_ROOT_SIZE;
+
+    host_expect("the folder's item is read", idlist_read_entry(file, &entry));
+    host_expect_string("as it is shown", entry.name, "Fold");
+    host_expect_string("with no alias", entry.alias, "");
+    host_expect_u32("its attributes without the item's own bit", entry.attributes, 0x10);
+    host_expect("a folder", entry.folder);
+    file += file[0];
+    host_expect("the file's item is read", idlist_read_entry(file, &entry));
+    host_expect_string("its name", entry.name, "Read me.txt");
+    host_expect_string("its alias", entry.alias, "README~1.TXT");
+    host_expect_u32("its size", entry.size, 0x12345);
+    host_expect_u32("its date", entry.date, 0x5D35);
+    host_expect_u32("its time", entry.time, 0x60B9);
+    host_expect_u32("its attributes", entry.attributes, 0x21);
+    host_expect("no folder", !entry.folder);
+
+    host_expect("My Computer's item is none", !idlist_read_entry(list, &entry));
+    memset(list + IDLIST_ROOT_SIZE + 14, 'x', list[IDLIST_ROOT_SIZE] - 14U);
+    host_expect("nor one whose name has no end",
+                !idlist_read_entry(list + IDLIST_ROOT_SIZE, &entry));
+}
+
+/* The order of two single items, each a file or a folder of its own. */
+static int32_t order_of(const IdListEntry *first, const IdListEntry *second, uint32_t by)
+{
+    uint8_t lists[2][128];
+
+    if (c_list(first, 1, lists[0], sizeof(lists[0])) == 0 ||
+        c_list(second, 1, lists[1], sizeof(lists[1])) == 0) {
+        return 99;
+    }
+
+    return idlist_compare(lists[0] + IDLIST_ROOT_SIZE, lists[1] + IDLIST_ROOT_SIZE, by);
+}
+
+/* The orders CompareIDs has: Q113LIST's by name, and the others (PROVISIONAL). */
+static void test_orders(void)
+{
+    static const IdListEntry apple = {"apple.txt", "", 9, 0x5D35, 0x60B9, 0, false};
+    static const IdListEntry berry = {"BERRY.TXT", "", 5, 0x5D36, 0x0001, 0, false};
+    static const IdListEntry later = {"cherry.txt", "", 9, 0x5D35, 0x60BA, 0, false};
+    static const IdListEntry again = {"Apple.TXT", "", 9, 0x5D35, 0x60B9, 0, false};
+    static const IdListEntry zebra = {"Zebra", "", 0, 0, 0, 0x10, true};
+    const IdListEntry inside[2] = {zebra, apple};
+    uint8_t drives[2][96];
+    uint8_t list[128];
+
+    host_expect("by name, whatever the case", order_of(&apple, &berry, IDLIST_BY_NAME) < 0);
+    host_expect("and the other way", order_of(&berry, &apple, IDLIST_BY_NAME) > 0);
+    host_expect("one name in two cases", order_of(&apple, &again, IDLIST_BY_NAME) == 0);
+    host_expect("a folder first", order_of(&zebra, &apple, IDLIST_BY_NAME) < 0);
+    host_expect("by whatever", order_of(&apple, &zebra, IDLIST_BY_SIZE) > 0);
+    host_expect("the smaller first", order_of(&berry, &apple, IDLIST_BY_SIZE) < 0);
+    host_expect("alike in size, by name", order_of(&later, &apple, IDLIST_BY_SIZE) > 0);
+    host_expect("the newer day first", order_of(&berry, &apple, IDLIST_BY_DATE) < 0);
+    host_expect("then the later time", order_of(&later, &apple, IDLIST_BY_DATE) < 0);
+    host_expect("alike in date, by name", order_of(&apple, &again, IDLIST_BY_DATE) == 0);
+
+    host_expect("both fit", c_list(inside, 2, list, sizeof(list)) != 0 &&
+                                c_list(inside, 1, drives[0], sizeof(drives[0])) != 0);
+    host_expect("a folder before what is in it", idlist_compare(drives[0], list, 0) < 0);
+    host_expect("which comes after it", idlist_compare(list, drives[0], 0) > 0);
+    host_expect("the first items alone but by name",
+                idlist_compare(list + IDLIST_ROOT_SIZE, drives[0] + IDLIST_ROOT_SIZE, 4) == 0);
+
+    for (int i = 0; i < 2; i++) {
+        memset(drives[i], 0, sizeof(drives[i]));
+        idlist_drive_item((char) ('C' + i), 3, " (C:)", drives[i]);
+    }
+    host_expect("drives by letter", idlist_compare(drives[0], drives[1], 0) < 0);
+    host_expect("a drive before a file", idlist_compare(drives[0], list + IDLIST_ROOT_SIZE, 0) < 0);
+    host_expect("My Computer before a drive", idlist_compare(list, drives[0], 0) < 0);
+    idlist_drive_item('C', 3, "Other (C:)", drives[1]);
+    host_expect("one drive under two names", idlist_compare(drives[0], drives[1], 0) != 0);
+    idlist_drive_item('C', 5, " (C:)", drives[1]);
+    host_expect("one letter, two kinds", idlist_compare(drives[0], drives[1], 0) < 0);
+}
+
 /* The lists SHGetSpecialFolderLocation answers with, and the names RecentDocs keeps. */
 static void test_idlists(void)
 {
@@ -564,5 +670,7 @@ void test_shell_link(void)
     test_item_names();
     test_drive_items();
     test_desktop_lists();
+    test_places();
+    test_orders();
     test_idlists();
 }

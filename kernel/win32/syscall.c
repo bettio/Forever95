@@ -500,6 +500,13 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         frame->eax = shell32_malloc_query(frame->ecx, frame->edx);
         return;
 
+    case SYSCALL_SHELL_FOLDER:
+        frame->eax = shell32_folder_serve(frame->ecx, frame->edx);
+        return;
+
+    case SYSCALL_SHELL_FOLDER_LIST:
+        frame->eax = shell32_folder_list_serve(frame->ecx, frame->edx);
+        return;
 #endif
 
     case SYSCALL_LDT_SET:

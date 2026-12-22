@@ -23060,6 +23060,98 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The shell's folders as objects a program reads (ADR-663), where Q113's
+    # traces say nothing: the desktop's own files after My Computer and the
+    # Recycle Bin, and its folder left out of C:\WINDOWS's list; folders bound
+    # to several levels at once; names, attributes and orders of what lies
+    # deeper; what is no folder or no list refused; a hundred rounds of
+    # folders, lists and searches given back, more than the FAT server keeps.
+    forever95_build_pe_fixture(
+        NAME app_shell_folder_object
+        SOURCE app_shell_folder_object.c
+        DEF kernel32_shell_folder_object.def
+        LIBRARIES shell32_shell_folder_object.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE shell_folder_object_fixture)
+
+    get_property(folder_object_test_disk GLOBAL PROPERTY FOREVER95_DISK_folders)
+    forever95_add_qemu_test(
+        NAME shell.folder_object
+        SUITE w95t.run
+        APP "${shell_folder_object_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${folder_object_test_disk}"
+        TIMEOUT 60
+        LABELS "gui;component"
+        EXPECT
+            "CHECK: volume_offered PASS"
+            "APP_STDOUT: desktop: [My Computer] [Recycle Bin] [Caf{E9}] [Box]\r"
+            "APP_STDOUT: desktop's files: [Caf{E9}]\r"
+            "APP_STDOUT: windows: [System] [Temp] [Start Menu] [Recent]\r"
+            "APP_STDOUT: windows, hidden too: [System] [Temp] [Start Menu] [Recent] [Desktop]\r"
+            "APP_STDOUT: two folders down: [Inner] [Deeper]\r"
+            "APP_STDOUT: its file: <Inner> <C:\\FOLD\\Sub Folder\\INNER.TXT> <Inner.txt>\r"
+            "APP_STDOUT: my computer: <My Computer> <My Computer> <My Computer>\r"
+            "APP_STDOUT: both of the desktop's: 00000000 20000144 error 77\r"
+            "APP_STDOUT: both, one asked: 00000000 00000000 error 77\r"
+            "APP_STDOUT: my computer, the bin: 0000FFFF 0000FFFF 0000FFFF 0000FFFF 0000FFFF\r"
+            "APP_STDOUT: the bin, a file: 0000FFFF 0000FFFF 0000FFFF 0000FFFF 0000FFFF\r"
+            "APP_STDOUT: my computer's: [ (C:)]\r"
+            "APP_STDOUT: my computer, a root: 00000000 27 bytes <C:\\>\r"
+            "APP_STDOUT: my computer, a folder: 00000000 81 bytes <C:\\FOLD\\Sub Folder>\r"
+            "APP_STDOUT: my computer, nothing: 80070057\r"
+            "APP_STDOUT: desktop, a file of its own: 00000000 34 bytes <C:\\WINDOWS\\DESKTOP\\Caf{E9}.txt>\r"
+            "APP_STDOUT: desktop, a pattern on the way: 00000000 126 bytes <C:\\FOLD\\Sub Folder\\INNER.TXT>\r"
+            "APP_STDOUT: desktop, through a file: 80004002\r"
+            "APP_STDOUT: desktop, a backslash: 80004005\r"
+            "APP_STDOUT: drive from the desktop: < (C:)> <C:\\> <C:\\>\r"
+            "APP_STDOUT: drive from my computer: < (C:)> <C:\\> <C:\\>\r"
+            "APP_STDOUT: file from the desktop: <C:\\FOLD\\README.TXT> <C:\\FOLD\\README.TXT> <C:\\FOLD\\README.TXT>\r"
+            "APP_STDOUT: file from my computer: <C:\\FOLD\\README.TXT> <C:\\FOLD\\README.TXT> <C:\\FOLD\\README.TXT>\r"
+            "APP_STDOUT: file from the drive: <Fold> <C:\\FOLD\\README.TXT> <FOLD\\README.TXT>\r"
+            "APP_STDOUT: windows from the drive: [System] [Temp] [Start Menu] [Recent]\r"
+            "APP_STDOUT: two down from the drive: [Inner]\r"
+            "APP_STDOUT: two files: 00000000 40000177 error 77\r"
+            "APP_STDOUT: a file, one asked: 00000000 40000177 error 77\r"
+            "APP_STDOUT: a shortcut: 00000000 40010177 error 77\r"
+            "APP_STDOUT: a shortcut, not asked: 00000000 40000177 error 77\r"
+            "APP_STDOUT: a file gone: 00000000 40000177 error 77\r"
+            "APP_STDOUT: a file gone, looked for: 80004005 01000000 error 2\r"
+            "APP_STDOUT: a folder, not asked for its folders: 00000000 60000177 error 77\r"
+            "APP_STDOUT: a folder, asked: 00000000 E0000177 error 77\r"
+            "APP_STDOUT: readme, big: 00000001 0000FFFF 00000001 00000001 00000001\r"
+            "APP_STDOUT: big, data: 0000FFFF 00000001 00000001 0000FFFF 0000FFFF\r"
+            "APP_STDOUT: late, big: 00000001 0000FFFF 0000FFFF 0000FFFF 00000001\r"
+            "APP_STDOUT: folder, file: 0000FFFF 0000FFFF 0000FFFF 0000FFFF 0000FFFF\r"
+            "APP_STDOUT: folder, what is in it: 0000FFFF 00000000 00000000 00000000 00000000\r"
+            "APP_STDOUT: what is in it, folder: 00000001 00000000 00000000 00000000 00000000\r"
+            "APP_STDOUT: a file, my computer: 80070057 80070057 80070057 80070057 80070057\r"
+            "APP_STDOUT: a folder's data: 00000000\r"
+            "APP_STDOUT: the desktop's data: 80070057\r"
+            "APP_STDOUT: my computer's data: 80070057\r"
+            "APP_STDOUT: a list's data: 80070057\r"
+            "APP_STDOUT: a stranger's data: 80070057\r"
+            "APP_STDOUT: nobody's data: 80070057\r"
+            "APP_STDOUT: a drive's data: 80070057\r"
+            "APP_STDOUT: a stranger's list: 80070057 none\r"
+            "APP_STDOUT: a file as a folder: 80004002 none\r"
+            "APP_STDOUT: the bin as a folder: 80004005 none\r"
+            "APP_STDOUT: nothing as a folder: 80070057 none\r"
+            "APP_STDOUT: no list as a folder: 80070057 none\r"
+            "APP_STDOUT: a bad list as a folder: 80070057 none\r"
+            "APP_STDOUT: a menu: 80070057 none\r"
+            "APP_STDOUT: rounds: 100 in one place\r"
+            "APP_STDOUT: desktop again: 00000000 the same 2\r"
+            "DLL_STUB: IShellFolder::BindToObject"
+            "DLL_STUB: IShellFolder::GetUIObjectOf"
+            "APP_EXIT: 0"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # SHELL.EXE's folder windows as they open (ADR-227): one a folder, each on a
     # thread of its own, sized and placed as run 11 measured, found again in
     # any spelling and restored, Backspace bringing up the parent's, and every

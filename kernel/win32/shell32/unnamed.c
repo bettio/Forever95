@@ -169,12 +169,11 @@ uint32_t shell32_malloc_size(uint32_t block)
     return size;
 }
 
-/* The one object's address in SHELL32's image, alike in every process. */
-static uint32_t malloc_object(void)
+uint32_t shell32_code_address(uint32_t offset)
 {
     const SysDllImage *shell32 = system_dll_named("SHELL32.dll");
 
-    return shell32 != NULL ? sysdll_image_user_code_address(shell32, SHELL32_CODE_MALLOC) : 0;
+    return shell32 != NULL ? sysdll_image_user_code_address(shell32, offset) : 0;
 }
 
 #define S_OK 0x00000000U
@@ -200,7 +199,7 @@ uint32_t shell32_malloc_query(uint32_t riid, uint32_t ppv)
     if (riid != 0 && process_copy_in(asked, (const void *) (uintptr_t) riid, sizeof(asked)) &&
         (memcmp(asked, unknown, sizeof(asked)) == 0 ||
          memcmp(asked, imalloc, sizeof(asked)) == 0)) {
-        object = malloc_object();
+        object = shell32_code_address(SHELL32_CODE_MALLOC);
     }
     if (!process_copy_out((void *) (uintptr_t) ppv, &object, sizeof(object))) {
         return E_INVALIDARG;
@@ -215,7 +214,7 @@ uint32_t shell32_malloc_query(uint32_t riid, uint32_t ppv)
  */
 DWORD WINAPI sh32_SHGetMalloc(DWORD *ppMalloc)
 {
-    uint32_t object = malloc_object();
+    uint32_t object = shell32_code_address(SHELL32_CODE_MALLOC);
 
     if (ppMalloc == NULL || object == 0 || !process_copy_out(ppMalloc, &object, sizeof(object))) {
         return E_INVALIDARG;

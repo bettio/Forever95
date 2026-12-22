@@ -461,6 +461,16 @@ extern "C" {
 #define SYSCALL_SHELL_MALLOC_QUERY 0xF022
 
 /*
+ * A method of one of the shell's folders (ADR-663), and one of the list a
+ * folder gives of what it holds, from SHELL32's own code: ECX the method's
+ * number in its table (SHELL32_FOLDER_METHODS, SHELL32_LIST_METHODS), EDX the
+ * address of its arguments, the object the first; EAX comes back as its
+ * answer.
+ */
+#define SYSCALL_SHELL_FOLDER 0xF0D0
+#define SYSCALL_SHELL_FOLDER_LIST 0xF0D1
+
+/*
  * The end of an exception no frame took, the code in ECX and the record in
  * EDX: the process ends with -1, as Windows 95's base frame ends it, with
  * USER_EXCEPTION's line (ADR-247, ADR-263).

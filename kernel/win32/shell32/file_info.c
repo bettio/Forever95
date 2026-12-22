@@ -56,12 +56,6 @@
 #define SHELL_INDEX_DRIVE 8
 #define SHELL_INDEX_CDROM 11
 
-/* The SFGAO_ attributes Q85SHL2 read for each kind, asked and with an icon only (85:245-325). */
-#define ATTRIBUTES_DRIVE 0xF0000144U
-#define ATTRIBUTES_FOLDER 0x60000177U
-#define ATTRIBUTES_FILE 0x40000177U
-#define SFGAO_LINK 0x00010000U
-#define SFGAO_HASSUBFOLDER 0x80000000U
 #define FILE_ATTRIBUTE_SYSTEM 0x00000004U
 
 /* SHFILEINFOA, as a program lays it out. */
@@ -198,6 +192,24 @@ void shell32_drive_shown(const char *label, char letter, char *out, uint32_t siz
     out[length + 3] = ':';
     out[length + 4] = ')';
     out[length + 5] = '\0';
+}
+
+/* What a name says of its file: the extension, and the class it names. */
+static void classify(InfoTarget *target)
+{
+    target->extension = NULL;
+    for (const char *at = target->name; *at != '\0'; at++) {
+        if (*at == '.') {
+            target->extension = at;
+        }
+    }
+    target->class_name[0] = '\0';
+    if (target->kind == InfoFile && target->extension != NULL) {
+        char key[FILE_PATH_MAX];
+
+        class_path(key, sizeof(key), target->extension, "");
+        (void) class_value(key, NULL, target->class_name, sizeof(target->class_name), NULL);
+    }
 }
 
 /* A registered class's extension is hidden, unless the class says to show it (.dll's). */
@@ -514,21 +526,61 @@ static bool find_target(const char *path, uint32_t given_attributes, bool use_gi
     }
     memcpy(target->name, last, strlen(last) + 1);
 
-    target->extension = NULL;
-    for (const char *at = target->name; *at != '\0'; at++) {
-        if (*at == '.') {
-            target->extension = at;
-        }
-    }
-    target->class_name[0] = '\0';
-    if (target->kind == InfoFile && target->extension != NULL) {
-        char key[FILE_PATH_MAX];
-
-        class_path(key, sizeof(key), target->extension, "");
-        (void) class_value(key, NULL, target->class_name, sizeof(target->class_name), NULL);
-    }
+    classify(target);
 
     return true;
+}
+
+/* A file in a folder, by its name alone; false for a name longer than a path. */
+static bool target_named(const char *name, bool folder, InfoTarget *target)
+{
+    size_t length = strlen(name);
+
+    if (length >= sizeof(target->name)) {
+        return false;
+    }
+    memset(target, 0, sizeof(*target));
+    target->kind = folder ? InfoFolder : InfoFile;
+    memcpy(target->name, name, length + 1);
+    classify(target);
+
+    return true;
+}
+
+bool shell32_extension_hidden(const char *name)
+{
+    InfoTarget target;
+
+    return target_named(name, false, &target) && target.extension != NULL &&
+           extension_hidden(&target);
+}
+
+void shell32_type_name(const char *name, bool folder, char *out, size_t size)
+{
+    InfoTarget target;
+
+    out[0] = '\0';
+    if (target_named(name, folder, &target)) {
+        type_name(&target, out, size);
+    }
+}
+
+bool shell32_holds_folders(const char *full)
+{
+    bool holds = kernel32_has_folders(full);
+
+    if (!holds) {
+        thread_set_last_error(ERROR_NO_MORE_FILES);
+    }
+
+    return holds;
+}
+
+bool shell32_is_link(const char *name)
+{
+    InfoTarget target;
+
+    return target_named(name, false, &target) && is_link(&target);
 }
 
 /* SHGFI_EXETYPE: 'PE' with the subsystem's version for a GUI program, 'NE', 'MZ', or 0. */
@@ -668,18 +720,9 @@ DWORD WINAPI sh32_SHGetFileInfoA(const char *pszPath, DWORD dwFileAttributes, vo
         shell32_extract_read(icon_file, &read);
     }
 
-    /*
-     * Asked for its attributes, a folder is looked through for one in it, and
-     * a search that finds none leaves its last error (85:297, 630).
-     */
-    bool holds_folders = false;
-
-    if (target.kind == InfoFolder && !use_given && (uFlags & SHGFI_ATTRIBUTES) != 0) {
-        holds_folders = kernel32_has_folders(target.full);
-        if (!holds_folders) {
-            thread_set_last_error(ERROR_NO_MORE_FILES);
-        }
-    }
+    /* Asked for its attributes, a folder is looked through for one in it (85:297, 630). */
+    bool holds_folders = target.kind == InfoFolder && !use_given &&
+                         (uFlags & SHGFI_ATTRIBUTES) != 0 && shell32_holds_folders(target.full);
 
     GuiCall call;
 

@@ -123,6 +123,45 @@ bool idlist_on_desktop(const uint8_t *list);
 bool idlist_path(const uint8_t *list, uint32_t list_size, const char *desktop, char *out,
                  size_t size);
 
+/* What a list names, read from the desktop. */
+typedef enum
+{
+    IdListDesktop,
+    IdListComputer,
+    IdListDrive,
+    IdListFolder,
+    IdListFile,
+    /* Anything else: the Recycle Bin, the network, a list no path has. */
+    IdListOther
+} idlist_place_t;
+
+idlist_place_t idlist_place(const uint8_t *list);
+
+/**
+ * @brief What a file's or a folder's item says, its names those in the item
+ *
+ * @param item Of a list idlist_size has read through
+ * @return false for any other item, and for one without both its names
+ */
+bool idlist_read_entry(const uint8_t *item, IdListEntry *entry_out);
+
+/* What CompareIDs orders a folder's files and folders by; any other number is by name alone. */
+#define IDLIST_BY_NAME 0U
+#define IDLIST_BY_SIZE 1U
+#define IDLIST_BY_TYPE 2U
+#define IDLIST_BY_DATE 3U
+
+/**
+ * @brief Which of two lists comes first in a folder: folders before files, each
+ *        by what is asked, then by name
+ *
+ * By name, two lists that begin alike go by what follows, the one that ends
+ * first the first. The type is the caller's to compare: here it is by name.
+ *
+ * @return Below 0 when @p first does, 0 when they are alike, else above 0
+ */
+int32_t idlist_compare(const uint8_t *first, const uint8_t *second, uint32_t by);
+
 /**
  * @brief The name an item made by idlist_name_item or idlist_build carries
  *

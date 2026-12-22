@@ -526,6 +526,7 @@ if(FOREVER95_GUI)
         kernel/win32/shell32/item_link.c
         kernel/win32/shell32/arrange.c
         kernel/win32/shell32/path_compact.c
+        kernel/win32/shell32/folder_object.c
         kernel/win32/shell32/unnamed.c
         kernel/win32/shell32/shell32_code.S
         kernel/win32/shell32/run.c

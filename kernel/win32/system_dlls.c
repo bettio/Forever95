@@ -30,19 +30,8 @@ extern const uint8_t user32_code_end[];
 extern const uint8_t shell32_code[];
 extern const uint8_t shell32_code_end[];
 
-/* SHELL32's code's words that hold offsets into it: the IMalloc's pointer and its table. */
-static const uint32_t shell32_code_relocs[SHELL32_CODE_RELOC_COUNT] = {
-    SHELL32_CODE_MALLOC,
-    SHELL32_CODE_MALLOC_TABLE,
-    SHELL32_CODE_MALLOC_TABLE + 4,
-    SHELL32_CODE_MALLOC_TABLE + 8,
-    SHELL32_CODE_MALLOC_TABLE + 12,
-    SHELL32_CODE_MALLOC_TABLE + 16,
-    SHELL32_CODE_MALLOC_TABLE + 20,
-    SHELL32_CODE_MALLOC_TABLE + 24,
-    SHELL32_CODE_MALLOC_TABLE + 28,
-    SHELL32_CODE_MALLOC_TABLE + 32,
-};
+/* SHELL32's code's words that hold offsets into it: the first of its code, one after another. */
+static uint32_t shell32_code_relocs[SHELL32_CODE_RELOC_COUNT];
 #endif
 
 typedef enum
@@ -100,6 +89,9 @@ static void describe(void)
         .ordinals = GDI32_REGISTRY_ORDINALS,
         .ordinal_base = GDI32_REGISTRY_ORDINAL_BASE,
     };
+    for (uint32_t word = 0; word < SHELL32_CODE_RELOC_COUNT; word++) {
+        shell32_code_relocs[word] = word * sizeof(uint32_t);
+    }
     dlls[SystemDllShell32] = (SysDllImage) {
         .export_name = "SHELL32.dll",
         .base = SHELL32_IMAGE_BASE,

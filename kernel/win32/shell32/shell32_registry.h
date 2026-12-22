@@ -50,7 +50,9 @@ extern "C" {
     X(DragQueryPoint, 8, 76)                                                                       \
     X(SHGetMalloc, 4, 220)                                                                         \
     X(SHBrowseForFolderA, 4, 209)                                                                  \
-    X(SHFreeNameMappings, 4, 214)
+    X(SHFreeNameMappings, 4, 214)                                                                  \
+    X(SHGetDesktopFolder, 4, 216)                                                                  \
+    X(SHGetDataFromIDListA, 20, 215)
 
 /*
  * Where SHELL32 sits: in the system DLLs' range, clear of the others. Windows

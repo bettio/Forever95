@@ -159,6 +159,9 @@ struct Win32Process
     struct FileObject *files[PROCESS_FILES_KEPT];
     /* Its own descriptor table, which only a VM host asks for (ADR-267). */
     LdtTable ldt;
+#ifdef CONFIG_GUI
+    ProcessShell shell;
+#endif
     /* The DOS or 16-bit program it hosts, in its own arena (ADR-269). */
     VmHostProgram hosted;
 #ifdef CONFIG_VM86
@@ -646,6 +649,13 @@ LdtTable *process_ldt(Win32Process *process)
 {
     return &process->ldt;
 }
+
+#ifdef CONFIG_GUI
+ProcessShell *process_shell(Win32Process *process)
+{
+    return &process->shell;
+}
+#endif
 
 VmHostProgram *process_vm_host_program(Win32Process *process)
 {
@@ -2062,6 +2072,11 @@ void process_report_stub(uint32_t name_address)
             *c = '?';
         }
     }
+    process_log_stub(name);
+}
+
+void process_log_stub(const char *name)
+{
     flush_output();
     serial_write("DLL_STUB: ");
     serial_write_line(name);

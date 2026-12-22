@@ -1,0 +1,6 @@
+LIBRARY SHELL32.dll
+EXPORTS
+ILCreateFromPath@4 @157 NONAME
+SHFree@4 @195 NONAME
+SHGetDataFromIDListA@20
+SHGetDesktopFolder@4

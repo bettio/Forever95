@@ -329,6 +329,19 @@ VmSpace *process_space(void);
  */
 LdtTable *process_ldt(Win32Process *process);
 
+#ifdef CONFIG_GUI
+/* What the shell keeps of a process (ADR-663). */
+typedef struct
+{
+    /* The desktop's folder, one object while the process runs; 0 until it is asked for. */
+    uint32_t desktop;
+    /* The methods not built that it has called, a bit each, for the log to name each once. */
+    uint32_t stubs_called;
+} ProcessShell;
+
+ProcessShell *process_shell(Win32Process *process);
+#endif
+
 /**
  * @brief The program the process was started to host, none for any other (ADR-269)
  */
@@ -1111,6 +1124,11 @@ __attribute__((noreturn)) void process_unimplemented(const char *name);
  * a name it cannot read prints as unreadable.
  */
 void process_report_stub(uint32_t name_address);
+
+/**
+ * @brief The same line for a method a system DLL of the kernel's does not build
+ */
+void process_log_stub(const char *name);
 
 #ifdef __cplusplus
 }

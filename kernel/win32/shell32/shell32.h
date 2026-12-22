@@ -46,7 +46,9 @@ extern "C" {
     X(DragQueryPoint)                                                                              \
     X(SHGetMalloc)                                                                                 \
     X(SHBrowseForFolderA)                                                                          \
-    X(SHFreeNameMappings)
+    X(SHFreeNameMappings)                                                                          \
+    X(SHGetDesktopFolder)                                                                          \
+    X(SHGetDataFromIDListA)
 
 /* A file read for its icons before the gateway, as ExtractIconA reads one (ADR-189). */
 typedef struct
@@ -77,6 +79,35 @@ uint32_t shell32_extract_icon(const struct GuiCall *call, const ExtractRead *rea
  * @brief Take SHFileOperationA's working memory, once, at boot
  */
 bool shell32_file_op_boot(PhysAllocator *allocator);
+
+/*
+ * The SFGAO_ attributes of a drive, a folder and a file (Q85SHL2, 85:245-325;
+ * Q113LIST), and those looked up only where they are asked for: a folder in a
+ * folder, a file that is a shortcut.
+ */
+#define ATTRIBUTES_DRIVE 0xF0000144U
+#define ATTRIBUTES_FOLDER 0x60000177U
+#define ATTRIBUTES_FILE 0x40000177U
+#define SFGAO_HASSUBFOLDER 0x80000000U
+#define SFGAO_LINK 0x00010000U
+
+/**
+ * @brief Whether a folder holds one that is not hidden; before any gateway
+ *
+ * The search that finds none leaves its last error, 18.
+ */
+bool shell32_holds_folders(const char *full);
+
+/** @brief Whether a file's name is a shortcut's */
+bool shell32_is_link(const char *name);
+
+/** @brief Whether the shell shows a file without its extension */
+bool shell32_extension_hidden(const char *name);
+
+/**
+ * @brief The type the shell gives a file or a folder: its class's name, or its extension
+ */
+void shell32_type_name(const char *name, bool folder, char *out, size_t size);
 
 /**
  * @brief A drive's name as the shell shows it: its label as a name is shown, then its letter in
@@ -166,6 +197,13 @@ void shell32_malloc_free(uint32_t block);
 uint32_t shell32_malloc_size(uint32_t block);
 uint32_t shell32_malloc_query(uint32_t riid, uint32_t ppv);
 
+/**
+ * @brief An address in SHELL32's own code, alike in every process; 0 for none
+ *
+ * @param offset One of SHELL32_CODE_'s
+ */
+uint32_t shell32_code_address(uint32_t offset);
+
 DWORD WINAPI sh32_ExtractIconA(DWORD hInst, const char *lpszExeFileName, UINT nIconIndex);
 
 UINT WINAPI sh32_ExtractIconExA(const char *lpszFile, LONG nIconIndex, DWORD *phiconLarge,
@@ -184,6 +222,13 @@ bool shell32_special_path(uint32_t csidl, char path[FILE_PATH_MAX]);
 #define DRIVE_CDROM 5U
 
 /**
+ * @brief A drive's name as the shell shows it, its label asked of its server; before any gateway
+ *
+ * @return ERROR_SUCCESS, or the label's error, which is then the last one
+ */
+DWORD shell32_drive_name(char letter, char *out, uint32_t size);
+
+/**
  * @brief A drive's item, its label asked of its server; before any gateway
  *
  * The last error is the label's where there is none to be had: 21 with no
@@ -196,6 +241,20 @@ void shell32_drive_item(char letter, uint8_t out[IDLIST_DRIVE_SIZE]);
  * @brief The item of what a search found, as idlist_entry_item makes one
  */
 uint32_t shell32_entry_item(FsFindEntry *entry, uint8_t *out, uint32_t capacity);
+
+/**
+ * @brief The items of names one inside another, each found by a search, added
+ *        to a list; before any gateway
+ *
+ * @param[in,out] path The folder the first name is in; then the last one's
+ *                own path, each name as its entry has it
+ * @param names "WINDOWS\\WIN.INI", a backslash after the last or not
+ * @param[in,out] end Where in the list they go, and where they end; no terminator follows
+ * @return ERROR_SUCCESS, or the first error: ERROR_FILE_NOT_FOUND for a name
+ *         that is empty, ERROR_DIRECTORY for one inside a file
+ */
+DWORD shell32_add_names(char path[FILE_PATH_MAX], const char *names, uint8_t *list,
+                        uint32_t capacity, uint32_t *end);
 
 /**
  * @brief The item ID list of a full path, each name found by a search; before any gateway
@@ -243,6 +302,37 @@ bool shell32_path_of(const uint8_t *list, uint32_t size, char path[FILE_PATH_MAX
  * @return false when the list is unreadable or names no file-system place
  */
 bool shell32_list_path(DWORD pidl, char path[FILE_PATH_MAX]);
+
+/* One of the shell's own items on the desktop: its item, IDLIST_COMPUTER_SIZE bytes. */
+typedef struct
+{
+    const uint8_t *item;
+    const char *name;
+    uint32_t attributes;
+} Shell32OwnItem;
+
+/**
+ * @brief The shell's own items on the desktop, in the order it lists them: My
+ *        Computer, then the Recycle Bin
+ *
+ * @return NULL past the last
+ */
+const Shell32OwnItem *shell32_own_item(uint32_t index);
+
+/** @brief The desktop's folder, an IShellFolder (ADR-663) */
+DWORD WINAPI sh32_SHGetDesktopFolder(DWORD *ppshf);
+
+/** @brief What a folder's item says of its file, as WIN32_FIND_DATAA holds it */
+DWORD WINAPI sh32_SHGetDataFromIDListA(DWORD psf, DWORD pidl, int nFormat, void *pv, int cb);
+
+/**
+ * @brief A folder's methods and its list's, private calls 0xF0D0 and 0xF0D1 (user_startup.h)
+ *
+ * @param method Its number in SHELL32_FOLDER_METHODS, or in SHELL32_LIST_METHODS
+ * @param arguments Where the program's arguments are, the object first
+ */
+uint32_t shell32_folder_serve(uint32_t method, uint32_t arguments);
+uint32_t shell32_folder_list_serve(uint32_t method, uint32_t arguments);
 
 /** @brief The Recycle Bin's verbs, private calls 0xF019-0xF01C (ADR-229, user_startup.h) */
 DWORD shell32_bin_list(DWORD buffer, DWORD capacity);

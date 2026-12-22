@@ -99,6 +99,17 @@ static const uint8_t printers_item[20] = {0x14, 0x00, 0x2E, 0x00, 0x80, 0xA2, 0x
                                           0x22, 0xEA, 0x3A, 0x69, 0x10, 0xA2, 0xDE,
                                           0x08, 0x00, 0x2B, 0x30, 0x30, 0x9D};
 
+const Shell32OwnItem *shell32_own_item(uint32_t index)
+{
+    /* Their names and attributes are Q113FOLD's (item, desktop folders). */
+    static const Shell32OwnItem items[] = {
+        {my_computer_item, "My Computer", 0xB0000154U},
+        {bin_item, "Recycle Bin", 0x20000144U},
+    };
+
+    return index < sizeof(items) / sizeof(items[0]) ? &items[index] : NULL;
+}
+
 static const SpecialFolder *special_folder(uint32_t csidl)
 {
     for (uint32_t i = 0; i < sizeof(special_folders) / sizeof(special_folders[0]); i++) {
@@ -145,23 +156,31 @@ bool shell32_special_path(uint32_t csidl, char path[FILE_PATH_MAX])
     return true;
 }
 
-void shell32_drive_item(char letter, uint8_t out[IDLIST_DRIVE_SIZE])
+DWORD shell32_drive_name(char letter, char *out, uint32_t size)
 {
     char label[33];
-    char shown[40];
     DWORD error = kernel32_served_label(letter, label, sizeof(label));
-    uint32_t type = DRIVE_FIXED;
 
     if (error != ERROR_SUCCESS) {
         label[0] = '\0';
         thread_set_last_error(error);
     }
+    shell32_drive_shown(label, letter, out, size);
+
+    return error;
+}
+
+void shell32_drive_item(char letter, uint8_t out[IDLIST_DRIVE_SIZE])
+{
+    char shown[40];
+    DWORD error = shell32_drive_name(letter, shown, sizeof(shown));
+    uint32_t type = DRIVE_FIXED;
+
     if (volume_is_cd_rom((uint8_t) letter)) {
         type = DRIVE_CDROM;
     } else if (error == ERROR_INVALID_DATA) {
         type = DRIVE_NO_ROOT_DIR;
     }
-    shell32_drive_shown(label, letter, shown, sizeof(shown));
     idlist_drive_item(letter, type, shown, out);
 }
 
@@ -183,17 +202,75 @@ uint32_t shell32_entry_item(FsFindEntry *entry, uint8_t *out, uint32_t capacity)
     return idlist_entry_item(&item, out, capacity);
 }
 
+/* A name after a folder's path, a backslash between them; false when it makes no path. */
+static bool append_name(char path[FILE_PATH_MAX], const char *name, size_t name_length)
+{
+    size_t length = strlen(path);
+
+    if (length != 0 && path[length - 1] != '\\') {
+        path[length++] = '\\';
+    }
+    if (length + name_length >= FILE_PATH_MAX) {
+        return false;
+    }
+    memcpy(path + length, name, name_length);
+    path[length + name_length] = '\0';
+
+    return true;
+}
+
+DWORD shell32_add_names(char path[FILE_PATH_MAX], const char *names, uint8_t *list,
+                        uint32_t capacity, uint32_t *end)
+{
+    FsFindEntry entry;
+
+    do {
+        size_t folder = strlen(path);
+        size_t length = 0;
+
+        while (names[length] != '\0' && names[length] != '\\') {
+            length++;
+        }
+        if (length == 0) {
+            return ERROR_FILE_NOT_FOUND;
+        }
+        if (!append_name(path, names, length)) {
+            return ERROR_FILENAME_EXCED_RANGE;
+        }
+
+        DWORD error = kernel32_entry_of(path, &entry);
+
+        if (error != ERROR_SUCCESS) {
+            return error;
+        }
+
+        uint32_t size = shell32_entry_item(&entry, list + *end, capacity - *end);
+
+        path[folder] = '\0';
+        if (size == 0 || !append_name(path, entry.name, strlen(entry.name))) {
+            return ERROR_FILENAME_EXCED_RANGE;
+        }
+        *end += size;
+        names += length;
+        if (*names == '\\') {
+            names++;
+        }
+        if (*names != '\0' && (entry.attributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
+            return ERROR_DIRECTORY;
+        }
+    } while (*names != '\0');
+
+    return ERROR_SUCCESS;
+}
+
 uint32_t shell32_path_list(const char *full, uint8_t *out, uint32_t capacity, DWORD *error_out)
 {
-    char prefix[FILE_PATH_MAX];
-    FsFindEntry entry;
+    char path[FILE_PATH_MAX];
     uint8_t drive[IDLIST_DRIVE_SIZE];
     uint32_t end = IDLIST_ROOT_SIZE;
-    size_t at = 3;
-    size_t length = strlen(full);
 
     *error_out = ERROR_SUCCESS;
-    if (length < 3 || length >= FILE_PATH_MAX || full[1] != ':' || full[2] != '\\') {
+    if (full[0] == '\0' || full[1] != ':' || full[2] != '\\') {
         *error_out = ERROR_PATH_NOT_FOUND;
         return 0;
     }
@@ -201,30 +278,13 @@ uint32_t shell32_path_list(const char *full, uint8_t *out, uint32_t capacity, DW
         *error_out = ERROR_FILENAME_EXCED_RANGE;
         return 0;
     }
-    while (at < length) {
-        while (full[at] != '\0' && full[at] != '\\') {
-            at++;
-        }
-        memcpy(prefix, full, at);
-        prefix[at] = '\0';
-
-        DWORD error = kernel32_entry_of(prefix, &entry);
-
-        if (error != ERROR_SUCCESS) {
-            *error_out = error;
+    memcpy(path, full, 3);
+    path[3] = '\0';
+    if (full[3] != '\0') {
+        *error_out =
+            shell32_add_names(path, full + 3, out, capacity - IDLIST_TERMINATOR_SIZE, &end);
+        if (*error_out != ERROR_SUCCESS) {
             return 0;
-        }
-
-        uint32_t size =
-            shell32_entry_item(&entry, out + end, capacity - end - IDLIST_TERMINATOR_SIZE);
-
-        if (size == 0) {
-            *error_out = ERROR_FILENAME_EXCED_RANGE;
-            return 0;
-        }
-        end += size;
-        if (full[at] == '\\') {
-            at++;
         }
     }
 
