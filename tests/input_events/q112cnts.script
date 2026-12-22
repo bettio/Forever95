@@ -1,0 +1,166 @@
+# Q112CNTS's steps (w95tests): the mouse's own counts, a report each, N after each one
+# for the program to say where the pointer went and put it back in the middle, a digit
+# for one of the program's settings, and Q at the end. The same steps, in the same
+# order, drove it on Windows 95.
+
+# The setting as found, Windows 95's own: thresholds 2 and 0, speed 1. Across, then down.
+counts 1 0
+tap n
+until Q112CNTS|step|
+counts 2 0
+tap n
+until Q112CNTS|step|
+counts 3 0
+tap n
+until Q112CNTS|step|
+counts 4 0
+tap n
+until Q112CNTS|step|
+counts 5 0
+tap n
+until Q112CNTS|step|
+counts 10 0
+tap n
+until Q112CNTS|step|
+counts 64 0
+tap n
+until Q112CNTS|step|
+counts 127 0
+tap n
+until Q112CNTS|step|
+counts -1 0
+tap n
+until Q112CNTS|step|
+counts -2 0
+tap n
+until Q112CNTS|step|
+counts -3 0
+tap n
+until Q112CNTS|step|
+counts -4 0
+tap n
+until Q112CNTS|step|
+counts -64 0
+tap n
+until Q112CNTS|step|
+counts -127 0
+tap n
+until Q112CNTS|step|
+counts 0 1
+tap n
+until Q112CNTS|step|
+counts 0 2
+tap n
+until Q112CNTS|step|
+counts 0 3
+tap n
+until Q112CNTS|step|
+counts 0 40
+tap n
+until Q112CNTS|step|
+counts 0 -1
+tap n
+until Q112CNTS|step|
+counts 0 -2
+tap n
+until Q112CNTS|step|
+counts 0 -3
+tap n
+until Q112CNTS|step|
+counts 0 -40
+tap n
+until Q112CNTS|step|
+
+# Both axes in one report, one past the threshold and one not.
+counts 1 3
+tap n
+until Q112CNTS|step|
+counts 3 1
+tap n
+until Q112CNTS|step|
+counts -5 2
+tap n
+until Q112CNTS|step|
+counts -2 -7
+tap n
+until Q112CNTS|step|
+
+# A button's change in the report that carries the counts.
+counts 10 5 press left
+tap n
+until Q112CNTS|step|
+counts 10 5 release left
+tap n
+until Q112CNTS|step|
+counts 6 -6 press right
+tap n
+until Q112CNTS|step|
+counts 1 0 release right
+tap n
+until Q112CNTS|step|
+
+# Speed 0: thresholds 0 and 0.
+tap 1
+until Q112CNTS|set|
+counts 3 0
+tap n
+until Q112CNTS|step|
+counts 50 0
+tap n
+until Q112CNTS|step|
+
+# Speed 2: thresholds 4 and 6.
+tap 4
+until Q112CNTS|set|
+counts 4 0
+tap n
+until Q112CNTS|step|
+counts 5 0
+tap n
+until Q112CNTS|step|
+counts 6 0
+tap n
+until Q112CNTS|step|
+counts 7 0
+tap n
+until Q112CNTS|step|
+counts 30 0
+tap n
+until Q112CNTS|step|
+counts 0 -4
+tap n
+until Q112CNTS|step|
+counts 0 -5
+tap n
+until Q112CNTS|step|
+counts 0 -6
+tap n
+until Q112CNTS|step|
+counts 0 -7
+tap n
+until Q112CNTS|step|
+counts 5 -7
+tap n
+until Q112CNTS|step|
+
+# Speed 2, the second threshold under the first: 2 and 0.
+tap 8
+until Q112CNTS|set|
+counts 2 0
+tap n
+until Q112CNTS|step|
+counts 3 0
+tap n
+until Q112CNTS|step|
+
+# A speed past 2: thresholds 3 and 5, speed 3.
+tap 9
+until Q112CNTS|set|
+counts 4 0
+tap n
+until Q112CNTS|step|
+counts 6 0
+tap n
+until Q112CNTS|step|
+
+tap q

@@ -15,6 +15,7 @@
 #include "gui_paint.h"
 #include "libk.h"
 #include "process.h"
+#include "registry.h"
 #include "system_dlls.h"
 #include "user32_code.h"
 #include "user32_internal.h"
@@ -133,6 +134,7 @@ BOOL WINAPI u32_AdjustWindowRectEx(RECT *lpRect, DWORD dwStyle, BOOL bMenu, DWOR
 /* SystemParametersInfoA's actions that are answered. */
 #define SPI_GETBEEP 1U
 #define SPI_GETMOUSE 3U
+#define SPI_SETMOUSE 4U
 #define SPI_GETBORDER 5U
 #define SPI_GETKEYBOARDSPEED 10U
 #define SPI_ICONHORIZONTALSPACING 13U
@@ -156,6 +158,9 @@ BOOL WINAPI u32_AdjustWindowRectEx(RECT *lpRect, DWORD dwStyle, BOOL bMenu, DWOR
 #define SPI_GETWORKAREA 48U
 #define SPI_SETDESKWALLPAPER 20U
 #define SPI_SETDESKPATTERN 21U
+
+/* HKEY_CURRENT_USER's key for the mouse. */
+#define MOUSE_KEY "Control Panel\\Mouse"
 
 #define LOGFONT_SIZE 60U
 #define NONCLIENTMETRICS_SIZE 340U
@@ -213,11 +218,15 @@ static uint32_t parameter(uint32_t action, uint32_t size_asked, uint8_t *out)
     case SPI_ICONVERTICALSPACING:
         put_int(out, 75);
         return 4;
-    case SPI_GETMOUSE:
-        put_int(out, 2);
-        put_int(out + 4, 0);
-        put_int(out + 8, 1);
+    case SPI_GETMOUSE: {
+        const GuiPointerSpeed *speed = &user32_desktop()->pointer.speed;
+
+        /* Each word with its sign, whatever INT set it (Q112SETM value). */
+        put_int(out, (int16_t) speed->thresholds[0]);
+        put_int(out + 4, (int16_t) speed->thresholds[1]);
+        put_int(out + 8, (int16_t) speed->speed);
         return 12;
+    }
     case SPI_GETWORKAREA: {
         RECT work = user32_desktop()->work_area;
 
@@ -334,8 +343,67 @@ static BOOL set_minimized_metrics(DWORD size, const void *asked)
 }
 
 /*
- * Only actions that read are answered, and SPI_SETWORKAREA and SPI_SETMINIMIZEDMETRICS; any other
- * that would change a setting is refused (PROVISIONAL). SPI_GETDRAGFULLWINDOWS, which Windows 95
+ * SPIF_UPDATEINIFILE's: the mouse's setting as text in the Mouse key, which
+ * the next session starts from, and nothing in WIN.INI (Q112SETM f1, f3).
+ */
+static void keep_mouse(const GuiPointerSpeed *speed)
+{
+    static const char *const names[3] = {"MouseThreshold1", "MouseThreshold2", "MouseSpeed"};
+    const int16_t values[3] = {(int16_t) speed->thresholds[0], (int16_t) speed->thresholds[1],
+                               (int16_t) speed->speed};
+    Registry *registry = registry_machine();
+    uint32_t key;
+
+    if (registry_open(registry, REGISTRY_CURRENT_USER, MOUSE_KEY, true, &key, NULL) != RegistryOk) {
+        return;
+    }
+    for (uint32_t index = 0; index < 3; index++) {
+        int32_t value = values[index];
+        char text[1 + LIBK_DEC32_SIZE] = "-";
+        char *digits = value < 0 ? text + 1 : text;
+
+        libk_u32_to_dec((uint32_t) (value < 0 ? -value : value), digits);
+        (void) registry_set(registry, key, names[index], REGISTRY_TYPE_SZ, (const uint8_t *) text,
+                            (uint32_t) strlen(text) + 1U);
+    }
+    (void) registry_close(registry, key);
+    registry_keep_changed();
+}
+
+/*
+ * SPI_SETMOUSE: how much further than its counts a quick move takes the
+ * pointer, two thresholds and a speed, of which Windows 95 keeps the low 16
+ * bits; uiParam plays no part (Q112SETM value, param). Three INTs that cannot
+ * be read are refused (PROVISIONAL).
+ */
+static BOOL set_mouse(const void *asked, DWORD flags)
+{
+    int32_t values[3];
+    GuiPointerSpeed speed;
+    GuiCall call;
+
+    if (asked == NULL || !process_copy_in(values, asked, sizeof(values))) {
+        return FALSE;
+    }
+    speed.thresholds[0] = (uint16_t) values[0];
+    speed.thresholds[1] = (uint16_t) values[1];
+    speed.speed = (uint16_t) values[2];
+
+    gui_gateway_enter(&call, GuiOpSettings);
+    user32_desktop()->pointer.speed = speed;
+    gui_gateway_leave(&call);
+
+    if ((flags & SPIF_UPDATEINIFILE) != 0) {
+        keep_mouse(&speed);
+    }
+
+    return TRUE;
+}
+
+/*
+ * Only actions that read are answered, and those that set the mouse, the work area, the minimized
+ * metrics, the double-click time and the desktop's pictures; any other that would change a setting
+ * is refused (PROVISIONAL). SPI_GETDRAGFULLWINDOWS, which Windows 95
  * without its Plus! pack lacks, writes 0 and is refused all the same (Q31DLGX, spi).
  */
 /*
@@ -413,6 +481,19 @@ BOOL WINAPI u32_SystemParametersInfoA(DWORD uiAction, DWORD uiParam, void *pvPar
          */
         uint32_t tells =
             uiAction == SPI_SETWORKAREA ? SPIF_SENDCHANGE : SPIF_SENDCHANGE | SPIF_UPDATEINIFILE;
+
+        if (set && (fWinIni & tells) == tells) {
+            tell_settings(uiAction, USER32_CODE_SETTINGS_TEXT);
+        }
+        return set;
+    }
+    /*
+     * Told of only with SPIF_UPDATEINIFILE as well, as the double-click time
+     * is (Q112SETM f0 to f3).
+     */
+    if (uiAction == SPI_SETMOUSE) {
+        BOOL set = set_mouse(pvParam, fWinIni);
+        uint32_t tells = SPIF_SENDCHANGE | SPIF_UPDATEINIFILE;
 
         if (set && (fWinIni & tells) == tells) {
             tell_settings(uiAction, USER32_CODE_SETTINGS_TEXT);

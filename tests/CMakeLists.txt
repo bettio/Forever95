@@ -13640,6 +13640,30 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS win32)
 
+    # The pointer's acceleration (ADR-630), three entries of Q112MOUS.EXE.
+    # Q112MOVE: where mouse_event's relative moves end under each of
+    # SPI_SETMOUSE's settings, and in which order a press and a move are told.
+    # Q112SETM: SPI_SETMOUSE's answers, and what it writes and tells.
+    # Q112CNTS: the same rule from the mouse's own counts, the reports that
+    # drove it on Windows 95 sent again in the same order.
+    forever95_add_w95t_test(Q112MOVE
+        "fdc36d5983fe9f8c89e2aebde8ad6b3f1eb1ecc1b38078b59562ba56192c4387"
+        SKIP "\\|env2?\\|"
+        TIMEOUT 60
+        LABELS "input;win32")
+    forever95_add_w95t_test(Q112SETM
+        "fdc36d5983fe9f8c89e2aebde8ad6b3f1eb1ecc1b38078b59562ba56192c4387"
+        SKIP "\\|env2?\\|"
+        TIMEOUT 60
+        LABELS win32)
+    forever95_add_w95t_test(Q112CNTS
+        "fdc36d5983fe9f8c89e2aebde8ad6b3f1eb1ecc1b38078b59562ba56192c4387"
+        DISK w95t
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/q112cnts.script"
+        INPUT_READY "Q112CNTS|ready"
+        TIMEOUT 60
+        LABELS "input;win32")
+
     forever95_add_w95t_test(Q97DDE2
         "60feb06bedf0fd73854e544d5acee0e01cad79b2fa2ccc9093608dfe71d510b7"
         SKIP "\\|env2?\\|"
