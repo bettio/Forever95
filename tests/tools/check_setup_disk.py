@@ -135,20 +135,57 @@ def check_boot(image, first, boot, args, before):
                    info[508:] == b"\0\0\x55\xAA")
 
 
+def place(name):
+    """Where a package's file goes: FreeDOS's folder, or the one its package manager has for it."""
+    first, _, rest = name.upper().replace("/", "\\").partition("\\")
+    folder = {"GAMES": "GAMES", "APPS": "APPS", "EDIT": "APPS", "SOUND": "APPS",
+              "UTIL": "UTIL"}.get(first)
+    return f"C:\\{folder}\\{rest}" if folder else f"C:\\FREEDOS\\{first}\\{rest}"
+
+
+def batch_file(where, program):
+    """What starts a program from any folder."""
+    folder, _, name = place(program).rpartition("\\")
+    arguments = " ".join(f"%{number}" for number in range(1, 10))
+    if where == "HERE":
+        return f"@{folder}\\{name} {arguments}\r\n"
+    return f"@ECHO OFF\r\nPUSHD {folder}\r\n{name} {arguments}\r\nPOPD\r\n"
+
+
+def commands(args):
+    """The CD's [Commands], by the package: each command's name, how it starts, its program."""
+    with tempfile.TemporaryDirectory(prefix="setup_disk-") as folder:
+        listing = os.path.join(folder, "FREEDOS.INI")
+        subprocess.run([args.xorriso, "-osirrox", "on", "-indev", args.cd, "-extract",
+                        "/FREEDOS/FREEDOS.INI", listing], capture_output=True, check=True)
+        text = Path(listing).read_text(encoding="ascii")
+    found = {}
+    for line in text.partition("[Commands]")[2].split("\n"):
+        package, equals, command = line.strip().partition("=")
+        if equals:
+            found.setdefault(package.lower(), []).append(command.split(" "))
+    return found
+
+
 def check_packages(volume, args):
     pins = {}
+    typed = commands(args)
     for line in Path(args.list).read_text(encoding="ascii").splitlines():
         fields = line.split()
         if fields and not fields[0].startswith("#"):
             pins[fields[0]] = fields[1]
     for name in args.package:
         archive = zipfile.ZipFile(os.path.join(args.cache, f"freedos-{name}-{pins[name]}.zip"))
-        files = [entry for entry in archive.infolist()
-                 if not entry.is_dir() and not entry.filename.upper().startswith("SOURCE/")]
-        wanted = ["C:\\FREEDOS\\" + entry.filename.upper().replace("/", "\\") for entry in files]
+        files = [entry for entry in archive.infolist() if not entry.is_dir() and
+                 not entry.filename.upper().startswith(("SOURCE/", "LINKS/", "BATLINKS/"))]
+        wanted = [place(entry.filename) for entry in files]
+        batches = {f"C:\\FREEDOS\\LINKS\\{command}.BAT": batch_file(where, program)
+                   for command, where, program in typed.get(name, ())}
         listed = volume.read(f"FREEDOS/PACKAGES/{name.upper()}.LST")
         expect(f"{name}: its list", listed is not None and
-               sorted(listed.decode("ascii").split("\r\n")) == sorted([*wanted, ""]))
+               sorted(listed.decode("ascii").split("\r\n")) == sorted([*wanted, *batches, ""]))
+        for path, text in batches.items():
+            expect(f"{name}: {path}", volume.read(path[3:]) == text.encode("ascii"))
         wrong = [path for entry, path in zip(files, wanted)
                  if volume.read(path[3:]) != archive.read(entry)]
         expect(f"{name}: every file as its zip has it, but {wrong[:3]}", not wrong)
@@ -163,6 +200,9 @@ def check_packages(volume, args):
 def check_system(volume, args):
     config = volume.read("FDCONFIG.SYS") or b""
     expect("FDCONFIG.SYS offers Forever95 first", b"MENU 1 - Start Forever95\r\n" in config)
+    expect("and loads the ANSI driver at the prompt, where it is installed",
+           (b"\r\n2?DEVICE=C:\\FREEDOS\\BIN\\NANSI.SYS\r\n" in config) ==
+           ("nansi" in args.package))
     expect("FDAUTO.BAT starts F95", b"\r\nC:\\WINDOWS\\F95.COM\r\n" in
            (volume.read("FDAUTO.BAT") or b""))
     system = volume.read("WINDOWS/SYSTEM.INI") or b""

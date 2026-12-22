@@ -47,12 +47,24 @@ GROUPS = [
     ("KEYBOARD", "Keyboards and languages", "Keyboard layouts and characters of other languages."),
     ("EDITORS", "Editors and programming", "Text editors, and a debugger."),
     ("HELP", "Help and examples", "FreeDOS's help, and examples of its start files."),
+    ("GAMES", "Games", "Five small games for FreeDOS's prompt."),
+    ("EXTRA", "Extra tools", "Archives, lost files, a file manager and more."),
 ]
 # What Setup makes a program in a folder of its own start by from any folder:
 # each package's commands, each its name, FOLDER for a program that looks for
 # its other files where one is, so that it starts in its own, or HERE for one
 # that takes the names of files, and the program in the package.
-COMMANDS = {}
+COMMANDS = {
+    "vitetris": [("VITETRIS", "FOLDER", "GAMES/VITETRIS/TETRIS.EXE")],
+    "zmiy": [("ZMIY", "FOLDER", "GAMES/ZMIY/ZMIY.EXE")],
+    "empong": [("EMPONG", "FOLDER", "GAMES/EMPONG/EMPONG.EXE")],
+    "flpybird": [("FLPYBIRD", "FOLDER", "GAMES/FLPYBIRD/FLPYBIRD.COM")],
+    "gnuchess": [("GNUCHESS", "FOLDER", "GAMES/GNUCHESS/GNUCHESS.EXE")],
+    "testdisk": [("TESTDISK", "FOLDER", "UTIL/TESTDISK/TESTDISK.EXE"),
+                 ("PHOTOREC", "FOLDER", "UTIL/TESTDISK/PHOTOREC.EXE")],
+    "uhex": [("UHEX", "HERE", "EDIT/UHEX/UHEX.COM")],
+    "dosmid": [("DOSMID", "HERE", "SOUND/DOSMID/DOSMID.EXE")],
+}
 # What is left out of a package marked "part": its files, by their names, then
 # those of the archive its sources are in; the texts of its licences, which
 # are in that archive alone, and where they go; and what the package then says.

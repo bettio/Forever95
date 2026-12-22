@@ -32,10 +32,13 @@ DOS, and without them that disk and its test are left out. With them come
 FreeDOS's CD driver and CD extender, UDVD2 and SHSUCDX, and the XMS manager
 the driver needs, HIMEMX, for the FreeDOS machine Setup's CD installs
 Forever95 on, and the memory manager JEMM386, under which a test starts
-Forever95 through VCPI. FreeDOS 1.4's base packages, 14 MB with their
-sources, stay as FreeDOS publishes them: Setup's CD carries them, for a PC
-with nothing on its hard disk. Without them it is a CD for PCs that run DOS
-already, and `make release-setup` refuses and says what to run.
+Forever95 through VCPI. FreeDOS 1.4's base packages and some games and tools
+of its repository's, listed in `tools/freedos-set.txt`, are 28 MB with their
+sources. All are free software or in the public domain, and Setup's CD carries
+them as FreeDOS publishes them, for a PC with nothing on its hard disk, but for
+7-Zip's, without its RAR unpacker, which is not free software. Without these
+packages it is a CD for PCs that run DOS already, and `make release-setup`
+refuses and says what to run.
 
 ```sh
 ./tools/build-cross-toolchain.sh   # i386-elf binutils and gcc into opt/cross

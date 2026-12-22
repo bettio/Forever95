@@ -1,9 +1,11 @@
-# The packages of FreeDOS 1.4 that Setup's CD carries (ADR-603), its base group
-# and AMBREAD, which one of that group needs to be read:
-# each package's zip as FreeDOS's repository serves it, its sources inside,
-# pinned by SHA-256 and fetched into the cache by tools/bootstrap-tools.sh,
-# never committed. SHSUCDX is left out: its licence grants no redistribution
-# yet.
+# The packages of FreeDOS 1.4 that Setup's CD carries (ADR-603): its base group,
+# and games and tools from its repository's other folders. Each package is
+# FreeDOS's own zip, its sources inside, pinned by SHA-256 and fetched into the
+# cache by tools/bootstrap-tools.sh, never committed. All of them are free
+# software or in the public domain, by the licence in each package itself.
+# Two of the base group are left out: SHSUCDX, whose licence grants no
+# redistribution yet, and EXE2BIN, whose licence, Sybase Open Watcom's, is not
+# one of free software; it is of use with a compiler alone.
 # Each line: the package, its zip's SHA-256, its size in bytes, the repository's
 # folder it is in, and the group Setup's wizard offers it in
 # (tools/freedos_set.py names them); ALWAYS is no choice, what starts FreeDOS
@@ -30,7 +32,6 @@ diskcopy 4f02114bb159a2e83c90c69ecdad20e9c9a02b34e72c04e73da3dbb72f894987 234628
 display 1ae9498e8b4ba12db3fcf0d83fea0cb0fa4c44ee0a02ac5e1ee9a29700cca459 76867 base KEYBOARD needs=cpidos
 edit 6fc7bb68283f22387d0d5f310bf0cfc40af37324ad6bea7a574b57287bbb9841 132858 base EDITORS
 edlin 9db8a0b50bc4be5c2358cd0fa1fb6fc77342c6d5175a6b1084547c370e428f8a 377009 base EDITORS
-exe2bin d7848a9bd26a717c88146e198b1dd173a6c9758221d72a5da2bd4c6c2151d511 41758 base EDITORS
 fc bad0b8e74bd9c1d02c3065a2acbd1d4a54a0a7efa0771ce00700556bafa7d48a 130243 base FILES
 fdapm d4e8e05a170fc543327e194808bc0dfffdcb9b4fc5d7c0d51c8d612118373b2e 66636 base MEMORY
 fdhelper b5506647f6a51815be1b11562b2bf2097ab51bfc4aa3827217b86e518592a58c 52910 base HELP
@@ -68,3 +69,18 @@ tree a3d11398d116654df293eccf6fbbcf543c799bced21f8045056a28cecccfa10b 110184 bas
 undelete e81cbcc4a7e04a4d7014984b30d484f2276dd6760369cc13a82afc447a6ceaff 71417 base DISK
 unformat 1e8120f47656d1760e70958dcd02d34764d2aac0409c9e2e1466816e0c497ee2 29276 base DISK
 xcopy d075f4e59c3c7008c0f4d8c0c8b5b2dd06210e7c4e0b53eec646db66f7e5ddaf 84444 base FILES
+vitetris 53a0be1c42ae9f2cb3e501d9cbf5e4b9d1d829b934966e2ca0d6ab0486dd7843 355263 games GAMES
+zmiy bcfa0602568678a5180787ac19b064e62d131fc586fe67af9b567dddd0f4c464 33086 games GAMES
+empong 143e1d37309cd6ee92be80c157b4641baeff32348638a9b792985164b116c0d4 253442 games GAMES needs=cwsdpmi
+flpybird a6f5c0c1bf5aa1746c9a335714c58835d4ce1ed90caa8de9072d9fb7f1d08ac9 2073159 games GAMES
+gnuchess 62f040ef7e8c3e86c6f71c81838a521a845662b4fb96c5053e4c2fa8c7ed1139 590986 games GAMES needs=nansi
+cwsdpmi 6ae65336f780e54dee889b5ac865992cf72738717aff5565ef84ccba3459e141 163241 tools MEMORY
+7zip 8bc1e340b8dbcc2f4c0efbba91896808f968cc9fb91c60ed4b41422cb9079ef8 4594392 archiver EXTRA part
+slicer 0ff910e09f402a388383d2276ccbc67062c8e627ed6a578492138a4574cf49c2 173358 archiver EXTRA
+fdnpkg 3682accb270268638a7d7cae7a97e6590cb8bb73ea7c955540f6f55cc1ae8fe6 819805 net EXTRA
+doszip d1dfa5f050e7282eafb4b8ceca9d1d445629e370994563285ef4cec67f554b37 388461 apps EXTRA
+testdisk 1528fa00bac3f6b794b851ff5833191a6bfe0b176ac92a0659f232fb9b169173 3443541 disk EXTRA
+less 5a8e230decfc7ee9fa23e279355ee0f0c48a9cffb815a7635e6827f78aa6c03e 307248 unix EXTRA
+grep 32cf9391bd24e366337e731a6027421217d2255fa71f735984597debde78f5b0 226527 unix EXTRA
+uhex d72e39957411d43d9a36974137bd325f64e133b8185e6969218f0b762076dca3 36915 edit EXTRA
+dosmid d825de524857bd0b5ee8c834cb75fcee633745e37f5b303ade77b369b94ca0a8 305963 sound EXTRA

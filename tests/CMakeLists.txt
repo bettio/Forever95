@@ -10199,10 +10199,11 @@ if(FOREVER95_GUI)
     # groups left chosen and Forever95's files put on it. Setup restarts the PC,
     # whose BIOS looks at the CD first at every boot: boot 2 is GRUB's menu,
     # which finds Forever95 on the disk and starts that, FreeDOS and F95, by
-    # itself. The CD carries what starts FreeDOS and a package of two groups.
+    # itself. The CD carries what starts FreeDOS, commands and keyboards of its
+    # base packages, and a game and a tool in folders of their own.
     # setup_cd_disk then reads the disk with mtools.
     if(FOREVER95_CAN_BOOT_SETUP_CD)
-        set(setup_boot_packages kernel freecom himemx deltree exe2bin keyb keyb_lay mkeyb)
+        set(setup_boot_packages kernel freecom himemx deltree keyb keyb_lay mkeyb zmiy uhex nansi)
         forever95_build_setup_cd(NAME setup_boot FIRST_START F95SETUP.EXE WORDS exit=qemu BOOT
                                  PACKAGES ${setup_boot_packages} OUT_VARIABLE setup_boot_cd)
         set(setup_disk_check
@@ -10239,7 +10240,8 @@ if(FOREVER95_GUI)
         add_test(NAME runtime.setup_cd_disk
             COMMAND ${setup_disk_check} "${CMAKE_CURRENT_BINARY_DIR}/logs/runtime.setup_cd.img"
                     ${setup_disk_facts} --cd-file WINDOWS/SYSTEM/F95/START.LST --fat 32 --chs 16 63
-                    --package kernel freecom himemx exe2bin keyb keyb_lay --without deltree mkeyb)
+                    --package kernel freecom himemx keyb keyb_lay zmiy uhex nansi
+                    --without deltree mkeyb)
         # A disk that has a volume with files and no system on it: they stay, and
         # the disk starts FreeDOS from then on. The PC has a second disk, which the
         # system installed mounts as D: by the start list for two. Windows'

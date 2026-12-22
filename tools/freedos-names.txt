@@ -13,6 +13,7 @@ choice    | Choice                  | Lets a batch file ask a question and wait 
 comp      | Comp                    | Compares two files byte by byte.
 cpidos    | Code pages              | The characters of other languages, for Display to show.
 ctmouse   | CuteMouse               | The mouse driver for DOS programs.
+cwsdpmi   | CWSDPMI                 | Lets 32-bit DOS programs use all of the computer's memory.
 debug     | Debug                   | Looks into programs and memory, changes them, and runs a program step by step.
 defrag    | Defrag                  | Puts the pieces of each file together, so that the disk works faster.
 deltree   | Deltree                 | Deletes a folder with everything in it.
@@ -20,24 +21,31 @@ devload   | Devload                 | Loads a device driver from the prompt, wit
 diskcomp  | Diskcomp                | Compares two floppy disks.
 diskcopy  | Diskcopy                | Copies a floppy disk to another, or to a file and back.
 display   | Display                 | Shows the characters of another language on the screen.
+dosmid    | DOSMid                  | Plays MIDI files through a sound card.
+doszip    | Doszip                  | A file manager with two panels, which opens ZIP files as folders.
 edit      | Edit                    | A text editor with menus and windows.
 edlin     | Edlin                   | A text editor that works line by line.
-exe2bin   | Exe2bin                 | Makes a .COM program, or a driver, of an .EXE file.
+empong    | Empong, a game of Pong  | Two bats and a ball, against the computer or another player. For a Pentium or later.
 fc        | FC                      | Compares files, and shows the lines that differ.
 fdapm     | FDAPM                   | Saves power, restarts the computer or turns it off.
 fdhelper  | Help commands           | The commands Help, Apropos and Whatis, and other batch files.
 fdisk     | Fdisk                   | Makes, shows and deletes the partitions of a hard disk.
+fdnpkg    | FDNPKG                  | Installs more of FreeDOS's packages, from files or from a network.
 fdxms     | FDXMS                   | Another driver for extended memory, in place of HimemX.
 fdxms286  | FDXMS 286               | A driver for extended memory on a computer with a 286.
 find      | Find                    | Shows the lines of files that hold a text.
+flpybird  | Floppy Bird             | Keep a bird in the air, past the pipes, with the space bar.
 format    | Format                  | Makes a disk ready for files. Everything the disk holds is lost.
+gnuchess  | GNU Chess               | Chess against the computer, by moves typed as e2e4.
 graphics  | Graphics                | Lets the Print Screen key print graphics.
+grep      | Grep                    | Shows the lines of files that match a pattern.
 htmlhelp  | Help in HTML format     | FreeDOS's help as the command Help shows it, and its viewer.
 jemm      | Jemm386                 | Gives programs expanded memory, and leaves them more of the first megabyte.
 keyb      | Keyb                    | Sets the keyboard to the layout of another country.
 keyb_lay  | Keyboard layouts        | The layouts of other countries, for Keyb.
 label     | Label                   | Gives a disk a name, or another one.
 lbacache  | LBAcache                | Keeps what is read from disks in memory, to read it faster the next time.
+less      | Less                    | Shows a text a screen at a time, forwards and backwards.
 mem       | Mem                     | Shows how much memory is used, and how much is free.
 mirror    | Mirror                  | Records where a disk's files are, for the day they have to be recovered.
 mkeyb     | MKEYB                   | A keyboard driver for other countries that takes very little memory.
@@ -51,9 +59,15 @@ recover   | Recover                 | Saves what can still be read of a damaged 
 replace   | Replace                 | Replaces the files of a folder with those of the same name in another.
 samcfg    | Sample start files      | Examples of CONFIG.SYS and AUTOEXEC.BAT.
 share     | Share                   | Lets programs share files, and lock them, without harm to them.
+slicer    | Slicer                  | Splits large files and folders over several disks.
 sort      | Sort                    | Sorts the lines of a text.
 swsubst   | Subst and Join          | Makes a folder stand for a drive, or a drive for a folder.
+testdisk  | TestDisk and PhotoRec   | Finds lost partitions, and recovers deleted files of many kinds.
 tree      | Tree                    | Draws a drive's folders as a tree.
+uhex      | uHex                    | Shows the bytes of a file, and changes them.
 undelete  | Undelete                | Brings back deleted files from FAT16 and FAT32 disks.
 unformat  | Unformat                | Brings back a disk that was formatted by mistake.
+vitetris  | Vitetris                | Falling blocks to fit together, for one player or two.
 xcopy     | Xcopy                   | Copies files and folders, with everything below them.
+zmiy      | Zmiy, a snake           | A snake that grows with everything it eats.
+7zip      | 7-Zip                   | Packs files in 7z and ZIP archives, and unpacks these and other kinds.

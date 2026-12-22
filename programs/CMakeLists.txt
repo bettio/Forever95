@@ -561,6 +561,7 @@ foreach(picture IN ITEMS
         "DISK=${setup_system_art}/drive16.txt" "FILES=${setup_system_art}/document16.txt"
         "MEMORY=${setup_art}/memory16.txt" "KEYBOARD=${setup_art}/keyboard16.txt"
         "EDITORS=${setup_art}/editors16.txt" "HELP=${setup_art}/help16.txt"
+        "GAMES=${setup_art}/games16.txt" "EXTRA=${setup_art}/tools16.txt"
         "SOURCES=${setup_art}/sources16.txt")
     string(REPLACE "=" ";" arts "${picture}")
     list(POP_FRONT arts name)

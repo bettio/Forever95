@@ -19,7 +19,8 @@ The build's own graph says what each target reaches:
     for a release's own local/ part and the releases LOCAL_RELEASES names,
     made to carry local/'s programs;
   - a REFUSED release, one this tree cannot make whole, has its target too,
-    which reaches no file of release/<name>/.
+    which reaches no file of release/<name>/;
+  - the Setup CD carries every FreeDOS package tools/freedos-set.txt lists.
 """
 import os
 import re
@@ -100,6 +101,18 @@ def from_local(source, build, path):
                for root in roots)
 
 
+def freedos_packages(source):
+    """The file each FreeDOS package of the list is on the Setup CD from: as it was fetched, or
+    as freedos_set.py makes it where the CD carries a part."""
+    files = []
+    with open(os.path.join(source, "tools", "freedos-set.txt"), encoding="ascii") as lines:
+        for fields in (line.split() for line in lines if not line.startswith("#")):
+            if fields:
+                files.append(f"/{fields[0].upper()}.ZIP" if "part" in fields[5:] else
+                             f"/freedos-{fields[0]}-{fields[1]}.zip")
+    return files
+
+
 def main():
     ninja, build, source = sys.argv[1], sys.argv[2], sys.argv[3]
     refused = set(sys.argv[4:])
@@ -142,6 +155,10 @@ def main():
                 if from_local(source, build, origin):
                     failures.append(f"release-{name} puts {origin}, from local/, on a disk as "
                                     f"{disk_name}")
+        if name == "setup":
+            failures.extend(f"the Setup CD lacks FreeDOS's {file[1:]}"
+                            for file in freedos_packages(source)
+                            if not any(path.endswith(file) for path in reached))
         for file in files:
             path = f"release/{name}/{file}"
             if path not in reached:

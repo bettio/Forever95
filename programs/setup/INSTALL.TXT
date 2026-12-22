@@ -56,8 +56,21 @@ A PC with no DOS that cannot start from a CD
 
        C:\F95SETUP\SETUP
 
+FreeDOS's games and tools
+-------------------------
+When the PC starts, its menu offers FreeDOS's command prompt. There each
+of these starts by its name, from any folder:
+
+    Games: VITETRIS, ZMIY (a snake), EMPONG, FLPYBIRD, GNUCHESS
+    Tools: DZ (Doszip, files in two panels), 7ZR (7-Zip), SLICER,
+           TESTDISK and PHOTOREC (lost partitions and files), LESS, GREP,
+           UHEX, DOSMID (MIDI files), FDNPKG (more of FreeDOS's packages,
+           from a file or a network)
+
 FreeDOS's own files
 -------------------
-\FREEDOS on this CD holds FreeDOS 1.4's packages as FreeDOS publishes
-them, each with its sources, and its licence among its files. FreeDOS's
-home is https://www.freedos.org
+\FREEDOS on this CD holds packages of FreeDOS 1.4 as FreeDOS publishes
+them, each with its sources, and its licence among its files. All of them
+are free software or in the public domain. 7ZIP.ZIP is not whole: it lacks
+7-Zip's RAR unpacker, which is not free software. FreeDOS's home is
+https://www.freedos.org
