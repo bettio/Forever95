@@ -54,8 +54,6 @@
 
 /* The longest list read from a program: a path's worth of items. */
 #define LIST_MAX 1024U
-/* The names a path may have, each a search of its own. */
-#define PATH_NAMES_MAX 32U
 
 typedef struct
 {
@@ -167,23 +165,40 @@ void shell32_drive_item(char letter, uint8_t out[IDLIST_DRIVE_SIZE])
     idlist_drive_item(letter, type, shown, out);
 }
 
+uint32_t shell32_entry_item(FsFindEntry *entry, uint8_t *out, uint32_t capacity)
+{
+    entry->name[sizeof(entry->name) - 1] = '\0';
+    entry->alias[sizeof(entry->alias) - 1] = '\0';
+
+    const IdListEntry item = {
+        .name = entry->name,
+        .alias = entry->alias,
+        .size = entry->size,
+        .date = entry->written_date,
+        .time = entry->written_time,
+        .attributes = entry->attributes,
+        .folder = (entry->attributes & FILE_ATTRIBUTE_DIRECTORY) != 0,
+    };
+
+    return idlist_entry_item(&item, out, capacity);
+}
+
 uint32_t shell32_path_list(const char *full, uint8_t *out, uint32_t capacity, DWORD *error_out)
 {
-    /* Each name's long form and alias, kept apart from the next search's entry. */
-    char long_names[FILE_PATH_MAX + PATH_NAMES_MAX];
-    char aliases[PATH_NAMES_MAX][FS_ALIAS_SIZE];
-    IdListEntry items[PATH_NAMES_MAX];
     char prefix[FILE_PATH_MAX];
     FsFindEntry entry;
-    uint32_t count = 0;
-    size_t used = 0;
     uint8_t drive[IDLIST_DRIVE_SIZE];
+    uint32_t end = IDLIST_ROOT_SIZE;
     size_t at = 3;
     size_t length = strlen(full);
 
     *error_out = ERROR_SUCCESS;
     if (length < 3 || length >= FILE_PATH_MAX || full[1] != ':' || full[2] != '\\') {
         *error_out = ERROR_PATH_NOT_FOUND;
+        return 0;
+    }
+    if (capacity < IDLIST_ROOT_SIZE + IDLIST_TERMINATOR_SIZE) {
+        *error_out = ERROR_FILENAME_EXCED_RANGE;
         return 0;
     }
     while (at < length) {
@@ -199,61 +214,47 @@ uint32_t shell32_path_list(const char *full, uint8_t *out, uint32_t capacity, DW
             *error_out = error;
             return 0;
         }
-        entry.name[sizeof(entry.name) - 1] = '\0';
 
-        size_t name_size = strlen(entry.name) + 1;
+        uint32_t size =
+            shell32_entry_item(&entry, out + end, capacity - end - IDLIST_TERMINATOR_SIZE);
 
-        if (count == PATH_NAMES_MAX || used + name_size > sizeof(long_names)) {
+        if (size == 0) {
             *error_out = ERROR_FILENAME_EXCED_RANGE;
             return 0;
         }
-        memcpy(long_names + used, entry.name, name_size);
-        memcpy(aliases[count], entry.alias, sizeof(aliases[count]));
-        aliases[count][FS_ALIAS_SIZE - 1] = '\0';
-        items[count].name = long_names + used;
-        items[count].alias = aliases[count];
-        items[count].size = entry.size;
-        items[count].date = entry.written_date;
-        items[count].time = entry.written_time;
-        items[count].attributes = entry.attributes;
-        items[count].folder = (entry.attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
-        used += name_size;
-        count++;
+        end += size;
         if (full[at] == '\\') {
             at++;
         }
     }
 
     shell32_drive_item(full[0], drive);
+    idlist_root_items(drive, out);
+    out[end] = 0;
+    out[end + 1] = 0;
 
-    return idlist_build(drive, items, count, out, capacity);
+    return end + IDLIST_TERMINATOR_SIZE;
 }
 
 uint32_t shell32_path_list_with(const char *folder, const char *name, uint8_t *out,
                                 uint32_t capacity, DWORD *error_out)
 {
+    const IdListEntry missing = {name, "", 0, 0, 0, 0, false};
     uint32_t size = shell32_path_list(folder, out, capacity, error_out);
-    IdListEntry missing = {name, "", 0, 0, 0, 0, false};
-    uint8_t item[IDLIST_COMPUTER_SIZE + IDLIST_DRIVE_SIZE + IDLIST_ITEM_HEADER + FILE_PATH_MAX + 4];
 
     if (size == 0) {
         return 0;
     }
 
-    /*
-     * The item alone, as a list of one under the drive, moved in over the
-     * terminator: the drive's own item is the one the folder's list begins with.
-     */
-    uint32_t one = idlist_build(out + IDLIST_COMPUTER_SIZE, &missing, 1, item, sizeof(item));
-    uint32_t item_size = one - IDLIST_COMPUTER_SIZE - IDLIST_DRIVE_SIZE - IDLIST_TERMINATOR_SIZE;
+    /* The item comes in over the terminator, and another after it. */
+    uint32_t end = size - IDLIST_TERMINATOR_SIZE;
+    uint32_t item_size = idlist_entry_item(&missing, out + end, capacity - size);
 
-    if (one == 0 || size + item_size > capacity) {
+    if (item_size == 0) {
         return 0;
     }
-    memcpy(out + size - IDLIST_TERMINATOR_SIZE, item + IDLIST_COMPUTER_SIZE + IDLIST_DRIVE_SIZE,
-           item_size);
-    out[size - IDLIST_TERMINATOR_SIZE + item_size] = 0;
-    out[size - IDLIST_TERMINATOR_SIZE + item_size + 1] = 0;
+    out[end + item_size] = 0;
+    out[end + item_size + 1] = 0;
 
     return size + item_size;
 }

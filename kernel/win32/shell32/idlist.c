@@ -184,23 +184,33 @@ void idlist_drive_item(char letter, uint32_t type, const char *shown,
     name_check(shown, out + IDLIST_DRIVE_SIZE - 2);
 }
 
-uint32_t idlist_build(const uint8_t drive[IDLIST_DRIVE_SIZE], const IdListEntry *entries,
-                      uint32_t count, uint8_t *out, uint32_t capacity)
+void idlist_root_items(const uint8_t drive[IDLIST_DRIVE_SIZE], uint8_t out[IDLIST_ROOT_SIZE])
 {
-    uint32_t at = IDLIST_COMPUTER_SIZE + IDLIST_DRIVE_SIZE;
-
-    if (capacity < at + IDLIST_TERMINATOR_SIZE) {
-        return 0;
-    }
     memset(out, 0, IDLIST_COMPUTER_SIZE);
     put16(out, IDLIST_COMPUTER_SIZE);
     out[2] = KIND_ROOT;
     memcpy(out + 4, my_computer, sizeof(my_computer));
     memcpy(out + IDLIST_COMPUTER_SIZE, drive, IDLIST_DRIVE_SIZE);
+}
+
+uint32_t idlist_entry_item(const IdListEntry *entry, uint8_t *out, uint32_t capacity)
+{
+    return put_item(entry->folder ? KIND_FOLDER : KIND_FILE, 0, entry, out, capacity);
+}
+
+uint32_t idlist_build(const uint8_t drive[IDLIST_DRIVE_SIZE], const IdListEntry *entries,
+                      uint32_t count, uint8_t *out, uint32_t capacity)
+{
+    uint32_t at = IDLIST_ROOT_SIZE;
+
+    if (capacity < at + IDLIST_TERMINATOR_SIZE) {
+        return 0;
+    }
+    idlist_root_items(drive, out);
 
     for (uint32_t i = 0; i < count; i++) {
-        uint32_t size = put_item(entries[i].folder ? KIND_FOLDER : KIND_FILE, 0, &entries[i],
-                                 out + at, capacity - at - IDLIST_TERMINATOR_SIZE);
+        uint32_t size =
+            idlist_entry_item(&entries[i], out + at, capacity - at - IDLIST_TERMINATOR_SIZE);
 
         if (size == 0) {
             return 0;

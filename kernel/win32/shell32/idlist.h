@@ -25,6 +25,7 @@ extern "C" {
 /* My Computer's 20 bytes, the drive's 25, and the terminator. */
 #define IDLIST_COMPUTER_SIZE 20U
 #define IDLIST_DRIVE_SIZE 25U
+#define IDLIST_ROOT_SIZE (IDLIST_COMPUTER_SIZE + IDLIST_DRIVE_SIZE)
 #define IDLIST_TERMINATOR_SIZE 2U
 /* An item's fixed part: its size, kind, a zero, the size, DOS date and time, attributes. */
 #define IDLIST_ITEM_HEADER 14U
@@ -62,12 +63,24 @@ void idlist_drive_item(char letter, uint32_t type, const char *shown,
                        uint8_t out[IDLIST_DRIVE_SIZE]);
 
 /**
- * @brief The list for a path under @p drive, a drive's item, through
- *        @p entries, its folders and its end
+ * @brief What every path's list begins with: My Computer's item, then @p drive, the drive's
+ */
+void idlist_root_items(const uint8_t drive[IDLIST_DRIVE_SIZE], uint8_t out[IDLIST_ROOT_SIZE]);
+
+/**
+ * @brief A folder's or a file's item, with no terminator after it
  *
  * A name in capitals that is its entry's only one is kept as Explorer shows
  * it, with a bit in the item's attributes that says so; any other as it is,
  * its alias after it (Q94PM; 98P2:82-103; BRX:112-163).
+ *
+ * @return the item's size, or 0 when it does not fit @p capacity
+ */
+uint32_t idlist_entry_item(const IdListEntry *entry, uint8_t *out, uint32_t capacity);
+
+/**
+ * @brief The list for a path under @p drive, a drive's item, through
+ *        @p entries, its folders and its end
  *
  * @return the list's size with its terminator, or 0 when it does not fit @p capacity
  */

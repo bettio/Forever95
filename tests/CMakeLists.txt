@@ -22976,6 +22976,38 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A path of any depth has a list of items, and the list is read back as
+    # the path: forty folders, a letter each.
+    forever95_build_pe_fixture(
+        NAME app_shell_path_lists
+        SOURCE app_shell_path_lists.c
+        DEF kernel32_shell_path_lists.def
+        LIBRARIES shell32_shell_path_lists.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE shell_path_lists_fixture)
+
+    get_property(path_lists_test_disk GLOBAL PROPERTY FOREVER95_DISK_folders)
+    forever95_add_qemu_test(
+        NAME shell.path_lists
+        SUITE w95t.run
+        APP "${shell_path_lists_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${path_lists_test_disk}"
+        TIMEOUT 60
+        LABELS "gui;component"
+        EXPECT
+            "CHECK: volume_offered PASS"
+            "APP_STDOUT: deep: 42 items 727 bytes <C:\\A\\B\\C\\D\\E\\F\\G\\H\\I\\J\\K\\L\\M\\N\\O\\P\\Q\\R\\S\\T\\U\\V\\W\\X\\Y\\Z\\A\\B\\C\\D\\E\\F\\G\\H\\I\\J\\K\\L\\M\\N>\r"
+            "APP_STDOUT: file: 4 items 93 bytes <C:\\FOLD\\README.TXT>\r"
+            "APP_STDOUT: nowhere: no list\r"
+            "APP_EXIT: 0"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # SHELL.EXE's folder windows as they open (ADR-227): one a folder, each on a
     # thread of its own, sized and placed as run 11 measured, found again in
     # any spelling and restored, Backspace bringing up the parent's, and every

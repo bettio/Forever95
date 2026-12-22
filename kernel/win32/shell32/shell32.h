@@ -13,6 +13,7 @@ extern "C" {
 
 #include "abi.h"
 #include "file_path.h"
+#include "fs_protocol.h"
 #include "idlist.h"
 #include "phys.h"
 #include "shell32_registry.h"
@@ -190,6 +191,11 @@ bool shell32_special_path(uint32_t csidl, char path[FILE_PATH_MAX]);
  * no_drive).
  */
 void shell32_drive_item(char letter, uint8_t out[IDLIST_DRIVE_SIZE]);
+
+/**
+ * @brief The item of what a search found, as idlist_entry_item makes one
+ */
+uint32_t shell32_entry_item(FsFindEntry *entry, uint8_t *out, uint32_t capacity);
 
 /**
  * @brief The item ID list of a full path, each name found by a search; before any gateway
