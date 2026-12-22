@@ -8,6 +8,7 @@
 
 #include <stddef.h>
 
+#include "input_gather.h"
 #include "ioport.h"
 #include "irq.h"
 
@@ -53,6 +54,7 @@ typedef struct
     i8042_clock_t clock;
     Ps2Keyboard keyboard;
     Ps2Mouse mouse;
+    InputGather gather;
     uint32_t keyboard_bytes;
     uint32_t mouse_bytes;
 } I8042;
@@ -136,8 +138,15 @@ static bool device_command(bool to_mouse, uint8_t value)
 
 static void push(InputEvent *event)
 {
+    InputEvent ready[INPUT_GATHER_EVENTS_MAX];
+
     event->timestamp_ticks = controller.clock();
-    input_ring_push(controller.ring, event);
+
+    size_t count = input_gather_take(&controller.gather, event, ready);
+
+    for (size_t i = 0; i < count; i++) {
+        input_ring_push(controller.ring, &ready[i]);
+    }
 }
 
 static void feed(uint8_t status, uint8_t byte)
@@ -164,7 +173,8 @@ static void feed(uint8_t status, uint8_t byte)
 
 /*
  * Both lines share the one output buffer, whose status says which device a
- * byte came from, so either line's interrupt drains whatever is there.
+ * byte came from, so either line's interrupt drains whatever is there. The
+ * moves among it are one movement (ADR-631).
  */
 static void top_half(uint32_t line, void *context, const TrapFrame *frame)
 {
@@ -176,10 +186,16 @@ static void top_half(uint32_t line, void *context, const TrapFrame *frame)
         uint8_t status = ioport_inb(STATUS_PORT);
 
         if ((status & STATUS_OUTPUT_FULL) == 0) {
-            return;
+            break;
         }
 
         feed(status, ioport_inb(DATA_PORT));
+    }
+
+    InputEvent move;
+
+    if (input_gather_end(&controller.gather, &move)) {
+        input_ring_push(controller.ring, &move);
     }
 }
 
@@ -192,6 +208,7 @@ I8042Devices i8042_init(InputRing *ring, i8042_clock_t clock)
     controller.clock = clock;
     ps2_keyboard_init(&controller.keyboard);
     ps2_mouse_init(&controller.mouse);
+    input_gather_init(&controller.gather);
 
     /* Quiet both devices, so nothing they send is taken for an answer. */
     if (!command(COMMAND_DISABLE_KEYBOARD) || !command(COMMAND_DISABLE_MOUSE)) {

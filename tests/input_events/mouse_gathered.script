@@ -1,0 +1,7 @@
+# Five reports, as many as QEMU's PS/2 mouse keeps, left waiting: a movement in three
+# pieces, a press, and the movement going on after it.
+counts 1 0
+counts 2 0
+counts -1 3
+press left
+counts 4 0

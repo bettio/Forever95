@@ -1,0 +1,3 @@
+=move dx=2 dy=3
+=button left down
+=move dx=4 dy=0

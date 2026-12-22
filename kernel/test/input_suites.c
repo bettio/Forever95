@@ -17,6 +17,7 @@
 #include "serial.h"
 
 #define INPUT_EVENTS_SUITE "input.events"
+#define INPUT_GATHERED_SUITE "input.gathered"
 #define IRQ_INPUT_RING_SUITE "irq.input_ring"
 #define IRQ_INPUT_RING_OPEN_SUITE "irq.input_ring_open"
 
@@ -84,6 +85,16 @@ void input_suites_await_host(void)
 {
     discard_serial_input();
     serial_write_line("INPUT_READY:");
+    wait_for_input();
+}
+
+/* The same, but nothing the devices send is taken until the host has sent all of it. */
+static void await_host_unheard(void)
+{
+    discard_serial_input();
+    serial_write_line("INPUT_READY:");
+    while (!serial_has_byte()) {
+    }
     wait_for_input();
 }
 
@@ -164,9 +175,10 @@ static void report_event(const InputEvent *event)
 /*
  * Whatever the host injects comes back as generic events, in order, with
  * nothing dropped and no packet or prefix out of step (ADR-081). The
- * harness holds the event lines to the test's expected file.
+ * harness holds the event lines to the test's expected file. With
+ * @p together, all of it waits in the devices before any is taken.
  */
-static void run_input_events_checks(void)
+static void run_input_events_checks(bool together)
 {
     InputRing *ring = input_system_ring();
     InputEvent event;
@@ -179,7 +191,11 @@ static void run_input_events_checks(void)
     Ps2Keyboard keyboard_before = *i8042_keyboard();
     Ps2Mouse mouse_before = *i8042_mouse();
 
-    input_suites_await_host();
+    if (together) {
+        await_host_unheard();
+    } else {
+        input_suites_await_host();
+    }
 
     uint32_t count = 0;
     uint32_t last_stamp = 0;
@@ -274,7 +290,12 @@ bool input_suites_run(const char *name, const SuiteContext *context)
     (void) context;
 
     if (strcmp(name, INPUT_EVENTS_SUITE) == 0) {
-        run_input_events_checks();
+        run_input_events_checks(false);
+        return true;
+    }
+
+    if (strcmp(name, INPUT_GATHERED_SUITE) == 0) {
+        run_input_events_checks(true);
         return true;
     }
 

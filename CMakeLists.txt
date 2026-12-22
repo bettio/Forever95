@@ -483,6 +483,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_caret.c
         kernel/gui/gui_defer.c
         kernel/gui/gui_draw_text.c
+        kernel/input/input_gather.c
         kernel/input/input_ring.c
         kernel/input/ps2_keyboard.c
         kernel/input/ps2_mouse.c
