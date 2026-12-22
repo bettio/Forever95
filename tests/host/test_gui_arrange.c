@@ -160,9 +160,43 @@ static void test_layout(void)
                 holder[0].covers && !holder[1].covers);
 }
 
+static bool at(POINT place, int32_t x, int32_t y)
+{
+    return place.x == x && place.y == y;
+}
+
+/* An MDI client 592 by 354 and its icons, as Q41MDIB has them, and Windows 95's own rule. */
+static void test_icons(void)
+{
+    const RECT client = {0, 0, 592, 354};
+    const POINT corner = {0, 330};
+    const POINT beside = {160, 330};
+    const POINT low = {400, 319};
+    const POINT high = {0, 318};
+
+    host_expect("icons of a row go from the left",
+                gui_arrange_icon_first(corner, beside, 354) &&
+                    !gui_arrange_icon_first(beside, corner, 354));
+    host_expect("an icon is of the row it is nearest to, the lowest first",
+                gui_arrange_icon_first(low, high, 354) && !gui_arrange_icon_first(high, low, 354));
+    host_expect("neither of two alike is first", !gui_arrange_icon_first(corner, corner, 354));
+
+    host_expect("arrange: 0,330, then 160,330 and 320,330",
+                at(gui_arrange_icon_place(client, 0), 0, 330) &&
+                    at(gui_arrange_icon_place(client, 1), 160, 330) &&
+                    at(gui_arrange_icon_place(client, 2), 320, 330));
+    host_expect("the fourth starts the row above", at(gui_arrange_icon_place(client, 3), 0, 306));
+    host_expect("an area's own corner is where they start",
+                at(gui_arrange_icon_place((RECT) {10, 0, 330, 456}, 1), 170, 432) &&
+                    at(gui_arrange_icon_place((RECT) {10, 0, 330, 456}, 2), 10, 408));
+    host_expect("an area too narrow for one has one in each row",
+                at(gui_arrange_icon_place((RECT) {0, 0, 100, 100}, 1), 0, 52));
+}
+
 void test_gui_arrange(void)
 {
     test_cascade();
     test_tile();
     test_layout();
+    test_icons();
 }

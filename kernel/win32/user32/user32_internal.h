@@ -2390,6 +2390,20 @@ typedef struct User32Create
 /* CreateWindowExA's work; the window, or 0. */
 uint32_t user32_create_window(const GuiCall *call, const User32Create *request);
 
+/**
+ * @brief A client window's children tiled or cascaded, as TileWindows and CascadeWindows do
+ *
+ * @return How many took a place
+ */
+uint32_t user32_arrange_children(const GuiCall *call, uint32_t hwnd, uint32_t how, bool tiled);
+
+/**
+ * @brief A window's minimized children put in their places from the bottom left, all at once
+ *
+ * @return ArrangeIconicWindows' answer: how many there are
+ */
+uint32_t user32_arrange_icons(const GuiCall *call, uint32_t hwnd);
+
 /* Show a window as ShowWindow does, for the caller's own window. */
 void user32_show_window(const GuiCall *call, uint32_t hwnd);
 

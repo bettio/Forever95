@@ -453,3 +453,28 @@ void gui_arrange_layout(GuiArrangeEntry *entries, uint32_t count, RECT area)
         gui_arrange_grow(&windows, &entries[i], GuiArrangeAcross, area);
     }
 }
+
+static int32_t row_of(POINT place, int32_t height)
+{
+    return (height - place.y + GUI_MINIMIZED_HEIGHT / 2) / GUI_MINIMIZED_HEIGHT;
+}
+
+bool gui_arrange_icon_first(POINT a, POINT b, int32_t height)
+{
+    int32_t row_a = row_of(a, height);
+    int32_t row_b = row_of(b, height);
+
+    return row_a != row_b ? row_a < row_b : a.x < b.x;
+}
+
+POINT gui_arrange_icon_place(RECT area, uint32_t index)
+{
+    int32_t columns = (area.right - area.left) / GUI_MINIMIZED_WIDTH;
+
+    if (columns < 1) {
+        columns = 1;
+    }
+
+    return (POINT) {area.left + (int32_t) index % columns * GUI_MINIMIZED_WIDTH,
+                    area.bottom - ((int32_t) index / columns + 1) * GUI_MINIMIZED_HEIGHT};
+}

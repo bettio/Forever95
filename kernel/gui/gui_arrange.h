@@ -71,6 +71,22 @@ uint32_t gui_arrange_cascade(RECT area, GuiArrangeSlot *slots, uint32_t count);
  */
 uint32_t gui_arrange_tile(RECT area, bool horizontal, GuiArrangeSlot *slots, uint32_t count);
 
+/**
+ * @brief Whether the icon at @p a takes its place before the one at @p b, as
+ * ArrangeIconicWindows puts them back: by the row they are nearest to, the
+ * lowest first, then from the left; neither does when both are alike
+ *
+ * @param height The height of the area they lie in, their corners told from its own
+ */
+bool gui_arrange_icon_first(POINT a, POINT b, int32_t height);
+
+/**
+ * @brief Where the icon that takes its place after @p index others goes: along
+ * the area's bottom from the left, as many to a row as it holds whole, and
+ * one at least, the next row above
+ */
+POINT gui_arrange_icon_place(RECT area, uint32_t index);
+
 /* One window of SHELL32's ArrangeWindows, and what its layout makes of it. */
 typedef struct
 {

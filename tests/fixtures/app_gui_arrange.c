@@ -288,7 +288,7 @@ static unsigned long check_iconic(void)
     void *first = make(WS_OVERLAPPEDWINDOW | WS_VISIBLE, 300, 10, 100, 60, 0);
     void *middle = make(WS_OVERLAPPEDWINDOW | WS_VISIBLE, 310, 20, 100, 60, 0);
     void *last = make(WS_OVERLAPPEDWINDOW | WS_VISIBLE, 320, 30, 100, 60, 0);
-    unsigned int height;
+    unsigned int arranged;
     int before;
     int closed;
 
@@ -300,9 +300,9 @@ static unsigned long check_iconic(void)
     GetWindowPlacement(last, &place);
     before = place.ptMinPosition.x;
 
-    CALL(height = ArrangeIconicWindows(0));
+    CALL(arranged = ArrangeIconicWindows(0));
     GetWindowPlacement(last, &place);
-    closed = height == 24 && before > place.ptMinPosition.x &&
+    closed = arranged == 3 && before > place.ptMinPosition.x &&
              at(last, place.ptMinPosition.x, place.ptMinPosition.y, place.ptMinPosition.x + 160,
                 place.ptMinPosition.y + 24);
 
