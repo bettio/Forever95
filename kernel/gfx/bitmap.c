@@ -280,16 +280,6 @@ static GfxColor pattern_color(const GfxBrush *brush, int32_t x, int32_t y, bool 
     return destination_mono ? gfx_mono_of(color) : color;
 }
 
-static GfxColor read_pixel(const GfxSurface *surface, int32_t x, int32_t y)
-{
-    return gfx_surface_unpack(surface, gfx_surface_row(surface, (uint32_t) y)[x]);
-}
-
-static void write_pixel(GfxSurface *surface, int32_t x, int32_t y, GfxColor color)
-{
-    gfx_surface_row(surface, (uint32_t) y)[x] = gfx_surface_pack(surface, color);
-}
-
 /* Pixels made ready at once, so that what holds them on the stack stays small. */
 #define RUN_PIXELS 64U
 
@@ -473,114 +463,184 @@ void gfx_stretch_span(uint32_t index, uint32_t destination, uint32_t source, boo
     *first = index * source / destination;
 }
 
-static int32_t magnitude(int32_t value)
+static uint32_t magnitude(int32_t value)
 {
-    return value < 0 ? -value : value;
+    return (uint32_t) (value < 0 ? -value : value);
 }
 
-/* A source position along an axis: a negative extent runs the other way. */
-static int32_t source_at(int32_t origin, int32_t extent, uint32_t offset)
+/* One axis of a stretch: where it goes, and where its source is. */
+typedef struct
 {
-    return extent < 0 ? origin - (int32_t) offset : origin + (int32_t) offset;
-}
+    int32_t at;
+    int32_t extent;
+    int32_t source_at;
+    int32_t source_extent;
+    /* The source surface's size along the axis. */
+    uint32_t size;
+    bool rows;
+    /* All of a group's pixels are asked for, not the last alone. */
+    bool whole_groups;
+} StretchAxis;
 
-static bool on_surface(const GfxSurface *surface, int32_t x, int32_t y)
+/* The source's pixels one of the destination's takes along an axis. */
+typedef struct
 {
-    return x >= 0 && y >= 0 && (uint32_t) x < surface->width && (uint32_t) y < surface->height;
-}
+    uint32_t first;
+    uint32_t count;
+} StretchGroup;
 
-static GfxColor combine(uint32_t mode, GfxColor acc, GfxColor next, bool first)
+/*
+ * What the destination's pixel @p to takes along an axis, of what is on the
+ * source's surface; false where nothing is, and the pixel stays as it was. A
+ * negative extent runs back from where it starts, so its last is its lowest.
+ */
+static bool group_of(const StretchAxis *axis, int32_t to, StretchGroup *group_out)
 {
-    if (first) {
-        return next;
+    uint32_t index = (uint32_t) (axis->extent < 0 ? axis->at - to : to - axis->at);
+    bool back = axis->source_extent < 0;
+    uint32_t offset;
+    uint32_t count;
+
+    gfx_stretch_span(index, magnitude(axis->extent), magnitude(axis->source_extent), axis->rows,
+                     &offset, &count);
+
+    int32_t first = back ? axis->source_at - (int32_t) (offset + count - 1U)
+                         : axis->source_at + (int32_t) offset;
+    int32_t last = first + (int32_t) count - 1;
+
+    first = first > 0 ? first : 0;
+    last = last < (int32_t) axis->size ? last : (int32_t) axis->size - 1;
+    if (first > last) {
+        return false;
     }
-    switch (mode) {
-    case GFX_STRETCH_ANDSCANS:
-        return acc & next;
-    case GFX_STRETCH_ORSCANS:
-        return acc | next;
-    default:
-        return next;
+    if (!axis->whole_groups) {
+        first = back ? first : last;
+        last = first;
     }
+    group_out->first = (uint32_t) first;
+    group_out->count = (uint32_t) (last - first) + 1U;
+
+    return true;
 }
 
-static GfxColor stretch_source(const GfxStretch *stretch, uint32_t column, uint32_t row,
-                               bool *found)
+/*
+ * The colours of a run of the destination's pixels, each from its column's
+ * group of the source and its row's. A group is one pixel but in a shrink
+ * that puts all of its pixels together.
+ */
+static void stretch_run(const GfxStretch *stretch, const StretchGroup *columns, uint32_t count,
+                        StretchGroup rows, bool whole_groups, GfxColor *run)
 {
-    uint32_t source_width = (uint32_t) magnitude(stretch->source_width);
-    uint32_t source_height = (uint32_t) magnitude(stretch->source_height);
-    uint32_t first_x;
-    uint32_t count_x;
-    uint32_t first_y;
-    uint32_t count_y;
-    GfxColor acc = BLACK;
-    bool any = false;
+    const GfxSurface *from = stretch->source->surface;
+    const uint32_t *stored = gfx_surface_row(from, rows.first);
 
-    gfx_stretch_span(column, (uint32_t) magnitude(stretch->width), source_width, false, &first_x,
-                     &count_x);
-    gfx_stretch_span(row, (uint32_t) magnitude(stretch->height), source_height, true, &first_y,
-                     &count_y);
-    for (uint32_t j = 0; j < count_y; j++) {
-        int32_t y = source_at(stretch->source_y, stretch->source_height, first_y + j);
+    for (uint32_t i = 0; i < count; i++) {
+        run[i] = stored[columns[i].first];
+    }
+    for (uint32_t i = 0; !from->plain && i < count; i++) {
+        run[i] = gfx_surface_unpack(from, run[i]);
+    }
+    /* The first of a group once more does nothing to it. */
+    for (uint32_t row = 0; whole_groups && row < rows.count; row++) {
+        stored = gfx_surface_row(from, rows.first + row);
+        for (uint32_t i = 0; i < count; i++) {
+            for (uint32_t more = 0; more < columns[i].count; more++) {
+                GfxColor next = gfx_surface_unpack(from, stored[columns[i].first + more]);
 
-        for (uint32_t i = 0; i < count_x; i++) {
-            int32_t x = source_at(stretch->source_x, stretch->source_width, first_x + i);
-
-            if (!on_surface(stretch->source->surface, x, y)) {
-                continue;
+                run[i] = stretch->mode == GFX_STRETCH_ORSCANS ? run[i] | next : run[i] & next;
             }
-            acc = combine(stretch->mode, acc, read_pixel(stretch->source->surface, x, y), !any);
-            any = true;
         }
     }
-    *found = any;
+}
 
-    return acc;
+/* A strip of a stretch: @p count columns of the destination from @p x on, down all its rows. */
+static void stretch_strip(const GfxStretch *stretch, uint32_t terms, const StretchAxis *down,
+                          GfxRect area, int32_t x, const StretchGroup *columns, uint32_t count)
+{
+    GfxSurface *to = stretch->destination;
+    bool mono = stretch->source->mono || stretch->destination_mono;
+    bool copies = terms == TERMS_OF_SRCCOPY && !mono && to->plain;
+    RowRules rules;
+
+    row_rules(&rules, terms, stretch->brush, area.top, stretch->destination_mono);
+    for (int32_t y = area.top; y < area.bottom; y++) {
+        GfxColor run[RUN_PIXELS];
+        StretchGroup rows;
+
+        if (!group_of(down, y, &rows)) {
+            continue;
+        }
+        if (copies) {
+            stretch_run(stretch, columns, count, rows, down->whole_groups,
+                        gfx_surface_row(to, (uint32_t) y) + x);
+            continue;
+        }
+        stretch_run(stretch, columns, count, rows, down->whole_groups, run);
+        for (uint32_t i = 0; mono && i < count; i++) {
+            run[i] = source_color(stretch->source, run[i], stretch->destination_mono);
+        }
+        if (rules.count != 1U) {
+            row_rules(&rules, terms, stretch->brush, y, stretch->destination_mono);
+        }
+        lay_run(to, x, y, count, run, &rules, stretch->destination_mono);
+    }
 }
 
 void gfx_stretch(const GfxStretch *stretch)
 {
-    bool uses_source = gfx_rop3_uses_source(stretch->rop) && stretch->source != NULL &&
-                       stretch->source->surface != NULL;
-    uint32_t width = (uint32_t) magnitude(stretch->width);
-    uint32_t height = (uint32_t) magnitude(stretch->height);
-    GfxRect clip = gfx_rect_intersect(stretch->clip, gfx_surface_bounds(stretch->destination));
+    uint32_t terms = rop_terms(stretch->rop);
+    const GfxSurface *from = stretch->source != NULL ? stretch->source->surface : NULL;
+    bool uses_source = (terms & TERMS_OF_SOURCE) != 0 && from != NULL;
+    int32_t left = stretch->width < 0 ? stretch->x + stretch->width + 1 : stretch->x;
+    int32_t top = stretch->height < 0 ? stretch->y + stretch->height + 1 : stretch->y;
+    GfxRect cover = gfx_rect(left, top, left + (int32_t) magnitude(stretch->width),
+                             top + (int32_t) magnitude(stretch->height));
 
     if (uses_source && (stretch->source_width == 0 || stretch->source_height == 0)) {
         return;
     }
-    for (uint32_t row = 0; row < height; row++) {
-        int32_t y = source_at(stretch->y, stretch->height, row);
+    if (!uses_source ||
+        (stretch->source_width == stretch->width && stretch->source_height == stretch->height)) {
+        GfxBlt blt = {stretch->destination,
+                      stretch->destination_mono,
+                      cover,
+                      stretch->clip,
+                      stretch->source,
+                      stretch->source_x - stretch->x,
+                      stretch->source_y - stretch->y,
+                      stretch->brush,
+                      stretch->rop};
 
-        if (y < clip.top || y >= clip.bottom) {
-            continue;
+        gfx_blt(&blt);
+        return;
+    }
+
+    bool shrinks = magnitude(stretch->source_width) > magnitude(stretch->width) ||
+                   magnitude(stretch->source_height) > magnitude(stretch->height);
+    bool whole =
+        shrinks && (stretch->mode == GFX_STRETCH_ANDSCANS || stretch->mode == GFX_STRETCH_ORSCANS);
+    StretchAxis across = {
+        stretch->x, stretch->width, stretch->source_x, stretch->source_width, from->width,
+        false,      whole};
+    StretchAxis down = {
+        stretch->y, stretch->height, stretch->source_y, stretch->source_height, from->height, true,
+        whole};
+    GfxRect area = gfx_rect_intersect(gfx_rect_intersect(cover, stretch->clip),
+                                      gfx_surface_bounds(stretch->destination));
+
+    /* In strips as wide as a run, so that where a column comes from is worked out once. */
+    for (int32_t x = area.left; x < area.right;) {
+        StretchGroup columns[RUN_PIXELS];
+        uint32_t count = 0;
+
+        while (count < RUN_PIXELS && x + (int32_t) count < area.right &&
+               group_of(&across, x + (int32_t) count, &columns[count])) {
+            count++;
         }
-        for (uint32_t column = 0; column < width; column++) {
-            int32_t x = source_at(stretch->x, stretch->width, column);
-            GfxColor source = BLACK;
-
-            if (x < clip.left || x >= clip.right) {
-                continue;
-            }
-            if (uses_source) {
-                bool found;
-                GfxColor raw = stretch_source(stretch, column, row, &found);
-
-                if (!found) {
-                    continue;
-                }
-                source = source_color(stretch->source, raw, stretch->destination_mono);
-            }
-
-            GfxColor pattern = pattern_color(stretch->brush, x, y, stretch->destination_mono);
-            GfxColor result =
-                gfx_rop3(stretch->rop, pattern, source, read_pixel(stretch->destination, x, y));
-
-            if (stretch->destination_mono) {
-                result = gfx_mono_of(result);
-            }
-            write_pixel(stretch->destination, x, y, result);
+        if (count != 0) {
+            stretch_strip(stretch, terms, &down, area, x, columns, count);
         }
+        x += count != 0 ? (int32_t) count : 1;
     }
 }
 

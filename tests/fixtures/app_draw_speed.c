@@ -284,7 +284,7 @@ static const Limit limits[] = {
     {"copy_right", 3100},
     {"invert", 10000},
     {"sprite", 120},
-    {"stretch", 260000},
+    {"stretch", 7000},
     {"picture_8", 5500},
     {"picture_24", 5500},
     {"letter", 30},

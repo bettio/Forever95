@@ -1084,13 +1084,32 @@ static bool holds(GfxRect rect, int32_t x, int32_t y)
     return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
 }
 
+/* What an operation leaves at (x, y) of @p to, for a source pixel as the destination takes it. */
+static uint32_t defined_pixel(const GfxSurface *to, int32_t x, int32_t y, uint8_t rop,
+                              const GfxBrush *brush, GfxColor source, bool destination_mono)
+{
+    GfxColor pattern = brush != NULL ? gfx_brush_at(brush, x, y) : BLACK;
+
+    if (destination_mono) {
+        pattern = gfx_mono_is_white(pattern) ? WHITE : BLACK;
+    }
+
+    GfxColor result =
+        defined_rop(rop, pattern, source, gfx_surface_read(to, (uint32_t) x, (uint32_t) y));
+
+    if (destination_mono) {
+        result = gfx_mono_is_white(result) ? WHITE : BLACK;
+    }
+
+    return gfx_surface_pack(to, result);
+}
+
 /* What a blit leaves at (x, y), from the pixels as they were before it: @p to and @p from. */
 static uint32_t defined_blt(const GfxBlt *blt, const GfxSurface *to, const GfxSurface *from,
                             int32_t x, int32_t y)
 {
     uint32_t stored = gfx_surface_row(to, (uint32_t) y)[x];
     GfxColor source = BLACK;
-    GfxColor pattern = blt->brush != NULL ? gfx_brush_at(blt->brush, x, y) : BLACK;
 
     if (!holds(blt->rect, x, y) || !holds(blt->clip, x, y)) {
         return stored;
@@ -1104,51 +1123,105 @@ static uint32_t defined_blt(const GfxBlt *blt, const GfxSurface *to, const GfxSu
                                                  (uint32_t) (y + blt->source_dy)),
                                 blt->destination_mono);
     }
-    if (blt->destination_mono) {
-        pattern = gfx_mono_is_white(pattern) ? WHITE : BLACK;
-    }
 
-    GfxColor result = defined_rop(blt->rop, pattern, source, gfx_surface_unpack(to, stored));
-
-    if (blt->destination_mono) {
-        result = gfx_mono_is_white(result) ? WHITE : BLACK;
-    }
-
-    return gfx_surface_pack(to, result);
+    return defined_pixel(to, x, y, blt->rop, blt->brush, source, blt->destination_mono);
 }
 
-/* Whether a random blit of the operation leaves what the definition says, everywhere. */
-static bool blt_as_defined(uint8_t rop)
+/* How far a coordinate is along an extent of either sign, or -1 outside it. */
+static int32_t along(int32_t at, int32_t start, int32_t extent)
+{
+    int32_t index = extent < 0 ? start - at : at - start;
+
+    return index < (extent < 0 ? -extent : extent) ? index : -1;
+}
+
+/*
+ * What a stretch leaves at (x, y): of the source pixels gfx_stretch_span
+ * gives it, those on the surface, ANDed, ORed or the last of them; with none
+ * there, what it was.
+ */
+static uint32_t defined_stretch(const GfxStretch *stretch, const GfxSurface *to,
+                                const GfxSurface *from, int32_t x, int32_t y)
+{
+    int32_t column = along(x, stretch->x, stretch->width);
+    int32_t row = along(y, stretch->y, stretch->height);
+    int32_t step_x = stretch->source_width < 0 ? -1 : 1;
+    int32_t step_y = stretch->source_height < 0 ? -1 : 1;
+    GfxColor source = BLACK;
+    bool found = false;
+    uint32_t first[2];
+    uint32_t count[2];
+
+    if (column < 0 || row < 0 || !holds(stretch->clip, x, y)) {
+        return gfx_surface_row(to, (uint32_t) y)[x];
+    }
+    if (stretch->source == NULL || !gfx_rop3_uses_source(stretch->rop)) {
+        return defined_pixel(to, x, y, stretch->rop, stretch->brush, BLACK,
+                             stretch->destination_mono);
+    }
+    gfx_stretch_span((uint32_t) column, (uint32_t) abs(stretch->width),
+                     (uint32_t) abs(stretch->source_width), false, &first[0], &count[0]);
+    gfx_stretch_span((uint32_t) row, (uint32_t) abs(stretch->height),
+                     (uint32_t) abs(stretch->source_height), true, &first[1], &count[1]);
+    for (uint32_t j = first[1]; j < first[1] + count[1]; j++) {
+        for (uint32_t i = first[0]; i < first[0] + count[0]; i++) {
+            int32_t from_x = stretch->source_x + step_x * (int32_t) i;
+            int32_t from_y = stretch->source_y + step_y * (int32_t) j;
+
+            if (!holds(gfx_surface_bounds(from), from_x, from_y)) {
+                continue;
+            }
+
+            GfxColor color = gfx_surface_read(from, (uint32_t) from_x, (uint32_t) from_y);
+
+            if (found && stretch->mode == GFX_STRETCH_ANDSCANS) {
+                color &= source;
+            } else if (found && stretch->mode == GFX_STRETCH_ORSCANS) {
+                color |= source;
+            }
+            source = color;
+            found = true;
+        }
+    }
+
+    return found ? defined_pixel(to, x, y, stretch->rop, stretch->brush,
+                                 defined_source(stretch->source, source, stretch->destination_mono),
+                                 stretch->destination_mono)
+                 : gfx_surface_row(to, (uint32_t) y)[x];
+}
+
+/* Two surfaces of random pixels, as they are and as they were, with a source's rules and a brush.
+ */
+typedef struct
+{
+    GfxSurface surfaces[2];
+    GfxSurface before[2];
+    GfxSource source;
+    GfxBrush brush;
+} RandomScene;
+
+static void random_scene(RandomScene *scene)
 {
     static const GfxFormat formats[3] = {{32, {16, 8}, {8, 8}, {0, 8}},
                                          {32, {0, 8}, {8, 8}, {16, 8}},
                                          {32, {11, 5}, {5, 6}, {0, 5}}};
     static const gfx_mono_rule_t to_mono[3] = {GfxMonoKey, GfxMonoWeighted, GfxMonoSum};
-    GfxSurface surfaces[2];
-    GfxSurface before[2];
-    GfxSource source = {.mono = plain_random(3) == 0,
-                        .zero = plain_color(),
-                        .one = plain_color(),
-                        .key = plain_color(),
-                        .to_mono = to_mono[plain_random(3)]};
     uint8_t rows[GFX_PATTERN_SIZE];
-    GfxBrush brush;
-    /* On one surface every other time, and then along one row every fourth. */
-    uint32_t from = plain_random(2);
-    int32_t down = plain_random(4) == 0 ? 0 : (int32_t) plain_random(9) - 4;
-    int32_t left = (int32_t) plain_random(PLAIN_WIDTH) - 20;
-    int32_t top = (int32_t) plain_random(PLAIN_HEIGHT) - 2;
-    bool same = true;
 
+    scene->source.mono = plain_random(3) == 0;
+    scene->source.zero = plain_color();
+    scene->source.one = plain_color();
+    scene->source.key = plain_color();
+    scene->source.to_mono = to_mono[plain_random(3)];
     for (uint32_t which = 0; which < 2; which++) {
         const GfxFormat *format = &formats[plain_random(5) < 3 ? 0 : plain_random(3)];
 
-        (void) gfx_surface_init(&surfaces[which], plain_pixels[which], PLAIN_WIDTH, PLAIN_HEIGHT,
-                                PLAIN_WIDTH * GFX_BYTES_PER_PIXEL, format);
-        (void) gfx_surface_init(&before[which], plain_before[which], PLAIN_WIDTH, PLAIN_HEIGHT,
-                                PLAIN_WIDTH * GFX_BYTES_PER_PIXEL, format);
+        (void) gfx_surface_init(&scene->surfaces[which], plain_pixels[which], PLAIN_WIDTH,
+                                PLAIN_HEIGHT, PLAIN_WIDTH * GFX_BYTES_PER_PIXEL, format);
+        (void) gfx_surface_init(&scene->before[which], plain_before[which], PLAIN_WIDTH,
+                                PLAIN_HEIGHT, PLAIN_WIDTH * GFX_BYTES_PER_PIXEL, format);
         for (uint32_t i = 0; i < PLAIN_WIDTH * PLAIN_HEIGHT; i++) {
-            plain_pixels[which][i] = gfx_surface_pack(&surfaces[which], plain_color());
+            plain_pixels[which][i] = gfx_surface_pack(&scene->surfaces[which], plain_color());
         }
     }
     memcpy(plain_before, plain_pixels, sizeof(plain_before));
@@ -1156,31 +1229,96 @@ static bool blt_as_defined(uint8_t rop)
         rows[y] = (uint8_t) plain_random(256);
     }
     if (plain_random(2) == 0) {
-        gfx_brush_bits(&brush, rows, plain_color(), plain_color());
+        gfx_brush_bits(&scene->brush, rows, plain_color(), plain_color());
     } else {
-        gfx_brush_solid(&brush, plain_color());
+        gfx_brush_solid(&scene->brush, plain_color());
     }
-    brush.origin_x = (int32_t) plain_random(20) - 10;
-    brush.origin_y = (int32_t) plain_random(20) - 10;
-    source.surface = &surfaces[from];
+    scene->brush.origin_x = (int32_t) plain_random(20) - 10;
+    scene->brush.origin_y = (int32_t) plain_random(20) - 10;
+}
 
-    GfxBlt blt = {&surfaces[0],
+/* A clip a little inside the surface or past it, now and then. */
+static GfxRect random_clip(void)
+{
+    return gfx_rect((int32_t) plain_random(12) - 6, (int32_t) plain_random(3) - 1,
+                    PLAIN_WIDTH + 6 - (int32_t) plain_random(12), PLAIN_HEIGHT);
+}
+
+/* Whether a random blit of the operation leaves what the definition says, everywhere. */
+static bool blt_as_defined(uint8_t rop)
+{
+    RandomScene scene;
+    bool same = true;
+
+    random_scene(&scene);
+
+    /* On one surface every other time, and then along one row every fourth. */
+    uint32_t from = plain_random(2);
+    int32_t down = plain_random(4) == 0 ? 0 : (int32_t) plain_random(9) - 4;
+    int32_t left = (int32_t) plain_random(PLAIN_WIDTH) - 20;
+    int32_t top = (int32_t) plain_random(PLAIN_HEIGHT) - 2;
+    GfxBlt blt = {&scene.surfaces[0],
                   plain_random(4) == 0,
                   gfx_rect(left, top, left + (int32_t) plain_random(PLAIN_WIDTH + 30),
                            top + (int32_t) plain_random(PLAIN_HEIGHT + 3)),
-                  gfx_rect((int32_t) plain_random(12) - 6, (int32_t) plain_random(3) - 1,
-                           PLAIN_WIDTH + 6 - (int32_t) plain_random(12), PLAIN_HEIGHT),
-                  plain_random(8) == 0 ? NULL : &source,
+                  random_clip(),
+                  plain_random(8) == 0 ? NULL : &scene.source,
                   (int32_t) plain_random(180) - 90,
                   down,
-                  plain_random(8) == 0 ? NULL : &brush,
+                  plain_random(8) == 0 ? NULL : &scene.brush,
                   rop};
 
+    scene.source.surface = &scene.surfaces[from];
     gfx_blt(&blt);
     for (int32_t y = 0; y < PLAIN_HEIGHT; y++) {
         for (int32_t x = 0; x < PLAIN_WIDTH; x++) {
-            same = same && gfx_surface_row(&surfaces[0], (uint32_t) y)[x] ==
-                               defined_blt(&blt, &before[0], &before[from], x, y);
+            same = same && gfx_surface_row(&scene.surfaces[0], (uint32_t) y)[x] ==
+                               defined_blt(&blt, &scene.before[0], &scene.before[from], x, y);
+        }
+    }
+
+    return same && memcmp(plain_pixels[1], plain_before[1], sizeof(plain_pixels[1])) == 0;
+}
+
+/* An extent of a stretch, either way: some pixels, or as many as there are and more. */
+static int32_t random_extent(uint32_t most)
+{
+    int32_t extent = 1 + (int32_t) plain_random(plain_random(3) == 0 ? 4 : most + 30);
+
+    return plain_random(4) == 0 ? -extent : extent;
+}
+
+/* Whether a random stretch, one time in eight a mere copy, leaves what the definition says. */
+static bool stretch_as_defined(uint8_t rop)
+{
+    RandomScene scene;
+    bool same = true;
+    bool copy = plain_random(8) == 0;
+
+    random_scene(&scene);
+    scene.source.surface = &scene.surfaces[1];
+
+    GfxStretch stretch = {.destination = &scene.surfaces[0],
+                          .destination_mono = plain_random(4) == 0,
+                          .x = (int32_t) plain_random(PLAIN_WIDTH + 10) - 5,
+                          .y = (int32_t) plain_random(PLAIN_HEIGHT + 2) - 1,
+                          .width = random_extent(PLAIN_WIDTH),
+                          .height = random_extent(PLAIN_HEIGHT),
+                          .clip = random_clip(),
+                          .source = plain_random(8) == 0 ? NULL : &scene.source,
+                          .source_x = (int32_t) plain_random(PLAIN_WIDTH + 10) - 5,
+                          .source_y = (int32_t) plain_random(PLAIN_HEIGHT + 2) - 1,
+                          .brush = plain_random(8) == 0 ? NULL : &scene.brush,
+                          .rop = rop,
+                          .mode = GFX_STRETCH_ANDSCANS + plain_random(4)};
+
+    stretch.source_width = copy ? stretch.width : random_extent(PLAIN_WIDTH);
+    stretch.source_height = copy ? stretch.height : random_extent(PLAIN_HEIGHT);
+    gfx_stretch(&stretch);
+    for (int32_t y = 0; y < PLAIN_HEIGHT; y++) {
+        for (int32_t x = 0; x < PLAIN_WIDTH; x++) {
+            same = same && gfx_surface_row(&scene.surfaces[0], (uint32_t) y)[x] ==
+                               defined_stretch(&stretch, &scene.before[0], &scene.before[1], x, y);
         }
     }
 
@@ -1189,19 +1327,24 @@ static bool blt_as_defined(uint8_t rop)
 
 /*
  * The 256 operations over colour and monochrome surfaces of three layouts,
- * between two of them or over each other on one, with any brush or none:
- * each pixel by its definition, whatever way gfx_blt takes to it (ADR-781).
+ * between two of them or over each other on one, with any brush or none, and
+ * stretched from one to the other: each pixel by its definition, whatever way
+ * gfx_blt and gfx_stretch take to it (ADR-781).
  */
 static void test_operations(void)
 {
     plain_seed = 1;
     for (uint32_t rop = 0; rop < 256; rop++) {
         bool as_defined = true;
+        bool stretched = true;
         bool uses[3] = {false, false, false};
         char what[64];
 
         for (uint32_t round = 0; round < PLAIN_ROUNDS; round++) {
             as_defined = blt_as_defined((uint8_t) rop) && as_defined;
+        }
+        for (uint32_t round = 0; round < PLAIN_ROUNDS; round++) {
+            stretched = stretch_as_defined((uint8_t) rop) && stretched;
         }
         for (uint32_t inputs = 0; inputs < 8; inputs++) {
             for (uint32_t which = 0; which < 3; which++) {
@@ -1211,6 +1354,8 @@ static void test_operations(void)
         }
         snprintf(what, sizeof(what), "operation %02X, a pixel at a time", (unsigned int) rop);
         host_expect(what, as_defined);
+        snprintf(what, sizeof(what), "operation %02X stretched", (unsigned int) rop);
+        host_expect(what, stretched);
         snprintf(what, sizeof(what), "operation %02X's inputs", (unsigned int) rop);
         host_expect(what, gfx_rop3_uses_destination((uint8_t) rop) == uses[0] &&
                               gfx_rop3_uses_source((uint8_t) rop) == uses[1] &&
