@@ -590,6 +590,50 @@ static uint8_t rop_index(DWORD rop)
     return (uint8_t) (rop >> 16);
 }
 
+static bool overlap(GfxRect one, GfxRect other)
+{
+    return one.left < other.right && other.left < one.right && one.top < other.bottom &&
+           other.top < one.bottom;
+}
+
+/*
+ * What a drawing reads of its own surface, copied aside before it writes any:
+ * @p x and @p y, a place in the source, become the same place in the copy.
+ * The copy holds only what the surface does, so that what a source partly off
+ * it lacks stays lacking. False with no memory for it, or nothing to copy.
+ */
+static bool set_aside(const Origin *source, GfxRect read, int32_t *x, int32_t *y, Origin *copy_out,
+                      PhysRange *range_out)
+{
+    GfxRect held = gfx_rect_intersect(read, gfx_surface_bounds(&source->surface));
+    GfxSurface aside;
+
+    if (gfx_rect_is_empty(held) ||
+        !user32_scratch((uint32_t) (held.right - held.left), (uint32_t) (held.bottom - held.top),
+                        range_out, &aside)) {
+        return false;
+    }
+
+    GfxSource raw = {&source->surface, false, 0, 0, 0};
+    GfxBlt save = {&aside,
+                   false,
+                   gfx_surface_bounds(&aside),
+                   gfx_surface_bounds(&aside),
+                   &raw,
+                   held.left,
+                   held.top,
+                   NULL,
+                   0xCC};
+
+    gfx_blt(&save);
+    *copy_out = *source;
+    copy_out->surface = aside;
+    *x -= held.left;
+    *y -= held.top;
+
+    return true;
+}
+
 /*
  * One BitBlt, PatBlt or SetDIBitsToDevice: @p source is NULL for an
  * operation that reads none. On one surface the source is copied aside
@@ -631,29 +675,9 @@ static void blit(GuiDc *dc, GfxRect rect, const Origin *source, int32_t source_x
 
     if (reads && source->surface.pixels == target.surface.pixels &&
         (target.visible.count > 1 || user32_dc_clip_count(dc) > 1)) {
-        GfxSurface aside;
-
-        scratch = user32_scratch((uint32_t) (rect.right - rect.left),
-                                 (uint32_t) (rect.bottom - rect.top), &scratch_range, &aside);
-        if (scratch) {
-            GfxSource raw = {&source->surface, false, 0, 0, 0};
-            GfxBlt save = {&aside,
-                           false,
-                           gfx_surface_bounds(&aside),
-                           gfx_surface_bounds(&aside),
-                           &raw,
-                           source_x,
-                           source_y,
-                           NULL,
-                           0xCC};
-
-            gfx_blt(&save);
-            copy = *source;
-            copy.surface = aside;
-            from = &copy;
-            source_x = 0;
-            source_y = 0;
-        }
+        scratch =
+            set_aside(source, gfx_of(source_area), &source_x, &source_y, &copy, &scratch_range);
+        from = scratch ? &copy : source;
     }
 
     GfxSource source_rules = {from != NULL ? &from->surface : NULL,
@@ -691,18 +715,6 @@ static void blit(GuiDc *dc, GfxRect rect, const Origin *source, int32_t source_x
     }
 }
 
-static bool overlap(GfxRect one, GfxRect other)
-{
-    return one.left < other.right && other.left < one.right && one.top < other.bottom &&
-           other.top < one.bottom;
-}
-
-static bool inside(GfxRect one, GfxRect other)
-{
-    return one.left >= other.left && one.top >= other.top && one.right <= other.right &&
-           one.bottom <= other.bottom;
-}
-
 /*
  * One StretchBlt or StretchDIBits, in the destination DC's stretching mode.
  * A source on the destination's own surface, under it, is read whole first,
@@ -737,32 +749,9 @@ static void stretch(GuiDc *dc, int32_t x, int32_t y, int32_t width, int32_t heig
 
     const Origin *from = reads ? source : NULL;
 
-    /* A source partly off the surface keeps the pixels it lacks unread, as before. */
-    if (reads && source->surface.pixels == target.surface.pixels && overlap(read, cover) &&
-        inside(read, gfx_surface_bounds(&source->surface))) {
-        GfxSurface aside;
-
-        scratch = user32_scratch((uint32_t) (read.right - read.left),
-                                 (uint32_t) (read.bottom - read.top), &scratch_range, &aside);
-        if (scratch) {
-            GfxSource raw = {&source->surface, false, 0, 0, 0};
-            GfxBlt save = {&aside,
-                           false,
-                           gfx_surface_bounds(&aside),
-                           gfx_surface_bounds(&aside),
-                           &raw,
-                           read.left,
-                           read.top,
-                           NULL,
-                           0xCC};
-
-            gfx_blt(&save);
-            copy = *source;
-            copy.surface = aside;
-            from = &copy;
-            source_x = source_width < 0 ? (read.right - read.left) - 1 : 0;
-            source_y = source_height < 0 ? (read.bottom - read.top) - 1 : 0;
-        }
+    if (reads && source->surface.pixels == target.surface.pixels && overlap(read, cover)) {
+        scratch = set_aside(source, read, &source_x, &source_y, &copy, &scratch_range);
+        from = scratch ? &copy : source;
     }
 
     GfxSource source_rules = {from != NULL ? &from->surface : NULL,

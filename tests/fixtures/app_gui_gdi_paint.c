@@ -70,6 +70,9 @@ __declspec(dllimport) void *__stdcall CreateDIBitmap(void *hdc, const BITMAPINFO
                                                     const void *lpbmi, unsigned int fuUsage);
 __declspec(dllimport) void *__stdcall CreateCompatibleBitmap(void *hdc, int nWidth, int nHeight);
 __declspec(dllimport) void *__stdcall GetStockObject(int fnObject);
+__declspec(dllimport) int __stdcall BitBlt(void *hdcDest, int nXDest, int nYDest, int nWidth,
+                                           int nHeight, void *hdcSrc, int nXSrc, int nYSrc,
+                                           unsigned long dwRop);
 __declspec(dllimport) int __stdcall StretchBlt(void *hdcDest, int nXOriginDest, int nYOriginDest,
                                                int nWidthDest, int nHeightDest, void *hdcSrc,
                                                int nXOriginSrc, int nYOriginSrc, int nWidthSrc,
@@ -459,30 +462,69 @@ static void check_bezier(void)
     canvas_close();
 }
 
+/* A bitmap painted black and given back: what memory taken after it holds. */
+static void leave_black_behind(void)
+{
+    void *dc = CreateCompatibleDC(screen);
+    void *bitmap = CreateCompatibleBitmap(screen, 40, 40);
+    void *before = SelectObject(dc, bitmap);
+
+    PatBlt(dc, 0, 0, 40, 40, BLACKNESS);
+    SelectObject(dc, before);
+    DeleteObject(bitmap);
+    DeleteDC(dc);
+}
+
+/*
+ * A DC drawn onto itself: the source is read whole before anything is
+ * written. Mirrored left to right, as Paint flips its picture, a mark near
+ * the left edge ends near the right, and the left is left white. From partly
+ * off the bitmap, copied in the pieces of a clip region or stretched, the
+ * mark moves once, and the pixels with no source stay as they were.
+ */
+static void check_in_place(void)
+{
+    void *hole = CreateRectRgn(30, 30, 32, 32);
+    int mirrored;
+    int copied;
+    int stretched;
+    int right;
+
+    canvas_open();
+    PatBlt(canvas, 2, 5, 3, 4, BLACKNESS);
+    CALL(mirrored = StretchBlt(canvas, 0, 0, 40, 40, canvas, 39, 0, -40, 40, SRCCOPY));
+    right = mirrored && black_at(37, 5) && black_at(35, 8) && GetPixel(canvas, 2, 5) == WHITE &&
+            GetPixel(canvas, 34, 5) == WHITE && GetPixel(canvas, 37, 9) == WHITE;
+    canvas_close();
+
+    leave_black_behind();
+    canvas_open();
+    PatBlt(canvas, 2, 5, 3, 4, BLACKNESS);
+    ExtSelectClipRgn(canvas, hole, RGN_DIFF);
+    CALL(copied = BitBlt(canvas, 0, 0, 20, 20, canvas, -8, 0, SRCCOPY));
+    right = right && copied && black_at(10, 5) && black_at(12, 8) && black_at(2, 5) &&
+            GetPixel(canvas, 0, 0) == WHITE && GetPixel(canvas, 7, 19) == WHITE &&
+            GetPixel(canvas, 13, 5) == WHITE;
+    canvas_close();
+
+    canvas_open();
+    PatBlt(canvas, 2, 5, 3, 4, BLACKNESS);
+    CALL(stretched = StretchBlt(canvas, 0, 0, 40, 40, canvas, -4, 0, 40, 40, SRCCOPY));
+    right = right && stretched && black_at(6, 5) && black_at(8, 8) && black_at(2, 5) &&
+            GetPixel(canvas, 0, 0) == WHITE && GetPixel(canvas, 10, 5) == WHITE;
+    canvas_close();
+
+    DeleteObject(hole);
+    if (right) {
+        checks |= APP_GUI_GDIP_IN_PLACE;
+    }
+}
+
 /*
  * FLOODFILLSURFACE fills the start's colour as far as it reaches, four ways;
  * FLOODFILLBORDER fills out to the colour; a start that cannot be filled is
  * FALSE.
  */
-/*
- * A DC stretched onto itself, mirrored left to right as Paint flips its
- * picture: the source is read whole before anything is written, so a mark
- * near the left edge ends near the right and the left is left white.
- */
-static void check_stretch_in_place(void)
-{
-    int mirrored;
-
-    canvas_open();
-    PatBlt(canvas, 2, 5, 3, 4, BLACKNESS);
-    CALL(mirrored = StretchBlt(canvas, 0, 0, 40, 40, canvas, 39, 0, -40, 40, SRCCOPY));
-    if (mirrored && black_at(37, 5) && black_at(35, 8) && GetPixel(canvas, 2, 5) == WHITE &&
-        GetPixel(canvas, 34, 5) == WHITE && GetPixel(canvas, 37, 9) == WHITE) {
-        checks |= APP_GUI_GDIP_STRETCH_IN_PLACE;
-    }
-    canvas_close();
-}
-
 static void check_flood(void)
 {
     int inside;
@@ -515,7 +557,7 @@ void mainCRTStartup(void)
 {
     CALL(screen = GetDC(0));
 
-    check_stretch_in_place();
+    check_in_place();
     check_flood();
 
     check_bezier();

@@ -27,6 +27,7 @@ PolyBezier@12
 PolyBezierTo@12
 Rectangle@20
 ExtFloodFill@20
+BitBlt@36
 StretchBlt@44
 GetRgnBox@8
 OffsetRgn@12
