@@ -18,6 +18,7 @@
 #include <stdint.h>
 
 #include "abi.h"
+#include "bios_disk.h"
 #include "change.h"
 #include "disk_shape.h"
 #include "fs_drive_error.h"
@@ -147,6 +148,8 @@ typedef struct
     uint32_t partition_type;
     uint32_t mounted;
     uint32_t number;
+    uint32_t heads;
+    uint32_t track_sectors;
 } DiskInformation;
 
 /* What every handle to VWIN32 names. It has no state, so no handle holds it or lets it go. */
@@ -245,6 +248,15 @@ static uint8_t disk_number(uint32_t letter)
     }
 
     return number;
+}
+
+/* The disk as its BIOS cuts it into tracks, by the BIOS's own table for the first two. */
+static DiskGeometry disk_geometry(uint32_t letter, uint32_t disk_sectors)
+{
+    uint8_t table[BIOS_DISK_TABLE_SIZE];
+
+    return disk_shape_geometry(disk_sectors,
+                               bios_disk_table(disk_number(letter), table) ? table : NULL);
 }
 
 /*
@@ -361,7 +373,8 @@ static bool drive_shape(uint32_t letter, DiskShape *out)
     if (drive_disk(letter, &disk) != ERROR_SUCCESS || disk.length == 0) {
         return false;
     }
-    disk_shape_default(disk.first, disk.length, disk.type, disk.sectors, out);
+    disk_shape_default(disk.first, disk.length, disk.type, disk_geometry(letter, disk.sectors),
+                       out);
 
     return true;
 }
@@ -689,6 +702,7 @@ static DWORD disk_information(uint32_t letter, void *program_buffer)
         return error;
     }
 
+    const DiskGeometry geometry = disk_geometry(letter, disk.sectors);
     const DiskInformation information = {
         .sectors = disk.sectors,
         .partition_first = disk.first,
@@ -696,6 +710,8 @@ static DWORD disk_information(uint32_t letter, void *program_buffer)
         .partition_type = disk.type,
         .mounted = disk.mounted ? 1U : 0U,
         .number = disk_number(letter),
+        .heads = geometry.heads,
+        .track_sectors = geometry.sectors,
     };
 
     return process_copy_out(program_buffer, &information, sizeof(information)) ? ERROR_SUCCESS

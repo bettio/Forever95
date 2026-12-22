@@ -61,6 +61,12 @@
 #define MEDIA_FIXED 0xF8U
 #define TRACK_SECTORS 63U
 
+/* A BIOS's fixed disk parameter table, from its cylinders on. */
+#define TABLE_HEADS 2U
+#define TABLE_SECTORS 14U
+#define CYLINDERS_MOST 1024U
+#define CYLINDERS_KEPT_BACK 3U
+
 static uint16_t read_u16(const uint8_t *at)
 {
     return (uint16_t) (at[0] | (uint16_t) (at[1] << 8));
@@ -135,16 +141,53 @@ static uint8_t cluster_for(const ClusterSize *sizes, uint32_t sizes_len, uint32_
     return beyond;
 }
 
-/* The heads a BIOS gives a disk it reaches by sector number, 63 sectors a track (PROVISIONAL). */
-static uint32_t heads_for(uint32_t disk_sectors)
+/*
+ * The table's logical cylinders, heads and sectors, which stand at the same
+ * places in a translated disk's (Phoenix's EDD). A BIOS stops at 1024
+ * cylinders and may keep the last ones back; a table that fits the disk's
+ * size no better is another disk's, or none.
+ */
+static bool table_geometry(const uint8_t *table, uint32_t disk_sectors, DiskGeometry *out)
 {
-    uint32_t heads = 16;
+    uint32_t cylinders = read_u16(table);
+    uint32_t heads = table[TABLE_HEADS];
+    uint32_t sectors = table[TABLE_SECTORS];
 
-    while (heads < 128U && disk_sectors > 1024U * heads * TRACK_SECTORS) {
-        heads *= 2;
+    if (cylinders == 0 || cylinders > CYLINDERS_MOST || heads == 0 || sectors == 0 ||
+        sectors > TRACK_SECTORS) {
+        return false;
     }
 
-    return disk_sectors > 1024U * heads * TRACK_SECTORS ? 255U : heads;
+    uint32_t cylinder = heads * sectors;
+
+    if (cylinders * cylinder > disk_sectors ||
+        (cylinders + CYLINDERS_KEPT_BACK < CYLINDERS_MOST &&
+         (cylinders + CYLINDERS_KEPT_BACK) * cylinder <= disk_sectors)) {
+        return false;
+    }
+    out->heads = heads;
+    out->sectors = sectors;
+
+    return true;
+}
+
+DiskGeometry disk_shape_geometry(uint32_t disk_sectors, const uint8_t *table)
+{
+    DiskGeometry geometry = {16, TRACK_SECTORS};
+
+    if (table != NULL && table_geometry(table, disk_sectors, &geometry)) {
+        return geometry;
+    }
+    /* A BIOS doubles the heads until 1024 cylinders reach the disk's end (PROVISIONAL). */
+    while (geometry.heads < 128U &&
+           disk_sectors > CYLINDERS_MOST * geometry.heads * TRACK_SECTORS) {
+        geometry.heads *= 2;
+    }
+    if (disk_sectors > CYLINDERS_MOST * geometry.heads * TRACK_SECTORS) {
+        geometry.heads = 255;
+    }
+
+    return geometry;
 }
 
 static bool is_fat32_type(uint8_t type)
@@ -152,7 +195,7 @@ static bool is_fat32_type(uint8_t type)
     return type == 0x0BU || type == 0x0CU;
 }
 
-void disk_shape_default(uint32_t first, uint32_t sectors, uint8_t type, uint32_t disk_sectors,
+void disk_shape_default(uint32_t first, uint32_t sectors, uint8_t type, DiskGeometry geometry,
                         DiskShape *out)
 {
     static const ClusterSize fat32_sizes[] = {
@@ -181,8 +224,8 @@ void disk_shape_default(uint32_t first, uint32_t sectors, uint8_t type, uint32_t
     write_u16(bpb + BPB_RESERVED, fat32 ? FAT32_RESERVED : 1U);
     bpb[BPB_FATS] = FATS;
     bpb[BPB_MEDIA] = MEDIA_FIXED;
-    write_u16(bpb + BPB_TRACK, TRACK_SECTORS);
-    write_u16(bpb + BPB_HEADS, heads_for(disk_sectors));
+    write_u16(bpb + BPB_TRACK, geometry.sectors);
+    write_u16(bpb + BPB_HEADS, geometry.heads);
     write_u32(bpb + BPB_HIDDEN, first);
     if (fat32) {
         write_u32(bpb + BPB_TOTAL, sectors);

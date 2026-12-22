@@ -123,6 +123,8 @@ typedef struct
     unsigned long partition_type;
     unsigned long mounted;
     unsigned long number;
+    unsigned long heads;
+    unsigned long track_sectors;
 } DiskInformation;
 
 static unsigned long before_call;
@@ -215,7 +217,8 @@ static int is_information(const DiskInformation *information, unsigned long firs
 {
     return information->sectors == DISK_SECTORS && information->partition_first == first &&
            information->partition_sectors == sectors && information->partition_type == type &&
-           information->mounted == mounted && information->number == 0x81;
+           information->mounted == mounted && information->number == 0x81 &&
+           information->heads == 16 && information->track_sectors == 63;
 }
 
 /* The disk as it came: its size, no partition, no volume, nothing in its first sector. */

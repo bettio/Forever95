@@ -39,6 +39,23 @@ typedef struct
     char system[8];
 } DiskShape;
 
+/* A disk as its BIOS cuts it into tracks. */
+typedef struct
+{
+    uint32_t heads;
+    uint32_t sectors;
+} DiskGeometry;
+
+/**
+ * @brief The heads and sectors a disk's BIOS gives it
+ *
+ * By the BIOS's own table when that can be this disk's; else by what a PC's
+ * BIOS gives a disk of its size when it reaches it by sector number.
+ *
+ * @param table The BIOS's fixed disk parameter table, 16 bytes, or NULL for none
+ */
+DiskGeometry disk_shape_geometry(uint32_t disk_sectors, const uint8_t *table);
+
 /**
  * @brief The shape a boot sector gives
  *
@@ -56,9 +73,8 @@ bool disk_shape_read(const uint8_t *sector, DiskShape *out);
  * @param first The partition's first sector
  * @param sectors Its size
  * @param type Its record's type byte
- * @param disk_sectors The disk's size, which decides the heads its BIOS would give it
  */
-void disk_shape_default(uint32_t first, uint32_t sectors, uint8_t type, uint32_t disk_sectors,
+void disk_shape_default(uint32_t first, uint32_t sectors, uint8_t type, DiskGeometry geometry,
                         DiskShape *out);
 
 /**

@@ -536,10 +536,12 @@ extern "C" {
  * requests go by a new record at once, and the drive is mounted again when
  * the lock goes.
  *
- * The information is six words at the address, the sectors not looked at: the
- * disk's sectors; its first FAT partition's first sector, its size and its
+ * The information is eight words at the address, the sectors not looked at:
+ * the disk's sectors; its first FAT partition's first sector, its size and its
  * record's type byte, all 0 for a disk with none; 1 while a volume is
- * mounted; and the number a PC's BIOS would know the disk by, from 80h.
+ * mounted; the number a PC's BIOS would know the disk by, from 80h; and the
+ * heads and the sectors a track that BIOS gives it, which a partition record
+ * counts by.
  */
 #define SYSCALL_DISK 0xF0B0
 #define DISK_CALL_INFORMATION 0
