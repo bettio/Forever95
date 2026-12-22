@@ -197,6 +197,42 @@ DWORD WINAPI g32_SetPaletteEntries(DWORD hpal, DWORD iStart, DWORD cEntries, con
     return set;
 }
 
+/* PALETTEENTRY's peFlags: the entry is the program's to animate. */
+#define PC_RESERVED 0x01U
+
+/*
+ * The entries marked PC_RESERVED take the new colours, the others are left
+ * (PROVISIONAL, as Windows documents it). Nothing drawn changes on a screen
+ * with no palette, and the answer is TRUE whatever is asked (PROVISIONAL).
+ */
+BOOL WINAPI g32_AnimatePalette(DWORD hPal, DWORD iStartIndex, DWORD cEntries, const void *ppe)
+{
+    GuiCall call;
+    GuiGdiObject object;
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    uint8_t *entries = entries_of(hPal);
+    uint32_t held = entries != NULL && is_palette(hPal, &object) ? object.colors : 0;
+
+    for (uint32_t index = 0; index < cEntries && iStartIndex + index < held; index++) {
+        uint8_t *entry = entries + (iStartIndex + index) * PALETTE_ENTRY_SIZE;
+        uint8_t given[PALETTE_ENTRY_SIZE];
+
+        if (!process_copy_in(given, (const uint8_t *) ppe + index * PALETTE_ENTRY_SIZE,
+                             sizeof(given))) {
+            break;
+        }
+        if ((entry[3] & PC_RESERVED) != 0) {
+            memcpy(entry, given, sizeof(given));
+        }
+    }
+
+    gui_gateway_leave(&call);
+
+    return TRUE;
+}
+
 /* New entries are black; the default and halftone palettes keep their size (PROVISIONAL). */
 BOOL WINAPI g32_ResizePalette(DWORD hpal, DWORD nEntries)
 {

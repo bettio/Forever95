@@ -4,6 +4,7 @@ CreatePalette@4
 GetPaletteEntries@16
 SetPaletteEntries@16
 ResizePalette@8
+AnimatePalette@16
 GetNearestPaletteIndex@8
 GetStockObject@4
 DeleteObject@4

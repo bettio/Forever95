@@ -9,9 +9,10 @@
  *
  * Palettes a program makes keep their entries (ADR-250): CreatePalette,
  * GetPaletteEntries, SetPaletteEntries, ResizePalette and
- * GetNearestPaletteIndex, as Paint uses them for its colour box; and a
- * PALETTEINDEX colour drawn through a DC's palette. It reports through its
- * exit status (ADR-029).
+ * GetNearestPaletteIndex, as Paint uses them for its colour box; a
+ * PALETTEINDEX colour drawn through a DC's palette; and AnimatePalette, which
+ * changes the entries made for it alone. It reports through its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -38,6 +39,8 @@ __declspec(dllimport) void *__stdcall CreatePalette(const LOGPALETTE3 *plpal);
 __declspec(dllimport) unsigned int __stdcall GetPaletteEntries(void *hpal, unsigned int iStartIndex,
                                                                unsigned int nEntries,
                                                                PALETTEENTRY *lppe);
+__declspec(dllimport) int __stdcall AnimatePalette(void *hPal, unsigned int iStartIndex,
+                                                   unsigned int cEntries, const PALETTEENTRY *ppe);
 __declspec(dllimport) unsigned int __stdcall SetPaletteEntries(void *hpal, unsigned int iStart,
                                                                unsigned int cEntries,
                                                                const PALETTEENTRY *lppe);
@@ -58,6 +61,7 @@ __declspec(dllimport) unsigned long __stdcall SetTextColor(void *hdc, unsigned l
 __declspec(dllimport) unsigned long __stdcall GetTextColor(void *hdc);
 
 #define DEFAULT_PALETTE 15
+#define PC_RESERVED 0x01
 #define CLR_INVALID 0xFFFFFFFFUL
 #define RGB(r, g, b) ((unsigned long) (r) | ((unsigned long) (g) << 8) | ((unsigned long) (b) << 16))
 #define PALETTEINDEX(i) (0x01000000UL | (unsigned long) (i))
@@ -73,6 +77,42 @@ static int stack_balanced = 1;
 static int entry_is(const PALETTEENTRY *entry, int r, int g, int b)
 {
     return entry->peRed == r && entry->peGreen == g && entry->peBlue == b;
+}
+
+/*
+ * AnimatePalette changes the entries marked PC_RESERVED and leaves the others
+ * (PROVISIONAL), no further than the palette goes; it answers TRUE whatever it
+ * is given.
+ */
+static unsigned long check_animate(void)
+{
+    static const LOGPALETTE3 moving = {
+        0x300, 3, {{1, 2, 3, PC_RESERVED}, {4, 5, 6, 0}, {7, 8, 9, PC_RESERVED}}};
+    static const PALETTEENTRY given[4] = {{20, 0, 0, PC_RESERVED},
+                                          {30, 0, 0, PC_RESERVED},
+                                          {40, 0, 0, PC_RESERVED},
+                                          {50, 0, 0, PC_RESERVED}};
+    PALETTEENTRY read[3];
+    void *palette;
+    int all;
+    int past;
+    int nothing;
+    int first;
+
+    CALL(palette = CreatePalette(&moving));
+    CALL(all = AnimatePalette(palette, 0, 3, given));
+    CALL(GetPaletteEntries(palette, 0, 3, read));
+    first = entry_is(&read[0], 20, 0, 0) && entry_is(&read[1], 4, 5, 6) &&
+            entry_is(&read[2], 40, 0, 0);
+    CALL(past = AnimatePalette(palette, 2, 4, given));
+    CALL(GetPaletteEntries(palette, 0, 3, read));
+    CALL(nothing = AnimatePalette((void *) 0x1234, 0, 1, given));
+    DeleteObject(palette);
+
+    return palette != 0 && all == 1 && past == 1 && nothing == 1 && first &&
+                   entry_is(&read[0], 20, 0, 0) && entry_is(&read[2], 20, 0, 0)
+               ? APP_GUI_PAL_ANIMATE
+               : 0;
 }
 
 void mainCRTStartup(void)
@@ -157,6 +197,7 @@ void mainCRTStartup(void)
     ReleaseDC(0, screen);
     CALL(DeleteObject(palette));
 
+    checks |= check_animate();
     if (stack_balanced) {
         checks |= APP_GUI_PAL_STACK_BALANCE;
     }

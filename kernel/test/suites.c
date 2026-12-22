@@ -12084,6 +12084,7 @@ static const StatusCheck gui_palette_checks[] = {
     {"gui_pal_nearest", APP_GUI_PAL_NEAREST},
     {"gui_pal_index_color", APP_GUI_PAL_INDEX_COLOR},
     {"gui_pal_stack_balance", APP_GUI_PAL_STACK_BALANCE},
+    {"gui_pal_animate", APP_GUI_PAL_ANIMATE},
 };
 
 #define GUI_PALETTE_CHECKS_LEN (sizeof(gui_palette_checks) / sizeof(gui_palette_checks[0]))

@@ -1831,6 +1831,7 @@
 #define APP_GUI_PAL_NEAREST 0x0008
 #define APP_GUI_PAL_INDEX_COLOR 0x0010
 #define APP_GUI_PAL_STACK_BALANCE 0x0020
+#define APP_GUI_PAL_ANIMATE 0x0040
 
 /* gui.gdi_paint, one bit per check the program of Paint's GDI calls makes (ADR-250). */
 #define APP_GUI_GDIP_STACK_BALANCE 0x0001

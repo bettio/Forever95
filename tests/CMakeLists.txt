@@ -18882,6 +18882,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_pal_resize PASS"
             "CHECK: gui_pal_nearest PASS"
             "CHECK: gui_pal_index_color PASS"
+            "CHECK: gui_pal_animate PASS"
             "CHECK: gui_pal_stack_balance PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

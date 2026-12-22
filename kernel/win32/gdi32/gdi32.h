@@ -329,7 +329,8 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(GetEnhMetaFilePaletteEntries)                                                                \
     X(GetEnhMetaFileW)                                                                             \
     X(PlayEnhMetaFile)                                                                             \
-    X(SetWinMetaFileBits)
+    X(SetWinMetaFileBits)                                                                          \
+    X(AnimatePalette)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -506,6 +507,7 @@ DWORD WINAPI g32_GetPaletteEntries(DWORD hpal, DWORD iStartIndex, DWORD nEntries
 DWORD WINAPI g32_CreatePalette(const void *plpal);
 DWORD WINAPI g32_SetPaletteEntries(DWORD hpal, DWORD iStart, DWORD cEntries, const void *lppe);
 BOOL WINAPI g32_ResizePalette(DWORD hpal, DWORD nEntries);
+BOOL WINAPI g32_AnimatePalette(DWORD hPal, DWORD iStartIndex, DWORD cEntries, const void *ppe);
 DWORD WINAPI g32_GetNearestPaletteIndex(DWORD hpal, DWORD crColor);
 DWORD WINAPI g32_GetSystemPaletteEntries(DWORD hdc, DWORD iStartIndex, DWORD nEntries, void *lppe);
 DWORD WINAPI g32_SetSystemPaletteUse(DWORD hdc, DWORD uUsage);
