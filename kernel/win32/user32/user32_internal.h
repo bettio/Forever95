@@ -1101,6 +1101,15 @@ bool user32_track_system_command(const GuiCall *call, uint32_t hwnd, uint32_t co
 /* WM_GETMINMAXINFO's limits for a window, as its program answers them. */
 MINMAXINFO user32_min_max_info(const GuiCall *call, uint32_t hwnd);
 
+/**
+ * @brief A press on a window's caption makes its top-level window the active
+ *        one, by WA_CLICKACTIVE
+ *
+ * @return false when that window is not the active one after it, or the
+ *         window pressed is gone
+ */
+bool user32_caption_activates(const GuiCall *call, uint32_t hwnd);
+
 /* DefWindowProcA's WM_NCLBUTTONDOWN: what pressing that part of the frame asks for. */
 void user32_caption_pressed(const GuiCall *call, uint32_t hwnd, uint32_t hit, uint32_t lparam);
 

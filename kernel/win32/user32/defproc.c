@@ -975,6 +975,9 @@ static void on_ncrbuttondown(const GuiCall *call, uint32_t hwnd, uint32_t wparam
     if (wparam != HTCAPTION && wparam != HTSYSMENU) {
         return;
     }
+    if (wparam == HTCAPTION) {
+        (void) user32_caption_activates(call, hwnd);
+    }
 
     user32_send(call, hwnd, WM_CAPTURECHANGED, 0, 0, NULL);
     user32_send(call, hwnd, WM_CONTEXTMENU, hwnd, lparam, NULL);
@@ -1171,9 +1174,13 @@ uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t mes
         on_windowposchanged(call, window, hwnd, lparam);
         break;
     case WM_MOUSEACTIVATE:
+        /*
+         * A press on the caption activates its window as it is handled, not
+         * before (Q100FOC, nf_click; Q41MDIB, icon_click).
+         */
         result = ask_parent(call, window, message, wparam, lparam);
         if (result == 0) {
-            result = MA_ACTIVATE;
+            result = lparam == pack(HTCAPTION, WM_LBUTTONDOWN) ? MA_NOACTIVATE : MA_ACTIVATE;
         }
         break;
     case WM_SETCURSOR:

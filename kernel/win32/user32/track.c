@@ -641,9 +641,26 @@ static uint32_t button_command(const GuiWindow *window, uint32_t hit)
     }
 }
 
+bool user32_caption_activates(const GuiCall *call, uint32_t hwnd)
+{
+    User32Desktop *state = user32_desktop();
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return false;
+    }
+
+    uint32_t top = gui_window_root(&state->windows, window)->hwnd;
+
+    user32_activate(call, top, WA_CLICKACTIVE);
+
+    return state->active == top && user32_window(hwnd) != NULL;
+}
+
 /*
- * A press on the caption asks to move the window, and one on a sizing
- * border to size it by that edge, both as WM_SYSCOMMAND with the point
+ * A press on the caption activates the window it is of, as a click in its
+ * client does (Q100FOC, nf_click), then asks to move it; one on a sizing
+ * border asks to size it by that edge, both as WM_SYSCOMMAND with the point
  * (Q15NCWIN); a maximized window does neither (drag_max). A caption button
  * pressed and let go over it asks for what it is for, with the point it
  * was let go at (close, maximize, restore). A minimize or maximize button
@@ -655,9 +672,11 @@ void user32_caption_pressed(const GuiCall *call, uint32_t hwnd, uint32_t hit, ui
 {
     const GuiWindow *window = user32_window(hwnd);
 
-    if (window == NULL) {
+    if (window == NULL || (hit == HTCAPTION && !user32_caption_activates(call, hwnd))) {
         return;
     }
+
+    window = user32_window(hwnd);
 
     bool maximized = (window->style & WS_MAXIMIZE) != 0;
 

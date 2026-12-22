@@ -16,7 +16,8 @@
  * started from the Run box closed (Q95LNCH, Q100RUNB).
  *
  * Then how a window comes to have it: one brought to the top is activated
- * before anything of it is drawn.
+ * before anything of it is drawn, and one pressed on its caption as the press
+ * is handled, where a press inside it does so before.
  */
 
 #include "app_checks.h"
@@ -67,12 +68,26 @@ __declspec(dllimport) void *__stdcall GetForegroundWindow(void);
 __declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd, unsigned int wMsgFilterMin,
                                                  unsigned int wMsgFilterMax, unsigned int wRemoveMsg);
 __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
+__declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned long dx,
+                                                 unsigned long dy, unsigned long cButtons,
+                                                 unsigned long dwExtraInfo);
 __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg,
                                                     unsigned int wParam, long lParam);
 
 #define WM_ACTIVATE 0x0006U
 #define WM_ERASEBKGND 0x0014U
+#define WM_MOUSEACTIVATE 0x0021U
 #define WM_NCPAINT 0x0085U
+#define WM_NCLBUTTONDOWN 0x00A1U
+#define WM_LBUTTONDOWN 0x0201U
+#define MA_ACTIVATE 1
+#define MA_NOACTIVATE 3
+#define MOUSEEVENTF_MOVE 0x0001UL
+#define MOUSEEVENTF_LEFTDOWN 0x0002UL
+#define MOUSEEVENTF_LEFTUP 0x0004UL
+#define MOUSEEVENTF_ABSOLUTE 0x8000UL
+#define SCREEN_WIDTH 640UL
+#define SCREEN_HEIGHT 480UL
 #define HWND_TOP ((void *) 0)
 #define WS_POPUP 0x80000000UL
 #define WS_VISIBLE 0x10000000UL
@@ -102,6 +117,14 @@ static struct
     unsigned int drawn;
 } order;
 
+/* A press on a window: what it answered to WM_MOUSEACTIVATE, and who was active as it came. */
+static struct
+{
+    void *window;
+    long answer;
+    void *active;
+} press;
+
 static void note_order(unsigned int message, unsigned int wparam)
 {
     order.count++;
@@ -114,11 +137,22 @@ static void note_order(unsigned int message, unsigned int wparam)
 
 static long __stdcall procedure(void *hwnd, unsigned int message, unsigned int wparam, long lparam)
 {
+    long answer;
+
     if (hwnd == order.window && hwnd != 0) {
         note_order(message, wparam);
     }
+    if (hwnd == press.window && hwnd != 0 &&
+        (message == WM_NCLBUTTONDOWN || message == WM_LBUTTONDOWN)) {
+        press.active = GetForegroundWindow();
+    }
 
-    return DefWindowProcA(hwnd, message, wparam, lparam);
+    answer = DefWindowProcA(hwnd, message, wparam, lparam);
+    if (hwnd == press.window && hwnd != 0 && message == WM_MOUSEACTIVATE) {
+        press.answer = answer;
+    }
+
+    return answer;
 }
 
 /* Everything posted or left so far, handled. */
@@ -184,6 +218,46 @@ static unsigned long check_drawn_after(void)
 
     return order.activated != 0 && order.drawn > order.activated ? APP_GUI_ACTIVATION_DRAWN_AFTER
                                                                  : 0;
+}
+
+static void click_at(unsigned long x, unsigned long y)
+{
+    mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE,
+                (x * 65536UL + SCREEN_WIDTH - 1) / SCREEN_WIDTH,
+                (y * 65536UL + SCREEN_HEIGHT - 1) / SCREEN_HEIGHT, 0, 0);
+    mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+    mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+    pump();
+}
+
+/*
+ * A press on an inactive window's caption finds the other one active still,
+ * and leaves it active itself (Q100FOC, nf_click); one inside it comes to a
+ * window active already.
+ */
+static unsigned long check_caption(void)
+{
+    void *pressed = made_active("p", 60);
+    void *other = made_active("o", 300);
+    int on_caption;
+    int inside;
+
+    app_fill(&press, 0, sizeof(press));
+    press.window = pressed;
+    click_at(140, 52);
+    on_caption = press.answer == MA_NOACTIVATE && press.active == other &&
+                 GetForegroundWindow() == pressed;
+    SetForegroundWindow(other);
+    pump();
+    click_at(140, 120);
+    inside = press.answer == MA_ACTIVATE && press.active == pressed &&
+             GetForegroundWindow() == pressed;
+    press.window = 0;
+    DestroyWindow(pressed);
+    DestroyWindow(other);
+    pump();
+
+    return on_caption && inside ? APP_GUI_ACTIVATION_CAPTION : 0;
 }
 
 void mainCRTStartup(void)
@@ -319,6 +393,7 @@ void mainCRTStartup(void)
     }
 
     checks |= check_drawn_after();
+    checks |= check_caption();
 
     /* Only the taskbar and a desktop left, a tool window under everything, never active. */
     void *desktop = CreateWindowExA(WS_EX_TOOLWINDOW, class_name, "p", WS_POPUP, 0, 0, 640, 480, 0,
