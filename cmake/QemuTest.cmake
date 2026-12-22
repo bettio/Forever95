@@ -24,6 +24,9 @@
 # harness's 64. TIMEOUT is the harness's timeout in seconds, for a program
 # that runs longer than the default by design; CTest's grows with it.
 #
+# REAL_TIME is the reason why a test keeps the host's time when the others skip
+# what their guests only wait through (FOREVER95_SKIP_IDLE, ADR-633).
+#
 # VGA names QEMU's display card (std, cirrus, none), its default unless given.
 # ALSO_CPU names a QEMU CPU model to run the same image on as a second test,
 # <NAME>.<model>, labelled cpu<model>. QEMU's default model is otherwise the
@@ -221,7 +224,7 @@ function(forever95_build_boot_image)
 endfunction()
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT;SLAVE_SNAPSHOT" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SOUND;SOUND_EXPECT;CD_MEDIA"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT;SLAVE_SNAPSHOT" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;REAL_TIME;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SOUND;SOUND_EXPECT;CD_MEDIA"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS;BOOT_EXPECT;CD" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -437,6 +440,18 @@ function(forever95_add_qemu_test)
         endif()
     endif()
 
+    # With FOREVER95_SKIP_IDLE in the environment, the time a guest only waits
+    # through is skipped (ADR-633), where nothing outside the guest goes by
+    # the host's time: injected input, a disk, a CD, a sound card and a
+    # screendump do, and would find the guest far ahead of them. REAL_TIME
+    # keeps another test out, and is the reason.
+    set(idle_label "")
+    if(NOT (TEST_REAL_TIME OR TEST_INPUT_SCRIPT OR TEST_DRIVE OR TEST_SLAVE_DRIVE OR TEST_CD OR
+            TEST_SOUND OR TEST_BOOTS OR TEST_SCREENDUMP OR TEST_SHOT_DUMPS OR TEST_ISO))
+        list(APPEND harness_args --may-skip-idle)
+        set(idle_label "skips_idle;")
+    endif()
+
     set(library_names "")
     foreach(library IN LISTS TEST_LIBRARIES)
         get_filename_component(library_name "${library}" NAME)
@@ -512,7 +527,7 @@ function(forever95_add_qemu_test)
 
     set_tests_properties(${TEST_NAME} PROPERTIES
         TIMEOUT ${ctest_timeout}
-        LABELS "qemu;${TEST_LABELS}")
+        LABELS "qemu;${idle_label}${TEST_LABELS}")
 
     if(TEST_ALSO_CPU)
         set(twin "${TEST_NAME}.${TEST_ALSO_CPU}")
@@ -523,7 +538,7 @@ function(forever95_add_qemu_test)
 
         set_tests_properties(${twin} PROPERTIES
             TIMEOUT ${ctest_timeout}
-            LABELS "qemu;cpu${TEST_ALSO_CPU};${TEST_LABELS}")
+            LABELS "qemu;cpu${TEST_ALSO_CPU};${idle_label}${TEST_LABELS}")
     endif()
 endfunction()
 

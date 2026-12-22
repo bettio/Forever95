@@ -755,6 +755,7 @@ forever95_add_qemu_test(
 forever95_add_qemu_test(
     NAME timer.kernel_work
     APP "${FOREVER95_MODULE_PROBE}"
+    REAL_TIME "reads the PC's clock for seconds on end, and never waits"
     LABELS "sched;irq"
     ALSO_CPU 486
     EXPECT
@@ -6990,6 +6991,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     forever95_add_qemu_test(
         NAME irq.stress
         APP "${FOREVER95_APP_SPIN_a_FIXTURE}"
+        REAL_TIME "reads the PC's clock for a second on end, and never waits"
         LABELS "irq;sched;thread"
         EXPECT
             "CHECK: stress_time_kept PASS"
@@ -7373,6 +7375,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     forever95_add_qemu_test(
         NAME sched.kernel_time
         APP "${ktime_fixture}"
+        REAL_TIME "copies for a second by the PC's clock, and never waits"
         MEMORY 128
         TIMEOUT 60
         LABELS "sched;thread"
@@ -25814,6 +25817,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         # and CLI; the timer's rate, its counts, and a quarter count's four
         # interrupts a tick, with tolerances for a second's timing; INT 10h's
         # text services and the VGA's ports, read back from video memory.
+        set(dos_tmr_real_time REAL_TIME "counts the timer's ticks in loops that never wait")
         foreach(program bios tmr vid)
             string(TOUPPER "D1${program}" name)
             forever95_add_runtime_test(
@@ -25822,6 +25826,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
                 LABELS "runtime;process;win32"
                 TIMEOUT 60
+                ${dos_${program}_real_time}
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/${name}.txt"
                 EXPECT
                     "APP: entered"
@@ -26779,6 +26784,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 forever95_add_qemu_test(
                     NAME gui.w16_setup
                     SUITE gui.w16_watch
+                    REAL_TIME "a long run of 16-bit code, with few waits"
                     APP "${FOREVER95_APP_W16_WATCH_FIXTURE}"
                     SYSTEM c_drive
                     LIBRARIES "${w16_setup_disk}"

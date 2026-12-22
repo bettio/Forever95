@@ -48,6 +48,11 @@ disk's copy (--disk-put, --disk-file) need a disk. A slave the run only reads
 (--slave-snapshot) is the build's own, opened with QEMU's snapshot=on, and
 needs a slave.
 
+The time a guest only waits through is skipped when a test allows it
+(--may-skip-idle) and the environment asks for it (FOREVER95_SKIP_IDLE), never
+for one of the two alone, and the PC's clock then goes with the guest's time,
+whatever date it starts from.
+
   test_run_qemu_test.py TOOLS_DIR WORK_DIR
 """
 import argparse
@@ -443,6 +448,29 @@ def main():
     with_card = command(None, None, None, "cirrus")
     expect("the card named", with_card[with_card.index("-vga") + 1] == "cirrus")
     expect("no card unless named", "-vga" not in command(None, None, None))
+
+    # The time a guest only waits through (ADR-633).
+    def clocked(may_skip_idle, asked, rtc=None):
+        args = argparse.Namespace(qemu="qemu", memory=64, cpu=None, rtc=rtc, qmp_socket=None,
+                                  drive_copy=None, slave_copy=None, iso=None, kernel="k",
+                                  append=None, initrd=None, vga=None,
+                                  may_skip_idle=may_skip_idle)
+        os.environ.pop("FOREVER95_SKIP_IDLE", None)
+        if asked:
+            os.environ["FOREVER95_SKIP_IDLE"] = "1"
+        built = harness.build_command(args)
+        os.environ.pop("FOREVER95_SKIP_IDLE", None)
+        return (built[built.index("-icount") + 1] if "-icount" in built else None,
+                [built[at + 1] for at, word in enumerate(built) if word == "-rtc"])
+
+    date = "2026-11-19T10:04:00"
+    expect("idle time is skipped, the PC's clock with it, where a test allows it and it is asked",
+           clocked(True, True) == ("shift=0,sleep=off", ["clock=vm"]) and
+           clocked(True, True, date) == ("shift=0,sleep=off", [f"base={date},clock=vm"]))
+    expect("idle time is kept for a test that does not allow it, and when nobody asks",
+           clocked(False, True, date) == (None, [f"base={date}"]) and
+           clocked(True, False, date) == (None, [f"base={date}"]) and
+           clocked(True, False) == (None, []))
 
     # A run's disk copy: 4 MiB with two blocks of data and free space at its
     # end, copied over a longer file an earlier run left there.
