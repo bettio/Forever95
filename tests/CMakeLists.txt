@@ -19355,6 +19355,39 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # What PeekMessageA without PM_REMOVE sees of the mouse and the keyboard: an
+    # MFC program calls GetMessageA only once it has seen something.
+    forever95_build_pe_fixture(
+        NAME app_gui_peek_input
+        SOURCE app_gui_peek_input.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_peek_input.def
+        PROFILE minimal
+        OUT_VARIABLE gui_peek_input_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.peek_input
+        ALSO_CPU 486
+        APP "${gui_peek_input_fixture}"
+        LABELS "gui;win32"
+        TIMEOUT 20
+        EXPECT
+            "TEST_BEGIN: gui.peek_input"
+            "CHECK: gui_peek_press PASS"
+            "CHECK: gui_peek_taken PASS"
+            "CHECK: gui_peek_double PASS"
+            "CHECK: gui_peek_frame PASS"
+            "CHECK: gui_peek_again PASS"
+            "CHECK: gui_peek_disabled PASS"
+            "CHECK: gui_peek_key PASS"
+            "CHECK: gui_peek_switch PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A popup menu's loop hands the program its timers while it runs, and a
     # timer chooses an item with the keyboard from inside TrackPopupMenu; a
     # window invalidated from WM_ENTERIDLE is painted while the menu stays

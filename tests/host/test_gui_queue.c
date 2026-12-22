@@ -431,7 +431,8 @@ static uint32_t look(uint32_t now, MSG *message)
 
 /*
  * PM_NOREMOVE: each kind is seen where take would find it and is still there
- * afterwards, a timer's due time included; input is never looked at.
+ * afterwards, a timer's due time included; input is passed over, and is the
+ * caller's to look at.
  */
 static void test_look(void)
 {
@@ -457,8 +458,18 @@ static void test_look(void)
     host_expect("a timer seen when due", look(11, &message) == WM_TIMER);
     host_expect("keeps its due time", take(&anything, 11, &message) == WM_TIMER);
 
+    host_expect("no input is in front", gui_queue_input_front(&queue) == NULL);
     input(window->hwnd, WM_MOUSEMOVE, 1, 1);
-    host_expect("input is not looked at", look(16, &message) == 0);
+    input(window->hwnd, WM_LBUTTONDOWN, 2, 1);
+    host_expect("input is passed over", look(16, &message) == 0);
+    host_expect("and is there for its window to be asked",
+                gui_queue_input_front(&queue)->message == WM_MOUSEMOVE);
+    gui_queue_input_drop(&queue);
+    host_expect("dropped, the next is in front",
+                gui_queue_input_front(&queue)->message == WM_LBUTTONDOWN);
+    gui_queue_input_drop(&queue);
+    gui_queue_input_drop(&queue);
+    host_expect("and then none", gui_queue_input_front(&queue) == NULL && queue.input_count == 0);
     invalidate(window);
     host_expect("the paint behind it is", look(16, &message) == WM_PAINT);
 }

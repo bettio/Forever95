@@ -205,13 +205,19 @@ void gui_set_double_click_time(uint32_t milliseconds)
     double_click_ms = milliseconds;
 }
 
+bool gui_double_click_ahead(const GuiDoubleClick *last, uint32_t message, uint32_t hwnd,
+                            uint32_t hit, uint32_t time, int32_t x, int32_t y, int32_t width,
+                            int32_t height)
+{
+    return last->hwnd != 0 && last->message == message && last->hwnd == hwnd && last->hit == hit &&
+           time - last->time < double_click_ms && x >= last->x - width / 2 &&
+           x < last->x + width / 2 && y >= last->y - height / 2 && y < last->y + height / 2;
+}
+
 bool gui_double_click(GuiDoubleClick *last, uint32_t message, uint32_t hwnd, uint32_t hit,
                       uint32_t time, int32_t x, int32_t y, int32_t width, int32_t height)
 {
-    bool second = last->hwnd != 0 && last->message == message && last->hwnd == hwnd &&
-                  last->hit == hit && time - last->time < double_click_ms &&
-                  x >= last->x - width / 2 && x < last->x + width / 2 &&
-                  y >= last->y - height / 2 && y < last->y + height / 2;
+    bool second = gui_double_click_ahead(last, message, hwnd, hit, time, x, y, width, height);
 
     if (second) {
         last->hwnd = 0;

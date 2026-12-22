@@ -201,6 +201,14 @@ typedef struct GuiDoubleClick
 bool gui_double_click(GuiDoubleClick *last, uint32_t message, uint32_t hwnd, uint32_t hit,
                       uint32_t time, int32_t x, int32_t y, int32_t width, int32_t height);
 
+/**
+ * @brief Whether gui_double_click would say so of a press that is only looked
+ *        at: the next one is still held against the same press
+ */
+bool gui_double_click_ahead(const GuiDoubleClick *last, uint32_t message, uint32_t hwnd,
+                            uint32_t hit, uint32_t time, int32_t x, int32_t y, int32_t width,
+                            int32_t height);
+
 #ifdef __cplusplus
 }
 #endif

@@ -378,6 +378,11 @@ static void test_double_click(void)
     memset(&last, 0, sizeof(last));
     host_expect("a first press is not one",
                 !gui_double_click(&last, WM_LBUTTONDOWN, 0x282, 1, 1000, 50, 50, 4, 4));
+    host_expect("the second is, looked at as often as one likes",
+                gui_double_click_ahead(&last, WM_LBUTTONDOWN, 0x282, 1, 1490, 50, 50, 4, 4) &&
+                    gui_double_click_ahead(&last, WM_LBUTTONDOWN, 0x282, 1, 1490, 50, 50, 4, 4));
+    host_expect("and a press looked at elsewhere is not",
+                !gui_double_click_ahead(&last, WM_LBUTTONDOWN, 0x2A2, 1, 1490, 50, 50, 4, 4));
     host_expect("the second is",
                 gui_double_click(&last, WM_LBUTTONDOWN, 0x282, 1, 1490, 50, 50, 4, 4));
     host_expect("a third starts over, however soon",

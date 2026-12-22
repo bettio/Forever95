@@ -704,6 +704,26 @@ uint32_t user32_input_waiting_kind(uint32_t tid);
 /* Make raw input into what its window is told, on the window's own thread. */
 bool user32_cook_input(const GuiCall *call, MSG *message);
 
+/* What a look at the input that removes nothing comes to. */
+typedef enum
+{
+    /* None for the caller, or none its filter lets through. */
+    InputLookNothing,
+    /* A message, which is still to be taken. */
+    InputLookFound,
+    /* What was in front has gone: the queue is to be looked at again. */
+    InputLookAgain
+} input_look_t;
+
+/**
+ * @brief The front of the input, if it is for one of the caller's windows, as
+ *        the message it will be, left where it is
+ *
+ * @param[out] out Receives the message when one is found
+ */
+input_look_t user32_look_at_input(const GuiCall *call, GuiQueue *queue, const GuiFilter *filter,
+                                  MSG *out);
+
 /*
  * Post a message to the thread of the window it names, or to the caller's
  * for none, as PostMessageA does.
@@ -1548,6 +1568,14 @@ void user32_dde_carry_take(const GuiCall *call, MSG *message);
  * @return false when nothing is delivered for it
  */
 bool user32_switch_key(const GuiCall *call, MSG *message);
+
+/**
+ * @brief A key only looked at: the message user32_switch_key would make of it,
+ *        and nothing done
+ *
+ * @return false when nothing would be delivered for it
+ */
+bool user32_switch_look(MSG *message);
 
 /** @brief Activate the window Alt+Tab chose, if this thread delivered Alt's release */
 void user32_switch_settle(const GuiCall *call);

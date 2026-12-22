@@ -334,9 +334,22 @@ static void control_escape(void)
     (void) k32_start_command("TASKMAN.EXE", NULL, SW_SHOWNORMAL);
 }
 
-bool user32_switch_key(const GuiCall *call, MSG *message)
+/* What a key is to the switching, told from the keys as they are: nothing is done yet. */
+typedef enum
 {
-    User32Switch *state = switching();
+    SwitchNoKey,
+    SwitchTab,
+    SwitchCloseBox,
+    SwitchAltEscape,
+    SwitchControlEscape,
+    SwitchReleaseKept,
+    SwitchEscapeUp,
+    SwitchAltUp
+} switch_key_t;
+
+static switch_key_t key_of(const MSG *message)
+{
+    const User32Switch *state = switching();
     uint32_t vk = message->wParam;
     bool down = message->message == WM_KEYDOWN || message->message == WM_SYSKEYDOWN;
     bool alt = (message->lParam & KEY_ALT_DOWN) != 0;
@@ -347,53 +360,102 @@ bool user32_switch_key(const GuiCall *call, MSG *message)
      * each is delivered as any other (ADR-294).
      */
     if (user32_window(user32_desktop()->system_modal) != NULL) {
-        return true;
+        return SwitchNoKey;
     }
     if (vk == VK_TAB && down && alt && !control) {
-        tab(call, key_down(VK_SHIFT));
-        return false;
+        return SwitchTab;
     }
     if (vk == VK_ESCAPE && down && state->open) {
-        close_box();
-        return false;
+        return SwitchCloseBox;
     }
     if (vk == VK_ESCAPE && down && alt && !control) {
-        alt_escape(call);
-        return false;
+        return SwitchAltEscape;
     }
     if (vk == VK_ESCAPE && down && control && !alt) {
-        control_escape();
-        return false;
+        return SwitchControlEscape;
     }
     /* Ctrl+Esc's Esc comes up as a system key (Q84SWCH ctrlesc 02). */
     if (vk == VK_ESCAPE && !down && state->escape_up_system) {
-        state->escape_up_system = false;
-        message->message = WM_SYSKEYUP;
-        return true;
+        return SwitchEscapeUp;
     }
     /* Tab's and Esc's releases while Alt switches are never delivered (tabesc, altesc1). */
     if ((vk == VK_TAB || vk == VK_ESCAPE) && !down && state->alt_used) {
-        return false;
+        return SwitchReleaseKept;
     }
-    /*
-     * Alt's release after switching comes to the window it is for as
-     * WM_KEYUP, the box going first; the window chosen is activated once
-     * that has been delivered (alttab 04-29, tabesc 04).
-     */
-    if (vk == VK_MENU && !down && state->alt_used) {
-        bool was_open = state->open;
 
-        state->alt_used = false;
-        message->message = WM_KEYUP;
-        if (was_open) {
-            close_box();
-            state->activate = state->windows[state->chosen];
-            state->activate_tid = call->context.tid;
-        }
+    return vk == VK_MENU && !down && state->alt_used ? SwitchAltUp : SwitchNoKey;
+}
+
+/*
+ * Alt's release after switching comes to the window it is for as WM_KEYUP,
+ * the box going first; the window chosen is activated once that has been
+ * delivered (alttab 04-29, tabesc 04).
+ */
+static void alt_up(const GuiCall *call)
+{
+    User32Switch *state = switching();
+    bool was_open = state->open;
+
+    state->alt_used = false;
+    if (was_open) {
+        close_box();
+        state->activate = state->windows[state->chosen];
+        state->activate_tid = call->context.tid;
+    }
+}
+
+bool user32_switch_look(MSG *message)
+{
+    switch (key_of(message)) {
+    case SwitchNoKey:
         return true;
+    case SwitchEscapeUp:
+        message->message = WM_SYSKEYUP;
+        return true;
+    case SwitchAltUp:
+        message->message = WM_KEYUP;
+        return true;
+    case SwitchTab:
+    case SwitchCloseBox:
+    case SwitchAltEscape:
+    case SwitchControlEscape:
+    case SwitchReleaseKept:
+        break;
     }
 
-    return true;
+    return false;
+}
+
+bool user32_switch_key(const GuiCall *call, MSG *message)
+{
+    switch_key_t key = key_of(message);
+    bool delivered = user32_switch_look(message);
+
+    switch (key) {
+    case SwitchTab:
+        tab(call, key_down(VK_SHIFT));
+        break;
+    case SwitchCloseBox:
+        close_box();
+        break;
+    case SwitchAltEscape:
+        alt_escape(call);
+        break;
+    case SwitchControlEscape:
+        control_escape();
+        break;
+    case SwitchEscapeUp:
+        switching()->escape_up_system = false;
+        break;
+    case SwitchAltUp:
+        alt_up(call);
+        break;
+    case SwitchReleaseKept:
+    case SwitchNoKey:
+        break;
+    }
+
+    return delivered;
 }
 
 /*

@@ -257,10 +257,25 @@ bool gui_queue_take(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filte
                     uint32_t time, MSG *out, bool *input_out);
 
 /**
+ * @brief Whether a filter lets a message through
+ */
+bool gui_filter_allows(const GuiFilter *filter, uint32_t hwnd, uint32_t message);
+
+/**
+ * @brief The oldest input the queue holds, still raw, or NULL
+ */
+const MSG *gui_queue_input_front(const GuiQueue *queue);
+
+/**
+ * @brief Drop what gui_queue_input_front answers
+ */
+void gui_queue_input_drop(GuiQueue *queue);
+
+/**
  * @brief Find what gui_queue_take would take next, and leave it there
  *
- * Input is not looked at: a record is only made into its window's message
- * once taken.
+ * Input is not looked at: which message it is has to be asked of its window,
+ * which the caller does, before the paints and timers this finds.
  *
  * @return false when nothing but input, if anything, is there
  */

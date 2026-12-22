@@ -273,18 +273,13 @@ uint32_t user32_input_waiting_kind(uint32_t tid)
 }
 
 /*
- * One record at a time, and only when it is for one of the caller's own
- * windows: a thread that takes its record and acts on it, taking the
- * capture say, has done so before the next one is placed (ADR-083). A
- * record for another thread's window waits for that thread, which is woken.
+ * The front of the system's input as the message it is claimed as, when it is
+ * for one of the caller's own windows. One under no window is dropped on the
+ * way; one for another thread's waits for that thread, which is woken.
  */
-void user32_claim_input(const GuiCall *call, GuiQueue *queue)
+static bool front_for_caller(const GuiCall *call, MSG *claimed_out)
 {
     GuiInputQueue *input = &user32_desktop()->input;
-
-    if (queue->input_count != 0) {
-        return;
-    }
 
     for (const GuiInputRecord *head = gui_input_queue_peek(input); head != NULL;
          head = gui_input_queue_peek(input)) {
@@ -301,7 +296,7 @@ void user32_claim_input(const GuiCall *call, GuiQueue *queue)
         }
         if (target->owner_tid != call->context.tid) {
             user32_queue_changed(target->owner_tid);
-            return;
+            return false;
         }
 
         MSG claimed = {
@@ -313,14 +308,30 @@ void user32_claim_input(const GuiCall *call, GuiQueue *queue)
             claimed.wParam = head->vk;
             claimed.lParam = head->lparam;
         }
+        *claimed_out = claimed;
+        return true;
+    }
 
-        gui_lock();
-        (void) gui_queue_input(queue, &claimed);
-        gui_unlock();
-        gui_input_queue_pop(input);
-        wake_head_owner();
+    return false;
+}
+
+/*
+ * One record at a time: a thread that takes its record and acts on it, taking
+ * the capture say, has done so before the next one is placed (ADR-083).
+ */
+void user32_claim_input(const GuiCall *call, GuiQueue *queue)
+{
+    MSG claimed;
+
+    if (queue->input_count != 0 || !front_for_caller(call, &claimed)) {
         return;
     }
+
+    gui_lock();
+    (void) gui_queue_input(queue, &claimed);
+    gui_unlock();
+    gui_input_queue_pop(&user32_desktop()->input);
+    wake_head_owner();
 }
 
 /*
@@ -513,10 +524,92 @@ static uint32_t size_grip_owner(uint32_t hwnd, uint32_t hit)
 }
 
 /*
+ * The window that has the pointer at a message's place, and its part there:
+ * WM_NCHITTEST, passed on while a window answers HTTRANSPARENT. The answer is
+ * whether anything is delivered.
+ */
+static bool ask_where(const GuiCall *call, const MSG *message, uint32_t *hwnd_out,
+                      uint32_t *hit_out)
+{
+    User32Desktop *state = user32_desktop();
+    uint32_t hwnd = message->hwnd;
+    int32_t x = message->pt.x;
+    int32_t y = message->pt.y;
+    uint32_t hit;
+
+    /*
+     * A disabled top-level window is told only that the pointer is over it,
+     * in error, and nothing is delivered (Q21MBOX, mb_owner_click).
+     */
+    const GuiWindow *root = gui_window_root(&state->windows, user32_window(hwnd));
+
+    if (root != NULL && (root->style & WS_DISABLED) != 0) {
+        user32_send(call, root->hwnd, WM_SETCURSOR, root->hwnd, pack(HTERROR, message->message),
+                    NULL);
+        return false;
+    }
+
+    for (;;) {
+        hit = HTNOWHERE;
+        user32_send(call, hwnd, WM_NCHITTEST, 0, pack(x, y), &hit);
+        if (hit != HTTRANSPARENT) {
+            break;
+        }
+
+        /*
+         * A child that lets the pointer through hands it to what lies
+         * under it there: a sibling below it, as deep as the point goes,
+         * and failing one its parent (GALLERY: the tab control's display
+         * area over the page under it; a group box over nothing, the
+         * dialog).
+         */
+        const GuiWindow *window = user32_window(hwnd);
+        const GuiWindow *under =
+            window != NULL ? gui_window_below_at(&state->windows, window, x, y) : NULL;
+        const GuiWindow *next =
+            under != NULL ? under
+                          : (window != NULL ? gui_window_parent(&state->windows, window) : NULL);
+
+        if (next == NULL || next->owner_tid != call->context.tid) {
+            return false;
+        }
+        hwnd = next->hwnd;
+    }
+
+    *hwnd_out = size_grip_owner(hwnd, hit);
+    *hit_out = hit;
+
+    return true;
+}
+
+/*
+ * A mouse message as its window is given it. Only this one is the double
+ * click: what was sent on the way still named the press (Q22MEMO dbl_third).
+ * A client gets one only if its class asks for them; the frame always does
+ * (bar_down2).
+ */
+static void give_pointer(MSG *message, const GuiWindow *window, uint32_t hit, bool second)
+{
+    uint32_t given = message->message;
+
+    if (second && (hit != HTCLIENT || (window->class_style & CS_DBLCLKS) != 0)) {
+        given += WM_LBUTTONDBLCLK - WM_LBUTTONDOWN;
+    }
+    message->hwnd = window->hwnd;
+    if (hit != HTCLIENT) {
+        message->message = given - WM_MOUSEMOVE + WM_NCMOUSEMOVE;
+        message->wParam = hit;
+        return;
+    }
+
+    message->message = given;
+    message->lParam = pack(message->pt.x - window->client.left, message->pt.y - window->client.top);
+}
+
+/*
  * What Windows 95 sends on the way to delivering a mouse message (Q11CLICK,
- * Q12BUTN): WM_NCHITTEST, passed on to the parent while a window answers
- * HTTRANSPARENT; for a press, WM_PARENTNOTIFY to a child's parents, then
- * WM_MOUSEACTIVATE and the activation it asks for; then WM_SETCURSOR. A
+ * Q12BUTN): WM_NCHITTEST; for a press, WM_PARENTNOTIFY to a child's parents,
+ * then WM_MOUSEACTIVATE and the activation it asks for; then WM_SETCURSOR. A
  * window holding the capture is asked none of it: the message is its
  * client's wherever the pointer is. Elsewhere than a client the message is
  * the non-client one, with the hit test in wParam and the point on the
@@ -549,46 +642,10 @@ bool user32_cook_input(const GuiCall *call, MSG *message)
     button_state(state->key_state, raw);
     user32_pointer_taken(call);
 
-    /*
-     * A disabled top-level window is told only that the pointer is over it,
-     * in error, and nothing is delivered (Q21MBOX, mb_owner_click).
-     */
-    const GuiWindow *root = gui_window_root(&state->windows, window);
-
-    if (state->capture != hwnd && root != NULL && (root->style & WS_DISABLED) != 0) {
-        user32_send(call, root->hwnd, WM_SETCURSOR, root->hwnd, pack(HTERROR, raw), NULL);
-        return false;
-    }
-
     if (state->capture != hwnd) {
-        for (;;) {
-            hit = HTNOWHERE;
-            user32_send(call, hwnd, WM_NCHITTEST, 0, pack(x, y), &hit);
-            if (hit != HTTRANSPARENT) {
-                break;
-            }
-
-            /*
-             * A child that lets the pointer through hands it to what lies
-             * under it there: a sibling below it, as deep as the point goes,
-             * and failing one its parent (GALLERY: the tab control's display
-             * area over the page under it; a group box over nothing, the
-             * dialog).
-             */
-            window = user32_window(hwnd);
-            const GuiWindow *under =
-                window != NULL ? gui_window_below_at(&state->windows, window, x, y) : NULL;
-            const GuiWindow *next =
-                under != NULL
-                    ? under
-                    : (window != NULL ? gui_window_parent(&state->windows, window) : NULL);
-
-            if (next == NULL || next->owner_tid != call->context.tid) {
-                return false;
-            }
-            hwnd = next->hwnd;
+        if (!ask_where(call, message, &hwnd, &hit)) {
+            return false;
         }
-        hwnd = size_grip_owner(hwnd, hit);
 
         /*
          * A press on a child's own scroll bar is told as well (Q22MEMO,
@@ -614,30 +671,114 @@ bool user32_cook_input(const GuiCall *call, MSG *message)
         return false;
     }
 
-    /*
-     * Only the message delivered is the double click: what was sent on the
-     * way still named the press (Q22MEMO dbl_third). A client gets one only
-     * if its class asks for them; the frame always does (bar_down2).
-     */
-    if (gui_pointer_is_press(raw) &&
-        gui_double_click(&state->double_click, raw, hwnd, hit, message->time, x, y,
-                         gui_metric(GUI_SM_CXDOUBLECLK), gui_metric(GUI_SM_CYDOUBLECLK)) &&
-        (hit != HTCLIENT || (window->class_style & CS_DBLCLKS) != 0)) {
-        raw += WM_LBUTTONDBLCLK - WM_LBUTTONDOWN;
-    }
+    bool second = gui_pointer_is_press(raw) &&
+                  gui_double_click(&state->double_click, raw, hwnd, hit, message->time, x, y,
+                                   gui_metric(GUI_SM_CXDOUBLECLK), gui_metric(GUI_SM_CYDOUBLECLK));
 
-    message->hwnd = hwnd;
     state->pointer_window = hwnd;
-    if (hit != HTCLIENT) {
-        message->message = raw - WM_MOUSEMOVE + WM_NCMOUSEMOVE;
-        message->wParam = hit;
-        return true;
-    }
-
-    message->message = raw;
-    message->lParam = pack(x - window->client.left, y - window->client.top);
+    give_pointer(message, window, hit, second);
 
     return true;
+}
+
+/* The caller's oldest input: what it claimed and passed over, else the front of the system's. */
+static bool front_of_input(const GuiCall *call, const GuiQueue *queue, MSG *front_out)
+{
+    const MSG *claimed = gui_queue_input_front(queue);
+
+    if (claimed == NULL) {
+        return front_for_caller(call, front_out);
+    }
+    *front_out = *claimed;
+
+    return true;
+}
+
+static bool look_at_key(const GuiCall *call, MSG *message)
+{
+    const GuiWindow *window = user32_window(message->hwnd);
+
+    return user32_switch_look(message) && window != NULL && window->owner_tid == call->context.tid;
+}
+
+static bool look_at_pointer(const GuiCall *call, MSG *message)
+{
+    const User32Desktop *state = user32_desktop();
+    const GuiWindow *window = user32_window(message->hwnd);
+    uint32_t hwnd = message->hwnd;
+    uint32_t hit = HTCLIENT;
+
+    if (window == NULL || window->owner_tid != call->context.tid ||
+        (state->capture != hwnd && !ask_where(call, message, &hwnd, &hit))) {
+        return false;
+    }
+
+    window = user32_window(hwnd);
+    if (window == NULL) {
+        return false;
+    }
+
+    bool second =
+        gui_pointer_is_press(message->message) &&
+        gui_double_click_ahead(&state->double_click, message->message, hwnd, hit, message->time,
+                               message->pt.x, message->pt.y, gui_metric(GUI_SM_CXDOUBLECLK),
+                               gui_metric(GUI_SM_CYDOUBLECLK));
+
+    give_pointer(message, window, hit, second);
+
+    return true;
+}
+
+/*
+ * PeekMessageA without PM_REMOVE is told of a key as it is (Q100WORD, peek),
+ * and of the pointer as on Windows 95 (PROVISIONAL): the window is asked where
+ * the pointer is, and nothing more happens until the message is taken. No
+ * parent hears of a press, nothing is activated, no cursor is set, and
+ * GetKeyState and the next double click do not change. The record stays in the
+ * system's queue, its window decided again as it is taken, since what is done
+ * meanwhile may move the capture or the focus.
+ *
+ * What would come to nothing is taken at once, or it would hide what is
+ * behind it: a key that switches windows, the pointer over a disabled window.
+ */
+input_look_t user32_look_at_input(const GuiCall *call, GuiQueue *queue, const GuiFilter *filter,
+                                  MSG *out)
+{
+    MSG front;
+    MSG still;
+    bool key;
+    bool found;
+
+    if (!front_of_input(call, queue, &front) ||
+        !gui_filter_allows(filter, front.hwnd, front.message)) {
+        return InputLookNothing;
+    }
+
+    *out = front;
+    key = gui_keyboard_is_key_message(front.message);
+    found = key ? look_at_key(call, out) : look_at_pointer(call, out);
+
+    /* The window that was asked may have taken the record itself, or moved things about. */
+    if (!front_of_input(call, queue, &still) || memcmp(&front, &still, sizeof(front)) != 0) {
+        return InputLookAgain;
+    }
+    if (found) {
+        return InputLookFound;
+    }
+
+    if (gui_queue_input_front(queue) != NULL) {
+        gui_queue_input_drop(queue);
+    } else {
+        gui_input_queue_pop(&user32_desktop()->input);
+    }
+    if (key) {
+        (void) user32_cook_input(call, &front);
+    } else {
+        button_state(user32_desktop()->key_state, front.message);
+        user32_pointer_taken(call);
+    }
+
+    return InputLookAgain;
 }
 
 /* A second producer beside the devices' top halves, each push one step against them. */

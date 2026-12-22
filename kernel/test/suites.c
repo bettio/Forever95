@@ -572,6 +572,7 @@
 #define GUI_SIMPLE_STATIC_SUITE "gui.simple_static"
 #define GUI_CONTROL_MESSAGES_SUITE "gui.control_messages"
 #define GUI_MENU_TIMERS_SUITE "gui.menu_timers"
+#define GUI_PEEK_INPUT_SUITE "gui.peek_input"
 #define GUI_RESIZE_CHILDREN_SUITE "gui.resize_children"
 #define GUI_MONO_BRUSH_SUITE "gui.mono_brush"
 #define GUI_PAGES_SUITE "gui.pages"
@@ -12254,6 +12255,15 @@ static const StatusCheck gui_edit_hollow_checks[] = {
 #define GUI_EDIT_HOLLOW_CHECKS_LEN                                                                 \
     (sizeof(gui_edit_hollow_checks) / sizeof(gui_edit_hollow_checks[0]))
 
+static const StatusCheck gui_peek_input_checks[] = {
+    {"gui_peek_press", APP_GUI_PEEK_PRESS},   {"gui_peek_taken", APP_GUI_PEEK_TAKEN},
+    {"gui_peek_double", APP_GUI_PEEK_DOUBLE}, {"gui_peek_frame", APP_GUI_PEEK_FRAME},
+    {"gui_peek_again", APP_GUI_PEEK_AGAIN},   {"gui_peek_disabled", APP_GUI_PEEK_DISABLED},
+    {"gui_peek_key", APP_GUI_PEEK_KEY},       {"gui_peek_switch", APP_GUI_PEEK_SWITCH},
+};
+
+#define GUI_PEEK_INPUT_CHECKS_LEN (sizeof(gui_peek_input_checks) / sizeof(gui_peek_input_checks[0]))
+
 static const StatusCheck gui_menu_timers_checks[] = {
     {"gui_menu_timers_inside", APP_GUI_MENU_TIMERS_INSIDE},
     {"gui_menu_timers_idle", APP_GUI_MENU_TIMERS_IDLE},
@@ -15525,6 +15535,8 @@ void suites_run(const char *name, const SuiteContext *context)
     } else if (strcmp(name, GUI_CONTROL_MESSAGES_SUITE) == 0) {
         run_gui_status_checks(context, gui_control_messages_checks,
                               GUI_CONTROL_MESSAGES_CHECKS_LEN);
+    } else if (strcmp(name, GUI_PEEK_INPUT_SUITE) == 0) {
+        run_gui_status_checks(context, gui_peek_input_checks, GUI_PEEK_INPUT_CHECKS_LEN);
     } else if (strcmp(name, GUI_MENU_TIMERS_SUITE) == 0) {
         run_gui_status_checks(context, gui_menu_timers_checks, GUI_MENU_TIMERS_CHECKS_LEN);
     } else if (strcmp(name, GUI_RESIZE_CHILDREN_SUITE) == 0) {

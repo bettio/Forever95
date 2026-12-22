@@ -1119,10 +1119,22 @@ static bool look(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, bool r
         /*
          * Input is claimed, and so given its window, only once nothing posted
          * comes before it: a posted command may move the focus first, as
-         * Notepad's File > New does when its save prompt comes up.
+         * Notepad's File > New does when its save prompt comes up. A look that
+         * removes nothing leaves it unclaimed.
          */
-        if (!posted_first) {
+        if (!posted_first && remove) {
             user32_claim_input(call, queue);
+        } else if (!posted_first) {
+            input_look_t seen = user32_look_at_input(call, queue, filter, out);
+
+            if (seen == InputLookAgain) {
+                continue;
+            }
+            if (seen == InputLookFound) {
+                *timed_out = false;
+                mark_seen(queue);
+                return true;
+            }
         }
 
         gui_lock();
@@ -1379,8 +1391,8 @@ LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD w
 
 /*
  * GetMessageA's look, once, without waiting. PM_NOREMOVE leaves what it
- * finds where it is, and does not look at pointer input, which is only made
- * into its window's message once taken (PROVISIONAL: nothing measured asks).
+ * finds where it is, input included: an MFC program calls GetMessageA only
+ * once such a look has found something, and does its idle work until then.
  * PM_NOYIELD changes nothing: the call never gives the CPU away.
  */
 BOOL WINAPI u32_PeekMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD wMsgFilterMax,

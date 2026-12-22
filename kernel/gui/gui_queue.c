@@ -267,6 +267,11 @@ static bool allows(const GuiFilter *filter, uint32_t hwnd, uint32_t message)
     return (filter->hwnd == 0 || filter->hwnd == hwnd) && in_range(filter, message);
 }
 
+bool gui_filter_allows(const GuiFilter *filter, uint32_t hwnd, uint32_t message)
+{
+    return allows(filter, hwnd, message);
+}
+
 static bool take_posted(GuiQueue *queue, const GuiFilter *filter, bool remove, MSG *out)
 {
     for (uint32_t offset = 0; offset < queue->posted_count; offset++) {
@@ -345,22 +350,30 @@ bool gui_queue_ahead_of_input(const GuiQueue *queue, const GuiFilter *filter)
     return queue->quit && in_range(filter, WM_QUIT);
 }
 
+const MSG *gui_queue_input_front(const GuiQueue *queue)
+{
+    return queue->input_count != 0 ? &queue->input[queue->input_head] : NULL;
+}
+
+void gui_queue_input_drop(GuiQueue *queue)
+{
+    if (queue->input_count != 0) {
+        queue->input_head = (queue->input_head + 1) % GUI_QUEUE_INPUT_CAPACITY;
+        queue->input_count--;
+    }
+}
+
 /* Input is taken in order: what the filter passes over waits in front of the rest. */
 static bool take_input(GuiQueue *queue, const GuiFilter *filter, MSG *out)
 {
-    if (queue->input_count == 0) {
-        return false;
-    }
+    const MSG *oldest = gui_queue_input_front(queue);
 
-    const MSG *oldest = &queue->input[queue->input_head];
-
-    if (!allows(filter, oldest->hwnd, oldest->message)) {
+    if (oldest == NULL || !allows(filter, oldest->hwnd, oldest->message)) {
         return false;
     }
 
     *out = *oldest;
-    queue->input_head = (queue->input_head + 1) % GUI_QUEUE_INPUT_CAPACITY;
-    queue->input_count--;
+    gui_queue_input_drop(queue);
 
     return true;
 }
@@ -368,8 +381,8 @@ static bool take_input(GuiQueue *queue, const GuiFilter *filter, MSG *out)
 /*
  * What is taken comes in Windows 95's order: posted, quit, input, paint, then
  * timers. Looking without removing leaves each where it is, a timer's due
- * time included, and never looks at input, which is only made into its
- * window's message once taken.
+ * time included, and passes over input, which the caller has asked its window
+ * about before.
  */
 static bool take(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filter, uint32_t now,
                  uint32_t time, bool remove, MSG *out, bool *input_out)

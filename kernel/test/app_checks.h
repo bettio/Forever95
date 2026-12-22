@@ -2025,6 +2025,16 @@
 #define APP_GUI_RESIZE_CHILDREN_OWN 0x0001
 #define APP_GUI_RESIZE_CHILDREN_OTHER 0x0002
 
+/* gui.peek_input: the input PeekMessageA sees and leaves. */
+#define APP_GUI_PEEK_PRESS 0x0001
+#define APP_GUI_PEEK_TAKEN 0x0002
+#define APP_GUI_PEEK_DOUBLE 0x0004
+#define APP_GUI_PEEK_FRAME 0x0008
+#define APP_GUI_PEEK_AGAIN 0x0010
+#define APP_GUI_PEEK_DISABLED 0x0020
+#define APP_GUI_PEEK_KEY 0x0040
+#define APP_GUI_PEEK_SWITCH 0x0080
+
 /* gui.menu_timers, one bit per check the menu-loop timers program makes (C2, Q48CCA). */
 #define APP_GUI_MENU_TIMERS_INSIDE 0x0001
 #define APP_GUI_MENU_TIMERS_IDLE 0x0002
