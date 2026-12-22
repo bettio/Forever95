@@ -2066,13 +2066,21 @@ static bool join_pattern(const char *full, const char *name, char *out, size_t s
     return true;
 }
 
+bool kernel32_has_folders(const char *full)
+{
+    char pattern[FILE_PATH_MAX];
+    bool found = false;
+
+    return join_pattern(full, "*.*", pattern, sizeof(pattern)) &&
+           each_entry(pattern, find_folder, &found) == ERROR_SUCCESS && found;
+}
+
 DWORD kernel32_list_folders(const char *full, Kernel32Folder *folders, uint32_t capacity,
                             char *names, uint32_t names_size, uint32_t *names_used,
                             uint32_t *count_out)
 {
     FolderList list = {folders, capacity, names, names_size, *names_used, 0};
     char pattern[FILE_PATH_MAX];
-    char inner[FILE_PATH_MAX];
 
     *count_out = 0;
     if (!join_pattern(full, "*.*", pattern, sizeof(pattern))) {
@@ -2086,13 +2094,10 @@ DWORD kernel32_list_folders(const char *full, Kernel32Folder *folders, uint32_t 
     }
     for (uint32_t index = 0; index < list.count; index++) {
         char folder[FILE_PATH_MAX];
-        bool found = false;
 
-        if (join_pattern(full, names + folders[index].name_offset, folder, sizeof(folder)) &&
-            join_pattern(folder, "*.*", inner, sizeof(inner)) &&
-            each_entry(inner, find_folder, &found) == ERROR_SUCCESS) {
-            folders[index].has_folders = found;
-        }
+        folders[index].has_folders =
+            join_pattern(full, names + folders[index].name_offset, folder, sizeof(folder)) &&
+            kernel32_has_folders(folder);
     }
     *count_out = list.count;
     *names_used = list.used;

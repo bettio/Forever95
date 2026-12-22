@@ -22940,7 +22940,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # A folder named by a path that ends in a backslash, as a picture viewer
     # asks for the names its folder tree starts with: the backslash adds
     # nothing where the path is looked up, and leaves no name where the
-    # attributes are given.
+    # attributes are given. Its attributes say whether a folder is in it.
     forever95_build_pe_fixture(
         NAME app_shell_file_info_folder
         SOURCE app_shell_file_info_folder.c
@@ -22961,14 +22961,14 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         LABELS "gui;component"
         EXPECT
             "CHECK: volume_offered PASS"
-            "APP_STDOUT: C:\\FOLD <Fold> <File Folder>\r"
-            "APP_STDOUT: C:\\FOLD\\ <Fold> <File Folder>\r"
-            "APP_STDOUT: C:\\FOLD\\Sub Folder\\ <Sub Folder> <File Folder>\r"
-            "APP_STDOUT: C:\\WINDOWS\\Desktop\\ <Desktop> <File Folder>\r"
-            "APP_STDOUT: C:\\NOWHERE\\ refused <> <>\r"
-            "APP_STDOUT: C:\\ < (C:)> <File Folder>\r"
-            "APP_STDOUT: C:\\FOLD as a folder <Fold> <File Folder>\r"
-            "APP_STDOUT: C:\\FOLD\\ as a folder <> <File Folder>\r"
+            "APP_STDOUT: C:\\FOLD <Fold> <File Folder> E0000177 kept\r"
+            "APP_STDOUT: C:\\FOLD\\ <Fold> <File Folder> E0000177 kept\r"
+            "APP_STDOUT: C:\\FOLD\\Sub Folder\\ <Sub Folder> <File Folder> E0000177 kept\r"
+            "APP_STDOUT: C:\\WINDOWS\\Desktop\\ <Desktop> <File Folder> 60000177 error 18\r"
+            "APP_STDOUT: C:\\NOWHERE\\ refused <> <> 00000000 error\r"
+            "APP_STDOUT: C:\\ < (C:)> <File Folder> 00000000 kept\r"
+            "APP_STDOUT: C:\\FOLD as a folder <Fold> <File Folder> 00000000 kept\r"
+            "APP_STDOUT: C:\\FOLD\\ as a folder <> <File Folder> 00000000 kept\r"
             "APP_EXIT: 0"
             "TEST_RESULT: PASS"
         REJECT

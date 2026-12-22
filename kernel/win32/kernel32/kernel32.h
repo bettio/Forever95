@@ -927,6 +927,14 @@ typedef struct
 } Kernel32Folder;
 
 /**
+ * @brief Whether a folder on a served drive holds a folder that is not
+ *        hidden; before any gateway
+ *
+ * @param full The folder, as kernel32_list_folders takes one
+ */
+bool kernel32_has_folders(const char *full);
+
+/**
  * @brief The folders in a folder on a served drive, in the order the server
  *        found them, "." and ".." and the hidden ones left out, each with
  *        whether it holds a folder in turn; before any gateway

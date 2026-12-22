@@ -58,10 +58,10 @@
 
 /* The SFGAO_ attributes Q85SHL2 read for each kind, asked and with an icon only (85:245-325). */
 #define ATTRIBUTES_DRIVE 0xF0000144U
-#define ATTRIBUTES_FOLDER 0xE0000177U
-#define ATTRIBUTES_FOLDER_ICON 0x60000177U
+#define ATTRIBUTES_FOLDER 0x60000177U
 #define ATTRIBUTES_FILE 0x40000177U
 #define SFGAO_LINK 0x00010000U
+#define SFGAO_HASSUBFOLDER 0x80000000U
 #define FILE_ATTRIBUTE_SYSTEM 0x00000004U
 
 /* SHFILEINFOA, as a program lays it out. */
@@ -668,6 +668,19 @@ DWORD WINAPI sh32_SHGetFileInfoA(const char *pszPath, DWORD dwFileAttributes, vo
         shell32_extract_read(icon_file, &read);
     }
 
+    /*
+     * Asked for its attributes, a folder is looked through for one in it, and
+     * a search that finds none leaves its last error (85:297, 630).
+     */
+    bool holds_folders = false;
+
+    if (target.kind == InfoFolder && !use_given && (uFlags & SHGFI_ATTRIBUTES) != 0) {
+        holds_folders = kernel32_has_folders(target.full);
+        if (!holds_folders) {
+            thread_set_last_error(ERROR_NO_MORE_FILES);
+        }
+    }
+
     GuiCall call;
 
     gui_gateway_enter(&call, GuiOpLoadResource);
@@ -703,13 +716,13 @@ DWORD WINAPI sh32_SHGetFileInfoA(const char *pszPath, DWORD dwFileAttributes, vo
 
         if (use_given && target.given_mismatch) {
             /* Q85DOC.TXT given as a folder reads as a folder with its icon (85:535-539). */
-            info.dwAttributes = ATTRIBUTES_FOLDER_ICON;
+            info.dwAttributes = ATTRIBUTES_FOLDER;
         } else if (use_given && (uFlags & SHGFI_ICON) == 0) {
             info.dwAttributes = 0xFFFFFFFFU;
         } else if (target.kind == InfoDrive) {
             info.dwAttributes = asked ? ATTRIBUTES_DRIVE : 0;
         } else if (target.kind == InfoFolder) {
-            info.dwAttributes = asked ? ATTRIBUTES_FOLDER : ATTRIBUTES_FOLDER_ICON;
+            info.dwAttributes = ATTRIBUTES_FOLDER | (holds_folders ? SFGAO_HASSUBFOLDER : 0);
         } else {
             info.dwAttributes = ATTRIBUTES_FILE | (is_link(&target) ? SFGAO_LINK : 0);
         }
