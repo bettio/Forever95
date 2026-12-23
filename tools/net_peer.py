@@ -87,8 +87,11 @@ NAMES = {
 FIRST_SILENT = {"silent.test.example"}
 MUTE = {"mute.test.example"}
 FIRST_FAILS = {"broken.test.example"}
+# There is nothing under it, says a server that has the names of that place itself.
+GONE = "gone."
 FORGED = "192.0.2.66"
 NO_SUCH_NAME, SERVER_FAILED = 3, 2
+AUTHORITATIVE = 0x0400
 
 
 def address(text):
@@ -194,8 +197,8 @@ def names_answers(sender, sender_address, sender_port, server, query, honest=Fal
     question, wanted = query[12:at + 5], struct.unpack_from(">H", query, at + 1)[0]
     name = ".".join(parts)
 
-    def message(marked, code, records):
-        return (struct.pack(">6H", marked, 0x8180 | code, 1, len(records), 0, 0) + question
+    def message(marked, code, records, itself=0):
+        return (struct.pack(">6H", marked, 0x8180 | itself | code, 1, len(records), 0, 0) + question
                 + b"".join(records))
 
     def frame(come_from, payload):
@@ -212,7 +215,8 @@ def names_answers(sender, sender_address, sender_port, server, query, honest=Fal
         yield frame(server, message(number, SERVER_FAILED, []))
         return
     if name not in NAMES:
-        yield frame(server, message(number, NO_SUCH_NAME, []))
+        itself = AUTHORITATIVE if name.startswith(GONE) else 0
+        yield frame(server, message(number, NO_SUCH_NAME, [], itself))
         return
     records, at = [], name
     while any(kind == TYPE_CNAME for kind, _ in NAMES[at]):

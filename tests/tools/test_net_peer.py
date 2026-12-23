@@ -125,14 +125,16 @@ def check_network():
     expect("the name it stands for, and that one's addresses", sent[2][48:50] == b"\x00\x03"
            and sent[2].endswith(b"\x00\x04" + socket.inet_aton("192.0.2.8")))
     expect("a name that is none", look_up("nobody.test.example")[2][44:46] == b"\x81\x83")
+    expect("none, says a server that has the names of that place itself",
+           look_up("gone.test.example")[2][44:46] == b"\x85\x83")
     expect("one without an address", look_up("mail.test.example")[2][44:50]
            == b"\x81\x80\x00\x01\x00\x00")
     expect("one the first server is silent about", len(look_up("silent.test.example")) == 2)
     expect("and the second is not", len(look_up("silent.test.example", "10.9.0.2")) == 3)
     expect("one the first server fails at",
            look_up("broken.test.example")[2][44:46] == b"\x81\x82")
-    expect("the name of an address",
-           look_up("1.0.9.10.in-addr.arpa", kind=12)[2].endswith(b"\x06router\x04test\x07example\0"))
+    expect("the name of an address", look_up("1.0.9.10.in-addr.arpa", kind=12)[2]
+           .endswith(b"\x06router\x04test\x07example\0"))
     expect("no server where there is none", look_up("www.test.example", "10.9.0.3") == [])
     expect("one that neither server answers",
            [len(look_up("mute.test.example", server)) for server in ("10.9.0.1", "10.9.0.2")]
