@@ -1296,8 +1296,8 @@ set_tests_properties(tools.foreign_files PROPERTIES
 # kernel's own assembler and cut to their bytes, in every tree.
 set(FOREVER95_DOS_DIR "${CMAKE_BINARY_DIR}/dos")
 set(dos_outputs "")
-foreach(program HELLO.COM HELLO.EXE VECTORS.COM CONTROL.COM FAULT.COM SPIN.EXE FILES.COM DIRS.COM NOOUT.COM
-        EX80.COM EXFF.COM RC.COM HOOK10.COM)
+foreach(program HELLO.COM HELLO.EXE VECTORS.COM CONTROL.COM CAPITAL.COM FAULT.COM SPIN.EXE FILES.COM
+        DIRS.COM NOOUT.COM EX80.COM EXFF.COM RC.COM HOOK10.COM)
     string(TOLOWER "${program}" stem)
     string(REPLACE "." "_" stem "${stem}")
     add_custom_command(
@@ -28385,6 +28385,24 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: entered"
             "RUN: exited"
             "APP_EXIT: 63"
+            "RUN: done"
+        REJECT
+            "DLL_STUB:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
+    # ADR-331: a character's capital by DOS's own INT 2Fh 1213h, whose word is
+    # on the caller's stack: under the INT's frame where a handler chained.
+    forever95_add_runtime_test(
+        NAME run.dos_capital
+        APP "${FOREVER95_DOS_DIR}/CAPITAL.COM"
+        LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+        LABELS "runtime;process;win32"
+        EXPECT
+            "APP: entered"
+            "RUN: exited"
+            "APP_EXIT: 31"
             "RUN: done"
         REJECT
             "DLL_STUB:"

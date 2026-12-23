@@ -378,6 +378,7 @@ bool machine_break(Vm *vm, GuestRegs *regs)
     uint16_t offset;
     uint16_t segment;
 
+    regs->eflags &= ~(uint32_t) CPU_FLAG_CARRY;
     if (!cpu_low_read16(vm, 0, 0x23U * 4U, &offset) ||
         !cpu_low_read16(vm, 0, 0x23U * 4U + 2U, &segment) ||
         !cpu_push16(vm, regs, (uint16_t) (regs->eflags & 0xFFFFU)) ||

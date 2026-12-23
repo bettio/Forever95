@@ -650,25 +650,33 @@ static cpu_next_t on_interrupt(Vm *vm, uint8_t vector, GuestRegs *regs)
     return enter(vm, regs, segment, offset);
 }
 
+/* The flags a call answers with. */
+#define ANSWER_FLAGS ((uint32_t) (CPU_FLAG_CARRY | CPU_FLAG_ZERO))
+
 /*
  * A handler of the program's that chains to what it found in the vector
  * table reaches the host's stub, HLT then IRET: the host serves the vector,
  * then puts its CF and ZF in the FLAGS the stub's IRET restores, which are
- * the ones its INT pushed. A call that ends the program or starts another
- * goes on in another program, on another stack: there are no FLAGS of its
- * to set.
+ * the ones its INT pushed: a function that leaves the two alone gives them
+ * back as its caller had them, whatever the handler has done to its own. A
+ * call that ends the program or starts another goes on in another program,
+ * on another stack: there are no FLAGS of its to set.
  */
 static cpu_next_t serve_stub(Vm *vm, uint8_t vector, GuestRegs *regs)
 {
     uint16_t ss = regs->ss;
     uint32_t sp = regs->esp;
     uint32_t at = (sp + 4U) & OFFSET_MASK;
-    uint16_t flags;
-    cpu_next_t next = serve(vm, vector, regs);
+    uint16_t flags = 0;
+    bool framed = cpu_read16(vm, ss, at, &flags);
+    cpu_next_t next;
 
-    if (next == CpuGoOn && regs->ss == ss && regs->esp == sp && cpu_read16(vm, ss, at, &flags)) {
-        flags = (uint16_t) ((flags & ~(CPU_FLAG_CARRY | CPU_FLAG_ZERO)) |
-                            (regs->eflags & (CPU_FLAG_CARRY | CPU_FLAG_ZERO)));
+    if (framed) {
+        regs->eflags = (regs->eflags & ~ANSWER_FLAGS) | (flags & ANSWER_FLAGS);
+    }
+    next = serve(vm, vector, regs);
+    if (framed && next == CpuGoOn && regs->ss == ss && regs->esp == sp) {
+        flags = (uint16_t) ((flags & ~ANSWER_FLAGS) | (regs->eflags & ANSWER_FLAGS));
         (void) cpu_write16(vm, regs->ss, at, flags);
     }
 

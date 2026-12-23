@@ -30,7 +30,8 @@
  * saw it.
  *
  * DOS's own: the code page 437 (6601h), C: fixed (4408h), a drive's device
- * attributes 0840h, an unknown drive's error 15 (4409h).
+ * attributes 0840h, an unknown drive's error 15 (4409h), a character's capital
+ * for its own programs (1213h).
  *
  * 65h's tables, which EDIT and CHOICE ask for, for the United States and code
  * page 437: the capitals of 80h to FFh, the same for file names, the sorting
@@ -46,6 +47,8 @@
 /* Where the messages go in the ROM's segment, past its code and before its tables. */
 #define MESSAGES_AT 0x1000U
 #define OFFSET_MASK 0xFFFFU
+/* What an INT leaves on the stack: IP, CS and the FLAGS. */
+#define INT_FRAME 6U
 #define CARRY 0x0001U
 #define ZERO 0x0040U
 #define TITLE_MAX 79U
@@ -357,6 +360,35 @@ static multiplex_call_t message(GuestRegs *regs)
     return MultiplexAnswered;
 }
 
+/* A character's capital, as a file name has it. */
+static uint8_t capital_of(uint8_t c)
+{
+    if (c >= 0x80U) {
+        return uppercase[c - 0x80U];
+    }
+
+    return c >= 'a' && c <= 'z' ? (uint8_t) (c - 'a' + 'A') : c;
+}
+
+/*
+ * 1213h, DOS's own: the word the caller has pushed, its low byte's capital in
+ * place of it, into AX; the stack stays as it is (PROVISIONAL). COMMAND.COM
+ * has the answer to "Terminate batch job (Y/N)?" from it. A handler that
+ * chained to DOS's stub left the INT's frame above the word.
+ */
+static multiplex_call_t capital_word(Vm *vm, GuestRegs *regs)
+{
+    uint32_t at = regs->esp + (regs->cs == ROM_SEGMENT ? INT_FRAME : 0U);
+    uint16_t word;
+
+    if (vm->mode != CpuModeReal || !cpu_read16(vm, regs->ss, at & OFFSET_MASK, &word)) {
+        return MultiplexNotOurs;
+    }
+    set_word(&regs->eax, (uint16_t) ((word & 0xFF00U) | capital_of((uint8_t) (word & 0xFFU))));
+
+    return MultiplexAnswered;
+}
+
 multiplex_call_t multiplex_call(DosMultiplex *multiplex, Vm *vm, GuestRegs *regs)
 {
     switch (regs->eax & OFFSET_MASK) {
@@ -404,6 +436,8 @@ multiplex_call_t multiplex_call(DosMultiplex *multiplex, Vm *vm, GuestRegs *regs
         return MultiplexAnswered;
     case 0x0502:
         return message(regs);
+    case 0x1213:
+        return capital_word(vm, regs);
     /*
      * No message tables: ES:DI stay as the caller left them, 0 from D1MPLX
      * and from MORE's and CHOICE's gets, MORE's own from its DL=08h. AX is

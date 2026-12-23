@@ -48,12 +48,14 @@ extern WORD dos_entry_top;
 extern WORD dos_shrink[3];
 /* What the kit's INT 23h and 24h recorders saw. */
 extern WORD dos_breaks;
+extern WORD dos_asked_again;
 extern WORD dos_critical;
 #pragma aux dos_entry "dos_entry_"
 #pragma aux dos_entry_high "dos_entry_high_"
 #pragma aux dos_entry_top "dos_entry_top_"
 #pragma aux dos_shrink "dos_shrink_"
 #pragma aux dos_breaks "dos_breaks_"
+#pragma aux dos_asked_again "dos_asked_again_"
 #pragma aux dos_critical "dos_critical_"
 
 /* Each program's own; its answer is its exit code. */
@@ -154,6 +156,8 @@ extern void dos_h74(void);
 /* ^C's handlers that return far, the FLAGS left to DOS: the carry clear, or set. */
 extern void dos_h23_clear(void);
 extern void dos_h23_carry(void);
+extern void dos_h23_found(void);
+extern void dos_h23_asks(void);
 #pragma aux dos_h08 "dos_h08_"
 #pragma aux dos_h09 "dos_h09_"
 #pragma aux dos_h15 "dos_h15_"
@@ -163,6 +167,8 @@ extern void dos_h23_carry(void);
 #pragma aux dos_h74 "dos_h74_"
 #pragma aux dos_h23_clear "dos_h23_clear_"
 #pragma aux dos_h23_carry "dos_h23_carry_"
+#pragma aux dos_h23_found "dos_h23_found_"
+#pragma aux dos_h23_asks "dos_h23_asks_"
 #define DOS_HANDLER(handler) ((WORD) (handler))
 
 /* INT 8, 9, 15h 4Fh, 1Bh, 1Ch, 23h, 24h, the mouse handler's calls and INT 74h. */

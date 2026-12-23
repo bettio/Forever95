@@ -275,9 +275,9 @@ static void feed_given_input(Vm *guest)
     (void) keyboard_put_char(guest, byte);
 }
 
-/* Where the call ^C broke is made again, and the stack its handler's IRET leaves. */
-static uint16_t break_cs;
-static uint16_t break_ip;
+/* INT 21h's stub, where a call ^C broke is made again, and the stack INT 23h's IRET leaves. */
+#define DOS_CALL_STUB (0x21U * 2U)
+
 static uint16_t break_sp;
 
 /* Whether the vector's stub was reached, by a program that chains to it, or an INT made the call. */
@@ -290,8 +290,11 @@ static bool came_by_stub(const DosHost *own, const Vm *guest, const GuestRegs *r
 /*
  * DOS's character calls (ADR-310): answered, or waited for and made again,
  * or, at ^C, INT 23h entered from the call, its return into the ROM, which
- * decides (ADR-331). A DPMI client's call is made again whatever INT 23h's
- * handler answers, unless DOS's own ends the program.
+ * decides (ADR-331). The call's own frame lies under INT 23h's, as DOS has
+ * it, so a handler that asks a question with such a call, and is entered again
+ * by a ^C there, can drop INT 23h's frame and return from the call itself, the
+ * carry set. A DPMI client's call is made again whatever INT 23h's handler
+ * answers, unless DOS's own ends the program.
  */
 static bool dos_character_call(DosHost *own, Vm *guest, GuestRegs *regs)
 {
@@ -316,8 +319,9 @@ static bool dos_character_call(DosHost *own, Vm *guest, GuestRegs *regs)
             (void) dpmi_deliver(&own->dpmi, guest, regs, BREAK_VECTOR);
             return true;
         }
-        break_cs = regs->cs;
-        break_ip = (uint16_t) ((regs->eip - (via_stub ? 1U : 2U)) & 0xFFFFU);
+        if (!via_stub) {
+            (void) cpu_interrupt_enter(guest, regs, dos.stub_segment, DOS_CALL_STUB);
+        }
         break_sp = (uint16_t) regs->esp;
         (void) machine_break(guest, regs);
         return true;
@@ -913,23 +917,25 @@ static void clock_keys(void *context, uint32_t now)
 }
 
 /*
- * INT 23h's handler has returned, as DOS takes it (ADR-331): an IRET, or a
- * far return with the carry clear, makes the call again; a far return with
- * the carry set ends the program, its parent reading type 1. A far return
- * leaves the FLAGS on the stack, two bytes below what an IRET leaves.
+ * INT 23h's handler has returned, as DOS takes it (ADR-331): with the stack it
+ * was given, an IRET, the call is made again; with any other, a far return left
+ * the FLAGS, which are dropped, and the handler's carry ends the program, its
+ * parent reading type 1, or has the call made again. One stack is kept to
+ * compare with: a ^C inside the handler leaves its own there, and the
+ * handler's far return is still seen.
  */
 static cpu_next_t on_break_returned(void *context, Vm *guest, GuestRegs *regs)
 {
     (void) context;
-    if ((uint16_t) regs->esp == (uint16_t) (break_sp - 2U)) {
-        regs->esp = (regs->esp & 0xFFFF0000U) | break_sp;
+    if ((uint16_t) regs->esp != break_sp) {
+        regs->esp = (regs->esp & 0xFFFF0000U) | (uint16_t) (regs->esp + 2U);
         if ((regs->eflags & CPU_FLAG_CARRY) != 0) {
             return dos_process_end(&host.processes, guest, &dos, &host.memory, regs, 0,
                                    DOS_END_BREAK);
         }
     }
-    regs->cs = break_cs;
-    regs->eip = break_ip;
+    regs->cs = dos.stub_segment;
+    regs->eip = DOS_CALL_STUB;
 
     return CpuGoOn;
 }

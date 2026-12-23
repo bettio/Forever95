@@ -124,8 +124,8 @@ void machine_idle(Machine *machine);
 bool machine_interrupt(Vm *vm, GuestRegs *regs, uint8_t vector);
 
 /**
- * @brief ^C: INT 23h's handler entered as DOS enters it, the FLAGS it was
- *        given on the stack below a return to the ROM's MACHINE_ROM_BREAK_RETURN
+ * @brief ^C: INT 23h's handler entered as DOS enters it, the carry clear, the FLAGS
+ *        it was given on the stack below a return to the ROM's MACHINE_ROM_BREAK_RETURN
  */
 bool machine_break(Vm *vm, GuestRegs *regs);
 

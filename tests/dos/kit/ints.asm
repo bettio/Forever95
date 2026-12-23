@@ -28,7 +28,10 @@ _TEXT   segment word public 'CODE'
 _TEXT   ends
 _DATA   segment word public 'DATA'
         public  dos_breaks_, dos_critical_, dos_counts_, dos_ring_, dos_ring_next_
+        public  dos_asked_again_
 dos_breaks_     dw  0                   ; INT 23h calls
+dos_asking_     dw  0                   ; whether dos_h23_asks waits for its key
+dos_asked_again_ dw 0                   ; the ^C it met there
 dos_critical_   dw  0                   ; INT 24h calls
 dos_counts_     dw  9 dup (0)           ; INT 8, 9, 15h 4Fh, 1Bh, 1Ch, 23h, 24h, the mouse's handler, 74h
 dos_ring_next_  dw  0                   ; events so far; the ring keeps the last RING_SIZE
@@ -229,7 +232,7 @@ unhook_skip:
 dos_unhook_all_ endp
 
         public  dos_h08_, dos_h09_, dos_h15_, dos_h1b_, dos_h1c_, dos_h23_, dos_h24_, dos_hmouse_
-        public  dos_h74_, dos_h23_clear_, dos_h23_carry_
+        public  dos_h74_, dos_h23_clear_, dos_h23_carry_, dos_h23_found_, dos_h23_asks_
 ; INT 8, 1Bh and 1Ch: counted, then chained.
 dos_h08_ proc   far
         push    ds
@@ -349,6 +352,53 @@ dos_h23_carry_ proc far
         stc
         retf
 dos_h23_carry_ endp
+
+; ^C counted, then a far return with the carry as DOS gave it, which INC keeps.
+dos_h23_found_ proc far
+        push    ds
+        mov     ds, word ptr cs:dgroup_seg
+        inc     word ptr dos_breaks_
+        pop     ds
+        retf
+dos_h23_found_ endp
+
+; A handler with a question of its own (PROVISIONAL): it asks for a key, and a ^C there enters
+; it again, which drops INT 23h's frame and returns from the call that asked, the carry set, for
+; the question to be asked again. The key decides the far return: 'y' sets the carry, which ends
+; the program, and any other clears it.
+dos_h23_asks_ proc far
+        push    ds
+        mov     ds, word ptr cs:dgroup_seg
+        inc     word ptr dos_breaks_
+        cmp     word ptr dos_asking_, 0
+        pop     ds
+        jne     asks_inside
+        push    ax
+        push    ds
+        mov     ds, word ptr cs:dgroup_seg
+        mov     word ptr dos_asking_, 1
+asks:
+        mov     ah, 1
+        clc
+        int     21h
+        jnc     asks_told
+        inc     word ptr dos_asked_again_
+        jmp     asks
+asks_told:
+        mov     word ptr dos_asking_, 0
+        cmp     al, 'y'
+        pop     ds
+        pop     ax
+        stc
+        je      asks_yes
+        clc
+asks_yes:
+        retf
+asks_inside:
+        add     sp, 6
+        stc
+        retf    2
+dos_h23_asks_ endp
 
 ; A critical error: counted, and failed (AL=3).
 dos_h24_ proc   far

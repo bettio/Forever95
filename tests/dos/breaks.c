@@ -8,11 +8,15 @@
  * BREAKS: ^C at a call that reads a key, and what DOS does after INT 23h's
  * handler returns: an IRET, or a far return with the carry clear, makes the
  * call again, which reads the next key; a far return with the carry set ends
- * the program, and its parent reads type 1 from 4Dh; DOS's own handler ends
- * it so too. The keys are put in the BIOS's buffer here, ^C first. 0Bh, which
+ * the program, and its parent reads type 1 from 4Dh; DOS's own handler ends it
+ * so too. The keys are put in the BIOS's buffer here, ^C first. 0Bh, which
  * reads no key, takes a ^C it meets all the same, and tells of the key after
- * it. The children are this program again, the tail a letter: C ends through
- * its own handler, D through DOS's.
+ * it. The handler has the carry clear, whatever the call had, and the call's
+ * caller has its own back. A handler that asks for a key itself, as
+ * COMMAND.COM's asks whether to end a batch job, meets a second ^C there and
+ * returns from its own call, the carry set, to ask again (PROVISIONAL). The
+ * children are this program again, the tail a letter: C ends through its own
+ * handler, D through DOS's, E by the answer to such a question.
  */
 #include "kit.h"
 
@@ -22,6 +26,8 @@ const char dos_name[] = "BREAKS";
 #define BUFFER_END 0x3EU
 #define KEY_CTRL_C 0x2E03U
 #define KEY_X 0x2D78U
+#define KEY_N 0x316EU
+#define KEY_Y 0x1579U
 
 static char own[80];
 static char tail[8];
@@ -60,6 +66,43 @@ static void broken_read(const char *tag)
     dos_line(tag);
     dos_hex("al", key, 2);
     dos_dec("handler_calls", (long) (dos_breaks - breaks));
+    dos_flush();
+}
+
+/* The same with the carry set at the call, the handler's far return leaving the one it was given. */
+static void broken_with_carry(const char *tag)
+{
+    WORD breaks = dos_breaks;
+    DosRegs regs;
+
+    put_key(KEY_CTRL_C);
+    put_key(KEY_X);
+    dos_regs(&regs, 0x0100);
+    regs.flags_in = DOS_CARRY;
+    dos_int(0x21, &regs);
+    dos_line(tag);
+    dos_hex("al", regs.ax & 0xFFU, 2);
+    dos_dec("handler_calls", (long) (dos_breaks - breaks));
+    dos_dec("cf", (long) (regs.flags & DOS_CARRY));
+    dos_flush();
+}
+
+/* ^C, a second at the handler's question, no for an answer, then x for the call made again. */
+static void broken_question(const char *tag)
+{
+    WORD breaks = dos_breaks;
+    WORD again = dos_asked_again;
+    WORD key;
+
+    put_key(KEY_CTRL_C);
+    put_key(KEY_CTRL_C);
+    put_key(KEY_N);
+    put_key(KEY_X);
+    key = read_key();
+    dos_line(tag);
+    dos_hex("al", key, 2);
+    dos_dec("handler_calls", (long) (dos_breaks - breaks));
+    dos_dec("asked_again", (long) (dos_asked_again - again));
     dos_flush();
 }
 
@@ -169,6 +212,14 @@ int dos_main(void)
         (void) read_key();
         return 9;
     }
+    if (mode == 'E') {
+        set_break_vector(dos_cs(), DOS_HANDLER(dos_h23_asks));
+        put_key(KEY_CTRL_C);
+        put_key(KEY_CTRL_C);
+        put_key(KEY_Y);
+        (void) read_key();
+        return 9;
+    }
     own_path(psp);
 
     /* The kit's own handler, which every program here starts with, returns with IRET. */
@@ -176,6 +227,13 @@ int dos_main(void)
     broken_look("look");
     set_break_vector(dos_cs(), DOS_HANDLER(dos_h23_clear));
     broken_read("far_clear");
+    set_break_vector(dos_cs(), DOS_HANDLER(dos_h23_found));
+    broken_with_carry("carry_in");
+    set_break_vector(dos_cs(), DOS_HANDLER(dos_h23_asks));
+    broken_question("asks_no");
+    dos_line("asks_yes");
+    dos_hex("code", run_child('E'), 4);
+    dos_flush();
     dos_line("far_carry");
     dos_hex("code", run_child('C'), 4);
     dos_flush();
