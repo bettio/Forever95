@@ -195,6 +195,7 @@
 #define APP_V86F_KEPT 0x0010
 #define APP_V86F_CLI_SPIN 0x0020
 #define APP_V86F_GIVEN 0x0040
+#define APP_V86F_STEP 0x0080
 
 /* vm86.stopped (ADR-303): a run with a deadline, and the interrupt window. */
 #define APP_V86S_DEADLINE 0x0001

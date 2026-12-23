@@ -11,7 +11,9 @@
  * host: the flags it pushed show its own IF and IOPL 3, and no VM. The IF the
  * host gives in the block is the guest's, and the one it gets back is too. A
  * spin after CLI is still preempted, and ends when a thread of the host's
- * sets the byte it waits for. Each check is a bit of the exit code (ADR-029).
+ * sets the byte it waits for. TF in the block is the host's (ADR-348): one
+ * instruction runs, and the guest never finds it. Each check is a bit of the
+ * exit code (ADR-029).
  */
 
 #include "app_checks.h"
@@ -30,6 +32,8 @@ __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 #define SYSCALL_LOW_MEGABYTE 0xF02AUL
 #define SYSCALL_VM86_RUN 0xF02BUL
 #define EVENT_HALT 3UL
+#define EVENT_FAULT 4UL
+#define DEBUG_EXCEPTION 1UL
 #define INFINITE 0xFFFFFFFFUL
 
 #define CODE_SEGMENT 0x0700U
@@ -38,6 +42,7 @@ __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 #define SPIN_AT 0x40UL
 #define FLAG_LINEAR 0x7100UL
 
+#define FLAG_TF 0x100UL
 #define FLAG_IF 0x200UL
 #define FLAG_IOPL 0x3000UL
 #define FLAG_VM 0x20000UL
@@ -121,6 +126,25 @@ static int given_right(void)
     return call(SYSCALL_VM86_RUN, &block) == EVENT_HALT && (block.eax & FLAG_IF) == 0;
 }
 
+/*
+ * The host's TF: the monitor's own PUSHF does not count, POP AX does and ends
+ * the run, neither AX nor the block shows the flag, and the next run goes on
+ * from there to the HLT.
+ */
+static int stepped_once(void)
+{
+    Block block;
+
+    start_at(&block, GIVEN_AT, FLAG_IF | FLAG_TF);
+    if (call(SYSCALL_VM86_RUN, &block) != EVENT_FAULT || block.vector != DEBUG_EXCEPTION ||
+        block.eip != GIVEN_AT + 2 || (block.eax & (FLAG_IF | FLAG_TF)) != FLAG_IF ||
+        (block.eflags & (FLAG_IF | FLAG_TF)) != FLAG_IF) {
+        return 0;
+    }
+
+    return call(SYSCALL_VM86_RUN, &block) == EVENT_HALT && block.eip == GIVEN_AT + 3;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -166,6 +190,9 @@ void mainCRTStartup(void)
     }
     if (given_right()) {
         checks |= APP_V86F_GIVEN;
+    }
+    if (stepped_once()) {
+        checks |= APP_V86F_STEP;
     }
 
     ExitProcess(APP_CHECKS_STATUS(checks));

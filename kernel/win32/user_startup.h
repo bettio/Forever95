@@ -575,7 +575,10 @@ extern "C" {
  * vector given and IP past it; a port, its number in the address and IP at
  * the instruction; HLT, IP past it; or any other fault, as it was raised, a
  * page fault's address given. EFLAGS' IF is the guest's own, which the
- * monitor keeps: CLI, STI, PUSHF, POPF and IRET never reach the host.
+ * monitor keeps: CLI, STI, PUSHF, POPF and IRET never reach the host. TF in
+ * EFLAGS is the host's own (ADR-348): the run ends after the first instruction
+ * that is not one of those, as a fault of vector 1. The guest does not see it
+ * in what it pushes, and the block does not get it back.
  */
 #define SYSCALL_VM86_RUN 0xF02B
 #define VM86_EVENT_NOT_RUN 0U

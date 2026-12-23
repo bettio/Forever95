@@ -21,11 +21,11 @@
  *
  * What differs. The amounts are what the machine has free, where Windows 95
  * counts on its swap file: a block larger than that is refused here (A0h) and
- * given there. The A20 line only keeps its count: nothing is mapped at the
- * megabyte's end either way, where Windows 95's memory wraps with it closed.
- * And the high memory area stays DOS's: Windows 95 lets any program give it
- * back (02h), though DOS's own code is there, which ends DOS for the box or
- * stops the whole machine.
+ * given there. The A20 line only keeps its count: a program finds memory past
+ * the megabyte either way (v86.c, ADR-348), where on a PC with the line closed
+ * it finds the first bytes again. And the high memory area stays DOS's:
+ * Windows 95 lets any program give it back (02h), though DOS's own code is
+ * there, which ends DOS for the box or stops the whole machine.
  */
 #include "xms.h"
 

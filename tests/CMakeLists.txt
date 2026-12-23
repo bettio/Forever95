@@ -1332,6 +1332,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME D1MPLX SOURCES d1mplx.c OUT_VARIABLE dos_d1mplx_program)
     forever95_build_dos_fixture(NAME D3XMS SOURCES d3xms.c d3xms_a.asm
                                 OUT_VARIABLE dos_d3xms_program)
+    forever95_build_dos_fixture(NAME HIGH SOURCES high.c high_a.asm OUT_VARIABLE dos_high_program)
     forever95_build_dos_fixture(NAME D3ENTRY SOURCES d3entry.c kit/pm_a.asm kit/pm.c
                                 OUT_VARIABLE dos_d3entry_program)
     forever95_build_dos_fixture(NAME D3SEL SOURCES d3sel.c kit/pm_a.asm kit/pm.c
@@ -28435,6 +28436,29 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CPU_EXCEPTION:"
                 "USER_EXCEPTION:")
 
+        # ADR-348: what a segment above F000h reaches past the megabyte. HIGH
+        # finds the A20 line on as DOS/4GW looks for it, reads there by every
+        # data segment, writes, copies, loads a segment from there, and has
+        # its own segments whenever a tick comes in between.
+        forever95_add_runtime_test(
+            NAME run.dos_high
+            APP "${dos_high_program}"
+            LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+            ARGS "/W"
+            LABELS "runtime;process;win32"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/HIGH.txt"
+            EXPECT
+                "APP: entered"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "DLL_STUB:"
+                "PE_ERROR:"
+                "PANIC:"
+                "CPU_EXCEPTION:"
+                "USER_EXCEPTION:")
+
         # The DPMI host (ADR-337..341), as Windows 95's DOS box answered D3: a
         # program's switch to protected mode, what it finds there and its end
         # (D3ENTRY), every descriptor service (D3SEL), which handler gets which
@@ -33534,6 +33558,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "CHECK: kept PASS"
             "CHECK: cli_spin PASS"
             "CHECK: given PASS"
+            "CHECK: step PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: timer_kernel_ticks PASS"
             "TEST_RESULT: PASS"

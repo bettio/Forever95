@@ -38,6 +38,27 @@ typedef struct
 
 _Static_assert(sizeof(V86Block) == 64, "the kernel's block is 64 bytes");
 
+#define DEBUG_EXCEPTION 1U
+#define PAGE_FAULT 14U
+
+/*
+ * The high memory area (ADR-348): a segment above F000h ends past the
+ * megabyte, at FFFF:FFFF the last, and a PC with its A20 line on has memory
+ * there. In our address spaces the kernel is. So those bytes are kept in the
+ * megabyte itself, HIGH_AREA_MOVED paragraphs down, where nothing of ours is,
+ * and an instruction that faults for them runs again with its segments moved.
+ *
+ * Programs look there to learn whether the line is on: it is when the bytes
+ * are not those of the first 64 KiB. So they start as HIGH_AREA_BYTE, which
+ * is also what a PC's empty upper memory reads (PROVISIONAL: on Windows 95
+ * DOS's own code is there, and no run has looked at it).
+ */
+#define HIGH_AREA CPU_MEMORY_SIZE
+#define HIGH_AREA_SIZE 0xFFF0U
+#define HIGH_AREA_MOVED 0x3000U
+#define HIGH_AREA_BYTE 0xFFU
+#define LAST_SEGMENT_INSIDE 0xF000U
+
 /* A static, so above 4 MiB: the kernel copies nothing lower. */
 static V86Block block;
 
@@ -181,13 +202,60 @@ static cpu_step_t protected_step(Vm *vm, GuestRegs *regs, CpuEvent *event)
     }
 }
 
-static cpu_step_t run_step(Vm *vm, GuestRegs *regs, CpuEvent *event)
+/*
+ * The next instruction, or one round of a repeated one, with every data
+ * segment that reaches the high memory area moved. Whatever ended the run,
+ * the registers are the program's again: a segment still moved goes back,
+ * and one the instruction loaded stays as it is.
+ */
+static cpu_step_t moved_step(uint32_t id, uint32_t until, GuestRegs *regs, CpuEvent *event)
 {
-    if (vm->mode == CpuModeProtected) {
-        return protected_step(vm, regs, event);
+    uint16_t *const segments[] = {&regs->ds, &regs->es, &regs->fs, &regs->gs};
+    uint16_t own[sizeof(segments) / sizeof(segments[0])];
+    cpu_step_t step;
+
+    for (uint32_t i = 0; i < sizeof(segments) / sizeof(segments[0]); i++) {
+        own[i] = *segments[i];
+        if (own[i] > LAST_SEGMENT_INSIDE) {
+            *segments[i] = (uint16_t) (own[i] - HIGH_AREA_MOVED);
+        }
+    }
+    regs->eflags |= CPU_FLAG_TRAP;
+    step = run_block(id, until, regs, event);
+    for (uint32_t i = 0; i < sizeof(segments) / sizeof(segments[0]); i++) {
+        if (own[i] > LAST_SEGMENT_INSIDE && *segments[i] == own[i] - HIGH_AREA_MOVED) {
+            *segments[i] = own[i];
+        }
     }
 
-    return run_block(vm->timed ? SYSCALL_VM86_RUN_TIMED : SYSCALL_VM86_RUN, vm->until, regs, event);
+    return step;
+}
+
+static cpu_step_t real_step(Vm *vm, GuestRegs *regs, CpuEvent *event)
+{
+    uint32_t id = vm->timed ? SYSCALL_VM86_RUN_TIMED : SYSCALL_VM86_RUN;
+    uint32_t window = regs->eflags & CPU_FLAG_WINDOW;
+
+    for (;;) {
+        cpu_step_t step = run_block(id, vm->until, regs, event);
+
+        if (step != CpuStepFault || event->vector != PAGE_FAULT ||
+            event->address - HIGH_AREA >= HIGH_AREA_SIZE) {
+            return step;
+        }
+        /* Code or a stack there faults again, and is the program's fault as it was. */
+        step = moved_step(id, vm->until, regs, event);
+        if (step != CpuStepFault || event->vector != DEBUG_EXCEPTION) {
+            return step;
+        }
+        regs->eflags |= window;
+    }
+}
+
+static cpu_step_t run_step(Vm *vm, GuestRegs *regs, CpuEvent *event)
+{
+    return vm->mode == CpuModeProtected ? protected_step(vm, regs, event)
+                                        : real_step(vm, regs, event);
 }
 
 static bool memory_reserve(Vm *vm, uint32_t size, uint32_t *linear_out)
@@ -279,11 +347,20 @@ static const CpuBackend v86_backend = {.step = run_step,
                                        .memory_free = memory_free,
                                        .memory_shrink = memory_shrink};
 
+static void fill_bytes(uint32_t linear, uint8_t byte, uint32_t count)
+{
+    __asm__ __volatile__("cld\n\trep stosb"
+                         : "+D"(linear), "+c"(count)
+                         : "a"(byte)
+                         : "memory", "cc");
+}
+
 bool v86_start(Vm *vm)
 {
     if (private_call(SYSCALL_LOW_MEGABYTE, NULL) != 0) {
         return false;
     }
+    fill_bytes(HIGH_AREA - (HIGH_AREA_MOVED << 4), HIGH_AREA_BYTE, HIGH_AREA_SIZE);
     vm->backend = &v86_backend;
     vm->backend_context = NULL;
     vm->low = true;

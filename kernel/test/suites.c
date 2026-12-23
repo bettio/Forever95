@@ -5742,7 +5742,7 @@ static void run_vm86_flags_suite(const SuiteContext *context)
     static const AppCheck checks[] = {
         {"pushf", APP_V86F_PUSHF}, {"popf", APP_V86F_POPF}, {"pushfd", APP_V86F_PUSHFD},
         {"iret", APP_V86F_IRET},   {"kept", APP_V86F_KEPT}, {"cli_spin", APP_V86F_CLI_SPIN},
-        {"given", APP_V86F_GIVEN},
+        {"given", APP_V86F_GIVEN}, {"step", APP_V86F_STEP},
     };
 
     scheduler_reset_stats();

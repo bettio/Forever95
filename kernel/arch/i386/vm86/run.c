@@ -102,8 +102,9 @@ uint32_t vm86_run_serve(uint32_t block_address, bool timed, uint32_t until)
     entry.frame.ebp = block.ebp;
     entry.frame.eip = block.eip & OFFSET_MASK;
     entry.frame.cs = block.cs;
-    entry.frame.eflags = (block.eflags & EFLAGS_GUEST) | TRAP_FRAME_EFLAGS_VM | EFLAGS_INTERRUPTS |
-                         EFLAGS_ALWAYS_ONE;
+    /* TF is the host's way to have one instruction run: the debug exception then ends the run. */
+    entry.frame.eflags = (block.eflags & (EFLAGS_GUEST | EFLAGS_TRAP)) | TRAP_FRAME_EFLAGS_VM |
+                         EFLAGS_INTERRUPTS | EFLAGS_ALWAYS_ONE;
     entry.frame.user_esp = block.esp & OFFSET_MASK;
     entry.frame.user_ss = block.ss;
     entry.v86_es = block.es;
