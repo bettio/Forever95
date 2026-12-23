@@ -78,6 +78,7 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
 #define HKEY_CLASSES_ROOT ((HKEY) 0x80000000UL)
 #define HKEY_CURRENT_USER ((HKEY) 0x80000001UL)
+#define HKEY_LOCAL_MACHINE ((HKEY) 0x80000002UL)
 #define HKEY_USERS ((HKEY) 0x80000003UL)
 #define REG_SZ 1UL
 #define REG_BINARY 3UL
@@ -223,6 +224,35 @@ static int refusals_right(void)
 }
 
 /* Q42SYS desktop, smooth, sounds; Q58REG txt, hku_q58 and the roots opened with no subkey. */
+/* A folder that Windows 95 names under CurrentVersion, with its NUL. */
+static int folder_right(HKEY version, const char *name, const char *folder, unsigned long bytes)
+{
+    char text[40];
+    unsigned long size = sizeof(text);
+    unsigned long type = 0;
+
+    return RegQueryValueExA(version, name, 0, &type, (unsigned char *) text, &size) == 0 &&
+           type == REG_SZ && size == bytes && app_bytes_equal(text, folder, bytes);
+}
+
+/* The folders installers ask for, as a fresh Windows 95 names them. */
+static int folders_right(void)
+{
+    HKEY version = 0;
+
+    if (RegOpenKeyExA(HKEY_LOCAL_MACHINE, "Software\\Microsoft\\Windows\\CurrentVersion", 0,
+                      KEY_READ, &version) != 0) {
+        return 0;
+    }
+
+    int right = folder_right(version, "ProgramFilesDir", "C:\\Program Files", 17) &&
+                folder_right(version, "CommonFilesDir", "C:\\Program Files\\Common Files", 30) &&
+                folder_right(version, "MediaPath", "C:\\WINDOWS\\media", 17) &&
+                folder_right(version, "SystemRoot", "C:\\WINDOWS", 11);
+
+    return RegCloseKey(version) == 0 && right;
+}
+
 static int defaults_right(void)
 {
     HKEY desktop = 0;
@@ -248,7 +278,7 @@ static int defaults_right(void)
             (unsigned long) user >= 0x80000100UL && RegCloseKey(user) == 0 &&
             RegCloseKey(users) == 0;
 
-    return right;
+    return right && folders_right();
 }
 
 /* Q58REG multi, rounds 0 to 2. */

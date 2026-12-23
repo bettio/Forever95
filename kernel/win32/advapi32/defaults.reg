@@ -106,6 +106,10 @@ REGEDIT4
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion]
 "SubVersionNumber"=" C"
+"ProgramFilesDir"="C:\\Program Files"
+"CommonFilesDir"="C:\\Program Files\\Common Files"
+"MediaPath"="C:\\WINDOWS\\media"
+"SystemRoot"="C:\\WINDOWS"
 
 [HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\WORDPAD.EXE]
 @="C:\\Program Files\\Accessories\\WORDPAD.EXE"
