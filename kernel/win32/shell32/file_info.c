@@ -85,6 +85,8 @@ typedef struct
     char file[FILE_PATH_MAX];
     int32_t index;
     bool own;
+    /* Whether @c file is the file itself, not one its class names for every file of the type. */
+    bool itself;
     /* Whether @c file is a program, which with no icon of its own shows what runs it. */
     bool program;
     /* SHELL32's own picture otherwise, and its index there. */
@@ -387,7 +389,8 @@ static void file_icon_place(const InfoTarget *target, IconPlace *place)
         return;
     }
     place->own = true;
-    if (strcmp(value, "%1") == 0) {
+    place->itself = strcmp(value, "%1") == 0;
+    if (place->itself) {
         return;
     }
 
@@ -794,7 +797,8 @@ DWORD WINAPI sh32_SHGetFileInfoA(const char *pszPath, DWORD dwFileAttributes, vo
         if ((uFlags & SHGFI_ICON) != 0 && place.program && place.own && target.missing) {
             thread_set_last_error(ERROR_FILE_NOT_FOUND);
         }
-        place.own = false;
+        /* The file is not read; its class's icon is, as Nosuch.txt's was (85:495-511, missu). */
+        place.own = place.own && !place.itself;
         place.program = false;
     }
 

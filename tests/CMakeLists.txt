@@ -25291,6 +25291,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         shown_rows(win16_shown win16_program)
         shown_rows(program_shown application)
         shown_rows(pif_shown pif)
+        # SHELL.EXE stands in for WORDPAD.EXE: its third icon is the Recycle Bin's.
+        shown_rows(bin_shown bin)
         # The arrow's square over the picture's bottom left, 11 pixels of row 30.
         foreach(kind IN ITEMS dos win16 pif)
             string(REGEX REPLACE " ([^ ]*) ..........." " \\1 #ooooooooo#" ${kind}_link_shown
@@ -25312,12 +25314,15 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "file ICONS\\WIN16.EXE ${CMAKE_CURRENT_SOURCE_DIR}/disks/empty.txt\n"
             "link \"LINKS\\Dos tool.lnk\" ICONS\\TOOL.COM\n"
             "link \"LINKS\\Windows 3 tool.lnk\" ICONS\\WIN16.EXE\n"
+            "dir \"Program Files\"\ndir \"Program Files\\Accessories\"\n"
+            "file \"Program Files\\Accessories\\WORDPAD.EXE\" ${FOREVER95_SHELL_PROGRAM}\n"
             "dir PIFS\nfile PIFS\\PLAIN.PIF ${icon_pif_plain}\nfile PIFS\\OLD.PIF ${icon_pif_old}\n"
             "file PIFS\\NAMED.PIF ${icon_pif_named}\nfile PIFS\\GONE.PIF ${icon_pif_gone}\n")
         forever95_build_disk(
             NAME file_icons
             MANIFEST "${file_icons_manifest}"
             FILES "${icon_pif_plain}" "${icon_pif_old}" "${icon_pif_named}" "${icon_pif_gone}"
+                  "${FOREVER95_SHELL_PROGRAM}"
             OUT_VARIABLE file_icons_test_disk)
         forever95_add_qemu_test(
             NAME shell.file_icons
@@ -25359,6 +25364,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "APP_STDOUT: Dos tool.lnk <Dos tool> <Shortcut> link 2${dos_link_shown}\r"
                 "APP_STDOUT: Dos tool.lnk small ooo##oo###oo##o# #ooooo##########\r"
                 "APP_STDOUT: Windows 3 tool.lnk <Windows 3 tool> <Shortcut> link 2${win16_link_shown}\r"
+                "APP_STDOUT: LETTER.WRI <Letter> <Write Document> 2${bin_shown}\r"
+                "APP_STDOUT: LETTER.WRI small${bin_shown_small}\r"
+                "APP_STDOUT: NOWHERE.WRI given <Nowhere> <Write Document> 2${bin_shown}\r"
                 "APP_STDOUT: PLAIN.PIF <Plain> <Shortcut to MS-DOS Program> link 0${pif_link_shown}\r"
                 "APP_STDOUT: OLD.PIF <Old> <Shortcut to MS-DOS Program> link 0${pif_link_shown}\r"
                 "APP_STDOUT: NAMED.PIF <Named> <Shortcut to MS-DOS Program> link 0 ...##########################... #ooooooooo###################...\r"

@@ -393,6 +393,17 @@ static void programs(void)
     show("C:\\LINKS\\Windows 3 tool.lnk", 0);
 }
 
+/*
+ * A type whose class names one icon for all its files, a Write document's:
+ * the third of WORDPAD.EXE's, whether the file is there or only its name is.
+ */
+static void type_icons(void)
+{
+    write_file("LETTER.WRI", 0);
+    show("C:\\ICONS\\LETTER.WRI", 0);
+    show("C:\\ICONS\\NOWHERE.WRI", 1);
+}
+
 /* PIFs, shortcuts by their class: one that names an icon shows it, another a picture of its own. */
 static void pifs(void)
 {
@@ -408,6 +419,7 @@ void mainCRTStartup(void)
     CreateDirectoryA("C:\\ICONS", 0);
     icon_files();
     programs();
+    type_icons();
     pifs();
 
     ExitProcess(0);
