@@ -523,7 +523,8 @@ DWORD WINAPI u32_CreateDialogParamA(DWORD hInstance, const char *lpTemplateName,
                                     DWORD lpDialogFunc, DWORD dwInitParam)
 {
     GuiCall call;
-    DialogRequest request = {hInstance,    lpTemplateName, 0,     hWndParent,
+    uint32_t module = user32_module_of(hInstance);
+    DialogRequest request = {module,       lpTemplateName, 0,     hWndParent,
                              lpDialogFunc, dwInitParam,    false, false};
 
     gui_gateway_enter(&call, GuiOpCreateDialog);
@@ -979,7 +980,8 @@ LONG WINAPI u32_DialogBoxParamA(DWORD hInstance, const char *lpTemplateName, DWO
                                 DWORD lpDialogFunc, DWORD dwInitParam)
 {
     GuiCall call;
-    DialogRequest request = {hInstance,    lpTemplateName, 0,     hWndParent,
+    uint32_t module = user32_module_of(hInstance);
+    DialogRequest request = {module,       lpTemplateName, 0,     hWndParent,
                              lpDialogFunc, dwInitParam,    false, false};
     uint32_t result = 0xFFFFFFFFU;
 
@@ -999,7 +1001,8 @@ DWORD WINAPI u32_CreateDialogIndirectParamA(DWORD hInstance, DWORD lpTemplate, D
                                             DWORD lpDialogFunc, DWORD dwInitParam)
 {
     GuiCall call;
-    DialogRequest request = {hInstance,    NULL,        lpTemplate, hWndParent,
+    uint32_t module = user32_module_of(hInstance);
+    DialogRequest request = {module,       NULL,        lpTemplate, hWndParent,
                              lpDialogFunc, dwInitParam, false,      false};
 
     gui_gateway_enter(&call, GuiOpCreateDialog);
@@ -1015,7 +1018,8 @@ LONG WINAPI u32_DialogBoxIndirectParamA(DWORD hInstance, DWORD lpTemplate, DWORD
                                         DWORD lpDialogFunc, DWORD dwInitParam)
 {
     GuiCall call;
-    DialogRequest request = {hInstance,    NULL,        lpTemplate, hWndParent,
+    uint32_t module = user32_module_of(hInstance);
+    DialogRequest request = {module,       NULL,        lpTemplate, hWndParent,
                              lpDialogFunc, dwInitParam, false,      false};
     uint32_t result = 0xFFFFFFFFU;
 

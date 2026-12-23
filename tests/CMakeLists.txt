@@ -13258,6 +13258,24 @@ if(FOREVER95_GUI)
              "\\|ell\\|f=[mds]6x7\\|"
         ALSO_CPU 486)
 
+    # Window classes by module (Q100WORD, run 12): a local class serves the
+    # module that registered it alone, a global one every module, NULL is the
+    # program's EXE but for GetClassInfoA, and what UnregisterClassA leaves.
+    # Left out, each this system's difference:
+    # - get, neg: GetWindowWord past a window's words, and at the negative
+    #   offsets Windows 95 answers with values of its own, set the last error
+    #   here (1413) and not there;
+    # - kset: so does SetWindowWord on another process's window (5);
+    # - fam wo: an owner is not told as a parent's word;
+    # - xi: a message keeps no extra information, from the queue or an event.
+    forever95_add_w95t_test(Q100WORD
+        "c33952347ea7c4c7162bba0c626b2c72bfd755bb3c525ed3ed09cc5f27993a06"
+        LIBRARIES Q100HOOK.DLL "fbf481fb4986ddcc03891e3c705706536041449d1ace00da431cb40b9ebeb2ab"
+        SKIP "\\|env2?\\|" "\\|(get|neg|kset|xi)\\|" "\\|fam\\|w=wo\\|"
+        TIMEOUT 30
+        ALSO_CPU 486
+        LABELS "gui;win32")
+
     # Colours drawn into monochrome bitmaps (Q100MONO, run 12): a DIB by its
     # colour, summed into a DIB section and weighted into a bitmap of the
     # device's; a DC's pixels by their colour into a section and by the

@@ -186,14 +186,17 @@ static void test_class_modules(void)
 
     memset(&classes, 0, sizeof(classes));
     (void) gui_class_register(&classes, PID_A, "SysListView32", &comdlg32);
-    host_expect("with no global one, another module finds a local one (PROVISIONAL)",
-                gui_class_find(&classes, PID_A, "SysListView32", 0)->wndproc == 0x7FE91000);
+    host_expect("with no global one, another module finds nothing",
+                gui_class_find(&classes, PID_A, "SysListView32", 0x00400000) == NULL &&
+                    gui_class_find(&classes, PID_A, "SysListView32", 0) == NULL &&
+                    gui_class_find_atom(&classes, PID_A, atom, 0x00400000) == NULL);
 }
 
 /*
  * UnregisterClassA's class: the process's own, from the module named, by its
- * name in any case or its atom; never another module's, another process's
- * or the system's. Once forgotten, its slot and atom are free again.
+ * name in any case or its atom, or else a global one from any module; never
+ * another module's local one, another process's or the system's. Once
+ * forgotten, its slot and atom are free again.
  */
 static void test_class_forget(void)
 {
@@ -231,6 +234,14 @@ static void test_class_forget(void)
                 gui_class_find(&classes, PID_A, "RICHEDIT", 0x00400000)->wndproc == 0x401000);
     host_expect_u32("the module registers it again, under the same atom",
                     gui_class_register(&classes, PID_A, "RICHEDIT", &dll), atom);
+
+    GuiClass global = describe(0xBF701000);
+
+    global.instance = 0xBF700000;
+    global.style = GUI_CLASS_GLOBAL;
+    (void) gui_class_register(&classes, PID_A, "SysTabControl32", &global);
+    found = gui_class_registered(&classes, PID_A, "SysTabControl32", 0, 0x00400000);
+    host_expect("a global one, from any module", found != NULL && found->wndproc == 0xBF701000);
 }
 
 static void test_class_full(void)

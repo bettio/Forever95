@@ -110,9 +110,8 @@ __declspec(dllimport) int __stdcall GetRgnBox(void *hrgn, RECT *lprc);
 #define WM_USER 0x0400
 #define PM_REMOVE 1
 #define GWW_ID (-12)
-#define ERROR_CLASS_DOES_NOT_EXIST 1411
-#define ERROR_CLASS_HAS_WINDOWS 1412
 #define ERROR_INVALID_INDEX 1413
+#define UNTOUCHED 0x1234
 #define US_LAYOUT ((void *) 0x04090409UL)
 #define RED 0x000000FFUL
 #define BLUE 0x00FF0000UL
@@ -179,9 +178,10 @@ static int extra_right(void *window)
     return right;
 }
 
-static int refused(int answer, unsigned long error)
+/* Refused, and with the last error as it was. */
+static int refused(int answer)
 {
-    return !answer && GetLastError() == error;
+    return !answer && GetLastError() == UNTOUCHED;
 }
 
 /* A class goes only once its windows have; again, or a system class, is no class. */
@@ -195,19 +195,21 @@ static int unregister_right(void)
     window_class.lpszClassName = "F95_GONE";
     atom = RegisterClassA(&window_class);
     right = atom != 0 && UnregisterClassA("f95_gone", instance);
-    SetLastError(0);
-    right = right && refused(UnregisterClassA("F95_GONE", instance), ERROR_CLASS_DOES_NOT_EXIST);
+    SetLastError(UNTOUCHED);
+    right = right && refused(UnregisterClassA("F95_GONE", instance));
 
     atom = RegisterClassA(&window_class);
     window = CreateWindowExA(0, "F95_GONE", "gone", WS_OVERLAPPEDWINDOW, 0, 0, 50, 50, 0, 0,
                              instance, 0);
-    right = right && atom != 0 && window != 0 &&
-            refused(UnregisterClassA("F95_GONE", instance), ERROR_CLASS_HAS_WINDOWS);
+    SetLastError(UNTOUCHED);
+    right = right && atom != 0 && window != 0 && refused(UnregisterClassA("F95_GONE", instance));
     DestroyWindow(window);
     right = right && UnregisterClassA((const char *) (unsigned long) atom, instance) &&
             CreateWindowExA(0, "F95_GONE", "gone", 0, 0, 0, 50, 50, 0, 0, instance, 0) == 0;
 
-    return right && refused(UnregisterClassA("BUTTON", instance), ERROR_CLASS_DOES_NOT_EXIST);
+    SetLastError(UNTOUCHED);
+
+    return right && refused(UnregisterClassA("BUTTON", instance));
 }
 
 /* A word of the extra bytes is the low half of the long that starts there; the last two bytes are a word too. */

@@ -2485,6 +2485,9 @@ uint32_t user32_create_window(const GuiCall *call, const User32Create *request);
 /** @brief The class a program names, by a name or an atom, from a module of its own; or NULL */
 const GuiClass *user32_find_class(const GuiCall *call, const char *class_name, uint32_t instance);
 
+/** @brief The module an instance names to USER32: the program's EXE where it is NULL */
+uint32_t user32_module_of(uint32_t instance);
+
 /* The multiple document interface (mdi.c). */
 uint32_t user32_mdi_client_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
                                      uint32_t wparam, uint32_t lparam);

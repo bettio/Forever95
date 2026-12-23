@@ -106,10 +106,11 @@ uint16_t gui_class_register(GuiClassTable *table, uint32_t owner_pid, const char
 /**
  * @brief The class a module of the process means by that name, or NULL
  *
- * Its own local class first, then the process's global one, then a local
- * class of that name another of its modules registered, then the system's.
+ * Its own local class first, then the process's global one, then the
+ * system's; never a local class another of its modules registered.
  *
- * @param instance The module asking: CreateWindowExA's hInstance, a dialog's
+ * @param instance The module asking: CreateWindowExA's hInstance, a dialog's;
+ *        with 0, only a global class or the system's is found
  */
 const GuiClass *gui_class_find(const GuiClassTable *table, uint32_t owner_pid, const char *name,
                                uint32_t instance);
@@ -137,9 +138,10 @@ GuiClass *gui_class_owned(GuiClassTable *table, uint32_t owner_pid, uint16_t ato
                           uint32_t instance);
 
 /**
- * @brief The class the process itself registered under that name, or with no
- *        name that atom, from that module: local or global, never another
- *        module's or the system's
+ * @brief The class of that name, or with no name of that atom, that the
+ *        process itself registered and the module may take back: its own local
+ *        one, or else the global one, whichever module registered that; never
+ *        the system's
  */
 const GuiClass *gui_class_registered(const GuiClassTable *table, uint32_t owner_pid,
                                      const char *name, uint16_t atom, uint32_t instance);

@@ -79,17 +79,15 @@ static bool key_matches(const GuiClass *entry, const ClassKey *key)
 }
 
 /*
- * The module's own local class, then the process's global one, then a local
- * class another module registered. Windows 95's answer to a module that
- * registered no class of the name is not measured; finding the other
- * module's keeps every program that names another instance working as it
- * did when classes had no module (PROVISIONAL).
+ * The module's own local class, then the process's global one; the system's
+ * serve every module. A local class another module registered is not found
+ * (Q100WORD m_by_dll, m_dll): Windows 95's COMCTL32 asks for each of its
+ * classes before it registers it, and would leave out one it was told of.
  */
 static const GuiClass *find_keyed(const GuiClassTable *table, uint32_t owner_pid,
                                   const ClassKey *key, uint32_t instance)
 {
-    const GuiClass *global = NULL;
-    const GuiClass *other = NULL;
+    const GuiClass *shared = NULL;
 
     for (uint32_t slot = 0; slot < GUI_CLASS_CAPACITY; slot++) {
         const GuiClass *entry = &table->classes[slot];
@@ -98,16 +96,14 @@ static const GuiClass *find_keyed(const GuiClassTable *table, uint32_t owner_pid
             continue;
         }
 
-        if (is_global(entry)) {
-            global = global != NULL ? global : entry;
+        if (is_global(entry) || owner_pid == GUI_CLASS_SYSTEM) {
+            shared = shared != NULL ? shared : entry;
         } else if (entry->instance == instance) {
             return entry;
-        } else {
-            other = other != NULL ? other : entry;
         }
     }
 
-    return global != NULL ? global : other;
+    return shared;
 }
 
 /*
@@ -252,19 +248,7 @@ const GuiClass *gui_class_registered(const GuiClassTable *table, uint32_t owner_
 {
     ClassKey key = {name, atom};
 
-    if (owner_pid == GUI_CLASS_SYSTEM) {
-        return NULL;
-    }
-    for (uint32_t slot = 0; slot < GUI_CLASS_CAPACITY; slot++) {
-        const GuiClass *entry = &table->classes[slot];
-
-        if (entry->used && entry->owner_pid == owner_pid && entry->instance == instance &&
-            key_matches(entry, &key)) {
-            return entry;
-        }
-    }
-
-    return NULL;
+    return owner_pid != GUI_CLASS_SYSTEM ? find_keyed(table, owner_pid, &key, instance) : NULL;
 }
 
 void gui_class_forget(GuiClassTable *table, const GuiClass *entry)

@@ -1033,17 +1033,18 @@ static uint32_t on_make_child(const GuiCall *call, uint32_t hwnd, uint32_t lpara
         return 0;
     }
 
+    uint32_t module = user32_module_of(asked.hOwner);
+
     User32Create request = {
         .ex_style = WS_EX_MDICHILD,
-        .window_class =
-            user32_find_class(call, (const char *) (uintptr_t) asked.szClass, asked.hOwner),
+        .window_class = user32_find_class(call, (const char *) (uintptr_t) asked.szClass, module),
         .style = asked.style,
         .x = asked.x,
         .y = asked.y,
         .width = asked.cx,
         .height = asked.cy,
         .parent = hwnd,
-        .instance = asked.hOwner,
+        .instance = module,
         .param = asked.lParam,
         .name_address = asked.szTitle,
         .class_address = asked.szClass,

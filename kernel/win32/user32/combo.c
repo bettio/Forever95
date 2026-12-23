@@ -325,10 +325,11 @@ static uint32_t create_part(const GuiCall *call, uint32_t hwnd, const char *clas
                             uint32_t style, uint32_t ex_style, RECT rect, uint32_t parent,
                             uint32_t id)
 {
+    uint32_t module = user32_window(hwnd)->instance;
     User32Create request = {
         .ex_style = ex_style,
         .window_class =
-            gui_class_find(&user32_desktop()->classes, call->context.pid, class_name, 0),
+            gui_class_find(&user32_desktop()->classes, call->context.pid, class_name, module),
         .style = style,
         .x = rect.left,
         .y = rect.top,
@@ -336,12 +337,11 @@ static uint32_t create_part(const GuiCall *call, uint32_t hwnd, const char *clas
         .height = rect.bottom - rect.top,
         .parent = parent,
         .menu = parent != 0 ? id : 0,
-        .instance = USER32_IMAGE_BASE,
+        .instance = module,
         .name = "",
         .class_name = class_name,
     };
 
-    (void) hwnd;
     return user32_create_window(call, &request);
 }
 

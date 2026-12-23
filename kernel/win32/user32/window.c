@@ -2078,6 +2078,12 @@ static void copy_menu_name(GuiClass *entry, uint32_t menu_name)
     }
 }
 
+/* NULL stands for the program's own instance, wherever one is given (Q100WORD). */
+uint32_t user32_module_of(uint32_t instance)
+{
+    return instance != 0 ? instance : process_image_base();
+}
+
 static uint16_t register_class(const GuiCall *call, const WNDCLASSA *description,
                                uint32_t icon_small)
 {
@@ -2092,7 +2098,7 @@ static uint16_t register_class(const GuiCall *call, const WNDCLASSA *description
     memset(&entry, 0, sizeof(entry));
     entry.style = description->style;
     entry.wndproc = description->lpfnWndProc;
-    entry.instance = description->hInstance;
+    entry.instance = user32_module_of(description->hInstance);
     entry.cursor = description->hCursor;
     entry.background = description->hbrBackground;
     entry.icon = description->hIcon;
@@ -2133,9 +2139,6 @@ DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass)
     return atom;
 }
 
-#define ERROR_CLASS_DOES_NOT_EXIST 1411U
-#define ERROR_CLASS_HAS_WINDOWS 1412U
-
 static bool class_has_windows(uint32_t pid, const GuiClass *entry)
 {
     GuiWindows *windows = &user32_desktop()->windows;
@@ -2153,16 +2156,18 @@ static bool class_has_windows(uint32_t pid, const GuiClass *entry)
 }
 
 /*
- * A class of the caller's own goes once no window made from it is left: its
- * name, ignoring case, or its atom, and the module that registered it. The
- * system's classes, another module's and a class with windows stay
- * (PROVISIONAL: Q100WORD).
+ * A class of the program's goes once no window made from it is left: the
+ * module's own, by its name, ignoring case, or its atom, or else a global
+ * one, whichever module names it. The system's classes, another module's
+ * local one and a class with windows stay, and the last error with them
+ * (Q100WORD).
  */
 BOOL WINAPI u32_UnregisterClassA(const char *lpClassName, DWORD hInstance)
 {
     GuiCall call;
     char name[GUI_CLASS_NAME_SIZE];
     const GuiClass *entry = NULL;
+    uint32_t module = user32_module_of(hInstance);
     BOOL gone = FALSE;
 
     gui_gateway_enter(&call, GuiOpRegisterClass);
@@ -2171,16 +2176,12 @@ BOOL WINAPI u32_UnregisterClassA(const char *lpClassName, DWORD hInstance)
 
     if (is_atom(lpClassName)) {
         entry = gui_class_registered(table, call.context.pid, NULL,
-                                     (uint16_t) (uintptr_t) lpClassName, hInstance);
+                                     (uint16_t) (uintptr_t) lpClassName, module);
     } else if (copy_name(name, sizeof(name), lpClassName)) {
-        entry = gui_class_registered(table, call.context.pid, name, 0, hInstance);
+        entry = gui_class_registered(table, call.context.pid, name, 0, module);
     }
 
-    if (entry == NULL) {
-        thread_set_last_error(ERROR_CLASS_DOES_NOT_EXIST);
-    } else if (class_has_windows(call.context.pid, entry)) {
-        thread_set_last_error(ERROR_CLASS_HAS_WINDOWS);
-    } else {
+    if (entry != NULL && !class_has_windows(call.context.pid, entry)) {
         if (entry->icon_small_made) {
             user32_icon_forget(entry->icon_small);
         }
@@ -2755,12 +2756,13 @@ DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const
                                  DWORD hWndParent, DWORD hMenu, DWORD hInstance, DWORD lpParam)
 {
     GuiCall call;
+    uint32_t module = user32_module_of(hInstance);
 
     gui_gateway_enter(&call, GuiOpCreateWindow);
 
     User32Create request = {
         .ex_style = dwExStyle,
-        .window_class = user32_find_class(&call, lpClassName, hInstance),
+        .window_class = user32_find_class(&call, lpClassName, module),
         .style = dwStyle,
         .x = X,
         .y = Y,
@@ -2768,7 +2770,7 @@ DWORD WINAPI u32_CreateWindowExA(DWORD dwExStyle, const char *lpClassName, const
         .height = nHeight,
         .parent = hWndParent,
         .menu = hMenu,
-        .instance = hInstance,
+        .instance = module,
         .param = lpParam,
         .name_address = (uint32_t) (uintptr_t) lpWindowName,
         .class_address = (uint32_t) (uintptr_t) lpClassName,
@@ -6063,7 +6065,8 @@ BOOL WINAPI u32_ScreenToClient(DWORD hWnd, POINT *lpPoint)
 /*
  * The class as it was registered, the system's included (Q12BUTN reads
  * BUTTON's to superclass it), as the module hInstance would find it to make a
- * window.
+ * window; but NULL is no module here and finds none of the program's local
+ * ones, and the instance told is the one asked with (Q100WORD).
  */
 BOOL WINAPI u32_GetClassInfoA(DWORD hInstance, const char *lpClassName, WNDCLASSA *lpWndClass)
 {
@@ -6081,7 +6084,7 @@ BOOL WINAPI u32_GetClassInfoA(DWORD hInstance, const char *lpClassName, WNDCLASS
         description.lpfnWndProc = found->wndproc;
         description.cbClsExtra = found->class_extra;
         description.cbWndExtra = found->window_extra;
-        description.hInstance = found->instance;
+        description.hInstance = hInstance;
         description.hIcon = found->icon;
         description.hCursor = found->cursor;
         description.hbrBackground = found->background;
