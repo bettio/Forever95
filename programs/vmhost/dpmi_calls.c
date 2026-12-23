@@ -12,16 +12,36 @@
 #include "dpmi_state.h"
 
 #define DIGITS 4U
-#define DESCRIPTORS 0x00U
+#define LAST_REAL_CALL 0x0302U
 
 cpu_next_t dpmi_call(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
 {
     uint32_t function = regs->eax & DPMI_WORD;
+    bool built = true;
     bool did = false;
 
-    if ((function >> 8) == DESCRIPTORS) {
+    switch (function >> 8) {
+    case 0x00:
         did = dpmi_segments_call(dpmi, vm, regs);
-    } else {
+        break;
+    case 0x02:
+        did = dpmi_vectors_call(dpmi, vm, regs);
+        break;
+    case 0x03:
+        built = function <= LAST_REAL_CALL;
+        /* The registers are real mode's from here on, and its return ends the call. */
+        if (built && dpmi_real_call(dpmi, vm, regs)) {
+            return CpuGoOn;
+        }
+        break;
+    case 0x09:
+        did = dpmi_flag_call(regs);
+        break;
+    default:
+        built = false;
+        break;
+    }
+    if (!built) {
         dos_say(dpmi->dos, dpmi->said, ((function >> 4) & 0xF0U) | (function & 0x0FU), "INT31.",
                 function, DIGITS);
     }

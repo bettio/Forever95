@@ -42,10 +42,22 @@ static cpu_next_t dos_call(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
     DpmiClient *client = dpmi->client;
     uint16_t segment = dos->dta_segment;
     uint32_t offset = dos->dta_offset;
+    DpmiAddress handler;
     cpu_next_t next;
 
     keep_stack(dpmi, vm);
     switch ((regs->eax >> 8) & 0xFFU) {
+    /* The vectors of protected mode, the same ones 0204h and 0205h reach (D3INT). */
+    case 0x25:
+        handler.selector = regs->ds;
+        handler.offset = cpu_offset(vm, regs->edx);
+        dpmi_handler_set(client, (uint8_t) (regs->eax & 0xFFU), handler);
+        return CpuGoOn;
+    case 0x35:
+        dpmi_handler_get(client, (uint8_t) (regs->eax & 0xFFU), &handler);
+        regs->es = handler.selector;
+        cpu_answer(vm, &regs->ebx, handler.offset);
+        return CpuGoOn;
     case 0x51:
     case 0x62:
         dos_set_word(&regs->ebx, client->psp_selector);
@@ -89,6 +101,8 @@ static cpu_next_t multiplex(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
 cpu_next_t dpmi_default(Dpmi *dpmi, Vm *vm, uint8_t vector, GuestRegs *regs)
 {
     switch (vector) {
+    case 0x31:
+        return dpmi_call(dpmi, vm, regs);
     case 0x21:
         return dos_call(dpmi, vm, regs);
     case 0x2F:

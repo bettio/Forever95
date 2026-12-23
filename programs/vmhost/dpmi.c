@@ -139,6 +139,24 @@ static bool stack_make(Dpmi *dpmi, Vm *vm, DpmiClient *client)
                          DPMI_DATA, client->wide);
 }
 
+/*
+ * The ROM as code of the client's own width, and with it the handlers it
+ * starts with. Its selector too is none of those a client counts.
+ */
+static bool rom_make(Vm *vm, DpmiClient *client)
+{
+    if (!dpmi_selector_own(vm, &client->rom_selector)) {
+        return false;
+    }
+    for (uint32_t fault = 0; fault < DPMI_EXCEPTIONS; fault++) {
+        client->faults[fault].selector = client->rom_selector;
+        client->faults[fault].offset = DPMI_AT_FAULTS + fault;
+    }
+
+    return dpmi_describe(vm, client->rom_selector, (uint32_t) DOS_STUB_SEGMENT * PARAGRAPH,
+                         SEGMENT_LAST, DPMI_CODE, client->wide);
+}
+
 /* A new selector for the @p limit + 1 bytes at @p paragraph. */
 static bool selector_for(Dpmi *dpmi, Vm *vm, uint16_t paragraph, uint32_t limit, uint8_t access,
                          bool big, uint16_t *selector_out)
@@ -202,6 +220,9 @@ static void client_end(Dpmi *dpmi, Vm *vm)
     if (client->stack_selector != 0) {
         cpu_selectors_free(vm, client->stack_selector, 1);
     }
+    if (client->rom_selector != 0) {
+        cpu_selectors_free(vm, client->rom_selector, 1);
+    }
     if (client->stack_linear != 0) {
         vm->backend->memory_release(vm, client->stack_linear);
     }
@@ -257,7 +278,7 @@ static bool client_make(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
     client->real_critical = dpmi_real_vector(vm, DPMI_CRITICAL);
     dpmi->client = client;
 
-    bool made = stack_make(dpmi, vm, client) &&
+    bool made = stack_make(dpmi, vm, client) && rom_make(vm, client) &&
                 selector_for(dpmi, vm, regs->ds, SEGMENT_LAST, DPMI_DATA, client->wide, &ds);
 
     ss = ds;
@@ -297,13 +318,20 @@ static void enter_protected(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
 }
 
 /*
- * INT 23h or 24h in real mode while there is a client: on to the handler the
- * vector had before the switches, those of the clients under this one
- * included, with the frame it was given.
+ * INT 23h or 24h in real mode while there is a client: its own handler in
+ * protected mode, then on by the stub's IRET; where it has set none, the
+ * handler the vector had before the switches, those of the clients under
+ * this one included, with the frame it was given.
  */
-static void real_vector_before(const Dpmi *dpmi, uint32_t at, GuestRegs *regs)
+static void real_vector_taken(Dpmi *dpmi, Vm *vm, uint32_t at, GuestRegs *regs)
 {
+    uint8_t vector = at == DPMI_AT_REAL_BREAK ? DPMI_BREAK : DPMI_CRITICAL;
     uint32_t handler = rom_address(at);
+
+    if (dpmi->client != NULL && dpmi_handled(dpmi->client, vector) &&
+        dpmi_enter_handler(dpmi, vm, regs, vector, 0)) {
+        return;
+    }
 
     for (const DpmiClient *client = dpmi->client; client != NULL && handler == rom_address(at);
          client = client->outer) {
@@ -318,38 +346,30 @@ static void real_vector_before(const Dpmi *dpmi, uint32_t at, GuestRegs *regs)
 bool dpmi_halt(Dpmi *dpmi, Vm *vm, GuestRegs *regs, cpu_next_t *next_out)
 {
     uint32_t at = (regs->eip - 1U) & DPMI_WORD;
+    bool real = vm->mode == CpuModeReal;
 
-    if (vm->mode != CpuModeReal || regs->cs != DOS_STUB_SEGMENT) {
-        return false;
-    }
-    switch (at) {
-    case DPMI_AT_ENTRY:
-        enter_protected(dpmi, vm, regs);
-        break;
-    case DPMI_AT_RETURN:
-        dpmi_level_return(dpmi, vm, regs);
-        break;
-    case DPMI_AT_REAL_BREAK:
-    case DPMI_AT_REAL_CRITICAL:
-        real_vector_before(dpmi, at, regs);
-        break;
-    default:
+    if (regs->cs != (real ? DOS_STUB_SEGMENT : dpmi_stub_selector(dpmi))) {
         return false;
     }
     *next_out = CpuGoOn;
+    if (at == DPMI_AT_RETURN) {
+        dpmi_level_return(dpmi, vm, regs);
+    } else if (!real) {
+        return dpmi_stub(dpmi, vm, at, regs, next_out);
+    } else if (at == DPMI_AT_ENTRY) {
+        enter_protected(dpmi, vm, regs);
+    } else if (at == DPMI_AT_REAL_BREAK || at == DPMI_AT_REAL_CRITICAL) {
+        real_vector_taken(dpmi, vm, at, regs);
+    } else {
+        return false;
+    }
 
     return true;
 }
 
-bool dpmi_interrupt(Dpmi *dpmi, Vm *vm, uint8_t vector, GuestRegs *regs, cpu_next_t *next_out)
+uint16_t dpmi_stub_selector(const Dpmi *dpmi)
 {
-    if (vm->mode != CpuModeProtected) {
-        return false;
-    }
-    *next_out =
-        vector == 0x31U ? dpmi_call(dpmi, vm, regs) : dpmi_default(dpmi, vm, vector, regs);
-
-    return true;
+    return dpmi->client != NULL ? dpmi->client->rom_selector : 0;
 }
 
 void dpmi_program_ends(Dpmi *dpmi, Vm *vm, uint16_t psp)

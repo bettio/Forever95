@@ -72,7 +72,8 @@ forever95_build_program(
     SOURCES doshost.c dos_os.c v86.c cpu.c command.c load.c services.c dos_files.c dos_dirs.c
             dos_memory.c dos_process.c pc.c machine.c bios.c video.c screen.c keyboard.c chario.c
             multiplex.c longnames.c long_os.c mouse.c xms.c appsinf.c pif.c settings.c
-            segments.c protected.c decode16.c ldt.c dpmi.c dpmi_levels.c dpmi_segments.c dpmi_calls.c dpmi_dos.c
+            segments.c protected.c decode16.c ldt.c dpmi.c dpmi_levels.c dpmi_interrupts.c
+            dpmi_real.c dpmi_segments.c dpmi_calls.c dpmi_dos.c
             ../../kernel/arch/i386/ldt_check.c
     IMPORTS kernel32.def
     HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/cpu.h"

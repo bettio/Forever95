@@ -87,6 +87,9 @@ bool dpmi_deliver(Dpmi *dpmi, Vm *vm, GuestRegs *regs, uint8_t vector);
  */
 bool dpmi_enter_real(Dpmi *dpmi, Vm *vm, GuestRegs *regs, uint16_t segment, uint16_t offset);
 
+/** @brief The ROM's selector in the running client, whose stubs its calls may come through; or 0 */
+uint16_t dpmi_stub_selector(const Dpmi *dpmi);
+
 /** @brief The program at @p psp ends: its clients end, and @p vm is in real mode */
 void dpmi_program_ends(Dpmi *dpmi, Vm *vm, uint16_t psp);
 

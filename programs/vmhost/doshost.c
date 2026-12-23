@@ -277,6 +277,13 @@ static uint16_t break_cs;
 static uint16_t break_ip;
 static uint16_t break_sp;
 
+/* Whether the vector's stub was reached, by a program that chains to it, or an INT made the call. */
+static bool came_by_stub(const DosHost *own, const Vm *guest, const GuestRegs *regs)
+{
+    return regs->cs ==
+           (guest->mode == CpuModeReal ? dos.stub_segment : dpmi_stub_selector(&own->dpmi));
+}
+
 /*
  * DOS's character calls (ADR-310): answered, or waited for and made again,
  * or, at ^C, INT 23h entered from the call, its return into the ROM, which
@@ -287,7 +294,7 @@ static bool dos_character_call(DosHost *own, Vm *guest, GuestRegs *regs)
 {
     uint8_t ah = (uint8_t) ((regs->eax >> 8) & 0xFFU);
     bool con = ah == 0x3F && dos_handle_is_con(guest, &dos, (uint16_t) regs->ebx);
-    bool via_stub = regs->cs == dos.stub_segment;
+    bool via_stub = came_by_stub(own, guest, regs);
 
     if (asks_for_key(ah, regs, con)) {
         typing = TRUE;
@@ -500,7 +507,7 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
         }
         switch (keyboard_call(guest, regs)) {
         case KeyboardWait:
-            machine_wait_key(&own->machine, guest, regs, regs->cs == dos.stub_segment);
+            machine_wait_key(&own->machine, guest, regs, came_by_stub(own, guest, regs));
             answered = true;
             break;
         case KeyboardAnswered:

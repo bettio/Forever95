@@ -504,7 +504,9 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi_calls.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi_dos.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi_interrupts.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi_levels.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi_real.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi_segments.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_dpmi.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/appsinf.c"
@@ -1327,6 +1329,8 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
                                 OUT_VARIABLE dos_d3entry_program)
     forever95_build_dos_fixture(NAME D3SEL SOURCES d3sel.c kit/pm_a.asm kit/pm.c
                                 OUT_VARIABLE dos_d3sel_program)
+    forever95_build_dos_fixture(NAME D3INT SOURCES d3int.c d3int_a.asm kit/pm_a.asm kit/pm.c
+                                OUT_VARIABLE dos_d3int_program)
     forever95_build_dos_fixture(NAME D1CLOSE SOURCES d1close.c OUT_VARIABLE dos_d1close_program)
     forever95_build_dos_fixture(NAME CLOSING SOURCES closing.c OUT_VARIABLE dos_closing_program)
     forever95_build_dos_fixture(NAME EDITSTRT SOURCES editstrt.c OUT_VARIABLE dos_editstrt_program)
@@ -28412,14 +28416,17 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CPU_EXCEPTION:"
                 "USER_EXCEPTION:")
 
-        # The DPMI host (ADR-337), as Windows 95's DOS box answered D3: a
+        # The DPMI host (ADR-337, 338), as Windows 95's DOS box answered D3: a
         # program's switch to protected mode, what it finds there and its end
-        # (D3ENTRY), and every descriptor service (D3SEL), a 16-bit and a
+        # (D3ENTRY), every descriptor service (D3SEL), and which handler gets
+        # which interrupt, where and with which flags (D3INT), a 16-bit and a
         # 32-bit client of each. /T leaves out the lines that hold one host's
         # own numbers. Masked: the upper half of a 16-bit client's ESP, which
-        # means nothing there or here; the size of this boot's environment; and
-        # the aliases' places, where Windows 95 skipped a selector half-way:
-        # the privilege each asks for is held.
+        # means nothing there or here; the size of this boot's environment; the
+        # aliases' places, where Windows 95 skipped a selector half-way: the
+        # privilege each asks for is held; and the interrupt flag as PUSHF
+        # shows it, on Windows 95 the virtual one, here always on: the virtual
+        # one stands beside it.
         foreach(bits IN ITEMS 16 32)
             forever95_add_runtime_test(
                 NAME run.dpmi_entry${bits}
@@ -28459,6 +28466,29 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+            forever95_add_runtime_test(
+                NAME run.dpmi_int${bits}
+                APP "${dos_d3int_program}"
+                LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+                ARGS "/B:${bits} /T"
+                LABELS "runtime;process;win32"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D3INT${bits}.txt"
+                STDOUT_MASK
+                    "(:frame.*[|]vif=[0-9A-F]+[|])if=[01]" "\\1if=*"
+                    "(:state.*[|])if=[01]" "\\1if=*"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                    # The clock chip it waits by, which Windows 95 too let it run past.
+                    "DLL_STUB: DOS!PORT.0070"
+                REJECT
+                    "DLL_STUB: DOS!INT"
                     "PE_ERROR:"
                     "PANIC:"
                     "CPU_EXCEPTION:"

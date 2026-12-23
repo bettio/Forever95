@@ -28,15 +28,23 @@ extern "C" {
 /* The protected-mode stack the host gives a client's handlers, as large as Windows 95's. */
 #define DPMI_STACK_SIZE 0x1000U
 
+#define DPMI_VECTORS 256U
+#define DPMI_EXCEPTIONS 32U
+
 /*
  * The host's code in the ROM's segment, past the machine's own: a HLT at each
  * place, whose address says what is asked. The two interrupt stubs have an
- * IRET after theirs.
+ * IRET after theirs. A client reaches it through a code segment of its own,
+ * and with it the 256 vectors' stubs below, HLT and IRET, which are DOS's in
+ * real mode; that segment is as wide as the client, and so is the IRET.
  */
+#define DPMI_STUBS_END 0x0200U
 #define DPMI_AT_ENTRY 0x0300U
 #define DPMI_AT_RETURN 0x0302U
 #define DPMI_AT_REAL_BREAK 0x0308U
 #define DPMI_AT_REAL_CRITICAL 0x030AU
+/* The exceptions' own handlers, a HLT for each. */
+#define DPMI_AT_FAULTS 0x0310U
 #define DPMI_ROM_END 0x0340U
 
 #define DPMI_WORD 0xFFFFU
@@ -85,12 +93,18 @@ struct DpmiClient
     uint16_t area;
     uint16_t stack_selector;
     uint32_t stack_linear;
+    /* The ROM's segment, as this client's code. */
+    uint16_t rom_selector;
     DpmiSegments real;
     /* The disk transfer area of the calls made from protected mode. */
     DpmiAddress dta;
     /* Real mode's vectors 23h and 24h as they were, segment in the high word. */
     uint32_t real_break;
     uint32_t real_critical;
+    /* Protected mode's handlers, which of them the client set, and the exceptions'. */
+    DpmiAddress handlers[DPMI_VECTORS];
+    uint32_t handled[DPMI_VECTORS / 32U];
+    DpmiAddress faults[DPMI_EXCEPTIONS];
     DpmiSegment *segments;
     /* Which selectors are the client's, a bit each: what INT 31h may change, and its end frees. */
     uint32_t owned[CPU_SELECTORS / 32U];
@@ -101,7 +115,9 @@ typedef enum
     /* An interrupt the machine made: the code it came to goes on as it was. */
     DpmiLevelInterrupt,
     /* An INT handed to real mode: every register but the segments' goes through and comes back. */
-    DpmiLevelReflected
+    DpmiLevelReflected,
+    /* Real mode's code called through 0300h to 0302h: its registers go to the caller's block. */
+    DpmiLevelCalled
 } dpmi_level_t;
 
 /*
@@ -117,7 +133,9 @@ struct DpmiLevel
     cpu_mode_t returns_in;
     uint16_t ss;
     uint32_t esp;
-    /* What was interrupted, or called. */
+    /* A handler was entered on the stack the host gives, or below it. */
+    bool locked;
+    /* What was interrupted, or called from. */
     cpu_mode_t mode;
     GuestRegs regs;
 };
@@ -144,10 +162,60 @@ void dpmi_level_return(Dpmi *dpmi, Vm *vm, GuestRegs *regs);
 /** @brief @p vector handed to real mode's handler, every register but the segments' */
 cpu_next_t dpmi_reflect(Dpmi *dpmi, Vm *vm, uint8_t vector, GuestRegs *regs);
 
+/**
+ * @brief When @p regs are at the IRET of a vector's stub: the virtual flag
+ *        taken from the frame it will take, and the answer in the flags put
+ *        there
+ */
+void dpmi_stub_entered(const Dpmi *dpmi, Vm *vm, GuestRegs *regs);
+void dpmi_stub_answers(const Dpmi *dpmi, Vm *vm, const GuestRegs *regs);
+
+/** @brief Where real mode's stack goes on for what the host enters there */
+void dpmi_real_stack(const Dpmi *dpmi, uint16_t *ss_out, uint16_t *sp_out);
+
+/**
+ * @brief Real mode's code at @p target, its segment in the high word, called
+ *        with @p real, whose stack is ready, as a @p far procedure or as an
+ *        interrupt's handler; false when it could not be, and nothing changed
+ */
+bool dpmi_enter_called(Dpmi *dpmi, Vm *vm, GuestRegs *regs, const GuestRegs *real, uint32_t target,
+                       bool far);
+
+/**
+ * @brief The client's handler for @p vector entered by the host, the virtual
+ *        interrupt flag @p interrupts in it; the code that runs now goes on
+ *        as it was
+ */
+bool dpmi_enter_handler(Dpmi *dpmi, Vm *vm, GuestRegs *regs, uint8_t vector, uint32_t interrupts);
+
+/* Interrupts (dpmi_interrupts.c). */
+
+/** @brief Whether the client has set a handler for @p vector */
+bool dpmi_handled(const DpmiClient *client, uint8_t vector);
+
+/** @brief Protected mode's handler of @p vector, its stub in the ROM where there is no other */
+void dpmi_handler_get(const DpmiClient *client, uint8_t vector, DpmiAddress *handler_out);
+void dpmi_handler_set(DpmiClient *client, uint8_t vector, DpmiAddress handler);
+
+/** @brief The HLT at @p at of the ROM, if it is a vector's stub, served with what is next */
+bool dpmi_stub(Dpmi *dpmi, Vm *vm, uint32_t at, GuestRegs *regs, cpu_next_t *next_out);
+
+/** @brief INT 31h's functions 0200h to 0205h, and 0900h to 0902h: whether each did as asked */
+bool dpmi_vectors_call(Dpmi *dpmi, Vm *vm, GuestRegs *regs);
+bool dpmi_flag_call(GuestRegs *regs);
+
+/* Calls into real mode (dpmi_real.c). */
+
+/** @brief INT 31h's functions 0300h to 0302h: whether real mode was entered */
+bool dpmi_real_call(Dpmi *dpmi, Vm *vm, GuestRegs *regs);
+
+/** @brief The registers real mode's code left, into the block of the client that called */
+void dpmi_call_returned(Vm *vm, const GuestRegs *caller, const GuestRegs *regs);
+
 /** @brief INT 31h with @p regs from protected mode (dpmi_calls.c) */
 cpu_next_t dpmi_call(Dpmi *dpmi, Vm *vm, GuestRegs *regs);
 
-/** @brief The default of protected-mode interrupt @p vector, INT 31h aside (dpmi_dos.c) */
+/** @brief What the host does for protected-mode interrupt @p vector by itself (dpmi_dos.c) */
 cpu_next_t dpmi_default(Dpmi *dpmi, Vm *vm, uint8_t vector, GuestRegs *regs);
 
 /* Descriptors (dpmi_segments.c). */

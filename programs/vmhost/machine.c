@@ -64,8 +64,8 @@
 #define SERVICE_XMS 0x06U
 
 /*
- * 0200 INT 08h: push ax; hlt, SERVICE_TICK; int 1Ch; mov al, 20h; out 20h, al;
- *      pop ax; iret
+ * 0200 INT 08h: push ax; hlt, SERVICE_TICK, which is the BIOS's STI too;
+ *      int 1Ch; mov al, 20h; out 20h, al; pop ax; iret
  * 020B INT 1Ch: iret
  * 020C INT 09h: push ax; in al, 60h; mov ah, 4Fh; stc; int 15h; jnc 021E;
  *      hlt, SERVICE_KEY; test ah, ah; jz 021E; int 1Bh;
@@ -238,6 +238,8 @@ static cpu_next_t rom_call(Machine *machine, Vm *vm, GuestRegs *regs)
     regs->eip = (at + 1U) & OFFSET_MASK;
     if (service == SERVICE_TICK) {
         (void) tick_data_area(machine, vm);
+        /* INT 1Ch's handlers have the interrupts on, the timer still in service (D3INT). */
+        regs->eflags |= CPU_FLAG_INTERRUPT;
     } else if (service == SERVICE_KEY) {
         bool broke = keyboard_byte(vm, (uint8_t) (regs->eax & 0xFFU));
 

@@ -13,6 +13,7 @@
  * run.dpmi_sel32); here is only what a run cannot see: a table that fills,
  * and memory that runs out.
  */
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -50,6 +51,9 @@ static uint32_t dpmi_takes;
 static uint32_t dpmi_take_fails;
 static uint32_t dpmi_dos_calls;
 static uint16_t dpmi_dos_area;
+/* What DOS's next call does: the carry set, or the wait of a call made again. */
+static bool dpmi_dos_fails;
+static bool dpmi_dos_waits;
 
 static void *dpmi_test_take(void *context, uint32_t size)
 {
@@ -73,21 +77,36 @@ static bool dpmi_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRe
                                cpu_next_t *next_out)
 {
     (void) context;
-    (void) guest;
-    (void) regs;
     host_expect_u32("DOS's own call", vector, 0x21);
     dpmi_dos_calls++;
     dpmi_dos_area = dos.dta_segment;
     /* As 1Ah would, the area moved to where the client asks. */
     dos.dta_segment = 0x0107;
     dos.dta_offset = 0x00012345;
+    if (dpmi_dos_fails) {
+        regs->eflags |= CPU_FLAG_CARRY;
+    }
+    if (dpmi_dos_waits) {
+        machine_call_again(guest, regs, regs->cs == dpmi_stub_selector(&dpmi));
+    }
     *next_out = CpuGoOn;
 
     return true;
 }
 
+/* What the host said it has not built, the last of it. */
+static char dpmi_said[24];
+static uint32_t dpmi_says;
+
+static void dpmi_dos_stub(void *context, const char *name)
+{
+    (void) context;
+    dpmi_says++;
+    (void) snprintf(dpmi_said, sizeof(dpmi_said), "%s", name);
+}
+
 static const DpmiOs dpmi_test_os = {dpmi_test_take, dpmi_test_give};
-static const DosOs dpmi_dos_os = {.interrupt = dpmi_dos_interrupt};
+static const DosOs dpmi_dos_os = {.interrupt = dpmi_dos_interrupt, .stub = dpmi_dos_stub};
 
 static uint32_t dpmi_vector(uint8_t vector)
 {
@@ -126,6 +145,9 @@ static void dpmi_begin(void)
     dpmi_takes = 0;
     dpmi_take_fails = 0;
     dpmi_dos_calls = 0;
+    dpmi_dos_fails = false;
+    dpmi_dos_waits = false;
+    dpmi_says = 0;
     dos_start(&vm, &dos, &dpmi_dos_os, NULL, DPMI_PSP);
     dpmi_start(&dpmi, &dpmi_test_os, NULL, &dos);
     host_expect("the host's code laid", dpmi_lay(&vm));
@@ -777,24 +799,28 @@ static GuestRegs dpmi_31h(uint32_t function, uint32_t ebx, uint32_t ecx, bool go
     return regs;
 }
 
-/* The table covers one page at first: a selector past it is no one's, until it has grown. */
+/*
+ * The table covers one page at first, whose last selector is the host's own: a
+ * run of many goes past it, and a selector past the page is no one's until the
+ * table has grown.
+ */
 static void test_dpmi_table(void)
 {
-    uint32_t first;
-
     dpmi_begin();
     (void) dpmi_switched(0);
-    (void) dpmi_31h(0x0001, CPU_SELECTOR(511), 0, true);
+    host_expect_u32("the host's own", dpmi.client->rom_selector, CPU_SELECTOR(511));
+    (void) dpmi_31h(0x0001, CPU_SELECTOR(511), 0, false);
+    (void) dpmi_31h(0x0001, CPU_SELECTOR(510), 0, true);
+    (void) dpmi_31h(0x0001, CPU_SELECTOR(510) & 0xFFF8U, 0, false);
     (void) dpmi_31h(0x0001, CPU_SELECTOR(512), 0, false);
-    (void) dpmi_31h(0x0001, CPU_SELECTOR(511) & 0xFFF8U, 0, false);
-    first = dpmi_31h(0x0000, 0, 1000, true).eax;
-    host_expect_u32("a run past the page", first, 0x00AF);
-    (void) dpmi_31h(0x0001, CPU_SELECTOR(1023), 0, true);
-    (void) dpmi_31h(0x0001, CPU_SELECTOR(1024), 0, false);
+    host_expect_u32("a run past the page", dpmi_31h(0x0000, 0, 1000, true).eax, CPU_SELECTOR(512));
+    (void) dpmi_31h(0x0001, CPU_SELECTOR(1535), 0, true);
+    (void) dpmi_31h(0x0001, CPU_SELECTOR(1536), 0, false);
     host_expect_u32("too many", dpmi_31h(0x0000, 0, 8000, false).eax, 0);
-    /* All that are left, but the room 000Dh keeps for itself. */
-    host_expect_u32("the rest", dpmi_31h(0x0000, 0, CPU_SELECTORS - 1021U, true).eax,
-                    CPU_SELECTOR(1021));
+    host_expect_u32("the rest", dpmi_31h(0x0000, 0, CPU_SELECTORS - 1512U, true).eax,
+                    CPU_SELECTOR(1512));
+    /* What is left before the host's own, but the room 000Dh keeps for itself. */
+    host_expect_u32("and the first page's", dpmi_31h(0x0000, 0, 511U - 21U, true).eax, 0x00AF);
     host_expect_u32("none left", dpmi_31h(0x0000, 0, 1, false).eax, 0);
     host_expect_u32("not even for a segment", dpmi_31h(0x0002, 0xB800, 0, false).eax, 0x0002);
     (void) dpmi_31h(0x0001, CPU_SELECTOR(4000), 0, true);
@@ -846,6 +872,508 @@ static void test_dpmi_nothing_left(void)
     host_expect_u32("as a fault of the stack", dos.fault_vector, 12);
 }
 
+/* The client's memory, read as it reads it. */
+static uint32_t dpmi_word(uint16_t selector, uint32_t offset)
+{
+    uint16_t value = 0;
+
+    host_expect("a word read", cpu_read16(&vm, selector, offset, &value));
+
+    return value;
+}
+
+static uint32_t dpmi_long(uint16_t selector, uint32_t offset)
+{
+    return dpmi_word(selector, offset) | (dpmi_word(selector, offset + 2U) << 16);
+}
+
+/* INT @p vector in the client: the host's, and the client goes on. */
+static void dpmi_int(uint8_t vector, GuestRegs *regs)
+{
+    cpu_next_t next = CpuStop;
+
+    host_expect("an INT of the host's",
+                dpmi_interrupt(&dpmi, &vm, vector, regs, &next) && next == CpuGoOn);
+}
+
+/* The HLT before @p eip in the ROM, reached in either mode. */
+static void dpmi_rom(GuestRegs *regs, uint32_t eip)
+{
+    cpu_next_t next = CpuStop;
+
+    regs->cs = vm.mode == CpuModeReal ? DOS_STUB_SEGMENT : dpmi_stub_selector(&dpmi);
+    regs->eip = eip;
+    host_expect("the host's code", dpmi_halt(&dpmi, &vm, regs, &next) && next == CpuGoOn);
+}
+
+static void dpmi_handle(uint8_t vector, uint16_t selector, uint32_t offset)
+{
+    GuestRegs regs;
+
+    memset(&regs, 0, sizeof(regs));
+    regs.eax = 0x0205;
+    regs.ebx = vector;
+    regs.ecx = selector;
+    regs.edx = offset;
+    dpmi_int(0x31, &regs);
+    host_expect_u32("a handler taken", regs.eflags & CPU_FLAG_CARRY, 0);
+}
+
+/* One table of handlers, by INT 31h and by DOS, each offset as wide as the client. */
+static void test_dpmi_handlers(void)
+{
+    GuestRegs regs;
+
+    dpmi_begin();
+    host_expect_u32("no stubs without a client", dpmi_stub_selector(&dpmi), 0);
+    (void) dpmi_switched(1);
+    host_expect_u32("the stubs' selector", dpmi_stub_selector(&dpmi), 0x0FF7);
+    dpmi_segment("their segment as wide as the client", 0x0FF7, 0x0000FFFFU, 0x0040FA0FU);
+    memset(&regs, 0, sizeof(regs));
+    regs.eax = 0x3560;
+    regs.ebx = 0x99999999U;
+    dpmi_int(0x21, &regs);
+    host_expect_u32("a stub's selector by DOS", regs.es, 0x0FF7);
+    host_expect_u32("the stub", regs.ebx, 0x000000C0U);
+    regs.eax = 0x2560;
+    regs.ds = 0x0107;
+    regs.edx = 0x00451234U;
+    dpmi_int(0x21, &regs);
+    regs = dpmi_31h(0x0204, 0x60, 0x99990000U, true);
+    host_expect_u32("DOS's handler by INT 31h", regs.ecx, 0x99990107U);
+    host_expect_u32("its whole offset", regs.edx, 0x00451234U);
+    host_expect_u32("DOS itself not asked", dpmi_dos_calls, 0);
+    dpmi_handle(0x60, 0x0FF7, 0xC2);
+    host_expect("another's stub is a handler", dpmi_handled(dpmi.client, 0x60));
+    dpmi_handle(0x60, 0x0107, 0xC0);
+    host_expect("so is its place in another segment", dpmi_handled(dpmi.client, 0x60));
+    dpmi_handle(0x60, 0x0FF7, 0xC0);
+    host_expect("its own is none", !dpmi_handled(dpmi.client, 0x60));
+    host_expect("nor are the next vectors touched",
+                !dpmi_handled(dpmi.client, 0x5F) && !dpmi_handled(dpmi.client, 0x61));
+
+    dpmi_begin();
+    (void) dpmi_switched(0);
+    dpmi_segment("a 16-bit client's stubs", 0x0FFF, 0x0000FFFFU, 0x0000FA0FU);
+    dpmi_handle(0x60, 0x0107, 0x99991234U);
+    host_expect_u32("a 16-bit offset", dpmi.client->handlers[0x60].offset, 0x1234);
+    memset(&regs, 0, sizeof(regs));
+    regs.eax = 0x3560;
+    regs.ebx = 0x99999999U;
+    dpmi_int(0x21, &regs);
+    host_expect_u32("in BX alone", regs.ebx, 0x99991234U);
+}
+
+/* An INT to the client's own handler: its frame on the client's stack, and the virtual flag. */
+static void test_dpmi_software(void)
+{
+    static const struct
+    {
+        uint8_t vector;
+        uint32_t flag;
+    } kept[] = {{0x00, 0}, {0x0F, 0}, {0x10, CPU_FLAG_INTERRUPT}, {0x6F, CPU_FLAG_INTERRUPT},
+                {0x70, 0}, {0x77, 0}, {0x78, CPU_FLAG_INTERRUPT}, {0xFF, CPU_FLAG_INTERRUPT}};
+    GuestRegs client;
+    GuestRegs regs;
+    cpu_next_t next = CpuGoOn;
+
+    dpmi_begin();
+    client = dpmi_switched(0);
+    client.eflags = 0x00000247U;
+    for (uint32_t at = 0; at < sizeof(kept) / sizeof(kept[0]); at++) {
+        dpmi_handle(kept[at].vector, client.cs, 0x4321);
+        regs = client;
+        dpmi_int(kept[at].vector, &regs);
+        host_expect("still in protected mode", vm.mode == CpuModeProtected);
+        host_expect_u32("at the handler", regs.eip, 0x4321);
+        host_expect_u32("the flag as Windows 95 leaves it", regs.eflags & CPU_FLAG_INTERRUPT,
+                        kept[at].flag);
+        host_expect_u32("on the client's stack", regs.ss, client.ss);
+        host_expect_u32("three words down", regs.esp, client.esp - 6U);
+        host_expect_u32("the return", dpmi_word(regs.ss, regs.esp), client.eip);
+        host_expect_u32("its segment", dpmi_word(regs.ss, regs.esp + 2U), client.cs);
+        host_expect_u32("the flags", dpmi_word(regs.ss, regs.esp + 4U), 0x0247);
+    }
+    regs = client;
+    regs.eflags &= ~(uint32_t) CPU_FLAG_INTERRUPT;
+    dpmi_int(0x10, &regs);
+    host_expect_u32("off stays off", regs.eflags & CPU_FLAG_INTERRUPT, 0);
+    host_expect("no level for any", dpmi.level == NULL);
+    regs = client;
+    regs.ss = 0;
+    host_expect("a stack that takes no frame",
+                dpmi_interrupt(&dpmi, &vm, 0x10, &regs, &next) && next == CpuStop);
+    host_expect("ends the program", dos.faulted && dos.fault_vector == 12);
+
+    dpmi_begin();
+    client = dpmi_switched(1);
+    client.eip = 0x00451234U;
+    dpmi_handle(0x60, client.cs, 0x00674321U);
+    regs = client;
+    dpmi_int(0x60, &regs);
+    host_expect_u32("a 32-bit handler", regs.eip, 0x00674321U);
+    host_expect_u32("three doublewords down", regs.esp, client.esp - 12U);
+    host_expect_u32("a whole return", dpmi_long(regs.ss, regs.esp), 0x00451234U);
+}
+
+/* A handler that goes on to its vector's stub, whose HLT is the host's. */
+static void test_dpmi_stub(void)
+{
+    GuestRegs client;
+    GuestRegs regs;
+    cpu_next_t next;
+
+    /* Bits no answer touches, the interrupts on: what the caller's INT pushed. */
+    dpmi_begin();
+    client = dpmi_switched(1);
+    client.esp = 0x0700;
+    client.eflags = 0x00000046U;
+    host_expect("the frame", cpu_write16(&vm, client.ss, 0x0708, 0x7246));
+    regs = client;
+    dpmi_rom(&regs, DPMI_VECTOR * 2U + 1U);
+    host_expect("on to real mode", vm.mode == CpuModeReal && regs.cs == DPMI_HANDLER_SEGMENT);
+    host_expect_u32("with the caller's virtual flag", dpmi_word(regs.ss, regs.esp + 4U), 0x0246);
+    regs.eax = 0x11112222U;
+    regs.eflags = 0x00000083U;
+    regs.esp = DPMI_REAL_SP;
+    dpmi_rom(&regs, DPMI_AT_RETURN + 1U);
+    host_expect_u32("at the stub's IRET", regs.eip, DPMI_VECTOR * 2U + 1U);
+    host_expect_u32("the ROM's selector", regs.cs, 0x0FF7);
+    host_expect_u32("the answer", regs.eax, 0x11112222U);
+    host_expect_u32("its flags where the IRET takes them", dpmi_word(client.ss, 0x0708), 0x7083);
+
+    /* DOS's calls stand where they are, their carry in the frame as well. */
+    dpmi_dos_fails = true;
+    host_expect("the frame", cpu_write16(&vm, client.ss, 0x0708, 0x0246));
+    regs = client;
+    dpmi_rom(&regs, 0x43);
+    host_expect_u32("DOS asked", dpmi_dos_calls, 1);
+    host_expect_u32("its carry", dpmi_word(client.ss, 0x0708), 0x0247);
+    host_expect_u32("the virtual flag the caller's", regs.eflags & CPU_FLAG_INTERRUPT,
+                    CPU_FLAG_INTERRUPT);
+
+    /* One that waits is made again from the HLT, its answer still to come. */
+    dpmi_dos_waits = true;
+    host_expect("the frame", cpu_write16(&vm, client.ss, 0x0708, 0x0246));
+    regs = client;
+    dpmi_rom(&regs, 0x43);
+    host_expect_u32("on the HLT", regs.eip, 0x42);
+    host_expect_u32("nothing answered", dpmi_word(client.ss, 0x0708), 0x0246);
+
+    /* A 16-bit client's frame is of words. */
+    dpmi_begin();
+    client = dpmi_switched(0);
+    client.esp = 0x99990700U;
+    host_expect("the frame", cpu_write16(&vm, client.ss, 0x0704, 0x0246));
+    dpmi_dos_fails = true;
+    regs = client;
+    dpmi_rom(&regs, 0x43);
+    host_expect_u32("its third", dpmi_word(client.ss, 0x0704), 0x0247);
+
+    regs = client;
+    regs.cs = dpmi_stub_selector(&dpmi);
+    regs.eip = 0x44;
+    host_expect("an IRET's place is no stub", !dpmi_halt(&dpmi, &vm, &regs, &next));
+    regs.eip = DPMI_STUBS_END + 1U;
+    host_expect("nor is what follows them", !dpmi_halt(&dpmi, &vm, &regs, &next));
+    regs = client;
+    regs.eip = 0x43;
+    host_expect("nor the client's own HLT", !dpmi_halt(&dpmi, &vm, &regs, &next));
+}
+
+/*
+ * A handler the host enters runs on the host's stack, the next one further
+ * down where the first has gone, and whatever they do, what they came to goes
+ * on as it was.
+ */
+static void test_dpmi_entered(void)
+{
+    GuestRegs client;
+    GuestRegs first;
+    GuestRegs regs;
+
+    dpmi_begin();
+    client = dpmi_switched(1);
+    client.fs = client.es;
+    client.gs = client.cs;
+    client.eflags = 0x00000247U;
+    dpmi_handle(DPMI_VECTOR, client.cs, 0x4321);
+    regs = client;
+    host_expect("the host's", dpmi_deliver(&dpmi, &vm, &regs, DPMI_VECTOR));
+    host_expect("in protected mode", vm.mode == CpuModeProtected);
+    host_expect_u32("at the handler", regs.eip, 0x4321);
+    host_expect_u32("the host's stack", regs.ss, dpmi.client->stack_selector);
+    host_expect_u32("from its top", regs.esp, DPMI_STACK_SIZE - 12U);
+    host_expect_u32("back to the ROM", dpmi_long(regs.ss, regs.esp), DPMI_AT_RETURN);
+    host_expect_u32("by its selector", dpmi_long(regs.ss, regs.esp + 4U), 0x0FF7);
+    host_expect_u32("the flags of the code below", dpmi_long(regs.ss, regs.esp + 8U), 0x0247);
+    host_expect_u32("the virtual flag off", regs.eflags & CPU_FLAG_INTERRUPT, 0);
+    host_expect("the client's segments", regs.ds == client.ds && regs.es == client.es &&
+                                             regs.fs == client.fs && regs.gs == client.gs);
+    regs.ss = client.ss;
+    regs.esp = 0x0600;
+    first = regs;
+    host_expect("another over it", dpmi_deliver(&dpmi, &vm, &regs, DPMI_VECTOR));
+    host_expect_u32("on the stack it has gone to", regs.ss, client.ss);
+    host_expect_u32("below it", regs.esp, 0x0600U - 12U);
+    memset(&regs, 0xEE, sizeof(regs));
+    regs.ss = client.ss;
+    regs.esp = 0x0600;
+    dpmi_rom(&regs, DPMI_AT_RETURN + 1U);
+    host_expect("the first goes on", memcmp(&regs, &first, sizeof(regs)) == 0);
+    regs.ss = dpmi.client->stack_selector;
+    regs.esp = DPMI_STACK_SIZE;
+    dpmi_rom(&regs, DPMI_AT_RETURN + 1U);
+    host_expect("then the client", memcmp(&regs, &client, sizeof(regs)) == 0);
+    host_expect("nothing left", dpmi.level == NULL);
+}
+
+/*
+ * The same while real mode's code runs: the handler has the segments the
+ * client had last, and what it calls in real mode goes on down the stack that
+ * code has moved to, where nothing of either is under it.
+ */
+static void test_dpmi_entered_from_real(void)
+{
+    GuestRegs client;
+    GuestRegs real;
+    GuestRegs regs;
+    cpu_next_t next;
+
+    dpmi_begin();
+    client = dpmi_switched(0);
+    client.fs = client.es;
+    client.gs = client.cs;
+    dpmi_handle(0x1B, client.cs, 0x1111);
+    regs = client;
+    dpmi_int(DPMI_VECTOR, &regs);
+    regs.ss = 0x1800;
+    regs.esp = 0x0400;
+    regs.eip = 0x0077;
+    regs.eflags = 0x00023287U;
+    real = regs;
+    host_expect("a tick with no handler is real mode's own",
+                !dpmi_interrupt(&dpmi, &vm, 0x1C, &regs, &next));
+    host_expect("as is any other INT", !dpmi_interrupt(&dpmi, &vm, 0x1B, &regs, &next));
+    dpmi_handler_set(dpmi.client, 0x1C, (DpmiAddress) {0x4321, client.cs});
+    dpmi_int(0x1C, &regs);
+    host_expect("in protected mode", vm.mode == CpuModeProtected);
+    host_expect_u32("at the tick's handler", regs.eip, 0x4321);
+    host_expect_u32("the host's stack", regs.ss, dpmi.client->stack_selector);
+    host_expect_u32("from its top", regs.esp, DPMI_STACK_SIZE - 6U);
+    host_expect_u32("its flags, no privilege with them", dpmi_word(regs.ss, regs.esp + 4U), 0x0287);
+    host_expect_u32("the interrupts on, as they were", regs.eflags, 0x00000287U);
+    host_expect("the client's segments", regs.ds == client.ds && regs.es == client.es &&
+                                             regs.fs == client.fs && regs.gs == client.gs);
+
+    dpmi_int(DPMI_VECTOR, &regs);
+    host_expect("real mode again", vm.mode == CpuModeReal);
+    host_expect_u32("on the stack it had", regs.ss, 0x1800);
+    host_expect_u32("below it", regs.esp, 0x0400U - 6U);
+    regs.esp = 0x0400;
+    dpmi_rom(&regs, DPMI_AT_RETURN + 1U);
+    regs.ss = dpmi.client->stack_selector;
+    regs.esp = 0x99990000U | DPMI_STACK_SIZE;
+    dpmi_rom(&regs, DPMI_AT_RETURN + 1U);
+    host_expect("real mode's code goes on", vm.mode == CpuModeReal);
+    host_expect("as it was", memcmp(&regs, &real, sizeof(regs)) == 0);
+
+    /* With its interrupts off the tick's handler has them off too, and so has a device's. */
+    regs.eflags &= ~(uint32_t) CPU_FLAG_INTERRUPT;
+    dpmi_int(0x1C, &regs);
+    host_expect_u32("off as they were", regs.eflags & CPU_FLAG_INTERRUPT, 0);
+    regs.ss = dpmi.client->stack_selector;
+    regs.esp = DPMI_STACK_SIZE;
+    dpmi_rom(&regs, DPMI_AT_RETURN + 1U);
+    regs = real;
+    host_expect("a device's", dpmi_deliver(&dpmi, &vm, &regs, 0x1B));
+    host_expect_u32("off whatever they were", regs.eflags & CPU_FLAG_INTERRUPT, 0);
+}
+
+/* INT 23h's stub in real mode, now that the client has a handler: then on from its IRET. */
+static void test_dpmi_break_taken(void)
+{
+    GuestRegs client;
+    GuestRegs regs;
+
+    dpmi_begin();
+    client = dpmi_switched(0);
+    dpmi_handle(DPMI_CRITICAL, client.cs, 0x4321);
+    regs = client;
+    dpmi_int(DPMI_VECTOR, &regs);
+    dpmi_rom(&regs, DPMI_AT_REAL_BREAK + 1U);
+    host_expect_u32("^C has none", regs.eip, 0x3456);
+    dpmi_rom(&regs, DPMI_AT_REAL_CRITICAL + 1U);
+    host_expect("the critical error's", vm.mode == CpuModeProtected && regs.eip == 0x4321);
+    host_expect_u32("on the host's stack", regs.ss, dpmi.client->stack_selector);
+    regs.esp = DPMI_STACK_SIZE;
+    dpmi_rom(&regs, DPMI_AT_RETURN + 1U);
+    host_expect("in real mode", vm.mode == CpuModeReal);
+    host_expect_u32("at the stub's IRET", regs.eip, DPMI_AT_REAL_CRITICAL + 1U);
+    host_expect_u32("of the ROM", regs.cs, DOS_STUB_SEGMENT);
+}
+
+/* The block of a call into real mode, each field with a value of its own. */
+static const uint8_t dpmi_block[0x32] = {
+    0x64, 0x63, 0x62, 0x61, 0x54, 0x53, 0x52, 0x51, 0x74, 0x73, 0x72, 0x71, 0x94,
+    0x93, 0x92, 0x91, 0x24, 0x23, 0x22, 0x21, 0x44, 0x43, 0x42, 0x41, 0x34, 0x33,
+    0x32, 0x31, 0x14, 0x13, 0x12, 0x11, 0xD7, 0x0A, 0x66, 0x66, 0x55, 0x55, 0x77,
+    0x77, 0x88, 0x88, 0x45, 0x23, 0x00, 0x19, 0x00, 0x00, 0x00, 0x00};
+
+#define DPMI_BLOCK 0x0040U
+#define DPMI_PROCEDURE_SEGMENT 0x1900U
+#define DPMI_PROCEDURE 0x2345U
+
+/* INT 31h @p function with two words to copy, and the block at ES:EDI. */
+static GuestRegs dpmi_calling(const GuestRegs *client, uint32_t function, uint16_t ss, uint16_t sp)
+{
+    uint8_t block[sizeof(dpmi_block)];
+    GuestRegs regs = *client;
+
+    memcpy(block, dpmi_block, sizeof(block));
+    block[0x2E] = (uint8_t) sp;
+    block[0x2F] = (uint8_t) (sp >> 8);
+    block[0x30] = (uint8_t) ss;
+    block[0x31] = (uint8_t) (ss >> 8);
+    regs.eax = 0x99990000U | function;
+    regs.ebx = DPMI_VECTOR;
+    regs.ecx = 2;
+    regs.es = client->ds;
+    regs.edi = DPMI_BLOCK;
+    regs.eflags |= CPU_FLAG_CARRY;
+    host_expect("the block", cpu_write(&vm, regs.es, DPMI_BLOCK, block, sizeof(block)));
+    host_expect("two words", cpu_write16(&vm, regs.ss, regs.esp, 0xA1AA) &&
+                                 cpu_write16(&vm, regs.ss, regs.esp + 2U, 0xA2AA));
+
+    return regs;
+}
+
+/* Real mode's side of a call, @p at the bytes of its return; then its end, and the block's. */
+static void dpmi_called_and_back(const GuestRegs *caller, GuestRegs *regs, uint16_t ss,
+                                 uint32_t top, uint32_t at)
+{
+    static const uint8_t after[0x32] = {0x68, 0x67, 0x66, 0x65, 0x58, 0x57, 0x56, 0x55, 0x78, 0x77,
+                                        0x76, 0x75, 0x94, 0x93, 0x92, 0x91, 0xF4, 0xF3, 0xF2, 0xF1,
+                                        0xD8, 0xD7, 0xD6, 0xD5, 0xC8, 0xC7, 0xC6, 0xC5, 0xE4, 0xE3,
+                                        0xE2, 0xE1, 0xD7, 0x3A, 0x22, 0x22, 0x11, 0x11, 0x33, 0x33,
+                                        0x44, 0x44, 0x45, 0x23, 0x00, 0x19, 0x00, 0x00, 0x00, 0x00};
+    uint8_t block[sizeof(after)];
+    GuestRegs expected = *caller;
+
+    host_expect("in real mode", vm.mode == CpuModeReal);
+    host_expect("the general registers", regs->eax == 0x11121314U && regs->ebx == 0x21222324U &&
+                                             regs->ecx == 0x31323334U && regs->edx == 0x41424344U);
+    host_expect("the others",
+                regs->esi == 0x51525354U && regs->edi == 0x61626364U && regs->ebp == 0x71727374U);
+    host_expect("the segments", regs->ds == 0x5555 && regs->es == 0x6666 && regs->fs == 0x7777 &&
+                                    regs->gs == 0x8888);
+    host_expect_u32("the stack's segment", regs->ss, ss);
+    host_expect_u32("below the words and the return", regs->esp, top - 4U - at);
+    host_expect_u32("which is the ROM's", dpmi_long(ss, regs->esp),
+                    (DOS_STUB_SEGMENT << 16) | DPMI_AT_RETURN);
+    host_expect_u32("the first word", dpmi_word(ss, regs->esp + at), 0xA1AA);
+    host_expect_u32("the second", dpmi_word(ss, regs->esp + at + 2U), 0xA2AA);
+
+    regs->eax = 0xE1E2E3E4U;
+    regs->ebx = 0xF1F2F3F4U;
+    regs->ecx = 0xC5C6C7C8U;
+    regs->edx = 0xD5D6D7D8U;
+    regs->esi = 0x55565758U;
+    regs->edi = 0x65666768U;
+    regs->ebp = 0x75767778U;
+    regs->ds = 0x1111;
+    regs->es = 0x2222;
+    regs->fs = 0x3333;
+    regs->gs = 0x4444;
+    regs->eflags = 0x00020AD5U;
+    regs->esp += at;
+    dpmi_rom(regs, DPMI_AT_RETURN + 1U);
+    expected.eflags &= ~(uint32_t) CPU_FLAG_CARRY;
+    host_expect("in protected mode", vm.mode == CpuModeProtected);
+    host_expect("the caller as it was, the carry clear",
+                memcmp(regs, &expected, sizeof(expected)) == 0);
+    host_expect("the block", cpu_read(&vm, regs->es, DPMI_BLOCK, block, sizeof(block)));
+    block[0x2E] = block[0x2F] = block[0x30] = block[0x31] = 0;
+    host_expect("the answers in it, its addresses as they were",
+                memcmp(block, after, sizeof(block)) == 0);
+}
+
+/* Calls into real mode: 0300h by a vector, 0301h a far procedure, 0302h with an IRET's frame. */
+static void test_dpmi_real_calls(void)
+{
+    static const struct
+    {
+        uint32_t function;
+        uint16_t segment;
+        uint16_t offset;
+        uint32_t frame;
+        uint32_t flags;
+    } calls[] = {{0x0300, DPMI_HANDLER_SEGMENT, DPMI_HANDLER_OFFSET, 6, 0x08D7},
+                 {0x0301, DPMI_PROCEDURE_SEGMENT, DPMI_PROCEDURE, 4, 0x0AD7},
+                 {0x0302, DPMI_PROCEDURE_SEGMENT, DPMI_PROCEDURE, 6, 0x08D7}};
+    GuestRegs client;
+    GuestRegs caller;
+    GuestRegs regs;
+
+    dpmi_begin();
+    client = dpmi_switched(1);
+    for (uint32_t at = 0; at < sizeof(calls) / sizeof(calls[0]); at++) {
+        caller = dpmi_calling(&client, calls[at].function, 0, 0);
+        regs = caller;
+        dpmi_int(0x31, &regs);
+        host_expect_u32("the segment called", regs.cs, calls[at].segment);
+        host_expect_u32("the code called", regs.eip, calls[at].offset);
+        host_expect_u32("its flags", regs.eflags, calls[at].flags);
+        if (calls[at].frame == 6U) {
+            host_expect_u32("the block's in its frame", dpmi_word(regs.ss, regs.esp + 4U), 0x0AD7);
+        }
+        dpmi_called_and_back(&caller, &regs, DPMI_AREA_SEGMENT, DPMI_REAL_SP, calls[at].frame);
+    }
+
+    /* A stack named by either half is the caller's own. */
+    caller = dpmi_calling(&client, 0x0301, 0x1500, 0);
+    regs = caller;
+    dpmi_int(0x31, &regs);
+    dpmi_called_and_back(&caller, &regs, 0x1500, 0x10000U, 4);
+    caller = dpmi_calling(&client, 0x0301, 0, 0x0700);
+    regs = caller;
+    dpmi_int(0x31, &regs);
+    dpmi_called_and_back(&caller, &regs, 0, 0x0700, 4);
+}
+
+/* Calls that cannot be made: the carry, AX as it was, and the client where it was. */
+static void test_dpmi_real_calls_refused(void)
+{
+    GuestRegs client;
+    GuestRegs caller;
+    GuestRegs regs;
+
+    dpmi_begin();
+    client = dpmi_switched(0);
+    for (uint32_t at = 0; at < 5U; at++) {
+        caller = dpmi_calling(&client, at == 4U ? 0x0303 : 0x0301, at == 2U ? 0xFFFF : 0x1500, 0);
+        caller.eflags &= ~(uint32_t) CPU_FLAG_CARRY;
+        if (at == 0) {
+            caller.es = 0;
+        } else if (at == 1U) {
+            caller.ss = 0;
+        } else if (at == 3U) {
+            dpmi_take_fails = dpmi_takes + 1U;
+        }
+        regs = caller;
+        dpmi_int(0x31, &regs);
+        host_expect("in protected mode", vm.mode == CpuModeProtected && dpmi.level == NULL);
+        host_expect_u32("the carry set", regs.eflags, caller.eflags | CPU_FLAG_CARRY);
+        regs.eflags = caller.eflags;
+        host_expect("nothing else", memcmp(&regs, &caller, sizeof(regs)) == 0);
+    }
+    host_expect_u32("one of them not built, and said once", dpmi_says, 1);
+    host_expect("by its number", strcmp(dpmi_said, "DOS!INT31.0303") == 0);
+    (void) dpmi_31h(0x0903, 0, 0, false);
+    (void) dpmi_31h(0x0206, 0, 0, false);
+    host_expect_u32("what does not exist is not", dpmi_says, 1);
+}
+
 void test_vmhost_dpmi(void)
 {
     test_dpmi_code();
@@ -865,6 +1393,14 @@ void test_vmhost_dpmi(void)
     test_dpmi_end();
     test_dpmi_table();
     test_dpmi_nothing_left();
+    test_dpmi_handlers();
+    test_dpmi_software();
+    test_dpmi_stub();
+    test_dpmi_entered();
+    test_dpmi_entered_from_real();
+    test_dpmi_break_taken();
+    test_dpmi_real_calls();
+    test_dpmi_real_calls_refused();
     free(vm.segments);
     vm.segments = NULL;
 }
