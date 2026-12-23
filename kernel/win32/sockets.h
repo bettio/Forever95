@@ -63,10 +63,10 @@ void socket_hold(Socket *socket);
 void socket_release(Socket *socket);
 
 /**
- * @brief The handle closed next goes because its program ended: when it is the
+ * @brief The handle closed next is one its program left open: when it is the
  *        last, the connection is cut
  */
-void socket_program_ended(Socket *socket);
+void socket_abandoned(Socket *socket);
 
 /**
  * @brief Have the running thread wait until something changes

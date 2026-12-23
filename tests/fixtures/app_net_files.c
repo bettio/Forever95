@@ -403,7 +403,8 @@ static int check_closed(void)
     waiting.socket = other;
     waiting.thread = start(move_in_thread, &waiting);
     Sleep(A_WHILE);
-    right = CloseHandle((void *) other) && right;
+    SetLastError(KEPT);
+    right = CloseHandle((void *) other) && GetLastError() == 0 && right;
     finish(waiting.thread);
     net_ask(NET_OP_CLOSE, one, 0);
 
@@ -544,8 +545,11 @@ static int check_all_closed(void)
     return net_call(NET_CALL_ASK, &all) == 0 && all.results[0] == 0 && right;
 }
 
-/* A child that calls, says a word, and ends with its socket open once that was heard. */
-static int check_program_ends(void)
+/*
+ * A child that calls, says a word, and once that was heard ends with its socket
+ * open, or closes all it has before: either way its connection is cut.
+ */
+static int check_cut_by(const char *how)
 {
     static const char digits[] = "0123456789ABCDEF";
     char command[] = "APP.EXE /child 0000";
@@ -557,6 +561,9 @@ static int check_program_ends(void)
 
     for (int i = 0; i < 4; i++) {
         command[15 + i] = digits[port >> (12 - 4 * i) & 0xF];
+    }
+    for (int i = 0; how[i] != '\0'; i++) {
+        command[9 + i] = how[i];
     }
     app_fill(&startup, 0, sizeof(startup));
     startup.cb = sizeof(startup);
@@ -576,8 +583,9 @@ static int check_program_ends(void)
     return right;
 }
 
-static void be_child(const char *digits)
+static void be_child(const char *digits, int closes_all)
 {
+    NetAsk all = {.op = NET_OP_CLOSE};
     uint32_t port = 0;
     uint32_t socket = net_open(NET_KIND_STREAM);
 
@@ -590,6 +598,9 @@ static void be_child(const char *digits)
     }
     /* What was sent is there by then. */
     Sleep(A_WHILE);
+    if (closes_all) {
+        net_call(NET_CALL_ASK, &all);
+    }
     ExitProcess(0);
 }
 
@@ -602,7 +613,7 @@ void mainCRTStartup(void)
         line++;
     }
     if (*line == '/') {
-        be_child(line + 7);
+        be_child(line + 7, line[1] == 'd');
     }
 
     checks |= check_pass() ? APP_NET_FILES_PASS : 0;
@@ -615,7 +626,7 @@ void mainCRTStartup(void)
     checks |= check_overlapped() ? APP_NET_FILES_OVERLAPPED : 0;
     checks |= check_notes() ? APP_NET_FILES_NOTES : 0;
     checks |= check_all_closed() ? APP_NET_FILES_ALL_CLOSED : 0;
-    checks |= check_program_ends() ? APP_NET_FILES_PROGRAM_ENDS : 0;
+    checks |= check_cut_by("child") && check_cut_by("done!") ? APP_NET_FILES_PROGRAM_ENDS : 0;
     checks |= net_stack_balanced ? APP_NET_FILES_STACK_BALANCE : 0;
     ExitProcess(APP_CHECKS_STATUS(checks));
 }

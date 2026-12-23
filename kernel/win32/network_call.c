@@ -65,7 +65,7 @@ static uint32_t find_socket(uint32_t handle, Socket **out)
 static uint32_t close_socket(NetAsk *ask)
 {
     if (ask->socket == 0) {
-        ask->results[0] = handle_table_close_sockets(process_handles(), false);
+        ask->results[0] = handle_table_close_sockets(process_handles());
         return 0;
     }
 

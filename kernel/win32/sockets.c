@@ -97,7 +97,7 @@ void socket_release(Socket *socket)
     }
 }
 
-void socket_program_ended(Socket *socket)
+void socket_abandoned(Socket *socket)
 {
     socket->cut = socket->handles == 1U;
 }

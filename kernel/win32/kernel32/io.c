@@ -82,6 +82,7 @@ BOOL WINAPI k32_CloseHandle(DWORD hObject)
     const Win32HandleEntry *entry = handle_table_find(process_handles(), hObject);
     bool mapping = entry != NULL && entry->type == Win32HandleMapping;
     bool file = entry != NULL && entry->type == Win32HandleFile;
+    bool socket = entry != NULL && entry->type == Win32HandleSocket;
     bool sync =
         entry != NULL && (entry->type == Win32HandleEvent || entry->type == Win32HandleMutex ||
                           entry->type == Win32HandleSemaphore || entry->type == Win32HandleChange);
@@ -103,8 +104,8 @@ BOOL WINAPI k32_CloseHandle(DWORD hObject)
         return FALSE;
     }
 
-    /* Closing a file sets it to 0 too (Q55FILE 271). */
-    if (mapping || file || sync) {
+    /* Closing a file sets it to 0 too (Q55FILE 271), and a socket (Q114HND). */
+    if (mapping || file || socket || sync) {
         thread_set_last_error(ERROR_SUCCESS);
     }
 

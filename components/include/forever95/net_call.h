@@ -70,7 +70,8 @@ typedef struct
 {
     /*
      * A NET_OP_* and what it takes. NET_OP_CLOSE with the socket 0 closes all
-     * of the program's own, and says in results[0] how many handles that were.
+     * of the program's own, cutting the connections nobody else has, and says
+     * in results[0] how many handles that were.
      */
     uint32_t op;
     uint32_t socket;
