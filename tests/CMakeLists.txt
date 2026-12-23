@@ -13711,6 +13711,26 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|step\\|"
         LABELS win32)
 
+    # TerminateThread (Q113THR): a thread ended while it spins, sleeps, waits,
+    # owns a mutex or a critical section, or is suspended; one that has ended,
+    # itself, and handles that name no thread; and a process that outlives its
+    # first thread. Whether a thread is over by the next call is the timer's.
+    forever95_add_w95t_test(Q113THR
+        "ff9dab72c0df6621a443b1d3ddaeb7709edcd9af985e76c80f38880cf44b3aad"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        MASK "now=0x00000(000|102)" "now=either"
+        TIMEOUT 40
+        LABELS win32)
+
+    # And the windows of a thread so ended (Q113THW), one that was taking its
+    # messages and one that another thread was sending to.
+    forever95_add_w95t_test(Q113THW
+        "ff9dab72c0df6621a443b1d3ddaeb7709edcd9af985e76c80f38880cf44b3aad"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        MASK "now=0x00000(000|102)" "now=either"
+        TIMEOUT 40
+        LABELS gui win32)
+
     # A structure kept in an INI file (Q113INI): the digits it becomes, and
     # what reading answers for another size, a wrong sum, and a text of other
     # digits, quotes and spaces. One line differs: read before the cache is
@@ -20339,6 +20359,47 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: six programs opened one yes"
             "APP_STDOUT: one left behind no"
             "APP_STDOUT: one more after them yes"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # TerminateThread on threads whose windows are busy (ADR-670), where Q113THW
+    # has nothing to say: a message box's, a dialog's inside its procedure, a
+    # menu's, and one whose send is being answered.
+    forever95_build_pe_fixture(
+        NAME app_user_terminate_thread
+        SOURCE app_user_terminate_thread.c
+        DEF kernel32_user_terminate_thread.def
+        LIBRARIES user32_user_terminate_thread.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE user_terminate_thread_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.terminate_thread
+        SUITE w95t.run
+        APP "${user_terminate_thread_fixture}"
+        TIMEOUT 40
+        LABELS "gui;win32;thread"
+        EXPECT
+            "APP_STDOUT: message box: ended yes"
+            "APP_STDOUT: message box: gone yes"
+            "APP_STDOUT: message box: another answers yes"
+            "APP_STDOUT: dialog: ended inside its procedure yes"
+            "APP_STDOUT: dialog: gone yes"
+            "APP_STDOUT: dialog: another answers yes"
+            "APP_STDOUT: menu: ended yes"
+            "APP_STDOUT: menu: gone yes"
+            "APP_STDOUT: menu: another opens yes"
+            "APP_STDOUT: menu: and closes yes"
+            "APP_STDOUT: send: its sender ended yes"
+            "APP_STDOUT: send: the answer was finished yes"
+            "APP_STDOUT: send: another is answered yes"
+            "CHECK: thread_destroyed PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
@@ -33228,6 +33289,51 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
         REJECT
             "PROFILE:"
             "refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # TerminateThread where Q113THR has nothing to say (ADR-670): a thread that
+    # never ran, two that wait for events, twenty each in the middle of file,
+    # INI file and DLL calls, and two programs whose only thread is ended.
+    forever95_build_pe_fixture(
+        NAME app_terminate_thread
+        SOURCE app_terminate_thread.c
+        DEF kernel32_terminate_thread.def
+        PROFILE minimal
+        OUT_VARIABLE terminate_thread_fixture)
+
+    forever95_add_qemu_test(
+        NAME k32.terminate_thread
+        ALSO_CPU 486
+        SUITE w95t.run
+        APP "${terminate_thread_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_DISK_MOUNT}"
+        LABELS "component;win32;thread"
+        TIMEOUT 60
+        EXPECT
+            "APP_STDOUT: one that never ran: ended yes"
+            "APP_STDOUT: one that never ran: cannot be resumed yes"
+            "APP_STDOUT: one that never ran: ran no"
+            "APP_STDOUT: waiting for one event: ended yes"
+            "APP_STDOUT: waiting for one event: its signal is left yes"
+            "APP_STDOUT: waiting for either: ended yes"
+            "APP_STDOUT: waiting for either: its signal is left yes"
+            "APP_STDOUT: files: all ended yes"
+            "APP_STDOUT: files: they still work yes"
+            "APP_STDOUT: INI files: all ended yes"
+            "APP_STDOUT: INI files: they still work yes"
+            "APP_STDOUT: loads: all ended yes"
+            "APP_STDOUT: loads: they still work yes"
+            "APP_STDOUT: they had got somewhere yes"
+            "APP_STDOUT: a program's only thread, by another yes"
+            "APP_STDOUT: a program's only thread, by itself yes"
+            "CHECK: thread_destroyed PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: objects_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
             "APP: fault"
             "USER_EXCEPTION:"
             "PANIC:")

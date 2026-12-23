@@ -239,11 +239,11 @@ static void release_waited_object(Thread *thread)
 }
 
 /*
- * Everything a thread holds but its slot: its place on any queue, the object
- * it waited on, its block, its stack and its kernel stack. Each is given back
- * once, so a thread released already gives back nothing more.
+ * What a thread holds of the machine's in the middle of a call: its place on
+ * any queue, the object it waited on, and what the call had taken. Each is
+ * given back once, so a thread released already gives back nothing more.
  */
-static void release_resources(AddressSpace *space, Thread *thread)
+static void release_holdings(Thread *thread)
 {
     scheduler_lock_drop(thread);
     wait_queue_leave(thread);
@@ -271,6 +271,18 @@ static void release_resources(AddressSpace *space, Thread *thread)
         kernel32_file_copy_abandon(thread->wait.file_copy);
         thread->wait.file_copy = NULL;
     }
+    thread->wait.drive_files = NULL;
+}
+
+/*
+ * Everything a thread holds but its slot: that, its block, its stack and its
+ * kernel stack. The stack of a thread that TerminateThread ended stays until
+ * its process ends, as on Windows 95 (Q113THR stk; after its last handle is
+ * closed too, PROVISIONAL): what the thread had lent of it may still be in use.
+ */
+static void release_resources(AddressSpace *space, Thread *thread)
+{
+    release_holdings(thread);
 
     if (thread == current_thread) {
         current_thread = NULL;
@@ -283,7 +295,9 @@ static void release_resources(AddressSpace *space, Thread *thread)
     }
 
     if (thread->stack_base != 0) {
-        address_space_release(space, thread->stack_base);
+        if (!thread->condemned) {
+            address_space_release(space, thread->stack_base);
+        }
         thread->stack_base = 0;
     }
 
@@ -381,6 +395,41 @@ void thread_stop_others(const Win32Process *process, const Thread *keep)
             thread_end_with(&thread_pool.threads[i], PROCESS_ABNORMAL_EXIT_CODE);
         }
     }
+}
+
+/*
+ * While the running thread holds the kernel lock this one is new, ready,
+ * blocked, or waiting for the lock, never in the middle of a change
+ * (ADR-413). What it was doing is on its kernel stack, which nothing goes
+ * back to once what others hold of it is let go, so it starts again at the
+ * top.
+ */
+void thread_condemn(Thread *thread, uint32_t exit_code, void (*end)(void))
+{
+    scheduler_remove(thread);
+    release_holdings(thread);
+
+    memset(&thread->context, 0, sizeof(thread->context));
+    /* Below the top, where a call would have left its return address. */
+    thread->context.esp = thread->kernel_stack.top - sizeof(uint32_t);
+    thread->context.eip = (uint32_t) (uintptr_t) end;
+    thread->user_call_depth = 0;
+    thread->serving = NULL;
+#ifdef CONFIG_VM86
+    thread->vm86_run = NULL;
+#endif
+    thread->suspend_count = 0;
+    thread->wait.kind = ThreadWaitNone;
+    thread->wait.has_deadline = false;
+    thread->exit_code = exit_code;
+    thread->condemned = true;
+
+    uint32_t flags = cpu_interrupts_save();
+
+    thread->state = ThreadReady;
+    scheduler_add(thread);
+
+    cpu_interrupts_restore(flags);
 }
 
 bool thread_any_of(const Win32Process *process)

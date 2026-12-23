@@ -1807,6 +1807,48 @@ void process_end_thread(uint32_t code)
     thread_return(code);
 }
 
+/*
+ * The last of a thread's process ends the process, which hears no more of it
+ * than the thread's own DLLs do (PROVISIONAL: Q113THR ended none so).
+ */
+__attribute__((noreturn)) static void end_condemned(void)
+{
+    Thread *thread = thread_current();
+
+    if (!thread_others_live(current(), thread)) {
+        thread->returned = true;
+        current()->exit_code = thread->exit_code;
+        process_detached();
+    }
+
+#ifdef CONFIG_GUI
+    user32_release_thread(thread->tid);
+#endif
+    thread_return(thread->exit_code);
+}
+
+/* A condemned thread's turn (thread_condemn), which begins as a call into the kernel does. */
+__attribute__((noreturn)) static void condemned_turn(void)
+{
+    scheduler_lock_enter();
+    cpu_enable_interrupts();
+    end_condemned();
+}
+
+void process_terminate_thread(Thread *thread, uint32_t code)
+{
+    if (thread->state == ThreadTerminated || thread->condemned) {
+        return;
+    }
+    if (thread != thread_current()) {
+        thread_condemn(thread, code, condemned_turn);
+        return;
+    }
+    thread->condemned = true;
+    thread->exit_code = code;
+    end_condemned();
+}
+
 __attribute__((noreturn)) void process_detached(void)
 {
     if (!current()->running) {

@@ -1639,14 +1639,34 @@ BOOL WINAPI k32_TerminateProcess(DWORD hProcess, UINT uExitCode)
     return TRUE;
 }
 
-/* Windows' MAXIMUM_SUSPEND_COUNT: a thread suspended this often refuses another. */
-#define SUSPEND_COUNT_MAX 127U
-
 static Thread *thread_named(DWORD hThread)
 {
     return hThread == K32_PSEUDO_THREAD ? thread_current()
                                         : handle_table_find_thread(process_handles(), hThread);
 }
+
+/*
+ * As Q113THR and Q113THW found it: the thread is over a moment after the
+ * answer, wherever it was and suspended or not, and one that had ended keeps
+ * its code. A mutex it owned is free, with nothing said of an owner gone; a
+ * critical section stays taken; its windows go with no message to them; and
+ * whoever had sent it a message gets 0.
+ */
+BOOL WINAPI k32_TerminateThread(DWORD hThread, DWORD dwExitCode)
+{
+    Thread *thread = thread_named(hThread);
+
+    if (thread == NULL) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return FALSE;
+    }
+    process_terminate_thread(thread, dwExitCode);
+
+    return TRUE;
+}
+
+/* Windows' MAXIMUM_SUSPEND_COUNT: a thread suspended this often refuses another. */
+#define SUSPEND_COUNT_MAX 127U
 
 /*
  * Q63PROC's answers (run 5), the same for a thread of another process and

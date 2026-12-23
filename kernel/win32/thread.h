@@ -113,6 +113,20 @@ void thread_destroy_process(Win32Process *process, AddressSpace *space);
  */
 void thread_stop_others(const Win32Process *process, const Thread *keep);
 
+/**
+ * @brief Have a thread, not the running one, end itself when its turn comes
+ *
+ * It is taken from wherever it is, a call it was blocked in included, and
+ * what it held there is given back now; it runs no more of the program and
+ * goes back to nothing in the kernel.
+ *
+ * @param thread The thread, of any process, which has not ended
+ * @param exit_code Its exit code
+ * @param end Where it starts, on an empty kernel stack: with interrupts off
+ *            and without the kernel lock. It ends the thread.
+ */
+void thread_condemn(Thread *thread, uint32_t exit_code, void (*end)(void));
+
 /*
  * The flags a thread starts with (protected-runtime spec section 7.5):
  * interrupts on and IOPL 0, so the program can neither turn them off nor

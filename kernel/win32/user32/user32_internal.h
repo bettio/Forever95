@@ -1839,10 +1839,11 @@ void user32_menu_window_select(uint32_t hwnd, uint32_t position);
 void user32_menu_window_give_back(uint32_t hwnd);
 
 /**
- * @brief The system's menu window given back when the process whose menu
- *        it shows ends; what it covered is uncovered with the process's windows
+ * @brief The system's menu window given back when the process or the thread
+ *        whose menu it shows ends, the other then 0; what it covered is
+ *        uncovered with their windows
  */
-void user32_menu_window_release(uint32_t pid);
+void user32_menu_window_release(uint32_t pid, uint32_t tid);
 
 /** @brief The menu windows' procedure (menu_window.c) */
 uint32_t user32_menu_window_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,

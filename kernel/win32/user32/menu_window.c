@@ -154,12 +154,13 @@ void user32_menu_window_give_back(uint32_t hwnd)
     window->menu_highlight = 0;
 }
 
-void user32_menu_window_release(uint32_t pid)
+void user32_menu_window_release(uint32_t pid, uint32_t tid)
 {
     GuiWindows *table = windows();
     const GuiWindow *window = gui_window_find(table, table->system_window);
 
-    if (window != NULL && window->owner_pid == pid && pid != GUI_WINDOW_SYSTEM_OWNER) {
+    if (window != NULL && window->owner_tid != 0 &&
+        (window->owner_pid == pid || window->owner_tid == tid)) {
         user32_menu_window_give_back(window->hwnd);
     }
 }

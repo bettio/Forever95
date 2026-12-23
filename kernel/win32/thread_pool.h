@@ -251,6 +251,11 @@ typedef struct Thread
      */
     uint32_t exit_code;
     bool returned;
+    /*
+     * TerminateThread has chosen it (thread_condemn): it ends itself, with
+     * the code above, the next time it runs, and its stack outlives it.
+     */
+    bool condemned;
 
     /*
      * A thread CreateThread made lives while a handle names it or it runs,

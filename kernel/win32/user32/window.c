@@ -3082,7 +3082,7 @@ void user32_release_process(uint32_t pid)
     user32_clipboard_release_owner(pid);
     user32_update_release_owner(pid);
     user32_dde_release_owner(pid);
-    user32_menu_window_release(pid);
+    user32_menu_window_release(pid, 0);
     gui_window_release_owner(&state->windows, pid);
 
     for (uint32_t index = 0; index < exposed_count; index++) {
@@ -3163,12 +3163,20 @@ void user32_release_thread(uint32_t tid)
             exposed[exposed_count++] = window->window;
             user32_shell_tell_listed(HSHELL_WINDOWDESTROYED, window);
         }
-        mark_destroying(window);
+        /* The system's menu window, open in the thread's menu loop, is only lent. */
+        if (window->hwnd != windows->system_window) {
+            mark_destroying(window);
+        }
     }
+    user32_menu_window_release(0, tid);
 
     /* Every window goes before any is uncovered, so none is uncovered onto another. */
     for (uint32_t index = 0; index < roots.count; index++) {
-        free_family(NULL, gui_window_list_hwnd(windows, &roots, index), false);
+        uint32_t hwnd = gui_window_list_hwnd(windows, &roots, index);
+
+        if (hwnd != windows->system_window) {
+            free_family(NULL, hwnd, false);
+        }
     }
     for (uint32_t index = 0; index < exposed_count; index++) {
         user32_uncover(NULL, exposed[index], 0);

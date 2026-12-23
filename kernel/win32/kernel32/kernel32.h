@@ -355,6 +355,7 @@ BOOL WINAPI k32_SetFileTime(DWORD hFile, const void *lpCreationTime, const void 
 BOOL WINAPI k32_TerminateProcess(DWORD hProcess, UINT uExitCode);
 
 DWORD WINAPI k32_ResumeThread(DWORD hThread);
+BOOL WINAPI k32_TerminateThread(DWORD hThread, DWORD dwExitCode);
 DWORD WINAPI k32_SuspendThread(DWORD hThread);
 
 BOOL WINAPI k32_SetConsoleCtrlHandler(DWORD HandlerRoutine, BOOL Add);

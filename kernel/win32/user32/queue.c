@@ -41,7 +41,9 @@ typedef enum
     SendQueued,
     SendAnswering,
     SendAnswered,
-    SendFailed
+    SendFailed,
+    /* Its receiver's thread has ended. */
+    SendAbandoned
 } send_state_t;
 
 /* What a send between processes carries in its record, its lParam being the other's address. */
@@ -751,6 +753,10 @@ static bool send_and_wait(GuiCall *call, GuiQueue *own, GuiQueue *target, User32
         wait->deadline = deadline;
         gui_gateway_block(call);
     }
+    /* A timeout keeps the last error (Q97HUNG), a receiver that ends does not (Q113THW send). */
+    if (send->state == SendAbandoned) {
+        thread_set_last_error(ERROR_SUCCESS);
+    }
 
     return send->state == SendAnswered;
 }
@@ -863,11 +869,11 @@ void user32_thread_ended(uint32_t tid)
 
         while ((send = sends_head[slot]) != NULL) {
             unlink_send(slot, send);
-            answer_back(send, SendFailed, 0);
+            answer_back(send, SendAbandoned, 0);
         }
         for (uint32_t depth = 0; depth < ANSWER_DEPTH; depth++) {
             if (answering[slot][depth] != NULL) {
-                answer_back(answering[slot][depth], SendFailed, 0);
+                answer_back(answering[slot][depth], SendAbandoned, 0);
                 answering[slot][depth] = NULL;
             }
         }

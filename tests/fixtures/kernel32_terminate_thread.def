@@ -1,0 +1,25 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+CloseHandle@4
+CreateEventA@16
+CreateFileA@28
+CreateProcessA@40
+CreateThread@24
+ExitProcess@4
+GetCommandLineA@0
+GetExitCodeProcess@8
+GetExitCodeThread@8
+GetLastError@0
+GetPrivateProfileStringA@24
+GetStdHandle@4
+LoadLibraryA@4
+ReadFile@20
+ResumeThread@4
+SetEvent@4
+SetFilePointer@16
+Sleep@4
+TerminateThread@8
+WaitForMultipleObjects@16
+WaitForSingleObject@8
+WriteFile@20
+WritePrivateProfileStringA@16

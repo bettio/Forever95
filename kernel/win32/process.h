@@ -1068,6 +1068,15 @@ void process_exit(uint32_t code);
 void process_end_thread(uint32_t code);
 
 /**
+ * @brief End a thread, of any process, as TerminateThread does: no DLL hears
+ *        of it, and it is over once it has had its turn
+ *
+ * The last thread of a process ends the process with its code. Returns
+ * unless the thread is the running one; one that has ended keeps its code.
+ */
+void process_terminate_thread(Thread *thread, uint32_t code);
+
+/**
  * @brief Hand an exception the program's code raised in ring 3 to its frames
  *
  * The program's own failure, not the kernel's: the fault is reported with

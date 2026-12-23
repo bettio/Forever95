@@ -1,0 +1,19 @@
+LIBRARY USER32.dll
+EXPORTS
+AppendMenuA@16
+CreatePopupMenu@0
+CreateWindowExA@48
+DefWindowProcA@16
+DialogBoxIndirectParamA@20
+DispatchMessageA@4
+EndDialog@8
+FindWindowA@8
+GetMessageA@16
+IsWindow@4
+IsWindowVisible@4
+keybd_event@16
+MessageBoxA@16
+PostMessageA@16
+RegisterClassA@4
+SendMessageA@16
+TrackPopupMenu@28

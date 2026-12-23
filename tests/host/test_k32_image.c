@@ -110,7 +110,7 @@ static void test_valid_image(void)
  * setup import, EnumResourceNamesA first, then FatalAppExitA, then those of a
  * music player and its setup, ExpandEnvironmentStringsA first.
  */
-#define K32_IMAGE_SHA256 "0f430e330b3783234bbb5df6096b89ec3f626deecb9d1baf5b2955c85da081f2"
+#define K32_IMAGE_SHA256 "307c108d1360f37721ac9e6af9fd9428495840a8442f3a582173cd75b31b3ddc"
 
 static void test_bytes_pinned(void)
 {
@@ -391,7 +391,7 @@ static void test_every_export(void)
                     pe_exports_find_ordinal(&exports, image, 50, &by_name) == PeExportFound &&
                     by_name == rva);
     host_expect("a name KERNEL32 lacks is missing",
-                pe_exports_find_name(&exports, image, "TerminateThread", &rva) == PeExportMissing);
+                pe_exports_find_name(&exports, image, "MissingName", &rva) == PeExportMissing);
     host_expect("case matters",
                 pe_exports_find_name(&exports, image, "writefile", &rva) == PeExportMissing);
 }
