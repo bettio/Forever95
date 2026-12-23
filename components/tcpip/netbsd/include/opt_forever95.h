@@ -32,3 +32,19 @@
  * for some minutes, and would refuse them.
  */
 #define PORTALGO_INET4_DEFAULT PORTALGO_RANDOM_PICK
+
+/*
+ * The window of a new connection, 20 segments. An RTL8139 has 32 KB for all
+ * that comes, a full frame takes 1524 bytes of them, and beside a busy program
+ * nobody empties it for some hundredths of a second: NetBSD's own window of
+ * 32 KB would not fit. It grows from here when a program keeps up.
+ */
+#define TCP_RECVSPACE (20 * 1460)
+
+/*
+ * NetBSD's TCP does more than Windows 95's by itself, and is left to:
+ *   windows past 64 KB, and time stamps with them (RFC 7323);
+ *   selective acknowledgements (RFC 2018);
+ *   a segment sent again at the third acknowledgement in a row that lacks it.
+ * Introduced in Windows 98; not in Windows 95.
+ */

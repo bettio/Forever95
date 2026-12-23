@@ -481,6 +481,9 @@ static void hold_datagrams(void)
     stack_close(other);
 }
 
+/* 20 segments (netbsd/include/opt_forever95.h). */
+#define FIRST_WINDOW 29200
+
 typedef struct
 {
     net_option_t option;
@@ -523,6 +526,9 @@ static void hold_options(void)
     say("options", right);
 
     StackSocket *socket = open_socket(NET_KIND_STREAM);
+
+    say("a first window that a card has room for",
+        stack_get_option(socket, NetOptionReceiveBuffer, values) == 0 && values[0] == FIRST_WINDOW);
 
     say("options there are not",
         stack_set_option(socket, NetOptionKind, cases[0].values) == NET_ERROR_NO_OPTION &&

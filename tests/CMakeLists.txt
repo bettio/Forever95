@@ -32859,6 +32859,7 @@ foreach(self IN ITEMS tcpip_self tcpip_self_checked)
             "a look before taking"
             "a port in use"
             "options"
+            "a first window that a card has room for"
             "options there are not"
             "another family"
             "errors by the terms' numbers"
