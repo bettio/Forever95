@@ -7953,6 +7953,14 @@ static void run_switch_keys_checks(const SuiteContext *context)
         {"switch_control_escape", APP_SWITCH_CONTROL_ESCAPE},
         {"switch_step_back", APP_SWITCH_STEP_BACK},
         {"switch_lowered_uncovers", APP_SWITCH_LOWERED_UNCOVERS},
+        {"switch_open_box", APP_SWITCH_OPEN_BOX},
+        {"switch_hidden_box", APP_SWITCH_HIDDEN_BOX},
+        {"switch_owner_icon", APP_SWITCH_OWNER_ICON},
+        {"switch_disabled", APP_SWITCH_DISABLED},
+        {"switch_from_unlisted", APP_SWITCH_FROM_UNLISTED},
+        {"switch_tool_owner", APP_SWITCH_TOOL_OWNER},
+        {"switch_hidden_owner", APP_SWITCH_HIDDEN_OWNER},
+        {"switch_hidden_active", APP_SWITCH_HIDDEN_ACTIVE},
     };
 
     run_self_checking_application(context, switch_checks,

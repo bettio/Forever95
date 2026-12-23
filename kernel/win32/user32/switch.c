@@ -93,37 +93,130 @@ static bool key_down(uint32_t vk)
     return (user32_desktop()->key_state[vk] & GUI_KEY_DOWN) != 0;
 }
 
+static const GuiWindow *owner_of(const GuiWindow *window)
+{
+    return user32_window(window->owner_hwnd);
+}
+
+/* A window with WS_EX_APPWINDOW heads its own family, so its owner does not count for it. */
+static const GuiWindow *owner_in_family(const GuiWindow *window)
+{
+    if ((window->ex_style & WS_EX_APPWINDOW) != 0U) {
+        return NULL;
+    }
+
+    return user32_window(window->owner_hwnd);
+}
+
+static const GuiWindow *window_to_activate(const GuiWindow *window)
+{
+    const GuiWindow *last = user32_window(window->last_active);
+
+    if (last == NULL) {
+        return window;
+    }
+
+    return last;
+}
+
+static bool is_presentable(const GuiWindow *window)
+{
+    uint32_t kind = window->ex_style & (WS_EX_TOOLWINDOW | WS_EX_APPWINDOW);
+    bool is_shown = window->visible || window->hwnd == user32_desktop()->active;
+
+    if (!is_shown || kind == WS_EX_TOOLWINDOW) {
+        return false;
+    }
+
+    return (window_to_activate(window)->style & WS_DISABLED) == 0U;
+}
+
+static bool is_below_tool_window(const GuiWindow *window)
+{
+    const GuiWindow *above = owner_in_family(window);
+
+    for (; above != NULL; above = owner_in_family(above)) {
+        if ((above->ex_style & WS_EX_TOOLWINDOW) != 0U) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static const GuiWindow *cell_holder(const GuiWindow *window)
+{
+    const GuiWindow *head = window;
+
+    for (const GuiWindow *up = window; up != NULL; up = owner_in_family(up)) {
+        head = up;
+    }
+
+    /* This follows every owner, even out of the family: a holder found there leaves
+       this window without a cell. */
+    for (const GuiWindow *heir = window_to_activate(head); heir != NULL;
+         heir = user32_window(heir->owner_hwnd)) {
+        if (is_presentable(heir)) {
+            return heir;
+        }
+    }
+
+    return window;
+}
+
 /*
- * The windows the box lists: the stack's shown top-level windows, minimized
- * ones too, but no tool window and none owned, the active window first
- * (Q84SWCH, SW01: the console and Program Manager's icon among them).
+ * A program shows up once, as the window the user last worked in, so that
+ * switching to it ends in its open box and not in the disabled window behind.
+ * Only where no window can stand for the rest does each get a cell. What a tool
+ * window owns has none. All of it is PROVISIONAL.
  */
-static void gather(User32Switch *state)
+static bool is_offered(const GuiWindow *window)
+{
+    if (!is_presentable(window) || is_below_tool_window(window)) {
+        return false;
+    }
+
+    return cell_holder(window)->hwnd == window->hwnd;
+}
+
+/*
+ * The windows the box lists, minimized ones too, in the stack's order
+ * (Q84SWCH, SW01: the console and Program Manager's icon among them). The
+ * answer is the active one's place, or -1 when it has none, as while the
+ * shell's desktop is active: the window at the top is the next one then.
+ */
+static int32_t gather(User32Switch *state)
 {
     User32Desktop *desktop = user32_desktop();
-    const GuiWindow *active = user32_window(desktop->active);
     const GuiWindow *window;
+    int32_t active = -1;
 
     state->count = 0;
-    if (active != NULL && active->visible && active->owner_hwnd == 0 &&
-        (active->ex_style & WS_EX_TOOLWINDOW) == 0) {
-        state->windows[state->count++] = active->hwnd;
-    }
     for (uint32_t depth = 0; state->count < GUI_SWITCH_CELLS &&
                              (window = gui_window_at_depth(&desktop->windows, depth)) != NULL;
          depth++) {
-        if (window->visible && window->parent == 0 && window->owner_hwnd == 0 &&
-            (window->ex_style & WS_EX_TOOLWINDOW) == 0 && window->hwnd != desktop->active &&
-            window->owner_pid != GUI_WINDOW_SYSTEM_OWNER) {
-            state->windows[state->count++] = window->hwnd;
+        if (window->parent != 0 || window->owner_pid == GUI_WINDOW_SYSTEM_OWNER ||
+            !is_offered(window)) {
+            continue;
         }
+        if (window->hwnd == desktop->active) {
+            active = (int32_t) state->count;
+        }
+        state->windows[state->count++] = window->hwnd;
     }
+
+    return active;
 }
 
-/* A window's picture in the box: its own big icon, its class's, or the system's logo. */
+/* A window's picture in the box: its topmost owner's big icon, its class's, or the logo. */
 static const GfxIconImage *icon_of(uint32_t hwnd)
 {
     const GuiWindow *window = user32_window(hwnd);
+
+    while (window != NULL && owner_of(window) != NULL) {
+        window = owner_of(window);
+    }
+
     const GuiClass *window_class =
         window != NULL ? gui_class_find_atom(&user32_desktop()->classes, window->owner_pid,
                                              window->class_atom, window->class_instance)
@@ -230,9 +323,10 @@ static void close_box(void)
 
 /*
  * Tab with Alt down: the first press tells the active window to give up any
- * mode it is in (WM_CANCELMODE) and brings up the box with the next window
- * chosen, or the last with Shift; each press after chooses the next, or the
- * one before (Q84SWCH alttab, altshtab). Tab itself is never delivered.
+ * mode it is in (WM_CANCELMODE) and brings up the box with the window after
+ * the active one chosen, or the one before it with Shift; each press after
+ * chooses the next, or the one before (Q84SWCH alttab, altshtab). Tab itself
+ * is never delivered.
  */
 static void tab(const GuiCall *call, bool backwards)
 {
@@ -251,7 +345,8 @@ static void tab(const GuiCall *call, bool backwards)
         return;
     }
 
-    gather(state);
+    int32_t active_at = gather(state);
+
     if (state->count == 0) {
         return;
     }
@@ -262,7 +357,9 @@ static void tab(const GuiCall *call, bool backwards)
     if (window != NULL && window->owner_tid == call->context.tid) {
         user32_send(call, active, WM_CANCELMODE, 0, 0, NULL);
     }
-    state->chosen = state->count < 2 ? 0 : (backwards ? state->count - 1U : 1U);
+    /* Two rounds more keep the sum above 0: backwards, from no place at all, it starts at -2. */
+    state->chosen =
+        (uint32_t) (active_at + (backwards ? -1 : 1) + 2 * (int32_t) state->count) % state->count;
     state->open = true;
     open_box();
 }

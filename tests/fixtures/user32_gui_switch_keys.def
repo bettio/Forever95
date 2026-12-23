@@ -5,6 +5,11 @@ CreateWindowExA@48
 DestroyWindow@4
 FindWindowA@8
 IsWindowVisible@4
+ShowWindow@8
+EnableWindow@8
+SetForegroundWindow@4
+LoadIconA@8
+SendMessageA@16
 GetWindowRect@8
 GetForegroundWindow@0
 GetWindow@8

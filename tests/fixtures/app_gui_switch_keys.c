@@ -15,6 +15,11 @@
  * it. Ctrl+Esc with minimized windows hidden posts HSHELL_TASKMAN to the
  * task list, and its Esc comes up as WM_SYSKEYUP. A window Alt+Esc lowers
  * where it is leaves what it covered of a window below to that window.
+ * A window whose open box has disabled it is switched to by the box, under
+ * the window's own icon; by itself, once the box is hidden, or when it is a
+ * tool window; and not at all while it is disabled with no box. From a
+ * window with no place in the list, the first one is next. What a tool window
+ * owns has a place only when it asks for the taskbar.
  */
 
 #include "app_checks.h"
@@ -73,6 +78,12 @@ __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
 __declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
 __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName, const char *lpWindowName);
 __declspec(dllimport) int __stdcall IsWindowVisible(void *hWnd);
+__declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
+__declspec(dllimport) int __stdcall EnableWindow(void *hWnd, int bEnable);
+__declspec(dllimport) int __stdcall SetForegroundWindow(void *hWnd);
+__declspec(dllimport) void *__stdcall LoadIconA(void *hInstance, const char *lpIconName);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                  long lParam);
 __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) void *__stdcall GetForegroundWindow(void);
 __declspec(dllimport) void *__stdcall GetWindow(void *hWnd, unsigned int uCmd);
@@ -97,6 +108,13 @@ __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 #define WS_VISIBLE 0x10000000UL
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_EX_TOOLWINDOW 0x00000080UL
+#define WS_EX_APPWINDOW 0x00040000UL
+#define WM_SETICON 0x0080U
+#define ICON_BIG 1U
+#define IDI_HAND ((const char *) 32513)
+#define SW_HIDE 0
+#define SW_SHOW 5
+#define SW_SHOWNA 8
 #define WM_CANCELMODE 0x001FU
 #define WM_KEYDOWN 0x0100U
 #define WM_KEYUP 0x0101U
@@ -119,6 +137,10 @@ __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 /* Under the blue window and over the red one, clear of the green one. */
 #define UNDER_X 320
 #define UNDER_Y 220
+/* The icons of the second and the third of three windows in the switching box, 32 pixels square. */
+#define SECOND_ICON_X 305
+#define THIRD_ICON_X 348
+#define ICON_Y 210
 /* How many times the overlap is read, 10 ms apart, before giving up: 2 s. */
 #define LOOKS 200
 
@@ -271,6 +293,167 @@ static unsigned long check_lowered_uncovers(void)
     return checks;
 }
 
+/* What the screen shows of a 32 pixel square, as one number. */
+static unsigned long picture_at(int left, int top)
+{
+    void *screen = GetDC(0);
+    unsigned long sum = 0;
+
+    for (int y = top; y < top + 32; y += 2) {
+        for (int x = left; x < left + 32; x += 2) {
+            sum = sum * 31UL + GetPixel(screen, x, y);
+        }
+    }
+    ReleaseDC(0, screen);
+
+    return sum;
+}
+
+static void bring(void *window)
+{
+    SetForegroundWindow(window);
+    pump();
+}
+
+/* Two of the icons that the last switch showed. */
+static unsigned long second_icon;
+static unsigned long third_icon;
+
+/* What Alt+Tab, pressed once with @p from in front, brings there; Shift+Alt+Tab @p backwards. */
+static void *switched(void *from, int backwards)
+{
+    bring(from);
+    if (GetForegroundWindow() != from) {
+        return 0;
+    }
+    press(VK_MENU);
+    if (backwards) {
+        press(VK_SHIFT);
+    }
+    press(VK_TAB);
+    second_icon = picture_at(SECOND_ICON_X, ICON_Y);
+    third_icon = picture_at(THIRD_ICON_X, ICON_Y);
+    release(VK_TAB);
+    if (backwards) {
+        release(VK_SHIFT);
+    }
+    release(VK_MENU);
+    pump();
+
+    return GetForegroundWindow();
+}
+
+static void *switched_from(void *from)
+{
+    return switched(from, 0);
+}
+
+static void *owned(const char *title, void *owner, unsigned long ex_style)
+{
+    void *window = CreateWindowExA(ex_style, "F95_SWITCH", title, WS_POPUP | WS_VISIBLE, 60, 260,
+                                   120, 60, owner, 0, GetModuleHandleA(0), 0);
+
+    bring(window);
+
+    return window;
+}
+
+/*
+ * One place in the list for a window and all it owns. Three groups, from the
+ * bottom: a last window; a frame with an icon of its own and two boxes; and
+ * the window in front, which the switches start from.
+ */
+static unsigned long check_owners(void)
+{
+    void *last = made("last", 160);
+    void *frame = made("frame", 100);
+    void *other = owned("other", frame, 0);
+    void *box = owned("box", frame, 0);
+    void *front = made("front", 40);
+    unsigned long box_icon;
+    unsigned long checks = 0;
+
+    SendMessageA(frame, WM_SETICON, ICON_BIG, (long) LoadIconA(0, IDI_HAND));
+
+    EnableWindow(frame, 0);
+    if (switched_from(front) == box) {
+        checks |= APP_SWITCH_OPEN_BOX;
+    }
+    box_icon = second_icon;
+
+    /* Hidden after it was last active, the box leaves its place to its window. */
+    bring(front);
+    ShowWindow(box, SW_HIDE);
+    EnableWindow(frame, 1);
+    if (switched_from(front) == frame) {
+        checks |= APP_SWITCH_HIDDEN_BOX;
+        if (box_icon == second_icon && second_icon != third_icon) {
+            checks |= APP_SWITCH_OWNER_ICON;
+        }
+    }
+
+    /* With the window hidden too, its other box has the place. */
+    ShowWindow(box, SW_SHOW);
+    bring(front);
+    ShowWindow(box, SW_HIDE);
+    ShowWindow(frame, SW_HIDE);
+    if (switched_from(front) == other) {
+        checks |= APP_SWITCH_HIDDEN_OWNER;
+    }
+    ShowWindow(frame, SW_SHOWNA);
+    DestroyWindow(other);
+
+    /* Disabled with no box, a window has no place at all; its own, with a tool window for one. */
+    bring(frame);
+    EnableWindow(frame, 0);
+    if (switched_from(front) == last) {
+        void *small = owned("small", frame, WS_EX_TOOLWINDOW);
+
+        if (switched_from(front) == frame) {
+            checks |= APP_SWITCH_DISABLED;
+        }
+        DestroyWindow(small);
+    }
+    EnableWindow(frame, 1);
+
+    /* A hidden window that is active has its place: the last one comes before it. */
+    void *hidden = CreateWindowExA(0, "F95_SWITCH", "hidden", WS_POPUP, 300, 60, 60, 60, 0, 0,
+                                   GetModuleHandleA(0), 0);
+
+    if (switched(hidden, 1) == last) {
+        checks |= APP_SWITCH_HIDDEN_ACTIVE;
+    }
+    DestroyWindow(hidden);
+
+    /* From a tool window, which has no place, the first window of the list is next. */
+    void *tool = CreateWindowExA(WS_EX_TOOLWINDOW, "F95_SWITCH", "tool", WS_POPUP | WS_VISIBLE, 300,
+                                 260, 60, 60, 0, 0, GetModuleHandleA(0), 0);
+
+    bring(front);
+    if (switched_from(tool) == front) {
+        checks |= APP_SWITCH_FROM_UNLISTED;
+    }
+
+    /* What a tool window owns has a place only when it asks for the taskbar. */
+    void *asking = owned("asking", tool, WS_EX_TOOLWINDOW | WS_EX_APPWINDOW);
+    void *silent = owned("silent", tool, 0);
+
+    if (switched_from(front) == asking && silent != 0) {
+        DestroyWindow(asking);
+        checks |= switched_from(front) != silent ? APP_SWITCH_TOOL_OWNER : 0;
+    }
+
+    DestroyWindow(silent);
+    DestroyWindow(tool);
+    DestroyWindow(front);
+    DestroyWindow(box);
+    DestroyWindow(frame);
+    DestroyWindow(last);
+    pump();
+
+    return checks;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class;
@@ -413,5 +596,6 @@ void mainCRTStartup(void)
     DestroyWindow(c);
     pump();
     checks |= check_lowered_uncovers();
+    checks |= check_owners();
     ExitProcess(APP_CHECKS_STATUS(checks));
 }
