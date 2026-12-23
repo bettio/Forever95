@@ -26,6 +26,7 @@
 
 #include "fibers.h"
 #include "host.h"
+#include "log_bound.h"
 #include "net_heap.h"
 #include "netbsd_layer.h"
 
@@ -175,6 +176,37 @@ int rumpuser_getrandom(void *into, size_t size, int flags, size_t *got)
 static char line[LINE_SIZE];
 static uint32_t line_length;
 
+/* Whether these are its last words, which come behind the time as every line does. */
+static bool is_panic(void)
+{
+    static const char word[] = "panic: ";
+
+    for (const char *at = line; *at != '\0'; at++) {
+        if (strncmp(at, word, sizeof(word) - 1U) == 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static void say_line(void)
+{
+    static LogBound bound;
+    uint32_t left_out = 0;
+
+    if (!is_panic() && !log_bound_allows(&bound, host_time(), &left_out)) {
+        return;
+    }
+    if (left_out != 0) {
+        char text[LINE_SIZE];
+
+        snprintf(text, sizeof(text), "%u lines like these are left out", left_out);
+        host_say(text);
+    }
+    host_say(line);
+}
+
 void rumpuser_putchar(int character)
 {
     if (character != '\n' && line_length < LINE_SIZE - 1U) {
@@ -183,7 +215,7 @@ void rumpuser_putchar(int character)
     }
     line[line_length] = '\0';
     line_length = 0;
-    host_say(line);
+    say_line();
 }
 
 void rumpuser_dprintf(const char *format, ...)
