@@ -9506,26 +9506,15 @@ if(FOREVER95_GUI)
     # FreeCell's CARDS.DLL in its SYSTEM, and GALLERY in C:\GALLERY. Its Start
     # menu shows those this tree has through
     # shortcuts in C:\WINDOWS\Start Menu, as Windows 95 keeps them (ADR-221).
-    # Our Glass sound scheme (ADR-393): the seven files tools/make_sounds.py makes,
-    # for the disks whose C:\WINDOWS\MEDIA the registry's defaults name them in.
-    set(glass_dir "${CMAKE_CURRENT_BINARY_DIR}/sounds/glass")
+    # Forever95's own files are on it as on every other disk (ADR-604). A line
+    # further on for the same path takes the place of ours: Windows 95's own
+    # COMCTL32.DLL, where local/ has it.
+    forever95_own_files(own_files)
+    # The Glass sound scheme alone (ADR-393), for the sound tests' disk.
+    forever95_glass_sounds(glass_files glass_dir)
     set(glass_sounds "")
     set(glass_disk_entries "dir WINDOWS\\MEDIA\n")
-    foreach(pair START:Start DEFAULT:Default ASTERISK:Asterisk EXCLAMATION:Exclamation
-                 "CRITICAL:Critical Stop" QUESTION:Question EXIT:Exit)
-        string(REPLACE ":" ";" pair "${pair}")
-        list(GET pair 0 event)
-        list(GET pair 1 name)
-        list(APPEND glass_sounds "${glass_dir}/GLASS_${event}.WAV")
-        string(APPEND glass_disk_entries
-            "file \"WINDOWS\\MEDIA\\Glass ${name}.wav\" ${glass_dir}/GLASS_${event}.WAV\n")
-    endforeach()
-    add_custom_command(
-        OUTPUT ${glass_sounds}
-        COMMAND ${Python3_EXECUTABLE} -B "${CMAKE_SOURCE_DIR}/tools/make_sounds.py" "${glass_dir}"
-        DEPENDS "${CMAKE_SOURCE_DIR}/tools/make_sounds.py"
-        COMMENT "Making the Glass sound scheme"
-        VERBATIM)
+    forever95_manifest_files(glass_disk_entries glass_sounds ${glass_files})
 
     set(shell_dir "${CMAKE_CURRENT_BINARY_DIR}/hand_shell")
     file(MAKE_DIRECTORY "${shell_dir}")
@@ -9540,8 +9529,9 @@ if(FOREVER95_GUI)
         "dir \"${programs_folder}\\StartUp\"\n"
         "dir \"WINDOWS\\Recent\"\n"
         "dir \"WINDOWS\\Desktop\"\n")
-    set(shell_disk_entries "")
+    set(shell_disk_entries "dir WINDOWS\\INF\ndir WINDOWS\\MEDIA\n")
     set(shell_disk_files "")
+    forever95_manifest_files(shell_disk_entries shell_disk_files ${own_files})
     if(EXISTS "${FOREVER95_CALC_EXE}")
         string(APPEND shell_links
             "link \"${programs_folder}\\Accessories\\Calculator.lnk\" WINDOWS\\CALC.EXE\n")
@@ -9639,8 +9629,7 @@ if(FOREVER95_GUI)
     endif()
     # Windows 95's WRITE.EXE in C:\\WINDOWS, which hands a Write file to
     # WordPad through App Paths, and the Write converter beside WORDPAD.EXE,
-    # where WordPad looks for it by its bare name, with the VERSION.DLL it
-    # imports.
+    # where WordPad looks for it by its bare name.
     forever95_local_binary(write_exe "apps/WRITE.EXE"
         "760ae344e6f63ca2efde3fb6151d127003fbe0819e85fed0b218d8c813463aa2")
     forever95_local_binary(write_converter "wordpad-survey/WRITE32.WPC"
@@ -9650,10 +9639,8 @@ if(FOREVER95_GUI)
         set(write_ready TRUE)
         string(APPEND shell_disk_entries
             "file WINDOWS\\WRITE.EXE ${write_exe}\n"
-            "file \"Program Files\\Accessories\\WRITE32.WPC\" ${write_converter}\n"
-            "file WINDOWS\\SYSTEM\\VERSION.DLL ${FOREVER95_VERSION_LIBRARY}\n")
-        list(APPEND shell_disk_files "${write_exe}" "${write_converter}"
-            "${FOREVER95_VERSION_LIBRARY}")
+            "file \"Program Files\\Accessories\\WRITE32.WPC\" ${write_converter}\n")
+        list(APPEND shell_disk_files "${write_exe}" "${write_converter}")
     endif()
     if(gallery_comctl32)
         string(APPEND shell_links
@@ -9699,37 +9686,13 @@ if(FOREVER95_GUI)
     if(acrobat_setup)
         string(APPEND shell_disk_entries "file SETUP\\ACROBAT3.EXE ${acrobat_setup}\n")
         list(APPEND shell_disk_files "${acrobat_setup}")
-        # The DLLs Acrobat's installer imports that Windows 95 keeps in SYSTEM,
-        # whether Paint brought them or not.
-        string(APPEND shell_disk_entries
-            "file WINDOWS\\SYSTEM\\VERSION.DLL ${FOREVER95_VERSION_LIBRARY}\n"
-            "file WINDOWS\\SYSTEM\\OLE32.DLL ${FOREVER95_OLE32_LIBRARY}\n"
-            "file WINDOWS\\SYSTEM\\WINSPOOL.DRV ${FOREVER95_WINSPOOL_LIBRARY}\n")
-        list(APPEND shell_disk_files "${FOREVER95_VERSION_LIBRARY}" "${FOREVER95_OLE32_LIBRARY}"
-            "${FOREVER95_WINSPOOL_LIBRARY}")
     endif()
-    # COMDLG32.DLL in its SYSTEM, as Windows 95 keeps it: the drive's copy is
-    # the one a program loads (ADR-200), before the boot's built-in.
+    # The DOS hello programs in C:\DOS (ADR-273).
     string(APPEND shell_disk_entries
-        "file WINDOWS\\SYSTEM\\COMDLG32.DLL ${FOREVER95_COMDLG32_LIBRARY}\n")
-    list(APPEND shell_disk_files "${FOREVER95_COMDLG32_LIBRARY}")
-    # WINMM and MMTASK.EXE, the system sounds' helper INIT starts (ADR-387, ADR-390), where
-    # Windows 95 keeps WINMM; the image's start list has the wave device (ADR-386).
-    string(APPEND shell_disk_entries
-        "file WINDOWS\\SYSTEM\\WINMM.DLL ${FOREVER95_WINMM_LIBRARY}\n"
-        "file WINDOWS\\SYSTEM\\MMTASK.EXE ${FOREVER95_MMTASK_PROGRAM}\n")
-    list(APPEND shell_disk_files "${FOREVER95_WINMM_LIBRARY}" "${FOREVER95_MMTASK_PROGRAM}")
-    string(APPEND shell_disk_entries "${glass_disk_entries}")
-    list(APPEND shell_disk_files ${glass_sounds})
-    # The DOS host in C:\WINDOWS\SYSTEM, where Windows 95 keeps its own DOS
-    # support, and the DOS hello programs in C:\DOS (ADR-273).
-    string(APPEND shell_disk_entries
-        "file WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
         "dir DOS\n"
         "file DOS\\HELLO.COM ${FOREVER95_DOS_DIR}/HELLO.COM\n"
         "file DOS\\HELLO.EXE ${FOREVER95_DOS_DIR}/HELLO.EXE\n")
-    list(APPEND shell_disk_files "${FOREVER95_DOSHOST_PROGRAM}" "${FOREVER95_DOS_DIR}/HELLO.COM"
-        "${FOREVER95_DOS_DIR}/HELLO.EXE")
+    list(APPEND shell_disk_files "${FOREVER95_DOS_DIR}/HELLO.COM" "${FOREVER95_DOS_DIR}/HELLO.EXE")
     # Windows 95's EDIT, with its help, MORE and CHOICE, in C:\WINDOWS\COMMAND
     # where Windows 95 keeps them (local, pinned; ADR-315).
     forever95_local_binary(dos_edit "dos/win95/EDIT.COM"
@@ -9749,23 +9712,19 @@ if(FOREVER95_GUI)
         list(APPEND shell_disk_files "${dos_edit}" "${dos_edit_help}" "${dos_more}" "${dos_choice}")
     endif()
     # The list of the DOS programs the system knows by their names, in
-    # C:\WINDOWS\INF where Windows 95 keeps its own (ADR-319): ours, which
-    # names what this image can hold; or Windows 95's APPS.INF when local/ has
-    # it (pinned), with ATTRIB.EXE, which its line for EDIT.COM wants beside
-    # the editor.
+    # C:\WINDOWS\INF (ADR-319), names in ours what this image can hold.
+    # Windows 95's APPS.INF takes its place when local/ has it (pinned), with
+    # ATTRIB.EXE, which its line for EDIT.COM wants beside the editor.
     forever95_local_binary(dos_apps_inf "dos/win95/APPS.INF"
         "8b7a77c497dd2227a654e020364791f2f3624d099117c92193bb5abfde3c332a")
     forever95_local_binary(dos_attrib "dos/win95/ATTRIB.EXE"
         "3b3efe7df903c8c02105b09c81fa57717765f4297abf937f3da22acb2413b94e")
-    set(shell_apps_inf "${CMAKE_SOURCE_DIR}/programs/vmhost/APPS.INF")
     if(dos_apps_inf AND dos_attrib AND dos_edit AND dos_edit_help AND dos_more AND dos_choice)
-        set(shell_apps_inf "${dos_apps_inf}")
-        string(APPEND shell_disk_entries "file WINDOWS\\COMMAND\\ATTRIB.EXE ${dos_attrib}\n")
-        list(APPEND shell_disk_files "${dos_attrib}")
+        string(APPEND shell_disk_entries
+            "file WINDOWS\\COMMAND\\ATTRIB.EXE ${dos_attrib}\n"
+            "file WINDOWS\\INF\\APPS.INF ${dos_apps_inf}\n")
+        list(APPEND shell_disk_files "${dos_attrib}" "${dos_apps_inf}")
     endif()
-    string(APPEND shell_disk_entries "dir WINDOWS\\INF\n"
-        "file WINDOWS\\INF\\APPS.INF ${shell_apps_inf}\n")
-    list(APPEND shell_disk_files "${shell_apps_inf}")
     # Windows 95's COMMAND.COM in C:\WINDOWS, and its FIND and SORT beside
     # EDIT (local, pinned; ADR-327). With it: the MS-DOS Prompt, a shortcut
     # to it in Start, Programs, titled and closed at its end by the PIF
@@ -9794,26 +9753,23 @@ if(FOREVER95_GUI)
         string(APPEND shell_links
             "link \"${programs_folder}\\MS-DOS Prompt.lnk\" WINDOWS\\COMMAND.COM\n")
     endif()
-    # The Win16 host beside it, with the VERSION.DLL its VER module reads
-    # files through (ADR-511), and in C:\WIN16 to run from the Run box a
-    # 16-bit "Hello, world!" box (ADR-278), a 16-bit window program with its
-    # menu, painting, clock and About box (ADR-283), and the fault demo, a
-    # button for each case of Windows 95's fault table (ADR-293 to ADR-297).
+    # In C:\WIN16, to run from the Run box, a 16-bit "Hello, world!" box
+    # (ADR-278), a 16-bit window program with its menu, painting, clock and
+    # About box (ADR-283), and the fault demo, a button for each case of
+    # Windows 95's fault table (ADR-293 to ADR-297).
     if(FOREVER95_CAN_BUILD_NE_FIXTURES)
         string(APPEND shell_disk_entries
-            "file WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\n"
-            "file WINDOWS\\SYSTEM\\VERSION.DLL ${FOREVER95_VERSION_LIBRARY}\n"
             "dir WIN16\n"
             "file WIN16\\HELLO.EXE ${w16_hello_program}\n"
             "file WIN16\\DEMO.EXE ${w16_demo_program}\n"
             "file WIN16\\FAULTS.EXE ${w16_faults_program}\n")
-        list(APPEND shell_disk_files "${FOREVER95_W16HOST_PROGRAM}" "${FOREVER95_VERSION_LIBRARY}"
-            "${w16_hello_program}" "${w16_demo_program}" "${w16_faults_program}")
+        list(APPEND shell_disk_files "${w16_hello_program}" "${w16_demo_program}"
+            "${w16_faults_program}")
     endif()
     # A DirectDraw demo of mine in C:\DX, to run from the Run box: the screen
     # at 800x600 in 16 bits, colour bars, a moving strip and a bouncing box
     # flipped at the refresh's pace, Esc back to the desktop (ADR-488,
-    # ADR-489); our DDRAW.DLL in C:\WINDOWS\SYSTEM. ddraw.demo runs it too.
+    # ADR-489). ddraw.demo runs it too.
     if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         forever95_build_pe_fixture(
             NAME flipdemo
@@ -9823,34 +9779,17 @@ if(FOREVER95_GUI)
             PROFILE minimal
             INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
             OUT_VARIABLE FOREVER95_FLIPDEMO_FIXTURE)
-        # DirectSound beside DirectDraw: the DirectX games a person runs from
-        # the preinstalled release, made from this list, import both.
         string(APPEND shell_disk_entries
-            "file WINDOWS\\SYSTEM\\DDRAW.DLL ${FOREVER95_DDRAW_LIBRARY}\n"
-            "file WINDOWS\\SYSTEM\\DSOUND.DLL ${FOREVER95_DSOUND_LIBRARY}\n"
             "dir DX\n"
             "file DX\\FLIPDEMO.EXE ${FOREVER95_FLIPDEMO_FIXTURE}\n")
-        list(APPEND shell_disk_files "${FOREVER95_DDRAW_LIBRARY}" "${FOREVER95_DSOUND_LIBRARY}"
-             "${FOREVER95_FLIPDEMO_FIXTURE}")
+        list(APPEND shell_disk_files "${FOREVER95_FLIPDEMO_FIXTURE}")
     endif()
-    # Display Properties (ADR-408): CONTROL.EXE in C:\WINDOWS, DESK.CPL in its
-    # SYSTEM and our patterns' CONTROL.INI; our COMCTL32 where Windows 95's
-    # is not there (ADR-407).
-    # The assets build's CONTROL.INI is Windows 95's, its nineteen patterns.
-    set(shell_control_ini "${CMAKE_SOURCE_DIR}/programs/desk/control.ini")
+    # The assets build's CONTROL.INI is Windows 95's, with its nineteen
+    # patterns for Display Properties (ADR-408).
     if(FOREVER95_WIN95_ASSETS AND EXISTS "${FOREVER95_WIN95_ASSETS}/desk/CONTROL.INI")
-        set(shell_control_ini "${FOREVER95_WIN95_ASSETS}/desk/CONTROL.INI")
-    endif()
-    string(APPEND shell_disk_entries
-        "file WINDOWS\\CONTROL.EXE ${FOREVER95_CONTROL_PROGRAM}\n"
-        "file WINDOWS\\SYSTEM\\DESK.CPL ${FOREVER95_DESK_APPLET}\n"
-        "file WINDOWS\\CONTROL.INI ${shell_control_ini}\n")
-    list(APPEND shell_disk_files "${FOREVER95_CONTROL_PROGRAM}" "${FOREVER95_DESK_APPLET}"
-        "${shell_control_ini}")
-    if(NOT gallery_comctl32)
         string(APPEND shell_disk_entries
-            "file WINDOWS\\SYSTEM\\COMCTL32.DLL ${FOREVER95_COMCTL32_LIBRARY}\n")
-        list(APPEND shell_disk_files "${FOREVER95_COMCTL32_LIBRARY}")
+            "file WINDOWS\\CONTROL.INI ${FOREVER95_WIN95_ASSETS}/desk/CONTROL.INI\n")
+        list(APPEND shell_disk_files "${FOREVER95_WIN95_ASSETS}/desk/CONTROL.INI")
     endif()
     configure_file("${CMAKE_CURRENT_SOURCE_DIR}/disks/hand_readme.txt"
         "${shell_dir}/hand_readme.txt" COPYONLY)
@@ -9877,60 +9816,35 @@ if(FOREVER95_GUI)
         INIT)
 
     # release-live (ADR-418, ADR-461): Forever95's desktop from its own CD, C:
-    # in memory, with only Forever95's own programs, each where hand.shell keeps
-    # it and on the Start menu, and our ring-3 DLLs in C:\WINDOWS\SYSTEM for a
-    # program brought on another CD: hand.shell without local/'s programs, so
-    # that it may be published. Its start list touches no hard disk.
+    # in memory, with only Forever95's own files, for a program brought on
+    # another CD too, and its demos, on the Start menu: hand.shell without
+    # local/'s programs, so that it may be published. Its start list touches no
+    # hard disk.
     forever95_add_release(live)
     set(live_dir "${CMAKE_CURRENT_BINARY_DIR}/release_live")
     set(live_programs "WINDOWS\\Start Menu\\Programs")
     set(live_entries "")
     set(live_files "")
-    foreach(entry IN ITEMS
-            "WINDOWS\\SYSTEM\\COMDLG32.DLL=${FOREVER95_COMDLG32_LIBRARY}"
-            "WINDOWS\\SYSTEM\\OLE32.DLL=${FOREVER95_OLE32_LIBRARY}"
-            "WINDOWS\\SYSTEM\\OLEAUT32.DLL=${FOREVER95_OLEAUT32_LIBRARY}"
-            "WINDOWS\\SYSTEM\\OLEDLG.DLL=${FOREVER95_OLEDLG_LIBRARY}"
-            "WINDOWS\\SYSTEM\\WINSPOOL.DRV=${FOREVER95_WINSPOOL_LIBRARY}"
-            "WINDOWS\\SYSTEM\\VERSION.DLL=${FOREVER95_VERSION_LIBRARY}"
-            "WINDOWS\\SYSTEM\\COMCTL32.DLL=${FOREVER95_COMCTL32_LIBRARY}"
-            "WINDOWS\\SYSTEM\\DSOUND.DLL=${FOREVER95_DSOUND_LIBRARY}"
-            "WINDOWS\\SYSTEM\\WINMM.DLL=${FOREVER95_WINMM_LIBRARY}"
-            "WINDOWS\\SYSTEM\\MMTASK.EXE=${FOREVER95_MMTASK_PROGRAM}"
-            "WINDOWS\\SYSTEM\\DOSHOST.EXE=${FOREVER95_DOSHOST_PROGRAM}"
-            "DOS\\HELLO.COM=${FOREVER95_DOS_DIR}/HELLO.COM"
-            "DOS\\HELLO.EXE=${FOREVER95_DOS_DIR}/HELLO.EXE"
-            "WINDOWS\\INF\\APPS.INF=${CMAKE_SOURCE_DIR}/programs/vmhost/APPS.INF"
-            "WINDOWS\\CONTROL.EXE=${FOREVER95_CONTROL_PROGRAM}"
-            "WINDOWS\\SYSTEM\\DESK.CPL=${FOREVER95_DESK_APPLET}"
-            "WINDOWS\\CONTROL.INI=${CMAKE_SOURCE_DIR}/programs/desk/control.ini")
-        string(REGEX MATCH "^[^=]*" live_name "${entry}")
-        string(REGEX REPLACE "^[^=]*=" "" live_file "${entry}")
-        string(APPEND live_entries "file ${live_name} ${live_file}\n")
-        list(APPEND live_files "${live_file}")
-    endforeach()
-    string(APPEND live_entries "${glass_disk_entries}"
-        "link \"${live_programs}\\MS-DOS Hello.lnk\" DOS\\HELLO.COM\n")
-    list(APPEND live_files ${glass_sounds})
+    forever95_manifest_files(live_entries live_files ${own_files}
+        "DOS\\HELLO.COM=${FOREVER95_DOS_DIR}/HELLO.COM"
+        "DOS\\HELLO.EXE=${FOREVER95_DOS_DIR}/HELLO.EXE")
+    string(APPEND live_entries "link \"${live_programs}\\MS-DOS Hello.lnk\" DOS\\HELLO.COM\n")
     if(FOREVER95_CAN_BUILD_NE_FIXTURES)
         string(APPEND live_entries
-            "file WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\n"
             "dir WIN16\n"
             "file WIN16\\HELLO.EXE ${w16_hello_program}\n"
             "file WIN16\\DEMO.EXE ${w16_demo_program}\n"
             "file WIN16\\FAULTS.EXE ${w16_faults_program}\n"
             "link \"${live_programs}\\16-bit Demo.lnk\" WIN16\\DEMO.EXE\n"
             "link \"${live_programs}\\16-bit Faults.lnk\" WIN16\\FAULTS.EXE\n")
-        list(APPEND live_files "${FOREVER95_W16HOST_PROGRAM}" "${w16_hello_program}"
-            "${w16_demo_program}" "${w16_faults_program}")
+        list(APPEND live_files "${w16_hello_program}" "${w16_demo_program}" "${w16_faults_program}")
     endif()
     if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         string(APPEND live_entries
-            "file WINDOWS\\SYSTEM\\DDRAW.DLL ${FOREVER95_DDRAW_LIBRARY}\n"
             "dir DX\n"
             "file DX\\FLIPDEMO.EXE ${FOREVER95_FLIPDEMO_FIXTURE}\n"
             "link \"${live_programs}\\DirectDraw Demo.lnk\" DX\\FLIPDEMO.EXE\n")
-        list(APPEND live_files "${FOREVER95_DDRAW_LIBRARY}" "${FOREVER95_FLIPDEMO_FIXTURE}")
+        list(APPEND live_files "${FOREVER95_FLIPDEMO_FIXTURE}")
     endif()
     forever95_write_if_changed("${live_dir}/disk.txt"
         "# The live CD's C: (ADR-418): Forever95 alone, its programs in their\n"
@@ -9939,6 +9853,7 @@ if(FOREVER95_GUI)
         "dir WINDOWS\\SYSTEM\n"
         "dir WINDOWS\\TEMP\n"
         "dir WINDOWS\\INF\n"
+        "dir WINDOWS\\MEDIA\n"
         "dir DOS\n"
         "dir \"WINDOWS\\Start Menu\"\n"
         "dir \"${live_programs}\"\n"
@@ -10530,13 +10445,21 @@ if(FOREVER95_GUI)
     # CD-ROM drive, a RAM disk's C: for a machine started without its disk, the
     # console window, our ring-3 DLLs and the hosts of DOS and 16-bit programs.
     # c.img is a blank C: but for the folders INIT keeps the registry and the
-    # INI files in. Nothing in it comes from local/: the programs are the
-    # person's own.
+    # INI files in, and the system sounds. Nothing in it comes from local/: the
+    # programs are the person's own.
     forever95_add_release(qemu)
+    set(release_c_manifest "${CMAKE_CURRENT_BINARY_DIR}/release_qemu/c.txt")
+    forever95_write_if_changed("${release_c_manifest}"
+        "# The C: of release-qemu (ADR-418).\n"
+        "dir WINDOWS\n"
+        "dir WINDOWS\\SYSTEM\n"
+        "dir WINDOWS\\TEMP\n"
+        "${glass_disk_entries}")
     forever95_build_disk(
         NAME release_c
         IDE
-        MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/release_c.txt"
+        MANIFEST "${release_c_manifest}"
+        FILES ${glass_sounds}
         PART_OF release-qemu
         OUT_VARIABLE release_c_disk)
     get_property(qemu_system GLOBAL PROPERTY FOREVER95_SYSTEM_hand_ide_sound_MODULES)
@@ -10551,15 +10474,15 @@ if(FOREVER95_GUI)
     list(APPEND qemu_boot "boot/CONSOLE.EXE=${FOREVER95_CONSOLE_PROGRAM}"
                           "boot/builtin.dll=${FOREVER95_COMDLG32_LIBRARY}")
     string(APPEND qemu_modules "CONSOLE.EXE CONSOLE.EXE\nbuiltin.dll BUILTIN COMDLG32.DLL\n")
-    foreach(program IN ITEMS ${FOREVER95_OLE32_LIBRARY} ${FOREVER95_OLEAUT32_LIBRARY}
-                             ${FOREVER95_OLEDLG_LIBRARY} ${FOREVER95_WINSPOOL_LIBRARY}
-                             ${FOREVER95_VERSION_LIBRARY} ${FOREVER95_COMCTL32_LIBRARY}
-                             ${FOREVER95_DDRAW_LIBRARY} ${FOREVER95_DSOUND_LIBRARY}
-                             ${FOREVER95_WINMM_LIBRARY} ${FOREVER95_MMTASK_PROGRAM}
-                             ${FOREVER95_DOSHOST_PROGRAM} ${FOREVER95_W16HOST_PROGRAM})
+    # Of our own files (ADR-604), all that a program may load or start from
+    # C:\WINDOWS\SYSTEM: the built-in one is above, and DESK.CPL is the desktop's.
+    foreach(pair IN LISTS own_files)
+        string(REGEX REPLACE "^[^=]*=" "" program "${pair}")
         get_filename_component(program_name "${program}" NAME)
-        list(APPEND qemu_boot "boot/${program_name}=${program}")
-        string(APPEND qemu_modules "${program_name} ${program_name}\n")
+        if(pair MATCHES "^WINDOWS.SYSTEM." AND NOT program_name MATCHES "^(COMDLG32|DESK)[.]")
+            list(APPEND qemu_boot "boot/${program_name}=${program}")
+            string(APPEND qemu_modules "${program_name} ${program_name}\n")
+        endif()
     endforeach()
     set(qemu_module_list "${CMAKE_CURRENT_BINARY_DIR}/release_qemu/MODULES.TXT")
     forever95_write_if_changed("${qemu_module_list}" "${qemu_modules}")
@@ -10572,18 +10495,31 @@ if(FOREVER95_GUI)
         TARGETS forever95.elf)
     # The build's own graph holds that release/ holds only what the release
     # targets make, each after release_guard, and nothing made from local/
-    # outside a release's own local/ (ADR-418); and that a refused release
-    # makes nothing.
+    # outside a release's own local/ (ADR-418); that a refused release makes
+    # nothing; and that each release has all of Forever95's own files.
     if(CMAKE_GENERATOR MATCHES "Ninja")
         get_property(refused_releases GLOBAL PROPERTY FOREVER95_REFUSED_RELEASES)
+        set(own_list "${CMAKE_CURRENT_BINARY_DIR}/own_files.txt")
+        list(JOIN own_files "\n" own_lines)
+        forever95_write_if_changed("${own_list}" "${own_lines}\n")
         add_test(NAME tools.release
             COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_release.py"
                     "${CMAKE_MAKE_PROGRAM}" "${CMAKE_BINARY_DIR}" "${CMAKE_SOURCE_DIR}"
-                    ${refused_releases})
+                    "${own_list}" ${refused_releases})
         set_tests_properties(tools.release PROPERTIES
             LABELS "host"
             PASS_REGULAR_EXPRESSION "release: PASS")
     endif()
+    # The list of those files, in a project of its own: a program of ours that
+    # it does not name stops the build.
+    add_test(NAME tools.own_files
+        COMMAND ${CMAKE_COMMAND} "-DMODULE=${CMAKE_SOURCE_DIR}/cmake/OwnFiles.cmake"
+                "-DWORK=${CMAKE_CURRENT_BINARY_DIR}/own_files_test"
+                "-DGENERATOR=${CMAKE_GENERATOR}" "-DMAKE_PROGRAM=${CMAKE_MAKE_PROGRAM}"
+                -P "${CMAKE_SOURCE_DIR}/tests/tools/test_own_files.cmake")
+    set_tests_properties(tools.own_files PROPERTIES
+        LABELS "host"
+        PASS_REGULAR_EXPRESSION "own_files: PASS")
     # A release a tree cannot make whole, in a project of its own: its target
     # and releases say why and fail, and nothing is written.
     add_test(NAME tools.release_refused

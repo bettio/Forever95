@@ -4,7 +4,7 @@
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 """Hold what release/ gets: the release targets' files only, none from local/.
 
-  test_release.py NINJA BUILD_DIR SOURCE_DIR [REFUSED...]
+  test_release.py NINJA BUILD_DIR SOURCE_DIR OWN_FILES [REFUSED...]
 
 Each release is a folder of <tree>/release/ (ADR-418), made by its
 release-<name> target, part of releases, which the default build leaves out.
@@ -20,6 +20,9 @@ The build's own graph says what each target reaches:
     made to carry local/'s programs;
   - a REFUSED release, one this tree cannot make whole, has its target too,
     which reaches no file of release/<name>/;
+  - each release has every one of Forever95's own files, which OWN_FILES lists
+    as forever95_own_files does (ADR-604), a PATH=FILE a line: on its disk, or
+    in boot/ where it starts one program and no desktop;
   - the Setup CD carries every FreeDOS package tools/freedos-set.txt lists.
 """
 import os
@@ -39,13 +42,12 @@ RELEASES = {
 # that may reach local/.
 LOCAL_RELEASES = ("preinstalled-assets",)
 
-# What a release's disks have to carry for the programs it is made for, by the
-# names its manifests give them: the desktop with a person's own programs on D:
-# runs DirectX games, which import our DirectDraw and DirectSound, and WINMM.
-CARRIES = {
-    "preinstalled-assets": ("WINDOWS\\SYSTEM\\DDRAW.DLL", "WINDOWS\\SYSTEM\\DSOUND.DLL",
-                            "WINDOWS\\SYSTEM\\WINMM.DLL"),
-}
+# The releases whose disk has all of Forever95's own files.
+WHOLE_DISKS = ("live", "preinstalled-assets")
+# The one that starts a single program finds them among its boot's modules, but for the
+# built-in library, which has another name there, and the desktop's applet.
+MODULE_RELEASE = "qemu"
+NO_MODULE = ("COMDLG32.DLL", "DESK.CPL")
 
 # A disk a release is made from, as build.ninja names it: made by the release
 # alone, never by the default build.
@@ -113,10 +115,32 @@ def freedos_packages(source):
     return files
 
 
+def lacking(name, own, carried, reached):
+    """Which of our own files, by their paths on C:, release-@p name has nowhere."""
+    if name in WHOLE_DISKS:
+        return [path for path in own if path.upper() not in carried]
+    if name != MODULE_RELEASE:
+        return []
+    missing = []
+    for path in own:
+        folder, _, file = path.rpartition("\\")
+        if folder == "WINDOWS\\SYSTEM":
+            there = file in NO_MODULE or f"release/{name}/boot/{file}" in reached
+        else:
+            there = folder != "WINDOWS\\MEDIA" or path.upper() in carried
+        if not there:
+            missing.append(path)
+    return missing
+
+
 def main():
-    ninja, build, source = sys.argv[1], sys.argv[2], sys.argv[3]
-    refused = set(sys.argv[4:])
+    ninja, build, source, own_list = sys.argv[1:5]
+    refused = set(sys.argv[5:])
     failures = []
+    with open(own_list, encoding="utf-8") as lines:
+        own = [line.partition("=")[0] for line in lines if line.strip()]
+    if not own:
+        failures.append(f"{own_list} lists nothing")
     # The query tool: inputs leaves out what build.ninja itself is made from.
     if not any(line.endswith("/tools/freedos-set.txt")
                for line in ninja_tool(ninja, build, "query", "build.ninja").splitlines()):
@@ -143,9 +167,8 @@ def main():
         for path in sorted(reached):
             on_disks.extend(manifest(build, path) or ())
         carried = {disk_name.upper() for disk_name, _ in on_disks}
-        for wanted in CARRIES.get(name, ()):
-            if wanted.upper() not in carried:
-                failures.append(f"release-{name}'s disks do not carry {wanted}")
+        failures.extend(f"release-{name} does not carry {path}"
+                        for path in lacking(name, own, carried, reached))
         for path in sorted(reached):
             if DISK.match(path) and path in default:
                 failures.append(f"the default build makes {path}, a disk release-{name} uses")

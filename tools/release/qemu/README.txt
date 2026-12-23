@@ -8,7 +8,8 @@ program alone, as Forever95 can also start a machine.
   boot/         the kernel and everything a boot needs: the components (disk,
                 display, sound, CD-ROM drive), INIT, the console window, our
                 DLLs, and the hosts of DOS and 16-bit Windows programs
-  c.img         a blank C:, for what the program saves during a run
+  c.img         a C: with nothing on it but the system sounds, for what the
+                program saves during a run
 
 Every start is a clean machine: QEMU keeps what the machine writes in a
 temporary file it deletes when it quits, so c.img never changes.

@@ -142,6 +142,10 @@ function(forever95_build_program)
     add_custom_target(program_${target_stem} ALL DEPENDS "${program_file}")
 
     set_property(GLOBAL APPEND PROPERTY FOREVER95_AUDIT_PE_FILES "${program_file}")
+    # Those of programs/, not a test's, are for a system's disk (forever95_own_files).
+    if(CMAKE_CURRENT_SOURCE_DIR STREQUAL "${CMAKE_SOURCE_DIR}/programs")
+        set_property(GLOBAL APPEND PROPERTY FOREVER95_OWN_PROGRAMS "${program_file}")
+    endif()
 
     set(${PROGRAM_OUT_VARIABLE} "${program_file}" PARENT_SCOPE)
 endfunction()

@@ -1,5 +1,0 @@
-# The C: of release-qemu (ADR-418): blank but for the folders where INIT keeps
-# the registry and the INI files.
-dir WINDOWS
-dir WINDOWS\SYSTEM
-dir WINDOWS\TEMP
