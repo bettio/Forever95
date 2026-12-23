@@ -17,8 +17,9 @@
  * program's (ADR-065): to the host's own C, its first byte is address 0. In
  * protected mode a segment is a selector of the VM's own descriptor table,
  * whose memory the backend gives from the host's arena; byte buffers there
- * may be handed to the host's calls by pointer. Pure: no Windows call, no C
- * runtime.
+ * may be handed to the host's calls by pointer. A DPMI client's VM has both:
+ * its code goes from one mode to the other, its low megabyte stays (ADR-336).
+ * Pure: no Windows call, no C runtime.
  */
 
 #include <stddef.h>
@@ -191,10 +192,13 @@ typedef struct
     uint32_t taken[CPU_SELECTORS / 32U];
 } CpuSegments;
 
+/* A 32-bit one is Big: its code's operands and addresses, or its stack's pointer, are 32 bits. */
 typedef enum
 {
     CpuSegmentCode16,
-    CpuSegmentData16
+    CpuSegmentData16,
+    CpuSegmentCode32,
+    CpuSegmentData32
 } cpu_segment_t;
 
 struct Vm
@@ -206,6 +210,15 @@ struct Vm
     /* Real mode unless cpu_segments_start made it protected. */
     cpu_mode_t mode;
     CpuSegments *segments;
+    /*
+     * A DPMI client's VM, which a zeroed one is not: it has its low megabyte
+     * in either mode, and where the client is a 32-bit one, its protected-mode
+     * code's offsets and counts are whole registers, its frames doublewords.
+     */
+    bool low;
+    bool wide;
+    /* An STI turned the interrupts on: the window it opens waits for one more instruction. */
+    bool shadow;
     /* The return stub's address, once cpu_entries_make has written it. */
     uint16_t return_cs;
     uint16_t return_ip;
@@ -266,6 +279,18 @@ bool cpu_linear(uint16_t segment, uint32_t offset, uint32_t size, uint32_t *line
 bool cpu_segment_linear(const Vm *vm, uint16_t segment, uint32_t offset, uint32_t size,
                         uint32_t *linear_out);
 
+/** @brief Whether @p vm's code is a 32-bit client's, in protected mode now. */
+bool cpu_is_wide(const Vm *vm);
+
+/** @brief An offset or a count in a register, as @p vm's code means it: its low 16 bits, or all. */
+uint32_t cpu_offset(const Vm *vm, uint32_t value);
+
+/** @brief Answer @p value in @p reg as @p vm's code reads it: in its low 16 bits, or all of it. */
+void cpu_answer(const Vm *vm, uint32_t *reg, uint32_t value);
+
+/** @brief Whether @p segment names a Big descriptor; never in real mode. */
+bool cpu_segment_big(const Vm *vm, uint16_t segment);
+
 /**
  * @brief The host's pointer to @p size bytes at @p selector : @p offset of a
  * protected-mode VM, for a byte buffer handed to a host call; NULL in real
@@ -299,16 +324,42 @@ bool cpu_read16(Vm *vm, uint16_t segment, uint32_t offset, uint16_t *value_out);
 bool cpu_write16(Vm *vm, uint16_t segment, uint32_t offset, uint16_t value);
 
 /**
- * @brief Push a word on the guest's stack, SS:SP, as the processor would
+ * @brief The four again for what is the host's own in the guest's memory (a
+ * PSP, the arena's chain, the vectors, the BIOS's data): by paragraph in a VM
+ * with a low megabyte, whatever mode its code is in now; as they are in any
+ * other, whose own structures are where its segments are.
+ */
+bool cpu_low_read(Vm *vm, uint16_t segment, uint32_t offset, void *out, uint32_t size);
+
+bool cpu_low_write(Vm *vm, uint16_t segment, uint32_t offset, const void *bytes, uint32_t size);
+
+bool cpu_low_read16(Vm *vm, uint16_t segment, uint32_t offset, uint16_t *value_out);
+
+bool cpu_low_write16(Vm *vm, uint16_t segment, uint32_t offset, uint16_t value);
+
+/**
+ * @brief Push a word on the guest's stack, SS:SP, as the processor would:
+ * SS:ESP where SS is Big
  */
 bool cpu_push16(Vm *vm, GuestRegs *regs, uint16_t value);
 
 /** @brief The word at SS:SP, SP up by 2 inside its segment. */
 bool cpu_pop16(Vm *vm, GuestRegs *regs, uint16_t *value_out);
 
+/** @brief The same of a frame's field: a word, or a doubleword where @p vm's code is wide. */
+bool cpu_push(Vm *vm, GuestRegs *regs, uint32_t value);
+
+bool cpu_pop(Vm *vm, GuestRegs *regs, uint32_t *value_out);
+
 /** @brief A far return, as RETF @p bytes: IP and CS from SS:SP, then @p bytes of arguments dropped.
  */
 bool cpu_far_return(Vm *vm, GuestRegs *regs, uint16_t bytes);
+
+/**
+ * @brief Enter the handler at @p segment : @p offset as the processor enters
+ * one: FLAGS, CS and IP pushed, IF and TF cleared
+ */
+bool cpu_interrupt_enter(Vm *vm, GuestRegs *regs, uint16_t segment, uint32_t offset);
 
 /**
  * @brief @p size bytes past the megabyte, reserved and committed in one step,

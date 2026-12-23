@@ -97,6 +97,29 @@ bool cpu_segment_linear(const Vm *vm, uint16_t segment, uint32_t offset, uint32_
     return descriptor_of(vm, segment, &descriptor) && inside(descriptor, offset, size, linear_out);
 }
 
+bool cpu_is_wide(const Vm *vm)
+{
+    return vm->wide && vm->mode == CpuModeProtected;
+}
+
+uint32_t cpu_offset(const Vm *vm, uint32_t value)
+{
+    return cpu_is_wide(vm) ? value : value & OFFSET_MASK;
+}
+
+void cpu_answer(const Vm *vm, uint32_t *reg, uint32_t value)
+{
+    *reg = cpu_is_wide(vm) ? value : (*reg & ~OFFSET_MASK) | (value & OFFSET_MASK);
+}
+
+bool cpu_segment_big(const Vm *vm, uint16_t segment)
+{
+    CpuDescriptor descriptor;
+
+    return vm->mode == CpuModeProtected && descriptor_of(vm, segment, &descriptor) &&
+           (descriptor.high & DESCRIPTOR_BIG) != 0;
+}
+
 bool cpu_read(Vm *vm, uint16_t segment, uint32_t offset, void *out, uint32_t size)
 {
     uint32_t linear;
@@ -149,6 +172,11 @@ const char *cpu_string_at(Vm *vm, uint16_t selector, uint32_t offset, uint32_t *
     }
 }
 
+static uint16_t word_of(const uint8_t *bytes)
+{
+    return (uint16_t) (bytes[0] | (bytes[1] << 8));
+}
+
 bool cpu_read16(Vm *vm, uint16_t segment, uint32_t offset, uint16_t *value_out)
 {
     uint8_t bytes[2];
@@ -156,7 +184,7 @@ bool cpu_read16(Vm *vm, uint16_t segment, uint32_t offset, uint16_t *value_out)
     if (!cpu_read(vm, segment, offset, bytes, sizeof(bytes))) {
         return false;
     }
-    *value_out = (uint16_t) (bytes[0] | (bytes[1] << 8));
+    *value_out = word_of(bytes);
 
     return true;
 }
@@ -168,42 +196,137 @@ bool cpu_write16(Vm *vm, uint16_t segment, uint32_t offset, uint16_t value)
     return cpu_write(vm, segment, offset, bytes, sizeof(bytes));
 }
 
-/* SP goes down by 2 inside its segment, wrapping at 0 as the processor's does. */
-bool cpu_push16(Vm *vm, GuestRegs *regs, uint16_t value)
+static bool low_linear(const Vm *vm, uint16_t segment, uint32_t offset, uint32_t size,
+                       uint32_t *linear_out)
 {
-    uint32_t sp = (regs->esp - 2U) & OFFSET_MASK;
+    return vm->low ? cpu_linear(segment, offset, size, linear_out)
+                   : cpu_segment_linear(vm, segment, offset, size, linear_out);
+}
 
-    if (!cpu_write16(vm, regs->ss, sp, value)) {
+bool cpu_low_read(Vm *vm, uint16_t segment, uint32_t offset, void *out, uint32_t size)
+{
+    uint32_t linear;
+
+    return low_linear(vm, segment, offset, size, &linear) &&
+           vm->backend->read(vm, linear, out, size);
+}
+
+bool cpu_low_write(Vm *vm, uint16_t segment, uint32_t offset, const void *bytes, uint32_t size)
+{
+    uint32_t linear;
+
+    return low_linear(vm, segment, offset, size, &linear) &&
+           vm->backend->write(vm, linear, bytes, size);
+}
+
+bool cpu_low_read16(Vm *vm, uint16_t segment, uint32_t offset, uint16_t *value_out)
+{
+    uint8_t bytes[2];
+
+    if (!cpu_low_read(vm, segment, offset, bytes, sizeof(bytes))) {
         return false;
     }
-    regs->esp = (regs->esp & ~OFFSET_MASK) | sp;
+    *value_out = word_of(bytes);
 
     return true;
+}
+
+bool cpu_low_write16(Vm *vm, uint16_t segment, uint32_t offset, uint16_t value)
+{
+    uint8_t bytes[2] = {(uint8_t) (value & 0xFFU), (uint8_t) (value >> 8)};
+
+    return cpu_low_write(vm, segment, offset, bytes, sizeof(bytes));
+}
+
+/* How much of ESP points at the stack: SS's own width says, not the code's. */
+static uint32_t stack_mask(const Vm *vm, const GuestRegs *regs)
+{
+    return cpu_segment_big(vm, regs->ss) ? 0xFFFFFFFFU : OFFSET_MASK;
+}
+
+/* The stack pointer goes down inside its segment, wrapping at 0 as the processor's does. */
+static bool push(Vm *vm, GuestRegs *regs, uint32_t value, uint32_t size)
+{
+    uint32_t mask = stack_mask(vm, regs);
+    uint32_t sp = (regs->esp - size) & mask;
+    uint8_t bytes[4] = {(uint8_t) (value & 0xFFU), (uint8_t) ((value >> 8) & 0xFFU),
+                        (uint8_t) ((value >> 16) & 0xFFU), (uint8_t) (value >> 24)};
+
+    if (!cpu_write(vm, regs->ss, sp, bytes, size)) {
+        return false;
+    }
+    regs->esp = (regs->esp & ~mask) | sp;
+
+    return true;
+}
+
+static bool pop(Vm *vm, GuestRegs *regs, uint32_t *value_out, uint32_t size)
+{
+    uint32_t mask = stack_mask(vm, regs);
+    uint32_t sp = regs->esp & mask;
+    uint8_t bytes[4] = {0, 0, 0, 0};
+
+    if (!cpu_read(vm, regs->ss, sp, bytes, size)) {
+        return false;
+    }
+    *value_out = word_of(bytes) | ((uint32_t) word_of(&bytes[2]) << 16);
+    regs->esp = (regs->esp & ~mask) | ((sp + size) & mask);
+
+    return true;
+}
+
+bool cpu_push16(Vm *vm, GuestRegs *regs, uint16_t value)
+{
+    return push(vm, regs, value, 2);
 }
 
 bool cpu_pop16(Vm *vm, GuestRegs *regs, uint16_t *value_out)
 {
-    uint32_t sp = regs->esp & OFFSET_MASK;
+    uint32_t value;
 
-    if (!cpu_read16(vm, regs->ss, sp, value_out)) {
+    if (!pop(vm, regs, &value, 2)) {
         return false;
     }
-    regs->esp = (regs->esp & ~OFFSET_MASK) | ((sp + 2U) & OFFSET_MASK);
+    *value_out = (uint16_t) value;
 
     return true;
 }
 
+bool cpu_push(Vm *vm, GuestRegs *regs, uint32_t value)
+{
+    return push(vm, regs, value, cpu_is_wide(vm) ? 4U : 2U);
+}
+
+bool cpu_pop(Vm *vm, GuestRegs *regs, uint32_t *value_out)
+{
+    return pop(vm, regs, value_out, cpu_is_wide(vm) ? 4U : 2U);
+}
+
 bool cpu_far_return(Vm *vm, GuestRegs *regs, uint16_t bytes)
 {
-    uint16_t ip;
-    uint16_t cs;
+    uint32_t mask = stack_mask(vm, regs);
+    uint32_t ip;
+    uint32_t cs;
 
-    if (!cpu_pop16(vm, regs, &ip) || !cpu_pop16(vm, regs, &cs)) {
+    if (!cpu_pop(vm, regs, &ip) || !cpu_pop(vm, regs, &cs)) {
         return false;
     }
     regs->eip = ip;
-    regs->cs = cs;
-    regs->esp = (regs->esp & ~OFFSET_MASK) | ((regs->esp + bytes) & OFFSET_MASK);
+    regs->cs = (uint16_t) (cs & OFFSET_MASK);
+    regs->esp = (regs->esp & ~mask) | ((regs->esp + bytes) & mask);
+
+    return true;
+}
+
+bool cpu_interrupt_enter(Vm *vm, GuestRegs *regs, uint16_t segment, uint32_t offset)
+{
+    if (!cpu_push(vm, regs, regs->eflags) || !cpu_push(vm, regs, regs->cs) ||
+        !cpu_push(vm, regs, regs->eip)) {
+        return false;
+    }
+    regs->eflags &= ~(uint32_t) (CPU_FLAG_INTERRUPT | CPU_FLAG_TRAP);
+    regs->cs = segment;
+    regs->eip = offset;
 
     return true;
 }

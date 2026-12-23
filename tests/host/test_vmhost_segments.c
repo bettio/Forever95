@@ -255,6 +255,33 @@ static void test_resume_check(void)
     host_expect("a 32-bit SS refused", !cpu_resume_check(&vm, &regs));
 }
 
+/* Selectors asked for by name, and the 32-bit descriptors. */
+static void test_taken(void)
+{
+    uint16_t first = 0;
+    CpuDescriptor code = cpu_descriptor(0x12345678U, 0xFFFFFFFFU, CpuSegmentCode32);
+    CpuDescriptor data = cpu_descriptor(0x12345678U, 0x1234U, CpuSegmentData32);
+
+    vmhost_fake_start_protected(&vm, &fake, &segments, NULL, 0);
+    host_expect("0 to 15 taken", cpu_selectors_take(&vm, CPU_SELECTOR(0), 16));
+    host_expect("the last of them", cpu_selector_taken(&vm, CPU_SELECTOR(15)));
+    host_expect("whatever its privilege bits", cpu_selector_taken(&vm, CPU_SELECTOR(15) & 0xFFFCU));
+    host_expect("not the next", !cpu_selector_taken(&vm, CPU_SELECTOR(16)));
+    host_expect("nor one of the other table's", !cpu_selector_taken(&vm, 0x0008));
+    host_expect("the first given is the next",
+                cpu_selectors_alloc(&vm, 1, &first) && first == CPU_SELECTOR(16));
+    host_expect("a run with a taken one refused", !cpu_selectors_take(&vm, CPU_SELECTOR(15), 1));
+    host_expect("whole", !cpu_selectors_take(&vm, CPU_SELECTOR(12), 8) &&
+                             !cpu_selector_taken(&vm, CPU_SELECTOR(17)));
+    host_expect("the table's last", cpu_selectors_take(&vm, CPU_SELECTOR(CPU_SELECTORS - 1U), 1));
+    host_expect("past it refused", !cpu_selectors_take(&vm, CPU_SELECTOR(CPU_SELECTORS - 1U), 2));
+
+    host_expect_u32("flat code: limit and base", code.low, 0x5678FFFFU);
+    host_expect_u32("Big, page-granular, FBh", code.high, 0x12CFFB34U);
+    host_expect_u32("Big data: limit and base", data.low, 0x56781234U);
+    host_expect_u32("byte-granular, F3h", data.high, 0x1240F334U);
+}
+
 void test_vmhost_segments(void)
 {
     test_allocation();
@@ -262,4 +289,5 @@ void test_vmhost_segments(void)
     test_limits();
     test_memory();
     test_resume_check();
+    test_taken();
 }

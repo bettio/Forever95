@@ -302,14 +302,10 @@ bool pc_deliver(Pc *pc, Vm *vm, GuestRegs *regs)
 
     if ((regs->eflags & CPU_FLAG_INTERRUPT) == 0 || !pc_pending(pc, &vector) ||
         !cpu_read16(vm, 0, vector * 4U, &offset) || !cpu_read16(vm, 0, vector * 4U + 2U, &segment) ||
-        !cpu_push16(vm, regs, (uint16_t) (regs->eflags & 0xFFFFU)) ||
-        !cpu_push16(vm, regs, regs->cs) || !cpu_push16(vm, regs, (uint16_t) (regs->eip & 0xFFFFU))) {
+        !cpu_interrupt_enter(vm, regs, segment, offset)) {
         return false;
     }
     acknowledge(pc);
-    regs->eflags &= ~(uint32_t) (CPU_FLAG_INTERRUPT | CPU_FLAG_TRAP);
-    regs->cs = segment;
-    regs->eip = offset;
 
     return true;
 }

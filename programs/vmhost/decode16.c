@@ -5,13 +5,14 @@
  */
 
 /*
- * The instruction a fault in 16-bit protected-mode code stopped at (ADR-293):
- * its length, its prefixes, and the memory it reaches, through which segment
- * and at which offset, read or written, so that the fault table can tell a
- * write through a code segment from a read past a limit, skip an instruction,
- * or do it again elsewhere. Code segments are 16-bit, so 66h and 67h make an
- * operand or an address 32-bit. The 486's instructions are known; anything
- * later, and every invalid opcode, is not.
+ * The instruction a fault in protected-mode code stopped at (ADR-293): its
+ * length, its prefixes, and the memory it reaches, through which segment and
+ * at which offset, read or written, so that the fault table can tell a write
+ * through a code segment from a read past a limit, skip an instruction, or do
+ * it again elsewhere. In a 16-bit code segment 66h and 67h make an operand or
+ * an address 32-bit, and in a Big one, a 32-bit DPMI client's, 16-bit
+ * (ADR-336). The 486's instructions are known; anything later, and every
+ * invalid opcode, is not.
  */
 
 #include "decode16.h"
@@ -45,6 +46,8 @@ typedef struct
     const uint8_t *bytes;
     uint32_t available;
     uint32_t at;
+    /* The code segment's Big bit: what operands and addresses are without a prefix. */
+    bool big;
     const GuestRegs *regs;
     Decode16Instruction *out;
 } Reader;
@@ -96,7 +99,7 @@ static bool peek(const Reader *reader, uint8_t *reg, bool *memory)
     return true;
 }
 
-/* An operand of the operand size: 2 bytes, or 4 under 66h. */
+/* An operand of the operand size: 2 bytes or 4. */
 static uint32_t size_v(const Reader *reader)
 {
     return reader->out->operand32 ? 4U : 2U;
@@ -162,7 +165,7 @@ static bool address16(Reader *reader, uint8_t mod, uint8_t rm, uint32_t *offset,
     return true;
 }
 
-/* A 32-bit ModRM memory operand's offset (67h): a base, a scaled index from SIB, a displacement. */
+/* A 32-bit ModRM memory operand's offset: a base, a scaled index from SIB, a displacement. */
 static bool address32(Reader *reader, uint8_t mod, uint8_t rm, uint32_t *offset,
                       decode16_segment_t *segment)
 {
@@ -853,10 +856,10 @@ static bool prefixes(Reader *reader, uint8_t *opcode)
             out->override = Decode16Gs;
             break;
         case PREFIX_OPERAND:
-            out->operand32 = true;
+            out->operand32 = !reader->big;
             break;
         case PREFIX_ADDRESS:
-            out->address32 = true;
+            out->address32 = !reader->big;
             break;
         case PREFIX_REP:
         case PREFIX_REPNE:
@@ -871,14 +874,16 @@ static bool prefixes(Reader *reader, uint8_t *opcode)
     }
 }
 
-bool decode16(const uint8_t *bytes, uint32_t available, const GuestRegs *regs,
-              Decode16Instruction *out)
+bool decode_instruction(const uint8_t *bytes, uint32_t available, bool big, const GuestRegs *regs,
+                        Decode16Instruction *out)
 {
-    Reader reader = {bytes, available, 0, regs, out};
+    Reader reader = {bytes, available, 0, big, regs, out};
     uint8_t opcode;
     bool known;
 
     *out = (Decode16Instruction) {0};
+    out->operand32 = big;
+    out->address32 = big;
     out->kind = Decode16Plain;
     out->override = Decode16NoSegment;
     out->loads = Decode16NoSegment;
@@ -898,4 +903,10 @@ bool decode16(const uint8_t *bytes, uint32_t available, const GuestRegs *regs,
     out->length = reader.at;
 
     return known;
+}
+
+bool decode16(const uint8_t *bytes, uint32_t available, const GuestRegs *regs,
+              Decode16Instruction *out)
+{
+    return decode_instruction(bytes, available, false, regs, out);
 }

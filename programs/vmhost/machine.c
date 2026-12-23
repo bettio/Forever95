@@ -156,20 +156,6 @@ static bool tick_data_area(Machine *machine, Vm *vm)
     return write_ticks(vm, count);
 }
 
-/* @p segment : @p offset entered as a 386 in real mode enters a handler: FLAGS, CS and IP pushed, IF and TF cleared. */
-static bool enter_at(Vm *vm, GuestRegs *regs, uint16_t segment, uint16_t offset)
-{
-    if (!cpu_push16(vm, regs, (uint16_t) (regs->eflags & 0xFFFFU)) ||
-        !cpu_push16(vm, regs, regs->cs) || !cpu_push16(vm, regs, (uint16_t) (regs->eip & 0xFFFFU))) {
-        return false;
-    }
-    regs->eflags &= ~(uint32_t) (CPU_FLAG_INTERRUPT | CPU_FLAG_TRAP);
-    regs->cs = segment;
-    regs->eip = offset;
-
-    return true;
-}
-
 /* After an event: the timer up to now, what is due delivered, the next step bounded. */
 static cpu_next_t settle(Vm *vm, GuestRegs *regs, cpu_next_t next)
 {
@@ -197,7 +183,7 @@ static cpu_next_t settle(Vm *vm, GuestRegs *regs, cpu_next_t next)
     if (machine->mouse != NULL && (regs->eflags & CPU_FLAG_INTERRUPT) != 0 &&
         machine->pc.master.isr == 0 && machine->pc.slave.isr == 0 &&
         mouse_due(machine->mouse, now) &&
-        enter_at(vm, regs, MACHINE_ROM_SEGMENT, ROM_MOUSE)) {
+        cpu_interrupt_enter(vm, regs, MACHINE_ROM_SEGMENT, ROM_MOUSE)) {
         mouse_entered(machine->mouse, now);
     }
     vm->until = pc_deadline(&machine->pc, now);
@@ -325,14 +311,14 @@ static cpu_next_t on_halt(Vm *vm, GuestRegs *regs)
     return settle(vm, regs, next);
 }
 
-/* @p vector's handler, entered as a 386 in real mode enters one: FLAGS, CS and IP pushed, IF and TF cleared. */
 static bool enter_vector(Vm *vm, GuestRegs *regs, uint8_t vector)
 {
     uint16_t offset;
     uint16_t segment;
 
     return cpu_read16(vm, 0, vector * 4U, &offset) &&
-           cpu_read16(vm, 0, vector * 4U + 2U, &segment) && enter_at(vm, regs, segment, offset);
+           cpu_read16(vm, 0, vector * 4U + 2U, &segment) &&
+           cpu_interrupt_enter(vm, regs, segment, offset);
 }
 
 bool machine_interrupt(Vm *vm, GuestRegs *regs, uint8_t vector)

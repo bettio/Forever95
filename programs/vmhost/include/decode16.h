@@ -92,7 +92,8 @@ typedef struct
 } Decode16Instruction;
 
 /**
- * @brief Decode the 16-bit protected-mode instruction at CS:IP that faulted
+ * @brief Decode the protected-mode instruction at CS:IP that faulted, in a
+ * code segment that is Big or not
  *
  * The memory operands' offsets are computed from @p regs, which hold the
  * registers as the instruction found them.
@@ -102,6 +103,10 @@ typedef struct
  * @return false when the bytes end before the instruction does, or it is
  *         none the decoder knows: an invalid opcode, or one past the 486
  */
+bool decode_instruction(const uint8_t *bytes, uint32_t available, bool big, const GuestRegs *regs,
+                        Decode16Instruction *out);
+
+/** @brief decode_instruction() in a 16-bit code segment. */
 bool decode16(const uint8_t *bytes, uint32_t available, const GuestRegs *regs,
               Decode16Instruction *out);
 

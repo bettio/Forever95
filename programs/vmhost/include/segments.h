@@ -40,11 +40,20 @@ void cpu_segments_start(Vm *vm, CpuSegments *segments);
  */
 bool cpu_selectors_alloc(Vm *vm, uint32_t count, uint16_t *first_out);
 
+/**
+ * @brief Take the @p count selectors from @p first, for one who asks for them
+ * by name; false when one is taken or past the table, and none is taken then.
+ */
+bool cpu_selectors_take(Vm *vm, uint16_t first, uint32_t count);
+
+/** @brief Whether @p selector is one of the table's and was given out. */
+bool cpu_selector_taken(const Vm *vm, uint16_t selector);
+
 /** @brief Clear @p count selectors from @p first and give them back. */
 void cpu_selectors_free(Vm *vm, uint16_t first, uint32_t count);
 
 /**
- * @brief A present, privilege 3, 16-bit descriptor of @p kind for @p base to
+ * @brief A present, privilege 3 descriptor of @p kind for @p base to
  * @p base + @p limit, page-granular past 1 MiB.
  */
 CpuDescriptor cpu_descriptor(uint32_t base, uint32_t limit, cpu_segment_t kind);

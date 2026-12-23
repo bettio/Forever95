@@ -209,10 +209,47 @@ static void refusals(void)
     host_expect("FE /2 is not known", !decoded(fe_call, sizeof(fe_call), &got));
 }
 
+/* A Big code segment (ADR-336): 32 bits without a prefix, 16 with one. */
+static void big_code(void)
+{
+    static const uint8_t load[] = {0xA1, 0x78, 0x56, 0x34, 0x12};
+    static const uint8_t word[] = {0x66, 0xC7, 0x43, 0x08, 0x34, 0x12};
+    static const uint8_t short_address[] = {0x67, 0x8B, 0x07};
+    static const uint8_t call_far[] = {0x9A, 0x78, 0x56, 0x34, 0x12, 0x0F, 0x01};
+    static const uint8_t outs[] = {0xF3, 0x6E};
+    static const uint8_t push[] = {0x68, 0x78, 0x56, 0x34, 0x12};
+    GuestRegs regs = regs_set();
+    Decode16Instruction got;
+
+    regs.ebx = 0x00451234U;
+    host_expect("MOV EAX, [moffs32]",
+                decode_instruction(load, sizeof(load), true, &regs, &got) && got.length == 5 &&
+                    got.operand32 && got.address32 &&
+                    operand_is(&got, Decode16Ds, 0x12345678U, 4, true, false));
+    host_expect("66h: a word at EBX, its immediate two bytes",
+                decode_instruction(word, sizeof(word), true, &regs, &got) && got.length == 6 &&
+                    !got.operand32 && operand_is(&got, Decode16Ds, 0x0045123CU, 2, false, true));
+    host_expect("67h: a doubleword at BX",
+                decode_instruction(short_address, sizeof(short_address), true, &regs, &got) &&
+                    got.length == 3 && !got.address32 &&
+                    operand_is(&got, Decode16Ds, 0x1234U, 4, true, false));
+    host_expect("a far call's six bytes",
+                decode_instruction(call_far, sizeof(call_far), true, &regs, &got) &&
+                    got.length == 7 && got.kind == Decode16Transfer);
+    host_expect("REP OUTSB", decode_instruction(outs, sizeof(outs), true, &regs, &got) &&
+                                 got.length == 2 && got.kind == Decode16Port && got.repeat &&
+                                 got.port_in_dx);
+    host_expect("PUSH imm32", decode_instruction(push, sizeof(push), true, &regs, &got) &&
+                                  got.length == 5 && got.kind == Decode16Stack);
+    host_expect("the same bytes in 16-bit code are shorter",
+                decode_instruction(push, sizeof(push), false, &regs, &got) && got.length == 3);
+}
+
 void test_decode16(void)
 {
     faults_measured();
     addresses();
     kinds();
     refusals();
+    big_code();
 }

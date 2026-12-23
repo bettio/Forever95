@@ -595,24 +595,16 @@ static cpu_next_t serve(Vm *vm, uint8_t vector, GuestRegs *regs)
     }
 }
 
-/*
- * The program's own handler is entered as the processor enters one: FLAGS,
- * CS and IP pushed, the interrupt and trap flags cleared.
- */
+/* The program's own handler is entered; with no room for its frame, the program ends. */
 static cpu_next_t enter(Vm *vm, GuestRegs *regs, uint16_t segment, uint16_t offset)
 {
     Dos *dos = dos_of(vm);
 
-    if (!cpu_push16(vm, regs, (uint16_t) (regs->eflags & OFFSET_MASK)) ||
-        !cpu_push16(vm, regs, regs->cs) ||
-        !cpu_push16(vm, regs, (uint16_t) (regs->eip & OFFSET_MASK))) {
+    if (!cpu_interrupt_enter(vm, regs, segment, offset)) {
         dos->faulted = true;
         dos->fault_vector = 12;
         return CpuStop;
     }
-    regs->eflags &= ~(CPU_FLAG_INTERRUPT | CPU_FLAG_TRAP);
-    regs->cs = segment;
-    regs->eip = offset;
 
     return CpuGoOn;
 }

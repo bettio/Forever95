@@ -171,6 +171,7 @@ void test_fault16(void);
 void test_faultbox(void);
 void test_vmhost_cpu(void);
 void test_vmhost_segments(void);
+void test_vmhost_protected(void);
 void test_vmhost_command(void);
 void test_vmhost_load(void);
 void test_vmhost_dos(void);

@@ -188,6 +188,7 @@ static const Suite suites[] = {
     {"faultbox", test_faultbox},
     {"vmhost_cpu", test_vmhost_cpu},
     {"vmhost_segments", test_vmhost_segments},
+    {"vmhost_protected", test_vmhost_protected},
     {"vmhost_command", test_vmhost_command},
     {"vmhost_load", test_vmhost_load},
     {"vmhost_dos", test_vmhost_dos},

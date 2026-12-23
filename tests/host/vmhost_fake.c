@@ -39,7 +39,8 @@ static uint8_t *bytes_at(Vm *vm, uint32_t linear, uint32_t size)
 {
     VmhostFake *fake = fake_of(vm);
 
-    if (vm->mode == CpuModeProtected) {
+    /* A protected-mode VM's memory is the arena, whole; one with a low megabyte has that too. */
+    if (vm->mode == CpuModeProtected && (!vm->low || linear >= VMHOST_FAKE_ARENA_BASE)) {
         uint32_t offset = linear - VMHOST_FAKE_ARENA_BASE;
 
         if (linear < VMHOST_FAKE_ARENA_BASE || offset > VMHOST_FAKE_ARENA_SIZE ||
@@ -180,6 +181,9 @@ void vmhost_fake_start(Vm *vm, VmhostFake *fake, const VmhostFakeStep *steps, ui
     vm->backend_context = fake;
     vm->mode = CpuModeReal;
     vm->segments = NULL;
+    vm->low = false;
+    vm->wide = false;
+    vm->shadow = false;
     vm->return_cs = 0;
     vm->return_ip = 0;
     vm->stack_ss = 0;

@@ -10,8 +10,8 @@
 
 #include "ldt_check.h"
 
-#define ACCESS_CODE16 0xFBU
-#define ACCESS_DATA16 0xF3U
+#define ACCESS_CODE 0xFBU
+#define ACCESS_DATA 0xF3U
 #define BYTE_LIMIT_MAX 0x000FFFFFU
 #define DESCRIPTOR_GRANULAR 0x00800000U
 #define SELECTOR_TABLE 0x0004U
@@ -78,6 +78,32 @@ bool cpu_selectors_alloc(Vm *vm, uint32_t count, uint16_t *first_out)
     return false;
 }
 
+bool cpu_selectors_take(Vm *vm, uint16_t first, uint32_t count)
+{
+    uint32_t index;
+
+    if (!span(first, count, &index)) {
+        return false;
+    }
+    for (uint32_t at = index; at < index + count; at++) {
+        if (is_taken(vm->segments, at)) {
+            return false;
+        }
+    }
+    for (uint32_t at = index; at < index + count; at++) {
+        set_taken(vm->segments, at, true);
+    }
+
+    return true;
+}
+
+bool cpu_selector_taken(const Vm *vm, uint16_t selector)
+{
+    uint32_t index;
+
+    return span(selector, 1, &index) && is_taken(vm->segments, index);
+}
+
 void cpu_selectors_free(Vm *vm, uint16_t first, uint32_t count)
 {
     uint32_t index;
@@ -93,7 +119,9 @@ void cpu_selectors_free(Vm *vm, uint16_t first, uint32_t count)
 
 CpuDescriptor cpu_descriptor(uint32_t base, uint32_t limit, cpu_segment_t kind)
 {
-    uint32_t access = kind == CpuSegmentCode16 ? ACCESS_CODE16 : ACCESS_DATA16;
+    bool code = kind == CpuSegmentCode16 || kind == CpuSegmentCode32;
+    uint32_t access = code ? ACCESS_CODE : ACCESS_DATA;
+    uint32_t big = kind == CpuSegmentCode32 || kind == CpuSegmentData32 ? DESCRIPTOR_BIG : 0U;
     uint32_t granular = 0;
     CpuDescriptor descriptor;
 
@@ -102,8 +130,8 @@ CpuDescriptor cpu_descriptor(uint32_t base, uint32_t limit, cpu_segment_t kind)
         granular = DESCRIPTOR_GRANULAR;
     }
     descriptor.low = (limit & 0xFFFFU) | (base << 16);
-    descriptor.high = ((base >> 16) & 0xFFU) | (access << 8) | (limit & 0x000F0000U) | granular |
-                      (base & 0xFF000000U);
+    descriptor.high = ((base >> 16) & 0xFFU) | (access << 8) | (limit & 0x000F0000U) | big |
+                      granular | (base & 0xFF000000U);
 
     return descriptor;
 }
