@@ -298,7 +298,7 @@ static const Limit limits[] = {
     {"section_filled", 4500},
     {"section_shown", 1800},
     {"letter", 30},
-    {"icon", 400},
+    {"icon", 100},
     {"scroll_line", 1100},
     {"small", 20},
     {"small_under_pointer", 80},

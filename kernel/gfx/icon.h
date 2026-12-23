@@ -35,7 +35,7 @@ typedef struct GfxIconImage
     /* The depth its DIB had; a monochrome picture's is 1. */
     uint32_t bits;
     uint8_t *mask;
-    /* The XOR image: a bit plane when mono, else width * height colours. */
+    /* The XOR image: a bit plane when mono, else width * height colours, each one's top byte 0. */
     uint8_t *mono_xor;
     GfxColor *color;
 } GfxIconImage;

@@ -87,9 +87,14 @@ void gfx_icon_layout(GfxIconImage *image, uint32_t width, uint32_t height, bool 
     }
 }
 
+static bool row_bit(const uint8_t *row, uint32_t x)
+{
+    return ((row[x / 8U] >> (7U - x % 8U)) & 1U) != 0;
+}
+
 static bool plane_bit(const uint8_t *plane, uint32_t width, uint32_t x, uint32_t y)
 {
-    return ((plane[y * gfx_icon_plane_stride(width) + x / 8U] >> (7U - x % 8U)) & 1U) != 0;
+    return row_bit(plane + y * gfx_icon_plane_stride(width), x);
 }
 
 static void plane_put(uint8_t *plane, uint32_t width, uint32_t x, uint32_t y, bool set)
@@ -311,6 +316,10 @@ static uint32_t kept(uint32_t index, uint32_t destination, uint32_t source, bool
     uint32_t first;
     uint32_t count;
 
+    /* At its own size, as most are drawn, each pixel is its own. */
+    if (destination == source) {
+        return index;
+    }
     gfx_stretch_span(index, destination, source, rows, &first, &count);
 
     return first + count - 1U;
@@ -460,14 +469,42 @@ void gfx_icon_resize(const GfxIconImage *from, GfxIconImage *to, bool cursor)
     }
 }
 
-static GfxColor read_pixel(const GfxSurface *surface, int32_t x, int32_t y)
-{
-    return gfx_surface_unpack(surface, gfx_surface_row(surface, (uint32_t) y)[x]);
-}
+/* How many columns are drawn at a time: where each comes from is worked out once for all rows. */
+#define STRIP_COLUMNS 64U
 
-static void write_pixel(GfxSurface *surface, int32_t x, int32_t y, GfxColor color)
+/*
+ * A row of a strip as what is ANDed onto the ground and what is XORed over
+ * that. A part drawn alone is copied: nothing of the ground stays under it.
+ */
+static void strip_row(const GfxIconImage *image, uint32_t parts, const uint32_t *columns,
+                      uint32_t count, uint32_t y, GfxColor *through, GfxColor *over)
 {
-    gfx_surface_row(surface, (uint32_t) y)[x] = gfx_surface_pack(surface, color);
+    uint32_t stride = gfx_icon_plane_stride(image->width);
+    const uint8_t *mask = image->mask + y * stride;
+    GfxColor *masks = (parts & GFX_ICON_DRAW_IMAGE) != 0 ? through : over;
+
+    for (uint32_t i = 0; i < count; i++) {
+        through[i] = BLACK;
+    }
+    for (uint32_t i = 0; (parts & GFX_ICON_DRAW_MASK) != 0 && i < count; i++) {
+        masks[i] = row_bit(mask, columns[i]) ? WHITE : BLACK;
+    }
+    if ((parts & GFX_ICON_DRAW_IMAGE) == 0) {
+        return;
+    }
+    if (image->mono) {
+        const uint8_t *bits = image->mono_xor + y * stride;
+
+        for (uint32_t i = 0; i < count; i++) {
+            over[i] = row_bit(bits, columns[i]) ? WHITE : BLACK;
+        }
+    } else {
+        const GfxColor *colors = image->color + y * image->width;
+
+        for (uint32_t i = 0; i < count; i++) {
+            over[i] = colors[columns[i]];
+        }
+    }
 }
 
 void gfx_icon_draw(GfxSurface *surface, const GfxRect *clip, int32_t x, int32_t y, uint32_t width,
@@ -475,47 +512,50 @@ void gfx_icon_draw(GfxSurface *surface, const GfxRect *clip, int32_t x, int32_t 
                    const GfxBrush *ground, bool mono_destination)
 {
     GfxRect limit = gfx_rect_intersect(*clip, gfx_surface_bounds(surface));
-    bool both = (parts & GFX_ICON_DRAW_MASK) != 0 && (parts & GFX_ICON_DRAW_IMAGE) != 0;
+    bool as_stored = surface->plain && !mono_destination;
 
     if ((parts & (GFX_ICON_DRAW_MASK | GFX_ICON_DRAW_IMAGE)) == 0 || image->width == 0 ||
         image->height == 0) {
         return;
     }
+    limit.left = x > limit.left ? x : limit.left;
+    limit.top = y > limit.top ? y : limit.top;
 
-    for (uint32_t row = 0; row < height; row++) {
-        int32_t at_y = y + (int32_t) row;
+    /* Counted from the picture's corner without a sign, as its size is, which may be any. */
+    for (int32_t left = limit.left; left < limit.right; left += (int32_t) STRIP_COLUMNS) {
+        uint32_t first = (uint32_t) left - (uint32_t) x;
+        uint32_t columns[STRIP_COLUMNS];
+        uint32_t count = 0;
 
-        if (at_y < limit.top || at_y >= limit.bottom) {
-            continue;
+        while (count < STRIP_COLUMNS && left + (int32_t) count < limit.right &&
+               first + count < width) {
+            columns[count] = kept(first + count, width, image->width, false);
+            count++;
         }
+        for (int32_t at_y = limit.top; count != 0 && at_y < limit.bottom; at_y++) {
+            uint32_t row = (uint32_t) at_y - (uint32_t) y;
+            uint32_t *to = gfx_surface_row(surface, (uint32_t) at_y) + left;
+            GfxColor through[STRIP_COLUMNS];
+            GfxColor over[STRIP_COLUMNS];
 
-        uint32_t source_y = kept(row, height, image->height, true);
-
-        for (uint32_t column = 0; column < width; column++) {
-            int32_t at_x = x + (int32_t) column;
-
-            if (at_x < limit.left || at_x >= limit.right) {
-                continue;
+            if (row >= height) {
+                break;
             }
+            strip_row(image, parts, columns, count, kept(row, height, image->height, true), through,
+                      over);
+            for (uint32_t i = 0; i < count; i++) {
+                GfxColor under = to[i];
 
-            uint32_t source_x = kept(column, width, image->width, false);
-            GfxColor mask = gfx_icon_masked(image, source_x, source_y) ? WHITE : BLACK;
-            GfxColor image_color = gfx_icon_xor(image, source_x, source_y);
-            GfxColor under = ground != NULL ? gfx_brush_at(ground, (int32_t) column, (int32_t) row)
-                                            : read_pixel(surface, at_x, at_y);
-            GfxColor result;
-
-            if (both) {
-                result = (under & mask) ^ image_color;
-            } else if ((parts & GFX_ICON_DRAW_MASK) != 0) {
-                result = mask;
-            } else {
-                result = image_color;
+                if (ground != NULL) {
+                    under = gfx_brush_at(ground, (int32_t) (first + i), (int32_t) row);
+                } else if (!as_stored) {
+                    under = gfx_surface_unpack(surface, under);
+                }
+                under = (under & through[i]) ^ over[i];
+                to[i] = as_stored ? under
+                                  : gfx_surface_pack(surface,
+                                                     mono_destination ? gfx_mono_of(under) : under);
             }
-            if (mono_destination) {
-                result = gfx_mono_of(result);
-            }
-            write_pixel(surface, at_x, at_y, result);
         }
     }
 }

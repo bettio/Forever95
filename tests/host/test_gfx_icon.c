@@ -60,6 +60,7 @@ static uint32_t count_opaque(const GfxIconImage *icon)
 static void test_converted(void)
 {
     bool all = true;
+    bool colours = true;
 
     for (uint32_t id = 0; id < GfxIconCount; id++) {
         const GfxIconImage *icon = gfx_icon_system((gfx_icon_id_t) id, 32);
@@ -67,8 +68,12 @@ static void test_converted(void)
 
         all = all && icon != NULL && icon->width == 32 && icon->height == 32 && !icon->mono &&
               opaque > 100 && opaque < 32U * 32U && gfx_icon_masked(icon, 0, 0);
+        for (uint32_t i = 0; icon != NULL && i < 32U * 32U; i++) {
+            colours = colours && icon->color[i] <= 0x00FFFFFFU;
+        }
     }
     host_expect("every icon has a picture and a transparent corner", all);
+    host_expect("no colour of one has a top byte", colours);
     host_expect("past the last icon is none", gfx_icon_system(GfxIconCount, 32) == NULL);
     host_expect("the application has a small picture",
                 gfx_icon_system(GfxIconApplication, 16) != NULL);
@@ -829,11 +834,183 @@ static void test_freecell_small(void)
     host_expect("a block with none is transparent", gfx_icon_masked(&small, 0, 0));
 }
 
+/* ---- any picture, by its definition ------------------------------------------ */
+
+/* Wider than two of gfx_icon_draw's strips and a part of a third. */
+#define SCENE_WIDTH 150
+#define SCENE_HEIGHT 40
+#define SCENE_ROUNDS 2000
+#define PICTURE_SIDE 40U
+
+static uint32_t scene_pixels[SCENE_WIDTH * SCENE_HEIGHT];
+static uint32_t scene_before[SCENE_WIDTH * SCENE_HEIGHT];
+static uint32_t scene_seed;
+
+static uint32_t scene_random(uint32_t below)
+{
+    scene_seed = scene_seed * 1103515245U + 12345U;
+
+    return (scene_seed >> 16) % below;
+}
+
+/* Any colour, white and black often enough for a mask's to be told from the picture's. */
+static GfxColor scene_color(void)
+{
+    uint32_t which = scene_random(5);
+
+    if (which < 2U) {
+        return which == 0 ? GFX_RGB(255, 255, 255) : 0;
+    }
+
+    return (scene_random(0x10000) << 8 ^ scene_random(0x10000)) & 0x00FFFFFFU;
+}
+
+typedef struct
+{
+    int32_t x;
+    int32_t y;
+    uint32_t width;
+    uint32_t height;
+    GfxRect clip;
+    uint32_t parts;
+    const GfxBrush *ground;
+    bool mono;
+} IconDrawing;
+
+/* What icon.h says is at (x, y) after the drawing, from what was there. */
+static GfxColor defined_icon(const IconDrawing *drawing, const GfxIconImage *image, GfxColor before,
+                             int32_t x, int32_t y)
+{
+    int64_t column = (int64_t) x - drawing->x;
+    int64_t row = (int64_t) y - drawing->y;
+    uint32_t first[2];
+    uint32_t count[2];
+
+    if (column < 0 || row < 0 || column >= drawing->width || row >= drawing->height ||
+        x < drawing->clip.left || x >= drawing->clip.right || y < drawing->clip.top ||
+        y >= drawing->clip.bottom || drawing->parts == 0) {
+        return before;
+    }
+    gfx_stretch_span((uint32_t) column, drawing->width, image->width, false, &first[0], &count[0]);
+    gfx_stretch_span((uint32_t) row, drawing->height, image->height, true, &first[1], &count[1]);
+
+    uint32_t from_x = first[0] + count[0] - 1U;
+    uint32_t from_y = first[1] + count[1] - 1U;
+    GfxColor through = gfx_icon_masked(image, from_x, from_y) ? GFX_RGB(255, 255, 255) : 0;
+    GfxColor over = gfx_icon_xor(image, from_x, from_y);
+    GfxColor ground = drawing->ground != NULL
+                          ? gfx_brush_at(drawing->ground, (int32_t) column, (int32_t) row)
+                          : before;
+    GfxColor result = drawing->parts == DRAW_BOTH            ? (ground & through) ^ over
+                      : drawing->parts == GFX_ICON_DRAW_MASK ? through
+                                                             : over;
+
+    return drawing->mono ? gfx_mono_of(result) : result;
+}
+
+/* A picture of any size up to PICTURE_SIDE, colour or monochrome, its planes at random. */
+static void random_picture(GfxIconImage *image)
+{
+    static uint32_t planes[PICTURE_SIDE * PICTURE_SIDE + PICTURE_SIDE * PICTURE_SIDE / 4U];
+
+    gfx_icon_layout(image, 1U + scene_random(PICTURE_SIDE), 1U + scene_random(PICTURE_SIDE),
+                    scene_random(3) == 0, planes);
+    for (uint32_t y = 0; y < image->height; y++) {
+        for (uint32_t x = 0; x < image->width; x++) {
+            gfx_icon_set(image, x, y, scene_random(2) == 0, scene_color());
+        }
+    }
+}
+
+static void random_drawing(IconDrawing *drawing, const GfxIconImage *image, GfxBrush *brush)
+{
+    bool own_size = scene_random(2) == 0;
+    uint8_t rows[GFX_PATTERN_SIZE];
+
+    for (uint32_t row = 0; row < GFX_PATTERN_SIZE; row++) {
+        rows[row] = (uint8_t) scene_random(256);
+    }
+    gfx_brush_bits(brush, rows, scene_color(), scene_color());
+    brush->origin_x = (int32_t) scene_random(20) - 10;
+    brush->origin_y = (int32_t) scene_random(20) - 10;
+    drawing->x = (int32_t) scene_random(SCENE_WIDTH + 40U) - 40;
+    drawing->y = (int32_t) scene_random(SCENE_HEIGHT + 20U) - 20;
+    drawing->width = own_size ? image->width : 1U + scene_random(SCENE_WIDTH + 40U);
+    drawing->height = own_size ? image->height : 1U + scene_random(SCENE_HEIGHT + 20U);
+    drawing->clip = gfx_rect((int32_t) scene_random(30) - 10, (int32_t) scene_random(8) - 4,
+                             SCENE_WIDTH + 10 - (int32_t) scene_random(60),
+                             SCENE_HEIGHT + 4 - (int32_t) scene_random(8));
+    drawing->parts = scene_random(4) == 0 ? scene_random(4) : DRAW_BOTH;
+    drawing->ground = scene_random(3) == 0 ? brush : NULL;
+    drawing->mono = scene_random(4) == 0;
+}
+
+/* Whether a drawing leaves what the definition says, everywhere on a surface of the layout. */
+static bool icon_as_defined(const IconDrawing *drawing, const GfxIconImage *image,
+                            const GfxFormat *format)
+{
+    GfxSurface scene;
+    bool same = true;
+
+    (void) gfx_surface_init(&scene, scene_pixels, SCENE_WIDTH, SCENE_HEIGHT,
+                            SCENE_WIDTH * GFX_BYTES_PER_PIXEL, format);
+    for (uint32_t i = 0; i < SCENE_WIDTH * SCENE_HEIGHT; i++) {
+        scene_pixels[i] = gfx_surface_pack(&scene, scene_color());
+    }
+    memcpy(scene_before, scene_pixels, sizeof(scene_before));
+    gfx_icon_draw(&scene, &drawing->clip, drawing->x, drawing->y, drawing->width, drawing->height,
+                  image, drawing->parts, drawing->ground, drawing->mono);
+    for (int32_t y = 0; y < SCENE_HEIGHT; y++) {
+        for (int32_t x = 0; x < SCENE_WIDTH; x++) {
+            uint32_t at = (uint32_t) (y * SCENE_WIDTH + x);
+            GfxColor before = gfx_surface_unpack(&scene, scene_before[at]);
+
+            same = same && scene_pixels[at] ==
+                               gfx_surface_pack(&scene, defined_icon(drawing, image, before, x, y));
+        }
+    }
+
+    return same;
+}
+
+/*
+ * Pictures of any size, drawn at their own or another anywhere on surfaces
+ * of three layouts: each pixel by its definition, whatever way gfx_icon_draw
+ * takes to it. And one as wide and high as a program can ask for, of which
+ * only what is on the surface may cost anything.
+ */
+static void test_any_icon(void)
+{
+    static const GfxFormat formats[3] = {{32, {16, 8}, {8, 8}, {0, 8}},
+                                         {32, {0, 8}, {8, 8}, {16, 8}},
+                                         {32, {11, 5}, {5, 6}, {0, 5}}};
+    GfxIconImage image;
+    IconDrawing drawing;
+    GfxBrush brush;
+    bool as_defined = true;
+
+    scene_seed = 3;
+    for (uint32_t round = 0; round < SCENE_ROUNDS; round++) {
+        random_picture(&image);
+        random_drawing(&drawing, &image, &brush);
+        as_defined = icon_as_defined(&drawing, &image,
+                                     &formats[scene_random(2) == 0 ? 0 : scene_random(3)]) &&
+                     as_defined;
+    }
+    host_expect("any icon, a pixel at a time", as_defined);
+
+    drawing = (IconDrawing) {
+        -3,        -2,   INT32_MAX, INT32_MAX, gfx_rect(0, 0, SCENE_WIDTH, SCENE_HEIGHT),
+        DRAW_BOTH, NULL, false};
+    host_expect("an icon of any size", icon_as_defined(&drawing, &image, &formats[0]));
+}
+
 void test_gfx_icon(void)
 {
     test_converted();
     test_cursors();
     test_drawn();
+    test_any_icon();
     test_stretch_span();
     test_freecell_small();
     test_overlay();
