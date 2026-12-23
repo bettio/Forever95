@@ -7957,6 +7957,7 @@ static void run_shell_hook_checks(const SuiteContext *context)
         {"shell_hook_forgotten", APP_SHELL_HOOK_FORGOTTEN},
         {"shell_hook_under", APP_SHELL_HOOK_UNDER},
         {"shell_hook_owners", APP_SHELL_HOOK_OWNERS},
+        {"shell_hook_icon", APP_SHELL_HOOK_ICON},
     };
 
     run_self_checking_application(context, shell_hook_checks,

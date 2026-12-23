@@ -230,6 +230,11 @@ static uint32_t on_seticon(const GuiCall *call, GuiWindow *window, uint32_t hwnd
     }
     if (window->visible && (shown || user32_caption_shows_icon(window))) {
         user32_paint_nonclient(call, hwnd, true);
+        window = user32_window(hwnd);
+    }
+    /* A shell redraws the window's button, as it does for a new title. */
+    if (window != NULL && window->visible) {
+        user32_shell_tell_listed(HSHELL_REDRAW, window);
     }
 
     return previous;

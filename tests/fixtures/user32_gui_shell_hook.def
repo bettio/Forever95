@@ -15,3 +15,5 @@ WindowFromPoint@8
 GetForegroundWindow@0
 SetForegroundWindow@4
 EnableWindow@8
+SendMessageA@16
+LoadIconA@8

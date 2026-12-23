@@ -12,8 +12,10 @@
  * tells 1, 4, 6 and 2 in that order; an owned window and a tool window tell
  * nothing of themselves; a forgotten listener hears nothing more. An
  * activation is told with the window at the end of the owners, so that a
- * program's button stands for its boxes too. And the shell's desktop, which a
- * click activates where it is: a window over it stays over it.
+ * program's button stands for its boxes too. A window's new icon tells 6 too,
+ * but not one that changes nothing it shows (PROVISIONAL). And the shell's
+ * desktop, which a click activates where it is: a window over it stays over
+ * it.
  */
 
 #include "app_checks.h"
@@ -87,6 +89,9 @@ __declspec(dllimport) void *__stdcall GetForegroundWindow(void);
 __declspec(dllimport) int __stdcall SetForegroundWindow(void *hWnd);
 __declspec(dllimport) int __stdcall EnableWindow(void *hWnd, int bEnable);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                  long lParam);
+__declspec(dllimport) void *__stdcall LoadIconA(void *hInstance, const char *lpIconName);
 
 #define WS_POPUP 0x80000000UL
 #define WS_VISIBLE 0x10000000UL
@@ -102,6 +107,11 @@ __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 #define PM_REMOVE 0x0001U
 #define SPI_SETMINIMIZEDMETRICS 0x002CU
 #define ARW_HIDE 8
+#define WM_SETICON 0x0080U
+#define ICON_SMALL 0U
+#define ICON_BIG 1U
+#define IDI_APPLICATION ((const char *) 32512)
+#define IDI_HAND ((const char *) 32513)
 
 #define ACTIVATED 0x0004UL
 #define ACTIVATED_FULL_SCREEN 0x8004UL
@@ -277,9 +287,33 @@ void mainCRTStartup(void)
         checks |= APP_SHELL_HOOK_TOLD;
     }
 
-    /* An owned window and a tool window tell nothing of themselves (Q83TRAY 508-511). */
+    /*
+     * A new icon, small or big; the same one again, or a big one beside the
+     * window's small one, tells nothing, nor does a hidden window's.
+     */
+    long application = (long) LoadIconA(0, IDI_APPLICATION);
+    long hand = (long) LoadIconA(0, IDI_HAND);
+
+    heard_count = 0;
+    SendMessageA(window, WM_SETICON, ICON_BIG, application);
+    pump();
+
+    int hidden_heard = heard_count;
+
     ShowWindow(window, SW_SHOW);
     pump();
+    heard_count = 0;
+    SendMessageA(window, WM_SETICON, ICON_BIG, hand);
+    SendMessageA(window, WM_SETICON, ICON_SMALL, application);
+    SendMessageA(window, WM_SETICON, ICON_SMALL, application);
+    SendMessageA(window, WM_SETICON, ICON_BIG, application);
+    pump();
+    if (hidden_heard == 0 && heard_count == 2 && heard_is(0, 6, window) &&
+        heard_is(1, 6, window)) {
+        checks |= APP_SHELL_HOOK_ICON;
+    }
+
+    /* An owned window and a tool window tell nothing of themselves (Q83TRAY 508-511). */
     heard_count = 0;
 
     void *owned = CreateWindowExA(0, "F95_SHELL_HOOK", "o", WS_POPUP | WS_VISIBLE, 60, 60, 80, 60,

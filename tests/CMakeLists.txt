@@ -23296,6 +23296,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: shell_hook_forgotten PASS"
             "CHECK: shell_hook_under PASS"
             "CHECK: shell_hook_owners PASS"
+            "CHECK: shell_hook_icon PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
