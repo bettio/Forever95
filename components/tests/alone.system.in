@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ One component alone, by name, for a test of what it asks of the kernel by
+ itself.
+-->
+<system>
+    <protection_domain name="@ALONE@" priority="20">
+        <program_image path="@ALONE@.elf" />
+    </protection_domain>
+</system>

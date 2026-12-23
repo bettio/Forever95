@@ -19,6 +19,7 @@
 #include "component.h"
 #include "console.h"
 #include "cpu_vme.h"
+#include "entropy.h"
 #include "fpu.h"
 #include "fw_cfg.h"
 #include "gdt.h"
@@ -354,6 +355,7 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     pit_init();
     set_stress();
     scheduler_time_init();
+    entropy_init();
     irq_register(PIT_IRQ_LINE, scheduler_tick, NULL);
     irq_unmask(PIT_IRQ_LINE);
     uint16_t lines_wanted = 1U << PIT_IRQ_LINE;

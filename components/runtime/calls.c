@@ -17,7 +17,10 @@
 #include "forever95/component_abi.h"
 #include "forever95/display_server.h"
 #include "forever95/fs_server.h"
+#include "forever95/leave.h"
+#include "forever95/memory.h"
 #include "forever95/module.h"
+#include "forever95/random.h"
 #include "forever95/sound_server.h"
 #include "forever95/wait_channel.h"
 #include "microkit.h"
@@ -78,6 +81,72 @@ void runtime_debug(const char *text, uint32_t length)
     uint32_t address = (uint32_t) text;
 
     __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(address), "+d"(length) : : "memory");
+}
+
+void runtime_timeout(uint32_t channel, uint32_t milliseconds)
+{
+    uint32_t id = COMPONENT_CALL_TIMEOUT;
+
+    __asm__ __volatile__("int $0x30" : "+a"(id) : "c"(channel), "d"(milliseconds) : "memory");
+}
+
+uint64_t runtime_time(void)
+{
+    uint32_t low = COMPONENT_CALL_TIME;
+    uint32_t high;
+
+    __asm__ __volatile__("int $0x30" : "+a"(low), "=d"(high) : : "memory");
+
+    return (uint64_t) high << 32 | low;
+}
+
+static uint32_t memory_take(uint32_t size)
+{
+    uint32_t id = COMPONENT_CALL_MEMORY_TAKE;
+
+    __asm__ __volatile__("int $0x30" : "+a"(id) : "c"(size) : "memory");
+
+    return id;
+}
+
+uint32_t forever95_memory_of_machine(void)
+{
+    return memory_take(0);
+}
+
+void *forever95_memory_take(uint32_t size)
+{
+    return size != 0 ? (void *) memory_take(size) : (void *) 0;
+}
+
+void forever95_memory_give(void *memory)
+{
+    uint32_t id = COMPONENT_CALL_MEMORY_GIVE;
+
+    __asm__ __volatile__("int $0x30" : "+a"(id) : "c"(memory) : "memory");
+}
+
+void forever95_random(void *into, uint32_t size)
+{
+    uint8_t *at = into;
+
+    while (size != 0) {
+        uint32_t id = COMPONENT_CALL_RANDOM;
+        uint32_t part = size < COMPONENT_RANDOM_MAX ? size : COMPONENT_RANDOM_MAX;
+
+        __asm__ __volatile__("int $0x30" : "+a"(id) : "c"(at), "d"(part) : "memory");
+        at += part;
+        size -= part;
+    }
+}
+
+void forever95_leave(void)
+{
+    for (;;) {
+        uint32_t id = COMPONENT_CALL_LEAVE;
+
+        __asm__ __volatile__("int $0x30" : "+a"(id) : : "memory");
+    }
 }
 
 static uint32_t module_call(const char *name, uint32_t offset, void *into, uint32_t size)

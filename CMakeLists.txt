@@ -250,6 +250,7 @@ add_library(forever95_core OBJECT
     kernel/arch/i386/context.S
     kernel/arch/i386/cpu_sse.S
     kernel/arch/i386/cpu_tsc.S
+    kernel/arch/i386/entropy.c
     kernel/arch/i386/cpu_vme.S
     kernel/arch/i386/exceptions.S
     kernel/arch/i386/fpu.c
@@ -279,11 +280,13 @@ add_library(forever95_core OBJECT
     kernel/component/component_elf.c
     kernel/component/component_irq.c
     kernel/component/component_pci.c
+    kernel/component/component_time.c
     kernel/component/pci.c
     kernel/component/start_list.c
     kernel/io/char_device.c
     kernel/io/kernel_log.c
     kernel/libk/memory.c
+    kernel/libk/random_pool.c
     kernel/libk/string.c
     kernel/init.c
     kernel/mm/address_space.c

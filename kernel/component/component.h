@@ -52,6 +52,8 @@ extern "C" {
 typedef struct ComponentRegion
 {
     bool in_use;
+    /* Its list is still being started: it stays without a mapper, for one that starts later. */
+    bool starting;
     PhysAllocator *allocator;
     PhysRange frames;
     /* The started components that map it. */
@@ -91,6 +93,8 @@ typedef struct Component
     bool ended;
     /* A restart is ending it, which init asked for and is not told of (ADR-184). */
     bool ending;
+    /* It had nothing to do here and left by itself, which is no failure (ADR-694). */
+    bool left;
     ComponentLink links[COMPONENT_CHANNELS];
     /* The channels it may notify on, and those it may call on, one bit each. */
     uint64_t notifies;
@@ -99,6 +103,9 @@ typedef struct Component
     uint64_t pending;
     /* The channel a timed wait inside an entry point is for, or COMPONENT_NO_CHANNEL (ADR-572). */
     uint32_t awaiting;
+    /* The timeout it asked for (ADR-694): its channel, or COMPONENT_NO_CHANNEL, and its tick. */
+    uint32_t timeout_channel;
+    uint32_t timeout_at;
     /* The threads of the components calling it, in the order they called. */
     WaitQueue callers;
     /* The call it took and has not answered yet, and that caller's reservation then. */
@@ -284,6 +291,14 @@ Component *component_of(const Win32Process *process);
  * @brief Whether its thread waits for an event now
  */
 bool component_waiting(const Component *component);
+
+/**
+ * @brief Every entry in use, one after another
+ *
+ * @param after The entry before, or NULL for the first
+ * @return The next one, or NULL after the last
+ */
+Component *component_next(const Component *after);
 
 /**
  * @brief Serve a component's call into the kernel, whatever its ID

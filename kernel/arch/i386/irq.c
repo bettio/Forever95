@@ -9,6 +9,7 @@
 #include <stddef.h>
 
 #include "cpu.h"
+#include "entropy.h"
 #include "panic.h"
 #include "pic.h"
 
@@ -129,6 +130,7 @@ bool irq_serve(const TrapFrame *frame)
     }
 
     entry->served++;
+    entropy_note(line);
     entry->handler(line, entry->context, frame);
 
     /*

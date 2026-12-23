@@ -13,7 +13,11 @@
 
 #include "component.h"
 #include "component_irq.h"
+#include "component_time.h"
 
+#include "abi.h"
+#include "address_space.h"
+#include "entropy.h"
 #include "libk.h"
 #include "panic.h"
 #include "physmap.h"
@@ -646,6 +650,88 @@ static void serve_wait_channel(Component *component, TrapFrame *frame)
     component->awaiting = COMPONENT_NO_CHANNEL;
 }
 
+/* The channel is the component's own: none of its interrupts, and nobody at its other end. */
+static void serve_timeout(Component *component, TrapFrame *frame)
+{
+    uint32_t channel = frame->ecx;
+
+    if (channel >= COMPONENT_CHANNELS || component->links[channel].peer != NULL ||
+        component_irq_channel(component, channel)) {
+        refuse(component, "a timeout on channel ", channel);
+    }
+    if (frame->edx > COMPONENT_TIMEOUT_MAX) {
+        refuse(component, "a timeout of milliseconds ", frame->edx);
+    }
+
+    component_timeout_set(component, channel, frame->edx);
+    frame->eax = 0;
+}
+
+static void serve_time(TrapFrame *frame)
+{
+    uint64_t counts = scheduler_counts();
+
+    frame->eax = (uint32_t) counts;
+    frame->edx = (uint32_t) (counts >> 32);
+}
+
+/* A region of its own for each piece, which the component gives back by its address. */
+static void serve_memory_take(const Component *component, TrapFrame *frame)
+{
+    AddressSpace *space = process_address_space_of(component->process);
+    uint32_t size = frame->ecx;
+    uint32_t base;
+
+    if (size == 0) {
+        frame->eax = (uint32_t) phys_usable_bytes(space->allocator);
+        return;
+    }
+
+    frame->eax = 0;
+    if (size > COMPONENT_ARENA_END - COMPONENT_ARENA_BASE) {
+        return;
+    }
+    size = (size + PHYS_FRAME_SIZE - 1U) & ~(PHYS_FRAME_SIZE - 1U);
+    if (address_space_reserve(space, 0, size, RegionTaken, PAGE_READWRITE, &base) != RegionsOk) {
+        return;
+    }
+    if (address_space_commit(space, base, size, PAGE_READWRITE, VmPageWritable | VmPageUser) !=
+        RegionsOk) {
+        address_space_release(space, base);
+        return;
+    }
+    frame->eax = base;
+}
+
+static void serve_memory_give(const Component *component, TrapFrame *frame)
+{
+    AddressSpace *space = process_address_space_of(component->process);
+    const Region *region = regions_lookup(&space->regions, frame->ecx);
+
+    if (region == NULL || region->kind != RegionTaken || region->range.base != frame->ecx) {
+        refuse(component, "to give back memory at ", frame->ecx);
+    }
+
+    address_space_release(space, frame->ecx);
+    frame->eax = 0;
+}
+
+static void serve_random(const Component *component, TrapFrame *frame)
+{
+    uint8_t bytes[COMPONENT_RANDOM_MAX];
+    uint32_t size = frame->edx;
+
+    if (size == 0 || size > sizeof(bytes)) {
+        refuse(component, "random bytes in number ", size);
+    }
+
+    entropy_take(bytes, size);
+    if (!user_copy_to(process_space_of(component->process), frame->ecx, bytes, size)) {
+        refuse(component, "random bytes to ", frame->ecx);
+    }
+    frame->eax = 0;
+}
+
 void component_calls_serve(TrapFrame *frame)
 {
     Component *component = component_of(process_current());
@@ -707,6 +793,30 @@ void component_calls_serve(TrapFrame *frame)
     case COMPONENT_CALL_WAIT_CHANNEL:
         serve_wait_channel(component, frame);
         return;
+
+    case COMPONENT_CALL_TIMEOUT:
+        serve_timeout(component, frame);
+        return;
+
+    case COMPONENT_CALL_TIME:
+        serve_time(frame);
+        return;
+
+    case COMPONENT_CALL_MEMORY_TAKE:
+        serve_memory_take(component, frame);
+        return;
+
+    case COMPONENT_CALL_MEMORY_GIVE:
+        serve_memory_give(component, frame);
+        return;
+
+    case COMPONENT_CALL_RANDOM:
+        serve_random(component, frame);
+        return;
+
+    case COMPONENT_CALL_LEAVE:
+        component->left = true;
+        process_finish();
 
     case COMPONENT_CALL_IRQ_ACK:
         if (!component_irq_ack(component, frame->ecx)) {

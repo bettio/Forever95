@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ A component that waits for times to pass, on its channel 5, which nobody
+ is at the other end of (ADR-694), and one whose wait for its word keeps the
+ run going meanwhile.
+-->
+<system>
+    <protection_domain name="timeouts" priority="30">
+        <program_image path="timeouts.elf" />
+    </protection_domain>
+    <protection_domain name="keeper" priority="20">
+        <program_image path="keeper.elf" />
+    </protection_domain>
+    <channel>
+        <end pd="timeouts" id="0" />
+        <end pd="keeper" id="0" />
+    </channel>
+</system>

@@ -9,6 +9,7 @@
 #include <stddef.h>
 
 #include "component_irq.h"
+#include "component_time.h"
 #include "cpu.h"
 #include "cpu_tsc.h"
 #include "deadlines.h"
@@ -324,6 +325,7 @@ void scheduler_serve_pending(void)
     serve_deadlines();
     init_services_wake_readers();
     component_irqs_serve();
+    component_timeouts_serve();
 #ifdef CONFIG_GUI
     user32_exclusive_scan_out();
     display_serve_pending();
@@ -829,6 +831,7 @@ void scheduler_tick(uint32_t line, void *context, const TrapFrame *frame)
     if (deadlines_due(&deadlines, ticks)) {
         expiry_pending = true;
     }
+    component_timeouts_tick(ticks);
 
     /*
      * A thread's quantum ends at a tick whether it was in its program or in

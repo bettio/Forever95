@@ -822,6 +822,13 @@ __attribute__((noreturn)) void process_abort(const char *reason);
 __attribute__((noreturn)) void process_stop(void);
 
 /**
+ * @brief End the current process, a component's, as one that did what it had to
+ *
+ * Its code is 0, and nothing is detached, since a component has no DLLs.
+ */
+__attribute__((noreturn)) void process_finish(void);
+
+/**
  * @brief Give a process the thread it starts on
  *
  * After its image and DLLs, so the stack takes the lowest free range left

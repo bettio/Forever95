@@ -162,6 +162,46 @@
 #define COMPONENT_CALL_WAIT_CHANNEL 0xE018U
 #define COMPONENT_WAIT_CHANNEL_MAX 60000U
 
+/*
+ * Time (ADR-694), behind sDDF's timer client (sddf/timer/client.h).
+ * 0xE028, a timeout: in, ECX a channel the start list left unused, EDX how
+ * many milliseconds from now it notifies the component, once, at most
+ * COMPONENT_TIMEOUT_MAX: never early, and at most two of the kernel's ticks of
+ * 10 ms late. Another takes the place of one still to come. No run waits for
+ * one: a component that only looks around now and then keeps none going.
+ * 0xE029, the time: out, EAX and EDX the low and the high half of the time
+ * since the machine started, COMPONENT_TIME_HZ to the second.
+ */
+#define COMPONENT_CALL_TIMEOUT 0xE028U
+#define COMPONENT_CALL_TIME 0xE029U
+#define COMPONENT_TIMEOUT_MAX 0x3FFFFFFFU
+#define COMPONENT_TIME_HZ 1193182U
+
+/*
+ * Memory as it is needed (ADR-694). 0xE02A: in, ECX how many bytes; out, EAX
+ * where they are, zeroed, in whole pages on a 64 KiB boundary, or 0 when the
+ * machine has not so many left; with ECX 0, EAX how much memory the machine
+ * has in all. 0xE02B gives back what 0xE02A gave, whole: in, ECX where it is.
+ * Any other address ends the component. What it keeps goes back as it ends.
+ */
+#define COMPONENT_CALL_MEMORY_TAKE 0xE02AU
+#define COMPONENT_CALL_MEMORY_GIVE 0xE02BU
+
+/*
+ * Random bytes (ADR-694): in, ECX where they go, EDX how many, 1 to
+ * COMPONENT_RANDOM_MAX.
+ */
+#define COMPONENT_CALL_RANDOM 0xE02CU
+#define COMPONENT_RANDOM_MAX 256U
+
+/*
+ * Leave (ADR-694): the component ends, as one does that has nothing to do on
+ * this machine, a driver with no card. Its memory and its place among the
+ * processes go back. It is no failure: a boot goes on with the next
+ * component, and init is not told.
+ */
+#define COMPONENT_CALL_LEAVE 0xE02DU
+
 #define COMPONENT_BIOS_GIVEN 0U
 #define COMPONENT_BIOS_BUSY 1U
 #define COMPONENT_BIOS_NO_MEMORY 2U

@@ -22,5 +22,7 @@ void runtime_notify(uint32_t channel);
 void runtime_irq_ack(uint32_t channel);
 uint32_t runtime_ppcall(uint32_t channel, uint32_t msginfo);
 void runtime_debug(const char *text, uint32_t length);
+void runtime_timeout(uint32_t channel, uint32_t milliseconds);
+uint64_t runtime_time(void);
 
 #endif /* _RUNTIME_H_ */

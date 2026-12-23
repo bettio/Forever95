@@ -7,6 +7,7 @@
 #include "component.h"
 #include "component_irq.h"
 #include "component_pci.h"
+#include "component_time.h"
 
 #include "tss.h"
 
@@ -139,6 +140,7 @@ ComponentRegion *component_region_take(PhysAllocator *allocator, uint32_t pages,
         region->in_use = true;
         region->allocator = allocator;
         region->references = 0;
+        region->starting = false;
 
         return region;
     }
@@ -159,7 +161,7 @@ void component_region_unhold(ComponentRegion *region)
 
 void component_region_settle(ComponentRegion *region)
 {
-    if (!region->in_use || region->references != 0) {
+    if (!region->in_use || region->references != 0 || region->starting) {
         return;
     }
 
@@ -211,6 +213,7 @@ Component *component_reserve(const char *name)
         wait_queue_init(&component->callers);
         component->in_use = true;
         component->generation = generation;
+        component->timeout_channel = COMPONENT_NO_CHANNEL;
         name_entry(component, name);
 
         return component;
@@ -621,6 +624,18 @@ bool component_waiting(const Component *component)
     return wait_queue_count(&component->waiting) != 0;
 }
 
+Component *component_next(const Component *after)
+{
+    for (uint32_t i = after != NULL ? (uint32_t) (after - components) + 1 : 0;
+         components != NULL && i < COMPONENT_CAPACITY; i++) {
+        if (components[i].in_use) {
+            return &components[i];
+        }
+    }
+
+    return NULL;
+}
+
 WaitQueue *component_end_waiters(void)
 {
     if (!end_waiters_ready) {
@@ -664,10 +679,13 @@ void component_ends_silence(void)
     wake_end_waiters();
 }
 
-/* An end init is to hear of: one after the component was ready, which no restart caused. */
+/*
+ * An end init is to hear of: one after the component was ready, which no
+ * restart caused, nor the component itself by leaving.
+ */
 static void tell_end(const Component *component)
 {
-    if (!component->ready || component->ending || ends_silenced ||
+    if (!component->ready || component->ending || component->left || ends_silenced ||
         ended_count == COMPONENT_CAPACITY) {
         return;
     }
@@ -700,6 +718,7 @@ void component_process_ended(Win32Process *process)
     component->serving = NULL;
     component->ended = true;
     component->pending = 0;
+    component_timeout_drop(component);
     component_irqs_release(component);
     give_masters(component);
 

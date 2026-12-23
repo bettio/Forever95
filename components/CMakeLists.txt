@@ -11,7 +11,8 @@ add_library(forever95_component_runtime OBJECT
     runtime/calls.c
     runtime/microkit.c
     runtime/sddf.c
-    runtime/string.c)
+    runtime/string.c
+    runtime/time.c)
 target_include_directories(forever95_component_runtime PUBLIC include runtime)
 target_compile_options(forever95_component_runtime PUBLIC ${FOREVER95_COMPONENT_FLAGS})
 set_source_files_properties(runtime/string.c PROPERTIES
@@ -48,7 +49,7 @@ foreach(component IN ITEMS ping pong late raw_notify server client kick raw_call
                           vandal queue_server queue_client doomed stuck toyfs restart_server
                           restart_client ports noports pciports irqtest irqkick raw_ack dmaprobe
                           dmapeer sndclient sndmisuse nobios display_probe waiter waitasker
-                          rtltimer ne2kirq twokicks)
+                          rtltimer ne2kirq twokicks timeouts keeper memories randoms leaver)
     forever95_build_component(
         NAME ${component}.elf
         DIRECTORY tests
@@ -391,6 +392,39 @@ forever95_build_system(
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/wait_channel.system"
     COMPONENTS "${waiter}" "${waitasker}")
 # PCI port grants (ADR-571): the IDE controller's bus-master slices, found at start.
+# Time, memory, random bytes and leaving (ADR-694), and each rule of theirs broken.
+forever95_build_system(
+    NAME timer
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/timer.system"
+    COMPONENTS "${timeouts}" "${keeper}")
+forever95_build_system(
+    NAME leave
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/leave.system"
+    COMPONENTS "${leaver}")
+foreach(ALONE IN ITEMS memories randoms)
+    set(description "${CMAKE_CURRENT_BINARY_DIR}/${ALONE}.system")
+    configure_file(tests/alone.system.in "${description}" @ONLY)
+    forever95_build_system(
+        NAME ${ALONE}
+        SYSTEM "${description}"
+        COMPONENTS "${${ALONE}}")
+endforeach()
+foreach(rule IN ITEMS image inside channel random)
+    set(MISUSE misuse_${rule})
+    string(TOUPPER "${MISUSE}" define)
+    forever95_build_component(
+        NAME ${MISUSE}.elf
+        DIRECTORY tests
+        SOURCES misuse.c
+        DEFINES ${define}
+        OUT_VARIABLE misuse)
+    set(description "${CMAKE_CURRENT_BINARY_DIR}/${MISUSE}.system")
+    configure_file(tests/misuse.system.in "${description}" @ONLY)
+    forever95_build_system(
+        NAME ${MISUSE}
+        SYSTEM "${description}"
+        COMPONENTS "${misuse}" "${randoms}")
+endforeach()
 forever95_build_system(
     NAME pci_ports
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/pci_ports.system"

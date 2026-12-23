@@ -32,7 +32,12 @@ typedef enum
      * shared between native components (ADR-176). Releasing it unmaps them
      * and frees nothing.
      */
-    RegionShared
+    RegionShared,
+    /*
+     * Memory a native component took as it needed it (ADR-694): of all its
+     * reservations, the ones it may give back.
+     */
+    RegionTaken
 } region_kind_t;
 
 typedef enum

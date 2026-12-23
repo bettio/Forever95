@@ -51,6 +51,14 @@ static void say_failed(const char *name, const char *reason, const char *detail)
     serial_write_line(detail);
 }
 
+/* One with nothing to do on this machine (ADR-694): the others go on without it. */
+static void say_left(const char *name)
+{
+    serial_write("COMPONENT: ");
+    serial_write(name);
+    serial_write_line(" left");
+}
+
 static const char *start_error_text(component_start_error_t error)
 {
     switch (error) {
@@ -111,6 +119,11 @@ static bool start_one(const BootObjectCatalog *catalog, PhysAllocator *allocator
     }
 
     scheduler_run();
+
+    if (reserved->left) {
+        say_left(entry->name);
+        return true;
+    }
 
     /* Its entry stays; a process that ended may be gone already, and its memory another's. */
     if (reserved->process == NULL || reserved->ended) {
@@ -196,6 +209,8 @@ static bool take_regions(PhysAllocator *allocator, const StartList *list, Compon
             serial_write_line("COMPONENT: start list has no room for its regions");
             return false;
         }
+        /* One that leaves, or fails, is not to take it away from those after it. */
+        regions[*regions_len]->starting = true;
     }
 
     return true;
@@ -239,6 +254,7 @@ component_boot_result_t component_boot_start(const BootObjectCatalog *catalog,
 
     /* A region no started component maps has nobody to give it back later. */
     for (uint32_t i = 0; i < regions_len; i++) {
+        started.regions[i]->starting = false;
         component_region_settle(started.regions[i]);
     }
 
@@ -406,6 +422,10 @@ static component_restart_t restart_one(uint32_t index)
     for (uint32_t tick = 0; tick < RESTART_TICKS; tick++) {
         const Component *now = entry_now(index);
 
+        if (started.entries[index]->left) {
+            say_left(entry.name);
+            return ComponentRestartOk;
+        }
         if (now == NULL || now->ended) {
             say_failed(entry.name, "ended before it was ready", "");
             return ComponentRestartFailed;

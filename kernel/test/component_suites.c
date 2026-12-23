@@ -75,6 +75,11 @@
 #define COMPONENT_NET_SUITE "component.net"
 #define COMPONENT_NET_BUSY_SUITE "component.net_busy"
 #define COMPONENT_WAIT_CHANNEL_SUITE "component.wait_channel"
+#define COMPONENT_TIMER_SUITE "component.timer"
+#define COMPONENT_MEMORY_SUITE "component.memory"
+#define COMPONENT_RANDOM_SUITE "component.random"
+#define COMPONENT_LEAVE_SUITE "component.leave"
+#define COMPONENT_MISUSE_SUITE "component.misuse"
 
 #define HELLO_COMPONENT "hello.elf"
 #define WIN32_CALL_COMPONENT "win32_call.elf"
@@ -1011,6 +1016,79 @@ static void run_net(const SuiteContext *context, uint32_t components)
                         (!bus_mastering(card) && command_has(card, PCI_COMMAND_INTERRUPT_OFF)));
 }
 
+/*
+ * A component's timeouts (components/tests/timer.system, ADR-694): it says
+ * itself when each came. The last one it asked for is a minute away, and the
+ * run has ended all the same.
+ */
+static void run_timer(const SuiteContext *context)
+{
+    static const char *const expected[] = {"timeouts", "keeper"};
+    ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
+    bool started = started_in_order(context, ComponentBootStarted, expected,
+                                    sizeof(expected) / sizeof(expected[0]), &report);
+
+    qemu_test_check("components_timed", started);
+    qemu_test_check("component_timeout_left",
+                    started &&
+                        component_of(report.ready[0])->timeout_channel != COMPONENT_NO_CHANNEL);
+
+    end_components(context, before);
+}
+
+/* One component by itself (components/tests/alone.system.in), which says what it found. */
+static void run_alone(const SuiteContext *context, const char *name)
+{
+    ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
+
+    qemu_test_check("component_alone",
+                    started_in_order(context, ComponentBootStarted, &name, 1, &report));
+
+    end_components(context, before);
+}
+
+/*
+ * Components that leave (components/tests/leave.system, ADR-694): the boot
+ * goes on past the first, and init is told neither of it nor of the one that
+ * left when it was ready. Their processes are gone, so only the last is looked
+ * at.
+ */
+static void run_leave(const SuiteContext *context)
+{
+    ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
+    char ended[COMPONENT_NAME_SIZE];
+    component_boot_result_t result =
+        component_boot_start(context->catalog, context->allocator, &report);
+
+    /* The one that left last is collected at the kernel's next turn, which is here. */
+    process_collect();
+
+    const Component *left = component_next(NULL);
+
+    qemu_test_check("components_left", result == ComponentBootStarted && report.ready_len == 2 &&
+                                           components_live() == 1 && left != NULL &&
+                                           strcmp(left->name, "stayer") == 0);
+    qemu_test_check("components_left_untold", !component_end_take(ended));
+
+    end_components(context, before);
+}
+
+/* A component that breaks a rule of a call's is ended for it, and the boot stops there. */
+static void run_misuse(const SuiteContext *context)
+{
+    ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
+    component_boot_result_t result =
+        component_boot_start(context->catalog, context->allocator, &report);
+
+    qemu_test_check("component_misuse", result == ComponentBootStopped && report.ready_len == 0);
+
+    end_components(context, before);
+}
+
 bool component_suites_run(const char *name, const SuiteContext *context)
 {
     if (strcmp(name, COMPONENT_HELLO_SUITE) == 0) {
@@ -1052,6 +1130,16 @@ bool component_suites_run(const char *name, const SuiteContext *context)
                strcmp(name, COMPONENT_SOUND_NONE_SUITE) == 0 ||
                strcmp(name, COMPONENT_WAIT_CHANNEL_SUITE) == 0) {
         run_sound(context);
+    } else if (strcmp(name, COMPONENT_TIMER_SUITE) == 0) {
+        run_timer(context);
+    } else if (strcmp(name, COMPONENT_MEMORY_SUITE) == 0) {
+        run_alone(context, "memories");
+    } else if (strcmp(name, COMPONENT_RANDOM_SUITE) == 0) {
+        run_alone(context, "randoms");
+    } else if (strcmp(name, COMPONENT_LEAVE_SUITE) == 0) {
+        run_leave(context);
+    } else if (strcmp(name, COMPONENT_MISUSE_SUITE) == 0) {
+        run_misuse(context);
     } else if (strcmp(name, COMPONENT_IOPORT_SUITE) == 0) {
         run_ioport(context);
     } else if (strcmp(name, COMPONENT_ATA_SUITE) == 0 ||

@@ -193,6 +193,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_metrics.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_region.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_rgn.c"
+        "${CMAKE_SOURCE_DIR}/kernel/libk/random_pool.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/string.c"
         "${CMAKE_SOURCE_DIR}/kernel/libk/sha256.c"
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_info.c"
@@ -320,6 +321,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/component/pci.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_pci.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_net_queue.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_random_pool.c"
         "${CMAKE_SOURCE_DIR}/components/rtl8139/rx_ring.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_rtl8139.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_rtl8139_ring.c"
@@ -524,7 +526,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -32077,6 +32079,127 @@ forever95_add_qemu_test(
         "no Sound Blaster"
         "APP: fault"
         "USER_EXCEPTION:")
+
+# A component's time (ADR-694): 50 ms, none and 20 ms pass before it is told,
+# never less; the minute the 20 ms took the place of is not heard of, and the
+# one asked for last keeps no run waiting: the test ends long before it.
+forever95_add_qemu_test(
+    NAME component.timer
+    ALSO_CPU 486
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM timer
+    LABELS "component"
+    EXPECT
+        "COMPONENT: timeouts ready"
+        "COMPONENT_OUT: timeouts: in time after 50 ms"
+        "COMPONENT_OUT: timeouts: in time after 0 ms"
+        "COMPONENT_OUT: timeouts: in time after 20 ms"
+        "COMPONENT_OUT: keeper: told"
+        "COMPONENT_OUT: keeper: the clock goes as the waits do"
+        "CHECK: components_timed PASS"
+        "CHECK: component_timeout_left PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "wrong"
+        "another channel"
+        "APP: fault"
+        "USER_EXCEPTION:")
+
+# Memory a component takes as it needs it, and gives back (ADR-694); the piece
+# it keeps goes back with it, to the byte.
+forever95_add_qemu_test(
+    NAME component.memory
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM memories
+    LABELS "component;mm"
+    EXPECT
+        "COMPONENT_OUT: memories: the machine has 63 MB"
+        "COMPONENT_OUT: memories: a byte: right"
+        "COMPONENT_OUT: memories: a large piece: right"
+        "COMPONENT_OUT: memories: the same again: right"
+        "COMPONENT_OUT: memories: until there is no more: right"
+        "COMPONENT_OUT: memories: and then again: right"
+        "COMPONENT_OUT: memories: more than there can be: right"
+        "CHECK: component_alone PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "wrong"
+        "APP: fault"
+        "USER_EXCEPTION:")
+
+# Random bytes for a component (ADR-694), with a timestamp counter to take the
+# moments of interrupts by and, on a 486, without one.
+forever95_add_qemu_test(
+    NAME component.random
+    ALSO_CPU 486
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM randoms
+    LABELS "component"
+    EXPECT
+        "COMPONENT_OUT: randoms: two that differ"
+        "COMPONENT_OUT: randoms: every value"
+        "CHECK: component_alone PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "twice the same"
+        "not every value"
+        "APP: fault"
+        "USER_EXCEPTION:")
+
+# Components with nothing to do leave (ADR-694), one as it starts and one long
+# after: the boot goes on, the region the first wrote is there for the last,
+# and init is told of neither.
+forever95_add_qemu_test(
+    NAME component.leave
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM leave
+    LABELS "component"
+    EXPECT
+        "COMPONENT_OUT: leaver: nothing to do here"
+        "COMPONENT: leaver left"
+        "COMPONENT: goer ready"
+        "COMPONENT_OUT: stayer: the region is as it was left"
+        "COMPONENT_OUT: goer: done here"
+        "CHECK: components_left PASS"
+        "CHECK: components_left_untold PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "another's"
+        "failed"
+        "APP: fault"
+        "USER_EXCEPTION:")
+
+# Each rule of those calls broken (ADR-694): memory given back that the
+# component never took, or from inside a piece; a timeout on a channel with
+# somebody at its other end; more random bytes than one call gives.
+foreach(misuse IN ITEMS "image|to give back memory at 00400000"
+                        "inside|to give back memory at "
+                        "channel|a timeout on channel 00000000"
+                        "random|random bytes in number 00000101")
+    string(REPLACE "|" ";" misuse_fields "${misuse}")
+    list(GET misuse_fields 0 misuse_rule)
+    list(GET misuse_fields 1 misuse_reason)
+    forever95_add_qemu_test(
+        NAME component.misuse_${misuse_rule}
+        SUITE component.misuse
+        APP "${FOREVER95_COMPONENT_TEST_APP}"
+        SYSTEM misuse_${misuse_rule}
+        LABELS "component"
+        EXPECT
+            "COMPONENT: misuse_${misuse_rule} refused ${misuse_reason}"
+            "COMPONENT: misuse_${misuse_rule} failed ended before it was ready"
+            "CHECK: component_misuse PASS"
+            "CHECK: components_released PASS"
+            "CHECK: component_space_destroyed PASS"
+        REJECT
+            "not ended"
+            "APP: fault"
+            "USER_EXCEPTION:")
+endforeach()
 
 # PCI port grants (ADR-571): primary, given the IDE controller's bus-master
 # slice for the primary channel, reads it above the ISA ports, its function

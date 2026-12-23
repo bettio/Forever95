@@ -1849,6 +1849,14 @@ __attribute__((noreturn)) void process_stop(void)
     thread_exit();
 }
 
+__attribute__((noreturn)) void process_finish(void)
+{
+    current()->exit_code = 0;
+    end(current());
+
+    thread_exit();
+}
+
 #define VECTOR_DIVIDE_ERROR 0x00U
 #define VECTOR_INVALID_OPCODE 0x06U
 #define VECTOR_GENERAL_PROTECTION 0x0DU

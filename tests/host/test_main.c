@@ -113,6 +113,7 @@ static const Suite suites[] = {
     {"start_list", test_start_list},
     {"pci", test_pci},
     {"net_queue", test_net_queue},
+    {"random_pool", test_random_pool},
     {"rtl8139", test_rtl8139},
     {"rtl8139_ring", test_rtl8139_ring},
     {"disk_image", test_disk_image},

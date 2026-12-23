@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ A component that breaks a rule of ADR-694's calls, by name, and the one at
+ the other end of its channel 0, which is never started.
+-->
+<system>
+    <protection_domain name="@MISUSE@" priority="20">
+        <program_image path="@MISUSE@.elf" />
+    </protection_domain>
+    <protection_domain name="randoms" priority="10">
+        <program_image path="randoms.elf" />
+    </protection_domain>
+    <channel>
+        <end pd="@MISUSE@" id="0" />
+        <end pd="randoms" id="0" />
+    </channel>
+</system>

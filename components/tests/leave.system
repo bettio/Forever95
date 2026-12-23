@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ A component that leaves as it starts, one that leaves when it is told to, and
+ one that stays, which finds the first one's region as it was left (ADR-694).
+-->
+<system>
+    <memory_region name="left" size="0x1000" />
+    <protection_domain name="leaver" priority="30">
+        <program_image path="leaver.elf" />
+        <map mr="left" vaddr="0x10000000" perms="rw" setvar_vaddr="shared_at" />
+    </protection_domain>
+    <protection_domain name="goer" priority="25">
+        <program_image path="leaver.elf" />
+    </protection_domain>
+    <protection_domain name="stayer" priority="20">
+        <program_image path="leaver.elf" />
+        <map mr="left" vaddr="0x10000000" perms="r" setvar_vaddr="shared_at" />
+    </protection_domain>
+    <channel>
+        <end pd="stayer" id="0" />
+        <end pd="goer" id="0" />
+    </channel>
+</system>

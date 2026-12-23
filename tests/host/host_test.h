@@ -221,6 +221,7 @@ void test_component_elf(void);
 void test_start_list(void);
 void test_pci(void);
 void test_net_queue(void);
+void test_random_pool(void);
 void test_rtl8139(void);
 void test_rtl8139_ring(void);
 
