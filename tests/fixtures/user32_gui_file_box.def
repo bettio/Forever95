@@ -4,3 +4,5 @@ GetParent@4
 GetDlgItem@8
 PostMessageA@16
 SendMessageA@16
+CreateIcon@28
+DestroyIcon@4

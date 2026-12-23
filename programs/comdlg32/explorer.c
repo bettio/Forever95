@@ -45,6 +45,7 @@
 #define SHARD_PATH 2
 
 #define HKEY_CLASSES_ROOT_KEY ((HKEY) 0x80000000UL)
+#define DEFAULT_ICON_KEY "\\DefaultIcon"
 
 #define WH_MSGFILTER_CODE (-1)
 #define VK_F4_KEY 0x73
@@ -180,6 +181,9 @@ typedef struct
     DWORD size;
     FILETIME written;
     HICON icon;
+    /* The icon is that of all its type's files; it is an earlier item's, which destroys it. */
+    BOOL type_icon;
+    BOOL borrowed_icon;
     /* Its full path, empty for My Computer; the name the disk has; the name the shell shows. */
     char path[BOX_PATH];
     char name[BOX_PATH];
@@ -612,6 +616,52 @@ static void fill_desktop(ExplorerBox *state)
     }
 }
 
+/* A name's extension with its dot, or "". */
+static const char *dot_extension(const char *name)
+{
+    const char *dot = name + lstrlenA(name);
+
+    for (const char *at = name; *at != '\0'; at++) {
+        if (*at == '.') {
+            dot = at;
+        }
+    }
+
+    return dot;
+}
+
+/*
+ * Whether the files of an extension all show one picture, their class's. A
+ * class whose DefaultIcon is "%1" shows each file's own, as a program's does,
+ * and a shortcut what it leads to.
+ */
+static BOOL one_picture(const char *extension)
+{
+    char key[BOX_PATH];
+    char picture[BOX_PATH];
+    LONG size = BOX_PATH - (LONG) sizeof(DEFAULT_ICON_KEY);
+
+    if (lstrcmpiA(extension, ".lnk") == 0) {
+        return FALSE;
+    }
+    if (extension[0] == '\0' || RegQueryValueA(HKEY_CLASSES_ROOT_KEY, extension, key, &size) != 0 ||
+        key[0] == '\0') {
+        return TRUE;
+    }
+    lstrcatA(key, DEFAULT_ICON_KEY);
+    size = sizeof(picture);
+    if (RegQueryValueA(HKEY_CLASSES_ROOT_KEY, key, picture, &size) != 0) {
+        return TRUE;
+    }
+    for (const char *at = picture; *at != '\0'; at++) {
+        if (at[0] == '%' && at[1] == '1') {
+            return FALSE;
+        }
+    }
+
+    return TRUE;
+}
+
 /* An item's small icon, and its type with it. */
 static HICON small_icon(BoxItem *item)
 {
@@ -629,6 +679,35 @@ static HICON small_icon(BoxItem *item)
     copy_text(item->type, info.szTypeName, sizeof(item->type));
 
     return info.hIcon;
+}
+
+/*
+ * An item's icon and type. A file whose type has one picture takes an earlier
+ * file's: a program's documents show an icon of the program's, which is read
+ * whole for each one asked for, and the window system has room for few icons.
+ */
+static void take_icon(ExplorerBox *state, int index)
+{
+    BoxItem *item = &state->items[index];
+    const char *extension = dot_extension(item->name);
+    const BoxItem *same = NULL;
+
+    for (int before = index - 1; item->kind == ITEM_FILE && before >= 0; before--) {
+        if (state->items[before].kind == ITEM_FILE &&
+            lstrcmpiA(dot_extension(state->items[before].name), extension) == 0) {
+            same = &state->items[before];
+            break;
+        }
+    }
+    if (same != NULL && same->type_icon) {
+        item->icon = same->icon;
+        item->type_icon = TRUE;
+        item->borrowed_icon = TRUE;
+        copy_text(item->type, same->type, sizeof(item->type));
+        return;
+    }
+    item->icon = small_icon(item);
+    item->type_icon = item->kind == ITEM_FILE && same == NULL && one_picture(extension);
 }
 
 static void set_column_text(HWND list, int index, int column, const char *text)
@@ -670,7 +749,7 @@ static void column_texts(const ExplorerBox *state, int index, const BoxItem *ite
 static void forget_items(ExplorerBox *state)
 {
     for (int index = 0; index < state->count; index++) {
-        if (state->items[index].icon != 0) {
+        if (state->items[index].icon != 0 && !state->items[index].borrowed_icon) {
             DestroyIcon(state->items[index].icon);
         }
     }
@@ -734,7 +813,7 @@ static void fill_view(ExplorerBox *state)
     for (int index = 0; index < state->count; index++) {
         int at;
 
-        state->items[index].icon = small_icon(&state->items[index]);
+        take_icon(state, index);
         at = listview_add(state->list, state->items[index].shown, state->items[index].icon,
                           (LPARAM) index);
         if (at >= 0) {

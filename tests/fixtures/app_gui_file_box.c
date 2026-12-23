@@ -15,7 +15,9 @@
  *   - a starting folder written with a backslash at its end is that folder;
  *   - a name with no extension gets the type's, three characters at most of
  *     what follows its pattern's first dot, or the program's own where that is
- *     no extension, and the box tells when it is not the program's.
+ *     no extension, and the box tells when it is not the program's;
+ *   - the files of one type share one icon, but programs, which each have
+ *     their own: seen by how many icons the system still has room for.
  * It reports what held in its exit status (ADR-029).
  */
 
@@ -71,6 +73,24 @@ __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, u
                                                  long lParam);
 __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
                                                   long lParam);
+__declspec(dllimport) void *__stdcall CreateIcon(void *hInstance, int nWidth, int nHeight,
+                                                 unsigned char cPlanes, unsigned char cBitsPixel,
+                                                 const unsigned char *lpbANDbits,
+                                                 const unsigned char *lpbXORbits);
+__declspec(dllimport) int __stdcall DestroyIcon(void *hIcon);
+
+typedef struct
+{
+    unsigned int mask;
+    int iItem;
+    int iSubItem;
+    unsigned int state;
+    unsigned int stateMask;
+    char *pszText;
+    int cchTextMax;
+    int iImage;
+    long lParam;
+} LV_ITEMA;
 
 #define WM_NOTIFY 0x004EU
 #define WM_KEYDOWN 0x0100U
@@ -81,6 +101,7 @@ __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, 
 #define CMB1 0x0470
 #define LST2 0x0461
 #define LVM_GETITEMCOUNT 0x1004U
+#define LVM_GETITEMTEXTA 0x102DU
 #define CDN_FOLDERCHANGE (0U - 603U)
 #define CDM_GETFOLDERPATH (0x0400U + 102U)
 #define OFN_ENABLEHOOK 0x00000020UL
@@ -91,18 +112,58 @@ __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, 
 #define INVALID_HANDLE_VALUE ((void *) -1)
 
 #define NAME_SIZE 260
+/* As many icons as the whole system has at once. */
+#define ICONS_MAX 256
+#define TYPE_COLUMN 2
 
 static char name[NAME_SIZE];
 static char folder[NAME_SIZE];
 static long listed;
 static long listed_after;
+static long icons_free;
+static char last_type[80];
+
+static void *list_of(void *box)
+{
+    return GetDlgItem(GetDlgItem(box, LST2), 1);
+}
 
 static long items_of(void *box)
 {
-    return SendMessageA(GetDlgItem(GetDlgItem(box, LST2), 1), LVM_GETITEMCOUNT, 0, 0);
+    return SendMessageA(list_of(box), LVM_GETITEMCOUNT, 0, 0);
 }
 
-/* Counts the list as the box comes up, and once its last type is chosen, then cancels it. */
+/* How many icons can still be made. */
+static long count_free_icons(void)
+{
+    static const unsigned char plane[32];
+    static void *made[ICONS_MAX];
+    long count = 0;
+
+    while (count < ICONS_MAX && (made[count] = CreateIcon(0, 16, 16, 1, 1, plane, plane)) != 0) {
+        count++;
+    }
+    for (long index = 0; index < count; index++) {
+        DestroyIcon(made[index]);
+    }
+
+    return count;
+}
+
+/* The last item's type, as Details shows it. */
+static void read_last_type(void *box)
+{
+    LV_ITEMA item;
+
+    app_fill(&item, 0, sizeof(item));
+    item.iSubItem = TYPE_COLUMN;
+    item.pszText = last_type;
+    item.cchTextMax = sizeof(last_type);
+    last_type[0] = '\0';
+    SendMessageA(list_of(box), LVM_GETITEMTEXTA, (unsigned int) (listed - 1), (long) &item);
+}
+
+/* Looks at the list as the box comes up, and once its last type is chosen, then cancels it. */
 static unsigned int __stdcall looking_hook(void *child, unsigned int message, unsigned int wparam,
                                            long lparam)
 {
@@ -113,6 +174,8 @@ static unsigned int __stdcall looking_hook(void *child, unsigned int message, un
 
         SendMessageA(box, CDM_GETFOLDERPATH, sizeof(folder), (long) folder);
         listed = items_of(box);
+        icons_free = count_free_icons();
+        read_last_type(box);
         SendMessageA(GetDlgItem(box, CMB1), WM_KEYDOWN, VK_END, 0);
         listed_after = items_of(box);
         PostMessageA(box, WM_COMMAND, IDCANCEL, 0);
@@ -186,7 +249,10 @@ static int make_files(void)
 {
     return CreateDirectoryA("C:\\BOX", 0) && make_file("C:\\BOX\\ONE.NOT") &&
            make_file("C:\\BOX\\TWO.NOT") && make_file("C:\\BOX\\THREE.NOT") &&
-           make_file("C:\\BOX\\FOUR.OTH");
+           make_file("C:\\BOX\\FOUR.OTH") && make_file("C:\\BOX\\ONE.WRI") &&
+           make_file("C:\\BOX\\TWO.WRI") && make_file("C:\\BOX\\THREE.WRI") &&
+           make_file("C:\\BOX\\ONE.EXE") && make_file("C:\\BOX\\TWO.EXE") &&
+           make_file("C:\\BOX\\THREE.EXE");
 }
 
 /* The same box without a pattern shows none of them: its first type matches nothing. */
@@ -210,6 +276,30 @@ static int check_extension(void)
            saved_as("Bare\0*.\0", "xyz", "C:\\BOX\\NEW", 1);
 }
 
+/* The icons three files of a type take more than one of them, their type told right; or -1. */
+static long more_icons(const char *all, const char *one, const char *type)
+{
+    long free_with_all;
+
+    if (!look(all, "C:\\BOX") || listed != 3 || !app_text_equal(last_type, type)) {
+        return -1;
+    }
+    free_with_all = icons_free;
+    if (!look(one, "C:\\BOX") || listed != 1) {
+        return -1;
+    }
+
+    return icons_free - free_with_all;
+}
+
+/* A type no class has, one whose class names a picture, and programs. */
+static int check_icons(void)
+{
+    return more_icons("*.not", "o*.not", "NOT ") == 0 &&
+           more_icons("*.wri", "o*.wri", "Write Document") == 0 &&
+           more_icons("*.exe", "o*.exe", "Application") == 2;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -218,6 +308,7 @@ void mainCRTStartup(void)
         checks |= check_pattern() ? APP_GUI_FILE_BOX_PATTERN : 0;
         checks |= check_folder() ? APP_GUI_FILE_BOX_FOLDER : 0;
         checks |= check_extension() ? APP_GUI_FILE_BOX_EXTENSION : 0;
+        checks |= check_icons() ? APP_GUI_FILE_BOX_ICONS : 0;
     }
 
     ExitProcess(APP_CHECKS_STATUS(checks));

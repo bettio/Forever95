@@ -2105,6 +2105,7 @@
 #define APP_GUI_FILE_BOX_PATTERN 0x0001
 #define APP_GUI_FILE_BOX_FOLDER 0x0002
 #define APP_GUI_FILE_BOX_EXTENSION 0x0004
+#define APP_GUI_FILE_BOX_ICONS 0x0008
 
 /* gui.mdi, one bit per check the program with an MDI client makes. */
 #define APP_GUI_MDI_MADE 0x0001
