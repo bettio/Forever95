@@ -1,0 +1,5 @@
+LIBRARY GDI32.dll
+EXPORTS
+CreateEnhMetaFileA@16
+GetEnhMetaFileA@4
+SetWinMetaFileBits@16

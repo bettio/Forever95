@@ -190,7 +190,16 @@ extern "C" {
     X(CreateDIBPatternBrushPt, 8, 140)                                                             \
     X(CreatePolyPolygonRgn, 16, 162)                                                               \
     X(SetICMMode, 8, 387)                                                                          \
-    X(ResetDCA, 8, 358)
+    X(ResetDCA, 8, 358)                                                                            \
+    X(CloseEnhMetaFile, 4, 120)                                                                    \
+    X(CreateEnhMetaFileA, 16, 146)                                                                 \
+    X(DeleteEnhMetaFile, 4, 173)                                                                   \
+    X(GetEnhMetaFileA, 4, 250)                                                                     \
+    X(GetEnhMetaFileHeader, 12, 254)                                                               \
+    X(GetEnhMetaFilePaletteEntries, 12, 255)                                                       \
+    X(GetEnhMetaFileW, 4, 256)                                                                     \
+    X(PlayEnhMetaFile, 12, 335)                                                                    \
+    X(SetWinMetaFileBits, 16, 411)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

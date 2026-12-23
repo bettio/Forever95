@@ -13285,6 +13285,20 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|mouse\\|"
         LABELS "gui;gfx")
 
+    # What an enhanced metafile's calls answer for a handle, bytes and a file
+    # that hold none (Q113EMFN). Left out: the four calls GDI32 does not have
+    # yet, which no program here imports.
+    forever95_add_w95t_test(Q113EMFN
+        "b9edd799751fb713a8dfcfbdeede27e1bf45844eacded703e04d42c6c4ff78fa"
+        DISK w95t_windows
+        REPLACE "|f=GetEnhMetaFileBits|r=1" "|f=GetEnhMetaFileBits|r=0"
+                "|f=GetEnhMetaFileDescriptio|r=1" "|f=GetEnhMetaFileDescriptio|r=0"
+                "|f=CopyEnhMetaFileA|r=1" "|f=CopyEnhMetaFileA|r=0"
+                "|f=SetEnhMetaFileBits|r=1" "|f=SetEnhMetaFileBits|r=0"
+        SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|f=(null|bad|pen)_(bits|descr|copy)\\|"
+             "\\|f=set_(junk|empty)\\|"
+        LABELS "gui;gfx")
+
     # The shell's folders as objects a program can list (ADR-663): the
     # desktop's, My Computer's, a drive's and a folder's, by every method an
     # IShellFolder and its list have. My Computer says IPersistFolder there.
@@ -18995,6 +19009,76 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "K32_UNIMPLEMENTED: GetMetaFileA"
             "CHECK: exit_code FAIL"
         REJECT
+            "TEST_RESULT: PASS"
+            "APP_EXIT:")
+
+    # The three calls that would make an enhanced metafile, each a trap until
+    # those are built, and what falls short of a metafile by one field, which
+    # is refused before that.
+    forever95_build_pe_fixture(
+        NAME app_enh_metafile_trap
+        SOURCE app_enh_metafile_trap.c
+        DEF kernel32_enh_metafile_trap.def
+        LIBRARIES gdi32_enh_metafile_trap.def
+        PROFILE minimal
+        OUT_VARIABLE enh_metafile_trap_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.enh_metafile_trap
+        SUITE k32.exitprocess
+        APP "${enh_metafile_trap_fixture}"
+        ARGS "/create"
+        LABELS "gui;win32;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "APP: entered"
+            "K32_UNIMPLEMENTED: CreateEnhMetaFileA"
+            "CHECK: exit_code FAIL"
+        REJECT
+            "TEST_RESULT: PASS"
+            "APP_EXIT:")
+
+    forever95_add_qemu_test(
+        NAME gui.enh_metafile_trap_bits
+        SUITE k32.exitprocess
+        APP "${enh_metafile_trap_fixture}"
+        ARGS "/bits"
+        LABELS "gui;win32;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "APP_STDOUT: a byte short 0 13\r"
+            "APP_STDOUT: another type 0 13\r"
+            "APP_STDOUT: another header 0 13\r"
+            "APP_STDOUT: another version 0 13\r"
+            "K32_UNIMPLEMENTED: SetWinMetaFileBits"
+            "CHECK: exit_code FAIL"
+        REJECT
+            "APP_STDOUT: a metafile"
+            "TEST_RESULT: PASS"
+            "APP_EXIT:")
+
+    get_property(enh_metafile_disk GLOBAL PROPERTY FOREVER95_DISK_folders)
+    forever95_add_qemu_test(
+        NAME gui.enh_metafile_trap_get
+        SUITE w95t.run
+        APP "${enh_metafile_trap_fixture}"
+        ARGS "/get"
+        SYSTEM c_drive
+        LIBRARIES "${enh_metafile_disk}"
+        LABELS "gui;win32;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "CHECK: volume_offered PASS"
+            "APP_STDOUT: a byte short 0 1234\r"
+            "APP_STDOUT: another first record 0 1234\r"
+            "APP_STDOUT: another signature 0 1234\r"
+            "APP_STDOUT: a size of odd bytes 0 1234\r"
+            "APP_STDOUT: no handles 0 1234\r"
+            "K32_UNIMPLEMENTED: GetEnhMetaFileA"
+            "CHECK: process_exited FAIL"
+            "CHECK: space_destroyed PASS"
+        REJECT
+            "APP_STDOUT: a metafile"
             "TEST_RESULT: PASS"
             "APP_EXIT:")
 

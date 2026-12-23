@@ -320,7 +320,16 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(CreateDIBPatternBrushPt)                                                                     \
     X(CreatePolyPolygonRgn)                                                                        \
     X(SetICMMode)                                                                                  \
-    X(ResetDCA)
+    X(ResetDCA)                                                                                    \
+    X(CloseEnhMetaFile)                                                                            \
+    X(CreateEnhMetaFileA)                                                                          \
+    X(DeleteEnhMetaFile)                                                                           \
+    X(GetEnhMetaFileA)                                                                             \
+    X(GetEnhMetaFileHeader)                                                                        \
+    X(GetEnhMetaFilePaletteEntries)                                                                \
+    X(GetEnhMetaFileW)                                                                             \
+    X(PlayEnhMetaFile)                                                                             \
+    X(SetWinMetaFileBits)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -451,6 +460,16 @@ DWORD WINAPI g32_GetOutlineTextMetricsA(DWORD hdc, DWORD cbData, void *lpOTM);
 LONG WINAPI g32_EnumFontsA(DWORD hdc, const char *lpFaceName, DWORD lpFontFunc, LONG lParam);
 
 DWORD WINAPI g32_GetMetaFileA(const char *lpszFile);
+DWORD WINAPI g32_CloseEnhMetaFile(DWORD hdc);
+DWORD WINAPI g32_CreateEnhMetaFileA(DWORD hdcRef, const char *lpFilename, const void *lpRect,
+                                    const char *lpDescription);
+BOOL WINAPI g32_DeleteEnhMetaFile(DWORD hemf);
+DWORD WINAPI g32_GetEnhMetaFileA(const char *lpszMetaFile);
+DWORD WINAPI g32_GetEnhMetaFileHeader(DWORD hemf, DWORD cbBuffer, void *lpemh);
+DWORD WINAPI g32_GetEnhMetaFilePaletteEntries(DWORD hemf, DWORD cEntries, void *lppe);
+BOOL WINAPI g32_PlayEnhMetaFile(DWORD hdc, DWORD hemf, const RECT *lpRect);
+DWORD WINAPI g32_SetWinMetaFileBits(DWORD cbBuffer, const void *lpbBuffer, DWORD hdcRef,
+                                    const void *lpmfp);
 LONG WINAPI g32_SetDIBitsToDevice(DWORD hdc, LONG XDest, LONG YDest, DWORD dwWidth, DWORD dwHeight,
                                   LONG XSrc, LONG YSrc, DWORD uStartScan, DWORD cScanLines,
                                   const void *lpvBits, const void *lpbmi, DWORD fuColorUse);
@@ -535,6 +554,19 @@ BOOL WINAPI g32_PtVisible(DWORD hdc, LONG X, LONG Y);
 BOOL WINAPI g32_RectVisible(DWORD hdc, const RECT *lprc);
 LONG WINAPI g32_EnumFontFamiliesA(DWORD hdc, const char *lpszFamily, DWORD lpEnumFontFamProc,
                                   LONG lParam);
+
+/*
+ * The names Windows 95's GDI32 exports only as failing stubs, listed as
+ * USER32's are (USER32_W95_STUBS in user32.h).
+ */
+#define GDI32_W95_STUBS(X) X(GetEnhMetaFileW, 1, 0)
+
+#define G32_W95_STUB_PARAMS_1 DWORD
+
+#define GDI32_DECLARE_W95_STUB(name, dwords, answer)                                               \
+    DWORD WINAPI g32_##name(G32_W95_STUB_PARAMS_##dwords);
+
+GDI32_W95_STUBS(GDI32_DECLARE_W95_STUB)
 
 #ifdef __cplusplus
 }
