@@ -1,0 +1,151 @@
+# Copyright 2026 Davide Bettio <davide@uninstall.it>
+#
+# SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+
+"""tools/net-try.sh does what it says, tried with this computer alone.
+
+  test_net_try.py SOURCE_DIR BUILD_DIR
+
+Its two commands, each in a machine of its own: a page fetched from a web
+server started here, which the machine finds at the address QEMU gives this
+computer; and two callers answered, one after the other, before Ctrl+C.
+"""
+
+import http.server
+import os
+import signal
+import socket
+import subprocess
+import sys
+import tempfile
+import threading
+
+SOURCE, BUILD = (os.path.abspath(path) for path in sys.argv[1:3])
+SCRIPT = os.path.join(SOURCE, "tools", "net-try.sh")
+# This computer, as a machine on QEMU's own network sees it.
+HERE = "10.0.2.2"
+SECONDS = 40
+
+LONG = "a long line " * 20
+PAGE = "\r\n".join(["first", "", "third\x07", LONG] + [f"line {n}" for n in range(200)]) + "\r\n"
+
+failures = []
+
+
+def expect(what, passed, output=""):
+    if not passed:
+        failures.append(what)
+        print(f"FAIL {what}\n{output}")
+
+
+class Page(http.server.BaseHTTPRequestHandler):
+    asked = []
+
+    def do_GET(self):
+        self.asked.append((self.path, self.headers.get("Host")))
+        self.send_response(200, "Here it is")
+        self.end_headers()
+        self.wfile.write(PAGE.encode())
+
+    def log_message(self, *_):
+        pass
+
+
+def script(folder, *words, **environment):
+    return subprocess.Popen([SCRIPT, *words], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            text=True, start_new_session=True,
+                            env=dict(os.environ, TREE=BUILD, LOG=os.path.join(folder, "log"),
+                                     **environment))
+
+
+def ended(process):
+    """What it still says, once it is over: at once, or it is stopped."""
+    try:
+        return process.communicate(timeout=SECONDS)[0]
+    except subprocess.TimeoutExpired:
+        os.killpg(process.pid, signal.SIGKILL)
+        return process.communicate()[0] + "\nit never ended"
+
+
+def check_fetch(folder):
+    server = http.server.HTTPServer(("127.0.0.1", 0), Page)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    port = server.server_port
+    fetching = script(folder, "fetch", f"http://{HERE}:{port}/a/page.txt")
+    output = ended(fetching)
+    server.shutdown()
+    lines = output.splitlines()
+
+    expect("fetch ends well", fetching.returncode == 0, output)
+    expect("the server is asked for the page, by its name",
+           Page.asked == [("/a/page.txt", f"{HERE}:{port}")], Page.asked)
+    expect("the network's own words are shown", any("by DHCP" in line for line in lines), output)
+    body = lines.index("    first") if "    first" in lines else 0
+    expect("the page's lines come as they are, long ones in pieces",
+           body and lines[body + 1].strip() == "" and lines[body + 2] == "    third?"
+           and "".join(line[4:] for line in lines[body + 3:body + 6]) == LONG.ljust(len(LONG))
+           and lines[body + 6] == "    line 0", output)
+    expect("some of them", "    line 199" not in lines and any(
+        line.endswith("of which these are the first") for line in lines), output)
+
+    server.server_close()
+    fetching = script(folder, "fetch", f"{HERE}:{port}")
+    output = ended(fetching)
+    expect("no server there: it says so, and ends so",
+           fetching.returncode == 1 and "the connection was refused" in output, output)
+
+
+def check_answer(folder):
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+    answering = script(folder, "answer", PORT=str(port))
+    killer = threading.Timer(SECONDS, os.killpg, (answering.pid, signal.SIGKILL))
+    killer.start()
+
+    def until(words):
+        said = ""
+        while words not in said:
+            line = answering.stdout.readline()
+            if not line:
+                break
+            said += line
+        return said
+
+    def call(words):
+        """One caller's visit, and what the script says until it waits for the next."""
+        with (socket.create_connection(("127.0.0.1", port), timeout=SECONDS) as caller,
+              caller.makefile("r", newline="") as heard):
+            expect("a caller is greeted", heard.readline().startswith("This is Forever95."))
+            for line in (f"{words}\n", f"{words} {words}\n"):
+                caller.sendall(line.encode())
+                expect("and gets back what they say", heard.readline() == line)
+        said = until("waiting for a call")
+        expect("which is shown here too",
+               f"    {words}\n    {words} {words}\n" in said and "has left" in said, said)
+
+    said = until("waiting for a call")
+    try:
+        call("ciao")
+        call("again")
+    except OSError as error:
+        expect(f"a call is taken: {error}", False, said)
+    try:
+        os.killpg(answering.pid, signal.SIGINT)
+    except ProcessLookupError:
+        pass
+    output = ended(answering)
+    killer.cancel()
+    expect("Ctrl+C ends it well", answering.returncode == 0, output)
+
+
+def main():
+    with tempfile.TemporaryDirectory(prefix="f95-try-") as folder:
+        check_fetch(folder)
+        check_answer(folder)
+    print("net_try: " + ("FAIL" if failures else "PASS"))
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

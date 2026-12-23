@@ -34295,6 +34295,19 @@ set_tests_properties(tools.third_party PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "third_party: PASS")
 
+# tools/net-try.sh, both its ways, with this computer as the other end
+# (ADR-700, ADR-701): the network process behind a person's command.
+if(FOREVER95_QEMU)
+    add_test(NAME tools.net_try
+        COMMAND ${CMAKE_COMMAND} -E env "QEMU=${FOREVER95_QEMU}"
+                ${Python3_EXECUTABLE} -I -B "${CMAKE_SOURCE_DIR}/tests/tools/test_net_try.py"
+                "${CMAKE_SOURCE_DIR}" "${CMAKE_BINARY_DIR}")
+    set_tests_properties(tools.net_try PROPERTIES
+        LABELS "qemu;net;tcpip"
+        TIMEOUT 150
+        PASS_REGULAR_EXPRESSION "net_try: PASS")
+endif()
+
 # NetBSD's files kept in step with its branch (ADR-696), on a small repository
 # of my own in its place: what is newer, taking it, single files, a branch
 # made anew, and a file here that somebody changed; then the tree's own copy,

@@ -476,7 +476,8 @@ foreach(CLIENT IN ITEMS netsockets)
 endforeach()
 
 # The same on the card (ADR-699), by an address from its network (ADR-700).
-foreach(CLIENT IN ITEMS netaddress netnames nettalk)
+# nettry is tools/net-try.sh's, which has Forever95 use a real one.
+foreach(CLIENT IN ITEMS nettry netaddress netnames nettalk)
     forever95_build_component(
         NAME ${CLIENT}.elf
         DIRECTORY tests

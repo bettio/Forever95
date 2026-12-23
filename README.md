@@ -443,6 +443,20 @@ cmake --build build-dev-gui-win95 --target tests/hand.shell.iso
 
 Images built this way contain Microsoft's files. Keep them to yourself.
 
+## Trying the network
+
+Until programs can use it, `tools/net-try.sh` has Forever95 itself do so, in a machine in QEMU with
+no window. Once a tree is built, `cmake --preset test-serial && cmake --build --preset test-serial`
+for one:
+
+```sh
+tools/net-try.sh fetch info.cern.ch   # looks the name up, asks the web server there for its page
+tools/net-try.sh answer               # waits for a call: nc 127.0.0.1 2323 from another terminal
+```
+
+The first shows how the page begins. The second greets whoever calls and sends back what they type,
+until Ctrl+C.
+
 ## Keeping NetBSD's network stack up to date
 
 The TCP/IP stack is NetBSD's, and so is the code that reads the answers of
