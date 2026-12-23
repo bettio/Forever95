@@ -77,6 +77,9 @@
 /* subr_pool.c's, in no header: for how many seconds a page has to be idle. */
 extern int pool_inactive_time;
 
+/* An IP packet less the heads of IP and UDP. */
+#define DATAGRAM_LARGEST 65507U
+
 /* For how long a machine that does not answer is called, as by Windows 95 (Q114CON). */
 #define CALL_SECONDS 49
 
@@ -458,8 +461,16 @@ uint32_t stack_open(uint32_t family, uint32_t kind, uint32_t protocol, void *own
         return stack_error_of(error);
     }
     solock(socket);
+    if (kind == NET_KIND_DATAGRAM) {
+        /* Nothing of one waits there, so there is room for the largest from the start. */
+        error = soreserve(socket, DATAGRAM_LARGEST, socket->so_rcv.sb_hiwat);
+    }
     take_over(made, socket);
     sounlock(socket);
+    if (error != 0) {
+        stack_close(made, false);
+        return stack_error_of(error);
+    }
     *out = made;
 
     return 0;
@@ -481,12 +492,15 @@ static void close_native(struct socket *native, bool cut)
     soclose(native);
 }
 
+/* With something it never received a stream is cut: the other side is not to think it arrived. */
 void stack_close(StackSocket *socket, bool cut)
 {
+    bool unread = is_stream(socket) && socket->connected && socket->socket->so_rcv.sb_cc != 0;
+
     if (socket->starved) {
         feed(socket);
     }
-    close_native(socket->socket, cut);
+    close_native(socket->socket, cut || unread);
     kmem_free(socket, sizeof(*socket));
 }
 
@@ -701,6 +715,10 @@ uint32_t stack_connect(StackSocket *socket, const NetAddress *address)
     struct socket *native = socket->socket;
 
     solock(native);
+    if (!is_stream(socket)) {
+        /* What came before may be anybody's; from here on its peer alone is heard (Q114DGM). */
+        sbflush(&native->so_rcv);
+    }
     if ((native->so_state & SS_ISCONNECTING) != 0) {
         error = EALREADY;
     } else {

@@ -98,7 +98,8 @@ uint32_t stack_open(uint32_t family, uint32_t kind, uint32_t protocol, void *own
  *
  * Whatever comes of it, the socket is no more.
  *
- * @param cut The connection ends here instead, and the other side is told so
+ * @param cut The connection ends here instead, and the other side is told so, as it is when there
+ *            is something the socket never received
  */
 void stack_close(StackSocket *socket, bool cut);
 
@@ -123,8 +124,9 @@ uint32_t stack_accept(StackSocket *socket, void *owner, StackSocket **out, NetAd
 /**
  * @brief Connect, or begin to, which NET_ERROR_IN_PROGRESS says
  *
- * When nothing comes of it, it can be tried again. An address of the family 0
- * takes from a socket for datagrams whom it was connected to.
+ * When nothing comes of it, it can be tried again. A socket for datagrams
+ * hears its peer alone from then on, and loses what came before; an address of
+ * the family 0 takes the peer from it.
  */
 uint32_t stack_connect(StackSocket *socket, const NetAddress *address);
 

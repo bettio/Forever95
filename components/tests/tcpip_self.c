@@ -374,6 +374,19 @@ static bool knows_of_the_cut(StackSocket *socket)
                (NET_STATE_FAILED | NET_STATE_ENDED | NET_STATE_READABLE);
 }
 
+/* With something nobody received a stream is cut when it is closed. */
+static void hold_what_is_unread(StackSocket *listening, const NetAddress *address)
+{
+    Connection connection;
+    bool right = connect_to(listening, address, &connection) &&
+                 send_text(connection.server, 0, "never read") &&
+                 wait_for(connection.client, NET_STATE_READABLE) != 0;
+
+    stack_close(connection.client, false);
+    say("closed with something unread", right && knows_of_the_cut(connection.server));
+    stack_close(connection.server, false);
+}
+
 /* A connection under way is not begun again, and is made all the same. */
 static bool is_under_way(StackSocket *socket, const NetAddress *address)
 {
@@ -439,6 +452,8 @@ static void hold_a_stream(void)
             receive_exactly(connection.server, 0, "there still") &&
             knows_of_the_cut(connection.server));
     stack_close(connection.server, false);
+
+    hold_what_is_unread(listening, &address);
 
     /* Connections nobody has accepted go with the socket they wait at. */
     connection.client = open_socket(NET_KIND_STREAM);
@@ -680,11 +695,13 @@ static void hold_lost_datagrams(void)
 static void hold_datagrams(void)
 {
     static const int32_t large[2] = {DATAGRAM_BUFFER, 0};
+    static const int32_t small[2] = {SMALL_BUFFER, 0};
     NetAddress here;
     NetAddress there;
     NetAddress who;
     StackSocket *one = open_bound(NET_KIND_DATAGRAM, &here);
     StackSocket *other = open_bound(NET_KIND_DATAGRAM, &there);
+    StackSocket *third = open_socket(NET_KIND_DATAGRAM);
     uint8_t few[4];
     uint32_t flags = 0;
     uint32_t length;
@@ -697,11 +714,11 @@ static void hold_datagrams(void)
         pass(one, &here, other, &there, 1U) && pass(other, &there, one, &here, 1472U));
     say("a datagram of nothing", pass(one, &here, other, &there, 0));
     say("a datagram past the buffer",
-        stack_send(one, piece, DATAGRAM_LARGE, 0, &there, &length) == NET_ERROR_MESSAGE_SIZE);
-    say("a datagram in fragments",
-        stack_set_option(one, NetOptionSendBuffer, large) == 0 &&
-            stack_set_option(other, NetOptionReceiveBuffer, large) == 0 &&
-            pass(one, &here, other, &there, DATAGRAM_LARGE));
+        stack_set_option(third, NetOptionSendBuffer, small) == 0 &&
+            stack_send(third, piece, DATAGRAM_LARGE, 0, &there, &length) == NET_ERROR_MESSAGE_SIZE);
+    stack_close(third, false);
+    say("a datagram in fragments", stack_set_option(other, NetOptionReceiveBuffer, large) == 0 &&
+                                       pass(one, &here, other, &there, DATAGRAM_LARGE));
     say("the largest datagram", pass(one, &here, other, &there, DATAGRAM_MAX) &&
                                     stack_send(one, piece, DATAGRAM_MAX + 1U, 0, &there, &length) ==
                                         NET_ERROR_MESSAGE_SIZE);
@@ -720,6 +737,10 @@ static void hold_datagrams(void)
     say("a look before taking",
         receive_exactly(other, NET_FLAG_PEEK, "next") && receive_exactly(other, 0, "next"));
     say("a port in use", stack_bind(open_socket(NET_KIND_DATAGRAM), &there) == NET_ERROR_IN_USE);
+    say("what came before its peer was named",
+        send_text(one, 0, "anybody's") && has_waiting(other, 9U) &&
+            stack_connect(other, &here) == 0 && has_waiting(other, 0) &&
+            send_text(one, 0, "its own") && receive_exactly(other, 0, "its own"));
     stack_close(one, false);
     stack_close(other, false);
 }
