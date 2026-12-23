@@ -651,6 +651,16 @@ forever95_build_system(
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/restart.system"
     COMPONENTS "${restart_server}" "${restart_client}")
 
+# The network (ADR-697): the card's driver and the network process. A machine
+# without the card boots as before.
+set(network_system "${CMAKE_CURRENT_SOURCE_DIR}/system/rtl8139.system"
+                   "${CMAKE_CURRENT_SOURCE_DIR}/system/network.system")
+set(network "${rtl8139}" "${tcpip}")
+forever95_build_system(
+    NAME network
+    SYSTEM ${network_system}
+    COMPONENTS ${network})
+
 # Drive C: (ADR-178), the RAM disk and the FAT server.
 forever95_build_system(
     NAME c_drive

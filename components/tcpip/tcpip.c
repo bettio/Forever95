@@ -16,6 +16,7 @@
  */
 
 #include <stddef.h>
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "forever95/leave.h"
@@ -28,7 +29,8 @@
 #include "stack.h"
 #include "tcpip.h"
 
-/* Where the regions are, written there by the start list; a list with no driver has none of its. */
+/* Where the regions are, written there by the start list; 0 for those of a driver or a client that
+ * it does not have. */
 uintptr_t tcpip_region;
 uintptr_t shared_at;
 uintptr_t rx_data_at;
@@ -43,6 +45,12 @@ static void notify_client(void)
     microkit_notify(TCPIP_CLIENT_CHANNEL);
 }
 
+/* Without a client the machine is on its network all the same, and the log says how. */
+static bool has_client(void)
+{
+    return tcpip_region != 0;
+}
+
 static void notify_driver(uint32_t channel)
 {
     microkit_notify(TCPIP_DRIVER_CHANNEL + channel);
@@ -52,17 +60,23 @@ static void main_of_tcpip(void)
 {
     static const NetworkClient network_client = {notify_driver, server_network_changed};
 
-    server_start((NetRegion *) tcpip_region, notify_client);
+    if (has_client()) {
+        server_start((NetRegion *) tcpip_region, notify_client);
+    }
     names_start(server_changed);
     network_start(regions.shared_at != 0 ? &regions : NULL, &network_client);
-    /* The client may have come to wait for the region before there was one. */
-    notify_client();
+    if (has_client()) {
+        /* It may have come to wait for the region before there was one. */
+        notify_client();
+    }
 
     for (;;) {
         uint64_t until = network_serve();
         uint64_t names_until = names_serve();
 
-        server_serve();
+        if (has_client()) {
+            server_serve();
+        }
         stack_wait(until < names_until ? until : names_until);
     }
 }
@@ -76,7 +90,9 @@ void init(void)
         microkit_dbg_puts("no network card\n");
         forever95_leave();
     }
-    server_not_yet((NetRegion *) tcpip_region);
+    if (has_client()) {
+        server_not_yet((NetRegion *) tcpip_region);
+    }
     host_start(&client);
 }
 

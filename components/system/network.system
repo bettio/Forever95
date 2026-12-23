@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ The network process (ADR-697 to 701) on the card's driver, whose description
+ (rtl8139.system) and a machine's others are merged with this. Nobody asks it
+ for sockets here: the machine gets its address and says so in the log. A
+ client would share a region with it and have its channel 0, as the tests' do
+ (components/tests/tcpip_card.system.in). It gets its time on channel 60,
+ which nobody is at the other end of. A machine with no RTL8139 boots as
+ before: the driver leaves, and this after it.
+-->
+<system>
+    <protection_domain name="tcpip" priority="180">
+        <program_image path="tcpip.elf" />
+        <map mr="net_shared" vaddr="0x10100000" perms="rw" setvar_vaddr="shared_at" />
+        <map mr="net_rx_data" vaddr="0x10200000" perms="rw" setvar_vaddr="rx_data_at" />
+        <map mr="net_tx_data" vaddr="0x10300000" perms="rw" setvar_vaddr="tx_data_at" />
+        <setvar symbol="rx_data_paddr" region_paddr="net_rx_data" />
+        <setvar symbol="tx_data_paddr" region_paddr="net_tx_data" />
+    </protection_domain>
+    <channel>
+        <end pd="tcpip" id="1" />
+        <end pd="rtl8139" id="0" />
+    </channel>
+    <channel>
+        <end pd="tcpip" id="2" />
+        <end pd="rtl8139" id="1" />
+    </channel>
+</system>
