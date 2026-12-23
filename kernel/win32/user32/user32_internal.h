@@ -689,6 +689,15 @@ void user32_set_focus(const GuiCall *call, uint32_t hwnd);
  */
 void user32_focus_activated(const GuiCall *call, uint32_t hwnd);
 
+/*
+ * Whether the foreground is another thread's. A thread told that its window is
+ * active answers once it runs, when that may be so. On Windows 95 it gives the
+ * window the focus all the same: each thread has a focus of its own, and the
+ * keyboard goes by that of the one in front. Here all share one, which such an
+ * answer has to leave alone.
+ */
+bool user32_foreground_is_anothers(const GuiCall *call);
+
 /* The window that takes the foreground when the active one @p leaving gives it up, or 0. */
 uint32_t user32_next_active(uint32_t leaving);
 

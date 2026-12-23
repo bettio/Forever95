@@ -278,14 +278,16 @@ static uint32_t on_ctlcolor(const GuiCall *call, uint32_t message, uint32_t hdc)
  * setup 35-36); another application's lost it when it lost the foreground.
  */
 /*
- * An active window takes the focus. A child on the desktop does not here:
- * it is given the focus once WM_ACTIVATE has been answered (Q43USER, end_m).
+ * An active window takes the focus, if it still is by the time its thread
+ * says so. A child on the desktop does not here: it is given the focus once
+ * WM_ACTIVATE has been answered (Q43USER, end_m).
  */
 static uint32_t on_activate(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
 {
     const GuiWindow *window = user32_window(hwnd);
 
-    if ((wparam & 0xFFFFU) != WA_INACTIVE && window != NULL && (window->style & WS_CHILD) == 0) {
+    if ((wparam & 0xFFFFU) != WA_INACTIVE && window != NULL && (window->style & WS_CHILD) == 0 &&
+        !user32_foreground_is_anothers(call)) {
         user32_set_focus(call, hwnd);
     }
 

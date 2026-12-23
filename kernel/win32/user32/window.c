@@ -6093,6 +6093,13 @@ void user32_focus_activated(const GuiCall *call, uint32_t hwnd)
     }
 }
 
+bool user32_foreground_is_anothers(const GuiCall *call)
+{
+    uint32_t tid = owner_tid_of(user32_desktop()->active);
+
+    return tid != 0 && tid != call->context.tid;
+}
+
 BOOL WINAPI u32_SetForegroundWindow(DWORD hWnd)
 {
     GuiCall call;

@@ -19415,6 +19415,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A window and a dialog whose thread answers WM_ACTIVATE once another
+    # thread's window is in front leave the keyboard to that one.
+    forever95_build_pe_fixture(
+        NAME app_gui_late_focus
+        SOURCE app_gui_late_focus.c
+        DEF kernel32_gui_late_focus.def
+        LIBRARIES user32_gui_late_focus.def
+        PROFILE minimal
+        OUT_VARIABLE gui_late_focus_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.late_focus
+        APP "${gui_late_focus_fixture}"
+        LABELS "gui;input;win32"
+        TIMEOUT 60
+        EXPECT
+            "TEST_BEGIN: gui.late_focus"
+            "CHECK: gui_late_focus_window PASS"
+            "CHECK: gui_late_focus_again PASS"
+            "CHECK: gui_late_focus_dialog PASS"
+            "CHECK: gui_late_focus_control PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A control bar hidden and shown again as MFC's RecalcLayout does it, its
     # dock given its height back as the tool dock beside gives back the room
     # it took: the bar is painted whole where the tool dock had been too.

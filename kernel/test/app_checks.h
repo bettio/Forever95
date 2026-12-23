@@ -3383,6 +3383,13 @@
 #define APP_GUI_RAISE_REPAINTED 0x0002
 #define APP_GUI_RAISE_ENDED 0x0004
 
+/* gui.late_focus: a window that answers its activation late leaves the focus where it is by then.
+ */
+#define APP_GUI_LATE_FOCUS_WINDOW 0x0001
+#define APP_GUI_LATE_FOCUS_AGAIN 0x0002
+#define APP_GUI_LATE_FOCUS_DIALOG 0x0004
+#define APP_GUI_LATE_FOCUS_CONTROL 0x0008
+
 /* gui.bar_shown: a control bar hidden and shown again as MFC lays its bars out. */
 #define APP_GUI_BAR_FIRST 0x0001
 #define APP_GUI_BAR_SHOWN 0x0002
