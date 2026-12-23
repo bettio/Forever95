@@ -5,7 +5,7 @@
  */
 
 /*
- * The DPMI host's ways between a client's code and real mode's (ADR-337).
+ * The DPMI host's ways between a client's code and real mode's (ADR-337, 341).
  *
  * What is to go on when a handler returns is kept here as a level, never on
  * the guest's stack, which holds no more than the way back to a HLT in the
@@ -20,6 +20,8 @@
 #define FLAGS_ANSWERED 0x0ED5U
 /* What code in protected mode has of real mode's flags: no privilege of its own. */
 #define FLAGS_CLIENT 0x0FD7U
+#define SEGMENT_LAST 0xFFFFU
+#define PARAGRAPH 16U
 
 uint32_t dpmi_real_vector(Vm *vm, uint8_t vector)
 {
@@ -36,6 +38,13 @@ void dpmi_set_real_vector(Vm *vm, uint8_t vector, uint32_t handler)
 {
     (void) cpu_low_write16(vm, 0, vector * 4U, (uint16_t) (handler & DPMI_WORD));
     (void) cpu_low_write16(vm, 0, vector * 4U + 2U, (uint16_t) (handler >> 16));
+}
+
+/* @p client's code runs from here on. */
+static void client_runs(Dpmi *dpmi, Vm *vm, DpmiClient *client)
+{
+    dpmi->client = client;
+    vm->wide = client->wide;
 }
 
 static DpmiLevel *level_push(Dpmi *dpmi, const Vm *vm, const GuestRegs *regs, dpmi_level_t kind)
@@ -87,7 +96,7 @@ static DpmiLevel *level_returning(const Dpmi *dpmi, const Vm *vm, const GuestReg
     DpmiLevel *newest = NULL;
 
     for (DpmiLevel *level = dpmi->level; level != NULL; level = level->under) {
-        if (level->returns_in != vm->mode) {
+        if (level->kind == DpmiLevelSwitched || level->returns_in != vm->mode) {
             continue;
         }
         if (level->ss == regs->ss && level->esp == place) {
@@ -138,18 +147,23 @@ void dpmi_stub_answers(const Dpmi *dpmi, Vm *vm, const GuestRegs *regs)
     }
 }
 
-void dpmi_level_return(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
+cpu_next_t dpmi_level_return(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
 {
     DpmiLevel *level = level_returning(dpmi, vm, regs);
 
     if (level == NULL) {
-        return;
+        return CpuGoOn;
     }
 
     GuestRegs next = level->regs;
     dpmi_level_t kind = level->kind;
 
+    /* The block is named in the mode the procedure returns from. */
+    if (kind == DpmiLevelCallback && !dpmi_block_take(vm, regs, &next)) {
+        return dpmi_lost(dpmi);
+    }
     vm->mode = level->mode;
+    client_runs(dpmi, vm, level->client);
     while (dpmi->level != level) {
         dpmi_level_drop(dpmi);
     }
@@ -174,12 +188,15 @@ void dpmi_level_return(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
         dpmi_stub_answers(dpmi, vm, &next);
     }
     *regs = next;
+
+    return CpuGoOn;
 }
 
 /* Nothing was entered above the newest level: its code goes on. */
 static bool level_undo(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
 {
     vm->mode = dpmi->level->mode;
+    client_runs(dpmi, vm, dpmi->level->client);
     *regs = dpmi->level->regs;
     dpmi_level_drop(dpmi);
 
@@ -201,7 +218,7 @@ static void level_returns(DpmiLevel *level, Vm *vm, GuestRegs *regs, cpu_mode_t 
  * Real mode's stack: the area the program gave at its switch, from its top,
  * or on down from wherever real mode's code was interrupted for a handler in
  * protected mode. That code may have moved to a stack of its own, with what
- * the area holds still to be gone back to.
+ * the area holds still to be gone back to; or be a child's, which called back.
  */
 void dpmi_real_stack(const Dpmi *dpmi, uint16_t *ss_out, uint16_t *sp_out)
 {
@@ -209,7 +226,7 @@ void dpmi_real_stack(const Dpmi *dpmi, uint16_t *ss_out, uint16_t *sp_out)
 
     *ss_out = client->area;
     *sp_out = DPMI_REAL_SP;
-    for (const DpmiLevel *level = dpmi->level; level != NULL && level->client == client;
+    for (const DpmiLevel *level = dpmi->level; level != NULL && level != client->under;
          level = level->under) {
         if (level->mode == CpuModeReal) {
             *ss_out = level->regs.ss;
@@ -314,12 +331,14 @@ bool dpmi_enter_procedure(Dpmi *dpmi, Vm *vm, GuestRegs *regs, const GuestRegs *
  * A handler in protected mode runs on the stack the host gives, from its top,
  * and one entered while another runs there goes on down whatever stack the
  * client's code is on (D3INT). Its segment registers are the interrupted
- * code's; where that is real mode's, those the client had last in protected
- * mode (D3DOS).
+ * code's; where that is real mode's, those @p client had last in protected
+ * mode (D3DOS). Only from there is it not the client whose code runs, but one
+ * whose callback a child's code came to.
  */
-static void handler_stack(const Dpmi *dpmi, const Vm *vm, GuestRegs *regs)
+static void handler_stack(const Dpmi *dpmi, const DpmiClient *client, const Vm *vm,
+                          GuestRegs *regs)
 {
-    const DpmiClient *client = dpmi->client;
+    const DpmiClient *runs = dpmi->client;
     bool here = vm->mode == CpuModeProtected;
     GuestRegs last = {0};
     bool locked = false;
@@ -327,13 +346,13 @@ static void handler_stack(const Dpmi *dpmi, const Vm *vm, GuestRegs *regs)
     if (here) {
         last = *regs;
     }
-    for (const DpmiLevel *level = dpmi->level; level != NULL && level->client == client;
-         level = level->under) {
-        if (!here && level->mode == CpuModeProtected) {
+    for (const DpmiLevel *level = dpmi->level; level != NULL; level = level->under) {
+        locked = locked || (level->locked && runs == client);
+        runs = level->client;
+        if (!here && level->mode == CpuModeProtected && runs == client) {
             last = level->regs;
             here = true;
         }
-        locked = locked || level->locked;
     }
     regs->ds = last.ds;
     regs->es = last.es;
@@ -343,21 +362,23 @@ static void handler_stack(const Dpmi *dpmi, const Vm *vm, GuestRegs *regs)
     regs->esp = locked && here ? stack_place(vm, last.ss, last.esp) : DPMI_STACK_SIZE;
 }
 
-/* @p regs ready for a handler of the client's, which returns to the ROM; what ran goes on then. */
-static bool handler_push(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
+/* @p regs ready for a handler of @p client's, which returns to the ROM; @p kind says how. */
+static bool handler_push(Dpmi *dpmi, Vm *vm, GuestRegs *regs, DpmiClient *client,
+                         dpmi_level_t kind)
 {
     GuestRegs entered = *regs;
     DpmiLevel *level;
 
-    handler_stack(dpmi, vm, &entered);
-    level = level_push(dpmi, vm, regs, DpmiLevelInterrupt);
+    handler_stack(dpmi, client, vm, &entered);
+    level = level_push(dpmi, vm, regs, kind);
     if (level == NULL) {
         return false;
     }
     *regs = entered;
     regs->eflags &= FLAGS_CLIENT;
     level->locked = true;
-    level_returns(level, vm, regs, CpuModeProtected, dpmi->client->rom_selector);
+    client_runs(dpmi, vm, client);
+    level_returns(level, vm, regs, CpuModeProtected, client->rom_selector);
 
     return true;
 }
@@ -366,7 +387,7 @@ bool dpmi_enter_handler(Dpmi *dpmi, Vm *vm, GuestRegs *regs, uint8_t vector, uin
 {
     DpmiAddress handler;
 
-    if (!handler_push(dpmi, vm, regs)) {
+    if (!handler_push(dpmi, vm, regs, dpmi->client, DpmiLevelInterrupt)) {
         return false;
     }
     dpmi_handler_get(dpmi->client, vector, &handler);
@@ -391,7 +412,7 @@ bool dpmi_enter_mouse(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
         return false;
     }
     handler = dpmi->client->mouse;
-    if (!handler_push(dpmi, vm, regs) ||
+    if (!handler_push(dpmi, vm, regs, dpmi->client, DpmiLevelInterrupt) ||
         !procedure_enter(dpmi, vm, regs, handler.selector, handler.offset)) {
         return false;
     }
@@ -405,4 +426,61 @@ bool dpmi_enter_mouse(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
     regs->eflags |= CPU_FLAG_INTERRUPT;
 
     return true;
+}
+
+/*
+ * Real mode's code at a callback's address: the procedure has the registers
+ * in its block, CS:IP the address itself, which it is to change, and DS:(E)SI
+ * at real mode's stack, and it ends by an IRET (D3REAL).
+ */
+bool dpmi_enter_callback(Dpmi *dpmi, Vm *vm, GuestRegs *regs, const DpmiCallback *callback)
+{
+    GuestRegs real = *regs;
+
+    real.eip--;
+    if (!handler_push(dpmi, vm, regs, callback->client, DpmiLevelCallback)) {
+        return false;
+    }
+    if (!dpmi_describe(vm, callback->stack_selector, (uint32_t) real.ss * PARAGRAPH, SEGMENT_LAST,
+                       DPMI_DATA, false) ||
+        !dpmi_block_give(vm, callback->block, &real) ||
+        !cpu_interrupt_enter(vm, regs, callback->procedure.selector,
+                             callback->procedure.offset)) {
+        return level_undo(dpmi, vm, regs);
+    }
+    regs->ds = callback->stack_selector;
+    regs->esi = real.esp & DPMI_WORD;
+    regs->es = callback->block.selector;
+    regs->edi = callback->block.offset;
+
+    return true;
+}
+
+/*
+ * The raw switch is a jump, and nothing says whether the client comes back by
+ * another: the level only keeps where the mode it leaves was, for what the
+ * host enters there meanwhile. EBP and the flags go along, FS and GS are
+ * cleared (D3REAL).
+ */
+cpu_next_t dpmi_raw_switch(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
+{
+    const DpmiLevel *newest = dpmi->level;
+    GuestRegs asked = *regs;
+
+    if (newest != NULL && newest->kind == DpmiLevelSwitched && newest->client == dpmi->client) {
+        dpmi_level_drop(dpmi);
+    } else if (level_push(dpmi, vm, regs, DpmiLevelSwitched) == NULL) {
+        return dpmi_lost(dpmi);
+    }
+    vm->mode = vm->mode == CpuModeReal ? CpuModeProtected : CpuModeReal;
+    regs->ds = (uint16_t) (asked.eax & DPMI_WORD);
+    regs->es = (uint16_t) (asked.ecx & DPMI_WORD);
+    regs->ss = (uint16_t) (asked.edx & DPMI_WORD);
+    regs->cs = (uint16_t) (asked.esi & DPMI_WORD);
+    regs->esp = cpu_offset(vm, asked.ebx);
+    regs->eip = cpu_offset(vm, asked.edi);
+    regs->fs = 0;
+    regs->gs = 0;
+
+    return CpuGoOn;
 }

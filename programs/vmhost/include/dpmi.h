@@ -49,6 +49,7 @@ typedef struct
 
 typedef struct DpmiClient DpmiClient;
 typedef struct DpmiLevel DpmiLevel;
+typedef struct DpmiCallback DpmiCallback;
 
 /* A zeroed one but for what dpmi_start sets is a host with no client yet. */
 typedef struct
@@ -58,11 +59,17 @@ typedef struct
     Dos *dos;
     DosMemory *memory;
     DpmiAmounts amounts;
-    /* The newest client, whose code runs; the one under it waits for its child to end. */
+    /*
+     * The client whose code runs, and the newest: the same one, but while an
+     * outer client's callback serves its child, which runs for the outer.
+     */
     DpmiClient *client;
+    DpmiClient *newest;
     /* What is to go on when the code running now returns to the host, the newest first. */
     DpmiLevel *level;
     DpmiLevel *spare;
+    /* Every client's, by their numbers. */
+    DpmiCallback *callbacks;
     /* How many selectors the table covers, and the lowest that may be free. */
     uint32_t covered;
     uint32_t free_from;

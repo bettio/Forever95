@@ -34,18 +34,23 @@ extern "C" {
 /*
  * The host's code in the ROM's segment, past the machine's own: a HLT at each
  * place, whose address says what is asked. The two interrupt stubs have an
- * IRET after theirs, the mouse's a RETF. A client reaches it through a code
- * segment of its own, and with it the 256 vectors' stubs below, HLT and
+ * IRET after theirs, the far procedures a RETF. A client reaches it through a
+ * code segment of its own, and with it the 256 vectors' stubs below, HLT and
  * IRET, which are DOS's in real mode; that segment is as wide as the client,
- * and so is the IRET.
+ * and so is its every return.
  */
 #define DPMI_STUBS_END 0x0200U
 #define DPMI_AT_ENTRY 0x0300U
 #define DPMI_AT_RETURN 0x0302U
+/* 0305h's routine and 0306h's jump, one place each for both modes. */
+#define DPMI_AT_STATE 0x0304U
+#define DPMI_AT_SWITCH 0x0306U
 #define DPMI_AT_REAL_BREAK 0x0308U
 #define DPMI_AT_REAL_CRITICAL 0x030AU
 /* The mouse driver's handler while a client has set one from protected mode, a far procedure. */
 #define DPMI_AT_REAL_MOUSE 0x030CU
+/* The one byte every callback's address names, by a segment of its own (dpmi_real.c). */
+#define DPMI_AT_CALLBACK 0x030EU
 /* The exceptions' own handlers, a HLT for each. */
 #define DPMI_AT_FAULTS 0x0310U
 #define DPMI_ROM_END 0x0340U
@@ -78,6 +83,18 @@ struct DpmiSegment
 /* A block of memory the client was given (dpmi_memory.c). */
 typedef struct DpmiMemory DpmiMemory;
 
+/* A real-mode address 0303h gave, and the client's procedure it calls. */
+struct DpmiCallback
+{
+    DpmiCallback *next;
+    DpmiClient *client;
+    uint32_t number;
+    DpmiAddress procedure;
+    /* What the procedure gets: real mode's registers in this block, its stack by this selector. */
+    DpmiAddress block;
+    uint16_t stack_selector;
+};
+
 /* Real mode's segment registers, as the program had them at its switch. */
 typedef struct
 {
@@ -90,6 +107,8 @@ typedef struct
 struct DpmiClient
 {
     DpmiClient *outer;
+    /* What was to go on when it was made: the levels above are its own, and its end's to drop. */
+    const DpmiLevel *under;
     bool wide;
     uint16_t psp;
     uint16_t psp_selector;
@@ -130,7 +149,11 @@ typedef enum
     /* Real mode's code called through 0300h to 0302h: its registers go to the caller's block. */
     DpmiLevelCalled,
     /* A program DOS runs for the client: AX and the carry come back. */
-    DpmiLevelProgram
+    DpmiLevelProgram,
+    /* Real mode's code that called back: it goes on as the block then says. */
+    DpmiLevelCallback,
+    /* The mode a raw switch left: nothing returns to it, and the switch back forgets it. */
+    DpmiLevelSwitched
 } dpmi_level_t;
 
 /*
@@ -140,6 +163,7 @@ typedef enum
 struct DpmiLevel
 {
     DpmiLevel *under;
+    /* Whose code was running, which in an outer client's callback is not the one that runs. */
     DpmiClient *client;
     dpmi_level_t kind;
     /* The mode of the code that returns, and its stack once it has: how the return is told. */
@@ -170,7 +194,7 @@ void dpmi_set_real_vector(Vm *vm, uint8_t vector, uint32_t handler);
 void dpmi_level_drop(Dpmi *dpmi);
 
 /** @brief Code entered above a level returned: what is under it goes on, those above are left */
-void dpmi_level_return(Dpmi *dpmi, Vm *vm, GuestRegs *regs);
+cpu_next_t dpmi_level_return(Dpmi *dpmi, Vm *vm, GuestRegs *regs);
 
 /** @brief @p vector handed to real mode's handler, every register but the segments' */
 cpu_next_t dpmi_reflect(Dpmi *dpmi, Vm *vm, uint8_t vector, GuestRegs *regs);
@@ -207,6 +231,12 @@ bool dpmi_enter_handler(Dpmi *dpmi, Vm *vm, GuestRegs *regs, uint8_t vector, uin
 /** @brief The client's mouse handler entered from real mode's driver; false when it has none */
 bool dpmi_enter_mouse(Dpmi *dpmi, Vm *vm, GuestRegs *regs);
 
+/** @brief The procedure of @p callback entered from real mode, whose code called it */
+bool dpmi_enter_callback(Dpmi *dpmi, Vm *vm, GuestRegs *regs, const DpmiCallback *callback);
+
+/** @brief 0306h's jump: to the other mode, whose registers are in @p regs's general ones */
+cpu_next_t dpmi_raw_switch(Dpmi *dpmi, Vm *vm, GuestRegs *regs);
+
 /**
  * @brief Real mode's vectors 23h and 24h made the host's, which take what
  *        comes to protected mode; and given back as the switch found them,
@@ -231,13 +261,32 @@ bool dpmi_stub(Dpmi *dpmi, Vm *vm, uint32_t at, GuestRegs *regs, cpu_next_t *nex
 bool dpmi_vectors_call(Dpmi *dpmi, Vm *vm, GuestRegs *regs);
 bool dpmi_flag_call(GuestRegs *regs);
 
-/* Calls into real mode (dpmi_real.c). */
+/* The ways to real mode a client asks for (dpmi_real.c). */
 
 /** @brief INT 31h's functions 0300h to 0302h: whether real mode was entered */
 bool dpmi_real_call(Dpmi *dpmi, Vm *vm, GuestRegs *regs);
 
+/** @brief INT 31h's functions 0303h to 0306h, which answer an address: whether each did */
+bool dpmi_real_address(Dpmi *dpmi, Vm *vm, GuestRegs *regs);
+
 /** @brief The registers real mode's code left, into the block of the client that called */
 void dpmi_call_returned(Vm *vm, const GuestRegs *caller, const GuestRegs *regs);
+
+/**
+ * @brief A callback's block at @p at: given all of @p regs, or read from
+ *        where @p at's ES:(E)DI has it when the procedure returned
+ */
+bool dpmi_block_give(Vm *vm, DpmiAddress at, const GuestRegs *regs);
+bool dpmi_block_take(Vm *vm, const GuestRegs *at, GuestRegs *regs_out);
+
+/** @brief Real mode's HLT at @p regs, if it is a callback's, served with what is next */
+bool dpmi_callback_called(Dpmi *dpmi, Vm *vm, GuestRegs *regs, cpu_next_t *next_out);
+
+/** @brief The newest client's callbacks forgotten, whose selectors its end gives back */
+void dpmi_callbacks_end(Dpmi *dpmi);
+
+/** @brief 0305h's routine, in either mode */
+void dpmi_state_call(Vm *vm, const GuestRegs *regs);
 
 /** @brief INT 31h with @p regs from protected mode (dpmi_calls.c) */
 cpu_next_t dpmi_call(Dpmi *dpmi, Vm *vm, GuestRegs *regs);

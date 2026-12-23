@@ -62,6 +62,8 @@ void dpmi_start(Dpmi *dpmi, const DpmiOs *os, void *os_context, Dos *dos, DosMem
     dpmi->memory = memory;
     dpmi->amounts = *amounts;
     dpmi->client = NULL;
+    dpmi->newest = NULL;
+    dpmi->callbacks = NULL;
     dpmi->level = NULL;
     dpmi->spare = NULL;
     dpmi->covered = DPMI_TABLE_STEP;
@@ -78,9 +80,11 @@ bool dpmi_lay(Vm *vm)
     for (uint32_t at = 0; at < sizeof(code); at++) {
         code[at] = OPCODE_HLT;
     }
+    code[DPMI_AT_STATE + 1U - DPMI_AT_ENTRY] = OPCODE_RETF;
     code[DPMI_AT_REAL_BREAK + 1U - DPMI_AT_ENTRY] = OPCODE_IRET;
     code[DPMI_AT_REAL_CRITICAL + 1U - DPMI_AT_ENTRY] = OPCODE_IRET;
     code[DPMI_AT_REAL_MOUSE + 1U - DPMI_AT_ENTRY] = OPCODE_RETF;
+    code[DPMI_AT_CALLBACK + 1U - DPMI_AT_ENTRY] = OPCODE_RETF;
 
     return cpu_low_write(vm, DOS_STUB_SEGMENT, DPMI_AT_ENTRY, code, sizeof(code));
 }
@@ -236,9 +240,10 @@ static void client_end(Dpmi *dpmi, Vm *vm)
 {
     DpmiClient *client = dpmi->client;
 
-    while (dpmi->level != NULL && dpmi->level->client == client) {
+    while (dpmi->level != NULL && dpmi->level != client->under) {
         dpmi_level_drop(dpmi);
     }
+    dpmi_callbacks_end(dpmi);
     dpmi_memory_end(dpmi, vm);
     for (uint32_t index = 0; index < CPU_SELECTORS; index++) {
         if (((client->owned[index / 32U] >> (index % 32U)) & 1U) != 0) {
@@ -264,6 +269,7 @@ static void client_end(Dpmi *dpmi, Vm *vm)
         (void) cpu_low_write16(vm, client->psp, PSP_ENVIRONMENT, client->environment);
     }
     dpmi_vectors_give(dpmi, vm);
+    dpmi->newest = client->outer;
     dpmi->client = client->outer;
     dpmi->free_from = DPMI_NAMED;
     vm->mode = CpuModeReal;
@@ -288,7 +294,8 @@ static bool client_make(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
     if (client == NULL) {
         return false;
     }
-    client->outer = dpmi->client;
+    client->outer = dpmi->newest;
+    client->under = dpmi->level;
     client->wide = (regs->eax & 1U) != 0;
     client->psp = dpmi->dos->psp;
     client->area = regs->es;
@@ -299,6 +306,7 @@ static bool client_make(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
     client->real_break = dpmi_real_vector(vm, DPMI_BREAK);
     client->real_critical = dpmi_real_vector(vm, DPMI_CRITICAL);
     dpmi->client = client;
+    dpmi->newest = client;
 
     bool made = stack_make(dpmi, vm, client) && rom_make(vm, client) &&
                 selector_for(dpmi, vm, regs->ds, SEGMENT_LAST, DPMI_DATA, client->wide, &ds);
@@ -369,12 +377,19 @@ bool dpmi_halt(Dpmi *dpmi, Vm *vm, GuestRegs *regs, cpu_next_t *next_out)
     uint32_t at = (regs->eip - 1U) & DPMI_WORD;
     bool real = vm->mode == CpuModeReal;
 
+    *next_out = CpuGoOn;
+    if (real && dpmi_callback_called(dpmi, vm, regs, next_out)) {
+        return true;
+    }
     if (regs->cs != (real ? DOS_STUB_SEGMENT : dpmi_stub_selector(dpmi))) {
         return false;
     }
-    *next_out = CpuGoOn;
     if (at == DPMI_AT_RETURN) {
-        dpmi_level_return(dpmi, vm, regs);
+        *next_out = dpmi_level_return(dpmi, vm, regs);
+    } else if (at == DPMI_AT_STATE) {
+        dpmi_state_call(vm, regs);
+    } else if (at == DPMI_AT_SWITCH && dpmi->client != NULL) {
+        *next_out = dpmi_raw_switch(dpmi, vm, regs);
     } else if (!real) {
         return dpmi_stub(dpmi, vm, at, regs, next_out);
     } else if (at == DPMI_AT_ENTRY) {
@@ -398,7 +413,9 @@ uint16_t dpmi_stub_selector(const Dpmi *dpmi)
 
 void dpmi_program_ends(Dpmi *dpmi, Vm *vm, uint16_t psp)
 {
-    while (dpmi->client != NULL && dpmi->client->psp == psp) {
+    while (dpmi->newest != NULL && dpmi->newest->psp == psp) {
+        /* It may have ended in an outer client's callback. */
+        dpmi->client = dpmi->newest;
         client_end(dpmi, vm);
     }
 }

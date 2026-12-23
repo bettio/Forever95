@@ -35,9 +35,10 @@ cpu_next_t dpmi_call(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
         did = dpmi_vectors_call(dpmi, vm, regs);
         break;
     case 0x03:
-        built = function <= LAST_REAL_CALL;
-        /* The registers are real mode's from here on, and its return ends the call. */
-        if (built && dpmi_real_call(dpmi, vm, regs)) {
+        if (function > LAST_REAL_CALL) {
+            did = dpmi_real_address(dpmi, vm, regs);
+        } else if (dpmi_real_call(dpmi, vm, regs)) {
+            /* The registers are real mode's from here on, and its return ends the call. */
             return CpuGoOn;
         }
         break;

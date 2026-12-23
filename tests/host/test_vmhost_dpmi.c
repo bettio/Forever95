@@ -228,10 +228,11 @@ static void test_dpmi_code(void)
 
         if (at == DPMI_AT_REAL_BREAK + 1U || at == DPMI_AT_REAL_CRITICAL + 1U) {
             code = 0xCF;
-        } else if (at == DPMI_AT_REAL_MOUSE + 1U) {
+        } else if (at == DPMI_AT_STATE + 1U || at == DPMI_AT_REAL_MOUSE + 1U ||
+                   at == DPMI_AT_CALLBACK + 1U) {
             code = 0xCB;
         }
-        host_expect_u32("a HLT, the two stubs' IRET or the mouse's RETF",
+        host_expect_u32("a HLT, the two stubs' IRET or a far procedure's RETF",
                         fake.memory[0xF0000U + at], code);
     }
 }
@@ -1358,8 +1359,8 @@ static void test_dpmi_real_calls_refused(void)
 
     dpmi_begin();
     client = dpmi_switched(0);
-    for (uint32_t at = 0; at < 5U; at++) {
-        caller = dpmi_calling(&client, at == 4U ? 0x0303 : 0x0301, at == 2U ? 0xFFFF : 0x1500, 0);
+    for (uint32_t at = 0; at < 4U; at++) {
+        caller = dpmi_calling(&client, 0x0301, at == 2U ? 0xFFFF : 0x1500, 0);
         caller.eflags &= ~(uint32_t) CPU_FLAG_CARRY;
         if (at == 0) {
             caller.es = 0;
@@ -1375,11 +1376,14 @@ static void test_dpmi_real_calls_refused(void)
         regs.eflags = caller.eflags;
         host_expect("nothing else", memcmp(&regs, &caller, sizeof(regs)) == 0);
     }
-    host_expect_u32("one of them not built, and said once", dpmi_says, 1);
-    host_expect("by its number", strcmp(dpmi_said, "DOS!INT31.0303") == 0);
-    (void) dpmi_31h(0x0903, 0, 0, false);
     (void) dpmi_31h(0x0206, 0, 0, false);
-    host_expect_u32("what does not exist is not", dpmi_says, 1);
+    (void) dpmi_31h(0x0307, 0, 0, false);
+    (void) dpmi_31h(0x0903, 0, 0, false);
+    host_expect_u32("what does not exist is not said", dpmi_says, 0);
+    (void) dpmi_31h(0x0B00, 0, 0, false);
+    (void) dpmi_31h(0x0B00, 0, 0, false);
+    host_expect_u32("what is not built is, once", dpmi_says, 1);
+    host_expect("by its number", strcmp(dpmi_said, "DOS!INT31.0B00") == 0);
 }
 
 void test_vmhost_dpmi(void)

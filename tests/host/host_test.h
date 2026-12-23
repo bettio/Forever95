@@ -187,6 +187,7 @@ void test_vmhost_xms(void);
 void test_vmhost_dpmi(void);
 void test_vmhost_dpmi_dos(void);
 void test_vmhost_dpmi_memory(void);
+void test_vmhost_dpmi_real(void);
 void test_vmhost_appsinf(void);
 void test_vmhost_pif(void);
 void test_vmhost_process(void);
