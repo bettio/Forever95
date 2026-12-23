@@ -685,14 +685,17 @@ static cpu_next_t free_space(Dos *dos, GuestRegs *regs)
     return CpuGoOn;
 }
 
-/* The fields counted on by one, as the four bytes of one number: the next name after a clash. */
+/* The time of day a hundredth later, midnight after the last: the next name after a clash. */
 static void next_hundredth(uint8_t *fields)
 {
+    static const uint8_t ends[4] = {24, 60, 60, 100};
+
     for (uint32_t at = 4; at-- > 0;) {
         fields[at] = (uint8_t) (fields[at] + 1U);
-        if (fields[at] != 0) {
+        if (fields[at] < ends[at]) {
             return;
         }
+        fields[at] = 0;
     }
 }
 

@@ -1138,18 +1138,20 @@ static void mem_find_close(void *context, uint32_t search)
     finds_closed++;
 }
 
+/* What the clock says: 1996-08-24, a Saturday, 12:34:56.78, or a test's own time of day. */
+static DosTime clock_says = {.year = 1996,
+                             .month = 8,
+                             .day = 24,
+                             .weekday = 6,
+                             .hour = 12,
+                             .minute = 34,
+                             .second = 56,
+                             .hundredths = 78};
+
 static void mem_local_time(void *context, DosTime *time_out)
 {
     (void) context;
-    memset(time_out, 0, sizeof(*time_out));
-    time_out->year = 1996;
-    time_out->month = 8;
-    time_out->day = 24;
-    time_out->weekday = 6;
-    time_out->hour = 12;
-    time_out->minute = 34;
-    time_out->second = 56;
-    time_out->hundredths = 78;
+    *time_out = clock_says;
 }
 
 static const DosOs with_dirs = {
@@ -1243,6 +1245,32 @@ static void test_dirs(void)
     host_expect_u32("62h: the PSP", regs.ebx & 0xFFFF, dos.psp);
     call(&regs, 0x5100, 0, 0, 0);
     host_expect_u32("51h too", regs.ebx & 0xFFFF, dos.psp);
+}
+
+static void expect_name(GuestRegs *regs, const char *what, const char *name)
+{
+    char path[12] = "";
+
+    cpu_write(&vm, regs->ds, 0x200, "C:\\", 4);
+    call(regs, 0x5A00, 0, 0, 0x200);
+    cpu_read(&vm, regs->ds, 0x200, path, sizeof(path) - 1);
+    host_expect(what, !carried(regs) && strcmp(&path[3], name) == 0);
+}
+
+/* 5Ah where the clock has not moved on: the next name is the next hundredth's, a time still. */
+static void test_name_clash(void)
+{
+    GuestRegs regs = start_files(0x5A00, "C:\\");
+    DosTime kept = clock_says;
+
+    dos_start(&vm, &dos, &with_dirs, &drive, dos.psp);
+    clock_says.hundredths = 99;
+    expect_name(&regs, "12:34:56.99", "AMCCDIGD");
+    expect_name(&regs, "a clash: 12:34:57.00", "AMCCDJAA");
+    clock_says = (DosTime) {.hour = 23, .minute = 59, .second = 59, .hundredths = 99};
+    expect_name(&regs, "23:59:59.99", "BHDLDLGD");
+    expect_name(&regs, "a clash: midnight", "AAAAAAAA");
+    clock_says = kept;
 }
 
 /* What DIR and VOL ask of DOS (D2's SP5): 440Dh 0866h's media ID and 7303h's free space. */
@@ -1532,6 +1560,7 @@ void test_vmhost_dos(void)
     test_no_files();
     test_device_state();
     test_dirs();
+    test_name_clash();
     test_parse();
     test_tail_fcbs();
     test_redirected();
