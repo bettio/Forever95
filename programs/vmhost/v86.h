@@ -11,6 +11,8 @@
  * The CPU interface's native backend on an x86 kernel: real-mode code run
  * in virtual-8086 mode by the kernel's monitor (ADR-270), in the process's
  * own low megabyte (ADR-271), through the private calls 0xF02A and 0xF02B.
+ * Memory past the megabyte is the process's own, a reservation a block
+ * (ADR-335).
  */
 
 #include <stdbool.h>

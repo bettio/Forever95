@@ -98,6 +98,7 @@ static void test_pif_first(void)
     host_expect("which warns", pif.warns);
     host_expect("and shows its toolbar", pif.toolbar);
     host_expect_string("no other file", pif.other_file, "");
+    host_expect_u32("no limit on extended memory", pif.xms_kilobytes, PIF_NO_LIMIT);
 
     host_expect("a byte short is no file", !pif_read(pif_bytes, PIF_FIRST_SIZE - 1U, &pif));
     host_expect("nor is nothing", !pif_read(pif_bytes, 0, &pif));
@@ -116,6 +117,29 @@ static void test_pif_first(void)
     pif_title("In  side");
     host_expect("read again", pif_read(pif_bytes, PIF_FIRST_SIZE, &pif));
     host_expect_string("blanks inside stay", pif.title, "In  side");
+}
+
+/* The 386 section's most extended memory, a word before its parameters; -1 is no limit. */
+static void test_pif_extended_memory(void)
+{
+    pif_new();
+    pif_word(PIF_NEW_386 + 0x0CU, 0xFFFF);
+    pif_word(PIF_NEW_386 + 0x0EU, 512);
+    host_expect("read", pif_read(pif_bytes, PIF_NEW_SIZE, &pif));
+    host_expect_u32("as much as there is", pif.xms_kilobytes, PIF_NO_LIMIT);
+
+    pif_word(PIF_NEW_386 + 0x0CU, 1024);
+    host_expect("read", pif_read(pif_bytes, PIF_NEW_SIZE, &pif));
+    host_expect_u32("1024 KB", pif.xms_kilobytes, 1024);
+
+    pif_word(PIF_NEW_386 + 0x0CU, 0);
+    host_expect("read", pif_read(pif_bytes, PIF_NEW_SIZE, &pif));
+    host_expect_u32("none", pif.xms_kilobytes, 0);
+
+    pif_old();
+    pif_word(PIF_OLD_386 + 0x0CU, 4096);
+    host_expect("a file of Windows 3.x's", pif_read(pif_bytes, PIF_OLD_SIZE, &pif));
+    host_expect_u32("its limit", pif.xms_kilobytes, 4096);
 }
 
 static void test_pif_new(void)
@@ -284,6 +308,7 @@ static void test_pif_last(void)
 void test_vmhost_pif(void)
 {
     test_pif_first();
+    test_pif_extended_memory();
     test_pif_new();
     test_pif_old();
     test_pif_chains();

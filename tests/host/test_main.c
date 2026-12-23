@@ -199,6 +199,7 @@ static const Suite suites[] = {
     {"display_present", test_display_present},
     {"vmhost_keyboard", test_vmhost_keyboard},
     {"vmhost_mouse", test_vmhost_mouse},
+    {"vmhost_xms", test_vmhost_xms},
     {"vmhost_appsinf", test_vmhost_appsinf},
     {"vmhost_pif", test_vmhost_pif},
     {"vmhost_process", test_vmhost_process},

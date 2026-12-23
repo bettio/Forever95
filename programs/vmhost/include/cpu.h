@@ -127,12 +127,15 @@ typedef struct
     bool (*write)(Vm *vm, uint32_t linear, const void *bytes, uint32_t size);
     /*
      * Protected mode's, NULL in a real-mode backend. A set takes every
-     * descriptor or none; a clear always succeeds. Memory is reserved
-     * (address space only), committed in pages, and released whole; host_at
-     * answers the host's own pointer to committed guest memory.
+     * descriptor or none; a clear always succeeds.
      */
     bool (*segments_set)(Vm *vm, uint16_t first, uint32_t count, const CpuDescriptor *descriptors);
     void (*segments_clear)(Vm *vm, uint16_t first, uint32_t count);
+    /*
+     * Memory past a real-mode guest's megabyte. It is reserved (address space
+     * only), committed in pages, and released whole; host_at answers the
+     * host's own pointer to committed guest memory. NULL where nothing asks.
+     */
     bool (*memory_reserve)(Vm *vm, uint32_t size, uint32_t *linear_out);
     bool (*memory_commit)(Vm *vm, uint32_t linear, uint32_t size);
     void (*memory_release)(Vm *vm, uint32_t linear);
@@ -144,6 +147,8 @@ typedef struct
     cpu_run_t (*run)(Vm *vm, GuestRegs *regs);
     /* Writes @p count entry stubs for the indices from @p first_index into guest code. */
     bool (*entries_make)(Vm *vm, uint16_t first_index, uint32_t count, CpuEntries *out);
+    /* The bytes a program may still be given of that memory; NULL where nothing asks. */
+    uint32_t (*memory_free)(Vm *vm);
 } CpuBackend;
 
 /* What leaves guest code, for the layer above to serve. */
@@ -304,6 +309,14 @@ bool cpu_pop16(Vm *vm, GuestRegs *regs, uint16_t *value_out);
 /** @brief A far return, as RETF @p bytes: IP and CS from SS:SP, then @p bytes of arguments dropped.
  */
 bool cpu_far_return(Vm *vm, GuestRegs *regs, uint16_t bytes);
+
+/**
+ * @brief @p size bytes past the megabyte, reserved and committed in one step,
+ * for the backend's memory_release to give back
+ *
+ * @return false when there are none, and nothing was taken
+ */
+bool cpu_memory_take(Vm *vm, uint32_t size, uint32_t *linear_out);
 
 /** @brief The callout for one step's event; a step that has none stops. */
 cpu_next_t cpu_serve(Vm *vm, cpu_step_t step, const CpuEvent *event, GuestRegs *regs);

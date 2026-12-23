@@ -123,6 +123,11 @@ static void test_list_and_largest(void)
                     0xFFFF);
     host_expect_u32("no header of upper memory", word_at(DOS_LIST_SEGMENT, DOS_LIST_OFFSET + 0x66U),
                     0xFFFF);
+    host_expect("the extended memory said", dos_memory_extended(&vm, 64384));
+    host_expect_u32("in kilobytes", word_at(DOS_LIST_SEGMENT, DOS_LIST_OFFSET + 0x45U), 64384);
+    host_expect("more than a word holds", dos_memory_extended(&vm, 0x20000));
+    host_expect_u32("is as many as it holds", word_at(DOS_LIST_SEGMENT, DOS_LIST_OFFSET + 0x45U),
+                    0xFFFF);
     host_expect_u32("48h FFFFh answers the largest", call(0x4800, 0xFFFF, 0, &carry),
                     TOP - BASE - 1U);
     host_expect("48h FFFFh fails", carry);

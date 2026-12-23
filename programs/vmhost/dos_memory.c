@@ -381,6 +381,7 @@ static bool lay_batch_chain(Vm *vm)
  * upper memory either (MEM, D3).
  */
 #define LIST_NUL 0x22U
+#define LIST_EXTENDED 0x45U
 #define LIST_UPPER 0x66U
 #define NO_UPPER_MEMORY 0xFFFFU
 
@@ -392,6 +393,13 @@ static bool lay_devices(Vm *vm)
 
     return cpu_write(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET + LIST_NUL, nul, sizeof(nul)) &&
            cpu_write16(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET + LIST_UPPER, NO_UPPER_MEMORY);
+}
+
+bool dos_memory_extended(Vm *vm, uint32_t kilobytes)
+{
+    /* PROVISIONAL: what Windows 95 says of more than the word holds is not measured. */
+    return cpu_write16(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET + LIST_EXTENDED,
+                       (uint16_t) (kilobytes > SEGMENT_MAX ? SEGMENT_MAX : kilobytes));
 }
 
 bool dos_memory_start(Vm *vm, DosMemory *memory, uint16_t first)

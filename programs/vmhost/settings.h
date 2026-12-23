@@ -23,6 +23,7 @@
 
 #include "appsinf.h"
 #include "pif.h"
+#include "xms.h"
 
 #define SETTINGS_PATH_SIZE 260
 
@@ -39,6 +40,8 @@ typedef struct
     BOOL close_on_exit;
     /* The window asks before its close ends the program while it runs. */
     BOOL warns;
+    /* The kilobytes of extended memory the program may have, or XMS_NO_LIMIT. */
+    DWORD xms_kilobytes;
 } DosSettings;
 
 /**

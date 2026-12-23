@@ -22,6 +22,7 @@
 #include "dos.h"
 #include "mouse.h"
 #include "pc.h"
+#include "xms.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -34,6 +35,8 @@ extern "C" {
 #define MACHINE_ROM_MOUSE_HANDLER 0x0241U
 /* Where INT 23h's handler returns to, for DOSHOST to tell how it returned (ADR-331). */
 #define MACHINE_ROM_BREAK_RETURN 0x0245U
+/* The extended memory driver's entry, which INT 2Fh 4310h names (ADR-335). */
+#define MACHINE_ROM_XMS 0x0247U
 
 /* The host's time and its idle wait. */
 typedef struct
@@ -64,6 +67,8 @@ typedef struct
     uint32_t flushed;
     /* The mouse's driver, whose handler the ROM calls; NULL for none. */
     DosMouse *mouse;
+    /* The extended memory driver, whose entry is in the ROM; NULL for none. */
+    DosXms *xms;
 } Machine;
 
 /* What serves the guest's events: DOS's callouts, each followed by the machine's work. */

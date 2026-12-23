@@ -33,6 +33,9 @@ extern "C" {
 #define PIF_FILE_SIZE 81U
 #define PIF_FACE_SIZE 33U
 
+/* A memory limit's -1: as much as there is. */
+#define PIF_NO_LIMIT 0xFFFFU
+
 /* The font flags' bits (the DDK's flFnt). */
 #define PIF_FONT_RASTER 0x0004U
 #define PIF_FONT_TRUETYPE 0x0008U
@@ -51,6 +54,8 @@ typedef struct
     char params[PIF_PARAMS_SIZE];
     /* The window goes when the program ends, whatever it left on its screen. */
     bool close_on_exit;
+    /* The 386 section's most kilobytes of extended memory; PIF_NO_LIMIT, and with no such section. */
+    uint16_t xms_kilobytes;
     /* Whether the file has Windows 95's section; what follows is from it. */
     bool has_window;
     /* A running program is asked about before its window's close ends it. */

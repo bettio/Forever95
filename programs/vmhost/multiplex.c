@@ -14,9 +14,10 @@
  * ANSI.SYS (1A00h), no DOSKEY (4800h), DOS's critical error handler (0500h),
  * no message tables (122Eh: ES:DI as given, ZF clear), 0502h's network and
  * lock messages and no other, the registry's file (1613h), the titles
- * (168Eh), the close command (168Fh). DPMI (1687h) and XMS (4300h)
- * are not here, which a DOS box under Windows 95 has: what asks for them is
- * told they are absent. Any other call is DOS's, which says it is not built.
+ * (168Eh), the close command (168Fh), the extended memory driver (4300h) and
+ * its entry (4310h). DPMI (1687h) is not here, which a DOS box under Windows
+ * 95 has: what asks for it is told it is absent. Any other call is DOS's,
+ * which says it is not built.
  *
  * A program that takes the close command (168Fh DX=0001, AX=0000 back) asks
  * now and then whether its window's close box was used (DH=01): AX=0000 once
@@ -35,7 +36,9 @@
  */
 #include "multiplex.h"
 
-#define ROM_SEGMENT 0xF000U
+#include "machine.h"
+
+#define ROM_SEGMENT MACHINE_ROM_SEGMENT
 /* Where the messages go in the ROM's segment, past its code and before its tables. */
 #define MESSAGES_AT 0x1000U
 #define OFFSET_MASK 0xFFFFU
@@ -368,9 +371,14 @@ multiplex_call_t multiplex_call(DosMultiplex *multiplex, Vm *vm, GuestRegs *regs
         set_word(&regs->eax, 0x1600);
         set_word(&regs->ebx, 0x0002);
         return MultiplexAnswered;
-    case 0x1687:
     case 0x4300:
+        regs->eax = (regs->eax & ~0xFFU) | 0x80U;
+        return MultiplexAnswered;
     case 0x4310:
+        regs->es = MACHINE_ROM_SEGMENT;
+        set_word(&regs->ebx, MACHINE_ROM_XMS);
+        return MultiplexAnswered;
+    case 0x1687:
     case 0x1A00:
     case 0x4800:
         return MultiplexAnswered;

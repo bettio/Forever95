@@ -47,8 +47,9 @@ typedef struct
 {
     uint8_t memory[CPU_MEMORY_SIZE];
     uint8_t arena[VMHOST_FAKE_ARENA_SIZE];
-    /* The arena's bytes handed out, from its start. */
+    /* The arena's bytes handed out, from its start, and how many times some were given back. */
     uint32_t reserved;
+    uint32_t released;
     /* Descriptor sets and clears asked, and whether the next set is refused as the kernel can. */
     uint32_t sets;
     uint32_t clears;

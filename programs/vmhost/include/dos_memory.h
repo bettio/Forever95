@@ -38,6 +38,12 @@ typedef struct
 /* The chain starts at @p first: 52h's list is written to name it. */
 bool dos_memory_start(Vm *vm, DosMemory *memory, uint16_t first);
 
+/**
+ * @brief The machine's memory above 1 MB said in 52h's list, @p kilobytes or
+ * as many as its word holds: MEM's total, whatever the program may still have
+ */
+bool dos_memory_extended(Vm *vm, uint32_t kilobytes);
+
 /*
  * INT 21h's 48h, 49h, 4Ah, 52h and 58h for the program whose PSP is
  * @p owner: true when @p regs asked one of them, answered as DOS answers.

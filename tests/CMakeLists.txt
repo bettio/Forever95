@@ -497,6 +497,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_keyboard.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/mouse.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_mouse.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/xms.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_xms.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/appsinf.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_appsinf.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/pif.c"
@@ -561,7 +563,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_xms vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -1309,6 +1311,8 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME CHARS SOURCES chars.c OUT_VARIABLE dos_chars_program)
     forever95_build_dos_fixture(NAME TEMPLATE SOURCES template.c OUT_VARIABLE dos_template_program)
     forever95_build_dos_fixture(NAME D1MPLX SOURCES d1mplx.c OUT_VARIABLE dos_d1mplx_program)
+    forever95_build_dos_fixture(NAME D3XMS SOURCES d3xms.c d3xms_a.asm
+                                OUT_VARIABLE dos_d3xms_program)
     forever95_build_dos_fixture(NAME D1CLOSE SOURCES d1close.c OUT_VARIABLE dos_d1close_program)
     forever95_build_dos_fixture(NAME CLOSING SOURCES closing.c OUT_VARIABLE dos_closing_program)
     forever95_build_dos_fixture(NAME EDITSTRT SOURCES editstrt.c OUT_VARIABLE dos_editstrt_program)
@@ -28369,6 +28373,30 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CPU_EXCEPTION:"
                 "USER_EXCEPTION:")
 
+        # ADR-335: D3XMS, held to what Windows 95's DOS box answered it in D3:
+        # every function of the extended memory driver, a handle freed and used
+        # again, the moves it takes and the errors of those it does not, blocks
+        # that grow and shrink, forty-three handles, the A20 line's count. Two
+        # lines are ours: a block of FFFFh KB, more than the machine has, which
+        # Windows 95's swap file stands behind.
+        forever95_add_runtime_test(
+            NAME run.dos_xms
+            APP "${dos_d3xms_program}"
+            LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+            LABELS "runtime;process;win32"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D3XMS.txt"
+            EXPECT
+                "APP: entered"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "DLL_STUB:"
+                "PE_ERROR:"
+                "PANIC:"
+                "CPU_EXCEPTION:"
+                "USER_EXCEPTION:")
+
         # D1ENV and D1ENTC, held to how Windows 95's DOS box started them in
         # D1: the registers EXEC leaves, the PSP, the tail, the environment,
         # the program's name in its arena, the versions. D1RUN started them in
@@ -30755,8 +30783,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
     # ADR-311: a D1 probe run from C:\DOS by its name, as D1RUN started it
     # on Windows 95, its lines held to D1's: D1MPLX's INT 2Fh answers, 0502h's
     # messages, the titles (its name the program's), 1613h's registry file and
-    # DOS's 6601h, 4408h and 4409h; DPMI and XMS left out, absent here on
-    # purpose.
+    # DOS's 6601h, 4408h and 4409h; DPMI left out, absent here on purpose.
     if(FOREVER95_CAN_BUILD_NE_FIXTURES)
         forever95_build_pe_fixture(
             NAME app_dos_run
@@ -32029,9 +32056,10 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
         endforeach()
     endif()
 
-    # ADR-345: Windows 95's MEM (local, pinned) from C:\DOS, where it finds its
-    # own file for its messages: conventional memory as such, and /D's list of
-    # what is where, to the last device. The amounts are the machine's.
+    # ADR-345 and ADR-335: Windows 95's MEM (local, pinned) from C:\DOS, where it
+    # finds its own file for its messages: conventional memory as such, /D's list
+    # of what is where, to the last device, and extended memory, the machine's
+    # and what the driver has left, which is masked: every kernel leaves another.
     if(FOREVER95_CAN_BUILD_NE_FIXTURES)
         forever95_local_binary(dos_mem "dos/win95/MEM.EXE"
             "eecdd269787f0a390131fdfa8959dc709debbec11fa7fbde53e8fc24e0025001")
@@ -32053,6 +32081,9 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${FOREVER95_DISK_DOS_MEM}"
                 LABELS "component;win32;process;local"
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/MEM.txt"
+                STDOUT_MASK
+                    "(Extended \\(XMS\\) +[0-9,]+) +[0-9,]+ +[0-9,]+" "\\1 AMOUNTS"
+                    "(Total memory +[0-9,]+) +[0-9,]+ +[0-9,]+" "\\1 AMOUNTS"
                 EXPECT
                     "LOADED: C:\\DOS\\MEM.EXE"
                     "CHECK: dos_run_ended PASS"

@@ -61,6 +61,7 @@
 #define SERVICE_MOUSE_ARGUMENTS 0x03U
 #define SERVICE_MOUSE_RETURNED 0x04U
 #define SERVICE_BREAK_RETURNED 0x05U
+#define SERVICE_XMS 0x06U
 
 /*
  * 0200 INT 08h: push ax; hlt, SERVICE_TICK; int 1Ch; mov al, 20h; out 20h, al;
@@ -74,6 +75,11 @@
  *      SERVICE_MOUSE_RETURNED; pop es, ds, bp, di, si, dx, cx, bx, ax; iret
  * 0241 the handler's address, which INT 33h 000Ch writes
  * 0245 INT 23h's return: hlt, SERVICE_BREAK_RETURNED
+ * 0247 the extended memory driver's entry: jmp 024C; nop, nop, nop;
+ * 024C hlt, SERVICE_XMS; retf
+ *
+ * The driver's jump over three bytes is the specification's: a program that
+ * hooks the driver writes a far jump of its own there.
  *
  * INT 09h is an AT BIOS's: the byte port 60h gives goes to INT 15h's
  * keyboard intercept with the carry set, and only a carry still set leaves
@@ -92,6 +98,8 @@ static const uint8_t rom[] = {
     0x07, 0x1F, 0x5D, 0x5F, 0x5E, 0x5A, 0x59, 0x5B, 0x58, 0xCF,
     0x00, 0x00, 0x00, 0x00,
     0xF4, SERVICE_BREAK_RETURNED,
+    0xEB, 0x03, 0x90, 0x90, 0x90,
+    0xF4, SERVICE_XMS, 0xCB,
 };
 /* clang-format on */
 
@@ -225,6 +233,8 @@ static cpu_next_t rom_call(Machine *machine, Vm *vm, GuestRegs *regs)
         mouse_arguments(machine->mouse, regs);
     } else if (service == SERVICE_MOUSE_RETURNED && machine->mouse != NULL) {
         mouse_returned(machine->mouse);
+    } else if (service == SERVICE_XMS && machine->xms != NULL) {
+        xms_call(machine->xms, vm, regs);
     } else if (service == SERVICE_BREAK_RETURNED && machine->clock.broke != NULL) {
         return machine->clock.broke(machine->clock.context, vm, regs);
     }

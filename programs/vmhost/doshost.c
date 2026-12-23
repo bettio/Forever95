@@ -54,6 +54,7 @@
 #include "settings.h"
 #include "video.h"
 #include "v86.h"
+#include "xms.h"
 
 #define SYSCALL_FOREIGN_PROGRAM 0xF029UL
 #define SYSCALL_CONSOLE_ORIGIN 0xF02CUL
@@ -141,6 +142,7 @@ typedef struct
     DosMultiplex multiplex;
     DosLongNames long_names;
     DosMouse mouse;
+    DosXms xms;
 } DosHost;
 
 /* Statics, so they start zeroed with no C runtime to zero them, and stay off the stack. */
@@ -1351,6 +1353,16 @@ static DWORD exception_of(uint32_t vector)
     }
 }
 
+/* The machine's kilobytes above 1 MB: the kernel counts none below as memory. */
+static uint32_t extended_kilobytes(void)
+{
+    MEMORYSTATUS status;
+
+    GlobalMemoryStatus(&status);
+
+    return status.dwTotalPhys / 1024U;
+}
+
 void mainCRTStartup(void)
 {
     ForeignProgram program;
@@ -1472,7 +1484,8 @@ void mainCRTStartup(void)
     host_os.start_windows = start_windows;
     host_os.program_runs = program_runs;
     /* The environment's header, which dos_load lays first, starts the chain. */
-    if (!dos_memory_start(&vm, &host.memory, (uint16_t) (DOS_ENVIRONMENT_SEGMENT - 1U))) {
+    if (!dos_memory_start(&vm, &host.memory, (uint16_t) (DOS_ENVIRONMENT_SEGMENT - 1U)) ||
+        !dos_memory_extended(&vm, extended_kilobytes())) {
         ExitProcess(EXIT_NO_MEGABYTE);
     }
     dos_start(&vm, &dos, &host_os, &host, loaded.psp);
@@ -1502,6 +1515,8 @@ void mainCRTStartup(void)
     }
     mouse_start(&host.mouse);
     host.machine.mouse = &host.mouse;
+    xms_start(&host.xms, pif || primary ? settings.xms_kilobytes : XMS_NO_LIMIT);
+    host.machine.xms = &host.xms;
 
     BOOL ran = cpu_run(&vm, &loaded.regs);
 

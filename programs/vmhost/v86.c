@@ -10,6 +10,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "win32.h"
+
 #define SYSCALL_LOW_MEGABYTE 0xF02AU
 #define SYSCALL_VM86_RUN 0xF02BU
 #define SYSCALL_VM86_RUN_TIMED 0xF02DU
@@ -35,6 +37,25 @@ _Static_assert(sizeof(V86Block) == 64, "the kernel's block is 64 bytes");
 
 /* A static, so above 4 MiB: the kernel copies nothing lower. */
 static V86Block block;
+
+/*
+ * The guest's memory past the megabyte: each block a reservation of its own,
+ * listed from the newest, so that a copy reaches these and nothing else of
+ * the host's own memory.
+ */
+typedef struct HighBlock HighBlock;
+
+struct HighBlock
+{
+    HighBlock *next;
+    uint32_t linear;
+    uint32_t size;
+};
+
+static HighBlock *high_blocks;
+
+/* What is left to the rest of the machine: there is no swap file to give it more. */
+#define LEFT_TO_OTHERS 8U
 
 /* 0xF02D: the run's deadline in EDX. */
 static uint32_t private_call_until(uint32_t id, const void *argument, uint32_t until)
@@ -67,12 +88,23 @@ static void copy_bytes(uint32_t destination, uint32_t source, uint32_t count)
                          : "memory", "cc");
 }
 
+/* Whether the bytes are the guest's: all in the megabyte, or all in one block past it. */
 static bool inside(uint32_t linear, uint32_t size)
 {
-    return linear <= CPU_MEMORY_SIZE && size <= CPU_MEMORY_SIZE - linear;
+    if (linear <= CPU_MEMORY_SIZE && size <= CPU_MEMORY_SIZE - linear) {
+        return true;
+    }
+    for (const HighBlock *high = high_blocks; high != NULL; high = high->next) {
+        if (linear >= high->linear && linear - high->linear <= high->size &&
+            size <= high->size - (linear - high->linear)) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
-static bool read_low(Vm *vm, uint32_t linear, void *out, uint32_t size)
+static bool read_guest(Vm *vm, uint32_t linear, void *out, uint32_t size)
 {
     (void) vm;
     if (!inside(linear, size)) {
@@ -83,7 +115,7 @@ static bool read_low(Vm *vm, uint32_t linear, void *out, uint32_t size)
     return true;
 }
 
-static bool write_low(Vm *vm, uint32_t linear, const void *bytes, uint32_t size)
+static bool write_guest(Vm *vm, uint32_t linear, const void *bytes, uint32_t size)
 {
     (void) vm;
     if (!inside(linear, size)) {
@@ -123,7 +155,77 @@ static cpu_step_t run_step(Vm *vm, GuestRegs *regs, CpuEvent *event)
     }
 }
 
-static const CpuBackend v86_backend = {.step = run_step, .read = read_low, .write = write_low};
+static bool memory_reserve(Vm *vm, uint32_t size, uint32_t *linear_out)
+{
+    HighBlock *high = HeapAlloc(GetProcessHeap(), 0, sizeof(*high));
+    void *at;
+
+    (void) vm;
+    if (high == NULL) {
+        return false;
+    }
+    at = VirtualAlloc(0, size, MEM_RESERVE, PAGE_READWRITE);
+    if (at == 0) {
+        HeapFree(GetProcessHeap(), 0, high);
+        return false;
+    }
+    high->linear = (uint32_t) (uintptr_t) at;
+    high->size = size;
+    high->next = high_blocks;
+    high_blocks = high;
+    *linear_out = high->linear;
+
+    return true;
+}
+
+static bool memory_commit(Vm *vm, uint32_t linear, uint32_t size)
+{
+    (void) vm;
+
+    return VirtualAlloc((void *) (uintptr_t) linear, size, MEM_COMMIT, PAGE_READWRITE) != 0;
+}
+
+static void memory_release(Vm *vm, uint32_t linear)
+{
+    (void) vm;
+    for (HighBlock **link = &high_blocks; *link != NULL; link = &(*link)->next) {
+        HighBlock *high = *link;
+
+        if (high->linear == linear) {
+            *link = high->next;
+            (void) VirtualFree((void *) (uintptr_t) linear, 0, MEM_RELEASE);
+            HeapFree(GetProcessHeap(), 0, high);
+            return;
+        }
+    }
+}
+
+/* The megabyte has none: its first byte would be a null pointer. */
+static void *host_at(Vm *vm, uint32_t linear, uint32_t size)
+{
+    (void) vm;
+
+    return linear >= CPU_MEMORY_SIZE && inside(linear, size) ? (void *) (uintptr_t) linear : NULL;
+}
+
+static uint32_t memory_free(Vm *vm)
+{
+    MEMORYSTATUS status;
+
+    (void) vm;
+    GlobalMemoryStatus(&status);
+
+    return status.dwAvailPhys - status.dwAvailPhys / LEFT_TO_OTHERS;
+}
+
+static const CpuBackend v86_backend = {.step = run_step,
+                                       .read = read_guest,
+                                       .write = write_guest,
+                                       .memory_reserve = memory_reserve,
+                                       .memory_commit = memory_commit,
+                                       .memory_release = memory_release,
+                                       .host_at = host_at,
+                                       .memory_free = memory_free};
 
 bool v86_start(Vm *vm)
 {

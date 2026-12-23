@@ -8,9 +8,9 @@
  * D1MPLX in the tree (ADR-311): D1's probe of INT 2Fh and DOS's drive and
  * code page calls, as Windows 95's DOS box answered them, its lines without
  * the segments and offsets of the program's own data, which differ from one
- * build and machine to another. DPMI (1687h) and XMS (4300h, 4310h) are left
- * out: Windows 95 has them, DOSHOST answers them absent on purpose. So is
- * 59h, which in D1 described the kit's own write.
+ * build and machine to another. DPMI (1687h) is left out: Windows 95 has it,
+ * DOSHOST answers it absent on purpose. So are 4310h, whose entry D3XMS
+ * calls, and 59h, which in D1 described the kit's own write.
  */
 #include "kit.h"
 
@@ -131,6 +131,7 @@ int dos_main(void)
     plain("160a", 0x160A, 0, 0);
     plain("1683", 0x1683, 0, 0);
     plain("1680", 0x1680, 0, 0);
+    plain("4300", 0x4300, 0, 0);
     plain("4a33", 0x4A33, 0, 0);
     plain("1a00", 0x1A00, 0, 0);
     plain("4800", 0x4800, 0, 0);

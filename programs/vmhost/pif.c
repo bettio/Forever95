@@ -36,7 +36,8 @@
 #define SECTION_386 "WINDOWS 386 3.0"
 #define SECTION_WINDOW "WINDOWS VMM 4.0"
 
-/* The 386 section's parameters. */
+/* The 386 section's most extended memory, and its parameters. */
+#define ENHANCED_XMS_MOST 0x0CU
 #define ENHANCED_PARAMS 0x28U
 #define ENHANCED_PARAMS_BYTES 64U
 
@@ -173,8 +174,10 @@ bool pif_read(const uint8_t *bytes, uint32_t size, PifFile *pif_out)
     text_at(&file, BASIC_PARAMS, BASIC_PARAMS_BYTES, pif_out->params);
     pif_out->close_on_exit = (bytes[BASIC_FLAGS] & BASIC_CLOSE_ON_EXIT) != 0;
 
+    pif_out->xms_kilobytes = PIF_NO_LIMIT;
     data = section(&file, SECTION_386, ENHANCED_PARAMS + ENHANCED_PARAMS_BYTES);
     if (data != 0) {
+        pif_out->xms_kilobytes = word_at(&file, data + ENHANCED_XMS_MOST);
         text_at(&file, data + ENHANCED_PARAMS, ENHANCED_PARAMS_BYTES, pif_out->params);
     }
 

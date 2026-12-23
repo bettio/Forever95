@@ -48,11 +48,18 @@ static uint8_t *bytes_at(Vm *vm, uint32_t linear, uint32_t size)
         }
         return &fake->arena[offset];
     }
-    if (linear > CPU_MEMORY_SIZE || size > CPU_MEMORY_SIZE - linear) {
+    if (linear <= CPU_MEMORY_SIZE && size <= CPU_MEMORY_SIZE - linear) {
+        return &fake->memory[linear];
+    }
+
+    uint32_t past = linear - VMHOST_FAKE_ARENA_BASE;
+
+    /* What a real-mode guest was given past its megabyte, and nothing it was not. */
+    if (linear < VMHOST_FAKE_ARENA_BASE || past > fake->reserved || size > fake->reserved - past) {
         return NULL;
     }
 
-    return &fake->memory[linear];
+    return &fake->arena[past];
 }
 
 static bool copy_out(Vm *vm, uint32_t linear, void *out, uint32_t size)
@@ -122,8 +129,13 @@ static bool memory_commit(Vm *vm, uint32_t linear, uint32_t size)
 
 static void memory_release(Vm *vm, uint32_t linear)
 {
-    (void) vm;
     (void) linear;
+    fake_of(vm)->released++;
+}
+
+static uint32_t memory_free(Vm *vm)
+{
+    return VMHOST_FAKE_ARENA_SIZE - fake_of(vm)->reserved;
 }
 
 static void *host_at(Vm *vm, uint32_t linear, uint32_t size)
@@ -150,13 +162,14 @@ static bool entries_make(Vm *vm, uint16_t first_index, uint32_t count, CpuEntrie
 
 static const CpuBackend fake_backend = {
     take_step,     copy_out,       copy_in, segments_set, segments_clear, memory_reserve,
-    memory_commit, memory_release, host_at, NULL,         entries_make};
+    memory_commit, memory_release, host_at, NULL,         entries_make,   memory_free};
 
 void vmhost_fake_start(Vm *vm, VmhostFake *fake, const VmhostFakeStep *steps, uint32_t count)
 {
     memset(fake->memory, 0, sizeof(fake->memory));
     memset(fake->arena, 0, sizeof(fake->arena));
     fake->reserved = 0;
+    fake->released = 0;
     fake->sets = 0;
     fake->clears = 0;
     fake->refuse_sets = false;

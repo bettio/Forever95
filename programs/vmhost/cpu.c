@@ -208,6 +208,19 @@ bool cpu_far_return(Vm *vm, GuestRegs *regs, uint16_t bytes)
     return true;
 }
 
+bool cpu_memory_take(Vm *vm, uint32_t size, uint32_t *linear_out)
+{
+    if (vm->backend->memory_reserve == NULL || !vm->backend->memory_reserve(vm, size, linear_out)) {
+        return false;
+    }
+    if (!vm->backend->memory_commit(vm, *linear_out, size)) {
+        vm->backend->memory_release(vm, *linear_out);
+        return false;
+    }
+
+    return true;
+}
+
 cpu_next_t cpu_serve(Vm *vm, cpu_step_t step, const CpuEvent *event, GuestRegs *regs)
 {
     const CpuCallouts *callouts = vm->callouts;

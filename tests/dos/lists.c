@@ -8,14 +8,16 @@
  * LISTS: what a program walks from 52h's list of lists, as MEM does: the
  * memory chain from the word before the list to its last header; the devices
  * from NUL's header in the list to the one whose link says that there is no
- * other; and where upper memory's headers start, FFFFh for nowhere, which is
- * what tells MEM that the chain is conventional memory.
+ * other; where upper memory's headers start, FFFFh for nowhere, which is what
+ * tells MEM that the chain is conventional memory; and the machine's kilobytes
+ * above 1 MB, MEM's total of them.
  */
 #include "kit.h"
 
 const char dos_name[] = "LISTS";
 
 #define NUL_AT 0x22
+#define EXTENDED_AT 0x45
 #define UPPER_AT 0x66
 #define DEVICE_ATTRIBUTES 4
 #define DEVICE_NAME 10
@@ -70,6 +72,10 @@ int dos_main(void)
 
     dos_line("upper");
     dos_hex("first", dos_peekw(regs.es, (WORD) (list + UPPER_AT)), 4);
+    dos_flush();
+
+    dos_line("extended");
+    dos_dec("kb", dos_peekw(regs.es, (WORD) (list + EXTENDED_AT)));
     dos_flush();
     dos_end(0);
 

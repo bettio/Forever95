@@ -2,4 +2,5 @@
 =LISTS:nul|attributes=8004|name=NUL     
 =LISTS:devices|ends=1
 =LISTS:upper|first=FFFF
+=LISTS:extended|kb=64384
 =LISTS:END|verdict=0
