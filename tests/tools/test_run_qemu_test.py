@@ -27,6 +27,10 @@ line cut in two only once whole, and none for a line that is no shot; a
 dump that fails is a failure. An earlier run's dumps go before a run,
 another test's stay, and --shot-dumps refuses what needs QMP for itself.
 
+A script may end the guest with a press: the releases after it, a key's or a
+button's, then find QEMU gone, and that is no failure. A press that does is
+one, and so is a release with a press still to come.
+
 Booted several times, a guest that counts its boots in a file finds each time
 what the boot before it wrote. Each boot is held as a run of its own, with the
 markers given its number and the markers rejected, and one that runs out of
@@ -671,6 +675,42 @@ def main():
                          {"execute": "eject", "arguments": {"device": "ide1-cd1", "force": True}},
                          {"execute": "set_link", "arguments": {"name": "net", "up": False}},
                          {"execute": "set_link", "arguments": {"name": "net", "up": True}}])
+
+    def ends_after(presses, steps):
+        """Whether the script fails with a QEMU that ends once it has taken that many events."""
+        with open(cd_script, "w", encoding="utf-8") as file:
+            file.write(steps)
+        Path(sock).unlink(missing_ok=True)
+        ending = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        ending.bind(sock)
+        ending.listen(1)
+
+        def take():
+            connection, _ = ending.accept()
+            reader = connection.makefile("r", encoding="utf-8")
+            connection.sendall(b'{"QMP": {}}\n')
+            for _ in range(1 + presses):
+                reader.readline()
+                connection.sendall(b'{"return": {}}\n')
+            reader.close()
+            connection.close()
+
+        taking = threading.Thread(target=take)
+        taking.start()
+        try:
+            harness.inject_input(Guest, sock, harness.read_input_script(cd_script),
+                                 time.monotonic() + 10)
+            return False
+        except (OSError, ValueError):
+            return True
+        finally:
+            taking.join(10)
+            ending.close()
+
+    expect("the releases a script ends with may find the guest gone",
+           not ends_after(2, "tap ctrl c\n") and not ends_after(1, "click left\n"))
+    expect("a press may not", ends_after(1, "tap ctrl c\n"))
+    expect("nor a release with a press still to come", ends_after(1, "tap a\ntap b\n"))
     refusal = subprocess.run(
         [sys.executable, os.path.join(tools, "run_qemu_test.py"), "--kernel", "k", "--log",
          os.path.join(work, "refused.log"), "--net", "peer", "--boots", "2"],

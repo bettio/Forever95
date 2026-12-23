@@ -422,6 +422,12 @@ def read_input_script(path, media=None):
     return batches
 
 
+def only_releases(step):
+    """Whether a script's step lets keys or buttons go, and does nothing else."""
+    return isinstance(step, list) and all(
+        event["type"] in ("key", "btn") and not event["data"]["down"] for event in step)
+
+
 def inject_input(process, qmp_socket, batches, deadline, output=None, read_more=None):
     """Send the script once the guest is ready, then tell it the input is complete.
 
@@ -431,12 +437,16 @@ def inject_input(process, qmp_socket, batches, deadline, output=None, read_more=
     guest slowed by a loaded host take each one first. An until step reads
     the guest's output through @p read_more, which gives b"" once the guest
     has ended, until @p output holds its text past what the last one matched;
-    QMP is opened only for the first key.
+    QMP is opened only for the first key. The releases a script ends with may
+    find QEMU gone, when the press before them shut the guest down.
     """
+    last_press = len(batches)
+    while last_press and only_releases(batches[last_press - 1]):
+        last_press -= 1
     qmp = None
     seen = len(output()) if output is not None else 0
     try:
-        for events in batches:
+        for step, events in enumerate(batches):
             if isinstance(events, dict) and "cd" in events:
                 if qmp is None:
                     qmp = Qmp(qmp_socket, deadline)
@@ -467,7 +477,12 @@ def inject_input(process, qmp_socket, batches, deadline, output=None, read_more=
                 continue
             if qmp is None:
                 qmp = Qmp(qmp_socket, deadline)
-            qmp.execute("input-send-event", {"events": events})
+            try:
+                qmp.execute("input-send-event", {"events": events})
+            except (ConnectionError, ValueError):
+                if step < last_press:
+                    raise
+                break
             time.sleep(INPUT_PACING_SECONDS)
     finally:
         if qmp is not None:
