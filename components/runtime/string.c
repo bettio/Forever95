@@ -5,67 +5,13 @@
  */
 
 /*
- * STYLE EXCEPTION: memcpy, memmove, memset and memcmp keep their standard
- * names. A freestanding compiler still calls them on its own, for a structure
- * copy or a cleared array, and a component links no C library to find them in.
- * They are compiled without loop pattern recognition, which would turn these
- * very loops into calls to themselves. strlen and strchr are here for code
- * taken from upstream, strcmp and strncmp for the components' own.
+ * STYLE EXCEPTION: the C library's names, which code taken from upstream asks
+ * for; a component links none to find them in. strcmp and strncmp are for the
+ * components' own. memcpy and its kin are the kernel's (libk/memory.c), which
+ * move a word at a time.
  */
 
 #include <string.h>
-
-void *memcpy(void *destination, const void *source, size_t size)
-{
-    unsigned char *to = destination;
-    const unsigned char *from = source;
-
-    while (size-- != 0) {
-        *to++ = *from++;
-    }
-
-    return destination;
-}
-
-void *memmove(void *destination, const void *source, size_t size)
-{
-    unsigned char *to = destination;
-    const unsigned char *from = source;
-
-    if (to <= from || to >= from + size) {
-        return memcpy(destination, source, size);
-    }
-    while (size-- != 0) {
-        to[size] = from[size];
-    }
-
-    return destination;
-}
-
-void *memset(void *destination, int value, size_t size)
-{
-    unsigned char *to = destination;
-
-    while (size-- != 0) {
-        *to++ = (unsigned char) value;
-    }
-
-    return destination;
-}
-
-int memcmp(const void *first, const void *second, size_t size)
-{
-    const unsigned char *left = first;
-    const unsigned char *right = second;
-
-    for (size_t index = 0; index < size; index++) {
-        if (left[index] != right[index]) {
-            return left[index] < right[index] ? -1 : 1;
-        }
-    }
-
-    return 0;
-}
 
 size_t strlen(const char *text)
 {

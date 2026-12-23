@@ -12,11 +12,17 @@ add_library(forever95_component_runtime OBJECT
     runtime/microkit.c
     runtime/sddf.c
     runtime/string.c
-    runtime/time.c)
+    runtime/time.c
+    "${CMAKE_SOURCE_DIR}/kernel/libk/memory.c")
 target_include_directories(forever95_component_runtime PUBLIC include runtime)
 target_compile_options(forever95_component_runtime PUBLIC ${FOREVER95_COMPONENT_FLAGS})
+# Without loop pattern recognition, which would turn the loops of a memcpy into
+# calls of it.
 set_source_files_properties(runtime/string.c PROPERTIES
     COMPILE_OPTIONS -fno-tree-loop-distribute-patterns)
+set_source_files_properties("${CMAKE_SOURCE_DIR}/kernel/libk/memory.c" PROPERTIES
+    COMPILE_OPTIONS -fno-tree-loop-distribute-patterns
+    INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/kernel/libk")
 
 forever95_build_component(
     NAME hello.elf

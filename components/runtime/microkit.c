@@ -169,12 +169,16 @@ void microkit_deferred_irq_ack(microkit_channel ch)
     runtime_irq_ack(ch);
 }
 
+/* The lowest channel first, and none looked at in vain: a clock's is often a high one. */
 static void handle_notifications(uint64_t channels)
 {
-    for (microkit_channel ch = 0; channels != 0; ch++, channels >>= 1) {
-        if ((channels & 1) != 0) {
-            notified(ch);
-        }
+    while (channels != 0) {
+        uint32_t low = (uint32_t) channels;
+        uint32_t high = (uint32_t) (channels >> 32);
+        int ch = low != 0 ? __builtin_ctz(low) : 32 + __builtin_ctz(high);
+
+        channels &= channels - 1U;
+        notified((microkit_channel) ch);
     }
 }
 
