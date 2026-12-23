@@ -17,6 +17,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, sys.argv[1])
 
 import net_peer  # noqa: E402
+import net_tcp  # noqa: E402
 
 CARD = bytes.fromhex("525400950001")
 PEER = bytes.fromhex("020000000002")
@@ -30,6 +31,10 @@ def expect(what, passed):
         failures.append(what)
 
 
+def answers(sent, network=None):
+    return net_peer.answers(sent, network or net_peer.Network())
+
+
 def frame(copies, body=b"body", ethertype=net_peer.ETHERTYPE):
     return net_peer.FRAME.pack(PEER, CARD, ethertype, copies, 0) + body
 
@@ -40,21 +45,21 @@ def on_the_wire(sent):
 
 def check_answers():
     expect("one copy, its addresses swapped",
-           list(net_peer.answers(frame(1))) ==
+           list(answers(frame(1))) ==
            [SWAPPED + bytes.fromhex("88b5" "0001" "00000000") + b"body"])
     expect("each copy with its number",
-           list(net_peer.answers(frame(3))) ==
+           list(answers(frame(3))) ==
            [SWAPPED + bytes.fromhex("88b5" "0003") + number.to_bytes(4, "big") + b"body"
             for number in range(3)])
-    expect("no copy asked for", list(net_peer.answers(frame(0))) == [])
+    expect("no copy asked for", list(answers(frame(0))) == [])
     expect("a broadcast of a busy network looks for a machine there",
            net_peer.others_question() ==
            bytes.fromhex("ffffffffffff" "020000000014" "0806" "0001080006040001" "020000000014")
            + socket.inet_aton("10.9.0.20") + bytes(6) + socket.inet_aton("10.9.0.21") + bytes(18))
     expect("another protocol left alone",
-           list(net_peer.answers(frame(1, ethertype=0x0800))) == [])
+           list(answers(frame(1, ethertype=0x0800))) == [])
     expect("a frame too short to ask left alone",
-           list(net_peer.answers(frame(1, b"")[:-1])) == [])
+           list(answers(frame(1, b"")[:-1])) == [])
 
 
 def udp(payload, to, port, sender="10.9.0.15", sender_port=4000):
@@ -76,20 +81,20 @@ def check_network():
     """The small network: whose hardware address, the lease, and the names."""
     ask = bytes.fromhex("ffffffffffff" "525400950001" "0806" "0001080006040001" "525400950001"
                         "0a09000f" "000000000000")
-    told = list(net_peer.answers(ask + socket.inet_aton("10.9.0.2") + b"\0" * 18))
+    told = list(answers(ask + socket.inet_aton("10.9.0.2") + b"\0" * 18))
     expect("the peer has both its addresses",
            told == [CARD + net_peer.HARDWARE + bytes.fromhex("0806" "0001080006040002")
                     + net_peer.HARDWARE + socket.inet_aton("10.9.0.2") + CARD
                     + socket.inet_aton("10.9.0.15") + b"\0" * 18])
     expect("and no other",
-           list(net_peer.answers(ask + socket.inet_aton("10.9.0.15") + b"\0" * 18)) == [])
+           list(answers(ask + socket.inet_aton("10.9.0.15") + b"\0" * 18)) == [])
 
     message = bytearray(300)
     message[:8] = bytes.fromhex("01010600" "11223344")
     message[28:34] = CARD
     message[236:243] = bytes.fromhex("63825363" "350101")
     message[243] = 255
-    offer, = net_peer.answers(udp(bytes(message), "255.255.255.255", 67, "0.0.0.0", 68))
+    offer, = answers(udp(bytes(message), "255.255.255.255", 67, "0.0.0.0", 68))
     expect("a DISCOVER is offered the address", offer[42 + 240:42 + 243] == b"\x35\x01\x02"
            and offer[42 + 16:42 + 20] == socket.inet_aton("10.9.0.15"))
     expect("in the same conversation, for the same card",
@@ -97,16 +102,16 @@ def check_network():
     expect("with a domain and both checksums", b"\x0f\x0ctest.example" in offer and
            sums_right(offer))
     message[242] = 3
-    lent, = net_peer.answers(udp(bytes(message), "255.255.255.255", 67, "0.0.0.0", 68))
+    lent, = answers(udp(bytes(message), "255.255.255.255", 67, "0.0.0.0", 68))
     expect("and a REQUEST gets it", lent[42 + 240:42 + 243] == b"\x35\x01\x05")
     message[242] = 4
     expect("a DECLINE gets no answer",
-           list(net_peer.answers(udp(bytes(message), "255.255.255.255", 67, "0.0.0.0", 68))) == [])
+           list(answers(udp(bytes(message), "255.255.255.255", 67, "0.0.0.0", 68))) == [])
 
     def look_up(name, server="10.9.0.1", kind=1):
         query = (struct.pack(">6H", 0xBEEF, 0x0100, 1, 0, 0, 0) + net_peer.name_bytes(name)
                  + struct.pack(">HH", kind, 1))
-        return list(net_peer.answers(udp(query, server, 53)))
+        return list(answers(udp(query, server, 53)))
 
     sent = look_up("www.test.example")
     expect("two forged answers come first", len(sent) == 3 and all(map(sums_right, sent)))
@@ -129,6 +134,125 @@ def check_network():
     expect("the name of an address",
            look_up("1.0.9.10.in-addr.arpa", kind=12)[2].endswith(b"\x06router\x04test\x07example\0"))
     expect("no server where there is none", look_up("www.test.example", "10.9.0.3") == [])
+    expect("one that neither server answers",
+           [len(look_up("mute.test.example", server)) for server in ("10.9.0.1", "10.9.0.2")]
+           == [2, 2])
+
+    message[242] = 1
+    message[10] = 0x80
+    offer, = answers(udp(bytes(message), "255.255.255.255", 67, "0.0.0.0", 68))
+    expect("a broadcast for a guest that asks for one", offer[:6] == b"\xff" * 6
+           and offer[30:34] == b"\xff" * 4 and sums_right(offer))
+    query = (struct.pack(">6H", 7, 0x0100, 1, 0, 0, 0) + net_peer.name_bytes("www.test.example")
+             + struct.pack(">HH", 1, 1))
+    expect("no forger on an honest network",
+           len(list(answers(udp(query, "10.9.0.1", 53), net_peer.Network(honest=True)))) == 1)
+
+
+def ip(protocol, payload, to, steps=64):
+    head = struct.pack(">BBHHHBBH", 0x45, 0, 20 + len(payload), 0, 0, steps, protocol, 0)
+    return (net_peer.HARDWARE + CARD + b"\x08\x00" + head + socket.inet_aton("10.9.0.15")
+            + socket.inet_aton(to) + payload)
+
+
+def check_control():
+    """What comes back by ICMP, and a datagram's echo."""
+    ping = bytes.fromhex("0800" "0000" "00010002") + b"abcdef"
+    for to in ("10.9.0.1", "10.9.0.2", "192.0.2.7"):
+        back, = answers(ip(1, ping, to))
+        expect("a ping is answered by " + to, back[26:30] == socket.inet_aton(to)
+               and back[34:36] == b"\0\0" and back[38:48] == ping[4:]
+               and net_peer.checksum(back[34:48]) == 0 and net_peer.checksum(back[14:34]) == 0)
+    expect("by nobody else", list(answers(ip(1, ping, "192.0.2.9"))) == []
+           and list(answers(ip(1, ping, "10.9.0.99"))) == [])
+    sent = ip(1, ping, "192.0.2.7", steps=1)
+    back, = answers(sent)
+    expect("one step is too few to get beyond the router",
+           back[26:30] == socket.inet_aton("10.9.0.1") and back[34:36] == b"\x0b\0"
+           and back[42:70] == sent[14:42])
+    sent = udp(b"datagram", "10.9.0.1", 9)
+    back, = answers(sent)
+    expect("a port nobody has", back[34:36] == b"\x03\x03" and back[42:70] == sent[14:42])
+    back, = answers(udp(b"datagram", "192.0.2.66", 9))
+    expect("a place there is no way to", back[26:30] == socket.inet_aton("10.9.0.1")
+           and back[34:36] == b"\x03\x01")
+    back, = answers(udp(b"datagram", "10.9.0.2", 7))
+    expect("a datagram that comes back", sums_right(back) and back[42:50] == b"datagram"
+           and back[34:38] == struct.pack(">HH", 7, 4000))
+    expect("a broadcast is nobody's", list(answers(udp(b"x", "10.9.0.255", 137))) == [])
+
+
+class Caller:
+    """The guest's side of a conversation, which has some room and says so."""
+
+    def __init__(self, to, port, window=4000):
+        self.network, self.to, self.port, self.window = net_peer.Network(), to, port, window
+        self.sequence, self.next_in, self.got, self.flags = 100, 0, b"", []
+
+    def say(self, flags, data=b"", sequence=None):
+        """Send a segment and take in what comes back, acknowledging it, until nothing does."""
+        waiting = [(flags, data, self.sequence if sequence is None else sequence)]
+        while waiting:
+            flags, data, sequence = waiting.pop(0)
+            head = struct.pack(">HHIIBBHHH", 5000, self.port, sequence, self.next_in, 5 << 4,
+                               flags, self.window, 0, 0)
+            for sent in answers(ip(6, head + data, self.to), self.network):
+                self.take(sent, waiting)
+
+    def take(self, sent, waiting):
+        size = struct.unpack_from(">H", sent, 16)[0] - 20
+        pseudo = sent[26:34] + struct.pack(">HH", 6, size)
+        expect("a segment's checksum", net_peer.checksum(pseudo + sent[34:34 + size]) == 0)
+        sequence, acknowledged, offset, flags = struct.unpack_from(">IIBB", sent, 38)
+        data = sent[34 + (offset >> 4) * 4:34 + size]
+        self.flags.append(flags)
+        if flags & net_tcp.RST:
+            return
+        if flags & net_tcp.SYN:
+            self.next_in = (sequence + 1) & 0xFFFFFFFF
+        else:
+            expect("each byte in its place", sequence == self.next_in)
+            self.next_in = (sequence + len(data) + (flags & net_tcp.FIN)) & 0xFFFFFFFF
+        self.got += data
+        self.sequence = acknowledged
+        expect("no more at once than there is room for", len(data) <= min(self.window, 1460))
+        if data or flags & (net_tcp.SYN | net_tcp.FIN):
+            waiting.append((net_tcp.ACK, b"", self.sequence))
+
+
+def check_conversations():
+    talk = Caller("10.9.0.1", 7)
+    talk.say(net_tcp.SYN)
+    talk.say(net_tcp.ACK, b"there and back")
+    talk.say(net_tcp.ACK, b" again")
+    expect("an echo", talk.got == b"there and back again")
+    talk.say(net_tcp.ACK, b" again", talk.sequence - 6)
+    expect("what came twice counts once", talk.got == b"there and back again")
+    talk.say(net_tcp.FIN | net_tcp.ACK)
+    expect("which ends when the guest does", talk.flags[-1] == net_tcp.FIN | net_tcp.ACK)
+
+    for path, size in ((b"/", len(net_tcp.PAGE)), (b"/large", net_tcp.LARGE)):
+        talk = Caller("192.0.2.7", 80)
+        talk.say(net_tcp.SYN)
+        talk.say(net_tcp.ACK, b"GET " + path + b" HTTP/1.0\r\n")
+        expect("not before the whole request", talk.got == b"")
+        talk.say(net_tcp.ACK, b"\r\n")
+        head, body = talk.got.split(b"\r\n\r\n", 1)
+        expect("a page", head.startswith(b"HTTP/1.0 200 OK") and len(body) == size)
+        expect("and its end", talk.flags[-1] & net_tcp.FIN)
+
+    talk = Caller("10.9.0.1", 81)
+    talk.say(net_tcp.SYN)
+    talk.say(net_tcp.ACK, b"x")
+    expect("one that is cut", talk.flags[-1] & net_tcp.RST)
+    talk = Caller("10.9.0.1", 9)
+    talk.say(net_tcp.SYN)
+    expect("a port nobody listens at", talk.flags == [net_tcp.RST | net_tcp.ACK])
+    talk.say(net_tcp.ACK, b"x")
+    expect("nor talks to", talk.flags[1:] == [net_tcp.RST])
+    talk = Caller("10.9.0.1", 84)
+    talk.say(net_tcp.SYN)
+    expect("one that says nothing", talk.flags == [])
 
 
 def check_socket(folder):
@@ -139,7 +263,7 @@ def check_socket(folder):
         qemu.settimeout(5)
         qemu.connect(path)
         qemu.sendall(on_the_wire(frame(1, ethertype=0x0800)) + on_the_wire(frame(2)))
-        expected = b"".join(map(on_the_wire, net_peer.answers(frame(2))))
+        expected = b"".join(map(on_the_wire, answers(frame(2))))
         with qemu.makefile("rb") as reader:
             expect("the answers, each after its length", reader.read(len(expected)) == expected)
         # A frame cut short by the end of QEMU is none.
@@ -168,6 +292,8 @@ def check_socket(folder):
 def main():
     check_answers()
     check_network()
+    check_control()
+    check_conversations()
     with tempfile.TemporaryDirectory(prefix="f95-net-") as folder:
         check_socket(folder)
     for failure in failures:

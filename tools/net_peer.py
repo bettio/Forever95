@@ -14,20 +14,30 @@ addresses swapped and its own number, from 0, in the four bytes after those.
 It is a small network as well (ADR-701), 10.9.0.0/24: it lends the address
 10.9.0.15, with a router, two name servers and a domain, and answers for the
 names in NAMES. Before each answer about a name come two forged ones, as
-somebody who can only guess would send them. Every other frame is counted and
-left alone.
+somebody who can only guess would send them.
+
+Its router and its second name server, and the two of WEB beyond the router,
+can be talked to (ADR-705): they answer a ping, have net_tcp.py's services, and
+refuse a call to any other port and a datagram to any but 7, which they send
+back. To UNREACHABLE the router says that there is no way, and that a datagram
+has come too far when it has no more steps to go. Every other frame is counted
+and left alone, so nobody else is there.
 
 A busy one has other machines on it too, which look for each other all the
 time: a broadcast every tenth of a second, from the moment QEMU comes.
 
-  net_peer.py SOCKET [busy]  a peer for a run started by hand from a test's
-                             .qemu file, its socket's path put right there
+  net_peer.py SOCKET [busy] [honest]
+                             a peer for a run started by hand from a test's
+                             .qemu file, its socket's path put right there; an
+                             honest one has no forger on its network
 """
 
 import socket
 import struct
 import sys
 import threading
+
+import net_tcp
 
 ETHERTYPE = 0x88B5
 LENGTH = struct.Struct(">I")
@@ -52,6 +62,13 @@ FORGER = "10.9.0.66"
 DOMAIN = "test.example"
 LEASE_SECONDS = 3600
 DHCP_SERVER_PORT, DHCP_CLIENT_PORT, NAMES_PORT = 67, 68, 53
+ECHO_PORT = 7
+# Who can be talked to, and who the router says cannot be reached.
+WEB = {"192.0.2.7", "192.0.2.8"}
+UNREACHABLE = "192.0.2.66"
+PROTOCOL_ICMP, PROTOCOL_TCP, PROTOCOL_UDP = 1, 6, 17
+PING_REPLY, NO_WAY, PING, TOO_FAR = 0, 3, 8, 11
+NO_HOST, NO_PORT = 1, 3
 DHCP_MAGIC = bytes.fromhex("63825363")
 DISCOVER, OFFER, REQUEST, ACK = 1, 2, 3, 5
 
@@ -66,8 +83,9 @@ NAMES = {
     "broken.test.example": [(TYPE_A, "192.0.2.10")],
     "1.0.9.10.in-addr.arpa": [(TYPE_PTR, "router.test.example")],
 }
-# What the first server does not answer, and what it says that it cannot.
+# What the first server does not answer, or neither, and what it says that it cannot.
 FIRST_SILENT = {"silent.test.example"}
+MUTE = {"mute.test.example"}
 FIRST_FAILS = {"broken.test.example"}
 FORGED = "192.0.2.66"
 NO_SUCH_NAME, SERVER_FAILED = 3, 2
@@ -85,17 +103,41 @@ def checksum(data):
     return ~total & 0xFFFF
 
 
+def packet(to_hardware, sender, to, protocol, payload):
+    """An IPv4 one as a whole frame from the peer."""
+    head = struct.pack(">BBHHHBB", 0x45, 0, 20 + len(payload), 0, 0, 64, protocol)
+    ends = address(sender) + address(to)
+    ip = head + struct.pack(">H", checksum(head + b"\0\0" + ends)) + ends
+    frame = to_hardware + HARDWARE + struct.pack(">H", ETHERTYPE_IP) + ip + payload
+    return frame.ljust(FRAME_MIN, b"\0")
+
+
 def datagram(to_hardware, sender, sender_port, to, to_port, payload):
     """A UDP datagram as a whole frame from the peer."""
     length = 8 + len(payload)
-    pseudo = address(sender) + address(to) + struct.pack(">HH", 17, length)
+    pseudo = address(sender) + address(to) + struct.pack(">HH", PROTOCOL_UDP, length)
     ports = struct.pack(">HHH", sender_port, to_port, length)
     udp = ports + struct.pack(">H", checksum(pseudo + ports + b"\0\0" + payload) or 0xFFFF)
-    head = struct.pack(">BBHHHBB", 0x45, 0, 20 + length, 0, 0, 64, 17)
-    ends = address(sender) + address(to)
-    ip = head + struct.pack(">H", checksum(head + b"\0\0" + ends)) + ends
-    frame = to_hardware + HARDWARE + struct.pack(">H", ETHERTYPE_IP) + ip + udp + payload
-    return frame.ljust(FRAME_MIN, b"\0")
+    return packet(to_hardware, sender, to, PROTOCOL_UDP, udp + payload)
+
+
+def segment(to_hardware, sender, sender_port, to, to_port, what):
+    """A TCP segment of net_tcp.py's as a whole frame from the peer."""
+    flags, sequence, acknowledged, options, data = what
+    size = 20 + len(options)
+    head = struct.pack(">HHIIBBH", sender_port, to_port, sequence, acknowledged, size // 4 << 4,
+                       flags, net_tcp.WINDOW)
+    pseudo = address(sender) + address(to) + struct.pack(">HH", PROTOCOL_TCP, size + len(data))
+    told = checksum(pseudo + head + b"\0" * 4 + options + data)
+    return packet(to_hardware, sender, to, PROTOCOL_TCP,
+                  head + struct.pack(">HH", told, 0) + options + data)
+
+
+def control(to_hardware, sender, to, kind, code, rest):
+    """An ICMP message as a whole frame from the peer."""
+    head = struct.pack(">BB", kind, code)
+    return packet(to_hardware, sender, to, PROTOCOL_ICMP,
+                  head + struct.pack(">H", checksum(head + b"\0\0" + rest)) + rest)
 
 
 def arp_answers(frame):
@@ -125,7 +167,12 @@ def dhcp_answers(sender, message):
     answer = (b"\x02\x01\x06\x00" + message[4:8] + b"\0" * 8 + address(CLIENT) + b"\0" * 8
               + message[28:44] + b"\0" * 192 + DHCP_MAGIC
               + b"".join(bytes([code, len(value)]) + value for code, value in given) + b"\xFF")
-    yield datagram(sender, ROUTER, DHCP_SERVER_PORT, CLIENT, DHCP_CLIENT_PORT, answer)
+    if message[10] & 0x80:
+        # It asks for a broadcast: it takes nothing at an address it has not got yet.
+        yield datagram(BROADCAST, ROUTER, DHCP_SERVER_PORT, "255.255.255.255", DHCP_CLIENT_PORT,
+                       answer)
+    else:
+        yield datagram(sender, ROUTER, DHCP_SERVER_PORT, CLIENT, DHCP_CLIENT_PORT, answer)
 
 
 def name_bytes(name):
@@ -137,7 +184,7 @@ def record(name, kind, value):
     return name_bytes(name) + struct.pack(">HHIH", kind, 1, 300, len(held)) + held
 
 
-def names_answers(sender, sender_address, sender_port, server, query):
+def names_answers(sender, sender_address, sender_port, server, query, honest=False):
     """What the name server at @p server says to a question, after what a forger does."""
     number = struct.unpack_from(">H", query)[0]
     parts, at = [], 12
@@ -155,10 +202,11 @@ def names_answers(sender, sender_address, sender_port, server, query):
         return datagram(sender, come_from, NAMES_PORT, socket.inet_ntoa(sender_address),
                         sender_port, payload)
 
-    forged = [record(name, TYPE_A, FORGED)]
-    yield frame(server, message(number ^ 1, 0, forged))
-    yield frame(FORGER, message(number, 0, forged))
-    if server == ROUTER and name in FIRST_SILENT:
+    if not honest:
+        forged = [record(name, TYPE_A, FORGED)]
+        yield frame(server, message(number ^ 1, 0, forged))
+        yield frame(FORGER, message(number, 0, forged))
+    if name in MUTE or (server == ROUTER and name in FIRST_SILENT):
         return
     if server == ROUTER and name in FIRST_FAILS:
         yield frame(server, message(number, SERVER_FAILED, []))
@@ -174,18 +222,47 @@ def names_answers(sender, sender_address, sender_port, server, query):
     yield frame(server, message(number, 0, records))
 
 
-def network_answers(frame):
-    """What the small network says to a frame with an IPv4 datagram."""
-    if len(frame) < 42 or frame[14] != 0x45 or frame[23] != 17:
-        return
-    sender, server = frame[6:12], frame[30:34]
-    sender_port, port, length = struct.unpack_from(">HHH", frame, 34)
-    payload = frame[42:34 + length]
-    if port == DHCP_SERVER_PORT:
-        yield from dhcp_answers(sender, payload)
-    elif port == NAMES_PORT and server in (address(ROUTER), address(SECOND_SERVER)):
-        yield from names_answers(sender, frame[26:30], sender_port, socket.inet_ntoa(server),
-                                 payload)
+class Network:
+    """The machines of the small network, and what they say to a frame with an IPv4 packet."""
+
+    def __init__(self, honest=False):
+        self.honest = honest
+        self.conversations = net_tcp.Conversations()
+
+    def answers(self, frame):
+        if len(frame) < 34 or frame[14] != 0x45:
+            return
+        sender, guest, server = frame[6:12], frame[26:30], socket.inet_ntoa(frame[30:34])
+        size, = struct.unpack_from(">H", frame, 16)
+        steps, protocol, payload = frame[22], frame[23], frame[34:14 + size]
+        back = socket.inet_ntoa(guest)
+        # What an ICMP message says of a packet: its head, and as much again.
+        told = b"\0" * 4 + frame[14:42]
+        if protocol == PROTOCOL_UDP and len(payload) >= 8:
+            guest_port, port = struct.unpack_from(">HH", payload)
+            if port == DHCP_SERVER_PORT:
+                yield from dhcp_answers(sender, payload[8:])
+                return
+            if port == NAMES_PORT and server in (ROUTER, SECOND_SERVER):
+                yield from names_answers(sender, guest, guest_port, server, payload[8:],
+                                         self.honest)
+                return
+        if server == UNREACHABLE:
+            yield control(sender, ROUTER, back, NO_WAY, NO_HOST, told)
+        elif server not in WEB and server not in (ROUTER, SECOND_SERVER):
+            return
+        elif server in WEB and steps <= 1:
+            yield control(sender, ROUTER, back, TOO_FAR, 0, told)
+        elif protocol == PROTOCOL_ICMP and payload[0] == PING:
+            yield control(sender, server, back, PING_REPLY, 0, payload[4:])
+        elif protocol == PROTOCOL_UDP and port == ECHO_PORT:
+            yield datagram(sender, server, port, back, guest_port, payload[8:])
+        elif protocol == PROTOCOL_UDP:
+            yield control(sender, server, back, NO_WAY, NO_PORT, told)
+        elif protocol == PROTOCOL_TCP and len(payload) >= 20:
+            guest_port, port = struct.unpack_from(">HH", payload)
+            for what in self.conversations.answers((back, guest_port, server, port), payload):
+                yield segment(sender, server, port, back, guest_port, what)
 
 
 def others_question():
@@ -196,7 +273,7 @@ def others_question():
     return (head + question).ljust(FRAME_MIN, b"\0")
 
 
-def answers(frame):
+def answers(frame, network):
     """The frames the peer sends back for @p frame, in order."""
     if len(frame) < FRAME.size:
         return
@@ -207,7 +284,7 @@ def answers(frame):
     elif ethertype == ETHERTYPE_ARP and len(frame) >= 42:
         yield from arp_answers(frame)
     elif ethertype == ETHERTYPE_IP:
-        yield from network_answers(frame)
+        yield from network.answers(frame)
 
 
 def read_frame(reader):
@@ -222,7 +299,8 @@ def read_frame(reader):
 class Peer:
     """Answers one QEMU's frames, on a thread of its own, until QEMU ends."""
 
-    def __init__(self, path, busy=False):
+    def __init__(self, path, busy=False, honest=False):
+        self.network = Network(honest)
         self.taken = 0
         self.sent = 0
         self.busy = busy
@@ -256,7 +334,7 @@ class Peer:
                                      daemon=True).start()
                 while (frame := read_frame(reader)) is not None:
                     self.taken += 1
-                    for answer in answers(frame):
+                    for answer in answers(frame, self.network):
                         self.send(connection, answer)
         except OSError:
             # QEMU ended with a frame under way, or never came.
@@ -274,9 +352,9 @@ class Peer:
 
 
 def main():
-    if len(sys.argv) < 2 or sys.argv[2:] not in ([], ["busy"]):
+    if len(sys.argv) < 2 or not set(sys.argv[2:]) <= {"busy", "honest"}:
         sys.exit(__doc__.strip())
-    peer = Peer(sys.argv[1], busy=len(sys.argv) > 2)
+    peer = Peer(sys.argv[1], busy="busy" in sys.argv, honest="honest" in sys.argv)
     try:
         peer.thread.join()
     except KeyboardInterrupt:
