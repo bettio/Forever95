@@ -114,7 +114,7 @@ endfunction()
 function(forever95_build_boot_image)
     cmake_parse_arguments(IMAGE ""
         "NAME;KERNEL;COMMAND_LINE;APP;APP_NAME;APP_ARGUMENTS;NEXT_APP;NEXT_ARGUMENTS;INPUT;OUT_VARIABLE;PART_OF;OUTPUT"
-        "LIBRARIES" ${ARGN})
+        "LIBRARIES;FILES" ${ARGN})
 
     if(NOT IMAGE_APP_NAME)
         set(IMAGE_APP_NAME APP.EXE)
@@ -198,6 +198,11 @@ function(forever95_build_boot_image)
                     "${iso_root}/boot/builtin.dll")
         list(APPEND iso_inputs "${FOREVER95_COMDLG32_LIBRARY}")
     endif()
+    foreach(file IN LISTS IMAGE_FILES)
+        list(APPEND copy_library_commands
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${file}" "${iso_root}/")
+        list(APPEND iso_inputs "${file}")
+    endforeach()
 
     add_custom_command(
         OUTPUT "${iso_file}"
@@ -599,7 +604,7 @@ endfunction()
 # DISK's RAM disk out, for a start list with no RAM disk.
 function(forever95_add_hand_image)
     cmake_parse_arguments(HAND "CONSOLE_VIEW;INIT;IDE_ONLY" "NAME;APP;ARGS;SYSTEM;DISK;ISO;PART_OF"
-                          "LIBRARIES" ${ARGN})
+                          "LIBRARIES;FILES" ${ARGN})
 
     if(NOT HAND_SYSTEM)
         set(HAND_SYSTEM hand_ide)
@@ -658,6 +663,7 @@ function(forever95_add_hand_image)
         APP_NAME "${app_name}"
         APP_ARGUMENTS "${app_arguments}"
         LIBRARIES ${HAND_LIBRARIES}
+        FILES ${HAND_FILES}
         OUTPUT "${HAND_ISO}"
         OUT_VARIABLE iso_file
         PART_OF ${HAND_PART_OF})

@@ -21,6 +21,29 @@ set(FOREVER95_RELEASE_DIR "${CMAKE_BINARY_DIR}/release")
 set(FOREVER95_RELEASE_COMMIT "${CMAKE_BINARY_DIR}/release_commit.txt")
 add_custom_target(releases)
 
+# The licences of the parts of Forever95 that others made (third_party/), which
+# ask to go wherever those go: beside a release's README.txt, and, with DOS's
+# line ends, on a CD that is the release itself.
+set(FOREVER95_NOTICES "${CMAKE_BINARY_DIR}/notices/NOTICES.txt")
+set(FOREVER95_NOTICES_ON_CD "${CMAKE_BINARY_DIR}/notices/cd/NOTICES.TXT")
+
+# Called by the first release, for a rule serves the directory it is made in.
+function(forever95_gather_notices)
+    file(GLOB words CONFIGURE_DEPENDS
+        "${CMAKE_SOURCE_DIR}/third_party/*/SOURCE.txt" "${CMAKE_SOURCE_DIR}/third_party/*/LICENSE*"
+        "${CMAKE_SOURCE_DIR}/third_party/*/NOTICES.txt")
+    add_custom_command(
+        OUTPUT "${FOREVER95_NOTICES}" "${FOREVER95_NOTICES_ON_CD}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/notices/cd"
+        COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/notices.py"
+                "${CMAKE_SOURCE_DIR}/third_party" "${FOREVER95_NOTICES}"
+        COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/notices.py"
+                "${CMAKE_SOURCE_DIR}/third_party" "${FOREVER95_NOTICES_ON_CD}" --crlf
+        DEPENDS ${words} "${CMAKE_SOURCE_DIR}/tools/notices.py"
+        COMMENT "Gathering the licences of what others made"
+        VERBATIM)
+endfunction()
+
 # forever95_add_release(<name>) makes release-<name>, part of releases. Each
 # target that writes into release/<name>/ is made after release_guard, which
 # refuses a tree that is not master's tip and writes the commit's words into
@@ -33,6 +56,7 @@ function(forever95_add_release name)
             BYPRODUCTS "${FOREVER95_RELEASE_COMMIT}"
             COMMENT "Checking that the tree is master's tip"
             VERBATIM)
+        forever95_gather_notices()
     endif()
     add_custom_target(release-${name})
     add_dependencies(release-${name} release_guard)

@@ -652,8 +652,8 @@ forever95_build_system(
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/restart.system"
     COMPONENTS "${restart_server}" "${restart_client}")
 
-# The network (ADR-697): the card's driver and the network process. A machine
-# without the card boots as before.
+# The network (ADR-697): the card's driver and the network process, alone here
+# and merged with others below. A machine without the card boots as before.
 set(network_system "${CMAKE_CURRENT_SOURCE_DIR}/system/rtl8139.system"
                    "${CMAKE_CURRENT_SOURCE_DIR}/system/network.system")
 set(network "${rtl8139}" "${tcpip}")
@@ -705,16 +705,28 @@ if(FOREVER95_GUI)
                "${CMAKE_CURRENT_SOURCE_DIR}/system/cd.system"
         COMPONENTS "${ata}" "${ramdisk}" "${fat}" "${sb16}" "${audio}" "${display}" "${atapi}"
                    "${cdfs}")
+    # The same with the network (ADR-697), for a boot straight into one
+    # program (release-qemu, ADR-418).
+    forever95_build_system(
+        NAME release_qemu
+        SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive_ide_sound.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/cd.system"
+               ${network_system}
+        COMPONENTS "${ata}" "${ramdisk}" "${fat}" "${sb16}" "${audio}" "${display}" "${atapi}"
+                   "${cdfs}" ${network})
     # The live CD's (ADR-418): C: on the RAM disk alone, so that a PC's own
-    # disks are never touched, the wave device, the display driver, and the
-    # CD-ROM drive as D:, the live CD in it.
+    # disks are never touched, the wave device, the display driver, the CD-ROM
+    # drive as D:, the live CD in it, and the network.
     forever95_build_system(
         NAME live
         SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/sound.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/cd.system"
-        COMPONENTS "${ramdisk}" "${fat}" "${sb16}" "${audio}" "${display}" "${atapi}" "${cdfs}")
+               ${network_system}
+        COMPONENTS "${ramdisk}" "${fat}" "${sb16}" "${audio}" "${display}" "${atapi}" "${cdfs}"
+                   ${network})
 endif()
 # Drives C: and D: (ADR-195): a second FAT server, the same image told the
 # letter D by its one-byte .fat_config section, serves the primary channel's
@@ -768,9 +780,9 @@ if(FOREVER95_GUI)
 endif()
 # An installed system's, which F95 starts from DOS (ADR-450): C: on the IDE
 # disk, the CD-ROM drives after it as D: and E:, the wave device and the display
-# driver. On a PC with two hard disks (ADR-458), and on the preinstalled machine
-# (ADR-418), the second is D:, a person's own when there is one, and the CD-ROM
-# drives are E: and F:.
+# driver. On a PC with two hard disks (ADR-458) the second is D:, and the CD-ROM
+# drives are E: and F:. The preinstalled machine's (ADR-418) is that with the
+# network, D: a person's own disk when there is one.
 if(FOREVER95_GUI)
     forever95_build_system(
         NAME installed
@@ -787,6 +799,17 @@ if(FOREVER95_GUI)
                "${CMAKE_CURRENT_SOURCE_DIR}/system/sound.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
         COMPONENTS "${ata}" "${fat}" "${atapi}" "${cdfs}" "${sb16}" "${audio}" "${display}"
+        SECTIONS "fat_d:.fat_config=${fat_d_config}" "cdfs:.cdfs_config=${cdfs_e_config}"
+                 "cdfs_slave:.cdfs_config=${cdfs_f_config}")
+    forever95_build_system(
+        NAME preinstalled
+        SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_ide_d_ide.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/cd2.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/sound.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
+               ${network_system}
+        COMPONENTS "${ata}" "${fat}" "${atapi}" "${cdfs}" "${sb16}" "${audio}" "${display}"
+                   ${network}
         SECTIONS "fat_d:.fat_config=${fat_d_config}" "cdfs:.cdfs_config=${cdfs_e_config}"
                  "cdfs_slave:.cdfs_config=${cdfs_f_config}")
 endif()

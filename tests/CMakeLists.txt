@@ -5131,7 +5131,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     # The network as a machine starts it (ADR-697, ADR-700), with nobody that
     # asks it for anything: a boot goes on beside it, and the log says which
     # address the machine got. A busy one, where others always talk, holds up
-    # neither the boot nor the shutdown.
+    # neither the boot nor the shutdown. In a GUI build each boots by the start
+    # list of a release (ADR-418).
     forever95_build_pe_fixture(
         NAME app_sleep
         SOURCE app_sleep.c
@@ -5139,17 +5140,21 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         PROFILE minimal
         OUT_VARIABLE FOREVER95_APP_SLEEP_FIXTURE)
 
-    foreach(network "user=10.0.2.15" "busy=10.9.0.15")
-        string(REGEX MATCH "^([a-z]+)=(.*)$" network "${network}")
+    foreach(network "user=10.0.2.15=release_qemu" "busy=10.9.0.15=live")
+        string(REGEX MATCH "^([a-z]+)=(.*)=(.*)$" network "${network}")
         set(network_test runtime.network)
         if(CMAKE_MATCH_1 STREQUAL "busy")
             set(network_test runtime.network_busy)
+        endif()
+        set(network_boot SYSTEM network)
+        if(FOREVER95_GUI)
+            set(network_boot SYSTEM ${CMAKE_MATCH_3} LIBRARIES "${FOREVER95_DISK_HAND}")
         endif()
         forever95_add_runtime_test(
             NAME ${network_test}
             INIT
             SHELL "${FOREVER95_APP_SLEEP_FIXTURE}"
-            SYSTEM network
+            ${network_boot}
             NET ${CMAKE_MATCH_1}
             INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
             LABELS "runtime;component;net;tcpip"
@@ -9985,11 +9990,13 @@ if(FOREVER95_GUI)
         DISK live
         SYSTEM live
         INIT
+        FILES "${FOREVER95_NOTICES_ON_CD}"
         ISO "${FOREVER95_RELEASE_DIR}/live/forever95-live.iso"
         PART_OF release-live)
     forever95_release_files(live
         PROGRAMS "run-qemu.sh=${CMAKE_SOURCE_DIR}/tools/release/live/run-qemu.sh"
                  "run-kvm.sh=${CMAKE_SOURCE_DIR}/tools/release/run-kvm.sh"
+        FILES "NOTICES.txt=${FOREVER95_NOTICES}"
         TEXTS "README.txt=${CMAKE_SOURCE_DIR}/tools/release/live/README.txt")
 
     # release-preinstalled-assets (ADR-418): the desktop machine with every program of local/ that
@@ -10036,7 +10043,7 @@ if(FOREVER95_GUI)
         NAME preinstalled
         APP "${FOREVER95_SHELL_PROGRAM}"
         DISK release_preinstalled_c
-        SYSTEM installed_two_disks
+        SYSTEM preinstalled
         INIT
         IDE_ONLY
         ISO "${FOREVER95_RELEASE_DIR}/preinstalled-assets/forever95.iso"
@@ -10626,8 +10633,8 @@ if(FOREVER95_GUI)
     # release-qemu (ADR-418): Forever95 booted straight into a program a person
     # names, the program and its DLLs given to run-qemu.sh. boot/ holds the
     # kernel and every module such a boot needs, MODULES.TXT naming each as the
-    # kernel finds it: INIT and the hand images' start list with sound and the
-    # CD-ROM drive, a RAM disk's C: for a machine started without its disk, the
+    # kernel finds it: INIT and the hand images' start list with sound, the
+    # CD-ROM drive and the network, a RAM disk's C: for a machine started without its disk, the
     # console window, our ring-3 DLLs and the hosts of DOS and 16-bit programs.
     # c.img is a blank C: but for the folders INIT keeps the registry and the
     # INI files in, and the system sounds. Nothing in it comes from local/: the
@@ -10647,7 +10654,7 @@ if(FOREVER95_GUI)
         FILES ${glass_sounds}
         PART_OF release-qemu
         OUT_VARIABLE release_c_disk)
-    get_property(qemu_system GLOBAL PROPERTY FOREVER95_SYSTEM_hand_ide_sound_MODULES)
+    get_property(qemu_system GLOBAL PROPERTY FOREVER95_SYSTEM_release_qemu_MODULES)
     get_property(qemu_ide_disk GLOBAL PROPERTY FOREVER95_IDE_DISK_release_c)
     set(qemu_boot "boot/INIT.EXE=${FOREVER95_INIT_PROGRAM}")
     set(qemu_modules "INIT.EXE INIT.EXE\n")
@@ -10676,6 +10683,7 @@ if(FOREVER95_GUI)
                  "run-kvm.sh=${CMAKE_SOURCE_DIR}/tools/release/run-kvm.sh"
         FILES "boot/forever95.elf=$<TARGET_FILE:forever95.elf>" ${qemu_boot}
               "boot/MODULES.TXT=${qemu_module_list}" "c.img=${qemu_ide_disk}"
+              "NOTICES.txt=${FOREVER95_NOTICES}"
         TEXTS "README.txt=${CMAKE_SOURCE_DIR}/tools/release/qemu/README.txt"
         TARGETS forever95.elf)
     # The build's own graph holds that release/ holds only what the release
@@ -34330,6 +34338,15 @@ if(FOREVER95_QEMU)
         TIMEOUT 150
         PASS_REGULAR_EXPRESSION "net_try: PASS")
 endif()
+
+# The licences the releases carry (tools/notices.py): of every part, in order,
+# and none left out unsaid.
+add_test(NAME tools.notices
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_notices.py"
+            "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_SOURCE_DIR}/third_party")
+set_tests_properties(tools.notices PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "notices: PASS")
 
 # NetBSD's files kept in step with its branch (ADR-696), on a small repository
 # of my own in its place: what is newer, taking it, single files, a branch

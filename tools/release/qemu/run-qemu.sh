@@ -25,6 +25,8 @@ with it; each FILE is another file the program loads (a DLL); the ARGUMENTs
 go to the program.
   --cd FILE   a CD in the CD-ROM drive (D:)
   --list      list the folders under local/ that hold a program
+  --no-network
+              leave the network card out of the machine
   --print     print the QEMU command instead of running it
 Any other option before PROGRAM goes to QEMU as it is (-display sdl, for one).
 QEMU=PATH runs another qemu-system-i386; MEMORY=MB gives the machine other than
@@ -42,6 +44,8 @@ is_program()
 }
 
 accelerator=()
+# A card on a network of the machine's own, which reaches what the host does and nobody reaches.
+network=(-netdev user,id=net0 -device rtl8139,netdev=net0,romfile=)
 cd_drive=()
 qemu_options=()
 program=""
@@ -76,6 +80,9 @@ while [ $# -gt 0 ]; do
                     sort -u | sed "s|^$here/||"
             fi
             exit 0 ;;
+        --no-network)
+            network=(-nic none)
+            shift ;;
         --print)
             print=yes
             shift ;;
@@ -166,6 +173,7 @@ command=("$qemu" ${accelerator[@]+"${accelerator[@]}"}
     -drive "file=$here/c.img,format=raw,if=ide,index=0,snapshot=on"
     ${cd_drive[@]+"${cd_drive[@]}"}
     ${sound[@]+"${sound[@]}"}
+    "${network[@]}"
     -chardev "stdio,id=serial0,logfile=$run/serial.log" -serial chardev:serial0
     -qmp "unix:$run/qmp.sock,server=on,wait=off"
     ${qemu_options[@]+"${qemu_options[@]}"})

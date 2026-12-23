@@ -6,10 +6,12 @@ program alone, as Forever95 can also start a machine.
   run-qemu.sh   in QEMU (qemu-system-i386)
   run-kvm.sh    the same with KVM, many times faster where the host has it
   boot/         the kernel and everything a boot needs: the components (disk,
-                display, sound, CD-ROM drive), INIT, the console window, our
-                DLLs, and the hosts of DOS and 16-bit Windows programs
+                display, sound, CD-ROM drive, network), INIT, the console
+                window, our DLLs, and the hosts of DOS and 16-bit Windows
+                programs
   c.img         a C: with nothing on it but the system sounds, for what the
                 program saves during a run
+  NOTICES.txt   the licences of what others made in it
 
 Every start is a clean machine: QEMU keeps what the machine writes in a
 temporary file it deletes when it quits, so c.img never changes.
@@ -32,8 +34,18 @@ Starting a program
 When the program ends, INIT asks: R starts it again, S shuts the machine
 down and quits QEMU.
 
+The network
+  The machine has a network card, on a network that QEMU makes for it alone:
+  the machine reaches what this computer reaches, and nobody reaches the
+  machine. Forever95 gets an address there as it starts, and serial.log says
+  which:
+    tcpip: address 10.0.2.15/24 by DHCP, gateway 10.0.2.2, names from 10.0.2.3
+  No program can use the network yet.
+
 Options, for both scripts, before the program
   --cd FILE   a CD in the CD-ROM drive, D:
+  --no-network
+              leave the network card out of the machine
   --print     print the QEMU command instead of running it
   Any other option goes to QEMU as it is: -display sdl, for one, which a
   program that takes the whole screen wants.

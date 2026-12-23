@@ -20,6 +20,11 @@ The build's own graph says what each target reaches:
     made to carry local/'s programs;
   - a REFUSED release, one this tree cannot make whole, has its target too,
     which reaches no file of release/<name>/;
+  - a CD that is a release itself has what ON_CD names, the licences of what
+    others made among it;
+  - every file on the way to a release is there or has a rule that makes it:
+    ninja's inputs tool names one that has neither, and its dry run ends before
+    it starts, as CMake is to look at some folders before every build;
   - each release has every one of Forever95's own files, which OWN_FILES lists
     as forever95_own_files does (ADR-604), a PATH=FILE a line: on its disk or
     its CD, or in boot/ where it starts one program and no desktop;
@@ -32,11 +37,18 @@ import sys
 
 RELEASES = {
     "setup": ("forever95-setup.iso", "run-qemu.sh", "run-kvm.sh", "README.txt"),
-    "qemu": ("run-qemu.sh", "run-kvm.sh", "README.txt", "c.img", "boot/forever95.elf",
-             "boot/MODULES.TXT", "boot/INIT.EXE", "boot/START.LST", "boot/C.DSK",
-             "boot/CONSOLE.EXE", "boot/builtin.dll"),
-    "live": ("forever95-live.iso", "run-qemu.sh", "run-kvm.sh", "README.txt"),
+    "qemu": ("run-qemu.sh", "run-kvm.sh", "README.txt", "NOTICES.txt", "c.img",
+             "boot/forever95.elf", "boot/MODULES.TXT", "boot/INIT.EXE", "boot/START.LST",
+             "boot/C.DSK", "boot/CONSOLE.EXE", "boot/builtin.dll", "boot/rtl8139.elf",
+             "boot/tcpip.elf"),
+    "live": ("forever95-live.iso", "run-qemu.sh", "run-kvm.sh", "README.txt", "NOTICES.txt"),
     "preinstalled-assets": ("forever95.iso", "c.img", "run-qemu.sh", "run-kvm.sh", "README.txt"),
+}
+# What a CD that is a release itself has on it: the network (ADR-697), and the licences.
+ON_CD = {
+    "live/forever95-live.iso": ("components/rtl8139.elf", "components/tcpip.elf",
+                                "notices/cd/NOTICES.TXT"),
+    "preinstalled-assets/forever95.iso": ("components/rtl8139.elf", "components/tcpip.elf"),
 }
 # The releases made with local/'s programs on them, never shared: the only ones
 # that may reach local/.
@@ -94,6 +106,12 @@ def inputs(ninja, build, target):
     return set(ninja_tool(ninja, build, "inputs", target).split())
 
 
+def outputs(ninja, build):
+    """Everything the build has a rule for, as build.ninja names it."""
+    return {line.rpartition(": ")[0]
+            for line in ninja_tool(ninja, build, "targets", "all").splitlines()}
+
+
 def from_local(source, build, path):
     """Whether @p path, as build.ninja names it, is a file under local/."""
     local = os.path.join(source, "local")
@@ -148,6 +166,7 @@ def main():
                for line in ninja_tool(ninja, build, "query", "build.ninja").splitlines()):
         failures.append("a change of tools/freedos-set.txt alone does not configure the build again")
     default = inputs(ninja, build, "all")
+    made_here = outputs(ninja, build)
     try:
         everything = inputs(ninja, build, "releases")
     except RuntimeError as error:
@@ -165,6 +184,9 @@ def main():
             failures.extend(f"release-{name} is refused in this tree and makes {path}"
                             for path in sorted(reached) if path.startswith(f"release/{name}/"))
             continue
+        failures.extend(f"release-{name} needs {path}, which nothing makes"
+                        for path in sorted(reached - made_here)
+                        if not os.path.exists(os.path.join(build, path)))
         on_disks = []
         for path in sorted(reached):
             on_disks.extend(manifest(build, path) or ())
@@ -202,6 +224,9 @@ def main():
             continue
         if not any(word == GUARD or word.endswith("/" + GUARD) for word in reached):
             failures.append(f"{path} is made without waiting for {GUARD}")
+        failures.extend(f"{path} does not have {file} on it"
+                        for file in ON_CD.get(path.removeprefix("release/"), ())
+                        if file not in reached)
     for path in sorted(public):
         parts = path.split("/")
         own_local = len(parts) > 3 and parts[0] == "release" and parts[2] == "local"

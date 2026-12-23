@@ -38,9 +38,19 @@ Your own D:
     qemu-img snapshot -l d.qcow2          lists them
   QEMU lets one machine at a time use a disk.
 
+The network
+  The machine has a network card, on a network that QEMU makes for it alone:
+  the machine reaches what this computer reaches, and nobody reaches the
+  machine. Forever95 gets an address there as it starts, and serial.log says
+  which:
+    tcpip: address 10.0.2.15/24 by DHCP, gateway 10.0.2.2, names from 10.0.2.3
+  No program can use the network yet.
+
 Options, for both scripts
   --d FILE    your own disk as D:
   --cd FILE   a CD in the second CD-ROM drive, F: (the machine's CD is E:)
+  --no-network
+              leave the network card out of the machine
   --print     print the QEMU command instead of running it
   Any other option goes to QEMU as it is: -display sdl, for one, which a
   program that takes the whole screen wants.

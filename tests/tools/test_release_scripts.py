@@ -37,6 +37,8 @@ For release/live: the CD alone, read only in the secondary master, booted
 For release/preinstalled-assets: C: the release's disk, snapshot=on; the
 machine's CD read only and booted; --d FILE the person's own D:, raw or qcow2
 by its name, kept (neither snapshot=on nor read only); --cd, KVM, options.
+The machines of these three have a network card on a network of QEMU's own
+(ADR-699), and none at all with --no-network, which the guide tells of.
 """
 import os
 import shlex
@@ -65,6 +67,20 @@ def drives(words):
                 values[key] = value
             found.append(values)
     return found
+
+
+def check_network(templates, name, folder, expect, *program):
+    words, _ = run(folder, "run-qemu.sh", *program)
+    at = words.index("-netdev") if "-netdev" in words else 0
+    expect(words[at:at + 4] == ["-netdev", "user,id=net0", "-device",
+                                "rtl8139,netdev=net0,romfile="] and "-nic" not in words,
+           f"no network card on a network of its own: {words}")
+    words, status = run(folder, "run-qemu.sh", "--no-network", *program)
+    expect(status == 0 and "-nic" in words and words[words.index("-nic") + 1] == "none"
+           and not any("netdev" in word for word in words),
+           f"--no-network leaves the machine {words}")
+    with open(os.path.join(templates, name, "README.txt"), encoding="utf-8") as guide:
+        expect("\n  --no-network\n" in guide.read(), "README.txt does not explain --no-network")
 
 
 def check_setup(templates, work, failures):
@@ -246,6 +262,7 @@ def check_qemu(templates, work, failures):
     listing = subprocess.run([os.path.join(folder, "run-qemu.sh"), "--list"],
                              capture_output=True, text=True).stdout.split()
     expect(listing == ["local/nt4/winmine"], f"--list lists {listing}")
+    check_network(templates, "qemu", folder, expect, local)
 
 
 def check_live(templates, work, failures):
@@ -284,6 +301,7 @@ def check_live(templates, work, failures):
            "--cd puts no read-only CD in the secondary slave")
     _, status = run(folder, "run-qemu.sh", "--cd", os.path.join(work, "missing.iso"))
     expect(status != 0, "a --cd without a file is taken")
+    check_network(templates, "live", folder, expect)
 
 
 def check_preinstalled(templates, work, failures):
@@ -336,6 +354,7 @@ def check_preinstalled(templates, work, failures):
     expect(status == 0 and d_drive.get("format") == "raw", f"--d with a raw disk attaches {d_drive}")
     _, status = run(folder, "run-qemu.sh", "--d", os.path.join(work, "missing.qcow2"))
     expect(status != 0, "a --d without a disk is taken")
+    check_network(templates, "preinstalled-assets", folder, expect)
 
 
 def main():

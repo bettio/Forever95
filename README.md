@@ -323,6 +323,12 @@ programs installed on D: keep their settings, and the shell starts what the regi
 name as it comes up, as Explorer does: a batch file there can put back what an installer left in
 `C:\WINDOWS\SYSTEM`.
 
+The machines of these three releases have a network card, an RTL8139, on a network that QEMU makes
+for each alone: from inside it reaches what the host does, and nobody reaches it. Forever95 gets an
+address there by DHCP as it starts and says in its log which; where no server answers it picks one
+of its own in 169.254, as Windows 98 does. No program can use the network yet; `--no-network`
+leaves the card out.
+
 `F95.COM`, Forever95's own DOS command, starts Forever95 from DOS as `WIN.COM` started Windows
 95: Setup (below) puts it at the end of a DOS machine's `AUTOEXEC.BAT`. Shut Down's "Restart the
 computer in MS-DOS mode?" restarts the machine into DOS's prompt, and `exit` there starts
@@ -473,5 +479,6 @@ python3 tools/netbsd_sync.py update    # takes it and writes the new digests; th
 
 Apache-2.0 OR LGPL-2.1-or-later; see `LICENSE` and `LICENSES/`. What is in
 `third_party/` has its authors' own licences, which each folder's
-`SOURCE.txt` names; NetBSD's are all in `third_party/netbsd/NOTICES.txt`, which
-goes with every image that has its stack.
+`SOURCE.txt` names; NetBSD's are all in `third_party/netbsd/NOTICES.txt`.
+`tools/notices.py` gathers them all into the `NOTICES.txt` that goes with a
+release.

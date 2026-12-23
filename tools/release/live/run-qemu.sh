@@ -15,8 +15,10 @@ run=${RUN_DIR:-$here}
 usage()
 {
     cat <<'EOF'
-usage: run-qemu.sh [--cd FILE] [--print] [QEMU OPTION]...
+usage: run-qemu.sh [--cd FILE] [--no-network] [--print] [QEMU OPTION]...
   --cd FILE   another CD in the second CD-ROM drive
+  --no-network
+              leave the network card out of the machine
   --print     print the QEMU command instead of running it
 Any other option goes to QEMU as it is (-display sdl, for one).
 QEMU=PATH runs another qemu-system-i386; MEMORY=MB gives the PC other than
@@ -26,6 +28,8 @@ EOF
 }
 
 accelerator=()
+# A card on a network of the machine's own, which reaches what the host does and nobody reaches.
+network=(-netdev user,id=net0 -device rtl8139,netdev=net0,romfile=)
 second_cd=()
 extra=()
 print=no
@@ -41,6 +45,9 @@ while [ $# -gt 0 ]; do
             fi
             second_cd=(-drive "file=$(realpath "$2"),format=raw,if=ide,index=3,media=cdrom,readonly=on")
             shift 2 ;;
+        --no-network)
+            network=(-nic none)
+            shift ;;
         --print)
             print=yes
             shift ;;
@@ -65,6 +72,7 @@ command=("$qemu" ${accelerator[@]+"${accelerator[@]}"}
     ${second_cd[@]+"${second_cd[@]}"}
     -boot d
     ${sound[@]+"${sound[@]}"}
+    "${network[@]}"
     -chardev "stdio,id=serial0,logfile=$run/serial.log" -serial chardev:serial0
     -qmp "unix:$run/qmp.sock,server=on,wait=off"
     ${extra[@]+"${extra[@]}"})

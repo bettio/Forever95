@@ -7,6 +7,7 @@ folder is for trying it in QEMU.
   run-qemu.sh   a PC with no hard disk that boots the CD, in QEMU
                 (qemu-system-i386)
   run-kvm.sh    the same PC with KVM, many times faster where the host has it
+  NOTICES.txt   the licences of what others made in it, which the CD has too
 
 What is on it
   The desktop, its folder windows, the Start menu and the taskbar; Display
@@ -20,8 +21,17 @@ What is on it
 C: is in memory: everything written goes when the machine stops. Shut Down
 ends the session.
 
+The network
+  The PC has a network card, on a network that QEMU makes for it alone: the PC
+  reaches what this computer reaches, and nobody reaches the PC. Forever95 gets
+  an address there as it starts, and serial.log says which:
+    tcpip: address 10.0.2.15/24 by DHCP, gateway 10.0.2.2, names from 10.0.2.3
+  No program can use the network yet.
+
 Options, for both scripts
   --cd FILE   another CD in the second CD-ROM drive
+  --no-network
+              leave the network card out of the PC
   --print     print the QEMU command instead of running it
   Any other option goes to QEMU as it is: -display sdl, for one, which the
   DirectDraw demo, taking the whole screen, wants.
