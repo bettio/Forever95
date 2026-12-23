@@ -121,8 +121,8 @@ void user32_draw_menu_item(const GuiCall *call, const User32MenuDraw *draw)
     }
 
     const GuiMenuItem *entry = &menu->items[draw->position];
-    GuiDc *dc = gui_dc_create(&user32_desktop()->dcs, call->context.pid, call->context.tid,
-                              draw->hwnd, draw->origin.x, draw->origin.y, draw->clip);
+    GuiDc *dc = gui_dc_create(&user32_desktop()->dcs, call->context.pid, draw->hwnd, draw->origin.x,
+                              draw->origin.y, draw->clip);
 
     if (dc == NULL) {
         return;

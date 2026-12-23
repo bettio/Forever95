@@ -1115,7 +1115,7 @@ static GuiDc *paint_dc(const GuiCall *call, const GuiWindow *window, RECT client
         clip = gui_rect_intersect(clip, screen_rect(surface));
     }
 
-    return gui_dc_create(&user32_desktop()->dcs, call->context.pid, call->context.tid, window->hwnd,
+    return gui_dc_create(&user32_desktop()->dcs, call->context.pid, window->hwnd,
                          window->client.left, window->client.top, clip);
 }
 
@@ -1123,7 +1123,7 @@ uint32_t user32_window_dc(const GuiCall *call, uint32_t hwnd)
 {
     const GuiWindow *window = user32_window(hwnd);
 
-    if (window == NULL || window->owner_tid != call->context.tid) {
+    if (window == NULL) {
         return 0;
     }
 
@@ -1254,11 +1254,18 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
 {
     GuiWindow *window = user32_window(hwnd);
 
-    if (window == NULL || window->owner_tid != call->context.tid) {
+    if (window == NULL) {
         return 0;
     }
 
-    if (window->frame_whole || window->frame_dirty) {
+    /*
+     * Another thread may paint a window, too (Q113ODC, with nothing owed). It
+     * sends nothing the window's own thread would answer: the frame stays owed
+     * to that one, and the background is left to the caller (PROVISIONAL).
+     */
+    bool own = window->owner_tid == call->context.tid;
+
+    if (own && (window->frame_whole || window->frame_dirty)) {
         uint32_t region = window->frame_whole ? 1 : user32_frame_region(window);
 
         window->frame_whole = false;
@@ -1298,7 +1305,8 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
 
     bool erase_pending = window->update_erase;
     RECT painted = gui_rect_intersect(window->update, client_size(window));
-    uint32_t erased = erase_pending && window->update_region != 0 ? user32_update_copy(window) : 0;
+    uint32_t erased =
+        own && erase_pending && window->update_region != 0 ? user32_update_copy(window) : 0;
     uint32_t region = user32_update_take(window);
 
     user32_update_clear(window);
@@ -1306,11 +1314,12 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
     window->paint_owed = false;
     window->internal_paint = false;
 
-    if (erase_pending) {
-        erase_pending = !send_erase(call, hwnd, painted, erased);
+    if (own) {
+        if (erase_pending) {
+            erase_pending = !send_erase(call, hwnd, painted, erased);
+        }
+        tell_children_frames(call, hwnd);
     }
-
-    tell_children_frames(call, hwnd);
 
     window = user32_window(hwnd);
 
@@ -1342,7 +1351,7 @@ void user32_end_paint(const GuiCall *call, uint32_t hdc)
     GuiDcs *dcs = &user32_desktop()->dcs;
     const GuiDc *dc = gui_dc_find(dcs, hdc);
 
-    if (dc != NULL && dc->owner_tid == call->context.tid) {
+    if (dc != NULL && dc->owner_pid == call->context.pid) {
         uint32_t hwnd = dc->hwnd;
         bool caret_hidden = dc->caret_hidden;
 
@@ -2364,18 +2373,19 @@ BOOL WINAPI u32_GetClientRect(DWORD hWnd, RECT *lpRect)
 }
 
 /*
- * A DC over the whole client of one of the caller's own windows, or with
- * NULL the screen's, which reaches over every window (Q06METR, Q10CHILD and
- * Q12BUTN read pixels through it). Another thread's window is refused
- * (PROVISIONAL). The desktop window's DC is the screen's, as a program that
- * asks the screen's capabilities through GetDC(GetDesktopWindow()) needs it
- * (WinMine's colour; PROVISIONAL: how Windows 95 clips it is unmeasured).
+ * A DC over a window's whole client, another thread's or another program's
+ * too (Q113ODC, Q100VLCK odc), or with NULL the screen's, which reaches over
+ * every window (Q06METR, Q10CHILD and Q12BUTN read pixels through it). The
+ * desktop window's DC is the screen's, as a program that asks the screen's
+ * capabilities through GetDC(GetDesktopWindow()) needs it (WinMine's colour).
+ * Its clip is the whole screen here, and a complex region on Windows 95
+ * (Q100VLCK odc: PROVISIONAL).
  */
 uint32_t user32_screen_dc(const GuiCall *call)
 {
     GfxSurface *surface = user32_surface();
-    GuiDc *dc = surface != NULL ? gui_dc_create(&user32_desktop()->dcs, call->context.pid,
-                                                call->context.tid, 0, 0, 0, screen_rect(surface))
+    GuiDc *dc = surface != NULL ? gui_dc_create(&user32_desktop()->dcs, call->context.pid, 0, 0, 0,
+                                                screen_rect(surface))
                                 : NULL;
 
     return dc != NULL ? dc->hdc : 0;
@@ -2400,8 +2410,9 @@ DWORD WINAPI u32_GetDC(DWORD hWnd)
 }
 
 /*
- * A DC over the whole window, frame and caption included, with (0, 0) at
- * its top left. As for GetDC, only the caller's own windows (PROVISIONAL).
+ * A DC over the whole window, frame and caption included, with (0, 0) at its
+ * top left; any window, as for GetDC. The desktop window's is the screen's
+ * (Q100VLCK odc), and so is NULL's (PROVISIONAL).
  */
 DWORD WINAPI u32_GetWindowDC(DWORD hWnd)
 {
@@ -2413,15 +2424,17 @@ DWORD WINAPI u32_GetWindowDC(DWORD hWnd)
     const GuiWindow *window = user32_window(hWnd);
     GfxSurface *surface = user32_surface();
 
-    if (window != NULL && window->owner_tid == call.context.tid) {
+    if (hWnd == 0 || hWnd == USER32_DESKTOP_WINDOW) {
+        hdc = user32_screen_dc(&call);
+    } else if (window != NULL) {
         RECT clip = window->window;
 
         if (surface != NULL) {
             clip = gui_rect_intersect(clip, screen_rect(surface));
         }
 
-        GuiDc *dc = gui_dc_create(&user32_desktop()->dcs, call.context.pid, call.context.tid,
-                                  window->hwnd, window->window.left, window->window.top, clip);
+        GuiDc *dc = gui_dc_create(&user32_desktop()->dcs, call.context.pid, window->hwnd,
+                                  window->window.left, window->window.top, clip);
 
         hdc = dc != NULL ? dc->hdc : 0;
     }
@@ -2490,9 +2503,8 @@ static uint32_t dc_ex_region(const GuiCall *call, const GuiDc *dc, DWORD hrgnCli
  * child. DCX_INTERSECTRGN and DCX_EXCLUDERGN take a region in screen
  * coordinates. DCX_LOCKWINDOWUPDATE draws whatever window is locked; the
  * other update flags changed nothing measured and are not read
- * (PROVISIONAL). As for GetDC, only the caller's own windows, and the
- * desktop's, which is the screen's DC (Q98REG desklock: COMCTL32's drag
- * image draws there).
+ * (PROVISIONAL). Any window, as for GetDC; the desktop's is the screen's DC
+ * (Q98REG desklock: COMCTL32's drag image draws there).
  */
 DWORD WINAPI u32_GetDCEx(DWORD hWnd, DWORD hrgnClip, DWORD flags)
 {
@@ -2505,15 +2517,14 @@ DWORD WINAPI u32_GetDCEx(DWORD hWnd, DWORD hrgnClip, DWORD flags)
     GfxSurface *surface = user32_surface();
 
     if ((flags & DCX_CACHE) != 0 && hWnd == USER32_DESKTOP_WINDOW && surface != NULL) {
-        GuiDc *dc = gui_dc_create(&user32_desktop()->dcs, call.context.pid, call.context.tid, 0, 0,
-                                  0, screen_rect(surface));
+        GuiDc *dc =
+            gui_dc_create(&user32_desktop()->dcs, call.context.pid, 0, 0, 0, screen_rect(surface));
 
         if (dc != NULL) {
             dc->lock_proof = (flags & DCX_LOCKWINDOWUPDATE) != 0;
             hdc = dc->hdc;
         }
-    } else if ((flags & DCX_CACHE) != 0 && window != NULL &&
-               window->owner_tid == call.context.tid) {
+    } else if ((flags & DCX_CACHE) != 0 && window != NULL) {
         bool whole = (flags & DCX_WINDOW) != 0;
         RECT clip = whole ? window->window : window->client;
         int32_t origin_x = whole ? window->window.left : window->client.left;
@@ -2529,8 +2540,8 @@ DWORD WINAPI u32_GetDCEx(DWORD hWnd, DWORD hrgnClip, DWORD flags)
             clip = gui_rect_intersect(clip, screen_rect(surface));
         }
 
-        GuiDc *dc = gui_dc_create(&user32_desktop()->dcs, call.context.pid, call.context.tid,
-                                  window->hwnd, origin_x, origin_y, clip);
+        GuiDc *dc = gui_dc_create(&user32_desktop()->dcs, call.context.pid, window->hwnd, origin_x,
+                                  origin_y, clip);
 
         if (dc != NULL) {
             dc->visible_flags =
@@ -2584,6 +2595,14 @@ BOOL WINAPI u32_LockWindowUpdate(DWORD hWndLock)
     return answer;
 }
 
+/*
+ * A window's DC is given back by any thread of the program, and with any
+ * window's handle, or NULL, beside it (Q113ODC other, wrong_window). A handle
+ * that names no window, and a DC the window system did not hand out, a memory
+ * DC or CreateDCA's, answer 0 (PROVISIONAL); a gone window's own DC goes all
+ * the same, since here it outlived the window. Windows 95 would take another
+ * program's DC back too (PROVISIONAL: refused here).
+ */
 LONG WINAPI u32_ReleaseDC(DWORD hWnd, DWORD hDC)
 {
     GuiCall call;
@@ -2592,12 +2611,12 @@ LONG WINAPI u32_ReleaseDC(DWORD hWnd, DWORD hDC)
     gui_gateway_enter(&call, GuiOpReleaseDC);
 
     const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hDC);
-    /* The desktop window's DC is the screen's, which no window holds (GetDC). */
-    DWORD window = hWnd == USER32_DESKTOP_WINDOW ? 0 : hWnd;
+    bool named = hWnd == 0 || hWnd == USER32_DESKTOP_WINDOW || user32_window(hWnd) != NULL;
 
-    if (dc != NULL && dc->hwnd == window && dc->owner_tid == call.context.tid) {
+    if (dc != NULL && (named || dc->hwnd == hWnd) && dc->owner_pid == call.context.pid &&
+        !dc->memory && !dc->information && !dc->created) {
         gui_dc_free(&user32_desktop()->dcs, hDC);
-        released = 1;
+        released = named ? 1 : 0;
     }
 
     gui_gateway_leave(&call);

@@ -686,7 +686,7 @@ static void test_dcs(void)
 
     gui_dcs_init(&dcs);
 
-    GuiDc *dc = gui_dc_create(&dcs, 3, 30, 0x282, 44, 63, clip);
+    GuiDc *dc = gui_dc_create(&dcs, 3, 0x282, 44, 63, clip);
 
     host_expect("a DC", dc != NULL);
     host_expect("tagged apart from an HWND and a KERNEL32 handle",
@@ -701,8 +701,8 @@ static void test_dcs(void)
     host_expect("an HWND is no DC", gui_dc_find(&dcs, 0x282) == NULL);
     host_expect("given back", gui_dc_free(&dcs, stale) && gui_dc_find(&dcs, stale) == NULL);
 
-    gui_dc_create(&dcs, 3, 30, 0x282, 0, 0, clip);
-    gui_dc_create(&dcs, 4, 40, 0x286, 0, 0, clip);
+    gui_dc_create(&dcs, 3, 0x282, 0, 0, clip);
+    gui_dc_create(&dcs, 4, 0x286, 0, 0, clip);
     host_expect_u32("a process's DCs go with it", gui_dc_release_owner(&dcs, 3), 1);
     host_expect_u32("and only its", gui_dc_live(&dcs), 1);
 }

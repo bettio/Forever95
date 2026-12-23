@@ -20,9 +20,9 @@ extern "C" {
 
 /*
  * Device contexts: where a window's drawing lands and how it is clipped,
- * with the state GDI calls change. A DC belongs to the thread that got it,
- * and its handle is shaped like an HWND but starts at 0x400 and is tagged 1
- * (gui_window.h), so the two can never be taken for each other
+ * with the state GDI calls change. A DC belongs to the program that got it
+ * (ADR-669), and its handle is shaped like an HWND but starts at 0x400 and is
+ * tagged 1 (gui_window.h), so the two can never be taken for each other
  * (documents/02 §6.2, ADR-074).
  */
 #define GUI_DC_CAPACITY 32U
@@ -56,8 +56,8 @@ extern "C" {
 typedef struct GuiDc
 {
     uint32_t hdc;
+    /* The program that got it, any of whose threads may use it. */
     uint32_t owner_pid;
-    uint32_t owner_tid;
     uint32_t hwnd;
     /* The client's top left, in screen coordinates: where (0, 0) draws. */
     int32_t origin_x;
@@ -186,15 +186,15 @@ void gui_dcs_init(GuiDcs *dcs);
  *
  * @return The DC, or NULL when the table is full
  */
-GuiDc *gui_dc_create(GuiDcs *dcs, uint32_t owner_pid, uint32_t owner_tid, uint32_t hwnd,
-                     int32_t origin_x, int32_t origin_y, RECT clip);
+GuiDc *gui_dc_create(GuiDcs *dcs, uint32_t owner_pid, uint32_t hwnd, int32_t origin_x,
+                     int32_t origin_y, RECT clip);
 
 /**
  * @brief A new memory DC, drawing into the 1x1 default bitmap
  *
  * @return The DC, or NULL when the table is full
  */
-GuiDc *gui_dc_create_memory(GuiDcs *dcs, uint32_t owner_pid, uint32_t owner_tid);
+GuiDc *gui_dc_create_memory(GuiDcs *dcs, uint32_t owner_pid);
 
 /**
  * @brief The DC an HDC names, or NULL

@@ -59,8 +59,8 @@ static void drop(GuiDcs *dcs, const GuiDc *state)
     }
 }
 
-GuiDc *gui_dc_create(GuiDcs *dcs, uint32_t owner_pid, uint32_t owner_tid, uint32_t hwnd,
-                     int32_t origin_x, int32_t origin_y, RECT clip)
+GuiDc *gui_dc_create(GuiDcs *dcs, uint32_t owner_pid, uint32_t hwnd, int32_t origin_x,
+                     int32_t origin_y, RECT clip)
 {
     ObjectPoolRef ref;
     GuiDc *dc = object_pool_alloc(&dcs->pool, GUI_OBJECT_DC, owner_pid, &ref);
@@ -71,7 +71,6 @@ GuiDc *gui_dc_create(GuiDcs *dcs, uint32_t owner_pid, uint32_t owner_tid, uint32
 
     dc->hdc = handle_of(ref);
     dc->owner_pid = owner_pid;
-    dc->owner_tid = owner_tid;
     dc->hwnd = hwnd;
     dc->origin_x = origin_x;
     dc->origin_y = origin_y;
@@ -105,10 +104,10 @@ GuiDc *gui_dc_create(GuiDcs *dcs, uint32_t owner_pid, uint32_t owner_tid, uint32
     return dc;
 }
 
-GuiDc *gui_dc_create_memory(GuiDcs *dcs, uint32_t owner_pid, uint32_t owner_tid)
+GuiDc *gui_dc_create_memory(GuiDcs *dcs, uint32_t owner_pid)
 {
     RECT clip = {0, 0, 1, 1};
-    GuiDc *dc = gui_dc_create(dcs, owner_pid, owner_tid, 0, 0, 0, clip);
+    GuiDc *dc = gui_dc_create(dcs, owner_pid, 0, 0, 0, clip);
 
     if (dc != NULL) {
         dc->memory = true;
@@ -266,7 +265,6 @@ bool gui_dc_restore(GuiDcs *dcs, GuiDc *dc, int32_t level)
     *dc = kept->state;
     dc->hdc = live.hdc;
     dc->owner_pid = live.owner_pid;
-    dc->owner_tid = live.owner_tid;
     dc->hwnd = live.hwnd;
     dc->origin_x = live.origin_x;
     dc->origin_y = live.origin_y;

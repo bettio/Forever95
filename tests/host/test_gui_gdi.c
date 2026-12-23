@@ -212,7 +212,7 @@ static void test_dc_defaults(void)
     RECT clip = {0, 0, 10, 10};
 
     gui_dcs_init(&dcs);
-    GuiDc *dc = gui_dc_create(&dcs, PID, 1, 0x282, 0, 0, clip);
+    GuiDc *dc = gui_dc_create(&dcs, PID, 0x282, 0, 0, clip);
 
     host_expect("a DC is made", dc != NULL);
     host_expect_u32("  with BLACK_PEN", dc->pen, gui_gdi_stock(GUI_STOCK_BLACK_PEN));
@@ -263,7 +263,7 @@ static void test_dc_saved(void)
     uint32_t black = gui_gdi_stock(GUI_STOCK_BLACK_BRUSH);
 
     gui_dcs_init(&dcs);
-    GuiDc *dc = gui_dc_create(&dcs, PID, 1, 0, 0, 0, clip);
+    GuiDc *dc = gui_dc_create(&dcs, PID, 0, 0, 0, clip);
 
     host_expect("a DC starts with R2_COPYPEN and no levels",
                 dc != NULL && dc->rop2 == GUI_R2_COPYPEN && dc->saved_levels == 0);
@@ -323,7 +323,7 @@ static void test_dc_dropped(void)
     dropped_clips = 0;
     dropped_metas = 0;
 
-    GuiDc *dc = gui_dc_create(&dcs, PID, 1, 0x282, 0, 0, clip);
+    GuiDc *dc = gui_dc_create(&dcs, PID, 0x282, 0, 0, clip);
 
     host_expect("a DC starts with no regions", dc->clip_region == 0 && dc->meta_region == 0);
     dc->meta_region = 100;
@@ -345,7 +345,7 @@ static void test_dc_dropped(void)
     host_expect("a freed DC drops itself and its level",
                 dropped_clips == 9 + 2 + 6 && dropped_metas == 100);
 
-    GuiDc *mine = gui_dc_create(&dcs, PID, 1, 0x282, 0, 0, clip);
+    GuiDc *mine = gui_dc_create(&dcs, PID, 0x282, 0, 0, clip);
 
     mine->clip_region = 7;
     gui_dc_save(&dcs, mine);
@@ -362,7 +362,7 @@ static void test_dc_mapping(void)
     RECT clip = {0, 0, 32, 32};
 
     gui_dcs_init(&dcs);
-    GuiDc *dc = gui_dc_create(&dcs, PID, 1, 0x282, 100, 50, clip);
+    GuiDc *dc = gui_dc_create(&dcs, PID, 0x282, 100, 50, clip);
 
     dc->window_x = 4;
     dc->window_y = 4;
@@ -660,8 +660,8 @@ static void test_memory_dc(void)
     gui_dcs_init(&dcs);
     gui_gdi_init(&objects);
 
-    GuiDc *one = gui_dc_create_memory(&dcs, PID, 1);
-    GuiDc *two = gui_dc_create_memory(&dcs, PID, 1);
+    GuiDc *one = gui_dc_create_memory(&dcs, PID);
+    GuiDc *two = gui_dc_create_memory(&dcs, PID);
 
     host_expect("memory DCs are made", one != NULL && two != NULL && one->memory);
     host_expect("  both with the one default bitmap",
@@ -679,7 +679,7 @@ static void test_memory_dc(void)
     one->bitmap = GUI_DEFAULT_BITMAP;
     host_expect("once deselected, nothing selects it", !gui_dc_selects(&dcs, bitmap));
 
-    GuiDc *window = gui_dc_create(&dcs, PID, 1, 0x282, 0, 0, one->clip);
+    GuiDc *window = gui_dc_create(&dcs, PID, 0x282, 0, 0, one->clip);
 
     host_expect("a window DC is no memory DC", window != NULL && !window->memory);
 }

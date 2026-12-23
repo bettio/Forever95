@@ -47,7 +47,7 @@ GuiDc *gdi32_own_dc(const GuiCall *call, DWORD hdc)
         gdi32_metafile_refuse(call, hdc);
     }
 
-    return dc != NULL && dc->owner_tid == call->context.tid ? dc : NULL;
+    return dc != NULL && dc->owner_pid == call->context.pid ? dc : NULL;
 }
 
 /*

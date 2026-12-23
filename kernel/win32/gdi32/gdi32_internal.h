@@ -66,9 +66,10 @@ uint32_t gdi32_pack_bitmap(DWORD bitmap, uint8_t *out, uint32_t capacity);
 DWORD gdi32_colorref(GfxColor color);
 
 /*
- * The caller's own DC an HDC names, or NULL: a DC belongs to the thread that
- * got it. A metafile DC of the caller's ends the program here, as a call it
- * does not record (metafile.c).
+ * The program's own DC an HDC names, or NULL: any of its threads may use it,
+ * whichever got it (PROVISIONAL). Another program's is refused (PROVISIONAL).
+ * A metafile DC of the program's ends it here, as a call it does not record
+ * (metafile.c).
  */
 GuiDc *gdi32_own_dc(const GuiCall *call, DWORD hdc);
 

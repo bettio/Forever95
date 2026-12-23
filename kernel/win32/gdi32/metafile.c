@@ -426,7 +426,7 @@ bool gdi32_metafile_blt(DWORD hdc, const Gdi32Blt *blt, BOOL *done_out)
                                        (uint32_t) blt->x};
 
         done = append(global, &meta->metafile, META_DIBBITBLT, parameters, 9);
-    } else if (global != NULL && source != NULL && source->owner_tid == call.context.tid &&
+    } else if (global != NULL && source != NULL && source->owner_pid == call.context.pid &&
                source->memory && blt->stretch) {
         const uint32_t parameters[] = {low,
                                        high,
@@ -441,7 +441,7 @@ bool gdi32_metafile_blt(DWORD hdc, const Gdi32Blt *blt, BOOL *done_out)
 
         done = append_with_dib(global, &meta->metafile, META_DIBSTRETCHBLT, parameters,
                                DIBSTRETCHBLT_PARAMETERS, source->bitmap);
-    } else if (global != NULL && source != NULL && source->owner_tid == call.context.tid &&
+    } else if (global != NULL && source != NULL && source->owner_pid == call.context.pid &&
                source->memory) {
         const uint32_t parameters[] = {low,
                                        high,
@@ -1490,7 +1490,7 @@ BOOL WINAPI g32_PlayMetaFile(DWORD hdc, DWORD hmf)
     const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
     GlobalMemory *global = process_global_memory();
     bool target =
-        (dc != NULL && dc->owner_tid == call.context.tid) || metafile_dc_of(&call, hdc) != NULL;
+        (dc != NULL && dc->owner_pid == call.context.pid) || metafile_dc_of(&call, hdc) != NULL;
     GuiGdiMetafileInfo records = {0, 0, 0, 0};
 
     if (meta == NULL || global == NULL || !target ||

@@ -1020,8 +1020,7 @@ DWORD WINAPI g32_CreateCompatibleDC(DWORD hdc)
     gui_gateway_enter(&call, GuiOpGdiObject);
 
     if (hdc == 0 || gdi32_own_dc(&call, hdc) != NULL) {
-        GuiDc *dc =
-            gui_dc_create_memory(&user32_desktop()->dcs, call.context.pid, call.context.tid);
+        GuiDc *dc = gui_dc_create_memory(&user32_desktop()->dcs, call.context.pid);
 
         made = dc != NULL ? dc->hdc : 0;
     }
@@ -1051,7 +1050,7 @@ DWORD WINAPI g32_CreateICA(const char *lpszDriver, const char *lpszDevice, const
 
     gui_gateway_enter(&call, GuiOpGdiObject);
 
-    GuiDc *dc = gui_dc_create_memory(&user32_desktop()->dcs, call.context.pid, call.context.tid);
+    GuiDc *dc = gui_dc_create_memory(&user32_desktop()->dcs, call.context.pid);
 
     if (dc != NULL) {
         RECT nothing = {0, 0, 0, 0};

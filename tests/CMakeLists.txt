@@ -13648,6 +13648,14 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|mouse\\|"
         LABELS gui)
 
+    # DCs of a window that another thread made, and then another program: given,
+    # drawn through with the window's own origin and clip, painted with, and
+    # given back by any thread and with any window's handle, once.
+    forever95_add_w95t_test(Q113ODC
+        "68ff3628934e0b9456107c26d8db01142b3900834b9e9f4103876e2bfffc45ed"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        LABELS gui)
+
     # USER32's small calls of a viewer's setup and of MFC's programs: CopyIcon,
     # the help ids, WindowFromDC and DrawTextW, which only fails. Windows 95
     # still names the window of a DC given back to its cache; here that HDC
@@ -20162,6 +20170,51 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: parent: attached again yes\r"
             "APP_STDOUT: parent: still attached no\r"
             "APP_STDOUT: parent: the child gone, focus none, active none, capture none, cursor arrow\r"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # A program's DCs in the hands of another of its threads: drawn into, and a
+    # window painted whose background is owed; what ReleaseDC takes back and
+    # what it does not; GetWindowDC(NULL).
+    forever95_build_pe_fixture(
+        NAME app_user_dc_threads
+        SOURCE app_user_dc_threads.c
+        DEF kernel32_user_dc_threads.def
+        LIBRARIES
+            user32_user_dc_threads.def
+            gdi32_user_dc_threads.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE user_dc_threads_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.dc_threads
+        SUITE w95t.run
+        APP "${user_dc_threads_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "APP_STDOUT: other thread reads the memory DC yes"
+            "APP_STDOUT: other thread paints yes"
+            "APP_STDOUT: background left to it yes"
+            "APP_STDOUT: window told to erase no"
+            "APP_STDOUT: memory DC drawn into yes"
+            "APP_STDOUT: window's DC drawn into yes"
+            "APP_STDOUT: memory DC released no"
+            "APP_STDOUT: memory DC still there yes"
+            "APP_STDOUT: memory DC deleted yes"
+            "APP_STDOUT: released with no window's handle no"
+            "APP_STDOUT: window's DC still there yes"
+            "APP_STDOUT: released with another window's yes"
+            "APP_STDOUT: window's DC still there no"
+            "APP_STDOUT: gone window's DC released no"
+            "APP_STDOUT: gone window's DC released again no"
+            "APP_STDOUT: GetWindowDC(NULL) is the screen's yes"
+            "APP_STDOUT: and is released yes"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

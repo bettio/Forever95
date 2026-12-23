@@ -281,7 +281,10 @@ void user32_erase_area(const GuiCall *call, uint32_t hwnd, RECT area);
  * @brief What BeginPaint does: validate the update region, erase it if asked,
  * take a DC clipped to it, and describe it
  *
- * @return The DC, or 0 when there is no such window of the caller's or no DC
+ * Another thread than the window's own may paint it, and is given the DC
+ * alone: nothing is sent, so its background is the caller's to erase.
+ *
+ * @return The DC, or 0 when there is no such window or no DC
  */
 uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *paint);
 
