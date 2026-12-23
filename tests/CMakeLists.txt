@@ -26402,6 +26402,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: owners_woken PASS"
                 "CHECK: owners_back PASS"
                 "CHECK: owners_fullscreen PASS"
+            "CHECK: owners_told PASS"
                 "CHECK: owners_shown PASS"
                 "CHECK: owners_forgotten PASS"
                 "CHECK: owners_ended PASS"

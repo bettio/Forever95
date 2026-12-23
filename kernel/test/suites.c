@@ -4762,7 +4762,7 @@ static void run_display_owners_suite(const SuiteContext *context)
         {"owners_placed", APP_OWNERS_PLACED}, {"owners_woken", APP_OWNERS_WOKEN},
         {"owners_back", APP_OWNERS_BACK},     {"owners_fullscreen", APP_OWNERS_FULLSCREEN},
         {"owners_shown", APP_OWNERS_SHOWN},   {"owners_forgotten", APP_OWNERS_FORGOTTEN},
-        {"owners_ended", APP_OWNERS_ENDED},
+        {"owners_ended", APP_OWNERS_ENDED},   {"owners_told", APP_OWNERS_TOLD},
     };
 
     run_self_checking_application(context, owners_checks,

@@ -3024,6 +3024,7 @@
 #define APP_OWNERS_ENDED 0x0100
 #define APP_OWNERS_SHOWN 0x0200
 #define APP_OWNERS_FORGOTTEN 0x0400
+#define APP_OWNERS_TOLD 0x0800
 
 /* gui.arrange_owners, one bit per check on another thread's windows shown and arranged (ADR-728).
  */

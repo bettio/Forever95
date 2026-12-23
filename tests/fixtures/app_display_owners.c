@@ -12,8 +12,9 @@
  * its messages only when it is let. Until it looks its windows are where they
  * were; then it is asked how large each maximized one may be before any is
  * placed, so a window its program keeps small is never larger, and each is
- * told of its own placement and then of the screen. It reports what it found
- * in its exit status (ADR-029).
+ * told of its own placement and then of the screen. A thread that waits for
+ * messages alone is woken for either. It reports what it found in its exit
+ * status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -170,6 +171,7 @@ static int heard_count;
 static void *go;
 static void *done;
 static unsigned long woken;
+static unsigned long told;
 static unsigned char mode[DEVMODE_BYTES];
 
 static int which(void *window)
@@ -277,9 +279,9 @@ static unsigned long __stdcall owner(void *unused)
     pump();
     SetEvent(done);
 
-    /* Then one full-screen program's change and its end. */
+    /* Then one full-screen program's change, which places nothing, and its end. */
     for (turn = 0; turn < 2; turn++) {
-        WaitForSingleObject(go, INFINITE);
+        told |= MsgWaitForMultipleObjects(0, 0, 0, LONG_ENOUGH, QS_SENDMESSAGE);
         pump();
         SetEvent(done);
     }
@@ -331,12 +333,18 @@ static int change(unsigned long width, unsigned long height, unsigned long flags
            GetSystemMetrics(SM_CXSCREEN) == (int) width;
 }
 
-/* The second thread looks at its messages, and this one waits until it has. */
+/* Whether the second thread has looked at its messages, woken by them. */
+static int looked(void)
+{
+    return WaitForSingleObject(done, 2 * LONG_ENOUGH) == 0;
+}
+
+/* The second thread is let look at its messages, and this one waits until it has. */
 static int let_look(void)
 {
     SetEvent(go);
 
-    return WaitForSingleObject(done, LONG_ENOUGH) == 0;
+    return looked();
 }
 
 /* Where the plain window was last minimized and maximized, as GetWindowPlacement tells it. */
@@ -445,7 +453,7 @@ void mainCRTStartup(void)
      * goes as one that is not maximized does.
      */
     Sleep(50);
-    if (change(640, 480, 0) && WaitForSingleObject(done, 2 * LONG_ENOUGH) == 0) {
+    if (change(640, 480, 0) && looked()) {
         if (woken == 0) {
             checks |= APP_OWNERS_WOKEN;
         }
@@ -455,11 +463,16 @@ void mainCRTStartup(void)
         }
     }
 
-    if (change(800, 600, CDS_FULLSCREEN) && let_look() && rect_is(FILLS, -4, -4, 644, 484) &&
+    /* Nothing is placed, and yet the waiting thread is woken to hear of the screen. */
+    Sleep(50);
+    if (change(800, 600, CDS_FULLSCREEN) && looked() && rect_is(FILLS, -4, -4, 644, 484) &&
         rect_is(PLAIN, 41, 41, 281, 201) && first(PLAIN, WM_DISPLAYCHANGE) >= 0 &&
-        first(PLAIN, WM_WINDOWPOSCHANGING) < 0 && change(640, 480, CDS_FULLSCREEN) && let_look() &&
+        first(PLAIN, WM_WINDOWPOSCHANGING) < 0 && change(640, 480, CDS_FULLSCREEN) && looked() &&
         rect_is(PLAIN, 41, 41, 281, 201)) {
         checks |= APP_OWNERS_FULLSCREEN;
+        if (told == 0) {
+            checks |= APP_OWNERS_TOLD;
+        }
     }
 
     if (change(800, 600, 0) && let_look() && rect_is(PLAIN, -4, -4, 804, 604)) {

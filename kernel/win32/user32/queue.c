@@ -273,6 +273,7 @@ void user32_notify(const GuiWindow *window, uint32_t message, uint32_t wparam, u
     gui_unlock();
 
     if (left) {
+        queue->arrived |= QS_SENDMESSAGE;
         wake(queue);
     }
 }
@@ -1131,8 +1132,8 @@ static uint32_t queue_present(GuiQueue *queue)
     if (queue->posted_count != 0 || queue->quit) {
         present |= QS_POSTMESSAGE;
     }
-    /* What another thread handed over shows as its sends do, as on Windows 95. */
-    if (sends_head[queue - queues] != NULL || queue->handed_waits) {
+    /* What another thread handed over, or left word of, shows as its sends do. */
+    if (sends_head[queue - queues] != NULL || queue->handed_waits || queue->notice_count != 0) {
         present |= QS_SENDMESSAGE;
     }
     gui_lock();
