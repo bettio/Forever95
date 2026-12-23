@@ -1790,6 +1790,7 @@ static void free_family(const GuiCall *call, uint32_t hwnd, bool tell)
     user32_lock_forget(hwnd);
     user32_switch_forget(hwnd);
     user32_shell_forget(hwnd);
+    user32_hot_keys_forget_window(hwnd);
 
     window = user32_window(hwnd);
     if (window != NULL) {
@@ -3171,6 +3172,7 @@ size_t user32_live_kinds(User32LiveKind kinds[USER32_LIVE_KINDS])
         {"regions", user32_regions_held()},
         {"dde", user32_dde_live()},
         {"shell", user32_shell_live()},
+        {"hot keys", user32_hot_keys_live()},
     };
     /* clang-format on */
     _Static_assert(sizeof(all) / sizeof(all[0]) == USER32_LIVE_KINDS, "every kind is named");

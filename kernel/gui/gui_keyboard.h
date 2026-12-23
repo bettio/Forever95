@@ -71,6 +71,8 @@ typedef struct GuiKeyboard
     uint8_t state[GUI_KEY_COUNT];
     /* One bit a key: pressed since GetAsyncKeyState last asked about it. */
     uint8_t pressed[GUI_KEY_COUNT / 8U];
+    /* One bit a key: its last press was a hot key's, which no window was told of. */
+    uint8_t taken[GUI_KEY_COUNT / 8U];
     /* Alt went down and no other key has since; its release is a system key. */
     bool alt_alone;
 } GuiKeyboard;
@@ -112,11 +114,20 @@ uint16_t gui_keyboard_usage(uint32_t vk);
  * released with no key pressed since it went down; Alt released after
  * another key is a plain WM_KEYUP (Q13KEYS). The lParam's context bit is
  * whether Alt is held after the event, its previous bit whether the key was
- * down before it (always, for a release), and its repeat count 1.
+ * down before it (always, for a release), as far as the windows were told,
+ * and its repeat count 1.
  *
  * @return false for a key that makes no message: no virtual key
  */
 bool gui_keyboard_apply(GuiKeyboard *keyboard, const InputKeyEvent *event, GuiKeyStroke *out);
+
+/**
+ * @brief The press just applied is a hot key's: no window is told of it
+ *
+ * The key's next message says that it was up before, its release too
+ * (Q113HOTM, hot: 0x80570001).
+ */
+void gui_keyboard_take(GuiKeyboard *keyboard, uint32_t vk);
 
 /**
  * @brief Advance a key state past a key message retrieved

@@ -24,6 +24,7 @@
 #define USAGE_SEMICOLON 0x33U
 #define USAGE_CAPS 0x39U
 #define USAGE_F10 0x43U
+#define USAGE_F11 0x44U
 #define USAGE_RIGHT 0x4FU
 #define USAGE_NUM_LOCK 0x53U
 #define USAGE_KEYPAD_ENTER 0x58U
@@ -122,6 +123,37 @@ static void test_repeat(void)
     host_expect_u32("and no second toggle", keyboard.state['A'], GUI_KEY_DOWN | GUI_KEY_TOGGLED);
     out = stroke(&keyboard, USAGE_A, 0x1E, false);
     host_expect_u32("released, the toggle stays", keyboard.state['A'], GUI_KEY_TOGGLED);
+}
+
+/* Q113HOTM hot and held: a press nobody was told of is not behind the release. */
+static void test_taken(void)
+{
+    GuiKeyboard keyboard;
+    GuiKeyStroke out;
+
+    gui_keyboard_init(&keyboard);
+    out = stroke(&keyboard, USAGE_F11, 0x57, true);
+    gui_keyboard_take(&keyboard, out.vk);
+    host_expect("a key taken is down", (keyboard.state[out.vk] & GUI_KEY_DOWN) != 0);
+    out = stroke(&keyboard, USAGE_F11, 0x57, true);
+    host_expect_u32("a repeat is the first a window sees", out.lparam, 0x00570001U);
+    gui_keyboard_take(&keyboard, out.vk);
+    (void) stroke(&keyboard, USAGE_A, 0x1E, true);
+    out = stroke(&keyboard, USAGE_A, 0x1E, false);
+    host_expect_u32("another key was not taken", out.lparam, 0xC01E0001U);
+    out = stroke(&keyboard, USAGE_F11, 0x57, false);
+    host_expect_u32("its release says it was up", out.lparam, 0x80570001U);
+    (void) stroke(&keyboard, USAGE_F11, 0x57, true);
+    out = stroke(&keyboard, USAGE_F11, 0x57, false);
+    host_expect_u32("the next one does not", out.lparam, 0xC0570001U);
+
+    (void) stroke(&keyboard, USAGE_LEFT_ALT, 0x38, true);
+    out = stroke(&keyboard, USAGE_X, 0x2D, true);
+    gui_keyboard_take(&keyboard, out.vk);
+    out = stroke(&keyboard, USAGE_X, 0x2D, false);
+    host_expect_u32("Alt's context stays", out.lparam, 0xA02D0001U);
+    out = stroke(&keyboard, USAGE_LEFT_ALT, 0x38, false);
+    host_expect_u32("and Alt was not alone", out.message, WM_KEYUP);
 }
 
 /* Q13KEYS alt_x, alt and f10. */
@@ -488,6 +520,7 @@ void test_gui_keyboard(void)
     test_vk();
     test_plain_keys();
     test_repeat();
+    test_taken();
     test_system_keys();
     test_retrieve();
     test_chars();

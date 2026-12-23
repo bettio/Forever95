@@ -86,8 +86,46 @@ static void test_exhaustion(void)
     physmap_set_offset(0);
 }
 
+/* A table that grows from one frame to two, is refused more than there is, and is given back. */
+static void test_table_room(void)
+{
+    PhysAllocator allocator;
+    size_t size = 0;
+    size_t unchanged = 77;
+
+    with_ram(&allocator);
+
+    uint8_t *table = frame_table_room(NULL, 0, 100, &size, &allocator);
+
+    host_expect_u32("a hundred bytes take a frame", (uint32_t) size, PHYS_FRAME_SIZE);
+    host_expect("zeroed", is_zero(table, PHYS_FRAME_SIZE));
+    memset(table, 0x5A, PHYS_FRAME_SIZE);
+
+    uint8_t *grown = frame_table_room(table, size, size + 1, &size, &allocator);
+
+    host_expect_u32("a byte more takes two", (uint32_t) size, 2U * PHYS_FRAME_SIZE);
+    host_expect("what it held", grown[0] == 0x5A && grown[PHYS_FRAME_SIZE - 1] == 0x5A);
+    host_expect("zero past that", is_zero(grown + PHYS_FRAME_SIZE, PHYS_FRAME_SIZE));
+    host_expect_u32("the first frame given back", (uint32_t) frame_free_count(&allocator),
+                    RAM_FRAMES - 2);
+
+    host_expect("more than there is", frame_table_room(grown, size, (size_t) RAM_SIZE + 1,
+                                                       &unchanged, &allocator) == NULL);
+    host_expect("changes nothing", unchanged == 77 && grown[0] == 0x5A);
+    host_expect_u32("and keeps its frames", (uint32_t) frame_free_count(&allocator),
+                    RAM_FRAMES - 2);
+
+    host_expect("given back",
+                frame_table_room(grown, PHYS_FRAME_SIZE + 1U, 0, &unchanged, &allocator) == NULL);
+    host_expect_u32("whole frames, by the rows it held", (uint32_t) frame_free_count(&allocator),
+                    RAM_FRAMES);
+
+    physmap_set_offset(0);
+}
+
 void test_frames(void)
 {
     test_alloc();
     test_exhaustion();
+    test_table_room();
 }

@@ -350,7 +350,9 @@ extern "C" {
     X(WindowFromDC, 4, 572)                                                                        \
     X(SetWindowContextHelpId, 8, 507)                                                              \
     X(GetWindowContextHelpId, 4, 300)                                                              \
-    X(DrawTextW, 20, 168)
+    X(DrawTextW, 20, 168)                                                                          \
+    X(RegisterHotKey, 16, 429)                                                                     \
+    X(UnregisterHotKey, 8, 556)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

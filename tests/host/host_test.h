@@ -108,6 +108,8 @@ void test_path_compact(void);
 void test_format_message(void);
 void test_gui_prop(void);
 void test_gui_hook(void);
+void test_gui_table(void);
+void test_gui_hot_key(void);
 void test_gui_clipboard(void);
 void test_file_title(void);
 void test_ddraw_format(void);

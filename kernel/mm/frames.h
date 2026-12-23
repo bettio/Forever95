@@ -36,6 +36,21 @@ phys_error_t frame_alloc(PhysAllocator *allocator, uint32_t *out);
 void frame_free(PhysAllocator *allocator, uint32_t frame);
 
 /**
+ * @brief Room for a table that grows, whole frames at a time
+ *
+ * Takes the frames of @p bytes, holding the @p old_bytes at @p old and zero
+ * past them, then gives @p old back; with @p bytes 0 it only gives @p old
+ * back. @p old_bytes, a table's rows or its whole size, rounded up to a frame
+ * is what it was given.
+ *
+ * @param[out] size_out Receives the frames' size, at least @p bytes
+ * @param allocator The PhysAllocator they come from
+ * @return The table, or NULL when there is no memory, @p old kept as it was
+ */
+void *frame_table_room(void *old, size_t old_bytes, size_t bytes, size_t *size_out,
+                       void *allocator);
+
+/**
  * @brief Whole free frames left, the figure leak checks compare
  */
 size_t frame_free_count(const PhysAllocator *allocator);

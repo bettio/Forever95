@@ -462,6 +462,7 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
         panic("the shell's page could not be taken");
     }
     user32_region_init(&boot->allocator);
+    user32_hot_keys_init(&boot->allocator);
     user32_console_view_init();
 #endif
 }

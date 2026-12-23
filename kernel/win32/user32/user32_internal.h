@@ -742,6 +742,30 @@ bool user32_post(const GuiCall *call, const MSG *message);
 /** @brief Post to a window from no caller of its own, the time and pointer the post's */
 bool user32_post_window(uint32_t hwnd, uint32_t message, uint32_t wparam, uint32_t lparam);
 
+/** @brief The same for a thread, as a message with no window; its queue is made if it has none */
+bool user32_post_thread(uint32_t pid, uint32_t tid, uint32_t message, uint32_t wparam,
+                        uint32_t lparam);
+
+/**
+ * @brief Post WM_HOTKEY to whoever registered a key, if anybody did, with the
+ *        modifiers held now
+ *
+ * @return Whether the press is a hot key's, and so nobody else's
+ */
+bool user32_hot_key_pressed(uint32_t vk);
+
+/** @brief Where hot keys are kept: frames of @p allocator, while there are any */
+void user32_hot_keys_init(PhysAllocator *allocator);
+
+/** @brief Let a window's hot keys go with it */
+void user32_hot_keys_forget_window(uint32_t hwnd);
+
+/** @brief Let a thread's hot keys go with it, its windows' too */
+void user32_hot_keys_forget_thread(uint32_t tid);
+
+/** @brief How many hot keys there are */
+uint32_t user32_hot_keys_live(void);
+
 /* What a shell hook's message says happened (WH_SHELL's codes). */
 #define HSHELL_WINDOWCREATED 1U
 #define HSHELL_WINDOWDESTROYED 2U

@@ -251,10 +251,20 @@ static bool held(const uint8_t *state, uint32_t vk)
     return (state[vk] & GUI_KEY_DOWN) != 0;
 }
 
+static uint8_t key_bit(uint32_t vk)
+{
+    return (uint8_t) (1U << (vk % 8U));
+}
+
 /* Every press counts, a repeat's too (PROVISIONAL). */
 static void note_press(GuiKeyboard *keyboard, uint32_t vk)
 {
-    keyboard->pressed[vk / 8U] |= (uint8_t) (1U << (vk % 8U));
+    keyboard->pressed[vk / 8U] |= key_bit(vk);
+}
+
+void gui_keyboard_take(GuiKeyboard *keyboard, uint32_t vk)
+{
+    keyboard->taken[vk / 8U] |= key_bit(vk);
 }
 
 /* The scan code and extended bit the lParam carries, from the set 1 code the event keeps. */
@@ -280,7 +290,9 @@ bool gui_keyboard_apply(GuiKeyboard *keyboard, const InputKeyEvent *event, GuiKe
     }
 
     bool was_down = held(state, vk);
+    bool taken = (keyboard->taken[vk / 8U] & key_bit(vk)) != 0;
 
+    keyboard->taken[vk / 8U] &= (uint8_t) ~key_bit(vk);
     if (down) {
         if (!was_down) {
             state[vk] ^= GUI_KEY_TOGGLED;
@@ -314,7 +326,7 @@ bool gui_keyboard_apply(GuiKeyboard *keyboard, const InputKeyEvent *event, GuiKe
     if (alt) {
         out->lparam |= GUI_KEY_CONTEXT;
     }
-    if (was_down || !down) {
+    if ((was_down || !down) && !taken) {
         out->lparam |= GUI_KEY_PREVIOUS;
     }
     if (!down) {

@@ -875,6 +875,8 @@ void user32_thread_ended(uint32_t tid)
             }
         }
     }
+
+    user32_hot_keys_forget_thread(tid);
 }
 
 void user32_forget_window_queue(const GuiWindow *window)
@@ -1507,9 +1509,7 @@ BOOL WINAPI u32_PostMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
 BOOL WINAPI u32_PostThreadMessageA(DWORD idThread, DWORD Msg, DWORD wParam, DWORD lParam)
 {
     GuiCall call;
-    MSG message = {0, Msg, wParam, lParam, message_time(), pointer_now()};
     const Thread *target = thread_find(idThread);
-    bool posted = false;
 
     if (target == NULL || target->state == ThreadTerminated) {
         thread_set_last_error(ERROR_INVALID_THREAD_ID);
@@ -1518,16 +1518,7 @@ BOOL WINAPI u32_PostThreadMessageA(DWORD idThread, DWORD Msg, DWORD wParam, DWOR
 
     gui_gateway_enter(&call, GuiOpPostMessage);
 
-    GuiQueue *queue = queue_of(process_id(target->process), idThread, true);
-
-    if (queue != NULL) {
-        gui_lock();
-        posted = gui_queue_post(queue, &message);
-        gui_unlock();
-        if (posted) {
-            wake(queue);
-        }
-    }
+    bool posted = user32_post_thread(process_id(target->process), idThread, Msg, wParam, lParam);
 
     gui_gateway_leave(&call);
 
@@ -1551,6 +1542,27 @@ BOOL WINAPI u32_SetMessageQueue(LONG cMessagesMax)
     (void) cMessagesMax;
 
     return TRUE;
+}
+
+bool user32_post_thread(uint32_t pid, uint32_t tid, uint32_t message, uint32_t wparam,
+                        uint32_t lparam)
+{
+    GuiQueue *queue = queue_of(pid, tid, true);
+    MSG posted = {0, message, wparam, lparam, message_time(), pointer_now()};
+
+    if (queue == NULL) {
+        return false;
+    }
+
+    gui_lock();
+    bool left = gui_queue_post(queue, &posted);
+    gui_unlock();
+
+    if (left) {
+        wake(queue);
+    }
+
+    return left;
 }
 
 bool user32_post_window(uint32_t hwnd, uint32_t message, uint32_t wparam, uint32_t lparam)

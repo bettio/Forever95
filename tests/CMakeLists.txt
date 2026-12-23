@@ -291,6 +291,10 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_prop.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_hook.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_hook.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_table.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_table.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_hot_key.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_hot_key.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_prop.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_clipboard.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_clipboard.c"
@@ -536,7 +540,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_server tcpip_card rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_server tcpip_card rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -19494,6 +19498,54 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # Hot keys (ADR-665) between two programs: a key the other has is refused
+    # until it ends, one pressed while the other has the focus still comes and
+    # leaves the other its release alone, a thread's goes with it, and there
+    # may be hundreds, which the program's end takes.
+    forever95_build_pe_fixture(
+        NAME app_gui_hot_key
+        SOURCE app_gui_hot_key.c
+        DEF kernel32_gui_hot_key.def
+        LIBRARIES user32_gui_hot_key.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_hot_key_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.hot_key
+        SUITE w95t.run
+        APP "${gui_hot_key_fixture}"
+        LABELS "gui;win32"
+        TIMEOUT 60
+        EXPECT
+            "APP_STDOUT: parent: Ctrl+F11 1\r"
+            "APP_STDOUT: child: in front 1\r"
+            "APP_STDOUT: child: the parent's Ctrl+F11 0\r"
+            "APP_STDOUT: child: Ctrl+F12 1\r"
+            "APP_STDOUT: child: F7 1\r"
+            "APP_STDOUT: parent: child ready 1\r"
+            "APP_STDOUT: parent: the child's Ctrl+F12 0\r"
+            "APP_STDOUT: parent window: 00000312 00000001 007A0002\r"
+            "APP_STDOUT: child window: 00000101 0000007A 80570001\r"
+            "APP_STDOUT: child window: 00000312 00000005 007B0002\r"
+            "APP_STDOUT: child window: 00000101 0000007B 80580001\r"
+            "APP_STDOUT: child thread: 00000312 00000006 00760000\r"
+            "APP_STDOUT: parent: child ended 1\r"
+            "APP_STDOUT: parent: Ctrl+F12 after it 1\r"
+            "APP_STDOUT: parent: a thread's Alt+F8 1\r"
+            "APP_STDOUT: parent: Alt+F8 after it 1\r"
+            "APP_STDOUT: parent: more keys 637\r"
+            "APP_STDOUT: parent window: 00000312 00000A5C 00740006\r"
+            "APP_STDOUT: parent: of them let go 319\r"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "window: 00000100 0000007"
             "APP: fault"
             "PANIC:"
             "USER_EXCEPTION:")

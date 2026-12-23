@@ -171,13 +171,21 @@ static void follow_buttons(User32Desktop *state)
     gui_keyboard_button(&state->keyboard, VK_MBUTTON, (keys & MK_MBUTTON) != 0);
 }
 
-/* A key's message is decided as it happens, from the keyboard as it is then. */
+/*
+ * A key's message is decided as it happens, from the keyboard as it is then.
+ * A hot key's press goes no further: not to the focus, nor to a switch
+ * between windows (PROVISIONAL: Alt+Tab as a hot key was only registered).
+ */
 static void route_key(const InputEvent *event)
 {
     User32Desktop *state = user32_desktop();
     GuiKeyStroke stroke;
 
     if (!gui_keyboard_apply(&state->keyboard, &event->u.key, &stroke)) {
+        return;
+    }
+    if (event->u.key.pressed != 0 && user32_hot_key_pressed(stroke.vk)) {
+        gui_keyboard_take(&state->keyboard, stroke.vk);
         return;
     }
 
