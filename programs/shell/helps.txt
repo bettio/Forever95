@@ -63,4 +63,4 @@
 41059 EXPLORER:9091 Shows or hides the status bar.
 41060 EXPLORER:9092 Changes how the window shows things.
 41061 EXPLORER:9093 Reads the folder again.
-41218 EXPLORER:9250 Shows the version of Windows.
+41218 EXPLORER:9250 Shows what Forever95 is, and its licence.

@@ -16,6 +16,8 @@ GetForegroundWindow@0
 SystemParametersInfoA@16
 mouse_event@20
 keybd_event@16
+GetDC@4
+ReleaseDC@8
 IsIconic@4
 GetSystemMetrics@4
 GetWindowLongA@8

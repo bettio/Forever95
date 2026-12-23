@@ -102,7 +102,8 @@ void WinMainCRTStartup(void)
     MSG message;
 
     shell.instance = GetModuleHandleA(0);
-    shell.logo = LoadIconA(shell.instance, MAKEINTRESOURCEA(SHELL_ICON_LOGO));
+    shell.logo = LoadImageA(shell.instance, MAKEINTRESOURCEA(SHELL_ICON_LOGO), IMAGE_ICON,
+                            SHELL_LOGO_SIZE, SHELL_LOGO_SIZE, 0);
     shell.application = LoadIconA(0, IDI_APPLICATION);
     make_fonts();
 

@@ -1397,6 +1397,13 @@ static HMENU arrange_menu(const Folder *folder)
     return arrange;
 }
 
+/* One of the About strings into @p words, empty in a build that has none. */
+static void about_words(UINT id, char words[SHELL_STRING_ABOUT_SIZE])
+{
+    words[0] = '\0';
+    LoadStringA(GetModuleHandleA(0), id, words, SHELL_STRING_ABOUT_SIZE);
+}
+
 static HMENU make_menu(Folder *folder)
 {
     HMENU bar = CreateMenu();
@@ -1404,6 +1411,7 @@ static HMENU make_menu(Folder *folder)
     HMENU edit = CreatePopupMenu();
     HMENU view = CreatePopupMenu();
     HMENU help = CreatePopupMenu();
+    char about[SHELL_STRING_ABOUT_SIZE];
 
     /* File is filled as it opens. */
     AppendMenuA(file, MF_STRING, COMMAND_CLOSE, "&Close");
@@ -1431,7 +1439,8 @@ static HMENU make_menu(Folder *folder)
     AppendMenuA(view, ROW_UNBUILT, COMMAND_OPTIONS, "&Options...");
     AppendMenuA(help, MF_STRING, COMMAND_HELP_TOPICS, "&Help Topics");
     AppendMenuA(help, MF_SEPARATOR, 0, 0);
-    AppendMenuA(help, MF_STRING, COMMAND_ABOUT, "&About Windows 95");
+    about_words(SHELL_STRING_ABOUT_ITEM, about);
+    AppendMenuA(help, MF_STRING, COMMAND_ABOUT, about);
     folder->file_menu = file;
     folder->view_menu = view;
     AppendMenuA(bar, MF_POPUP, (UINT) (DWORD) file, "&File");
@@ -2289,10 +2298,15 @@ static BOOL command(Folder *folder, UINT id)
     case COMMAND_HELP_TOPICS:
         WinHelpA(folder->window, "WINDOWS.HLP", HELP_FINDER, 0);
         return TRUE;
-    case COMMAND_ABOUT:
-        /* Explorer's own name for the system: "About Windows", "Microsoft Windows" (pix W62). */
-        ShellAboutA(folder->window, "Windows", "", 0);
+    case COMMAND_ABOUT: {
+        char name[SHELL_STRING_ABOUT_SIZE];
+        char more[SHELL_STRING_ABOUT_SIZE];
+
+        about_words(SHELL_STRING_ABOUT_NAME, name);
+        about_words(SHELL_STRING_ABOUT_MORE, more);
+        ShellAboutA(folder->window, name, more, 0);
         return TRUE;
+    }
     case COMMAND_REFRESH:
         reload(folder);
         return TRUE;

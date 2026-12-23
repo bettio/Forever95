@@ -1,0 +1,3 @@
+# The About row of a folder window's Help menu, which is open, by its letter:
+# SHOTSW12 looks for the row by Windows 95's words and finds ours instead.
+tap a

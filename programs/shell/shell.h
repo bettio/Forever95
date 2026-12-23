@@ -49,6 +49,7 @@ typedef struct
 {
     HWND bar;
     HINSTANCE instance;
+    /* The Start button's, in its own small drawing, which no larger one scaled comes near. */
     HICON logo;
     /* What a window with no icon of its own shows. */
     HICON application;
@@ -60,6 +61,7 @@ typedef struct
 
 /* SHELL.EXE's own icons, by their numbers in its resources. */
 #define SHELL_ICON_LOGO 1
+#define SHELL_LOGO_SIZE 16
 #define SHELL_ICON_COMPUTER 2
 #define SHELL_ICON_BIN 3
 #define SHELL_ICON_PROGRAMS 4
@@ -80,6 +82,16 @@ typedef struct
 #define SHELL_BITMAP_BANNER 2
 /* The folder windows' toolbar strip, in both builds. */
 #define SHELL_BITMAP_TOOLBAR 3
+
+/*
+ * What a folder window's Help calls the system: its menu item, its box's
+ * name and what the box adds. A build with Windows 95's assets has the first
+ * two in Windows 95's words, and no third.
+ */
+#define SHELL_STRING_ABOUT_ITEM 64
+#define SHELL_STRING_ABOUT_NAME 65
+#define SHELL_STRING_ABOUT_MORE 66
+#define SHELL_STRING_ABOUT_SIZE 96
 
 /* The desktop's windows (desktop.c), made over the work area @p work. */
 BOOL shell_desktop_make(HINSTANCE instance, const RECT *work);

@@ -8,25 +8,25 @@
  * the API it calls.
  *
  * The shell's user (ADR-220): it shows three windows of its own, starts
- * SHELL.EXE, finds its taskbar where Explorer's is (-2,452 to 642,482) and
- * the work area it leaves, starts a second copy of itself from the Start
- * menu's Programs with the mouse and the keys, through the shortcut the
- * disk holds to C:\WINDOWS\CHILD.EXE, brings the first window and the
- * copy's to the front with their taskbar buttons, finds that the button of
- * the window in front leaves it as it is (run 9's A04), restores the copy's
- * window minimized off the screen (ARW_HIDE) with its button, finds the
- * topmost bar over a window moved onto it, chooses Minimize All Windows,
- * then Undo Minimize All, then Cascade from the band's menu, which take the
- * three windows with buttons and only those, finds the tooltips of the
- * Start button and the clock where Explorer puts them, opens the Start menu
- * with Ctrl+Esc over a window of its own and starts Run... with R, and ends
- * the shell, which gives minimized windows their desktop place back. Four buttons share the bar,
- * each in the order its window came; a hidden window, a tool window and an
- * owned one, made first, get none. Started as CHILD.EXE, it is that
- * second copy: a window that waits to be closed. The bar's children come
- * in Explorer's order, the Start button with no text of its own, and a
- * task button holds no text either (run 11's SHOTS shotc, shotti). It
- * reports in its exit status (ADR-029).
+ * SHELL.EXE, finds its taskbar where Explorer's is (-2,452 to 642,482), the
+ * work area it leaves and the ribbon on its Start button, starts a second
+ * copy of itself from the Start menu's Programs with the mouse and the keys,
+ * through the shortcut the disk holds to C:\WINDOWS\CHILD.EXE, brings the
+ * first window and the copy's to the front with their taskbar buttons, finds
+ * that the button of the window in front leaves it as it is (run 9's A04),
+ * restores the copy's window minimized off the screen (ARW_HIDE) with its
+ * button, finds the topmost bar over a window moved onto it, chooses
+ * Minimize All Windows, then Undo Minimize All, then Cascade from the band's
+ * menu, which take the three windows with buttons and only those, finds the
+ * tooltips of the Start button and the clock where Explorer puts them, opens
+ * the Start menu with Ctrl+Esc over a window of its own and starts Run...
+ * with R, and ends the shell, which gives minimized windows their desktop
+ * place back. Four buttons share the bar, each in the order its window came;
+ * a hidden window, a tool window and an owned one, made first, get none.
+ * Started as CHILD.EXE, it is that second copy: a window that waits to be
+ * closed. The bar's children come in Explorer's order, the Start button with
+ * no text of its own, and a task button holds no text either (run 11's SHOTS
+ * shotc, shotti). It reports in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -135,6 +135,9 @@ typedef struct
 } POINT;
 
 __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
+__declspec(dllimport) void *__stdcall GetDC(void *hWnd);
+__declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
+__declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
 __declspec(dllimport) int __stdcall IsIconic(void *hWnd);
 __declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
 __declspec(dllimport) void *__stdcall GetParent(void *hWnd);
@@ -216,6 +219,14 @@ __declspec(dllimport) void *__stdcall MapViewOfFile(void *hFileMappingObject,
 #define BAR_TOP 452
 #define BAR_MIDDLE (BAR_TOP + 15)
 #define START_X 29
+/* The Start button's picture, and two of the ribbon's pixels in it: coral left, sky right. */
+#define LOGO_X 6
+#define LOGO_Y 459
+#define RIBBON_ROW 7
+#define RIBBON_CORAL_X 2
+#define RIBBON_CORAL 0x004F5BE6UL
+#define RIBBON_SKY_X 13
+#define RIBBON_SKY 0x00CB9C57UL
 #define FIRST_BUTTON_X 122
 #define FOURTH_BUTTON_X 506
 /* With three buttons, 160 wide, the band is free from x 549 to 571. */
@@ -531,6 +542,22 @@ static int class_is(void *window, const char *name)
     return name[at] == '\0' && found[at] == '\0';
 }
 
+/* A local build with Windows 95's pictures has Windows 95's logo there. */
+static int logo_right(void)
+{
+#ifdef WINDOWS_95_PICTURES
+    return 1;
+#else
+    void *screen = GetDC(0);
+    int right = GetPixel(screen, LOGO_X + RIBBON_CORAL_X, LOGO_Y + RIBBON_ROW) == RIBBON_CORAL &&
+                GetPixel(screen, LOGO_X + RIBBON_SKY_X, LOGO_Y + RIBBON_ROW) == RIBBON_SKY;
+
+    ReleaseDC(0, screen);
+
+    return right;
+#endif
+}
+
 /*
  * Explorer's order of the bar's children: the Start button, no text of its
  * own, the notification area with its clock, the task band with its tabs;
@@ -583,6 +610,9 @@ static unsigned long use_shell(void *shell_process)
     }
 
     wait_pumping(POLL_WAIT_MS);
+    if (logo_right()) {
+        checks |= APP_SHELL_LOGO;
+    }
 
     start_first_program();
     child = find_shown(0, CHILD_TITLE);

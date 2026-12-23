@@ -14897,8 +14897,8 @@ if(FOREVER95_GUI)
         "|st=0x50000003|ex=0x00000004|tx=??" "|st=0x50000003|ex=0x00000004|tx=")
 
     function(shots_hold mode places minute disk)
-        cmake_parse_arguments(HOLD "" "UNTIL_LINE" "SKIP;REPLACE;MASK;LOCAL_WINDOWS;REGISTRY"
-                              ${ARGN})
+        cmake_parse_arguments(HOLD "" "UNTIL_LINE;INPUT_SCRIPT;INPUT_READY"
+                              "SKIP;REPLACE;MASK;LOCAL_WINDOWS;REGISTRY" ${ARGN})
         set(preset "${CMAKE_SOURCE_DIR}/tests/disks/w95t_shots_reg.txt")
         if(HOLD_REGISTRY)
             set(preset)
@@ -14914,6 +14914,11 @@ if(FOREVER95_GUI)
         if(HOLD_LOCAL_WINDOWS)
             set(windows LOCAL_WINDOWS ${HOLD_LOCAL_WINDOWS})
         endif()
+        set(input)
+        if(HOLD_INPUT_SCRIPT)
+            set(input INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/${HOLD_INPUT_SCRIPT}"
+                      INPUT_READY "${HOLD_INPUT_READY}")
+        endif()
         forever95_add_w95t_test(SHOTS${mode} "${shots_id}"
             SHELL
             PIXELS
@@ -14923,6 +14928,7 @@ if(FOREVER95_GUI)
             CASCADE ${places}
             RTC "2026-11-19T${minute}:00"
             ${until}
+            ${input}
             SKIP ${shots_skip} ${HOLD_SKIP}
             REPLACE ${shots_replace} ${HOLD_REPLACE}
             MASK ${shots_masks} ${HOLD_MASK}
@@ -14972,18 +14978,30 @@ if(FOREVER95_GUI)
     # Our words where SHELL32's are, in the about box and the confirmation
     # boxes, but in a build that carries Windows 95's (FOREVER95_WIN95_ABOUT).
     set(shots_about_words)
+    set(shots_about_row)
     set(shots_replace_words)
     set(shots_special_words)
     if(NOT FOREVER95_WIN95_ABOUT)
         set(shots_about_words
+            "|menu|f=binhelp|m=0|r=141,85,279,134|" "|menu|f=binhelp|m=0|r=141,85,268,134|"
+            "|tx=&About Windows 95" "|tx=&About Forever95"
             "|i=6|st=0x5000008C|ex=0x00000004|tx=Microsoft Windows"
-            "|i=6|st=0x5000008C|ex=0x00000004|tx=Windows"
+            "|i=6|st=0x5000008C|ex=0x00000004|tx="
             "|i=7|st=0x5000008C|ex=0x00000004|tx=Windows 95 "
             "|i=7|st=0x5000008C|ex=0x00000004|tx=Forever95"
             "|i=8|st=0x50000080|ex=0x00000004|tx=Copyright ? 1981-1996 Mi"
             "|i=8|st=0x50000080|ex=0x00000004|tx=Copyright ? 2026 Davide "
+            "|f=W62|i=9|st=0x50000080|ex=0x00000004|tx="
+            "|f=W62|i=9|st=0x50000080|ex=0x00000004|tx=An operating system for "
             "|i=11|st=0x50000080|ex=0x00000004|tx=User95"
             "|i=11|st=0x50000080|ex=0x00000004|tx=Apache-2.0 OR LGPL-2.1-o")
+        # SHOTS clicks the row that opens the box where it finds Windows 95's
+        # words. It says that ours are not them, and the harness types the
+        # row's letter then, while SHOTS waits for the box all the same.
+        set(shots_about_row
+            INPUT_SCRIPT about_row.script
+            INPUT_READY "|inmiss|what=About Windows 95|"
+            SKIP "\\|at\\|want=210,122\\|" "\\|inmiss\\|what=About Windows 95\\|")
         set(shots_replace_words
             "|tx=This folder already cont" "|tx=This folder already hold"
             "|tx=Would you like to replac" "|tx=Replace the file that is"
@@ -15000,10 +15018,12 @@ if(FOREVER95_GUI)
             "|tx=The file 'ReadOnly' is a" "|tx='ReadOnly' is a read-onl"
             "|tx=The file '%1' is a progr" "|tx='%1' is a program. Witho")
     endif()
-    # The bin's menus and the about box: its words are ours (Forever95, the
-    # copyright and the licence), its memory and resources this machine's, and
-    # its etched line has no WS_EX_STATICEDGE here (PROVISIONAL).
+    # The bin's menus and the about box: the words of both are ours (Forever95,
+    # what it is, the copyright and the licence), and the Help menu narrower for
+    # them; the box's memory and resources are this machine's, and its etched
+    # line has no WS_EX_STATICEDGE here (PROVISIONAL).
     shots_hold(W12 2 10:11 shots
+        ${shots_about_row}
         REPLACE "|i=5|st=0x40000003|ex=0x00000004|tx=?" "|i=5|st=0x40000003|ex=0x00000004|tx="
                 ${shots_about_words}
                 "|i=13|st=0x50000010|ex=0x00020004|tx=" "|i=13|st=0x50000010|ex=0x00000004|tx="
@@ -24101,14 +24121,20 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # SHELL.EXE used as a person would (ADR-186): its taskbar and work area,
     # a program started from its Start menu, each window brought to the
-    # front by its button, and Shut Down.
+    # front by its button, and Shut Down. A build with Windows 95's pictures
+    # has Windows 95's logo on the Start button.
+    set(gui_shell_pictures "")
+    if(FOREVER95_WIN95_ASSETS)
+        set(gui_shell_pictures DEFINES WINDOWS_95_PICTURES)
+    endif()
     forever95_build_pe_fixture(
         NAME app_gui_shell
         SOURCE app_gui_shell.c
         DEF kernel32_gui_shell.def
-        LIBRARIES user32_gui_shell.def
+        LIBRARIES user32_gui_shell.def gdi32_gui_shell.def
         PROFILE minimal
         GUI
+        ${gui_shell_pictures}
         OUT_VARIABLE gui_shell_fixture)
 
     get_property(shell_disk GLOBAL PROPERTY FOREVER95_DISK_shell)
@@ -24230,6 +24256,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: shell_tips PASS"
             "CHECK: shell_start_keys PASS"
             "CHECK: shell_tree PASS"
+            "CHECK: shell_logo PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"
@@ -24959,7 +24986,12 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # SHELL.EXE's folder windows' bars and menus (ADR-227): the toolbar and its
     # tips, the address box and a pick from it, the context menus, a row's
-    # help in the status bar, and the toolbar kept.
+    # help in the status bar, Help's About and what it calls the system, in
+    # Windows 95's words with its assets (ADR-610), and the toolbar kept.
+    set(folder_bars_words "")
+    if(FOREVER95_WIN95_ASSETS)
+        set(folder_bars_words DEFINES WINDOWS_95_ABOUT)
+    endif()
     forever95_build_pe_fixture(
         NAME app_gui_folder_bars
         SOURCE app_gui_folder_bars.c
@@ -24967,6 +24999,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         LIBRARIES user32_gui_folder_bars.def shell32_gui_folder_bars.def
         PROFILE minimal
         GUI
+        ${folder_bars_words}
         OUT_VARIABLE gui_folder_bars_fixture)
 
     forever95_add_qemu_test(
@@ -24989,6 +25022,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: folder_bars_tree PASS"
             "CHECK: folder_bars_address_tip PASS"
             "CHECK: folder_bars_verb_help PASS"
+            "CHECK: folder_bars_about PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

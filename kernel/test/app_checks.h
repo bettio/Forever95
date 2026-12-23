@@ -2711,6 +2711,7 @@
 #define APP_FOLDER_BARS_TREE 0x0100
 #define APP_FOLDER_BARS_ADDRESS_TIP 0x0200
 #define APP_FOLDER_BARS_VERB_HELP 0x0400
+#define APP_FOLDER_BARS_ABOUT 0x0800
 
 /* gui.folder_files, one bit per check of changing files in SHELL.EXE's folder windows. */
 #define APP_FOLDER_FILES_RENAMED 0x0001
@@ -3446,6 +3447,7 @@
 #define APP_SHELL_TIPS 0x0080
 #define APP_SHELL_START_KEYS 0x0100
 #define APP_SHELL_TREE 0x0200
+#define APP_SHELL_LOGO 0x0400
 
 /* gui.topmost: the topmost band (ADR-187). */
 #define APP_TOPMOST_CREATE 0x0001

@@ -699,17 +699,19 @@ set(FOREVER95_CONSOLE_PROGRAM "${program}" PARENT_SCOPE)
 
 # SHELL.EXE, the optional shell: a taskbar with a Start menu, a button for
 # each program's window and a clock (ADR-186). Only the images that name it
-# as their shell carry it. Its icon is drawn here, as character art.
+# as their shell carry it. Its icon, which its Start button shows too, is the
+# system's logo, drawn from the kernel's art.
 set(shell_made "${CMAKE_CURRENT_BINARY_DIR}/shell")
 set(shell_art "${CMAKE_CURRENT_SOURCE_DIR}/shell/art")
+set(system_logo "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/winlogo")
 set(shell_icon "${shell_made}/shell.ico")
 add_custom_command(
     OUTPUT "${shell_icon}"
     COMMAND ${CMAKE_COMMAND} -E make_directory "${shell_made}"
     COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/program_art.py" ico
-            "${shell_art}/shell.txt" "${shell_art}/shell16.txt" "${shell_icon}"
+            "${system_logo}.txt" "${system_logo}16.txt" "${shell_icon}"
     DEPENDS "${CMAKE_SOURCE_DIR}/tools/program_art.py" "${CMAKE_SOURCE_DIR}/tools/icon_gen.py"
-            "${shell_art}/shell.txt" "${shell_art}/shell16.txt"
+            "${system_logo}.txt" "${system_logo}16.txt"
     COMMENT "Drawing the shell's icon"
     VERBATIM)
 # Each of the shell's pictures: its number, the art it is drawn from and the
@@ -736,12 +738,21 @@ if(FOREVER95_WIN95_ASSETS AND EXISTS "${shell_win95}/MANIFEST")
     list(APPEND shell_icons "${shell_win95}/logo.bmp" "${shell_win95}/banner.bmp")
     string(APPEND shell_rc_lines "1 BITMAP \"${shell_win95}/logo.bmp\"\n"
                                  "2 BITMAP \"${shell_win95}/banner.bmp\"\n")
+    # What a folder window's Help calls the system (SHELL_STRING_ABOUT_ in shell.h):
+    # Explorer's words, "About Windows 95" and a box named "About Windows" (pix W62).
+    string(APPEND shell_rc_lines "STRINGTABLE\nBEGIN\n    64, \"&About Windows 95\"\n"
+                                 "    65, \"Windows\"\nEND\n")
 else()
     set(shell_icons "${shell_icon}")
     set(shell_rc_lines "1 ICON \"${shell_icon}\"\n")
+    # Nothing follows the '#', so the box leaves its first line empty: its
+    # second names the system already.
+    string(APPEND shell_rc_lines
+        "STRINGTABLE\nBEGIN\n    64, \"&About Forever95\"\n    65, \"Forever95#\"\n"
+        "    66, \"An operating system for DOS and classic Windows applications\"\nEND\n")
     foreach(picture IN ITEMS "2:computer:shell" "3:bin:shell" "4:folder:shell" "5:document:shell"
                              "6:settings:shell" "7:document:shell" "8:run:shell" "9:computer:shell"
-                             "10:folder:shell" "11:document:shell" "12:shell:shell"
+                             "10:folder:shell" "11:document:shell" "12:taskbar:shell"
                              "13:binfull:shell" "14:control_panel:shell")
         string(REPLACE ":" ";" parts "${picture}")
         list(GET parts 0 number)

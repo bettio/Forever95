@@ -7544,6 +7544,7 @@ static void run_folder_bars_checks(const SuiteContext *context)
         {"folder_bars_tree", APP_FOLDER_BARS_TREE},
         {"folder_bars_address_tip", APP_FOLDER_BARS_ADDRESS_TIP},
         {"folder_bars_verb_help", APP_FOLDER_BARS_VERB_HELP},
+        {"folder_bars_about", APP_FOLDER_BARS_ABOUT},
     };
 
     run_volume_checks(context, bars_checks, sizeof(bars_checks) / sizeof(bars_checks[0]), 2, false);
@@ -8259,6 +8260,7 @@ static void run_gui_taskbar_checks(const SuiteContext *context)
         {"shell_tips", APP_SHELL_TIPS},
         {"shell_start_keys", APP_SHELL_START_KEYS},
         {"shell_tree", APP_SHELL_TREE},
+        {"shell_logo", APP_SHELL_LOGO},
     };
 
     run_volume_checks(context, shell_checks, sizeof(shell_checks) / sizeof(shell_checks[0]), 2,

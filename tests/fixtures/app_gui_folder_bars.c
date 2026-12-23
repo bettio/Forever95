@@ -19,7 +19,8 @@
  * bar's Edit with Paste and Paste Shortcut grayed and disabled (SW11 menui
  * st=3), Cut grayed alone; a menu row's
  * help in the status bar's simple part; the address box's tip, centred under it
- * and quick to come once a button's tip has shown; and the toolbar kept for the next
+ * and quick to come once a button's tip has shown; Help's About row and its box,
+ * which call the system by its name; and the toolbar kept for the next
  * open. The bars are COMCTL32's as Explorer makes them (run 11's SHOTS
  * shotc, shotcs, shotbi): the status bar draws its own grip, which answers
  * HTBOTTOMRIGHT, with no window there; the toolbar, CCS_TOP and a tool
@@ -123,6 +124,9 @@ __declspec(dllimport) void *__stdcall GetMenu(void *hWnd);
 __declspec(dllimport) void *__stdcall GetSubMenu(void *hMenu, int nPos);
 __declspec(dllimport) unsigned int __stdcall GetMenuState(void *hMenu, unsigned int uId,
                                                          unsigned int uFlags);
+__declspec(dllimport) int __stdcall GetMenuStringA(void *hMenu, unsigned int uIDItem,
+                                                   char *lpString, int nMaxCount,
+                                                   unsigned int uFlag);
 __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned long dx,
                                                  unsigned long dy, unsigned long dwData,
                                                  unsigned long dwExtraInfo);
@@ -136,6 +140,7 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
 #define CB_GETITEMDATA 0x0150U
 #define COMMAND_PASTE 28698U
 #define COMMAND_PASTE_SHORTCUT 28700U
+#define COMMAND_ABOUT 41218U
 #define COMMAND_CUT 28696U
 #define MF_DISABLED 0x0002U
 #define COMMAND_NEW_FOLDER 30793U
@@ -187,6 +192,18 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
 #define WAIT_MS 5000UL
 #define POLL_MS 20UL
 #define CABINET "CabinetWClass"
+#define DIALOG "#32770"
+
+#ifdef WINDOWS_95_ABOUT
+/* A local build with Windows 95's assets keeps Windows 95's words (programs/CMakeLists.txt). */
+#define ABOUT_ITEM "&About Windows 95"
+#define ABOUT_CAPTION "About Windows"
+#else
+#define ABOUT_ITEM "&About Forever95"
+#define ABOUT_CAPTION "About Forever95"
+#define ABOUT_SYSTEM "Forever95"
+#define ABOUT_MORE "An operating system for DOS and classic Windows applications"
+#endif
 
 static unsigned long *page;
 
@@ -200,10 +217,10 @@ static int same(const char *a, const char *b)
     return *a == *b;
 }
 
-static void *shown(const char *caption)
+static void *shown_as(const char *window_class, const char *caption)
 {
     for (unsigned long waited = 0; waited < WAIT_MS; waited += POLL_MS) {
-        void *window = FindWindowA(CABINET, caption);
+        void *window = FindWindowA(window_class, caption);
 
         if (window != 0 && IsWindowVisible(window)) {
             return window;
@@ -212,6 +229,11 @@ static void *shown(const char *caption)
     }
 
     return 0;
+}
+
+static void *shown(const char *caption)
+{
+    return shown_as(CABINET, caption);
 }
 
 static int gone(const char *caption)
@@ -306,6 +328,43 @@ static int menu_closed(void)
 
         if (popup == 0 || !IsWindowVisible(popup)) {
             return 1;
+        }
+        Sleep(POLL_MS);
+    }
+
+    return 0;
+}
+
+/*
+ * @p window's About box is named after the system, names it once and says
+ * what it is; then it is closed.
+ */
+static int about_right(void *window)
+{
+    void *help = GetSubMenu(GetMenu(window), 3);
+    char item[32];
+    void *box;
+    int right;
+
+    item[0] = '\0';
+    GetMenuStringA(help, COMMAND_ABOUT, item, sizeof(item), 0);
+    /* By its keys: a command posted now could come before the last menu's Esc. */
+    keybd_event(VK_MENU, 0, 0, 0);
+    keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0);
+    key('H');
+    key('A');
+    box = shown_as(DIALOG, ABOUT_CAPTION);
+    right = same(item, ABOUT_ITEM) && box != 0;
+#ifndef WINDOWS_95_ABOUT
+    void *system = FindWindowExA(box, 0, "Static", ABOUT_SYSTEM);
+
+    right = right && system != 0 && FindWindowExA(box, system, "Static", ABOUT_SYSTEM) == 0 &&
+            FindWindowExA(box, 0, "Static", ABOUT_MORE) != 0;
+#endif
+    PostMessageA(box, WM_CLOSE, 0, 0);
+    for (unsigned long waited = 0; waited < WAIT_MS; waited += POLL_MS) {
+        if (FindWindowA(DIALOG, ABOUT_CAPTION) == 0) {
+            return right;
         }
         Sleep(POLL_MS);
     }
@@ -591,6 +650,10 @@ void mainCRTStartup(void)
     key(VK_ESCAPE);
     if (verb_helped) {
         checks |= APP_FOLDER_BARS_VERB_HELP;
+    }
+
+    if (about_right(window)) {
+        checks |= APP_FOLDER_BARS_ABOUT;
     }
 
     /* Closed with its toolbar shown, it opens with it again (SHOTSV6:128). */
