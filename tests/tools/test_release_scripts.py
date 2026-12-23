@@ -39,6 +39,8 @@ machine's CD read only and booted; --d FILE the person's own D:, raw or qcow2
 by its name, kept (neither snapshot=on nor read only); --cd, KVM, options.
 The machines of these three have a network card on a network of QEMU's own
 (ADR-699), and none at all with --no-network, which the guide tells of.
+Every machine has QEMU's monitor in its window, and a disk that can hold what
+the monitor saves: the live CD's PC, which has none, one that it does not see.
 """
 import os
 import shlex
@@ -81,6 +83,14 @@ def check_network(templates, name, folder, expect, *program):
            f"--no-network leaves the machine {words}")
     with open(os.path.join(templates, name, "README.txt"), encoding="utf-8") as guide:
         expect("\n  --no-network\n" in guide.read(), "README.txt does not explain --no-network")
+
+
+def check_monitor(folder, expect, *program):
+    words, _ = run(folder, "run-qemu.sh", *program)
+    expect("-monitor" in words and words[words.index("-monitor") + 1] == "vc",
+           f"QEMU's monitor is not in its window: {words}")
+    kept = [drive for drive in drives(words) if drive.get("snapshot") == "on"]
+    expect(len(kept) == 1, f"no disk, or more than one, for what the monitor saves: {kept}")
 
 
 def check_setup(templates, work, failures):
@@ -165,6 +175,7 @@ def check_setup(templates, work, failures):
     expect(status != 0, "a --cd without a file is taken")
     _, status = run(folder, "run-qemu.sh", "--cd")
     expect(status != 0, "a --cd with nothing after it is taken")
+    check_monitor(folder, expect)
 
 
 def check_qemu(templates, work, failures):
@@ -263,6 +274,7 @@ def check_qemu(templates, work, failures):
                              capture_output=True, text=True).stdout.split()
     expect(listing == ["local/nt4/winmine"], f"--list lists {listing}")
     check_network(templates, "qemu", folder, expect, local)
+    check_monitor(folder, expect, local)
 
 
 def check_live(templates, work, failures):
@@ -286,7 +298,9 @@ def check_live(templates, work, failures):
     expect(cd.get("file") == os.path.join(folder, "forever95-live.iso")
            and cd.get("media") == "cdrom" and cd.get("readonly") == "on",
            "the live CD is not a read-only CD in the secondary master")
+    unseen = by_index.pop(None, {})
     expect(set(by_index) == {"2"}, f"drives other than the CD: {sorted(by_index)}")
+    expect(unseen.get("if") == "none", f"the PC sees a disk: {unseen}")
     expect(words[words.index("-boot") + 1] == "d" if "-boot" in words else False,
            "the PC does not boot its CD")
     expect("-snapshot" not in words and "-kernel" not in words, "not a boot from the CD alone")
@@ -302,6 +316,7 @@ def check_live(templates, work, failures):
     _, status = run(folder, "run-qemu.sh", "--cd", os.path.join(work, "missing.iso"))
     expect(status != 0, "a --cd without a file is taken")
     check_network(templates, "live", folder, expect)
+    check_monitor(folder, expect)
 
 
 def check_preinstalled(templates, work, failures):
@@ -355,6 +370,7 @@ def check_preinstalled(templates, work, failures):
     _, status = run(folder, "run-qemu.sh", "--d", os.path.join(work, "missing.qcow2"))
     expect(status != 0, "a --d without a disk is taken")
     check_network(templates, "preinstalled-assets", folder, expect)
+    check_monitor(folder, expect)
 
 
 def main():

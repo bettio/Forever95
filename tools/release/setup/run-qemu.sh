@@ -66,6 +66,8 @@ case ${SOUND:-pa} in
     *) sound=(-audiodev "${SOUND:-pa},id=sound0" -device sb16,audiodev=sound0) ;;
 esac
 
+# QEMU leaves its monitor out once there is a -qmp: -monitor vc puts it back in
+# its window, for README.txt's saved points.
 command=("$qemu" ${accelerator[@]+"${accelerator[@]}"}
     -m "${MEMORY:-64}" -vga std
     -drive "file=$here/machine-$machine.img,format=raw,if=ide,index=0,snapshot=on"
@@ -74,7 +76,7 @@ command=("$qemu" ${accelerator[@]+"${accelerator[@]}"}
     ${sound[@]+"${sound[@]}"}
     -boot order=cd
     -chardev "stdio,id=serial0,logfile=$run/serial.log" -serial chardev:serial0
-    -qmp "unix:$run/qmp.sock,server=on,wait=off"
+    -qmp "unix:$run/qmp.sock,server=on,wait=off" -monitor vc
     ${extra[@]+"${extra[@]}"})
 
 if [ "$print" = yes ]; then

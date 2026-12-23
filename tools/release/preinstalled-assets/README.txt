@@ -63,7 +63,8 @@ Going back
   Quitting QEMU throws C:'s changes away. Within a run, QEMU's monitor
   (Ctrl+Alt+2 in its window, Ctrl+Alt+1 to come back) saves and restores the
   whole machine: savevm NAME, then loadvm NAME. With --d the saved points are
-  kept in your D: until you delete them (qemu-img snapshot -d NAME).
+  kept in your D: until you delete them (qemu-img snapshot -d NAME), and D:
+  has to be a .qcow2: a raw disk cannot hold them.
 
 When something hangs
   Leave QEMU running. serial.log holds what the machine wrote to its serial

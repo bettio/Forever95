@@ -66,15 +66,19 @@ case ${SOUND:-pa} in
     *) sound=(-audiodev "${SOUND:-pa},id=sound0" -device sb16,audiodev=sound0) ;;
 esac
 
+# QEMU leaves its monitor out once there is a -qmp: -monitor vc puts it back in
+# its window, for README.txt's saved points. They need a disk to go to, and the
+# PC has none: QEMU gets one the PC does not see, in a temporary file.
 command=("$qemu" ${accelerator[@]+"${accelerator[@]}"}
     -m "${MEMORY:-256}" -vga std
     -drive "file=$here/forever95-live.iso,format=raw,if=ide,index=2,media=cdrom,readonly=on"
     ${second_cd[@]+"${second_cd[@]}"}
+    -drive "if=none,file=null-co://,format=raw,snapshot=on"
     -boot d
     ${sound[@]+"${sound[@]}"}
     "${network[@]}"
     -chardev "stdio,id=serial0,logfile=$run/serial.log" -serial chardev:serial0
-    -qmp "unix:$run/qmp.sock,server=on,wait=off"
+    -qmp "unix:$run/qmp.sock,server=on,wait=off" -monitor vc
     ${extra[@]+"${extra[@]}"})
 
 if [ "$print" = yes ]; then
