@@ -5,3 +5,6 @@ REGEDIT4
 "MouseSpeed"="1"
 "MouseThreshold1"="5"
 "MouseThreshold2"="9"
+
+[HKEY_USERS\.Default\Control Panel\Desktop]
+"WheelScrollLines"="5"

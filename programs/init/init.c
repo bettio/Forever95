@@ -224,9 +224,25 @@ static void restore_mode(void)
 }
 
 /*
+ * A setting as the last session left it, given back with no flags, so that
+ * nothing is written and no window told. A boot without USER32 has none to set.
+ */
+static void restore_setting(UINT action, UINT number, void *value)
+{
+    HINSTANCE user32 = LoadLibraryA("USER32.DLL");
+    SystemParametersInfoAProcedure set =
+        user32 != 0
+            ? (SystemParametersInfoAProcedure) GetProcAddress(user32, "SystemParametersInfoA")
+            : 0;
+
+    if (set != 0) {
+        set(action, number, value, 0);
+    }
+}
+
+/*
  * The wallpaper the last session left in the Desktop key, set again before
- * the shell starts, as Windows 95 shows it from its start (ADR-254). A boot
- * without USER32 has none to set.
+ * the shell starts, as Windows 95 shows it from its start (ADR-254).
  */
 static void restore_wallpaper(void)
 {
@@ -234,8 +250,6 @@ static void restore_wallpaper(void)
     DWORD size = sizeof(path);
     DWORD type = 0;
     HKEY key;
-    HINSTANCE user32;
-    SystemParametersInfoAProcedure set;
 
     if (RegCreateKeyA(HKEY_CURRENT_USER, "Control Panel\\Desktop", &key) != ERROR_SUCCESS) {
         return;
@@ -247,17 +261,11 @@ static void restore_wallpaper(void)
     if (found != ERROR_SUCCESS || type != REG_SZ || path[0] == '\0') {
         return;
     }
-    user32 = LoadLibraryA("USER32.DLL");
-    set = user32 != 0 ? (SystemParametersInfoAProcedure) GetProcAddress(user32,
-                                                                       "SystemParametersInfoA")
-                      : 0;
-    if (set != 0) {
-        set(SPI_SETDESKWALLPAPER, 0, path, 0);
-    }
+    restore_setting(SPI_SETDESKWALLPAPER, 0, path);
 }
 
 /*
- * A number the Mouse key holds as text, or @p missing when it holds none by
+ * A number a key holds as text, or @p missing when it holds none by
  * @p name: digits up to anything else, after spaces and a sign (PROVISIONAL:
  * no run has given Windows 95 anything but digits).
  */
@@ -292,16 +300,13 @@ static int kept_number(HKEY key, const char *name, int missing)
  * How far a quick move takes the pointer, as the last session left it in the
  * Mouse key, in force from this one's start: each value alone has Windows
  * 95's own in place of a missing one, and only speed 2 has a use for the
- * second threshold, which is 0 for any other (Q112RD1, Q112RD2). Set with no
- * flags, so that nothing is written back and no window told. With no key,
+ * second threshold, which is 0 for any other (Q112RD1, Q112RD2). With no key,
  * USER32 starts at that setting by itself.
  */
 static void restore_mouse(void)
 {
     int setting[3];
     HKEY key;
-    HINSTANCE user32;
-    SystemParametersInfoAProcedure set;
 
     if (RegOpenKeyA(HKEY_CURRENT_USER, "Control Panel\\Mouse", &key) != ERROR_SUCCESS) {
         return;
@@ -310,14 +315,26 @@ static void restore_mouse(void)
     setting[0] = kept_number(key, "MouseThreshold1", 2);
     setting[1] = setting[2] == 2 ? kept_number(key, "MouseThreshold2", 10) : 0;
     RegCloseKey(key);
+    restore_setting(SPI_SETMOUSE, 0, setting);
+}
 
-    user32 = LoadLibraryA("USER32.DLL");
-    set = user32 != 0
-              ? (SystemParametersInfoAProcedure) GetProcAddress(user32, "SystemParametersInfoA")
-              : 0;
-    if (set != 0) {
-        set(SPI_SETMOUSE, 0, setting, 0);
+/*
+ * How many lines a notch of the wheel scrolls, as the last session left it in
+ * the Desktop key, a page as -1. With none there USER32 has its own number.
+ * Introduced in Windows NT 4.0; not in Windows 95.
+ */
+static void restore_wheel(void)
+{
+    static const char name[] = "WheelScrollLines";
+    HKEY key;
+
+    if (RegOpenKeyA(HKEY_CURRENT_USER, "Control Panel\\Desktop", &key) != ERROR_SUCCESS) {
+        return;
     }
+    if (RegQueryValueExA(key, name, 0, 0, 0, 0) == ERROR_SUCCESS) {
+        restore_setting(SPI_SETWHEELSCROLLLINES, (UINT) kept_number(key, name, 0), 0);
+    }
+    RegCloseKey(key);
 }
 
 /*
@@ -329,20 +346,12 @@ static void restore_mouse(void)
 static void restore_pattern(void)
 {
     static char pattern[MAX_PATH];
-    HINSTANCE user32;
-    SystemParametersInfoAProcedure set;
 
     GetPrivateProfileStringA("Desktop", "Pattern", "", pattern, sizeof(pattern), "WIN.INI");
     if (pattern[0] == '\0' || lstrcmpiA(pattern, "(None)") == 0) {
         return;
     }
-    user32 = LoadLibraryA("USER32.DLL");
-    set = user32 != 0
-              ? (SystemParametersInfoAProcedure) GetProcAddress(user32, "SystemParametersInfoA")
-              : 0;
-    if (set != 0) {
-        set(SPI_SETDESKPATTERN, 0, 0, 0);
-    }
+    restore_setting(SPI_SETDESKPATTERN, 0, 0);
 }
 
 /*
@@ -432,6 +441,7 @@ void mainCRTStartup(void)
     supervise_start();
     restore_mode();
     restore_mouse();
+    restore_wheel();
     restore_pattern();
     restore_wallpaper();
 

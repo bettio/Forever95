@@ -33,6 +33,9 @@ typedef struct GuiPointerSpeed
 #define GUI_POINTER_THRESHOLD 2U
 #define GUI_POINTER_SPEED 1U
 
+/* How many lines a notch of the wheel scrolls, with nothing kept (Windows NT 4.0's). */
+#define GUI_WHEEL_LINES 3U
+
 /*
  * The pointer as the window system follows it (ADR-083). Devices report
  * motion; the pointer is where that motion has taken it, from the middle of

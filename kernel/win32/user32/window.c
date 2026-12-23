@@ -129,6 +129,7 @@ User32Desktop *user32_desktop(void)
 
         desktop->work_area = bounds;
         gui_pointer_init(&desktop->pointer, bounds);
+        desktop->wheel_lines = GUI_WHEEL_LINES;
         gfx_cursor_init(&desktop->cursor, gfx_cursor_system(GfxCursorArrow));
         gui_input_queue_init(&desktop->input);
         gui_keyboard_init(&desktop->keyboard);

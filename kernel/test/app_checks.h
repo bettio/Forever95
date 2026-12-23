@@ -2150,6 +2150,12 @@
 #define APP_GUI_WHEEL_CALL 0x0800
 #define APP_GUI_WHEEL_PRESENT 0x1000
 
+/* gui.wheel_lines: how many lines a notch of the wheel scrolls (ADR-634). */
+#define APP_GUI_WHEEL_LINES_START 0x0001
+#define APP_GUI_WHEEL_LINES_SET 0x0002
+#define APP_GUI_WHEEL_LINES_KEPT 0x0004
+#define APP_GUI_WHEEL_LINES_TOLD 0x0008
+
 /* gui.menu_timers, one bit per check the menu-loop timers program makes (C2, Q48CCA). */
 #define APP_GUI_MENU_TIMERS_INSIDE 0x0001
 #define APP_GUI_MENU_TIMERS_IDLE 0x0002

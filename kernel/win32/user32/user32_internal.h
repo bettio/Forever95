@@ -93,6 +93,8 @@ typedef struct User32Desktop
     /* The system-modal window (ADR-294): no pointer record lands outside it; or 0. */
     uint32_t system_modal;
     GuiPointer pointer;
+    /* SPI_SETWHEELSCROLLLINES's: the lines a notch of the wheel scrolls, 0xFFFFFFFF for a page. */
+    uint32_t wheel_lines;
     /* Where ClipCursor keeps the pointer, when it does. */
     RECT cursor_clip;
     bool cursor_clipped;

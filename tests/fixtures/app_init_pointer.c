@@ -15,6 +15,8 @@
  *   /s  speed 2 alone: the thresholds are Windows 95's 2 and 10;
  *   /n  a first threshold of -1, which no move passes; a setting below 0 is
  *       then saved with its sign.
+ * The lines a notch of the wheel scrolls are in force too: 5 kept by /k, a
+ * page by /n as -1, and Windows NT 4.0's 3 where /s keeps none.
  * The shell ends with 0 when all of it holds, else with a bit for each part
  * that does not (ADR-029).
  */
@@ -49,6 +51,7 @@ __declspec(dllimport) long __stdcall RegCloseKey(void *hKey);
 #define KEY_READ 0x20019UL
 #define SPI_GETMOUSE 3U
 #define SPI_SETMOUSE 4U
+#define SPI_GETWHEELSCROLLLINES 104U
 #define SPIF_UPDATEINIFILE 1U
 #define MOUSEEVENTF_MOVE 0x0001UL
 
@@ -57,6 +60,7 @@ __declspec(dllimport) long __stdcall RegCloseKey(void *hKey);
 #define WRONG_QUICK 0x04U
 #define WRONG_KEPT 0x08U
 #define WRONG_ARGUMENT 0x10U
+#define WRONG_WHEEL 0x20U
 
 /* A registry's argument, its setting in force, and two moves each side of its last threshold. */
 typedef struct
@@ -67,12 +71,13 @@ typedef struct
     long slow_distance;
     unsigned long quick;
     long quick_distance;
+    int wheel_lines;
 } Kept;
 
 static const Kept registries[] = {
-    {'k', {5, 0, 1}, 5, 5, 6, 12},
-    {'s', {2, 10, 2}, 10, 20, 11, 44},
-    {'n', {-1, 0, 1}, 3, 3, 200, 200},
+    {'k', {5, 0, 1}, 5, 5, 6, 12, 5},
+    {'s', {2, 10, 2}, 10, 20, 11, 44, 3},
+    {'n', {-1, 0, 1}, 3, 3, 200, 200, -1},
 };
 
 /* How far across @p counts take the pointer. */
@@ -110,6 +115,7 @@ void mainCRTStartup(void)
     const char *line = GetCommandLineA();
     const Kept *expected = 0;
     int setting[3] = {-99, -99, -99};
+    int wheel_lines = -99;
     unsigned int wrong = 0;
     unsigned int index;
 
@@ -129,6 +135,10 @@ void mainCRTStartup(void)
         setting[0] != expected->setting[0] || setting[1] != expected->setting[1] ||
         setting[2] != expected->setting[2]) {
         wrong |= WRONG_SETTING;
+    }
+    if (!SystemParametersInfoA(SPI_GETWHEELSCROLLLINES, 0, &wheel_lines, 0) ||
+        wheel_lines != expected->wheel_lines) {
+        wrong |= WRONG_WHEEL;
     }
     if (moved(expected->slow) != expected->slow_distance) {
         wrong |= WRONG_SLOW;

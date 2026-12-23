@@ -163,9 +163,13 @@ BOOL WINAPI u32_AdjustWindowRectEx(RECT *lpRect, DWORD dwStyle, BOOL bMenu, DWOR
 #define SPI_GETWORKAREA 48U
 #define SPI_SETDESKWALLPAPER 20U
 #define SPI_SETDESKPATTERN 21U
+/* The lines a notch of the wheel scrolls. Introduced in Windows NT 4.0; not in Windows 95. */
+#define SPI_GETWHEELSCROLLLINES 104U
+#define SPI_SETWHEELSCROLLLINES 105U
 
-/* HKEY_CURRENT_USER's key for the mouse. */
+/* HKEY_CURRENT_USER's keys for the mouse, and for the desktop, where the wheel's lines are. */
 #define MOUSE_KEY "Control Panel\\Mouse"
+#define DESKTOP_KEY "Control Panel\\Desktop"
 
 #define LOGFONT_SIZE 60U
 #define NONCLIENTMETRICS_SIZE 340U
@@ -232,6 +236,9 @@ static uint32_t parameter(uint32_t action, uint32_t size_asked, uint8_t *out)
         put_int(out + 8, (int16_t) speed->speed);
         return 12;
     }
+    case SPI_GETWHEELSCROLLLINES:
+        put_int(out, (int32_t) user32_desktop()->wheel_lines);
+        return 4;
     case SPI_GETWORKAREA: {
         RECT work = user32_desktop()->work_area;
 
@@ -348,31 +355,39 @@ static BOOL set_minimized_metrics(DWORD size, const void *asked)
 }
 
 /*
- * SPIF_UPDATEINIFILE's: the mouse's setting as text in the Mouse key, which
- * the next session starts from, and nothing in WIN.INI (Q112SETM f1, f3).
+ * SPIF_UPDATEINIFILE's: settings as text, with their signs, in a key of
+ * Control Panel's, which the next session starts from.
  */
-static void keep_mouse(const GuiPointerSpeed *speed)
+static void keep_numbers(const char *path, const char *const *names, const int32_t *values,
+                         uint32_t count)
 {
-    static const char *const names[3] = {"MouseThreshold1", "MouseThreshold2", "MouseSpeed"};
-    const int16_t values[3] = {(int16_t) speed->thresholds[0], (int16_t) speed->thresholds[1],
-                               (int16_t) speed->speed};
     Registry *registry = registry_machine();
     uint32_t key;
 
-    if (registry_open(registry, REGISTRY_CURRENT_USER, MOUSE_KEY, true, &key, NULL) != RegistryOk) {
+    if (registry_open(registry, REGISTRY_CURRENT_USER, path, true, &key, NULL) != RegistryOk) {
         return;
     }
-    for (uint32_t index = 0; index < 3; index++) {
+    for (uint32_t index = 0; index < count; index++) {
         int32_t value = values[index];
         char text[1 + LIBK_DEC32_SIZE] = "-";
         char *digits = value < 0 ? text + 1 : text;
 
-        libk_u32_to_dec((uint32_t) (value < 0 ? -value : value), digits);
+        libk_u32_to_dec(value < 0 ? 0U - (uint32_t) value : (uint32_t) value, digits);
         (void) registry_set(registry, key, names[index], REGISTRY_TYPE_SZ, (const uint8_t *) text,
                             (uint32_t) strlen(text) + 1U);
     }
     (void) registry_close(registry, key);
     registry_keep_changed();
+}
+
+/* The mouse's go into the Mouse key, and nothing into WIN.INI (Q112SETM f1, f3). */
+static void keep_mouse(const GuiPointerSpeed *speed)
+{
+    static const char *const names[3] = {"MouseThreshold1", "MouseThreshold2", "MouseSpeed"};
+    const int32_t values[3] = {(int16_t) speed->thresholds[0], (int16_t) speed->thresholds[1],
+                               (int16_t) speed->speed};
+
+    keep_numbers(MOUSE_KEY, names, values, 3);
 }
 
 /*
@@ -406,8 +421,31 @@ static BOOL set_mouse(const void *asked, DWORD flags)
 }
 
 /*
- * Only actions that read are answered, and those that set the mouse, the work area, the minimized
- * metrics, the double-click time and the desktop's pictures; any other that would change a setting
+ * SPI_SETWHEELSCROLLLINES: how many lines a notch of the wheel scrolls, in
+ * uiParam, 0 for none and 0xFFFFFFFF for a page; pvParam plays no part. Kept
+ * as Windows NT 4.0 keeps it (PROVISIONAL), a page as -1.
+ */
+static BOOL set_wheel_lines(DWORD lines, DWORD flags)
+{
+    static const char *const names[1] = {"WheelScrollLines"};
+    const int32_t values[1] = {(int32_t) lines};
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpSettings);
+    user32_desktop()->wheel_lines = lines;
+    gui_gateway_leave(&call);
+
+    if ((flags & SPIF_UPDATEINIFILE) != 0) {
+        keep_numbers(DESKTOP_KEY, names, values, 1);
+    }
+
+    return TRUE;
+}
+
+/*
+ * Only actions that read are answered, and those that set the mouse, the wheel, the work area, the
+ * minimized metrics, the double-click time and the desktop's pictures; any other that would change
+ * a setting
  * is refused (PROVISIONAL). SPI_GETDRAGFULLWINDOWS, which Windows 95
  * without its Plus! pack lacks, writes 0 and is refused all the same (Q31DLGX, spi).
  */
@@ -502,6 +540,16 @@ BOOL WINAPI u32_SystemParametersInfoA(DWORD uiAction, DWORD uiParam, void *pvPar
 
         if (set && (fWinIni & tells) == tells) {
             tell_settings(uiAction, USER32_CODE_SETTINGS_TEXT);
+        }
+        return set;
+    }
+    /* Told of as the other settings of its key are, the wallpaper's among them (PROVISIONAL). */
+    if (uiAction == SPI_SETWHEELSCROLLLINES) {
+        BOOL set = set_wheel_lines(uiParam, fWinIni);
+        uint32_t tells = SPIF_SENDCHANGE | SPIF_UPDATEINIFILE;
+
+        if (set && (fWinIni & tells) == tells) {
+            tell_settings(uiAction, USER32_CODE_DESKTOP_TEXT);
         }
         return set;
     }

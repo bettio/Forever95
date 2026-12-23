@@ -3,3 +3,6 @@ REGEDIT4
 ; written by hand
 [HKEY_USERS\.Default\Control Panel\Mouse]
 "MouseThreshold1"="-1"
+
+[HKEY_USERS\.Default\Control Panel\Desktop]
+"WheelScrollLines"="-1"

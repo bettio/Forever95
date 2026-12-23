@@ -595,6 +595,7 @@
 #define GUI_MDI_FRAME_SCREENDUMP_SUITE "gui.mdi_frame_screendump"
 #define GUI_PEEK_INPUT_SUITE "gui.peek_input"
 #define GUI_WHEEL_SUITE "gui.wheel"
+#define GUI_WHEEL_LINES_SUITE "gui.wheel_lines"
 #define GUI_RESIZE_CHILDREN_SUITE "gui.resize_children"
 #define GUI_MONO_BRUSH_SUITE "gui.mono_brush"
 #define GUI_PAGES_SUITE "gui.pages"
@@ -12726,6 +12727,16 @@ static const StatusCheck gui_wheel_checks[] = {
 
 #define GUI_WHEEL_CHECKS_LEN (sizeof(gui_wheel_checks) / sizeof(gui_wheel_checks[0]))
 
+static const StatusCheck gui_wheel_lines_checks[] = {
+    {"gui_wheel_lines_start", APP_GUI_WHEEL_LINES_START},
+    {"gui_wheel_lines_set", APP_GUI_WHEEL_LINES_SET},
+    {"gui_wheel_lines_kept", APP_GUI_WHEEL_LINES_KEPT},
+    {"gui_wheel_lines_told", APP_GUI_WHEEL_LINES_TOLD},
+};
+
+#define GUI_WHEEL_LINES_CHECKS_LEN                                                                 \
+    (sizeof(gui_wheel_lines_checks) / sizeof(gui_wheel_lines_checks[0]))
+
 static const StatusCheck gui_menu_timers_checks[] = {
     {"gui_menu_timers_inside", APP_GUI_MENU_TIMERS_INSIDE},
     {"gui_menu_timers_idle", APP_GUI_MENU_TIMERS_IDLE},
@@ -16083,6 +16094,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_peek_input_checks, GUI_PEEK_INPUT_CHECKS_LEN);
     } else if (strcmp(name, GUI_WHEEL_SUITE) == 0) {
         run_gui_status_checks(context, gui_wheel_checks, GUI_WHEEL_CHECKS_LEN);
+    } else if (strcmp(name, GUI_WHEEL_LINES_SUITE) == 0) {
+        run_gui_status_checks(context, gui_wheel_lines_checks, GUI_WHEEL_LINES_CHECKS_LEN);
     } else if (strcmp(name, GUI_MENU_TIMERS_SUITE) == 0) {
         run_gui_status_checks(context, gui_menu_timers_checks, GUI_MENU_TIMERS_CHECKS_LEN);
     } else if (strcmp(name, GUI_RESIZE_CHILDREN_SUITE) == 0) {

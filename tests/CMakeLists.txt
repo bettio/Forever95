@@ -12657,7 +12657,8 @@ if(FOREVER95_GUI)
 
         # The mouse setting the kept registry holds is in force before the
         # shell starts, as Windows 95 takes it (ADR-630): whole; the speed
-        # alone, with Windows 95's own thresholds; and one below 0.
+        # alone, with Windows 95's own thresholds; and one below 0. So are the
+        # lines a notch of the wheel scrolls (ADR-634): 5, none kept, a page.
         forever95_build_pe_fixture(
             NAME app_init_pointer
             SOURCE app_init_pointer.c
@@ -21182,6 +21183,32 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_wheel_still PASS"
             "CHECK: gui_wheel_call PASS"
             "CHECK: gui_wheel_present PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # How many lines a notch of the wheel scrolls: set, kept and told of.
+    forever95_build_pe_fixture(
+        NAME app_gui_wheel_lines
+        SOURCE app_gui_wheel_lines.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_gui_wheel_lines.def advapi32_init_pointer.def
+        PROFILE minimal
+        OUT_VARIABLE gui_wheel_lines_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.wheel_lines
+        APP "${gui_wheel_lines_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.wheel_lines"
+            "CHECK: gui_wheel_lines_start PASS"
+            "CHECK: gui_wheel_lines_set PASS"
+            "CHECK: gui_wheel_lines_kept PASS"
+            "CHECK: gui_wheel_lines_told PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
