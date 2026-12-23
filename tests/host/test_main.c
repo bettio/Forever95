@@ -138,6 +138,7 @@ static const Suite suites[] = {
     {"device_names", test_device_names},
     {"disk_shape", test_disk_shape},
     {"volume_lock", test_volume_lock},
+    {"net_link", test_net_link},
     {"reloc", test_reloc},
     {"codepage", test_codepage},
     {"exports", test_exports},

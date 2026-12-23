@@ -74,7 +74,10 @@ typedef enum
     /* WaitForMultipleObjects, until one or all are signalled or the time runs out (ADR-223). */
     ThreadWaitMany,
     /* SuspendThread's hold, on the way into the program, until the last ResumeThread. */
-    ThreadWaitSuspended
+    ThreadWaitSuspended,
+    /* For room to ask the network process something, or for its answer, which is quick (ADR-702).
+     */
+    ThreadWaitNetwork
 } thread_wait_kind_t;
 
 /*
@@ -115,6 +118,11 @@ typedef struct
      * one gives it up then.
      */
     void *volume_slot;
+    /*
+     * The room it holds in the network process's region, and of which offer,
+     * or 0 (net_client.c): a thread destroyed holding one gives it up then.
+     */
+    uint32_t network_room;
     /*
      * Whether it holds the profile calls' lock (kernel32/profile.c), which it
      * keeps across the waits its calls make: a thread destroyed holding it

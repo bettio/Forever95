@@ -509,7 +509,7 @@ static uint32_t answer_for(Served *served, const NetSlot *asked, NetSlot *slot)
     }
 }
 
-static uint32_t answer_status(const NetSlot *asked)
+static uint32_t answer_status(const NetSlot *asked, NetSlot *slot)
 {
     uint8_t *data = data_of(asked);
     NetStatus status;
@@ -519,6 +519,7 @@ static uint32_t answer_status(const NetSlot *asked)
     }
     network_status(&status);
     memcpy(data, &status, sizeof(status));
+    slot->results[0] = sizeof(status);
 
     return 0;
 }
@@ -579,7 +580,7 @@ static void answer(NetSlot *slot)
         slot->error = answer_look_up(&asked, slot);
         break;
     case NET_OP_STATUS:
-        slot->error = answer_status(&asked);
+        slot->error = answer_status(&asked, slot);
         slot->report = tell_network();
         break;
     case NET_OP_CONFIGURE:

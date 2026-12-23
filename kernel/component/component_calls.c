@@ -19,6 +19,7 @@
 #include "address_space.h"
 #include "entropy.h"
 #include "libk.h"
+#include "net_client.h"
 #include "panic.h"
 #include "physmap.h"
 #include "scheduler.h"
@@ -145,6 +146,9 @@ static Component kernel_end;
  * component either, and the one sound device it serves.
  */
 static Component wave_end;
+
+/* The kernel's end of the channel the network process offers it (ADR-702). */
+static Component network_end;
 
 #ifdef CONFIG_GUI
 /* The kernel's end of the channel a display server offers it (ADR-402): the one desktop. */
@@ -306,6 +310,37 @@ static void serve_offer_sound(Component *component, TrapFrame *frame)
     frame->eax = 1;
 }
 
+/*
+ * The network process offers the machine's network (ADR-702): its region must
+ * be one of its maps, which nobody else maps and which holds a NetRegion, its
+ * channel one the start list left unused. What the region says is looked at
+ * when the process notifies the kernel, as it may not serve it yet.
+ */
+static void serve_offer_network(Component *component, TrapFrame *frame)
+{
+    uint32_t channel = frame->ebx;
+
+    if (channel >= COMPONENT_CHANNELS || component->links[channel].peer != NULL) {
+        refuse(component, "a channel taken: ", channel);
+    }
+
+    ComponentRegion *region = region_at(component, frame->ecx);
+
+    if (region == NULL || region->references != 1 || region->frames.size < sizeof(NetRegion)) {
+        refuse(component, "a network region at ", frame->ecx);
+    }
+    if (!net_client_offer(component, region, channel)) {
+        frame->eax = 0;
+        return;
+    }
+
+    ComponentLink link = {&network_end, 0, 0};
+
+    component->links[channel] = link;
+    component->notifies |= (uint64_t) 1 << channel;
+    frame->eax = 1;
+}
+
 #ifdef CONFIG_GUI
 /*
  * A display server offers the kernel a display (ADR-402): its page for the
@@ -440,6 +475,10 @@ static void deliver(const ComponentLink *link)
     }
     if (peer == &wave_end) {
         wave_notified();
+        return;
+    }
+    if (peer == &network_end) {
+        net_client_notified();
         return;
     }
 #ifdef CONFIG_GUI
@@ -765,6 +804,10 @@ void component_calls_serve(TrapFrame *frame)
 
     case COMPONENT_CALL_OFFER_SOUND:
         serve_offer_sound(component, frame);
+        return;
+
+    case COMPONENT_CALL_OFFER_NETWORK:
+        serve_offer_network(component, frame);
         return;
 
     case COMPONENT_CALL_SOUND_NEXT:

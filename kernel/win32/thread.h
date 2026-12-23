@@ -405,6 +405,16 @@ bool thread_wait_for_component_timed(WaitQueue *waiting, uint32_t ticks);
 uint32_t thread_wait_for_reply(WaitQueue *callers);
 
 /**
+ * @brief Block the running thread on a queue of the network's (ADR-702), until
+ *        it is woken or a number of ticks has passed
+ *
+ * @param target What whoever wakes it has to know of it, kept in its wait
+ * @param ticks How many ticks to wait at most, or THREAD_NO_DEADLINE
+ * @return Whether the thread was woken, rather than the time running out
+ */
+bool thread_wait_for_network(WaitQueue *queue, uint32_t target, uint32_t ticks);
+
+/**
  * @brief Take the memory every thread slot's x87 and SSE state is kept in
  *
  * Neither the thread table nor a kernel stack has the 512 bytes to spare: the
@@ -473,6 +483,11 @@ uint32_t thread_sections_live(void);
  * @brief Whether any blocked thread waits with a deadline
  */
 bool thread_any_deadline(void);
+
+/**
+ * @brief Whether any thread waits for the network process or through it (ADR-702)
+ */
+bool thread_any_waits_for_network(void);
 
 /**
  * @brief End every wait whose deadline is at or before a tick

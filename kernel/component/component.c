@@ -15,6 +15,7 @@
 #include "address_space.h"
 #include "execution_context.h"
 #include "libk.h"
+#include "net_client.h"
 #include "panic.h"
 #include "physmap.h"
 #include "regions.h"
@@ -724,10 +725,11 @@ void component_process_ended(Win32Process *process)
 
     /*
      * The drives it served fail what it had not answered (ADR-178), and so
-     * does its sound device (ADR-386).
+     * do its sound device (ADR-386) and its network (ADR-702).
      */
     volume_server_ended(component);
     wave_server_ended(component);
+    net_client_server_ended(component);
 #ifdef CONFIG_GUI
     display_served_server_ended(component);
 #endif

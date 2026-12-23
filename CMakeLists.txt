@@ -318,6 +318,9 @@ add_library(forever95_core OBJECT
     kernel/win32/system_sounds.c
     kernel/win32/volume.c
     kernel/win32/wave.c
+    kernel/win32/network_call.c
+    kernel/win32/net_link.c
+    kernel/win32/net_client.c
     kernel/win32/sound_buffers.c
     kernel/win32/file_object.c
     kernel/win32/module_resources.c

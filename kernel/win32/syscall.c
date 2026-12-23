@@ -20,6 +20,7 @@
 #include "kernel32.h"
 #include "ldt_table.h"
 #include "libk.h"
+#include "network_call.h"
 #include "panic.h"
 #include "process.h"
 #include "registry.h"
@@ -466,6 +467,10 @@ static void serve_private(TrapFrame *frame, uint32_t id)
         frame->edx = value;
         return;
     }
+
+    case SYSCALL_NETWORK:
+        frame->eax = network_call_serve(frame->ecx, frame->edx);
+        return;
 
     case SYSCALL_SOUND_BUFFER: {
         uint32_t value;

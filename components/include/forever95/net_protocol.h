@@ -92,8 +92,8 @@
  * NET_OP_GET_OPTION: arguments[0] a net_option_t. Out: results, its values.
  * NET_OP_STATE: nothing. Out: the socket's state, as with any other.
  * NET_OP_STATUS: no socket; room for a NetStatus in the data area. Out: it,
- *   and the network's own state, for a client that begins after the last event
- *   told of it.
+ *   results[0] its size, and the network's own state, for a client that begins
+ *   after the last event told of it.
  * NET_OP_CONFIGURE: no socket; arguments[0] where the machine's address is to
  *   come from (NET_FROM_*), with a NetConfiguration in the data area when it
  *   is NET_FROM_FIXED. It is answered before the address is in use, which an

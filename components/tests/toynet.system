@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ A toy network process alone: the region it offers the kernel, and a spare one
+ it offers as well, each its own. Its channels to the kernel, and the one it
+ gets its time on, are ones this list leaves unused.
+-->
+<system>
+    <memory_region name="network" size="0x11000" />
+    <memory_region name="spare" size="0x11000" />
+    <protection_domain name="toynet" priority="150">
+        <program_image path="toynet.elf" />
+        <map mr="network" vaddr="0x10000000" perms="rw" setvar_vaddr="kernel_region" />
+        <map mr="spare" vaddr="0x20000000" perms="rw" setvar_vaddr="spare_region" />
+    </protection_domain>
+</system>

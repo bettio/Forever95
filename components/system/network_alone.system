@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ The network process with no card's driver beside it (ADR-702): programs reach
+ this machine alone, at 127.0.0.1. It gets its time on channel 60.
+-->
+<system>
+    <memory_region name="network" size="0x11000" />
+    <protection_domain name="tcpip" priority="180">
+        <program_image path="tcpip.elf" />
+        <map mr="network" vaddr="0x10000000" perms="rw" setvar_vaddr="kernel_region" />
+    </protection_domain>
+</system>

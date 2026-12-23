@@ -202,6 +202,17 @@
  */
 #define COMPONENT_CALL_LEAVE 0xE02DU
 
+/*
+ * Offer the kernel the network, as the network process (ADR-702). In: ECX
+ * where a region of the component's own, laid out as net_protocol.h's
+ * NetRegion and mapped by it alone, starts, EBX a channel the start list left
+ * unused, which becomes the component's channel to the kernel. The region need
+ * not be served yet: its magic says from when on it is, and a notification
+ * has the kernel look. Out: EAX 1 when the network is taken, 0 when the kernel
+ * has one already.
+ */
+#define COMPONENT_CALL_OFFER_NETWORK 0xE02EU
+
 #define COMPONENT_BIOS_GIVEN 0U
 #define COMPONENT_BIOS_BUSY 1U
 #define COMPONENT_BIOS_NO_MEMORY 2U

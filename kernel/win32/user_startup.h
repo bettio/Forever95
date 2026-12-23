@@ -771,6 +771,13 @@ extern "C" {
 #define SOUND_BUFFER_STATUS_BYTES 16U
 
 /*
+ * The network, for WSOCK32.DLL (ADR-702): ECX is one of the calls
+ * forever95/net_call.h has, EDX where the program keeps its structure. EAX is
+ * 0, a NET_ERROR_*, or one of that header's own answers.
+ */
+#define SYSCALL_NETWORK 0xF0E0
+
+/*
  * Milliseconds since the machine started, to the millisecond, for WINMM's
  * timeGetTime (ADR-389): the ticks and channel 0's count within the tick. EAX
  * is the time; it wraps after 49.7 days, as Windows 95's does.

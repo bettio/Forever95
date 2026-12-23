@@ -20,6 +20,7 @@
 #include "forever95/leave.h"
 #include "forever95/memory.h"
 #include "forever95/module.h"
+#include "forever95/net_server.h"
 #include "forever95/random.h"
 #include "forever95/sound_server.h"
 #include "forever95/wait_channel.h"
@@ -209,6 +210,19 @@ uint32_t forever95_offer_sound(SoundServerHeader *region, void *data, uint32_t c
                          :
                          : "memory");
     /* As a drive's server: the kernel's end is the server's to notify from now on. */
+    if (id == 1) {
+        microkit_notifications |= (uint64_t) 1 << channel;
+    }
+
+    return id;
+}
+
+uint32_t forever95_offer_network(NetRegion *region, uint32_t channel)
+{
+    uint32_t id = COMPONENT_CALL_OFFER_NETWORK;
+
+    __asm__ __volatile__("int $0x30" : "+a"(id) : "c"(region), "b"(channel) : "memory");
+    /* As a drive's server: the kernel's end is the process's to notify from now on. */
     if (id == 1) {
         microkit_notifications |= (uint64_t) 1 << channel;
     }

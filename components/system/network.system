@@ -6,16 +6,18 @@
 -->
 <!--
  The network process (ADR-697 to 701) on the card's driver, whose description
- (rtl8139.system) and a machine's others are merged with this. Nobody asks it
- for sockets here: the machine gets its address and says so in the log. A
- client would share a region with it and have its channel 0, as the tests' do
- (components/tests/tcpip_card.system.in). It gets its time on channel 60,
- which nobody is at the other end of. A machine with no RTL8139 boots as
+ (rtl8139.system) and a machine's others are merged with this. It offers its
+ region to the kernel, on channel 0 (ADR-702), which asks there for whatever
+ programs want; a client in a component would share the region instead, as the
+ tests' do (components/tests/tcpip_card.system.in). It gets its time on channel
+ 60, which nobody is at the other end of. A machine with no RTL8139 boots as
  before: the driver leaves, and this after it.
 -->
 <system>
+    <memory_region name="network" size="0x11000" />
     <protection_domain name="tcpip" priority="180">
         <program_image path="tcpip.elf" />
+        <map mr="network" vaddr="0x10000000" perms="rw" setvar_vaddr="kernel_region" />
         <map mr="net_shared" vaddr="0x10100000" perms="rw" setvar_vaddr="shared_at" />
         <map mr="net_rx_data" vaddr="0x10200000" perms="rw" setvar_vaddr="rx_data_at" />
         <map mr="net_tx_data" vaddr="0x10300000" perms="rw" setvar_vaddr="tx_data_at" />

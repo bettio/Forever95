@@ -2979,6 +2979,20 @@
 #define APP_NET_RESTART_DRIVER 0x0002
 #define APP_NET_RESTART_STACK 0x0004
 
+/* winsock.link and its twins, one bit per check their program makes (ADR-702). */
+#define APP_NET_LINK_STATUS 0x0001
+#define APP_NET_LINK_REFUSED 0x0002
+#define APP_NET_LINK_POINTERS 0x0004
+#define APP_NET_LINK_BYTES 0x0008
+#define APP_NET_LINK_LIES 0x0010
+#define APP_NET_LINK_ENDED 0x0020
+#define APP_NET_LINK_FULL 0x0040
+#define APP_NET_LINK_TURNS 0x0080
+#define APP_NET_LINK_DIES 0x0100
+#define APP_NET_LINK_NONE 0x0200
+#define APP_NET_LINK_STACK_BALANCE 0x0400
+#define APP_NET_LINK_UNWRITABLE 0x0800
+
 /* component.wave, one bit per check the wave device's program makes (ADR-386). */
 #define APP_WAVE_DEVICES 0x0001
 #define APP_WAVE_NOT_OPEN 0x0002

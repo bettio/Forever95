@@ -5,10 +5,10 @@
  */
 
 /*
- * The network process (ADR-697 to 701): one TCP/IP stack for the whole
- * machine, whose programs share its addresses and its ports. Its client asks
- * for sockets in a region the two share, and the card's driver has its rings
- * in another.
+ * The network process (ADR-697 to 702): one TCP/IP stack for the whole
+ * machine, whose programs share its addresses and its ports. Its client, the
+ * kernel for all of them, asks for sockets in a region the two share, and the
+ * card's driver has its rings in another.
  *
  * The stack starts with the component's first timeout, not in init(), so that
  * a boot goes on meanwhile. On a machine with no network card there is
@@ -21,6 +21,7 @@
 
 #include "forever95/leave.h"
 #include "forever95/net_protocol.h"
+#include "forever95/net_server.h"
 #include "host_loop.h"
 #include "microkit.h"
 #include "names.h"
@@ -30,8 +31,10 @@
 #include "tcpip.h"
 
 /* Where the regions are, written there by the start list; 0 for those of a driver or a client that
- * it does not have. */
+ * it does not have. A client that is a component shares tcpip_region; the kernel is offered
+ * kernel_region, in that one's place. */
 uintptr_t tcpip_region;
+uintptr_t kernel_region;
 uintptr_t shared_at;
 uintptr_t rx_data_at;
 uintptr_t rx_data_paddr;
@@ -90,8 +93,17 @@ void init(void)
         microkit_dbg_puts("no network card\n");
         forever95_leave();
     }
+    if (kernel_region != 0) {
+        tcpip_region = kernel_region;
+    }
     if (has_client()) {
         server_not_yet((NetRegion *) tcpip_region);
+    }
+    /* Before the stack starts, so that what a program asks meanwhile waits for it. */
+    if (kernel_region != 0 &&
+        forever95_offer_network((NetRegion *) kernel_region, TCPIP_CLIENT_CHANNEL) == 0) {
+        microkit_dbg_puts("the kernel has a network already\n");
+        tcpip_region = 0;
     }
     host_start(&client);
 }

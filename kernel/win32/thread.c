@@ -14,6 +14,7 @@
 #include "kernel32.h"
 #include "ldt_table.h"
 #include "libk.h"
+#include "net_client.h"
 #include "object_pool.h"
 #include "paging.h"
 #include "panic.h"
@@ -254,6 +255,10 @@ static void release_holdings(Thread *thread)
     if (thread->wait.volume_slot != NULL) {
         volume_slot_abandon(thread->wait.volume_slot);
         thread->wait.volume_slot = NULL;
+    }
+    if (thread->wait.network_room != 0) {
+        net_client_abandon_room(thread->wait.network_room);
+        thread->wait.network_room = 0;
     }
     if (thread->wait.profile_lock) {
         thread->wait.profile_lock = false;
@@ -832,6 +837,21 @@ uint32_t thread_wait_for_reply(WaitQueue *callers)
     return wait->result;
 }
 
+bool thread_wait_for_network(WaitQueue *queue, uint32_t target, uint32_t ticks)
+{
+    ThreadWait *wait = &current_thread->wait;
+
+    wait_queue_push(queue, current_thread);
+    wait->kind = ThreadWaitNetwork;
+    wait->target = target;
+    wait->timed_out = false;
+    wait->has_deadline = ticks != THREAD_NO_DEADLINE;
+    wait->deadline = scheduler_ticks() + ticks;
+    scheduler_block();
+
+    return !wait->timed_out;
+}
+
 void thread_sleep(uint32_t ticks)
 {
     ThreadWait *wait = &current_thread->wait;
@@ -1026,6 +1046,19 @@ bool thread_any_deadline(void)
 {
     for (size_t i = 0; i < THREAD_POOL_SIZE; i++) {
         if (waits_with_deadline(&thread_pool.threads[i])) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool thread_any_waits_for_network(void)
+{
+    for (size_t i = 0; i < THREAD_POOL_SIZE; i++) {
+        const Thread *thread = &thread_pool.threads[i];
+
+        if (thread->state == ThreadBlocked && thread->wait.kind == ThreadWaitNetwork) {
             return true;
         }
     }

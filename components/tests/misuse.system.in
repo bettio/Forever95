@@ -5,12 +5,18 @@
  SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 -->
 <!--
- A component that breaks a rule of ADR-694's calls, by name, and the one at
- the other end of its channel 0, which is never started.
+ A component that breaks a rule of ADR-694's calls or of the network's offer
+ (ADR-702), by name, and the one at the other end of its channel 0, which is
+ never started. The first has a small region, and one that is mapped twice.
 -->
 <system>
+    <memory_region name="twice" size="0x11000" />
+    <memory_region name="small" size="0x1000" />
     <protection_domain name="@MISUSE@" priority="20">
         <program_image path="@MISUSE@.elf" />
+        <map mr="twice" vaddr="0x10000000" perms="rw" />
+        <map mr="small" vaddr="0x20000000" perms="rw" />
+        <map mr="twice" vaddr="0x30000000" perms="rw" />
     </protection_domain>
     <protection_domain name="randoms" priority="10">
         <program_image path="randoms.elf" />

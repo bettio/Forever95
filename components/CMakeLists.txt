@@ -55,7 +55,7 @@ foreach(component IN ITEMS ping pong late raw_notify server client kick raw_call
                           vandal queue_server queue_client doomed stuck toyfs restart_server
                           restart_client ports noports pciports irqtest irqkick raw_ack dmaprobe
                           dmapeer sndclient sndmisuse nobios display_probe waiter waitasker
-                          rtltimer ne2kirq twokicks timeouts once keeper memories randoms leaver)
+                          rtltimer ne2kirq twokicks timeouts once keeper memories randoms leaver toynet)
     forever95_build_component(
         NAME ${component}.elf
         DIRECTORY tests
@@ -515,7 +515,7 @@ foreach(ALONE IN ITEMS memories randoms)
         SYSTEM "${description}"
         COMPONENTS "${${ALONE}}")
 endforeach()
-foreach(rule IN ITEMS image inside channel random)
+foreach(rule IN ITEMS image inside channel random offer_image offer_shared offer_small offer_channel)
     set(MISUSE misuse_${rule})
     string(TOUPPER "${MISUSE}" define)
     forever95_build_component(
@@ -671,6 +671,16 @@ forever95_build_system(
     NAME network
     SYSTEM ${network_system}
     COMPONENTS ${network})
+# The network process with no card, for programs that talk on this machine alone
+# (ADR-702), and a toy one in its place.
+forever95_build_system(
+    NAME network_alone
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/network_alone.system"
+    COMPONENTS "${tcpip}")
+forever95_build_system(
+    NAME toynet
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/toynet.system"
+    COMPONENTS "${toynet}")
 
 # Drive C: (ADR-178), the RAM disk and the FAT server.
 forever95_build_system(

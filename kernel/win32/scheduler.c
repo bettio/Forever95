@@ -364,8 +364,13 @@ static void run_until_none_can(bool (*done)(const void *context), const void *co
 
         bool input = source_waiting != NULL && source_waiting();
 
-        /* A component's device that interrupted lately may interrupt again (ADR-385). */
-        if (!input && !thread_any_deadline() && !component_irqs_recent()) {
+        /*
+         * A component's device that interrupted lately may interrupt again
+         * (ADR-385), and whoever waits for the network waits for others, as
+         * one that waits for input does (ADR-702).
+         */
+        if (!input && !thread_any_deadline() && !component_irqs_recent() &&
+            !thread_any_waits_for_network()) {
             return;
         }
 

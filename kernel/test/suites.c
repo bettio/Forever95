@@ -37,6 +37,7 @@
 #include "kernel_stacks.h"
 #include "libk.h"
 #include "modules.h"
+#include "net_client.h"
 #include "paging.h"
 #include "panic.h"
 #include "phys.h"
@@ -353,6 +354,10 @@
 #define COMPONENT_RESTART_SUITE "component.restart"
 #define COMPONENT_WAVE_SUITE "component.wave"
 #define COMPONENT_NET_RESTART_SUITE "component.tcpip_restart"
+#define WINSOCK_LINK_SUITE "winsock.link"
+#define WINSOCK_LINK_TOY_SUITE "winsock.link_toy"
+#define WINSOCK_LINK_DIES_SUITE "winsock.link_dies"
+#define WINSOCK_LINK_NONE_SUITE "winsock.link_none"
 #define DSOUND_BUFFERS_SUITE "dsound.buffers"
 #define DSOUND_BUFFERS_NONE_SUITE "dsound.buffers_none"
 #define DSOUND_MIX_SUITE "dsound.mix"
@@ -4580,6 +4585,79 @@ static void run_component_net_restart_suite(const SuiteContext *context)
     end_others(process_current());
 
     qemu_test_check("net_released", components_live() == 0 && component_regions_live() == 0);
+}
+
+/*
+ * A program over the network process, or a toy one (ADR-702): the kernel has
+ * its offer before the program starts, and no room of its region is taken any
+ * more after it.
+ */
+static void run_network_checks(const SuiteContext *context, const AppCheck *checks,
+                               size_t checks_len, bool server_ends)
+{
+    PhysSnapshot before = phys_snapshot(context->allocator);
+    ComponentBootReport report;
+    component_boot_result_t started = suite_start_components(context, &report);
+
+    qemu_test_check("network_offered", started == ComponentBootStarted && report.ready_len == 1 &&
+                                           net_client_offered());
+    run_self_checking_application(context, checks, checks_len);
+    qemu_test_check("network_after_run",
+                    net_client_offered() == !server_ends && net_client_rooms_taken() == 0);
+
+    space_baseline = before;
+    end_others(process_current());
+
+    qemu_test_check("network_released", !net_client_offered() && components_live() == 0 &&
+                                            component_regions_live() == 0);
+}
+
+static void run_winsock_link_suite(const SuiteContext *context)
+{
+    static const AppCheck link_checks[] = {
+        {"link_status", APP_NET_LINK_STATUS},
+        {"link_refused", APP_NET_LINK_REFUSED},
+        {"link_pointers", APP_NET_LINK_POINTERS},
+        {"link_stack_balance", APP_NET_LINK_STACK_BALANCE},
+    };
+
+    run_network_checks(context, link_checks, sizeof(link_checks) / sizeof(link_checks[0]), false);
+}
+
+static void run_winsock_link_toy_suite(const SuiteContext *context)
+{
+    static const AppCheck toy_checks[] = {
+        {"link_bytes", APP_NET_LINK_BYTES},
+        {"link_lies", APP_NET_LINK_LIES},
+        {"link_ended", APP_NET_LINK_ENDED},
+        {"link_full", APP_NET_LINK_FULL},
+        {"link_turns", APP_NET_LINK_TURNS},
+        {"link_stack_balance", APP_NET_LINK_STACK_BALANCE},
+        {"link_unwritable", APP_NET_LINK_UNWRITABLE},
+    };
+
+    run_network_checks(context, toy_checks, sizeof(toy_checks) / sizeof(toy_checks[0]), false);
+}
+
+static void run_winsock_link_dies_suite(const SuiteContext *context)
+{
+    static const AppCheck dies_checks[] = {
+        {"link_dies", APP_NET_LINK_DIES},
+        {"link_stack_balance", APP_NET_LINK_STACK_BALANCE},
+    };
+
+    run_network_checks(context, dies_checks, sizeof(dies_checks) / sizeof(dies_checks[0]), true);
+}
+
+static void run_winsock_link_none_suite(const SuiteContext *context)
+{
+    static const AppCheck none_checks[] = {
+        {"link_none", APP_NET_LINK_NONE},
+        {"link_stack_balance", APP_NET_LINK_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, none_checks,
+                                  sizeof(none_checks) / sizeof(none_checks[0]));
 }
 
 static void run_wave_checks(const SuiteContext *context, const AppCheck *checks, size_t checks_len,
@@ -15414,6 +15492,14 @@ void suites_run(const char *name, const SuiteContext *context)
         run_component_wave_suite(context);
     } else if (strcmp(name, COMPONENT_NET_RESTART_SUITE) == 0) {
         run_component_net_restart_suite(context);
+    } else if (strcmp(name, WINSOCK_LINK_SUITE) == 0) {
+        run_winsock_link_suite(context);
+    } else if (strcmp(name, WINSOCK_LINK_TOY_SUITE) == 0) {
+        run_winsock_link_toy_suite(context);
+    } else if (strcmp(name, WINSOCK_LINK_DIES_SUITE) == 0) {
+        run_winsock_link_dies_suite(context);
+    } else if (strcmp(name, WINSOCK_LINK_NONE_SUITE) == 0) {
+        run_winsock_link_none_suite(context);
     } else if (strcmp(name, DSOUND_BUFFERS_SUITE) == 0) {
         run_dsound_buffers_suite(context);
     } else if (strcmp(name, DSOUND_BUFFERS_NONE_SUITE) == 0) {
