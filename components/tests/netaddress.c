@@ -38,6 +38,16 @@ static const NetConfiguration typed = {
     .prefix = 24,
     .gateway = {.family = NET_FAMILY_IPV4, .length = 4, .bytes = {10, 0, 2, 2}},
 };
+/* The same but for the address, and then but for the way out. */
+static const NetConfiguration typed_after = {
+    .address = {.family = NET_FAMILY_IPV4, .length = 4, .bytes = {10, 0, 2, 78}},
+    .prefix = 24,
+    .gateway = {.family = NET_FAMILY_IPV4, .length = 4, .bytes = {10, 0, 2, 2}},
+};
+static const NetConfiguration typed_closed = {
+    .address = {.family = NET_FAMILY_IPV4, .length = 4, .bytes = {10, 0, 2, 78}},
+    .prefix = 24,
+};
 static const NetConfiguration none;
 
 static NetStatus status;
@@ -83,6 +93,57 @@ static bool talks(void)
     return netservice_receive(TALK_SIZE) && netservice_send(TALK_SIZE);
 }
 
+/* Typed in and in use, also in the place of another one that was. */
+static bool typed_in(const NetConfiguration *configuration)
+{
+    if (netclient_configure(NET_FROM_FIXED, configuration) != 0) {
+        return false;
+    }
+    for (uint32_t i = 0; i < LOOKS; i++) {
+        if (netclient_status(&status) == 0 && status.from == NET_FROM_FIXED &&
+            memcmp(&status.now, configuration, sizeof(*configuration)) == 0) {
+            return true;
+        }
+        (void) forever95_wait_channel(NETWORK, LOOK_MS);
+    }
+
+    return false;
+}
+
+/* What the machine calls itself towards another one is the address it has now. */
+static bool speaks_as(const NetAddress *address)
+{
+    static const NetAddress service = {
+        .family = NET_FAMILY_IPV4, .length = 4, .port = 7, .bytes = {10, 0, 2, 100}};
+    static NetSocket stream;
+    NetAddress here = {0};
+    bool right = netclient_open(&stream, NET_KIND_STREAM) == 0 &&
+                 netclient_connect(&stream, &service) == 0 &&
+                 netclient_name(&stream, false, &here) == 0 &&
+                 memcmp(here.bytes, address->bytes, sizeof(here.bytes)) == 0;
+
+    netclient_close(&stream);
+
+    return right;
+}
+
+/* What the machine says of a datagram for another network: 0 when there is a way out of this one.
+ */
+static uint32_t to_far_away(void)
+{
+    static const NetAddress far = {
+        .family = NET_FAMILY_IPV4, .length = 4, .port = 9, .bytes = {192, 0, 2, 1}};
+    static NetSocket datagrams;
+    uint32_t error = netclient_open(&datagrams, NET_KIND_DATAGRAM);
+
+    if (error == 0) {
+        error = netclient_send(&datagrams, "?", 1, &far);
+    }
+    netclient_close(&datagrams);
+
+    return error;
+}
+
 /* Neither a connection nor a datagram finds a way to where there is none. */
 static bool nothing_elsewhere(void)
 {
@@ -106,17 +167,22 @@ static void with_a_server(void)
     say("an address lent", lent());
     say("a conversation from it", talks());
 
-    say("one typed in", netclient_configure(NET_FROM_FIXED, &typed) == 0 &&
-                            comes_from(NET_FROM_FIXED, NET_FROM_FIXED) &&
-                            memcmp(&status.now, &typed, sizeof(typed)) == 0);
+    say("one typed in", typed_in(&typed) && speaks_as(&typed.address));
     say("a conversation from that", talks());
+    say("a way out", to_far_away() == 0);
+    say("another typed in", typed_in(&typed_after) && speaks_as(&typed_after.address));
+    say("the way out taken away",
+        typed_in(&typed_closed) && to_far_away() == NET_ERROR_UNREACHABLE &&
+            speaks_as(&typed_closed.address) && typed_in(&typed) && to_far_away() == 0);
 
-    say("one lent again", netclient_configure(NET_FROM_LEASE, &none) == 0 && lent());
+    say("one lent again", netclient_configure(NET_FROM_LEASE, &none) == 0 && lent() &&
+                              to_far_away() == NET_ERROR_UNREACHABLE);
     say("a conversation from it again", talks());
 
     say("none", netclient_configure(NET_FROM_NOWHERE, &none) == 0 &&
                     comes_from(NET_FROM_NOWHERE, NET_FROM_NOWHERE) &&
-                    status.now.address.family == 0 && nothing_elsewhere());
+                    status.now.address.family == 0 && nothing_elsewhere() &&
+                    to_far_away() == NET_ERROR_UNREACHABLE);
     say("one of no kind", netclient_configure(NET_FROM_ITSELF, &none) == NET_ERROR_NOT_SUPPORTED);
 }
 

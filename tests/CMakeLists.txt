@@ -8107,6 +8107,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PROCESS_SPAWN: refused reason=pool_full"
             "CHECK: pool_refused PASS"
             "CHECK: pool_frames PASS"
+            "CHECK: pool_without_memory PASS"
             "TEST_RESULT: PASS"
         REJECT
             "FAIL_REASON:"
@@ -32801,6 +32802,7 @@ forever95_add_qemu_test(
     LABELS "component"
     EXPECT
         "COMPONENT: timeouts ready"
+        "COMPONENT_OUT: once: told"
         "COMPONENT_OUT: timeouts: in time after 50 ms"
         "COMPONENT_OUT: timeouts: in time after 0 ms"
         "COMPONENT_OUT: timeouts: in time after 20 ms"
@@ -32834,7 +32836,10 @@ foreach(self IN ITEMS tcpip_self tcpip_self_checked)
             "an urgent byte beside the others"
             "one end closed and the other open"
             "both ends closed"
+            "told of what comes"
+            "told of room"
             "a connection cut"
+            "a connection under way"
             "a listener gone"
             "a connection refused"
             "a datagram"
@@ -32848,7 +32853,9 @@ foreach(self IN ITEMS tcpip_self tcpip_self_checked)
             "options"
             "options there are not"
             "another family"
+            "errors by the terms' numbers"
             "another kind"
+            "nobody listens there"
             "an address of another machine"
             "no connection"
             "ports nobody can guess"
@@ -32856,8 +32863,10 @@ foreach(self IN ITEMS tcpip_self tcpip_self_checked)
             "connection after connection"
             "no deep stack"
             "memory runs out"
+            "but for what comes in"
             "no sending without it"
             "and nothing is lost"
+            "room at once"
             "the one that waited is told"
             "then there is some again"
             "which the machine has back"
@@ -32937,6 +32946,7 @@ forever95_add_qemu_test(
         "COMPONENT_OUT: nettalk: an address: right"
         "COMPONENT_OUT: nettalk: bytes received: right"
         "COMPONENT_OUT: nettalk: bytes sent: right"
+        "COMPONENT_OUT: nettalk: more at once than there are buffers: right"
         "COMPONENT_OUT: nettalk: no frame lost here"
         "COMPONENT_OUT: nettalk: done, the network process's start 1, the driver's 1"
         "CHECK: component_net PASS"
@@ -32954,7 +32964,8 @@ forever95_add_qemu_test(
 
 # The cable out for a second and a half in the middle of 3 MB received, and
 # again of as many sent (ADR-699): what was lost is sent again, and every byte
-# arrives.
+# arrives. The stack has 4 MB on a machine of 32, less than it would take to
+# keep every frame.
 forever95_add_qemu_test(
     NAME component.tcpip_cable
     SUITE component.net_busy
@@ -32963,6 +32974,7 @@ forever95_add_qemu_test(
     NET user
     INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/tcpip_cable.script"
     INPUT_READY "address 10.0.2.15"
+    MEMORY 32
     TIMEOUT 40
     LABELS "component;net;tcpip"
     EXPECT
@@ -32970,6 +32982,7 @@ forever95_add_qemu_test(
         "COMPONENT_OUT: tcpip: link up"
         "COMPONENT_OUT: nettalk: bytes received: right"
         "COMPONENT_OUT: nettalk: bytes sent: right"
+        "COMPONENT_OUT: nettalk: more at once than there are buffers: right"
         "COMPONENT_OUT: nettalk: done, the network process's start 1, the driver's 1"
         "CHECK: component_net PASS"
         "CHECK: components_released PASS"
@@ -32998,6 +33011,9 @@ forever95_add_qemu_test(
         "COMPONENT_OUT: netaddress: a conversation from it: right"
         "COMPONENT_OUT: netaddress: one typed in: right"
         "COMPONENT_OUT: netaddress: a conversation from that: right"
+        "COMPONENT_OUT: netaddress: a way out: right"
+        "COMPONENT_OUT: netaddress: another typed in: right"
+        "COMPONENT_OUT: netaddress: the way out taken away: right"
         "COMPONENT_OUT: netaddress: one lent again: right"
         "COMPONENT_OUT: netaddress: a conversation from it again: right"
         "COMPONENT_OUT: netaddress: none: right"

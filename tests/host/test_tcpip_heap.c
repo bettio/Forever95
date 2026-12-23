@@ -96,6 +96,11 @@ static void test_pieces(void)
     host_expect("nothing broken", broken_at == NULL);
     host_expect_u32("one chunk kept", chunks_out, 1);
     host_expect_u32("which is what it holds", net_heap_held(), NET_HEAP_CHUNK_SIZE);
+    /* However often one page more is wanted. */
+    for (uint32_t i = 0; i < 3U; i++) {
+        net_heap_give(net_heap_take(NET_HEAP_PAGE_SIZE, 0));
+        host_expect_u32("and kept again", chunks_out, 1);
+    }
 }
 
 /* Up to its limit, all of it, and after giving it back again; past it nothing. */

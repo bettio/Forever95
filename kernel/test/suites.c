@@ -14575,11 +14575,14 @@ static void run_finish_line_checks(const SuiteContext *context)
  * taking anything. They are spawned ready and never run, which is as many
  * processes as can be alive at once; reaping them all gives back every frame.
  * Each leaves its console, which the kernel gives every console program it
- * starts, since there are fewer of those than of processes.
+ * starts, since there are fewer of those than of processes. And as many
+ * refused because the machine has no memory keep no place in the pool.
  */
 static void run_pool_full_checks(const SuiteContext *context)
 {
     static Win32Process *spawned[PROCESS_POOL_SIZE];
+    /* All the memory there is, each free piece of it in halves. */
+    static PhysRange taken[512];
     PhysSnapshot baseline = phys_snapshot(context->allocator);
     size_t spawned_len = 0;
     pe_error_t error = PeOk;
@@ -14621,6 +14624,35 @@ static void run_pool_full_checks(const SuiteContext *context)
 
     qemu_test_check("pool_frames",
                     left_mapped == 0 && programs_count() == 0 &&
+                        phys_snapshot_equal(phys_snapshot(context->allocator), baseline));
+
+    size_t taken_len = 0;
+    uint32_t without_memory = 0;
+
+    for (uint32_t size = 0x20000000U; size >= PHYS_FRAME_SIZE; size /= 2U) {
+        while (taken_len < sizeof(taken) / sizeof(taken[0]) &&
+               phys_allocate_aligned_range(context->allocator, size, PHYS_FRAME_SIZE,
+                                           &taken[taken_len]) == PhysOk) {
+            taken_len++;
+        }
+    }
+    for (uint32_t i = 0; i <= PROCESS_POOL_SIZE; i++) {
+        without_memory += process_spawn_boot_object(context->catalog, context->allocator,
+                                                    BOOT_APPLICATION_MODULE_NAME, NULL, &extra,
+                                                    &error) == ProcessSpawnNoMemory;
+    }
+    while (taken_len > 0) {
+        phys_release_range(context->allocator, taken[--taken_len]);
+    }
+    extra = NULL;
+
+    bool again = process_spawn_boot_object(context->catalog, context->allocator,
+                                           BOOT_APPLICATION_MODULE_NAME, NULL, &extra,
+                                           &error) == ProcessSpawnOk &&
+                 process_reap(extra) == 0;
+
+    qemu_test_check("pool_without_memory",
+                    without_memory == PROCESS_POOL_SIZE + 1U && again && process_count() == 0 &&
                         phys_snapshot_equal(phys_snapshot(context->allocator), baseline));
 }
 

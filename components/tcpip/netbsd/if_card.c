@@ -134,11 +134,6 @@ uint32_t stack_card_open(const uint8_t address[STACK_CARD_ADDRESS_SIZE],
     return 0;
 }
 
-void stack_card_link(StackCard *card, bool there)
-{
-    if_link_state_change(interface_of(card), there ? LINK_STATE_UP : LINK_STATE_DOWN);
-}
-
 void stack_card_ready(StackCard *card)
 {
     KERNEL_LOCK(1, NULL);
@@ -232,26 +227,22 @@ static int change_address(StackCard *card, u_long request, const StackAddress *t
     return error;
 }
 
-/* The way to everywhere no other route leads. */
-static int change_gateway(int request, const NetAddress *gateway)
+/* The way to everywhere no other route leads, until its address is taken from the interface. */
+static int add_gateway(const NetAddress *gateway)
 {
     struct sockaddr_in everywhere = ipv4(NULL);
     struct sockaddr_in to = ipv4(gateway->bytes);
 
-    return rtrequest(request, (struct sockaddr *) &everywhere, (struct sockaddr *) &to,
+    return rtrequest(RTM_ADD, (struct sockaddr *) &everywhere, (struct sockaddr *) &to,
                      (struct sockaddr *) &everywhere, RTF_UP | RTF_GATEWAY | RTF_STATIC, NULL);
 }
 
 static void take_address_away(StackCard *card)
 {
-    if (card->address.address.family == 0) {
-        return;
+    if (card->address.address.family != 0) {
+        change_address(card, SIOCDIFADDR, &card->address);
+        memset(&card->address, 0, sizeof(card->address));
     }
-    if (card->address.gateway.family != 0) {
-        change_gateway(RTM_DELETE, &card->address.gateway);
-    }
-    change_address(card, SIOCDIFADDR, &card->address);
-    memset(&card->address, 0, sizeof(card->address));
 }
 
 static bool is_ipv4(const NetAddress *address)
@@ -278,10 +269,9 @@ uint32_t stack_card_set_address(StackCard *card, const StackAddress *to)
     }
     card->address = *to;
     if (to->gateway.family != 0) {
-        error = change_gateway(RTM_ADD, &to->gateway);
+        error = add_gateway(&to->gateway);
         if (error != 0) {
             /* An address with no way out is one all the same, but not what was asked for. */
-            card->address.gateway.family = 0;
             take_address_away(card);
         }
     }

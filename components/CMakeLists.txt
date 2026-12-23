@@ -49,7 +49,7 @@ foreach(component IN ITEMS ping pong late raw_notify server client kick raw_call
                           vandal queue_server queue_client doomed stuck toyfs restart_server
                           restart_client ports noports pciports irqtest irqkick raw_ack dmaprobe
                           dmapeer sndclient sndmisuse nobios display_probe waiter waitasker
-                          rtltimer ne2kirq twokicks timeouts keeper memories randoms leaver)
+                          rtltimer ne2kirq twokicks timeouts once keeper memories randoms leaver)
     forever95_build_component(
         NAME ${component}.elf
         DIRECTORY tests
@@ -404,7 +404,7 @@ forever95_build_system(
 forever95_build_system(
     NAME timer
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/timer.system"
-    COMPONENTS "${timeouts}" "${keeper}")
+    COMPONENTS "${timeouts}" "${once}" "${keeper}")
 forever95_build_system(
     NAME leave
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/leave.system"

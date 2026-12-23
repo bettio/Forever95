@@ -112,7 +112,6 @@ static void link_changed(bool there)
 {
     link = there;
     host_say(there ? "link up" : "link down");
-    stack_card_link(card, there);
     address_link(there);
     client->changed();
 }
@@ -159,16 +158,14 @@ static uint32_t random_below(uint32_t below)
 /* What the stack has to know goes to it. Its connections stay when only the rest is new. */
 static void address_changed(void)
 {
-    const NetConfiguration before = status.now;
+    const NetConfiguration *now = &status.now;
+    const StackAddress before = {now->address, now->prefix, now->gateway};
 
     status.from = address_in_use(&status.now);
 
-    const NetConfiguration *now = &status.now;
-    StackAddress address = {now->address, now->prefix, now->gateway};
+    const StackAddress address = {now->address, now->prefix, now->gateway};
 
-    if (memcmp(&before.address, &now->address, sizeof(before.address)) != 0 ||
-        before.prefix != now->prefix ||
-        memcmp(&before.gateway, &now->gateway, sizeof(before.gateway)) != 0) {
+    if (memcmp(&before, &address, sizeof(before)) != 0) {
         uint32_t error =
             stack_card_set_address(card, status.from != NET_FROM_NOWHERE ? &address : NULL);
 

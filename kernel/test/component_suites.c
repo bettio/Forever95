@@ -1024,7 +1024,7 @@ static void run_net(const SuiteContext *context, uint32_t components)
  */
 static void run_timer(const SuiteContext *context)
 {
-    static const char *const expected[] = {"timeouts", "keeper"};
+    static const char *const expected[] = {"timeouts", "once", "keeper"};
     ComponentMemory before = memory_now(context->allocator);
     ComponentBootReport report;
     bool started = started_in_order(context, ComponentBootStarted, expected,

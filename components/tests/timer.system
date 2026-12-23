@@ -6,12 +6,16 @@
 -->
 <!--
  A component that waits for times to pass, on its channel 5, which nobody
- is at the other end of (ADR-694), and one whose wait for its word keeps the
- run going meanwhile.
+ is at the other end of (ADR-694); another that waits for one time, between
+ the first one's; and one whose wait for the first's word keeps the run going
+ meanwhile.
 -->
 <system>
     <protection_domain name="timeouts" priority="30">
         <program_image path="timeouts.elf" />
+    </protection_domain>
+    <protection_domain name="once" priority="25">
+        <program_image path="once.elf" />
     </protection_domain>
     <protection_domain name="keeper" priority="20">
         <program_image path="keeper.elf" />

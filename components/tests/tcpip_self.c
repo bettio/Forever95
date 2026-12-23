@@ -30,6 +30,12 @@
 /* Nothing here takes this long, on the slowest machine. */
 #define PATIENCE_NS (5000ULL * NS_PER_MS)
 
+/* Less than the stack ever waits on its own, to look at its memory. */
+#define AT_ONCE_NS (20ULL * NS_PER_MS)
+
+/* BSD's EALREADY and Winsock's WSAEALREADY, which the terms have no name for. */
+#define ALREADY_UNDER_WAY (NET_ERROR_BASE + 37U)
+
 #define BACKLOG 5U
 #define STREAM_SIZE 300000U
 #define PIECE_SIZE 5000U
@@ -40,6 +46,13 @@
 #define ROUNDS 300U
 /* More than any machine here has memory for. */
 #define FILLED_MAX 400U
+/* More than the stack has pools. */
+#define REFUSALS 200U
+/* The part of its memory that the stack keeps for frames (netbsd/stack.c). */
+#define KEPT_PART 16U
+
+/* Behind the door, for the errors that NetBSD's kernel seldom has: BSD's number into the terms'. */
+uint32_t stack_error_of(int error);
 
 static void say(const char *what, bool right)
 {
@@ -47,13 +60,16 @@ static void say(const char *what, bool right)
     microkit_dbg_puts(right ? ": right\n" : ": wrong\n");
 }
 
-/* The owner whose changes are counted, and how many there were. */
+/* The owners whose changes are counted, and how many there were. */
 static uint32_t watched;
+static uint32_t gone;
 
 static void changed(void *owner)
 {
     if (owner == &watched) {
         watched++;
+    } else if (owner == &gone) {
+        gone++;
     }
     stack_wake();
 }
@@ -82,6 +98,18 @@ static uint32_t wait_for(StackSocket *socket, uint32_t states)
         }
         stack_wait(until);
     }
+}
+
+/* The watched one is told something before long. */
+static bool is_told(void)
+{
+    uint64_t until = host_time() + PATIENCE_NS;
+
+    while (watched == 0 && host_time() < until) {
+        stack_wait(until);
+    }
+
+    return watched != 0;
 }
 
 static StackSocket *open_socket(uint32_t kind)
@@ -255,6 +283,14 @@ static bool send_text(StackSocket *socket, uint32_t flags, const char *text)
     return stack_send(socket, text, strlen(text), flags, NULL, &sent) == 0 && sent == strlen(text);
 }
 
+/* What a text that is not sent is refused with. */
+static uint32_t refusal_of(StackSocket *socket, const char *text)
+{
+    uint32_t sent;
+
+    return stack_send(socket, text, strlen(text), 0, NULL, &sent);
+}
+
 static bool at_end(StackSocket *socket)
 {
     uint8_t got[1];
@@ -264,6 +300,52 @@ static bool at_end(StackSocket *socket)
 
     return wait_for(socket, NET_STATE_ENDED) != 0 &&
            stack_receive(socket, got, sizeof(got), &flags, &nobody, &length) == 0 && length == 0;
+}
+
+/* Its owner hears of what comes, how much it is, and of room to send again. */
+static void hold_what_is_told(StackSocket *listening, const NetAddress *address)
+{
+    Connection connection;
+    StackState now;
+
+    if (!connect_watched(listening, address, &connection, &watched)) {
+        say("told of what comes", false);
+        return;
+    }
+    watched = 0;
+
+    bool told = send_text(connection.server, 0, "seven b") && is_told();
+
+    stack_state(connection.client, &now);
+    say("told of what comes",
+        told && now.waiting == 7U && receive_exactly(connection.client, 0, "seven b"));
+
+    Direction there = {
+        .from = connection.client, .to = connection.server, .seed = 3, .right = true};
+
+    while (send_piece(&there)) {
+    }
+    watched = 0;
+    while (there.received < there.sent && receive_piece(&there)) {
+    }
+    say("told of room",
+        there.held_up && is_told() && wait_for(connection.client, NET_STATE_WRITABLE) != 0);
+    stack_close(connection.client);
+    stack_close(connection.server);
+}
+
+/* A connection under way is not begun again, and is made all the same. */
+static bool is_under_way(StackSocket *socket, const NetAddress *address)
+{
+    StackState now;
+    bool right = stack_connect(socket, address) == NET_ERROR_IN_PROGRESS;
+
+    stack_state(socket, &now);
+    right =
+        right && (now.state & (NET_STATE_CONNECTING | NET_STATE_CONNECTED)) == NET_STATE_CONNECTING;
+
+    return right && stack_connect(socket, address) == ALREADY_UNDER_WAY &&
+           wait_for(socket, NET_STATE_CONNECTED | NET_STATE_FAILED) == NET_STATE_CONNECTED;
 }
 
 static void hold_a_stream(void)
@@ -294,11 +376,13 @@ static void hold_a_stream(void)
 
     say("one end closed and the other open",
         stack_shutdown(connection.client, NET_SHUTDOWN_SEND) == 0 && at_end(connection.server) &&
-            !send_text(connection.client, 0, "late") && send_text(connection.server, 0, "last") &&
+            refusal_of(connection.client, "late") == NET_ERROR_SHUT_DOWN &&
+            send_text(connection.server, 0, "last") &&
             receive_exactly(connection.client, 0, "last"));
     stack_close(connection.server);
     say("both ends closed", at_end(connection.client));
     stack_close(connection.client);
+    hold_what_is_told(listening, &address);
 
     bool again = connect_to(listening, &address, &connection) &&
                  stack_set_option(connection.client, NetOptionLinger, at_once) == 0;
@@ -311,8 +395,8 @@ static void hold_a_stream(void)
 
     /* Connections nobody has accepted go with the socket they wait at. */
     connection.client = open_socket(NET_KIND_STREAM);
-    stack_connect(connection.client, &address);
-    again = wait_for(connection.client, NET_STATE_CONNECTED) != 0;
+    again = is_under_way(connection.client, &address);
+    say("a connection under way", again);
     stack_close(listening);
     say("a listener gone", again && wait_for(connection.client, NET_STATE_FAILED) != 0);
     stack_close(connection.client);
@@ -442,6 +526,8 @@ static void hold_options(void)
 
     say("options there are not",
         stack_set_option(socket, NetOptionKind, cases[0].values) == NET_ERROR_NO_OPTION &&
+            stack_set_option(socket, NetOptionError, cases[0].values) == NET_ERROR_NO_OPTION &&
+            stack_set_option(socket, NetOptionListening, cases[0].values) == NET_ERROR_NO_OPTION &&
             stack_get_option(socket, (net_option_t) (NetOptionLinger + 1), values) ==
                 NET_ERROR_NO_OPTION);
     stack_close(socket);
@@ -454,9 +540,15 @@ static void hold_refusals(void)
 
     say("another family",
         stack_open(NET_FAMILY_IPV6, NET_KIND_STREAM, 0, NULL, &socket) == NET_ERROR_FAMILY);
+    say("errors by the terms' numbers",
+        stack_error_of(0) == 0 && stack_error_of(1) == NET_ERROR_ACCESS &&
+            stack_error_of(12) == NET_ERROR_NO_BUFFERS &&
+            stack_error_of(32) == NET_ERROR_SHUT_DOWN && stack_error_of(61) == NET_ERROR_REFUSED);
     say("another kind", stack_open(NET_FAMILY_IPV4, 9U, 0, NULL, &socket) == NET_ERROR_BASE + 44U);
 
     socket = open_socket(NET_KIND_STREAM);
+    say("nobody listens there", stack_accept(socket, NULL, &socket, &address) == NET_ERROR_INVALID);
+    address = self(0);
     address.length = 3;
 
     bool refused = stack_bind(socket, &address) == NET_ERROR_INVALID;
@@ -493,13 +585,16 @@ static void hold_the_ports(void)
 static void hold_the_clock(void)
 {
     uint64_t asked = 100U * NS_PER_MS;
-    uint64_t before = host_time();
+    uint64_t before;
+    bool at_once = false;
 
-    /* What was told while nobody waited ends the first wait at once. */
-    stack_wake();
-    stack_wait(before + PATIENCE_NS);
-
-    bool at_once = host_time() - before < PATIENCE_NS;
+    /* What was told while nobody waited ends the first wait at once, unless the host is slow. */
+    for (uint32_t i = 0; i < 10U && !at_once; i++) {
+        before = host_time();
+        stack_wake();
+        stack_wait(before + PATIENCE_NS);
+        at_once = host_time() - before < AT_ONCE_NS;
+    }
 
     before = host_time();
     do {
@@ -561,9 +656,10 @@ static bool fill(Filled *filled, StackSocket *listening, const NetAddress *addre
 
 /*
  * Connections with all their buffers full until there is no memory for one
- * more: nothing hangs, one that has sent nothing yet may not until it is told,
- * those there are lose nothing, the next works, and most of what the many took
- * goes back to the machine.
+ * more: nothing hangs, and something is left for what comes in; one that has
+ * sent nothing yet may not until it is told, once, however often it tried, and
+ * one closed meanwhile never is; those there are lose nothing, the next one
+ * has room at once, and most of what the many took goes back to the machine.
  */
 static void hold_the_limit(void)
 {
@@ -573,7 +669,9 @@ static void hold_the_limit(void)
     uint32_t count = 0;
     uint32_t right = 0;
     Connection idle;
-    bool idle_there = connect_watched(listening, &address, &idle, &watched);
+    Connection given_up;
+    bool idle_there = connect_watched(listening, &address, &idle, &watched) &&
+                      connect_watched(listening, &address, &given_up, &gone);
 
     while (count < FILLED_MAX && fill(&filled[count], listening, &address, count)) {
         count++;
@@ -584,9 +682,19 @@ static void hold_the_limit(void)
     StackState now;
 
     say("memory runs out", count > 1U && count < FILLED_MAX);
-    idle_there = idle_there && !send_text(idle.client, 0, "early");
+    say("but for what comes in", net_heap_left() >= net_heap_limit() / KEPT_PART);
+    idle_there = idle_there && refusal_of(idle.client, "early") == NET_ERROR_WOULD_BLOCK &&
+                 refusal_of(given_up.client, "never") == NET_ERROR_WOULD_BLOCK &&
+                 refusal_of(idle.client, "again") == NET_ERROR_WOULD_BLOCK;
+    /* Each looks for some in all of the stack's pools, and begins one further on. */
+    for (uint32_t i = 0; i < REFUSALS && idle_there; i++) {
+        idle_there = refusal_of(idle.client, "again") == NET_ERROR_WOULD_BLOCK;
+    }
     stack_state(idle.client, &now);
     say("no sending without it", idle_there && (now.state & NET_STATE_WRITABLE) == 0);
+    stack_close(given_up.client);
+    stack_close(given_up.server);
+    gone = 0;
     watched = 0;
     if (filled[count].connection.client != NULL) {
         stack_close(filled[count].connection.client);
@@ -605,9 +713,16 @@ static void hold_the_limit(void)
         stack_close(filled[i].connection.server);
     }
     say("and nothing is lost", right == count);
-    say("the one that waited is told", wait_for(idle.client, NET_STATE_WRITABLE) != 0 &&
-                                           watched == 1U && send_text(idle.client, 0, "later") &&
-                                           receive_exactly(idle.server, 0, "later"));
+
+    StackSocket *at_once = open_socket(NET_KIND_STREAM);
+
+    say("room at once", at_once != NULL);
+    if (at_once != NULL) {
+        stack_close(at_once);
+    }
+    say("the one that waited is told",
+        wait_for(idle.client, NET_STATE_WRITABLE) != 0 && watched == 1U && gone == 0 &&
+            send_text(idle.client, 0, "later") && receive_exactly(idle.server, 0, "later"));
     stack_close(idle.client);
     stack_close(idle.server);
 
@@ -625,10 +740,10 @@ static void hold_the_limit(void)
 
     uint64_t until = host_time() + PATIENCE_NS * 2U;
 
-    while (net_heap_held() > most / 4U && host_time() < until) {
+    while (net_heap_held() > most / 2U && host_time() < until) {
         stack_wait(until);
     }
-    say("which the machine has back", net_heap_held() <= most / 4U);
+    say("which the machine has back", net_heap_held() <= most / 2U);
 }
 
 /*

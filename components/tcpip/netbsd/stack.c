@@ -714,11 +714,11 @@ static const NativeOption native_options[] = {
 
 uint32_t stack_set_option(StackSocket *socket, net_option_t option, const int32_t values[2])
 {
-    if ((uint32_t) option >= __arraycount(native_options) || option == NetOptionError ||
-        option == NetOptionKind || option == NetOptionListening) {
+    if ((uint32_t) option >= __arraycount(native_options)) {
         return NET_ERROR_NO_OPTION;
     }
 
+    /* The ones that are only read the kernel itself refuses to set. */
     const NativeOption *native = &native_options[option];
     struct linger linger = {values[0], values[1]};
     struct sockopt request;

@@ -191,11 +191,6 @@ uint32_t stack_card_open(const uint8_t address[STACK_CARD_ADDRESS_SIZE],
                          const StackCardDriver *driver, void *owner, StackCard **out);
 
 /**
- * @brief Whether the card has a link now; it keeps its address without one
- */
-void stack_card_link(StackCard *card, bool there);
-
-/**
  * @brief A frame that came, which the stack copies
  *
  * @return false when it was lost for want of memory
