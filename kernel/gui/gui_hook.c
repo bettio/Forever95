@@ -160,6 +160,15 @@ void gui_hooks_release_owner(GuiHooks *hooks, uint32_t pid)
     }
 }
 
+void gui_hooks_release_thread(GuiHooks *hooks, uint32_t tid)
+{
+    for (uint32_t slot = 0; slot < GUI_HOOK_CAPACITY; slot++) {
+        if (tid != 0 && hooks->hooks[slot].used && hooks->hooks[slot].thread == tid) {
+            free_slot(hooks, &hooks->hooks[slot]);
+        }
+    }
+}
+
 uint32_t gui_hooks_live(const GuiHooks *hooks)
 {
     uint32_t live = 0;

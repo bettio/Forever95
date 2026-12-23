@@ -24,9 +24,12 @@ extern "C" {
  */
 #define GUI_HOOK_CAPACITY 32U
 
-/* The hook types built: the message filters, and WH_CBT on a thread of the caller's own (ADR-248).
+/*
+ * The hook types built: the message filters, and WH_GETMESSAGE and WH_CBT on
+ * a thread of the caller's own (ADR-248).
  */
 #define GUI_WH_MSGFILTER (-1)
+#define GUI_WH_GETMESSAGE 3
 #define GUI_WH_CBT 5
 #define GUI_WH_SYSMSGFILTER 6
 
@@ -82,6 +85,9 @@ const GuiHook *gui_hooks_after(const GuiHooks *hooks, uint32_t handle, uint32_t 
 
 /** @brief Take off every hook a process installed */
 void gui_hooks_release_owner(GuiHooks *hooks, uint32_t pid);
+
+/** @brief Take off every hook on a thread's own chain, whoever installed it */
+void gui_hooks_release_thread(GuiHooks *hooks, uint32_t tid);
 
 /** @brief How many hooks are installed */
 uint32_t gui_hooks_live(const GuiHooks *hooks);

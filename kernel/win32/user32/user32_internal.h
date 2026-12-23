@@ -206,6 +206,21 @@ bool user32_call_msg_filter(const GuiCall *call, uint32_t message_address, uint3
  */
 bool user32_filter_message(const GuiCall *call, const MSG *message, uint32_t code);
 
+/**
+ * @brief user32_filter_message for the message an input record makes, which a
+ *        loop took for @p hwnd; the thread's WH_GETMESSAGE hooks hear of it first
+ */
+bool user32_filter_record(const GuiCall *call, const GuiInputRecord *record, uint32_t hwnd,
+                          uint32_t code);
+
+/**
+ * @brief Show a message the thread is about to be given to its WH_GETMESSAGE
+ *        hooks, which may change it
+ *
+ * @param removed Whether it was taken off the queue, or only looked at
+ */
+void user32_hook_message(const GuiCall *call, MSG *message, bool removed);
+
 /* The codes a WH_CBT hook hears (ADR-248). */
 #define USER32_HCBT_MOVESIZE 0U
 #define USER32_HCBT_MINMAX 1U

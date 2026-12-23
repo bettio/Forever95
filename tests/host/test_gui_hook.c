@@ -80,6 +80,18 @@ static void hook_handles(void)
     gui_hooks_release_owner(&hooks, 2);
     host_expect_u32("a process's hooks go with it", gui_hooks_live(&hooks), 1);
     host_expect("and no one else's", gui_hooks_find(&hooks, again) != NULL);
+
+    uint32_t every = gui_hooks_install(&hooks, GUI_WH_MSGFILTER, 0x401000, 1, 9, 0);
+
+    (void) gui_hooks_install(&hooks, GUI_WH_GETMESSAGE, 0x401000, 1, 7, 9);
+    (void) gui_hooks_install(&hooks, GUI_WH_MSGFILTER, 0x401000, 1, 9, 9);
+    gui_hooks_release_thread(&hooks, 9);
+    host_expect("a thread's own chain goes with it, whoever set its hooks",
+                gui_hooks_first(&hooks, GUI_WH_GETMESSAGE, 9) == NULL &&
+                    gui_hooks_first(&hooks, GUI_WH_MSGFILTER, 9)->handle == every);
+    host_expect("and no other thread's", gui_hooks_find(&hooks, again) != NULL);
+    gui_hooks_release_thread(&hooks, 0);
+    host_expect("nor every thread's, which are no one's", gui_hooks_find(&hooks, every) != NULL);
 }
 
 void test_gui_hook(void)

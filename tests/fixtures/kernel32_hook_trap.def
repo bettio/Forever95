@@ -1,4 +1,6 @@
 LIBRARY KERNEL32.dll
 EXPORTS
 ExitProcess@4
+GetCommandLineA@0
 GetCurrentThreadId@0
+GetModuleHandleA@4

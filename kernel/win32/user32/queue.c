@@ -1056,6 +1056,7 @@ bool user32_take_posted(const GuiCall *call, MSG *message_out)
     gui_unlock();
     if (taken) {
         user32_dde_carry_take(call, message_out);
+        user32_hook_message(call, message_out, true);
     }
 
     return taken;
@@ -1325,7 +1326,12 @@ bool user32_take_message(GuiCall *call, MSG *message_out)
     bool timed;
     uint32_t due = 0;
 
-    return queue != NULL && look(call, queue, &filter, true, message_out, &timed, &due);
+    if (queue == NULL || !look(call, queue, &filter, true, message_out, &timed, &due)) {
+        return false;
+    }
+    user32_hook_message(call, message_out, true);
+
+    return true;
 }
 
 void user32_wait_for_message(const GuiCall *call)
@@ -1404,6 +1410,7 @@ LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD w
 
     wait_message(&call, queue, &filter, &message);
     remember(queue, &message);
+    user32_hook_message(&call, &message, true);
 
     if (process_copy_out(lpMsg, &message, sizeof(message))) {
         result = message.message == WM_QUIT ? 0 : 1;
@@ -1442,6 +1449,7 @@ BOOL WINAPI u32_PeekMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD 
 
     if (look(&call, queue, &filter, (wRemoveMsg & PM_REMOVE) != 0, &message, &timed, &due)) {
         remember(queue, &message);
+        user32_hook_message(&call, &message, (wRemoveMsg & PM_REMOVE) != 0);
         result = process_copy_out(lpMsg, &message, sizeof(message)) ? TRUE : FALSE;
     } else {
         notice_settled();

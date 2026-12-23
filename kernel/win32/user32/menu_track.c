@@ -2120,10 +2120,7 @@ static menu_outcome_t run(MenuLoop *loop, bool popup_named)
         told_idle = false;
 
         /* What the message filters take, the menu never sees (PROVISIONAL). */
-        MSG filtered;
-
-        user32_message_of_record(&record, loop->owner, &filtered);
-        if (user32_filter_message(loop->call, &filtered, USER32_MSGF_MENU)) {
+        if (user32_filter_record(loop->call, &record, loop->owner, USER32_MSGF_MENU)) {
             user32_drop_input();
             continue;
         }

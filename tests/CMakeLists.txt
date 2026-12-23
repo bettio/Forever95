@@ -13698,6 +13698,15 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|mouse\\|"
         LABELS gui)
 
+    # WH_GETMESSAGE for a thread of the program's own (Q113HOOK): what it is
+    # called for, by GetMessageA and by PeekMessageA with and without taking
+    # the message, what it writes into the message, two of them, and one set
+    # on another thread.
+    forever95_add_w95t_test(Q113HOOK
+        "68ff3628934e0b9456107c26d8db01142b3900834b9e9f4103876e2bfffc45ed"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        LABELS gui)
+
     # KERNEL32's small calls of a viewer, of a music player and of their setups
     # (Q113KRN): processor masks, the Windows a program was linked for,
     # characters' types, %NAME% in a text, the clock as a file time,
@@ -19653,6 +19662,22 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_RESULT: PASS"
             "APP_EXIT:")
 
+    # Nor does one that would have to be called in every process.
+    forever95_add_qemu_test(
+        NAME gui.hook_trap_every_thread
+        SUITE k32.exitprocess
+        APP "${hook_trap_fixture}"
+        ARGS "/every"
+        LABELS "gui;win32;negative"
+        EXPECT_FAILURE
+        EXPECT
+            "APP: entered"
+            "K32_UNIMPLEMENTED: SetWindowsHookExA WH_GETMESSAGE on another process's thread"
+            "CHECK: exit_code FAIL"
+        REJECT
+            "TEST_RESULT: PASS"
+            "APP_EXIT:")
+
     # GrayStringA: Q43USER's calls answered and drawn as Windows 95 did, a
     # black brush showing the grey, and a procedure's answer.
     forever95_build_pe_fixture(
@@ -20400,6 +20425,40 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: send: the answer was finished yes"
             "APP_STDOUT: send: another is answered yes"
             "CHECK: thread_destroyed PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # WH_GETMESSAGE where Q113HOOK has nothing to say: a quit made and unmade,
+    # the loops of a dialog, a message box and a menu, and more threads than
+    # there is room for hooks, each ending with its own still set.
+    forever95_build_pe_fixture(
+        NAME app_user_message_hook
+        SOURCE app_user_message_hook.c
+        DEF kernel32_user_message_hook.def
+        LIBRARIES user32_user_message_hook.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE user_message_hook_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.message_hook
+        SUITE w95t.run
+        APP "${user_message_hook_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "APP_STDOUT: made a quit: the loop ends yes"
+            "APP_STDOUT: no quit any more: it goes on yes"
+            "APP_STDOUT: a dialog's loop: what the hook made of it yes"
+            "APP_STDOUT: a message box's loop: heard yes"
+            "APP_STDOUT: a menu's loop: heard yes"
+            "APP_STDOUT: what was posted meanwhile: heard yes"
+            "APP_STDOUT: a hook for each thread that ends with one yes"
+            "APP_STDOUT: its own is still there yes"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

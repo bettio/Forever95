@@ -73,10 +73,7 @@ static bool next_input(const GuiCall *call, uint32_t hwnd, uint32_t filter, GuiI
             return false;
         }
         if (user32_take_tracked_input(record, escape)) {
-            MSG message;
-
-            user32_message_of_record(record, hwnd, &message);
-            if (filter != NO_FILTER && user32_filter_message(call, &message, filter)) {
+            if (filter != NO_FILTER && user32_filter_record(call, record, hwnd, filter)) {
                 *escape = false;
                 continue;
             }
@@ -361,7 +358,6 @@ static bool next_key(const GuiCall *call, uint32_t hwnd, uint32_t filter, uint32
 {
     for (;;) {
         GuiInputRecord record;
-        MSG message;
 
         if (user32_window(hwnd) == NULL) {
             return false;
@@ -371,8 +367,7 @@ static bool next_key(const GuiCall *call, uint32_t hwnd, uint32_t filter, uint32
             continue;
         }
         user32_drop_input();
-        user32_message_of_record(&record, hwnd, &message);
-        if (user32_filter_message(call, &message, filter)) {
+        if (user32_filter_record(call, &record, hwnd, filter)) {
             continue;
         }
         if (record.message == WM_KEYDOWN || record.message == WM_SYSKEYDOWN) {

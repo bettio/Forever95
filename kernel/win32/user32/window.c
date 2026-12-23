@@ -3123,6 +3123,7 @@ void user32_release_thread(uint32_t tid)
     }
 
     user32_lock_release(0, tid);
+    gui_hooks_release_thread(&state->hooks, tid);
 
     uint32_t *held[] = {&state->focus, &state->capture, &state->previous_active};
 
