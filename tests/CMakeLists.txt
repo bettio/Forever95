@@ -1349,6 +1349,8 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
                                 OUT_VARIABLE dos_d3mem_program)
     forever95_build_dos_fixture(NAME D3DOS SOURCES d3dos.c d3dos_a.asm kit/pm_a.asm kit/pm.c
                                 OUT_VARIABLE dos_d3dos_program)
+    forever95_build_dos_fixture(NAME D3TMR SOURCES d3tmr.c d3tmr_a.asm kit/pm_a.asm kit/pm.c
+                                OUT_VARIABLE dos_d3tmr_program)
     forever95_build_dos_fixture(NAME D1CLOSE SOURCES d1close.c OUT_VARIABLE dos_d1close_program)
     forever95_build_dos_fixture(NAME CLOSING SOURCES closing.c OUT_VARIABLE dos_closing_program)
     forever95_build_dos_fixture(NAME EDITSTRT SOURCES editstrt.c OUT_VARIABLE dos_editstrt_program)
@@ -28715,6 +28717,29 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "CPU_EXCEPTION:"
                     "USER_EXCEPTION:")
         endforeach()
+        # A fast timer's interrupts, every one of them, in real mode and in a
+        # client (D3TMR); and the BIOS's count kept beside a handler that
+        # passes on its share alone. Counted over seconds, so on the guest's
+        # own time (ADR-633).
+        forever95_add_runtime_test(
+            NAME run.dpmi_tmr
+            APP "${dos_d3tmr_program}"
+            LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+            ARGS "/B:32 /T"
+            GUEST_TIME
+            LABELS "runtime;process;win32"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D3TMR.txt"
+            EXPECT
+                "APP: entered"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "DLL_STUB:"
+                "PE_ERROR:"
+                "PANIC:"
+                "CPU_EXCEPTION:"
+                "USER_EXCEPTION:")
         # An exception nobody set a handler for (ADR-341): a divide error has
         # DOS's own words and end, INT 3 goes through real mode's handler and
         # on, and any other ends the program.

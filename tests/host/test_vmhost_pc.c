@@ -7,8 +7,9 @@
 /*
  * DOSHOST's PC (pc.c): the controllers' priority, masks, EOI, OCW3 and
  * initialization, the slave through the cascade, delivery as a processor
- * delivers, the timer's period, its backlog, reprogramming and counts, and
- * the deadline a run is given.
+ * delivers, the timer's period, its backlog, reprogramming and counts, a
+ * fast timer's ticks one after another and the BIOS's made of them, and the
+ * deadline a run is given.
  */
 #include "host_test.h"
 
@@ -229,6 +230,93 @@ static void test_timer(void)
                     START + 14 + 14);
 }
 
+/* At @p now: a port written at an earlier moment is a clock that went round. */
+static void set_divisor(uint16_t divisor, uint32_t now)
+{
+    host_expect("a mode", pc_port_out(&pc, 0x43, 0x36, now));
+    host_expect("its low half", pc_port_out(&pc, 0x40, (uint8_t) divisor, now));
+    host_expect("its high half", pc_port_out(&pc, 0x40, (uint8_t) (divisor >> 8), now));
+}
+
+/* The timer's requests taken and ended until none is left, @p most at the most. */
+static uint32_t take_ticks(uint32_t most)
+{
+    uint32_t taken = 0;
+
+    while (taken < most && pending_vector() == 0x08) {
+        pc_acknowledge(&pc);
+        host_expect("not two before its EOI", pending_vector() == 0);
+        out(0x20, 0x20);
+        taken++;
+    }
+
+    return taken;
+}
+
+/* D3TMR: every tick of a fast timer comes, though the clock moves past ten of them at once. */
+static void test_fast_ticks(void)
+{
+    pc_start(&pc, START);
+    set_divisor(1193, START);
+    host_expect_u32("a period under a millisecond", pc.timer.period, 999);
+    pc_advance(&pc, START + 10);
+    host_expect_u32("ten in 10 ms", take_ticks(100), 10);
+    pc_advance(&pc, START + 20);
+    host_expect_u32("ten in the next", take_ticks(100), 10);
+
+    /* Interrupts off while the clock moves on: the first alone, as at the BIOS's rate. */
+    pc_advance(&pc, START + 30);
+    pc_advance(&pc, START + 40);
+    host_expect_u32("a request that waited past a move", take_ticks(100), 1);
+
+    /* Three of ten taken when it moves: no time for so many, and one is left. */
+    pc_advance(&pc, START + 50);
+    host_expect_u32("three taken", take_ticks(3), 3);
+    pc_advance(&pc, START + 60);
+    host_expect_u32("the others lost but one", take_ticks(100), 1);
+
+    /* A new count owes nothing of the last one's, but for the request made. */
+    pc_advance(&pc, START + 70);
+    set_divisor(0, START + 70);
+    host_expect_u32("the request alone", take_ticks(100), 1);
+}
+
+/* The BIOS's tick is 65536 counts of those taken, however many interrupts pass them on. */
+static void test_whole_ticks(void)
+{
+    uint32_t taken = 0;
+
+    pc_start(&pc, START);
+    host_expect("none at the start", !pc_whole_tick(&pc));
+    pc_advance(&pc, START + 55);
+    (void) take_ticks(1);
+    host_expect("one of the BIOS's own is one", pc_whole_tick(&pc));
+    host_expect("and no more", !pc_whole_tick(&pc));
+    pc_raise(&pc, 1);
+    pc_acknowledge(&pc);
+    out(0x20, 0x20);
+    host_expect("a key's interrupt is none", !pc_whole_tick(&pc));
+
+    set_divisor(1193, START + 55);
+    for (uint32_t now = START + 60; !pc_whole_tick(&pc) && taken < 1000; now += 10) {
+        pc_advance(&pc, now);
+        taken += take_ticks(1);
+    }
+    /* 54 of 1193 are 64422. */
+    host_expect_u32("the 55th makes one", taken, 55);
+
+    /* Half a second with none passed on: one is owed, not nine. */
+    for (uint32_t now = START + 600; now <= START + 1100; now += 10) {
+        pc_advance(&pc, now);
+        (void) take_ticks(100);
+    }
+    host_expect("one", pc_whole_tick(&pc));
+    host_expect("no second", !pc_whole_tick(&pc));
+    pc_advance(&pc, START + 1110);
+    (void) take_ticks(1);
+    host_expect("the rest of it kept", pc_whole_tick(&pc));
+}
+
 static void test_counts(void)
 {
     uint16_t last = 0xFFFF;
@@ -328,6 +416,8 @@ void test_vmhost_pc(void)
     test_slave();
     test_initialization();
     test_timer();
+    test_fast_ticks();
+    test_whole_ticks();
     test_counts();
     test_keyboard();
 }

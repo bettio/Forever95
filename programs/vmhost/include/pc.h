@@ -66,6 +66,10 @@ typedef struct
     uint32_t then;
     /* What reads have taken off the count, so that no two reads see one value. */
     uint16_t nudge;
+    /* Ticks past the one requested, each requested as the one before it is taken. */
+    uint32_t behind;
+    /* The counts of the ticks taken, less those of the BIOS's own (pc_whole_tick). */
+    uint32_t spent;
 } PcTimer;
 
 /* The keyboard's bytes the controller holds before the CPU takes them. */
@@ -126,6 +130,12 @@ bool pc_keyboard_idle(const Pc *pc);
 
 /** @brief The timer's ticks up to @p now, requested on IRQ0 */
 void pc_advance(Pc *pc, uint32_t now);
+
+/**
+ * @brief Whether the ticks taken make one of the BIOS's, 65536 counts, which is
+ *        then taken off them
+ */
+bool pc_whole_tick(Pc *pc);
 
 /**
  * @brief The vector of the request a processor with interrupts on would take now

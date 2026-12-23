@@ -1,0 +1,11 @@
+=D3TMR:rate|mode=real|asked=18|kept=1
+=D3TMR:rate|mode=real|asked=100|kept=1
+=D3TMR:rate|mode=real|asked=250|kept=1
+=D3TMR:rate|mode=real|asked=1000|kept=1
+=D3TMR:passed_on|asked=1000|kept=1|bios_kept=1
+=D3TMR:client|bits=32
+=D3TMR:rate|mode=protected|asked=18|kept=1
+=D3TMR:rate|mode=protected|asked=100|kept=1
+=D3TMR:rate|mode=protected|asked=250|kept=1
+=D3TMR:rate|mode=protected|asked=1000|kept=1
+=D3TMR:END|verdict=0

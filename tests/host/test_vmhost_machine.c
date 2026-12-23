@@ -182,6 +182,17 @@ static void test_idle(void)
     host_expect_u32("the HLT waited for the next tick", waited_until, START + 55);
 }
 
+/* An interrupt of the timer's taken and ended, and the BIOS's handler's call to its host. */
+static void tick_through_bios(GuestRegs *regs)
+{
+    pc_raise(&machine.pc, PC_IRQ_TIMER);
+    pc_acknowledge(&machine.pc);
+    host_expect("its EOI", machine_port_out(&machine, 0x20, 0x20));
+    regs->cs = MACHINE_ROM_SEGMENT;
+    regs->eip = 0x0202;
+    host_expect("the host call", machine_callouts.halt(&vm, regs) == CpuGoOn);
+}
+
 static void test_share_and_midnight(void)
 {
     GuestRegs regs;
@@ -191,14 +202,11 @@ static void test_share_and_midnight(void)
     host_expect("mode", machine_port_out(&machine, 0x43, 0x36));
     host_expect("low", machine_port_out(&machine, 0x40, 0x00));
     host_expect("high", machine_port_out(&machine, 0x40, 0x40));
-    regs.cs = MACHINE_ROM_SEGMENT;
     for (uint32_t call = 0; call < 3; call++) {
-        regs.eip = 0x0202;
-        host_expect("the host call", machine_callouts.halt(&vm, &regs) == CpuGoOn);
+        tick_through_bios(&regs);
     }
     host_expect_u32("three quarters: no tick yet", ticks(), 1000);
-    regs.eip = 0x0202;
-    (void) machine_callouts.halt(&vm, &regs);
+    tick_through_bios(&regs);
     host_expect_u32("the fourth makes one", ticks(), 1001);
 
     fake.memory[0x46C] = 0xAF;
@@ -206,8 +214,7 @@ static void test_share_and_midnight(void)
     fake.memory[0x46E] = 0x18;
     fake.memory[0x46F] = 0x00;
     for (uint32_t call = 0; call < 4; call++) {
-        regs.eip = 0x0202;
-        (void) machine_callouts.halt(&vm, &regs);
+        tick_through_bios(&regs);
     }
     host_expect_u32("past midnight, 0", ticks(), 0);
     host_expect_u32("and 40:70 set", fake.memory[0x470], 1);

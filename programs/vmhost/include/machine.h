@@ -62,8 +62,6 @@ typedef struct
 {
     Pc pc;
     MachineClock clock;
-    /* The timer's counts INT 08h has added toward the data area's next tick. */
-    uint32_t counts;
     /* When the host was last asked to flush. */
     uint32_t flushed;
     /* The mouse's driver, whose handler the ROM calls; NULL for none. */

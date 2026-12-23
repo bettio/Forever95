@@ -13,10 +13,12 @@
  * PC's: 0, 1, then the slave's 8 to 15 through input 2, then 3 to 7.
  *
  * The timer counts its period in microseconds from GetTickCount's
- * milliseconds, all in 32 bits. A tick that comes while IRQ0's last request
- * still waits is lost, as on a PC: Windows 95's DOS box gave a program that
- * kept interrupts off for three ticks one INT 8 when it turned them on
- * (D1BIOS).
+ * milliseconds, all in 32 bits. That clock moves by 10 ms, so a fast timer
+ * has several ticks in one move, which come one after another, as fast as the
+ * program ends them: Windows 95 gave a program every one of 1000 a second
+ * (D3TMR). What comes while the last request still waits is lost, as on a
+ * PC: a program that kept interrupts off for three ticks got one INT 8 when
+ * it turned them on (D1BIOS).
  */
 #include "pc.h"
 
@@ -143,6 +145,7 @@ static void set_reload(PcTimer *timer, uint16_t reload, uint32_t now)
     timer->owed = 0;
     timer->then = now;
     timer->nudge = 0;
+    timer->behind = 0;
 }
 
 /* All of @p bytes behind what the controller holds, or none. */
@@ -221,7 +224,21 @@ void pc_start(Pc *pc, uint32_t now)
     pc->timer.latched = false;
     pc->timer.latch = 0;
     pc->timer.read_high = false;
+    pc->timer.spent = 0;
     set_reload(&pc->timer, 0, now);
+}
+
+/*
+ * The @p ticks the clock has just moved past. A request that still waits since
+ * the move before says that the program keeps its interrupts off, or has no
+ * time for so many: all but that one are lost.
+ */
+static void request_ticks(Pc *pc, uint32_t ticks)
+{
+    uint8_t request = (uint8_t) (1U << PC_IRQ_TIMER);
+
+    pc->timer.behind = (pc->master.irr & request) != 0 ? 0 : ticks - 1U;
+    pc->master.irr |= request;
 }
 
 void pc_advance(Pc *pc, uint32_t now)
@@ -241,8 +258,8 @@ void pc_advance(Pc *pc, uint32_t now)
     timer->owed += elapsed * MICROSECONDS;
 
     if (timer->owed >= timer->period) {
+        request_ticks(pc, timer->owed / timer->period);
         timer->owed %= timer->period;
-        pc->master.irr |= (uint8_t) (1U << PC_IRQ_TIMER);
     }
 }
 
@@ -280,6 +297,35 @@ static void take(PcPic *pic, uint8_t input)
     }
 }
 
+/*
+ * A tick taken: the next one owed is requested, and its counts are kept for
+ * the BIOS's handler. Never two whole ticks of them: what a program does not
+ * pass on is not made up for later.
+ */
+static void timer_taken(Pc *pc)
+{
+    PcTimer *timer = &pc->timer;
+
+    if (timer->behind > 0) {
+        timer->behind--;
+        pc->master.irr |= (uint8_t) (1U << PC_IRQ_TIMER);
+    }
+    timer->spent += timer->reload == 0 ? FULL_COUNT : timer->reload;
+    if (timer->spent >= 2U * FULL_COUNT) {
+        timer->spent = 2U * FULL_COUNT - 1U;
+    }
+}
+
+bool pc_whole_tick(Pc *pc)
+{
+    if (pc->timer.spent < FULL_COUNT) {
+        return false;
+    }
+    pc->timer.spent -= FULL_COUNT;
+
+    return true;
+}
+
 void pc_acknowledge(Pc *pc)
 {
     uint8_t master = master_wanted(pc);
@@ -292,6 +338,9 @@ void pc_acknowledge(Pc *pc)
         return;
     }
     take(&pc->master, master);
+    if (master == PC_IRQ_TIMER) {
+        timer_taken(pc);
+    }
 }
 
 bool pc_deliver(Pc *pc, Vm *vm, GuestRegs *regs)

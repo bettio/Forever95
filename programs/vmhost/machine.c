@@ -48,8 +48,6 @@
 #define TICKS_A_DAY 0x001800B0U
 #define TICK_SCALE 2443629U
 #define TICK_SHIFT 27U
-/* The timer's counts in a tick of the data area's. */
-#define COUNTS_A_TICK 0x10000U
 
 #define DIVIDE_ERROR 0U
 #define GENERAL_PROTECTION 13U
@@ -129,18 +127,21 @@ static bool write_ticks(Vm *vm, uint32_t count)
            cpu_low_write16(vm, DATA_SEGMENT, DATA_TICKS + 2U, (uint16_t) (count >> 16));
 }
 
-/* INT 08h's share of a tick: a whole one raises 40:6C, and past a day sets 40:70. */
+/*
+ * The BIOS's INT 08h: a tick more at 40:6C, and past a day 40:70 set, once
+ * the interrupts taken make a whole one. So the count keeps its pace with a
+ * faster timer both where every interrupt comes here (D1TMR) and where a
+ * program's handler passes on one in so many, as a PC wants it (PROVISIONAL:
+ * no run has looked at it on Windows 95).
+ */
 static bool tick_data_area(Machine *machine, Vm *vm)
 {
-    uint32_t reload = machine->pc.timer.reload == 0 ? COUNTS_A_TICK : machine->pc.timer.reload;
     uint16_t low;
     uint16_t high;
 
-    machine->counts += reload;
-    if (machine->counts < COUNTS_A_TICK) {
+    if (!pc_whole_tick(&machine->pc)) {
         return true;
     }
-    machine->counts -= COUNTS_A_TICK;
     if (!cpu_low_read16(vm, DATA_SEGMENT, DATA_TICKS, &low) ||
         !cpu_low_read16(vm, DATA_SEGMENT, DATA_TICKS + 2U, &high)) {
         return false;
@@ -459,7 +460,6 @@ bool machine_start(Machine *machine, Vm *vm, GuestRegs *regs, const MachineClock
                    uint32_t ticks_since_midnight)
 {
     machine->clock = *clock;
-    machine->counts = 0;
     machine->mouse = NULL;
     machine->dpmi = NULL;
     machine->flushed = clock->now(clock->context);
