@@ -566,9 +566,18 @@ static void tip_pressed(void)
     tip_done = TRUE;
 }
 
-/* A press on a button brings its window up, restored if it was minimized. */
+/*
+ * A press on a button brings its window up, restored if it was minimized; or
+ * the popup that was last active of it, as Explorer does, where that one is
+ * shown. The window under an open box is disabled, and in front takes no key.
+ */
 static void bring_up(HWND window)
 {
+    HWND popup = GetLastActivePopup(window);
+
+    if (IsWindowVisible(popup)) {
+        window = popup;
+    }
     if (IsIconic(window)) {
         ShowWindow(window, SW_RESTORE);
     } else {

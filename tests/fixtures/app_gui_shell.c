@@ -15,7 +15,8 @@
  * first window and the copy's to the front with their taskbar buttons, finds
  * that the button of the window in front leaves it as it is (run 9's A04),
  * restores the copy's window minimized off the screen (ARW_HIDE) with its
- * button, finds the topmost bar over a window moved onto it, chooses
+ * button, finds that the button of a window its box has disabled brings the
+ * box up, finds the topmost bar over a window moved onto it, chooses
  * Minimize All Windows, then Undo Minimize All, then Cascade from the band's
  * menu, which take the three windows with buttons and only those, finds the
  * tooltips of the Start button and the clock where Explorer puts them, opens
@@ -139,6 +140,7 @@ __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
 __declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
 __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
 __declspec(dllimport) int __stdcall IsIconic(void *hWnd);
+__declspec(dllimport) int __stdcall EnableWindow(void *hWnd, int bEnable);
 __declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
 __declspec(dllimport) void *__stdcall GetParent(void *hWnd);
 __declspec(dllimport) int __stdcall GetSystemMetrics(int nIndex);
@@ -171,6 +173,8 @@ __declspec(dllimport) void *__stdcall MapViewOfFile(void *hFileMappingObject,
                                                    unsigned long dwFileOffsetLow,
                                                    unsigned long dwNumberOfBytesToMap);
 
+#define WS_POPUP 0x80000000UL
+#define WS_CAPTION 0x00C00000UL
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_EX_TOOLWINDOW 0x00000080UL
 #define WS_VISIBLE 0x10000000UL
@@ -193,6 +197,7 @@ __declspec(dllimport) void *__stdcall MapViewOfFile(void *hFileMappingObject,
 #define WM_COMMAND 0x0111U
 #define IDCANCEL 2
 #define WM_QUIT 0x0012U
+#define SW_HIDE 0
 #define SW_MINIMIZE 6
 #define WAIT_OBJECT_0 0UL
 #define GWL_EXSTYLE (-20)
@@ -376,6 +381,40 @@ static int rect_is(const RECT *rect, long left, long top, long right, long botto
 {
     return rect->left == left && rect->top == top && rect->right == right &&
            rect->bottom == bottom;
+}
+
+/*
+ * With a box of the first window open, that window disabled as DialogBox
+ * disables one, and another program in front, the first button brings the box
+ * up; hidden meanwhile, the box is passed over for its window.
+ */
+static int box_brought_up(void *other)
+{
+    void *box = CreateWindowExA(0, "ShellUser", "SHELL BOX", WS_POPUP | WS_CAPTION | WS_VISIBLE, 60,
+                                90, 150, 60, own_window, 0, GetModuleHandleA(0), 0);
+    int box_first;
+    int window_after;
+
+    EnableWindow(own_window, 0);
+    SetForegroundWindow(box);
+    SetForegroundWindow(other);
+    wait_pumping(POLL_WAIT_MS);
+    box_first = GetForegroundWindow() == other;
+    click(FIRST_BUTTON_X, BAR_MIDDLE);
+    wait_pumping(POLL_WAIT_MS);
+    box_first = box_first && GetForegroundWindow() == box;
+
+    SetForegroundWindow(other);
+    wait_pumping(POLL_WAIT_MS);
+    ShowWindow(box, SW_HIDE);
+    EnableWindow(own_window, 1);
+    window_after = GetForegroundWindow() == other;
+    click(FIRST_BUTTON_X, BAR_MIDDLE);
+    wait_pumping(POLL_WAIT_MS);
+    window_after = window_after && GetForegroundWindow() == own_window;
+    DestroyWindow(box);
+
+    return box_first && window_after;
 }
 
 /* The band's menu opened on its free space, and an item chosen by its letter (SA3:44-50). */
@@ -649,6 +688,10 @@ static unsigned long use_shell(void *shell_process)
                 checks |= APP_SHELL_MINIMIZE;
             }
         }
+    }
+
+    if (child != 0 && box_brought_up(child)) {
+        checks |= APP_SHELL_BOX;
     }
 
     /* A window put over the bar and brought to the front stays under it. */

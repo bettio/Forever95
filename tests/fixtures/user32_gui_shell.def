@@ -19,6 +19,7 @@ keybd_event@16
 GetDC@4
 ReleaseDC@8
 IsIconic@4
+EnableWindow@8
 GetSystemMetrics@4
 GetWindowLongA@8
 MoveWindow@24

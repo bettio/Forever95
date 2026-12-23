@@ -8518,6 +8518,7 @@ static void run_gui_taskbar_checks(const SuiteContext *context)
         {"shell_start_keys", APP_SHELL_START_KEYS},
         {"shell_tree", APP_SHELL_TREE},
         {"shell_logo", APP_SHELL_LOGO},
+        {"shell_box", APP_SHELL_BOX},
     };
 
     run_volume_checks(context, shell_checks, sizeof(shell_checks) / sizeof(shell_checks[0]), 2,

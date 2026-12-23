@@ -24592,6 +24592,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: shell_start_keys PASS"
             "CHECK: shell_tree PASS"
             "CHECK: shell_logo PASS"
+            "CHECK: shell_box PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

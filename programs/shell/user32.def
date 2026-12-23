@@ -24,6 +24,7 @@ GetWindowTextA@12
 GetForegroundWindow@0
 SetForegroundWindow@4
 IsIconic@4
+GetLastActivePopup@4
 GetClassLongA@8
 DestroyIcon@4
 PostMessageA@16
