@@ -208,7 +208,7 @@ static int check_many(void)
     for (uint32_t i = 0; i < MANY; i++) {
         uint32_t readable = i == THE_ONE ? NET_STATE_READABLE : 0;
 
-        right = waited[i].found == (NET_STATE_WRITABLE | readable) && right;
+        right = waited[i].found == (NET_STATE_BOUND | NET_STATE_WRITABLE | readable) && right;
         waited[i].states = NET_STATE_WRITABLE;
     }
     /* All of them count, and the time plays no part then. */

@@ -92,7 +92,7 @@ const NetFound *names_found(const NameLookup *lookup)
 static void close_socket(NameLookup *lookup)
 {
     if (lookup->socket != NULL) {
-        stack_close(lookup->socket);
+        stack_close(lookup->socket, false);
         lookup->socket = NULL;
     }
 }

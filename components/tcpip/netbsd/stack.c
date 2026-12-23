@@ -40,8 +40,10 @@
 #include <net/if.h>
 #include <net/route.h>
 #include <netinet/in.h>
+#include <netinet/in_pcb.h>
 #include <netinet/in_var.h>
 #include <netinet/tcp.h>
+#include <netinet/tcp_timer.h>
 
 #include <rump-sys/kern.h>
 #include <rump/rump.h>
@@ -75,6 +77,9 @@
 /* subr_pool.c's, in no header: for how many seconds a page has to be idle. */
 extern int pool_inactive_time;
 
+/* For how long a machine that does not answer is called, as by Windows 95 (Q114CON). */
+#define CALL_SECONDS 49
+
 struct StackSocket
 {
     struct socket *socket;
@@ -82,6 +87,15 @@ struct StackSocket
     /* Refused a send for want of memory, and in the list of those until there is some. */
     bool starved;
     StackSocket *next_starved;
+    /* It takes a port that another one has. */
+    bool shares;
+    /* A stream's: it has had its connection; and BSD's number for what ended that, or kept it from
+     * being made, or 0. */
+    bool connected;
+    int ended_by;
+    /* What NetBSD forgets with a connection, for the next try: where it was bound, and this. */
+    struct sockaddr_in bound;
+    bool no_delay;
 };
 
 static const StackClient *client;
@@ -177,6 +191,7 @@ static void begin(void *unused)
     /* Whether an address is another machine's already, whoever gives it to a card finds out first.
      */
     ip_dad_count = 0;
+    tcp_keepinit = CALL_SECONDS * PR_SLOWHZ;
 
     rump_schedule();
     keep_what_waits();
@@ -370,22 +385,36 @@ static void from_native(const struct sockaddr *native, NetAddress *out)
     memcpy(out->bytes, &in->sin_addr, sizeof(in->sin_addr));
 }
 
+static bool is_stream(const StackSocket *socket)
+{
+    return socket->socket->so_type == SOCK_STREAM;
+}
+
 static void upcall(struct socket *socket, void *context, int events, int wait)
 {
-    const StackSocket *changed = context;
+    StackSocket *changed = context;
 
-    (void) socket;
     (void) events;
     (void) wait;
 
+    if ((socket->so_state & SS_ISCONNECTED) != 0) {
+        changed->connected = true;
+    }
+    if (is_stream(changed) && socket->so_error != 0) {
+        changed->ended_by = socket->so_error;
+    }
     client->changed(changed->owner);
 }
 
-/* Called with the socket locked: it is this one's from now on, and nothing on it waits. */
+/*
+ * Called with the socket locked: it is this one's from now on, and nothing on
+ * it waits. NetBSD is told to refuse it no port: stack_bind() knows better.
+ */
 static void take_over(StackSocket *taken, struct socket *socket)
 {
     taken->socket = socket;
     socket->so_state |= SS_NBIO;
+    socket->so_options |= SO_REUSEADDR | SO_REUSEPORT;
     socket->so_upcallarg = taken;
     socket->so_upcall = upcall;
     socket->so_rcv.sb_flags |= SB_UPCALL;
@@ -436,32 +465,85 @@ uint32_t stack_open(uint32_t family, uint32_t kind, uint32_t protocol, void *own
     return 0;
 }
 
-void stack_close(StackSocket *socket)
+/* A connection may outlast its socket, and then has nobody to tell. */
+static void close_native(struct socket *native, bool cut)
 {
-    struct socket *native = socket->socket;
-
-    /* A connection may outlast its socket, and then has nobody to tell. */
     solock(native);
     native->so_rcv.sb_flags &= ~SB_UPCALL;
     native->so_snd.sb_flags &= ~SB_UPCALL;
     native->so_upcall = NULL;
     native->so_upcallarg = NULL;
+    if (cut) {
+        native->so_options |= SO_LINGER;
+        native->so_linger = 0;
+    }
     sounlock(native);
+    soclose(native);
+}
+
+void stack_close(StackSocket *socket, bool cut)
+{
     if (socket->starved) {
         feed(socket);
     }
-
-    soclose(native);
+    close_native(socket->socket, cut);
     kmem_free(socket, sizeof(*socket));
 }
 
+/* Whether another socket, which its program has not closed, is at the very same address and port.
+ */
+static bool is_taken(struct socket *native, const struct sockaddr_in *where)
+{
+    const struct inpcb *own = sotoinpcb(native);
+    struct inpcb *other;
+
+    TAILQ_FOREACH(other, &own->inp_table->inpt_queue, inp_queue)
+    {
+        if (other != own && other->inp_af == AF_INET && other->inp_lport == where->sin_port &&
+            in_hosteq(in4p_laddr(other), where->sin_addr) &&
+            (other->inp_socket->so_state & SS_NOFDREF) == 0) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/*
+ * Whose a port is, as on Windows 95 (Q114BND). BSD keeps it for a minute after
+ * a connection from it, and has a socket at every address keep the port at
+ * each of them. A Windows program counts on neither, and knows no option for it.
+ */
 uint32_t stack_bind(StackSocket *socket, const NetAddress *address)
 {
-    struct sockaddr_storage native;
-    uint32_t error = to_native(address, &native);
+    struct socket *native = socket->socket;
+    struct sockaddr_storage to;
+    uint32_t invalid = to_native(address, &to);
 
-    return error != 0 ? error
-                      : stack_error_of(sobind(socket->socket, (struct sockaddr *) &native, curlwp));
+    if (invalid != 0) {
+        return invalid;
+    }
+
+    const struct sockaddr_in *where = (const struct sockaddr_in *) &to;
+
+    solock(native);
+
+    bool taken = where->sin_port != 0 && !socket->shares && native->so_pcb != NULL &&
+                 is_taken(native, where);
+
+    sounlock(native);
+    if (taken) {
+        return NET_ERROR_IN_USE;
+    }
+
+    int error = sobind(native, (struct sockaddr *) &to, curlwp);
+
+    if (error == 0) {
+        socket->bound = *where;
+        socket->bound.sin_port = sotoinpcb(native)->inp_lport;
+    }
+
+    return stack_error_of(error);
 }
 
 uint32_t stack_listen(StackSocket *socket, uint32_t backlog)
@@ -508,6 +590,8 @@ uint32_t stack_accept(StackSocket *socket, void *owner, StackSocket **out, NetAd
     accepted->so_cred = kauth_cred_hold(listening->so_cred);
     if (error == 0) {
         take_over(made, accepted);
+        made->connected = true;
+        made->ended_by = accepted->so_error;
     }
     sounlock(listening);
 
@@ -541,12 +625,65 @@ static uint32_t error_on_the_way(int error, const struct sockaddr_storage *to)
     return stack_error_of(error);
 }
 
+/*
+ * NetBSD's socket has one try: where no connection comes of it, nothing is
+ * left behind the socket. A Windows program calls the next address on the same
+ * one (Q114CON), so another takes its place, with what was set on it.
+ */
+static int renew(StackSocket *socket)
+{
+    static const int32_t yes[2] = {1, 0};
+    struct socket *old = socket->socket;
+    struct socket *fresh;
+    int error = socreate(PF_INET, &fresh, old->so_type, old->so_proto->pr_protocol, curlwp, NULL);
+
+    if (error != 0) {
+        return error;
+    }
+    solock(fresh);
+    fresh->so_options = old->so_options;
+    fresh->so_linger = old->so_linger;
+    error = soreserve(fresh, old->so_snd.sb_hiwat, old->so_rcv.sb_hiwat);
+    fresh->so_snd.sb_flags = old->so_snd.sb_flags;
+    fresh->so_rcv.sb_flags = old->so_rcv.sb_flags;
+    take_over(socket, fresh);
+    sounlock(fresh);
+    close_native(old, true);
+    socket->ended_by = 0;
+    if (error == 0 && socket->no_delay) {
+        (void) stack_set_option(socket, NetOptionNoDelay, yes);
+    }
+    if (error == 0 && socket->bound.sin_family != 0) {
+        struct sockaddr_in where = socket->bound;
+
+        error = sobind(fresh, (struct sockaddr *) &where, curlwp);
+    }
+
+    return error;
+}
+
+/* Datagrams go to and come from anybody again. */
+static uint32_t let_go_of_peer(struct socket *native)
+{
+    solock(native);
+
+    int error = (native->so_state & SS_ISCONNECTED) != 0 ? sodisconnect(native) : 0;
+
+    sounlock(native);
+
+    return stack_error_of(error);
+}
+
 uint32_t stack_connect(StackSocket *socket, const NetAddress *address)
 {
-    struct socket *native = socket->socket;
     struct sockaddr_storage to;
-    uint32_t invalid = to_native(address, &to);
     int error;
+
+    if (address->family == 0 && !is_stream(socket)) {
+        return let_go_of_peer(socket->socket);
+    }
+
+    uint32_t invalid = to_native(address, &to);
 
     if (invalid != 0) {
         return invalid;
@@ -554,6 +691,14 @@ uint32_t stack_connect(StackSocket *socket, const NetAddress *address)
     if (!room_for(0)) {
         return NET_ERROR_NO_BUFFERS;
     }
+    if (socket->ended_by != 0 && !socket->connected) {
+        error = renew(socket);
+        if (error != 0) {
+            return stack_error_of(error);
+        }
+    }
+
+    struct socket *native = socket->socket;
 
     solock(native);
     if ((native->so_state & SS_ISCONNECTING) != 0) {
@@ -584,6 +729,59 @@ static void describe(struct uio *uio, struct iovec *vector, void *bytes, uint32_
     UIO_SETUP_SYSSPACE(uio);
 }
 
+/*
+ * What becomes of a datagram Windows 95 tells nobody, and a program's next call
+ * is not to fail for it (Q114UNR). BSD tells it to a socket that is connected.
+ */
+static void forget_datagrams(struct socket *native)
+{
+    if (native->so_type == SOCK_DGRAM) {
+        solock(native);
+        native->so_error = 0;
+        sounlock(native);
+    }
+}
+
+/*
+ * A stream that has any room takes all it is given, as Windows 95's does
+ * (Q114END): programs that may not wait count on it. So its buffer is larger
+ * by what is missing for as long as the call lasts.
+ */
+static u_long stretch(struct socket *native, uint32_t length)
+{
+    struct sockbuf *buffer = &native->so_snd;
+    u_long missing = 0;
+
+    if (native->so_type != SOCK_STREAM) {
+        return 0;
+    }
+    solock(native);
+
+    long room = sbspace(buffer);
+
+    if (room >= (long) buffer->sb_lowat && room < (long) length) {
+        missing = length - (u_long) room;
+        buffer->sb_hiwat += missing;
+        /* Half as much again for the memory around the bytes, and one piece begun. */
+        buffer->sb_mbmax = buffer->sb_mbcnt + length + length / 2U + 2U * MCLBYTES;
+    }
+    sounlock(native);
+
+    return missing;
+}
+
+static void shrink(struct socket *native, u_long missing)
+{
+    struct sockbuf *buffer = &native->so_snd;
+
+    if (missing != 0) {
+        solock(native);
+        buffer->sb_hiwat -= missing;
+        buffer->sb_mbmax = ulmin(buffer->sb_hiwat * 2U, sb_max);
+        sounlock(native);
+    }
+}
+
 uint32_t stack_send(StackSocket *socket, const void *bytes, uint32_t length, uint32_t flags,
                     const NetAddress *to, uint32_t *sent)
 {
@@ -602,15 +800,22 @@ uint32_t stack_send(StackSocket *socket, const void *bytes, uint32_t length, uin
         }
     }
 
+    if (socket->ended_by != 0) {
+        return stack_error_of(socket->ended_by);
+    }
     if (!room_for(length)) {
         starve(socket);
         return NET_ERROR_WOULD_BLOCK;
     }
 
     describe(&uio, &vector, __UNCONST(bytes), length, UIO_WRITE);
+    forget_datagrams(native);
 
+    u_long missing = stretch(native, length);
     int error = (*native->so_send)(native, to != NULL ? (struct sockaddr *) &address : NULL, &uio,
                                    NULL, NULL, how, curlwp);
+
+    shrink(native, missing);
 
     /* The bytes of a datagram that is refused have been taken all the same. */
     if (error == 0 || error == EWOULDBLOCK) {
@@ -621,7 +826,15 @@ uint32_t stack_send(StackSocket *socket, const void *bytes, uint32_t length, uin
         return 0;
     }
 
-    return to != NULL ? error_on_the_way(error, &address) : stack_error_of(error);
+    uint32_t told = to != NULL ? error_on_the_way(error, &address) : stack_error_of(error);
+
+    /* On its way, for all the program is to know, where one leads there. */
+    if (!is_stream(socket) && (error == EHOSTDOWN || told == NET_ERROR_HOST_UNREACHABLE)) {
+        *sent = length;
+        return 0;
+    }
+
+    return told;
 }
 
 uint32_t stack_receive(StackSocket *socket, void *bytes, uint32_t size, uint32_t *flags,
@@ -636,10 +849,15 @@ uint32_t stack_receive(StackSocket *socket, void *bytes, uint32_t size, uint32_t
 
     memset(from, 0, sizeof(*from));
     describe(&uio, &vector, bytes, size, UIO_READ);
+    forget_datagrams(native);
 
     int error = (*native->so_receive)(native, &sender, &uio, NULL, NULL, &how);
 
     *received = size - (uint32_t) uio.uio_resid;
+    /* A connection that was cut has not ended, as often as it is asked. */
+    if (error == 0 && *received == 0 && size != 0) {
+        error = socket->ended_by;
+    }
     if (sender != NULL) {
         from_native(mtod(sender, struct sockaddr *), from);
         m_free(sender);
@@ -698,7 +916,6 @@ typedef struct
 } NativeOption;
 
 static const NativeOption native_options[] = {
-    [NetOptionReuseAddress] = {SOL_SOCKET, SO_REUSEADDR},
     [NetOptionKeepAlive] = {SOL_SOCKET, SO_KEEPALIVE},
     [NetOptionBroadcast] = {SOL_SOCKET, SO_BROADCAST},
     [NetOptionUrgentInline] = {SOL_SOCKET, SO_OOBINLINE},
@@ -719,6 +936,10 @@ uint32_t stack_set_option(StackSocket *socket, net_option_t option, const int32_
     if ((uint32_t) option >= __arraycount(native_options)) {
         return NET_ERROR_NO_OPTION;
     }
+    if (option == NetOptionReuseAddress) {
+        socket->shares = values[0] != 0;
+        return 0;
+    }
 
     /* The ones that are only read the kernel itself refuses to set. */
     const NativeOption *native = &native_options[option];
@@ -737,6 +958,9 @@ uint32_t stack_set_option(StackSocket *socket, net_option_t option, const int32_
         error = sosetopt(socket->socket, &request);
     }
     sockopt_destroy(&request);
+    if (error == 0 && option == NetOptionNoDelay) {
+        socket->no_delay = values[0] != 0;
+    }
 
     return stack_error_of(error);
 }
@@ -747,6 +971,14 @@ uint32_t stack_get_option(StackSocket *socket, net_option_t option, int32_t valu
     values[1] = 0;
     if ((uint32_t) option >= __arraycount(native_options)) {
         return NET_ERROR_NO_OPTION;
+    }
+    if (option == NetOptionReuseAddress) {
+        values[0] = socket->shares;
+        return 0;
+    }
+    if (option == NetOptionError && socket->ended_by != 0) {
+        values[0] = (int32_t) stack_error_of(socket->ended_by);
+        return 0;
     }
 
     const NativeOption *native = &native_options[option];
@@ -779,12 +1011,34 @@ uint32_t stack_get_option(StackSocket *socket, net_option_t option, int32_t valu
     return stack_error_of(error);
 }
 
+/* How many bytes the next receive finds: all of a stream's, or the first datagram's. */
+static uint32_t waiting_in(const struct socket *native)
+{
+    uint32_t bytes = 0;
+
+    if (native->so_type == SOCK_STREAM) {
+        return (uint32_t) native->so_rcv.sb_cc;
+    }
+    for (const struct mbuf *part = native->so_rcv.sb_mb; part != NULL; part = part->m_next) {
+        if (part->m_type == MT_DATA || part->m_type == MT_HEADER) {
+            bytes += (uint32_t) part->m_len;
+        }
+    }
+
+    return bytes;
+}
+
 void stack_state(StackSocket *socket, StackState *out)
 {
     struct socket *native = socket->socket;
     uint32_t state = 0;
 
+    forget_datagrams(native);
     solock(native);
+
+    const struct inpcb *block = sotoinpcb(native);
+    int error = socket->ended_by != 0 ? socket->ended_by : native->so_error;
+
     if (soreadable(native)) {
         state |= NET_STATE_READABLE;
     }
@@ -800,14 +1054,21 @@ void stack_state(StackSocket *socket, StackState *out)
     if ((native->so_state & SS_ISCONNECTED) != 0) {
         state |= NET_STATE_CONNECTED;
     }
-    if ((native->so_state & SS_CANTRCVMORE) != 0) {
+    /* One that was never connected has nothing that could end. */
+    if ((native->so_state & SS_CANTRCVMORE) != 0 && (socket->connected || !is_stream(socket))) {
         state |= NET_STATE_ENDED;
     }
-    if (native->so_error != 0) {
+    if (error != 0) {
         state |= NET_STATE_FAILED;
     }
+    if (socket->bound.sin_family != 0 || (block != NULL && block->inp_lport != 0)) {
+        state |= NET_STATE_BOUND;
+    }
+    if ((native->so_options & SO_ACCEPTCONN) != 0) {
+        state |= NET_STATE_LISTENING;
+    }
     out->state = state;
-    out->error = stack_error_of(native->so_error);
-    out->waiting = (uint32_t) native->so_rcv.sb_cc;
+    out->error = stack_error_of(error);
+    out->waiting = waiting_in(native);
     sounlock(native);
 }

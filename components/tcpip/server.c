@@ -550,7 +550,7 @@ static uint32_t answer_for_socket(const NetSlot *asked, NetSlot *slot)
         if (served->lookup != NULL) {
             names_end(served->lookup);
         } else {
-            stack_close(served->socket);
+            stack_close(served->socket, asked->arguments[0] != 0);
         }
         forget(served);
         return 0;

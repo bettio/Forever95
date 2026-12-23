@@ -54,10 +54,13 @@ _Static_assert(sizeof(NetAddress) == 24, "an address is the same to both sides")
 #define NET_STATE_URGENT 0x04U
 #define NET_STATE_CONNECTING 0x08U
 #define NET_STATE_CONNECTED 0x10U
-/* The other side sends no more. */
+/* The other side of a connection there was sends no more. */
 #define NET_STATE_ENDED 0x20U
-/* An error waits to be told: NET_OPTION_ERROR takes it. */
+/* There is an error to tell: a connection was cut, and has ended with it, or could not be made. */
 #define NET_STATE_FAILED 0x40U
+/* It has a port, whoever chose it. */
+#define NET_STATE_BOUND 0x80U
+#define NET_STATE_LISTENING 0x100U
 
 /* What a send or a receive may ask. */
 #define NET_FLAG_URGENT 0x1U
@@ -73,6 +76,7 @@ _Static_assert(sizeof(NetAddress) == 24, "an address is the same to both sides")
  */
 typedef enum
 {
+    /* It takes a port that another socket has. */
     NetOptionReuseAddress,
     NetOptionKeepAlive,
     NetOptionBroadcast,
@@ -82,7 +86,7 @@ typedef enum
     NetOptionSendBuffer,
     NetOptionReceiveBuffer,
     NetOptionTimeToLive,
-    /* Read alone; the error is gone once it is read. */
+    /* Read alone. What ended a stream stays; any other error is gone once it is read. */
     NetOptionError,
     NetOptionKind,
     NetOptionListening,

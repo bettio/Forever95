@@ -97,9 +97,18 @@ uint32_t stack_open(uint32_t family, uint32_t kind, uint32_t protocol, void *own
  * @brief Close a socket: what it has still to send goes out behind this
  *
  * Whatever comes of it, the socket is no more.
+ *
+ * @param cut The connection ends here instead, and the other side is told so
  */
-void stack_close(StackSocket *socket);
+void stack_close(StackSocket *socket, bool cut);
 
+/**
+ * @brief Give a socket its address and port, or one that nobody has for port 0
+ *
+ * NET_ERROR_IN_USE when another socket is open at the very same ones, unless
+ * NetOptionReuseAddress is set on this one. One at every address and one at a
+ * single address may have a port together, and a connection that is over holds none.
+ */
 uint32_t stack_bind(StackSocket *socket, const NetAddress *address);
 uint32_t stack_listen(StackSocket *socket, uint32_t backlog);
 
@@ -113,11 +122,14 @@ uint32_t stack_accept(StackSocket *socket, void *owner, StackSocket **out, NetAd
 
 /**
  * @brief Connect, or begin to, which NET_ERROR_IN_PROGRESS says
+ *
+ * When nothing comes of it, it can be tried again. An address of the family 0
+ * takes from a socket for datagrams whom it was connected to.
  */
 uint32_t stack_connect(StackSocket *socket, const NetAddress *address);
 
 /**
- * @brief Send as much as there is room for, or a whole datagram
+ * @brief Send a whole datagram; or of a stream's bytes all there are, as soon as there is any room
  *
  * @param flags NET_FLAG_URGENT, or 0
  * @param to Where a datagram goes, or NULL

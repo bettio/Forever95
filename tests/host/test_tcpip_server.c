@@ -102,9 +102,9 @@ uint32_t stack_open(uint32_t family, uint32_t kind, uint32_t protocol, void *own
     return 0;
 }
 
-void stack_close(StackSocket *socket)
+void stack_close(StackSocket *socket, bool cut)
 {
-    called = "close";
+    called = cut ? "cut" : "close";
     open_sockets--;
     free(socket);
 }
@@ -508,6 +508,9 @@ static void test_numbers(void)
     host_expect_u32("nor one never given", ask(NET_OP_STATE, 0x1FFFFU, 0, 0)->error,
                     NET_ERROR_NOT_SOCKET);
     ask(NET_OP_CLOSE, second, 0, 0);
+    host_expect_string("closed as it is asked", called, "close");
+    ask(NET_OP_CLOSE, open_one(3), 1, 0);
+    host_expect_string("or cut", called, "cut");
     take_all_events();
 
     /* One place, used over and over, until its numbers begin again. */

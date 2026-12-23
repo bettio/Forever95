@@ -70,15 +70,16 @@
  * NET_OP_OPEN: arguments[0] the family (NET_FAMILY_*), [1] the kind
  *   (NET_KIND_*), [2] the protocol or 0 for the kind's own, [3] the owner.
  *   Out: results[0] the socket. An event tells its first state.
- * NET_OP_CLOSE: nothing. What was still to be sent goes out behind it, unless
- *   NetOptionLinger said to cut. Events of the socket may still be in the
- *   ring.
+ * NET_OP_CLOSE: arguments[0] 1 to cut the connection, else 0: what was still
+ *   to be sent goes out behind it, unless NetOptionLinger said to cut. Events
+ *   of the socket may still be in the ring.
  * NET_OP_BIND: address.
  * NET_OP_LISTEN: arguments[0] how many connections may wait to be accepted.
  * NET_OP_ACCEPT: arguments[3] the new socket's owner. Out: results[0] the new
  *   socket, address whom it is connected to; the state is that of the socket
  *   that listens, and an event tells the new one's.
- * NET_OP_CONNECT: address.
+ * NET_OP_CONNECT: address; for datagrams one of the family 0 too, which takes
+ *   from the socket whom it was connected to.
  * NET_OP_SEND: arguments[0] NET_FLAG_URGENT or 0; the bytes in the data area;
  *   address where a datagram goes, its family 0 for a connected socket. Out:
  *   results[0] how many bytes were taken, fewer than all of a stream's when
