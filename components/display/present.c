@@ -84,15 +84,31 @@ static void put_packed(uint8_t *into, const uint32_t *values, uint32_t count)
     }
 }
 
+/*
+ * Pixels the screen keeps as the desktop does, by the string instruction: it
+ * takes no more time than a loop where a processor is emulated, and less where
+ * it is not, because a processor moves such a run in more than words.
+ */
+static void copy_pixels(uint32_t *into, const uint32_t *out_of, uint32_t count)
+{
+#if defined(__i386__) || defined(__x86_64__)
+    size_t left = count;
+
+    __asm__ volatile("rep movsl" : "+D"(into), "+S"(out_of), "+c"(left) : : "memory");
+#else
+    for (uint32_t x = 0; x < count; x++) {
+        into[x] = out_of[x];
+    }
+#endif
+}
+
 static void copy_row(const PresentScreen *screen, uint8_t *into, const uint32_t *out_of,
                      uint32_t count)
 {
     uint32_t bytes = bytes_per_pixel(screen);
 
     if (colours_as_desktop(screen) && bytes == 4U) {
-        for (uint32_t x = 0; x < count; x++) {
-            ((uint32_t *) into)[x] = out_of[x];
-        }
+        copy_pixels((uint32_t *) (void *) into, out_of, count);
         return;
     }
     if (colours_as_desktop(screen) && bytes == 3U) {
