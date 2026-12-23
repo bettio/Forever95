@@ -1,0 +1,11 @@
+=D3DOS:ready
+=D3DOS:client|bits=*
+=D3DOS:mouse|fn=0000|ax=FFFF|bx=0002
+=D3DOS:mouse|fn=0003|ax=0003|bx=0000
+=D3DOS:mouse|fn=000B|ax=000B|bx=0000
+=D3DOS:mouse|fn=0015|ax=0015|bx=01A1
+=D3DOS:mouse|fn=0024|ax=0024|bx=0830
+=D3DOS:mouse_state|written=1
+=D3DOS:mouse_waits
+=D3DOS:mouse_handler|ran=1
+=D3DOS:handler|of=mouse|ax=0001|di=0030|own_ss=0|vif=0001|ds_ours=1|es_ours=1

@@ -124,6 +124,8 @@ void dos_commit(void);
 extern WORD dos_bios;
 /* The BIOS's tick count, 0040:006C. */
 DWORD dos_ticks(void);
+/* Waits @p ticks BIOS ticks, giving the slice back; ends early when no clock runs. */
+void dos_wait(WORD ticks);
 
 /*
  * Waits for a key through INT 16h 01h/00h, at most @p ticks BIOS ticks;

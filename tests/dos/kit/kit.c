@@ -75,6 +75,24 @@ DWORD dos_ticks(void)
     return ((DWORD) high << 16) | low;
 }
 
+void dos_wait(WORD ticks)
+{
+    DWORD start = dos_ticks();
+    WORD standing = 0;
+    DosRegs regs;
+
+    for (;;) {
+        if (dos_ticks() - start > ticks) {
+            return;
+        }
+        if (dos_ticks() == start && ++standing > 20000U) {
+            return;
+        }
+        dos_regs(&regs, 0x1680);
+        dos_int(0x2F, &regs);
+    }
+}
+
 /* The tail at PSP:80h, kept as text once. */
 static void read_tail(void)
 {

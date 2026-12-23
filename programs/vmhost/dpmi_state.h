@@ -34,15 +34,18 @@ extern "C" {
 /*
  * The host's code in the ROM's segment, past the machine's own: a HLT at each
  * place, whose address says what is asked. The two interrupt stubs have an
- * IRET after theirs. A client reaches it through a code segment of its own,
- * and with it the 256 vectors' stubs below, HLT and IRET, which are DOS's in
- * real mode; that segment is as wide as the client, and so is the IRET.
+ * IRET after theirs, the mouse's a RETF. A client reaches it through a code
+ * segment of its own, and with it the 256 vectors' stubs below, HLT and
+ * IRET, which are DOS's in real mode; that segment is as wide as the client,
+ * and so is the IRET.
  */
 #define DPMI_STUBS_END 0x0200U
 #define DPMI_AT_ENTRY 0x0300U
 #define DPMI_AT_RETURN 0x0302U
 #define DPMI_AT_REAL_BREAK 0x0308U
 #define DPMI_AT_REAL_CRITICAL 0x030AU
+/* The mouse driver's handler while a client has set one from protected mode, a far procedure. */
+#define DPMI_AT_REAL_MOUSE 0x030CU
 /* The exceptions' own handlers, a HLT for each. */
 #define DPMI_AT_FAULTS 0x0310U
 #define DPMI_ROM_END 0x0340U
@@ -101,6 +104,10 @@ struct DpmiClient
     DpmiSegments real;
     /* The disk transfer area of the calls made from protected mode. */
     DpmiAddress dta;
+    /* INT 33h's handler, set from protected mode, null where there is none. */
+    DpmiAddress mouse;
+    /* What a 32-bit client reads DOS's own pointers through, once it has been given one, or 0. */
+    uint16_t low_selector;
     /* Real mode's vectors 23h and 24h as they were, segment in the high word. */
     uint32_t real_break;
     uint32_t real_critical;
@@ -121,7 +128,9 @@ typedef enum
     /* An INT handed to real mode: every register but the segments' goes through and comes back. */
     DpmiLevelReflected,
     /* Real mode's code called through 0300h to 0302h: its registers go to the caller's block. */
-    DpmiLevelCalled
+    DpmiLevelCalled,
+    /* A program DOS runs for the client: AX and the carry come back. */
+    DpmiLevelProgram
 } dpmi_level_t;
 
 /*
@@ -178,12 +187,15 @@ void dpmi_stub_answers(const Dpmi *dpmi, Vm *vm, const GuestRegs *regs);
 void dpmi_real_stack(const Dpmi *dpmi, uint16_t *ss_out, uint16_t *sp_out);
 
 /**
- * @brief Real mode's code at @p target, its segment in the high word, called
- *        with @p real, whose stack is ready, as a @p far procedure or as an
- *        interrupt's handler; false when it could not be, and nothing changed
+ * @brief Real mode's code at @p target, its segment in the high word, entered
+ *        with @p real, whose stack is ready, as an interrupt's handler or, by
+ *        dpmi_enter_procedure, as a far procedure; @p kind says what its
+ *        return gives back. False when it could not be, and nothing changed
  */
 bool dpmi_enter_called(Dpmi *dpmi, Vm *vm, GuestRegs *regs, const GuestRegs *real, uint32_t target,
-                       bool far);
+                       dpmi_level_t kind);
+bool dpmi_enter_procedure(Dpmi *dpmi, Vm *vm, GuestRegs *regs, const GuestRegs *real,
+                          uint32_t target, dpmi_level_t kind);
 
 /**
  * @brief The client's handler for @p vector entered by the host, the virtual
@@ -191,6 +203,17 @@ bool dpmi_enter_called(Dpmi *dpmi, Vm *vm, GuestRegs *regs, const GuestRegs *rea
  *        as it was
  */
 bool dpmi_enter_handler(Dpmi *dpmi, Vm *vm, GuestRegs *regs, uint8_t vector, uint32_t interrupts);
+
+/** @brief The client's mouse handler entered from real mode's driver; false when it has none */
+bool dpmi_enter_mouse(Dpmi *dpmi, Vm *vm, GuestRegs *regs);
+
+/**
+ * @brief Real mode's vectors 23h and 24h made the host's, which take what
+ *        comes to protected mode; and given back as the switch found them,
+ *        where the program has not pointed them elsewhere since (dpmi.c)
+ */
+void dpmi_vectors_take(const Dpmi *dpmi, Vm *vm);
+void dpmi_vectors_give(const Dpmi *dpmi, Vm *vm);
 
 /* Interrupts (dpmi_interrupts.c). */
 
@@ -222,6 +245,9 @@ cpu_next_t dpmi_call(Dpmi *dpmi, Vm *vm, GuestRegs *regs);
 /** @brief What the host does for protected-mode interrupt @p vector by itself (dpmi_dos.c) */
 cpu_next_t dpmi_default(Dpmi *dpmi, Vm *vm, uint8_t vector, GuestRegs *regs);
 
+/** @brief INT 21h's 4Bh from protected mode (dpmi_exec.c) */
+cpu_next_t dpmi_exec(Dpmi *dpmi, Vm *vm, GuestRegs *regs);
+
 /* Descriptors (dpmi_segments.c). */
 
 /** @brief INT 31h's functions 0000h to 000Dh: whether the one in @p regs did what was asked */
@@ -243,6 +269,9 @@ bool dpmi_describe(Vm *vm, uint16_t selector, uint32_t base, uint32_t limit, uin
 
 /** @brief 0002h's selector for @p paragraph: the one it had before, or a new one */
 bool dpmi_segment_selector(Dpmi *dpmi, Vm *vm, uint16_t paragraph, uint16_t *selector_out);
+
+/** @brief The paragraph @p selector's segment starts at; false for one real mode has none for */
+bool dpmi_selector_paragraph(const Vm *vm, uint16_t selector, uint16_t *paragraph_out);
 
 /* Memory (dpmi_memory.c). */
 

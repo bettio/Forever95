@@ -21,6 +21,7 @@
 
 #define OPCODE_HLT 0xF4U
 #define OPCODE_IRET 0xCFU
+#define OPCODE_RETF 0xCBU
 #define FLAGS_LOW 0xFFFFU
 #define FLAGS_IOPL 0x3000U
 #define STACK_FAULT 12U
@@ -79,6 +80,7 @@ bool dpmi_lay(Vm *vm)
     }
     code[DPMI_AT_REAL_BREAK + 1U - DPMI_AT_ENTRY] = OPCODE_IRET;
     code[DPMI_AT_REAL_CRITICAL + 1U - DPMI_AT_ENTRY] = OPCODE_IRET;
+    code[DPMI_AT_REAL_MOUSE + 1U - DPMI_AT_ENTRY] = OPCODE_RETF;
 
     return cpu_low_write(vm, DOS_STUB_SEGMENT, DPMI_AT_ENTRY, code, sizeof(code));
 }
@@ -109,6 +111,29 @@ bool dpmi_found(const Vm *vm, GuestRegs *regs)
 static uint32_t rom_address(uint32_t offset)
 {
     return ((uint32_t) DOS_STUB_SEGMENT << 16) | offset;
+}
+
+/* One of the two vectors pointed @p to, if it is still where it was left, at @p from. */
+static void vector_move(Vm *vm, uint8_t vector, uint32_t from, uint32_t to)
+{
+    if (dpmi_real_vector(vm, vector) == from) {
+        dpmi_set_real_vector(vm, vector, to);
+    }
+}
+
+void dpmi_vectors_take(const Dpmi *dpmi, Vm *vm)
+{
+    vector_move(vm, DPMI_BREAK, dpmi->client->real_break, rom_address(DPMI_AT_REAL_BREAK));
+    vector_move(vm, DPMI_CRITICAL, dpmi->client->real_critical,
+                rom_address(DPMI_AT_REAL_CRITICAL));
+}
+
+/* A vector the program has pointed elsewhere since is left there, as any other is (D3DOS). */
+void dpmi_vectors_give(const Dpmi *dpmi, Vm *vm)
+{
+    vector_move(vm, DPMI_BREAK, rom_address(DPMI_AT_REAL_BREAK), dpmi->client->real_break);
+    vector_move(vm, DPMI_CRITICAL, rom_address(DPMI_AT_REAL_CRITICAL),
+                dpmi->client->real_critical);
 }
 
 /* The descriptors' table, the VM's own from the first switch on. */
@@ -238,13 +263,7 @@ static void client_end(Dpmi *dpmi, Vm *vm)
     if (client->environment != 0) {
         (void) cpu_low_write16(vm, client->psp, PSP_ENVIRONMENT, client->environment);
     }
-    /* A vector the program has pointed elsewhere since is left there, as any other is (D3DOS). */
-    if (dpmi_real_vector(vm, DPMI_BREAK) == rom_address(DPMI_AT_REAL_BREAK)) {
-        dpmi_set_real_vector(vm, DPMI_BREAK, client->real_break);
-    }
-    if (dpmi_real_vector(vm, DPMI_CRITICAL) == rom_address(DPMI_AT_REAL_CRITICAL)) {
-        dpmi_set_real_vector(vm, DPMI_CRITICAL, client->real_critical);
-    }
+    dpmi_vectors_give(dpmi, vm);
     dpmi->client = client->outer;
     dpmi->free_from = DPMI_NAMED;
     vm->mode = CpuModeReal;
@@ -296,8 +315,7 @@ static bool client_make(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
         client_end(dpmi, vm);
         return false;
     }
-    dpmi_set_real_vector(vm, DPMI_BREAK, rom_address(DPMI_AT_REAL_BREAK));
-    dpmi_set_real_vector(vm, DPMI_CRITICAL, rom_address(DPMI_AT_REAL_CRITICAL));
+    dpmi_vectors_take(dpmi, vm);
     regs->cs = cs;
     regs->ds = ds;
     regs->ss = ss;
@@ -363,6 +381,9 @@ bool dpmi_halt(Dpmi *dpmi, Vm *vm, GuestRegs *regs, cpu_next_t *next_out)
         enter_protected(dpmi, vm, regs);
     } else if (at == DPMI_AT_REAL_BREAK || at == DPMI_AT_REAL_CRITICAL) {
         real_vector_taken(dpmi, vm, at, regs);
+    } else if (at == DPMI_AT_REAL_MOUSE) {
+        /* With no handler of the client's that runs, the RETF after the HLT is all there is. */
+        (void) dpmi_enter_mouse(dpmi, vm, regs);
     } else {
         return false;
     }

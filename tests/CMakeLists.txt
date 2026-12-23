@@ -504,12 +504,14 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi_calls.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi_dos.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi_exec.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi_interrupts.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi_levels.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi_memory.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi_real.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi_segments.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_dpmi.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_dpmi_dos.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_dpmi_memory.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/appsinf.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_appsinf.c"
@@ -575,7 +577,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_xms vmhost_dpmi vmhost_dpmi_memory vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_memory vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -1335,6 +1337,8 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
                                 OUT_VARIABLE dos_d3int_program)
     forever95_build_dos_fixture(NAME D3MEM SOURCES d3mem.c kit/pm_a.asm kit/pm.c
                                 OUT_VARIABLE dos_d3mem_program)
+    forever95_build_dos_fixture(NAME D3DOS SOURCES d3dos.c d3dos_a.asm kit/pm_a.asm kit/pm.c
+                                OUT_VARIABLE dos_d3dos_program)
     forever95_build_dos_fixture(NAME D1CLOSE SOURCES d1close.c OUT_VARIABLE dos_d1close_program)
     forever95_build_dos_fixture(NAME CLOSING SOURCES closing.c OUT_VARIABLE dos_closing_program)
     forever95_build_dos_fixture(NAME EDITSTRT SOURCES editstrt.c OUT_VARIABLE dos_editstrt_program)
@@ -31054,6 +31058,83 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "USER_EXCEPTION:"
                 "PANIC:")
 
+        # ADR-340: DOS, the BIOS and the mouse's driver called by a DPMI client
+        # (D3DOS), and one client run by another (D3ENTRY /N), each 16-bit and
+        # 32-bit, as Windows 95's DOS box answered D3.
+        file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_dpmi.txt"
+            CONTENT "file D3DOS.EXE ${dos_d3dos_program}\nfile D3ENTRY.EXE ${dos_d3entry_program}\ndir DOS\nfile DOS\\D3DOS.EXE ${dos_d3dos_program}\nfile DOS\\D3ENTRY.EXE ${dos_d3entry_program}\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            @ONLY)
+        forever95_build_disk(
+            NAME dos_dpmi
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_dpmi.txt"
+            FILES "${dos_d3dos_program}" "${dos_d3entry_program}" "${FOREVER95_DOSHOST_PROGRAM}"
+            OUT_VARIABLE FOREVER95_DISK_DOS_DPMI)
+        # Masked: the four calls of DOS's disk tables, which are not built;
+        # a handle's number, one more on Windows 95, where the lines went to
+        # a file; where the double-byte table lies, in the ROM here; and
+        # 4F00h's answer, which comes with graphics.
+        set(d3dos_mask
+            "(:address[|]of=(1b|1c|1f|32)[|]).*" "\\1*"
+            "(:address[|]of=6300[|].*same_offset=)[01](.*offset_high=)[0-9A-F]+" "\\1*\\2*"
+            "(:int21[|]of=(3c|6c)[|]cf=0[|])ax=[0-9A-F]+" "\\1ax=*"
+            "(:int10_buffer[|]of=4f00[|])ax=[0-9A-F]+" "\\1ax=*")
+        foreach(bits IN ITEMS 16 32)
+            forever95_add_qemu_test(
+                NAME k32.dpmi_dos${bits}
+                SUITE k32.dos_run
+                APP "${FOREVER95_APP_DOS_RUN_FIXTURE}"
+                ARGS "D3DOS /B:${bits} /T"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_DOS_DPMI}"
+                LABELS "component;win32;process"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D3DOS${bits}.txt"
+                STDOUT_MASK ${d3dos_mask}
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\DOS\\D3DOS.EXE"
+                    "DLL_STUB: DOS!INT21.1B"
+                    "DLL_STUB: DOS!INT21.1C"
+                    "DLL_STUB: DOS!INT21.1F"
+                    "DLL_STUB: DOS!INT21.32"
+                    "CHECK: dos_run_ended PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB: DOS!INT21.34"
+                    "DLL_STUB: DOS!INT21.5D"
+                    "DLL_STUB: DOS!INT21.6"
+                    "DLL_STUB: DOS!INT1"
+                    "DLL_STUB: DOS!INT3"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+            forever95_add_qemu_test(
+                NAME k32.dpmi_inside${bits}
+                SUITE k32.dos_run
+                APP "${FOREVER95_APP_DOS_RUN_FIXTURE}"
+                ARGS "D3ENTRY /B:${bits} /N:${bits} /T"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_DOS_DPMI}"
+                LABELS "component;win32;process"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D3IN${bits}.txt"
+                STDOUT_MASK
+                    "esp_high=[0-9A-F]+" "esp_high=*"
+                    "(:environment.*)limit=[0-9A-F]+" "\\1limit=*"
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\DOS\\D3ENTRY.EXE"
+                    "CHECK: dos_run_ended PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+        endforeach()
+
         # ADR-331: ^C at a call that reads a key, and what DOS does after
         # INT 23h's handler returns. An IRET, or a far return with the carry
         # clear, makes the call again; a far return with the carry set ends
@@ -33090,6 +33171,32 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "DLL_STUB:"
                     "USER_EXCEPTION:"
                     "PANIC:")
+
+            # ADR-340: a mouse handler a DPMI client sets, 16-bit and 32-bit,
+            # called as Windows 95 called D3DOS's: on the host's stack, its
+            # interrupts on, DS and ES the client's, AX the event. DI is where
+            # the pointer was moved over the window.
+            foreach(bits IN ITEMS 16 32)
+                forever95_add_runtime_test(
+                    NAME runtime.dpmi_mouse${bits}
+                    APP "${dos_d3dos_program}"
+                    ARGS "/B:${bits} /P /M /T"
+                    LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+                    CONSOLE_VIEW
+                    INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/dpmi_mouse.script"
+                    INPUT_READY "D3DOS:ready"
+                    STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D3MOUSE.txt"
+                    STDOUT_UNTIL "D3DOS:END"
+                    STDOUT_MASK "bits=${bits}" "bits=*"
+                    LABELS "runtime;gui;input"
+                    TIMEOUT 60
+                    EXPECT
+                        "RUN: waiting for input"
+                    REJECT
+                        "DLL_STUB:"
+                        "USER_EXCEPTION:"
+                        "PANIC:")
+            endforeach()
         endif()
 
         # ADR-309: the same fourteen keys typed into KEYS.EXE's own window,

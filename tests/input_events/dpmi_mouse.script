@@ -1,0 +1,5 @@
+# ADR-340: the pointer moved over D3DOS.EXE's window, to the right alone, for
+# its handler in protected mode.
+wait 500
+move 16 0
+wait 500

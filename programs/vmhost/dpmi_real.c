@@ -148,5 +148,6 @@ bool dpmi_real_call(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
     real.ss = ss;
     real.esp = sp;
 
-    return dpmi_enter_called(dpmi, vm, regs, &real, target, how == FAR_CALL);
+    return how == FAR_CALL ? dpmi_enter_procedure(dpmi, vm, regs, &real, target, DpmiLevelCalled)
+                           : dpmi_enter_called(dpmi, vm, regs, &real, target, DpmiLevelCalled);
 }

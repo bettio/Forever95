@@ -224,10 +224,15 @@ static void test_dpmi_code(void)
 {
     dpmi_begin();
     for (uint32_t at = DPMI_AT_ENTRY; at < DPMI_ROM_END; at++) {
-        bool returns = at == DPMI_AT_REAL_BREAK + 1U || at == DPMI_AT_REAL_CRITICAL + 1U;
+        uint32_t code = 0xF4;
 
-        host_expect_u32("a HLT, or the two stubs' IRET", fake.memory[0xF0000U + at],
-                        returns ? 0xCFU : 0xF4U);
+        if (at == DPMI_AT_REAL_BREAK + 1U || at == DPMI_AT_REAL_CRITICAL + 1U) {
+            code = 0xCF;
+        } else if (at == DPMI_AT_REAL_MOUSE + 1U) {
+            code = 0xCB;
+        }
+        host_expect_u32("a HLT, the two stubs' IRET or the mouse's RETF",
+                        fake.memory[0xF0000U + at], code);
     }
 }
 

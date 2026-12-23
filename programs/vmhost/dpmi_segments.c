@@ -258,9 +258,32 @@ bool dpmi_segment_selector(Dpmi *dpmi, Vm *vm, uint16_t paragraph, uint16_t *sel
     return true;
 }
 
+bool dpmi_selector_paragraph(const Vm *vm, uint16_t selector, uint16_t *paragraph_out)
+{
+    CpuDescriptor descriptor;
+
+    if (!cpu_selector_taken(vm, selector) || !cpu_segment_get(vm, selector, &descriptor)) {
+        return false;
+    }
+
+    uint32_t base = base_of(descriptor);
+
+    if (base % 16U != 0 || base / 16U > DPMI_WORD) {
+        return false;
+    }
+    *paragraph_out = (uint16_t) (base / 16U);
+
+    return true;
+}
+
+/* The host's to give again, so 0001h leaves it: 0002h's, and the one DOS's pointers come with. */
 static bool is_segment_selector(const Dpmi *dpmi, uint16_t selector)
 {
     for (const DpmiClient *client = dpmi->client; client != NULL; client = client->outer) {
+        if (client->low_selector != 0 &&
+            CPU_SELECTOR_INDEX(client->low_selector) == CPU_SELECTOR_INDEX(selector)) {
+            return true;
+        }
         for (const DpmiSegment *segment = client->segments; segment != NULL;
              segment = segment->next) {
             if (CPU_SELECTOR_INDEX(segment->selector) == CPU_SELECTOR_INDEX(selector)) {

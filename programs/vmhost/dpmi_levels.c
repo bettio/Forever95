@@ -167,6 +167,11 @@ void dpmi_level_return(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
     } else if (kind == DpmiLevelCalled) {
         next.eflags &= ~(uint32_t) CPU_FLAG_CARRY;
         dpmi_call_returned(vm, &next, regs);
+    } else if (kind == DpmiLevelProgram) {
+        next.eax = (next.eax & ~DPMI_WORD) | (regs->eax & DPMI_WORD);
+        next.eflags = (next.eflags & ~(uint32_t) CPU_FLAG_CARRY) | (regs->eflags & CPU_FLAG_CARRY);
+        dpmi_vectors_take(dpmi, vm);
+        dpmi_stub_answers(dpmi, vm, &next);
     }
     *regs = next;
 }
@@ -259,28 +264,50 @@ bool dpmi_enter_real(Dpmi *dpmi, Vm *vm, GuestRegs *regs, uint16_t segment, uint
     return real_enter(dpmi, vm, regs, DpmiLevelInterrupt, segment, offset);
 }
 
-bool dpmi_enter_called(Dpmi *dpmi, Vm *vm, GuestRegs *regs, const GuestRegs *real, uint32_t target,
-                       bool far)
+/* @p real for the code entered next, which returns to the ROM; false when there is no level. */
+static bool called_push(Dpmi *dpmi, Vm *vm, GuestRegs *regs, const GuestRegs *real,
+                        dpmi_level_t kind)
 {
-    DpmiLevel *level = level_push(dpmi, vm, regs, DpmiLevelCalled);
-    uint16_t segment = (uint16_t) (target >> 16);
-    uint16_t offset = (uint16_t) (target & DPMI_WORD);
+    DpmiLevel *level = level_push(dpmi, vm, regs, kind);
 
     if (level == NULL) {
         return false;
     }
     *regs = *real;
     level_returns(level, vm, regs, CpuModeReal, DOS_STUB_SEGMENT);
-    if (!far) {
-        return cpu_interrupt_enter(vm, regs, segment, offset) || level_undo(dpmi, vm, regs);
+
+    return true;
+}
+
+bool dpmi_enter_called(Dpmi *dpmi, Vm *vm, GuestRegs *regs, const GuestRegs *real, uint32_t target,
+                       dpmi_level_t kind)
+{
+    if (!called_push(dpmi, vm, regs, real, kind)) {
+        return false;
     }
-    if (!cpu_push16(vm, regs, regs->cs) || !cpu_push16(vm, regs, (uint16_t) regs->eip)) {
+
+    return cpu_interrupt_enter(vm, regs, (uint16_t) (target >> 16),
+                               (uint16_t) (target & DPMI_WORD)) ||
+           level_undo(dpmi, vm, regs);
+}
+
+/* A far procedure's frame on the stack @p regs are on: the way back, at the mode's own width. */
+static bool procedure_enter(Dpmi *dpmi, Vm *vm, GuestRegs *regs, uint16_t segment, uint32_t offset)
+{
+    if (!cpu_push(vm, regs, regs->cs) || !cpu_push(vm, regs, regs->eip)) {
         return level_undo(dpmi, vm, regs);
     }
     regs->cs = segment;
     regs->eip = offset;
 
     return true;
+}
+
+bool dpmi_enter_procedure(Dpmi *dpmi, Vm *vm, GuestRegs *regs, const GuestRegs *real,
+                          uint32_t target, dpmi_level_t kind)
+{
+    return called_push(dpmi, vm, regs, real, kind) &&
+           procedure_enter(dpmi, vm, regs, (uint16_t) (target >> 16), target & DPMI_WORD);
 }
 
 /*
@@ -316,10 +343,10 @@ static void handler_stack(const Dpmi *dpmi, const Vm *vm, GuestRegs *regs)
     regs->esp = locked && here ? stack_place(vm, last.ss, last.esp) : DPMI_STACK_SIZE;
 }
 
-bool dpmi_enter_handler(Dpmi *dpmi, Vm *vm, GuestRegs *regs, uint8_t vector, uint32_t interrupts)
+/* @p regs ready for a handler of the client's, which returns to the ROM; what ran goes on then. */
+static bool handler_push(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
 {
     GuestRegs entered = *regs;
-    DpmiAddress handler;
     DpmiLevel *level;
 
     handler_stack(dpmi, vm, &entered);
@@ -327,15 +354,55 @@ bool dpmi_enter_handler(Dpmi *dpmi, Vm *vm, GuestRegs *regs, uint8_t vector, uin
     if (level == NULL) {
         return false;
     }
-    dpmi_handler_get(dpmi->client, vector, &handler);
     *regs = entered;
     regs->eflags &= FLAGS_CLIENT;
     level->locked = true;
     level_returns(level, vm, regs, CpuModeProtected, dpmi->client->rom_selector);
+
+    return true;
+}
+
+bool dpmi_enter_handler(Dpmi *dpmi, Vm *vm, GuestRegs *regs, uint8_t vector, uint32_t interrupts)
+{
+    DpmiAddress handler;
+
+    if (!handler_push(dpmi, vm, regs)) {
+        return false;
+    }
+    dpmi_handler_get(dpmi->client, vector, &handler);
     if (!cpu_interrupt_enter(vm, regs, handler.selector, handler.offset)) {
         return level_undo(dpmi, vm, regs);
     }
     regs->eflags |= interrupts;
+
+    return true;
+}
+
+/*
+ * The mouse's handler is a far procedure there too, with nothing but its way
+ * back on the stack, interrupts on, and the driver's words alone in the
+ * registers: their upper halves and EBP are 0 (D3DOS).
+ */
+bool dpmi_enter_mouse(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
+{
+    DpmiAddress handler;
+
+    if (dpmi->client == NULL || dpmi->client->mouse.selector == 0) {
+        return false;
+    }
+    handler = dpmi->client->mouse;
+    if (!handler_push(dpmi, vm, regs) ||
+        !procedure_enter(dpmi, vm, regs, handler.selector, handler.offset)) {
+        return false;
+    }
+    regs->eax &= DPMI_WORD;
+    regs->ebx &= DPMI_WORD;
+    regs->ecx &= DPMI_WORD;
+    regs->edx &= DPMI_WORD;
+    regs->esi &= DPMI_WORD;
+    regs->edi &= DPMI_WORD;
+    regs->ebp = 0;
+    regs->eflags |= CPU_FLAG_INTERRUPT;
 
     return true;
 }
