@@ -19,10 +19,10 @@
  * first one's text into its own memory, and empties it, which tells the
  * first one's window from another process. The first then ends, and what
  * the second put there stays. Then a single-line EDIT cuts, copies and
- * pastes through it, as the Calculator's hidden box does. Last, the second
- * ends owning the clipboard and holding it open, which the kernel has to
- * let go of. One bit per rule
- * that held, with the app_checks signature (ADR-029).
+ * pastes through it, as the Calculator's hidden box does, and copies the text
+ * it has once the emptying is told. Last, the second ends owning the clipboard
+ * and holding it open, which the kernel has to let go of.
+ * One bit per rule that held, with the app_checks signature (ADR-029).
  */
 
 #include "app_checks.h"
@@ -59,6 +59,7 @@ typedef struct
 
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_CHILD 0x40000000UL
+#define WM_SETTEXT 0x000CU
 #define EM_SETSEL 0x00B1U
 #define WM_CUT 0x0300U
 #define WM_COPY 0x0301U
@@ -125,11 +126,17 @@ static int destroyed_two;
 static int rendered_one;
 static int rendered_two;
 static int released;
+/* The box whose text the next emptying makes shorter. */
+static void *shortened;
 
 static long __stdcall window_proc(void *window, unsigned int message, unsigned int wparam,
                                   long lparam)
 {
     if (message == WM_DESTROYCLIPBOARD) {
+        if (shortened != 0) {
+            SendMessageA(shortened, WM_SETTEXT, 0, (long) "xy");
+            shortened = 0;
+        }
         if (window == one) {
             destroyed_one++;
         } else if (window == two) {
@@ -367,6 +374,15 @@ static unsigned long check_box(void)
     SendMessageA(box, EM_SETSEL, 0, 1);
     SendMessageA(box, WM_CLEAR, 0, 0);
     ok = ok && titled(box, "242a") && clipped("a\r\nb");
+
+    /* The owner hears of the emptying before the copy is made. */
+    SendMessageA(box, WM_SETTEXT, 0, (long) "a text of forty characters, two are left");
+    ok = ok && OpenClipboard(parent) && EmptyClipboard() && CloseClipboard();
+    SendMessageA(box, EM_SETSEL, 0, -1);
+    shortened = box;
+    SendMessageA(box, WM_COPY, 0, 0);
+    ok = ok && shortened == 0 && titled(box, "xy") && OpenClipboard(0) &&
+         GlobalSize(GetClipboardData(CF_TEXT)) == 32 && CloseClipboard();
 
     DestroyWindow(parent);
     ok = ok && GetClipboardOwner() == 0 && IsClipboardFormatAvailable(CF_TEXT);

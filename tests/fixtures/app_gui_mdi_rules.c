@@ -245,6 +245,7 @@ __declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction,
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_POPUP 0x80000000UL
 #define WS_CHILD 0x40000000UL
+#define WS_DISABLED 0x08000000UL
 #define WS_MINIMIZE 0x20000000UL
 #define WS_VISIBLE 0x10000000UL
 #define WS_CLIPSIBLINGS 0x04000000UL
@@ -525,6 +526,15 @@ static long __stdcall cbt_proc(int code, unsigned int wparam, long lparam)
     }
 
     return 0;
+}
+
+/* A hook that lets no window be made. */
+static long __stdcall refuse_proc(int code, unsigned int wparam, long lparam)
+{
+    (void) wparam;
+    (void) lparam;
+
+    return code == HCBT_CREATEWND;
 }
 
 static void open_frame(unsigned long client_style)
@@ -1120,12 +1130,14 @@ static int check_asked(void)
  * The frame's commands: a line of the list opens its child from its icon; the
  * system commands are the maximized child's, no other id and none it has no
  * box for; Alt+- finds nothing in a minimized frame; and the box of all the
- * children leaves out those the turns pass by.
+ * children leaves out those the turns pass by, and one that a hook refuses
+ * leaves the frame enabled.
  */
 static int check_commands(void)
 {
     void *children[MANY];
     void *lone;
+    void *hook;
     int index;
     int held = 1;
 
@@ -1142,6 +1154,13 @@ static int check_commands(void)
     SetTimer(frame, BOX_TIMER, 30, 0);
     SendMessageA(frame, WM_COMMAND, FIRST_CHILD + 9, 0);
     held &= HELD(box_lines == MANY - 1);
+    box_lines = 0;
+    SetTimer(frame, BOX_TIMER, 30, 0);
+    hook = SetWindowsHookExA(WH_CBT, (void *) refuse_proc, 0, GetCurrentThreadId());
+    SendMessageA(frame, WM_COMMAND, FIRST_CHILD + 9, 0);
+    UnhookWindowsHookEx(hook);
+    KillTimer(frame, BOX_TIMER);
+    held &= HELD(box_lines == 0 && (style_of(frame) & WS_DISABLED) == 0);
     close_frame();
 
     open_frame(MDIS_ALLCHILDSTYLES);

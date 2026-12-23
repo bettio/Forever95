@@ -12,7 +12,11 @@
  *   - pressed in the menu and let go outside it, the menu closes, but for the
  *     first release of a popup opened with the button down already;
  *   - a second press on the open bar item closes the menu as it is let go, on
- *     another bar item too, unless another was pressed since;
+ *     another bar item too, unless another was pressed since, as one is where
+ *     the pointer rests while the arrows go to the next;
+ *   - let go on a grayed item it does nothing;
+ *   - of two buttons down in a popup that takes both, only the first let go
+ *     counts;
  *   - a click on a grayed command of the bar does nothing, and the menu goes
  *     on;
  *   - a double click on a bar item chooses its popup's default item, or that
@@ -20,9 +24,11 @@
  *   - on the window's icon only a double click closes the window: a second
  *     press that is none closes the menu.
  * A thread clicks the desktop if a menu stays open for two seconds, so that a
- * step that never comes ends the program with its check failed. It reports
- * what it found in its exit status (ADR-029); an assertion that does not hold
- * names its line on the program's output, for the log's reader.
+ * step that never comes ends the program with its check failed. All the steps
+ * of a check are one menu's: a click after a menu that closed too soon would
+ * open another, which passes for it. It reports what it found in its exit
+ * status (ADR-029); an assertion that does not hold names its line on the
+ * program's output, for the log's reader.
  */
 
 #include "app_checks.h"
@@ -107,22 +113,30 @@ __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned
                                                  unsigned long dwExtraInfo);
 
 #define WM_CLOSE 0x0010U
+#define WM_KEYDOWN 0x0100U
 #define WM_COMMAND 0x0111U
 #define WM_INITMENUPOPUP 0x0117U
 #define WM_ENTERIDLE 0x0121U
 #define WM_LBUTTONDOWN 0x0201U
+#define WM_ENTERMENULOOP 0x0211U
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define SW_SHOW 5
 #define PM_REMOVE 0x0001U
 #define MF_ENABLED 0x0000U
 #define MF_GRAYED 0x0001U
 #define MF_POPUP 0x0010U
+#define TPM_RIGHTBUTTON 0x0002U
 #define VK_ESCAPE 0x1B
 #define SCAN_ESCAPE 0x01
+#define VK_LEFT 0x25
+#define SCAN_LEFT 0x4B
+#define KEYEVENTF_EXTENDEDKEY 0x0001UL
 #define KEYEVENTF_KEYUP 0x0002UL
 #define MOUSEEVENTF_MOVE 0x0001UL
 #define MOUSEEVENTF_LEFTDOWN 0x0002UL
 #define MOUSEEVENTF_LEFTUP 0x0004UL
+#define MOUSEEVENTF_RIGHTDOWN 0x0008UL
+#define MOUSEEVENTF_RIGHTUP 0x0010UL
 #define MOUSEEVENTF_ABSOLUTE 0x8000UL
 #define SCREEN_WIDTH 640UL
 #define SCREEN_HEIGHT 480UL
@@ -157,11 +171,12 @@ typedef enum
     StepLetGoAway,
     StepPressAndDragOn,
     StepPressAndDropOnGrayed,
-    StepClickNext,
+    StepPressUnderPointer,
     StepClickGrayed,
     StepPressTwice,
     StepFirstRelease,
     StepPressInside,
+    StepPressBoth,
     StepPressAgain
 } step_t;
 
@@ -177,9 +192,12 @@ static volatile int menu_open;
 static volatile int stuck;
 static volatile int done;
 static int tracks;
+static unsigned int track_flags;
 static int popups;
 static int closes;
 static unsigned int command;
+static int loops;
+static int keys;
 
 /* Where the menu was opened by a click. */
 static unsigned long clicked_x;
@@ -267,16 +285,20 @@ static void take_step(void)
         let_go_at((unsigned long) at.left + 8, (unsigned long) at.top + 5);
         break;
     case StepPressAndDropOnGrayed:
-        step = StepClickNext;
+        step = StepPressUnderPointer;
         at = item_rect(FILE_ITEM);
         press_at((unsigned long) at.right - 3, (unsigned long) at.top + 5);
         GetWindowRect(FindWindowA("#32768", 0), &at);
         let_go_at((unsigned long) at.left + 10, (unsigned long) at.bottom - 10);
         break;
-    case StepClickNext:
+    case StepPressUnderPointer:
         step = StepLeave;
         at = item_rect(EDIT_ITEM);
-        click_at((unsigned long) at.left + 8, (unsigned long) at.top + 5);
+        move_to((unsigned long) at.left + 8, (unsigned long) at.top + 5);
+        keybd_event(VK_LEFT, SCAN_LEFT, KEYEVENTF_EXTENDEDKEY, 0);
+        keybd_event(VK_LEFT, SCAN_LEFT, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0);
+        mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+        mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
         break;
     case StepClickGrayed:
         step = StepLeave;
@@ -297,6 +319,15 @@ static void take_step(void)
         press_at((unsigned long) at.left + 10, (unsigned long) at.top + 10);
         let_go_at(AWAY_X, AWAY_Y);
         break;
+    case StepPressBoth:
+        step = StepLeave;
+        GetWindowRect(FindWindowA("#32768", 0), &at);
+        press_at((unsigned long) at.left + 10, (unsigned long) at.bottom - 10);
+        mouse_event(MOUSEEVENTF_RIGHTDOWN, 0, 0, 0, 0);
+        mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+        move_to(AWAY_X, AWAY_Y);
+        mouse_event(MOUSEEVENTF_RIGHTUP, 0, 0, 0, 0);
+        break;
     case StepPressAgain:
         /* Further from the first press than a double click's second may be. */
         click_at(clicked_x + 8, clicked_y);
@@ -315,6 +346,12 @@ static long __stdcall m_proc(void *hwnd, unsigned int message, unsigned int wpar
     if (message == WM_INITMENUPOPUP) {
         popups++;
     }
+    if (message == WM_ENTERMENULOOP) {
+        loops++;
+    }
+    if (message == WM_KEYDOWN) {
+        keys++;
+    }
     if (message == WM_CLOSE) {
         closes++;
         return 0;
@@ -325,7 +362,7 @@ static long __stdcall m_proc(void *hwnd, unsigned int message, unsigned int wpar
     }
     if (message == WM_LBUTTONDOWN && tracks) {
         tracks = 0;
-        TrackPopupMenu(file, 0, POPUP_X, POPUP_Y, 0, hwnd, 0);
+        TrackPopupMenu(file, track_flags, POPUP_X, POPUP_Y, 0, hwnd, 0);
         return 0;
     }
 
@@ -361,8 +398,8 @@ static unsigned long __stdcall watch(void *unused)
 
 /*
  * A menu opened by the button going down at a point, and up again there with
- * @p click, @p first what is done as it waits. Whether every step came and the
- * menu closed without the watcher.
+ * @p click, @p first what is done as it waits. Whether every step came, in that
+ * one menu, and it closed without the watcher.
  */
 static int opened_at(unsigned long x, unsigned long y, int click, step_t first)
 {
@@ -373,6 +410,8 @@ static int opened_at(unsigned long x, unsigned long y, int click, step_t first)
     popups = 0;
     closes = 0;
     command = 0;
+    loops = 0;
+    keys = 0;
     step = first;
     menu_open = 1;
     if (click) {
@@ -383,7 +422,7 @@ static int opened_at(unsigned long x, unsigned long y, int click, step_t first)
     pump();
     menu_open = 0;
 
-    return stuck == before && step == StepNone;
+    return stuck == before && step == StepNone && loops == 1;
 }
 
 /* The same on a bar item, each time in another place, or two would make a double click. */
@@ -410,8 +449,9 @@ static unsigned long check_dragged(void)
     int ok = HELD(opened_from(FILE_ITEM, 1, StepPressAndDragOn)) && HELD(command == 0) &&
              HELD(popups == 2);
 
+    /* Its popup, the next item's, its own again and the next one's: only Esc closes that. */
     return HELD(opened_from(FILE_ITEM, 1, StepPressAndDropOnGrayed)) && HELD(command == 0) &&
-                   HELD(popups == 2) && ok
+                   HELD(popups == 4 && keys == 0) && ok
                ? APP_GUI_MENU_BUTTONS_DRAGGED
                : 0;
 }
@@ -442,10 +482,18 @@ static unsigned long check_default(void)
 
 static unsigned long check_popup(void)
 {
-    tracks = 1;
+    int ok;
 
-    return HELD(opened_at(AWAY_X, AWAY_Y - 40, 0, StepFirstRelease)) && HELD(command == 0) &&
-                   HELD(popups == 1)
+    tracks = 1;
+    ok = HELD(opened_at(AWAY_X, AWAY_Y - 40, 0, StepFirstRelease)) && HELD(command == 0) &&
+         HELD(popups == 1);
+
+    /* Still open after both, it takes the first Esc; the window gets the other. */
+    tracks = 1;
+    track_flags = TPM_RIGHTBUTTON;
+
+    return HELD(opened_at(AWAY_X + 20, AWAY_Y - 40, 1, StepPressBoth)) && HELD(command == 0) &&
+                   HELD(popups == 1 && keys == 1) && ok
                ? APP_GUI_MENU_BUTTONS_POPUP
                : 0;
 }
