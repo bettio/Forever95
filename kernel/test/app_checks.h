@@ -1493,6 +1493,7 @@
 #define APP_GUI_DIALOG_KEYS_DISABLED 0x0008
 #define APP_GUI_DIALOG_KEYS_PUSH 0x0010
 #define APP_GUI_DIALOG_KEYS_GROUP 0x0020
+#define APP_GUI_DIALOG_KEYS_ENTER 0x0040
 
 /* gui.gdi_print, one bit per check the GDI32 printing program makes (NP1). */
 #define APP_GDI_PRINT_FONT 0x0001

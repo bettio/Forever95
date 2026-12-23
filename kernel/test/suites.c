@@ -12083,6 +12083,7 @@ static const StatusCheck gui_dialog_key_checks[] = {
     {"dialog_keys_disabled", APP_GUI_DIALOG_KEYS_DISABLED},
     {"dialog_keys_push", APP_GUI_DIALOG_KEYS_PUSH},
     {"dialog_keys_group", APP_GUI_DIALOG_KEYS_GROUP},
+    {"dialog_keys_enter", APP_GUI_DIALOG_KEYS_ENTER},
 };
 
 #define GUI_DIALOG_KEY_CHECKS_LEN (sizeof(gui_dialog_key_checks) / sizeof(gui_dialog_key_checks[0]))

@@ -18502,6 +18502,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # A dialog worked with its mnemonics through IsDialogMessageA, laid out
     # as the Find box is: a check box, a radio button that starts its group,
     # a disabled button, a label that hands the focus on, and a push button.
+    # Then Enter and Escape, with the buttons they name disabled and enabled,
+    # as an installer has its Close button while it works.
     forever95_build_pe_fixture(
         NAME app_gui_dialog_keys
         SOURCE app_gui_dialog_keys.c
@@ -18524,6 +18526,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: dialog_keys_disabled PASS"
             "CHECK: dialog_keys_push PASS"
             "CHECK: dialog_keys_group PASS"
+            "CHECK: dialog_keys_enter PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

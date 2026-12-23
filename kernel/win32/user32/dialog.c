@@ -19,8 +19,12 @@
 #include "libk.h"
 #include "process.h"
 #include "scheduler.h"
+#include "system_sounds.h"
 #include "user32_code.h"
 #include "user32_internal.h"
+
+/* MessageBeep's kind for the default sound, MB_OK. */
+#define DEFAULT_BEEP 0U
 
 /*
  * The dialog manager's keyboard, for a window a program treats as a dialog
@@ -473,11 +477,21 @@ static bool mnemonic(const GuiCall *call, uint32_t dialog, uint32_t character)
     return false;
 }
 
-/* WM_COMMAND to the dialog from the control with that id, as a click on it would send. */
+/*
+ * What Enter and Escape do: WM_COMMAND from the control with that id, as a
+ * click on it would send. A disabled one only beeps, as an installer's Close
+ * button must while it works (PROVISIONAL).
+ */
 static void command(const GuiCall *call, uint32_t dialog, uint32_t id)
 {
-    user32_send(call, dialog, WM_COMMAND, pack(id, BN_CLICKED), user32_dialog_item(dialog, id),
-                NULL);
+    uint32_t hwnd = user32_dialog_item(dialog, id);
+    const GuiWindow *control = user32_window(hwnd);
+
+    if (control != NULL && (control->style & WS_DISABLED) != 0) {
+        (void) system_sound_request(DEFAULT_BEEP);
+        return;
+    }
+    user32_send(call, dialog, WM_COMMAND, pack(id, BN_CLICKED), hwnd, NULL);
 }
 
 /*
@@ -533,10 +547,12 @@ static uint32_t key_down(const GuiCall *call, uint32_t dialog, const MSG *messag
             break;
         case VK_RETURN: {
             /*
-             * Whether the focus is a push button is asked again, without the
-             * key (Q33COMBO, enter_shut: GETDLGCODE w=0 l=0, DM_GETDEFID).
+             * Whether the focus is the default push button is asked again,
+             * without the key (Q33COMBO, enter_shut: GETDLGCODE w=0 l=0,
+             * DM_GETDEFID). One that is not, as SetFocus leaves it, does not
+             * count (PROVISIONAL).
              */
-            bool button = push_button(dialog_code_for(call, focus, 0, 0));
+            bool button = (dialog_code_for(call, focus, 0, 0) & DLGC_DEFPUSHBUTTON) != 0;
             const GuiWindow *focused = user32_window(focus);
             uint32_t id =
                 button && focused != NULL ? focused->id & 0xFFFFU : default_id(call, dialog);

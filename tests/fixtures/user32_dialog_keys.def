@@ -16,3 +16,5 @@ SetTimer@16
 GetDlgItemTextA@16
 GetDlgItem@8
 GetClassNameA@12
+EnableWindow@8
+PeekMessageA@20

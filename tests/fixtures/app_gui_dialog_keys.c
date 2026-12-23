@@ -13,8 +13,10 @@
  * group, and takes Down's check away; Alt+O names a disabled button and does
  * nothing; Alt+N names a label, which hands the focus to the text box after
  * it, where "z" goes; Alt+G clicks the push button. The group box is a
- * button that dialogs treat as a label. It reports what it found in its exit
- * status (ADR-029).
+ * button that dialogs treat as a label. Enter and Escape name the buttons 1
+ * and 2, from the edit and from a push button that is not the default one,
+ * and do nothing while those are disabled. It reports what it found in its
+ * exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -72,6 +74,14 @@ typedef struct
 #define VK_MENU 0x12
 #define SCAN_ALT 0x38
 
+#define PM_REMOVE 1U
+#define VK_RETURN 0x0D
+#define VK_ESCAPE 0x1B
+#define SCAN_ENTER 0x1C
+#define SCAN_ESCAPE 0x01
+
+#define ID_YES 1
+#define ID_NO 2
 #define ID_LABEL 10
 #define ID_EDIT 11
 #define ID_GROUP 12
@@ -93,6 +103,9 @@ __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
                                                      int nWidth, int nHeight, void *hWndParent,
                                                      void *hMenu, void *hInstance, void *lpParam);
 __declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
+__declspec(dllimport) int __stdcall EnableWindow(void *hWnd, int bEnable);
+__declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd, unsigned int wMsgFilterMin,
+                                                 unsigned int wMsgFilterMax, unsigned int wRemove);
 __declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
 __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg,
                                                    unsigned int wParam, long lParam);
@@ -116,10 +129,19 @@ __declspec(dllimport) int __stdcall GetClassNameA(void *hWnd, char *lpClassName,
 static void *window;
 static volatile int finished;
 static volatile int off_pressed;
+/* The last command, and how many since it was last read. */
+static volatile unsigned int commanded;
+static volatile long commanded_by;
+static volatile int commands;
 
 static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int wparam,
                                   long lparam)
 {
+    if (message == WM_COMMAND) {
+        commanded = wparam;
+        commanded_by = lparam;
+        commands++;
+    }
     if (message == WM_COMMAND && (wparam & 0xFFFFU) == ID_GO) {
         finished = 1;
         return 0;
@@ -154,6 +176,40 @@ static void alt(unsigned char vk, unsigned char scan)
     keybd_event(VK_MENU, SCAN_ALT, 0, 0);
     press(vk, scan);
     keybd_event(VK_MENU, SCAN_ALT, KEYEVENTF_KEYUP, 0);
+}
+
+/* A key typed at a control: whether it brings one command, from the button @p id names, or none. */
+static int typed(int focused, unsigned char vk, unsigned char scan, unsigned int id)
+{
+    MSG message;
+
+    SetFocus(GetDlgItem(window, focused));
+    commands = 0;
+    press(vk, scan);
+    while (PeekMessageA(&message, 0, 0, 0, PM_REMOVE)) {
+        if (!IsDialogMessageA(window, &message)) {
+            DispatchMessageA(&message);
+        }
+    }
+
+    return id == 0 ? commands == 0
+                   : commands == 1 && commanded == id &&
+                         commanded_by == (long) GetDlgItem(window, (int) id);
+}
+
+/* Enter and Escape, while the buttons they name are disabled and once they are not. */
+static int check_enter(void)
+{
+    int nothing = typed(ID_EDIT, VK_RETURN, SCAN_ENTER, 0) &&
+                  typed(ID_EDIT, VK_ESCAPE, SCAN_ESCAPE, 0) &&
+                  typed(ID_GO, VK_RETURN, SCAN_ENTER, 0);
+
+    EnableWindow(GetDlgItem(window, ID_YES), 1);
+    EnableWindow(GetDlgItem(window, ID_NO), 1);
+
+    return nothing && typed(ID_EDIT, VK_RETURN, SCAN_ENTER, ID_YES) &&
+           typed(ID_EDIT, VK_ESCAPE, SCAN_ESCAPE, ID_NO) &&
+           typed(ID_GO, VK_RETURN, SCAN_ENTER, ID_YES);
 }
 
 static int same_text(const char *a, const char *b)
@@ -202,8 +258,17 @@ void mainCRTStartup(void)
             280, 40, 75, 20, ID_OFF);
     control("BUTTON", "&Go", WS_VISIBLE | WS_GROUP | WS_TABSTOP | BS_PUSHBUTTON, 280, 8, 75, 20,
             ID_GO);
+    control("BUTTON", "Yes", WS_VISIBLE | WS_DISABLED | WS_GROUP | BS_PUSHBUTTON, 280, 72, 75, 20,
+            ID_YES);
+    control("BUTTON", "No", WS_VISIBLE | WS_DISABLED | WS_GROUP | BS_PUSHBUTTON, 280, 104, 75, 20,
+            ID_NO);
     SendMessageA(GetDlgItem(window, ID_DOWN), BM_SETCHECK, 1, 0);
     ShowWindow(window, SW_SHOW);
+    if (check_enter()) {
+        bits |= APP_GUI_DIALOG_KEYS_ENTER;
+    }
+    SendMessageA(GetDlgItem(window, ID_CASE), BM_SETCHECK, 0, 0);
+    finished = 0;
     SetFocus(GetDlgItem(window, ID_GO));
     SetTimer(window, WATCHDOG_TIMER, WATCHDOG_MS, 0);
 
