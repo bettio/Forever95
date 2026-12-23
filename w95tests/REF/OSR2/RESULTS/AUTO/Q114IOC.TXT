@@ -1,0 +1,16 @@
+Q114IOC|dll|missing=0|start=0
+Q114IOC|ioctl|f=waiting_unconnected|r=0|e=0|ds=0|v=0x00000000
+Q114IOC|ioctl|f=mark_unconnected|r=-1|e=10022|ds=0|v=0x5A5A5A5A
+Q114IOC|ioctl|f=unknown|r=-1|e=10022|ds=0|v=0x5A5A5A5A
+Q114IOC|ioctl|f=nothing|r=-1|e=10022|ds=0|v=0x5A5A5A5A
+Q114IOC|ioctl|f=null|r=0|e=0|ds=0
+Q114IOC|ioctl|f=no_waiting_2|r=0|e=0|ds=0|v=0x00000002
+Q114IOC|recv|f=unconnected|r=-1|e=10057|ds=0
+Q114IOC|ioctl|f=none|r=0|e=0|ds=0|v=0x00000000
+Q114IOC|ioctl|f=two_sends|r=0|e=0|ds=0|v=0x00000008
+Q114IOC|ioctl|f=mark|r=-1|e=10022|ds=0|v=0x5A5A5A5A
+Q114IOC|ioctl|f=the_end_behind|r=0|e=0|ds=0|v=0x00000008
+Q114IOC|ioctl|f=the_end|r=0|e=0|ds=0|v=0x00000000
+Q114IOC|ioctl|f=listening|r=0|e=0|ds=0|v=0x00000000
+Q114IOC|mouse|n=0
+W95T|Q114IOC|PASS

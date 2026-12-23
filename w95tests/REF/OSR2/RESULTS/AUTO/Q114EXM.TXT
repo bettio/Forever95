@@ -1,0 +1,10 @@
+Q114EXM|dll|missing=0|start=0
+Q114EXM|enum|f=size|r=-1|e=122|ds=0|size=78
+Q114EXM|enum|f=all|r=2|e=keep|ds=0
+Q114EXM|proto|flags=0x00001066|family=2|max=16|min=16|type=1|protocol=6|message=0x00000000|name=TCP/IP
+Q114EXM|proto|flags=0x00001609|family=2|max=16|min=16|type=2|protocol=17|message=0x0000FFBB|name=UDP/IP
+Q114EXM|send|f=ten|r=10|e=0|ds=0
+Q114EXM|recvex|f=four_of_ten|r=-1|e=10040|ds=0|flags=0x00000000
+Q114EXM|net|full=0x0A090001|short=0x00000A09|loopback=1|nobody=0
+Q114EXM|mouse|n=0
+W95T|Q114EXM|PASS
