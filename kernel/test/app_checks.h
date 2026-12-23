@@ -1712,6 +1712,8 @@
 #define APP_GUI_OWED_ACTIVATED 0x0040
 #define APP_GUI_OWED_ASKED 0x0080
 #define APP_GUI_OWED_BEHIND 0x0100
+#define APP_GUI_OWED_NO_DC 0x0200
+#define APP_GUI_OWED_GONE 0x0400
 
 /*
  * The gui.update test (F3): update regions owed, validated and read back

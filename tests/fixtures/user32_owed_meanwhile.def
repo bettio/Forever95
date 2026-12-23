@@ -5,6 +5,9 @@ CreateWindowExA@48
 ShowWindow@8
 UpdateWindow@4
 DestroyWindow@4
+IsWindow@4
+GetDC@4
+ReleaseDC@8
 SetActiveWindow@4
 SetWindowPos@28
 DefWindowProcA@16

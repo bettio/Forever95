@@ -11821,7 +11821,8 @@ static const StatusCheck gui_owed_meanwhile_checks[] = {
     {"owed_show", APP_GUI_OWED_SHOW},           {"owed_frame", APP_GUI_OWED_FRAME},
     {"owed_size", APP_GUI_OWED_SIZE},           {"owed_uncovered", APP_GUI_OWED_UNCOVERED},
     {"owed_activated", APP_GUI_OWED_ACTIVATED}, {"owed_asked", APP_GUI_OWED_ASKED},
-    {"owed_behind", APP_GUI_OWED_BEHIND},
+    {"owed_behind", APP_GUI_OWED_BEHIND},       {"owed_no_dc", APP_GUI_OWED_NO_DC},
+    {"owed_gone", APP_GUI_OWED_GONE},
 };
 
 #define GUI_OWED_MEANWHILE_CHECKS_LEN                                                              \

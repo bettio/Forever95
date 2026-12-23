@@ -1311,9 +1311,10 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
 
     if (dc == NULL) {
         user32_region_free(region);
-        /* With no DC to be had, it is owed again, by its box. */
+        /* With no DC to be had, it is owed again, by its box, and the erase with it. */
         if (window != NULL) {
             user32_update_add(window, painted);
+            window->update_erase = window->update_erase || erase_pending;
         }
         return 0;
     }

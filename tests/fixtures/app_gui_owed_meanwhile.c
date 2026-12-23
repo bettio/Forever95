@@ -13,8 +13,9 @@
  * itself was never drawn over. Here the procedure itself invalidates another
  * part, from inside WM_ERASEBKGND, in each way there is to be sent one, or the
  * frame from inside WM_NCPAINT. That is owed still when the message is over,
- * and the next paint draws it, as on Windows 95 (PROVISIONAL). One bit a way,
- * by the exit status (ADR-029).
+ * and the next paint draws it, as on Windows 95 (PROVISIONAL). So is all of
+ * it, the erase too, when there is no DC to paint with; and a window may end
+ * itself as it is erased. One bit a way, by the exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -69,6 +70,8 @@ typedef struct
 #define WM_NCPAINT 0x0085U
 #define RDW_INVALIDATE 0x0001U
 #define RDW_FRAME 0x0400U
+/* More than the system has. */
+#define MANY_DCS 256
 
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
@@ -81,6 +84,9 @@ __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
 __declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
 __declspec(dllimport) int __stdcall UpdateWindow(void *hWnd);
 __declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
+__declspec(dllimport) int __stdcall IsWindow(void *hWnd);
+__declspec(dllimport) void *__stdcall GetDC(void *hWnd);
+__declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
 __declspec(dllimport) void *__stdcall SetActiveWindow(void *hWnd);
 __declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
                                                  int cx, int cy, unsigned int uFlags);
@@ -99,12 +105,17 @@ __declspec(dllimport) int __stdcall DeleteObject(void *hObject);
 
 static const RECT some = {10, 10, 60, 40};
 static const RECT more = {100, 50, 180, 90};
+/* The box of both. */
+static const RECT both = {10, 10, 180, 90};
 
 static void *window;
 /* The message from inside which the window comes to owe more, once; 0 when none does. */
 static unsigned int owing;
+/* The window is to end itself from inside its next WM_ERASEBKGND. */
+static int going;
 static int erases;
 static int frames;
+static int refusals;
 static RECT painted;
 
 static int same_rect(const RECT *a, const RECT *b)
@@ -129,10 +140,17 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
             InvalidateRect(hwnd, &more, 1);
         }
     }
+    if (message == WM_ERASEBKGND && going) {
+        DestroyWindow(hwnd);
+        return 1;
+    }
     if (message == WM_PAINT) {
         PAINTSTRUCT paint;
 
-        BeginPaint(hwnd, &paint);
+        if (BeginPaint(hwnd, &paint) == 0) {
+            refusals++;
+            return 0;
+        }
         painted = paint.rcPaint;
         EndPaint(hwnd, &paint);
         return 0;
@@ -253,6 +271,50 @@ static int frame_after(void)
     return once && frames == 2;
 }
 
+/*
+ * With every DC taken nothing is painted, and what the window owed it owes
+ * still, with @p erase the erase too.
+ */
+static int without_a_dc(int erase)
+{
+    void *taken[MANY_DCS];
+    int count = 0;
+    int owed;
+    RECT box;
+
+    UpdateWindow(window);
+    erases = 0;
+    refusals = 0;
+    while (count < MANY_DCS && (taken[count] = GetDC(0)) != 0) {
+        count++;
+    }
+    InvalidateRect(window, &some, erase);
+    InvalidateRect(window, &more, erase);
+    UpdateWindow(window);
+    owed = refusals == 1 && erases == 0 && GetUpdateRect(window, &box, 0) != 0 &&
+           same_rect(&box, &both);
+    while (count > 0) {
+        count--;
+        ReleaseDC(0, taken[count]);
+    }
+    UpdateWindow(window);
+
+    return owed && refusals == 1 && erases == erase && same_rect(&painted, &both);
+}
+
+/* A window that ends itself as it is erased has no paint, and nothing of it is kept. */
+static int gone_meanwhile(void)
+{
+    UpdateWindow(window);
+    refusals = 0;
+    going = 1;
+    InvalidateRect(window, &some, 1);
+    InvalidateRect(window, &more, 1);
+    UpdateWindow(window);
+
+    return refusals == 1 && !IsWindow(window);
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA kind = {0};
@@ -278,7 +340,7 @@ void mainCRTStartup(void)
     checks |= erased_after(by_asking) ? APP_GUI_OWED_ASKED : 0;
     child = made("child", WS_CHILD | WS_VISIBLE, 120, 20, 60, 40, window);
     checks |= erased_after(by_child) ? APP_GUI_OWED_BEHIND : 0;
-
-    DestroyWindow(window);
+    checks |= without_a_dc(1) && without_a_dc(0) ? APP_GUI_OWED_NO_DC : 0;
+    checks |= gone_meanwhile() ? APP_GUI_OWED_GONE : 0;
     ExitProcess(APP_CHECKS_STATUS(checks));
 }
