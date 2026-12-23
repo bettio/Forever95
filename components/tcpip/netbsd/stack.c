@@ -160,11 +160,8 @@ static bool take_hook_off(void *of, uint32_t unused)
 static void keep_what_waits(void)
 {
     static const PoolRound round = {drain_next, has_pages, take_hook_off};
-    struct mbuf *mbuf = m_gethdr(M_WAITOK, MT_DATA);
 
-    /* A pool nothing was ever taken from has no pages either. */
-    MCLGET(mbuf, M_WAITOK);
-    m_freem(mbuf);
+    /* It meets both pools of mbufs: NetBSD keeps some of each from its start on. */
     pool_round(&round, 0);
 }
 
