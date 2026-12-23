@@ -2,4 +2,3 @@ LIBRARY KERNEL32.dll
 EXPORTS
 ExitProcess@4
 GetModuleHandleA@4
-QueryPerformanceCounter@4

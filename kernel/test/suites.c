@@ -372,6 +372,7 @@
 #define DDRAW_MODE_SUITE "ddraw.mode"
 #define DDRAW_FLIP_SUITE "ddraw.flip"
 #define DDRAW_FLIP_SHOWN_SUITE "ddraw.flip_shown"
+#define DDRAW_FLIP_PACED_SUITE "ddraw.flip_paced"
 #define DDRAW_GDI_SHOWN_SUITE "ddraw.gdi_shown"
 #define DDRAW_LOST_SUITE "ddraw.lost"
 #define DDRAW_GDI_SUITE "ddraw.gdi"
@@ -13057,7 +13058,6 @@ static void run_ddraw_flip_suite(const SuiteContext *context)
         {"ddraw_flip_target", APP_DDRAW_FLIP_TARGET},
         {"ddraw_flip_refused", APP_DDRAW_FLIP_REFUSED},
         {"ddraw_flip_still_drawing", APP_DDRAW_FLIP_STILL_DRAWING},
-        {"ddraw_flip_paced", APP_DDRAW_FLIP_PACED},
         {"ddraw_flip_lost", APP_DDRAW_FLIP_LOST},
         {"ddraw_flip_ended", APP_DDRAW_FLIP_ENDED},
         {"ddraw_flip_stack_balance", APP_DDRAW_FLIP_STACK_BALANCE},
@@ -13092,6 +13092,25 @@ static void run_ddraw_flip_shown_suite(const SuiteContext *context)
                                       sizeof(ddraw_flip_shown_checks[0]));
     user32_on_settled(NULL);
     qemu_test_check("frame_captured", frame_captured);
+}
+
+/*
+ * ddraw.flip_paced: the same program's flips one after another, which it times.
+ * It holds no frame, as a picture is taken on the host's time, and this runs on
+ * the guest's.
+ */
+static void run_ddraw_flip_paced_suite(const SuiteContext *context)
+{
+    static const AppCheck ddraw_flip_paced_checks[] = {
+        {"ddraw_flip_made", APP_DDRAW_FLIP_MADE},
+        {"ddraw_flip_paced", APP_DDRAW_FLIP_PACED},
+        {"ddraw_flip_ended", APP_DDRAW_FLIP_ENDED},
+        {"ddraw_flip_stack_balance", APP_DDRAW_FLIP_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, ddraw_flip_paced_checks,
+                                  sizeof(ddraw_flip_paced_checks) /
+                                      sizeof(ddraw_flip_paced_checks[0]));
 }
 
 /* FlipToGDISurface's desktop, held as the screen shows it (ADR-490). */
@@ -15278,6 +15297,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ddraw_flip_suite(context);
     } else if (strcmp(name, DDRAW_FLIP_SHOWN_SUITE) == 0) {
         run_ddraw_flip_shown_suite(context);
+    } else if (strcmp(name, DDRAW_FLIP_PACED_SUITE) == 0) {
+        run_ddraw_flip_paced_suite(context);
     } else if (strcmp(name, DDRAW_GDI_SHOWN_SUITE) == 0) {
         run_ddraw_gdi_shown_suite(context);
     } else if (strcmp(name, DDRAW_LOST_SUITE) == 0) {

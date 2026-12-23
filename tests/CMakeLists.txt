@@ -26891,8 +26891,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         # the back buffer, flipped, a fill and a locked box on the front, held
         # by the screendump as the screen shows them (the hash of the picture
         # drawn, its 5:5:5 words widened by shifts); then the memory moving at
-        # each flip, a target, the refusals, a flip still drawing, flips paced
-        # by the refresh, and the chain lost at a new mode.
+        # each flip, a target, the refusals, a flip still drawing, and the
+        # chain lost at a new mode.
         forever95_build_pe_fixture(
             NAME app_ddraw_flip
             SOURCE app_ddraw_flip.c
@@ -26919,7 +26919,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: ddraw_flip_target PASS"
                 "CHECK: ddraw_flip_refused PASS"
                 "CHECK: ddraw_flip_still_drawing PASS"
-                "CHECK: ddraw_flip_paced PASS"
                 "CHECK: ddraw_flip_lost PASS"
                 "CHECK: ddraw_flip_ended PASS"
                 "CHECK: ddraw_flip_stack_balance PASS"
@@ -27055,7 +27054,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         forever95_build_pe_fixture(
             NAME app_ddraw_flip_shown
             SOURCE app_ddraw_flip.c
-            DEF kernel32_ddraw_flip_shown.def
+            DEF kernel32_ddraw_flip.def
             LIBRARIES ddraw_ddraw_flip.def user32_ddraw_flip.def
             DEFINES FLIP_SHOWN
             PROFILE minimal
@@ -27079,6 +27078,45 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: ddraw_flip_stack_balance PASS"
                 "CHECK: frame_captured PASS"
                 "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "PE_ERROR:"
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:"
+                "CPU_EXCEPTION:")
+
+        # The same program's flips one after another, a refresh apart
+        # (ADR-488), on the guest's own time (ADR-633): on the host's, a busy
+        # one stretched them past what they may take. A test that holds a frame
+        # for a picture cannot have it.
+        forever95_build_pe_fixture(
+            NAME app_ddraw_flip_paced
+            SOURCE app_ddraw_flip.c
+            DEF kernel32_ddraw_flip_paced.def
+            LIBRARIES ddraw_ddraw_flip.def user32_ddraw_flip_paced.def
+            DEFINES FLIP_PACED
+            PROFILE minimal
+            INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+            OUT_VARIABLE FOREVER95_APP_DDRAW_FLIP_PACED_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME ddraw.flip_paced
+            APP "${FOREVER95_APP_DDRAW_FLIP_PACED_FIXTURE}"
+            GUEST_TIME
+            SYSTEM display
+            LIBRARIES "${FOREVER95_DDRAW_LIBRARY}"
+            COMMAND_LINE "display ddraw.flip_paced"
+            VGA std
+            LABELS "dll;win32;component"
+            EXPECT
+                "CHECK: display_started PASS"
+                "GUI: desktop served at 800x600"
+                "CHECK: ddraw_flip_made PASS"
+                "CHECK: ddraw_flip_paced PASS"
+                "CHECK: ddraw_flip_ended PASS"
+                "CHECK: ddraw_flip_stack_balance PASS"
                 "TEST_RESULT: PASS"
             REJECT
                 "PE_ERROR:"

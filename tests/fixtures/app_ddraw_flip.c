@@ -12,11 +12,13 @@
  * and the back filled and written, which the screen must not show; the suite
  * holds the screen as it is then; then the buffers' memory
  * moving at each flip, a flip to a target, the refusals, a flip still
- * drawing, flips paced by the refresh, and the chain lost when the mode
- * changes and when the level is given back.
+ * drawing, and the chain lost when the mode changes and when the level is
+ * given back.
  *
  * Built with FLIP_SHOWN it is ddraw.flip_shown: the frame held is the first
  * flip's alone, as the screen shows a buffer drawn on after it either way.
+ * Built with FLIP_PACED it is ddraw.flip_paced: flips paced by the refresh,
+ * which are timed, and no frame.
  */
 
 #include "app_checks.h"
@@ -446,6 +448,16 @@ void mainCRTStartup(void)
                 checks |= APP_DDRAW_FLIP_ENDED;
             }
         }
+#elif defined(FLIP_PACED)
+        if (front != NULL && back != NULL) {
+            if (flips_paced(front)) {
+                checks |= APP_DDRAW_FLIP_PACED;
+            }
+            if (front->lpVtbl->Release(front) == 0 &&
+                dd->lpVtbl->RestoreDisplayMode(dd) == DD_OK) {
+                checks |= APP_DDRAW_FLIP_ENDED;
+            }
+        }
 #else
         if (front != NULL && back != NULL) {
             if (back_flipped(front, back) && front_drawn(dd, front) && back_unseen(back)) {
@@ -463,9 +475,6 @@ void mainCRTStartup(void)
             }
             if (still_drawing(dd, front)) {
                 checks |= APP_DDRAW_FLIP_STILL_DRAWING;
-            }
-            if (flips_paced(front)) {
-                checks |= APP_DDRAW_FLIP_PACED;
             }
             if (lost(dd, window, front, back)) {
                 checks |= APP_DDRAW_FLIP_LOST;
