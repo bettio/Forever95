@@ -24748,6 +24748,42 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "USER_EXCEPTION:"
                 "PANIC:")
 
+        # An asynchronous sound stopped before its player has opened the device,
+        # and while the player closes it: each time a second thread holds the
+        # stopping one inside the stop until the player is through.
+        forever95_build_pe_fixture(
+            NAME app_winmm_stop
+            SOURCE app_winmm_stop.c
+            DEF kernel32_winmm_stop.def
+            LIBRARIES winmm_stop.def
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_WINMM_STOP_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME gui.winmm_stop
+            SUITE w95t.run
+            APP "${FOREVER95_APP_WINMM_STOP_FIXTURE}"
+            SYSTEM wave_c
+            LIBRARIES "${FOREVER95_DISK_WINMM_PLAYSOUND}" "${FOREVER95_WINMM_LIBRARY}"
+            SOUND sb16
+            LABELS "component;sound;dll;win32"
+            TIMEOUT 40
+            EXPECT
+                "COMPONENT_OUT: audio: offered 1 streams"
+                "APP_STDOUT: a sound plays 1\r"
+                "APP_STDOUT: stopped at once, before its end 1\r"
+                "APP_STDOUT: sounds that played when they were stopped 10\r"
+                "APP_STDOUT: stops held and gone through 10\r"
+                "APP_STDOUT: a sound plays after them 1\r"
+                "CHECK: space_destroyed PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "no Sound Blaster"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
         # WINMM's time calls (ADR-389): timeGetTime to the millisecond through
         # 0xF042, timeSetEvent's one-shot, periodic, event and self-killing
         # timers, and what it refuses. No card is needed.

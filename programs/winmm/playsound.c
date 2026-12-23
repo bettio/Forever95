@@ -70,10 +70,14 @@ typedef struct
     DWORD flags;
 } Playing;
 
-/* The async sound: its thread, its device while it plays, and whether it is to stop. */
+/*
+ * The async sound: its thread, its device while it plays, and whether it is to
+ * stop. The last two are read and changed with winmm_lock held, so that a stop
+ * and the player agree on how far the player is.
+ */
 static HANDLE player;
 static HANDLE player_device;
-static volatile BOOL player_stopping;
+static BOOL player_stopping;
 
 static DWORD length_of(const char *text)
 {
@@ -298,6 +302,27 @@ static BOOL parse(const Sound *sound, Wave *wave)
 }
 
 /*
+ * Gives @p device the samples, unless the async sound is to stop. A stop from
+ * then on finds the device, and has it give them back.
+ */
+static BOOL write_samples(HANDLE device, WAVEHDR *header, DWORD flags)
+{
+    BOOL async = (flags & SND_ASYNC) != 0;
+    BOOL written = FALSE;
+
+    EnterCriticalSection(&winmm_lock);
+    if (!async || !player_stopping) {
+        written = waveOutWrite(device, header, sizeof(*header)) == MMSYSERR_NOERROR;
+    }
+    if (async && written) {
+        player_device = device;
+    }
+    LeaveCriticalSection(&winmm_lock);
+
+    return written;
+}
+
+/*
  * Plays @p wave to its end, or until it is to stop, as often as SND_LOOP
  * repeats it; FALSE when the device could not be opened.
  */
@@ -315,26 +340,20 @@ static BOOL play(const Wave *wave, DWORD flags)
         CloseHandle(event);
         return FALSE;
     }
-    EnterCriticalSection(&winmm_lock);
-    if ((flags & SND_ASYNC) != 0) {
-        player_device = device;
-    }
-    LeaveCriticalSection(&winmm_lock);
     for (BYTE *at = (BYTE *) &header; at < (BYTE *) (&header + 1); at++) {
         *at = 0;
     }
     header.lpData = (char *) wave->data;
     header.dwBufferLength = wave->length;
     waveOutPrepareHeader(device, &header, sizeof(header));
-    do {
-        header.dwFlags &= ~WHDR_DONE;
-        if (waveOutWrite(device, &header, sizeof(header)) != MMSYSERR_NOERROR) {
-            break;
-        }
+    while (write_samples(device, &header, flags)) {
         while ((header.dwFlags & WHDR_DONE) == 0) {
             WaitForSingleObject(event, 100);
         }
-    } while ((flags & SND_LOOP) != 0 && !player_stopping);
+        if ((flags & SND_LOOP) == 0) {
+            break;
+        }
+    }
     waveOutUnprepareHeader(device, &header, sizeof(header));
     EnterCriticalSection(&winmm_lock);
     if ((flags & SND_ASYNC) != 0) {
@@ -363,21 +382,24 @@ static BOOL async_playing(void)
     return player != 0 && WaitForSingleObject(player, 0) == WAIT_TIMEOUT;
 }
 
-/* Stops the async sound, if one plays, and waits for its thread to end. */
+/*
+ * Stops the async sound, if one plays, and waits for its thread to end. The
+ * reset gives the player its samples back before it is through with the
+ * device, which the player then closes: it takes the lock first, so it does so
+ * after the reset. The thread the reset waits for, the device's own, never
+ * takes it.
+ */
 static void stop_async(void)
 {
-    HANDLE device;
-
     if (player == 0) {
         return;
     }
-    player_stopping = TRUE;
     EnterCriticalSection(&winmm_lock);
-    device = player_device;
-    LeaveCriticalSection(&winmm_lock);
-    if (device != 0) {
-        waveOutReset(device);
+    player_stopping = TRUE;
+    if (player_device != 0) {
+        waveOutReset(player_device);
     }
+    LeaveCriticalSection(&winmm_lock);
     WaitForSingleObject(player, INFINITE);
     CloseHandle(player);
     player = 0;
