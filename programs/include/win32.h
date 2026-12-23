@@ -1285,6 +1285,7 @@ __declspec(dllimport) BOOL WINAPI TlsFree(DWORD dwTlsIndex);
 
 #define DLL_PROCESS_DETACH 0UL
 #define DLL_PROCESS_ATTACH 1UL
+#define DLL_THREAD_DETACH 3UL
 
 /* Scroll bars of a window's own. */
 typedef struct

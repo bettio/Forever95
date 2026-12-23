@@ -3157,6 +3157,97 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # ADR-673: our WSOCK32.DLL where the Winsock probes say nothing: Windows
+    # 95's ordinals and what each call takes off the stack, the socket calls no
+    # probe makes, the computer's name, addresses as text, and that the DLL
+    # gives back what it took.
+    forever95_build_pe_fixture(
+        NAME app_wsock32
+        SOURCE app_wsock32.c
+        DEF kernel32_wsock32.def
+        LIBRARIES advapi32_wsock32.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_WSOCK32_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME dll.wsock32
+        ALSO_CPU 486
+        SUITE w95t.run
+        APP "${FOREVER95_APP_WSOCK32_FIXTURE}"
+        LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}"
+        LABELS "dll;win32"
+        EXPECT
+            "APP_STDOUT: ordinals 75"
+            "APP_STDOUT: unstarted, balanced 75"
+            "APP_STDOUT: unstarted, unwritten 75"
+            "APP_STDOUT: unstarted, refused 19"
+            "APP_STDOUT: unstarted cancel FFFFFFFF"
+            "APP_STDOUT: cancel left 10093"
+            "APP_STDOUT: start 0"
+            "APP_STDOUT: started, balanced 75"
+            "APP_STDOUT: started, unwritten 74"
+            "APP_STDOUT: started, refused 16"
+            "APP_STDOUT: sethostname FFFFFFFF"
+            "APP_STDOUT: with 10022"
+            "APP_STDOUT: rexec FFFFFFFF"
+            "APP_STDOUT: TransmitFile 00000000"
+            "APP_STDOUT: with 10045"
+            "APP_STDOUT: started cancel 00000000"
+            "APP_STDOUT: first hook 0"
+            "APP_STDOUT: 65536 sockets 00000000"
+            "APP_STDOUT: first of 65536 0"
+            "APP_STDOUT: two for errors FFFFFFFF"
+            "APP_STDOUT: two left 10038"
+            "APP_STDOUT: second of two 1"
+            "APP_STDOUT: third of two 0"
+            "APP_STDOUT: by an address 11003"
+            "APP_STDOUT: by no address 11004"
+            "APP_STDOUT: no room for its end FFFFFFFF"
+            "APP_STDOUT: with 10014"
+            "APP_STDOUT: room 00000000"
+            "APP_STDOUT: name my-pc-no.7--z--"
+            "APP_STDOUT: a 0x1.0X2.03.4 04030201"
+            "APP_STDOUT: a 08.1.1.1 01010108"
+            "APP_STDOUT: a 1.2.65535 FFFF0201"
+            "APP_STDOUT: a 1.2.65536 FFFFFFFF"
+            "APP_STDOUT: a 1.16777215 FFFFFF01"
+            "APP_STDOUT: a 1.16777216 FFFFFFFF"
+            "APP_STDOUT: a 4294967295 FFFFFFFF"
+            "APP_STDOUT: a 1..2 02000001"
+            "APP_STDOUT: a 1.2.3.4_ 04030201"
+            "APP_STDOUT: a 1.2.3.4_5 04030201"
+            "APP_STDOUT: a 1.2.3.256 FFFFFFFF"
+            "APP_STDOUT: a 0xfF.0.0.0xAb AB0000FF"
+            "APP_STDOUT: a 0xG FFFFFFFF"
+            "APP_STDOUT: a 256.1 FFFFFFFF"
+            "APP_STDOUT: a 1. 00000001"
+            "APP_STDOUT: a 1.2.3. 00030201"
+            "APP_STDOUT: a 1.256.3 FFFFFFFF"
+            "APP_STDOUT: a 255.255.255.255 FFFFFFFF"
+            "APP_STDOUT: a 4.3.2.1_ 01020304"
+            "APP_STDOUT: n 1.2.3.4 01020304"
+            "APP_STDOUT: n 1.2 00000102"
+            "APP_STDOUT: n 256.1 00000001"
+            "APP_STDOUT: n 1.2.3.4.5 FFFFFFFF"
+            "APP_STDOUT: ntohl 78563412"
+            "APP_STDOUT: ntohs 00003412"
+            "APP_STDOUT: text 0.0.0.0"
+            "APP_STDOUT: text 255.255.255.255"
+            "APP_STDOUT: text 9.100.9.99"
+            "APP_STDOUT: text 10.10.110.10"
+            "APP_STDOUT: loaded and started 100"
+            "APP_STDOUT: in the same memory 100"
+            "DLL_STUB: WSOCK32!getservbyname"
+            "DLL_STUB: WSOCK32!NPLoadNameSpaces"
+            "APP_EXIT: 0"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # ADR-290: our VERSION.DLL reading version information from files on C:,
     # this program's own among them, as W2's Q102VER measured Windows 95's.
     forever95_build_pe_fixture(
@@ -13778,6 +13869,74 @@ if(FOREVER95_GUI)
         MASK "\\|sent=0x000000(00|55)\\|" "|sent=?|"
         TIMEOUT 40
         LABELS gui)
+
+    # WSOCK32.DLL on a PC without a network (ADR-673), ours in place of Windows
+    # 95's. The starts, their count and what works without one (Q113WSA); a set
+    # of sockets with none to wait for (Q113WSEL); what threads and programs
+    # share (Q113WTHR); the blocking hook (Q113WBLK). The upper half of what
+    # htons answers means nothing on Windows 95.
+    forever95_write_if_changed("${CMAKE_CURRENT_BINARY_DIR}/disks/w95t_winsock.txt"
+        "include ${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_windows.txt\n"
+        "file WINDOWS\\SYSTEM\\WSOCK32.DLL ${FOREVER95_WSOCK32_LIBRARY}\n")
+    forever95_build_disk(
+        NAME w95t_winsock
+        MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/w95t_winsock.txt"
+        FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_windows.txt"
+              "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_rev.txt"
+              "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_standin.txt"
+              "${FOREVER95_WSOCK32_LIBRARY}"
+        OUT_VARIABLE w95t_winsock_disk)
+    foreach(calls WSA WSEL WTHR WBLK)
+        forever95_add_w95t_test(Q113${calls}
+            "85393a8302b30cb50cc5855a88b6c634784afbc32214419ba050f2326a016d0e"
+            DISK w95t_winsock
+            REPLACE "|f=htons|r=0x000A3412|" "|f=htons|r=0x00003412|"
+            SKIP "\\|env2?\\|" "\\|mouse\\|"
+            LABELS win32)
+    endforeach()
+
+    # Which sockets are refused, and how, and what a call says of a number that
+    # is none (Q113WSOK). The reference machine had IPX, which made three
+    # sockets that nothing here makes. Held until KERNEL32's own call for a
+    # socket's handle, which it does not have yet.
+    forever95_add_w95t_test(Q113WSOK
+        "85393a8302b30cb50cc5855a88b6c634784afbc32214419ba050f2326a016d0e"
+        DISK w95t_winsock
+        REPLACE "|f=family0_tcp|r=0x00000001|wsa=0|err=0|" "|f=family0_tcp|r=-1|wsa=10043|err=10043|"
+                "|f=family6|r=0x00000001|wsa=0|err=0|" "|f=family6|r=-1|wsa=10047|err=10047|"
+                "|f=family6_spx|r=0x00000001|wsa=0|err=0|"
+                "|f=family6_spx|r=-1|wsa=10044|err=10044|"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        UNTIL_LINE "Q113WSOK|make|"
+        LABELS win32)
+
+    # The names a PC without a network knows (Q113WNAM): its own alone. The
+    # files HOSTS, SERVICES and PROTOCOL, which the probe makes halfway, are not
+    # read yet, so what they name is as unknown after as it was before.
+    forever95_add_w95t_test(Q113WNAM
+        "85393a8302b30cb50cc5855a88b6c634784afbc32214419ba050f2326a016d0e"
+        DISK w95t_winsock
+        REPLACE "|f=by_loopback|r=0x00000001|wsa=0|err=0|ds=0|a=0|n=1|fam=2|len=4|ip=0x0100007F|name=localhost"
+                "|f=by_loopback|r=0x00000000|wsa=11004|err=11004|ds=0"
+                "|f=by_listed|r=0x00000001|wsa=0|err=0|ds=0|a=1|n=1|fam=2|len=4|ip=0x0302010A|name=q113listed"
+                "|f=by_listed|r=0x00000000|wsa=11004|err=11004|ds=0"
+                "|r=0x00000001|wsa=0|err=0|ds=0|n=6|name=tcp" "|r=0x00000000|wsa=11003|err=11003|ds=0"
+                "|r=0x00000001|wsa=0|err=0|ds=0|name=udp" "|r=0x00000000|wsa=11003|err=11003|ds=0"
+                "|r=0x00000001|wsa=0|err=0|ds=0|port=0x00005000|p=bad"
+                "|r=0x00000000|wsa=11003|err=11003|ds=0"
+                "|r=0x00000001|wsa=0|err=0|ds=0|n=http" "|r=0x00000000|wsa=11003|err=11003|ds=0"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        LABELS win32)
+
+    # The calls that answer with a message (Q113WASY), but for the names asked
+    # for so: that only fails yet, so the last request to cancel is none.
+    forever95_add_w95t_test(Q113WASY
+        "85393a8302b30cb50cc5855a88b6c634784afbc32214419ba050f2326a016d0e"
+        DISK w95t_winsock
+        REPLACE "|cancel|f=ended|r=-1|wsa=10022|err=10022|ds=0"
+                "|cancel|f=ended|r=0x00000000|wsa=0|err=0|ds=0"
+        SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|async\\|" "\\|done\\|"
+        LABELS win32)
 
     # USER32's small calls of a viewer's setup and of MFC's programs: CopyIcon,
     # the help ids, WindowFromDC and DrawTextW, which only fails. Windows 95

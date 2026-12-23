@@ -47,6 +47,22 @@ forever95_build_program(
     OUT_VARIABLE winspool_library)
 set(FOREVER95_WINSPOOL_LIBRARY "${winspool_library}" PARENT_SCOPE)
 
+# WSOCK32.DLL, ours, in ring 3: Winsock 1.1 as Windows 95 has it on a PC
+# without a network (ADR-673). Carried as a file on C:, never in the kernel's
+# image. It needs only KERNEL32, so both trees build it, where Windows 95's
+# loads.
+forever95_build_program(
+    NAME WSOCK32.DLL
+    DIRECTORY wsock32
+    LIBRARY
+    EXPORTS wsock32.def
+    IMAGE_BASE 0x7C6C0000
+    ENTRY _DllMain@12
+    SOURCES wsock32.c sockets.c address.c names.c stubs.c
+    IMPORTS kernel32.def
+    OUT_VARIABLE wsock32_library)
+set(FOREVER95_WSOCK32_LIBRARY "${wsock32_library}" PARENT_SCOPE)
+
 # DOSHOST.EXE, the host a DOS program runs in (ADR-269, ADR-273): a console
 # program, so every tree builds it. Its pure layers are the host tests' too.
 forever95_build_program(

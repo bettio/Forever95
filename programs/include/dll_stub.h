@@ -44,5 +44,8 @@ static inline void dll_stub_said(const char *dll_and_name, unsigned char *said)
     DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8
 #define DLL_STUB_PARAMETERS_9                                                                      \
     DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9
+#define DLL_STUB_PARAMETERS_10                                                                     \
+    DWORD a1, DWORD a2, DWORD a3, DWORD a4, DWORD a5, DWORD a6, DWORD a7, DWORD a8, DWORD a9,      \
+        DWORD a10
 
 #endif /* _DLL_STUB_H_ */

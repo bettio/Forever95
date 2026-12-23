@@ -63,6 +63,7 @@ function(forever95_own_files files_variable)
         "${system}\\W16HOST.EXE=${FOREVER95_W16HOST_PROGRAM}"
         "${system}\\WINMM.DLL=${FOREVER95_WINMM_LIBRARY}"
         "${system}\\WINSPOOL.DRV=${FOREVER95_WINSPOOL_LIBRARY}"
+        "${system}\\WSOCK32.DLL=${FOREVER95_WSOCK32_LIBRARY}"
         ${sounds})
 
     set(named "${FOREVER95_INIT_PROGRAM}" "${FOREVER95_SHELL_PROGRAM}"
