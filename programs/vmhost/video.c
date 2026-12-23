@@ -71,6 +71,26 @@
 #define PROTECTED 0x80U
 #define PROTECTED_REGISTERS 0x08U
 
+/* 1Bh's bytes: the data area's from its mode on as they lie there, and what the card is. */
+#define STATE_SIZE 0x40U
+#define STATE_DATA 0x04U
+#define STATE_DATA_SIZE 0x1EU
+#define STATE_ROWS 0x22U
+#define STATE_HEIGHT 0x23U
+#define STATE_DISPLAY 0x25U
+#define STATE_COLOURS 0x27U
+#define STATE_PAGES 0x29U
+#define STATE_LINES 0x2AU
+#define STATE_MEMORY 0x31U
+/* A VGA with a colour screen, its 400 lines, its 256 KB. */
+#define DISPLAY_VGA_COLOUR 0x08U
+#define COLOURS 0x10U
+#define LINES_400 0x02U
+#define MEMORY_256K 0x03U
+/* Where the video ROM keeps what the card can do. */
+#define VIDEO_ROM_SEGMENT 0xC000U
+#define ROM_ABILITIES 0x0010U
+
 #define BEL 0x07U
 #define BS 0x08U
 #define LF 0x0AU
@@ -82,6 +102,38 @@ static const uint8_t mode_crtc[2][VIDEO_CRTC_REGISTERS] = {
      0x00, 0x00, 0x00, 0x9C, 0x8E, 0x8F, 0x14, 0x1F, 0x96, 0xB9, 0xA3, 0xFF},
     {0x5F, 0x4F, 0x50, 0x82, 0x55, 0x81, 0xBF, 0x1F, 0x00, 0x4F, 0x0D, 0x0E, 0x00,
      0x00, 0x00, 0x00, 0x9C, 0x8E, 0x8F, 0x28, 0x1F, 0x96, 0xB9, 0xA3, 0xFF},
+};
+
+/*
+ * What the card can do: the table that 1Bh's answer points to, by the fields
+ * that descriptions of INT 10h give it (PROVISIONAL: D1VID read its address
+ * alone). The modes are a bit each from 00h on; 07h and 0Fh, a monochrome
+ * screen's, are not there.
+ */
+#define ABLE_SIZE 16U
+#define ABLE_MODES 0x00U
+#define ABLE_LINES 0x07U
+#define ABLE_FONTS 0x08U
+#define ABLE_FONTS_SHOWN 0x09U
+#define ABLE_SERVICES 0x0AU
+#define ABLE_LINES_200 0x01U
+#define ABLE_LINES_350 0x02U
+#define ABLE_LINES_400 0x04U
+/* Every mode on the one screen; greys, fonts, 01h's lines scaled or not. */
+#define SERVICES_LOW 0x17U
+/* The palette, the DAC and its pages; then blinking or bright, and which screen there is. */
+#define SERVICES_COLOURS 0xE0U
+#define SERVICES_HIGH 0x0CU
+
+static const uint8_t abilities[ABLE_SIZE] = {
+    [ABLE_MODES] = 0x7F,
+    [ABLE_MODES + 1U] = 0x60,
+    [ABLE_MODES + 2U] = 0x0F,
+    [ABLE_LINES] = ABLE_LINES_200 | ABLE_LINES_350 | ABLE_LINES_400,
+    [ABLE_FONTS] = 8,
+    [ABLE_FONTS_SHOWN] = 2,
+    [ABLE_SERVICES] = SERVICES_LOW | SERVICES_COLOURS,
+    [ABLE_SERVICES + 1U] = SERVICES_HIGH,
 };
 
 static void load_crtc(Video *video, uint8_t mode)
@@ -482,12 +534,37 @@ bool video_start(Video *video, Vm *vm)
     video->crtc[VIDEO_CRTC_CURSOR_END] = (uint8_t) (shape & 0xFFU);
     crtc_place(video, vm);
 
-    return true;
+    return cpu_write(vm, VIDEO_ROM_SEGMENT, ROM_ABILITIES, abilities, sizeof(abilities));
 }
 
 static void set_byte(uint32_t *reg, unsigned shift, uint8_t value)
 {
     *reg = (*reg & ~(0xFFU << shift)) | ((uint32_t) value << shift);
+}
+
+/* 1Bh: what the card can do and what it shows, 64 bytes at ES:DI (D1VID's 1b_state). */
+static void give_state(Vm *vm, GuestRegs *regs)
+{
+    uint8_t state[STATE_SIZE];
+    uint16_t height = data16(vm, DATA_HEIGHT);
+    uint16_t page = data16(vm, DATA_PAGE_SIZE);
+
+    for (uint32_t at = 0; at < STATE_SIZE; at++) {
+        state[at] = 0;
+    }
+    state[0] = ROM_ABILITIES & 0xFFU;
+    state[2] = VIDEO_ROM_SEGMENT & 0xFFU;
+    state[3] = VIDEO_ROM_SEGMENT >> 8;
+    (void) cpu_read(vm, DATA_SEGMENT, DATA_MODE, &state[STATE_DATA], STATE_DATA_SIZE);
+    state[STATE_ROWS] = data8(vm, DATA_ROWS);
+    state[STATE_HEIGHT] = (uint8_t) (height & 0xFFU);
+    state[STATE_HEIGHT + 1U] = (uint8_t) (height >> 8);
+    state[STATE_DISPLAY] = DISPLAY_VGA_COLOUR;
+    state[STATE_COLOURS] = COLOURS;
+    state[STATE_PAGES] = (uint8_t) (page > VIDEO_SIZE / PAGES ? VIDEO_SIZE / page : PAGES);
+    state[STATE_LINES] = LINES_400;
+    state[STATE_MEMORY] = MEMORY_256K;
+    (void) cpu_write(vm, regs->es, (uint16_t) (regs->edi & 0xFFFFU), state, sizeof(state));
 }
 
 bool video_call(Video *video, Vm *vm, GuestRegs *regs)
@@ -589,6 +666,22 @@ bool video_call(Video *video, Vm *vm, GuestRegs *regs)
         }
         set_byte(&regs->eax, 0, 0x1A);
         regs->ebx = (regs->ebx & 0xFFFF0000U) | 0x0008U;
+        return true;
+    case 0x1B:
+        if ((regs->ebx & 0xFFFFU) != 0) {
+            return false;
+        }
+        give_state(vm, regs);
+        set_byte(&regs->eax, 0, 0x1B);
+        return true;
+    /*
+     * VESA's calls, and those by which a program looks for a Hercules card: a
+     * BIOS that has neither leaves the registers as they came. Windows 95's
+     * box answers the first, with the card's own modes, which come with
+     * graphics.
+     */
+    case 0x4F:
+    case 0xEF:
         return true;
     default:
         return false;

@@ -1334,6 +1334,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME WINEXEC SOURCES winexec.c OUT_VARIABLE dos_winexec_program)
     forever95_build_dos_fixture(NAME OLDNAMES SOURCES oldnames.c OUT_VARIABLE dos_oldnames_program)
     forever95_build_dos_fixture(NAME D2MODE SOURCES d2mode.c OUT_VARIABLE dos_d2mode_program)
+    forever95_build_dos_fixture(NAME QUIET SOURCES quiet.c OUT_VARIABLE dos_quiet_program)
 endif()
 
 # The 16-bit Windows test programs (ADR-274), built from their sources by Open
@@ -27799,6 +27800,25 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
             LABELS "runtime;process;win32"
             STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D2MODE.txt"
+            EXPECT
+                "APP: entered"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "DLL_STUB:"
+                "PE_ERROR:"
+                "PANIC:"
+                "CPU_EXCEPTION:"
+                "USER_EXCEPTION:")
+
+        # ADR-344: what a PC takes without an answer, none of it a stub.
+        forever95_add_runtime_test(
+            NAME run.dos_quiet
+            APP "${dos_quiet_program}"
+            LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+            LABELS "runtime;process;win32"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/QUIET.txt"
             EXPECT
                 "APP: entered"
                 "RUN: exited"

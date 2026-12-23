@@ -265,6 +265,9 @@ static void test_bios(void)
     host_expect("64h", machine_port_in(&machine, 0x64, &value));
     host_expect_u32("the controller empty", value, 0x14);
     host_expect("80h written", machine_port_out(&machine, 0x80, 0x55));
+    host_expect("the coprocessor's F0h written", machine_port_out(&machine, 0xF0, 0));
+    host_expect("and F1h", machine_port_out(&machine, 0xF1, 0));
+    host_expect("not F2h", !machine_port_out(&machine, 0xF2, 0));
     host_expect("not a port of the machine's", !machine_port_in(&machine, 0x3F8, &value));
 }
 

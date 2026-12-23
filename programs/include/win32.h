@@ -842,6 +842,7 @@ __declspec(dllimport) BOOL WINAPI FileTimeToLocalFileTime(const FILETIME *lpFile
 __declspec(dllimport) DWORD WINAPI SetFilePointer(HANDLE hFile, LONG lDistanceToMove,
                                                   LONG *lpDistanceToMoveHigh, DWORD dwMoveMethod);
 __declspec(dllimport) BOOL WINAPI SetEndOfFile(HANDLE hFile);
+__declspec(dllimport) BOOL WINAPI FlushFileBuffers(HANDLE hFile);
 __declspec(dllimport) BOOL WINAPI GetFileTime(HANDLE hFile, FILETIME *lpCreationTime,
                                               FILETIME *lpLastAccessTime,
                                               FILETIME *lpLastWriteTime);

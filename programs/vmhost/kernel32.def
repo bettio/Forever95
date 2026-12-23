@@ -36,6 +36,7 @@ CloseHandle@4
 SetEndOfFile@4
 GetFileTime@16
 SetFileTime@16
+FlushFileBuffers@4
 FileTimeToLocalFileTime@8
 LocalFileTimeToFileTime@8
 FileTimeToDosDateTime@12

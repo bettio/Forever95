@@ -1,8 +1,11 @@
 =FILEINFO:5a|cf=0|folder=C:\|clock=1
 =FILEINFO:4400_new|ax=4400|dx=0042|cf=0
 =FILEINFO:4400_written|ax=4400|dx=0002|cf=0
+=FILEINFO:68|cf=0|found=1|size=10
+=FILEINFO:68_device|cf=0
 =FILEINFO:5a_again|cf=0|folder=C:\|clock=1
 =FILEINFO:5a_again|later=1
 =FILEINFO:4400_other|ax=4400|dx=0042|cf=0
+=FILEINFO:68_closed|cf=1|ax=0006
 =FILEINFO:5a_no_backslash|cf=0|folder=C:\DOS\|clock=1
 =FILEINFO:END|verdict=0

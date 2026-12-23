@@ -154,11 +154,26 @@ static const uint8_t country_record[] = {
 };
 /* clang-format on */
 
+/* 6501h's: its number, the length of what follows, the country, the code page, 38h's record. */
+#define EXTENDED_ID 0x01U
+#define EXTENDED_LENGTH 1U
+#define EXTENDED_COUNTRY 3U
+#define EXTENDED_PAGE 5U
+#define EXTENDED_RECORD 7U
+/* A country or a code page asked for by no number: the one there is. */
+#define CURRENT 0xFFFFU
+
 static const char registry[] = "C:\\WINDOWS\\SYSTEM.DAT";
 
 static void set_word(uint32_t *reg, uint16_t value)
 {
     *reg = (*reg & 0xFFFF0000U) | value;
+}
+
+static void put_word(uint8_t *at, uint16_t value)
+{
+    at[0] = (uint8_t) (value & 0xFFU);
+    at[1] = (uint8_t) (value >> 8);
 }
 
 static void set_flag(GuestRegs *regs, uint32_t flag, bool on)
@@ -451,6 +466,56 @@ static bool give_table(Vm *vm, GuestRegs *regs, uint16_t at)
     return true;
 }
 
+/* The country's record as a call gives it, with its case-map routine's far address. */
+static void fill_record(uint8_t *record)
+{
+    for (uint32_t i = 0; i < sizeof(country_record); i++) {
+        record[i] = country_record[i];
+    }
+    record[COUNTRY_MAP] = (uint8_t) (case_map_at & 0xFFU);
+    record[COUNTRY_MAP + 1U] = (uint8_t) (case_map_at >> 8);
+    record[COUNTRY_MAP + 2U] = (uint8_t) (ROM_SEGMENT & 0xFFU);
+    record[COUNTRY_MAP + 3U] = (uint8_t) (ROM_SEGMENT >> 8);
+}
+
+/*
+ * 6501h: 38h's record with its country and code page before it, as much of
+ * it as CX has room for, which its length word then says: a program that
+ * wants the two numbers alone asks for 7 bytes. The current country and
+ * code page alone are known, by their own numbers or as FFFFh, others
+ * refused as 38h does. PROVISIONAL: MS-DOS's, not measured on Windows 95.
+ */
+static bool extended_country(Vm *vm, GuestRegs *regs)
+{
+    uint8_t info[EXTENDED_RECORD + sizeof(country_record)];
+    uint16_t page = (uint16_t) (regs->ebx & OFFSET_MASK);
+    uint16_t code = (uint16_t) (regs->edx & OFFSET_MASK);
+    uint16_t size = (uint16_t) (regs->ecx & OFFSET_MASK);
+    uint16_t error = 0;
+
+    if (size > sizeof(info)) {
+        size = sizeof(info);
+    }
+    put_word(&info[EXTENDED_LENGTH], (uint16_t) (size - EXTENDED_COUNTRY));
+    info[0] = EXTENDED_ID;
+    put_word(&info[EXTENDED_COUNTRY], COUNTRY_US);
+    put_word(&info[EXTENDED_PAGE], CODE_PAGE);
+    fill_record(&info[EXTENDED_RECORD]);
+    if ((code != CURRENT && code != COUNTRY_US) || (page != CURRENT && page != CODE_PAGE)) {
+        error = 0x0002;
+    } else if (size < EXTENDED_PAGE ||
+               !cpu_write(vm, regs->es, (uint16_t) (regs->edi & OFFSET_MASK), info, size)) {
+        error = 0x0001;
+    }
+    set_word(&regs->eax, error != 0 ? error : CODE_PAGE);
+    set_flag(regs, CARRY, error != 0);
+    if (error == 0) {
+        set_word(&regs->ecx, size);
+    }
+
+    return true;
+}
+
 /*
  * 38h: the United States' record at DS:DX, AX and BX its country code, 1
  * (D2's spy: 3800h before every prompt). Another country's would come from
@@ -468,13 +533,7 @@ static bool country(Vm *vm, GuestRegs *regs)
         set_flag(regs, CARRY, true);
         return true;
     }
-    for (uint32_t i = 0; i < sizeof(record); i++) {
-        record[i] = country_record[i];
-    }
-    record[COUNTRY_MAP] = (uint8_t) (case_map_at & 0xFFU);
-    record[COUNTRY_MAP + 1U] = (uint8_t) (case_map_at >> 8);
-    record[COUNTRY_MAP + 2U] = (uint8_t) (ROM_SEGMENT & 0xFFU);
-    record[COUNTRY_MAP + 3U] = (uint8_t) (ROM_SEGMENT >> 8);
+    fill_record(record);
     (void) cpu_write(vm, regs->ds, (uint16_t) (regs->edx & OFFSET_MASK), record, sizeof(record));
     set_word(&regs->eax, COUNTRY_US);
     set_word(&regs->ebx, COUNTRY_US);
@@ -528,6 +587,8 @@ bool multiplex_dos_call(Vm *vm, GuestRegs *regs)
         set_flag(regs, CARRY, false);
         return true;
     }
+    case 0x6501:
+        return extended_country(vm, regs);
     case 0x6502:
     case 0x6504:
         return give_table(vm, regs, uppercase_at);

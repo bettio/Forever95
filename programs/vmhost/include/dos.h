@@ -203,6 +203,8 @@ typedef struct
     /* The file's last write, as DOS's date and time, read or (@p set) written. */
     bool (*file_time)(void *context, uint32_t file, bool set, uint16_t *date, uint16_t *time,
                       uint16_t *error_out);
+    /* What was written to the file goes to its disk now, its directory entry too. */
+    void (*file_commit)(void *context, uint32_t file);
     bool (*path_delete)(void *context, const char *path, uint16_t *error_out);
     bool (*path_rename)(void *context, const char *from, const char *to, uint16_t *error_out);
     /* DOS's attributes of a path, read or (@p set) written. */

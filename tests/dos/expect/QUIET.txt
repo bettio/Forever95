@@ -1,0 +1,5 @@
+=QUIET:28|ax=1111|bx=0100|cx=3333|dx=4444|untouched=1
+=QUIET:4f00|ax=4F00|bx=0100|cx=3333|dx=4444|untouched=1
+=QUIET:ef00|ax=EF00|bx=0100|cx=3333|dx=4444|untouched=1
+=QUIET:coprocessor|f0=FF
+=QUIET:END|verdict=0

@@ -310,6 +310,8 @@ static void status_port(void)
     dos_flush();
 }
 
+static BYTE state[64];
+
 static void information(void)
 {
     DosRegs regs;
@@ -318,6 +320,17 @@ static void information(void)
     call("0f", 0x0F, 0, 0, 0, 0);
     call("12_10", 0x12, 0, 0x0010, 0, 0);
     call("1a00", 0x1A, 0x00, 0, 0, 0);
+    /* Its first four bytes are the address of a table in the card's ROM. */
+    dos_regs(&regs, 0x1B00);
+    regs.di = (WORD) state;
+    dos_int(0x10, &regs);
+    show("1b", &regs);
+    dos_line("1b_state");
+    dos_bytes("b", dos_ds(), (WORD) (state + 4), 28);
+    dos_flush();
+    dos_line("1b_state");
+    dos_bytes("b", dos_ds(), (WORD) (state + 32), 32);
+    dos_flush();
     for (bh = 0; bh < 8; bh++) {
         dos_regs(&regs, 0x1130);
         regs.bx = (WORD) (bh << 8);

@@ -583,10 +583,11 @@ static cpu_next_t serve(Vm *vm, uint8_t vector, GuestRegs *regs)
         dos->faulted = true;
         dos->fault_vector = 0;
         return CpuStop;
-    /* DOS's handlers for these are an IRET. */
+    /* DOS's handlers for these are an IRET; 28h is what a program calls while it waits for a key. */
     case 0x01:
     case 0x03:
     case 0x04:
+    case 0x28:
         return CpuGoOn;
     default:
         say(dos, dos->said_vectors, vector, "INT", vector, 2);

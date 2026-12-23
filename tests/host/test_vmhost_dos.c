@@ -495,6 +495,16 @@ static bool mem_time(void *context, uint32_t open, bool set, uint16_t *date, uin
     return true;
 }
 
+static uint32_t committed;
+static uint32_t commits;
+
+static void mem_commit(void *context, uint32_t open)
+{
+    (void) context;
+    committed = open;
+    commits++;
+}
+
 static bool mem_delete(void *context, const char *path, uint16_t *error_out)
 {
     MemoryFile *file = named(path);
@@ -551,6 +561,7 @@ static const DosOs with_files = {
     .file_seek = mem_seek,
     .file_close = mem_close,
     .file_time = mem_time,
+    .file_commit = mem_commit,
     .path_delete = mem_delete,
     .path_rename = mem_rename,
     .path_attributes = mem_attributes,
@@ -598,7 +609,17 @@ static void test_files(void)
     cpu_write(&vm, regs.ds, 0x300, "Hello", 5);
     host_expect_u32("3Ch: the first free handle, 5", call(&regs, 0x3C00, 0, 0, 0x200), 5);
     host_expect("no carry", !carried(&regs));
+    commits = 0;
+    call(&regs, 0x6801, 5, 0, 0);
+    host_expect("68h: nothing written yet", !carried(&regs) && commits == 0);
     host_expect_u32("40h writes", call(&regs, 0x4000, 5, 5, 0x300), 5);
+    call(&regs, 0x6801, 5, 0, 0);
+    host_expect("68h: the file's writes to its disk", !carried(&regs) && commits == 1);
+    host_expect_u32("that file's", committed, 1);
+    call(&regs, 0x6800, 1, 0, 0);
+    host_expect("68h of the console: nothing to do", !carried(&regs) && commits == 1);
+    host_expect_u32("68h of no handle: error 6", call(&regs, 0x6800, 9, 0, 0), 6);
+    host_expect("with the carry", carried(&regs) && commits == 1);
     host_expect_u32("42h back to 0", call(&regs, 0x4200, 5, 0, 0), 0);
     cpu_write(&vm, regs.ds, 0x300, "xxxxx", 5);
     host_expect_u32("3Fh reads what is there", call(&regs, 0x3F00, 5, 10, 0x300), 5);

@@ -1101,6 +1101,7 @@ static const DosOs w16_dos_os = {
     .file_seek = dos_os_file_seek,
     .file_close = dos_os_file_close,
     .file_time = dos_os_file_time,
+    .file_commit = dos_os_file_commit,
     .path_delete = dos_os_path_delete,
     .path_rename = dos_os_path_rename,
     .path_attributes = dos_os_path_attributes,

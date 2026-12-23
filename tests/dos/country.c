@@ -7,7 +7,9 @@
 /*
  * COUNTRY: 38h's record, as COMMAND.COM asks it before every prompt and in
  * DIR, with the far routine it names called for every byte: below 80h the
- * byte comes back, from 80h what 65h's capitals table says. Then 6300h's
+ * byte comes back, from 80h what 65h's capitals table says. Then 6501h: the
+ * same record after its country and code page, whole and cut to the 7 bytes
+ * FDINST asks for, and what it refuses. Then 6300h's
  * double-byte table, which 6507h names too; the interim console flag
  * 6301h sets and 6302h reads; and what 6523h makes of a yes or a no.
  */
@@ -36,6 +38,41 @@ static void table_of(BYTE which, WORD *segment_out, WORD *offset_out)
     dos_int(0x21, &regs);
     *offset_out = (WORD) (pointer[1] | (pointer[2] << 8));
     *segment_out = (WORD) (pointer[3] | (pointer[4] << 8));
+}
+
+/* 6501h with room for @p room bytes: what comes back, its first seven, and the one after the room. */
+static void extended(const char *tag, WORD country, WORD page, WORD room)
+{
+    static BYTE info[48];
+    DosRegs regs;
+    WORD i;
+
+    for (i = 0; i < sizeof(info); i++) {
+        info[i] = 0xEE;
+    }
+    dos_regs(&regs, 0x6501);
+    regs.bx = page;
+    regs.dx = country;
+    regs.cx = room;
+    regs.di = (WORD) info;
+    dos_int(0x21, &regs);
+    dos_line(tag);
+    dos_hex("ax", regs.ax, 4);
+    dos_hex("cx", regs.cx, 4);
+    dos_dec("cf", (regs.flags & DOS_CARRY) != 0);
+    dos_bytes("info", dos_ds(), (WORD) info, 7);
+    if (room < sizeof(info)) {
+        dos_hex("after", info[room], 2);
+    }
+    if (room >= 41) {
+        int same = 0;
+
+        for (i = 0; i < sizeof(record); i++) {
+            same += info[7 + i] == record[i];
+        }
+        dos_dec("as_38", same);
+    }
+    dos_flush();
 }
 
 /* 6523h's answer for @p letter, as a field: 1 yes, 0 no, 2 neither. */
@@ -91,6 +128,13 @@ int dos_main(void)
     dos_hex("of_81", call_far(map_offset, map_segment, 0x81), 2);
     dos_hex("of_A4", call_far(map_offset, map_segment, 0xA4), 2);
     dos_flush();
+
+    extended("6501", 0xFFFF, 0xFFFF, 45);
+    extended("6501_numbers", 0xFFFF, 0xFFFF, 7);
+    extended("6501_named", 1, 437, 9);
+    extended("6501_no_room", 0xFFFF, 0xFFFF, 4);
+    extended("6501_country", 39, 0xFFFF, 41);
+    extended("6501_page", 0xFFFF, 850, 41);
 
     dos_regs(&regs, 0x3802);
     regs.dx = (WORD) record;

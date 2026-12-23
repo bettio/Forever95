@@ -213,6 +213,55 @@ static void test_cells_and_shapes(void)
     host_expect_u32("page 0's cursor kept", data16(0x50), 0x054E);
 }
 
+/* 1Bh's 64 bytes, as D1VID read them on Windows 95 but for the cursors; what another page size
+ * makes. */
+static void test_state(void)
+{
+    static const uint8_t standing[] = {0x03, 0x50, 0x00, 0x00, 0x10, 0x00, 0x00, 0x05, 0x03};
+    GuestRegs regs;
+    const uint8_t *state = &fake.memory[0x10000];
+    const uint8_t *table;
+
+    start();
+    memset(&fake.memory[0x10000], 0xEE, 0x50);
+    call(0x0200, 0, 0, 0x0305, &regs);
+    memset(&regs, 0, sizeof(regs));
+    regs.eax = 0xABCD1B00U;
+    regs.es = 0x1000;
+    host_expect("1Bh served", video_call(&video, &vm, &regs));
+    host_expect_u32("its answer", regs.eax, 0xABCD1B1BU);
+    host_expect("mode, columns, page and cursor",
+                memcmp(&state[4], standing, sizeof(standing)) == 0);
+    host_expect_u32("the CRTC's port", (uint32_t) (state[0x1E] | (state[0x1F] << 8)), 0x03D4);
+    host_expect_u32("the last row", state[0x22], 24);
+    host_expect_u32("the character", state[0x23], 16);
+    host_expect_u32("a VGA", state[0x25], 0x08);
+    host_expect_u32("16 colours", state[0x27], 16);
+    host_expect_u32("8 pages", state[0x29], 8);
+    host_expect_u32("400 lines", state[0x2A], 2);
+    host_expect_u32("256 KB", state[0x31], 3);
+    host_expect_u32("the last byte", state[0x3F], 0);
+    host_expect_u32("and none after it", state[0x40], 0xEE);
+    table = &fake.memory[((uint32_t) (state[2] | (state[3] << 8)) << 4) +
+                         (uint32_t) (state[0] | (state[1] << 8))];
+    host_expect_u32("the table: modes 0 to 6", table[0], 0x7F);
+    host_expect_u32("  0Dh and 0Eh", table[1], 0x60);
+    host_expect_u32("  eight character sets", table[8], 8);
+    host_expect_u32("  two of them at once", table[9], 2);
+    host_expect_u32("its lines: 200, 350, 400", table[7], 0x07);
+
+    call(0x1112, 0, 0, 0, &regs);
+    memset(&regs, 0, sizeof(regs));
+    regs.eax = 0x1B00;
+    regs.es = 0x1000;
+    (void) video_call(&video, &vm, &regs);
+    host_expect_u32("50 rows", state[0x22], 49);
+    host_expect_u32("4 pages of them", state[0x29], 4);
+    regs.eax = 0x1B00;
+    regs.ebx = 1;
+    host_expect("no other kind of it", !video_call(&video, &vm, &regs));
+}
+
 static void test_ports(void)
 {
     uint8_t first = 0;
@@ -242,5 +291,6 @@ void test_vmhost_video(void)
     test_rows();
     test_teletype();
     test_cells_and_shapes();
+    test_state();
     test_ports();
 }

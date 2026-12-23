@@ -603,6 +603,24 @@ static cpu_next_t seek(Vm *vm, Dos *dos, GuestRegs *regs)
     return dos_succeed(regs);
 }
 
+/*
+ * 68h: what was written to the file is on its disk when the call answers, as
+ * a second handle's 3Eh would have put it there. A device has nothing kept.
+ */
+static cpu_next_t commit(Vm *vm, Dos *dos, GuestRegs *regs)
+{
+    uint8_t entry = entry_of(vm, dos, (uint16_t) (regs->ebx & DOS_OFFSET_MASK));
+
+    if (entry == FREE_HANDLE) {
+        return dos_fail(regs, DOS_ERROR_INVALID_HANDLE);
+    }
+    if (has_file(dos, entry) && dos->files[entry].written && dos->os->file_commit != NULL) {
+        dos->os->file_commit(dos->os_context, dos->files[entry].file);
+    }
+
+    return dos_succeed(regs);
+}
+
 /* 57h: the file's time in CX and date in DX, read (AL 0) or set (AL 1). */
 static cpu_next_t file_time(Vm *vm, Dos *dos, GuestRegs *regs)
 {
@@ -799,6 +817,9 @@ bool dos_files_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out)
         return true;
     case 0x57:
         *next_out = file_time(vm, dos, regs);
+        return true;
+    case 0x68:
+        *next_out = commit(vm, dos, regs);
         return true;
     case 0x44:
         if ((regs->eax & 0xFFU) == 0x0DU && (regs->ecx & DOS_OFFSET_MASK) == MEDIA_ID) {

@@ -409,7 +409,9 @@ bool machine_start(Machine *machine, Vm *vm, GuestRegs *regs, const MachineClock
 
 /*
  * Ports no device of the PC's has yet, answered as D1BIOS read Windows 95's:
- * the system port 61h 20h, the POST port 80h FFh. Writes to them are taken.
+ * the system port 61h 20h, the POST port 80h FFh. The coprocessor's F0h and
+ * F1h, which a program's start-up code writes to make it ready again, hold
+ * nothing to read (PROVISIONAL: FFh). Writes to all of them are taken.
  */
 static bool fixed_port(uint16_t port, uint8_t *value_out)
 {
@@ -418,6 +420,8 @@ static bool fixed_port(uint16_t port, uint8_t *value_out)
         *value_out = 0x20;
         return true;
     case 0x80:
+    case 0xF0:
+    case 0xF1:
         *value_out = 0xFF;
         return true;
     default:

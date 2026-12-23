@@ -230,6 +230,12 @@ bool dos_os_file_time(void *context, uint32_t file, bool set, uint16_t *date, ui
     return ok != FALSE;
 }
 
+void dos_os_file_commit(void *context, uint32_t file)
+{
+    (void) context;
+    (void) FlushFileBuffers((HANDLE) file);
+}
+
 bool dos_os_path_delete(void *context, const char *path, uint16_t *error_out)
 {
     (void) context;
@@ -536,6 +542,7 @@ const DosOs dos_os = {
     .file_seek = dos_os_file_seek,
     .file_close = dos_os_file_close,
     .file_time = dos_os_file_time,
+    .file_commit = dos_os_file_commit,
     .path_delete = dos_os_path_delete,
     .path_rename = dos_os_path_rename,
     .path_attributes = dos_os_path_attributes,

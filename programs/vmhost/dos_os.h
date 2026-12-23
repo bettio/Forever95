@@ -47,6 +47,7 @@ bool dos_os_file_seek(void *context, uint32_t file, int32_t distance, uint8_t or
 void dos_os_file_close(void *context, uint32_t file);
 bool dos_os_file_time(void *context, uint32_t file, bool set, uint16_t *date, uint16_t *time,
                       uint16_t *error_out);
+void dos_os_file_commit(void *context, uint32_t file);
 bool dos_os_path_delete(void *context, const char *path, uint16_t *error_out);
 bool dos_os_path_rename(void *context, const char *from, const char *to, uint16_t *error_out);
 bool dos_os_path_attributes(void *context, const char *path, bool set, uint16_t *attributes,

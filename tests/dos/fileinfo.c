@@ -10,7 +10,8 @@
  * it, which it spells a hex digit a letter, and with the folder it lies in,
  * which gets a backslash where it came without one (D2's SP2); 4400h is held
  * as Windows 95 answered it, AX kept and bit 6 of DX set until a write
- * reaches the file.
+ * reaches the file. 68h puts what was written on the disk, where a search
+ * finds the file's size.
  */
 #include "kit.h"
 
@@ -120,6 +121,33 @@ static void information(const char *tag, WORD handle)
     dos_flush();
 }
 
+/* 68h for @p handle, and the size a search then finds for the file at @p path. */
+static void commit(const char *tag, WORD handle, const char *path)
+{
+    static BYTE found[43];
+    DosRegs regs;
+
+    dos_regs(&regs, 0x6800);
+    regs.bx = handle;
+    dos_int(0x21, &regs);
+    dos_line(tag);
+    dos_dec("cf", (regs.flags & DOS_CARRY) != 0);
+    if ((regs.flags & DOS_CARRY) != 0) {
+        dos_hex("ax", regs.ax, 4);
+    }
+    if (path != 0) {
+        dos_regs(&regs, 0x1A00);
+        regs.dx = (WORD) found;
+        dos_int(0x21, &regs);
+        dos_regs(&regs, 0x4E00);
+        regs.dx = (WORD) path;
+        dos_int(0x21, &regs);
+        dos_dec("found", (regs.flags & DOS_CARRY) == 0);
+        dos_dec("size", found[0x1A]);
+    }
+    dos_flush();
+}
+
 static void close_handle(WORD handle)
 {
     DosRegs regs;
@@ -145,12 +173,15 @@ int dos_main(void)
     regs.dx = (WORD) digits;
     dos_int(0x21, &regs);
     information("4400_written", handle);
+    commit("68", handle, first);
+    commit("68_device", 1, 0);
     other = temporary("5a_again", second, 3, clock_now(), &two);
     dos_line("5a_again");
     dos_dec("later", two > one);
     dos_flush();
     information("4400_other", other);
     close_handle(handle);
+    commit("68_closed", handle, 0);
     close_handle(other);
     close_handle(temporary("5a_no_backslash", third, 7, clock_now(), &one));
     dos_end(0);
