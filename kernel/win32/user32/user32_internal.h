@@ -386,6 +386,27 @@ bool user32_owes_whole(const GuiWindow *window);
 void user32_share_screen(const GuiCall *call, RECT area);
 
 /**
+ * @brief What other windows cover of those a raise takes up with @p window
+ *
+ * They are the window at the end of its owners and all those owned, but
+ * itself. Asked before the raise, and handed out by user32_group_owe()
+ * after it.
+ *
+ * @return A region of the pool, or 0 when nothing lies over them
+ */
+uint32_t user32_group_covered(const GuiWindow *window);
+
+/**
+ * @brief The windows that went up with @p window owe what they show again, frame and background
+ *
+ * The caller's own are added to @p repairs, another thread's are left to it.
+ *
+ * @param covered What user32_group_covered() answered, given back here
+ */
+void user32_group_owe(const GuiCall *call, const GuiWindow *window, uint32_t covered,
+                      User32Repairs *repairs);
+
+/**
  * @brief What a placement touched in a window that clips its children, handed to them and to it
  *
  * @param area The touched area, a region of the pool in screen coordinates; the

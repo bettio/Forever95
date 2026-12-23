@@ -728,6 +728,13 @@ bool gui_window_raise_changes(GuiWindows *windows, const GuiWindow *window);
 bool gui_window_owns(GuiWindows *windows, uint32_t owner, const GuiWindow *window);
 
 /**
+ * @brief Whether gui_window_raise() takes two top-level windows up together
+ *
+ * It does when the same window is at the end of their owners.
+ */
+bool gui_window_grouped(GuiWindows *windows, const GuiWindow *window, const GuiWindow *other);
+
+/**
  * @brief The window at a depth in the stacking order, 0 being the top
  *
  * @return The window, or NULL past the bottom

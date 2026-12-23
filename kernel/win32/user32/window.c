@@ -565,6 +565,22 @@ static void note_last_active(uint32_t hwnd)
  */
 static RECT covered_bounds(const GuiWindow *window);
 
+/*
+ * A window goes to the top of its band with its owners and the windows they
+ * own, and each of those owes what it shows again of itself. The whole group
+ * is placed in one go, and what each window of it newly shows is marked: a
+ * game's menu, a box its frame owns, stayed without its background where
+ * another program's window had lain, once a click on the taskbar had brought
+ * the frame back. The window itself is the caller's to say.
+ */
+static void raise_group(const GuiCall *call, GuiWindow *window, User32Repairs *repairs)
+{
+    uint32_t covered = user32_group_covered(window);
+
+    gui_window_raise(&user32_desktop()->windows, window);
+    user32_group_owe(call, window, covered, repairs);
+}
+
 static void gain_foreground(const GuiCall *call, uint32_t hwnd, uint32_t previous,
                             uint32_t previous_tid, uint32_t how)
 {
@@ -597,15 +613,22 @@ static void gain_foreground(const GuiCall *call, uint32_t hwnd, uint32_t previou
      * (PROVISIONAL: no probe raised another thread's window so).
      */
     if (!user32_shell_is_desktop(hwnd)) {
+        User32Repairs repairs = {.count = 0};
         RECT covered =
             window->owner_tid != call->context.tid ? covered_bounds(window) : (RECT) {0, 0, 0, 0};
 
-        gui_window_raise(&state->windows, window);
+        raise_group(call, window, &repairs);
         if (!gui_rect_is_empty(covered)) {
             window->active = true;
             user32_invalidate(window, covered, true, true);
             window->frame_whole = true;
             user32_queue_changed(window->owner_tid);
+        }
+        user32_repairs_run(call, &repairs);
+
+        window = user32_window(hwnd);
+        if (window == NULL) {
+            return;
         }
     }
     /*
@@ -990,9 +1013,11 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
             return;
         }
 
+        User32Repairs repairs = {.count = 0};
         bool past = below_shown(window);
 
-        gui_window_raise(&state->windows, window);
+        raise_group(call, window, &repairs);
+        user32_repairs_run(call, &repairs);
         if (past) {
             send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, SWP_RAISED | SWP_NOREDRAW);
         }
@@ -1047,32 +1072,23 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
         return;
     }
 
+    User32Repairs repairs = {.count = 0};
     RECT covered = covered_bounds(window);
 
-    gui_window_raise(&state->windows, window);
+    raise_group(call, window, &repairs);
 
     /*
      * A window nothing lay over has its caption redrawn by WM_NCACTIVATE (Q15NCWIN, activate_a).
      * Another thread's window cannot be called into from here: its frame stays owed, for its
      * own BeginPaint, and its thread is told to look (ADR-077).
      */
-    if (!gui_rect_is_empty(covered) && window->owner_tid != call->context.tid) {
+    if (!gui_rect_is_empty(covered)) {
         window->active = true;
         user32_invalidate(window, covered, true, true);
         window->frame_whole = true;
-        user32_queue_changed(window->owner_tid);
-    } else if (!gui_rect_is_empty(covered)) {
-        window->active = true;
-        user32_invalidate(window, covered, true, true);
-        window->frame_dirty = false;
-        window->frame_whole = false;
-        user32_send(call, hwnd, WM_NCPAINT, 1, 0, NULL);
-
-        window = user32_window(hwnd);
-        if (window != NULL && window->update_erase) {
-            (void) user32_erase(call, hwnd);
-        }
+        user32_repairs_add(&repairs, hwnd);
     }
+    user32_repairs_run(call, &repairs);
 
     /* A window already where it goes is not told it moved (Q29BASE act_o). */
     if (moves) {
@@ -4417,7 +4433,7 @@ static void make_move(const GuiCall *call, Placement *placement, User32Repairs *
         user32_saved_bits_placed(window, old);
     }
     if (placement->raised) {
-        gui_window_raise(windows, window);
+        raise_group(call, window, repairs);
     } else if (placement->to_bottom) {
         gui_window_lower(windows, window);
     }
@@ -4579,7 +4595,7 @@ static void make_raise(const GuiCall *call, Placement *placement, User32Repairs 
 
     RECT covered = covered_bounds(window);
 
-    gui_window_raise(windows, window);
+    raise_group(call, window, repairs);
     if (!gui_rect_is_empty(covered) && gui_window_shown(windows, window)) {
         user32_invalidate(window, covered, true, true);
         draw_or_wait(call, placement, USER32_NCPAINT_PART_REGION, false, paints_later(window),
@@ -4651,7 +4667,7 @@ static void make_shown(const GuiCall *call, Placement *placement, User32Repairs 
         clip_update(window);
     }
     if (showing && (placement->flags & SWP_NOZORDER) == 0 && window->parent == 0) {
-        gui_window_raise(&user32_desktop()->windows, window);
+        raise_group(call, window, repairs);
     }
     /*
      * A window SetWindowPos shows keeps what it covers as ShowWindow's does,

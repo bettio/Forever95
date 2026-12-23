@@ -544,6 +544,12 @@ static void test_owned_stacking(void)
                     gui_window_owns(&windows, box->hwnd, nested) &&
                     !gui_window_owns(&windows, nested->hwnd, box) &&
                     !gui_window_owns(&windows, other->hwnd, box));
+    host_expect("they and their owner go up together, and nothing else with them",
+                gui_window_grouped(&windows, owner, nested) &&
+                    gui_window_grouped(&windows, nested, box) &&
+                    gui_window_grouped(&windows, other, other) &&
+                    !gui_window_grouped(&windows, other, box) &&
+                    !gui_window_grouped(&windows, owner, other));
 }
 
 /*

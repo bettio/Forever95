@@ -20456,6 +20456,42 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A window that comes up takes its owner and the windows they own along,
+    # and each is repainted where another thread's window had covered it.
+    forever95_build_pe_fixture(
+        NAME app_gui_group_raise
+        SOURCE app_gui_group_raise.c
+        DEF kernel32_gui_group_raise.def
+        LIBRARIES user32_gui_group_raise.def gdi32_gui_group_raise.def
+        PROFILE minimal
+        OUT_VARIABLE gui_group_raise_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.group_raise
+        APP "${gui_group_raise_fixture}"
+        LABELS "gui;win32"
+        TIMEOUT 60
+        EXPECT
+            "TEST_BEGIN: gui.group_raise"
+            "CHECK: gui_group_first PASS"
+            "CHECK: gui_group_other_owner PASS"
+            "CHECK: gui_group_other_owned PASS"
+            "CHECK: gui_group_own_owner PASS"
+            "CHECK: gui_group_own_owned PASS"
+            "CHECK: gui_group_placed PASS"
+            "CHECK: gui_group_moved PASS"
+            "CHECK: gui_group_shown PASS"
+            "CHECK: gui_group_shown_placed PASS"
+            "CHECK: gui_group_hidden PASS"
+            "CHECK: gui_group_untouched PASS"
+            "CHECK: thread_frames PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A thread of eight windows that looks at no message while the foreground
     # goes and comes back is told all of it, however often that was.
     forever95_build_pe_fixture(

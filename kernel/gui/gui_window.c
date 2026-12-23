@@ -920,6 +920,11 @@ bool gui_window_owns(GuiWindows *windows, uint32_t owner, const GuiWindow *windo
     return false;
 }
 
+bool gui_window_grouped(GuiWindows *windows, const GuiWindow *window, const GuiWindow *other)
+{
+    return root_owner(windows, window) == root_owner(windows, other);
+}
+
 GuiWindow *gui_window_at_depth(GuiWindows *windows, uint32_t depth)
 {
     return depth < windows->order_len ? &windows->storage[windows->order[depth]] : NULL;

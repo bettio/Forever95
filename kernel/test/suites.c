@@ -628,6 +628,7 @@
 #define GUI_EDIT_HOLLOW_SUITE "gui.edit_hollow"
 #define GUI_BAR_SHOWN_SUITE "gui.bar_shown"
 #define GUI_RAISE_ACROSS_SUITE "gui.raise_across"
+#define GUI_GROUP_RAISE_SUITE "gui.group_raise"
 #define GUI_BUSY_ACTIVATION_SUITE "gui.busy_activation"
 #define GUI_LATE_FOCUS_SUITE "gui.late_focus"
 #define GUI_CLICK_SCREENDUMP_SUITE "gui.click_screendump"
@@ -12898,6 +12899,23 @@ static const StatusCheck gui_raise_across_checks[] = {
 #define GUI_RAISE_ACROSS_CHECKS_LEN                                                                \
     (sizeof(gui_raise_across_checks) / sizeof(gui_raise_across_checks[0]))
 
+static const StatusCheck gui_group_raise_checks[] = {
+    {"gui_group_first", APP_GUI_GROUP_FIRST},
+    {"gui_group_other_owner", APP_GUI_GROUP_OTHER_OWNER},
+    {"gui_group_other_owned", APP_GUI_GROUP_OTHER_OWNED},
+    {"gui_group_own_owner", APP_GUI_GROUP_OWN_OWNER},
+    {"gui_group_own_owned", APP_GUI_GROUP_OWN_OWNED},
+    {"gui_group_placed", APP_GUI_GROUP_PLACED},
+    {"gui_group_moved", APP_GUI_GROUP_MOVED},
+    {"gui_group_shown", APP_GUI_GROUP_SHOWN},
+    {"gui_group_shown_placed", APP_GUI_GROUP_SHOWN_PLACED},
+    {"gui_group_hidden", APP_GUI_GROUP_HIDDEN},
+    {"gui_group_untouched", APP_GUI_GROUP_UNTOUCHED},
+};
+
+#define GUI_GROUP_RAISE_CHECKS_LEN                                                                 \
+    (sizeof(gui_group_raise_checks) / sizeof(gui_group_raise_checks[0]))
+
 static const StatusCheck gui_busy_activation_checks[] = {
     {"gui_busy_first", APP_GUI_BUSY_FIRST},
     {"gui_busy_told", APP_GUI_BUSY_TOLD},
@@ -16420,6 +16438,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_box_face_checks, GUI_BOX_FACE_CHECKS_LEN);
     } else if (strcmp(name, GUI_RAISE_ACROSS_SUITE) == 0) {
         run_gui_status_checks(context, gui_raise_across_checks, GUI_RAISE_ACROSS_CHECKS_LEN);
+    } else if (strcmp(name, GUI_GROUP_RAISE_SUITE) == 0) {
+        run_gui_status_checks(context, gui_group_raise_checks, GUI_GROUP_RAISE_CHECKS_LEN);
     } else if (strcmp(name, GUI_BUSY_ACTIVATION_SUITE) == 0) {
         run_gui_status_checks(context, gui_busy_activation_checks, GUI_BUSY_ACTIVATION_CHECKS_LEN);
     } else if (strcmp(name, GUI_LATE_FOCUS_SUITE) == 0) {

@@ -1722,6 +1722,110 @@ void user32_share_screen(const GuiCall *call, RECT area)
     }
 }
 
+/* A window that hides what is under it, as far as it goes. */
+static bool covers(const GuiWindow *window)
+{
+    return window->visible && (window->ex_style & WS_EX_TRANSPARENT) == 0;
+}
+
+static bool goes_along(GuiWindows *windows, const GuiWindow *window, const GuiWindow *other)
+{
+    return other != window && other->visible && gui_window_grouped(windows, window, other);
+}
+
+uint32_t user32_group_covered(const GuiWindow *window)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    RECT screen = gui_screen_rect();
+    GuiWindow *other;
+    bool alone = true;
+
+    for (uint32_t depth = 0; alone && (other = gui_window_at_depth(windows, depth)) != NULL;
+         depth++) {
+        alone = !goes_along(windows, window, other);
+    }
+    if (alone || window->parent != 0) {
+        return 0;
+    }
+
+    /* What of theirs no window from the top down to here has, and what another's window has. */
+    uint32_t left = user32_region_new();
+    uint32_t covered = user32_region_new();
+    uint32_t part = user32_region_new();
+
+    for (uint32_t depth = 0; (other = gui_window_at_depth(windows, depth)) != NULL; depth++) {
+        if (goes_along(windows, window, other)) {
+            (void) user32_region_combine_rect(left, gui_rect_intersect(other->window, screen),
+                                              GUI_RGN_OR);
+        }
+    }
+    for (uint32_t depth = 0; (other = gui_window_at_depth(windows, depth)) != NULL; depth++) {
+        if (!covers(other)) {
+            continue;
+        }
+        if (!gui_window_grouped(windows, window, other) &&
+            user32_region_combine(part, left, 0, GUI_RGN_COPY) &&
+            user32_region_combine_rect(part, other->window, GUI_RGN_AND)) {
+            (void) user32_region_combine(covered, covered, part, GUI_RGN_OR);
+        }
+        (void) user32_region_combine_rect(left, other->window, GUI_RGN_DIFF);
+    }
+    user32_region_free(left);
+    user32_region_free(part);
+
+    const GuiRgn *found = user32_region(covered);
+
+    if (found == NULL || found->count == 0) {
+        user32_region_free(covered);
+        return 0;
+    }
+
+    return covered;
+}
+
+/* The caller's windows of a tree that owe a frame or an erase, those drawn with their parents. */
+static void add_repairs(const GuiCall *call, const GuiWindow *window, User32Repairs *repairs)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    const GuiWindow *child;
+
+    if (window->owner_tid == call->context.tid && gui_update_pending(window)) {
+        user32_repairs_add(repairs, window->hwnd);
+    }
+    if ((window->style & (WS_CLIPCHILDREN | WS_MINIMIZE)) != WS_CLIPCHILDREN) {
+        return;
+    }
+    for (uint32_t depth = 0; (child = gui_window_child_at(windows, window, depth)) != NULL;
+         depth++) {
+        if (child->visible) {
+            add_repairs(call, child, repairs);
+        }
+    }
+}
+
+void user32_group_owe(const GuiCall *call, const GuiWindow *window, uint32_t covered,
+                      User32Repairs *repairs)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    const GuiRgn *left = user32_region(covered);
+    GuiWindow *other;
+
+    for (uint32_t depth = 0;
+         left != NULL && left->count != 0 && (other = gui_window_at_depth(windows, depth)) != NULL;
+         depth++) {
+        if (goes_along(windows, window, other)) {
+            (void) give_area(call, other, gui_screen_rect(), covered, false, true);
+            add_repairs(call, other, repairs);
+        } else if (covers(other)) {
+            (void) user32_region_combine_rect(covered, other->window, GUI_RGN_DIFF);
+        }
+        left = user32_region(covered);
+    }
+    if (covered != 0) {
+        user32_region_free(covered);
+    }
+}
+
 void user32_owe_whole(const GuiCall *call, GuiWindow *window)
 {
     RECT within = within_parents(&user32_desktop()->windows, window, window->window);

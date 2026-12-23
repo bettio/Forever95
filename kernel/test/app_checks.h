@@ -3675,6 +3675,19 @@
 #define APP_GUI_RAISE_REPAINTED 0x0002
 #define APP_GUI_RAISE_ENDED 0x0004
 
+/* gui.group_raise: a window's owner and owned ones, repainted as they come up with it. */
+#define APP_GUI_GROUP_FIRST 0x0001
+#define APP_GUI_GROUP_OTHER_OWNER 0x0002
+#define APP_GUI_GROUP_OTHER_OWNED 0x0004
+#define APP_GUI_GROUP_OWN_OWNER 0x0008
+#define APP_GUI_GROUP_OWN_OWNED 0x0010
+#define APP_GUI_GROUP_PLACED 0x0020
+#define APP_GUI_GROUP_MOVED 0x0040
+#define APP_GUI_GROUP_SHOWN 0x0080
+#define APP_GUI_GROUP_SHOWN_PLACED 0x0100
+#define APP_GUI_GROUP_HIDDEN 0x0200
+#define APP_GUI_GROUP_UNTOUCHED 0x0400
+
 /* gui.busy_activation: what a busy thread's windows are told of the foreground meanwhile. */
 #define APP_GUI_BUSY_FIRST 0x0001
 #define APP_GUI_BUSY_TOLD 0x0002

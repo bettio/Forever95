@@ -1,0 +1,15 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+CreateWindowExA@48
+DefWindowProcA@16
+ShowWindow@8
+SetWindowPos@28
+PeekMessageA@20
+DispatchMessageA@4
+MsgWaitForMultipleObjects@20
+SetForegroundWindow@4
+GetForegroundWindow@0
+SetActiveWindow@4
+GetDC@4
+ReleaseDC@8
