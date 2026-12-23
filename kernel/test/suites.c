@@ -2162,10 +2162,12 @@ static uint32_t programs_count(void)
     return process_count() - (display_first ? components_live() : 0U);
 }
 
+#ifdef CONFIG_GUI
 static uint32_t programs_running_count(void)
 {
     return process_running_count() - (display_first ? components_live() : 0U);
 }
+#endif
 
 /* No program's thread is the current one: the display driver's may be, having presented last. */
 static bool no_program_current(void)
