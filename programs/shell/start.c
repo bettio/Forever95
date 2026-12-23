@@ -14,8 +14,9 @@
  * button's top: owner-drawn rows of 32 pixels and a 9-pixel separator, a
  * banner down their left 21 pixels, each row's 32x32 icon 6 after it and its
  * text at 65. Programs, Documents and Settings open cascades of 22-pixel
- * rows, filled from the folders on C:: folders first, then shortcuts, each by
- * name, "(Empty)" grayed in an empty one. Help shows the help box, Run...
+ * rows, filled from the folders on C:: folders first, then shortcuts, PIFs
+ * among them, each by name with the picture of what it starts, "(Empty)"
+ * grayed in an empty one. Help shows the help box, Run...
  * SHELL32's Run box and Shut Down... its Shut Down box.
  */
 
@@ -23,6 +24,7 @@
 #include "shell.h"
 
 #include "link_read.h"
+#include "pif.h"
 
 #define START_MENU_FOLDER "C:\\WINDOWS\\Start Menu"
 #define PROGRAMS_FOLDER START_MENU_FOLDER "\\Programs"
@@ -93,17 +95,12 @@ typedef struct
     /* A shortcut's file. */
     char path[LINK_PATH_SIZE];
     HICON icon;
-    BOOL icon_owned;
 } StartEntry;
 
 static StartEntry entries[ENTRIES_MAX];
 static int entry_count;
 static HGDIOBJ banner;
 static int banner_height;
-static HICON folder_icon;
-static HICON document_icon;
-static HICON taskbar_icon;
-static HICON control_panel_icon;
 
 static int text_length(const char *text)
 {
@@ -142,6 +139,7 @@ static int compare(const char *a, const char *b)
     return (int) (unsigned char) upper(*a) - (int) (unsigned char) upper(*b);
 }
 
+/* An entry at the end of a menu, with one of the shell's own icons: a large one for level 0's. */
 static StartEntry *new_entry(HMENU menu, start_kind_t kind, const char *text, HICON icon)
 {
     StartEntry *entry;
@@ -165,32 +163,87 @@ static StartEntry *new_entry(HMENU menu, start_kind_t kind, const char *text, HI
     entry->mnemonic = upper(text[0]);
     entry->path[0] = '\0';
     entry->icon = icon;
-    entry->icon_owned = FALSE;
 
     return entry;
 }
 
-/* A shortcut's small icon: its icon file's, else its target's. */
-static HICON link_icon(const char *path)
+static BOOL ends_in(const char *name, const char *extension)
+{
+    int length = text_length(name);
+
+    return length > 4 && compare(name + length - 4, extension) == 0;
+}
+
+/* The two kinds of file that are shortcuts, as Windows 95's Start menu lists them. */
+static BOOL is_link(const char *name)
+{
+    return ends_in(name, ".LNK") || ends_in(name, ".PIF");
+}
+
+/* The start of a file, as much of it as a shortcut takes: how many bytes. */
+static DWORD read_start(const char *path, unsigned char *bytes, DWORD size)
 {
     HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
-    static unsigned char bytes[2048];
     DWORD read = 0;
-    ShellLink link;
-    HICON small = 0;
 
     if (file == INVALID_HANDLE_VALUE) {
         return 0;
     }
-    ReadFile(file, bytes, sizeof(bytes), &read, 0);
+    ReadFile(file, bytes, size, &read, 0);
     CloseHandle(file);
-    if (!link_read(bytes, read, &link)) {
-        return 0;
-    }
-    ExtractIconExA(link.icon_file[0] != '\0' ? link.icon_file : link.target, link.icon_index, 0,
-                   &small, 1);
 
-    return small;
+    return read;
+}
+
+/* What a shortcut's target shows by itself, or a file of its name where it is gone. */
+static HICON target_icon(const char *target)
+{
+    WIN32_FIND_DATAA found;
+    HANDLE search;
+    DWORD attributes = GetFileAttributesA(target);
+
+    if (attributes != 0xFFFFFFFFUL && (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+        return shell_icon_take(target, 0, 0, TRUE);
+    }
+    search = FindFirstFileA(target, &found);
+    if (search == INVALID_HANDLE_VALUE) {
+        return shell_icon_take_type(target, TRUE);
+    }
+    FindClose(search);
+
+    return shell_icon_take(target, &found.ftLastWriteTime, found.nFileSizeLow, TRUE);
+}
+
+/*
+ * A shortcut's small icon, taken for its row (icons.c): the one it names, else
+ * its target's, or for a PIF its type's; no arrow, as Explorer's rows have
+ * none (S04).
+ */
+static HICON link_icon(const char *path)
+{
+    static unsigned char bytes[2048];
+    DWORD read = read_start(path, bytes, sizeof(bytes));
+    HICON icon = 0;
+
+    if (ends_in(path, ".PIF")) {
+        PifFile pif;
+
+        if (pif_read(bytes, read, &pif) && pif.icon_file[0] != '\0') {
+            icon = shell_icon_take_at(pif.icon_file, pif.icon_index, TRUE);
+        }
+        return icon != 0 ? icon : shell_icon_take_type(path, TRUE);
+    }
+
+    ShellLink link;
+
+    if (!link_read(bytes, read, &link)) {
+        return shell_icon_take_type(path, TRUE);
+    }
+    if (link.icon_file[0] != '\0') {
+        icon = shell_icon_take_at(link.icon_file, (int) link.icon_index, TRUE);
+    }
+
+    return icon != 0 ? icon : target_icon(link.target);
 }
 
 typedef struct
@@ -205,16 +258,9 @@ static void shown_name(const char *file, char *text)
     int length = text_length(file);
 
     copy_text(text, file, TEXT_SIZE);
-    if (length > 4 && compare(file + length - 4, ".LNK") == 0 && length - 4 < TEXT_SIZE) {
+    if (is_link(file) && length - 4 < TEXT_SIZE) {
         text[length - 4] = '\0';
     }
-}
-
-static BOOL is_link(const char *name)
-{
-    int length = text_length(name);
-
-    return length > 4 && compare(name + length - 4, ".LNK") == 0;
 }
 
 static void fill_folder(HMENU menu, const char *folder, int depth);
@@ -273,19 +319,18 @@ static void fill_folder(HMENU menu, const char *folder, int depth)
         if (names[index].folder && depth < FOLDER_DEPTH) {
             HMENU sub = CreatePopupMenu();
 
-            entry = new_entry(menu, StartFolder, text, folder_icon);
+            entry = new_entry(menu, StartFolder, text, shell_icon_own(SHELL_ICON_FOLDER, TRUE));
             if (entry == 0) {
                 break;
             }
             fill_folder(sub, path, depth + 1);
             AppendMenuA(menu, MF_OWNERDRAW | MF_POPUP, (UINT) sub, (const char *) entry);
         } else if (!names[index].folder) {
-            entry = new_entry(menu, StartLink, text,
-                              depth >= FOLDER_DEPTH ? document_icon : link_icon(path));
+            entry = new_entry(menu, StartLink, text, 0);
             if (entry == 0) {
                 break;
             }
-            entry->icon_owned = depth < FOLDER_DEPTH && entry->icon != 0;
+            entry->icon = link_icon(path);
             copy_text(entry->path, path, LINK_PATH_SIZE);
             AppendMenuA(menu, MF_OWNERDRAW, FIRST_LINK + (UINT) (entry - entries),
                         (const char *) entry);
@@ -301,7 +346,7 @@ static void fill_folder(HMENU menu, const char *folder, int depth)
 }
 
 /* Level 0: its rows from the top, their icons Explorer's in the assets build (SS:35-43). */
-static HMENU build(const Shell *shell)
+static HMENU build(void)
 {
     static const struct
     {
@@ -331,7 +376,7 @@ static HMENU build(const Shell *shell)
         entry->banner_top = top;
         entry->mnemonic = rows[index].mnemonic;
         if (rows[index].icon != 0) {
-            entry->icon = LoadIconA(shell->instance, MAKEINTRESOURCEA(rows[index].icon));
+            entry->icon = shell_icon_own(rows[index].icon, FALSE);
         }
         top += entry->kind == StartSeparator ? TOP_SEPARATOR : TOP_ROW;
 
@@ -352,7 +397,8 @@ static HMENU build(const Shell *shell)
                  */
                 if (shell_applet_there("DESK.CPL")) {
                     StartEntry *controls =
-                        new_entry(sub, StartCommand, "&Control Panel", control_panel_icon);
+                        new_entry(sub, StartCommand, "&Control Panel",
+                                  shell_icon_own(SHELL_ICON_CONTROL_PANEL, TRUE));
 
                     if (controls != 0) {
                         controls->mnemonic = 'C';
@@ -361,7 +407,8 @@ static HMENU build(const Shell *shell)
                     }
                 }
 
-                StartEntry *taskbar = new_entry(sub, StartCommand, "&Taskbar...", taskbar_icon);
+                StartEntry *taskbar = new_entry(sub, StartCommand, "&Taskbar...",
+                                                shell_icon_own(SHELL_ICON_TASKBAR, TRUE));
 
                 if (taskbar != 0) {
                     taskbar->mnemonic = 'T';
@@ -512,17 +559,15 @@ LRESULT shell_start_char(WPARAM wparam, LPARAM lparam)
 
 static void start_link(const Shell *shell, const char *path)
 {
-    HANDLE file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
     static unsigned char bytes[2048];
-    DWORD read = 0;
     ShellLink link;
 
-    if (file == INVALID_HANDLE_VALUE) {
+    /* A PIF starts by itself, with the settings it holds. */
+    if (ends_in(path, ".PIF")) {
+        ShellExecuteA(shell->bar, "open", path, 0, 0, SW_SHOWNORMAL);
         return;
     }
-    ReadFile(file, bytes, sizeof(bytes), &read, 0);
-    CloseHandle(file);
-    if (link_read(bytes, read, &link)) {
+    if (link_read(bytes, read_start(path, bytes, sizeof(bytes)), &link)) {
         ShellExecuteA(shell->bar, "open", link.target,
                       link.arguments[0] != '\0' ? link.arguments : 0,
                       link.working_directory[0] != '\0' ? link.working_directory : 0,
@@ -532,20 +577,29 @@ static void start_link(const Shell *shell, const char *path)
 
 void shell_start_prepare(Shell *shell)
 {
-    folder_icon = LoadIconA(shell->instance, MAKEINTRESOURCEA(SHELL_ICON_FOLDER));
-    document_icon = LoadIconA(shell->instance, MAKEINTRESOURCEA(SHELL_ICON_DOCUMENT));
-    taskbar_icon = LoadIconA(shell->instance, MAKEINTRESOURCEA(SHELL_ICON_TASKBAR));
-    control_panel_icon = LoadIconA(shell->instance, MAKEINTRESOURCEA(SHELL_ICON_CONTROL_PANEL));
     banner_height = 6 * TOP_ROW + TOP_SEPARATOR;
     banner = shell_banner_make(shell->instance, BANNER_WIDTH, banner_height);
 }
 
 BOOL shell_start_menu(Shell *shell)
 {
-    HMENU menu = build(shell);
+    static HICON last[ENTRIES_MAX];
+    int count = entry_count;
+    HMENU menu;
     RECT start = shell_start_rect();
     UINT chosen;
 
+    /*
+     * The last menu's pictures go once this one has its own: what it shows
+     * again is not read again.
+     */
+    for (int index = 0; index < count; index++) {
+        last[index] = entries[index].icon;
+    }
+    menu = build();
+    for (int index = 0; index < count; index++) {
+        shell_icon_release(last[index]);
+    }
     chosen = (UINT) TrackPopupMenu(menu, TPM_LEFTALIGN | TPM_BOTTOMALIGN | TPM_RETURNCMD,
                                    start.left, shell_bar_top() + start.top, 0, shell->bar, 0);
     DestroyMenu(menu);
@@ -560,11 +614,6 @@ BOOL shell_start_menu(Shell *shell)
         ExitWindowsDialog(shell->bar);
     } else if (chosen == COMMAND_CONTROL_PANEL) {
         shell_folders_open(FOLDER_CONTROLS, SW_SHOWNORMAL, FALSE);
-    }
-    for (int index = 0; index < entry_count; index++) {
-        if (entries[index].icon_owned) {
-            DestroyIcon(entries[index].icon);
-        }
     }
 
     return TRUE;

@@ -25920,6 +25920,80 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The Start menu's rows, two rows of each icon read off the screen: a
+    # folder's, a DOS program's its shortcut leads to, a text's, a program's
+    # for a target that is gone, the icon a PIF names and the PIF's own, none
+    # with an arrow; the same the second time; and the PIF chosen starts its
+    # program.
+    if(NOT FOREVER95_WIN95_ASSETS)
+        forever95_build_pe_fixture(
+            NAME app_gui_start_icons
+            SOURCE app_gui_start_icons.c
+            DEF kernel32_gui_start_icons.def
+            LIBRARIES user32_gui_start_icons.def gdi32_gui_folder_icons.def
+            PROFILE minimal
+            GUI
+            OUT_VARIABLE gui_start_icons_fixture)
+        forever95_build_pif(NAME icons/RUN OUT_VARIABLE start_pif_run
+            ARGS --program "C:\\ICONS\\RAN.COM" --close-on-exit)
+        forever95_build_pif(NAME icons/SUN OUT_VARIABLE start_pif_sun
+            ARGS --program "C:\\ICONS\\RAN.COM" --icon "C:\\ICONS\\SUN.ICO,0")
+        set(start_programs "WINDOWS\\Start Menu\\Programs")
+        set(start_icons_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/start_icons.txt")
+        forever95_write_if_changed("${start_icons_manifest}"
+            "dir WINDOWS\ndir WINDOWS\\SYSTEM\ndir WINDOWS\\Desktop\ndir WINDOWS\\Recent\ndir ICONS\n"
+            "file ICONS\\TOOL.COM ${CMAKE_CURRENT_SOURCE_DIR}/disks/shell_start.txt\n"
+            "file ICONS\\README.TXT ${CMAKE_CURRENT_SOURCE_DIR}/disks/shell_start.txt\n"
+            "file ICONS\\GONE.EXE ${CMAKE_CURRENT_SOURCE_DIR}/disks/shell_start.txt\n"
+            "dir \"WINDOWS\\Start Menu\"\ndir \"${start_programs}\"\n"
+            "dir \"${start_programs}\\Group\"\n"
+            "link \"${start_programs}\\A dos.lnk\" ICONS\\TOOL.COM\n"
+            "link \"${start_programs}\\B text.lnk\" ICONS\\README.TXT\n"
+            "link \"${start_programs}\\C gone.lnk\" ICONS\\GONE.EXE\n"
+            "file \"${start_programs}\\N named.pif\" ${start_pif_sun}\n"
+            "file \"${start_programs}\\P plain.pif\" ${start_pif_run}\n")
+        forever95_build_disk(
+            NAME start_icons
+            MANIFEST "${start_icons_manifest}"
+            FILES "${start_pif_run}" "${start_pif_sun}"
+                  "${CMAKE_CURRENT_SOURCE_DIR}/disks/shell_start.txt"
+            OUT_VARIABLE start_icons_disk)
+        # As the screen shows them: a clear pixel is the menu's, no black.
+        foreach(name IN ITEMS folder dos_program document application pif)
+            shown_rows(start_${name} ${name})
+            string(REPLACE "." "o" start_${name}_small "${start_${name}_small}")
+        endforeach()
+
+        forever95_add_qemu_test(
+            NAME gui.start_icons
+            SUITE w95t.run
+            APP "${gui_start_icons_fixture}"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_SHELL_PROGRAM}" "${FOREVER95_DOSHOST_PROGRAM}"
+                      "${start_icons_disk}"
+            CONSOLE_VIEW
+            TIMEOUT 120
+            LABELS "gui;component"
+            EXPECT
+                "APP_STDOUT: programs\r"
+                "APP_STDOUT: 0${start_folder_small}\r"
+                "APP_STDOUT: 1${start_dos_program_small}\r"
+                "APP_STDOUT: 2${start_document_small}\r"
+                "APP_STDOUT: 3${start_application_small}\r"
+                "APP_STDOUT: 4 ooooo######ooooo ooooo######ooooo\r"
+                "APP_STDOUT: 5${start_pif_small}\r"
+                "APP_STDOUT: the PIF ran\r"
+                "APP_EXIT: 0"
+                "TEST_RESULT: PASS"
+            REJECT
+                "not written"
+                "no menu"
+                "did not run"
+                "APP: fault"
+                "PANIC:"
+                "USER_EXCEPTION:")
+    endif()
+
     # The Recycle Bin's window (ADR-227, ADR-229): Details with its five
     # columns, items deleted meanwhile, Restore, Delete and Empty with their
     # boxes, and the desktop's bin offering Empty only while full.

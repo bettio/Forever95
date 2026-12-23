@@ -81,67 +81,116 @@ static void name_picture(const char *path, const FILETIME *written, DWORD size, 
     }
 }
 
-/* A picture that is there taken once more, or NULL; the lock held. */
-static Picture *find(const char *name, BOOL small)
+/* The icon of a picture that is there, taken once more, or 0; the lock held. */
+static HICON find(const char *name, BOOL small)
 {
     for (Picture *picture = pictures; picture != 0; picture = picture->next) {
         if (picture->small == small && lstrcmpiA(picture->name, name) == 0) {
             picture->uses++;
-            return picture;
+            return picture->icon;
         }
     }
 
     return 0;
 }
 
-HICON shell_icon_take(const char *path, const FILETIME *written, DWORD size, BOOL small)
+static HICON kept(const char *name, BOOL small)
 {
-    char name[PICTURE_NAME_SIZE];
-    SHFILEINFOA made;
-    Picture *picture;
-    Picture *added;
+    HICON icon;
 
-    small = small != 0;
-    name_picture(path, written, size, name);
     EnterCriticalSection(&lock);
-    picture = find(name, small);
+    icon = find(name, small);
     LeaveCriticalSection(&lock);
-    if (picture != 0) {
-        return picture->icon;
-    }
 
-    /* Made outside the lock, since a file is read for it: another thread may have been faster. */
-    made.hIcon = 0;
-    SHGetFileInfoA(path, 0, &made, sizeof(made),
-                   SHGFI_ICON | (small ? SHGFI_SMALLICON : SHGFI_LARGEICON));
-    added = made.hIcon != 0
-                ? HeapAlloc(GetProcessHeap(), 0, sizeof(Picture) + (DWORD) lstrlenA(name) + 1)
-                : 0;
+    return icon;
+}
+
+/*
+ * An icon just made kept by its picture's name. It is made outside the lock,
+ * since a file is read for it, so another thread may have kept one meanwhile:
+ * then that one is the picture. 0 for no icon, or no room to keep it.
+ */
+static HICON keep(const char *name, BOOL small, HICON icon)
+{
+    DWORD length = (DWORD) lstrlenA(name) + 1;
+    Picture *added = icon != 0 ? HeapAlloc(GetProcessHeap(), 0, sizeof(Picture) + length) : 0;
+    HICON there;
+
     if (added == 0) {
-        if (made.hIcon != 0) {
-            DestroyIcon(made.hIcon);
+        if (icon != 0) {
+            DestroyIcon(icon);
         }
-        return shell_icon_own(SHELL_ICON_DOCUMENT, small);
+        return 0;
     }
-    added->icon = made.hIcon;
+    added->icon = icon;
     added->uses = 1;
     added->small = small;
     lstrcpyA(added->name, name);
     EnterCriticalSection(&lock);
-    picture = find(name, small);
-    if (picture == 0) {
+    there = find(name, small);
+    if (there == 0) {
         added->next = pictures;
         pictures = added;
-        picture = added;
-        added = 0;
     }
     LeaveCriticalSection(&lock);
-    if (added != 0) {
-        DestroyIcon(added->icon);
+    if (there != 0) {
+        DestroyIcon(icon);
         HeapFree(GetProcessHeap(), 0, added);
+        return there;
     }
 
-    return picture->icon;
+    return icon;
+}
+
+/* What SHELL32 shows a file by; a document where no icon can be made. */
+static HICON take(const char *name, const char *path, DWORD attributes, UINT flags, BOOL small)
+{
+    HICON icon = kept(name, small);
+
+    if (icon == 0) {
+        SHFILEINFOA made;
+
+        made.hIcon = 0;
+        SHGetFileInfoA(path, attributes, &made, sizeof(made),
+                       flags | SHGFI_ICON | (small ? SHGFI_SMALLICON : SHGFI_LARGEICON));
+        icon = keep(name, small, made.hIcon);
+    }
+
+    return icon != 0 ? icon : shell_icon_own(SHELL_ICON_DOCUMENT, small);
+}
+
+HICON shell_icon_take(const char *path, const FILETIME *written, DWORD size, BOOL small)
+{
+    char name[PICTURE_NAME_SIZE];
+
+    name_picture(path, written, size, name);
+
+    return take(name, path, 0, 0, small != 0);
+}
+
+HICON shell_icon_take_type(const char *path, BOOL small)
+{
+    char name[PICTURE_NAME_SIZE];
+
+    wsprintfA(name, "?%s", type_icon_extension(path));
+
+    return take(name, path, FILE_ATTRIBUTE_NORMAL, SHGFI_USEFILEATTRIBUTES, small != 0);
+}
+
+HICON shell_icon_take_at(const char *file, int index, BOOL small)
+{
+    char name[PICTURE_NAME_SIZE];
+    HICON icon;
+
+    small = small != 0;
+    wsprintfA(name, "@%s,%d", file, index);
+    icon = kept(name, small);
+    if (icon == 0) {
+        ExtractIconExA(file, index, small ? 0 : &icon, small ? &icon : 0, 1);
+        icon = keep(name, small, icon);
+    }
+
+    return icon;
 }
 
 void shell_icon_release(HICON icon)
