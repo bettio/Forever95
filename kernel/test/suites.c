@@ -12092,6 +12092,8 @@ static const StatusCheck gui_hooks_cbt_checks[] = {
     {"gui_cbt_minmax", APP_GUI_CBT_MINMAX},
     {"gui_cbt_syscommand", APP_GUI_CBT_SYSCOMMAND},
     {"gui_cbt_movesize", APP_GUI_CBT_MOVESIZE},
+    {"gui_cbt_caption", APP_GUI_CBT_CAPTION},
+    {"gui_cbt_box", APP_GUI_CBT_BOX},
 };
 
 #define GUI_HOOKS_CBT_CHECKS_LEN (sizeof(gui_hooks_cbt_checks) / sizeof(gui_hooks_cbt_checks[0]))
@@ -12529,6 +12531,7 @@ static const StatusCheck gui_fatal_box_checks[] = {
     {"gui_fatal_box", APP_GUI_FATAL_BOX},
     {"gui_fatal_closed", APP_GUI_FATAL_CLOSED},
     {"gui_fatal_quiet", APP_GUI_FATAL_QUIET},
+    {"gui_fatal_not_asked", APP_GUI_FATAL_NOT_ASKED},
 };
 
 #define GUI_FATAL_BOX_CHECKS_LEN (sizeof(gui_fatal_box_checks) / sizeof(gui_fatal_box_checks[0]))

@@ -1819,6 +1819,8 @@
 #define APP_GUI_CBT_MINMAX 0x0800
 #define APP_GUI_CBT_SYSCOMMAND 0x1000
 #define APP_GUI_CBT_MOVESIZE 0x2000
+#define APP_GUI_CBT_CAPTION 0x4000
+#define APP_GUI_CBT_BOX 0x8000
 
 /* gui.user_text, one bit per check the program of MFC's text and table calls makes. */
 #define APP_GUI_UTEXT_LOWER_BUFF 0x0001
@@ -2092,6 +2094,7 @@
 #define APP_GUI_FATAL_BOX 0x0001
 #define APP_GUI_FATAL_CLOSED 0x0002
 #define APP_GUI_FATAL_QUIET 0x0004
+#define APP_GUI_FATAL_NOT_ASKED 0x0008
 
 /* gui.pages: a page moved where its non-clipping sheet still owes a paint, as MFC 3.0 moves one. */
 #define APP_GUI_PAGES_CONTROL 0x0001

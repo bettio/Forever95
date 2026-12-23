@@ -42,11 +42,11 @@ void WINAPI k32_ExitProcess(UINT uExitCode)
 #define SEM_NOGPFAULTERRORBOX 0x0002U
 
 /*
- * The program's text, or words of the system's own for NULL, in a box titled
- * "Program Error" whose one button is Close, unless the program asked for no
- * such boxes; then the program ends. With no window system the text goes to
- * the log, on one line, since nothing of a program's may look like the
- * kernel's.
+ * PROVISIONAL: the program's text, or words of the system's own for NULL, in a
+ * box titled "Program Error" whose one button is Close, unless the program
+ * asked for no such boxes; then the program ends. A text that cannot be read
+ * leaves the box without words. With no window system the text goes to the
+ * log, on one line, since nothing of a program's may look like the kernel's.
  */
 void WINAPI k32_FatalAppExitA(UINT uAction, const char *lpMessageText)
 {

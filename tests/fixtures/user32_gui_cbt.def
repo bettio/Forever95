@@ -15,6 +15,8 @@ GetActiveWindow@0
 SetFocus@4
 GetFocus@0
 IsIconic@4
+IsWindowEnabled@4
+MessageBoxA@16
 SendMessageA@16
 PostMessageA@16
 PeekMessageA@20

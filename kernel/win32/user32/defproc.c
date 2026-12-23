@@ -290,11 +290,11 @@ static uint32_t on_ctlcolor(const GuiCall *call, uint32_t message, uint32_t hdc)
  * Activation gives the window the keyboard focus. The window that had it is
  * told first, naming the new one, when it is the same thread's (Q09EXPOS,
  * setup 35-36); another application's lost it when it lost the foreground.
- */
-/*
- * An active window takes the focus, unless that is settled by the time its
- * thread says so. A child on the desktop does not here: it is given the
- * focus once WM_ACTIVATE has been answered (Q43USER, end_m).
+ *
+ * The focus may be settled by the time the window's thread says so. A window
+ * told that it is active while it is not becomes active for it. A child on
+ * the desktop is not given it here, but once WM_ACTIVATE has been answered
+ * (Q43USER, end_m).
  */
 static uint32_t on_activate(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
 {
@@ -302,7 +302,7 @@ static uint32_t on_activate(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
 
     if ((wparam & 0xFFFFU) != WA_INACTIVE && window != NULL && (window->style & WS_CHILD) == 0 &&
         !user32_focus_is_settled(call, hwnd)) {
-        user32_set_focus(call, hwnd);
+        user32_activate_and_focus(call, hwnd);
     }
 
     return 0;
@@ -370,9 +370,11 @@ static RECT on_screen(const GuiWindow *window, RECT placed)
 }
 
 /*
- * A window opened from its icon is given the focus last, and a top-level one
- * is told once more that it is active, naming no window (Q41MDIB icon_dbl and
- * restoretop; Q95OWN rswr; Q100CBT min_restore; Q113ACT restored).
+ * A window opened from its icon is given the focus last, whichever window is
+ * active, as on Windows 95 (PROVISIONAL): an MDI client's child brings its
+ * frame forward. A top-level one is told once more that it is active, naming
+ * no window (Q41MDIB icon_dbl and restoretop; Q95OWN rswr; Q100CBT
+ * min_restore; Q113ACT restored).
  */
 static void focus_opened(const GuiCall *call, uint32_t hwnd)
 {
@@ -381,10 +383,7 @@ static void focus_opened(const GuiCall *call, uint32_t hwnd)
     if (window == NULL || window->owner_tid != call->context.tid) {
         return;
     }
-    if (window->parent == 0 && user32_desktop()->active != hwnd) {
-        return;
-    }
-    user32_set_focus(call, hwnd);
+    user32_activate_and_focus(call, hwnd);
     window = user32_window(hwnd);
     if (window != NULL && window->parent == 0) {
         user32_send(call, hwnd, WM_ACTIVATE, WA_ACTIVE, 0, NULL);
@@ -396,8 +395,8 @@ static void focus_opened(const GuiCall *call, uint32_t hwnd)
  * screen, and remembers where it was; its caption shows the restore button
  * before it moves (Q15NCWIN, maximize). It fills the work area, which is the
  * whole screen unless a shell set one aside for its taskbar (ADR-185). A
- * child fills its parent's client, its caption out of sight too for an MDI
- * client's (Q41MDIB max; PROVISIONAL for any other).
+ * child fills its parent's client, its frame just outside, and the caption
+ * too of an MDI client's (Q41MDIB max).
  */
 static void maximize(const GuiCall *call, uint32_t hwnd, uint32_t more_flags)
 {

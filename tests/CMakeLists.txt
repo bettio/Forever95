@@ -18949,6 +18949,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_cbt_minmax PASS"
             "CHECK: gui_cbt_syscommand PASS"
             "CHECK: gui_cbt_movesize PASS"
+            "CHECK: gui_cbt_caption PASS"
+            "CHECK: gui_cbt_box PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
@@ -20342,6 +20344,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_fatal_box PASS"
             "CHECK: gui_fatal_closed PASS"
             "CHECK: gui_fatal_quiet PASS"
+            "CHECK: gui_fatal_not_asked PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

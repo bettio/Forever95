@@ -661,6 +661,17 @@ static bool can_take_foreground(const GuiWindow *window, uint32_t leaving)
 }
 
 /*
+ * An ended dialog hands the foreground to its owner even while the owner is
+ * still disabled, as MFC keeps its frame through GetSaveFileNameA until the
+ * call returns: Windows 95's EndDialog activates the owner whatever its state.
+ */
+static bool ended_dialog_owner(const GuiWindow *going, const GuiWindow *owner)
+{
+    return (going->dialog_flags & GUI_DIALOG_ENDED) != 0 && owner->visible && !is_child(owner) &&
+           (owner->style & WS_MINIMIZE) == 0;
+}
+
+/*
  * Who takes the foreground when the active window is destroyed, hidden or
  * minimized. An owned window's owner comes first (Q83ACT's destroyed popup,
  * 83:307-308; Q30DRAW's scr_uncover, whose owner had never been active;
@@ -674,18 +685,6 @@ static bool can_take_foreground(const GuiWindow *window, uint32_t leaving)
  * and the box was gone (Q95LNCH, Q100RUNB), so that the keys still have a
  * window to go to (PROVISIONAL after any other window).
  */
-/*
- * An ended dialog hands the foreground to its owner even while the owner is
- * still disabled, as MFC keeps its frame through GetSaveFileNameA until the
- * call returns: EndDialog brings the owner forward whatever its state
- * (PROVISIONAL: Wine's EndDialog; Q28DLG's owner was enabled).
- */
-static bool ended_dialog_owner(const GuiWindow *going, const GuiWindow *owner)
-{
-    return (going->dialog_flags & GUI_DIALOG_ENDED) != 0 && owner->visible && !is_child(owner) &&
-           (owner->style & WS_MINIMIZE) == 0;
-}
-
 uint32_t user32_next_active(uint32_t leaving)
 {
     User32Desktop *state = user32_desktop();
@@ -1137,6 +1136,27 @@ void user32_set_focus(const GuiCall *call, uint32_t hwnd)
     state->focus = hwnd;
     tell(call, previous, WM_KILLFOCUS, hwnd, 0);
     tell(call, hwnd, WM_SETFOCUS, previous, 0);
+}
+
+void user32_activate_and_focus(const GuiCall *call, uint32_t hwnd)
+{
+    uint32_t top = 0;
+
+    for (const GuiWindow *at = user32_window(hwnd); at != NULL; at = user32_window(at->parent)) {
+        if ((at->style & (WS_DISABLED | WS_MINIMIZE)) != 0) {
+            return;
+        }
+        top = at->hwnd;
+        if (!styled_child(at)) {
+            break;
+        }
+    }
+    if (user32_desktop()->active != top) {
+        user32_activate(call, top, WA_ACTIVE | USER32_ACTIVATE_FOR_FOCUS);
+    }
+    if (user32_desktop()->active == top) {
+        user32_set_focus(call, hwnd);
+    }
 }
 
 /*

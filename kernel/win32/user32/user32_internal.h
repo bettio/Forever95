@@ -731,6 +731,15 @@ bool user32_scroll_track(const GuiCall *call, uint32_t hwnd, uint32_t command, P
 /* Give the keyboard focus to a window of the calling thread. */
 void user32_set_focus(const GuiCall *call, uint32_t hwnd);
 
+/**
+ * @brief Give a window of the calling thread the focus as Windows 95's
+ *        SetFocus does, its top-level window activated first
+ *
+ * Nothing changes when a hook refuses the activation, or when the window or
+ * one it is in is disabled or minimized.
+ */
+void user32_activate_and_focus(const GuiCall *call, uint32_t hwnd);
+
 /*
  * Give the focus to the calling thread's window that has just been told it
  * is active, when its procedure left the focus outside it: a program that

@@ -263,6 +263,7 @@ __declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction,
 #define GWL_STYLE (-16)
 #define SW_HIDE 0
 #define SW_SHOWNORMAL 1
+#define SW_SHOWMAXIMIZED 3
 #define SW_SHOW 5
 #define SW_MINIMIZE 6
 #define SW_SHOWNA 8
@@ -861,8 +862,9 @@ static int check_bar(void)
 /*
  * A child may refuse to be the active one no more, but only while its frame is
  * the active window, and only then is the new one's caption activated or the
- * topmost child brought in for one that becomes an icon. A disabled child is
- * never the active one.
+ * topmost child brought in for one that becomes an icon. One opened from its
+ * icon brings its frame forward, unless that is an icon itself. A disabled
+ * child is never the active one.
  */
 static int check_activated(void)
 {
@@ -892,7 +894,13 @@ static int check_activated(void)
     ShowWindow(first, SW_MINIMIZE);
     pump();
     held &= HELD(IsIconic(first) && active() == first);
-    SetActiveWindow(frame);
+    ShowWindow(first, SW_RESTORE);
+    held &= HELD(SetActiveWindow(frame) == frame && GetFocus() == first);
+    ShowWindow(first, SW_MINIMIZE);
+    ShowWindow(frame, SW_MINIMIZE);
+    SetActiveWindow(other);
+    ShowWindow(first, SW_RESTORE);
+    held &= HELD(!IsIconic(first) && SetActiveWindow(frame) == other);
     close_frame();
 
     open_frame(0);
@@ -1028,12 +1036,14 @@ static int check_made(void)
 /*
  * A maximized child follows its client's size, is not moved, and has its frame
  * maximized for it; the one activated instead is maximized in its place, if it
- * may be, and the first goes back to what it was, an icon if it was one.
+ * may be, and the first goes back to what it was, an icon if it was one. Any
+ * other window's child fills that window's client, its frame just outside.
  */
 static int check_maximized(void)
 {
     RECT inside;
     RECT child;
+    void *plain;
     void *normal;
     void *fixed;
     void *icon;
@@ -1073,6 +1083,13 @@ static int check_maximized(void)
     held &= HELD(IsZoomed(icon) && active() == icon);
     ask(WM_MDIACTIVATE, normal);
     held &= HELD(IsZoomed(normal) && active() == normal && IsIconic(icon));
+
+    plain = CreateWindowExA(0, "F95_RULES_O", "plain", WS_CHILD | WS_VISIBLE | WS_THICKFRAME, 10,
+                            10, 60, 60, frame, 0, GetModuleHandleA(0), 0);
+    ShowWindow(plain, SW_SHOWMAXIMIZED);
+    GetClientRect(frame, &inside);
+    GetClientRect(plain, &child);
+    held &= HELD(IsZoomed(plain) && child.right == inside.right && child.bottom == inside.bottom);
     close_frame();
 
     return held;

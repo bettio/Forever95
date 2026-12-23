@@ -11,8 +11,11 @@
  * "/fatal", which calls it: a box titled "Program Error" comes up with the
  * words given and one button, Close, and the program ends once that is
  * pressed. Started with "/quiet" it asks for no such boxes first and ends at
- * once. Both end with the exit code Windows 95's KERNEL32 gives them. It
- * reports what it found in its exit status (ADR-029).
+ * once. Both end with the exit code Windows 95's KERNEL32 gives them. Started
+ * with "/ask" it shows a box of its own with the highest bit of the type set,
+ * which marks FatalAppExitA's in the kernel: its button is OK, for a program
+ * cannot ask for that box. It reports what it found in its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -63,6 +66,8 @@ __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName,
                                                  const char *lpWindowName);
+__declspec(dllimport) int __stdcall MessageBoxA(void *hWnd, const char *lpText,
+                                                const char *lpCaption, unsigned int uType);
 __declspec(dllimport) void *__stdcall GetWindow(void *hWnd, unsigned int uCmd);
 __declspec(dllimport) int __stdcall GetWindowTextA(void *hWnd, char *lpString, int nMaxCount);
 __declspec(dllimport) int __stdcall GetClassNameA(void *hWnd, char *lpClassName, int nMaxCount);
@@ -78,6 +83,8 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define WAIT_MS 5000UL
 #define POLL_MS 20UL
 #define FATAL_EXIT_CODE 0xFFFFFFFFUL
+#define ASKED_EXIT_CODE 7
+#define ASKED_TYPE 0x80000000U
 #define LAST_WORDS "no room for the map"
 
 static int has_word(const char *line, const char *word)
@@ -104,8 +111,8 @@ static int text_is(void *window, const char *expected)
            app_bytes_equal(text, expected, app_strlen(expected) + 1);
 }
 
-/* One button, Close, and the words the program gave. */
-static int box_right(void *box)
+/* One button, with the words expected on it, and the words the program gave. */
+static int box_right(void *box, const char *button, const char *button_or)
 {
     int buttons = 0;
     int close = 0;
@@ -119,7 +126,7 @@ static int box_right(void *box)
         GetClassNameA(control, name, sizeof(name));
         if (app_bytes_equal(name, "Button", sizeof("Button"))) {
             buttons++;
-            close = close || text_is(control, "Close") || text_is(control, "&Close");
+            close = close || text_is(control, button) || text_is(control, button_or);
         }
         words = words || text_is(control, LAST_WORDS);
     }
@@ -147,11 +154,11 @@ static int started(const char *word, PROCESS_INFORMATION *process)
     return CreateProcessA(0, command, 0, 0, 0, 0, 0, 0, &startup, process);
 }
 
-static int ended_so(PROCESS_INFORMATION *process)
+static int ended_with(PROCESS_INFORMATION *process, unsigned long expected)
 {
     unsigned long code = 0;
     int ended = WaitForSingleObject(process->hProcess, WAIT_MS) == 0 &&
-                GetExitCodeProcess(process->hProcess, &code) && code == FATAL_EXIT_CODE;
+                GetExitCodeProcess(process->hProcess, &code) && code == expected;
 
     CloseHandle(process->hThread);
     CloseHandle(process->hProcess);
@@ -159,12 +166,32 @@ static int ended_so(PROCESS_INFORMATION *process)
     return ended;
 }
 
+/* The box with a title, once it is up; made before its controls are. */
+static void *box_titled(const char *title)
+{
+    void *box = 0;
+    unsigned long waited;
+
+    for (waited = 0; waited < WAIT_MS && box == 0; waited += POLL_MS) {
+        Sleep(POLL_MS);
+        box = FindWindowA(0, title);
+    }
+    Sleep(10 * POLL_MS);
+
+    return box;
+}
+
+static void press_return(void)
+{
+    keybd_event(VK_RETURN, SCAN_RETURN, 0, 0);
+    keybd_event(VK_RETURN, SCAN_RETURN, KEYEVENTF_KEYUP, 0);
+}
+
 void mainCRTStartup(void)
 {
     PROCESS_INFORMATION process;
     unsigned long checks = 0;
-    unsigned long waited;
-    void *box = 0;
+    void *box;
 
     if (has_word(GetCommandLineA(), "/quiet")) {
         SetErrorMode(SEM_NOGPFAULTERRORBOX);
@@ -176,24 +203,35 @@ void mainCRTStartup(void)
         ExitProcess(1);
     }
 
+    if (has_word(GetCommandLineA(), "/ask")) {
+        MessageBoxA(0, LAST_WORDS, "Asked", ASKED_TYPE);
+        ExitProcess(ASKED_EXIT_CODE);
+    }
+
     if (started("/fatal", &process)) {
-        for (waited = 0; waited < WAIT_MS && box == 0; waited += POLL_MS) {
-            Sleep(POLL_MS);
-            box = FindWindowA(0, "Program Error");
-        }
-        /* The box is made before its controls are. */
-        Sleep(10 * POLL_MS);
-        if (box != 0 && box_right(box) && WaitForSingleObject(process.hProcess, 0) != 0) {
+        box = box_titled("Program Error");
+        if (box != 0 && box_right(box, "Close", "&Close") &&
+            WaitForSingleObject(process.hProcess, 0) != 0) {
             checks |= APP_GUI_FATAL_BOX;
         }
-        keybd_event(VK_RETURN, SCAN_RETURN, 0, 0);
-        keybd_event(VK_RETURN, SCAN_RETURN, KEYEVENTF_KEYUP, 0);
-        if (ended_so(&process)) {
+        press_return();
+        if (ended_with(&process, FATAL_EXIT_CODE)) {
             checks |= APP_GUI_FATAL_CLOSED;
         }
     }
-    if (started("/quiet", &process) && ended_so(&process) && FindWindowA(0, "Program Error") == 0) {
+    if (started("/quiet", &process) && ended_with(&process, FATAL_EXIT_CODE) &&
+        FindWindowA(0, "Program Error") == 0) {
         checks |= APP_GUI_FATAL_QUIET;
+    }
+    if (started("/ask", &process)) {
+        int ordinary;
+
+        box = box_titled("Asked");
+        ordinary = box != 0 && box_right(box, "OK", "&OK");
+        press_return();
+        if (ended_with(&process, ASKED_EXIT_CODE) && ordinary) {
+            checks |= APP_GUI_FATAL_NOT_ASKED;
+        }
     }
 
     ExitProcess(APP_CHECKS_STATUS(checks));

@@ -14,6 +14,9 @@
  * and may refuse that too. Activation, the focus, minimizing, a system
  * command and a move are each the hook's to refuse first. Two hooks make a
  * chain the newest heads. A hook on every thread with no module is refused.
+ * A press on a caption activates as the mouse does, and one that is refused
+ * the activation asks for nothing more; a message box refused leaves its
+ * owner enabled.
  * It reports through its exit status (ADR-029).
  */
 
@@ -104,6 +107,9 @@ __declspec(dllimport) void *__stdcall GetActiveWindow(void);
 __declspec(dllimport) void *__stdcall SetFocus(void *hWnd);
 __declspec(dllimport) void *__stdcall GetFocus(void);
 __declspec(dllimport) int __stdcall IsIconic(void *hWnd);
+__declspec(dllimport) int __stdcall IsWindowEnabled(void *hWnd);
+__declspec(dllimport) int __stdcall MessageBoxA(void *hWnd, const char *lpText,
+                                                const char *lpCaption, unsigned int uType);
 __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
                                                   long lParam);
 __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
@@ -127,11 +133,15 @@ __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 #define SW_SHOWNORMAL 1
 #define SW_MINIMIZE 6
 #define SW_RESTORE 9
+#define WM_NCLBUTTONDOWN 0x00A1U
+#define WM_NCRBUTTONDOWN 0x00A4U
+#define HTCAPTION 2U
 #define WM_SYSCOMMAND 0x0112U
 #define SC_MOVE 0xF010U
 #define SC_MINIMIZE 0xF020U
 #define PM_REMOVE 1
 #define WM_DESTROY 0x0002U
+#define WM_ACTIVATE 0x0006U
 #define WM_NCCREATE 0x0081U
 #define WM_GETMINMAXINFO 0x0024U
 #define ERROR_HOOK_NEEDS_HMOD 1428UL
@@ -145,7 +155,7 @@ static int stack_balanced = 1;
     stack_balanced = stack_balanced && before_call == app_stack_pointer()
 
 /* What happened, in order: a CBT code as 0xC0nn, a message to a procedure as its number. */
-static unsigned long events[32];
+static unsigned long events[64];
 static unsigned long event_count;
 
 static void note(unsigned long event)
@@ -321,15 +331,20 @@ static void pump(void)
     }
 }
 
-static int heard(unsigned long code)
+static int times(unsigned long event)
 {
-    for (unsigned long index = 0; index < event_count && index < 32; index++) {
-        if (events[index] == (0xC000 | code)) {
-            return 1;
-        }
+    int found = 0;
+
+    for (unsigned long index = 0; index < event_count && index < 64; index++) {
+        found += events[index] == event;
     }
 
-    return 0;
+    return found;
+}
+
+static int heard(unsigned long code)
+{
+    return times(0xC000 | code) != 0;
 }
 
 /*
@@ -337,6 +352,62 @@ static int heard(unsigned long code)
  * window losing it; minimizing, with the command; a system command, and the
  * minimize it makes; a move. Each is asked, then refused.
  */
+/* The first press names a point of the caption, the second one of the client, which has no menu. */
+static void check_caption(void *a, void *b)
+{
+    int refused;
+
+    CALL(SetActiveWindow(b));
+    event_count = 0;
+    refuse_code = HCBT_ACTIVATE;
+    CALL(SendMessageA(a, WM_NCLBUTTONDOWN, HTCAPTION, 50L << 16 | 120L));
+    refused = heard(HCBT_ACTIVATE) && !heard(HCBT_SYSCOMMAND) && GetActiveWindow() == b;
+
+    event_count = 0;
+    refuse_code = HCBT_SYSCOMMAND;
+    CALL(SendMessageA(a, WM_NCLBUTTONDOWN, HTCAPTION, 50L << 16 | 120L));
+    refuse_code = -1;
+    if (refused && heard(HCBT_ACTIVATE) && heard_activate.fMouse != 0 && heard(HCBT_SYSCOMMAND) &&
+        heard_wparam[HCBT_SYSCOMMAND] == (SC_MOVE | HTCAPTION) && GetActiveWindow() == a) {
+        event_count = 0;
+        CALL(SendMessageA(b, WM_NCRBUTTONDOWN, HTCAPTION, 120L << 16 | 120L));
+        if (heard(HCBT_ACTIVATE) && heard_activate.fMouse != 0 && !heard(HCBT_SYSCOMMAND) &&
+            GetActiveWindow() == b) {
+            checks |= APP_GUI_CBT_CAPTION;
+        }
+    }
+}
+
+static void check_box(void *owner)
+{
+    int answer;
+
+    refuse_code = HCBT_CREATEWND;
+    CALL(answer = MessageBoxA(owner, "words", "title", 0));
+    refuse_code = -1;
+    if (answer == 0 && IsWindowEnabled(owner)) {
+        checks |= APP_GUI_CBT_BOX;
+    }
+}
+
+/*
+ * A window opened from its icon with its activation refused: it is asked for
+ * again for the focus, which so stays where it is; and the window is told all
+ * the same that it is active, for which DefWindowProcA asks once more.
+ */
+static int opens_unactivated(void *a, void *b)
+{
+    CALL(SetActiveWindow(b));
+    CALL(SetFocus(b));
+    event_count = 0;
+    refuse_code = HCBT_ACTIVATE;
+    CALL(ShowWindow(a, SW_RESTORE));
+    refuse_code = -1;
+
+    return !IsIconic(a) && GetActiveWindow() == b && GetFocus() == b &&
+           times(0xC000 | HCBT_ACTIVATE) == 3 && times(WM_ACTIVATE) == 1;
+}
+
 static void check_the_rest(void)
 {
     void *a;
@@ -391,10 +462,11 @@ static void check_the_rest(void)
         heard_wparam[HCBT_SYSCOMMAND] == SC_MINIMIZE) {
         event_count = 0;
         CALL(SendMessageA(a, WM_SYSCOMMAND, SC_MINIMIZE, 0));
-        if (heard(HCBT_SYSCOMMAND) && heard(HCBT_MINMAX) && IsIconic(a)) {
+        if (heard(HCBT_SYSCOMMAND) && heard(HCBT_MINMAX) && IsIconic(a) &&
+            opens_unactivated(a, b)) {
             checks |= APP_GUI_CBT_SYSCOMMAND;
         }
-        CALL(ShowWindow(a, SW_RESTORE));
+        CALL(SetActiveWindow(a));
     }
 
     /* Refused, the keyboard's move loop never starts: the pump would wait in it for keys. */
@@ -408,6 +480,8 @@ static void check_the_rest(void)
         checks |= APP_GUI_CBT_MOVESIZE;
     }
 
+    check_caption(a, b);
+    check_box(a);
     CALL(DestroyWindow(b));
     CALL(DestroyWindow(a));
 }

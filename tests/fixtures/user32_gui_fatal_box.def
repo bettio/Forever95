@@ -1,6 +1,7 @@
 LIBRARY USER32.dll
 EXPORTS
 FindWindowA@8
+MessageBoxA@16
 GetWindow@8
 GetWindowTextA@12
 GetClassNameA@12
