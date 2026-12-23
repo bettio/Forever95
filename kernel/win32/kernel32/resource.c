@@ -123,7 +123,8 @@ BOOL WINAPI k32_FreeResource(DWORD hResData)
  * numbered ones, each given to the callback with the module and the type as
  * the caller spelt them, until one answers 0, which is the enumeration's own
  * answer. A module without resources and a type it does not have are FALSE
- * with the last error left alone; a type that is no name is 87.
+ * with the last error left alone; a type that is no name is 87, and a module
+ * that is not there 126 (Q113RES no_module).
  *
  * A name past PE_RESOURCE_NAME_MAX, which FindResourceA would not find here
  * either, is left out. An exception the callback leaves alone ends the program
@@ -140,6 +141,7 @@ BOOL WINAPI k32_EnumResourceNamesA(DWORD hModule, const char *lpType, DWORD lpEn
         return FALSE;
     }
     if (!module_resources(module_of(hModule), &source)) {
+        thread_set_last_error(ERROR_MOD_NOT_FOUND);
         return FALSE;
     }
 

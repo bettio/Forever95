@@ -27,7 +27,6 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
 #define PARAMETER 0x12345678L
 #define ERROR_KEPT 0x4321UL
-#define TYPE_NAME_LONG 300
 
 typedef struct
 {
@@ -110,13 +109,7 @@ static void show(const char *label, void *module, const char *type, unsigned lon
 
 void mainCRTStartup(void)
 {
-    static char too_long[TYPE_NAME_LONG + 1];
     void *self = GetModuleHandleA(0);
-    unsigned long i;
-
-    for (i = 0; i < TYPE_NAME_LONG; i++) {
-        too_long[i] = 'A';
-    }
 
     show("all", self, RCDATA, 0);
     show("own", 0, RCDATA, 0);
@@ -124,6 +117,7 @@ void mainCRTStartup(void)
     show("named", self, "plants", 0);
     show("absent", self, BITMAPS, 0);
     show("unknown", self, "MINERALS", 0);
+    show("no_module", (void *) 0x00010000UL, RCDATA, 0);
 
     ExitProcess(0);
 }

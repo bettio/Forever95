@@ -6194,6 +6194,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: named LEAF -> 1 error 17185\r"
             "APP_STDOUT: absent -> 0 error 17185\r"
             "APP_STDOUT: unknown -> 0 error 17185\r"
+            "APP_STDOUT: no_module -> 0 error 126\r"
             "APP_EXIT: 0"
             "TEST_RESULT: PASS"
         REJECT
@@ -13698,6 +13699,15 @@ if(FOREVER95_GUI)
         DISK w95t_windows
         REPLACE "|f=tid|r=0x00000000|err=87" "|f=tid|r=0x0003000A|err=keep"
         SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|step\\|"
+        LABELS win32)
+
+    # EnumResourceNamesA over the probe's own resources (Q113RES): their order,
+    # the type as the caller spells it, a callback that stops, a type and a
+    # module that are not there. KERNEL32 holds no resources of its own here,
+    # so its version's one is left out.
+    forever95_add_w95t_test(Q113RES
+        "ff9dab72c0df6621a443b1d3ddaeb7709edcd9af985e76c80f38880cf44b3aad"
+        SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|f=kernel_version\\|" "\\|n=#1\\|"
         LABELS win32)
 
     # DCs of a window that another thread made, and then another program: given,
