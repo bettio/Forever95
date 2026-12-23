@@ -455,8 +455,7 @@ void user32_maximize_window(const GuiCall *call, uint32_t hwnd)
 
 /*
  * Where minimized windows are put off the screen once a shell asks for them
- * hidden (ARW_HIDE): never measured, the place Windows 95 is said to use
- * (PROVISIONAL, B4).
+ * hidden (ARW_HIDE), as Windows 95 puts them.
  */
 #define HIDDEN_ICON_PLACE 3000
 
@@ -707,9 +706,11 @@ void user32_minimize_window(const GuiCall *call, uint32_t hwnd)
  * activated before it is told where it went (Q41MDIB, restoretop:
  * WINDOWPOSCHANGING 0x8120, the activation, then WINDOWPOSCHANGED), and told
  * once more that it is active at the end, naming no window (Q95OWN rswr,
- * Q113ACT restored). A maximized one goes back where it was.
+ * Q113ACT restored). A maximized one goes back where it was. Without
+ * @p as_it_was a minimized one opens at its normal size, though it was
+ * maximized before, as Windows 95 opens one shown with SW_SHOWNORMAL.
  */
-void user32_restore_window(const GuiCall *call, uint32_t hwnd)
+static void restore(const GuiCall *call, uint32_t hwnd, bool as_it_was)
 {
     GuiWindow *window = user32_window(hwnd);
 
@@ -730,7 +731,7 @@ void user32_restore_window(const GuiCall *call, uint32_t hwnd)
         if (window == NULL || (window->style & WS_MINIMIZE) == 0) {
             return;
         }
-        if (window->restore_maximized) {
+        if (as_it_was && window->restore_maximized) {
             user32_maximize_window(call, hwnd);
             return;
         }
@@ -758,6 +759,16 @@ void user32_restore_window(const GuiCall *call, uint32_t hwnd)
     if (window != NULL) {
         user32_place_window(call, hwnd, window->restored, SWP_FRAMECHANGED | SWP_STATECHANGED);
     }
+}
+
+void user32_restore_window(const GuiCall *call, uint32_t hwnd)
+{
+    restore(call, hwnd, true);
+}
+
+void user32_normal_window(const GuiCall *call, uint32_t hwnd)
+{
+    restore(call, hwnd, false);
 }
 
 void user32_restore_for_new(const GuiCall *call, uint32_t hwnd)

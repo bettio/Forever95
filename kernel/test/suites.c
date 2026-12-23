@@ -6858,6 +6858,7 @@ static void run_gui_placement_checks(const SuiteContext *context)
         {"placement_far", APP_GUI_PLACEMENT_FAR},
         {"placement_kept", APP_GUI_PLACEMENT_KEPT},
         {"placement_made_minimized", APP_GUI_PLACEMENT_MADE_MINIMIZED},
+        {"placement_icon_opens", APP_GUI_PLACEMENT_ICON_OPENS},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));

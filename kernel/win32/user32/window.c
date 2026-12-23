@@ -2866,13 +2866,14 @@ void user32_show_or_hide(const GuiCall *call, uint32_t hwnd, bool shown)
 }
 
 /*
- * Another thread's top-level window is shown, hidden, minimized, maximized and
- * restored as the caller's own are, as TASKMAN restores another program's
- * minimized window: placed from here, its thread told by notices and never
- * called into, as SetWindowPos places one (PROVISIONAL, ADR-202).
- * SW_SHOWMAXIMIZED maximizes (Q80SHL arrange: am). A window that was hidden
- * answers 0 (Q01CREAT show); one that was visible answers 0x10 (Q80RISK exit:
- * 0x10).
+ * Another thread's top-level window is shown, hidden, minimized and restored
+ * to its normal size as the caller's own are, as TASKMAN restores another
+ * program's minimized window: placed from here, its thread told by notices and
+ * never called into, as SetWindowPos places one (PROVISIONAL, ADR-202). It is
+ * maximized by its own thread, which asks it first how large it may be
+ * (ADR-728). SW_SHOWMAXIMIZED maximizes (Q80SHL arrange: am). A window that
+ * was hidden answers 0 (Q01CREAT show); one that was visible answers 0x10
+ * (Q80RISK exit: 0x10).
  */
 /*
  * The commands that may minimize or restore a window wait for a shell's
@@ -2939,7 +2940,11 @@ BOOL user32_show_command(const GuiCall *call, uint32_t hWnd, LONG nCmdShow)
             (((nCmdShow == SW_RESTORE || nCmdShow == SW_SHOWNORMAL) &&
               (window->style & (WS_MAXIMIZE | WS_MINIMIZE)) != 0) ||
              (nCmdShow == SW_SHOWNOACTIVATE && (window->style & WS_MAXIMIZE) != 0))) {
-            user32_restore_window(call, hWnd);
+            if (nCmdShow == SW_SHOWNORMAL) {
+                user32_normal_window(call, hWnd);
+            } else {
+                user32_restore_window(call, hWnd);
+            }
         }
         window = user32_window(hWnd);
         if (window != NULL && window->visible && nCmdShow == SW_SHOWMAXIMIZED &&

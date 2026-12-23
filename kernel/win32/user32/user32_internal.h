@@ -1241,6 +1241,9 @@ void user32_text_changed(const GuiCall *call, uint32_t hwnd);
 /** @brief A maximized or minimized window back where it was, as SC_RESTORE and SW_RESTORE put it */
 void user32_restore_window(const GuiCall *call, uint32_t hwnd);
 
+/** @brief The same at the window's normal size, whatever a minimized one was: SW_SHOWNORMAL's */
+void user32_normal_window(const GuiCall *call, uint32_t hwnd);
+
 /** @brief A maximized MDI child back where it was as a new one is made, its caption drawn once */
 void user32_restore_for_new(const GuiCall *call, uint32_t hwnd);
 

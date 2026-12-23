@@ -1113,8 +1113,12 @@ BOOL WINAPI u32_SetWindowPlacement(DWORD hWnd, const WINDOWPLACEMENT *lpwndpl)
         }
         if ((window->style & WS_MINIMIZE) != 0) {
             window->restored = normal;
-            if (place.showCmd != SW_SHOWMINIMIZED) {
-                user32_restore_window(&call, hWnd);
+            /* How it opens, now or later, is this call's to say, whatever it was before. */
+            window->restore_maximized = false;
+            (void) user32_show_command(&call, hWnd, (LONG) place.showCmd);
+            window = user32_window(hWnd);
+            if (window != NULL && (window->style & WS_MINIMIZE) != 0) {
+                window->restore_maximized = (place.flags & WPF_RESTORETOMAXIMIZED) != 0;
             }
         } else if ((window->style & WS_MAXIMIZE) != 0) {
             window->restored = normal;
