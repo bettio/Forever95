@@ -24,9 +24,11 @@ extern "C" {
  * Every exclusive reservation can split one entry in two. The bootloader places
  * each module on a page boundary, so a boot with the full 128 modules leaves a
  * free gap after nearly every one of them before anything else is reserved.
- * This covers that with the same room to fragment that startup had before.
+ * After it, each run of free frames is an entry, and programs that come and go
+ * leave many: a range given back when the table is full is lost until the next
+ * boot, so there is room for 4096 (ADR-638).
  */
-#define PHYS_AVAILABLE_CAPACITY 320
+#define PHYS_AVAILABLE_CAPACITY 4096
 
 /*
  * ADR-007: the kernel links at 1 MiB because everything below it belongs to
@@ -133,11 +135,19 @@ bool phys_is_range_available(const PhysAllocator *allocator, PhysRange range);
  */
 bool phys_is_range_usable(const PhysAllocator *allocator, PhysRange range);
 
+/** @brief The bytes of the whole frames that hold @p size */
+static inline uint64_t phys_whole_frames(uint64_t size)
+{
+    return (size + PHYS_FRAME_SIZE - 1U) & ~(uint64_t) (PHYS_FRAME_SIZE - 1U);
+}
+
 /**
  * @brief Reserve an aligned range of free memory
  *
  * Allocation takes the highest range that fits, which keeps allocations away
- * from the low addresses where PE images want to load.
+ * from the low addresses where PE images want to load. One aligned to a frame,
+ * or to more, is whole frames, phys_whole_frames of what was asked: whoever
+ * gives it back from its address and size gives back as many.
  *
  * @param size Bytes required, must be non-zero
  * @param alignment Required alignment in bytes, must be a power of two

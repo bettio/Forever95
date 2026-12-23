@@ -158,6 +158,18 @@ phys_error_t phys_allocate_aligned_range_below(PhysAllocator *allocator, uint32_
         return PhysInvalidRange;
     }
 
+    /*
+     * Whoever asks for a frame's alignment gets whole frames. The rest of the
+     * last one would be free but no use to the next, and an entry of the table
+     * for as long as the range is held.
+     */
+    if (alignment >= PHYS_FRAME_SIZE) {
+        if (phys_whole_frames(size) > UINT32_MAX) {
+            return PhysNoMemory;
+        }
+        size = (uint32_t) phys_whole_frames(size);
+    }
+
     bool found = false;
     PhysRange best = {0, 0};
 

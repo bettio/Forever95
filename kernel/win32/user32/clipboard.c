@@ -102,7 +102,7 @@ static uint8_t *take_room(void *context, uint32_t size)
 
 static void give_room(void *context, uint8_t *bytes, uint32_t size)
 {
-    PhysRange range = {virt_to_phys_kernel_direct(bytes), size};
+    PhysRange range = {virt_to_phys_kernel_direct(bytes), (uint32_t) phys_whole_frames(size)};
 
     (void) phys_release_range(context, range);
 }

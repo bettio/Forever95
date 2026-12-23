@@ -267,6 +267,51 @@ static void test_allocation_below(void)
 }
 
 /*
+ * A range aligned to a frame is whole frames, whatever was asked: a picture of
+ * some bytes, and hundreds of them, leave no scraps between them, which would
+ * each take an entry of the free set and at last lose memory given back.
+ */
+static void test_whole_frames(void)
+{
+    static PhysRange pictures[1000];
+    PhysAllocator allocator;
+    PhysRange small;
+    bool whole = true;
+    bool back = true;
+
+    with_one_region(&allocator);
+
+    uint64_t bytes = phys_available_bytes(&allocator);
+
+    for (uint32_t i = 0; i < 1000; i++) {
+        whole = whole &&
+                phys_allocate_aligned_range(&allocator, 1 + i, 0x1000, &pictures[i]) == PhysOk &&
+                pictures[i].size == 0x1000;
+    }
+    host_expect("a picture of some bytes takes a frame", whole);
+    host_expect_u64("no scrap between a thousand", phys_available_count(&allocator), 1);
+    for (uint32_t i = 0; i < 1000; i += 2) {
+        back = back && phys_release_range(&allocator, pictures[i]) == PhysOk;
+    }
+    host_expect("every other one given back", back);
+    for (uint32_t i = 1; i < 1000; i += 2) {
+        back = back && phys_release_range(&allocator, pictures[i]) == PhysOk;
+    }
+    host_expect("and the rest", back);
+    host_expect_u64("every byte there again", phys_available_bytes(&allocator), bytes);
+
+    host_expect("one byte past a frame is two frames",
+                phys_allocate_aligned_range(&allocator, 0x1001, 0x1000, &small) == PhysOk &&
+                    small.size == 0x2000);
+    host_expect("a smaller alignment keeps its size",
+                phys_allocate_aligned_range(&allocator, 0x123, 0x10, &small) == PhysOk &&
+                    small.size == 0x123);
+    host_expect("no size past the last frame",
+                phys_allocate_aligned_range(&allocator, 0xFFFFF001U, 0x1000, &small) ==
+                    PhysNoMemory);
+}
+
+/*
  * The free set is the allocator's only state, so running out of room for it
  * has to be reported rather than silently dropping a reservation.
  */
@@ -319,6 +364,7 @@ void test_phys(void)
     test_unmanaged_and_invalid();
     test_allocation();
     test_allocation_below();
+    test_whole_frames();
     test_metadata_exhaustion();
     test_free_frames();
 }
