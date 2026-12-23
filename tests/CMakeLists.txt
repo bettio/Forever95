@@ -114,6 +114,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/f95/f95_elf.c"
         "${CMAKE_SOURCE_DIR}/programs/f95/f95_layout.c"
         "${CMAKE_SOURCE_DIR}/programs/f95/f95_info.c"
+        "${CMAKE_SOURCE_DIR}/programs/f95/f95_vectors.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_f95_boot.c"
         "${CMAKE_SOURCE_DIR}/programs/setup/cab.c"
         "${CMAKE_SOURCE_DIR}/programs/setup/cab_inflate.c"
@@ -1198,7 +1199,7 @@ set_tests_properties(tools.foreign_files PROPERTIES
 set(FOREVER95_DOS_DIR "${CMAKE_BINARY_DIR}/dos")
 set(dos_outputs "")
 foreach(program HELLO.COM HELLO.EXE VECTORS.COM FAULT.COM SPIN.EXE FILES.COM DIRS.COM NOOUT.COM
-        EX80.COM EXFF.COM RC.COM)
+        EX80.COM EXFF.COM RC.COM HOOK10.COM)
     string(TOLOWER "${program}" stem)
     string(REPLACE "." "_" stem "${stem}")
     add_custom_command(
@@ -9944,6 +9945,19 @@ if(FOREVER95_GUI)
         forever95_f95_test_files(KIND freedos OUT_VARIABLE f95_freedos_files)
         forever95_add_f95_test(NAME runtime.f95_freedos DISK f95_freedos
                                FILE ${f95_freedos_files} ${f95_mode_steps})
+    endif()
+    # F95 with a resident program in front of INT 10h, which waits in it for a
+    # tick that comes only while DOS runs (ADR-605): F95 gives the video BIOS's
+    # interrupt back before it starts the kernel.
+    if(f95_freedos_disk)
+        forever95_add_f95_test(
+            NAME runtime.f95_resident DISK f95_freedos
+            FILE ${f95_freedos_files}
+                 "C:\\AUTOEXEC.BAT=${CMAKE_CURRENT_SOURCE_DIR}/disks/f95_resident_autoexec.bat"
+                 "C:\\HOOK10.COM=${FOREVER95_DOS_DIR}/HOOK10.COM"
+            BOOT_DONE "1:RUN: waiting for input"
+            TIMEOUT 90
+            EXPECT "F95: the video BIOS's interrupt is its own again" "INIT: starting SHELL.EXE")
     endif()
     # F95 under a memory manager (ADR-464): FreeDOS in virtual 8086 mode under
     # JEMM386. With VCPI turned off F95 says it cannot start, its words sent

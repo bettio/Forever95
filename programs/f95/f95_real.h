@@ -18,6 +18,7 @@
 #include <stdint.h>
 
 #include "dos16.h"
+#include "f95_vectors.h"
 
 /* The XMS driver's registers in and out, each in a 32-bit field. */
 typedef struct F95XmsRegisters
@@ -49,6 +50,8 @@ bool f95_a20_on(void);
 uint32_t f95_bios_conventional_kb(void);
 bool f95_bios_e801(uint32_t *below_16m_kb, uint32_t *above_16m_blocks);
 bool f95_bios_extended_kb(uint32_t *kb);
+F95Vector f95_vector(uint32_t number);
+void f95_vector_put(F95Vector vector);
 
 /* real.c: the XMS driver */
 bool f95_xms_find(void);

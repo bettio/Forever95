@@ -66,6 +66,7 @@
 #define VBE_VERSION_2 0x0200U
 #define VBE_VERSION_3 0x0300U
 #define VBE_MODES_MAX 128
+#define VIDEO_INTERRUPT 0x10U
 #define VBE_SUPPORTED 0x0001U
 #define VBE_GRAPHICS 0x0010U
 #define VBE_LINEAR 0x0080U
@@ -102,6 +103,10 @@ typedef struct Boot
     uint8_t vbe_controller[512];
     uint8_t vbe_mode_info[256];
     uint16_t vbe_modes[VBE_MODES_MAX];
+    /* The BIOS's interrupts DOS kept, and what was in their places meanwhile. */
+    F95Vector bios[F95_VECTORS_COUNT];
+    F95Vector resident[F95_VECTORS_COUNT];
+    uint32_t vectors_len;
     uint8_t buffer[CHUNK] __attribute__((aligned(4)));
     bool vcpi;
     uint8_t vcpi_switch[VCPI_SWITCH_SIZE] __attribute__((aligned(4)));
@@ -911,6 +916,34 @@ static bool vcpi_ready(uint32_t linear)
     return true;
 }
 
+/*
+ * The BIOS's interrupts are its own again (f95_vectors.h): the last thing
+ * before the kernel, as DOS's own services may go through what is resident.
+ */
+static void give_interrupts_back(void)
+{
+    uint8_t table[F95_VECTORS_SIZE];
+
+    dos16_far_read(F95_VECTORS_AT, table, sizeof(table));
+    boot.vectors_len = f95_vectors_read(table, boot.bios);
+    for (uint32_t i = 0; i < boot.vectors_len; i++) {
+        boot.resident[i] = f95_vector(boot.bios[i].number);
+        f95_vector_put(boot.bios[i]);
+        if (boot.bios[i].number == VIDEO_INTERRUPT &&
+            boot.bios[i].handler != boot.resident[i].handler) {
+            dos16_serial_line("F95: the video BIOS's interrupt is its own again");
+        }
+    }
+}
+
+/* DOS goes on after all, with what is resident in it. */
+static void take_interrupts_again(void)
+{
+    for (uint32_t i = 0; i < boot.vectors_len; i++) {
+        f95_vector_put(boot.resident[i]);
+    }
+}
+
 int dos16_main(void)
 {
     Dos16Text text;
@@ -992,12 +1025,14 @@ int dos16_main(void)
         dos16_say("F95: the display's mode could not be set");
         return 1;
     }
+    give_interrupts_back();
     if (boot.vcpi) {
         uint32_t linear = dos16_segment() << 4;
 
         dos16_serial_line("F95: starting the kernel through VCPI");
         f95_vcpi_switch(linear + (uint32_t) (uintptr_t) boot.vcpi_switch,
                         linear + (uint32_t) (uintptr_t) boot.go);
+        take_interrupts_again();
         release_staging();
         dos16_say("F95: cannot switch to protected mode through the memory manager's VCPI");
         return 1;

@@ -351,6 +351,27 @@ bool f95_bios_extended_kb(uint32_t *kb)
     return !failed && *kb != 0;
 }
 
+F95Vector f95_vector(uint32_t number)
+{
+    F95Vector vector = {number, 0};
+
+    dos16_far_read(number * 4U, &vector.handler, sizeof(vector.handler));
+
+    return vector;
+}
+
+/* One store: an interrupt meanwhile finds the old handler or the new one, never half of each. */
+void f95_vector_put(F95Vector vector)
+{
+    __asm__ volatile("pushw %%es\n\t"
+                     "movw %w2, %%es\n\t"
+                     "movl %1, %%es:(%0)\n\t"
+                     "popw %%es"
+                     :
+                     : "r"(vector.number * 4U), "r"(vector.handler), "r"(0U)
+                     : "memory");
+}
+
 bool f95_xms_find(void)
 {
     uint32_t ax;

@@ -14,6 +14,7 @@
 #include "f95_info.h"
 #include "f95_layout.h"
 #include "f95_list.h"
+#include "f95_vectors.h"
 #include "multiboot1.h"
 #include "physmap.h"
 
@@ -426,8 +427,48 @@ static void check_info(void)
     physmap_set_offset(0);
 }
 
+/* What FreeDOS and MS-DOS 7.1 had at 0070:0100 on QEMU's PC, byte for byte. */
+static const uint8_t dos_vectors[F95_VECTORS_SIZE] = {
+    0x10, 0x3F, 0x56, 0x00, 0xC0, 0x13, 0xFE, 0xE3, 0x00, 0xF0, 0x15, 0x59, 0xF8,
+    0x00, 0xF0, 0x19, 0xF2, 0xE6, 0x00, 0xF0, 0x1B, 0x53, 0xFF, 0x00, 0xF0,
+};
+
+static void check_vectors(void)
+{
+    F95Vector out[F95_VECTORS_COUNT];
+    uint8_t table[F95_VECTORS_SIZE];
+
+    host_expect_u32("vectors.all", f95_vectors_read(dos_vectors, out), 5);
+    host_expect_u32("vectors.video", out[0].number, 0x10);
+    host_expect_u32("vectors.video_handler", out[0].handler, 0xC000563FU);
+    host_expect_u32("vectors.last", out[4].number, 0x1B);
+    host_expect_u32("vectors.last_handler", out[4].handler, 0xF000FF53U);
+
+    /* A boot loader's INT 13h, in memory, is not the BIOS's: the others are given all the same. */
+    memcpy(table, dos_vectors, sizeof(table));
+    table[8] = 0x00;
+    table[9] = 0x9F;
+    host_expect_u32("vectors.in_memory", f95_vectors_read(table, out), 4);
+    host_expect_u32("vectors.in_memory_next", out[1].number, 0x15);
+
+    /* Just below the ROMs, their first byte, their last, and past 1 MiB. */
+    memcpy(table, dos_vectors, sizeof(table));
+    memcpy(table + 1, "\x0F\x00\xFF\xBF", 4);
+    memcpy(table + 6, "\x00\x00\x00\xC0", 4);
+    memcpy(table + 11, "\x0F\x00\xFF\xFF", 4);
+    memcpy(table + 16, "\x10\x00\xFF\xFF", 4);
+    host_expect_u32("vectors.bounds", f95_vectors_read(table, out), 3);
+    host_expect_u32("vectors.bounds_first", out[0].number, 0x13);
+    host_expect_u32("vectors.bounds_last", out[1].number, 0x15);
+
+    memcpy(table, dos_vectors, sizeof(table));
+    table[20] = 0x1C;
+    host_expect_u32("vectors.another_table", f95_vectors_read(table, out), 0);
+}
+
 void test_f95_boot(void)
 {
+    check_vectors();
     check_list_read();
     check_list_refusals();
     check_list_lines();
