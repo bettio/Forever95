@@ -24619,10 +24619,10 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # SHELL.EXE used as a person would (ADR-186): its taskbar and work area,
     # a program started from its Start menu, each window brought to the
-    # front by its button, and Shut Down. A build with Windows 95's pictures
-    # has Windows 95's logo on the Start button.
+    # front by its button, and Shut Down. Where the shell is drawn in Windows
+    # 95's pictures, the Start button has Windows 95's logo.
     set(gui_shell_pictures "")
-    if(FOREVER95_WIN95_ASSETS)
+    if(FOREVER95_WIN95_ASSETS AND EXISTS "${FOREVER95_WIN95_ASSETS}/shell/MANIFEST")
         set(gui_shell_pictures DEFINES WINDOWS_95_PICTURES)
     endif()
     forever95_build_pe_fixture(
@@ -25489,7 +25489,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # help in the status bar, Help's About and what it calls the system, in
     # Windows 95's words with its assets (ADR-610), and the toolbar kept.
     set(folder_bars_words "")
-    if(FOREVER95_WIN95_ASSETS)
+    if(FOREVER95_WIN95_ASSETS AND EXISTS "${FOREVER95_WIN95_ASSETS}/shell/MANIFEST")
         set(folder_bars_words DEFINES WINDOWS_95_ABOUT)
     endif()
     forever95_build_pe_fixture(

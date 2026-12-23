@@ -224,14 +224,24 @@ __declspec(dllimport) void *__stdcall MapViewOfFile(void *hFileMappingObject,
 #define BAR_TOP 452
 #define BAR_MIDDLE (BAR_TOP + 15)
 #define START_X 29
-/* The Start button's picture, and two of the ribbon's pixels in it: coral left, sky right. */
+/*
+ * The Start button's picture and two pixels of it: the ribbon's coral and
+ * sky, or the red and black of Windows 95's logo in a local build with its
+ * pictures. Only the colours differ, so that every build makes the calls the
+ * import lists name.
+ */
 #define LOGO_X 6
 #define LOGO_Y 459
-#define RIBBON_ROW 7
-#define RIBBON_CORAL_X 2
-#define RIBBON_CORAL 0x004F5BE6UL
-#define RIBBON_SKY_X 13
-#define RIBBON_SKY 0x00CB9C57UL
+#define LOGO_ROW 7
+#define LOGO_LEFT_X 2
+#define LOGO_RIGHT_X 13
+#ifdef WINDOWS_95_PICTURES
+#define LOGO_LEFT 0x000000FFUL
+#define LOGO_RIGHT 0x00000000UL
+#else
+#define LOGO_LEFT 0x004F5BE6UL
+#define LOGO_RIGHT 0x00CB9C57UL
+#endif
 #define FIRST_BUTTON_X 122
 #define FOURTH_BUTTON_X 506
 /* With three buttons, 160 wide, the band is free from x 549 to 571. */
@@ -581,20 +591,15 @@ static int class_is(void *window, const char *name)
     return name[at] == '\0' && found[at] == '\0';
 }
 
-/* A local build with Windows 95's pictures has Windows 95's logo there. */
 static int logo_right(void)
 {
-#ifdef WINDOWS_95_PICTURES
-    return 1;
-#else
     void *screen = GetDC(0);
-    int right = GetPixel(screen, LOGO_X + RIBBON_CORAL_X, LOGO_Y + RIBBON_ROW) == RIBBON_CORAL &&
-                GetPixel(screen, LOGO_X + RIBBON_SKY_X, LOGO_Y + RIBBON_ROW) == RIBBON_SKY;
+    int right = GetPixel(screen, LOGO_X + LOGO_LEFT_X, LOGO_Y + LOGO_ROW) == LOGO_LEFT &&
+                GetPixel(screen, LOGO_X + LOGO_RIGHT_X, LOGO_Y + LOGO_ROW) == LOGO_RIGHT;
 
     ReleaseDC(0, screen);
 
     return right;
-#endif
 }
 
 /*
