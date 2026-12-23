@@ -2496,30 +2496,19 @@ static uint32_t lay_out_names(CreatePayload *payload, const User32Create *reques
  * (PROVISIONAL: Q100CBT).
  */
 static bool cbt_refuses(const GuiCall *call, uint32_t hwnd, const CreatePayload *creation,
-                        uint32_t creation_size, bool mdi)
+                        uint32_t creation_size)
 {
     CbtCreatePayload payload;
     uint32_t size = (uint32_t) sizeof(CBT_CREATEWNDA) + creation_size;
     uint32_t address = process_call_user_payload_address(size);
 
+    /*
+     * Both payloads end at one address, whole words below the program's
+     * stack, so what the creation's own points at inside itself is here too.
+     */
     memset(&payload, 0, sizeof(payload));
     memcpy(&payload.create, creation, creation_size);
     payload.cbt.lpcs = address + sizeof(CBT_CREATEWNDA);
-    if (creation_size > sizeof(CREATESTRUCTA)) {
-        uint32_t was = process_call_user_payload_address(creation_size);
-        uint32_t moved = payload.cbt.lpcs - was;
-
-        if (mdi) {
-            payload.create.lpCreateParams += moved;
-        }
-        /* Only names inside the payload move with it; one in a global block stays. */
-        if (payload.create.lpszName - was < creation_size) {
-            payload.create.lpszName += moved;
-        }
-        if (payload.create.lpszClass - was < creation_size) {
-            payload.create.lpszClass += moved;
-        }
-    }
 
     return user32_cbt(call, USER32_HCBT_CREATEWND, hwnd, 0, &payload, size) != 0;
 }
@@ -2661,7 +2650,7 @@ static uint32_t create_window(const GuiCall *call, const User32Create *request,
 
     uint32_t payload_size = lay_out_names(&payload, request, name_block);
 
-    if (cbt_refuses(call, hwnd, &payload, payload_size, request->mdi != NULL)) {
+    if (cbt_refuses(call, hwnd, &payload, payload_size)) {
         if (user32_window(hwnd) != NULL) {
             discard(hwnd);
         }

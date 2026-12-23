@@ -305,6 +305,7 @@ _Static_assert(sizeof(DELETEITEMSTRUCT) == 20, "DELETEITEMSTRUCT is 20 bytes");
 _Static_assert(offsetof(WNDCLASSA, lpszClassName) == 36, "the class name is last");
 _Static_assert(sizeof(WNDCLASSEXA) == 48, "WNDCLASSEXA is 48 bytes");
 _Static_assert(sizeof(CREATESTRUCTA) == 48, "CREATESTRUCTA is 48 bytes");
+_Static_assert(sizeof(CBT_CREATEWNDA) == 8, "CBT_CREATEWNDA is 8 bytes");
 _Static_assert(offsetof(CREATESTRUCTA, cy) == 16, "the size comes before the position");
 _Static_assert(offsetof(CREATESTRUCTA, dwExStyle) == 44, "the extended style is last");
 _Static_assert(sizeof(MDICREATESTRUCTA) == 36, "MDICREATESTRUCTA is 36 bytes");
