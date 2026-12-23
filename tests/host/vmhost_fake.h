@@ -50,10 +50,16 @@ typedef struct
     /* The arena's bytes handed out, from its start, and how many times some were given back. */
     uint32_t reserved;
     uint32_t released;
+    /* The last place given back, and the last cut short, with the size it was cut to. */
+    uint32_t released_at;
+    uint32_t shrunk_at;
+    uint32_t shrunk_to;
     /* Descriptor sets and clears asked, and whether the next set is refused as the kernel can. */
     uint32_t sets;
     uint32_t clears;
     bool refuse_sets;
+    /* Protected-mode code too finds in the arena what was handed out, and nothing past it. */
+    bool only_given;
     const VmhostFakeStep *steps;
     uint32_t count;
     uint32_t taken;

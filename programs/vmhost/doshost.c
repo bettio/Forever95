@@ -1412,6 +1412,7 @@ void mainCRTStartup(void)
     CommandSplit split;
     DosProgram given;
     DosLoaded loaded;
+    DpmiAmounts dpmi_amounts;
 
     if (!foreign_program(&program)) {
         ExitProcess(EXIT_NO_PROGRAM);
@@ -1561,7 +1562,9 @@ void mainCRTStartup(void)
     host.machine.mouse = &host.mouse;
     xms_start(&host.xms, pif || primary ? settings.xms_kilobytes : XMS_NO_LIMIT);
     host.machine.xms = &host.xms;
-    dpmi_start(&host.dpmi, &dpmi_os, NULL, &dos);
+    dpmi_amounts.machine = extended_kilobytes();
+    dpmi_amounts.limit = pif || primary ? settings.dpmi_kilobytes : DPMI_NO_LIMIT;
+    dpmi_start(&host.dpmi, &dpmi_os, NULL, &dos, &host.memory, &dpmi_amounts);
     host.machine.dpmi = &host.dpmi;
 
     BOOL ran = cpu_run(&vm, &loaded.regs);

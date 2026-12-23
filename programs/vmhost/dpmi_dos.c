@@ -62,6 +62,13 @@ static cpu_next_t dos_call(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
     case 0x62:
         dos_set_word(&regs->ebx, client->psp_selector);
         return CpuGoOn;
+    /* Memory past the megabyte, where real mode's calls give DOS's own (D3MEM). */
+    case 0x48:
+    case 0x49:
+    case 0x4A:
+        (void) dpmi_program_memory(dpmi, vm, regs);
+        dos_note_failure(dos, regs);
+        return CpuGoOn;
     default:
         break;
     }

@@ -45,6 +45,9 @@ static Vm vm;
 static VmhostFake fake;
 static Dos dos;
 static Dpmi dpmi;
+/* DOS's chain, which only the memory calls walk (host.vmhost_dpmi_memory). */
+static DosMemory dpmi_chain;
+static const DpmiAmounts dpmi_amounts = {0, DPMI_NO_LIMIT};
 static uint32_t dpmi_held;
 static uint32_t dpmi_takes;
 /* Which of the host's requests for memory finds none, counted from 1; 0 for none of them. */
@@ -149,7 +152,7 @@ static void dpmi_begin(void)
     dpmi_dos_waits = false;
     dpmi_says = 0;
     dos_start(&vm, &dos, &dpmi_dos_os, NULL, DPMI_PSP);
-    dpmi_start(&dpmi, &dpmi_test_os, NULL, &dos);
+    dpmi_start(&dpmi, &dpmi_test_os, NULL, &dos, &dpmi_chain, &dpmi_amounts);
     host_expect("the host's code laid", dpmi_lay(&vm));
     /* The environment's block, whose header says 'M' and how many paragraphs it has. */
     fake.memory[(DPMI_ENVIRONMENT - 1U) * 16U] = 'M';

@@ -69,9 +69,6 @@
 #define MOVE_SOURCE 4U
 #define MOVE_DESTINATION 10U
 
-/* A move goes through the host a piece at a time, which lets its two ends overlap. */
-#define PIECE 4096U
-
 static void set_word(uint32_t *reg, uint32_t value)
 {
     *reg = (*reg & 0xFFFF0000U) | (value & OFFSET_MASK);
@@ -188,26 +185,6 @@ static void free_block(DosXms *xms, Vm *vm, GuestRegs *regs)
     answer(regs, ERROR_NONE);
 }
 
-/* @p size bytes from one linear address to another, which may overlap. */
-static bool copy(Vm *vm, uint32_t to, uint32_t from, uint32_t size)
-{
-    static uint8_t piece[PIECE];
-    bool backwards = to > from;
-
-    for (uint32_t done = 0; done < size;) {
-        uint32_t count = size - done < PIECE ? size - done : PIECE;
-        uint32_t at = backwards ? size - done - count : done;
-
-        if (!vm->backend->read(vm, from + at, piece, count) ||
-            !vm->backend->write(vm, to + at, piece, count)) {
-            return false;
-        }
-        done += count;
-    }
-
-    return true;
-}
-
 /* 0Fh and 8Fh: the block's first bytes kept, its handle too. */
 static void resize(DosXms *xms, Vm *vm, GuestRegs *regs, uint32_t kilobytes)
 {
@@ -232,7 +209,7 @@ static void resize(DosXms *xms, Vm *vm, GuestRegs *regs, uint32_t kilobytes)
 
     uint32_t kept = kilobytes < block->kilobytes ? kilobytes : block->kilobytes;
 
-    if (!copy(vm, linear, block->linear, kept * KILOBYTE)) {
+    if (!cpu_memory_copy(vm, linear, block->linear, kept * KILOBYTE)) {
         give_memory(vm, linear);
         answer(regs, ERROR_NO_MEMORY);
         return;
@@ -311,7 +288,7 @@ static void move(DosXms *xms, Vm *vm, GuestRegs *regs)
         error = move_end(xms, request + MOVE_DESTINATION, size, ERROR_DESTINATION,
                          ERROR_DESTINATION_OFFSET, &to);
     }
-    if (error == ERROR_NONE && !copy(vm, to, from, size)) {
+    if (error == ERROR_NONE && !cpu_memory_copy(vm, to, from, size)) {
         error = ERROR_LENGTH;
     }
     if (error != ERROR_NONE) {

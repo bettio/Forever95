@@ -23,6 +23,7 @@
 
 #include "cpu.h"
 #include "dos.h"
+#include "dos_memory.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -36,6 +37,16 @@ typedef struct
     void (*give)(void *context, void *memory);
 } DpmiOs;
 
+/* The limit of a program whose settings give none. */
+#define DPMI_NO_LIMIT 0xFFFFFFFFU
+
+/* The memory past the megabyte, in kilobytes: the machine's, and the most the clients may have. */
+typedef struct
+{
+    uint32_t machine;
+    uint32_t limit;
+} DpmiAmounts;
+
 typedef struct DpmiClient DpmiClient;
 typedef struct DpmiLevel DpmiLevel;
 
@@ -45,6 +56,8 @@ typedef struct
     const DpmiOs *os;
     void *os_context;
     Dos *dos;
+    DosMemory *memory;
+    DpmiAmounts amounts;
     /* The newest client, whose code runs; the one under it waits for its child to end. */
     DpmiClient *client;
     /* What is to go on when the code running now returns to the host, the newest first. */
@@ -57,8 +70,13 @@ typedef struct
     uint32_t said[256 / 32];
 } Dpmi;
 
-/** @brief A host for @p dos's programs, its code not yet in the guest's memory (dpmi_lay) */
-void dpmi_start(Dpmi *dpmi, const DpmiOs *os, void *os_context, Dos *dos);
+/**
+ * @brief A host for @p dos's programs, whose memory below 640 KB is
+ *        @p memory's to give and past the megabyte @p amounts; its code is
+ *        not yet in the guest's memory (dpmi_lay)
+ */
+void dpmi_start(Dpmi *dpmi, const DpmiOs *os, void *os_context, Dos *dos, DosMemory *memory,
+                const DpmiAmounts *amounts);
 
 /** @brief The host's code written into the ROM's segment; false when it could not be */
 bool dpmi_lay(Vm *vm);

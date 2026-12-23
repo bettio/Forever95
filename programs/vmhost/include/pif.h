@@ -56,6 +56,8 @@ typedef struct
     bool close_on_exit;
     /* The 386 section's most kilobytes of extended memory; PIF_NO_LIMIT, and with no such section. */
     uint16_t xms_kilobytes;
+    /* The same of a DPMI client's memory, which Windows 95's section has, 0 there for none. */
+    uint16_t dpmi_kilobytes;
     /* Whether the file has Windows 95's section; what follows is from it. */
     bool has_window;
     /* A running program is asked about before its window's close ends it. */

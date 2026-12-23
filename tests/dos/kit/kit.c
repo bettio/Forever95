@@ -120,6 +120,20 @@ const char *dos_option(char letter)
     return 0;
 }
 
+int dos_flag(char letter)
+{
+    const char *tail = dos_tail();
+    int i;
+
+    for (i = 0; tail[i] != '\0'; i++) {
+        if (tail[i] == '/' && (tail[i + 1] & 0x5F) == letter) {
+            return 1;
+        }
+    }
+
+    return 0;
+}
+
 const char *dos_argument(void)
 {
     int i = 0;

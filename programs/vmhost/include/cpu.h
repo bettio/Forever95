@@ -150,6 +150,8 @@ typedef struct
     bool (*entries_make)(Vm *vm, uint16_t first_index, uint32_t count, CpuEntries *out);
     /* The bytes a program may still be given of that memory; NULL where nothing asks. */
     uint32_t (*memory_free)(Vm *vm);
+    /* What is at @p linear cut to its first @p size bytes, whole pages: the rest is free again. */
+    void (*memory_shrink)(Vm *vm, uint32_t linear, uint32_t size);
 } CpuBackend;
 
 /* What leaves guest code, for the layer above to serve. */
@@ -368,6 +370,9 @@ bool cpu_interrupt_enter(Vm *vm, GuestRegs *regs, uint16_t segment, uint32_t off
  * @return false when there are none, and nothing was taken
  */
 bool cpu_memory_take(Vm *vm, uint32_t size, uint32_t *linear_out);
+
+/** @brief Copy @p size bytes of guest memory by linear address, to a place that may overlap them */
+bool cpu_memory_copy(Vm *vm, uint32_t to, uint32_t from, uint32_t size);
 
 /** @brief The callout for one step's event; a step that has none stops. */
 cpu_next_t cpu_serve(Vm *vm, cpu_step_t step, const CpuEvent *event, GuestRegs *regs);

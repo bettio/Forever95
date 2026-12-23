@@ -97,6 +97,8 @@ const char *dos_option(char letter);
 const char *dos_argument(void);
 /* The command tail as PSP:80h holds it, NUL-ended. */
 const char *dos_tail(void);
+/* Whether the tail has the switch /letter, with a value or without. */
+int dos_flag(char letter);
 
 /* A line: dos_line starts it, the others add fields, dos_flush ends it. */
 void dos_line(const char *tag);

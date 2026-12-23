@@ -235,6 +235,20 @@ static void memory_release(Vm *vm, uint32_t linear)
     }
 }
 
+/* The block's size falls with it: a copy must not reach what is no memory any more. */
+static void memory_shrink(Vm *vm, uint32_t linear, uint32_t size)
+{
+    (void) vm;
+    for (HighBlock *high = high_blocks; high != NULL; high = high->next) {
+        if (high->linear == linear && size < high->size) {
+            (void) VirtualFree((void *) (uintptr_t) (linear + size), high->size - size,
+                               MEM_DECOMMIT);
+            high->size = size;
+            return;
+        }
+    }
+}
+
 /* The megabyte has none: its first byte would be a null pointer. */
 static void *host_at(Vm *vm, uint32_t linear, uint32_t size)
 {
@@ -262,7 +276,8 @@ static const CpuBackend v86_backend = {.step = run_step,
                                        .memory_commit = memory_commit,
                                        .memory_release = memory_release,
                                        .host_at = host_at,
-                                       .memory_free = memory_free};
+                                       .memory_free = memory_free,
+                                       .memory_shrink = memory_shrink};
 
 bool v86_start(Vm *vm)
 {

@@ -21,6 +21,8 @@
 #define DESCRIPTOR_BIG 0x00400000U
 #define DESCRIPTOR_GRANULAR 0x00800000U
 #define SELECTOR_TABLE 0x0004U
+/* What goes from one place in guest memory to another at a time. */
+#define COPY_PIECE 4096U
 
 bool cpu_linear(uint16_t segment, uint32_t offset, uint32_t size, uint32_t *linear_out)
 {
@@ -339,6 +341,26 @@ bool cpu_memory_take(Vm *vm, uint32_t size, uint32_t *linear_out)
     if (!vm->backend->memory_commit(vm, *linear_out, size)) {
         vm->backend->memory_release(vm, *linear_out);
         return false;
+    }
+
+    return true;
+}
+
+/* A piece at a time through the host, from the end that is not written over first. */
+bool cpu_memory_copy(Vm *vm, uint32_t to, uint32_t from, uint32_t size)
+{
+    static uint8_t piece[COPY_PIECE];
+    bool backwards = to > from;
+
+    for (uint32_t done = 0; done < size;) {
+        uint32_t count = size - done < COPY_PIECE ? size - done : COPY_PIECE;
+        uint32_t at = backwards ? size - done - count : done;
+
+        if (!vm->backend->read(vm, from + at, piece, count) ||
+            !vm->backend->write(vm, to + at, piece, count)) {
+            return false;
+        }
+        done += count;
     }
 
     return true;

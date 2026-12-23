@@ -17,7 +17,6 @@
 #include <stddef.h>
 
 #include "dos_calls.h"
-#include "dos_memory.h"
 #include "segments.h"
 
 #define OPCODE_HLT 0xF4U
@@ -53,11 +52,14 @@ cpu_next_t dpmi_lost(Dpmi *dpmi)
     return CpuStop;
 }
 
-void dpmi_start(Dpmi *dpmi, const DpmiOs *os, void *os_context, Dos *dos)
+void dpmi_start(Dpmi *dpmi, const DpmiOs *os, void *os_context, Dos *dos, DosMemory *memory,
+                const DpmiAmounts *amounts)
 {
     dpmi->os = os;
     dpmi->os_context = os_context;
     dpmi->dos = dos;
+    dpmi->memory = memory;
+    dpmi->amounts = *amounts;
     dpmi->client = NULL;
     dpmi->level = NULL;
     dpmi->spare = NULL;
@@ -212,6 +214,7 @@ static void client_end(Dpmi *dpmi, Vm *vm)
     while (dpmi->level != NULL && dpmi->level->client == client) {
         dpmi_level_drop(dpmi);
     }
+    dpmi_memory_end(dpmi, vm);
     for (uint32_t index = 0; index < CPU_SELECTORS; index++) {
         if (((client->owned[index / 32U] >> (index % 32U)) & 1U) != 0) {
             cpu_selectors_free(vm, CPU_SELECTOR(index), 1);

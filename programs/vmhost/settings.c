@@ -222,6 +222,8 @@ void settings_from_pif(const PifFile *pif, DosSettings *settings_out)
     settings_out->warns = pif->warns;
     settings_out->xms_kilobytes =
         pif->xms_kilobytes == PIF_NO_LIMIT ? XMS_NO_LIMIT : pif->xms_kilobytes;
+    settings_out->dpmi_kilobytes =
+        pif->dpmi_kilobytes == PIF_NO_LIMIT ? DPMI_NO_LIMIT : pif->dpmi_kilobytes;
 }
 
 void settings_read(const char *path, DosSettings *settings_out)
@@ -241,6 +243,7 @@ void settings_read(const char *path, DosSettings *settings_out)
     settings_out->close_on_exit = FALSE;
     settings_out->warns = TRUE;
     settings_out->xms_kilobytes = XMS_NO_LIMIT;
+    settings_out->dpmi_kilobytes = DPMI_NO_LIMIT;
     for (at = 0; path[at] != '\0' && at + 1 < sizeof(directory); at++) {
         directory[at] = path[at];
         if (path[at] == '\\') {
@@ -284,6 +287,9 @@ void settings_read(const char *path, DosSettings *settings_out)
     settings_out->close_on_exit = apps_inf_enables(&entry, CLOSE_ON_EXIT);
     if (entry.xms_memory.given && entry.xms_memory.kilobytes != APPS_INF_MEMORY_ALL) {
         settings_out->xms_kilobytes = (DWORD) entry.xms_memory.kilobytes;
+    }
+    if (entry.dpmi_memory.given && entry.dpmi_memory.kilobytes != APPS_INF_MEMORY_ALL) {
+        settings_out->dpmi_kilobytes = (DWORD) entry.dpmi_memory.kilobytes;
     }
     /*
      * Params' "?" has Windows 95 ask for them in a box (D2, R1). STAND-IN: the

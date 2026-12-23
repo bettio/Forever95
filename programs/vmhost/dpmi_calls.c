@@ -24,6 +24,13 @@ cpu_next_t dpmi_call(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
     case 0x00:
         did = dpmi_segments_call(dpmi, vm, regs);
         break;
+    case 0x01:
+    case 0x05:
+    case 0x06:
+    case 0x07:
+    case 0x08:
+        did = dpmi_memory_call(dpmi, vm, regs);
+        break;
     case 0x02:
         did = dpmi_vectors_call(dpmi, vm, regs);
         break;

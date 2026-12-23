@@ -58,6 +58,8 @@
 #define WINDOW_TOOLBAR_SHOWN 0x0002U
 #define WINDOW_RECTANGLE 0x14AU
 #define WINDOW_SIZE 0x152U
+/* The most kilobytes a DPMI client may have, or 0 for no limit (D3MEM under such files). */
+#define WINDOW_DPMI_MOST 0x1A8U
 
 typedef struct
 {
@@ -200,6 +202,11 @@ bool pif_read(const uint8_t *bytes, uint32_t size, PifFile *pif_out)
     data = section(&file, SECTION_WINDOW, WINDOW_SIZE);
     if (data != 0) {
         read_window(&file, data, pif_out);
+    }
+    pif_out->dpmi_kilobytes = PIF_NO_LIMIT;
+    data = section(&file, SECTION_WINDOW, WINDOW_DPMI_MOST + 2U);
+    if (data != 0 && word_at(&file, data + WINDOW_DPMI_MOST) != 0) {
+        pif_out->dpmi_kilobytes = word_at(&file, data + WINDOW_DPMI_MOST);
     }
 
     return true;

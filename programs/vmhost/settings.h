@@ -22,6 +22,7 @@
 #include "win32.h"
 
 #include "appsinf.h"
+#include "dpmi.h"
 #include "pif.h"
 #include "xms.h"
 
@@ -42,6 +43,8 @@ typedef struct
     BOOL warns;
     /* The kilobytes of extended memory the program may have, or XMS_NO_LIMIT. */
     DWORD xms_kilobytes;
+    /* The same of a DPMI client's, or DPMI_NO_LIMIT. */
+    DWORD dpmi_kilobytes;
 } DosSettings;
 
 /**

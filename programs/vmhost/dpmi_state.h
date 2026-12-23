@@ -72,6 +72,9 @@ struct DpmiSegment
     uint16_t selector;
 };
 
+/* A block of memory the client was given (dpmi_memory.c). */
+typedef struct DpmiMemory DpmiMemory;
+
 /* Real mode's segment registers, as the program had them at its switch. */
 typedef struct
 {
@@ -106,6 +109,7 @@ struct DpmiClient
     uint32_t handled[DPMI_VECTORS / 32U];
     DpmiAddress faults[DPMI_EXCEPTIONS];
     DpmiSegment *segments;
+    DpmiMemory *memory;
     /* Which selectors are the client's, a bit each: what INT 31h may change, and its end frees. */
     uint32_t owned[CPU_SELECTORS / 32U];
 };
@@ -227,6 +231,9 @@ bool dpmi_segments_call(Dpmi *dpmi, Vm *vm, GuestRegs *regs);
 bool dpmi_selectors_take(Dpmi *dpmi, Vm *vm, uint32_t count, uint16_t *first_out);
 void dpmi_selectors_give(Dpmi *dpmi, Vm *vm, uint16_t first, uint32_t count);
 
+/** @brief @p selector given back, and null from now on where a data register of @p regs holds it */
+void dpmi_selector_end(Dpmi *dpmi, Vm *vm, GuestRegs *regs, uint16_t selector);
+
 /** @brief A free selector for the host itself, which INT 31h does not let a client change */
 bool dpmi_selector_own(Vm *vm, uint16_t *selector_out);
 
@@ -236,6 +243,17 @@ bool dpmi_describe(Vm *vm, uint16_t selector, uint32_t base, uint32_t limit, uin
 
 /** @brief 0002h's selector for @p paragraph: the one it had before, or a new one */
 bool dpmi_segment_selector(Dpmi *dpmi, Vm *vm, uint16_t paragraph, uint16_t *selector_out);
+
+/* Memory (dpmi_memory.c). */
+
+/** @brief INT 31h's functions 01xxh and 05xxh to 08xxh: whether the one in @p regs was done */
+bool dpmi_memory_call(Dpmi *dpmi, Vm *vm, GuestRegs *regs);
+
+/** @brief INT 21h's 48h, 49h and 4Ah from protected mode, answered; false for any other */
+bool dpmi_program_memory(Dpmi *dpmi, Vm *vm, GuestRegs *regs);
+
+/** @brief All the newest client still holds given back */
+void dpmi_memory_end(Dpmi *dpmi, Vm *vm);
 
 #ifdef __cplusplus
 }

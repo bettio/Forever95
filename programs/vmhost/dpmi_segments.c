@@ -300,23 +300,25 @@ static void forget(uint16_t *selector, uint32_t index)
     }
 }
 
-/*
- * 0001h: a data register that holds the selector is null after it. One of
- * 0002h's is not given back, since 0002h gives it again for its paragraph.
- */
-static bool release(Dpmi *dpmi, Vm *vm, GuestRegs *regs, uint16_t selector)
+void dpmi_selector_end(Dpmi *dpmi, Vm *vm, GuestRegs *regs, uint16_t selector)
 {
     uint32_t index = CPU_SELECTOR_INDEX(selector);
 
+    dpmi_selectors_give(dpmi, vm, selector, 1);
+    forget(&regs->ds, index);
+    forget(&regs->es, index);
+    forget(&regs->fs, index);
+    forget(&regs->gs, index);
+}
+
+/* 0001h. One of 0002h's is not given back, since 0002h gives it again for its paragraph. */
+static bool release(Dpmi *dpmi, Vm *vm, GuestRegs *regs, uint16_t selector)
+{
     if (!reachable(dpmi, vm, selector)) {
         return false;
     }
     if (given(dpmi, selector) && !is_segment_selector(dpmi, selector)) {
-        dpmi_selectors_give(dpmi, vm, selector, 1);
-        forget(&regs->ds, index);
-        forget(&regs->es, index);
-        forget(&regs->fs, index);
-        forget(&regs->gs, index);
+        dpmi_selector_end(dpmi, vm, regs, selector);
     }
 
     return true;

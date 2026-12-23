@@ -39,8 +39,12 @@ static uint8_t *bytes_at(Vm *vm, uint32_t linear, uint32_t size)
 {
     VmhostFake *fake = fake_of(vm);
 
-    /* A protected-mode VM's memory is the arena, whole; one with a low megabyte has that too. */
-    if (vm->mode == CpuModeProtected && (!vm->low || linear >= VMHOST_FAKE_ARENA_BASE)) {
+    /*
+     * A protected-mode VM's memory is the arena, whole; one with a low
+     * megabyte has that too, and may ask to have no more than it was given.
+     */
+    if (vm->mode == CpuModeProtected && !fake->only_given &&
+        (!vm->low || linear >= VMHOST_FAKE_ARENA_BASE)) {
         uint32_t offset = linear - VMHOST_FAKE_ARENA_BASE;
 
         if (linear < VMHOST_FAKE_ARENA_BASE || offset > VMHOST_FAKE_ARENA_SIZE ||
@@ -55,7 +59,7 @@ static uint8_t *bytes_at(Vm *vm, uint32_t linear, uint32_t size)
 
     uint32_t past = linear - VMHOST_FAKE_ARENA_BASE;
 
-    /* What a real-mode guest was given past its megabyte, and nothing it was not. */
+    /* What a guest with a megabyte was given past it, and nothing it was not. */
     if (linear < VMHOST_FAKE_ARENA_BASE || past > fake->reserved || size > fake->reserved - past) {
         return NULL;
     }
@@ -130,13 +134,19 @@ static bool memory_commit(Vm *vm, uint32_t linear, uint32_t size)
 
 static void memory_release(Vm *vm, uint32_t linear)
 {
-    (void) linear;
     fake_of(vm)->released++;
+    fake_of(vm)->released_at = linear;
 }
 
 static uint32_t memory_free(Vm *vm)
 {
     return VMHOST_FAKE_ARENA_SIZE - fake_of(vm)->reserved;
+}
+
+static void memory_shrink(Vm *vm, uint32_t linear, uint32_t size)
+{
+    fake_of(vm)->shrunk_at = linear;
+    fake_of(vm)->shrunk_to = size;
 }
 
 static void *host_at(Vm *vm, uint32_t linear, uint32_t size)
@@ -162,8 +172,8 @@ static bool entries_make(Vm *vm, uint16_t first_index, uint32_t count, CpuEntrie
 }
 
 static const CpuBackend fake_backend = {
-    take_step,     copy_out,       copy_in, segments_set, segments_clear, memory_reserve,
-    memory_commit, memory_release, host_at, NULL,         entries_make,   memory_free};
+    take_step,      copy_out, copy_in, segments_set, segments_clear, memory_reserve, memory_commit,
+    memory_release, host_at,  NULL,    entries_make, memory_free,    memory_shrink};
 
 void vmhost_fake_start(Vm *vm, VmhostFake *fake, const VmhostFakeStep *steps, uint32_t count)
 {
@@ -171,9 +181,13 @@ void vmhost_fake_start(Vm *vm, VmhostFake *fake, const VmhostFakeStep *steps, ui
     memset(fake->arena, 0, sizeof(fake->arena));
     fake->reserved = 0;
     fake->released = 0;
+    fake->released_at = 0;
+    fake->shrunk_at = 0;
+    fake->shrunk_to = 0;
     fake->sets = 0;
     fake->clears = 0;
     fake->refuse_sets = false;
+    fake->only_given = false;
     fake->steps = steps;
     fake->count = count;
     fake->taken = 0;
