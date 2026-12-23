@@ -13,7 +13,13 @@
  * dialog, which gives the focus back to the control that had it. Events hold
  * each window inside its WM_ACTIVATE until the other one is in front, so the
  * order is always this. Activated again, the window has the focus as any
- * other. It reports through its exit status (ADR-029).
+ * other.
+ *
+ * And a dialog another thread's window took the foreground from, which hears
+ * of it as its thread looks for messages: it has the control that had the
+ * focus again as it comes back, with what was selected in it, also when the
+ * program shows a toolbar of its own on the way. It reports through its exit
+ * status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -32,6 +38,17 @@ typedef struct
     const char *lpszMenuName;
     const char *lpszClassName;
 } WNDCLASSA;
+
+typedef struct
+{
+    void *hwnd;
+    unsigned int message;
+    unsigned int wParam;
+    long lParam;
+    unsigned long time;
+    long x;
+    long y;
+} MSG;
 
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
@@ -65,21 +82,44 @@ __declspec(dllimport) int __stdcall SetForegroundWindow(void *hWnd);
 __declspec(dllimport) void *__stdcall GetForegroundWindow(void);
 __declspec(dllimport) void *__stdcall SetFocus(void *hWnd);
 __declspec(dllimport) void *__stdcall GetFocus(void);
+__declspec(dllimport) void *__stdcall GetWindow(void *hWnd, unsigned int uCmd);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                  long lParam);
+__declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd, unsigned int wMsgFilterMin,
+                                                 unsigned int wMsgFilterMax, unsigned int wRemoveMsg);
+__declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
+#define WS_POPUP 0x80000000UL
+#define SW_HIDE 0
+#define SW_SHOWNORMAL 1
 #define SW_SHOW 5
+#define SW_SHOWMINNOACTIVE 7
+#define SW_RESTORE 9
+#define GW_HWNDNEXT 2U
+#define PM_REMOVE 0x0001U
 #define WM_ACTIVATE 0x0006U
+#define WM_SETTEXT 0x000CU
+#define WM_ACTIVATEAPP 0x001CU
+#define WM_GETDLGCODE 0x0087U
+#define DLGC_DEFPUSHBUTTON 0x0010L
+#define DLGC_UNDEFPUSHBUTTON 0x0020L
+#define EM_GETSEL 0x00B0U
+#define EM_SETSEL 0x00B1U
 #define WM_INITDIALOG 0x0110U
 #define ID_FIRST 101
 #define ID_SECOND 102
+#define ID_BUTTON 103
 #define WAIT_MS 20000UL
 
-/* A popup with a caption, not WS_VISIBLE, holding two edits. Every item starts on a DWORD. */
+/* A popup with a caption, not WS_VISIBLE, holding two edits and a default button. Every item
+ * starts on a DWORD. */
 /* clang-format off: one line for the header, one for each item. */
 __attribute__((aligned(4))) static const unsigned short layout[] = {
-    0x0080, 0x80C0, 0x0000, 0x0000, 2, 10, 90, 120, 60, 0, 0, 0,
+    0x0080, 0x80C0, 0x0000, 0x0000, 3, 10, 90, 120, 60, 0, 0, 0,
     0x0080, 0x5081, 0x0000, 0x0000, 5, 5, 60, 12, ID_FIRST, 0xFFFF, 0x0081, 0, 0, 0,
     0x0080, 0x5081, 0x0000, 0x0000, 5, 25, 60, 12, ID_SECOND, 0xFFFF, 0x0081, 0, 0, 0,
+    0x0001, 0x5001, 0x0000, 0x0000, 75, 5, 35, 12, ID_BUTTON, 0xFFFF, 0x0080, 0, 0, 0,
 };
 /* clang-format on */
 
@@ -92,6 +132,19 @@ static volatile int held;
 
 static void *front;
 static volatile unsigned long checks;
+
+/* The other thread is asked for a window at the front, and has put it there. */
+static void *asked;
+static void *done;
+static void *volatile wanted;
+
+/* The program's toolbar, which its window hides while another program is in front, as games do. */
+static void *toolbar;
+
+/* What had the focus as the dialog was told that it is no longer active, with a control gone. */
+static int listening;
+static void *kept;
+static void *doomed;
 
 /* Inside a WM_ACTIVATE: the other thread's window takes the foreground before it is answered. */
 static void answer_late(unsigned int message, unsigned int wparam)
@@ -107,6 +160,9 @@ static long __stdcall late_procedure(void *window, unsigned int message, unsigne
                                      long lparam)
 {
     answer_late(message, wparam);
+    if (message == WM_ACTIVATEAPP && toolbar != 0) {
+        ShowWindow(toolbar, wparam != 0 ? SW_SHOWNORMAL : SW_HIDE);
+    }
 
     return DefWindowProcA(window, message, wparam, lparam);
 }
@@ -116,6 +172,12 @@ static int __stdcall late_dialog(void *box, unsigned int message, unsigned int w
     (void) box;
     (void) lparam;
     answer_late(message, wparam);
+    if (message == WM_ACTIVATE && (wparam & 0xFFFFU) == 0 && listening) {
+        if (doomed != 0) {
+            DestroyWindow(doomed);
+        }
+        kept = GetFocus();
+    }
 
     return message == WM_INITDIALOG;
 }
@@ -152,9 +214,137 @@ static unsigned long __stdcall other_thread(void *unused)
     front = make_window("Front", 240);
     come_first(APP_GUI_LATE_FOCUS_WINDOW);
     come_first(APP_GUI_LATE_FOCUS_DIALOG);
+    while (WaitForSingleObject(asked, WAIT_MS) == 0 && wanted != 0) {
+        SetForegroundWindow(wanted);
+        SetEvent(done);
+    }
     DestroyWindow(front);
 
     return 0;
+}
+
+/* The other thread brings a window to the front, and this one hears of it. */
+static void brought(void *window)
+{
+    MSG message;
+
+    wanted = window;
+    SetEvent(asked);
+    WaitForSingleObject(done, WAIT_MS);
+    while (PeekMessageA(&message, 0, 0, 0, PM_REMOVE)) {
+        DispatchMessageA(&message);
+    }
+}
+
+static int selected(void *edit, unsigned int from, unsigned int to)
+{
+    return SendMessageA(edit, EM_GETSEL, 0, 0) == (long) (from | (to << 16));
+}
+
+/* Whether the dialog's button has the default frame, or none does. */
+static int framed(void *box, long as)
+{
+    long code = SendMessageA(GetDlgItem(box, ID_BUTTON), WM_GETDLGCODE, 0, 0);
+
+    return (code & (DLGC_DEFPUSHBUTTON | DLGC_UNDEFPUSHBUTTON)) == as;
+}
+
+static int lies_over(void *window, void *other)
+{
+    while (window != 0 && window != other) {
+        window = GetWindow(window, GW_HWNDNEXT);
+    }
+
+    return window != 0;
+}
+
+/* The dialog, whose second edit has the focus, leaves the front to the other thread and is back. */
+static void leave_and_return(void *window, void *box)
+{
+    void *first = GetDlgItem(box, ID_FIRST);
+    void *second = GetDlgItem(box, ID_SECOND);
+
+    SendMessageA(second, WM_SETTEXT, 0, (long) "kept");
+    SendMessageA(second, EM_SETSEL, 1, 3);
+    kept = 0;
+    listening = 1;
+    brought(front);
+    listening = 0;
+    if (kept == second && GetFocus() == 0 && GetForegroundWindow() == front &&
+        framed(box, DLGC_UNDEFPUSHBUTTON)) {
+        checks |= APP_GUI_LATE_FOCUS_ASKED;
+    }
+    brought(box);
+    if (GetForegroundWindow() == box && GetFocus() == second && selected(second, 1, 3) &&
+        framed(box, DLGC_DEFPUSHBUTTON)) {
+        checks |= APP_GUI_LATE_FOCUS_KEPT;
+    }
+
+    /* Another control has the focus the next time, so another one is given back. */
+    SetFocus(first);
+    brought(front);
+    brought(box);
+
+    int other_one = GetFocus() == first;
+
+    /* Told twice that it is not active, the dialog keeps what it kept the first time. */
+    SendMessageA(box, WM_ACTIVATE, 0, 0);
+    SetFocus(second);
+    brought(front);
+    brought(box);
+    other_one = other_one && GetFocus() == first;
+
+    /* An icon keeps it until it is a window again. */
+    SetFocus(second);
+    brought(front);
+    ShowWindow(box, SW_SHOWMINNOACTIVE);
+    brought(box);
+    other_one = other_one && GetFocus() != second;
+    ShowWindow(box, SW_RESTORE);
+    other_one = other_one && GetFocus() == second;
+
+    /* A dialog asked for the focus itself gives it to its first tab stop, with all its text. */
+    SetFocus(second);
+    SendMessageA(first, WM_SETTEXT, 0, (long) "first");
+    SetForegroundWindow(window);
+    SetForegroundWindow(box);
+    other_one = other_one && GetFocus() == second && selected(second, 1, 3);
+    SetFocus(window);
+    SetFocus(second);
+    SetFocus(box);
+    if (other_one && GetFocus() == first && selected(first, 0, 5)) {
+        checks |= APP_GUI_LATE_FOCUS_ONCE;
+    }
+
+    /* The toolbar takes the dialog's place for a moment. */
+    SetFocus(second);
+    toolbar = CreateWindowExA(0, "F95_LATE", "Bar", WS_POPUP, 30, 100, 60, 60, window, 0,
+                              GetModuleHandleA(0), 0);
+    ShowWindow(toolbar, SW_SHOWNORMAL);
+    SetForegroundWindow(box);
+    brought(front);
+    brought(box);
+    if (toolbar != 0 && GetForegroundWindow() == box && GetFocus() == second &&
+        lies_over(box, toolbar)) {
+        checks |= APP_GUI_LATE_FOCUS_TOOLBAR;
+    }
+    toolbar = 0;
+
+    /* A program that destroys what had the focus, as a list that closes does, asks for it then. */
+    doomed = second;
+    kept = second;
+    listening = 1;
+    brought(front);
+    listening = 0;
+
+    int gone = kept != second;
+
+    brought(box);
+    if (gone && GetForegroundWindow() == box && GetFocus() == first) {
+        checks |= APP_GUI_LATE_FOCUS_GONE;
+    }
+    wanted = 0;
+    SetEvent(asked);
 }
 
 void mainCRTStartup(void)
@@ -168,6 +358,8 @@ void mainCRTStartup(void)
     taken = CreateEventA(0, 0, 0, 0);
     answered = CreateEventA(0, 0, 0, 0);
     looked = CreateEventA(0, 0, 0, 0);
+    asked = CreateEventA(0, 0, 0, 0);
+    done = CreateEventA(0, 0, 0, 0);
     (void) RegisterClassA(&kind);
     window = make_window("Late", 20);
     box = CreateDialogIndirectParamA(GetModuleHandleA(0), layout, 0, (void *) late_dialog, 0);
@@ -201,6 +393,7 @@ void mainCRTStartup(void)
         checks |= APP_GUI_LATE_FOCUS_CONTROL;
     }
 
+    leave_and_return(window, box);
     WaitForSingleObject(other, WAIT_MS);
     CloseHandle(other);
     DestroyWindow(box);

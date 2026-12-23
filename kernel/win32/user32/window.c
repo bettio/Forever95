@@ -537,6 +537,9 @@ static void lose_foreground(const GuiCall *call, uint32_t hwnd, uint32_t next)
 
     if (focus != 0 && owner_tid_of(focus) == tid) {
         state->focus = 0;
+        if (tid != call->context.tid) {
+            user32_focus_leaves(user32_window(focus));
+        }
         tell(call, focus, WM_KILLFOCUS, 0, 0);
     }
 }
@@ -1211,17 +1214,25 @@ void user32_activate_and_focus(const GuiCall *call, uint32_t hwnd)
 
 /*
  * The focus as the caller's thread sees it: its own window's, or none when
- * another thread's window has it, as each Windows 95 queue has its own.
- * Attached threads see each other's (Q113ATT).
+ * another thread's window has it, as each Windows 95 queue has its own. A
+ * window that lost it to another program has it until its thread tells it so:
+ * WM_ACTIVATE comes before that, and there programs and dialogs ask what to
+ * give it back to. Attached threads see each other's (Q113ATT).
  */
+uint32_t user32_thread_focus(const GuiCall *call)
+{
+    uint32_t focus = user32_desktop()->focus;
+
+    return shares_input(call, user32_window(focus)) ? focus : user32_focus_leaving(call);
+}
+
 DWORD WINAPI u32_GetFocus(void)
 {
     GuiCall call;
 
     gui_gateway_enter(&call, GuiOpGetFocus);
 
-    User32Desktop *state = user32_desktop();
-    DWORD focus = shares_input(&call, user32_window(state->focus)) ? state->focus : 0;
+    DWORD focus = user32_thread_focus(&call);
 
     gui_gateway_leave(&call);
 

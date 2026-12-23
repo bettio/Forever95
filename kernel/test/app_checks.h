@@ -3716,6 +3716,11 @@
 #define APP_GUI_LATE_FOCUS_AGAIN 0x0002
 #define APP_GUI_LATE_FOCUS_DIALOG 0x0004
 #define APP_GUI_LATE_FOCUS_CONTROL 0x0008
+#define APP_GUI_LATE_FOCUS_ASKED 0x0010
+#define APP_GUI_LATE_FOCUS_KEPT 0x0020
+#define APP_GUI_LATE_FOCUS_ONCE 0x0040
+#define APP_GUI_LATE_FOCUS_TOOLBAR 0x0080
+#define APP_GUI_LATE_FOCUS_GONE 0x0100
 
 /* gui.bar_shown: a control bar hidden and shown again as MFC lays its bars out. */
 #define APP_GUI_BAR_FIRST 0x0001

@@ -12947,6 +12947,11 @@ static const StatusCheck gui_late_focus_checks[] = {
     {"gui_late_focus_again", APP_GUI_LATE_FOCUS_AGAIN},
     {"gui_late_focus_dialog", APP_GUI_LATE_FOCUS_DIALOG},
     {"gui_late_focus_control", APP_GUI_LATE_FOCUS_CONTROL},
+    {"gui_late_focus_asked", APP_GUI_LATE_FOCUS_ASKED},
+    {"gui_late_focus_kept", APP_GUI_LATE_FOCUS_KEPT},
+    {"gui_late_focus_once", APP_GUI_LATE_FOCUS_ONCE},
+    {"gui_late_focus_toolbar", APP_GUI_LATE_FOCUS_TOOLBAR},
+    {"gui_late_focus_gone", APP_GUI_LATE_FOCUS_GONE},
 };
 
 #define GUI_LATE_FOCUS_CHECKS_LEN (sizeof(gui_late_focus_checks) / sizeof(gui_late_focus_checks[0]))

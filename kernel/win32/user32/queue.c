@@ -379,6 +379,10 @@ static bool deliver_notice(const GuiCall *call, GuiQueue *queue)
     gui_lock();
     bool taken = gui_queue_take_notice(queue, &notice);
 
+    if (taken && (queue->notice_count == 0 ||
+                  (notice.message == WM_KILLFOCUS && notice.hwnd == queue->focus_leaving))) {
+        queue->focus_leaving = 0;
+    }
     if (queue->lent_notices == NULL) {
         release_notice_pages(queue);
     }
@@ -404,6 +408,22 @@ static bool deliver_notice(const GuiCall *call, GuiQueue *queue)
     }
 
     return true;
+}
+
+void user32_focus_leaves(const GuiWindow *window)
+{
+    GuiQueue *queue = queue_of(window->owner_pid, window->owner_tid, false);
+
+    if (queue != NULL) {
+        queue->focus_leaving = window->hwnd;
+    }
+}
+
+uint32_t user32_focus_leaving(const GuiCall *call)
+{
+    const GuiQueue *queue = caller_queue(call, false);
+
+    return queue != NULL ? queue->focus_leaving : 0;
 }
 
 bool user32_activated_late(const GuiCall *call, uint32_t hwnd)

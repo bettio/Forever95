@@ -109,6 +109,11 @@ typedef struct GuiQueue
     /* The window being told that another thread activated it, some time ago, or 0. */
     uint32_t activated_late;
     /*
+     * The window that had the focus as another thread's took the foreground:
+     * the thread's focus still, until it tells that window, or 0.
+     */
+    uint32_t focus_leaving;
+    /*
      * GetQueueStatus's QS_ kinds that came since the thread last looked at
      * its queue, and the kinds it held then (run 11's Q98WAIT2).
      */
@@ -226,7 +231,8 @@ bool gui_queue_kill_timer(GuiQueue *queue, uint32_t hwnd, uint32_t id);
 void gui_queue_kill_window_timers(GuiQueue *queue, uint32_t hwnd);
 
 /**
- * @brief Drop every message posted to a window, the others kept in their order
+ * @brief Drop every message posted to a window, the others kept in their
+ *        order, and the focus it was still to be told it lost
  *
  * DestroyWindow flushes them: a list box made and destroyed at once never
  * gets the WM_SIZE it posted itself (Q32SBAR, class).

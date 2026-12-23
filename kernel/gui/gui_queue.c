@@ -152,6 +152,9 @@ void gui_queue_forget_window(GuiQueue *queue, uint32_t hwnd)
         }
     }
     queue->posted_count = kept;
+    if (queue->focus_leaving == hwnd) {
+        queue->focus_leaving = 0;
+    }
 }
 
 /* Ticks wrap; a due time within half the range behind now has passed. */

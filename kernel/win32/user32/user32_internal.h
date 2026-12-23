@@ -706,6 +706,21 @@ void user32_notify(const GuiWindow *window, uint32_t message, uint32_t wparam, u
 bool user32_activated_late(const GuiCall *call, uint32_t hwnd);
 
 /**
+ * @brief A window's focus is another program's from now on, and the window's
+ *        thread is still to tell it, by such a message
+ *
+ * Until then it is the thread's focus: what loses the activation, and is told
+ * so first, asks for it to give it back later.
+ */
+void user32_focus_leaves(const GuiWindow *window);
+
+/** @brief The caller's window that is still to be told so, or 0 */
+uint32_t user32_focus_leaving(const GuiCall *call);
+
+/** @brief The focus as the caller's thread knows it, GetFocus's answer */
+uint32_t user32_thread_focus(const GuiCall *call);
+
+/**
  * @brief Stop every timer a window has and drop what was posted to it, which die with it
  */
 void user32_forget_window_queue(const GuiWindow *window);

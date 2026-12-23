@@ -545,50 +545,88 @@ static bool answers_itself(uint32_t message)
            message == WM_QUERYDRAGICON || message == WM_INITDIALOG;
 }
 
-/* The control a dialog keeps for when it is active again. */
-static void save_focus(GuiWindow *window)
+/* The keyboard may belong to another program by now, so this thread's own focus counts. */
+static uint32_t focused_control(const GuiCall *call, uint32_t hwnd)
 {
-    uint32_t focus = user32_desktop()->focus;
+    uint32_t focus = user32_thread_focus(call);
 
-    if (is_control_of(window->hwnd, focus)) {
-        window->dialog_focus = focus;
+    return is_control_of(hwnd, focus) ? focus : 0U;
+}
+
+/* The dialog is looked up afresh, because program code may have destroyed it meanwhile. */
+static void remember_control(uint32_t hwnd, uint32_t control)
+{
+    GuiWindow *dialog = user32_window(hwnd);
+
+    if (dialog != NULL) {
+        dialog->dialog_focus = control;
     }
 }
 
 /*
- * A dialog losing the activation keeps its focus, and its buttons lose the
- * default frame, which the focus brings back (Q31DLGX, arr_destroy).
+ * A dialog that remembers nothing gets 0 as well, for its first control gets the focus
+ * after WM_ACTIVATE and not during it (Q28DLG, modeless).
  */
-static void deactivate(const GuiCall *call, uint32_t hwnd)
+static uint32_t returnable_control(uint32_t hwnd)
 {
-    GuiWindow *window = user32_window(hwnd);
-    uint32_t focus = user32_desktop()->focus;
+    const GuiWindow *dialog = user32_window(hwnd);
 
-    if (window == NULL || !is_control_of(hwnd, focus)) {
-        return;
+    if (dialog == NULL || (dialog->dialog_flags & GUI_DIALOG_ENDED) != 0U ||
+        (dialog->style & WS_MINIMIZE) != 0U) {
+        return 0U;
     }
-    save_focus(window);
-    user32_dialog_remove_default(call, hwnd, focus);
+
+    uint32_t control = dialog->dialog_focus;
+
+    if (!is_control_of(hwnd, control)) {
+        /* A control that is gone would block the next leaving. */
+        remember_control(hwnd, 0U);
+        return 0U;
+    }
+
+    return control;
 }
 
 /*
- * Only a control the dialog had is given back: a dialog activated before it
- * ever had one leaves the focus to whoever gives it (Q28DLG, modeless: the
- * first control takes it after WM_ACTIVATE, not inside it).
+ * A dialog that is hidden or loses the activation needs a control to come back to, and
+ * none of its buttons looks like the default one until then (Q31DLGX, arr_destroy).
  */
-static void restore_focus(const GuiCall *call, uint32_t hwnd)
+static void keep_focus(const GuiCall *call, uint32_t hwnd)
 {
-    const GuiWindow *window = user32_window(hwnd);
+    const GuiWindow *dialog = user32_window(hwnd);
 
-    if (window == NULL || (window->dialog_flags & GUI_DIALOG_ENDED) != 0) {
+    if (dialog == NULL || dialog->dialog_focus != 0U) {
         return;
     }
 
-    uint32_t focus = window->dialog_focus;
+    uint32_t control = focused_control(call, hwnd);
 
-    if (focus != 0 && is_control_of(hwnd, focus) && user32_desktop()->focus != focus) {
-        user32_dialog_move_focus(call, hwnd, focus);
+    if (control != 0U) {
+        remember_control(hwnd, control);
+        user32_dialog_remove_default(call, hwnd, control);
     }
+}
+
+/* A return once begun is carried through, whatever the program does to the dialog. */
+static void give_back_focus(const GuiCall *call, uint32_t hwnd)
+{
+    uint32_t control = returnable_control(hwnd);
+
+    if (control == 0U) {
+        return;
+    }
+
+    user32_dialog_check_default(call, hwnd, user32_desktop()->focus, control);
+
+    /*
+     * The dialog must come to the top too, as the program may have shown a window over it,
+     * a toolbar at WM_ACTIVATEAPP for one. There is no select-all as in dialog navigation,
+     * because the user's selection must survive.
+     */
+    user32_activate_and_focus(call, control);
+
+    /* Even a control remembered during the return is out of date now. */
+    remember_control(hwnd, 0U);
 }
 
 /*
@@ -722,18 +760,18 @@ static uint32_t dialog_default(const GuiCall *call, uint32_t hwnd, uint32_t mess
         return erase(call, hwnd, wparam);
     case WM_SHOWWINDOW:
         if (wparam == 0) {
-            save_focus(window);
+            keep_focus(call, hwnd);
         }
         return user32_def_window_proc(call, hwnd, message, wparam, lparam);
     case WM_ACTIVATE:
         if ((wparam & 0xFFFFU) == WA_INACTIVE) {
-            deactivate(call, hwnd);
+            keep_focus(call, hwnd);
         } else if (!user32_focus_is_settled(call, hwnd)) {
-            restore_focus(call, hwnd);
+            give_back_focus(call, hwnd);
         }
         return 0;
     case WM_SETFOCUS:
-        restore_focus(call, hwnd);
+        give_back_focus(call, hwnd);
         first_focus(call, hwnd);
         return 0;
     case DM_SETDEFID:

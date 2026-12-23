@@ -20528,7 +20528,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:")
 
     # A window and a dialog whose thread answers WM_ACTIVATE once another
-    # thread's window is in front leave the keyboard to that one.
+    # thread's window is in front leave the keyboard to that one; and a dialog
+    # that comes back from behind another thread's window has the control that
+    # had the focus again.
     forever95_build_pe_fixture(
         NAME app_gui_late_focus
         SOURCE app_gui_late_focus.c
@@ -20548,6 +20550,11 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_late_focus_again PASS"
             "CHECK: gui_late_focus_dialog PASS"
             "CHECK: gui_late_focus_control PASS"
+            "CHECK: gui_late_focus_asked PASS"
+            "CHECK: gui_late_focus_kept PASS"
+            "CHECK: gui_late_focus_once PASS"
+            "CHECK: gui_late_focus_toolbar PASS"
+            "CHECK: gui_late_focus_gone PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

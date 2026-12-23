@@ -11,3 +11,7 @@ SetForegroundWindow@4
 GetForegroundWindow@0
 SetFocus@4
 GetFocus@0
+GetWindow@8
+SendMessageA@16
+PeekMessageA@20
+DispatchMessageA@4
