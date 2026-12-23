@@ -6240,6 +6240,39 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # What the probes leave out of a music player's small calls: a long text
+    # expanded, a value that takes the place of the text that did not fit, and
+    # addresses refused.
+    forever95_build_pe_fixture(
+        NAME app_k32_player
+        SOURCE app_k32_player.c
+        DEF kernel32_k32_player.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_K32_PLAYER_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.player
+        ALSO_CPU 486
+        SUITE w95t.run
+        APP "${FOREVER95_APP_K32_PLAYER_FIXTURE}"
+        LABELS "win32"
+        EXPECT
+            "APP_STDOUT: expand 0000000A 00004321 a alpha b\r"
+            "APP_STDOUT: expand_long 00000BBE 00004321 whole alpha\r"
+            "APP_STDOUT: expand_later 0000000E 00004321 alpha\r"
+            "APP_STDOUT: expand_unreadable 00000000 00000057\r"
+            "APP_STDOUT: expand_unwritable 00000000 00000057\r"
+            "APP_STDOUT: expand_unwritable_size 00000000 00000057\r"
+            "APP_STDOUT: now 00000000 00004321 the clock's\r"
+            "APP_STDOUT: now_unwritable 00000000 00000057\r"
+            "APP_EXIT: 0"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # acrobat-setup: MoveFileExA as Windows 95 answers it, every documented
     # flag refused before any file is looked at.
     forever95_build_pe_fixture(
@@ -13653,6 +13686,19 @@ if(FOREVER95_GUI)
         REPLACE "|active=null|focus=null|front=other" "|active=null|focus=null|front=null"
         SKIP "\\|env2?\\|" "\\|mouse\\|"
         LABELS gui)
+
+    # KERNEL32's small calls of a viewer, of a music player and of their setups
+    # (Q113KRN): processor masks, the Windows a program was linked for,
+    # characters' types, %NAME% in a text, the clock as a file time,
+    # CreateFileA's template, and two W names that only fail. A thread's id may
+    # be a process's too here, and names that one; the clock's step is left
+    # out, a second here (ADR-205) where Windows 95's is its timer's.
+    forever95_add_w95t_test(Q113KRN
+        "ff9dab72c0df6621a443b1d3ddaeb7709edcd9af985e76c80f38880cf44b3aad"
+        DISK w95t_windows
+        REPLACE "|f=tid|r=0x00000000|err=87" "|f=tid|r=0x0003000A|err=keep"
+        SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|step\\|"
+        LABELS win32)
 
     # DCs of a window that another thread made, and then another program: given,
     # drawn through with the window's own origin and clip, painted with, and

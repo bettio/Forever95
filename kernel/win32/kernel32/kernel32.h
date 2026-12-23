@@ -730,15 +730,19 @@ bool kernel32_environment_value(const char *name, char *out, size_t size);
  *        variable of that name, as ExpandEnvironmentStringsA replaces them (Q113KRN)
  *
  * @return The bytes the whole takes, its NUL included. Where that is more than
- *         @p size, @p out holds no more than its first pieces, with no NUL.
+ *         @p size, what @p out holds is of no use, and may lack a NUL.
  */
 uint32_t kernel32_expand_environment(const char *text, char *out, uint32_t size);
+
+DWORD WINAPI k32_ExpandEnvironmentStringsA(const char *lpSrc, char *lpDst, DWORD nSize);
 
 void WINAPI k32_GetLocalTime(SYSTEMTIME *lpSystemTime);
 
 DWORD WINAPI k32_GetTimeZoneInformation(TIME_ZONE_INFORMATION *lpTimeZoneInformation);
 
 void WINAPI k32_GetSystemTime(SYSTEMTIME *lpSystemTime);
+
+void WINAPI k32_GetSystemTimeAsFileTime(FILETIME *lpSystemTimeAsFileTime);
 
 BOOL WINAPI k32_SystemTimeToFileTime(const SYSTEMTIME *lpSystemTime, FILETIME *lpFileTime);
 

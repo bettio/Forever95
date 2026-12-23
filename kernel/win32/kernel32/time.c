@@ -158,6 +158,16 @@ FILETIME kernel32_now_filetime(void)
     return file_time;
 }
 
+/* A bad address is refused with 87, where GetSystemTime's faults (PROVISIONAL). */
+void WINAPI k32_GetSystemTimeAsFileTime(FILETIME *lpSystemTimeAsFileTime)
+{
+    FILETIME now = kernel32_now_filetime();
+
+    if (!process_copy_out(lpSystemTimeAsFileTime, &now, sizeof(now))) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+    }
+}
+
 BOOL WINAPI k32_FileTimeToSystemTime(const FILETIME *lpFileTime, SYSTEMTIME *lpSystemTime)
 {
     FILETIME file_time;

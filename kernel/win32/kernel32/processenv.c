@@ -16,6 +16,7 @@
 
 #include "handle_table.h"
 #include "libk.h"
+#include "load_set.h"
 #include "process.h"
 #include "process_env.h"
 #include "thread.h"
@@ -122,46 +123,186 @@ bool kernel32_environment_value(const char *name, char *out, size_t size)
     return true;
 }
 
-/*
- * Q113KRN exp: the text goes over in pieces, a run without '%' or a name
- * between two of them. An unknown name stays as it was written, and so does
- * a '%' with none after it; a value is not looked through again. The first
- * piece that does not fit with one byte to spare ends what is written.
- */
-uint32_t kernel32_expand_environment(const char *text, char *out, uint32_t size)
+/* Where an expansion goes: the kernel's own memory or the program's. */
+typedef bool (*expand_write_t)(void *to, const void *from, uint32_t length);
+
+static bool write_own(void *to, const void *from, uint32_t length)
 {
-    bool have_names = copy_environment();
-    uint32_t needed = 0;
-    bool fits = true;
+    memcpy(to, from, length);
+
+    return true;
+}
+
+typedef struct
+{
+    char *out;
+    uint32_t size;
+    expand_write_t write;
+    uint32_t place;
+    uint32_t total;
+    bool missed;
+} Expansion;
+
+static uint32_t length_before_percent(const char *text)
+{
+    uint32_t length = 0U;
+
+    while (text[length] != '\0' && text[length] != '%') {
+        length++;
+    }
+
+    return length;
+}
+
+static bool add_as_written(Expansion *expansion, const char *piece, uint32_t length)
+{
+    expansion->total += length;
+
+    /* A piece must leave room for a NUL even though plain text is written without one. */
+    if (expansion->missed || length >= expansion->size - expansion->place) {
+        expansion->missed = true;
+        return true;
+    }
+
+    if (!expansion->write(expansion->out + expansion->place, piece, length)) {
+        return false;
+    }
+    expansion->place += length;
+
+    return true;
+}
+
+static bool add_value(Expansion *expansion, const char *value)
+{
+    uint32_t length = (uint32_t) strlen(value);
+
+    expansion->total += length;
+    if (length >= expansion->size - expansion->place) {
+        expansion->missed = true;
+        return true;
+    }
+
+    if (!expansion->write(expansion->out + expansion->place, value, length + 1U)) {
+        return false;
+    }
+
+    /* After a miss the place is frozen, so that a later value overwrites this one. */
+    if (!expansion->missed) {
+        expansion->place += length;
+    }
+
+    return true;
+}
+
+static bool add_name(Expansion *expansion, const char *piece, uint32_t name_length,
+                     bool names_ready)
+{
+    const char *value = NULL;
+
+    /* An empty name is always unknown, whatever odd entries the environment holds. */
+    if (names_ready && name_length != 0U) {
+        value = copied_named_value(piece + 1, name_length);
+    }
+
+    if (value != NULL && value[0] != '\0') {
+        return add_value(expansion, value);
+    }
+
+    /* A name with an empty value stays as written too, but it is known and so is no error. */
+    if (value == NULL) {
+        thread_set_last_error(ERROR_ENVVAR_NOT_FOUND);
+    }
+
+    return add_as_written(expansion, piece, name_length + 2U);
+}
+
+/*
+ * Runs of plain text and names between two '%', one after the other (Q113KRN,
+ * exp). In a buffer that is too small, a piece that does not fit is left out
+ * whole, and only a value has a NUL after it.
+ */
+static bool expand(const char *text, char *out, uint32_t size, expand_write_t write,
+                   uint32_t *needed_out)
+{
+    bool names_ready = copy_environment();
+    Expansion expansion = {.out = out, .size = size, .write = write};
 
     while (*text != '\0') {
-        const char *piece = text;
-        const char *value = NULL;
-        size_t length = 1;
+        uint32_t length;
+        bool added;
 
-        while (text[length] != '\0' && text[length] != '%') {
-            length++;
+        if (*text != '%') {
+            length = length_before_percent(text);
+            added = add_as_written(&expansion, text, length);
+        } else {
+            uint32_t name_length = length_before_percent(text + 1);
+
+            if (text[1U + name_length] == '%') {
+                length = name_length + 2U;
+                added = add_name(&expansion, text, name_length, names_ready);
+            } else {
+                length = name_length + 1U;
+                added = add_as_written(&expansion, text, length);
+            }
         }
-        if (text[0] == '%' && text[length] == '%') {
-            value = have_names ? copied_named_value(text + 1, length - 1) : NULL;
-            length++;
+
+        if (!added) {
+            return false;
         }
         text += length;
-        if (value != NULL) {
-            piece = value;
-            length = strlen(value);
-        }
-        fits = fits && needed + length < size;
-        if (fits) {
-            memcpy(out + needed, piece, length);
-        }
-        needed += (uint32_t) length;
-    }
-    if (fits && needed < size) {
-        out[needed] = '\0';
     }
 
-    return needed + 1;
+    /* Only an empty text can get here with size 0 and nothing missed. */
+    if (!expansion.missed && size != 0U) {
+        if (!write(out + expansion.place, "", 1U)) {
+            return false;
+        }
+    }
+    *needed_out = expansion.total + 1U;
+
+    return true;
+}
+
+uint32_t kernel32_expand_environment(const char *text, char *out, uint32_t size)
+{
+    uint32_t needed = 0;
+
+    (void) expand(text, out, size, write_own, &needed);
+
+    return needed;
+}
+
+/*
+ * A text or a buffer it cannot use is refused with 87 before anything is
+ * written, but no buffer at all serves a program that only asks for the size
+ * (Q113KRN size0; the rest PROVISIONAL).
+ */
+DWORD WINAPI k32_ExpandEnvironmentStringsA(const char *lpSrc, char *lpDst, DWORD nSize)
+{
+    uint32_t length;
+    uint32_t needed = 0;
+    LoadSet *set;
+    void *text;
+
+    if (!process_user_string_length(lpSrc, UINT32_MAX - 1U, &length) ||
+        (lpDst != NULL && !process_user_writable(lpDst, 1))) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return 0;
+    }
+    if (load_set_begin(&set, length + 1, &text) != ERROR_SUCCESS) {
+        thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+
+        return 0;
+    }
+    if (process_user_string(text, length + 1, lpSrc) != UserAccessOk ||
+        !expand(text, lpDst, nSize, process_copy_out, &needed)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        needed = 0;
+    }
+    load_set_end(set);
+
+    return needed;
 }
 
 /*

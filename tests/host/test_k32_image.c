@@ -107,9 +107,10 @@ static void test_valid_image(void)
  * QueryPerformanceFrequency and QueryPerformanceCounter, then PulseEvent, then
  * GetLogicalDriveStringsA, then EnumSystemLocalesA, then LoadModule, then
  * SuspendThread, then DeviceIoControl, then the six a picture viewer and its
- * setup import, EnumResourceNamesA first, then FatalAppExitA.
+ * setup import, EnumResourceNamesA first, then FatalAppExitA, then those of a
+ * music player and its setup, ExpandEnvironmentStringsA first.
  */
-#define K32_IMAGE_SHA256 "ec6db3df55de71ffb004ea8861bd5c50ceb852ab769171325bf7eb615cc1fe50"
+#define K32_IMAGE_SHA256 "d14d8a27a4703b499f3eaacffc65af4fceaa4f84d7165f35f5e95da623f0fd10"
 
 static void test_bytes_pinned(void)
 {
