@@ -437,6 +437,20 @@ cmake --build build-dev-gui-win95 --target tests/hand.shell.iso
 
 Images built this way contain Microsoft's files. Keep them to yourself.
 
+## Keeping NetBSD's network stack up to date
+
+The TCP/IP stack is NetBSD's: the files of its `netbsd-11` branch that it
+takes, unchanged, are in `third_party/netbsd`, each pinned by its digest. To
+see whether NetBSD has fixed anything in them since, and to take it:
+
+```sh
+python3 tools/netbsd_sync.py check     # a few seconds; lists what is newer, and then exits 1
+python3 tools/netbsd_sync.py update    # takes it and writes the new digests; then build and test
+```
+
 ## License
 
-Apache-2.0 OR LGPL-2.1-or-later; see `LICENSE` and `LICENSES/`.
+Apache-2.0 OR LGPL-2.1-or-later; see `LICENSE` and `LICENSES/`. What is in
+`third_party/` has its authors' own licences, which each folder's
+`SOURCE.txt` names; NetBSD's are all in `third_party/netbsd/NOTICES.txt`, which
+goes with every image that has its stack.

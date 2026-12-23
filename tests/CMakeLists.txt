@@ -33286,6 +33286,17 @@ set_tests_properties(tools.third_party PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "third_party: PASS")
 
+# NetBSD's files kept in step with its branch (ADR-696), on a small repository
+# of my own in its place: what is newer, taking it, single files, a branch
+# made anew, and a file here that somebody changed; then the tree's own copy,
+# every file of it as its record pins it.
+add_test(NAME tools.netbsd_sync
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_netbsd_sync.py"
+            "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_SOURCE_DIR}/third_party/netbsd")
+set_tests_properties(tools.netbsd_sync PROPERTIES
+    LABELS "host;tcpip"
+    PASS_REGULAR_EXPRESSION "netbsd_sync: PASS")
+
 # The shortcuts the disks carry (tools/shell_link.py), held on the two links
 # Windows 95 made for run 10's Q94PM, which it writes again byte for byte.
 add_test(NAME tools.shell_link
