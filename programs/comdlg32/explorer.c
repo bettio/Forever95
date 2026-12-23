@@ -685,6 +685,7 @@ static HICON small_icon(BoxItem *item)
  * An item's icon and type. A file whose type has one picture takes an earlier
  * file's: a program's documents show an icon of the program's, which is read
  * whole for each one asked for, and the window system has room for few icons.
+ * Folders come before every file, so none finds a file before it.
  */
 static void take_icon(ExplorerBox *state, int index)
 {
@@ -692,7 +693,7 @@ static void take_icon(ExplorerBox *state, int index)
     const char *extension = dot_extension(item->name);
     const BoxItem *same = NULL;
 
-    for (int before = index - 1; item->kind == ITEM_FILE && before >= 0; before--) {
+    for (int before = index - 1; before >= 0; before--) {
         if (state->items[before].kind == ITEM_FILE &&
             lstrcmpiA(dot_extension(state->items[before].name), extension) == 0) {
             same = &state->items[before];
@@ -707,7 +708,7 @@ static void take_icon(ExplorerBox *state, int index)
         return;
     }
     item->icon = small_icon(item);
-    item->type_icon = item->kind == ITEM_FILE && same == NULL && one_picture(extension);
+    item->type_icon = same == NULL && one_picture(extension);
 }
 
 static void set_column_text(HWND list, int index, int column, const char *text)

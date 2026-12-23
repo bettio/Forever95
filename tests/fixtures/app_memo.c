@@ -11,8 +11,10 @@
  * what Q22MEMO told Windows 95's and asked what it answered there. Its
  * parent counts the notifications the box sends. A second box wraps, for
  * EM_FMTLINES. Then more boxes at once than a form has, a text that grows
- * from nothing to the most a box holds, and lines in the middle and on the
- * right. It reports what it found in its exit status (ADR-029).
+ * from nothing to the most a box holds, a parent that takes a box's text
+ * away as it is told of an undo, texts and a box that no memory is left for,
+ * and lines in the middle and on the right. A last box is left as the
+ * program ends. It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -121,7 +123,23 @@ typedef struct
 #define TEXT_MOST 65535
 #define LONG_TEXT (TEXT_MOST + 100)
 
+/* What the room for a text of LONG_NAME characters takes, and larger pieces to fill the memory with. */
+#define LONG_NAME 40000
+#define ROOM_BLOCK 0x10000UL
+#define MIDDLE_BLOCK 0x40000UL
+#define LARGE_BLOCK 0x400000UL
+#define BLOCKS 256
+#define MEM_COMMIT 0x1000UL
+#define MEM_RESERVE 0x2000UL
+#define MEM_RELEASE 0x8000UL
+#define PAGE_READWRITE 0x04UL
+
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
+__declspec(dllimport) void *__stdcall VirtualAlloc(void *lpAddress, unsigned long dwSize,
+                                                   unsigned long flAllocationType,
+                                                   unsigned long flProtect);
+__declspec(dllimport) int __stdcall VirtualFree(void *lpAddress, unsigned long dwSize,
+                                                unsigned long dwFreeType);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
 __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
                                                      const char *lpClassName,
@@ -188,8 +206,24 @@ static unsigned long maxed;
 static unsigned long wrap_hscrolls;
 static unsigned long vscrolls;
 static unsigned long hscrolls;
-/* The box whose text the parent changes when the clipboard is taken from it. */
+/* The box whose text the parent changes when the clipboard is taken from it, and to how much. */
 static void *changed;
+static long changed_length;
+/* The box whose text the parent takes away when it is told of a change. */
+static void *emptied;
+
+/* A box given the first @p length characters of the long text. */
+static int set_long(void *box, long length)
+{
+    char cut = long_text[length];
+    int set;
+
+    long_text[length] = '\0';
+    set = (int) SendMessageA(box, WM_SETTEXT, 0, (long) long_text);
+    long_text[length] = cut;
+
+    return set;
+}
 
 static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int wparam,
                                   long lparam)
@@ -207,7 +241,12 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
         wrap_hscrolls++;
     }
     if (message == WM_DESTROYCLIPBOARD && changed != 0) {
-        SetWindowTextA(changed, long_text);
+        set_long(changed, changed_length);
+    }
+    if (message == WM_COMMAND && emptied != 0 && (void *) lparam == emptied &&
+        (wparam >> 16) == EN_CHANGE) {
+        emptied = 0;
+        SetWindowTextA((void *) lparam, "");
     }
     return DefWindowProcA(hwnd, message, wparam, lparam);
 }
@@ -545,22 +584,11 @@ static int holds_long(void *box, long length)
            read_back[length] == '\0' && app_bytes_equal(read_back, long_text, length);
 }
 
-static int set_long(void *box, long length)
-{
-    char cut = long_text[length];
-    int set;
-
-    long_text[length] = '\0';
-    set = SetWindowTextA(box, long_text);
-    long_text[length] = cut;
-
-    return set;
-}
-
 /*
  * A text of every size around those a box's room may have, set whole; one put
- * in piece by piece, taken out at once and brought back; and a change that
- * its undo needs more room for than the text it leaves.
+ * into a new box piece by piece, taken out at once and brought back; a change
+ * that its undo needs more room for than the text it leaves; and typing in
+ * place of a selection, whose undo needs room that no change before it did.
  */
 static int check_room(void)
 {
@@ -585,7 +613,9 @@ static int check_room(void)
     box = make_box(MANY_ID);
     ok = ok && SetWindowTextA(box, long_text) && holds_long(box, TEXT_MOST) && set_long(box, 0) &&
          holds_long(box, 0);
+    DestroyWindow(box);
 
+    box = make_box(MANY_ID);
     send(box, EM_LIMITTEXT, 0, 0);
     for (length = 0; length < 60000; length += 1500) {
         send(box, EM_SETSEL, length, length);
@@ -610,13 +640,24 @@ static int check_room(void)
          holds_long(box, 1700);
     DestroyWindow(box);
 
+    /* A box's room is a power of two: 4,090 characters less 100 leave some for the ten typed. */
+    box = make_box(MANY_ID);
+    set_long(box, 4090);
+    send(box, EM_SETSEL, 200, 300);
+    for (index = 0; index < 10; index++) {
+        send(box, WM_CHAR, 'x', 0);
+    }
+    ok = ok && send(box, WM_GETTEXTLENGTH, 0, 0) == 4000 && send(box, EM_UNDO, 0, 0) != 0 &&
+         holds_long(box, 4090);
+    DestroyWindow(box);
+
     return ok;
 }
 
 /*
  * A copy empties the clipboard first, and the owner before, told so, may
  * change the box: what is copied is as much of its text as was selected, as
- * it is by then.
+ * it is by then, and never more than the box has left.
  */
 static int check_copy(void)
 {
@@ -628,12 +669,111 @@ static int check_copy(void)
     ok = OpenClipboard(window) && EmptyClipboard() && CloseClipboard();
     send(box, EM_SETSEL, 4000, 4900);
     changed = box;
+    changed_length = TEXT_MOST;
     length = send(box, WM_COPY, 0, 0);
-    changed = 0;
     ok = ok && length == 900 && holds_long(box, TEXT_MOST);
+    changed = 0;
     SetWindowTextA(wrap, "");
     send(wrap, WM_PASTE, 0, 0);
     ok = ok && holds_long(wrap, 900);
+
+    ok = ok && OpenClipboard(window) && EmptyClipboard() && CloseClipboard();
+    send(box, EM_SETSEL, 4000, 4900);
+    changed = box;
+    changed_length = 300;
+    send(box, WM_COPY, 0, 0);
+    changed = 0;
+    SetWindowTextA(wrap, "");
+    send(wrap, WM_PASTE, 0, 0);
+    ok = ok && holds_long(box, 300) && holds_long(wrap, 300);
+    DestroyWindow(box);
+
+    return ok;
+}
+
+/*
+ * An undo is told as a change, and a parent that takes the text away then
+ * leaves nothing for the undo to select.
+ */
+static int check_told(void)
+{
+    void *box = make_box(MANY_ID);
+    int ok;
+
+    set_long(box, 1000);
+    send(box, EM_SETSEL, 400, 700);
+    send(box, WM_CHAR, 'x', 0);
+    emptied = box;
+    ok = send(box, EM_UNDO, 0, 0) != 0 && emptied == 0 && send(box, WM_GETTEXTLENGTH, 0, 0) == 0 &&
+         send(box, EM_GETSEL, 0, 0) == 0 && send(box, WM_COPY, 0, 0) == 0;
+    DestroyWindow(box);
+
+    return ok;
+}
+
+static void *blocks[BLOCKS];
+static unsigned int blocks_len;
+
+static void take_all(unsigned long size)
+{
+    while (blocks_len < BLOCKS &&
+           (blocks[blocks_len] = VirtualAlloc(0, size, MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE)) !=
+               0) {
+        blocks_len++;
+    }
+}
+
+static void give_last(void)
+{
+    blocks_len--;
+    VirtualFree(blocks[blocks_len], 0, MEM_RELEASE);
+}
+
+static int made_with_long_name(void)
+{
+    char cut = long_text[LONG_NAME];
+    void *box;
+
+    long_text[LONG_NAME] = '\0';
+    box = CreateWindowExA(0, "EDIT", long_text, WS_CHILD | ES_MULTILINE, 0, 0, 90, 80, window, 0,
+                          GetModuleHandleA(0), 0);
+    long_text[LONG_NAME] = cut;
+    if (box != 0) {
+        DestroyWindow(box);
+    }
+
+    return box != 0;
+}
+
+/*
+ * With the program holding all the memory there is, a box keeps the text it
+ * has when a longer one finds no room, and none is made with a long name. So
+ * too with room for the text and none for its undo: that room is given back,
+ * and the program can take it again.
+ */
+static int check_short(void)
+{
+    void *box = make_box(MANY_ID);
+    unsigned int most;
+    int ok;
+
+    set_long(box, 500);
+    take_all(LARGE_BLOCK);
+    take_all(MIDDLE_BLOCK);
+    give_last();
+    take_all(ROOM_BLOCK);
+    most = blocks_len;
+    ok = most > 1 && most < BLOCKS && !set_long(box, LONG_NAME) && holds_long(box, 500);
+
+    give_last();
+    ok = ok && !set_long(box, LONG_NAME) && holds_long(box, 500) && !made_with_long_name();
+    take_all(ROOM_BLOCK);
+    ok = ok && blocks_len == most;
+
+    while (blocks_len != 0) {
+        give_last();
+    }
+    ok = ok && set_long(box, LONG_NAME) && holds_long(box, LONG_NAME) && made_with_long_name();
     DestroyWindow(box);
 
     return ok;
@@ -809,8 +949,18 @@ void mainCRTStartup(void)
         if (check_align()) {
             bits |= APP_MEMO_ALIGN;
         }
+        if (check_told()) {
+            bits |= APP_MEMO_TOLD;
+        }
+        if (check_short()) {
+            bits |= APP_MEMO_SHORT;
+        }
     }
     DestroyWindow(window);
+    /* What this one holds goes with the program (gui_released, space_destroyed). */
+    SetWindowTextA(CreateWindowExA(0, "EDIT", "", WS_OVERLAPPEDWINDOW | ES_MULTILINE, 0, 0, 90, 80,
+                                   0, 0, GetModuleHandleA(0), 0),
+                   long_text);
 
     ExitProcess(APP_CHECKS_STATUS(bits));
 }

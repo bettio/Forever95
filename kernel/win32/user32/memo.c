@@ -787,13 +787,14 @@ static void show_scrolled(const GuiCall *call, uint32_t hwnd, uint32_t scrolled)
 }
 
 /*
- * A new selection redraws what it changes the look of, range by range: none
- * when it is the same, one when an end stays or either is empty, two
- * otherwise (Q22MEMO sel: 2,5 to 0,84 is two, 0,84 to 84,84 one, 2,5 to 2,5
- * none). A box that hides its selection without the focus has none to show.
+ * A new selection, [from, to), redraws what it changes the look of, range by
+ * range: none when it is the same, one when an end stays or either is empty,
+ * two otherwise (Q22MEMO sel: 2,5 to 0,84 is two, 0,84 to 84,84 one, 2,5 to
+ * 2,5 none). A box that hides its selection without the focus has none to
+ * show.
  */
 static void show_selection_change(const GuiCall *call, uint32_t hwnd, uint32_t old_from,
-                                  uint32_t old_to)
+                                  uint32_t old_to, uint32_t from, uint32_t to)
 {
     const GuiWindow *window = user32_window(hwnd);
 
@@ -801,8 +802,6 @@ static void show_selection_change(const GuiCall *call, uint32_t hwnd, uint32_t o
         return;
     }
 
-    uint32_t from = selection_start(window);
-    uint32_t to = selection_end(window);
     uint32_t ranges = 2;
 
     if ((old_from == old_to && from == to) || (old_from == from && old_to == to)) {
@@ -968,7 +967,8 @@ static void move_caret(const GuiCall *call, uint32_t hwnd, uint32_t index, bool 
     if (!extend) {
         window->edit_anchor = index;
     }
-    show_selection_change(call, hwnd, old_from, old_to);
+    show_selection_change(call, hwnd, old_from, old_to, selection_start(window),
+                          selection_end(window));
     show_scrolled(call, hwnd, scroll_to_caret(hwnd));
     place_caret(hwnd);
 }
@@ -1044,7 +1044,7 @@ static const char *selected_text(uint32_t hwnd, uint32_t *length_out)
     const GuiWindow *window = user32_window(hwnd);
     const Memo *memo = memo_of(hwnd);
 
-    if (window == NULL || memo == NULL || selection_start(window) > memo->text.length) {
+    if (window == NULL || memo == NULL) {
         return NULL;
     }
     *length_out = memo->text.length - selection_start(window);
@@ -1124,13 +1124,15 @@ static void erase(const GuiCall *call, uint32_t hwnd, bool forward)
     }
 }
 
+/* Neither end lies past the text's: a parent told of a change may have made it shorter. */
 static void set_selection(uint32_t hwnd, uint32_t anchor, uint32_t caret)
 {
     GuiWindow *window = user32_window(hwnd);
+    const Memo *memo = memo_of(hwnd);
 
-    if (window != NULL) {
-        window->edit_anchor = anchor;
-        window->edit_caret = caret;
+    if (window != NULL && memo != NULL) {
+        window->edit_anchor = anchor > memo->text.length ? memo->text.length : anchor;
+        window->edit_caret = caret > memo->text.length ? memo->text.length : caret;
     }
 }
 
@@ -1147,7 +1149,8 @@ static void select_range(const GuiCall *call, uint32_t hwnd, uint32_t anchor, ui
     uint32_t old_to = selection_end(window);
 
     set_selection(hwnd, anchor, caret);
-    show_selection_change(call, hwnd, old_from, old_to);
+    show_selection_change(call, hwnd, old_from, old_to, selection_start(window),
+                          selection_end(window));
 }
 
 /*
@@ -1180,9 +1183,12 @@ static uint32_t undo(const GuiCall *call, uint32_t hwnd)
         return FALSE;
     }
 
-    /* Taking out and putting in move the caret with no drawing of their own. */
+    /*
+     * Taking out and putting in move the caret with no drawing of their own.
+     * What goes is drawn as selected first, though the text is without it.
+     */
     set_selection(hwnd, at, at + inserted);
-    show_selection_change(call, hwnd, old_from, old_to);
+    show_selection_change(call, hwnd, old_from, old_to, at, at + inserted);
     if (inserted != 0) {
         set_selection(hwnd, at, at);
         edited(call, hwnd, 0);
@@ -1576,21 +1582,16 @@ static uint32_t on_get_selection(uint32_t hwnd, uint32_t start_address, uint32_t
  */
 static uint32_t on_set_selection(const GuiCall *call, uint32_t hwnd, uint32_t start, uint32_t end)
 {
-    GuiWindow *window = user32_window(hwnd);
-    const Memo *memo = memo_of(hwnd);
+    const GuiWindow *window = user32_window(hwnd);
 
-    if (window == NULL || memo == NULL) {
+    if (window == NULL || memo_of(hwnd) == NULL) {
         return 0;
     }
-
-    uint32_t length = memo->text.length;
-
     if ((int32_t) start == -1) {
-        select_range(call, hwnd, window->edit_caret, window->edit_caret);
-    } else {
-        select_range(call, hwnd, start > length ? length : start,
-                     (int32_t) end == -1 || end > length ? length : end);
+        start = window->edit_caret;
+        end = window->edit_caret;
     }
+    select_range(call, hwnd, start, end);
     place_caret(hwnd);
 
     return 1;

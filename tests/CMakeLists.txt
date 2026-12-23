@@ -18507,12 +18507,13 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # Windows 95's: its text past any title, its lines, its selection,
     # typing and its limit, its flags, its font and rect, and EM_FMTLINES in
     # a box that wraps. The parent counts what the box tells it. Then 24 boxes
-    # more, a text that grows to the most a box holds, and lines in the middle
-    # and on the right.
+    # more, a text that grows to the most a box holds, one its parent takes
+    # away as it is told of an undo, no memory left for a text or a box, and
+    # lines in the middle and on the right.
     forever95_build_pe_fixture(
         NAME app_memo
         SOURCE app_memo.c
-        DEF kernel32_gui.def
+        DEF kernel32_memo.def
         LIBRARIES user32_memo.def gdi32_memo.def
         PROFILE minimal
         OUT_VARIABLE memo_fixture)
@@ -18522,6 +18523,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         ALSO_CPU 486
         APP "${memo_fixture}"
         LABELS "gui;win32"
+        TIMEOUT 30
         EXPECT
             "TEST_BEGIN: gui.memo"
             "CHECK: thread_exited PASS"
@@ -18537,6 +18539,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: memo_room PASS"
             "CHECK: memo_copy PASS"
             "CHECK: memo_align PASS"
+            "CHECK: memo_told PASS"
+            "CHECK: memo_short PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

@@ -1530,6 +1530,8 @@
 #define APP_MEMO_ROOM 0x0200
 #define APP_MEMO_COPY 0x0400
 #define APP_MEMO_ALIGN 0x0800
+#define APP_MEMO_TOLD 0x1000
+#define APP_MEMO_SHORT 0x2000
 
 /* gui.memo_keys, one bit per part the memo keys program works through (NP2). */
 #define APP_MEMO_KEYS_TYPE 0x0001

@@ -9,15 +9,17 @@
  *
  * The read-only program: a single-line and a multi-line EDIT made with
  * ES_READONLY. Whatever a person can do to a box's text is done to each, by
- * the keyboard's messages and the clipboard's, and changes nothing, while
+ * the keyboard's messages and the clipboard's, with two characters selected
+ * and with none, and changes nothing, nor what the clipboard holds, while
  * Ctrl+C still copies and the program itself puts in what it likes. Then
  * EM_SETREADONLY takes the style away, after which each of them changes the
  * text, and gives it back. The parent counts the changes the boxes tell it
  * of. Then the menus the boxes open, each item asked for by its letter: a
- * read-only box still undoes what its program did, and a password box offers
- * neither Paste nor Delete. Last, a cut while another thread has the
- * clipboard open copies nothing and so takes nothing out of either box. It
- * reports what it found in its exit status (ADR-029).
+ * read-only box still undoes what its program did, and offers to copy but
+ * not to cut, paste or delete; a password box offers none of the four.
+ * Last, a cut while another thread has the clipboard open copies nothing and
+ * so takes nothing out of either box. It reports what it found in its exit
+ * status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -75,6 +77,8 @@ typedef struct
 #define VK_DELETE 0x2EU
 #define VK_ESCAPE 0x1BU
 #define KEYEVENTF_KEYUP 0x0002UL
+#define MOUSEEVENTF_LEFTDOWN 0x0002UL
+#define MOUSEEVENTF_LEFTUP 0x0004UL
 #define PM_REMOVE 1U
 #define INFINITE 0xFFFFFFFFUL
 
@@ -119,6 +123,10 @@ __declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd, unsigne
                                                 unsigned int wMsgFilterMax, unsigned int wRemoveMsg);
 __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
                                                  unsigned long dwFlags, unsigned long dwExtraInfo);
+__declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned long dx,
+                                                 unsigned long dy, unsigned long dwData,
+                                                 unsigned long dwExtraInfo);
+__declspec(dllimport) int __stdcall SetCursorPos(int X, int Y);
 
 typedef struct
 {
@@ -126,12 +134,14 @@ typedef struct
     unsigned int wparam;
 } Attempt;
 
-/* What a person can do to a text with two of its characters selected. */
+/* What a person can do to a text: each changes one with two characters selected. */
 static const Attempt attempts[] = {{WM_CHAR, 'x'},         {WM_CHAR, BACKSPACE}, {WM_CHAR, CTRL_V},
                                    {WM_CHAR, CTRL_X},      {WM_CUT, 0},          {WM_PASTE, 0},
                                    {WM_KEYDOWN, VK_DELETE}, {WM_CLEAR, 0}};
 
 #define ATTEMPTS ((int) (sizeof(attempts) / sizeof(attempts[0])))
+/* The two cuts and the clear have nothing to take out where nothing is selected. */
+#define CARET_ATTEMPTS (ATTEMPTS - 3)
 
 static const char start[] = "abcdef";
 
@@ -171,8 +181,25 @@ static void put_on_clipboard(const char *text)
     SendMessageA(plain, WM_COPY, 0, 0);
 }
 
-/* How many of the attempts change a box's text, and tell its parent so. */
-static int taken(void *box)
+static int clipboard_holds(const char *text)
+{
+    SetWindowTextA(plain, "");
+    SendMessageA(plain, WM_PASTE, 0, 0);
+
+    return holds(plain, text);
+}
+
+static int read_only(void *box)
+{
+    return (GetWindowLongA(box, GWL_STYLE) & ES_READONLY) != 0;
+}
+
+/*
+ * How many of the attempts change a box's text, and tell its parent so, with
+ * its characters from the third to @p end selected; -1 when one is told and
+ * not done, or the other way, or when a read-only box is cut to the clipboard.
+ */
+static int taken(void *box, int end)
 {
     int count = 0;
     int index;
@@ -182,11 +209,11 @@ static int taken(void *box)
 
         put_on_clipboard("zz");
         SetWindowTextA(box, start);
-        SendMessageA(box, EM_SETSEL, 2, 4);
+        SendMessageA(box, EM_SETSEL, 2, end);
         changes = 0;
         SendMessageA(box, attempts[index].message, attempts[index].wparam, 0);
         told = changes;
-        if (holds(box, start) != (told == 0)) {
+        if (holds(box, start) != (told == 0) || (read_only(box) && !clipboard_holds("zz"))) {
             return -1;
         }
         count += told != 0;
@@ -207,9 +234,15 @@ static int copies(void *box)
     return holds(plain, "cd") && holds(box, start);
 }
 
-static int read_only(void *box)
+/* Whether a box refuses every attempt, or takes all that can change it. */
+static int refuses(void *box)
 {
-    return (GetWindowLongA(box, GWL_STYLE) & ES_READONLY) != 0;
+    return taken(box, 4) == 0 && taken(box, 2) == 0;
+}
+
+static int takes(void *box)
+{
+    return taken(box, 4) == ATTEMPTS && taken(box, 2) == CARET_ATTEMPTS;
 }
 
 /* The style changed by the message, which draws the box again. */
@@ -227,19 +260,66 @@ static void type(unsigned int key)
     keybd_event((unsigned char) key, 0, KEYEVENTF_KEYUP, 0);
 }
 
+#define MENU_X 100
+#define MENU_Y 120
+
 /*
- * An item asked for by its letter, then Esc, which ends a menu that the
- * letter left open. The keys the menu did not take are thrown away.
+ * The box's menu, open until the keys and clicks already waiting have been
+ * through it. An Esc among them ends it when nothing else has: the answer is
+ * whether something had, the Esc being left over.
  */
-static void ask(void *box, unsigned int letter)
+static int menu_ends_before_escape(void *box)
 {
     MSG message;
+    int left = 0;
 
-    type(letter);
     type(VK_ESCAPE);
-    SendMessageA(box, WM_CONTEXTMENU, (unsigned int) box, 100 | (120L << 16));
+    SendMessageA(box, WM_CONTEXTMENU, (unsigned int) box, MENU_X | ((long) MENU_Y << 16));
     while (PeekMessageA(&message, 0, WM_KEYFIRST, WM_KEYLAST, PM_REMOVE)) {
+        left = left || (message.message == WM_KEYDOWN && message.wParam == VK_ESCAPE);
     }
+
+    return left;
+}
+
+static void ask(void *box, unsigned int letter)
+{
+    type(letter);
+    menu_ends_before_escape(box);
+}
+
+/* The menu's commands, from its top, and how far below it the middle of each is. */
+#define OFFERS_UNDO 1
+#define OFFERS_CUT 2
+#define OFFERS_COPY 4
+#define OFFERS_PASTE 8
+#define OFFERS_DELETE 16
+#define OFFERS_ALL 32
+
+static const int rows[] = {11, 37, 54, 71, 88, 114};
+
+/*
+ * What a box with two of its characters selected offers while there is text
+ * on the clipboard: a click on an item that is not grayed ends the menu, and
+ * on one that is does nothing.
+ */
+static int offers(void *box)
+{
+    int offered = 0;
+    unsigned int index;
+
+    for (index = 0; index < sizeof(rows) / sizeof(rows[0]); index++) {
+        put_on_clipboard("zz");
+        SetFocus(box);
+        SetWindowTextA(box, start);
+        SendMessageA(box, EM_SETSEL, 2, 4);
+        SetCursorPos(MENU_X + 30, MENU_Y + rows[index]);
+        mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+        mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+        offered |= menu_ends_before_escape(box) ? 1 << index : 0;
+    }
+
+    return offered;
 }
 
 static int undoes_by_menu(void *box)
@@ -343,11 +423,11 @@ void mainCRTStartup(void)
         ShowWindow(window, SW_SHOW);
 
         SetFocus(line);
-        if (taken(line) == 0 && copies(line)) {
+        if (refuses(line) && copies(line)) {
             bits |= APP_EDIT_READONLY_LINE;
         }
         SetFocus(lines);
-        if (taken(lines) == 0 && copies(lines)) {
+        if (refuses(lines) && copies(lines)) {
             bits |= APP_EDIT_READONLY_LINES;
         }
 
@@ -358,18 +438,19 @@ void mainCRTStartup(void)
             bits |= APP_EDIT_READONLY_PROGRAM;
         }
 
-        if (set_read_only(line, 0) && taken(line) == ATTEMPTS && set_read_only(line, 1) &&
-            taken(line) == 0) {
+        if (set_read_only(line, 0) && takes(line) && set_read_only(line, 1) && refuses(line)) {
             bits |= APP_EDIT_READONLY_LINE_SET;
         }
-        if (set_read_only(lines, 0) && taken(lines) == ATTEMPTS && set_read_only(lines, 1) &&
-            taken(lines) == 0) {
+        if (set_read_only(lines, 0) && takes(lines) && set_read_only(lines, 1) && refuses(lines)) {
             bits |= APP_EDIT_READONLY_LINES_SET;
         }
 
         if (undoes_by_menu(lines) && !changes_by_menu(lines, 'P') && changes_by_menu(plain, 'P') &&
             changes_by_menu(plain, 'D') && !changes_by_menu(password, 'P') &&
-            !changes_by_menu(password, 'D')) {
+            !changes_by_menu(password, 'D') &&
+            offers(plain) == (OFFERS_CUT | OFFERS_COPY | OFFERS_PASTE | OFFERS_DELETE | OFFERS_ALL) &&
+            offers(lines) == (OFFERS_COPY | OFFERS_ALL) &&
+            offers(line) == (OFFERS_COPY | OFFERS_ALL) && offers(password) == OFFERS_ALL) {
             bits |= APP_EDIT_READONLY_MENU;
         }
 

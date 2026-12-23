@@ -16,8 +16,9 @@
  *   - a name with no extension gets the type's, three characters at most of
  *     what follows its pattern's first dot, or the program's own where that is
  *     no extension, and the box tells when it is not the program's;
- *   - the files of one type share one icon, but programs, which each have
- *     their own: seen by how many icons the system still has room for.
+ *   - the files of one type, what follows the last dot of a name, share one
+ *     icon, but programs and shortcuts, which each have their own: seen by
+ *     how many icons the system still has room for.
  * It reports what held in its exit status (ADR-029).
  */
 
@@ -252,7 +253,10 @@ static int make_files(void)
            make_file("C:\\BOX\\FOUR.OTH") && make_file("C:\\BOX\\ONE.WRI") &&
            make_file("C:\\BOX\\TWO.WRI") && make_file("C:\\BOX\\THREE.WRI") &&
            make_file("C:\\BOX\\ONE.EXE") && make_file("C:\\BOX\\TWO.EXE") &&
-           make_file("C:\\BOX\\THREE.EXE");
+           make_file("C:\\BOX\\THREE.EXE") && make_file("C:\\BOX\\One.1.dot") &&
+           make_file("C:\\BOX\\Two.2.dot") && make_file("C:\\BOX\\Three.3.dot") &&
+           make_file("C:\\BOX\\ONE.LNK") && make_file("C:\\BOX\\TWO.LNK") &&
+           make_file("C:\\BOX\\THREE.LNK");
 }
 
 /* The same box without a pattern shows none of them: its first type matches nothing. */
@@ -292,12 +296,14 @@ static long more_icons(const char *all, const char *one, const char *type)
     return icons_free - free_with_all;
 }
 
-/* A type no class has, one whose class names a picture, and programs. */
+/* A type no class has, by names with one dot and with two, one whose class names a picture, programs, shortcuts. */
 static int check_icons(void)
 {
     return more_icons("*.not", "o*.not", "NOT ") == 0 &&
+           more_icons("*.dot", "o*.dot", "DOT ") == 0 &&
            more_icons("*.wri", "o*.wri", "Write Document") == 0 &&
-           more_icons("*.exe", "o*.exe", "Application") == 2;
+           more_icons("*.exe", "o*.exe", "Application") == 2 &&
+           more_icons("*.lnk", "o*.lnk", "Shortcut") == 2;
 }
 
 void mainCRTStartup(void)

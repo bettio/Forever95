@@ -13,6 +13,8 @@ SetWindowTextA@8
 GetWindowTextA@12
 SetFocus@4
 keybd_event@16
+mouse_event@20
+SetCursorPos@8
 PeekMessageA@20
 OpenClipboard@4
 CloseClipboard@0

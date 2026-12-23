@@ -11953,6 +11953,8 @@ static const StatusCheck gui_memo_checks[] = {
     {"memo_room", APP_MEMO_ROOM},
     {"memo_copy", APP_MEMO_COPY},
     {"memo_align", APP_MEMO_ALIGN},
+    {"memo_told", APP_MEMO_TOLD},
+    {"memo_short", APP_MEMO_SHORT},
 };
 
 #define GUI_MEMO_CHECKS_LEN (sizeof(gui_memo_checks) / sizeof(gui_memo_checks[0]))
