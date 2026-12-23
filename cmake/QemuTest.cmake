@@ -31,8 +31,10 @@
 #
 # VGA names QEMU's display card (std, cirrus, none), its default unless given.
 # ALSO_CPU names a QEMU CPU model to run the same image on as a second test,
-# <NAME>.<model>, labelled cpu<model>. QEMU's default model is otherwise the
-# one every test runs on (ADR-053).
+# <NAME>.<model>, labelled cpu<model>. CPU names the one the test itself runs
+# on, for a test whose markers depend on it, and takes no ALSO_CPU; what QEMU
+# lets a model lack or have follows it (pentium3,-hypervisor). QEMU's
+# default model is otherwise the one every test runs on (ADR-053).
 #
 # KERNEL names the kernel target to boot; the default is kernel.elf, the one
 # with the test controller. COMMAND_LINE replaces the suite name as the
@@ -232,7 +234,7 @@ function(forever95_build_boot_image)
 endfunction()
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT;SLAVE_SNAPSHOT;GUEST_TIME" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;REAL_TIME;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SOUND;SOUND_EXPECT;CD_MEDIA;NET"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT;SLAVE_SNAPSHOT;GUEST_TIME" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;CPU;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;REAL_TIME;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SOUND;SOUND_EXPECT;CD_MEDIA;NET"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS;BOOT_EXPECT;CD;PCI_CARDS" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -551,6 +553,13 @@ function(forever95_add_qemu_test)
         endif()
     endif()
 
+    if(TEST_CPU AND TEST_ALSO_CPU)
+        message(FATAL_ERROR "${TEST_NAME}: CPU and ALSO_CPU are two ways to choose")
+    endif()
+    if(TEST_CPU)
+        list(APPEND harness_args --cpu "${TEST_CPU}")
+    endif()
+
     add_test(NAME ${TEST_NAME}
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/run_qemu_test.py"
                 --log "${log_dir}/${TEST_NAME}.log" ${harness_args})
@@ -558,6 +567,11 @@ function(forever95_add_qemu_test)
     set_tests_properties(${TEST_NAME} PROPERTIES
         TIMEOUT ${ctest_timeout}
         LABELS "qemu;${idle_label}${TEST_LABELS}")
+
+    if(TEST_CPU)
+        string(REGEX REPLACE ",.*" "" cpu_model "${TEST_CPU}")
+        set_property(TEST ${TEST_NAME} APPEND PROPERTY LABELS "cpu${cpu_model}")
+    endif()
 
     if(TEST_ALSO_CPU)
         set(twin "${TEST_NAME}.${TEST_ALSO_CPU}")

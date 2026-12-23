@@ -9,6 +9,7 @@
 #include "component.h"
 #include "component_boot.h"
 #include "component_pci.h"
+#include "cpu.h"
 #include "ioport.h"
 #include "irq.h"
 #include "libk.h"
@@ -29,11 +30,14 @@
 #endif
 
 #ifdef CONFIG_GUI
+#include "card_memory.h"
+#include "cpu_wc.h"
 #include "display.h"
 #include "display_server.h"
 #include "draw.h"
 #include "gfx_scene.h"
 #include "gfx_suites.h"
+#include "paging.h"
 #include "served.h"
 #include "user32_internal.h"
 #endif
@@ -52,6 +56,7 @@
 #define COMPONENT_DISPLAY_SUITE "component.display_protocol"
 #define COMPONENT_DISPLAY_DRIVER_SUITE "component.display"
 #define COMPONENT_DISPLAY_HEADLESS_SUITE "component.display_headless"
+#define COMPONENT_CARD_MEMORY_SUITE "component.card_memory"
 #define COMPONENT_DMA_REGION_SUITE "component.dma_region"
 #define COMPONENT_SOUND_S16_SUITE "component.sound_s16"
 #define COMPONENT_SOUND_U8_SUITE "component.sound_u8"
@@ -601,6 +606,20 @@ static void run_display_protocol(const SuiteContext *context)
 #endif
 
 #ifdef CONFIG_GUI
+/* The display driver ready and the desktop served: its process, or NULL. */
+static const Win32Process *start_display_driver(const SuiteContext *context)
+{
+    (void) user32_desktop();
+
+    ComponentBootReport report;
+    bool ready = suite_start_components(context, &report) == ComponentBootStarted &&
+                 report.ready_len == 1 && display_is_served();
+
+    qemu_test_check("display_driver_ready", ready);
+
+    return ready ? report.ready[0] : NULL;
+}
+
 /*
  * The display driver (components/system/display.system, ADR-403): ready, the
  * desktop served; scene A drawn there is what the screen shows, which the host
@@ -609,21 +628,185 @@ static void run_display_protocol(const SuiteContext *context)
  */
 static void run_display_driver(const SuiteContext *context, bool capture)
 {
-    (void) user32_desktop();
-
-    ComponentBootReport report;
-    component_boot_result_t result = suite_start_components(context, &report);
-    GfxSurface *desktop = display_desktop();
-
-    qemu_test_check("display_driver_ready",
-                    result == ComponentBootStarted && report.ready_len == 1 && display_is_served());
-    if (!capture || !display_is_served()) {
+    if (start_display_driver(context) == NULL || !capture) {
         return;
     }
+
+    GfxSurface *desktop = display_desktop();
+
     gfx_scene_draw_primitives(desktop);
     display_damage(0, 0, (int32_t) desktop->width, (int32_t) desktop->height);
     gfx_suites_report_frame("primitives", desktop);
     gfx_suites_wait_for_capture("primitives");
+}
+
+/* The suites' own, apart from what they hold (cpu_tsc_probe.S, cpu_wc_probe.S). */
+uint32_t cpu_tsc_leaf1_edx_for_test(void);
+uint32_t cpu_wc_leaf1_ecx_for_test(void);
+void cpu_wc_msr_write_for_test(uint32_t msr, uint64_t value);
+
+#define CPUID_EDX_RANGES 0x00001000U
+#define CPUID_EDX_PAGE_ATTRIBUTES 0x00010000U
+#define CPUID_ECX_VIRTUAL_MACHINE 0x80000000U
+
+#define MSR_PAGE_ATTRIBUTES 0x277U
+/* The table as a reset leaves it, and with its second entry, write-through until then, changed. */
+#define PAGE_ATTRIBUTES_AT_RESET 0x0007040600070406ULL
+#define PAGE_ATTRIBUTES_COMBINING 0x0007040600070106ULL
+
+#define MSR_RANGES 0x200U
+#define MSR_RANGE_DEFAULT 0x2FFU
+#define RANGE_REGISTERS 8U
+#define RAM_RANGE_BASE 0x000000006ULL
+#define RAM_RANGE_MASK 0xFE0000800ULL
+#define RANGES_ON_UNCACHED 0xC00ULL
+#define COMBINING_RANGE_TYPE 1U
+/* The mask of a range of 16 MiB, valid. */
+#define CARD_RANGE_MASK 0xFFF000800ULL
+
+/* Where the driver has the card's memory (display.c), and how much QEMU's standard card has. */
+#define CARD_MEMORY_AT 0x20000000U
+#define CARD_MEMORY_SIZE 0x01000000U
+
+/*
+ * The range registers as the firmware of the PCs that need one leaves them:
+ * everything uncached but RAM. QEMU's own caches everything but a range that
+ * holds every card, and inside that one no other counts.
+ */
+static void ranges_as_those_pcs(void)
+{
+    for (uint32_t i = 1; i < RANGE_REGISTERS; i++) {
+        cpu_wc_msr_write_for_test(MSR_RANGES + i * 2U + 1U, 0);
+    }
+    cpu_wc_msr_write_for_test(MSR_RANGES, RAM_RANGE_BASE);
+    cpu_wc_msr_write_for_test(MSR_RANGES + 1U, RAM_RANGE_MASK);
+    cpu_wc_msr_write_for_test(MSR_RANGE_DEFAULT, RANGES_ON_UNCACHED);
+}
+
+/* How many pages a directory shows as write combined, wherever they are. */
+static uint32_t combined_pages(const VmSpace *space)
+{
+    uint32_t pages = 0;
+
+    for (uint32_t table = 0; table < 1024U; table++) {
+        if ((vm_directory_flags(space, table << 22) & VmPagePresent) == 0) {
+            continue;
+        }
+        for (uint32_t page = 0; page < 1024U; page++) {
+            uint32_t flags;
+
+            if (vm_lookup(space, table << 22 | page << 12, NULL, &flags) &&
+                (flags & VmPageWriteCombined) != 0) {
+                pages++;
+            }
+        }
+    }
+
+    return pages;
+}
+
+static bool card_mapped_with(const VmSpace *space, uint32_t card, uint32_t wanted)
+{
+    for (uint32_t offset = 0; offset < CARD_MEMORY_SIZE; offset += VM_PAGE_SIZE) {
+        uint32_t pa;
+        uint32_t flags;
+
+        if (!vm_lookup(space, CARD_MEMORY_AT + offset, &pa, &flags) || pa != card + offset ||
+            flags != wanted) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+/* The first range still RAM's, the second the card's, the rest free. */
+static bool card_has_a_range(uint32_t card)
+{
+    bool others = cpu_wc_msr_read(MSR_RANGES) == RAM_RANGE_BASE &&
+                  cpu_wc_msr_read(MSR_RANGES + 1U) == RAM_RANGE_MASK &&
+                  cpu_wc_msr_read(MSR_RANGE_DEFAULT) == RANGES_ON_UNCACHED;
+
+    for (uint32_t i = 2; i < RANGE_REGISTERS; i++) {
+        others = others && cpu_wc_msr_read(MSR_RANGES + i * 2U + 1U) == 0;
+    }
+
+    return others && cpu_wc_msr_read(MSR_RANGES + 2U) == (card | COMBINING_RANGE_TYPE) &&
+           cpu_wc_msr_read(MSR_RANGES + 3U) == CARD_RANGE_MASK;
+}
+
+/*
+ * More cards' memory asked for from here, once with interrupts off and once
+ * with them on: the interrupts are as they were after each, and the caches on
+ * as before the driver's own, which an emulated CPU runs as well without.
+ */
+static bool range_leaves_the_cpu_as_it_was(uint32_t card, uint32_t controls)
+{
+    card_memory_combine_range(card + CARD_MEMORY_SIZE, VM_PAGE_SIZE);
+
+    bool kept = cpu_read_cr0() == controls && !cpu_interrupts_enabled();
+
+    irq_window_enter();
+    card_memory_combine_range(card + 2U * CARD_MEMORY_SIZE, VM_PAGE_SIZE);
+    kept = kept && cpu_read_cr0() == controls && cpu_interrupts_enabled();
+    irq_window_leave();
+
+    return kept && cpu_wc_msr_read(MSR_RANGES + 7U) != 0;
+}
+
+/*
+ * The display driver's screen write combined by what the CPU says it has
+ * (ADR-785): the page attribute table with write combining in its second
+ * entry and nothing else changed, every page of the card's memory and no other
+ * page of the machine's picking it, and, on a CPU with range registers, one of
+ * them for the card. A 486 has none of it and is asked for none, and in a
+ * virtual machine that says it is one nothing is changed.
+ */
+static void run_card_memory(const SuiteContext *context)
+{
+    uint32_t features = cpu_tsc_leaf1_edx_for_test();
+    bool has_table = (features & CPUID_EDX_PAGE_ATTRIBUTES) != 0;
+    bool has_ranges = (features & CPUID_EDX_RANGES) != 0;
+    bool virtual_machine =
+        features != 0 && (cpu_wc_leaf1_ecx_for_test() & CPUID_ECX_VIRTUAL_MACHINE) != 0;
+    bool table = has_table && !virtual_machine;
+    bool ranges = has_ranges && !virtual_machine;
+
+    serial_write("CARD_MEMORY: page attributes ");
+    serial_write(has_table ? "yes" : "no");
+    serial_write(", ranges ");
+    serial_write(has_ranges ? "yes" : "no");
+    serial_write(", virtual machine ");
+    serial_write_line(virtual_machine ? "yes" : "no");
+    if (has_ranges) {
+        ranges_as_those_pcs();
+    }
+
+    uint32_t controls = cpu_read_cr0();
+    const Win32Process *driver = start_display_driver(context);
+
+    if (driver == NULL) {
+        return;
+    }
+
+    const VmSpace *space = process_space_of(driver);
+    uint64_t table_says = table ? PAGE_ATTRIBUTES_COMBINING : PAGE_ATTRIBUTES_AT_RESET;
+    uint32_t wanted = VmPagePresent | VmPageWritable | VmPageUser;
+    uint32_t card = 0;
+
+    if (table) {
+        wanted |= VmPageWriteCombined;
+    }
+    qemu_test_check("card_memory_mapped", vm_lookup(space, CARD_MEMORY_AT, &card, NULL) &&
+                                              card_mapped_with(space, card, wanted));
+    qemu_test_check("card_memory_no_other_page",
+                    combined_pages(space) == (table ? CARD_MEMORY_SIZE / VM_PAGE_SIZE : 0U) &&
+                        combined_pages(paging_kernel_space()) == 0);
+    qemu_test_check("card_memory_table",
+                    !has_table || cpu_wc_msr_read(MSR_PAGE_ATTRIBUTES) == table_says);
+    qemu_test_check("card_memory_range", !has_ranges || card_has_a_range(card) == ranges);
+    qemu_test_check("card_memory_cpu_as_it_was",
+                    !ranges || range_leaves_the_cpu_as_it_was(card, controls));
 }
 #endif
 
@@ -1150,6 +1333,8 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_display_driver(context, true);
     } else if (strcmp(name, COMPONENT_DISPLAY_HEADLESS_SUITE) == 0) {
         run_display_driver(context, false);
+    } else if (strcmp(name, COMPONENT_CARD_MEMORY_SUITE) == 0) {
+        run_card_memory(context);
 #endif
     } else if (strcmp(name, COMPONENT_DMA_REGION_SUITE) == 0) {
         run_dma_region(context);

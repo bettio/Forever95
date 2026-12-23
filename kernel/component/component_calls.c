@@ -34,6 +34,7 @@
 
 #ifdef CONFIG_GUI
 #include "boot_info.h"
+#include "card_memory.h"
 #include "display.h"
 #include "display_server.h"
 #include "served.h"
@@ -429,7 +430,8 @@ static bool boot_framebuffer(Component *component, TrapFrame *frame, uint64_t *a
  * A framebuffer into the component that its list gives one (ADR-402): any
  * range of physical memory no RAM of the loader's map is in, page-aligned,
  * no larger than COMPONENT_FRAMEBUFFER_MAX, mapped like a shared region,
- * which leaves its frames alone when it goes.
+ * which leaves its frames alone when it goes, and write combined where the CPU
+ * can (ADR-785).
  */
 static void serve_map_framebuffer(Component *component, TrapFrame *frame)
 {
@@ -450,9 +452,10 @@ static void serve_map_framebuffer(Component *component, TrapFrame *frame)
         boot_info_overlaps_ram(display_boot_info(), address, size)) {
         return;
     }
+    card_memory_combine_range((uint32_t) address, (uint32_t) size);
     if (address_space_share(process_address_space_of(component->process), frame->ebx,
                             (uint32_t) size, (uint32_t) address, PAGE_READWRITE,
-                            VmPageWritable | VmPageUser) != RegionsOk) {
+                            VmPageWritable | VmPageUser | card_memory_page_flags()) != RegionsOk) {
         return;
     }
     frame->eax = 1;

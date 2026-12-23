@@ -189,6 +189,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_gfx_font.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gfx_scene.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_device_map.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_card_memory.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_lfb.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_ops.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_window.c"
@@ -208,6 +209,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/kernel/boot/boot_objects.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/address_space.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/device_map.c"
+        "${CMAKE_SOURCE_DIR}/kernel/arch/i386/card_memory.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/frames.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/kernel_stacks.c"
         "${CMAKE_SOURCE_DIR}/kernel/mm/phys.c"
@@ -586,7 +588,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock net_link socket_table reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock net_link socket_table reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map card_memory lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -16864,11 +16866,14 @@ if(FOREVER95_GUI)
         NAME gfx.lfb
         ISO
         APP "${FOREVER95_MODULE_PROBE}"
+        CPU qemu32,-hypervisor
         LABELS "gfx"
         EXPECT
             "GUI: framebuffer addr="
+            "CPU: write combining for a card's memory"
             "GUI: display multiboot-fb 640x480 bpp=32 pitch="
             "CHECK: display_present PASS"
+            "CHECK: display_write_combined PASS"
             "CHECK: display_scene_size PASS"
             "CHECK: scene_probes PASS"
             "GUI_FRAME_HASH: scene=primitives fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_PRIMITIVES_SHA256}"
@@ -36862,6 +36867,55 @@ if(FOREVER95_GUI)
             "did not present in time"
             "PANIC:"
             "CPU_EXCEPTION:")
+
+    # The card's memory write combined as far as the CPU can (ADR-785): a PC
+    # with QEMU's own model by the pages alone, one with a Pentium III by them
+    # and a range register, one with a 486, which has neither, not at all. Nor
+    # a virtual machine, which QEMU says it is unless told not to.
+    foreach(kind "" "_pc" "_p3" "_486")
+        if(kind STREQUAL "")
+            set(card_memory_cpu)
+            set(card_memory_has "page attributes yes, ranges no, virtual machine yes")
+        elseif(kind STREQUAL "_pc")
+            set(card_memory_cpu CPU qemu32,-hypervisor)
+            set(card_memory_has "page attributes yes, ranges no, virtual machine no")
+        elseif(kind STREQUAL "_p3")
+            set(card_memory_cpu CPU pentium3,-hypervisor)
+            set(card_memory_has "page attributes yes, ranges yes, virtual machine no")
+        else()
+            set(card_memory_cpu CPU 486,-hypervisor)
+            set(card_memory_has "page attributes no, ranges no, virtual machine no")
+        endif()
+        set(card_memory_expect "CARD_MEMORY: ${card_memory_has}")
+        set(card_memory_reject)
+        if(kind MATCHES "_pc|_p3")
+            list(APPEND card_memory_expect "CPU: write combining for a card's memory")
+        else()
+            set(card_memory_reject "CPU: write combining")
+        endif()
+        forever95_add_qemu_test(
+            NAME component.card_memory${kind}
+            SUITE component.card_memory
+            APP "${FOREVER95_COMPONENT_TEST_APP}"
+            SYSTEM display
+            VGA std
+            ${card_memory_cpu}
+            LABELS "component" "gfx"
+            EXPECT
+                ${card_memory_expect}
+                "CHECK: display_driver_ready PASS"
+                "CHECK: card_memory_mapped PASS"
+                "CHECK: card_memory_no_other_page PASS"
+                "CHECK: card_memory_table PASS"
+                "CHECK: card_memory_range PASS"
+                "CHECK: card_memory_cpu_as_it_was PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                ${card_memory_reject}
+                "failed:"
+                "PANIC:"
+                "CPU_EXCEPTION:")
+    endforeach()
 endif()
 
 forever95_add_qemu_test(

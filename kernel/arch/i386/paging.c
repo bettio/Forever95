@@ -10,6 +10,10 @@
 #include "kernel_stacks.h"
 #include "physmap.h"
 
+#ifdef CONFIG_GUI
+#include "card_memory.h"
+#endif
+
 static VmSpace kernel_space;
 
 #ifdef CONFIG_GUI
@@ -83,7 +87,8 @@ bool paging_build_kernel_space(PhysAllocator *allocator, PhysRange kernel_image)
     }
 
 #ifdef CONFIG_GUI
-    if (device_map_init(&device_map, &kernel_space, allocator) != DeviceMapOk) {
+    if (device_map_init(&device_map, &kernel_space, allocator, card_memory_page_flags()) !=
+        DeviceMapOk) {
         return false;
     }
 #endif

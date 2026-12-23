@@ -12,7 +12,8 @@
 #define ENTRIES_PER_TABLE 1024U
 #define ENTRY_FLAGS_MASK 0xFFFU
 #define ENTRY_FRAME_MASK (~ENTRY_FLAGS_MASK)
-#define PAGE_FLAGS_MASK (VmPagePresent | VmPageWritable | VmPageUser | VmPageNoAccess)
+#define PAGE_FLAGS_MASK                                                                            \
+    (VmPagePresent | VmPageWritable | VmPageUser | VmPageWriteCombined | VmPageNoAccess)
 #define HOLDS_FRAME (VmPagePresent | VmPageNoAccess)
 
 static uint32_t directory_index(uint32_t va)

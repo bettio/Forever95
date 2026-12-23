@@ -9,10 +9,12 @@
 #define PAGE_MASK (VM_PAGE_SIZE - 1U)
 #define TABLE_SPAN 0x00400000U
 
-device_map_error_t device_map_init(DeviceMap *map, VmSpace *kernel, const PhysAllocator *ram)
+device_map_error_t device_map_init(DeviceMap *map, VmSpace *kernel, const PhysAllocator *ram,
+                                   uint32_t page_flags)
 {
     map->space = kernel;
     map->ram = ram;
+    map->page_flags = page_flags;
 
     for (uint32_t i = 0; i < DEVICE_MAP_SLOTS; i++) {
         map->slots[i].size = 0;
@@ -108,7 +110,8 @@ device_map_error_t device_map_map(DeviceMap *map, uint64_t address, uint32_t siz
     }
 
     for (uint32_t done = 0; done < span; done += VM_PAGE_SIZE) {
-        if (vm_map_page(map->space, va + done, first + done, VmPageWritable) != VmOk) {
+        if (vm_map_page(map->space, va + done, first + done, VmPageWritable | map->page_flags) !=
+            VmOk) {
             unmap_pages(map, va, done);
             return DeviceMapNoMemory;
         }

@@ -64,12 +64,18 @@ extern "C" {
  * entry keeps its frame but is not present, so any access faults and a later
  * change of protection finds the same contents: a committed PAGE_NOACCESS
  * page is still committed (protected-runtime spec §6.5, ADR-055).
+ *
+ * VmPageWriteCombined is the write-through bit, which picks the second entry
+ * of the page attribute table, where card_memory_init put write combining. Its
+ * card_memory_page_flags gives the bit only where the CPU has that table
+ * (ADR-785).
  */
 typedef enum
 {
     VmPagePresent = 0x001,
     VmPageWritable = 0x002,
     VmPageUser = 0x004,
+    VmPageWriteCombined = 0x008,
     VmPageNoAccess = 0x200
 } vm_page_flag_t;
 

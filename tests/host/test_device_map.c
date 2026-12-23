@@ -25,6 +25,7 @@ static uint8_t ram[RAM_SIZE] __attribute__((aligned(4096)));
 static PhysAllocator allocator;
 static VmSpace kernel;
 static DeviceMap map;
+static uint32_t page_flags;
 
 static void reset(void)
 {
@@ -36,7 +37,8 @@ static void reset(void)
     phys_add_usable_range(&allocator, usable);
 
     host_expect("kernel space created", vm_space_init(&kernel, &allocator) == VmOk);
-    host_expect("window created", device_map_init(&map, &kernel, &allocator) == DeviceMapOk);
+    host_expect("window created",
+                device_map_init(&map, &kernel, &allocator, page_flags) == DeviceMapOk);
 }
 
 static bool maps_linearly(uint32_t va, uint32_t pa, uint32_t size)
@@ -46,7 +48,7 @@ static bool maps_linearly(uint32_t va, uint32_t pa, uint32_t size)
         uint32_t flags;
 
         if (!vm_lookup(&kernel, va + offset, &found, &flags) || found != pa + offset ||
-            flags != (VmPagePresent | VmPageWritable)) {
+            flags != (VmPagePresent | VmPageWritable | page_flags)) {
             return false;
         }
     }
@@ -168,6 +170,9 @@ void test_device_map(void)
 {
     test_tables_made_up_front();
     test_map_framebuffer();
+    page_flags = VmPageWriteCombined;
+    test_map_framebuffer();
+    page_flags = 0;
     test_unaligned();
     test_refusals();
 }

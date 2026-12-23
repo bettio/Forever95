@@ -66,16 +66,17 @@ FORBIDDEN_REGISTERS = [
     ("cr4", re.compile(r"%cr4\b")),
 ]
 
-# The places a later CPU's instructions may stand (ADR-400, ADR-416, ADR-661):
+# The places a later CPU's instructions may stand (ADR-400, 416, 661 and 785):
 # the functions whose names start so, and only the names given. cpu_vme_ runs
 # CPUID once EFLAGS.ID has been seen to change, and touches CR4 only where
 # CPUID reports VME; cpu_tsc_ the same, and reads the timestamp counter only
-# where CPUID reports one; cpu_sse_ the same, for the SSE registers. An 80386
-# never reaches any of them.
+# where CPUID reports one; cpu_sse_ the same, for the SSE registers; cpu_wc_
+# the same, for write combining. An 80386 never reaches any of them.
 GUARDED = [
     ("cpu_sse_", {"cpuid", "cr4", "fxsave"}),
     ("cpu_tsc_", {"cpuid", "rdtsc"}),
     ("cpu_vme_", {"cpuid", "cr4"}),
+    ("cpu_wc_", {"cpuid", "msr", "wbinvd"}),
 ]
 
 # The same for a test program, whose C names carry an underscore: the one that

@@ -366,6 +366,27 @@ static void test_destroy_clean_space(void)
     physmap_set_offset(0);
 }
 
+/* The word the processor reads: write-through set, neither cache disable nor the attribute bit. */
+static void test_write_combined(void)
+{
+    VmSpace space;
+    uint32_t flags;
+
+    with_space(&space);
+    host_expect("mapped write combined",
+                vm_map_page(&space, USER_PAGE, 0x00123000U,
+                            VmPageWritable | VmPageUser | VmPageWriteCombined) == VmOk);
+
+    const uint32_t *directory = phys_to_virt(space.directory);
+    const uint32_t *table = phys_to_virt(directory[USER_PAGE >> 22] & ~0xFFFU);
+
+    host_expect_u32("its entry", table[(USER_PAGE >> 12) & 0x3FFU], 0x0012300FU);
+    host_expect("found so", vm_lookup(&space, USER_PAGE, NULL, &flags) &&
+                                flags == (uint32_t) (ALL_USER | VmPageWriteCombined));
+
+    physmap_set_offset(0);
+}
+
 /* The frame outlives the access, which is what makes NOACCESS a protection. */
 static void test_no_access(void)
 {
@@ -511,6 +532,7 @@ void test_vm(void)
     test_out_of_frames();
     test_shared_kernel_entries();
     test_destroy_clean_space();
+    test_write_combined();
     test_no_access();
     test_marks();
     test_dirty_range();

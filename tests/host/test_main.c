@@ -160,6 +160,7 @@ static const Suite suites[] = {
     {"gui_icon", test_gui_icon},
     {"gfx_scene", test_gfx_scene},
     {"device_map", test_device_map},
+    {"card_memory", test_card_memory},
     {"lfb", test_lfb},
     {"gui_ops", test_gui_ops},
     {"gui_window", test_gui_window},

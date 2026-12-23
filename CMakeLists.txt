@@ -519,6 +519,8 @@ if(FOREVER95_GUI)
         kernel/input/ps2_keyboard.c
         kernel/input/ps2_mouse.c
         kernel/input/input_system.c
+        kernel/arch/i386/card_memory.c
+        kernel/arch/i386/cpu_wc.S
         kernel/arch/i386/i8042.c
         kernel/win32/gdi32/gdi32_registry.c
         kernel/win32/gdi32/text.c
@@ -663,6 +665,7 @@ set_source_files_properties(kernel/test/component_suites.c PROPERTIES
     INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/components/tests")
 if(FOREVER95_GUI)
     target_sources(kernel.elf PRIVATE
+        kernel/test/cpu_wc_probe.S
         kernel/test/gfx_scene.c
         kernel/test/gfx_suites.c
         kernel/test/input_suites.c)

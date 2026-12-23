@@ -27,8 +27,8 @@ extern "C" {
  * exists, so every directory shares them and a mapping made later is seen
  * from all of them. Nothing ever frees those tables.
  *
- * Pages are mapped supervisor read-write with no caching attribute: PCD and
- * PWT do not exist on a 386.
+ * Pages are mapped supervisor read-write, and write combined where the CPU
+ * can (ADR-785): what is mapped here is a card's memory, not its registers.
  */
 
 #define DEVICE_MAP_BASE 0xE0400000U
@@ -64,6 +64,7 @@ typedef struct
 {
     VmSpace *space;
     const PhysAllocator *ram;
+    uint32_t page_flags;
     DeviceMapping slots[DEVICE_MAP_SLOTS];
 } DeviceMap;
 
@@ -73,8 +74,10 @@ typedef struct
  * Must run before any process space is created.
  *
  * @param ram The RAM a mapping must stay clear of
+ * @param page_flags What every page is mapped with besides being writable
  */
-device_map_error_t device_map_init(DeviceMap *map, VmSpace *kernel, const PhysAllocator *ram);
+device_map_error_t device_map_init(DeviceMap *map, VmSpace *kernel, const PhysAllocator *ram,
+                                   uint32_t page_flags);
 
 /**
  * @brief Map a device range into the window

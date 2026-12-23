@@ -45,7 +45,7 @@ static void reset(void)
     phys_init(&allocator);
     phys_add_usable_range(&allocator, usable);
     vm_space_init(&kernel, &allocator);
-    device_map_init(&map, &kernel, &allocator);
+    device_map_init(&map, &kernel, &allocator, 0);
 }
 
 static const char *refusal(const BootFramebuffer *framebuffer)

@@ -313,6 +313,19 @@ static void run_no_framebuffer_checks(const SuiteContext *context)
     qemu_test_check("no_framebuffer_info", !context->boot_info->has_framebuffer);
 }
 
+/* The kernel's own pages of the card's memory, on the CPU that the test names for it (ADR-785). */
+static void run_write_combined_check(void)
+{
+    const GfxSurface *screen = display_surface();
+    uint32_t flags = 0;
+
+    qemu_test_check(
+        "display_write_combined",
+        screen != NULL &&
+            vm_lookup(paging_kernel_space(), (uint32_t) (uintptr_t) screen->pixels, NULL, &flags) &&
+            (flags & VmPageWriteCombined) != 0);
+}
+
 bool gfx_suites_run(const char *name, const SuiteContext *context)
 {
     if (strcmp(name, MEMFB_SUITE) == 0) {
@@ -321,6 +334,7 @@ bool gfx_suites_run(const char *name, const SuiteContext *context)
         run_device_map_checks(context);
     } else if (strcmp(name, LFB_SUITE) == 0) {
         run_lfb_checks();
+        run_write_combined_check();
     } else if (strcmp(name, SCREENDUMP_SUITE) == 0) {
         run_screendump_checks();
     } else if (strcmp(name, NO_FRAMEBUFFER_SUITE) == 0) {

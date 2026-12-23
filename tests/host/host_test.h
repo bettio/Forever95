@@ -139,6 +139,7 @@ void test_gui_draw_text(void);
 void test_gui_scrollbar(void);
 
 void test_device_map(void);
+void test_card_memory(void);
 void test_lfb(void);
 void test_pe_resource(void);
 

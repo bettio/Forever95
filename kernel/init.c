@@ -9,6 +9,7 @@
 #include "boot_memory.h"
 #include "cpu.h"
 #ifdef CONFIG_GUI
+#include "card_memory.h"
 #include "display.h"
 #include "i8042.h"
 #include "input_system.h"
@@ -355,6 +356,12 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     if (fpu_init()) {
         serial_write_line("CPU: SSE registers for programs");
     }
+#ifdef CONFIG_GUI
+    /* Before the kernel's space is made, whose device window takes what it finds. */
+    if (card_memory_init()) {
+        serial_write_line("CPU: write combining for a card's memory");
+    }
+#endif
     pit_init();
     set_stress();
     scheduler_time_init();
