@@ -33801,6 +33801,7 @@ forever95_add_qemu_test(
         "COMPONENT_OUT: memories: a large piece: right"
         "COMPONENT_OUT: memories: the same again: right"
         "COMPONENT_OUT: memories: until there is no more: right"
+        "COMPONENT_OUT: memories: however often it asks: right"
         "COMPONENT_OUT: memories: and then again: right"
         "COMPONENT_OUT: memories: more than there can be: right"
         "CHECK: component_alone PASS"

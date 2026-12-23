@@ -8,7 +8,8 @@
  * A component that takes memory as it needs it (ADR-694): whole pages, zeroed,
  * though it wrote them full the time before, each piece on a boundary of its
  * own; what it gives back is there to take again; and when the machine has no
- * more it is told so. It keeps one piece, which goes back as it ends.
+ * more it is told so, however often it asks. It keeps one piece, which goes back
+ * as it ends.
  */
 
 #include <stddef.h>
@@ -16,6 +17,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "forever95/component_abi.h"
 #include "forever95/memory.h"
 #include "microkit.h"
 #include "test_print.h"
@@ -52,23 +54,69 @@ static bool usable(uint8_t *piece, uint32_t size)
     return true;
 }
 
+/*
+ * So often that no addresses would be left, did a try that fails keep its own;
+ * the large ones first, of which a few take up most.
+ */
+static bool asked_in_vain(void)
+{
+    for (uint32_t size = 16U * PIECE; size >= PIECE; size /= 2U) {
+        for (uint32_t i = 0; i <= (COMPONENT_ARENA_END - COMPONENT_ARENA_BASE) / size; i++) {
+            if (forever95_memory_take(size) != NULL) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+/* Of a page each, which take up BOUNDARY of addresses all the same. */
+static bool many_small(uint32_t count)
+{
+    void **last = NULL;
+    uint32_t taken = 0;
+
+    while (taken < count) {
+        void **piece = forever95_memory_take(SMALL);
+
+        if (piece == NULL) {
+            break;
+        }
+        *piece = last;
+        last = piece;
+        taken++;
+    }
+    while (last != NULL) {
+        void **piece = last;
+
+        last = *piece;
+        forever95_memory_give(piece);
+    }
+
+    return taken == count;
+}
+
 static void take_all(void)
 {
     static void *pieces[PIECES];
     uint32_t taken = 0;
 
-    while (taken < PIECES && (pieces[taken] = forever95_memory_take(PIECE)) != NULL) {
-        taken++;
+    /* To the last page, so that what is asked for in vain fails at once. */
+    for (uint32_t size = PIECE; size >= PAGE; size /= 2U) {
+        while (taken < PIECES && (pieces[taken] = forever95_memory_take(size)) != NULL) {
+            taken++;
+        }
     }
     say("until there is no more", taken > 1U && taken < PIECES);
-    for (uint32_t i = 0; i < taken; i++) {
+    say("however often it asks", asked_in_vain());
+
+    /* More addresses than this gives back and than were too few for one more try. */
+    forever95_memory_give(pieces[0]);
+    say("and then again", many_small(2U * PIECE / BOUNDARY + 1U));
+    for (uint32_t i = 1; i < taken; i++) {
         forever95_memory_give(pieces[i]);
     }
-
-    void *again = forever95_memory_take(PIECE);
-
-    say("and then again", again != NULL);
-    forever95_memory_give(again);
 }
 
 void init(void)
