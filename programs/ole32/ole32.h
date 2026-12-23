@@ -89,6 +89,11 @@ HRESULT ole32_format_list(const FORMATETC *formats, ULONG count, IEnumFORMATETC 
 HANDLE WINAPI OleDuplicateData(HANDLE hSrc, CLIPFORMAT cfFormat, UINT uiFlags);
 void WINAPI ReleaseStgMedium(STGMEDIUM *pmedium);
 
+/** @brief Readies CoCreateGuid's lock, as the DLL is loaded; ole32_guids_end gives it back */
+void ole32_guids_begin(void);
+
+void ole32_guids_end(void);
+
 /** @brief Reads a GUID's braced text; FALSE unless it is exactly that */
 BOOL ole32_guid_from_text(const char *text, GUID *out);
 

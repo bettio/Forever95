@@ -45,6 +45,7 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, void *reserved)
         com_slot = TlsAlloc();
         init_slot = TlsAlloc();
         filter_slot = TlsAlloc();
+        ole32_guids_begin();
         return com_slot != TLS_OUT_OF_INDEXES && init_slot != TLS_OUT_OF_INDEXES &&
                filter_slot != TLS_OUT_OF_INDEXES;
     }
@@ -52,6 +53,7 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, void *reserved)
         (void) TlsFree(com_slot);
         (void) TlsFree(init_slot);
         (void) TlsFree(filter_slot);
+        ole32_guids_end();
     }
 
     return TRUE;

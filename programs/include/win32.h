@@ -759,6 +759,8 @@ __declspec(dllimport) BOOL WINAPI KillTimer(HWND hWnd, UINT uIDEvent);
 __declspec(dllimport) HWND WINAPI WindowFromPoint(POINT Point);
 __declspec(dllimport) UINT WINAPI GetDoubleClickTime(void);
 __declspec(dllimport) DWORD WINAPI GetTickCount(void);
+/* A LARGE_INTEGER, its low half first. */
+__declspec(dllimport) BOOL WINAPI QueryPerformanceCounter(DWORD lpPerformanceCount[2]);
 __declspec(dllimport) int WINAPI GetDateFormatA(DWORD Locale, DWORD dwFlags,
                                                 const SYSTEMTIME *lpDate, const char *lpFormat,
                                                 char *lpDateStr, int cchDate);
@@ -843,6 +845,7 @@ __declspec(dllimport) DWORD WINAPI SetFilePointer(HANDLE hFile, LONG lDistanceTo
                                                   LONG *lpDistanceToMoveHigh, DWORD dwMoveMethod);
 __declspec(dllimport) BOOL WINAPI SetEndOfFile(HANDLE hFile);
 __declspec(dllimport) BOOL WINAPI FlushFileBuffers(HANDLE hFile);
+__declspec(dllimport) void WINAPI GetSystemTimeAsFileTime(FILETIME *lpSystemTimeAsFileTime);
 __declspec(dllimport) BOOL WINAPI GetFileTime(HANDLE hFile, FILETIME *lpCreationTime,
                                               FILETIME *lpLastAccessTime,
                                               FILETIME *lpLastWriteTime);
@@ -992,6 +995,7 @@ __declspec(dllimport) BOOL WINAPI VirtualFree(void *lpAddress, DWORD dwSize, DWO
 __declspec(dllimport) void WINAPI InitializeCriticalSection(CRITICAL_SECTION *lpCriticalSection);
 __declspec(dllimport) void WINAPI EnterCriticalSection(CRITICAL_SECTION *lpCriticalSection);
 __declspec(dllimport) void WINAPI LeaveCriticalSection(CRITICAL_SECTION *lpCriticalSection);
+__declspec(dllimport) void WINAPI DeleteCriticalSection(CRITICAL_SECTION *lpCriticalSection);
 
 typedef HANDLE HKEY;
 

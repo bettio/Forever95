@@ -295,6 +295,7 @@
 #define APP_OLE_GUIDS_USER_TYPE 0x0010
 #define APP_OLE_GUIDS_MISC_STATUS 0x0020
 #define APP_OLE_GUIDS_TREAT_AS 0x0040
+#define APP_OLE_GUIDS_MADE 0x0080
 
 /* ole.wordpad, one bit per check the program of RICHED32's and OLEDLG's OLE32 calls makes. */
 #define APP_OLE_WORDPAD_OLE1 0x0001

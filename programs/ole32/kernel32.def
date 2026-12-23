@@ -23,6 +23,12 @@ GlobalUnlock@4
 DeleteFileA@4
 GetCurrentThreadId@0
 GetCurrentProcessId@0
+GetSystemTimeAsFileTime@4
+InitializeCriticalSection@4
+EnterCriticalSection@4
+LeaveCriticalSection@4
+DeleteCriticalSection@4
+QueryPerformanceCounter@4
 IsBadReadPtr@8
 CreateFileA@28
 ReadFile@20

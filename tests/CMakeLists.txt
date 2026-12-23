@@ -17011,7 +17011,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # ADR-251: our OLE32.DLL's GUIDs as text both ways and their refusals,
     # then a class the program registers: its ProgID both ways, its user
-    # type's forms, its misc status by aspect, and TreatAs.
+    # type's forms, its misc status by aspect, and TreatAs; and new GUIDs.
     forever95_add_qemu_test(
         NAME ole.guids
         APP "${FOREVER95_APP_OLE_GUIDS_FIXTURE}"
@@ -17020,6 +17020,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT
             "APP: entered"
             "CHECK: guids_written PASS"
+            "CHECK: guids_made PASS"
             "CHECK: guids_read PASS"
             "CHECK: guids_refused PASS"
             "CHECK: prog_id PASS"

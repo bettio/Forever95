@@ -4125,7 +4125,7 @@ static void run_ole_guids_checks(const SuiteContext *context)
         {"guids_written", APP_OLE_GUIDS_WRITTEN}, {"guids_read", APP_OLE_GUIDS_READ},
         {"guids_refused", APP_OLE_GUIDS_REFUSED}, {"prog_id", APP_OLE_GUIDS_PROG_ID},
         {"user_type", APP_OLE_GUIDS_USER_TYPE},   {"misc_status", APP_OLE_GUIDS_MISC_STATUS},
-        {"treat_as", APP_OLE_GUIDS_TREAT_AS},
+        {"treat_as", APP_OLE_GUIDS_TREAT_AS},     {"guids_made", APP_OLE_GUIDS_MADE},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));

@@ -1,3 +1,4 @@
 LIBRARY KERNEL32.dll
 EXPORTS
 ExitProcess@4
+GetSystemTimeAsFileTime@4

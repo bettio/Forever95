@@ -11,3 +11,4 @@ OleRegGetUserType@12
 OleRegGetMiscStatus@12
 CoTreatAsClass@8
 CoTaskMemFree@4
+CoCreateGuid@4

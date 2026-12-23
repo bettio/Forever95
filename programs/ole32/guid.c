@@ -12,11 +12,18 @@
  * GUIDs as text: "{XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX}", upper case when
  * written, either case when read (ADR-251). A string that is not one is
  * taken as a ProgID by CLSIDFromString, as Windows NT's does (PROVISIONAL).
+ * And new ones.
  */
 
 #include "ole32.h"
 
 const GUID ole32_guid_null = {0, 0, 0, {0, 0, 0, 0, 0, 0, 0, 0}};
+
+/* From 15 October 1582, where a GUID's time starts, to 1601, where a FILETIME's does. */
+#define GUID_EPOCH 0x00146BF33E42C000ULL
+#define GUID_VERSION_TIME 0x1000U
+#define GUID_VARIANT 0x80U
+#define NODE_NOT_A_CARD 0x01U
 
 static const char hex_digits[] = "0123456789ABCDEF";
 
@@ -244,6 +251,65 @@ HRESULT WINAPI StringFromIID(REFIID rclsid, OLECHAR **lplpsz)
 }
 
 /* No string is the null class (PROVISIONAL). */
+/* The time of the last GUID made, which the next one's is always past. */
+static CRITICAL_SECTION made_lock;
+static unsigned long long made_last;
+
+void ole32_guids_begin(void)
+{
+    InitializeCriticalSection(&made_lock);
+}
+
+void ole32_guids_end(void)
+{
+    DeleteCriticalSection(&made_lock);
+}
+
+/* The time since 1582 in units of 100 ns, one that no other call of the process gets. */
+static unsigned long long new_time(void)
+{
+    unsigned long long time;
+    FILETIME now;
+
+    EnterCriticalSection(&made_lock);
+    GetSystemTimeAsFileTime(&now);
+    time = ((unsigned long long) now.dwHighDateTime << 32 | now.dwLowDateTime) + GUID_EPOCH;
+    if (time <= made_last) {
+        time = made_last + 1;
+    }
+    made_last = time;
+    LeaveCriticalSection(&made_lock);
+
+    return time;
+}
+
+/*
+ * One of the kind Windows 95's makes, version 1, on a PC with no network card
+ * too, where UuidCreate has no address to put in it (PROVISIONAL): the time,
+ * the timer's low bits, and in the card's place the process, behind the bit
+ * that no card's address has.
+ */
+HRESULT WINAPI CoCreateGuid(GUID *pguid)
+{
+    unsigned long long time = new_time();
+    DWORD process = GetCurrentProcessId();
+    DWORD counter[2] = {0, 0};
+
+    QueryPerformanceCounter(counter);
+    pguid->Data1 = (DWORD) time;
+    pguid->Data2 = (WORD) (time >> 32);
+    pguid->Data3 = (WORD) (GUID_VERSION_TIME | (time >> 48 & 0x0FFF));
+    pguid->Data4[0] = (BYTE) (GUID_VARIANT | (counter[0] >> 8 & 0x3F));
+    pguid->Data4[1] = (BYTE) counter[0];
+    pguid->Data4[2] = NODE_NOT_A_CARD;
+    pguid->Data4[3] = (BYTE) (counter[0] >> 16);
+    for (int index = 0; index < 4; index++) {
+        pguid->Data4[4 + index] = (BYTE) (process >> (8 * index));
+    }
+
+    return S_OK;
+}
+
 HRESULT WINAPI CLSIDFromString(OLECHAR *lpsz, CLSID *pclsid)
 {
     if (lpsz == 0) {

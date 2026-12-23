@@ -3,6 +3,7 @@ EXPORTS
 BindMoniker@16 @1
 CLSIDFromProgID@8 @2
 CLSIDFromString@8 @3
+CoCreateGuid@4 @6
 CoCreateInstance@20 @7
 CoDisconnectObject@8 @8
 CoFreeUnusedLibraries@0 @14

@@ -11,7 +11,8 @@
  * (ADR-251): StringFromGUID2 and its room, StringFromCLSID and StringFromIID
  * in task memory, CLSIDFromString and IIDFromString in either case and their
  * refusals, a ProgID both ways, the user type's forms, the misc status by
- * aspect and TreatAs written and removed, over a class it registers itself.
+ * aspect and TreatAs written and removed, over a class it registers itself;
+ * and new GUIDs from CoCreateGuid.
  * It reports through its exit status (ADR-029).
  */
 
@@ -34,6 +35,9 @@ __declspec(dllimport) long __stdcall RegSetValueA(void *hKey, const char *lpSubK
 __declspec(dllimport) long __stdcall RegQueryValueA(void *hKey, const char *lpSubKey,
                                                     char *lpValue, long *lpcbValue);
 
+__declspec(dllimport) void __stdcall GetSystemTimeAsFileTime(unsigned long lpFileTime[2]);
+
+__declspec(dllimport) long __stdcall CoCreateGuid(GUID *pguid);
 __declspec(dllimport) int __stdcall StringFromGUID2(const GUID *rguid, OLECHAR *lpsz, int cchMax);
 __declspec(dllimport) long __stdcall StringFromCLSID(const GUID *rclsid, OLECHAR **lplpsz);
 __declspec(dllimport) long __stdcall StringFromIID(const GUID *rclsid, OLECHAR **lplpsz);
@@ -51,6 +55,8 @@ __declspec(dllimport) void __stdcall CoTaskMemFree(void *pv);
 #define HKEY_CLASSES_ROOT ((void *) 0x80000000UL)
 #define REG_SZ 1UL
 #define S_OK 0L
+/* The high half of the time from 1582, where a GUID's starts, to 1601, a FILETIME's. */
+#define GUID_EPOCH_HIGH 0x00146BF3UL
 #define CO_E_CLASSSTRING ((long) 0x800401F3UL)
 #define CO_E_IIDSTRING ((long) 0x800401F4UL)
 #define REGDB_E_CLASSNOTREG ((long) 0x80040154UL)
@@ -218,9 +224,40 @@ static void registry_checks(void)
     }
 }
 
+/*
+ * New GUIDs: of version 1 and the usual variant, with the time in them, which
+ * moves its middle part once in seven minutes, and none like the one before.
+ */
+static void made_checks(void)
+{
+    unsigned long now[2];
+    unsigned long middle;
+    GUID before;
+    GUID made;
+    int i;
+
+    GetSystemTimeAsFileTime(now);
+    if (CoCreateGuid(&before) != S_OK || (before.Data3 >> 12) != 1 ||
+        (before.Data4[0] & 0xC0) != 0x80 || (before.Data4[2] & 1) == 0) {
+        return;
+    }
+    middle = (before.Data3 & 0x0FFFUL) << 16 | before.Data2;
+    if (middle - (now[1] + GUID_EPOCH_HIGH) > 2) {
+        return;
+    }
+    for (i = 0; i < 1000; i++) {
+        if (CoCreateGuid(&made) != S_OK || same_guid(&made, &before)) {
+            return;
+        }
+        before = made;
+    }
+    checks |= APP_OLE_GUIDS_MADE;
+}
+
 void mainCRTStartup(void)
 {
     text_checks();
+    made_checks();
     registry_checks();
 
     ExitProcess(APP_CHECKS_STATUS(checks));
