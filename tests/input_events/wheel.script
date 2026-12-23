@@ -1,0 +1,9 @@
+# A notch each way, away from the hand first, then several in one report.
+wheel 1 -1
+wheel 3
+wheel -4
+# A press, a turn and a move in one report, then the button let go with a turn.
+counts 5 -2 press middle wheel -1
+counts 0 0 release middle wheel 2
+# As many notches as one report holds.
+wheel 127 -127

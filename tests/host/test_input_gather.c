@@ -58,6 +58,17 @@ void test_input_gather(void)
 
     event = gather_move(-5, 0, 13);
     host_expect("a move after it starts again", input_gather_take(&gather, &event, out) == 0);
+
+    memset(&event, 0, sizeof(event));
+    event.type = InputPointerWheel;
+    event.timestamp_ticks = 14;
+    event.u.wheel.turn = -INPUT_WHEEL_NOTCH;
+    host_expect("a turn of the wheel ends it too", input_gather_take(&gather, &event, out) == 2 &&
+                                                       gather_is_move(&out[0], -5, 0, 13) &&
+                                                       out[1].type == InputPointerWheel &&
+                                                       out[1].u.wheel.turn == -INPUT_WHEEL_NOTCH);
+    event = gather_move(-5, 0, 13);
+    host_expect("and the next move waits", input_gather_take(&gather, &event, out) == 0);
     host_expect("and is whole when nothing more waits",
                 input_gather_end(&gather, out) && gather_is_move(&out[0], -5, 0, 13));
     host_expect("once", !input_gather_end(&gather, out));

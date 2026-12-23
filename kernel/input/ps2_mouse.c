@@ -6,9 +6,22 @@
 
 #include "ps2_mouse.h"
 
-#include <stdbool.h>
-
 #include "libk.h"
+
+#define RESET 0xFFU
+#define SET_DEFAULTS 0xF6U
+#define ENABLE_REPORTING 0xF4U
+#define SET_RATE 0xF3U
+#define GET_ID 0xF2U
+#define GET_STATUS 0xE9U
+#define SET_RESOLUTION 0xE8U
+
+/* What a mouse says once it has tested itself after a reset, before its ID. */
+#define TEST_PASSED 0xAAU
+
+/* What a mouse calls itself, by the packets it sends. */
+#define ID_STANDARD 0x00U
+#define ID_WHEEL 0x03U
 
 #define BUTTONS_MASK 0x07U
 #define ALWAYS_ONE 0x08U
@@ -19,9 +32,101 @@
 
 #define BUTTONS 3U
 
-void ps2_mouse_init(Ps2Mouse *mouse)
+static bool tell(const Ps2MousePort *port, uint8_t byte)
+{
+    return port->tell(port->context, byte);
+}
+
+static bool hear(const Ps2MousePort *port, uint8_t *out)
+{
+    return port->hear(port->context, out, false);
+}
+
+/* A setting and the byte that goes with it, each acknowledged. */
+static bool set(const Ps2MousePort *port, uint8_t setting, uint8_t value)
+{
+    return tell(port, setting) && tell(port, value);
+}
+
+static bool ask_id(const Ps2MousePort *port, uint8_t *id_out)
+{
+    return tell(port, GET_ID) && hear(port, id_out);
+}
+
+/*
+ * The mouse sending standard packets, whatever the system before this one
+ * left it sending: a DOS mouse driver may have asked for others, which only a
+ * reset ends.
+ */
+static bool make_standard(const Ps2MousePort *port)
+{
+    uint8_t answer;
+
+    if (!ask_id(port, &answer)) {
+        return false;
+    }
+    if (answer == ID_STANDARD) {
+        return true;
+    }
+
+    return tell(port, RESET) && port->hear(port->context, &answer, true) && answer == TEST_PASSED &&
+           hear(port, &answer) && answer == ID_STANDARD;
+}
+
+/*
+ * The wheel, which Windows 95's driver does not ask for, asked for as Linux's
+ * does: a mouse that has one and is told these three rates in a row calls
+ * itself by another ID from then on, and sends the wheel's byte with each
+ * packet. One without a wheel takes them for rates, and is given the one it is
+ * to keep next.
+ */
+static bool ask_for_wheel(const Ps2MousePort *port)
+{
+    static const uint8_t rates[] = {200, 100, 80};
+    uint8_t id;
+
+    for (size_t i = 0; i < sizeof(rates); i++) {
+        if (!set(port, SET_RATE, rates[i])) {
+            return false;
+        }
+    }
+
+    return ask_id(port, &id) && id == ID_WHEEL;
+}
+
+/*
+ * Set up as Windows 95's driver sets it up (Q112's run, from QEMU's record of
+ * it): 8 counts a millimetre and 40 reports a second. How many counts a
+ * report holds decides which movements SPI_SETMOUSE's thresholds take
+ * further, so with the mouse's own defaults, 4 and 100, the hand would have
+ * to go five times as fast (PROVISIONAL: no real mouse has been heard from;
+ * QEMU's keeps the numbers and does nothing with them). A mouse that takes
+ * neither still points.
+ */
+bool ps2_mouse_start(const Ps2MousePort *port, Ps2MouseSetUp *out)
+{
+    uint8_t status;
+
+    memset(out, 0, sizeof(*out));
+    if (!tell(port, SET_DEFAULTS) || !make_standard(port)) {
+        return false;
+    }
+
+    out->wheel = ask_for_wheel(port);
+    (void) set(port, SET_RESOLUTION, PS2_MOUSE_RESOLUTION);
+    (void) set(port, SET_RATE, PS2_MOUSE_RATE);
+    if (!tell(port, GET_STATUS) || !hear(port, &status) || !hear(port, &out->resolution) ||
+        !hear(port, &out->rate)) {
+        port->drop(port->context);
+    }
+
+    return tell(port, ENABLE_REPORTING);
+}
+
+void ps2_mouse_init(Ps2Mouse *mouse, bool wheel)
 {
     memset(mouse, 0, sizeof(*mouse));
+    mouse->size = wheel ? PS2_MOUSE_PACKET_WHEEL : PS2_MOUSE_PACKET_STANDARD;
 }
 
 /* A 9-bit two's complement delta: eight bits in its own byte, the sign in the first. */
@@ -70,6 +175,14 @@ static size_t decode(Ps2Mouse *mouse, InputEvent out[PS2_MOUSE_EVENTS_MAX])
 
     mouse->buttons = buttons;
 
+    /* The wheel's byte, signed, counts notches towards the hand. */
+    if (mouse->size == PS2_MOUSE_PACKET_WHEEL && mouse->packet[3] != 0) {
+        memset(&out[count], 0, sizeof(out[count]));
+        out[count].type = InputPointerWheel;
+        out[count].u.wheel.turn = -(int32_t) (int8_t) mouse->packet[3] * INPUT_WHEEL_NOTCH;
+        count++;
+    }
+
     if (dx != 0 || dy != 0) {
         memset(&out[count], 0, sizeof(out[count]));
         out[count].type = InputPointerMove;
@@ -90,7 +203,7 @@ size_t ps2_mouse_feed(Ps2Mouse *mouse, uint8_t byte, InputEvent out[PS2_MOUSE_EV
 
     mouse->packet[mouse->len++] = byte;
 
-    if (mouse->len < PS2_MOUSE_PACKET_SIZE) {
+    if (mouse->len < mouse->size) {
         return 0;
     }
 

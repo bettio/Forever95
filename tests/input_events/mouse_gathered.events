@@ -1,3 +1,4 @@
 =move dx=2 dy=3
 =button left down
+=wheel turn=-120
 =move dx=4 dy=0

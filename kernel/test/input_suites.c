@@ -37,6 +37,7 @@
 #define MOUSE_SET_RATE 0xF3
 #define MOUSE_ACK 0xFA
 #define MOUSE_ID_WHEEL 0x03
+#define MOUSE_ID_FIVE_BUTTONS 0x04
 
 #define COM1_DATA 0x3F8
 #define COM1_LINE_STATUS 0x3FD
@@ -177,6 +178,10 @@ static void report_event(const InputEvent *event)
         serial_write(button_name(event->u.button.button));
         serial_write(event->u.button.pressed ? " down" : " up");
         break;
+    case InputPointerWheel:
+        serial_write("wheel turn=");
+        write_signed(event->u.wheel.turn);
+        break;
     default:
         serial_write("unknown");
         break;
@@ -274,26 +279,28 @@ static uint8_t mouse_id(void)
 }
 
 /*
- * A mouse left sending a wheel's four-byte packets, as a DOS driver leaves
- * one that is told the rates 200, 100 and 80 in a row, sends the standard
- * ones once the driver has started, set as Windows 95 sets it (ADR-631). What
- * the host then injects comes back as from any mouse.
+ * A mouse left sending other packets, as a DOS driver leaves one with five
+ * buttons that it told the rates 200, 200 and 80 in a row, sends a wheel's
+ * once the driver has started, set as Windows 95 sets it (ADR-631, ADR-634).
+ * What the host then injects comes back as from any mouse.
  */
 static void run_input_after_wheel_checks(void)
 {
-    static const uint8_t knock[] = {200, 100, 80};
+    static const uint8_t knock[] = {200, 200, 80};
     bool told = true;
 
     for (uint32_t i = 0; i < sizeof(knock); i++) {
         told = tell_mouse(MOUSE_SET_RATE) && tell_mouse(knock[i]) && told;
     }
-    qemu_test_check("mouse_left_with_wheel", told && mouse_id() == MOUSE_ID_WHEEL);
+    qemu_test_check("mouse_left_otherwise", told && mouse_id() == MOUSE_ID_FIVE_BUTTONS);
 
     I8042Devices devices = i8042_init(input_system_ring(), scheduler_ticks);
 
-    qemu_test_check("mouse_standard_again", devices.mouse && mouse_id() != MOUSE_ID_WHEEL);
-    qemu_test_check("mouse_set_as_windows_95", devices.mouse_resolution == I8042_MOUSE_RESOLUTION &&
-                                                   devices.mouse_rate == I8042_MOUSE_RATE);
+    qemu_test_check("mouse_has_its_wheel",
+                    devices.mouse && devices.mouse_set_up.wheel && mouse_id() == MOUSE_ID_WHEEL);
+    qemu_test_check("mouse_set_as_windows_95",
+                    devices.mouse_set_up.resolution == PS2_MOUSE_RESOLUTION &&
+                        devices.mouse_set_up.rate == PS2_MOUSE_RATE);
     run_input_events_checks(false);
 }
 

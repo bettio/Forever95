@@ -35,18 +35,8 @@
 #define CONFIG_MOUSE_CLOCK_OFF 0x20U
 #define CONFIG_TRANSLATE 0x40U
 
-#define DEVICE_RESET 0xFFU
-#define DEVICE_SET_DEFAULTS 0xF6U
 #define DEVICE_ENABLE_REPORTING 0xF4U
-#define DEVICE_SET_RATE 0xF3U
-#define DEVICE_GET_ID 0xF2U
-#define DEVICE_GET_STATUS 0xE9U
-#define DEVICE_SET_RESOLUTION 0xE8U
 #define DEVICE_ACK 0xFAU
-#define DEVICE_TEST_PASSED 0xAAU
-
-/* What a mouse that sends the standard three-byte packets calls itself. */
-#define MOUSE_ID_STANDARD 0x00U
 
 /*
  * Polls, not a clock: the controller answers within microseconds when it is
@@ -149,12 +139,6 @@ static bool device_command(bool to_mouse, uint8_t value)
     return write_data(value) && read_data(&answer) && answer == DEVICE_ACK;
 }
 
-/* A mouse command and the byte that goes with it, each acknowledged. */
-static bool mouse_setting(uint8_t value, uint8_t argument)
-{
-    return device_command(true, value) && device_command(true, argument);
-}
-
 /*
  * A byte the mouse takes its time over, waited for by the timer's own count,
  * since no interrupt is taken yet: each time the count starts again is a tick.
@@ -181,52 +165,33 @@ static bool read_slowly(uint8_t *out)
     return false;
 }
 
-/*
- * The mouse sending standard packets, whatever the system before this one
- * left it sending: a DOS mouse driver may have asked for a wheel's four-byte
- * ones, which only a reset ends.
- */
-static bool standard_mouse(void)
+/* The way to the mouse that ps2_mouse_start sets it up by, through the controller. */
+static bool tell_mouse(void *context, uint8_t byte)
 {
-    uint8_t answer;
+    (void) context;
 
-    if (!device_command(true, DEVICE_GET_ID) || !read_data(&answer)) {
-        return false;
-    }
-    if (answer == MOUSE_ID_STANDARD) {
-        return true;
-    }
-
-    return device_command(true, DEVICE_RESET) && read_slowly(&answer) &&
-           answer == DEVICE_TEST_PASSED && read_data(&answer) && answer == MOUSE_ID_STANDARD;
+    return device_command(true, byte);
 }
 
-/*
- * The mouse set up as Windows 95's driver sets it up (Q112's run, from QEMU's
- * record of it): 8 counts a millimetre and 40 reports a second. How many
- * counts a report holds decides which movements SPI_SETMOUSE's thresholds
- * take further, so with the mouse's own defaults, 4 and 100, the hand would
- * have to go five times as fast (PROVISIONAL: no real mouse has been heard
- * from; QEMU's keeps the numbers and does nothing with them). A mouse that
- * takes neither still points.
- */
-static bool start_mouse(I8042Devices *devices)
+static bool hear_mouse(void *context, uint8_t *out, bool slowly)
 {
-    uint8_t status;
+    (void) context;
 
-    if (!command(COMMAND_ENABLE_MOUSE) || !device_command(true, DEVICE_SET_DEFAULTS) ||
-        !standard_mouse()) {
-        return false;
-    }
+    return slowly ? read_slowly(out) : read_data(out);
+}
 
-    (void) mouse_setting(DEVICE_SET_RESOLUTION, I8042_MOUSE_RESOLUTION);
-    (void) mouse_setting(DEVICE_SET_RATE, I8042_MOUSE_RATE);
-    if (!device_command(true, DEVICE_GET_STATUS) || !read_data(&status) ||
-        !read_data(&devices->mouse_resolution) || !read_data(&devices->mouse_rate)) {
-        flush();
-    }
+static void drop_mouse(void *context)
+{
+    (void) context;
 
-    return device_command(true, DEVICE_ENABLE_REPORTING);
+    flush();
+}
+
+static bool start_mouse(Ps2MouseSetUp *out)
+{
+    static const Ps2MousePort port = {tell_mouse, hear_mouse, drop_mouse, NULL};
+
+    return command(COMMAND_ENABLE_MOUSE) && ps2_mouse_start(&port, out);
 }
 
 static void push(InputEvent *event)
@@ -294,13 +259,12 @@ static void top_half(uint32_t line, void *context, const TrapFrame *frame)
 
 I8042Devices i8042_init(InputRing *ring, i8042_clock_t clock)
 {
-    I8042Devices devices = {false, false, false, 0, 0};
+    I8042Devices devices = {0};
     uint8_t config;
 
     controller.ring = ring;
     controller.clock = clock;
     ps2_keyboard_init(&controller.keyboard);
-    ps2_mouse_init(&controller.mouse);
     input_gather_init(&controller.gather);
 
     /* Quiet both devices, so nothing they send is taken for an answer. */
@@ -325,7 +289,8 @@ I8042Devices i8042_init(InputRing *ring, i8042_clock_t clock)
 
     devices.keyboard =
         command(COMMAND_ENABLE_KEYBOARD) && device_command(false, DEVICE_ENABLE_REPORTING);
-    devices.mouse = start_mouse(&devices);
+    devices.mouse = start_mouse(&devices.mouse_set_up);
+    ps2_mouse_init(&controller.mouse, devices.mouse_set_up.wheel);
 
     if (devices.keyboard) {
         config |= CONFIG_KEYBOARD_IRQ;

@@ -358,6 +358,27 @@ def motion_events(dx, dy):
             {"type": "rel", "data": {"axis": "y", "value": dy}}]
 
 
+def wheel_events(notches):
+    """One report's turn of the wheel: @p notches, above 0 away from the hand."""
+    button = "wheel-up" if notches > 0 else "wheel-down"
+    return [button_event(button, True)] * abs(notches)
+
+
+def raw_report(words):
+    """One report of the mouse as a script's counts line gives it, or None for what is none."""
+    if len(words) < 2 or any(abs(int(count)) > MOUSE_REPORT_MAX for count in words[:2]):
+        return None
+    events = motion_events(int(words[0]), int(words[1]))
+    rest = words[2:]
+    if len(rest) >= 2 and rest[0] in ("press", "release"):
+        events.append(button_event(rest[1], rest[0] == "press"))
+        rest = rest[2:]
+    if len(rest) == 2 and rest[0] == "wheel" and 0 < abs(int(rest[1])) <= MOUSE_REPORT_MAX:
+        events += wheel_events(int(rest[1]))
+        rest = []
+    return None if rest else events
+
+
 def axis_counts(distance):
     """The counts on one axis, a report each, that take the pointer @p distance pixels."""
     counts = []
@@ -398,10 +419,15 @@ def read_input_script(path, media=None):
                                             y down, at the speed it starts with;
                                             after a program sets another, use
                                             counts (move_reports)
-      counts DX DY [press|release BUTTON]   one report of the mouse as it is:
+      counts DX DY [press|release BUTTON] [wheel N]
+                                            one report of the mouse as it is:
                                             its counts, 127 an axis at most,
-                                            and a button's change with them
+                                            and a button's change and a turn of
+                                            the wheel with them
       press BUTTON / release BUTTON / click BUTTON
+      wheel N...                            the wheel turned, a report for each N:
+                                            that many notches, away from the hand
+                                            when above 0
       wait MS                               a pause before the next step, for
                                             a window to come up that nothing
                                             on the serial line announces
@@ -432,12 +458,11 @@ def read_input_script(path, media=None):
                 if index and any(0 < abs(count) <= POINTER_THRESHOLD for count in report):
                     batches.append({"wait": FEW_COUNTS_APART_SECONDS})
                 batches.append(motion_events(*report))
-        elif verb == "counts" and (len(rest) == 2 or (len(rest) == 4 and
-                                                      rest[2] in ("press", "release"))) and all(
-                abs(int(count)) <= MOUSE_REPORT_MAX for count in rest[:2]):
-            batches.append(motion_events(int(rest[0]), int(rest[1])))
-            if len(rest) == 4:
-                batches[-1].append(button_event(rest[3], rest[2] == "press"))
+        elif verb == "counts" and raw_report(rest) is not None:
+            batches.append(raw_report(rest))
+        elif verb == "wheel" and rest and all(
+                0 < abs(int(notches)) <= MOUSE_REPORT_MAX for notches in rest):
+            batches += [wheel_events(int(notches)) for notches in rest]
         elif verb in ("press", "release") and len(rest) == 1:
             batches.append([button_event(rest[0], verb == "press")])
         elif verb == "click" and len(rest) == 1:

@@ -1,0 +1,11 @@
+=wheel turn=120
+=wheel turn=-120
+=wheel turn=360
+=wheel turn=-480
+=button middle down
+=wheel turn=-120
+=move dx=5 dy=-2
+=button middle up
+=wheel turn=240
+=wheel turn=15240
+=wheel turn=-15240

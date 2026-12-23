@@ -25,6 +25,7 @@ typedef enum
     InputPointerMove,
     InputPointerButton,
     InputPointerAbsolute,
+    InputPointerWheel,
 } input_event_type_t;
 
 typedef enum
@@ -80,6 +81,17 @@ typedef struct
     uint16_t y;
 } InputAbsoluteEvent;
 
+/*
+ * A turn of the wheel, above 0 away from the hand. A notch is 120, so that a
+ * wheel with finer steps can tell them, as Windows NT 4.0 counts it.
+ */
+#define INPUT_WHEEL_NOTCH 120
+
+typedef struct
+{
+    int32_t turn;
+} InputWheelEvent;
+
 typedef struct
 {
     input_event_type_t type;
@@ -90,6 +102,7 @@ typedef struct
         InputMoveEvent move;
         InputButtonEvent button;
         InputAbsoluteEvent absolute;
+        InputWheelEvent wheel;
     } u;
 } InputEvent;
 

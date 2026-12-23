@@ -312,6 +312,19 @@ def main():
                [rel("x", -1), rel("y", 0), harness.button_event("left", True)],
                [rel("x", 0), rel("y", 2), harness.button_event("right", False)]])
 
+    def turn(way, notches):
+        return [harness.button_event(way, True)] * notches
+
+    with open(script, "w", encoding="utf-8") as file:
+        file.write("wheel 1 -2\ncounts 4 0 wheel 3\ncounts 0 1 press middle wheel -1\n")
+    expect("the wheel turns a report a number, away from the hand above 0, or in a report's counts",
+           harness.read_input_script(script) == [
+               turn("wheel-up", 1), turn("wheel-down", 2),
+               [rel("x", 4), rel("y", 0)] + turn("wheel-up", 3),
+               [rel("x", 0), rel("y", 1), harness.button_event("middle", True)]
+               + turn("wheel-down", 1)])
+    expect("and a turn is no release", not harness.only_releases(turn("wheel-up", 1)))
+
     def goes(reports):
         """Where reports take a pointer that doubles more than two counts on an axis."""
         far = [[count * 2 if abs(count) > 2 else count for count in report] for report in reports]
@@ -333,12 +346,14 @@ def main():
     expect("long reports follow one another", harness.read_input_script(script) == [
         [rel("x", 127), rel("y", 0)], [rel("x", 127), rel("y", 0)], [rel("x", 46), rel("y", 0)]])
 
-    for bad in ("counts 128 0", "counts 0 -128", "counts 1", "counts 1 2 press", "counts 1 2 tap a"):
+    for bad in ("counts 128 0", "counts 0 -128", "counts 1", "counts 1 2 press", "counts 1 2 tap a",
+                "counts 1 2 wheel 0", "counts 1 2 wheel 128", "counts 1 2 wheel 1 press left",
+                "wheel", "wheel 0", "wheel 128", "wheel 1 up"):
         with open(script, "w", encoding="utf-8") as file:
             file.write(bad + "\n")
         try:
             harness.read_input_script(script)
-            expect("counts fit one report, with a button or none: " + bad, False)
+            expect("counts fit one report, with a button or none, and so does a turn: " + bad, False)
         except ValueError:
             pass
 

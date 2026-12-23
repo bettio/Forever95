@@ -52,7 +52,7 @@ static void test_motion(void)
     static const uint8_t bytes[] = {0x08, 0x05, 0x03, 0x38, 0xFF, 0x80,
                                     0x38, 0x00, 0xFF, 0x08, 0xFF, 0x00};
 
-    ps2_mouse_init(&mouse);
+    ps2_mouse_init(&mouse, false);
 
     host_expect_u32("four moves", (uint32_t) feed(bytes, sizeof(bytes)), 4);
     host_expect("right and up", is_move(0, 5, -3));
@@ -68,7 +68,7 @@ static void test_overflow(void)
     /* X overflowed, Y fine; then both; the buttons still count. */
     static const uint8_t bytes[] = {0x48, 0xFF, 0x02, 0xC9, 0x10, 0x10};
 
-    ps2_mouse_init(&mouse);
+    ps2_mouse_init(&mouse, false);
 
     host_expect_u32("a move and a press", (uint32_t) feed(bytes, sizeof(bytes)), 2);
     host_expect("only y is reported", is_move(0, 0, -2));
@@ -82,7 +82,7 @@ static void test_buttons(void)
     static const uint8_t bytes[] = {0x09, 0x00, 0x00, 0x0A, 0x01, 0x00,
                                     0x0E, 0x00, 0x00, 0x08, 0x00, 0x00};
 
-    ps2_mouse_init(&mouse);
+    ps2_mouse_init(&mouse, false);
 
     host_expect_u32("seven events", (uint32_t) feed(bytes, sizeof(bytes)), 7);
     host_expect("left down", is_button(0, InputButtonLeft, true));
@@ -102,7 +102,7 @@ static void test_resync(void)
      */
     static const uint8_t bytes[] = {0x04, 0x02, 0x09, 0x03, 0x00};
 
-    ps2_mouse_init(&mouse);
+    ps2_mouse_init(&mouse, false);
 
     host_expect_u32("a press and a move", (uint32_t) feed(bytes, sizeof(bytes)), 2);
     host_expect_u32("two bytes dropped", mouse.desyncs, 2);
@@ -115,7 +115,7 @@ static void test_repeated(void)
     static const uint8_t packet[] = {0x08, 0x01, 0x01};
     bool all = true;
 
-    ps2_mouse_init(&mouse);
+    ps2_mouse_init(&mouse, false);
 
     for (uint32_t i = 0; i < 100; i++) {
         if (feed(packet, sizeof(packet)) != 1 || !is_move(0, 1, -1)) {
@@ -127,6 +127,223 @@ static void test_repeated(void)
     host_expect_u32("never out of step", mouse.desyncs, 0);
 }
 
+static bool is_wheel(size_t at, int32_t turn)
+{
+    return events[at].type == InputPointerWheel && events[at].u.wheel.turn == turn;
+}
+
+static void test_wheel(void)
+{
+    /*
+     * A notch away from the hand and one towards it; the most either way; then
+     * the left button, three notches and a move in one packet; then nothing.
+     */
+    static const uint8_t bytes[] = {0x08, 0x00, 0x00, 0xFF, 0x08, 0x00, 0x00, 0x01,
+                                    0x08, 0x00, 0x00, 0x80, 0x08, 0x00, 0x00, 0x7F,
+                                    0x09, 0x02, 0x00, 0xFD, 0x09, 0x00, 0x00, 0x00};
+
+    ps2_mouse_init(&mouse, true);
+
+    host_expect_u32("seven events", (uint32_t) feed(bytes, sizeof(bytes)), 7);
+    host_expect("a notch away", is_wheel(0, 120));
+    host_expect("a notch near", is_wheel(1, -120));
+    host_expect("the most away", is_wheel(2, 128 * 120));
+    host_expect("the most near", is_wheel(3, -127 * 120));
+    host_expect("a button before the wheel", is_button(4, InputButtonLeft, true));
+    host_expect("the wheel before the move", is_wheel(5, 360));
+    host_expect("the move last", is_move(6, 2, 0));
+    host_expect_u32("never out of step", mouse.desyncs, 0);
+}
+
+static void test_wheel_resync(void)
+{
+    /* A packet's last byte alone, then one whose last byte could start a packet. */
+    static const uint8_t bytes[] = {0x01, 0x08, 0x01, 0x00, 0xFF, 0x08, 0x02, 0x00, 0x00};
+
+    ps2_mouse_init(&mouse, true);
+
+    host_expect_u32("a turn and two moves", (uint32_t) feed(bytes, sizeof(bytes)), 3);
+    host_expect_u32("one byte dropped", mouse.desyncs, 1);
+    host_expect("the turn", is_wheel(0, 120));
+    host_expect("the moves", is_move(1, 1, 0) && is_move(2, 2, 0));
+}
+
+/*
+ * A mouse to be set up: what it has, what it was left as, and what it makes of
+ * the bytes it is told. A PS/2 mouse's own rules, for the kinds QEMU has none of.
+ */
+typedef struct
+{
+    bool present;
+    bool has_wheel;
+    /* It takes no rate but its own ones, up to 100. */
+    bool refuses_rates;
+    bool hides_status;
+    uint8_t id;
+    uint8_t rate;
+    uint8_t resolution;
+    bool reports;
+    /* The setting whose value comes next, or 0; and how many of the wheel's rates came in a row. */
+    uint8_t setting;
+    uint32_t knocked;
+    uint8_t says[4];
+    uint32_t says_count;
+    uint32_t resets;
+    uint32_t drops;
+} PlayedMouse;
+
+static void played_says(PlayedMouse *played, uint8_t byte)
+{
+    played->says[played->says_count++] = byte;
+}
+
+static void played_defaults(PlayedMouse *played)
+{
+    played->rate = 100;
+    played->resolution = 2;
+    played->reports = false;
+}
+
+static bool played_value(PlayedMouse *played, uint8_t value)
+{
+    static const uint8_t knock[] = {200, 100, 80};
+    uint8_t setting = played->setting;
+
+    played->setting = 0;
+    if (setting == 0xE8) {
+        played->resolution = value;
+        return true;
+    }
+    if (played->refuses_rates && value > 100) {
+        return false;
+    }
+    played->rate = value;
+    played->knocked = value == knock[played->knocked] ? played->knocked + 1U : 0;
+    if (played->knocked == sizeof(knock)) {
+        played->knocked = 0;
+        if (played->has_wheel) {
+            played->id = 3;
+        }
+    }
+
+    return true;
+}
+
+static bool played_tell(void *context, uint8_t byte)
+{
+    PlayedMouse *played = (PlayedMouse *) context;
+
+    if (!played->present) {
+        return false;
+    }
+    if (played->setting != 0) {
+        return played_value(played, byte);
+    }
+
+    switch (byte) {
+    case 0xE8:
+    case 0xF3:
+        played->setting = byte;
+        return true;
+    case 0xE9:
+        if (!played->hides_status) {
+            played_says(played, 0);
+            played_says(played, played->resolution);
+            played_says(played, played->rate);
+        }
+        return true;
+    case 0xF2:
+        played_says(played, played->id);
+        return true;
+    case 0xF4:
+        played->reports = true;
+        return true;
+    case 0xF6:
+        played_defaults(played);
+        return true;
+    case 0xFF:
+        played_defaults(played);
+        played->id = 0;
+        played->resets++;
+        played_says(played, 0xAA);
+        played_says(played, 0);
+        return true;
+    default:
+        return false;
+    }
+}
+
+/* What it says of its own test is only heard by who waits for it. */
+static bool played_hear(void *context, uint8_t *out, bool slowly)
+{
+    PlayedMouse *played = (PlayedMouse *) context;
+
+    if (played->says_count == 0 || (played->says[0] == 0xAA && !slowly)) {
+        return false;
+    }
+    *out = played->says[0];
+    played->says_count--;
+    for (uint32_t i = 0; i < played->says_count; i++) {
+        played->says[i] = played->says[i + 1];
+    }
+
+    return true;
+}
+
+static void played_drop(void *context)
+{
+    PlayedMouse *played = (PlayedMouse *) context;
+
+    played->says_count = 0;
+    played->drops++;
+}
+
+static Ps2MouseSetUp started;
+
+static bool start(PlayedMouse *played)
+{
+    Ps2MousePort port = {played_tell, played_hear, played_drop, played};
+
+    return ps2_mouse_start(&port, &started);
+}
+
+/* As Windows 95's driver leaves it: 8 counts a millimetre, 40 reports a second, reporting. */
+static bool is_set_up(const PlayedMouse *played)
+{
+    return played->resolution == 3 && played->rate == 40 && played->reports &&
+           played->says_count == 0;
+}
+
+static void test_start(void)
+{
+    PlayedMouse plain = {.present = true};
+    PlayedMouse wheeled = {.present = true, .has_wheel = true};
+    PlayedMouse left = {.present = true, .has_wheel = true, .id = 4};
+    PlayedMouse older = {.present = true, .refuses_rates = true};
+    PlayedMouse silent = {.present = true, .has_wheel = true, .hides_status = true};
+    PlayedMouse none = {.present = false};
+
+    host_expect("a mouse without a wheel starts", start(&plain) && is_set_up(&plain));
+    host_expect("and has none", !started.wheel && plain.id == 0);
+    host_expect("and says what it is set to", started.resolution == 3 && started.rate == 40);
+    host_expect("with no reset", plain.resets == 0);
+
+    host_expect("one with a wheel starts", start(&wheeled) && is_set_up(&wheeled));
+    host_expect("and sends its turns", started.wheel && wheeled.id == 3 && wheeled.resets == 0);
+
+    host_expect("one left sending other packets starts", start(&left) && is_set_up(&left));
+    host_expect("after a reset", left.resets == 1 && started.wheel && left.id == 3);
+
+    host_expect("one that takes no such rate starts", start(&older) && is_set_up(&older));
+    host_expect("without a wheel", !started.wheel);
+
+    host_expect("one that does not say how it is set starts", start(&silent) && silent.reports);
+    host_expect("with its wheel", started.wheel && started.resolution == 0 && started.rate == 0);
+    host_expect_u32("and nothing left of what it says", silent.drops, 1);
+
+    host_expect("no mouse, no start", !start(&none) && !started.wheel);
+}
+
 void test_ps2_mouse(void)
 {
     test_motion();
@@ -134,4 +351,7 @@ void test_ps2_mouse(void)
     test_buttons();
     test_resync();
     test_repeated();
+    test_wheel();
+    test_wheel_resync();
+    test_start();
 }

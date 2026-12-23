@@ -16852,7 +16852,7 @@ if(FOREVER95_GUI)
         LABELS "input;irq"
         ALSO_CPU 486
         EXPECT
-            "INPUT: ps2 controller=1 keyboard=1 mouse=1 resolution=3 rate=40"
+            "INPUT: ps2 controller=1 keyboard=1 mouse=1 resolution=3 rate=40 wheel=1"
             "CHECK: pic PASS"
             "TEST_RESULT: PASS"
         REJECT
@@ -16866,7 +16866,7 @@ if(FOREVER95_GUI)
         APP "${FOREVER95_MODULE_PROBE}"
         LABELS "input;irq"
         EXPECT
-            "INPUT: ps2 controller=1 keyboard=1 mouse=1 resolution=3 rate=40"
+            "INPUT: ps2 controller=1 keyboard=1 mouse=1 resolution=3 rate=40 wheel=1"
             "CHECK: pic PASS"
             "TEST_RESULT: PASS"
         REJECT
@@ -16899,8 +16899,8 @@ if(FOREVER95_GUI)
         REJECT
             "TEST_RESULT: PASS")
 
-    # A mouse a DOS driver left sending a wheel's packets sends the standard
-    # ones once the kernel has started it, set as Windows 95 sets it (ADR-631).
+    # A mouse a DOS driver left sending other packets sends a wheel's once the
+    # kernel has started it, set as Windows 95 sets it (ADR-631, ADR-634).
     forever95_add_qemu_test(
         NAME input.mouse_after_wheel
         SUITE input.after_wheel
@@ -16909,9 +16909,26 @@ if(FOREVER95_GUI)
         EVENTS_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/mouse.events"
         LABELS "input"
         EXPECT
-            "CHECK: mouse_left_with_wheel PASS"
-            "CHECK: mouse_standard_again PASS"
+            "CHECK: mouse_left_otherwise PASS"
+            "CHECK: mouse_has_its_wheel PASS"
             "CHECK: mouse_set_as_windows_95 PASS"
+            "CHECK: input_mouse_in_step PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # The wheel's turns, in notches of 120, several in one report and with a
+    # button and a move in it, each where it belongs among them (ADR-634).
+    forever95_add_qemu_test(
+        NAME input.mouse_wheel
+        SUITE input.events
+        APP "${FOREVER95_MODULE_PROBE}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/wheel.script"
+        EVENTS_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/wheel.events"
+        LABELS "input"
+        EXPECT
+            "CHECK: input_dropped PASS"
             "CHECK: input_mouse_in_step PASS"
             "TEST_RESULT: PASS"
         REJECT
