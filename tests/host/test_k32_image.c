@@ -109,9 +109,10 @@ static void test_valid_image(void)
  * SuspendThread, then DeviceIoControl, then the six a picture viewer and its
  * setup import, EnumResourceNamesA first, then FatalAppExitA, then those of a
  * music player and its setup, ExpandEnvironmentStringsA first, then the pair
- * Windows 95's MSACM32 imports.
+ * Windows 95's MSACM32 imports, then the two a program asks of a socket's
+ * handle, GetOverlappedResult first.
  */
-#define K32_IMAGE_SHA256 "cf841df262e07f6e8c6e5e1be6f6283d21b8f9ef8300bd0b622003141cfb6842"
+#define K32_IMAGE_SHA256 "b67147b7c6056959d4810ae158dc4bded3612dfdcbb1dca6c7ad00eb4fcc3d0b"
 
 static void test_bytes_pinned(void)
 {

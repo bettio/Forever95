@@ -13,7 +13,8 @@
  * Q114HND has them on Windows 95. ReadFile and WriteFile receive and send: they
  * wait, or do not, or for some time, as the words kept with the socket say; the
  * end is no bytes, a cut the network's own error. The other calls on files know
- * no socket. The words are the socket's, whichever handle they are given
+ * no socket, and GetOverlappedResult says what its structure does. The words
+ * kept with a socket are the socket's, whichever handle they are given
  * through, and an accepted one begins with the listening one's. All of a
  * program's sockets can be closed at once; and a program that ends cuts its
  * connections. It reports what it found in its exit status (ADR-029).
@@ -91,6 +92,13 @@ __declspec(dllimport) unsigned long __stdcall SetFilePointer(void *hFile, long l
                                                              long *lpDistanceToMoveHigh,
                                                              unsigned long dwMoveMethod);
 __declspec(dllimport) int __stdcall FlushFileBuffers(void *hFile);
+__declspec(dllimport) int __stdcall GetHandleInformation(void *hObject, unsigned long *lpdwFlags);
+__declspec(dllimport) int __stdcall GetOverlappedResult(void *hFile, void *lpOverlapped,
+                                                        unsigned long *lpNumberOfBytesTransferred,
+                                                        int bWait);
+__declspec(dllimport) void *__stdcall CreateEventA(void *lpEventAttributes, int bManualReset,
+                                                   int bInitialState, const char *lpName);
+__declspec(dllimport) int __stdcall SetEvent(void *hEvent);
 __declspec(dllimport) char *__stdcall GetCommandLineA(void);
 __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
@@ -99,6 +107,9 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define INFINITE 0xFFFFFFFFUL
 #define FAILED 0xFFFFFFFFUL
 #define ERROR_INVALID_HANDLE 6UL
+#define ERROR_INVALID_PARAMETER 87UL
+#define ERROR_CALL_NOT_IMPLEMENTED 120UL
+#define ERROR_IO_INCOMPLETE 996UL
 #define DUPLICATE_SAME_ACCESS 2UL
 /* An error nothing here gives, so that a call that leaves the last one alone shows. */
 #define KEPT 0x5A5AUL
@@ -419,6 +430,73 @@ static int check_no_file(void)
     return right;
 }
 
+typedef struct
+{
+    unsigned long internal;
+    unsigned long internal_high;
+    unsigned long offset;
+    unsigned long offset_high;
+    void *event;
+} Overlapped;
+
+/* What came of a call beside the program: its answer, with the error and the count it leaves. */
+static int came(void *handle, Overlapped *overlapped, int waits, int answer, unsigned long error,
+                unsigned long count)
+{
+    unsigned long told = 77;
+
+    SetLastError(KEPT);
+
+    return GetOverlappedResult(handle, overlapped, &told, waits) == answer &&
+           GetLastError() == error && told == count;
+}
+
+static unsigned long __stdcall complete_later(void *argument)
+{
+    Overlapped *overlapped = argument;
+
+    Sleep(A_WHILE);
+    overlapped->internal_high = 9;
+    SetEvent(overlapped->event);
+
+    return 0;
+}
+
+/* The structure and its event say it all, for a socket; and what a handle is Windows 95 never says. */
+static int check_overlapped(void)
+{
+    Overlapped overlapped;
+    void *socket = (void *) net_open(NET_KIND_STREAM);
+    unsigned long flags = KEPT;
+    int right;
+
+    overlapped.internal = 0;
+    overlapped.internal_high = 5;
+    overlapped.offset = 0;
+    overlapped.offset_high = 0;
+    overlapped.event = CreateEventA(0, 1, 0, 0);
+    right = came(socket, &overlapped, 0, 0, ERROR_IO_INCOMPLETE, 77);
+    overlapped.internal = 1;
+    right = came(socket, &overlapped, 0, 0, ERROR_IO_INCOMPLETE, 0) && right;
+
+    void *thread = start(complete_later, &overlapped);
+
+    right = came(socket, &overlapped, 1, 1, KEPT, 9) && came(socket, &overlapped, 0, 1, KEPT, 9) && right;
+    finish(thread);
+    overlapped.internal = 0;
+    right = came(socket, &overlapped, 0, 1, KEPT, 77) && right;
+    right = came(overlapped.event, &overlapped, 0, 0, KEPT, 77) && right;
+    right = came(0, &overlapped, 0, 0, ERROR_INVALID_HANDLE, 77) && right;
+    right = came(socket, 0, 0, 0, ERROR_INVALID_PARAMETER, 77) && right;
+    CloseHandle(overlapped.event);
+    right = came(socket, &overlapped, 1, 0, ERROR_INVALID_PARAMETER, 77) && right;
+    right = !GetHandleInformation(socket, &flags) && GetLastError() == ERROR_CALL_NOT_IMPLEMENTED &&
+            flags == KEPT && right;
+    net_ask(NET_OP_CLOSE, (uint32_t) socket, 0);
+
+    return right;
+}
+
 /* The words are the socket's own: 0 at first, changed bit by bit, seen through every handle. */
 static int check_notes(void)
 {
@@ -534,6 +612,7 @@ void mainCRTStartup(void)
     checks |= check_refused() ? APP_NET_FILES_REFUSED : 0;
     checks |= check_closed() ? APP_NET_FILES_CLOSED : 0;
     checks |= check_no_file() ? APP_NET_FILES_NO_FILE : 0;
+    checks |= check_overlapped() ? APP_NET_FILES_OVERLAPPED : 0;
     checks |= check_notes() ? APP_NET_FILES_NOTES : 0;
     checks |= check_all_closed() ? APP_NET_FILES_ALL_CLOSED : 0;
     checks |= check_program_ends() ? APP_NET_FILES_PROGRAM_ENDS : 0;

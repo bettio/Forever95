@@ -99,7 +99,8 @@ KERNEL32_STUBS(KERNEL32_DECLARE_STUB)
     X(SystemTimeToTzSpecificLocalTime, 3, 0)                                                       \
     X(lstrcpyW, 2, 0)                                                                              \
     X(GetTempPathW, 2, 0)                                                                          \
-    X(CopyFileW, 3, 0)
+    X(CopyFileW, 3, 0)                                                                             \
+    X(GetHandleInformation, 2, 0)
 
 #define K32_W95_STUB_PARAMS_0 void
 #define K32_W95_STUB_PARAMS_1 DWORD
@@ -873,6 +874,8 @@ BOOL WINAPI k32_SetEvent(DWORD hEvent);
 
 BOOL WINAPI k32_ResetEvent(DWORD hEvent);
 BOOL WINAPI k32_PulseEvent(DWORD hEvent);
+BOOL WINAPI k32_GetOverlappedResult(DWORD hFile, const void *lpOverlapped,
+                                    DWORD *lpNumberOfBytesTransferred, BOOL bWait);
 
 DWORD WINAPI k32_CreateFileMappingA(DWORD hFile, const void *lpFileMappingAttributes,
                                     DWORD flProtect, DWORD dwMaximumSizeHigh,

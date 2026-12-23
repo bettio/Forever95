@@ -12,6 +12,10 @@ GetFileType@4
 GetFileSize@8
 SetFilePointer@16
 FlushFileBuffers@4
+GetHandleInformation@8
+GetOverlappedResult@16
+CreateEventA@16
+SetEvent@4
 GetCommandLineA@0
 GetTickCount@0
 GetLastError@0

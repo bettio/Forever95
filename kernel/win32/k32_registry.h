@@ -393,7 +393,9 @@ extern "C" {
     X(GetPrivateProfileStructA, 20, 372)                                                           \
     X(GetTempPathW, 8, 417)                                                                        \
     X(CopyFileW, 12, 150)                                                                          \
-    X(TerminateThread, 8, 687)
+    X(TerminateThread, 8, 687)                                                                     \
+    X(GetOverlappedResult, 16, 362)                                                                \
+    X(GetHandleInformation, 8, 338)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

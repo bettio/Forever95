@@ -366,6 +366,109 @@ BOOL WINAPI k32_ResetEvent(DWORD hEvent)
     return TRUE;
 }
 
+/* OVERLAPPED, as a program has it: what came of the call, how many bytes, and the event told. */
+typedef struct
+{
+    uint32_t internal;
+    uint32_t internal_high;
+    uint32_t offset;
+    uint32_t offset_high;
+    uint32_t event;
+} Overlapped;
+
+typedef struct
+{
+    DWORD event_handle;
+    const SharedObject *event;
+} OverlappedCall;
+
+static DWORD overlapped_examine(const Win32HandleEntry *entry, const void *structure,
+                                const DWORD *count, OverlappedCall *call)
+{
+    Overlapped request;
+
+    if (entry == NULL) {
+        return ERROR_INVALID_HANDLE;
+    }
+
+    if (!process_user_writable(count, sizeof(*count)) ||
+        !process_copy_in(&request, structure, sizeof(request))) {
+        return ERROR_INVALID_PARAMETER;
+    }
+
+    call->event_handle = request.event;
+    call->event = event_of(request.event);
+
+    return (call->event == NULL) ? ERROR_INVALID_PARAMETER : 0U;
+}
+
+static void overlapped_wait(const OverlappedCall *call, const void *structure, DWORD *count)
+{
+    Overlapped finished;
+
+    /* The count is final only once the event has come, so the structure is read after the wait. */
+    if (k32_WaitForSingleObject(call->event_handle, INFINITE) == WAIT_OBJECT_0 &&
+        process_copy_in(&finished, structure, sizeof(finished))) {
+        (void) process_copy_out(count, &finished.internal_high, sizeof(finished.internal_high));
+    }
+}
+
+static DWORD overlapped_poll(const OverlappedCall *call, const void *structure, DWORD *count)
+{
+    bool signalled = call->event->as.event.signalled;
+    Overlapped current;
+
+    /* The call may end at any moment. Reading the structure after the event makes sure that a
+       set event is never answered with a count from before it. */
+    if (!process_copy_in(&current, structure, sizeof(current))) {
+        return ERROR_INVALID_PARAMETER;
+    }
+
+    if (current.internal != 0U) {
+        uint32_t transferred = signalled ? current.internal_high : 0U;
+
+        (void) process_copy_out(count, &transferred, sizeof(transferred));
+    }
+
+    return signalled ? 0U : ERROR_IO_INCOMPLETE;
+}
+
+/*
+ * The result of a call that was still going on when it returned, which only a
+ * socket's can be: the event in its structure says when it is over, and the
+ * structure how much was moved (Q114HND, came). PROVISIONAL: every other answer,
+ * the 0 for any other handle among them, which comes without an error.
+ */
+BOOL WINAPI k32_GetOverlappedResult(DWORD hFile, const void *lpOverlapped,
+                                    DWORD *lpNumberOfBytesTransferred, BOOL bWait)
+{
+    const Win32HandleEntry *entry = handle_table_find(process_handles(), hFile);
+    OverlappedCall call;
+    DWORD error;
+
+    /* Only sockets have calls that go on beside the program. Any other handle is refused
+       without an error, so it cannot go through the examination. */
+    if (entry != NULL && entry->type != Win32HandleSocket) {
+        return FALSE;
+    }
+
+    error = overlapped_examine(entry, lpOverlapped, lpNumberOfBytesTransferred, &call);
+    if (error == 0U) {
+        if (bWait) {
+            overlapped_wait(&call, lpOverlapped, lpNumberOfBytesTransferred);
+        } else {
+            error = overlapped_poll(&call, lpOverlapped, lpNumberOfBytesTransferred);
+        }
+    }
+
+    if (error != 0U) {
+        thread_set_last_error(error);
+        return FALSE;
+    }
+
+    return TRUE;
+}
+
 /*
  * A pulse lets go of the waiters there are now and leaves the event reset:
  * every one of them for a manual-reset event, the longest waiter for an

@@ -27149,6 +27149,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: files_refused PASS"
             "CHECK: files_closed PASS"
             "CHECK: files_no_file PASS"
+            "CHECK: files_overlapped PASS"
             "CHECK: files_notes PASS"
             "CHECK: files_all_closed PASS"
             "CHECK: files_program_ends PASS"

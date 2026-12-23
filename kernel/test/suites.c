@@ -4756,6 +4756,7 @@ static void run_winsock_files_suite(const SuiteContext *context)
         {"files_refused", APP_NET_FILES_REFUSED},
         {"files_closed", APP_NET_FILES_CLOSED},
         {"files_no_file", APP_NET_FILES_NO_FILE},
+        {"files_overlapped", APP_NET_FILES_OVERLAPPED},
         {"files_notes", APP_NET_FILES_NOTES},
         {"files_all_closed", APP_NET_FILES_ALL_CLOSED},
         {"files_program_ends", APP_NET_FILES_PROGRAM_ENDS},

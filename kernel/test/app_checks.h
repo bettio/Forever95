@@ -3080,6 +3080,7 @@
 #define APP_NET_FILES_ALL_CLOSED 0x0100
 #define APP_NET_FILES_PROGRAM_ENDS 0x0200
 #define APP_NET_FILES_STACK_BALANCE 0x0400
+#define APP_NET_FILES_OVERLAPPED 0x0800
 
 /* component.wave, one bit per check the wave device's program makes (ADR-386). */
 #define APP_WAVE_DEVICES 0x0001
