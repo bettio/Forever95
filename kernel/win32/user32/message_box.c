@@ -997,36 +997,6 @@ void user32_box_end(uint32_t box, uint32_t answer)
     }
 }
 
-/*
- * The box is brought forward over its disabled owner, whose place behind it
- * is told again (Q21MBOX, mb_owner_click); there is no sound.
- */
-void user32_message_box_to_front(const GuiCall *call, uint32_t owner)
-{
-    const MessageBoxState *state = boxes;
-
-    while (state != NULL) {
-        uint32_t box = state->box;
-
-        if (state->owner == owner && user32_window(box) != NULL) {
-            WINDOWPOS behind = {owner, box, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE};
-
-            user32_send_with(call, owner, WM_WINDOWPOSCHANGING, 0, &behind, sizeof(behind), NULL,
-                             NULL);
-
-            /* The owner's procedure may have ended the box, and any other. */
-            const GuiWindow *window = user32_window(box);
-
-            state = state_of(box);
-            if (window == NULL || state == NULL) {
-                return;
-            }
-            gui_window_raise(&user32_desktop()->windows, window);
-        }
-        state = state->next;
-    }
-}
-
 /* Its icon and where it stands are MessageBoxA's (PROVISIONAL). */
 void user32_fatal_box(const char *text)
 {

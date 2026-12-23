@@ -10,7 +10,11 @@
 #include "gui_paint.h"
 #include "libk.h"
 #include "process.h"
+#include "system_sounds.h"
 #include "user32_internal.h"
+
+/* MessageBeep's default sound. */
+#define MB_OK 0U
 
 static uint32_t pack(int32_t low, int32_t high)
 {
@@ -1170,6 +1174,67 @@ static uint32_t sizing_cursor(uint32_t hit)
     }
 }
 
+/* Whether a window other than the disabled one is of its thread and open to the person. */
+static bool is_open_in_thread(const GuiWindow *candidate, uint32_t owner_tid)
+{
+    return candidate->owner_tid == owner_tid && candidate->visible &&
+           (candidate->style & WS_DISABLED) == 0U;
+}
+
+/* The box to bring forward for the disabled window, or 0 if there is only the beep. */
+static uint32_t box_to_bring_forward(const GuiWindow *disabled)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    uint32_t chosen_hwnd = 0U;
+    bool side_decided = false;
+    uint32_t depth = 0U;
+    const GuiWindow *candidate = gui_window_at_depth(windows, depth);
+
+    while (candidate != NULL) {
+        if (candidate->hwnd == disabled->hwnd) {
+            /* What lies below outweighs all above, so the choice is open again from here.
+               The one made above stands only if nothing below counts. */
+            side_decided = false;
+        } else if (!side_decided && is_open_in_thread(candidate, disabled->owner_tid)) {
+            if (gui_window_owns(windows, disabled->hwnd, candidate)) {
+                chosen_hwnd = candidate->hwnd;
+                side_decided = true;
+            } else if ((candidate->ex_style & WS_EX_TOPMOST) == 0U) {
+                /* The person can go on in this window, so no box is forced on them. */
+                chosen_hwnd = 0U;
+                side_decided = true;
+            }
+        }
+        depth++;
+        candidate = gui_window_at_depth(windows, depth);
+    }
+
+    return chosen_hwnd;
+}
+
+/*
+ * Pressing a window that is disabled gives the default beep, whichever button it
+ * is. When it is the left one, the box that the window waits for is activated, and
+ * before that the window itself goes on top, a move it is told of although it may
+ * have been there already (Q21MBOX, mb_owner_click). With several such boxes,
+ * which one is activated is PROVISIONAL.
+ */
+static void press_on_disabled(const GuiCall *call, const GuiWindow *window, uint32_t press)
+{
+    if (press == WM_LBUTTONDOWN) {
+        /* Program code run below may destroy either window, so only handles are kept. */
+        uint32_t disabled_hwnd = window->hwnd;
+        uint32_t box_hwnd = box_to_bring_forward(window);
+
+        if (box_hwnd != 0U) {
+            (void) user32_set_window_pos(call, disabled_hwnd, HWND_TOP, 0, 0, 0, 0,
+                                         SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+            user32_activate(call, box_hwnd, WA_ACTIVE);
+        }
+    }
+    (void) system_sound_request(MB_OK);
+}
+
 /*
  * The parent is asked first, and its TRUE is the answer. Otherwise the
  * cursor is set as Windows 95 sets it (Q37ICON hit): over a sizing border or
@@ -1186,9 +1251,8 @@ static uint32_t on_setcursor(const GuiCall *call, const GuiWindow *window, uint3
     if (ask_parent(call, window, WM_SETCURSOR, wparam, lparam) != 0) {
         return TRUE;
     }
-    /* A press on a window a message box disabled brings the box forward (Q21MBOX). */
-    if (hit == (uint16_t) HTERROR && (lparam >> 16) == WM_LBUTTONDOWN) {
-        user32_message_box_to_front(call, window->hwnd);
+    if (hit == (uint16_t) HTERROR && gui_pointer_is_press(lparam >> 16)) {
+        press_on_disabled(call, window, lparam >> 16);
     }
 
     uint32_t sizing = sizing_cursor(hit);

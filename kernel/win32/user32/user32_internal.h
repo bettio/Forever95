@@ -2078,12 +2078,6 @@ bool user32_exit_windows_as(uint32_t flags, uint32_t how);
 uint32_t user32_system_box(GuiCall *call, uint32_t owner, const User32Box *layout);
 
 /**
- * @brief A press on a disabled window whose message box is up brings the box
- *        forward (Q21MBOX, mb_owner_click)
- */
-void user32_message_box_to_front(const GuiCall *call, uint32_t owner);
-
-/**
  * @brief Give back what is kept of the boxes a thread has open: it has
  *        ended, and their loops with it
  */

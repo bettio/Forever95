@@ -13,8 +13,14 @@
  * other thread or by its own, placed on top, placed there as it moves, shown,
  * or activated while hidden. Once the thread's messages have run, each shows
  * its own colour where the green window lay. One that nothing had covered is
- * not drawn again as it comes along. It reports through its exit status
- * (ADR-029).
+ * not drawn again as it comes along.
+ *
+ * Then the red window is disabled, as under an open box, and pressed: it
+ * comes back with the blue one active, or with what the blue one has open
+ * once that is disabled too. A press by another button only sounds the beep,
+ * which every press does, and so does the left one's where another window of
+ * the thread, not topmost, is met before the blue one. It reports through its
+ * exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -64,6 +70,7 @@ __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
                                                      void *hMenu, void *hInstance, void *lpParam);
 __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg,
                                                    unsigned int wParam, long lParam);
+__declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
 __declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
 __declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
                                                  int cx, int cy, unsigned int uFlags);
@@ -78,6 +85,10 @@ __declspec(dllimport) unsigned long __stdcall MsgWaitForMultipleObjects(unsigned
 __declspec(dllimport) int __stdcall SetForegroundWindow(void *hWnd);
 __declspec(dllimport) void *__stdcall GetForegroundWindow(void);
 __declspec(dllimport) void *__stdcall SetActiveWindow(void *hWnd);
+__declspec(dllimport) int __stdcall EnableWindow(void *hWnd, int bEnable);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                  long lParam);
+__declspec(dllimport) int __stdcall MessageBeep(unsigned int uType);
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
 __declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
 __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int nYPos);
@@ -85,12 +96,26 @@ __declspec(dllimport) void *__stdcall CreateSolidBrush(unsigned long crColor);
 
 #define WM_PAINT 0x000FU
 #define WM_ERASEBKGND 0x0014U
+#define WM_SETCURSOR 0x0020U
 #define WM_NCPAINT 0x0085U
+#define WM_LBUTTONDOWN 0x0201U
+#define WM_RBUTTONDOWN 0x0204U
+#define WM_MBUTTONDOWN 0x0207U
+#define HTERROR_WORD 0xFFFEU
+#define HWND_BOTTOM ((void *) 1)
+#define HWND_TOPMOST ((void *) -1)
+#define MB_OK 0U
+#define MB_ICONASTERISK 0x40U
+/* The helper that plays the system's sounds, which this program stands in for (user_startup.h). */
+#define SYSCALL_SYSTEM_SOUNDS 0xF043U
+#define SYSTEM_SOUNDS_REGISTER 0U
+#define SYSTEM_SOUNDS_WAIT 1U
 #define WS_POPUP 0x80000000UL
 #define WS_CHILD 0x40000000UL
 #define WS_VISIBLE 0x10000000UL
 #define SW_HIDE 0
 #define SW_SHOW 5
+#define SW_SHOWNA 8
 #define SWP_NOSIZE 0x0001U
 #define SWP_NOMOVE 0x0002U
 #define SWP_NOACTIVATE 0x0010U
@@ -233,6 +258,102 @@ static int covered_alone(void)
     return covered();
 }
 
+static unsigned int sounds_call(unsigned int operation, unsigned int *kind)
+{
+    unsigned int result = SYSCALL_SYSTEM_SOUNDS;
+
+    __asm__ volatile("int $0x30"
+                     : "+a"(result), "+c"(operation), "=d"(*kind)
+                     :
+                     : "memory", "cc");
+
+    return result;
+}
+
+/*
+ * The red window's procedure is told of a press while it is disabled, as the
+ * pointer over it tells it. The answer is whether that sounded the default
+ * beep, once: a second sound ends the wait where there was none.
+ */
+static int press_disabled(unsigned int button)
+{
+    unsigned int first;
+    unsigned int second = MB_OK;
+
+    SendMessageA(owner, WM_SETCURSOR, (unsigned int) owner, (long) (button << 16 | HTERROR_WORD));
+    look();
+    MessageBeep(MB_ICONASTERISK);
+    sounds_call(SYSTEM_SOUNDS_WAIT, &first);
+    if (first == MB_OK) {
+        sounds_call(SYSTEM_SOUNDS_WAIT, &second);
+    }
+
+    return second == MB_ICONASTERISK;
+}
+
+/* A press that sounds the beep and brings nothing up. */
+static int only_beeps(unsigned int button)
+{
+    return press_disabled(button) && GetForegroundWindow() == cover && shows(RED_X, RED_Y, GREEN) &&
+           shows(BLUE_X, BLUE_Y, GREEN);
+}
+
+static unsigned long check_presses(void)
+{
+    void *instance = GetModuleHandleA(0);
+    unsigned long checks = 0;
+    unsigned int none;
+
+    sounds_call(SYSTEM_SOUNDS_REGISTER, &none);
+    ShowWindow(owned, SW_SHOW);
+    EnableWindow(owner, 0);
+
+    if (covered() && press_disabled(WM_LBUTTONDOWN) && GetForegroundWindow() == owned &&
+        all_back()) {
+        checks |= APP_GUI_GROUP_PRESSED;
+    }
+    if (covered() && only_beeps(WM_RBUTTONDOWN) && only_beeps(WM_MBUTTONDOWN)) {
+        checks |= APP_GUI_GROUP_PRESSED_OTHERWISE;
+    }
+
+    /* Hidden, or disabled itself, the blue one is not taken; what it has open is then. */
+    int neither = 0;
+
+    if (covered_alone()) {
+        neither = only_beeps(WM_LBUTTONDOWN);
+        ShowWindow(owned, SW_SHOW);
+    }
+    EnableWindow(owned, 0);
+    neither = neither && covered() && only_beeps(WM_LBUTTONDOWN);
+
+    void *deeper =
+        CreateWindowExA(0, "F95_YELLOW", "deeper", WS_POPUP, 300, 210, 30, 20, owned, 0, instance, 0);
+
+    ShowWindow(deeper, SW_SHOW);
+    if (neither && covered() && press_disabled(WM_LBUTTONDOWN) && GetForegroundWindow() == deeper &&
+        all_back()) {
+        checks |= APP_GUI_GROUP_PRESSED_DEEP;
+    }
+    EnableWindow(owned, 1);
+    DestroyWindow(deeper);
+
+    /* A window of the thread's that is not the red one's, below it; then above all, topmost. */
+    void *apart =
+        CreateWindowExA(0, "F95_YELLOW", "apart", WS_POPUP, 300, 210, 30, 20, 0, 0, instance, 0);
+
+    ShowWindow(apart, SW_SHOWNA);
+    SetWindowPos(apart, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    if (covered() && only_beeps(WM_LBUTTONDOWN)) {
+        SetWindowPos(apart, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+        if (press_disabled(WM_LBUTTONDOWN) && GetForegroundWindow() == owned && all_back()) {
+            checks |= APP_GUI_GROUP_PRESSED_APART;
+        }
+    }
+    DestroyWindow(apart);
+
+    return checks;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -317,6 +438,8 @@ void mainCRTStartup(void)
             checks |= APP_GUI_GROUP_HIDDEN;
         }
     }
+
+    checks |= check_presses();
 
     wanted = 0;
     SetEvent(asked);

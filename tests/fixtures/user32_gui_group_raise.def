@@ -11,5 +11,9 @@ MsgWaitForMultipleObjects@20
 SetForegroundWindow@4
 GetForegroundWindow@0
 SetActiveWindow@4
+DestroyWindow@4
+EnableWindow@8
+SendMessageA@16
+MessageBeep@4
 GetDC@4
 ReleaseDC@8
