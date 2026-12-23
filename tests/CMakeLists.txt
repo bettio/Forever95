@@ -31145,7 +31145,8 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "PANIC:")
 
         # ADR-313: 5Ah's names spell 2Ch's time, and 4400h on a file keeps AX
-        # and clears bit 6 once a write reaches it (D1LFN).
+        # and clears bit 6 once a write reaches it (D1LFN); 5Ah's file lies in
+        # its folder whether or not a backslash ended it (D2's SP2).
         forever95_add_qemu_test(
             NAME k32.dos_fileinfo
             SUITE k32.dos_run

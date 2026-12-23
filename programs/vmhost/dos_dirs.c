@@ -637,13 +637,17 @@ static void next_hundredth(uint8_t *fields)
  * 5Ah: a new file in DS:DX's directory, its name appended there: 'A' and
  * each hex digit of the time 2Ch would give, CX then DX, the next
  * hundredth on a clash (D1LFN: AIABCCAK at 08:01:34.10; PROVISIONAL, one
- * sample, where Windows 95 read its clock again).
+ * sample, where Windows 95 read its clock again). A directory given with no
+ * backslash after it gets one first, as "C:\WINDOWS\TEMP" did for the files
+ * of COMMAND.COM's pipes (D2's SP2); a drive's letter alone gets none
+ * (PROVISIONAL).
  */
 static cpu_next_t temporary_file(Vm *vm, Dos *dos, GuestRegs *regs)
 {
     char path[DOS_PATH_SIZE];
     DosTime now = {0};
     uint32_t length = 0;
+    uint32_t given;
 
     if (!has(dos->os->file_open) || !dos_path_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, path)) {
         return dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
@@ -651,8 +655,13 @@ static cpu_next_t temporary_file(Vm *vm, Dos *dos, GuestRegs *regs)
     while (path[length] != '\0') {
         length++;
     }
-    if (length + 9U > DOS_PATH_SIZE) {
+    if (length + 10U > DOS_PATH_SIZE) {
         return dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
+    }
+    given = length;
+    if (length != 0 && path[length - 1U] != '\\' && path[length - 1U] != '/' &&
+        path[length - 1U] != ':') {
+        path[length++] = '\\';
     }
     if (has(dos->os->local_time)) {
         dos->os->local_time(dos->os_context, &now);
@@ -675,7 +684,8 @@ static cpu_next_t temporary_file(Vm *vm, Dos *dos, GuestRegs *regs)
             path[length + at] = (char) ('A' + ((at & 1U) != 0 ? field & 0x0FU : field >> 4));
         }
         path[length + 8U] = '\0';
-        if (!cpu_write(vm, regs->ds, (regs->edx + length) & DOS_OFFSET_MASK, &path[length], 9U)) {
+        if (!cpu_write(vm, regs->ds, (regs->edx + given) & DOS_OFFSET_MASK, &path[given],
+                       length - given + 9U)) {
             return dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
         }
         attempt.eax = (regs->eax & DOS_HIGH_WORDS) | 0x5B00U;

@@ -7,8 +7,10 @@
 /*
  * FILEINFO.EXE: what D1LFN measured of 5Ah's names and of 4400h on a file
  * (ADR-313). Each 5Ah name is held as a relation to 2Ch's time read before
- * it, which it spells a hex digit a letter; 4400h is held as Windows 95
- * answered it, AX kept and bit 6 of DX set until a write reaches the file.
+ * it, which it spells a hex digit a letter, and with the folder it lies in,
+ * which gets a backslash where it came without one (D2's SP2); 4400h is held
+ * as Windows 95 answered it, AX kept and bit 6 of DX set until a write
+ * reaches the file.
  */
 #include "kit.h"
 
@@ -16,6 +18,8 @@ const char dos_name[] = "FILEINFO";
 
 static char first[32] = "C:\\";
 static char second[32] = "C:\\";
+/* As COMMAND.COM gives %TEMP% for its pipes' files, no backslash after it. */
+static char third[32] = "C:\\DOS";
 static const char digits[] = "0123456789";
 
 /* 2Ch's time as one number, CX then DX, as 5Ah's names spell it. */
@@ -76,8 +80,12 @@ static DWORD hundredths(DWORD time)
     return product(product(product(hour, 60) + minute, 60) + second, 100) + part;
 }
 
-/* 5Ah in C:\ into @p path: its handle, and whether its name spells a time within 2 s after @p before. */
-static WORD temporary(const char *tag, char *path, DWORD before, DWORD *spelled_out)
+/*
+ * 5Ah in the folder @p path names, whose name then starts at @p name: its
+ * handle, the folder as the path then has it, and whether the name spells a
+ * time within 2 s after @p before.
+ */
+static WORD temporary(const char *tag, char *path, WORD name, DWORD before, DWORD *spelled_out)
 {
     DosRegs regs;
     DWORD at;
@@ -87,10 +95,11 @@ static WORD temporary(const char *tag, char *path, DWORD before, DWORD *spelled_
     regs.cx = 0;
     regs.dx = (WORD) path;
     dos_int(0x21, &regs);
-    *spelled_out = spelled(path + 3);
+    *spelled_out = spelled(path + name);
     at = hundredths(*spelled_out);
     dos_line(tag);
     dos_dec("cf", (regs.flags & DOS_CARRY) != 0);
+    dos_ftext("folder", dos_ds(), (WORD) path, name);
     dos_dec("clock", at != 0xFFFFFFFFUL && then != 0xFFFFFFFFUL && at >= then && at - then <= 200);
     dos_flush();
 
@@ -128,7 +137,7 @@ int dos_main(void)
     WORD handle;
     WORD other;
 
-    handle = temporary("5a", first, clock_now(), &one);
+    handle = temporary("5a", first, 3, clock_now(), &one);
     information("4400_new", handle);
     dos_regs(&regs, 0x4000);
     regs.bx = handle;
@@ -136,13 +145,14 @@ int dos_main(void)
     regs.dx = (WORD) digits;
     dos_int(0x21, &regs);
     information("4400_written", handle);
-    other = temporary("5a_again", second, clock_now(), &two);
+    other = temporary("5a_again", second, 3, clock_now(), &two);
     dos_line("5a_again");
     dos_dec("later", two > one);
     dos_flush();
     information("4400_other", other);
     close_handle(handle);
     close_handle(other);
+    close_handle(temporary("5a_no_backslash", third, 7, clock_now(), &one));
     dos_end(0);
 
     return 0;

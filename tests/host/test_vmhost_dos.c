@@ -858,6 +858,11 @@ static void test_dirs(void)
     cpu_read(&vm, regs.ds, 0x200, path, sizeof(path) - 1);
     host_expect("its name appended, eight letters A-P",
                 strlen(path) == 15 && path[7] >= 'A' && path[14] <= 'P');
+    cpu_write(&vm, regs.ds, 0x200, "C:\\D16", 7);
+    call(&regs, 0x5A00, 0, 0, 0x200);
+    cpu_read(&vm, regs.ds, 0x200, path, sizeof(path) - 1);
+    host_expect("a backslash first where the folder has none (D2's SP2)",
+                !carried(&regs) && strncmp(path, "C:\\D16\\", 7) == 0 && strlen(path) == 15);
 
     call(&regs, 0x2A00, 0, 0, 0);
     host_expect("2Ah's date", (regs.ecx & 0xFFFF) == 1996 && (regs.edx & 0xFFFF) == 0x0818 &&
