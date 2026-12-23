@@ -15,7 +15,6 @@ ShowWindow@8
 GetDlgItem@8
 SetDlgItemTextA@12
 EnableWindow@8
-SetFocus@4
 DrawEdge@16
 IsDlgButtonChecked@8
 SendDlgItemMessageA@20

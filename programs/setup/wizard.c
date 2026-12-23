@@ -292,7 +292,10 @@ static void show_page(HWND dialog, SetupState *state, setup_page_t page)
     EnableWindow(GetDlgItem(dialog, SETUP_ID_NEXT), can_go_on(state));
     EnableWindow(GetDlgItem(dialog, SETUP_ID_CANCEL), asking(state));
     if (page != SetupPageCopying) {
-        SetFocus(GetDlgItem(dialog, can_go_on(state) ? SETUP_ID_NEXT : SETUP_ID_CANCEL));
+        HWND answer = GetDlgItem(dialog, can_go_on(state) ? SETUP_ID_NEXT : SETUP_ID_CANCEL);
+
+        /* The focus as Tab moves it: SetFocus would leave Enter to a Next that is off. */
+        SendMessageA(dialog, WM_NEXTDLGCTL, (WPARAM) answer, TRUE);
     }
     setup_background_step(page == SetupPageCopying     ? SetupStepCopying
                           : page == SetupPageFinishing ? SetupStepFinishing
