@@ -16,7 +16,8 @@ What is on C:
   What this tree's local/ has of: Calculator, Notepad, Paint, WordPad, Write,
   REGEDIT, TASKMAN, Windows 95's 16-bit games and NT 4.0's Pinball (Start >
   Programs > Accessories), MS-DOS Prompt with Windows 95's COMMAND.COM, EDIT,
-  MORE, CHOICE, FIND and SORT, Windows 95's COMCTL32, and installers in
+  MORE, CHOICE, FIND and SORT, Windows 95's COMCTL32, Visual C++ 6.0's MFC42
+  and MSVCRT, which many later programs count on, and installers in
   C:\SETUP; and Forever95's own: Display Properties, the sound scheme, the
   DirectDraw demo (C:\DX), the 16-bit demos (C:\WIN16) and the DOS hello
   programs (C:\DOS).

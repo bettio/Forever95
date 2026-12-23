@@ -9915,6 +9915,22 @@ if(FOREVER95_GUI)
     # kept from run to run, the CD-ROM drives after them. Local only, never shared: Windows'
     # programs are on it.
     forever95_add_release(preinstalled-assets)
+    # Visual C++ 6.0's MFC42.DLL and the MSVCRT.DLL it runs on, in C:\WINDOWS\SYSTEM: Windows 95
+    # has neither, but programs of its last years count on them without bringing them, as an
+    # image viewer's installer does (local, pinned). Only this machine is for installing programs,
+    # so hand.shell's C: goes without.
+    forever95_local_binary(vc6_mfc42 "sys/MFC42.DLL"
+        "ec63a85030c60716acdcf060abfaa95a6a3528631622fa60e7d17fbea2f751f9")
+    forever95_local_binary(vc6_msvcrt "sys/MSVCRT.DLL"
+        "df9f2aab7f7119f214c5d743d961fde4bf324f19011fbbb7e9cf666856fba0ba")
+    set(preinstalled_entries "")
+    set(preinstalled_files "")
+    if(vc6_mfc42 AND vc6_msvcrt)
+        string(APPEND preinstalled_entries
+            "file WINDOWS\\SYSTEM\\MFC42.DLL ${vc6_mfc42}\n"
+            "file WINDOWS\\SYSTEM\\MSVCRT.DLL ${vc6_msvcrt}\n")
+        list(APPEND preinstalled_files "${vc6_mfc42}" "${vc6_msvcrt}")
+    endif()
     forever95_write_if_changed("${shell_dir}/preinstalled.txt"
         "# The preinstalled machine's C: (ADR-418): hand.shell's programs in their folders\n"
         "# and the Start Menu's shortcuts to them.\n"
@@ -9922,13 +9938,14 @@ if(FOREVER95_GUI)
         "dir WINDOWS\\SYSTEM\n"
         "dir WINDOWS\\TEMP\n"
         "${shell_disk_entries}"
+        "${preinstalled_entries}"
         "${shell_links}")
     forever95_build_disk(
         NAME release_preinstalled_c
         IDE
         IDE_MIB 512
         MANIFEST "${shell_dir}/preinstalled.txt"
-        FILES ${shell_disk_files}
+        FILES ${shell_disk_files} ${preinstalled_files}
         PART_OF release-preinstalled-assets
         OUT_VARIABLE release_preinstalled_c_disk)
     get_property(preinstalled_ide_disk GLOBAL PROPERTY FOREVER95_IDE_DISK_release_preinstalled_c)

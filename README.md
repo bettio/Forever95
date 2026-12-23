@@ -61,6 +61,8 @@ refuses and says what to run.
 | `OLEDLG.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` | `local/sys/OLEDLG.DLL` |
 | `WORDPAD.EXE` | Windows 95, `C:\Program Files\Accessories` | `local/apps/WORDPAD.EXE` |
 | `RICHED32.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` | `local/sys/RICHED32.DLL` |
+| `MFC42.DLL` | the Visual C++ 6.0 runtime package's (`VC6RedistSetup_deu.exe`), 6.0.8665.0 | `local/sys/MFC42.DLL` |
+| `MSVCRT.DLL` | the Windows Media Player 6.4 installer's (`wmp64.exe`), 5.00.7128 | `local/sys/MSVCRT.DLL` |
 | `WRITE.EXE` | Windows 95, `C:\WINDOWS` | `local/apps/WRITE.EXE` |
 | `WRITE32.WPC` | Windows 95's Write converter, `C:\Program Files\Accessories` | `local/wordpad-survey/WRITE32.WPC` |
 | `EDIT.COM`, `EDIT.HLP`, `MORE.COM`, `CHOICE.COM`, `ATTRIB.EXE` | Windows 95, `C:\WINDOWS\COMMAND` | `local/dos/win95/` |
@@ -165,6 +167,8 @@ a8411f1d924e7535ae4fffe7aec05947439c0c64653044e03131f29a3e666ade  REGEDIT.EXE
 df573d03764e85f4ebc138e26599b7619eeb7515b8f05ef4ff4a630257632ef4  OLEDLG.DLL
 75d4bf611b107df98b7ee3d15755e0b5baa10534fb5e2ac2babed05c608193ea  WORDPAD.EXE
 73d1bc415994d52c0b0f6f98f7571ac83a624b466093f730fdd80ef2020819bd  RICHED32.DLL
+ec63a85030c60716acdcf060abfaa95a6a3528631622fa60e7d17fbea2f751f9  MFC42.DLL
+df9f2aab7f7119f214c5d743d961fde4bf324f19011fbbb7e9cf666856fba0ba  MSVCRT.DLL
 760ae344e6f63ca2efde3fb6151d127003fbe0819e85fed0b218d8c813463aa2  WRITE.EXE
 564345bc94f6e3e7868cbc87b12a4e6f81c5fbf774f4948d1569b3811331bbf6  WRITE32.WPC
 68047c8ede4ee93cf704bdcc5d97caa3d5a5a787726d87cb39d4db9f25fa67a8  EDIT.COM
@@ -192,8 +196,8 @@ de81e783d7d1e668feaab7d67a9e4e09dab5c1661fd2dd59cb86da99885ba24e  apps/nt4/pinba
 ```
 
 COMCTL32.DLL, MSVCRT20.DLL, TASKMAN.EXE, REGEDIT.EXE, MSPAINT.EXE, the four MFC DLLs,
-OLEDLG.DLL, WORDPAD.EXE, RICHED32.DLL, the four DOS files, winrar200.exe and Windows 95's
-16-bit games and CARDS.DLL are the exceptions:
+OLEDLG.DLL, WORDPAD.EXE, RICHED32.DLL, MFC42.DLL, MSVCRT.DLL, the four DOS files, winrar200.exe
+and Windows 95's 16-bit games and CARDS.DLL are the exceptions:
 their tests are held to those bytes, and with any others configuring warns and
 leaves them out.
 
@@ -310,7 +314,9 @@ in `C:\WINDOWS\SYSTEM`.
 `make release-preinstalled-assets` makes `release/preinstalled-assets/`: the desktop machine with
 every program of `local/` that `hand.shell` carries installed in its folders on a C: of 512 MiB
 (`c.img`), and the CD it starts from (`forever95.iso`). It holds Microsoft's files: keep it to
-yourself. No run writes its C:; `run-qemu.sh --d FILE` attaches a disk of your own as D:, raw or
+yourself. Its `C:\WINDOWS\SYSTEM` also has `MFC42.DLL` and `MSVCRT.DLL`, which Windows 95 lacks
+and many programs of its last years count on, their installers included.
+No run writes its C:; `run-qemu.sh --d FILE` attaches a disk of your own as D:, raw or
 qcow2, which keeps what is installed on it from run to run and from one release to the next. When
 D: holds a `FOREVER95` folder, Forever95 keeps the registry there instead of in `C:\WINDOWS`, so the
 programs installed on D: keep their settings, and the shell starts what the registry's `Run` keys
