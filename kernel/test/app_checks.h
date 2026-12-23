@@ -2931,6 +2931,7 @@
 #define APP_DISKPROG_HANDLE_PATH 0x0400
 #define APP_DISKPROG_WINDOWS 0x0800
 #define APP_DISKPROG_SAME_PATH 0x1000
+#define APP_DISKPROG_BLANKS 0x2000
 
 /* k32.mapping_shared, one bit per check each of the two sharing processes makes. */
 #define APP_MAPSHARE_MAPPED 0x0001

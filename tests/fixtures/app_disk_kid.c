@@ -37,7 +37,7 @@ static const char *second_word(const char *line)
             line++;
         }
     }
-    while (*line == ' ') {
+    while (*line == ' ' || *line == '\t') {
         line++;
     }
 

@@ -28414,7 +28414,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:")
 
     # Programs started from their files on C: (ADR-200): KID.EXE in each
-    # place a name is looked for, DKID.EXE with DISKLIB.DLL beside it alone,
+    # place a name is looked for and below a path with blanks,
+    # DKID.EXE with DISKLIB.DLL beside it alone,
     # DISKUSE.DLL in a directory of its own importing DISKLIB.DLL, a second
     # DISKLIB.DLL in C:\TWO, WINKID.EXE, a windowed program importing it too,
     # and a text file named as a program, on a disk of their own whose
@@ -28480,7 +28481,13 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         "file WINDOWS\\SYSTEM\\SYSKID.EXE ${kid}\n"
         "file WINDOWS\\WINKID.EXE ${kid}\n"
         "dir PATHDIR\n"
-        "file PATHDIR\\PATHKID.EXE ${kid}\n")
+        "file PATHDIR\\PATHKID.EXE ${kid}\n"
+        "dir \"Program Files\"\n"
+        "file \"Program Files\\ONE.EXE\" ${kid}\n"
+        "file \"Program Files\\ONE TWO.EXE\" ${kid}\n"
+        "file \"Program Files\\TEXT.EXE\" ${CMAKE_CURRENT_SOURCE_DIR}/disks/programs_text.txt\n"
+        "dir \"Program Files\\A Kid\"\n"
+        "file \"Program Files\\A Kid\\KID.EXE\" ${kid}\n")
     forever95_build_disk(
         NAME programs
         MANIFEST "${programs_manifest}"
@@ -28512,6 +28519,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: diskprog_load_imports PASS"
             "CHECK: diskprog_handle_path PASS"
             "CHECK: diskprog_same_path PASS"
+            "CHECK: diskprog_blanks PASS"
             "LOADED: C:\\PROG\\KID.EXE"
             "LOADED: C:\\PROG\\DISKLIB.DLL"
             "LOADED: C:\\USE\\DISKUSE.DLL"

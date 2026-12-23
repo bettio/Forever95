@@ -95,6 +95,7 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define ERROR_DLL_NOT_FOUND 1157UL
 
 /* What KID.EXE and DKID.EXE end with. */
+#define NAMED_WRONG 0x60UL
 #define NAMED_RIGHT 0x61UL
 #define LIBRARY_FOUND 0x62UL
 #define WAITED 0x63UL
@@ -236,6 +237,36 @@ static int check_refused(void)
     code = run(0, "C:\\PROG\\NONE.EXE");
 
     return code == NOT_STARTED && GetLastError() == ERROR_FILE_NOT_FOUND;
+}
+
+/*
+ * A path with blanks and no quotes: ever longer pieces of the line are tried
+ * as one until one names a program, and the child, which reads its own path
+ * after its line's first name, finds that piece in quotes. The shortest piece
+ * wins (ONE.EXE before ONE TWO.EXE), and when none starts the error is the
+ * first word's, whatever a longer piece found.
+ */
+static int check_blanks(void)
+{
+    unsigned int started;
+    unsigned long code;
+    unsigned long error;
+    int right;
+
+    right = run(0, "C:\\Program Files\\A Kid\\KID.EXE C:\\PROGRAM FILES\\A KID\\KID.EXE") ==
+                NAMED_RIGHT &&
+            run(0, "C:\\Program Files\\A Kid\\KID \tC:\\PROGRAM FILES\\A KID\\KID.EXE") ==
+                NAMED_RIGHT &&
+            run(0, "C:\\Program Files\\One Two C:\\PROGRAM FILES\\ONE TWO.EXE") == NAMED_WRONG;
+    CALL(started = WinExec("C:\\Program Files\\A Kid\\KID.EXE", 1));
+    right = right && started > 31;
+    CALL(started = WinExec("C:\\Program Files\\A Kid\\NONE.EXE x", 1));
+    right = right && started == ERROR_FILE_NOT_FOUND;
+    SetLastError(0);
+    code = run(0, "C:\\Program Files\\TEXT.EXE x");
+    error = GetLastError();
+
+    return right && code == NOT_STARTED && error == ERROR_FILE_NOT_FOUND;
 }
 
 typedef unsigned long(__stdcall *DiskValue)(void);
@@ -441,6 +472,9 @@ void mainCRTStartup(void)
     }
     if (check_refused()) {
         checks |= APP_DISKPROG_REFUSED;
+    }
+    if (check_blanks()) {
+        checks |= APP_DISKPROG_BLANKS;
     }
     if (check_windows()) {
         checks |= APP_DISKPROG_WINDOWS;

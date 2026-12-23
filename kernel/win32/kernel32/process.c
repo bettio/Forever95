@@ -411,11 +411,12 @@ static DWORD read_directory(const char *directory, SpawnArguments *arguments)
 }
 
 /*
- * The application name, or the program the command line names, and the
- * command line, which is the application name when there is none. A name
- * the program cannot be read from is a name of nothing (PROVISIONAL), and a
- * command line longer than the parameters' page keeps one is refused as a
- * parameter (PROVISIONAL: Q63PROC's 1,000 characters started).
+ * The application name, or none when the command line is to name the program
+ * (locate_in_line), and the command line, which is the application name when
+ * there is none. A name the program cannot be read from is a name of nothing
+ * (PROVISIONAL), and a command line longer than the parameters' page keeps
+ * one is refused as a parameter (PROVISIONAL: Q63PROC's 1,000 characters
+ * started).
  */
 static DWORD read_names(const char *application, const char *command_line,
                         SpawnArguments *arguments)
@@ -431,14 +432,10 @@ static DWORD read_names(const char *application, const char *command_line,
         return ERROR_NOACCESS;
     }
 
-    if (application != NULL) {
-        return process_user_string(arguments->name, sizeof(arguments->name), application) ==
-                       UserAccessOk
-                   ? ERROR_SUCCESS
-                   : ERROR_FILE_NOT_FOUND;
-    }
+    arguments->name[0] = '\0';
 
-    return file_path_program(arguments->command_line, arguments->name) == FilePathOk
+    return application == NULL || process_user_string(arguments->name, sizeof(arguments->name),
+                                                      application) == UserAccessOk
                ? ERROR_SUCCESS
                : ERROR_FILE_NOT_FOUND;
 }
@@ -505,13 +502,15 @@ static DWORD spawn_error(process_spawn_error_t error, pe_error_t load_error)
 
 /*
  * Where a program is: a file a drive holds, by its full path, or one of the
- * boot's modules; and whether App Paths named it.
+ * boot's modules; and whether App Paths named it, or a longer piece of its
+ * command line than the first word (locate_in_line).
  */
 typedef struct
 {
     char path[FILE_PATH_MAX];
     const BootObject *program;
     bool by_app_paths;
+    bool by_piece;
 } Located;
 
 bool k32_file_on_drive(const char *full)
@@ -545,6 +544,7 @@ static bool locate(const char *name, bool application, Located *out)
 
     out->path[0] = '\0';
     out->program = NULL;
+    out->by_piece = false;
 
     if (!is_bare_name(name) || application) {
         if (process_path_full(name, full, &part) == FilePathOk && k32_file_on_drive(full)) {
@@ -712,6 +712,84 @@ static uint32_t tail_length(const char *line)
     }
 
     return (uint32_t) strlen(at);
+}
+
+static bool line_program_there(SpawnArguments *arguments, Located *out)
+{
+    if (file_path_program(arguments->command_line, arguments->name) != FilePathOk) {
+        return false;
+    }
+
+    return locate(arguments->name, false, out);
+}
+
+static size_t past_blanks(const char *line, size_t at)
+{
+    while (tail_blank(line[at])) {
+        at++;
+    }
+
+    return at;
+}
+
+static size_t next_beginning_end(const char *line, size_t at)
+{
+    size_t end = past_blanks(line, at);
+
+    while (line[end] != '\0' && !tail_blank(line[end])) {
+        end++;
+    }
+
+    return end;
+}
+
+/*
+ * The program a line names without quotes: its first word, or else the
+ * shortest longer beginning, up to a blank, that names one. That one is put in
+ * quotes, which the child sees, so C:\Program Files\A.EXE needs none (Q63PROC,
+ * unquoted; the rest PROVISIONAL).
+ */
+static bool locate_in_line(SpawnArguments *arguments, Located *out)
+{
+    if (line_program_there(arguments, out)) {
+        return true;
+    }
+
+    char *line = arguments->command_line;
+    size_t length = strlen(line);
+
+    if (length + 2U >= sizeof(arguments->command_line)) {
+        return false;
+    }
+
+    /* With the opening quote in place, a closing one put over the character after a beginning
+       is enough to have it read as one path, so no copy of the line is needed. */
+    memmove(&line[1], line, length + 1U);
+    line[0] = '"';
+
+    /* For the whole line the closing quote covers the terminator, so a second one must follow. */
+    line[length + 2U] = '\0';
+
+    /* The first look has dealt with the shortest beginning, so the search starts at its end. */
+    size_t end = next_beginning_end(line, 1U);
+
+    while (line[end] != '\0') {
+        end = next_beginning_end(line, end);
+
+        char after = line[end];
+
+        line[end] = '"';
+        if (line_program_there(arguments, out)) {
+            memmove(&line[end + 2U], &line[end + 1U], length + 1U - end);
+            line[end + 1U] = after;
+            out->by_piece = true;
+
+            return true;
+        }
+        line[end] = after;
+    }
+
+    return false;
 }
 
 /* Where Windows 95 keeps the programs a shell starts by name alone. */
@@ -941,6 +1019,18 @@ static DWORD start_child(const SpawnArguments *arguments, const Located *located
     return ERROR_SUCCESS;
 }
 
+/*
+ * locate_in_line's program started. When one that a longer piece names fails,
+ * the error is the first try's, as Windows 95 keeps it: nothing was there.
+ */
+static DWORD start_in_line(const SpawnArguments *arguments, const Located *located, LoadSet *set,
+                           bool inherit, DWORD flags, PROCESS_INFORMATION *information)
+{
+    DWORD error = start_child(arguments, located, set, inherit, flags, information);
+
+    return error != ERROR_SUCCESS && located->by_piece ? ERROR_FILE_NOT_FOUND : error;
+}
+
 const uint8_t *k32_program_file(const char *name, LoadSet **set_out, uint32_t *size_out)
 {
     Located located;
@@ -988,7 +1078,8 @@ static BOOL create_process(SpawnArguments *arguments, LoadSet *set, const char *
     }
 
     /* A program that is not there is 2 whatever else came with it. */
-    if (!locate(arguments->name, lpApplicationName != NULL, &located)) {
+    if (lpApplicationName != NULL ? !locate(arguments->name, true, &located)
+                                  : !locate_in_line(arguments, &located)) {
         return refuse(ERROR_FILE_NOT_FOUND);
     }
 
@@ -1020,8 +1111,8 @@ static BOOL create_process(SpawnArguments *arguments, LoadSet *set, const char *
         return refuse(ERROR_INVALID_PARAMETER);
     }
 
-    error = start_child(arguments, &located, set, bInheritHandles != FALSE, dwCreationFlags,
-                        &information);
+    error = start_in_line(arguments, &located, set, bInheritHandles != FALSE, dwCreationFlags,
+                          &information);
     if (error != ERROR_SUCCESS) {
         return refuse(error);
     }
@@ -1103,7 +1194,7 @@ UINT WINAPI k32_WinExec(const char *lpCmdLine, UINT uCmdShow)
 
     DWORD error = read_names(NULL, lpCmdLine, arguments);
 
-    if (error == ERROR_SUCCESS && !locate(arguments->name, false, &located)) {
+    if (error == ERROR_SUCCESS && !locate_in_line(arguments, &located)) {
         error = ERROR_FILE_NOT_FOUND;
     }
     if (error == ERROR_SUCCESS) {
@@ -1114,7 +1205,7 @@ UINT WINAPI k32_WinExec(const char *lpCmdLine, UINT uCmdShow)
         error = read_environment(NULL, arguments);
     }
     if (error == ERROR_SUCCESS) {
-        error = start_child(arguments, &located, set, false, 0, &information);
+        error = start_in_line(arguments, &located, set, false, 0, &information);
     }
     load_set_end(set);
     if (error != ERROR_SUCCESS) {
@@ -1301,8 +1392,7 @@ DWORD k32_start_command(const char *command_line, const char *directory, UINT sh
     DWORD error = ERROR_SUCCESS;
 
     memcpy(arguments->command_line, command_line, length + 1);
-    if (file_path_program(arguments->command_line, arguments->name) != FilePathOk ||
-        !locate(arguments->name, false, &located)) {
+    if (!locate_in_line(arguments, &located)) {
         error = ERROR_FILE_NOT_FOUND;
     }
     if (error == ERROR_SUCCESS) {
@@ -1317,7 +1407,7 @@ DWORD k32_start_command(const char *command_line, const char *directory, UINT sh
         error = read_environment(NULL, arguments);
     }
     if (error == ERROR_SUCCESS) {
-        error = start_child(arguments, &located, set, false, 0, &information);
+        error = start_in_line(arguments, &located, set, false, 0, &information);
     }
     load_set_end(set);
     if (error == ERROR_SUCCESS) {
