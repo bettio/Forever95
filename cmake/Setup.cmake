@@ -165,7 +165,9 @@ set(FOREVER95_SETUP_IF_MISSING
     # Windows 95's has all that ours has, and more.
     "WINDOWS\\SYSTEM\\COMCTL32.DLL" "WINDOWS\\SYSTEM\\OLEDLG.DLL"
     # The desktop's patterns, a person's own among them.
-    "WINDOWS\\CONTROL.INI")
+    "WINDOWS\\CONTROL.INI"
+    # Windows 95's lists some four hundred DOS programs, ours a few.
+    "WINDOWS\\INF\\APPS.INF")
 function(forever95_setup_files)
     cmake_parse_arguments(FILES "" "DIRECTORY;WORDS;OUT_VARIABLE" "" ${ARGN})
 
