@@ -9,8 +9,9 @@ by digits and letters as the high-colour icons are, and follows each way the
 art leaves the tree: icon_gen.py reads every pixel's colour and the mask and
 takes the picture as 8 bits deep; program_art.py makes an icon of two 8-bit
 pictures, each with a table of only the colours its art names, which reads
-back pixel for pixel; icon_gen.picture_file does the same for one picture,
-and program_art.py's ico16 for a small one alone.
+back pixel for pixel; a clear pixel is black, which no colour of the art has
+to be; icon_gen.picture_file does the same for one picture, and
+program_art.py's ico16 for a small one alone.
 Art in the 16 standard colours keeps its 4-bit form everywhere. Art whose
 colours no blank line ends, that names a character twice or uses one it
 never named, is refused, and so is own-colour art for a bitmap.
@@ -69,10 +70,11 @@ def write_art(path, palette, rows, blank=True):
 
 
 def matches(picture, palette, rows):
-    """The picture is the art: clear where the art is clear, the named colour elsewhere."""
+    """The picture is the art: clear, and black, where the art is clear, the named colour
+    elsewhere."""
     for y, row in enumerate(rows):
         for x, key in enumerate(row):
-            if key == "." and picture.mask[y][x] != 1:
+            if key == "." and (picture.mask[y][x] != 1 or picture.xor[y][x] != 0):
                 return False
             if key != "." and (picture.mask[y][x] != 0 or picture.xor[y][x] != palette[key]):
                 return False
@@ -142,7 +144,7 @@ def main():
             check("both pictures are 8-bit, colour count 0",
                   [(e[0], e[2], e[5]) for e in entries] == [(32, 0, 8), (16, 0, 8)])
             used = [struct.unpack_from("<I", data, e[7] + 32)[0] for e in entries]
-            check("each table holds only its art's colours", used == [58, 22])
+            check("each table holds only its art's colours, and black", used == [59, 23])
             for size, palette, rows in ((32, large_colours, large_rows),
                                         (16, small_colours, small_rows)):
                 back = checked(f"the {size}x{size} read back", lambda: gen.icon_from_file(icon, size))

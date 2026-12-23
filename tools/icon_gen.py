@@ -195,8 +195,8 @@ def picture_file(picture):
     standard colours, or of 8 in the colours it shows when it shows others; a .cur of one bit
     for a cursor, its hot spot where a .cur keeps one."""
     width, height = picture.width, picture.height
-    shown = {picture.xor[y][x] for y in range(height) for x in range(width)
-             if not picture.mask[y][x]}
+    # The clear pixels' among them: black, which leaves what is under them as it is.
+    shown = {picture.xor[y][x] for y in range(height) for x in range(width)}
     if picture.mono:
         bits, colours = 1, (0x000000, 0xFFFFFF)
     elif shown <= set(STANDARD_ORDER):
@@ -212,8 +212,7 @@ def picture_file(picture):
         row = height - 1 - y
         for x in range(width):
             value = picture.xor[y][x]
-            # A clear pixel's colour the mask hides; it takes the first one when it has none.
-            index = value if picture.mono else colours.index(value) if value in colours else 0
+            index = value if picture.mono else colours.index(value)
             bit = x * bits
             xor[row * xor_stride + bit // 8] |= index << (8 - bits - bit % 8)
             if picture.mask[y][x]:

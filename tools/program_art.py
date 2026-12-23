@@ -15,7 +15,10 @@ standard colours, and '.' where an icon is clear. Both files keep such
 pictures at 4 bits a pixel in those 16 colours, in the order the VGA gives
 them, as a resource compiler expects an ICON's or a BITMAP's file. An icon
 whose art names its own colours (icon_gen.read_art) is kept at 8 bits a
-pixel instead, each picture with a table of the colours its art names.
+pixel instead, each picture with a table of the colours its art names, and
+black before them where it has clear pixels and no black: an icon's colours
+are XORed with what its mask leaves of the screen, so a clear pixel of any
+other colour would tint what is under it.
 """
 
 import struct
@@ -30,12 +33,13 @@ from icon_gen import PALETTE, read_art as read_pixels  # noqa: E402
 # The 16 colours, in the order a 4-bit picture's indexes name them.
 STANDARD = [0x000000, 0x800000, 0x008000, 0x808000, 0x000080, 0x800080, 0x008080, 0xC0C0C0,
             0x808080, 0xFF0000, 0x00FF00, 0xFFFF00, 0x0000FF, 0xFF00FF, 0x00FFFF, 0xFFFFFF]
-STANDARD_INDEX = {letter: STANDARD.index(rgb) for letter, rgb in PALETTE.items()}
+STANDARD_INDEX = {".": 0, **{letter: STANDARD.index(rgb) for letter, rgb in PALETTE.items()}}
 
 
 class Art:
     """A picture's rows, the colours its file's table holds, each letter's index in that table,
-    and the depth it is kept at: 4 bits in the 16 standard colours, 8 in colours of its own."""
+    black's for a clear pixel, and the depth it is kept at: 4 bits in the 16 standard colours, 8
+    in colours of its own."""
 
     def __init__(self, rows, colours, index, bits):
         self.rows = rows
@@ -60,7 +64,14 @@ def read_art(path, clear_allowed):
                 fail(f"{path}: no colour for {letter!r}")
     if not own:
         return Art(rows, STANDARD, STANDARD_INDEX, 4)
-    return Art(rows, list(palette.values()), {letter: at for at, letter in enumerate(palette)}, 8)
+    colours = list(palette.values())
+    index = {letter: at for at, letter in enumerate(palette)}
+    if any("." in row for row in rows):
+        if 0x000000 not in colours:
+            colours.insert(0, 0x000000)
+            index = {letter: at + 1 for letter, at in index.items()}
+        index["."] = colours.index(0x000000)
+    return Art(rows, colours, index, 8)
 
 
 def palette_bytes(colours=STANDARD):
@@ -69,15 +80,14 @@ def palette_bytes(colours=STANDARD):
 
 
 def plane(art):
-    """The picture's rows at its depth, bottom first, each padded to 4 bytes; a clear pixel is
-    index 0, which the mask hides."""
+    """The picture's rows at its depth, bottom first, each padded to 4 bytes."""
     width = len(art.rows[0])
     stride = ((width * art.bits + 31) // 32) * 4
     out = bytearray()
     for row in reversed(art.rows):
         line = bytearray(stride)
         for x, letter in enumerate(row):
-            value = art.index[letter] if letter != "." else 0
+            value = art.index[letter]
             if art.bits == 8:
                 line[x] = value
             else:
