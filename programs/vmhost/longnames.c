@@ -453,6 +453,33 @@ static bool true_name(DosLongNames *names, Vm *vm, GuestRegs *regs)
     return true;
 }
 
+/*
+ * 71A6h: at DS:DX, what the system knows of the open file BX names, its
+ * times as 714Eh gives them. Nothing is known of a device (PROVISIONAL, its
+ * error too).
+ */
+static void information(DosLongNames *names, Vm *vm, const Dos *dos, GuestRegs *regs)
+{
+    uint32_t file = dos_handle_host(vm, dos, (uint16_t) (regs->ebx & DOS_OFFSET_MASK));
+    uint16_t error = DOS_ERROR_INVALID_HANDLE;
+    uint32_t known[DOS_LONG_INFORMATION];
+    uint8_t data[4U * DOS_LONG_INFORMATION];
+
+    if (file == DOS_HOST_CON || file == DOS_HOST_NUL || !has(names->os->file_information) ||
+        !names->os->file_information(names->os_context, file, known, &error)) {
+        (void) dos_fail(regs, error);
+        return;
+    }
+    for (uint32_t at = 0; at < DOS_LONG_INFORMATION; at++) {
+        put_dword(data, 4U * at, known[at]);
+    }
+    if (!cpu_write(vm, regs->ds, cpu_offset(vm, regs->edx), data, sizeof(data))) {
+        (void) dos_fail(regs, DOS_ERROR_INVALID_ACCESS);
+        return;
+    }
+    (void) dos_succeed(regs);
+}
+
 /* 716Ch: 6C00h with a long name. */
 static void open_long(Vm *vm, Dos *dos, GuestRegs *regs)
 {
@@ -538,6 +565,9 @@ bool long_names_call(DosLongNames *names, Vm *vm, Dos *dos, GuestRegs *regs)
     switch (function) {
     case 0xA0:
         volume(names, vm, regs);
+        return true;
+    case 0xA6:
+        information(names, vm, dos, regs);
         return true;
     case 0xA7:
         time_convert(names, vm, regs);

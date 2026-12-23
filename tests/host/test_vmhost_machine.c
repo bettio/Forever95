@@ -259,6 +259,19 @@ static void test_bios(void)
     host_expect("15h 86h", bios_call(&vm, 0x15, &regs));
     host_expect_u32("unsupported", (regs.eax >> 8) & 0xFF, 0x86);
     host_expect("not the BIOS's", !bios_call(&vm, 0x10, &regs));
+    regs.eax = 0xABCD0801U;
+    regs.ecx = 0x3333;
+    regs.edx = 0x4480;
+    regs.eflags = 0;
+    host_expect("13h 08h of a hard disk", bios_call(&vm, 0x13, &regs));
+    host_expect_u32("none there", regs.eax, 0xABCD0700U);
+    host_expect("no size either", regs.ecx == 0 && regs.edx == 0);
+    host_expect_u32("an error", regs.eflags & CPU_FLAG_CARRY, CPU_FLAG_CARRY);
+    regs.eax = 0x0800;
+    host_expect("not of a diskette", !bios_call(&vm, 0x13, &regs));
+    regs.eax = 0x0201;
+    regs.edx = 0x0080;
+    host_expect("and no sector to read", !bios_call(&vm, 0x13, &regs));
 
     host_expect("61h", machine_port_in(&machine, 0x61, &value));
     host_expect_u32("as Windows 95's", value, 0x20);

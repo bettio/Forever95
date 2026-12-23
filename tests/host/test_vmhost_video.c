@@ -203,6 +203,18 @@ static void test_cells_and_shapes(void)
     host_expect_u32("2000h hides it", video.crtc[VIDEO_CRTC_CURSOR_START], VIDEO_CURSOR_OFF);
     call(0x0100, 0, 0x000F, 0, &regs);
     host_expect_u32("000Fh as it is", video.crtc[VIDEO_CRTC_CURSOR_END], 0x0F);
+    call(0x1201, 0x0034, 0, 0, &regs);
+    host_expect_u32("12h's 34h: its answer", regs.eax & 0xFF, 0x12);
+    host_expect_u32("40:87 says so, and keeps the rest", data16(0x87), 0xF961);
+    call(0x0100, 0, 0x0607, 0, &regs);
+    host_expect_u32("0607h as it is", video.crtc[VIDEO_CRTC_CURSOR_START], 0x06);
+    call(0x1200, 0x0034, 0, 0, &regs);
+    call(0x0100, 0, 0x0607, 0, &regs);
+    host_expect_u32("and scaled again", video.crtc[VIDEO_CRTC_CURSOR_START], 0x0E);
+    memset(&regs, 0, sizeof(regs));
+    regs.eax = 0x1202;
+    regs.ebx = 0x0034;
+    host_expect("no third way", !video_call(&video, &vm, &regs));
 
     call(0x0501, 0, 0, 0, &regs);
     host_expect_u32("page 1's start", data16(0x4E), 0x1000);

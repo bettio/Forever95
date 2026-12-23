@@ -823,6 +823,20 @@ typedef struct
     char cAlternateFileName[14];
 } WIN32_FIND_DATAA;
 
+typedef struct
+{
+    DWORD dwFileAttributes;
+    FILETIME ftCreationTime;
+    FILETIME ftLastAccessTime;
+    FILETIME ftLastWriteTime;
+    DWORD dwVolumeSerialNumber;
+    DWORD nFileSizeHigh;
+    DWORD nFileSizeLow;
+    DWORD nNumberOfLinks;
+    DWORD nFileIndexHigh;
+    DWORD nFileIndexLow;
+} BY_HANDLE_FILE_INFORMATION;
+
 __declspec(dllimport) char *WINAPI GetCommandLineA(void);
 __declspec(dllimport) HANDLE WINAPI FindFirstFileA(const char *lpFileName,
                                                    WIN32_FIND_DATAA *lpFindFileData);
@@ -849,6 +863,8 @@ __declspec(dllimport) void WINAPI GetSystemTimeAsFileTime(FILETIME *lpSystemTime
 __declspec(dllimport) BOOL WINAPI GetFileTime(HANDLE hFile, FILETIME *lpCreationTime,
                                               FILETIME *lpLastAccessTime,
                                               FILETIME *lpLastWriteTime);
+__declspec(dllimport) BOOL WINAPI
+GetFileInformationByHandle(HANDLE hFile, BY_HANDLE_FILE_INFORMATION *lpFileInformation);
 __declspec(dllimport) BOOL WINAPI SetFileTime(HANDLE hFile, const FILETIME *lpCreationTime,
                                               const FILETIME *lpLastAccessTime,
                                               const FILETIME *lpLastWriteTime);

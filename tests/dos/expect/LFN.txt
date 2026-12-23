@@ -38,6 +38,15 @@
 =LFN:find_win|a0=ED6A8000|a1=01DC6967|long=A Long File Name.txt|short=ALONGF~1.TXT
 =LFN:714f_end|ax=0012|cf=1
 =LFN:71a1|ax=71A1|cf=0
+=LFN:716c_first|ax=0005|cx=0001|cf=0
+=LFN:716c_second|ax=0006|cx=0001|cf=0
+=LFN:71a6|ax=71A6|cf=0|attr=00000020|high=00000000|size=0000000A|links=1|serial=1|times=1
+=LFN:71a6_second|ax=71A6|cf=0|attr=00000020|high=00000000|size=0000000A|links=1|serial=1|times=1
+=LFN:71a6_same|index=1
+=LFN:71a6_another|ax=71A6|cf=0|attr=00000020|high=00000000|size=00000012|links=1|serial=1
+=LFN:71a6_same|index=0
+=LFN:71a6_closed|ax=0006|cf=1
+=LFN:71a6_device|ax=0006|cf=1
 =LFN:7160_0|ax=6000|cf=0|text=C:\D1\DATA\LONG DIRECTORY NAME\A Long File Name.txt
 =LFN:7160_1|ax=6000|cf=0|text=C:\D1\DATA\LONGDI~1\ALONGF~1.TXT
 =LFN:7160_2|ax=6000|cf=0|text=C:\D1\DATA\Long Directory Name\A Long File Name.txt

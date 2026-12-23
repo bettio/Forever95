@@ -344,6 +344,79 @@ static void deletes(void)
     find_all("find_after_delete", 1);
 }
 
+/*
+ * 71A6h for @p handle: what does not change from run to run, whether the
+ * times are those @p like has, in 714Eh's find data; the file's index.
+ */
+static DWORD information(const char *tag, WORD handle, const BYTE *like)
+{
+    static BYTE known[52];
+    DosRegs regs;
+    int same = 1;
+    int i;
+
+    dos_regs(&regs, 0x71A6);
+    regs.bx = handle;
+    regs.dx = (WORD) known;
+    dos_int(0x21, &regs);
+    dos_line(tag);
+    dos_hex("ax", regs.ax, 4);
+    dos_dec("cf", failed(&regs));
+    if (failed(&regs)) {
+        dos_flush();
+        return 0;
+    }
+    dos_hex("attr", dword_at(known), 8);
+    dos_hex("high", dword_at(known + 32), 8);
+    dos_hex("size", dword_at(known + 36), 8);
+    dos_dec("links", dword_at(known + 40));
+    dos_dec("serial", dword_at(known + 28) != 0);
+    if (like != 0) {
+        for (i = 4; i < 28; i++) {
+            same = same && known[i] == like[i];
+        }
+        dos_dec("times", same);
+    }
+    dos_flush();
+
+    return dword_at(known + 48);
+}
+
+/* The file's own, twice open, another's, and what has none. */
+static void by_handle(void)
+{
+    static const char another[] = "C:\\D1\\KEYS.IN";
+    WORD first = open_long("716c_first", 0x0001);
+    WORD second = open_long("716c_second", 0x0001);
+    DWORD index = information("71a6", first, find_data);
+    DosRegs regs;
+    DWORD of;
+
+    of = information("71a6_second", second, find_data);
+    dos_line("71a6_same");
+    dos_dec("index", of == index);
+    dos_flush();
+    close_handle(second);
+    dos_regs(&regs, 0x3D00);
+    regs.dx = (WORD) another;
+    dos_int(0x21, &regs);
+    second = regs.ax;
+    of = information("71a6_another", second, 0);
+    dos_line("71a6_same");
+    dos_dec("index", of == index);
+    dos_flush();
+    close_handle(second);
+    close_handle(first);
+    (void) information("71a6_closed", first, 0);
+    (void) information("71a6_device", 1, 0);
+    /* The closes dated its last access today. */
+    dos_regs(&regs, 0x7143);
+    regs.bx = 0x0005;
+    regs.dx = (WORD) file_name;
+    regs.di = 0x5B8A;
+    dos_int(0x21, &regs);
+}
+
 int dos_main(void)
 {
     static const char digits[] = "0123456789";
@@ -382,6 +455,7 @@ int dos_main(void)
     attributes();
     find_all("find_dos", 1);
     find_all("find_win", 0);
+    by_handle();
     truename("7160_0", file_name, 0);
     truename("7160_1", file_name, 1);
     truename("7160_2", file_name, 2);

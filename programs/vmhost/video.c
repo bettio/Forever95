@@ -45,6 +45,8 @@
 #define SPACE 0x20U
 /* 00h's AL bit 7, and 40:87's: video memory kept. */
 #define KEEP 0x80U
+/* 40:87's: 01h's lines are the card's own, not to be scaled. */
+#define NOT_SCALED 0x01U
 #define MODE_SET_ANSWER 0x30U
 #define MODE_ROWS 25U
 #define MODE_HEIGHT 16U
@@ -257,13 +259,17 @@ static void stretch_cursor(uint32_t height, uint8_t *first, uint8_t *last)
     *last = (uint8_t) new_last;
 }
 
-/* 01h: the shape stored as given, and its lines stretched to the cell's. */
+/*
+ * 01h: the shape stored as given, and its lines stretched to the cell's, unless
+ * the program has asked to work in the card's own.
+ */
 static void set_shape(Video *video, Vm *vm, uint8_t start, uint8_t end)
 {
     uint16_t height = data16(vm, DATA_HEIGHT);
 
     set16(vm, DATA_SHAPE, (uint16_t) ((start << 8) | end));
-    if (start < CGA_HEIGHT && end < CGA_HEIGHT && height > CGA_HEIGHT) {
+    if ((data8(vm, DATA_CONTROL) & NOT_SCALED) == 0 && start < CGA_HEIGHT && end < CGA_HEIGHT &&
+        height > CGA_HEIGHT) {
         stretch_cursor(height, &start, &end);
     }
     video->crtc[VIDEO_CRTC_CURSOR_START] = start;
@@ -651,6 +657,12 @@ bool video_call(Video *video, Vm *vm, GuestRegs *regs)
             set_byte(&regs->eax, 0, ALTERNATE_ANSWER);
             return true;
         }
+        /* AL 1: 01h's lines are not to be scaled any more; AL 0: they are again. */
+        if (bl == 0x34 && al <= 1) {
+            set8(vm, DATA_CONTROL, (uint8_t) ((data8(vm, DATA_CONTROL) & ~NOT_SCALED) | al));
+            set_byte(&regs->eax, 0, ALTERNATE_ANSWER);
+            return true;
+        }
         if (bl != 0x10) {
             return false;
         }
@@ -682,6 +694,14 @@ bool video_call(Video *video, Vm *vm, GuestRegs *regs)
      */
     case 0x4F:
     case 0xEF:
+        return true;
+    /*
+     * TopView's: where a program's screen is kept while another is shown, and
+     * that some of it changed. The address stays as it came, video memory's
+     * own, which is always there to write.
+     */
+    case 0xFE:
+    case 0xFF:
         return true;
     default:
         return false;

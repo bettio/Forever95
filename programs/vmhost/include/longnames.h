@@ -88,7 +88,17 @@ typedef struct
                         uint16_t *time_out, uint8_t *hundredths_out);
     bool (*time_from_dos)(void *context, uint16_t date, uint16_t time, uint8_t hundredths,
                           uint32_t file_time_out[2]);
+    /* What the system knows of the open @p file, in the order of 71A6h's answer. */
+    bool (*file_information)(void *context, uint32_t file, uint32_t *information_out,
+                             uint16_t *error_out);
 } DosLongOs;
+
+/*
+ * 71A6h's answer in double words, as GetFileInformationByHandle's: the
+ * attributes, three FILETIMEs, the volume's serial number, the size (high
+ * word first), the links and the file's index (high word first).
+ */
+#define DOS_LONG_INFORMATION 13U
 
 /* The searches 714Eh hands out at once. */
 #define DOS_LONG_SEARCHES 8U
@@ -111,7 +121,8 @@ void long_names_start(DosLongNames *names, const DosLongOs *os, void *os_context
 
 /**
  * @brief INT 21h 71A0h, 7139h-713Bh, 7141h, 7143h, 714Eh, 714Fh, 7156h,
- * 7160h, 716Ch and 71A1h for @p dos's program: false for any other call
+ * 7160h, 716Ch, 71A1h, 71A6h and 71A7h for @p dos's program: false for any
+ * other call
  */
 bool long_names_call(DosLongNames *names, Vm *vm, Dos *dos, GuestRegs *regs);
 

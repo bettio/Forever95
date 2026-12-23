@@ -25,6 +25,9 @@
 
 #define CARRY 0x0001U
 #define UNSUPPORTED 0x86U
+#define DISK_PARAMETERS 0x08U
+#define HARD_DISK 0x80U
+#define NO_SUCH_DISK 0x0700U
 
 typedef struct
 {
@@ -130,6 +133,24 @@ static void system_call(GuestRegs *regs)
     }
 }
 
+/*
+ * INT 13h 08h for a hard disk: an AT's answer for one it does not have. The
+ * disks are their drivers', and none is there to be read by sectors, whatever
+ * 40:75 counts (PROVISIONAL).
+ */
+static bool disk_call(GuestRegs *regs)
+{
+    if (((regs->eax >> 8) & 0xFFU) != DISK_PARAMETERS || (regs->edx & HARD_DISK) == 0) {
+        return false;
+    }
+    set_word(&regs->eax, NO_SUCH_DISK);
+    set_word(&regs->ecx, 0);
+    set_word(&regs->edx, 0);
+    set_carry(regs, true);
+
+    return true;
+}
+
 bool bios_call(Vm *vm, uint8_t vector, GuestRegs *regs)
 {
     uint16_t word = 0;
@@ -140,6 +161,8 @@ bool bios_call(Vm *vm, uint8_t vector, GuestRegs *regs)
         (void) cpu_read16(vm, DATA_SEGMENT, vector == 0x11 ? 0x10U : 0x13U, &word);
         set_word(&regs->eax, word);
         return true;
+    case 0x13:
+        return disk_call(regs);
     case 0x15:
         system_call(regs);
         return true;

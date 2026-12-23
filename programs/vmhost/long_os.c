@@ -475,6 +475,36 @@ bool long_os_exact_space(void *context, uint8_t drive, DosSpace *space_out)
     return true;
 }
 
+static bool file_information(void *context, uint32_t file, uint32_t *information_out,
+                             uint16_t *error_out)
+{
+    BY_HANDLE_FILE_INFORMATION of;
+    const FILETIME *times[3] = {&of.ftCreationTime, &of.ftLastAccessTime, &of.ftLastWriteTime};
+    uint32_t at = 0;
+
+    (void) context;
+    if (!GetFileInformationByHandle((HANDLE) file, &of)) {
+        *error_out = last_error();
+        return false;
+    }
+    information_out[at++] = of.dwFileAttributes;
+    for (uint32_t which = 0; which < 3U; which++) {
+        FILETIME local = *times[which];
+
+        (void) FileTimeToLocalFileTime(times[which], &local);
+        information_out[at++] = local.dwLowDateTime;
+        information_out[at++] = local.dwHighDateTime;
+    }
+    information_out[at++] = of.dwVolumeSerialNumber;
+    information_out[at++] = of.nFileSizeHigh;
+    information_out[at++] = of.nFileSizeLow;
+    information_out[at++] = of.nNumberOfLinks;
+    information_out[at++] = of.nFileIndexHigh;
+    information_out[at] = of.nFileIndexLow;
+
+    return true;
+}
+
 const DosLongOs long_os = {
     .find_first = find_first,
     .find_next = find_next,
@@ -485,4 +515,5 @@ const DosLongOs long_os = {
     .volume_name = volume_name,
     .time_to_dos = time_to_dos,
     .time_from_dos = time_from_dos,
+    .file_information = file_information,
 };

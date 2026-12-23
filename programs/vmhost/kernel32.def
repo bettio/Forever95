@@ -35,6 +35,7 @@ SetFilePointer@16
 CloseHandle@4
 SetEndOfFile@4
 GetFileTime@16
+GetFileInformationByHandle@8
 SetFileTime@16
 FlushFileBuffers@4
 FileTimeToLocalFileTime@8

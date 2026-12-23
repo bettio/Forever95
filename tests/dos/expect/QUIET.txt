@@ -3,5 +3,10 @@
 =QUIET:ff88|ax=FF00|bx=0100|cx=3333|dx=4444|untouched=1
 =QUIET:4f00|ax=4F00|bx=0100|cx=3333|dx=4444|untouched=1
 =QUIET:ef00|ax=EF00|bx=0100|cx=3333|dx=4444|untouched=1
+=QUIET:fe00|ax=FE00|bx=0100|cx=3333|dx=4444|untouched=1
+=QUIET:ff00|ax=FF00|bx=0100|cx=3333|dx=4444|untouched=1
+=QUIET:1201_34|ax=1212|start=06|end=07
+=QUIET:1200_34|ax=1212|start=0E|end=0F
+=QUIET:1308|ax=0700|cx=0000|dx=0000|cf=1
 =QUIET:coprocessor|f0=FF
 =QUIET:END|verdict=0
