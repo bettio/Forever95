@@ -11,7 +11,9 @@
  * a taskbar that sits above everything. A destroyed popup's owner comes
  * before that window, even one never active (Q30DRAW). Disabling the active
  * window or sending it to the bottom keeps it active. With the window active
- * before gone too, the topmost window that is no tool window takes it.
+ * before gone too, the topmost window that is no tool window takes it, and
+ * with none left the shell's desktop, as Explorer's did when a program
+ * started from the Run box closed (Q95LNCH, Q100RUNB).
  */
 
 #include "app_checks.h"
@@ -43,6 +45,7 @@ typedef struct
 } MSG;
 
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
+__declspec(dllimport) long __stdcall RegisterShellHook(void *hwnd, unsigned long fn);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
 __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
                                                      const char *lpClassName,
@@ -79,6 +82,7 @@ __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg
 #define SWP_NOACTIVATE 0x0010U
 #define HWND_BOTTOM ((void *) 1)
 #define PM_REMOVE 0x0001U
+#define RSH_PROGMAN 2UL
 
 static const char class_name[] = "F95_ACTIVATION";
 
@@ -265,7 +269,25 @@ void mainCRTStartup(void)
         checks |= APP_GUI_ACTIVATION_FALLBACK;
     }
 
+    /* Only the taskbar and a desktop left, a tool window under everything, never active. */
+    void *desktop = CreateWindowExA(WS_EX_TOOLWINDOW, class_name, "p", WS_POPUP, 0, 0, 640, 480, 0,
+                                    0, GetModuleHandleA(0), 0);
+
+    RegisterShellHook(desktop, RSH_PROGMAN);
+    SetWindowPos(desktop, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE);
+    ShowWindow(desktop, SW_SHOWNOACTIVATE);
+    pump();
+
+    int still_active = GetForegroundWindow() == s;
+
+    ShowWindow(s, SW_MINIMIZE);
+    pump();
+    if (still_active && GetForegroundWindow() == desktop) {
+        checks |= APP_GUI_ACTIVATION_DESKTOP;
+    }
+
     DestroyWindow(s);
+    DestroyWindow(desktop);
     DestroyWindow(taskbar);
     pump();
 

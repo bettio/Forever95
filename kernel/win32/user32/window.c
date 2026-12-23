@@ -653,7 +653,10 @@ static bool can_take_foreground(const GuiWindow *window, uint32_t leaving)
  * Q84HOOK; TASKMAN's close), while it can still take it. Otherwise the
  * topmost window that could, owned by nothing and no tool window, the leaving
  * one's own thread's first: that is PROVISIONAL, as the window active before
- * was there in every case run 9 measured.
+ * was there in every case run 9 measured. With none of those the shell's
+ * desktop, as Explorer's was when a program started from its Run box closed
+ * and the box was gone (Q95LNCH, Q100RUNB), so that the keys still have a
+ * window to go to (PROVISIONAL after any other window).
  */
 /*
  * An ended dialog hands the foreground to its owner even while the owner is
@@ -687,15 +690,22 @@ uint32_t user32_next_active(uint32_t leaving)
 
     uint32_t tid = owner_tid_of(leaving);
     uint32_t other = 0;
+    uint32_t desktop = 0;
 
     for (uint32_t depth = 0;; depth++) {
         const GuiWindow *window = gui_window_at_depth(&state->windows, depth);
 
         if (window == NULL) {
-            return other;
+            return other != 0 ? other : desktop;
         }
-        if (!can_take_foreground(window, leaving) || window->owner_hwnd != 0 ||
-            (window->ex_style & WS_EX_TOOLWINDOW) != 0) {
+        if (!can_take_foreground(window, leaving) || window->owner_hwnd != 0) {
+            continue;
+        }
+        if (user32_shell_is_desktop(window->hwnd)) {
+            desktop = window->hwnd;
+            continue;
+        }
+        if ((window->ex_style & WS_EX_TOOLWINDOW) != 0) {
             continue;
         }
         if (window->owner_tid == tid) {

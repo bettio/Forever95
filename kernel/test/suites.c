@@ -7594,6 +7594,7 @@ static void run_activation_checks(const SuiteContext *context)
         {"activation_fallback", APP_GUI_ACTIVATION_FALLBACK},
         {"activation_owner", APP_GUI_ACTIVATION_OWNER},
         {"activation_owned", APP_GUI_ACTIVATION_OWNED},
+        {"activation_desktop", APP_GUI_ACTIVATION_DESKTOP},
     };
 
     run_self_checking_application(context, activation_checks,

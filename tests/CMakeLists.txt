@@ -21496,7 +21496,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME app_gui_activation
         SOURCE app_gui_activation.c
         DEF kernel32_gui_activation.def
-        LIBRARIES user32_gui_activation.def
+        LIBRARIES user32_gui_activation.def shell32_gui_activation.def
         PROFILE minimal
         GUI
         OUT_VARIABLE gui_activation_fixture)
@@ -21517,6 +21517,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: activation_fallback PASS"
             "CHECK: activation_owner PASS"
             "CHECK: activation_owned PASS"
+            "CHECK: activation_desktop PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
