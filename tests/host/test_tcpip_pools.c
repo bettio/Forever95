@@ -113,6 +113,6 @@ void test_tcpip_pools(void)
 
     enough_after = 0;
     vanishing = true;
-    host_expect("and in any case", round_from(0, in_use) <= POOL_ROUND_MOST);
+    host_expect_u32("and in any case", round_from(0, in_use), POOL_ROUND_MOST);
     vanishing = false;
 }
