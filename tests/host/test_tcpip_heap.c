@@ -103,11 +103,14 @@ static void test_pieces(void)
     }
 }
 
-/* Up to its limit, all of it, and after giving it back again; past it nothing. */
+/* Up to its limit, all of it, and after giving it back again; past it nothing. The last pages are
+ * for small pieces. */
 static void test_limit(void)
 {
     static void *pages[LIMIT / NET_HEAP_PAGE_SIZE];
+    static void *small[8U * NET_HEAP_FOR_SMALL];
     uint32_t count = 0;
+    uint32_t pieces = 0;
 
     start(LIMIT + NET_HEAP_PAGE_SIZE);
     host_expect_u32("the limit", net_heap_limit(), LIMIT + NET_HEAP_PAGE_SIZE);
@@ -115,11 +118,18 @@ static void test_limit(void)
            (pages[count] = net_heap_take(NET_HEAP_PAGE_SIZE, NET_HEAP_PAGE_SIZE)) != NULL) {
         count++;
     }
-    host_expect_u32("every page but each chunk's first", count, 8U * (NET_HEAP_CHUNK_PAGES - 1U));
-    host_expect("no small one either", net_heap_take(1, 0) == NULL);
+    host_expect_u32("every page but each chunk's first and the last", count,
+                    8U * (NET_HEAP_CHUNK_PAGES - 1U) - NET_HEAP_FOR_SMALL);
+    while (pieces < 8U * NET_HEAP_FOR_SMALL && (small[pieces] = net_heap_take(1024, 0)) != NULL) {
+        pieces++;
+    }
+    host_expect_u32("small ones of those", pieces, 4U * NET_HEAP_FOR_SMALL);
     host_expect_u32("held", net_heap_held(), LIMIT);
     for (uint32_t i = 0; i < count; i++) {
         net_heap_give(pages[i]);
+    }
+    for (uint32_t i = 0; i < pieces; i++) {
+        net_heap_give(small[i]);
     }
     host_expect_u32("one chunk kept", chunks_out, 1);
     host_expect("a large one now", net_heap_take(3U * NET_HEAP_CHUNK_SIZE, 0) != NULL);
@@ -204,10 +214,12 @@ static void test_small_pages(void)
             net_heap_give(small[(i * 11U + round) % count]);
         }
 
-        void *whole = net_heap_take((NET_HEAP_CHUNK_PAGES - 1U) * NET_HEAP_PAGE_SIZE, 0);
+        uint32_t all = (NET_HEAP_CHUNK_PAGES - 1U - NET_HEAP_FOR_SMALL) * NET_HEAP_PAGE_SIZE;
+        void *whole = net_heap_take(all, 0);
 
         host_expect("every page free again", whole != NULL);
         net_heap_give(whole);
+        host_expect_u32("and known to be", net_heap_left(), all);
     }
     host_expect("nothing broken", broken_at == NULL);
 }
@@ -218,21 +230,23 @@ static void test_left(void)
 {
     static void *pages[LIMIT / NET_HEAP_PAGE_SIZE];
     uint32_t chunk = (NET_HEAP_CHUNK_PAGES - 1U) * NET_HEAP_PAGE_SIZE;
+    uint32_t last = NET_HEAP_FOR_SMALL * NET_HEAP_PAGE_SIZE;
     uint32_t count = 0;
 
     start(LIMIT);
-    host_expect_u32("all of it", net_heap_left(), 8U * chunk);
+    host_expect_u32("all of it", net_heap_left(), 8U * chunk - last);
 
     void *small = net_heap_take(24, 0);
     void *large = net_heap_take(2U * NET_HEAP_CHUNK_SIZE, 0);
 
     host_expect_u32("less a page and a large piece's chunks", net_heap_left(),
-                    5U * chunk - NET_HEAP_PAGE_SIZE);
+                    5U * chunk - NET_HEAP_PAGE_SIZE - last);
     refusing = true;
     while ((pages[count] = net_heap_take(NET_HEAP_PAGE_SIZE, 0)) != NULL) {
         count++;
     }
-    host_expect_u32("the rest of the first chunk", count, NET_HEAP_CHUNK_PAGES - 2U);
+    host_expect_u32("the rest of the first chunk but the last ones", count,
+                    NET_HEAP_CHUNK_PAGES - 2U - NET_HEAP_FOR_SMALL);
     host_expect_u32("then nothing", net_heap_left(), 0);
     net_heap_give(pages[--count]);
     host_expect_u32("but what comes back", net_heap_left(), NET_HEAP_PAGE_SIZE);
@@ -251,7 +265,38 @@ static void test_left(void)
     }
     net_heap_give(large);
     net_heap_give(small);
-    host_expect_u32("all of it at the end", net_heap_left(), 8U * chunk);
+    host_expect_u32("all of it at the end", net_heap_left(), 8U * chunk - last);
+    host_expect("nothing broken", broken_at == NULL);
+}
+
+/* In hand is what nobody else can take meanwhile. */
+static void test_in_hand(void)
+{
+    const uint32_t half = NET_HEAP_CHUNK_PAGES / 2U;
+    const uint32_t rest = NET_HEAP_CHUNK_PAGES - 1U - half - NET_HEAP_FOR_SMALL;
+
+    start(2U * NET_HEAP_CHUNK_SIZE);
+    host_expect("a chunk for the first", net_heap_has(1) && chunks_out == 1);
+    host_expect("which has that much", net_heap_has(half * NET_HEAP_PAGE_SIZE) && chunks_out == 1);
+
+    void *taken = net_heap_take(half * NET_HEAP_PAGE_SIZE, 0);
+
+    host_expect("and then the rest", net_heap_has(rest * NET_HEAP_PAGE_SIZE) && chunks_out == 1);
+    refusing = true;
+    host_expect("but no page more", !net_heap_has((rest + 1U) * NET_HEAP_PAGE_SIZE));
+    host_expect_u32("which is known then", net_heap_left(), rest * NET_HEAP_PAGE_SIZE);
+    refusing = false;
+    host_expect("until the host has some",
+                net_heap_has((rest + 1U) * NET_HEAP_PAGE_SIZE) && chunks_out == 2);
+
+    void *other =
+        net_heap_take((NET_HEAP_CHUNK_PAGES - 1U - NET_HEAP_FOR_SMALL) * NET_HEAP_PAGE_SIZE, 0);
+
+    host_expect("nor any past the limit",
+                other != NULL && !net_heap_has(half * NET_HEAP_PAGE_SIZE));
+    net_heap_give(other);
+    net_heap_give(taken);
+    host_expect_u32("one chunk kept", chunks_out, 1);
     host_expect("nothing broken", broken_at == NULL);
 }
 
@@ -270,7 +315,7 @@ static void test_oldest_first(void)
     for (uint32_t i = 0; i < Chunks * Each; i++) {
         pages[i] = net_heap_take(NET_HEAP_PAGE_SIZE, NET_HEAP_PAGE_SIZE);
     }
-    host_expect_u32("all in use", chunks_out, Chunks);
+    host_expect_u32("all in use, and one more for the last pages", chunks_out, Chunks + 1);
     /* A page in each stays; each then goes, another in its place, as a busy kernel's do. */
     for (uint32_t i = 0; i < Chunks * Each; i++) {
         if (i % Each != 0) {
@@ -298,4 +343,5 @@ void test_tcpip_heap(void)
     test_small_pages();
     test_oldest_first();
     test_left();
+    test_in_hand();
 }

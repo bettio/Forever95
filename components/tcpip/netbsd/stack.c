@@ -57,8 +57,8 @@
  * A thread of the kernel's that finds no memory waits for some, and main is
  * the one whose work gives most of it back. So it looks before it calls: what
  * a call may need beside the bytes it sends, some pages for the kernel's
- * pools, and one part in so many of all there is, for the frames that come in
- * meanwhile.
+ * pools, has to be in hand, as the machine may have no more; and one part in so
+ * many of all there is has to be left, for the frames that come in meanwhile.
  */
 #define CALL_NEEDS 0x4000U
 #define KEPT_PART 16U
@@ -208,7 +208,9 @@ uint64_t stack_run(void)
 
 static bool is_left(uint32_t bytes)
 {
-    return net_heap_left() >= net_heap_limit() / KEPT_PART + CALL_NEEDS + bytes + bytes / 8U;
+    uint32_t needed = CALL_NEEDS + bytes + bytes / 8U;
+
+    return net_heap_left() >= net_heap_limit() / KEPT_PART + needed && net_heap_has(needed);
 }
 
 static bool is_enough(void *pool, uint32_t bytes)
@@ -218,7 +220,10 @@ static bool is_enough(void *pool, uint32_t bytes)
     return is_left(bytes);
 }
 
-/* What went out and was read a moment ago is still in the pools: before a no, they are emptied. */
+/*
+ * Before a no the machine is asked whether it has some again, and the pools are
+ * emptied: what went out and was read a moment ago is still there.
+ */
 static bool room_for(uint32_t bytes)
 {
     static const PoolRound round = {drain_next, has_pages, is_enough};
@@ -227,6 +232,7 @@ static bool room_for(uint32_t bytes)
         return true;
     }
 
+    net_heap_ask_again();
     pool_inactive_time = 0;
     pool_round(&round, bytes);
     pool_inactive_time = IDLE_PAGE_SECONDS;
@@ -269,7 +275,6 @@ static void see_to_memory(void)
     }
     look_at_memory = fibers_time() + LOOK_AT_MEMORY_NS;
 
-    net_heap_ask_again();
     for (uint32_t pools = 0; pools < POOLS_A_LOOK; pools++) {
         pool_drain(NULL);
     }

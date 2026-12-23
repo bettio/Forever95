@@ -7,8 +7,9 @@
 /*
  * A client of the network process (ADR-698) that talks to itself through it:
  * streams and datagrams as large as they come, several requests at once, a
- * connection refused, two hundred connections at the same time, and more that
- * end at the same moment than the ring has room to tell of.
+ * connection refused, two hundred connections at the same time, more that end
+ * at the same moment than the ring has room to tell of, and a machine whose
+ * memory is all in other hands for a while.
  */
 
 #include <stddef.h>
@@ -16,6 +17,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "forever95/memory.h"
 #include "microkit.h"
 #include "netclient.h"
 
@@ -29,6 +31,11 @@
 /* The stack lets some more than this wait to be accepted; twice as many are more than NET_EVENTS.
  */
 #define WAITING 100U
+/* More than the stack has room for in all the memory it may take. */
+#define SOCKETS 8000U
+#define LARGEST_PIECE 0x400000U
+#define PAGE 0x1000U
+#define ROUNDS 6U
 
 /* Where the region is, written there by the start list. */
 uintptr_t network_region;
@@ -170,6 +177,7 @@ static void hold_many(void)
     uint32_t length = 0;
     bool right = open_bound(&listening, NET_KIND_STREAM, &address);
 
+    memset(reached, 0, sizeof(reached));
     for (uint32_t i = 0; right && i < MANY; i++) {
         right = netclient_open(&clients[i], NET_KIND_STREAM) == 0 &&
                 netclient_connect(&clients[i], &address) == 0 &&
@@ -236,6 +244,76 @@ static void hold_the_ring(void)
     }
 }
 
+/* All the machine has left, to the last page; each piece says where the one before it is. */
+static void **take_all_memory(void)
+{
+    void **last = NULL;
+
+    for (uint32_t size = LARGEST_PIECE; size >= PAGE; size /= 2U) {
+        for (;;) {
+            void **piece = forever95_memory_take(size);
+
+            if (piece == NULL) {
+                break;
+            }
+            *piece = last;
+            last = piece;
+        }
+    }
+
+    return last;
+}
+
+static void give_all_memory(void **last)
+{
+    while (last != NULL) {
+        void **piece = last;
+
+        last = *piece;
+        forever95_memory_give(piece);
+    }
+}
+
+/*
+ * The machine's memory is all taken, as large programs take it, by one who
+ * wants something of the network process at the same time. That has what it
+ * holds, and says no once it is too little: did it wait for more, it would wait
+ * for the one who waits for its answer. When there is some again, the next who
+ * asks has it. Each time some more of another kind come first, so that not the
+ * same request finds the last page gone.
+ */
+static void do_without_memory(void)
+{
+    static NetSocket sockets[SOCKETS];
+    static NetSocket another;
+    bool told = true;
+    bool at_once = true;
+    bool closed = true;
+
+    for (uint32_t streams = 0; streams < ROUNDS; streams++) {
+        uint32_t opened = 0;
+        uint32_t error = 0;
+        void **memory = take_all_memory();
+
+        while (error == 0 && opened < SOCKETS) {
+            error = netclient_open(&sockets[opened],
+                                   opened < streams ? NET_KIND_STREAM : NET_KIND_DATAGRAM);
+            opened += error == 0 ? 1U : 0U;
+        }
+        told = told && error == NET_ERROR_NO_BUFFERS;
+        give_all_memory(memory);
+        at_once = at_once && netclient_open(&another, NET_KIND_STREAM) == 0 &&
+                  netclient_close(&another) == 0;
+        for (uint32_t i = 0; i < opened; i++) {
+            closed = netclient_close(&sockets[i]) == 0 && closed;
+        }
+    }
+    say("no memory left, and told so", told);
+    say("some again, and there at once", at_once);
+    say("each of them closed", closed);
+    hold_many();
+}
+
 void init(void)
 {
     if (!netclient_start((NetRegion *) network_region, NETWORK)) {
@@ -246,6 +324,7 @@ void init(void)
     hold_datagrams();
     hold_many();
     hold_the_ring();
+    do_without_memory();
     microkit_dbg_puts("done\n");
 }
 

@@ -11,6 +11,7 @@
 extern "C" {
 #endif
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /*
@@ -25,6 +26,12 @@ extern "C" {
 /* A chunk's pages, its own first one among them, which says what the others are. */
 #define NET_HEAP_CHUNK_PAGES 64U
 #define NET_HEAP_CHUNK_SIZE (NET_HEAP_CHUNK_PAGES * NET_HEAP_PAGE_SIZE)
+
+/*
+ * How many pages are not given out as pages: the last ones are for small
+ * pieces, the kernel's locks, for which it knows no way to do without.
+ */
+#define NET_HEAP_FOR_SMALL 4U
 
 /* The boundary chunks start on, and so the greatest one a piece can be asked to. */
 #define NET_HEAP_BOUNDARY 0x10000U
@@ -73,6 +80,16 @@ uint32_t net_heap_limit(void);
  */
 uint32_t net_heap_left(void);
 void net_heap_ask_again(void);
+
+/**
+ * @brief Whether so many bytes are in hand, page by page
+ *
+ * The host is asked for another chunk if they are not. What is still to take
+ * may not be there when it is wanted, since others take from the host too.
+ *
+ * @param bytes No more than half a chunk
+ */
+bool net_heap_has(uint32_t bytes);
 
 #ifdef __cplusplus
 }

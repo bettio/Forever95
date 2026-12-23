@@ -50,6 +50,8 @@ typedef struct Chunk
     Page page[];
 } Chunk;
 
+_Static_assert(NET_HEAP_CHUNK_PAGES / 2U + NET_HEAP_FOR_SMALL < NET_HEAP_CHUNK_PAGES - 1U,
+               "a spare chunk has more than is ever asked to be in hand");
 _Static_assert(offsetof(Chunk, page) + NET_HEAP_CHUNK_PAGES * sizeof(Page) <= NET_HEAP_PAGE_SIZE,
                "what a chunk says of its pages fits its first one");
 
@@ -214,6 +216,14 @@ static void keep_or_give(Chunk *chunk)
     }
 }
 
+/* For when so few pages are free that no spare chunk can be among them. */
+static bool another_chunk(void)
+{
+    spare = take_chunk(NET_HEAP_CHUNK_PAGES);
+
+    return spare != NULL;
+}
+
 static void give_run(Page *run)
 {
     Chunk *chunk = chunk_of(run);
@@ -325,6 +335,11 @@ void *net_heap_take(uint32_t size, uint32_t alignment)
 
     Page *run = take_run((size + NET_HEAP_PAGE_SIZE - 1U) / NET_HEAP_PAGE_SIZE, alignment);
 
+    if (run != NULL && free_pages < NET_HEAP_FOR_SMALL && !another_chunk()) {
+        give_run(run);
+        return NULL;
+    }
+
     return run != NULL ? address_of(run) : NULL;
 }
 
@@ -370,8 +385,15 @@ uint32_t net_heap_limit(void)
 uint32_t net_heap_left(void)
 {
     uint32_t more = refused ? 0 : (limit - held) / NET_HEAP_CHUNK_SIZE;
+    uint32_t pages = free_pages + more * (NET_HEAP_CHUNK_PAGES - 1U);
 
-    return (free_pages + more * (NET_HEAP_CHUNK_PAGES - 1U)) * NET_HEAP_PAGE_SIZE;
+    return pages > NET_HEAP_FOR_SMALL ? (pages - NET_HEAP_FOR_SMALL) * NET_HEAP_PAGE_SIZE : 0;
+}
+
+bool net_heap_has(uint32_t bytes)
+{
+    return free_pages * NET_HEAP_PAGE_SIZE >= bytes + NET_HEAP_FOR_SMALL * NET_HEAP_PAGE_SIZE ||
+           another_chunk();
 }
 
 void net_heap_ask_again(void)

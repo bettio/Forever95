@@ -33612,7 +33612,8 @@ endforeach()
 
 # The network process and a client in another (ADR-698): a stream, the largest
 # datagram, requests in flight together, a connection refused, two hundred
-# connections at once, and more that end together than the ring of events holds.
+# connections at once, more that end together than the ring of events holds, and
+# all of the machine's memory in the client's hands for a while.
 forever95_add_qemu_test(
     NAME component.tcpip_sockets
     APP "${FOREVER95_COMPONENT_TEST_APP}"
@@ -33631,6 +33632,9 @@ forever95_add_qemu_test(
         "COMPONENT_OUT: netsockets: all closed: right"
         "COMPONENT_OUT: netsockets: connections nobody accepts: right"
         "COMPONENT_OUT: netsockets: more ends at once than the ring holds: right"
+        "COMPONENT_OUT: netsockets: no memory left, and told so: right"
+        "COMPONENT_OUT: netsockets: some again, and there at once: right"
+        "COMPONENT_OUT: netsockets: each of them closed: right"
         "COMPONENT_OUT: netsockets: done"
         "CHECK: component_served PASS"
         "CHECK: components_released PASS"
