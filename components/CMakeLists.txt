@@ -435,6 +435,27 @@ foreach(variant IN ITEMS "" _checked)
         COMPONENTS "${self}" "${keeper}")
 endforeach()
 
+# The network process (ADR-698), and its clients in the tests.
+forever95_build_component(
+    NAME tcpip.elf
+    DIRECTORY tcpip
+    SOURCES tcpip.c server.c ${network_sources} "${netbsd_stack}"
+    OUT_VARIABLE tcpip)
+target_link_options(component_tcpip_elf PRIVATE -Wl,--gc-sections)
+foreach(CLIENT IN ITEMS netsockets)
+    forever95_build_component(
+        NAME ${CLIENT}.elf
+        DIRECTORY tests
+        SOURCES ${CLIENT}.c netclient.c test_print.c
+        OUT_VARIABLE client)
+    set(description "${CMAKE_CURRENT_BINARY_DIR}/${CLIENT}.system")
+    configure_file(tests/tcpip_client.system.in "${description}" @ONLY)
+    forever95_build_system(
+        NAME ${CLIENT}
+        SYSTEM "${description}"
+        COMPONENTS "${tcpip}" "${client}")
+endforeach()
+
 foreach(ALONE IN ITEMS memories randoms)
     set(description "${CMAKE_CURRENT_BINARY_DIR}/${ALONE}.system")
     configure_file(tests/alone.system.in "${description}" @ONLY)

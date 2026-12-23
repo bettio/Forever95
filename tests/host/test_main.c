@@ -117,6 +117,7 @@ static const Suite suites[] = {
     {"tcpip_fibers", test_tcpip_fibers},
     {"tcpip_heap", test_tcpip_heap},
     {"tcpip_locks", test_tcpip_locks},
+    {"tcpip_server", test_tcpip_server},
     {"rtl8139", test_rtl8139},
     {"rtl8139_ring", test_rtl8139_ring},
     {"disk_image", test_disk_image},

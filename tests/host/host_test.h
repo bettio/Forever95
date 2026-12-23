@@ -225,6 +225,7 @@ void test_random_pool(void);
 void test_tcpip_fibers(void);
 void test_tcpip_heap(void);
 void test_tcpip_locks(void);
+void test_tcpip_server(void);
 void test_rtl8139(void);
 void test_rtl8139_ring(void);
 

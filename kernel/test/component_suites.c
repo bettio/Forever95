@@ -82,6 +82,7 @@
 #define COMPONENT_MISUSE_SUITE "component.misuse"
 #define COMPONENT_TCPIP_SELF_SUITE "component.tcpip_self"
 #define COMPONENT_TCPIP_CHECKED_SUITE "component.tcpip_self_checked"
+#define COMPONENT_TCPIP_SOCKETS_SUITE "component.tcpip_sockets"
 
 #define HELLO_COMPONENT "hello.elf"
 #define WIN32_CALL_COMPONENT "win32_call.elf"
@@ -1051,6 +1052,20 @@ static void run_alone(const SuiteContext *context, const char *name)
     end_components(context, before);
 }
 
+/* The network process and a client of it (components/tests/tcpip_client.system.in, ADR-698). */
+static void run_served(const SuiteContext *context, const char *client)
+{
+    const char *const expected[] = {"tcpip", client};
+    ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
+
+    qemu_test_check("component_served",
+                    started_in_order(context, ComponentBootStarted, expected,
+                                     sizeof(expected) / sizeof(expected[0]), &report));
+
+    end_components(context, before);
+}
+
 /*
  * One component, which says what it found, and the keeper that holds the run
  * on until it is told (components/tests/tcpip_self.system.in, ADR-697).
@@ -1161,6 +1176,8 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_kept(context, "tcpip_self");
     } else if (strcmp(name, COMPONENT_TCPIP_CHECKED_SUITE) == 0) {
         run_kept(context, "tcpip_self_checked");
+    } else if (strcmp(name, COMPONENT_TCPIP_SOCKETS_SUITE) == 0) {
+        run_served(context, "netsockets");
     } else if (strcmp(name, COMPONENT_MISUSE_SUITE) == 0) {
         run_misuse(context);
     } else if (strcmp(name, COMPONENT_IOPORT_SUITE) == 0) {

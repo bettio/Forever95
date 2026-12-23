@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ The network process with no card, and one client of it, by name (ADR-698).
+ It gets its time on channel 60, which nobody is at the other end of.
+-->
+<system>
+    <memory_region name="network" size="0x11000" />
+    <protection_domain name="tcpip" priority="30">
+        <program_image path="tcpip.elf" />
+        <map mr="network" vaddr="0x10000000" perms="rw" setvar_vaddr="tcpip_region" />
+    </protection_domain>
+    <protection_domain name="@CLIENT@" priority="20">
+        <program_image path="@CLIENT@.elf" />
+        <map mr="network" vaddr="0x20000000" perms="rw" setvar_vaddr="network_region" />
+    </protection_domain>
+    <channel>
+        <end pd="tcpip" id="0" />
+        <end pd="@CLIENT@" id="0" />
+    </channel>
+</system>

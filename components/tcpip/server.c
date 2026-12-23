@@ -1,0 +1,436 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "server.h"
+
+#include <stddef.h>
+#include <string.h>
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "sddf/util/fence.h"
+#include "stack.h"
+
+#define PLACES_AT_FIRST 16U
+#define PLACES_MAX 0x10000U
+#define NO_PLACE 0xFFFFFFFFU
+
+/* A socket's number for the client: its place, and above it how often that has been used. */
+#define NUMBER_USES_SHIFT 16U
+#define NUMBER_PLACE_MASK 0xFFFFU
+
+typedef struct Served Served;
+
+struct Served
+{
+    StackSocket *socket;
+    uint32_t number;
+    uint32_t owner;
+    /* The last report of it, of which an event is told only what differs. */
+    NetReport told;
+    /* In the list of those to look at. */
+    bool changed;
+    Served *next_changed;
+};
+
+typedef struct
+{
+    Served *served;
+    uint32_t uses;
+    uint32_t next_free;
+} Place;
+
+static NetRegion *region;
+static void (*notify_client)(void);
+static uint32_t last_stamp;
+
+static Place *places;
+static uint32_t places_count;
+static uint32_t first_free;
+
+static Served *first_changed;
+static Served *last_changed;
+
+void server_start(NetRegion *with, void (*notify)(void))
+{
+    region = with;
+    notify_client = notify;
+    last_stamp = 0;
+    places = NULL;
+    places_count = 0;
+    first_free = NO_PLACE;
+    first_changed = NULL;
+    last_changed = NULL;
+
+    memset(&region->head, 0, sizeof(region->head));
+    region->head.version = NET_REGION_VERSION;
+    THREAD_MEMORY_RELEASE();
+    region->head.magic = NET_REGION_MAGIC;
+}
+
+static bool more_places(void)
+{
+    uint32_t count = places_count != 0 ? places_count * 2U : PLACES_AT_FIRST;
+    Place *more = count <= PLACES_MAX ? stack_take(count * sizeof(*more)) : NULL;
+
+    if (more == NULL) {
+        return false;
+    }
+    if (places != NULL) {
+        memcpy(more, places, places_count * sizeof(*more));
+        stack_give(places);
+    }
+    for (uint32_t i = places_count; i < count; i++) {
+        more[i] = (Place) {.next_free = i + 1U < count ? i + 1U : NO_PLACE};
+    }
+    first_free = places_count;
+    places = more;
+    places_count = count;
+
+    return true;
+}
+
+static Served *add(uint32_t owner)
+{
+    if (first_free == NO_PLACE && !more_places()) {
+        return NULL;
+    }
+
+    Served *served = stack_take(sizeof(*served));
+
+    if (served == NULL) {
+        return NULL;
+    }
+
+    uint32_t at = first_free;
+    Place *place = &places[at];
+
+    first_free = place->next_free;
+    /* Never 0, so that no socket has the number 0. */
+    place->uses = place->uses % NUMBER_PLACE_MASK + 1U;
+    place->served = served;
+    *served = (Served) {.number = place->uses << NUMBER_USES_SHIFT | at, .owner = owner};
+
+    return served;
+}
+
+static void remove_from_changed(Served *served)
+{
+    Served *before = NULL;
+
+    if (!served->changed) {
+        return;
+    }
+    for (Served *at = first_changed; at != served; at = at->next_changed) {
+        before = at;
+    }
+    if (before != NULL) {
+        before->next_changed = served->next_changed;
+    } else {
+        first_changed = served->next_changed;
+    }
+    if (last_changed == served) {
+        last_changed = before;
+    }
+    served->changed = false;
+}
+
+static void forget(Served *served)
+{
+    uint32_t at = served->number & NUMBER_PLACE_MASK;
+
+    remove_from_changed(served);
+    places[at].served = NULL;
+    places[at].next_free = first_free;
+    first_free = at;
+    stack_give(served);
+}
+
+static Served *find(uint32_t number)
+{
+    uint32_t at = number & NUMBER_PLACE_MASK;
+
+    if (at >= places_count || places[at].served == NULL || places[at].served->number != number) {
+        return NULL;
+    }
+
+    return places[at].served;
+}
+
+static void mark_changed(Served *served)
+{
+    if (served->changed) {
+        return;
+    }
+    served->changed = true;
+    served->next_changed = NULL;
+    if (last_changed != NULL) {
+        last_changed->next_changed = served;
+    } else {
+        first_changed = served;
+    }
+    last_changed = served;
+}
+
+void server_changed(void *owner)
+{
+    mark_changed(owner);
+    stack_wake();
+}
+
+static NetReport look(const Served *served)
+{
+    StackState now;
+
+    stack_state(served->socket, &now);
+
+    return (NetReport) {.state = now.state, .error = now.error, .waiting = now.waiting};
+}
+
+/* From here on this is what the client knows of the socket. */
+static NetReport tell(Served *served, NetReport report)
+{
+    last_stamp++;
+    if (last_stamp == 0) {
+        last_stamp = 1;
+    }
+    report.stamp = last_stamp;
+    served->told = report;
+
+    return report;
+}
+
+/* Whether there is room for an event, asking to be notified of some when there is none. */
+static bool room_for_event(void)
+{
+    NetRegionHead *head = &region->head;
+
+    if (head->event_tail - head->event_head < NET_EVENTS) {
+        return true;
+    }
+    head->events_wait = 1;
+    /* The client may have taken some before it saw that. */
+    THREAD_MEMORY_RELEASE();
+
+    return head->event_tail - head->event_head < NET_EVENTS;
+}
+
+static bool tell_changes(void)
+{
+    NetRegionHead *head = &region->head;
+    bool told = false;
+
+    while (first_changed != NULL) {
+        Served *served = first_changed;
+        NetReport now = look(served);
+
+        if (served->told.stamp == 0 || now.state != served->told.state ||
+            now.error != served->told.error) {
+            if (!room_for_event()) {
+                break;
+            }
+            head->event[head->event_tail % NET_EVENTS] =
+                (NetEvent) {.owner = served->owner, .report = tell(served, now)};
+            THREAD_MEMORY_RELEASE();
+            head->event_tail++;
+            told = true;
+        }
+        remove_from_changed(served);
+    }
+
+    return told;
+}
+
+/* The request's part of the data area, or NULL when it reaches out of it. */
+static uint8_t *data_of(const NetSlot *asked)
+{
+    if (asked->data_offset > NET_AREA_SIZE ||
+        asked->data_length > NET_AREA_SIZE - asked->data_offset) {
+        return NULL;
+    }
+
+    return region->data + asked->data_offset;
+}
+
+static uint32_t answer_open(const NetSlot *asked, NetSlot *slot)
+{
+    Served *made = add(asked->arguments[3]);
+
+    if (made == NULL) {
+        return NET_ERROR_NO_BUFFERS;
+    }
+
+    uint32_t error = stack_open(asked->arguments[0], asked->arguments[1], asked->arguments[2], made,
+                                &made->socket);
+
+    if (error != 0) {
+        forget(made);
+        return error;
+    }
+    slot->results[0] = made->number;
+    mark_changed(made);
+
+    return 0;
+}
+
+static uint32_t answer_accept(Served *listening, const NetSlot *asked, NetSlot *slot)
+{
+    Served *made = add(asked->arguments[3]);
+
+    if (made == NULL) {
+        return NET_ERROR_NO_BUFFERS;
+    }
+
+    uint32_t error = stack_accept(listening->socket, made, &made->socket, &slot->address);
+
+    if (error != 0) {
+        forget(made);
+        return error;
+    }
+    slot->results[0] = made->number;
+    mark_changed(made);
+
+    return 0;
+}
+
+static uint32_t answer_send(Served *served, const NetSlot *asked, NetSlot *slot)
+{
+    const uint8_t *data = data_of(asked);
+
+    if (data == NULL) {
+        return NET_ERROR_INVALID;
+    }
+
+    return stack_send(served->socket, data, asked->data_length, asked->arguments[0],
+                      asked->address.family != 0 ? &asked->address : NULL, &slot->results[0]);
+}
+
+static uint32_t answer_receive(Served *served, const NetSlot *asked, NetSlot *slot)
+{
+    uint8_t *data = data_of(asked);
+    uint32_t flags = asked->arguments[0];
+
+    if (data == NULL) {
+        return NET_ERROR_INVALID;
+    }
+
+    uint32_t error = stack_receive(served->socket, data, asked->data_length, &flags, &slot->address,
+                                   &slot->results[0]);
+
+    slot->results[1] = flags;
+
+    return error;
+}
+
+static uint32_t answer_set_option(Served *served, const NetSlot *asked)
+{
+    int32_t values[2] = {(int32_t) asked->arguments[1], (int32_t) asked->arguments[2]};
+
+    return stack_set_option(served->socket, (net_option_t) asked->arguments[0], values);
+}
+
+static uint32_t answer_get_option(Served *served, const NetSlot *asked, NetSlot *slot)
+{
+    int32_t values[2];
+    uint32_t error = stack_get_option(served->socket, (net_option_t) asked->arguments[0], values);
+
+    slot->results[0] = (uint32_t) values[0];
+    slot->results[1] = (uint32_t) values[1];
+
+    return error;
+}
+
+static uint32_t answer_for(Served *served, const NetSlot *asked, NetSlot *slot)
+{
+    switch (asked->op) {
+    case NET_OP_BIND:
+        return stack_bind(served->socket, &asked->address);
+    case NET_OP_LISTEN:
+        return stack_listen(served->socket, asked->arguments[0]);
+    case NET_OP_ACCEPT:
+        return answer_accept(served, asked, slot);
+    case NET_OP_CONNECT:
+        return stack_connect(served->socket, &asked->address);
+    case NET_OP_SEND:
+        return answer_send(served, asked, slot);
+    case NET_OP_RECEIVE:
+        return answer_receive(served, asked, slot);
+    case NET_OP_SHUTDOWN:
+        return stack_shutdown(served->socket, asked->arguments[0]);
+    case NET_OP_NAME:
+        return stack_name(served->socket, asked->arguments[0] != 0, &slot->address);
+    case NET_OP_SET_OPTION:
+        return answer_set_option(served, asked);
+    case NET_OP_GET_OPTION:
+        return answer_get_option(served, asked, slot);
+    case NET_OP_STATE:
+        return 0;
+    default:
+        return NET_ERROR_NOT_SUPPORTED;
+    }
+}
+
+static void answer(NetSlot *slot)
+{
+    /* Read once: the client could write there meanwhile. */
+    const NetSlot asked = *slot;
+
+    memset(slot->results, 0, sizeof(slot->results));
+    memset(&slot->report, 0, sizeof(slot->report));
+
+    if (asked.op == NET_OP_OPEN) {
+        slot->error = answer_open(&asked, slot);
+    } else {
+        Served *served = find(asked.socket);
+
+        if (served == NULL) {
+            slot->error = NET_ERROR_NOT_SOCKET;
+        } else if (asked.op == NET_OP_CLOSE) {
+            stack_close(served->socket);
+            forget(served);
+            slot->error = 0;
+        } else {
+            slot->error = answer_for(served, &asked, slot);
+            slot->report = tell(served, look(served));
+        }
+    }
+    THREAD_MEMORY_RELEASE();
+    slot->state = NET_SLOT_ANSWERED;
+}
+
+/* The asked slot with the lowest sequence number, or NULL: requests are answered as asked. */
+static NetSlot *next_asked(void)
+{
+    NetSlot *next = NULL;
+
+    for (uint32_t i = 0; i < NET_SLOTS; i++) {
+        NetSlot *slot = &region->head.slot[i];
+
+        if (slot->state == NET_SLOT_ASKED &&
+            (next == NULL || (int32_t) (slot->sequence - next->sequence) < 0)) {
+            next = slot;
+        }
+    }
+    THREAD_MEMORY_ACQUIRE();
+
+    return next;
+}
+
+void server_serve(void)
+{
+    NetSlot *slot;
+    bool anything = false;
+
+    while ((slot = next_asked()) != NULL) {
+        answer(slot);
+        anything = true;
+    }
+    anything = tell_changes() || anything;
+    if (anything) {
+        notify_client();
+    }
+}
