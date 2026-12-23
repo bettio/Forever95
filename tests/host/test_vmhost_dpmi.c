@@ -1361,6 +1361,36 @@ static void test_dpmi_real_calls(void)
     dpmi_called_and_back(&caller, &regs, 0, 0x0700, 4);
 }
 
+/* An interrupt nobody serves is said, whether the client's INT comes to it or its 0300h. */
+static void test_dpmi_unserved(void)
+{
+    static const uint32_t unused = ((uint32_t) DOS_STUB_SEGMENT << 16) | DOS_UNUSED_HANDLER;
+    GuestRegs client;
+    GuestRegs regs;
+
+    dpmi_begin();
+    dpmi_set_vector(0x7A, unused);
+    dpmi_set_vector(0x7B, unused);
+    client = dpmi_switched(1);
+    regs = client;
+    dpmi_int(0x7A, &regs);
+    host_expect_u32("real mode's IRET", (regs.cs << 16) | regs.eip, unused);
+    host_expect_u32("said", dpmi_says, 1);
+    host_expect_string("by its number", dpmi_said, "DOS!INT7A");
+    regs.esp = DPMI_REAL_SP;
+    dpmi_rom(&regs, DPMI_AT_RETURN + 1U);
+    regs = dpmi_calling(&client, 0x0300, 0, 0);
+    regs.ebx = 0x7B;
+    dpmi_int(0x31, &regs);
+    host_expect_u32("the same IRET", (regs.cs << 16) | regs.eip, unused);
+    host_expect_string("said too", dpmi_said, "DOS!INT7B");
+    regs.esp = DPMI_REAL_SP;
+    dpmi_rom(&regs, DPMI_AT_RETURN + 1U);
+    regs = client;
+    dpmi_int(DPMI_VECTOR, &regs);
+    host_expect_u32("nothing of one with a handler", dpmi_says, 2);
+}
+
 /* Calls that cannot be made: the carry, AX as it was, and the client where it was. */
 static void test_dpmi_real_calls_refused(void)
 {
@@ -1423,6 +1453,7 @@ void test_vmhost_dpmi(void)
     test_dpmi_entered_from_real();
     test_dpmi_break_taken();
     test_dpmi_real_calls();
+    test_dpmi_unserved();
     test_dpmi_real_calls_refused();
     free(vm.segments);
     vm.segments = NULL;

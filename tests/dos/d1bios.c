@@ -5,8 +5,8 @@
  */
 
 /*
- * D1BIOS: the BIOS a DOS box gives. The data area's fields, INT 11h, 12h, 15h
- * C0h (its table) and 88h, INT 1Ah's count and clock against DOS's, the
+ * D1BIOS: the BIOS a DOS box gives. The data area's fields, the vectors nobody
+ * serves, INT 11h, 12h, 15h C0h (its table) and 88h, INT 1Ah's count and clock against DOS's, the
  * ROM's last bytes and the video ROM's signature, the flags PUSHF shows after
  * CLI, STI and a POPF of 7000h, the ports a program reads first, four HLTs,
  * and an interrupt held back by CLI: whether it lands between an STI and a
@@ -19,6 +19,11 @@ const char dos_name[] = "D1BIOS";
 
 /* No tick for this many loops: the tick count stands, and nothing here can be timed. */
 #define STANDING 3000000UL
+/* The BIOS points the vectors nobody serves at one IRET, DOS its own at another: one of each. */
+#define BIOS_UNUSED 0xFF
+#define DOS_UNUSED 0x3F
+/* DOS's too, but programs call it while they wait, so a host may serve it. */
+#define DOS_IDLE 0x28
 /* The flags this file shows: NT, IOPL and IF. */
 #define SHOWN_FLAGS 0x7200U
 
@@ -65,6 +70,62 @@ static void data_area(void)
     dos_hex("height", dos_peekw(0x40, 0x85), 4);
     dos_hex("control", dos_peek(0x40, 0x87), 2);
     dos_hex("switches", dos_peek(0x40, 0x88), 2);
+    dos_flush();
+}
+
+static DWORD vector(WORD v)
+{
+    return ((DWORD) dos_peekw(0, (WORD) (v * 4 + 2)) << 16) | dos_peekw(0, (WORD) (v * 4));
+}
+
+static int is_unused(WORD v, int empty)
+{
+    DWORD at = vector(v);
+
+    if (empty) {
+        return at == 0;
+    }
+
+    return v != DOS_IDLE && (at == vector(BIOS_UNUSED) || at == vector(DOS_UNUSED));
+}
+
+static char *put_vector(char *to, WORD v)
+{
+    static const char digits[] = "0123456789ABCDEF";
+
+    *to++ = digits[v >> 4];
+    *to++ = digits[v & 0x0F];
+
+    return to;
+}
+
+/* Which vectors are @p empty, or else unused, in ranges. */
+static void unused(const char *tag, int empty)
+{
+    static char list[400];
+    char *to = list;
+    WORD first;
+    WORD v = 0;
+
+    while (v < 256) {
+        for (first = v; v < 256 && is_unused(v, empty); v++) {
+        }
+        if (v == first) {
+            v++;
+            continue;
+        }
+        if (to != list) {
+            *to++ = ',';
+        }
+        to = put_vector(to, first);
+        if (v - first > 1) {
+            *to++ = '-';
+            to = put_vector(to, (WORD) (v - 1));
+        }
+    }
+    *to = '\0';
+    dos_line(tag);
+    dos_text("v", list);
     dos_flush();
 }
 
@@ -264,6 +325,8 @@ static void sti_shadow(void)
 int dos_main(void)
 {
     data_area();
+    unused("ivt_empty", 1);
+    unused("ivt_unused", 0);
     services();
     processor();
     halts();

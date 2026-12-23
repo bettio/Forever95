@@ -47,6 +47,15 @@ uint32_t dpmi_real_vector(Vm *vm, uint8_t vector)
     return ((uint32_t) segment << 16) | offset;
 }
 
+uint32_t dpmi_real_handler(Vm *vm, uint8_t vector)
+{
+    uint32_t handler = dpmi_real_vector(vm, vector);
+
+    dos_say_unused(vm, vector, (uint16_t) (handler >> 16), (uint16_t) (handler & DPMI_WORD));
+
+    return handler;
+}
+
 void dpmi_set_real_vector(Vm *vm, uint8_t vector, uint32_t handler)
 {
     (void) cpu_low_write16(vm, 0, vector * 4U, (uint16_t) (handler & DPMI_WORD));
@@ -310,7 +319,7 @@ static bool real_enter(Dpmi *dpmi, Vm *vm, GuestRegs *regs, dpmi_level_t kind, u
 
 cpu_next_t dpmi_reflect(Dpmi *dpmi, Vm *vm, uint8_t vector, GuestRegs *regs)
 {
-    uint32_t handler = dpmi_real_vector(vm, vector);
+    uint32_t handler = dpmi_real_handler(vm, vector);
 
     return real_enter(dpmi, vm, regs, DpmiLevelReflected, (uint16_t) (handler >> 16),
                       (uint16_t) (handler & DPMI_WORD))

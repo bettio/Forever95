@@ -32,6 +32,9 @@ extern "C" {
 /* Where the host's own stubs are: vector n's default is DOS_STUB_SEGMENT:2n. */
 #define DOS_STUB_SEGMENT 0xF000U
 
+/* A PC's one IRET for every vector nobody serves, in the same segment. */
+#define DOS_UNUSED_HANDLER 0xFF53U
+
 typedef enum
 {
     DosLoadOk,
@@ -365,6 +368,12 @@ void dos_note_failure(Dos *dos, const GuestRegs *regs);
  */
 void dos_say(Dos *dos, uint32_t *said, uint32_t index, const char *kind, uint32_t value,
              uint32_t digits);
+
+/**
+ * @brief Say once that a program called interrupt @p vector, when the real-mode
+ *        handler it comes to, @p segment : @p offset, is that of one nobody serves
+ */
+void dos_say_unused(Vm *vm, uint8_t vector, uint16_t segment, uint16_t offset);
 
 /**
  * @brief A fault, vectors 0 to 7, that the program has set its own handler

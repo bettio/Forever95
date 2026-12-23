@@ -196,7 +196,7 @@ bool dpmi_real_call(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
         dpmi_real_stack(dpmi, &ss, &sp);
     }
     sp = (uint16_t) (sp - 2U * (regs->ecx & DPMI_WORD));
-    target = how == INTERRUPT_CALL ? dpmi_real_vector(vm, (uint8_t) (regs->ebx & 0xFFU))
+    target = how == INTERRUPT_CALL ? dpmi_real_handler(vm, (uint8_t) (regs->ebx & 0xFFU))
                                    : long_at(block, BLOCK_IP);
     if (!copy_words(vm, regs, ss, sp)) {
         return false;

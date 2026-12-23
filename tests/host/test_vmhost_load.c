@@ -104,6 +104,43 @@ static void test_com(void)
                 memcmp(&fake.memory[0x100D0 + 8], "Q101DOSV", 8) == 0);
 }
 
+/*
+ * What the vectors hold, eight a string, as Windows 95's do in D1BIOS's dump:
+ * '.' a handler, which is the host's stub here, 'u' the IRET that those nobody
+ * serves share, '0' nothing.
+ */
+static const char *const vector_rows[32] = {
+    /* clang-format off */
+    "......uu", "........", "........", ".....u..",
+    "........", "...uuuu.", "..u.uuuu", "uuuuuuuu",
+    "..u.uuuu", "uuu.uuu.", "uuuuuuuu", "uuuu.uuu",
+    "0000000.", "uuuuuuuu", "........", "u0uuuuuu",
+    "uuuuuuuu", "uuuuuuuu", "uuuuuuuu", "uuuuuuuu",
+    "uuuuuuuu", "uuuuuuuu", "uuuuuuuu", "uuuuuuuu",
+    "uuuuuuuu", "uuuuuuuu", "uuuuuuuu", "uuuuuuuu",
+    "uuuuuuuu", "uuuuuuuu", "uuuuuuuu", "uuuuuuuu",
+    /* clang-format on */
+};
+
+static void test_vectors_laid(void)
+{
+    DosProgram program = program_of(hello_com, sizeof(hello_com), false, "");
+    DosLoaded loaded;
+    Vm vm;
+
+    vmhost_fake_start(&vm, &fake, NULL, 0);
+    host_expect("loaded", dos_load(&vm, &program, &loaded) == DosLoadOk);
+    for (uint32_t vector = 0; vector < 256; vector++) {
+        char kind = vector_rows[vector / 8][vector % 8];
+        uint16_t segment = kind == '0' ? 0 : DOS_STUB_SEGMENT;
+        uint32_t offset = kind == '0' ? 0 : kind == 'u' ? 0xFF53 : vector * 2;
+
+        host_expect_u32("a vector's offset", word_at(0, vector * 4), offset);
+        host_expect_u32("its segment", word_at(0, vector * 4 + 2), segment);
+    }
+    host_expect_u32("an IRET at the shared one", at_linear(0xFFF53), 0xCF);
+}
+
 static void test_com_too_big(void)
 {
     static uint8_t big[0xFF01];
@@ -416,6 +453,7 @@ static void test_psp_fields(void)
 void test_vmhost_load(void)
 {
     test_com();
+    test_vectors_laid();
     test_com_too_big();
     test_mz();
     test_mz_wrap();

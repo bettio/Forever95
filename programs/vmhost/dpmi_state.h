@@ -203,6 +203,9 @@ cpu_next_t dpmi_lost(Dpmi *dpmi);
 uint32_t dpmi_real_vector(Vm *vm, uint8_t vector);
 void dpmi_set_real_vector(Vm *vm, uint8_t vector, uint32_t handler);
 
+/** @brief The same vector, for a client's call that enters it now: one nobody serves is named */
+uint32_t dpmi_real_handler(Vm *vm, uint8_t vector);
+
 /** @brief The newest level forgotten */
 void dpmi_level_drop(Dpmi *dpmi);
 

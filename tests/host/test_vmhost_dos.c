@@ -209,6 +209,46 @@ static void test_reflected(void)
 }
 
 /*
+ * An interrupt nobody serves is said, and the program goes on where its vector
+ * points, the shared IRET or nothing at all, as on a PC. A fault whose vector
+ * is such a one ends the program: from that IRET it would come again for ever.
+ */
+static void test_unserved(void)
+{
+    static const CpuEvent invalid = {6, 0, 0};
+    GuestRegs regs = start(0x1234);
+    uint16_t word = 0;
+
+    regs.cs = 0x1000;
+    regs.eip = 0x0123;
+    regs.ss = 0x3000;
+    regs.esp = 0x0100;
+    regs.eflags = 0x0203;
+    host_expect("goes on", vm.callouts->interrupt(&vm, 0x7A, &regs) == CpuGoOn);
+    host_expect_u32("at the shared IRET's segment", regs.cs, DOS_STUB_SEGMENT);
+    host_expect_u32("and offset", regs.eip, DOS_UNUSED_HANDLER);
+    host_expect_u32("on a frame", regs.esp, 0x00FA);
+    cpu_read16(&vm, 0x3000, 0x00FA, &word);
+    host_expect_u32("that goes back past the INT", word, 0x0123);
+    host_expect_u32("AX as it was", regs.eax, 0xABCD1234U);
+    host_expect_string("said", recorded.stubs[0], "DOS!INT7A");
+    vm.callouts->interrupt(&vm, 0x7A, &regs);
+    host_expect_u32("once", recorded.stub_count, 1);
+    host_expect("an empty vector", vm.callouts->interrupt(&vm, 0x60, &regs) == CpuGoOn);
+    host_expect("is followed too", regs.cs == 0 && regs.eip == 0);
+    host_expect_string("and said", recorded.stubs[1], "DOS!INT60");
+
+    regs = start(0x0000);
+    host_expect("a fault with the IRET", vm.callouts->fault(&vm, &invalid, &regs) == CpuStop);
+    host_expect("ends the program", dos.faulted && dos.fault_vector == 6);
+    regs = start(0x0000);
+    cpu_write16(&vm, 0, 6 * 4, 0);
+    cpu_write16(&vm, 0, 6 * 4 + 2, 0);
+    host_expect("a fault with nothing", vm.callouts->fault(&vm, &invalid, &regs) == CpuStop);
+    host_expect("ends it too", dos.faulted && dos.fault_vector == 6);
+}
+
+/*
  * A handler that chains to INT 21h's stub reaches its HLT: the function is
  * served, and its CF goes in the FLAGS the stub's IRET restores.
  */
@@ -1400,6 +1440,7 @@ void test_vmhost_dos(void)
     test_ends();
     test_not_built();
     test_reflected();
+    test_unserved();
     test_chained();
     test_ports();
     test_wide_ports();

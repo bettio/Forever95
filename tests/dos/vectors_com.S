@@ -15,7 +15,8 @@
  *   8  its own divide-error handler is entered at the DIV;
  *  16  INT 3, whose vector it left alone, does nothing;
  *  32  IN from port 61h reads 20h, as Windows 95's DOS box answered it
- *      (D1BIOS), and OUT to port 80h goes on.
+ *      (D1BIOS), and OUT to port 80h goes on;
+ *  64  INT 7Ah, which nobody serves, comes back with AX and CF as they were.
  * A .COM is loaded at PSP:0100h, which its offsets add.
  */
     .code16
@@ -86,6 +87,14 @@ start:
     out %al, $0x80
     or $32, %bp
 5:
+    mov $0x1234, %ax
+    stc
+    int $0x7A
+    jnc 6f
+    cmp $0x1234, %ax
+    jne 6f
+    or $64, %bp
+6:
 
     mov %bp, %ax
     mov $0x4C, %ah

@@ -2,6 +2,8 @@
 =D1BIOS:bda_more|buffer=001E|buffer_end=003E|disks=01|keyboard=10|leds=00
 =D1BIOS:bda_video|mode=03|columns=0050|page_size=1000|page_start=0000|shape=0E0F|page=00
 =D1BIOS:bda_video_more|crtc=03D4|rows=18|height=0010|control=60|switches=F9
+=D1BIOS:ivt_empty|v=60-66,79
+=D1BIOS:ivt_unused|v=06-07,1D,2B-2E,32,34-3F,42,44-4A,4C-4E,50-5B,5D-5F,68-6F,78,7A-FF
 =D1BIOS:11|ax=C227|cf=0
 =D1BIOS:12|ax=0280|cf=0
 =D1BIOS:15_c0|ah=00|es=F000|bx=E6F5|cf=0

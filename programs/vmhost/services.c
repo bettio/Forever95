@@ -166,6 +166,22 @@ static bool own_vector(Vm *vm, uint8_t vector, uint16_t *segment_out, uint16_t *
     return *segment_out == dos->stub_segment && *offset_out == vector * 2U;
 }
 
+/* Whether @p segment : @p offset is what load.c lays at a vector nobody serves. */
+static bool unused_handler(uint16_t segment, uint16_t offset)
+{
+    return (segment == 0 && offset == 0) ||
+           (segment == DOS_STUB_SEGMENT && offset == DOS_UNUSED_HANDLER);
+}
+
+void dos_say_unused(Vm *vm, uint8_t vector, uint16_t segment, uint16_t offset)
+{
+    Dos *dos = dos_of(vm);
+
+    if (unused_handler(segment, offset)) {
+        dos_say(dos, dos->said_vectors, vector, "INT", vector, 2);
+    }
+}
+
 static void set_vector(Vm *vm, Dos *dos, uint8_t vector, uint16_t segment, uint16_t offset)
 {
     if (vm->mode == CpuModeProtected) {
@@ -614,11 +630,12 @@ static cpu_next_t on_interrupt(Vm *vm, uint8_t vector, GuestRegs *regs)
     uint16_t segment;
     uint16_t offset;
 
-    if (!own_vector(vm, vector, &segment, &offset)) {
-        return enter(vm, regs, segment, offset);
+    if (own_vector(vm, vector, &segment, &offset)) {
+        return serve(vm, vector, regs);
     }
+    dos_say_unused(vm, vector, segment, offset);
 
-    return serve(vm, vector, regs);
+    return enter(vm, regs, segment, offset);
 }
 
 /*
@@ -742,7 +759,8 @@ static cpu_next_t on_fault(Vm *vm, const CpuEvent *event, GuestRegs *regs)
     uint16_t offset;
 
     if (event->vector < HANDLED_FAULTS &&
-        !own_vector(vm, (uint8_t) event->vector, &segment, &offset)) {
+        !own_vector(vm, (uint8_t) event->vector, &segment, &offset) &&
+        !unused_handler(segment, offset)) {
         return enter(vm, regs, segment, offset);
     }
     dos->faulted = true;

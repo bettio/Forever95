@@ -144,10 +144,29 @@ static bool read_memory(void *context, uint32_t offset, uint8_t *bytes_out, uint
     return true;
 }
 
-/* Every vector at a stub of the host's own, HLT then IRET (ADR-273). */
+/*
+ * What Windows 95's vector table holds for the interrupts nobody serves
+ * (D1BIOS): the PC's one IRET, and nothing at those a program may take for its
+ * own. DOS's unused ones share an IRET of DOS's there, and the BIOS's here.
+ * With no two vectors alike, DOS/4GW does not start.
+ */
+static const struct
+{
+    uint8_t first;
+    uint8_t last;
+    bool empty;
+} unused_vectors[] = {
+    {0x06, 0x07, false}, {0x1D, 0x1D, false}, {0x2B, 0x2E, false}, {0x32, 0x32, false},
+    {0x34, 0x3F, false}, {0x42, 0x42, false}, {0x44, 0x4A, false}, {0x4C, 0x4E, false},
+    {0x50, 0x5B, false}, {0x5D, 0x5F, false}, {0x60, 0x66, true},  {0x68, 0x6F, false},
+    {0x78, 0x78, false}, {0x79, 0x79, true},  {0x7A, 0xFF, false},
+};
+
+/* Every vector at a stub of the host's own, HLT then IRET (ADR-273), but the unused ones. */
 static bool lay_vectors(Vm *vm)
 {
     static const uint8_t stub[2] = {STUB_HLT, STUB_IRET};
+    static const uint8_t unused = STUB_IRET;
 
     for (uint32_t vector = 0; vector < VECTORS; vector++) {
         if (!cpu_write16(vm, 0, vector * 4U, (uint16_t) (vector * 2U)) ||
@@ -156,8 +175,20 @@ static bool lay_vectors(Vm *vm)
             return false;
         }
     }
+    for (uint32_t i = 0; i < sizeof(unused_vectors) / sizeof(unused_vectors[0]); i++) {
+        uint16_t segment = unused_vectors[i].empty ? 0 : DOS_STUB_SEGMENT;
+        uint16_t offset = unused_vectors[i].empty ? 0 : DOS_UNUSED_HANDLER;
 
-    return true;
+        for (uint32_t vector = unused_vectors[i].first; vector <= unused_vectors[i].last;
+             vector++) {
+            if (!cpu_write16(vm, 0, vector * 4U, offset) ||
+                !cpu_write16(vm, 0, vector * 4U + 2U, segment)) {
+                return false;
+            }
+        }
+    }
+
+    return cpu_write(vm, DOS_STUB_SEGMENT, DOS_UNUSED_HANDLER, &unused, 1);
 }
 
 static bool lay_arena(Vm *vm, uint16_t segment, char kind, uint16_t owner, uint16_t paragraphs)

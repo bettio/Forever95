@@ -28344,8 +28344,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "SETUP: ")
 
     # ADR-273: a program's own vectors, entered as the processor enters
-    # them, one chaining to the host's for a function not built; and a fault
-    # with DOS's own vector, which ends the program.
+    # them, one chaining to the host's for a function not built; an interrupt
+    # nobody serves (ADR-347); and a fault with DOS's own vector, which ends
+    # the program.
     forever95_add_runtime_test(
         NAME run.dos_vectors
         APP "${FOREVER95_DOS_DIR}/VECTORS.COM"
@@ -28354,8 +28355,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT
             "APP: entered"
             "DLL_STUB: DOS!INT21.26"
+            "DLL_STUB: DOS!INT7A"
             "RUN: exited"
-            "APP_EXIT: 63"
+            "APP_EXIT: 127"
             "RUN: done"
         REJECT
             "DLL_STUB: DOS!PORT"
@@ -28683,7 +28685,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         endforeach()
 
         # D1BIOS, D1TMR and D1VID, held to Windows 95's DOS box in D1: the data area,
-        # INT 11h, 12h, 15h and 1Ah, the ROM's bytes, the flags, the ports, HLT
+        # the vectors nobody serves (ADR-347; Windows 95 has 28h among them), INT 11h, 12h, 15h and 1Ah, the ROM's bytes, the flags, the ports, HLT
         # waiting for the next tick, a tick lost to CLI and none between STI
         # and CLI; the timer's rate, its counts, and a quarter count's four
         # interrupts a tick, with tolerances for a second's timing; INT 10h's
