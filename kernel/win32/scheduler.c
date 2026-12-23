@@ -341,7 +341,7 @@ void scheduler_serve_pending(void)
  * loop then ends; it never switches, since no thread is running. Input that
  * arrived while idle is routed here, once interrupts are off again.
  */
-static void run_until_none_can(void)
+static void run_until_none_can(bool (*done)(const void *context), const void *context)
 {
     for (;;) {
         Thread *next = pick_next();
@@ -356,6 +356,10 @@ static void run_until_none_can(void)
             switch_to(NULL, &runner_context, next, SchedulerSwitchStart);
             process_collect();
             continue;
+        }
+
+        if (done != NULL && done(context)) {
+            return;
         }
 
         bool input = source_waiting != NULL && source_waiting();
@@ -378,7 +382,7 @@ static void run_until_none_can(void)
 void scheduler_enter(Thread *thread)
 {
     switch_to(NULL, &runner_context, thread, SchedulerSwitchStart);
-    run_until_none_can();
+    run_until_none_can(NULL, NULL);
 }
 
 void scheduler_run(void)
@@ -388,6 +392,11 @@ void scheduler_run(void)
     if (next != NULL) {
         scheduler_enter(next);
     }
+}
+
+void scheduler_run_until(bool (*done)(const void *context), const void *context)
+{
+    run_until_none_can(done, context);
 }
 
 /*

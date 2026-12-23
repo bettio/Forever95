@@ -5128,7 +5128,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # The network as a machine starts it (ADR-697, ADR-700), with nobody that
     # asks it for anything: a boot goes on beside it, and the log says which
-    # address the machine got.
+    # address the machine got. A busy one, where others always talk, holds up
+    # neither the boot nor the shutdown.
     forever95_build_pe_fixture(
         NAME app_sleep
         SOURCE app_sleep.c
@@ -5136,30 +5137,37 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         PROFILE minimal
         OUT_VARIABLE FOREVER95_APP_SLEEP_FIXTURE)
 
-    forever95_add_runtime_test(
-        NAME runtime.network
-        INIT
-        SHELL "${FOREVER95_APP_SLEEP_FIXTURE}"
-        SYSTEM network
-        NET user
-        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
-        LABELS "runtime;component;net;tcpip"
-        TIMEOUT 30
-        EXPECT
-            "COMPONENT: rtl8139 ready"
-            "COMPONENT: tcpip ready"
-            "COMPONENT_OUT: tcpip: address 10.0.2.15/24 by DHCP"
-            "ended, exit code 0"
-            "INIT: shutting down"
-            "RUN: exited"
-            "APP_EXIT: 0"
-            "RUN: done"
-        REJECT
-            "COMPONENT: tcpip failed"
-            "the network stack"
-            "APP: fault"
-            "PANIC:"
-            "USER_EXCEPTION:")
+    foreach(network "user=10.0.2.15" "busy=10.9.0.15")
+        string(REGEX MATCH "^([a-z]+)=(.*)$" network "${network}")
+        set(network_test runtime.network)
+        if(CMAKE_MATCH_1 STREQUAL "busy")
+            set(network_test runtime.network_busy)
+        endif()
+        forever95_add_runtime_test(
+            NAME ${network_test}
+            INIT
+            SHELL "${FOREVER95_APP_SLEEP_FIXTURE}"
+            SYSTEM network
+            NET ${CMAKE_MATCH_1}
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+            LABELS "runtime;component;net;tcpip"
+            TIMEOUT 30
+            EXPECT
+                "COMPONENT: rtl8139 ready"
+                "COMPONENT: tcpip ready"
+                "COMPONENT_OUT: tcpip: address ${CMAKE_MATCH_2}/24 by DHCP"
+                "ended, exit code 0"
+                "INIT: shutting down"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "COMPONENT: tcpip failed"
+                "the network stack"
+                "APP: fault"
+                "PANIC:"
+                "USER_EXCEPTION:")
+    endforeach()
 
     # D: beside C:, both on IDE disks (ADR-195): init mounts every drive the
     # boot's servers offer, D: too, and unmounts both as it shuts down.

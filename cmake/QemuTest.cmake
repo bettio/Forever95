@@ -347,8 +347,9 @@ function(forever95_add_qemu_test)
     endforeach()
     # NET puts an RTL8139 on a network of its own in the machine (ADR-693), in
     # PCI slot 3: user, QEMU's, which offers an address and reaches nothing
-    # outside, or peer, the harness's, which sends frames back
-    # (tools/net_peer.py). An INPUT_SCRIPT can pull its cable out.
+    # outside; peer, the harness's, which sends frames back
+    # (tools/net_peer.py); or busy, that one with others on it who talk all
+    # the time. An INPUT_SCRIPT can pull its cable out.
     if(TEST_NET)
         list(APPEND harness_args --net "${TEST_NET}")
     endif()

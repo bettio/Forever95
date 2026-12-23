@@ -222,13 +222,23 @@ static void run_module_read(const SuiteContext *context)
     end_components(context, before);
 }
 
+component_boot_result_t suite_start_components(const SuiteContext *context,
+                                               ComponentBootReport *report)
+{
+    component_boot_result_t result =
+        component_boot_start(context->catalog, context->allocator, report);
+
+    scheduler_run_until(NULL, NULL);
+
+    return result;
+}
+
 /* The list started, and whether the components ready are the ones named, in that order. */
 static bool started_in_order(const SuiteContext *context, component_boot_result_t expected_result,
                              const char *const *expected, uint32_t expected_len,
                              ComponentBootReport *report)
 {
-    component_boot_result_t result =
-        component_boot_start(context->catalog, context->allocator, report);
+    component_boot_result_t result = suite_start_components(context, report);
     bool ordered = result == expected_result && report->ready_len == expected_len;
 
     for (uint32_t i = 0; ordered && i < report->ready_len; i++) {
@@ -395,8 +405,7 @@ static void run_stuck(const SuiteContext *context)
 {
     ComponentMemory before = memory_now(context->allocator);
     ComponentBootReport report;
-    component_boot_result_t result =
-        component_boot_start(context->catalog, context->allocator, &report);
+    component_boot_result_t result = suite_start_components(context, &report);
 
     qemu_test_check("component_stuck", result == ComponentBootStopped && report.ready_len == 1 &&
                                            !process_running(report.ready[0]));
@@ -415,8 +424,7 @@ static void run_ioport(const SuiteContext *context)
 {
     ComponentMemory before = memory_now(context->allocator);
     ComponentBootReport report;
-    component_boot_result_t result =
-        component_boot_start(context->catalog, context->allocator, &report);
+    component_boot_result_t result = suite_start_components(context, &report);
 
     qemu_test_check("component_ioport", result == ComponentBootStopped && report.ready_len == 2);
 
@@ -458,8 +466,7 @@ static void run_irq(const SuiteContext *context)
 {
     ComponentMemory before = memory_now(context->allocator);
     ComponentBootReport report;
-    component_boot_result_t result =
-        component_boot_start(context->catalog, context->allocator, &report);
+    component_boot_result_t result = suite_start_components(context, &report);
 
     qemu_test_check("component_irq", result == ComponentBootStopped && report.ready_len == 2);
 
@@ -478,8 +485,7 @@ static void run_bios(const SuiteContext *context)
 {
     ComponentMemory before = memory_now(context->allocator);
     ComponentBootReport report;
-    component_boot_result_t result =
-        component_boot_start(context->catalog, context->allocator, &report);
+    component_boot_result_t result = suite_start_components(context, &report);
 
     qemu_test_check("component_bios", result == ComponentBootStopped && report.ready_len == 1 &&
                                           vm86_low_physical_held());
@@ -525,8 +531,7 @@ static void run_display_protocol(const SuiteContext *context)
 
     ComponentMemory before = memory_now(context->allocator);
     ComponentBootReport report;
-    component_boot_result_t result =
-        component_boot_start(context->catalog, context->allocator, &report);
+    component_boot_result_t result = suite_start_components(context, &report);
     const Component *probe = result == ComponentBootStarted && report.ready_len == 1
                                  ? component_of(report.ready[0])
                                  : NULL;
@@ -607,8 +612,7 @@ static void run_display_driver(const SuiteContext *context, bool capture)
     (void) user32_desktop();
 
     ComponentBootReport report;
-    component_boot_result_t result =
-        component_boot_start(context->catalog, context->allocator, &report);
+    component_boot_result_t result = suite_start_components(context, &report);
     GfxSurface *desktop = display_desktop();
 
     qemu_test_check("display_driver_ready",
@@ -649,8 +653,7 @@ static void run_dma_region(const SuiteContext *context)
 {
     ComponentMemory before = memory_now(context->allocator);
     ComponentBootReport report;
-    component_boot_result_t result =
-        component_boot_start(context->catalog, context->allocator, &report);
+    component_boot_result_t result = suite_start_components(context, &report);
     const Component *probe = result == ComponentBootStarted && report.ready_len == 2
                                  ? component_of(report.ready[0])
                                  : NULL;
@@ -681,8 +684,7 @@ static void run_sound(const SuiteContext *context)
 {
     ComponentMemory before = memory_now(context->allocator);
     ComponentBootReport report;
-    component_boot_result_t result =
-        component_boot_start(context->catalog, context->allocator, &report);
+    component_boot_result_t result = suite_start_components(context, &report);
 
     qemu_test_check("component_sound", result == ComponentBootStarted && report.ready_len == 2);
 
@@ -700,8 +702,7 @@ static void run_ata(const SuiteContext *context, uint32_t components)
 {
     ComponentMemory before = memory_now(context->allocator);
     ComponentBootReport report;
-    component_boot_result_t result =
-        component_boot_start(context->catalog, context->allocator, &report);
+    component_boot_result_t result = suite_start_components(context, &report);
 
     qemu_test_check("component_ata",
                     result == ComponentBootStarted && report.ready_len == components);
@@ -816,8 +817,7 @@ static void run_pci_ports(const SuiteContext *context)
 {
     ComponentMemory before = memory_now(context->allocator);
     ComponentBootReport report;
-    component_boot_result_t result =
-        component_boot_start(context->catalog, context->allocator, &report);
+    component_boot_result_t result = suite_start_components(context, &report);
     Component *primary = report.ready_len >= 1 ? component_of(report.ready[0]) : NULL;
     PciMatch ide_match = {PCI_ANY_ID, PCI_ANY_ID, 0x01U, 0x01U, 0x80U, 0x81U};
     const PciFunction *ide = component_pci_find(&ide_match);
@@ -922,8 +922,7 @@ static void run_pci_irq(const SuiteContext *context)
 
     ComponentMemory before = memory_now(context->allocator);
     ComponentBootReport report;
-    component_boot_result_t result =
-        component_boot_start(context->catalog, context->allocator, &report);
+    component_boot_result_t result = suite_start_components(context, &report);
 
     qemu_test_check("component_pci_irq", result == ComponentBootStarted && report.ready_len == 1);
     qemu_test_check("component_pci_irq_level", (pic_level_lines() & (1U << line)) != 0);
@@ -952,8 +951,7 @@ static void run_pci_irq_taken(const SuiteContext *context)
 
     ComponentMemory before = memory_now(context->allocator);
     ComponentBootReport report;
-    component_boot_result_t result =
-        component_boot_start(context->catalog, context->allocator, &report);
+    component_boot_result_t result = suite_start_components(context, &report);
 
     qemu_test_check("component_pci_irq_without",
                     result == ComponentBootStarted && report.ready_len == 1);
@@ -982,8 +980,7 @@ static void run_pci_irq_shared(const SuiteContext *context)
 
     ComponentMemory before = memory_now(context->allocator);
     ComponentBootReport report;
-    component_boot_result_t result =
-        component_boot_start(context->catalog, context->allocator, &report);
+    component_boot_result_t result = suite_start_components(context, &report);
 
     qemu_test_check("component_pci_irq_shared",
                     result == ComponentBootStarted && report.ready_len == 3);
@@ -1008,8 +1005,7 @@ static void run_net(const SuiteContext *context, uint32_t components)
     const PciFunction *card = component_pci_find(&rtl8139_match);
     ComponentMemory before = memory_now(context->allocator);
     ComponentBootReport report;
-    component_boot_result_t result =
-        component_boot_start(context->catalog, context->allocator, &report);
+    component_boot_result_t result = suite_start_components(context, &report);
 
     qemu_test_check("component_net",
                     result == ComponentBootStarted && report.ready_len == components);
@@ -1096,8 +1092,7 @@ static void run_leave(const SuiteContext *context)
     ComponentMemory before = memory_now(context->allocator);
     ComponentBootReport report;
     char ended[COMPONENT_NAME_SIZE];
-    component_boot_result_t result =
-        component_boot_start(context->catalog, context->allocator, &report);
+    component_boot_result_t result = suite_start_components(context, &report);
 
     /* The one that left last is collected at the kernel's next turn, which is here. */
     process_collect();
@@ -1117,8 +1112,7 @@ static void run_misuse(const SuiteContext *context)
 {
     ComponentMemory before = memory_now(context->allocator);
     ComponentBootReport report;
-    component_boot_result_t result =
-        component_boot_start(context->catalog, context->allocator, &report);
+    component_boot_result_t result = suite_start_components(context, &report);
 
     qemu_test_check("component_misuse", result == ComponentBootStopped && report.ready_len == 0);
 

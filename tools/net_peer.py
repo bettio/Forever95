@@ -17,7 +17,10 @@ names in NAMES. Before each answer about a name come two forged ones, as
 somebody who can only guess would send them. Every other frame is counted and
 left alone.
 
-  net_peer.py SOCKET         a peer for a run started by hand from a test's
+A busy one has other machines on it too, which look for each other all the
+time: a broadcast every tenth of a second, from the moment QEMU comes.
+
+  net_peer.py SOCKET [busy]  a peer for a run started by hand from a test's
                              .qemu file, its socket's path put right there
 """
 
@@ -36,6 +39,11 @@ FRAME = struct.Struct(">6s6sHHI")
 FRAME_MIN = 60
 ETHERTYPE_IP = 0x0800
 ETHERTYPE_ARP = 0x0806
+BROADCAST = b"\xff" * ADDRESS_SIZE
+# How long the others of a busy network are quiet at a time, and who they are.
+QUIET_SECONDS = 0.1
+OTHER_HARDWARE = bytes.fromhex("020000000014")
+OTHER, SOUGHT = "10.9.0.20", "10.9.0.21"
 HARDWARE = bytes.fromhex("020000000002")
 ROUTER = "10.9.0.1"
 SECOND_SERVER = "10.9.0.2"
@@ -180,6 +188,14 @@ def network_answers(frame):
                                  payload)
 
 
+def others_question():
+    """What one of a busy network's machines asks everybody: who has another's address."""
+    head = BROADCAST + OTHER_HARDWARE + ETHERTYPE_ARP.to_bytes(2, "big")
+    question = struct.pack(">HHBBH", 1, ETHERTYPE_IP, ADDRESS_SIZE, 4, 1)
+    question += OTHER_HARDWARE + address(OTHER) + bytes(ADDRESS_SIZE) + address(SOUGHT)
+    return (head + question).ljust(FRAME_MIN, b"\0")
+
+
 def answers(frame):
     """The frames the peer sends back for @p frame, in order."""
     if len(frame) < FRAME.size:
@@ -206,27 +222,47 @@ def read_frame(reader):
 class Peer:
     """Answers one QEMU's frames, on a thread of its own, until QEMU ends."""
 
-    def __init__(self, path):
+    def __init__(self, path, busy=False):
         self.taken = 0
         self.sent = 0
+        self.busy = busy
+        self.sending = threading.Lock()
+        self.over = threading.Event()
         self.listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
         self.listener.bind(path)
         self.listener.listen(1)
         self.thread = threading.Thread(target=self.serve, daemon=True)
         self.thread.start()
 
+    def send(self, connection, frame):
+        with self.sending:
+            connection.sendall(LENGTH.pack(len(frame)) + frame)
+            self.sent += 1
+
+    def others_talk(self, connection):
+        try:
+            while not self.over.wait(QUIET_SECONDS):
+                self.send(connection, others_question())
+        except OSError:
+            # QEMU ended.
+            pass
+
     def serve(self):
         try:
             connection, _ = self.listener.accept()
             with connection, connection.makefile("rb") as reader:
+                if self.busy:
+                    threading.Thread(target=self.others_talk, args=(connection,),
+                                     daemon=True).start()
                 while (frame := read_frame(reader)) is not None:
                     self.taken += 1
                     for answer in answers(frame):
-                        connection.sendall(LENGTH.pack(len(answer)) + answer)
-                        self.sent += 1
+                        self.send(connection, answer)
         except OSError:
             # QEMU ended with a frame under way, or never came.
             pass
+        finally:
+            self.over.set()
 
     def close(self):
         """Wait for the last frames, and say how many there were."""
@@ -238,9 +274,9 @@ class Peer:
 
 
 def main():
-    if len(sys.argv) != 2:
+    if len(sys.argv) < 2 or sys.argv[2:] not in ([], ["busy"]):
         sys.exit(__doc__.strip())
-    peer = Peer(sys.argv[1])
+    peer = Peer(sys.argv[1], busy=len(sys.argv) > 2)
     try:
         peer.thread.join()
     except KeyboardInterrupt:

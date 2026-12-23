@@ -132,6 +132,18 @@ void scheduler_remove(const Thread *thread);
 void scheduler_run(void);
 
 /**
+ * @brief Run the queue until nothing in it can run and what the round is for is done
+ *
+ * For the controller, while a boot waits for one thing. scheduler_run() goes
+ * on for as long as anything may still come, and a component's device that
+ * interrupted within the last second says that something may (ADR-385): on a
+ * network where others talk all the time, for ever. If nothing can run and
+ * nothing may come, this returns too, with @p done still false; with NULL
+ * for @p done, only then.
+ */
+void scheduler_run_until(bool (*done)(const void *context), const void *context);
+
+/**
  * @brief Keep a run going while threads wait for input
  *
  * With a source set, a run does not end while @p waiting says a thread waits

@@ -2123,9 +2123,9 @@ void suites_start_display(const SuiteContext *context)
     ComponentBootReport report;
 
     display_first = true;
-    qemu_test_check("display_started", component_boot_start(context->catalog, context->allocator,
-                                                            &report) == ComponentBootStarted &&
-                                           display_is_served());
+    qemu_test_check("display_started",
+                    suite_start_components(context, &report) == ComponentBootStarted &&
+                        display_is_served());
 #else
     (void) context;
 #endif
@@ -4425,8 +4425,7 @@ static void run_drive_checks(const SuiteContext *context, const AppCheck *checks
 {
     PhysSnapshot before = phys_snapshot(context->allocator);
     ComponentBootReport report;
-    component_boot_result_t started =
-        component_boot_start(context->catalog, context->allocator, &report);
+    component_boot_result_t started = suite_start_components(context, &report);
 
     qemu_test_check("volume_offered", started == ComponentBootStarted &&
                                           report.ready_len == components && volume_ready('C') &&
@@ -4546,8 +4545,7 @@ static void run_component_net_restart_suite(const SuiteContext *context)
     };
     PhysSnapshot before = phys_snapshot(context->allocator);
     ComponentBootReport report;
-    component_boot_result_t started =
-        component_boot_start(context->catalog, context->allocator, &report);
+    component_boot_result_t started = suite_start_components(context, &report);
 
     qemu_test_check("net_offered", started == ComponentBootStarted && report.ready_len == 3);
     run_init_checking_application(context, restart_checks,
@@ -4564,8 +4562,7 @@ static void run_wave_checks(const SuiteContext *context, const AppCheck *checks,
 {
     PhysSnapshot before = phys_snapshot(context->allocator);
     ComponentBootReport report;
-    component_boot_result_t started =
-        component_boot_start(context->catalog, context->allocator, &report);
+    component_boot_result_t started = suite_start_components(context, &report);
 
     qemu_test_check("wave_offered", started == ComponentBootStarted &&
                                         report.ready_len == components && wave_ready() &&
@@ -9645,8 +9642,7 @@ static void run_w95t_checks(const SuiteContext *context)
 
     if (drive) {
         ComponentBootReport report;
-        component_boot_result_t list =
-            component_boot_start(context->catalog, context->allocator, &report);
+        component_boot_result_t list = suite_start_components(context, &report);
 
         qemu_test_check("volume_offered", list == ComponentBootStarted && volume_ready('C'));
     }
@@ -13530,8 +13526,7 @@ static void run_gui_notepad_file_checks(const SuiteContext *context)
     };
     PhysSnapshot baseline = phys_snapshot(context->allocator);
     ComponentBootReport report;
-    component_boot_result_t list =
-        component_boot_start(context->catalog, context->allocator, &report);
+    component_boot_result_t list = suite_start_components(context, &report);
     Win32Process *processes[2] = {NULL, NULL};
     InputEvent stale;
 

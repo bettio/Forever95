@@ -72,6 +72,8 @@ PCI_FIRST_FREE_SLOT = 3
 NET_ID = "net"
 NET_ADDRESS = "52:54:00:95:00:01"
 NET_SERVICE = ("10.0.2.100:7", "net_service.py")
+# The networks that the harness itself is the other end of, tools/net_peer.py's.
+NET_PEERS = ("peer", "busy")
 
 
 def net_user():
@@ -147,7 +149,7 @@ def build_command(args):
     net = getattr(args, "net", None)
     if net:
         backend = net_user()
-        if net == "peer":
+        if net in NET_PEERS:
             backend = f"stream,id={NET_ID},server=off,addr.type=unix,addr.path={args.net_socket}"
         command += ["-netdev", backend]
         pci_cards.insert(0, f"rtl8139,netdev={NET_ID},mac={NET_ADDRESS}")
@@ -897,10 +899,11 @@ def main():
     parser.add_argument("--pci-card", action="append", choices=("rtl8139", "ne2k_pci"),
                         help="put a network card with no network in the machine; repeatable, "
                              "each in the next free PCI slot")
-    parser.add_argument("--net", choices=("user", "peer"),
+    parser.add_argument("--net", choices=("user", *NET_PEERS),
                         help="an RTL8139 on a network (ADR-693): QEMU's own, which offers an "
-                             "address and reaches nothing outside, or a peer of the tests that "
-                             "sends frames back (tools/net_peer.py)")
+                             "address and reaches nothing outside; a peer of the tests that "
+                             "sends frames back (tools/net_peer.py); or that one busy, with "
+                             "others who talk all the time")
     parser.add_argument("--sound-expect", metavar="TUNE",
                         help="the tune the card must have played (ADR-382): what it played is "
                              "recorded as <log>.wav and held to it")
@@ -1011,8 +1014,8 @@ def main():
 
     if args.screendump and not args.golden:
         parser.error("--screendump needs --golden")
-    if args.net == "peer" and args.boots > 1:
-        parser.error("--net peer answers one boot")
+    if args.net in NET_PEERS and args.boots > 1:
+        parser.error(f"--net {args.net} answers one boot")
 
     # A boot that names its own end, as one whose guest never stops by itself, is a series too.
     args.series = args.boots > 1 or bool(args.expect_boot or args.boot_input or args.boot_done)
@@ -1093,16 +1096,16 @@ def main():
     args.qmp_socket = None
     needs_qmp = bool(args.screendump or input_batches is not None or args.shot_dumps or
                      args.boot_batches)
-    if needs_qmp or args.net == "peer":
+    if needs_qmp or args.net in NET_PEERS:
         # A Unix socket path is short, which a build tree's path may not be.
         socket_dir = tempfile.mkdtemp(prefix="f95-qmp-")
     if needs_qmp:
         args.qmp_socket = os.path.join(socket_dir, "qmp.sock")
     # The peer listens before QEMU starts, which connects to it once.
     peer = None
-    if args.net == "peer":
+    if args.net in NET_PEERS:
         args.net_socket = os.path.join(socket_dir, "net.sock")
-        peer = net_peer.Peer(args.net_socket)
+        peer = net_peer.Peer(args.net_socket, busy=args.net == "busy")
     if args.screendump:
         screendump = Path(args.screendump)
         screendump.parent.mkdir(parents=True, exist_ok=True)

@@ -81,11 +81,19 @@ static const char *start_error_text(component_start_error_t error)
     return "unknown";
 }
 
+/* Whether a component's start is over: it waits for its first event, or it is gone. */
+static bool start_over(const void *context)
+{
+    const Component *component = context;
+
+    return component->ready || component->left || component->process == NULL || component->ended;
+}
+
 /*
  * One component, started and run until nothing can run, which is when its
  * init() has returned and it waits, or it has ended, or its init() waits for
- * something that never comes. No component can wait for a time yet, so the
- * round always comes back.
+ * something that never comes. What the devices of those before it do does
+ * not keep the round going: a network card's interrupts never stop.
  */
 static bool start_one(const BootObjectCatalog *catalog, PhysAllocator *allocator,
                       const StartList *list, uint32_t index, ComponentRegion *const *regions,
@@ -118,7 +126,7 @@ static bool start_one(const BootObjectCatalog *catalog, PhysAllocator *allocator
         return false;
     }
 
-    scheduler_run();
+    scheduler_run_until(start_over, reserved);
 
     if (reserved->left) {
         say_left(entry->name);

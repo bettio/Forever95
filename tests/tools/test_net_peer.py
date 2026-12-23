@@ -47,6 +47,10 @@ def check_answers():
            [SWAPPED + bytes.fromhex("88b5" "0003") + number.to_bytes(4, "big") + b"body"
             for number in range(3)])
     expect("no copy asked for", list(net_peer.answers(frame(0))) == [])
+    expect("a broadcast of a busy network looks for a machine there",
+           net_peer.others_question() ==
+           bytes.fromhex("ffffffffffff" "020000000014" "0806" "0001080006040001" "020000000014")
+           + socket.inet_aton("10.9.0.20") + bytes(6) + socket.inet_aton("10.9.0.21") + bytes(18))
     expect("another protocol left alone",
            list(net_peer.answers(frame(1, ethertype=0x0800))) == [])
     expect("a frame too short to ask left alone",
@@ -142,6 +146,18 @@ def check_socket(folder):
         qemu.sendall(on_the_wire(frame(1))[:-1])
     expect("every whole frame counted",
            peer.close() == "NET: the peer took 2 frames and sent 2")
+    os.unlink(path)
+
+    # The others of a busy one, who say the same again and again, whole.
+    peer = net_peer.Peer(path, busy=True)
+    with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as qemu:
+        qemu.settimeout(5)
+        qemu.connect(path)
+        with qemu.makefile("rb") as reader:
+            expected = on_the_wire(net_peer.others_question())
+            expect("a busy network is never quiet", reader.read(3 * len(expected)) == 3 * expected)
+    expect("until QEMU ends", peer.close().startswith("NET: the peer took 0 frames and sent "))
+    expect("which ends the others too", peer.over.is_set())
     os.unlink(path)
 
     peer = net_peer.Peer(path)
