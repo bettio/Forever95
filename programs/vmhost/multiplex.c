@@ -265,8 +265,8 @@ static void give_text(Vm *vm, GuestRegs *regs, const char *text)
     if (length >= room) {
         length = (uint16_t) (room - 1U);
     }
-    (void) cpu_write(vm, regs->es, (uint16_t) (regs->edi & OFFSET_MASK), text, length);
-    (void) cpu_write(vm, regs->es, (uint16_t) ((regs->edi + length) & OFFSET_MASK), &nul, 1);
+    (void) cpu_write(vm, regs->es, cpu_offset(vm, regs->edi), text, length);
+    (void) cpu_write(vm, regs->es, cpu_offset(vm, regs->edi + length), &nul, 1);
 }
 
 /* A title the program gives, ASCIIZ at ES:DI. */
@@ -277,7 +277,7 @@ static void take_text(Vm *vm, const GuestRegs *regs, char *to, uint16_t size)
     while (at + 1U < size) {
         char c = 0;
 
-        if (!cpu_read(vm, regs->es, (uint16_t) ((regs->edi + at) & OFFSET_MASK), &c, 1) || c == 0) {
+        if (!cpu_read(vm, regs->es, cpu_offset(vm, regs->edi + at), &c, 1) || c == 0) {
             break;
         }
         to[at++] = c;
@@ -462,7 +462,7 @@ static bool give_table(Vm *vm, GuestRegs *regs, uint16_t at)
                           (uint8_t) (ROM_SEGMENT & 0xFFU), (uint8_t) (ROM_SEGMENT >> 8)};
 
     if ((regs->ecx & OFFSET_MASK) < sizeof(pointer) ||
-        !cpu_write(vm, regs->es, (uint16_t) (regs->edi & OFFSET_MASK), pointer, sizeof(pointer))) {
+        !cpu_write(vm, regs->es, cpu_offset(vm, regs->edi), pointer, sizeof(pointer))) {
         set_word(&regs->eax, 0x0001);
         set_flag(regs, CARRY, true);
         return true;
@@ -512,7 +512,7 @@ static bool extended_country(Vm *vm, GuestRegs *regs)
     if ((code != CURRENT && code != COUNTRY_US) || (page != CURRENT && page != CODE_PAGE)) {
         error = 0x0002;
     } else if (size < EXTENDED_PAGE ||
-               !cpu_write(vm, regs->es, (uint16_t) (regs->edi & OFFSET_MASK), info, size)) {
+               !cpu_write(vm, regs->es, cpu_offset(vm, regs->edi), info, size)) {
         error = 0x0001;
     }
     set_word(&regs->eax, error != 0 ? error : CODE_PAGE);
@@ -542,7 +542,7 @@ static bool country(Vm *vm, GuestRegs *regs)
         return true;
     }
     fill_record(record);
-    (void) cpu_write(vm, regs->ds, (uint16_t) (regs->edx & OFFSET_MASK), record, sizeof(record));
+    (void) cpu_write(vm, regs->ds, cpu_offset(vm, regs->edx), record, sizeof(record));
     set_word(&regs->eax, COUNTRY_US);
     set_word(&regs->ebx, COUNTRY_US);
     set_flag(regs, CARRY, false);

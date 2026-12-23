@@ -147,7 +147,7 @@ static uint8_t data8(Vm *vm, uint16_t at)
 {
     uint8_t value = 0;
 
-    (void) cpu_read(vm, DATA_SEGMENT, at, &value, 1);
+    (void) cpu_low_read(vm, DATA_SEGMENT, at, &value, 1);
 
     return value;
 }
@@ -156,19 +156,19 @@ static uint16_t data16(Vm *vm, uint16_t at)
 {
     uint16_t value = 0;
 
-    (void) cpu_read16(vm, DATA_SEGMENT, at, &value);
+    (void) cpu_low_read16(vm, DATA_SEGMENT, at, &value);
 
     return value;
 }
 
 static void set8(Vm *vm, uint16_t at, uint8_t value)
 {
-    (void) cpu_write(vm, DATA_SEGMENT, at, &value, 1);
+    (void) cpu_low_write(vm, DATA_SEGMENT, at, &value, 1);
 }
 
 static void set16(Vm *vm, uint16_t at, uint16_t value)
 {
-    (void) cpu_write16(vm, DATA_SEGMENT, at, value);
+    (void) cpu_low_write16(vm, DATA_SEGMENT, at, value);
 }
 
 static uint16_t columns(Vm *vm)
@@ -193,14 +193,14 @@ static uint16_t read_cell(Vm *vm, uint32_t at)
 {
     uint16_t value = 0;
 
-    (void) cpu_read16(vm, VIDEO_SEGMENT, at % VIDEO_SIZE, &value);
+    (void) cpu_low_read16(vm, VIDEO_SEGMENT, at % VIDEO_SIZE, &value);
 
     return value;
 }
 
 static void write_cell(Vm *vm, uint32_t at, uint16_t value)
 {
-    (void) cpu_write16(vm, VIDEO_SEGMENT, at % VIDEO_SIZE, value);
+    (void) cpu_low_write16(vm, VIDEO_SEGMENT, at % VIDEO_SIZE, value);
 }
 
 static void cursor_of(Vm *vm, uint8_t page, uint8_t *row_out, uint8_t *column_out)
@@ -492,16 +492,16 @@ static void write_string(Video *video, Vm *vm, GuestRegs *regs)
     uint16_t count = (uint16_t) (regs->ecx & 0xFFFFU);
     uint8_t saved_row;
     uint8_t saved_column;
-    uint32_t at = regs->ebp & 0xFFFFU;
+    uint32_t at = cpu_offset(vm, regs->ebp);
 
     cursor_of(vm, page, &saved_row, &saved_column);
     set_cursor(video, vm, page, (uint8_t) ((regs->edx >> 8) & 0xFFU), (uint8_t) (regs->edx & 0xFFU));
     for (uint16_t i = 0; i < count; i++) {
         uint8_t c = 0;
 
-        (void) cpu_read(vm, regs->es, at++ & 0xFFFFU, &c, 1);
+        (void) cpu_read(vm, regs->es, cpu_offset(vm, at++), &c, 1);
         if ((mode & 2U) != 0) {
-            (void) cpu_read(vm, regs->es, at++ & 0xFFFFU, &attribute, 1);
+            (void) cpu_read(vm, regs->es, cpu_offset(vm, at++), &attribute, 1);
         }
         if (c == BEL || c == BS || c == LF || c == CR) {
             (void) video_teletype(video, vm, c, page);
@@ -555,7 +555,7 @@ static void give_state(Vm *vm, GuestRegs *regs)
     state[0] = ROM_ABILITIES & 0xFFU;
     state[2] = VIDEO_ROM_SEGMENT & 0xFFU;
     state[3] = VIDEO_ROM_SEGMENT >> 8;
-    (void) cpu_read(vm, DATA_SEGMENT, DATA_MODE, &state[STATE_DATA], STATE_DATA_SIZE);
+    (void) cpu_low_read(vm, DATA_SEGMENT, DATA_MODE, &state[STATE_DATA], STATE_DATA_SIZE);
     state[STATE_ROWS] = data8(vm, DATA_ROWS);
     state[STATE_HEIGHT] = (uint8_t) (height & 0xFFU);
     state[STATE_HEIGHT + 1U] = (uint8_t) (height >> 8);
@@ -564,7 +564,7 @@ static void give_state(Vm *vm, GuestRegs *regs)
     state[STATE_PAGES] = (uint8_t) (page > VIDEO_SIZE / PAGES ? VIDEO_SIZE / page : PAGES);
     state[STATE_LINES] = LINES_400;
     state[STATE_MEMORY] = MEMORY_256K;
-    (void) cpu_write(vm, regs->es, (uint16_t) (regs->edi & 0xFFFFU), state, sizeof(state));
+    (void) cpu_write(vm, regs->es, cpu_offset(vm, regs->edi), state, sizeof(state));
 }
 
 bool video_call(Video *video, Vm *vm, GuestRegs *regs)

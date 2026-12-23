@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "dos_memory.h"
+#include "segments.h"
 #include "vmhost_fake.h"
 
 #define FIRST 0x1000U
@@ -255,6 +256,28 @@ static void test_broken(void)
     host_expect("b's rest is the free end", kind_at((uint16_t) (b + 0x20U)) == 'Z');
 }
 
+/* A DPMI client's 0100h to 0102h, asked from protected mode: the chain is where it was. */
+static void test_client(void)
+{
+    static CpuSegments segments;
+    uint16_t block = 0;
+    uint16_t largest = 0;
+    uint16_t error = 0;
+
+    start();
+    memset(&segments, 0, sizeof(segments));
+    cpu_segments_start(&vm, &segments);
+    vm.low = true;
+    host_expect("a block",
+                dos_memory_allocate(&vm, &memory, OWNER, 0x100, &block, &largest, &error));
+    host_expect_u32("the first free paragraph", block, BASE + 1U);
+    host_expect_u32("its header's owner", word_at((uint16_t) (block - 1U), 1), OWNER);
+    host_expect("grown", dos_memory_resize(&vm, block, 0x200, &largest, &error));
+    host_expect_u32("in its header", word_at((uint16_t) (block - 1U), 3), 0x200);
+    host_expect("given back", dos_memory_release(&vm, block));
+    host_expect_u32("nobody's again", word_at((uint16_t) (block - 1U), 1), 0);
+}
+
 void test_vmhost_memory(void)
 {
     test_list_and_largest();
@@ -262,4 +285,5 @@ void test_vmhost_memory(void)
     test_fits_apart();
     test_resizes();
     test_broken();
+    test_client();
 }

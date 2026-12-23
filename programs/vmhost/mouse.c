@@ -168,7 +168,7 @@ bool mouse_call(DosMouse *mouse, Vm *vm, GuestRegs *regs, uint16_t handler_at)
     case 0x0021: {
         uint8_t last_row = 0;
 
-        (void) cpu_read(vm, DATA_SEGMENT, DATA_ROWS, &last_row, 1);
+        (void) cpu_low_read(vm, DATA_SEGMENT, DATA_ROWS, &last_row, 1);
         reset(mouse, last_row == 0 ? PLANE_HEIGHT : (last_row + 1) * CELL);
         set_word(&regs->eax, PRESENT);
         set_word(&regs->ebx, MOUSE_BUTTONS);
@@ -218,8 +218,8 @@ bool mouse_call(DosMouse *mouse, Vm *vm, GuestRegs *regs, uint16_t handler_at)
         mouse->handler_offset = handler[0];
         mouse->handler_segment = handler[1];
         mouse->pending = 0;
-        return cpu_write16(vm, ROM_SEGMENT, handler_at, handler[0]) &&
-               cpu_write16(vm, ROM_SEGMENT, (uint16_t) (handler_at + 2U), handler[1]);
+        return cpu_low_write16(vm, ROM_SEGMENT, handler_at, handler[0]) &&
+               cpu_low_write16(vm, ROM_SEGMENT, (uint16_t) (handler_at + 2U), handler[1]);
     }
     case 0x000F:
         if ((regs->ecx & OFFSET_MASK) != 0) {

@@ -20,6 +20,7 @@
 #include "bios.h"
 #include "host_test.h"
 #include "keyboard.h"
+#include "segments.h"
 #include "vmhost_fake.h"
 
 enum
@@ -672,6 +673,22 @@ static void test_reads(void)
     host_expect_u32("nor Ctrl or Num Lock", data8(0x17), 0x00);
 }
 
+/* A DPMI client in protected mode: its keys go to the BIOS's own buffer all the same. */
+static void test_client(void)
+{
+    static CpuSegments segments;
+    uint16_t code = 0;
+
+    vmhost_fake_start(&vm, &fake, NULL, 0);
+    host_expect("the BIOS laid", bios_start(&vm));
+    memset(&segments, 0, sizeof(segments));
+    cpu_segments_start(&vm, &segments);
+    vm.low = true;
+    (void) keyboard_byte(&vm, 0x1E);
+    host_expect_u32("the buffer's tail in the data area", fake.memory[0x41C], 0x20);
+    host_expect("taken", keyboard_take(&vm, &code) && code == 0x1E61);
+}
+
 void test_vmhost_keyboard(void)
 {
     test_d1key();
@@ -679,4 +696,5 @@ void test_vmhost_keyboard(void)
     test_ahead();
     test_break();
     test_reads();
+    test_client();
 }

@@ -126,12 +126,13 @@ static bool write_guest(Vm *vm, uint16_t handle, uint16_t segment, uint32_t offs
 /* Function 09h's text: from DS:DX to the '$', which is not written, to where handle 1 goes. */
 static void write_string(Vm *vm, GuestRegs *regs)
 {
-    uint32_t offset = regs->edx & OFFSET_MASK;
+    uint32_t offset = cpu_offset(vm, regs->edx);
     uint32_t length = 0;
     uint8_t c = 0;
 
-    while (offset + length < CPU_SEGMENT_SIZE && cpu_read(vm, regs->ds, offset + length, &c, 1) &&
-           c != DOLLAR) {
+    /* A 16-bit program's text ends with its segment; no program's goes past what it can read. */
+    while (cpu_offset(vm, offset + length) == offset + length &&
+           cpu_read(vm, regs->ds, offset + length, &c, 1) && c != DOLLAR) {
         length++;
     }
 
@@ -321,7 +322,7 @@ typedef struct
 {
     Vm *vm;
     uint16_t segment;
-    uint16_t at;
+    uint32_t at;
     uint8_t result;
 } NameParse;
 
@@ -329,7 +330,7 @@ static uint8_t parse_peek(const NameParse *parse, uint16_t ahead)
 {
     uint8_t c = 0;
 
-    (void) cpu_read(parse->vm, parse->segment, (uint16_t) (parse->at + ahead), &c, 1);
+    (void) cpu_read(parse->vm, parse->segment, cpu_offset(parse->vm, parse->at + ahead), &c, 1);
 
     return c;
 }
@@ -378,8 +379,8 @@ static bool parse_field(NameParse *parse, uint8_t *field, uint32_t size)
  * first character not taken: COMMAND.COM fills a child's two FCBs from the
  * first two words of its tail so (D2's C6.2). The answer is 29h's AL.
  */
-static uint8_t parse_fcb(Vm *vm, Dos *dos, uint16_t segment, uint16_t *at, uint8_t options,
-                         uint16_t fcb_segment, uint16_t fcb_offset)
+static uint8_t parse_fcb(Vm *vm, Dos *dos, uint16_t segment, uint32_t *at, uint8_t options,
+                         uint16_t fcb_segment, uint32_t fcb_offset)
 {
     NameParse parse = {vm, segment, *at, 0};
     uint8_t fcb[FCB_PARSED];
@@ -436,11 +437,11 @@ static uint8_t parse_fcb(Vm *vm, Dos *dos, uint16_t segment, uint16_t *at, uint8
 /* 29h: DS:SI's name into the FCB at ES:DI, SI left at the first character not taken. */
 static cpu_next_t parse_name(Vm *vm, Dos *dos, GuestRegs *regs)
 {
-    uint16_t at = (uint16_t) (regs->esi & OFFSET_MASK);
+    uint32_t at = cpu_offset(vm, regs->esi);
 
     set_al(regs, parse_fcb(vm, dos, regs->ds, &at, al_of(regs), regs->es,
-                           (uint16_t) (regs->edi & OFFSET_MASK)));
-    regs->esi = (regs->esi & LOW_MASK) | at;
+                           cpu_offset(vm, regs->edi)));
+    cpu_answer(vm, &regs->esi, at);
 
     return CpuGoOn;
 }
@@ -460,7 +461,7 @@ static cpu_next_t parse_name(Vm *vm, Dos *dos, GuestRegs *regs)
  */
 uint16_t dos_tail_fcbs(Vm *vm, Dos *dos, uint16_t psp)
 {
-    uint16_t at = PSP_TAIL_TEXT;
+    uint32_t at = PSP_TAIL_TEXT;
     uint8_t first = parse_fcb(vm, dos, psp, &at, PARSE_SKIP_SEPARATOR, psp, PSP_FCB_FIRST);
     uint8_t second = parse_fcb(vm, dos, psp, &at, PARSE_SKIP_SEPARATOR, psp, PSP_FCB_SECOND);
 
@@ -669,7 +670,9 @@ static cpu_next_t on_port(Vm *vm, uint16_t port, GuestRegs *regs)
 {
     Dos *dos = dos_of(vm);
     uint8_t bytes[3] = {0, 0, 0};
-    uint32_t ip = regs->eip & OFFSET_MASK;
+    bool big = cpu_segment_big(vm, regs->cs);
+    uint32_t mask = big ? 0xFFFFFFFFU : OFFSET_MASK;
+    uint32_t ip = regs->eip & mask;
     uint32_t got = 0;
     uint32_t length;
 
@@ -678,8 +681,10 @@ static cpu_next_t on_port(Vm *vm, uint16_t port, GuestRegs *regs)
         got++;
     }
 
-    bool wide = bytes[0] == OPERAND_SIZE;
-    uint8_t opcode = bytes[wide ? 1 : 0];
+    /* 66h makes a word's port instruction a doubleword's, and in Big code the other way round. */
+    bool prefixed = bytes[0] == OPERAND_SIZE;
+    bool wide = prefixed != big;
+    uint8_t opcode = bytes[prefixed ? 1 : 0];
 
     switch (opcode) {
     case 0xE4:
@@ -722,7 +727,7 @@ static cpu_next_t on_port(Vm *vm, uint16_t port, GuestRegs *regs)
             said = true;
         }
     }
-    regs->eip = (ip + length + (wide ? 1U : 0U)) & OFFSET_MASK;
+    regs->eip = (ip + length + (prefixed ? 1U : 0U)) & mask;
 
     return CpuGoOn;
 }

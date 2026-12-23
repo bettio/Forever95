@@ -192,28 +192,28 @@ static uint8_t get8(Vm *vm, uint16_t at)
 {
     uint8_t value = 0;
 
-    (void) cpu_read(vm, DATA, at, &value, 1);
+    (void) cpu_low_read(vm, DATA, at, &value, 1);
 
     return value;
 }
 
 static void put8(Vm *vm, uint16_t at, uint8_t value)
 {
-    (void) cpu_write(vm, DATA, at, &value, 1);
+    (void) cpu_low_write(vm, DATA, at, &value, 1);
 }
 
 static uint16_t get16(Vm *vm, uint16_t at)
 {
     uint16_t value = 0;
 
-    (void) cpu_read16(vm, DATA, at, &value);
+    (void) cpu_low_read16(vm, DATA, at, &value);
 
     return value;
 }
 
 static void put16(Vm *vm, uint16_t at, uint16_t value)
 {
-    (void) cpu_write16(vm, DATA, at, value);
+    (void) cpu_low_write16(vm, DATA, at, value);
 }
 
 /* The offset after @p at in the buffer, from its end back to its start. */

@@ -14,6 +14,7 @@
 #include <string.h>
 
 #include "bios.h"
+#include "segments.h"
 #include "video.h"
 #include "vmhost_fake.h"
 
@@ -285,6 +286,36 @@ static void test_ports(void)
     host_expect("not a port of the screen's", !video_port_in(&video, 0x3B4, &value));
 }
 
+/* A DPMI client in protected mode: the screen where it always is, 13h's text by ES:EBP. */
+static void test_client(void)
+{
+    static CpuSegments segments;
+    CpuDescriptor flat = cpu_descriptor(0, 0xFFFFFFFFU, CpuSegmentData32);
+    uint32_t at = 0x12345U;
+    GuestRegs regs = {0};
+    uint16_t selector = 0;
+
+    start();
+    memset(&segments, 0, sizeof(segments));
+    cpu_segments_start(&vm, &segments);
+    vm.low = true;
+    vm.wide = true;
+    host_expect("A", video_teletype(&video, &vm, 'A', 0));
+    host_expect_u32("on the screen", cell(0, 0), 0x0741);
+    host_expect_u32("the cursor past it", data16(0x50), 0x0001);
+    host_expect("a flat selector", cpu_selectors_alloc(&vm, 1, &selector) &&
+                                       cpu_segments_set(&vm, selector, 1, &flat));
+    memcpy(&fake.arena[at], "far", 3);
+    regs.eax = 0x1301;
+    regs.ebx = 0x001E;
+    regs.ecx = 3;
+    regs.edx = 0x0205;
+    regs.es = selector;
+    regs.ebp = VMHOST_FAKE_ARENA_BASE + at;
+    host_expect("13h", video_call(&video, &vm, &regs));
+    host_expect("its text from past 64 KB", cell(2, 5) == 0x1E66 && cell(2, 7) == 0x1E72);
+}
+
 void test_vmhost_video(void)
 {
     test_mode();
@@ -293,4 +324,5 @@ void test_vmhost_video(void)
     test_cells_and_shapes();
     test_state();
     test_ports();
+    test_client();
 }

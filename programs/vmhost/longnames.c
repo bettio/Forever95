@@ -108,7 +108,7 @@ static bool put_found(Vm *vm, const GuestRegs *regs, const DosLongFound *found)
     put_text(data, FIND_NAME, FIND_NAME_SIZE, found->name);
     put_text(data, FIND_SHORT_NAME, FIND_SHORT_NAME_SIZE, found->short_name);
 
-    return cpu_write(vm, regs->es, regs->edi & DOS_OFFSET_MASK, data, sizeof(data));
+    return cpu_write(vm, regs->es, cpu_offset(vm, regs->edi), data, sizeof(data));
 }
 
 /* The next name search @p slot shows, false at its end with DOS's error. */
@@ -159,7 +159,7 @@ static void find_first(DosLongNames *names, Vm *vm, Dos *dos, GuestRegs *regs)
         (void) dos_fail(regs, DOS_ERROR_TOO_MANY_FILES);
         return;
     }
-    if (!dos_text_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, pattern, sizeof(pattern))) {
+    if (!dos_text_at(vm, regs->ds, regs->edx, pattern, sizeof(pattern))) {
         (void) dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
         return;
     }
@@ -239,14 +239,14 @@ static void volume(DosLongNames *names, Vm *vm, GuestRegs *regs)
     uint32_t size = regs->ecx & DOS_OFFSET_MASK;
     uint32_t length;
 
-    if (!dos_text_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, root, sizeof(root)) ||
+    if (!dos_text_at(vm, regs->ds, regs->edx, root, sizeof(root)) ||
         !names->os->volume_name(names->os_context, root, name, sizeof(name), &error)) {
         (void) dos_fail(regs, error);
         return;
     }
     length = length_of(name) + 1U;
     if (size != 0 &&
-        !cpu_write(vm, regs->es, regs->edi & DOS_OFFSET_MASK, name, length < size ? length : size)) {
+        !cpu_write(vm, regs->es, cpu_offset(vm, regs->edi), name, length < size ? length : size)) {
         (void) dos_fail(regs, DOS_ERROR_INVALID_ACCESS);
         return;
     }
@@ -266,7 +266,7 @@ static void directory(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t function)
                                                      : function == 0x3A ? dos->os->dir_remove
                                                                         : dos->os->dir_set;
 
-    if (!has(call) || !dos_text_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, path, sizeof(path))) {
+    if (!has(call) || !dos_text_at(vm, regs->ds, regs->edx, path, sizeof(path))) {
         (void) dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
         return;
     }
@@ -294,7 +294,7 @@ static void remove_files(DosLongNames *names, Vm *vm, Dos *dos, GuestRegs *regs)
     uint8_t required = (uint8_t) ((regs->ecx >> 8) & 0xFFU);
 
     if (!has(dos->os->path_delete) ||
-        !dos_text_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, path, sizeof(path))) {
+        !dos_text_at(vm, regs->ds, regs->edx, path, sizeof(path))) {
         (void) dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
         return;
     }
@@ -377,7 +377,7 @@ static bool attributes(DosLongNames *names, Vm *vm, Dos *dos, GuestRegs *regs)
     if (bl > 8U) {
         return false;
     }
-    if (!dos_text_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, path, sizeof(path))) {
+    if (!dos_text_at(vm, regs->ds, regs->edx, path, sizeof(path))) {
         (void) dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
         return true;
     }
@@ -420,8 +420,8 @@ static void rename_file(Vm *vm, Dos *dos, GuestRegs *regs)
     uint16_t error = DOS_ERROR_FILE_NOT_FOUND;
 
     if (!has(dos->os->path_rename) ||
-        !dos_text_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, from, sizeof(from)) ||
-        !dos_text_at(vm, regs->es, regs->edi & DOS_OFFSET_MASK, to, sizeof(to))) {
+        !dos_text_at(vm, regs->ds, regs->edx, from, sizeof(from)) ||
+        !dos_text_at(vm, regs->es, regs->edi, to, sizeof(to))) {
         (void) dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
         return;
     }
@@ -444,7 +444,7 @@ static bool true_name(DosLongNames *names, Vm *vm, GuestRegs *regs)
     if (form > (uint8_t) DosNameLong) {
         return false;
     }
-    if (!dos_text_at(vm, regs->ds, regs->esi & DOS_OFFSET_MASK, path, sizeof(path))) {
+    if (!dos_text_at(vm, regs->ds, regs->esi, path, sizeof(path))) {
         (void) dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
         return true;
     }
@@ -453,7 +453,7 @@ static bool true_name(DosLongNames *names, Vm *vm, GuestRegs *regs)
         (void) dos_fail(regs, error);
         return true;
     }
-    if (!cpu_write(vm, regs->es, regs->edi & DOS_OFFSET_MASK, out, length_of(out) + 1U)) {
+    if (!cpu_write(vm, regs->es, cpu_offset(vm, regs->edi), out, length_of(out) + 1U)) {
         (void) dos_fail(regs, DOS_ERROR_INVALID_ACCESS);
         return true;
     }
@@ -479,7 +479,7 @@ static void open_long(Vm *vm, Dos *dos, GuestRegs *regs)
     uint16_t did;
 
     if (!has(dos->os->path_attributes) ||
-        !dos_text_at(vm, regs->ds, regs->esi & DOS_OFFSET_MASK, path, sizeof(path))) {
+        !dos_text_at(vm, regs->ds, regs->esi, path, sizeof(path))) {
         (void) dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
         return;
     }
@@ -538,7 +538,7 @@ static void time_convert(DosLongNames *names, Vm *vm, GuestRegs *regs)
 
     if (way == 0) {
         if (names->os->time_to_dos == NULL ||
-            !cpu_read(vm, regs->ds, regs->esi & DOS_OFFSET_MASK, bytes, sizeof(bytes))) {
+            !cpu_read(vm, regs->ds, cpu_offset(vm, regs->esi), bytes, sizeof(bytes))) {
             (void) dos_fail(regs, DOS_ERROR_INVALID_ACCESS);
             return;
         }
@@ -567,7 +567,7 @@ static void time_convert(DosLongNames *names, Vm *vm, GuestRegs *regs)
         bytes[at] = (uint8_t) ((file_time[0] >> (8U * at)) & 0xFFU);
         bytes[4U + at] = (uint8_t) ((file_time[1] >> (8U * at)) & 0xFFU);
     }
-    if (!cpu_write(vm, regs->es, regs->edi & DOS_OFFSET_MASK, bytes, sizeof(bytes))) {
+    if (!cpu_write(vm, regs->es, cpu_offset(vm, regs->edi), bytes, sizeof(bytes))) {
         (void) dos_fail(regs, DOS_ERROR_INVALID_ACCESS);
         return;
     }

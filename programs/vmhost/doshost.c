@@ -558,7 +558,7 @@ static void teletype(DosHost *own, const uint8_t *bytes, uint32_t count)
 {
     uint8_t page = 0;
 
-    (void) cpu_read(&vm, 0x40, 0x62, &page, 1);
+    (void) cpu_low_read(&vm, 0x40, 0x62, &page, 1);
     for (uint32_t at = 0; at < count; at++) {
         if (bytes[at] != '\t') {
             (void) video_teletype(&own->video, &vm, bytes[at], page);
@@ -567,7 +567,7 @@ static void teletype(DosHost *own, const uint8_t *bytes, uint32_t count)
 
         uint8_t column = 0;
 
-        (void) cpu_read(&vm, 0x40, (uint16_t) (0x50U + 2U * page), &column, 1);
+        (void) cpu_low_read(&vm, 0x40, (uint16_t) (0x50U + 2U * page), &column, 1);
         do {
             (void) video_teletype(&own->video, &vm, ' ', page);
         } while (++column % TAB_STOP != 0);

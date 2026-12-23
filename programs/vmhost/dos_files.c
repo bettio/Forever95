@@ -49,9 +49,9 @@
 static bool table_of(Vm *vm, uint16_t psp, uint16_t *segment_out, uint16_t *offset_out,
                      uint16_t *count_out)
 {
-    return cpu_read16(vm, psp, PSP_HANDLES, offset_out) &&
-           cpu_read16(vm, psp, PSP_HANDLES + 2U, segment_out) &&
-           cpu_read16(vm, psp, PSP_HANDLE_COUNT, count_out);
+    return cpu_low_read16(vm, psp, PSP_HANDLES, offset_out) &&
+           cpu_low_read16(vm, psp, PSP_HANDLES + 2U, segment_out) &&
+           cpu_low_read16(vm, psp, PSP_HANDLE_COUNT, count_out);
 }
 
 /* The current program's. */
@@ -70,7 +70,7 @@ static uint8_t entry_of(Vm *vm, const Dos *dos, uint16_t handle)
     uint8_t entry = FREE_HANDLE;
 
     if (!handle_table(vm, dos, &segment, &offset, &count) || handle >= count ||
-        !cpu_read(vm, segment, offset + handle, &entry, 1) || entry >= DOS_FILES ||
+        !cpu_low_read(vm, segment, offset + handle, &entry, 1) || entry >= DOS_FILES ||
         dos->files[entry].references == 0) {
         return FREE_HANDLE;
     }
@@ -85,7 +85,7 @@ static bool set_handle(Vm *vm, const Dos *dos, uint16_t handle, uint8_t entry)
     uint16_t count = 0;
 
     return handle_table(vm, dos, &segment, &offset, &count) && handle < count &&
-           cpu_write(vm, segment, offset + handle, &entry, 1);
+           cpu_low_write(vm, segment, offset + handle, &entry, 1);
 }
 
 /* The program's first free handle, or count when it has none. */
@@ -102,7 +102,7 @@ static uint16_t free_handle(Vm *vm, const Dos *dos)
     for (; handle < count; handle++) {
         uint8_t entry = 0;
 
-        if (cpu_read(vm, segment, offset + handle, &entry, 1) && entry == FREE_HANDLE) {
+        if (cpu_low_read(vm, segment, offset + handle, &entry, 1) && entry == FREE_HANDLE) {
             break;
         }
     }
@@ -204,7 +204,7 @@ static cpu_next_t open_file(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t kind)
 
     uint8_t mode = kind == DosOpenExisting ? (uint8_t) (regs->eax & 0xFFU) : 0U;
 
-    if (!dos_name_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, path) ||
+    if (!dos_name_at(vm, regs->ds, regs->edx, path) ||
         !dos_open_path(vm, dos, path, kind, mode, (uint16_t) (regs->ecx & DOS_OFFSET_MASK), &handle,
                        &error)) {
         return dos_fail(regs, error);
@@ -455,8 +455,8 @@ static cpu_next_t duplicate(Vm *vm, Dos *dos, GuestRegs *regs)
 /* 40h: CX bytes at DS:DX, in pieces, wherever the handle goes; none ends a file there. */
 static cpu_next_t write_handle(Vm *vm, Dos *dos, GuestRegs *regs, uint16_t handle, uint8_t entry)
 {
-    uint32_t count = regs->ecx & DOS_OFFSET_MASK;
-    uint32_t offset = regs->edx & DOS_OFFSET_MASK;
+    uint32_t count = cpu_offset(vm, regs->ecx);
+    uint32_t offset = cpu_offset(vm, regs->edx);
     uint32_t done = 0;
     uint16_t error = 0;
     uint8_t piece[PIECE];
@@ -472,7 +472,7 @@ static cpu_next_t write_handle(Vm *vm, Dos *dos, GuestRegs *regs, uint16_t handl
             return dos_fail(regs, error);
         }
         file->written = true;
-        dos_set_word(&regs->eax, 0);
+        cpu_answer(vm, &regs->eax, 0);
         return dos_succeed(regs);
     }
     while (done < count) {
@@ -491,7 +491,7 @@ static cpu_next_t write_handle(Vm *vm, Dos *dos, GuestRegs *regs, uint16_t handl
             break;
         }
     }
-    dos_set_word(&regs->eax, (uint16_t) done);
+    cpu_answer(vm, &regs->eax, done);
 
     return dos_succeed(regs);
 }
@@ -534,8 +534,8 @@ static cpu_next_t transfer(Vm *vm, Dos *dos, GuestRegs *regs, bool write)
 {
     uint16_t handle = (uint16_t) (regs->ebx & DOS_OFFSET_MASK);
     uint8_t entry = entry_of(vm, dos, handle);
-    uint32_t count = regs->ecx & DOS_OFFSET_MASK;
-    uint32_t offset = regs->edx & DOS_OFFSET_MASK;
+    uint32_t count = cpu_offset(vm, regs->ecx);
+    uint32_t offset = cpu_offset(vm, regs->edx);
     uint32_t done = 0;
     uint16_t error = 0;
     uint8_t piece[PIECE];
@@ -547,7 +547,7 @@ static cpu_next_t transfer(Vm *vm, Dos *dos, GuestRegs *regs, bool write)
         return write_handle(vm, dos, regs, handle, entry);
     }
     if (!has_file(dos, entry)) {
-        dos_set_word(&regs->eax, 0);
+        cpu_answer(vm, &regs->eax, 0);
         return dos_succeed(regs);
     }
 
@@ -572,7 +572,7 @@ static cpu_next_t transfer(Vm *vm, Dos *dos, GuestRegs *regs, bool write)
             break;
         }
     }
-    dos_set_word(&regs->eax, (uint16_t) done);
+    cpu_answer(vm, &regs->eax, done);
 
     return dos_succeed(regs);
 }
@@ -657,7 +657,7 @@ static cpu_next_t on_path(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t function)
     uint16_t attributes = (uint16_t) (regs->ecx & DOS_OFFSET_MASK);
     bool ok;
 
-    if (!has_files(dos) || !dos_name_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, path)) {
+    if (!has_files(dos) || !dos_name_at(vm, regs->ds, regs->edx, path)) {
         return dos_fail(regs, DOS_ERROR_FILE_NOT_FOUND);
     }
     switch (function) {
@@ -675,7 +675,7 @@ static cpu_next_t on_path(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t function)
         }
         break;
     default:
-        ok = dos_name_at(vm, regs->es, regs->edi & DOS_OFFSET_MASK, to) &&
+        ok = dos_name_at(vm, regs->es, regs->edi, to) &&
              dos->os->path_rename(dos->os_context, path, to, &error);
         break;
     }
@@ -776,7 +776,7 @@ static cpu_next_t media_id(Vm *vm, Dos *dos, GuestRegs *regs)
     for (uint32_t at = 0; at < 8U && volume.file_system[at] != '\0'; at++) {
         id[17U + at] = (uint8_t) volume.file_system[at];
     }
-    if (!cpu_write(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, id, sizeof(id))) {
+    if (!cpu_write(vm, regs->ds, cpu_offset(vm, regs->edx), id, sizeof(id))) {
         return dos_fail(regs, DOS_ERROR_INVALID_ACCESS);
     }
 
@@ -872,7 +872,7 @@ void dos_files_inherit(Vm *vm, Dos *dos, uint16_t parent, uint8_t handles_out[DO
     for (uint16_t handle = 0; handle < count && handle < DOS_HANDLES; handle++) {
         uint8_t entry = FREE_HANDLE;
 
-        if (!cpu_read(vm, segment, offset + handle, &entry, 1) || entry >= DOS_FILES ||
+        if (!cpu_low_read(vm, segment, offset + handle, &entry, 1) || entry >= DOS_FILES ||
             dos->files[entry].references == 0 || dos->files[entry].not_inherited) {
             continue;
         }
@@ -896,11 +896,11 @@ void dos_files_close_all(Vm *vm, Dos *dos, uint16_t psp)
     for (uint16_t handle = 0; handle < count; handle++) {
         uint8_t entry = FREE_HANDLE;
 
-        if (!cpu_read(vm, segment, offset + handle, &entry, 1) || entry >= DOS_FILES ||
+        if (!cpu_low_read(vm, segment, offset + handle, &entry, 1) || entry >= DOS_FILES ||
             dos->files[entry].references == 0) {
             continue;
         }
-        (void) cpu_write(vm, segment, offset + handle, &none, 1);
+        (void) cpu_low_write(vm, segment, offset + handle, &none, 1);
         release(dos, entry);
     }
 }

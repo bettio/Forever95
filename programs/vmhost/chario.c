@@ -398,7 +398,7 @@ static bool edit_line(DosChars *chars, Vm *vm, Dos *dos, uint8_t limit, bool *br
     if (!chars->line_active) {
         uint8_t column = 0;
 
-        (void) cpu_read(vm, DATA, CURSOR_COLUMN, &column, 1);
+        (void) cpu_low_read(vm, DATA, CURSOR_COLUMN, &column, 1);
         chars->line_active = true;
         chars->line_length = 0;
         chars->line_column = column;
@@ -452,7 +452,7 @@ static bool edit_line(DosChars *chars, Vm *vm, Dos *dos, uint8_t limit, bool *br
 /* 0Ah: a line into DS:DX, its length at +1 and its characters from +2, CR after them. */
 static chars_call_t buffered(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs)
 {
-    uint16_t at = (uint16_t) (regs->edx & OFFSET_MASK);
+    uint32_t at = cpu_offset(vm, regs->edx);
     uint8_t size = 0;
     bool interrupted;
 
@@ -469,10 +469,10 @@ static chars_call_t buffered(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs)
         uint8_t text[CHARS_LINE];
         uint8_t end = 0;
 
-        (void) cpu_read(vm, regs->ds, (uint16_t) (at + 1U), &kept, 1);
+        (void) cpu_read(vm, regs->ds, cpu_offset(vm, at + 1U), &kept, 1);
         if (kept >= size || kept >= CHARS_LINE ||
-            !cpu_read(vm, regs->ds, (uint16_t) (at + 2U), text, kept) ||
-            !cpu_read(vm, regs->ds, (uint16_t) (at + 2U + kept), &end, 1) || end != CR) {
+            !cpu_read(vm, regs->ds, cpu_offset(vm, at + 2U), text, kept) ||
+            !cpu_read(vm, regs->ds, cpu_offset(vm, at + 2U + kept), &end, 1) || end != CR) {
             kept = 0;
         }
         template_set(chars, text, kept);
@@ -484,9 +484,9 @@ static chars_call_t buffered(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs)
     uint8_t length = chars->line_length;
     uint8_t cr = CR;
 
-    (void) cpu_write(vm, regs->ds, (uint16_t) (at + 1U), &length, 1);
-    (void) cpu_write(vm, regs->ds, (uint16_t) (at + 2U), chars->line, length);
-    (void) cpu_write(vm, regs->ds, (uint16_t) (at + 2U + length), &cr, 1);
+    (void) cpu_write(vm, regs->ds, cpu_offset(vm, at + 1U), &length, 1);
+    (void) cpu_write(vm, regs->ds, cpu_offset(vm, at + 2U), chars->line, length);
+    (void) cpu_write(vm, regs->ds, cpu_offset(vm, at + 2U + length), &cr, 1);
 
     return CharsAnswered;
 }
@@ -494,8 +494,8 @@ static chars_call_t buffered(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs)
 /* 3Fh on CON: CX bytes of the line, read whole first; nothing at all once CON has ended. */
 static chars_call_t read_con(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs)
 {
-    uint16_t want = (uint16_t) (regs->ecx & OFFSET_MASK);
-    uint16_t at = (uint16_t) (regs->edx & OFFSET_MASK);
+    uint32_t want = cpu_offset(vm, regs->ecx);
+    uint32_t at = cpu_offset(vm, regs->edx);
     bool interrupted;
 
     if (!chars->con_end && chars->cooked_taken >= chars->cooked_length) {
@@ -523,7 +523,7 @@ static chars_call_t read_con(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs)
             }
             chars->con_end = true;
             chars->cooked_length = 0;
-            regs->eax = (regs->eax & 0xFFFF0000U);
+            cpu_answer(vm, &regs->eax, 0);
             set_flag(regs, CARRY, false);
             return CharsAnswered;
         }
@@ -532,11 +532,11 @@ static chars_call_t read_con(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs)
     }
 
     uint16_t left = (uint16_t) (chars->cooked_length - chars->cooked_taken);
-    uint16_t given = chars->con_end ? 0 : (want < left ? want : left);
+    uint16_t given = chars->con_end ? 0 : (uint16_t) (want < left ? want : left);
 
     (void) cpu_write(vm, regs->ds, at, &chars->cooked[chars->cooked_taken], given);
     chars->cooked_taken = (uint16_t) (chars->cooked_taken + given);
-    regs->eax = (regs->eax & 0xFFFF0000U) | given;
+    cpu_answer(vm, &regs->eax, given);
     set_flag(regs, CARRY, false);
 
     return CharsAnswered;

@@ -65,8 +65,8 @@ static BOOL read_line(Vm *vm, uint32_t at, uint32_t count)
     uint32_t size = count * 2U;
     uint32_t part = VIDEO_MEMORY - first < size ? VIDEO_MEMORY - first : size;
 
-    return cpu_read(vm, VIDEO_SEGMENT, first, line, part) &&
-           (part == size || cpu_read(vm, VIDEO_SEGMENT, 0, line + part, size - part));
+    return cpu_low_read(vm, VIDEO_SEGMENT, first, line, part) &&
+           (part == size || cpu_low_read(vm, VIDEO_SEGMENT, 0, line + part, size - part));
 }
 
 /* @p count cells into video memory from cell @p at on. */
@@ -80,9 +80,9 @@ static void write_line(Vm *vm, uint32_t at, const CHAR_INFO *cells, uint32_t cou
         line[i * 2U] = (uint8_t) cells[i].Char.AsciiChar;
         line[i * 2U + 1U] = (uint8_t) cells[i].Attributes;
     }
-    (void) cpu_write(vm, VIDEO_SEGMENT, first, line, part);
+    (void) cpu_low_write(vm, VIDEO_SEGMENT, first, line, part);
     if (part != size) {
-        (void) cpu_write(vm, VIDEO_SEGMENT, 0, line + part, size - part);
+        (void) cpu_low_write(vm, VIDEO_SEGMENT, 0, line + part, size - part);
     }
 }
 
@@ -250,8 +250,8 @@ void screen_start(Screen *screen, Vm *vm, HANDLE output, BOOL shared)
     SHORT row = (SHORT) (info.dwCursorPosition.Y - info.srWindow.Top);
 
     row = row < 0 ? 0 : smaller(row, SCREEN_ROWS - 1);
-    (void) cpu_write16(vm, DATA_SEGMENT, DATA_CURSOR,
-                       (uint16_t) ((row << 8) | (uint8_t) info.dwCursorPosition.X));
+    (void) cpu_low_write16(vm, DATA_SEGMENT, DATA_CURSOR,
+                           (uint16_t) ((row << 8) | (uint8_t) info.dwCursorPosition.X));
     flush_cells(screen, vm, &first);
 }
 
@@ -338,7 +338,7 @@ void screen_take_back(Screen *screen, Vm *vm, Video *video)
 
     uint16_t place = (uint16_t) (shape.start + row * shape.pitch + column);
 
-    (void) cpu_write16(vm, DATA_SEGMENT, DATA_CURSOR, (uint16_t) ((row << 8) | column));
+    (void) cpu_low_write16(vm, DATA_SEGMENT, DATA_CURSOR, (uint16_t) ((row << 8) | column));
     video->crtc[VIDEO_CRTC_CURSOR_HIGH] = (uint8_t) (place >> 8);
     video->crtc[VIDEO_CRTC_CURSOR_LOW] = (uint8_t) (place & 0xFFU);
 }

@@ -325,7 +325,7 @@ typedef struct
     DosFile files[DOS_FILES];
     /* The disk transfer area, PSP:80h at the start, and the host's searches kept for 4Fh. */
     uint16_t dta_segment;
-    uint16_t dta_offset;
+    uint32_t dta_offset;
     uint32_t searches[DOS_SEARCHES];
     uint32_t next_search;
     /* The last INT 21h call that failed: its error, which 59h tells. */

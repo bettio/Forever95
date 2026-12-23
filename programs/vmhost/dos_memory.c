@@ -68,7 +68,7 @@ static bool read_arena(Vm *vm, uint16_t segment, Arena *arena)
 {
     uint8_t bytes[ARENA_HEADER];
 
-    if (!cpu_read(vm, segment, 0, bytes, sizeof(bytes))) {
+    if (!cpu_low_read(vm, segment, 0, bytes, sizeof(bytes))) {
         return false;
     }
     arena->kind = bytes[0];
@@ -89,7 +89,7 @@ static bool write_arena(Vm *vm, uint16_t segment, const Arena *arena)
         (uint8_t) (arena->size >> 8),
     };
 
-    return cpu_write(vm, segment, 0, bytes, sizeof(bytes));
+    return cpu_low_write(vm, segment, 0, bytes, sizeof(bytes));
 }
 
 /* The header after the block at @p segment, false when it would wrap past the megabyte's end. */
@@ -361,14 +361,14 @@ static bool lay_batch_chain(Vm *vm)
 {
     static const uint8_t zeros[BATCH_SIZE] = {0};
 
-    return cpu_write16(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET + LIST_BUFFERS, BUFFERS_AT) &&
-           cpu_write16(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET + LIST_BUFFERS + 2U,
-                       DOS_LIST_SEGMENT) &&
-           cpu_write16(vm, DOS_LIST_SEGMENT, BUFFERS_AT + BUFFERS_SECOND, SECOND_AT) &&
-           cpu_write16(vm, DOS_LIST_SEGMENT, SECOND_AT + SECOND_THIRD, THIRD_AT) &&
-           cpu_write16(vm, DOS_LIST_SEGMENT, THIRD_AT + THIRD_BATCH, BATCH_AT) &&
-           cpu_write16(vm, DOS_LIST_SEGMENT, THIRD_AT + THIRD_BATCH + 2U, DOS_LIST_SEGMENT) &&
-           cpu_write(vm, DOS_LIST_SEGMENT, BATCH_AT, zeros, sizeof(zeros));
+    return cpu_low_write16(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET + LIST_BUFFERS, BUFFERS_AT) &&
+           cpu_low_write16(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET + LIST_BUFFERS + 2U,
+                           DOS_LIST_SEGMENT) &&
+           cpu_low_write16(vm, DOS_LIST_SEGMENT, BUFFERS_AT + BUFFERS_SECOND, SECOND_AT) &&
+           cpu_low_write16(vm, DOS_LIST_SEGMENT, SECOND_AT + SECOND_THIRD, THIRD_AT) &&
+           cpu_low_write16(vm, DOS_LIST_SEGMENT, THIRD_AT + THIRD_BATCH, BATCH_AT) &&
+           cpu_low_write16(vm, DOS_LIST_SEGMENT, THIRD_AT + THIRD_BATCH + 2U, DOS_LIST_SEGMENT) &&
+           cpu_low_write(vm, DOS_LIST_SEGMENT, BATCH_AT, zeros, sizeof(zeros));
 }
 
 /*
@@ -391,15 +391,15 @@ static bool lay_devices(Vm *vm)
     static const uint8_t nul[] = {0xFF, 0xFF, 0xFF, 0xFF, 0x04, 0x80, 0x00, 0x00, 0x00,
                                   0x00, 'N',  'U',  'L',  ' ',  ' ',  ' ',  ' ',  ' '};
 
-    return cpu_write(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET + LIST_NUL, nul, sizeof(nul)) &&
-           cpu_write16(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET + LIST_UPPER, NO_UPPER_MEMORY);
+    return cpu_low_write(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET + LIST_NUL, nul, sizeof(nul)) &&
+           cpu_low_write16(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET + LIST_UPPER, NO_UPPER_MEMORY);
 }
 
 bool dos_memory_extended(Vm *vm, uint32_t kilobytes)
 {
     /* PROVISIONAL: what Windows 95 says of more than the word holds is not measured. */
-    return cpu_write16(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET + LIST_EXTENDED,
-                       (uint16_t) (kilobytes > SEGMENT_MAX ? SEGMENT_MAX : kilobytes));
+    return cpu_low_write16(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET + LIST_EXTENDED,
+                           (uint16_t) (kilobytes > SEGMENT_MAX ? SEGMENT_MAX : kilobytes));
 }
 
 bool dos_memory_start(Vm *vm, DosMemory *memory, uint16_t first)
@@ -407,7 +407,7 @@ bool dos_memory_start(Vm *vm, DosMemory *memory, uint16_t first)
     memory->first = first;
     memory->strategy = FIT_FIRST;
 
-    return cpu_write16(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET - 2U, first) && lay_devices(vm) &&
+    return cpu_low_write16(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET - 2U, first) && lay_devices(vm) &&
            lay_batch_chain(vm);
 }
 

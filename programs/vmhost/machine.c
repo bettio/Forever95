@@ -123,8 +123,8 @@ static uint32_t now_of(const Machine *machine)
 
 static bool write_ticks(Vm *vm, uint32_t count)
 {
-    return cpu_write16(vm, DATA_SEGMENT, DATA_TICKS, (uint16_t) (count & OFFSET_MASK)) &&
-           cpu_write16(vm, DATA_SEGMENT, DATA_TICKS + 2U, (uint16_t) (count >> 16));
+    return cpu_low_write16(vm, DATA_SEGMENT, DATA_TICKS, (uint16_t) (count & OFFSET_MASK)) &&
+           cpu_low_write16(vm, DATA_SEGMENT, DATA_TICKS + 2U, (uint16_t) (count >> 16));
 }
 
 /* INT 08h's share of a tick: a whole one raises 40:6C, and past a day sets 40:70. */
@@ -139,8 +139,8 @@ static bool tick_data_area(Machine *machine, Vm *vm)
         return true;
     }
     machine->counts -= COUNTS_A_TICK;
-    if (!cpu_read16(vm, DATA_SEGMENT, DATA_TICKS, &low) ||
-        !cpu_read16(vm, DATA_SEGMENT, DATA_TICKS + 2U, &high)) {
+    if (!cpu_low_read16(vm, DATA_SEGMENT, DATA_TICKS, &low) ||
+        !cpu_low_read16(vm, DATA_SEGMENT, DATA_TICKS + 2U, &high)) {
         return false;
     }
 
@@ -148,7 +148,7 @@ static bool tick_data_area(Machine *machine, Vm *vm)
 
     if (count >= TICKS_A_DAY) {
         count = 0;
-        if (!cpu_write16(vm, DATA_SEGMENT, DATA_MIDNIGHT, 1)) {
+        if (!cpu_low_write16(vm, DATA_SEGMENT, DATA_MIDNIGHT, 1)) {
             return false;
         }
     }
@@ -468,17 +468,17 @@ bool machine_time_call(Machine *machine, Vm *vm, GuestRegs *regs, const DosTime 
     switch ((regs->eax >> 8) & 0xFFU) {
     /* The count and whether a day went past since the last read, which clears it. */
     case 0x00:
-        (void) cpu_read16(vm, DATA_SEGMENT, DATA_TICKS, &low);
-        (void) cpu_read16(vm, DATA_SEGMENT, DATA_TICKS + 2U, &high);
-        (void) cpu_read(vm, DATA_SEGMENT, DATA_MIDNIGHT, &passed, 1);
-        (void) cpu_write(vm, DATA_SEGMENT, DATA_MIDNIGHT, &none, 1);
+        (void) cpu_low_read16(vm, DATA_SEGMENT, DATA_TICKS, &low);
+        (void) cpu_low_read16(vm, DATA_SEGMENT, DATA_TICKS + 2U, &high);
+        (void) cpu_low_read(vm, DATA_SEGMENT, DATA_MIDNIGHT, &passed, 1);
+        (void) cpu_low_write(vm, DATA_SEGMENT, DATA_MIDNIGHT, &none, 1);
         set_word(&regs->ecx, high);
         set_word(&regs->edx, low);
         regs->eax = (regs->eax & 0xFFFFFF00U) | passed;
         return true;
     case 0x01:
         (void) write_ticks(vm, ((regs->ecx & OFFSET_MASK) << 16) | (regs->edx & OFFSET_MASK));
-        (void) cpu_write(vm, DATA_SEGMENT, DATA_MIDNIGHT, &none, 1);
+        (void) cpu_low_write(vm, DATA_SEGMENT, DATA_MIDNIGHT, &none, 1);
         return true;
     case 0x02:
         clock_answer(regs, bcd(time->hour), bcd(time->minute), bcd(time->second), 0);

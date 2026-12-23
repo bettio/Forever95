@@ -196,8 +196,7 @@ static cpu_next_t find_first(Vm *vm, Dos *dos, GuestRegs *regs)
     uint16_t error = DOS_ERROR_NO_MORE_FILES;
     uint8_t attributes = (uint8_t) (regs->ecx & 0xFFU);
 
-    if (!has(dos->os->find_first) ||
-        !dos_name_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, pattern)) {
+    if (!has(dos->os->find_first) || !dos_name_at(vm, regs->ds, regs->edx, pattern)) {
         return dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
     }
 
@@ -285,7 +284,7 @@ static bool put_fcb_found(Vm *vm, const Dos *dos, bool extended, uint8_t drive, 
  */
 static cpu_next_t fcb_find(Vm *vm, Dos *dos, GuestRegs *regs, bool first)
 {
-    uint16_t at = (uint16_t) (regs->edx & DOS_OFFSET_MASK);
+    uint32_t at = cpu_offset(vm, regs->edx);
     uint8_t fcb[FCB_HEADER + 12U + 2U];
     bool extended;
     uint16_t inner;
@@ -360,7 +359,7 @@ static cpu_next_t fcb_find(Vm *vm, Dos *dos, GuestRegs *regs, bool first)
         dos->searches[slot - 1U] = search;
         fcb[inner + FCB_SEARCH] = (uint8_t) (slot & 0xFFU);
         fcb[inner + FCB_SEARCH + 1U] = (uint8_t) (slot >> 8);
-        (void) cpu_write(vm, regs->ds, (uint16_t) (at + inner + FCB_SEARCH),
+        (void) cpu_write(vm, regs->ds, cpu_offset(vm, at + inner + FCB_SEARCH),
                          &fcb[inner + FCB_SEARCH], 2);
     } else if (slot == 0 || slot > DOS_SEARCHES || dos->searches[slot - 1U] == 0 ||
                !dos->os->find_next(dos->os_context, dos->searches[slot - 1U], &found, &error)) {
@@ -392,7 +391,7 @@ static cpu_next_t extended_space(Vm *vm, Dos *dos, GuestRegs *regs)
     if ((regs->ecx & DOS_OFFSET_MASK) < EXTENDED_SPACE_SIZE) {
         return dos_fail(regs, ERROR_BAD_LENGTH);
     }
-    if (!dos_path_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, root)) {
+    if (!dos_path_at(vm, regs->ds, regs->edx, root)) {
         return dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
     }
     bool (*space_of)(void *, uint8_t, DosSpace *) =
@@ -410,7 +409,7 @@ static cpu_next_t extended_space(Vm *vm, Dos *dos, GuestRegs *regs)
     put_dword(answer, 24, space.total_clusters * space.sectors_per_cluster);
     put_dword(answer, 28, space.free_clusters);
     put_dword(answer, 32, space.total_clusters);
-    if (!cpu_write(vm, regs->es, regs->edi & DOS_OFFSET_MASK, answer, sizeof(answer))) {
+    if (!cpu_write(vm, regs->es, cpu_offset(vm, regs->edi), answer, sizeof(answer))) {
         return dos_fail(regs, DOS_ERROR_INVALID_ACCESS);
     }
 
@@ -458,7 +457,7 @@ static cpu_next_t current_directory(Vm *vm, Dos *dos, GuestRegs *regs, bool long
     while (path[length] != '\0') {
         length++;
     }
-    if (!cpu_write(vm, regs->ds, regs->esi & DOS_OFFSET_MASK, path, length + 1U)) {
+    if (!cpu_write(vm, regs->ds, cpu_offset(vm, regs->esi), path, length + 1U)) {
         return dos_fail(regs, DOS_ERROR_INVALID_DRIVE);
     }
     dos_set_word(&regs->eax, 0);
@@ -609,7 +608,7 @@ static cpu_next_t true_name(Vm *vm, Dos *dos, GuestRegs *regs)
     const char *rest;
     uint8_t drive;
 
-    if (!dos_path_at(vm, regs->ds, regs->esi & DOS_OFFSET_MASK, path)) {
+    if (!dos_path_at(vm, regs->ds, regs->esi, path)) {
         return dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
     }
     drive = drive_of(dos, path);
@@ -626,7 +625,7 @@ static cpu_next_t true_name(Vm *vm, Dos *dos, GuestRegs *regs)
     }
     length = add_parts(result, length, rest);
     result[length] = '\0';
-    if (!cpu_write(vm, regs->es, regs->edi & DOS_OFFSET_MASK, result, length + 1U)) {
+    if (!cpu_write(vm, regs->es, cpu_offset(vm, regs->edi), result, length + 1U)) {
         return dos_fail(regs, DOS_ERROR_INVALID_ACCESS);
     }
 
@@ -642,7 +641,7 @@ static cpu_next_t on_directory(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t functi
                                                      : function == 0x3A ? dos->os->dir_remove
                                                                         : dos->os->dir_set;
 
-    if (!has(call) || !dos_name_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, path)) {
+    if (!has(call) || !dos_name_at(vm, regs->ds, regs->edx, path)) {
         return dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
     }
 
@@ -710,7 +709,7 @@ static cpu_next_t temporary_file(Vm *vm, Dos *dos, GuestRegs *regs)
     uint32_t length = 0;
     uint32_t given;
 
-    if (!has(dos->os->file_open) || !dos_path_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, path)) {
+    if (!has(dos->os->file_open) || !dos_path_at(vm, regs->ds, regs->edx, path)) {
         return dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
     }
     while (path[length] != '\0') {
@@ -744,7 +743,7 @@ static cpu_next_t temporary_file(Vm *vm, Dos *dos, GuestRegs *regs)
             path[length + at] = (char) ('A' + ((at & 1U) != 0 ? field & 0x0FU : field >> 4));
         }
         path[length + 8U] = '\0';
-        if (!cpu_write(vm, regs->ds, (regs->edx + given) & DOS_OFFSET_MASK, &path[given],
+        if (!cpu_write(vm, regs->ds, cpu_offset(vm, regs->edx + given), &path[given],
                        length - given + 9U)) {
             return dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
         }
@@ -800,12 +799,12 @@ bool dos_dirs_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out)
         return true;
     case 0x1A:
         dos->dta_segment = regs->ds;
-        dos->dta_offset = (uint16_t) (regs->edx & DOS_OFFSET_MASK);
+        dos->dta_offset = cpu_offset(vm, regs->edx);
         *next_out = CpuGoOn;
         return true;
     case 0x2F:
         regs->es = dos->dta_segment;
-        dos_set_word(&regs->ebx, dos->dta_offset);
+        cpu_answer(vm, &regs->ebx, dos->dta_offset);
         *next_out = CpuGoOn;
         return true;
     case 0x2A:

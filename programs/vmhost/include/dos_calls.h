@@ -47,7 +47,7 @@ static inline bool dos_text_at(Vm *vm, uint16_t segment, uint32_t offset, char *
     for (uint32_t at = 0; at < size; at++) {
         char c;
 
-        if (!cpu_read(vm, segment, (offset + at) & DOS_OFFSET_MASK, &c, 1)) {
+        if (!cpu_read(vm, segment, cpu_offset(vm, offset + at), &c, 1)) {
             return false;
         }
         text[at] = c;
@@ -65,7 +65,7 @@ static inline bool dos_path_at(Vm *vm, uint16_t segment, uint32_t offset, char *
     for (uint32_t at = 0; at < DOS_PATH_SIZE; at++) {
         uint8_t c = 0;
 
-        if (!cpu_read(vm, segment, (offset + at) & DOS_OFFSET_MASK, &c, 1)) {
+        if (!cpu_read(vm, segment, cpu_offset(vm, offset + at), &c, 1)) {
             return false;
         }
         path[at] = (char) c;

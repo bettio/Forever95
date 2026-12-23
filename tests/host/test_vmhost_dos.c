@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "dos.h"
+#include "segments.h"
 #include "vmhost_fake.h"
 
 /* What DOS asked of its host: the text per handle, and what it said was not built. */
@@ -677,6 +678,142 @@ static void test_files(void)
     host_expect_u32("14 more handles, then error 4", opened, 14);
 }
 
+/* Past the megabyte, and past 64 KB of any 16-bit segment there. */
+#define FAR_AT (VMHOST_FAKE_ARENA_BASE + 0x12345U)
+
+static CpuSegments client_segments;
+
+/* A flat selector of @p kind; 0 when there is none. */
+static uint16_t flat(cpu_segment_t kind)
+{
+    CpuDescriptor descriptor = cpu_descriptor(0, 0xFFFFFFFFU, kind);
+    uint16_t selector = 0;
+
+    if (!cpu_selectors_alloc(&vm, 1, &selector) ||
+        !cpu_segments_set(&vm, selector, 1, &descriptor)) {
+        return 0;
+    }
+
+    return selector;
+}
+
+/* The program gone into protected mode as a DPMI client, its DS and ES flat. */
+static void be_client(GuestRegs *regs, bool wide)
+{
+    memset(&client_segments, 0, sizeof(client_segments));
+    cpu_segments_start(&vm, &client_segments);
+    vm.low = true;
+    vm.wide = wide;
+    regs->ds = flat(CpuSegmentData32);
+    regs->es = regs->ds;
+}
+
+/*
+ * INT 21h from a 32-bit client (D3DOS): its pointers and counts are whole
+ * registers, 3Fh and 40h answer EAX, and its PSP, which it knows by a
+ * selector, is read where it is.
+ */
+static void test_wide(void)
+{
+    GuestRegs regs = start_files(0, "A.TXT");
+    uint8_t *far = &fake.arena[FAR_AT - VMHOST_FAKE_ARENA_BASE];
+
+    call(&regs, 0x3C00, 0, 0, 0x200);
+    memcpy(named("A.TXT")->bytes, "0123456789", 10);
+    named("A.TXT")->size = 10;
+    be_client(&regs, true);
+
+    memcpy(far, "Far away$", 9);
+    regs.eax = 0x12340900U;
+    regs.edx = FAR_AT;
+    int21(&regs);
+    host_expect_string("09h's text past 64 KB", drive.recorded.text[1], "Far away");
+
+    regs.eax = 0x12343F00U;
+    regs.ebx = 5;
+    regs.ecx = 0x10005U;
+    regs.edx = FAR_AT;
+    int21(&regs);
+    host_expect_u32("3Fh: ECX bytes asked, EAX those there", regs.eax, 10);
+    host_expect("no carry", !carried(&regs));
+    host_expect("at EDX", memcmp(far, "0123456789", 10) == 0);
+
+    regs.eax = 0x4000U;
+    regs.ecx = 0x10000U;
+    int21(&regs);
+    host_expect("40h of 64 KB is not 40h of nothing", carried(&regs));
+    host_expect_u32("which would have cut the file", named("A.TXT")->size, 10);
+    regs.eax = 0x4000U;
+    regs.ecx = 3;
+    int21(&regs);
+    host_expect_u32("40h answers EAX", regs.eax, 3);
+
+    memcpy(far, "A.TXT", 6);
+    regs.eax = 0x3D00U;
+    int21(&regs);
+    host_expect_u32("a path past 64 KB opened", regs.eax & 0xFFFFU, 6);
+
+    regs.eax = 0x1A00U;
+    int21(&regs);
+    regs.eax = 0x2F00U;
+    regs.ebx = 0;
+    regs.es = 0;
+    int21(&regs);
+    host_expect("2Fh: 1Ah's DTA back", regs.es == regs.ds && regs.ebx == FAR_AT);
+
+    memcpy(far, "B:NAME.EXT rest", 16);
+    regs.es = regs.ds;
+    regs.eax = 0x2900U;
+    regs.esi = FAR_AT;
+    regs.edi = FAR_AT + 0x100U;
+    int21(&regs);
+    host_expect_u32("29h: ESI past the name", regs.esi, FAR_AT + 10U);
+    host_expect("the FCB at EDI", memcmp(&far[0x100], "\2NAME    EXT", 12) == 0);
+}
+
+/* A 16-bit client's registers are 16 bits, whatever it left above them. */
+static void test_narrow(void)
+{
+    GuestRegs regs = start_files(0, "A.TXT");
+    CpuDescriptor data = cpu_descriptor(FAR_AT, 0xFFFFU, CpuSegmentData16);
+
+    call(&regs, 0x3C00, 0, 0, 0x200);
+    be_client(&regs, false);
+    host_expect("its data's selector", cpu_segments_set(&vm, regs.ds, 1, &data));
+    memcpy(&fake.arena[FAR_AT - VMHOST_FAKE_ARENA_BASE + 0x40U], "Hello", 5);
+    regs.eax = 0x12344000U;
+    regs.ebx = 5;
+    regs.ecx = 0x00070005U;
+    regs.edx = 0x00090040U;
+    int21(&regs);
+    host_expect_u32("CX bytes, AX alone answered", regs.eax, 0x12340005U);
+    host_expect("from DS:DX", memcmp(named("A.TXT")->bytes, "Hello", 5) == 0);
+}
+
+/* Port instructions in Big code: 32 bits without a prefix, 16 with it. */
+static void test_ports_big(void)
+{
+    static const uint8_t code[] = {0xED, 0x66, 0xED, 0xE4, 0x61};
+    GuestRegs regs = start(0);
+
+    be_client(&regs, true);
+    memcpy(&fake.arena[FAR_AT - VMHOST_FAKE_ARENA_BASE], code, sizeof(code));
+    regs.cs = flat(CpuSegmentCode32);
+    regs.eip = FAR_AT;
+    regs.eax = 0;
+    host_expect("IN EAX, DX", vm.callouts->port(&vm, 0x3F8, &regs) == CpuGoOn);
+    host_expect_u32("all of EAX", regs.eax, 0xFFFFFFFFU);
+    host_expect_u32("one byte on", regs.eip, FAR_AT + 1U);
+    regs.eax = 0;
+    host_expect("66h: IN AX, DX", vm.callouts->port(&vm, 0x3F8, &regs) == CpuGoOn);
+    host_expect_u32("AX alone", regs.eax, 0xFFFFU);
+    host_expect_u32("two bytes on", regs.eip, FAR_AT + 3U);
+    regs.eax = 0;
+    host_expect("IN AL, 61h", vm.callouts->port(&vm, 0x61, &regs) == CpuGoOn);
+    host_expect_u32("AL alone", regs.eax, 0xFFU);
+    host_expect_u32("two more", regs.eip, FAR_AT + 5U);
+}
+
 /*
  * Handle 1 a file, as COMMAND.COM makes it for a command's output (D2's
  * C1.9): 02h's and 09h's text goes there with 40h's, and 46h puts the file
@@ -1266,4 +1403,7 @@ void test_vmhost_dos(void)
     test_ports();
     test_wide_ports();
     test_faults();
+    test_wide();
+    test_narrow();
+    test_ports_big();
 }
