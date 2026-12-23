@@ -273,9 +273,9 @@ bool format_message_table_find(const FormatMessageTable *table, uint32_t id, cha
 }
 
 /*
- * The system's texts, each ending in a line break as Windows 95's do. 2, 5,
- * 87 and 1400 are Q80SHL's (80:485-488); the others are the same table's
- * as Windows documents it (PROVISIONAL: not measured).
+ * The system's texts for the errors a program can meet here, as Windows 95's
+ * FormatMessageA gives them, line breaks and all; Q80SHL read 2, 5, 87 and
+ * 1400 there (80:485-488).
  */
 static const struct
 {
@@ -290,19 +290,27 @@ static const struct
     {5, "Access is denied.\r\n"},
     {6, "The handle is invalid.\r\n"},
     {8, "Not enough storage is available to process this command.\r\n"},
+    {11, "An attempt was made to load a program with an\r\nincorrect format.\r\n"},
     {14, "Not enough storage is available to complete this operation.\r\n"},
     {15, "The system cannot find the drive specified.\r\n"},
     {18, "There are no more files.\r\n"},
-    {32, "The process cannot access the file because it is being used by another process.\r\n"},
+    {31, "A device attached to the system is not functioning.\r\n"},
+    {32, "The process cannot access the file because\r\nit is being used by another process.\r\n"},
     {80, "The file exists.\r\n"},
     {87, "The parameter is incorrect.\r\n"},
     {111, "The file name is too long.\r\n"},
     {112, "There is not enough space on the disk.\r\n"},
-    {122, "The data area passed to a system call is too small.\r\n"},
+    {122, "The data area passed to a system call is too\r\nsmall.\r\n"},
     {123, "The filename, directory name, or volume label syntax is incorrect.\r\n"},
     {126, "The specified module could not be found.\r\n"},
     {127, "The specified procedure could not be found.\r\n"},
     {183, "Cannot create a file when that file already exists.\r\n"},
+    {193, "%1 is not a valid Win32 application.\r\n"},
+    {267, "The directory name is invalid.\r\n"},
+    {998, "Invalid access to memory location.\r\n"},
+    {1114, "A dynamic link library (DLL) initialization routine failed.\r\n"},
+    {1155, "No application is associated with the specified file for this operation.\r\n"},
+    {1157, "One of the library files needed to run this application cannot be found.\r\n"},
     {1400, "Invalid window handle.\r\n"},
 };
 

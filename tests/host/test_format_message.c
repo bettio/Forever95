@@ -137,6 +137,14 @@ static void system_texts(void)
     host_expect_string("5", format_message_system(5), "Access is denied.\r\n");
     host_expect_string("87", format_message_system(87), "The parameter is incorrect.\r\n");
     host_expect_string("1400", format_message_system(1400), "Invalid window handle.\r\n");
+    host_expect_string("a break inside", format_message_system(32),
+                       "The process cannot access the file because\r\n"
+                       "it is being used by another process.\r\n");
+    host_expect_string("a break before the last word", format_message_system(122),
+                       "The data area passed to a system call is too\r\nsmall.\r\n");
+    host_expect_string("an insert", format_message_system(193),
+                       "%1 is not a valid Win32 application.\r\n");
+    host_expect_string("267", format_message_system(267), "The directory name is invalid.\r\n");
     host_expect("an error with no text", format_message_system(0x12345) == NULL);
 }
 
