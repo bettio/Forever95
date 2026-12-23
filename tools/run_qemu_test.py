@@ -62,6 +62,12 @@ POINTER_THRESHOLD = 2
 # How long a move's last few counts wait behind the rest of it. Reports that reach the guest
 # together are one movement to it, and these would then go twice as far with the others.
 FEW_COUNTS_APART_SECONDS = 0.1
+# The keys that type a character on the US keyboard and are not named after it, alone and with
+# Shift held.
+TYPED_KEYS = {" ": "spc", "-": "minus", "=": "equal", "[": "bracket_left", "]": "bracket_right",
+              ";": "semicolon", "'": "apostrophe", "`": "grave_accent", "\\": "backslash",
+              ",": "comma", ".": "dot", "/": "slash"}
+TYPED_SHIFTED = dict(zip("!@#$%^&*()_+{}:\"~|<>?", "1234567890-=[];'`\\,./"))
 # What --cd takes for a CD drive with no disc in it.
 CD_EMPTY = "empty"
 # The first PCI slot QEMU's pc machine leaves free: the bridges and the display have those before.
@@ -328,6 +334,21 @@ def key_event(qcode, down):
     return {"type": "key", "data": {"down": down, "key": {"type": "qcode", "data": qcode}}}
 
 
+def typed_keys(character):
+    """The keys that type @p character on the US keyboard, held together, by QEMU qcode."""
+    shifted = character.isupper() or character in TYPED_SHIFTED
+    key = TYPED_SHIFTED.get(character, character.lower())
+    if not (key in TYPED_KEYS or (key.isascii() and key.isalnum())):
+        raise ValueError(f"no key types {character!r}")
+    return ["shift"] * shifted + [TYPED_KEYS.get(key, key)]
+
+
+def tap_batches(keys):
+    """Batches that press @p keys in order and release them in reverse, as a chord."""
+    return ([[key_event(key, True)] for key in keys]
+            + [[key_event(key, False)] for key in reversed(keys)])
+
+
 def button_event(button, down):
     return {"type": "btn", "data": {"down": down, "button": button}}
 
@@ -371,6 +392,8 @@ def read_input_script(path, media=None):
       down QCODE / up QCODE / tap QCODE...   keys, by QEMU qcode; tap presses
                                             them in order and releases them
                                             in reverse, as a chord
+      type TEXT                             the text's keys on the US keyboard,
+                                            one after the other, without Enter
       move DX DY                            the pointer moved that many pixels,
                                             y down, at the speed it starts with;
                                             after a program sets another, use
@@ -400,8 +423,10 @@ def read_input_script(path, media=None):
         if verb in ("down", "up") and len(rest) == 1:
             batches.append([key_event(rest[0], verb == "down")])
         elif verb == "tap" and rest:
-            batches += [[key_event(key, True)] for key in rest]
-            batches += [[key_event(key, False)] for key in reversed(rest)]
+            batches += tap_batches(rest)
+        elif verb == "type" and rest:
+            for character in raw.split("#", 1)[0].strip()[len(verb):].strip():
+                batches += tap_batches(typed_keys(character))
         elif verb == "move" and len(rest) == 2:
             for index, report in enumerate(move_reports(int(rest[0]), int(rest[1]))):
                 if index and any(0 < abs(count) <= POINTER_THRESHOLD for count in report):

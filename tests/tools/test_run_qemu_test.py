@@ -19,7 +19,8 @@ A parent's line and its child's, in either order around each other, compare
 equal when they are in different streams; a stream's own order, and a line's
 place against the lines no stream holds, still count. Each allowed fault lets
 exactly one USER_EXCEPTION line through, and has to be used. An input script's
-wait is a pause between its steps, in milliseconds.
+wait is a pause between its steps, in milliseconds, and its type is a text's
+keys on the US keyboard, one after the other.
 
 A guest that photographs as SHOTS does (--shot-dumps) gets a screendump at
 each whole line saying it took a shot, in order and as the line comes, a
@@ -269,6 +270,29 @@ def main():
     batches = harness.read_input_script(script)
     expect("a wait is a pause of its own between the steps",
            len(batches) == 4 and batches[2] == {"wait": 1.5})
+    with open(script, "w", encoding="utf-8") as file:
+        file.write("type a:\\  B? # and no Enter\ntap shift 5\n")
+    keys = [(event["data"]["key"]["data"], event["data"]["down"])
+            for batch in harness.read_input_script(script) for event in batch]
+    expect("a text is typed a key at a time, Shift held where a character needs it",
+           keys == [("a", True), ("a", False),
+                    ("shift", True), ("semicolon", True), ("semicolon", False), ("shift", False),
+                    ("backslash", True), ("backslash", False),
+                    ("spc", True), ("spc", False), ("spc", True), ("spc", False),
+                    ("shift", True), ("b", True), ("b", False), ("shift", False),
+                    ("shift", True), ("slash", True), ("slash", False), ("shift", False),
+                    ("shift", True), ("5", True), ("5", False), ("shift", False)])
+    typed = [harness.typed_keys(chr(code)) for code in range(0x20, 0x7F)]
+    expect("each printable character has keys of its own",
+           len(set(map(tuple, typed))) == len(typed))
+    for bad in ("type", "type \u00e9"):
+        with open(script, "w", encoding="utf-8") as file:
+            file.write(bad + "\n")
+        try:
+            harness.read_input_script(script)
+            expect("type needs a text there are keys for: " + bad, False)
+        except ValueError:
+            pass
     with open(script, "w", encoding="utf-8") as file:
         file.write("wait soon\n")
     try:
