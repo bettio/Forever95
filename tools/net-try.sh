@@ -40,7 +40,7 @@ what="$*"
 # shellcheck source=tools/env.sh
 . "$root/tools/env.sh"
 
-modules=(systems/nettry/START.LST components/rtl8139.elf components/tcpip.elf components/nettry.elf)
+modules=(systems/nettry/START.LST components/boot/{rtl8139,tcpip,nettry}.elf)
 built()
 {
     for file in forever95.elf "${modules[@]}"; do

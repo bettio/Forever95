@@ -6,7 +6,8 @@
 
 An image made here the way the linker makes a component passes; the same
 image broken in one way at a time is refused for that reason and no other;
-and the hello component the build made passes.
+and the hello component the build made passes. Of what a boot carries of an
+image, only what is loaded just as the whole one passes, with no symbols.
 
   test_component_image.py TOOLS_DIR HELLO_ELF
 """
@@ -126,6 +127,28 @@ def main():
     expect_refused("entered in its data", build(entry=0x00402000), "not in its code")
     expect_refused("no symbols", build(symbols=False), "no symbol table")
     expect_refused("relocations", build(rel=True), "relocations in .rel.text")
+
+    def boot_reason(stripped, whole=build()):
+        try:
+            component_image.check_for_boot(elf32.read(whole), elf32.read(stripped))
+        except (elf32.ElfError, component_image.ImageError) as error:
+            return str(error)
+        return None
+
+    if boot_reason(build(symbols=False)) is not None:
+        failures.append(f"an image without symbols for a boot: {boot_reason(build(symbols=False))}")
+    code, data = (0x00400000, 0x100, PF_R | PF_X, 0x100), (0x00402000, 0x80, PF_R | PF_W, 0x10)
+    for what, stripped in (
+            ("another start", build(symbols=False, entry=0x00400004)),
+            ("less memory", build(symbols=False, segments=[code, data[:1] + (0x40,) + data[2:]])),
+            ("another place", build(symbols=False, segments=[code, (0x00403000,) + data[1:]])),
+            ("other rights", build(symbols=False, segments=[code, data[:2] + (PF_R,) + data[3:]])),
+            ("one segment less", build(symbols=False, segments=[code])),
+            ("other bytes", build(symbols=False).replace(b"\x90" * 16 + b"\0", b"\x91" * 16 + b"\0"))):
+        if boot_reason(stripped) != "is not loaded as the whole image is":
+            failures.append(f"{what} for a boot: {boot_reason(stripped)!r}")
+    if ".symtab, which" not in (boot_reason(build()) or ""):
+        failures.append(f"symbols for a boot: {boot_reason(build())!r}")
 
     built = reason(open(hello, "rb").read())
     if built is not None:

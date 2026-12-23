@@ -11,6 +11,10 @@ private arena, never both written and executed, and entered in its code. Two
 more the kernel never needs: the image keeps its symbol table, which the
 start list's patches are found by, and it carries no relocations, which
 nothing would apply.
+
+A boot carries another file of it, with neither its symbols nor its debugging
+information: a machine keeps every module it was started with in its memory.
+That one has to be loaded exactly as the first.
 """
 
 import argparse
@@ -40,7 +44,7 @@ class ImageError(Exception):
     """What makes an image one the kernel would not start."""
 
 
-def check(image):
+def check(image, for_boot=False):
     """Raise ImageError naming the first rule the image breaks; return its loadable segments."""
     if image.ident[6] != 1 or image.version != 1:
         raise ImageError("not ELF version 1")
@@ -96,7 +100,11 @@ def check(image):
                for segment in loads):
         raise ImageError(f"the entry 0x{image.entry:08X} is not in its code")
 
-    if not any(section.type == elf32.SHT_SYMTAB for section in image.sections):
+    if for_boot:
+        for section in image.sections:
+            if section.type == elf32.SHT_SYMTAB or section.name.startswith(".debug"):
+                raise ImageError(f"{section.name}, which a boot has no use for")
+    elif not any(section.type == elf32.SHT_SYMTAB for section in image.sections):
         raise ImageError("no symbol table")
     for section in image.sections:
         if section.type in (elf32.SHT_REL, elf32.SHT_RELA):
@@ -108,6 +116,28 @@ def check(image):
 def flags_text(flags):
     return "".join(letter if flags & bit else "-"
                    for letter, bit in (("R", elf32.PF_R), ("W", elf32.PF_W), ("X", elf32.PF_X)))
+
+
+def loaded(image, loads):
+    """What the kernel makes of an image: where it starts, and each segment with its bytes."""
+    return image.entry, [(segment.vaddr, segment.memsz, segment.flags,
+                          image.data[segment.offset:segment.offset + segment.filesz])
+                         for segment in loads]
+
+
+def check_for_boot(whole, stripped):
+    """Raise ImageError unless the image a boot carries is the whole one but for what it left out."""
+    if loaded(stripped, check(stripped, for_boot=True)) != loaded(whole, check(whole)):
+        raise ImageError("is not loaded as the whole image is")
+
+
+def verify_for_boot(whole, stripped):
+    try:
+        check_for_boot(elf32.read_file(whole), elf32.read_file(stripped))
+    except (elf32.ElfError, ImageError) as error:
+        print(f"COMPONENT_IMAGE: {stripped}: {error}")
+        return 1
+    return 0
 
 
 def verify(path, report):
@@ -133,8 +163,13 @@ def main():
     verify_parser = commands.add_parser("verify", help="check one image")
     verify_parser.add_argument("image")
     verify_parser.add_argument("--report", help="where to write what the image holds")
+    boot_parser = commands.add_parser("boot", help="check what a boot carries of an image")
+    boot_parser.add_argument("whole")
+    boot_parser.add_argument("stripped")
     args = parser.parse_args()
 
+    if args.command == "boot":
+        return verify_for_boot(args.whole, args.stripped)
     return verify(args.image, args.report)
 
 

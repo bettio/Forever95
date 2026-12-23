@@ -85,8 +85,13 @@ function(forever95_build_system)
         VERBATIM)
     add_custom_target(system_${SYSTEM_NAME} ALL DEPENDS "${start_list}")
 
-    set_property(GLOBAL PROPERTY FOREVER95_SYSTEM_${SYSTEM_NAME}_MODULES
-        "${start_list}" ${SYSTEM_COMPONENTS})
+    # A boot has the images as forever95_build_component strips them for it.
+    set(modules "${start_list}")
+    foreach(component IN LISTS SYSTEM_COMPONENTS)
+        get_filename_component(file_name "${component}" NAME)
+        list(APPEND modules "${FOREVER95_COMPONENT_DIR}/boot/${file_name}")
+    endforeach()
+    set_property(GLOBAL PROPERTY FOREVER95_SYSTEM_${SYSTEM_NAME}_MODULES ${modules})
 endfunction()
 
 # forever95_disk_image registers a disk image made outside the build as the
@@ -220,7 +225,26 @@ function(forever95_build_component)
                 "${CMAKE_SOURCE_DIR}/tools/elf32.py"
         COMMENT "Checking ${COMPONENT_NAME}"
         VERBATIM)
-    add_custom_target(${target}_checked ALL DEPENDS "${file}.txt")
+
+    # What a boot carries of it, and keeps in its memory for a restart
+    # (ADR-184): the same without symbols and debugging information, which are
+    # four fifths of a driver's file. The whole one is for the start list, the
+    # audits and gdb. The copy changes only when what is loaded does, and with
+    # it the disks and CDs made of it.
+    set(boot_file "${FOREVER95_COMPONENT_DIR}/boot/${COMPONENT_NAME}")
+    add_custom_command(
+        OUTPUT "${boot_file}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${FOREVER95_COMPONENT_DIR}/boot"
+        COMMAND "${CMAKE_STRIP}" -o "${boot_file}.new" "${file}"
+        COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/component_image.py"
+                boot "${file}" "${boot_file}.new"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different "${boot_file}.new" "${boot_file}"
+        COMMAND ${CMAKE_COMMAND} -E rm "${boot_file}.new"
+        DEPENDS ${target} "${CMAKE_SOURCE_DIR}/tools/component_image.py"
+                "${CMAKE_SOURCE_DIR}/tools/elf32.py"
+        COMMENT "Stripping ${COMPONENT_NAME} for a boot"
+        VERBATIM)
+    add_custom_target(${target}_checked ALL DEPENDS "${file}.txt" "${boot_file}")
 
     set_property(GLOBAL APPEND PROPERTY FOREVER95_AUDIT_ELF_FILES "${file}")
     set_property(GLOBAL APPEND PROPERTY FOREVER95_COMPONENT_TARGETS ${target}_checked)
