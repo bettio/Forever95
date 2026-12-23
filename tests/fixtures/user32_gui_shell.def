@@ -31,3 +31,6 @@ GetWindow@8
 GetClassNameA@12
 GetWindowTextLengthA@4
 SendMessageA@16
+CreateIcon@28
+DestroyIcon@4
+SetWindowTextA@8

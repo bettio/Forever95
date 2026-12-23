@@ -3643,6 +3643,8 @@
 #define APP_SHELL_TREE 0x0200
 #define APP_SHELL_LOGO 0x0400
 #define APP_SHELL_BOX 0x0800
+#define APP_SHELL_BUTTON_FACE 0x1000
+#define APP_SHELL_BUTTON_TIP 0x2000
 
 /* gui.topmost: the topmost band (ADR-187). */
 #define APP_TOPMOST_CREATE 0x0001

@@ -79,8 +79,9 @@
 #define HSHELL_TASKMAN 7
 /* HSHELL_WINDOWACTIVATED for a window over the whole screen. */
 #define HSHELL_FULL_SCREEN_ACTIVATED 0x8004
-#define BUTTON_ICON 16
-#define TITLE_SIZE 128
+/* The logo on the Start button, and a button's frame. */
+#define LOGO_SIZE 16
+#define BUTTON_FRAME 2
 #define WM_ACTIVATE 0x0006U
 #define WA_INACTIVE 0
 #define WM_RBUTTONUP 0x0205U
@@ -149,8 +150,6 @@ static DWORD tip_since;
 static BOOL tip_shown;
 /* Shown and gone, or put away by a press: not again until the pointer moves to another tool. */
 static BOOL tip_done;
-/* The pushed button's face, white and grey by (x + y) parity (pix A03). */
-static HBRUSH dither;
 
 static int text_length(const char *text)
 {
@@ -481,7 +480,44 @@ static int tool_at(POINT pointer, int *button)
     return TOOL_NONE;
 }
 
-/* The tooltip's words, and the top of the tool it sits on, on the screen. */
+/*
+ * A button's face drawn as Explorer draws it (run 9's A02, A03 and A27): its
+ * window's caption inside the frame, so that its icon and title are the ones
+ * the window's own caption shows, a pushed one a row lower, dithered and with
+ * its title bold. TRUE when the title is whole.
+ */
+static BOOL draw_face(HDC dc, HWND window, RECT box, BOOL pushed)
+{
+    InflateRect(&box, -BUTTON_FRAME, -BUTTON_FRAME);
+    if (pushed) {
+        OffsetRect(&box, 0, 1);
+    }
+
+    return DrawCaptionTempA(window, dc, &box, pushed ? tray_shell->bold : tray_shell->normal, 0, 0,
+                            DC_ICON | DC_TEXT | DC_INBUTTON | (pushed ? DC_ACTIVE : 0U));
+}
+
+/* Whether a button cuts its window's title: what its face answers, drawn where none shows. */
+static BOOL title_cut(int index)
+{
+    HWND window = window_of_tab(index);
+    HDC nowhere = CreateCompatibleDC(0);
+    BOOL pushed = index == (int) SendMessageA(tabs, TCM_GETCURSEL, 0, 0);
+    BOOL cut = FALSE;
+    RECT box;
+
+    if (window != 0 && SendMessageA(tabs, TCM_GETITEMRECT, (WPARAM) index, (LPARAM) &box)) {
+        cut = !draw_face(nowhere, window, box, pushed);
+    }
+    DeleteDC(nowhere);
+
+    return cut;
+}
+
+/*
+ * The tooltip's words, and the top of the tool it sits on, on the screen. A
+ * button has none where its title shows whole (95T:43-52).
+ */
 static int tip_words(int tool, int button, char *words, int size)
 {
     RECT place;
@@ -494,10 +530,8 @@ static int tip_words(int tool, int button, char *words, int size)
         GetDateFormatA(LOCALE_USER_DEFAULT, DATE_LONGDATE, 0, 0, words, size);
         GetWindowRect(clock, &place);
     } else {
-        HWND window = window_of_tab(button);
-
-        if (window != 0) {
-            GetWindowTextA(window, words, size);
+        if (title_cut(button)) {
+            GetWindowTextA(window_of_tab(button), words, size);
         }
         GetWindowRect(tabs, &place);
     }
@@ -586,50 +620,22 @@ static void bring_up(HWND window)
 }
 
 /*
- * A button drawn as Explorer draws it (pix A02, A03): raised, its icon at
- * 4,3 and the title 3 after it; pushed, a sunken frame over a white row and
- * a face dithered white and grey, the icon at 4,4 and the title bold. A long
- * title is cut with "...".
+ * The face, then the frame round it, as the pushed one's face reaches a row
+ * of the frame; a pushed button has a white row over the dither (W22).
  */
 static void draw_button(const DRAWITEMSTRUCT *draw)
 {
-    HWND window = (HWND) draw->itemData;
     BOOL pushed = (draw->itemState & ODS_SELECTED) != 0;
     RECT box = draw->rcItem;
-    RECT words;
-    char title[TITLE_SIZE];
-    HICON icon = (HICON) GetClassLongA(window, GCL_HICONSM);
 
-    if (icon == 0) {
-        icon = (HICON) GetClassLongA(window, GCL_HICON);
-    }
-    if (icon == 0) {
-        icon = tray_shell->application;
-    }
-    GetWindowTextA(window, title, sizeof(title));
-
-    DrawFrameControl(draw->hDC, &box, DFC_BUTTON, DFCS_BUTTONPUSH | (pushed ? DFCS_PUSHED : 0));
-    if (pushed && dither != 0) {
-        /* A white row under the sunken frame's top, the dither below it (run 11's W22). */
-        RECT top = {box.left + 2, box.top + 2, box.right - 2, box.top + 3};
-        RECT face = {box.left + 2, box.top + 3, box.right - 2, box.bottom - 2};
+    draw_face(draw->hDC, (HWND) draw->itemData, box, pushed);
+    if (pushed) {
+        RECT top = {box.left + BUTTON_FRAME, box.top + BUTTON_FRAME, box.right - BUTTON_FRAME,
+                    box.top + BUTTON_FRAME + 1};
 
         FillRect(draw->hDC, &top, GetSysColorBrush(COLOR_3DHILIGHT));
-        FillRect(draw->hDC, &face, dither);
     }
-    DrawIconEx(draw->hDC, box.left + 4, box.top + (pushed ? 4 : 3), icon, BUTTON_ICON, BUTTON_ICON,
-               0, 0, DI_NORMAL);
-    words = box;
-    words.left += 4 + BUTTON_ICON + 3;
-    words.right -= 3;
-    if (pushed) {
-        OffsetRect(&words, 1, 1);
-    }
-    SetBkMode(draw->hDC, TRANSPARENT);
-    SetTextColor(draw->hDC, GetSysColor(COLOR_BTNTEXT));
-    SelectObject(draw->hDC, pushed ? tray_shell->bold : tray_shell->normal);
-    DrawTextA(draw->hDC, title, text_length(title), &words,
-              DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    DrawEdge(draw->hDC, &box, pushed ? EDGE_SUNKEN : EDGE_RAISED, BF_RECT | BF_SOFT);
 }
 
 static LRESULT WINAPI band_procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
@@ -846,12 +852,12 @@ static HGDIOBJ make_start_picture(void)
         HDC from = CreateCompatibleDC(screen);
         HGDIOBJ old_from = SelectObject(from, logo);
 
-        BitBlt(dc, 0, 0, BUTTON_ICON, BUTTON_ICON, from, 0, 0, SRCCOPY);
+        BitBlt(dc, 0, 0, LOGO_SIZE, LOGO_SIZE, from, 0, 0, SRCCOPY);
         SelectObject(from, old_from);
         DeleteDC(from);
         DeleteObject(logo);
     } else {
-        DrawIconEx(dc, 0, 0, tray_shell->logo, BUTTON_ICON, BUTTON_ICON, 0, 0, DI_NORMAL);
+        DrawIconEx(dc, 0, 0, tray_shell->logo, LOGO_SIZE, LOGO_SIZE, 0, 0, DI_NORMAL);
     }
     SetBkMode(dc, TRANSPARENT);
     SetTextColor(dc, GetSysColor(COLOR_BTNTEXT));
@@ -862,33 +868,6 @@ static HGDIOBJ make_start_picture(void)
     ReleaseDC(tray, screen);
 
     return picture;
-}
-
-/*
- * The pushed button's face: grey where x+y from the band's corner is even,
- * white where it is odd, as the brush lays it from the band's origin (run
- * 11's SHOTSW5 W22: the band at 60,456, its face white at odd x+y).
- */
-static HBRUSH make_dither(void)
-{
-    HDC screen = GetDC(0);
-    HDC dc = CreateCompatibleDC(screen);
-    HGDIOBJ pattern = CreateCompatibleBitmap(screen, 8, 8);
-    HGDIOBJ old = SelectObject(dc, pattern);
-    HBRUSH brush;
-
-    for (int y = 0; y < 8; y++) {
-        for (int x = 0; x < 8; x++) {
-            SetPixel(dc, x, y, ((x + y) & 1) == 0 ? 0x00C0C0C0UL : 0x00FFFFFFUL);
-        }
-    }
-    SelectObject(dc, old);
-    DeleteDC(dc);
-    ReleaseDC(0, screen);
-    brush = CreatePatternBrush(pattern);
-    DeleteObject(pattern);
-
-    return brush;
 }
 
 static BOOL register_class(HINSTANCE instance, const char *name, WNDPROC procedure)
@@ -951,7 +930,6 @@ BOOL shell_tray_make(Shell *shell)
     tip = tips_make(instance, 0);
     shell_start_prepare(shell);
     start_picture = make_start_picture();
-    dither = make_dither();
     SendMessageA(start, BM_SETIMAGE, IMAGE_BITMAP, (LPARAM) start_picture);
     SetTimer(clock, CLOCK_TIMER, CLOCK_MS, 0);
     add_existing();
@@ -977,9 +955,6 @@ void shell_tray_end(void)
     }
     if (start_picture != 0) {
         DeleteObject(start_picture);
-    }
-    if (dither != 0) {
-        DeleteObject(dither);
     }
 }
 

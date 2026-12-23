@@ -519,6 +519,18 @@ __declspec(dllimport) BOOL WINAPI EndPaint(HWND hWnd, const PAINTSTRUCT *lpPaint
 __declspec(dllimport) int WINAPI FillRect(HDC hDC, const RECT *lprc, HBRUSH hbr);
 __declspec(dllimport) BOOL WINAPI PaintDesktop(HDC hdc);
 __declspec(dllimport) BOOL WINAPI DrawEdge(HDC hdc, RECT *qrc, UINT edge, UINT grfFlags);
+/*
+ * Windows 95's own, which its SDK does not describe: a window's caption drawn
+ * in a DC, or as the face of a button (DC_INBUTTON), by which Explorer draws
+ * a task's. FALSE where its title did not fit whole.
+ */
+__declspec(dllimport) BOOL WINAPI DrawCaptionTempA(HWND hwnd, HDC hdc, const RECT *lprect,
+                                                   HGDIOBJ hfont, HICON hicon, const char *lpsz,
+                                                   UINT fuFlags);
+#define DC_ACTIVE 0x0001U
+#define DC_ICON 0x0004U
+#define DC_TEXT 0x0008U
+#define DC_INBUTTON 0x0010U
 __declspec(dllimport) HGDIOBJ WINAPI GetStockObject(int fnObject);
 __declspec(dllimport) int WINAPI SetDIBitsToDevice(HDC hdc, int XDest, int YDest, DWORD dwWidth,
                                                    DWORD dwHeight, int XSrc, int YSrc,

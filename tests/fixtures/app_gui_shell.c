@@ -137,8 +137,30 @@ typedef struct
 
 __declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
+__declspec(dllimport) void *__stdcall CreateIcon(void *hInstance, int nWidth, int nHeight,
+                                                 unsigned char cPlanes, unsigned char cBitsPixel,
+                                                 const unsigned char *lpbANDbits,
+                                                 const unsigned char *lpbXORbits);
+__declspec(dllimport) int __stdcall DestroyIcon(void *hIcon);
+__declspec(dllimport) int __stdcall SetWindowTextA(void *hWnd, const char *lpString);
 __declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
 __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
+__declspec(dllimport) void *__stdcall CreateFontA(int cHeight, int cWidth, int cEscapement,
+                                                  int cOrientation, int cWeight,
+                                                  unsigned long bItalic, unsigned long bUnderline,
+                                                  unsigned long bStrikeOut,
+                                                  unsigned long iCharSet,
+                                                  unsigned long iOutPrecision,
+                                                  unsigned long iClipPrecision,
+                                                  unsigned long iQuality,
+                                                  unsigned long iPitchAndFamily,
+                                                  const char *pszFaceName);
+__declspec(dllimport) void *__stdcall CreateCompatibleDC(void *hdc);
+__declspec(dllimport) void *__stdcall CreateCompatibleBitmap(void *hdc, int cx, int cy);
+__declspec(dllimport) int __stdcall DeleteDC(void *hdc);
+__declspec(dllimport) void *__stdcall SelectObject(void *hdc, void *h);
+__declspec(dllimport) int __stdcall DeleteObject(void *ho);
+__declspec(dllimport) int __stdcall TextOutA(void *hdc, int x, int y, const char *lpString, int c);
 __declspec(dllimport) int __stdcall IsIconic(void *hWnd);
 __declspec(dllimport) int __stdcall EnableWindow(void *hWnd, int bEnable);
 __declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
@@ -195,6 +217,9 @@ __declspec(dllimport) void *__stdcall MapViewOfFile(void *hFileMappingObject,
 #define VK_CONTROL 0x11
 #define VK_ESCAPE 0x1B
 #define WM_COMMAND 0x0111U
+#define WM_SETICON 0x0080U
+#define ICON_SMALL 0U
+#define ICON_BIG 1U
 #define IDCANCEL 2
 #define WM_QUIT 0x0012U
 #define SW_HIDE 0
@@ -243,6 +268,15 @@ __declspec(dllimport) void *__stdcall MapViewOfFile(void *hFileMappingObject,
 #define LOGO_RIGHT 0x00CB9C57UL
 #endif
 #define FIRST_BUTTON_X 122
+/* The first button's icon, 4 and 3 into it, and its title's tip, wider than any button. */
+#define FIRST_ICON_X 64
+#define FIRST_ICON_Y 459
+#define CUT_TIP_LEAST 200
+#define WHITE 0x00FFFFFFUL
+#define BLACK 0x00000000UL
+#define FACE 0x00C0C0C0UL
+#define FW_NORMAL 400
+#define FW_BOLD 700
 #define FOURTH_BUTTON_X 506
 /* With three buttons, 160 wide, the band is free from x 549 to 571. */
 #define BAND_FREE_X 560
@@ -501,6 +535,135 @@ static int tip_shown(RECT *placed)
     return tip != 0 && IsWindowVisible(tip) && GetWindowRect(tip, placed);
 }
 
+/* A pixel in the middle of the first button's icon, once the shell has drawn it again. */
+static unsigned long first_icon(void)
+{
+    void *screen = GetDC(0);
+    unsigned long colour;
+
+    wait_pumping(MENU_WAIT_MS);
+    colour = GetPixel(screen, FIRST_ICON_X + 8, FIRST_ICON_Y + 8);
+    ReleaseDC(0, screen);
+
+    return colour;
+}
+
+/* The first column with black in it of a part of what a DC shows. */
+static int first_ink(void *dc, int left, int top, int right, int bottom)
+{
+    for (int x = left; x < right; x++) {
+        for (int y = top; y < bottom; y++) {
+            if (GetPixel(dc, x, y) == BLACK) {
+                return x;
+            }
+        }
+    }
+
+    return right;
+}
+
+/* How far from where they start the title's letters have ink, in the taskbar's font. */
+static int title_ink(int weight)
+{
+    void *screen = GetDC(0);
+    void *dc = CreateCompatibleDC(screen);
+    void *bitmap = CreateCompatibleBitmap(screen, 40, 20);
+    void *font = CreateFontA(-11, 0, 0, 0, weight, 0, 0, 0, 0, 0, 0, 0, 0, "MS Sans Serif");
+    int ink;
+
+    SelectObject(dc, bitmap);
+    SelectObject(dc, font);
+    TextOutA(dc, 0, 0, TASK_TITLE, (int) app_strlen(TASK_TITLE));
+    ink = first_ink(dc, 0, 0, 20, 13);
+    DeleteDC(dc);
+    DeleteObject(font);
+    DeleteObject(bitmap);
+    ReleaseDC(0, screen);
+
+    return ink;
+}
+
+/*
+ * The first button as Windows 95 shows one (run 9's A02 and A03), the black
+ * icon in it: its title starts 22 pixels in either way. Raised, its corner is
+ * light and the icon at 4, 3; pushed, the corner is dark, over a white row and
+ * a face white where x + y is odd, and the icon is a row lower.
+ */
+static int button_face_right(int pushed)
+{
+    void *screen;
+    int inked;
+    int right;
+
+    SetForegroundWindow(pushed ? own_window : extra[0]);
+    wait_pumping(MENU_WAIT_MS);
+    screen = GetDC(0);
+    inked = first_ink(screen, FIRST_ICON_X + 16, FIRST_ICON_Y, FIRST_ICON_X + 40,
+                      FIRST_ICON_Y + 14);
+    right = inked == FIRST_ICON_X + 18 + title_ink(pushed ? FW_BOLD : FW_NORMAL) &&
+            GetPixel(screen, FIRST_ICON_X - 4, FIRST_ICON_Y - 3) == (pushed ? BLACK : WHITE) &&
+            GetPixel(screen, FIRST_ICON_X - 1, FIRST_ICON_Y - 1) == (pushed ? WHITE : FACE) &&
+            GetPixel(screen, FIRST_ICON_X - 1, FIRST_ICON_Y) == FACE &&
+            GetPixel(screen, FIRST_ICON_X - 2, FIRST_ICON_Y) == (pushed ? WHITE : FACE) &&
+            GetPixel(screen, FIRST_ICON_X, FIRST_ICON_Y) == (pushed ? WHITE : BLACK) &&
+            GetPixel(screen, FIRST_ICON_X + 15, FIRST_ICON_Y + 15) == BLACK &&
+            GetPixel(screen, FIRST_ICON_X, FIRST_ICON_Y + 16) == (pushed ? BLACK : FACE);
+    ReleaseDC(0, screen);
+
+    return right;
+}
+
+/*
+ * A task's button shows the icon its window's caption shows: the small one
+ * the window was given, as it changes, and a big one's small picture; and its
+ * face is Explorer's, raised and pushed.
+ */
+static int button_icon_right(void)
+{
+    static unsigned char solid[128];
+    static unsigned char filled[128];
+    void *black;
+    void *white;
+    int right;
+    int index;
+
+    for (index = 0; index < 128; index++) {
+        filled[index] = 0xFF;
+    }
+    black = CreateIcon(GetModuleHandleA(0), 32, 32, 1, 1, solid, solid);
+    white = CreateIcon(GetModuleHandleA(0), 32, 32, 1, 1, solid, filled);
+    SetForegroundWindow(extra[0]);
+    SendMessageA(own_window, WM_SETICON, ICON_BIG, (long) white);
+    right = first_icon() == WHITE;
+    SendMessageA(own_window, WM_SETICON, ICON_SMALL, (long) black);
+    right = right && first_icon() == BLACK && button_face_right(1) && button_face_right(0);
+    SendMessageA(own_window, WM_SETICON, ICON_SMALL, 0);
+    right = right && first_icon() == WHITE;
+    SendMessageA(own_window, WM_SETICON, ICON_BIG, 0);
+    DestroyIcon(black);
+    DestroyIcon(white);
+
+    return right;
+}
+
+/* A button has a tip, the whole title, only where it cuts it (95T:43-52; SA2:70). */
+static int button_tip_right(void)
+{
+    RECT placed;
+    int whole;
+
+    rest_at(FIRST_BUTTON_X, BAR_MIDDLE);
+    whole = !tip_shown(&placed);
+    rest_at(START_X, BAR_MIDDLE);
+    SetWindowTextA(own_window, "SHELL TASK with a title too long for any button");
+    rest_at(FIRST_BUTTON_X, BAR_MIDDLE);
+    whole = whole && tip_shown(&placed) && placed.left == FIRST_BUTTON_X &&
+            placed.right - placed.left > CUT_TIP_LEAST;
+    SetWindowTextA(own_window, TASK_TITLE);
+
+    return whole;
+}
+
 static int tips_right(void)
 {
     RECT placed;
@@ -723,8 +886,14 @@ static unsigned long use_shell(void *shell_process)
     if (band_menu_works(bar)) {
         checks |= APP_SHELL_BAND;
     }
+    if (button_icon_right()) {
+        checks |= APP_SHELL_BUTTON_FACE;
+    }
     if (tips_right()) {
         checks |= APP_SHELL_TIPS;
+    }
+    if (button_tip_right()) {
+        checks |= APP_SHELL_BUTTON_TIP;
     }
     if (start_keys_right()) {
         checks |= APP_SHELL_START_KEYS;

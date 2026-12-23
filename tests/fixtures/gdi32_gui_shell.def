@@ -1,3 +1,10 @@
 LIBRARY GDI32.dll
 EXPORTS
 GetPixel@12
+CreateFontA@56
+SelectObject@8
+DeleteObject@4
+TextOutA@20
+CreateCompatibleDC@4
+CreateCompatibleBitmap@12
+DeleteDC@4

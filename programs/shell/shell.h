@@ -51,8 +51,6 @@ typedef struct
     HINSTANCE instance;
     /* The Start button's, in its own small drawing, which no larger one scaled comes near. */
     HICON logo;
-    /* What a window with no icon of its own shows. */
-    HICON application;
     HGDIOBJ bold;
     HGDIOBJ normal;
     /* Pushed while the Start menu is open. */

@@ -13,7 +13,6 @@ CreateCompatibleBitmap@12
 DeleteDC@4
 DeleteObject@4
 GetTextExtentPoint32A@16
-CreatePatternBrush@4
 BitBlt@36
 TextOutA@20
 CreateSolidBrush@4

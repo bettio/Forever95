@@ -104,7 +104,6 @@ void WinMainCRTStartup(void)
     shell.instance = GetModuleHandleA(0);
     shell.logo = LoadImageA(shell.instance, MAKEINTRESOURCEA(SHELL_ICON_LOGO), IMAGE_ICON,
                             SHELL_LOGO_SIZE, SHELL_LOGO_SIZE, 0);
-    shell.application = LoadIconA(0, IDI_APPLICATION);
     make_fonts();
 
     /* What a maximized window fills stops above the bar (ADR-185). */
