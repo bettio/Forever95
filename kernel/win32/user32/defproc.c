@@ -887,16 +887,16 @@ static void on_nc_double_click(const GuiCall *call, uint32_t hwnd, uint32_t hit,
  * the key, so that it reaches the program as a message it retrieves (Q15NCWIN,
  * altf4). With the focus nowhere, or in another top-level window, the active
  * one has it first; one of a class with CS_NOCLOSE is left alone. PROVISIONAL.
- * A thread that has another thread's window in front of its own closes the one
- * its key went to: Windows 95 keeps an active window for each, and here there
- * is one.
+ * Attached threads have one active window between them (ADR-666). A thread
+ * that has any other's window in front of its own closes the one its key went
+ * to: Windows 95 keeps an active window for each, and here there is one.
  */
 static void close_active(const GuiCall *call, const GuiWindow *window)
 {
     User32Desktop *state = user32_desktop();
     const GuiWindow *active = user32_window(state->active);
     const GuiWindow *focus = user32_window(state->focus);
-    bool in_front = active != NULL && active->owner_tid == window->owner_tid;
+    bool in_front = active != NULL && user32_same_input(active->owner_tid, window->owner_tid);
     const GuiWindow *closing = in_front ? active : gui_window_root(&state->windows, window);
     uint32_t hwnd = closing->hwnd;
 

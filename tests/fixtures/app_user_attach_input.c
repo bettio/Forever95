@@ -11,6 +11,7 @@
  * threads of one say nothing: the other's cursor, which is how a program
  * draws the pointer into a picture of the screen; its focus, active window
  * and capture; what each is told as the focus goes from one to the other;
+ * which window Alt+F4 closes;
  * that one told late undoes nothing done since; a third thread attached to
  * the first; and what the end of one undoes. The program starts itself with
  * "/child", which does what it is sent to do; each has a window with a box in
@@ -24,7 +25,12 @@
 #define WS_CHILD 0x40000000UL
 #define WM_SETFOCUS 0x0007U
 #define WM_KILLFOCUS 0x0008U
+#define WM_SYSKEYDOWN 0x0104U
 #define WM_INITDIALOG 0x0110U
+#define WM_SYSCOMMAND 0x0112U
+#define SC_CLOSE 0xF060U
+#define VK_F4 0x73U
+#define KEY_ALT_HELD 0x20000000L
 #define PM_REMOVE 0x0001U
 #define GW_CHILD 5U
 
@@ -306,6 +312,14 @@ static long __stdcall proc(void *window, unsigned int message, unsigned int wpar
             put(name_of((void *) wparam));
             end_line();
             return 0;
+        case WM_SYSCOMMAND:
+            if ((wparam & 0xFFF0U) == SC_CLOSE) {
+                begin_line(name_of(window));
+                put(" is asked to close");
+                end_line();
+                return 0;
+            }
+            return DefWindowProcA(window, message, wparam, lparam);
         case ASK_SAY:
             say_input("asked,");
             return 0;
@@ -385,6 +399,13 @@ static unsigned long __stdcall third(void *first)
     return 0;
 }
 
+/* The parent's window given Alt+F4 while the child is in front. */
+static void close_key(void)
+{
+    SendMessageA(parent_window, WM_SYSKEYDOWN, VK_F4, KEY_ALT_HELD);
+    pump(SETTLE_MS);
+}
+
 static void focus_between(void)
 {
     say_window("its box given the focus, from", SetFocus(parent_box));
@@ -455,9 +476,11 @@ void mainCRTStartup(void)
     find_windows();
     say_input("before,");
     say_window("nobody given the focus, from", SetFocus(0));
+    close_key();
 
     say_answer("attached", AttachThreadInput(own, started.thread_id, 1));
     say_input("attached,");
+    close_key();
     SetCursor(LoadCursorA(0, IDC_CROSS));
     SendMessageA(child_window, ASK_CAPTURE, 0, 0);
     SendMessageA(child_window, ASK_SAY, 0, 0);
