@@ -13,10 +13,10 @@
  * private call 0xF0E0 (ADR-703), on a machine of its own at 127.0.0.1. A wait
  * ends with what it waits for, among one socket or forty, or with its time;
  * with a close by another thread; for each of the threads that wait for one
- * socket, whatever else each waits for. A program that is ended in a wait
- * leaves nothing. With /restart, named init, the network process ends under a
- * wait and the wait with it. It reports what it found in its exit status
- * (ADR-029).
+ * socket, whatever else each waits for, the first to come first. A program that
+ * is ended in a wait leaves nothing. With /restart, named init, the network
+ * process ends under a wait and the wait with it. It reports what it found in
+ * its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -98,6 +98,14 @@ typedef struct
     uint32_t ready;
     uint32_t error;
 } Waiter;
+
+/* What a thread of its own receives, once there is a byte for it. */
+typedef struct
+{
+    void *thread;
+    uint32_t socket;
+    char byte;
+} Receiver;
 
 static void *start(unsigned long(__stdcall *run)(void *), void *argument)
 {
@@ -279,6 +287,55 @@ static int check_together(void)
     return right;
 }
 
+static unsigned long __stdcall receive_one(void *argument)
+{
+    Receiver *receiver = argument;
+    uint32_t error;
+
+    for (;;) {
+        NetAsk ask = {.op = NET_OP_RECEIVE,
+                      .socket = receiver->socket,
+                      .data = (uint32_t) &receiver->byte,
+                      .length = 1};
+
+        if (net_call(NET_CALL_ASK, &ask) != NET_ERROR_WOULD_BLOCK) {
+            return 0;
+        }
+        net_wait(receiver->socket, NET_STATE_READABLE, NET_WAIT_FOR_EVER, &error);
+    }
+}
+
+/* Two threads receive from one socket: the first byte is the first one's (Q114TWO). */
+static int check_in_turn(void)
+{
+    uint32_t one;
+    uint32_t other;
+    uint32_t sent;
+
+    if (!net_pair(&one, &other)) {
+        return 0;
+    }
+
+    Receiver first = {.socket = other};
+    Receiver second = {.socket = other};
+
+    first.thread = start(receive_one, &first);
+    Sleep(A_WHILE);
+    second.thread = start(receive_one, &second);
+    Sleep(A_WHILE);
+
+    int right = net_send(one, "1", 1, &sent) == 0;
+
+    Sleep(A_WHILE);
+    right = net_send(one, "2", 1, &sent) == 0 && right;
+    finish(first.thread);
+    finish(second.thread);
+    net_ask(NET_OP_CLOSE, one, 0);
+    net_ask(NET_OP_CLOSE, other, 0);
+
+    return right && first.byte == '1' && second.byte == '2';
+}
+
 /* A copy of this program, which waits for a socket for good, and is ended there. */
 static int check_ended(void)
 {
@@ -404,6 +461,7 @@ void mainCRTStartup(void)
         checks |= check_many() ? APP_NET_WAIT_MANY : 0;
         checks |= check_closed() ? APP_NET_WAIT_CLOSED : 0;
         checks |= check_together() ? APP_NET_WAIT_TOGETHER : 0;
+        checks |= check_in_turn() ? APP_NET_WAIT_IN_TURN : 0;
         checks |= check_ended() ? APP_NET_WAIT_ENDED : 0;
         checks |= check_network() ? APP_NET_WAIT_NETWORK : 0;
         checks |= check_refused() ? APP_NET_WAIT_REFUSED : 0;

@@ -111,7 +111,14 @@ void sockets_told(uint32_t owner, const NetReport *report)
 {
     Socket *socket = socket_table_find(&table, owner);
 
-    if (socket != NULL && net_link_learn(&socket->known, report)) {
+    if (socket == NULL) {
+        return;
+    }
+
+    uint32_t before = socket->known.state;
+
+    /* Nobody is woken to find what was so before: those who wait would lose their turn. */
+    if (net_link_learn(&socket->known, report) && socket->known.state != before) {
         tell_changed(socket);
     }
 }

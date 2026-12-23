@@ -4737,6 +4737,7 @@ static void run_winsock_wait_suite(const SuiteContext *context)
         {"wait_many", APP_NET_WAIT_MANY},
         {"wait_closed", APP_NET_WAIT_CLOSED},
         {"wait_together", APP_NET_WAIT_TOGETHER},
+        {"wait_in_turn", APP_NET_WAIT_IN_TURN},
         {"wait_ended", APP_NET_WAIT_ENDED},
         {"wait_network", APP_NET_WAIT_NETWORK},
         {"wait_refused", APP_NET_WAIT_REFUSED},

@@ -3067,6 +3067,7 @@
 #define APP_NET_WAIT_REFUSED 0x0080
 #define APP_NET_WAIT_RESTART 0x0100
 #define APP_NET_WAIT_STACK_BALANCE 0x0200
+#define APP_NET_WAIT_IN_TURN 0x0400
 
 /* winsock.files, one bit per check its program makes (ADR-703). */
 #define APP_NET_FILES_PASS 0x0001

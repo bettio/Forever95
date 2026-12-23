@@ -27108,6 +27108,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: wait_many PASS"
             "CHECK: wait_closed PASS"
             "CHECK: wait_together PASS"
+            "CHECK: wait_in_turn PASS"
             "CHECK: wait_ended PASS"
             "CHECK: wait_network PASS"
             "CHECK: wait_refused PASS"
