@@ -516,6 +516,7 @@
 #define GUI_MEMO_SUITE "gui.memo"
 #define GUI_MEMO_KEYS_SUITE "gui.memo_keys"
 #define GUI_MEMO_MOUSE_SUITE "gui.memo_mouse"
+#define GUI_EDIT_READONLY_SUITE "gui.edit_readonly"
 #define GUI_ABOUT_SUITE "gui.about"
 #define GUI_FRAME_SCREENDUMP_SUITE "gui.frame_screendump"
 #define GUI_GDI_SUITE "gui.gdi"
@@ -11980,6 +11981,18 @@ static const StatusCheck gui_memo_mouse_checks[] = {
 
 #define GUI_MEMO_MOUSE_CHECKS_LEN (sizeof(gui_memo_mouse_checks) / sizeof(gui_memo_mouse_checks[0]))
 
+static const StatusCheck gui_edit_readonly_checks[] = {
+    {"edit_readonly_line", APP_EDIT_READONLY_LINE},
+    {"edit_readonly_lines", APP_EDIT_READONLY_LINES},
+    {"edit_readonly_program", APP_EDIT_READONLY_PROGRAM},
+    {"edit_readonly_line_set", APP_EDIT_READONLY_LINE_SET},
+    {"edit_readonly_lines_set", APP_EDIT_READONLY_LINES_SET},
+    {"edit_readonly_menu", APP_EDIT_READONLY_MENU},
+};
+
+#define GUI_EDIT_READONLY_CHECKS_LEN                                                               \
+    (sizeof(gui_edit_readonly_checks) / sizeof(gui_edit_readonly_checks[0]))
+
 static const StatusCheck gui_uncover_checks[] = {
     {"gui_uncover_show_first", APP_GUI_UNCOVER_SHOW_FIRST},
     {"gui_uncover_show_second", APP_GUI_UNCOVER_SHOW_SECOND},
@@ -15697,6 +15710,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_memo_keys_checks, GUI_MEMO_KEYS_CHECKS_LEN);
     } else if (strcmp(name, GUI_MEMO_MOUSE_SUITE) == 0) {
         run_gui_status_checks(context, gui_memo_mouse_checks, GUI_MEMO_MOUSE_CHECKS_LEN);
+    } else if (strcmp(name, GUI_EDIT_READONLY_SUITE) == 0) {
+        run_gui_status_checks(context, gui_edit_readonly_checks, GUI_EDIT_READONLY_CHECKS_LEN);
     } else if (strcmp(name, GUI_UNCOVER_SUITE) == 0) {
         run_gui_uncover_checks(context);
     } else if (strcmp(name, GUI_FOREIGN_WINDOW_SUITE) == 0) {

@@ -1552,6 +1552,14 @@
 #define APP_MEMO_MOUSE_BUTTON 0x0010
 #define APP_MEMO_MOUSE_CAPTION 0x0020
 
+/* gui.edit_readonly: what a read-only box takes, of either kind, and EM_SETREADONLY. */
+#define APP_EDIT_READONLY_LINE 0x0001
+#define APP_EDIT_READONLY_LINES 0x0002
+#define APP_EDIT_READONLY_PROGRAM 0x0004
+#define APP_EDIT_READONLY_LINE_SET 0x0008
+#define APP_EDIT_READONLY_LINES_SET 0x0010
+#define APP_EDIT_READONLY_MENU 0x0020
+
 /*
  * The gui.uncover test (TG23): two windows of one process, each of
  * Q09EXPOS's steps held to the messages and paints Windows 95 gave it.

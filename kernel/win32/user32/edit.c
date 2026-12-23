@@ -441,6 +441,9 @@ static uint32_t copy(const GuiCall *call, uint32_t hwnd)
 /* A cut sends the box WM_COPY, as a multi-line one does (Q26RBTN, memo_cut). */
 static void cut(const GuiCall *call, uint32_t hwnd)
 {
+    if (user32_edit_read_only(user32_window(hwnd))) {
+        return;
+    }
     user32_send(call, hwnd, WM_COPY, 0, 0, NULL);
 
     GuiWindow *window = user32_window(hwnd);
@@ -457,7 +460,7 @@ static void paste(const GuiCall *call, uint32_t hwnd)
     uint32_t length;
     const char *bytes = user32_clipboard_text(call, &length);
 
-    if (window == NULL || bytes == NULL || length == 0) {
+    if (window == NULL || user32_edit_read_only(window) || bytes == NULL || length == 0) {
         return;
     }
 
@@ -491,7 +494,7 @@ static uint32_t on_char(const GuiCall *call, uint32_t hwnd, uint32_t character)
 {
     GuiWindow *window = user32_window(hwnd);
 
-    if (window == NULL) {
+    if (window == NULL || (character != USER32_EDIT_COPY_KEY && user32_edit_read_only(window))) {
         return 0;
     }
 
@@ -505,7 +508,7 @@ static uint32_t on_char(const GuiCall *call, uint32_t hwnd, uint32_t character)
     }
     /* Ctrl+C, X and V arrive as characters, and act there (Q22MEMO). */
     switch (character) {
-    case 0x03U:
+    case USER32_EDIT_COPY_KEY:
         (void) copy(call, hwnd);
         return 0;
     case 0x18U:
@@ -604,7 +607,7 @@ static uint32_t on_key_down(const GuiCall *call, uint32_t hwnd, uint32_t key)
     case VK_DELETE:
         if (shift) {
             cut(call, hwnd);
-        } else if (delete_range(window, caret, caret + 1)) {
+        } else if (!user32_edit_read_only(window) && delete_range(window, caret, caret + 1)) {
             changed(call, hwnd);
         }
         break;
@@ -973,7 +976,8 @@ static uint32_t on_clear(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindow *window = user32_window(hwnd);
 
-    if (window != NULL && has_selection(window) && delete_range(window, 0, 0)) {
+    if (window != NULL && !user32_edit_read_only(window) && has_selection(window) &&
+        delete_range(window, 0, 0)) {
         changed(call, hwnd);
     }
 
@@ -1090,6 +1094,30 @@ int32_t user32_edit_caret_width(const GfxFace *face)
     GfxFace system = user32_font_face(0);
 
     return gui_font_base_width(&system) > gfx_face_average(face) ? 1 : 2;
+}
+
+/*
+ * What a read-only box refuses is as on Windows 95 (PROVISIONAL): every
+ * character but Ctrl+C, Delete, a cut (which does not even copy), a paste and
+ * a clear. The program's EM_REPLACESEL, EM_UNDO and WM_SETTEXT it takes as any
+ * box does.
+ */
+bool user32_edit_read_only(const GuiWindow *window)
+{
+    return window != NULL && (window->style & ES_READONLY) != 0;
+}
+
+uint32_t user32_edit_set_read_only(uint32_t hwnd, bool read_only)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL) {
+        window->style = read_only ? window->style | ES_READONLY : window->style & ~ES_READONLY;
+        user32_invalidate(window, window->client, true, false);
+        user32_queue_changed(window->owner_tid);
+    }
+
+    return TRUE;
 }
 
 void user32_edit_draw_border(GfxSurface *surface, const GuiRegion *visible, const GuiWindow *window,
@@ -1278,6 +1306,8 @@ uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
         }
         return 0;
     }
+    case EM_SETREADONLY:
+        return user32_edit_set_read_only(hwnd, wparam != 0);
     case WM_CONTEXTMENU:
         return on_context_menu(call, hwnd, lparam);
     case WM_CAPTURECHANGED:

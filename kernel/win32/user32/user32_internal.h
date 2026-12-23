@@ -1250,6 +1250,23 @@ RECT user32_edit_inset(const GuiWindow *window, int32_t line_height);
  */
 int32_t user32_edit_caret_width(const GfxFace *face);
 
+/** @brief The character Ctrl+C makes, the only one a read-only EDIT takes */
+#define USER32_EDIT_COPY_KEY 0x03U
+
+/**
+ * @brief Whether an EDIT of either kind is read-only: a person may only look
+ *        at its text and copy it, while its program changes it as it likes
+ */
+bool user32_edit_read_only(const GuiWindow *window);
+
+/**
+ * @brief EM_SETREADONLY, for an EDIT of either kind: the style given or taken
+ *        away, and the box owed a paint in the colours that go with it
+ *
+ * @return TRUE
+ */
+uint32_t user32_edit_set_read_only(uint32_t hwnd, bool read_only);
+
 /** @brief The border an EDIT made with WS_BORDER draws round @p client, its client where drawn */
 void user32_edit_draw_border(GfxSurface *surface, const GuiRegion *visible, const GuiWindow *window,
                              RECT client);

@@ -18573,6 +18573,40 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A single-line and a multi-line EDIT made read-only: typing, Backspace,
+    # Delete, a cut, a paste and a clear change nothing in either, Ctrl+C
+    # copies, and the program's own changes go in. EM_SETREADONLY takes the
+    # style away and gives it back. Then what their menus offer, and a
+    # password box's.
+    forever95_build_pe_fixture(
+        NAME app_edit_readonly
+        SOURCE app_edit_readonly.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_edit_readonly.def
+        PROFILE minimal
+        OUT_VARIABLE edit_readonly_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.edit_readonly
+        ALSO_CPU 486
+        APP "${edit_readonly_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.edit_readonly"
+            "CHECK: thread_exited PASS"
+            "CHECK: edit_readonly_line PASS"
+            "CHECK: edit_readonly_lines PASS"
+            "CHECK: edit_readonly_program PASS"
+            "CHECK: edit_readonly_line_set PASS"
+            "CHECK: edit_readonly_lines_set PASS"
+            "CHECK: edit_readonly_menu PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     forever95_build_pe_fixture(
         NAME app_gui_about
         SOURCE app_gui_about.c

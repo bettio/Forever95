@@ -1072,7 +1072,7 @@ static void clear(const GuiCall *call, uint32_t hwnd)
 {
     const GuiWindow *window = user32_window(hwnd);
 
-    if (window != NULL) {
+    if (window != NULL && !user32_edit_read_only(window)) {
         delete_range(call, hwnd, selection_start(window), selection_end(window));
     }
 }
@@ -1080,6 +1080,9 @@ static void clear(const GuiCall *call, uint32_t hwnd)
 /* A cut sends the box WM_COPY, then takes the selection out (Q26RBTN, memo_cut). */
 static void cut(const GuiCall *call, uint32_t hwnd)
 {
+    if (user32_edit_read_only(user32_window(hwnd))) {
+        return;
+    }
     user32_send(call, hwnd, WM_COPY, 0, 0, NULL);
     clear(call, hwnd);
 }
@@ -1090,7 +1093,7 @@ static void paste(const GuiCall *call, uint32_t hwnd)
     uint32_t length;
     const char *bytes = user32_clipboard_text(call, &length);
 
-    if (bytes != NULL && length != 0) {
+    if (bytes != NULL && length != 0 && !user32_edit_read_only(user32_window(hwnd))) {
         replace_selection(call, hwnd, bytes, length, GuiTextUndoRecord);
     }
 }
@@ -1101,7 +1104,7 @@ static void erase(const GuiCall *call, uint32_t hwnd, bool forward)
     const GuiWindow *window = user32_window(hwnd);
     const Memo *memo = memo_of(hwnd);
 
-    if (window == NULL || memo == NULL) {
+    if (window == NULL || memo == NULL || user32_edit_read_only(window)) {
         return;
     }
 
@@ -1222,7 +1225,8 @@ static uint32_t on_char(const GuiCall *call, uint32_t hwnd, uint32_t character)
     GuiWindow *window = user32_window(hwnd);
     Memo *memo = memo_of(hwnd);
 
-    if (window == NULL || memo == NULL) {
+    if (window == NULL || memo == NULL ||
+        (character != USER32_EDIT_COPY_KEY && user32_edit_read_only(window))) {
         return 0;
     }
 
@@ -1236,7 +1240,7 @@ static uint32_t on_char(const GuiCall *call, uint32_t hwnd, uint32_t character)
     }
     /* Ctrl+C, X, V and Z arrive as characters, and act there; Ctrl+A is nothing (Q22MEMO). */
     switch (character) {
-    case 0x03U:
+    case USER32_EDIT_COPY_KEY:
         (void) copy(call, hwnd);
         return 0;
     case 0x18U:
@@ -2035,6 +2039,8 @@ static uint32_t handle_message(const GuiCall *call, uint32_t hwnd, uint32_t mess
     case WM_KILLFOCUS:
         (void) on_kill_focus(call, hwnd);
         return 1;
+    case EM_SETREADONLY:
+        return user32_edit_set_read_only(hwnd, wparam != 0);
     case WM_CONTEXTMENU:
         return on_context_menu(call, hwnd, lparam);
     case WM_CHAR:
