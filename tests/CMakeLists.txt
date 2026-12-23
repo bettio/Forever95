@@ -7,33 +7,33 @@
 # it changes only when the scene, the renderer or the font does; a new value
 # is looked at before it goes in (ADR-070).
 # Scene B, U02PAINT's window (ADR-074); inspected as a PNG before it was pinned.
-set(FOREVER95_SCENE_MVP1_SHA256 "46c2191ffcf09df1838f2f06707b6d110b07a064141c315177e7f272d50731e3")
+set(FOREVER95_SCENE_MVP1_SHA256 "1debdf92e1a6298185a6a552eaa60be4728191acad5c072fe69611188f6f6cd9")
 # Scenes C and D, two processes' windows overlapping and the lower one alone
 # again, repainted (ADR-078); both inspected as PNGs before they were pinned.
-set(FOREVER95_SCENE_MVP2_C_SHA256 "d7f05995d58d5f21d9350e417cbccca15c1198eda54225178f8559d6b2e55e02")
-set(FOREVER95_SCENE_MVP2_D_SHA256 "bf7103c90850dd9f08ecb521ff43a7ca800b7c47130aadddd0620bd0d56277aa")
+set(FOREVER95_SCENE_MVP2_C_SHA256 "6b6ed110ac84703ba0943c93e96baa71cf4ce27b1e2d46716bb966106fbb8d6c")
+set(FOREVER95_SCENE_MVP2_D_SHA256 "aab8c81061af9991dfd4e9ac6e9bde3c0539bbb6c538742637a115e815f6aae1")
 # Scene D after the upper process faulted: nothing handed the lower window the
 # foreground back, so only its caption differs.
 # gui.uncover's frame once b is hidden and a has the foreground back.
 # The click scenes (TG25): U06BUTN after its button was clicked, U07BCMD
 # after two clicks, and the lower of two processes' windows clicked to the
 # front; the arrow is in each, where the host left it.
-set(FOREVER95_SCENE_CLICK_BUTTON_SHA256 "ce1284a5fdeff842472c019c2ac628329604a83ff09c3b021087e8de913296ed")
-set(FOREVER95_SCENE_CLICK_COUNT_SHA256 "361584952c3e1283cc0d172a73c92dd1098b8f68f502db4dbda1e4b936688a99")
-set(FOREVER95_SCENE_CLICK_ACTIVATE_SHA256 "22fd0ca951f340a275eef59482c6f52e94cca5036a57a849521d82d0d755f443")
+set(FOREVER95_SCENE_CLICK_BUTTON_SHA256 "a6e09b0bb93838647098a2d8edacbbd14b6f887493c78d3a550df371b1d32590")
+set(FOREVER95_SCENE_CLICK_COUNT_SHA256 "e7ac508ac881b099b083e24c70d4c4ac7ff16c300812fa9c56ae3d2f1c647c65")
+set(FOREVER95_SCENE_CLICK_ACTIVATE_SHA256 "6e50fcf3c01b6419218ad1fb16699114e5aed24e8f00e04b37a52ec2720d9475")
 # The typed scene (TG26): U10KEY with "Hi!" typed into its title, and no
 # cursor, since nothing moved the pointer.
-set(FOREVER95_SCENE_TYPE_SHA256 "0073ab667f32f4c7ebb352b6058aa2ea1b22aa377728b0194d736679202b2ce2")
-set(FOREVER95_SCENE_FOREIGN_WINDOW_SHA256 "bcde652643e92b51f2afcf4c465c4cf937c0410ff717a2d5fbd8238f0adae01e")
-set(FOREVER95_SCENE_FOREIGN_MOVED_SHA256 "c17456c36123d991404adbbc7f138322a3de75cae1d0ed7b6a01c3c32499c087")
+set(FOREVER95_SCENE_TYPE_SHA256 "62cf43e4454ed9f088400e203a99afe914df22a0d8690d8f023d3c5de7f725f5")
+set(FOREVER95_SCENE_FOREIGN_WINDOW_SHA256 "c9a00c951c76b578b0e5a12d1dc41a41aba926bf93a2bc64963b28f0dc4bab66")
+set(FOREVER95_SCENE_FOREIGN_MOVED_SHA256 "bbbbfc5b070ae210a1fa7e07ee4af6f497187866bd8c77b2f0b6574e32fd75de")
 set(FOREVER95_SCENE_CONSOLE_GLYPHS_SHA256 "428a86160b51829ed7fd7a6745371b20e8115f888136fae5f11911cd2830b558")
 set(FOREVER95_SCENE_CONSOLE_TYPED_SHA256 "01fabbb86f5c3a1137569dc0d623188d0aedf91eadd9640dd88d636311e2cf9f")
 set(FOREVER95_SCENE_CONSOLE_MENU_SHA256 "a2e8dcaf33d3928a88e2aa373838e46de52535407f9d1e2351fd5f1bdb27fba6")
 set(FOREVER95_SCENE_CONSOLE_FONTS_6X8_SHA256 "d83486ab38954a50fdf82c3810f1dc31397274806f05572ea2f0cd59689f3073")
 set(FOREVER95_SCENE_CONSOLE_FONTS_10X18_SHA256 "be50348cbdf204c00f1b277cf6d2e1fc0b301b1272f3d01ea3dfc364aca14239")
 set(FOREVER95_SCENE_CONSOLE_FONTS_LIST_SHA256 "0f8180a429401f424935b5b4c1c6dc662e85d2c84126c4c0ccf7ac6aec102c16")
-set(FOREVER95_SCENE_UNCOVER_SHA256 "edf10db8cdefd594578c3e3ae4f9ff4d8c1620366edaaf07ba4e04e03aed96c3")
-set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "91d9e3d061b945da0ae4bb3f8340b9582ffbf7782b2106e9176965c5220f2ee6")
+set(FOREVER95_SCENE_UNCOVER_SHA256 "114cef19a2b6e9152ac5f9e58dc844615285a2f16657abf639549ae21c523013")
+set(FOREVER95_SCENE_MVP2_FAULT_D_SHA256 "5d6bc18a539d477f91af67b401028878b53fce92a5423cfbd97e2d8b1b52994f")
 # The G programs' frames (ADR-092), one each; all inspected as PNGs before
 # they were pinned.
 # The form (ADR-097, ADR-098): U11FORM with "World" typed and Enter pressed,
@@ -57,36 +57,36 @@ set(FOREVER95_SCENE_DIALOG_SHA256 "cff49c77044dd9fc0cdb1dcb4a217bdd98cf1400f7e62
 # Q32SBAR's window with its scroll bar controls as it first waits, and the
 # three kinds of combo box with a list down and a field focused, each looked
 # at as a PNG before it was pinned.
-set(FOREVER95_SCENE_SCROLLBAR_SHA256 "bd02189e5ab903ff2e62a0f5135f3eccfb7e37ffa0071ef4bb151b5cdb9bcab6")
-set(FOREVER95_SCENE_COMBO_SHA256 "43e1aed9aa79c18e1054b1bf926d313ee9e7e4dce4a8a4b2d94133fe58fa0e34")
+set(FOREVER95_SCENE_SCROLLBAR_SHA256 "37e9292a9d5a8c9db3892e7a9f3a60f4222538643e770c5bc183c80968a8fffd")
+set(FOREVER95_SCENE_COMBO_SHA256 "d049d32b7ad92f3369b42f302f0ebfc276b37f5867e2b2842a3291ae035126d2")
 # The owner-drawn controls and the static kinds, looked at as a PNG before it
 # was pinned.
-set(FOREVER95_SCENE_OWNER_DRAW_SHA256 "57c0f53471ee9e47edb2e3c37ce8b769e0e305c687297a87d5f3cd2b6113082c")
-set(FOREVER95_SCENE_TOOL_WINDOW_SHA256 "ab425168e05feaafae80cd23bc31ea6edb6f07f15931fb3404ea802336f31597")
+set(FOREVER95_SCENE_OWNER_DRAW_SHA256 "2aaaa93fb390594e002cfd0de573e72fc3d9041c7d356e9785264e1b6004fc11")
+set(FOREVER95_SCENE_TOOL_WINDOW_SHA256 "900a20b24156ea00a5c18a78ff65e03652e5caef4146c8ec42179824b66c4103")
 # ShellAboutA's box over its owner, looked at as a PNG before it was pinned.
-set(FOREVER95_SCENE_ABOUT_BOX_SHA256 "b33112116aa5387b4d3b496c43e86589cf3868edac9ed49059d3f3deaaf7cf9b")
-set(FOREVER95_SCENE_BROWSE_BOX_SHA256 "fb4015c2a0aa027909601ba3ec9de29101f5d4ef7a511595380837c1c00d1f5b")
+set(FOREVER95_SCENE_ABOUT_BOX_SHA256 "d14c05d0e5fe658eb598d4f54e5319f611ddee632a4dc1ea56489e6cdfa09646")
+set(FOREVER95_SCENE_BROWSE_BOX_SHA256 "6b4438710fb486f347121a00e2092cce5d401dae8269a352b0079ec41ba96eda")
 # A window sized by the size box between its child's bars, looked at as a PNG
 # before it was pinned.
-set(FOREVER95_SCENE_GRIP_SHA256 "b4e2f3e1797cc639673afeba61e11797478366efe234545610692c5f4f0c900a")
-set(FOREVER95_SCENE_GDI_G01LINE_SHA256 "551244f1fe352f4958775ed84116dfcccf812fe65d52289073b58d497d20cb1d")
-set(FOREVER95_SCENE_GDI_G02RECT_SHA256 "f8a2191cc41d78d23b903f932ad64a1e71b1013ee44a2f9ebf3d267fa8dd4478")
-set(FOREVER95_SCENE_GDI_G03ELPS_SHA256 "38c49970a290050a54a09311c9ce6914096a9a6269c0ec5feac8ffa76ac902f4")
-set(FOREVER95_SCENE_GDI_G04TEXT_SHA256 "907f99de5199e561483e071a4eb67f48a25b6a757ed06775aff7e7bfd8a42d2c")
-set(FOREVER95_SCENE_GDI_G05PEN_SHA256 "0d7802e47aff8bd9de16647b95f3ff97596b611c6c15deb209a32e04f7ac3dac")
-set(FOREVER95_SCENE_GDI_G06BRSH_SHA256 "f191ee1fcc40dccb929c838f1d78f1b2231a4d05061aac1e07e90c0649911429")
-set(FOREVER95_SCENE_GDI_G08TCOL_SHA256 "b96ce6324907274a3490c3a6746a381846deb6f746d460b54571b74c4303f14b")
-set(FOREVER95_SCENE_GDI_G15OBJ_SHA256 "843e2fc34bdbfdb4de3fa6ce4a50e26bea4dcbd8f56fd185dd4fc637146a6466")
-set(FOREVER95_SCENE_DRAG_SHA256 "327f4918a06ea777932b298bdcfdecbea334096ff98192db9054bc76d70a2214")
-set(FOREVER95_SCENE_SIZE_SHA256 "27d2af9434f807e521ecb00934295e7d2bcaba91d0d57c33a097017ef5eabb3e")
-set(FOREVER95_SCENE_CLOSE_MISS_SHA256 "77699d98b9cb76a25f9bed8602a034db827ba35bdf68ef2316b3f28aaa15f352")
-set(FOREVER95_SCENE_MAXIMIZE_SHA256 "20c811e3408ae574313736fed2a3d30d75c67ce2903ced9980d6abea589003cc")
-set(FOREVER95_SCENE_RESTORE_SHA256 "91baf39d5eee86e70bd300a0d0798ab05a2c74de777e848f7cf18ce7b365c2d8")
-set(FOREVER95_SCENE_FORM_SHA256 "886dbb41c4794f2a9064a3d6b2bb24ed6085cb8c9cc8a4caf69488ff79164748")
-set(FOREVER95_SCENE_CURSOR_DESKTOP_SHA256 "fc33d4b3889945cb7e837a229fd9aabf93e1ad9c709c68154b6fb2c2029923dd")
-set(FOREVER95_SCENE_CURSOR_KEY_SHA256 "08e76d74b50ca35748d30616a0c29e5bc2e49b5c9cc92f5b60d1848e34fc786a")
-set(FOREVER95_SCENE_CURSOR_KEY_MOVE_SHA256 "7e0b08c358ab7f0c14a1db0d7d6d29123d4386f469b541ee0dfea001e8b539b7")
-set(FOREVER95_SCENE_CURSOR_KEY_SIZE_SHA256 "f0bb57c308b8b5a0c0a081bf88cf76db70a2debaa2fbee6a9f423185d60ccf0f")
+set(FOREVER95_SCENE_GRIP_SHA256 "f5397a537b0d4b252a9e2ed7ffb49e1720aaeb9492fbc2d454e31536d29db8c0")
+set(FOREVER95_SCENE_GDI_G01LINE_SHA256 "b801cdcb5c665e85bda81da101a087931cc9af3f581f584adc2c7fb5cb8eca64")
+set(FOREVER95_SCENE_GDI_G02RECT_SHA256 "251ddaee65904523d579b16bac73d4cca327e43d735004e767108d0ce0b44726")
+set(FOREVER95_SCENE_GDI_G03ELPS_SHA256 "fe5f2c7534927dad4c4c16ae9760f8543716ee72e9577a0f2fd2abe46fe5857d")
+set(FOREVER95_SCENE_GDI_G04TEXT_SHA256 "bf5e7d9d77b2ab522f32e40da8deb1f1162d22489e9acc78d4d69c6a96cea193")
+set(FOREVER95_SCENE_GDI_G05PEN_SHA256 "8633420d827a5a06bd76f2a57ace865fe77ce430729fd916b9348955984354a8")
+set(FOREVER95_SCENE_GDI_G06BRSH_SHA256 "0a23391cfa20398ec19ee22e528dd3042819ff1c19823e00609ee8f185261e4c")
+set(FOREVER95_SCENE_GDI_G08TCOL_SHA256 "1f6a8dc82c575dc74ea2ecf8d08db1bf1361a8fd44afb7bca3299dd98f522561")
+set(FOREVER95_SCENE_GDI_G15OBJ_SHA256 "4dca18f2e2a7f505d9d573c121b947e897a067e6c816781395c27cfcc0ee0de6")
+set(FOREVER95_SCENE_DRAG_SHA256 "d1f0682b70fada13d383a9e5d37ffe3c7967571d773dd74835b763500915605f")
+set(FOREVER95_SCENE_SIZE_SHA256 "42bef0dc156e09efab3a7f18ea73a18533431477b459d2b8a010eb83684b0bac")
+set(FOREVER95_SCENE_CLOSE_MISS_SHA256 "1203835ad0198f29c90e088ab3401dfe637f970873a8417a9e7ef17cd7f0e7c5")
+set(FOREVER95_SCENE_MAXIMIZE_SHA256 "cf7708cdad63b174f1f1e8e3c01a7ce90ccd03f0a2269464c6615c198c0288a8")
+set(FOREVER95_SCENE_RESTORE_SHA256 "488b4341b7bffe991c4885ee3bea29ddf9d7a92c1ef6de14ad2908b3fc52bfd5")
+set(FOREVER95_SCENE_FORM_SHA256 "237efc5976ff85f7862d2d964d201e4e93a4e829cb0102a0e02d36cdd1ac5df0")
+set(FOREVER95_SCENE_CURSOR_DESKTOP_SHA256 "4d18fce8e6a55948076f3cbd282fd6f33627334b3bcb00b2d2362e61f0a2481c")
+set(FOREVER95_SCENE_CURSOR_KEY_SHA256 "7ae5fab53bc7a771d271f1d735333181f2377a1a7b59a43bb7fb2d80c5a0470e")
+set(FOREVER95_SCENE_CURSOR_KEY_MOVE_SHA256 "6807dea22c6e5f5a737ea3ac57bf62d24ecf981403812e2078b3ae7917f3dff9")
+set(FOREVER95_SCENE_CURSOR_KEY_SIZE_SHA256 "09473ae79193f9805f4e86254f5e6e5aee0f6b5c26931dbe81f37ac0a63789b3")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
 set(FOREVER95_SCENE_SETUP_SHA256 "b11a1304257df35742b0cd9d5e924a65dee76018d7981971c0795442c9560c17")
 set(FOREVER95_SCENE_SETUP_COMPONENTS_SHA256 "d5acb6ae25da74056829aefd02dfe6519040e1fd71bf488fb5a5aecb8b824941")
@@ -14042,7 +14042,7 @@ if(FOREVER95_GUI)
             "mcrc=0xA08D1B95|color=32,32|cbpp=32|ccrc=0x6C38327A"
             "mcrc=0x7F320977|color=32,32|cbpp=32|ccrc=0xDA9592C3"
             "mcrc=0xD2906096|color=32,32|cbpp=32|ccrc=0x3BD59E07"
-            "mcrc=0xCFA3A0C1|color=32,32|cbpp=32|ccrc=0x5274B93D"
+            "mcrc=0x570DA0FC|color=32,32|cbpp=32|ccrc=0xE7475E6D"
             "f=arrow|h=set|icon=0|hot=0,0|mask=32,64|mcrc=0x2A0506E3"
             "f=arrow|h=set|icon=0|hot=0,0|mask=32,64|mcrc=0x7AF5CF83"
             "f=ibeam|h=set|icon=0|hot=15,16|mask=32,64|mcrc=0xA7E03D51"
@@ -17797,7 +17797,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # then a character to the right. The bars' line says so, and the frame
     # was looked at before it was pinned.
     set(FOREVER95_SCENE_MEMO_SCROLL_SHA256
-        "ee9de684e58b8dab2751590227ac6e84f2cdf7add91216e72e445abaa6c79fb6")
+        "dbb1209859e53e574850b88660f78bb35284807976272d3c6c2b1066ea2ca353")
     set(memo_scrolled "GUI_CHILD_SCROLL: id=0000000F v=0,29,6,15 h=0,204,182,7")
     forever95_add_qemu_test(
         NAME gui.memo_scroll
@@ -17842,7 +17842,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE edit_context_fixture)
 
     set(FOREVER95_SCENE_EDIT_CONTEXT_SHA256
-        "7ddfbaa68b40696a3823572578cb3c89fb1b74b0480af8e3bf533df808d065a5")
+        "34653af09fbfdb221adb366bd81f60aeaac543334d1f94736eb9292303bbbfa5")
     set(edit_context_text "GUI_CHILD_TEXT: id=0000000F text=alpha beta gamma")
     forever95_add_qemu_test(
         NAME gui.edit_context
@@ -17878,7 +17878,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # parent's system menu, and Down selects Move; the frame is held with
     # the menu open, then Esc twice ends it. Pinned after looking at it.
     set(FOREVER95_SCENE_KEYBOARD_MENU_SHA256
-        "e7d1070e7bcb2f9ae493dacbceb0c1ef73b731712b764ac1214ce7a6450bba5a")
+        "8473f3872ce3c8a980f4cb81893d704c8569377ba0b91ed89d974904b68c0b37")
     forever95_add_qemu_test(
         NAME gui.keyboard_menu
         DIRECT
@@ -20731,7 +20731,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # maximized, as the traces do not show it: the child's icon and buttons in
     # the menu bar and its name in the title. Pinned after looking at it.
     set(FOREVER95_SCENE_MDI_FRAME_SHA256
-        "b1eaf0e9b08de73d1cd3d6a1b041bd29514a7ccb764a97e6716de9ddb5e4a31e")
+        "cb0805e575fff1c0192af683e13641618da19a8de14243b903b14f8739dbe0cd")
     forever95_build_pe_fixture(
         NAME app_gui_mdi
         SOURCE app_gui_mdi.c
@@ -25514,8 +25514,8 @@ else()
 endif()
 
 # The Windows 95 assets path (tools/win95-assets.sh, FOREVER95_WIN95_ASSETS),
-# held without Windows 95: an NE file of my own carrying the project's icons
-# and a cursor is extracted and read back pixel for pixel.
+# held without Windows 95: an NE file of my own carrying icons and the
+# project's arrow is extracted and read back pixel for pixel.
 add_test(NAME tools.ne_resources
     COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_ne_resources.py"
             "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_SOURCE_DIR}/kernel/gfx")
@@ -25534,10 +25534,13 @@ set_tests_properties(tools.icon_art PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "icon_art: PASS")
 
-# Forever95's ribbon: branding/'s files are as its SHA256SUMS has them.
+# Forever95's ribbon: branding/'s files are as its SHA256SUMS has them, and
+# each copy drawn as character art is the PNG of its size.
 add_test(NAME tools.brand_art
     COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_brand_art.py"
-            "${CMAKE_SOURCE_DIR}/branding" "${CMAKE_SOURCE_DIR}/tools")
+            "${CMAKE_SOURCE_DIR}/branding" "${CMAKE_SOURCE_DIR}/tools"
+            "16=${CMAKE_SOURCE_DIR}/kernel/gfx/icons/winlogo16.txt"
+            "32=${CMAKE_SOURCE_DIR}/kernel/gfx/icons/winlogo.txt")
 set_tests_properties(tools.brand_art PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "brand_art: PASS")

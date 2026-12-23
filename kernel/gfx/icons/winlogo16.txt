@@ -1,16 +1,22 @@
+k #17191C
+r #E65B4F
+a #F2C14E
+f #64AA76
+s #579CCB
+
 ................
 ................
-.kkkkkkkkkkkkkk.
-.kCCCCCCCCCCCCk.
-.kCCCCCCCCCCCCk.
-.kkkkkkkkkkkkkk.
-.kwwwwwwwwwwwwk.
-.kwwwwwwwwwwwwk.
-.kwwwwwwwwwwwwk.
-.kwwwwwwwwwwwwk.
-.kwwwwwwwwwwwwk.
-.kwwwwwwwwwwwwk.
-.kwwwwwwwwwwwwk.
-.kkkkkkkkkkkkkk.
+................
+...kkk....kkk...
+..krrakkkkfssk..
+.krrraakfffsssk.
+.krrkkakffkkssk.
+.krk..kafk..ksk.
+.krk..kafk..ksk.
+.krrkkaakfkkssk.
+.krrraaakffsssk.
+..krrakkkkfssk..
+...kkk....kkk...
+................
 ................
 ................

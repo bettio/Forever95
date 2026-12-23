@@ -4,14 +4,13 @@
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 """The Windows 95 assets path, without Windows 95.
 
-Builds a small NE executable around the project's own pictures: an icon as
-a 16-colour DIB with its mask, in a group beside its 16x16 picture and in
-another group alone, and the arrow cursor in a group cursor with its hot
-spot, and a 4-bit bitmap kept run-length coded beside it. Then extracts the
-groups with ne_resources.py and reads the results back with icon_gen.py:
-every pixel, and the hot spot, must come back as the character art says,
-and the bitmap's rows uncompressed. A file that is not NE, and a group that
-is not there, must be refused.
+Builds a small NE executable: an icon as a 16-colour DIB with its mask, in a
+group beside its 16x16 picture and in another group alone, and the
+project's arrow in a group cursor with its hot spot, and a 4-bit bitmap kept
+run-length coded beside it. Then extracts the groups with ne_resources.py
+and reads the results back with icon_gen.py: every pixel, and the hot spot,
+must come back as it went in, and the bitmap's rows uncompressed. A file
+that is not NE, and a group that is not there, must be refused.
 
   test_ne_resources.py TOOLS_DIR ART_DIR
 """
@@ -29,6 +28,17 @@ def load(directory, name):
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
+
+
+def standard_icon(gen, size):
+    """An icon in all of the 16 standard colours, as USER.EXE's are, clear along its edge."""
+    colours = sorted(set(gen.PALETTE.values()))
+    icon = gen.Picture(size, size, (size // 2, size // 2), False, 4)
+    for y in range(1, size - 1):
+        for x in range(1, size - 1):
+            icon.mask[y][x] = 0
+            icon.xor[y][x] = colours[(x + 3 * y) % len(colours)]
+    return icon
 
 
 def dib_of(gen, picture):
@@ -110,10 +120,7 @@ def main():
     gen = load(tools, "icon_gen")
     failures = []
 
-    # The window logo's pictures, which are drawn in the 16 standard colours, as USER.EXE's
-    # icons are; the application's are in colours of their own (ADR-299).
-    large = gen.icon_from_art(os.path.join(art, "icons", "winlogo.txt"), 32)
-    small = gen.icon_from_art(os.path.join(art, "icons", "winlogo16.txt"), 16)
+    large, small = standard_icon(gen, 32), standard_icon(gen, 16)
     arrow = gen.cursor_from_art(os.path.join(art, "cursors", "arrow.txt"))
     large_dib, small_dib, arrow_dib = dib_of(gen, large), dib_of(gen, small), dib_of(gen, arrow)
     # 8 by 2 at 4 bits: a run of three 1s, one of two 2s, then three as they are, 3 4 5,

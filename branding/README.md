@@ -62,6 +62,15 @@ their margin inside.
 - It does not stand in for an ordinary picture. It means Forever95, so a document, a program or a
   setting has a picture of its own.
 
+## Where it is shown
+
+- in the caption of a window with no icon of its own, in the box Alt+Tab brings, in the About box
+  and in the Shut Down box: `kernel/gfx/icons/winlogo.txt` and `winlogo16.txt`, the system's logo,
+  which a program gets as IDI_WINLOGO.
+
+The `.txt` files are character art, a letter a pixel. The test `tools.brand_art` compares each with
+the PNG of its size; a new one is named in its command, in `tests/CMakeLists.txt`.
+
 ## Licence
 
 The files here are under Forever95's own licence, Apache-2.0 OR LGPL-2.1-or-later. It covers the

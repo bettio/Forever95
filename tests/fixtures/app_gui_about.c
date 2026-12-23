@@ -303,8 +303,12 @@ static int controls_right(void *box)
            (GetWindowLongA(box, GWL_EXSTYLE) & 0x10000UL) != 0;
 }
 
-/* The icon's middle is drawn and its corner shows the box through it. */
-static int icon_shown(void *box)
+/*
+ * The icon is drawn y pixels down its middle and its corner shows the box
+ * through it. Windows 95's exclamation mark has the box's own gray halfway
+ * down, and the ribbon nothing below its crossing, so each names its place.
+ */
+static int icon_shown(void *box, int y)
 {
     void *hdc = GetDC(box);
     int shown;
@@ -312,7 +316,7 @@ static int icon_shown(void *box)
     if (hdc == 0) {
         return 0;
     }
-    shown = GetPixel(hdc, ICON_LEFT + ICON_SIZE / 2, ICON_TOP + ICON_SIZE * 3 / 4) != FACE_COLOR &&
+    shown = GetPixel(hdc, ICON_LEFT + ICON_SIZE / 2, ICON_TOP + y) != FACE_COLOR &&
             GetPixel(hdc, ICON_LEFT, ICON_TOP) == FACE_COLOR;
     ReleaseDC(box, hdc);
 
@@ -424,7 +428,7 @@ static int about_box(void *owner, void *box)
     }
     if (icon == 0 || IsWindowVisible(icon) || SendMessageA(icon, STM_GETICON, 0, 0) != 0 ||
         !GetWindowRect(icon, &icon_rect) || icon_rect.right != icon_rect.left ||
-        icon_rect.bottom != icon_rect.top || !icon_shown(box)) {
+        icon_rect.bottom != icon_rect.top || !icon_shown(box, ICON_SIZE / 2)) {
         return 0;
     }
 
@@ -453,7 +457,7 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
             long_text_last_ink =
                 last_line_ink(text, rect.right - rect.left, rect.bottom - rect.top);
         }
-        icon_drawn = icon_shown(box) && controls_right(box);
+        icon_drawn = icon_shown(box, ICON_SIZE * 3 / 4) && controls_right(box);
         /* Owned by the window it was asked for, its text control answering all of its text. */
         long_box_owned = GetWindow(box, GW_OWNER) == hwnd;
         long_box_whole = whole_text(text);

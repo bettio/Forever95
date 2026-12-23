@@ -37,6 +37,7 @@
 #define SHADOW GFX_RGB(0x80, 0x80, 0x80)
 #define BLACK GFX_RGB(0x00, 0x00, 0x00)
 #define NAVY GFX_RGB(0x00, 0x00, 0x80)
+#define RIBBON_INK GFX_RGB(0x17, 0x19, 0x1C)
 #define TEAL GFX_RGB(0x00, 0x80, 0x80)
 
 static uint32_t storage[WIDTH * HEIGHT];
@@ -188,8 +189,8 @@ static void test_caption(void)
     expect_pixel("activation repaints it navy", 300, 50, NAVY);
 
 #if !FOREVER95_WIN95_ICONS
-    /* The logo's own picture, which a local build replaces with Windows 95's. */
-    expect_pixel("the system menu's icon, before the title", 55, 47, BLACK);
+    /* The ribbon's lowest ink, which a local build replaces with Windows 95's logo. */
+    expect_pixel("the system menu's icon, before the title", 56, 57, RIBBON_INK);
 #endif
     expect_pixel("the caption around the icon", 45, 45, NAVY);
     for (int32_t y = 44; y < 62; y++) {
@@ -205,7 +206,7 @@ static void test_caption(void)
 
     window.ex_style = WS_EX_DLGMODALFRAME;
     gui_paint_caption(&surface, &window, "U02PAINT", true, caption_icon(), &whole);
-    expect_pixel("a modal frame's caption has no icon", 55, 47, NAVY);
+    expect_pixel("a modal frame's caption has no icon", 56, 57, NAVY);
     expect_pixel("its title's U, 2 pixels in", 47, 48, WHITE);
 }
 
