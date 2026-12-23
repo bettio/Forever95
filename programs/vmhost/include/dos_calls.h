@@ -77,4 +77,10 @@ static inline bool dos_path_at(Vm *vm, uint16_t segment, uint32_t offset, char *
     return false;
 }
 
+/**
+ * @brief dos_path_at's path as the calls from before long names take it: each
+ *        part in capitals, cut to eight characters and three after its dot
+ */
+bool dos_name_at(Vm *vm, uint16_t segment, uint32_t offset, char *path);
+
 #endif /* _VMHOST_DOS_CALLS_H_ */

@@ -677,7 +677,7 @@ static cpu_next_t exec(DosProcesses *processes, Vm *vm, Dos *dos, DosMemory *mem
     if (how != EXEC_RUN && how != EXEC_LOAD && how != EXEC_OVERLAY) {
         return dos_fail(regs, ERROR_INVALID_FUNCTION);
     }
-    if (!dos_path_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, path)) {
+    if (!dos_name_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, path)) {
         return dos_fail(regs, ERROR_PATH_NOT_FOUND);
     }
     read_far(vm, regs->es, (uint16_t) (regs->ebx & DOS_OFFSET_MASK), block, sizeof(block));

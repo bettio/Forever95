@@ -204,7 +204,7 @@ static cpu_next_t open_file(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t kind)
 
     uint8_t mode = kind == DosOpenExisting ? (uint8_t) (regs->eax & 0xFFU) : 0U;
 
-    if (!dos_path_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, path) ||
+    if (!dos_name_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, path) ||
         !dos_open_path(vm, dos, path, kind, mode, (uint16_t) (regs->ecx & DOS_OFFSET_MASK), &handle,
                        &error)) {
         return dos_fail(regs, error);
@@ -639,7 +639,7 @@ static cpu_next_t on_path(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t function)
     uint16_t attributes = (uint16_t) (regs->ecx & DOS_OFFSET_MASK);
     bool ok;
 
-    if (!has_files(dos) || !dos_path_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, path)) {
+    if (!has_files(dos) || !dos_name_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, path)) {
         return dos_fail(regs, DOS_ERROR_FILE_NOT_FOUND);
     }
     switch (function) {
@@ -657,7 +657,7 @@ static cpu_next_t on_path(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t function)
         }
         break;
     default:
-        ok = dos_path_at(vm, regs->es, regs->edi & DOS_OFFSET_MASK, to) &&
+        ok = dos_name_at(vm, regs->es, regs->edi & DOS_OFFSET_MASK, to) &&
              dos->os->path_rename(dos->os_context, path, to, &error);
         break;
     }

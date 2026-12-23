@@ -966,6 +966,34 @@ static void test_true_name(void)
     strcpy(current_dir, "D16");
 }
 
+/* What the host is asked for when a call from before long names is given one, 4Eh for them all. */
+static void test_old_names(void)
+{
+    static const struct
+    {
+        const char *given;
+        const char *asked;
+    } names[] = {
+        {"misc/gnuchess.lang", "MISC/GNUCHESS.LAN"},
+        {"c:\\A longfolder.name\\..\\eightlet.ext", "c:\\A LONGFO.NAM\\..\\EIGHTLET.EXT"},
+        {"..\\.\\ninechars", "..\\.\\NINECHAR"},
+        {"C:nine_char.t", "C:NINE_CHA.T"},
+        {"\\\\one.two.three\\", "\\\\ONE.TWO\\"},
+        {"*wild.te*t", "*.TE*"},
+        {"nothing_after.", "NOTHING_."},
+        {"", ""},
+    };
+    GuestRegs regs = start_files(0x4E00, "");
+
+    dos_start(&vm, &dos, &with_dirs, &drive, dos.psp);
+    for (uint32_t at = 0; at < sizeof(names) / sizeof(names[0]); at++) {
+        memset(searched, 0, sizeof(searched));
+        cpu_write(&vm, regs.ds, 0x280, names[at].given, (uint32_t) strlen(names[at].given) + 1U);
+        call(&regs, 0x4E00, 0, 0, 0x280);
+        host_expect_string("a name cut", searched, names[at].asked);
+    }
+}
+
 /*
  * 11h and 12h: names an FCB's name matches, into the DTA as an FCB and its
  * directory entry; with an extended FCB's label attribute alone, the label
@@ -1145,6 +1173,7 @@ void test_vmhost_dos(void)
     test_volume();
     test_fcb_find();
     test_true_name();
+    test_old_names();
     test_writes();
     test_version();
     test_vectors();

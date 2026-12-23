@@ -197,7 +197,7 @@ static cpu_next_t find_first(Vm *vm, Dos *dos, GuestRegs *regs)
     uint8_t attributes = (uint8_t) (regs->ecx & 0xFFU);
 
     if (!has(dos->os->find_first) ||
-        !dos_path_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, pattern)) {
+        !dos_name_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, pattern)) {
         return dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
     }
 
@@ -470,11 +470,93 @@ static cpu_next_t current_directory(Vm *vm, Dos *dos, GuestRegs *regs, bool long
 #define TRUENAME_SIZE 128U
 /* "X:\\", which no ".." goes past. */
 #define TRUENAME_ROOT 3U
+#define NAME_SIZE 8U
+#define EXTENSION_SIZE 3U
+
+static bool is_separator(char c)
+{
+    return c == '\\' || c == '/';
+}
+
+/*
+ * A path's part of @p size characters as a DOS from before long names knows
+ * it, after @p length bytes of @p result, which may be the part's own path: in
+ * capitals, cut to eight characters and to three after its dot. A '*' stands
+ * for the rest of its half, as in a search's template, and nothing counts from a
+ * second dot on (both PROVISIONAL). The new length, @p limit at most.
+ */
+static uint32_t add_name(char *result, uint32_t length, uint32_t limit, const char *part,
+                         uint32_t size)
+{
+    uint32_t room = NAME_SIZE;
+    bool dotted = false;
+
+    for (uint32_t i = 0; i < size && length < limit; i++) {
+        char c = part[i];
+
+        if (c == '.') {
+            if (dotted) {
+                break;
+            }
+            dotted = true;
+            room = EXTENSION_SIZE;
+            result[length++] = c;
+        } else if (room != 0) {
+            result[length++] = c >= 'a' && c <= 'z' ? (char) (c - 'a' + 'A') : c;
+            room = c == '*' ? 0U : room - 1U;
+        }
+    }
+
+    return length;
+}
+
+/*
+ * The calls from before long names (3Ch, 3Dh, 41h, 4Bh, 4Eh and their like)
+ * look for a long name's first eight and three characters, and make a file
+ * under them: GNU Chess opens "misc/gnuchess.lang" and its disk has
+ * GNUCHESS.LAN. Windows 95's 60h was seen to cut so (D2's C3.1); that these
+ * cut as it does is PROVISIONAL. Parts that are all dots stay.
+ */
+bool dos_name_at(Vm *vm, uint16_t segment, uint32_t offset, char *path)
+{
+    uint32_t from = 0;
+    uint32_t to = 0;
+
+    if (!dos_path_at(vm, segment, offset, path)) {
+        return false;
+    }
+    if (path[0] != '\0' && path[1] == ':') {
+        from = 2;
+        to = 2;
+    }
+    while (path[from] != '\0') {
+        uint32_t size = 0;
+        bool dots = true;
+
+        while (path[from + size] != '\0' && !is_separator(path[from + size])) {
+            dots = dots && path[from + size] == '.';
+            size++;
+        }
+        if (dots) {
+            /* The separator goes with them, or alone when no part is before it. */
+            size += path[from + size] != '\0' ? 1U : 0U;
+            for (uint32_t i = 0; i < size; i++) {
+                path[to++] = path[from + i];
+            }
+        } else {
+            to = add_name(path, to, DOS_PATH_SIZE, &path[from], size);
+        }
+        from += size;
+    }
+    path[to] = '\0';
+
+    return true;
+}
 
 /*
  * @p text's parts after @p length bytes of @p result: "." left out, ".."
- * taking the last part away, every other part in capitals, cut to eight
- * characters and to three after its first dot. The new length.
+ * taking the last part away, every other part as add_name cuts it. The new
+ * length.
  */
 static uint32_t add_parts(char *result, uint32_t length, const char *text)
 {
@@ -504,28 +586,7 @@ static uint32_t add_parts(char *result, uint32_t length, const char *text)
         if (length > TRUENAME_ROOT && length + 1U < TRUENAME_SIZE) {
             result[length++] = '\\';
         }
-
-        uint32_t base = 0;
-        uint32_t extension = 0;
-        bool dotted = false;
-
-        for (uint32_t i = 0; i < size && length + 1U < TRUENAME_SIZE; i++) {
-            char c = part[i];
-
-            if (c >= 'a' && c <= 'z') {
-                c = (char) (c - 'a' + 'A');
-            }
-            if (c == '.' && !dotted) {
-                dotted = true;
-                result[length++] = '.';
-            } else if (!dotted && base < 8U) {
-                result[length++] = c;
-                base++;
-            } else if (dotted && c != '.' && extension < 3U) {
-                result[length++] = c;
-                extension++;
-            }
-        }
+        length = add_name(result, length, TRUENAME_SIZE - 1U, part, size);
     }
 
     return length;
@@ -581,7 +642,7 @@ static cpu_next_t on_directory(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t functi
                                                      : function == 0x3A ? dos->os->dir_remove
                                                                         : dos->os->dir_set;
 
-    if (!has(call) || !dos_path_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, path)) {
+    if (!has(call) || !dos_name_at(vm, regs->ds, regs->edx & DOS_OFFSET_MASK, path)) {
         return dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
     }
 
@@ -659,8 +720,7 @@ static cpu_next_t temporary_file(Vm *vm, Dos *dos, GuestRegs *regs)
         return dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
     }
     given = length;
-    if (length != 0 && path[length - 1U] != '\\' && path[length - 1U] != '/' &&
-        path[length - 1U] != ':') {
+    if (length != 0 && !is_separator(path[length - 1U]) && path[length - 1U] != ':') {
         path[length++] = '\\';
     }
     if (has(dos->os->local_time)) {

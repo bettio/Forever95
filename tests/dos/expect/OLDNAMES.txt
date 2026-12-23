@@ -1,0 +1,34 @@
+=OLDNAMES:39|name=C:\longdirectory.extension|cf=0
+=OLDNAMES:3B|name=C:\longdirectory.extension|cf=0
+=OLDNAMES:47|directory=LONGDIRE.EXT
+=OLDNAMES:3C|name=longfilename.text|cf=0
+=OLDNAMES:holds|name=LONGFILE.TEX|other=
+=OLDNAMES:3D|name=longfilethatwas.textual|cf=0
+=OLDNAMES:reads|text=one
+=OLDNAMES:3D|name=C:/longdirectory.extension/longfilename.text|cf=0
+=OLDNAMES:reads|text=one
+=OLDNAMES:3D_two_dots|name=longfilename.text.old|cf=0
+=OLDNAMES:reads|text=one
+=OLDNAMES:3D|name=longfil.text|cf=1|ax=0002
+=OLDNAMES:5B|name=longfilename.tex|cf=1|ax=0050
+=OLDNAMES:43|name=longfilename.text|cf=0|attributes=0020
+=OLDNAMES:56|name=othernamenow.moved|cf=0
+=OLDNAMES:holds|name=OTHERNAM.MOV|other=
+=OLDNAMES:4E|name=*.moved|cf=0|found=OTHERNAM.MOV
+=OLDNAMES:4E|name=othern*now.m*d|cf=0|found=OTHERNAM.MOV
+=OLDNAMES:4E|name=*.move.d|cf=0|found=OTHERNAM.MOV
+=OLDNAMES:716C|name=A long name.text|cf=0
+=OLDNAMES:holds|name=OTHERNAM.MOV|other=
+=OLDNAMES:holds|name=A long name.text|other=ALONGN~1.TEX
+=OLDNAMES:3D|name=A long name.text|cf=1|ax=0002
+=OLDNAMES:3D|name=alongn~1.text|cf=0
+=OLDNAMES:reads|text=
+=OLDNAMES:4E|name=*.text|cf=0|found=ALONGN~1.TEX
+=OLDNAMES:3C|name=tinyprogram.command|cf=0
+=OLDNAMES:4B|name=tinyprogram.command|cf=0|returned=002A
+=OLDNAMES:41|name=othernamenow.moved|cf=0
+=OLDNAMES:41|name=alongn~1.text|cf=0
+=OLDNAMES:41|name=tinyprogram.command|cf=0
+=OLDNAMES:3B|name=C:\|cf=0
+=OLDNAMES:3A|name=C:\longdirectory.extension|cf=0
+=OLDNAMES:END|verdict=0
