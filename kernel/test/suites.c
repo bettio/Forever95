@@ -10784,6 +10784,8 @@ static void run_timer_tick_checks(const SuiteContext *context)
 #define KERNEL_WORK_TICKS_LIMIT 150U
 /* Far more rounds of work than one second of a slow 486 can run. */
 #define KERNEL_WORK_ROUNDS_LIMIT 2000000U
+/* Milliseconds by the timer, well inside one second of the chip's. */
+#define KERNEL_WORK_INTO_SECOND 300U
 
 static uint8_t kernel_work_buffer[KERNEL_WORK_SIZE];
 
@@ -10823,12 +10825,46 @@ static bool work_one_second(uint32_t *ticks_out)
     return true;
 }
 
+/* The chip's next second by its own register, then @p milliseconds of the timer's. */
+static void wait_into_second(uint32_t milliseconds)
+{
+    uint8_t second = rtc_seconds();
+
+    while (rtc_seconds() == second) {
+    }
+
+    uint32_t start = scheduler_milliseconds();
+
+    while (scheduler_milliseconds() - start < milliseconds) {
+    }
+}
+
+/*
+ * A timer that lost a second does not tell how far into the chip's second a
+ * moment is. A read in mid-second finds that out, and the chip's next second
+ * puts it right, with no read at its start to see it begin (ADR-356).
+ */
+static bool milliseconds_found_again(void)
+{
+    RtcTime now;
+
+    wait_into_second(2U * KERNEL_WORK_INTO_SECOND);
+    if (!rtc_read(&now)) {
+        return false;
+    }
+    wait_into_second(KERNEL_WORK_INTO_SECOND);
+
+    /* The time told is the last tick's, less than 65 ms back. */
+    return rtc_read(&now) && now.millisecond + 65U > KERNEL_WORK_INTO_SECOND &&
+           now.millisecond <= KERNEL_WORK_INTO_SECOND + 20U;
+}
+
 /*
  * The lost ticks of the protected runtime, and their fix (ADR-079). A second
- * of kernel work with interrupts off sees no tick at all: the controller
- * latches one and delivers it afterwards. The same work in an interruptible
- * section sees about a hundred, and none of them counts as the kernel being
- * preempted.
+ * of kernel work in an interruptible section sees about a hundred ticks, and
+ * none of them counts as the kernel being preempted. The same work with
+ * interrupts off sees no tick at all: the controller latches one and delivers
+ * it afterwards.
  */
 static void run_timer_kernel_work_checks(void)
 {
@@ -10837,10 +10873,14 @@ static void run_timer_kernel_work_checks(void)
 
     scheduler_reset_stats();
 
+    irq_window_enter();
+    bool open_measured = work_one_second(&open_ticks);
+    irq_window_leave();
+
     bool closed_measured = work_one_second(&closed_ticks);
 
     irq_window_enter();
-    bool open_measured = work_one_second(&open_ticks);
+    bool found_again = milliseconds_found_again();
     irq_window_leave();
 
     const SchedulerStats *stats = scheduler_stats();
@@ -10861,6 +10901,7 @@ static void run_timer_kernel_work_checks(void)
                                                             open_ticks <= KERNEL_WORK_TICKS_LIMIT);
     qemu_test_check("kernel_work_window_ticks", stats->window_ticks >= open_ticks);
     qemu_test_check("kernel_work_kernel_ticks", stats->kernel_ticks == 0);
+    qemu_test_check("kernel_work_milliseconds", found_again);
     qemu_test_check("kernel_work_closed_again",
                     !irq_window_is_open() && (cpu_read_eflags() & 0x200U) == 0);
 }

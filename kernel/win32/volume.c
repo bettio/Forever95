@@ -187,7 +187,7 @@ static void stamp_slot(FsSlot *slot)
 
     if (rtc_read(&time)) {
         CalendarTime moment = {time.year, time.month,  0,           time.day,
-                               time.hour, time.minute, time.second, 0};
+                               time.hour, time.minute, time.second, time.millisecond};
 
         if (!calendar_to_dos(&moment, &stamp)) {
             stamp.date = DOS_FIRST_DATE;

@@ -14,7 +14,12 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
-/* A date and time as the CMOS clock keeps them, decoded to binary and 24 hours. */
+#define RTC_IRQ_LINE 8U
+
+/*
+ * A date and time as the CMOS clock keeps them, decoded to binary and 24
+ * hours, as they were at the PC's last tick, in whole hundredths (ADR-356).
+ */
 typedef struct RtcTime
 {
     uint16_t year;
@@ -23,7 +28,19 @@ typedef struct RtcTime
     uint8_t hour;
     uint8_t minute;
     uint8_t second;
+    uint16_t millisecond;
 } RtcTime;
+
+/* The timer's milliseconds, which never go back. */
+typedef uint32_t (*rtc_timer_t)(void);
+
+/**
+ * @brief Open the chip's line and have it say when its next second begins
+ *
+ * No time is read before this call. One read before that second begins may have
+ * its milliseconds wrong, never its second.
+ */
+void rtc_init(rtc_timer_t timer);
 
 /**
  * @brief The seconds register as the clock keeps it, read between updates

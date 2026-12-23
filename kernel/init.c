@@ -36,6 +36,7 @@
 #include "pit.h"
 #include "process.h"
 #include "registry.h"
+#include "rtc.h"
 #include "scheduler.h"
 #include "serial.h"
 #include "shared_objects.h"
@@ -360,7 +361,9 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     entropy_init();
     irq_register(PIT_IRQ_LINE, scheduler_tick, NULL);
     irq_unmask(PIT_IRQ_LINE);
-    uint16_t lines_wanted = 1U << PIT_IRQ_LINE;
+    rtc_init(scheduler_milliseconds);
+    /* The clock chip's line is the second controller's, behind the first one's line 2. */
+    uint16_t lines_wanted = (1U << PIT_IRQ_LINE) | (1U << 2) | (1U << RTC_IRQ_LINE);
 
 #ifdef CONFIG_GUI
     /*
@@ -384,7 +387,7 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
         lines_wanted |= 1U << I8042_KEYBOARD_IRQ;
     }
     if (input.mouse) {
-        lines_wanted |= (1U << I8042_MOUSE_IRQ) | (1U << 2);
+        lines_wanted |= 1U << I8042_MOUSE_IRQ;
     }
 #endif
 

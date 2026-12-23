@@ -6,7 +6,12 @@
 
 #include "rtc.h"
 
+#include <stddef.h>
+
+#include "cpu.h"
 #include "ioport.h"
+#include "irq.h"
+#include "rtc_moment.h"
 
 /* Selecting a register through port 0x70 with bit 7 clear leaves NMIs enabled. */
 #define CMOS_INDEX 0x70
@@ -20,6 +25,7 @@
 #define CMOS_YEAR 0x09
 #define CMOS_STATUS_A 0x0A
 #define CMOS_STATUS_B 0x0B
+#define CMOS_STATUS_C 0x0C
 /* Not in the original MC146818; the ACPI tables name 0x32, which is where QEMU keeps it. */
 #define CMOS_CENTURY 0x32
 
@@ -27,6 +33,11 @@
 #define CMOS_24_HOUR 0x02
 #define CMOS_BINARY 0x04
 #define CMOS_HOUR_PM 0x80
+
+/* Status B asks for an interrupt; reading status C says which came and ends the request. */
+#define CMOS_UPDATE_INTERRUPT 0x10
+#define CMOS_PERIODIC_INTERRUPT 0x40
+#define CMOS_UPDATE_ENDED 0x10
 
 /* An update lasts under 2 ms; this many polls is far longer on any machine. */
 #define RTC_UPDATE_POLLS 1000000U
@@ -43,11 +54,31 @@ typedef struct RtcRegisters
     uint8_t century;
 } RtcRegisters;
 
+static rtc_timer_t timer_milliseconds;
+
+/* The last second the chip said had begun, or the one taken for it since. */
+static RtcSecond began;
+
+/* One step each: the top half chooses registers too. */
 static uint8_t cmos_read(uint8_t reg)
 {
-    ioport_outb(CMOS_INDEX, reg);
+    uint32_t flags = cpu_interrupts_save();
 
-    return ioport_inb(CMOS_DATA);
+    ioport_outb(CMOS_INDEX, reg);
+    uint8_t value = ioport_inb(CMOS_DATA);
+
+    cpu_interrupts_restore(flags);
+
+    return value;
+}
+
+static void cmos_write(uint8_t reg, uint8_t value)
+{
+    uint32_t flags = cpu_interrupts_save();
+
+    ioport_outb(CMOS_INDEX, reg);
+    ioport_outb(CMOS_DATA, value);
+    cpu_interrupts_restore(flags);
 }
 
 static void wait_out_update(void)
@@ -118,6 +149,82 @@ static void decode(const RtcRegisters *registers, uint8_t status_b, RtcTime *tim
     }
 }
 
+/* The second the chip shows began when the timer said @p at. */
+static void second_began(uint32_t at)
+{
+    uint8_t second = cmos_read(CMOS_SECONDS);
+
+    began.at = at;
+    began.second = (cmos_read(CMOS_STATUS_B) & CMOS_BINARY) != 0 ? second : from_bcd(second);
+}
+
+/*
+ * A second has begun: which, and when by the timer. Told once and not asked
+ * again until the two disagree, the chip is quiet from here on.
+ */
+static void update_ended(uint32_t line, void *context, const TrapFrame *frame)
+{
+    (void) line;
+    (void) context;
+    (void) frame;
+
+    if ((cmos_read(CMOS_STATUS_C) & CMOS_UPDATE_ENDED) == 0) {
+        return;
+    }
+
+    second_began(timer_milliseconds());
+    cmos_write(CMOS_STATUS_B, (uint8_t) (cmos_read(CMOS_STATUS_B) & ~CMOS_UPDATE_INTERRUPT));
+}
+
+/*
+ * The updates nobody asked to hear of have left their mark in status C, which
+ * would interrupt at once and in mid-second, so it is read first; not so while
+ * an answer is on its way, which that would take back.
+ */
+static void ask_for_second(void)
+{
+    uint32_t flags = cpu_interrupts_save();
+    uint8_t status_b = cmos_read(CMOS_STATUS_B);
+
+    if ((status_b & CMOS_UPDATE_INTERRUPT) == 0) {
+        (void) cmos_read(CMOS_STATUS_C);
+        cmos_write(CMOS_STATUS_B, (uint8_t) (status_b | CMOS_UPDATE_INTERRUPT));
+    }
+    cpu_interrupts_restore(flags);
+}
+
+void rtc_init(rtc_timer_t timer)
+{
+    timer_milliseconds = timer;
+    irq_register(RTC_IRQ_LINE, update_ended, NULL);
+    irq_unmask(RTC_IRQ_LINE);
+
+    /* Whoever ran before may have left the chip interrupting. */
+    cmos_write(CMOS_STATUS_B, (uint8_t) (cmos_read(CMOS_STATUS_B) &
+                                         ~(CMOS_UPDATE_INTERRUPT | CMOS_PERIODIC_INTERRUPT)));
+    second_began(timer_milliseconds() - RTC_TICK_MS);
+    ask_for_second();
+}
+
+/*
+ * The chip's crystal and the timer's drift apart, and a machine that was
+ * stopped loses the timer's count but not the chip's: where the two put this
+ * moment in different seconds, the chip is asked anew.
+ */
+static uint16_t into_second(uint8_t second)
+{
+    bool agrees;
+    uint32_t flags = cpu_interrupts_save();
+    uint32_t into = rtc_into_second(&began, second, timer_milliseconds(), &agrees);
+
+    cpu_interrupts_restore(flags);
+    if (!agrees) {
+        ask_for_second();
+    }
+
+    return (uint16_t) into;
+}
+
 bool rtc_read(RtcTime *time_out)
 {
     RtcRegisters first;
@@ -129,6 +236,8 @@ bool rtc_read(RtcTime *time_out)
         read_registers(&second);
         if (same_registers(&first, &second)) {
             decode(&second, cmos_read(CMOS_STATUS_B), time_out);
+            time_out->millisecond = into_second(time_out->second);
+            rtc_to_last_tick(time_out);
             return true;
         }
         first = second;

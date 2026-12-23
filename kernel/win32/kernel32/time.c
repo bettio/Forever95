@@ -16,9 +16,9 @@
 
 /*
  * The CMOS clock keeps the machine's local time, as DOS and Windows 95 leave
- * it, so there is no zone to apply. It has no milliseconds (0, PROVISIONAL),
- * and the weekday is worked out from the date rather than taken from the
- * clock's own register, which holds whatever the BIOS last put there.
+ * it, so there is no zone to apply. The weekday is worked out from the date
+ * rather than taken from the clock's own register, which holds whatever the
+ * BIOS last put there. The milliseconds go by the PC's tick (ADR-356).
  */
 void kernel32_local_time(SYSTEMTIME *now)
 {
@@ -34,6 +34,7 @@ void kernel32_local_time(SYSTEMTIME *now)
         now->wHour = time.hour;
         now->wMinute = time.minute;
         now->wSecond = time.second;
+        now->wMilliseconds = time.millisecond;
     } else {
         now->wYear = UNREADABLE_YEAR;
         now->wMonth = 1;

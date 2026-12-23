@@ -1,6 +1,8 @@
 LIBRARY KERNEL32.dll
 EXPORTS
 GetLocalTime@4
+GetTickCount@0
+Sleep@4
 GetLastError@0
 SetLastError@4
 ExitProcess@4

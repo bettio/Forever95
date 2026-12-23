@@ -462,6 +462,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_trap_frame.c"
         "${CMAKE_SOURCE_DIR}/kernel/arch/i386/ldt_check.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_ldt_check.c"
+        "${CMAKE_SOURCE_DIR}/kernel/arch/i386/rtc_moment.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_rtc_moment.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_executable.c"
         "${CMAKE_SOURCE_DIR}/kernel/arch/i386/vm86/decode.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vm86.c"
@@ -580,7 +582,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -865,6 +867,8 @@ forever95_add_qemu_test(
 # Ticks are no longer lost during long kernel work (ADR-079): a second of
 # work, timed by the RTC, sees none with interrupts off and about a hundred
 # in an interruptible section, and none of them is a preemption of the kernel.
+# The timer behind the clock by that second then, a moment's milliseconds are
+# right again from the clock's next one (ADR-356).
 forever95_add_qemu_test(
     NAME timer.kernel_work
     APP "${FOREVER95_MODULE_PROBE}"
@@ -877,6 +881,7 @@ forever95_add_qemu_test(
         "CHECK: kernel_work_ticks_kept_when_open PASS"
         "CHECK: kernel_work_window_ticks PASS"
         "CHECK: kernel_work_kernel_ticks PASS"
+        "CHECK: kernel_work_milliseconds PASS"
         "CHECK: kernel_work_closed_again PASS"
         "TEST_RESULT: PASS"
     REJECT
@@ -1380,6 +1385,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME QUIET SOURCES quiet.c OUT_VARIABLE dos_quiet_program)
     forever95_build_dos_fixture(NAME BINARY SOURCES binary.c OUT_VARIABLE dos_binary_program)
     forever95_build_dos_fixture(NAME LISTS SOURCES lists.c OUT_VARIABLE dos_lists_program)
+    forever95_build_dos_fixture(NAME MOMENT SOURCES moment.c OUT_VARIABLE dos_moment_program)
 endif()
 if(FOREVER95_DOS_EXTENDER)
     # The very bytes Windows 95 ran as D3LE32A.EXE.
@@ -6722,7 +6728,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
-    # GetLocalTime against a clock the harness starts at a known moment.
+    # GetLocalTime against a clock the harness starts at a known moment. Its
+    # milliseconds are held against the timer's, so on the guest's own time
+    # (ADR-356): the host's clock and a busy guest's timer drift apart.
     forever95_build_pe_fixture(
         NAME app_localtime
         SOURCE app_localtime.c
@@ -6735,6 +6743,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         ALSO_CPU 486
         APP "${FOREVER95_APP_LOCALTIME_FIXTURE}"
         RTC 2026-10-31T13:05:09
+        GUEST_TIME
         LABELS "win32"
         EXPECT
             "TEST_BEGIN: k32.localtime"
@@ -25858,7 +25867,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "COMPONENT_OUT: toyfs: again 0"
             "COMPONENT_OUT: toyfs: date 23903"
             "COMPONENT_OUT: toyfs: hour_minute 837"
-            "COMPONENT_OUT: toyfs: hundredths_even 1"
+            "COMPONENT_OUT: toyfs: hundredths_fit 1"
             "COMPONENT_OUT: toyfs: answered 7"
             "CHECK: volume_offered PASS"
             "CHECK: volume_known PASS"
@@ -28901,6 +28910,27 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
             LABELS "runtime;process;win32"
             STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/LISTS.txt"
+            EXPECT
+                "APP: entered"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "DLL_STUB:"
+                "PE_ERROR:"
+                "PANIC:"
+                "CPU_EXCEPTION:"
+                "USER_EXCEPTION:")
+
+        # ADR-356: DOS's time to the hundredth. Its seconds are the clock
+        # chip's and its hundredths the timer's, so on the guest's own time.
+        forever95_add_runtime_test(
+            NAME run.dos_moment
+            APP "${dos_moment_program}"
+            LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+            GUEST_TIME
+            LABELS "runtime;process;win32"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/MOMENT.txt"
             EXPECT
                 "APP: entered"
                 "RUN: exited"

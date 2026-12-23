@@ -107,7 +107,7 @@ static void die(void)
     microkit_dbg_puts("still here\n");
 }
 
-/* The first request's stamp: the date, and the time without its seconds. */
+/* The first request's stamp: the date, and the time without its seconds, which go on. */
 static void say_stamp(const FsSlot *slot)
 {
     if (stamp_said) {
@@ -116,7 +116,7 @@ static void say_stamp(const FsSlot *slot)
     stamp_said = true;
     say("date ", slot->dos_date);
     say("hour_minute ", (uint32_t) slot->dos_time >> 5);
-    say("hundredths_even ", (uint32_t) (slot->hundredths == 0 || slot->hundredths == 100));
+    say("hundredths_fit ", (uint32_t) (slot->hundredths < 200U));
 }
 
 static void answer(FsSlot *slot)

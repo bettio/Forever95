@@ -164,6 +164,7 @@ void test_ps2_keyboard(void);
 void test_ps2_mouse(void);
 void test_trap_frame(void);
 void test_ldt_check(void);
+void test_rtc_moment(void);
 void test_executable(void);
 void test_vm86(void);
 void test_decode16(void);

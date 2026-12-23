@@ -181,6 +181,7 @@ static const Suite suites[] = {
     {"ps2_mouse", test_ps2_mouse},
     {"trap_frame", test_trap_frame},
     {"ldt_check", test_ldt_check},
+    {"rtc_moment", test_rtc_moment},
     {"executable", test_executable},
     {"vm86", test_vm86},
     {"decode16", test_decode16},
