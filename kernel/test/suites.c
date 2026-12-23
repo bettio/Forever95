@@ -6368,6 +6368,7 @@ static void run_spawn_control_checks(const SuiteContext *context)
         {"spawn_open", APP_SPAWN_CONTROL_OPEN},
         {"spawn_pool", APP_SPAWN_CONTROL_POOL},
         {"spawn_slot_kept", APP_SPAWN_CONTROL_SLOT_KEPT},
+        {"spawn_wait_held", APP_SPAWN_CONTROL_WAIT_HELD},
         {"spawn_thread_handle", APP_SPAWN_CONTROL_THREAD_HANDLE},
         {"spawn_long_line", APP_SPAWN_CONTROL_LONG_LINE},
     };
@@ -7259,6 +7260,7 @@ static void run_msgwait_send_checks(const SuiteContext *context)
     static const AppCheck send_checks[] = {
         {"msgwait_send_at_once", APP_MSGWAIT_SEND_AT_ONCE},
         {"msgwait_send_event", APP_MSGWAIT_SEND_EVENT},
+        {"msgwait_held", APP_MSGWAIT_HELD},
     };
 
     run_self_checking_application(context, send_checks,

@@ -1889,7 +1889,9 @@ DWORD WINAPI u32_MsgWaitForMultipleObjects(DWORD nCount, const DWORD *pHandles, 
     gui_gateway_enter(&call, GuiOpMsgWait);
 
     GuiQueue *queue = caller_queue(&call, true);
+    ThreadWait *wait = &call.context.thread->wait;
 
+    waitable_hold(&many);
     for (;;) {
         if (queue != NULL) {
             user32_route_input();
@@ -1908,26 +1910,29 @@ DWORD WINAPI u32_MsgWaitForMultipleObjects(DWORD nCount, const DWORD *pHandles, 
             answer = WAIT_TIMEOUT;
             break;
         }
+
+        wait->many = &many;
+        wait->many_release = waitable_release;
         if (queue == NULL) {
             gui_gateway_sleep(&call, 1);
-            continue;
+        } else {
+            /*
+             * What comes to the queue, a send among it, wakes the thread at
+             * once, as it wakes one in GetMessageA; the objects are looked at
+             * again a tick later, as they were (Q98WAIT2's times).
+             */
+            wait_queue_push(&waiting[queue - queues], call.context.thread);
+            wait->kind = ThreadWaitMessage;
+            wait->target = 0;
+            wait->timed_out = false;
+            wait->has_deadline = true;
+            wait->deadline = scheduler_ticks() + 1U;
+            gui_gateway_block(&call);
         }
-
-        /*
-         * What comes to the queue, a send among it, wakes the thread at once,
-         * as it wakes one in GetMessageA; the objects are looked at again a
-         * tick later, as they were (Q98WAIT2's times).
-         */
-        ThreadWait *wait = &call.context.thread->wait;
-
-        wait_queue_push(&waiting[queue - queues], call.context.thread);
-        wait->kind = ThreadWaitMessage;
-        wait->target = 0;
-        wait->timed_out = false;
-        wait->has_deadline = true;
-        wait->deadline = scheduler_ticks() + 1U;
-        gui_gateway_block(&call);
+        wait->many = NULL;
+        wait->many_release = NULL;
     }
+    waitable_release(&many);
 
     gui_gateway_leave(&call);
 

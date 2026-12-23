@@ -6,5 +6,6 @@ CreateThread@24
 CreateEventA@16
 SetEvent@4
 WaitForSingleObject@8
+GetExitCodeThread@8
 CloseHandle@4
 GetTickCount@0

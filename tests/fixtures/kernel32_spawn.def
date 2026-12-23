@@ -2,6 +2,7 @@ LIBRARY KERNEL32.dll
 EXPORTS
 CreateProcessA@40
 WaitForSingleObject@8
+WaitForMultipleObjects@16
 GetExitCodeProcess@8
 GetExitCodeThread@8
 TerminateProcess@8

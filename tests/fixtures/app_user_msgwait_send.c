@@ -12,7 +12,9 @@
  * each send with PeekMessageA as it is woken; the first sends it 50 messages
  * and finds each answered at once, not at the waiting thread's next look a
  * tick later (SHELL.EXE's watcher, Q98NOT's sends). The event still ends the
- * wait. It reports what it found in its exit status (ADR-029).
+ * wait. An event whose last handle closes while a thread waits for it there
+ * stays that wait's own: one made later and set does not end it. It reports
+ * what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -55,6 +57,7 @@ __declspec(dllimport) void *__stdcall CreateEventA(void *lpEventAttributes, int 
 __declspec(dllimport) int __stdcall SetEvent(void *hEvent);
 __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
                                                                  unsigned long dwMilliseconds);
+__declspec(dllimport) int __stdcall GetExitCodeThread(void *hThread, unsigned long *lpExitCode);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
@@ -81,16 +84,26 @@ __declspec(dllimport) unsigned long __stdcall MsgWaitForMultipleObjects(
 #define PM_REMOVE 0x0001U
 #define QS_SENDMESSAGE 0x0040UL
 #define WAIT_OBJECT_0 0UL
+#define WAIT_TIMEOUT 0x102UL
 #define INFINITE 0xFFFFFFFFUL
 #define SENDS 50
 /* Fifty sends answered at once take a few ticks; at the next look, a tick each, 500 ms. */
 #define SENDS_MS 200UL
+/*
+ * An event's place among the 512 there can be is taken again after every free
+ * one before it: these many pass, and the later ones stay for the wait to see.
+ */
+#define EVENTS_PASSING 480
+#define EVENTS_KEPT 40
+#define HELD_MS 500UL
 
 static void *ready;
 static void *done;
 static void *window;
 static volatile int answered;
 static volatile int ended_by_event;
+static void *waiting;
+static void *closed;
 
 static long __stdcall procedure(void *hwnd, unsigned int message, unsigned int wparam, long lparam)
 {
@@ -125,6 +138,47 @@ static unsigned long __stdcall waiter(void *parameter)
     return 0;
 }
 
+static unsigned long __stdcall held_waiter(void *parameter)
+{
+    (void) parameter;
+    SetEvent(waiting);
+
+    return MsgWaitForMultipleObjects(1, &closed, 0, HELD_MS, 0);
+}
+
+static int held_right(void)
+{
+    static void *kept[EVENTS_KEPT];
+    unsigned long answer = WAIT_OBJECT_0;
+    void *thread;
+    int right;
+
+    waiting = CreateEventA(0, 1, 0, 0);
+    closed = CreateEventA(0, 1, 0, 0);
+    thread = CreateThread(0, 0, held_waiter, 0, 0, 0);
+    if (waiting == 0 || closed == 0 || thread == 0) {
+        return 0;
+    }
+    WaitForSingleObject(waiting, INFINITE);
+    WaitForSingleObject(thread, 50);
+    CloseHandle(closed);
+    for (int index = 0; index < EVENTS_PASSING; index++) {
+        CloseHandle(CreateEventA(0, 1, 1, 0));
+    }
+    for (int index = 0; index < EVENTS_KEPT; index++) {
+        kept[index] = CreateEventA(0, 1, 1, 0);
+    }
+    right = WaitForSingleObject(thread, 5000) == WAIT_OBJECT_0 &&
+            GetExitCodeThread(thread, &answer) && answer == WAIT_TIMEOUT;
+    for (int index = 0; index < EVENTS_KEPT; index++) {
+        CloseHandle(kept[index]);
+    }
+    CloseHandle(thread);
+    CloseHandle(waiting);
+
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -157,6 +211,9 @@ void mainCRTStartup(void)
     SetEvent(done);
     if (thread != 0 && WaitForSingleObject(thread, 5000) == WAIT_OBJECT_0 && ended_by_event) {
         checks |= APP_MSGWAIT_SEND_EVENT;
+    }
+    if (held_right()) {
+        checks |= APP_MSGWAIT_HELD;
     }
     CloseHandle(thread);
     CloseHandle(ready);

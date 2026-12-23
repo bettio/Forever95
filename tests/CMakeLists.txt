@@ -4470,6 +4470,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: spawn_open PASS"
             "CHECK: spawn_pool PASS"
             "CHECK: spawn_slot_kept PASS"
+            "CHECK: spawn_wait_held PASS"
             "CHECK: spawn_thread_handle PASS"
             "CHECK: spawn_long_line PASS"
             "APP_STDOUT: spawn: winexec child"
@@ -20957,7 +20958,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # Sends to a thread waiting in MsgWaitForMultipleObjects for QS_SENDMESSAGE,
     # answered as they come, not at its next look a tick later; its event
-    # still ends the wait.
+    # still ends the wait, and one closed during it does not become another's.
     forever95_build_pe_fixture(
         NAME app_user_msgwait_send
         SOURCE app_user_msgwait_send.c
@@ -20975,6 +20976,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_BEGIN: user.msgwait_send"
             "CHECK: msgwait_send_at_once PASS"
             "CHECK: msgwait_send_event PASS"
+            "CHECK: msgwait_held PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

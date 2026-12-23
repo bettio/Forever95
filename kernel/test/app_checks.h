@@ -952,6 +952,7 @@
 #define APP_SPAWN_CONTROL_THREAD_HANDLE 0x0020
 #define APP_SPAWN_CONTROL_LONG_LINE 0x0040
 #define APP_SPAWN_CONTROL_LOADMODULE 0x0080
+#define APP_SPAWN_CONTROL_WAIT_HELD 0x0100
 
 /*
  * k32.systime, one bit per check the system time program makes (G1). The
@@ -2500,6 +2501,7 @@
 /* user.msgwait_send, one bit per check of a send to a thread in MsgWaitForMultipleObjects. */
 #define APP_MSGWAIT_SEND_AT_ONCE 0x0001
 #define APP_MSGWAIT_SEND_EVENT 0x0002
+#define APP_MSGWAIT_HELD 0x0004
 
 /* gui.default_place, one bit per check the CW_USEDEFAULT and MessageBoxA program makes (R11 C1). */
 #define APP_DEFAULT_PLACE_PLACES 0x0001

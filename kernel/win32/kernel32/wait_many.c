@@ -160,27 +160,30 @@ static bool waitable_shared(const Waitable *waitable)
            waitable->kind == WaitableSemaphore || waitable->kind == WaitableChange;
 }
 
-/* A shared object can go away under a wait when its last handle closes, and a console likewise. */
-static void wait_many_hold(WaitMany *many)
+void waitable_hold(const WaitMany *many)
 {
     for (uint32_t i = 0; i < many->count; i++) {
         if (waitable_shared(&many->waitables[i])) {
             shared_objects_hold(many->waitables[i].object);
         } else if (many->waitables[i].kind == WaitableConsole) {
             console_hold(many->waitables[i].object);
+        } else if (many->waitables[i].kind == WaitableProcess) {
+            process_hold(many->waitables[i].object);
         }
     }
 }
 
-static void wait_many_release(void *context)
+void waitable_release(void *context)
 {
-    WaitMany *many = context;
+    const WaitMany *many = context;
 
     for (uint32_t i = 0; i < many->count; i++) {
         if (waitable_shared(&many->waitables[i])) {
             shared_objects_release(shared_objects_machine(), many->waitables[i].object);
         } else if (many->waitables[i].kind == WaitableConsole) {
             console_release(many->waitables[i].object);
+        } else if (many->waitables[i].kind == WaitableProcess) {
+            process_drop(many->waitables[i].object);
         }
     }
 }
@@ -275,7 +278,7 @@ static DWORD wait_many(const DWORD *handles, uint32_t nCount, bool all, DWORD dw
         queues[i] = many.waitables[i].queue;
     }
 
-    wait_many_hold(&many);
+    waitable_hold(&many);
     for (;;) {
         uint32_t left = ticks;
 
@@ -285,7 +288,7 @@ static DWORD wait_many(const DWORD *handles, uint32_t nCount, bool all, DWORD dw
                 break;
             }
         }
-        if (!thread_wait_for_many(blocks, queues, nCount, all, left, &many, wait_many_release)) {
+        if (!thread_wait_for_many(blocks, queues, nCount, all, left, &many, waitable_release)) {
             break;
         }
         if (thread_current()->wait.result == WAITABLE_HANDED) {
@@ -297,7 +300,7 @@ static DWORD wait_many(const DWORD *handles, uint32_t nCount, bool all, DWORD dw
             break;
         }
     }
-    wait_many_release(&many);
+    waitable_release(&many);
 
     return result;
 }

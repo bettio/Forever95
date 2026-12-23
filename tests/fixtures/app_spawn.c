@@ -28,9 +28,11 @@
  * thread CreateThread holds. Started with /control, it holds WinExec's and
  * OpenProcess's answers instead, that the sixteenth process is refused while
  * fifteen children and itself fill the pool, that an ended child stays what
- * its handle names however many processes come after it, and that closing
- * the last handle to another process's ended thread leaves this one's own
- * memory alone. It reports what it found in its exit status (ADR-029).
+ * its handle names however many processes come after it, that a wait keeps
+ * the process it waits for when the last handle to it closes meanwhile, and
+ * that closing the last handle to another process's ended thread leaves this
+ * one's own memory alone. It reports what it found in its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -76,6 +78,10 @@ __declspec(dllimport) int __stdcall CreateProcessA(const char *lpApplicationName
                                                    PROCESS_INFORMATION *lpProcessInformation);
 __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
                                                                   unsigned long dwMilliseconds);
+__declspec(dllimport) unsigned long __stdcall WaitForMultipleObjects(unsigned long nCount,
+                                                                    void *const *lpHandles,
+                                                                    int bWaitAll,
+                                                                    unsigned long dwMilliseconds);
 __declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned long *lpExitCode);
 __declspec(dllimport) int __stdcall GetExitCodeThread(void *hThread, unsigned long *lpExitCode);
 __declspec(dllimport) int __stdcall TerminateProcess(void *hProcess, unsigned int uExitCode);
@@ -169,6 +175,8 @@ typedef struct
 #define THREAD_ENDS_CODE 0x77UL
 #define PROCESS_ENDS_CODE 0x66UL
 #define CYCLE_CHILDREN 16
+/* Far longer than what it waits for takes; a wait that looks at another process lasts it out. */
+#define WAITS_FOR_BOTH_MS 5000UL
 
 /* What the handles child reports: which of the two values it was given worked. */
 #define HANDLES_REPORTED 0x10UL
@@ -995,6 +1003,66 @@ static int slot_kept_right(void)
     return right;
 }
 
+/* An event, and a child whose only handle closes while they are waited for. */
+static void *waited[2];
+
+static unsigned long __stdcall waits_for_both(void *parameter)
+{
+    (void) parameter;
+
+    return WaitForMultipleObjects(2, waited, 1, WAITS_FOR_BOTH_MS);
+}
+
+static void wait_until_ended(unsigned long pid)
+{
+    void *process;
+
+    while ((process = OpenProcess(PROCESS_ALL_ACCESS, 0, pid)) != 0) {
+        CloseHandle(process);
+        Sleep(10);
+    }
+}
+
+/*
+ * What a wait for both looks at again, once the event is set, is the child
+ * that ended, not the one that was started after it.
+ */
+static int wait_held_right(void)
+{
+    PROCESS_INFORMATION child;
+    PROCESS_INFORMATION next;
+    unsigned long answer = WAIT_FAILED;
+    unsigned long tid;
+    void *thread;
+    int right;
+
+    waited[0] = CreateEventA(0, 1, 0, 0);
+    if (waited[0] == 0 || !start(CHILD_SLEEP, &child)) {
+        return 0;
+    }
+    waited[1] = child.hProcess;
+    CALL(thread = CreateThread(0, 0, waits_for_both, 0, 0, &tid));
+    if (thread == 0) {
+        return 0;
+    }
+    Sleep(50);
+    CloseHandle(child.hThread);
+    CloseHandle(child.hProcess);
+    wait_until_ended(child.dwProcessId);
+    if (!start(CHILD_BLOCKED, &next)) {
+        return 0;
+    }
+    SetEvent(waited[0]);
+    right = WaitForSingleObject(thread, INFINITE) == WAIT_OBJECT_0 &&
+            GetExitCodeThread(thread, &answer) && answer == WAIT_OBJECT_0;
+    TerminateProcess(next.hProcess, 0);
+    wait_code(&next);
+    CloseHandle(thread);
+    CloseHandle(waited[0]);
+
+    return right;
+}
+
 /*
  * A child's primary thread ends while another of its threads goes on, and
  * this program closes the last handle to it: the thread goes from the child's
@@ -1094,6 +1162,9 @@ static void control(void)
     }
     if (slot_kept_right()) {
         checks |= APP_SPAWN_CONTROL_SLOT_KEPT;
+    }
+    if (wait_held_right()) {
+        checks |= APP_SPAWN_CONTROL_WAIT_HELD;
     }
     if (thread_handle_right()) {
         checks |= APP_SPAWN_CONTROL_THREAD_HANDLE;

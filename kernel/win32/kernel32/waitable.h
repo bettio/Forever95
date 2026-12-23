@@ -78,6 +78,23 @@ bool waitable_prepare(const uint32_t *handles, uint32_t count, WaitMany *many);
 uint32_t waitable_try(const WaitMany *many, bool all);
 
 /**
+ * @brief Keep a wait's objects while it lasts
+ *
+ * An object can go away under a wait when its last handle closes, and its
+ * place be another's by the time the wait looks at it again.
+ */
+void waitable_hold(const WaitMany *many);
+
+/**
+ * @brief Give back what waitable_hold() kept
+ *
+ * Also as a ThreadWait's many_release, for a thread that ends in its wait.
+ *
+ * @param context The WaitMany that was held
+ */
+void waitable_release(void *context);
+
+/**
  * @brief Give an object to the waiter that has waited longest for it
  *
  * Waits for all are woken to look again and passed over, since a signal
