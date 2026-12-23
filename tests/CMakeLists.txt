@@ -13876,6 +13876,7 @@ if(FOREVER95_GUI)
         DISK w95t_windows
         REPLACE "|f=tid|r=0x00000000|err=87" "|f=tid|r=0x0003000A|err=keep"
         SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|step\\|"
+        REAL_TIME "reads the PC's clock for a second on end, and never waits"
         LABELS win32)
 
     # TerminateThread (Q113THR): a thread ended while it spins, sleeps, waits,

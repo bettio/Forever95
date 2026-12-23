@@ -47,6 +47,8 @@ set(FOREVER95_W95T_REJECT
 #   MEMORY guest RAM in MiB, as for forever95_add_qemu_test.
 #   ALSO_CPU a second CPU model to run on, as for forever95_add_qemu_test.
 #   TIMEOUT seconds, as for forever95_add_qemu_test.
+#   REAL_TIME why the probe keeps the host's time when others skip what their
+#          guests only wait through, as for forever95_add_qemu_test.
 #   RTC    the moment the guest's clock starts at, as for
 #          forever95_add_qemu_test: the reference machine's date and time
 #          when the probe ran, for what it reads of them.
@@ -184,7 +186,7 @@ set(FOREVER95_W95T_OPEN_BRACKET "<F95-OPEN-BRACKET>")
 set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
 
 function(forever95_add_w95t_test id expected_sha256)
-    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW;SHELL;PIXELS" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;RTC;CASCADE;DISK;SLAVE_DRIVE;ENVIRONMENT;CD_MEDIA;INPUT_SCRIPT;INPUT_READY"
+    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW;SHELL;PIXELS" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;RTC;CASCADE;DISK;SLAVE_DRIVE;ENVIRONMENT;CD_MEDIA;INPUT_SCRIPT;INPUT_READY;REAL_TIME"
         "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LOCAL_WINDOWS;LABELS;DROP_SPANS;DROP_AFTER;INTERLEAVED;FAILED_CHECK;FAULTS;SHOTS_RUNS;REGISTRY;ABSENT_WINDOWS;CD"
         ${ARGN})
 
@@ -535,6 +537,9 @@ function(forever95_add_w95t_test id expected_sha256)
     endif()
     if(DEFINED W95T_TIMEOUT)
         list(APPEND test_arguments TIMEOUT "${W95T_TIMEOUT}")
+    endif()
+    if(DEFINED W95T_REAL_TIME)
+        list(APPEND test_arguments REAL_TIME "${W95T_REAL_TIME}")
     endif()
     if(DEFINED W95T_RTC)
         list(APPEND test_arguments RTC "${W95T_RTC}")
