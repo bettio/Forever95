@@ -2,6 +2,7 @@ LIBRARY ADVAPI32.dll
 EXPORTS
 RegCreateKeyA@12
 RegOpenKeyA@12
+RegQueryValueA@16
 RegQueryValueExA@24
 RegEnumValueA@32
 RegSetValueExA@24

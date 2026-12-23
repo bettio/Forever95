@@ -161,8 +161,16 @@ HWND shell_folders_window(const char *path);
 /* What the kernel's SHELL32 sends the desktop (ADR-228). */
 LRESULT shell_folders_copydata(const COPYDATASTRUCT *copy);
 
-/* Items' pictures, one icon for each picture SHELL32 names (icons.c). */
-void shell_icons_start(void);
-HICON shell_icon_of(const char *path);
+/*
+ * Items' pictures (icons.c): a file's, by its path, when it was last written
+ * and its size; a folder's or a drive's with no time. The icon is shared by
+ * every item that shows the same picture, at 32 pixels or at 16, until each
+ * has released it. One of the shell's own, by its number, is never released:
+ * shell_icon_release leaves alone what no shell_icon_take answered.
+ */
+void shell_icons_start(HINSTANCE instance);
+HICON shell_icon_take(const char *path, const FILETIME *written, DWORD size, BOOL small);
+void shell_icon_release(HICON icon);
+HICON shell_icon_own(int number, BOOL small);
 
 #endif /* SHELL_H */

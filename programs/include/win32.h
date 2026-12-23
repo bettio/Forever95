@@ -937,6 +937,7 @@ __declspec(dllimport) int WINAPI lstrlenA(const char *lpString);
 #define COLOR_WINDOW 5
 #define COLOR_WINDOWTEXT 8
 #define IMAGE_ICON 1
+#define LR_SHARED 0x8000U
 
 typedef BOOL(WINAPI *DLGPROC)(HWND, UINT, WPARAM, LPARAM);
 

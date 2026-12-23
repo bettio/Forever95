@@ -25820,6 +25820,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: folder_files_numbered PASS"
             "CHECK: folder_files_focused_first PASS"
             "CHECK: folder_files_foreground PASS"
+            "CHECK: folder_files_retyped PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"
@@ -25864,6 +25865,49 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # A folder window's pictures (ADR-637), counted by the icons the machine
+    # has left: one for each of 120 icon files, one for ten texts and four for
+    # the window's own bars, as many after five refreshes and in Details, where
+    # each file shows its small one, and none once the window is closed; with
+    # room for forty, a document's for the files that get none.
+    forever95_build_pe_fixture(
+        NAME app_gui_folder_icons
+        SOURCE app_gui_folder_icons.c
+        DEF kernel32_gui_folder_icons.def
+        LIBRARIES user32_gui_folder_icons.def gdi32_gui_folder_icons.def
+                  shell32_gui_folder_icons.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_folder_icons_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.folder_icons
+        SUITE w95t.run
+        APP "${gui_folder_icons_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_SHELL_PROGRAM}" "${folders_test_disk}"
+        TIMEOUT 120
+        LABELS "gui;component"
+        EXPECT
+            "APP_STDOUT: open 125\r"
+            "APP_STDOUT: large ...##########################...\r"
+            "APP_STDOUT: read again five times 125\r"
+            "APP_STDOUT: in details 125\r"
+            "APP_STDOUT: small .....######.....\r"
+            "APP_STDOUT: in large icons again 125\r"
+            "APP_STDOUT: closed 0\r"
+            "APP_STDOUT: the first .....######.....\r"
+            "APP_STDOUT: the last ..ooooooooooo#..\r"
+            "APP_STDOUT: closed after it 0\r"
+            "APP_EXIT: 0"
+            "TEST_RESULT: PASS"
+        REJECT
+            "not written"
+            "no window"
             "APP: fault"
             "PANIC:"
             "USER_EXCEPTION:")

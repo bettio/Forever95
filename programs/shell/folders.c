@@ -476,7 +476,7 @@ BOOL shell_folders_start(HINSTANCE instance)
         return FALSE;
     }
     CloseHandle(watcher);
-    shell_icons_start();
+    shell_icons_start(instance);
     folder_streams_start();
 
     return folder_window_register(instance);

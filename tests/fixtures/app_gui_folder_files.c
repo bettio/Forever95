@@ -16,7 +16,8 @@
  * Folder (2)"; Delete moves a file into the Recycle Bin after its box, Shift+Del
  * deletes one for good, the bin unchanged; Select All asks first in a folder
  * with a hidden file and then selects the items shown; Invert Selection
- * turns them all off. The windows are asked with pointers into a shared
+ * turns them all off. A file given another extension is of that type at once.
+ * The windows are asked with pointers into a shared
  * mapping, the boxes answered as a person would. It reports what it found in
  * its exit status (ADR-029).
  */
@@ -77,6 +78,12 @@ __declspec(dllimport) void *__stdcall MapViewOfFile(void *hFileMappingObject,
                                                    unsigned long dwFileOffsetLow,
                                                    unsigned long dwNumberOfBytesToMap);
 __declspec(dllimport) int __stdcall UnmapViewOfFile(void *lpBaseAddress);
+__declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
+                                                 unsigned long dwDesiredAccess,
+                                                 unsigned long dwShareMode, void *lpAttributes,
+                                                 unsigned long dwCreationDisposition,
+                                                 unsigned long dwFlagsAndAttributes,
+                                                 void *hTemplateFile);
 __declspec(dllimport) unsigned long __stdcall GetFileAttributesA(const char *lpFileName);
 __declspec(dllimport) int __stdcall SetFileAttributesA(const char *lpFileName,
                                                        unsigned long dwFileAttributes);
@@ -115,6 +122,9 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
 #define VK_F2 0x71
 #define KEYEVENTF_KEYUP 0x0002UL
 #define PAGE_READWRITE 0x04UL
+#define GENERIC_WRITE 0x40000000UL
+#define CREATE_NEW 1UL
+#define INVALID_HANDLE_VALUE ((void *) -1)
 #define FILE_MAP_WRITE 0x0002UL
 #define FILE_ATTRIBUTE_HIDDEN 0x0002UL
 #define FILE_ATTRIBUTE_ARCHIVE 0x0020UL
@@ -208,19 +218,24 @@ static void *list_of(void *window)
     return view != 0 ? FindWindowExA(view, 0, "SysListView32", 0) : 0;
 }
 
-static const char *item_text(void *list, unsigned long item)
+static const char *column_text(void *list, unsigned long item, unsigned long column)
 {
     char *text = (char *) (page + 64);
 
     page[0] = 0;
     page[1] = item;
-    page[2] = 0;
+    page[2] = column;
     page[5] = (unsigned long) text;
     page[6] = 128;
     text[0] = '\0';
     SendMessageA(list, LVM_GETITEMTEXTA, item, (long) page);
 
     return text;
+}
+
+static const char *item_text(void *list, unsigned long item)
+{
+    return column_text(list, item, 0);
 }
 
 static long index_of(void *list, const char *name)
@@ -472,6 +487,36 @@ static unsigned long check_new_and_delete(void *window, void *list)
     return checks;
 }
 
+/* A file of no registered type, shown with its extension, renamed to one of an icon's. */
+static unsigned long check_retyped(void *window, void *list)
+{
+    void *file = CreateFileA("C:\\FOLD\\KIND.Q85", GENERIC_WRITE, 0, 0, CREATE_NEW, 0, 0);
+    long kind;
+
+    if (file == INVALID_HANDLE_VALUE) {
+        return 0;
+    }
+    CloseHandle(file);
+    if (!listed_as(list, "Kind.q85")) {
+        return 0;
+    }
+    kind = index_of(list, "Kind.q85");
+
+    int unregistered = same(column_text(list, (unsigned long) kind, 2), "Q85 File");
+
+    choose(list, kind);
+    SetForegroundWindow(window);
+    PostMessageA(list, WM_KEYDOWN, VK_F2, 0);
+    if (!unregistered || type_name(list, 0, "Kind.ico") == 0 || !edit_closed(list) ||
+        !listed_as(list, "Kind")) {
+        return 0;
+    }
+
+    return same(column_text(list, (unsigned long) index_of(list, "Kind"), 2), "Icon")
+               ? APP_FOLDER_FILES_RETYPED
+               : 0;
+}
+
 /*
  * Two read-only files deleted, Big chosen and NoTeS then added, focused: the
  * focused one is asked about and goes first, as Explorer does with a selection
@@ -566,6 +611,7 @@ void mainCRTStartup(void)
         checks |= check_renames(window, list);
         checks |= check_new_and_delete(window, list);
         checks |= check_focused_first(window, list);
+        checks |= check_retyped(window, list);
         if (boxes_answered > 0 && boxes_foreground == boxes_answered) {
             checks |= APP_FOLDER_FILES_FOREGROUND;
         }

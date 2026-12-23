@@ -36,7 +36,7 @@ extern "C" {
  * What a picture holds is the window system's to keep; this table only says
  * which object a handle names, whose it is, and where it came from.
  */
-#define GUI_ICON_CAPACITY 256U
+#define GUI_ICON_CAPACITY 512U
 
 #define GUI_OBJECT_ICON 6U
 

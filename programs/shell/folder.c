@@ -258,6 +258,7 @@ typedef struct
     DWORD size_low;
     DWORD size_high;
     FILETIME written;
+    /* Its picture at the size the view shows, once it is in the list (icons.c). */
     HICON icon;
     char type[80];
     /* Found again by the last merge. */
@@ -273,8 +274,8 @@ typedef struct
     DWORD total_high;
     DWORD free_low;
     DWORD free_high;
-    /* An applet's icon is a copy, the window's to destroy. */
-    BOOL own_icon;
+    /* An applet's own icons, a large and a small, the window's to destroy. */
+    HICON applet_icons[2];
 } FolderItem;
 
 /* One of the address box's places: the folder's chain from the desktop, then the bin. */
@@ -303,8 +304,6 @@ typedef struct
     char shown[MAX_PATH];
     HICON small_icon;
     HICON big_icon;
-    /* Whether the icons are SHELL32's, the window's to destroy, or the shell's own. */
-    BOOL own_icons;
     FolderItem **items;
     int count;
     int capacity;
@@ -338,6 +337,7 @@ typedef struct
 
 static void lay_out(Folder *folder);
 static void open_item(Folder *folder, int index);
+static BOOL item_path(const Folder *folder, const FolderItem *item, char *out);
 static const char *extension_of(const char *name);
 
 static Folder *folder_of(HWND window)
@@ -387,6 +387,17 @@ static BOOL hold(Folder *folder, FolderItem *item)
     return TRUE;
 }
 
+static void free_item(FolderItem *item)
+{
+    shell_icon_release(item->icon);
+    for (int index = 0; index < 2; index++) {
+        if (item->applet_icons[index] != 0) {
+            DestroyIcon(item->applet_icons[index]);
+        }
+    }
+    HeapFree(GetProcessHeap(), 0, item);
+}
+
 /*
  * SHELL32 names an unregistered extension's type "Q85 ", the extension and a
  * space, and Details shows it "Q85 File"; a file with no extension is "File"
@@ -401,10 +412,19 @@ static void type_shown(char type[80])
     }
 }
 
-/* One entry made an item, named and pictured as SHELL32 gives them. */
+/* The type SHELL32 names a file's, which ends in a blank for one that is not registered. */
+static void take_type(FolderItem *item, const char *type)
+{
+    lstrcpynA(item->type, type, sizeof(item->type));
+    item->registered =
+        item->folder || (type[0] != '\0' && type[text_length(type) - 1] != ' ');
+    type_shown(item->type);
+}
+
+/* One entry made an item, named as SHELL32 names it. */
 static FolderItem *item_of(const char *full, const WIN32_FIND_DATAA *found)
 {
-    FolderItem *item = HeapAlloc(GetProcessHeap(), 0, sizeof(FolderItem));
+    FolderItem *item = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(FolderItem));
     SHFILEINFOA info;
 
     if (item == 0) {
@@ -422,15 +442,7 @@ static FolderItem *item_of(const char *full, const WIN32_FIND_DATAA *found)
     SHGetFileInfoA(full, 0, &info, sizeof(info), SHGFI_DISPLAYNAME | SHGFI_TYPENAME);
     lstrcpynA(item->shown, info.szDisplayName[0] != '\0' ? info.szDisplayName : found->cFileName,
               MAX_PATH);
-    lstrcpynA(item->type, info.szTypeName, sizeof(item->type));
-    item->registered = item->folder || (info.szTypeName[0] != '\0' &&
-                                        info.szTypeName[text_length(info.szTypeName) - 1] != ' ');
-    type_shown(item->type);
-    item->icon = shell_icon_of(full);
-    item->total_low = 0;
-    item->total_high = 0;
-    item->free_low = 0;
-    item->free_high = 0;
+    take_type(item, info.szTypeName);
 
     return item;
 }
@@ -449,7 +461,7 @@ static void fill_drives(Folder *folder)
         SHFILEINFOA info;
 
         if ((drives & (1UL << letter)) == 0 ||
-            (item = HeapAlloc(GetProcessHeap(), 0, sizeof(FolderItem))) == 0) {
+            (item = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(FolderItem))) == 0) {
             continue;
         }
         lstrcpynA(item->name, root, MAX_PATH);
@@ -459,18 +471,9 @@ static void fill_drives(Folder *folder)
                   MAX_PATH);
         item->folder = TRUE;
         item->attributes = FILE_ATTRIBUTE_DIRECTORY;
-        item->size_low = 0;
-        item->size_high = 0;
-        item->written.dwLowDateTime = 0;
-        item->written.dwHighDateTime = 0;
-        item->icon = shell_icon_of(root);
         lstrcpynA(item->type, GetDriveTypeA(root) == DRIVE_CDROM ? "CD-ROM Disc" : "Local Disk",
                   sizeof(item->type));
         item->registered = TRUE;
-        item->total_low = 0;
-        item->total_high = 0;
-        item->free_low = 0;
-        item->free_high = 0;
         {
             ULARGE_INTEGER available;
             ULARGE_INTEGER total;
@@ -572,10 +575,8 @@ static void fill_bin(Folder *folder)
 
     for (DWORD index = 0; index < count && index < BIN_ITEMS_MAX; index++) {
         const BinItem *kept = &listed[index];
-        FolderItem *item = HeapAlloc(GetProcessHeap(), 0, sizeof(FolderItem));
+        FolderItem *item = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(FolderItem));
         const char *name = kept->path;
-        const char *extension;
-        char copy[MAX_PATH];
         SHFILEINFOA info;
         int length;
 
@@ -597,26 +598,15 @@ static void fill_bin(Folder *folder)
                        SHGFI_USEFILEATTRIBUTES | SHGFI_DISPLAYNAME | SHGFI_TYPENAME);
         lstrcpynA(item->shown, info.szDisplayName[0] != '\0' ? info.szDisplayName : name,
                   MAX_PATH);
-        lstrcpynA(item->type, info.szTypeName, sizeof(item->type));
-        item->registered = info.szTypeName[0] != '\0' &&
-                           info.szTypeName[text_length(info.szTypeName) - 1] != ' ';
-        type_shown(item->type);
+        take_type(item, info.szTypeName);
         item->folder = FALSE;
         item->attributes = FILE_ATTRIBUTE_NORMAL;
         item->size_low = kept->size;
         item->size_high = 0;
         item->written.dwLowDateTime = kept->time_low;
         item->written.dwHighDateTime = kept->time_high;
-        item->total_low = 0;
-        item->total_high = 0;
-        item->free_low = 0;
-        item->free_high = 0;
         item->bin_drive = kept->drive;
         item->bin_index = kept->index;
-        extension = extension_of(name);
-        wsprintfA(copy, "%c:\\RECYCLED\\D%c%u%s", (char) ('A' + kept->drive),
-                  (char) ('A' + kept->drive), kept->index, extension != 0 ? extension : "");
-        item->icon = shell_icon_of(copy);
         add_size(folder, kept->size, 0);
         if (!hold(folder, item)) {
             HeapFree(GetProcessHeap(), 0, item);
@@ -647,8 +637,8 @@ typedef LONG(WINAPI *CplProcedure)(HWND hwndCPl, UINT uMsg, LPARAM lParam1, LPAR
 
 /*
  * One applet file's applets (ADR-409): loaded and asked as CONTROL.EXE asks
- * it, each applet's name, comment and a copy of its icon kept, the file let
- * go of again; "DESK.CPL,@0" is the line CONTROL.EXE opens it with.
+ * it, each applet's name, comment and icons kept, the file let go of again;
+ * "DESK.CPL,@0" is the line CONTROL.EXE opens it with.
  */
 static void add_applets(Folder *folder, const char *directory, const char *file)
 {
@@ -666,7 +656,6 @@ static void add_applets(Folder *folder, const char *directory, const char *file)
         for (LONG index = 0; index < count && index < APPLETS_MAX; index++) {
             FolderItem *item = HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, sizeof(FolderItem));
             CPLINFO info = {0, 0, 0, 0};
-            HICON icon;
 
             if (item == 0) {
                 break;
@@ -677,18 +666,13 @@ static void add_applets(Folder *folder, const char *directory, const char *file)
                 lstrcpynA(item->shown, file, MAX_PATH);
             }
             LoadStringA(module, (UINT) info.idInfo, item->type, sizeof(item->type));
-            icon = LoadIconA(module, MAKEINTRESOURCEA(info.idIcon));
-            item->icon = icon != 0 ? (HICON) CopyImage(icon, IMAGE_ICON, 0, 0, 0) : 0;
-            item->own_icon = item->icon != 0;
-            if (item->icon == 0) {
-                item->icon = shell_icon_of(path);
-            }
+            item->applet_icons[0] = (HICON) LoadImageA(module, MAKEINTRESOURCEA(info.idIcon),
+                                                       IMAGE_ICON, 32, 32, 0);
+            item->applet_icons[1] = (HICON) LoadImageA(module, MAKEINTRESOURCEA(info.idIcon),
+                                                       IMAGE_ICON, 16, 16, 0);
             item->registered = TRUE;
             if (!hold(folder, item)) {
-                if (item->own_icon) {
-                    DestroyIcon(item->icon);
-                }
-                HeapFree(GetProcessHeap(), 0, item);
+                free_item(item);
             }
         }
         procedure(0, CPL_EXIT, 0, 0);
@@ -737,20 +721,14 @@ static void fill(Folder *folder)
     }
 }
 
-static void free_items(Folder *folder)
+static void free_items(FolderItem **items, int count)
 {
-    for (int index = 0; index < folder->count; index++) {
-        if (folder->items[index]->own_icon) {
-            DestroyIcon(folder->items[index]->icon);
-        }
-        HeapFree(GetProcessHeap(), 0, folder->items[index]);
+    for (int index = 0; index < count; index++) {
+        free_item(items[index]);
     }
-    if (folder->items != 0) {
-        HeapFree(GetProcessHeap(), 0, folder->items);
+    if (items != 0) {
+        HeapFree(GetProcessHeap(), 0, items);
     }
-    folder->items = 0;
-    folder->count = 0;
-    folder->capacity = 0;
 }
 
 /*
@@ -867,11 +845,49 @@ static void sub_texts(Folder *folder, int index, const FolderItem *item)
     set_text(folder->list, index, COLUMN_MODIFIED, text);
 }
 
+/*
+ * The file an item's picture is of: its own, a drive's root, or the bin's
+ * copy of what was deleted.
+ */
+static BOOL picture_path(const Folder *folder, const FolderItem *item, char *out)
+{
+    if (folder->kind == FolderBin) {
+        const char *extension = extension_of(item->name);
+
+        wsprintfA(out, "%c:\\RECYCLED\\D%c%u%s", (char) ('A' + item->bin_drive),
+                  (char) ('A' + item->bin_drive), item->bin_index,
+                  extension != 0 ? extension : "");
+        return TRUE;
+    }
+
+    return item_path(folder, item, out);
+}
+
+/* An item's picture at the size the view shows: large icons' or the other views' small one. */
+static HICON item_icon(const Folder *folder, FolderItem *item)
+{
+    DWORD view = (DWORD) GetWindowLongA(folder->list, GWL_STYLE) & LVS_TYPEMASK;
+    BOOL small = view != LVS_ICON;
+    HICON had = item->icon;
+    char path[MAX_PATH];
+
+    if (item->applet_icons[small] != 0) {
+        return item->applet_icons[small];
+    }
+    if (!picture_path(folder, item, path)) {
+        return 0;
+    }
+    item->icon = shell_icon_take(path, item->folder ? 0 : &item->written, item->size_low, small);
+    shell_icon_release(had);
+
+    return item->icon;
+}
+
 static void show_items(Folder *folder)
 {
     for (int index = 0; index < folder->count; index++) {
         FolderItem *item = folder->items[index];
-        int at = listview_add(folder->list, item->shown, item->icon, (LPARAM) item);
+        int at = listview_add(folder->list, item->shown, item_icon(folder, item), (LPARAM) item);
 
         if (at >= 0) {
             sub_texts(folder, at, item);
@@ -980,13 +996,18 @@ static void reload(Folder *folder)
         shell_folders_watch(BIN_FOLDER, folder->window, WM_FOLDER_DISK, &folder->change);
     }
     int items = (int) SendMessageA(folder->list, LVM_GETITEMCOUNT, 0, 0);
+    FolderItem **had = folder->items;
+    int count = folder->count;
 
     while (items-- > 0) {
         SendMessageA(folder->list, LVM_DELETEITEM, (WPARAM) items, 0);
     }
-    free_items(folder);
+    folder->items = 0;
+    folder->capacity = 0;
     fill(folder);
     show_items(folder);
+    /* Let go of last, so that what has not changed keeps the picture it has. */
+    free_items(had, count);
     if (folder->sort_column != COLUMN_NAME || folder->sort_reversed) {
         SendMessageA(folder->list, LVM_SORTITEMS, (WPARAM) folder, (LPARAM) compare_items);
     }
@@ -1120,12 +1141,26 @@ static UINT current_view_command(const Folder *folder)
                                    : COMMAND_LARGE_ICONS;
 }
 
-/* The view, and its toolbar button the one checked (SW5:154-174). */
+/* The view, each picture at its size, and its toolbar button the one checked (SW5:154-174). */
 static void set_view(Folder *folder, DWORD view)
 {
     LONG style = GetWindowLongA(folder->list, GWL_STYLE);
+    BOOL resized = (((DWORD) style & LVS_TYPEMASK) == LVS_ICON) != (view == LVS_ICON);
+    int items = resized ? (int) SendMessageA(folder->list, LVM_GETITEMCOUNT, 0, 0) : 0;
 
     SetWindowLongA(folder->list, GWL_STYLE, (LONG) (((DWORD) style & ~LVS_TYPEMASK) | view));
+    /* The other size's go first: there may be room for one of each picture, not for two. */
+    for (int index = 0; resized && index < folder->count; index++) {
+        shell_icon_release(folder->items[index]->icon);
+        folder->items[index]->icon = 0;
+    }
+    for (int index = 0; index < items; index++) {
+        FolderItem *item = (FolderItem *) listview_data(folder->list, index);
+
+        if (item != 0) {
+            listview_set_icon(folder->list, index, item_icon(folder, item));
+        }
+    }
     for (UINT command = COMMAND_LARGE_ICONS; command <= COMMAND_DETAILS; command++) {
         SendMessageA(folder->toolbar, TB_CHECKBUTTON, command,
                      command == current_view_command(folder));
@@ -1202,6 +1237,7 @@ static void add_place(Folder *folder, const char *shown, const char *path, int d
     FolderPlace *place;
 
     if (folder->place_count == PLACES_MAX) {
+        shell_icon_release(icon);
         return;
     }
     place = &folder->places[folder->place_count++];
@@ -1216,7 +1252,7 @@ static void add_place(Folder *folder, const char *shown, const char *path, int d
  * its drives, the folder's chain under its own drive indented by depth, and
  * the desktop's Recycle Bin; the window's own place chosen.
  */
-static void fill_places(Folder *folder, HINSTANCE instance)
+static void fill_places(Folder *folder)
 {
     char desktop[MAX_PATH];
     void *list = 0;
@@ -1230,9 +1266,8 @@ static void fill_places(Folder *folder, HINSTANCE instance)
         SHGetPathFromIDListA(list, desktop);
         SHFree(list);
     }
-    add_place(folder, "Desktop", desktop, 0, shell_icon_of(desktop));
-    add_place(folder, "My Computer", FOLDER_DRIVES, 1,
-              LoadIconA(instance, MAKEINTRESOURCEA(SHELL_ICON_COMPUTER)));
+    add_place(folder, "Desktop", desktop, 0, shell_icon_take(desktop, 0, 0, TRUE));
+    add_place(folder, "My Computer", FOLDER_DRIVES, 1, shell_icon_own(SHELL_ICON_COMPUTER, TRUE));
     if (folder->kind == FolderDrives) {
         folder->place_current = 1;
     }
@@ -1249,7 +1284,7 @@ static void fill_places(Folder *folder, HINSTANCE instance)
                                                               (char *) (DWORD) (BYTE) root[0]) {
             folder->place_current = folder->place_count;
         }
-        add_place(folder, info.szDisplayName, root, 2, shell_icon_of(root));
+        add_place(folder, info.szDisplayName, root, 2, shell_icon_take(root, 0, 0, TRUE));
         if (folder->kind != FolderFiles || folder->place_current != folder->place_count - 1) {
             continue;
         }
@@ -1266,17 +1301,17 @@ static void fill_places(Folder *folder, HINSTANCE instance)
             info.szDisplayName[0] = '\0';
             SHGetFileInfoA(part, 0, &info, sizeof(info), SHGFI_DISPLAYNAME);
             folder->place_current = folder->place_count;
-            add_place(folder, info.szDisplayName, part, depth++, shell_icon_of(part));
+            add_place(folder, info.szDisplayName, part, depth++,
+                      shell_icon_take(part, 0, 0, TRUE));
         }
     }
     /* The Control Panel after the drives, where it is the window's own (PROVISIONAL). */
     if (folder->kind == FolderControls) {
         folder->place_current = folder->place_count;
         add_place(folder, "Control Panel", FOLDER_CONTROLS, 2,
-                  LoadIconA(instance, MAKEINTRESOURCEA(SHELL_ICON_CONTROL_PANEL)));
+                  shell_icon_own(SHELL_ICON_CONTROL_PANEL, TRUE));
     }
-    add_place(folder, "Recycle Bin", FOLDER_BIN, 1,
-              LoadIconA(instance, MAKEINTRESOURCEA(SHELL_ICON_BIN)));
+    add_place(folder, "Recycle Bin", FOLDER_BIN, 1, shell_icon_own(SHELL_ICON_BIN, TRUE));
     if (folder->kind == FolderBin) {
         folder->place_current = folder->place_count - 1;
     }
@@ -1340,7 +1375,7 @@ static BOOL make_toolbar(Folder *folder, HINSTANCE instance)
         SendMessageA(folder->toolbar, TB_ENABLEBUTTON, COMMAND_UP, folder->kind == FolderControls);
         SendMessageA(folder->toolbar, TB_ENABLEBUTTON, COMMAND_DELETE, FALSE);
     }
-    fill_places(folder, instance);
+    fill_places(folder);
     folder->address = CreateWindowExA(0, "ComboBox", "",
                                       WS_CHILD | WS_VISIBLE | WS_VSCROLL | CBS_DROPDOWNLIST |
                                           CBS_OWNERDRAWFIXED,
@@ -1902,7 +1937,7 @@ static int show_new(Folder *folder, const char *name)
         }
         return -1;
     }
-    at = listview_add(folder->list, item->shown, item->icon, (LPARAM) item);
+    at = listview_add(folder->list, item->shown, item_icon(folder, item), (LPARAM) item);
     if (at >= 0) {
         sub_texts(folder, at, item);
     }
@@ -1936,7 +1971,8 @@ static void rename_focused(Folder *folder)
 
 /*
  * A label's new name, as fileops.c takes it: renamed, the item takes its new
- * name and the label SHELL32's for it; refused, the edit comes back.
+ * name, the label SHELL32's for it, and the type and picture of a file so
+ * named; refused, the edit comes back.
  */
 static BOOL renamed(Folder *folder, int index, const char *typed)
 {
@@ -1952,12 +1988,16 @@ static BOOL renamed(Folder *folder, int index, const char *typed)
     case FileopsRenamed:
         lstrcpynA(item->name, name, MAX_PATH);
         info.szDisplayName[0] = '\0';
+        info.szTypeName[0] = '\0';
         if (fileops_join(full, folder->path, name)) {
-            SHGetFileInfoA(full, 0, &info, sizeof(info), SHGFI_DISPLAYNAME);
+            SHGetFileInfoA(full, 0, &info, sizeof(info), SHGFI_DISPLAYNAME | SHGFI_TYPENAME);
         }
         lstrcpynA(item->shown, info.szDisplayName[0] != '\0' ? info.szDisplayName : name,
                   MAX_PATH);
+        take_type(item, info.szTypeName);
         set_text(folder->list, index, 0, item->shown);
+        sub_texts(folder, index, item);
+        listview_set_icon(folder->list, index, item_icon(folder, item));
         return FALSE;
     case FileopsRefused:
         lstrcpynA(folder->typed_again, typed, MAX_PATH);
@@ -1978,7 +2018,7 @@ static void forget(Folder *folder, int index)
     for (int at = 0; item != 0 && at < folder->count; at++) {
         if (folder->items[at] == item) {
             folder->items[at] = folder->items[--folder->count];
-            HeapFree(GetProcessHeap(), 0, item);
+            free_item(item);
             break;
         }
     }
@@ -2124,6 +2164,7 @@ static void merge(Folder *folder)
                     item->size_high = found.nFileSizeHigh;
                     item->written = found.ftLastWriteTime;
                     item->attributes = found.dwFileAttributes;
+                    listview_set_icon(folder->list, at, item_icon(folder, item));
                     sub_texts(folder, at, item);
                 }
             }
@@ -2476,6 +2517,18 @@ LRESULT folder_view_message(HWND view, UINT message, WPARAM wparam, LPARAM lpara
     return DefWindowProcA(view, message, wparam, lparam);
 }
 
+/* A window's folder at its end: its items, and the pictures it shows by itself. */
+static void free_folder(Folder *folder)
+{
+    free_items(folder->items, folder->count);
+    for (int index = 0; index < folder->place_count; index++) {
+        shell_icon_release(folder->places[index].icon);
+    }
+    shell_icon_release(folder->small_icon);
+    shell_icon_release(folder->big_icon);
+    HeapFree(GetProcessHeap(), 0, folder);
+}
+
 static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
     Folder *folder = folder_of(window);
@@ -2647,14 +2700,7 @@ static LRESULT WINAPI folder_procedure(HWND window, UINT message, WPARAM wparam,
             shell_folders_unwatch(folder->change);
         }
         SetWindowLongA(window, WINDOW_FOLDER_STATE, 0);
-        free_items(folder);
-        if (folder->own_icons && folder->small_icon != 0) {
-            DestroyIcon(folder->small_icon);
-        }
-        if (folder->own_icons && folder->big_icon != 0) {
-            DestroyIcon(folder->big_icon);
-        }
-        HeapFree(GetProcessHeap(), 0, folder);
+        free_folder(folder);
         PostQuitMessage(0);
         return 0;
     default:
@@ -2682,41 +2728,34 @@ BOOL folder_window_register(HINSTANCE instance)
     return RegisterClassA(&cabinet) != 0;
 }
 
-/* The folder's caption and icons, as SHELL32 names and pictures it. */
-static void name_folder(HINSTANCE instance, Folder *folder)
+/* The folder's caption and icons: one of the shell's own places, or as SHELL32 has it. */
+static void name_folder(Folder *folder)
 {
+    /* The Control Panel's picture is Start > Settings' row's, as Windows 95's is. */
+    static const struct
+    {
+        folder_kind_t kind;
+        const char *shown;
+        int icon;
+    } own[] = {{FolderDrives, "My Computer", SHELL_ICON_COMPUTER},
+               {FolderBin, "Recycle Bin", SHELL_ICON_BIN},
+               {FolderControls, "Control Panel", SHELL_ICON_CONTROL_PANEL}};
     SHFILEINFOA info;
 
-    if (folder->kind == FolderDrives) {
-        lstrcpynA(folder->shown, "My Computer", MAX_PATH);
-        folder->big_icon = LoadIconA(instance, MAKEINTRESOURCEA(SHELL_ICON_COMPUTER));
-        folder->small_icon = 0;
-        return;
+    for (unsigned index = 0; index < sizeof(own) / sizeof(own[0]); index++) {
+        if (folder->kind == own[index].kind) {
+            lstrcpynA(folder->shown, own[index].shown, MAX_PATH);
+            folder->big_icon = shell_icon_own(own[index].icon, FALSE);
+            folder->small_icon = shell_icon_own(own[index].icon, TRUE);
+            return;
+        }
     }
-    if (folder->kind == FolderBin) {
-        lstrcpynA(folder->shown, "Recycle Bin", MAX_PATH);
-        folder->big_icon = LoadIconA(instance, MAKEINTRESOURCEA(SHELL_ICON_BIN));
-        folder->small_icon = 0;
-        return;
-    }
-    /* Its picture is Start > Settings' row's, as Windows 95's is. */
-    if (folder->kind == FolderControls) {
-        lstrcpynA(folder->shown, "Control Panel", MAX_PATH);
-        folder->big_icon = LoadIconA(instance, MAKEINTRESOURCEA(SHELL_ICON_CONTROL_PANEL));
-        folder->small_icon = 0;
-        return;
-    }
-    info.hIcon = 0;
     info.szDisplayName[0] = '\0';
-    SHGetFileInfoA(folder->path, 0, &info, sizeof(info),
-                   SHGFI_DISPLAYNAME | SHGFI_ICON | SHGFI_SMALLICON);
+    SHGetFileInfoA(folder->path, 0, &info, sizeof(info), SHGFI_DISPLAYNAME);
     lstrcpynA(folder->shown, info.szDisplayName[0] != '\0' ? info.szDisplayName : folder->path,
               MAX_PATH);
-    folder->small_icon = info.hIcon;
-    info.hIcon = 0;
-    SHGetFileInfoA(folder->path, 0, &info, sizeof(info), SHGFI_ICON | SHGFI_LARGEICON);
-    folder->big_icon = info.hIcon;
-    folder->own_icons = TRUE;
+    folder->big_icon = shell_icon_take(folder->path, 0, 0, FALSE);
+    folder->small_icon = shell_icon_take(folder->path, 0, 0, TRUE);
 }
 
 HWND folder_window_make(HINSTANCE instance, const FolderOpen *open)
@@ -2756,7 +2795,7 @@ HWND folder_window_make(HINSTANCE instance, const FolderOpen *open)
             folder->path[length - 1] = '\0';
         }
     }
-    name_folder(instance, folder);
+    name_folder(folder);
     fill(folder);
     /* The bin too: three items opened it 210x219, two 210x201 (SHOTSB4 B14; SB2:37). */
     folder_text_first_size((DWORD) folder->count, &width, &height);
@@ -2779,8 +2818,7 @@ HWND folder_window_make(HINSTANCE instance, const FolderOpen *open)
     window = CreateWindowExA(CABINET_EX_STYLE, "CabinetWClass", folder->shown, CABINET_STYLE, x, y,
                              width, height, 0, make_menu(folder), instance, folder);
     if (window == 0) {
-        free_items(folder);
-        HeapFree(GetProcessHeap(), 0, folder);
+        free_folder(folder);
         return 0;
     }
     if (folder->big_icon != 0) {

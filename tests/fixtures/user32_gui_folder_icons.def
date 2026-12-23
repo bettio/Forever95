@@ -1,0 +1,12 @@
+LIBRARY USER32.dll
+EXPORTS
+CreateIcon@28
+DestroyIcon@4
+FindWindowA@8
+FindWindowExA@16
+GetDC@4
+IsWindowVisible@4
+ReleaseDC@8
+SendMessageA@16
+UpdateWindow@4
+WaitForInputIdle@8

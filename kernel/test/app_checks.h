@@ -2797,6 +2797,7 @@
 #define APP_FOLDER_FILES_NUMBERED 0x0100
 #define APP_FOLDER_FILES_FOCUSED_FIRST 0x0200
 #define APP_FOLDER_FILES_FOREGROUND 0x0400
+#define APP_FOLDER_FILES_RETYPED 0x0800
 
 /* gui.folder_refresh, one bit per check of the folder windows and desktop keeping current. */
 #define APP_FOLDER_REFRESH_NAMES 0x0001

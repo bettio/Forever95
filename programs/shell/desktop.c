@@ -103,6 +103,8 @@ typedef struct
     BOOL folder;
     DWORD size;
     FILETIME written;
+    /* Its picture, taken for it (icons.c). */
+    HICON icon;
 } DesktopFile;
 
 static DesktopFile files[DESKTOP_FILES];
@@ -190,9 +192,9 @@ static int add_file(const char *name)
     file->size = found.nFileSizeLow;
     file->written = found.ftLastWriteTime;
     file->hidden[0] = '\0';
-    info.hIcon = 0;
+    file->icon = shell_icon_take(path, file->folder ? 0 : &file->written, file->size, FALSE);
     info.szDisplayName[0] = '\0';
-    SHGetFileInfoA(path, 0, &info, sizeof(info), SHGFI_DISPLAYNAME | SHGFI_ICON | SHGFI_LARGEICON);
+    SHGetFileInfoA(path, 0, &info, sizeof(info), SHGFI_DISPLAYNAME);
     if (info.szDisplayName[0] == '\0') {
         lstrcpynA(info.szDisplayName, found.cFileName, MAX_PATH);
     }
@@ -203,7 +205,17 @@ static int add_file(const char *name)
         lstrcpynA(file->hidden, found.cFileName + shown, 16);
     }
 
-    return listview_add(list, info.szDisplayName, info.hIcon, DESKTOP_FILE_BASE + slot);
+    return listview_add(list, info.szDisplayName, file->icon, DESKTOP_FILE_BASE + slot);
+}
+
+/* An entry gone from the desktop: its slot, its item when the list has one, and its picture. */
+static void drop_file(DesktopFile *file, int item)
+{
+    file->used = FALSE;
+    if (item >= 0) {
+        SendMessageA(list, LVM_DELETEITEM, (WPARAM) item, 0);
+    }
+    shell_icon_release(file->icon);
 }
 
 /* The desktop folder's entries after the two (SV:375-464). */
@@ -270,8 +282,7 @@ static void delete_item(int item, BOOL for_good)
     names[0] = file->name;
     if (fileops_delete(desktop, desktop_folder, names, 1, for_good) &&
         GetFileAttributesA(path) == 0xFFFFFFFFUL) {
-        file->used = FALSE;
-        SendMessageA(list, LVM_DELETEITEM, (WPARAM) item, 0);
+        drop_file(file, item);
     }
 }
 
@@ -690,12 +701,7 @@ static void merge_files(void)
     }
     for (int slot = 0; slot < DESKTOP_FILES; slot++) {
         if (files[slot].used && !files[slot].seen) {
-            int item = item_of_slot(slot);
-
-            files[slot].used = FALSE;
-            if (item >= 0) {
-                SendMessageA(list, LVM_DELETEITEM, (WPARAM) item, 0);
-            }
+            drop_file(&files[slot], item_of_slot(slot));
         }
     }
 }

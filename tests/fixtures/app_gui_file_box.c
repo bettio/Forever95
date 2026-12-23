@@ -114,7 +114,7 @@ typedef struct
 
 #define NAME_SIZE 260
 /* As many icons as the whole system has at once. */
-#define ICONS_MAX 256
+#define ICONS_MAX 512
 #define TYPE_COLUMN 2
 
 static char name[NAME_SIZE];

@@ -22,6 +22,7 @@
 #include "comdlg32.h"
 
 #include "folder_text.h"
+#include "type_icon.h"
 #include "link_read.h"
 #include "views.h"
 
@@ -45,7 +46,6 @@
 #define SHARD_PATH 2
 
 #define HKEY_CLASSES_ROOT_KEY ((HKEY) 0x80000000UL)
-#define DEFAULT_ICON_KEY "\\DefaultIcon"
 
 #define WH_MSGFILTER_CODE (-1)
 #define VK_F4_KEY 0x73
@@ -616,53 +616,6 @@ static void fill_desktop(ExplorerBox *state)
     }
 }
 
-/* A name's extension with its dot, or "". */
-static const char *dot_extension(const char *name)
-{
-    const char *dot = name + lstrlenA(name);
-
-    for (const char *at = name; *at != '\0'; at++) {
-        if (*at == '.') {
-            dot = at;
-        }
-    }
-
-    return dot;
-}
-
-/*
- * Whether the files of an extension all show one picture, their class's. A
- * class whose DefaultIcon is "%1" shows each file's own, as a program's does,
- * a shortcut what it leads to or names, and a .COM what runs it.
- */
-static BOOL one_picture(const char *extension)
-{
-    char key[BOX_PATH];
-    char picture[BOX_PATH];
-    LONG size = BOX_PATH - (LONG) sizeof(DEFAULT_ICON_KEY);
-
-    if (lstrcmpiA(extension, ".lnk") == 0 || lstrcmpiA(extension, ".pif") == 0 ||
-        lstrcmpiA(extension, ".com") == 0) {
-        return FALSE;
-    }
-    if (extension[0] == '\0' || RegQueryValueA(HKEY_CLASSES_ROOT_KEY, extension, key, &size) != 0 ||
-        key[0] == '\0') {
-        return TRUE;
-    }
-    lstrcatA(key, DEFAULT_ICON_KEY);
-    size = sizeof(picture);
-    if (RegQueryValueA(HKEY_CLASSES_ROOT_KEY, key, picture, &size) != 0) {
-        return TRUE;
-    }
-    for (const char *at = picture; *at != '\0'; at++) {
-        if (at[0] == '%' && at[1] == '1') {
-            return FALSE;
-        }
-    }
-
-    return TRUE;
-}
-
 /* An item's small icon, and its type with it. */
 static HICON small_icon(BoxItem *item)
 {
@@ -691,12 +644,12 @@ static HICON small_icon(BoxItem *item)
 static void take_icon(ExplorerBox *state, int index)
 {
     BoxItem *item = &state->items[index];
-    const char *extension = dot_extension(item->name);
+    const char *extension = type_icon_extension(item->name);
     const BoxItem *same = NULL;
 
     for (int before = index - 1; before >= 0; before--) {
         if (state->items[before].kind == ITEM_FILE &&
-            lstrcmpiA(dot_extension(state->items[before].name), extension) == 0) {
+            lstrcmpiA(type_icon_extension(state->items[before].name), extension) == 0) {
             same = &state->items[before];
             break;
         }
@@ -709,7 +662,7 @@ static void take_icon(ExplorerBox *state, int index)
         return;
     }
     item->icon = small_icon(item);
-    item->type_icon = same == NULL && one_picture(extension);
+    item->type_icon = same == NULL && type_icon_shared(extension);
 }
 
 static void set_column_text(HWND list, int index, int column, const char *text)
