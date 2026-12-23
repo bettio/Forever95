@@ -178,6 +178,30 @@ uint32_t profile_copy(const uint8_t *bytes, uint32_t length, uint8_t *out, uint3
  */
 int32_t profile_int(const uint8_t *bytes, uint32_t length);
 
+/** @brief The room profile_struct_text needs for a structure of @p length bytes */
+#define PROFILE_STRUCT_TEXT_SIZE(length) (2U * (length) + 3U)
+
+/**
+ * @brief A structure as WritePrivateProfileStructA keeps it (Q113INI): two
+ *        hexadecimal digits a byte, and two more for the bytes' sum
+ *
+ * @param[in] bytes the structure, which may be the last bytes of @p out's room
+ * @param[out] out PROFILE_STRUCT_TEXT_SIZE(@p length) bytes, the NUL included
+ */
+void profile_struct_text(const uint8_t *bytes, uint32_t length, char *out);
+
+/**
+ * @brief The structure such a text holds
+ *
+ * Any character reads as some digit: "G2" is 02 (PROVISIONAL).
+ *
+ * @param[in] text 2 * (@p length + 1) characters
+ * @param[out] out @p length bytes, written whatever the sum
+ *
+ * @return whether the text ends in the bytes' sum
+ */
+bool profile_struct_bytes(const uint8_t *text, uint32_t length, uint8_t *out);
+
 /**
  * @brief The span without a value's matching outer quotes, double or single,
  *        as Windows 95 reads them (Q53GAME quoted and single, Q71INI q1-q5)

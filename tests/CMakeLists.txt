@@ -6242,8 +6242,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:")
 
     # What the probes leave out of a music player's small calls: a long text
-    # expanded, a value that takes the place of the text that did not fit, and
-    # addresses refused.
+    # expanded, a value that takes the place of the text that did not fit, a
+    # structure in WIN.INI and in a file kept in memory, and addresses refused.
     forever95_build_pe_fixture(
         NAME app_k32_player
         SOURCE app_k32_player.c
@@ -6266,6 +6266,16 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: expand_unwritable_size 00000000 00000057\r"
             "APP_STDOUT: now 00000000 00004321 the clock's\r"
             "APP_STDOUT: now_unwritable 00000000 00000057\r"
+            "APP_STDOUT: struct_win_ini 00000001 00004321 1020ABCDA8\r"
+            "APP_STDOUT: struct_no_name 00000001 00004321 CDAB2010\r"
+            "APP_STDOUT: struct_written 00000001 00004321\r"
+            "APP_STDOUT: struct_read 00000001 00004321 CDAB2010\r"
+            "APP_STDOUT: struct_deleted 00000001 00004321\r"
+            "APP_STDOUT: struct_gone 00000000 00004321\r"
+            "APP_STDOUT: struct_large 00000000 00000057\r"
+            "APP_STDOUT: struct_key 00000000 00000057\r"
+            "APP_STDOUT: struct_file 00000000 00000057\r"
+            "APP_STDOUT: struct_unwritable 00000000 00000057\r"
             "APP_EXIT: 0"
             "CHECK: space_destroyed PASS"
             "TEST_RESULT: PASS"
@@ -13699,6 +13709,18 @@ if(FOREVER95_GUI)
         DISK w95t_windows
         REPLACE "|f=tid|r=0x00000000|err=87" "|f=tid|r=0x0003000A|err=keep"
         SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|step\\|"
+        LABELS win32)
+
+    # A structure kept in an INI file (Q113INI): the digits it becomes, and
+    # what reading answers for another size, a wrong sum, and a text of other
+    # digits, quotes and spaces. One line differs: read before the cache is
+    # written back, Windows 95's file is there, its bytes still zero, where
+    # ours is made with its text (ADR-191).
+    forever95_add_w95t_test(Q113INI
+        "ff9dab72c0df6621a443b1d3ddaeb7709edcd9af985e76c80f38880cf44b3aad"
+        DISK w95t_windows
+        REPLACE "|f=written|row=0|t=~~~~~~~~~~~~~~~~~~~~~~~~" "|f=written|t=none"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
         LABELS win32)
 
     # EnumResourceNamesA over the probe's own resources (Q113RES): their order,

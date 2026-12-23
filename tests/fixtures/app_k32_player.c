@@ -18,6 +18,15 @@ __declspec(dllimport) unsigned long __stdcall ExpandEnvironmentStringsA(const ch
                                                                         char *lpDst,
                                                                         unsigned long nSize);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
+__declspec(dllimport) int __stdcall GetPrivateProfileStructA(const char *lpszSection,
+                                                             const char *lpszKey, void *lpStruct,
+                                                             unsigned int uSizeStruct,
+                                                             const char *szFile);
+__declspec(dllimport) unsigned long __stdcall GetProfileStringA(const char *lpAppName,
+                                                                const char *lpKeyName,
+                                                                const char *lpDefault,
+                                                                char *lpReturnedString,
+                                                                unsigned long nSize);
 __declspec(dllimport) void __stdcall GetSystemTime(void *lpSystemTime);
 __declspec(dllimport) void __stdcall GetSystemTimeAsFileTime(unsigned long *lpFileTime);
 __declspec(dllimport) int __stdcall SetEnvironmentVariableA(const char *lpName,
@@ -25,6 +34,11 @@ __declspec(dllimport) int __stdcall SetEnvironmentVariableA(const char *lpName,
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 __declspec(dllimport) int __stdcall SystemTimeToFileTime(const void *lpSystemTime,
                                                          unsigned long *lpFileTime);
+__declspec(dllimport) int __stdcall WritePrivateProfileStructA(const char *lpszSection,
+                                                               const char *lpszKey,
+                                                               const void *lpStruct,
+                                                               unsigned int uSizeStruct,
+                                                               const char *szFile);
 
 #define ERROR_KEPT 0x4321UL
 #define UNREACHABLE 0x80000000UL
@@ -141,9 +155,68 @@ static void check_now(void)
     end();
 }
 
+static void write_struct(const char *label, const char *key, const void *data, unsigned int size,
+                         const char *file)
+{
+    int value;
+
+    begin(label);
+    value = WritePrivateProfileStructA("window", key, data, size, file);
+    answer((unsigned long) value, app_stack_pointer());
+}
+
+static void read_struct(const char *label, const char *key, void *data, unsigned int size,
+                        const char *file)
+{
+    int value;
+
+    begin(label);
+    value = GetPrivateProfileStructA("window", key, data, size, file);
+    answer((unsigned long) value, app_stack_pointer());
+}
+
+/* No file and an empty name are WIN.INI; then what is refused before any file is looked at. */
+static void check_struct(void)
+{
+    static const char ini[] = "player.ini";
+    static const unsigned char place[4] = {0x10, 0x20, 0xAB, 0xCD};
+    static char text[32];
+    unsigned long back = 0;
+
+    write_struct("struct_win_ini", "place", place, sizeof(place), 0);
+    GetProfileStringA("window", "place", "none", text, sizeof(text));
+    put(" ");
+    put(text);
+    end();
+    read_struct("struct_no_name", "place", &back, sizeof(back), "");
+    put_hex(back);
+    end();
+
+    write_struct("struct_written", "place", place, sizeof(place), ini);
+    end();
+    back = 0;
+    read_struct("struct_read", "place", &back, sizeof(back), ini);
+    put_hex(back);
+    end();
+    write_struct("struct_deleted", "place", 0, 0, ini);
+    end();
+    read_struct("struct_gone", "place", &back, sizeof(back), ini);
+    end();
+
+    write_struct("struct_large", "place", place, 0x10000U, ini);
+    end();
+    write_struct("struct_key", (const char *) UNREACHABLE, place, sizeof(place), ini);
+    end();
+    write_struct("struct_file", "place", place, sizeof(place), (const char *) UNREACHABLE);
+    end();
+    read_struct("struct_unwritable", "place", (void *) UNREACHABLE, 4, ini);
+    end();
+}
+
 void mainCRTStartup(void)
 {
     check_expand();
     check_now();
+    check_struct();
     ExitProcess(0);
 }

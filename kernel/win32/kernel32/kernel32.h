@@ -697,6 +697,13 @@ DWORD WINAPI k32_GetPrivateProfileSectionA(const char *lpAppName, char *lpReturn
 DWORD WINAPI k32_GetPrivateProfileSectionNamesA(char *lpszReturnBuffer, DWORD nSize,
                                                 const char *lpFileName);
 
+BOOL WINAPI k32_WritePrivateProfileStructA(const char *lpszSection, const char *lpszKey,
+                                           const void *lpStruct, UINT uSizeStruct,
+                                           const char *szFile);
+
+BOOL WINAPI k32_GetPrivateProfileStructA(const char *lpszSection, const char *lpszKey,
+                                         void *lpStruct, UINT uSizeStruct, const char *szFile);
+
 BOOL WINAPI k32_WritePrivateProfileSectionA(const char *lpAppName, const char *lpString,
                                             const char *lpFileName);
 

@@ -563,6 +563,37 @@ static void test_marks(void)
     expect_get("a value written over another keeps its blanks too", "a", "k", "  w", 3);
 }
 
+static void expect_struct(const char *what, const char *digits, bool summed, uint8_t first,
+                          uint8_t second)
+{
+    uint8_t bytes[2] = {0, 0};
+
+    host_expect(what, profile_struct_bytes((const uint8_t *) digits, 2, bytes) == summed);
+    host_expect_u32(what, bytes[0], first);
+    host_expect_u32(what, bytes[1], second);
+}
+
+/* A structure's digits, as Q113INI's file has them and as Windows 95 read back others. */
+static void test_structs(void)
+{
+    static const uint8_t five[] = {0x00, 0x7F, 0x80, 0xFF, 0x1A};
+    char digits[PROFILE_STRUCT_TEXT_SIZE(5)];
+
+    profile_struct_text(five, 5, digits);
+    host_expect_string("five bytes and their sum", digits, "007F80FF1A18");
+    memcpy(&digits[sizeof(digits) - 5], five, 5);
+    profile_struct_text((const uint8_t *) &digits[sizeof(digits) - 5], 5, digits);
+    host_expect_string("made from the end of its own room", digits, "007F80FF1A18");
+    profile_struct_text(five, 0, digits);
+    host_expect_string("no bytes", digits, "00");
+
+    expect_struct("good", "010203", true, 0x01, 0x02);
+    expect_struct("sum", "010204", false, 0x01, 0x02);
+    expect_struct("wide", "FFFFFE", true, 0xFF, 0xFF);
+    expect_struct("small", "fffffe", true, 0xFF, 0xFF);
+    expect_struct("letters", "01G203", true, 0x01, 0x02);
+}
+
 void test_profile(void)
 {
     test_r1();
@@ -575,4 +606,5 @@ void test_profile(void)
     test_q78_cut();
     test_q78_lines();
     test_marks();
+    test_structs();
 }

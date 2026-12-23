@@ -388,7 +388,9 @@ extern "C" {
     X(lstrcpyW, 8, 776)                                                                            \
     X(FatalAppExitA, 8, 235)                                                                       \
     X(ExpandEnvironmentStringsA, 12, 216)                                                          \
-    X(GetSystemTimeAsFileTime, 4, 410)
+    X(GetSystemTimeAsFileTime, 4, 410)                                                             \
+    X(WritePrivateProfileStructA, 20, 746)                                                         \
+    X(GetPrivateProfileStructA, 20, 372)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

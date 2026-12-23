@@ -600,13 +600,39 @@ static BOOL flush(const char *lpFileName)
     return FALSE;
 }
 
-static BOOL write_string(const char *lpAppName, const char *lpKeyName, const char *lpString,
-                         const char *lpFileName)
+/* The value a write gives its key: a text, or a structure's bytes, kept as digits. */
+typedef struct ProfileValue
+{
+    const void *bytes;
+    bool structure;
+    uint32_t size;
+} ProfileValue;
+
+/* The value as a text in the scratch, a structure's bytes read into the end of the room. */
+static bool take_value(const ProfileValue *from, char *out, uint32_t room)
+{
+    if (!from->structure) {
+        return process_user_string(out, room, from->bytes) == UserAccessOk;
+    }
+
+    uint8_t *bytes = (uint8_t *) out + room - from->size;
+
+    if (PROFILE_STRUCT_TEXT_SIZE(from->size) > room ||
+        !process_copy_in(bytes, from->bytes, from->size)) {
+        return false;
+    }
+    profile_struct_text(bytes, from->size, out);
+
+    return true;
+}
+
+static BOOL write_value(const char *lpAppName, const char *lpKeyName, const ProfileValue *from,
+                        const char *lpFileName)
 {
     char path[FILE_PATH_MAX];
     char *value = (char *) profiles.scratch->rest;
 
-    if (lpAppName == NULL && lpKeyName == NULL && lpString == NULL) {
+    if (lpAppName == NULL && lpKeyName == NULL && from->bytes == NULL) {
         return flush(lpFileName);
     }
     if (!copy_name(profiles.scratch->section, lpAppName) || !path_of(lpFileName, path)) {
@@ -623,11 +649,11 @@ static BOOL write_string(const char *lpAppName, const char *lpKeyName, const cha
     if (!copy_name(profiles.scratch->key, lpKeyName)) {
         return FALSE;
     }
-    if (lpString == NULL) {
+    if (from->bytes == NULL) {
         profile_text_delete_key(&profiles.text, profiles.scratch->section, profiles.scratch->key);
         return keep(true) ? TRUE : FALSE;
     }
-    if (process_user_string(value, sizeof(profiles.scratch->rest), lpString) != UserAccessOk) {
+    if (!take_value(from, value, sizeof(profiles.scratch->rest))) {
         return FALSE;
     }
 
@@ -635,6 +661,14 @@ static BOOL write_string(const char *lpAppName, const char *lpKeyName, const cha
                                  value))
                ? TRUE
                : FALSE;
+}
+
+static BOOL write_string(const char *lpAppName, const char *lpKeyName, const char *lpString,
+                         const char *lpFileName)
+{
+    ProfileValue value = {.bytes = lpString};
+
+    return write_value(lpAppName, lpKeyName, &value, lpFileName);
 }
 
 bool k32_win_ini_write(const char *section, const char *key, const char *value)
@@ -754,6 +788,100 @@ BOOL WINAPI k32_WritePrivateProfileStringA(const char *lpAppName, const char *lp
     lock();
 
     BOOL answer = write_string(lpAppName, lpKeyName, lpString, lpFileName);
+
+    unlock();
+
+    return answer;
+}
+
+static bool readable_or_null(const char *text)
+{
+    return text == NULL || process_user_string_readable(text, PROFILE_SCRATCH_SIZE);
+}
+
+/*
+ * What is checked before the file is looked for, saying 87: that the texts can
+ * be read and the size fits 16 bits (PROVISIONAL). The file is WIN.INI for an
+ * empty name too.
+ */
+static bool struct_arguments(const char *section, const char *key, UINT size, const char **file)
+{
+    char first = '\0';
+
+    if (size > 0xFFFFU || !readable_or_null(section) || !readable_or_null(key) ||
+        !readable_or_null(*file)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return false;
+    }
+    if (*file != NULL && process_copy_in(&first, *file, 1) && first == '\0') {
+        *file = NULL;
+    }
+
+    return true;
+}
+
+BOOL WINAPI k32_WritePrivateProfileStructA(const char *lpszSection, const char *lpszKey,
+                                           const void *lpStruct, UINT uSizeStruct,
+                                           const char *szFile)
+{
+    ProfileValue value = {.bytes = lpStruct, .structure = true, .size = uSizeStruct};
+
+    if (!struct_arguments(lpszSection, lpszKey, uSizeStruct, &szFile)) {
+        return FALSE;
+    }
+
+    lock();
+
+    BOOL answer = write_value(lpszSection, lpszKey, &value, szFile);
+
+    unlock();
+
+    return answer;
+}
+
+/* The key's value as a structure of just this size; a wrong sum leaves the bytes all the same. */
+static BOOL get_struct(const char *lpszSection, const char *lpszKey, void *lpStruct, UINT size,
+                       const char *szFile)
+{
+    char path[FILE_PATH_MAX];
+    uint8_t *bytes = profiles.scratch->rest;
+    ProfileSpan value;
+
+    if (!copy_name(profiles.scratch->section, lpszSection) ||
+        !copy_name(profiles.scratch->key, lpszKey) || !path_of(szFile, path)) {
+        return FALSE;
+    }
+    say(load(path));
+    if (!profile_text_value(&profiles.text, profiles.scratch->section, profiles.scratch->key,
+                            &value)) {
+        return FALSE;
+    }
+    value = profile_unquote(&profiles.text, value);
+    if (value.length != 2U * (size + 1U)) {
+        return FALSE;
+    }
+
+    bool summed = profile_struct_bytes(profiles.text.bytes + value.start, size, bytes);
+
+    return process_copy_out(lpStruct, bytes, size) && summed ? TRUE : FALSE;
+}
+
+BOOL WINAPI k32_GetPrivateProfileStructA(const char *lpszSection, const char *lpszKey,
+                                         void *lpStruct, UINT uSizeStruct, const char *szFile)
+{
+    if (!struct_arguments(lpszSection, lpszKey, uSizeStruct, &szFile)) {
+        return FALSE;
+    }
+    if (lpStruct != NULL && !process_user_writable(lpStruct, 1)) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return FALSE;
+    }
+
+    lock();
+
+    BOOL answer = get_struct(lpszSection, lpszKey, lpStruct, uSizeStruct, szFile);
 
     unlock();
 

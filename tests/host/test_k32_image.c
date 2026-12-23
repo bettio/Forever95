@@ -110,7 +110,7 @@ static void test_valid_image(void)
  * setup import, EnumResourceNamesA first, then FatalAppExitA, then those of a
  * music player and its setup, ExpandEnvironmentStringsA first.
  */
-#define K32_IMAGE_SHA256 "d14d8a27a4703b499f3eaacffc65af4fceaa4f84d7165f35f5e95da623f0fd10"
+#define K32_IMAGE_SHA256 "f655a3a0bbdb68103b3651eb9553fe16ed0dc9ea295c8fe96c9061477b70ca84"
 
 static void test_bytes_pinned(void)
 {

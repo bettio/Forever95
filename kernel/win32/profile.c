@@ -803,6 +803,51 @@ uint32_t profile_copy(const uint8_t *bytes, uint32_t length, uint8_t *out, uint3
     return length;
 }
 
+static char *put_byte(uint8_t byte, char *out)
+{
+    static const char digits[] = "0123456789ABCDEF";
+
+    out[0] = digits[byte >> 4];
+    out[1] = digits[byte & 0xF];
+
+    return out + 2;
+}
+
+void profile_struct_text(const uint8_t *bytes, uint32_t length, char *out)
+{
+    uint8_t sum = 0;
+
+    for (uint32_t i = 0; i < length; i++) {
+        uint8_t byte = bytes[i];
+
+        sum = (uint8_t) (sum + byte);
+        out = put_byte(byte, out);
+    }
+    *put_byte(sum, out) = '\0';
+}
+
+static uint8_t digit_value(uint8_t digit)
+{
+    return digit >= '0' && digit <= '9' ? (uint8_t) (digit - '0') : (uint8_t) (digit - 7U) & 0xFU;
+}
+
+static uint8_t byte_at(const uint8_t *text)
+{
+    return (uint8_t) (digit_value(text[0]) << 4 | digit_value(text[1]));
+}
+
+bool profile_struct_bytes(const uint8_t *text, uint32_t length, uint8_t *out)
+{
+    uint8_t sum = 0;
+
+    for (uint32_t i = 0; i < length; i++) {
+        out[i] = byte_at(&text[2U * i]);
+        sum = (uint8_t) (sum + out[i]);
+    }
+
+    return byte_at(&text[2U * length]) == sum;
+}
+
 int32_t profile_int(const uint8_t *bytes, uint32_t length)
 {
     uint32_t index = 0;
