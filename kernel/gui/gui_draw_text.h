@@ -112,7 +112,6 @@ typedef struct GuiDrawText
     uint32_t length_drawn;
     /* Room to work a line out in, kept here and not on the kernel's stack. */
     char line[GUI_DRAW_TEXT_SIZE + 8];
-    char tail[GUI_DRAW_TEXT_SIZE];
 } GuiDrawText;
 
 /*

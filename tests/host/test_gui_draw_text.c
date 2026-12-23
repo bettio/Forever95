@@ -200,6 +200,47 @@ static void test_alignment(void)
     host_expect("DT_VCENTER needs one line", laid.lines[0].y == 0 && laid.answer == 16);
 }
 
+/* What DT_MODIFYSTRING would write back is @p expected. */
+static bool cut_to(const char *expected)
+{
+    uint32_t length = (uint32_t) strlen(expected);
+
+    return laid.ellipsis && laid.modified_length == length &&
+           memcmp(laid.modified, expected, length) == 0;
+}
+
+/*
+ * PROVISIONAL: no trace has a rectangle this narrow but a caption's
+ * (Q113RGNF).
+ */
+static void test_narrow_ellipses(void)
+{
+    const uint32_t line = GUI_DT_SINGLELINE;
+
+    lay(&varied, "abcdefgh", GUI_DT_END_ELLIPSIS | line, width_of(&varied, "..."), 100);
+    host_expect("end keeps the first letter", cut_to("a..."));
+    lay(&varied, "abcdefgh", GUI_DT_END_ELLIPSIS | line, 1, 100);
+    host_expect("end keeps it however narrow", cut_to("a..."));
+    lay(&varied, "", GUI_DT_END_ELLIPSIS | line, -4, 100);
+    host_expect("end has nothing to keep", !laid.ellipsis || laid.modified_length == 0);
+    lay(&varied, "aaa bbbbbb", GUI_DT_WORD_ELLIPSIS | line, width_of(&varied, "aaa bb...") + 1,
+        100);
+    host_expect("word cuts as end does", cut_to("aaa bb..."));
+    lay(&varied, "c:\\dir\\file.txt", GUI_DT_PATH_ELLIPSIS | line, width_of(&varied, "file"), 100);
+    host_expect("path keeps the last part however narrow", cut_to("...\\file.txt"));
+    lay(&varied, "c:\\dir\\sub\\", GUI_DT_PATH_ELLIPSIS | line, width_of(&varied, "c...\\sub\\"),
+        100);
+    host_expect("path's last separator ends no part", cut_to("c...\\sub\\"));
+    lay(&varied, "disk:file.txt", GUI_DT_PATH_ELLIPSIS | line, width_of(&varied, "d...:file.txt"),
+        100);
+    host_expect("path parts at a colon", cut_to("d...:file.txt"));
+    lay(&varied, "long/name.txt", GUI_DT_PATH_ELLIPSIS | line, width_of(&varied, "long"), 100);
+    host_expect("path with one part keeps it all", cut_to("...long/name.txt"));
+    lay(&varied, "c:\\dir\\file.txt", GUI_DT_PATH_ELLIPSIS | GUI_DT_END_ELLIPSIS | line,
+        width_of(&varied, "...\\fi..."), 100);
+    host_expect("path and end cut twice", cut_to("...\\fi..."));
+}
+
 static void test_ellipses(void)
 {
     lay(&varied, "abcdefgh", GUI_DT_END_ELLIPSIS | GUI_DT_SINGLELINE,
@@ -275,5 +316,6 @@ void test_gui_draw_text(void)
     test_tabs_and_prefixes();
     test_alignment();
     test_ellipses();
+    test_narrow_ellipses();
     test_params();
 }

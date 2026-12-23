@@ -247,6 +247,38 @@ static void test_caption_ellipsis(void)
     host_expect("and nothing above them", dots == 6);
 }
 
+/*
+ * A caption 60 wide, with room for the dots alone: Windows 95 keeps the first
+ * letter, here the "s" of "shaped" from 24 pixels in, and what the dots after it
+ * have no room for is cut, the whole of the third (Q113RGNF).
+ */
+static void test_caption_first_letter(void)
+{
+    GuiWindow window;
+    RECT placed = {40, 40, 100, 80};
+    GuiRegion whole;
+    uint32_t letter = 0;
+    uint32_t baseline = 0;
+
+    memset(&window, 0, sizeof(window));
+    window.style = WS_OVERLAPPED_CAPTION | WS_SYSMENU;
+    window.window = placed;
+    window.client = gui_frame_client(window.style, window.ex_style, placed);
+
+    reset();
+    gui_region_init(&whole, window.window);
+    gui_paint_caption(&surface, &window, "shaped", true, caption_icon(), &whole);
+    for (int32_t x = 64; x < 69; x++) {
+        letter += gfx_surface_read(&surface, (uint32_t) x, 51) == WHITE ? 1U : 0U;
+    }
+    host_expect("a narrow caption keeps its title's first letter", letter == 4);
+    for (int32_t x = 64; x < 79; x++) {
+        baseline += gfx_surface_read(&surface, (uint32_t) x, 55) == WHITE ? 1U : 0U;
+    }
+    host_expect("with the two dots there is room for", baseline == 7);
+    expect_pixel("the second one's end", 75, 55, WHITE);
+}
+
 /* How many pixels of @p color lie inside a caption button, its edges left out. */
 static uint32_t inside_button(RECT button, GfxColor color)
 {
@@ -915,6 +947,7 @@ void test_gui_paint(void)
     test_frame_menu_edge();
     test_caption();
     test_caption_ellipsis();
+    test_caption_first_letter();
     test_caption_disabled_button();
     test_caption_help_button();
     test_caption_grayed_close();

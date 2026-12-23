@@ -415,7 +415,8 @@ static int32_t title_right(const GuiWindow *window, RECT caption)
 
 /*
  * A title too wide for its room ends in "...": as much of it as fits with
- * the dots after it, as DrawTextA's DT_END_ELLIPSIS cuts a line.
+ * the dots after it, and its first letter always, as DrawTextA's
+ * DT_END_ELLIPSIS cuts a line (Q113RGNF: "s..." where only the dots fit).
  */
 static uint32_t title_fitted(const GfxFace *face, const char *title, int32_t room, char *out,
                              uint32_t size)
@@ -435,19 +436,19 @@ static uint32_t title_fitted(const GfxFace *face, const char *title, int32_t roo
 
     uint32_t kept = length;
 
-    while (kept > 0) {
+    while (kept > 1) {
         kept--;
         if (kept + sizeof(dots) > size) {
             continue;
         }
         memcpy(out + kept, dots, sizeof(dots));
-        if (gfx_text_width(face, out, kept + sizeof(dots) - 1U, NULL) + overhang <= room) {
+        if (kept == 1 ||
+            gfx_text_width(face, out, kept + sizeof(dots) - 1U, NULL) + overhang <= room) {
             return kept + (uint32_t) sizeof(dots) - 1U;
         }
     }
-    memcpy(out, dots, sizeof(dots));
 
-    return (uint32_t) sizeof(dots) - 1U;
+    return length;
 }
 
 /* A title as the caption shows it, cut short when it does not fit. */

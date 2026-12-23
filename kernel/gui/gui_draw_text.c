@@ -103,68 +103,112 @@ static bool fits(const Layout *layout, const char *text, uint32_t length, int32_
     return line_width(layout, text, length) + extra <= layout->limit;
 }
 
-/* The longest start of the text that leaves room for @p extra, at a word's end when @p words. */
-static uint32_t fitting_start(const Layout *layout, const char *text, uint32_t length,
-                              int32_t extra, bool words)
+/* Answers how many characters from the start of text fit on the line with extra more pixels. */
+static uint32_t count_fitting(const Layout *layout, const char *text, uint32_t length,
+                              int32_t extra)
 {
-    uint32_t best = 0;
+    uint32_t most_possible = length;
+    uint32_t known_fitting = 0U;
 
-    for (uint32_t count = 1; count <= length; count++) {
-        bool boundary = count == length || text[count] == ' ';
+    while (known_fitting < most_possible) {
+        /* Rounding up keeps the probe above known_fitting, so every pass narrows the bounds. */
+        uint32_t probe = most_possible - (most_possible - known_fitting) / 2U;
 
-        if (words && !boundary) {
-            continue;
+        if (fits(layout, text, probe, extra)) {
+            known_fitting = probe;
+        } else {
+            most_possible = probe - 1U;
         }
-        if (!fits(layout, text, count, extra)) {
-            break;
-        }
-        best = count;
     }
 
-    while (words && best > 0 && text[best - 1] == ' ') {
-        best--;
-    }
-
-    return best;
+    return known_fitting;
 }
 
-/* A shown line too wide for the rectangle, cut and given "..." as its ellipsis flag says. */
-static uint32_t ellipsify(Layout *layout, char *shown, uint32_t length, uint32_t room)
+static uint32_t last_part_start(const char *text, uint32_t length)
 {
-    int32_t dots = width_of(layout, ELLIPSIS, ELLIPSIS_LENGTH);
-    uint32_t kept = 0;
-    uint32_t tail = length;
+    uint32_t start = 0U;
 
-    if ((layout->flags & GUI_DT_PATH_ELLIPSIS) != 0) {
-        for (uint32_t index = length; index > 0; index--) {
-            if (shown[index - 1] == '\\' || shown[index - 1] == '/') {
-                tail = index - 1;
-                break;
-            }
+    /* The final character is left out because a separator there begins no part. */
+    for (uint32_t i = 0U; i + 1U < length; i++) {
+        if (text[i] == '\\' || text[i] == ':') {
+            start = i;
         }
     }
 
-    int32_t tail_width = width_of(layout, shown + tail, length - tail);
+    return start;
+}
 
-    if (tail < length && tail_width + dots <= layout->limit) {
-        kept = fitting_start(layout, shown, tail, dots + tail_width, false);
-    } else {
-        tail = length;
-        kept =
-            fitting_start(layout, shown, length, dots, (layout->flags & GUI_DT_WORD_ELLIPSIS) != 0);
-    }
+static uint32_t shorten_path(const Layout *layout, char *shown, uint32_t length, uint32_t room)
+{
+    uint32_t part = last_part_start(shown, length);
+    uint32_t part_length = length - part;
+    int32_t dots_width = width_of(layout, ELLIPSIS, ELLIPSIS_LENGTH);
+    int32_t part_width = width_of(layout, shown + part, part_length);
 
-    char *rest = layout->out->tail;
-    uint32_t rest_length = length - tail;
+    /* Even the whole start can fit, since a tab in the part may be narrower taken by itself. */
+    uint32_t kept = count_fitting(layout, shown, part, dots_width + part_width);
+    uint32_t new_length = kept + ELLIPSIS_LENGTH + part_length;
 
-    memcpy(rest, shown + tail, rest_length);
-    if (kept + ELLIPSIS_LENGTH + rest_length > room) {
+    if (new_length > room) {
         return length;
     }
-    memcpy(shown + kept, ELLIPSIS, ELLIPSIS_LENGTH);
-    memcpy(shown + kept + ELLIPSIS_LENGTH, rest, rest_length);
 
-    return kept + ELLIPSIS_LENGTH + rest_length;
+    /* The part moves first, since the dots may cover the place it stood in. */
+    memmove(shown + kept + ELLIPSIS_LENGTH, shown + part, part_length);
+    memcpy(shown + kept, ELLIPSIS, ELLIPSIS_LENGTH);
+
+    return new_length;
+}
+
+static uint32_t shorten_end(const Layout *layout, char *shown, uint32_t length, uint32_t room)
+{
+    /* A negative limit makes even an empty text too wide, yet it has nothing to cut. */
+    if (length == 0U || room <= ELLIPSIS_LENGTH) {
+        return length;
+    }
+
+    int32_t dots_width = width_of(layout, ELLIPSIS, ELLIPSIS_LENGTH);
+    uint32_t most = room - ELLIPSIS_LENGTH;
+
+    /* If one character more would fit, the right result needs more memory than there is. */
+    if (length > most && fits(layout, shown, most + 1U, dots_width)) {
+        return length;
+    }
+
+    uint32_t kept = length < most ? length : most;
+
+    /* Each try measures from the start of the line, because only there are tab stops known. */
+    while (kept > 1U && !fits(layout, shown, kept, dots_width)) {
+        kept--;
+    }
+
+    memcpy(shown + kept, ELLIPSIS, ELLIPSIS_LENGTH);
+
+    return kept + ELLIPSIS_LENGTH;
+}
+
+/*
+ * DT_PATH_ELLIPSIS, DT_END_ELLIPSIS and DT_WORD_ELLIPSIS, for a line that does not
+ * fit. A path keeps its last part whole (Q30DRAW), even where that alone is too
+ * wide, and a tab in that part counts by itself (PROVISIONAL). At the end the dots
+ * come after any letter, inside a word as well, and one letter is left at least
+ * (Q113RGNF: a caption with little room reads "s...").
+ */
+static uint32_t shorten(const Layout *layout, char *shown, uint32_t length, uint32_t room)
+{
+    uint32_t new_length = length;
+
+    if ((layout->flags & GUI_DT_PATH_ELLIPSIS) != 0U) {
+        new_length = shorten_path(layout, shown, new_length, room);
+    }
+
+    /* The path's last part stays whole even if it alone is too wide, so the end may need a cut. */
+    if ((layout->flags & (GUI_DT_END_ELLIPSIS | GUI_DT_WORD_ELLIPSIS)) != 0U &&
+        !fits(layout, shown, new_length, 0)) {
+        new_length = shorten_end(layout, shown, new_length, room);
+    }
+
+    return new_length;
 }
 
 /* A line placed: its runs between tabs, its width, the underline's place. */
@@ -257,7 +301,7 @@ static int32_t place_hard_line(Layout *layout, Source line, int32_t y, int32_t l
         if ((layout->flags & (GUI_DT_END_ELLIPSIS | GUI_DT_PATH_ELLIPSIS | GUI_DT_WORD_ELLIPSIS)) !=
                 0 &&
             !fits(layout, shown, length, 0)) {
-            length = ellipsify(layout, shown, length, GUI_DRAW_TEXT_SIZE);
+            length = shorten(layout, shown, length, GUI_DRAW_TEXT_SIZE);
             if (!layout->out->ellipsis) {
                 layout->out->ellipsis = true;
                 memcpy(layout->out->modified, shown, length);
