@@ -18,11 +18,16 @@
 #include <stddef.h>
 #include <stdbool.h>
 
-static bool same_as_desktop(const PresentScreen *screen)
+/* A colour of the desktop's, without the byte it leaves unused. */
+#define COLOUR_BITS 0x00FFFFFFU
+/* How many words of a program's are looked up before a 24-bit screen's bytes are made of them. */
+#define STRIP_PIXELS 64U
+
+/* Whether the screen keeps each colour's byte where the desktop does, in however many a pixel. */
+static bool colours_as_desktop(const PresentScreen *screen)
 {
-    return screen->bits_per_pixel == 32U && screen->red.size == 8U && screen->red.position == 16U &&
-           screen->green.size == 8U && screen->green.position == 8U && screen->blue.size == 8U &&
-           screen->blue.position == 0U;
+    return screen->red.size == 8U && screen->red.position == 16U && screen->green.size == 8U &&
+           screen->green.position == 8U && screen->blue.size == 8U && screen->blue.position == 0U;
 }
 
 static uint32_t field_of(uint32_t value, PresentField field)
@@ -41,15 +46,57 @@ static uint32_t bytes_per_pixel(const PresentScreen *screen)
     return (screen->bits_per_pixel + 7U) / 8U;
 }
 
+static uint8_t *put_three_bytes(uint8_t *into, uint32_t value)
+{
+    into[0] = (uint8_t) value;
+    into[1] = (uint8_t) (value >> 8);
+    into[2] = (uint8_t) (value >> 16);
+
+    return into + 3;
+}
+
+/*
+ * Pixels as a 24-bit screen keeps them, in three bytes each: four are three
+ * words, written whole where the screen's words begin. A write to a card's
+ * memory costs a turn on its bus whether it carries one byte or four.
+ */
+static void put_packed(uint8_t *into, const uint32_t *values, uint32_t count)
+{
+    for (; count != 0 && ((uintptr_t) into & 3U) != 0; count--) {
+        into = put_three_bytes(into, *values++);
+    }
+
+    uint32_t *words = (uint32_t *) (void *) into;
+
+    for (; count >= 4U; count -= 4U) {
+        uint32_t second = values[1] & COLOUR_BITS;
+        uint32_t third = values[2] & COLOUR_BITS;
+
+        words[0] = (values[0] & COLOUR_BITS) | second << 24;
+        words[1] = second >> 8 | third << 16;
+        words[2] = third >> 16 | values[3] << 8;
+        words += 3;
+        values += 4;
+    }
+    into = (uint8_t *) words;
+    for (; count != 0; count--) {
+        into = put_three_bytes(into, *values++);
+    }
+}
+
 static void copy_row(const PresentScreen *screen, uint8_t *into, const uint32_t *out_of,
                      uint32_t count)
 {
     uint32_t bytes = bytes_per_pixel(screen);
 
-    if (same_as_desktop(screen)) {
+    if (colours_as_desktop(screen) && bytes == 4U) {
         for (uint32_t x = 0; x < count; x++) {
             ((uint32_t *) into)[x] = out_of[x];
         }
+        return;
+    }
+    if (colours_as_desktop(screen) && bytes == 3U) {
+        put_packed(into, out_of, count);
         return;
     }
     for (uint32_t x = 0; x < count; x++) {
@@ -132,6 +179,25 @@ static bool same_as_words(const PresentScreen *screen, present_words_t words)
            screen->blue.size == 5U && screen->blue.position == 0U;
 }
 
+/* A row of words onto a 24-bit screen, looked up a strip at a time. */
+static void put_words_packed(uint8_t *into, const PresentTable *table, const uint16_t *words,
+                             uint32_t count)
+{
+    uint32_t values[STRIP_PIXELS];
+
+    while (count != 0) {
+        uint32_t strip = count < STRIP_PIXELS ? count : STRIP_PIXELS;
+
+        for (uint32_t x = 0; x < strip; x++) {
+            values[x] = table->value[words[x]];
+        }
+        put_packed(into, values, strip);
+        into += strip * 3U;
+        words += strip;
+        count -= strip;
+    }
+}
+
 void present_words_rect(const PresentScreen *screen, const PresentTable *table,
                         const PresentBuffer *buffer, int32_t left, int32_t top, int32_t right,
                         int32_t bottom)
@@ -157,6 +223,8 @@ void present_words_rect(const PresentScreen *screen, const PresentTable *table,
             for (uint32_t x = 0; x < count; x++) {
                 ((uint32_t *) into)[x] = table->value[out_of[x]];
             }
+        } else if (bytes == 3U) {
+            put_words_packed(into, table, out_of, count);
         } else {
             for (uint32_t x = 0; x < count; x++) {
                 uint32_t value = table->value[out_of[x]];

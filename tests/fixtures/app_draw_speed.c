@@ -20,10 +20,11 @@
  * on every machine, however busy; elsewhere they are time. With /1024 the
  * same again at 1024 by 768.
  *
- * With /slowly it makes one kind of small change now and then instead, for
- * what the kernel counts of the display server's part: c moves the caret, t
- * types a letter, s fills a few pixels, p fills them under the pointer, and n
- * changes nothing; /busy N does it beside N threads that never wait.
+ * With /slowly it makes one kind of change now and then instead, for what the
+ * kernel counts of the display server's part: c moves the caret, t types a
+ * letter, s fills a few pixels, p fills them under the pointer, f fills the
+ * whole screen, and n changes nothing; /busy N does it beside N threads that
+ * never wait.
  *
  * With /limits, for a clock that counts instructions, each kind of drawing at
  * 640 by 480 has as many steps as it may take, and the exit status says
@@ -764,7 +765,10 @@ static unsigned long __stdcall spin(void *unused)
 
 static void draw_slowly(char what, int threads)
 {
-    void (*draw)(int) = what == 'c' ? draw_caret_move : what == 't' ? draw_typed : draw_small;
+    void (*draw)(int) = what == 'c'   ? draw_caret_move
+                        : what == 't' ? draw_typed
+                        : what == 'f' ? draw_fill
+                                      : draw_small;
     unsigned long id;
 
     set_stage(640, 480);

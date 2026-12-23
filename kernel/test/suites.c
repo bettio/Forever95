@@ -378,6 +378,7 @@
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
 #define GUI_DRAW_SPEED_SUITE "gui.draw_speed"
 #define GUI_DRAW_SENT_SUITE "gui.draw_sent"
+#define GUI_DRAW_SHOWN_WHOLE_SUITE "gui.draw_shown_whole"
 #define GUI_DESK_PATTERN_SUITE "gui.desk_pattern"
 #define GUI_COMCTL32_SHEET_SUITE "gui.comctl32_sheet"
 #define GUI_DISPLAY_PROPERTIES_SUITE "gui.display_properties"
@@ -4750,8 +4751,14 @@ static DisplayTraffic run_draw_speed_suite(const SuiteContext *context)
     return seen;
 }
 
-/* How many small changes the program makes with "/slowly", app_draw_speed.c's SLOW_TIMES. */
+/* How many changes the program makes with "/slowly", app_draw_speed.c's SLOW_TIMES. */
 #define DRAW_SENT_CHANGES 20U
+/*
+ * The steps of the clock, 838 instructions each on the guest's own time, in
+ * which the driver has a whole 640x480 screen up: twice what it takes for the
+ * slower of the two kinds of screen (ADR-784).
+ */
+#define DRAW_SHOWN_WHOLE_STEPS 7600U
 
 /*
  * The program told to change a little of the screen now and then, over the
@@ -4763,6 +4770,16 @@ static void run_draw_sent_suite(const SuiteContext *context)
     DisplayTraffic seen = run_draw_speed_suite(context);
 
     qemu_test_check("draw_sent_little", seen.small_posts >= DRAW_SENT_CHANGES);
+}
+
+/* The same with the whole screen filled each time: how long the driver takes to show it. */
+static void run_draw_shown_whole_suite(const SuiteContext *context)
+{
+    DisplayTraffic seen = run_draw_speed_suite(context);
+
+    qemu_test_check("draw_shown_whole", seen.pixels >= DRAW_SENT_CHANGES * 640U * 480U);
+    qemu_test_check("draw_shown_quickly",
+                    seen.waited <= (uint64_t) seen.posts * DRAW_SHOWN_WHOLE_STEPS);
 }
 
 /* Our shell at a change of the screen's mode (ADR-405), over the display driver and C:. */
@@ -15004,6 +15021,8 @@ void suites_run(const char *name, const SuiteContext *context)
         (void) run_draw_speed_suite(context);
     } else if (strcmp(name, GUI_DRAW_SENT_SUITE) == 0) {
         run_draw_sent_suite(context);
+    } else if (strcmp(name, GUI_DRAW_SHOWN_WHOLE_SUITE) == 0) {
+        run_draw_shown_whole_suite(context);
     } else if (strcmp(name, GUI_DISPLAY_SHELL_SUITE) == 0) {
         run_display_shell_suite(context);
     } else if (strcmp(name, GUI_DESK_PATTERN_SUITE) == 0) {

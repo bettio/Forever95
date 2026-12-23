@@ -24459,6 +24459,33 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "PANIC:")
         endforeach()
 
+        # How long the driver takes to show a whole screen (ADR-784), on a card
+        # with 32 bits a pixel and on one with 24, in the guest's instructions.
+        foreach(card std cirrus)
+            forever95_add_qemu_test(
+                NAME gui.draw_shown_${card}
+                SUITE gui.draw_shown_whole
+                APP "${draw_speed_fixture}"
+                ARGS "/slowly f"
+                SYSTEM display
+                COMMAND_LINE "display gui.draw_shown_whole"
+                VGA ${card}
+                GUEST_TIME
+                LABELS "gui;win32;gfx;component"
+                TIMEOUT 30
+                EXPECT
+                    "CHECK: display_started PASS"
+                    "CHECK: draw_speed_ended PASS"
+                    "CHECK: draw_shown_whole PASS"
+                    "CHECK: draw_shown_quickly PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "did not present in time"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+        endforeach()
+
         # Display Properties (ADR-408): "CONTROL.EXE DESK.CPL" over the display
         # driver and C: with our patterns' CONTROL.INI, driven from another
         # process as a person would: a pattern applied, 800x600 applied and

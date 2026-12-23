@@ -252,6 +252,141 @@ static void test_display_present_pointer(void)
                     pixels[5] == 0x00123456);
 }
 
+/* ---- any rectangle, by its definition ----------------------------------------- */
+
+/* Wider than two of the strips a row of words goes in, and a part of a third. */
+#define ANY_WIDTH 149U
+#define ANY_HEIGHT 7U
+#define ANY_ROUNDS 1500
+/* The most a row of the screen has past its pixels. */
+#define ANY_GAP 12U
+
+static uint8_t any_pixels[(ANY_WIDTH * 4U + ANY_GAP) * ANY_HEIGHT];
+static uint8_t any_before[sizeof(any_pixels)];
+static uint32_t any_desktop[ANY_WIDTH * ANY_HEIGHT];
+static uint16_t any_words[ANY_WIDTH * ANY_HEIGHT];
+static uint32_t any_seed;
+
+static int32_t any_number(int32_t low, int32_t high)
+{
+    any_seed = any_seed * 1103515245U + 12345U;
+
+    return low + (int32_t) ((any_seed >> 16) % (uint32_t) (high - low + 1));
+}
+
+typedef struct
+{
+    int32_t left;
+    int32_t top;
+    int32_t right;
+    int32_t bottom;
+    uint32_t width;
+    uint32_t height;
+} AnyRect;
+
+/* A rectangle of a source, now and then past its edges or empty. */
+static AnyRect any_rect(void)
+{
+    return (AnyRect) {any_number(-4, (int32_t) ANY_WIDTH),
+                      any_number(-3, (int32_t) ANY_HEIGHT),
+                      any_number(0, (int32_t) ANY_WIDTH + 4),
+                      any_number(0, (int32_t) ANY_HEIGHT + 3),
+                      (uint32_t) any_number(1, (int32_t) ANY_WIDTH),
+                      (uint32_t) any_number(1, (int32_t) ANY_HEIGHT)};
+}
+
+/*
+ * Whether the screen holds the rectangle's pixels, each in its bytes, and
+ * everything else what it held: the pixels around it and what a row has past
+ * its last one. @p words is the table of a program's buffer; with none it is the desktop.
+ */
+static bool as_defined(const PresentScreen *screen, const AnyRect *rect, const PresentTable *words)
+{
+    uint32_t bytes = (screen->bits_per_pixel + 7U) / 8U;
+    bool as_is = words != NULL ? screen->bits_per_pixel == 15U && words->words == PresentWords555
+                               : screen->bits_per_pixel == 32U && screen->red.position == 16U;
+
+    for (int32_t y = 0;
+         y < (int32_t) (screen->height < rect->height ? screen->height : rect->height); y++) {
+        for (int32_t x = 0;
+             x < (int32_t) (screen->width < rect->width ? screen->width : rect->width); x++) {
+            uint32_t at = (uint32_t) y * ANY_WIDTH + (uint32_t) x;
+            uint8_t *stored = any_before + (uint32_t) y * screen->pitch + (uint32_t) x * bytes;
+            uint32_t source = words != NULL ? any_words[at] : any_desktop[at];
+            uint32_t value = as_is           ? source
+                             : words != NULL ? words->value[source]
+                                             : present_pack(screen, source);
+
+            if (x < rect->left || x >= rect->right || y < rect->top || y >= rect->bottom) {
+                continue;
+            }
+            for (uint32_t byte = 0; byte < bytes; byte++) {
+                stored[byte] = (uint8_t) (value >> (8U * byte));
+            }
+        }
+    }
+
+    return memcmp(any_pixels, any_before, sizeof(any_pixels)) == 0;
+}
+
+/*
+ * Rectangles of a desktop and of a program's words, anywhere, on each kind of
+ * screen, its rows any distance apart: whatever way a row takes, each pixel is
+ * the definition's. The bits a source leaves unused hold anything, and go
+ * nowhere but to the same bits of a screen that stores its pixels as they are.
+ */
+static void test_display_present_any(void)
+{
+    static const struct
+    {
+        uint32_t bits;
+        PresentField red;
+        PresentField green;
+        PresentField blue;
+    } kinds[] = {
+        {32, {8, 16}, {8, 8}, {8, 0}}, {32, {8, 0}, {8, 8}, {8, 16}}, {24, {8, 16}, {8, 8}, {8, 0}},
+        {24, {8, 0}, {8, 8}, {8, 16}}, {16, {5, 11}, {6, 5}, {5, 0}}, {15, {5, 10}, {5, 5}, {5, 0}},
+    };
+    bool desktop_shown = true;
+    bool words_shown = true;
+
+    any_seed = 5;
+    for (uint32_t kind = 0; kind < sizeof(kinds) / sizeof(kinds[0]); kind++) {
+        uint32_t bytes = (kinds[kind].bits + 7U) / 8U;
+        PresentScreen screen =
+            screen_of(any_pixels, ANY_WIDTH - 2U, ANY_HEIGHT - 1U, 0, kinds[kind].bits,
+                      kinds[kind].red, kinds[kind].green, kinds[kind].blue);
+
+        present_table_make(&table, &screen, kind % 2U == 0 ? PresentWords565 : PresentWords555);
+        for (uint32_t round = 0; round < ANY_ROUNDS; round++) {
+            AnyRect rect = any_rect();
+            uint32_t gap = (uint32_t) any_number(0, (int32_t) ANY_GAP);
+            PresentDesktop from = {(const uint8_t *) any_desktop, rect.width, rect.height,
+                                   ANY_WIDTH * 4U};
+            PresentBuffer buffer = {(const uint8_t *) any_words, rect.width, rect.height,
+                                    ANY_WIDTH * 2U};
+
+            for (uint32_t i = 0; i < ANY_WIDTH * ANY_HEIGHT; i++) {
+                any_desktop[i] =
+                    (uint32_t) any_number(0, 0xFFFF) << 16 | (uint32_t) any_number(0, 0xFFFF);
+                any_words[i] = (uint16_t) any_number(0, 0xFFFF);
+            }
+            screen.pitch = ANY_WIDTH * bytes + (bytes == 3U ? gap : gap / bytes * bytes);
+            memset(any_pixels, 0x5A, sizeof(any_pixels));
+            memset(any_before, 0x5A, sizeof(any_before));
+            present_rect(&screen, &from, rect.left, rect.top, rect.right, rect.bottom);
+            desktop_shown = as_defined(&screen, &rect, NULL) && desktop_shown;
+            memcpy(any_before, any_pixels, sizeof(any_before));
+            rect.left += any_number(0, 3);
+            present_words_rect(&screen, &table, &buffer, rect.left, rect.top, rect.right,
+                               rect.bottom);
+            words_shown = as_defined(&screen, &rect, &table) && words_shown;
+        }
+    }
+    host_expect("any rectangle of the desktop, on any screen", desktop_shown);
+    host_expect("any rectangle of words, on any screen", words_shown);
+}
+
 void test_display_present(void)
 {
     test_display_present_formats();
@@ -259,4 +394,5 @@ void test_display_present(void)
     test_display_present_words();
     test_display_present_changed();
     test_display_present_pointer();
+    test_display_present_any();
 }
