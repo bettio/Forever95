@@ -848,10 +848,6 @@ static void on_syscommand(const GuiCall *call, uint32_t hwnd, uint32_t wparam, u
 }
 
 /*
- * Alt+F4 posts SC_CLOSE to the top-level window, which is how it reaches the
- * program: as a message it retrieves (Q15NCWIN, altf4).
- */
-/*
  * A double click on the caption maximizes a window with a maximize box, or
  * restores it, and one on the system menu's icon closes it. On a caption
  * button, a scroll bar or the menu bar it is the press it also is; on a
@@ -886,6 +882,37 @@ static void on_nc_double_click(const GuiCall *call, uint32_t hwnd, uint32_t hit,
     }
 }
 
+/*
+ * Alt+F4 posts SC_CLOSE to the thread's active window, not to the one given
+ * the key, so that it reaches the program as a message it retrieves (Q15NCWIN,
+ * altf4). With the focus nowhere, or in another top-level window, the active
+ * one has it first; one of a class with CS_NOCLOSE is left alone. PROVISIONAL.
+ * A thread that has another thread's window in front of its own closes the one
+ * its key went to: Windows 95 keeps an active window for each, and here there
+ * is one.
+ */
+static void close_active(const GuiCall *call, const GuiWindow *window)
+{
+    User32Desktop *state = user32_desktop();
+    const GuiWindow *active = user32_window(state->active);
+    const GuiWindow *focus = user32_window(state->focus);
+    bool in_front = active != NULL && active->owner_tid == window->owner_tid;
+    const GuiWindow *closing = in_front ? active : gui_window_root(&state->windows, window);
+    uint32_t hwnd = closing->hwnd;
+
+    if ((closing->class_style & CS_NOCLOSE) != 0) {
+        return;
+    }
+    if (in_front && (focus == NULL || gui_window_root(&state->windows, focus) != active)) {
+        user32_set_focus(call, hwnd);
+    }
+    if (user32_window(hwnd) != NULL) {
+        MSG close = {hwnd, WM_SYSCOMMAND, SC_CLOSE, 0, 0, {state->pointer.x, state->pointer.y}};
+
+        (void) user32_post(call, &close);
+    }
+}
+
 static void on_syskeydown(const GuiCall *call, const GuiWindow *window, uint32_t wparam,
                           uint32_t lparam)
 {
@@ -896,15 +923,9 @@ static void on_syskeydown(const GuiCall *call, const GuiWindow *window, uint32_t
         user32_send(call, window->hwnd, WM_CONTEXTMENU, window->hwnd, CONTEXT_FROM_KEYBOARD, NULL);
         return;
     }
-    if (wparam != VK_F4 || (lparam & GUI_KEY_CONTEXT) == 0) {
-        return;
+    if (wparam == VK_F4 && (lparam & GUI_KEY_CONTEXT) != 0) {
+        close_active(call, window);
     }
-
-    const GuiPointer *pointer = &user32_desktop()->pointer;
-    const GuiWindow *top = gui_window_root(&user32_desktop()->windows, window);
-    MSG close = {top->hwnd, WM_SYSCOMMAND, SC_CLOSE, 0, 0, {pointer->x, pointer->y}};
-
-    (void) user32_post(call, &close);
 }
 
 /*

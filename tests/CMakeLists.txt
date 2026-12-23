@@ -21987,6 +21987,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: activation_drawn_after PASS"
             "CHECK: activation_caption PASS"
             "CHECK: activation_bounced PASS"
+            "CHECK: activation_close_key PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

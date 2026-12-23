@@ -17,8 +17,9 @@
  *
  * Then how a window comes to have it: one brought to the top is activated
  * before anything of it is drawn, and one pressed on its caption as the press
- * is handled, where a press inside it does so before. And how a child with
- * the focus leaves it as it is destroyed, to a parent that gives it back.
+ * is handled, where a press inside it does so before. How a child with the
+ * focus leaves it as it is destroyed, to a parent that gives it back. And
+ * that Alt+F4 closes the active window, whichever window is given the key.
  */
 
 #include "app_checks.h"
@@ -84,7 +85,13 @@ __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg
 #define WM_MOUSEACTIVATE 0x0021U
 #define WM_NCPAINT 0x0085U
 #define WM_NCLBUTTONDOWN 0x00A1U
+#define WM_SYSKEYDOWN 0x0104U
+#define WM_SYSCOMMAND 0x0112U
 #define WM_LBUTTONDOWN 0x0201U
+#define SC_CLOSE 0xF060U
+#define VK_F4 0x73U
+#define ALT_HELD 0x20000000L
+#define CS_NOCLOSE 0x0200UL
 #define MA_ACTIVATE 1
 #define MA_NOACTIVATE 3
 #define MOUSEEVENTF_MOVE 0x0001UL
@@ -113,6 +120,7 @@ __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg
 #define RSH_PROGMAN 2UL
 
 static const char class_name[] = "F95_ACTIVATION";
+static const char lasting_name[] = "F95_LASTING";
 
 /* What a window was told while it is listened to, by the order it came in; 0 for never. */
 static struct
@@ -320,6 +328,52 @@ static unsigned long check_bounced(void)
     return shown && hidden ? APP_GUI_ACTIVATION_BOUNCED : 0;
 }
 
+/* Which window is asked to close once @p given is given Alt+F4, or none. */
+static void *asked_to_close(void *given)
+{
+    MSG message;
+    void *asked = 0;
+
+    DefWindowProcA(given, WM_SYSKEYDOWN, VK_F4, ALT_HELD);
+    while (PeekMessageA(&message, 0, 0, 0, PM_REMOVE)) {
+        if (message.message == WM_SYSCOMMAND && message.wParam == SC_CLOSE) {
+            asked = message.hwnd;
+        } else {
+            DispatchMessageA(&message);
+        }
+    }
+
+    return asked;
+}
+
+/*
+ * The active window is asked, not the one given the key, and has the focus
+ * back first if nothing has it. One of a class with CS_NOCLOSE is not asked.
+ */
+static unsigned long check_close_key(void)
+{
+    void *behind = made_active("b", 60);
+    void *front = made_active("f", 100);
+    int asked = asked_to_close(behind) == front && GetFocus() == front;
+
+    SetFocus(0);
+
+    int focused = asked_to_close(behind) == front && GetFocus() == front;
+
+    DestroyWindow(front);
+    front = CreateWindowExA(0, lasting_name, "l", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100, 40, 200,
+                            120, 0, 0, GetModuleHandleA(0), 0);
+    pump();
+
+    int lasting = GetForegroundWindow() == front && asked_to_close(behind) == 0;
+
+    DestroyWindow(front);
+    DestroyWindow(behind);
+    pump();
+
+    return asked && focused && lasting ? APP_GUI_ACTIVATION_CLOSE_KEY : 0;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class;
@@ -329,6 +383,9 @@ void mainCRTStartup(void)
     window_class.lpfnWndProc = (void *) procedure;
     window_class.hInstance = GetModuleHandleA(0);
     window_class.lpszClassName = class_name;
+    RegisterClassA(&window_class);
+    window_class.style = CS_NOCLOSE;
+    window_class.lpszClassName = lasting_name;
     RegisterClassA(&window_class);
 
     /* C, the console the probe ran from: active before everything else. */
@@ -455,6 +512,7 @@ void mainCRTStartup(void)
     checks |= check_drawn_after();
     checks |= check_caption();
     checks |= check_bounced();
+    checks |= check_close_key();
 
     /* Only the taskbar and a desktop left, a tool window under everything, never active. */
     void *desktop = CreateWindowExA(WS_EX_TOOLWINDOW, class_name, "p", WS_POPUP, 0, 0, 640, 480, 0,
