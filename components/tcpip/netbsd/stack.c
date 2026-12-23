@@ -50,6 +50,7 @@
 #include "host.h"
 #include "net_heap.h"
 #include "netbsd_layer.h"
+#include "pool_round.h"
 #include "stack_native.h"
 
 /*
@@ -118,6 +119,22 @@ static void main_thread(void *unused)
     host_end("the network process's work ended");
 }
 
+/* A round over the pools (pool_round.c), as NetBSD's kernel hands them out. */
+
+static void *drain_next(void)
+{
+    struct pool *pool;
+
+    pool_drain(&pool);
+
+    return pool;
+}
+
+static bool has_pages(void *pool)
+{
+    return ((const struct pool *) pool)->pr_npages != 0;
+}
+
 /* The kernel starts on a thread of nobody's; from then on threads are its own. */
 static void begin(void *unused)
 {
@@ -161,21 +178,24 @@ static bool is_left(uint32_t bytes)
     return net_heap_left() >= net_heap_limit() / KEPT_PART + CALL_NEEDS + bytes + bytes / 8U;
 }
 
+static bool is_enough(void *pool, uint32_t bytes)
+{
+    (void) pool;
+
+    return is_left(bytes);
+}
+
 /* What went out and was read a moment ago is still in the pools: before a no, they are emptied. */
 static bool room_for(uint32_t bytes)
 {
+    static const PoolRound round = {drain_next, has_pages, is_enough};
+
     if (is_left(bytes)) {
         return true;
     }
 
-    struct pool *first;
-    struct pool *pool;
-
     pool_inactive_time = 0;
-    pool_drain(&first);
-    do {
-        pool_drain(&pool);
-    } while (pool != first && !is_left(bytes));
+    pool_round(&round, bytes);
     pool_inactive_time = IDLE_PAGE_SECONDS;
 
     return is_left(bytes);

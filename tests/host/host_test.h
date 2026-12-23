@@ -229,6 +229,7 @@ void test_tcpip_fibers(void);
 void test_tcpip_heap(void);
 void test_tcpip_locks(void);
 void test_tcpip_log(void);
+void test_tcpip_pools(void);
 void test_tcpip_server(void);
 void test_tcpip_card(void);
 void test_tcpip_address(void);
