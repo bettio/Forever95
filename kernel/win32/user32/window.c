@@ -4762,7 +4762,8 @@ static void tell_placed(const GuiCall *call, const Placement *placement)
                           ((uint32_t) client.top << 16) | ((uint32_t) client.left & 0xFFFFU));
         }
         if (placement->sized) {
-            user32_notify(window, WM_SIZE, SIZE_RESTORED,
+            user32_notify(window, WM_SIZE,
+                          (window->style & WS_MAXIMIZE) != 0 ? SIZE_MAXIMIZED : SIZE_RESTORED,
                           ((uint32_t) (client.bottom - client.top) << 16) |
                               ((uint32_t) (client.right - client.left) & 0xFFFFU));
         }
@@ -5453,62 +5454,146 @@ void user32_place_deferred(const GuiCall *call, uint32_t record, const GuiDeferE
 /* Windows 95 sends it at a change of the screen's mode; VC2's headers predate it. */
 #define WM_DISPLAYCHANGE 0x007EU
 
-/* Where @p offset into a length lies in another length, rounded as MulDiv rounds. */
-static int32_t scaled(int32_t offset, int32_t from_length, int32_t to_length)
+/* As many of a thread's windows as are placed together; any more follow in their turn. */
+#define HANDED_TOGETHER 8U
+
+/* How a window is shown, as a placement handed to its thread keeps it. */
+#define SHOWN_STATES (WS_MINIMIZE | WS_MAXIMIZE)
+
+/* The first window of the caller's, from the top, with a placement that waits for it. */
+static GuiWindow *next_handed(const GuiCall *call)
 {
-    if (from_length <= 0) {
-        return offset;
+    for (uint32_t depth = 0;; depth++) {
+        GuiWindow *window = gui_window_at_depth(&user32_desktop()->windows, depth);
+
+        if (window == NULL || (window->handed.waits && window->owner_tid == call->context.tid)) {
+            return window;
+        }
     }
-
-    int32_t product = offset * to_length;
-    int32_t half = from_length / 2;
-
-    return product >= 0 ? (product + half) / from_length : -((half - product) / from_length);
-}
-
-/* A rectangle moved inside @p work as far as its size lets it, its top left first. */
-static RECT kept_inside(RECT rect, RECT work)
-{
-    int32_t dx = rect.right > work.right ? work.right - rect.right : 0;
-    int32_t dy = rect.bottom > work.bottom ? work.bottom - rect.bottom : 0;
-
-    if (rect.left + dx < work.left) {
-        dx = work.left - rect.left;
-    }
-    if (rect.top + dy < work.top) {
-        dy = work.top - rect.top;
-    }
-
-    return gui_rect_offset(rect, dx, dy);
 }
 
 /*
- * Where a window that is neither maximized nor minimized goes at a change of
- * the screen (Q105SWCH): one as large as the old screen, or the old work
- * area, as large as the new; any other moved in proportion to the work area,
- * its size kept, and kept inside it (to800: 40,40 to 50,51 and 500,380 to
- * 500,372; PROVISIONAL: the way back gave 41,41, and a window as large as
- * the screen was made as large as the work area there).
+ * Where a maximized window of the caller's goes in the work area there is
+ * now: its program says so, as when it was maximized. False when the window
+ * went meanwhile.
  */
-static RECT replaced(RECT rect, RECT old_screen, RECT old_work, RECT screen, RECT work)
+static bool ask_maximized(const GuiCall *call, uint32_t hwnd, RECT *placed_out)
 {
-    if (gui_rect_equal(rect, old_screen)) {
-        return screen;
-    }
-    if (gui_rect_equal(rect, old_work)) {
-        return work;
-    }
+    MINMAXINFO limits = user32_min_max_info(call, hwnd);
+    const GuiWindow *window = user32_window(hwnd);
+    RECT asked = {limits.ptMaxPosition.x, limits.ptMaxPosition.y,
+                  limits.ptMaxPosition.x + limits.ptMaxSize.x,
+                  limits.ptMaxPosition.y + limits.ptMaxSize.y};
 
-    int32_t left = work.left + scaled(rect.left - old_work.left, old_work.right - old_work.left,
-                                      work.right - work.left);
-    int32_t top = work.top + scaled(rect.top - old_work.top, old_work.bottom - old_work.top,
-                                    work.bottom - work.top);
+    if (window == NULL || window->destroy_told) {
+        return false;
+    }
+    *placed_out = gui_screen_maximized(asked, user32_desktop()->work_area,
+                                       (window->style & WS_CAPTION) == WS_CAPTION);
 
-    return kept_inside(gui_rect_offset(rect, left - rect.left, top - rect.top), work);
+    return true;
 }
 
-/* Room for a change's placements, off the kernel's stack. */
-static Placement screen_room[GUI_WINDOW_CAPACITY];
+bool user32_place_handed(const GuiCall *call)
+{
+    Placement placements[HANDED_TOGETHER];
+    uint32_t count = 0;
+    GuiWindow *window;
+
+    while (count < HANDED_TOGETHER && (window = next_handed(call)) != NULL) {
+        uint32_t hwnd = window->hwnd;
+        GuiHanded handed = window->handed;
+
+        window->handed.waits = false;
+        if ((window->style & SHOWN_STATES) != handed.shown ||
+            (handed.asked && !ask_maximized(call, hwnd, &handed.placed))) {
+            continue;
+        }
+        placements[count++] = (Placement) {
+            .hwnd = hwnd,
+            .kind = PlaceMove,
+            .flags = handed.flags,
+            .placed = handed.placed,
+            .told = handed.placed,
+            .has_told = true,
+        };
+
+        window = user32_window(hwnd);
+        if ((window->style & WS_MAXIMIZE) != 0) {
+            window->maximized_at = (POINT) {handed.placed.left, handed.placed.top};
+        }
+        if ((window->style & WS_MINIMIZE) != 0) {
+            window->minimized_at = (POINT) {handed.placed.left, handed.placed.top};
+        }
+    }
+    if (count != 0) {
+        place_all(call, placements, count, 0);
+    }
+
+    return count != 0;
+}
+
+static bool is_as_large_as(RECT rect, RECT area)
+{
+    return rect.right - rect.left >= area.right - area.left &&
+           rect.bottom - rect.top >= area.bottom - area.top;
+}
+
+static RECT current_place(const GuiWindow *window)
+{
+    /* The window's thread may lag behind, and a second change must build on the first. */
+    if (window->handed.waits && window->handed.shown == (window->style & SHOWN_STATES)) {
+        return window->handed.placed;
+    }
+
+    return window->window;
+}
+
+static bool prepare_placement(const GuiWindow *window, RECT from, RECT to, GuiHanded *handed)
+{
+    RECT place = current_place(window);
+
+    /* A shell hides minimized windows outside the screen, and they must not be pulled back in. */
+    if (gui_rect_is_empty(gui_rect_intersect(place, from))) {
+        return false;
+    }
+
+    bool is_maximized = (window->style & WS_MAXIMIZE) != 0U;
+
+    *handed = (GuiHanded) {.waits = false,
+                           .asked = is_maximized && is_as_large_as(place, from),
+                           .shown = window->style & SHOWN_STATES,
+                           .flags = SWP_NOZORDER | SWP_NOACTIVATE,
+                           .placed = gui_screen_replace(place, from, to)};
+
+    return true;
+}
+
+/*
+ * When the screen changes its size, an open window stays in the same part of it
+ * and within reach, and one that filled the screen fills it again. A window
+ * hidden off the screen stays hidden (Q105SWCH). Tool windows never get here,
+ * as their programs place them (PROVISIONAL).
+ */
+static void follow_work_area(GuiWindow *window, RECT from, RECT to)
+{
+    const POINT unknown = {-1, -1};
+    GuiHanded handed;
+    bool has_placement = prepare_placement(window, from, to, &handed);
+
+    window->restored = gui_screen_replace(window->restored, from, to);
+    if ((window->style & WS_MAXIMIZE) == 0U) {
+        window->maximized_at = unknown;
+    }
+    if ((window->style & WS_MINIMIZE) == 0U) {
+        window->minimized_at = unknown;
+    }
+
+    if (has_placement) {
+        user32_hand_placement(window, &handed);
+    }
+}
+
 static uint32_t screen_told[GUI_WINDOW_CAPACITY];
 
 /*
@@ -5516,18 +5601,17 @@ static uint32_t screen_told[GUI_WINDOW_CAPACITY];
  * (ADR-405; V1, Q105SWCH), inside ChangeDisplaySettingsA's call:
  * - the screen and the work area follow it, the work area keeping its
  *   insets (0,0,640,452 becomes 0,0,800,572);
- * - every top-level window but a minimized one is placed again in one
- *   batch, as EndDeferWindowPos places, with SWP_NOZORDER | SWP_NOACTIVATE:
- *   a maximized one where WM_GETMINMAXINFO now says, asked before the batch,
- *   any other as replaced() says;
- * - the whole screen is drawn again, every window from its own paint;
- * - every top-level window is told WM_DISPLAYCHANGE, the depth and the new
- *   size, the minimized too, in the stacking order; another thread's by a
- *   notice (ADR-202);
- * - the pointer goes to the new screen's middle (PROVISIONAL: seen, not
- *   measured).
+ * - unless the change is for one full-screen program alone, every top-level
+ *   window is placed again (follow_work_area), the caller's own now and
+ *   another thread's by that thread (ADR-728), with SWP_NOZORDER |
+ *   SWP_NOACTIVATE;
+ * - the pointer goes to the new screen's middle, and the whole screen is
+ *   drawn again, every window from its own paint;
+ * - last, every top-level window is told WM_DISPLAYCHANGE, the depth and the
+ *   new size, the minimized too, in the stacking order; another thread's by a
+ *   notice (ADR-202), after its own placement.
  */
-void user32_screen_changed(const GuiCall *call, RECT old_screen)
+void user32_screen_changed(const GuiCall *call, RECT old_screen, bool windows_follow)
 {
     User32Desktop *state = user32_desktop();
     const GfxSurface *surface = user32_surface();
@@ -5554,59 +5638,27 @@ void user32_screen_changed(const GuiCall *call, RECT old_screen)
     uint32_t told = 0;
 
     for (uint32_t depth = 0;; depth++) {
-        const GuiWindow *window = gui_window_at_depth(&state->windows, depth);
+        GuiWindow *window = gui_window_at_depth(&state->windows, depth);
 
         if (window == NULL || told == GUI_WINDOW_CAPACITY) {
             break;
         }
-        if (!window->destroy_told) {
-            screen_told[told++] = window->hwnd;
-        }
-    }
-
-    uint32_t count = 0;
-
-    for (uint32_t index = 0; index < told; index++) {
-        GuiWindow *window = user32_window(screen_told[index]);
-
-        if (window == NULL || window->destroy_told || (window->style & WS_MINIMIZE) != 0) {
+        if (window->destroy_told) {
             continue;
         }
-
-        RECT placed;
-
-        if ((window->style & WS_MAXIMIZE) != 0) {
-            MINMAXINFO limits = user32_min_max_info(call, screen_told[index]);
-
-            window = user32_window(screen_told[index]);
-            if (window == NULL) {
-                continue;
-            }
-            placed = (RECT) {limits.ptMaxPosition.x, limits.ptMaxPosition.y,
-                             limits.ptMaxPosition.x + limits.ptMaxSize.x,
-                             limits.ptMaxPosition.y + limits.ptMaxSize.y};
-            window->maximized_at = (POINT) {placed.left, placed.top};
-            window->restored = replaced(window->restored, old_screen, old_work, screen, work);
-        } else {
-            placed = replaced(window->window, old_screen, old_work, screen, work);
+        screen_told[told++] = window->hwnd;
+        if (windows_follow && (window->ex_style & WS_EX_TOOLWINDOW) == 0) {
+            follow_work_area(window, old_work, work);
         }
-        if (gui_rect_equal(placed, window->window)) {
-            continue;
-        }
-        screen_room[count++] = (Placement) {
-            .hwnd = window->hwnd,
-            .kind = PlaceMove,
-            .flags = SWP_NOZORDER | SWP_NOACTIVATE,
-            .placed = placed,
-            .told = placed,
-            .has_told = true,
-        };
     }
-    place_all(call, screen_room, count, 0);
+    while (user32_place_handed(call)) {
+    }
 
     user32_paint_desktop(screen);
     user32_redraw_every_window(screen, true);
     display_damage(0, 0, width, height);
+    /* Over what is drawn now: the bracket's end shows the pointer drawn here. */
+    user32_set_pointer(width / 2, height / 2);
 
     uint32_t size = ((uint32_t) height << 16) | ((uint32_t) width & 0xFFFFU);
 
@@ -5623,9 +5675,6 @@ void user32_screen_changed(const GuiCall *call, RECT old_screen)
             user32_notify(window, WM_DISPLAYCHANGE, display_reported_bits(), size);
         }
     }
-
-    /* Last, over what is drawn now: the bracket's end shows the pointer drawn here. */
-    user32_set_pointer(width / 2, height / 2);
 }
 
 /*

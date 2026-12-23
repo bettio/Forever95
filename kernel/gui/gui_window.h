@@ -79,6 +79,24 @@ extern "C" {
 /* How deep owned windows are raised with their owner: no program nests them deeper. */
 #define GUI_WINDOW_OWNED_LEVELS 8U
 
+/*
+ * A placement one thread's call wants of another's window: the window's own
+ * thread makes it at its next look at its messages, so that a window is never
+ * another size before its program has been asked (ADR-728).
+ */
+typedef struct GuiHanded
+{
+    bool waits;
+    /* Its program says where it goes, and @p placed is only where it would go unasked. */
+    bool asked;
+    /* WS_MINIMIZE and WS_MAXIMIZE as it was then: shown another way since, it stays as it is. */
+    uint32_t shown;
+    /* SetWindowPos's flags. */
+    uint32_t flags;
+    /* On the screen. */
+    RECT placed;
+} GuiHanded;
+
 typedef struct GuiWindow
 {
     uint32_t hwnd;
@@ -233,6 +251,8 @@ typedef struct GuiWindow
      * tells (Q41MDIB, mintop: min=0,456); -1,-1 before.
      */
     POINT minimized_at;
+    /* Where another thread's call wants the window, until its own puts it there. */
+    GuiHanded handed;
     /* Whether a minimized window was maximized, and goes back maximized. */
     bool restore_maximized;
     /* It was an icon when it was maximized, and is one again once another MDI child is. */

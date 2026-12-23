@@ -446,13 +446,31 @@ void user32_paint_desktop(RECT area);
  * @brief The window system after the desktop went to a surface of another size (ADR-405)
  *
  * The screen, the work area and the pointer follow it; every top-level window
- * is placed again, the screen drawn again and every top-level window told
- * WM_DISPLAYCHANGE. Inside a drawing bracket the caller opened over the old
- * screen.
+ * is placed again by its own thread, the caller's before this returns; the
+ * screen is drawn again and every top-level window told WM_DISPLAYCHANGE.
+ * Inside a drawing bracket the caller opened over the old screen.
  *
  * @param old_screen The screen before the change
+ * @param windows_follow Whether the windows are placed again, as they are but
+ *        for a change with CDS_FULLSCREEN
  */
-void user32_screen_changed(const GuiCall *call, RECT old_screen);
+void user32_screen_changed(const GuiCall *call, RECT old_screen, bool windows_follow);
+
+/**
+ * @brief Leave a placement for a window's own thread, which is woken to make it
+ *
+ * It makes it at its next look at its messages, before anything is told or
+ * taken from its queue (ADR-728). A later placement takes an earlier one's
+ * place.
+ */
+void user32_hand_placement(GuiWindow *window, const GuiHanded *handed);
+
+/**
+ * @brief Make placements that were handed to the caller's windows, some at a time
+ *
+ * @return false when none waited
+ */
+bool user32_place_handed(const GuiCall *call);
 
 /**
  * @brief SPI_SETDESKPATTERN's work, outside the gateway: it may read or write WIN.INI (ADR-406)

@@ -205,7 +205,7 @@ static void keep_mode(uint32_t width, uint32_t height)
  * size (waited for outside the gateway, where nothing may wait), the
  * wallpaper is taken again for it, and then the window system follows.
  */
-static LONG change_screen(uint32_t width, uint32_t height)
+static LONG change_screen(uint32_t width, uint32_t height, bool windows_follow)
 {
     RECT old_screen = gui_screen_rect();
     GuiRegion whole;
@@ -224,7 +224,7 @@ static LONG change_screen(uint32_t width, uint32_t height)
 
     gui_gateway_enter(&call, GuiOpDisplayChange);
     if (changed == DisplayChangeDone) {
-        user32_screen_changed(&call, old_screen);
+        user32_screen_changed(&call, old_screen, windows_follow);
     }
     user32_draw_end();
     gui_gateway_leave(&call);
@@ -234,7 +234,7 @@ static LONG change_screen(uint32_t width, uint32_t height)
 
 LONG user32_change_screen(uint32_t width, uint32_t height)
 {
-    return change_screen(width, height);
+    return change_screen(width, height, true);
 }
 
 /*
@@ -294,7 +294,8 @@ LONG WINAPI u32_ChangeDisplaySettingsA(const void *lpDevMode, DWORD dwFlags)
 
     if ((dwFlags & CDS_TEST) == 0 &&
         (width != (uint32_t) gui_screen_width() || height != (uint32_t) gui_screen_height())) {
-        answer = change_screen(width, height);
+        /* A full-screen program's own mode leaves the other windows where they are. */
+        answer = change_screen(width, height, (dwFlags & CDS_FULLSCREEN) == 0);
     }
     if (answer == DISP_CHANGE_SUCCESSFUL && (dwFlags & CDS_UPDATEREGISTRY) != 0) {
         keep_mode(width, height);

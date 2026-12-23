@@ -277,6 +277,33 @@ void user32_notify(const GuiWindow *window, uint32_t message, uint32_t wparam, u
     }
 }
 
+void user32_hand_placement(GuiWindow *window, const GuiHanded *handed)
+{
+    GuiQueue *queue = queue_of(window->owner_pid, window->owner_tid, true);
+
+    if (queue == NULL) {
+        return;
+    }
+    window->handed = *handed;
+    window->handed.waits = true;
+    queue->placements_wait = true;
+    queue->arrived |= QS_SENDMESSAGE;
+    wake(queue);
+}
+
+/* The caller's windows placed as other threads' calls asked, all that wait for it. */
+static bool place_handed(const GuiCall *call, GuiQueue *queue)
+{
+    if (!queue->placements_wait) {
+        return false;
+    }
+    queue->placements_wait = false;
+    while (user32_place_handed(call)) {
+    }
+
+    return true;
+}
+
 /* Where the pointer is now, for a message made rather than posted. */
 static POINT pointer_now(void)
 {
@@ -1093,7 +1120,8 @@ static uint32_t queue_present(GuiQueue *queue)
     if (queue->posted_count != 0 || queue->quit) {
         present |= QS_POSTMESSAGE;
     }
-    if (sends_head[queue - queues] != NULL) {
+    /* A placement of another thread's shows as its sends do, as on Windows 95. */
+    if (sends_head[queue - queues] != NULL || queue->placements_wait) {
         present |= QS_SENDMESSAGE;
     }
     gui_lock();
@@ -1132,11 +1160,11 @@ static void mark_seen(GuiQueue *queue)
 /*
  * Pointer input waiting in the machine's ring is routed first: this is a
  * safe point. What another thread left for this one's windows is delivered
- * next, each notice to its window's procedure, whatever the filter asks for,
- * as sent messages are. Pointer input taken is made into its window's
- * message here, on the window's own thread, and may come to nothing. The
- * answer is whether a message came out, and if not, the tick the next timer
- * is due at, if one runs.
+ * next: its sends, then the placements it wants made (ADR-728), then each
+ * notice to its window's procedure, whatever the filter asks for. Pointer
+ * input taken is made into its window's message here, on the window's own
+ * thread, and may come to nothing. The answer is whether a message came out,
+ * and if not, the tick the next timer is due at, if one runs.
  */
 static bool look(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, bool remove, MSG *out,
                  bool *timed_out, uint32_t *due_out)
@@ -1147,7 +1175,7 @@ static bool look(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, bool r
         user32_route_input();
         user32_switch_settle(call);
 
-        if (deliver_send(call, queue) || deliver_notice(call, queue)) {
+        if (deliver_send(call, queue) || place_handed(call, queue) || deliver_notice(call, queue)) {
             continue;
         }
 

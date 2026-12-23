@@ -3011,6 +3011,19 @@
 #define APP_TIME_SYSTEM 0x0200
 #define APP_TIME_KILL_RUNNING 0x0400
 
+/* gui.display_owners, one bit per check on other threads' windows at a change of size (ADR-728). */
+#define APP_OWNERS_LEFT 0x0001
+#define APP_OWNERS_ASKED 0x0002
+#define APP_OWNERS_ORDER 0x0004
+#define APP_OWNERS_ALONE 0x0008
+#define APP_OWNERS_PLACED 0x0010
+#define APP_OWNERS_WOKEN 0x0020
+#define APP_OWNERS_BACK 0x0040
+#define APP_OWNERS_FULLSCREEN 0x0080
+#define APP_OWNERS_ENDED 0x0100
+#define APP_OWNERS_SHOWN 0x0200
+#define APP_OWNERS_FORGOTTEN 0x0400
+
 /* gui.display_modes, one bit per check of the display settings program (ADR-405). */
 #define APP_MODES_LIST 0x0001
 #define APP_MODES_REFUSALS 0x0002

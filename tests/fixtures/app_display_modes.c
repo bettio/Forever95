@@ -415,9 +415,9 @@ static int metrics_are(int width, int height)
  * Under a taskbar's work area, 0,0,640,452 (Q105SWCH): the work area keeps its
  * inset, 0,0,800,572; a full-screen window has 553 below its caption, a
  * maximized one 808 by 580; the windows go where Windows 95 put them, 50,51
- * and 500,372, the maximized one maximized there; back at 640 by 480 the
- * clamped window is at 340,252 again (Windows 95's plain window was at 41,41
- * there, ours at 40,40: PROVISIONAL).
+ * and 500,372, the maximized one maximized there and the one as large as the
+ * screen as large as the new; back at 640 by 480 they are at 41,41 and
+ * 340,252, and the full one covers the work area alone.
  */
 static int under_taskbar(void)
 {
@@ -441,8 +441,9 @@ static int under_taskbar(void)
              rect_is(windows[OFF], 500, 372, 800, 572) &&
              rect_is(windows[MAXED], -4, -4, 804, 576) && rect_is(windows[FULL], 0, 0, 800, 600);
     down = change(640, 480, 0);
-    placed = placed && rect_is(windows[OFF], 340, 252, 640, 452) &&
-             rect_is(windows[MAXED], -4, -4, 644, 456);
+    placed = placed && rect_is(windows[PLAIN], 41, 41, 281, 201) &&
+             rect_is(windows[OFF], 340, 252, 640, 452) &&
+             rect_is(windows[MAXED], -4, -4, 644, 456) && rect_is(windows[FULL], 0, 0, 640, 452);
     CALL(SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0));
     CALL(SystemParametersInfoA(SPI_SETWORKAREA, 0, 0, 0));
 
@@ -557,19 +558,21 @@ void mainCRTStartup(void)
         if (metrics_are(800, 600)) {
             checks |= APP_MODES_METRICS;
         }
+        /* The minimized one, which no shell hides here, goes in proportion as the others do. */
         if (rect_is(windows[PLAIN], 50, 50, 290, 210) &&
             rect_is(windows[OFF], 500, 400, 800, 600) &&
             rect_is(windows[MAXED], -4, -4, 804, 604) && rect_is(windows[FULL], 0, 0, 800, 600) &&
-            rect_is(windows[MINI], minimized.left, minimized.top, minimized.right,
-                    minimized.bottom)) {
+            rect_is(windows[MINI], 0, 570, 160, 594)) {
             checks |= APP_MODES_PLACED;
         }
 
         answer = change(640, 480, 0);
         if (answer == DISP_CHANGE_SUCCESSFUL && all_told(0x01E00280L) && metrics_are(640, 480) &&
-            rect_is(windows[PLAIN], 40, 40, 280, 200) &&
+            rect_is(windows[PLAIN], 41, 41, 281, 201) &&
             rect_is(windows[OFF], 340, 280, 640, 480) &&
-            rect_is(windows[MAXED], -4, -4, 644, 484) && rect_is(windows[FULL], 0, 0, 640, 480)) {
+            rect_is(windows[MAXED], -4, -4, 644, 484) && rect_is(windows[FULL], 0, 0, 640, 480) &&
+            rect_is(windows[MINI], minimized.left, minimized.top, minimized.right,
+                    minimized.bottom)) {
             checks |= APP_MODES_BACK;
         }
     }

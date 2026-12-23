@@ -84,6 +84,8 @@ typedef struct GuiQueue
     uint32_t notice_count;
     /* Notices refused because the queue was full. */
     uint32_t notices_dropped;
+    /* Some of the thread's windows have a placement another thread's call wants (GuiHanded). */
+    bool placements_wait;
     /* Where the pointer was and when, for the last message the thread retrieved. */
     POINT last_pt;
     uint32_t last_time;

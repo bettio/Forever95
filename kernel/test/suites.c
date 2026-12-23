@@ -380,6 +380,7 @@
 #define DDRAW_DEMO_SUITE "ddraw.demo"
 #define GUI_PINBALL_CALLS_SUITE "gui.pinball_calls"
 #define GUI_DISPLAY_MODES_SUITE "gui.display_modes"
+#define GUI_DISPLAY_OWNERS_SUITE "gui.display_owners"
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
 #define GUI_DRAW_SPEED_SUITE "gui.draw_speed"
 #define GUI_DRAW_SENT_SUITE "gui.draw_sent"
@@ -4749,6 +4750,22 @@ static void run_display_modes_suite(const SuiteContext *context)
 
     run_self_checking_application(context, modes_checks,
                                   sizeof(modes_checks) / sizeof(modes_checks[0]));
+}
+
+/* A change of the screen's size with another thread's windows on it (ADR-728). */
+static void run_display_owners_suite(const SuiteContext *context)
+{
+    static const AppCheck owners_checks[] = {
+        {"owners_left", APP_OWNERS_LEFT},     {"owners_asked", APP_OWNERS_ASKED},
+        {"owners_order", APP_OWNERS_ORDER},   {"owners_alone", APP_OWNERS_ALONE},
+        {"owners_placed", APP_OWNERS_PLACED}, {"owners_woken", APP_OWNERS_WOKEN},
+        {"owners_back", APP_OWNERS_BACK},     {"owners_fullscreen", APP_OWNERS_FULLSCREEN},
+        {"owners_shown", APP_OWNERS_SHOWN},   {"owners_forgotten", APP_OWNERS_FORGOTTEN},
+        {"owners_ended", APP_OWNERS_ENDED},
+    };
+
+    run_self_checking_application(context, owners_checks,
+                                  sizeof(owners_checks) / sizeof(owners_checks[0]));
 }
 
 static void report_count(const char *name, uint64_t value)
@@ -15332,6 +15349,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_pinball_calls_suite(context);
     } else if (strcmp(name, GUI_DISPLAY_MODES_SUITE) == 0) {
         run_display_modes_suite(context);
+    } else if (strcmp(name, GUI_DISPLAY_OWNERS_SUITE) == 0) {
+        run_display_owners_suite(context);
     } else if (strcmp(name, GUI_DRAW_SPEED_SUITE) == 0) {
         (void) run_draw_speed_suite(context);
     } else if (strcmp(name, GUI_DRAW_SENT_SUITE) == 0) {
