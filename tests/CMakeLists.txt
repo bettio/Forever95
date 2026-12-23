@@ -1333,6 +1333,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME DIRCALLS SOURCES dircalls.c OUT_VARIABLE dos_dircalls_program)
     forever95_build_dos_fixture(NAME WINEXEC SOURCES winexec.c OUT_VARIABLE dos_winexec_program)
     forever95_build_dos_fixture(NAME OLDNAMES SOURCES oldnames.c OUT_VARIABLE dos_oldnames_program)
+    forever95_build_dos_fixture(NAME D2MODE SOURCES d2mode.c OUT_VARIABLE dos_d2mode_program)
 endif()
 
 # The 16-bit Windows test programs (ADR-274), built from their sources by Open
@@ -27788,6 +27789,27 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "CPU_EXCEPTION:"
                     "USER_EXCEPTION:")
         endforeach()
+
+        # ADR-343, D2MODE on Windows 95: the text modes a program can ask for,
+        # 50 rows of 8-line characters and 28 of 14-line ones among them, by
+        # what the BIOS data area then says.
+        forever95_add_runtime_test(
+            NAME run.dos_mode
+            APP "${dos_d2mode_program}"
+            LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+            LABELS "runtime;process;win32"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D2MODE.txt"
+            EXPECT
+                "APP: entered"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "DLL_STUB:"
+                "PE_ERROR:"
+                "PANIC:"
+                "CPU_EXCEPTION:"
+                "USER_EXCEPTION:")
     endif()
 
     if(FOREVER95_GUI)
@@ -30081,7 +30103,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             PROFILE minimal
             OUT_VARIABLE FOREVER95_APP_DOS_D2CON_FIXTURE)
         file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d1.txt"
-            CONTENT "dir DOS\nfile DOS\\D1MPLX.EXE ${dos_d1mplx_program}\nfile DOS\\EDITSTRT.EXE ${dos_editstrt_program}\nfile DOS\\FILEINFO.EXE ${dos_fileinfo_program}\nfile DOS\\LFN.EXE ${dos_lfn_program}\nfile DOS\\UTILSTRT.EXE ${dos_utilstrt_program}\nfile DOS\\PEEK.EXE ${dos_peek_program}\nfile DOS\\ERRORS.EXE ${dos_errors_program}\nfile DOS\\EXEC.EXE ${dos_exec_program}\nfile DOS\\CHILD.EXE ${dos_child_program}\nfile DOS\\BREAKS.EXE ${dos_breaks_program}\nfile DOS\\COUNTRY.EXE ${dos_country_program}\nfile DOS\\REDIR.EXE ${dos_redir_program}\nfile DOS\\KEYSIN.EXE ${dos_keysin_program}\nfile DOS\\KEYSCON.EXE ${dos_keyscon_program}\nfile DOS\\DEVICES.EXE ${dos_devices_program}\nfile DOS\\SHELLS.EXE ${dos_shells_program}\nfile DOS\\DIRCALLS.EXE ${dos_dircalls_program}\nfile DOS\\WINEXEC.EXE ${dos_winexec_program}\nfile DOS\\OLDNAMES.EXE ${dos_oldnames_program}\nfile DOS\\WINCHILD.EXE ${FOREVER95_APP_DOS_WINCHILD_FIXTURE}\ndir D1\nfile D1\\KEYS.IN ${CMAKE_CURRENT_SOURCE_DIR}/dos/data/KEYS.IN\ndir D1\\DATA\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            CONTENT "dir DOS\nfile DOS\\D1MPLX.EXE ${dos_d1mplx_program}\nfile DOS\\EDITSTRT.EXE ${dos_editstrt_program}\nfile DOS\\FILEINFO.EXE ${dos_fileinfo_program}\nfile DOS\\LFN.EXE ${dos_lfn_program}\nfile DOS\\UTILSTRT.EXE ${dos_utilstrt_program}\nfile DOS\\PEEK.EXE ${dos_peek_program}\nfile DOS\\ERRORS.EXE ${dos_errors_program}\nfile DOS\\EXEC.EXE ${dos_exec_program}\nfile DOS\\CHILD.EXE ${dos_child_program}\nfile DOS\\BREAKS.EXE ${dos_breaks_program}\nfile DOS\\COUNTRY.EXE ${dos_country_program}\nfile DOS\\REDIR.EXE ${dos_redir_program}\nfile DOS\\KEYSIN.EXE ${dos_keysin_program}\nfile DOS\\KEYSCON.EXE ${dos_keyscon_program}\nfile DOS\\DEVICES.EXE ${dos_devices_program}\nfile DOS\\SHELLS.EXE ${dos_shells_program}\nfile DOS\\DIRCALLS.EXE ${dos_dircalls_program}\nfile DOS\\WINEXEC.EXE ${dos_winexec_program}\nfile DOS\\OLDNAMES.EXE ${dos_oldnames_program}\nfile DOS\\D2MODE.EXE ${dos_d2mode_program}\nfile DOS\\WINCHILD.EXE ${FOREVER95_APP_DOS_WINCHILD_FIXTURE}\ndir D1\nfile D1\\KEYS.IN ${CMAKE_CURRENT_SOURCE_DIR}/dos/data/KEYS.IN\ndir D1\\DATA\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
             @ONLY)
         forever95_build_disk(
             NAME dos_d1
@@ -30092,7 +30114,8 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                   "${dos_child_program}" "${dos_breaks_program}" "${dos_country_program}" "${dos_redir_program}"
                   "${dos_keysin_program}" "${dos_keyscon_program}" "${dos_devices_program}"
                   "${dos_shells_program}" "${dos_dircalls_program}" "${dos_winexec_program}"
-                  "${dos_oldnames_program}" "${FOREVER95_APP_DOS_WINCHILD_FIXTURE}"
+                  "${dos_oldnames_program}" "${dos_d2mode_program}"
+                  "${FOREVER95_APP_DOS_WINCHILD_FIXTURE}"
                   "${CMAKE_CURRENT_SOURCE_DIR}/dos/data/KEYS.IN"
                   "${FOREVER95_DOSHOST_PROGRAM}"
             OUT_VARIABLE FOREVER95_DISK_DOS_D1)
@@ -31249,6 +31272,30 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "PANIC:")
     endif()
 
+    # ADR-343: the console a DOS program shares takes the rows and columns of
+    # its screen while it runs, each row there, and its own again after it.
+    if(FOREVER95_CAN_BUILD_NE_FIXTURES)
+        forever95_add_qemu_test(
+            NAME k32.dos_session_rows
+            SUITE k32.dos_session
+            APP "${FOREVER95_APP_DOS_SESSION_FIXTURE}"
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/sessions/ROWS.TXT"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_D1}"
+            LABELS "component;win32;process"
+            TIMEOUT 90
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/SESSION_ROWS.txt"
+            EXPECT
+                "LOADED: C:\\DOS\\D2MODE.EXE"
+                "CHECK: dos_session_done PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+    endif()
+
     # ADR-315: Windows 95's EDIT, CHOICE and MORE (local, pinned) from
     # C:\WINDOWS\COMMAND, run as D1 ran them in its runner's 80 by 24
     # console, their keys typed ahead: the console's rows after, the exit codes
@@ -31495,6 +31542,44 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "APP: fault"
                 "USER_EXCEPTION:"
                 "PANIC:")
+
+        # ADR-343, D2MODE on Windows 95: a DOS program's window follows its
+        # text through 40 columns, 50 rows and 28, to the pixel; at 50 rows
+        # every row is there to be read.
+        if(FOREVER95_CAN_BUILD_NE_FIXTURES)
+            forever95_build_pe_fixture(
+                NAME app_dos_rows
+                SOURCE app_dos_rows.c
+                DEF kernel32_dos_rows.def
+                LIBRARIES user32_dos_rows.def gdi32_dos_rows.def
+                PROFILE minimal
+                OUT_VARIABLE dos_rows_fixture)
+
+            forever95_add_qemu_test(
+                NAME gui.dos_rows
+                APP "${dos_rows_fixture}"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_DOS_D1}"
+                CONSOLE_VIEW
+                LABELS "component;win32;gui;process"
+                TIMEOUT 120
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\DOS\\D2MODE.EXE"
+                    "CHECK: dos_rows_started PASS"
+                    "CHECK: dos_rows_sized PASS"
+                    "CHECK: dos_rows_drawn PASS"
+                    "CHECK: dos_rows_ended PASS"
+                    "CHECK: dos_rows_stack_balance PASS"
+                    "CHECK: view_ended PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+        endif()
 
         # ADR-273, W2 §5: given standard handles that are not a console, an MZ
         # program writes into them and ends at once; a .COM writes to its own

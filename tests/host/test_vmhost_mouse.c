@@ -69,6 +69,18 @@ static void test_resets(void)
     regs = call(0x0003, 0, 0, 0);
     host_expect_u32("after a reset: x", regs.ecx & 0xFFFFU, 320);
     host_expect_u32("after a reset: y", regs.edx & 0xFFFFU, 96);
+
+    /* 50 rows: the plane twice as high from the reset on. */
+    mouse_record(&mouse, 10, 49, 0);
+    regs = call(0x0003, 0, 0, 0);
+    host_expect_u32("held on 25 rows", regs.edx & 0xFFFFU, 192);
+    fake.memory[0x484] = 49;
+    (void) call(0x0000, 0, 0, 0);
+    regs = call(0x0003, 0, 0, 0);
+    host_expect_u32("the middle of 50 rows", regs.edx & 0xFFFFU, 200);
+    mouse_record(&mouse, 10, 49, 0);
+    regs = call(0x0003, 0, 0, 0);
+    host_expect_u32("the last of 50 rows", regs.edx & 0xFFFFU, 392);
 }
 
 static void test_positions(void)

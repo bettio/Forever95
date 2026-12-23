@@ -215,6 +215,7 @@
 #define CONSOLE_REDRAW_SUITE "console.redraw"
 #define GUI_DOS_FINISHED_SUITE "gui.dos_finished"
 #define GUI_DOS_CASCADE_SUITE "gui.dos_cascade"
+#define GUI_DOS_ROWS_SUITE "gui.dos_rows"
 #define GUI_DOS_KNOWN_SUITE "gui.dos_known"
 #define GUI_DOS_ENDINGS_SUITE "gui.dos_endings"
 #define GUI_DOS_REDIRECT_SUITE "gui.dos_redirect"
@@ -8370,6 +8371,21 @@ static void run_dos_cascade_suite(const SuiteContext *context)
     check_view_ended();
 }
 
+/* ADR-343: a DOS program's window follows its text's columns and rows, as Windows 95's did. */
+static void run_dos_rows_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_rows_started", APP_DOS_ROWS_STARTED},
+        {"dos_rows_sized", APP_DOS_ROWS_SIZED},
+        {"dos_rows_drawn", APP_DOS_ROWS_DRAWN},
+        {"dos_rows_ended", APP_DOS_ROWS_ENDED},
+        {"dos_rows_stack_balance", APP_DOS_ROWS_STACK_BALANCE},
+    };
+
+    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+    check_view_ended();
+}
+
 /* ADR-319: a known DOS program's window carries the title APPS.INF gives it. */
 static void run_dos_known_window_suite(const SuiteContext *context)
 {
@@ -15717,6 +15733,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_finished_suite(context);
     } else if (strcmp(name, GUI_DOS_CASCADE_SUITE) == 0) {
         run_dos_cascade_suite(context);
+    } else if (strcmp(name, GUI_DOS_ROWS_SUITE) == 0) {
+        run_dos_rows_suite(context);
     } else if (strcmp(name, GUI_DOS_KNOWN_SUITE) == 0) {
         run_dos_known_window_suite(context);
     } else if (strcmp(name, GUI_DOS_ENDINGS_SUITE) == 0) {

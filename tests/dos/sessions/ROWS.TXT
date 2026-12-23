@@ -1,0 +1,21 @@
+buffer 24
+size
+run C:\DOS\D2MODE.EXE HOLD
+wait m1
+pause 300
+size
+rows 24 24
+wait l50
+pause 300
+size
+rows 48 49
+wait l28
+pause 300
+size
+rows 26 28
+wait back
+pause 300
+size
+rows 24 24
+end 0
+size

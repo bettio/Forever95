@@ -31,7 +31,9 @@ extern "C" {
 
 typedef struct
 {
-    /* The pointer on the 640 by 200 plane, at its cell's corner, and its buttons. */
+    /* The plane's height: 8 for each row of text there was at the last reset. */
+    int16_t height;
+    /* The pointer on the plane, 640 wide, at its cell's corner, and its buttons. */
     int16_t x;
     int16_t y;
     uint16_t buttons;

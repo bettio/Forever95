@@ -24,6 +24,9 @@
 #define STDERR_HANDLE 2U
 #define DOLLAR '$'
 #define OPERAND_SIZE 0x66U
+/* In a port instruction's opcode: a word or a doubleword, not a byte; OUT, not IN. */
+#define PORT_WORD 0x01U
+#define PORT_OUT 0x02U
 #define GENERAL_PROTECTION 13U
 /* The processor's own exceptions a DOS program may handle: divide error to device not available. */
 #define HANDLED_FAULTS 8U
@@ -662,9 +665,12 @@ static cpu_next_t on_halt(Vm *vm, GuestRegs *regs)
 }
 
 /*
- * No device answers behind any port yet: IN reads all ones and OUT is
- * dropped, each port said once (PROVISIONAL: B8 measures 61h, 21h and 80h).
- * The string forms, and prefixes past the operand size, end the program.
+ * A port access of a word or a doubleword is as many of a byte, at one port
+ * after the other, as a PC's bus makes them for a device of eight bits: a
+ * program writes the VGA's index and data in one OUT 3D4h, AX. A port no
+ * device answers behind reads all ones and drops what is written, and is
+ * said once (PROVISIONAL: B8 measures 61h, 21h and 80h). The string forms,
+ * and prefixes past the operand size, end the program.
  */
 static cpu_next_t on_port(Vm *vm, uint16_t port, GuestRegs *regs)
 {
@@ -700,28 +706,29 @@ static cpu_next_t on_port(Vm *vm, uint16_t port, GuestRegs *regs)
         dos->fault_vector = GENERAL_PROTECTION;
         return CpuStop;
     }
-    uint8_t value = 0;
-    bool in = opcode == 0xE4 || opcode == 0xEC;
-    bool out = opcode == 0xE6 || opcode == 0xEE;
 
-    if (!wide &&
-        ((in && dos->os->port_in != NULL && dos->os->port_in(dos->os_context, port, &value)) ||
-         (out && dos->os->port_out != NULL &&
-          dos->os->port_out(dos->os_context, port, (uint8_t) (regs->eax & 0xFFU))))) {
-        if (in) {
-            set_al(regs, value);
+    bool out = (opcode & PORT_OUT) != 0;
+    uint32_t count = (opcode & PORT_WORD) == 0 ? 1U : wide ? 4U : 2U;
+    bool said = false;
+
+    for (uint32_t i = 0; i < count; i++) {
+        uint16_t at = (uint16_t) (port + i);
+        uint32_t shift = 8U * i;
+        uint8_t value = out ? (uint8_t) (regs->eax >> shift) : 0xFFU;
+        bool served;
+
+        if (out) {
+            served = dos->os->port_out != NULL && dos->os->port_out(dos->os_context, at, value);
+        } else {
+            served = dos->os->port_in != NULL && dos->os->port_in(dos->os_context, at, &value);
+            regs->eax = (regs->eax & ~(0xFFU << shift)) |
+                        ((uint32_t) (served ? value : 0xFFU) << shift);
         }
-        regs->eip = (ip + length) & OFFSET_MASK;
-        return CpuGoOn;
+        if (!served && !said) {
+            say(dos, dos->said_ports, at, "PORT.", at, 4);
+            said = true;
+        }
     }
-    if (in) {
-        set_al(regs, 0xFF);
-    } else if ((opcode == 0xE5 || opcode == 0xED) && wide) {
-        regs->eax = 0xFFFFFFFFU;
-    } else if (opcode == 0xE5 || opcode == 0xED) {
-        set_ax(regs, 0xFFFF);
-    }
-    say(dos, dos->said_ports, port, "PORT.", port, 4);
     regs->eip = (ip + length + (wide ? 1U : 0U)) & OFFSET_MASK;
 
     return CpuGoOn;

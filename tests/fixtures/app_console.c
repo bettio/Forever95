@@ -165,6 +165,7 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define ERROR_FILE_NOT_FOUND 2
 #define ERROR_INVALID_HANDLE 6
 #define DUPLICATE_SAME_ACCESS 2
+#define ERROR_INVALID_DATA 13
 #define ERROR_INVALID_PARAMETER 87
 /* A last error no call here sets, to tell "kept" from "set". */
 #define KEPT 0xF00DUL
@@ -559,7 +560,7 @@ static int buffers_right(void)
 
     CALL(ok = SetConsoleScreenBufferSize(console_out, coord(80, 50)));
     CALL(right = right && ok && GetConsoleScreenBufferInfo(console_out, &info));
-    right = right && info.SizeX == 80 && info.SizeY == 50 && info.MaxX == 80 && info.MaxY == 33 &&
+    right = right && info.SizeX == 80 && info.SizeY == 50 && info.MaxX == 80 && info.MaxY == 50 &&
             window_is(0, 0, 79, 23) && row_is(12, "......", 24);
     CALL(ok = SetConsoleScreenBufferSize(console_out, coord(40, 10)));
     right = right && failed_with(ok, ERROR_INVALID_PARAMETER);
@@ -568,7 +569,15 @@ static int buffers_right(void)
     window.Top = 40;
     window.Bottom = 63;
     CALL(ok = SetConsoleWindowInfo(console_out, 1, &window));
-    right = right && failed_with(ok, ERROR_INVALID_PARAMETER);
+    right = right && failed_with(ok, ERROR_INVALID_DATA);
+    window.Top = 0;
+    window.Bottom = 49;
+    CALL(ok = SetConsoleWindowInfo(console_out, 1, &window));
+    right = right && ok && window_is(0, 0, 79, 49);
+    window.Top = 10;
+    window.Bottom = 33;
+    CALL(ok = SetConsoleWindowInfo(console_out, 1, &window));
+    right = right && ok && window_is(0, 10, 79, 33);
     window.Left = 0;
     window.Top = -10;
     window.Right = 0;

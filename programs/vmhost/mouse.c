@@ -11,7 +11,9 @@
  * 200, (320,96) after a reset, 000Bh's and the handler's mickeys by 000Fh's
  * ratio (8 and 16 a cell), ranges kept but not holding the pointer, no cursor
  * drawn into video memory. Each call answers AX as D1MOU saw it: FFFFh at a
- * reset, the buttons from 0005h and 0006h, kept otherwise.
+ * reset, the buttons from 0005h and 0006h, kept otherwise. On a screen of
+ * more rows a reset makes the plane higher, 8 for each row (PROVISIONAL:
+ * D1MOU had 25).
  */
 #include "mouse.h"
 
@@ -22,6 +24,10 @@
 #define PLANE_WIDTH 640
 #define PLANE_HEIGHT 200
 #define CELL 8
+
+/* The BIOS data area's rows, less one; 0 in one from before it was kept there, for 25. */
+#define DATA_SEGMENT 0x0040U
+#define DATA_ROWS 0x84U
 
 /* 000Ch's events: the pointer moved, a button pressed or released. */
 #define MOVED 0x01U
@@ -54,10 +60,11 @@ static int16_t on_plane(int32_t value, int32_t size)
     return (int16_t) (value - value % CELL);
 }
 
-static void reset(DosMouse *mouse)
+static void reset(DosMouse *mouse, int32_t height)
 {
+    mouse->height = (int16_t) height;
     mouse->x = PLANE_WIDTH / 2;
-    mouse->y = on_plane(PLANE_HEIGHT / 2, PLANE_HEIGHT);
+    mouse->y = on_plane(height / 2, height);
     for (uint32_t button = 0; button < MOUSE_BUTTONS; button++) {
         mouse->presses[button] = 0;
         mouse->releases[button] = 0;
@@ -75,7 +82,7 @@ static void reset(DosMouse *mouse)
     mouse->range[0] = 0;
     mouse->range[1] = PLANE_WIDTH - 1;
     mouse->range[2] = 0;
-    mouse->range[3] = PLANE_HEIGHT - 1;
+    mouse->range[3] = (int16_t) (height - 1);
     mouse->shown = -1;
     mouse->mask = 0;
     mouse->pending = 0;
@@ -91,13 +98,13 @@ void mouse_start(DosMouse *mouse)
     mouse->handler_offset = 0;
     mouse->in_call = false;
     mouse->called = 0;
-    reset(mouse);
+    reset(mouse, PLANE_HEIGHT);
 }
 
 void mouse_record(DosMouse *mouse, uint16_t column, uint16_t row, uint16_t buttons)
 {
     int16_t x = on_plane((int32_t) column * CELL, PLANE_WIDTH);
-    int16_t y = on_plane((int32_t) row * CELL, PLANE_HEIGHT);
+    int16_t y = on_plane((int32_t) row * CELL, mouse->height);
 
     if (x != mouse->x || y != mouse->y) {
         int16_t across = (int16_t) ((x - mouse->x) / CELL * (int16_t) mouse->ratio_x);
@@ -158,11 +165,15 @@ bool mouse_call(DosMouse *mouse, Vm *vm, GuestRegs *regs, uint16_t handler_at)
 {
     switch (regs->eax & OFFSET_MASK) {
     case 0x0000:
-    case 0x0021:
-        reset(mouse);
+    case 0x0021: {
+        uint8_t last_row = 0;
+
+        (void) cpu_read(vm, DATA_SEGMENT, DATA_ROWS, &last_row, 1);
+        reset(mouse, last_row == 0 ? PLANE_HEIGHT : (last_row + 1) * CELL);
         set_word(&regs->eax, PRESENT);
         set_word(&regs->ebx, MOUSE_BUTTONS);
         return true;
+    }
     case 0x0001:
         if (mouse->shown < 0) {
             mouse->shown++;
@@ -178,7 +189,7 @@ bool mouse_call(DosMouse *mouse, Vm *vm, GuestRegs *regs, uint16_t handler_at)
         return true;
     case 0x0004:
         mouse->x = on_plane((int16_t) (regs->ecx & OFFSET_MASK), PLANE_WIDTH);
-        mouse->y = on_plane((int16_t) (regs->edx & OFFSET_MASK), PLANE_HEIGHT);
+        mouse->y = on_plane((int16_t) (regs->edx & OFFSET_MASK), mouse->height);
         return true;
     case 0x0005:
     case 0x0006:

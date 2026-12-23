@@ -21,6 +21,7 @@
 #include "cpu.h"
 #include "video.h"
 
+/* The text a program finds at its start. */
 #define SCREEN_ROWS 25
 #define SCREEN_COLUMNS 80
 
@@ -35,8 +36,11 @@ typedef struct
     SHORT top;
     COORD old_size;
     SMALL_RECT old_window;
-    /* What the console was last given, and whether it holds anything yet. */
-    CHAR_INFO shadow[SCREEN_ROWS * SCREEN_COLUMNS];
+    /* The columns and rows the console was last made for, and those of them it shows. */
+    COORD asked;
+    COORD shape;
+    /* What the console was last given, shape's cells, and whether it holds anything yet. */
+    CHAR_INFO *shadow;
     BOOL shadow_valid;
     COORD cursor;
     DWORD cursor_size;
@@ -47,7 +51,7 @@ typedef struct
 /**
  * @brief Show video memory in @p output if it is a console: DOSHOST's own made
  *        80x25, or a parent's, whose window's cells and cursor seed video
- *        memory and the data area, grown to 25 rows for the program's run
+ *        memory and the data area, of the program's size while it runs
  *
  * Video memory starts blank, every page, as the BIOS's mode 3 leaves it, and
  * a console gets its first page at once. Called before video_start, which
@@ -55,7 +59,7 @@ typedef struct
  */
 void screen_start(Screen *screen, Vm *vm, HANDLE output, BOOL shared);
 
-/** @brief Give the console what changed in the active page, and the cursor */
+/** @brief Give the console the card's columns and rows, what changed in them, and the cursor */
 void screen_flush(Screen *screen, Vm *vm, const Video *video);
 
 /**

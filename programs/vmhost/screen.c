@@ -11,14 +11,18 @@
 /*
  * Video memory is the screen, and the console the host is in shows it,
  * whatever the program's handle 1 is (D1CON's child had none of D1CON's
- * handles and still drew in its console). A flush reads the active
- * page where the CRTC's start address says, compares it with what the console
- * was last given, and writes the rows from the first changed to the last in
- * one call, so the console's window repaints once. The cursor goes over only
- * when it moved or changed its look: its place is the CRTC's, less the
- * start; its look the CRTC's lines as a share of the character's height,
- * off with bit 5, and a hidden cursor keeps the size it had. A VGA attribute
- * is the console's bit for bit; blinking shows as a bright background.
+ * handles and still drew in its console). A flush reads the rows the CRTC
+ * says the card shows, compares them with what the console was last given,
+ * and writes them from the first changed to the last in one call, so the
+ * console's window repaints once. The cursor goes over only when it moved or
+ * changed its look: its place is the CRTC's, less the start; its look the
+ * CRTC's lines as a share of the character's height, off with bit 5, and a
+ * hidden cursor keeps the size it had. A VGA attribute is the console's bit
+ * for bit; blinking shows as a bright background.
+ *
+ * The console has the card's columns and rows: a program that asks for 50
+ * rows, or for 40 columns, gets a console of that size, and its window
+ * follows (D2MODE's windows).
  *
  * A DOS program in a parent's console finds there what the window showed,
  * as Windows 95 gave D1SCR the cells of D1CON's console, and the window
@@ -32,94 +36,199 @@
  * B800h, INT 10h or DOS. Moving the cursor alone is not drawing
  * (PROVISIONAL).
  *
- * A program that leaves
- * its cursor on that last row has the rows come up one, so the cursor stays
- * in the console (PROVISIONAL: D1 had no child scroll in a parent's console).
+ * A program that leaves its cursor on that last row has the rows come up one,
+ * so the cursor stays in the console (PROVISIONAL: D1 had no child scroll in
+ * a parent's console).
  */
 #include "screen.h"
 
-#define VIDEO_BYTES (SCREEN_ROWS * SCREEN_COLUMNS * 2)
 #define VIDEO_MEMORY 0x8000U
 #define DATA_SEGMENT 0x0040U
-#define DATA_COLUMNS 0x4AU
 #define DATA_CURSOR 0x50U
-#define DATA_HEIGHT 0x85U
 #define CURSOR_OFF 0x20U
 #define CURSOR_LINES 0x1FU
 #define FULL 100U
 #define DEFAULT_SIZE 12U
+#define BLANK_CELL ' '
+#define BLANK_ATTRIBUTE 0x07
 
-/* A page as video memory holds it, and as the console takes it: statics, kept off the stack. */
-static uint8_t cells[VIDEO_BYTES];
-static CHAR_INFO now[SCREEN_ROWS * SCREEN_COLUMNS];
+/* The CRTC counts a row's columns in eight bits. */
+#define LINE_COLUMNS 256U
 
-static void copy_cells(CHAR_INFO *to, const CHAR_INFO *from, DWORD count)
+/* A row as video memory holds it: a static, kept off the stack. */
+static uint8_t line[LINE_COLUMNS * 2U];
+
+/* @p count cells of video memory from cell @p at on, going round at its end, into line. */
+static BOOL read_line(Vm *vm, uint32_t at, uint32_t count)
 {
-    for (DWORD at = 0; at < count; at++) {
-        to[at] = from[at];
+    uint32_t first = at * 2U % VIDEO_MEMORY;
+    uint32_t size = count * 2U;
+    uint32_t part = VIDEO_MEMORY - first < size ? VIDEO_MEMORY - first : size;
+
+    return cpu_read(vm, VIDEO_SEGMENT, first, line, part) &&
+           (part == size || cpu_read(vm, VIDEO_SEGMENT, 0, line + part, size - part));
+}
+
+/* @p count cells into video memory from cell @p at on. */
+static void write_line(Vm *vm, uint32_t at, const CHAR_INFO *cells, uint32_t count)
+{
+    uint32_t first = at * 2U % VIDEO_MEMORY;
+    uint32_t size = count * 2U;
+    uint32_t part = VIDEO_MEMORY - first < size ? VIDEO_MEMORY - first : size;
+
+    for (uint32_t i = 0; i < count; i++) {
+        line[i * 2U] = (uint8_t) cells[i].Char.AsciiChar;
+        line[i * 2U + 1U] = (uint8_t) cells[i].Attributes;
+    }
+    (void) cpu_write(vm, VIDEO_SEGMENT, first, line, part);
+    if (part != size) {
+        (void) cpu_write(vm, VIDEO_SEGMENT, 0, line + part, size - part);
     }
 }
 
-static BOOL same_cell(const CHAR_INFO *a, const CHAR_INFO *b)
+static BOOL same_cell(const CHAR_INFO *cell, const uint8_t *shown)
 {
-    return a->Char.AsciiChar == b->Char.AsciiChar && a->Attributes == b->Attributes;
+    return (uint8_t) cell->Char.AsciiChar == shown[0] && cell->Attributes == shown[1];
 }
 
-/* Page 0 as it starts, into the console and the shadow, whatever the console showed. */
-static void first_flush(Screen *screen, Vm *vm)
+static SHORT smaller(SHORT a, SHORT b)
 {
-    COORD shape = {SCREEN_COLUMNS, SCREEN_ROWS};
-    COORD origin = {0, 0};
-    SMALL_RECT region = {0, screen->top, SCREEN_COLUMNS - 1, (SHORT) (screen->top + SCREEN_ROWS - 1)};
+    return a < b ? a : b;
+}
 
-    if (!cpu_read(vm, 0xB800, 0, cells, sizeof(cells))) {
-        return;
+static SHORT larger(SHORT a, SHORT b)
+{
+    return a > b ? a : b;
+}
+
+/*
+ * The console made for @p asked columns and rows, its buffer and its window,
+ * which has to lie in the buffer at every step. A parent's buffer never gets
+ * smaller than it was. A console holds only so many cells: where the rows do
+ * not all fit, it shows the first of them.
+ */
+static BOOL resize(Screen *screen, COORD asked)
+{
+    CONSOLE_SCREEN_BUFFER_INFO info;
+    SMALL_RECT window = {0, screen->top, (SHORT) (asked.X - 1),
+                         (SHORT) (screen->top + asked.Y - 1)};
+    SMALL_RECT both;
+    COORD size = {asked.X, (SHORT) (screen->top + asked.Y)};
+    DWORD bytes;
+
+    screen->asked = asked;
+    screen->shadow_valid = FALSE;
+    if (screen->shadow != 0) {
+        HeapFree(GetProcessHeap(), 0, screen->shadow);
+        screen->shadow = 0;
     }
-    for (DWORD at = 0; at < SCREEN_ROWS * SCREEN_COLUMNS; at++) {
-        now[at].Char.UnicodeChar = 0;
-        now[at].Char.AsciiChar = (char) cells[at * 2];
-        now[at].Attributes = cells[at * 2 + 1];
+    if (!GetConsoleScreenBufferInfo(screen->output, &info)) {
+        return FALSE;
     }
-    WriteConsoleOutputA(screen->output, now, shape, origin, &region);
-    copy_cells(screen->shadow, now, SCREEN_ROWS * SCREEN_COLUMNS);
-    screen->shadow_valid = TRUE;
+    if (screen->shared) {
+        size.X = larger(size.X, screen->old_size.X);
+        size.Y = larger(size.Y, screen->old_size.Y);
+    }
+    both = window;
+    both.Right = smaller(window.Right, info.srWindow.Right);
+    both.Bottom = smaller(window.Bottom, larger(info.srWindow.Bottom, screen->top));
+    SetConsoleWindowInfo(screen->output, TRUE, &both);
+    if (!SetConsoleScreenBufferSize(screen->output, size)) {
+        window.Right = smaller(window.Right, (SHORT) (info.dwSize.X - 1));
+        window.Bottom = smaller(window.Bottom, (SHORT) (info.dwSize.Y - 1));
+    }
+    SetConsoleWindowInfo(screen->output, TRUE, &window);
+    screen->shape.X = (SHORT) (window.Right + 1);
+    screen->shape.Y = (SHORT) (window.Bottom - screen->top + 1);
+    bytes = (DWORD) screen->shape.X * (DWORD) screen->shape.Y * sizeof(CHAR_INFO);
+    screen->shadow = HeapAlloc(GetProcessHeap(), 0, bytes);
+
+    return screen->shadow != 0;
+}
+
+/* Whether the console is as the card's text now is, made so if it was not. */
+static BOOL follow(Screen *screen, const VideoShape *shape)
+{
+    COORD asked = {(SHORT) shape->columns, (SHORT) shape->rows};
+
+    if (asked.X != screen->asked.X || asked.Y != screen->asked.Y) {
+        return resize(screen, asked);
+    }
+
+    return screen->shadow != 0;
+}
+
+/* The rows of video memory that changed, from the first to the last, into the console. */
+static void flush_cells(Screen *screen, Vm *vm, const VideoShape *shape)
+{
+    int first = -1;
+    int last = -1;
+
+    for (int row = 0; row < screen->shape.Y; row++) {
+        CHAR_INFO *cells = &screen->shadow[row * screen->shape.X];
+        uint32_t at = shape->start + (uint32_t) row * shape->pitch;
+
+        if (!read_line(vm, at, (uint32_t) screen->shape.X)) {
+            return;
+        }
+        for (int column = 0; column < screen->shape.X; column++) {
+            const uint8_t *shown = &line[column * 2];
+
+            if (screen->shadow_valid && same_cell(&cells[column], shown)) {
+                continue;
+            }
+            cells[column].Char.UnicodeChar = 0;
+            cells[column].Char.AsciiChar = (char) shown[0];
+            cells[column].Attributes = shown[1];
+            if (first < 0) {
+                first = row;
+            }
+            last = row;
+        }
+    }
+    if (first >= 0) {
+        COORD size = {screen->shape.X, (SHORT) (last - first + 1)};
+        COORD origin = {0, 0};
+        SMALL_RECT region = {0, (SHORT) (screen->top + first), (SHORT) (screen->shape.X - 1),
+                             (SHORT) (screen->top + last)};
+
+        WriteConsoleOutputA(screen->output, &screen->shadow[first * screen->shape.X], size, origin,
+                            &region);
+        screen->shadow_valid = TRUE;
+    }
 }
 
 void screen_start(Screen *screen, Vm *vm, HANDLE output, BOOL shared)
 {
+    static const CHAR_INFO blank = {{BLANK_CELL}, BLANK_ATTRIBUTE};
+    static const VideoShape first = {0, SCREEN_COLUMNS, SCREEN_COLUMNS, SCREEN_ROWS, 0};
     CONSOLE_SCREEN_BUFFER_INFO info;
-    COORD size = {SCREEN_COLUMNS, SCREEN_ROWS};
-    SMALL_RECT window = {0, 0, SCREEN_COLUMNS - 1, SCREEN_ROWS - 1};
 
     screen->output = output;
     screen->shown = FALSE;
     screen->shared = shared;
     screen->top = 0;
+    screen->asked.X = 0;
+    screen->asked.Y = 0;
+    screen->shadow = 0;
     screen->shadow_valid = FALSE;
     screen->cursor_valid = FALSE;
-    for (DWORD at = 0; at < VIDEO_BYTES; at += 2) {
-        cells[at] = ' ';
-        cells[at + 1] = 0x07;
-    }
-    for (uint32_t at = 0; at < VIDEO_MEMORY; at += VIDEO_BYTES) {
-        uint32_t part = VIDEO_MEMORY - at < VIDEO_BYTES ? VIDEO_MEMORY - at : VIDEO_BYTES;
-
-        (void) cpu_write(vm, 0xB800, at, cells, part);
+    for (uint32_t at = 0; at < VIDEO_MEMORY / 2U; at++) {
+        write_line(vm, at, &blank, 1);
     }
     if (!GetConsoleScreenBufferInfo(output, &info)) {
         return;
     }
     screen->shown = TRUE;
     if (!shared) {
-        SetConsoleScreenBufferSize(output, size);
-        SetConsoleWindowInfo(output, TRUE, &window);
-        first_flush(screen, vm);
+        if (follow(screen, &first)) {
+            flush_cells(screen, vm, &first);
+        }
         return;
     }
 
     /* The window's cells and cursor, as the program's screen at its start. */
-    SHORT height = (SHORT) (info.srWindow.Bottom - info.srWindow.Top + 1);
-    SHORT rows = height < SCREEN_ROWS ? height : SCREEN_ROWS;
+    SHORT rows = smaller((SHORT) (info.srWindow.Bottom - info.srWindow.Top + 1), SCREEN_ROWS);
     COORD origin = {0, 0};
     COORD shape = {SCREEN_COLUMNS, rows};
     SMALL_RECT region = {0, info.srWindow.Top, SCREEN_COLUMNS - 1,
@@ -128,59 +237,35 @@ void screen_start(Screen *screen, Vm *vm, HANDLE output, BOOL shared)
     screen->old_size = info.dwSize;
     screen->old_window = info.srWindow;
     screen->top = info.srWindow.Top;
+    if (!follow(screen, &first)) {
+        return;
+    }
     if (ReadConsoleOutputA(output, screen->shadow, shape, origin, &region)) {
-        for (DWORD at = 0; at < (DWORD) rows * SCREEN_COLUMNS; at++) {
-            cells[at * 2] = (uint8_t) screen->shadow[at].Char.AsciiChar;
-            cells[at * 2 + 1] = (uint8_t) screen->shadow[at].Attributes;
+        for (int row = 0; row < rows; row++) {
+            write_line(vm, (uint32_t) row * SCREEN_COLUMNS, &screen->shadow[row * SCREEN_COLUMNS],
+                       SCREEN_COLUMNS);
         }
     }
-    (void) cpu_write(vm, 0xB800, 0, cells, sizeof(cells));
 
     SHORT row = (SHORT) (info.dwCursorPosition.Y - info.srWindow.Top);
 
-    if (row < 0) {
-        row = 0;
-    } else if (row >= SCREEN_ROWS) {
-        row = SCREEN_ROWS - 1;
-    }
-
-    uint16_t place = (uint16_t) ((row << 8) | (uint8_t) info.dwCursorPosition.X);
-
-    (void) cpu_write16(vm, DATA_SEGMENT, DATA_CURSOR, place);
-    if (info.dwSize.Y < screen->top + SCREEN_ROWS) {
-        COORD grown = {info.dwSize.X, (SHORT) (screen->top + SCREEN_ROWS)};
-
-        SetConsoleScreenBufferSize(output, grown);
-    }
-
-    SMALL_RECT shown = {0, screen->top, SCREEN_COLUMNS - 1, (SHORT) (screen->top + SCREEN_ROWS - 1)};
-
-    SetConsoleWindowInfo(output, TRUE, &shown);
-    first_flush(screen, vm);
+    row = row < 0 ? 0 : smaller(row, SCREEN_ROWS - 1);
+    (void) cpu_write16(vm, DATA_SEGMENT, DATA_CURSOR,
+                       (uint16_t) ((row << 8) | (uint8_t) info.dwCursorPosition.X));
+    flush_cells(screen, vm, &first);
 }
 
-static void flush_cursor(Screen *screen, Vm *vm, const Video *video, uint16_t start)
+static void flush_cursor(Screen *screen, const Video *video, const VideoShape *shape)
 {
-    uint16_t columns = 0;
-    uint16_t height = 0;
     uint16_t at = (uint16_t) ((video->crtc[VIDEO_CRTC_CURSOR_HIGH] << 8) |
                               video->crtc[VIDEO_CRTC_CURSOR_LOW]);
     uint8_t first = video->crtc[VIDEO_CRTC_CURSOR_START];
     uint8_t last = video->crtc[VIDEO_CRTC_CURSOR_END];
-
-    (void) cpu_read16(vm, DATA_SEGMENT, DATA_COLUMNS, &columns);
-    (void) cpu_read16(vm, DATA_SEGMENT, DATA_HEIGHT, &height);
-    if (columns == 0) {
-        columns = SCREEN_COLUMNS;
-    }
-    if (height == 0) {
-        height = 16;
-    }
-
-    uint16_t offset = (uint16_t) (at - start);
-    COORD place = {(SHORT) (offset % columns), (SHORT) (screen->top + offset / columns)};
+    uint16_t offset = (uint16_t) (at - shape->start);
+    uint16_t pitch = shape->pitch != 0 ? shape->pitch : SCREEN_COLUMNS;
+    COORD place = {(SHORT) (offset % pitch), (SHORT) (screen->top + offset / pitch)};
     BOOL visible = (first & CURSOR_OFF) == 0 && (first & CURSOR_LINES) <= (last & CURSOR_LINES);
-    DWORD size = ((last & CURSOR_LINES) - (first & CURSOR_LINES) + 1U) * FULL / height;
+    DWORD size = ((last & CURSOR_LINES) - (first & CURSOR_LINES) + 1U) * FULL / shape->height;
 
     if (!visible) {
         size = screen->cursor_size != 0 ? screen->cursor_size : DEFAULT_SIZE;
@@ -192,7 +277,7 @@ static void flush_cursor(Screen *screen, Vm *vm, const Video *video, uint16_t st
     if (size > FULL) {
         size = FULL;
     }
-    if (offset / columns >= SCREEN_ROWS) {
+    if (offset / pitch >= screen->shape.Y || offset % pitch >= screen->shape.X) {
         return;
     }
     if (!screen->cursor_valid || place.X != screen->cursor.X || place.Y != screen->cursor.Y) {
@@ -211,79 +296,47 @@ static void flush_cursor(Screen *screen, Vm *vm, const Video *video, uint16_t st
 
 void screen_flush(Screen *screen, Vm *vm, const Video *video)
 {
-    uint16_t start = (uint16_t) ((video->crtc[VIDEO_CRTC_START_HIGH] << 8) |
-                                 video->crtc[VIDEO_CRTC_START_LOW]);
-    int first = -1;
-    int last = -1;
+    VideoShape shape;
 
-    if (!screen->shown || !cpu_read(vm, 0xB800, (uint32_t) start * 2U % 0x8000U, cells,
-                                    sizeof(cells))) {
+    if (!screen->shown) {
         return;
     }
-    for (int row = 0; row < SCREEN_ROWS; row++) {
-        for (int column = 0; column < SCREEN_COLUMNS; column++) {
-            int at = row * SCREEN_COLUMNS + column;
-
-            now[at].Char.UnicodeChar = 0;
-            now[at].Char.AsciiChar = (char) cells[at * 2];
-            now[at].Attributes = cells[at * 2 + 1];
-            if (!screen->shadow_valid || !same_cell(&now[at], &screen->shadow[at])) {
-                if (first < 0) {
-                    first = row;
-                }
-                last = row;
-            }
-        }
+    video_shape(video, &shape);
+    if (!follow(screen, &shape)) {
+        return;
     }
-    if (first >= 0) {
-        COORD shape = {SCREEN_COLUMNS, (SHORT) (last - first + 1)};
-        COORD origin = {0, 0};
-        SMALL_RECT region = {0, (SHORT) (screen->top + first), SCREEN_COLUMNS - 1,
-                             (SHORT) (screen->top + last)};
-
-        WriteConsoleOutputA(screen->output, &now[first * SCREEN_COLUMNS], shape, origin, &region);
-        copy_cells(screen->shadow, now, SCREEN_ROWS * SCREEN_COLUMNS);
-        screen->shadow_valid = TRUE;
-    }
-    flush_cursor(screen, vm, video, start);
+    flush_cells(screen, vm, &shape);
+    flush_cursor(screen, video, &shape);
 }
 
 void screen_take_back(Screen *screen, Vm *vm, Video *video)
 {
     CONSOLE_SCREEN_BUFFER_INFO info;
-    uint16_t start =
-        (uint16_t) ((video->crtc[VIDEO_CRTC_START_HIGH] << 8) | video->crtc[VIDEO_CRTC_START_LOW]);
-    COORD shape = {SCREEN_COLUMNS, SCREEN_ROWS};
+    VideoShape shape;
     COORD origin = {0, 0};
-    SMALL_RECT region = {0, screen->top, SCREEN_COLUMNS - 1,
-                         (SHORT) (screen->top + SCREEN_ROWS - 1)};
+    SMALL_RECT region = {0, screen->top, (SHORT) (screen->shape.X - 1),
+                         (SHORT) (screen->top + screen->shape.Y - 1)};
 
-    if (!screen->shown || !ReadConsoleOutputA(screen->output, now, shape, origin, &region)) {
+    if (!screen->shown || screen->shadow == 0 ||
+        !ReadConsoleOutputA(screen->output, screen->shadow, screen->shape, origin, &region)) {
         return;
     }
-    for (int at = 0; at < SCREEN_ROWS * SCREEN_COLUMNS; at++) {
-        cells[at * 2] = (uint8_t) now[at].Char.AsciiChar;
-        cells[at * 2 + 1] = (uint8_t) now[at].Attributes;
+    video_shape(video, &shape);
+    for (int row = 0; row < screen->shape.Y; row++) {
+        write_line(vm, shape.start + (uint32_t) row * shape.pitch,
+                   &screen->shadow[row * screen->shape.X], (uint32_t) screen->shape.X);
     }
-    (void) cpu_write(vm, 0xB800, (uint32_t) start * 2U % 0x8000U, cells,
-                     SCREEN_ROWS * SCREEN_COLUMNS * 2U);
-    copy_cells(screen->shadow, now, SCREEN_ROWS * SCREEN_COLUMNS);
     screen->shadow_valid = TRUE;
     if (!GetConsoleScreenBufferInfo(screen->output, &info)) {
         return;
     }
 
-    int row = info.dwCursorPosition.Y - screen->top;
-    int column = info.dwCursorPosition.X;
+    SHORT row = (SHORT) (info.dwCursorPosition.Y - screen->top);
+    SHORT column = smaller(info.dwCursorPosition.X, (SHORT) (screen->shape.X - 1));
 
-    if (row < 0) {
-        row = 0;
-    }
-    if (row >= SCREEN_ROWS) {
-        row = SCREEN_ROWS - 1;
-    }
+    row = row < 0 ? 0 : smaller(row, (SHORT) (screen->shape.Y - 1));
 
-    uint16_t place = (uint16_t) (start + row * SCREEN_COLUMNS + column);
+    uint16_t place = (uint16_t) (shape.start + row * shape.pitch + column);
 
     (void) cpu_write16(vm, DATA_SEGMENT, DATA_CURSOR, (uint16_t) ((row << 8) | column));
     video->crtc[VIDEO_CRTC_CURSOR_HIGH] = (uint8_t) (place >> 8);
@@ -305,14 +358,14 @@ void screen_end(Screen *screen, Vm *vm, const Video *video)
     SHORT beyond = (SHORT) (screen->cursor.Y - last);
 
     if (beyond > 0) {
-        SMALL_RECT moved = {0, (SHORT) (screen->top + beyond), SCREEN_COLUMNS - 1,
-                            (SHORT) (screen->top + SCREEN_ROWS - 1)};
+        SMALL_RECT moved = {0, (SHORT) (screen->top + beyond), (SHORT) (screen->shape.X - 1),
+                            (SHORT) (screen->top + screen->shape.Y - 1)};
         COORD to = {0, screen->top};
         CHAR_INFO fill;
 
         fill.Char.UnicodeChar = 0;
-        fill.Char.AsciiChar = ' ';
-        fill.Attributes = 0x07;
+        fill.Char.AsciiChar = BLANK_CELL;
+        fill.Attributes = BLANK_ATTRIBUTE;
         ScrollConsoleScreenBufferA(screen->output, &moved, 0, to, &fill);
         screen->cursor.Y = (SHORT) (screen->cursor.Y - beyond);
     }
@@ -323,11 +376,12 @@ void screen_end(Screen *screen, Vm *vm, const Video *video)
 
 BOOL screen_blank(const Screen *screen)
 {
-    if (!screen->shown || !screen->shadow_valid) {
+    if (!screen->shown || screen->shadow == 0 || !screen->shadow_valid) {
         return TRUE;
     }
-    for (DWORD at = 0; at < SCREEN_ROWS * SCREEN_COLUMNS; at++) {
-        if (screen->shadow[at].Char.AsciiChar != ' ' || screen->shadow[at].Attributes != 0x07) {
+    for (int at = 0; at < screen->shape.X * screen->shape.Y; at++) {
+        if (screen->shadow[at].Char.AsciiChar != BLANK_CELL ||
+            screen->shadow[at].Attributes != BLANK_ATTRIBUTE) {
             return FALSE;
         }
     }

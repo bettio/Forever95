@@ -81,6 +81,75 @@ static void test_mode(void)
     host_expect("a graphics mode is not built", !video_call(&video, &vm, &regs));
 }
 
+/* What the card shows, as DOSHOST asks for it at each flush. */
+static void expect_shape(const char *name, uint16_t columns, uint16_t rows, uint16_t height)
+{
+    VideoShape shape;
+
+    video_shape(&video, &shape);
+    host_expect(name, shape.columns == columns && shape.pitch == columns && shape.rows == rows &&
+                          shape.height == height && shape.start == 0);
+}
+
+/* The fonts that count the rows anew, by INT 10h and by the CRTC's registers alone. */
+static void test_rows(void)
+{
+    GuestRegs regs;
+
+    start();
+    expect_shape("80 by 25 at the start", 80, 25, 16);
+    call(0x0001, 0, 0, 0, &regs);
+    expect_shape("40 by 25", 40, 25, 16);
+    host_expect_u32("its page", data16(0x4C), 0x0800);
+
+    call(0x0003, 0, 0, 0, &regs);
+    call(0x0200, 0, 0, 0x0306, &regs);
+    call(0x1112, 0, 0, 0, &regs);
+    expect_shape("50 rows of 8 lines", 80, 50, 8);
+    host_expect_u32("the data area's rows", fake.memory[0x484], 49);
+    host_expect_u32("its character", data16(0x85), 8);
+    host_expect_u32("its page", data16(0x4C), 0x2000);
+    host_expect_u32("the cursor stays", data16(0x50), 0x0306);
+    host_expect_u32("and fits the cell", video.crtc[VIDEO_CRTC_CURSOR_END], 7);
+    call(0x0200, 0, 0, 0x314F, &regs);
+    host_expect("Z at the last cell", video_teletype(&video, &vm, 'Z', 0));
+    host_expect_u32("the 50 rows scrolled", cell(48, 79), 0x075A);
+    call(0x1130, 0, 0, 0, &regs);
+    host_expect_u32("1130h's last row", regs.edx & 0xFF, 49);
+
+    call(0x1111, 0, 0, 0, &regs);
+    expect_shape("28 rows of 14 lines", 80, 28, 14);
+    host_expect_u32("the cursor on the last line", video.crtc[VIDEO_CRTC_CURSOR_END], 13);
+    call(0x1114, 0, 0, 0, &regs);
+    expect_shape("25 rows of 16 lines", 80, 25, 16);
+    call(0x1110, 0x0A00, 0, 0, &regs);
+    expect_shape("a program's own font, 10 lines high", 80, 40, 10);
+    call(0x1110, 0, 0, 0, &regs);
+    expect_shape("no font of no lines", 80, 40, 10);
+    call(0x1102, 0, 0, 0, &regs);
+    expect_shape("a font alone", 80, 40, 10);
+
+    call(0x1201, 0x0030, 0, 0, &regs);
+    host_expect_u32("12h's answer", regs.eax & 0xFF, 0x12);
+    call(0x0003, 0, 0, 0, &regs);
+    expect_shape("a mode set is 25 rows, 350 lines asked or not", 80, 25, 16);
+    host_expect_u32("the data area's rows again", fake.memory[0x484], 24);
+
+    (void) video_port_out(&video, 0x3D4, VIDEO_CRTC_HEIGHT);
+    (void) video_port_out(&video, 0x3D5, 0x47);
+    expect_shape("50 rows by the CRTC", 80, 50, 8);
+    (void) video_port_out(&video, 0x3D5, 0xC7);
+    expect_shape("each line twice", 80, 25, 8);
+    (void) video_port_out(&video, 0x3D4, VIDEO_CRTC_COLUMNS);
+    (void) video_port_out(&video, 0x3D5, 0x27);
+    host_expect_u32("a protected register kept", video.crtc[VIDEO_CRTC_COLUMNS], 0x4F);
+    (void) video_port_out(&video, 0x3D4, VIDEO_CRTC_PROTECT);
+    (void) video_port_out(&video, 0x3D5, 0x0E);
+    (void) video_port_out(&video, 0x3D4, VIDEO_CRTC_COLUMNS);
+    (void) video_port_out(&video, 0x3D5, 0x27);
+    host_expect_u32("then written", video.crtc[VIDEO_CRTC_COLUMNS], 0x27);
+}
+
 static void test_teletype(void)
 {
     GuestRegs regs;
@@ -170,6 +239,7 @@ static void test_ports(void)
 void test_vmhost_video(void)
 {
     test_mode();
+    test_rows();
     test_teletype();
     test_cells_and_shapes();
     test_ports();

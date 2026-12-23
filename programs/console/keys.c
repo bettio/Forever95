@@ -200,8 +200,8 @@ BOOL keys_pointer(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
                   y < top + view_text_height();
     DWORD buttons = ((wparam & MK_LBUTTON) != 0 ? FROM_LEFT_1ST_BUTTON_PRESSED : 0) |
                     ((wparam & MK_RBUTTON) != 0 ? RIGHTMOST_BUTTON_PRESSED : 0);
-    int column = cell_of(x, VIEW_TEXT_LEFT, face->width, VIEW_COLUMNS);
-    int row = cell_of(y, top, face->height, VIEW_ROWS);
+    int column = cell_of(x, VIEW_TEXT_LEFT, face->width, render_columns());
+    int row = cell_of(y, top, face->height, render_rows());
 
     if ((!inside && pointer_buttons == 0 && buttons == 0) || !offer(0)) {
         return FALSE;

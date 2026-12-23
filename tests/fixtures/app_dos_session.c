@@ -20,6 +20,7 @@
  *   run COMMAND      COMMAND started with the console as its handles
  *   wait TEXT        until a row of the console holds TEXT (20 s at most)
  *   pause MS         a pause
+ *   size             the console's buffer, and the first and last cell of its window
  *   rows FIRST LAST  the rows printed, their ends trimmed, other bytes as \xHH,
  *                    four or more of one such byte as \xHH*COUNT
  *   end CODE         until the program ends (20 s at most), with CODE
@@ -468,6 +469,30 @@ static void show_rows(int first, int last)
     }
 }
 
+static void show_size(void)
+{
+    CONSOLE_SCREEN_BUFFER_INFO info;
+    unsigned long length = 0;
+    int numbers[6];
+
+    if (!GetConsoleScreenBufferInfo(output, &info)) {
+        say("SESSION:size|none");
+        return;
+    }
+    numbers[0] = info.dwSize.X;
+    numbers[1] = info.dwSize.Y;
+    numbers[2] = info.srWindow.Left;
+    numbers[3] = info.srWindow.Top;
+    numbers[4] = info.srWindow.Right;
+    numbers[5] = info.srWindow.Bottom;
+    put(out, &length, "SESSION:size|buffer=");
+    for (int i = 0; i < 6; i++) {
+        put(out, &length, i == 2 ? "|window=" : i == 4 ? "-" : i != 0 ? "," : "");
+        put_number(out, &length, (unsigned long) numbers[i]);
+    }
+    say(out);
+}
+
 static int ended(unsigned long wanted)
 {
     unsigned long code = 0;
@@ -621,6 +646,10 @@ static int step(char *line)
             last++;
         }
         show_rows((int) number_of(argument), (int) number_of(*last == ' ' ? last + 1 : argument));
+        return 1;
+    }
+    if (same(line, "size")) {
+        show_size();
         return 1;
     }
     if (same(line, "end")) {

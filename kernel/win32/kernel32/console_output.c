@@ -33,6 +33,8 @@
  */
 #define LARGEST_COLUMNS ((640U - 12U - 16U) / 6U)
 #define LARGEST_ROWS ((480U - 59U - 16U) / 12U)
+/* The rows in the cells of 8 lines a window with more of them goes to. */
+#define LARGEST_ROWS_SMALL ((480U - 59U - 16U) / 8U)
 
 #define CURSOR_SIZE_MAX 100U
 
@@ -98,10 +100,10 @@ BOOL WINAPI k32_GetConsoleScreenBufferInfo(DWORD hConsoleOutput,
     info.srWindow.Top = screen->window.top;
     info.srWindow.Right = screen->window.right;
     info.srWindow.Bottom = screen->window.bottom;
-    /* The page or the largest window, whichever is smaller (Q57CON `sbwin`'s max). */
+    /* The page, or the largest window where it is larger (Q57CON's `sbwin`, Q64CON's 50 rows). */
     info.dwMaximumWindowSize =
         coord_make(screen->width < LARGEST_COLUMNS ? screen->width : LARGEST_COLUMNS,
-                   screen->height < LARGEST_ROWS ? screen->height : LARGEST_ROWS);
+                   screen->height < LARGEST_ROWS_SMALL ? screen->height : LARGEST_ROWS_SMALL);
 
     return give(lpConsoleScreenBufferInfo, &info, sizeof(info)) ? TRUE : FALSE;
 }
@@ -607,8 +609,9 @@ BOOL WINAPI k32_SetConsoleScreenBufferSize(DWORD hConsoleOutput, DWORD dwSize)
 
 /*
  * The window as given, or moved by the given edges when not absolute; one
- * off the page or larger than the screen holds is refused with error 87
- * (PROVISIONAL).
+ * off the page is refused with error 13 (Q64CON `w_wide`). How much of it a
+ * screen can show is its view's to see to: Windows 95 showed 50 rows on one
+ * of 480 lines, in smaller cells.
  */
 BOOL WINAPI k32_SetConsoleWindowInfo(DWORD hConsoleOutput, BOOL bAbsolute,
                                      const SMALL_RECT *lpConsoleWindow)
@@ -625,10 +628,8 @@ BOOL WINAPI k32_SetConsoleWindowInfo(DWORD hConsoleOutput, BOOL bAbsolute,
         window.right = (int16_t) (window.right + buffer->screen.window.right);
         window.bottom = (int16_t) (window.bottom + buffer->screen.window.bottom);
     }
-    if (window.right - window.left + 1 > (int32_t) LARGEST_COLUMNS ||
-        window.bottom - window.top + 1 > (int32_t) LARGEST_ROWS ||
-        !console_screen_set_window(&buffer->screen, &window)) {
-        thread_set_last_error(ERROR_INVALID_PARAMETER);
+    if (!console_screen_set_window(&buffer->screen, &window)) {
+        thread_set_last_error(ERROR_INVALID_DATA);
         return FALSE;
     }
     changed(buffer);

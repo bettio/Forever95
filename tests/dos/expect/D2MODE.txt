@@ -1,0 +1,7 @@
+=D2MODE:m3|mode=03|cols=80|rows=25|char_height=16|page_bytes=4096|cursor=0002
+=D2MODE:m1|mode=01|cols=40|rows=25|char_height=16|page_bytes=2048|cursor=0002
+=D2MODE:l50|mode=03|cols=80|rows=50|char_height=8|page_bytes=8192|cursor=0003
+=D2MODE:l28|mode=03|cols=80|rows=28|char_height=14|page_bytes=6144|cursor=0003
+=D2MODE:l43|mode=03|cols=80|rows=50|char_height=8|page_bytes=8192|cursor=0003
+=D2MODE:back|mode=03|cols=80|rows=25|char_height=16|page_bytes=4096|cursor=0004
+=D2MODE:END|verdict=0

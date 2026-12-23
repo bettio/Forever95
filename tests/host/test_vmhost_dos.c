@@ -258,6 +258,67 @@ static void test_ports(void)
     host_expect("as a fault", dos.faulted && dos.fault_vector == 13);
 }
 
+/* Ports 3D4h and 3D5h keep a byte each, which reads as it was written. */
+static uint8_t kept_ports[2];
+
+static bool kept_port_in(void *context, uint16_t port, uint8_t *value_out)
+{
+    (void) context;
+    if (port != 0x3D4 && port != 0x3D5) {
+        return false;
+    }
+    *value_out = kept_ports[port - 0x3D4];
+
+    return true;
+}
+
+static bool kept_port_out(void *context, uint16_t port, uint8_t value)
+{
+    (void) context;
+    if (port != 0x3D4 && port != 0x3D5) {
+        return false;
+    }
+    kept_ports[port - 0x3D4] = value;
+
+    return true;
+}
+
+/* A word goes to two ports, a byte each, the low one first; a doubleword to four. */
+static void test_wide_ports(void)
+{
+    static const DosOs with_ports = {.write = record_write,
+                                     .stub = record_stub,
+                                     .port_in = kept_port_in,
+                                     .port_out = kept_port_out};
+    static const uint8_t code[] = {0xEF, 0xED, 0x66, 0xED, 0xEE, 0xEC};
+    GuestRegs regs = start(0x0000);
+
+    dos.os = &with_ports;
+    cpu_write(&vm, 0x2000, 0x0010, code, sizeof(code));
+    regs.cs = 0x2000;
+    regs.eip = 0x0010;
+    regs.eax = 0xAAAA4709;
+    host_expect("OUT DX, AX", vm.callouts->port(&vm, 0x3D4, &regs) == CpuGoOn);
+    host_expect_u32("AL to the port", kept_ports[0], 0x09);
+    host_expect_u32("AH to the next", kept_ports[1], 0x47);
+    host_expect_u32("IP one on", regs.eip, 0x0011);
+    regs.eax = 0xAAAA0000;
+    host_expect("IN AX, DX", vm.callouts->port(&vm, 0x3D4, &regs) == CpuGoOn);
+    host_expect_u32("both read, the upper half kept", regs.eax, 0xAAAA4709);
+    host_expect_u32("nothing said", recorded.stub_count, 0);
+    host_expect("IN EAX, DX", vm.callouts->port(&vm, 0x3D4, &regs) == CpuGoOn);
+    host_expect_u32("the two that are none read all ones", regs.eax, 0xFFFF4709);
+    host_expect_string("the first of them said", recorded.stubs[0], "DOS!PORT.03D6");
+    host_expect_u32("and it alone", recorded.stub_count, 1);
+    regs.eax = 0xAAAA5511;
+    host_expect("OUT DX, AL", vm.callouts->port(&vm, 0x3D4, &regs) == CpuGoOn);
+    host_expect_u32("one byte written", kept_ports[0], 0x11);
+    host_expect_u32("and no other", kept_ports[1], 0x47);
+    regs.eax = 0xAAAA5500;
+    host_expect("IN AL, DX", vm.callouts->port(&vm, 0x3D4, &regs) == CpuGoOn);
+    host_expect_u32("one byte read", regs.eax, 0xAAAA5511);
+}
+
 /* A fault goes to a handler the program set for it, at the instruction, else ends it. */
 static void test_faults(void)
 {
@@ -1182,5 +1243,6 @@ void test_vmhost_dos(void)
     test_reflected();
     test_chained();
     test_ports();
+    test_wide_ports();
     test_faults();
 }

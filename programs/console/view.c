@@ -13,10 +13,12 @@
  * whenever what the console shows changes, so all of it is drawn from the
  * console at paint time.
  *
- * The window is the size of its text, 80 by 25 cells of the font list's
- * choosing, with its edge, its toolbar and its frame (D2: for a text W by H
- * the window is W + 12 by H + 59, or H + 31 without the toolbar). It can be
- * made smaller, and then shows its text's top left; never larger.
+ * The window is the size of its text, the console's columns and rows in
+ * cells of the font list's choosing, with its edge, its toolbar and its
+ * frame (D2: for a text W by H the window is W + 12 by H + 59, or H + 31
+ * without the toolbar). It can be made smaller, and then shows its text's
+ * top left; never larger. When the console gets other columns or rows the
+ * window follows.
  *
  * While the list's choice is Auto, as it is from the start, the window's
  * size takes the cell instead: the last of the list whose text the size
@@ -35,6 +37,9 @@
 /* Whether the window's start gave it its cell: until then its sizes are the window system's. */
 static BOOL started;
 
+/* Whether the text has had another size since the window was last made to fit it. */
+static BOOL outgrown;
+
 int view_edge_top(void)
 {
     return toolbar_shown() ? VIEW_BAND_HEIGHT : 0;
@@ -42,12 +47,12 @@ int view_edge_top(void)
 
 int view_text_width(void)
 {
-    return VIEW_COLUMNS * fonts_face()->width;
+    return render_columns() * fonts_face()->width;
 }
 
 int view_text_height(void)
 {
-    return VIEW_ROWS * fonts_face()->height;
+    return render_rows() * fonts_face()->height;
 }
 
 /*
@@ -93,8 +98,8 @@ static void frame_now(FontListFrame *frame)
     RECT around = {0, 0, 0, 0};
 
     AdjustWindowRectEx(&around, WS_OVERLAPPEDWINDOW, FALSE, 0);
-    frame->columns = VIEW_COLUMNS;
-    frame->rows = VIEW_ROWS;
+    frame->columns = render_columns();
+    frame->rows = render_rows();
     frame->around.width = around.right - around.left + 2 * VIEW_EDGE;
     frame->around.height = around.bottom - around.top + 2 * VIEW_EDGE + view_edge_top();
     frame->bars.width = GetSystemMetrics(SM_CXVSCROLL);
@@ -154,6 +159,26 @@ void view_fit(HWND window)
 }
 
 /*
+ * The text got another size, and the window takes it in the cell it is in,
+ * moved up where it has to be (D2MODE: 25 rows of 6 x 8 at 66,66 became 50
+ * at 66,-1, and stayed there when they were 25 again). A text the largest
+ * window cuts gets a smaller cell so under Auto, which goes by the window's
+ * size (follow_size): Windows 95 went from 6 x 12 to 6 x 8 for 50 rows on a
+ * screen of 480 lines (Q64CON, K11). A maximized window or a minimized one
+ * waits until it is neither.
+ */
+static BOOL follow_text(HWND window)
+{
+    if (!outgrown || IsIconic(window) || IsZoomed(window)) {
+        return FALSE;
+    }
+    outgrown = FALSE;
+    view_fit(window);
+
+    return TRUE;
+}
+
+/*
  * A window starts under Auto, and the size the window system gives a new
  * window takes its first cell, as it does for Windows 95's (D2: 6 x 12 from
  * a work area 465 high, 6 x 8 under one lower, a DOS program's window and a
@@ -194,7 +219,8 @@ static void follow_size(HWND window)
     RECT now;
     SIZE size;
 
-    if (!started || IsIconic(window) || IsZoomed(window) || !GetWindowRect(window, &now)) {
+    if (!started || follow_text(window) || IsIconic(window) || IsZoomed(window) ||
+        !GetWindowRect(window, &now)) {
         return;
     }
     room.width = now.right - now.left;
@@ -227,10 +253,15 @@ static void follow_size(HWND window)
 static void paint(HWND window)
 {
     PAINTSTRUCT paint_info;
-    HDC dc = BeginPaint(window, &paint_info);
     int top = view_edge_top();
     RECT edge;
+    HDC dc;
 
+    if (render_read()) {
+        outgrown = TRUE;
+        (void) follow_text(window);
+    }
+    dc = BeginPaint(window, &paint_info);
     GetClientRect(window, &edge);
     edge.top = top;
     if (edge.right > view_text_width() + 2 * VIEW_EDGE) {

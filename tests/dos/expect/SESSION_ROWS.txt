@@ -1,0 +1,13 @@
+=SESSION:size|buffer=80,24|window=0,0-79,23
+=SESSION:size|buffer=80,25|window=0,0-39,24
+=SESSION:row|24|                                      25                                      25
+=SESSION:size|buffer=80,50|window=0,0-79,49
+=SESSION:row|48|                                                                              49
+=SESSION:row|49|                                                                              50
+=SESSION:size|buffer=80,28|window=0,0-79,27
+=SESSION:row|26|                                                                              27
+=SESSION:row|27|                                                                              28
+=SESSION:size|buffer=80,25|window=0,0-79,24
+=SESSION:row|24|                                                                              25
+=SESSION:end|code=0
+=SESSION:size|buffer=80,24|window=0,0-79,23

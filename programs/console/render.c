@@ -15,16 +15,24 @@
  * Each row of cells is one 4-bit DIB, its pixels this program's own glyphs,
  * so no face is added to GDI's. The console is read again at each paint;
  * once it can no longer be read, the window keeps what it last showed.
+ *
+ * The text is as large as the console's own window: 25 rows at least, and as
+ * many as it has beyond them (D2MODE's windows of 28 and 50 rows); 80
+ * columns, or 40 for a console of just that width (the same).
  */
 
 #include "view.h"
 
-/* Four bits a pixel: a line of 80 cells is whole 32-bit words whatever the cell's width. */
+/* Four bits a pixel: a line of 80 cells or 40 is whole 32-bit words whatever the cell's width. */
 #define LINE_BYTES_MAX (VIEW_COLUMNS * VIEW_CELL_WIDTH_MAX / 2)
 
-static CHAR_INFO cells[VIEW_ROWS * VIEW_COLUMNS];
+/* What the console's window shows, in memory that grows with it. */
+static CHAR_INFO *cells;
+static int cells_held;
 static int shown_columns;
 static int shown_rows;
+static int text_columns = VIEW_COLUMNS;
+static int text_rows = VIEW_ROWS;
 static CONSOLE_SCREEN_BUFFER_INFO screen;
 static CONSOLE_CURSOR_INFO cursor;
 
@@ -66,6 +74,33 @@ static BOOL caret_lit;
 static int caret_width;
 static int caret_height;
 
+int render_columns(void)
+{
+    return text_columns;
+}
+
+int render_rows(void)
+{
+    return text_rows;
+}
+
+/* Room for @p count cells, those there were gone when there was less. */
+static BOOL hold(int count)
+{
+    if (count <= cells_held) {
+        return TRUE;
+    }
+    if (cells != 0) {
+        HeapFree(GetProcessHeap(), 0, cells);
+    }
+    cells = HeapAlloc(GetProcessHeap(), 0, (DWORD) count * sizeof(CHAR_INFO));
+    cells_held = cells != 0 ? count : 0;
+    shown_columns = 0;
+    shown_rows = 0;
+
+    return cells != 0;
+}
+
 /* The window's part of the screen buffer, its cursor and its cursor's look. */
 static void read_console(void)
 {
@@ -84,25 +119,33 @@ static void read_console(void)
         int columns = region.Right - region.Left + 1;
         int rows = region.Bottom - region.Top + 1;
 
-        /* A window larger than the view shows its top left (PROVISIONAL). */
+        /* A wider window shows its left (PROVISIONAL). */
         if (columns > VIEW_COLUMNS) {
             columns = VIEW_COLUMNS;
             region.Right = (SHORT) (region.Left + VIEW_COLUMNS - 1);
         }
-        if (rows > VIEW_ROWS) {
-            rows = VIEW_ROWS;
-            region.Bottom = (SHORT) (region.Top + VIEW_ROWS - 1);
-        }
         size.X = (SHORT) columns;
         size.Y = (SHORT) rows;
-        if (ReadConsoleOutputA(output, cells, size, origin, &region)) {
+        if (hold(columns * rows) && ReadConsoleOutputA(output, cells, size, origin, &region)) {
             shown_columns = columns;
             shown_rows = rows;
+            text_columns = columns == VIEW_COLUMNS_HALF ? VIEW_COLUMNS_HALF : VIEW_COLUMNS;
+            text_rows = rows > VIEW_ROWS ? rows : VIEW_ROWS;
             screen = info;
             cursor = look;
         }
     }
     CloseHandle(output);
+}
+
+BOOL render_read(void)
+{
+    int columns = text_columns;
+    int rows = text_rows;
+
+    read_console();
+
+    return columns != text_columns || rows != text_rows;
 }
 
 /* One line of a glyph, its leftmost pixel in bit 15. */
@@ -123,7 +166,7 @@ static void draw_row(HDC dc, int row, int text_top)
     const ViewFace *face = fonts_face();
     int width = face->width;
     int height = face->height;
-    int line_bytes = VIEW_COLUMNS * width / 2;
+    int line_bytes = text_columns * width / 2;
     int line;
 
     for (line = 0; line < height; line++) {
@@ -132,7 +175,7 @@ static void draw_row(HDC dc, int row, int text_top)
         int pixel = 0;
         int column;
 
-        for (column = 0; column < VIEW_COLUMNS; column++) {
+        for (column = 0; column < text_columns; column++) {
             UINT bits = 0;
             BYTE ink = 0;
             BYTE paper = 0;
@@ -156,9 +199,9 @@ static void draw_row(HDC dc, int row, int text_top)
             }
         }
     }
-    row_info.header.biWidth = VIEW_COLUMNS * width;
+    row_info.header.biWidth = text_columns * width;
     row_info.header.biHeight = height;
-    SetDIBitsToDevice(dc, VIEW_TEXT_LEFT, text_top + row * height, (DWORD) (VIEW_COLUMNS * width),
+    SetDIBitsToDevice(dc, VIEW_TEXT_LEFT, text_top + row * height, (DWORD) (text_columns * width),
                       (DWORD) height, 0, 0, 0, (UINT) height, row_bits,
                       (const BITMAPINFO *) &row_info, DIB_RGB_COLORS);
 }
@@ -171,12 +214,11 @@ void render_text(HDC dc, const RECT *area)
     int last = (area->bottom - 1 - text_top) / height;
     int row;
 
-    read_console();
     if (first < 0) {
         first = 0;
     }
-    if (last >= VIEW_ROWS) {
-        last = VIEW_ROWS - 1;
+    if (last >= text_rows) {
+        last = text_rows - 1;
     }
     for (row = first; row <= last; row++) {
         draw_row(dc, row, text_top);

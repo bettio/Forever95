@@ -9,7 +9,8 @@
  * (PROVISIONAL, one sample). Inside the box INT 10h was QEMU's VGA BIOS, so
  * some of what is kept here is that BIOS's: AL=30h after a mode set, the
  * CRTC's cursor lines for a mode, the way 01h scales a CGA cursor for a
- * 16-line character, the answers of 12h, 1130h and 1A00h.
+ * 16-line character, the answers of 12h, 1130h and 1A00h. How many rows a
+ * font of 8 or 14 lines makes, and the page such a screen has, are D2MODE's.
  *
  * Video memory is the screen: every service reads and writes it, and the
  * data area's fields and the CRTC's registers say where its pages and
@@ -45,17 +46,50 @@
 /* 00h's AL bit 7, and 40:87's: video memory kept. */
 #define KEEP 0x80U
 #define MODE_SET_ANSWER 0x30U
-/* A mode's own cursor lines in the CRTC, and the shape 00h stores. */
-#define MODE_CURSOR_START 0x0DU
-#define MODE_CURSOR_END 0x0EU
+#define MODE_ROWS 25U
+#define MODE_HEIGHT 16U
+/* The shape 00h stores; the CRTC gets the mode's own cursor lines. */
 #define MODE_SHAPE 0x0607U
+/* A page of the screen starts at a whole one of these. */
+#define PAGE_UNIT 0x0800U
+/* 12h's answer to a service it has. */
+#define ALTERNATE_ANSWER 0x12U
 /* 01h scales a shape drawn for an 8-line cell to a taller one. */
 #define CGA_HEIGHT 8U
+
+#define FONT_14 14U
+#define FONT_8 8U
+#define FONT_16 16U
+/* A lower cell would give more rows than a screen's text has room for. */
+#define FONT_HEIGHT_LEAST 5U
+
+/* In the CRTC's height register, a cell's last line and each line shown twice. */
+#define HEIGHT_MASK 0x1FU
+#define HEIGHT_TWICE 0x80U
+#define OVERFLOW_LINES_8 0x02U
+#define OVERFLOW_LINES_9 0x40U
+#define PROTECTED 0x80U
+#define PROTECTED_REGISTERS 0x08U
 
 #define BEL 0x07U
 #define BS 0x08U
 #define LF 0x0AU
 #define CR 0x0DU
+
+/* The CRTC's registers for the VGA's text modes of 40 and 80 columns: 400 lines, cells of 16. */
+static const uint8_t mode_crtc[2][VIDEO_CRTC_REGISTERS] = {
+    {0x2D, 0x27, 0x28, 0x90, 0x2B, 0xA0, 0xBF, 0x1F, 0x00, 0x4F, 0x0D, 0x0E, 0x00,
+     0x00, 0x00, 0x00, 0x9C, 0x8E, 0x8F, 0x14, 0x1F, 0x96, 0xB9, 0xA3, 0xFF},
+    {0x5F, 0x4F, 0x50, 0x82, 0x55, 0x81, 0xBF, 0x1F, 0x00, 0x4F, 0x0D, 0x0E, 0x00,
+     0x00, 0x00, 0x00, 0x9C, 0x8E, 0x8F, 0x28, 0x1F, 0x96, 0xB9, 0xA3, 0xFF},
+};
+
+static void load_crtc(Video *video, uint8_t mode)
+{
+    for (uint32_t index = 0; index < VIDEO_CRTC_REGISTERS; index++) {
+        video->crtc[index] = mode_crtc[mode < 2U ? 0 : 1][index];
+    }
+}
 
 static uint8_t data8(Vm *vm, uint16_t at)
 {
@@ -270,6 +304,29 @@ bool video_teletype(Video *video, Vm *vm, uint8_t c, uint8_t page)
     }
 }
 
+void video_shape(const Video *video, VideoShape *shape_out)
+{
+    const uint8_t *crtc = video->crtc;
+    uint32_t lines = crtc[VIDEO_CRTC_LINES] + 1U;
+    uint32_t height = (crtc[VIDEO_CRTC_HEIGHT] & HEIGHT_MASK) + 1U;
+
+    if ((crtc[VIDEO_CRTC_OVERFLOW] & OVERFLOW_LINES_8) != 0) {
+        lines += 0x100U;
+    }
+    if ((crtc[VIDEO_CRTC_OVERFLOW] & OVERFLOW_LINES_9) != 0) {
+        lines += 0x200U;
+    }
+    if ((crtc[VIDEO_CRTC_HEIGHT] & HEIGHT_TWICE) != 0) {
+        lines /= 2U;
+    }
+    shape_out->start =
+        (uint16_t) ((crtc[VIDEO_CRTC_START_HIGH] << 8) | crtc[VIDEO_CRTC_START_LOW]);
+    shape_out->pitch = (uint16_t) (crtc[VIDEO_CRTC_PITCH] * 2U);
+    shape_out->columns = (uint16_t) (crtc[VIDEO_CRTC_COLUMNS] + 1U);
+    shape_out->rows = (uint16_t) (lines < height ? 1U : lines / height);
+    shape_out->height = (uint16_t) height;
+}
+
 /* 00h: a text mode; graphics modes are not built. */
 static bool set_mode(Video *video, Vm *vm, uint8_t asked)
 {
@@ -287,9 +344,10 @@ static bool set_mode(Video *video, Vm *vm, uint8_t asked)
     }
     set8(vm, DATA_PAGE, 0);
     set16(vm, DATA_SHAPE, MODE_SHAPE);
+    set8(vm, DATA_ROWS, MODE_ROWS - 1U);
+    set16(vm, DATA_HEIGHT, MODE_HEIGHT);
     set8(vm, DATA_CONTROL, (uint8_t) ((data8(vm, DATA_CONTROL) & ~KEEP) | (asked & KEEP)));
-    video->crtc[VIDEO_CRTC_CURSOR_START] = MODE_CURSOR_START;
-    video->crtc[VIDEO_CRTC_CURSOR_END] = MODE_CURSOR_END;
+    load_crtc(video, mode);
     crtc_place(video, vm);
     if ((asked & KEEP) == 0) {
         for (uint32_t at = 0; at < VIDEO_SIZE; at += 2U) {
@@ -298,6 +356,61 @@ static bool set_mode(Video *video, Vm *vm, uint8_t asked)
     }
 
     return true;
+}
+
+/*
+ * A font of @p height lines that counts the rows anew: as many as the
+ * screen's lines hold, 50 of 8 lines and 28 of 14 (D2MODE). The cursor stays
+ * where it is and takes the last two lines of the cell, as INT 10h's 11h is
+ * described (PROVISIONAL).
+ */
+static void set_height(Video *video, Vm *vm, uint8_t height)
+{
+    VideoShape shape;
+
+    if (height < FONT_HEIGHT_LEAST || height > HEIGHT_MASK + 1U) {
+        return;
+    }
+    video->crtc[VIDEO_CRTC_HEIGHT] =
+        (uint8_t) ((video->crtc[VIDEO_CRTC_HEIGHT] & ~HEIGHT_MASK) | (height - 1U));
+    video_shape(video, &shape);
+
+    uint32_t bytes = (uint32_t) shape.rows * columns(vm) * 2U;
+
+    set8(vm, DATA_ROWS, (uint8_t) (shape.rows - 1U));
+    set16(vm, DATA_HEIGHT, height);
+    set16(vm, DATA_PAGE_SIZE, (uint16_t) ((bytes + PAGE_UNIT - 1U) & ~(PAGE_UNIT - 1U)));
+    set_shape(video, vm, (uint8_t) (height - 2U), (uint8_t) (height - 1U));
+}
+
+/*
+ * 11h but for its table's address: 00h to 04h load a font alone, whose
+ * shapes a console does not show; 10h to 14h count the rows anew as well.
+ */
+static bool load_font(Video *video, Vm *vm, uint8_t function, uint8_t height)
+{
+    switch (function) {
+    case 0x00:
+    case 0x01:
+    case 0x02:
+    case 0x03:
+    case 0x04:
+        return true;
+    case 0x10:
+        set_height(video, vm, height);
+        return true;
+    case 0x11:
+        set_height(video, vm, FONT_14);
+        return true;
+    case 0x12:
+        set_height(video, vm, FONT_8);
+        return true;
+    case 0x14:
+        set_height(video, vm, FONT_16);
+        return true;
+    default:
+        return false;
+    }
 }
 
 /* 09h and 0Ah: @p count cells from the cursor on, one after another; the cursor stays. */
@@ -359,9 +472,7 @@ bool video_start(Video *video, Vm *vm)
 {
     uint16_t shape = data16(vm, DATA_SHAPE);
 
-    for (uint32_t index = 0; index < VIDEO_CRTC_REGISTERS; index++) {
-        video->crtc[index] = 0;
-    }
+    load_crtc(video, data8(vm, DATA_MODE));
     video->crtc_index = 0;
     video->blink = false;
     video->attribute_data = false;
@@ -447,7 +558,7 @@ bool video_call(Video *video, Vm *vm, GuestRegs *regs)
         return true;
     case 0x11:
         if (al != 0x30) {
-            return false;
+            return load_font(video, vm, al, bh);
         }
         regs->ecx = (regs->ecx & 0xFFFF0000U) | data16(vm, DATA_HEIGHT);
         set_byte(&regs->edx, 0, data8(vm, DATA_ROWS));
@@ -455,6 +566,14 @@ bool video_call(Video *video, Vm *vm, GuestRegs *regs)
         regs->ebp &= 0xFFFF0000U;
         return true;
     case 0x12:
+        /*
+         * The lines the next mode set gives. It gives 400 whatever is asked: D2MODE asked 350
+         * and had 50 rows of 8 lines, not 43.
+         */
+        if (bl == 0x30) {
+            set_byte(&regs->eax, 0, ALTERNATE_ANSWER);
+            return true;
+        }
         if (bl != 0x10) {
             return false;
         }
@@ -527,7 +646,9 @@ bool video_port_out(Video *video, uint16_t port, uint8_t value)
         video->crtc_index = value;
         return true;
     case PORT_CRTC_DATA:
-        if (video->crtc_index < VIDEO_CRTC_REGISTERS) {
+        if (video->crtc_index < VIDEO_CRTC_REGISTERS &&
+            (video->crtc_index >= PROTECTED_REGISTERS ||
+             (video->crtc[VIDEO_CRTC_PROTECT] & PROTECTED) == 0)) {
             video->crtc[video->crtc_index] = value;
         }
         return true;

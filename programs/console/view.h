@@ -13,8 +13,9 @@
 
 /*
  * The console's window, as Windows 95 drew it (Q57CON, K01): a window of
- * class tty whose text is 80 columns by 25 rows of cells, inside a sunken
- * edge 2 pixels wide. The cell is one of its font list's (font_list.c).
+ * class tty whose text is 80 columns by 25 rows of cells, or what the
+ * console's own window has beyond that, inside a sunken edge 2 pixels wide.
+ * The cell is one of its font list's (font_list.c).
  */
 
 #include "font_list.h"
@@ -22,7 +23,10 @@
 
 #define VIEW_CLASS "tty"
 
+/* A text's columns at most, and what they are for a console half as wide. */
 #define VIEW_COLUMNS 80
+#define VIEW_COLUMNS_HALF 40
+/* A text's rows at least. */
 #define VIEW_ROWS 25
 #define VIEW_EDGE 2
 
@@ -122,7 +126,24 @@ BOOL view_console_gone(void);
 LRESULT WINAPI view_procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
 
 /**
- * @brief Draw the rows of cells @p area touches, as the console holds them now
+ * @brief Read the console again: what its window shows, its cursor and its size
+ *
+ * @return Whether the text has another size than it had
+ */
+BOOL render_read(void);
+
+/**
+ * @brief The text's columns, as the console last had them
+ */
+int render_columns(void);
+
+/**
+ * @brief The text's rows, as the console last had them
+ */
+int render_rows(void);
+
+/**
+ * @brief Draw the rows of cells @p area touches, as they were last read
  */
 void render_text(HDC dc, const RECT *area);
 

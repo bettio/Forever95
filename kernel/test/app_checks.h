@@ -3820,6 +3820,13 @@
 #define APP_DOS_CASCADE_SIZED 0x0004
 #define APP_DOS_CASCADE_STACK_BALANCE 0x0008
 
+/* gui.dos_rows: a DOS program's window as the program changes its text's size (ADR-343). */
+#define APP_DOS_ROWS_STARTED 0x0001
+#define APP_DOS_ROWS_SIZED 0x0002
+#define APP_DOS_ROWS_DRAWN 0x0004
+#define APP_DOS_ROWS_ENDED 0x0008
+#define APP_DOS_ROWS_STACK_BALANCE 0x0010
+
 /* k32.dos_endings: what a DOS program left on its screen, each ended with its code (ADR-320). */
 #define APP_DOS_ENDINGS_RAN 0x0001
 
