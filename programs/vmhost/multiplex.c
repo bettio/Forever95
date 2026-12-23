@@ -381,7 +381,7 @@ static multiplex_call_t capital_word(Vm *vm, GuestRegs *regs)
     uint32_t at = regs->esp + (regs->cs == ROM_SEGMENT ? INT_FRAME : 0U);
     uint16_t word;
 
-    if (vm->mode != CpuModeReal || !cpu_read16(vm, regs->ss, at & OFFSET_MASK, &word)) {
+    if (!cpu_read16(vm, regs->ss, at & OFFSET_MASK, &word)) {
         return MultiplexNotOurs;
     }
     set_word(&regs->eax, (uint16_t) ((word & 0xFF00U) | capital_of((uint8_t) (word & 0xFFU))));

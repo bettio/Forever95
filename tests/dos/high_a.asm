@@ -13,6 +13,7 @@ _DATA   segment word public use16 'DATA'
         public  high_ticks_, high_moved_
 high_ticks_     dw      0               ; INT 8s that came inside high_loop's LODSB
 high_moved_     dw      0               ; those that found another ES than the loop's
+high_all        dw      0               ; all of them
 _DATA   ends
 DGROUP  group   _DATA
 
@@ -169,6 +170,32 @@ high_chain_ proc near
         ret
 high_chain_ endp
 
+        public  high_wait_
+; WORD high_wait(void): the INT 8s that came with an STI, one waiting and a word read from
+; FFFF:0010 in between: as many as come within two instructions.
+high_wait_ proc near
+        push    bx
+        push    es
+        mov     ax, 0FFFFh
+        mov     es, ax
+        cli
+        mov     al, 0Ah                 ; the requests, not yet served, at the next read
+        out     20h, al
+waits:  in      al, 20h
+        test    al, 1
+        jz      waits
+        mov     bx, high_all
+        mov     ax, es:[10h]
+        sti
+        nop
+        nop
+        mov     ax, high_all
+        sub     ax, bx
+        pop     es
+        pop     bx
+        ret
+high_wait_ endp
+
         public  high_tick_
 ; INT 8: one that came inside the loop's instruction finds the loop's ES, or is counted.
 high_tick_ proc far
@@ -176,10 +203,11 @@ high_tick_ proc far
         mov     bp, sp
         push    ax
         push    ds
-        cmp     word ptr [bp + 2], offset loop_at
-        jne     go_on
         mov     ax, DGROUP
         mov     ds, ax
+        inc     high_all
+        cmp     word ptr [bp + 2], offset loop_at
+        jne     go_on
         inc     high_ticks_
         mov     ax, es
         inc     ax

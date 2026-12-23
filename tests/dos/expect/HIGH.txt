@@ -1,7 +1,9 @@
 =HIGH:a20|differs=1
 =HIGH:read|same=1|trap=0000
+=HIGH:untouched|first=FFFF|last=FFFF
 =HIGH:written|same=1|low_kept=1|last=4321
 =HIGH:copied|same=1|registers=1
 =HIGH:loaded|es=2345|di=5678
 =HIGH:ticks|seen=1|moved=0
+=HIGH:waited|ticks=1
 =HIGH:END|verdict=0

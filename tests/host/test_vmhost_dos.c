@@ -791,7 +791,19 @@ static void test_device_state(void)
     call(&regs, 0x4400, 1, 0, 0);
     host_expect_u32("a device whatever DL says", regs.edx & 0xFFFF, 0x80D3);
 
+    host_expect_u32("4402h is not built, nor taken for 4401h", call(&regs, 0x4402, 1, 0, 0x00F3),
+                    1);
+    host_expect("with the carry", carried(&regs));
+    call(&regs, 0x4400, 1, 0, 0);
+    host_expect_u32("the state as it was", regs.edx & 0xFFFF, 0x80D3);
+
     host_expect_u32("AUX: up to the ^Z", call(&regs, 0x4000, 3, 5, 0x300), 2);
+    call(&regs, 0x3F00, 3, 4, 0x300);
+    call(&regs, 0x4400, 3, 0, 0);
+    host_expect_u32("its input never at an end", regs.edx & 0x40, 0x40);
+    call(&regs, 0x4401, 3, 0, (regs.edx & 0xFFU) | 0x20U);
+    host_expect_u32("binary: all of it", call(&regs, 0x4000, 3, 5, 0x300), 5);
+    host_expect_u32("not by CON's write", binary_length, 5);
     host_expect_u32("NUL opened", call(&regs, 0x3D02, 0, 0, 0x200), 5);
     host_expect_u32("takes it all", call(&regs, 0x4000, 5, 5, 0x300), 5);
     call(&regs, 0x4400, 5, 0, 0);

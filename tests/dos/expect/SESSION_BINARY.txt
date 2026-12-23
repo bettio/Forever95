@@ -1,5 +1,5 @@
 =SESSION:end|code=0
-=SESSION:file|C:\BINARY.TXT|size=1580
+=SESSION:file|C:\BINARY.TXT|size=1736
 =SESSION:text|BINARY:start|in=80D3|out=80D3\x0D\x0A
 =SESSION:text|BINARY:binary|ax=44D3|cf=0|word=80F3\x0D\x0A
 =SESSION:text|BINARY:shared|in=80F3|error=80F3\x0D\x0A
@@ -26,7 +26,8 @@
 =SESSION:text|BINARY:written|ax=0001|at=0A01|cells=612E2E2E2E2E\x0D\x0A
 =SESSION:text|BINARY:starts_again|word=80D3\x0D\x0A
 =SESSION:text|BINARY:binary_in|ax=44D3|cf=0|word=80F3\x0D\x0A
-=SESSION:text|BINARY:read_binary|ax=0005|cf=0|bytes=61002D030D|at=0A01|word=80F3\x0D\x0A
+=SESSION:text|BINARY:read_binary|ax=0003|cf=0|bytes=61002D|at=0A01|word=80F3\x0D\x0A
+=SESSION:text|BINARY:read_on|ax=0002|cf=0|bytes=030D|at=0A01|word=80F3\x0D\x0A
 =SESSION:text|BINARY:read_none|ax=0000|cf=0|bytes=|at=0A01|word=80F3\x0D\x0A
 =SESSION:text|BINARY:text_in|ax=44F3|cf=0|word=80D3\x0D\x0A
 =SESSION:text|BINARY:read_text|ax=0004|cf=0|bytes=78790D0A|at=0B00|word=80D3\x0D\x0A
@@ -34,4 +35,6 @@
 =SESSION:text|BINARY:read_after|ax=0000|cf=0|bytes=|at=0C00|word=8093\x0D\x0A
 =SESSION:text|BINARY:written_after|ax=0001|at=0A01|cells=612E2E2E2E2E\x0D\x0A
 =SESSION:text|BINARY:read_more|ax=0003|cf=0|bytes=7A0D0A|at=0B00|word=80D3\x0D\x0A
+=SESSION:text|BINARY:binary_last|ax=44D3|cf=0|word=80F3\x0D\x0A
+=SESSION:text|BINARY:read_break|ax=0001|cf=0|bytes=03|at=0B00|word=80F3\x0D\x0A
 =SESSION:text|BINARY:END|verdict=0\x0D\x0A

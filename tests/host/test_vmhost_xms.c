@@ -239,6 +239,8 @@ static void test_xms_handles(void)
     host_expect_u32("no locks", regs.ebx & 0xFFFFU, 0);
     host_expect_u32("42 handles left", regs.ecx & 0xFFFFU, 42);
     host_expect_u32("64 KB in 32 bits", regs.edx, 64);
+    regs = xms_made(0x8E, XMS_BX, 0xABCD0000U | handle);
+    host_expect_u32("whatever EDX had above the handle", regs.edx, 64);
     xms_refused("a lock", 0x0C, XMS_BX, handle, 0xAD);
     xms_refused("an unlock", 0x0D, XMS_BX, handle, 0xAA);
     (void) xms_good("freed", 0x0A, XMS_BX, handle);
@@ -284,6 +286,9 @@ static void test_xms_moves(void)
     xms_not_moved(0xA3, "neither", 16, 0x7777, 0, 0x7776, 0);
     xms_not_moved(0xA3, "from past the end", 16, block, 0xFFF1, other, 0);
     xms_not_moved(0xA5, "to past the end", 16, block, 0, other, 0xFFF1);
+    xms_moved("nothing, at the very end", 0, block, 0x10000, other, 0x10000);
+    xms_not_moved(0xA3, "from the very end", 2, block, 0x10000, other, 0);
+    xms_not_moved(0xA5, "to the very end", 2, block, 0, other, 0x10000);
     xms_not_moved(0xA4, "from far past it", 16, block, 0xFFFFFFFF, other, 0);
     xms_not_moved(0xA4, "from an offset outside", 16, block, 0x10001, other, 0);
     xms_not_moved(0xA6, "to an offset outside", 16, block, 0, other, 0x10001);
@@ -324,7 +329,11 @@ static uint32_t xms_a20(void)
     return regs.eax & 0xFFFFU;
 }
 
-/* The order D3XMS called them in, and what 07h said after each. */
+/*
+ * The order D3XMS called them in, and what 07h said after each. Then what it
+ * left out (PROVISIONAL): the global one off that was never on leaves the
+ * count alone, and so does closing a line that is closed.
+ */
 static void test_xms_a20(void)
 {
     static const struct
@@ -332,7 +341,8 @@ static void test_xms_a20(void)
         uint8_t function;
         uint8_t open;
     } steps[] = {{0x05, 1}, {0x05, 1}, {0x06, 1}, {0x06, 1}, {0x06, 0}, {0x03, 1},
-                 {0x04, 0}, {0x04, 0}, {0x03, 1}, {0x03, 1}, {0x04, 0}};
+                 {0x04, 0}, {0x04, 0}, {0x03, 1}, {0x03, 1}, {0x04, 0}, {0x05, 1},
+                 {0x04, 1}, {0x06, 0}, {0x06, 0}, {0x05, 1}, {0x06, 0}};
 
     xms_begin(XMS_NO_LIMIT);
     host_expect_u32("open at the start", xms_a20(), 1);

@@ -563,6 +563,38 @@ static void test_pool_program_wide(void)
     host_expect_u32("no selector, no block", fake.released, 1);
 }
 
+/* A block is given back and resized by its own kind's calls alone, whichever it is (PROVISIONAL).
+ */
+static void test_pool_kinds(void)
+{
+    GuestRegs regs;
+    uint16_t of_dos;
+    uint16_t of_program;
+    uint32_t linear = POOL_BLOCK + 0x1000U;
+
+    pool_begin(true, DPMI_NO_LIMIT);
+    of_dos = (uint16_t) pool_dos(0x0100, 0x0100, 0, true).edx;
+    regs = pool_31h(0x0501, 0x1000, 0, true);
+    host_expect_u32("a block of 0501h's", pool_address(&regs), POOL_BLOCK);
+    of_program = (uint16_t) pool_21h(0x4800, 0x0100, 0, true).eax;
+    pool_covers("48h's after it", of_program, linear, 0x0FFF);
+
+    (void) pool_dos(0x0101, 0, of_program, false);
+    (void) pool_dos(0x0102, 0x0010, of_program, false);
+    (void) pool_21h(0x4900, 0, of_dos, false);
+    (void) pool_21h(0x4A00, 0x0010, of_dos, false);
+    (void) pool_31h(0x0502, 0, linear, false);
+    (void) pool_31h(0x0503, 0x0800, linear, false);
+    (void) pool_31h(0x0502, 0, POOL_FIRST * 16U, false);
+    host_expect_u32("nothing given back", fake.released, 0);
+    host_expect_u32("nor by DOS", pool_dos_size(POOL_FIRST), 0x0100);
+    pool_covers("48h's as it was", of_program, linear, 0x0FFF);
+    pool_covers("0100h's too", of_dos, POOL_FIRST * 16U, 0x0FFF);
+    (void) pool_dos(0x0101, 0, of_dos, true);
+    (void) pool_21h(0x4900, 0, of_program, true);
+    (void) pool_31h(0x0502, 0, POOL_BLOCK, true);
+}
+
 /* The client's end: the memory past the megabyte back, DOS's left to DOS. */
 static void test_pool_end(void)
 {
@@ -591,6 +623,7 @@ void test_vmhost_dpmi_memory(void)
     test_pool_physical();
     test_pool_program_narrow();
     test_pool_program_wide();
+    test_pool_kinds();
     test_pool_end();
     free(vm.segments);
     vm.segments = NULL;

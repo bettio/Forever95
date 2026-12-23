@@ -11,9 +11,10 @@
  * same by every segment that reaches it.
  *
  *   /W   write there too: that what is written stays, by each kind of
- *        instruction, and leaves the first 64 KiB alone; and that a tick in a
- *        long copy finds the program's segments. Never where DOS is loaded
- *        high: its code is what lies there.
+ *        instruction, and leaves the first 64 KiB alone; that a tick in a
+ *        long copy finds the program's segments; and that one which waits for
+ *        the program's STI still comes with it after an instruction there.
+ *        Never where DOS is loaded high: its code is what lies there.
  */
 #include "kit.h"
 
@@ -31,6 +32,7 @@ WORD high_copy(WORD from_segment, WORD from, WORD to_segment, WORD to);
 WORD high_load(WORD offset, WORD *segment_out);
 void high_loop(WORD count);
 void high_chain(DWORD old);
+WORD high_wait(void);
 extern void high_tick(void);
 extern volatile WORD high_ticks;
 extern volatile WORD high_moved;
@@ -71,6 +73,10 @@ static void written(void)
     WORD kept;
     int same;
 
+    dos_line("untouched");
+    dos_hex("first", dos_peekw(TOP, 0x0010), 4);
+    dos_hex("last", dos_peekw(TOP, 0xFFFE), 4);
+    dos_flush();
     dos_pokew(TOP, 0x0010, 0x1234);
     same = same_word(0x1234);
     dos_pokew(0xF001, 0xFFF0, 0xA55A);
@@ -125,6 +131,9 @@ static void ticks(void)
     dos_line("ticks");
     dos_dec("seen", high_ticks >= TICKS);
     dos_dec("moved", high_moved);
+    dos_flush();
+    dos_line("waited");
+    dos_dec("ticks", high_wait());
     dos_flush();
 }
 

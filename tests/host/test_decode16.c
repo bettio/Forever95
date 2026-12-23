@@ -12,9 +12,16 @@
  * instructions, loads of segment registers, transfers; and what it refuses.
  */
 
+#include <string.h>
+
 #include "host_test.h"
 
 #include "decode16.h"
+#include "segments.h"
+#include "vmhost_fake.h"
+
+static VmhostFake fake;
+static CpuSegments segments;
 
 static GuestRegs regs_set(void)
 {
@@ -264,6 +271,34 @@ static void big_code(void)
                 decode_instruction(push, sizeof(push), false, &regs, &got) && got.length == 3);
 }
 
+/* The bytes are read where CS:(E)IP is, IP a word in a 16-bit segment, and as its Big bit says. */
+static void at_the_registers(void)
+{
+    static const uint8_t code[] = {0xA1, 0x78, 0x56, 0x34, 0x12};
+    CpuDescriptor descriptor = cpu_descriptor(VMHOST_FAKE_ARENA_BASE, 0x1FFFFU, CpuSegmentCode32);
+    GuestRegs regs = regs_set();
+    Decode16Instruction got;
+    Vm vm;
+
+    vmhost_fake_start(&vm, &fake, NULL, 0);
+    regs.cs = 0x1000;
+    regs.eip = 0xFFFE;
+    memcpy(&fake.memory[0x1FFFE], code, 2);
+    memcpy(&fake.memory[0x10000], &code[2], 3);
+    host_expect("past a segment's end, from its start",
+                decode_at(&vm, &regs, &got) && got.length == 3 &&
+                    operand_is(&got, Decode16Ds, 0x5678, 2, true, false));
+
+    vmhost_fake_start_protected(&vm, &fake, &segments, NULL, 0);
+    regs.cs = 0;
+    host_expect("a selector", cpu_selectors_alloc(&vm, 1, &regs.cs) &&
+                                  cpu_segments_set(&vm, regs.cs, 1, &descriptor));
+    memcpy(&fake.arena[0xFFFE], code, sizeof(code));
+    host_expect("in a Big one, on past 64 KiB and by 32 bits",
+                decode_at(&vm, &regs, &got) && got.length == 5 &&
+                    operand_is(&got, Decode16Ds, 0x12345678U, 4, true, false));
+}
+
 void test_decode16(void)
 {
     faults_measured();
@@ -272,4 +307,5 @@ void test_decode16(void)
     kinds();
     refusals();
     big_code();
+    at_the_registers();
 }

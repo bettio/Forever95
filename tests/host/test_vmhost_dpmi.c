@@ -978,6 +978,12 @@ static void test_dpmi_handlers(void)
     dpmi_handle(0x60, 0x0107, 0x99991234U);
     host_expect_u32("a 16-bit offset", dpmi.client->handlers[0x60].offset, 0x1234);
     memset(&regs, 0, sizeof(regs));
+    regs.eax = 0x0204;
+    regs.ebx = 0x60;
+    regs.edx = 0x88888888U;
+    dpmi_int(0x31, &regs);
+    host_expect_u32("answered in DX alone", regs.edx, 0x88881234U);
+    memset(&regs, 0, sizeof(regs));
     regs.eax = 0x3560;
     regs.ebx = 0x99999999U;
     dpmi_int(0x21, &regs);

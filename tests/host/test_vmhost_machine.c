@@ -330,6 +330,7 @@ static void test_control(void)
         {CpuStepFault, {13, 0, 0}, 0xFFFD, NULL},
         {CpuStepFault, {13, 0, 0}, 0x0107, at_stub},
     };
+    static const VmhostFakeStep other[] = {{CpuStepFault, {6, 0, 0}, 0x0107, NULL}};
     static const uint8_t mov[] = {0x0F, 0x20, 0xC0};
     static const uint8_t lgdt[] = {0x0F, 0x01, 0x17};
     GuestRegs regs;
@@ -344,6 +345,11 @@ static void test_control(void)
     host_expect_u32("past the MOV, IP a word", at_stub_regs.eip, 0);
     host_expect_u32("EAX as it was", at_stub_regs.eax, 0x12345678U);
     host_expect("LGDT is the program's fault", dos.faulted && dos.fault_vector == 13);
+
+    start(other, sizeof(other) / sizeof(other[0]), &regs);
+    memcpy(&fake.memory[PSP * 16U + 0x0107U], mov, sizeof(mov));
+    host_expect("ended", cpu_run(&vm, &regs));
+    host_expect("no other fault at one is passed over", dos.faulted && dos.fault_vector == 6);
 }
 
 void test_vmhost_machine(void)

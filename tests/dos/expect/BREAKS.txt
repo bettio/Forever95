@@ -8,6 +8,9 @@
 =^C
 =y^C
 =^C
+=^C
+=^C
+=nx^C
 =BREAKS:iret|al=78|handler_calls=1
 =BREAKS:look|al=FF|handler_calls=1|key=78
 =BREAKS:far_clear|al=78|handler_calls=1
@@ -16,4 +19,7 @@
 =BREAKS:asks_yes|code=0100
 =BREAKS:far_carry|code=0100
 =BREAKS:dos_own|code=0100
+=BREAKS:chained_asks|al=78|handler_calls=2|asked_again=1
+=BREAKS:chained|al=78|handler_calls=1|cf=0
+=BREAKS:chained_06|key=6E|zf=0|none=00|zf=1
 =BREAKS:END|verdict=0

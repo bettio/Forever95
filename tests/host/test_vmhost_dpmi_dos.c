@@ -299,6 +299,25 @@ static void test_pointers_none(void)
     }
 }
 
+/* DOS ends the program: its parent's transfer area is DOS's again, and the client is gone. */
+static void act_end(GuestRegs *regs)
+{
+    (void) regs;
+    dos.dta_segment = 0x3456;
+    dos.dta_offset = 0x0078;
+    dpmi_program_ends(&dpmi, &vm, CLIENT_PSP);
+}
+
+static void test_end(void)
+{
+    client_begin(true);
+    service_act = act_end;
+    (void) client_int(0x21, 0x4C00);
+    host_expect("no client, in real mode", dpmi.client == NULL && vm.mode == CpuModeReal);
+    host_expect("the parent's area left to it",
+                dos.dta_segment == 0x3456 && dos.dta_offset == 0x0078);
+}
+
 static void test_psp(void)
 {
     GuestRegs regs;
@@ -815,6 +834,7 @@ void test_vmhost_dpmi_dos(void)
     test_pointers_wide();
     test_pointers_none();
     test_psp();
+    test_end();
     test_video();
     test_system_calls();
     test_multiplex();

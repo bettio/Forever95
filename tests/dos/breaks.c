@@ -14,7 +14,9 @@
  * it. The handler has the carry clear, whatever the call had, and the call's
  * caller has its own back. A handler that asks for a key itself, as
  * COMMAND.COM's asks whether to end a batch job, meets a second ^C there and
- * returns from its own call, the carry set, to ask again (PROVISIONAL). The
+ * returns from its own call, the carry set, to ask again (PROVISIONAL). A
+ * program that chains INT 21h changes none of it: its call is made again once,
+ * and comes back with its caller's flags but for what DOS answers there. The
  * children are this program again, the tail a letter: C ends through its own
  * handler, D through DOS's, E by the answer to such a question.
  */
@@ -28,6 +30,9 @@ const char dos_name[] = "BREAKS";
 #define KEY_X 0x2D78U
 #define KEY_N 0x316EU
 #define KEY_Y 0x1579U
+#define ZERO 0x40U
+/* dos_int halves flags_in for its carry, so this one goes in with ZF clear, and 0 with it set. */
+#define FLAGS_NOT_ZERO 2U
 
 static char own[80];
 static char tail[8];
@@ -122,6 +127,44 @@ static void broken_look(const char *tag)
     dos_regs(&regs, 0x0700);
     dos_int(0x21, &regs);
     dos_hex("key", regs.ax & 0xFFU, 2);
+    dos_flush();
+}
+
+/* ^C, x and n at an 08h through dos_h21: x answers, and n is still there for the next call. */
+static void broken_chained(const char *tag)
+{
+    WORD breaks = dos_breaks;
+    DosRegs regs;
+
+    put_key(KEY_CTRL_C);
+    put_key(KEY_X);
+    put_key(KEY_N);
+    dos_regs(&regs, 0x0800);
+    dos_int(0x21, &regs);
+    dos_line(tag);
+    dos_hex("al", regs.ax & 0xFFU, 2);
+    dos_dec("handler_calls", (long) (dos_breaks - breaks));
+    dos_dec("cf", (long) (regs.flags & DOS_CARRY));
+    dos_flush();
+}
+
+/* 06h's ZF through dos_h21, each time the other way than it went in: a key, then none. */
+static void look_chained(const char *tag)
+{
+    DosRegs regs;
+
+    dos_line(tag);
+    dos_regs(&regs, 0x0600);
+    regs.dx = 0xFFU;
+    dos_int(0x21, &regs);
+    dos_hex("key", regs.ax & 0xFFU, 2);
+    dos_dec("zf", (long) ((regs.flags & ZERO) != 0));
+    dos_regs(&regs, 0x0600);
+    regs.dx = 0xFFU;
+    regs.flags_in = FLAGS_NOT_ZERO;
+    dos_int(0x21, &regs);
+    dos_hex("none", regs.ax & 0xFFU, 2);
+    dos_dec("zf", (long) ((regs.flags & ZERO) != 0));
     dos_flush();
 }
 
@@ -241,6 +284,12 @@ int dos_main(void)
     dos_line("dos_own");
     dos_hex("code", run_child('D'), 4);
     dos_flush();
+    (void) dos_hook(0x21, DOS_HANDLER(dos_h21));
+    set_break_vector(dos_cs(), DOS_HANDLER(dos_h23_asks));
+    broken_question("chained_asks");
+    set_break_vector(dos_cs(), DOS_HANDLER(dos_h23_found));
+    broken_chained("chained");
+    look_chained("chained_06");
     dos_end(0);
 
     return 0;

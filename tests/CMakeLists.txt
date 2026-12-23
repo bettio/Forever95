@@ -28393,7 +28393,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:")
 
     # ADR-331: a character's capital by DOS's own INT 2Fh 1213h, whose word is
-    # on the caller's stack: under the INT's frame where a handler chained.
+    # on the caller's stack: under the INT's frame where a handler chained. And
+    # an answer in 16 bits, which leaves a register's upper half alone.
     forever95_add_runtime_test(
         NAME run.dos_capital
         APP "${FOREVER95_DOS_DIR}/CAPITAL.COM"
@@ -28402,7 +28403,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT
             "APP: entered"
             "RUN: exited"
-            "APP_EXIT: 31"
+            "APP_EXIT: 15"
             "RUN: done"
         REJECT
             "DLL_STUB:"
@@ -28481,7 +28482,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         # ADR-348: what a segment above F000h reaches past the megabyte. HIGH
         # finds the A20 line on as DOS/4GW looks for it, reads there by every
         # data segment, writes, copies, loads a segment from there, and has
-        # its own segments whenever a tick comes in between.
+        # its own segments whenever a tick comes in between; and a tick that
+        # waited for its STI comes with it, whatever it read there before.
         forever95_add_runtime_test(
             NAME run.dos_high
             APP "${dos_high_program}"

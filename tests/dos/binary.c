@@ -10,8 +10,9 @@
  * and with what DOS refuses; CON opened by 716Ch, as COMMAND.COM's COPY opens
  * what it copies; 40h to CON as text and in binary, with a TAB and with a
  * ^Z; NUL's end of input; and 3Fh on CON: at its end, in binary with Alt+X,
- * Ctrl+C and Enter typed, as text again, and after a line of ^Z, which F6
- * types. Each line of a write or a read has the cursor after it.
+ * Ctrl+C and Enter typed, as text again, after a line of ^Z, which F6 types,
+ * and in binary after a Ctrl+Break. Each line of a write or a read has the
+ * cursor after it.
  */
 #include "kit.h"
 
@@ -210,6 +211,8 @@ static void writes(void)
 
 static void reads(void)
 {
+    DosRegs regs;
+
     set_state("ended", 0, 0x0093);
     take("read_ended", 0, 4);
     shown("written", "a", 1);
@@ -217,7 +220,8 @@ static void reads(void)
     dos_hex("word", word_of(0), 4);
     dos_flush();
     set_state("binary_in", 0, 0x00F3);
-    take("read_binary", 0, 5);
+    take("read_binary", 0, 3);
+    take("read_on", 0, 2);
     take("read_none", 0, 0);
     set_state("text_in", 0, 0x00D3);
     take("read_text", 0, 8);
@@ -225,6 +229,10 @@ static void reads(void)
     take("read_after", 0, 8);
     shown("written_after", "a", 1);
     take("read_more", 0, 8);
+    set_state("binary_last", 0, 0x00F3);
+    dos_regs(&regs, 0);
+    dos_int(0x1B, &regs);
+    take("read_break", 0, 1);
 }
 
 int dos_main(void)

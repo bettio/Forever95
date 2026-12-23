@@ -153,6 +153,7 @@ extern void dos_h1b(void);
 extern void dos_h1c(void);
 extern void dos_hmouse(void);
 extern void dos_h74(void);
+extern void dos_h21(void);
 /* ^C's handlers that return far, the FLAGS left to DOS: the carry clear, or set. */
 extern void dos_h23_clear(void);
 extern void dos_h23_carry(void);
@@ -165,6 +166,7 @@ extern void dos_h23_asks(void);
 #pragma aux dos_h1c "dos_h1c_"
 #pragma aux dos_hmouse "dos_hmouse_"
 #pragma aux dos_h74 "dos_h74_"
+#pragma aux dos_h21 "dos_h21_"
 #pragma aux dos_h23_clear "dos_h23_clear_"
 #pragma aux dos_h23_carry "dos_h23_carry_"
 #pragma aux dos_h23_found "dos_h23_found_"

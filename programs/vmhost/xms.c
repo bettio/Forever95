@@ -230,8 +230,8 @@ static uint32_t doubleword(const uint8_t *bytes)
  * One end of a move: a handle and an offset into its block, or handle 0 and
  * a real-mode address. @p bad_handle and @p bad_offset are the errors that
  * end's are. Windows 95 answered the first of a destination that began inside
- * its block and ran past the end (PROVISIONAL for a source, and for
- * conventional memory's end).
+ * its block and ran past the end (PROVISIONAL for a source, for an offset
+ * that is the block's very end, and for conventional memory's end).
  */
 static uint8_t move_end(DosXms *xms, const uint8_t *end, uint32_t size, uint8_t bad_handle,
                         uint8_t bad_offset, uint32_t *linear_out)

@@ -233,6 +233,7 @@ dos_unhook_all_ endp
 
         public  dos_h08_, dos_h09_, dos_h15_, dos_h1b_, dos_h1c_, dos_h23_, dos_h24_, dos_hmouse_
         public  dos_h74_, dos_h23_clear_, dos_h23_carry_, dos_h23_found_, dos_h23_asks_
+        public  dos_h21_
 ; INT 8, 1Bh and 1Ch: counted, then chained.
 dos_h08_ proc   far
         push    ds
@@ -266,6 +267,13 @@ dos_h74_ proc   far
         pop     ds
         jmp     dword ptr cs:old_vectors+74h*4
 dos_h74_ endp
+
+; INT 21h as a resident program chains it: its own compare leaves CF set and ZF clear, and its
+; jump the caller's frame as it was.
+dos_h21_ proc   far
+        cmp     ah, 0FFh
+        jmp     dword ptr cs:old_vectors+21h*4
+dos_h21_ endp
 
 ; INT 9: the byte port 60h holds is kept, then the handler before it runs as it would have.
 dos_h09_ proc   far
