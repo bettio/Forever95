@@ -36736,6 +36736,7 @@ forever95_add_qemu_test(
     NAME component.tcpip_sockets
     APP "${FOREVER95_COMPONENT_TEST_APP}"
     ALSO_CPU 486
+    TIMEOUT 30
     SYSTEM netsockets
     LABELS "component;tcpip"
     EXPECT
