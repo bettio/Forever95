@@ -20,6 +20,7 @@
 #include "libk.h"
 #include "phys.h"
 #include "physmap.h"
+#include "thread.h"
 
 /* Region objects, and the DCs' and windows' regions to come. */
 #define REGION_BODIES 384U
@@ -32,6 +33,9 @@
 typedef struct RegionBody
 {
     bool held;
+    /* For one that goes with a local of a running call: where that is, and whose thread's. */
+    uint32_t local;
+    uint32_t tid;
     GuiRgn rgn;
     RECT in_place[REGION_IN_PLACE];
     bool paged;
@@ -39,6 +43,9 @@ typedef struct RegionBody
 } RegionBody;
 
 static RegionBody bodies[REGION_BODIES];
+
+/* How many of them go with a local. */
+static uint32_t locals;
 
 static PhysAllocator *pages;
 
@@ -50,11 +57,6 @@ static void unpage(RegionBody *body)
     }
 
     gui_rgn_init(&body->rgn, body->in_place, REGION_IN_PLACE);
-}
-
-void user32_region_init(PhysAllocator *allocator)
-{
-    pages = allocator;
 }
 
 static RegionBody *body_of(uint32_t region)
@@ -92,6 +94,10 @@ void user32_region_free(uint32_t region)
 
     unpage(body);
     body->held = false;
+    if (body->local != 0) {
+        body->local = 0;
+        locals--;
+    }
 }
 
 GuiRgn *user32_region(uint32_t region)
@@ -136,6 +142,73 @@ static bool reserve(RegionBody *body, uint32_t count)
     gui_rgn_init(&body->rgn, phys_to_virt(range.base), bytes / (uint32_t) sizeof(RECT));
 
     return true;
+}
+
+void user32_regions_left(uint32_t tid, uint32_t address)
+{
+    for (uint32_t region = 1; locals != 0 && region <= REGION_BODIES; region++) {
+        const RegionBody *body = &bodies[region - 1];
+
+        if (body->held && body->local != 0 && body->tid == tid && body->local < address) {
+            user32_region_free(region);
+        }
+    }
+}
+
+/* The older room of a region, and that of any whose place on the stack it has taken. */
+static void free_replaced(const GuiRegion *region)
+{
+    uint32_t local = (uint32_t) (uintptr_t) region;
+
+    for (uint32_t index = 0; locals != 0 && index < REGION_BODIES; index++) {
+        const RegionBody *body = &bodies[index];
+
+        if (body->held && body->local < local + sizeof(GuiRegion) &&
+            local < body->local + sizeof(GuiRegion) && body->rgn.rects != region->given) {
+            user32_region_free(index + 1);
+        }
+    }
+}
+
+/*
+ * Room for a visible region's pieces (ADR-674). The region is a local of a
+ * kernel call, which only leaves it behind, and which may never come back:
+ * a program can end inside a message the call sent. So the room is the
+ * thread's, and goes when the call returns or the thread ends. A call can
+ * last as long as a dialog box, so it also goes when the region asks again,
+ * or another one that lies where it was: a thread never holds room for more
+ * regions than its stack does. One that is not on the running thread's
+ * stack would outlive its room, and gets none.
+ */
+static RECT *region_room(const GuiRegion *region, uint32_t rects)
+{
+    const Thread *thread = thread_current();
+    uint32_t local = (uint32_t) (uintptr_t) region;
+
+    if (thread == NULL || local < thread->kernel_stack.base || local >= thread->kernel_stack.top) {
+        return NULL;
+    }
+
+    free_replaced(region);
+
+    uint32_t room = user32_region_new();
+    RegionBody *body = body_of(room);
+
+    if (body == NULL || !reserve(body, rects)) {
+        user32_region_free(room);
+        return NULL;
+    }
+    body->local = local;
+    body->tid = thread->tid;
+    locals++;
+
+    return body->rgn.rects;
+}
+
+void user32_region_init(PhysAllocator *allocator)
+{
+    pages = allocator;
+    gui_region_set_room(region_room);
 }
 
 static bool copy_into(RegionBody *out, const GuiRgn *source)

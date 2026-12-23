@@ -958,13 +958,13 @@ static void subtract_siblings_above(GuiWindows *windows, const GuiWindow *window
     }
 }
 
-void gui_window_visible_region(GuiWindows *windows, const GuiWindow *window, RECT screen,
+void gui_window_visible_region(GuiWindows *windows, const GuiWindow *window, RECT limit,
                                GuiRegion *region_out)
 {
-    gui_window_visible_region_flags(windows, window, screen, GUI_VISIBLE_STYLES, region_out);
+    gui_window_visible_region_flags(windows, window, limit, GUI_VISIBLE_STYLES, region_out);
 }
 
-void gui_window_visible_region_flags(GuiWindows *windows, const GuiWindow *window, RECT screen,
+void gui_window_visible_region_flags(GuiWindows *windows, const GuiWindow *window, RECT limit,
                                      uint32_t flags, GuiRegion *region_out)
 {
     RECT nothing = {0, 0, 0, 0};
@@ -975,7 +975,7 @@ void gui_window_visible_region_flags(GuiWindows *windows, const GuiWindow *windo
         return;
     }
 
-    RECT rect = gui_rect_intersect(window->window, screen);
+    RECT rect = gui_rect_intersect(window->window, limit);
     const GuiWindow *node = window;
 
     for (const GuiWindow *parent = gui_window_parent(windows, node); parent != NULL;

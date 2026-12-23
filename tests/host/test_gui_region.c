@@ -6,10 +6,12 @@
 
 #include "host_test.h"
 
+#include <string.h>
+
 #include "gui_region.h"
 
-/* Twice a region's capacity of slits: always more pieces than it holds. */
-#define FIELD (4 * (int32_t) GUI_REGION_CAPACITY)
+/* Twice as many slits as a region holds itself: always more pieces than that. */
+#define FIELD (4 * (int32_t) GUI_REGION_OWN)
 
 static bool rects_overlap(const GuiRegion *region)
 {
@@ -24,6 +26,19 @@ static bool rects_overlap(const GuiRegion *region)
     }
 
     return false;
+}
+
+static uint32_t area_of(const GuiRegion *region)
+{
+    uint32_t area = 0;
+
+    for (uint32_t index = 0; index < region->count; index++) {
+        RECT rect = region->rects[index];
+
+        area += (uint32_t) ((rect.right - rect.left) * (rect.bottom - rect.top));
+    }
+
+    return area;
 }
 
 static void test_rects(void)
@@ -80,8 +95,9 @@ static void test_subtract(void)
 
 /*
  * Scene E, on the host: a window under many narrow ones needs more pieces
- * than a region holds. Whatever was dropped, no pixel the region still
- * claims may lie under a window above or outside the window itself.
+ * than a region holds itself, and there is no room to be had. Whatever was
+ * dropped, no pixel the region still claims may lie under a window above or
+ * outside the window itself.
  */
 static void test_fragmented(void)
 {
@@ -119,10 +135,130 @@ static void test_fragmented(void)
     }
 
     host_expect("the region overflowed", region.dropped > 0);
-    host_expect("and stayed within its capacity", region.count <= GUI_REGION_CAPACITY);
+    host_expect("and stayed within its capacity", region.count <= GUI_REGION_OWN);
     host_expect("its pieces never overlap", !rects_overlap(&region));
     host_expect("and it never widened", !widened);
     host_expect("but still holds something", kept > 0);
+}
+
+/* Room as the kernel gives it: what a region had stays good while it copies its pieces over. */
+#define ROOM_RECTS 4096U
+#define ROOMS 4U
+
+static RECT rooms[ROOMS][ROOM_RECTS];
+static uint32_t rooms_given;
+
+static RECT *room_for(const GuiRegion *region, uint32_t rects)
+{
+    RECT *room = rooms[rooms_given % ROOMS];
+
+    (void) region;
+    if (rects > ROOM_RECTS) {
+        return NULL;
+    }
+    rooms_given++;
+    for (uint32_t index = 0; index < ROOM_RECTS; index++) {
+        room[index] = (RECT) {-1, -1, FIELD + 1, FIELD + 1};
+    }
+
+    return room;
+}
+
+/* Whether a region holds, of a rectangle, what is in none of the slits, and nothing else. */
+static bool between(const GuiRegion *region, RECT inside, const RECT *slits, uint32_t count)
+{
+    static bool held[FIELD][FIELD];
+
+    memset(held, 0, sizeof(held));
+    for (uint32_t index = 0; index < region->count; index++) {
+        RECT rect = region->rects[index];
+
+        if (!gui_rect_equal(gui_rect_intersect(rect, inside), rect)) {
+            return false;
+        }
+        for (int32_t y = rect.top; y < rect.bottom; y++) {
+            for (int32_t x = rect.left; x < rect.right; x++) {
+                if (held[y][x]) {
+                    return false;
+                }
+                held[y][x] = true;
+            }
+        }
+    }
+    for (int32_t y = inside.top; y < inside.bottom; y++) {
+        for (int32_t x = inside.left; x < inside.right; x++) {
+            bool slit = false;
+
+            for (uint32_t index = 0; index < count && !slit; index++) {
+                slit = x >= slits[index].left && x < slits[index].right && y >= slits[index].top &&
+                       y < slits[index].bottom;
+            }
+            if (held[y][x] == slit) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+/*
+ * The same field with room to be had: a region grows as often as its pieces
+ * need, whole each time, and so do one made from it and one added to; and it
+ * is handed out in parts that need no room of their own.
+ */
+static void test_room(void)
+{
+    RECT whole = {0, 0, FIELD, FIELD};
+    RECT corner = {3, 5, FIELD - 40, FIELD - 9};
+    RECT slits[FIELD / 2];
+    GuiRegion region;
+    GuiRegion part;
+    uint32_t from = 0;
+    uint32_t parts = 0;
+    uint32_t area = 0;
+
+    gui_region_set_room(room_for);
+    rooms_given = 0;
+    gui_region_init(&region, whole);
+    for (uint32_t index = 0; index < FIELD / 2; index++) {
+        int32_t x = (int32_t) index * 2;
+
+        slits[index] = (RECT) {x, 1 + (int32_t) (index % 3), x + 1, FIELD - (int32_t) (index % 5)};
+        gui_region_subtract(&region, slits[index]);
+    }
+    host_expect("with room nothing is dropped",
+                region.dropped == 0 && region.count > 2U * GUI_REGION_OWN);
+    host_expect("having grown more than once", rooms_given > 1);
+    host_expect("the field between the slits, each pixel once",
+                between(&region, whole, slits, FIELD / 2));
+
+    while (from < region.count) {
+        from = gui_region_cut(&part, &region, from, corner);
+        host_expect("a part needs no room",
+                    part.given == NULL && part.dropped == 0 && part.count <= GUI_REGION_OWN);
+        area += area_of(&part);
+        parts++;
+    }
+    host_expect("in as few parts as hold it",
+                parts == (region.count + GUI_REGION_OWN - 1U) / GUI_REGION_OWN);
+
+    gui_region_inside(&part, &region, corner);
+    host_expect("what lies inside a rectangle", between(&part, corner, slits, FIELD / 2));
+    host_expect("the parts are all of it", area == area_of(&part));
+
+    gui_region_add(&region, (RECT) {0, 0, FIELD, 10});
+    gui_region_subtract(&region, (RECT) {0, 0, FIELD, 8});
+    host_expect("added to and cut again",
+                region.dropped == 0 && gui_region_contains(&region, 0, 8) &&
+                    gui_region_contains(&region, 2, 9) && !gui_region_contains(&region, 2, 10) &&
+                    !gui_region_contains(&region, 1, 7) && !rects_overlap(&region));
+
+    gui_region_init(&region, whole);
+    host_expect("made anew, it is one piece in itself",
+                region.count == 1 && region.given == NULL && region.rects == region.own);
+
+    gui_region_set_room(NULL);
 }
 
 /*
@@ -234,19 +370,6 @@ static void test_rect_subtract(void)
                 same(gui_rect_subtract((RECT) {50, 40, 10, 10}, a), 0, 0, 0, 0));
 }
 
-static uint32_t area_of(const GuiRegion *region)
-{
-    uint32_t area = 0;
-
-    for (uint32_t index = 0; index < region->count; index++) {
-        RECT rect = region->rects[index];
-
-        area += (uint32_t) ((rect.right - rect.left) * (rect.bottom - rect.top));
-    }
-
-    return area;
-}
-
 /* A strip and the update a scroll carried below it, as Q30DRAW's scr_pending leaves them. */
 static void test_around(void)
 {
@@ -281,6 +404,7 @@ void test_gui_region(void)
     test_around();
     test_subtract();
     test_fragmented();
+    test_room();
     test_box_face();
     test_grid_face();
     test_rect_subtract();

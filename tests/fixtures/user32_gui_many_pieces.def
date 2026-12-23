@@ -1,0 +1,18 @@
+LIBRARY USER32.dll
+EXPORTS
+BeginDeferWindowPos@4
+BeginPaint@8
+CreateWindowExA@48
+DefWindowProcA@16
+DeferWindowPos@32
+DispatchMessageA@4
+EndDeferWindowPos@4
+EndPaint@8
+FillRect@12
+GetDC@4
+InvalidateRect@12
+MoveWindow@24
+PeekMessageA@20
+RegisterClassA@4
+ReleaseDC@8
+UpdateWindow@4

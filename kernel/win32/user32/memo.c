@@ -588,8 +588,7 @@ static void draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool whole)
     GuiRegion lines;
 
     user32_visible(window, dc->clip, &visible);
-    lines = visible;
-    gui_region_intersect(&lines, screen);
+    gui_region_inside(&lines, &visible, screen);
 
     user32_draw_begin(&visible);
     if (!fill.hollow) {
@@ -640,8 +639,7 @@ static void print_into(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     if (!user32_dc_visible(dc, limit, &visible)) {
         return;
     }
-    lines = visible;
-    gui_region_intersect(&lines, screen);
+    gui_region_inside(&lines, &visible, screen);
 
     user32_dc_begin(dc, &visible);
     user32_edit_draw_border(surface, &visible, window, client);

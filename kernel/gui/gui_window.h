@@ -756,7 +756,8 @@ uint32_t gui_window_depth(const GuiWindows *windows, const GuiWindow *window);
  * they repaint. Empty for a window that is not shown. Computed afresh on
  * each call, since any callback may move or destroy what is above.
  *
- * @param screen The screen's rectangle
+ * @param limit The screen's rectangle, or the part of it that is asked
+ *        about: a region of fewer pieces, and made sooner
  */
 /* What clips a visible region: the window's own styles, or a DC's flags (GetDCEx). */
 #define GUI_VISIBLE_STYLES 0U
@@ -770,10 +771,10 @@ uint32_t gui_window_depth(const GuiWindows *windows, const GuiWindow *window);
  *        GUI_VISIBLE_EXPLICIT is set (GetDCEx's DCX_CLIPSIBLINGS and
  *        DCX_CLIPCHILDREN, Q36RGN dcex)
  */
-void gui_window_visible_region_flags(GuiWindows *windows, const GuiWindow *window, RECT screen,
+void gui_window_visible_region_flags(GuiWindows *windows, const GuiWindow *window, RECT limit,
                                      uint32_t flags, GuiRegion *region_out);
 
-void gui_window_visible_region(GuiWindows *windows, const GuiWindow *window, RECT screen,
+void gui_window_visible_region(GuiWindows *windows, const GuiWindow *window, RECT limit,
                                GuiRegion *region_out);
 
 /**

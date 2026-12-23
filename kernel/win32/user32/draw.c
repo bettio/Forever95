@@ -555,16 +555,18 @@ void user32_draw_text_face(GfxSurface *surface, const GuiRegion *visible, const 
 {
     GfxFace measured = *face;
     GuiTextMetrics metrics = face_metrics(&measured);
-    GuiRegion clip = *visible;
+    const GuiRegion *clip = visible;
+    GuiRegion inside;
 
     if (length > GUI_DRAW_TEXT_SIZE) {
         length = GUI_DRAW_TEXT_SIZE;
     }
     if ((gui_draw_text_flags(format) & GUI_DT_NOCLIP) == 0) {
-        gui_region_intersect(&clip, rect);
+        gui_region_inside(&inside, visible, rect);
+        clip = &inside;
     }
     gui_draw_text_layout(text, length, format, rect, &metrics, &label_laid);
-    paint_laid(surface, &clip, &measured, &label_laid, rect.left, rect.top, color, NULL);
+    paint_laid(surface, clip, &measured, &label_laid, rect.left, rect.top, color, NULL);
 }
 
 /*

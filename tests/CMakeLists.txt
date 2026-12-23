@@ -20873,6 +20873,45 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A window under a hundred and twenty small ones: more pieces of it show
+    # than a visible region holds in itself (ADR-674). Every pixel of it, once
+    # painted, drawn into through a clip and moved; and the memory its pieces
+    # take given back, though the program ends inside a message.
+    forever95_build_pe_fixture(
+        NAME app_gui_many_pieces
+        SOURCE app_gui_many_pieces.c
+        DEF kernel32_gui_many_pieces.def
+        LIBRARIES
+            user32_gui_many_pieces.def
+            gdi32_gui_many_pieces.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_many_pieces_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.many_pieces
+        SUITE w95t.run
+        APP "${gui_many_pieces_fixture}"
+        LABELS "gui;win32"
+        ALSO_CPU 486
+        EXPECT
+            "APP_STDOUT: painted whole yes"
+            "APP_STDOUT: drawn into through a clip yes"
+            "APP_STDOUT: painted again yes"
+            "APP_STDOUT: moved yes"
+            "APP_STDOUT: many moves in one call yes"
+            "APP_STDOUT: and still whole yes"
+            "APP_STDOUT: regions to be had yes"
+            "APP_STDOUT: as many after as before yes"
+            "APP_STDOUT: ended inside a message yes"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A control bar hidden and shown again as MFC's RecalcLayout does it, its
     # dock given its height back as the tool dock beside gives back the room
     # it took: the bar is painted whole where the tool dock had been too.

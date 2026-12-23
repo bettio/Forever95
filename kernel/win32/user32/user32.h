@@ -835,6 +835,15 @@ void user32_release_thread(uint32_t tid);
  */
 void user32_thread_ended(uint32_t tid);
 
+/**
+ * @brief A thread has left its kernel stack below an address behind
+ *
+ * The room that visible regions there were given goes with them (ADR-674):
+ * at the end of a call, whose locals all lie below its trap frame, and at
+ * the thread's end, whose calls may never return.
+ */
+void user32_regions_left(uint32_t tid, uint32_t address);
+
 /* An exclusive DirectDraw program's screen (M4, exclusive.c): its private calls, and the
  * work the window system leaves for the gate, done before a call when pending. */
 uint32_t user32_display_call(uint32_t id, uint32_t ecx, uint32_t edx, uint32_t ebx);

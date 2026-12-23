@@ -3677,13 +3677,13 @@ static void carry_bits(GuiWindow *window, RECT old, const GuiRegion *shown_befor
     uint32_t count = 0;
 
     user32_visible_whole(window, window->window, &shown_now);
-    missing = shown_now;
+    gui_region_inside(&missing, &shown_now, window->window);
 
     for (uint32_t index = 0; index < shown_before->count; index++) {
         RECT to = gui_rect_offset(shown_before->rects[index], dx, dy);
-        GuiRegion landing = shown_now;
+        GuiRegion landing;
 
-        gui_region_intersect(&landing, to);
+        gui_region_inside(&landing, &shown_now, to);
         for (uint32_t part = 0; part < landing.count && count < CARRIED_PIECES; part++) {
             RECT target = landing.rects[part];
 
@@ -3700,11 +3700,9 @@ static void carry_bits(GuiWindow *window, RECT old, const GuiRegion *shown_befor
         RECT bounds = gui_region_bounds(&missing);
 
         user32_invalidate(window, bounds, true, true);
-        GuiRegion frame = missing;
-
-        gui_region_subtract(&frame, window->client);
+        gui_region_subtract(&missing, window->client);
         /* A child hears of its frame even when it has none (Q19DRAW, swp_child_move). */
-        if (!gui_region_is_empty(&frame) || window->parent != 0) {
+        if (!gui_region_is_empty(&missing) || window->parent != 0) {
             window->frame_dirty = true;
             window->frame_area = gui_rect_union(window->frame_area, bounds);
         }
@@ -3916,14 +3914,14 @@ static void carry_client(GuiWindow *window, RECT old_client, const GuiRegion *sh
 
     user32_visible_whole(window, window->window, &shown_now);
     gui_region_intersect(&shown_now, client);
-    missing = shown_now;
+    gui_region_inside(&missing, &shown_now, client);
 
     for (uint32_t index = 0; index < shown_before->count; index++) {
         RECT to =
             gui_rect_offset(gui_rect_intersect(shown_before->rects[index], old_client), dx, dy);
-        GuiRegion landing = shown_now;
+        GuiRegion landing;
 
-        gui_region_intersect(&landing, gui_rect_intersect(to, kept));
+        gui_region_inside(&landing, &shown_now, gui_rect_intersect(to, kept));
         for (uint32_t part = 0; part < landing.count && count < CARRIED_PIECES; part++) {
             RECT target = landing.rects[part];
 

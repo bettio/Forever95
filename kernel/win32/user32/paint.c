@@ -40,8 +40,8 @@ void user32_visible(const GuiWindow *window, RECT limit, GuiRegion *region_out)
         return;
     }
 
-    gui_window_visible_region(&user32_desktop()->windows, window, screen_rect(surface), region_out);
-    gui_region_intersect(region_out, limit);
+    gui_window_visible_region(&user32_desktop()->windows, window,
+                              gui_rect_intersect(screen_rect(surface), limit), region_out);
 }
 
 void user32_visible_whole(const GuiWindow *window, RECT limit, GuiRegion *region_out)
@@ -55,9 +55,9 @@ void user32_visible_whole(const GuiWindow *window, RECT limit, GuiRegion *region
         return;
     }
 
-    gui_window_visible_region_flags(&user32_desktop()->windows, window, screen_rect(surface), flags,
+    gui_window_visible_region_flags(&user32_desktop()->windows, window,
+                                    gui_rect_intersect(screen_rect(surface), limit), flags,
                                     region_out);
-    gui_region_intersect(region_out, limit);
 }
 
 /*
@@ -263,9 +263,9 @@ bool user32_dc_visible(const GuiDc *dc, RECT limit, GuiRegion *region_out)
         return true;
     }
 
-    gui_window_visible_region_flags(&user32_desktop()->windows, window, screen_rect(surface),
+    gui_window_visible_region_flags(&user32_desktop()->windows, window,
+                                    gui_rect_intersect(screen_rect(surface), within),
                                     dc->visible_flags, region_out);
-    gui_region_intersect(region_out, within);
 
     return true;
 }
@@ -325,32 +325,35 @@ void user32_parts_begin(User32Parts *parts, const GuiDc *dc, const GuiRegion *vi
     parts->visible = visible;
     parts->clip = dc_clip(dc, &parts->owned);
     parts->round = 0;
+    parts->from = 0;
 }
 
 /*
- * A visible region cut by one rectangle of the clip at a time, so a clip of
- * any size is drawn through whole, where cutting the visible region by all
- * of it at once could run out of room for pieces.
+ * A visible region cut by one rectangle of the clip at a time, and no more
+ * of its pieces than fit in place, so that a clip and a region of any size
+ * are drawn through whole and a part needs no room of its own.
  */
 const GuiRegion *user32_parts_next(User32Parts *parts)
 {
     static GuiRegion part;
-    uint32_t round = parts->round++;
 
     if (parts->clip == NULL) {
-        return round == 0 ? parts->visible : NULL;
+        return parts->round++ == 0 ? parts->visible : NULL;
     }
-    if (round >= parts->clip->count) {
+    if (parts->round >= parts->clip->count) {
         user32_region_free(parts->owned);
         parts->owned = 0;
         return NULL;
     }
 
     RECT rect =
-        gui_rect_offset(parts->clip->rects[round], parts->dc->origin_x, parts->dc->origin_y);
+        gui_rect_offset(parts->clip->rects[parts->round], parts->dc->origin_x, parts->dc->origin_y);
 
-    part = *parts->visible;
-    gui_region_intersect(&part, rect);
+    parts->from = gui_region_cut(&part, parts->visible, parts->from, rect);
+    if (parts->from == parts->visible->count) {
+        parts->from = 0;
+        parts->round++;
+    }
 
     return &part;
 }
@@ -1996,7 +1999,7 @@ static void uncover_into(const GuiCall *call, RECT area, uint32_t gone, bool low
          * again, with WM_NCPAINT(1) (Q15NCWIN, restore); part of one, the
          * part.
          */
-        frame = shown;
+        gui_region_inside(&frame, &shown, window->window);
         gui_region_subtract(&frame, window->client);
         RECT held = gui_rect_intersect(area, window->window);
 

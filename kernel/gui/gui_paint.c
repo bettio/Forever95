@@ -144,10 +144,10 @@ static void paint_pattern(GfxSurface *surface, const uint8_t pattern[GUI_PATTERN
 void gui_paint_desktop(GfxSurface *surface, const GuiRegion *area, const GuiWallpaper *wallpaper,
                        RECT laid)
 {
-    GuiRegion visible = *area;
+    GuiRegion visible;
     RECT screen = screen_of(surface);
 
-    gui_region_intersect(&visible, screen);
+    gui_region_inside(&visible, area, screen);
     gui_paint_fill(surface, &visible, screen, gui_system_color(GUI_COLOR_BACKGROUND));
     for (uint32_t index = 0; wallpaper != NULL && wallpaper->patterned && index < visible.count;
          index++) {

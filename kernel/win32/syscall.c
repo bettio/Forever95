@@ -713,11 +713,42 @@ static bool unwound_past_call(const Thread *caller, const TrapFrame *frame, uint
            esp - caller->stack_base < caller->stack_size;
 }
 
+/* A system DLL's call: its arguments copied, its body run. */
+static void serve_export(TrapFrame *frame, uint32_t id)
+{
+    SyscallBody body;
+    uint32_t arg_bytes;
+
+    if (!find_body(id, &body, &arg_bytes)) {
+        refuse(id);
+    }
+
+    /* Above the return address the program's call pushed on its way into the thunk. */
+    uint32_t arguments_at = trap_frame_interrupted_esp(frame) + sizeof(uint32_t);
+    uint32_t arguments[SYSCALL_MAX_ARG_BYTES / sizeof(uint32_t)];
+    const VmSpace *space = process_space();
+
+    if (space == NULL || !user_copy_from(space, arguments, arguments_at, arg_bytes)) {
+        process_abort("syscall stack");
+    }
+
+    /*
+     * A call into the program made while serving this one nests another. The
+     * frame is the thread's: another thread may run and make calls of its own
+     * before this one returns.
+     */
+    Thread *thread = thread_current();
+    TrapFrame *outer = thread->serving;
+
+    dispatched++;
+    thread->serving = frame;
+    frame->eax = syscall_invoke(body, arguments, arg_bytes);
+    thread->serving = outer;
+}
+
 void syscall_dispatch(TrapFrame *frame)
 {
     uint32_t id = frame->eax;
-    SyscallBody body;
-    uint32_t arg_bytes;
 
     count_origin(frame);
 
@@ -767,34 +798,14 @@ void syscall_dispatch(TrapFrame *frame)
 
     if (id / SYSCALL_NAMESPACE_SIZE == SYSCALL_PRIVATE_NAMESPACE) {
         serve_private(frame, id);
-        return;
+    } else {
+        serve_export(frame, id);
     }
 
-    if (!find_body(id, &body, &arg_bytes)) {
-        refuse(id);
-    }
-
-    /* Above the return address the program's call pushed on its way into the thunk. */
-    uint32_t arguments_at = trap_frame_interrupted_esp(frame) + sizeof(uint32_t);
-    uint32_t arguments[SYSCALL_MAX_ARG_BYTES / sizeof(uint32_t)];
-    const VmSpace *space = process_space();
-
-    if (space == NULL || !user_copy_from(space, arguments, arguments_at, arg_bytes)) {
-        process_abort("syscall stack");
-    }
-
-    /*
-     * A call into the program made while serving this one nests another. The
-     * frame is the thread's: another thread may run and make calls of its own
-     * before this one returns.
-     */
-    Thread *thread = thread_current();
-    TrapFrame *outer = thread->serving;
-
-    dispatched++;
-    thread->serving = frame;
-    frame->eax = syscall_invoke(body, arguments, arg_bytes);
-    thread->serving = outer;
+#ifdef CONFIG_GUI
+    /* The call's locals are gone, and with them what its visible regions were given (ADR-674). */
+    user32_regions_left(caller->tid, (uint32_t) (uintptr_t) frame);
+#endif
 }
 
 TrapFrame *syscall_frame(void)

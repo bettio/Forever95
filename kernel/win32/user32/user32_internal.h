@@ -1135,9 +1135,9 @@ void user32_dc_dropped(void *context, const GuiDc *state);
 
 /*
  * Drawing through a DC's clip (paint.c): the parts of a visible region the
- * clip allows, one rectangle of the clip at a time; with no clip, the
- * visible region once. Begin before an interruptible section; each part is
- * good until the next.
+ * clip allows, one rectangle of the clip and so many pieces of the region at
+ * a time; with no clip, the visible region once. Begin before an
+ * interruptible section; each part is good until the next.
  */
 typedef struct User32Parts
 {
@@ -1146,7 +1146,9 @@ typedef struct User32Parts
     const GuiRgn *clip;
     /* The two clips' common part, made for this walk and freed at its end. */
     uint32_t owned;
+    /* The rectangle of the clip the walk is at, and the piece of the region. */
     uint32_t round;
+    uint32_t from;
 } User32Parts;
 
 void user32_parts_begin(User32Parts *parts, const GuiDc *dc, const GuiRegion *visible);

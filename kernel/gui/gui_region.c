@@ -122,9 +122,19 @@ RECT gui_rect_subtract(RECT rest, RECT taken)
     return rest;
 }
 
+static gui_region_room_t more_room;
+
+void gui_region_set_room(gui_region_room_t room)
+{
+    more_room = room;
+}
+
 void gui_region_init(GuiRegion *region, RECT rect)
 {
+    region->rects = region->own;
     region->count = 0;
+    region->room = GUI_REGION_OWN;
+    region->given = NULL;
     region->dropped = 0;
 
     if (!gui_rect_is_empty(rect)) {
@@ -186,26 +196,80 @@ static void coalesce(RECT *pieces, uint32_t *count)
     }
 }
 
-/*
- * A piece kept, or dropped when even the pieces kept so far, joined where
- * they can be, leave no room: a dialog's face round a dozen controls needs
- * more than its room only as the cuts leave it (Paint's Save As box, its
- * gaps unpainted until its pieces were joined).
- */
-static void keep(RECT *pieces, uint32_t *count, uint32_t capacity, uint32_t *dropped, RECT piece)
+/* A region's next pieces, made beside the ones they are made from. */
+typedef struct Making
 {
+    GuiRegion *region;
+    RECT *pieces;
+    uint32_t count;
+    RECT own[GUI_REGION_OWN];
+} Making;
+
+static void making_begin(Making *making, GuiRegion *region)
+{
+    making->region = region;
+    making->count = 0;
+    making->pieces = making->own;
+    if (region->given != NULL) {
+        making->pieces =
+            region->rects == region->given ? region->given + region->room : region->given;
+    }
+}
+
+static void making_end(Making *making)
+{
+    GuiRegion *region = making->region;
+
+    if (region->given != NULL) {
+        region->rects = making->pieces;
+    } else {
+        memcpy(region->rects, making->pieces, making->count * sizeof(RECT));
+    }
+    region->count = making->count;
+}
+
+/* Twice the room, the region's pieces and the ones being made both moved there. */
+static bool grow(Making *making)
+{
+    GuiRegion *region = making->region;
+    uint32_t room = region->room * 2U;
+    RECT *given = more_room != NULL ? more_room(region, room * 2U) : NULL;
+
+    if (given == NULL) {
+        return false;
+    }
+
+    memcpy(given, region->rects, region->count * sizeof(RECT));
+    memcpy(given + room, making->pieces, making->count * sizeof(RECT));
+    region->rects = given;
+    region->given = given;
+    region->room = room;
+    making->pieces = given + room;
+
+    return true;
+}
+
+/*
+ * A piece kept. Before a region asks for room its pieces are joined where
+ * they can be: a dialog's face round a dozen controls needs more than the
+ * region holds itself only as the cuts leave it (Paint's Save As box).
+ */
+static void keep(Making *making, RECT piece)
+{
+    GuiRegion *region = making->region;
+
     if (gui_rect_is_empty(piece)) {
         return;
     }
-    if (*count == capacity) {
-        coalesce(pieces, count);
+    if (making->count == region->room && region->given == NULL) {
+        coalesce(making->pieces, &making->count);
     }
-    if (*count == capacity) {
-        (*dropped)++;
+    if (making->count == region->room && !grow(making)) {
+        region->dropped++;
         return;
     }
 
-    pieces[(*count)++] = piece;
+    making->pieces[making->count++] = piece;
 }
 
 /*
@@ -213,47 +277,81 @@ static void keep(RECT *pieces, uint32_t *count, uint32_t capacity, uint32_t *dro
  * it, and the parts left and right of it between them. They never overlap,
  * so neither does the region.
  */
+static void keep_around(Making *making, RECT piece, RECT rect)
+{
+    RECT cut = gui_rect_intersect(piece, rect);
+
+    if (gui_rect_is_empty(cut)) {
+        keep(making, piece);
+        return;
+    }
+
+    RECT above = {piece.left, piece.top, piece.right, cut.top};
+    RECT below = {piece.left, cut.bottom, piece.right, piece.bottom};
+    RECT left = {piece.left, cut.top, cut.left, cut.bottom};
+    RECT right = {cut.right, cut.top, piece.right, cut.bottom};
+
+    keep(making, above);
+    keep(making, below);
+    keep(making, left);
+    keep(making, right);
+}
+
 void gui_region_subtract(GuiRegion *region, RECT rect)
 {
-    RECT pieces[GUI_REGION_CAPACITY];
-    uint32_t count = 0;
+    Making making;
 
     if (gui_rect_is_empty(rect)) {
         return;
     }
 
+    making_begin(&making, region);
     for (uint32_t index = 0; index < region->count; index++) {
-        RECT piece = region->rects[index];
-        RECT cut = gui_rect_intersect(piece, rect);
-
-        if (gui_rect_is_empty(cut)) {
-            keep(pieces, &count, GUI_REGION_CAPACITY, &region->dropped, piece);
-            continue;
-        }
-
-        RECT above = {piece.left, piece.top, piece.right, cut.top};
-        RECT below = {piece.left, cut.bottom, piece.right, piece.bottom};
-        RECT left = {piece.left, cut.top, cut.left, cut.bottom};
-        RECT right = {cut.right, cut.top, piece.right, cut.bottom};
-
-        keep(pieces, &count, GUI_REGION_CAPACITY, &region->dropped, above);
-        keep(pieces, &count, GUI_REGION_CAPACITY, &region->dropped, below);
-        keep(pieces, &count, GUI_REGION_CAPACITY, &region->dropped, left);
-        keep(pieces, &count, GUI_REGION_CAPACITY, &region->dropped, right);
+        keep_around(&making, region->rects[index], rect);
     }
-
-    memcpy(region->rects, pieces, count * sizeof(RECT));
-    region->count = count;
+    making_end(&making);
 }
 
 void gui_region_add(GuiRegion *region, RECT rect)
 {
+    Making making;
+
     if (gui_rect_is_empty(rect)) {
         return;
     }
 
-    gui_region_subtract(region, rect);
-    keep(region->rects, &region->count, GUI_REGION_CAPACITY, &region->dropped, rect);
+    making_begin(&making, region);
+    for (uint32_t index = 0; index < region->count; index++) {
+        keep_around(&making, region->rects[index], rect);
+    }
+    keep(&making, rect);
+    making_end(&making);
+}
+
+void gui_region_inside(GuiRegion *region, const GuiRegion *source, RECT rect)
+{
+    Making making;
+
+    gui_region_init(region, (RECT) {0, 0, 0, 0});
+    making_begin(&making, region);
+    for (uint32_t index = 0; index < source->count; index++) {
+        keep(&making, gui_rect_intersect(source->rects[index], rect));
+    }
+    making_end(&making);
+    region->dropped += source->dropped;
+}
+
+uint32_t gui_region_cut(GuiRegion *part, const GuiRegion *region, uint32_t from, RECT rect)
+{
+    uint32_t left = region->count - from;
+    uint32_t taken = left < GUI_REGION_OWN ? left : GUI_REGION_OWN;
+
+    gui_region_init(part, (RECT) {0, 0, 0, 0});
+    memcpy(part->rects, region->rects + from, taken * sizeof(RECT));
+    part->count = taken;
+    gui_region_intersect(part, rect);
+
+    return from + taken;
 }
 
 bool gui_region_is_empty(const GuiRegion *region)
