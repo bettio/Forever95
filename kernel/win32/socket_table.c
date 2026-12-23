@@ -16,8 +16,7 @@
 #define OWNER_PLACE_MASK 0xFFFFU
 #define OWNER_COUNT_MAX 0xFFFFU
 
-_Static_assert(sizeof(Socket) * 0x40U <= SOCKET_PAGE_SIZE || sizeof(void *) != 4U,
-               "sixty-four sockets fit a page");
+_Static_assert(PER_PAGE *PAGES_MAX <= OWNER_PLACE_MASK + 1U, "every place has a number");
 
 static void *take_page(const SocketTable *table)
 {

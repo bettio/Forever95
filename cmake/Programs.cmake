@@ -14,7 +14,8 @@
 # NAME is the file name a boot module and a program find it by, such as
 # CONSOLE.EXE; DIRECTORY is its folder under programs/; RESOURCES a resource
 # script, there or made by the build, and RESOURCE_INPUTS the files it
-# names; HEADERS headers the build makes, which the sources include by name.
+# names; HEADERS headers from elsewhere, some made by the build, which the
+# sources include by name, or by a path below one of INCLUDES.
 #
 # LIBRARY makes it a DLL instead: EXPORTS is its .def of exports, with their
 # ordinals, IMAGE_BASE where it asks to be loaded, ENTRY its DllMain's
@@ -22,7 +23,7 @@
 function(forever95_build_program)
     cmake_parse_arguments(PROGRAM "CONSOLE;LIBRARY"
         "NAME;DIRECTORY;RESOURCES;OUT_VARIABLE;EXPORTS;IMAGE_BASE;ENTRY"
-        "SOURCES;IMPORTS;HEADERS;RESOURCE_INPUTS" ${ARGN})
+        "SOURCES;IMPORTS;INCLUDES;HEADERS;RESOURCE_INPUTS" ${ARGN})
 
     set(source_dir "${CMAKE_SOURCE_DIR}/programs/${PROGRAM_DIRECTORY}")
     set(build_dir "${CMAKE_BINARY_DIR}/programs/${PROGRAM_DIRECTORY}")
@@ -63,6 +64,9 @@ function(forever95_build_program)
          "${source_dir}/*.h")
     list(APPEND program_headers ${PROGRAM_HEADERS})
     set(made_includes "")
+    foreach(directory IN LISTS PROGRAM_INCLUDES)
+        list(APPEND made_includes -I "${directory}")
+    endforeach()
     foreach(header IN LISTS PROGRAM_HEADERS)
         get_filename_component(header_dir "${header}" DIRECTORY)
         list(APPEND made_includes -I "${header_dir}")

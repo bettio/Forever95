@@ -127,6 +127,11 @@ set(FOREVER95_W95T_REJECT
 #   SHOTS_RUNS the runs under local/shots whose pictures a PIXELS twin
 #          compares with, run11-explorer when none is named: for a probe's
 #          own shots, the run that took the reference's (ADR-234).
+#   NETWORK a network for a probe of WSOCK32.DLL's (ADR-704), whose own goes in
+#          the boot with the network process: alone, for one that talks to
+#          itself at 127.0.0.1, or peer, for one that needs the small network
+#          of tools/net_peer.py at the other end of the card's cable, as the
+#          reference machine had it.
 #   ABSENT_WINDOWS window classes the reference machine had on its screen and
 #          this one has no program for, such as Program Manager's (Progman)
 #          and the batch's console (tty): each SHOTS line that lists a
@@ -190,7 +195,7 @@ set(FOREVER95_W95T_OPEN_BRACKET "<F95-OPEN-BRACKET>")
 set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
 
 function(forever95_add_w95t_test id expected_sha256)
-    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW;SHELL;PIXELS;PAGE_ZERO" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;RTC;CASCADE;DISK;SLAVE_DRIVE;ENVIRONMENT;CD_MEDIA;INPUT_SCRIPT;INPUT_READY;REAL_TIME"
+    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW;SHELL;PIXELS;PAGE_ZERO" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;RTC;CASCADE;DISK;SLAVE_DRIVE;ENVIRONMENT;CD_MEDIA;INPUT_SCRIPT;INPUT_READY;REAL_TIME;NETWORK"
         "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LOCAL_WINDOWS;LABELS;DROP_SPANS;DROP_AFTER;INTERLEAVED;FAILED_CHECK;FAULTS;SHOTS_RUNS;REGISTRY;ABSENT_WINDOWS;CD"
         ${ARGN})
 
@@ -681,6 +686,20 @@ function(forever95_add_w95t_test id expected_sha256)
         endforeach()
         list(APPEND test_arguments SYSTEM ${system} LIBRARIES "${disk}")
         list(APPEND expect "CHECK: volume_offered PASS")
+    endif()
+
+    if(DEFINED W95T_NETWORK)
+        if(DEFINED W95T_DISK)
+            message(FATAL_ERROR "W95T ${id}: NETWORK goes without DISK yet")
+        endif()
+        if(W95T_NETWORK STREQUAL "peer")
+            list(APPEND test_arguments SYSTEM network NET peer)
+        else()
+            list(APPEND test_arguments SYSTEM network_alone)
+        endif()
+        list(APPEND test_arguments LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}")
+        list(APPEND W95T_LABELS net winsock)
+        list(APPEND expect "CHECK: network_offered PASS")
     endif()
 
     set(twin_arguments ${test_arguments})

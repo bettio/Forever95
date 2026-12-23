@@ -47,10 +47,10 @@ forever95_build_program(
     OUT_VARIABLE winspool_library)
 set(FOREVER95_WINSPOOL_LIBRARY "${winspool_library}" PARENT_SCOPE)
 
-# WSOCK32.DLL, ours, in ring 3: Winsock 1.1 as Windows 95 has it on a PC
-# without a network (ADR-673). Carried as a file on C:, never in the kernel's
-# image. It needs only KERNEL32, so both trees build it, where Windows 95's
-# loads.
+# WSOCK32.DLL, ours, in ring 3: Winsock 1.1 as Windows 95 has it (ADR-673,
+# ADR-704), over the kernel's private call for the network. Carried as a file
+# on C:, never in the kernel's image. It needs only KERNEL32, so both trees
+# build it, where Windows 95's loads.
 forever95_build_program(
     NAME WSOCK32.DLL
     DIRECTORY wsock32
@@ -58,8 +58,13 @@ forever95_build_program(
     EXPORTS wsock32.def
     IMAGE_BASE 0x7C6C0000
     ENTRY _DllMain@12
-    SOURCES wsock32.c sockets.c address.c names.c stubs.c
+    SOURCES wsock32.c network.c sockets.c transfer.c options.c select.c address.c names.c stubs.c
+            memory.c
     IMPORTS kernel32.def
+    INCLUDES "${CMAKE_SOURCE_DIR}/components/include"
+    HEADERS "${CMAKE_SOURCE_DIR}/components/include/forever95/net_call.h"
+            "${CMAKE_SOURCE_DIR}/components/include/forever95/net_protocol.h"
+            "${CMAKE_SOURCE_DIR}/components/include/forever95/net_terms.h"
     OUT_VARIABLE wsock32_library)
 set(FOREVER95_WSOCK32_LIBRARY "${wsock32_library}" PARENT_SCOPE)
 

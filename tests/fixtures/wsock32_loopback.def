@@ -1,0 +1,22 @@
+LIBRARY WSOCK32.dll
+EXPORTS
+accept@12
+bind@12
+closesocket@4
+connect@12
+getsockname@12
+ioctlsocket@12
+listen@8
+recv@16
+recvfrom@24
+select@20
+send@16
+sendto@24
+setsockopt@20
+socket@12
+WSACancelBlockingCall@0
+WSACleanup@0
+WSAGetLastError@0
+WSASetBlockingHook@4
+WSAStartup@8
+WSAUnhookBlockingHook@0

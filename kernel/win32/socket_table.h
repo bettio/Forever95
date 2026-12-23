@@ -40,14 +40,14 @@ typedef struct Socket
     bool dead;
     /* Its connection is cut when it is closed. */
     bool cut;
+    /* One that waits for several looked at it, and is to look again once it changes. */
+    bool watched;
     /* The newest that is known of it, its stamp 0 before there is anything. */
     NetReport known;
     /* What WSOCK32.DLL keeps with it (forever95/net_call.h). */
     uint32_t notes[NET_NOTES];
     /* The threads that wait for this one's state alone to change. */
     WaitQueue changed;
-    /* One that waits for several looked at it, and is to look again once it changes. */
-    bool watched;
     /* The next in the list of those the network process has still to close. */
     struct Socket *next_closing;
 } Socket;

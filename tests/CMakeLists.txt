@@ -14100,6 +14100,136 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|async\\|" "\\|done\\|"
         LABELS win32)
 
+    # Sockets on a PC with a network, as Windows 95 with TCP/IP has them
+    # (ADR-704): Q114SOCK's entries over our WSOCK32.DLL and network process, on
+    # this machine alone, or with PEER on the small network that the reference
+    # machine had too (tools/net_peer.py). Each names where ours differs, and
+    # why. Two things differ everywhere. The last error of a call that waited
+    # and succeeded is what Windows 95's own waiting left there, and 0 here.
+    # Times are a matter of the host: winsock.loopback holds ours to bounds.
+    function(forever95_add_sockets_probe id)
+        cmake_parse_arguments(SOCKETS "PEER" "TIMEOUT" "REPLACE;SKIP;MASK;DROP_AFTER" ${ARGN})
+        set(network alone)
+        if(SOCKETS_PEER)
+            set(network peer)
+        endif()
+        set(more)
+        if(SOCKETS_DROP_AFTER)
+            list(APPEND more DROP_AFTER ${SOCKETS_DROP_AFTER})
+        endif()
+        if(SOCKETS_TIMEOUT)
+            list(APPEND more TIMEOUT ${SOCKETS_TIMEOUT})
+        endif()
+        forever95_add_w95t_test(${id}
+            "1510866d91d5e322fce8efd850fbdf7487f68a805d1bb2e2c8b299a199192a1c"
+            NETWORK ${network}
+            REPLACE ${SOCKETS_REPLACE} "|e=65535" "|e=0"
+            SKIP "\\|mouse\\|" ${SOCKETS_SKIP}
+            MASK ${SOCKETS_MASK} "\\|ds=[0-9]+" "|ds=n"
+            ${more}
+            LABELS win32)
+    endfunction()
+
+    # Which families, types and protocols there are, and how each refusal is
+    # said. A socket is a handle here, a multiple of 4, and a program may have
+    # as many as it may have handles.
+    forever95_add_sockets_probe(Q114SOC
+        REPLACE "|even=0|by_4=0|16_bits=1|step=1" "|even=1|by_4=1|16_bits=1|step=4"
+                "|many|f=made|r=1000|e=0" "|many|f=made|r=125|e=10024"
+                "|many|f=connect|r=-1|e=10055" "|many|f=connect|r=-1|e=10038"
+                "|many|f=at_the_ends|r=92" "|many|f=at_the_ends|r=124"
+        TIMEOUT 40)
+
+    # Addresses and ports: taken, shared, not ours, used a moment ago. Ports
+    # nobody chose are drawn, not counted up, so that no stranger guesses them;
+    # this machine is 127.0.0.1, and no other of its network; and a socket for
+    # datagrams tells the address it really has once it has a peer.
+    forever95_add_sockets_probe(Q114BND
+        REPLACE "|f=127_0_0_2|r=0|e=0" "|f=127_0_0_2|r=-1|e=10049"
+                "|f=datagram_by_connect|r=0|e=0|ds=0|size=16|ip=0x00000000|"
+                "|f=datagram_by_connect|r=0|e=0|ds=0|size=16|ip=0x0100007F|"
+        MASK "\\|under_5000=[01]\\|step=-?[0-9]+" "|drawn")
+
+    # Listening and accepting. More callers may wait than Windows 95's five
+    # (winsock.loopback has how many), and one for whom there is no room tries
+    # again instead of being refused. Those still waiting when their listener
+    # goes are cut.
+    forever95_add_sockets_probe(Q114LST
+        REPLACE "|recv|f=its_listener_gone|r=0|e=0" "|recv|f=its_listener_gone|r=-1|e=10054"
+        SKIP "\\|wait\\|backlog="
+        TIMEOUT 60)
+
+    # How a connection ends, for either side. Bytes that came before a cut are
+    # still received; something that comes after shutdown() for receiving cuts
+    # nothing; and a connection takes more before it is full.
+    forever95_add_sockets_probe(Q114END
+        REPLACE "|recv|f=cut|r=-1|e=10054" "|recv|f=cut|r=4|e=0"
+                "|send|f=other_side|r=-1|e=10054" "|send|f=other_side|r=4|e=0"
+                "|send|f=this_side|r=-1|e=10022" "|send|f=this_side|r=4|e=0"
+                "|recv|f=other_side|r=-1|e=10054" "|recv|f=other_side|r=4|e=0"
+                "|ready|f=full|r=1|e=0|ds=0|rd=0|wr=1|ex=0"
+                "|ready|f=full|r=0|e=0|ds=0|rd=0|wr=0|ex=0"
+                "|send|f=one_more|r=-1|e=10035" "|send|f=one_more|r=1|e=0"
+        MASK "\\|sent=[0-9]+000$" "|sent=thousands")
+
+    # Two threads on one socket, and calls that end one that waits. A recv that
+    # waits when its socket is shut down for receiving ends once something comes,
+    # not never; and one whose socket WSACleanup closed says that it was closed.
+    forever95_add_sockets_probe(Q114TWO
+        REPLACE "|job|f=receive|r=-1|e=10054" "|job|f=receive|r=-1|e=10004"
+        SKIP "\\|job\\|f=receive\\|r=(never|0\\|)")
+
+    # Datagrams of every size. Large ones arrive once there is room asked for
+    # them, and none of 65508 bytes is sent, which no datagram can have; of two
+    # sockets at one port the second is given what comes; and more of them are
+    # kept.
+    forever95_add_sockets_probe(Q114DGM
+        REPLACE "|r=65508|e=65535|ds=0|n=65508" "|r=-1|e=10022|ds=0|n=65508"
+                "|catch|f=first|r=5|e=0|ds=0|len=16|ip=0x0100007F"
+                "|catch|f=first|r=-1|e=10035|ds=0|len=16|ip=0x00000000"
+                "|catch|f=second|r=-1|e=10035|ds=0|len=16|ip=0x00000000"
+                "|catch|f=second|r=5|e=0|ds=0|len=16|ip=0x0100007F"
+        MASK "\\|catch\\|f=(size|large)\\|r=(-1\\|e=10035|32768\\|e=0|6[0-9]+\\|e=0)\\|.*" "|catch|large"
+             "\\|of_100=(9|[1-9][0-9])$" "|of_100=some")
+
+    # Every option at every level. Those of groups of machines are not here yet.
+    forever95_add_sockets_probe(Q114OPT SKIP "\\|f=ip_multicast_")
+
+    forever95_add_sockets_probe(Q114IOC)
+
+    # select: every state a socket can be in, its times, its sets. An urgent
+    # byte that is to come in line is one like the others.
+    forever95_add_sockets_probe(Q114SEL
+        REPLACE "|f=urgent_inline|r=2|e=0|ds=0|rd=0|wr=1|ex=1"
+                "|f=urgent_inline|r=1|e=0|ds=0|rd=0|wr=1|ex=0")
+
+    # Sockets as KERNEL32's handles, their copies and a child that inherits one.
+    # What GetFileType leaves as the error means nothing there. Reads and writes
+    # that go on beside the program are not here yet: they are refused, and the
+    # bytes meant for them come with the next.
+    forever95_add_sockets_probe(Q114HND
+        REPLACE "|f=type|r=0x00000000|e=40420" "|f=type|r=0x00000000|e=6"
+                "|r=0x00000000|e=997" "|r=0x00000000|e=87"
+                "|f=written_so|r=4" "|f=written_so|r=6"
+        DROP_AFTER "\\|f=read_there\\|" 1
+                   "\\|f=read_waits\\|r=0x00000000\\|e=997" 1
+                   "\\|f=write\\|r=0x00000000\\|e=997" 1)
+
+    # What the other side sees of a program that ends in five ways, each time a
+    # cut; what the program sent just before is not lost with it.
+    forever95_add_sockets_probe(Q114EXT
+        REPLACE "|recv|f=alive|r=-1|e=10054" "|recv|f=alive|r=5|e=0")
+
+    # connect without waiting, on a network: under way, connected, refused, and
+    # to a machine that never answers.
+    forever95_add_sockets_probe(Q114NBC PEER)
+
+    # Datagrams to a port or a machine that is not there, of which nobody hears,
+    # and broadcasts. Groups of machines are not here yet.
+    forever95_add_sockets_probe(Q114UNR PEER
+        SKIP "\\|group\\|" "\\|catch\\|f=group\\|"
+        TIMEOUT 40)
+
     # USER32's small calls of a viewer's setup and of MFC's programs: CopyIcon,
     # the help ids, WindowFromDC and DrawTextW, which only fails. Windows 95
     # still names the window of a DC given back to its cache; here that HDC
@@ -27120,6 +27250,51 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         REJECT
             "the network stack"
             "COMPONENT: tcpip refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # WSOCK32.DLL over the network process (ADR-704), a program that talks to
+    # itself: w95t.q114* hold its answers to Windows 95's, and this what those
+    # leave out, how much at once, how long, and how many.
+    forever95_build_pe_fixture(
+        NAME app_winsock_loopback
+        SOURCE app_winsock_loopback.c
+        DEF kernel32_winsock_loopback.def
+        LIBRARIES wsock32_loopback.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_WINSOCK_LOOPBACK_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME winsock.loopback
+        APP "${FOREVER95_APP_WINSOCK_LOOPBACK_FIXTURE}"
+        LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}"
+        SYSTEM network_alone
+        LABELS "component;dll;net;winsock;win32"
+        ALSO_CPU 486
+        TIMEOUT 40
+        EXPECT
+            "CHECK: network_offered PASS"
+            "CHECK: loopback_stream PASS"
+            "CHECK: loopback_much PASS"
+            "CHECK: loopback_datagrams PASS"
+            "CHECK: loopback_no_waiting PASS"
+            "CHECK: loopback_select_times PASS"
+            "CHECK: loopback_time_limit PASS"
+            "CHECK: loopback_callers PASS"
+            "CHECK: loopback_hook PASS"
+            "CHECK: loopback_many PASS"
+            "CHECK: loopback_refused PASS"
+            "CHECK: loopback_cleanup PASS"
+            "CHECK: loopback_stack_balance PASS"
+            "CHECK: network_after_run PASS"
+            "CHECK: network_released PASS"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "the network stack"
+            "COMPONENT: tcpip refused"
+            "DLL_STUB:"
             "APP: fault"
             "USER_EXCEPTION:"
             "PANIC:")

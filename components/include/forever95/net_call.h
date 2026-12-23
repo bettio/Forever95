@@ -46,11 +46,12 @@
  * Change one of the words that are kept with a socket for WSOCK32.DLL, a
  * NetNote. Every handle to the socket has the same ones, in whichever program;
  * they are 0 at first, and each request and each wait brings them along.
- * ReadFile and WriteFile go by those named below.
+ * ReadFile and WriteFile go by those named below, and the kernel knows nothing
+ * of the others.
  */
 #define NET_CALL_NOTE 2U
 
-#define NET_NOTES 3U
+#define NET_NOTES 5U
 #define NET_NOTE_FLAGS 0U
 /* For how many milliseconds a call may wait to receive, or to send, and 1 more: 0 for ever. */
 #define NET_NOTE_RECEIVE_TIME 1U

@@ -367,6 +367,7 @@
 #define WINSOCK_WAIT_SUITE "winsock.wait"
 #define WINSOCK_FILES_SUITE "winsock.files"
 #define WINSOCK_WAIT_RESTART_SUITE "winsock.wait_restart"
+#define WINSOCK_LOOPBACK_SUITE "winsock.loopback"
 #define DSOUND_BUFFERS_SUITE "dsound.buffers"
 #define DSOUND_BUFFERS_NONE_SUITE "dsound.buffers_none"
 #define DSOUND_MIX_SUITE "dsound.mix"
@@ -4766,6 +4767,27 @@ static void run_winsock_files_suite(const SuiteContext *context)
 
     run_network_checks(context, files_checks, sizeof(files_checks) / sizeof(files_checks[0]),
                        false);
+}
+
+static void run_winsock_loopback_suite(const SuiteContext *context)
+{
+    static const AppCheck loopback_checks[] = {
+        {"loopback_stream", APP_LOOPBACK_STREAM},
+        {"loopback_much", APP_LOOPBACK_MUCH},
+        {"loopback_datagrams", APP_LOOPBACK_DATAGRAMS},
+        {"loopback_no_waiting", APP_LOOPBACK_NO_WAITING},
+        {"loopback_select_times", APP_LOOPBACK_SELECT_TIMES},
+        {"loopback_time_limit", APP_LOOPBACK_TIME_LIMIT},
+        {"loopback_callers", APP_LOOPBACK_CALLERS},
+        {"loopback_hook", APP_LOOPBACK_HOOK},
+        {"loopback_many", APP_LOOPBACK_MANY},
+        {"loopback_refused", APP_LOOPBACK_REFUSED},
+        {"loopback_cleanup", APP_LOOPBACK_CLEANUP},
+        {"loopback_stack_balance", APP_LOOPBACK_STACK_BALANCE},
+    };
+
+    run_network_checks(context, loopback_checks,
+                       sizeof(loopback_checks) / sizeof(loopback_checks[0]), false);
 }
 
 static void run_winsock_wait_restart_suite(const SuiteContext *context)
@@ -10054,27 +10076,35 @@ static bool give_page_zero(void)
  * comes once the address space is gone (finish_program).
  *
  * A boot that carries a start list carries drive C: (forever95_add_w95t_test's
- * DISK): its servers start first, as the runtime kernel starts them, and the
- * probe starts in C:\W95T. finish_program ends the servers with the program,
- * so space_destroyed holds the whole run to the memory there was before
- * either, as run_volume_checks does.
+ * DISK), or the network (its NETWORK): the servers start first, as the runtime
+ * kernel starts them, and with a drive the probe starts in C:\W95T.
+ * finish_program ends the servers with the program, so space_destroyed holds
+ * the whole run to the memory there was before either, as run_volume_checks
+ * does.
  */
 static void run_w95t_checks(const SuiteContext *context, bool page_zero)
 {
     PhysRange stack;
     PhysSnapshot before = phys_snapshot(context->allocator);
-    bool drive = boot_objects_find(context->catalog, START_LIST_MODULE_NAME) != NULL;
+    bool served = boot_objects_find(context->catalog, START_LIST_MODULE_NAME) != NULL;
+    bool drive = served && boot_objects_find(context->catalog, "fat.elf") != NULL;
 
-    if (drive) {
+    if (served) {
         ComponentBootReport report;
         component_boot_result_t list = suite_start_components(context, &report);
 
-        qemu_test_check("volume_offered", list == ComponentBootStarted && volume_ready('C'));
+        if (drive) {
+            qemu_test_check("volume_offered", list == ComponentBootStarted && volume_ready('C'));
+        }
+        if (boot_objects_find(context->catalog, "tcpip.elf") != NULL) {
+            qemu_test_check("network_offered",
+                            list == ComponentBootStarted && net_client_offered());
+        }
     }
 
     bool started = start_program(context, &stack);
 
-    if (drive) {
+    if (served) {
         space_baseline = before;
     }
 
@@ -15819,6 +15849,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_winsock_sockets_restart_suite(context);
     } else if (strcmp(name, WINSOCK_FILES_SUITE) == 0) {
         run_winsock_files_suite(context);
+    } else if (strcmp(name, WINSOCK_LOOPBACK_SUITE) == 0) {
+        run_winsock_loopback_suite(context);
     } else if (strcmp(name, WINSOCK_WAIT_SUITE) == 0) {
         run_winsock_wait_suite(context);
     } else if (strcmp(name, WINSOCK_WAIT_RESTART_SUITE) == 0) {

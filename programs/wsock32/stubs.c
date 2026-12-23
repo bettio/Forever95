@@ -14,9 +14,8 @@
  * And three that Windows 95's own only fails.
  */
 
-#include "winsock.h"
-
 #include "dll_stub.h"
+#include "network.h"
 
 /*
  * Each with how many DWORDs it takes off the stack, none where Windows 95's
@@ -83,6 +82,23 @@ static unsigned char said[StubCount];
     }
 WSOCK32_STUBS(X)
 #undef X
+
+/* What is no socket is told so all the same. */
+int WINAPI WSAAsyncSelect(SOCKET s, HWND hWnd, UINT wMsg, LONG lEvent)
+{
+    static unsigned char messages_said;
+    NetWaited look;
+
+    (void) hWnd;
+    (void) wMsg;
+    (void) lEvent;
+    if (socket_enter(s, &look) == 0) {
+        return SOCKET_ERROR;
+    }
+    dll_stub_said("WSOCK32!WSAAsyncSelect", &messages_said);
+
+    return socket_answer(WSAENETDOWN);
+}
 
 /* Windows 95's own failing answers (PROVISIONAL); its sethostname takes nothing off the stack. */
 

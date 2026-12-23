@@ -9,16 +9,16 @@
  */
 
 /*
- * WSOCK32.DLL, our own, in ring 3 (ADR-673): Winsock 1.1 as Windows 95 has it
- * on a PC without TCP/IP, at Windows 95's ordinals. A program starts Winsock,
- * and learns that there is no network where it asks for a socket or a name.
+ * WSOCK32.DLL, our own, in ring 3 (ADR-673, ADR-704): Winsock 1.1 as Windows
+ * 95 has it, at Windows 95's ordinals. A program starts Winsock, and on a PC
+ * without a network it learns so where it asks for a socket or a name.
  *
  * Here are the start and the end, the error, which is the thread's last one,
- * and the blocking hook. What was measured is probe Q113SOCK's; what it did
- * not ask is PROVISIONAL.
+ * and the blocking hook. What was measured is probe Q113SOCK's without TCP/IP
+ * and Q114SOCK's with it; what neither asked is PROVISIONAL.
  */
 
-#include "winsock.h"
+#include "network.h"
 
 #define VERSION_1_1 0x0101U
 #define SOCKETS_MAX 32767U
@@ -31,10 +31,10 @@ __declspec(dllimport) LONG WINAPI InterlockedDecrement(LONG *lpAddend);
 static DWORD thread_slot = TLS_OUT_OF_INDEXES;
 /* The WSAStartup calls no WSACleanup has undone yet, counted for the process, not a thread. */
 static LONG starts;
-static BOOL handle_made;
+/* How many sockets were asked for since the first of them. */
+static LONG handles_made;
 
-/* The hook looks for no message either (PROVISIONAL). */
-static int WINAPI default_blocking_hook(void)
+int WINAPI winsock_default_hook(void)
 {
     return FALSE;
 }
@@ -82,13 +82,13 @@ WinsockThread *winsock_thread(void)
         SetLastError(WSAENOBUFS);
         return 0;
     }
-    thread->blocking_hook = default_blocking_hook;
+    thread->blocking_hook = winsock_default_hook;
     TlsSetValue(thread_slot, thread);
 
     return thread;
 }
 
-WinsockThread *winsock_enter(void)
+static WinsockThread *started_thread(void)
 {
     WinsockThread *thread = winsock_thread();
 
@@ -100,9 +100,21 @@ WinsockThread *winsock_enter(void)
     return thread;
 }
 
+WinsockThread *winsock_enter(void)
+{
+    WinsockThread *thread = started_thread();
+
+    if (thread != 0 && thread->blocking) {
+        SetLastError(WSAEINPROGRESS);
+        return 0;
+    }
+
+    return thread;
+}
+
 void winsock_handle_made(void)
 {
-    handle_made = TRUE;
+    InterlockedIncrement(&handles_made);
 }
 
 /*
@@ -144,9 +156,13 @@ int WINAPI WSACleanup(void)
         return SOCKET_ERROR;
     }
 
-    if (InterlockedDecrement(&starts) == 0 && handle_made) {
-        handle_made = FALSE;
-        SetLastError(ERROR_INVALID_HANDLE);
+    if (InterlockedDecrement(&starts) == 0 && handles_made != 0) {
+        NetAsk close_all = {.op = NET_OP_CLOSE};
+        LONG made = handles_made;
+
+        handles_made = 0;
+        (void) network_ask(&close_all);
+        SetLastError((LONG) close_all.results[0] < made ? ERROR_INVALID_HANDLE : 0);
     }
 
     return 0;
@@ -162,7 +178,7 @@ void WINAPI WSASetLastError(int iError)
     SetLastError((DWORD) iError);
 }
 
-/* The hook each thread's blocking calls are to call while they wait; none of ours waits yet. */
+/* The hook each thread's blocking calls call while they wait. */
 BlockingHook WINAPI WSASetBlockingHook(BlockingHook lpBlockFunc)
 {
     WinsockThread *thread = winsock_enter();
@@ -185,7 +201,7 @@ int WINAPI WSAUnhookBlockingHook(void)
     if (thread == 0) {
         return SOCKET_ERROR;
     }
-    thread->blocking_hook = default_blocking_hook;
+    thread->blocking_hook = winsock_default_hook;
 
     return 0;
 }
@@ -193,13 +209,20 @@ int WINAPI WSAUnhookBlockingHook(void)
 /* Answered before WSAStartup too (Q113WSA). */
 BOOL WINAPI WSAIsBlocking(void)
 {
-    (void) winsock_thread();
+    const WinsockThread *thread = winsock_thread();
 
-    return FALSE;
+    return thread != 0 && thread->blocking;
 }
 
-/* With no call to cancel it succeeds all the same (Q113WBLK). */
+/* Called by the hook. With no call to cancel it succeeds, and is kept for the next (Q114HOK). */
 int WINAPI WSACancelBlockingCall(void)
 {
-    return winsock_enter() != 0 ? 0 : SOCKET_ERROR;
+    WinsockThread *thread = started_thread();
+
+    if (thread == 0) {
+        return SOCKET_ERROR;
+    }
+    thread->cancelled = TRUE;
+
+    return 0;
 }
