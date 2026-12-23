@@ -25,6 +25,15 @@ What is on it
 C: is in memory: everything written goes when the machine stops. Shut Down
 ends the session.
 
+The window
+  It is SDL's where your QEMU has one, since QEMU's usual one, GTK's, stands
+  still while a sound plays: -display gtk brings that one back.
+  A click in it gives the PC your mouse and keyboard; Ctrl+Alt+G takes
+  them back. In a window you enlarge, or in full screen (Ctrl+Alt+F), a recent
+  QEMU loses the mouse's slowest movements: SDL_MOUSE_RELATIVE_SPEED_SCALE=2
+  before the command, or as many times as the picture is enlarged, brings them
+  back.
+
 The network
   The PC has a network card, on a network that QEMU makes for it alone: the PC
   reaches what this computer reaches, and nobody reaches the PC. Forever95 gets
@@ -37,17 +46,17 @@ Options, for both scripts
   --no-network
               leave the network card out of the PC
   --print     print the QEMU command instead of running it
-  Any other option goes to QEMU as it is: -display sdl, for one, which the
-  DirectDraw demo, taking the whole screen, wants.
+  Any other option goes to QEMU as it is: -full-screen, for one.
   QEMU=PATH runs another qemu-system-i386; MEMORY=MB gives the PC other than
   256 MB; SOUND=pipewire, alsa or none for a host without PulseAudio (the PC
   has a Sound Blaster 16); RUN_DIR=PATH keeps serial.log and qmp.sock in that
   folder, for two machines at once.
 
 Going back
-  Within a run, QEMU's monitor (Ctrl+Alt+2 in its window, Ctrl+Alt+1 to come
-  back) saves and restores the whole machine: savevm NAME, then loadvm NAME as
-  often as you like. The saved points go when QEMU quits.
+  Within a run, QEMU's monitor saves and restores the whole machine: savevm
+  NAME, then loadvm NAME as often as you like. Ctrl+Alt+2 shows its window and
+  hides it again; in GTK's window it takes the picture's place, and Ctrl+Alt+1
+  comes back. The saved points go when QEMU quits.
 
 When something hangs
   Leave QEMU running. serial.log holds what the machine wrote to its serial

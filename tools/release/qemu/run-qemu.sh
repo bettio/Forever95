@@ -28,7 +28,9 @@ go to the program.
   --no-network
               leave the network card out of the machine
   --print     print the QEMU command instead of running it
-Any other option before PROGRAM goes to QEMU as it is (-display sdl, for one).
+Any other option before PROGRAM goes to QEMU as it is (-full-screen, for one).
+The window is SDL's where QEMU has one; -display gtk gives GTK's, which stands
+still while a sound plays.
 QEMU=PATH runs another qemu-system-i386; MEMORY=MB gives the machine other than
 256 MB; SOUND=pa|pipewire|alsa|none picks the host's sound (pa by default);
 RUN_DIR=PATH keeps serial.log and qmp.sock there instead of beside this script.
@@ -52,6 +54,7 @@ program=""
 files=()
 arguments=()
 print=no
+window=ours
 while [ $# -gt 0 ]; do
     if [ -n "$program" ]; then
         if [ "$1" = -- ]; then
@@ -85,6 +88,10 @@ while [ $# -gt 0 ]; do
             shift ;;
         --print)
             print=yes
+            shift ;;
+        -display|-nographic|-vnc|-spice|--display|--nographic|--vnc|--spice)
+            window=theirs
+            qemu_options+=("$1")
             shift ;;
         -h|--help)
             usage
@@ -167,10 +174,23 @@ case ${SOUND:-pa} in
     *) sound=(-audiodev "${SOUND:-pa},id=sound0" -device sb16,audiodev=sound0) ;;
 esac
 
+# QEMU's usual window, GTK's, paints nothing while the Sound Blaster plays: SDL's
+# is taken where this QEMU has one, unless an option says where the picture
+# goes. SDL then gives the mouse's movements as they are: QEMU itself divides
+# them by how much its window enlarges the picture.
+sdl=()
+display=()
+if [ "$window" = ours ] &&
+    [[ $'\n'$("$qemu" -display help 2>/dev/null)$'\n' == *$'\nsdl\n'* ]]; then
+    sdl=(env "SDL_MOUSE_RELATIVE_SCALING=${SDL_MOUSE_RELATIVE_SCALING-0}"
+        "SDL_MOUSE_RELATIVE_SPEED_SCALE=${SDL_MOUSE_RELATIVE_SPEED_SCALE-1}")
+    display=(-display sdl)
+fi
+
 # QEMU leaves its monitor out once there is a -qmp: -monitor vc puts it back in
 # its window, for README.txt's saved points.
-command=("$qemu" ${accelerator[@]+"${accelerator[@]}"}
-    -m "${MEMORY:-256}" -vga std
+command=(${sdl[@]+"${sdl[@]}"} "$qemu" ${accelerator[@]+"${accelerator[@]}"}
+    -m "${MEMORY:-256}" -vga std ${display[@]+"${display[@]}"}
     -kernel "$scratch/k" -append exit=qemu -initrd "$initrd"
     -drive "file=$here/c.img,format=raw,if=ide,index=0,snapshot=on"
     ${cd_drive[@]+"${cd_drive[@]}"}

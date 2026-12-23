@@ -41,6 +41,10 @@ The machines of these three have a network card on a network of QEMU's own
 (ADR-699), and none at all with --no-network, which the guide tells of.
 Every machine has QEMU's monitor in its window, and a disk that can hold what
 the monitor saves: the live CD's PC, which has none, one that it does not see.
+Every machine's window is SDL's where the QEMU that starts it lists sdl among
+its displays, with the mouse's counts passed on as they are, and QEMU's own
+choice where it does not; an option that says where the picture goes, and what
+the environment says of the mouse, go first. The QEMUs are stand-ins.
 """
 import os
 import shlex
@@ -49,9 +53,33 @@ import subprocess
 import sys
 
 
+# A QEMU that lists its displays as QEMU does and otherwise says how it was started.
+STAND_IN = """#!/bin/sh
+if [ "$*" = "-display help" ]; then
+    printf '%s\\n' 'Available display backend types:' none gtk DISPLAYegl-headless '' \\
+        'Some display backends support suboptions, sdl among them.'
+    exit 0
+fi
+echo "$SDL_MOUSE_RELATIVE_SCALING $SDL_MOUSE_RELATIVE_SPEED_SCALE $*"
+"""
+# The PATH that finds each of them first.
+PATHS = {}
+
+
+def make_stand_ins(work):
+    for name, display in (("sdl", "sdl "), ("no-sdl", "")):
+        folder = os.path.join(work, name)
+        os.makedirs(folder)
+        program = os.path.join(folder, "qemu-system-i386")
+        with open(program, "w", encoding="utf-8") as script:
+            script.write(STAND_IN.replace("DISPLAY", display))
+        os.chmod(program, 0o755)
+        PATHS[name] = folder + ":" + os.environ.get("PATH", "/usr/bin:/bin")
+
+
 def run(folder, script, *arguments, environment=None):
     """The command @p script prints for @p arguments, as words, and its exit status."""
-    env = {"PATH": os.environ.get("PATH", "/usr/bin:/bin")}
+    env = {"PATH": PATHS["no-sdl"]}
     env.update(environment or {})
     result = subprocess.run([os.path.join(folder, script), "--print", *arguments],
                             capture_output=True, text=True, env=env, cwd="/")
@@ -83,6 +111,46 @@ def check_network(templates, name, folder, expect, *program):
            f"--no-network leaves the machine {words}")
     with open(os.path.join(templates, name, "README.txt"), encoding="utf-8") as guide:
         expect("\n  --no-network\n" in guide.read(), "README.txt does not explain --no-network")
+
+
+def check_window(templates, name, folder, expect, *program):
+    sdl = {"PATH": PATHS["sdl"]}
+    words, _ = run(folder, "run-qemu.sh", "-full-screen", *program, environment=sdl)
+    expect(words[:4] == ["env", "SDL_MOUSE_RELATIVE_SCALING=0",
+                         "SDL_MOUSE_RELATIVE_SPEED_SCALE=1", "qemu-system-i386"],
+           f"SDL is not told to pass the mouse's counts on: {words[:4]}")
+    # A -display after it would undo -full-screen.
+    expect(words.count("-display") == 1 and words[words.index("-display") + 1] == "sdl"
+           and words.index("-display") < words.index("-full-screen"),
+           f"the window is not SDL's: {words}")
+    words, _ = run(folder, "run-qemu.sh", *program, environment={
+        **sdl, "SDL_MOUSE_RELATIVE_SCALING": "1", "SDL_MOUSE_RELATIVE_SPEED_SCALE": "2.5"})
+    expect(words[1:3] == ["SDL_MOUSE_RELATIVE_SCALING=1", "SDL_MOUSE_RELATIVE_SPEED_SCALE=2.5"],
+           f"the environment's own values are lost: {words[1:3]}")
+    for options in (["-display", "gtk"], ["-nographic"], ["-vnc", ":5"], ["-spice", "port=5900"],
+                    ["--display", "none"], ["--nographic"], ["--vnc", ":5"],
+                    ["--spice", "port=5900"]):
+        words, _ = run(folder, "run-qemu.sh", *options, *program, environment=sdl)
+        at = words.index(options[0]) if options[0] in words else 0
+        expect(words[0] == "qemu-system-i386" and "sdl" not in words
+               and words[at:at + len(options)] == options, f"{options} becomes {words}")
+    words, _ = run(folder, "run-qemu.sh", *program)
+    expect(words[0] == "qemu-system-i386" and "-display" not in words,
+           f"a QEMU with no SDL is asked for it: {words}")
+    words, _ = run(folder, "run-qemu.sh", *program, environment={
+        "QEMU": os.path.join(PATHS["sdl"].split(":")[0], "qemu-system-i386")})
+    expect("sdl" in words, f"QEMU= is not the one asked for its displays: {words}")
+    words, status = run(folder, "run-qemu.sh", *program, environment={"QEMU": "/no/such/qemu"})
+    expect(status == 0 and words[:1] == ["/no/such/qemu"] and "-display" not in words,
+           f"a QEMU that is not there ends the script with {status}: {words}")
+    result = subprocess.run([os.path.join(folder, "run-qemu.sh"), *program], env=sdl,
+                            capture_output=True, text=True, cwd="/")
+    expect(result.returncode == 0 and result.stdout.startswith("0 1 ")
+           and " -display sdl " in result.stdout, f"QEMU is started with {result.stdout}")
+    with open(os.path.join(templates, name, "README.txt"), encoding="utf-8") as guide:
+        words = guide.read()
+        expect("\nThe window\n" in words and "-display gtk" in words
+               and "SDL_MOUSE_RELATIVE_SPEED_SCALE" in words, "README.txt does not tell of it")
 
 
 def check_monitor(folder, expect, *program):
@@ -176,6 +244,7 @@ def check_setup(templates, work, failures):
     _, status = run(folder, "run-qemu.sh", "--cd")
     expect(status != 0, "a --cd with nothing after it is taken")
     check_monitor(folder, expect)
+    check_window(templates, "setup", folder, expect)
 
 
 def check_qemu(templates, work, failures):
@@ -275,6 +344,7 @@ def check_qemu(templates, work, failures):
     expect(listing == ["local/nt4/winmine"], f"--list lists {listing}")
     check_network(templates, "qemu", folder, expect, local)
     check_monitor(folder, expect, local)
+    check_window(templates, "qemu", folder, expect, local)
 
 
 def check_live(templates, work, failures):
@@ -317,6 +387,7 @@ def check_live(templates, work, failures):
     expect(status != 0, "a --cd without a file is taken")
     check_network(templates, "live", folder, expect)
     check_monitor(folder, expect)
+    check_window(templates, "live", folder, expect)
 
 
 def check_preinstalled(templates, work, failures):
@@ -371,12 +442,14 @@ def check_preinstalled(templates, work, failures):
     expect(status != 0, "a --d without a disk is taken")
     check_network(templates, "preinstalled-assets", folder, expect)
     check_monitor(folder, expect)
+    check_window(templates, "preinstalled-assets", folder, expect)
 
 
 def main():
     templates, work = sys.argv[1], sys.argv[2]
     shutil.rmtree(work, ignore_errors=True)
     os.makedirs(work)
+    make_stand_ins(work)
     failures = []
     check_setup(templates, work, failures)
     check_qemu(templates, work, failures)

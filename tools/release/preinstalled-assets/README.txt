@@ -38,6 +38,15 @@ Your own D:
     qemu-img snapshot -l d.qcow2          lists them
   QEMU lets one machine at a time use a disk.
 
+The window
+  It is SDL's where your QEMU has one, since QEMU's usual one, GTK's, stands
+  still while a sound plays: -display gtk brings that one back.
+  A click in it gives the machine your mouse and keyboard; Ctrl+Alt+G takes
+  them back. In a window you enlarge, or in full screen (Ctrl+Alt+F), a recent
+  QEMU loses the mouse's slowest movements: SDL_MOUSE_RELATIVE_SPEED_SCALE=2
+  before the command, or as many times as the picture is enlarged, brings them
+  back.
+
 The network
   The machine has a network card, on a network that QEMU makes for it alone:
   the machine reaches what this computer reaches, and nobody reaches the
@@ -52,19 +61,19 @@ Options, for both scripts
   --no-network
               leave the network card out of the machine
   --print     print the QEMU command instead of running it
-  Any other option goes to QEMU as it is: -display sdl, for one, which a
-  program that takes the whole screen wants.
+  Any other option goes to QEMU as it is: -full-screen, for one.
   QEMU=PATH runs another qemu-system-i386; MEMORY=MB gives the machine other
   than 256 MB; SOUND=pipewire, alsa or none for a host without PulseAudio
   (the machine has a Sound Blaster 16); RUN_DIR=PATH keeps serial.log and
   qmp.sock in that folder, for two machines at once.
 
 Going back
-  Quitting QEMU throws C:'s changes away. Within a run, QEMU's monitor
-  (Ctrl+Alt+2 in its window, Ctrl+Alt+1 to come back) saves and restores the
-  whole machine: savevm NAME, then loadvm NAME. With --d the saved points are
-  kept in your D: until you delete them (qemu-img snapshot -d NAME), and D:
-  has to be a .qcow2: a raw disk cannot hold them.
+  Quitting QEMU throws C:'s changes away. Within a run, QEMU's monitor saves
+  and restores the whole machine: savevm NAME, then loadvm NAME. Ctrl+Alt+2
+  shows its window and hides it again; in GTK's window it takes the picture's
+  place, and Ctrl+Alt+1 comes back. With --d the saved points are kept in your
+  D: until you delete them (qemu-img snapshot -d NAME), and D: has to be a
+  .qcow2: a raw disk cannot hold them.
 
 When something hangs
   Leave QEMU running. serial.log holds what the machine wrote to its serial

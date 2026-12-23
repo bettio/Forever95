@@ -43,22 +43,32 @@ Trying it on a PC that has FreeDOS
 
 INSTALL.TXT on the CD tells the rest, for a real PC too.
 
+The window
+  It is SDL's where your QEMU has one, since QEMU's usual one, GTK's, stands
+  still while a sound plays: -display gtk brings that one back.
+  A click in it gives the PC your mouse and keyboard; Ctrl+Alt+G takes
+  them back. In a window you enlarge, or in full screen (Ctrl+Alt+F), a recent
+  QEMU loses the mouse's slowest movements: SDL_MOUSE_RELATIVE_SPEED_SCALE=2
+  before the command, or as many times as the picture is enlarged, brings them
+  back.
+
 Options, for both scripts
   --freedos   the PC that has FreeDOS already
   --cd FILE   another CD in the second CD-ROM drive, a Windows 95 one for its
               programs
   --print     print the QEMU command instead of running it
-  Any other option goes to QEMU as it is: -display sdl, for one.
+  Any other option goes to QEMU as it is: -full-screen, for one.
   QEMU=PATH runs another qemu-system-i386; MEMORY=MB gives the PC more than
   its 64 MB; SOUND=pipewire, alsa or none for a host without PulseAudio (the
   PC has a Sound Blaster 16); RUN_DIR=PATH keeps serial.log and qmp.sock in
   that folder, for two machines at once.
 
 Going back
-  Quitting QEMU throws the run away. Within a run, QEMU's monitor (Ctrl+Alt+2
-  in its window, Ctrl+Alt+1 to come back) saves and restores the whole
-  machine, its memory and its disk: savevm NAME, then loadvm NAME as often as
-  you like. The saved points go when QEMU quits.
+  Quitting QEMU throws the run away. Within a run, QEMU's monitor saves and
+  restores the whole machine, its memory and its disk: savevm NAME, then loadvm
+  NAME as often as you like. Ctrl+Alt+2 shows its window and hides it again; in
+  GTK's window it takes the picture's place, and Ctrl+Alt+1 comes back. The
+  saved points go when QEMU quits.
 
 When something hangs
   Leave QEMU running. serial.log holds what the machine wrote to its serial

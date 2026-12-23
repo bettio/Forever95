@@ -351,7 +351,7 @@ a blank C:, which no run writes. Its `README.txt` says how:
 
 ```sh
 build-dev-gui/release/qemu/run-kvm.sh local/apps/nt4/WINMINE.EXE
-build-dev-gui/release/qemu/run-qemu.sh -display sdl my-program/ -- /argument
+build-dev-gui/release/qemu/run-qemu.sh my-program/ -- /argument
 ```
 
 `make release-live` makes `release/live/`: `forever95-live.iso`, Forever95 started from its own
@@ -378,6 +378,9 @@ for each alone: from inside it reaches what the host does, and nobody reaches it
 address there by DHCP as it starts and says in its log which; where no server answers it picks one
 of its own in 169.254, as Windows 98 does. No program can use the network yet; `--no-network`
 leaves the card out.
+
+The releases' scripts open QEMU's SDL window where it has one, because its usual one, GTK's, stands
+still while a sound plays; a `-display` of your own goes first.
 
 `F95.COM`, Forever95's own DOS command, starts Forever95 from DOS as `WIN.COM` started Windows
 95: Setup (below) puts it at the end of a DOS machine's `AUTOEXEC.BAT`. Shut Down's "Restart the
@@ -458,7 +461,7 @@ Setup's release starts its machine itself, with KVM or without:
 
 ```sh
 build-dev-gui/release/setup/run-kvm.sh
-build-dev-gui/release/setup/run-qemu.sh --cd win95.iso -display sdl
+build-dev-gui/release/setup/run-qemu.sh --cd win95.iso
 ```
 
 A Windows 95 CD, if you have one, goes in the second CD-ROM drive with `--cd`, and any other
