@@ -1,0 +1,18 @@
+=SESSION:end|code=0
+=SESSION:row|05|C:\x5C>copy con x.txt
+=SESSION:row|06|first line
+=SESSION:row|07|^Z
+=SESSION:row|08|        1 file(s) copied
+=SESSION:row|09|
+=SESSION:row|10|C:\x5C>copy con y.txt
+=SESSION:row|11|again
+=SESSION:row|12|tail^Z
+=SESSION:row|13|        1 file(s) copied
+=SESSION:row|14|
+=SESSION:row|15|C:\x5C>exit
+=SESSION:row|16|
+=SESSION:file|C:\X.TXT|size=12
+=SESSION:text|first line\x0D\x0A
+=SESSION:file|C:\Y.TXT|size=11
+=SESSION:text|again\x0D\x0A
+=SESSION:text|tail

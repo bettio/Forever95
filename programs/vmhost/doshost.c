@@ -586,14 +586,17 @@ static stream_kind_t stream_kind(HANDLE handle)
     return serial_device(handle) ? StreamBeside : StreamAway;
 }
 
-/* Into video memory through the BIOS's teletype, DOS expanding TAB to the next eighth column (D1CHR). */
-static void teletype(DosHost *own, const uint8_t *bytes, uint32_t count)
+/*
+ * Into video memory through the BIOS's teletype, DOS expanding TAB to the
+ * next eighth column (D1CHR), unless the program set CON to binary.
+ */
+static void teletype(DosHost *own, const uint8_t *bytes, uint32_t count, bool binary)
 {
     uint8_t page = 0;
 
     (void) cpu_low_read(&vm, 0x40, 0x62, &page, 1);
     for (uint32_t at = 0; at < count; at++) {
-        if (bytes[at] != '\t') {
+        if (binary || bytes[at] != '\t') {
             (void) video_teletype(&own->video, &vm, bytes[at], page);
             continue;
         }
@@ -617,7 +620,7 @@ static void show_text(DosHost *own, const uint8_t *bytes, uint32_t count)
     uint32_t written = 0;
 
     if (own->screen.shown) {
-        teletype(own, bytes, count);
+        teletype(own, bytes, count, false);
     }
     if (own->output_kind == StreamScreen) {
         mirror(own->handles.output, bytes, count);
@@ -631,23 +634,34 @@ static void show_text(DosHost *own, const uint8_t *bytes, uint32_t count)
  * or a pipe, and to wherever the stream goes besides, the console's serial
  * mirror for a console, as WriteConsoleA would send it, or the device.
  */
-static bool on_write(void *context, uint16_t handle, const uint8_t *bytes, uint32_t count,
-                     uint32_t *written_out)
+static bool write_con(DosHost *own, uint16_t handle, const uint8_t *bytes, uint32_t count,
+                      uint32_t *written_out, bool binary)
 {
-    DosHost *own = context;
     stream_kind_t kind = handle == STDERR_HANDLE ? own->error_kind : own->output_kind;
 
     if (!own->screen.shown || kind == StreamAway) {
-        return dos_os_write(context, handle, bytes, count, written_out);
+        return dos_os_write(own, handle, bytes, count, written_out);
     }
-    teletype(own, bytes, count);
+    teletype(own, bytes, count, binary);
     if (kind == StreamBeside) {
-        return dos_os_write(context, handle, bytes, count, written_out);
+        return dos_os_write(own, handle, bytes, count, written_out);
     }
     mirror(handle == STDERR_HANDLE ? own->handles.error : own->handles.output, bytes, count);
     *written_out = count;
 
     return true;
+}
+
+static bool on_write(void *context, uint16_t handle, const uint8_t *bytes, uint32_t count,
+                     uint32_t *written_out)
+{
+    return write_con(context, handle, bytes, count, written_out, false);
+}
+
+static bool on_write_binary(void *context, uint16_t handle, const uint8_t *bytes, uint32_t count,
+                            uint32_t *written_out)
+{
+    return write_con(context, handle, bytes, count, written_out, true);
 }
 
 static bool on_port_in(void *context, uint16_t port, uint8_t *value_out)
@@ -1536,6 +1550,7 @@ void mainCRTStartup(void)
     host_os.port_in = on_port_in;
     host_os.port_out = on_port_out;
     host_os.write = on_write;
+    host_os.write_binary = on_write_binary;
     host_os.volume_info = long_os_volume_info;
     host_os.exact_space = long_os_exact_space;
     host_os.start_windows = start_windows;

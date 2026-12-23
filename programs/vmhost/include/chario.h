@@ -6,7 +6,8 @@
 
 /*
  * DOS's character input (ADR-310): INT 21h 01h, 06h, 07h, 08h, 0Ah, 0Bh,
- * 0Ch, 3300h/3301h and 3Fh on CON, over the BIOS's keyboard buffer.
+ * 0Ch, 3300h/3301h and 3Fh on CON, as text or binary (ADR-349), over the
+ * BIOS's keyboard buffer.
  * Portable; DOSHOST only.
  */
 
@@ -51,8 +52,8 @@ typedef struct
     uint8_t cooked[CHARS_LINE + 2U];
     uint16_t cooked_length;
     uint16_t cooked_taken;
-    /* CON at its end, after a line that was ^Z. */
-    bool con_end;
+    /* The bytes a binary 3Fh has so far, kept across the waits for the rest. */
+    uint32_t binary_done;
     /* 0Ch has emptied the buffer for the call it is waiting in. */
     bool flushed;
     /*

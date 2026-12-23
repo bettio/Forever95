@@ -20,15 +20,16 @@
  * the buffer's length less one is refused with a bell; Enter ends it with
  * CR, echoed alone. 3Fh on CON reads such a line once, with CR LF after it,
  * and hands it out as the program asks; a line that is ^Z gives nothing, and
- * CON gives nothing at once from then on.
+ * CON gives nothing at once from then on, until a write to it (ADR-349).
  *
  * A line's template is the line before (ADR-332): F1 and the right arrow
  * copy its next character, F3 the rest of it (Windows 95's COMMAND.COM, D2's
  * CT); F2 and F4 copy or pass over it up to the character typed next, Del
  * passes over one, Ins makes typing insert, F5 makes the line typed so far
- * the template, BS and the left arrow go back in both, and Esc keeps it, as
- * DOS documents them (PROVISIONAL). Other keys only a scan code make are
- * passed over in a line, and so is the second half of a key's two bytes.
+ * the template, F6 types a ^Z, BS and the left arrow go back in both, and
+ * Esc keeps it, as DOS documents them (PROVISIONAL). Other keys only a scan
+ * code makes are passed over in a line, and so is the second half of a key's
+ * two bytes.
  * DOS reads the BIOS's buffer here itself, not through INT 16h, so a
  * program's INT 16h hook does not see DOS's reads (PROVISIONAL).
  */
@@ -61,7 +62,7 @@ void chars_start(DosChars *chars)
     chars->line_length = 0;
     chars->cooked_length = 0;
     chars->cooked_taken = 0;
-    chars->con_end = false;
+    chars->binary_done = 0;
     chars->flushed = false;
     chars->redirected = false;
     chars->file_cr = false;
@@ -255,6 +256,7 @@ static bool take_key(DosChars *chars, Vm *vm, Dos *dos, uint16_t *code_out)
 #define KEY_F3 0x3DU
 #define KEY_F4 0x3EU
 #define KEY_F5 0x3FU
+#define KEY_F6 0x40U
 #define KEY_LEFT 0x4BU
 #define KEY_RIGHT 0x4DU
 #define KEY_INS 0x52U
@@ -410,7 +412,7 @@ static bool edit_line(DosChars *chars, Vm *vm, Dos *dos, uint8_t limit, bool *br
         chars->template_wait = 0;
     }
     while (!(*broke_out = break_marked(chars, vm)) && take_key(chars, vm, dos, &code)) {
-        uint8_t byte = (uint8_t) (code & 0xFFU);
+        uint8_t byte = code == KEY_F6 << 8 ? CTRL_Z : (uint8_t) (code & 0xFFU);
 
         if (byte == 0) {
             template_key(chars, vm, dos, (uint8_t) (code >> 8), limit);
@@ -493,14 +495,53 @@ static chars_call_t buffered(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs)
     return CharsAnswered;
 }
 
+static chars_call_t read_answered(Vm *vm, GuestRegs *regs, uint32_t count)
+{
+    cpu_answer(vm, &regs->eax, count);
+    set_flag(regs, CARRY, false);
+
+    return CharsAnswered;
+}
+
+/*
+ * 3Fh on CON in binary: CX bytes as the keys give them, both of an extended
+ * key's, nothing shown and no ^C looked for; Ctrl+Break gives a ^C of its own.
+ * It answers once it has them all, as on MS-DOS 4 (PROVISIONAL).
+ */
+static chars_call_t read_binary(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs)
+{
+    uint32_t want = cpu_offset(vm, regs->ecx);
+    uint32_t at = cpu_offset(vm, regs->edx);
+
+    while (chars->binary_done < want) {
+        uint8_t byte = CTRL_C;
+
+        if (!break_marked(chars, vm) && !next_byte(chars, vm, dos, true, &byte)) {
+            return CharsWait;
+        }
+        (void) cpu_write(vm, regs->ds, cpu_offset(vm, at + chars->binary_done), &byte, 1);
+        chars->binary_done++;
+    }
+    chars->binary_done = 0;
+
+    return read_answered(vm, regs, want);
+}
+
 /* 3Fh on CON: CX bytes of the line, read whole first; nothing at all once CON has ended. */
 static chars_call_t read_con(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs)
 {
+    uint8_t *state = dos_device_state(vm, dos, (uint16_t) (regs->ebx & OFFSET_MASK));
     uint32_t want = cpu_offset(vm, regs->ecx);
     uint32_t at = cpu_offset(vm, regs->edx);
     bool interrupted;
 
-    if (!chars->con_end && chars->cooked_taken >= chars->cooked_length) {
+    if (state == NULL || (*state & DOS_DEVICE_MORE) == 0) {
+        return read_answered(vm, regs, 0);
+    }
+    if ((*state & DOS_DEVICE_BINARY) != 0) {
+        return read_binary(chars, vm, dos, regs);
+    }
+    if (chars->cooked_taken >= chars->cooked_length) {
         static const uint8_t line_end[] = {CR, LF};
 
         /* DOS's own buffer keeps 3Fh's line before as its template (PROVISIONAL). */
@@ -523,25 +564,21 @@ static chars_call_t read_con(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs)
             if (want != 0) {
                 (void) cpu_write(vm, regs->ds, at, &ctrl_z, 1);
             }
-            chars->con_end = true;
+            *state &= (uint8_t) ~DOS_DEVICE_MORE;
             chars->cooked_length = 0;
-            cpu_answer(vm, &regs->eax, 0);
-            set_flag(regs, CARRY, false);
-            return CharsAnswered;
+            return read_answered(vm, regs, 0);
         }
         chars->cooked[chars->cooked_length++] = line_end[0];
         chars->cooked[chars->cooked_length++] = line_end[1];
     }
 
     uint16_t left = (uint16_t) (chars->cooked_length - chars->cooked_taken);
-    uint16_t given = chars->con_end ? 0 : (uint16_t) (want < left ? want : left);
+    uint16_t given = (uint16_t) (want < left ? want : left);
 
     (void) cpu_write(vm, regs->ds, at, &chars->cooked[chars->cooked_taken], given);
     chars->cooked_taken = (uint16_t) (chars->cooked_taken + given);
-    cpu_answer(vm, &regs->eax, given);
-    set_flag(regs, CARRY, false);
 
-    return CharsAnswered;
+    return read_answered(vm, regs, given);
 }
 
 static chars_call_t function_of(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs,

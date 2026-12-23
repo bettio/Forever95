@@ -1,10 +1,10 @@
 =via CON
 =DEVICES:start|h0=80D3|h1=80D3|h2=80D3|h3=80C0|h4=A0C0
-=DEVICES:nul|word=8084
-=DEVICES:nul_lower_ext|word=8084
-=DEVICES:nul_in_dir|word=8084
+=DEVICES:nul|word=80C4
+=DEVICES:nul_lower_ext|word=80C4
+=DEVICES:nul_in_dir|word=80C4
 =DEVICES:nul_no_dir|error=0003
-=DEVICES:nul_made|word=8084
+=DEVICES:nul_made|word=80C4
 =DEVICES:con|word=80D3
 =DEVICES:con_colon|word=80D3
 =DEVICES:aux|word=80C0

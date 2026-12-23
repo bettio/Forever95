@@ -739,6 +739,79 @@ static void test_files(void)
     host_expect_u32("14 more handles, then error 4", opened, 14);
 }
 
+/* What a binary CON was given, and to which of DOS's handles. */
+static char binary_text[16];
+static uint32_t binary_length;
+static uint16_t binary_handle;
+
+static bool binary_write(void *context, uint16_t handle, const uint8_t *bytes, uint32_t count,
+                         uint32_t *written_out)
+{
+    (void) context;
+    if (binary_length + count > sizeof(binary_text)) {
+        return false;
+    }
+    memcpy(&binary_text[binary_length], bytes, count);
+    binary_length += count;
+    binary_handle = handle;
+    *written_out = count;
+
+    return true;
+}
+
+/* ADR-349: 4401h's state, the device's own, and what 40h and 3Fh make of it. */
+static void test_device_state(void)
+{
+    static const uint8_t ends[] = {'a', 'b', 0x1A, 'c', 'd'};
+    GuestRegs regs = start_files(0x4401, "NUL");
+    DosOs with_binary = with_files;
+
+    cpu_write(&vm, regs.ds, 0x300, ends, 5);
+    host_expect_u32("text: 40h stops at the ^Z", call(&regs, 0x4000, 1, 5, 0x300), 2);
+    host_expect("its bytes before it",
+                drive.recorded.length[1] == 2 && memcmp(drive.recorded.text[1], "ab", 2) == 0);
+    host_expect_u32("4401h: AL the state before", call(&regs, 0x4401, 1, 0, 0x01F3), 0x44D3);
+    call(&regs, 0x4400, 0, 0, 0);
+    host_expect_u32("handle 0's too, one device", regs.edx & 0xFFFF, 0x80F3);
+    host_expect_u32("binary: the ^Z goes with the rest", call(&regs, 0x4000, 1, 5, 0x300), 5);
+    host_expect_u32("by the only write there is", drive.recorded.length[1], 7);
+
+    with_binary.write_binary = binary_write;
+    dos.os = &with_binary;
+    binary_length = 0;
+    host_expect_u32("by the binary one", call(&regs, 0x4000, 2, 5, 0x300), 5);
+    host_expect("where there is one",
+                binary_length == 5 && binary_handle == 2 && memcmp(binary_text, ends, 5) == 0);
+    call(&regs, 0x0200, 0, 0, '\t');
+    host_expect_u32("02h is text whatever the state", binary_length, 5);
+    host_expect_u32("DH refused", call(&regs, 0x4401, 1, 0, 0x02D3), 13);
+    host_expect("with the carry", carried(&regs));
+    host_expect_u32("no handle", call(&regs, 0x4401, 9, 0, 0x00D3), 6);
+    call(&regs, 0x4401, 1, 0, 0x0053);
+    call(&regs, 0x4400, 1, 0, 0);
+    host_expect_u32("a device whatever DL says", regs.edx & 0xFFFF, 0x80D3);
+
+    host_expect_u32("AUX: up to the ^Z", call(&regs, 0x4000, 3, 5, 0x300), 2);
+    host_expect_u32("NUL opened", call(&regs, 0x3D02, 0, 0, 0x200), 5);
+    host_expect_u32("takes it all", call(&regs, 0x4000, 5, 5, 0x300), 5);
+    call(&regs, 0x4400, 5, 0, 0);
+    host_expect_u32("its word", regs.edx & 0xFFFF, 0x80C4);
+    call(&regs, 0x3F00, 5, 4, 0x300);
+    call(&regs, 0x4400, 5, 0, 0);
+    host_expect_u32("its end once read", regs.edx & 0xFFFF, 0x8084);
+    call(&regs, 0x4000, 5, 0, 0x300);
+    call(&regs, 0x4400, 5, 0, 0);
+    host_expect_u32("none once written to", regs.edx & 0xFFFF, 0x80C4);
+
+    cpu_write(&vm, regs.ds, 0x200, "A.TXT", 6);
+    host_expect_u32("a file made", call(&regs, 0x3C00, 0, 0, 0x200), 6);
+    host_expect_u32("takes 4401h", call(&regs, 0x4401, 6, 0, 0x00E0), 0x4401);
+    host_expect("without the carry", !carried(&regs));
+    call(&regs, 0x4400, 6, 0, 0);
+    host_expect_u32("and stays a file", regs.edx & 0xFFFF, 0x0042);
+    host_expect_u32("a ^Z a byte in it", call(&regs, 0x4000, 6, 5, 0x300), 5);
+}
+
 /* Past the megabyte, and past 64 KB of any 16-bit segment there. */
 #define FAR_AT (VMHOST_FAKE_ARENA_BASE + 0x12345U)
 
@@ -1445,6 +1518,7 @@ void test_vmhost_dos(void)
 {
     test_files();
     test_no_files();
+    test_device_state();
     test_dirs();
     test_parse();
     test_tail_fcbs();

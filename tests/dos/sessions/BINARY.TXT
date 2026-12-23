@@ -1,0 +1,13 @@
+type a
+key alt+x
+key ctrl+c
+key enter
+type xy
+key enter
+key f6
+key enter
+type z
+key enter
+run C:\DOS\BINARY.EXE /O:C:\BINARY.TXT
+end 0
+file C:\BINARY.TXT

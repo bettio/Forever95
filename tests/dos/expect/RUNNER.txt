@@ -59,11 +59,11 @@
 =V1.OUT=827
 =V1.OUT|via CON\r
 =V1.OUT|DEVICES:start|h0=80C0|h1=80C0|h2=80C0|h3=80C0|h4=A0C0\r
-=V1.OUT|DEVICES:nul|word=8084\r
-=V1.OUT|DEVICES:nul_lower_ext|word=8084\r
-=V1.OUT|DEVICES:nul_in_dir|word=8084\r
+=V1.OUT|DEVICES:nul|word=80C4\r
+=V1.OUT|DEVICES:nul_lower_ext|word=80C4\r
+=V1.OUT|DEVICES:nul_in_dir|word=80C4\r
 =V1.OUT|DEVICES:nul_no_dir|error=0003\r
-=V1.OUT|DEVICES:nul_made|word=8084\r
+=V1.OUT|DEVICES:nul_made|word=80C4\r
 =V1.OUT|DEVICES:con|word=80D3\r
 =V1.OUT|DEVICES:con_colon|word=80D3\r
 =V1.OUT|DEVICES:aux|word=80C0\r

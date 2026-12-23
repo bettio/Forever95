@@ -16,7 +16,7 @@
  *                    runner wrote "D1RUN key NAME" before each program
  *   type TEXT        TEXT's keys into the console, a press and a release
  *                    each, Shift where asked
- *   key NAME         enter, esc, space, tab, bs, alt, or alt+LETTER
+ *   key NAME         enter, esc, space, tab, bs, f6, alt, alt+LETTER or ctrl+LETTER
  *   run COMMAND      COMMAND started with the console as its handles
  *   wait TEXT        until a row of the console holds TEXT (20 s at most)
  *   pause MS         a pause
@@ -190,6 +190,7 @@ __declspec(dllimport) int __stdcall SetConsoleScreenBufferSize(void *hConsoleOut
 #define KEY_EVENT 1U
 #define SHIFT_PRESSED 0x0010UL
 #define LEFT_ALT_PRESSED 0x0002UL
+#define LEFT_CTRL_PRESSED 0x0008UL
 #define WAIT_OBJECT_0 0UL
 #define STARTF_USESTDHANDLES 0x100UL
 #define STEP_MS 100UL
@@ -201,7 +202,7 @@ void mainCRTStartup(void);
 
 static char script[4096];
 static CHAR_INFO screen[COLUMNS * ROWS_MAX];
-static char text[1024];
+static char text[4096];
 static char out[512];
 static void *input;
 static void *output;
@@ -278,7 +279,7 @@ static int send(unsigned short vk, unsigned short scan, int down, unsigned long 
     return WriteConsoleInputA(input, &record, 1, &written) && written == 1;
 }
 
-/* A key's press and release, Shift or Alt around it when asked. */
+/* A key's press and release, Shift, Alt or Ctrl around it when asked. */
 static int tap(unsigned short vk, unsigned short scan, unsigned long state, unsigned short ascii)
 {
     int ok = 1;
@@ -289,7 +290,13 @@ static int tap(unsigned short vk, unsigned short scan, unsigned long state, unsi
     if ((state & LEFT_ALT_PRESSED) != 0) {
         ok = ok && send(0x12, 0x38, 1, state, 0);
     }
+    if ((state & LEFT_CTRL_PRESSED) != 0) {
+        ok = ok && send(0x11, 0x1D, 1, state, 0);
+    }
     ok = ok && send(vk, scan, 1, state, ascii) && send(vk, scan, 0, state, ascii);
+    if ((state & LEFT_CTRL_PRESSED) != 0) {
+        ok = ok && send(0x11, 0x1D, 0, 0, 0);
+    }
     if ((state & LEFT_ALT_PRESSED) != 0) {
         ok = ok && send(0x12, 0x38, 0, 0, 0);
     }
@@ -357,6 +364,9 @@ static int named_key(const char *name)
     if (same(name, "bs")) {
         return tap(0x08, 0x0E, 0, 0x08);
     }
+    if (same(name, "f6")) {
+        return tap(0x75, 0x40, 0, 0);
+    }
     if (same(name, "alt")) {
         return send(0x12, 0x38, 1, LEFT_ALT_PRESSED, 0) && send(0x12, 0x38, 0, 0, 0);
     }
@@ -364,6 +374,11 @@ static int named_key(const char *name)
         name[4] <= 'z' && name[5] == '\0') {
         return tap((unsigned short) (name[4] - 'a' + 'A'), letter_scans[name[4] - 'a'],
                    LEFT_ALT_PRESSED, 0);
+    }
+    if (name[0] == 'c' && name[1] == 't' && name[2] == 'r' && name[3] == 'l' && name[4] == '+' &&
+        name[5] >= 'a' && name[5] <= 'z' && name[6] == '\0') {
+        return tap((unsigned short) (name[5] - 'a' + 'A'), letter_scans[name[5] - 'a'],
+                   LEFT_CTRL_PRESSED, (unsigned short) (name[5] - 'a' + 1));
     }
 
     return 0;

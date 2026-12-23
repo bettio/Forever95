@@ -1,0 +1,20 @@
+type copy con x.txt
+key enter
+type first line
+key enter
+key f6
+key enter
+type copy con y.txt
+key enter
+type again
+key enter
+type tail
+key ctrl+z
+key enter
+type exit
+key enter
+run C:\WINDOWS\COMMAND.COM
+end 0
+rows 5 16
+file C:\X.TXT
+file C:\Y.TXT

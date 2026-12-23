@@ -180,6 +180,12 @@ typedef struct
     /* Write to DOS's handle 1 or 2; false, and nothing written, when it cannot. */
     bool (*write)(void *context, uint16_t handle, const uint8_t *bytes, uint32_t count,
                   uint32_t *written_out);
+    /*
+     * The same for a program that set CON to binary (4401h), a TAB a
+     * character like any other; NULL where write makes nothing of a TAB.
+     */
+    bool (*write_binary)(void *context, uint16_t handle, const uint8_t *bytes, uint32_t count,
+                         uint32_t *written_out);
     /* Say once that DOS's @p name is not built, as our DLLs' stubs do (ADR-251). */
     void (*stub)(void *context, const char *name);
     /*
@@ -259,6 +265,7 @@ typedef struct
 #define DOS_ERROR_PATH_NOT_FOUND 3U
 #define DOS_ERROR_INVALID_HANDLE 6U
 #define DOS_ERROR_INVALID_ACCESS 12U
+#define DOS_ERROR_INVALID_DATA 13U
 #define DOS_ERROR_INVALID_DRIVE 15U
 #define DOS_ERROR_NO_MORE_FILES 18U
 
@@ -294,12 +301,28 @@ typedef enum
     DosDeviceLpt
 } dos_device_t;
 
+/*
+ * A device's state as its handles share it, the low byte of 4400h's word,
+ * which 4401h sets (ADR-349): the standard input and output, NUL, bytes as
+ * they are with nothing made of them, input that has not ended, and a
+ * device's own bit, always on.
+ */
+#define DOS_DEVICE_INPUT 0x01U
+#define DOS_DEVICE_OUTPUT 0x02U
+#define DOS_DEVICE_NUL 0x04U
+#define DOS_DEVICE_FAST 0x10U
+#define DOS_DEVICE_BINARY 0x20U
+#define DOS_DEVICE_MORE 0x40U
+#define DOS_DEVICE_ITSELF 0x80U
+
 typedef struct
 {
     /* The system's file, 0 for a device. */
     uint32_t file;
-    /* The device a program opened by its name; DosDeviceNone for a file. */
+    /* The device it is, the console's own or one opened by its name; DosDeviceNone for a file. */
     uint8_t device;
+    /* DOS_DEVICE_*'s bits; 0 for a file. */
+    uint8_t state;
     /* Its drive, 0 for A:. */
     uint8_t drive;
     /* The handles that name the entry; 0 for a free one. */
@@ -436,6 +459,9 @@ bool dos_close_handle(Vm *vm, Dos *dos, uint16_t handle);
 
 /** @brief Whether DOS @p handle names CON, the console device */
 bool dos_handle_is_con(Vm *vm, const Dos *dos, uint16_t handle);
+
+/** @brief The state of the device @p handle names, DOS_DEVICE_*'s bits; NULL for a file or none */
+uint8_t *dos_device_state(Vm *vm, Dos *dos, uint16_t handle);
 
 /*
  * The device @p path names as DOS finds one: its last part, an extension or

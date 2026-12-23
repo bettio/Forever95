@@ -1376,6 +1376,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME OLDNAMES SOURCES oldnames.c OUT_VARIABLE dos_oldnames_program)
     forever95_build_dos_fixture(NAME D2MODE SOURCES d2mode.c OUT_VARIABLE dos_d2mode_program)
     forever95_build_dos_fixture(NAME QUIET SOURCES quiet.c OUT_VARIABLE dos_quiet_program)
+    forever95_build_dos_fixture(NAME BINARY SOURCES binary.c OUT_VARIABLE dos_binary_program)
     forever95_build_dos_fixture(NAME LISTS SOURCES lists.c OUT_VARIABLE dos_lists_program)
 endif()
 
@@ -31153,7 +31154,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             PROFILE minimal
             OUT_VARIABLE FOREVER95_APP_DOS_D2CON_FIXTURE)
         file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d1.txt"
-            CONTENT "dir DOS\nfile DOS\\D1MPLX.EXE ${dos_d1mplx_program}\nfile DOS\\EDITSTRT.EXE ${dos_editstrt_program}\nfile DOS\\FILEINFO.EXE ${dos_fileinfo_program}\nfile DOS\\LFN.EXE ${dos_lfn_program}\nfile DOS\\UTILSTRT.EXE ${dos_utilstrt_program}\nfile DOS\\PEEK.EXE ${dos_peek_program}\nfile DOS\\ERRORS.EXE ${dos_errors_program}\nfile DOS\\EXEC.EXE ${dos_exec_program}\nfile DOS\\CHILD.EXE ${dos_child_program}\nfile DOS\\BREAKS.EXE ${dos_breaks_program}\nfile DOS\\COUNTRY.EXE ${dos_country_program}\nfile DOS\\REDIR.EXE ${dos_redir_program}\nfile DOS\\KEYSIN.EXE ${dos_keysin_program}\nfile DOS\\KEYSCON.EXE ${dos_keyscon_program}\nfile DOS\\DEVICES.EXE ${dos_devices_program}\nfile DOS\\SHELLS.EXE ${dos_shells_program}\nfile DOS\\DIRCALLS.EXE ${dos_dircalls_program}\nfile DOS\\WINEXEC.EXE ${dos_winexec_program}\nfile DOS\\OLDNAMES.EXE ${dos_oldnames_program}\nfile DOS\\D2MODE.EXE ${dos_d2mode_program}\nfile DOS\\WINCHILD.EXE ${FOREVER95_APP_DOS_WINCHILD_FIXTURE}\ndir D1\nfile D1\\KEYS.IN ${CMAKE_CURRENT_SOURCE_DIR}/dos/data/KEYS.IN\ndir D1\\DATA\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            CONTENT "dir DOS\nfile DOS\\D1MPLX.EXE ${dos_d1mplx_program}\nfile DOS\\EDITSTRT.EXE ${dos_editstrt_program}\nfile DOS\\FILEINFO.EXE ${dos_fileinfo_program}\nfile DOS\\LFN.EXE ${dos_lfn_program}\nfile DOS\\UTILSTRT.EXE ${dos_utilstrt_program}\nfile DOS\\PEEK.EXE ${dos_peek_program}\nfile DOS\\ERRORS.EXE ${dos_errors_program}\nfile DOS\\EXEC.EXE ${dos_exec_program}\nfile DOS\\CHILD.EXE ${dos_child_program}\nfile DOS\\BREAKS.EXE ${dos_breaks_program}\nfile DOS\\COUNTRY.EXE ${dos_country_program}\nfile DOS\\REDIR.EXE ${dos_redir_program}\nfile DOS\\KEYSIN.EXE ${dos_keysin_program}\nfile DOS\\KEYSCON.EXE ${dos_keyscon_program}\nfile DOS\\DEVICES.EXE ${dos_devices_program}\nfile DOS\\SHELLS.EXE ${dos_shells_program}\nfile DOS\\DIRCALLS.EXE ${dos_dircalls_program}\nfile DOS\\WINEXEC.EXE ${dos_winexec_program}\nfile DOS\\OLDNAMES.EXE ${dos_oldnames_program}\nfile DOS\\BINARY.EXE ${dos_binary_program}\nfile DOS\\D2MODE.EXE ${dos_d2mode_program}\nfile DOS\\WINCHILD.EXE ${FOREVER95_APP_DOS_WINCHILD_FIXTURE}\ndir D1\nfile D1\\KEYS.IN ${CMAKE_CURRENT_SOURCE_DIR}/dos/data/KEYS.IN\ndir D1\\DATA\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
             @ONLY)
         forever95_build_disk(
             NAME dos_d1
@@ -31164,7 +31165,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                   "${dos_child_program}" "${dos_breaks_program}" "${dos_country_program}" "${dos_redir_program}"
                   "${dos_keysin_program}" "${dos_keyscon_program}" "${dos_devices_program}"
                   "${dos_shells_program}" "${dos_dircalls_program}" "${dos_winexec_program}"
-                  "${dos_oldnames_program}" "${dos_d2mode_program}"
+                  "${dos_oldnames_program}" "${dos_d2mode_program}" "${dos_binary_program}"
                   "${FOREVER95_APP_DOS_WINCHILD_FIXTURE}"
                   "${CMAKE_CURRENT_SOURCE_DIR}/dos/data/KEYS.IN"
                   "${FOREVER95_DOSHOST_PROGRAM}"
@@ -32390,6 +32391,53 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/SESSION_PEEK.txt"
             EXPECT
                 "LOADED: C:\\DOS\\PEEK.EXE"
+                "CHECK: dos_session_done PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+    endif()
+
+    # ADR-349: a character device's state, and CON written and read by it.
+    if(FOREVER95_CAN_BUILD_NE_FIXTURES)
+        forever95_add_qemu_test(
+            NAME k32.dos_session_binary
+            SUITE k32.dos_session
+            APP "${FOREVER95_APP_DOS_SESSION_FIXTURE}"
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/sessions/BINARY.TXT"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_D1}"
+            LABELS "component;win32;process"
+            TIMEOUT 60
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/SESSION_BINARY.txt"
+            EXPECT
+                "LOADED: C:\\DOS\\BINARY.EXE"
+                "CHECK: dos_session_done PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+    endif()
+
+    # ADR-349: COPY CON at Windows 95's COMMAND.COM (local), ended by F6 on a
+    # line of its own, and again in the same window, by a ^Z within a line.
+    if(dos_command_disk)
+        forever95_add_qemu_test(
+            NAME k32.dos_session_copy_con
+            SUITE k32.dos_session
+            APP "${FOREVER95_APP_DOS_SESSION_FIXTURE}"
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/sessions/COPYCON.TXT"
+            SYSTEM c_drive
+            LIBRARIES "${dos_command_disk}"
+            LABELS "component;win32;process;local"
+            TIMEOUT 90
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/SESSION_COPYCON.txt"
+            EXPECT
+                "LOADED: C:\\WINDOWS\\COMMAND.COM"
                 "CHECK: dos_session_done PASS"
                 "TEST_RESULT: PASS"
             REJECT

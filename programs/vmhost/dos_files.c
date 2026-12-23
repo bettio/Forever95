@@ -19,16 +19,7 @@
 #include "dos_calls.h"
 
 #define PIECE 256U
-/*
- * 4400h's words: CON's, AUX's and PRN's as Windows 95 gave a child's handles
- * 0 to 4 (D2's C6.2); NUL's and CLOCK$'s as MS-DOS's devices declare them
- * (PROVISIONAL), COMn's as AUX's and LPTn's as PRN's.
- */
-#define DEVICE_CON 0x80D3U
-#define DEVICE_OTHER 0x80C0U
-#define DEVICE_PRINTER 0xA0C0U
-#define DEVICE_NUL 0x8084U
-#define DEVICE_CLOCK 0x80C8U
+#define CTRL_Z 0x1AU
 #define DOS_FILE_AUX 0U
 #define DOS_FILE_PRN 2U
 #define ATTRIBUTE_DIRECTORY 0x10U
@@ -44,6 +35,26 @@
 #define SEEK_CURRENT 1U
 /* An open mode's bit for a file a child does not get. */
 #define OPEN_PRIVATE 0x80U
+/* 4401h's DH: any bit but the lowest is refused. */
+#define STATE_REFUSED 0xFE00U
+
+/*
+ * What 4400h says of each device just opened: its driver's attributes, bits 7
+ * and 6 set in the low byte, as MS-DOS 4 opens one (PROVISIONAL). CON's, AUX's
+ * and PRN's are those of a child's handles 0 to 4 on Windows 95 (D2's C6.2);
+ * NUL's and CLOCK$'s are MS-DOS's (PROVISIONAL), COMn's are AUX's and LPTn's
+ * PRN's.
+ */
+static const uint16_t device_words[] = {
+    [DosDeviceNone] = 0,        [DosDeviceNul] = 0x80C4U,   [DosDeviceCon] = 0x80D3U,
+    [DosDeviceAux] = 0x80C0U,   [DosDevicePrn] = 0xA0C0U,   [DosDeviceClock] = 0x80C8U,
+    [DosDeviceCom] = 0x80C0U,   [DosDeviceLpt] = 0xA0C0U,
+};
+
+static uint8_t first_state(uint8_t device)
+{
+    return (uint8_t) (device_words[device] & 0xFFU);
+}
 
 /* A program's handle table: where its PSP says, and how many. */
 static bool table_of(Vm *vm, uint16_t psp, uint16_t *segment_out, uint16_t *offset_out,
@@ -160,6 +171,7 @@ bool dos_open_path(Vm *vm, Dos *dos, const char *path, uint8_t how, uint8_t mode
         }
         dos->files[entry].file = 0;
         dos->files[entry].device = (uint8_t) device;
+        dos->files[entry].state = first_state((uint8_t) device);
         dos->files[entry].drive = 0;
         dos->files[entry].references = 1;
         dos->files[entry].access = access;
@@ -186,6 +198,7 @@ bool dos_open_path(Vm *vm, Dos *dos, const char *path, uint8_t how, uint8_t mode
             : (dos->os->drive_get != NULL ? dos->os->drive_get(dos->os_context) : 2U);
     dos->files[entry].file = file;
     dos->files[entry].device = DosDeviceNone;
+    dos->files[entry].state = 0;
     dos->files[entry].references = 1;
     dos->files[entry].access = access;
     dos->files[entry].written = false;
@@ -282,14 +295,13 @@ static cpu_next_t open_chosen(Vm *vm, Dos *dos, GuestRegs *regs)
 /* Whether a system file is behind the entry: none is behind AUX, CON, PRN or a named device. */
 static bool has_file(const Dos *dos, uint8_t entry)
 {
-    return entry >= DOS_FILE_FIRST && dos->files[entry].device == DosDeviceNone;
+    return dos->files[entry].device == DosDeviceNone;
 }
 
 /* Whether the entry is the console's: the one handles 0 to 2 start with, or CON opened by name. */
 static bool is_con(const Dos *dos, uint8_t entry)
 {
-    return entry == DOS_FILE_CON || (entry >= DOS_FILE_FIRST && entry < DOS_FILES &&
-                                     dos->files[entry].device == DosDeviceCon);
+    return dos->files[entry].device == DosDeviceCon;
 }
 
 /* An entry one fewer handle names: the file closed with its last one; AUX, CON and PRN stay. */
@@ -314,6 +326,17 @@ bool dos_handle_is_con(Vm *vm, const Dos *dos, uint16_t handle)
     uint8_t entry = entry_of(vm, dos, handle);
 
     return entry != FREE_HANDLE && is_con(dos, entry);
+}
+
+uint8_t *dos_device_state(Vm *vm, Dos *dos, uint16_t handle)
+{
+    uint8_t entry = entry_of(vm, dos, handle);
+
+    if (entry == FREE_HANDLE || has_file(dos, entry)) {
+        return NULL;
+    }
+
+    return &dos->files[entry].state;
 }
 
 dos_device_t dos_device_at(Dos *dos, const char *path, bool *directory_out)
@@ -517,9 +540,40 @@ static cpu_next_t duplicate(Vm *vm, Dos *dos, GuestRegs *regs)
     return dos_succeed(regs);
 }
 
-/* 40h: CX bytes at DS:DX, in pieces, wherever the handle goes; none ends a file there. */
+/* A piece of 40h's bytes to where @p handle goes, CON's as they are when it is binary. */
+static bool write_piece(Vm *vm, Dos *dos, uint16_t handle, uint8_t entry, const uint8_t *piece,
+                        uint32_t size, uint32_t *moved_out, uint16_t *error_out)
+{
+    if (is_con(dos, entry) && (dos->files[entry].state & DOS_DEVICE_BINARY) != 0 &&
+        dos->os->write_binary != NULL) {
+        return dos->os->write_binary(dos->os_context, handle == STDERR_HANDLE ? STDERR_HANDLE : 1U,
+                                     piece, size, moved_out);
+    }
+
+    return dos_handle_write(vm, dos, handle, piece, size, moved_out, error_out);
+}
+
+/* How many of a piece's bytes come before a ^Z. */
+static uint32_t before_end(const uint8_t *piece, uint32_t size)
+{
+    uint32_t at = 0;
+
+    while (at < size && piece[at] != CTRL_Z) {
+        at++;
+    }
+
+    return at;
+}
+
+/*
+ * 40h: CX bytes at DS:DX, in pieces, wherever the handle goes; none ends a
+ * file there. A write to a device starts its input again, and one that is not
+ * binary, but NUL, takes the bytes before a ^Z alone (as MS-DOS 4;
+ * PROVISIONAL).
+ */
 static cpu_next_t write_handle(Vm *vm, Dos *dos, GuestRegs *regs, uint16_t handle, uint8_t entry)
 {
+    uint8_t *state = has_file(dos, entry) ? NULL : &dos->files[entry].state;
     uint32_t count = cpu_offset(vm, regs->ecx);
     uint32_t offset = cpu_offset(vm, regs->edx);
     uint32_t done = 0;
@@ -540,12 +594,19 @@ static cpu_next_t write_handle(Vm *vm, Dos *dos, GuestRegs *regs, uint16_t handl
         cpu_answer(vm, &regs->eax, 0);
         return dos_succeed(regs);
     }
+    if (state != NULL) {
+        *state |= DOS_DEVICE_MORE;
+    }
     while (done < count) {
         uint32_t size = count - done < PIECE ? count - done : PIECE;
         uint32_t moved = 0;
 
         if (!cpu_read(vm, regs->ds, offset + done, piece, size) ||
-            !dos_handle_write(vm, dos, handle, piece, size, &moved, &error)) {
+            !write_piece(vm, dos, handle, entry, piece,
+                         state != NULL && (*state & (DOS_DEVICE_BINARY | DOS_DEVICE_NUL)) == 0
+                             ? before_end(piece, size)
+                             : size,
+                         &moved, &error)) {
             if (done == 0 && has_file(dos, entry)) {
                 return dos_fail(regs, error != 0 ? error : DOS_ERROR_ACCESS_DENIED);
             }
@@ -611,13 +672,16 @@ static cpu_next_t transfer(Vm *vm, Dos *dos, GuestRegs *regs, bool write)
     if (write) {
         return write_handle(vm, dos, regs, handle, entry);
     }
-    if (!has_file(dos, entry)) {
-        cpu_answer(vm, &regs->eax, 0);
-        return dos_succeed(regs);
-    }
 
     DosFile *file = &dos->files[entry];
 
+    if (!has_file(dos, entry)) {
+        if (file->device == DosDeviceNul) {
+            file->state &= (uint8_t) ~DOS_DEVICE_MORE;
+        }
+        cpu_answer(vm, &regs->eax, 0);
+        return dos_succeed(regs);
+    }
     if (file->access == DOS_ACCESS_WRITE) {
         return dos_fail(regs, DOS_ERROR_ACCESS_DENIED);
     }
@@ -750,55 +814,63 @@ static cpu_next_t on_path(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t function)
 }
 
 /*
- * 4400h: what a handle is, in DX. CON is a device with standard input and
- * output as Windows 95 answered for handle 1 (W1), but where the box was
- * given the program's streams: there their CON is a plain device, which
- * Windows 95's COMMAND.COM took for no screen, clearing with ESC [2J at CLS
- * (D2's T11; PROVISIONAL, B8: the word itself). The other devices are
- * plain ones, and a device's word is in AX too. A file is its drive, with
- * bit 6 until a write reaches it, and AX is kept (D1LFN: 0042h on a file
- * 5Ah made, 0002h once written, AX=4400h; PROVISIONAL, one sample).
+ * 4400h: what a handle is, in DX. A device is its driver's word with its
+ * state in the low byte, in AX too; but where the box was given the
+ * program's streams, their CON is a plain device, which Windows 95's
+ * COMMAND.COM took for no screen, clearing with ESC [2J at CLS (D2's T11;
+ * PROVISIONAL, B8: the word itself). A file is its drive, with bit 6 until a
+ * write reaches it, and AX is kept (D1LFN: 0042h on a file 5Ah made, 0002h
+ * once written, AX=4400h; PROVISIONAL, one sample).
  */
 static cpu_next_t device_information(Vm *vm, Dos *dos, GuestRegs *regs)
 {
     uint8_t entry = entry_of(vm, dos, (uint16_t) (regs->ebx & DOS_OFFSET_MASK));
-    uint16_t information;
 
     if (entry == FREE_HANDLE) {
         return dos_fail(regs, DOS_ERROR_INVALID_HANDLE);
     }
-    if (entry == DOS_FILE_CON && dos->streams_given) {
-        information = DEVICE_OTHER;
-    } else if (is_con(dos, entry)) {
-        information = DEVICE_CON;
-    } else if (entry == DOS_FILE_PRN) {
-        information = DEVICE_PRINTER;
-    } else if (entry < DOS_FILE_FIRST) {
-        information = DEVICE_OTHER;
-    } else if (dos->files[entry].device != DosDeviceNone) {
-        switch (dos->files[entry].device) {
-        case DosDeviceNul:
-            information = DEVICE_NUL;
-            break;
-        case DosDevicePrn:
-        case DosDeviceLpt:
-            information = DEVICE_PRINTER;
-            break;
-        case DosDeviceClock:
-            information = DEVICE_CLOCK;
-            break;
-        default:
-            information = DEVICE_OTHER;
-            break;
-        }
-    } else {
-        information = (uint16_t) ((dos->files[entry].written ? 0U : FILE_NOT_WRITTEN) |
-                                  dos->files[entry].drive);
-        dos_set_word(&regs->edx, information);
+
+    const DosFile *file = &dos->files[entry];
+
+    if (has_file(dos, entry)) {
+        dos_set_word(&regs->edx,
+                     (uint16_t) ((file->written ? 0U : FILE_NOT_WRITTEN) | file->drive));
         return dos_succeed(regs);
     }
-    dos_set_word(&regs->edx, information);
-    dos_set_word(&regs->eax, information);
+
+    uint32_t information = (device_words[file->device] & 0xFF00U) | file->state;
+
+    if (entry == DOS_FILE_CON && dos->streams_given) {
+        information &= ~(DOS_DEVICE_INPUT | DOS_DEVICE_OUTPUT | DOS_DEVICE_FAST);
+    }
+    dos_set_word(&regs->edx, (uint16_t) information);
+    dos_set_word(&regs->eax, (uint16_t) information);
+
+    return dos_succeed(regs);
+}
+
+/*
+ * 4401h: DL is the state of the device BX names, its own bit always on; a file
+ * takes it and nothing changes. DH may have its lowest bit alone. AL is the
+ * state before, AH as it was. All as on MS-DOS 4 (PROVISIONAL; a file is not
+ * DOS's own on Windows 95, so its AX is left alone).
+ */
+static cpu_next_t set_device_state(Vm *vm, Dos *dos, GuestRegs *regs)
+{
+    uint8_t entry = entry_of(vm, dos, (uint16_t) (regs->ebx & DOS_OFFSET_MASK));
+
+    if (entry == FREE_HANDLE) {
+        return dos_fail(regs, DOS_ERROR_INVALID_HANDLE);
+    }
+    if ((regs->edx & STATE_REFUSED) != 0) {
+        return dos_fail(regs, DOS_ERROR_INVALID_DATA);
+    }
+    if (!has_file(dos, entry)) {
+        DosFile *file = &dos->files[entry];
+
+        dos_set_word(&regs->eax, (uint16_t) ((regs->eax & 0xFF00U) | file->state));
+        file->state = (uint8_t) ((regs->edx & 0xFFU) | DOS_DEVICE_ITSELF);
+    }
 
     return dos_succeed(regs);
 }
@@ -895,10 +967,11 @@ bool dos_files_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out)
             *next_out = media_id(vm, dos, regs);
             return true;
         }
-        if ((regs->eax & 0xFFU) != 0) {
+        if ((regs->eax & 0xFFU) > 1) {
             return false;
         }
-        *next_out = device_information(vm, dos, regs);
+        *next_out = (regs->eax & 0xFFU) == 0 ? device_information(vm, dos, regs)
+                                             : set_device_state(vm, dos, regs);
         return true;
     case 0x41:
     case 0x43:
@@ -923,6 +996,13 @@ void dos_files_start(Dos *dos)
         dos->files[entry].access = DOS_ACCESS_READ_WRITE;
         dos->files[entry].not_inherited = false;
         dos->files[entry].device = DosDeviceNone;
+        dos->files[entry].state = 0;
+    }
+    dos->files[DOS_FILE_AUX].device = DosDeviceAux;
+    dos->files[DOS_FILE_CON].device = DosDeviceCon;
+    dos->files[DOS_FILE_PRN].device = DosDevicePrn;
+    for (uint32_t entry = 0; entry < DOS_FILE_FIRST; entry++) {
+        dos->files[entry].state = first_state(dos->files[entry].device);
     }
 }
 
