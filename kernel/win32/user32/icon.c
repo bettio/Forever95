@@ -12,6 +12,7 @@
 
 #include "gdi32.h"
 #include "gdi32_internal.h"
+#include "gui_frame.h"
 #include "gui_gateway.h"
 #include "gui_icon.h"
 #include "gui_metrics.h"
@@ -1486,10 +1487,29 @@ BOOL WINAPI u32_DrawIcon(DWORD hDC, LONG X, LONG Y, DWORD hIcon)
     return drawn;
 }
 
+static const GuiClass *class_of(const GuiWindow *window)
+{
+    return gui_class_find_atom(&user32_desktop()->classes, window->owner_pid, window->class_atom,
+                               window->class_instance);
+}
+
+uint32_t user32_caption_ex_style(const GuiWindow *window)
+{
+    const GuiClass *window_class = class_of(window);
+    bool given = window->icon_small != 0 || window->icon_big != 0 ||
+                 (window_class != NULL && window_class->icon_small != 0);
+
+    return given ? window->ex_style & ~WS_EX_DLGMODALFRAME : window->ex_style;
+}
+
+bool user32_caption_shows_icon(const GuiWindow *window)
+{
+    return gui_frame_has_icon(window->style, user32_caption_ex_style(window));
+}
+
 const GfxIconImage *user32_caption_icon(const GuiWindow *window)
 {
-    const GuiClass *window_class = gui_class_find_atom(
-        &user32_desktop()->classes, window->owner_pid, window->class_atom, window->class_instance);
+    const GuiClass *window_class = class_of(window);
     uint32_t candidates[5] = {window->icon_small, window->icon_made,
                               window_class != NULL ? window_class->icon_small : 0, window->icon_big,
                               window_class != NULL ? window_class->icon : 0};

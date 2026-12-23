@@ -1100,8 +1100,8 @@ static bool over_system_icon(const MenuLoop *loop, const GuiInputRecord *record)
     const GuiWindow *window = user32_window(loop->owner);
 
     return loop->system_open && window != NULL &&
-           gui_frame_hit_test(window->style, window->ex_style, window->window, window->client,
-                              record->x, record->y) == HTSYSMENU;
+           gui_frame_hit_test(window->style, user32_caption_ex_style(window), window->window,
+                              window->client, record->x, record->y) == HTSYSMENU;
 }
 
 /* The default item of @p popup chosen, or its own popup's when it opens one. */

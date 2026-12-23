@@ -2423,6 +2423,17 @@ uint32_t user32_icon_small_of(const GuiCall *call, uint32_t icon);
  * all the system's logo.
  */
 const GfxIconImage *user32_caption_icon(const GuiWindow *window);
+
+/*
+ * A window's extended style as its caption goes by it. A dialog's frame has no
+ * icon, and its title starts at the left, unless the program gave one to the
+ * window or to its class: the caption is then drawn and hit as any other
+ * window's (PROVISIONAL), so a program whose main window is a dialog shows its
+ * icon. What is answered here lacks WS_EX_DLGMODALFRAME for such a window;
+ * user32_caption_shows_icon is whether its caption then has an icon at all.
+ */
+uint32_t user32_caption_ex_style(const GuiWindow *window);
+bool user32_caption_shows_icon(const GuiWindow *window);
 void user32_icon_forget(uint32_t icon);
 void user32_icons_release(uint32_t pid);
 

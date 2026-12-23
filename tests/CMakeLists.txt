@@ -17288,6 +17288,11 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_caption_icon_big PASS"
             "CHECK: gui_caption_icon_asked PASS"
             "CHECK: gui_caption_icon_small PASS"
+            "CHECK: gui_caption_icon_beside PASS"
+            "CHECK: gui_caption_icon_modal PASS"
+            "CHECK: gui_caption_icon_modal_given PASS"
+            "CHECK: gui_caption_icon_modal_taken PASS"
+            "CHECK: gui_caption_icon_modal_class PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

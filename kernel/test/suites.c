@@ -12840,6 +12840,11 @@ static const StatusCheck gui_caption_icon_checks[] = {
     {"gui_caption_icon_big", APP_GUI_CAPTION_ICON_BIG},
     {"gui_caption_icon_asked", APP_GUI_CAPTION_ICON_ASKED},
     {"gui_caption_icon_small", APP_GUI_CAPTION_ICON_SMALL},
+    {"gui_caption_icon_beside", APP_GUI_CAPTION_ICON_BESIDE},
+    {"gui_caption_icon_modal", APP_GUI_CAPTION_ICON_MODAL},
+    {"gui_caption_icon_modal_given", APP_GUI_CAPTION_ICON_MODAL_GIVEN},
+    {"gui_caption_icon_modal_taken", APP_GUI_CAPTION_ICON_MODAL_TAKEN},
+    {"gui_caption_icon_modal_class", APP_GUI_CAPTION_ICON_MODAL_CLASS},
 };
 
 #define GUI_CAPTION_ICON_CHECKS_LEN                                                                \

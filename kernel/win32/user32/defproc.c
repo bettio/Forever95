@@ -202,13 +202,19 @@ static uint32_t on_seticon(const GuiCall *call, GuiWindow *window, uint32_t hwnd
         return 0;
     }
     previous = *kept;
+    if (previous == icon) {
+        return previous;
+    }
+
+    bool shown = user32_caption_shows_icon(window);
+
     *kept = icon;
     /*
      * A big icon's small picture is made for the caption at once: Windows 95
      * showed WordPad's document icon there, which WordPad gives as ICON_BIG
      * alone, rather than its class's small icon (run 12's WordPad shots).
      */
-    if (which == ICON_BIG && previous != icon) {
+    if (which == ICON_BIG) {
         if (window->icon_made != 0) {
             user32_icon_forget(window->icon_made);
         }
@@ -218,8 +224,11 @@ static uint32_t on_seticon(const GuiCall *call, GuiWindow *window, uint32_t hwnd
             return previous;
         }
     }
-    if (previous != icon && window->visible &&
-        gui_frame_has_icon(window->style, window->ex_style)) {
+    /* Beside a small icon of the window's own, a big one changes nothing that shows. */
+    if (which == ICON_BIG && window->icon_small != 0) {
+        return previous;
+    }
+    if (window->visible && (shown || user32_caption_shows_icon(window))) {
         user32_paint_nonclient(call, hwnd, true);
     }
 
@@ -1064,8 +1073,8 @@ static uint32_t on_nchittest(const GuiWindow *window, uint32_t lparam)
     int32_t x = (int16_t) (lparam & 0xFFFFU);
     int32_t y = (int16_t) (lparam >> 16);
     RECT bar = user32_menu_bar_rect(window);
-    uint32_t hit =
-        gui_frame_hit_test(window->style, window->ex_style, window->window, window->client, x, y);
+    uint32_t hit = gui_frame_hit_test(window->style, user32_caption_ex_style(window),
+                                      window->window, window->client, x, y);
     RECT box;
 
     /* The client is looked at first, whatever part of the frame it covers (Q100NCP cs0, cs2). */
@@ -1151,8 +1160,8 @@ static void on_contextmenu(const GuiCall *call, const GuiWindow *window, uint32_
 
     int32_t x = (int16_t) (lparam & 0xFFFFU);
     int32_t y = (int16_t) (lparam >> 16);
-    uint32_t hit =
-        gui_frame_hit_test(window->style, window->ex_style, window->window, window->client, x, y);
+    uint32_t hit = gui_frame_hit_test(window->style, user32_caption_ex_style(window),
+                                      window->window, window->client, x, y);
 
     if (hit == HTCAPTION || hit == HTSYSMENU) {
         user32_system_menu_at(call, window->hwnd, x, y, false);

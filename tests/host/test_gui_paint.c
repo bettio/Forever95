@@ -204,9 +204,10 @@ static void test_caption(void)
     expect_pixel("nothing of it before", 64, 48, NAVY);
     expect_pixel("nothing of it above", 65, 47, NAVY);
 
+    /* A modal frame's, which has none. */
     window.ex_style = WS_EX_DLGMODALFRAME;
-    gui_paint_caption(&surface, &window, "U02PAINT", true, caption_icon(), &whole);
-    expect_pixel("a modal frame's caption has no icon", 56, 57, NAVY);
+    gui_paint_caption(&surface, &window, "U02PAINT", true, NULL, &whole);
+    expect_pixel("a caption with no icon", 56, 57, NAVY);
     expect_pixel("its title's U, 2 pixels in", 47, 48, WHITE);
 }
 
@@ -347,7 +348,7 @@ static void test_caption_help_button(void)
 
     reset();
     gui_region_init(&whole, window.window);
-    gui_paint_caption(&surface, &window, "Find", true, caption_icon(), &whole);
+    gui_paint_caption(&surface, &window, "Find", true, NULL, &whole);
     host_expect_u32("the question mark's pixels", inside_button(help, BLACK), 22);
     expect_pixel("its top row starts six in", help.left + 6, help.top + 2, BLACK);
     expect_pixel("not five", help.left + 5, help.top + 2, LIGHT);
@@ -378,7 +379,7 @@ static void test_caption_grayed_close(void)
 
     reset();
     gui_region_init(&whole, window.window);
-    gui_paint_caption(&surface, &window, "Box", true, caption_icon(), &whole);
+    gui_paint_caption(&surface, &window, "Box", true, NULL, &whole);
     host_expect("the grayed cross has no black", inside_button(close, BLACK) == 0);
     host_expect("it is in the shadow colour", inside_button(close, SHADOW) > 0);
     host_expect("over a highlight copy", inside_button(close, WHITE) > 0);

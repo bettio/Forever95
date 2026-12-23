@@ -215,7 +215,8 @@ static void paint(const Probed *probe, bool active)
     window.window = probe->window;
     window.client = gui_frame_client(window.style, window.ex_style, window.window);
     gui_region_init(&whole, window.window);
-    gui_paint_frame(&surface, &window, probe->title, active, caption_icon(),
+    gui_paint_frame(&surface, &window, probe->title, active,
+                    gui_frame_has_icon(window.style, 0) ? caption_icon() : NULL,
                     (window.style & WS_THICKFRAME) != 0, 0, &whole);
 }
 

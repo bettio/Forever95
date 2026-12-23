@@ -469,15 +469,15 @@ static void caption_in(GfxSurface *surface, const GuiWindow *window, const char 
     GfxColor ink = gui_system_color(active ? GUI_COLOR_CAPTIONTEXT : GUI_COLOR_INACTIVECAPTIONTEXT);
     bool small = gui_frame_is_small_caption(window->style, window->ex_style);
     GfxFace face = gui_font_interface_face(small ? GuiFontSmallCaption : GuiFontCaption);
-    bool icon = gui_frame_has_icon(window->style, window->ex_style);
-    int32_t text_left = caption.left + (icon ? GUI_CAPTION_TEXT_LEFT : GUI_CAPTION_TEXT_INSET);
+    int32_t text_left =
+        caption.left + (small_icon != NULL ? GUI_CAPTION_TEXT_LEFT : GUI_CAPTION_TEXT_INSET);
     int32_t text_top = caption.top + (caption.bottom - caption.top - gfx_face_height(&face)) / 2;
     RECT text_area = {caption.left, caption.top, title_right(window, caption), caption.bottom};
     GfxRect bar_limit = to_gfx(clip);
     GfxRect text_limit = to_gfx(gui_rect_intersect(clip, text_area));
 
     gfx_fill_rect(surface, &bar_limit, to_gfx(caption), bar);
-    if (icon && small_icon != NULL) {
+    if (small_icon != NULL) {
         gfx_icon_draw(surface, &bar_limit, caption.left + CAPTION_ICON_LEFT,
                       caption.top + CAPTION_ICON_TOP, CAPTION_ICON_SIZE, CAPTION_ICON_SIZE,
                       small_icon, GFX_ICON_DRAW_MASK | GFX_ICON_DRAW_IMAGE, NULL, false);

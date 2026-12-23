@@ -173,7 +173,8 @@ void gui_paint_size_box(GfxSurface *surface, const GuiRegion *visible, RECT rect
  * @brief Draw a window's frame and caption, with the title it answered
  *
  * @param icon The small icon its caption shows, drawn 16x16 two pixels in
- * and one down as DrawIconEx draws it (Q37ICON small), or NULL for none
+ * and one down as DrawIconEx draws it (Q37ICON small), or NULL for a caption
+ * with none, whose title starts at its left
  * @param grip Whether its size box, where both scroll bars meet, shows the
  * size grip, as one that sizes a window does (gui_window_box_sizes)
  * @param menu_bar_height How tall its menu bar is, 0 for none: a client edge

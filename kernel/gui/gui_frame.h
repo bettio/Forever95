@@ -193,7 +193,9 @@ GuiCaptionButtons gui_frame_caption_buttons(uint32_t style, uint32_t ex_style, R
  * @brief Whether a caption shows the system menu's icon: with a system menu,
  *        but not on a dialog frame's (Q21MBOX: a message box's caption has
  *        none, its title starts at the left; CALC's dialog has one), nor on
- *        a small caption (U06)
+ *        a small caption (U06). A dialog frame's does show an icon it was
+ *        given: USER32 asks for one without WS_EX_DLGMODALFRAME then
+ *        (user32_caption_ex_style)
  */
 bool gui_frame_has_icon(uint32_t style, uint32_t ex_style);
 

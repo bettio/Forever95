@@ -774,7 +774,8 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
         visible_frame(window, window->window, &visible);
     }
 
-    const GfxIconImage *icon = user32_caption_icon(window);
+    const GfxIconImage *icon =
+        user32_caption_shows_icon(window) ? user32_caption_icon(window) : NULL;
 
     user32_draw_begin(&visible);
     if (caption_only) {
