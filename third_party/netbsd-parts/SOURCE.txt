@@ -1,0 +1,11 @@
+Two files of NetBSD's which functions of the network process follow, by The NetBSD
+Foundation, The Regents of the University of California, Antti Kantee and Justin Cormack
+
+Upstream:  https://www.NetBSD.org/
+Version:   branch netbsd-11, as of December 2026
+License:   the BSD licences at the top of the two files, see LICENSE in this directory
+
+Neither file is here. In components/tcpip/netbsd/stack.c, stack_accept, stack_connect and
+stack_name follow accept, connect and getsockname in sys/kern/uipc_syscalls.c.
+components/tcpip/netbsd/rumpuser_locks.c follows lib/librumpuser/rumpfiber.c. The files of
+NetBSD's that are here, unchanged, are in third_party/netbsd.

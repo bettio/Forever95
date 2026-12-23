@@ -1,0 +1,663 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * The network stack by itself (ADR-697): a component that is both ends of
+ * every conversation, over the address each machine has for itself. It holds
+ * the stack's door (components/tcpip/stack.h) to what it promises, and with
+ * it the layer under NetBSD's kernel, whose threads, clock, locks and memory
+ * are all in use here.
+ */
+
+#include <stddef.h>
+#include <string.h>
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "host_loop.h"
+#include "microkit.h"
+#include "netbsd/fibers.h"
+#include "netbsd/host.h"
+#include "netbsd/net_heap.h"
+#include "stack.h"
+
+#define KEEPER 0U
+
+#define NS_PER_MS 1000000ULL
+/* Nothing here takes this long, on the slowest machine. */
+#define PATIENCE_NS (5000ULL * NS_PER_MS)
+
+#define BACKLOG 5U
+#define STREAM_SIZE 300000U
+#define PIECE_SIZE 5000U
+#define DATAGRAM_MAX 65507U
+/* More than the loopback's largest packet, so in two fragments. */
+#define DATAGRAM_LARGE 40000U
+#define DATAGRAM_BUFFER 200000
+#define ROUNDS 300U
+/* More than any machine here has memory for. */
+#define FILLED_MAX 400U
+
+static void say(const char *what, bool right)
+{
+    microkit_dbg_puts(what);
+    microkit_dbg_puts(right ? ": right\n" : ": wrong\n");
+}
+
+/* The owner whose changes are counted, and how many there were. */
+static uint32_t watched;
+
+static void changed(void *owner)
+{
+    if (owner == &watched) {
+        watched++;
+    }
+    stack_wake();
+}
+
+static NetAddress self(uint16_t port)
+{
+    return (NetAddress) {
+        .family = NET_FAMILY_IPV4, .length = 4, .port = port, .bytes = {127, 0, 0, 1}};
+}
+
+static bool same_address(const NetAddress *one, const NetAddress *other)
+{
+    return memcmp(one, other, sizeof(*one)) == 0;
+}
+
+/* The states of those asked for that the socket comes to have, or 0 when it never does. */
+static uint32_t wait_for(StackSocket *socket, uint32_t states)
+{
+    uint64_t until = host_time() + PATIENCE_NS;
+    StackState now;
+
+    for (;;) {
+        stack_state(socket, &now);
+        if ((now.state & states) != 0 || host_time() >= until) {
+            return now.state & states;
+        }
+        stack_wait(until);
+    }
+}
+
+static StackSocket *open_socket(uint32_t kind)
+{
+    StackSocket *socket = NULL;
+
+    return stack_open(NET_FAMILY_IPV4, kind, 0, NULL, &socket) == 0 ? socket : NULL;
+}
+
+/* A socket at a port that the stack chooses, listening when it is a stream's. */
+static StackSocket *open_bound(uint32_t kind, NetAddress *address)
+{
+    StackSocket *socket = open_socket(kind);
+    NetAddress any = self(0);
+
+    if (socket == NULL || stack_bind(socket, &any) != 0 ||
+        stack_name(socket, false, address) != 0 ||
+        (kind == NET_KIND_STREAM && stack_listen(socket, BACKLOG) != 0)) {
+        return NULL;
+    }
+
+    return socket;
+}
+
+typedef struct
+{
+    StackSocket *client;
+    StackSocket *server;
+} Connection;
+
+/* The watched one is the client of the connection made. */
+static bool connect_watched(StackSocket *listening, const NetAddress *address, Connection *made,
+                            void *owner)
+{
+    NetAddress peer;
+    NetAddress name;
+    uint32_t error;
+
+    made->client = NULL;
+    made->server = NULL;
+    stack_open(NET_FAMILY_IPV4, NET_KIND_STREAM, 0, owner, &made->client);
+    if (made->client == NULL) {
+        return false;
+    }
+    error = stack_connect(made->client, address);
+
+    return (error == 0 || error == NET_ERROR_IN_PROGRESS) &&
+           wait_for(made->client, NET_STATE_CONNECTED | NET_STATE_FAILED) == NET_STATE_CONNECTED &&
+           wait_for(listening, NET_STATE_READABLE) != 0 &&
+           stack_accept(listening, NULL, &made->server, &peer) == 0 &&
+           stack_name(made->client, false, &name) == 0 && same_address(&name, &peer) &&
+           stack_name(made->client, true, &name) == 0 && same_address(&name, address);
+}
+
+static bool connect_to(StackSocket *listening, const NetAddress *address, Connection *made)
+{
+    return connect_watched(listening, address, made, NULL);
+}
+
+/* The byte a stream has at a place, none of which is as those a buffer's length away. */
+static uint8_t byte_at(uint32_t place, uint32_t seed)
+{
+    return (uint8_t) (place * 7U + place / 251U + seed);
+}
+
+/* One direction of a conversation. */
+typedef struct
+{
+    StackSocket *from;
+    StackSocket *to;
+    uint32_t seed;
+    uint32_t sent;
+    uint32_t received;
+    /* The sender had to wait for the receiver. */
+    bool held_up;
+    bool right;
+} Direction;
+
+static uint8_t piece[DATAGRAM_MAX + 1U];
+
+static bool send_piece(Direction *direction)
+{
+    uint32_t length = STREAM_SIZE - direction->sent;
+    uint32_t taken;
+
+    if (length == 0) {
+        return false;
+    }
+    if (length > PIECE_SIZE) {
+        length = PIECE_SIZE;
+    }
+    for (uint32_t i = 0; i < length; i++) {
+        piece[i] = byte_at(direction->sent + i, direction->seed);
+    }
+
+    uint32_t error = stack_send(direction->from, piece, length, 0, NULL, &taken);
+
+    if (error == NET_ERROR_WOULD_BLOCK) {
+        direction->held_up = true;
+    } else if (error != 0) {
+        direction->right = false;
+    }
+    direction->sent += taken;
+
+    return taken != 0;
+}
+
+static bool receive_piece(Direction *direction)
+{
+    NetAddress nobody;
+    uint32_t flags = 0;
+    uint32_t length;
+    uint32_t error = stack_receive(direction->to, piece, PIECE_SIZE, &flags, &nobody, &length);
+
+    if (error != 0) {
+        direction->right = direction->right && error == NET_ERROR_WOULD_BLOCK;
+        return false;
+    }
+    for (uint32_t i = 0; i < length; i++) {
+        if (piece[i] != byte_at(direction->received + i, direction->seed)) {
+            direction->right = false;
+        }
+    }
+    direction->received += length;
+
+    return length != 0;
+}
+
+/* Two streams at once, one each way, whose receivers begin only when the senders can go no further.
+ */
+static void talk(const Connection *connection)
+{
+    Direction there = {
+        .from = connection->client, .to = connection->server, .seed = 1, .right = true};
+    Direction back = {
+        .from = connection->server, .to = connection->client, .seed = 100, .right = true};
+    uint64_t until = host_time() + PATIENCE_NS * 2U;
+
+    while (there.received + back.received < 2U * STREAM_SIZE && host_time() < until) {
+        bool moved = send_piece(&there);
+
+        moved = send_piece(&back) || moved;
+        if (there.held_up && back.held_up) {
+            moved = receive_piece(&there) || moved;
+            moved = receive_piece(&back) || moved;
+        }
+        if (!moved) {
+            stack_wait(until);
+        }
+    }
+    say("both ways at once",
+        there.right && back.right && there.received == STREAM_SIZE && back.received == STREAM_SIZE);
+}
+
+static bool receive_exactly(StackSocket *socket, uint32_t flags, const char *expected)
+{
+    uint8_t got[16];
+    uint32_t length = 0;
+    NetAddress nobody;
+
+    return wait_for(socket,
+                    (flags & NET_FLAG_URGENT) != 0 ? NET_STATE_URGENT : NET_STATE_READABLE) != 0 &&
+           stack_receive(socket, got, sizeof(got), &flags, &nobody, &length) == 0 &&
+           length == strlen(expected) && memcmp(got, expected, length) == 0;
+}
+
+static bool send_text(StackSocket *socket, uint32_t flags, const char *text)
+{
+    uint32_t sent;
+
+    return stack_send(socket, text, strlen(text), flags, NULL, &sent) == 0 && sent == strlen(text);
+}
+
+static bool at_end(StackSocket *socket)
+{
+    uint8_t got[1];
+    uint32_t flags = 0;
+    uint32_t length = 1;
+    NetAddress nobody;
+
+    return wait_for(socket, NET_STATE_ENDED) != 0 &&
+           stack_receive(socket, got, sizeof(got), &flags, &nobody, &length) == 0 && length == 0;
+}
+
+static void hold_a_stream(void)
+{
+    static const int32_t at_once[2] = {1, 0};
+    NetAddress address;
+    NetAddress peer;
+    StackSocket *listening = open_bound(NET_KIND_STREAM, &address);
+    StackSocket *none = NULL;
+    Connection connection;
+    int32_t error[2];
+
+    say("nobody to accept",
+        listening != NULL && address.port != 0 &&
+            stack_accept(listening, NULL, &none, &peer) == NET_ERROR_WOULD_BLOCK);
+    if (!connect_to(listening, &address, &connection)) {
+        say("a connection", false);
+        return;
+    }
+    say("a connection", true);
+    talk(&connection);
+
+    say("an urgent byte beside the others",
+        send_text(connection.client, 0, "slow") &&
+            send_text(connection.client, NET_FLAG_URGENT, "!") &&
+            receive_exactly(connection.server, NET_FLAG_URGENT, "!") &&
+            receive_exactly(connection.server, 0, "slow"));
+
+    say("one end closed and the other open",
+        stack_shutdown(connection.client, NET_SHUTDOWN_SEND) == 0 && at_end(connection.server) &&
+            !send_text(connection.client, 0, "late") && send_text(connection.server, 0, "last") &&
+            receive_exactly(connection.client, 0, "last"));
+    stack_close(connection.server);
+    say("both ends closed", at_end(connection.client));
+    stack_close(connection.client);
+
+    bool again = connect_to(listening, &address, &connection) &&
+                 stack_set_option(connection.client, NetOptionLinger, at_once) == 0;
+
+    stack_close(connection.client);
+    say("a connection cut", again && wait_for(connection.server, NET_STATE_FAILED) != 0 &&
+                                stack_get_option(connection.server, NetOptionError, error) == 0 &&
+                                error[0] == (int32_t) NET_ERROR_RESET);
+    stack_close(connection.server);
+
+    /* Connections nobody has accepted go with the socket they wait at. */
+    connection.client = open_socket(NET_KIND_STREAM);
+    stack_connect(connection.client, &address);
+    again = wait_for(connection.client, NET_STATE_CONNECTED) != 0;
+    stack_close(listening);
+    say("a listener gone", again && wait_for(connection.client, NET_STATE_FAILED) != 0);
+    stack_close(connection.client);
+
+    connection.client = open_socket(NET_KIND_STREAM);
+    stack_connect(connection.client, &address);
+    say("a connection refused",
+        wait_for(connection.client, NET_STATE_FAILED) != 0 &&
+            stack_get_option(connection.client, NetOptionError, error) == 0 &&
+            error[0] == (int32_t) NET_ERROR_REFUSED);
+    stack_close(connection.client);
+}
+
+/* One datagram there, whole, and from whom. */
+static bool pass(StackSocket *from, const NetAddress *sender, StackSocket *to,
+                 const NetAddress *address, uint32_t size)
+{
+    NetAddress who;
+    uint32_t flags = 0;
+    uint32_t length;
+
+    for (uint32_t i = 0; i < size; i++) {
+        piece[i] = byte_at(i, size);
+    }
+    if (stack_send(from, piece, size, 0, address, &length) != 0 || length != size) {
+        return false;
+    }
+    memset(piece, 0, sizeof(piece));
+    if (wait_for(to, NET_STATE_READABLE) == 0 ||
+        stack_receive(to, piece, sizeof(piece), &flags, &who, &length) != 0 || length != size ||
+        flags != 0 || !same_address(&who, sender)) {
+        return false;
+    }
+    for (uint32_t i = 0; i < size; i++) {
+        if (piece[i] != byte_at(i, size)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+static void hold_datagrams(void)
+{
+    static const int32_t large[2] = {DATAGRAM_BUFFER, 0};
+    NetAddress here;
+    NetAddress there;
+    NetAddress who;
+    StackSocket *one = open_bound(NET_KIND_DATAGRAM, &here);
+    StackSocket *other = open_bound(NET_KIND_DATAGRAM, &there);
+    uint8_t few[4];
+    uint32_t flags = 0;
+    uint32_t length;
+
+    if (one == NULL || other == NULL) {
+        say("a datagram", false);
+        return;
+    }
+    say("a datagram",
+        pass(one, &here, other, &there, 1U) && pass(other, &there, one, &here, 1472U));
+    say("a datagram of nothing", pass(one, &here, other, &there, 0));
+    say("a datagram past the buffer",
+        stack_send(one, piece, DATAGRAM_LARGE, 0, &there, &length) == NET_ERROR_MESSAGE_SIZE);
+    say("a datagram in fragments",
+        stack_set_option(one, NetOptionSendBuffer, large) == 0 &&
+            stack_set_option(other, NetOptionReceiveBuffer, large) == 0 &&
+            pass(one, &here, other, &there, DATAGRAM_LARGE));
+    say("the largest datagram", pass(one, &here, other, &there, DATAGRAM_MAX) &&
+                                    stack_send(one, piece, DATAGRAM_MAX + 1U, 0, &there, &length) ==
+                                        NET_ERROR_MESSAGE_SIZE);
+
+    bool cut = stack_connect(one, &there) == 0 && send_text(one, 0, "too long") &&
+               send_text(one, 0, "next") && wait_for(other, NET_STATE_READABLE) != 0 &&
+               stack_receive(other, few, sizeof(few), &flags, &who, &length) == 0;
+
+    say("a datagram cut to fit", cut && length == sizeof(few) && flags == NET_FLAG_TRUNCATED &&
+                                     memcmp(few, "too ", sizeof(few)) == 0);
+    say("a look before taking",
+        receive_exactly(other, NET_FLAG_PEEK, "next") && receive_exactly(other, 0, "next"));
+    say("a port in use", stack_bind(open_socket(NET_KIND_DATAGRAM), &there) == NET_ERROR_IN_USE);
+    stack_close(one);
+    stack_close(other);
+}
+
+typedef struct
+{
+    net_option_t option;
+    uint32_t kind;
+    int32_t values[2];
+} OptionCase;
+
+static void hold_options(void)
+{
+    static const OptionCase cases[] = {
+        {NetOptionReuseAddress, NET_KIND_STREAM, {1, 0}},
+        {NetOptionKeepAlive, NET_KIND_STREAM, {1, 0}},
+        {NetOptionBroadcast, NET_KIND_DATAGRAM, {1, 0}},
+        {NetOptionUrgentInline, NET_KIND_STREAM, {1, 0}},
+        {NetOptionNoRoute, NET_KIND_DATAGRAM, {1, 0}},
+        {NetOptionNoDelay, NET_KIND_STREAM, {1, 0}},
+        {NetOptionSendBuffer, NET_KIND_STREAM, {20000, 0}},
+        {NetOptionReceiveBuffer, NET_KIND_DATAGRAM, {30000, 0}},
+        {NetOptionTimeToLive, NET_KIND_DATAGRAM, {7, 0}},
+        {NetOptionLinger, NET_KIND_STREAM, {1, 5}},
+    };
+    int32_t values[2];
+    bool right = true;
+
+    for (uint32_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        const OptionCase *one = &cases[i];
+        StackSocket *socket = open_socket(one->kind);
+        bool new_here = stack_get_option(socket, one->option, values) == 0 &&
+                        memcmp(values, one->values, sizeof(values)) != 0;
+
+        if (!new_here || stack_set_option(socket, one->option, one->values) != 0 ||
+            stack_get_option(socket, one->option, values) != 0 ||
+            memcmp(values, one->values, sizeof(values)) != 0 ||
+            stack_get_option(socket, NetOptionKind, values) != 0 ||
+            values[0] != (int32_t) one->kind) {
+            right = false;
+        }
+        stack_close(socket);
+    }
+    say("options", right);
+
+    StackSocket *socket = open_socket(NET_KIND_STREAM);
+
+    say("options there are not",
+        stack_set_option(socket, NetOptionKind, cases[0].values) == NET_ERROR_NO_OPTION &&
+            stack_get_option(socket, (net_option_t) (NetOptionLinger + 1), values) ==
+                NET_ERROR_NO_OPTION);
+    stack_close(socket);
+}
+
+static void hold_refusals(void)
+{
+    StackSocket *socket = NULL;
+    NetAddress address = self(0);
+
+    say("another family",
+        stack_open(NET_FAMILY_IPV6, NET_KIND_STREAM, 0, NULL, &socket) == NET_ERROR_FAMILY);
+    say("another kind", stack_open(NET_FAMILY_IPV4, 9U, 0, NULL, &socket) == NET_ERROR_BASE + 44U);
+
+    socket = open_socket(NET_KIND_STREAM);
+    address.length = 3;
+
+    bool refused = stack_bind(socket, &address) == NET_ERROR_INVALID;
+
+    address = self(0);
+    address.bytes[0] = 10;
+    say("an address of another machine",
+        refused && stack_bind(socket, &address) == NET_ERROR_NOT_AVAILABLE);
+    say("no connection", !send_text(socket, 0, "to nobody") &&
+                             stack_name(socket, true, &address) == NET_ERROR_NOT_CONNECTED);
+    stack_close(socket);
+}
+
+/* Ports the stack chooses are not one after the other, as they would be for whoever guesses them.
+ */
+static void hold_the_ports(void)
+{
+    StackSocket *sockets[8];
+    NetAddress address;
+    uint32_t last = 0;
+    uint32_t apart = 0;
+
+    for (uint32_t i = 0; i < 8U; i++) {
+        sockets[i] = open_bound(NET_KIND_DATAGRAM, &address);
+        apart += address.port + 1U != last && last + 1U != address.port;
+        last = address.port;
+    }
+    for (uint32_t i = 0; i < 8U; i++) {
+        stack_close(sockets[i]);
+    }
+    say("ports nobody can guess", apart > 4U);
+}
+
+static void hold_the_clock(void)
+{
+    uint64_t asked = 100U * NS_PER_MS;
+    uint64_t before = host_time();
+
+    /* What was told while nobody waited ends the first wait at once. */
+    stack_wake();
+    stack_wait(before + PATIENCE_NS);
+
+    bool at_once = host_time() - before < PATIENCE_NS;
+
+    before = host_time();
+    do {
+        stack_wait(before + asked);
+    } while (host_time() - before < asked);
+    say("a time to wait", at_once && host_time() - before < PATIENCE_NS);
+}
+
+/* Connections made and cut over and over take no more memory than the first few. */
+static void hold_the_memory(void)
+{
+    static const int32_t at_once[2] = {1, 0};
+    NetAddress address;
+    StackSocket *listening = open_bound(NET_KIND_STREAM, &address);
+    uint32_t held = 0;
+    uint32_t made = 0;
+
+    for (uint32_t i = 0; i < ROUNDS; i++) {
+        Connection connection;
+
+        if (i == ROUNDS / 10U) {
+            held = net_heap_held();
+        }
+        if (!connect_to(listening, &address, &connection) ||
+            stack_set_option(connection.client, NetOptionLinger, at_once) != 0) {
+            break;
+        }
+        stack_close(connection.client);
+        wait_for(connection.server, NET_STATE_FAILED);
+        stack_close(connection.server);
+        made++;
+    }
+    stack_close(listening);
+    say("connection after connection", made == ROUNDS && net_heap_held() <= held);
+    say("no deep stack", fibers_deepest_stack() < FIBER_STACK_SIZE / 2U);
+}
+
+typedef struct
+{
+    Connection connection;
+    Direction there;
+} Filled;
+
+/* Everything a sender may send with nobody receiving, or nothing for want of memory. */
+static bool fill(Filled *filled, StackSocket *listening, const NetAddress *address, uint32_t seed)
+{
+    if (!connect_to(listening, address, &filled->connection)) {
+        return false;
+    }
+    filled->there = (Direction) {.from = filled->connection.client,
+                                 .to = filled->connection.server,
+                                 .seed = seed,
+                                 .right = true};
+    while (send_piece(&filled->there)) {
+    }
+
+    return true;
+}
+
+/*
+ * Connections with all their buffers full until there is no memory for one
+ * more: nothing hangs, one that has sent nothing yet may not until it is told,
+ * those there are lose nothing, the next works, and most of what the many took
+ * goes back to the machine.
+ */
+static void hold_the_limit(void)
+{
+    static Filled filled[FILLED_MAX];
+    NetAddress address;
+    StackSocket *listening = open_bound(NET_KIND_STREAM, &address);
+    uint32_t count = 0;
+    uint32_t right = 0;
+    Connection idle;
+    bool idle_there = connect_watched(listening, &address, &idle, &watched);
+
+    while (count < FILLED_MAX && fill(&filled[count], listening, &address, count)) {
+        count++;
+    }
+
+    uint32_t most = net_heap_held();
+
+    StackState now;
+
+    say("memory runs out", count > 1U && count < FILLED_MAX);
+    idle_there = idle_there && !send_text(idle.client, 0, "early");
+    stack_state(idle.client, &now);
+    say("no sending without it", idle_there && (now.state & NET_STATE_WRITABLE) == 0);
+    watched = 0;
+    if (filled[count].connection.client != NULL) {
+        stack_close(filled[count].connection.client);
+    }
+    for (uint32_t i = 0; i < count; i++) {
+        Direction *there = &filled[i].there;
+        uint64_t until = host_time() + PATIENCE_NS;
+
+        while (there->received < there->sent && host_time() < until) {
+            if (!receive_piece(there)) {
+                stack_wait(until);
+            }
+        }
+        right += there->right && there->received == there->sent;
+        stack_close(filled[i].connection.client);
+        stack_close(filled[i].connection.server);
+    }
+    say("and nothing is lost", right == count);
+    say("the one that waited is told", wait_for(idle.client, NET_STATE_WRITABLE) != 0 &&
+                                           watched == 1U && send_text(idle.client, 0, "later") &&
+                                           receive_exactly(idle.server, 0, "later"));
+    stack_close(idle.client);
+    stack_close(idle.server);
+
+    Connection next;
+
+    if (!connect_to(listening, &address, &next)) {
+        say("then there is some again", false);
+        return;
+    }
+    say("then there is some again", true);
+    talk(&next);
+    stack_close(next.client);
+    stack_close(next.server);
+    stack_close(listening);
+
+    uint64_t until = host_time() + PATIENCE_NS * 2U;
+
+    while (net_heap_held() > most / 4U && host_time() < until) {
+        stack_wait(until);
+    }
+    say("which the machine has back", net_heap_held() <= most / 4U);
+}
+
+static void main_of_self(void)
+{
+    hold_a_stream();
+    hold_datagrams();
+    hold_options();
+    hold_refusals();
+    hold_the_ports();
+    hold_the_clock();
+    hold_the_memory();
+    hold_the_limit();
+    microkit_notify(KEEPER);
+
+    for (;;) {
+        stack_wait(UINT64_MAX);
+    }
+}
+
+void init(void)
+{
+    static const StackClient client = {main_of_self, changed};
+
+    host_start(&client);
+}
+
+void notified(microkit_channel ch)
+{
+    (void) ch;
+
+    host_loop();
+}

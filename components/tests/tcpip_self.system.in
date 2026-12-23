@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ The network stack in a component that talks to itself (ADR-697), and one
+ whose wait for its word keeps the run going meanwhile. The first gets its
+ time on channel 60, which nobody is at the other end of.
+-->
+<system>
+    <protection_domain name="@SELF@" priority="30">
+        <program_image path="@SELF@.elf" />
+    </protection_domain>
+    <protection_domain name="keeper" priority="20">
+        <program_image path="keeper.elf" />
+    </protection_domain>
+    <channel>
+        <end pd="@SELF@" id="0" />
+        <end pd="keeper" id="0" />
+    </channel>
+</system>

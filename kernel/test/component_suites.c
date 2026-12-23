@@ -80,6 +80,8 @@
 #define COMPONENT_RANDOM_SUITE "component.random"
 #define COMPONENT_LEAVE_SUITE "component.leave"
 #define COMPONENT_MISUSE_SUITE "component.misuse"
+#define COMPONENT_TCPIP_SELF_SUITE "component.tcpip_self"
+#define COMPONENT_TCPIP_CHECKED_SUITE "component.tcpip_self_checked"
 
 #define HELLO_COMPONENT "hello.elf"
 #define WIN32_CALL_COMPONENT "win32_call.elf"
@@ -1050,6 +1052,23 @@ static void run_alone(const SuiteContext *context, const char *name)
 }
 
 /*
+ * One component, which says what it found, and the keeper that holds the run
+ * on until it is told (components/tests/tcpip_self.system.in, ADR-697).
+ */
+static void run_kept(const SuiteContext *context, const char *name)
+{
+    const char *const expected[] = {name, "keeper"};
+    ComponentMemory before = memory_now(context->allocator);
+    ComponentBootReport report;
+
+    qemu_test_check("component_kept",
+                    started_in_order(context, ComponentBootStarted, expected,
+                                     sizeof(expected) / sizeof(expected[0]), &report));
+
+    end_components(context, before);
+}
+
+/*
  * Components that leave (components/tests/leave.system, ADR-694): the boot
  * goes on past the first, and init is told neither of it nor of the one that
  * left when it was ready. Their processes are gone, so only the last is looked
@@ -1138,6 +1157,10 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_alone(context, "randoms");
     } else if (strcmp(name, COMPONENT_LEAVE_SUITE) == 0) {
         run_leave(context);
+    } else if (strcmp(name, COMPONENT_TCPIP_SELF_SUITE) == 0) {
+        run_kept(context, "tcpip_self");
+    } else if (strcmp(name, COMPONENT_TCPIP_CHECKED_SUITE) == 0) {
+        run_kept(context, "tcpip_self_checked");
     } else if (strcmp(name, COMPONENT_MISUSE_SUITE) == 0) {
         run_misuse(context);
     } else if (strcmp(name, COMPONENT_IOPORT_SUITE) == 0) {

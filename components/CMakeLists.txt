@@ -401,6 +401,40 @@ forever95_build_system(
     NAME leave
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/leave.system"
     COMPONENTS "${leaver}")
+# NetBSD's network stack talking to itself (ADR-697), and again with its own
+# checks of itself on, which takes compiling it a second time: in the serial
+# tree alone, whose kernel serves components as the others' do.
+set(network_sources
+    "${CMAKE_CURRENT_SOURCE_DIR}/tcpip/host.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tcpip/netbsd/fibers.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tcpip/netbsd/fiber_switch.S"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tcpip/netbsd/net_heap.c")
+forever95_build_netbsd(NAME stack OUT_VARIABLE netbsd_stack)
+if(NOT FOREVER95_GUI)
+    forever95_build_netbsd(NAME stack_checked DEFINES DIAGNOSTIC OUT_VARIABLE netbsd_stack_checked)
+endif()
+foreach(variant IN ITEMS "" _checked)
+    if(NOT netbsd_stack${variant})
+        continue()
+    endif()
+    set(SELF tcpip_self${variant})
+    forever95_build_component(
+        NAME ${SELF}.elf
+        DIRECTORY tests
+        SOURCES tcpip_self.c ${network_sources} "${netbsd_stack${variant}}"
+        INCLUDES "${CMAKE_CURRENT_SOURCE_DIR}/tcpip"
+        OUT_VARIABLE self)
+    # Much of NetBSD's kernel is there for files that ask for some of it.
+    string(MAKE_C_IDENTIFIER "${SELF}.elf" target)
+    target_link_options(component_${target} PRIVATE -Wl,--gc-sections)
+    set(description "${CMAKE_CURRENT_BINARY_DIR}/${SELF}.system")
+    configure_file(tests/tcpip_self.system.in "${description}" @ONLY)
+    forever95_build_system(
+        NAME ${SELF}
+        SYSTEM "${description}"
+        COMPONENTS "${self}" "${keeper}")
+endforeach()
+
 foreach(ALONE IN ITEMS memories randoms)
     set(description "${CMAKE_CURRENT_BINARY_DIR}/${ALONE}.system")
     configure_file(tests/alone.system.in "${description}" @ONLY)

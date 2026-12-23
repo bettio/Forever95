@@ -322,6 +322,12 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_pci.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_net_queue.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_random_pool.c"
+        "${CMAKE_SOURCE_DIR}/components/tcpip/netbsd/fibers.c"
+        "${CMAKE_SOURCE_DIR}/components/tcpip/netbsd/net_heap.c"
+        "${CMAKE_SOURCE_DIR}/components/tcpip/netbsd/rumpuser_locks.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_tcpip_fibers.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_tcpip_heap.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_tcpip_locks.c"
         "${CMAKE_SOURCE_DIR}/components/rtl8139/rx_ring.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_rtl8139.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_rtl8139_ring.c"
@@ -526,7 +532,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -598,6 +604,8 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/kernel/component"
                 -I "${CMAKE_SOURCE_DIR}/components/include/forever95"
                 -I "${CMAKE_SOURCE_DIR}/components/include"
+                -I "${CMAKE_SOURCE_DIR}/components/tcpip/netbsd"
+                -I "${CMAKE_SOURCE_DIR}/tests/host/netbsd"
                 -I "${CMAKE_SOURCE_DIR}/programs/init"
                 -I "${CMAKE_SOURCE_DIR}/programs/views"
                 -I "${CMAKE_SOURCE_DIR}/programs/shell"
@@ -32105,6 +32113,74 @@ forever95_add_qemu_test(
         "another channel"
         "APP: fault"
         "USER_EXCEPTION:")
+
+# NetBSD's network stack in a component that is both ends of each conversation
+# (ADR-697): streams, urgent bytes, ends and cuts, datagrams up to the largest,
+# options, refusals, time, and memory that does not grow. The second is built
+# with NetBSD's own checks of itself, which find fault with the layer under it
+# where there is any, and is built in the serial tree alone.
+foreach(self IN ITEMS tcpip_self tcpip_self_checked)
+    get_property(modules GLOBAL PROPERTY FOREVER95_SYSTEM_${self}_MODULES)
+    if(NOT modules)
+        continue()
+    endif()
+    set(expected "")
+    foreach(what IN ITEMS
+            "nobody to accept"
+            "a connection"
+            "both ways at once"
+            "an urgent byte beside the others"
+            "one end closed and the other open"
+            "both ends closed"
+            "a connection cut"
+            "a listener gone"
+            "a connection refused"
+            "a datagram"
+            "a datagram of nothing"
+            "a datagram past the buffer"
+            "a datagram in fragments"
+            "the largest datagram"
+            "a datagram cut to fit"
+            "a look before taking"
+            "a port in use"
+            "options"
+            "options there are not"
+            "another family"
+            "another kind"
+            "an address of another machine"
+            "no connection"
+            "ports nobody can guess"
+            "a time to wait"
+            "connection after connection"
+            "no deep stack"
+            "memory runs out"
+            "no sending without it"
+            "and nothing is lost"
+            "the one that waited is told"
+            "then there is some again"
+            "which the machine has back")
+        list(APPEND expected "COMPONENT_OUT: ${self}: ${what}: right")
+    endforeach()
+    forever95_add_qemu_test(
+        NAME component.${self}
+        ALSO_CPU 486
+        APP "${FOREVER95_COMPONENT_TEST_APP}"
+        SYSTEM ${self}
+        TIMEOUT 30
+        LABELS "component;tcpip"
+        EXPECT
+            ${expected}
+            "COMPONENT_OUT: keeper: told"
+            "CHECK: component_kept PASS"
+            "CHECK: components_released PASS"
+            "CHECK: component_space_destroyed PASS"
+        REJECT
+            "wrong"
+            "panic"
+            "the network stack"
+            "APP: fault"
+            "USER_EXCEPTION:")
+endforeach()
 
 # Memory a component takes as it needs it, and gives back (ADR-694); the piece
 # it keeps goes back with it, to the byte.
