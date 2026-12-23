@@ -1079,6 +1079,13 @@ void user32_console_view_init(void);
 uint32_t user32_region_object(uint32_t hrgn);
 uint32_t user32_region_new(void);
 void user32_region_free(uint32_t region);
+
+/*
+ * Whether a region goes with the call being served, for one held while the
+ * program is sent a message: it can end inside that, and the call never comes
+ * back to free it. One freed, or handed on once this is taken back, is as any.
+ */
+void user32_region_with_call(uint32_t region, bool with);
 GuiRgn *user32_region(uint32_t region);
 uint32_t user32_regions_held(void);
 bool user32_region_set_rect(uint32_t region, RECT rect);

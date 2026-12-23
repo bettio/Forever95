@@ -20,6 +20,7 @@
 #include "libk.h"
 #include "phys.h"
 #include "physmap.h"
+#include "syscall.h"
 #include "thread.h"
 
 /* Region objects, and the DCs' and windows' regions to come. */
@@ -33,7 +34,10 @@
 typedef struct RegionBody
 {
     bool held;
-    /* For one that goes with a local of a running call: where that is, and whose thread's. */
+    /*
+     * For one that goes with a running call (ADR-674): a place in the call's
+     * part of its thread's kernel stack, and the thread.
+     */
     uint32_t local;
     uint32_t tid;
     GuiRgn rgn;
@@ -44,7 +48,7 @@ typedef struct RegionBody
 
 static RegionBody bodies[REGION_BODIES];
 
-/* How many of them go with a local. */
+/* How many of them go with a call. */
 static uint32_t locals;
 
 static PhysAllocator *pages;
@@ -144,6 +148,31 @@ static bool reserve(RegionBody *body, uint32_t count)
     return true;
 }
 
+static void goes_with(RegionBody *body, uint32_t local, uint32_t tid)
+{
+    body->local = local;
+    body->tid = tid;
+    locals++;
+}
+
+/* The place noted is just under the call's trap frame, where no local is. */
+void user32_region_with_call(uint32_t region, bool with)
+{
+    RegionBody *body = body_of(region);
+    const TrapFrame *frame = syscall_frame();
+
+    if (body == NULL) {
+        return;
+    }
+    if (body->local != 0) {
+        body->local = 0;
+        locals--;
+    }
+    if (with && frame != NULL) {
+        goes_with(body, (uint32_t) (uintptr_t) frame - sizeof(uint32_t), thread_current()->tid);
+    }
+}
+
 void user32_regions_left(uint32_t tid, uint32_t address)
 {
     for (uint32_t region = 1; locals != 0 && region <= REGION_BODIES; region++) {
@@ -198,9 +227,7 @@ static RECT *region_room(const GuiRegion *region, uint32_t rects)
         user32_region_free(room);
         return NULL;
     }
-    body->local = local;
-    body->tid = thread->tid;
-    locals++;
+    goes_with(body, local, thread->tid);
 
     return body->rgn.rects;
 }

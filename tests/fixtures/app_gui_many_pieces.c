@@ -48,7 +48,7 @@
 #define FIRST_COLUMN 8
 #define FIRST_ROW 6
 
-/* How far it is moved, and what a clip leaves out in the middle of it. */
+/* How far it is moved, and what a clip, and then an update, leaves out in the middle of it. */
 #define MOVE_X 7
 #define MOVE_Y 5
 #define GAP_LEFT 150
@@ -350,6 +350,16 @@ static void move_to_and_fro(void)
     give_regions(0, taken - REGIONS_LEFT);
 }
 
+/* An update that is no rectangle, which BeginPaint holds while it has the window erased. */
+static void owe_two_parts(void)
+{
+    RECT left = {0, 0, GAP_LEFT, HEIGHT};
+    RECT right = {GAP_RIGHT, 0, WIDTH, HEIGHT};
+
+    InvalidateRect(wide, &left, 1);
+    InvalidateRect(wide, &right, 1);
+}
+
 static void register_class(const char *name, int background)
 {
     static WindowClass window_class;
@@ -395,7 +405,7 @@ void mainCRTStartup(void)
     say("as many after as before", after == before);
 
     ending = 1;
-    InvalidateRect(wide, 0, 1);
+    owe_two_parts();
     UpdateWindow(wide);
     ExitProcess(1);
 }

@@ -1318,10 +1318,12 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
     window->internal_paint = false;
 
     if (own) {
+        user32_region_with_call(region, true);
         if (erase_pending) {
             erase_pending = !send_erase(call, hwnd, painted, erased);
         }
         tell_children_frames(call, hwnd);
+        user32_region_with_call(region, false);
     }
 
     window = user32_window(hwnd);
