@@ -19,6 +19,9 @@ DeleteMenu@12
 SetMenu@8
 GetMenuState@12
 GetMenuItemRect@16
+TrackPopupMenu@28
+SetWindowsHookExA@16
+UnhookWindowsHookEx@4
 FindWindowA@8
 GetWindowRect@8
 keybd_event@16

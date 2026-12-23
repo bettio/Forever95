@@ -2127,6 +2127,26 @@
 #define APP_GUI_MENU_WAITS_DRAWN_UNDER 0x0002
 #define APP_GUI_MENU_WAITS_MARK_KEPT 0x0004
 #define APP_GUI_MENU_WAITS_SECOND_PRESS 0x0008
+#define APP_GUI_MENU_WAITS_FILTERED 0x0010
+#define APP_GUI_MENU_WAITS_MARK_GONE 0x0020
+#define APP_GUI_MENU_WAITS_DESKTOP 0x0040
+
+/* gui.menu_buttons, one bit per thing a button does in an open menu. */
+#define APP_GUI_MENU_BUTTONS_AWAY 0x0001
+#define APP_GUI_MENU_BUTTONS_DRAGGED 0x0002
+#define APP_GUI_MENU_BUTTONS_GRAYED 0x0004
+#define APP_GUI_MENU_BUTTONS_DEFAULT 0x0008
+#define APP_GUI_MENU_BUTTONS_POPUP 0x0010
+#define APP_GUI_MENU_BUTTONS_ICON_AGAIN 0x0020
+#define APP_GUI_MENU_BUTTONS_ICON_TWICE 0x0040
+
+/* gui.icon_menu: the system menus of an MDI client's children. */
+#define APP_GUI_ICON_MENU_WORDS 0x0001
+#define APP_GUI_ICON_MENU_PICTURE 0x0002
+#define APP_GUI_ICON_MENU_PLACE 0x0004
+#define APP_GUI_ICON_MENU_TWICE 0x0008
+#define APP_GUI_ICON_MENU_AGAIN 0x0010
+#define APP_GUI_ICON_MENU_CLOSED 0x0020
 
 /* gui.file_box, one bit per check the program that opens file boxes on its own files makes. */
 #define APP_GUI_FILE_BOX_PATTERN 0x0001

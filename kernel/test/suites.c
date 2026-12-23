@@ -581,6 +581,8 @@
 #define GUI_CONTROL_MESSAGES_SUITE "gui.control_messages"
 #define GUI_MENU_TIMERS_SUITE "gui.menu_timers"
 #define GUI_MENU_WAITS_SUITE "gui.menu_waits"
+#define GUI_MENU_BUTTONS_SUITE "gui.menu_buttons"
+#define GUI_ICON_MENU_SUITE "gui.icon_menu"
 #define GUI_MDI_SUITE "gui.mdi"
 #define GUI_MDI_RULES_SUITE "gui.mdi_rules"
 #define GUI_MDI_FRAME_SUITE "gui.mdi_frame"
@@ -12444,9 +12446,36 @@ static const StatusCheck gui_menu_waits_checks[] = {
     {"gui_menu_waits_drawn_under", APP_GUI_MENU_WAITS_DRAWN_UNDER},
     {"gui_menu_waits_mark_kept", APP_GUI_MENU_WAITS_MARK_KEPT},
     {"gui_menu_waits_second_press", APP_GUI_MENU_WAITS_SECOND_PRESS},
+    {"gui_menu_waits_filtered", APP_GUI_MENU_WAITS_FILTERED},
+    {"gui_menu_waits_mark_gone", APP_GUI_MENU_WAITS_MARK_GONE},
+    {"gui_menu_waits_desktop", APP_GUI_MENU_WAITS_DESKTOP},
 };
 
 #define GUI_MENU_WAITS_CHECKS_LEN (sizeof(gui_menu_waits_checks) / sizeof(gui_menu_waits_checks[0]))
+
+static const StatusCheck gui_menu_buttons_checks[] = {
+    {"gui_menu_buttons_away", APP_GUI_MENU_BUTTONS_AWAY},
+    {"gui_menu_buttons_dragged", APP_GUI_MENU_BUTTONS_DRAGGED},
+    {"gui_menu_buttons_grayed", APP_GUI_MENU_BUTTONS_GRAYED},
+    {"gui_menu_buttons_default", APP_GUI_MENU_BUTTONS_DEFAULT},
+    {"gui_menu_buttons_popup", APP_GUI_MENU_BUTTONS_POPUP},
+    {"gui_menu_buttons_icon_again", APP_GUI_MENU_BUTTONS_ICON_AGAIN},
+    {"gui_menu_buttons_icon_twice", APP_GUI_MENU_BUTTONS_ICON_TWICE},
+};
+
+#define GUI_MENU_BUTTONS_CHECKS_LEN                                                                \
+    (sizeof(gui_menu_buttons_checks) / sizeof(gui_menu_buttons_checks[0]))
+
+static const StatusCheck gui_icon_menu_checks[] = {
+    {"gui_icon_menu_words", APP_GUI_ICON_MENU_WORDS},
+    {"gui_icon_menu_picture", APP_GUI_ICON_MENU_PICTURE},
+    {"gui_icon_menu_place", APP_GUI_ICON_MENU_PLACE},
+    {"gui_icon_menu_twice", APP_GUI_ICON_MENU_TWICE},
+    {"gui_icon_menu_again", APP_GUI_ICON_MENU_AGAIN},
+    {"gui_icon_menu_closed", APP_GUI_ICON_MENU_CLOSED},
+};
+
+#define GUI_ICON_MENU_CHECKS_LEN (sizeof(gui_icon_menu_checks) / sizeof(gui_icon_menu_checks[0]))
 
 static const StatusCheck gui_mdi_checks[] = {
     {"mdi_made", APP_GUI_MDI_MADE},
@@ -15906,6 +15935,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_clip_carry_checks, GUI_CLIP_CARRY_CHECKS_LEN);
     } else if (strcmp(name, GUI_MENU_WAITS_SUITE) == 0) {
         run_gui_status_checks(context, gui_menu_waits_checks, GUI_MENU_WAITS_CHECKS_LEN);
+    } else if (strcmp(name, GUI_MENU_BUTTONS_SUITE) == 0) {
+        run_gui_status_checks(context, gui_menu_buttons_checks, GUI_MENU_BUTTONS_CHECKS_LEN);
+    } else if (strcmp(name, GUI_ICON_MENU_SUITE) == 0) {
+        run_gui_status_checks(context, gui_icon_menu_checks, GUI_ICON_MENU_CHECKS_LEN);
     } else if (strcmp(name, GUI_MDI_SUITE) == 0) {
         run_gui_status_checks(context, gui_mdi_checks, GUI_MDI_CHECKS_LEN);
     } else if (strcmp(name, GUI_MDI_RULES_SUITE) == 0) {

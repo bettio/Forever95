@@ -20395,9 +20395,79 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_menu_waits_drawn_under PASS"
             "CHECK: gui_menu_waits_mark_kept PASS"
             "CHECK: gui_menu_waits_second_press PASS"
+            "CHECK: gui_menu_waits_filtered PASS"
+            "CHECK: gui_menu_waits_mark_gone PASS"
+            "CHECK: gui_menu_waits_desktop PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # What a button does in an open menu: let go outside it, on another bar item
+    # and on a grayed command, twice on a bar item, and once or twice more on the
+    # window's icon.
+    forever95_build_pe_fixture(
+        NAME app_gui_menu_buttons
+        SOURCE app_gui_menu_buttons.c
+        DEF kernel32_menu_buttons.def
+        LIBRARIES user32_menu_buttons.def
+        PROFILE minimal
+        OUT_VARIABLE gui_menu_buttons_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.menu_buttons
+        ALSO_CPU 486
+        APP "${gui_menu_buttons_fixture}"
+        LABELS "gui;win32"
+        TIMEOUT 30
+        EXPECT
+            "TEST_BEGIN: gui.menu_buttons"
+            "CHECK: gui_menu_buttons_away PASS"
+            "CHECK: gui_menu_buttons_dragged PASS"
+            "CHECK: gui_menu_buttons_grayed PASS"
+            "CHECK: gui_menu_buttons_default PASS"
+            "CHECK: gui_menu_buttons_popup PASS"
+            "CHECK: gui_menu_buttons_icon_again PASS"
+            "CHECK: gui_menu_buttons_icon_twice PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "did not hold"
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # The system menus of an MDI client's children: a child's own words, the one
+    # behind the frame's picture, and an icon's, its place and the presses that
+    # end it.
+    forever95_build_pe_fixture(
+        NAME app_gui_icon_menu
+        SOURCE app_gui_icon_menu.c
+        DEF kernel32_menu_buttons.def
+        LIBRARIES user32_icon_menu.def
+        PROFILE minimal
+        OUT_VARIABLE gui_icon_menu_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.icon_menu
+        ALSO_CPU 486
+        APP "${gui_icon_menu_fixture}"
+        LABELS "gui;win32"
+        TIMEOUT 30
+        EXPECT
+            "TEST_BEGIN: gui.icon_menu"
+            "CHECK: gui_icon_menu_words PASS"
+            "CHECK: gui_icon_menu_picture PASS"
+            "CHECK: gui_icon_menu_place PASS"
+            "CHECK: gui_icon_menu_twice PASS"
+            "CHECK: gui_icon_menu_again PASS"
+            "CHECK: gui_icon_menu_closed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "did not hold"
             "APP: fault"
             "PANIC:"
             "USER_EXCEPTION:")

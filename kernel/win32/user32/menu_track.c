@@ -186,6 +186,8 @@ typedef struct MenuLoop
     bool idle_now;
     /* A press on what opened the menu, not a double click's second, closes it as it is let go. */
     bool toggling;
+    /* A button went down in the menu, or to open it, and has not been let go. */
+    bool pressed;
     uint16_t chosen;
     /*
      * The system menu's outer menu, when the loop may show it, whether the
@@ -1018,7 +1020,8 @@ static bool holds(RECT rect, int32_t x, int32_t y)
 
 /*
  * An item chosen: a command ends the loop with it; a grayed or disabled one
- * ends it with nothing (Q20MENU, menu_grayed); a popup item opens its menu,
+ * ends it with nothing from the keyboard (Q20MENU, menu_grayed), and a button
+ * let go on it does nothing at all (PROVISIONAL); a popup item opens its menu,
  * its first item selected from the keyboard (82:60-64, 277-291).
  */
 static menu_outcome_t choose(MenuLoop *loop, bool keyboard)
@@ -1029,7 +1032,7 @@ static menu_outcome_t choose(MenuLoop *loop, bool keyboard)
         return MenuGoOn;
     }
     if ((item->flags & (GUI_MF_GRAYED | GUI_MF_DISABLED)) != 0) {
-        return MenuCancelled;
+        return keyboard ? MenuCancelled : MenuGoOn;
     }
     if (item->submenu != 0) {
         (void) open_submenu(loop, keyboard);
@@ -1068,7 +1071,7 @@ static bool pressed_twice(const MenuLoop *loop, const GuiInputRecord *record, ui
 /*
  * The mouse on the icon of a minimized window whose menu is open: the second
  * press of a double click restores it (Q41MDIB, icon_dbl), and another press
- * closes the menu as it is let go (PROVISIONAL).
+ * closes the menu as it is let go.
  */
 static menu_outcome_t on_icon(MenuLoop *loop, const GuiInputRecord *record, bool release)
 {
@@ -1091,15 +1094,61 @@ static menu_outcome_t on_icon(MenuLoop *loop, const GuiInputRecord *record, bool
     return release && loop->toggling ? MenuCancelled : MenuGoOn;
 }
 
-/* A press on the system menu's icon while that menu is open closes the window (Q27KMENU,
- * sys_click). */
-static bool on_system_icon(const MenuLoop *loop, const GuiInputRecord *record)
+/* The icon whose system menu is open. */
+static bool over_system_icon(const MenuLoop *loop, const GuiInputRecord *record)
 {
     const GuiWindow *window = user32_window(loop->owner);
 
-    return loop->system_open && record->message == WM_LBUTTONDOWN && window != NULL &&
+    return loop->system_open && window != NULL &&
            gui_frame_hit_test(window->style, window->ex_style, window->window, window->client,
                               record->x, record->y) == HTSYSMENU;
+}
+
+/* The default item of @p popup chosen, or its own popup's when it opens one. */
+static menu_outcome_t choose_default(MenuLoop *loop, uint32_t popup)
+{
+    for (uint32_t depth = 0; depth < GUI_MENU_DEPTH; depth++) {
+        uint32_t position = gui_menu_default(menus(), popup, true, 0);
+
+        if (position == GUI_MENU_NO_ITEM) {
+            break;
+        }
+
+        const GuiMenuItem *item = &gui_menu_find(menus(), popup)->items[position];
+
+        if (item->submenu == 0) {
+            loop->chosen = item->id;
+            loop->chosen_system = loop->system_open;
+            loop->drop_release = true;
+            return MenuChosen;
+        }
+        popup = item->submenu;
+    }
+
+    return MenuGoOn;
+}
+
+/*
+ * The mouse on what opened @p popup, a bar item or the system menu's icon. The
+ * second press of a double click chooses the popup's default item, Close in a
+ * system menu (Q27KMENU, sys_click); where it has none, Windows 95 only goes
+ * idle, even with the release queued behind it, and the release does nothing
+ * (Q20MENU, menu_toggle). Another press closes the menu as it is let go
+ * (PROVISIONAL).
+ */
+static menu_outcome_t on_opener(MenuLoop *loop, const GuiInputRecord *record, uint32_t popup,
+                                uint32_t hit, bool release)
+{
+    if (record->message == WM_LBUTTONDOWN) {
+        loop->idle_now = true;
+        loop->toggling = !pressed_twice(loop, record, hit);
+        loop->pressed = loop->toggling;
+        if (!loop->toggling) {
+            return choose_default(loop, popup);
+        }
+    }
+
+    return release && loop->toggling ? MenuCancelled : MenuGoOn;
 }
 
 static uint32_t bar_hit(const MenuLoop *loop, int32_t x, int32_t y)
@@ -1403,15 +1452,18 @@ static menu_outcome_t on_pointer(MenuLoop *loop, const GuiInputRecord *record, b
     uint32_t level = level_at(loop, record->x, record->y);
     uint32_t bar_position = bar_hit(loop, record->x, record->y);
     bool right = is_right(record->message);
+    bool press = record->message == WM_LBUTTONDOWN ||
+                 (loop->right_button && record->message == WM_RBUTTONDOWN);
     bool release =
         record->message == WM_LBUTTONUP || (loop->right_button && record->message == WM_RBUTTONUP);
+    bool held = loop->pressed;
 
     *leave_out = false;
-    if (on_system_icon(loop, record)) {
-        loop->chosen = SC_CLOSE;
-        loop->chosen_system = true;
-        loop->drop_release = true;
-        return MenuChosen;
+    if (press || release) {
+        loop->pressed = press;
+    }
+    if (level == NO_LEVEL && over_system_icon(loop, record)) {
+        return on_opener(loop, record, system_popup(loop), HTSYSMENU, release);
     }
     if (level == NO_LEVEL && loop->system_open && of_icon(loop) &&
         holds(user32_window(loop->owner)->window, record->x, record->y)) {
@@ -1432,9 +1484,6 @@ static menu_outcome_t on_pointer(MenuLoop *loop, const GuiInputRecord *record, b
                                     record->time, record->x, record->y,
                                     gui_metric(GUI_SM_CXDOUBLECLK), gui_metric(GUI_SM_CYDOUBLECLK));
         }
-        bool press = record->message == WM_LBUTTONDOWN ||
-                     (loop->right_button && record->message == WM_RBUTTONDOWN);
-
         if (press) {
             stop_waiting(loop);
         }
@@ -1484,48 +1533,38 @@ static menu_outcome_t on_pointer(MenuLoop *loop, const GuiInputRecord *record, b
     }
 
     if (bar_position != GUI_MENU_NO_POSITION) {
+        /* A press on the open item still closes the menu when it is let go on another. */
         if (bar_position != loop->bar_item) {
+            if (record->message == WM_LBUTTONDOWN) {
+                loop->toggling = false;
+            }
             if (record->message != WM_LBUTTONUP) {
                 move_to_bar_item(loop, bar_position);
             }
-            loop->toggling = false;
             return MenuGoOn;
         }
         /*
          * A command among the bar's items is chosen by the release over it
-         * (Q41MDIB btn_close); one grayed ends the loop with nothing, as a
-         * popup's does (PROVISIONAL).
+         * (Q41MDIB btn_close), and nothing comes of one on a grayed command,
+         * as in a popup.
          */
         const GuiMenu *bar = gui_menu_find(menus(), loop->bar);
         const GuiMenuItem *item = &bar->items[bar_position];
 
         if (release && item->submenu == 0) {
             if ((item->flags & (GUI_MF_GRAYED | GUI_MF_DISABLED)) != 0) {
-                return MenuCancelled;
+                return MenuGoOn;
             }
             loop->chosen = item->id;
             loop->chosen_system = false;
             return MenuChosen;
         }
-        /* The item selected already, by Alt say, only opens (PROVISIONAL). */
+        /* The item selected already, by Alt say, only opens. */
         if (record->message == WM_LBUTTONDOWN && loop->popup == 0) {
             open_bar_popup(loop);
             return MenuGoOn;
         }
-        /*
-         * The second press of a double click on the open bar item only makes
-         * Windows 95 go idle, even with the release queued behind it, and the
-         * release does nothing (menu_toggle). Another press closes the menu
-         * as it is let go (PROVISIONAL).
-         */
-        if (record->message == WM_LBUTTONDOWN) {
-            loop->toggling = !pressed_twice(loop, record, HTMENU);
-            loop->idle_now = true;
-        }
-        if (release && loop->toggling) {
-            return MenuCancelled;
-        }
-        return MenuGoOn;
+        return on_opener(loop, record, item->submenu, HTMENU, release);
     }
 
     if (record->message == WM_LBUTTONDOWN) {
@@ -1534,14 +1573,11 @@ static menu_outcome_t on_pointer(MenuLoop *loop, const GuiInputRecord *record, b
         return MenuCancelled;
     }
 
-    /* Held on a command of the bar's and let go elsewhere, it chooses none (PROVISIONAL). */
-    if (release && loop->popup == 0 && loop->bar_item != SYSTEM_POSITION &&
-        loop->bar_item != GUI_MENU_NO_POSITION &&
-        gui_menu_submenu(menus(), loop->bar, loop->bar_item) == 0) {
-        return MenuCancelled;
-    }
-
-    return MenuGoOn;
+    /*
+     * Pressed in the menu and let go outside it, a button closes it, and
+     * nothing is chosen (PROVISIONAL).
+     */
+    return release && held ? MenuCancelled : MenuGoOn;
 }
 
 /* The next or previous item that is not a separator, round the popup. */
@@ -2247,6 +2283,7 @@ void user32_menu_bar_track(const GuiCall *call, uint32_t hwnd, uint32_t wparam, 
         }
     }
 
+    loop.pressed = true;
     start(&loop, initial_menu(&loop), false);
     select_bar_item(&loop, position, true);
     open_bar_popup(&loop);
