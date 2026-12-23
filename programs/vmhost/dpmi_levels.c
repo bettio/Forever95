@@ -18,8 +18,6 @@
 
 /* What a real-mode handler answers in the flags: the arithmetic ones, DF, and IF. */
 #define FLAGS_ANSWERED 0x0ED5U
-/* What code in protected mode has of real mode's flags: no privilege of its own. */
-#define FLAGS_CLIENT 0x0FD7U
 #define SEGMENT_LAST 0xFFFFU
 #define PARAGRAPH 16U
 
@@ -419,7 +417,7 @@ static bool handler_push(Dpmi *dpmi, Vm *vm, GuestRegs *regs, DpmiClient *client
         return false;
     }
     *regs = entered;
-    regs->eflags &= FLAGS_CLIENT;
+    regs->eflags &= DPMI_CLIENT_FLAGS;
     level->locked = true;
     client_runs(dpmi, vm, client);
     level_returns(level, vm, regs, CpuModeProtected, client->rom_selector);
@@ -538,7 +536,12 @@ cpu_next_t dpmi_raw_switch(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
     } else if (level_push(dpmi, vm, regs, DpmiLevelSwitched) == NULL) {
         return dpmi_lost(dpmi);
     }
-    vm->mode = vm->mode == CpuModeReal ? CpuModeProtected : CpuModeReal;
+    if (vm->mode == CpuModeReal) {
+        vm->mode = CpuModeProtected;
+        regs->eflags &= DPMI_CLIENT_FLAGS;
+    } else {
+        vm->mode = CpuModeReal;
+    }
     regs->ds = (uint16_t) (asked.eax & DPMI_WORD);
     regs->es = (uint16_t) (asked.ecx & DPMI_WORD);
     regs->ss = (uint16_t) (asked.edx & DPMI_WORD);

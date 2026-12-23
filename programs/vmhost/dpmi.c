@@ -22,8 +22,6 @@
 #define OPCODE_HLT 0xF4U
 #define OPCODE_IRET 0xCFU
 #define OPCODE_RETF 0xCBU
-#define FLAGS_LOW 0xFFFFU
-#define FLAGS_IOPL 0x3000U
 #define STACK_FAULT 12U
 #define SEGMENT_LAST 0xFFFFU
 #define PSP_LAST 0xFFU
@@ -336,7 +334,7 @@ static bool client_make(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
     regs->fs = 0;
     regs->gs = 0;
     regs->esp &= DPMI_WORD;
-    regs->eflags &= FLAGS_LOW & ~(FLAGS_IOPL | CPU_FLAG_CARRY);
+    regs->eflags &= DPMI_CLIENT_FLAGS & ~CPU_FLAG_CARRY;
     vm->mode = CpuModeProtected;
     vm->wide = client->wide;
 

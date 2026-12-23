@@ -63,6 +63,14 @@ extern "C" {
 #define DPMI_DATA 0xF2U
 #define DPMI_CODE 0xFAU
 
+/*
+ * What code in protected mode has of real mode's flags: no privilege of its
+ * own, and not the nested task's bit, which real mode takes no notice of. A
+ * program sets it to tell a 386 from a 286 and may leave it so, as DOS/32A
+ * does; the client's first IRET would then fault.
+ */
+#define DPMI_CLIENT_FLAGS 0x0FD7U
+
 /* An address of the client's: a buffer, or a handler. */
 typedef struct
 {

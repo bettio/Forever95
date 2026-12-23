@@ -174,7 +174,7 @@ static GuestRegs dpmi_called(uint32_t eax, uint16_t ss)
     regs.ebx = 0xB0B1B2B3U;
     regs.esp = 0x77770000U | (DPMI_SP - 4U);
     regs.eip = DPMI_AT_ENTRY + 1U;
-    regs.eflags = 0x00003247U;
+    regs.eflags = 0x00007247U;
     regs.cs = DOS_STUB_SEGMENT;
     regs.ds = DPMI_DATA_SEGMENT;
     regs.es = DPMI_AREA_SEGMENT;
@@ -270,7 +270,7 @@ static void test_dpmi_switch(void)
     host_expect_u32("the stack popped, its upper half gone", regs.esp, DPMI_SP);
     host_expect_u32("EAX as it was", regs.eax, 0xA0A10000U);
     host_expect_u32("EBX as it was", regs.ebx, 0xB0B1B2B3U);
-    host_expect_u32("the flags less IOPL and the carry", regs.eflags, 0x00000246U);
+    host_expect_u32("the flags less IOPL, NT and the carry", regs.eflags, 0x00000246U);
     host_expect_u32("DS", regs.ds, 0x008F);
     host_expect_u32("SS the same", regs.ss, 0x008F);
     host_expect_u32("CS", regs.cs, 0x0097);

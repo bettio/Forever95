@@ -742,8 +742,10 @@ static void test_raw_switch(bool wide)
     host_expect("real mode's code goes on",
                 vm.mode == CpuModeReal && memcmp(&regs, &back, sizeof(regs)) == 0);
 
+    /* Real mode's IOPL and nested task's bits are nothing to protected mode's code. */
     back = raw_registers(client.cs, client.ds, wide ? 0x00120000U : 0x99990000U);
     regs = back;
+    regs.eflags |= 0x7000U;
     real_rom(&regs, DPMI_AT_SWITCH + 1U);
     host_expect("and back", vm.mode == CpuModeProtected);
     raw_expect(&regs, &back, wide ? 0x00120300U : 0x0300U, wide ? 0x00125678U : 0x5678U);
