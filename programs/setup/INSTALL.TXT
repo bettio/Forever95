@@ -76,3 +76,8 @@ them, each with its sources, and its licence among its files. All of them
 are free software or in the public domain. 7ZIP.ZIP is not whole: it lacks
 7-Zip's RAR unpacker, which is not free software. FreeDOS's home is
 https://www.freedos.org
+
+What others made in Forever95
+-----------------------------
+NOTICES.TXT on this CD has the licences of the parts of Forever95 that
+others made.

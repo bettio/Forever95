@@ -10683,7 +10683,7 @@ if(FOREVER95_GUI)
         forever95_release_files(setup
             PROGRAMS "run-qemu.sh=${CMAKE_SOURCE_DIR}/tools/release/setup/run-qemu.sh"
                      "run-kvm.sh=${CMAKE_SOURCE_DIR}/tools/release/run-kvm.sh"
-            FILES "machine-empty.img=${setup_empty_disk}"
+            FILES "machine-empty.img=${setup_empty_disk}" "NOTICES.txt=${FOREVER95_NOTICES}"
             TEXTS "README.txt=${CMAKE_SOURCE_DIR}/tools/release/setup/README.txt")
     else()
         string(CONCAT refused "FreeDOS's packages, or GRUB's image for a CD, are missing: run "

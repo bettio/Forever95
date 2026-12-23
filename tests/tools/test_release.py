@@ -36,7 +36,7 @@ import subprocess
 import sys
 
 RELEASES = {
-    "setup": ("forever95-setup.iso", "run-qemu.sh", "run-kvm.sh", "README.txt"),
+    "setup": ("forever95-setup.iso", "run-qemu.sh", "run-kvm.sh", "README.txt", "NOTICES.txt"),
     "qemu": ("run-qemu.sh", "run-kvm.sh", "README.txt", "NOTICES.txt", "c.img",
              "boot/forever95.elf", "boot/MODULES.TXT", "boot/INIT.EXE", "boot/START.LST",
              "boot/C.DSK", "boot/CONSOLE.EXE", "boot/builtin.dll", "boot/rtl8139.elf",
@@ -49,6 +49,7 @@ ON_CD = {
     "live/forever95-live.iso": ("components/rtl8139.elf", "components/tcpip.elf",
                                 "notices/cd/NOTICES.TXT"),
     "preinstalled-assets/forever95.iso": ("components/rtl8139.elf", "components/tcpip.elf"),
+    "setup/forever95-setup.iso": ("notices/cd/NOTICES.TXT",),
 }
 # The releases made with local/'s programs on them, never shared: the only ones
 # that may reach local/.

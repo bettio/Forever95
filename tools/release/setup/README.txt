@@ -10,6 +10,8 @@ this folder is for trying it in QEMU.
   machine-empty.img    that PC's hard disk, 512 MB with nothing on it
   machine-freedos.img  another PC's, for --freedos: FreeDOS, its CD driver,
                        nothing of Forever95's
+  NOTICES.txt          the licences of what others made in Forever95, which
+                       the CD has too
 
 Every start is a clean PC. QEMU keeps what the machine writes in a temporary
 file it deletes when it quits, so neither disk image ever changes. A restart
