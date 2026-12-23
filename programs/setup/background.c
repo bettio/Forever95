@@ -12,7 +12,8 @@
  * Setup's screen behind the wizard, laid out as Windows 98's Setup laid out
  * its own (ADR-600): a plain blue, and down the left a sidebar listing
  * Setup's steps, the one under way marked, with the time the copying has
- * left beneath them. The colours are our own.
+ * left beneath them. The ribbon stands at the sidebar's top, and the two
+ * blues have the hue of its own (ADR-611).
  */
 
 #include "f95setup.h"
@@ -20,21 +21,31 @@
 
 #define BACKDROP_CLASS "F95SetupBackdrop"
 #define TITLE "Forever95 Setup"
-#define SCREEN_BLUE RGB(0, 72, 136)
-#define SIDEBAR_BLUE RGB(0, 40, 96)
-#define EDGE_BLUE RGB(72, 120, 184)
-#define TITLE_TEXT RGB(255, 255, 255)
-#define DONE_TEXT RGB(200, 216, 240)
-#define CURRENT_TEXT RGB(255, 255, 255)
-#define PENDING_TEXT RGB(120, 148, 196)
-#define MARKER_COLOUR RGB(255, 224, 64)
+/* As the sidebar has it: two lines, however wide the screen makes it. */
+#define TITLE_LINES "Forever95\nSetup"
+#define SCREEN_BLUE RGB(27, 86, 126)
+#define SIDEBAR_BLUE RGB(15, 49, 72)
+/* Three of branding/palette.json's: sky, paper and amber. */
+#define EDGE_BLUE RGB(87, 156, 203)
+#define PAPER RGB(245, 242, 233)
+#define MARKER_COLOUR RGB(242, 193, 78)
+#define TITLE_TEXT PAPER
+#define CURRENT_TEXT PAPER
+#define DONE_TEXT RGB(201, 220, 233)
+#define PENDING_TEXT RGB(134, 172, 200)
 /* The committed build's MS Sans Serif comes in 13, 16 and 20 pixels only. */
 #define TITLE_HEIGHT 20
 #define STEP_HEIGHT 16
 #define TIME_HEIGHT 13
 #define MARGIN 16
-#define TITLE_TOP 24
-#define STEPS_TOP 76
+/* The ribbon, and the paper under it: its ink contour would be lost on the blue. */
+#define RIBBON_SIZE 48
+#define PLATE_EDGE 4
+#define PLATE_SIZE (RIBBON_SIZE + 2 * PLATE_EDGE)
+#define PLATE_TOP 16
+#define TITLE_LEFT (MARGIN + PLATE_SIZE + 10)
+#define TITLE_TOP (PLATE_TOP + 5)
+#define STEPS_TOP 96
 #define STEP_GAP 12
 /* The room the marker takes left of each step's text. */
 #define MARKER_ROOM 14
@@ -56,6 +67,7 @@ static HWND backdrop;
 static UINT steps_shown;
 static setup_step_t current_step;
 static char time_text[SETUP_LOOK_TIME_TEXT_SIZE];
+static HICON ribbon;
 static HFONT title_font;
 static HFONT step_font;
 static HFONT current_font;
@@ -116,10 +128,16 @@ static void paint(HWND window)
     RECT rest = {edge.right, client.top, client.right, client.bottom};
     fill(dc, &rest, SCREEN_BLUE);
 
+    RECT plate = {MARGIN, PLATE_TOP, MARGIN + PLATE_SIZE, PLATE_TOP + PLATE_SIZE};
+    fill(dc, &plate, PAPER);
+    DrawIconEx(dc, plate.left + PLATE_EDGE, plate.top + PLATE_EDGE, ribbon, RIBBON_SIZE,
+               RIBBON_SIZE, 0, 0, DI_NORMAL);
+
     SetBkMode(dc, TRANSPARENT);
     old_font = SelectObject(dc, title_font);
     SetTextColor(dc, TITLE_TEXT);
-    TextOutA(dc, MARGIN, TITLE_TOP, TITLE, sizeof(TITLE) - 1);
+    RECT title = {TITLE_LEFT, TITLE_TOP, sidebar.right, plate.bottom};
+    DrawTextA(dc, TITLE_LINES, -1, &title, DT_NOPREFIX);
 
     for (UINT step = 0; step < steps_shown; step++) {
         RECT text = {MARGIN + MARKER_ROOM, top, sidebar.right - MARGIN, client.bottom};
@@ -183,6 +201,8 @@ HWND setup_background_create(HINSTANCE instance, BOOL first_start)
     if (!RegisterClassA(&backdrop_class)) {
         return 0;
     }
+    /* The program's own icon has the ribbon's drawing of this size. */
+    ribbon = LoadImageA(instance, "APP", IMAGE_ICON, RIBBON_SIZE, RIBBON_SIZE, 0);
     title_font = make_font(TITLE_HEIGHT, FW_BOLD);
     step_font = make_font(STEP_HEIGHT, FW_NORMAL);
     current_font = make_font(STEP_HEIGHT, FW_BOLD);

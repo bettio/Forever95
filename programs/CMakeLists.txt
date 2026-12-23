@@ -573,7 +573,7 @@ foreach(picture IN LISTS FOREVER95_SETUP_PICTURES)
     list(POP_FRONT arts name)
     set(kind ico16)
     list(LENGTH arts count)
-    if(count EQUAL 2)
+    if(count GREATER 1)
         set(kind ico)
     endif()
     set(icon "${setup_made}/${name}.ico")
@@ -619,6 +619,7 @@ forever95_build_program(
             "${CMAKE_CURRENT_SOURCE_DIR}/setup/zip.h" "${CMAKE_CURRENT_SOURCE_DIR}/setup/freedos.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/setup/disk.h" "${CMAKE_CURRENT_SOURCE_DIR}/setup/target.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/setup/mbr.h" "${CMAKE_CURRENT_SOURCE_DIR}/setup/fat_volume.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/setup/dos/setup_about.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/setup/dos/setup_ini.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/setup/dos/setup_paths.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/setup/dos/setup_text.h"

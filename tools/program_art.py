@@ -6,6 +6,7 @@
 """Make our own programs' pictures from their character art.
 
   program_art.py ico ART32 ART16 OUT.ico   an icon of two pictures, 32 and 16 pixels
+  program_art.py ico ART32 ART16 ART48 OUT.ico   with a third, of 48
   program_art.py ico16 ART16 OUT.ico       an icon of the small picture alone
   program_art.py bmp ART OUT.bmp           a 16-colour bitmap, every pixel drawn
   program_art.py bmp ART OUT.bmp FIRST N   N of a strip's square pictures from FIRST on
@@ -114,8 +115,9 @@ def info_header(width, height, size, bits=4, colours=16):
     return struct.pack("<IiiHHIIiiII", 40, width, height, 1, bits, 0, size, 0, 0, colours, 0)
 
 
-def ico(art32, art16, out):
-    icon_file(((art32, 32), (art16, 16)), out)
+def ico(art32, art16, *rest):
+    *art48, out = rest
+    icon_file(((art32, 32), (art16, 16), *((art, 48) for art in art48)), out)
 
 
 def ico16(art16, out):
@@ -166,8 +168,8 @@ def bmp(path, out, first=None, count=None):
 
 
 def main():
-    if len(sys.argv) == 5 and sys.argv[1] == "ico":
-        ico(*sys.argv[2:5])
+    if len(sys.argv) in (5, 6) and sys.argv[1] == "ico":
+        ico(*sys.argv[2:])
     elif len(sys.argv) == 4 and sys.argv[1] == "ico16":
         ico16(*sys.argv[2:4])
     elif len(sys.argv) in (4, 6) and sys.argv[1] == "bmp":

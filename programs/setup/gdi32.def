@@ -6,7 +6,6 @@ CreateFontA@56
 SelectObject@8
 SetBkMode@8
 SetTextColor@8
-TextOutA@20
 Polygon@12
 CreatePen@12
 BitBlt@36

@@ -88,16 +88,16 @@ set(FOREVER95_SCENE_CURSOR_KEY_SHA256 "7ae5fab53bc7a771d271f1d735333181f2377a1a7
 set(FOREVER95_SCENE_CURSOR_KEY_MOVE_SHA256 "6807dea22c6e5f5a737ea3ac57bf62d24ecf981403812e2078b3ae7917f3dff9")
 set(FOREVER95_SCENE_CURSOR_KEY_SIZE_SHA256 "09473ae79193f9805f4e86254f5e6e5aee0f6b5c26931dbe81f37ac0a63789b3")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
-set(FOREVER95_SCENE_SETUP_SHA256 "b11a1304257df35742b0cd9d5e924a65dee76018d7981971c0795442c9560c17")
-set(FOREVER95_SCENE_SETUP_COMPONENTS_SHA256 "d5acb6ae25da74056829aefd02dfe6519040e1fd71bf488fb5a5aecb8b824941")
-set(FOREVER95_SCENE_SETUP_CHOICES_SHA256 "cfcb4c6f8afa881790fb8e4633fbabb11913c171f0bd319bfbb681aee4cd63f1")
-set(FOREVER95_SCENE_SETUP_DETAILS_SHA256 "88ff817161e722fcb54397245990f672256574f79271c76fdfa48efc7ee73641")
-set(FOREVER95_SCENE_SETUP_WINDOWS_SHA256 "fd6c465a944432bddc3e23b500f5238435bd45693530213faf309505fef7c12c")
-set(FOREVER95_SCENE_SETUP_ACCESSORIES_SHA256 "4783cd9ef94025eda9ca6eeea342a96959475dd4d6bcb1080a7ffe58a51db4e6")
-set(FOREVER95_SCENE_SETUP_TOOLS_SHA256 "b66537019e8fb087b8f30787fb9d07657425296895cf19d4309c73e71e20355a")
-set(FOREVER95_SCENE_SETUP_FEW_SHA256 "f93d7f4af33ab59fb5c584faad5afc9d508fcd1fd1965f7988c42f892ef4d91b")
-set(FOREVER95_SCENE_SETUP_IN_PLACE_SHA256 "6c63bfb9142e37ac862340d1e39d4cdb127f71dfe4834d5feed7605cd5d1c009")
-set(FOREVER95_SCENE_SETUP_FULL_SHA256 "ad20a7cc4d48e2bc6db03117641ac17f6ad752e240407bc65b5a7c6f119c4432")
+set(FOREVER95_SCENE_SETUP_SHA256 "a0c43b3701445e76537477b9ecf5d1fe3d38d55e44795ccd5d0bc7f36d5becf9")
+set(FOREVER95_SCENE_SETUP_COMPONENTS_SHA256 "baf07b3e63f314ac5ac3d859883b19db4cab4b4c215cfcc7f8472ffafd34dd30")
+set(FOREVER95_SCENE_SETUP_CHOICES_SHA256 "5e936b274f1e213d86f136d6503bce164c6b9403977bd8162bd951887ad7946d")
+set(FOREVER95_SCENE_SETUP_DETAILS_SHA256 "3ebf67cb383c17b1c4f6df6da4e19279ffd1ca4d773e98e136367679a4a10589")
+set(FOREVER95_SCENE_SETUP_WINDOWS_SHA256 "efe7960a8cb015c68029e35e4ea911e8b7bda46b38e714c0ce35556aa370a10d")
+set(FOREVER95_SCENE_SETUP_ACCESSORIES_SHA256 "f5a3aacdc5dbf0eef205463496f5e39dd1e51d186201add47e42e78269b95e60")
+set(FOREVER95_SCENE_SETUP_TOOLS_SHA256 "a6efcf0c6fdf333d689b4003f468b7f8463b932b70f75ddf72a22b00c3e2ded8")
+set(FOREVER95_SCENE_SETUP_FEW_SHA256 "39421df2ebd423fd70047cbe187e6f0240ed6ba088d3b1c0793465f508d9efeb")
+set(FOREVER95_SCENE_SETUP_IN_PLACE_SHA256 "232af4d292e97908a99d4020aa6c97fac2e3f1b00c0e25183a2050c4ced45bd0")
+set(FOREVER95_SCENE_SETUP_FULL_SHA256 "c9c23f228b0c64e3567b792d76c0926f7463c9578a47bf5fa0cf5d4217202667")
 # A local build with Windows 95's own fonts draws every other scene's text in
 # them, so those scenes are not held to these values there (QemuTest.cmake).
 if(FOREVER95_WIN95_FONTS)
@@ -10352,7 +10352,8 @@ if(FOREVER95_GUI)
                 "${setup_dir}/windows_parts.h" "${setup_dir}/components.h" "${setup_dir}/checklist.h"
                 "${setup_dir}/template.h" "${setup_dir}/packages.h" "${setup_dir}/media.h"
                 "${setup_dir}/disk.h" "${setup_dir}/target.h" "${setup_dir}/look.h"
-                "${setup_dir}/dos/setup_ini.h" "${setup_dir}/dos/setup_text.h"
+                "${setup_dir}/dos/setup_about.h" "${setup_dir}/dos/setup_ini.h"
+                "${setup_dir}/dos/setup_text.h"
         RESOURCES "${FOREVER95_SETUP_RESOURCES}"
         RESOURCE_INPUTS ${FOREVER95_SETUP_ICONS}
         OUT_VARIABLE setup_pages_program)
@@ -25574,7 +25575,8 @@ add_test(NAME tools.brand_art
     COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_brand_art.py"
             "${CMAKE_SOURCE_DIR}/branding" "${CMAKE_SOURCE_DIR}/tools"
             "16=${CMAKE_SOURCE_DIR}/kernel/gfx/icons/winlogo16.txt"
-            "32=${CMAKE_SOURCE_DIR}/kernel/gfx/icons/winlogo.txt")
+            "32=${CMAKE_SOURCE_DIR}/kernel/gfx/icons/winlogo.txt"
+            "48=${CMAKE_SOURCE_DIR}/programs/setup/art/ribbon48.txt")
 set_tests_properties(tools.brand_art PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "brand_art: PASS")

@@ -29,6 +29,7 @@
 #include "freedos_parts.h"
 #include "look.h"
 #include "parts_page.h"
+#include "setup_about.h"
 #include "template.h"
 #include "windows_parts.h"
 
@@ -221,21 +222,22 @@ static void show_page(HWND dialog, SetupState *state, setup_page_t page)
         "Windows' Components",        "Copying Files",  "Finishing Setup"};
     char composed[TEXT_SIZE];
     const char *text = "";
+    BOOL long_text = page == SetupPageWelcome || page == SetupPageDisk;
 
     state->page = page;
     switch (page) {
     case SetupPageWelcome:
         text = state->cd_start
-                   ? "This wizard sets up FreeDOS and Forever95 on your computer. FreeDOS starts "
-                     "the computer, and Forever95 runs Windows 95's programs.\n\nClick Next to go "
-                     "on."
-                   : "This wizard sets up Forever95 on your computer. It can also take Windows "
-                     "95's programs from a Windows you have, so that they run on "
-                     "Forever95.\n\nClick Next to go on.";
+                   ? SETUP_ABOUT "\n\nThis wizard sets up FreeDOS and Forever95 on your computer. "
+                                 "FreeDOS starts the computer, and then Forever95.\n\nClick Next "
+                                 "to go on."
+                   : SETUP_ABOUT "\n\nThis wizard sets up Forever95 on your computer. It can also "
+                                 "take Windows 95's programs from a Windows you have, so that they "
+                                 "run on Forever95.\n\nClick Next to go on.";
         break;
     case SetupPageDisk:
         disk_text(&state->disk, composed);
-        SetDlgItemTextA(dialog, SETUP_ID_LONG_TEXT, composed);
+        text = composed;
         break;
     case SetupPageFreedos:
     case SetupPageWindows:
@@ -272,10 +274,9 @@ static void show_page(HWND dialog, SetupState *state, setup_page_t page)
         break;
     }
     SetDlgItemTextA(dialog, SETUP_ID_HEADING, headings[page]);
-    SetDlgItemTextA(dialog, SETUP_ID_TEXT, text);
-    show(dialog, SETUP_ID_TEXT,
-         page != SetupPageDisk && page != SetupPageFreedos && page != SetupPageWindows);
-    show(dialog, SETUP_ID_LONG_TEXT, page == SetupPageDisk);
+    SetDlgItemTextA(dialog, long_text ? SETUP_ID_LONG_TEXT : SETUP_ID_TEXT, text);
+    show(dialog, SETUP_ID_TEXT, !long_text && page != SetupPageFreedos && page != SetupPageWindows);
+    show(dialog, SETUP_ID_LONG_TEXT, long_text);
     setup_parts_page_show(dialog, state,
                           page == SetupPageFreedos   ? &setup_freedos_parts
                           : page == SetupPageWindows ? &setup_windows_parts

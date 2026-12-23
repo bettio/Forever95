@@ -9,9 +9,10 @@ by digits and letters as the high-colour icons are, and follows each way the
 art leaves the tree: icon_gen.py reads every pixel's colour and the mask and
 takes the picture as 8 bits deep; program_art.py makes an icon of two 8-bit
 pictures, each with a table of only the colours its art names, which reads
-back pixel for pixel; a clear pixel is black, which no colour of the art has
-to be; icon_gen.picture_file does the same for one picture, and
-program_art.py's ico16 for a small one alone.
+back pixel for pixel, and of a third, 48x48, where there is one; a clear
+pixel is black, which no colour of the art has to be;
+icon_gen.picture_file does the same for one picture, and program_art.py's
+ico16 for a small one alone.
 Art in the 16 standard colours keeps its 4-bit form everywhere. Art whose
 colours no blank line ends, that names a character twice or uses one it
 never named, is refused, and so is own-colour art for a bitmap.
@@ -150,6 +151,24 @@ def main():
                 back = checked(f"the {size}x{size} read back", lambda: gen.icon_from_file(icon, size))
                 check(f"the {size}x{size} comes back pixel for pixel",
                       back is not None and matches(back, palette, rows))
+
+        huge_rows = rows_using(48, list(small_colours))
+        huge = os.path.join(scratch, "own48.txt")
+        write_art(huge, small_colours, huge_rows)
+        three = os.path.join(scratch, "three.ico")
+        if checked("an icon of three pictures made",
+                   lambda: art.ico(large, small, huge, three)) is None and os.path.exists(three):
+            check("it has its three pictures", struct.unpack_from("<HHH", open(three, "rb").read(), 0)
+                  == (0, 1, 3))
+            for size, palette, rows in ((48, small_colours, huge_rows),
+                                        (32, large_colours, large_rows),
+                                        (16, small_colours, small_rows)):
+                back = checked(f"the {size}x{size} of three read back",
+                               lambda: gen.icon_from_file(three, size))
+                check(f"the {size}x{size} of three comes back pixel for pixel",
+                      back is not None and matches(back, palette, rows))
+        check("a third picture of another size refused",
+              refused(lambda: art.ico(large, small, large, os.path.join(scratch, "wrong3.ico"))))
 
         plain_icon = os.path.join(scratch, "std.ico")
         if checked("an icon of standard art made",

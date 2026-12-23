@@ -67,7 +67,8 @@ their margin inside.
 - in the caption of a window with no icon of its own, in the box Alt+Tab brings, in the About box
   and in the Shut Down box: `kernel/gfx/icons/winlogo.txt` and `winlogo16.txt`, the system's logo,
   which a program gets as IDI_WINLOGO;
-- on the Start button and as SHELL.EXE's icon, from the same two files.
+- on the Start button and as SHELL.EXE's icon, from the same two files;
+- on Setup's screen and as F95SETUP.EXE's icon, from those and `programs/setup/art/ribbon48.txt`.
 
 The `.txt` files are character art, a letter a pixel. The test `tools.brand_art` compares each with
 the PNG of its size; a new one is named in its command, in `tests/CMakeLists.txt`.
