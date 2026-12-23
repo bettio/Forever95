@@ -148,6 +148,31 @@ static BOOL append(char *out, const char *more)
     return TRUE;
 }
 
+/* Zeroed room for @p count things of @p size bytes; for none there is room all the same. */
+static void *room_for(DWORD count, DWORD size)
+{
+    return VirtualAlloc(0, (count + 1) * size, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+}
+
+/* As much as every component together takes and makes. */
+static BOOL make_room(SetupState *state)
+{
+    DWORD files = 0;
+    DWORD links = 0;
+    DWORD sounds = 0;
+
+    for (uint32_t index = 0; index < setup_components_len; index++) {
+        files += setup_components[index].files_len;
+        links += setup_components[index].links_len;
+        sounds += setup_components[index].sounds_len;
+    }
+    state->takes = room_for(files, sizeof(*state->takes));
+    state->shortcuts = room_for(links, sizeof(*state->shortcuts));
+    state->sounds = room_for(sounds, sizeof(*state->sounds));
+
+    return state->takes != 0 && state->shortcuts != 0 && state->sounds != 0;
+}
+
 static BOOL add_take(SetupState *state, const SetupFile *file)
 {
     char target[SETUP_PATH_SIZE];
@@ -160,9 +185,6 @@ static BOOL add_take(SetupState *state, const SetupFile *file)
         if (lstrcmpiA(state->takes[i].target, target) == 0) {
             return TRUE;
         }
-    }
-    if (state->takes_len == SETUP_TAKES_MOST) {
-        return FALSE;
     }
     state->takes[state->takes_len].name = file->name;
     lstrcpyA(state->takes[state->takes_len].target, target);
@@ -178,9 +200,6 @@ static BOOL add_shortcut(SetupState *state, const SetupComponent *component, con
 {
     SetupShortcut *shortcut = &state->shortcuts[state->shortcuts_len];
 
-    if (state->shortcuts_len == SETUP_LINKS_MOST) {
-        return FALSE;
-    }
     shortcut->path[0] = '\0';
     if (!append(shortcut->path, START_MENU_PROGRAMS) || !append(shortcut->path, link->folder) ||
         !append(shortcut->path, "\\") || !append(shortcut->path, link->title) ||
@@ -201,6 +220,9 @@ BOOL setup_install_plan(SetupState *state)
     state->takes_len = 0;
     state->shortcuts_len = 0;
     state->sounds_len = 0;
+    if (!make_room(state)) {
+        return FALSE;
+    }
     if (state->source == SetupSourceCabinets) {
         if (!setup_cabinets_open(state->cabinets)) {
             state->failure = "Setup could not read the Windows 95 cabinets. Forever95 is "
@@ -222,23 +244,19 @@ BOOL setup_install_plan(SetupState *state)
         for (uint32_t file = 0; state->source != SetupSourceWindows && file < component->files_len;
              file++) {
             if (!add_take(state, &component->files[file])) {
-                state->failure = "Setup has too many files to take.";
                 return FALSE;
             }
         }
         for (uint32_t link = 0; link < component->links_len; link++) {
             if (!add_shortcut(state, component, &component->links[link])) {
-                state->failure = "Setup has too many shortcuts to make.";
                 return FALSE;
             }
         }
         for (uint32_t sound = 0; sound < component->sounds_len; sound++) {
             SetupSchemeSound *scheme = &state->sounds[state->sounds_len];
 
-            if (state->sounds_len == SETUP_SOUNDS_MOST ||
-                !setup_components_path(&component->files[component->sounds[sound].file], 'C',
+            if (!setup_components_path(&component->files[component->sounds[sound].file], 'C',
                                        scheme->path, SETUP_PATH_SIZE)) {
-                state->failure = "Setup has too many sounds to set.";
                 return FALSE;
             }
             scheme->event = component->sounds[sound].event;

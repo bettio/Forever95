@@ -196,6 +196,41 @@ BOOL setup_cabinets_has(const char *name)
 }
 
 /*
+ * The files to take, in the order one pass through the cabinets meets them;
+ * 0 when the cabinets lack one. Each take keeps its own, which the cabinets'
+ * thousands of names are searched for once.
+ */
+static const CabIndexEntry **find_all(SetupTake *takes, DWORD count)
+{
+    const CabIndexEntry **order =
+        VirtualAlloc(0, count * sizeof(*order), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+
+    for (DWORD i = 0; order != 0 && i < count; i++) {
+        takes[i].entry = cab_index_find(&cabinets.index, takes[i].name);
+        if (takes[i].entry == 0) {
+            VirtualFree(order, 0, MEM_RELEASE);
+            return 0;
+        }
+        order[i] = takes[i].entry;
+    }
+    if (order != 0) {
+        cab_index_order(order, count);
+    }
+
+    return order;
+}
+
+/* The one of @p takes that has @p entry: each has a file of its own. */
+static const SetupTake *take_of(const SetupTake *takes, const CabIndexEntry *entry)
+{
+    while (takes->entry != entry) {
+        takes++;
+    }
+
+    return takes;
+}
+
+/*
  * Each taken file's bytes, in the order cab_index_order gives: one stream a
  * folder, from its first block, each file written as its stretch goes by.
  * A file that comes before the stream's place, its folder already passed,
@@ -203,41 +238,26 @@ BOOL setup_cabinets_has(const char *name)
  */
 BOOL setup_cabinets_take(SetupTake *takes, DWORD count, HWND wizard, DWORD first_step)
 {
-    static const CabIndexEntry *entries[SETUP_TAKES_MOST];
-    static DWORD order[SETUP_TAKES_MOST];
+    const CabIndexEntry **order;
     const CabIndexEntry *streaming = 0;
     DWORD position = 0;
     DWORD made = 0;
     BOOL taken = TRUE;
 
-    if (count > SETUP_TAKES_MOST) {
-        return FALSE;
-    }
     if (window == 0) {
         window = VirtualAlloc(0, WINDOW_SIZE, MEM_COMMIT, PAGE_READWRITE);
         if (window == 0) {
             return FALSE;
         }
     }
-    for (DWORD i = 0; i < count; i++) {
-        entries[i] = cab_index_find(&cabinets.index, takes[i].name);
-        if (entries[i] == 0) {
-            return FALSE;
-        }
-    }
-    cab_index_order(entries, count);
-    /* Which take each ordered entry is: the names are each a take's own. */
-    for (DWORD i = 0; i < count; i++) {
-        for (DWORD take = 0; take < count; take++) {
-            if (cab_index_find(&cabinets.index, takes[take].name) == entries[i]) {
-                order[i] = take;
-            }
-        }
+    order = find_all(takes, count);
+    if (order == 0) {
+        return FALSE;
     }
 
     for (DWORD i = 0; taken && i < count; i++) {
-        const CabIndexEntry *entry = entries[i];
-        SetupTake *take = &takes[order[i]];
+        const CabIndexEntry *entry = order[i];
+        const SetupTake *take = take_of(takes, entry);
         DWORD written = 0;
         HANDLE out;
 
@@ -303,6 +323,7 @@ BOOL setup_cabinets_take(SetupTake *takes, DWORD count, HWND wizard, DWORD first
         }
         CloseHandle(out);
     }
+    VirtualFree(order, 0, MEM_RELEASE);
     release_all();
 
     return taken;

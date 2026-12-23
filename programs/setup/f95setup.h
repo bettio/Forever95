@@ -133,18 +133,20 @@ typedef enum
     SetupSourceCount
 } setup_source_t;
 
+struct CabIndexEntry;
+
 /* A file Setup takes: its name in the source, and the path it goes to. */
-#define SETUP_TAKES_MOST 64
 typedef struct SetupTake
 {
     const char *name;
+    /* Where the cabinets have it, once they are asked to give it. */
+    const struct CabIndexEntry *entry;
     /* Its path in a source that keeps files whole: an old installation's. */
     char source[SETUP_PATH_SIZE];
     char target[SETUP_PATH_SIZE];
 } SetupTake;
 
 /* A sound of the scheme Setup sets: its event, and the file it plays. */
-#define SETUP_SOUNDS_MOST 16
 typedef struct SetupSchemeSound
 {
     const char *event;
@@ -152,7 +154,6 @@ typedef struct SetupSchemeSound
 } SetupSchemeSound;
 
 /* A shortcut Setup makes in the Start menu: its file, and the program it starts. */
-#define SETUP_LINKS_MOST 16
 typedef struct SetupShortcut
 {
     char path[SETUP_PATH_SIZE];
@@ -177,12 +178,12 @@ typedef struct SetupState
     BOOL found[SetupSourceCount];
     char cabinets[SETUP_PATH_SIZE];
     HWND wizard;
-    /* What the copying page takes and makes, planned when it starts. */
-    SetupTake takes[SETUP_TAKES_MOST];
+    /* What the copying page takes and makes, planned when it starts (setup_install_plan). */
+    SetupTake *takes;
     DWORD takes_len;
-    SetupShortcut shortcuts[SETUP_LINKS_MOST];
+    SetupShortcut *shortcuts;
     DWORD shortcuts_len;
-    SetupSchemeSound sounds[SETUP_SOUNDS_MOST];
+    SetupSchemeSound *sounds;
     DWORD sounds_len;
     HFONT heading_font;
     /* What the copying page's work does, set before it starts. */
