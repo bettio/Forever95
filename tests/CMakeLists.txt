@@ -6203,7 +6203,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # The small calls of a picture viewer and of its setup: the processors a
     # process may run on, the Windows a program was linked for, characters'
-    # types by their newer name, and two W names Windows 95 only fails.
+    # types by their newer name and what that refuses, and two W names Windows
+    # 95 only fails.
     forever95_build_pe_fixture(
         NAME app_k32_viewers
         SOURCE app_k32_viewers.c
@@ -6225,6 +6226,11 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: version_id 00040000 00004321\r"
             "APP_STDOUT: version_bad 00000000 00000057\r"
             "APP_STDOUT: types 00000001 00004321 00000182 00000084 00000048\r"
+            "APP_STDOUT: types_locale 00000000 00000057 00005A5A\r"
+            "APP_STDOUT: types_none 00000000 00000057\r"
+            "APP_STDOUT: types_kind 00000000 00000057 00005A5A\r"
+            "APP_STDOUT: types_place 00000000 00000057 00005A5A\r"
+            "APP_STDOUT: types_unwritable 00000000 00000057\r"
             "APP_STDOUT: copy 00000000 00000078 00000042\r"
             "APP_STDOUT: zone 00000000 00000078\r"
             "APP_EXIT: 0"

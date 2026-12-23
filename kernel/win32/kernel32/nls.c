@@ -1065,7 +1065,9 @@ uint16_t k32_character_type(uint8_t character)
 
 /*
  * Every locale answers with code page 1252's types: one locale is installed
- * here, and Q53GAME asked Windows 95 about 0x409 only.
+ * here, and Q53GAME asked Windows 95 about 0x409 only. What it refuses, it
+ * refuses with 87: a locale it does not know, no characters, a text to be
+ * written over by its own types, and a kind there is none of (Q113KRN typ).
  */
 BOOL WINAPI k32_GetStringTypeA(DWORD Locale, DWORD dwInfoType, const char *lpSrcStr, int cchSrc,
                                WORD *lpCharType)
@@ -1073,7 +1075,10 @@ BOOL WINAPI k32_GetStringTypeA(DWORD Locale, DWORD dwInfoType, const char *lpSrc
     const uint16_t *table;
     uint32_t length;
 
-    (void) Locale;
+    if (!locale_known(Locale) || cchSrc == 0 || (const void *) lpCharType == lpSrcStr) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+        return FALSE;
+    }
 
     switch (dwInfoType) {
     case CT_CTYPE1:
@@ -1086,7 +1091,7 @@ BOOL WINAPI k32_GetStringTypeA(DWORD Locale, DWORD dwInfoType, const char *lpSrc
         table = ctype3_1252;
         break;
     default:
-        thread_set_last_error(ERROR_INVALID_FLAGS);
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
         return FALSE;
     }
     if (!copy_text(lpSrcStr, cchSrc, &length)) {
@@ -1097,7 +1102,7 @@ BOOL WINAPI k32_GetStringTypeA(DWORD Locale, DWORD dwInfoType, const char *lpSrc
         nls_types[i] = table[nls_text[i]];
     }
     if (!process_copy_out(lpCharType, nls_types, length * sizeof(WORD))) {
-        thread_set_last_error(ERROR_NOACCESS);
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
         return FALSE;
     }
 

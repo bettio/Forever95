@@ -95,6 +95,36 @@ static void affinity(const char *label, void *process, unsigned long *own, unsig
     answer((unsigned long) value, app_stack_pointer());
 }
 
+static void types_of(const char *label, unsigned long locale, unsigned long kind, const char *text,
+                     int count, unsigned short *types)
+{
+    int value;
+
+    begin(label);
+    value = GetStringTypeExA(locale, kind, text, count, types);
+    answer((unsigned long) value, app_stack_pointer());
+}
+
+/* What it refuses, with nothing written. */
+static void types_refused(void)
+{
+    unsigned short types[3] = {0x5A5A, 0x5A5A, 0x5A5A};
+
+    types_of("types_locale", 0x1234, CT_CTYPE1, "a1 ", 3, types);
+    put_hex(types[0]);
+    end();
+    types_of("types_none", 0x409, CT_CTYPE1, "a1 ", 0, types);
+    end();
+    types_of("types_kind", 0x409, 3, "a1 ", 3, types);
+    put_hex(types[0]);
+    end();
+    types_of("types_place", 0x409, CT_CTYPE1, (const char *) types, 3, types);
+    put_hex(types[0]);
+    end();
+    types_of("types_unwritable", 0x409, CT_CTYPE1, "a1 ", 3, (unsigned short *) 0x80000000UL);
+    end();
+}
+
 void mainCRTStartup(void)
 {
     unsigned long own = UNTOUCHED;
@@ -134,13 +164,12 @@ void mainCRTStartup(void)
     answer(value, app_stack_pointer());
     end();
 
-    begin("types");
-    value = (unsigned long) GetStringTypeExA(0x409, CT_CTYPE1, "a1 ", 3, types);
-    answer(value, app_stack_pointer());
+    types_of("types", 0x409, CT_CTYPE1, "a1 ", 3, types);
     put_hex(types[0]);
     put_hex(types[1]);
     put_hex(types[2]);
     end();
+    types_refused();
 
     begin("copy");
     value = (unsigned long) lstrcpyW(copy, wide);
