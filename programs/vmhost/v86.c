@@ -10,11 +10,14 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "ldt.h"
+#include "protected.h"
 #include "win32.h"
 
 #define SYSCALL_LOW_MEGABYTE 0xF02AU
 #define SYSCALL_VM86_RUN 0xF02BU
 #define SYSCALL_VM86_RUN_TIMED 0xF02DU
+#define SYSCALL_PROTECTED_RUN 0xF033U
 
 /* What ended a run (ADR-270). */
 #define EVENT_NOT_RUN 0U
@@ -57,7 +60,7 @@ static HighBlock *high_blocks;
 /* What is left to the rest of the machine: there is no swap file to give it more. */
 #define LEFT_TO_OTHERS 8U
 
-/* 0xF02D: the run's deadline in EDX. */
+/* 0xF02D and 0xF033: the run's deadline in EDX. */
 static uint32_t private_call_until(uint32_t id, const void *argument, uint32_t until)
 {
     uint32_t answer = id;
@@ -126,13 +129,14 @@ static bool write_guest(Vm *vm, uint32_t linear, const void *bytes, uint32_t siz
     return true;
 }
 
-static cpu_step_t run_step(Vm *vm, GuestRegs *regs, CpuEvent *event)
+/* The run the block asks for: the registers go in and come back in it, its end in @p event. */
+static cpu_step_t run_block(uint32_t id, uint32_t until, GuestRegs *regs, CpuEvent *event)
 {
     uint32_t ended;
 
     block.regs = *regs;
-    ended = vm->timed ? private_call_until(SYSCALL_VM86_RUN_TIMED, &block, vm->until)
-                      : private_call(SYSCALL_VM86_RUN, &block);
+    ended = id == SYSCALL_VM86_RUN ? private_call(id, &block)
+                                   : private_call_until(id, &block, until);
     *regs = block.regs;
     event->vector = block.vector;
     event->error = block.error;
@@ -153,6 +157,37 @@ static cpu_step_t run_step(Vm *vm, GuestRegs *regs, CpuEvent *event)
     default:
         return CpuStepNotRun;
     }
+}
+
+/*
+ * A DPMI client's code (ADR-337). The kernel hands over each fault as it was
+ * raised, and neither takes nor gives the guest's interrupt flag nor the
+ * window: both stay here, and what was the host's to do is done and the run
+ * goes on.
+ */
+static cpu_step_t protected_step(Vm *vm, GuestRegs *regs, CpuEvent *event)
+{
+    bool window = (regs->eflags & CPU_FLAG_WINDOW) != 0;
+
+    for (;;) {
+        uint32_t interrupts = regs->eflags & CPU_FLAG_INTERRUPT;
+        cpu_step_t step = run_block(SYSCALL_PROTECTED_RUN, vm->until, regs, event);
+
+        regs->eflags =
+            (regs->eflags & ~(uint32_t) (CPU_FLAG_INTERRUPT | CPU_FLAG_WINDOW)) | interrupts;
+        if (step == CpuStepNotRun || protected_ended(vm, regs, event, window, &step)) {
+            return step;
+        }
+    }
+}
+
+static cpu_step_t run_step(Vm *vm, GuestRegs *regs, CpuEvent *event)
+{
+    if (vm->mode == CpuModeProtected) {
+        return protected_step(vm, regs, event);
+    }
+
+    return run_block(vm->timed ? SYSCALL_VM86_RUN_TIMED : SYSCALL_VM86_RUN, vm->until, regs, event);
 }
 
 static bool memory_reserve(Vm *vm, uint32_t size, uint32_t *linear_out)
@@ -221,6 +256,8 @@ static uint32_t memory_free(Vm *vm)
 static const CpuBackend v86_backend = {.step = run_step,
                                        .read = read_guest,
                                        .write = write_guest,
+                                       .segments_set = ldt_set,
+                                       .segments_clear = ldt_clear,
                                        .memory_reserve = memory_reserve,
                                        .memory_commit = memory_commit,
                                        .memory_release = memory_release,
@@ -234,6 +271,7 @@ bool v86_start(Vm *vm)
     }
     vm->backend = &v86_backend;
     vm->backend_context = NULL;
+    vm->low = true;
 
     return true;
 }

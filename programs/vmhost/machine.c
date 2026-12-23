@@ -156,6 +156,34 @@ static bool tick_data_area(Machine *machine, Vm *vm)
     return write_ticks(vm, count);
 }
 
+/*
+ * The interrupt that is due, if the guest's are on: a DPMI client's by its
+ * host's way in, which real mode's vectors are not, any other's as a
+ * processor in real mode takes it.
+ */
+static void deliver(Machine *machine, Vm *vm, GuestRegs *regs)
+{
+    uint8_t vector;
+
+    if (machine->dpmi != NULL && (regs->eflags & CPU_FLAG_INTERRUPT) != 0 &&
+        pc_pending(&machine->pc, &vector) && dpmi_deliver(machine->dpmi, vm, regs, vector)) {
+        pc_acknowledge(&machine->pc);
+    } else if (vm->mode == CpuModeReal) {
+        (void) pc_deliver(&machine->pc, vm, regs);
+    }
+}
+
+/* The ROM's routine that calls the mouse's handler, which is real-mode code. */
+static bool enter_mouse(Machine *machine, Vm *vm, GuestRegs *regs)
+{
+    if (vm->mode == CpuModeReal) {
+        return cpu_interrupt_enter(vm, regs, MACHINE_ROM_SEGMENT, ROM_MOUSE);
+    }
+
+    return machine->dpmi != NULL &&
+           dpmi_enter_real(machine->dpmi, vm, regs, MACHINE_ROM_SEGMENT, ROM_MOUSE);
+}
+
 /* After an event: the timer up to now, what is due delivered, the next step bounded. */
 static cpu_next_t settle(Vm *vm, GuestRegs *regs, cpu_next_t next)
 {
@@ -175,15 +203,14 @@ static cpu_next_t settle(Vm *vm, GuestRegs *regs, cpu_next_t next)
         machine->clock.keys(machine->clock.context, now);
     }
     pc_advance(&machine->pc, now);
-    (void) pc_deliver(&machine->pc, vm, regs);
+    deliver(machine, vm, regs);
     /*
      * The mouse's handler, called as Windows 95's driver calls it: with the
      * guest's interrupts on and none in service, one call at a time (D1MOU).
      */
     if (machine->mouse != NULL && (regs->eflags & CPU_FLAG_INTERRUPT) != 0 &&
         machine->pc.master.isr == 0 && machine->pc.slave.isr == 0 &&
-        mouse_due(machine->mouse, now) &&
-        cpu_interrupt_enter(vm, regs, MACHINE_ROM_SEGMENT, ROM_MOUSE)) {
+        mouse_due(machine->mouse, now) && enter_mouse(machine, vm, regs)) {
         mouse_entered(machine->mouse, now);
     }
     vm->until = pc_deadline(&machine->pc, now);
@@ -274,17 +301,30 @@ bool machine_keys_ready(Machine *machine, Vm *vm)
     return pc_keyboard_idle(&machine->pc) && keyboard_room(vm);
 }
 
+void machine_call_again(const Vm *vm, GuestRegs *regs, bool via_stub)
+{
+    uint32_t mask = cpu_segment_big(vm, regs->cs) ? 0xFFFFFFFFU : OFFSET_MASK;
+
+    regs->eip = (regs->eip - (via_stub ? 1U : 2U)) & mask;
+}
+
 void machine_wait_key(Machine *machine, Vm *vm, GuestRegs *regs, bool via_stub)
 {
-    (void) vm;
-    regs->eip = (regs->eip - (via_stub ? 1U : 2U)) & OFFSET_MASK;
+    machine_call_again(vm, regs, via_stub);
     idle(machine);
     regs->eflags |= CPU_FLAG_INTERRUPT;
 }
 
 static cpu_next_t on_interrupt(Vm *vm, uint8_t vector, GuestRegs *regs)
 {
-    return settle(vm, regs, dos_callouts.interrupt(vm, vector, regs));
+    Dpmi *dpmi = the_machine->dpmi;
+    cpu_next_t next;
+
+    if (dpmi == NULL || !dpmi_interrupt(dpmi, vm, vector, regs, &next)) {
+        next = dos_callouts.interrupt(vm, vector, regs);
+    }
+
+    return settle(vm, regs, next);
 }
 
 static cpu_next_t on_port(Vm *vm, uint16_t port, GuestRegs *regs)
@@ -297,12 +337,15 @@ static cpu_next_t on_halt(Vm *vm, GuestRegs *regs)
     Machine *machine = the_machine;
     uint32_t halt = (regs->eip - 1U) & OFFSET_MASK;
     bool rom = regs->cs == MACHINE_ROM_SEGMENT;
+    cpu_next_t next;
 
+    if (machine->dpmi != NULL && dpmi_halt(machine->dpmi, vm, regs, &next)) {
+        return settle(vm, regs, next);
+    }
     if (rom && halt >= MACHINE_ROM_START) {
         return settle(vm, regs, rom_call(machine, vm, regs));
     }
-
-    cpu_next_t next = dos_callouts.halt(vm, regs);
+    next = dos_callouts.halt(vm, regs);
 
     if (next == CpuGoOn && !rom && (regs->eflags & CPU_FLAG_INTERRUPT) != 0) {
         idle(machine);
@@ -316,8 +359,8 @@ static bool enter_vector(Vm *vm, GuestRegs *regs, uint8_t vector)
     uint16_t offset;
     uint16_t segment;
 
-    return cpu_read16(vm, 0, vector * 4U, &offset) &&
-           cpu_read16(vm, 0, vector * 4U + 2U, &segment) &&
+    return cpu_low_read16(vm, 0, vector * 4U, &offset) &&
+           cpu_low_read16(vm, 0, vector * 4U + 2U, &segment) &&
            cpu_interrupt_enter(vm, regs, segment, offset);
 }
 
@@ -331,7 +374,8 @@ bool machine_break(Vm *vm, GuestRegs *regs)
     uint16_t offset;
     uint16_t segment;
 
-    if (!cpu_read16(vm, 0, 0x23U * 4U, &offset) || !cpu_read16(vm, 0, 0x23U * 4U + 2U, &segment) ||
+    if (!cpu_low_read16(vm, 0, 0x23U * 4U, &offset) ||
+        !cpu_low_read16(vm, 0, 0x23U * 4U + 2U, &segment) ||
         !cpu_push16(vm, regs, (uint16_t) (regs->eflags & 0xFFFFU)) ||
         !cpu_push16(vm, regs, MACHINE_ROM_SEGMENT) ||
         !cpu_push16(vm, regs, MACHINE_ROM_BREAK_RETURN)) {
@@ -348,11 +392,12 @@ bool machine_break(Vm *vm, GuestRegs *regs)
  * A divide error goes through the vector table, IP at the instruction, as a
  * 386 in real mode takes it: to the program's handler, or to DOS's stub,
  * which DOSHOST answers as Windows 95's DOS box did (ADR-307). Any other
- * fault is DOS's to decide.
+ * fault, and a DPMI client's, is DOS's to decide.
  */
 static cpu_next_t on_fault(Vm *vm, const CpuEvent *event, GuestRegs *regs)
 {
-    if (event->vector == DIVIDE_ERROR && enter_vector(vm, regs, DIVIDE_ERROR)) {
+    if (event->vector == DIVIDE_ERROR && vm->mode == CpuModeReal &&
+        enter_vector(vm, regs, DIVIDE_ERROR)) {
         return settle(vm, regs, CpuGoOn);
     }
 
@@ -386,6 +431,7 @@ bool machine_start(Machine *machine, Vm *vm, GuestRegs *regs, const MachineClock
     machine->clock = *clock;
     machine->counts = 0;
     machine->mouse = NULL;
+    machine->dpmi = NULL;
     machine->flushed = clock->now(clock->context);
     pc_start(&machine->pc, now_of(machine));
     the_machine = machine;

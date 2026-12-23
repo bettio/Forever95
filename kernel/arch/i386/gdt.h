@@ -33,6 +33,13 @@ extern "C" {
  */
 #define GDT_SELECTOR_LDT 0x38
 
+/*
+ * The BIOS's data area, 400h on, where Windows 95 has it for every program: a
+ * DOS extender's code loads 0040h without asking anyone (ADR-337). It reaches
+ * what is mapped there, which is nothing but in a process with a low megabyte.
+ */
+#define GDT_SELECTOR_BIOS_DATA 0x40
+
 /** The privilege level a selector requests, in its low two bits. */
 #define GDT_SELECTOR_RPL_MASK 3U
 

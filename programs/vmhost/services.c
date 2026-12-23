@@ -66,9 +66,8 @@ static char hex_digit(uint32_t value)
     return (char) (value < 10 ? '0' + value : 'A' + value - 10);
 }
 
-/* "DOS!" @p kind, then @p digits hex digits of @p value, said once for @p index of @p said. */
-static void say(Dos *dos, uint32_t *said, uint32_t index, const char *kind, uint32_t value,
-                uint32_t digits)
+void dos_say(Dos *dos, uint32_t *said, uint32_t index, const char *kind, uint32_t value,
+             uint32_t digits)
 {
     uint32_t bit = 1U << (index % 32U);
     char name[24];
@@ -180,7 +179,7 @@ static void set_vector(Vm *vm, Dos *dos, uint8_t vector, uint16_t segment, uint1
 /* A function not built: said once, and DOS's own failure, AX 1 with the carry set. */
 static cpu_next_t unbuilt(Dos *dos, GuestRegs *regs)
 {
-    say(dos, dos->said_functions, ah_of(regs), "INT21.", ah_of(regs), 2);
+    dos_say(dos, dos->said_functions, ah_of(regs), "INT21.", ah_of(regs), 2);
     set_ax(regs, NOT_BUILT);
     set_carry(regs, true);
 
@@ -591,7 +590,7 @@ static cpu_next_t serve(Vm *vm, uint8_t vector, GuestRegs *regs)
     case 0x28:
         return CpuGoOn;
     default:
-        say(dos, dos->said_vectors, vector, "INT", vector, 2);
+        dos_say(dos, dos->said_vectors, vector, "INT", vector, 2);
         return CpuGoOn;
     }
 }
@@ -723,7 +722,7 @@ static cpu_next_t on_port(Vm *vm, uint16_t port, GuestRegs *regs)
                         ((uint32_t) (served ? value : 0xFFU) << shift);
         }
         if (!served && !said) {
-            say(dos, dos->said_ports, at, "PORT.", at, 4);
+            dos_say(dos, dos->said_ports, at, "PORT.", at, 4);
             said = true;
         }
     }

@@ -65,10 +65,12 @@ void dos_pokew(WORD segment, WORD offset, WORD value)
     *(WORD __far *) (((DWORD) segment << 16) | offset) = value;
 }
 
+WORD dos_bios = 0x40;
+
 DWORD dos_ticks(void)
 {
-    WORD low = dos_peekw(0x40, 0x6C);
-    WORD high = dos_peekw(0x40, 0x6E);
+    WORD low = dos_peekw(dos_bios, 0x6C);
+    WORD high = dos_peekw(dos_bios, 0x6E);
 
     return ((DWORD) high << 16) | low;
 }
@@ -143,6 +145,15 @@ const char *dos_argument(void)
     option_value[n] = '\0';
 
     return option_value;
+}
+
+const char *dos_tail(void)
+{
+    if (tail[0] == '\0') {
+        read_tail();
+    }
+
+    return tail;
 }
 
 /* Where the lines go, decided at the first one. */
@@ -268,6 +279,15 @@ void dos_dec(const char *key, long value)
     }
 }
 
+void dos_signed(const char *key, DWORD value)
+{
+    int negative = (value & 0x80000000UL) != 0;
+
+    put_key(key);
+    put(negative ? '-' : '+');
+    put_hex(negative ? 0UL - value : value, 8);
+}
+
 void dos_text(const char *key, const char *text)
 {
     put_key(key);
@@ -358,6 +378,17 @@ void dos_end(int verdict)
         regs.bx = out_handle;
         dos_int(0x21, &regs);
         out_handle = NO_HANDLE;
+    }
+}
+
+void dos_commit(void)
+{
+    DosRegs regs;
+
+    if (out_handle != NO_HANDLE && out_handle > 4) {
+        dos_regs(&regs, 0x6800);
+        regs.bx = out_handle;
+        dos_int(0x21, &regs);
     }
 }
 

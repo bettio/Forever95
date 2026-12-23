@@ -48,8 +48,8 @@ function(forever95_build_dos_fixture)
         OUTPUT "${output}"
         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/make_dos_fixture.py"
                 "@${arguments_file}" --out "${output}" --objdir "${directory}/${DOS_NAME}.obj"
-        DEPENDS ${sources} "${kit}/kit.h" "${CMAKE_SOURCE_DIR}/tools/make_dos_fixture.py"
-                "${arguments_file}"
+        DEPENDS ${sources} "${kit}/kit.h" "${kit}/pm.h"
+                "${CMAKE_SOURCE_DIR}/tools/make_dos_fixture.py" "${arguments_file}"
         COMMENT "Building the DOS program ${DOS_NAME}"
         VERBATIM)
     add_custom_target(dos_fixture_${DOS_NAME} ALL DEPENDS "${output}")

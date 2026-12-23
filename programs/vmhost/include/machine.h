@@ -20,6 +20,7 @@
 
 #include "cpu.h"
 #include "dos.h"
+#include "dpmi.h"
 #include "mouse.h"
 #include "pc.h"
 #include "xms.h"
@@ -69,6 +70,8 @@ typedef struct
     DosMouse *mouse;
     /* The extended memory driver, whose entry is in the ROM; NULL for none. */
     DosXms *xms;
+    /* The DPMI host, which every event of the guest's goes to first; NULL for none. */
+    Dpmi *dpmi;
 } Machine;
 
 /* What serves the guest's events: DOS's callouts, each followed by the machine's work. */
@@ -125,6 +128,9 @@ bool machine_interrupt(Vm *vm, GuestRegs *regs, uint8_t vector);
  *        given on the stack below a return to the ROM's MACHINE_ROM_BREAK_RETURN
  */
 bool machine_break(Vm *vm, GuestRegs *regs);
+
+/** @brief The guest's IP back on the INT (2) it has made, or on its stub's HLT (1) */
+void machine_call_again(const Vm *vm, GuestRegs *regs, bool via_stub);
 
 /**
  * @brief INT 16h found no key: the call is made again once the guest has waited

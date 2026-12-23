@@ -256,7 +256,8 @@ static uint8_t live_descriptor_access(uint32_t selector)
  * PRABI-1 section 4, read back from the table the CPU is using: present
  * flat code and data at ring 0 and at ring 3, the thread-data segment at
  * ring 3, and the task-state segment busy, which only loading it makes it;
- * then the LDT's slot, in the table and empty, with no LDT loaded (ADR-267).
+ * then the LDT's slot, in the table and empty, with no LDT loaded (ADR-267),
+ * and the BIOS's data area at ring 3.
  */
 static bool is_descriptor_table_prabi(void)
 {
@@ -272,7 +273,8 @@ static bool is_descriptor_table_prabi(void)
            live_descriptor_access(GDT_SELECTOR_THREAD_DATA) == 0xF2 &&
            live_descriptor_access(GDT_SELECTOR_TASK_STATE) == 0x8A &&
            task_register == GDT_SELECTOR_TASK_STATE && live_descriptor_in_table(GDT_SELECTOR_LDT) &&
-           live_descriptor_access(GDT_SELECTOR_LDT) == 0 && local_table == GDT_SELECTOR_NULL;
+           live_descriptor_access(GDT_SELECTOR_LDT) == 0 && local_table == GDT_SELECTOR_NULL &&
+           live_descriptor_access(GDT_SELECTOR_BIOS_DATA) == 0xF2;
 }
 
 /*

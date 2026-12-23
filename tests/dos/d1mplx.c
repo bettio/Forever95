@@ -8,9 +8,9 @@
  * D1MPLX in the tree (ADR-311): D1's probe of INT 2Fh and DOS's drive and
  * code page calls, as Windows 95's DOS box answered them, its lines without
  * the segments and offsets of the program's own data, which differ from one
- * build and machine to another. DPMI (1687h) is left out: Windows 95 has it,
- * DOSHOST answers it absent on purpose. So are 4310h, whose entry D3XMS
- * calls, and 59h, which in D1 described the kit's own write.
+ * build and machine to another, and 1687h's without its entry's address,
+ * which is the host's own. Left out are 4310h, whose entry D3XMS calls, and
+ * 59h, which in D1 described the kit's own write.
  */
 #include "kit.h"
 
@@ -28,6 +28,22 @@ static void plain(const char *tag, WORD ax, WORD bx, WORD dx)
     regs.es = 0;
     dos_int(0x2F, &regs);
     dos_show(tag, &regs);
+}
+
+/* The DPMI host's answer: SI is the memory it asks for at a switch. */
+static void protected_mode(void)
+{
+    DosRegs regs;
+
+    dos_regs(&regs, 0x1687);
+    dos_int(0x2F, &regs);
+    dos_line("1687");
+    dos_hex("ax", regs.ax, 4);
+    dos_hex("bx", regs.bx, 4);
+    dos_hex("cx", regs.cx, 4);
+    dos_hex("dx", regs.dx, 4);
+    dos_hex("si", regs.si, 4);
+    dos_flush();
 }
 
 /* 168Eh's and 1613h's gets fill a buffer: the call, then the text. */
@@ -131,6 +147,7 @@ int dos_main(void)
     plain("160a", 0x160A, 0, 0);
     plain("1683", 0x1683, 0, 0);
     plain("1680", 0x1680, 0, 0);
+    protected_mode();
     plain("4300", 0x4300, 0, 0);
     plain("4a33", 0x4A33, 0, 0);
     plain("1a00", 0x1A00, 0, 0);

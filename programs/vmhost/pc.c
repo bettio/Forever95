@@ -280,7 +280,7 @@ static void take(PcPic *pic, uint8_t input)
     }
 }
 
-static void acknowledge(Pc *pc)
+void pc_acknowledge(Pc *pc)
 {
     uint8_t master = master_wanted(pc);
 
@@ -301,11 +301,12 @@ bool pc_deliver(Pc *pc, Vm *vm, GuestRegs *regs)
     uint16_t segment;
 
     if ((regs->eflags & CPU_FLAG_INTERRUPT) == 0 || !pc_pending(pc, &vector) ||
-        !cpu_read16(vm, 0, vector * 4U, &offset) || !cpu_read16(vm, 0, vector * 4U + 2U, &segment) ||
+        !cpu_low_read16(vm, 0, vector * 4U, &offset) ||
+        !cpu_low_read16(vm, 0, vector * 4U + 2U, &segment) ||
         !cpu_interrupt_enter(vm, regs, segment, offset)) {
         return false;
     }
-    acknowledge(pc);
+    pc_acknowledge(pc);
 
     return true;
 }

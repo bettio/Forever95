@@ -8,7 +8,7 @@
 
 #include "libk.h"
 
-#define GDT_ENTRIES_LEN 8
+#define GDT_ENTRIES_LEN 9
 
 #define STRINGIFY_VALUE(x) #x
 #define STRINGIFY(x) STRINGIFY_VALUE(x)
@@ -33,6 +33,15 @@
 
 /* Byte granularity with a 32-bit default operand size. */
 #define FLAGS_BYTE_32BIT 0x40
+
+/* The same with a 16-bit one. */
+#define FLAGS_BYTE_16BIT 0x00
+
+/* Marked as loaded already, which Windows 95's reads (D3ENTRY: F3h). */
+#define ACCESS_ACCESSED 0x01
+
+#define BIOS_DATA_BASE 0x400U
+#define BIOS_DATA_SIZE 0x300U
 
 typedef struct
 {
@@ -64,7 +73,8 @@ _Static_assert(GDT_SELECTOR_KERNEL_CODE == 0x08 && GDT_SELECTOR_KERNEL_DATA == 0
                    GDT_SELECTOR_TASK_STATE == 0x28 && GDT_SELECTOR_THREAD_DATA == 0x33,
                "selectors are frozen by PRABI-1");
 _Static_assert(GDT_SELECTOR_LDT == 0x38, "the LDT's descriptor follows them (ADR-267)");
-_Static_assert(GDT_SELECTOR_LDT / sizeof(GdtEntry) < GDT_ENTRIES_LEN,
+_Static_assert(GDT_SELECTOR_BIOS_DATA == 0x40, "Windows 95's selector for the BIOS's data");
+_Static_assert(GDT_SELECTOR_BIOS_DATA / sizeof(GdtEntry) < GDT_ENTRIES_LEN,
                "every selector has a slot in the table");
 
 static GdtEntry gdt_entries[GDT_ENTRIES_LEN];
@@ -134,6 +144,8 @@ void gdt_init(void)
      */
     set_entry(index_of(GDT_SELECTOR_THREAD_DATA), 0, 0, ACCESS_PRESENT_RING3 | ACCESS_DATA_SEGMENT,
               FLAGS_BYTE_32BIT);
+    set_entry(index_of(GDT_SELECTOR_BIOS_DATA), BIOS_DATA_BASE, BIOS_DATA_SIZE - 1U,
+              ACCESS_PRESENT_RING3 | ACCESS_DATA_SEGMENT | ACCESS_ACCESSED, FLAGS_BYTE_16BIT);
 
     load();
 

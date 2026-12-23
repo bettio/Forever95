@@ -754,6 +754,10 @@ static cpu_next_t finish(DosProcesses *processes, Vm *vm, Dos *dos, DosMemory *m
     uint16_t psp = dos->psp;
     uint16_t words[FRAME_WORDS];
 
+    /* A DPMI client is one no more: everything from here on is real mode's (ADR-337). */
+    if (dos->os->program_ends != NULL) {
+        dos->os->program_ends(dos->os_context, vm, psp);
+    }
     if (psp == processes->root) {
         dos->ended = true;
         dos->exit_code = code;
@@ -838,9 +842,15 @@ bool dos_process_call(DosProcesses *processes, Vm *vm, Dos *dos, DosMemory *memo
 {
     uint8_t ah = (uint8_t) ((regs->eax >> 8) & 0xFFU);
 
-    /* Where DOS's INT 21h leaves its caller's stack: below the frame it pushes there. */
-    (void) cpu_write16(vm, dos->psp, PSP_STACK, (uint16_t) (regs->esp - FRAME_BYTES));
-    (void) cpu_write16(vm, dos->psp, (uint16_t) (PSP_STACK + 2U), regs->ss);
+    /*
+     * Where DOS's INT 21h leaves its caller's stack: below the frame it pushes
+     * there. A DPMI client's own is none DOS could name, and its host has
+     * named another already.
+     */
+    if (vm->mode == CpuModeReal) {
+        (void) cpu_write16(vm, dos->psp, PSP_STACK, (uint16_t) (regs->esp - FRAME_BYTES));
+        (void) cpu_write16(vm, dos->psp, (uint16_t) (PSP_STACK + 2U), regs->ss);
+    }
     switch (ah) {
     case 0x00:
         *next_out = dos_process_end(processes, vm, dos, memory, regs, 0, DOS_END_NORMAL);

@@ -9,11 +9,10 @@
 #include <stddef.h>
 
 #include "decode16.h"
+#include "ldt.h"
 #include "segments.h"
 #include "win32.h"
 
-#define SYSCALL_LDT_SET 0xF026UL
-#define SYSCALL_LDT_CLEAR 0xF027UL
 #define SYSCALL_FLAT_STACK_FIELD 0xF028UL
 
 #define FLAT_CODE 0x1BU
@@ -170,9 +169,6 @@ uint32_t pm16_field;
 
 /* The level whose guest code runs, or whose callout does. */
 static Pm16Level *current;
-
-/* An LDT set's request (0xF026): the first selector, the count, the descriptors. */
-static DWORD request[2U + 2U * CPU_SEGMENTS_SET_MAX];
 
 cpu_run_t pm16_enter(Pm16Level *level);
 void pm16_resume(Pm16Level *level, const GuestRegs *regs) __attribute__((noreturn));
@@ -374,25 +370,6 @@ static bool write_linear(Vm *vm, uint32_t linear, const void *bytes, uint32_t si
     return true;
 }
 
-static bool segments_set(Vm *vm, uint16_t first, uint32_t count, const CpuDescriptor *descriptors)
-{
-    (void) vm;
-    request[0] = first;
-    request[1] = count;
-    for (uint32_t at = 0; at < count; at++) {
-        request[2U + 2U * at] = descriptors[at].low;
-        request[3U + 2U * at] = descriptors[at].high;
-    }
-
-    return private_call(SYSCALL_LDT_SET, (uint32_t) (uintptr_t) request, 0) == 0;
-}
-
-static void segments_clear(Vm *vm, uint16_t first, uint32_t count)
-{
-    (void) vm;
-    (void) private_call(SYSCALL_LDT_CLEAR, first, count);
-}
-
 /* The first free run of @p count slots in @p chunk, or CHUNK_SLOTS when there is none. */
 static uint32_t free_slots(const MemoryChunk *chunk, uint32_t count)
 {
@@ -558,8 +535,8 @@ static const CpuBackend pm16_backend = {
     .step = never_steps,
     .read = read_linear,
     .write = write_linear,
-    .segments_set = segments_set,
-    .segments_clear = segments_clear,
+    .segments_set = ldt_set,
+    .segments_clear = ldt_clear,
     .memory_reserve = memory_reserve,
     .memory_commit = memory_commit,
     .memory_release = memory_release,

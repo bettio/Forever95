@@ -15,9 +15,9 @@
  * no message tables (122Eh: ES:DI as given, ZF clear), 0502h's network and
  * lock messages and no other, the registry's file (1613h), the titles
  * (168Eh), the close command (168Fh), the extended memory driver (4300h) and
- * its entry (4310h). DPMI (1687h) is not here, which a DOS box under Windows
- * 95 has: what asks for it is told it is absent. Any other call is DOS's,
- * which says it is not built.
+ * its entry (4310h). DPMI (1687h) is its host's to answer, before these: here
+ * it is absent, as where there is no host. Any other call is DOS's, which says
+ * it is not built.
  *
  * A program that takes the close command (168Fh DX=0001, AX=0000 back) asks
  * now and then whether its window's close box was used (DH=01): AX=0000 once

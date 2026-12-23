@@ -64,6 +64,9 @@ bool dos_memory_resize(Vm *vm, uint16_t block, uint16_t paragraphs, uint16_t *la
 /** @brief 49h's release of @p block */
 bool dos_memory_release(Vm *vm, uint16_t block);
 
+/** @brief @p block's size in paragraphs, as its header has it; false when it has none */
+bool dos_memory_size(Vm *vm, uint16_t block, uint16_t *paragraphs_out);
+
 /** @brief @p block's owner made @p owner, as EXEC gives a child its blocks */
 bool dos_memory_own(Vm *vm, uint16_t block, uint16_t owner);
 

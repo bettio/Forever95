@@ -145,6 +145,9 @@ bool pc_pending(const Pc *pc, uint8_t *vector_out);
  */
 bool pc_deliver(Pc *pc, Vm *vm, GuestRegs *regs);
 
+/** @brief The pending request moved in service, once another has entered its handler */
+void pc_acknowledge(Pc *pc);
+
 /** @brief Whether a run should stop when the guest turns its interrupts on */
 bool pc_wants_window(const Pc *pc, const GuestRegs *regs);
 

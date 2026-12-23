@@ -72,6 +72,8 @@ forever95_build_program(
     SOURCES doshost.c dos_os.c v86.c cpu.c command.c load.c services.c dos_files.c dos_dirs.c
             dos_memory.c dos_process.c pc.c machine.c bios.c video.c screen.c keyboard.c chario.c
             multiplex.c longnames.c long_os.c mouse.c xms.c appsinf.c pif.c settings.c
+            segments.c protected.c decode16.c ldt.c dpmi.c dpmi_levels.c dpmi_segments.c dpmi_calls.c dpmi_dos.c
+            ../../kernel/arch/i386/ldt_check.c
     IMPORTS kernel32.def
     HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/cpu.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/command.h"
@@ -95,6 +97,13 @@ forever95_build_program(
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/appsinf.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/pif.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/settings.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/segments.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/protected.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/decode16.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/dpmi.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/dpmi_state.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/ldt.h"
+            "${CMAKE_SOURCE_DIR}/kernel/arch/i386/ldt_check.h"
     OUT_VARIABLE doshost_program)
 set(FOREVER95_DOSHOST_PROGRAM "${doshost_program}" PARENT_SCOPE)
 
@@ -175,7 +184,7 @@ forever95_build_program(
     NAME W16HOST.EXE
     DIRECTORY w16host
     SOURCES w16host.c entry.c registries.c kernel16.c user16.c task.c load16.c ne.c global.c
-            local.c system16.c heap16.c file16.c string16.c module16.c exec16.c catch16.c sel16.c keyboard16.c res16.c format16.c instance16.c handles16.c widen16.c proc16.c msg16.c window16.c message16.c geometry16.c gdi16.c draw16.c paint16.c dib16.c iconres.c icon16.c template16.c menu16.c dialog16.c more16.c shell16.c sound16.c mm16.c ver16.c reg16.c fault16.c syserr16.c thunk16.c w16_modules.c ../vmhost/cpu.c ../vmhost/segments.c ../vmhost/pm16.c
+            local.c system16.c heap16.c file16.c string16.c module16.c exec16.c catch16.c sel16.c keyboard16.c res16.c format16.c instance16.c handles16.c widen16.c proc16.c msg16.c window16.c message16.c geometry16.c gdi16.c draw16.c paint16.c dib16.c iconres.c icon16.c template16.c menu16.c dialog16.c more16.c shell16.c sound16.c mm16.c ver16.c reg16.c fault16.c syserr16.c thunk16.c w16_modules.c ../vmhost/cpu.c ../vmhost/segments.c ../vmhost/ldt.c ../vmhost/pm16.c
             ../vmhost/faultbox.c ../vmhost/faultbox_text.c
             ../vmhost/services.c ../vmhost/dos_files.c ../vmhost/dos_dirs.c
             ../vmhost/dos_os.c ../vmhost/command.c

@@ -42,6 +42,7 @@
 #include "dos_memory.h"
 #include "dos_os.h"
 #include "dos_process.h"
+#include "dpmi.h"
 #include "chario.h"
 #include "console_host.h"
 #include "keyboard.h"
@@ -70,6 +71,7 @@
 #define TYPED_AHEAD_LATEST 1000U
 #define TYPED_AHEAD_INTERVAL 55U
 #define STDERR_HANDLE 2U
+#define BREAK_VECTOR 0x23U
 /* GetFileSize's answer for a handle with no size. */
 #define INVALID_FILE_SIZE 0xFFFFFFFFUL
 #define TAB_STOP 8U
@@ -143,6 +145,7 @@ typedef struct
     DosLongNames long_names;
     DosMouse mouse;
     DosXms xms;
+    Dpmi dpmi;
 } DosHost;
 
 /* Statics, so they start zeroed with no C runtime to zero them, and stay off the stack. */
@@ -277,13 +280,14 @@ static uint16_t break_sp;
 /*
  * DOS's character calls (ADR-310): answered, or waited for and made again,
  * or, at ^C, INT 23h entered from the call, its return into the ROM, which
- * decides (ADR-331).
+ * decides (ADR-331). A DPMI client's call is made again whatever INT 23h's
+ * handler answers, unless DOS's own ends the program.
  */
 static bool dos_character_call(DosHost *own, Vm *guest, GuestRegs *regs)
 {
     uint8_t ah = (uint8_t) ((regs->eax >> 8) & 0xFFU);
     bool con = ah == 0x3F && dos_handle_is_con(guest, &dos, (uint16_t) regs->ebx);
-    uint32_t back = regs->cs == dos.stub_segment ? 1U : 2U;
+    bool via_stub = regs->cs == dos.stub_segment;
 
     if (asks_for_key(ah, regs, con)) {
         typing = TRUE;
@@ -294,11 +298,16 @@ static bool dos_character_call(DosHost *own, Vm *guest, GuestRegs *regs)
     }
     switch (chars_call(&own->chars, guest, &dos, regs, con)) {
     case CharsWait:
-        machine_wait_key(&own->machine, guest, regs, back == 1U);
+        machine_wait_key(&own->machine, guest, regs, via_stub);
         return true;
     case CharsBreak:
+        if (guest->mode == CpuModeProtected) {
+            machine_call_again(guest, regs, via_stub);
+            (void) dpmi_deliver(&own->dpmi, guest, regs, BREAK_VECTOR);
+            return true;
+        }
         break_cs = regs->cs;
-        break_ip = (uint16_t) ((regs->eip - back) & 0xFFFFU);
+        break_ip = (uint16_t) ((regs->eip - (via_stub ? 1U : 2U)) & 0xFFFFU);
         break_sp = (uint16_t) regs->esp;
         (void) machine_break(guest, regs);
         return true;
@@ -433,6 +442,10 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
         answered = mouse_call(&own->mouse, guest, regs, MACHINE_ROM_MOUSE_HANDLER);
         break;
     case 0x2F:
+        if (dpmi_found(guest, regs)) {
+            answered = true;
+            break;
+        }
         switch (multiplex_call(&own->multiplex, guest, regs)) {
         case MultiplexIdle:
             machine_idle(&own->machine);
@@ -1353,6 +1366,29 @@ static DWORD exception_of(uint32_t vector)
     }
 }
 
+/* The DPMI host's own memory, zeroed, from the process's heap. */
+static void *heap_take(void *context, uint32_t size)
+{
+    (void) context;
+
+    return HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, size);
+}
+
+static void heap_give(void *context, void *memory)
+{
+    (void) context;
+    (void) HeapFree(GetProcessHeap(), 0, memory);
+}
+
+static const DpmiOs dpmi_os = {heap_take, heap_give};
+
+static void program_ends(void *context, Vm *guest, uint16_t psp)
+{
+    DosHost *own = context;
+
+    dpmi_program_ends(&own->dpmi, guest, psp);
+}
+
 /* The machine's kilobytes above 1 MB: the kernel counts none below as memory. */
 static uint32_t extended_kilobytes(void)
 {
@@ -1483,6 +1519,7 @@ void mainCRTStartup(void)
     host_os.exact_space = long_os_exact_space;
     host_os.start_windows = start_windows;
     host_os.program_runs = program_runs;
+    host_os.program_ends = program_ends;
     /* The environment's header, which dos_load lays first, starts the chain. */
     if (!dos_memory_start(&vm, &host.memory, (uint16_t) (DOS_ENVIRONMENT_SEGMENT - 1U)) ||
         !dos_memory_extended(&vm, extended_kilobytes())) {
@@ -1509,7 +1546,7 @@ void mainCRTStartup(void)
         hear_close();
         tell_window(running_word());
     }
-    if (!video_start(&host.video, &vm) ||
+    if (!video_start(&host.video, &vm) || !dpmi_lay(&vm) ||
         !machine_start(&host.machine, &vm, &loaded.regs, &machine_clock, ticks_now())) {
         ExitProcess(EXIT_NO_MEGABYTE);
     }
@@ -1517,6 +1554,8 @@ void mainCRTStartup(void)
     host.machine.mouse = &host.mouse;
     xms_start(&host.xms, pif || primary ? settings.xms_kilobytes : XMS_NO_LIMIT);
     host.machine.xms = &host.xms;
+    dpmi_start(&host.dpmi, &dpmi_os, NULL, &dos);
+    host.machine.dpmi = &host.dpmi;
 
     BOOL ran = cpu_run(&vm, &loaded.regs);
 

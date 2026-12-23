@@ -33,21 +33,22 @@ dos_critical_   dw  0                   ; INT 24h calls
 dos_counts_     dw  9 dup (0)           ; INT 8, 9, 15h 4Fh, 1Bh, 1Ch, 23h, 24h, the mouse's handler, 74h
 dos_ring_next_  dw  0                   ; events so far; the ring keeps the last RING_SIZE
 dos_ring_       dw  RING_SIZE * 8 dup (0)
+call_target     dw  0                   ; dos_int's: the stub called, and the caller's block
+call_block      dw  0
 _DATA   ends
 DGROUP  group   _DATA
 
 _TEXT   segment word public 'CODE'
-        assume  cs:_TEXT, ds:DGROUP
+        assume  cs:_TEXT, ds:DGROUP, ss:DGROUP
 
 ; In the code segment, so that a handler reaches them whatever DS it finds.
 dgroup_seg      dw      0
-call_target     dw      0
-call_block      dw      0
 old_vectors     dd      256 dup (0)
 hooked          db      32 dup (0)      ; a bit a vector
 
-; Stub n is at stubs + 3n.
-stubs   label   byte
+; Stub n is at dos_stubs_ + 3n.
+        public  dos_stubs_
+dos_stubs_ label byte
 vec     =       0
         rept    256
         db      0CDh, vec, 0C3h
@@ -73,6 +74,10 @@ dos_kit_start_ endp
 
         public  dos_int_
 ; void dos_int(BYTE vector /* AL */, DosRegs near *regs /* DX */)
+; It works in real and protected mode alike: what it keeps for after the call is in DGROUP,
+; which SS addresses in both, and never in the code segment, which protected mode cannot
+; write. The registers' high halves go in zero, as a 32-bit client's calls need them.
+        .386
 dos_int_ proc   near
         push    bp
         push    bx
@@ -83,31 +88,32 @@ dos_int_ proc   near
         push    ds
         push    es
         mov     bx, dx
-        mov     word ptr cs:call_block, dx
+        mov     word ptr call_block, dx
         xor     ah, ah
         mov     si, ax
         shl     si, 1
         add     si, ax
-        add     si, offset stubs
-        mov     word ptr cs:call_target, si
+        add     si, offset dos_stubs_
+        mov     word ptr call_target, si
         mov     ax, word ptr [bx+18]    ; flags_in
         shr     ax, 1                   ; CF is its carry, which MOV and POP keep
-        mov     ax, word ptr [bx+0]
-        mov     cx, word ptr [bx+4]
-        mov     dx, word ptr [bx+6]
-        mov     si, word ptr [bx+8]
-        mov     di, word ptr [bx+10]
-        mov     bp, word ptr [bx+12]
+        movzx   eax, word ptr [bx+0]
+        movzx   ecx, word ptr [bx+4]
+        movzx   edx, word ptr [bx+6]
+        movzx   esi, word ptr [bx+8]
+        movzx   edi, word ptr [bx+10]
+        movzx   ebp, word ptr [bx+12]
         mov     es, word ptr [bx+16]
         push    word ptr [bx+14]
-        mov     bx, word ptr [bx+2]
+        movzx   ebx, word ptr [bx+2]
         pop     ds
-        call    word ptr cs:call_target
+        call    word ptr ss:call_target
         pushf
         push    ds
         push    bx
-        mov     ds, word ptr cs:dgroup_seg
-        mov     bx, word ptr cs:call_block
+        push    ss
+        pop     ds
+        mov     bx, word ptr call_block
         mov     word ptr [bx+0], ax
         pop     word ptr [bx+2]
         mov     word ptr [bx+4], cx
@@ -128,6 +134,7 @@ dos_int_ proc   near
         pop     bp
         ret
 dos_int_ endp
+        .8086
 
         public  dos_hook_
 ; DWORD dos_hook(BYTE vector /* AL */, handler's offset in this segment /* DX */): the old

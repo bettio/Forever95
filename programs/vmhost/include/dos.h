@@ -231,6 +231,11 @@ typedef struct
      * program's when @p windows); NULL when one such program has ended.
      */
     void (*program_runs)(void *context, const char *name, bool windows);
+    /*
+     * The program at @p psp is about to end, whoever ends it: what the host
+     * keeps for it goes, and the VM is in real mode.
+     */
+    void (*program_ends)(void *context, Vm *vm, uint16_t psp);
     /* A search's first name and its handle (0 is none), its next names, and its end. */
     bool (*find_first)(void *context, const char *pattern, uint8_t attributes, DosFound *found_out,
                        uint32_t *search_out, uint16_t *error_out);
@@ -353,6 +358,13 @@ cpu_next_t dos_int21(Vm *vm, GuestRegs *regs);
  *        a host that answers a call itself, before DOS, says so here
  */
 void dos_note_failure(Dos *dos, const GuestRegs *regs);
+
+/**
+ * @brief Say once that DOS has not built @p kind, then @p digits hex digits of
+ *        @p value: @p said keeps a bit for each @p index
+ */
+void dos_say(Dos *dos, uint32_t *said, uint32_t index, const char *kind, uint32_t value,
+             uint32_t digits);
 
 /**
  * @brief A fault, vectors 0 to 7, that the program has set its own handler

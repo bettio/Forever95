@@ -95,11 +95,15 @@ void dos_sti(void);
 const char *dos_option(char letter);
 /* The tail's first word that is not an option, or "". */
 const char *dos_argument(void);
+/* The command tail as PSP:80h holds it, NUL-ended. */
+const char *dos_tail(void);
 
 /* A line: dos_line starts it, the others add fields, dos_flush ends it. */
 void dos_line(const char *tag);
 void dos_hex(const char *key, DWORD value, int digits);
 void dos_dec(const char *key, long value);
+/* A 32-bit difference as a sign and eight digits. */
+void dos_signed(const char *key, DWORD value);
 void dos_text(const char *key, const char *text);
 void dos_ftext(const char *key, WORD segment, WORD offset, WORD limit);
 void dos_bytes(const char *key, WORD segment, WORD offset, WORD count);
@@ -111,6 +115,11 @@ void dos_show(const char *tag, const DosRegs *regs);
 /* The last line, "NAME:END|verdict=n", and the held lines' output. */
 void dos_end(int verdict);
 
+/* The lines' file committed (68h), so that what was written survives a guest that is killed. */
+void dos_commit(void);
+
+/* The BIOS's data: its segment, 0040h, or in protected mode the selector pm.c puts here. */
+extern WORD dos_bios;
 /* The BIOS's tick count, 0040:006C. */
 DWORD dos_ticks(void);
 

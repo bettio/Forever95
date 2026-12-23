@@ -92,8 +92,9 @@ static bool returnable_data(uint32_t slot)
         return local_descriptor(selector, &descriptor) && ldt_data_loadable(descriptor);
     }
 
-    return (selector & ~3U) == 0 || selector == GDT_SELECTOR_USER_CODE ||
-           selector == GDT_SELECTOR_USER_DATA || selector == GDT_SELECTOR_THREAD_DATA;
+    return (selector & ~3U) == 0 || (selector & ~3U) == GDT_SELECTOR_BIOS_DATA ||
+           selector == GDT_SELECTOR_USER_CODE || selector == GDT_SELECTOR_USER_DATA ||
+           selector == GDT_SELECTOR_THREAD_DATA;
 }
 
 /*

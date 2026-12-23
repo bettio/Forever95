@@ -307,6 +307,18 @@ bool dos_memory_release(Vm *vm, uint16_t block)
     return release(vm, block, &error);
 }
 
+bool dos_memory_size(Vm *vm, uint16_t block, uint16_t *paragraphs_out)
+{
+    Arena arena;
+
+    if (!read_arena(vm, (uint16_t) (block - 1U), &arena)) {
+        return false;
+    }
+    *paragraphs_out = arena.size;
+
+    return true;
+}
+
 bool dos_memory_own(Vm *vm, uint16_t block, uint16_t owner)
 {
     Arena arena;
