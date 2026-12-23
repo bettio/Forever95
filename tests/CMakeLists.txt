@@ -26013,8 +26013,10 @@ forever95_add_qemu_test(
 
 # The kernel's end of a file system's request ring (ADR-178): a toy server
 # offers C: and turns down a second offer of it; GetFileAttributesA asks it
-# for names only it knows, however they are spelt, each request stamped with
-# the date QEMU's clock gives; a drive nobody offered answers as before.
+# for names only it knows, however they are spelt; a drive nobody offered
+# answers as before. A directory made is asked with the moment QEMU's clock
+# gives, and only that: the clock chip is slow to read, and the requests
+# before it date nothing.
 if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     forever95_build_pe_fixture(
         NAME app_volume
@@ -26036,18 +26038,20 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "COMPONENT_OUT: toyfs: date 23903"
             "COMPONENT_OUT: toyfs: hour_minute 837"
             "COMPONENT_OUT: toyfs: hundredths_fit 1"
-            "COMPONENT_OUT: toyfs: answered 7"
+            "COMPONENT_OUT: toyfs: asked before it without a moment 7"
+            "COMPONENT_OUT: toyfs: answered 8"
             "CHECK: volume_offered PASS"
             "CHECK: volume_known PASS"
             "CHECK: volume_spellings PASS"
             "CHECK: volume_other_drive PASS"
+            "CHECK: volume_made PASS"
             "CHECK: volume_stack_balance PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: volumes_released PASS"
             "TEST_RESULT: PASS"
         REJECT
             "out of order"
-            "answered 8"
+            "answered 9"
             "refused"
             "APP: fault"
             "USER_EXCEPTION:"
@@ -34971,7 +34975,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
         SYSTEM toyfs
         LABELS "component;win32"
         EXPECT
-            "COMPONENT_OUT: toyfs: holding a read"
+            "COMPONENT_OUT: toyfs: holding a read, with a moment 0"
             "COMPONENT_OUT: toyfs: closed 7"
             "CHECK: volume_offered PASS"
             "CHECK: profile_killed_held PASS"

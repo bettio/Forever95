@@ -2964,6 +2964,7 @@
 #define APP_VOLUME_DIES 0x0008
 #define APP_VOLUME_FULL 0x0010
 #define APP_VOLUME_STACK_BALANCE 0x0020
+#define APP_VOLUME_MADE 0x0040
 
 /* component.restart, one bit per check the restart program makes (ADR-184). */
 #define APP_RESTART_ALIVE 0x0001

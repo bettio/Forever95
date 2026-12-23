@@ -14,7 +14,8 @@
  * names under \HELD wait until every slot of the ring has been asked at
  * once, so whoever asks while they wait has to wait for a slot. \HOLD.INI
  * opens, and a read of it is never answered: \HOLDING is a file while one
- * waits, and the close of that open is said.
+ * waits, and the close of that open is said. Any directory can be made: it
+ * says the moment that request carries, and how many before it carried none.
  */
 
 #include <string.h>
@@ -49,7 +50,7 @@ static uint32_t answered;
 static uint32_t held_answered;
 static uint32_t last_sequence;
 static uint32_t out_of_order;
-static bool stamp_said;
+static uint32_t undated;
 static bool ring_was_full;
 static bool holding;
 
@@ -107,21 +108,23 @@ static void die(void)
     microkit_dbg_puts("still here\n");
 }
 
-/* The first request's stamp: the date, and the time without its seconds, which go on. */
-static void say_stamp(const FsSlot *slot)
+static bool carries_moment(const FsSlot *slot)
 {
-    if (stamp_said) {
-        return;
-    }
-    stamp_said = true;
+    return slot->dos_date != 0 || slot->dos_time != 0 || slot->hundredths != 0;
+}
+
+/* A directory made is dated: the moment's date, and its time without the seconds, which go on. */
+static void say_moment(const FsSlot *slot)
+{
     say("date ", slot->dos_date);
     say("hour_minute ", (uint32_t) slot->dos_time >> 5);
     say("hundredths_fit ", (uint32_t) (slot->hundredths < 200U));
+    say("asked before it without a moment ", undated);
 }
 
 static void answer(FsSlot *slot)
 {
-    say_stamp(slot);
+    undated += carries_moment(slot) ? 0U : 1U;
     slot->error = 0;
     if (slot->op == FS_OP_OPEN && strcmp(slot->name, "\\HOLD.INI") == 0) {
         slot->results[0] = HOLD_OPEN;
@@ -129,6 +132,8 @@ static void answer(FsSlot *slot)
         slot->results[2] = 10;
     } else if (slot->op == FS_OP_CLOSE && slot->arguments[0] == HOLD_OPEN) {
         say("closed ", HOLD_OPEN);
+    } else if (slot->op == FS_OP_MAKE_DIRECTORY) {
+        say_moment(slot);
     } else if (slot->op != FS_OP_ATTRIBUTES) {
         slot->error = ERROR_INVALID_FUNCTION;
     } else if (strcmp(slot->name, "\\HOLDING") == 0) {
@@ -181,7 +186,7 @@ static void serve(void)
         asked += requests()->slot[i].state == FS_SLOT_ASKED ? 1U : 0U;
         if (requests()->slot[i].state == FS_SLOT_ASKED && holds(&requests()->slot[i]) && !holding) {
             holding = true;
-            microkit_dbg_puts("holding a read\n");
+            say("holding a read, with a moment ", (uint32_t) carries_moment(&requests()->slot[i]));
         }
     }
 

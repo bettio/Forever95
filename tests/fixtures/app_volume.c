@@ -10,17 +10,20 @@
  * The volume program (ADR-178): GetFileAttributesA on a C: a toy file
  * system's server offers (components/tests/toyfs.c), which only that server
  * can answer. With no argument, the names it knows and one it does not,
- * under several spellings, and a drive nobody offered. With "/dies", the
- * name that ends the server mid-request, which fails as not ready, and a
- * name after it. With "/full", ten threads asking names the server holds
- * until its ring of eight is full, so two have to wait for a slot; every one
- * is answered. It reports what it found in its exit status (ADR-029).
+ * under several spellings, a drive nobody offered, and a directory made, the
+ * one request of these that is dated. With "/dies", the name that ends the
+ * server mid-request, which fails as not ready, and a name after it. With
+ * "/full", ten threads asking names the server holds until its ring of eight
+ * is full, so two have to wait for a slot; every one is answered. It reports
+ * what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
 #include "app_support.h"
 
 __declspec(dllimport) unsigned long __stdcall GetFileAttributesA(const char *lpFileName);
+__declspec(dllimport) int __stdcall CreateDirectoryA(const char *lpPathName,
+                                                     void *lpSecurityAttributes);
 __declspec(dllimport) char *__stdcall GetCommandLineA(void);
 __declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
                                                    unsigned long dwStackSize,
@@ -109,6 +112,17 @@ static int check_other_drive(void)
     return answered("D:\\ALIVE.TXT", INVALID_FILE_ATTRIBUTES, ERROR_PATH_NOT_FOUND);
 }
 
+/* The server says the moment this request came with, and that those before it had none. */
+static int check_made(void)
+{
+    int made;
+
+    SetLastError(0);
+    CALL(made = CreateDirectoryA("C:\\MADE", 0));
+
+    return made && GetLastError() == 0;
+}
+
 /* The server ends holding the request: it fails, not ready, and the next call comes back too. */
 static int check_dies(void)
 {
@@ -183,6 +197,9 @@ void mainCRTStartup(void)
         }
         if (check_other_drive()) {
             checks |= APP_VOLUME_OTHER_DRIVE;
+        }
+        if (check_made()) {
+            checks |= APP_VOLUME_MADE;
         }
         break;
     }

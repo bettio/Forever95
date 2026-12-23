@@ -4512,6 +4512,7 @@ static void run_volume_suite(const SuiteContext *context)
         {"volume_spellings", APP_VOLUME_SPELLINGS},
         {"volume_other_drive", APP_VOLUME_OTHER_DRIVE},
         {"volume_stack_balance", APP_VOLUME_STACK_BALANCE},
+        {"volume_made", APP_VOLUME_MADE},
     };
 
     volume_set_automount(false);

@@ -175,25 +175,36 @@ static void wake_one(WaitQueue *queue)
 }
 
 /*
- * The moment a request is asked, as FAT stamps it (fs_protocol.h): the CMOS
- * clock, which keeps local time (kernel32_local_time), or DOS's first day for
- * a clock that cannot be read or is past FAT's years (PROVISIONAL). Every
- * request carries one, a told one too: closing a written file stamps it.
+ * This moment as FAT stamps it: the CMOS clock's, which keeps local time
+ * (kernel32_local_time), or DOS's first day for a clock that cannot be read
+ * or is past FAT's years (PROVISIONAL).
+ */
+static CalendarDosStamp stamp_now(void)
+{
+    const CalendarDosStamp first_day = {DOS_FIRST_DATE, 0, 0};
+    CalendarDosStamp stamp;
+    RtcTime time;
+
+    if (!rtc_read(&time)) {
+        return first_day;
+    }
+
+    CalendarTime moment = {time.year, time.month,  0,           time.day,
+                           time.hour, time.minute, time.second, time.millisecond};
+
+    return calendar_to_dos(&moment, &stamp) ? stamp : first_day;
+}
+
+/*
+ * The moment a request is asked, for those that carry one (fs_protocol.h). A
+ * told one may be: closing a written file stamps it.
  */
 static void stamp_slot(FsSlot *slot)
 {
-    RtcTime time;
-    CalendarDosStamp stamp = {DOS_FIRST_DATE, 0, 0};
+    CalendarDosStamp stamp = {0, 0, 0};
 
-    if (rtc_read(&time)) {
-        CalendarTime moment = {time.year, time.month,  0,           time.day,
-                               time.hour, time.minute, time.second, time.millisecond};
-
-        if (!calendar_to_dos(&moment, &stamp)) {
-            stamp.date = DOS_FIRST_DATE;
-            stamp.time = 0;
-            stamp.hundredths = 0;
-        }
+    if (fs_op_carries_moment(slot->op)) {
+        stamp = stamp_now();
     }
     slot->dos_date = stamp.date;
     slot->dos_time = stamp.time;

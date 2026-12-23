@@ -23,6 +23,7 @@
  * where it knows what went wrong.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #define FS_REGION_MAGIC 0x53463539U
@@ -155,6 +156,34 @@
 #define FS_OP_WRITE_SECTORS 29U
 #define FS_OP_REMOUNT 30U
 
+/*
+ * Whether a request carries the moment it was asked, for the server to date an
+ * entry by. The clock chip is slow to read, so one that changes no entry goes
+ * without it, and so does a write, whose file is dated when what it wrote
+ * lands: at the close, a flush, or a read of the disk's own sectors.
+ */
+static inline bool fs_op_carries_moment(uint32_t op)
+{
+    switch (op) {
+    case FS_OP_ATTRIBUTES:
+    case FS_OP_FREE_SPACE:
+    case FS_OP_READ:
+    case FS_OP_WRITE:
+    case FS_OP_SIZE:
+    case FS_OP_FIND_FIRST:
+    case FS_OP_FIND_NEXT:
+    case FS_OP_FIND_CLOSE:
+    case FS_OP_INFORMATION:
+    case FS_OP_VOLUME:
+    case FS_OP_LOCK:
+    case FS_OP_UNLOCK:
+    case FS_OP_DISK:
+        return false;
+    default:
+        return true;
+    }
+}
+
 /* FS_OP_VOLUME's file system for a disc's ISO 9660, which a program is told is CDFS. */
 #define FS_VOLUME_CDFS 9660U
 
@@ -183,7 +212,10 @@ typedef struct
     uint32_t state;
     uint32_t sequence;
     uint32_t op;
-    /* When it was asked: FAT's local date and time, and the hundredths of a second past it. */
+    /*
+     * When it was asked, or zeros (fs_op_carries_moment): FAT's local date and
+     * time, and the hundredths of a second past it.
+     */
     uint16_t dos_date;
     uint16_t dos_time;
     uint32_t hundredths;

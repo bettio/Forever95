@@ -1,6 +1,7 @@
 LIBRARY KERNEL32.dll
 EXPORTS
 GetFileAttributesA@4
+CreateDirectoryA@8
 GetCommandLineA@0
 CreateThread@24
 WaitForSingleObject@8
