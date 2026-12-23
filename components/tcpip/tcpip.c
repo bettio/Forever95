@@ -5,7 +5,7 @@
  */
 
 /*
- * The network process (ADR-697 to 699): one TCP/IP stack for the whole
+ * The network process (ADR-697 to 700): one TCP/IP stack for the whole
  * machine, whose programs share its addresses and its ports. Its client asks
  * for sockets in a region the two share, and the card's driver has its rings
  * in another.
@@ -57,10 +57,10 @@ static void main_of_tcpip(void)
     notify_client();
 
     for (;;) {
-        bool more = network_serve();
+        uint64_t until = network_serve();
 
         server_serve();
-        stack_wait(more ? 0 : UINT64_MAX);
+        stack_wait(until);
     }
 }
 

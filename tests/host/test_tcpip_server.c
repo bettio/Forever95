@@ -208,11 +208,17 @@ void stack_state(StackSocket *socket, StackState *out)
 }
 
 static bool connected;
+static uint32_t trouble;
 static NetConfiguration configured;
 
 bool network_connected(void)
 {
     return connected;
+}
+
+uint32_t network_error(void)
+{
+    return trouble;
 }
 
 void network_status(NetStatus *out)
@@ -225,7 +231,7 @@ uint32_t network_configure(uint32_t from, const NetConfiguration *to)
     configured = *to;
     note("configure", from, 0, 0);
 
-    return from > NET_FROM_FIXED ? NET_ERROR_NOT_SUPPORTED : 0;
+    return from > NET_FROM_LEASE ? NET_ERROR_NOT_SUPPORTED : 0;
 }
 
 static void begin(void)
@@ -233,6 +239,7 @@ static void begin(void)
     memset(&region, 0xEE, sizeof(region));
     region.head.starts = 6;
     connected = false;
+    trouble = 0;
     notified = 0;
     woken = 0;
     no_memory = false;
@@ -743,7 +750,20 @@ static void test_network(void)
     memcpy(&status, region.data + 100, sizeof(status));
     host_expect_u32("a status", slot->error, 0);
     host_expect_u32("the network's", status.driver_starts, 5);
-    host_expect_u32("of no socket", slot->report.stamp, 0);
+    host_expect_u32("which is not there yet", slot->report.state, 0);
+
+    uint32_t stamp = slot->report.stamp;
+
+    connected = true;
+    trouble = NET_ERROR_IN_USE;
+    slot = put(0, NET_OP_STATUS, 0);
+    slot->data_length = sizeof(status);
+    server_serve();
+    host_expect_u32("or is", slot->report.state, NET_STATE_CONNECTED);
+    host_expect_u32("with what is wrong with it", slot->report.error, NET_ERROR_IN_USE);
+    host_expect("as is known from then on", net_stamp_newer(slot->report.stamp, stamp));
+    connected = false;
+    trouble = 0;
     slot = put(0, NET_OP_STATUS, 0);
     slot->data_length = sizeof(status) - 1U;
     server_serve();
@@ -758,6 +778,7 @@ static void test_network(void)
     host_expect_string("an address given", called, "configure");
     host_expect_u32("as it was asked", configured.prefix, 24);
     host_expect_u32("and answered", slot->error, 0);
+    host_expect("with the network as it is then", slot->report.stamp != 0);
     slot = put(0, NET_OP_CONFIGURE, 0);
     slot->arguments[0] = NET_FROM_FIXED;
     slot->data_length = sizeof(wanted) - 1U;
@@ -768,6 +789,9 @@ static void test_network(void)
     ask(NET_OP_CONFIGURE, 0, NET_FROM_NOWHERE, 0);
     host_expect_string("one from nowhere needs none", called, "configure");
     host_expect_u32("nor takes any", configured.prefix, 0);
+    called = "";
+    ask(NET_OP_CONFIGURE, 0, NET_FROM_LEASE, 0);
+    host_expect_string("nor does a lease", called, "configure");
 
     server_network_changed();
     server_serve();
@@ -783,9 +807,17 @@ static void test_network(void)
     host_expect("with an event", take_event(&event));
     host_expect_u32("of nobody's socket", event.owner, NET_OWNER_NETWORK);
     host_expect_u32("that there is a network", event.report.state, NET_STATE_CONNECTED);
+    host_expect_u32("with nothing wrong", event.report.error, 0);
     host_expect("with a stamp", event.report.stamp != 0);
     server_serve();
     host_expect("once", !take_event(&event));
+
+    connected = false;
+    trouble = NET_ERROR_IN_USE;
+    server_network_changed();
+    server_serve();
+    host_expect("or that there is none", take_event(&event) && event.report.state == 0);
+    host_expect_u32("and why", event.report.error, NET_ERROR_IN_USE);
 
     server_not_yet(&region);
     host_expect("a region nobody serves", region.head.magic != NET_REGION_MAGIC);

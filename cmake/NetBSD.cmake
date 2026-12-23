@@ -118,10 +118,11 @@ function(forever95_build_netbsd)
     target_compile_options(${target} PRIVATE ${FOREVER95_NETBSD_FLAGS}
         "$<$<COMPILE_LANGUAGE:ASM>:-D_LOCORE>")
     target_compile_definitions(${target} PRIVATE _RUMPKERNEL ${NETBSD_DEFINES})
+    # Only what is meant to stand in for a header of NetBSD's comes before
+    # them: one of ours with the name of one of theirs would do so unasked, as
+    # components/tcpip/arp.h would for the one that says there is ARP.
     target_include_directories(${target} PRIVATE
         "${FOREVER95_NETBSD_LAYER}/include"
-        "${FOREVER95_NETBSD_LAYER}"
-        "${CMAKE_SOURCE_DIR}/components/tcpip"
         "${dir}/include"
         "${FOREVER95_NETBSD_DIR}/common/include"
         "${sys}/rump/include"
@@ -134,7 +135,9 @@ function(forever95_build_netbsd)
         "${libc}/string"
         "${libc}/hash/sha3"
         "${FOREVER95_NETBSD_DIR}/common/lib/libprop"
-        "${CMAKE_SOURCE_DIR}/components/include")
+        "${CMAKE_SOURCE_DIR}/components/include"
+        "${FOREVER95_NETBSD_LAYER}"
+        "${CMAKE_SOURCE_DIR}/components/tcpip")
     target_include_directories(${target} SYSTEM PRIVATE "${sys}/sys")
 
     set(all "${dir}/${NETBSD_NAME}_all.o")

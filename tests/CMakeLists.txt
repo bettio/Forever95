@@ -333,11 +333,15 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/components/tcpip/netbsd/rumpuser_locks.c"
         "${CMAKE_SOURCE_DIR}/components/tcpip/server.c"
         "${CMAKE_SOURCE_DIR}/components/tcpip/card.c"
+        "${CMAKE_SOURCE_DIR}/components/tcpip/address.c"
+        "${CMAKE_SOURCE_DIR}/components/tcpip/dhcp.c"
+        "${CMAKE_SOURCE_DIR}/components/tcpip/arp.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_tcpip_fibers.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_tcpip_heap.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_tcpip_locks.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_tcpip_server.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_tcpip_card.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_tcpip_address.c"
         "${CMAKE_SOURCE_DIR}/components/rtl8139/rx_ring.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_rtl8139.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_rtl8139_ring.c"
@@ -542,7 +546,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_server tcpip_card rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_server tcpip_card tcpip_address rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -32834,8 +32838,9 @@ forever95_add_qemu_test(
         "APP: fault"
         "USER_EXCEPTION:")
 
-# The network process on the card (ADR-699): an address, and conversations with
-# another machine, QEMU's own, 300 KB received and as many sent.
+# The network process on the card (ADR-699): an address, lent by QEMU's network
+# (ADR-700), and conversations with another machine there, 300 KB received and
+# as many sent.
 forever95_add_qemu_test(
     NAME component.tcpip_card
     SUITE component.net_busy
@@ -32845,7 +32850,7 @@ forever95_add_qemu_test(
     LABELS "component;net;tcpip"
     EXPECT
         "COMPONENT_OUT: tcpip: link up"
-        "COMPONENT_OUT: tcpip: address 10.0.2.15/24, gateway 10.0.2.2"
+        "COMPONENT_OUT: tcpip: address 10.0.2.15/24 by DHCP"
         "COMPONENT_OUT: nettalk: an address: right"
         "COMPONENT_OUT: nettalk: bytes received: right"
         "COMPONENT_OUT: nettalk: bytes sent: right"
@@ -32890,6 +32895,66 @@ forever95_add_qemu_test(
         "wrong"
         "panic"
         "the network stack"
+        "APP: fault"
+        "USER_EXCEPTION:")
+
+# Every way to an address and away from it (ADR-700), each used for 20 KB each
+# way with another machine: lent, typed in, lent again, none.
+forever95_add_qemu_test(
+    NAME component.tcpip_dhcp
+    SUITE component.net_busy
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM netaddress
+    NET user
+    LABELS "component;net;tcpip"
+    EXPECT
+        "COMPONENT_OUT: tcpip: address 10.0.2.15/24 by DHCP"
+        "COMPONENT_OUT: tcpip: address 10.0.2.77/24, gateway 10.0.2.2"
+        "COMPONENT_OUT: tcpip: no address"
+        "COMPONENT_OUT: netaddress: an address lent: right"
+        "COMPONENT_OUT: netaddress: a conversation from it: right"
+        "COMPONENT_OUT: netaddress: one typed in: right"
+        "COMPONENT_OUT: netaddress: a conversation from that: right"
+        "COMPONENT_OUT: netaddress: one lent again: right"
+        "COMPONENT_OUT: netaddress: a conversation from it again: right"
+        "COMPONENT_OUT: netaddress: none: right"
+        "COMPONENT_OUT: netaddress: one of no kind: right"
+        "COMPONENT_OUT: netaddress: done"
+        "CHECK: component_net PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "wrong"
+        "panic"
+        "the network stack"
+        "is in use by"
+        "APP: fault"
+        "USER_EXCEPTION:")
+
+# A card with nobody at the cable's other end (ADR-700): no server answers, and
+# the machine gives itself an address, the same one at every start.
+forever95_add_qemu_test(
+    NAME component.tcpip_169
+    SUITE component.net_busy
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM netaddress
+    PCI_CARDS "rtl8139"
+    TIMEOUT 40
+    LABELS "component;net;tcpip"
+    EXPECT
+        "COMPONENT_OUT: tcpip: address 169.254.205.161/16 of its own, as no server gives one"
+        "COMPONENT_OUT: netaddress: an address of its own: right"
+        "COMPONENT_OUT: netaddress: in a network without a way out: right"
+        "COMPONENT_OUT: netaddress: a conversation with itself: right"
+        "COMPONENT_OUT: netaddress: done"
+        "CHECK: component_net PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "wrong"
+        "panic"
+        "the network stack"
+        "is in use by"
         "APP: fault"
         "USER_EXCEPTION:")
 

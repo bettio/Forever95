@@ -252,15 +252,20 @@ static void add_event(uint32_t owner, NetReport report)
     head->event_tail++;
 }
 
+/* What there is to know of the network itself. */
+static NetReport tell_network(void)
+{
+    return (NetReport) {.stamp = next_stamp(),
+                        .state = network_connected() ? NET_STATE_CONNECTED : 0,
+                        .error = network_error()};
+}
+
 static bool tell_changes(void)
 {
     bool told = false;
 
     if (network_changed && room_for_event()) {
-        NetReport now = {.stamp = next_stamp(),
-                         .state = network_connected() ? NET_STATE_CONNECTED : 0};
-
-        add_event(NET_OWNER_NETWORK, now);
+        add_event(NET_OWNER_NETWORK, tell_network());
         network_changed = false;
         told = true;
     }
@@ -475,9 +480,11 @@ static void answer(NetSlot *slot)
         break;
     case NET_OP_STATUS:
         slot->error = answer_status(&asked);
+        slot->report = tell_network();
         break;
     case NET_OP_CONFIGURE:
         slot->error = answer_configure(&asked);
+        slot->report = tell_network();
         break;
     default:
         slot->error = answer_for_socket(&asked, slot);

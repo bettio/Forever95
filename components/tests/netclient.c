@@ -162,7 +162,7 @@ uint32_t netclient_status(NetStatus *status)
 
     slot->data_length = sizeof(*status);
 
-    uint32_t error = ask(slot, NULL);
+    uint32_t error = ask(slot, &netclient_network);
 
     memcpy(status, region->data, sizeof(*status));
 
@@ -177,7 +177,7 @@ uint32_t netclient_configure(uint32_t from, const NetConfiguration *configuratio
     slot->data_length = sizeof(*configuration);
     memcpy(region->data, configuration, sizeof(*configuration));
 
-    return ask(slot, NULL);
+    return ask(slot, &netclient_network);
 }
 
 uint32_t netclient_open(NetSocket *socket, uint32_t kind)

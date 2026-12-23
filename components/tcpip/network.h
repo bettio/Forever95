@@ -18,14 +18,14 @@ extern "C" {
 #include "forever95/net_protocol.h"
 
 /*
- * The machine on its network: the card, given to the stack, and the address it
- * has there (ADR-699). It runs in the stack's main function.
+ * The machine on its network: the card, given to the stack (ADR-699), and the
+ * address it has there (ADR-700). It runs in the stack's main function.
  */
 
 typedef struct
 {
     void (*notify_driver)(uint32_t channel);
-    /* network_connected(), or something else of the status, has changed. */
+    /* network_connected(), network_error() or something else of the status has changed. */
     void (*changed)(void);
 } NetworkClient;
 
@@ -37,16 +37,22 @@ typedef struct
 void network_start(const CardRegions *regions, const NetworkClient *client);
 
 /**
- * @brief Move the frames there are, and see to the rest
+ * @brief Move the frames there are, and do what is due
  *
- * @return Whether there may be more to do at once
+ * @return When there is more to do, by host_time()'s clock: 0 for at once, UINT64_MAX for when
+ * something comes
  */
-bool network_serve(void);
+uint64_t network_serve(void);
 
 /**
  * @brief Whether the machine has a link and an address
  */
 bool network_connected(void);
+
+/**
+ * @brief The NET_ERROR_* that keeps the machine from the address it was given, or 0
+ */
+uint32_t network_error(void);
 
 void network_status(NetStatus *out);
 

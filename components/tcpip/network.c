@@ -9,6 +9,7 @@
 #include <stddef.h>
 #include <string.h>
 
+#include "address.h"
 #include "netbsd/host.h"
 #include "stack.h"
 
@@ -55,19 +56,39 @@ static uint32_t put_address(char *line, uint32_t at, const NetAddress *address)
     return at;
 }
 
+static uint32_t put_hardware(char *line, uint32_t at, const uint8_t *address)
+{
+    static const char digits[] = "0123456789ABCDEF";
+
+    for (uint32_t i = 0; i < NET_ADDRESS_SIZE; i++) {
+        char byte[] = {digits[address[i] >> 4], digits[address[i] & 0xFU], '\0'};
+
+        at = put_text(line, at, i != 0 ? ":" : "");
+        at = put_text(line, at, byte);
+    }
+
+    return at;
+}
+
 static void say_address(void)
 {
+    static const char *const origins[] = {
+        [NET_FROM_FIXED] = "",
+        [NET_FROM_LEASE] = " by DHCP",
+        [NET_FROM_ITSELF] = " of its own, as no server gives one",
+    };
     const NetConfiguration *now = &status.now;
     char line[LINE_SIZE];
     uint32_t at = put_text(line, 0, "address ");
 
-    if (now->address.family == 0) {
+    if (status.from == NET_FROM_NOWHERE) {
         host_say("no address");
         return;
     }
     at = put_address(line, at, &now->address);
     at = put_text(line, at, "/");
     at = put_number(line, at, now->prefix);
+    at = put_text(line, at, origins[status.from]);
     if (now->gateway.family != 0) {
         at = put_text(line, at, ", gateway ");
         at = put_address(line, at, &now->gateway);
@@ -82,7 +103,7 @@ static void say_address(void)
 static void received(const uint8_t *frame, uint32_t length)
 {
     status.frames_received++;
-    if (!stack_card_receive(card, frame, length)) {
+    if (!address_frame(frame, length) && !stack_card_receive(card, frame, length)) {
         status.frames_lost++;
     }
 }
@@ -92,6 +113,7 @@ static void link_changed(bool there)
     link = there;
     host_say(there ? "link up" : "link down");
     stack_card_link(card, there);
+    address_link(there);
     client->changed();
 }
 
@@ -115,10 +137,68 @@ static void send(void *owner, uint8_t *in, uint32_t length)
     card_send(length);
 }
 
+static void send_frame(const uint8_t *frame, uint32_t length)
+{
+    uint8_t *in = card_place();
+
+    if (in != NULL) {
+        memcpy(in, frame, length);
+        send(NULL, in, length);
+    }
+}
+
+static uint32_t random_below(uint32_t below)
+{
+    uint32_t number;
+
+    host_random(&number, sizeof(number));
+
+    return number % below;
+}
+
+/* What the stack has to know goes to it. Its connections stay when only the rest is new. */
+static void address_changed(void)
+{
+    const NetConfiguration before = status.now;
+
+    status.from = address_in_use(&status.now);
+
+    const NetConfiguration *now = &status.now;
+    StackAddress address = {now->address, now->prefix, now->gateway};
+
+    if (memcmp(&before.address, &now->address, sizeof(before.address)) != 0 ||
+        before.prefix != now->prefix ||
+        memcmp(&before.gateway, &now->gateway, sizeof(before.gateway)) != 0) {
+        uint32_t error =
+            stack_card_set_address(card, status.from != NET_FROM_NOWHERE ? &address : NULL);
+
+        if (error != 0) {
+            host_say("the stack does not take the address");
+            status.from = NET_FROM_NOWHERE;
+            memset(&status.now, 0, sizeof(status.now));
+        }
+    }
+    say_address();
+    client->changed();
+}
+
+static void address_taken(const NetAddress *address, const uint8_t *hardware)
+{
+    char line[LINE_SIZE];
+    uint32_t at = put_text(line, 0, "address ");
+
+    at = put_address(line, at, address);
+    at = put_text(line, at, " is in use by ");
+    put_hardware(line, at, hardware);
+    host_say(line);
+}
+
 void network_start(const CardRegions *regions, const NetworkClient *of)
 {
     static CardClient card_client = {received, link_changed, places_again, NULL};
     static const StackCardDriver driver = {place, send};
+    static const AddressClient address_client = {send_frame, host_time, random_below,
+                                                 address_changed, address_taken};
 
     client = of;
     card = NULL;
@@ -137,16 +217,29 @@ void network_start(const CardRegions *regions, const NetworkClient *of)
     }
     status.card = 1;
     memcpy(status.hardware_address, info->address, sizeof(status.hardware_address));
+    address_start(info->address, &address_client);
 }
 
-bool network_serve(void)
+uint64_t network_serve(void)
 {
-    return card != NULL && card_serve();
+    if (card == NULL) {
+        return UINT64_MAX;
+    }
+
+    bool more = card_serve();
+    uint64_t until = address_serve();
+
+    return more ? 0 : until;
 }
 
 bool network_connected(void)
 {
-    return link && status.now.address.family != 0;
+    return link && status.from != NET_FROM_NOWHERE;
+}
+
+uint32_t network_error(void)
+{
+    return card != NULL && address_was_taken() ? NET_ERROR_IN_USE : 0;
 }
 
 void network_status(NetStatus *out)
@@ -161,21 +254,11 @@ uint32_t network_configure(uint32_t from, const NetConfiguration *to)
     if (card == NULL) {
         return NET_ERROR_DOWN;
     }
-    if (from > NET_FROM_FIXED) {
-        return NET_ERROR_NOT_SUPPORTED;
-    }
 
-    StackAddress address = {to->address, to->prefix, to->gateway};
-    uint32_t error = stack_card_set_address(card, from == NET_FROM_FIXED ? &address : NULL);
+    uint32_t error = address_configure(from, to);
 
-    status.from = NET_FROM_NOWHERE;
-    memset(&status.now, 0, sizeof(status.now));
-    if (error == 0 && from == NET_FROM_FIXED) {
-        status.from = from;
-        status.now = *to;
-    }
-    say_address();
-    client->changed();
+    /* There is something to do now, whatever the last turn waits for. */
+    stack_wake();
 
     return error;
 }

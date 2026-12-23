@@ -19,6 +19,11 @@
  * time.
  */
 
+/*
+ * It is to be in static memory: a client that ends in the middle leaves events
+ * behind that name its sockets, and one started after it, by the same program,
+ * has the same sockets there.
+ */
 typedef struct
 {
     /* The server's number for it, 0 when it is closed. */
@@ -33,7 +38,8 @@ bool netclient_start(NetRegion *region, uint32_t channel);
 /* How often the server has started, this time among them. */
 uint32_t netclient_server_starts(void);
 
-/* What is known of the network itself: NET_STATE_CONNECTED with a link and an address. */
+/* What is known of the network itself, by events and by the two calls below: NET_STATE_CONNECTED
+ * with a link and an address. */
 extern NetSocket netclient_network;
 
 uint32_t netclient_status(NetStatus *status);

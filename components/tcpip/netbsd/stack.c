@@ -38,6 +38,7 @@
 #include <sys/uio.h>
 
 #include <net/if.h>
+#include <net/route.h>
 #include <netinet/in.h>
 #include <netinet/in_var.h>
 #include <netinet/tcp.h>
@@ -457,6 +458,25 @@ uint32_t stack_accept(StackSocket *socket, void *owner, StackSocket **out, NetAd
     return 0;
 }
 
+/*
+ * What keeps a socket from another machine. Where no way leads to it, BSD says
+ * that the host cannot be reached, or, with no address here, that there is
+ * none to use. Winsock says of both that the network cannot be reached.
+ */
+static uint32_t error_on_the_way(int error, const struct sockaddr_storage *to)
+{
+    if (error == EADDRNOTAVAIL || error == EHOSTUNREACH) {
+        struct rtentry *way = rtalloc1((const struct sockaddr *) to, 0);
+
+        if (way == NULL) {
+            return NET_ERROR_UNREACHABLE;
+        }
+        rt_unref(way);
+    }
+
+    return stack_error_of(error);
+}
+
 uint32_t stack_connect(StackSocket *socket, const NetAddress *address)
 {
     struct socket *native = socket->socket;
@@ -484,7 +504,7 @@ uint32_t stack_connect(StackSocket *socket, const NetAddress *address)
     }
     sounlock(native);
 
-    return stack_error_of(error);
+    return error_on_the_way(error, &to);
 }
 
 static void describe(struct uio *uio, struct iovec *vector, void *bytes, uint32_t length,
@@ -533,7 +553,11 @@ uint32_t stack_send(StackSocket *socket, const void *bytes, uint32_t length, uin
         *sent = length - (uint32_t) uio.uio_resid;
     }
 
-    return *sent != 0 ? 0 : stack_error_of(error);
+    if (*sent != 0) {
+        return 0;
+    }
+
+    return to != NULL ? error_on_the_way(error, &address) : stack_error_of(error);
 }
 
 uint32_t stack_receive(StackSocket *socket, void *bytes, uint32_t size, uint32_t *flags,

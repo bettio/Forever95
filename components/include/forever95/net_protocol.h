@@ -91,11 +91,13 @@
  * NET_OP_SET_OPTION: arguments[0] a net_option_t, [1] and [2] its values.
  * NET_OP_GET_OPTION: arguments[0] a net_option_t. Out: results, its values.
  * NET_OP_STATE: nothing. Out: the socket's state, as with any other.
- * NET_OP_STATUS: no socket; room for a NetStatus in the data area. Out: it.
+ * NET_OP_STATUS: no socket; room for a NetStatus in the data area. Out: it,
+ *   and the network's own state, for a client that begins after the last event
+ *   told of it.
  * NET_OP_CONFIGURE: no socket; arguments[0] where the machine's address is to
  *   come from (NET_FROM_*), with a NetConfiguration in the data area when it
  *   is NET_FROM_FIXED. It is answered before the address is in use, which an
- *   event tells.
+ *   event tells. NET_FROM_LEASE renews the lease there is.
  */
 #define NET_OP_OPEN 1U
 #define NET_OP_CLOSE 2U
@@ -116,13 +118,23 @@
 /*
  * The owner of an event that is about the network itself, which no socket's
  * may be. Its state has NET_STATE_CONNECTED while the machine has a link and
- * an address.
+ * an address, and its error is NET_ERROR_IN_USE when the address typed in is
+ * another machine's.
  */
 #define NET_OWNER_NETWORK 0U
 
-/* Where the machine's address comes from: nowhere yet, or whoever typed it in. */
+/*
+ * Where the machine's address comes from: nowhere yet; whoever typed it in; a
+ * DHCP server, which lends it; or the machine itself, which takes one of
+ * 169.254.x.x while no server lends it any. The last cannot be asked for: it
+ * is a part of asking for a lease, which is what is done until something else
+ * is wanted.
+ */
 #define NET_FROM_NOWHERE 0U
 #define NET_FROM_FIXED 1U
+#define NET_FROM_LEASE 2U
+/* Introduced in Windows 98; not in Windows 95. */
+#define NET_FROM_ITSELF 3U
 
 #define NET_NAME_SERVERS 3U
 
@@ -178,7 +190,10 @@ typedef struct
     /* A NET_ERROR_*, 0 for success. */
     uint32_t error;
     uint32_t results[NET_RESULTS];
-    /* The socket's state after the request; its stamp is 0 where there is no socket. */
+    /*
+     * The socket's state after the request, or the network's own after one
+     * about that; the stamp is 0 where there is neither.
+     */
     NetReport report;
 } NetSlot;
 

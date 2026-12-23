@@ -447,7 +447,7 @@ endforeach()
 forever95_build_component(
     NAME tcpip.elf
     DIRECTORY tcpip
-    SOURCES tcpip.c server.c network.c card.c ${network_sources} "${netbsd_stack}"
+    SOURCES tcpip.c server.c network.c address.c dhcp.c arp.c card.c ${network_sources} "${netbsd_stack}"
     OUT_VARIABLE tcpip)
 target_link_options(component_tcpip_elf PRIVATE -Wl,--gc-sections)
 foreach(CLIENT IN ITEMS netsockets)
@@ -464,12 +464,12 @@ foreach(CLIENT IN ITEMS netsockets)
         COMPONENTS "${tcpip}" "${client}")
 endforeach()
 
-# The same on the card (ADR-699).
-foreach(CLIENT IN ITEMS nettalk)
+# The same on the card (ADR-699), by an address from its network (ADR-700).
+foreach(CLIENT IN ITEMS netaddress nettalk)
     forever95_build_component(
         NAME ${CLIENT}.elf
         DIRECTORY tests
-        SOURCES ${CLIENT}.c netclient.c test_print.c
+        SOURCES ${CLIENT}.c netservice.c netclient.c test_print.c
         OUT_VARIABLE client)
     set(description "${CMAKE_CURRENT_BINARY_DIR}/${CLIENT}.system")
     configure_file(tests/tcpip_card.system.in "${description}" @ONLY)
