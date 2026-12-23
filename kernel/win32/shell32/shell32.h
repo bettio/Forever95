@@ -66,6 +66,9 @@ typedef struct
 
 struct GuiCall;
 
+/** @brief The bytes of a file read: a drive's, else those of the boot module of its name */
+bool shell32_extract_bytes(const ExtractRead *read, const uint8_t **bytes_out, uint32_t *size_out);
+
 /**
  * @brief Read a file of the kernel's naming for its icons; before the gateway
  */

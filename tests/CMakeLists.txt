@@ -25234,7 +25234,11 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # The picture SHELL32 gives a file (ADR-635), two rows of it at each size:
     # an icon file's and a cursor file's own, of the size asked for where the
     # file has it; a document's for a file that is no icon whatever its name
-    # says. The pictures are ours, which a build with Windows 95's has not.
+    # says. A program with no icon of its own shows what runs it, by its bytes
+    # and not its name: DOS, the 16-bit host or neither, a shortcut to it the
+    # same with the arrow; given its attributes alone, one picture for all, as
+    # on Windows 95. The pictures are ours, which a build with Windows 95's has
+    # not.
     if(NOT FOREVER95_WIN95_ASSETS)
         forever95_build_pe_fixture(
             NAME app_shell_file_icons
@@ -25282,7 +25286,26 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         shown_rows(document_shown document)
         set(box_shown " ...##########################... ...##########################...")
 
-        get_property(file_icons_test_disk GLOBAL PROPERTY FOREVER95_DISK_folders)
+        shown_rows(dos_shown dos_program)
+        shown_rows(win16_shown win16_program)
+        shown_rows(program_shown application)
+        # The arrow's square over the picture's bottom left, 11 pixels of row 30 and 7 of row 14.
+        foreach(kind IN ITEMS dos win16)
+            string(REGEX REPLACE " ([^ ]*) ..........." " \\1 #ooooooooo#" ${kind}_link_shown
+                                 "${${kind}_shown}")
+        endforeach()
+
+        set(file_icons_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/file_icons.txt")
+        forever95_write_if_changed("${file_icons_manifest}"
+            "dir WINDOWS\ndir WINDOWS\\SYSTEM\ndir ICONS\ndir LINKS\n"
+            "file ICONS\\TOOL.COM ${CMAKE_CURRENT_SOURCE_DIR}/disks/empty.txt\n"
+            "file ICONS\\WIN16.EXE ${CMAKE_CURRENT_SOURCE_DIR}/disks/empty.txt\n"
+            "link \"LINKS\\Dos tool.lnk\" ICONS\\TOOL.COM\n"
+            "link \"LINKS\\Windows 3 tool.lnk\" ICONS\\WIN16.EXE\n")
+        forever95_build_disk(
+            NAME file_icons
+            MANIFEST "${file_icons_manifest}"
+            OUT_VARIABLE file_icons_test_disk)
         forever95_add_qemu_test(
             NAME shell.file_icons
             SUITE w95t.run
@@ -25304,6 +25327,25 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "APP_STDOUT: extracted C:\\ICONS\\SUN.ICO 1 1 1${box_shown}\r"
                 "APP_STDOUT: extracted C:\\ICONS\\SUN.ICO small .....######..... .....######.....\r"
                 "APP_STDOUT: extracted C:\\ICONS\\TEXT.ICO 1 0 a second a number 0 none\r"
+                "APP_STDOUT: C:\\ICONS\\DOS.EXE <Dos> <Application> 2${dos_shown}\r"
+                "APP_STDOUT: C:\\ICONS\\DOS.EXE small${dos_shown_small}\r"
+                "APP_STDOUT: C:\\ICONS\\SWAPPED.EXE <Swapped> <Application> 2${dos_shown}\r"
+                "APP_STDOUT: C:\\ICONS\\EXTENDER.EXE <Extender> <Application> 2${dos_shown}\r"
+                "APP_STDOUT: C:\\ICONS\\TOOL.COM <Tool> <MS-DOS Application> 2${dos_shown}\r"
+                "APP_STDOUT: C:\\ICONS\\TOOL.COM small${dos_shown_small}\r"
+                "APP_STDOUT: C:\\ICONS\\MZ.COM <Mz> <MS-DOS Application> 2${dos_shown}\r"
+                "APP_STDOUT: C:\\ICONS\\WIN16.EXE <Win16> <Application> 2${win16_shown}\r"
+                "APP_STDOUT: C:\\ICONS\\WIN16.EXE small${win16_shown_small}\r"
+                "APP_STDOUT: C:\\ICONS\\WIN16.COM <Win16> <MS-DOS Application> 2${win16_shown}\r"
+                "APP_STDOUT: C:\\ICONS\\WIN32.EXE <Win32> <Application> 2${program_shown}\r"
+                "APP_STDOUT: C:\\ICONS\\WIN32.EXE small${program_shown_small}\r"
+                "APP_STDOUT: C:\\ICONS\\WIN32.COM <Win32> <MS-DOS Application> 2${program_shown}\r"
+                "APP_STDOUT: C:\\ICONS\\EMPTY.EXE <Empty> <Application> 2${program_shown}\r"
+                "APP_STDOUT: C:\\ICONS\\DOS.EXE given <Dos> <Application> 2${program_shown}\r"
+                "APP_STDOUT: C:\\ICONS\\TOOL.COM given <Tool> <MS-DOS Application> 2${program_shown}\r"
+                "APP_STDOUT: C:\\LINKS\\Dos tool.lnk <Dos tool> <Shortcut> 2${dos_link_shown}\r"
+                "APP_STDOUT: C:\\LINKS\\Dos tool.lnk small ooo##oo###oo##o# #ooooo##########\r"
+                "APP_STDOUT: C:\\LINKS\\Windows 3 tool.lnk <Windows 3 tool> <Shortcut> 2${win16_link_shown}\r"
                 "APP_EXIT: 0"
                 "TEST_RESULT: PASS"
             REJECT

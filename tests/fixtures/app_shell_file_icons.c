@@ -319,10 +319,71 @@ static void icon_files(void)
     extract("C:\\ICONS\\TEXT.ICO");
 }
 
+/* A file with an MZ header, and a new one of two letters after it when @p letters is given. */
+static void put_program(const char *letters)
+{
+    bytes[0] = 'M';
+    bytes[1] = 'Z';
+    if (letters != 0) {
+        put32(bytes + 0x3C, 0x40);
+        bytes[0x40] = (unsigned char) letters[0];
+        bytes[0x41] = (unsigned char) letters[1];
+        /* An NE header's resource table and the names after it: none, both past the header. */
+        put16(bytes + 0x40 + 0x24, letters[0] == 'N' ? 0x40 : 0);
+        put16(bytes + 0x40 + 0x26, letters[0] == 'N' ? 0x40 : 0);
+    }
+}
+
+/* Programs with no icon of their own, told by their bytes: what runs each. */
+static void programs(void)
+{
+    static const char com[] = "\xB8\x00\x4C\xCD\x21";
+
+    put_program(0);
+    write_file("DOS.EXE", 0x40);
+    bytes[0] = 'Z';
+    bytes[1] = 'M';
+    write_file("SWAPPED.EXE", 0x40);
+    put_program("LE");
+    write_file("EXTENDER.EXE", 0x100);
+    for (unsigned index = 0; index < sizeof(com) - 1; index++) {
+        bytes[index] = (unsigned char) com[index];
+    }
+    write_file("TOOL.COM", sizeof(com) - 1);
+    put_program(0);
+    write_file("MZ.COM", 0x40);
+    put_program("NE");
+    write_file("WIN16.EXE", 0x100);
+    put_program("NE");
+    write_file("WIN16.COM", 0x100);
+    put_program("PE");
+    write_file("WIN32.EXE", 0x100);
+    put_program("PE");
+    write_file("WIN32.COM", 0x100);
+    write_file("EMPTY.EXE", 0);
+    show("C:\\ICONS\\DOS.EXE", 0);
+    show("C:\\ICONS\\SWAPPED.EXE", 0);
+    show("C:\\ICONS\\EXTENDER.EXE", 0);
+    show("C:\\ICONS\\TOOL.COM", 0);
+    show("C:\\ICONS\\MZ.COM", 0);
+    show("C:\\ICONS\\WIN16.EXE", 0);
+    show("C:\\ICONS\\WIN16.COM", 0);
+    show("C:\\ICONS\\WIN32.EXE", 0);
+    show("C:\\ICONS\\WIN32.COM", 0);
+    show("C:\\ICONS\\EMPTY.EXE", 0);
+    /* Given its attributes, no file is read: Windows 95's one picture for a program. */
+    show("C:\\ICONS\\DOS.EXE", 1);
+    show("C:\\ICONS\\TOOL.COM", 1);
+    /* A shortcut shows its target's, with the arrow. */
+    show("C:\\LINKS\\Dos tool.lnk", 0);
+    show("C:\\LINKS\\Windows 3 tool.lnk", 0);
+}
+
 void mainCRTStartup(void)
 {
     CreateDirectoryA("C:\\ICONS", 0);
     icon_files();
+    programs();
 
     ExitProcess(0);
 }

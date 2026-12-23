@@ -27,6 +27,9 @@ REGEDIT4
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\comfile]
 @="MS-DOS Application"
 
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\comfile\DefaultIcon]
+@="C:\\WINDOWS\\SYSTEM\\shell32.dll,2"
+
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\.bat]
 @="batfile"
 

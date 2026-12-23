@@ -10,7 +10,7 @@
 
 #include "shell32.h"
 
-#include "boot_objects.h"
+#include "classify.h"
 #include "file.h"
 #include "gui_gateway.h"
 #include "icon.h"
@@ -76,6 +76,20 @@ typedef enum
     InfoFolder,
     InfoFile
 } info_kind_t;
+
+/* Where a file's icon is looked for, and what is shown where there is none. */
+typedef struct
+{
+    /* The file it is in and its index there, looked for only where @c own. */
+    char file[FILE_PATH_MAX];
+    int32_t index;
+    bool own;
+    /* Whether @c file is a program, which with no icon of its own shows what runs it. */
+    bool program;
+    /* SHELL32's own picture otherwise, and its index there. */
+    uint32_t picture;
+    int32_t shell_index;
+} IconPlace;
 
 typedef struct
 {
@@ -325,28 +339,42 @@ static int32_t shell_index(const InfoTarget *target, uint32_t flags, uint32_t *p
     return SHELL_INDEX_DOCUMENT;
 }
 
+/* A program's file, by its class, whose picture says what runs it when it has no other. */
+static bool is_program(const InfoTarget *target)
+{
+    return target->kind == InfoFile && (strcmp(target->class_name, "exefile") == 0 ||
+                                        strcmp(target->class_name, "comfile") == 0);
+}
+
 /*
  * Where a file's own icon is: its class's DefaultIcon, "%1" for a program's
- * own first icon, else a file and an index. False for none, which is the
- * shell's document picture (a program with no icon gets the shell's program
- * picture, as Windows 95's NOSUCH.EXE did, 85:526-534).
+ * own first icon, else a file and an index. None is the shell's document
+ * picture, or a program's: Windows 95's one for every program (its NOSUCH.EXE,
+ * 85:526-534), which it also names for a .COM, "shell32.dll,2".
  */
-static bool file_icon_place(const InfoTarget *target, char *file, int32_t *index_out)
+static void file_icon_place(const InfoTarget *target, IconPlace *place)
 {
     char path[FILE_PATH_MAX];
     char value[FILE_PATH_MAX];
 
-    if (target->class_name[0] == '\0') {
-        return false;
+    memcpy(place->file, target->full, strlen(target->full) + 1);
+    place->index = 0;
+    place->own = false;
+    place->program = is_program(target);
+    if (place->program) {
+        place->picture = GfxIconApplication;
+        place->shell_index = SHELL_INDEX_PROGRAM;
+    }
+    if (target->class_name[0] == '\0' || strcmp(target->class_name, "comfile") == 0) {
+        return;
     }
     class_path(path, sizeof(path), target->class_name, "\\DefaultIcon");
     if (!class_value(path, NULL, value, sizeof(value), NULL)) {
-        return false;
+        return;
     }
+    place->own = true;
     if (strcmp(value, "%1") == 0) {
-        memcpy(file, target->full, strlen(target->full) + 1);
-        *index_out = 0;
-        return true;
+        return;
     }
 
     char *comma = NULL;
@@ -369,15 +397,8 @@ static bool file_icon_place(const InfoTarget *target, char *file, int32_t *index
         }
         index = negative ? -index : index;
     }
-    memcpy(file, value, strlen(value) + 1);
-    *index_out = index;
-
-    return true;
-}
-
-static bool is_program(const InfoTarget *target)
-{
-    return target->kind == InfoFile && strcmp(target->class_name, "exefile") == 0;
+    memcpy(place->file, value, strlen(value) + 1);
+    place->index = index;
 }
 
 static bool is_link(const InfoTarget *target)
@@ -391,11 +412,10 @@ static bool find_target(const char *path, uint32_t given_attributes, bool use_gi
 /*
  * A shortcut's picture: the icon it names, else its target's own or the
  * shell's for its target (a folder's, a document's), its target read from
- * the file before the gateway. False for the shell's, which *picture_out and
- * *index_out then name.
+ * the file before the gateway. The place stays as it is for a shortcut that
+ * cannot be read or whose target is gone.
  */
-static bool link_icon_place(const InfoTarget *link_target, uint32_t flags, char *file,
-                            int32_t *index_out, uint32_t *picture_out, int32_t *shell_out)
+static void link_icon_place(const InfoTarget *link_target, uint32_t flags, IconPlace *place)
 {
     ShellLink link;
     InfoTarget pointed;
@@ -406,23 +426,45 @@ static bool link_icon_place(const InfoTarget *link_target, uint32_t flags, char 
     read_whole = read.bytes != NULL && link_read(read.bytes, read.size, &link);
     shell32_extract_done(&read);
     if (!read_whole) {
-        return false;
+        return;
     }
     if (link.icon_file[0] != '\0') {
-        memcpy(file, link.icon_file, strlen(link.icon_file) + 1);
-        *index_out = link.icon_index;
-        return true;
+        memcpy(place->file, link.icon_file, strlen(link.icon_file) + 1);
+        place->index = link.icon_index;
+        place->own = true;
+        return;
     }
     if (link.target[0] == '\0' || !find_target(link.target, 0, false, false, &pointed)) {
-        return false;
+        return;
     }
-    *shell_out = shell_index(&pointed, flags, picture_out);
-    if (pointed.kind == InfoFile && is_program(&pointed)) {
-        *picture_out = GfxIconApplication;
-        *shell_out = SHELL_INDEX_PROGRAM;
+    place->shell_index = shell_index(&pointed, flags, &place->picture);
+    if (pointed.kind == InfoFile) {
+        file_icon_place(&pointed, place);
     }
+}
 
-    return pointed.kind == InfoFile && file_icon_place(&pointed, file, index_out);
+/*
+ * The picture of a program with no icon of its own: what runs it, sorted as
+ * the loader sorts it, whatever its name says (ADR-636). Windows 95 shows its
+ * one program picture for all of them.
+ */
+static uint32_t program_picture(const ExtractRead *read)
+{
+    const uint8_t *bytes;
+    uint32_t size;
+
+    if (!shell32_extract_bytes(read, &bytes, &size)) {
+        return GfxIconApplication;
+    }
+    switch (pe_classify(bytes, size, read->name)) {
+    case PeFileDos:
+    case PeFileCom:
+        return GfxIconDosProgram;
+    case PeFileNe:
+        return GfxIconWin16Program;
+    default:
+        return GfxIconApplication;
+    }
 }
 
 /* Where the target is and what it is, looked up on its drive unless the caller said. */
@@ -586,20 +628,12 @@ bool shell32_is_link(const char *name)
 /* SHGFI_EXETYPE: 'PE' with the subsystem's version for a GUI program, 'NE', 'MZ', or 0. */
 static DWORD exe_type(const ExtractRead *read)
 {
-    const uint8_t *bytes = read->bytes;
-    uint32_t size = read->size;
+    const uint8_t *bytes;
+    uint32_t size;
 
     /* A file the boot's catalog holds is read from there, as ExtractIconA reads it. */
-    if (bytes == NULL && read->named) {
-        const BootObject *program = k32_program_named(read->name);
-
-        if (program != NULL) {
-            bytes = boot_object_data(program);
-            size = program->bytes.size;
-        }
-    }
-
-    if (bytes == NULL || size < 0x40 || bytes[0] != 'M' || bytes[1] != 'Z') {
+    if (!shell32_extract_bytes(read, &bytes, &size) || size < 0x40 || bytes[0] != 'M' ||
+        bytes[1] != 'Z') {
         return 0;
     }
 
@@ -634,7 +668,9 @@ static DWORD exe_type(const ExtractRead *read)
  *
  * A shortcut's picture is the icon it names, else its target's, with
  * SHELL32's arrow at its bottom left, and SHGFI_LINKOVERLAY lays the arrow
- * over any picture (85:258-259, 334-335, 373-374).
+ * over any picture (85:258-259, 334-335, 373-374). The index of an icon that
+ * was found is its place in its file, where Windows 95 answers the system
+ * image list's; of any other picture, SHELL32's.
  *
  * Not built (PROVISIONAL): SHGFI_SYSICONINDEX, whose answer is the system
  * image list, COMCTL32's, which this kernel's SHELL32 does not make: it
@@ -648,9 +684,7 @@ DWORD WINAPI sh32_SHGetFileInfoA(const char *pszPath, DWORD dwFileAttributes, vo
     InfoTarget target;
     SHFILEINFOA info;
     ExtractRead read;
-    char icon_file[FILE_PATH_MAX];
-    int32_t icon_index = 0;
-    bool own_icon = false;
+    IconPlace place;
 
     (void) cbFileInfo;
 
@@ -698,26 +732,29 @@ DWORD WINAPI sh32_SHGetFileInfoA(const char *pszPath, DWORD dwFileAttributes, vo
         return 0;
     }
 
-    uint32_t picture = GfxIconDocument;
-    int32_t index = shell_index(&target, uFlags, &picture);
     bool linked = (uFlags & SHGFI_ICON) != 0 && !use_given && is_link(&target);
 
-    if (target.kind == InfoFile && !use_given) {
-        own_icon = file_icon_place(&target, icon_file, &icon_index);
+    memset(&place, 0, sizeof(place));
+    place.shell_index = shell_index(&target, uFlags, &place.picture);
+    if (target.kind == InfoFile) {
+        file_icon_place(&target, &place);
     }
     if (linked) {
-        own_icon = link_icon_place(&target, uFlags, icon_file, &icon_index, &picture, &index);
+        link_icon_place(&target, uFlags, &place);
     }
-    if (target.kind == InfoFile && is_program(&target) && use_given) {
-        picture = GfxIconApplication;
-        index = SHELL_INDEX_PROGRAM;
-        /* Its own icon is still looked for, and not found (85:526-534, missx). */
-        if ((uFlags & SHGFI_ICON) != 0 && target.missing) {
+    if (use_given) {
+        /* A program's own icon is still looked for, and not found (85:526-534, missx). */
+        if ((uFlags & SHGFI_ICON) != 0 && place.program && place.own && target.missing) {
             thread_set_last_error(ERROR_FILE_NOT_FOUND);
         }
+        place.own = false;
+        place.program = false;
     }
-    if ((uFlags & SHGFI_ICON) != 0 && own_icon) {
-        shell32_extract_read(icon_file, &read);
+
+    bool reads = (uFlags & SHGFI_ICON) != 0 && (place.own || place.program);
+
+    if (reads) {
+        shell32_extract_read(place.file, &read);
     }
 
     /* Asked for its attributes, a folder is looked through for one in it (85:297, 630). */
@@ -730,21 +767,18 @@ DWORD WINAPI sh32_SHGetFileInfoA(const char *pszPath, DWORD dwFileAttributes, vo
     if ((uFlags & SHGFI_ICON) != 0) {
         uint32_t size = (uFlags & SHGFI_SMALLICON) != 0 ? 16U : 32U;
 
-        info.hIcon = own_icon ? shell32_extract_icon(&call, &read, icon_index, size) : 0;
-        if (info.hIcon == 0 && own_icon && is_program(&target)) {
-            picture = GfxIconApplication;
-            index = SHELL_INDEX_PROGRAM;
-        }
+        info.hIcon = place.own ? shell32_extract_icon(&call, &read, place.index, size) : 0;
+        info.iIcon = info.hIcon != 0 ? place.index : place.shell_index;
         if (info.hIcon == 0) {
-            info.hIcon = user32_icon_from_system_picture(&call, picture, size);
+            info.hIcon = user32_icon_from_system_picture(
+                &call, place.program ? program_picture(&read) : place.picture, size);
         }
         if (info.hIcon != 0 && (linked || (uFlags & SHGFI_LINKOVERLAY) != 0)) {
             info.hIcon = user32_icon_overlaid(&call, info.hIcon, GfxIconLink);
         }
-        info.iIcon = own_icon ? icon_index : index;
     }
     gui_gateway_leave(&call);
-    if ((uFlags & SHGFI_ICON) != 0 && own_icon) {
+    if (reads) {
         shell32_extract_done(&read);
     }
 
@@ -776,7 +810,7 @@ DWORD WINAPI sh32_SHGetFileInfoA(const char *pszPath, DWORD dwFileAttributes, vo
             info.iIcon = 0;
         } else {
             memcpy(info.szDisplayName, SHELL32_FILE, sizeof(SHELL32_FILE));
-            info.iIcon = index;
+            info.iIcon = place.shell_index;
         }
     }
     if (!process_copy_out(psfi, &info, sizeof(info))) {

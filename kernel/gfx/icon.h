@@ -67,6 +67,9 @@ typedef enum gfx_icon_id_t
     GfxIconCdrom,
     /* A batch file (SHGetFileInfoA). */
     GfxIconBatch,
+    /* A DOS program, and a 16-bit Windows program with no icon of its own (SHGetFileInfoA). */
+    GfxIconDosProgram,
+    GfxIconWin16Program,
     GfxIconCount
 } gfx_icon_id_t;
 

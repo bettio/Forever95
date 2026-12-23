@@ -87,23 +87,30 @@ static void read_done(ExtractRead *read)
     }
 }
 
+bool shell32_extract_bytes(const ExtractRead *read, const uint8_t **bytes_out, uint32_t *size_out)
+{
+    *bytes_out = read->bytes;
+    *size_out = read->size;
+    if (read->bytes == NULL && read->named) {
+        const BootObject *program = k32_program_named(read->name);
+
+        if (program != NULL) {
+            *bytes_out = boot_object_data(program);
+            *size_out = program->bytes.size;
+        }
+    }
+
+    return *bytes_out != NULL;
+}
+
 /* The file a drive held, read before the gateway, or else a boot module of that name. */
 static extract_open_t open_image(const ExtractRead *read)
 {
-    const uint8_t *bytes = read->bytes;
-    uint32_t size = read->size;
+    const uint8_t *bytes;
+    uint32_t size;
 
-    if (!read->named) {
+    if (!shell32_extract_bytes(read, &bytes, &size)) {
         return ExtractNoFile;
-    }
-    if (bytes == NULL) {
-        const BootObject *program = k32_program_named(read->name);
-
-        if (program == NULL) {
-            return ExtractNoFile;
-        }
-        bytes = boot_object_data(program);
-        size = program->bytes.size;
     }
 
     /* Told by its bytes, whatever its name (PROVISIONAL: unmeasured, B8). */
