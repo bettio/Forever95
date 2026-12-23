@@ -17,15 +17,16 @@
  *
  * On a PC started from Setup's own CD two pages come before Windows'
  * programs (ADR-603): the hard disk's, which says what Setup makes of it or
- * why it leaves it alone, and FreeDOS's (freedos_page.c). Nothing is written to
- * the disk before the copying page.
+ * why it leaves it alone, and FreeDOS's (freedos_parts.c). Nothing is written
+ * to the disk before the copying page.
  */
 
 #include "f95setup.h"
 
 #include "checklist.h"
-#include "freedos_page.h"
+#include "freedos_parts.h"
 #include "look.h"
+#include "parts_page.h"
 #include "template.h"
 
 #define TEMPLATE_WORDS 4096
@@ -90,7 +91,7 @@ static const void *make_template(void)
                         SETUP_CLASS_EDIT, wizard_state->cabinets);
     setup_template_item(&template, SS_LEFT | SS_NOPREFIX, PAGE_LEFT, 26, PAGE_WIDTH, 136,
                         SETUP_ID_LONG_TEXT, SETUP_CLASS_STATIC, "");
-    setup_freedos_page_items(&template);
+    setup_parts_page_items(&template);
     /* The progress bar is made at WM_INITDIALOG over this, a class of this program's own. */
     setup_template_item(&template, SS_LEFT, PAGE_LEFT, 84, PAGE_WIDTH, 10, SETUP_ID_PROGRESS,
                         SETUP_CLASS_STATIC, "");
@@ -226,8 +227,7 @@ static void show_page(HWND dialog, SetupState *state, setup_page_t page)
         SetDlgItemTextA(dialog, SETUP_ID_LONG_TEXT, composed);
         break;
     case SetupPageFreedos:
-        /* This page has its own text (freedos_page.c): the list starts higher than this one ends.
-         */
+        /* This page has its own text (parts_page.c): the list starts higher than this one ends. */
         break;
     case SetupPageSource:
         text = state->cd_start
@@ -263,7 +263,7 @@ static void show_page(HWND dialog, SetupState *state, setup_page_t page)
     SetDlgItemTextA(dialog, SETUP_ID_TEXT, text);
     show(dialog, SETUP_ID_TEXT, page != SetupPageDisk && page != SetupPageFreedos);
     show(dialog, SETUP_ID_LONG_TEXT, page == SetupPageDisk);
-    setup_freedos_page_show(dialog, state, page == SetupPageFreedos);
+    setup_parts_page_show(dialog, state, page == SetupPageFreedos ? &setup_freedos_parts : 0);
     for (int source = 0; source < SetupSourceCount; source++) {
         show(dialog, SETUP_ID_SOURCE_FIRST + source, page == SetupPageSource);
     }
@@ -383,9 +383,7 @@ static void init_wizard(HWND dialog, SetupState *state)
     for (int source = 0; source < SetupSourceCount; source++) {
         EnableWindow(GetDlgItem(dialog, SETUP_ID_SOURCE_FIRST + source), state->found[source]);
     }
-    if (state->cd_start) {
-        setup_freedos_page_start(dialog, state);
-    }
+    setup_parts_page_start(dialog);
     show_page(dialog, state, SetupPageWelcome);
 }
 
@@ -395,7 +393,7 @@ static void next(HWND dialog, SetupState *state)
         EndDialog(dialog, SETUP_ID_NEXT);
         return;
     }
-    if (state->page == SetupPageFreedos && !setup_freedos_page_fits(state)) {
+    if (state->page == SetupPageFreedos && !setup_parts_page_fits()) {
         setup_say("Drive C: has not enough room");
         MessageBoxA(dialog,
                     "Drive C: has not enough room for all of this. Clear the check boxes of what "
@@ -493,7 +491,7 @@ static BOOL WINAPI wizard_proc(HWND dialog, UINT message, WPARAM wparam, LPARAM 
 {
     SetupState *state = wizard_state;
 
-    if (setup_freedos_page_message(dialog, state, message, wparam, lparam)) {
+    if (setup_parts_page_message(dialog, message, wparam, lparam)) {
         return TRUE;
     }
     switch (message) {

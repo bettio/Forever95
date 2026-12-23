@@ -588,14 +588,19 @@ forever95_write_if_changed("${setup_resources}" "${setup_rc_lines}")
 forever95_build_program(
     NAME F95SETUP.EXE
     DIRECTORY setup
-    SOURCES f95setup.c background.c look.c wizard.c template.c freedos_page.c checklist.c progress.c
-            install.c files.c cabinets.c links.c components.c cab.c cab_inflate.c cab_quantum.c
-            cab_index.c media.c packages.c zip.c freedos.c disk.c target.c mbr.c fat_volume.c
-            dos/setup_ini.c dos/setup_text.c dos/setup_paths.c ../dos16/libc.c
+    SOURCES f95setup.c background.c look.c wizard.c template.c parts_page.c freedos_parts.c
+            checklist.c progress.c install.c files.c cabinets.c links.c components.c cab.c
+            cab_inflate.c cab_quantum.c cab_index.c media.c packages.c zip.c freedos.c disk.c
+            target.c mbr.c fat_volume.c dos/setup_ini.c dos/setup_text.c dos/setup_paths.c
+            ../dos16/libc.c
     RESOURCES "${setup_resources}"
     RESOURCE_INPUTS ${setup_icons}
     IMPORTS kernel32.def user32.def gdi32.def ole32.def advapi32.def
     HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/setup/f95setup.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/setup/parts_page.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/setup/freedos_parts.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/setup/checklist.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/setup/template.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/setup/components.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/setup/look.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/setup/cab.h" "${CMAKE_CURRENT_SOURCE_DIR}/setup/cab_index.h"

@@ -8,11 +8,9 @@
  * the API it calls.
  */
 
-#include "freedos_page.h"
+#include "parts_page.h"
 
 #include "checklist.h"
-#include "dos/setup_ini.h"
-#include "packages.h"
 
 /* The page in dialog units: the list, five rows high, the room, and the row's description. */
 #define PAGE_LEFT 10
@@ -48,25 +46,24 @@
 /* How far left of the wizard's edge the box opens, so that both are seen. */
 #define BOX_ASIDE 70
 
-/* What Forever95 writes besides Setup, and Windows' programs when they are taken. */
-#define ROOM_SPARE_KB 10240UL
 /* The value of the list's row for the sources, which are no group. */
 #define ROW_SOURCES 0xFFFFFFFEU
-#define SOURCES_NAME "FreeDOS's source code"
 #define SOURCES_PICTURE "SOURCES"
 #define SOURCES_ABOUT "The source code of the programs chosen."
-#define ABOUT_SIZE 128
 #define ROOM_TEXT_SIZE 24
 #define COUNT_TEXT_SIZE 96
 
-/* The page's controls, all shown and hidden together. */
+/* The pages' controls, all shown and hidden together. */
 static const WORD controls[] = {SETUP_ID_PARTS_TEXT,  SETUP_ID_PARTS,      SETUP_ID_NEEDED_LABEL,
                                 SETUP_ID_NEEDED,      SETUP_ID_FREE_LABEL, SETUP_ID_FREE,
                                 SETUP_ID_ABOUT_FRAME, SETUP_ID_ABOUT,      SETUP_ID_COUNT,
                                 SETUP_ID_DETAILS};
 
+/* What the page shown lists, and which of its groups the box is on. */
+static SetupState *page_state;
+static const SetupPartsKind *page_kind;
+static SetupPackageList *page_parts;
 static WORD box_words[BOX_WORDS];
-static SetupState *box_state;
 static DWORD box_group;
 
 /* The two lines on the room, the values' right edge the same distance from the list's. */
@@ -82,13 +79,10 @@ static void room_items(SetupTemplate *template, WORD left, WORD needed_row, WORD
                         SETUP_CLASS_STATIC, "");
 }
 
-void setup_freedos_page_items(SetupTemplate *template)
+void setup_parts_page_items(SetupTemplate *template)
 {
-    setup_template_item(
-        template, SS_LEFT, PAGE_LEFT, TEXT_ROW, PAGE_WIDTH, TEXT_HEIGHT, SETUP_ID_PARTS_TEXT,
-        SETUP_CLASS_STATIC,
-        "Click the check boxes of the parts of FreeDOS you want. A gray check means that "
-        "only some of a part's programs are installed. To choose them, click Details.");
+    setup_template_item(template, SS_LEFT, PAGE_LEFT, TEXT_ROW, PAGE_WIDTH, TEXT_HEIGHT,
+                        SETUP_ID_PARTS_TEXT, SETUP_CLASS_STATIC, "");
     setup_template_item(template, SETUP_CHECKLIST_STYLE, PAGE_LEFT, LIST_ROW, PAGE_WIDTH,
                         LIST_HEIGHT, SETUP_ID_PARTS, SETUP_CLASS_LISTBOX, "");
     room_items(template, PAGE_LEFT, NEEDED_ROW, FREE_ROW);
@@ -109,7 +103,7 @@ static const void *box_template(const char *title)
     setup_template_start(&template, box_words, WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME,
                          BOX_WIDTH, BOX_HEIGHT, title);
     setup_template_item(&template, SS_LEFT, BOX_LEFT, 7, BOX_INNER, 8, SETUP_ID_TEXT,
-                        SETUP_CLASS_STATIC, "Click the check box of each program you want.");
+                        SETUP_CLASS_STATIC, page_kind->box_text);
     setup_template_item(&template, SS_LEFT, BOX_LEFT, BOX_LIST_ROW - 10, BOX_INNER, 8,
                         SETUP_ID_PARTS_TEXT, SETUP_CLASS_STATIC, "&Components:");
     setup_template_item(&template, SETUP_CHECKLIST_STYLE | LBS_SORT, BOX_LEFT, BOX_LIST_ROW,
@@ -149,19 +143,13 @@ static void package_size_text(DWORD kilobytes, char *text)
     }
 }
 
-static DWORD room_needed(const SetupState *state)
-{
-    return setup_media_room(&state->media, state->sources, state->disk.cluster_bytes) +
-           ROOM_SPARE_KB;
-}
-
-static void show_room(HWND dialog, const SetupState *state)
+static void show_room(HWND dialog)
 {
     char text[ROOM_TEXT_SIZE];
 
-    size_text(room_needed(state), text);
+    size_text(page_kind->room(page_state), text);
     SetDlgItemTextA(dialog, SETUP_ID_NEEDED, text);
-    size_text(state->disk.free_kb, text);
+    size_text(page_state->disk.free_kb, text);
     SetDlgItemTextA(dialog, SETUP_ID_FREE, text);
 }
 
@@ -180,187 +168,182 @@ static DWORD selected_part(HWND dialog)
     return (DWORD) SendDlgItemMessageA(dialog, SETUP_ID_PARTS, LB_GETITEMDATA, (WPARAM) row, 0);
 }
 
-/* What the CD's list says of @p name, a group's or a package's. */
-static void show_about(HWND dialog, const SetupState *state, const char *name)
+static void show_about(HWND dialog, DWORD group, DWORD part)
 {
-    char about[ABOUT_SIZE] = "";
+    char about[SETUP_ABOUT_SIZE];
 
-    setup_ini_get(state->media.freedos, state->media.freedos_length, "About", name, about,
-                  sizeof(about));
+    page_kind->about(page_state, group, part, about);
     SetDlgItemTextA(dialog, SETUP_ID_ABOUT, about);
 }
 
-static void count_text(const SetupState *state, DWORD group, char *text)
+static void count_text(DWORD group, char *text)
 {
     uint32_t all;
-    uint32_t installed = setup_packages_installed(&state->media.packages, group, &all);
+    uint32_t installed = setup_packages_installed(page_parts, group, &all);
 
     wsprintfA(text, "%lu of %lu chosen", (DWORD) installed, (DWORD) all);
 }
 
-static void show_part(HWND dialog, const SetupState *state)
+static void show_part(HWND dialog)
 {
     DWORD part = selected_part(dialog);
     char count[COUNT_TEXT_SIZE] = "";
-    SetupGroup group;
 
     if (part == ROW_SOURCES) {
         SetDlgItemTextA(dialog, SETUP_ID_ABOUT, SOURCES_ABOUT);
-    } else if (setup_packages_group(state->media.freedos, state->media.freedos_length, part,
-                                    &group)) {
-        show_about(dialog, state, group.key);
-        count_text(state, part, count);
+    } else {
+        show_about(dialog, part, SETUP_PACKAGE_NONE);
+        count_text(part, count);
     }
     SetDlgItemTextA(dialog, SETUP_ID_COUNT, count);
     EnableWindow(GetDlgItem(dialog, SETUP_ID_DETAILS), part != ROW_SOURCES);
 }
 
-/* The groups in the CD's order, their packages all chosen at first, and the sources last, not. */
-void setup_freedos_page_start(HWND dialog, SetupState *state)
+void setup_parts_page_start(HWND dialog)
 {
-    const SetupMedia *media = &state->media;
+    setup_checklist_start(GetDlgItem(dialog, SETUP_ID_PARTS));
+}
+
+/* The groups in their order, and the sources last where the page has them. */
+static void fill_page(HWND dialog)
+{
     HWND list = GetDlgItem(dialog, SETUP_ID_PARTS);
     SetupGroup group;
 
-    setup_checklist_start(list);
-    for (DWORD at = 0; setup_packages_group(media->freedos, media->freedos_length, at, &group);
-         at++) {
+    SetDlgItemTextA(dialog, SETUP_ID_PARTS_TEXT, page_kind->text);
+    SendMessageA(list, LB_RESETCONTENT, 0, 0);
+    for (DWORD at = 0; page_kind->group(page_state, at, &group); at++) {
         add_row(list, group.name, at);
     }
-    add_row(list, SOURCES_NAME, ROW_SOURCES);
+    if (page_kind->sources != 0) {
+        add_row(list, page_kind->sources, ROW_SOURCES);
+    }
     SendMessageA(list, LB_SETCURSEL, 0, 0);
-    show_part(dialog, state);
+    show_part(dialog);
+    show_room(dialog);
 }
 
-void setup_freedos_page_show(HWND dialog, SetupState *state, BOOL shown)
+void setup_parts_page_show(HWND dialog, SetupState *state, const SetupPartsKind *kind)
 {
-    if (shown) {
-        show_room(dialog, state);
+    page_state = state;
+    page_kind = kind;
+    if (kind != 0) {
+        page_parts = kind->parts(state);
+        fill_page(dialog);
     }
     for (DWORD i = 0; i < sizeof(controls) / sizeof(controls[0]); i++) {
-        ShowWindow(GetDlgItem(dialog, controls[i]), shown ? SW_SHOW : SW_HIDE);
+        ShowWindow(GetDlgItem(dialog, controls[i]), kind != 0 ? SW_SHOW : SW_HIDE);
     }
 }
 
-static void draw_part(const SetupState *state, const DRAWITEMSTRUCT *item)
+static void draw_part(const DRAWITEMSTRUCT *item)
 {
-    const SetupMedia *media = &state->media;
-    DWORD cluster = state->disk.cluster_bytes;
+    const SetupMedia *media = &page_state->media;
+    DWORD cluster = page_state->disk.cluster_bytes;
     SetupRow row = {SetupChoiceNone, SOURCES_PICTURE, 0};
     char size[ROOM_TEXT_SIZE];
     SetupGroup group;
 
     if (item->itemData == ROW_SOURCES) {
-        row.choice = state->sources ? SetupChoiceAll : SetupChoiceNone;
+        row.choice = page_state->sources ? SetupChoiceAll : SetupChoiceNone;
         size_text(setup_media_room(media, TRUE, cluster) - setup_media_room(media, FALSE, cluster),
                   size);
     } else {
-        row.choice = setup_packages_choice(&media->packages, item->itemData);
-        row.picture =
-            setup_packages_group(media->freedos, media->freedos_length, item->itemData, &group)
-                ? group.key
-                : 0;
-        size_text(setup_packages_room(setup_packages_group_size(&media->packages, item->itemData),
-                                      cluster),
+        row.choice = setup_packages_choice(page_parts, item->itemData);
+        row.picture = page_kind->group(page_state, item->itemData, &group) ? group.key : 0;
+        size_text(setup_packages_room(page_kind->group_size(page_state, item->itemData), cluster),
                   size);
     }
     row.size = size;
-    setup_checklist_draw(state->instance, item, &row);
+    setup_checklist_draw(page_state->instance, item, &row);
 }
 
 /* The list and what is said below it, after a choice. */
-static void show_choice(HWND dialog, const SetupState *state)
+static void show_choice(HWND dialog)
 {
     InvalidateRect(GetDlgItem(dialog, SETUP_ID_PARTS), 0, FALSE);
-    show_room(dialog, state);
+    show_room(dialog);
 }
 
 /* The row's part taken whole, or left out if it was. */
-static void change_part(HWND dialog, SetupState *state)
+static void change_part(HWND dialog)
 {
-    SetupPackageList *packages = &state->media.packages;
     DWORD part = selected_part(dialog);
 
     if (part == ROW_SOURCES) {
-        state->sources = !state->sources;
+        page_state->sources = !page_state->sources;
     } else {
-        setup_packages_choose(packages, part,
-                              setup_packages_choice(packages, part) != SetupChoiceAll);
+        setup_packages_choose(page_parts, part,
+                              setup_packages_choice(page_parts, part) != SetupChoiceAll);
     }
-    show_choice(dialog, state);
-    show_part(dialog, state);
+    show_choice(dialog);
+    show_part(dialog);
 }
 
-/* What the box says of its selected package, and of another's need of it. */
-static void show_package(HWND dialog)
+/* What the box says of its selected part, and of another's need of it. */
+static void show_single(HWND dialog)
 {
-    const SetupPackageList *packages = &box_state->media.packages;
     DWORD index = selected_part(dialog);
-    uint32_t needed_by = setup_packages_needed_by(packages, index);
+    uint32_t needed_by = setup_packages_needed_by(page_parts, index);
     char count[COUNT_TEXT_SIZE];
 
-    show_about(dialog, box_state, packages->packages[index].name);
-    count_text(box_state, box_group, count);
+    show_about(dialog, box_group, index);
+    count_text(box_group, count);
     if (needed_by != SETUP_PACKAGE_NONE) {
         wsprintfA(count + lstrlenA(count), "; %s needs this one",
-                  packages->packages[needed_by].title);
+                  page_parts->packages[needed_by].title);
     }
     SetDlgItemTextA(dialog, SETUP_ID_COUNT, count);
 }
 
 static void init_box(HWND dialog)
 {
-    const SetupPackageList *packages = &box_state->media.packages;
     HWND list = GetDlgItem(dialog, SETUP_ID_PARTS);
     RECT wizard;
 
-    GetWindowRect(box_state->wizard, &wizard);
+    GetWindowRect(page_state->wizard, &wizard);
     SetWindowPos(dialog, 0, wizard.left > BOX_ASIDE ? wizard.left - BOX_ASIDE : 0, wizard.top, 0, 0,
                  SWP_NOSIZE | SWP_NOZORDER);
     setup_checklist_start(list);
-    for (DWORD i = 0; i < packages->count; i++) {
-        if (packages->packages[i].group == box_group) {
-            add_row(list, packages->packages[i].title, i);
+    for (DWORD i = 0; i < page_parts->count; i++) {
+        if (page_parts->packages[i].group == box_group) {
+            add_row(list, page_parts->packages[i].title, i);
         }
     }
     SendMessageA(list, LB_SETCURSEL, 0, 0);
-    show_room(dialog, box_state);
-    show_package(dialog);
+    show_room(dialog);
+    show_single(dialog);
 }
 
-static void draw_package(const DRAWITEMSTRUCT *item)
+static void draw_single(const DRAWITEMSTRUCT *item)
 {
-    const SetupPackageList *packages = &box_state->media.packages;
     char size[ROOM_TEXT_SIZE];
     SetupGroup group;
-    SetupRow row = {setup_packages_installs(packages, item->itemData) ? SetupChoiceAll
-                                                                      : SetupChoiceNone,
+    SetupRow row = {setup_packages_installs(page_parts, item->itemData) ? SetupChoiceAll
+                                                                        : SetupChoiceNone,
                     0, size};
 
-    if (setup_packages_group(box_state->media.freedos, box_state->media.freedos_length, box_group,
-                             &group)) {
+    if (page_kind->group(page_state, box_group, &group)) {
         row.picture = group.key;
     }
-    package_size_text(setup_packages_room(packages->packages[item->itemData].files,
-                                          box_state->disk.cluster_bytes),
+    package_size_text(setup_packages_room(page_parts->packages[item->itemData].files,
+                                          page_state->disk.cluster_bytes),
                       size);
-    setup_checklist_draw(box_state->instance, item, &row);
+    setup_checklist_draw(page_state->instance, item, &row);
 }
 
 static void box_command(HWND dialog, WORD id, WORD notice)
 {
-    SetupPackageList *packages = &box_state->media.packages;
-
     if (id == IDOK || id == IDCANCEL) {
         EndDialog(dialog, id);
     } else if (id == SETUP_ID_PARTS && notice == SETUP_LBN_CHECK) {
         DWORD index = selected_part(dialog);
 
-        packages->packages[index].chosen = !setup_packages_installs(packages, index);
-        show_choice(dialog, box_state);
-        show_package(dialog);
+        page_parts->packages[index].chosen = !setup_packages_installs(page_parts, index);
+        show_choice(dialog);
+        show_single(dialog);
     } else if (id == SETUP_ID_PARTS && notice == LBN_SELCHANGE) {
-        show_package(dialog);
+        show_single(dialog);
     }
 }
 
@@ -375,7 +358,7 @@ static BOOL WINAPI box_proc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
         ((MEASUREITEMSTRUCT *) lparam)->itemHeight = SETUP_ROW_HEIGHT;
         return TRUE;
     case WM_DRAWITEM:
-        draw_package((const DRAWITEMSTRUCT *) lparam);
+        draw_single((const DRAWITEMSTRUCT *) lparam);
         return TRUE;
     case WM_COMMAND:
         box_command(dialog, LOWORD(wparam), HIWORD(wparam));
@@ -385,54 +368,51 @@ static BOOL WINAPI box_proc(HWND dialog, UINT message, WPARAM wparam, LPARAM lpa
     }
 }
 
-/* The packages of the row's group, one by one; Cancel leaves them as they were. */
-static void open_box(HWND dialog, SetupState *state)
+/* The parts of the row's group, one by one; Cancel leaves them as they were. */
+static void open_box(HWND dialog)
 {
     DWORD part = selected_part(dialog);
     SetupGroup group;
 
-    if (part == ROW_SOURCES ||
-        !setup_packages_group(state->media.freedos, state->media.freedos_length, part, &group)) {
+    if (part == ROW_SOURCES || !page_kind->group(page_state, part, &group)) {
         return;
     }
-    box_state = state;
     box_group = part;
-    setup_packages_keep(&state->media.packages);
+    setup_packages_keep(page_parts);
     setup_say(group.name);
-    if (DialogBoxIndirectParamA(state->instance, box_template(group.name), dialog, box_proc, 0) !=
-        IDOK) {
-        setup_packages_put_back(&state->media.packages);
+    if (DialogBoxIndirectParamA(page_state->instance, box_template(group.name), dialog, box_proc,
+                                0) != IDOK) {
+        setup_packages_put_back(page_parts);
     }
-    show_choice(dialog, state);
-    show_part(dialog, state);
+    show_choice(dialog);
+    show_part(dialog);
     /* From the button to the list: Enter is Next again. */
     SendMessageA(dialog, WM_NEXTDLGCTL, (WPARAM) GetDlgItem(dialog, SETUP_ID_PARTS), TRUE);
 }
 
-BOOL setup_freedos_page_message(HWND dialog, SetupState *state, UINT message, WPARAM wparam,
-                                LPARAM lparam)
+BOOL setup_parts_page_message(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam)
 {
     switch (message) {
     case WM_MEASUREITEM:
         ((MEASUREITEMSTRUCT *) lparam)->itemHeight = SETUP_ROW_HEIGHT;
         return TRUE;
     case WM_DRAWITEM:
-        draw_part(state, (const DRAWITEMSTRUCT *) lparam);
+        draw_part((const DRAWITEMSTRUCT *) lparam);
         return TRUE;
     case WM_COMMAND:
         if (LOWORD(wparam) == SETUP_ID_DETAILS) {
-            open_box(dialog, state);
+            open_box(dialog);
             return TRUE;
         }
         if (LOWORD(wparam) != SETUP_ID_PARTS) {
             return FALSE;
         }
         if (HIWORD(wparam) == SETUP_LBN_CHECK) {
-            change_part(dialog, state);
+            change_part(dialog);
         } else if (HIWORD(wparam) == LBN_SELCHANGE) {
-            show_part(dialog, state);
+            show_part(dialog);
         } else if (HIWORD(wparam) == LBN_DBLCLK) {
-            open_box(dialog, state);
+            open_box(dialog);
         }
         return TRUE;
     default:
@@ -440,7 +420,7 @@ BOOL setup_freedos_page_message(HWND dialog, SetupState *state, UINT message, WP
     }
 }
 
-BOOL setup_freedos_page_fits(const SetupState *state)
+BOOL setup_parts_page_fits(void)
 {
-    return room_needed(state) <= state->disk.free_kb;
+    return page_kind->room(page_state) <= page_state->disk.free_kb;
 }

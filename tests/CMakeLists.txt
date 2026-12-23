@@ -10154,8 +10154,8 @@ if(FOREVER95_GUI)
     # become.
     set(setup_dir "${CMAKE_SOURCE_DIR}/programs/setup")
     set(setup_pages_sources pages.c)
-    foreach(source IN ITEMS wizard.c freedos_page.c checklist.c template.c background.c look.c
-            progress.c packages.c target.c mbr.c dos/setup_ini.c dos/setup_text.c dos/setup_paths.c
+    foreach(source IN ITEMS wizard.c parts_page.c freedos_parts.c checklist.c template.c
+            background.c look.c progress.c packages.c target.c mbr.c dos/setup_ini.c dos/setup_text.c dos/setup_paths.c
             ../dos16/libc.c)
         list(APPEND setup_pages_sources "../../../programs/setup/${source}")
     endforeach()
@@ -10164,7 +10164,8 @@ if(FOREVER95_GUI)
         DIRECTORY ../tests/fixtures/setup_pages
         SOURCES ${setup_pages_sources}
         IMPORTS kernel32.def user32.def gdi32.def
-        HEADERS "${setup_dir}/f95setup.h" "${setup_dir}/freedos_page.h" "${setup_dir}/checklist.h"
+        HEADERS "${setup_dir}/f95setup.h" "${setup_dir}/parts_page.h" "${setup_dir}/freedos_parts.h"
+                "${setup_dir}/checklist.h"
                 "${setup_dir}/template.h" "${setup_dir}/packages.h" "${setup_dir}/media.h"
                 "${setup_dir}/disk.h" "${setup_dir}/target.h" "${setup_dir}/look.h"
                 "${setup_dir}/dos/setup_ini.h" "${setup_dir}/dos/setup_text.h"
