@@ -943,6 +943,50 @@ uint32_t gui_window_depth(const GuiWindows *windows, const GuiWindow *window)
     return depth;
 }
 
+static bool holds(RECT rect, int32_t x, int32_t y)
+{
+    return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
+}
+
+bool gui_window_holds(const GuiWindow *window, int32_t x, int32_t y)
+{
+    return holds(window->window, x, y) &&
+           (window->shape == NULL ||
+            gui_rgn_contains(window->shape, x - window->window.left, y - window->window.top));
+}
+
+/* Keep of a region only what a window's shape holds, if it has one. */
+static void keep_shape(GuiRegion *region, const GuiWindow *window)
+{
+    if (window->shape != NULL) {
+        gui_region_intersect_shape(region, window->shape->rects, window->shape->count,
+                                   window->window.left, window->window.top);
+    }
+}
+
+/* Take out what a window covers inside @p limit: its rectangle, or its shape's. */
+static void take_out(GuiRegion *region, const GuiWindow *window, RECT limit)
+{
+    const GuiRgn *shape = window->shape;
+    RECT covered = gui_rect_intersect(window->window, limit);
+
+    if (shape == NULL) {
+        gui_region_subtract(region, covered);
+        return;
+    }
+
+    RECT box = gui_rect_offset(shape->box, window->window.left, window->window.top);
+
+    gui_region_subtract_shape(region, shape->rects, shape->count, window->window.left,
+                              window->window.top, gui_rect_intersect(box, covered));
+}
+
+void gui_window_own_region(const GuiWindow *window, RECT limit, GuiRegion *region_out)
+{
+    gui_region_init(region_out, gui_rect_intersect(window->window, limit));
+    keep_shape(region_out, window);
+}
+
 /* Take out every shown sibling stacked above @p window. */
 static void subtract_siblings_above(GuiWindows *windows, const GuiWindow *window, GuiRegion *region)
 {
@@ -953,7 +997,7 @@ static void subtract_siblings_above(GuiWindows *windows, const GuiWindow *window
             return;
         }
         if (above->parent == window->parent && gui_window_shown(windows, above)) {
-            gui_region_subtract(region, above->window);
+            take_out(region, above, above->window);
         }
     }
 }
@@ -983,7 +1027,11 @@ void gui_window_visible_region_flags(GuiWindows *windows, const GuiWindow *windo
         rect = gui_rect_intersect(rect, parent->client);
     }
 
-    gui_region_init(region_out, rect);
+    gui_window_own_region(window, rect, region_out);
+    for (const GuiWindow *parent = gui_window_parent(windows, node); parent != NULL;
+         parent = gui_window_parent(windows, parent)) {
+        keep_shape(region_out, parent);
+    }
 
     while (node->parent != 0) {
         bool siblings = node == window && explicit ? (flags & GUI_VISIBLE_SIBLINGS) != 0
@@ -1002,7 +1050,7 @@ void gui_window_visible_region_flags(GuiWindows *windows, const GuiWindow *windo
             break;
         }
         if (above->visible) {
-            gui_region_subtract(region_out, above->window);
+            take_out(region_out, above, above->window);
         }
     }
 
@@ -1020,15 +1068,10 @@ void gui_window_visible_region_flags(GuiWindows *windows, const GuiWindow *windo
              * client on each side and one below it).
              */
             if (child->visible) {
-                gui_region_subtract(region_out, gui_rect_intersect(child->window, window->client));
+                take_out(region_out, child, window->client);
             }
         }
     }
-}
-
-static bool holds(RECT rect, int32_t x, int32_t y)
-{
-    return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
 }
 
 /* The deepest child of @p found that holds the point, or @p found itself. */
@@ -1043,7 +1086,7 @@ static GuiWindow *descend(GuiWindows *windows, GuiWindow *found, int32_t x, int3
             if (child == NULL) {
                 break;
             }
-            if (child->visible && holds(child->window, x, y)) {
+            if (child->visible && gui_window_holds(child, x, y)) {
                 hit = child;
             }
         }
@@ -1066,7 +1109,7 @@ GuiWindow *gui_window_from_point(GuiWindows *windows, int32_t x, int32_t y)
     for (uint32_t depth = 0; depth < windows->order_len && found == NULL; depth++) {
         GuiWindow *window = &windows->storage[windows->order[depth]];
 
-        if (window->visible && holds(window->window, x, y)) {
+        if (window->visible && gui_window_holds(window, x, y)) {
             found = window;
         }
     }
@@ -1093,7 +1136,7 @@ GuiWindow *gui_window_below_at(GuiWindows *windows, const GuiWindow *window, int
             below = true;
             continue;
         }
-        if (below && sibling->visible && holds(sibling->window, x, y)) {
+        if (below && sibling->visible && gui_window_holds(sibling, x, y)) {
             return (sibling->style & WS_DISABLED) != 0 ? NULL : descend(windows, sibling, x, y);
         }
     }
@@ -1107,7 +1150,7 @@ void gui_window_desktop_region(GuiWindows *windows, RECT area, RECT screen, GuiR
         const GuiWindow *window = &windows->storage[windows->order[depth]];
 
         if (window->visible) {
-            gui_region_subtract(region_out, window->window);
+            take_out(region_out, window, window->window);
         }
     }
 }

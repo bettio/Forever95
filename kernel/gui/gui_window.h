@@ -16,6 +16,7 @@ extern "C" {
 
 #include "gui_mdi.h"
 #include "gui_region.h"
+#include "gui_rgn.h"
 #include "gui_scrollbar.h"
 #include "gui_text_store.h"
 #include "object_pool.h"
@@ -180,6 +181,15 @@ typedef struct GuiWindow
      * (run 11's SHOTSW14).
      */
     RECT frame_own;
+    /*
+     * The shape SetWindowRgn gave it, in its own coordinates, and the window
+     * system's name for that shape's rectangles; NULL and 0 while it shows
+     * whole. The program's region object goes with the shape, and is
+     * remembered for that.
+     */
+    const GuiRgn *shape;
+    uint32_t shape_region;
+    uint32_t shape_object;
     /* The text, when it fits; empty while text_run holds a longer one (gui_window_text). */
     char title[GUI_WINDOW_TITLE_SIZE];
     GuiTextRun text_run;
@@ -747,10 +757,22 @@ GuiWindow *gui_window_at_depth(GuiWindows *windows, uint32_t depth);
 uint32_t gui_window_depth(const GuiWindows *windows, const GuiWindow *window);
 
 /**
+ * @brief Whether a window is at a point of the screen: in its rectangle, and in its shape
+ */
+bool gui_window_holds(const GuiWindow *window, int32_t x, int32_t y);
+
+/**
+ * @brief What a window would show inside @p limit with nothing over it: its
+ *        rectangle there, or its shape's part of it
+ */
+void gui_window_own_region(const GuiWindow *window, RECT limit, GuiRegion *region_out);
+
+/**
  * @brief What of a window can be seen: its rectangle on the screen, less
  *        every visible window above it
  *
- * A child is also kept inside every parent's client area. Siblings above it
+ * A window with a shape shows, and covers, only what the shape holds. A
+ * child is also kept inside every parent's client area. Siblings above it
  * are taken out when it has WS_CLIPSIBLINGS, and its own children when it
  * has WS_CLIPCHILDREN; otherwise it draws over them, as Windows 95's do, and
  * they repaint. Empty for a window that is not shown. Computed afresh on

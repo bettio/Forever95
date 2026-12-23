@@ -358,12 +358,34 @@ typedef struct User32Repairs
 {
     uint32_t hwnds[USER32_REPAIRS];
     uint32_t count;
+    /*
+     * The area uncovered as a region, when it was no rectangle: what the
+     * windows' frames are told of, freed once they are, or with the call; 0
+     * otherwise.
+     */
+    uint32_t exact;
 } User32Repairs;
 
 /**
  * @brief As user32_uncover, the caller's windows to repair added to @p repairs and not repaired
  */
 void user32_uncover_into(const GuiCall *call, RECT area, uint32_t gone, User32Repairs *repairs);
+
+/*
+ * As user32_uncover and user32_uncover_into, for the shape of an area: exactly
+ * the region's rectangles are owed. The region is theirs from then on.
+ */
+void user32_uncover_region(const GuiCall *call, uint32_t region, uint32_t gone);
+void user32_uncover_region_into(const GuiCall *call, uint32_t region, uint32_t gone,
+                                User32Repairs *repairs);
+
+/*
+ * What a window that went leaves of the part @p owed of it: all of that, or
+ * what its shape held there. Nothing for an empty part.
+ */
+void user32_uncover_window(const GuiCall *call, const GuiWindow *window, RECT owed);
+void user32_uncover_window_into(const GuiCall *call, const GuiWindow *window, RECT owed,
+                                User32Repairs *repairs);
 
 /* As user32_uncover_into(), for a window that went under every other as it moved. */
 void user32_uncover_lowered_into(const GuiCall *call, RECT area, uint32_t gone,
@@ -374,7 +396,7 @@ void user32_repairs_add(User32Repairs *repairs, uint32_t hwnd);
 /**
  * @brief Each window's frame and background drawn, in the order they were added
  */
-void user32_repairs_run(const GuiCall *call, const User32Repairs *repairs);
+void user32_repairs_run(const GuiCall *call, User32Repairs *repairs);
 
 /* Whether a window owes a paint of all of itself, whatever it has been told since. */
 bool user32_owes_whole(const GuiWindow *window);
@@ -1126,6 +1148,24 @@ uint32_t user32_update_take(GuiWindow *window);
 
 /* Every window of a process gives back its update region, before the process's windows go. */
 void user32_update_release_owner(uint32_t pid);
+
+/*
+ * A window's shape (shape.c, SetWindowRgn): the part of @p place it holds with
+ * the window there, in screen coordinates, as a new region of the caller's
+ * (all of @p place for a window with none; 0 when none can be had). A window
+ * that goes gives back its shape and the program's region object with it.
+ */
+uint32_t user32_shape_at(const GuiWindow *window, RECT place);
+void user32_shape_forget(GuiWindow *window);
+void user32_shape_release_owner(uint32_t pid);
+
+/*
+ * A window's frame changed in place, as SWP_FRAMECHANGED alone asks: the
+ * window asked and its frame calculated, whose answer is not taken, and once
+ * it is done, the window told.
+ */
+void user32_ask_in_place(const GuiCall *call, uint32_t hwnd, uint32_t flags);
+void user32_tell_in_place(const GuiCall *call, uint32_t hwnd, uint32_t flags);
 
 /*
  * WM_NCPAINT's region for a frame owed by part (paint.c): a region object of

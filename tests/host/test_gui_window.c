@@ -1057,6 +1057,125 @@ static void test_set_parent(void)
                                               gui_window_parent(&windows, p) == m);
 }
 
+/* A field small enough to look at every pixel of it. */
+#define FIELD_WIDTH 64
+#define FIELD_HEIGHT 48
+
+/* A triangle down to the right, a column narrower at each row, and an area with a hole. */
+#define TRIANGLE_ROWS 24
+
+static RECT triangle_rects[TRIANGLE_ROWS];
+static RECT ring_rects[] = {{0, 0, 20, 4}, {0, 4, 4, 16}, {16, 4, 20, 16}, {0, 16, 20, 20}};
+static GuiRgn triangle = {triangle_rects, TRIANGLE_ROWS, TRIANGLE_ROWS, {0, 0, 24, 24}};
+static GuiRgn ring = {ring_rects, 4, 4, {0, 0, 20, 20}};
+
+/* Whether a window and every parent of it let it show at a point, whatever lies over it. */
+static bool lets_show(const GuiWindow *window, int32_t x, int32_t y)
+{
+    for (const GuiWindow *parent = gui_window_parent(&windows, window); parent != NULL;
+         parent = gui_window_parent(&windows, parent)) {
+        if (!gui_window_holds(parent, x, y) || x < parent->client.left ||
+            x >= parent->client.right || y < parent->client.top || y >= parent->client.bottom) {
+            return false;
+        }
+    }
+
+    return gui_window_holds(window, x, y);
+}
+
+/*
+ * Whether the visible region of @p window holds exactly the pixels where it
+ * shows and none of @p over, the windows on it that it does not draw through,
+ * does.
+ */
+static bool shows_beside(const GuiWindow *window, GuiWindow *const *over, uint32_t count)
+{
+    GuiRegion region;
+
+    gui_window_visible_region(&windows, window, (RECT) {0, 0, FIELD_WIDTH, FIELD_HEIGHT}, &region);
+    for (int32_t y = 0; y < FIELD_HEIGHT; y++) {
+        for (int32_t x = 0; x < FIELD_WIDTH; x++) {
+            bool expected = lets_show(window, x, y);
+
+            for (uint32_t index = 0; index < count; index++) {
+                expected = expected && !lets_show(over[index], x, y);
+            }
+            if (gui_region_contains(&region, x, y) != expected) {
+                return false;
+            }
+        }
+    }
+
+    return region.dropped == 0;
+}
+
+/* A window with a shape shows, covers and is found only where the shape has pixels. */
+static void test_shapes(void)
+{
+    GuiRegion region;
+
+    for (int32_t row = 0; row < TRIANGLE_ROWS; row++) {
+        triangle_rects[row] = (RECT) {row, row, TRIANGLE_ROWS, row + 1};
+    }
+    gui_windows_init(&windows);
+
+    GuiWindow *below = shown(PID_A, (RECT) {0, 0, 40, 40});
+    GuiWindow *shaped = shown(PID_B, (RECT) {10, 8, 34, 32});
+
+    below->client = below->window;
+    below->style = WS_CLIPCHILDREN;
+    shaped->client = (RECT) {12, 12, 34, 32};
+    shaped->shape = &triangle;
+
+    host_expect("a window is where its shape is",
+                gui_window_holds(shaped, 10, 8) && gui_window_holds(shaped, 33, 31) &&
+                    !gui_window_holds(shaped, 10, 9) && !gui_window_holds(shaped, 34, 8));
+    host_expect("it shows its shape", shows_beside(shaped, NULL, 0));
+    host_expect("the one below shows beside it", shows_beside(below, &shaped, 1));
+    host_expect("a click on the shape is its own",
+                gui_window_from_point(&windows, 33, 31) == shaped);
+    host_expect("and beside it goes below", gui_window_from_point(&windows, 10, 31) == below);
+
+    GuiWindow *child = child_of(shaped, (RECT) {12, 12, 30, 30}, WS_CLIPSIBLINGS);
+    GuiWindow *ringed = child_of(below, (RECT) {2, 2, 22, 22}, WS_CLIPSIBLINGS);
+
+    host_expect("its shape cuts its children too", shows_beside(child, NULL, 0));
+    host_expect("a click there goes below as well",
+                gui_window_from_point(&windows, 12, 20) == ringed);
+
+    ringed->shape = &ring;
+    host_expect("a child has a shape of its own", shows_beside(ringed, &shaped, 1));
+
+    GuiWindow *over[] = {shaped, ringed};
+
+    host_expect("its parent shows through the hole", shows_beside(below, over, 2));
+    host_expect("a click in the hole is the parent's",
+                gui_window_from_point(&windows, 9, 15) == below &&
+                    gui_window_from_point(&windows, 3, 3) == ringed);
+
+    GuiWindow *under = child_of(below, (RECT) {0, 0, 30, 30}, WS_CLIPSIBLINGS);
+
+    host_expect("so does a sibling under it", shows_beside(under, over, 2));
+    host_expect("which the hole's click finds",
+                gui_window_below_at(&windows, ringed, 9, 15) == under &&
+                    gui_window_from_point(&windows, 9, 15) == under);
+
+    gui_window_own_region(shaped, (RECT) {0, 0, 20, FIELD_HEIGHT}, &region);
+    host_expect("what is its own inside a limit",
+                gui_region_contains(&region, 10, 8) && !gui_region_contains(&region, 20, 8) &&
+                    !gui_region_contains(&region, 10, 9) && gui_region_contains(&region, 19, 17));
+
+    gui_window_desktop_region(&windows, (RECT) {30, 0, 64, 48}, (RECT) {0, 0, 64, 48}, &region);
+    host_expect("the desktop shows past them all",
+                gui_region_contains(&region, 40, 8) && !gui_region_contains(&region, 39, 8));
+    gui_window_raise(&windows, shaped);
+    below->visible = false;
+    gui_window_desktop_region(&windows, (RECT) {0, 0, 64, 48}, (RECT) {0, 0, 64, 48}, &region);
+    host_expect("and beside the shape with nothing below it",
+                gui_region_contains(&region, 10, 9) && !gui_region_contains(&region, 10, 8) &&
+                    !gui_region_contains(&region, 33, 31));
+}
+
 void test_gui_window(void)
 {
     test_class_scope();
@@ -1082,4 +1201,5 @@ void test_gui_window(void)
     test_box_sizes();
     test_set_parent();
     test_below_at();
+    test_shapes();
 }

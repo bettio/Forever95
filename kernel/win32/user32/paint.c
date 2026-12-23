@@ -270,13 +270,17 @@ bool user32_dc_visible(const GuiDc *dc, RECT limit, GuiRegion *region_out)
     return true;
 }
 
-uint32_t user32_frame_region(GuiWindow *window)
+/* The frame's region, @p exact in it when that is all that made the frame owed. */
+static uint32_t frame_region(GuiWindow *window, uint32_t exact)
 {
     RECT area = gui_rect_is_empty(window->frame_area) ? window->window : window->frame_area;
+    const GuiRgn *made_owed = user32_region(exact);
     uint32_t region = user32_region_new();
     uint32_t handle = 0;
 
-    if (region != 0 && user32_region_set_rect(region, area)) {
+    if (region != 0 && (made_owed != NULL && gui_rect_equal(made_owed->box, area)
+                            ? user32_region_copy_rgn(region, made_owed)
+                            : user32_region_set_rect(region, area))) {
         handle = gui_gdi_create_region(&user32_desktop()->gdi, window->owner_pid, region);
     }
     if (handle == 0) {
@@ -286,6 +290,11 @@ uint32_t user32_frame_region(GuiWindow *window)
     window->frame_area = (RECT) {0, 0, 0, 0};
 
     return handle;
+}
+
+uint32_t user32_frame_region(GuiWindow *window)
+{
+    return frame_region(window, 0);
 }
 
 void user32_frame_region_done(uint32_t region)
@@ -467,7 +476,9 @@ void user32_invalidate(GuiWindow *window, RECT area, bool erase, bool children)
     }
     if (!gui_rect_is_empty(part)) {
         user32_update_add(window, gui_rect_offset(part, -window->client.left, -window->client.top));
-        window->update_erase = window->update_erase || erase;
+        /* A part its shape has nothing of owes nothing, an erase neither. */
+        window->update_erase =
+            window->update_erase || (erase && !gui_rect_is_empty(window->update));
     }
 
     if (!children) {
@@ -1374,7 +1385,7 @@ void user32_end_paint(const GuiCall *call, uint32_t hdc)
  * sits on: what it owes stays owed for its own BeginPaint, and its thread is
  * told to look (ADR-077; no test makes such a child yet).
  */
-void user32_repair_now(const GuiCall *call, uint32_t hwnd)
+static void repair(const GuiCall *call, uint32_t hwnd, uint32_t exact)
 {
     GuiWindow *window = user32_window(hwnd);
 
@@ -1392,7 +1403,7 @@ void user32_repair_now(const GuiCall *call, uint32_t hwnd)
     }
 
     if (window != NULL && (window->frame_whole || window->frame_dirty)) {
-        uint32_t region = window->frame_whole ? 1 : user32_frame_region(window);
+        uint32_t region = window->frame_whole ? 1 : frame_region(window, exact);
 
         window->frame_whole = false;
         window->frame_dirty = false;
@@ -1409,6 +1420,11 @@ void user32_repair_now(const GuiCall *call, uint32_t hwnd)
     if (window != NULL && window->update_erase) {
         (void) user32_erase(call, hwnd);
     }
+}
+
+void user32_repair_now(const GuiCall *call, uint32_t hwnd)
+{
+    repair(call, hwnd, 0);
 }
 
 /* Whether @p window is @p ancestor or sits on it. */
@@ -1472,7 +1488,7 @@ void user32_repairs_add(User32Repairs *repairs, uint32_t hwnd)
  * Windows 95 tells them (GALLERY: its pages, under the tab control, drawn
  * after it, a page's progress bars last).
  */
-void user32_repairs_run(const GuiCall *call, const User32Repairs *repairs)
+void user32_repairs_run(const GuiCall *call, User32Repairs *repairs)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     uint32_t ordered[USER32_REPAIRS];
@@ -1490,8 +1506,10 @@ void user32_repairs_run(const GuiCall *call, const User32Repairs *repairs)
     }
 
     for (uint32_t index = 0; index < count; index++) {
-        user32_repair_now(call, ordered[index]);
+        repair(call, ordered[index], repairs->exact);
     }
+    user32_region_free(repairs->exact);
+    repairs->exact = 0;
 }
 
 /*
@@ -1566,14 +1584,16 @@ static void owe_share(const GuiCall *call, GuiWindow *window, uint32_t area, boo
 typedef struct ShareTurn
 {
     uint32_t left;
+    uint32_t beside;
     bool whole;
 } ShareTurn;
 
+/* Without a region nothing can be said to be taken, so the turns go on: too much is drawn then. */
 static bool anything_left(uint32_t region)
 {
     const GuiRgn *rgn = user32_region(region);
 
-    return rgn != NULL && rgn->count != 0U;
+    return rgn == NULL || rgn->count != 0U;
 }
 
 static uint32_t rect_pixels(RECT rect)
@@ -1599,25 +1619,145 @@ static bool hides_those_below(GuiWindows *windows, const GuiWindow *window)
     return (window->style & WS_CLIPSIBLINGS) != 0U && (parent->style & WS_CLIPCHILDREN) != 0U;
 }
 
-static bool begin_turn(ShareTurn *turn, RECT share, uint32_t area, bool whole)
+static void free_split(const ShareTurn *turn)
+{
+    if (turn->beside != 0U) {
+        user32_region_free(turn->left);
+        user32_region_free(turn->beside);
+    }
+}
+
+static uint32_t split_by_shape(ShareTurn *turn, const GuiWindow *window, RECT share, uint32_t area)
+{
+    uint32_t inside = user32_shape_at(window, window->window);
+    uint32_t beside = 0U;
+
+    /* The shape comes for the whole rectangle, but what it fills outside the share is neither
+       owed nor taken and must not count as left. */
+    if (inside != 0U && user32_region_combine_rect(inside, share, GUI_RGN_AND)) {
+        beside = user32_region_new();
+    }
+
+    /* The area itself stays as it is until the turn ends, so that a failure here can still
+       fall back to the rectangle. */
+    if (beside != 0U && user32_region_combine(beside, area, inside, GUI_RGN_DIFF)) {
+        uint32_t shape_pixels = pixels_inside(inside, share);
+
+        if (user32_region_combine(inside, area, inside, GUI_RGN_AND)) {
+            turn->left = inside;
+            turn->beside = beside;
+            return shape_pixels;
+        }
+    }
+
+    if (beside != 0U) {
+        user32_region_free(beside);
+    }
+    if (inside != 0U) {
+        user32_region_free(inside);
+    }
+
+    return rect_pixels(share);
+}
+
+static bool begin_turn(ShareTurn *turn, const GuiWindow *window, RECT share, uint32_t area,
+                       bool whole)
 {
     turn->left = area;
+    turn->beside = 0U;
     turn->whole = whole;
-    if (gui_rect_is_empty(share) || !anything_left(area)) {
+    if (gui_rect_is_empty(share)) {
         return false;
     }
 
-    uint32_t full = rect_pixels(share);
-    bool owes = full != 0U;
+    uint32_t full;
 
-    if (owes && !whole) {
+    if (window->shape_region != 0U) {
+        full = split_by_shape(turn, window, share, area);
+    } else {
+        full = rect_pixels(share);
+    }
+
+    /* Inside a window that owes all of itself nothing is asked about what is left, nor whether
+       a shape fills anything: the turns would have ended already if this one were not due. */
+    bool owes = true;
+
+    if (!whole) {
         uint32_t left = pixels_inside(turn->left, share);
 
         turn->whole = left == full;
-        owes = left != 0U;
+        owes = full != 0U && left != 0U;
+    }
+    if (!owes) {
+        free_split(turn);
     }
 
     return owes;
+}
+
+static void end_turn(const ShareTurn *turn, uint32_t area)
+{
+    /* Should either fail, the area keeps what was taken: windows below then draw too much, which
+       is harmless, and never too little. */
+    if (turn->beside != 0U &&
+        user32_region_combine(turn->beside, turn->left, turn->beside, GUI_RGN_OR)) {
+        (void) user32_region_combine(area, turn->beside, 0U, GUI_RGN_COPY);
+    }
+    free_split(turn);
+}
+
+static bool give_turn(const GuiCall *call, GuiWindow *window, RECT share, uint32_t area, bool whole,
+                      bool framed);
+
+static bool give_turns_inside(const GuiCall *call, const GuiWindow *window, RECT share,
+                              const ShareTurn *turn)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    /*
+     * The share is already cut to what can show, so the limits from further up reach the
+     * children through it.
+     */
+    RECT within = gui_rect_intersect(share, window->client);
+    bool goes_on = true;
+
+    for (uint32_t depth = 0U; goes_on; depth++) {
+        GuiWindow *child = gui_window_child_at(windows, window, depth);
+
+        if (child == NULL) {
+            break;
+        }
+        if (child->visible) {
+            goes_on = give_turn(call, child, gui_rect_intersect(child->window, within), turn->left,
+                                turn->whole, true);
+        }
+    }
+
+    return goes_on;
+}
+
+static bool finish_turn(const ShareTurn *turn, const GuiWindow *window, RECT share, uint32_t area,
+                        bool goes_on)
+{
+    bool takes = hides_those_below(&user32_desktop()->windows, window);
+
+    if (takes) {
+        /*
+         * With a shape, only pixels of the shape are in this region, so the rectangle takes
+         * nothing beside it.
+         */
+        (void) user32_region_combine_rect(turn->left, share, GUI_RGN_DIFF);
+    }
+    end_turn(turn, area);
+
+    /*
+     * An end of the turns inside a shape concerns only the shape's own part, so the area around
+     * it has to be asked afresh.
+     */
+    if (takes || turn->beside != 0U) {
+        goes_on = anything_left(area);
+    }
+
+    return goes_on;
 }
 
 /*
@@ -1628,64 +1768,51 @@ static bool begin_turn(ShareTurn *turn, RECT share, uint32_t area, bool whole)
  * window takes is gone for those below it and for its parent (Q40MDI, mk_b:
  * nothing is erased behind a new child). A child takes nothing if it does not
  * clip its siblings (Q32SBAR, showbar; Q48CCA, updown) or its parent does not
- * clip its children, and a transparent window never does. Answers whether some
- * of the area is left.
+ * clip its children, and a transparent window never does. Answers whether the
+ * turns go on: they end when nothing is left after a window that takes its
+ * share or has a shape, and not merely because nothing is left.
  */
 static bool give_turn(const GuiCall *call, GuiWindow *window, RECT share, uint32_t area, bool whole,
                       bool framed)
 {
     ShareTurn turn;
 
-    if (!begin_turn(&turn, share, area, whole)) {
-        return anything_left(area);
+    if (!begin_turn(&turn, window, share, area, whole)) {
+        return true;
     }
 
-    GuiWindows *windows = &user32_desktop()->windows;
     bool clips_children = (window->style & WS_CLIPCHILDREN) != 0U;
+    bool goes_on = true;
 
-    if (!clips_children) {
-        owe_share(call, window, turn.left, turn.whole, framed);
-    }
+    /*
+     * The window and those inside it each come once, and the style only settles who is first.
+     * If the turns end inside, a window that waited for its children owes nothing more.
+     */
+    for (uint32_t step = 0U; goes_on && step < 2U; step++) {
+        bool inside = (step == 0U) == clips_children;
 
-    /* The share is already cut to what can show, so the limits from further up reach the
-       children through it. */
-    RECT within = gui_rect_intersect(share, window->client);
-
-    for (uint32_t depth = 0U; anything_left(turn.left); depth++) {
-        GuiWindow *child = gui_window_child_at(windows, window, depth);
-
-        if (child == NULL) {
-            break;
-        }
-        if (child->visible) {
-            (void) give_turn(call, child, gui_rect_intersect(child->window, within), turn.left,
-                             turn.whole, true);
+        if (inside) {
+            goes_on = give_turns_inside(call, window, share, &turn);
+        } else {
+            owe_share(call, window, turn.left, turn.whole, framed);
         }
     }
 
-    if (clips_children && anything_left(turn.left)) {
-        owe_share(call, window, turn.left, turn.whole, framed);
-    }
-
-    if (hides_those_below(windows, window)) {
-        (void) user32_region_combine_rect(turn.left, share, GUI_RGN_DIFF);
-    }
-
-    return anything_left(area);
+    return finish_turn(&turn, window, share, area, goes_on);
 }
 
 /* The same for a window by itself, its share what lies in @p within. */
 static bool give_area(const GuiCall *call, GuiWindow *window, RECT within, uint32_t area,
                       bool whole, bool framed)
 {
-    RECT share = gui_rect_intersect(window->window, within);
-
-    return give_turn(call, window, share, area, whole, framed);
+    return give_turn(call, window, gui_rect_intersect(window->window, within), area, whole, framed);
 }
 
 void user32_share_out(const GuiCall *call, GuiWindow *window, uint32_t area)
 {
-    RECT share = within_parents(&user32_desktop()->windows, window, window->client);
+    /* A program can answer with a client larger than its window, and nothing shows outside that. */
+    RECT inner = gui_rect_intersect(window->client, window->window);
+    RECT share = within_parents(&user32_desktop()->windows, window, inner);
 
     (void) give_turn(call, window, share, area, false, false);
 }
@@ -1898,12 +2025,62 @@ void user32_uncover(const GuiCall *call, RECT area, uint32_t gone)
     user32_repairs_run(call, &repairs);
 }
 
-static void uncover_into(const GuiCall *call, RECT area, uint32_t gone, bool lowered,
-                         User32Repairs *repairs);
+static void uncover_into(const GuiCall *call, RECT area, uint32_t exact, uint32_t gone,
+                         bool lowered, User32Repairs *repairs);
 
 void user32_uncover_into(const GuiCall *call, RECT area, uint32_t gone, User32Repairs *repairs)
 {
-    uncover_into(call, area, gone, false, repairs);
+    uncover_into(call, area, 0, gone, false, repairs);
+}
+
+void user32_uncover_region_into(const GuiCall *call, uint32_t region, uint32_t gone,
+                                User32Repairs *repairs)
+{
+    const GuiRgn *area = user32_region(region);
+
+    if (area != NULL && area->count != 0) {
+        uncover_into(call, area->box, region, gone, false, repairs);
+    }
+    /* Two areas at once are told as the box of both. */
+    if (repairs->exact == 0) {
+        repairs->exact = region;
+        user32_region_with_call(region, true);
+    } else {
+        user32_region_free(region);
+    }
+}
+
+void user32_uncover_region(const GuiCall *call, uint32_t region, uint32_t gone)
+{
+    User32Repairs repairs = {.count = 0};
+
+    user32_uncover_region_into(call, region, gone, &repairs);
+    user32_repairs_run(call, &repairs);
+}
+
+void user32_uncover_window_into(const GuiCall *call, const GuiWindow *window, RECT owed,
+                                User32Repairs *repairs)
+{
+    uint32_t shape = window->shape_region != 0 ? user32_shape_at(window, window->window) : 0;
+
+    if (gui_rect_is_empty(owed)) {
+        user32_region_free(shape);
+        return;
+    }
+    if (shape != 0 && user32_region_combine_rect(shape, owed, GUI_RGN_AND)) {
+        user32_uncover_region_into(call, shape, window->hwnd, repairs);
+        return;
+    }
+    user32_region_free(shape);
+    user32_uncover_into(call, owed, window->hwnd, repairs);
+}
+
+void user32_uncover_window(const GuiCall *call, const GuiWindow *window, RECT owed)
+{
+    User32Repairs repairs = {.count = 0};
+
+    user32_uncover_window_into(call, window, owed, &repairs);
+    user32_repairs_run(call, &repairs);
 }
 
 /*
@@ -1913,7 +2090,7 @@ void user32_uncover_into(const GuiCall *call, RECT area, uint32_t gone, User32Re
 void user32_uncover_lowered_into(const GuiCall *call, RECT area, uint32_t gone,
                                  User32Repairs *repairs)
 {
-    uncover_into(call, area, gone, true, repairs);
+    uncover_into(call, area, 0, gone, true, repairs);
 }
 
 /*
@@ -1941,8 +2118,23 @@ static void leave_out_siblings_above(GuiWindows *windows, const GuiWindow *gone,
     }
 }
 
-static void uncover_into(const GuiCall *call, RECT area, uint32_t gone, bool lowered,
-                         User32Repairs *repairs)
+/* What the region @p exact holds of the pieces @p shown: a new region, or 0 if it cannot be had. */
+static uint32_t shown_of(const GuiRegion *shown, uint32_t exact)
+{
+    uint32_t region = user32_region_new();
+
+    if (region != 0 && (!user32_region_from_pieces(region, shown->rects, shown->count) ||
+                        !user32_region_combine(region, region, exact, GUI_RGN_AND))) {
+        user32_region_free(region);
+        return 0;
+    }
+
+    return region;
+}
+
+/* @p area, or of it only what the region @p exact holds when there is one. */
+static void uncover_into(const GuiCall *call, RECT area, uint32_t exact, uint32_t gone,
+                         bool lowered, User32Repairs *repairs)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     GuiWindowList uncovered;
@@ -1990,11 +2182,25 @@ static void uncover_into(const GuiCall *call, RECT area, uint32_t gone, bool low
         if (gone_window != NULL) {
             leave_out_siblings_above(windows, gone_window, &shown);
         }
-        if (gui_region_is_empty(&shown)) {
+
+        uint32_t part = exact != 0 ? shown_of(&shown, exact) : 0;
+        const GuiRgn *parts = user32_region(part);
+
+        if (parts != NULL ? parts->count == 0 : gui_region_is_empty(&shown)) {
+            user32_region_free(part);
             continue;
         }
 
-        user32_invalidate(window, gui_region_bounds(&shown), true, false);
+        for (uint32_t index = 0; parts != NULL && index < parts->count; index++) {
+            user32_invalidate(window, parts->rects[index], true, false);
+        }
+        if (parts == NULL) {
+            user32_invalidate(window, gui_region_bounds(&shown), true, false);
+        }
+
+        bool in_parts = parts != NULL && parts->count > 1;
+
+        user32_region_free(part);
 
         /*
          * A top-level window the area held whole has its whole frame drawn
@@ -2005,7 +2211,7 @@ static void uncover_into(const GuiCall *call, RECT area, uint32_t gone, bool low
         gui_region_subtract(&frame, window->client);
         RECT held = gui_rect_intersect(area, window->window);
 
-        if (window->parent == 0 && held.left == window->window.left &&
+        if (window->parent == 0 && !in_parts && held.left == window->window.left &&
             held.top == window->window.top && held.right == window->window.right &&
             held.bottom == window->window.bottom) {
             window->frame_whole = true;

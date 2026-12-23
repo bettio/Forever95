@@ -77,6 +77,10 @@ set(FOREVER95_W95T_REJECT
 #          guest: Windows 95's PATH for Q98REG's FindExecutableA. The file is
 #          read whole, as a PATH's semicolons would split a CMake list. Needs
 #          DISK.
+#   PAGE_ZERO for a probe that reads page 0, which any program may on Windows
+#          95: the program finds there what little of the reference machine's
+#          interrupt table its traces show (kernel/test/suites.c), where a
+#          program here faults.
 #   MASK   pairs of a regular expression and text: on both sides, in every
 #          line, what the expression matches becomes the text, after REPLACE.
 #          For a value no rule decides, such as a field Windows 95 left as its
@@ -186,7 +190,7 @@ set(FOREVER95_W95T_OPEN_BRACKET "<F95-OPEN-BRACKET>")
 set(FOREVER95_W95T_CLOSE_BRACKET "<F95-CLOSE-BRACKET>")
 
 function(forever95_add_w95t_test id expected_sha256)
-    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW;SHELL;PIXELS" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;RTC;CASCADE;DISK;SLAVE_DRIVE;ENVIRONMENT;CD_MEDIA;INPUT_SCRIPT;INPUT_READY;REAL_TIME"
+    cmake_parse_arguments(W95T "UNINDEX;CONSOLE_VIEW;SHELL;PIXELS;PAGE_ZERO" "UNTIL;UNTIL_LINE;MEMORY;ALSO_CPU;TIMEOUT;RTC;CASCADE;DISK;SLAVE_DRIVE;ENVIRONMENT;CD_MEDIA;INPUT_SCRIPT;INPUT_READY;REAL_TIME"
         "LINES;REPLACE;SKIP;TOGGLED;MASK;LIBRARIES;LOCAL_LIBRARIES;LOCAL_WINDOWS;LABELS;DROP_SPANS;DROP_AFTER;INTERLEAVED;FAILED_CHECK;FAULTS;SHOTS_RUNS;REGISTRY;ABSENT_WINDOWS;CD"
         ${ARGN})
 
@@ -705,9 +709,15 @@ function(forever95_add_w95t_test id expected_sha256)
         list(APPEND test_arguments ALLOW_FAULTS ${W95T_FAULTS})
     endif()
 
+    set(suite w95t.run)
+    if(W95T_PAGE_ZERO)
+        set(suite w95t.run_page_zero)
+        list(APPEND expect "CHECK: page_zero_given PASS")
+    endif()
+
     forever95_add_qemu_test(
         NAME "${name}"
-        SUITE w95t.run
+        SUITE ${suite}
         APP "${program}"
         ${test_arguments}
         LABELS w95t historical ${W95T_LABELS}

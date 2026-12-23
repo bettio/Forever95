@@ -350,7 +350,9 @@ extern "C" {
     X(SetDlgItemTextW)                                                                             \
     X(SendMessageW)                                                                                \
     X(DialogBoxParamW)                                                                             \
-    X(CreateDialogParamW)
+    X(CreateDialogParamW)                                                                          \
+    X(SetWindowRgn)                                                                                \
+    X(GetWindowRgn)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_LoadCursorFromFileA(const char *lpFileName);
@@ -520,6 +522,8 @@ DWORD WINAPI u32_CreateAcceleratorTableA(const void *lpaccl, LONG cEntries);
 LONG WINAPI u32_ChangeDisplaySettingsA(const void *lpDevMode, DWORD dwFlags);
 BOOL WINAPI u32_EnumDisplaySettingsA(const char *lpszDeviceName, DWORD iModeNum, void *lpDevMode);
 BOOL WINAPI u32_PostThreadMessageA(DWORD idThread, DWORD Msg, DWORD wParam, DWORD lParam);
+LONG WINAPI u32_SetWindowRgn(DWORD hWnd, DWORD hRgn, BOOL bRedraw);
+LONG WINAPI u32_GetWindowRgn(DWORD hWnd, DWORD hRgn);
 BOOL WINAPI u32_RegisterHotKey(DWORD hWnd, LONG id, UINT fsModifiers, UINT vk);
 BOOL WINAPI u32_UnregisterHotKey(DWORD hWnd, LONG id);
 BOOL WINAPI u32_AttachThreadInput(DWORD idAttach, DWORD idAttachTo, BOOL fAttach);

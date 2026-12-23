@@ -1,0 +1,13 @@
+LIBRARY GDI32.dll
+EXPORTS
+BitBlt@36
+CombineRgn@16
+CreateCompatibleBitmap@12
+CreateCompatibleDC@4
+CreateRectRgn@16
+CreateSolidBrush@4
+DeleteDC@4
+DeleteObject@4
+GetDIBits@28
+SelectObject@8
+SetRectRgn@20

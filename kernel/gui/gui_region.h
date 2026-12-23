@@ -143,6 +143,27 @@ void gui_region_intersect(GuiRegion *region, RECT rect);
 void gui_region_subtract(GuiRegion *region, RECT rect);
 
 /**
+ * @brief Keep only what lies inside a shape
+ *
+ * @param rects The shape's rectangles as a GuiRgn has them (gui_rgn.h)
+ * @param dx, dy How far the shape is moved first
+ */
+void gui_region_intersect_shape(GuiRegion *region, const RECT *rects, uint32_t count, int32_t dx,
+                                int32_t dy);
+
+/**
+ * @brief Take out what lies inside a shape
+ *
+ * The work goes by the region's pieces times the shape's rows, and what is
+ * left is cut into no more pieces than those rows need.
+ *
+ * @param within The part of the screen where the shape counts, best its own
+ *        box or less
+ */
+void gui_region_subtract_shape(GuiRegion *region, const RECT *rects, uint32_t count, int32_t dx,
+                               int32_t dy, RECT within);
+
+/**
  * @brief Add a rectangle to the region
  */
 void gui_region_add(GuiRegion *region, RECT rect);

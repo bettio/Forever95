@@ -73,9 +73,34 @@ void user32_update_clear(GuiWindow *window)
     window->update = (RECT) {0, 0, 0, 0};
 }
 
+/* A window with a shape owes only what the shape holds (Q113RGNM show: its rcPaint). */
+static void add_shaped(GuiWindow *window, RECT rect)
+{
+    int32_t dx = window->client.left - window->window.left;
+    int32_t dy = window->client.top - window->window.top;
+    uint32_t region = exact(window);
+    uint32_t part = user32_region_new();
+    bool added = region != 0 && part != 0 &&
+                 user32_region_set_rect(part, gui_rect_offset(rect, dx, dy)) &&
+                 user32_region_combine(part, part, window->shape_region, GUI_RGN_AND);
+
+    user32_region_offset(part, -dx, -dy);
+    added = added && user32_region_combine(region, region, part, GUI_RGN_OR);
+    user32_region_free(part);
+    if (!added) {
+        fall_back(window, region, gui_rect_union(window->update, rect));
+        return;
+    }
+    settle(window, region);
+}
+
 void user32_update_add(GuiWindow *window, RECT rect)
 {
     if (gui_rect_is_empty(rect)) {
+        return;
+    }
+    if (window->shape_region != 0) {
+        add_shaped(window, rect);
         return;
     }
     if (gui_rect_is_empty(window->update) && window->update_region == 0) {

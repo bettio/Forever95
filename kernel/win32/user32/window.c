@@ -359,6 +359,25 @@ static void send_window_pos(const GuiCall *call, uint32_t hwnd, uint32_t message
                        styled_child(window) ? flags | SWP_CHILD_EXTRA : flags);
 }
 
+void user32_ask_in_place(const GuiCall *call, uint32_t hwnd, uint32_t flags)
+{
+    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGING, false, flags);
+
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL) {
+        RECT place = as_placed(window, window->window);
+        NCCALCSIZE_PARAMS sizes = {{place, place, as_placed(window, window->client)}, 0};
+
+        user32_send_with(call, hwnd, WM_NCCALCSIZE, TRUE, &sizes, sizeof(sizes), NULL, NULL);
+    }
+}
+
+void user32_tell_in_place(const GuiCall *call, uint32_t hwnd, uint32_t flags)
+{
+    send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, flags);
+}
+
 /* WM_WINDOWPOSCHANGING naming the window @p hwnd is to go behind, with no geometry. */
 static void send_window_pos_behind(const GuiCall *call, uint32_t hwnd, uint32_t after,
                                    uint32_t flags)
@@ -818,7 +837,7 @@ static RECT covered_bounds(const GuiWindow *window)
     RECT screen = gui_screen_rect();
 
     gui_window_visible_region(&user32_desktop()->windows, window, screen, &shown);
-    gui_region_init(&covered, gui_rect_intersect(window->window, screen));
+    gui_window_own_region(window, screen, &covered);
     for (uint32_t index = 0; index < shown.count; index++) {
         gui_region_subtract(&covered, shown.rects[index]);
     }
@@ -1689,9 +1708,7 @@ static void hide_with(const GuiCall *call, uint32_t hwnd, bool tell, uint32_t ch
         RECT owed;
 
         (void) user32_restore_bits(window, &seen, &owed);
-        if (!gui_rect_is_empty(owed)) {
-            user32_uncover(call, owed, hwnd);
-        }
+        user32_uncover_window(call, window, owed);
     }
     send_window_pos(call, hwnd, WM_WINDOWPOSCHANGED, true, changed);
     /*
@@ -1883,6 +1900,7 @@ static void free_family(const GuiCall *call, uint32_t hwnd, bool tell)
 
     if (gone != NULL) {
         user32_update_clear(gone);
+        user32_shape_forget(gone);
         forget_icon_made(gone);
     }
     gui_window_free(&state->windows, hwnd);
@@ -2024,9 +2042,7 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
                 RECT owed;
 
                 (void) user32_restore_bits(window, &seen, &owed);
-                if (!gui_rect_is_empty(owed)) {
-                    user32_uncover(call, owed, hwnd);
-                }
+                user32_uncover_window(call, window, owed);
             }
         }
 
@@ -2348,6 +2364,7 @@ static void discard(uint32_t hwnd)
 
     if (gone != NULL) {
         user32_update_clear(gone);
+        user32_shape_forget(gone);
         forget_icon_made(gone);
     }
     gui_window_free(&user32_desktop()->windows, hwnd);
@@ -3148,6 +3165,7 @@ void user32_release_process(uint32_t pid)
     user32_combo_release_owner(pid);
     user32_clipboard_release_owner(pid);
     user32_update_release_owner(pid);
+    user32_shape_release_owner(pid);
     user32_dde_release_owner(pid);
     user32_menu_window_release(pid, 0);
     gui_window_release_owner(&state->windows, pid);
@@ -4587,10 +4605,22 @@ static void make_move(const GuiCall *call, Placement *placement, User32Repairs *
      * of what it uncovers either, as a combo box's list cut to its rows
      * leaves its combo box as it was (Q33COMBO, dlg).
      */
-    if ((moved || sized) && (placement->flags & SWP_NOREDRAW) == 0) {
+    window = user32_window(hwnd);
+    if ((moved || sized) && (placement->flags & SWP_NOREDRAW) == 0 && window != NULL &&
+        window->shape_region != 0 && !placement->to_bottom) {
+        /* What its shape held where it was and does not where it is (Q113RGNM move). */
+        uint32_t left = user32_shape_at(window, old);
+        uint32_t here = user32_shape_at(window, window->window);
+
+        if (left != 0 && here != 0 && user32_region_combine(left, left, here, GUI_RGN_DIFF)) {
+            user32_uncover_region_into(call, left, hwnd, repairs);
+            left = 0;
+        }
+        user32_region_free(left);
+        user32_region_free(here);
+    } else if ((moved || sized) && (placement->flags & SWP_NOREDRAW) == 0) {
         GuiRegion left_behind;
 
-        window = user32_window(hwnd);
         gui_region_init(&left_behind, old);
         if (window != NULL) {
             gui_region_subtract(&left_behind, window->window);
@@ -4747,9 +4777,7 @@ static void make_shown(const GuiCall *call, Placement *placement, User32Repairs 
         if (hiding_shown) {
             (void) user32_restore_bits(window, &seen, &owed);
         }
-        if (!gui_rect_is_empty(owed)) {
-            user32_uncover_into(call, owed, placement->hwnd, repairs);
-        }
+        user32_uncover_window_into(call, window, owed, repairs);
     }
 }
 
@@ -6571,7 +6599,7 @@ DWORD WINAPI u32_ChildWindowFromPoint(DWORD hWndParent, LONG x, LONG y)
             found = hWndParent;
             for (uint32_t depth = 0; (child = gui_window_child_at(windows, parent, depth)) != NULL;
                  depth++) {
-                if (point_in(child->window, screen_x, screen_y)) {
+                if (gui_window_holds(child, screen_x, screen_y)) {
                     found = child->hwnd;
                     break;
                 }

@@ -398,6 +398,101 @@ static void test_add(void)
                 gui_region_contains(&region, 60, 35) && !gui_region_contains(&region, 60, 45));
 }
 
+/* A shape with a hole, a row in two parts, rows with nothing in them, and a last wide one. */
+static const RECT shape[] = {{2, 0, 12, 3},    {2, 3, 4, 8},    {9, 3, 12, 8},  {2, 8, 12, 9},
+                             {0, 9, 5, 14},    {8, 9, 17, 14},  {0, 17, 1, 18}, {6, 17, 7, 18},
+                             {16, 17, 17, 18}, {-3, 18, 20, 22}};
+#define SHAPE_RECTS (sizeof(shape) / sizeof(shape[0]))
+
+static bool in_shape(int32_t x, int32_t y)
+{
+    for (uint32_t index = 0; index < SHAPE_RECTS; index++) {
+        RECT rect = shape[index];
+
+        if (x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+static bool in_rect(RECT rect, int32_t x, int32_t y)
+{
+    return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
+}
+
+/* An L with a hole of its own, as other windows above leave one. */
+static void start_region(GuiRegion *region)
+{
+    gui_region_init(region, (RECT) {4, 3, 34, 30});
+    gui_region_subtract(region, (RECT) {24, 20, 34, 30});
+    gui_region_subtract(region, (RECT) {10, 6, 13, 11});
+}
+
+/* Whether both hold of @p before what they should, the shape moved by @p dx, @p dy. */
+static bool shaped_right(const GuiRegion *before, int32_t dx, int32_t dy, RECT within)
+{
+    GuiRegion kept;
+    GuiRegion left;
+
+    start_region(&kept);
+    gui_region_intersect_shape(&kept, shape, SHAPE_RECTS, dx, dy);
+    start_region(&left);
+    gui_region_subtract_shape(&left, shape, SHAPE_RECTS, dx, dy, within);
+
+    if (rects_overlap(&kept) || rects_overlap(&left) || kept.dropped + left.dropped != 0) {
+        return false;
+    }
+    for (int32_t y = 0; y < 40; y++) {
+        for (int32_t x = 0; x < 40; x++) {
+            bool was = gui_region_contains(before, x, y);
+            bool shaped = in_shape(x - dx, y - dy);
+
+            if (gui_region_contains(&kept, x, y) != (was && shaped) ||
+                gui_region_contains(&left, x, y) != (was && !(shaped && in_rect(within, x, y)))) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+/* A region cut to a shape, and one with the shape taken out, wherever the shape lies. */
+static void test_shape(void)
+{
+    static const RECT everywhere = {-100, -100, 100, 100};
+    GuiRegion region;
+    bool right = true;
+    bool limited = true;
+
+    start_region(&region);
+    for (int32_t dy = -24; dy < 34; dy++) {
+        for (int32_t dx = -21; dx < 38; dx++) {
+            right = right && shaped_right(&region, dx, dy, everywhere);
+        }
+    }
+    for (int32_t top = 0; top < 24; top++) {
+        RECT within = {9, top, 23, top + 7};
+
+        limited = limited && shaped_right(&region, 7, 4, within);
+    }
+    host_expect("cut to a shape, or with the shape taken out", right);
+    host_expect("which counts only where it is said to", limited);
+
+    gui_region_init(&region, (RECT) {0, 0, 40, 40});
+    gui_region_subtract_shape(&region, shape, SHAPE_RECTS, 8, 8, (RECT) {5, 8, 28, 30});
+    host_expect("in no more pieces than its rows need", region.count == 4 + 2 + 3 + 2 + 3 + 1 + 4);
+
+    gui_region_init(&region, (RECT) {0, 0, 40, 40});
+    gui_region_subtract_shape(&region, shape, SHAPE_RECTS, 8, 8, (RECT) {28, 8, 28, 30});
+    host_expect("a shape that counts nowhere leaves it as it was",
+                region.count == 1 && same(region.rects[0], 0, 0, 40, 40));
+    gui_region_intersect_shape(&region, shape, 0, 0, 0);
+    host_expect("an empty shape keeps nothing", gui_region_is_empty(&region));
+}
+
 void test_gui_region(void)
 {
     test_rects();
@@ -409,4 +504,5 @@ void test_gui_region(void)
     test_grid_face();
     test_rect_subtract();
     test_add();
+    test_shape();
 }

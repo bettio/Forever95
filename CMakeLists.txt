@@ -590,6 +590,7 @@ if(FOREVER95_GUI)
         kernel/win32/user32/wallpaper.c
         kernel/win32/user32/scroll.c
         kernel/win32/user32/scroll_window.c
+        kernel/win32/user32/shape.c
         kernel/win32/user32/defer.c
         kernel/win32/user32/scroll_track.c
         kernel/win32/user32/rect.c

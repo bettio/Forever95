@@ -13714,15 +13714,14 @@ if(FOREVER95_GUI)
         TIMEOUT 120
         LABELS "gui;gfx")
 
-    # Regions, clipping, DC state, update regions, GetDCEx and WM_NCPAINT's
-    # region (Q36RGN, ADR-147, ADR-148). Window regions are not built here:
-    # the probe finds no SetWindowRgn through GetProcAddress, says so and
-    # leaves its winrgn phase out, so the reference's lines for that phase
-    # are skipped.
+    # Regions, clipping, DC state, update regions, GetDCEx, WM_NCPAINT's
+    # region, and a window with a shape (Q36RGN, ADR-147, ADR-148, ADR-672).
+    # Beside the shape a white window of that machine's showed, and here the
+    # desktop does.
     forever95_add_w95t_test(Q36RGN
         "95afdc9c803ed9c9c764fdbf5e719c9eacff81c748c0289a4314ba4f2d29063f"
-        REPLACE "|fn|set=1|get=1" "|fn|set=0|get=0"
-        SKIP "\\|env2?\\|" "\\|(setrgn|hit)\\|" "\\|(rgn|rects|px)\\|f=winrgn\\|"
+        SKIP "\\|env2?\\|"
+        MASK "(f=winrgn\\|y=[0-9]+\\|x=0\\|r0=)[WT]+" "\\1below"
         ALSO_CPU 486)
 
     # GDI32's small calls that viewers, players and MFC's programs ask for:
@@ -13854,6 +13853,50 @@ if(FOREVER95_GUI)
         "68ff3628934e0b9456107c26d8db01142b3900834b9e9f4103876e2bfffc45ed"
         REPLACE "|active=null|focus=null|front=other" "|active=null|focus=null|front=null"
         SKIP "\\|env2?\\|" "\\|mouse\\|"
+        LABELS gui)
+
+    # Windows with a shape of their own (ADR-672): what SetWindowRgn and
+    # GetWindowRgn answer, which window a point, a move and a click are, and
+    # the pixels each kind of DC reaches.
+    foreach(shape RGNA RGNH RGNP)
+        forever95_add_w95t_test(Q113${shape}
+            "691fd14635838c71fcaf8aee128658e26e09d5c949c1783c4e1f2dfb664fd672"
+            SKIP "\\|env2?\\|" "\\|mouse\\|"
+            LABELS gui)
+    endforeach()
+
+    # The messages each change of shape brings to a pop-up (Q113RGNM), to a
+    # window with a caption (Q113RGNC) and to the window below, their regions
+    # by checksum. The probe's tracer reads a rectangle at address 1 for
+    # WM_NCCALCSIZE's pointer, whatever that points to.
+    foreach(shape RGNM RGNC)
+        forever95_add_w95t_test(Q113${shape}
+            "691fd14635838c71fcaf8aee128658e26e09d5c949c1783c4e1f2dfb664fd672"
+            PAGE_ZERO
+            SKIP "\\|env2?\\|" "\\|mouse\\|"
+            LABELS gui)
+    endforeach()
+
+    # The program's own region object, used after the window took it: moved,
+    # GetWindowRgn shows it moved. Once the program deletes it, the shape stays
+    # on the screen; on Windows 95 GetWindowRgn then answers whatever region
+    # takes its place next, and here the shape.
+    forever95_add_w95t_test(Q113RGNO
+        "691fd14635838c71fcaf8aee128658e26e09d5c949c1783c4e1f2dfb664fd672"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        REPLACE "|get|f=deleted|r=0x00000002|err=keep|k=2|box=-99,-98,-97,-96|n=1|crc=0x7120F1D6"
+                "|get|f=deleted|r=0x00000002|err=keep|k=2|box=5,6,40,30|n=1|crc=0xE38A6AEC"
+        LABELS gui)
+
+    # A frame cut by its shape, where the window was and where it moved to. In
+    # the caption, the sixteen columns of its icon are left out, and the lines
+    # that name its colours: a class with none gets Windows 95's logo there,
+    # and mine here.
+    forever95_add_w95t_test(Q113RGNF
+        "691fd14635838c71fcaf8aee128658e26e09d5c949c1783c4e1f2dfb664fd672"
+        SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|pxk\\|f=(ellipse|moved)\\|[12]="
+        MASK "(\\|f=ellipse\\|y=([5-9]|1[0-8])\\|x=0\\|r0=.....)................" "\\1*"
+             "(\\|f=moved\\|y=(1[0-9]|2[0-3])\\|x=0\\|r0=............)............(\\|r1=)...." "\\1*\\3*"
         LABELS gui)
 
     # WH_GETMESSAGE for a thread of the program's own (Q113HOOK): what it is
@@ -20903,6 +20946,55 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: and still whole yes"
             "APP_STDOUT: regions to be had yes"
             "APP_STDOUT: as many after as before yes"
+            "APP_STDOUT: ended inside a message yes"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # A window with a slanted, holed shape over another one, each pixel looked
+    # at after every step, and what is held while a message is out given back
+    # when a thread or the program ends in it (ADR-672).
+    forever95_build_pe_fixture(
+        NAME app_gui_window_shape
+        SOURCE app_gui_window_shape.c
+        DEF kernel32_gui_window_shape.def
+        LIBRARIES
+            user32_gui_window_shape.def
+            gdi32_gui_window_shape.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_window_shape_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.window_shape
+        SUITE w95t.run
+        APP "${gui_window_shape_fixture}"
+        LABELS "gui;win32"
+        ALSO_CPU 486
+        EXPECT
+            "APP_STDOUT: whole yes"
+            "APP_STDOUT: shape given yes"
+            "APP_STDOUT: beside it and through it the window below yes"
+            "APP_STDOUT: clicked where it is yes"
+            "APP_STDOUT: moved yes"
+            "APP_STDOUT: its child cut with it yes"
+            "APP_STDOUT: its child gone yes"
+            "APP_STDOUT: another window over its edge yes"
+            "APP_STDOUT: shape changed under that yes"
+            "APP_STDOUT: and that window gone yes"
+            "APP_STDOUT: wider, its shape the same yes"
+            "APP_STDOUT: another shape from another thread yes"
+            "APP_STDOUT: shape taken away yes"
+            "APP_STDOUT: and given again yes"
+            "APP_STDOUT: hidden yes"
+            "APP_STDOUT: shown again yes"
+            "APP_STDOUT: gone yes"
+            "APP_STDOUT: gone with its thread yes"
+            "APP_STDOUT: no region left held yes"
             "APP_STDOUT: ended inside a message yes"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"

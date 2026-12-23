@@ -312,6 +312,61 @@ void gui_region_subtract(GuiRegion *region, RECT rect)
     making_end(&making);
 }
 
+static void keep_inside(Making *making, RECT rect)
+{
+    const GuiRegion *region = making->region;
+
+    for (uint32_t index = 0; !gui_rect_is_empty(rect) && index < region->count; index++) {
+        keep(making, gui_rect_intersect(region->rects[index], rect));
+    }
+}
+
+void gui_region_intersect_shape(GuiRegion *region, const RECT *rects, uint32_t count, int32_t dx,
+                                int32_t dy)
+{
+    Making making;
+
+    making_begin(&making, region);
+    for (uint32_t index = 0; index < count; index++) {
+        keep_inside(&making, gui_rect_offset(rects[index], dx, dy));
+    }
+    making_end(&making);
+}
+
+/* What lies around @p within first, then in it what is over, beside and under each row's spans. */
+void gui_region_subtract_shape(GuiRegion *region, const RECT *rects, uint32_t count, int32_t dx,
+                               int32_t dy, RECT within)
+{
+    Making making;
+    RECT rest = within;
+
+    if (gui_rect_is_empty(within)) {
+        return;
+    }
+
+    making_begin(&making, region);
+    for (uint32_t index = 0; index < region->count; index++) {
+        keep_around(&making, region->rects[index], within);
+    }
+    for (uint32_t index = 0; index < count;) {
+        RECT row = gui_rect_offset(rects[index], dx, dy);
+        RECT over = {within.left, rest.top, within.right, row.top};
+        RECT gap = {within.left, row.top, row.left, row.bottom};
+
+        keep_inside(&making, gui_rect_intersect(over, within));
+        for (; index < count && rects[index].top + dy == row.top; index++) {
+            gap.right = rects[index].left + dx;
+            keep_inside(&making, gui_rect_intersect(gap, within));
+            gap.left = rects[index].right + dx;
+        }
+        gap.right = within.right;
+        keep_inside(&making, gui_rect_intersect(gap, within));
+        rest.top = row.bottom > rest.top ? row.bottom : rest.top;
+    }
+    keep_inside(&making, rest);
+    making_end(&making);
+}
+
 void gui_region_add(GuiRegion *region, RECT rect)
 {
     Making making;

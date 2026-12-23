@@ -36,6 +36,7 @@
 #include "kernel_context.h"
 #include "kernel_stacks.h"
 #include "libk.h"
+#include "low.h"
 #include "modules.h"
 #include "net_client.h"
 #include "paging.h"
@@ -502,6 +503,8 @@
  * printed and the status it exited with are the harness's to judge (ADR-049).
  */
 #define W95T_RUN_SUITE "w95t.run"
+/* The same for a probe that reads page 0, which is mapped on Windows 95. */
+#define W95T_RUN_PAGE_ZERO_SUITE "w95t.run_page_zero"
 #define GUI_CLASS_PROBE_SUITE "gui.class_probe"
 #define GUI_CREATE_SUITE "gui.create"
 #define GUI_CLASS_MODULE_SUITE "gui.class_module"
@@ -9944,6 +9947,32 @@ static void run_object_reuse_checks(const SuiteContext *context)
 #define W95T_START_DIRECTORY "C:\\W95T"
 
 /*
+ * Page 0 is any program's to read on Windows 95, and what a probe finds there
+ * is the machine's interrupt table: these are its bytes from address 1 on, as
+ * a probe that printed what it took for a rectangle there showed them
+ * (Q113RGNM, Q113RGNC).
+ */
+#define PAGE_ZERO_KNOWN_AT 1U
+
+static bool give_page_zero(void)
+{
+    static const uint8_t known[] = {0x0F, 0xC9, 0x00, 0x65, 0x04, 0x70, 0x00, 0x16,
+                                    0x00, 0xD5, 0x08, 0x65, 0x04, 0x70, 0x00, 0x65};
+    Win32Process *process = process_current();
+    Vm86Low *low = process_vm86_low(process);
+
+    if (vm86_low_give(process_vm_space(process), low) != 0) {
+        return false;
+    }
+
+    uint8_t *page = phys_to_virt(low->memory.base);
+
+    memcpy(page + PAGE_ZERO_KNOWN_AT, known, sizeof(known));
+
+    return true;
+}
+
+/*
  * The only verdicts here are the ones the program cannot give: that it ended by
  * exiting rather than being stopped, and that running it left every boot
  * object as it was. Free memory is reported either side of the run; a C
@@ -9956,7 +9985,7 @@ static void run_object_reuse_checks(const SuiteContext *context)
  * so space_destroyed holds the whole run to the memory there was before
  * either, as run_volume_checks does.
  */
-static void run_w95t_checks(const SuiteContext *context)
+static void run_w95t_checks(const SuiteContext *context, bool page_zero)
 {
     PhysRange stack;
     PhysSnapshot before = phys_snapshot(context->allocator);
@@ -9982,6 +10011,9 @@ static void run_w95t_checks(const SuiteContext *context)
 
     if (drive) {
         process_start_in_directory(process_current(), W95T_START_DIRECTORY);
+    }
+    if (page_zero) {
+        qemu_test_check("page_zero_given", give_page_zero());
     }
 
     report_phys("before_entry", program_ready_memory);
@@ -15912,7 +15944,9 @@ void suites_run(const char *name, const SuiteContext *context)
     } else if (strcmp(name, CRT_VC2_HELLO_SUITE) == 0) {
         run_crt_hello_checks(context);
     } else if (strcmp(name, W95T_RUN_SUITE) == 0) {
-        run_w95t_checks(context);
+        run_w95t_checks(context, false);
+    } else if (strcmp(name, W95T_RUN_PAGE_ZERO_SUITE) == 0) {
+        run_w95t_checks(context, true);
     } else if (strcmp(name, PROCESS_REPEAT_SUITE) == 0) {
         run_repeat_checks(context);
     }

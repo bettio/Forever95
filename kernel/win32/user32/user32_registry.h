@@ -363,7 +363,9 @@ extern "C" {
     X(SetDlgItemTextW, 12, 473)                                                                    \
     X(SendMessageW, 16, 454)                                                                       \
     X(DialogBoxParamW, 20, 139)                                                                    \
-    X(CreateDialogParamW, 20, 75)
+    X(CreateDialogParamW, 20, 75)                                                                  \
+    X(SetWindowRgn, 12, 513)                                                                       \
+    X(GetWindowRgn, 8, 306)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U
