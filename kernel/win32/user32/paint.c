@@ -1110,40 +1110,71 @@ uint32_t user32_window_dc(const GuiCall *call, uint32_t hwnd)
     return dc != NULL ? dc->hdc : 0;
 }
 
-bool user32_erase(const GuiCall *call, uint32_t hwnd)
+/*
+ * WM_ERASEBKGND with a DC over @p area of the client. What is erased is what
+ * is owed, rectangle for rectangle and not its box: @p region of the client,
+ * which becomes the DC's, unless it is 0.
+ *
+ * What the window owes comes off it before this (ADR-727). Its program runs
+ * now, and so may any other thread, which may uncover more of the window:
+ * marks and a region cleared only afterwards took that along, and it was never
+ * drawn.
+ */
+static bool send_erase(const GuiCall *call, uint32_t hwnd, RECT area, uint32_t region)
 {
     const GuiWindow *window = user32_window(hwnd);
+    GuiDc *dc = window != NULL ? paint_dc(call, window, area) : NULL;
     uint32_t erased = 0;
 
-    if (window == NULL) {
-        return false;
-    }
-    user32_saved_bits_touched(window, to_screen(window, window->update));
-
-    GuiDc *dc = paint_dc(call, window, window->update);
-
     if (dc == NULL) {
+        user32_region_free(region);
         return false;
     }
 
     uint32_t hdc = dc->hdc;
 
-    /* What is erased is what is owed, rectangle for rectangle, not its box. */
-    if (window->update_region != 0) {
-        dc->meta_region = user32_update_copy(window);
-    }
-
+    dc->meta_region = region;
     user32_send(call, hwnd, WM_ERASEBKGND, hdc, 0, &erased);
     gui_dc_free(&user32_desktop()->dcs, hdc);
 
     return erased != 0;
 }
 
-/*
- * The update region is validated as the DC is handed out. fErase says the
- * background still needs erasing: 0 when WM_ERASEBKGND was sent and answered
- * that it erased, and when nothing asked for an erase at all (Q03PAINT).
- */
+bool user32_erase(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return false;
+    }
+
+    bool owed = window->update_erase;
+    uint32_t region = window->update_region != 0 ? user32_update_copy(window) : 0;
+
+    user32_saved_bits_touched(window, to_screen(window, window->update));
+    window->update_erase = false;
+    if (send_erase(call, hwnd, window->update, region)) {
+        return true;
+    }
+
+    window = user32_window(hwnd);
+    if (window != NULL && owed) {
+        window->update_erase = true;
+    }
+
+    return false;
+}
+
+void user32_erase_area(const GuiCall *call, uint32_t hwnd, RECT area)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL) {
+        user32_saved_bits_touched(window, to_screen(window, area));
+        (void) send_erase(call, hwnd, area, 0);
+    }
+}
+
 /*
  * A child that owes its frame and gets no WM_PAINT of its own is told from
  * its parent's BeginPaint, after the parent's own frame and background
@@ -1185,6 +1216,11 @@ static void tell_children_frames(const GuiCall *call, uint32_t hwnd)
     }
 }
 
+/*
+ * fErase says the background still needs erasing: 0 when WM_ERASEBKGND was
+ * sent and answered that it erased, and when nothing asked for an erase at
+ * all (Q03PAINT).
+ */
 uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *paint)
 {
     GuiWindow *window = user32_window(hwnd);
@@ -1232,31 +1268,36 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
     }
 
     bool erase_pending = window->update_erase;
+    RECT painted = gui_rect_intersect(window->update, client_size(window));
+    uint32_t erased = erase_pending && window->update_region != 0 ? user32_update_copy(window) : 0;
+    uint32_t region = user32_update_take(window);
+
+    user32_update_clear(window);
+    window->update_erase = false;
+    window->paint_owed = false;
+    window->internal_paint = false;
 
     if (erase_pending) {
-        window->update_erase = false;
-        erase_pending = !user32_erase(call, hwnd);
+        erase_pending = !send_erase(call, hwnd, painted, erased);
     }
 
     tell_children_frames(call, hwnd);
 
     window = user32_window(hwnd);
-    if (window == NULL) {
-        return 0;
-    }
 
-    RECT painted = gui_rect_intersect(window->update, client_size(window));
-    GuiDc *dc = paint_dc(call, window, painted);
+    GuiDc *dc = window != NULL ? paint_dc(call, window, painted) : NULL;
 
     if (dc == NULL) {
+        user32_region_free(region);
+        /* With no DC to be had, it is owed again, by its box. */
+        if (window != NULL) {
+            user32_update_add(window, painted);
+        }
         return 0;
     }
 
     /* The paint DC draws only into what was owed (Q36RGN update: its clip box is complex). */
-    dc->meta_region = user32_update_take(window);
-    user32_update_clear(window);
-    window->paint_owed = false;
-    window->internal_paint = false;
+    dc->meta_region = region;
     memset(paint, 0, sizeof(*paint));
     paint->hdc = dc->hdc;
     paint->fErase = erase_pending ? TRUE : FALSE;
@@ -1317,11 +1358,8 @@ void user32_repair_now(const GuiCall *call, uint32_t hwnd)
     }
 
     window = user32_window(hwnd);
-    if (window != NULL && window->update_erase && user32_erase(call, hwnd)) {
-        window = user32_window(hwnd);
-        if (window != NULL) {
-            window->update_erase = false;
-        }
+    if (window != NULL && window->update_erase) {
+        (void) user32_erase(call, hwnd);
     }
 }
 
@@ -1750,11 +1788,9 @@ LONG WINAPI u32_GetUpdateRgn(DWORD hWnd, DWORD hRgn, BOOL bErase)
     uint32_t target = user32_region_object(hRgn);
 
     if (window != NULL && bErase != FALSE && window->update_erase &&
-        window->owner_tid == call.context.tid && user32_erase(&call, hWnd)) {
+        window->owner_tid == call.context.tid) {
+        (void) user32_erase(&call, hWnd);
         window = user32_window(hWnd);
-        if (window != NULL) {
-            window->update_erase = false;
-        }
     }
     if (window != NULL && target != 0) {
         uint32_t update = user32_update_copy(window);

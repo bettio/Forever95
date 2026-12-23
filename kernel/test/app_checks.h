@@ -1684,6 +1684,20 @@
 #define APP_GUI_CLIP_STACK_BALANCE 0x0080
 
 /*
+ * The gui.owed_meanwhile test: what a window comes to owe while it is being
+ * told to draw is owed still after it, one bit a way of telling it.
+ */
+#define APP_GUI_OWED_PAINT 0x0001
+#define APP_GUI_OWED_APART 0x0002
+#define APP_GUI_OWED_SHOW 0x0004
+#define APP_GUI_OWED_FRAME 0x0008
+#define APP_GUI_OWED_SIZE 0x0010
+#define APP_GUI_OWED_UNCOVERED 0x0020
+#define APP_GUI_OWED_ACTIVATED 0x0040
+#define APP_GUI_OWED_ASKED 0x0080
+#define APP_GUI_OWED_BEHIND 0x0100
+
+/*
  * The gui.update test (F3): update regions owed, validated and read back
  * as Windows 95 does (Q36RGN update), the paint clipped to them, the erase
  * too, RedrawWindow with a region and ScrollWindowEx's region.

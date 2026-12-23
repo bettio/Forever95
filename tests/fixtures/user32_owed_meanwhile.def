@@ -1,0 +1,16 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+CreateWindowExA@48
+ShowWindow@8
+UpdateWindow@4
+DestroyWindow@4
+SetActiveWindow@4
+SetWindowPos@28
+DefWindowProcA@16
+BeginPaint@8
+EndPaint@8
+InvalidateRect@12
+GetUpdateRect@12
+GetUpdateRgn@12
+RedrawWindow@16

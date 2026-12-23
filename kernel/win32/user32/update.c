@@ -153,17 +153,6 @@ uint32_t user32_update_take(GuiWindow *window)
     return region;
 }
 
-void user32_update_set(GuiWindow *window, uint32_t region)
-{
-    user32_region_free(window->update_region);
-    window->update_region = 0;
-    if (region == 0) {
-        window->update = (RECT) {0, 0, 0, 0};
-        return;
-    }
-    settle(window, region);
-}
-
 void user32_update_release_owner(uint32_t pid)
 {
     GuiWindows *windows = &user32_desktop()->windows;

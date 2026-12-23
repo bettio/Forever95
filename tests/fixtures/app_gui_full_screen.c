@@ -15,8 +15,9 @@
  * window of the usual kind made active brings the taskbar back on top; a
  * popup as big with a system menu leaves it there. Where the taskbar was,
  * the popup is drawn once the taskbar is under it (PA39: View Bitmap's
- * picture over the whole screen). It reports through its exit status
- * (ADR-029).
+ * picture over the whole screen), though the taskbar goes there while the
+ * popup is erasing itself: the popup ends that only then. It reports through
+ * its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -130,7 +131,10 @@ __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 #define GWL_EXSTYLE (-20)
 #define SW_SHOW 5
 #define PM_REMOVE 0x0001U
+#define WM_ERASEBKGND 0x0014U
 #define WAIT_MS 30000UL
+/* How long a window's erase waits for the taskbar at most. */
+#define ERASE_MS 2000UL
 #define POLL_MS 50UL
 /* A point in the taskbar's row, 452 to 480 on the screen. */
 #define TRAY_X 320L
@@ -145,11 +149,27 @@ __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
 __declspec(dllimport) void *__stdcall CreateSolidBrush(unsigned long color);
 
 static void *tray;
+/* Whether the next window to erase itself waits, once it has, for the taskbar to go under it. */
+static int erase_waits;
+
+static int topmost(void *window)
+{
+    return ((unsigned long) GetWindowLongA(window, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
+}
 
 static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int wparam,
                                   long lparam)
 {
-    return DefWindowProcA(hwnd, message, wparam, lparam);
+    long result = DefWindowProcA(hwnd, message, wparam, lparam);
+
+    if (message == WM_ERASEBKGND && erase_waits) {
+        erase_waits = 0;
+        for (unsigned long waited = 0; waited < ERASE_MS && topmost(tray); waited += POLL_MS) {
+            Sleep(POLL_MS);
+        }
+    }
+
+    return result;
 }
 
 /* The top-level window at the taskbar's row. */
@@ -184,11 +204,6 @@ static int popup_at_tray(void)
     }
 
     return 0;
-}
-
-static int topmost(void *window)
-{
-    return ((unsigned long) GetWindowLongA(window, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0;
 }
 
 /* Until the taskbar is topmost and in front at its row, or is neither, as @p wanted says. */
@@ -293,6 +308,7 @@ void mainCRTStartup(void)
 
     /* As View Bitmap: 0x96000000, the whole screen, no system menu, no title. */
     buttons = buttons_come(1) ? 1 : -1;
+    erase_waits = 1;
     bitmap = made("", WS_POPUP, 0, 0, 640, 480);
     if (bitmap != 0 && tray_comes(0, bitmap)) {
         checks |= APP_FULL_SCREEN_UNDER;

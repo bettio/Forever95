@@ -504,6 +504,7 @@
 #define GUI_REGIONS_SUITE "gui.regions"
 #define GUI_DC_STATE_SUITE "gui.dc_state"
 #define GUI_CLIP_SUITE "gui.clip"
+#define GUI_OWED_MEANWHILE_SUITE "gui.owed_meanwhile"
 #define GUI_UPDATE_SUITE "gui.update"
 #define GUI_FONTS_SUITE "gui.fonts"
 #define GUI_TEXT_LONG_SUITE "gui.text_long"
@@ -11785,6 +11786,17 @@ static const StatusCheck gui_clip_checks[] = {
 
 #define GUI_CLIP_CHECKS_LEN (sizeof(gui_clip_checks) / sizeof(gui_clip_checks[0]))
 
+static const StatusCheck gui_owed_meanwhile_checks[] = {
+    {"owed_paint", APP_GUI_OWED_PAINT},         {"owed_apart", APP_GUI_OWED_APART},
+    {"owed_show", APP_GUI_OWED_SHOW},           {"owed_frame", APP_GUI_OWED_FRAME},
+    {"owed_size", APP_GUI_OWED_SIZE},           {"owed_uncovered", APP_GUI_OWED_UNCOVERED},
+    {"owed_activated", APP_GUI_OWED_ACTIVATED}, {"owed_asked", APP_GUI_OWED_ASKED},
+    {"owed_behind", APP_GUI_OWED_BEHIND},
+};
+
+#define GUI_OWED_MEANWHILE_CHECKS_LEN                                                              \
+    (sizeof(gui_owed_meanwhile_checks) / sizeof(gui_owed_meanwhile_checks[0]))
+
 static const StatusCheck gui_update_checks[] = {
     {"update_two", APP_GUI_UPDATE_TWO},
     {"update_valid", APP_GUI_UPDATE_VALID},
@@ -15587,6 +15599,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_dc_state_checks, GUI_DC_STATE_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLIP_SUITE) == 0) {
         run_gui_status_checks(context, gui_clip_checks, GUI_CLIP_CHECKS_LEN);
+    } else if (strcmp(name, GUI_OWED_MEANWHILE_SUITE) == 0) {
+        run_gui_status_checks(context, gui_owed_meanwhile_checks, GUI_OWED_MEANWHILE_CHECKS_LEN);
     } else if (strcmp(name, GUI_UPDATE_SUITE) == 0) {
         run_gui_status_checks(context, gui_update_checks, GUI_UPDATE_CHECKS_LEN);
     } else if (strcmp(name, GUI_FONTS_SUITE) == 0) {

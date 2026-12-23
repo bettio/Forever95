@@ -18132,6 +18132,40 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # What a window comes to owe while it is told to draw, from inside its own
+    # WM_ERASEBKGND and WM_NCPAINT, is drawn by its next paint.
+    forever95_build_pe_fixture(
+        NAME app_gui_owed_meanwhile
+        SOURCE app_gui_owed_meanwhile.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_owed_meanwhile.def gdi32_owed_meanwhile.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_owed_meanwhile_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.owed_meanwhile
+        ALSO_CPU 486
+        APP "${gui_owed_meanwhile_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.owed_meanwhile"
+            "CHECK: owed_paint PASS"
+            "CHECK: owed_apart PASS"
+            "CHECK: owed_show PASS"
+            "CHECK: owed_frame PASS"
+            "CHECK: owed_size PASS"
+            "CHECK: owed_uncovered PASS"
+            "CHECK: owed_activated PASS"
+            "CHECK: owed_asked PASS"
+            "CHECK: owed_behind PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Update regions as a program sees them (F3, Q36RGN's update): one bit
     # per rule.
     forever95_build_pe_fixture(

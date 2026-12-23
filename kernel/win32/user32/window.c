@@ -900,11 +900,8 @@ static void hand_on_foreground(const GuiCall *call, uint32_t hwnd)
             user32_send(call, next, WM_NCPAINT, 1, 0, NULL);
 
             window = user32_window(next);
-            if (window != NULL && gui_update_pending(window) && user32_erase(call, next)) {
-                window = user32_window(next);
-                if (window != NULL) {
-                    window->update_erase = false;
-                }
+            if (window != NULL && gui_update_pending(window)) {
+                (void) user32_erase(call, next);
             }
         }
 
@@ -1059,11 +1056,8 @@ void user32_activate(const GuiCall *call, uint32_t hwnd, uint32_t how)
         user32_send(call, hwnd, WM_NCPAINT, 1, 0, NULL);
 
         window = user32_window(hwnd);
-        if (window != NULL && window->update_erase && user32_erase(call, hwnd)) {
-            window = user32_window(hwnd);
-            if (window != NULL) {
-                window->update_erase = false;
-            }
+        if (window != NULL && window->update_erase) {
+            (void) user32_erase(call, hwnd);
         }
     }
 
@@ -1247,20 +1241,16 @@ static void draw_placed(const GuiCall *call, uint32_t hwnd, uint32_t region, boo
  */
 static void draw_shown(const GuiCall *call, uint32_t hwnd)
 {
-    GuiWindow *window;
+    GuiWindow *window = user32_window(hwnd);
 
-    user32_send(call, hwnd, WM_NCPAINT, 1, 0, NULL);
-    window = user32_window(hwnd);
     if (window != NULL) {
         window->frame_whole = false;
     }
+    user32_send(call, hwnd, WM_NCPAINT, 1, 0, NULL);
 
     window = user32_window(hwnd);
-    if (window != NULL && window->update_erase && user32_erase(call, hwnd)) {
-        window = user32_window(hwnd);
-        if (window != NULL) {
-            window->update_erase = false;
-        }
+    if (window != NULL && window->update_erase) {
+        (void) user32_erase(call, hwnd);
     }
     repair_clipped_children(call, hwnd);
 }
@@ -3771,23 +3761,16 @@ static bool client_grew(const GuiWindow *window, RECT old_client)
  * place, the parent left owing what it owed before, and with @p keep_paint
  * what was erased too.
  */
-static void erase_behind(const GuiCall *call, GuiWindow *window, GuiWindow *behind, bool keep_paint)
+static void erase_behind(const GuiCall *call, const GuiWindow *window, GuiWindow *behind,
+                         bool keep_paint)
 {
-    uint32_t parent = behind->hwnd;
-    uint32_t owed = user32_update_copy(behind);
-    bool owed_erase = behind->update_erase;
+    RECT area = gui_rect_intersect(window->window, behind->client);
 
-    user32_invalidate(behind, window->window, true, false);
-    (void) user32_erase(call, parent);
-    behind = user32_window(parent);
-    if (behind != NULL) {
-        behind->update_erase = owed_erase;
-        if (!keep_paint) {
-            user32_update_set(behind, owed);
-            owed = 0;
-        }
+    if (keep_paint) {
+        user32_invalidate(behind, area, false, false);
     }
-    user32_region_free(owed);
+    user32_erase_area(call, behind->hwnd,
+                      gui_rect_offset(area, -behind->client.left, -behind->client.top));
 }
 
 /* What a client grew by, to its right and below, is left to paint, erased first. */
@@ -4293,11 +4276,8 @@ static void draw_placed(const GuiCall *call, uint32_t hwnd, uint32_t region, boo
     user32_frame_region_done(sent);
 
     window = user32_window(hwnd);
-    if (window != NULL && (always_erase || window->update_erase) && user32_erase(call, hwnd)) {
-        window = user32_window(hwnd);
-        if (window != NULL) {
-            window->update_erase = false;
-        }
+    if (window != NULL && (always_erase || window->update_erase)) {
+        (void) user32_erase(call, hwnd);
     }
 }
 

@@ -255,13 +255,22 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
 /**
  * @brief Send WM_ERASEBKGND with a DC clipped to what needs erasing
  *
+ * The window owes no erase from before the message on, but for one that it
+ * comes to owe meanwhile, or when it says that it did not erase.
+ *
  * @return Whether the window said it erased: WM_ERASEBKGND's answer
  */
 bool user32_erase(const GuiCall *call, uint32_t hwnd);
 
 /**
- * @brief What BeginPaint does: erase if asked, take a DC clipped to the
- * update region, validate it, and describe it
+ * @brief Send WM_ERASEBKGND for @p area of the client, whatever the window
+ * owes, which stays as it is
+ */
+void user32_erase_area(const GuiCall *call, uint32_t hwnd, RECT area);
+
+/**
+ * @brief What BeginPaint does: validate the update region, erase it if asked,
+ * take a DC clipped to it, and describe it
  *
  * @return The DC, or 0 when there is no such window of the caller's or no DC
  */
@@ -956,9 +965,6 @@ uint32_t user32_update_copy(const GuiWindow *window);
 /* The window's exact region, now the caller's (BeginPaint's DC); 0 when the update is just its box.
  */
 uint32_t user32_update_take(GuiWindow *window);
-
-/* The update made a region of the caller's, which the window now owns. */
-void user32_update_set(GuiWindow *window, uint32_t region);
 
 /* Every window of a process gives back its update region, before the process's windows go. */
 void user32_update_release_owner(uint32_t pid);
