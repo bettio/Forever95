@@ -15,9 +15,10 @@
 # The machine is on a network that QEMU makes for it alone (user networking):
 # it reaches what this computer reaches, and nobody reaches it, but for
 # answer's port, on this computer only. PORT=N takes another port here;
-# TREE=DIR another build tree than the first there is; QEMU=PATH another QEMU.
-# The whole log stays in LOG, forever95-net-try.log in the temporary folder
-# unless given. It ends with 0 when a page came, or once calls were answered.
+# TREE=DIR another build tree than the first that has what it needs, which it
+# builds where none has; QEMU=PATH another QEMU. The whole log stays in LOG,
+# forever95-net-try.log in the temporary folder unless given. It ends with 0
+# when a page came, or once calls were answered.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -26,7 +27,7 @@ port=${PORT:-2323}
 
 usage()
 {
-    sed -n '6,21s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2
+    sed -n '6,22s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2
     exit 2
 }
 
@@ -59,8 +60,18 @@ for candidate in "${trees[@]}"; do
         break
     fi
 done
+for candidate in "${trees[@]}"; do
+    if [ -z "$tree" ] && [ -f "$candidate/build.ninja" ]; then
+        echo "Building what it needs in $candidate first: a minute or two."
+        if ! cmake --build "$candidate" --target net-try > "$log" 2>&1 || ! built "$candidate"; then
+            echo "net-try.sh: that failed, as $log says" >&2
+            exit 2
+        fi
+        tree=$candidate
+    fi
+done
 if [ -z "$tree" ]; then
-    echo "net-try.sh: nothing is built yet in ${trees[*]}" >&2
+    echo "net-try.sh: no build tree in ${trees[*]}: README.md says how to make one" >&2
     exit 2
 fi
 

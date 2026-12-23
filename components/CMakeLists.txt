@@ -496,6 +496,10 @@ foreach(CLIENT IN ITEMS nettry netaddress netnames nettalk)
         SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/rtl8139.system" "${description}"
         COMPONENTS "${rtl8139}" "${tcpip}" "${client}")
 endforeach()
+# What tools/net-try.sh needs, for a tree in which it is not built yet.
+add_custom_target(net-try)
+add_dependencies(net-try forever95.elf system_nettry component_nettry_elf_checked
+                 component_rtl8139_elf_checked component_tcpip_elf_checked)
 # For as long as a cable takes to be pulled out and put back.
 forever95_build_system(
     NAME nettalk_long

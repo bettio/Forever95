@@ -8,11 +8,14 @@
 
 Its two commands, each in a machine of its own: a page fetched from a web
 server started here, which the machine finds at the address QEMU gives this
-computer; and two callers answered, one after the other, before Ctrl+C.
+computer; and two callers answered, one after the other, before Ctrl+C. And
+the first try in a tree that has nothing built yet, with a cmake that is
+played here.
 """
 
 import http.server
 import os
+import shutil
 import signal
 import socket
 import subprocess
@@ -54,8 +57,8 @@ class Page(http.server.BaseHTTPRequestHandler):
 def script(folder, *words, **environment):
     return subprocess.Popen([SCRIPT, *words], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                             text=True, start_new_session=True,
-                            env=dict(os.environ, TREE=BUILD, LOG=os.path.join(folder, "log"),
-                                     **environment))
+                            env={**os.environ, "TREE": BUILD, "LOG": os.path.join(folder, "log"),
+                                 **environment})
 
 
 def ended(process):
@@ -93,6 +96,36 @@ def check_fetch(folder):
     output = ended(fetching)
     expect("no server there: it says so, and ends so",
            fetching.returncode == 1 and "the connection was refused" in output, output)
+
+
+def check_first_try(folder):
+    """What is missing is built, once; a tree that is none, or a build that fails, is said."""
+    tree, tools, asked = (os.path.join(folder, name) for name in ("tree", "tools", "asked"))
+    os.makedirs(tree)
+    os.makedirs(tools)
+    cmake = os.path.join(tools, "cmake")
+    with open(cmake, "w", encoding="utf-8") as fake:
+        fake.write(f'#!/bin/sh\necho "$*" >> {asked}\n[ -z "$FAIL" ] || exit 1\n'
+                   f'for f in forever95.elf systems/nettry components/boot; do\n'
+                   f'mkdir -p "$(dirname {tree}/$f)" && ln -s {BUILD}/$f {tree}/$f; done\n')
+    os.chmod(cmake, 0o755)
+    path = {"PATH": f"{tools}:{os.environ['PATH']}", "TREE": tree}
+
+    output = ended(script(folder, "fetch", f"{HERE}:1", **path))
+    expect("a folder that is no tree", "no build tree in" in output and not os.path.exists(asked),
+           output)
+    open(os.path.join(tree, "build.ninja"), "w", encoding="ascii").close()
+    failing = script(folder, "fetch", f"{HERE}:1", FAIL="yes", **path)
+    output = ended(failing)
+    expect("a build that fails is said", failing.returncode == 2 and "that failed" in output,
+           output)
+    for _ in range(2):
+        output = ended(script(folder, "fetch", f"{HERE}:1", **path))
+        expect("then it goes on", "the connection was refused" in output, output)
+    with open(asked, encoding="utf-8") as lines:
+        expect("built once, and no more than it needs",
+               lines.read().splitlines() == [f"--build {tree} --target net-try"] * 2)
+    shutil.rmtree(tree)
 
 
 def check_answer(folder):
@@ -142,6 +175,7 @@ def check_answer(folder):
 def main():
     with tempfile.TemporaryDirectory(prefix="f95-try-") as folder:
         check_fetch(folder)
+        check_first_try(folder)
         check_answer(folder)
     print("net_try: " + ("FAIL" if failures else "PASS"))
     return 1 if failures else 0

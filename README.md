@@ -452,8 +452,8 @@ Images built this way contain Microsoft's files. Keep them to yourself.
 ## Trying the network
 
 Until programs can use it, `tools/net-try.sh` has Forever95 itself do so, in a machine in QEMU with
-no window. Once a tree is built, `cmake --preset test-serial && cmake --build --preset test-serial`
-for one:
+no window. In a tree that is configured (`cmake --preset test-serial` makes one) it builds what it
+needs at the first try:
 
 ```sh
 tools/net-try.sh fetch info.cern.ch   # looks the name up, asks the web server there for its page
