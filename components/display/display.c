@@ -331,6 +331,7 @@ static bool pointer_drawn;
 static int32_t pointer_drawn_left;
 static int32_t pointer_drawn_top;
 static uint32_t pointer_drawn_picture;
+static PresentBox pointer_box;
 /* The overlay's number when its windows were last drawn over the buffer (version 5). */
 static uint32_t overlay_drawn;
 
@@ -392,29 +393,24 @@ static bool overlay_meets(const DisplayServerHeader *header, uint32_t count, int
 
 /*
  * The windows above an exclusive program's own, from the desktop over the
- * buffer (version 5, ADR-417), within the clip; whether one of them meets it.
+ * buffer (version 5, ADR-417): onto the screen, or into the pointer's box.
  */
-static bool present_overlay(const DisplayServerHeader *header, uint32_t count, int32_t clip_left,
-                            int32_t clip_top, int32_t clip_right, int32_t clip_bottom)
+static void present_overlay(const DisplayServerHeader *header, uint32_t count, PresentBox *box)
 {
     PresentDesktop desktop = desktop_of(header);
-    bool met = false;
 
     for (uint32_t i = 0; i < count; i++) {
-        int32_t left = header->overlay[i].left > clip_left ? header->overlay[i].left : clip_left;
-        int32_t top = header->overlay[i].top > clip_top ? header->overlay[i].top : clip_top;
-        int32_t right =
-            header->overlay[i].right < clip_right ? header->overlay[i].right : clip_right;
-        int32_t bottom =
-            header->overlay[i].bottom < clip_bottom ? header->overlay[i].bottom : clip_bottom;
+        int32_t left = header->overlay[i].left;
+        int32_t top = header->overlay[i].top;
+        int32_t right = header->overlay[i].right;
+        int32_t bottom = header->overlay[i].bottom;
 
-        if (left < right && top < bottom) {
+        if (box != NULL) {
+            present_box_desktop(box, &screen, &desktop, left, top, right, bottom);
+        } else {
             present_rect(&screen, &desktop, left, top, right, bottom);
-            met = true;
         }
     }
-
-    return met;
 }
 
 /*
@@ -482,7 +478,7 @@ static void present_buffer(const DisplayServerHeader *header, uint32_t index, in
         }
     }
     if (overlays != 0 && (written || overlay_moved)) {
-        (void) present_overlay(header, overlays, 0, 0, INT32_MAX, INT32_MAX);
+        present_overlay(header, overlays, NULL);
         /* Over the pointer's box too: the pointer goes over the windows again. */
         redraw = redraw || overlay_meets(header, overlays, pointer_left, pointer_top,
                                          pointer_left + size, pointer_top + size);
@@ -495,13 +491,11 @@ static void present_buffer(const DisplayServerHeader *header, uint32_t index, in
     if (!redraw) {
         return;
     }
-    present_words_rect(&screen, table, &buffer, pointer_left, pointer_top, pointer_left + size,
-                       pointer_top + size);
-    (void) present_overlay(header, overlays, pointer_left, pointer_top, pointer_left + size,
-                           pointer_top + size);
-    present_pointer(&screen, (const uint8_t *) (uintptr_t) header->pointer_and,
-                    (const uint32_t *) (control_at + DISPLAY_POINTER_COLOURS_AT), pointer_left,
-                    pointer_top);
+    present_box_words(&pointer_box, table, &buffer, pointer_left, pointer_top);
+    present_overlay(header, overlays, &pointer_box);
+    present_box_pointer(&pointer_box, &screen, (const uint8_t *) (uintptr_t) header->pointer_and,
+                        (const uint32_t *) (control_at + DISPLAY_POINTER_COLOURS_AT));
+    present_box(&screen, &buffer, &pointer_box);
     pointer_drawn = true;
     pointer_drawn_left = pointer_left;
     pointer_drawn_top = pointer_top;

@@ -219,6 +219,28 @@ static void test_display_present_changed(void)
             wide[1] == 0xAAAAAAAA);
 }
 
+/* The word whose colour lies under the pointers below, and what a 32-bit screen shows for it. */
+#define UNDER_WORD 0x2ACE
+#define UNDER 0x00285870U
+
+static PresentBox box;
+
+/* A pointer over a buffer of one word, as the driver shows it, at (left, top). */
+static void show_pointer(const PresentScreen *screen, const uint8_t *and_mask,
+                         const uint32_t *colours, int32_t left, int32_t top)
+{
+    static uint16_t words[4 * 2];
+    PresentBuffer buffer = {(const uint8_t *) words, 4, 2, 8};
+
+    for (uint32_t i = 0; i < 8; i++) {
+        words[i] = UNDER_WORD;
+    }
+    present_words_rect(screen, &table, &buffer, 0, 0, 4, 2);
+    present_box_words(&box, &table, &buffer, left, top);
+    present_box_pointer(&box, screen, and_mask, colours);
+    present_box(screen, &buffer, &box);
+}
+
 /* A pointer's picture: its top left pixel black, the next white, the next inverting, the rest left.
  */
 static void test_display_present_pointer(void)
@@ -229,27 +251,25 @@ static void test_display_present_pointer(void)
     PresentScreen screen = screen_of((uint8_t *) pixels, 4, 2, 16, 32, (PresentField) {8, 16},
                                      (PresentField) {8, 8}, (PresentField) {8, 0});
 
+    present_table_make(&table, &screen, PresentWords565);
     memset(and_mask, 0xFF, sizeof(and_mask));
     memset(colours, 0, sizeof(colours));
     and_mask[0] = 0x3F;
     colours[1] = 0x00FFFFFF;
     colours[2] = 0x00FFFFFF;
-    for (uint32_t i = 0; i < 8; i++) {
-        pixels[i] = 0x00123456;
-    }
-    present_pointer(&screen, and_mask, colours, 0, 0);
+    show_pointer(&screen, and_mask, colours, 0, 0);
     host_expect("a pointer's black, white, inverted and clear pixels",
-                pixels[0] == 0 && pixels[1] == 0x00FFFFFF && pixels[2] == 0x00EDCBA9 &&
-                    pixels[3] == 0x00123456 && pixels[4] == 0x00123456);
+                pixels[0] == 0 && pixels[1] == 0x00FFFFFF && pixels[2] == (UNDER ^ 0x00FFFFFF) &&
+                    pixels[3] == UNDER && pixels[4] == UNDER);
 
-    present_pointer(&screen, and_mask, colours, 3, 1);
+    show_pointer(&screen, and_mask, colours, 3, 1);
     host_expect("a pointer cut at the screen's corner",
-                pixels[7] == 0 && pixels[6] == 0x00123456 && pixels[3] == 0x00123456);
+                pixels[7] == 0 && pixels[6] == UNDER && pixels[3] == UNDER);
 
-    present_pointer(&screen, and_mask, colours, -1, 0);
+    show_pointer(&screen, and_mask, colours, -1, 0);
     host_expect("a pointer left of the screen draws its part on it",
-                pixels[0] == 0x00FFFFFF && pixels[1] == 0 && pixels[2] == 0x00EDCBA9 &&
-                    pixels[5] == 0x00123456);
+                pixels[0] == 0x00FFFFFF && pixels[1] == (UNDER ^ 0x00FFFFFF) &&
+                    pixels[2] == UNDER && pixels[5] == UNDER);
 }
 
 /* ---- any rectangle, by its definition ----------------------------------------- */
@@ -272,6 +292,27 @@ static int32_t any_number(int32_t low, int32_t high)
     any_seed = any_seed * 1103515245U + 12345U;
 
     return low + (int32_t) ((any_seed >> 16) % (uint32_t) (high - low + 1));
+}
+
+static const struct
+{
+    uint32_t bits;
+    PresentField red;
+    PresentField green;
+    PresentField blue;
+} any_kinds[] = {
+    {32, {8, 16}, {8, 8}, {8, 0}}, {32, {8, 0}, {8, 8}, {8, 16}}, {24, {8, 16}, {8, 8}, {8, 0}},
+    {24, {8, 0}, {8, 8}, {8, 16}}, {16, {5, 11}, {6, 5}, {5, 0}}, {15, {5, 10}, {5, 5}, {5, 0}},
+};
+
+#define ANY_KINDS (sizeof(any_kinds) / sizeof(any_kinds[0]))
+
+/* A screen of a kind over any_pixels, a little smaller than what is shown on it. */
+static PresentScreen any_screen(uint32_t kind)
+{
+    return screen_of(any_pixels, ANY_WIDTH - 2U, ANY_HEIGHT - 1U,
+                     ANY_WIDTH * ((any_kinds[kind].bits + 7U) / 8U), any_kinds[kind].bits,
+                     any_kinds[kind].red, any_kinds[kind].green, any_kinds[kind].blue);
 }
 
 typedef struct
@@ -337,25 +378,13 @@ static bool as_defined(const PresentScreen *screen, const AnyRect *rect, const P
  */
 static void test_display_present_any(void)
 {
-    static const struct
-    {
-        uint32_t bits;
-        PresentField red;
-        PresentField green;
-        PresentField blue;
-    } kinds[] = {
-        {32, {8, 16}, {8, 8}, {8, 0}}, {32, {8, 0}, {8, 8}, {8, 16}}, {24, {8, 16}, {8, 8}, {8, 0}},
-        {24, {8, 0}, {8, 8}, {8, 16}}, {16, {5, 11}, {6, 5}, {5, 0}}, {15, {5, 10}, {5, 5}, {5, 0}},
-    };
     bool desktop_shown = true;
     bool words_shown = true;
 
     any_seed = 5;
-    for (uint32_t kind = 0; kind < sizeof(kinds) / sizeof(kinds[0]); kind++) {
-        uint32_t bytes = (kinds[kind].bits + 7U) / 8U;
-        PresentScreen screen =
-            screen_of(any_pixels, ANY_WIDTH - 2U, ANY_HEIGHT - 1U, 0, kinds[kind].bits,
-                      kinds[kind].red, kinds[kind].green, kinds[kind].blue);
+    for (uint32_t kind = 0; kind < ANY_KINDS; kind++) {
+        PresentScreen screen = any_screen(kind);
+        uint32_t bytes = screen.pitch / ANY_WIDTH;
 
         present_table_make(&table, &screen, kind % 2U == 0 ? PresentWords565 : PresentWords555);
         for (uint32_t round = 0; round < ANY_ROUNDS; round++) {
@@ -387,6 +416,94 @@ static void test_display_present_any(void)
     host_expect("any rectangle of words, on any screen", words_shown);
 }
 
+/* What a screen shows at (x, y) of the pointer's box, with @p over's windows above the buffer. */
+static uint32_t defined_pointer(const PresentScreen *screen, const PresentDesktop *from,
+                                const AnyRect *over, uint32_t count, const uint8_t *and_mask,
+                                const uint32_t *colours, int32_t x, int32_t y)
+{
+    uint32_t at = (uint32_t) y * ANY_WIDTH + (uint32_t) x;
+    uint32_t bit = (uint32_t) ((y - box.top) * (int32_t) PRESENT_POINTER_SIZE + (x - box.left));
+    uint32_t under = table.value[any_words[at]];
+
+    for (uint32_t i = 0; i < count; i++) {
+        if (x >= over[i].left && x < over[i].right && y >= over[i].top && y < over[i].bottom &&
+            x < (int32_t) from->width && y < (int32_t) from->height) {
+            under = present_pack(screen, any_desktop[at]);
+        }
+    }
+    if ((and_mask[bit / 8U] >> (7U - bit % 8U) & 1U) == 0) {
+        under = 0;
+    }
+
+    return under ^ present_pack(screen, colours[bit]);
+}
+
+/*
+ * A program's pointer anywhere, over its buffer and up to two windows above
+ * it, on each kind of screen: the box shows what the definition says, and
+ * nothing outside it or past the buffer is written.
+ */
+static void test_display_present_any_pointer(void)
+{
+    uint8_t and_mask[PRESENT_POINTER_SIZE * PRESENT_POINTER_SIZE / 8];
+    uint32_t colours[PRESENT_POINTER_SIZE * PRESENT_POINTER_SIZE];
+    bool shown = true;
+
+    for (uint32_t round = 0; round < ANY_ROUNDS; round++) {
+        PresentScreen screen = any_screen(round * ANY_KINDS / ANY_ROUNDS);
+        uint32_t bytes = screen.pitch / ANY_WIDTH;
+        AnyRect over[2] = {any_rect(), any_rect()};
+        uint32_t count = (uint32_t) any_number(0, 2);
+        PresentDesktop from = {(const uint8_t *) any_desktop, over[0].width, over[0].height,
+                               ANY_WIDTH * 4U};
+        PresentBuffer buffer = {(const uint8_t *) any_words, over[1].width, over[1].height,
+                                ANY_WIDTH * 2U};
+        int32_t size = (int32_t) PRESENT_POINTER_SIZE;
+
+        if (round % 50U == 0) {
+            present_table_make(&table, &screen,
+                               any_number(0, 1) == 0 ? PresentWords565 : PresentWords555);
+            for (uint32_t i = 0; i < ANY_WIDTH * ANY_HEIGHT; i++) {
+                any_desktop[i] =
+                    (uint32_t) any_number(0, 0xFFFF) << 8 ^ (uint32_t) any_number(0, 0xFFFF);
+                any_words[i] = (uint16_t) any_number(0, 0xFFFF);
+            }
+        }
+        for (uint32_t i = 0; i < PRESENT_POINTER_SIZE * PRESENT_POINTER_SIZE; i++) {
+            colours[i] =
+                any_number(0, 2) == 0 ? 0 : (uint32_t) any_number(0, 0xFFFF) * 0x101U & 0xFFFFFFU;
+            and_mask[i / 8U] = (uint8_t) any_number(0, 0xFF);
+        }
+        memset(any_pixels, 0x5A, sizeof(any_pixels));
+        memset(any_before, 0x5A, sizeof(any_before));
+        present_box_words(&box, &table, &buffer, any_number(-size - 2, (int32_t) ANY_WIDTH + 2),
+                          any_number(-size - 2, (int32_t) ANY_HEIGHT + 2));
+        for (uint32_t i = 0; i < count; i++) {
+            present_box_desktop(&box, &screen, &from, over[i].left, over[i].top, over[i].right,
+                                over[i].bottom);
+        }
+        present_box_pointer(&box, &screen, and_mask, colours);
+        present_box(&screen, &buffer, &box);
+        for (int32_t y = 0; y < (int32_t) screen.height && y < (int32_t) buffer.height; y++) {
+            for (int32_t x = 0; x < (int32_t) screen.width && x < (int32_t) buffer.width; x++) {
+                if (x < box.left || x >= box.left + size || y < box.top || y >= box.top + size) {
+                    continue;
+                }
+
+                uint32_t value =
+                    defined_pointer(&screen, &from, over, count, and_mask, colours, x, y);
+
+                for (uint32_t byte = 0; byte < bytes; byte++) {
+                    any_before[(uint32_t) y * screen.pitch + (uint32_t) x * bytes + byte] =
+                        (uint8_t) (value >> (8U * byte));
+                }
+            }
+        }
+        shown = memcmp(any_pixels, any_before, sizeof(any_pixels)) == 0 && shown;
+    }
+    host_expect("any pointer, over a buffer and the windows above it", shown);
+}
+
 void test_display_present(void)
 {
     test_display_present_formats();
@@ -395,4 +512,5 @@ void test_display_present(void)
     test_display_present_changed();
     test_display_present_pointer();
     test_display_present_any();
+    test_display_present_any_pointer();
 }

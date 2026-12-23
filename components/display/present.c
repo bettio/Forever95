@@ -20,7 +20,7 @@
 
 /* A colour of the desktop's, without the byte it leaves unused. */
 #define COLOUR_BITS 0x00FFFFFFU
-/* How many words of a program's are looked up before a 24-bit screen's bytes are made of them. */
+/* How many words of a program's are looked up before the screen's pixels are made of them. */
 #define STRIP_PIXELS 64U
 
 /* Whether the screen keeps each colour's byte where the desktop does, in however many a pixel. */
@@ -179,9 +179,25 @@ static bool same_as_words(const PresentScreen *screen, present_words_t words)
            screen->blue.size == 5U && screen->blue.position == 0U;
 }
 
-/* A row of words onto a 24-bit screen, looked up a strip at a time. */
-static void put_words_packed(uint8_t *into, const PresentTable *table, const uint16_t *words,
-                             uint32_t count)
+/* Pixels as the screen stores them, in the @p bytes each takes there. */
+static void put_values(uint8_t *into, const uint32_t *values, uint32_t count, uint32_t bytes)
+{
+    if (bytes == 3U) {
+        put_packed(into, values, count);
+        return;
+    }
+    for (uint32_t x = 0; x < count; x++) {
+        if (bytes == 4U) {
+            ((uint32_t *) (void *) into)[x] = values[x];
+        } else {
+            ((uint16_t *) (void *) into)[x] = (uint16_t) values[x];
+        }
+    }
+}
+
+/* A row of words onto the screen, looked up a strip at a time. */
+static void put_words(uint8_t *into, const PresentTable *table, const uint16_t *words,
+                      uint32_t count, uint32_t bytes)
 {
     uint32_t values[STRIP_PIXELS];
 
@@ -191,8 +207,8 @@ static void put_words_packed(uint8_t *into, const PresentTable *table, const uin
         for (uint32_t x = 0; x < strip; x++) {
             values[x] = table->value[words[x]];
         }
-        put_packed(into, values, strip);
-        into += strip * 3U;
+        put_values(into, values, strip, bytes);
+        into += strip * bytes;
         words += strip;
         count -= strip;
     }
@@ -223,16 +239,8 @@ void present_words_rect(const PresentScreen *screen, const PresentTable *table,
             for (uint32_t x = 0; x < count; x++) {
                 ((uint32_t *) into)[x] = table->value[out_of[x]];
             }
-        } else if (bytes == 3U) {
-            put_words_packed(into, table, out_of, count);
         } else {
-            for (uint32_t x = 0; x < count; x++) {
-                uint32_t value = table->value[out_of[x]];
-
-                for (uint32_t byte = 0; byte < bytes; byte++) {
-                    into[x * bytes + byte] = (uint8_t) (value >> (8U * byte));
-                }
-            }
+            put_words(into, table, out_of, count, bytes);
         }
     }
 }
@@ -345,42 +353,94 @@ uint32_t present_words_changed(const PresentScreen *screen, const PresentTable *
     return written;
 }
 
-/*
- * A pointer drawn as Windows draws a cursor, over what the screen shows: each
- * pixel ANDed with its mask bit's all or nothing, then XORed with its colour
- * as the screen stores it; cut at the screen's edges.
- */
-void present_pointer(const PresentScreen *screen, const uint8_t *and_mask, const uint32_t *colours,
-                     int32_t left, int32_t top)
+void present_box_words(PresentBox *box, const PresentTable *table, const PresentBuffer *buffer,
+                       int32_t left, int32_t top)
 {
+    uint32_t *value = box->value;
+
+    box->left = left;
+    box->top = top;
+    for (int32_t y = top; y < top + (int32_t) PRESENT_POINTER_SIZE; y++) {
+        const uint16_t *words = NULL;
+
+        if (y >= 0 && y < (int32_t) buffer->height) {
+            words =
+                (const uint16_t *) (const void *) (buffer->pixels + (uint32_t) y * buffer->pitch);
+        }
+        for (int32_t x = left; x < left + (int32_t) PRESENT_POINTER_SIZE; x++) {
+            bool held = words != NULL && x >= 0 && x < (int32_t) buffer->width;
+
+            *value++ = held ? table->value[words[x]] : 0U;
+        }
+    }
+}
+
+void present_box_desktop(PresentBox *box, const PresentScreen *screen,
+                         const PresentDesktop *desktop, int32_t left, int32_t top, int32_t right,
+                         int32_t bottom)
+{
+    int32_t size = (int32_t) PRESENT_POINTER_SIZE;
+
+    if (left < box->left) {
+        left = box->left;
+    }
+    if (top < box->top) {
+        top = box->top;
+    }
+    if (right > box->left + size) {
+        right = box->left + size;
+    }
+    if (bottom > box->top + size) {
+        bottom = box->top + size;
+    }
+    if (!cut(screen, desktop->width, desktop->height, &left, &top, &right, &bottom)) {
+        return;
+    }
+    for (int32_t y = top; y < bottom; y++) {
+        const uint32_t *out_of =
+            (const uint32_t *) (const void *) (desktop->pixels + (uint32_t) y * desktop->pitch);
+
+        for (int32_t x = left; x < right; x++) {
+            box->value[(y - box->top) * size + (x - box->left)] = present_pack(screen, out_of[x]);
+        }
+    }
+}
+
+/*
+ * A pointer drawn as Windows draws a cursor: each pixel ANDed with its mask
+ * bit's all or nothing, then XORed with its colour as the screen stores it.
+ */
+void present_box_pointer(PresentBox *box, const PresentScreen *screen, const uint8_t *and_mask,
+                         const uint32_t *colours)
+{
+    for (uint32_t bit = 0; bit < PRESENT_POINTER_SIZE * PRESENT_POINTER_SIZE; bit++) {
+        bool keep = (and_mask[bit / 8U] & (0x80U >> (bit % 8U))) != 0;
+
+        box->value[bit] = (keep ? box->value[bit] : 0U) ^ present_pack(screen, colours[bit]);
+    }
+}
+
+/*
+ * The box onto the screen, no further than the buffer goes, as the desktop's
+ * own pointer ends where the desktop does: a screen can be the larger one,
+ * and nothing takes away again what is drawn past the buffer.
+ */
+void present_box(const PresentScreen *screen, const PresentBuffer *buffer, const PresentBox *box)
+{
+    int32_t size = (int32_t) PRESENT_POINTER_SIZE;
+    int32_t left = box->left;
+    int32_t top = box->top;
+    int32_t right = left + size;
+    int32_t bottom = top + size;
     uint32_t bytes = bytes_per_pixel(screen);
 
-    for (uint32_t row = 0; row < PRESENT_POINTER_SIZE; row++) {
-        int32_t y = top + (int32_t) row;
-
-        if (y < 0 || y >= (int32_t) screen->height) {
-            continue;
-        }
-        for (uint32_t column = 0; column < PRESENT_POINTER_SIZE; column++) {
-            int32_t x = left + (int32_t) column;
-
-            if (x < 0 || x >= (int32_t) screen->width) {
-                continue;
-            }
-
-            uint32_t bit = row * PRESENT_POINTER_SIZE + column;
-            bool keep = (and_mask[bit / 8U] & (0x80U >> (bit % 8U))) != 0;
-            uint8_t *at = screen->pixels + (uint32_t) y * screen->pitch + (uint32_t) x * bytes;
-            uint32_t value = 0;
-
-            for (uint32_t byte = 0; byte < bytes; byte++) {
-                value |= (uint32_t) at[byte] << (8U * byte);
-            }
-            value = (keep ? value : 0U) ^ present_pack(screen, colours[bit]);
-            for (uint32_t byte = 0; byte < bytes; byte++) {
-                at[byte] = (uint8_t) (value >> (8U * byte));
-            }
-        }
+    if (!cut(screen, buffer->width, buffer->height, &left, &top, &right, &bottom)) {
+        return;
+    }
+    for (int32_t y = top; y < bottom; y++) {
+        put_values(screen->pixels + (uint32_t) y * screen->pitch + (uint32_t) left * bytes,
+                   box->value + (y - box->top) * size + (left - box->left),
+                   (uint32_t) (right - left), bytes);
     }
 }
 

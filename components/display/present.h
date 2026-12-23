@@ -92,8 +92,27 @@ void present_clear_outside(const PresentScreen *screen, const PresentDesktop *de
 
 #define PRESENT_POINTER_SIZE 32U
 
-void present_pointer(const PresentScreen *screen, const uint8_t *and_mask, const uint32_t *colours,
-                     int32_t left, int32_t top);
+/*
+ * What the screen is to show where an exclusive program's pointer is, as it
+ * stores it: put together here, the buffer first, then the windows above it,
+ * then the pointer, and written once. The screen is never read back: a card
+ * answers a read far slower than it takes a write.
+ */
+typedef struct
+{
+    int32_t left;
+    int32_t top;
+    uint32_t value[PRESENT_POINTER_SIZE * PRESENT_POINTER_SIZE];
+} PresentBox;
+
+void present_box_words(PresentBox *box, const PresentTable *table, const PresentBuffer *buffer,
+                       int32_t left, int32_t top);
+void present_box_desktop(PresentBox *box, const PresentScreen *screen,
+                         const PresentDesktop *desktop, int32_t left, int32_t top, int32_t right,
+                         int32_t bottom);
+void present_box_pointer(PresentBox *box, const PresentScreen *screen, const uint8_t *and_mask,
+                         const uint32_t *colours);
+void present_box(const PresentScreen *screen, const PresentBuffer *buffer, const PresentBox *box);
 
 /**
  * @brief One desktop pixel as the screen stores it
