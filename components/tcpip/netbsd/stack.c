@@ -204,7 +204,9 @@ void stack_start(const StackClient *with, uint32_t memory_limit)
 
 uint64_t stack_run(void)
 {
-    return fibers_run();
+    uint64_t until = fibers_run();
+
+    return until != FIBER_FOREVER ? until - fibers_time() : UINT64_MAX;
 }
 
 static bool is_left(uint32_t bytes)
@@ -265,12 +267,10 @@ static void feed(StackSocket *socket)
 
 static void see_to_memory(void)
 {
-    uint64_t now = host_time();
-
-    if (now < look_at_memory) {
+    if (fibers_time() < look_at_memory) {
         return;
     }
-    look_at_memory = now + LOOK_AT_MEMORY_NS;
+    look_at_memory = fibers_time() + LOOK_AT_MEMORY_NS;
 
     net_heap_ask_again();
     for (uint32_t pools = 0; pools < POOLS_A_LOOK; pools++) {

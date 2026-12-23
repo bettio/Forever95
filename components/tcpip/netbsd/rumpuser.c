@@ -116,13 +116,12 @@ int rumpuser_clock_gettime(int clock, int64_t *seconds, long *nanoseconds)
 int rumpuser_clock_sleep(int clock, int64_t seconds, long nanoseconds)
 {
     uint64_t until = (uint64_t) seconds * NS_PER_SECOND + (uint64_t) nanoseconds;
-    uint64_t now = host_time();
 
     if (clock == RUMPUSER_CLOCK_RELWALL) {
-        until += now;
+        until += host_time();
     }
     /* The kernel's clock, which has fallen behind, ticks on until it has caught up. */
-    if (until <= now) {
+    if (until <= fibers_time()) {
         return 0;
     }
 
@@ -336,5 +335,5 @@ void rumpuser_curlwpop(int operation, struct lwp *lwp)
 
 struct lwp *rumpuser_curlwp(void)
 {
-    return fiber_word(fiber_current());
+    return fiber_current_word();
 }

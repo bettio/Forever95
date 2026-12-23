@@ -62,6 +62,8 @@ static Fiber *current;
 static FiberQueue ready;
 /* Those that wait for a time, the earliest first. */
 static Fiber *timed;
+/* The time when that was last looked at. */
+static uint64_t seen;
 /* The stack fibers_run() was called on. */
 static void *outside;
 /* One that has ended, whose stack goes back once nobody runs on it. */
@@ -76,6 +78,7 @@ void fibers_init(const FiberHost *with)
     ready.first = NULL;
     ready.last = NULL;
     timed = NULL;
+    seen = 0;
     leaving = NULL;
     deepest = 0;
 }
@@ -218,6 +221,11 @@ void *fiber_word(const Fiber *fiber)
     return fiber->word;
 }
 
+void *fiber_current_word(void)
+{
+    return current->word;
+}
+
 void fiber_set_word(Fiber *fiber, void *word)
 {
     fiber->word = word;
@@ -304,11 +312,16 @@ void fiber_join(Fiber *fiber)
 
 static void wake_timed_out(void)
 {
-    uint64_t now = host->now();
+    seen = host->now();
 
-    while (timed != NULL && timed->until <= now) {
+    while (timed != NULL && timed->until <= seen) {
         go_on(timed, true);
     }
+}
+
+uint64_t fibers_time(void)
+{
+    return seen;
 }
 
 uint64_t fibers_run(void)

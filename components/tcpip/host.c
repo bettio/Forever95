@@ -71,14 +71,9 @@ void host_start(const StackClient *client)
 
 void host_loop(void)
 {
-    uint64_t until = stack_run();
+    uint64_t wait = stack_run();
 
-    if (until == UINT64_MAX) {
-        return;
+    if (wait != UINT64_MAX) {
+        sddf_timer_set_timeout(HOST_TIMER_CHANNEL, wait > LOOK_AGAIN_NS ? wait : LOOK_AGAIN_NS);
     }
-
-    uint64_t now = host_time();
-    uint64_t wait = until > now ? until - now : 0;
-
-    sddf_timer_set_timeout(HOST_TIMER_CHANNEL, wait > LOOK_AGAIN_NS ? wait : LOOK_AGAIN_NS);
 }

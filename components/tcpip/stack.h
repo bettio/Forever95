@@ -63,7 +63,7 @@ void stack_start(const StackClient *client, uint32_t memory_limit);
 /**
  * @brief Let the stack and the client's main go on until neither can
  *
- * @return When the stack wants to go on again, by host_time()'s clock, or UINT64_MAX
+ * @return For how many nanoseconds there is nothing to do, or UINT64_MAX for ever
  */
 uint64_t stack_run(void);
 

@@ -74,6 +74,12 @@ void *fiber_word(const Fiber *fiber);
 void fiber_set_word(Fiber *fiber, void *word);
 
 /**
+ * @brief The running fiber's word, at once: NetBSD's kernel asks for it some
+ *        two hundred times a frame
+ */
+void *fiber_current_word(void);
+
+/**
  * @brief Wait in a queue, or in none, until woken or until a time
  *
  * @return Whether the time came first
@@ -115,6 +121,14 @@ void fiber_join(Fiber *fiber);
  * @return The earliest time one waits for, or FIBER_FOREVER
  */
 uint64_t fibers_run(void);
+
+/**
+ * @brief The time as fibers_run() last saw it, a little ago inside it and just
+ *        now when it returns
+ *
+ * To ask for the time costs a call of the kernel, more than many a use of it.
+ */
+uint64_t fibers_time(void);
 
 /**
  * @brief The most of its stack any fiber has used so far, in bytes

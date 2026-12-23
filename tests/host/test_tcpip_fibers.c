@@ -154,6 +154,7 @@ static void test_times(void)
     host_expect_u64("the earliest", fibers_run(), 2000);
     clock_ns = 1999;
     host_expect_u64("not yet", fibers_run(), 2000);
+    host_expect_u64("the time it saw", fibers_time(), 1999);
     host_expect_string("nobody", story, "");
     clock_ns = 2000;
     host_expect_u64("the next", fibers_run(), 5000);
@@ -244,6 +245,7 @@ static void keeps_word(void *word)
     fiber_set_word(fiber_current(), word);
     fiber_yield();
     host_expect("its own", fiber_word(fiber_current()) == word);
+    host_expect("at once too", fiber_current_word() == word);
 }
 
 static void test_words(void)
