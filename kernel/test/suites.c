@@ -6080,6 +6080,7 @@ static void run_fs_opens_suite(const SuiteContext *context)
         {"fs_opens_delete", APP_FS_OPENS_DELETE},
         {"fs_opens_many", APP_FS_OPENS_MANY},
         {"fs_opens_stack_balance", APP_FS_OPENS_STACK_BALANCE},
+        {"fs_opens_template", APP_FS_OPENS_TEMPLATE},
     };
 
     run_volume_checks(context, opens_checks, sizeof(opens_checks) / sizeof(opens_checks[0]), 2,

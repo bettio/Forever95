@@ -33200,6 +33200,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "CHECK: fs_opens_nobuffer PASS"
             "CHECK: fs_opens_narrowed PASS"
             "CHECK: fs_opens_overlapped PASS"
+            "CHECK: fs_opens_template PASS"
             "CHECK: fs_opens_delete PASS"
             "CHECK: fs_opens_many PASS"
             "CHECK: fs_opens_stack_balance PASS"

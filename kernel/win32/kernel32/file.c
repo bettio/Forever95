@@ -228,7 +228,8 @@ static bool open_device(uint32_t device, DWORD dwDesiredAccess, void *lpSecurity
 /*
  * Windows 95's checks before the disk, in the order they show: a
  * disposition it has not (Q55FILE bad0, bad6), a template (Q70FIO, which no
- * FAT file takes), then the name (Q55FILE empty, path259/260/280, star, lt).
+ * FAT file takes; INVALID_HANDLE_VALUE is as good as none, Q113KRN tpl), then
+ * the name (Q55FILE empty, path259/260/280, star, lt).
  * The disk decides the rest.
  */
 bool kernel32_file_create(const char *lpFileName, DWORD dwDesiredAccess, DWORD dwShareMode,
@@ -268,7 +269,7 @@ bool kernel32_file_create(const char *lpFileName, DWORD dwDesiredAccess, DWORD d
     if (dwCreationDisposition < CREATE_NEW || dwCreationDisposition > TRUNCATE_EXISTING) {
         return refused(ERROR_INVALID_PARAMETER, handle_out);
     }
-    if (hTemplateFile != 0) {
+    if (hTemplateFile != 0 && hTemplateFile != INVALID_HANDLE_VALUE) {
         return refused(ERROR_NOT_SUPPORTED, handle_out);
     }
     if (device != DeviceNameNone) {

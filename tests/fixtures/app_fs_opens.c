@@ -13,8 +13,8 @@
  * the system and Windows directories it makes for the purpose, and opens,
  * tests, makes, deletes and names them with OpenFile. It writes through
  * FILE_FLAG_NO_BUFFERING, through a duplicate given less access than its
- * open, and with an OVERLAPPED no handle here takes. It reports what it
- * found in its exit status (ADR-029).
+ * open, and with an OVERLAPPED no handle here takes, and names templates to
+ * CreateFileA. It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -115,6 +115,7 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 #define ERROR_PATH_NOT_FOUND 3UL
 #define ERROR_ACCESS_DENIED 5UL
 #define ERROR_INVALID_HANDLE 6UL
+#define ERROR_NOT_SUPPORTED 50UL
 #define ERROR_INVALID_PARAMETER 87UL
 #define ERROR_BUFFER_OVERFLOW 111UL
 
@@ -495,6 +496,41 @@ static int check_overlapped(void)
     return right;
 }
 
+/* The file opened with a handle given as its template: whether it opens, and the error left. */
+static int with_template(unsigned long disposition, void *template_file, int opens,
+                         unsigned long error)
+{
+    void *file;
+    unsigned long left;
+
+    SetLastError(KEPT);
+    CALL(file = CreateFileA(DUP_FILE, GENERIC_READ, 0, 0, disposition, FILE_ATTRIBUTE_NORMAL,
+                            template_file));
+    left = GetLastError();
+    if (file != INVALID_HANDLE_VALUE) {
+        CALL(CloseHandle(file));
+    }
+
+    return (file != INVALID_HANDLE_VALUE) == opens && left == error;
+}
+
+/* Q113KRN tpl: no template is 0, and INVALID_HANDLE_VALUE too; any other is refused. */
+static int check_template(void)
+{
+    void *own = 0;
+    int right = made_with(DUP_FILE, "0123456789", 10);
+
+    right = with_template(OPEN_EXISTING, INVALID_HANDLE_VALUE, 1, KEPT) && right;
+    right = with_template(OPEN_EXISTING, (void *) 0xFFFFFFFEUL, 0, ERROR_NOT_SUPPORTED) && right;
+    CALL(own = CreateFileA(DUP_FILE, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING,
+                           FILE_ATTRIBUTE_NORMAL, 0));
+    right = with_template(OPEN_EXISTING, own, 0, ERROR_NOT_SUPPORTED) && right;
+    CALL(right = CloseHandle(own) && right);
+    CALL(right = DeleteFileA(DUP_FILE) && right);
+    SetLastError(0);
+    return right;
+}
+
 /* The file opened to read, with every other open allowed. */
 static void *reader_of(const char *name)
 {
@@ -606,6 +642,9 @@ void mainCRTStartup(void)
     }
     if (check_overlapped()) {
         checks |= APP_FS_OPENS_OVERLAPPED;
+    }
+    if (check_template()) {
+        checks |= APP_FS_OPENS_TEMPLATE;
     }
     if (check_delete_on_close()) {
         checks |= APP_FS_OPENS_DELETE;
