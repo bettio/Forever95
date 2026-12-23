@@ -108,9 +108,10 @@ static void test_valid_image(void)
  * GetLogicalDriveStringsA, then EnumSystemLocalesA, then LoadModule, then
  * SuspendThread, then DeviceIoControl, then the six a picture viewer and its
  * setup import, EnumResourceNamesA first, then FatalAppExitA, then those of a
- * music player and its setup, ExpandEnvironmentStringsA first.
+ * music player and its setup, ExpandEnvironmentStringsA first, then the pair
+ * Windows 95's MSACM32 imports.
  */
-#define K32_IMAGE_SHA256 "307c108d1360f37721ac9e6af9fd9428495840a8442f3a582173cd75b31b3ddc"
+#define K32_IMAGE_SHA256 "cf841df262e07f6e8c6e5e1be6f6283d21b8f9ef8300bd0b622003141cfb6842"
 
 static void test_bytes_pinned(void)
 {

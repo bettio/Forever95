@@ -1,6 +1,8 @@
 LIBRARY KERNEL32.dll
 EXPORTS
 ExitProcess@4
+K32Thk1632Epilog@0
+K32Thk1632Prolog@0
 SMapLS@0
 SMapLS_IP_EBP_12@0
 SUnMapLS@0

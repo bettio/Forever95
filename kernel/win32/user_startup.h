@@ -124,6 +124,13 @@ extern "C" {
  * offered to its frames (ADR-265).
  */
 #define USER_STARTUP_DEBUG_BREAK 0x750
+
+/*
+ * K32Thk1632Prolog and K32Thk1632Epilog, which let go of the Win16 lock
+ * around a 32-bit routine that 16-bit code called, and take it back: with no
+ * such lock here, one RET is both (ADR-165).
+ */
+#define USER_STARTUP_THK1632 0x760
 #define USER_STARTUP_CODE_SIZE 0x800
 
 /* The thread block's fields the dispatch reads (kernel-abi.md section 11). */

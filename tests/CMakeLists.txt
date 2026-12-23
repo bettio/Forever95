@@ -5749,6 +5749,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: k32_selectors_map_in_frame PASS"
             "CHECK: k32_selectors_unmap PASS"
             "CHECK: k32_selectors_unmap_array PASS"
+            "CHECK: k32_selectors_no_lock PASS"
             "TEST_RESULT: PASS"
         REJECT
             "APP: fault"

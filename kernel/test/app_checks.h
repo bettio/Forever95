@@ -2295,6 +2295,7 @@
 #define APP_SELECTORS_MAP_IN_FRAME 0x0002
 #define APP_SELECTORS_UNMAP 0x0004
 #define APP_SELECTORS_UNMAP_ARRAY 0x0008
+#define APP_SELECTORS_NO_LOCK 0x0010
 
 /* k32.thunks, one bit per check the flat-thunk program makes (C2, ADR-165). */
 #define APP_THUNKS_ATTACH 0x0001

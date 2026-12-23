@@ -12,13 +12,17 @@
  * registers read back: with no 16-bit selector to be had, a linear address
  * below 0x10000 is its own pointer and any other gets 0, every token is 0,
  * freeing one keeps EAX and EDX, and UnMapSLFixArray keeps everything but
- * its two arguments. EBX, ESI, EDI and EBP survive each. It reports what it
- * found in its exit status (ADR-029).
+ * its two arguments. EBX, ESI, EDI and EBP survive each. The pair around a
+ * 32-bit routine that 16-bit code calls has no lock to let go of, and keeps
+ * the routine's answer. It reports what it found in its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
 #include "app_support.h"
 
+__declspec(dllimport) void __stdcall K32Thk1632Epilog(void);
+__declspec(dllimport) void __stdcall K32Thk1632Prolog(void);
 __declspec(dllimport) void __stdcall SMapLS(void);
 __declspec(dllimport) void __stdcall SMapLS_IP_EBP_12(void);
 __declspec(dllimport) void __stdcall SUnMapLS(void);
@@ -252,6 +256,21 @@ static unsigned long check_unmap_array(void)
                : 0;
 }
 
+/* What a thunk from 16-bit code calls before its routine and after it, the answer in EAX and EDX. */
+static unsigned long check_no_lock(void)
+{
+    Registers before;
+    Registers after;
+
+    call_with_eax((void *) K32Thk1632Prolog, LOW_ADDRESS, &before);
+    call_with_eax((void *) K32Thk1632Epilog, HIGH_ADDRESS, &after);
+
+    return callee_saved_kept(&before) && after.eax == HIGH_ADDRESS && after.edx == SENTINEL_EDX &&
+                   callee_saved_kept(&after)
+               ? APP_SELECTORS_NO_LOCK
+               : 0;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -260,6 +279,7 @@ void mainCRTStartup(void)
     checks |= check_map_in_frame();
     checks |= check_unmap();
     checks |= check_unmap_array();
+    checks |= check_no_lock();
 
     ExitProcess(APP_CHECKS_STATUS(checks));
 }

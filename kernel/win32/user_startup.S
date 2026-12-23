@@ -776,6 +776,10 @@ seh_unwind_guard:
     int3
     ret
 
+/* The epilog keeps EAX and EDX, the answer of the routine it follows. */
+.org USER_STARTUP_THK1632, 0xCC
+    ret
+
 .org USER_STARTUP_CODE_SIZE, 0xCC
 .globl user_startup_code_end
 user_startup_code_end:

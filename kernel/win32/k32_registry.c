@@ -133,6 +133,9 @@ uint32_t k32_registry_user_entry(uint32_t id)
         return USER_STARTUP_UNHANDLED_FILTER;
     case K32IndexDebugBreak:
         return USER_STARTUP_DEBUG_BREAK;
+    case K32IndexK32Thk1632Prolog:
+    case K32IndexK32Thk1632Epilog:
+        return USER_STARTUP_THK1632;
     default:
         return SYSDLL_IMAGE_THUNKED;
     }

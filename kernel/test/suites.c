@@ -6715,6 +6715,7 @@ static void run_selectors_checks(const SuiteContext *context)
         {"k32_selectors_map_in_frame", APP_SELECTORS_MAP_IN_FRAME},
         {"k32_selectors_unmap", APP_SELECTORS_UNMAP},
         {"k32_selectors_unmap_array", APP_SELECTORS_UNMAP_ARRAY},
+        {"k32_selectors_no_lock", APP_SELECTORS_NO_LOCK},
     };
 
     run_self_checking_application(context, selectors_checks,
