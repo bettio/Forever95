@@ -25534,6 +25534,14 @@ set_tests_properties(tools.icon_art PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "icon_art: PASS")
 
+# Forever95's ribbon: branding/'s files are as its SHA256SUMS has them.
+add_test(NAME tools.brand_art
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_brand_art.py"
+            "${CMAKE_SOURCE_DIR}/branding" "${CMAKE_SOURCE_DIR}/tools")
+set_tests_properties(tools.brand_art PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "brand_art: PASS")
+
 # The font converter's .FON path (ADR-144), held without Windows 95: a
 # committed strike written into an NE file of my own is read back whole.
 add_test(NAME tools.font_table

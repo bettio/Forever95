@@ -1,0 +1,107 @@
+{
+  "schema_version": "1.0",
+  "name": "Forever95",
+  "color_space": "sRGB",
+  "hex_format": "#RRGGBB",
+  "rgb_range": [
+    0,
+    255
+  ],
+  "brand_order": [
+    "coral",
+    "amber",
+    "fern",
+    "sky"
+  ],
+  "brand_order_description": "Left to right across the accepted logo: coral, amber, fern, sky. Preserve the master artwork and its vertical color divisions.",
+  "colors": {
+    "ink": {
+      "name": "Ink",
+      "role": "Near-black logo outline, primary light-theme text, and dark-theme neutral.",
+      "hex": "#17191C",
+      "rgb": [
+        23,
+        25,
+        28
+      ],
+      "css_variable": "--f95-ink"
+    },
+    "coral": {
+      "name": "Coral",
+      "role": "First logo color: warm red.",
+      "hex": "#E65B4F",
+      "rgb": [
+        230,
+        91,
+        79
+      ],
+      "css_variable": "--f95-coral"
+    },
+    "amber": {
+      "name": "Amber",
+      "role": "Second logo color: warm yellow.",
+      "hex": "#F2C14E",
+      "rgb": [
+        242,
+        193,
+        78
+      ],
+      "css_variable": "--f95-amber"
+    },
+    "fern": {
+      "name": "Fern",
+      "role": "Third logo color: muted green.",
+      "hex": "#64AA76",
+      "rgb": [
+        100,
+        170,
+        118
+      ],
+      "css_variable": "--f95-fern"
+    },
+    "sky": {
+      "name": "Sky",
+      "role": "Fourth logo color: clear blue.",
+      "hex": "#579CCB",
+      "rgb": [
+        87,
+        156,
+        203
+      ],
+      "css_variable": "--f95-sky"
+    },
+    "paper": {
+      "name": "Paper",
+      "role": "Warm content surface and light backing plate for the original logo.",
+      "hex": "#F5F2E9",
+      "rgb": [
+        245,
+        242,
+        233
+      ],
+      "css_variable": "--f95-paper"
+    },
+    "silver": {
+      "name": "Silver",
+      "role": "Classic light-theme window and toolbar chrome.",
+      "hex": "#C5C6C8",
+      "rgb": [
+        197,
+        198,
+        200
+      ],
+      "css_variable": "--f95-silver"
+    },
+    "teal": {
+      "name": "Teal",
+      "role": "Light-theme desktop, active title bar, and selection accent.",
+      "hex": "#246B70",
+      "rgb": [
+        36,
+        107,
+        112
+      ],
+      "css_variable": "--f95-teal"
+    }
+  }
+}

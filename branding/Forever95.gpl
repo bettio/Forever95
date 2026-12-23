@@ -1,0 +1,13 @@
+GIMP Palette
+Name: Forever95
+Columns: 4
+# Opaque sRGB; core logo order is Coral, Amber, Fern, Sky.
+# Palette entries are RGB, not indexed-pixel assignments.
+230  91  79	Coral
+242 193  78	Amber
+100 170 118	Fern
+ 87 156 203	Sky
+ 23  25  28	Ink
+245 242 233	Paper
+197 198 200	Silver
+ 36 107 112	Teal
