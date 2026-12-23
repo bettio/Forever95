@@ -1,0 +1,5 @@
+=LISTS:memory|ends=1|to=A000
+=LISTS:nul|attributes=8004|name=NUL     
+=LISTS:devices|ends=1
+=LISTS:upper|first=FFFF
+=LISTS:END|verdict=0

@@ -115,6 +115,14 @@ static void test_list_and_largest(void)
     host_expect_u32("52h's offset", regs.ebx & 0xFFFFU, DOS_LIST_OFFSET);
     host_expect_u32("the first header before the list",
                     word_at(DOS_LIST_SEGMENT, DOS_LIST_OFFSET - 2U), FIRST);
+    host_expect_u32("the first device: NUL, a character device",
+                    word_at(DOS_LIST_SEGMENT, DOS_LIST_OFFSET + 0x22U + 4U), 0x8004);
+    host_expect_u32("its name", word_at(DOS_LIST_SEGMENT, DOS_LIST_OFFSET + 0x22U + 10U),
+                    'N' | ('U' << 8));
+    host_expect_u32("and no other after it", word_at(DOS_LIST_SEGMENT, DOS_LIST_OFFSET + 0x22U),
+                    0xFFFF);
+    host_expect_u32("no header of upper memory", word_at(DOS_LIST_SEGMENT, DOS_LIST_OFFSET + 0x66U),
+                    0xFFFF);
     host_expect_u32("48h FFFFh answers the largest", call(0x4800, 0xFFFF, 0, &carry),
                     TOP - BASE - 1U);
     host_expect("48h FFFFh fails", carry);

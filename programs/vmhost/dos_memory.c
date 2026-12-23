@@ -371,12 +371,36 @@ static bool lay_batch_chain(Vm *vm)
            cpu_write(vm, DOS_LIST_SEGMENT, BATCH_AT, zeros, sizeof(zeros));
 }
 
+/*
+ * What a program walks from 52h's list. The first device is there itself, NUL's
+ * header, whose link is the chain's end: a program looks for a driver by its
+ * name along the chain, and there is none in memory here, CON and the others
+ * being the host's. The word at 66h is the first header of upper memory,
+ * none: a program that counts memory by the arenas takes all of them from
+ * that one on for upper memory. Windows 95's list has devices after NUL, and no
+ * upper memory either (MEM, D3).
+ */
+#define LIST_NUL 0x22U
+#define LIST_UPPER 0x66U
+#define NO_UPPER_MEMORY 0xFFFFU
+
+static bool lay_devices(Vm *vm)
+{
+    /* The next header, FFFF:FFFF for none; a character device, NUL; no routines; its name. */
+    static const uint8_t nul[] = {0xFF, 0xFF, 0xFF, 0xFF, 0x04, 0x80, 0x00, 0x00, 0x00,
+                                  0x00, 'N',  'U',  'L',  ' ',  ' ',  ' ',  ' ',  ' '};
+
+    return cpu_write(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET + LIST_NUL, nul, sizeof(nul)) &&
+           cpu_write16(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET + LIST_UPPER, NO_UPPER_MEMORY);
+}
+
 bool dos_memory_start(Vm *vm, DosMemory *memory, uint16_t first)
 {
     memory->first = first;
     memory->strategy = FIT_FIRST;
 
-    return cpu_write16(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET - 2U, first) && lay_batch_chain(vm);
+    return cpu_write16(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET - 2U, first) && lay_devices(vm) &&
+           lay_batch_chain(vm);
 }
 
 bool dos_memory_call(Vm *vm, DosMemory *memory, uint16_t owner, GuestRegs *regs)
@@ -410,7 +434,7 @@ bool dos_memory_call(Vm *vm, DosMemory *memory, uint16_t owner, GuestRegs *regs)
         dos_set_word(&regs->eax, es);
         (void) dos_succeed(regs);
         return true;
-    /* The list of lists: its first header, and the chain to COMMAND.COM's batch block. */
+    /* The list of lists: its first header, the devices, the chain to COMMAND.COM's batch block. */
     case 0x52:
         regs->es = DOS_LIST_SEGMENT;
         dos_set_word(&regs->ebx, DOS_LIST_OFFSET);

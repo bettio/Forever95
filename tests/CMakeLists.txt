@@ -1335,6 +1335,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME OLDNAMES SOURCES oldnames.c OUT_VARIABLE dos_oldnames_program)
     forever95_build_dos_fixture(NAME D2MODE SOURCES d2mode.c OUT_VARIABLE dos_d2mode_program)
     forever95_build_dos_fixture(NAME QUIET SOURCES quiet.c OUT_VARIABLE dos_quiet_program)
+    forever95_build_dos_fixture(NAME LISTS SOURCES lists.c OUT_VARIABLE dos_lists_program)
 endif()
 
 # The 16-bit Windows test programs (ADR-274), built from their sources by Open
@@ -27830,6 +27831,26 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "PANIC:"
                 "CPU_EXCEPTION:"
                 "USER_EXCEPTION:")
+
+        # ADR-345: the memory and the devices a program walks from 52h's list,
+        # each to its end.
+        forever95_add_runtime_test(
+            NAME run.dos_lists
+            APP "${dos_lists_program}"
+            LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+            LABELS "runtime;process;win32"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/LISTS.txt"
+            EXPECT
+                "APP: entered"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "DLL_STUB:"
+                "PE_ERROR:"
+                "PANIC:"
+                "CPU_EXCEPTION:"
+                "USER_EXCEPTION:")
     endif()
 
     if(FOREVER95_GUI)
@@ -31367,6 +31388,44 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "USER_EXCEPTION:"
                     "PANIC:")
         endforeach()
+    endif()
+
+    # ADR-345: Windows 95's MEM (local, pinned) from C:\DOS, where it finds its
+    # own file for its messages: conventional memory as such, and /D's list of
+    # what is where, to the last device. The amounts are the machine's.
+    if(FOREVER95_CAN_BUILD_NE_FIXTURES)
+        forever95_local_binary(dos_mem "dos/win95/MEM.EXE"
+            "eecdd269787f0a390131fdfa8959dc709debbec11fa7fbde53e8fc24e0025001")
+        if(dos_mem)
+            file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_mem.txt"
+                CONTENT "dir DOS\nfile DOS\\MEM.EXE ${dos_mem}\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+                @ONLY)
+            forever95_build_disk(
+                NAME dos_mem
+                MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_mem.txt"
+                FILES "${dos_mem}" "${FOREVER95_DOSHOST_PROGRAM}"
+                OUT_VARIABLE FOREVER95_DISK_DOS_MEM)
+            forever95_add_qemu_test(
+                NAME k32.dos_mem
+                SUITE k32.dos_run
+                APP "${FOREVER95_APP_DOS_RUN_FIXTURE}"
+                ARGS "MEM /D"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_DOS_MEM}"
+                LABELS "component;win32;process;local"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/MEM.txt"
+                EXPECT
+                    "LOADED: C:\\DOS\\MEM.EXE"
+                    "CHECK: dos_run_ended PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+        endif()
     endif()
 
     # ADR-308: a console's raw keys, which a DOS host takes, kept apart from
