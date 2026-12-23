@@ -763,8 +763,13 @@ bool user32_focus_is_settled(const GuiCall *call, uint32_t hwnd);
 uint32_t user32_next_active(uint32_t leaving);
 
 /**
- * @brief The QS_ kinds of what is at the front of the system's input and for
- *        a thread's windows, up to the first record that is not
+ * @brief The QS_ kinds of the system's input for a thread's windows, up to
+ *        the first record for another thread, which that one takes first
+ *
+ * What is under no window hides nothing: whoever takes what is behind it
+ * drops it or passes it over. Else a thread that waits for its input only
+ * with MsgWaitForMultipleObjects would hear of none after a click on the
+ * bare desktop.
  */
 uint32_t user32_input_waiting_kinds(uint32_t tid);
 

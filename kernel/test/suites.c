@@ -12585,7 +12585,7 @@ static const StatusCheck gui_peek_input_checks[] = {
     {"gui_peek_double", APP_GUI_PEEK_DOUBLE}, {"gui_peek_frame", APP_GUI_PEEK_FRAME},
     {"gui_peek_again", APP_GUI_PEEK_AGAIN},   {"gui_peek_disabled", APP_GUI_PEEK_DISABLED},
     {"gui_peek_key", APP_GUI_PEEK_KEY},       {"gui_peek_switch", APP_GUI_PEEK_SWITCH},
-    {"gui_peek_filter", APP_GUI_PEEK_FILTER},
+    {"gui_peek_filter", APP_GUI_PEEK_FILTER}, {"gui_peek_wait", APP_GUI_PEEK_WAIT},
 };
 
 #define GUI_PEEK_INPUT_CHECKS_LEN (sizeof(gui_peek_input_checks) / sizeof(gui_peek_input_checks[0]))

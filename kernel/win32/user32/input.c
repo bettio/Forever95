@@ -276,7 +276,10 @@ uint32_t user32_input_waiting_kinds(uint32_t tid)
         uint32_t message = 0;
         const GuiWindow *target = target_of(record, &message);
 
-        if (target == NULL || target->owner_tid != tid) {
+        if (target == NULL) {
+            continue;
+        }
+        if (target->owner_tid != tid) {
             break;
         }
         kinds |= gui_queue_input_kind(message);

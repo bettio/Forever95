@@ -23,6 +23,9 @@
  *     with Alt down, which switches windows, is no program's to see.
  *   - What a filter refuses hides nothing behind it, and stays for a look
  *     that asks for it, in its place.
+ *   - A wait for input is over once there is some to take: a click on the bare
+ *     desktop, no window's, hides nothing behind it; another thread's click
+ *     does until that thread has taken it.
  * It reports what it found in its exit status (ADR-029).
  */
 
@@ -61,6 +64,14 @@ typedef struct
 } POINT;
 
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
+__declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
+                                                   unsigned long dwStackSize, void *lpStartAddress,
+                                                   void *lpParameter, unsigned long dwCreationFlags,
+                                                   unsigned long *lpThreadId);
+__declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
+                                                                  unsigned long dwMilliseconds);
+__declspec(dllimport) int __stdcall CloseHandle(void *hObject);
+__declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
 __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
                                                      const char *lpClassName,
@@ -68,7 +79,11 @@ __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
                                                      unsigned long dwStyle, int X, int Y,
                                                      int nWidth, int nHeight, void *hWndParent,
                                                      void *hMenu, void *hInstance, void *lpParam);
+__declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
 __declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
+__declspec(dllimport) unsigned long __stdcall MsgWaitForMultipleObjects(
+    unsigned long nCount, void **pHandles, int fWaitAll, unsigned long dwMilliseconds,
+    unsigned long dwWakeMask);
 __declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd, unsigned int wMsgFilterMin,
                                                  unsigned int wMsgFilterMax, unsigned int wRemoveMsg);
 __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
@@ -104,6 +119,10 @@ __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define CS_DBLCLKS 0x0008UL
 #define HTCAPTION 2U
+#define MA_NOACTIVATE 3
+#define SW_SHOWNOACTIVATE 4
+#define QS_KEY 0x0001UL
+#define WAIT_TIMEOUT 258UL
 #define MK_LBUTTON 1U
 #define PM_NOREMOVE 0x0000U
 #define PM_REMOVE 0x0001U
@@ -129,6 +148,10 @@ __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned
 static void *first;
 static void *second;
 static void *kid;
+/* Another thread's window, and what that thread does with its input. */
+static void *volatile theirs;
+static volatile int they_show;
+static volatile int they_take;
 
 /* What the windows were asked and told since the counts were cleared. */
 static int hit_tests;
@@ -141,6 +164,10 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
     }
     if (message == WM_SETCURSOR || message == WM_MOUSEACTIVATE || message == WM_PARENTNOTIFY) {
         others++;
+    }
+    /* A click on the other thread's window leaves the focus, and so the keys, where they are. */
+    if (message == WM_MOUSEACTIVATE && hwnd == theirs) {
+        return MA_NOACTIVATE;
     }
 
     return DefWindowProcA(hwnd, message, wparam, lparam);
@@ -397,6 +424,76 @@ static unsigned long check_filter(void)
     return ok ? APP_GUI_PEEK_FILTER : 0;
 }
 
+static unsigned long __stdcall other_thread(void *unused)
+{
+    (void) unused;
+    theirs = CreateWindowExA(0, "F95_PEEK_INPUT", "theirs", WS_OVERLAPPEDWINDOW, 330, 220, 240, 160,
+                             0, 0, GetModuleHandleA(0), 0);
+    ShowWindow(theirs, SW_SHOWNOACTIVATE);
+    pump();
+    they_show = 1;
+    while (!they_take) {
+        Sleep(10);
+    }
+    pump();
+    they_take = 0;
+    while (!they_take) {
+        Sleep(10);
+    }
+    DestroyWindow(theirs);
+
+    return 0;
+}
+
+/* A click at a place, and then a key, which goes to the window with the focus. */
+static void click_and_type(long x, long y)
+{
+    move_to(x, y);
+    press();
+    let_go();
+    keybd_event('Q', SCAN_Q, 0, 0);
+}
+
+static unsigned long wait_for_key(unsigned long milliseconds)
+{
+    return MsgWaitForMultipleObjects(0, 0, 0, milliseconds, QS_KEY);
+}
+
+static unsigned long check_wait(void)
+{
+    MSG message;
+    void *thread;
+    unsigned long id;
+    int ok;
+
+    SetActiveWindow(first);
+    pump();
+    click_and_type(600, 460);
+    ok = wait_for_key(500) == 0 && peek(&message, PM_REMOVE) == WM_KEYDOWN && message.hwnd == first;
+    keybd_event('Q', SCAN_Q, KEYEVENTF_KEYUP, 0);
+    pump();
+
+    thread = CreateThread(0, 0, (void *) other_thread, 0, 0, &id);
+    while (!they_show) {
+        Sleep(10);
+    }
+    click_and_type(450, 300);
+    ok = ok && wait_for_key(100) == WAIT_TIMEOUT && peek(&message, PM_REMOVE) == 0;
+    they_take = 1;
+    ok = ok && wait_for_key(2000) == 0 && peek(&message, PM_REMOVE) == WM_KEYDOWN &&
+         message.hwnd == first;
+    keybd_event('Q', SCAN_Q, KEYEVENTF_KEYUP, 0);
+    while (they_take) {
+        Sleep(10);
+    }
+    they_take = 1;
+    WaitForSingleObject(thread, 5000);
+    CloseHandle(thread);
+    pump();
+
+    return ok ? APP_GUI_PEEK_WAIT : 0;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class;
@@ -425,6 +522,7 @@ void mainCRTStartup(void)
         checks |= check_disabled();
         checks |= check_keys();
         checks |= check_filter();
+        checks |= check_wait();
     }
 
     DestroyWindow(first);

@@ -20484,7 +20484,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     forever95_build_pe_fixture(
         NAME app_gui_peek_input
         SOURCE app_gui_peek_input.c
-        DEF kernel32_gui.def
+        DEF kernel32_peek_input.def
         LIBRARIES user32_peek_input.def
         PROFILE minimal
         OUT_VARIABLE gui_peek_input_fixture)
@@ -20506,6 +20506,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_peek_key PASS"
             "CHECK: gui_peek_switch PASS"
             "CHECK: gui_peek_filter PASS"
+            "CHECK: gui_peek_wait PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
