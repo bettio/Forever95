@@ -10,7 +10,9 @@
  * The memo program: a multi-line EDIT made as Notepad makes its own, told
  * what Q22MEMO told Windows 95's and asked what it answered there. Its
  * parent counts the notifications the box sends. A second box wraps, for
- * EM_FMTLINES. It reports what it found in its exit status (ADR-029).
+ * EM_FMTLINES. Then more boxes at once than a form has, and a text that
+ * grows from nothing to the most a box holds. It reports what it found in its
+ * exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -56,6 +58,9 @@ typedef struct
 #define WM_SETFONT 0x0030U
 #define WM_GETFONT 0x0031U
 #define WM_CHAR 0x0102U
+#define WM_COPY 0x0301U
+#define WM_PASTE 0x0302U
+#define WM_DESTROYCLIPBOARD 0x0307U
 #define EM_GETSEL 0x00B0U
 #define EM_SETSEL 0x00B1U
 #define EM_GETRECT 0x00B2U
@@ -65,8 +70,10 @@ typedef struct
 #define EM_LINEINDEX 0x00BBU
 #define EM_GETHANDLE 0x00BDU
 #define EM_LINELENGTH 0x00C1U
+#define EM_REPLACESEL 0x00C2U
 #define EM_LIMITTEXT 0x00C5U
 #define EM_CANUNDO 0x00C6U
+#define EM_UNDO 0x00C7U
 #define EM_FMTLINES 0x00C8U
 #define EM_LINEFROMCHAR 0x00C9U
 #define EM_EMPTYUNDOBUFFER 0x00CDU
@@ -91,6 +98,12 @@ typedef struct
 
 #define EDIT_ID 15
 #define WRAP_ID 16
+#define MANY_ID 100
+#define MANY_BOXES 24
+
+/* The most characters a box holds, and a buffer for them and some more. */
+#define TEXT_MOST 65535
+#define LONG_TEXT (TEXT_MOST + 100)
 
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
@@ -110,6 +123,9 @@ __declspec(dllimport) int __stdcall SetWindowTextA(void *hWnd, const char *lpStr
 __declspec(dllimport) int __stdcall GetWindowTextA(void *hWnd, char *lpString, int nMaxCount);
 __declspec(dllimport) void *__stdcall SetFocus(void *hWnd);
 __declspec(dllimport) void *__stdcall GetStockObject(int fnObject);
+__declspec(dllimport) int __stdcall OpenClipboard(void *hWndNewOwner);
+__declspec(dllimport) int __stdcall EmptyClipboard(void);
+__declspec(dllimport) int __stdcall CloseClipboard(void);
 
 typedef struct
 {
@@ -141,12 +157,16 @@ static void *window;
 static void *edit;
 static void *wrap;
 static char text[2048];
+static char long_text[LONG_TEXT + 1];
+static char read_back[LONG_TEXT + 1];
 static unsigned long updates;
 static unsigned long changes;
 static unsigned long maxed;
 static unsigned long wrap_hscrolls;
 static unsigned long vscrolls;
 static unsigned long hscrolls;
+/* The box whose text the parent changes when the clipboard is taken from it. */
+static void *changed;
 
 static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int wparam,
                                   long lparam)
@@ -162,6 +182,9 @@ static long __stdcall window_proc(void *hwnd, unsigned int message, unsigned int
     }
     if (message == WM_COMMAND && (wparam & 0xFFFF) == WRAP_ID && (wparam >> 16) == EN_HSCROLL) {
         wrap_hscrolls++;
+    }
+    if (message == WM_DESTROYCLIPBOARD && changed != 0) {
+        SetWindowTextA(changed, long_text);
     }
     return DefWindowProcA(hwnd, message, wparam, lparam);
 }
@@ -414,6 +437,185 @@ static int check_format_lines(void)
            wrap_hscrolls == 0;
 }
 
+/* The @p count characters of the long text from @p at, as a string of their own. */
+static const char *piece(unsigned long at, unsigned long count)
+{
+    unsigned long index;
+
+    for (index = 0; index < count; index++) {
+        read_back[index] = long_text[at + index];
+    }
+    read_back[count] = '\0';
+
+    return read_back;
+}
+
+static void *make_box(unsigned int id)
+{
+    return CreateWindowExA(0, "EDIT", "", WS_CHILD | WS_VISIBLE | ES_MULTILINE, 0, 0, 40, 20,
+                           window, (void *) id, GetModuleHandleA(0), 0);
+}
+
+/* Box @p index's text: its letter, a digit more of them for each box before it. */
+static void name_box(unsigned int index)
+{
+    unsigned int at;
+
+    for (at = 0; at <= index; at++) {
+        text[at] = (char) ('a' + index);
+    }
+    text[at] = '\0';
+}
+
+static int holds_name(void *box, unsigned int index)
+{
+    char held[MANY_BOXES + 8];
+
+    name_box(index);
+    return send(box, WM_GETTEXT, sizeof(held), (long) held) == (long) index + 1 &&
+           app_bytes_equal(held, text, index + 2);
+}
+
+/*
+ * A form's boxes all at once, each with a text and a handle of its own; one
+ * that goes leaves the others theirs, and one made in its place starts empty.
+ */
+static int check_many(void)
+{
+    static void *boxes[MANY_BOXES];
+    unsigned int index;
+    unsigned int other;
+    int ok = 1;
+
+    for (index = 0; index < MANY_BOXES; index++) {
+        boxes[index] = make_box(MANY_ID + index);
+        name_box(index);
+        ok = ok && boxes[index] != 0 && SetWindowTextA(boxes[index], text);
+    }
+    for (index = 0; index < MANY_BOXES; index++) {
+        ok = ok && holds_name(boxes[index], index);
+        for (other = 0; other < index; other++) {
+            ok = ok && send(boxes[index], EM_GETHANDLE, 0, 0) !=
+                           send(boxes[other], EM_GETHANDLE, 0, 0);
+        }
+    }
+
+    DestroyWindow(boxes[MANY_BOXES / 2]);
+    boxes[MANY_BOXES / 2] = make_box(MANY_ID);
+    ok = ok && boxes[MANY_BOXES / 2] != 0 &&
+         send(boxes[MANY_BOXES / 2], WM_GETTEXTLENGTH, 0, 0) == 0;
+    for (index = 0; index < MANY_BOXES; index++) {
+        ok = ok && (index == MANY_BOXES / 2 || holds_name(boxes[index], index));
+        DestroyWindow(boxes[index]);
+    }
+
+    return ok;
+}
+
+/* Whether a box's text is the first @p length characters of the long one. */
+static int holds_long(void *box, long length)
+{
+    app_fill(read_back, 'X', sizeof(read_back));
+
+    return send(box, WM_GETTEXTLENGTH, 0, 0) == length &&
+           send(box, WM_GETTEXT, sizeof(read_back), (long) read_back) == length &&
+           read_back[length] == '\0' && app_bytes_equal(read_back, long_text, length);
+}
+
+static int set_long(void *box, long length)
+{
+    char cut = long_text[length];
+    int set;
+
+    long_text[length] = '\0';
+    set = SetWindowTextA(box, long_text);
+    long_text[length] = cut;
+
+    return set;
+}
+
+/*
+ * A text of every size around those a box's room may have, set whole; one put
+ * in piece by piece, taken out at once and brought back; and a change that
+ * its undo needs more room for than the text it leaves.
+ */
+static int check_room(void)
+{
+    static const long sizes[] = {1,    1000, 1800, 1900, 2000,  2047,  2048,  4094,  4095,
+                                 4096, 8191, 8192, 9000, 16384, 32767, 32768, 65534, 65535};
+    void *box;
+    unsigned int index;
+    long length;
+    int ok = 1;
+
+    for (index = 0; index < LONG_TEXT; index++) {
+        long_text[index] = (char) (index % 61 == 60 ? ' ' : 'a' + (index / 61 + index % 61) % 26);
+    }
+    long_text[LONG_TEXT] = '\0';
+
+    for (index = 0; index < sizeof(sizes) / sizeof(sizes[0]); index++) {
+        box = make_box(MANY_ID);
+        ok = ok && set_long(box, sizes[index]) && holds_long(box, sizes[index]);
+        DestroyWindow(box);
+    }
+
+    box = make_box(MANY_ID);
+    ok = ok && SetWindowTextA(box, long_text) && holds_long(box, TEXT_MOST) && set_long(box, 0) &&
+         holds_long(box, 0);
+
+    send(box, EM_LIMITTEXT, 0, 0);
+    for (length = 0; length < 60000; length += 1500) {
+        send(box, EM_SETSEL, length, length);
+        send(box, EM_REPLACESEL, 0, (long) piece(length, 1500));
+    }
+    ok = ok && holds_long(box, 60000);
+    send(box, EM_SETSEL, 0, -1);
+    send(box, WM_CHAR, 'x', 0);
+    ok = ok && send(box, WM_GETTEXTLENGTH, 0, 0) == 1 && send(box, EM_UNDO, 0, 0) != 0 &&
+         holds_long(box, 60000);
+    DestroyWindow(box);
+
+    box = make_box(MANY_ID);
+    set_long(box, 1700);
+    send(box, EM_SETSEL, 100, 1600);
+    send(box, WM_CHAR, 'x', 0);
+    ok = ok && send(box, WM_GETTEXTLENGTH, 0, 0) == 201 && send(box, EM_UNDO, 0, 0) != 0 &&
+         holds_long(box, 1700);
+    send(box, EM_SETSEL, 100, 1600);
+    send(box, EM_REPLACESEL, 1, (long) piece(0, 1400));
+    ok = ok && send(box, WM_GETTEXTLENGTH, 0, 0) == 1600 && send(box, EM_UNDO, 0, 0) != 0 &&
+         holds_long(box, 1700);
+    DestroyWindow(box);
+
+    return ok;
+}
+
+/*
+ * A copy empties the clipboard first, and the owner before, told so, may
+ * change the box: what is copied is as much of its text as was selected, as
+ * it is by then.
+ */
+static int check_copy(void)
+{
+    void *box = make_box(MANY_ID);
+    long length;
+    int ok;
+
+    set_long(box, 5000);
+    ok = OpenClipboard(window) && EmptyClipboard() && CloseClipboard();
+    send(box, EM_SETSEL, 4000, 4900);
+    changed = box;
+    length = send(box, WM_COPY, 0, 0);
+    changed = 0;
+    ok = ok && length == 900 && holds_long(box, TEXT_MOST);
+    SetWindowTextA(wrap, "");
+    send(wrap, WM_PASTE, 0, 0);
+    ok = ok && holds_long(wrap, 900);
+    DestroyWindow(box);
+
+    return ok;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class;
@@ -460,6 +662,15 @@ void mainCRTStartup(void)
         }
         if (check_format_lines()) {
             bits |= APP_MEMO_FORMAT_LINES;
+        }
+        if (check_many()) {
+            bits |= APP_MEMO_MANY;
+        }
+        if (check_room()) {
+            bits |= APP_MEMO_ROOM;
+        }
+        if (check_copy()) {
+            bits |= APP_MEMO_COPY;
         }
     }
     DestroyWindow(window);

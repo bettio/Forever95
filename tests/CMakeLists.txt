@@ -18463,7 +18463,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # A multi-line EDIT made as Notepad makes its own, told what Q22MEMO told
     # Windows 95's: its text past any title, its lines, its selection,
     # typing and its limit, its flags, its font and rect, and EM_FMTLINES in
-    # a box that wraps. The parent counts what the box tells it.
+    # a box that wraps. The parent counts what the box tells it. Then 24 boxes
+    # more, and a text that grows to the most a box holds.
     forever95_build_pe_fixture(
         NAME app_memo
         SOURCE app_memo.c
@@ -18488,6 +18489,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: memo_font_rect PASS"
             "CHECK: memo_format_lines PASS"
             "CHECK: memo_bars PASS"
+            "CHECK: memo_many PASS"
+            "CHECK: memo_room PASS"
+            "CHECK: memo_copy PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

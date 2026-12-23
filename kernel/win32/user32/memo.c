@@ -33,8 +33,9 @@
  * average width.
  */
 
-#define MEMO_CAPACITY 8U
+/* The most room a box's text has, its NUL included, and so the most characters. */
 #define MEMO_TEXT_BYTES 0x10000U
+#define MEMO_TEXT_MOST (MEMO_TEXT_BYTES - 1U)
 #define MEMO_MARGIN 1
 /* What EM_LIMITTEXT(0) makes it on Windows 95 (Q22MEMO answers). */
 #define MEMO_LIMIT_MAX 0xFFFFU
@@ -46,10 +47,11 @@
 
 typedef struct Memo
 {
-    /* 0 while the slot is free. */
+    struct Memo *next;
     uint32_t hwnd;
     uint32_t owner_pid;
     PhysAllocator *allocator;
+    /* Its text's own frames and its undo's, none while both fit in the box's frame. */
     PhysRange text_range;
     PhysRange undo_range;
     GuiText text;
@@ -64,72 +66,126 @@ typedef struct Memo
     bool tracking;
 } Memo;
 
-static Memo memos[MEMO_CAPACITY];
+/*
+ * Every box there is, each in a frame of its own: a form may have dozens, of
+ * a few characters each. What the frame has left is shared by the box's text
+ * and its undo until the text outgrows it.
+ */
+static Memo *memos;
+
+#define MEMO_FRAME_ROOM ((PHYS_FRAME_SIZE - (uint32_t) sizeof(Memo)) / 2U)
 
 static Memo *memo_of(uint32_t hwnd)
 {
-    for (uint32_t index = 0; index < MEMO_CAPACITY; index++) {
-        if (hwnd != 0 && memos[index].hwnd == hwnd) {
-            return &memos[index];
-        }
+    Memo *memo = memos;
+
+    while (memo != NULL && memo->hwnd != hwnd) {
+        memo = memo->next;
     }
 
-    return NULL;
+    return memo;
+}
+
+static void release_ranges(const Memo *memo)
+{
+    if (memo->text_range.size != 0) {
+        phys_release_range(memo->allocator, memo->text_range);
+        phys_release_range(memo->allocator, memo->undo_range);
+    }
 }
 
 static void release(Memo *memo)
 {
-    phys_release_range(memo->allocator, memo->text_range);
-    phys_release_range(memo->allocator, memo->undo_range);
-    memset(memo, 0, sizeof(*memo));
+    PhysRange frame = {virt_to_phys_kernel_direct(memo), PHYS_FRAME_SIZE};
+    Memo **link = &memos;
+
+    while (*link != memo) {
+        link = &(*link)->next;
+    }
+    *link = memo->next;
+    release_ranges(memo);
+    phys_release_range(memo->allocator, frame);
 }
 
-/* Its text, from the title it was created with, and its undo: 128 KiB of the kernel's. */
-/*
- * The box made with the program's text, whole up to a byte less than its
- * text's room: a longer one fails the creation (Q102WTXT kept 40,000 and
- * made no window at 70,000; between them PROVISIONAL).
- */
-#define MEMO_CREATION_MOST (MEMO_TEXT_BYTES - 1U)
-
-static Memo *memo_create(uint32_t hwnd, uint32_t pid, const char *title)
+static Memo *memo_create(uint32_t hwnd, uint32_t pid)
 {
     VmSpace *space = process_space();
+    PhysRange frame;
 
-    for (uint32_t index = 0; index < MEMO_CAPACITY; index++) {
-        Memo *memo = &memos[index];
-
-        if (memo->hwnd != 0) {
-            continue;
-        }
-        if (space == NULL ||
-            phys_allocate_aligned_range(space->allocator, MEMO_TEXT_BYTES, PHYS_FRAME_SIZE,
-                                        &memo->text_range) != PhysOk) {
-            return NULL;
-        }
-        if (phys_allocate_aligned_range(space->allocator, MEMO_TEXT_BYTES, PHYS_FRAME_SIZE,
-                                        &memo->undo_range) != PhysOk) {
-            phys_release_range(space->allocator, memo->text_range);
-            return NULL;
-        }
-        memo->hwnd = hwnd;
-        memo->owner_pid = pid;
-        memo->allocator = space->allocator;
-        memo->face = user32_window_face(user32_window(hwnd));
-        gui_text_init(&memo->text, phys_to_virt(memo->text_range.base), MEMO_TEXT_BYTES,
-                      phys_to_virt(memo->undo_range.base), MEMO_TEXT_BYTES, MEMO_LIMIT_DEFAULT);
-
-        uint32_t length = (uint32_t) strlen(title);
-
-        memcpy(memo->text.bytes, title, length);
-        gui_text_reset(&memo->text, length);
-        return memo;
+    if (space == NULL || phys_allocate_aligned_range(space->allocator, PHYS_FRAME_SIZE,
+                                                     PHYS_FRAME_SIZE, &frame) != PhysOk) {
+        return NULL;
     }
 
-    return NULL;
+    Memo *memo = phys_to_virt(frame.base);
+    char *room = (char *) (memo + 1);
+
+    memset(memo, 0, sizeof(*memo));
+    memo->hwnd = hwnd;
+    memo->owner_pid = pid;
+    memo->allocator = space->allocator;
+    memo->face = user32_window_face(user32_window(hwnd));
+    gui_text_init(&memo->text, room, MEMO_FRAME_ROOM, room + MEMO_FRAME_ROOM, MEMO_FRAME_ROOM,
+                  MEMO_LIMIT_DEFAULT);
+    memo->next = memos;
+    memos = memo;
+
+    return memo;
 }
 
-/* A box made with the CREATESTRUCTA's name, read from the program as long as it is. */
+/*
+ * Room for a text of @p length characters, or of the most there may be, and
+ * as much for its undo, which may have to keep all of it. It doubles, so that
+ * typing asks for memory seldom.
+ *
+ * Returns false with everything as it was when there is no memory for it.
+ */
+static bool make_room(Memo *memo, uint32_t length)
+{
+    uint32_t capacity = PHYS_FRAME_SIZE;
+    PhysRange text_range;
+    PhysRange undo_range;
+
+    if (length > MEMO_TEXT_MOST) {
+        length = MEMO_TEXT_MOST;
+    }
+    if (length < memo->text.capacity) {
+        return true;
+    }
+    while (capacity <= length) {
+        capacity *= 2U;
+    }
+    if (phys_allocate_aligned_range(memo->allocator, capacity, PHYS_FRAME_SIZE, &text_range) !=
+        PhysOk) {
+        return false;
+    }
+    if (phys_allocate_aligned_range(memo->allocator, capacity, PHYS_FRAME_SIZE, &undo_range) !=
+        PhysOk) {
+        phys_release_range(memo->allocator, text_range);
+        return false;
+    }
+
+    char *bytes = phys_to_virt(text_range.base);
+    char *undo_bytes = phys_to_virt(undo_range.base);
+
+    memcpy(bytes, memo->text.bytes, memo->text.length + 1U);
+    memcpy(undo_bytes, memo->text.undo_bytes, memo->text.undo_removed);
+    release_ranges(memo);
+    memo->text_range = text_range;
+    memo->undo_range = undo_range;
+    memo->text.bytes = bytes;
+    memo->text.capacity = capacity;
+    memo->text.undo_bytes = undo_bytes;
+    memo->text.undo_capacity = capacity;
+
+    return true;
+}
+
+/*
+ * A box made with the CREATESTRUCTA's name, read from the program as long as
+ * it is: one longer than a box holds fails the creation (Q102WTXT kept 40,000
+ * and made no window at 70,000; between them PROVISIONAL).
+ */
 static Memo *memo_create_from(uint32_t hwnd, uint32_t pid, uint32_t lparam)
 {
     CREATESTRUCTA create;
@@ -140,12 +196,16 @@ static Memo *memo_create_from(uint32_t hwnd, uint32_t pid, uint32_t lparam)
         return NULL;
     }
     if (create.lpszName != 0 &&
-        (!process_user_string_length((const char *) (uintptr_t) create.lpszName, MEMO_CREATION_MOST,
+        (!process_user_string_length((const char *) (uintptr_t) create.lpszName, MEMO_TEXT_MOST,
                                      &length) ||
-         length > MEMO_CREATION_MOST)) {
+         length > MEMO_TEXT_MOST)) {
         return NULL;
     }
-    memo = memo_create(hwnd, pid, "");
+    memo = memo_create(hwnd, pid);
+    if (memo != NULL && !make_room(memo, length)) {
+        release(memo);
+        return NULL;
+    }
     if (memo != NULL && length != 0) {
         if (!process_copy_in(memo->text.bytes, (const void *) (uintptr_t) create.lpszName,
                              length)) {
@@ -168,10 +228,15 @@ void user32_memo_forget(uint32_t hwnd)
 
 void user32_memo_release_owner(uint32_t pid)
 {
-    for (uint32_t index = 0; index < MEMO_CAPACITY; index++) {
-        if (memos[index].hwnd != 0 && memos[index].owner_pid == pid) {
-            release(&memos[index]);
+    Memo *memo = memos;
+
+    while (memo != NULL) {
+        Memo *next = memo->next;
+
+        if (memo->owner_pid == pid) {
+            release(memo);
         }
+        memo = next;
     }
 }
 
@@ -179,8 +244,8 @@ uint32_t user32_memo_live(void)
 {
     uint32_t live = 0;
 
-    for (uint32_t index = 0; index < MEMO_CAPACITY; index++) {
-        live += memos[index].hwnd != 0 ? 1U : 0U;
+    for (const Memo *memo = memos; memo != NULL; memo = memo->next) {
+        live++;
     }
 
     return live;
@@ -771,6 +836,10 @@ static bool replace_selection(const GuiCall *call, uint32_t hwnd, const char *by
     uint32_t from = selection_start(window);
     uint32_t to = selection_end(window);
     uint32_t before = memo->text.length;
+
+    /* With no memory for more room, what does not fit is left out, as past the limit. */
+    (void) make_room(memo, before + count);
+
     gui_text_change_t result = gui_text_replace(&memo->text, from, to, bytes, count, undo);
 
     if (result == GuiTextNoRoom) {
@@ -936,6 +1005,19 @@ static void page(const GuiCall *call, uint32_t hwnd, bool down, bool extend)
     }
 }
 
+static const char *selected_text(uint32_t hwnd, uint32_t *length_out)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    const Memo *memo = memo_of(hwnd);
+
+    if (window == NULL || memo == NULL || selection_start(window) > memo->text.length) {
+        return NULL;
+    }
+    *length_out = memo->text.length - selection_start(window);
+
+    return memo->text.bytes + selection_start(window);
+}
+
 /* The selection, if any, put on the clipboard; how much, as WM_COPY answers (Q26RBTN). */
 static uint32_t copy(const GuiCall *call, uint32_t hwnd)
 {
@@ -948,8 +1030,7 @@ static uint32_t copy(const GuiCall *call, uint32_t hwnd)
 
     uint32_t length = selection_end(window) - selection_start(window);
 
-    (void) user32_clipboard_put_text(call, hwnd, memo->text.bytes + selection_start(window),
-                                     length);
+    (void) user32_clipboard_put_text(call, hwnd, selected_text, length);
 
     return length;
 }
@@ -1053,6 +1134,8 @@ static uint32_t undo(const GuiCall *call, uint32_t hwnd)
     uint32_t from;
     uint32_t to;
 
+    /* What comes back is put in before what it replaces is taken out. */
+    (void) make_room(memo, memo->text.length + removed);
     if (!gui_text_undo(&memo->text, &from, &to)) {
         return FALSE;
     }
@@ -1472,7 +1555,10 @@ static uint32_t on_set_selection(const GuiCall *call, uint32_t hwnd, uint32_t st
     return 1;
 }
 
-/* Copied from the program up to its NUL, at most 65535 characters; the limit is not applied. */
+/*
+ * Copied from the program up to its NUL, at most 65535 characters; the limit
+ * is not applied. With no memory for it the box keeps the text it has.
+ */
 static uint32_t on_set_text(uint32_t hwnd, uint32_t lparam)
 {
     GuiWindow *window = user32_window(hwnd);
@@ -1486,6 +1572,13 @@ static uint32_t on_set_text(uint32_t hwnd, uint32_t lparam)
     uint32_t length = 0;
 
     if (source != NULL) {
+        uint32_t needed;
+
+        if (process_user_string_length(source, MEMO_TEXT_MOST, &needed) &&
+            !make_room(memo, needed)) {
+            return FALSE;
+        }
+
         user_access_result_t copied =
             process_user_string(memo->text.bytes, memo->text.capacity, source);
 
@@ -1712,12 +1805,13 @@ static uint32_t on_set_redraw(uint32_t hwnd, uint32_t wparam)
     return 0;
 }
 
-/* What EM_GETHANDLE gives: a value only this box knows, as Windows 95's (Q22MEMO handle). */
+/*
+ * What EM_GETHANDLE gives: a value of this box's alone, which names nothing
+ * to LocalLock, as Windows 95's (Q22MEMO handle): its window's place.
+ */
 static uint32_t handle_of(uint32_t hwnd)
 {
-    const Memo *memo = memo_of(hwnd);
-
-    return memo != NULL ? (uint32_t) ((memo - memos) + 1) * 4U + 0x102U : 0;
+    return memo_of(hwnd) != NULL ? hwnd & 0xFFFFU : 0;
 }
 
 static uint32_t on_limit(uint32_t hwnd, uint32_t wparam)

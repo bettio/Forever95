@@ -1526,6 +1526,9 @@
 #define APP_MEMO_FONT_RECT 0x0020
 #define APP_MEMO_FORMAT_LINES 0x0040
 #define APP_MEMO_BARS 0x0080
+#define APP_MEMO_MANY 0x0100
+#define APP_MEMO_ROOM 0x0200
+#define APP_MEMO_COPY 0x0400
 
 /* gui.memo_keys, one bit per part the memo keys program works through (NP2). */
 #define APP_MEMO_KEYS_TYPE 0x0001

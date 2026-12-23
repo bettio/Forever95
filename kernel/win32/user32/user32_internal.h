@@ -2277,14 +2277,23 @@ const char *user32_kept_text(uint32_t hwnd);
 bool user32_keep_program_text(uint32_t hwnd, const char *lpString);
 
 /**
+ * @brief An edit box's text from its selection's start on
+ *
+ * @param[out] length_out How much text there is from there
+ * @return NULL for a box that is gone
+ */
+typedef const char *(*user32_selected_text_t)(uint32_t hwnd, uint32_t *length_out);
+
+/**
  * @brief Text an edit box cuts or copies, put on the clipboard as the box's own
  *
  * The box opens the clipboard, empties it, which tells the owner before, and
- * becomes its owner, as a program would.
+ * becomes its owner, as a program would. That owner's code may change the
+ * box, so its text is asked for only then.
  *
  * @return false while another thread has the clipboard open
  */
-bool user32_clipboard_put_text(const GuiCall *call, uint32_t hwnd, const char *bytes,
+bool user32_clipboard_put_text(const GuiCall *call, uint32_t hwnd, user32_selected_text_t selected,
                                uint32_t length);
 
 /**

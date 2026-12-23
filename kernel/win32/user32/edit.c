@@ -406,6 +406,21 @@ static bool key_down(uint32_t vk)
     return (user32_desktop()->key_state[vk] & GUI_KEY_DOWN) != 0;
 }
 
+static const char *selected_text(uint32_t hwnd, uint32_t *length_out)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL) {
+        return NULL;
+    }
+
+    const char *text = edit_text(window) + selection_start(window);
+
+    *length_out = (uint32_t) strlen(text);
+
+    return text;
+}
+
 /* The selection, if any, put on the clipboard as the box's; how much, as WM_COPY answers (Q26RBTN).
  */
 static uint32_t copy(const GuiCall *call, uint32_t hwnd)
@@ -418,8 +433,7 @@ static uint32_t copy(const GuiCall *call, uint32_t hwnd)
 
     uint32_t length = selection_end(window) - selection_start(window);
 
-    (void) user32_clipboard_put_text(call, hwnd, edit_text(window) + selection_start(window),
-                                     length);
+    (void) user32_clipboard_put_text(call, hwnd, selected_text, length);
 
     return length;
 }

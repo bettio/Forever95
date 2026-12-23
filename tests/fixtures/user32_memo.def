@@ -9,5 +9,8 @@ SendMessageA@16
 SetWindowTextA@8
 GetWindowTextA@12
 SetFocus@4
+OpenClipboard@4
+EmptyClipboard@0
+CloseClipboard@0
 GetScrollInfo@12
 EnableScrollBar@12

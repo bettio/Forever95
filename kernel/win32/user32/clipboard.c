@@ -554,7 +554,7 @@ DWORD WINAPI u32_GetClipboardOwner(void)
     return owner;
 }
 
-bool user32_clipboard_put_text(const GuiCall *call, uint32_t hwnd, const char *bytes,
+bool user32_clipboard_put_text(const GuiCall *call, uint32_t hwnd, user32_selected_text_t selected,
                                uint32_t length)
 {
     bool was_open = gui_clipboard_is_opener(&clipboard, call->context.pid, call->context.tid);
@@ -564,13 +564,21 @@ bool user32_clipboard_put_text(const GuiCall *call, uint32_t hwnd, const char *b
         return false;
     }
 
-    char *text = gui_clipboard_begin_text(&clipboard, call->context.pid, call->context.tid);
+    uint32_t there = 0;
+    const char *bytes = selected(hwnd, &there);
 
-    if (length > CLIPBOARD_TEXT_SIZE - 1) {
-        length = CLIPBOARD_TEXT_SIZE - 1;
+    if (bytes != NULL) {
+        char *text = gui_clipboard_begin_text(&clipboard, call->context.pid, call->context.tid);
+
+        if (length > there) {
+            length = there;
+        }
+        if (length > CLIPBOARD_TEXT_SIZE - 1) {
+            length = CLIPBOARD_TEXT_SIZE - 1;
+        }
+        memcpy(text, bytes, length);
+        gui_clipboard_end_text(&clipboard, length);
     }
-    memcpy(text, bytes, length);
-    gui_clipboard_end_text(&clipboard, length);
 
     if (!was_open) {
         (void) gui_clipboard_close(&clipboard, call->context.pid, call->context.tid);
