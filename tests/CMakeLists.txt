@@ -19924,7 +19924,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # What goes along with a child placed in a window that clips its children:
     # its own children, what it owes, its pixels and what a popup keeps of
-    # them; and a child of another thread it uncovers.
+    # them; a child of another thread it uncovers; and the focus left by one
+    # whose parent keeps giving it back.
     forever95_build_pe_fixture(
         NAME app_gui_clip_carry
         SOURCE app_gui_clip_carry.c
@@ -19945,6 +19946,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_carry_taken PASS"
             "CHECK: gui_carry_kept_bits PASS"
             "CHECK: gui_carry_across PASS"
+            "CHECK: gui_carry_focus PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

@@ -16,6 +16,8 @@ BeginPaint@8
 EndPaint@8
 GetDC@4
 ReleaseDC@8
+SetFocus@4
+GetFocus@0
 PeekMessageA@20
 GetMessageA@16
 DispatchMessageA@4

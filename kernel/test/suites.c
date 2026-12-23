@@ -12434,6 +12434,7 @@ static const StatusCheck gui_clip_carry_checks[] = {
     {"gui_carry_taken", APP_CLIP_CARRY_TAKEN},
     {"gui_carry_kept_bits", APP_CLIP_CARRY_KEPT_BITS},
     {"gui_carry_across", APP_CLIP_CARRY_ACROSS},
+    {"gui_carry_focus", APP_CLIP_CARRY_FOCUS},
 };
 
 #define GUI_CLIP_CARRY_CHECKS_LEN (sizeof(gui_clip_carry_checks) / sizeof(gui_clip_carry_checks[0]))

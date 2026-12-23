@@ -2077,6 +2077,7 @@
 #define APP_CLIP_CARRY_TAKEN 0x0004
 #define APP_CLIP_CARRY_KEPT_BITS 0x0008
 #define APP_CLIP_CARRY_ACROSS 0x0010
+#define APP_CLIP_CARRY_FOCUS 0x0020
 
 /* user.char_class, one bit per rule of IsCharLowerA and IsCharAlphaNumericA. */
 #define APP_CHAR_CLASS_LOWER 0x0001

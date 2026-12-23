@@ -794,13 +794,13 @@ static bool focus_within(uint32_t hwnd, uint32_t focus)
 
 /*
  * A child destroyed with the focus in it, or hidden holding it itself
- * (hide_with), hands the focus to its parent, which is told WM_SETFOCUS
- * naming the child. A parent that gives it straight back (Notepad's does,
- * to the box it is replacing) gets it again: three times in all as a child
- * is destroyed, as it is hidden, before it is told WM_DESTROY and after
- * that, and then the focus is dropped with nobody told (Q22MEMO,
- * wrap_command; Q40MDI, destroywin). A child only hidden is asked for it
- * once (PROVISIONAL).
+ * (hide_with), hands the focus to its parent, which is told WM_SETFOCUS naming
+ * the child. A parent that gives it straight back (Notepad's does, to the box
+ * it is replacing) gets it again: three times in all as a child is destroyed,
+ * as it is hidden, before it is told WM_DESTROY and after that, and then it
+ * has it to its end and nobody after it, with nobody told (Q22MEMO,
+ * wrap_command; Q40MDI, destroywin; the rest PROVISIONAL). A child only hidden
+ * is asked for it once (PROVISIONAL).
  */
 static void hand_on_focus(const GuiCall *call, uint32_t hwnd, uint32_t rounds)
 {
@@ -1955,9 +1955,6 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
     hand_on_foreground(call, hwnd, rounds);
     send_destroy(call, hwnd);
     hand_on_focus(call, hwnd, 1);
-    if (focus_within(hwnd, user32_desktop()->focus)) {
-        user32_desktop()->focus = 0;
-    }
 
     /*
      * The window the pointer was last over going moves the pointer again

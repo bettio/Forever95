@@ -12,8 +12,10 @@
  * children, what it owes of itself, and its pixels, which one placed before
  * it in the same batch may have drawn over. What it changes under a popup
  * that keeps the pixels it covers is drawn again when that goes, and a child
- * of another thread uncovered by it is woken to paint. It reports what it
- * found in its exit status (ADR-029).
+ * of another thread uncovered by it is woken to paint. Then the focus: a
+ * child destroyed whose parent gives it back every time has it to its end,
+ * and leaves it with nobody (Q40MDI, destroywin). It reports what it found in
+ * its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -102,6 +104,8 @@ __declspec(dllimport) void *__stdcall BeginPaint(void *hWnd, PAINTSTRUCT *lpPain
 __declspec(dllimport) int __stdcall EndPaint(void *hWnd, const PAINTSTRUCT *lpPaint);
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
 __declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
+__declspec(dllimport) void *__stdcall SetFocus(void *hWnd);
+__declspec(dllimport) void *__stdcall GetFocus(void);
 __declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd,
                                                 unsigned int wMsgFilterMin,
                                                 unsigned int wMsgFilterMax,
@@ -120,6 +124,8 @@ __declspec(dllimport) void __stdcall PostQuitMessage(int nExitCode);
 #define WS_VISIBLE 0x10000000UL
 #define CS_SAVEBITS 0x0800UL
 #define WM_DESTROY 0x0002U
+#define WM_NCDESTROY 0x0082U
+#define WM_SETFOCUS 0x0007U
 #define WM_PAINT 0x000FU
 #define WM_CLOSE 0x0010U
 #define SWP_NOSIZE 0x0001U
@@ -136,10 +142,24 @@ __declspec(dllimport) void __stdcall PostQuitMessage(int nExitCode);
 #define BLUE 0x00FF0000UL
 
 static void *parent;
+/* The child the parent hands the focus back to, whenever it is handed it. */
+static void *hands_back;
 static void *across;
 static void *across_parent;
 static void *made;
 static void *painted;
+/* Who has the focus as a child of the last class goes. */
+static void *focus_at_end;
+
+static long __stdcall parent_proc(void *hwnd, unsigned int message, unsigned int wparam,
+                                  long lparam)
+{
+    if (message == WM_SETFOCUS && hands_back != 0) {
+        SetFocus(hands_back);
+        return 0;
+    }
+    return DefWindowProcA(hwnd, message, wparam, lparam);
+}
 
 /* The other thread's child: it tells of each of its paints, and its thread ends with it. */
 static long __stdcall across_proc(void *hwnd, unsigned int message, unsigned int wparam,
@@ -155,6 +175,14 @@ static long __stdcall across_proc(void *hwnd, unsigned int message, unsigned int
     }
     if (message == WM_DESTROY) {
         PostQuitMessage(0);
+    }
+    return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
+static long __stdcall last_proc(void *hwnd, unsigned int message, unsigned int wparam, long lparam)
+{
+    if (message == WM_NCDESTROY) {
+        focus_at_end = GetFocus();
     }
     return DefWindowProcA(hwnd, message, wparam, lparam);
 }
@@ -357,6 +385,21 @@ static unsigned long check_across(void)
     return held ? APP_CLIP_CARRY_ACROSS : 0;
 }
 
+static unsigned long check_focus(void)
+{
+    void *last = child_in(parent, "F95_CARRY_LAST", 10, 10, 50, 20);
+
+    SetFocus(last);
+
+    int had = last != 0 && GetFocus() == last;
+
+    hands_back = last;
+    DestroyWindow(last);
+    hands_back = 0;
+
+    return had && focus_at_end == last && GetFocus() == 0 ? APP_CLIP_CARRY_FOCUS : 0;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -364,11 +407,12 @@ void mainCRTStartup(void)
     void *red = CreateSolidBrush(RED);
     void *blue = CreateSolidBrush(BLUE);
 
-    register_class("F95_CARRY_P", (void *) DefWindowProcA, 0, gray);
+    register_class("F95_CARRY_P", (void *) parent_proc, 0, gray);
     register_class("F95_CARRY_RED", (void *) DefWindowProcA, 0, red);
     register_class("F95_CARRY_BLUE", (void *) DefWindowProcA, 0, blue);
     register_class("F95_CARRY_KEEPS", (void *) DefWindowProcA, CS_SAVEBITS, blue);
     register_class("F95_CARRY_ACROSS", (void *) across_proc, 0, blue);
+    register_class("F95_CARRY_LAST", (void *) last_proc, 0, red);
     parent = CreateWindowExA(0, "F95_CARRY_P", "carry",
                              WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN | WS_VISIBLE, 40, 40, 300, 200,
                              0, 0, GetModuleHandleA(0), 0);
@@ -381,6 +425,7 @@ void mainCRTStartup(void)
     checks |= check_taken();
     checks |= check_under_popup();
     checks |= check_across();
+    checks |= check_focus();
 
     DestroyWindow(parent);
     DeleteObject(gray);
