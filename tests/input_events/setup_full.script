@@ -1,0 +1,9 @@
+# Windows' components on Setup's wizard (ADR-606) where drive C: has no room for all
+# of them, though FreeDOS's page let Next go on: here it brings a box.
+tap ret
+tap ret
+tap ret
+tap alt f
+tap ret
+tap ret
+move 300 230

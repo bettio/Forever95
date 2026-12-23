@@ -124,9 +124,12 @@ static void check_offered(SetupPackageList *parts)
                     setup_packages_needed_by(parts, place_of("Common controls")),
                     SETUP_PACKAGE_NONE);
 
-    /* A CD that is not in the drive yet. */
+    /* A CD that is not in the drive yet; and what was left out stays out. */
+    part_of(parts, "Paint")->chosen = false;
     setup_components_offer(NULL, NULL, false, parts);
-    host_expect_u32("components.unread", count_taken(parts), setup_components_len);
+    host_expect_u32("components.unread", count_taken(parts), setup_components_len - 1);
+    host_expect("components.left_out_stays", !taken(parts, "Paint"));
+    part_of(parts, "Paint")->chosen = true;
 }
 
 static void check_needs(SetupPackageList *parts)

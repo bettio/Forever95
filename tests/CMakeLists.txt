@@ -97,6 +97,7 @@ set(FOREVER95_SCENE_SETUP_ACCESSORIES_SHA256 "4783cd9ef94025eda9ca6eeea342a96959
 set(FOREVER95_SCENE_SETUP_TOOLS_SHA256 "b66537019e8fb087b8f30787fb9d07657425296895cf19d4309c73e71e20355a")
 set(FOREVER95_SCENE_SETUP_FEW_SHA256 "f93d7f4af33ab59fb5c584faad5afc9d508fcd1fd1965f7988c42f892ef4d91b")
 set(FOREVER95_SCENE_SETUP_IN_PLACE_SHA256 "6c63bfb9142e37ac862340d1e39d4cdb127f71dfe4834d5feed7605cd5d1c009")
+set(FOREVER95_SCENE_SETUP_FULL_SHA256 "ad20a7cc4d48e2bc6db03117641ac17f6ad752e240407bc65b5a7c6f119c4432")
 # A local build with Windows 95's own fonts draws every other scene's text in
 # them, so those scenes are not held to these values there (QemuTest.cmake).
 if(FOREVER95_WIN95_FONTS)
@@ -10191,6 +10192,7 @@ if(FOREVER95_GUI)
     # where the controls stay, as the Registry Editor needs them; few, from an old
     # Windows that has three of them; and in_place, from the one on drive C:,
     # where only what has a shortcut or a sound is there to choose, with no size.
+    # full is the box that comes when they do not fit where FreeDOS did.
     set(setup_scene_components "${FOREVER95_SCENE_SETUP_COMPONENTS_SHA256}")
     set(setup_scene_choices "${FOREVER95_SCENE_SETUP_CHOICES_SHA256}")
     set(setup_scene_details "${FOREVER95_SCENE_SETUP_DETAILS_SHA256}")
@@ -10199,6 +10201,7 @@ if(FOREVER95_GUI)
     set(setup_scene_tools "${FOREVER95_SCENE_SETUP_TOOLS_SHA256}")
     set(setup_scene_few "${FOREVER95_SCENE_SETUP_FEW_SHA256}")
     set(setup_scene_in_place "${FOREVER95_SCENE_SETUP_IN_PLACE_SHA256}")
+    set(setup_scene_full "${FOREVER95_SCENE_SETUP_FULL_SHA256}")
     set(setup_title_components "Forever95 Setup Wizard")
     set(setup_title_choices "Forever95 Setup Wizard")
     set(setup_title_details "Keyboards and languages")
@@ -10207,9 +10210,11 @@ if(FOREVER95_GUI)
     set(setup_title_tools "System tools")
     set(setup_title_few "Forever95 Setup Wizard")
     set(setup_title_in_place "Forever95 Setup Wizard")
+    set(setup_title_full "Forever95 Setup")
     set(setup_arguments_few ARGS "/few")
     set(setup_arguments_in_place ARGS "/place")
-    foreach(scene IN ITEMS components choices details windows accessories tools few in_place)
+    set(setup_arguments_full ARGS "/full")
+    foreach(scene IN ITEMS components choices details windows accessories tools few in_place full)
         forever95_add_qemu_test(
             NAME gui.setup_${scene}
             SUITE gui.setup_screendump

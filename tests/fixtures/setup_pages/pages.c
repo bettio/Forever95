@@ -15,7 +15,8 @@
  * packages and Forever95's files become. There is no Windows 95 CD to read, so
  * its components are all offered (ADR-606). With /few on its command line an
  * old Windows on a second disk has a few of them, and with /place the Windows
- * on drive C: has them all. Nothing is installed: the tests quit it.
+ * on drive C: has them all; with /full that drive has room for FreeDOS and not
+ * for all of Windows' components. Nothing is installed: the tests quit it.
  */
 
 #include "f95setup.h"
@@ -26,6 +27,9 @@
 /* What Forever95's own files take, as media.c would count them. */
 #define FILES_BYTES 12000000UL
 #define FILES_COUNT 60UL
+/* The room on drive C:, and on one where all of FreeDOS and Forever95 just fit. */
+#define FREE_KB 523264UL
+#define FREE_FULL_KB 48000UL
 
 void WinMainCRTStartup(void);
 
@@ -157,7 +161,7 @@ void WinMainCRTStartup(void)
     state.disk.target = SetupTargetEmpty;
     state.disk.sectors = 1048576;
     state.disk.cluster_bytes = 4096;
-    state.disk.free_kb = 523264;
+    state.disk.free_kb = told("/full") ? FREE_FULL_KB : FREE_KB;
     backdrop = setup_background_create(state.instance, TRUE);
     if (media->packages.count > PACKAGES_MOST ||
         !setup_packages_read(listing, sizeof(listing) - 1, &media->packages) || backdrop == 0 ||
