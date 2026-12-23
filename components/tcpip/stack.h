@@ -151,6 +151,69 @@ uint32_t stack_get_option(StackSocket *socket, net_option_t option, int32_t valu
 
 void stack_state(StackSocket *socket, StackState *out);
 
+/*
+ * A network card: Ethernet frames, with no checksum of theirs, to and from
+ * whoever has the card.
+ */
+
+typedef struct StackCard StackCard;
+
+#define STACK_CARD_ADDRESS_SIZE 6U
+
+typedef struct
+{
+    /*
+     * A place for the largest frame, or NULL when there is none now, and the
+     * frame in the last one given, to be sent. Both are called from the
+     * middle of the stack's work, and wait for nothing.
+     */
+    uint8_t *(*place)(void *owner);
+    void (*send)(void *owner, uint8_t *place, uint32_t length);
+} StackCardDriver;
+
+/*
+ * What a card is given: its address, how many of that one's first bits are
+ * its network's, and the router to all others, whose family is 0 for none.
+ */
+typedef struct
+{
+    NetAddress address;
+    uint32_t prefix;
+    NetAddress gateway;
+} StackAddress;
+
+/**
+ * @brief Give the stack a card, by its hardware address
+ *
+ * @param owner What the driver's functions are called with
+ */
+uint32_t stack_card_open(const uint8_t address[STACK_CARD_ADDRESS_SIZE],
+                         const StackCardDriver *driver, void *owner, StackCard **out);
+
+/**
+ * @brief Whether the card has a link now; it keeps its address without one
+ */
+void stack_card_link(StackCard *card, bool there);
+
+/**
+ * @brief A frame that came, which the stack copies
+ *
+ * @return false when it was lost for want of memory
+ */
+bool stack_card_receive(StackCard *card, const uint8_t *bytes, uint32_t length);
+
+/**
+ * @brief There are places again, after the driver's place() said that there was none
+ */
+void stack_card_ready(StackCard *card);
+
+/**
+ * @brief The card's one address, in the place of the last; NULL takes it away
+ *
+ * Whether another machine has it already is not looked at here.
+ */
+uint32_t stack_card_set_address(StackCard *card, const StackAddress *to);
+
 #ifdef __cplusplus
 }
 #endif

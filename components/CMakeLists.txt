@@ -439,7 +439,7 @@ endforeach()
 forever95_build_component(
     NAME tcpip.elf
     DIRECTORY tcpip
-    SOURCES tcpip.c server.c ${network_sources} "${netbsd_stack}"
+    SOURCES tcpip.c server.c network.c card.c ${network_sources} "${netbsd_stack}"
     OUT_VARIABLE tcpip)
 target_link_options(component_tcpip_elf PRIVATE -Wl,--gc-sections)
 foreach(CLIENT IN ITEMS netsockets)
@@ -455,6 +455,27 @@ foreach(CLIENT IN ITEMS netsockets)
         SYSTEM "${description}"
         COMPONENTS "${tcpip}" "${client}")
 endforeach()
+
+# The same on the card (ADR-699).
+foreach(CLIENT IN ITEMS nettalk)
+    forever95_build_component(
+        NAME ${CLIENT}.elf
+        DIRECTORY tests
+        SOURCES ${CLIENT}.c netclient.c test_print.c
+        OUT_VARIABLE client)
+    set(description "${CMAKE_CURRENT_BINARY_DIR}/${CLIENT}.system")
+    configure_file(tests/tcpip_card.system.in "${description}" @ONLY)
+    forever95_build_system(
+        NAME ${CLIENT}
+        SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/rtl8139.system" "${description}"
+        COMPONENTS "${rtl8139}" "${tcpip}" "${client}")
+endforeach()
+# For as long as a cable takes to be pulled out and put back.
+forever95_build_system(
+    NAME nettalk_long
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/rtl8139.system" "${CMAKE_CURRENT_BINARY_DIR}/nettalk.system"
+    COMPONENTS "${rtl8139}" "${tcpip}" "${client}"
+    SECTIONS "nettalk:.talk_config=${CMAKE_CURRENT_SOURCE_DIR}/tests/talk_long.txt")
 
 foreach(ALONE IN ITEMS memories randoms)
     set(description "${CMAKE_CURRENT_BINARY_DIR}/${ALONE}.system")
@@ -495,7 +516,7 @@ forever95_build_system(
     COMPONENTS "${rtltimer}" "${ne2kirq}" "${twokicks}")
 # The RTL8139's driver with each of the tests' network clients (ADR-692): one
 # description of a client's side, by the client's name.
-foreach(NET_CLIENT IN ITEMS netcard netdhcp netecho netburst netlink)
+foreach(NET_CLIENT IN ITEMS netcard netdhcp netecho netburst netlink netagain)
     forever95_build_component(
         NAME ${NET_CLIENT}.elf
         DIRECTORY tests

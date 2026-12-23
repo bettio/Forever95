@@ -598,7 +598,9 @@ def main():
     args.pci_card = ["ne2k_pci"]
     cards = harness.build_command(args)
     expect("a card on QEMU's network, which reaches nothing outside, before the others",
-           cards[cards.index("-netdev") + 1] == "user,id=net,restrict=on" and
+           cards[cards.index("-netdev") + 1].startswith(
+               "user,id=net,restrict=on,guestfwd=tcp:10.0.2.100:7-cmd:") and
+           cards[cards.index("-netdev") + 1].endswith("/net_service.py") and
            "rtl8139,netdev=net,mac=52:54:00:95:00:01,addr=3,romfile=" in cards and
            "ne2k_pci,addr=4,romfile=" in cards and "-nic" not in cards)
     args.net = "peer"

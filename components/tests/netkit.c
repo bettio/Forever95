@@ -48,6 +48,14 @@ bool netkit_open(void)
                    (net_queue_t *) (shared_at + NET_SHARED_RX_ACTIVE), NET_BUFFERS);
     net_queue_init(&tx_queue, (net_queue_t *) (shared_at + NET_SHARED_TX_FREE),
                    (net_queue_t *) (shared_at + NET_SHARED_TX_ACTIVE), NET_BUFFERS);
+    netkit_info->empty_asked++;
+    microkit_notify(NET_RX_CHANNEL);
+    while (*(volatile uint32_t *) &netkit_info->empty_done != netkit_info->empty_asked) {
+        if (!forever95_wait_channel(NET_RX_CHANNEL, SENT_MS)) {
+            microkit_dbg_puts("the rings were not emptied\n");
+            return false;
+        }
+    }
     net_buffers_init(&rx_queue, rx_data_paddr);
     net_buffers_init(&tx_queue, tx_data_paddr);
     microkit_notify(NET_RX_CHANNEL);

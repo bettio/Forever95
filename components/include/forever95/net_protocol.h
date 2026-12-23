@@ -91,6 +91,11 @@
  * NET_OP_SET_OPTION: arguments[0] a net_option_t, [1] and [2] its values.
  * NET_OP_GET_OPTION: arguments[0] a net_option_t. Out: results, its values.
  * NET_OP_STATE: nothing. Out: the socket's state, as with any other.
+ * NET_OP_STATUS: no socket; room for a NetStatus in the data area. Out: it.
+ * NET_OP_CONFIGURE: no socket; arguments[0] where the machine's address is to
+ *   come from (NET_FROM_*), with a NetConfiguration in the data area when it
+ *   is NET_FROM_FIXED. It is answered before the address is in use, which an
+ *   event tells.
  */
 #define NET_OP_OPEN 1U
 #define NET_OP_CLOSE 2U
@@ -105,6 +110,49 @@
 #define NET_OP_SET_OPTION 11U
 #define NET_OP_GET_OPTION 12U
 #define NET_OP_STATE 13U
+#define NET_OP_STATUS 14U
+#define NET_OP_CONFIGURE 15U
+
+/*
+ * The owner of an event that is about the network itself, which no socket's
+ * may be. Its state has NET_STATE_CONNECTED while the machine has a link and
+ * an address.
+ */
+#define NET_OWNER_NETWORK 0U
+
+/* Where the machine's address comes from: nowhere yet, or whoever typed it in. */
+#define NET_FROM_NOWHERE 0U
+#define NET_FROM_FIXED 1U
+
+#define NET_NAME_SERVERS 3U
+
+/* What a machine is given to be on a network. An address of the family 0 is none. */
+typedef struct
+{
+    NetAddress address;
+    /* How many of its first bits are the network's. */
+    uint32_t prefix;
+    NetAddress gateway;
+    NetAddress name_servers[NET_NAME_SERVERS];
+} NetConfiguration;
+
+typedef struct
+{
+    /* 1 with a network card, and with a link on it. */
+    uint32_t card;
+    uint32_t link;
+    uint8_t hardware_address[6];
+    uint8_t reserved[2];
+    /* What is in use now, and where it is from. */
+    uint32_t from;
+    NetConfiguration now;
+    /* How often the card's driver has started. */
+    uint32_t driver_starts;
+    /* Since the network process started; the lost ones came, and there was no memory for them. */
+    uint32_t frames_received;
+    uint32_t frames_sent;
+    uint32_t frames_lost;
+} NetStatus;
 
 /* What is known of a socket: its NET_STATE_*, and the error it has to tell, if it has one. */
 typedef struct
@@ -154,7 +202,12 @@ typedef struct
     volatile uint32_t event_tail;
     volatile uint32_t event_head;
     volatile uint32_t events_wait;
-    uint32_t reserved[3];
+    /*
+     * Counts the starts of a server that finds the region as the one before it
+     * left it: a client that sees it change has no sockets any more.
+     */
+    uint32_t starts;
+    uint32_t reserved[2];
     NetSlot slot[NET_SLOTS];
     NetEvent event[NET_EVENTS];
 } NetRegionHead;

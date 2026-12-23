@@ -326,10 +326,12 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/components/tcpip/netbsd/net_heap.c"
         "${CMAKE_SOURCE_DIR}/components/tcpip/netbsd/rumpuser_locks.c"
         "${CMAKE_SOURCE_DIR}/components/tcpip/server.c"
+        "${CMAKE_SOURCE_DIR}/components/tcpip/card.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_tcpip_fibers.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_tcpip_heap.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_tcpip_locks.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_tcpip_server.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_tcpip_card.c"
         "${CMAKE_SOURCE_DIR}/components/rtl8139/rx_ring.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_rtl8139.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_rtl8139_ring.c"
@@ -534,7 +536,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_server rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_server tcpip_card rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -24019,6 +24021,41 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # The network's components started again (ADR-699) by a program named init:
+    # the client, the card's driver, and the network process, a conversation
+    # with another machine after each.
+    forever95_build_pe_fixture(
+        NAME app_net_restart
+        SOURCE app_net_restart.c
+        DEF kernel32_exit.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_NET_RESTART_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME component.tcpip_restart
+        APP "${FOREVER95_APP_NET_RESTART_FIXTURE}"
+        SYSTEM nettalk
+        NET user
+        TIMEOUT 30
+        LABELS "component;net;tcpip;win32"
+        EXPECT
+            "COMPONENT_OUT: nettalk: done, the network process's start 1, the driver's 1"
+            "COMPONENT_OUT: nettalk: done, the network process's start 1, the driver's 2"
+            "COMPONENT_OUT: nettalk: done, the network process's start 2, the driver's 2"
+            "CHECK: net_offered PASS"
+            "CHECK: net_restart_client PASS"
+            "CHECK: net_restart_driver PASS"
+            "CHECK: net_restart_stack PASS"
+            "CHECK: net_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "wrong"
+            "panic"
+            "the network stack"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # The wave device (ADR-386): the audio server offers the kernel the Sound
     # Blaster 16 driver's stream, and a program plays C major's arpeggio
     # through private call 0xF041 in four buffers, which come back finished
@@ -32217,6 +32254,86 @@ forever95_add_qemu_test(
         "APP: fault"
         "USER_EXCEPTION:")
 
+# The network process on the card (ADR-699): an address, and conversations with
+# another machine, QEMU's own, 300 KB received and as many sent.
+forever95_add_qemu_test(
+    NAME component.tcpip_card
+    SUITE component.net_busy
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM nettalk
+    NET user
+    LABELS "component;net;tcpip"
+    EXPECT
+        "COMPONENT_OUT: tcpip: link up"
+        "COMPONENT_OUT: tcpip: address 10.0.2.15/24, gateway 10.0.2.2"
+        "COMPONENT_OUT: nettalk: an address: right"
+        "COMPONENT_OUT: nettalk: bytes received: right"
+        "COMPONENT_OUT: nettalk: bytes sent: right"
+        "COMPONENT_OUT: nettalk: no frame lost here"
+        "COMPONENT_OUT: nettalk: done, the network process's start 1, the driver's 1"
+        "CHECK: component_net PASS"
+        "CHECK: component_net_card_on PASS"
+        "CHECK: component_net_card_stopped PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "wrong"
+        "panic"
+        "the network stack"
+        "card reset"
+        "APP: fault"
+        "USER_EXCEPTION:")
+
+# The cable out for a second and a half in the middle of 3 MB received, and
+# again of as many sent (ADR-699): what was lost is sent again, and every byte
+# arrives.
+forever95_add_qemu_test(
+    NAME component.tcpip_cable
+    SUITE component.net_busy
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM nettalk_long
+    NET user
+    INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/tcpip_cable.script"
+    INPUT_READY "address 10.0.2.15"
+    TIMEOUT 40
+    LABELS "component;net;tcpip"
+    EXPECT
+        "COMPONENT_OUT: tcpip: link down"
+        "COMPONENT_OUT: tcpip: link up"
+        "COMPONENT_OUT: nettalk: bytes received: right"
+        "COMPONENT_OUT: nettalk: bytes sent: right"
+        "COMPONENT_OUT: nettalk: done, the network process's start 1, the driver's 1"
+        "CHECK: component_net PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "wrong"
+        "panic"
+        "the network stack"
+        "APP: fault"
+        "USER_EXCEPTION:")
+
+# A machine with no card (ADR-699): the driver leaves, the network process
+# after it, and a client finds nobody.
+forever95_add_qemu_test(
+    NAME component.tcpip_absent
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM nettalk
+    LABELS "component;net;tcpip"
+    EXPECT
+        "COMPONENT_OUT: rtl8139: no RTL8139"
+        "COMPONENT: rtl8139 left"
+        "COMPONENT_OUT: tcpip: no network card"
+        "COMPONENT: tcpip left"
+        "COMPONENT_OUT: nettalk: a network: wrong"
+        "CHECK: component_net PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "failed"
+        "APP: fault"
+        "USER_EXCEPTION:")
+
 # Memory a component takes as it needs it, and gives back (ADR-694); the piece
 # it keeps goes back with it, to the byte.
 forever95_add_qemu_test(
@@ -32470,14 +32587,13 @@ forever95_add_qemu_test(
 # With a network card, but none of the driver's, the boot goes on without a network.
 forever95_add_qemu_test(
     NAME component.net_absent
-    SUITE component.net
     APP "${FOREVER95_COMPONENT_TEST_APP}"
     SYSTEM netcard
     PCI_CARDS ne2k_pci
     LABELS "component" "net"
     EXPECT
         "COMPONENT_OUT: rtl8139: no RTL8139"
-        "COMPONENT: rtl8139 ready"
+        "COMPONENT: rtl8139 left"
         "COMPONENT_OUT: netcard: no card"
         "COMPONENT: netcard ready"
         "CHECK: component_net PASS"
@@ -32553,6 +32669,31 @@ forever95_add_qemu_test(
         "CHECK: component_space_destroyed PASS"
     REJECT
         "never went without a buffer"
+        "APP: fault"
+        "USER_EXCEPTION:")
+# A client that starts anew with every buffer filled and frames in the card
+# (ADR-699): the driver empties the rings for it, and all buffers are its again.
+forever95_add_qemu_test(
+    NAME component.net_again
+    SUITE component.net
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM netagain
+    NET peer
+    LABELS "component" "net"
+    EXPECT
+        "COMPONENT_OUT: netagain: buffers full 64"
+        "COMPONENT_OUT: netagain: buffers to send with 64"
+        "COMPONENT_OUT: netagain: frames back 80"
+        "COMPONENT_OUT: netagain: and none that were not asked for"
+        "COMPONENT_OUT: netagain: card resets 0"
+        "COMPONENT: netagain ready"
+        "CHECK: component_net PASS"
+        "CHECK: component_net_card_on PASS"
+        "CHECK: component_net_card_stopped PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "not emptied"
         "APP: fault"
         "USER_EXCEPTION:")
 # The cable pulled out and put back: the driver says both, what it is handed

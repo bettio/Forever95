@@ -20,6 +20,14 @@ extern "C" {
  */
 
 /**
+ * @brief Say that nobody serves the region yet, whatever a server before this left there
+ *
+ * It is for the process's very start, long before the stack is ready: a client
+ * that starts meanwhile would take the last one's word.
+ */
+void server_not_yet(NetRegion *region);
+
+/**
  * @brief Serve a region, whose head is written here
  *
  * @param notify Tells the client that something is there for it
@@ -39,6 +47,11 @@ void server_serve(void);
  * @param owner The owner the server opened it with
  */
 void server_changed(void *owner);
+
+/**
+ * @brief The machine's own state on the network has changed (network.h)
+ */
+void server_network_changed(void);
 
 #ifdef __cplusplus
 }

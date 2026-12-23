@@ -67,10 +67,19 @@ CD_EMPTY = "empty"
 # The first PCI slot QEMU's pc machine leaves free: the bridges and the display have those before.
 PCI_FIRST_FREE_SLOT = 3
 # A test's network (ADR-693): what QEMU calls it, the address of the card on it, and QEMU's own
-# one, which answers the guest and reaches nothing outside.
+# one, which answers the guest and reaches nothing outside. Its one server is a program QEMU
+# starts for each connection (ADR-699).
 NET_ID = "net"
 NET_ADDRESS = "52:54:00:95:00:01"
-NET_USER = f"user,id={NET_ID},restrict=on"
+NET_SERVICE = ("10.0.2.100:7", "net_service.py")
+
+
+def net_user():
+    address, program = NET_SERVICE
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), program)
+    command = f"{sys.executable} -I -B {path}".replace(",", ",,")
+    return f"user,id={NET_ID},restrict=on,guestfwd=tcp:{address}-cmd:{command}"
+
 
 # SHOTS' photographs (PROBESH): a probe's line saying it has just taken one, and its name.
 # The screen stays as photographed until the probe's next step, so a screendump taken when
@@ -137,7 +146,7 @@ def build_command(args):
     pci_cards = list(getattr(args, "pci_card", None) or [])
     net = getattr(args, "net", None)
     if net:
-        backend = NET_USER
+        backend = net_user()
         if net == "peer":
             backend = f"stream,id={NET_ID},server=off,addr.type=unix,addr.path={args.net_socket}"
         command += ["-netdev", backend]

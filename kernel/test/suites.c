@@ -348,6 +348,7 @@
 #define COMPONENT_VOLUME_SUITE "component.volume"
 #define COMPONENT_RESTART_SUITE "component.restart"
 #define COMPONENT_WAVE_SUITE "component.wave"
+#define COMPONENT_NET_RESTART_SUITE "component.tcpip_restart"
 #define DSOUND_BUFFERS_SUITE "dsound.buffers"
 #define DSOUND_BUFFERS_NONE_SUITE "dsound.buffers_none"
 #define DSOUND_MIX_SUITE "dsound.mix"
@@ -4534,6 +4535,29 @@ static void run_component_restart_suite(const SuiteContext *context)
  * free; once the components end, the device goes, and their regions with it.
  */
 /* Two components play sound; four carry C: too, which must be offered as well. */
+/* A program named init over the card's driver, the network process and a client (ADR-699). */
+static void run_component_net_restart_suite(const SuiteContext *context)
+{
+    static const AppCheck restart_checks[] = {
+        {"net_restart_client", APP_NET_RESTART_CLIENT},
+        {"net_restart_driver", APP_NET_RESTART_DRIVER},
+        {"net_restart_stack", APP_NET_RESTART_STACK},
+    };
+    PhysSnapshot before = phys_snapshot(context->allocator);
+    ComponentBootReport report;
+    component_boot_result_t started =
+        component_boot_start(context->catalog, context->allocator, &report);
+
+    qemu_test_check("net_offered", started == ComponentBootStarted && report.ready_len == 3);
+    run_init_checking_application(context, restart_checks,
+                                  sizeof(restart_checks) / sizeof(restart_checks[0]));
+
+    space_baseline = before;
+    end_others(process_current());
+
+    qemu_test_check("net_released", components_live() == 0 && component_regions_live() == 0);
+}
+
 static void run_wave_checks(const SuiteContext *context, const AppCheck *checks, size_t checks_len,
                             uint32_t components)
 {
@@ -14967,6 +14991,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_component_restart_suite(context);
     } else if (strcmp(name, COMPONENT_WAVE_SUITE) == 0) {
         run_component_wave_suite(context);
+    } else if (strcmp(name, COMPONENT_NET_RESTART_SUITE) == 0) {
+        run_component_net_restart_suite(context);
     } else if (strcmp(name, DSOUND_BUFFERS_SUITE) == 0) {
         run_dsound_buffers_suite(context);
     } else if (strcmp(name, DSOUND_BUFFERS_NONE_SUITE) == 0) {

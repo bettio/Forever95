@@ -27,9 +27,17 @@ typedef struct
     NetReport known;
 } NetSocket;
 
-/* Whether the region is served within some seconds; it is one of the caller's, and the channel its.
- */
+/* Whether the region is served within some seconds; both are the caller's own. */
 bool netclient_start(NetRegion *region, uint32_t channel);
+
+/* How often the server has started, this time among them. */
+uint32_t netclient_server_starts(void);
+
+/* What is known of the network itself: NET_STATE_CONNECTED with a link and an address. */
+extern NetSocket netclient_network;
+
+uint32_t netclient_status(NetStatus *status);
+uint32_t netclient_configure(uint32_t from, const NetConfiguration *configuration);
 
 /*
  * A request in steps, for several at once: a free slot, with the operation and

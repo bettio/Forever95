@@ -29,7 +29,7 @@ set(FOREVER95_NETBSD_OUR_WARNINGS
     -Werror=implicit-function-declaration)
 
 # What of ours is code of the kernel's, and sees its headers.
-set(FOREVER95_NETBSD_OURS atomics.c config.c rumpuser.c rumpuser_locks.c stack.c)
+set(FOREVER95_NETBSD_OURS atomics.c config.c if_card.c rumpuser.c rumpuser_locks.c stack.c)
 
 # The compiler's own names for two types are long's; NetBSD's functions are
 # declared with int in one place and with the types in another.

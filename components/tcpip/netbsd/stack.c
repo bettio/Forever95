@@ -37,7 +37,9 @@
 #include <sys/systm.h>
 #include <sys/uio.h>
 
+#include <net/if.h>
 #include <netinet/in.h>
+#include <netinet/in_var.h>
 #include <netinet/tcp.h>
 
 #include <rump-sys/kern.h>
@@ -47,6 +49,7 @@
 #include "host.h"
 #include "net_heap.h"
 #include "netbsd_layer.h"
+#include "stack_native.h"
 
 /*
  * A thread of the kernel's that finds no memory waits for some, and main is
@@ -123,6 +126,9 @@ static void begin(void *unused)
         host_end("the network stack did not start");
     }
     pool_inactive_time = IDLE_PAGE_SECONDS;
+    /* Whether an address is another machine's already, whoever gives it to a card finds out first.
+     */
+    ip_dad_count = 0;
 
     rump_schedule();
     if (kthread_create(PRI_NONE, KTHREAD_MPSAFE, NULL, main_thread, NULL, NULL, "main") != 0) {
@@ -248,7 +254,7 @@ void stack_give(void *memory)
 }
 
 /* NetBSD's errors by the terms' numbers, which are BSD's own but for a few newer than Winsock. */
-static uint32_t error_of(int error)
+uint32_t stack_error_of(int error)
 {
     switch (error) {
     case 0:
@@ -355,7 +361,7 @@ uint32_t stack_open(uint32_t family, uint32_t kind, uint32_t protocol, void *own
 
     if (error != 0) {
         kmem_free(made, sizeof(*made));
-        return error_of(error);
+        return stack_error_of(error);
     }
     solock(socket);
     take_over(made, socket);
@@ -390,14 +396,14 @@ uint32_t stack_bind(StackSocket *socket, const NetAddress *address)
     uint32_t error = to_native(address, &native);
 
     return error != 0 ? error
-                      : error_of(sobind(socket->socket, (struct sockaddr *) &native, curlwp));
+                      : stack_error_of(sobind(socket->socket, (struct sockaddr *) &native, curlwp));
 }
 
 uint32_t stack_listen(StackSocket *socket, uint32_t backlog)
 {
     int most = backlog < INT_MAX ? (int) backlog : INT_MAX;
 
-    return error_of(solisten(socket->socket, most, curlwp));
+    return stack_error_of(solisten(socket->socket, most, curlwp));
 }
 
 uint32_t stack_accept(StackSocket *socket, void *owner, StackSocket **out, NetAddress *peer)
@@ -424,7 +430,7 @@ uint32_t stack_accept(StackSocket *socket, void *owner, StackSocket **out, NetAd
     if (error != 0) {
         sounlock(listening);
         kmem_free(made, sizeof(*made));
-        return error_of(error);
+        return stack_error_of(error);
     }
 
     /* The connection has the listening socket's lock until it is accepted. */
@@ -443,7 +449,7 @@ uint32_t stack_accept(StackSocket *socket, void *owner, StackSocket **out, NetAd
     if (error != 0) {
         soclose(accepted);
         kmem_free(made, sizeof(*made));
-        return error_of(error);
+        return stack_error_of(error);
     }
     from_native((struct sockaddr *) &native, peer);
     *out = made;
@@ -478,7 +484,7 @@ uint32_t stack_connect(StackSocket *socket, const NetAddress *address)
     }
     sounlock(native);
 
-    return error_of(error);
+    return stack_error_of(error);
 }
 
 static void describe(struct uio *uio, struct iovec *vector, void *bytes, uint32_t length,
@@ -527,7 +533,7 @@ uint32_t stack_send(StackSocket *socket, const void *bytes, uint32_t length, uin
         *sent = length - (uint32_t) uio.uio_resid;
     }
 
-    return *sent != 0 ? 0 : error_of(error);
+    return *sent != 0 ? 0 : stack_error_of(error);
 }
 
 uint32_t stack_receive(StackSocket *socket, void *bytes, uint32_t size, uint32_t *flags,
@@ -552,7 +558,7 @@ uint32_t stack_receive(StackSocket *socket, void *bytes, uint32_t size, uint32_t
     }
     *flags = (how & MSG_TRUNC) != 0 ? NET_FLAG_TRUNCATED : 0;
 
-    return error == EWOULDBLOCK && *received != 0 ? 0 : error_of(error);
+    return error == EWOULDBLOCK && *received != 0 ? 0 : stack_error_of(error);
 }
 
 uint32_t stack_shutdown(StackSocket *socket, uint32_t how)
@@ -569,7 +575,7 @@ uint32_t stack_shutdown(StackSocket *socket, uint32_t how)
 
     sounlock(socket->socket);
 
-    return error_of(error);
+    return stack_error_of(error);
 }
 
 uint32_t stack_name(StackSocket *socket, bool peer, NetAddress *address)
@@ -594,7 +600,7 @@ uint32_t stack_name(StackSocket *socket, bool peer, NetAddress *address)
         from_native((struct sockaddr *) &name, address);
     }
 
-    return error_of(error);
+    return stack_error_of(error);
 }
 
 typedef struct
@@ -644,7 +650,7 @@ uint32_t stack_set_option(StackSocket *socket, net_option_t option, const int32_
     }
     sockopt_destroy(&request);
 
-    return error_of(error);
+    return stack_error_of(error);
 }
 
 uint32_t stack_get_option(StackSocket *socket, net_option_t option, int32_t values[2])
@@ -676,13 +682,13 @@ uint32_t stack_get_option(StackSocket *socket, net_option_t option, int32_t valu
 
     /* The errors a socket has are told by the terms' numbers, as those of calls are. */
     if (option == NetOptionError) {
-        values[0] = (int32_t) error_of(value);
+        values[0] = (int32_t) stack_error_of(value);
     } else if (option < NetOptionSendBuffer) {
         /* Whether, which some tell by the bit they keep it in. */
         values[0] = value != 0;
     }
 
-    return error_of(error);
+    return stack_error_of(error);
 }
 
 void stack_state(StackSocket *socket, StackState *out)
@@ -713,7 +719,7 @@ void stack_state(StackSocket *socket, StackState *out)
         state |= NET_STATE_FAILED;
     }
     out->state = state;
-    out->error = error_of(native->so_error);
+    out->error = stack_error_of(native->so_error);
     out->waiting = (uint32_t) native->so_rcv.sb_cc;
     sounlock(native);
 }

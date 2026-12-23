@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ The network process on the card's driver, and one client of it, by name
+ (ADR-699); merged with the driver's own description
+ (components/system/rtl8139.system). It gets its time on channel 60, which
+ nobody is at the other end of.
+-->
+<system>
+    <memory_region name="network" size="0x11000" />
+    <protection_domain name="tcpip" priority="180">
+        <program_image path="tcpip.elf" />
+        <map mr="network" vaddr="0x10000000" perms="rw" setvar_vaddr="tcpip_region" />
+        <map mr="net_shared" vaddr="0x10100000" perms="rw" setvar_vaddr="shared_at" />
+        <map mr="net_rx_data" vaddr="0x10200000" perms="rw" setvar_vaddr="rx_data_at" />
+        <map mr="net_tx_data" vaddr="0x10300000" perms="rw" setvar_vaddr="tx_data_at" />
+        <setvar symbol="rx_data_paddr" region_paddr="net_rx_data" />
+        <setvar symbol="tx_data_paddr" region_paddr="net_tx_data" />
+    </protection_domain>
+    <protection_domain name="@CLIENT@" priority="100">
+        <program_image path="@CLIENT@.elf" />
+        <map mr="network" vaddr="0x20000000" perms="rw" setvar_vaddr="network_region" />
+    </protection_domain>
+    <channel>
+        <end pd="tcpip" id="0" />
+        <end pd="@CLIENT@" id="0" />
+    </channel>
+    <channel>
+        <end pd="tcpip" id="1" />
+        <end pd="rtl8139" id="0" />
+    </channel>
+    <channel>
+        <end pd="tcpip" id="2" />
+        <end pd="rtl8139" id="1" />
+    </channel>
+</system>

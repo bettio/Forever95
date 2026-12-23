@@ -6,6 +6,7 @@
 
 #include "host_test.h"
 
+#include <setjmp.h>
 #include <string.h>
 
 #include "microkit.h"
@@ -91,6 +92,16 @@ static uint32_t tx_next;
 static uint32_t rx_told;
 static uint32_t tx_told;
 static uint32_t acknowledged;
+
+/* The driver's way out when it has no card: back to the test. */
+static jmp_buf way_out;
+static bool left;
+
+void forever95_leave(void)
+{
+    left = true;
+    longjmp(way_out, 1);
+}
 
 void microkit_dbg_putc(int c)
 {
@@ -330,6 +341,7 @@ static uint32_t client_gets_back(void)
 static NetInfo *start(uint32_t port, uint32_t line)
 {
     card = false;
+    rings_known = false;
     tx_head = 0;
     tx_tail = 0;
     tx_threshold = TX_THRESHOLD_START;
@@ -345,9 +357,25 @@ static NetInfo *start(uint32_t port, uint32_t line)
     tx_data_paddr = TX_PHYSICAL;
     ring_at = (uintptr_t) ring;
     ring_paddr = RING_PHYSICAL;
-    rtl8139_init();
+    left = false;
+    if (setjmp(way_out) == 0) {
+        rtl8139_init();
+    }
 
     return (NetInfo *) (shared + NET_SHARED_INFO);
+}
+
+/* The client, which has just started or found that the driver has, begins with empty rings. */
+static void client_begins(NetInfo *found)
+{
+    found->empty_asked++;
+    rtl8139_notified(NET_RX_CHANNEL);
+    host_expect_u32("the rings emptied", found->empty_done, found->empty_asked);
+    host_expect("all four",
+                net_queue_empty_free(&client_rx) && net_queue_empty_active(&client_rx) &&
+                    net_queue_empty_free(&client_tx) && net_queue_empty_active(&client_tx));
+    rx_next = 0;
+    tx_next = 0;
 }
 
 /* A machine just started, its memory empty and its card as something before us left it. */
@@ -375,7 +403,9 @@ static NetInfo *start_with_card(void)
 
     NetInfo *found = start(PORT, LINE);
 
+    client_begins(found);
     client_gives_buffers(NET_BUFFERS);
+    rx_told = 0;
 
     return found;
 }
@@ -398,23 +428,65 @@ static void check_card_start(void)
 
     /* The driver ended with four frames in the card and two waiting, and is started again. */
     client_sends(6, 100);
-    (void) start(PORT, LINE);
-    host_expect_u32("what one before it left unsent goes", fake.tx_next, 2U);
+    fake.mask = 0;
+    fake.command = 0;
+    fake.tx_next = 0;
+    host_expect_u32("started twice", start(PORT, LINE)->starts, 2U);
+    host_expect_u32("its client is told", rx_told, 1U);
+    rtl8139_notified(NET_TX_CHANNEL);
+    host_expect("nothing done with rings it does not know",
+                fake.tx_next == 0 && net_queue_length(client_tx.active) == 2U);
+    host_expect("nor with the card", (fake.command & COMMAND_RX_ON) == 0 && fake.mask == 0);
+    client_begins(found);
+    client_gives_buffers(NET_BUFFERS);
+    client_sends(1, 100);
+    host_expect_u32("then a frame goes", fake.tx_next, 1U);
+}
+
+/* A client that starts anew while the driver goes on, with frames in the card and in every ring. */
+static void check_client_again(void)
+{
+    NetInfo *found = start_with_card();
+
+    client_sends(6, 100);
+    card_sends(TX_OK);
+    card_receives(1, 100, 1);
+    (void) interrupts();
+    host_expect_u32("something in every ring", net_queue_length(client_tx.free), 1U);
+    rtl8139_notified(NET_RX_CHANNEL);
+    host_expect_u32("a word about buffers empties nothing", net_queue_length(client_rx.active), 1U);
+
+    client_begins(found);
+    host_expect_u32("and is told", rx_told, 2U);
+    host_expect("the card at work again",
+                fake.command == (COMMAND_RX_ON | COMMAND_TX_ON) && fake.mask == EVENTS_ALL);
+    client_gives_buffers(NET_BUFFERS);
+    client_sends(5, 100);
+    card_sends(TX_OK);
+    (void) interrupts();
+    host_expect_u32("what was in the card before is nobody's", client_gets_back(), 1U);
+    card_receives(2, 100, 1);
+    (void) interrupts();
+    host_expect_u32("and a frame comes", net_queue_length(client_rx.active), 1U);
+
+    fake.stuck_in_reset = true;
+    client_begins(found);
+    host_expect("a card that does not come back is given up",
+                found->card == NET_CARD_NONE && found->link == 0);
+    client_sends(3, 100);
+    host_expect_u32("and its client loses no buffer", client_gets_back(), 3U);
 }
 
 static void check_card_missing(void)
 {
     new_machine();
-    host_expect_u32("no card", start(0, 0)->card, NET_CARD_NONE);
-    host_expect_u32("a card with no interrupt line", start(PORT, 0)->card, NET_CARD_NONE);
+    host_expect("no card", start(0, 0)->card == NET_CARD_NONE && left);
+    host_expect("a card with no interrupt line", start(PORT, 0)->card == NET_CARD_NONE && left);
     fake.stuck_in_reset = true;
-    host_expect_u32("a card that never ends its reset", start(PORT, LINE)->card, NET_CARD_NONE);
+    host_expect("a card that never ends its reset",
+                start(PORT, LINE)->card == NET_CARD_NONE && left);
     fake.gone = true;
-    host_expect_u32("one that does not answer", start(PORT, LINE)->card, NET_CARD_NONE);
-
-    /* What a client sends all the same comes back, and it is told. */
-    client_sends(3, 100);
-    host_expect("its client's frames come back", client_gets_back() == 3U && tx_told == 1U);
+    host_expect("one that does not answer", start(PORT, LINE)->card == NET_CARD_NONE && left);
 }
 
 /* A frame after an overflow, the client's buffers given back first. */
@@ -684,6 +756,7 @@ static void check_card_link(void)
 
 void test_rtl8139(void)
 {
+    check_client_again();
     check_card_start();
     check_card_missing();
     check_card_receiving();

@@ -10,6 +10,7 @@
  */
 
 #include "host_test.h"
+#include "network.h"
 #include "server.h"
 #include "stack.h"
 
@@ -206,9 +207,32 @@ void stack_state(StackSocket *socket, StackState *out)
     *out = socket->now;
 }
 
+static bool connected;
+static NetConfiguration configured;
+
+bool network_connected(void)
+{
+    return connected;
+}
+
+void network_status(NetStatus *out)
+{
+    *out = (NetStatus) {.card = 1, .driver_starts = 5};
+}
+
+uint32_t network_configure(uint32_t from, const NetConfiguration *to)
+{
+    configured = *to;
+    note("configure", from, 0, 0);
+
+    return from > NET_FROM_FIXED ? NET_ERROR_NOT_SUPPORTED : 0;
+}
+
 static void begin(void)
 {
     memset(&region, 0xEE, sizeof(region));
+    region.head.starts = 6;
+    connected = false;
     notified = 0;
     woken = 0;
     no_memory = false;
@@ -292,6 +316,7 @@ static void test_requests(void)
 
     begin();
     host_expect_u32("a region of its kind", region.head.magic, NET_REGION_MAGIC);
+    host_expect_u32("served once more", region.head.starts, 7);
 
     uint32_t socket = open_one(77);
 
@@ -701,6 +726,71 @@ static void test_full_ring(void)
     }
 }
 
+/* What is asked of the network itself, and told of it, with no socket. */
+static void test_network(void)
+{
+    NetEvent event;
+    NetStatus status;
+    NetConfiguration wanted = {.prefix = 24};
+
+    begin();
+
+    NetSlot *slot = put(0, NET_OP_STATUS, 0);
+
+    slot->data_offset = 100;
+    slot->data_length = sizeof(status);
+    server_serve();
+    memcpy(&status, region.data + 100, sizeof(status));
+    host_expect_u32("a status", slot->error, 0);
+    host_expect_u32("the network's", status.driver_starts, 5);
+    host_expect_u32("of no socket", slot->report.stamp, 0);
+    slot = put(0, NET_OP_STATUS, 0);
+    slot->data_length = sizeof(status) - 1U;
+    server_serve();
+    host_expect_u32("no room for it", slot->error, NET_ERROR_INVALID);
+
+    slot = put(0, NET_OP_CONFIGURE, 0);
+    slot->arguments[0] = NET_FROM_FIXED;
+    slot->data_offset = 8;
+    slot->data_length = sizeof(wanted);
+    memcpy(region.data + 8, &wanted, sizeof(wanted));
+    server_serve();
+    host_expect_string("an address given", called, "configure");
+    host_expect_u32("as it was asked", configured.prefix, 24);
+    host_expect_u32("and answered", slot->error, 0);
+    slot = put(0, NET_OP_CONFIGURE, 0);
+    slot->arguments[0] = NET_FROM_FIXED;
+    slot->data_length = sizeof(wanted) - 1U;
+    called = "";
+    server_serve();
+    host_expect_u32("half a configuration", slot->error, NET_ERROR_INVALID);
+    host_expect_string("which nobody uses", called, "");
+    ask(NET_OP_CONFIGURE, 0, NET_FROM_NOWHERE, 0);
+    host_expect_string("one from nowhere needs none", called, "configure");
+    host_expect_u32("nor takes any", configured.prefix, 0);
+
+    server_network_changed();
+    server_serve();
+    host_expect("told that there is no network",
+                take_event(&event) && event.owner == NET_OWNER_NETWORK && event.report.state == 0);
+    connected = true;
+    notified = 0;
+    woken = 0;
+    server_network_changed();
+    host_expect_u32("main has something to do", woken, 1);
+    server_serve();
+    host_expect_u32("the client is told", notified, 1);
+    host_expect("with an event", take_event(&event));
+    host_expect_u32("of nobody's socket", event.owner, NET_OWNER_NETWORK);
+    host_expect_u32("that there is a network", event.report.state, NET_STATE_CONNECTED);
+    host_expect("with a stamp", event.report.stamp != 0);
+    server_serve();
+    host_expect("once", !take_event(&event));
+
+    server_not_yet(&region);
+    host_expect("a region nobody serves", region.head.magic != NET_REGION_MAGIC);
+}
+
 static void test_stamps(void)
 {
     host_expect("anything is newer than nothing", net_stamp_newer(0x80000001U, 0));
@@ -720,5 +810,6 @@ void test_tcpip_server(void)
     test_events();
     test_list();
     test_full_ring();
+    test_network();
     test_stamps();
 }

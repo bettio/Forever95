@@ -74,6 +74,8 @@
 #define COMPONENT_PCI_IRQ_SHARED_SUITE "component.pci_irq_shared"
 #define COMPONENT_NET_SUITE "component.net"
 #define COMPONENT_NET_BUSY_SUITE "component.net_busy"
+#define COMPONENT_NET_ABSENT_SUITE "component.net_absent"
+#define COMPONENT_TCPIP_ABSENT_SUITE "component.tcpip_absent"
 #define COMPONENT_WAIT_CHANNEL_SUITE "component.wait_channel"
 #define COMPONENT_TIMER_SUITE "component.timer"
 #define COMPONENT_MEMORY_SUITE "component.memory"
@@ -1210,6 +1212,9 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_net(context, 2);
     } else if (strcmp(name, COMPONENT_NET_BUSY_SUITE) == 0) {
         run_net(context, 3);
+    } else if (strcmp(name, COMPONENT_NET_ABSENT_SUITE) == 0 ||
+               strcmp(name, COMPONENT_TCPIP_ABSENT_SUITE) == 0) {
+        run_net(context, 1);
     } else {
         return false;
     }

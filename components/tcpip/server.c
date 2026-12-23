@@ -12,6 +12,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "network.h"
 #include "sddf/util/fence.h"
 #include "stack.h"
 
@@ -54,6 +55,13 @@ static uint32_t first_free;
 
 static Served *first_changed;
 static Served *last_changed;
+static bool network_changed;
+
+void server_not_yet(NetRegion *with)
+{
+    with->head.magic = 0;
+    THREAD_MEMORY_RELEASE();
+}
 
 void server_start(NetRegion *with, void (*notify)(void))
 {
@@ -65,8 +73,12 @@ void server_start(NetRegion *with, void (*notify)(void))
     first_free = NO_PLACE;
     first_changed = NULL;
     last_changed = NULL;
+    network_changed = false;
+
+    uint32_t starts = region->head.starts;
 
     memset(&region->head, 0, sizeof(region->head));
+    region->head.starts = starts + 1U;
     region->head.version = NET_REGION_VERSION;
     THREAD_MEMORY_RELEASE();
     region->head.magic = NET_REGION_MAGIC;
@@ -182,6 +194,12 @@ void server_changed(void *owner)
     stack_wake();
 }
 
+void server_network_changed(void)
+{
+    network_changed = true;
+    stack_wake();
+}
+
 static NetReport look(const Served *served)
 {
     StackState now;
@@ -191,14 +209,20 @@ static NetReport look(const Served *served)
     return (NetReport) {.state = now.state, .error = now.error, .waiting = now.waiting};
 }
 
-/* From here on this is what the client knows of the socket. */
-static NetReport tell(Served *served, NetReport report)
+static uint32_t next_stamp(void)
 {
     last_stamp++;
     if (last_stamp == 0) {
         last_stamp = 1;
     }
-    report.stamp = last_stamp;
+
+    return last_stamp;
+}
+
+/* From here on this is what the client knows of the socket. */
+static NetReport tell(Served *served, NetReport report)
+{
+    report.stamp = next_stamp();
     served->told = report;
 
     return report;
@@ -219,11 +243,27 @@ static bool room_for_event(void)
     return head->event_tail - head->event_head < NET_EVENTS;
 }
 
-static bool tell_changes(void)
+static void add_event(uint32_t owner, NetReport report)
 {
     NetRegionHead *head = &region->head;
+
+    head->event[head->event_tail % NET_EVENTS] = (NetEvent) {.owner = owner, .report = report};
+    THREAD_MEMORY_RELEASE();
+    head->event_tail++;
+}
+
+static bool tell_changes(void)
+{
     bool told = false;
 
+    if (network_changed && room_for_event()) {
+        NetReport now = {.stamp = next_stamp(),
+                         .state = network_connected() ? NET_STATE_CONNECTED : 0};
+
+        add_event(NET_OWNER_NETWORK, now);
+        network_changed = false;
+        told = true;
+    }
     while (first_changed != NULL) {
         Served *served = first_changed;
         NetReport now = look(served);
@@ -233,10 +273,7 @@ static bool tell_changes(void)
             if (!room_for_event()) {
                 break;
             }
-            head->event[head->event_tail % NET_EVENTS] =
-                (NetEvent) {.owner = served->owner, .report = tell(served, now)};
-            THREAD_MEMORY_RELEASE();
-            head->event_tail++;
+            add_event(served->owner, tell(served, now));
             told = true;
         }
         remove_from_changed(served);
@@ -374,6 +411,56 @@ static uint32_t answer_for(Served *served, const NetSlot *asked, NetSlot *slot)
     }
 }
 
+static uint32_t answer_status(const NetSlot *asked)
+{
+    uint8_t *data = data_of(asked);
+    NetStatus status;
+
+    if (data == NULL || asked->data_length < sizeof(status)) {
+        return NET_ERROR_INVALID;
+    }
+    network_status(&status);
+    memcpy(data, &status, sizeof(status));
+
+    return 0;
+}
+
+static uint32_t answer_configure(const NetSlot *asked)
+{
+    const uint8_t *data = data_of(asked);
+    NetConfiguration configuration;
+
+    memset(&configuration, 0, sizeof(configuration));
+    if (asked->arguments[0] == NET_FROM_FIXED) {
+        if (data == NULL || asked->data_length < sizeof(configuration)) {
+            return NET_ERROR_INVALID;
+        }
+        memcpy(&configuration, data, sizeof(configuration));
+    }
+
+    return network_configure(asked->arguments[0], &configuration);
+}
+
+static uint32_t answer_for_socket(const NetSlot *asked, NetSlot *slot)
+{
+    Served *served = find(asked->socket);
+
+    if (served == NULL) {
+        return NET_ERROR_NOT_SOCKET;
+    }
+    if (asked->op == NET_OP_CLOSE) {
+        stack_close(served->socket);
+        forget(served);
+        return 0;
+    }
+
+    uint32_t error = answer_for(served, asked, slot);
+
+    slot->report = tell(served, look(served));
+
+    return error;
+}
+
 static void answer(NetSlot *slot)
 {
     /* Read once: the client could write there meanwhile. */
@@ -382,21 +469,19 @@ static void answer(NetSlot *slot)
     memset(slot->results, 0, sizeof(slot->results));
     memset(&slot->report, 0, sizeof(slot->report));
 
-    if (asked.op == NET_OP_OPEN) {
+    switch (asked.op) {
+    case NET_OP_OPEN:
         slot->error = answer_open(&asked, slot);
-    } else {
-        Served *served = find(asked.socket);
-
-        if (served == NULL) {
-            slot->error = NET_ERROR_NOT_SOCKET;
-        } else if (asked.op == NET_OP_CLOSE) {
-            stack_close(served->socket);
-            forget(served);
-            slot->error = 0;
-        } else {
-            slot->error = answer_for(served, &asked, slot);
-            slot->report = tell(served, look(served));
-        }
+        break;
+    case NET_OP_STATUS:
+        slot->error = answer_status(&asked);
+        break;
+    case NET_OP_CONFIGURE:
+        slot->error = answer_configure(&asked);
+        break;
+    default:
+        slot->error = answer_for_socket(&asked, slot);
+        break;
     }
     THREAD_MEMORY_RELEASE();
     slot->state = NET_SLOT_ANSWERED;

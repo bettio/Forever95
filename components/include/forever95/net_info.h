@@ -11,10 +11,16 @@
  * What a network driver shares with its one client beside the two data
  * regions (ADR-691): a page of what sDDF's network class has no place for,
  * the card's address, its link and the driver's counters, and then the
- * class's four rings, a page each. The driver writes the first page alone.
+ * class's four rings, a page each. The driver writes the first page alone,
+ * but for one word of the client's.
  *
- * The client owns every buffer at first. It fills both free rings when it
- * starts; the driver, started before it, finds every ring empty until then.
+ * Either may end and be started again (ADR-699), so no ring is used before
+ * both know that it is empty. The client raises empty_asked and notifies the
+ * driver on the receive channel; the driver takes back what the card has,
+ * empties all four rings, answers with the same number in empty_done and
+ * notifies the client, which owns every buffer then and fills both free rings.
+ * It does so when it starts, and whenever it finds that the driver has started
+ * since, which starts tells.
  */
 
 #include <stdint.h>
@@ -67,6 +73,11 @@ typedef struct
     uint32_t tx_dropped;
     /* Times the driver had to reset its card and start it again. */
     uint32_t restarts;
+    /* How often the driver has started, and the last time it emptied the rings. */
+    uint32_t starts;
+    uint32_t empty_done;
+    /* The client's: raised to have the rings emptied. */
+    uint32_t empty_asked;
 } NetInfo;
 
 _Static_assert(sizeof(net_queue_t) + NET_BUFFERS * sizeof(net_buff_desc_t) <=

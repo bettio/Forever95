@@ -1,0 +1,9 @@
+# The cable pulled out for some seconds in the middle of what comes, and again of what goes (ADR-699).
+until a quarter received
+link down
+wait 1500
+link up
+until a quarter sent
+link down
+wait 1500
+link up

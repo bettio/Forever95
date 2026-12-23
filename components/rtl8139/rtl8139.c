@@ -20,6 +20,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "forever95/leave.h"
 #include "forever95/net_info.h"
 #include "microkit.h"
 #include "rx_ring.h"
@@ -114,6 +115,9 @@ static NetInfo *info;
 static net_queue_handle_t rx_queue;
 static net_queue_handle_t tx_queue;
 static bool card;
+/* The client has had the rings emptied since the driver started: until then nothing in them counts.
+ */
+static bool rings_known;
 
 /* The next header's place in the ring. */
 static uint32_t rx_offset;
@@ -298,6 +302,40 @@ static void tx_provide(void)
 static uint32_t link_now(void)
 {
     return (card_read_8(MEDIA_STATUS) & MEDIA_NO_LINK) == 0 ? 1U : 0;
+}
+
+static void empty_ring(net_queue_t *ring)
+{
+    ring->head = 0;
+    ring->tail = 0;
+    ring->consumer_signalled = 0;
+}
+
+/*
+ * The rings as they were before anybody used them, for a client that knows
+ * nothing of the buffers in them or that the card has: the card forgets its
+ * frames with a reset.
+ */
+static void empty_rings(void)
+{
+    if (card && !card_reset()) {
+        card = false;
+        info->card = NET_CARD_NONE;
+        info->link = 0;
+    }
+    tx_head = 0;
+    tx_tail = 0;
+    empty_ring(rx_queue.free);
+    empty_ring(rx_queue.active);
+    empty_ring(tx_queue.free);
+    empty_ring(tx_queue.active);
+    rings_known = true;
+    if (card) {
+        card_start();
+    }
+    THREAD_MEMORY_RELEASE();
+    info->empty_done = info->empty_asked;
+    tell_client(NET_RX_CHANNEL);
 }
 
 static void look_at_link(void)
@@ -518,6 +556,7 @@ static void say_card(void)
 void init(void)
 {
     info = (NetInfo *) (shared_at + NET_SHARED_INFO);
+    info->starts++;
     net_queue_init(&rx_queue, (net_queue_t *) (shared_at + NET_SHARED_RX_FREE),
                    (net_queue_t *) (shared_at + NET_SHARED_RX_ACTIVE), NET_BUFFERS);
     net_queue_init(&tx_queue, (net_queue_t *) (shared_at + NET_SHARED_TX_FREE),
@@ -526,11 +565,11 @@ void init(void)
 
     if (card_base == 0) {
         microkit_dbg_puts("no RTL8139\n");
-        return;
+        forever95_leave();
     }
     if (irq_line == 0) {
         microkit_dbg_puts("the RTL8139 has no interrupt line it can use\n");
-        return;
+        forever95_leave();
     }
 
     card_write_8(CONFIGURATION_LOCK, CONFIGURATION_UNLOCKED);
@@ -539,17 +578,16 @@ void init(void)
     card = card_reset();
     if (!card) {
         microkit_dbg_puts("the RTL8139 does not come out of its reset\n");
-        return;
+        forever95_leave();
     }
     for (uint32_t i = 0; i < NET_ADDRESS_SIZE; i++) {
         info->address[i] = (uint8_t) card_read_8(CARD_ADDRESS + i);
     }
-    card_start();
     info->link = link_now();
     say_card();
     info->card = NET_CARD_READY;
-    /* What a driver that ended left unsent. */
-    tx_provide();
+    /* A client that was there before this driver asks for the rings to be emptied. */
+    tell_client(NET_RX_CHANNEL);
 }
 
 void notified(microkit_channel ch)
@@ -557,9 +595,11 @@ void notified(microkit_channel ch)
     if (ch == irq) {
         handle_irq();
         microkit_irq_ack(ch);
+    } else if (ch == NET_RX_CHANNEL && info->empty_asked != info->empty_done) {
+        empty_rings();
     } else if (ch == NET_RX_CHANNEL && rx_waiting) {
         rx_return();
-    } else if (ch == NET_TX_CHANNEL) {
+    } else if (ch == NET_TX_CHANNEL && rings_known) {
         tx_provide();
     }
 }

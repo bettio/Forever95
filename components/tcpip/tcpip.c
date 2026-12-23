@@ -5,40 +5,62 @@
  */
 
 /*
- * The network process (ADR-697, 698): one TCP/IP stack for the whole machine,
- * whose programs share its addresses and its ports. Its client asks for
- * sockets in a region the two share.
+ * The network process (ADR-697 to 699): one TCP/IP stack for the whole
+ * machine, whose programs share its addresses and its ports. Its client asks
+ * for sockets in a region the two share, and the card's driver has its rings
+ * in another.
  *
  * The stack starts with the component's first timeout, not in init(), so that
- * a boot goes on meanwhile.
+ * a boot goes on meanwhile. On a machine with no network card there is
+ * nothing to do, and the process leaves as the driver has.
  */
 
+#include <stddef.h>
 #include <stdint.h>
 
+#include "forever95/leave.h"
 #include "forever95/net_protocol.h"
 #include "host_loop.h"
 #include "microkit.h"
+#include "network.h"
 #include "server.h"
 #include "stack.h"
 #include "tcpip.h"
 
-/* Where the region is, written there by the start list. */
+/* Where the regions are, written there by the start list; a list with no driver has none of its. */
 uintptr_t tcpip_region;
+uintptr_t shared_at;
+uintptr_t rx_data_at;
+uintptr_t rx_data_paddr;
+uintptr_t tx_data_at;
+uintptr_t tx_data_paddr;
+
+static CardRegions regions;
 
 static void notify_client(void)
 {
     microkit_notify(TCPIP_CLIENT_CHANNEL);
 }
 
+static void notify_driver(uint32_t channel)
+{
+    microkit_notify(TCPIP_DRIVER_CHANNEL + channel);
+}
+
 static void main_of_tcpip(void)
 {
+    static const NetworkClient network_client = {notify_driver, server_network_changed};
+
     server_start((NetRegion *) tcpip_region, notify_client);
+    network_start(regions.shared_at != 0 ? &regions : NULL, &network_client);
     /* The client may have come to wait for the region before there was one. */
     notify_client();
 
     for (;;) {
+        bool more = network_serve();
+
         server_serve();
-        stack_wait(UINT64_MAX);
+        stack_wait(more ? 0 : UINT64_MAX);
     }
 }
 
@@ -46,6 +68,12 @@ void init(void)
 {
     static const StackClient client = {main_of_tcpip, server_changed};
 
+    regions = (CardRegions) {shared_at, rx_data_at, rx_data_paddr, tx_data_at, tx_data_paddr};
+    if (shared_at != 0 && ((const NetInfo *) shared_at)->card != NET_CARD_READY) {
+        microkit_dbg_puts("no network card\n");
+        forever95_leave();
+    }
+    server_not_yet((NetRegion *) tcpip_region);
     host_start(&client);
 }
 

@@ -20,6 +20,10 @@
 static NetRegion *region;
 static uint32_t channel;
 static uint32_t sequence;
+/* The server's start whose sockets these are. */
+static uint32_t starts;
+
+NetSocket netclient_network;
 
 /* The newest report of each socket is kept; an owner here is the NetSocket's address. */
 static void learn(NetSocket *socket, const NetReport *report)
@@ -38,7 +42,9 @@ static void take_events(void)
 
         const NetEvent *event = &head->event[head->event_head % NET_EVENTS];
 
-        learn((NetSocket *) (uintptr_t) event->owner, &event->report);
+        learn(event->owner != NET_OWNER_NETWORK ? (NetSocket *) (uintptr_t) event->owner
+                                                : &netclient_network,
+              &event->report);
         THREAD_MEMORY_RELEASE();
         head->event_head++;
     }
@@ -54,6 +60,9 @@ static bool wait_a_while(uint32_t *waits)
         *waits = 0;
     } else {
         ++*waits;
+    }
+    if (region->head.starts != starts) {
+        return false;
     }
     take_events();
 
@@ -72,7 +81,16 @@ bool netclient_start(NetRegion *with, uint32_t on)
         }
     }
 
+    /* What is there is for one before this. */
+    region->head.event_head = region->head.event_tail;
+    starts = region->head.starts;
+
     return region->head.version == NET_REGION_VERSION;
+}
+
+uint32_t netclient_server_starts(void)
+{
+    return starts;
 }
 
 NetSlot *netclient_slot(uint32_t op, const NetSocket *socket)
@@ -136,6 +154,30 @@ uint32_t netclient_wait(NetSocket *socket, uint32_t states)
     }
 
     return socket->known.state & states;
+}
+
+uint32_t netclient_status(NetStatus *status)
+{
+    NetSlot *slot = netclient_slot(NET_OP_STATUS, NULL);
+
+    slot->data_length = sizeof(*status);
+
+    uint32_t error = ask(slot, NULL);
+
+    memcpy(status, region->data, sizeof(*status));
+
+    return error;
+}
+
+uint32_t netclient_configure(uint32_t from, const NetConfiguration *configuration)
+{
+    NetSlot *slot = netclient_slot(NET_OP_CONFIGURE, NULL);
+
+    slot->arguments[0] = from;
+    slot->data_length = sizeof(*configuration);
+    memcpy(region->data, configuration, sizeof(*configuration));
+
+    return ask(slot, NULL);
 }
 
 uint32_t netclient_open(NetSocket *socket, uint32_t kind)

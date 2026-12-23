@@ -2782,6 +2782,11 @@
 #define APP_RESTART_TOLD 0x0040
 #define APP_RESTART_UNREADY 0x0080
 
+/* component.tcpip_restart, one bit for each part of the network started again (ADR-699). */
+#define APP_NET_RESTART_CLIENT 0x0001
+#define APP_NET_RESTART_DRIVER 0x0002
+#define APP_NET_RESTART_STACK 0x0004
+
 /* component.wave, one bit per check the wave device's program makes (ADR-386). */
 #define APP_WAVE_DEVICES 0x0001
 #define APP_WAVE_NOT_OPEN 0x0002
