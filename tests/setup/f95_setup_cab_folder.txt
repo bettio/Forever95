@@ -2,4 +2,5 @@ start|C:\WINDOWS\F95SETUP.EXE|C:\WINDOWS
 file|C:\WINDOWS\CALC.EXE|146
 contains|C:\WINDOWS\Start Menu\Programs\Accessories\Calculator.lnk|CALC.EXE
 missing|C:\WINDOWS\NOTEPAD.EXE
+missing|C:\WINDOWS\COMMAND.PIF
 missing|C:\WINDOWS\Start Menu\Programs\Accessories\Notepad.lnk

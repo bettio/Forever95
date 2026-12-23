@@ -9856,8 +9856,7 @@ if(FOREVER95_GUI)
         "29572db547712dc1b4150f989e97ea808c8468bd068d1f825a6962557e6abd4b")
     if(dos_command_com AND dos_find AND dos_sort AND dos_edit AND dos_edit_help AND dos_more
        AND dos_choice)
-        forever95_build_pif(NAME hand/COMMAND OUT_VARIABLE shell_command_pif
-            ARGS --title "MS-DOS Prompt" --program "C:\\WINDOWS\\COMMAND.COM" --close-on-exit)
+        forever95_prompt_pif(shell_command_pif)
         set(shell_hello_bat "${CMAKE_CURRENT_SOURCE_DIR}/dos/data/HELLO.BAT")
         string(APPEND shell_disk_entries
             "file WINDOWS\\COMMAND.COM ${dos_command_com}\n"
@@ -10154,9 +10153,9 @@ if(FOREVER95_GUI)
     # become.
     set(setup_dir "${CMAKE_SOURCE_DIR}/programs/setup")
     set(setup_pages_sources pages.c)
-    foreach(source IN ITEMS wizard.c parts_page.c freedos_parts.c checklist.c template.c
-            background.c look.c progress.c packages.c target.c mbr.c dos/setup_ini.c dos/setup_text.c dos/setup_paths.c
-            ../dos16/libc.c)
+    foreach(source IN ITEMS wizard.c parts_page.c freedos_parts.c windows_parts.c components.c
+            checklist.c template.c background.c look.c progress.c packages.c target.c mbr.c
+            dos/setup_ini.c dos/setup_text.c dos/setup_paths.c ../dos16/libc.c)
         list(APPEND setup_pages_sources "../../../programs/setup/${source}")
     endforeach()
     forever95_build_program(
@@ -10165,7 +10164,7 @@ if(FOREVER95_GUI)
         SOURCES ${setup_pages_sources}
         IMPORTS kernel32.def user32.def gdi32.def
         HEADERS "${setup_dir}/f95setup.h" "${setup_dir}/parts_page.h" "${setup_dir}/freedos_parts.h"
-                "${setup_dir}/checklist.h"
+                "${setup_dir}/windows_parts.h" "${setup_dir}/components.h" "${setup_dir}/checklist.h"
                 "${setup_dir}/template.h" "${setup_dir}/packages.h" "${setup_dir}/media.h"
                 "${setup_dir}/disk.h" "${setup_dir}/target.h" "${setup_dir}/look.h"
                 "${setup_dir}/dos/setup_ini.h" "${setup_dir}/dos/setup_text.h"
@@ -10319,7 +10318,7 @@ if(FOREVER95_GUI)
             --boot "${CMAKE_BINARY_DIR}/disks/setup/setup_boot/freedos/BOOT.BIN"
             --cache "${FOREVER95_FREEDOS_CACHE}" --list "${FOREVER95_FREEDOS_LIST}")
         foreach(entry IN ITEMS "WINDOWS/F95.COM" "WINDOWS/F95SETUP.EXE"
-                "WINDOWS/SYSTEM/F95/KERNEL.ELF" "WINDOWS/SYSTEM/OLE32.DLL" "WINDOWS/INF/APPS.INF")
+                "WINDOWS/SYSTEM/F95/KERNEL.ELF" "WINDOWS/SYSTEM/OLE32.DLL")
             list(APPEND setup_disk_facts --cd-file "${entry}")
         endforeach()
         list(APPEND setup_disk_facts --cd "${setup_boot_cd}" --own "${own_list}")
@@ -10368,15 +10367,30 @@ if(FOREVER95_GUI)
         # system installed mounts as D: by the start list for two. Windows'
         # programs come from a folder of cabinets on another CD, which takes
         # Setup's place in the PC's one CD drive when Setup asks for it, and is out
-        # again by boot 2.
-        if(setup_decoy_cd)
-            get_filename_component(setup_cds "${setup_decoy_cd}" DIRECTORY)
+        # again by boot 2. Its cabinet has stand-ins for the files of a few
+        # components (ADR-606), which are taken, and no others.
+        set(setup_stand_in "${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_cd.txt")
+        set(setup_parts_files "")
+        foreach(name IN ITEMS calc.exe notepad.exe winmine.exe ding.wav tada.wav egypt.bmp
+                command.com apps.inf find.exe more.com)
+            list(APPEND setup_parts_files "${name}=${setup_stand_in}")
+        endforeach()
+        forever95_build_cab(NAME setup_parts FILES ${setup_parts_files}
+                            OUT_VARIABLE setup_parts_cab)
+        set(setup_parts_manifest "${CMAKE_CURRENT_BINARY_DIR}/setup/parts_cd.txt")
+        forever95_write_if_changed("${setup_parts_manifest}"
+                                   "dir WIN95\nfile WIN95\\PARTS.CAB ${setup_parts_cab}\n")
+        forever95_build_cd(NAME setup_parts MANIFEST "${setup_parts_manifest}" LABEL PARTS
+                           FILES "${setup_parts_cab}" OUT_VARIABLE setup_parts_cd)
+        if(setup_parts_cd)
+            get_filename_component(setup_cds "${setup_parts_cd}" DIRECTORY)
+            forever95_prompt_pif(setup_prompt_pif)
             forever95_add_f95_test(
                 NAME runtime.setup_cd_files
                 DISK q111a
                 SLAVE q111b
                 SLAVE_SNAPSHOT
-                FILE "C:\\NOTES\\LETTER.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_cd.txt"
+                FILE "C:\\NOTES\\LETTER.TXT=${setup_stand_in}"
                      "C:\\WINDOWS\\CONTROL.INI=${CMAKE_CURRENT_SOURCE_DIR}/setup/own_control.ini"
                 CD "${setup_boot_cd}"
                 CD_FIRST
@@ -10401,9 +10415,24 @@ if(FOREVER95_GUI)
                         --cd-file
                         WINDOWS/SYSTEM/F95/START.LST=WINDOWS/SYSTEM/F95/START2.LST
                         --package ${setup_boot_packages}
-                        --file "NOTES/LETTER.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_cd.txt"
+                        --file "NOTES/LETTER.TXT=${setup_stand_in}"
                         --file "WINDOWS/CONTROL.INI=${CMAKE_CURRENT_SOURCE_DIR}/setup/own_control.ini"
-                        --file "WINDOWS/CALC.EXE=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_cd.txt")
+                        --file "WINDOWS/CALC.EXE=${setup_stand_in}"
+                        --file "WINDOWS/NOTEPAD.EXE=${setup_stand_in}"
+                        --file "WINDOWS/WINMINE.EXE=${setup_stand_in}"
+                        --file "WINDOWS/MEDIA/DING.WAV=${setup_stand_in}"
+                        --file "WINDOWS/MEDIA/TADA.WAV=${setup_stand_in}"
+                        --file "WINDOWS/Carved Stone.bmp=${setup_stand_in}"
+                        --file "WINDOWS/COMMAND.COM=${setup_stand_in}"
+                        --file "WINDOWS/INF/APPS.INF=${setup_stand_in}"
+                        --file "WINDOWS/COMMAND.PIF=${setup_prompt_pif}"
+                        --file "WINDOWS/COMMAND/FIND.EXE=${setup_stand_in}"
+                        --file "WINDOWS/COMMAND/MORE.COM=${setup_stand_in}"
+                        --there "WINDOWS/Start Menu/Programs/MS-DOS Prompt.lnk"
+                                "WINDOWS/Start Menu/Programs/Accessories/Calculator.lnk"
+                                "WINDOWS/Start Menu/Programs/Accessories/Notepad.lnk"
+                                "WINDOWS/Start Menu/Programs/Accessories/Games/Minesweeper.lnk"
+                        --missing "WINDOWS/Start Menu/Programs/Accessories/Paint.lnk")
         endif()
         # A disk with a system on it is left alone, to the byte: the wizard says
         # so, its Next does nothing, and Setup restarts the PC when it is left.

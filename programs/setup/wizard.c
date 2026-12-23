@@ -28,6 +28,7 @@
 #include "look.h"
 #include "parts_page.h"
 #include "template.h"
+#include "windows_parts.h"
 
 #define TEMPLATE_WORDS 4096
 #define WIZARD_WIDTH 230
@@ -584,6 +585,9 @@ int setup_wizard_run(SetupState *state, HWND backdrop)
         state->source = SetupSourceWindows;
     }
     wizard_state = state;
+    if (!setup_windows_start(state)) {
+        return SETUP_ID_CANCEL;
+    }
     result = DialogBoxIndirectParamA(state->instance, make_template(), backdrop, wizard_proc, 0);
     if (state->heading_font != 0) {
         DeleteObject(state->heading_font);

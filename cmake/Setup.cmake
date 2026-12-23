@@ -160,7 +160,8 @@ endfunction()
 # take the place of a taken-over Windows' own, but for those
 # FOREVER95_SETUP_IF_MISSING names. The CD and DOS know no long names: a file
 # that has one goes by its first letters, and NAMES.INI, which F95SETUP.EXE
-# reads, says what it is to be called.
+# reads, says what it is to be called. COMMAND.PIF is the MS-DOS Prompt's, for
+# F95SETUP.EXE to put beside Windows 95's COMMAND.COM where it takes that.
 set(FOREVER95_SETUP_IF_MISSING
     # Windows 95's has all that ours has, and more.
     "WINDOWS\\SYSTEM\\COMCTL32.DLL" "WINDOWS\\SYSTEM\\OLEDLG.DLL"
@@ -174,6 +175,7 @@ function(forever95_setup_files)
     get_property(f95 GLOBAL PROPERTY FOREVER95_F95_PROGRAM)
     get_property(two_disks GLOBAL PROPERTY FOREVER95_SYSTEM_installed_two_disks_MODULES)
     list(GET two_disks 0 two_disks_list)
+    forever95_prompt_pif(prompt_pif)
     forever95_f95_boot_set(DIRECTORY "${FILES_DIRECTORY}" WORDS "${FILES_WORDS}"
                            OUT_VARIABLE boot_set)
 
@@ -184,7 +186,8 @@ function(forever95_setup_files)
     list(APPEND entries
         "WINDOWS\\SYSTEM\\F95\\BOOT.TXT=${FILES_DIRECTORY}/BOOT.TXT"
         "WINDOWS\\SYSTEM\\F95\\START2.LST=${two_disks_list}"
-        "WINDOWS\\SYSTEM\\F95\\NAMES.INI=${FILES_DIRECTORY}/NAMES.INI")
+        "WINDOWS\\SYSTEM\\F95\\NAMES.INI=${FILES_DIRECTORY}/NAMES.INI"
+        "WINDOWS\\SYSTEM\\F95\\COMMAND.PIF=${prompt_pif}")
     forever95_own_files(own_files)
     set(names "[LongNames]\r\n")
     foreach(pair IN LISTS own_files)

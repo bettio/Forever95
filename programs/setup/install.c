@@ -12,7 +12,7 @@
  * What the copying page does, on a thread of its own so that the wizard
  * keeps painting (ADR-455, ADR-456), after what Setup's own CD brings when
  * the PC started from it (media.c, ADR-603):
- *   1. the plan: every component the source has all the files of, each file
+ *   1. the plan: the components chosen, as the source has them, each file
  *      once, and the shortcuts their programs get;
  *   2. the folders with long names that SETUP.EXE, in DOS, could not make:
  *      the Start menu's and the desktop's, where SHELL.EXE looks for them,
@@ -26,14 +26,17 @@
 
 #include "components.h"
 #include "dos/setup_ini.h"
+#include "windows_parts.h"
 
 #define START_MENU_PROGRAMS "C:\\WINDOWS\\Start Menu\\Programs\\"
 #define START_MENU "C:\\WINDOWS\\Start Menu"
 /* Where a taken-over Windows' Start menu goes, by the path SETUP.EXE keeps its files at (ADR-457).
  */
 #define START_MENU_ASIDE "C:\\F95OLD\\WINDOWS\\Start Menu"
-/* The files that come by short names, each with the name it is to have (cmake/Setup.cmake). */
-#define LONG_NAMES "C:\\WINDOWS\\SYSTEM\\F95\\NAMES.INI"
+/* Where the CD's files for Setup itself are, F95's among them (cmake/Setup.cmake). */
+#define OWN_FOLDER "C:\\WINDOWS\\SYSTEM\\F95"
+/* The files that come by short names, each with the name it is to have. */
+#define LONG_NAMES OWN_FOLDER "\\NAMES.INI"
 
 static const char *const folders[] = {
     "C:\\WINDOWS\\TEMP",
@@ -95,23 +98,6 @@ BOOL setup_install_names(void)
     return done;
 }
 
-static bool cabinets_have(void *context, const SetupFile *file)
-{
-    (void) context;
-
-    return setup_cabinets_has(file->name) != FALSE;
-}
-
-/* A Windows installed in C:\WINDOWS has its components' files where Windows 95 put them. */
-static bool in_place(void *context, const SetupFile *file)
-{
-    char path[SETUP_PATH_SIZE];
-
-    (void) context;
-
-    return setup_components_path(file, 'C', path, SETUP_PATH_SIZE) && setup_file_exists(path);
-}
-
 /* Windows 95 or 98 in C:\WINDOWS, by the 16-bit system it starts from. */
 BOOL setup_install_windows_found(void)
 {
@@ -124,16 +110,6 @@ BOOL setup_install_second_disk_found(void)
 {
     return setup_file_exists("D:\\WINDOWS\\SYSTEM\\USER.EXE") &&
            setup_file_exists("D:\\WINDOWS\\SYSTEM\\KRNL386.EXE");
-}
-
-/* A second disk's old installation has each file where Windows 95 put it on its own C:. */
-static bool on_second_disk(void *context, const SetupFile *file)
-{
-    char path[SETUP_PATH_SIZE];
-
-    (void) context;
-
-    return setup_components_path(file, 'D', path, SETUP_PATH_SIZE) && setup_file_exists(path);
 }
 
 static BOOL append(char *out, const char *more)
@@ -202,8 +178,8 @@ static BOOL add_shortcut(SetupState *state, const SetupComponent *component, con
 
     shortcut->path[0] = '\0';
     if (!append(shortcut->path, START_MENU_PROGRAMS) || !append(shortcut->path, link->folder) ||
-        !append(shortcut->path, "\\") || !append(shortcut->path, link->title) ||
-        !append(shortcut->path, ".lnk") ||
+        (link->folder[0] != '\0' && !append(shortcut->path, "\\")) ||
+        !append(shortcut->path, link->title) || !append(shortcut->path, ".lnk") ||
         !setup_components_path(&component->files[link->file], 'C', shortcut->target,
                                SETUP_PATH_SIZE)) {
         return FALSE;
@@ -215,30 +191,22 @@ static BOOL add_shortcut(SetupState *state, const SetupComponent *component, con
 
 BOOL setup_install_plan(SetupState *state)
 {
-    uint32_t found = 0;
-
     state->takes_len = 0;
     state->shortcuts_len = 0;
     state->sounds_len = 0;
     if (!make_room(state)) {
         return FALSE;
     }
-    if (state->source == SetupSourceCabinets) {
-        if (!setup_cabinets_open(state->cabinets)) {
-            state->failure = "Setup could not read the Windows 95 cabinets. Forever95 is "
-                             "installed; run Setup again to take Windows' programs.";
-            return FALSE;
-        }
-        found = setup_components_found(cabinets_have, 0);
-    } else if (state->source == SetupSourceWindows) {
-        found = setup_components_found(in_place, 0);
-    } else if (state->source == SetupSourceSecondDisk) {
-        found = setup_components_found(on_second_disk, 0);
+    /* The wizard may have looked before its CD was in the drive, and the CD may lack some. */
+    if (!setup_windows_look(state)) {
+        state->failure = "Setup could not read the Windows 95 cabinets. Forever95 is "
+                         "installed; run Setup again to take Windows' programs.";
+        return FALSE;
     }
     for (uint32_t index = 0; index < setup_components_len; index++) {
         const SetupComponent *component = &setup_components[index];
 
-        if ((found & (1U << index)) == 0) {
+        if (!setup_packages_installs(&state->windows, index)) {
             continue;
         }
         for (uint32_t file = 0; state->source != SetupSourceWindows && file < component->files_len;
@@ -303,6 +271,28 @@ static BOOL set_scheme(const SetupState *state)
             if (set != ERROR_SUCCESS) {
                 return FALSE;
             }
+        }
+    }
+
+    return TRUE;
+}
+
+/* What Setup itself brings with a component it takes, where the PC has none yet. */
+static BOOL bring_own(const SetupState *state)
+{
+    char from[SETUP_PATH_SIZE];
+    char to[SETUP_PATH_SIZE];
+
+    for (uint32_t index = 0; index < setup_components_len; index++) {
+        const SetupFile *own = setup_components[index].own;
+
+        if (own == 0 || !setup_packages_installs(&state->windows, index)) {
+            continue;
+        }
+        wsprintfA(from, OWN_FOLDER "\\%s", own->name);
+        if (!setup_components_path(own, 'C', to, SETUP_PATH_SIZE) ||
+            (!setup_file_exists(to) && !CopyFileA(from, to, TRUE))) {
+            return FALSE;
         }
     }
 
@@ -417,6 +407,10 @@ DWORD WINAPI setup_install_thread(void *context)
         }
     }
     step += state->takes_len;
+    if (!bring_own(state)) {
+        return fail(state, "Setup could not copy a file of Forever95's own. Forever95 is "
+                           "installed; run Setup again to finish it.");
+    }
     for (DWORD shortcut = 0; shortcut < state->shortcuts_len; shortcut++) {
         PostMessageA(state->wizard, SETUP_WM_STEP, step++,
                      (LPARAM) state->shortcuts[shortcut].path);

@@ -8,6 +8,9 @@ file|C:\WINDOWS\SYSTEM\OLEDLG.DLL|112640
 file|C:\WINDOWS\SOL.EXE|171392
 file|C:\WINDOWS\SYSTEM\CARDS.DLL|148528
 file|C:\WINDOWS\COMMAND\EDIT.COM|69886
+file|C:\WINDOWS\Straw Mat.bmp|590
+contains|C:\WINDOWS\COMMAND.PIF|MS-DOS Prompt
+contains|C:\WINDOWS\Start Menu\Programs\MS-DOS Prompt.lnk|COMMAND.COM
 contains|C:\WINDOWS\Start Menu\Programs\Accessories\Calculator.lnk|CALC.EXE
 contains|C:\WINDOWS\Start Menu\Programs\Accessories\Games\FreeCell.lnk|FREECELL.EXE
 file|D:\WINDOWS\CALC.EXE|59392

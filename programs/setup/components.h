@@ -6,10 +6,13 @@
 
 /*
  * Windows 95's components that Forever95 runs, the ones Setup takes from a
- * Windows source (ADR-456): each one's files, where Windows 95 puts them, and
- * its Start menu shortcut under Windows 95's name. All or nothing: Setup
- * takes every component the source has all the files of, and none of
- * another. The table holds only what this tree's tests hold running.
+ * Windows source (ADR-456, ADR-606), in groups by what they are for: each
+ * one's files, where Windows 95 puts them, its Start menu shortcut under
+ * Windows 95's name and the sounds it sets. Setup offers a component only
+ * when the source has all of its files, and the list of them is one of parts,
+ * as FreeDOS's packages are (packages.h). Any of them works with the others
+ * left out, but for the one it needs. The table holds only what this tree's
+ * tests hold running.
  */
 
 #ifndef _COMPONENTS_H_
@@ -17,6 +20,8 @@
 
 #include <stdbool.h>
 #include <stdint.h>
+
+#include "packages.h"
 
 typedef struct SetupFile
 {
@@ -26,11 +31,13 @@ typedef struct SetupFile
     const char *folder;
     /* Its name there, when that is not its short one. */
     const char *installed;
+    /* Its size in Windows 95 OSR2. */
+    uint32_t bytes;
 } SetupFile;
 
 typedef struct SetupLink
 {
-    /* Below the Start menu's Programs. */
+    /* Below the Start menu's Programs; empty for a shortcut in it. */
     const char *folder;
     const char *title;
     /* The component's file it starts. */
@@ -47,27 +54,58 @@ typedef struct SetupSound
     uint32_t file;
 } SetupSound;
 
+typedef enum
+{
+    SetupAccessories,
+    SetupGames,
+    SetupSounds,
+    SetupWallpapers,
+    SetupDosCommands,
+    SetupSystemTools
+} setup_component_group_t;
+
 typedef struct SetupComponent
 {
     const char *title;
+    setup_component_group_t group;
     const SetupFile *files;
     uint32_t files_len;
     const SetupLink *links;
     uint32_t links_len;
     const SetupSound *sounds;
     uint32_t sounds_len;
+    /* The title of the one it does not work without, or 0. */
+    const char *needs;
+    /* A file of Setup's own that comes with it, where the PC has none, or 0. */
+    const SetupFile *own;
 } SetupComponent;
 
 /* Whether a source has a file. */
 typedef bool (*setup_has_t)(void *context, const SetupFile *file);
 
+/* The place among the groups that stands for all of them. */
+#define SETUP_EVERY_GROUP 0xFFFFFFFFU
+
 extern const SetupComponent setup_components[];
 extern const uint32_t setup_components_len;
 
 /**
- * @brief The components a source has every file of: bit n for component n
+ * @brief Make @p parts, a list of setup_components_len, say what a source
+ *        offers, each component at its own place; the choices in it stay
+ * @param has Whether the source has a file; 0 for a source that cannot be read
+ *        yet, which offers them all
+ * @param in_place The source is the Windows the PC starts, its files where
+ *        they belong: there Setup offers only those it makes a shortcut or
+ *        sets a sound for, and they take no room
  */
-uint32_t setup_components_found(setup_has_t has, void *context);
+void setup_components_offer(setup_has_t has, void *context, bool in_place, SetupPackageList *parts);
+
+/**
+ * @brief What the files of @p group's components take, those Setup takes or all
+ *        when it takes none; of SETUP_EVERY_GROUP, those it takes. A file that
+ *        several share counts once
+ */
+SetupPackageSize setup_components_size(const SetupPackageList *parts, uint32_t group);
 
 /**
  * @brief Where a file goes: its folder and its installed name, into @p out

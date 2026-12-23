@@ -13,8 +13,9 @@
  * (tools/freedos_set.py, ADR-603): the groups the wizard offers, by what they
  * are for, each package's group and sizes, and the commands that start its
  * programs. The packages of no group are always installed: they start FreeDOS.
- * The others are chosen one by one, and a group is as its packages are. No
- * Windows call, so the host tests hold it.
+ * The others are chosen one by one, and a group is as its packages are.
+ * Windows' components are such a list too (components.h). No Windows call, so
+ * the host tests hold it.
  */
 
 #ifndef _PACKAGES_H_
@@ -31,6 +32,8 @@
 #define SETUP_COMMAND_PROGRAM 64U
 /* The group of the packages that are no choice. */
 #define SETUP_GROUP_ALWAYS 0xFFFFFFFFU
+/* The group of those that are not there to be installed, whatever is chosen. */
+#define SETUP_GROUP_ABSENT 0xFFFFFFFEU
 
 /* What the wizard offers: what the CD's list calls it, and its name. */
 typedef struct SetupGroup
@@ -122,7 +125,8 @@ setup_packages_result_t setup_packages_command(const char *text, uint32_t length
 
 /**
  * @brief Whether Setup installs the list's package at @p index: one chosen,
- *        one that is no choice, or one that another chosen needs
+ *        one that is no choice, or one that another chosen needs; never one
+ *        that is not there
  */
 bool setup_packages_installs(const SetupPackageList *list, uint32_t index);
 

@@ -78,3 +78,17 @@ function(forever95_build_pif)
 
     set(${PIF_OUT_VARIABLE} "${output}" PARENT_SCOPE)
 endfunction()
+
+# forever95_prompt_pif(<var>) makes the MS-DOS Prompt's program information file,
+# C:\WINDOWS\COMMAND.PIF, as Windows 95 writes one at COMMAND.COM's first run:
+# its title, and a window that closes at EXIT. Made once, for every disk that
+# has COMMAND.COM and for Setup's CD.
+function(forever95_prompt_pif out_variable)
+    get_property(pif GLOBAL PROPERTY FOREVER95_PROMPT_PIF)
+    if(NOT pif)
+        forever95_build_pif(NAME prompt/COMMAND OUT_VARIABLE pif
+            ARGS --title "MS-DOS Prompt" --program "C:\\WINDOWS\\COMMAND.COM" --close-on-exit)
+        set_property(GLOBAL PROPERTY FOREVER95_PROMPT_PIF "${pif}")
+    endif()
+    set(${out_variable} "${pif}" PARENT_SCOPE)
+endfunction()

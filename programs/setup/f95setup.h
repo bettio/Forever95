@@ -177,6 +177,8 @@ typedef struct SetupState
     setup_source_t source;
     BOOL found[SetupSourceCount];
     char cabinets[SETUP_PATH_SIZE];
+    /* Windows' components, those the source has and those chosen (windows_parts.h). */
+    SetupPackageList windows;
     HWND wizard;
     /* What the copying page takes and makes, planned when it starts (setup_install_plan). */
     SetupTake *takes;

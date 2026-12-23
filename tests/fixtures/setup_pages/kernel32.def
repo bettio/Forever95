@@ -13,3 +13,4 @@ lstrlenA@4
 lstrcpyA@8
 lstrcatA@8
 GetTickCount@0
+VirtualAlloc@16

@@ -12,6 +12,7 @@
 
 #include "cab.h"
 #include "cab_index.h"
+#include "components.h"
 #include "sha256.h"
 
 #define CABINET_ROOM 1024
@@ -164,8 +165,9 @@ static void check_order(void)
 
 /*
  * Windows 95's own cabinets, where the machine has them (tools/win95-cabinets.sh
- * --cd, local only): every one indexed from its first bytes, and Calculator
- * taken from where the index says, held to the copy the tree pins.
+ * --cd, local only): every one indexed from its first bytes, Calculator taken
+ * from where the index says, held to the copy the tree pins, and every file of
+ * Setup's components there, of the size their table says.
  */
 #ifdef FOREVER95_LOCAL_DIR
 #define INDEX_STRINGIFY_VALUE(value) #value
@@ -297,7 +299,15 @@ static void check_windows_95(void)
     found = cab_index_find(&index, "mfc30.dll");
     host_expect("win95.mfc30_starts_in_02",
                 found != NULL && strcmp(cabinet_names[found->cabinet], "WIN95_02.CAB") == 0);
-    host_expect("win95.command", cab_index_find(&index, "COMMAND.COM") != NULL);
+    for (uint32_t i = 0; i < setup_components_len; i++) {
+        const SetupComponent *component = &setup_components[i];
+
+        for (uint32_t file = 0; file < component->files_len; file++) {
+            found = cab_index_find(&index, component->files[file].name);
+            host_expect_u32(component->files[file].name, found != NULL ? found->size : 0,
+                            component->files[file].bytes);
+        }
+    }
 }
 #endif
 

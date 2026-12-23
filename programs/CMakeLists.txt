@@ -589,8 +589,8 @@ forever95_build_program(
     NAME F95SETUP.EXE
     DIRECTORY setup
     SOURCES f95setup.c background.c look.c wizard.c template.c parts_page.c freedos_parts.c
-            checklist.c progress.c install.c files.c cabinets.c links.c components.c cab.c
-            cab_inflate.c cab_quantum.c cab_index.c media.c packages.c zip.c freedos.c disk.c
+            windows_parts.c checklist.c progress.c install.c files.c cabinets.c links.c components.c
+            cab.c cab_inflate.c cab_quantum.c cab_index.c media.c packages.c zip.c freedos.c disk.c
             target.c mbr.c fat_volume.c dos/setup_ini.c dos/setup_text.c dos/setup_paths.c
             ../dos16/libc.c
     RESOURCES "${setup_resources}"
@@ -599,6 +599,7 @@ forever95_build_program(
     HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/setup/f95setup.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/setup/parts_page.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/setup/freedos_parts.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/setup/windows_parts.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/setup/checklist.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/setup/template.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/setup/components.h"

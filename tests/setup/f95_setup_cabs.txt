@@ -27,6 +27,13 @@ file|C:\WINDOWS\COMMAND\MORE.COM|10471
 file|C:\WINDOWS\COMMAND\CHOICE.COM|5175
 file|C:\WINDOWS\COMMAND\ATTRIB.EXE|15252
 file|C:\WINDOWS\INF\APPS.INF|62339
+file|C:\WINDOWS\COMMAND\FIND.EXE|6658
+file|C:\WINDOWS\COMMAND\SORT.EXE|25882
+contains|C:\WINDOWS\COMMAND.PIF|MS-DOS Prompt
+contains|C:\WINDOWS\Start Menu\Programs\MS-DOS Prompt.lnk|COMMAND.COM
+file|C:\WINDOWS\Clouds.bmp|307514
+file|C:\WINDOWS\Carved Stone.bmp|582
+file|C:\WINDOWS\Setup.bmp|38462
 contains|C:\WINDOWS\Start Menu\Programs\Accessories\Calculator.lnk|CALC.EXE
 contains|C:\WINDOWS\Start Menu\Programs\Accessories\Notepad.lnk|NOTEPAD.EXE
 contains|C:\WINDOWS\Start Menu\Programs\Accessories\Paint.lnk|MSPAINT.EXE

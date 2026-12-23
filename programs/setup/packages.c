@@ -309,8 +309,9 @@ bool setup_packages_installs(const SetupPackageList *list, uint32_t index)
 {
     const SetupPackage *package = &list->packages[index];
 
-    return package->group == SETUP_GROUP_ALWAYS || package->chosen ||
-           setup_packages_needed_by(list, index) != SETUP_PACKAGE_NONE;
+    return package->group == SETUP_GROUP_ALWAYS ||
+           (package->group != SETUP_GROUP_ABSENT &&
+            (package->chosen || setup_packages_needed_by(list, index) != SETUP_PACKAGE_NONE));
 }
 
 /* One that is needed needs nothing itself: freedos_set.py sees to it. */

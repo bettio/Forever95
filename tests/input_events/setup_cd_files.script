@@ -22,7 +22,7 @@ tap ret
 # No disk is formatted here. Setup's CD is taken out for the other.
 until SETUP: Where are the Windows 95 cabinets?
 wait 500
-cd 0 setup_decoy.ISO
+cd 0 setup_parts.ISO
 wait 500
 tap ret
 until SETUP: Finishing Setup

@@ -9,6 +9,7 @@ with mtools.
   check_setup_disk.py IMAGE --boot BOOT.BIN --cache DIR --list LIST --cd CD.ISO
       --cd-file PATH[=ON_CD]... --fat 16|32 --chs HEADS SECTORS --package NAME...
       --without NAME... [--aside IMAGE] [--file PATH=FILE]... --own LIST
+      [--there PATH...] [--missing PATH...]
 
 The record holds FreeDOS's code, one active partition from 1 MiB to the
 disk's end and its ends as a BIOS of that geometry counts them; the volume's
@@ -23,7 +24,8 @@ sectors Setup replaced are kept in C:\\F95OLD. Each --file is a file of
 those bytes: one the disk had, or one of Windows' programs. LIST has all of
 Forever95's own files, a PATH=FILE a line as forever95_own_files gives them:
 each is there under its long name, but where a --file is in its place, and
-none by the short name it came by.
+none by the short name it came by. Each --there is on the disk, whatever its
+bytes, and no --missing is.
 """
 import argparse
 import mmap
@@ -237,7 +239,8 @@ def check_own(volume, args):
              volume.read(path) != Path(file).read_bytes()]
     expect(f"all of Forever95's own files are there, but {wrong[:3]}", own and not wrong)
     media = {path.rpartition("\\")[2] for path, _ in own if path.startswith("WINDOWS\\MEDIA\\")}
-    expect("the sounds by their long names alone", volume.names("WINDOWS/MEDIA") == media)
+    taken = {path.rpartition("/")[2] for path in kept if path.startswith("WINDOWS/MEDIA/")}
+    expect("the sounds by their long names alone", volume.names("WINDOWS/MEDIA") == media | taken)
 
 
 def main():
@@ -255,6 +258,8 @@ def main():
     parser.add_argument("--without", nargs="+", default=[])
     parser.add_argument("--aside")
     parser.add_argument("--file", action="append", default=[])
+    parser.add_argument("--there", nargs="+", default=[])
+    parser.add_argument("--missing", nargs="+", default=[])
     parser.add_argument("--own", required=True)
     args = parser.parse_args()
 
@@ -278,6 +283,10 @@ def main():
     for entry in args.file:
         path, _, source = entry.partition("=")
         expect(f"{path} is as it was", volume.read(path) == Path(source).read_bytes())
+    for path in args.there:
+        expect(f"{path} is there", volume.has(path))
+    for path in args.missing:
+        expect(f"{path} is not", not volume.has(path))
     for failure in failures:
         print(f"setup_disk: {failure}: FAIL")
     print(f"setup_disk: {'PASS' if not failures else 'FAIL'}")

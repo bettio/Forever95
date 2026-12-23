@@ -63,6 +63,28 @@ DWORD setup_media_room(const SetupMedia *media, BOOL sources, DWORD cluster_byte
     return setup_packages_room(size, cluster_bytes);
 }
 
+/* There is no Windows 95 to take anything from. */
+BOOL setup_cabinets_open(const char *folder)
+{
+    (void) folder;
+
+    return FALSE;
+}
+
+BOOL setup_cabinets_has(const char *name)
+{
+    (void) name;
+
+    return FALSE;
+}
+
+BOOL setup_file_exists(const char *path)
+{
+    (void) path;
+
+    return FALSE;
+}
+
 /* What the pages past FreeDOS's ask for, which no test here goes to. */
 DWORD setup_media_steps(const SetupState *unused)
 {
