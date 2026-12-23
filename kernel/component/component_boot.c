@@ -112,15 +112,14 @@ static bool start_one(const BootObjectCatalog *catalog, PhysAllocator *allocator
 
     scheduler_run();
 
-    const Component *component = process_running(process) ? component_of(process) : NULL;
-
-    if (component == NULL) {
+    /* Its entry stays; a process that ended may be gone already, and its memory another's. */
+    if (reserved->process == NULL || reserved->ended) {
         say_failed(entry->name, "ended before it was ready", "");
         return false;
     }
 
     /* Running, and waiting for something other than its next event, which never comes. */
-    if (!component->ready) {
+    if (!reserved->ready) {
         say_failed(entry->name, "stuck before it was ready", "");
         return false;
     }

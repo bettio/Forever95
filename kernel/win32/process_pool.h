@@ -15,8 +15,12 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
-/* The fixed limit of protected-runtime spec §9.2. */
-#define PROCESS_POOL_SIZE 16U
+/*
+ * As many as there are threads (THREAD_POOL_SIZE), of which each has one: a
+ * slot alone costs next to nothing, and the process in it takes its memory
+ * when it starts (ADR-695).
+ */
+#define PROCESS_POOL_SIZE 64U
 
 typedef enum
 {

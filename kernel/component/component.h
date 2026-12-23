@@ -21,7 +21,6 @@ extern "C" {
 #include "component_pci.h"
 #include "phys.h"
 #include "process.h"
-#include "process_pool.h"
 #include "start_list.h"
 #include "trap_frame.h"
 #include "tss.h"
@@ -33,10 +32,11 @@ extern "C" {
  * image's entry and a page of its own for its message registers. It reaches
  * the kernel only through the component calls (component_calls.c). What it
  * is beyond its process lives here, in a table taken at boot, one entry for
- * every slot the pool has.
+ * every component a start list may name: a restart takes a new one only once
+ * the old process has gone.
  */
 
-#define COMPONENT_CAPACITY PROCESS_POOL_SIZE
+#define COMPONENT_CAPACITY START_LIST_COMPONENTS_MAX
 
 /* Microkit's default stack is 8 KiB; a stack here is a whole reservation. */
 #define COMPONENT_STACK_SIZE_DEFAULT 0x10000U

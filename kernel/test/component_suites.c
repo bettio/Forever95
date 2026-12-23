@@ -178,10 +178,12 @@ static void run_win32_call(const SuiteContext *context)
         return;
     }
 
+    process_hold(process);
     scheduler_run();
 
     qemu_test_check("component_refused",
                     !process_running(process) && process_outcome(process) == ProcessFailed);
+    process_drop(process);
 
     end_components(context, before);
 }
@@ -199,10 +201,12 @@ static void run_module_read(const SuiteContext *context)
         return;
     }
 
+    process_hold(process);
     scheduler_run();
 
     qemu_test_check("component_refused",
                     !process_running(process) && process_outcome(process) == ProcessFailed);
+    process_drop(process);
     qemu_test_check("boot_objects_intact", boot_objects_intact(context->catalog));
 
     end_components(context, before);
@@ -705,10 +709,12 @@ static void run_protect(const SuiteContext *context)
         return;
     }
 
+    process_hold(process);
     scheduler_run();
 
     qemu_test_check("component_protected",
                     !process_running(process) && process_outcome(process) == ProcessFaulted);
+    process_drop(process);
 
     end_components(context, before);
 }

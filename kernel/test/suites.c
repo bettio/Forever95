@@ -14541,6 +14541,8 @@ static void run_finish_line_checks(const SuiteContext *context)
  * The pool holds PROCESS_POOL_SIZE processes, and one more is refused without
  * taking anything. They are spawned ready and never run, which is as many
  * processes as can be alive at once; reaping them all gives back every frame.
+ * Each leaves its console, which the kernel gives every console program it
+ * starts, since there are fewer of those than of processes.
  */
 static void run_pool_full_checks(const SuiteContext *context)
 {
@@ -14553,6 +14555,7 @@ static void run_pool_full_checks(const SuiteContext *context)
            process_spawn_boot_object(context->catalog, context->allocator,
                                      BOOT_APPLICATION_MODULE_NAME, NULL, &spawned[spawned_len],
                                      &error) == ProcessSpawnOk) {
+        process_leave_console(spawned[spawned_len]);
         spawned_len++;
     }
 

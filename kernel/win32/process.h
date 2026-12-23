@@ -66,8 +66,8 @@ typedef enum
  * placed and nothing else: the image and its DLLs are mapped into it next,
  * with it loaded, since each DLL is registered as it arrives (ADR-054).
  *
- * @param allocator Where the process's reservations, directory and tables
- *        are claimed from
+ * @param allocator Where the process itself, its reservations, directory and
+ *        tables are claimed from
  * @param image_name The executable's file name, which its path and command
  *        line are made from
  * @param arguments What follows the path on its command line, possibly empty

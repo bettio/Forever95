@@ -11,18 +11,13 @@
 extern "C" {
 #endif
 
-#include <stdbool.h>
-
-#include "phys.h"
-
 /*
- * Toolhelp's snapshots (ADR-232): machine-wide slots taken at boot, each
- * one handle's, given back when that handle goes.
+ * Toolhelp's snapshots (ADR-232): machine-wide slots, each one handle's,
+ * given back when that handle goes.
  */
-bool toolhelp_boot(PhysAllocator *allocator);
 
-/* The snapshot a closed or torn-down handle named, its slot free again. */
-void toolhelp_release(void *snapshot);
+/* The snapshot a closed or torn-down handle named: its slot and its memory are free again. */
+void toolhelp_release(void *context);
 
 #ifdef __cplusplus
 }

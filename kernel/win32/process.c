@@ -60,6 +60,9 @@
  */
 struct Win32Process
 {
+    /* Its slot in the pool, and what this object's own frames go back to. */
+    uint32_t slot;
+    PhysAllocator *allocator;
     /* How many handles, in any process's table, name it. */
     uint32_t references;
     /* The threads waiting for it to end, which its end wakes. */
@@ -165,11 +168,51 @@ struct Win32Process
 };
 
 /*
- * Every process there can be, at the slot the pool gives it. Far too large for
- * any stack, and all-zero is every slot free.
+ * Every process there can be, at the slot the pool gives it, NULL for a free
+ * one. An object takes frames of its own with its slot and gives them back
+ * with it (ADR-695), so nothing may look at a process that nothing names.
  */
 static ProcessPool process_pool;
-static Win32Process processes[PROCESS_POOL_SIZE];
+static Win32Process *processes[PROCESS_POOL_SIZE];
+
+#define PROCESS_OBJECT_SIZE                                                                        \
+    (((uint32_t) sizeof(Win32Process) + PHYS_FRAME_SIZE - 1U) & ~(PHYS_FRAME_SIZE - 1U))
+
+/* A slot of the pool and a zeroed object in it. */
+static process_create_error_t take_object(PhysAllocator *allocator, Win32Process **process_out)
+{
+    uint32_t slot;
+    PhysRange frames;
+
+    if (!process_pool_alloc(&process_pool, &slot)) {
+        return ProcessCreatePoolFull;
+    }
+    if (phys_allocate_aligned_range(allocator, PROCESS_OBJECT_SIZE, PHYS_FRAME_SIZE, &frames) !=
+        PhysOk) {
+        process_pool_free(&process_pool, slot);
+        return ProcessCreateNoMemory;
+    }
+
+    Win32Process *process = phys_to_virt(frames.base);
+
+    memset(process, 0, sizeof(*process));
+    process->slot = slot;
+    process->allocator = allocator;
+    processes[slot] = process;
+    *process_out = process;
+
+    return ProcessCreateOk;
+}
+
+static void give_object(Win32Process *process)
+{
+    PhysRange frames = {virt_to_phys_kernel_direct(process), PROCESS_OBJECT_SIZE};
+    PhysAllocator *allocator = process->allocator;
+
+    processes[process->slot] = NULL;
+    process_pool_free(&process_pool, process->slot);
+    phys_release_range(allocator, frames);
+}
 
 /* Processes programs started that have ended and not yet been released. */
 static uint32_t collect_pending;
@@ -433,20 +476,17 @@ process_create_error_t process_create(PhysAllocator *allocator, const char *imag
                                       const char *arguments, const char *command_line,
                                       Win32Process **process_out)
 {
-    uint32_t slot;
+    Win32Process *process;
+    process_create_error_t error = take_object(allocator, &process);
 
-    if (!process_pool_alloc(&process_pool, &slot)) {
-        return ProcessCreatePoolFull;
+    if (error != ProcessCreateOk) {
+        return error;
     }
-
-    Win32Process *process = &processes[slot];
-
-    memset(process, 0, sizeof(*process));
     process->priority_class = NORMAL_PRIORITY_CLASS;
 
     if (!process_env_set_image(&process->env, image_name, arguments) ||
         (command_line != NULL && !process_env_set_command_line(&process->env, command_line))) {
-        process_pool_free(&process_pool, slot);
+        give_object(process);
         return ProcessCreateBadName;
     }
 
@@ -455,7 +495,7 @@ process_create_error_t process_create(PhysAllocator *allocator, const char *imag
     }
 
     if (!address_space_create(&process->space, allocator, paging_kernel_space())) {
-        process_pool_free(&process_pool, slot);
+        give_object(process);
         return ProcessCreateNoMemory;
     }
 
@@ -475,18 +515,15 @@ process_create_error_t process_create(PhysAllocator *allocator, const char *imag
 process_create_error_t process_create_component(PhysAllocator *allocator, const char *name,
                                                 Win32Process **process_out)
 {
-    uint32_t slot;
+    Win32Process *process;
+    process_create_error_t error = take_object(allocator, &process);
 
-    if (!process_pool_alloc(&process_pool, &slot)) {
-        return ProcessCreatePoolFull;
+    if (error != ProcessCreateOk) {
+        return error;
     }
 
-    Win32Process *process = &processes[slot];
-
-    memset(process, 0, sizeof(*process));
-
     if (!process_env_set_image(&process->env, name, "")) {
-        process_pool_free(&process_pool, slot);
+        give_object(process);
         return ProcessCreateBadName;
     }
 
@@ -496,7 +533,7 @@ process_create_error_t process_create_component(PhysAllocator *allocator, const 
     }
 
     if (!address_space_create(&process->space, allocator, paging_kernel_space())) {
-        process_pool_free(&process_pool, slot);
+        give_object(process);
         return ProcessCreateNoMemory;
     }
 
@@ -534,13 +571,14 @@ static bool has_threads(const Win32Process *process)
 }
 
 /*
- * The slot goes back once the process is released and nothing names it: no
- * handle in any table, and no thread kept for a handle of its own.
+ * The object goes back, and its slot, once the process is released and
+ * nothing names it: no handle in any table, no wait, and no thread kept for a
+ * handle of its own.
  */
-static void free_slot_if_unnamed(Win32Process *process)
+static void give_object_if_unnamed(Win32Process *process)
 {
     if (process->released && process->references == 0 && !has_threads(process)) {
-        process_pool_free(&process_pool, (uint32_t) (process - processes));
+        give_object(process);
     }
 }
 
@@ -599,7 +637,7 @@ size_t process_reap(Win32Process *process)
     size_t left_mapped = release(process);
 
     execution_context_load_space(NULL);
-    free_slot_if_unnamed(process);
+    give_object_if_unnamed(process);
 
     return left_mapped;
 }
@@ -628,12 +666,12 @@ VmSpace *process_vm_space(Win32Process *process)
 
 static void set_state(Win32Process *process, process_slot_state_t state)
 {
-    process_pool.slots[process - processes].state = state;
+    process_pool.slots[process->slot].state = state;
 }
 
 uint32_t process_id(const Win32Process *process)
 {
-    return process_pool.slots[process - processes].pid;
+    return process_pool.slots[process->slot].pid;
 }
 
 size_t process_count(void)
@@ -646,7 +684,7 @@ size_t process_running_count(void)
     size_t count = 0;
 
     for (size_t i = 0; i < PROCESS_POOL_SIZE; i++) {
-        if (process_pool.slots[i].state != ProcessSlotFree && processes[i].running) {
+        if (processes[i] != NULL && processes[i]->running) {
             count++;
         }
     }
@@ -659,10 +697,9 @@ size_t process_list_programs(ProcessFacts *facts, size_t capacity)
     size_t count = 0;
 
     for (size_t i = 0; i < PROCESS_POOL_SIZE && count < capacity; i++) {
-        Win32Process *process = &processes[i];
+        Win32Process *process = processes[i];
 
-        if (process_pool.slots[i].state == ProcessSlotFree || !process->running ||
-            process->component != NULL) {
+        if (process == NULL || !process->running || process->component != NULL) {
             continue;
         }
 
@@ -778,11 +815,11 @@ bool process_ctrl_event(const Console *console, uint32_t event, uint32_t pid)
     bool reached = false;
 
     for (uint32_t slot = 0; slot < PROCESS_POOL_SIZE; slot++) {
-        Win32Process *process = &processes[slot];
+        Win32Process *process = processes[slot];
         Thread *thread;
 
-        if (!process->running || process->console != console || process->console_viewer ||
-            (pid != 0 && process_id(process) != pid)) {
+        if (process == NULL || !process->running || process->console != console ||
+            process->console_viewer || (pid != 0 && process_id(process) != pid)) {
             continue;
         }
         reached = true;
@@ -972,9 +1009,10 @@ file_path_error_t process_path_full(const char *name, char *out, int32_t *part_o
 bool process_any_current_directory(const char *path)
 {
     for (size_t i = 0; i < PROCESS_POOL_SIZE; i++) {
-        if (process_pool.slots[i].state != ProcessSlotFree && processes[i].running &&
-            processes[i].component == NULL &&
-            libk_strcasecmp(process_current_directory_of(&processes[i]), path) == 0) {
+        const Win32Process *process = processes[i];
+
+        if (process != NULL && process->running && process->component == NULL &&
+            libk_strcasecmp(process_current_directory_of(process), path) == 0) {
             return true;
         }
     }
@@ -1471,23 +1509,23 @@ void process_drop(Win32Process *process)
         panic("a process handle was closed that held no reference");
     }
     process->references--;
-    free_slot_if_unnamed(process);
+    give_object_if_unnamed(process);
 }
 
 void process_thread_gone(Win32Process *process)
 {
-    free_slot_if_unnamed(process);
+    give_object_if_unnamed(process);
 }
 
 Win32Process *process_find_running(uint32_t pid)
 {
     uint32_t slot;
 
-    if (!process_pool_find(&process_pool, pid, &slot) || !processes[slot].running) {
+    if (!process_pool_find(&process_pool, pid, &slot) || !processes[slot]->running) {
         return NULL;
     }
 
-    return &processes[slot];
+    return processes[slot];
 }
 
 void process_set_program_made(Win32Process *process)
@@ -1519,7 +1557,7 @@ void process_collect(void)
     Win32Process *loaded = execution_context_loaded();
 
     for (size_t i = 0; i < PROCESS_POOL_SIZE; i++) {
-        Win32Process *process = &processes[i];
+        Win32Process *process = processes[i];
 
         if (process_pool.slots[i].state != ProcessSlotExited || !process->program_made ||
             process->released || (on_cpu && running->process == process)) {
@@ -1531,7 +1569,7 @@ void process_collect(void)
         }
         release(process);
         collect_pending--;
-        free_slot_if_unnamed(process);
+        give_object_if_unnamed(process);
     }
 
     execution_context_load_space(on_cpu ? running->process : loaded);
@@ -1558,9 +1596,9 @@ void process_terminate(Win32Process *process, uint32_t code)
 void process_terminate_others(const Win32Process *keep)
 {
     for (size_t i = 0; i < PROCESS_POOL_SIZE; i++) {
-        Win32Process *process = &processes[i];
+        Win32Process *process = processes[i];
 
-        if (process != keep && process_pool.slots[i].state != ProcessSlotFree && process->running) {
+        if (process != NULL && process != keep && process->running) {
             process_terminate(process, PROCESS_ABNORMAL_EXIT_CODE);
         }
     }
@@ -1572,15 +1610,19 @@ void process_terminate_others(const Win32Process *keep)
 void process_end_session(const Win32Process *init, const Win32Process *caller)
 {
     for (size_t i = 0; i < PROCESS_POOL_SIZE; i++) {
-        Win32Process *process = &processes[i];
+        Win32Process *process = processes[i];
+
+        if (process == NULL || !process->running || process == init || process == caller ||
+            process->component != NULL) {
+            continue;
+        }
+
         bool init_viewer = init != NULL && init->console != NULL && process->console_viewer &&
                            process->console == init->console;
 
-        if (process_pool.slots[i].state == ProcessSlotFree || !process->running ||
-            process == init || process == caller || process->component != NULL || init_viewer) {
-            continue;
+        if (!init_viewer) {
+            process_terminate(process, SESSION_END_EXIT_CODE);
         }
-        process_terminate(process, SESSION_END_EXIT_CODE);
     }
 }
 
@@ -1593,10 +1635,9 @@ void process_end_others(const Win32Process *keep)
 void process_end_others_but_components(const Win32Process *keep)
 {
     for (size_t i = 0; i < PROCESS_POOL_SIZE; i++) {
-        Win32Process *process = &processes[i];
+        Win32Process *process = processes[i];
 
-        if (process != keep && process->component == NULL &&
-            process_pool.slots[i].state != ProcessSlotFree && process->running) {
+        if (process != NULL && process != keep && process->component == NULL && process->running) {
             process_terminate(process, PROCESS_ABNORMAL_EXIT_CODE);
         }
     }

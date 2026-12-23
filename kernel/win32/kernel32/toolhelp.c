@@ -48,35 +48,52 @@ typedef struct
 
 _Static_assert(sizeof(PROCESSENTRY32) == 296, "PROCESSENTRY32 is the SDK's 296 bytes");
 
+/*
+ * The programs are in frames of the snapshot's own, given back with it:
+ * NULL when it was not asked for them.
+ */
 typedef struct
 {
     bool taken;
     uint32_t count;
     uint32_t next;
-    ProcessFacts programs[PROCESS_POOL_SIZE];
+    ProcessFacts *programs;
+    PhysAllocator *allocator;
+    PhysRange frames;
 } Snapshot;
 
-static Snapshot *snapshots;
+static Snapshot snapshots[SNAPSHOTS_MAX];
 
-bool toolhelp_boot(PhysAllocator *allocator)
+/* Room for every process there is now, a component among them left empty; false for no memory. */
+static bool take_programs(Snapshot *snapshot)
 {
-    uint32_t size = SNAPSHOTS_MAX * (uint32_t) sizeof(Snapshot);
-    PhysRange range;
+    PhysAllocator *allocator = process_address_space()->allocator;
+    size_t capacity = process_count();
+    uint32_t size = (uint32_t) (capacity * sizeof(ProcessFacts) + PHYS_FRAME_SIZE - 1U) &
+                    ~(PHYS_FRAME_SIZE - 1U);
 
-    if (phys_allocate_aligned_range(allocator,
-                                    (size + PHYS_FRAME_SIZE - 1U) & ~(PHYS_FRAME_SIZE - 1U),
-                                    PHYS_FRAME_SIZE, &range) != PhysOk) {
+    if (phys_allocate_aligned_range(allocator, size, PHYS_FRAME_SIZE, &snapshot->frames) !=
+        PhysOk) {
         return false;
     }
-    snapshots = phys_to_virt(range.base);
-    memset(snapshots, 0, size);
+    snapshot->allocator = allocator;
+    snapshot->programs = phys_to_virt(snapshot->frames.base);
+    /* An entry's name goes to the program whole, what follows it included. */
+    memset(snapshot->programs, 0, size);
+    snapshot->count = (uint32_t) process_list_programs(snapshot->programs, capacity);
 
     return true;
 }
 
-void toolhelp_release(void *snapshot)
+void toolhelp_release(void *context)
 {
-    ((Snapshot *) snapshot)->taken = false;
+    Snapshot *snapshot = context;
+
+    if (snapshot->programs != NULL) {
+        phys_release_range(snapshot->allocator, snapshot->frames);
+        snapshot->programs = NULL;
+    }
+    snapshot->taken = false;
 }
 
 /* Oldest first: PIDs only grow, where pool slots are reused. */
@@ -98,8 +115,8 @@ static void sort_by_pid(ProcessFacts *programs, uint32_t count)
  * can be read here, so a snapshot without TH32CS_SNAPPROCESS holds none, as
  * one of Windows 95's holds none when it was not asked for them.
  * th32ProcessID names a process only for modules and heaps. With every slot
- * taken the answer is ERROR_NOT_ENOUGH_MEMORY (PROVISIONAL: Windows 95's
- * snapshots are as many as its heap holds).
+ * taken, or no memory for the programs, the answer is ERROR_NOT_ENOUGH_MEMORY
+ * (PROVISIONAL: Windows 95's snapshots are as many as its heap holds).
  */
 DWORD WINAPI k32_CreateToolhelp32Snapshot(DWORD dwFlags, DWORD th32ProcessID)
 {
@@ -120,14 +137,19 @@ DWORD WINAPI k32_CreateToolhelp32Snapshot(DWORD dwFlags, DWORD th32ProcessID)
     snapshot->next = 0;
     snapshot->count = 0;
     if ((dwFlags & TH32CS_SNAPPROCESS) != 0) {
-        snapshot->count = (uint32_t) process_list_programs(snapshot->programs, PROCESS_POOL_SIZE);
+        if (!take_programs(snapshot)) {
+            snapshot->taken = false;
+            thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+
+            return INVALID_HANDLE_VALUE;
+        }
         sort_by_pid(snapshot->programs, snapshot->count);
     }
 
     uint32_t handle = handle_table_add(process_handles(), Win32HandleSnapshot, snapshot);
 
     if (handle == WIN32_HANDLE_NONE) {
-        snapshot->taken = false;
+        toolhelp_release(snapshot);
         thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
 
         return INVALID_HANDLE_VALUE;

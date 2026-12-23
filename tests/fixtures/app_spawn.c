@@ -26,8 +26,8 @@
  * was given, and its thread with 0xFFFFFFFF, as Q54PROC's terminated child.
  * A child made with CREATE_SUSPENDED waits for ResumeThread, and so does a
  * thread CreateThread holds. Started with /control, it holds WinExec's and
- * OpenProcess's answers instead, that the sixteenth process is refused while
- * fifteen children and itself fill the pool, that an ended child stays what
+ * OpenProcess's answers instead, that one process more is refused while
+ * sixty-three children and itself fill the pool, that an ended child stays what
  * its handle names however many processes come after it, that a wait keeps
  * the process it waits for when the last handle to it closes meanwhile, and
  * that closing the last handle to another process's ended thread leaves this
@@ -141,7 +141,7 @@ typedef struct
 #define SW_SHOWNORMAL 1
 #define PROCESS_ALL_ACCESS 0x001F0FFFUL
 #define ERROR_NOT_ENOUGH_MEMORY 8
-#define POOL_CHILDREN 15
+#define POOL_CHILDREN 63
 #define DUPLICATE_CLOSE_SOURCE 0x00000001
 #define CREATE_SUSPENDED 0x00000004
 #define DUPLICATE_SAME_ACCESS 0x00000002
@@ -948,7 +948,7 @@ static int open_right(void)
     return right;
 }
 
-/* Fifteen children and this program fill the pool; the next is refused, then fits again. */
+/* Sixty-three children and this program fill the pool; the next is refused, then fits again. */
 static int pool_right(void)
 {
     PROCESS_INFORMATION children[POOL_CHILDREN];
@@ -957,7 +957,9 @@ static int pool_right(void)
     int refused;
     int i;
 
+    /* Two handles a child would be more than a process can have. */
     while (started < POOL_CHILDREN && start(CHILD_BLOCKED, &children[started])) {
+        CloseHandle(children[started].hThread);
         started++;
     }
     SetLastError(KEPT);
@@ -966,7 +968,6 @@ static int pool_right(void)
     for (i = 0; i < started; i++) {
         TerminateProcess(children[i].hProcess, 0);
         WaitForSingleObject(children[i].hProcess, INFINITE);
-        CloseHandle(children[i].hThread);
         CloseHandle(children[i].hProcess);
     }
 

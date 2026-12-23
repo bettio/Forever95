@@ -6828,8 +6828,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
-    # The pool's sixteen processes, alive at once and never run, and a
-    # seventeenth refused without taking anything.
     # TG16's cooperative scheduler (spec section 11.5): the controller starts
     # a second thread at the program's exported worker, queues both, and
     # leaves every switch after that to the threads' own yields (ADR-060).
@@ -7993,13 +7991,15 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # The pool's sixty-four processes, alive at once and never run, and one more
+    # refused without taking anything.
     forever95_add_qemu_test(
         NAME process.pool_full
         APP "${FOREVER95_APP_FIXTURE}"
         LABELS "process;mm"
         EXPECT
             "TEST_BEGIN: process.pool_full"
-            "DEBUG: spawned=16"
+            "DEBUG: spawned=64"
             "CHECK: pool_filled PASS"
             "PROCESS_SPAWN: refused reason=pool_full"
             "CHECK: pool_refused PASS"
