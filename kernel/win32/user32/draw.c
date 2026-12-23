@@ -17,8 +17,10 @@
 #include "gdi32_internal.h"
 #include "gui_draw_text.h"
 #include "gui_edge.h"
+#include "gui_frame.h"
 #include "gui_gateway.h"
 #include "gui_gdi.h"
+#include "gui_metrics.h"
 #include "gui_paint.h"
 #include "irq.h"
 #include "libk.h"
@@ -673,6 +675,186 @@ LONG WINAPI u32_DrawTextExA(DWORD hdc, char *lpchText, LONG cchText, RECT *lprc,
     }
 
     return answer;
+}
+
+/* DrawCaptionTempA's flags, those of the SDK's DrawCaption. */
+#define DC_ACTIVE 0x0001U
+#define DC_SMALLCAP 0x0002U
+#define DC_ICON 0x0004U
+#define DC_TEXT 0x0008U
+#define DC_INBUTTON 0x0010U
+/*
+ * Two more change the picture, and the SDK has no name for them: with the first
+ * a window is not asked for its title, the text it keeps is drawn; with the
+ * second the words are centered (PROVISIONAL).
+ */
+#define DC_KEPT_TITLE 0x2000U
+#define DC_CENTERED 0x4000U
+/* As much of a title as is read for it, and how far in its words start. */
+#define CAPTION_TITLE_LIMIT 255U
+#define CAPTION_WORDS_LEFT 2
+
+/* The words given, or else the window's title as GetWindowTextA reads it, into draw_text_in. */
+static uint32_t caption_words(const GuiCall *call, uint32_t hwnd, const char *given, uint32_t flags)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    uint32_t length = 0;
+
+    if (given != NULL) {
+        (void) draw_text_copy_in(given, -1, &length);
+        return length;
+    }
+    if (window == NULL) {
+        return 0;
+    }
+    if (window->owner_tid == call->context.tid && (flags & DC_KEPT_TITLE) == 0) {
+        user32_ask_title(call, hwnd, CAPTION_TITLE_LIMIT, draw_text_in, CAPTION_TITLE_LIMIT + 1U);
+        return (uint32_t) strlen(draw_text_in);
+    }
+
+    const char *kept = user32_kept_text(hwnd);
+
+    length = (uint32_t) strlen(kept);
+    if (length > CAPTION_TITLE_LIMIT) {
+        length = CAPTION_TITLE_LIMIT;
+    }
+    memcpy(draw_text_in, kept, length);
+
+    return length;
+}
+
+/*
+ * A caption's ground, laid in the DC: its colour, or on a button the face's;
+ * a pushed button's is the halftone in face and highlight, the face where
+ * x + y is even.
+ */
+static void fill_caption(GuiDc *dc, RECT rect, uint32_t flags)
+{
+    bool active = (flags & DC_ACTIVE) != 0;
+    uint32_t brush = GUI_HALFTONE_BRUSH;
+
+    if ((flags & DC_INBUTTON) == 0) {
+        brush = GUI_SYSTEM_BRUSH(active ? GUI_COLOR_ACTIVECAPTION : GUI_COLOR_INACTIVECAPTION);
+    } else if (!active) {
+        brush = GUI_SYSTEM_BRUSH(GUI_COLOR_BTNFACE);
+    }
+    dc->background_color = gui_system_color(GUI_COLOR_BTNFACE);
+    dc->text_color = gui_system_color(GUI_COLOR_BTNHIGHLIGHT);
+    gdi32_fill_with_brush(dc, gui_dc_screen_rect(dc, rect), brush);
+}
+
+/* The colour of a caption's words. */
+static GfxColor caption_ink(uint32_t flags)
+{
+    if ((flags & DC_INBUTTON) != 0) {
+        return gui_system_color(GUI_COLOR_BTNTEXT);
+    }
+
+    return gui_system_color((flags & DC_ACTIVE) != 0 ? GUI_COLOR_CAPTIONTEXT
+                                                     : GUI_COLOR_INACTIVECAPTIONTEXT);
+}
+
+/* The caption's two parts, in a DC whose colours are the caption's to change. */
+static bool draw_caption(GuiDc *dc, RECT rect, uint32_t font, const GfxIconImage *icon,
+                         uint32_t length, uint32_t flags)
+{
+    if (icon != NULL) {
+        int32_t height = rect.bottom - rect.top;
+        RECT cell = {rect.left, rect.top, rect.left + height, rect.bottom};
+
+        if ((flags & DC_ICON) != 0) {
+            int32_t width = gui_metric(GUI_SM_CXSMICON);
+            int32_t tall = gui_metric(GUI_SM_CYSMICON);
+            int32_t left = cell.left + (height - width) / 2 + 1;
+            int32_t top = cell.top + (height - tall) / 2;
+            RECT picture = {left, top, left + width, top + tall};
+
+            fill_caption(dc, cell, flags);
+            user32_dc_draw_icon(dc, gui_dc_screen_rect(dc, picture), icon,
+                                GFX_ICON_DRAW_MASK | GFX_ICON_DRAW_IMAGE, NULL);
+        }
+        rect.left = cell.right;
+    }
+    if ((flags & DC_TEXT) == 0) {
+        return true;
+    }
+    fill_caption(dc, rect, flags);
+    if (length == 0) {
+        return true;
+    }
+
+    bool small = (flags & DC_SMALLCAP) != 0;
+    bool centered = (flags & DC_CENTERED) != 0;
+    GfxFace face = font != 0
+                       ? user32_font_face(font)
+                       : gui_font_interface_face(small ? GuiFontSmallCaption : GuiFontCaption);
+    GuiTextMetrics metrics = face_metrics(&face);
+    RECT words = {rect.left + CAPTION_WORDS_LEFT, rect.top, rect.right, rect.bottom};
+
+    gui_draw_text_layout(draw_text_in, length,
+                         GUI_DT_SINGLELINE | GUI_DT_VCENTER | GUI_DT_NOPREFIX |
+                             GUI_DT_END_ELLIPSIS | (centered ? GUI_DT_CENTER : 0U),
+                         words, &metrics, &draw_text_laid);
+    dc->text_color = caption_ink(flags);
+    dc->background_mode = GUI_BK_TRANSPARENT;
+    draw_text_lines(dc, &face, &draw_text_laid, words,
+                    gui_rect_intersect(dc->clip, gui_dc_screen_rect(dc, words)));
+
+    return !centered &&
+           gfx_text_width(&face, draw_text_in, length, NULL) <= words.right - words.left;
+}
+
+/*
+ * DrawCaptionTempA, which the SDK does not describe, draws a window's caption
+ * and a task's button. What it gives for a button is run 9's to the pixel
+ * (A02, A03 and A27); the other rules are PROVISIONAL:
+ *
+ * - the icon given, or else the one the window's caption shows, stands in a
+ *   square as high as the rectangle, in its middle but a pixel right of it.
+ *   Without a system menu, or on a dialog's frame that was given none, there
+ *   is no icon and no square;
+ * - the words, given or else the window's title, start two pixels past the
+ *   square, half way down, cut with an ellipsis where they do not fit;
+ * - the window is asked for nothing but its title, and that only by its own
+ *   thread, so that a taskbar never waits for a program.
+ *
+ * TRUE when the words fit whole, so that a taskbar knows whose title a tip has
+ * to show. A window that is gone draws nothing.
+ */
+BOOL WINAPI u32_DrawCaptionTempA(DWORD hWnd, DWORD hDC, const RECT *lprc, DWORD hFont, DWORD hIcon,
+                                 const char *lpString, DWORD uFlags)
+{
+    GuiCall call;
+    RECT rect;
+    bool fits = false;
+
+    gui_gateway_enter(&call, GuiOpDrawCaption);
+
+    uint32_t length = (uFlags & DC_TEXT) != 0 ? caption_words(&call, hWnd, lpString, uFlags) : 0;
+    const GuiWindow *window = user32_window(hWnd);
+    GuiDc *dc = gdi32_own_dc(&call, hDC);
+
+    if (dc != NULL && (hWnd == 0 || window != NULL) && process_copy_in(&rect, lprc, sizeof(rect))) {
+        const GfxIconImage *icon = hIcon != 0 ? user32_icon_image(hIcon) : NULL;
+        GfxColor text_color = dc->text_color;
+        GfxColor background_color = dc->background_color;
+        uint32_t background_mode = dc->background_mode;
+
+        /* The caption's rule, for a window without a caption too: a button has room for an icon. */
+        if (hIcon == 0 && window != NULL &&
+            gui_frame_has_icon(window->style | WS_CAPTION, user32_caption_ex_style(window))) {
+            icon = user32_caption_icon(window);
+        }
+        fits = draw_caption(dc, rect, hFont, (uFlags & DC_SMALLCAP) == 0 ? icon : NULL, length,
+                            uFlags);
+        dc->text_color = text_color;
+        dc->background_color = background_color;
+        dc->background_mode = background_mode;
+    }
+
+    gui_gateway_leave(&call);
+
+    return fits ? TRUE : FALSE;
 }
 
 /* GrayStringA's raster operations: Wine's, which explain what Windows 95 drew. */

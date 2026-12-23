@@ -1391,6 +1391,35 @@ static bool mono_destination(const GuiDc *dc)
            object.kind == GuiGdiBitmap && object.bitmap.bits * object.bitmap.planes == 1U;
 }
 
+void user32_dc_draw_icon(GuiDc *dc, RECT area, const GfxIconImage *image, uint32_t parts_drawn,
+                         const GfxBrush *ground)
+{
+    GfxSurface *surface = user32_dc_surface(dc);
+    GuiRegion visible;
+    User32Parts parts;
+    const GuiRegion *part;
+
+    user32_dc_drawing(dc, area);
+    if (surface == NULL || !user32_dc_visible(dc, area, &visible)) {
+        return;
+    }
+
+    bool mono = mono_destination(dc);
+
+    user32_dc_begin(dc, &visible);
+    user32_parts_begin(&parts, dc, &visible);
+    while ((part = user32_parts_next(&parts)) != NULL) {
+        for (uint32_t index = 0; index < part->count; index++) {
+            RECT piece = part->rects[index];
+            GfxRect limit = gfx_rect(piece.left, piece.top, piece.right, piece.bottom);
+
+            gfx_icon_draw(surface, &limit, area.left, area.top, (uint32_t) (area.right - area.left),
+                          (uint32_t) (area.bottom - area.top), image, parts_drawn, ground, mono);
+        }
+    }
+    user32_dc_end(dc, &visible, area);
+}
+
 /*
  * DrawIconEx (Q37ICON draw): the mask ANDed and the image XORed, or either
  * alone copied (DI_MASK, DI_IMAGE), nothing for neither; at the picture's
@@ -1404,10 +1433,6 @@ static BOOL draw_icon(const GuiCall *call, DWORD hdc, LONG x, LONG y, DWORD icon
 {
     GuiDc *dc = gdi32_own_dc(call, hdc);
     const GfxIconImage *image = user32_icon_image(icon);
-    GfxSurface *surface = dc != NULL ? user32_dc_surface(dc) : NULL;
-    GuiRegion visible;
-    User32Parts parts;
-    const GuiRegion *part;
     GfxBrush ground;
     bool grounded = brush != 0 && dc != NULL && gdi32_brush(dc, brush, &ground);
 
@@ -1428,30 +1453,12 @@ static BOOL draw_icon(const GuiCall *call, DWORD hdc, LONG x, LONG y, DWORD icon
     int32_t left = gui_dc_screen_x(dc, x);
     int32_t top = gui_dc_screen_y(dc, y);
     RECT area = {left, top, left + (int32_t) width, top + (int32_t) height};
-
-    user32_dc_drawing(dc, area);
-    if (surface == NULL || !user32_dc_visible(dc, area, &visible)) {
-        return TRUE;
-    }
-
-    bool mono = mono_destination(dc);
     uint32_t parts_drawn = (flags & DI_MASK) != 0 ? GFX_ICON_DRAW_MASK : 0U;
 
     if ((flags & DI_IMAGE) != 0) {
         parts_drawn |= GFX_ICON_DRAW_IMAGE;
     }
-    user32_dc_begin(dc, &visible);
-    user32_parts_begin(&parts, dc, &visible);
-    while ((part = user32_parts_next(&parts)) != NULL) {
-        for (uint32_t index = 0; index < part->count; index++) {
-            RECT piece = part->rects[index];
-            GfxRect limit = gfx_rect(piece.left, piece.top, piece.right, piece.bottom);
-
-            gfx_icon_draw(surface, &limit, left, top, width, height, image, parts_drawn,
-                          grounded ? &ground : NULL, mono);
-        }
-    }
-    user32_dc_end(dc, &visible, area);
+    user32_dc_draw_icon(dc, area, image, parts_drawn, grounded ? &ground : NULL);
 
     return TRUE;
 }

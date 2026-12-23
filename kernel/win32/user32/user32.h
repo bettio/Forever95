@@ -352,7 +352,8 @@ extern "C" {
     X(DialogBoxParamW)                                                                             \
     X(CreateDialogParamW)                                                                          \
     X(SetWindowRgn)                                                                                \
-    X(GetWindowRgn)
+    X(GetWindowRgn)                                                                                \
+    X(DrawCaptionTempA)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_LoadCursorFromFileA(const char *lpFileName);
@@ -629,6 +630,8 @@ DWORD WINAPI u32_SetWindowsHookExA(LONG idHook, DWORD lpfn, DWORD hMod, DWORD dw
 BOOL WINAPI u32_UnhookWindowsHookEx(DWORD hhk);
 LONG WINAPI u32_CallNextHookEx(DWORD hhk, LONG nCode, DWORD wParam, LONG lParam);
 BOOL WINAPI u32_CallMsgFilterA(const MSG *lpMsg, LONG nCode);
+BOOL WINAPI u32_DrawCaptionTempA(DWORD hWnd, DWORD hDC, const RECT *lprc, DWORD hFont, DWORD hIcon,
+                                 const char *lpString, DWORD uFlags);
 BOOL WINAPI u32_GrayStringA(DWORD hDC, DWORD hBrush, DWORD lpOutputFunc, DWORD lpData, LONG nCount,
                             LONG X, LONG Y, LONG nWidth, LONG nHeight);
 DWORD WINAPI u32_SetParent(DWORD hWndChild, DWORD hWndNewParent);

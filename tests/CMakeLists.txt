@@ -17300,6 +17300,40 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # DrawCaptionTempA, a task button's face as Explorer draws it: each picture
+    # against the one the other calls draw where its parts belong.
+    forever95_build_pe_fixture(
+        NAME app_gui_draw_caption
+        SOURCE app_gui_draw_caption.c
+        DEF kernel32_gui_draw_caption.def
+        LIBRARIES user32_gui_draw_caption.def gdi32_gui_draw_caption.def
+        PROFILE minimal
+        OUT_VARIABLE gui_draw_caption_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.draw_caption
+        APP "${gui_draw_caption_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "APP: entered"
+            "CHECK: draw_caption_button PASS"
+            "CHECK: draw_caption_pushed PASS"
+            "CHECK: draw_caption_parts PASS"
+            "CHECK: draw_caption_bare PASS"
+            "CHECK: draw_caption_cut PASS"
+            "CHECK: draw_caption_given PASS"
+            "CHECK: draw_caption_dc PASS"
+            "CHECK: draw_caption_own PASS"
+            "CHECK: draw_caption_title PASS"
+            "CHECK: draw_caption_centered PASS"
+            "CHECK: draw_caption_nothing PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # An SS_SIMPLE static with no text paints nothing over what its parent drew,
     # as the Color box's matrix shows inside one.
     forever95_build_pe_fixture(

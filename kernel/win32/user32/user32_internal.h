@@ -2434,6 +2434,14 @@ const GfxIconImage *user32_caption_icon(const GuiWindow *window);
  */
 uint32_t user32_caption_ex_style(const GuiWindow *window);
 bool user32_caption_shows_icon(const GuiWindow *window);
+
+/*
+ * An icon drawn over @p area, in screen coordinates, in what @p dc can reach,
+ * stretched to it as DrawIconEx stretches: its mask, its image or both
+ * (GFX_ICON_DRAW_*), over the brush @p ground where there is one.
+ */
+void user32_dc_draw_icon(GuiDc *dc, RECT area, const GfxIconImage *image, uint32_t parts_drawn,
+                         const GfxBrush *ground);
 void user32_icon_forget(uint32_t icon);
 void user32_icons_release(uint32_t pid);
 

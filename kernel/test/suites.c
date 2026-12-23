@@ -602,6 +602,7 @@
 #define GUI_DIALOG_FOCUS_SUITE "gui.dialog_focus"
 #define GUI_CHILD_ORDER_SUITE "gui.child_order"
 #define GUI_CAPTION_ICON_SUITE "gui.caption_icon"
+#define GUI_DRAW_CAPTION_SUITE "gui.draw_caption"
 #define GUI_SIMPLE_STATIC_SUITE "gui.simple_static"
 #define GUI_CONTROL_MESSAGES_SUITE "gui.control_messages"
 #define GUI_MENU_TIMERS_SUITE "gui.menu_timers"
@@ -12851,6 +12852,23 @@ static const StatusCheck gui_caption_icon_checks[] = {
 #define GUI_CAPTION_ICON_CHECKS_LEN                                                                \
     (sizeof(gui_caption_icon_checks) / sizeof(gui_caption_icon_checks[0]))
 
+static const StatusCheck gui_draw_caption_checks[] = {
+    {"draw_caption_button", APP_DRAW_CAPTION_BUTTON},
+    {"draw_caption_pushed", APP_DRAW_CAPTION_PUSHED},
+    {"draw_caption_parts", APP_DRAW_CAPTION_PARTS},
+    {"draw_caption_bare", APP_DRAW_CAPTION_BARE},
+    {"draw_caption_cut", APP_DRAW_CAPTION_CUT},
+    {"draw_caption_given", APP_DRAW_CAPTION_GIVEN},
+    {"draw_caption_dc", APP_DRAW_CAPTION_DC},
+    {"draw_caption_own", APP_DRAW_CAPTION_OWN},
+    {"draw_caption_title", APP_DRAW_CAPTION_TITLE},
+    {"draw_caption_centered", APP_DRAW_CAPTION_CENTERED},
+    {"draw_caption_nothing", APP_DRAW_CAPTION_NOTHING},
+};
+
+#define GUI_DRAW_CAPTION_CHECKS_LEN                                                                \
+    (sizeof(gui_draw_caption_checks) / sizeof(gui_draw_caption_checks[0]))
+
 static const StatusCheck gui_simple_static_checks[] = {
     {"gui_simple_static_empty", APP_GUI_SIMPLE_STATIC_EMPTY},
     {"gui_simple_static_labelled", APP_GUI_SIMPLE_STATIC_LABELLED},
@@ -16517,6 +16535,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_child_order_checks, GUI_CHILD_ORDER_CHECKS_LEN);
     } else if (strcmp(name, GUI_CAPTION_ICON_SUITE) == 0) {
         run_gui_status_checks(context, gui_caption_icon_checks, GUI_CAPTION_ICON_CHECKS_LEN);
+    } else if (strcmp(name, GUI_DRAW_CAPTION_SUITE) == 0) {
+        run_gui_status_checks(context, gui_draw_caption_checks, GUI_DRAW_CAPTION_CHECKS_LEN);
     } else if (strcmp(name, GUI_SIMPLE_STATIC_SUITE) == 0) {
         run_gui_status_checks(context, gui_simple_static_checks, GUI_SIMPLE_STATIC_CHECKS_LEN);
     } else if (strcmp(name, GUI_CONTROL_MESSAGES_SUITE) == 0) {
