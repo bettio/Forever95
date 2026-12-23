@@ -728,7 +728,7 @@ static uint32_t dialog_default(const GuiCall *call, uint32_t hwnd, uint32_t mess
     case WM_ACTIVATE:
         if ((wparam & 0xFFFFU) == WA_INACTIVE) {
             deactivate(call, hwnd);
-        } else if (!user32_foreground_is_anothers(call)) {
+        } else if (!user32_focus_is_settled(call, hwnd)) {
             restore_focus(call, hwnd);
         }
         return 0;

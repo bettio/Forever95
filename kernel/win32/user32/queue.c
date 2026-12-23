@@ -201,9 +201,14 @@ GuiCaret *user32_thread_caret(uint32_t pid, uint32_t tid, bool create, uint32_t 
 
 uint32_t *user32_thread_cursor(uint32_t pid, uint32_t tid)
 {
-    GuiQueue *queue = queue_of(pid, tid, true);
+    GuiQueue *queue = queue_of(pid, user32_input_of(tid), true);
 
     return queue != NULL ? &queue->cursor : NULL;
+}
+
+bool user32_thread_has_queue(uint32_t tid)
+{
+    return queue_of(0, tid, false) != NULL;
 }
 
 GuiCaret *user32_caret_slot(uint32_t slot)
@@ -299,14 +304,26 @@ static bool deliver_notice(const GuiCall *call, GuiQueue *queue)
     const GuiWindow *window = user32_window(notice.hwnd);
 
     if (window != NULL && window->owner_tid == call->context.tid) {
+        bool activated = notice.message == WM_ACTIVATE && (notice.wParam & 0xFFFFU) != WA_INACTIVE;
+        uint32_t outer = queue->activated_late;
+
+        queue->activated_late = activated ? notice.hwnd : 0;
         user32_send(call, notice.hwnd, notice.message, notice.wParam, notice.lParam, NULL);
+        queue->activated_late = outer;
         /* Another thread activated it: the focus follows here, on its own (Q113ACT). */
-        if (notice.message == WM_ACTIVATE && (notice.wParam & 0xFFFFU) != WA_INACTIVE) {
+        if (activated) {
             user32_focus_activated(call, notice.hwnd);
         }
     }
 
     return true;
+}
+
+bool user32_activated_late(const GuiCall *call, uint32_t hwnd)
+{
+    const GuiQueue *queue = caller_queue(call, false);
+
+    return queue != NULL && queue->activated_late == hwnd;
 }
 
 /* The sender reads its answer when it runs again: it waits on its own queue. */
@@ -877,6 +894,7 @@ void user32_thread_ended(uint32_t tid)
     }
 
     user32_hot_keys_forget_thread(tid);
+    user32_attachments_forget(tid);
 }
 
 void user32_forget_window_queue(const GuiWindow *window)

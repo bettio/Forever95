@@ -111,6 +111,7 @@ typedef enum
     X(GuiOpSetParent, GuiClassSyncMutation | GuiClassClientCallback)                               \
     X(GuiOpConsoleKey, GuiClassSyncQuery)                                                          \
     X(GuiOpHotKey, GuiClassSyncMutation)                                                           \
+    X(GuiOpAttachInput, GuiClassSyncMutation)                                                      \
     X(GuiOpSettings, GuiClassSyncMutation)                                                         \
     X(GuiOpShowWindowWait, GuiClassSyncMutation | GuiClassBlockingWait | GuiClassClientCallback)   \
     X(GuiOpInputIdle, GuiClassSyncQuery | GuiClassBlockingWait)                                    \

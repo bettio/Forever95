@@ -295,6 +295,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_table.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_hot_key.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_hot_key.c"
+        "${CMAKE_SOURCE_DIR}/kernel/gui/gui_attach.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_gui_attach.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_prop.c"
         "${CMAKE_SOURCE_DIR}/kernel/gui/gui_clipboard.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_gui_clipboard.c"
@@ -540,7 +542,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_server tcpip_card rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_server tcpip_card rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -13317,6 +13319,32 @@ if(FOREVER95_GUI)
         MASK "(\\|time\\|.*\\|w=)0x[0-9A-F]+\\|wh=0x[0-9A-F]+" "\\1*"
         LABELS win32)
 
+    # Hot keys (ADR-665): every answer of the two calls, and the messages the
+    # keys make: posted WM_HOTKEYs before the modifiers' own presses, and
+    # releases that say the key was up.
+    forever95_add_w95t_test(Q113HOT
+        "78a3d9a4aef95b2b28bd63106be5114a795b3f50d841719716cc145f710e3925"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        LABELS "gui;win32")
+    forever95_add_w95t_test(Q113HOTM
+        "78a3d9a4aef95b2b28bd63106be5114a795b3f50d841719716cc145f710e3925"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        LABELS "gui;win32")
+
+    # AttachThreadInput (ADR-666). Replaced: a thread behind the foreground
+    # one has no active window and no focus of its own here, so that attaching
+    # to it brings none forward, and the first SetFocus into its window finds
+    # the focus given to that window, not to the control it asked for.
+    forever95_add_w95t_test(Q113ATT
+        "78a3d9a4aef95b2b28bd63106be5114a795b3f50d841719716cc145f710e3925"
+        REPLACE "|peer|f=before|focus=edit|active=peer|" "|peer|f=before|focus=null|active=null|"
+                "|peer|f=after_set|focus=edit|active=peer|" "|peer|f=after_set|focus=null|active=null|"
+                "|mine|f=on|focus=edit|active=peer|ctrl=0|front=peer" "|mine|f=on|focus=one|active=one|ctrl=0|front=one"
+                "|peer|f=on|focus=edit|active=peer|" "|peer|f=on|focus=one|active=one|"
+                "|was=edit" "|was=peer"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        LABELS "gui;win32")
+
     # ShellExecuteExA (ADR-664): the request's sizes, its flags, the program's
     # handle, its environment names, what a failure answers and the box it
     # shows. Replaced: the instance handle one start answered in place of 42.
@@ -19546,6 +19574,73 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_RESULT: PASS"
         REJECT
             "window: 00000100 0000007"
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # AttachThreadInput (ADR-666) between two programs: the cursor, focus,
+    # active window and capture each sees and changes while they are
+    # attached, what each window is told, a third thread attached to the
+    # first, and what is undone when a thread or a program ends. Before they
+    # are, SetFocus(NULL) leaves the other program its focus.
+    forever95_build_pe_fixture(
+        NAME app_user_attach_input
+        SOURCE app_user_attach_input.c
+        DEF kernel32_user_attach_input.def
+        LIBRARIES user32_user_attach_input.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE user_attach_input_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.attach_input
+        SUITE w95t.run
+        APP "${user_attach_input_fixture}"
+        LABELS "gui;win32"
+        TIMEOUT 60
+        EXPECT
+            "APP_STDOUT: parent: parent has the focus from none\r"
+            "APP_STDOUT: child: child has the focus from none\r"
+            "APP_STDOUT: child: child loses the focus to child's box\r"
+            "APP_STDOUT: child: child's box has the focus from child\r"
+            "APP_STDOUT: parent: child ready yes\r"
+            "APP_STDOUT: parent: parent loses the focus to none\r"
+            "APP_STDOUT: parent: before, focus none, active none, capture none, cursor arrow\r"
+            "APP_STDOUT: parent: nobody given the focus, from none\r"
+            "APP_STDOUT: parent: attached yes\r"
+            "APP_STDOUT: parent: attached, focus child's box, active child, capture none, cursor wait\r"
+            "APP_STDOUT: child: asked, focus child's box, active child, capture child's box, cursor cross\r"
+            "APP_STDOUT: parent: then, focus child's box, active child, capture child's box, cursor cross\r"
+            "APP_STDOUT: parent: third, alone, focus none, active none, capture none, cursor arrow\r"
+            "APP_STDOUT: parent: third attached to the first yes\r"
+            "APP_STDOUT: parent: third, attached, focus child's box, active child, capture none, cursor cross\r"
+            "APP_STDOUT: parent: after it, focus child's box, active child, capture none, cursor cross\r"
+            "APP_STDOUT: parent: parent loses the focus to parent's box\r"
+            "APP_STDOUT: parent: parent's box has the focus from parent\r"
+            "APP_STDOUT: parent: its box given the focus, from parent\r"
+            "APP_STDOUT: child: child's box loses the focus to none\r"
+            "APP_STDOUT: parent: then, focus parent's box, active parent, capture none, cursor cross\r"
+            "APP_STDOUT: child: asked, focus parent's box, active parent, capture none, cursor cross\r"
+            "APP_STDOUT: parent: parent's box loses the focus to none\r"
+            "APP_STDOUT: parent: the focus taken, from parent's box\r"
+            "APP_STDOUT: parent: then, focus none, active parent, capture none, cursor cross\r"
+            "APP_STDOUT: parent: the child's box given it, from child\r"
+            "APP_STDOUT: child: child's box has the focus from none\r"
+            "APP_STDOUT: child: asked, focus child's box, active child, capture none, cursor cross\r"
+            "APP_STDOUT: parent: its window made active, after child\r"
+            "APP_STDOUT: parent: the child's made active, after parent\r"
+            "APP_STDOUT: parent: then, focus child, active child, capture none, cursor cross\r"
+            "APP_STDOUT: child: asked, focus parent, active parent, capture none, cursor cross\r"
+            "APP_STDOUT: child: asked, focus second edit, active form, capture none, cursor cross\r"
+            "APP_STDOUT: parent: detached yes\r"
+            "APP_STDOUT: parent: detached, focus none, active none, capture none, cursor arrow\r"
+            "APP_STDOUT: parent: attached again yes\r"
+            "APP_STDOUT: parent: still attached no\r"
+            "APP_STDOUT: parent: the child gone, focus none, active none, capture none, cursor arrow\r"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
             "APP: fault"
             "PANIC:"
             "USER_EXCEPTION:")

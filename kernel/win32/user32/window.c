@@ -1091,7 +1091,16 @@ void user32_minimized_gives_way(const GuiCall *call, uint32_t hwnd)
     }
 }
 
-/* A disabled window never takes the focus (Q31DLGX, ndc_disabled). */
+/* Whether a window is the caller's own, or of a thread that shares its input (ADR-666). */
+static bool shares_input(const GuiCall *call, const GuiWindow *window)
+{
+    return window != NULL && user32_same_input(window->owner_tid, call->context.tid);
+}
+
+/*
+ * A disabled window never takes the focus (Q31DLGX, ndc_disabled). A window
+ * of a thread attached to the caller's is told by its own thread.
+ */
 void user32_set_focus(const GuiCall *call, uint32_t hwnd)
 {
     User32Desktop *state = user32_desktop();
@@ -1106,21 +1115,17 @@ void user32_set_focus(const GuiCall *call, uint32_t hwnd)
         return;
     }
 
-    uint32_t previous = state->focus;
-    const GuiWindow *had_focus = user32_window(previous);
+    uint32_t previous = shares_input(call, user32_window(state->focus)) ? state->focus : 0;
 
     state->focus = hwnd;
-    if (had_focus == NULL || had_focus->owner_tid != call->context.tid) {
-        previous = 0;
-    } else {
-        user32_send(call, previous, WM_KILLFOCUS, hwnd, 0, NULL);
-    }
-    user32_send(call, hwnd, WM_SETFOCUS, previous, 0, NULL);
+    tell(call, previous, WM_KILLFOCUS, hwnd, 0);
+    tell(call, hwnd, WM_SETFOCUS, previous, 0);
 }
 
 /*
  * The focus as the caller's thread sees it: its own window's, or none when
  * another thread's window has it, as each Windows 95 queue has its own.
+ * Attached threads see each other's (Q113ATT).
  */
 DWORD WINAPI u32_GetFocus(void)
 {
@@ -1129,8 +1134,7 @@ DWORD WINAPI u32_GetFocus(void)
     gui_gateway_enter(&call, GuiOpGetFocus);
 
     User32Desktop *state = user32_desktop();
-    const GuiWindow *window = user32_window(state->focus);
-    DWORD focus = window != NULL && window->owner_tid == call.context.tid ? state->focus : 0;
+    DWORD focus = shares_input(&call, user32_window(state->focus)) ? state->focus : 0;
 
     gui_gateway_leave(&call);
 
@@ -1139,14 +1143,17 @@ DWORD WINAPI u32_GetFocus(void)
 
 /*
  * The window that had the focus is told first, naming the new one, then the
- * new one, naming the old; NULL takes the focus from everything (Q13KEYS,
- * no_focus, kid, button). Only the caller's own windows can be given it.
+ * new one, naming the old; NULL takes the focus from the caller's own window
+ * (Q13KEYS, no_focus, kid, button), and leaves another program its focus
+ * (PROVISIONAL). Only the caller's own windows can be given it, and those of
+ * a thread it is attached to (Q113ATT, set).
  * An owned window, or one on it, that is not active is activated first,
  * shown or not (Q24FIND, refocus; Q28DLG, modal_close); so is a shown
- * unowned one, as the
- * Calculator brings its Statistics box forward and goes back from it
- * (PROVISIONAL: not measured). The answer is the window that had it, if it
- * was the caller's.
+ * unowned one, as the Calculator brings its Statistics box forward and goes
+ * back from it. The answer is the window that had it, if it was the
+ * caller's: once another was activated, that one, which had it from that
+ * (Q113ATT, mine; Q100FOC, set_top), or for a dialog, which gives it to a
+ * control of its own, the one before (PROVISIONAL).
  */
 DWORD WINAPI u32_SetFocus(DWORD hWnd)
 {
@@ -1156,19 +1163,22 @@ DWORD WINAPI u32_SetFocus(DWORD hWnd)
     gui_gateway_enter(&call, GuiOpSetFocus);
 
     User32Desktop *state = user32_desktop();
-    const GuiWindow *had_focus = user32_window(state->focus);
     const GuiWindow *window = user32_window(hWnd);
+    bool had_it = shares_input(&call, user32_window(state->focus));
 
-    if (hWnd == 0 || (window != NULL && window->owner_tid == call.context.tid)) {
-        if (had_focus != NULL && had_focus->owner_tid == call.context.tid) {
-            previous = state->focus;
-        }
-
+    if (hWnd == 0 ? had_it : shares_input(&call, window)) {
         const GuiWindow *root = window != NULL ? gui_window_root(&state->windows, window) : NULL;
 
+        previous = had_it ? state->focus : 0;
         if (root != NULL && root->hwnd != state->active &&
             (root->owner_hwnd != 0 || root->visible)) {
-            user32_activate(&call, root->hwnd, WA_ACTIVE | USER32_ACTIVATE_FOR_FOCUS);
+            uint32_t top = root->hwnd;
+            bool dialog = root->class_atom == USER32_DIALOG_ATOM;
+
+            user32_activate(&call, top, WA_ACTIVE | USER32_ACTIVATE_FOR_FOCUS);
+            if (state->active == top && !dialog) {
+                previous = top;
+            }
         }
         user32_set_focus(&call, hWnd);
     }
@@ -3172,7 +3182,8 @@ size_t user32_live_kinds(User32LiveKind kinds[USER32_LIVE_KINDS])
         {"regions", user32_regions_held()},
         {"dde", user32_dde_live()},
         {"shell", user32_shell_live()},
-        {"hot keys", user32_hot_keys_live()},
+        {"hot_keys", user32_hot_keys_live()},
+        {"attachments", user32_attachments_live()},
     };
     /* clang-format on */
     _Static_assert(sizeof(all) / sizeof(all[0]) == USER32_LIVE_KINDS, "every kind is named");
@@ -5538,7 +5549,7 @@ uint32_t user32_visible_windows(void)
     return visible;
 }
 
-/* The caller's own active window; another thread's is none of its business. */
+/* The caller's own active window; another thread's only while the two are attached (Q113ATT). */
 DWORD WINAPI u32_GetActiveWindow(void)
 {
     GuiCall call;
@@ -5546,15 +5557,17 @@ DWORD WINAPI u32_GetActiveWindow(void)
     gui_gateway_enter(&call, GuiOpQuery);
 
     User32Desktop *state = user32_desktop();
-    const GuiWindow *window = user32_window(state->active);
-    DWORD active = window != NULL && window->owner_tid == call.context.tid ? state->active : 0;
+    DWORD active = shares_input(&call, user32_window(state->active)) ? state->active : 0;
 
     gui_gateway_leave(&call);
 
     return active;
 }
 
-/* Only a window of the caller's is its capture (Q10CHILD, Q12BUTN). */
+/*
+ * Only a window of the caller's is its capture (Q10CHILD, Q12BUTN), or of a
+ * thread it is attached to (PROVISIONAL, as the focus is).
+ */
 DWORD WINAPI u32_GetCapture(void)
 {
     GuiCall call;
@@ -5562,8 +5575,7 @@ DWORD WINAPI u32_GetCapture(void)
     gui_gateway_enter(&call, GuiOpQuery);
 
     User32Desktop *state = user32_desktop();
-    const GuiWindow *window = user32_window(state->capture);
-    DWORD capture = window != NULL && window->owner_tid == call.context.tid ? state->capture : 0;
+    DWORD capture = shares_input(&call, user32_window(state->capture)) ? state->capture : 0;
 
     gui_gateway_leave(&call);
 
@@ -6095,11 +6107,16 @@ void user32_focus_activated(const GuiCall *call, uint32_t hwnd)
     }
 }
 
-bool user32_foreground_is_anothers(const GuiCall *call)
+bool user32_focus_is_settled(const GuiCall *call, uint32_t hwnd)
 {
-    uint32_t tid = owner_tid_of(user32_desktop()->active);
+    const User32Desktop *state = user32_desktop();
+    uint32_t tid = owner_tid_of(state->active);
 
-    return tid != 0 && tid != call->context.tid;
+    if (tid != 0 && tid != call->context.tid) {
+        return true;
+    }
+
+    return user32_activated_late(call, hwnd) && focus_within(hwnd, state->focus);
 }
 
 BOOL WINAPI u32_SetForegroundWindow(DWORD hWnd)

@@ -571,6 +571,9 @@ void user32_queue_changed(uint32_t tid);
  */
 void user32_notify(const GuiWindow *window, uint32_t message, uint32_t wparam, uint32_t lparam);
 
+/** @brief Whether a window is being told by such a message that it was activated */
+bool user32_activated_late(const GuiCall *call, uint32_t hwnd);
+
 /**
  * @brief Stop every timer a window has and drop what was posted to it, which die with it
  */
@@ -690,13 +693,15 @@ void user32_set_focus(const GuiCall *call, uint32_t hwnd);
 void user32_focus_activated(const GuiCall *call, uint32_t hwnd);
 
 /*
- * Whether the foreground is another thread's. A thread told that its window is
- * active answers once it runs, when that may be so. On Windows 95 it gives the
- * window the focus all the same: each thread has a focus of its own, and the
- * keyboard goes by that of the one in front. Here all share one, which such an
- * answer has to leave alone.
+ * Whether an activated window leaves the focus alone when it answers, which a
+ * thread does once it runs. Another thread's window may be in front by then. On
+ * Windows 95 the late one takes the focus all the same: each thread has one of
+ * its own, and the keyboard goes by that of the one in front. Here all share
+ * one. Attached threads share one there too, but there the first window has
+ * answered before the next is activated. And the thread that activated the
+ * window may have put the focus in it since (ADR-666).
  */
-bool user32_foreground_is_anothers(const GuiCall *call);
+bool user32_focus_is_settled(const GuiCall *call, uint32_t hwnd);
 
 /* The window that takes the foreground when the active one @p leaving gives it up, or 0. */
 uint32_t user32_next_active(uint32_t leaving);
@@ -765,6 +770,24 @@ void user32_hot_keys_forget_thread(uint32_t tid);
 
 /** @brief How many hot keys there are */
 uint32_t user32_hot_keys_live(void);
+
+/** @brief Where attached threads are kept: frames of @p allocator, while there are any */
+void user32_attachments_init(PhysAllocator *allocator);
+
+/** @brief The thread whose input a thread shares: itself, unless it is attached (ADR-666) */
+uint32_t user32_input_of(uint32_t tid);
+
+/** @brief Whether two threads share one focus, active window, capture and cursor */
+bool user32_same_input(uint32_t tid, uint32_t other);
+
+/** @brief Take a thread that ends out of what it was attached to */
+void user32_attachments_forget(uint32_t tid);
+
+/** @brief How many pairs of threads are attached */
+uint32_t user32_attachments_live(void);
+
+/** @brief Whether a thread has used the window system, so that it has a queue */
+bool user32_thread_has_queue(uint32_t tid);
 
 /* What a shell hook's message says happened (WH_SHELL's codes). */
 #define HSHELL_WINDOWCREATED 1U

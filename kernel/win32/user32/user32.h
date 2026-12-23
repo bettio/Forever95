@@ -339,7 +339,8 @@ extern "C" {
     X(GetWindowContextHelpId)                                                                      \
     X(DrawTextW)                                                                                   \
     X(RegisterHotKey)                                                                              \
-    X(UnregisterHotKey)
+    X(UnregisterHotKey)                                                                            \
+    X(AttachThreadInput)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_LoadCursorFromFileA(const char *lpFileName);
@@ -509,6 +510,7 @@ BOOL WINAPI u32_EnumDisplaySettingsA(const char *lpszDeviceName, DWORD iModeNum,
 BOOL WINAPI u32_PostThreadMessageA(DWORD idThread, DWORD Msg, DWORD wParam, DWORD lParam);
 BOOL WINAPI u32_RegisterHotKey(DWORD hWnd, LONG id, UINT fsModifiers, UINT vk);
 BOOL WINAPI u32_UnregisterHotKey(DWORD hWnd, LONG id);
+BOOL WINAPI u32_AttachThreadInput(DWORD idAttach, DWORD idAttachTo, BOOL fAttach);
 BOOL WINAPI u32_WaitMessage(void);
 BOOL WINAPI u32_SetMessageQueue(LONG cMessagesMax);
 DWORD WINAPI u32_ReuseDDElParam(DWORD lParam, DWORD msgIn, DWORD msgOut, DWORD uiLo, DWORD uiHi);
@@ -844,7 +846,7 @@ uint32_t user32_clipboard_owner(void);
 bool user32_clipboard_open(void);
 
 /** @brief How many kinds of window-system object user32_live_kinds names */
-#define USER32_LIVE_KINDS 21
+#define USER32_LIVE_KINDS 22
 
 /** @brief One kind of window-system object, and how many of it exist */
 typedef struct User32LiveKind

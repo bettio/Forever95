@@ -109,6 +109,8 @@ typedef struct GuiQueue
     GuiCaret caret;
     /* And one cursor: what SetCursor set last, which GetCursor answers (Q37ICON setcursor). */
     uint32_t cursor;
+    /* The window being told that another thread activated it, some time ago, or 0. */
+    uint32_t activated_late;
     /*
      * GetQueueStatus's QS_ kinds that came since the thread last looked at
      * its queue, and the kinds it held then (run 11's Q98WAIT2).

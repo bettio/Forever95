@@ -155,7 +155,7 @@ uint32_t user32_set_cursor(const GuiCall *call, uint32_t cursor)
     }
     previous = *mine;
     *mine = cursor;
-    if (pointer_tid == 0 || pointer_tid == call->context.tid) {
+    if (pointer_tid == 0 || user32_same_input(pointer_tid, call->context.tid)) {
         show(cursor);
     }
 
@@ -435,7 +435,10 @@ uint32_t user32_edit_cursor(const GuiCall *call, uint32_t hwnd, uint32_t wparam,
     return answer;
 }
 
-/* The caller's own cursor, which the screen shows while the pointer is the caller's. */
+/*
+ * The caller's own cursor, or that of the thread it is attached to, which the
+ * screen shows while the pointer is theirs.
+ */
 DWORD WINAPI u32_SetCursor(DWORD hCursor)
 {
     GuiCall call;
@@ -449,7 +452,11 @@ DWORD WINAPI u32_SetCursor(DWORD hCursor)
     return previous;
 }
 
-/* The cursor the caller set last, wherever the pointer is (Q37ICON h_desktop). */
+/*
+ * The cursor the caller set last, wherever the pointer is (Q37ICON
+ * h_desktop): for a thread attached to another, the one of that thread, which
+ * is how a program asks what the pointer looks like over another's window.
+ */
 DWORD WINAPI u32_GetCursor(void)
 {
     GuiCall call;

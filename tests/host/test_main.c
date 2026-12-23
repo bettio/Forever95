@@ -85,6 +85,7 @@ static const Suite suites[] = {
     {"gui_hook", test_gui_hook},
     {"gui_table", test_gui_table},
     {"gui_hot_key", test_gui_hot_key},
+    {"gui_attach", test_gui_attach},
     {"gui_clipboard", test_gui_clipboard},
     {"file_title", test_file_title},
     {"ddraw_format", test_ddraw_format},

@@ -569,8 +569,8 @@ DWORD WINAPI u32_GetForegroundWindow(void)
  * is the caller's active window before, or NULL. A child changes nothing,
  * and NULL gives the activation to the window that would have it next
  * (Q113ACT given_child, given_null). Another thread's window is refused
- * (PROVISIONAL until Q29BASE), and NULL does not leave the program
- * (PROVISIONAL).
+ * (PROVISIONAL until Q29BASE) unless the two are attached, and NULL does not
+ * leave the program (PROVISIONAL).
  */
 DWORD WINAPI u32_SetActiveWindow(DWORD hWnd)
 {
@@ -582,7 +582,7 @@ DWORD WINAPI u32_SetActiveWindow(DWORD hWnd)
     User32Desktop *state = user32_desktop();
     const GuiWindow *active = user32_window(state->active);
 
-    if (active != NULL && active->owner_tid == call.context.tid) {
+    if (active != NULL && user32_same_input(active->owner_tid, call.context.tid)) {
         before = state->active;
     }
     if (hWnd == 0 && before != 0) {
@@ -591,8 +591,8 @@ DWORD WINAPI u32_SetActiveWindow(DWORD hWnd)
 
     const GuiWindow *window = user32_window(hWnd);
 
-    if (window != NULL && window->owner_tid == call.context.tid && !is_child(window) &&
-        hWnd != state->active) {
+    if (window != NULL && user32_same_input(window->owner_tid, call.context.tid) &&
+        !is_child(window) && hWnd != state->active) {
         user32_activate(&call, hWnd, WA_ACTIVE);
     }
 

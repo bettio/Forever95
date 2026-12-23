@@ -1,0 +1,24 @@
+LIBRARY USER32.dll
+EXPORTS
+AttachThreadInput@12
+CreateDialogIndirectParamA@20
+CreateWindowExA@48
+DefWindowProcA@16
+DispatchMessageA@4
+FindWindowA@8
+GetActiveWindow@0
+GetCapture@0
+GetCursor@0
+GetDlgItem@8
+GetFocus@0
+GetWindow@8
+LoadCursorA@8
+PeekMessageA@20
+RegisterClassA@4
+ReleaseCapture@0
+SendMessageA@16
+SetActiveWindow@4
+SetCapture@4
+SetCursor@4
+SetFocus@4
+SetForegroundWindow@4
