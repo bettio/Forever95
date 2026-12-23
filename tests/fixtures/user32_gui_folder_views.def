@@ -9,3 +9,6 @@ GetWindowLongA@8
 SendMessageA@16
 PostMessageA@16
 mouse_event@20
+SetWindowPos@28
+SetForegroundWindow@4
+GetScrollPos@8

@@ -88,6 +88,12 @@ __declspec(dllimport) void *__stdcall CreatePropertySheetPageA(const PROPSHEETPA
 
 #define WM_INITDIALOG 0x0110U
 #define WM_NOTIFY 0x004EU
+#define WM_HSCROLL 0x0114U
+#define WM_MOUSEWHEEL 0x020AU
+#define MK_SHIFT 0x0004U
+#define TB_THUMBPOSITION 4U
+/* WM_MOUSEWHEEL's wParam for a turn. */
+#define TURN(by) ((unsigned int) (unsigned short) (by) << 16)
 #define WM_TIMER 0x0113U
 #define WM_USER 0x0400U
 #define PSP_DLGINDIRECT 0x0001UL
@@ -157,6 +163,11 @@ static const unsigned short second_template[] = {
 static int told[PAGES][4];
 /* What a page answers PSN_KILLACTIVE: nonzero keeps it shown. */
 static long refuse;
+/* What its slider told a page: how often, and the last wParam. */
+static int slid;
+static unsigned int slid_to;
+/* The turns of the wheel a slider left to its page. */
+static int turned;
 static void *page_windows[PAGES];
 
 static long __stdcall page_procedure(void *window, unsigned int message, unsigned int wparam,
@@ -189,7 +200,13 @@ static long __stdcall page_procedure(void *window, unsigned int message, unsigne
         PostMessageA(GetParent(window), PSM_PRESSBUTTON, PSBTN_OK, 0);
         return 1;
     }
-    (void) wparam;
+    if (message == WM_HSCROLL) {
+        slid++;
+        slid_to = wparam;
+    }
+    if (message == WM_MOUSEWHEEL) {
+        turned++;
+    }
 
     return 0;
 }
@@ -347,6 +364,33 @@ void mainCRTStartup(void)
             channel.bottom == 13 && SendMessageA(bar, TBM_GETPOS, 0, 0) == 0 &&
             SendMessageA(bar, TBM_GETPAGESIZE, 0, 0) == 5) {
             checks |= APP_SHEET_TRACKBAR;
+        }
+    }
+
+    /*
+     * The wheel over it (PROVISIONAL): a position a notch, two parts of one a notch, told
+     * once; held at its ends, where nothing is told; the page's with Shift.
+     */
+    {
+        void *bar = GetDlgItem(page_windows[0], 1202);
+        int near;
+        int parts;
+        int away;
+
+        slid = 0;
+        near = SendMessageA(bar, WM_MOUSEWHEEL, TURN(-240), 0) == 1 && slid == 1 &&
+               slid_to == (2U << 16 | TB_THUMBPOSITION) &&
+               SendMessageA(bar, TBM_GETPOS, 0, 0) == 2;
+        CALL(SendMessageA(bar, WM_MOUSEWHEEL, TURN(60), 0));
+        parts = slid == 1 && SendMessageA(bar, WM_MOUSEWHEEL, TURN(60), 0) == 1 && slid == 2 &&
+                slid_to == (1U << 16 | TB_THUMBPOSITION);
+        CALL(SendMessageA(bar, WM_MOUSEWHEEL, TURN(360), 0));
+        away = slid == 3 && SendMessageA(bar, TBM_GETPOS, 0, 0) == 0 &&
+               SendMessageA(bar, WM_MOUSEWHEEL, TURN(120), 0) == 1 && slid == 3;
+        turned = 0;
+        CALL(SendMessageA(bar, WM_MOUSEWHEEL, TURN(-120) | MK_SHIFT, 0));
+        if (near && parts && away && turned == 1 && SendMessageA(bar, TBM_GETPOS, 0, 0) == 0) {
+            checks |= APP_SHEET_WHEEL;
         }
     }
 

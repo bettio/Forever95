@@ -588,6 +588,7 @@ typedef struct
 #define SPI_SETDESKPATTERN 21U
 #define SPI_SETMINIMIZEDMETRICS 44U
 /* Introduced in Windows NT 4.0; not in Windows 95. */
+#define SPI_GETWHEELSCROLLLINES 104U
 #define SPI_SETWHEELSCROLLLINES 105U
 #define ARW_BOTTOMLEFT 0
 #define ARW_HIDE 8

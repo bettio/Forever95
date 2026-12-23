@@ -18,7 +18,8 @@
  * bytes; Refresh finds a file made meanwhile; My Computer, opened from the
  * desktop, shows " (C:)" as a Local Disk with its sizes under Name 120, Type
  * 150, Total Size and Free Space 90, and its free space and capacity when
- * selected. The windows are asked with pointers into a shared mapping, and
+ * selected. The wheel scrolls a folder's window. The windows are asked with
+ * pointers into a shared mapping, and
  * the commands sent as the menus give them. It reports what it found in its
  * exit status (ADR-029).
  */
@@ -106,6 +107,10 @@ __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg,
                                                  unsigned int wParam, long lParam);
 __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
                                                  long lParam);
+__declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
+                                                 int cx, int cy, unsigned int uFlags);
+__declspec(dllimport) int __stdcall SetForegroundWindow(void *hWnd);
+__declspec(dllimport) int __stdcall GetScrollPos(void *hWnd, int nBar);
 __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned long dx,
                                                  unsigned long dy, unsigned long dwData,
                                                  unsigned long dwExtraInfo);
@@ -127,7 +132,10 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
 #define MOUSEEVENTF_MOVE 0x0001UL
 #define MOUSEEVENTF_LEFTDOWN 0x0002UL
 #define MOUSEEVENTF_LEFTUP 0x0004UL
+#define MOUSEEVENTF_WHEEL 0x0800UL
 #define MOUSEEVENTF_ABSOLUTE 0x8000UL
+#define SWP_NOZORDER 0x0004U
+#define SB_VERT 1
 #define LVM_GETITEMCOUNT 0x1004U
 #define LVM_GETCOLUMNWIDTH 0x101DU
 #define LVM_SETITEMSTATE 0x102BU
@@ -476,6 +484,45 @@ static unsigned long check_styles(void)
     return 0;
 }
 
+/*
+ * A notch of the wheel for a folder's window too low for its rows: they move,
+ * since their list has the focus, wherever the pointer is (ADR-634).
+ */
+static unsigned long check_wheel(void)
+{
+    void *window = FindWindowA(CABINET, "Fold");
+    void *list = list_of(window);
+    RECT rect;
+
+    if (list == 0) {
+        return 0;
+    }
+    SendMessageA(window, WM_COMMAND, COMMAND_DETAILS, 0);
+    SetWindowPos(window, 0, 40, 40, 300, 150, SWP_NOZORDER);
+    SetForegroundWindow(window);
+    /* The window lays its list out on its own thread, a moment later. */
+    for (unsigned long waited = 0; !GetWindowRect(list, &rect) || rect.bottom > 190;
+         waited += POLL_MS) {
+        if (waited >= WAIT_MS) {
+            return 0;
+        }
+        Sleep(POLL_MS);
+    }
+    if (GetScrollPos(list, SB_VERT) != 0) {
+        return 0;
+    }
+    /* A click in a corner of the list gives it the focus; the pointer then goes to the desktop. */
+    click(rect.left + 3, rect.bottom - 5);
+    mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE, 65000, 40000, 0, 0);
+    mouse_event(MOUSEEVENTF_WHEEL, 0, 0, (unsigned long) -120, 0);
+    for (unsigned long waited = 0; waited < WAIT_MS && GetScrollPos(list, SB_VERT) == 0;
+         waited += POLL_MS) {
+        Sleep(POLL_MS);
+    }
+
+    return GetScrollPos(list, SB_VERT) > 0 ? APP_FOLDER_VIEWS_WHEEL : 0;
+}
+
 void mainCRTStartup(void)
 {
     static char command[] = "SHELL.EXE";
@@ -498,6 +545,7 @@ void mainCRTStartup(void)
     checks |= check_fold();
     checks |= check_drives();
     checks |= check_styles();
+    checks |= check_wheel();
 
     TerminateProcess(shell.hProcess, 0);
     WaitForSingleObject(shell.hProcess, WAIT_MS);

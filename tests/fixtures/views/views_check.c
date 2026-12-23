@@ -19,6 +19,7 @@
 #include "views.h"
 
 #include "app_checks.h"
+#include "wheel.h"
 
 #define WM_NCHITTEST 0x0084U
 #define HTBOTTOMRIGHT 17
@@ -69,9 +70,14 @@ static volatile UINT heard_changed_kind;
 static volatile int heard_command;
 static volatile int heard_tips;
 static volatile int heard_tip_command;
+/* The turns of the wheel a list left to the frame. */
+static volatile int heard_turns;
 
 static LRESULT WINAPI frame_procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
+    if (message == WM_MOUSEWHEEL) {
+        heard_turns++;
+    }
     if (message == WM_COMMAND) {
         heard_command = (int) (wparam & 0xFFFF);
         return 0;
@@ -955,6 +961,114 @@ static void across(HINSTANCE instance, HWND frame)
     ExitProcess(APP_CHECKS_STATUS(checks));
 }
 
+static BOOL turned(HWND list, int by)
+{
+    return SendMessageA(list, WM_MOUSEWHEEL, (WPARAM) ((DWORD) by << 16), 0) == 1;
+}
+
+static int across_or_down(HWND list, int bar)
+{
+    SCROLLINFO info;
+
+    info.cbSize = sizeof(info);
+    info.fMask = SIF_ALL;
+    info.nPos = -1;
+
+    return GetScrollInfo(list, bar, &info) ? info.nPos : -1;
+}
+
+static HWND wheel_list(HINSTANCE instance, HWND frame, unsigned long view, int height)
+{
+    HWND list = CreateWindowExA(0, "SysListView32", "", (FOLDER_STYLE & ~LVS_TYPEMASK) | view, 0, 0,
+                                WIDTH, height, frame, (HMENU) 11, instance, 0);
+    HICON icon = LoadIconA(0, (const char *) 32512);
+    char name[16];
+
+    for (int index = 0; index < ITEMS; index++) {
+        wsprintfA(name, "Item %d", index);
+        listview_add(list, name, icon, index);
+    }
+
+    return list;
+}
+
+/*
+ * The wheel over each view (PROVISIONAL): three halves of a 75 pixel cell a
+ * notch in icons, held where they end, and one where no more than two fit;
+ * three rows in details; whole columns across in a list; nothing on the
+ * desktop, which has no bar. Every turn is answered 1, but one with Ctrl held,
+ * which the parent hears.
+ */
+static void wheel(HINSTANCE instance, HWND frame)
+{
+    unsigned long checks = 0;
+    HWND icons = wheel_list(instance, frame, LVS_ICON, HEIGHT);
+    HWND low = wheel_list(instance, frame, LVS_ICON, 100);
+    HWND details = wheel_list(instance, frame, LVS_REPORT, HEIGHT);
+    HWND names = wheel_list(instance, frame, LVS_LIST, 100);
+    HWND still = CreateWindowExA(0, "SysListView32", "", DESKTOP_STYLE, 0, 0, WIDTH, HEIGHT, frame,
+                                 (HMENU) 12, instance, 0);
+    LV_COLUMN column;
+    RECT first;
+    RECT next;
+
+    if (turned(icons, -120) && across_or_down(icons, SB_VERT) == 111 && turned(icons, -240) &&
+        across_or_down(icons, SB_VERT) == 333 && turned(icons, 120) &&
+        across_or_down(icons, SB_VERT) == 222 && turned(icons, 1200) &&
+        across_or_down(icons, SB_VERT) == 0 && turned(icons, -60) &&
+        across_or_down(icons, SB_VERT) == 0 && turned(icons, -60) &&
+        across_or_down(icons, SB_VERT) == 111 &&
+        SendMessageA(icons, LVM_GETSELECTEDCOUNT, 0, 0) == 0) {
+        checks |= APP_VIEWS_WHEEL_ICONS;
+    }
+    if (turned(low, -120) && across_or_down(low, SB_VERT) == 37) {
+        checks |= APP_VIEWS_WHEEL_PAGE;
+    }
+
+    column.mask = LVCF_FMT | LVCF_WIDTH | LVCF_TEXT;
+    column.fmt = LVCFMT_LEFT;
+    column.cx = 120;
+    column.pszText = "Column";
+    column.cchTextMax = 0;
+    column.iSubItem = 0;
+    SendMessageA(details, LVM_INSERTCOLUMNA, 0, (LPARAM) &column);
+    if (turned(details, -120) && across_or_down(details, SB_VERT) == 3 * 17) {
+        checks |= APP_VIEWS_WHEEL_DETAILS;
+    }
+
+    /* The first two items of a column, and the first of the next: a column is their distance. */
+    first.left = LVIR_BOUNDS;
+    SendMessageA(names, LVM_GETITEMRECT, 0, (LPARAM) &first);
+    if (turned(names, -120) && across_or_down(names, SB_VERT) <= 0) {
+        int width = first.right - first.left;
+        int fit = WIDTH / width;
+        int by = fit > 3 ? 3 : (fit > 2 ? fit - 1 : 1);
+
+        next.left = LVIR_BOUNDS;
+        SendMessageA(names, LVM_GETITEMRECT, 0, (LPARAM) &next);
+        if (across_or_down(names, SB_HORZ) == by * width && next.left == -by * width) {
+            checks |= APP_VIEWS_WHEEL_LIST;
+        }
+    }
+
+    /* An icon put below the desktop's edge is no reason to scroll there. */
+    listview_add(still, "Item", LoadIconA(0, (const char *) 32512), 0);
+    SendMessageA(still, LVM_SETITEMPOSITION, 0, at_point(21, 400));
+    first.left = LVIR_BOUNDS;
+    SendMessageA(still, LVM_GETITEMRECT, 0, (LPARAM) &first);
+    heard_turns = 0;
+    if (turned(still, -120) &&
+        rect_is(still, 0, LVIR_BOUNDS, first.left, first.top, first.right, first.bottom) &&
+        heard_turns == 0) {
+        SendMessageA(icons, WM_MOUSEWHEEL, (WPARAM) ((DWORD) -120 << 16 | MK_CONTROL), 0);
+        if (heard_turns == 1 && across_or_down(icons, SB_VERT) == 111) {
+            checks |= APP_VIEWS_WHEEL_LEFT;
+        }
+    }
+    DestroyWindow(frame);
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}
+
 /*
  * Lists on three threads at once, eight a thread three times over, more than
  * the eight the views once kept for a whole process: each made, filled, lined
@@ -1169,6 +1283,9 @@ void WinMainCRTStartup(void)
     }
     if (has_word("/across")) {
         across(instance, frame);
+    }
+    if (has_word("/wheel")) {
+        wheel(instance, frame);
     }
 
     HWND folder = CreateWindowExA(0, "SysListView32", "", FOLDER_STYLE, 0, 0, WIDTH, HEIGHT, frame,

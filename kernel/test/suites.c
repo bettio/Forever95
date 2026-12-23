@@ -282,6 +282,7 @@
 #define GUI_VIEWS_STATUS_SUITE "gui.views_status"
 #define GUI_VIEWS_TOOLBAR_SUITE "gui.views_toolbar"
 #define GUI_VIEWS_ACROSS_SUITE "gui.views_across"
+#define GUI_VIEWS_WHEEL_SUITE "gui.views_wheel"
 #define GUI_VIEWS_TABS_SUITE "gui.views_tabs"
 #define GUI_DESKTOP_FILES_SUITE "gui.desktop_files"
 #define GUI_TRAY_PROTOCOL_SUITE "gui.tray_protocol"
@@ -4937,6 +4938,7 @@ static void run_comctl32_sheet_suite(const SuiteContext *context)
         {"sheet_pages", APP_SHEET_PAGES},
         {"sheet_apply", APP_SHEET_APPLY},
         {"sheet_trackbar", APP_SHEET_TRACKBAR},
+        {"sheet_wheel", APP_SHEET_WHEEL},
         {"sheet_updown", APP_SHEET_UPDOWN},
         {"sheet_ended", APP_SHEET_ENDED},
         {"sheet_modal", APP_SHEET_MODAL},
@@ -7547,6 +7549,7 @@ static void run_folder_views_checks(const SuiteContext *context)
         {"folder_views_refresh", APP_FOLDER_VIEWS_REFRESH},
         {"folder_views_drives", APP_FOLDER_VIEWS_DRIVES},
         {"folder_views_styles", APP_FOLDER_VIEWS_STYLES},
+        {"folder_views_wheel", APP_FOLDER_VIEWS_WHEEL},
     };
 
     run_volume_checks(context, views_checks, sizeof(views_checks) / sizeof(views_checks[0]), 2,
@@ -8013,6 +8016,20 @@ static void run_views_across_checks(const SuiteContext *context)
 
     run_self_checking_application(context, across_checks,
                                   sizeof(across_checks) / sizeof(across_checks[0]));
+}
+
+static void run_views_wheel_checks(const SuiteContext *context)
+{
+    static const AppCheck wheel_checks[] = {
+        {"views_wheel_icons", APP_VIEWS_WHEEL_ICONS},
+        {"views_wheel_page", APP_VIEWS_WHEEL_PAGE},
+        {"views_wheel_details", APP_VIEWS_WHEEL_DETAILS},
+        {"views_wheel_list", APP_VIEWS_WHEEL_LIST},
+        {"views_wheel_left", APP_VIEWS_WHEEL_LEFT},
+    };
+
+    run_self_checking_application(context, wheel_checks,
+                                  sizeof(wheel_checks) / sizeof(wheel_checks[0]));
 }
 
 static void run_views_tabs_checks(const SuiteContext *context)
@@ -15756,6 +15773,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_views_tabs_checks(context);
     } else if (strcmp(name, GUI_VIEWS_ACROSS_SUITE) == 0) {
         run_views_across_checks(context);
+    } else if (strcmp(name, GUI_VIEWS_WHEEL_SUITE) == 0) {
+        run_views_wheel_checks(context);
     } else if (strcmp(name, GUI_DESKTOP_FILES_SUITE) == 0) {
         run_desktop_files_checks(context);
     } else if (strcmp(name, GUI_TRAY_PROTOCOL_SUITE) == 0) {

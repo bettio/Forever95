@@ -2584,6 +2584,13 @@
 #define APP_VIEWS_ACROSS_LIST 0x0002
 #define APP_VIEWS_ACROSS_CHANGED 0x0004
 
+/* gui.views_wheel: how far the wheel takes each of the list's views (ADR-634). */
+#define APP_VIEWS_WHEEL_ICONS 0x0001
+#define APP_VIEWS_WHEEL_PAGE 0x0002
+#define APP_VIEWS_WHEEL_DETAILS 0x0004
+#define APP_VIEWS_WHEEL_LIST 0x0008
+#define APP_VIEWS_WHEEL_LEFT 0x0010
+
 /* The gui.views_tabs test: the task band's buttons' width. */
 #define APP_VIEWS_TABS_WIDTH 0x0001
 
@@ -2730,6 +2737,7 @@
 #define APP_FOLDER_VIEWS_REFRESH 0x0040
 #define APP_FOLDER_VIEWS_DRIVES 0x0080
 #define APP_FOLDER_VIEWS_STYLES 0x0100
+#define APP_FOLDER_VIEWS_WHEEL 0x0200
 
 /* gui.folder_streams, one bit per check of what SHELL.EXE's folder windows keep (ADR-227). */
 #define APP_FOLDER_STREAMS_KEPT 0x0001
@@ -3122,6 +3130,7 @@
 #define APP_SHEET_TABS 0x0200
 #define APP_SHEET_BY_HANDLE 0x0400
 #define APP_SHEET_CANCEL 0x0800
+#define APP_SHEET_WHEEL 0x1000
 
 /* gui.display_properties, one bit per check of Display Properties driven by hand (ADR-408). */
 #define APP_DPROPS_OPENED 0x0001

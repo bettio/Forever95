@@ -25,6 +25,7 @@
 #include "views.h"
 
 #include "icon_layout.h"
+#include "wheel.h"
 
 #define SM_CXVSCROLL 2
 #define VK_END 0x23
@@ -83,6 +84,7 @@
 #define WM_CREATE 0x0001U
 #define WM_STYLECHANGED 0x007DU
 #define WM_HSCROLL 0x0114U
+#define WS_HSCROLL 0x00100000UL
 #define DT_SINGLELINE 0x0020U
 #define DT_VCENTER 0x0004U
 #define WM_ERASEBKGND 0x0014U
@@ -660,6 +662,52 @@ static void scroll_across_by_bar(ListView *list, UINT code)
     default:
         break;
     }
+}
+
+/*
+ * The wheel moves the view and leaves the selection where it is: by rows in
+ * details, by half a cell of the grid in the icon views, and across, by
+ * columns, in a list, which has no bar to go down by. A notch is as many of
+ * those as SystemParametersInfoA says, but one of the ones in sight stays; a
+ * view with no bar stays too. The answer is 1 whatever moved, so no parent
+ * hears of it (PROVISIONAL).
+ * Introduced in Windows NT 4.0; not in Windows 95.
+ */
+static LRESULT turn(ListView *list, WPARAM wparam, LPARAM lparam)
+{
+    static int left;
+    LONG style = GetWindowLongA(list->window, -16);
+    BOOL down = (style & WS_VSCROLL) != 0;
+    UINT lines = 0;
+    RECT client;
+    int page;
+    int step;
+    int most;
+    int by;
+
+    if (wheel_is_the_parents(wparam)) {
+        return DefWindowProcA(list->window, WM_MOUSEWHEEL, wparam, lparam);
+    }
+
+    GetClientRect(list->window, &client);
+    page = down ? client.bottom : client.right;
+    step = ICON_LAYOUT_GRID / 2;
+    if (view_of(list) == LVS_REPORT) {
+        page = down ? client.bottom - REPORT_ROW : client.right;
+        step = down ? REPORT_ROW : LIST_LINE;
+    } else if (view_of(list) == LVS_LIST) {
+        step = list_column(list);
+    }
+    most = page / step > 2 ? page / step - 1 : 1;
+    SystemParametersInfoA(SPI_GETWHEELSCROLLLINES, 0, &lines, 0);
+    by = wheel_notches(wparam, &left) * (lines < (UINT) most ? (int) lines : most) * step;
+    if (down) {
+        scroll_to(list, list->scroll + by);
+    } else if ((style & WS_HSCROLL) != 0) {
+        scroll_across_to(list, list->scroll_x + by);
+    }
+
+    return 1;
 }
 
 /* Scrolled just enough for an item to be wholly in sight, as LVM_ENSUREVISIBLE asks. */
@@ -1765,6 +1813,8 @@ static LRESULT WINAPI list_procedure(HWND window, UINT message, WPARAM wparam, L
     case WM_HSCROLL:
         scroll_across_by_bar(list, (UINT) (wparam & 0xFFFF));
         return 0;
+    case WM_MOUSEWHEEL:
+        return turn(list, wparam, lparam);
     case WM_NOTIFY:
         if (((const NMHDR *) lparam)->hwndFrom == list->header) {
             return header_told(list, (const NMHEADER *) lparam);

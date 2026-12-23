@@ -56,3 +56,4 @@ GetSystemMetrics@4
 IsWindow@4
 PostMessageA@16
 PaintDesktop@4
+SystemParametersInfoA@16

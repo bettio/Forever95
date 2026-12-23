@@ -23511,6 +23511,27 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The wheel over each view, as Windows NT 4.0's list has it (ADR-634).
+    forever95_add_qemu_test(
+        NAME gui.views_wheel
+        APP "${views_check_program}"
+        ARGS /wheel
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.views_wheel"
+            "CHECK: views_wheel_icons PASS"
+            "CHECK: views_wheel_page PASS"
+            "CHECK: views_wheel_details PASS"
+            "CHECK: views_wheel_list PASS"
+            "CHECK: views_wheel_left PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     forever95_add_qemu_test(
         NAME gui.views_header
         APP "${views_check_program}"
@@ -25176,6 +25197,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: folder_views_refresh PASS"
             "CHECK: folder_views_drives PASS"
             "CHECK: folder_views_styles PASS"
+            "CHECK: folder_views_wheel PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"
@@ -26916,6 +26938,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: sheet_pages PASS"
                 "CHECK: sheet_apply PASS"
                 "CHECK: sheet_trackbar PASS"
+                "CHECK: sheet_wheel PASS"
                 "CHECK: sheet_updown PASS"
                 "CHECK: sheet_ended PASS"
                 "CHECK: sheet_modal PASS"

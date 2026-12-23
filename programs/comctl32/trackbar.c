@@ -16,12 +16,14 @@
  * pixels less than the control high and pointing down, the ticks under it
  * where there is room. The parent's WM_CTLCOLORSTATIC brush is the
  * background. Each move is told as WM_HSCROLL, a drag's with TB_THUMBTRACK
- * and TB_THUMBPOSITION, and each ends with TB_ENDTRACK. Vertical bars, the
+ * and TB_THUMBPOSITION, and each ends with TB_ENDTRACK, but for the wheel's,
+ * which is told once. Vertical bars, the
  * selection range and tooltips are not built (PROVISIONAL: nothing of ours
  * uses them).
  */
 
 #include "comctl32.h"
+#include "wheel.h"
 
 #define TBM_GETPOS (WM_USER_TRACKBAR + 0)
 #define TBM_GETRANGEMIN (WM_USER_TRACKBAR + 1)
@@ -327,6 +329,28 @@ static void press(Trackbar *bar, int x, int y)
     tell(bar, TB_ENDTRACK, 0);
 }
 
+/*
+ * The wheel moves the thumb a position a notch, to the lower end away from the
+ * hand, and tells where it went as a thumb let go there does; 1 is the answer
+ * whatever moved (PROVISIONAL).
+ * Introduced in Windows NT 4.0; not in Windows 95.
+ */
+static LRESULT turn(Trackbar *bar, WPARAM wparam, LPARAM lparam)
+{
+    static int left;
+    int before = bar->position;
+
+    if (wheel_is_the_parents(wparam)) {
+        return DefWindowProcA(bar->window, WM_MOUSEWHEEL, wparam, lparam);
+    }
+    move_to(bar, bar->position + wheel_notches(wparam, &left));
+    if (bar->position != before) {
+        tell(bar, TB_THUMBPOSITION, bar->position);
+    }
+
+    return 1;
+}
+
 static LRESULT range_message(Trackbar *bar, UINT message, WPARAM wparam, LPARAM lparam)
 {
     switch (message) {
@@ -443,6 +467,8 @@ static LRESULT WINAPI trackbar_procedure(HWND window, UINT message, WPARAM wpara
             tell(bar, TB_ENDTRACK, 0);
         }
         return 0;
+    case WM_MOUSEWHEEL:
+        return turn(bar, wparam, lparam);
     case WM_LBUTTONDOWN:
         press(bar, (short) LOWORD(lparam), (short) HIWORD(lparam));
         return 0;
