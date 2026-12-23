@@ -88,6 +88,7 @@ bool dpmi_lay(Vm *vm)
     code[DPMI_AT_REAL_CRITICAL + 1U - DPMI_AT_ENTRY] = OPCODE_IRET;
     code[DPMI_AT_REAL_MOUSE + 1U - DPMI_AT_ENTRY] = OPCODE_RETF;
     code[DPMI_AT_CALLBACK + 1U - DPMI_AT_ENTRY] = OPCODE_RETF;
+    code[DPMI_AT_VENDOR + 1U - DPMI_AT_ENTRY] = OPCODE_RETF;
 
     return cpu_low_write(vm, DOS_STUB_SEGMENT, DPMI_AT_ENTRY, code, sizeof(code));
 }
@@ -393,6 +394,8 @@ bool dpmi_halt(Dpmi *dpmi, Vm *vm, GuestRegs *regs, cpu_next_t *next_out)
         dpmi_state_call(vm, regs);
     } else if (at == DPMI_AT_SWITCH && dpmi->client != NULL) {
         *next_out = dpmi_raw_switch(dpmi, vm, regs);
+    } else if (at == DPMI_AT_VENDOR && !real) {
+        dpmi_vendor_call(regs);
     } else if (!real) {
         return dpmi_stub(dpmi, vm, at, regs, next_out) ||
                dpmi_fault_stub(dpmi, vm, at, regs, next_out);

@@ -6,7 +6,8 @@
 
 /*
  * QUIET: what a PC takes and does not answer. INT 28h, which a program calls
- * while it waits for a key, is an IRET in DOS. A video BIOS without VESA's
+ * while it waits for a key, is an IRET in DOS, which gives AL 0 for a function
+ * past its last one. A video BIOS without VESA's
  * calls, or a Hercules card's, leaves the registers a program asks with as
  * they came, which is how the program can tell; Windows 95's box answers
  * 4F00h, with modes ours does not have yet. The coprocessor's ports F0h and
@@ -41,6 +42,8 @@ static void asked(const char *tag, BYTE vector, WORD ax)
 int dos_main(void)
 {
     asked("28", 0x28, 0x1111);
+    asked("7455", 0x21, 0x7455);
+    asked("ff88", 0x21, 0xFF88);
     asked("4f00", 0x10, 0x4F00);
     asked("ef00", 0x10, 0xEF00);
     dos_out(0xF0, 0);

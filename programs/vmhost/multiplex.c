@@ -19,6 +19,10 @@
  * it is absent, as where there is no host. Any other call is DOS's, which says
  * it is not built.
  *
+ * D3INFO's: a critical section entered and left (1681h, 1682h), which holds
+ * nothing up here, since no other program shares the box; and no device with
+ * an entry point of its own (1684h), where Windows 95 has some.
+ *
  * A program that takes the close command (168Fh DX=0001, AX=0000 back) asks
  * now and then whether its window's close box was used (DH=01): AX=0000 once
  * it was, AX unchanged until then; it says it will end (DH=02) or that it
@@ -367,9 +371,17 @@ multiplex_call_t multiplex_call(DosMultiplex *multiplex, Vm *vm, GuestRegs *regs
     case 0x1680:
         set_word(&regs->eax, 0x1600);
         return MultiplexIdle;
+    case 0x1681:
+    case 0x1682:
+        set_word(&regs->eax, 0x1600);
+        return MultiplexAnswered;
     case 0x1683:
         set_word(&regs->eax, 0x1600);
         set_word(&regs->ebx, 0x0002);
+        return MultiplexAnswered;
+    case 0x1684:
+        regs->es = 0;
+        cpu_answer(vm, &regs->edi, 0);
         return MultiplexAnswered;
     case 0x4300:
         regs->eax = (regs->eax & ~0xFFU) | 0x80U;

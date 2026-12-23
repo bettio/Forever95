@@ -171,12 +171,32 @@ static void test_not_built(void)
     host_expect_u32("said once", recorded.stub_count, 1);
     host_expect_string("by its number", recorded.stubs[0], "DOS!INT21.26");
 
+    /* DOS has functions up to 73h; past them it says nothing but AL 0. */
+    regs.eax = 0x73FF;
+    int21(&regs);
+    host_expect_string("73h one of its own", recorded.stubs[1], "DOS!INT21.73");
+    regs.eax = 0x5900;
+    regs.ebx = 0;
+    int21(&regs);
+    host_expect_u32("whose failure 59h knows", regs.eax & 0xFFFF, 1);
+    for (uint32_t carry = 0; carry < 2; carry++) {
+        regs.eax = 0x74FF;
+        regs.eflags = (regs.eflags & ~CPU_FLAG_CARRY) | (carry != 0 ? CPU_FLAG_CARRY : 0U);
+        int21(&regs);
+        host_expect_u32("74h none", regs.eax, 0x7400);
+        host_expect_u32("CF as it was", regs.eflags & CPU_FLAG_CARRY, carry * CPU_FLAG_CARRY);
+    }
+    regs.eax = 0x5900;
+    int21(&regs);
+    host_expect_u32("no failure for 59h", regs.eax & 0xFFFF, 1);
+    host_expect_u32("nor said", recorded.stub_count, 2);
+
     regs.eax = 0x1234;
     host_expect("INT 10h goes on", vm.callouts->interrupt(&vm, 0x10, &regs) == CpuGoOn);
     host_expect_u32("nothing changed", regs.eax, 0x1234);
-    host_expect_string("said too", recorded.stubs[1], "DOS!INT10");
+    host_expect_string("said too", recorded.stubs[2], "DOS!INT10");
     vm.callouts->interrupt(&vm, 0x03, &regs);
-    host_expect_u32("INT 3 says nothing", recorded.stub_count, 2);
+    host_expect_u32("INT 3 says nothing", recorded.stub_count, 3);
     host_expect("INT 0 ends the program", vm.callouts->interrupt(&vm, 0x00, &regs) == CpuStop);
     host_expect("as a fault", dos.faulted && dos.fault_vector == 0);
 }

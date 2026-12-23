@@ -14,6 +14,9 @@
  * interrupt goes to real mode's handler, with real mode's segments: a pointer
  * it takes or gives is not a client's to use, on Windows 95 either (D3DOS:
  * INT 10h's 1130h, 1Bh and 4F00h).
+ *
+ * INT 2Fh's calls of Windows' own, 16xxh, answer a client as they do in real
+ * mode, and the extended memory driver's, 43xxh, do not answer it (D3INFO).
  */
 #include "dpmi_state.h"
 
@@ -26,6 +29,8 @@
 #define PSP_STACK 0x2EU
 /* What INT 21h pushes in all on its caller's stack: the registers, and the INT's own frame. */
 #define DOS_FRAME 24U
+/* Of Microsoft's extensions to DPMI: 1.0. */
+#define VENDOR_VERSION 0x0100U
 
 /*
  * Where DOS keeps its caller's stack, the PSP has real mode's in the area, as
@@ -54,7 +59,7 @@ static void pointer_answered(Dpmi *dpmi, Vm *vm, uint16_t *segment, uint32_t *re
         return;
     }
     if (client->low_selector == 0 && dpmi_selectors_take(dpmi, vm, 1, &client->low_selector) &&
-        !dpmi_describe(vm, client->low_selector, 0, LOW_LAST, DPMI_DATA, true)) {
+        !dpmi_describe(vm, client->low_selector, 0, LOW_LAST, DPMI_DATA, false)) {
         dpmi_selectors_give(dpmi, vm, client->low_selector, 1);
         client->low_selector = 0;
     }
@@ -216,9 +221,55 @@ static cpu_next_t mouse(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
     return dpmi_reflect(dpmi, vm, 0x33, regs);
 }
 
+/* INT 15h's C0h answers a table of the BIOS's, which a client reads as it does DOS's (D3INFO). */
+static cpu_next_t system_call(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
+{
+    cpu_next_t next;
+
+    if (((regs->eax >> 8) & 0xFFU) != 0xC0U || !served_here(dpmi, vm, 0x15, regs, &next)) {
+        return dpmi_reflect(dpmi, vm, 0x15, regs);
+    }
+    pointer_answered(dpmi, vm, &regs->es, &regs->ebx);
+
+    return next;
+}
+
+/* Whether DS:(E)SI names the extensions to DPMI that this file is about. */
+static bool vendor_named(Vm *vm, const GuestRegs *regs)
+{
+    static const char vendor[] = "MS-DOS";
+    char name[sizeof(vendor)];
+    bool same = cpu_read(vm, regs->ds, cpu_offset(vm, regs->esi), name, sizeof(name));
+
+    for (uint32_t at = 0; at < sizeof(name) && same; at++) {
+        same = name[at] == vendor[at];
+    }
+
+    return same;
+}
+
+/*
+ * The extensions' own two calls: their version, and a selector over the
+ * descriptor table. Microsoft's text lets a host refuse the second, and this
+ * one does: the table is the kernel's, and a program that wrote to it would
+ * pass by every check there is. PROVISIONAL: the version, never asked.
+ */
+void dpmi_vendor_call(GuestRegs *regs)
+{
+    bool version = (regs->eax & DPMI_WORD) == 0;
+
+    if (version) {
+        dos_set_word(&regs->eax, VENDOR_VERSION);
+    }
+    regs->eflags = (regs->eflags & ~(uint32_t) CPU_FLAG_CARRY) | (version ? 0U : CPU_FLAG_CARRY);
+}
+
 static cpu_next_t multiplex(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
 {
-    switch (regs->eax & DPMI_WORD) {
+    uint32_t function = regs->eax & DPMI_WORD;
+    cpu_next_t next;
+
+    switch (function) {
     /* The caller is in protected mode. */
     case 0x1686:
         dos_set_word(&regs->eax, 0);
@@ -226,9 +277,24 @@ static cpu_next_t multiplex(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
     /* There already: Windows 95's host names its entry in real mode alone (D3ENTRY). */
     case 0x1687:
         return CpuGoOn;
+    case 0x168A:
+        if (vendor_named(vm, regs)) {
+            regs->eax &= ~0xFFU;
+            regs->es = dpmi->client->rom_selector;
+            cpu_answer(vm, &regs->edi, DPMI_AT_VENDOR);
+        }
+        return CpuGoOn;
     default:
-        return dpmi_reflect(dpmi, vm, 0x2F, regs);
+        break;
     }
+    if ((function >> 8) == 0x43U) {
+        return CpuGoOn;
+    }
+    if ((function >> 8) == 0x16U && served_here(dpmi, vm, 0x2F, regs, &next)) {
+        return next;
+    }
+
+    return dpmi_reflect(dpmi, vm, 0x2F, regs);
 }
 
 cpu_next_t dpmi_default(Dpmi *dpmi, Vm *vm, uint8_t vector, GuestRegs *regs)
@@ -240,6 +306,8 @@ cpu_next_t dpmi_default(Dpmi *dpmi, Vm *vm, uint8_t vector, GuestRegs *regs)
         return dos_call(dpmi, vm, regs);
     case 0x2F:
         return multiplex(dpmi, vm, regs);
+    case 0x15:
+        return system_call(dpmi, vm, regs);
     case 0x10:
         return video(dpmi, vm, regs);
     case 0x33:

@@ -125,7 +125,7 @@ static void set_real_vector(uint8_t vector, uint32_t handler)
 
 static void client_begin(bool wide)
 {
-    static const uint8_t asked[] = {0x10, 0x21, 0x33, 0x66};
+    static const uint8_t asked[] = {0x10, 0x15, 0x21, 0x2F, 0x33, 0x66};
     cpu_next_t next;
 
     free(vm.segments);
@@ -266,7 +266,7 @@ static void test_pointers_wide(void)
     host_expect("34h: a selector", cpu_segment_get(&vm, selector, &descriptor));
     host_expect_u32("34h: from the first byte", paragraph_of(selector), 0);
     host_expect_u32("34h: over the first megabyte", descriptor.low, 0x0000FFFFU);
-    host_expect_u32("34h: by bytes, for data", descriptor.high, 0x004FF200U);
+    host_expect_u32("34h: by bytes, for data", descriptor.high, 0x000FF200U);
     host_expect_u32("34h: the whole address", regs.ebx, (DOS_DATA * 16U) + 0x0181U);
     service_act = act_table;
     regs = client_int(0x21, 0x6300);
@@ -362,6 +362,127 @@ static void test_video(void)
     regs = client_int(0x10, 0x0E41);
     expect_real(0x10, &regs);
     host_expect_u32("a call of registers alone", service_calls, 0);
+}
+
+static void act_configuration(GuestRegs *regs)
+{
+    regs->es = ROM_SEGMENT;
+    dos_set_word(&regs->ebx, 0xE6F5);
+    regs->eax &= ~0xFF00U;
+}
+
+/* INT 15h: C0h's table through a selector, any other call real mode's. */
+static void test_system_calls(void)
+{
+    CpuDescriptor descriptor = {0, 0};
+    GuestRegs regs;
+
+    for (uint32_t wide = 0; wide < 2; wide++) {
+        client_begin(wide != 0);
+        service_act = act_configuration;
+        client.ebx = 0x77770000U;
+        regs = client_int(0x15, 0xC000);
+        host_expect_u32("C0h: the BIOS's own", service_vector, 0x15);
+        host_expect_u32("C0h: AH as it says", regs.eax, 0);
+        host_expect("C0h: a selector", cpu_segment_get(&vm, regs.es, &descriptor));
+        host_expect_u32("C0h: over the ROM, or from the first byte", paragraph_of(regs.es),
+                        wide != 0 ? 0 : ROM_SEGMENT);
+        host_expect_u32("C0h: the table in it", regs.ebx, wide != 0 ? 0x000FE6F5U : 0x7777E6F5U);
+        regs = client_int(0x15, 0x8800);
+        expect_real(0x15, &regs);
+        host_expect_u32("88h: not asked here", service_calls, 1);
+    }
+
+    client_begin(true);
+    service_knows = false;
+    regs = client_int(0x15, 0xC000);
+    expect_real(0x15, &regs);
+}
+
+/* INT 2Fh: Windows' own calls where they stand, the extended memory driver's none, others real
+ * mode's. */
+static void test_multiplex(void)
+{
+    static const uint32_t unanswered[] = {0x4300, 0x4310, 0x1687};
+    GuestRegs expected;
+    GuestRegs regs;
+
+    client_begin(true);
+    regs = client_int(0x2F, 0xEEEE1600U);
+    host_expect_u32("1600h: DOSHOST's own", service_vector, 0x2F);
+    expected = client;
+    expected.eax = 0xEEEE1600U;
+    host_expect("the client's registers", memcmp(&service_saw, &expected, sizeof(regs)) == 0);
+    host_expect("in protected mode still", vm.mode == CpuModeProtected);
+    for (uint32_t at = 0; at < sizeof(unanswered) / sizeof(unanswered[0]); at++) {
+        expected.eax = unanswered[at];
+        regs = client_int(0x2F, unanswered[at]);
+        host_expect("not answered", memcmp(&regs, &expected, sizeof(regs)) == 0);
+        host_expect("nor by real mode", vm.mode == CpuModeProtected);
+    }
+    host_expect_u32("nor asked", service_calls, 1);
+    regs = client_int(0x2F, 0x4A33);
+    expect_real(0x2F, &regs);
+    host_expect_u32("4A33h: not asked here", service_calls, 1);
+
+    client_begin(true);
+    service_knows = false;
+    regs = client_int(0x2F, 0x16FF);
+    expect_real(0x2F, &regs);
+}
+
+/* 168Ah: the extensions by their name alone, and the two calls of their entry point. */
+static void test_vendor(void)
+{
+    static const struct
+    {
+        const char *name;
+        bool found;
+    } vendors[] = {{"MS-DO", false}, {"MS-DOSX", false}, {"ms-dos", false}, {"MS-DOS", true}};
+    GuestRegs expected;
+    GuestRegs regs;
+    cpu_next_t next;
+
+    for (uint32_t wide = 0; wide < 2; wide++) {
+        client_begin(wide != 0);
+        client.esi = wide != 0 ? 0x0100U : 0x77770100U;
+        for (uint32_t at = 0; at < sizeof(vendors) / sizeof(vendors[0]); at++) {
+            uint8_t name[8] = {0};
+
+            memcpy(name, vendors[at].name, strlen(vendors[at].name));
+            host_expect("a name", cpu_write(&vm, client.ds, 0x0100, name, sizeof(name)));
+            expected = client;
+            expected.eax = 0x5555168AU;
+            regs = client_int(0x2F, 0x5555168AU);
+            if (vendors[at].found) {
+                expected.eax = 0x55551600U;
+                expected.es = dpmi.client->rom_selector;
+                expected.edi = wide != 0 ? DPMI_AT_VENDOR : 0xD1D20000U | DPMI_AT_VENDOR;
+            }
+            host_expect(vendors[at].name, memcmp(&regs, &expected, sizeof(regs)) == 0);
+        }
+        client.ds = 0;
+        regs = client_int(0x2F, 0x168A);
+        host_expect_u32("a name that is no memory", regs.eax, 0x168A);
+    }
+    host_expect_u32("none of it asked elsewhere", service_calls, 0);
+
+    regs = client;
+    regs.eax = 0x66660000U;
+    regs.eflags |= CPU_FLAG_CARRY;
+    client_rom(&regs, DPMI_AT_VENDOR + 1U);
+    host_expect_u32("0000h: a version", regs.eax, 0x66660100U);
+    host_expect_u32("0000h: done", regs.eflags & CPU_FLAG_CARRY, 0);
+    regs.eax = 0x66660100U;
+    client_rom(&regs, DPMI_AT_VENDOR + 1U);
+    host_expect_u32("0100h: no selector", regs.eax, 0x66660100U);
+    host_expect_u32("0100h: refused", regs.eflags & CPU_FLAG_CARRY, CPU_FLAG_CARRY);
+    host_expect("in protected mode still", vm.mode == CpuModeProtected);
+
+    regs = client_int(0x66, 0);
+    regs.cs = DOS_STUB_SEGMENT;
+    regs.eip = DPMI_AT_VENDOR + 1U;
+    host_expect("there is none in real mode", !dpmi_halt(&dpmi, &vm, &regs, &next));
 }
 
 static void test_mouse_calls(void)
@@ -695,6 +816,9 @@ void test_vmhost_dpmi_dos(void)
     test_pointers_none();
     test_psp();
     test_video();
+    test_system_calls();
+    test_multiplex();
+    test_vendor();
     test_mouse_calls();
     test_mouse_handler();
     exec_and_back(false);

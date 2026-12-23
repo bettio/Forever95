@@ -72,6 +72,9 @@
 #define TYPED_AHEAD_INTERVAL 55U
 #define STDERR_HANDLE 2U
 #define BREAK_VECTOR 0x23U
+/* INT 67h's AH that asks for its status, and AX's upper half for a call it does not know. */
+#define EMS_STATUS 0x40U
+#define EMS_UNKNOWN 0x8400U
 /* GetFileSize's answer for a handle with no size. */
 #define INVALID_FILE_SIZE 0xFFFFFFFFUL
 #define TAB_STOP 8U
@@ -492,6 +495,16 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
         break;
     case 0x10:
         answered = video_call(&own->video, guest, regs);
+        break;
+    /*
+     * Expanded memory: there is none, and no driver to be found by its name,
+     * but its status is good and any other call unknown, VCPI's DE00h too
+     * (D3INFO; PROVISIONAL: those two alone were asked).
+     */
+    case 0x67:
+        regs->eax = (regs->eax & ~0xFF00U) |
+                    (((regs->eax >> 8) & 0xFFU) == EMS_STATUS ? 0U : EMS_UNKNOWN);
+        answered = true;
         break;
     case 0x16:
         typing = TRUE;

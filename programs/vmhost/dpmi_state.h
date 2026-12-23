@@ -53,6 +53,8 @@ extern "C" {
 #define DPMI_AT_CALLBACK 0x030EU
 /* The exceptions' own handlers, a HLT for each. */
 #define DPMI_AT_FAULTS 0x0310U
+/* The entry point of Microsoft's extensions, a far procedure (dpmi_dos.c), clear of those. */
+#define DPMI_AT_VENDOR 0x0332U
 #define DPMI_ROM_END 0x0340U
 
 #define DPMI_WORD 0xFFFFU
@@ -135,6 +137,8 @@ struct DpmiClient
     DpmiAddress mouse;
     /* What a 32-bit client reads DOS's own pointers through, once it has been given one, or 0. */
     uint16_t low_selector;
+    /* What it said of its coprocessor by 0E01h. */
+    uint8_t coprocessor;
     /* Real mode's vectors 23h and 24h as they were, segment in the high word. */
     uint32_t real_break;
     uint32_t real_critical;
@@ -324,6 +328,9 @@ cpu_next_t dpmi_call(Dpmi *dpmi, Vm *vm, GuestRegs *regs);
 
 /** @brief What the host does for protected-mode interrupt @p vector by itself (dpmi_dos.c) */
 cpu_next_t dpmi_default(Dpmi *dpmi, Vm *vm, uint8_t vector, GuestRegs *regs);
+
+/** @brief A call of the entry point 2Fh 168Ah names (dpmi_dos.c) */
+void dpmi_vendor_call(GuestRegs *regs);
 
 /** @brief INT 21h's 4Bh from protected mode (dpmi_exec.c) */
 cpu_next_t dpmi_exec(Dpmi *dpmi, Vm *vm, GuestRegs *regs);

@@ -19,6 +19,8 @@
 #define PIECE 128U
 /* What a function with no body answers: CF and AX 1, ERROR_INVALID_FUNCTION's. */
 #define NOT_BUILT 1U
+/* The last of INT 21h's functions in DOS 7.10. */
+#define LAST_FUNCTION 0x73U
 #define INVALID_HANDLE 6U
 #define STDOUT_HANDLE 1U
 #define STDERR_HANDLE 2U
@@ -568,8 +570,18 @@ static cpu_next_t int21_call(Vm *vm, Dos *dos, GuestRegs *regs)
 static cpu_next_t int21(Vm *vm, Dos *dos, GuestRegs *regs)
 {
     uint8_t function = ah_of(regs);
-    cpu_next_t next = int21_call(vm, dos, regs);
+    cpu_next_t next;
 
+    /*
+     * Past its last function DOS answers AL 0 and leaves the flags alone, so
+     * programs ask for one another there: DOS/32A calls FFh. PROVISIONAL:
+     * MS-DOS's way, which Windows 95 was not asked about.
+     */
+    if (function > LAST_FUNCTION) {
+        set_al(regs, 0);
+        return CpuGoOn;
+    }
+    next = int21_call(vm, dos, regs);
     if (function != 0x59) {
         dos_note_failure(dos, regs);
     }

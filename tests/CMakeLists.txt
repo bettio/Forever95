@@ -1342,6 +1342,8 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
                                 OUT_VARIABLE dos_d3real_program)
     forever95_build_dos_fixture(NAME D3EXC SOURCES d3exc.c d3exc_a.asm kit/pm_a.asm kit/pm.c
                                 OUT_VARIABLE dos_d3exc_program)
+    forever95_build_dos_fixture(NAME D3INFO SOURCES d3info.c d3info_a.asm kit/pm_a.asm kit/pm.c
+                                OUT_VARIABLE dos_d3info_program)
     forever95_build_dos_fixture(NAME D3MEM SOURCES d3mem.c kit/pm_a.asm kit/pm.c
                                 OUT_VARIABLE dos_d3mem_program)
     forever95_build_dos_fixture(NAME D3DOS SOURCES d3dos.c d3dos_a.asm kit/pm_a.asm kit/pm.c
@@ -28440,7 +28442,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         # (D3MEM), calls into real mode, callbacks out of it and the raw switch
         # (D3REAL), and the processor's exceptions, to a handler of their own,
         # an interrupt's or neither, with the instructions that the host passes
-        # (D3EXC), a 16-bit and a 32-bit client of each. /T leaves out the
+        # (D3EXC), and what an extender asks about its host in either mode
+        # (D3INFO), a 16-bit and a 32-bit client of each. /T leaves out the
         # lines that hold one host's own numbers. Masked: the upper half of a
         # 16-bit client's ESP, which means nothing there or here; the size of
         # this boot's environment; the aliases' places, where Windows 95
@@ -28563,6 +28566,49 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "APP_EXIT: 0"
                     "RUN: done"
                 REJECT
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+            # Masked, each a difference that ADR-346 names: where the extended
+            # memory driver's entry is; INT 15h E801h, which is the PC's BIOS
+            # on Windows 95 and not there here; the direct memory access
+            # services of INT 4Bh, absent; the selector over the descriptor
+            # table, refused; and watched addresses, not built, whose two lines
+            # are left out.
+            forever95_add_runtime_test(
+                NAME run.dpmi_info${bits}
+                APP "${dos_d3info_program}"
+                LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+                ARGS "/B:${bits} /T"
+                LABELS "runtime;process;win32"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D3INFO.txt"
+                STDOUT_MASK
+                    "bits=${bits}" "bits=*"
+                    "(real[|]of=2f_4310[|]cf=0[|]ax=4310[|]bx=)[0-9A-F]+" "\\1*"
+                    "(of=15_e801[|]).*" "\\1*"
+                    "(int_4b[|]).*" "\\1*"
+                    "(of=4b_8102[|]).*" "\\1*"
+                    "(vendor_0100[|]by=168a[|]).*" "\\1*"
+                    "(watch_set[|]).*" "\\1*"
+                EXPECT
+                    "APP: entered"
+                    "DLL_STUB: DOS!INT4B"
+                    "DLL_STUB: DOS!INT31.0B00"
+                    "DLL_STUB: DOS!INT31.0B01"
+                    "DLL_STUB: DOS!INT31.0B02"
+                    "DLL_STUB: DOS!INT31.0B03"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB: DOS!INT2F"
+                    "DLL_STUB: DOS!INT67"
+                    "DLL_STUB: DOS!INT31.0B04"
+                    "DLL_STUB: DOS!INT31.0C"
+                    "DLL_STUB: DOS!INT31.0D"
+                    "DLL_STUB: DOS!INT31.0E"
+                    "DLL_STUB: DOS!INT31.1"
                     "PE_ERROR:"
                     "PANIC:"
                     "CPU_EXCEPTION:"

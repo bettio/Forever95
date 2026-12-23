@@ -229,7 +229,7 @@ static void test_dpmi_code(void)
         if (at == DPMI_AT_REAL_BREAK + 1U || at == DPMI_AT_REAL_CRITICAL + 1U) {
             code = 0xCF;
         } else if (at == DPMI_AT_STATE + 1U || at == DPMI_AT_REAL_MOUSE + 1U ||
-                   at == DPMI_AT_CALLBACK + 1U) {
+                   at == DPMI_AT_CALLBACK + 1U || at == DPMI_AT_VENDOR + 1U) {
             code = 0xCB;
         }
         host_expect_u32("a HLT, the two stubs' IRET or a far procedure's RETF",
@@ -1417,14 +1417,57 @@ static void test_dpmi_real_calls_refused(void)
         regs.eflags = caller.eflags;
         host_expect("nothing else", memcmp(&regs, &caller, sizeof(regs)) == 0);
     }
-    (void) dpmi_31h(0x0206, 0, 0, false);
-    (void) dpmi_31h(0x0307, 0, 0, false);
-    (void) dpmi_31h(0x0903, 0, 0, false);
-    host_expect_u32("what does not exist is not said", dpmi_says, 0);
-    (void) dpmi_31h(0x0B00, 0, 0, false);
-    (void) dpmi_31h(0x0B00, 0, 0, false);
-    host_expect_u32("what is not built is, once", dpmi_says, 1);
-    host_expect("by its number", strcmp(dpmi_said, "DOS!INT31.0B00") == 0);
+}
+
+/* What there is to know of the host, and what Windows 95's refuses too: nothing is said of that. */
+static void test_dpmi_information(void)
+{
+    static const uint16_t unknown[] = {0x0206, 0x0307, 0x0401, 0x0903, 0x0A00, 0x0B04, 0x0C00,
+                                       0x0C01, 0x0D00, 0x0E02, 0x0F00, 0x1000, 0xFFFF};
+    GuestRegs client;
+    GuestRegs regs;
+
+    dpmi_begin();
+    client = dpmi_switched(0);
+    regs = client;
+    regs.eax = 0x11110400U;
+    regs.ebx = 0x22222222U;
+    regs.ecx = 0x33333333U;
+    regs.edx = 0x44444444U;
+    regs.eflags |= CPU_FLAG_CARRY;
+    dpmi_int(0x31, &regs);
+    host_expect_u32("0400h: its version", regs.eax, 0x1111005AU);
+    host_expect_u32("0400h: what it can", regs.ebx, 0x2222000DU);
+    host_expect_u32("0400h: the processor", regs.ecx, 0x33333304U);
+    host_expect_u32("0400h: the controllers", regs.edx, 0x44440870U);
+    host_expect_u32("0400h: done", regs.eflags & CPU_FLAG_CARRY, 0);
+
+    regs = dpmi_31h(0x0E00, 0, 0, true);
+    host_expect_u32("0E00h: a coprocessor", regs.eax & 0xFFFFU, 0x0034);
+    (void) dpmi_31h(0x0E01, 0xFFFD, 0, true);
+    regs = dpmi_31h(0x0E00, 0, 0, true);
+    host_expect_u32("0E01h: enabled", regs.eax & 0xFFFFU, 0x0035);
+    host_expect_u32("nothing said so far", dpmi_says, 0);
+    (void) dpmi_31h(0x0E01, 0x0002, 0, false);
+    host_expect("0E01h: to be emulated, not built", strcmp(dpmi_said, "DOS!INT31.0E01") == 0);
+    regs = dpmi_31h(0x0E00, 0, 0, true);
+    host_expect_u32("0E01h: refused, nothing changed", regs.eax & 0xFFFFU, 0x0035);
+    (void) dpmi_31h(0x0E01, 0, 0, true);
+    regs = dpmi_31h(0x0E00, 0, 0, true);
+    host_expect_u32("0E01h: not enabled", regs.eax & 0xFFFFU, 0x0034);
+    host_expect_u32("said once", dpmi_says, 1);
+
+    for (uint32_t at = 0; at < sizeof(unknown) / sizeof(unknown[0]); at++) {
+        regs = dpmi_31h(unknown[at], 0, 0, false);
+        host_expect_u32("AX as it came", regs.eax & 0xFFFFU, unknown[at]);
+    }
+    host_expect_u32("what does not exist is not said", dpmi_says, 1);
+    for (uint16_t function = 0x0B00; function <= 0x0B03; function++) {
+        (void) dpmi_31h(function, 0, 0, false);
+        (void) dpmi_31h(function, 0, 0, false);
+    }
+    host_expect_u32("what is not built is, each once", dpmi_says, 5);
+    host_expect("by its number", strcmp(dpmi_said, "DOS!INT31.0B03") == 0);
 }
 
 void test_vmhost_dpmi(void)
@@ -1455,6 +1498,7 @@ void test_vmhost_dpmi(void)
     test_dpmi_real_calls();
     test_dpmi_unserved();
     test_dpmi_real_calls_refused();
+    test_dpmi_information();
     free(vm.segments);
     vm.segments = NULL;
 }
