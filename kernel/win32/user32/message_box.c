@@ -11,6 +11,7 @@
 #include "system_sounds.h"
 #include "user32.h"
 
+#include "frames.h"
 #include "gui_dialog.h"
 #include "gui_frame.h"
 #include "gui_gateway.h"
@@ -18,6 +19,8 @@
 #include "gui_paint.h"
 #include "icon.h"
 #include "libk.h"
+#include "paging.h"
+#include "physmap.h"
 #include "process.h"
 #include "text.h"
 #include "thread.h"
@@ -143,11 +146,13 @@
 #define MESSAGE_BOX_BUTTONS 6U
 /* A button's kind, its style's low four bits. */
 #define BUTTON_KIND 0x0000000FU
-/* Boxes can open over boxes, one per nesting. */
-#define MESSAGE_BOX_DEPTH 4U
 
 typedef struct MessageBoxState
 {
+    /* The box opened after this one, by whichever thread. */
+    struct MessageBoxState *next;
+    /* The thread whose box it is, which waits in its loop. */
+    uint32_t tid;
     uint32_t box;
     uint32_t owner;
     uint32_t ids[MESSAGE_BOX_BUTTONS];
@@ -176,17 +181,87 @@ typedef struct MessageBoxState
     bool tells_idle;
 } MessageBoxState;
 
-static MessageBoxState boxes[MESSAGE_BOX_DEPTH];
+_Static_assert(sizeof(MessageBoxState) <= VM_PAGE_SIZE, "a box is kept in one frame");
+
+/*
+ * The boxes open now, the oldest first, each in a frame of its own: a box
+ * opens over a box, and every program may have some open at once.
+ */
+static MessageBoxState *boxes;
 
 static MessageBoxState *state_of(uint32_t box)
 {
-    for (uint32_t index = 0; index < MESSAGE_BOX_DEPTH; index++) {
-        if (boxes[index].box != 0 && boxes[index].box == box) {
-            return &boxes[index];
+    for (MessageBoxState *state = boxes; state != NULL; state = state->next) {
+        if (state->box != 0 && state->box == box) {
+            return state;
         }
     }
 
     return NULL;
+}
+
+static MessageBoxState *take_state(const GuiCall *call)
+{
+    uint32_t frame;
+
+    if (!gui_op_may_block(call->op) ||
+        frame_alloc(paging_kernel_space()->allocator, &frame) != PhysOk) {
+        return NULL;
+    }
+
+    MessageBoxState *state = phys_to_virt(frame);
+    MessageBoxState **last = &boxes;
+
+    while (*last != NULL) {
+        last = &(*last)->next;
+    }
+    state->tid = call->context.tid;
+    *last = state;
+
+    return state;
+}
+
+/* Takes the box that @p at points to out of the list, and gives its frame back. */
+static void drop_state(MessageBoxState **at)
+{
+    MessageBoxState *state = *at;
+
+    *at = state->next;
+    frame_free(paging_kernel_space()->allocator, virt_to_phys_kernel_direct(state));
+}
+
+static void give_back_state(MessageBoxState *state)
+{
+    for (MessageBoxState **at = &boxes; *at != NULL; at = &(*at)->next) {
+        if (*at == state) {
+            drop_state(at);
+            return;
+        }
+    }
+}
+
+void user32_message_boxes_forget_thread(uint32_t tid)
+{
+    MessageBoxState **at = &boxes;
+
+    while (*at != NULL) {
+        if ((*at)->tid == tid) {
+            drop_state(at);
+        } else {
+            at = &(*at)->next;
+        }
+    }
+}
+
+uint32_t user32_message_boxes_live(void)
+{
+    uint32_t live = 0;
+
+    for (const MessageBoxState *state = boxes; state != NULL; state = state->next) {
+        live++;
+    }
+
+    return live;
 }
 
 bool user32_is_message_box(uint32_t hwnd)
@@ -615,21 +690,6 @@ uint32_t user32_message_box_procedure(const GuiCall *call, uint32_t hwnd, uint32
     }
 }
 
-static MessageBoxState *free_state(const GuiCall *call)
-{
-    if (!gui_op_may_block(call->op)) {
-        return NULL;
-    }
-    for (uint32_t index = 0; index < MESSAGE_BOX_DEPTH; index++) {
-        if (boxes[index].box == 0) {
-            memset(&boxes[index], 0, sizeof(boxes[index]));
-            return &boxes[index];
-        }
-    }
-
-    return NULL;
-}
-
 /* A box is the caller's own window's, or nobody's. */
 static uint32_t owner_of(const GuiCall *call, uint32_t owner)
 {
@@ -716,7 +776,7 @@ static uint32_t run_box(GuiCall *call, MessageBoxState *state, uint32_t box, uin
         ended->dialog_flags |= GUI_DIALOG_ENDED;
         user32_destroy_window(call, box);
     }
-    memset(state, 0, sizeof(*state));
+    give_back_state(state);
 
     return answer;
 }
@@ -724,7 +784,7 @@ static uint32_t run_box(GuiCall *call, MessageBoxState *state, uint32_t box, uin
 uint32_t user32_message_box(GuiCall *call, uint32_t owner, const char *text, const char *caption,
                             uint32_t type)
 {
-    MessageBoxState *state = free_state(call);
+    MessageBoxState *state = take_state(call);
 
     if (state == NULL) {
         return 0;
@@ -747,6 +807,7 @@ uint32_t user32_message_box(GuiCall *call, uint32_t owner, const char *text, con
         if (owner != 0 && !owner_was_disabled) {
             (void) user32_enable_window(call, owner, true);
         }
+        give_back_state(state);
         return 0;
     }
 
@@ -856,7 +917,7 @@ static uint32_t create_from_template(const GuiCall *call, uint32_t owner, const 
  */
 uint32_t user32_system_box(GuiCall *call, uint32_t owner, const User32Box *layout)
 {
-    MessageBoxState *state = free_state(call);
+    MessageBoxState *state = take_state(call);
 
     if (state == NULL) {
         return 0;
@@ -907,7 +968,7 @@ uint32_t user32_system_box(GuiCall *call, uint32_t owner, const User32Box *layou
     if (waits && !owner_was_disabled) {
         (void) user32_enable_window(call, owner, true);
     }
-    memset(state, 0, sizeof(*state));
+    give_back_state(state);
 
     return 0;
 }
@@ -942,18 +1003,27 @@ void user32_box_end(uint32_t box, uint32_t answer)
  */
 void user32_message_box_to_front(const GuiCall *call, uint32_t owner)
 {
-    for (uint32_t index = 0; index < MESSAGE_BOX_DEPTH; index++) {
-        const GuiWindow *box = user32_window(boxes[index].box);
+    const MessageBoxState *state = boxes;
 
-        if (box == NULL || boxes[index].owner != owner) {
-            continue;
+    while (state != NULL) {
+        uint32_t box = state->box;
+
+        if (state->owner == owner && user32_window(box) != NULL) {
+            WINDOWPOS behind = {owner, box, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE};
+
+            user32_send_with(call, owner, WM_WINDOWPOSCHANGING, 0, &behind, sizeof(behind), NULL,
+                             NULL);
+
+            /* The owner's procedure may have ended the box, and any other. */
+            const GuiWindow *window = user32_window(box);
+
+            state = state_of(box);
+            if (window == NULL || state == NULL) {
+                return;
+            }
+            gui_window_raise(&user32_desktop()->windows, window);
         }
-
-        WINDOWPOS behind = {
-            owner, boxes[index].box, 0, 0, 0, 0, SWP_NOSIZE | SWP_NOMOVE | SWP_NOACTIVATE};
-
-        user32_send_with(call, owner, WM_WINDOWPOSCHANGING, 0, &behind, sizeof(behind), NULL, NULL);
-        gui_window_raise(&user32_desktop()->windows, box);
+        state = state->next;
     }
 }
 

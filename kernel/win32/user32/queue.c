@@ -895,6 +895,7 @@ void user32_thread_ended(uint32_t tid)
 
     user32_hot_keys_forget_thread(tid);
     user32_attachments_forget(tid);
+    user32_message_boxes_forget_thread(tid);
 }
 
 void user32_forget_window_queue(const GuiWindow *window)

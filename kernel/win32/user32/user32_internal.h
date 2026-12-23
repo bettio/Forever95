@@ -1993,6 +1993,15 @@ uint32_t user32_system_box(GuiCall *call, uint32_t owner, const User32Box *layou
 void user32_message_box_to_front(const GuiCall *call, uint32_t owner);
 
 /**
+ * @brief Give back what is kept of the boxes a thread has open: it has
+ *        ended, and their loops with it
+ */
+void user32_message_boxes_forget_thread(uint32_t tid);
+
+/** @brief How many boxes are open */
+uint32_t user32_message_boxes_live(void);
+
+/**
  * @brief UpdateWindow: the window's WM_PAINT, then its children's, each only if owed
  */
 void user32_update_family(const GuiCall *call, uint32_t hwnd);

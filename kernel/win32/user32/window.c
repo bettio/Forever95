@@ -3208,6 +3208,7 @@ size_t user32_live_kinds(User32LiveKind kinds[USER32_LIVE_KINDS])
         {"shell", user32_shell_live()},
         {"hot_keys", user32_hot_keys_live()},
         {"attachments", user32_attachments_live()},
+        {"message_boxes", user32_message_boxes_live()},
     };
     /* clang-format on */
     _Static_assert(sizeof(all) / sizeof(all[0]) == USER32_LIVE_KINDS, "every kind is named");

@@ -20316,6 +20316,37 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Message boxes without a limit of their own: six open at once, then six
+    # programs ended while theirs is open, and one more after them.
+    forever95_build_pe_fixture(
+        NAME app_user_boxes
+        SOURCE app_user_boxes.c
+        DEF kernel32_user_boxes.def
+        LIBRARIES user32_user_boxes.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE user_boxes_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.boxes
+        SUITE w95t.run
+        APP "${user_boxes_fixture}"
+        TIMEOUT 40
+        LABELS "gui;win32"
+        EXPECT
+            "APP_STDOUT: six open at once yes"
+            "APP_STDOUT: each answered yes"
+            "APP_STDOUT: six programs opened one yes"
+            "APP_STDOUT: one left behind no"
+            "APP_STDOUT: one more after them yes"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A program's DCs in the hands of another of its threads: drawn into, and a
     # window painted whose background is owed; what ReleaseDC takes back and
     # what it does not; GetWindowDC(NULL).

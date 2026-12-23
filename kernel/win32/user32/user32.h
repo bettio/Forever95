@@ -861,7 +861,7 @@ uint32_t user32_clipboard_owner(void);
 bool user32_clipboard_open(void);
 
 /** @brief How many kinds of window-system object user32_live_kinds names */
-#define USER32_LIVE_KINDS 22
+#define USER32_LIVE_KINDS 23
 
 /** @brief One kind of window-system object, and how many of it exist */
 typedef struct User32LiveKind
