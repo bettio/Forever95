@@ -1,0 +1,24 @@
+a #000000
+b #C08040
+c #60B0FF
+d #FFFFFF
+e #FFE040
+f #208020
+g #40C040
+
+................
+.aaaaaaaaaaaaaa.
+.abbbbbbbbbbbba.
+.abccccccccccba.
+.abccddccceecba.
+.abcddddcceecba.
+.abccccccccccba.
+.abcccccccccgba.
+.abccgggcccggba.
+.abcgggggcgggba.
+.abggggggggffba.
+.abgggggggfffba.
+.abffffffffffba.
+.abbbbbbbbbbbba.
+.aaaaaaaaaaaaaa.
+................

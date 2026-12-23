@@ -1,0 +1,11 @@
+# Windows' components on Setup's wizard (ADR-606) from the Windows on drive C:, the
+# source Setup starts with there: the DOS commands are selected, of which only
+# the prompt has a shortcut to make.
+tap ret
+tap ret
+tap ret
+tap ret
+tap tab
+tap tab
+tap end
+move 300 230

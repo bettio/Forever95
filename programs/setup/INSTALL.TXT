@@ -9,8 +9,9 @@ CD-ROM drive before its hard disk in its BIOS setup or its boot menu.
 Setup comes up in a window. It makes one partition of the hard disk,
 formats it, and installs FreeDOS, which starts the PC, and Forever95. It
 asks before it writes to the disk. It asks which of FreeDOS's other
-programs you want, and whether to take Windows 95's own programs from a
-Windows 95 CD, which you put in the drive when Setup asks for it.
+programs you want, and what to take from a Windows 95 CD, if you have one:
+its programs, sounds and wallpapers, all of them or the ones you choose.
+You put that CD in the drive when Setup asks for it.
 
 Setup uses an IDE hard disk with no partitions on it, or with one FAT
 partition and no system, whose files it keeps. It leaves any other disk as
@@ -24,8 +25,9 @@ SETUP from this CD: D:\SETUP, with the CD's own letter in place of D:.
 Setup copies Forever95 into C:\WINDOWS, keeps in C:\F95OLD each file it
 replaces, makes Forever95 start with the PC, and starts it. Forever95's
 first start finishes Setup in a window, where it can take Windows 95's own
-programs from a Windows found on the PC, or from a Windows 95 CD: put it in
-a CD-ROM drive before that window comes.
+programs, sounds and wallpapers, all of them or the ones you choose, from
+a Windows found on the PC, or from a Windows 95 CD: put it in a CD-ROM
+drive before that window comes.
 
 A PC with Windows 95
 --------------------

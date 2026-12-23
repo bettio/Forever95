@@ -1,0 +1,11 @@
+# The box Details opens on Windows' accessories (ADR-606), each with a picture of
+# its own, one of them left out.
+tap ret
+tap ret
+tap ret
+tap alt f
+tap ret
+tap alt d
+tap w
+tap spc
+move 300 230

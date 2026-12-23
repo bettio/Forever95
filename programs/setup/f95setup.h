@@ -119,6 +119,8 @@ typedef enum
     SetupPageDisk,
     SetupPageFreedos,
     SetupPageSource,
+    /* What to take from that source, where there is one. */
+    SetupPageWindows,
     SetupPageCopying,
     SetupPageFinishing
 } setup_page_t;

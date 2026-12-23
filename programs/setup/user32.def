@@ -43,3 +43,4 @@ GetParent@4
 GetSysColor@4
 LoadBitmapA@8
 LoadImageA@24
+SetCursor@4

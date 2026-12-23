@@ -17,8 +17,10 @@
  *
  * On a PC started from Setup's own CD two pages come before Windows'
  * programs (ADR-603): the hard disk's, which says what Setup makes of it or
- * why it leaves it alone, and FreeDOS's (freedos_parts.c). Nothing is written
- * to the disk before the copying page.
+ * why it leaves it alone, and FreeDOS's (freedos_parts.c). Where Windows'
+ * programs are taken from somewhere, the page after says which
+ * (windows_parts.c, ADR-606). Nothing is written to the disk before the
+ * copying page.
  */
 
 #include "f95setup.h"
@@ -61,9 +63,10 @@ static const WORD source_rows[SetupSourceCount] = {78, 92, 106, 136};
 #define TITLE "Forever95 Setup"
 
 /* The pages up to the copying, in the order Next takes them. */
-static const setup_page_t cd_pages[] = {SetupPageWelcome, SetupPageDisk, SetupPageFreedos,
-                                        SetupPageSource, SetupPageCopying};
-static const setup_page_t dos_pages[] = {SetupPageWelcome, SetupPageSource, SetupPageCopying};
+static const setup_page_t cd_pages[] = {SetupPageWelcome, SetupPageDisk,    SetupPageFreedos,
+                                        SetupPageSource,  SetupPageWindows, SetupPageCopying};
+static const setup_page_t dos_pages[] = {SetupPageWelcome, SetupPageSource, SetupPageWindows,
+                                         SetupPageCopying};
 
 static WORD template_words[TEMPLATE_WORDS];
 static SetupState *wizard_state;
@@ -172,7 +175,8 @@ static void disk_text(const SetupDisk *disk, char *text)
 
 /*
  * The page @p step after the one shown, one before it at -1; the one shown
- * where there is none, as after a disk that Setup leaves alone.
+ * where there is none, as after a disk that Setup leaves alone. What to take
+ * of Windows is passed over where nothing is.
  */
 static setup_page_t page_beside(const SetupState *state, int step)
 {
@@ -184,9 +188,15 @@ static setup_page_t page_beside(const SetupState *state, int step)
         return state->page;
     }
     for (int page = 0; page < count; page++) {
-        if (pages[page] == state->page && page + step >= 0 && page + step < count) {
-            return pages[page + step];
+        int beside = page + step;
+
+        if (pages[page] != state->page || beside < 0 || beside >= count) {
+            continue;
         }
+
+        return pages[beside] == SetupPageWindows && state->source == SetupSourceNone
+                   ? pages[beside + step]
+                   : pages[beside];
     }
 
     return state->page;
@@ -207,8 +217,8 @@ static BOOL can_go_on(const SetupState *state)
 static void show_page(HWND dialog, SetupState *state, setup_page_t page)
 {
     static const char *const headings[] = {
-        "Welcome to Forever95 Setup", "Your Hard Disk", "FreeDOS Components",
-        "Windows' Programs",          "Copying Files",  "Finishing Setup"};
+        "Welcome to Forever95 Setup", "Your Hard Disk", "FreeDOS Components", "Windows' Programs",
+        "Windows' Components",        "Copying Files",  "Finishing Setup"};
     char composed[TEXT_SIZE];
     const char *text = "";
 
@@ -228,16 +238,17 @@ static void show_page(HWND dialog, SetupState *state, setup_page_t page)
         SetDlgItemTextA(dialog, SETUP_ID_LONG_TEXT, composed);
         break;
     case SetupPageFreedos:
-        /* This page has its own text (parts_page.c): the list starts higher than this one ends. */
+    case SetupPageWindows:
+        /* These have their own text (parts_page.c): the list starts higher than this one ends. */
         break;
     case SetupPageSource:
         text = state->cd_start
-                   ? "Setup can take Windows 95's programs from a Windows 95 CD: Calculator, "
-                     "Notepad, Paint, WordPad, the games, the MS-DOS commands and the sounds. It "
-                     "asks for the CD when it needs it.\n\nChoose where they come from:"
-                   : "Setup can take Windows 95's programs from a Windows you have: Calculator, "
-                     "Notepad, Paint, WordPad, the games, the MS-DOS commands and the sounds, all "
-                     "those it finds that Forever95 runs.\n\nChoose where they come from:";
+                   ? "Setup can take programs, sounds and wallpapers from a Windows 95 CD: all "
+                     "that Forever95 can use, or what you choose on the next page. It asks for the "
+                     "CD when it needs it.\n\nChoose where they come from:"
+                   : "Setup can take programs, sounds and wallpapers from a Windows 95 you have: "
+                     "all that Forever95 can use, or what you choose on the next page.\n\nChoose "
+                     "where they come from:";
         break;
     case SetupPageCopying:
         text = state->cd_start ? "Setup is installing FreeDOS and Forever95 on your computer. This "
@@ -262,9 +273,13 @@ static void show_page(HWND dialog, SetupState *state, setup_page_t page)
     }
     SetDlgItemTextA(dialog, SETUP_ID_HEADING, headings[page]);
     SetDlgItemTextA(dialog, SETUP_ID_TEXT, text);
-    show(dialog, SETUP_ID_TEXT, page != SetupPageDisk && page != SetupPageFreedos);
+    show(dialog, SETUP_ID_TEXT,
+         page != SetupPageDisk && page != SetupPageFreedos && page != SetupPageWindows);
     show(dialog, SETUP_ID_LONG_TEXT, page == SetupPageDisk);
-    setup_parts_page_show(dialog, state, page == SetupPageFreedos ? &setup_freedos_parts : 0);
+    setup_parts_page_show(dialog, state,
+                          page == SetupPageFreedos   ? &setup_freedos_parts
+                          : page == SetupPageWindows ? &setup_windows_parts
+                                                     : 0);
     for (int source = 0; source < SetupSourceCount; source++) {
         show(dialog, SETUP_ID_SOURCE_FIRST + source, page == SetupPageSource);
     }
@@ -304,10 +319,10 @@ static BOOL confirm_format(HWND dialog, const SetupState *state)
     return MessageBoxA(dialog, text, TITLE, MB_YESNO | MB_ICONEXCLAMATION | MB_DEFBUTTON2) == IDYES;
 }
 
-static void start_copying(HWND dialog, SetupState *state)
+/* Where the user takes Windows' programs from, and what is there: a CD takes a while to say. */
+static void read_source(HWND dialog, SetupState *state)
 {
-    HANDLE thread;
-    DWORD id;
+    HCURSOR before = SetCursor(LoadCursorA(0, IDC_WAIT));
 
     state->source = SetupSourceNone;
     for (int source = 0; source < SetupSourceCount; source++) {
@@ -316,6 +331,15 @@ static void start_copying(HWND dialog, SetupState *state)
         }
     }
     GetDlgItemTextA(dialog, SETUP_ID_CABINET_PATH, state->cabinets, SETUP_PATH_SIZE);
+    setup_windows_look(state);
+    SetCursor(before);
+}
+
+static void start_copying(HWND dialog, SetupState *state)
+{
+    HANDLE thread;
+    DWORD id;
+
     /* The plan is the work's first step: until it tells its total, the folders are all. */
     state->step = 0;
     state->steps_total =
@@ -394,7 +418,11 @@ static void next(HWND dialog, SetupState *state)
         EndDialog(dialog, SETUP_ID_NEXT);
         return;
     }
-    if (state->page == SetupPageFreedos && !setup_parts_page_fits()) {
+    if (state->page == SetupPageSource) {
+        read_source(dialog, state);
+    }
+    if ((state->page == SetupPageFreedos || state->page == SetupPageWindows) &&
+        !setup_parts_page_fits()) {
         setup_say("Drive C: has not enough room");
         MessageBoxA(dialog,
                     "Drive C: has not enough room for all of this. Clear the check boxes of what "

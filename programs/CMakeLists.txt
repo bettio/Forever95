@@ -548,21 +548,11 @@ set(FOREVER95_OLEDLG_LIBRARY "${oledlg_library}" PARENT_SCOPE)
 # F95SETUP.EXE, the part of Setup that runs in Forever95 (ADR-455): its first
 # start's shell, the Setup Wizard over the backdrop, and the Windows programs
 # it takes. The Setup CD carries it into C:\WINDOWS (cmake/Setup.cmake).
-# Its pictures are ICONs by name: APP, the first of them, is the program's own
-# in folder windows, and each of the others is a row's on FreeDOS's page, under
-# the name FREEDOS.INI gives the row's group (tools/freedos_set.py).
+# Its pictures are ICONs by name, FOREVER95_SETUP_PICTURES of cmake/Setup.cmake.
 set(setup_made "${CMAKE_CURRENT_BINARY_DIR}/setup")
-set(setup_art "${CMAKE_CURRENT_SOURCE_DIR}/setup/art")
-set(setup_system_art "${CMAKE_SOURCE_DIR}/kernel/gfx/icons")
 set(setup_icons "")
 set(setup_rc_lines "")
-foreach(picture IN ITEMS
-        "APP=${setup_system_art}/computer.txt=${setup_system_art}/computer16.txt"
-        "DISK=${setup_system_art}/drive16.txt" "FILES=${setup_system_art}/document16.txt"
-        "MEMORY=${setup_art}/memory16.txt" "KEYBOARD=${setup_art}/keyboard16.txt"
-        "EDITORS=${setup_art}/editors16.txt" "HELP=${setup_art}/help16.txt"
-        "GAMES=${setup_art}/games16.txt" "EXTRA=${setup_art}/tools16.txt"
-        "SOURCES=${setup_art}/sources16.txt")
+foreach(picture IN LISTS FOREVER95_SETUP_PICTURES)
     string(REPLACE "=" ";" arts "${picture}")
     list(POP_FRONT arts name)
     set(kind ico16)

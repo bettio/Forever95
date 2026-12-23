@@ -19,7 +19,9 @@ Trying Setup on a PC with nothing on it
   1. ./run-kvm.sh, or ./run-qemu.sh where there is no KVM. The hard disk is
      empty, so the PC starts from the CD.
   2. Setup's wizard comes up. Next, or Enter, goes from page to page: the hard
-     disk, FreeDOS's components, Windows' programs.
+     disk, FreeDOS's components, Windows' programs. With --cd and a Windows 95
+     CD, one more page has what Setup can take from it, all of it checked;
+     Details there chooses single programs, sounds and wallpapers.
   3. Setup asks before it formats the disk: Yes, or the Y key. Then it copies
      everything, which takes a few minutes without KVM.
   4. Finish restarts the PC, from its hard disk now: FreeDOS's menu shows for

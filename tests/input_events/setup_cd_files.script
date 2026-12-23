@@ -1,5 +1,5 @@
 # The same on a disk with files and no system: back a page and on again, then
-# Windows' programs from a folder of cabinets on a CD, with one CD drive.
+# some of Windows' programs from a folder of cabinets on a CD, with one CD drive.
 tap ret
 until SETUP: Your Hard Disk
 tap alt b
@@ -18,6 +18,45 @@ wait 300
 tap ret
 until SETUP: Windows' Programs
 tap alt f
+tap ret
+# The cabinets cannot be read yet, so everything is there to choose. Notepad is
+# left out in its group's box, and stays so when the page is left and come back to.
+until SETUP: Windows' Components
+wait 500
+tap alt d
+until SETUP: Accessories
+wait 300
+tap n
+tap spc
+tap ret
+wait 300
+tap alt b
+until SETUP: Windows' Programs
+tap ret
+until SETUP: Windows' Components
+wait 500
+# In the list, two tabs past Next: a sound and a DOS command are left out the same
+# way, and the games all at once.
+tap tab
+tap tab
+tap s
+tap alt d
+until SETUP: Sounds
+wait 300
+tap down
+tap spc
+tap ret
+wait 300
+tap m
+tap alt d
+until SETUP: MS-DOS commands
+wait 300
+tap f
+tap spc
+tap ret
+wait 300
+tap g
+tap spc
 tap ret
 # No disk is formatted here. Setup's CD is taken out for the other.
 until SETUP: Where are the Windows 95 cabinets?

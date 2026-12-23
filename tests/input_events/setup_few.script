@@ -1,0 +1,8 @@
+# Windows' components on Setup's wizard (ADR-606) from an old Windows on a second
+# disk, the source Setup starts with there: the groups it has nothing of are not
+# in the list.
+tap ret
+tap ret
+tap ret
+tap ret
+move 300 230

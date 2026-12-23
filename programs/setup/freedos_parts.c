@@ -13,8 +13,23 @@
 #include "dos/setup_ini.h"
 #include "packages.h"
 
-/* What Forever95 writes besides Setup, and Windows' programs when they are taken. */
+/* What Forever95 writes besides Setup. */
 #define ROOM_SPARE_KB 10240UL
+
+static const char *text(const SetupState *state)
+{
+    (void) state;
+
+    return "Click the check boxes of the parts of FreeDOS you want. A gray check means that only "
+           "some of a part's programs are installed. To choose them, click Details.";
+}
+
+static const char *box_text(DWORD group)
+{
+    (void) group;
+
+    return "Click the check box of each program you want.";
+}
 
 static SetupPackageList *parts(SetupState *state)
 {
@@ -27,7 +42,7 @@ static BOOL group_at(const SetupState *state, DWORD index, SetupGroup *group)
 }
 
 /* What the CD's list says, under the package's name or the group's. */
-static void about(const SetupState *state, DWORD group, DWORD part, char *text)
+static void about(const SetupState *state, DWORD group, DWORD part, char *said)
 {
     const SetupMedia *media = &state->media;
     const char *name = 0;
@@ -38,9 +53,9 @@ static void about(const SetupState *state, DWORD group, DWORD part, char *text)
     } else if (group_at(state, group, &its_group)) {
         name = its_group.key;
     }
-    text[0] = '\0';
+    said[0] = '\0';
     if (name != 0) {
-        setup_ini_get(media->freedos, media->freedos_length, "About", name, text, SETUP_ABOUT_SIZE);
+        setup_ini_get(media->freedos, media->freedos_length, "About", name, said, SETUP_ABOUT_SIZE);
     }
 }
 
@@ -56,13 +71,13 @@ DWORD setup_freedos_room(const SetupState *state)
 }
 
 const SetupPartsKind setup_freedos_parts = {
-    "Click the check boxes of the parts of FreeDOS you want. A gray check means that only some of "
-    "a part's programs are installed. To choose them, click Details.",
-    "Click the check box of each program you want.",
-    "FreeDOS's source code",
-    parts,
-    group_at,
-    about,
-    group_size,
-    setup_freedos_room,
+    .text = text,
+    .box_text = box_text,
+    .sources = "FreeDOS's source code",
+    .sorted = TRUE,
+    .parts = parts,
+    .group = group_at,
+    .about = about,
+    .group_size = group_size,
+    .room = setup_freedos_room,
 };

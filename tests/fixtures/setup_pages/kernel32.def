@@ -14,3 +14,5 @@ lstrcpyA@8
 lstrcatA@8
 GetTickCount@0
 VirtualAlloc@16
+GetDiskFreeSpaceA@20
+GetCommandLineA@0

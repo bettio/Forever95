@@ -1,0 +1,24 @@
+a #000000
+b #808080
+c #FFFFFF
+d #C0C0C0
+e #1030B0
+f #909090
+g #D02020
+
+................
+..bbbbbbbbb.....
+..bcccccccba....
+..bccceeccbda...
+..bccceeccbbba..
+..bcceeeecccca..
+..bcceccecccca..
+..bceeeeeeccca..
+..bceecceeccca..
+..bceecceeccca..
+..bcccccccccca..
+..bcggggggggca..
+..bcccccccccca..
+..bcffffffccca..
+..aaaaaaaaaaaa..
+................

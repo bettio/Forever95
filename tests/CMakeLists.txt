@@ -92,6 +92,11 @@ set(FOREVER95_SCENE_SETUP_SHA256 "b11a1304257df35742b0cd9d5e924a65dee76018d79819
 set(FOREVER95_SCENE_SETUP_COMPONENTS_SHA256 "d5acb6ae25da74056829aefd02dfe6519040e1fd71bf488fb5a5aecb8b824941")
 set(FOREVER95_SCENE_SETUP_CHOICES_SHA256 "cfcb4c6f8afa881790fb8e4633fbabb11913c171f0bd319bfbb681aee4cd63f1")
 set(FOREVER95_SCENE_SETUP_DETAILS_SHA256 "88ff817161e722fcb54397245990f672256574f79271c76fdfa48efc7ee73641")
+set(FOREVER95_SCENE_SETUP_WINDOWS_SHA256 "fd6c465a944432bddc3e23b500f5238435bd45693530213faf309505fef7c12c")
+set(FOREVER95_SCENE_SETUP_ACCESSORIES_SHA256 "4783cd9ef94025eda9ca6eeea342a96959475dd4d6bcb1080a7ffe58a51db4e6")
+set(FOREVER95_SCENE_SETUP_TOOLS_SHA256 "b66537019e8fb087b8f30787fb9d07657425296895cf19d4309c73e71e20355a")
+set(FOREVER95_SCENE_SETUP_FEW_SHA256 "f93d7f4af33ab59fb5c584faad5afc9d508fcd1fd1965f7988c42f892ef4d91b")
+set(FOREVER95_SCENE_SETUP_IN_PLACE_SHA256 "6c63bfb9142e37ac862340d1e39d4cdb127f71dfe4834d5feed7605cd5d1c009")
 # A local build with Windows 95's own fonts draws every other scene's text in
 # them, so those scenes are not held to these values there (QemuTest.cmake).
 if(FOREVER95_WIN95_FONTS)
@@ -585,6 +590,10 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/w16host/include/*.h"
         "${CMAKE_SOURCE_DIR}/tests/host/*.h")
 
+    # The names of Setup's pictures, a blank on each side of each.
+    string(REGEX REPLACE "=[^;]*" "" setup_picture_names "${FOREVER95_SETUP_PICTURES}")
+    string(REPLACE ";" " " setup_picture_names " ${setup_picture_names} ")
+
     # Which strikes the font table holds: the committed ones, or Windows 95's
     # own in a local assets build.
     set(host_font_define "-DFOREVER95_WIN95_FONTS=0")
@@ -637,6 +646,7 @@ if(FOREVER95_HOST_CC)
                 "-DFOREVER95_CDS_DIR=${CMAKE_BINARY_DIR}/cds"
                 "-DFOREVER95_CABS_DIR=${CMAKE_BINARY_DIR}/cabs"
                 "-DFOREVER95_SETUP_TESTS_DIR=${CMAKE_SOURCE_DIR}/tests/setup"
+                "-DFOREVER95_SETUP_PICTURES=\"${setup_picture_names}\""
                 "-DFOREVER95_SCENE_PRIMITIVES_SHA256=\"${FOREVER95_SCENE_PRIMITIVES_SHA256}\""
                 -I "${CMAKE_SOURCE_DIR}/kernel/libk"
                 -I "${CMAKE_SOURCE_DIR}/kernel/boot"
@@ -10147,10 +10157,10 @@ if(FOREVER95_GUI)
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT ${FOREVER95_W95T_REJECT})
-    # FreeDOS's page of the wizard, which only a PC started from Setup's CD
-    # shows (ADR-603): Setup's own pages over a CD's list, a disk and sizes made
-    # up in the program, so that the picture is held whatever the real ones
-    # become.
+    # The wizard's pages of parts, FreeDOS's, which only a PC started from Setup's
+    # CD shows (ADR-603), and Windows' (ADR-606): Setup's own pages over a CD's
+    # list, a disk and sizes made up in the program, so that the picture is held
+    # whatever the real ones become.
     set(setup_dir "${CMAKE_SOURCE_DIR}/programs/setup")
     set(setup_pages_sources pages.c)
     foreach(source IN ITEMS wizard.c parts_page.c freedos_parts.c windows_parts.c components.c
@@ -10171,22 +10181,40 @@ if(FOREVER95_GUI)
         RESOURCES "${FOREVER95_SETUP_RESOURCES}"
         RESOURCE_INPUTS ${FOREVER95_SETUP_ICONS}
         OUT_VARIABLE setup_pages_program)
-    # Three pictures. components is the list's end, with a group left out by its
-    # check box, one of which a part is taken, and the sources selected; choices
-    # its top, after the keys took the sources and left the first group out;
-    # details the box for the packages of one group, opened by two clicks on its
-    # name: one of them is left out, and one that another needs stays.
+    # Three pictures of FreeDOS's. components is the list's end, with a group left
+    # out by its check box, one of which a part is taken, and the sources
+    # selected; choices its top, after the keys took the sources and left the
+    # first group out; details the box for the packages of one group, opened by
+    # two clicks on its name: one of them is left out, and one that another needs
+    # stays. And five of Windows': windows, with one of the accessories and all
+    # the DOS commands left out; accessories, the box where that one was; tools,
+    # where the controls stay, as the Registry Editor needs them; few, from an old
+    # Windows that has three of them; and in_place, from the one on drive C:,
+    # where only what has a shortcut or a sound is there to choose, with no size.
     set(setup_scene_components "${FOREVER95_SCENE_SETUP_COMPONENTS_SHA256}")
     set(setup_scene_choices "${FOREVER95_SCENE_SETUP_CHOICES_SHA256}")
     set(setup_scene_details "${FOREVER95_SCENE_SETUP_DETAILS_SHA256}")
+    set(setup_scene_windows "${FOREVER95_SCENE_SETUP_WINDOWS_SHA256}")
+    set(setup_scene_accessories "${FOREVER95_SCENE_SETUP_ACCESSORIES_SHA256}")
+    set(setup_scene_tools "${FOREVER95_SCENE_SETUP_TOOLS_SHA256}")
+    set(setup_scene_few "${FOREVER95_SCENE_SETUP_FEW_SHA256}")
+    set(setup_scene_in_place "${FOREVER95_SCENE_SETUP_IN_PLACE_SHA256}")
     set(setup_title_components "Forever95 Setup Wizard")
     set(setup_title_choices "Forever95 Setup Wizard")
     set(setup_title_details "Keyboards and languages")
-    foreach(scene IN ITEMS components choices details)
+    set(setup_title_windows "Forever95 Setup Wizard")
+    set(setup_title_accessories "Accessories")
+    set(setup_title_tools "System tools")
+    set(setup_title_few "Forever95 Setup Wizard")
+    set(setup_title_in_place "Forever95 Setup Wizard")
+    set(setup_arguments_few ARGS "/few")
+    set(setup_arguments_in_place ARGS "/place")
+    foreach(scene IN ITEMS components choices details windows accessories tools few in_place)
         forever95_add_qemu_test(
             NAME gui.setup_${scene}
             SUITE gui.setup_screendump
             APP "${setup_pages_program}"
+            ${setup_arguments_${scene}}
             INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/setup_${scene}.script"
             SCREENDUMP "${setup_scene_${scene}}"
             LABELS "gui;gfx;input"
@@ -10368,7 +10396,7 @@ if(FOREVER95_GUI)
         # programs come from a folder of cabinets on another CD, which takes
         # Setup's place in the PC's one CD drive when Setup asks for it, and is out
         # again by boot 2. Its cabinet has stand-ins for the files of a few
-        # components (ADR-606), which are taken, and no others.
+        # components (ADR-606), and the script leaves some of those out.
         set(setup_stand_in "${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_cd.txt")
         set(setup_parts_files "")
         foreach(name IN ITEMS calc.exe notepad.exe winmine.exe ding.wav tada.wav egypt.bmp
@@ -10418,21 +10446,18 @@ if(FOREVER95_GUI)
                         --file "NOTES/LETTER.TXT=${setup_stand_in}"
                         --file "WINDOWS/CONTROL.INI=${CMAKE_CURRENT_SOURCE_DIR}/setup/own_control.ini"
                         --file "WINDOWS/CALC.EXE=${setup_stand_in}"
-                        --file "WINDOWS/NOTEPAD.EXE=${setup_stand_in}"
-                        --file "WINDOWS/WINMINE.EXE=${setup_stand_in}"
                         --file "WINDOWS/MEDIA/DING.WAV=${setup_stand_in}"
-                        --file "WINDOWS/MEDIA/TADA.WAV=${setup_stand_in}"
                         --file "WINDOWS/Carved Stone.bmp=${setup_stand_in}"
                         --file "WINDOWS/COMMAND.COM=${setup_stand_in}"
                         --file "WINDOWS/INF/APPS.INF=${setup_stand_in}"
                         --file "WINDOWS/COMMAND.PIF=${setup_prompt_pif}"
-                        --file "WINDOWS/COMMAND/FIND.EXE=${setup_stand_in}"
                         --file "WINDOWS/COMMAND/MORE.COM=${setup_stand_in}"
                         --there "WINDOWS/Start Menu/Programs/MS-DOS Prompt.lnk"
                                 "WINDOWS/Start Menu/Programs/Accessories/Calculator.lnk"
-                                "WINDOWS/Start Menu/Programs/Accessories/Notepad.lnk"
-                                "WINDOWS/Start Menu/Programs/Accessories/Games/Minesweeper.lnk"
-                        --missing "WINDOWS/Start Menu/Programs/Accessories/Paint.lnk")
+                        --missing WINDOWS/NOTEPAD.EXE WINDOWS/MEDIA/TADA.WAV WINDOWS/WINMINE.EXE
+                                  WINDOWS/COMMAND/FIND.EXE
+                                  "WINDOWS/Start Menu/Programs/Accessories/Notepad.lnk"
+                                  "WINDOWS/Start Menu/Programs/Accessories/Games")
         endif()
         # A disk with a system on it is left alone, to the byte: the wizard says
         # so, its Next does nothing, and Setup restarts the PC when it is left.

@@ -46,10 +46,12 @@
 /* How far left of the wizard's edge the box opens, so that both are seen. */
 #define BOX_ASIDE 70
 
-/* The value of the list's row for the sources, which are no group. */
+/* The value of the list's row for the sources, which are no group, and of no row at all. */
 #define ROW_SOURCES 0xFFFFFFFEU
+#define ROW_NONE 0xFFFFFFFFU
 #define SOURCES_PICTURE "SOURCES"
 #define SOURCES_ABOUT "The source code of the programs chosen."
+#define NOTHING_ABOUT "Setup finds nothing there that Forever95 can use."
 #define ROOM_TEXT_SIZE 24
 #define COUNT_TEXT_SIZE 96
 
@@ -103,11 +105,12 @@ static const void *box_template(const char *title)
     setup_template_start(&template, box_words, WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME,
                          BOX_WIDTH, BOX_HEIGHT, title);
     setup_template_item(&template, SS_LEFT, BOX_LEFT, 7, BOX_INNER, 8, SETUP_ID_TEXT,
-                        SETUP_CLASS_STATIC, page_kind->box_text);
+                        SETUP_CLASS_STATIC, page_kind->box_text(box_group));
     setup_template_item(&template, SS_LEFT, BOX_LEFT, BOX_LIST_ROW - 10, BOX_INNER, 8,
                         SETUP_ID_PARTS_TEXT, SETUP_CLASS_STATIC, "&Components:");
-    setup_template_item(&template, SETUP_CHECKLIST_STYLE | LBS_SORT, BOX_LEFT, BOX_LIST_ROW,
-                        BOX_INNER, BOX_LIST_HEIGHT, SETUP_ID_PARTS, SETUP_CLASS_LISTBOX, "");
+    setup_template_item(&template, SETUP_CHECKLIST_STYLE | (page_kind->sorted ? LBS_SORT : 0),
+                        BOX_LEFT, BOX_LIST_ROW, BOX_INNER, BOX_LIST_HEIGHT, SETUP_ID_PARTS,
+                        SETUP_CLASS_LISTBOX, "");
     room_items(&template, BOX_LEFT, BOX_NEEDED_ROW, BOX_FREE_ROW);
     setup_template_item(&template, BS_GROUPBOX, BOX_LEFT, BOX_ABOUT_ROW, BOX_INNER,
                         BOX_ABOUT_HEIGHT, SETUP_ID_ABOUT_FRAME, SETUP_CLASS_BUTTON, "Description");
@@ -133,10 +136,14 @@ static void size_text(DWORD kilobytes, char *text)
     wsprintfA(text, "%lu.%lu MB", tenths / 10, tenths % 10);
 }
 
-/* A package's, which may be small: "374 KB", and in MB from one on. */
-static void package_size_text(DWORD kilobytes, char *text)
+/* What files take: a group's in MB; a part's, which may be small, as "374 KB" below one. */
+static void files_text(SetupPackageSize files, BOOL group, char *text)
 {
-    if (kilobytes >= 1024) {
+    DWORD kilobytes = setup_packages_room(files, page_state->disk.cluster_bytes);
+
+    if (files.count == 0) {
+        text[0] = '\0';
+    } else if (group || kilobytes >= 1024) {
         size_text(kilobytes, text);
     } else {
         wsprintfA(text, "%lu KB", kilobytes);
@@ -160,10 +167,14 @@ static void add_row(HWND list, const char *name, DWORD value)
     SendMessageA(list, LB_SETITEMDATA, (WPARAM) row, (LPARAM) value);
 }
 
-/* What the selected row stands for: a group or the sources, and in the box a package. */
+/* What the selected row stands for: a group or the sources, and in the box a part. */
 static DWORD selected_part(HWND dialog)
 {
     LRESULT row = SendDlgItemMessageA(dialog, SETUP_ID_PARTS, LB_GETCURSEL, 0, 0);
+
+    if (row == LB_ERR) {
+        return ROW_NONE;
+    }
 
     return (DWORD) SendDlgItemMessageA(dialog, SETUP_ID_PARTS, LB_GETITEMDATA, (WPARAM) row, 0);
 }
@@ -189,14 +200,16 @@ static void show_part(HWND dialog)
     DWORD part = selected_part(dialog);
     char count[COUNT_TEXT_SIZE] = "";
 
-    if (part == ROW_SOURCES) {
+    if (part == ROW_NONE) {
+        SetDlgItemTextA(dialog, SETUP_ID_ABOUT, NOTHING_ABOUT);
+    } else if (part == ROW_SOURCES) {
         SetDlgItemTextA(dialog, SETUP_ID_ABOUT, SOURCES_ABOUT);
     } else {
         show_about(dialog, part, SETUP_PACKAGE_NONE);
         count_text(part, count);
     }
     SetDlgItemTextA(dialog, SETUP_ID_COUNT, count);
-    EnableWindow(GetDlgItem(dialog, SETUP_ID_DETAILS), part != ROW_SOURCES);
+    EnableWindow(GetDlgItem(dialog, SETUP_ID_DETAILS), part != ROW_NONE && part != ROW_SOURCES);
 }
 
 void setup_parts_page_start(HWND dialog)
@@ -204,16 +217,21 @@ void setup_parts_page_start(HWND dialog)
     setup_checklist_start(GetDlgItem(dialog, SETUP_ID_PARTS));
 }
 
-/* The groups in their order, and the sources last where the page has them. */
+/* The groups that have parts, in their order, and the sources last where the page has them. */
 static void fill_page(HWND dialog)
 {
     HWND list = GetDlgItem(dialog, SETUP_ID_PARTS);
     SetupGroup group;
 
-    SetDlgItemTextA(dialog, SETUP_ID_PARTS_TEXT, page_kind->text);
+    SetDlgItemTextA(dialog, SETUP_ID_PARTS_TEXT, page_kind->text(page_state));
     SendMessageA(list, LB_RESETCONTENT, 0, 0);
     for (DWORD at = 0; page_kind->group(page_state, at, &group); at++) {
-        add_row(list, group.name, at);
+        uint32_t all;
+
+        setup_packages_installed(page_parts, at, &all);
+        if (all > 0) {
+            add_row(list, group.name, at);
+        }
     }
     if (page_kind->sources != 0) {
         add_row(list, page_kind->sources, ROW_SOURCES);
@@ -251,8 +269,7 @@ static void draw_part(const DRAWITEMSTRUCT *item)
     } else {
         row.choice = setup_packages_choice(page_parts, item->itemData);
         row.picture = page_kind->group(page_state, item->itemData, &group) ? group.key : 0;
-        size_text(setup_packages_room(page_kind->group_size(page_state, item->itemData), cluster),
-                  size);
+        files_text(page_kind->group_size(page_state, item->itemData), TRUE, size);
     }
     row.size = size;
     setup_checklist_draw(page_state->instance, item, &row);
@@ -270,6 +287,9 @@ static void change_part(HWND dialog)
 {
     DWORD part = selected_part(dialog);
 
+    if (part == ROW_NONE) {
+        return;
+    }
     if (part == ROW_SOURCES) {
         page_state->sources = !page_state->sources;
     } else {
@@ -317,18 +337,19 @@ static void init_box(HWND dialog)
 
 static void draw_single(const DRAWITEMSTRUCT *item)
 {
+    const SetupPackage *part = &page_parts->packages[item->itemData];
     char size[ROOM_TEXT_SIZE];
     SetupGroup group;
     SetupRow row = {setup_packages_installs(page_parts, item->itemData) ? SetupChoiceAll
                                                                         : SetupChoiceNone,
                     0, size};
 
-    if (page_kind->group(page_state, box_group, &group)) {
+    if (page_kind->own_pictures) {
+        row.picture = part->name;
+    } else if (page_kind->group(page_state, box_group, &group)) {
         row.picture = group.key;
     }
-    package_size_text(setup_packages_room(page_parts->packages[item->itemData].files,
-                                          page_state->disk.cluster_bytes),
-                      size);
+    files_text(part->files, FALSE, size);
     setup_checklist_draw(page_state->instance, item, &row);
 }
 
@@ -392,10 +413,15 @@ static void open_box(HWND dialog)
 
 BOOL setup_parts_page_message(HWND dialog, UINT message, WPARAM wparam, LPARAM lparam)
 {
-    switch (message) {
-    case WM_MEASUREITEM:
+    /* The list asks for its rows' height as it is made, before any page is shown. */
+    if (message == WM_MEASUREITEM) {
         ((MEASUREITEMSTRUCT *) lparam)->itemHeight = SETUP_ROW_HEIGHT;
         return TRUE;
+    }
+    if (page_kind == 0) {
+        return FALSE;
+    }
+    switch (message) {
     case WM_DRAWITEM:
         draw_part((const DRAWITEMSTRUCT *) lparam);
         return TRUE;

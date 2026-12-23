@@ -18,6 +18,22 @@
 #define LINKS(table) .links = (table), .links_len = COUNT(table)
 #define SOUNDS(table) .sounds = (table), .sounds_len = COUNT(table)
 
+const SetupComponentGroup setup_component_groups[] = {
+    [SetupAccessories] = {"CALC", "Accessories", 0,
+                          "Click the check box of each program you want."},
+    [SetupGames] = {"GAMES", "Games", 0, "Click the check box of each program you want."},
+    [SetupSounds] = {"SOUND", "Sounds", "Windows 95's own sounds, in place of Forever95's.",
+                     "Click the check box of each sound you want."},
+    [SetupWallpapers] = {"PICTURE", "Wallpapers", "Pictures and patterns for the desktop.",
+                         "Click the check box of each wallpaper you want."},
+    [SetupDosCommands] = {"PROMPT", "MS-DOS commands", "For MS-DOS programs and batch files.",
+                          "Click the check box of each program you want."},
+    [SetupSystemTools] = {"EXTRA", "System tools", 0,
+                          "Click the check box of each program you want."},
+};
+
+const uint32_t setup_component_groups_len = COUNT(setup_component_groups);
+
 /* MFC 3.0 and the C runtime it is built on, which Paint and WordPad share. */
 #define MFC_FILES                                                                                  \
     {"mfc30.dll", SYSTEM, 0, 322832}, {"mfco30.dll", SYSTEM, 0, 133392},                           \
@@ -91,34 +107,81 @@ static const SetupFile controls_files[] = {{"comctl32.dll", SYSTEM, 0, 379152}};
 
 /* Windows 95's wallpapers, by the names its SHELL.INF and APPLETS.INF give them. */
 #define WALLPAPER(cabinet_name, known_as, size)                                                    \
-    {.title = (known_as),                                                                          \
+    {.key = "PICTURE",                                                                             \
+     .title = (known_as),                                                                          \
      .group = SetupWallpapers,                                                                     \
      .files = &(const SetupFile) {(cabinet_name), WINDOWS, known_as ".bmp", (size)},               \
      .files_len = 1}
 
 const SetupComponent setup_components[] = {
-    {.title = "Calculator",
+    {.key = "CALC",
+     .title = "Calculator",
+     .about = "Adds, subtracts, multiplies and divides, and has a scientific view.",
      .group = SetupAccessories,
      FILES(calculator_files),
      LINKS(calculator_links)},
-    {.title = "Notepad", .group = SetupAccessories, FILES(notepad_files), LINKS(notepad_links)},
-    {.title = "Paint", .group = SetupAccessories, FILES(paint_files), LINKS(paint_links)},
-    {.title = "WordPad", .group = SetupAccessories, FILES(wordpad_files), LINKS(wordpad_links)},
+    {.key = "NOTEPAD",
+     .title = "Notepad",
+     .about = "Writes and reads short texts.",
+     .group = SetupAccessories,
+     FILES(notepad_files),
+     LINKS(notepad_links)},
+    {.key = "PAINT",
+     .title = "Paint",
+     .about = "Draws pictures, and changes the ones you have.",
+     .group = SetupAccessories,
+     FILES(paint_files),
+     LINKS(paint_links)},
+    {.key = "WORDPAD",
+     .title = "WordPad",
+     .about = "Writes and reads letters with fonts and pictures.",
+     .group = SetupAccessories,
+     FILES(wordpad_files),
+     LINKS(wordpad_links)},
 
-    {.title = "FreeCell", .group = SetupGames, FILES(freecell_files), LINKS(freecell_links)},
-    {.title = "Minesweeper",
+    {.key = "FREECELL",
+     .title = "FreeCell",
+     .about = "A card game for one player, with every card face up.",
+     .group = SetupGames,
+     FILES(freecell_files),
+     LINKS(freecell_links)},
+    {.key = "MINES",
+     .title = "Minesweeper",
+     .about = "Find the mines without stepping on one.",
      .group = SetupGames,
      FILES(minesweeper_files),
      LINKS(minesweeper_links)},
-    {.title = "Solitaire", .group = SetupGames, FILES(solitaire_files), LINKS(solitaire_links)},
+    {.key = "SOLITAIR",
+     .title = "Solitaire",
+     .about = "The card game for one player.",
+     .group = SetupGames,
+     FILES(solitaire_files),
+     LINKS(solitaire_links)},
 
-    {.title = "The Microsoft Sound",
+    {.key = "SOUND",
+     .title = "The Microsoft Sound",
+     .about = "Plays when Forever95 starts.",
      .group = SetupSounds,
      FILES(startup_files),
      SOUNDS(startup_sounds)},
-    {.title = "Tada", .group = SetupSounds, FILES(tada_files), SOUNDS(tada_sounds)},
-    {.title = "Ding", .group = SetupSounds, FILES(ding_files), SOUNDS(ding_sounds)},
-    {.title = "Chord", .group = SetupSounds, FILES(chord_files), SOUNDS(chord_sounds)},
+    {.key = "SOUND",
+     .title = "Tada",
+     .about = "Plays when Forever95 shuts down.",
+     .group = SetupSounds,
+     FILES(tada_files),
+     SOUNDS(tada_sounds)},
+    {.key = "SOUND",
+     .title = "Ding",
+     .about = "Plays when a program beeps.",
+     .group = SetupSounds,
+     FILES(ding_files),
+     SOUNDS(ding_sounds)},
+    {.key = "SOUND",
+     .title = "Chord",
+     .about = "Plays when a box asks you something, or tells you of a mistake.",
+     .group = SetupSounds,
+     FILES(chord_files),
+     SOUNDS(chord_sounds)},
 
     WALLPAPER("thatch2.bmp", "Black Thatch", 182),
     WALLPAPER("rivets2.bmp", "Blue Rivets", 194),
@@ -140,24 +203,63 @@ const SetupComponent setup_components[] = {
     WALLPAPER("pyramid2.bmp", "Triangles", 198),
     WALLPAPER("halftone.bmp", "Waves", 190),
 
-    {.title = "MS-DOS Prompt",
+    {.key = "PROMPT",
+     .title = "MS-DOS Prompt",
+     .about = "Runs commands, MS-DOS programs and batch files in a window.",
      .group = SetupDosCommands,
      FILES(prompt_files),
      LINKS(prompt_links),
      .own = &prompt_pif},
-    {.title = "MS-DOS Editor", .group = SetupDosCommands, FILES(editor_files)},
-    {.title = "Attrib", .group = SetupDosCommands, FILES(attrib_files)},
-    {.title = "Choice", .group = SetupDosCommands, FILES(choice_files)},
-    {.title = "Find", .group = SetupDosCommands, FILES(find_files)},
-    {.title = "More", .group = SetupDosCommands, FILES(more_files)},
-    {.title = "Sort", .group = SetupDosCommands, FILES(sort_files)},
+    {.key = "EDITOR",
+     .title = "MS-DOS Editor",
+     .about = "Writes and reads texts at the MS-DOS prompt: type EDIT.",
+     .group = SetupDosCommands,
+     FILES(editor_files)},
+    {.key = "COMMAND",
+     .title = "Attrib",
+     .about = "Shows and changes the attributes of files.",
+     .group = SetupDosCommands,
+     FILES(attrib_files)},
+    {.key = "COMMAND",
+     .title = "Choice",
+     .about = "Lets a batch file ask for a key.",
+     .group = SetupDosCommands,
+     FILES(choice_files)},
+    {.key = "COMMAND",
+     .title = "Find",
+     .about = "Shows the lines of a file that have a text in them.",
+     .group = SetupDosCommands,
+     FILES(find_files)},
+    {.key = "COMMAND",
+     .title = "More",
+     .about = "Shows a long text one screen at a time.",
+     .group = SetupDosCommands,
+     FILES(more_files)},
+    {.key = "COMMAND",
+     .title = "Sort",
+     .about = "Puts the lines of a text in order.",
+     .group = SetupDosCommands,
+     FILES(sort_files)},
 
-    {.title = "Registry Editor",
+    {.key = "REGEDIT",
+     .title = "Registry Editor",
+     .about = "Shows and changes the settings programs keep. To start it, type regedit in Run on "
+              "the Start menu.",
      .group = SetupSystemTools,
      FILES(registry_files),
      .needs = CONTROLS},
-    {.title = "Task List", .group = SetupSystemTools, FILES(task_list_files), .needs = CONTROLS},
-    {.title = CONTROLS, .group = SetupSystemTools, FILES(controls_files)},
+    {.key = "TASKLIST",
+     .title = "Task List",
+     .about = "Shows the programs that run, and ends them. To start it, type taskman in Run on the "
+              "Start menu.",
+     .group = SetupSystemTools,
+     FILES(task_list_files),
+     .needs = CONTROLS},
+    {.key = "CONTROLS",
+     .title = CONTROLS,
+     .about = "Windows 95's own lists, bars and tabs, in place of Forever95's.",
+     .group = SetupSystemTools,
+     FILES(controls_files)},
 };
 
 const uint32_t setup_components_len = COUNT(setup_components);
@@ -213,6 +315,7 @@ void setup_components_offer(setup_has_t has, void *context, bool in_place, Setup
         SetupPackage *part = &parts->packages[i];
         uint32_t needs = place_of(component->needs);
 
+        add(component->key, part->name, 0, sizeof(part->name));
         add(component->title, part->title, 0, sizeof(part->title));
         part->files = (SetupPackageSize) {0, 0};
         part->sources = (SetupPackageSize) {0, 0};
@@ -280,6 +383,23 @@ SetupPackageSize setup_components_size(const SetupPackageList *parts, uint32_t g
     }
 
     return size;
+}
+
+void setup_components_titles(const SetupPackageList *parts, uint32_t group, char *out,
+                             uint32_t size)
+{
+    uint32_t left;
+    uint32_t at = 0;
+
+    setup_packages_installed(parts, group, &left);
+    for (uint32_t i = 0; i < parts->count; i++) {
+        if (parts->packages[i].group != group) {
+            continue;
+        }
+        left--;
+        at = add(parts->packages[i].title, out, at, size);
+        at = add(left > 1 ? ", " : left == 1 ? " and " : ".", out, at, size);
+    }
 }
 
 bool setup_components_path(const SetupFile *file, char drive, char *out, uint32_t size)

@@ -1,0 +1,19 @@
+# Windows' components on Setup's wizard (ADR-606), the page after the one where a
+# folder of cabinets is chosen. In the list, two tabs past Next, the DOS commands
+# are left out, and one accessory in the box Details opens, which gives them a
+# gray check. The pointer ends over the bare blue.
+tap ret
+tap ret
+tap ret
+tap alt f
+tap ret
+tap tab
+tap tab
+tap m
+tap spc
+tap a
+tap alt d
+tap w
+tap spc
+tap ret
+move 300 230

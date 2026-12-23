@@ -14,6 +14,30 @@
 # driver, and nothing of Forever95's: what a person who installed FreeDOS
 # has before running Setup from the CD.
 
+# F95SETUP.EXE's pictures, which programs/CMakeLists.txt makes its ICONs of:
+# each NAME=ART at 16x16, or NAME=ART32=ART16. APP, the first of them, is the
+# program's own in folder windows. The others are rows' on the wizard's pages
+# of parts: a group of FreeDOS's by the name FREEDOS.INI gives it
+# (tools/freedos_set.py), and Windows' groups and components by those
+# components.c does, which host.f95_components looks for here.
+set(setup_art "${CMAKE_SOURCE_DIR}/programs/setup/art")
+set(setup_system_art "${CMAKE_SOURCE_DIR}/kernel/gfx/icons")
+set(FOREVER95_SETUP_PICTURES
+    "APP=${setup_system_art}/computer.txt=${setup_system_art}/computer16.txt"
+    "DISK=${setup_system_art}/drive16.txt" "FILES=${setup_system_art}/document16.txt"
+    "MEMORY=${setup_art}/memory16.txt" "KEYBOARD=${setup_art}/keyboard16.txt"
+    "EDITORS=${setup_art}/editors16.txt" "HELP=${setup_art}/help16.txt"
+    "GAMES=${setup_art}/games16.txt" "EXTRA=${setup_art}/tools16.txt"
+    "SOURCES=${setup_art}/sources16.txt"
+    "CALC=${setup_art}/calculator16.txt" "NOTEPAD=${setup_art}/notepad16.txt"
+    "PAINT=${setup_art}/paint16.txt" "WORDPAD=${setup_art}/wordpad16.txt"
+    "FREECELL=${setup_art}/freecell16.txt" "MINES=${setup_art}/minesweeper16.txt"
+    "SOLITAIR=${setup_art}/solitaire16.txt" "SOUND=${setup_art}/sound16.txt"
+    "PICTURE=${setup_art}/wallpaper16.txt" "PROMPT=${setup_art}/prompt16.txt"
+    "EDITOR=${setup_art}/dos_editor16.txt" "COMMAND=${setup_art}/dos_program16.txt"
+    "REGEDIT=${setup_art}/registry16.txt" "TASKLIST=${setup_art}/task_list16.txt"
+    "CONTROLS=${setup_art}/controls16.txt")
+
 if(FOREVER95_CAN_BUILD_FREEDOS_DISK AND EXISTS "${FOREVER95_FREEDOS_DIR}/UDVD2.SYS" AND
    EXISTS "${FOREVER95_FREEDOS_DIR}/SHSUCDX.COM" AND EXISTS "${FOREVER95_FREEDOS_DIR}/HIMEMX.EXE")
     set(FOREVER95_CAN_BUILD_SETUP_MACHINE TRUE)

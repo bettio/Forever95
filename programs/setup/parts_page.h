@@ -14,7 +14,8 @@
  * with the room they need, the room there is, and what the selected group is.
  * The Details button opens a box on the parts of that one alone. The pages
  * share their controls, and each is told apart by its SetupPartsKind:
- * FreeDOS's packages are one (freedos_parts.c).
+ * FreeDOS's packages (freedos_parts.c) and Windows' components
+ * (windows_parts.c, ADR-606).
  */
 
 #ifndef _PARTS_PAGE_H_
@@ -28,11 +29,15 @@
 
 typedef struct SetupPartsKind
 {
-    /* What stands above the page's list, and above the box's. */
-    const char *text;
-    const char *box_text;
+    /* What stands above the page's list, and above the one of a group's box. */
+    const char *(*text)(const SetupState *state);
+    const char *(*box_text)(DWORD group);
     /* The name of the row that offers the parts' source code, 0 for none (SetupState's sources). */
     const char *sources;
+    /* Each part has a picture of its own, by its name; without, the box shows its group's. */
+    BOOL own_pictures;
+    /* A box lists the parts by their titles; without, in their list's order. */
+    BOOL sorted;
     SetupPackageList *(*parts)(SetupState *state);
     /* The group at a place, whose key names its picture; FALSE past the last one. */
     BOOL (*group)(const SetupState *state, DWORD index, SetupGroup *group);

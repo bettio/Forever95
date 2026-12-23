@@ -6,6 +6,7 @@
 
 #include "host_test.h"
 
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -99,6 +100,7 @@ static void check_offered(SetupPackageList *parts)
     setup_components_offer(test_has, &everything, false, parts);
     host_expect_u32("components.all", count_taken(parts), setup_components_len);
     host_expect_string("components.title", parts->packages[0].title, "Calculator");
+    host_expect_string("components.picture", parts->packages[0].name, "CALC");
     host_expect_u32("components.group", part_of(parts, "Solitaire")->group, SetupGames);
 
     setup_components_offer(test_has, &without_cards, false, parts);
@@ -199,14 +201,54 @@ static void check_sizes(SetupPackageList *parts)
     host_expect_u32("sizes.nothing", setup_components_size(parts, SETUP_EVERY_GROUP).count, 0);
 }
 
+static void check_titles(SetupPackageList *parts)
+{
+    static const char *const no_mfc[] = {"mfc30.dll", "notepad.exe"};
+    TestSource without_mfc = {no_mfc, 1};
+    TestSource calculator_alone = {no_mfc, 2};
+    char titles[48];
+
+    setup_components_offer(NULL, NULL, false, parts);
+    setup_components_titles(parts, SetupAccessories, titles, sizeof(titles));
+    host_expect_string("titles.all", titles, "Calculator, Notepad, Paint and WordPad.");
+    /* What is there, whether it is chosen or not. */
+    setup_packages_choose(parts, SetupAccessories, false);
+    setup_components_offer(test_has, &without_mfc, false, parts);
+    setup_components_titles(parts, SetupAccessories, titles, sizeof(titles));
+    host_expect_string("titles.two", titles, "Calculator and Notepad.");
+    setup_components_offer(test_has, &calculator_alone, false, parts);
+    setup_components_titles(parts, SetupAccessories, titles, sizeof(titles));
+    host_expect_string("titles.one", titles, "Calculator.");
+    setup_components_titles(parts, SetupAccessories, titles, 6);
+    host_expect_string("titles.cut", titles, "Calcu");
+}
+
+/* Whether Setup has a picture of that name (cmake/Setup.cmake). */
+static bool has_picture(const char *key)
+{
+    char word[16];
+
+    snprintf(word, sizeof(word), " %s ", key);
+
+    return strlen(key) < SETUP_PACKAGE_NAME && strstr(FOREVER95_SETUP_PICTURES, word) != NULL;
+}
+
 static void check_table(void)
 {
+    for (uint32_t i = 0; i < setup_component_groups_len; i++) {
+        const SetupComponentGroup *group = &setup_component_groups[i];
+
+        host_expect(group->name, has_picture(group->key));
+        host_expect("table.group_said", strlen(group->name) < SETUP_GROUP_NAME &&
+                                            (group->about == NULL || strlen(group->about) < 128));
+    }
     for (uint32_t i = 0; i < setup_components_len; i++) {
         const SetupComponent *component = &setup_components[i];
 
-        host_expect(component->title,
-                    component->files_len > 0 && component->group <= SetupSystemTools);
-        host_expect("table.title_fits", strlen(component->title) < SETUP_PACKAGE_TITLE);
+        host_expect(component->title, has_picture(component->key) && component->files_len > 0 &&
+                                          component->group < setup_component_groups_len);
+        host_expect("table.said", strlen(component->title) < SETUP_PACKAGE_TITLE &&
+                                      (component->about == NULL || strlen(component->about) < 128));
         host_expect("table.title_once", place_of(component->title) == i);
         host_expect("table.need_there",
                     component->needs == NULL || place_of(component->needs) != i);
@@ -248,6 +290,7 @@ void test_f95_components(void)
         check_needs(&parts);
         check_in_place(&parts);
         check_sizes(&parts);
+        check_titles(&parts);
     }
     free(parts.packages);
     check_table();

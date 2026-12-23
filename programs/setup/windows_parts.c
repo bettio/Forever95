@@ -11,6 +11,9 @@
 #include "windows_parts.h"
 
 #include "components.h"
+#include "freedos_parts.h"
+
+#define DRIVE_C "C:\\"
 
 static bool nowhere(void *context, const SetupFile *file)
 {
@@ -54,10 +57,27 @@ BOOL setup_windows_start(SetupState *state)
     return TRUE;
 }
 
+/* The room on a C: that Setup's own CD did not look at (disk.c): the PC started from it. */
+static void look_at_room(SetupDisk *disk)
+{
+    DWORD cluster_sectors;
+    DWORD sector_bytes;
+    DWORD free_clusters;
+    DWORD clusters;
+
+    if (GetDiskFreeSpaceA(DRIVE_C, &cluster_sectors, &sector_bytes, &free_clusters, &clusters)) {
+        disk->cluster_bytes = cluster_sectors * sector_bytes;
+        disk->free_kb = free_clusters * (disk->cluster_bytes / 512) / 2;
+    }
+}
+
 BOOL setup_windows_look(SetupState *state)
 {
     char drive = state->source == SetupSourceSecondDisk ? 'D' : 'C';
 
+    if (!state->cd_start) {
+        look_at_room(&state->disk);
+    }
     switch (state->source) {
     case SetupSourceCabinets:
         if (!setup_cabinets_open(state->cabinets)) {
@@ -78,3 +98,77 @@ BOOL setup_windows_look(SetupState *state)
 
     return TRUE;
 }
+
+static SetupPackageList *parts(SetupState *state)
+{
+    return &state->windows;
+}
+
+static BOOL group_at(const SetupState *state, DWORD index, SetupGroup *group)
+{
+    (void) state;
+    if (index >= setup_component_groups_len) {
+        return FALSE;
+    }
+    lstrcpyA(group->key, setup_component_groups[index].key);
+    lstrcpyA(group->name, setup_component_groups[index].name);
+
+    return TRUE;
+}
+
+static const char *page_text(const SetupState *state)
+{
+    if (state->source == SetupSourceWindows) {
+        return "Drive C: has all of these already. Click the check boxes of what you want on "
+               "Forever95's Start menu, and of the sounds it plays. For single ones, click "
+               "Details.";
+    }
+
+    return "Click the check boxes of what you want to take from Windows 95. A gray check means "
+           "that only some of it is taken. To choose single ones, click Details.";
+}
+
+static const char *box_text(DWORD group)
+{
+    return setup_component_groups[group].choose;
+}
+
+/* A wallpaper has nothing said of it but what its group has. */
+static void about(const SetupState *state, DWORD group, DWORD part, char *said)
+{
+    const char *text = part != SETUP_PACKAGE_NONE ? setup_components[part].about : 0;
+
+    if (text == 0) {
+        text = setup_component_groups[group].about;
+    }
+    if (text != 0) {
+        lstrcpyA(said, text);
+    } else {
+        setup_components_titles(&state->windows, group, said, SETUP_ABOUT_SIZE);
+    }
+}
+
+static SetupPackageSize group_size(const SetupState *state, DWORD group)
+{
+    return setup_components_size(&state->windows, group);
+}
+
+/* With FreeDOS and Forever95 when Setup's CD puts them on the disk too. */
+static DWORD room(const SetupState *state)
+{
+    DWORD windows = setup_packages_room(setup_components_size(&state->windows, SETUP_EVERY_GROUP),
+                                        state->disk.cluster_bytes);
+
+    return state->cd_start ? setup_freedos_room(state) + windows : windows;
+}
+
+const SetupPartsKind setup_windows_parts = {
+    .text = page_text,
+    .box_text = box_text,
+    .own_pictures = TRUE,
+    .parts = parts,
+    .group = group_at,
+    .about = about,
+    .group_size = group_size,
+    .room = room,
+};

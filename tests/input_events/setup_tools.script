@@ -1,0 +1,14 @@
+# The box Details opens on Windows' system tools (ADR-606): the controls are left
+# out, and stay all the same, as the two others need them.
+tap ret
+tap ret
+tap ret
+tap alt f
+tap ret
+tap tab
+tap tab
+tap end
+tap alt d
+tap c
+tap spc
+move 300 230

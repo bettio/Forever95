@@ -6,13 +6,13 @@
 
 /*
  * Windows 95's components that Forever95 runs, the ones Setup takes from a
- * Windows source (ADR-456, ADR-606), in groups by what they are for: each
- * one's files, where Windows 95 puts them, its Start menu shortcut under
+ * Windows source (ADR-456, ADR-606), in the groups its wizard offers them in:
+ * each one's files, where Windows 95 puts them, its Start menu shortcut under
  * Windows 95's name and the sounds it sets. Setup offers a component only
- * when the source has all of its files, and the list of them is one of parts,
- * as FreeDOS's packages are (packages.h). Any of them works with the others
- * left out, but for the one it needs. The table holds only what this tree's
- * tests hold running.
+ * when the source has all of its files, and the wizard's list of them is one
+ * of parts, as FreeDOS's packages are (packages.h). Any of them works with
+ * the others left out, but for the one it needs. The table holds only what
+ * this tree's tests hold running.
  */
 
 #ifndef _COMPONENTS_H_
@@ -31,7 +31,7 @@ typedef struct SetupFile
     const char *folder;
     /* Its name there, when that is not its short one. */
     const char *installed;
-    /* Its size in Windows 95 OSR2. */
+    /* Its size in Windows 95 OSR2, by which the wizard tells the room. */
     uint32_t bytes;
 } SetupFile;
 
@@ -64,9 +64,24 @@ typedef enum
     SetupSystemTools
 } setup_component_group_t;
 
+typedef struct SetupComponentGroup
+{
+    /* Its picture's name. */
+    const char *key;
+    const char *name;
+    /* 0 for the titles of what there is of it. */
+    const char *about;
+    /* What its box says above the list. */
+    const char *choose;
+} SetupComponentGroup;
+
 typedef struct SetupComponent
 {
+    /* Its picture's name. */
+    const char *key;
     const char *title;
+    /* 0 for what its group says. */
+    const char *about;
     setup_component_group_t group;
     const SetupFile *files;
     uint32_t files_len;
@@ -85,6 +100,9 @@ typedef bool (*setup_has_t)(void *context, const SetupFile *file);
 
 /* The place among the groups that stands for all of them. */
 #define SETUP_EVERY_GROUP 0xFFFFFFFFU
+
+extern const SetupComponentGroup setup_component_groups[];
+extern const uint32_t setup_component_groups_len;
 
 extern const SetupComponent setup_components[];
 extern const uint32_t setup_components_len;
@@ -106,6 +124,13 @@ void setup_components_offer(setup_has_t has, void *context, bool in_place, Setup
  *        several share counts once
  */
 SetupPackageSize setup_components_size(const SetupPackageList *parts, uint32_t group);
+
+/**
+ * @brief The titles of what there is of @p group, as "Paint and WordPad.", into
+ *        @p out, cut where that ends
+ */
+void setup_components_titles(const SetupPackageList *parts, uint32_t group, char *out,
+                             uint32_t size);
 
 /**
  * @brief Where a file goes: its folder and its installed name, into @p out

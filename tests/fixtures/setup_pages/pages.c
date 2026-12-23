@@ -10,9 +10,12 @@
 
 /*
  * Setup's wizard as a PC started from its CD shows it (ADR-603), for pictures
- * of FreeDOS's page: Setup's own sources, over a CD's list, a disk and sizes
- * that are made up here, and so stay as they are whatever FreeDOS's packages
- * and Forever95's files become. Nothing is installed: the tests quit it.
+ * of its pages of parts: Setup's own sources, over a CD's list, a disk and
+ * sizes that are made up here, and so stay as they are whatever FreeDOS's
+ * packages and Forever95's files become. There is no Windows 95 CD to read, so
+ * its components are all offered (ADR-606). With /few on its command line an
+ * old Windows on a second disk has a few of them, and with /place the Windows
+ * on drive C: has them all. Nothing is installed: the tests quit it.
  */
 
 #include "f95setup.h"
@@ -48,6 +51,12 @@ static const char listing[] =
 static SetupState state;
 static SetupPackage packages[PACKAGES_MOST];
 
+/* The files the old Windows has: a program, a game and a wallpaper. */
+static const char *const few[] = {"D:\\WINDOWS\\CALC.EXE", "D:\\WINDOWS\\WINMINE.EXE",
+                                  "D:\\WINDOWS\\Clouds.bmp"};
+static BOOL has_few;
+static BOOL in_place;
+
 void setup_say(const char *text)
 {
     (void) text;
@@ -63,7 +72,7 @@ DWORD setup_media_room(const SetupMedia *media, BOOL sources, DWORD cluster_byte
     return setup_packages_room(size, cluster_bytes);
 }
 
-/* There is no Windows 95 to take anything from. */
+/* The Windows 95 CD is not in the drive. */
 BOOL setup_cabinets_open(const char *folder)
 {
     (void) folder;
@@ -80,12 +89,16 @@ BOOL setup_cabinets_has(const char *name)
 
 BOOL setup_file_exists(const char *path)
 {
-    (void) path;
+    for (DWORD i = 0; has_few && i < sizeof(few) / sizeof(few[0]); i++) {
+        if (lstrcmpiA(path, few[i]) == 0) {
+            return TRUE;
+        }
+    }
 
-    return FALSE;
+    return in_place;
 }
 
-/* What the pages past FreeDOS's ask for, which no test here goes to. */
+/* What the copying asks for, which no test here goes to. */
 DWORD setup_media_steps(const SetupState *unused)
 {
     (void) unused;
@@ -95,12 +108,12 @@ DWORD setup_media_steps(const SetupState *unused)
 
 BOOL setup_install_windows_found(void)
 {
-    return FALSE;
+    return in_place;
 }
 
 BOOL setup_install_second_disk_found(void)
 {
-    return FALSE;
+    return has_few;
 }
 
 DWORD setup_install_steps(const SetupState *unused)
@@ -117,11 +130,22 @@ DWORD WINAPI setup_install_thread(void *context)
     return 0;
 }
 
+/* Whether the command line ends in @p word. */
+static BOOL told(const char *word)
+{
+    const char *line = GetCommandLineA();
+    int start = lstrlenA(line) - lstrlenA(word);
+
+    return start > 0 && lstrcmpiA(line + start, word) == 0;
+}
+
 void WinMainCRTStartup(void)
 {
     SetupMedia *media = &state.media;
     HWND backdrop;
 
+    has_few = told("/few");
+    in_place = told("/place");
     state.instance = GetModuleHandleA(0);
     state.cd_start = TRUE;
     state.first_start = TRUE;
