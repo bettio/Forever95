@@ -374,6 +374,7 @@ static void test_answers(void)
     host_expect("an answer ends it", lookup.over && lookup.error == 0);
     host_expect("with the address", lookup.found.count == 1 && found_last(0, 7));
     host_expect_string("of that name", lookup.found.name, "info.cern.ch");
+    host_expect_string("and no other", lookup.found.alias, "");
     host_expect("and nobody is asked again", !lookup_ask(&lookup, clock_now + 60U * SECOND, &to) &&
                                                  lookup_due(&lookup) == UINT64_MAX);
     put_head(&message, ANSWER | NO_SUCH_NAME, 0);
@@ -433,6 +434,7 @@ static void test_links(void)
     host_expect("a name may stand for another",
                 lookup.over && lookup.error == 0 && found_last(0, 5));
     host_expect_string("whose own is told", lookup.found.name, "host-1.example");
+    host_expect_string("with the one asked for", lookup.found.alias, "info.cern.ch");
 
     begin("info.cern.ch", 1);
     put_head(&message, ANSWER, 4);
@@ -479,6 +481,7 @@ static void test_links(void)
     give(&message, &servers[0]);
     host_expect("a name with more in it than a name has", lookup.error == 0 && found_last(0, 5));
     host_expect_string("is not handed on", lookup.found.name, "info.cern.ch");
+    host_expect_string("nor is there another then", lookup.found.alias, "");
 }
 
 /* What is no answer to the question, whoever sent it: the question stands. */

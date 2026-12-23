@@ -112,6 +112,11 @@ DWORD address_read(const void *name, int length, NetAddress *out)
     return 0;
 }
 
+BOOL address_is_outside(const NetAddress *address)
+{
+    return address->bytes[0] != 127 && *(const DWORD *) address->bytes != 0;
+}
+
 BOOL address_fits(const void *name, const int *length)
 {
     return name == 0 || length == 0 ||
@@ -253,6 +258,10 @@ int WINAPI connect(SOCKET s, const void *name, int namelen)
     }
     if (error == 0 && (look.flags & NOTED_FAILURE_TOLD) != 0) {
         error = network_note(s, NET_NOTE_FLAGS, ~NOTED_FAILURE_TOLD, 0);
+    }
+    if (error == 0 && (look.flags & NET_NOTED_NO_WAITING) == 0 &&
+        address_is_outside(&ask.address)) {
+        error = network_await_address(thread);
     }
     if (error == 0) {
         error = network_ask(&ask);

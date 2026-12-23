@@ -36,8 +36,10 @@ typedef unsigned long SOCKET;
 #define WSAEWOULDBLOCK 10035
 #define WSAENOTSOCK 10038
 #define WSAECONNRESET 10054
+#define WSAENETUNREACH 10051
 #define WSAETIMEDOUT 10060
 #define WSAECONNREFUSED 10061
+#define WSATRY_AGAIN 11002
 
 typedef struct sockaddr_in
 {
@@ -46,6 +48,15 @@ typedef struct sockaddr_in
     unsigned long sin_addr;
     char sin_zero[8];
 } SOCKADDR_IN;
+
+typedef struct hostent
+{
+    char *h_name;
+    char **h_aliases;
+    short h_addrtype;
+    short h_length;
+    char **h_addr_list;
+} HOSTENT;
 
 typedef struct fd_set
 {
@@ -76,6 +87,8 @@ __declspec(dllimport) SOCKET __stdcall accept(SOCKET s, SOCKADDR_IN *addr, int *
 __declspec(dllimport) int __stdcall bind(SOCKET s, const SOCKADDR_IN *addr, int namelen);
 __declspec(dllimport) int __stdcall closesocket(SOCKET s);
 __declspec(dllimport) int __stdcall connect(SOCKET s, const SOCKADDR_IN *name, int namelen);
+__declspec(dllimport) HOSTENT *__stdcall gethostbyname(const char *name);
+__declspec(dllimport) int __stdcall gethostname(char *name, int namelen);
 __declspec(dllimport) int __stdcall getsockname(SOCKET s, SOCKADDR_IN *name, int *namelen);
 __declspec(dllimport) int __stdcall ioctlsocket(SOCKET s, long cmd, unsigned long *argp);
 __declspec(dllimport) int __stdcall listen(SOCKET s, int backlog);

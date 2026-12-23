@@ -1,15 +1,20 @@
 LIBRARY KERNEL32.dll
 EXPORTS
+CloseHandle@4
+CreateFileA@28
 GetComputerNameA@8
+GetFileSize@8
 GetLastError@0
 GetProcessHeap@0
 GetTickCount@0
+GetWindowsDirectoryA@8
 HeapAlloc@12
 HeapFree@12
 InterlockedDecrement@4
 InterlockedIncrement@4
 IsBadReadPtr@8
 IsBadWritePtr@8
+ReadFile@20
 SetLastError@4
 TlsAlloc@0
 TlsFree@4

@@ -62,6 +62,7 @@ typedef DWORD SOCKET;
 #define WSASYSNOTREADY 10091
 #define WSAVERNOTSUPPORTED 10092
 #define WSANOTINITIALISED 10093UL
+#define WSATRY_AGAIN 11002UL
 #define WSANO_RECOVERY 11003UL
 #define WSANO_DATA 11004UL
 
@@ -111,6 +112,8 @@ int WINAPI winsock_default_hook(void);
 /* "255.255.255.255" and its NUL. */
 #define ADDRESS_TEXT_SIZE 16
 
+typedef struct HostAnswer HostAnswer;
+
 /* What Winsock keeps for each thread, made at the thread's first call. */
 typedef struct WinsockThread
 {
@@ -122,6 +125,8 @@ typedef struct WinsockThread
     /* SO_OPENTYPE, which is a thread's, and which nothing here goes by. */
     DWORD open_type;
     char address_text[ADDRESS_TEXT_SIZE];
+    /* What it was told of a host last, made at its first question (names.h). */
+    HostAnswer *host;
 } WinsockThread;
 
 /* The calling thread's own, or NULL with WSAENOBUFS; the last error is 0 otherwise. */
@@ -142,6 +147,7 @@ void *memset(void *to, int value, unsigned int length);
 
 /* Of the DLL's own exports, those its other files call. */
 WORD WINAPI htons(WORD hostshort);
+DWORD WINAPI inet_addr(const char *cp);
 WORD WINAPI ntohs(WORD netshort);
 
 #endif /* _WINSOCK_H_ */

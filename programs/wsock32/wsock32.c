@@ -45,6 +45,9 @@ static void thread_forget(void)
 
     if (thread != 0) {
         TlsSetValue(thread_slot, 0);
+        if (thread->host != 0) {
+            HeapFree(GetProcessHeap(), 0, thread->host);
+        }
         HeapFree(GetProcessHeap(), 0, thread);
     }
 }

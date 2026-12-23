@@ -4782,6 +4782,8 @@ static void run_winsock_loopback_suite(const SuiteContext *context)
         {"loopback_hook", APP_LOOPBACK_HOOK},
         {"loopback_many", APP_LOOPBACK_MANY},
         {"loopback_refused", APP_LOOPBACK_REFUSED},
+        {"loopback_names", APP_LOOPBACK_NAMES},
+        {"loopback_outside", APP_LOOPBACK_OUTSIDE},
         {"loopback_cleanup", APP_LOOPBACK_CLEANUP},
         {"loopback_stack_balance", APP_LOOPBACK_STACK_BALANCE},
     };

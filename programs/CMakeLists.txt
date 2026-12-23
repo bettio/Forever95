@@ -58,8 +58,8 @@ forever95_build_program(
     EXPORTS wsock32.def
     IMAGE_BASE 0x7C6C0000
     ENTRY _DllMain@12
-    SOURCES wsock32.c network.c sockets.c transfer.c options.c select.c address.c names.c stubs.c
-            memory.c
+    SOURCES wsock32.c network.c sockets.c transfer.c options.c select.c address.c names.c hosts.c
+            answer.c stubs.c memory.c
     IMPORTS kernel32.def
     INCLUDES "${CMAKE_SOURCE_DIR}/components/include"
     HEADERS "${CMAKE_SOURCE_DIR}/components/include/forever95/net_call.h"

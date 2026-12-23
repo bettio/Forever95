@@ -69,9 +69,11 @@ static uint32_t look_up(const char *name)
     return error;
 }
 
+/* Found under its own name, with the one asked for beside it when that is another. */
 static bool has(const char *name, const char *own, uint32_t count, uint8_t last)
 {
-    return look_up(name) == 0 && strcmp(found.name, own) == 0 && found.count == count &&
+    return look_up(name) == 0 && strcmp(found.name, own) == 0 &&
+           strcmp(found.alias, strcmp(name, own) != 0 ? name : "") == 0 && found.count == count &&
            is(&found.addresses[0], 192, 0, 2, last);
 }
 

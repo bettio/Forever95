@@ -446,6 +446,48 @@ static int check_refused(void)
     return close_two(calling, listening) && right;
 }
 
+static int only_address(const HOSTENT *host, unsigned long address)
+{
+    return host != 0 && host->h_length == 4 && *(unsigned long *) host->h_addr_list[0] == address &&
+           host->h_addr_list[1] == 0 && host->h_aliases[0] == 0;
+}
+
+/* This machine's own names, which it has on no network too: 127.0.0.1 is there for it alone. */
+static int check_names(void)
+{
+    char own[64];
+    int right = gethostname(own, sizeof(own)) == 0 && app_text_equal(own, "forever95");
+    const HOSTENT *host = gethostbyname(own);
+
+    right = only_address(host, LOOPBACK) && app_text_equal(host->h_name, "forever95") && right;
+    right = only_address(gethostbyname("Forever95"), LOOPBACK) && right;
+    host = gethostbyname("loopback");
+
+    return only_address(host, LOOPBACK) && app_text_equal(host->h_name, "forever95") &&
+           only_address(gethostbyname("localhost"), LOOPBACK) &&
+           only_address(gethostbyname(0), LOOPBACK) && right;
+}
+
+/* There is no way out, and none is to come: who asks for one is told so at once. */
+static int check_outside(void)
+{
+    SOCKADDR_IN at;
+    SOCKET calling = socket(AF_INET, SOCK_STREAM, 0);
+    SOCKET throwing = socket(AF_INET, SOCK_DGRAM, 0);
+    unsigned long began = GetTickCount();
+    int right = gethostbyname("www.test.example") == 0 && WSAGetLastError() == WSATRY_AGAIN;
+
+    app_fill(&at, 0, sizeof(at));
+    at.sin_family = AF_INET;
+    at.sin_addr = 0x070200C0UL;
+    at.sin_port = 0x5000;
+    right = refuses(connect(calling, &at, sizeof(at)), WSAENETUNREACH) && right;
+    right = refuses(sendto(throwing, "x", 1, 0, &at, sizeof(at)), WSAENETUNREACH) &&
+            took(began, 0) && right;
+
+    return close_two(calling, throwing) && right;
+}
+
 /* WSACleanup closes what the program left open; Winsock starts again after it. */
 static int check_cleanup(WSADATA *data)
 {
@@ -477,6 +519,8 @@ void mainCRTStartup(void)
         checks |= check_hook() ? APP_LOOPBACK_HOOK : 0;
         checks |= check_many() ? APP_LOOPBACK_MANY : 0;
         checks |= check_refused() ? APP_LOOPBACK_REFUSED : 0;
+        checks |= check_names() ? APP_LOOPBACK_NAMES : 0;
+        checks |= check_outside() ? APP_LOOPBACK_OUTSIDE : 0;
         checks |= check_cleanup(&data) ? APP_LOOPBACK_CLEANUP : 0;
     }
     checks |= app_stack_pointer() == before ? APP_LOOPBACK_STACK_BALANCE : 0;

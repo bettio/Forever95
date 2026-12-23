@@ -131,7 +131,8 @@ set(FOREVER95_W95T_REJECT
 #          the boot with the network process: alone, for one that talks to
 #          itself at 127.0.0.1, or peer, for one that needs the small network
 #          of tools/net_peer.py at the other end of the card's cable, as the
-#          reference machine had it.
+#          reference machine had it. With a DISK, which has the DLL then, it is
+#          peer's.
 #   ABSENT_WINDOWS window classes the reference machine had on its screen and
 #          this one has no program for, such as Program Manager's (Progman)
 #          and the batch's console (tty): each SHOTS line that lists a
@@ -679,6 +680,9 @@ function(forever95_add_w95t_test id expected_sha256)
             string(APPEND system _cd)
             list(APPEND test_arguments CD ${W95T_CD})
         endif()
+        if(DEFINED W95T_NETWORK)
+            string(APPEND system _network)
+        endif()
         foreach(option CD_MEDIA INPUT_SCRIPT INPUT_READY)
             if(DEFINED W95T_${option})
                 list(APPEND test_arguments ${option} "${W95T_${option}}")
@@ -689,15 +693,19 @@ function(forever95_add_w95t_test id expected_sha256)
     endif()
 
     if(DEFINED W95T_NETWORK)
-        if(DEFINED W95T_DISK)
-            message(FATAL_ERROR "W95T ${id}: NETWORK goes without DISK yet")
+        if(DEFINED W95T_DISK AND NOT W95T_NETWORK STREQUAL "peer")
+            message(FATAL_ERROR "W95T ${id}: with a DISK the NETWORK is peer")
         endif()
         if(W95T_NETWORK STREQUAL "peer")
-            list(APPEND test_arguments SYSTEM network NET peer)
-        else()
-            list(APPEND test_arguments SYSTEM network_alone)
+            list(APPEND test_arguments NET peer)
         endif()
-        list(APPEND test_arguments LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}")
+        if(NOT DEFINED W95T_DISK)
+            set(system network_alone)
+            if(W95T_NETWORK STREQUAL "peer")
+                set(system network)
+            endif()
+            list(APPEND test_arguments SYSTEM ${system} LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}")
+        endif()
         list(APPEND W95T_LABELS net winsock)
         list(APPEND expect "CHECK: network_offered PASS")
     endif()

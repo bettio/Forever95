@@ -14072,17 +14072,14 @@ if(FOREVER95_GUI)
         UNTIL_LINE "Q113WSOK|make|"
         LABELS win32)
 
-    # The names a PC without a network knows (Q113WNAM): its own alone. The
-    # files HOSTS, SERVICES and PROTOCOL, which the probe makes halfway, are not
-    # read yet, so what they name is as unknown after as it was before.
+    # The names a PC without a network knows (Q113WNAM): its own, and of the
+    # addresses those in HOSTS, which the probe makes halfway. The files
+    # SERVICES and PROTOCOL are not read yet, so what they name is as unknown
+    # after as it was before.
     forever95_add_w95t_test(Q113WNAM
         "85393a8302b30cb50cc5855a88b6c634784afbc32214419ba050f2326a016d0e"
         DISK w95t_winsock
-        REPLACE "|f=by_loopback|r=0x00000001|wsa=0|err=0|ds=0|a=0|n=1|fam=2|len=4|ip=0x0100007F|name=localhost"
-                "|f=by_loopback|r=0x00000000|wsa=11004|err=11004|ds=0"
-                "|f=by_listed|r=0x00000001|wsa=0|err=0|ds=0|a=1|n=1|fam=2|len=4|ip=0x0302010A|name=q113listed"
-                "|f=by_listed|r=0x00000000|wsa=11004|err=11004|ds=0"
-                "|r=0x00000001|wsa=0|err=0|ds=0|n=6|name=tcp" "|r=0x00000000|wsa=11003|err=11003|ds=0"
+        REPLACE "|r=0x00000001|wsa=0|err=0|ds=0|n=6|name=tcp" "|r=0x00000000|wsa=11003|err=11003|ds=0"
                 "|r=0x00000001|wsa=0|err=0|ds=0|name=udp" "|r=0x00000000|wsa=11003|err=11003|ds=0"
                 "|r=0x00000001|wsa=0|err=0|ds=0|port=0x00005000|p=bad"
                 "|r=0x00000000|wsa=11003|err=11003|ds=0"
@@ -14108,7 +14105,7 @@ if(FOREVER95_GUI)
     # and succeeded is what Windows 95's own waiting left there, and 0 here.
     # Times are a matter of the host: winsock.loopback holds ours to bounds.
     function(forever95_add_sockets_probe id)
-        cmake_parse_arguments(SOCKETS "PEER" "TIMEOUT" "REPLACE;SKIP;MASK;DROP_AFTER" ${ARGN})
+        cmake_parse_arguments(SOCKETS "PEER" "TIMEOUT;DISK" "REPLACE;SKIP;MASK;DROP_AFTER" ${ARGN})
         set(network alone)
         if(SOCKETS_PEER)
             set(network peer)
@@ -14117,9 +14114,11 @@ if(FOREVER95_GUI)
         if(SOCKETS_DROP_AFTER)
             list(APPEND more DROP_AFTER ${SOCKETS_DROP_AFTER})
         endif()
-        if(SOCKETS_TIMEOUT)
-            list(APPEND more TIMEOUT ${SOCKETS_TIMEOUT})
-        endif()
+        foreach(option IN ITEMS TIMEOUT DISK)
+            if(SOCKETS_${option})
+                list(APPEND more ${option} ${SOCKETS_${option}})
+            endif()
+        endforeach()
         forever95_add_w95t_test(${id}
             "1510866d91d5e322fce8efd850fbdf7487f68a805d1bb2e2c8b299a199192a1c"
             NETWORK ${network}
@@ -14229,6 +14228,33 @@ if(FOREVER95_GUI)
     forever95_add_sockets_probe(Q114UNR PEER
         SKIP "\\|group\\|" "\\|catch\\|f=group\\|"
         TIMEOUT 40)
+
+    # The blocking hook: how often it runs, what is refused inside it, calls it
+    # ends. A name asked for ended after its first call on Windows 95, whatever
+    # it did; here when it cancels the call, at its fifth.
+    forever95_add_sockets_probe(Q114HOK PEER
+        REPLACE "|recv|f=asked_inside|r=1|e=10036" "|recv|f=asked_inside|r=1|e=0"
+                "Q114HOK|hooked|times=1" "Q114HOK|hooked|times=5"
+        SKIP "\\|cancel\\|r=0"
+        MASK "\\|over_100=[01]\\|over_1000=0\\|times=[0-9]+" "|not_1000_times")
+
+    # Names found and not found (ADR-705), this machine's among them, which is
+    # FOREVER95 here. A name the first server fails at is asked of the second;
+    # LOCALHOST is this machine too; and an end that does not fit is not
+    # written.
+    forever95_add_sockets_probe(Q114NAM PEER
+        REPLACE "|name=user95.test.example" "|name=forever95.test.example"
+                "|n=2|ip0=0x1E00090A|ip1=0x6E697270" "|n=1|ip0=0x1E00090A|ip1=0x00000000"
+        SKIP "\\|f=(after_a_failure|LOCALHOST|mine_short|size_without_the_end)\\|"
+        TIMEOUT 30)
+
+    # Digits asked for as a name, addresses asked for their names, where the
+    # answer lies in memory, and the file HOSTS. The files SERVICES and PROTOCOL
+    # are not read yet.
+    forever95_add_sockets_probe(Q114NAD PEER DISK w95t_winsock
+        REPLACE "|name=user95.test.example" "|name=forever95.test.example"
+        SKIP "\\|(serv|prot)\\|"
+        TIMEOUT 30)
 
     # USER32's small calls of a viewer's setup and of MFC's programs: CopyIcon,
     # the help ids, WindowFromDC and DrawTextW, which only fails. Windows 95
@@ -27285,6 +27311,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: loopback_hook PASS"
             "CHECK: loopback_many PASS"
             "CHECK: loopback_refused PASS"
+            "CHECK: loopback_names PASS"
+            "CHECK: loopback_outside PASS"
             "CHECK: loopback_cleanup PASS"
             "CHECK: loopback_stack_balance PASS"
             "CHECK: network_after_run PASS"
@@ -27294,6 +27322,40 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         REJECT
             "the network stack"
             "COMPONENT: tcpip refused"
+            "DLL_STUB:"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # A program that is quicker than the machine's first address (ADR-705): what
+    # it asks of the network waits for it, unless it is not to wait.
+    forever95_build_pe_fixture(
+        NAME app_winsock_early
+        SOURCE app_winsock_early.c
+        DEF kernel32_winsock_early.def
+        LIBRARIES wsock32_early.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_WINSOCK_EARLY_FIXTURE)
+
+    forever95_add_runtime_test(
+        NAME winsock.early
+        APP "${FOREVER95_APP_WINSOCK_EARLY_FIXTURE}"
+        LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}"
+        SYSTEM network
+        NET peer
+        LABELS "dll;net;runtime;winsock;win32"
+        TIMEOUT 30
+        EXPECT
+            "COMPONENT_OUT: tcpip: address 10.9.0.15/24 by DHCP, gateway 10.9.0.1, names from 10.9.0.1"
+            "APP_STDOUT: not to wait 1"
+            "APP_STDOUT: a name 1"
+            "APP_STDOUT: its own 1"
+            "APP_STDOUT: a page 1"
+            "APP_STDOUT: a datagram 1"
+            "APP_STDOUT: cancelled 1"
+            "APP_EXIT: 0"
+        REJECT
+            "the network stack"
             "DLL_STUB:"
             "APP: fault"
             "USER_EXCEPTION:"

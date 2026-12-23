@@ -172,8 +172,9 @@ typedef struct
 
 typedef struct
 {
-    /* The host's own name, which another one asked for may stand for. */
+    /* The host's own name, and the one asked for, in full, where that stands for it. */
     char name[NET_NAME_SIZE];
+    char alias[NET_NAME_SIZE];
     uint32_t count;
     NetAddress addresses[NET_FOUND_ADDRESSES];
 } NetFound;

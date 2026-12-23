@@ -1,0 +1,193 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by a
+ * different compiler for a different target and keeps the Windows spelling of
+ * the API it calls.
+ */
+
+/*
+ * winsock.early: a program that starts with the machine, before it has an
+ * address (ADR-705), on the small network of tools/net_peer.py. A call that may
+ * not wait is refused. Five threads that may, each with something else to ask
+ * of the network, wait for the address and are served then; and a blocking
+ * hook can end that wait as any other. It prints 1 for each that went right: it
+ * runs on the runtime kernel, which starts a program as soon as it can.
+ */
+
+#include "app_support.h"
+#include "app_winsock.h"
+
+__declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
+                                                   unsigned long dwStackSize,
+                                                   unsigned long(__stdcall *lpStartAddress)(void *),
+                                                   void *lpParameter, unsigned long dwCreationFlags,
+                                                   unsigned long *lpThreadId);
+__declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
+                                                                  unsigned long dwMilliseconds);
+__declspec(dllimport) int __stdcall CloseHandle(void *hObject);
+
+#define INFINITE 0xFFFFFFFFUL
+
+/* In the network's order of bytes: www.test.example, and what the machine is given. */
+#define WEB 0x070200C0UL
+#define OWN 0x0F00090AUL
+#define PORT_WEB 0x5000
+#define PORT_ECHO 0x0700
+
+typedef struct
+{
+    const char *name;
+    int (*run)(void);
+    void *thread;
+    int right;
+} Early;
+
+static void address_of(SOCKADDR_IN *at, unsigned short port)
+{
+    app_fill(at, 0, sizeof(*at));
+    at->sin_family = AF_INET;
+    at->sin_addr = WEB;
+    at->sin_port = port;
+}
+
+/* The page of its server, with the request for it sent. */
+static int gets_page(SOCKET calling)
+{
+    static const char request[] = "GET / HTTP/1.0\r\n\r\n";
+    static const char expected[] = "HTTP/1.0 200 OK";
+    char got[512];
+    int count = 0;
+    int part = 1;
+
+    if (send(calling, request, sizeof(request) - 1, 0) != (int) sizeof(request) - 1) {
+        return 0;
+    }
+    while (part > 0 && count < (int) sizeof(got)) {
+        part = recv(calling, got + count, (int) sizeof(got) - count, 0);
+        count += part > 0 ? part : 0;
+    }
+
+    return part == 0 && count > (int) sizeof(expected) &&
+           app_bytes_equal(got, expected, sizeof(expected) - 1);
+}
+
+static int name(void)
+{
+    const HOSTENT *host = gethostbyname("www.test.example");
+
+    return host != 0 && *(unsigned long *) host->h_addr_list[0] == WEB;
+}
+
+static int own(void)
+{
+    const HOSTENT *host = gethostbyname(0);
+
+    return host != 0 && *(unsigned long *) host->h_addr_list[0] == OWN &&
+           app_text_equal(host->h_name, "forever95.test.example");
+}
+
+static int page(void)
+{
+    SOCKET calling = socket(AF_INET, SOCK_STREAM, 0);
+    SOCKADDR_IN at;
+
+    address_of(&at, PORT_WEB);
+
+    int right = connect(calling, &at, sizeof(at)) == 0 && gets_page(calling);
+
+    return closesocket(calling) == 0 && right;
+}
+
+/* One may be lost, as on any network, while others go out for the first time too. */
+static int datagram(void)
+{
+    SOCKET throwing = socket(AF_INET, SOCK_DGRAM, 0);
+    unsigned long limit = 500;
+    SOCKADDR_IN at;
+    char got[8];
+    int right = setsockopt(throwing, SOL_SOCKET, SO_RCVTIMEO, (const char *) &limit, 4) == 0;
+    int count = 0;
+
+    address_of(&at, PORT_ECHO);
+    for (int i = 0; i < 10 && count != 5 && right; i++) {
+        right = sendto(throwing, "early", 5, 0, &at, sizeof(at)) == 5;
+        count = recv(throwing, got, sizeof(got), 0);
+    }
+
+    return closesocket(throwing) == 0 && right && count == 5 && app_bytes_equal(got, "early", 5);
+}
+
+static int __stdcall hook_that_cancels(void)
+{
+    WSACancelBlockingCall();
+
+    return 0;
+}
+
+static int cancelled(void)
+{
+    SOCKET calling = socket(AF_INET, SOCK_STREAM, 0);
+    SOCKADDR_IN at;
+
+    address_of(&at, PORT_WEB);
+    WSASetBlockingHook(hook_that_cancels);
+
+    int right = connect(calling, &at, sizeof(at)) == SOCKET_ERROR && WSAGetLastError() == WSAEINTR;
+
+    return closesocket(calling) == 0 && right;
+}
+
+/* No address there is yet, which one that may not wait is told. */
+static int check_before(void)
+{
+    SOCKET calling = socket(AF_INET, SOCK_STREAM, 0);
+    unsigned long yes = 1;
+    SOCKADDR_IN at;
+
+    address_of(&at, PORT_WEB);
+
+    int right = ioctlsocket(calling, FIONBIO, &yes) == 0 &&
+                connect(calling, &at, sizeof(at)) == SOCKET_ERROR &&
+                WSAGetLastError() == WSAENETUNREACH;
+
+    return closesocket(calling) == 0 && right;
+}
+
+static unsigned long __stdcall run_early(void *argument)
+{
+    Early *early = argument;
+
+    early->right = early->run();
+
+    return 0;
+}
+
+void mainCRTStartup(void)
+{
+    static WSADATA data;
+    static Early all[] = {{"a name ", name, 0, 0},
+                          {"its own ", own, 0, 0},
+                          {"a page ", page, 0, 0},
+                          {"a datagram ", datagram, 0, 0},
+                          {"cancelled ", cancelled, 0, 0}};
+    void *out = GetStdHandle(STD_OUTPUT_HANDLE);
+    unsigned long id;
+
+    if (WSAStartup(0x0101, &data) != 0) {
+        ExitProcess(1);
+    }
+    app_report(out, "not to wait ", check_before() ? "1" : "0");
+    for (unsigned int i = 0; i < sizeof(all) / sizeof(all[0]); i++) {
+        all[i].thread = CreateThread(0, 0, run_early, &all[i], 0, &id);
+    }
+    for (unsigned int i = 0; i < sizeof(all) / sizeof(all[0]); i++) {
+        WaitForSingleObject(all[i].thread, INFINITE);
+        CloseHandle(all[i].thread);
+        app_report(out, all[i].name, all[i].right ? "1" : "0");
+    }
+    WSACleanup();
+    ExitProcess(0);
+}

@@ -12,6 +12,8 @@
 
 /* About as often as Windows 95 calls a program's blocking hook (Q114HOK). */
 #define HOOK_EVERY 10UL
+/* A network with a DHCP server gives an address in less than a second, one without in ten. */
+#define FIRST_ADDRESS_WAIT 20000UL
 
 static DWORD network_call(DWORD call, void *structure)
 {
@@ -146,6 +148,21 @@ DWORD socket_wait(WinsockThread *thread, NetWaited *one, DWORD states, DWORD mil
     }
 
     return ready != 0 ? 0 : WSAETIMEDOUT;
+}
+
+/*
+ * A program that starts with the PC is quicker than its first address, which on
+ * Windows 95 is there before any program runs.
+ */
+DWORD network_await_address(WinsockThread *thread)
+{
+    NetWaited network = {.socket = 0, .states = NET_STATE_CONNECTED | NET_STATE_FAILED};
+    DWORD ready;
+    DWORD error = network_wait(thread, &network, 1, 0, &ready);
+
+    return error != 0 || ready != 0
+               ? error
+               : network_wait(thread, &network, 1, FIRST_ADDRESS_WAIT, &ready);
 }
 
 BOOL never_connected(DWORD states)

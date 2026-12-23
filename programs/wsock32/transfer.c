@@ -116,6 +116,10 @@ int WINAPI sendto(SOCKET s, const void *buf, int len, int flags, const void *to,
             SetLastError(0);
             return len;
         }
+        if (error == 0 && (look.flags & NET_NOTED_NO_WAITING) == 0 &&
+            address_is_outside(&ask.address)) {
+            error = network_await_address(thread);
+        }
     }
     if (error == 0) {
         error = send_all(thread, &ask, datagram, &sent);

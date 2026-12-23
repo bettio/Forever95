@@ -4,6 +4,8 @@ accept@12
 bind@12
 closesocket@4
 connect@12
+gethostbyname@4
+gethostname@8
 getsockname@12
 ioctlsocket@12
 listen@8

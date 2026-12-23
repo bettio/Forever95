@@ -320,6 +320,8 @@ static bool read_answer(Lookup *lookup, ns_msg *message, const WireName *asked)
             /* The name that has them is the host's own; one that is none is not handed on. */
             if (lookup->wanted == ns_t_a && !name_text(&name, lookup->found.name)) {
                 (void) name_text(asked, lookup->found.name);
+            } else if (lookup->wanted == ns_t_a && links != 0) {
+                (void) name_text(asked, lookup->found.alias);
             }
             return true;
         }

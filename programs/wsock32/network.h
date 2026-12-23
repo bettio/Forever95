@@ -63,6 +63,14 @@ DWORD network_wait(WinsockThread *thread, NetWaited *waited, DWORD count, DWORD 
 /** @brief The same for one socket: a time that is over is WSAETIMEDOUT */
 DWORD socket_wait(WinsockThread *thread, NetWaited *one, DWORD states, DWORD milliseconds);
 
+/**
+ * @brief Wait for the machine's first address, while one is to come, before
+ *        anything is asked of the network outside
+ *
+ * @return 0 also when none came, or what ended the wait
+ */
+DWORD network_await_address(WinsockThread *thread);
+
 /** @brief Whether a connection could not be made: one that was cut has ended as well */
 BOOL never_connected(DWORD states);
 
@@ -75,6 +83,9 @@ int socket_answer(DWORD error);
  * @return WSAEFAULT or WSAEAFNOSUPPORT for what is none
  */
 DWORD address_read(const void *name, int length, NetAddress *out);
+
+/** @brief Whether the way there leads out of this machine */
+BOOL address_is_outside(const NetAddress *address);
 
 /** @brief Whether there is room for an address that a program wants to be told */
 BOOL address_fits(const void *name, const int *length);
