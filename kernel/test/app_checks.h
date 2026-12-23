@@ -1715,6 +1715,14 @@
 #define APP_GUI_OWED_NO_DC 0x0200
 #define APP_GUI_OWED_GONE 0x0400
 
+/* The gui.early_erase test: a window erased before its paint comes, one bit a rule. */
+#define APP_GUI_EARLY_REFUSED 0x0001
+#define APP_GUI_EARLY_UNASKED 0x0002
+#define APP_GUI_EARLY_INSIDE 0x0004
+#define APP_GUI_EARLY_MENU 0x0008
+#define APP_GUI_EARLY_BEHIND 0x0010
+#define APP_GUI_EARLY_FLAT 0x0020
+
 /*
  * The gui.update test (F3): update regions owed, validated and read back
  * as Windows 95 does (Q36RGN update), the paint clipped to them, the erase

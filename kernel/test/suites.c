@@ -506,6 +506,7 @@
 #define GUI_DC_STATE_SUITE "gui.dc_state"
 #define GUI_CLIP_SUITE "gui.clip"
 #define GUI_OWED_MEANWHILE_SUITE "gui.owed_meanwhile"
+#define GUI_EARLY_ERASE_SUITE "gui.early_erase"
 #define GUI_UPDATE_SUITE "gui.update"
 #define GUI_FONTS_SUITE "gui.fonts"
 #define GUI_TEXT_LONG_SUITE "gui.text_long"
@@ -11828,6 +11829,15 @@ static const StatusCheck gui_owed_meanwhile_checks[] = {
 #define GUI_OWED_MEANWHILE_CHECKS_LEN                                                              \
     (sizeof(gui_owed_meanwhile_checks) / sizeof(gui_owed_meanwhile_checks[0]))
 
+static const StatusCheck gui_early_erase_checks[] = {
+    {"early_refused", APP_GUI_EARLY_REFUSED}, {"early_unasked", APP_GUI_EARLY_UNASKED},
+    {"early_inside", APP_GUI_EARLY_INSIDE},   {"early_menu", APP_GUI_EARLY_MENU},
+    {"early_behind", APP_GUI_EARLY_BEHIND},   {"early_flat", APP_GUI_EARLY_FLAT},
+};
+
+#define GUI_EARLY_ERASE_CHECKS_LEN                                                                 \
+    (sizeof(gui_early_erase_checks) / sizeof(gui_early_erase_checks[0]))
+
 static const StatusCheck gui_update_checks[] = {
     {"update_two", APP_GUI_UPDATE_TWO},
     {"update_valid", APP_GUI_UPDATE_VALID},
@@ -15768,6 +15778,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_clip_checks, GUI_CLIP_CHECKS_LEN);
     } else if (strcmp(name, GUI_OWED_MEANWHILE_SUITE) == 0) {
         run_gui_status_checks(context, gui_owed_meanwhile_checks, GUI_OWED_MEANWHILE_CHECKS_LEN);
+    } else if (strcmp(name, GUI_EARLY_ERASE_SUITE) == 0) {
+        run_gui_status_checks(context, gui_early_erase_checks, GUI_EARLY_ERASE_CHECKS_LEN);
     } else if (strcmp(name, GUI_UPDATE_SUITE) == 0) {
         run_gui_status_checks(context, gui_update_checks, GUI_UPDATE_CHECKS_LEN);
     } else if (strcmp(name, GUI_FONTS_SUITE) == 0) {

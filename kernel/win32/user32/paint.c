@@ -1155,6 +1155,8 @@ static bool send_erase(const GuiCall *call, uint32_t hwnd, RECT area, uint32_t r
 
     uint32_t hdc = dc->hdc;
 
+    /* The default erase tells nothing that it draws: a menu would put back what was there. */
+    user32_saved_bits_touched(window, dc->clip);
     dc->meta_region = region;
     user32_send(call, hwnd, WM_ERASEBKGND, hdc, 0, &erased);
     gui_dc_free(&user32_desktop()->dcs, hdc);
@@ -1170,17 +1172,15 @@ bool user32_erase(const GuiCall *call, uint32_t hwnd)
         return false;
     }
 
-    bool owed = window->update_erase;
     uint32_t region = window->update_region != 0 ? user32_update_copy(window) : 0;
 
-    user32_saved_bits_touched(window, to_screen(window, window->update));
     window->update_erase = false;
     if (send_erase(call, hwnd, window->update, region)) {
         return true;
     }
 
     window = user32_window(hwnd);
-    if (window != NULL && owed) {
+    if (window != NULL) {
         window->update_erase = true;
     }
 
@@ -1189,12 +1189,7 @@ bool user32_erase(const GuiCall *call, uint32_t hwnd)
 
 void user32_erase_area(const GuiCall *call, uint32_t hwnd, RECT area)
 {
-    const GuiWindow *window = user32_window(hwnd);
-
-    if (window != NULL) {
-        user32_saved_bits_touched(window, to_screen(window, area));
-        (void) send_erase(call, hwnd, area, 0);
-    }
+    (void) send_erase(call, hwnd, area, 0);
 }
 
 /*

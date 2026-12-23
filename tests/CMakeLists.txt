@@ -18300,6 +18300,37 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A window whose background is erased before its paint comes: refused,
+    # in part, and under an open menu.
+    forever95_build_pe_fixture(
+        NAME app_gui_early_erase
+        SOURCE app_gui_early_erase.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_early_erase.def gdi32_early_erase.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_early_erase_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.early_erase
+        ALSO_CPU 486
+        APP "${gui_early_erase_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.early_erase"
+            "CHECK: early_refused PASS"
+            "CHECK: early_unasked PASS"
+            "CHECK: early_inside PASS"
+            "CHECK: early_menu PASS"
+            "CHECK: early_behind PASS"
+            "CHECK: early_flat PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Update regions as a program sees them (F3, Q36RGN's update): one bit
     # per rule.
     forever95_build_pe_fixture(
