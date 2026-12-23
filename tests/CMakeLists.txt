@@ -22647,7 +22647,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # Messages to HWND_BROADCAST, as W2's Q102BCST measured Windows 95: every
     # top-level window, hidden, disabled and owned ones too, from the top of the
     # stacking order down, and no child; a post skips owned windows; each call
-    # answers 1, and a send with a timeout writes 0 to its result.
+    # answers 1, and a send with a timeout writes 0 to its result. A handle of
+    # all ones is HWND_BROADCAST too (PROVISIONAL).
     forever95_build_pe_fixture(
         NAME app_user_broadcast
         SOURCE app_user_broadcast.c
@@ -22671,6 +22672,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: broadcast_post_owned PASS"
             "CHECK: broadcast_timeout PASS"
             "CHECK: broadcast_notify PASS"
+            "CHECK: broadcast_all_ones PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

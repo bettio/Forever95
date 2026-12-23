@@ -1544,7 +1544,7 @@ BOOL WINAPI u32_PostMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
 
     gui_gateway_enter(&call, GuiOpPostMessage);
 
-    if (hWnd == HWND_BROADCAST) {
+    if (user32_is_broadcast(hWnd)) {
         GuiWindows *windows = &user32_desktop()->windows;
         GuiWindowList list;
 

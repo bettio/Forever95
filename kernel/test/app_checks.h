@@ -2686,6 +2686,7 @@
 #define APP_BROADCAST_POST_OWNED 0x0010
 #define APP_BROADCAST_TIMEOUT 0x0020
 #define APP_BROADCAST_NOTIFY 0x0040
+#define APP_BROADCAST_ALL_ONES 0x0080
 
 /* user.msgwait_send, one bit per check of a send to a thread in MsgWaitForMultipleObjects. */
 #define APP_MSGWAIT_SEND_AT_ONCE 0x0001

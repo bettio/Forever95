@@ -13,8 +13,10 @@
  * child, from the top of the stacking order down (Windows 95: E A C B), with
  * its parameters whole, and answers 1; a post skips E; a send with a timeout
  * answers 1 and writes 0 to its result; a notice answers TRUE. G answers its
- * send on its own thread, InSendMessage TRUE there and FALSE at home. It
- * reports what it found in its exit status (ADR-029).
+ * send on its own thread, InSendMessage TRUE there and FALSE at home. The four
+ * calls do the same for a handle of all ones, which is how the installers of
+ * that time write HWND_BROADCAST. It reports what it found in its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -86,6 +88,7 @@ __declspec(dllimport) int __stdcall InSendMessage(void);
 __declspec(dllimport) unsigned int __stdcall RegisterWindowMessageA(const char *lpString);
 
 #define HWND_BROADCAST ((void *) 0xFFFF)
+#define HWND_ALL_ONES ((void *) 0xFFFFFFFFUL)
 #define WM_DESTROY 0x0002U
 #define WM_USER 0x0400U
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
@@ -226,6 +229,32 @@ static int saw_g(void)
     return count_of('G') == 1;
 }
 
+/* Whether each of the four calls takes a handle of all ones for HWND_BROADCAST. */
+static int all_ones_reach(void)
+{
+    unsigned long result = 0xDEADDEADUL;
+    int reached;
+
+    forget();
+    reached = SendMessageA(HWND_ALL_ONES, message_bcast, 5, 0) == 1;
+    reached = reached && saw_exactly("EACB") && saw_g();
+
+    forget();
+    reached = PostMessageA(HWND_ALL_ONES, message_bcast, 6, 0) == 1 && reached;
+    pump();
+    reached = reached && saw_exactly("ACB") && saw_g();
+
+    forget();
+    reached = SendMessageTimeoutA(HWND_ALL_ONES, message_bcast, 7, 0, SMTO_NORMAL, 3000,
+                                  &result) == 1 && reached;
+    reached = reached && result == 0 && saw_exactly("EACB") && saw_g();
+
+    forget();
+    reached = SendNotifyMessageA(HWND_ALL_ONES, message_bcast, 8, 0) == 1 && reached;
+    pump();
+    return reached && saw_exactly("EACB") && saw_g();
+}
+
 static void make_windows(void)
 {
     WNDCLASSA window_class;
@@ -305,6 +334,10 @@ void mainCRTStartup(void)
     pump();
     if (answer == 1 && saw_exactly("EACB") && saw_g()) {
         checks |= APP_BROADCAST_NOTIFY;
+    }
+
+    if (all_ones_reach()) {
+        checks |= APP_BROADCAST_ALL_ONES;
     }
 
     SendMessageA(window_g, QUIT, 0, 0);

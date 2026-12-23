@@ -736,7 +736,7 @@ DWORD WINAPI u32_SendMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam)
     uint32_t result = 0;
 
     gui_gateway_enter(&call, GuiOpSendMessage);
-    if (hWnd == HWND_BROADCAST) {
+    if (user32_is_broadcast(hWnd)) {
         broadcast(&call, BroadcastSend, Msg, wParam, lParam, SMTO_NORMAL, 0);
         result = 1;
     } else {
@@ -775,7 +775,7 @@ DWORD WINAPI u32_SendMessageTimeoutA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD 
 
     const GuiWindow *window = user32_window(hWnd);
 
-    if (hWnd == HWND_BROADCAST) {
+    if (user32_is_broadcast(hWnd)) {
         broadcast(&call, BroadcastTimeout, Msg, wParam, lParam, fuFlags, uTimeout);
         answer = 1;
     } else if (window == NULL) {
@@ -837,7 +837,7 @@ BOOL WINAPI u32_SendNotifyMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lP
 
     const GuiWindow *window = user32_window(hWnd);
 
-    if (hWnd == HWND_BROADCAST) {
+    if (user32_is_broadcast(hWnd)) {
         broadcast(&call, BroadcastNotify, Msg, wParam, lParam, SMTO_NORMAL, 0);
         answer = TRUE;
     } else if (window != NULL) {

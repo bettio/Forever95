@@ -7531,6 +7531,7 @@ static void run_broadcast_checks(const SuiteContext *context)
         {"broadcast_post_owned", APP_BROADCAST_POST_OWNED},
         {"broadcast_timeout", APP_BROADCAST_TIMEOUT},
         {"broadcast_notify", APP_BROADCAST_NOTIFY},
+        {"broadcast_all_ones", APP_BROADCAST_ALL_ONES},
     };
 
     run_self_checking_application(context, broadcast_checks,

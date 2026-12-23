@@ -570,6 +570,16 @@ bool user32_send_any(GuiCall *call, uint32_t hwnd, uint32_t message, uint32_t wp
                      uint32_t lparam, uint32_t *result_out);
 
 /*
+ * Whether a message to @p hwnd goes to every window: HWND_BROADCAST, or a
+ * handle of all ones, as the engine of many installers writes it to tell the
+ * program that started it when to close its box (PROVISIONAL).
+ */
+static inline bool user32_is_broadcast(uint32_t hwnd)
+{
+    return hwnd == HWND_BROADCAST || hwnd == UINT32_MAX;
+}
+
+/*
  * The windows a message to HWND_BROADCAST goes to, as Windows 95 sends one
  * (W2: Q102BCST): every top-level window of every thread and process,
  * hidden, disabled and owned popups too, and no child, from the top of the
