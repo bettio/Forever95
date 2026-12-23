@@ -14146,10 +14146,10 @@ if(FOREVER95_GUI)
     # configuration) is not here.
     forever95_add_w95t_test(Q58REG
         "25534d2f39194a346a0f01165712a8e17a3c21019a0fd0fe853685409f5c9100"
-        REPLACE "|f=hkcr|r=0|err=61453|sub=327|val=0" "|f=hkcr|r=0|err=61453|sub=20|val=0"
+        REPLACE "|f=hkcr|r=0|err=61453|sub=327|val=0" "|f=hkcr|r=0|err=61453|sub=24|val=0"
                 "|f=hkcr|msub=51|" "|f=hkcr|msub=14|"
                 "|f=lm_classes|r=0|err=61453|sub=327|val=0"
-                "|f=lm_classes|r=0|err=61453|sub=20|val=0"
+                "|f=lm_classes|r=0|err=61453|sub=24|val=0"
                 "|f=lm_classes|msub=51|" "|f=lm_classes|msub=14|"
                 "|f=hkcc|r=0|err=61453|sub=3|val=1" "|f=hkcc|r=0|err=61453|sub=3|val=0"
                 "|f=hkcc|msub=8|mcls=0|mname=12|mdata=4" "|f=hkcc|msub=8|mcls=0|mname=0|mdata=0"
@@ -25230,6 +25230,88 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "PANIC:"
             "USER_EXCEPTION:")
+
+    # The picture SHELL32 gives a file (ADR-635), two rows of it at each size:
+    # an icon file's and a cursor file's own, of the size asked for where the
+    # file has it; a document's for a file that is no icon whatever its name
+    # says. The pictures are ours, which a build with Windows 95's has not.
+    if(NOT FOREVER95_WIN95_ASSETS)
+        forever95_build_pe_fixture(
+            NAME app_shell_file_icons
+            SOURCE app_shell_file_icons.c
+            DEF kernel32_shell_file_icons.def
+            LIBRARIES user32_shell_file_icons.def gdi32_shell_link_icon.def
+                      shell32_shell_file_icons.def
+            PROFILE minimal
+            GUI
+            OUT_VARIABLE shell_file_icons_fixture)
+
+        # Rows 14 and 30 of a picture's art, and 6 and 14 of its small one, as the
+        # program prints them: '#' black, '.' clear, 'o' any other colour.
+        function(shown_rows out_variable name)
+            foreach(art IN ITEMS "${name}" "${name}16")
+                set(shown "")
+                file(STRINGS "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/${art}.txt" art_lines)
+                set(art_rows "")
+                set(black "k")
+                foreach(art_line IN LISTS art_lines)
+                    if(art_line MATCHES "^([^.]) #000000$")
+                        set(black "${CMAKE_MATCH_1}")
+                    elseif(NOT art_line MATCHES " " AND NOT art_line STREQUAL "")
+                        list(APPEND art_rows "${art_line}")
+                    endif()
+                endforeach()
+                list(LENGTH art_rows art_height)
+                if(art_height EQUAL 32)
+                    set(art_shown 14 30)
+                    set(art_out "${out_variable}")
+                else()
+                    set(art_shown 6 14)
+                    set(art_out "${out_variable}_small")
+                endif()
+                foreach(row IN LISTS art_shown)
+                    list(GET art_rows ${row} art_line)
+                    string(REGEX REPLACE "[^.${black}]" "?" art_line "${art_line}")
+                    string(REPLACE "${black}" "#" art_line "${art_line}")
+                    string(REPLACE "?" "o" art_line "${art_line}")
+                    string(APPEND shown " ${art_line}")
+                endforeach()
+                set(${art_out} "${shown}" PARENT_SCOPE)
+            endforeach()
+        endfunction()
+        shown_rows(document_shown document)
+        set(box_shown " ...##########################... ...##########################...")
+
+        get_property(file_icons_test_disk GLOBAL PROPERTY FOREVER95_DISK_folders)
+        forever95_add_qemu_test(
+            NAME shell.file_icons
+            SUITE w95t.run
+            APP "${shell_file_icons_fixture}"
+            SYSTEM c_drive
+            LIBRARIES "${file_icons_test_disk}"
+            TIMEOUT 60
+            LABELS "gui;component"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "APP_STDOUT: C:\\ICONS\\SUN.ICO <Sun> <Icon> 0${box_shown}\r"
+                "APP_STDOUT: C:\\ICONS\\SUN.ICO small .....######..... .....######.....\r"
+                "APP_STDOUT: C:\\ICONS\\HAND.CUR <Hand> <Cursor> 0${box_shown}\r"
+                "APP_STDOUT: C:\\ICONS\\HAND.CUR small .#############.. .#############..\r"
+                "APP_STDOUT: C:\\ICONS\\TEXT.ICO <Text> <Icon> 0${document_shown}\r"
+                "APP_STDOUT: C:\\ICONS\\TEXT.ICO small${document_shown_small}\r"
+                "APP_STDOUT: C:\\ICONS\\CUT.ICO <Cut> <Icon> 0${document_shown}\r"
+                "APP_STDOUT: C:\\ICONS\\CUT.ICO small${document_shown_small}\r"
+                "APP_STDOUT: extracted C:\\ICONS\\SUN.ICO 1 1 1${box_shown}\r"
+                "APP_STDOUT: extracted C:\\ICONS\\SUN.ICO small .....######..... .....######.....\r"
+                "APP_STDOUT: extracted C:\\ICONS\\TEXT.ICO 1 0 a second a number 0 none\r"
+                "APP_EXIT: 0"
+                "TEST_RESULT: PASS"
+            REJECT
+                "not written"
+                "APP: fault"
+                "PANIC:"
+                "USER_EXCEPTION:")
+    endif()
 
     # A path of any depth has a list of items, and the list is read back as
     # the path: forty folders, a letter each. One that begins with a file or a

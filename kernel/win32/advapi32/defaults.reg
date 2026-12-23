@@ -77,6 +77,24 @@ REGEDIT4
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Paint.Picture]
 @="Bitmap Image"
 
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\.ico]
+@="icofile"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\icofile]
+@="Icon"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\icofile\DefaultIcon]
+@="%1"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\.cur]
+@="curfile"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\curfile]
+@="Cursor"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\curfile\DefaultIcon]
+@="%1"
+
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\Folder]
 @="Folder"
 

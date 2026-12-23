@@ -2618,6 +2618,13 @@ bool user32_resources(uint32_t instance, PeResourceSource *source_out);
 uint32_t user32_icon_from_file(const GuiCall *call, const PeResourceSource *source,
                                const PeResourceName *group, uint32_t size);
 
+/* Whether a file's bytes start as an .ico or a .cur file's do, with a picture in it at least. */
+bool user32_is_icon_file(const uint8_t *bytes, uint32_t size);
+
+/* The picture an .ico or a .cur file has for @p side, as an icon of the caller's; 0 for none. */
+uint32_t user32_icon_from_icon_file(const GuiCall *call, const uint8_t *bytes, uint32_t size,
+                                    uint32_t side);
+
 /**
  * @brief A system picture (a gfx_icon_id_t) as an icon of the caller's, at a size
  */

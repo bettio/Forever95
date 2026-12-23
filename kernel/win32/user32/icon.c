@@ -724,6 +724,24 @@ static uint32_t file_dword(const uint8_t *at)
     return file_word(at) | (file_word(at + 2) << 16);
 }
 
+/* How many pictures an .ico or a .cur file says it holds, and which it is; 0 for any other file. */
+static uint32_t file_pictures(const uint8_t *bytes, uint32_t size, uint32_t *type_out)
+{
+    if (size < FILE_HEADER_BYTES || file_word(bytes) != 0) {
+        return 0;
+    }
+    *type_out = file_word(bytes + 2);
+
+    return *type_out == FILE_TYPE_ICON || *type_out == FILE_TYPE_CURSOR ? file_word(bytes + 4) : 0;
+}
+
+bool user32_is_icon_file(const uint8_t *bytes, uint32_t size)
+{
+    uint32_t type;
+
+    return file_pictures(bytes, size, &type) != 0;
+}
+
 /*
  * An .ico or a .cur file's picture for a request, as LoadImageA reads one
  * with LR_LOADFROMFILE: the directory's entries, each picture's depth from
@@ -736,16 +754,11 @@ static GuiIcon *icon_from_file_bytes(uint32_t pid, const uint8_t *bytes, uint32_
                                      const IconRequest *request)
 {
     GfxIconEntry entries[GROUP_ENTRIES_MAX];
+    uint32_t type;
+    uint32_t count = file_pictures(bytes, size, &type);
 
-    if (size < FILE_HEADER_BYTES || file_word(bytes) != 0) {
-        return NULL;
-    }
-
-    uint32_t type = file_word(bytes + 2);
-    uint32_t count = file_word(bytes + 4);
-
-    if ((type != FILE_TYPE_ICON && type != FILE_TYPE_CURSOR) || count == 0 ||
-        count > GROUP_ENTRIES_MAX || size < FILE_HEADER_BYTES + FILE_ENTRY_BYTES * count) {
+    if (count == 0 || count > GROUP_ENTRIES_MAX ||
+        size < FILE_HEADER_BYTES + FILE_ENTRY_BYTES * count) {
         return NULL;
     }
     for (uint32_t index = 0; index < count; index++) {
@@ -778,6 +791,15 @@ static GuiIcon *icon_from_file_bytes(uint32_t pid, const uint8_t *bytes, uint32_
     }
 
     return icon_from_dib(pid, file_bytes_read, &dib, dib.size, hot, request);
+}
+
+uint32_t user32_icon_from_icon_file(const GuiCall *call, const uint8_t *bytes, uint32_t size,
+                                    uint32_t side)
+{
+    IconRequest request = {false, side, side, false};
+    GuiIcon *icon = icon_from_file_bytes(call->context.pid, bytes, size, &request);
+
+    return icon != NULL ? icon->handle : 0;
 }
 
 /* What a file's path may hold, its terminator included. */
