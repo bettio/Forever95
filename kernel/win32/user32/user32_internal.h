@@ -1657,6 +1657,9 @@ bool user32_combo_extended_ui(uint32_t combo);
  */
 bool user32_is_message_box(uint32_t hwnd);
 
+/** @brief The window a message box was opened over, or 0; 0 too for any other window */
+uint32_t user32_message_box_owner(uint32_t hwnd);
+
 /**
  * @brief Four of a window's extra bytes from @p offset, or 0 past the class's cbWndExtra
  */

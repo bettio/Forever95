@@ -13276,6 +13276,31 @@ if(FOREVER95_GUI)
         ALSO_CPU 486
         LABELS "gui;win32")
 
+    # The window last activated of all that one owns (Q91SEND's popup phase,
+    # run 9), as owned windows are shown, hidden, disabled and destroyed, with
+    # a dialog and a message box up; and its other phases, where this system
+    # answers as Windows 95: sends that time out, a thread's answers from its
+    # loop, owner-drawn list boxes' indexes. Left out:
+    # - bind, orderset, arr, s1, reply: the order in which a thread takes
+    #   sends and posts made to it, and ReplyMessage, which is not built;
+    # - dead: a failed SendMessageTimeoutA leaves its result as the stack had
+    #   it there, -1 here;
+    # - gt wp=400, lb, lb2: another thread's WM_GETTEXT writes the whole
+    #   buffer there, a list box here keeps 255 characters of an item;
+    # - emkid, emline, emrepl: that program ends inside EM_GETLINE there;
+    # - lbins var_str: a word Windows 95 never set;
+    # - smto early: the last error is set to 0 there, and kept here;
+    # - atom: which atoms are free, and a third DeleteAtom's answer.
+    forever95_add_w95t_test(Q91SEND
+        "efd3364b6d64fa29c70e75fa18a746739c5a8bae79e00bf0c3abe339dadbcfce"
+        DISK w95t
+        SKIP "\\|env2?\\|" "\\|(bind|orderset|arr|s1|reply|dead)\\|"
+             "\\|gt\\|.*\\|wp=400\\|" "\\|lb\\|" "\\|gt\\|c=lb2\\|"
+             "\\|em(kid|line|repl)\\|" "\\|lbins\\|b=var_str\\|"
+             "\\|smto\\|f=early\\|fl=2\\|" "\\|atom(name)?\\|"
+        TIMEOUT 90
+        LABELS "gui;win32")
+
     # Colours drawn into monochrome bitmaps (Q100MONO, run 12): a DIB by its
     # colour, summed into a DIB section and weighted into a bitmap of the
     # device's; a DC's pixels by their colour into a section and by the

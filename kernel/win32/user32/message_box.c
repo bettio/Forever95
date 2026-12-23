@@ -194,6 +194,13 @@ bool user32_is_message_box(uint32_t hwnd)
     return hwnd != 0 && state_of(hwnd) != NULL;
 }
 
+uint32_t user32_message_box_owner(uint32_t hwnd)
+{
+    const MessageBoxState *state = state_of(hwnd);
+
+    return state != NULL ? state->owner : 0;
+}
+
 static const char *button_text(uint32_t id)
 {
     switch (id) {

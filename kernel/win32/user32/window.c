@@ -540,6 +540,21 @@ static void lose_foreground(const GuiCall *call, uint32_t hwnd, uint32_t next)
     }
 }
 
+/* The window at the end of its owners keeps it, for GetLastActivePopup (Q91SEND, popup). */
+static void note_last_active(uint32_t hwnd)
+{
+    GuiWindow *top = NULL;
+
+    for (uint32_t at = hwnd; at != 0;) {
+        top = user32_window(at);
+        if (top == NULL) {
+            return;
+        }
+        at = top->owner_hwnd != 0 ? top->owner_hwnd : user32_message_box_owner(at);
+    }
+    top->last_active = hwnd;
+}
+
 /*
  * The window becomes the foreground one and goes on top, and the focus
  * follows it, unless USER32_ACTIVATE_FOR_FOCUS in @p how says that the
@@ -619,6 +634,7 @@ static void gain_foreground(const GuiCall *call, uint32_t hwnd, uint32_t previou
         same_application && state->focus == 0 && window->class_atom == USER32_DIALOG_ATOM;
     uint32_t said = how & ~USER32_ACTIVATE_FOR_FOCUS;
 
+    note_last_active(hwnd);
     tell(call, hwnd, WM_NCACTIVATE, TRUE, named);
     tell(call, hwnd, WM_ACTIVATE, said | minimized_word(hwnd), named);
     if ((how & USER32_ACTIVATE_FOR_FOCUS) == 0 && !unfocused_dialog) {
@@ -6425,14 +6441,23 @@ DWORD WINAPI u32_ChildWindowFromPoint(DWORD hWndParent, LONG x, LONG y)
     return found;
 }
 
-/* No window keeps a list of its popups yet, so a window is its own last one (PROVISIONAL). */
+/*
+ * MFC asks its main window's before each dialog it opens, to own it: a box
+ * opened from another box is that one's, and hands the foreground back to it.
+ */
 DWORD WINAPI u32_GetLastActivePopup(DWORD hWnd)
 {
     GuiCall call;
 
     gui_gateway_enter(&call, GuiOpQuery);
 
-    uint32_t answer = user32_window(hWnd) != NULL ? hWnd : 0;
+    const GuiWindow *window = user32_window(hWnd);
+    uint32_t answer = 0;
+
+    if (window != NULL) {
+        /* One destroyed since is its owner's no longer. */
+        answer = user32_window(window->last_active) != NULL ? window->last_active : hWnd;
+    }
 
     gui_gateway_leave(&call);
 

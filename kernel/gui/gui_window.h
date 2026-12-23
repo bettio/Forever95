@@ -103,6 +103,8 @@ typedef struct GuiWindow
      * always stacked above its owner, and goes with it (Q24FIND).
      */
     uint32_t owner_hwnd;
+    /* On a window nobody owns, the last activated of it and all it owns, itself with 0. */
+    uint32_t last_active;
     /* A child's id: the hMenu it was created with. */
     uint32_t id;
     /* SetWindowContextHelpId's, 0 to start with. */
