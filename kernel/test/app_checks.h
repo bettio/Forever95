@@ -2065,6 +2065,18 @@
 #define APP_GUI_CLIP_SHOWN 0x0100
 #define APP_GUI_CLIP_SHOWN_INACTIVE 0x0200
 #define APP_GUI_CLIP_MOVED_KEPT 0x0400
+#define APP_GUI_CLIP_NOT_COPIED 0x0800
+#define APP_GUI_CLIP_NOT_REDRAWN 0x1000
+#define APP_GUI_CLIP_OWED_AGAIN 0x2000
+#define APP_GUI_CLIP_HIDDEN 0x4000
+#define APP_GUI_CLIP_WAITS 0x8000
+
+/* gui.clip_carry, one bit per thing that goes along with a child a clipping parent has placed. */
+#define APP_CLIP_CARRY_CHILDREN 0x0001
+#define APP_CLIP_CARRY_OWED 0x0002
+#define APP_CLIP_CARRY_TAKEN 0x0004
+#define APP_CLIP_CARRY_KEPT_BITS 0x0008
+#define APP_CLIP_CARRY_ACROSS 0x0010
 
 /* user.char_class, one bit per rule of IsCharLowerA and IsCharAlphaNumericA. */
 #define APP_CHAR_CLASS_LOWER 0x0001
@@ -2296,6 +2308,7 @@
 #define APP_ARRANGE_ICONIC 0x0100
 #define APP_ARRANGE_STACK_BALANCE 0x0200
 #define APP_ARRANGE_POPUP 0x0400
+#define APP_ARRANGE_BARRED 0x0800
 
 /* gui.close_window, one bit per check the CloseWindow program makes (Q80SHL close). */
 #define APP_CLOSE_SHOWN_ELSEWHERE 0x0001

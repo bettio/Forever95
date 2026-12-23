@@ -1116,8 +1116,32 @@ static void test_columns_and_rows(void)
     (void) gui_menu_destroy(&menus, bar);
 }
 
+/*
+ * What a frame's bar shows for its maximized MDI child is told by the number
+ * in the item's bitmap, 1 to 7, and by nothing else: a program's own bitmap
+ * is a handle far above them, and an item with none has 0 there.
+ */
+static void test_bar_pictures(void)
+{
+    GuiMenuItem item;
+
+    memset(&item, 0, sizeof(item));
+    item.flags = GUI_MF_BITMAP;
+    host_expect("a bitmap of none is no picture", !gui_menu_picture(&item));
+    item.bitmap = GUI_MENU_PICTURE_SYSTEM;
+    host_expect("the child's icon is one", gui_menu_picture(&item));
+    item.bitmap = GUI_MENU_PICTURE_MINIMIZE_GRAYED;
+    host_expect("and the last of the buttons", gui_menu_picture(&item));
+    item.bitmap = GUI_MENU_PICTURE_MINIMIZE_GRAYED + 1U;
+    host_expect("a program's own bitmap is not", !gui_menu_picture(&item));
+    item.flags = 0;
+    item.bitmap = GUI_MENU_PICTURE_SYSTEM;
+    host_expect("nor an item that shows no bitmap", !gui_menu_picture(&item));
+}
+
 void test_gui_menu(void)
 {
+    test_bar_pictures();
     test_columns_and_rows();
     test_extended_template();
     test_item_pool();

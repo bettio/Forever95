@@ -19910,6 +19910,41 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_clip_shown PASS"
             "CHECK: gui_clip_shown_inactive PASS"
             "CHECK: gui_clip_moved_kept PASS"
+            "CHECK: gui_clip_not_copied PASS"
+            "CHECK: gui_clip_not_redrawn PASS"
+            "CHECK: gui_clip_owed_again PASS"
+            "CHECK: gui_clip_hidden PASS"
+            "CHECK: gui_clip_waits PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # What goes along with a child placed in a window that clips its children:
+    # its own children, what it owes, its pixels and what a popup keeps of
+    # them; and a child of another thread it uncovers.
+    forever95_build_pe_fixture(
+        NAME app_gui_clip_carry
+        SOURCE app_gui_clip_carry.c
+        DEF kernel32_clip_carry.def
+        LIBRARIES user32_clip_carry.def gdi32_clip_carry.def
+        PROFILE minimal
+        OUT_VARIABLE gui_clip_carry_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.clip_carry
+        ALSO_CPU 486
+        APP "${gui_clip_carry_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.clip_carry"
+            "CHECK: gui_carry_children PASS"
+            "CHECK: gui_carry_owed PASS"
+            "CHECK: gui_carry_taken PASS"
+            "CHECK: gui_carry_kept_bits PASS"
+            "CHECK: gui_carry_across PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
@@ -23085,6 +23120,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: arrange_kids PASS"
             "CHECK: arrange_kids_cascade PASS"
             "CHECK: arrange_windows_kids PASS"
+            "CHECK: arrange_barred PASS"
             "CHECK: arrange_iconic PASS"
             "CHECK: arrange_popup PASS"
             "CHECK: arrange_stack_balance PASS"

@@ -21,7 +21,11 @@
  * in painting order, a parent before its children and the sibling on top
  * first. A clipping child shown is drawn with its children inside
  * ShowWindow. A popup shown without the activation is erased inside
- * ShowWindow too. It reports what it found in its exit status (ADR-029).
+ * ShowWindow too. A child placed with its pixels refused, or one that is
+ * transparent, is drawn whole; one placed with no redraw tells nobody; one
+ * owing two strips keeps what lies between them; one hidden takes no part;
+ * and what a parent that does not clip still owes comes first. It reports
+ * what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -86,6 +90,9 @@ __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 #define WS_POPUP 0x80000000UL
 #define WS_CAPTION 0x00C00000UL
 #define WS_CLIPCHILDREN 0x02000000UL
+#define WS_CLIPSIBLINGS 0x04000000UL
+#define WS_BORDER 0x00800000UL
+#define WS_EX_TRANSPARENT 0x00000020UL
 #define WS_CHILD 0x40000000UL
 #define WS_VISIBLE 0x10000000UL
 #define WM_NCPAINT 0x0085U
@@ -94,6 +101,8 @@ __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 #define SWP_NOSIZE 0x0001U
 #define SWP_NOMOVE 0x0002U
 #define SWP_NOZORDER 0x0004U
+#define SWP_NOREDRAW 0x0008U
+#define SWP_NOCOPYBITS 0x0100U
 #define SWP_NOACTIVATE 0x0010U
 #define PM_REMOVE 0x0001U
 #define SW_SHOW 5
@@ -406,6 +415,121 @@ static unsigned long check_shown_inactive(void)
     return found;
 }
 
+/* A child of the parent's with styles of its own. */
+static void *styled(long id, unsigned long ex_style, unsigned long style, int x, int y, int cx,
+                    int cy)
+{
+    return CreateWindowExA(ex_style, "F95_CLIP_K", "", WS_CHILD | style, x, y, cx, cy, parent,
+                           (void *) id, GetModuleHandleA(0), 0);
+}
+
+/*
+ * SWP_NOCOPYBITS gives the child's pixels up, and one that is transparent
+ * has the parent's among its own (PROVISIONAL): either is drawn whole where
+ * it goes.
+ */
+static unsigned long check_not_copied(void)
+{
+    static const long refused[] = {0, ERASED, 16, NC_WHOLE, 16, ERASED};
+    static const long transparent[] = {0, ERASED, 17, NC_WHOLE, 17, ERASED};
+    void *k16 = child(16, 250, 100, 40, 20);
+    void *k17 = styled(17, WS_EX_TRANSPARENT, WS_VISIBLE, 300, 100, 40, 20);
+    int held;
+
+    pump();
+    listen();
+    SetWindowPos(k16, 0, 255, 105, 0, 0,
+                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOCOPYBITS);
+    held = told_exactly(refused, 3);
+    pump();
+    listen();
+    SetWindowPos(k17, 0, 305, 105, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+
+    return k16 != 0 && k17 != 0 && told_exactly(transparent, 3) && held ? APP_GUI_CLIP_NOT_COPIED
+                                                                        : 0;
+}
+
+/* Placed with SWP_NOREDRAW, nobody is told anything: what shows is the caller's to draw. */
+static unsigned long check_not_redrawn(void)
+{
+    void *k18 = child(18, 250, 130, 40, 20);
+
+    pump();
+    listen();
+    SetWindowPos(k18, 0, 260, 135, 60, 20, SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOREDRAW);
+
+    return k18 != 0 && told_exactly(0, 0) ? APP_GUI_CLIP_NOT_REDRAWN : 0;
+}
+
+/*
+ * A child owing its two ends, and so nothing of its middle, goes with its
+ * middle's pixels and is told of its frame by part. One with no client at
+ * all that never painted owes all of itself, as any other does.
+ */
+static unsigned long check_owed_again(void)
+{
+    static const long ends[] = {0, ERASED, 19, NC_PART, 19, ERASED};
+    static const long all[] = {0, ERASED, 22, NC_WHOLE, 22, ERASED};
+    RECT left = {0, 0, 10, 20};
+    RECT right = {50, 0, 60, 20};
+    void *k19 = child(19, 250, 160, 60, 20);
+    void *k22;
+    int held;
+
+    pump();
+    InvalidateRect(k19, &left, 1);
+    InvalidateRect(k19, &right, 1);
+    listen();
+    SetWindowPos(k19, 0, 255, 165, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    held = told_exactly(ends, 3);
+
+    pump();
+    k22 = styled(22, 0, WS_VISIBLE | WS_BORDER, 330, 160, 30, 2);
+    listen();
+    SetWindowPos(k22, 0, 335, 170, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+
+    return k19 != 0 && k22 != 0 && told_exactly(all, 3) && held ? APP_GUI_CLIP_OWED_AGAIN : 0;
+}
+
+/* A hidden child over the place another leaves takes none of it: the parent is erased there. */
+static unsigned long check_hidden(void)
+{
+    static const long expected[] = {0, ERASED};
+    void *hidden = styled(23, 0, WS_CLIPSIBLINGS, 250, 190, 60, 20);
+    void *k24 = child(24, 250, 190, 60, 20);
+
+    pump();
+    listen();
+    SetWindowPos(k24, 0, 320, 190, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+
+    return hidden != 0 && k24 != 0 && told_exactly(expected, 1) ? APP_GUI_CLIP_HIDDEN : 0;
+}
+
+/*
+ * A window that does not clip its children still owes itself, and would
+ * draw over whatever its child's children draw now: moved, they wait.
+ */
+static unsigned long check_waits(void)
+{
+    void *under = child(25, 250, 220, 120, 60);
+    void *clipping = under != 0 ? CreateWindowExA(0, "F95_CLIP_K", "",
+                                                  WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN, 5, 5,
+                                                  100, 50, under, (void *) 26,
+                                                  GetModuleHandleA(0), 0)
+                                : 0;
+    void *inner = clipping != 0
+                      ? CreateWindowExA(0, "F95_CLIP_K", "", WS_CHILD | WS_VISIBLE, 5, 5, 40, 20,
+                                        clipping, (void *) 27, GetModuleHandleA(0), 0)
+                      : 0;
+
+    pump();
+    InvalidateRect(under, 0, 1);
+    listen();
+    SetWindowPos(inner, 0, 20, 20, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+
+    return inner != 0 && told_exactly(0, 0) ? APP_GUI_CLIP_WAITS : 0;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -433,6 +557,11 @@ void mainCRTStartup(void)
     checks |= check_paint_order();
     checks |= check_shown_page();
     checks |= check_shown_inactive();
+    checks |= check_not_copied();
+    checks |= check_not_redrawn();
+    checks |= check_owed_again();
+    checks |= check_hidden();
+    checks |= check_waits();
 
     DestroyWindow(parent);
     ExitProcess(APP_CHECKS_STATUS(checks));

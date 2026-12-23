@@ -501,6 +501,54 @@ static void test_menu_submenu_arrow(void)
     expect_pixel("nothing after it", 130, 183, LIGHT);
 }
 
+/* A bar 20 by 19 whose one item shows @p picture, drawn alone on the surface. */
+static void draw_picture(GuiMenus *menus, uint32_t picture, bool pressed)
+{
+    GuiMenuItem item;
+    GuiRegion whole;
+    RECT bar = {100, 100, 120, 119};
+    uint32_t handle = gui_menu_new(menus, 1);
+
+    memset(&item, 0, sizeof(item));
+    item.flags = GUI_MF_BITMAP;
+    item.bitmap = picture;
+    host_expect("the bar takes a picture", gui_menu_put(menus, handle, 0, &item));
+
+    reset();
+    gui_region_init(&whole, (RECT) {0, 0, WIDTH, HEIGHT});
+    gui_paint_menu_bar(&surface, &whole, bar, gui_menu_find(menus, handle),
+                       pressed ? 0 : GUI_MENU_NO_POSITION, false, NULL);
+    (void) gui_menu_destroy(menus, handle);
+}
+
+/*
+ * The buttons a frame's bar shows for its maximized child: one pressed is
+ * drawn sunken, and a grayed one, which no press sinks, has its glyph
+ * embossed. Minimize and Close have a grayed picture each.
+ */
+static void test_bar_pictures(void)
+{
+    static GuiMenus menus;
+    static uint32_t up[WIDTH * HEIGHT];
+    static const uint32_t plain[] = {GUI_MENU_PICTURE_MINIMIZE, GUI_MENU_PICTURE_CLOSE};
+    static const uint32_t grayed[] = {GUI_MENU_PICTURE_MINIMIZE_GRAYED,
+                                      GUI_MENU_PICTURE_CLOSE_GRAYED};
+
+    init_menus(&menus);
+    for (size_t index = 0; index < 2; index++) {
+        draw_picture(&menus, plain[index], false);
+        memcpy(up, storage, sizeof(up));
+        draw_picture(&menus, plain[index], true);
+        host_expect("a button pressed is drawn so", memcmp(up, storage, sizeof(up)) != 0);
+
+        draw_picture(&menus, grayed[index], false);
+        host_expect("a grayed one is drawn otherwise", memcmp(up, storage, sizeof(up)) != 0);
+        memcpy(up, storage, sizeof(up));
+        draw_picture(&menus, grayed[index], true);
+        host_expect("and a press does not sink it", memcmp(up, storage, sizeof(up)) == 0);
+    }
+}
+
 /*
  * A window under another is drawn only where it shows: not a pixel of the
  * frame, the caption, a fill or the text lands under the window above.
@@ -873,6 +921,7 @@ void test_gui_paint(void)
     test_check_mark_disabled();
     test_check_mark_third_state();
     test_menu_submenu_arrow();
+    test_bar_pictures();
     test_covered();
     test_desktop_and_brushes();
     test_rects();

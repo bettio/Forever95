@@ -314,7 +314,7 @@ static void test_filters(void)
                 take(&anything, 0, &message) == WM_PAINT && message.hwnd == mine->hwnd);
 }
 
-/* A parent paints before its children, and a child of a hidden parent never. */
+/* A parent paints before its children, and a child of a hidden or minimized one never. */
 static void test_child_paint(void)
 {
     MSG message;
@@ -336,6 +336,13 @@ static void test_child_paint(void)
 
     parent->visible = false;
     host_expect("nothing while the parent is hidden", take(&anything, 0, &message) == 0);
+
+    parent->visible = true;
+    parent->style = WS_MINIMIZE;
+    host_expect("nor while it is minimized (Q41MDIB, mintop)", take(&anything, 0, &message) == 0);
+    parent->style = 0;
+    host_expect("and then the child again",
+                take(&anything, 0, &message) == WM_PAINT && message.hwnd == child->hwnd);
 }
 
 static void input(uint32_t hwnd, uint32_t message, int32_t x, int32_t y)

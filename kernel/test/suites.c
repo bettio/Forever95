@@ -596,6 +596,7 @@
 #define USER_MENU_PAINT_SUITE "user.menu_paint"
 #define USER_MENU_SENDS_SUITE "user.menu_sends"
 #define GUI_CLIP_PAINT_SUITE "gui.clip_paint"
+#define GUI_CLIP_CARRY_SUITE "gui.clip_carry"
 #define USER_CHAR_CLASS_SUITE "user.char_class"
 #define GUI_FATAL_BOX_SUITE "gui.fatal_box"
 #define GUI_BOX_FACE_SUITE "gui.box_face"
@@ -8038,6 +8039,7 @@ static void run_arrange_checks(const SuiteContext *context)
         {"arrange_kids", APP_ARRANGE_KIDS},
         {"arrange_kids_cascade", APP_ARRANGE_KIDS_CASCADE},
         {"arrange_windows_kids", APP_ARRANGE_WINDOWS_KIDS},
+        {"arrange_barred", APP_ARRANGE_BARRED},
         {"arrange_iconic", APP_ARRANGE_ICONIC},
         {"arrange_stack_balance", APP_ARRANGE_STACK_BALANCE},
         {"arrange_popup", APP_ARRANGE_POPUP},
@@ -12417,9 +12419,24 @@ static const StatusCheck gui_clip_paint_checks[] = {
     {"gui_clip_shown", APP_GUI_CLIP_SHOWN},
     {"gui_clip_shown_inactive", APP_GUI_CLIP_SHOWN_INACTIVE},
     {"gui_clip_moved_kept", APP_GUI_CLIP_MOVED_KEPT},
+    {"gui_clip_not_copied", APP_GUI_CLIP_NOT_COPIED},
+    {"gui_clip_not_redrawn", APP_GUI_CLIP_NOT_REDRAWN},
+    {"gui_clip_owed_again", APP_GUI_CLIP_OWED_AGAIN},
+    {"gui_clip_hidden", APP_GUI_CLIP_HIDDEN},
+    {"gui_clip_waits", APP_GUI_CLIP_WAITS},
 };
 
 #define GUI_CLIP_PAINT_CHECKS_LEN (sizeof(gui_clip_paint_checks) / sizeof(gui_clip_paint_checks[0]))
+
+static const StatusCheck gui_clip_carry_checks[] = {
+    {"gui_carry_children", APP_CLIP_CARRY_CHILDREN},
+    {"gui_carry_owed", APP_CLIP_CARRY_OWED},
+    {"gui_carry_taken", APP_CLIP_CARRY_TAKEN},
+    {"gui_carry_kept_bits", APP_CLIP_CARRY_KEPT_BITS},
+    {"gui_carry_across", APP_CLIP_CARRY_ACROSS},
+};
+
+#define GUI_CLIP_CARRY_CHECKS_LEN (sizeof(gui_clip_carry_checks) / sizeof(gui_clip_carry_checks[0]))
 
 static const StatusCheck gui_menu_waits_checks[] = {
     {"gui_menu_waits_posted", APP_GUI_MENU_WAITS_POSTED},
@@ -15883,6 +15900,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, user_menu_sends_checks, USER_MENU_SENDS_CHECKS_LEN);
     } else if (strcmp(name, GUI_CLIP_PAINT_SUITE) == 0) {
         run_gui_status_checks(context, gui_clip_paint_checks, GUI_CLIP_PAINT_CHECKS_LEN);
+    } else if (strcmp(name, GUI_CLIP_CARRY_SUITE) == 0) {
+        run_gui_status_checks(context, gui_clip_carry_checks, GUI_CLIP_CARRY_CHECKS_LEN);
     } else if (strcmp(name, GUI_MENU_WAITS_SUITE) == 0) {
         run_gui_status_checks(context, gui_menu_waits_checks, GUI_MENU_WAITS_CHECKS_LEN);
     } else if (strcmp(name, GUI_MDI_SUITE) == 0) {

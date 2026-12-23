@@ -99,6 +99,8 @@ __declspec(dllimport) unsigned short __stdcall ArrangeWindows(void *hwndParent, 
 #define WS_THICKFRAME 0x00040000UL
 #define WS_VISIBLE 0x10000000UL
 #define WS_CLIPCHILDREN 0x02000000UL
+#define WS_VSCROLL 0x00200000UL
+#define WS_HSCROLL 0x00100000UL
 #define SW_SHOWMAXIMIZED 3
 #define SW_SHOWMINNOACTIVE 7
 #define SW_RESTORE 9
@@ -281,6 +283,28 @@ static unsigned long check_kids(void)
     return checks;
 }
 
+/* A parent's scroll bars take none of the room its children are tiled in. */
+static unsigned long check_barred(void)
+{
+    RECT frame = {104, 120, 104 + 412, 120 + 293};
+    void *parent;
+    void *k1;
+    void *k2;
+    unsigned short tiled;
+    int right;
+
+    AdjustWindowRect(&frame, WS_OVERLAPPEDWINDOW, 0);
+    parent = make(WS_OVERLAPPEDWINDOW | WS_VISIBLE | WS_CLIPCHILDREN | WS_HSCROLL | WS_VSCROLL,
+                  frame.left, frame.top, frame.right - frame.left, frame.bottom - frame.top, 0);
+    k1 = make(WS_CHILD | WS_VISIBLE | WS_OVERLAPPEDWINDOW, 10, 10, 120, 80, parent);
+    k2 = make(WS_CHILD | WS_VISIBLE | WS_OVERLAPPEDWINDOW, 40, 40, 120, 80, parent);
+    CALL(tiled = TileWindows(parent, MDITILE_VERTICAL, 0, 0, 0));
+    right = tiled == 2 && kid_at(parent, k1, 0, 0, 206, 293) && kid_at(parent, k2, 206, 0, 412, 293);
+    DestroyWindow(parent);
+
+    return right ? APP_ARRANGE_BARRED : 0;
+}
+
 /* Three minimized windows, the middle one restored: ArrangeIconicWindows closes the gap. */
 static unsigned long check_iconic(void)
 {
@@ -340,6 +364,7 @@ void mainCRTStartup(void)
 
     checks |= check_desktop();
     checks |= check_kids();
+    checks |= check_barred();
     checks |= check_iconic();
 
     for (int index = 0; index < LIST; index++) {
