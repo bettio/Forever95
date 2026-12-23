@@ -106,6 +106,10 @@ def check_setup(templates, work, failures):
            "the serial line is not logged in the release's folder")
     expect(f"unix:{folder}/qmp.sock,server=on,wait=off" in words,
            "QEMU's control socket is not in the release's folder")
+    expect("-audiodev" in words and "pa,id=sound0" in words and "sb16,audiodev=sound0" in words,
+           "no PulseAudio sound by default")
+    words, status = run(folder, "run-qemu.sh", environment={"SOUND": "none"})
+    expect(status == 0 and "-audiodev" not in words, "SOUND=none still adds a sound card")
 
     words, status = run(folder, "run-qemu.sh", "--cd", second, "-display", "sdl",
                         environment={"QEMU": "/opt/qemu/bin/qemu-system-i386", "MEMORY": "128"})

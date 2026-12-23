@@ -601,17 +601,11 @@ forever95_build_system(
            "${CMAKE_CURRENT_SOURCE_DIR}/system/cd.system"
     COMPONENTS "${ramdisk}" "${ata}" "${fat}" "${atapi}" "${cdfs}"
     SECTIONS "fat_d:.fat_config=${fat_d_config}" "cdfs:.cdfs_config=${cdfs_e_config}")
-# The lists F95 starts Forever95 with (ADR-450, ADR-458): C: on the IDE disk,
-# or C: and D: on the primary channel's two, and after them the letters of
-# the secondary channel's two CD-ROM drives, whichever are there (ADR-467).
+# Drives C: and D: on the primary channel's two disks, and after them the
+# letters of the secondary channel's two CD-ROM drives, whichever are there
+# (ADR-467), for a test that installs a program from a disc.
 set(cdfs_f_config "${CMAKE_CURRENT_BINARY_DIR}/cdfs_f_config")
 forever95_write_if_changed("${cdfs_f_config}" "F")
-forever95_build_system(
-    NAME c_ide_cd
-    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_ide.system"
-           "${CMAKE_CURRENT_SOURCE_DIR}/system/cd2.system"
-    COMPONENTS "${ata}" "${fat}" "${atapi}" "${cdfs}"
-    SECTIONS "cdfs_slave:.cdfs_config=${cdfs_e_config}")
 forever95_build_system(
     NAME c_ide_d_ide_cd
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_ide_d_ide.system"
@@ -632,12 +626,22 @@ if(FOREVER95_GUI)
         SECTIONS "fat_d:.fat_config=${fat_d_config}" "cdfs:.cdfs_config=${cdfs_e_config}"
                  "cdfs_slave:.cdfs_config=${cdfs_f_config}")
 endif()
-# The preinstalled machine's (ADR-418): C: and D: on the primary channel's two
-# disks, D: a person's own when there is one, the CD-ROM drives after them as
-# E: and F:, the wave device and the display driver.
+# An installed system's, which F95 starts from DOS (ADR-450): C: on the IDE
+# disk, the CD-ROM drives after it as D: and E:, the wave device and the display
+# driver. On a PC with two hard disks (ADR-458), and on the preinstalled machine
+# (ADR-418), the second is D:, a person's own when there is one, and the CD-ROM
+# drives are E: and F:.
 if(FOREVER95_GUI)
     forever95_build_system(
-        NAME preinstalled
+        NAME installed
+        SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_ide.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/cd2.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/sound.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
+        COMPONENTS "${ata}" "${fat}" "${atapi}" "${cdfs}" "${sb16}" "${audio}" "${display}"
+        SECTIONS "cdfs_slave:.cdfs_config=${cdfs_e_config}")
+    forever95_build_system(
+        NAME installed_two_disks
         SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_ide_d_ide.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/cd2.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/sound.system"

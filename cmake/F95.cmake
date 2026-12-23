@@ -77,17 +77,16 @@ endfunction()
 # forever95_f95_boot_set(DIRECTORY <dir> [WORDS <the kernel's words>]
 #                        OUT_VARIABLE <var>)
 # writes <dir>/BOOT.TXT, the list F95 reads, for the kernel and the boot
-# modules a hand image's GRUB menu names, C: on the IDE disk and the
-# secondary channel's CD-ROM drives after it (start list c_ide_cd, ADR-467),
-# and sets <var> to the files that go beside it in F95's
+# modules a hand image's GRUB menu names, with an installed system's start
+# list (installed), and sets <var> to the files that go beside it in F95's
 # folder, each SHORT=PATH: KERNEL.ELF, then each module under its short
 # name. WORDS go on the kernel's command line, as exit=qemu for a test.
 function(forever95_f95_boot_set)
     cmake_parse_arguments(SET "" "DIRECTORY;WORDS;OUT_VARIABLE" "" ${ARGN})
 
-    get_property(start_list GLOBAL PROPERTY FOREVER95_SYSTEM_c_ide_cd_MODULES)
+    get_property(start_list GLOBAL PROPERTY FOREVER95_SYSTEM_installed_MODULES)
     if(NOT start_list)
-        message(FATAL_ERROR "F95's boot set needs the start list c_ide_cd")
+        message(FATAL_ERROR "F95's boot set needs the start list installed")
     endif()
     forever95_f95_kernel(kernel)
     get_filename_component(set_name "${SET_DIRECTORY}" NAME)
@@ -118,12 +117,10 @@ endfunction()
 #                          [WORDS <the kernel's words>] [BASE_ONLY] OUT_VARIABLE <var>)
 # makes disks/f95/<name>/C.IMG from the IDE disk
 # forever95_build_disk named BASE: that DOS, F95 as C:\WINDOWS\F95.COM, and in
-# C:\WINDOWS\SYSTEM\F95 the kernel and the boot modules a hand image's GRUB
-# menu names, C: on the IDE disk and the CD-ROM drives (start list
-# c_ide_cd). WORDS go on the
-# kernel's command line. BASE_ONLY leaves F95's files out: a test puts them
-# on its own copy (forever95_f95_test_files), so the disk is not made again
-# with every kernel. FOREVER95_IDE_DISK_<name> names it, for
+# C:\WINDOWS\SYSTEM\F95 the kernel and its boot modules (forever95_f95_boot_set).
+# WORDS go on the kernel's command line. BASE_ONLY leaves F95's files out: a
+# test puts them on its own copy (forever95_f95_test_files), so the disk is not
+# made again with every kernel. FOREVER95_IDE_DISK_<name> names it, for
 # forever95_add_f95_test. The variable is empty when the disk's DOS is
 # missing.
 function(forever95_build_f95_disk)
@@ -220,6 +217,7 @@ endfunction()
 #                        [BOOTS <n>]
 #                        [BOOT_INPUT "N:SCRIPT:READY"...] [BOOT_DONE "N:TEXT"...]
 #                        [BOOT_EXPECT "N:TEXT"...] [EXPECT ...] [REJECT ...]
+#                        [SOUND <card> [SOUND_EXPECT <tune>]]
 #                        [TIMEOUT <s>] [LABELS ...])
 # boots the disk through the BIOS, its DOS and F95, once or BOOTS times on
 # one copy of it. SLAVE names a second disk, the primary channel's slave,
@@ -235,9 +233,11 @@ endfunction()
 # tests/input_events/SCRIPT in boot N once it prints READY; BOOT_DONE ends
 # boot N once it prints TEXT, which is then its line for having finished
 # well, and otherwise a boot finishes at the runtime kernel's RUN: done. The
-# timeout is each boot's own.
+# timeout is each boot's own. SOUND puts a sound card in the machine, and
+# SOUND_EXPECT holds what it plays, as for forever95_add_qemu_test (ADR-382).
 function(forever95_add_f95_test)
-    cmake_parse_arguments(TEST "SLAVE_SNAPSHOT;CD_FIRST" "NAME;DISK;SLAVE;BOOTS;TIMEOUT;CD_MEDIA"
+    cmake_parse_arguments(TEST "SLAVE_SNAPSHOT;CD_FIRST"
+                          "NAME;DISK;SLAVE;BOOTS;TIMEOUT;CD_MEDIA;SOUND;SOUND_EXPECT"
                           "CD;PUT;FILE;BOOT_INPUT;BOOT_DONE;BOOT_EXPECT;EXPECT;REJECT;LABELS"
                           ${ARGN})
 
@@ -283,6 +283,12 @@ function(forever95_add_f95_test)
     endif()
     if(TEST_CD_MEDIA)
         list(APPEND harness_args --cd-media "${TEST_CD_MEDIA}")
+    endif()
+    if(TEST_SOUND)
+        list(APPEND harness_args --sound "${TEST_SOUND}")
+    endif()
+    if(TEST_SOUND_EXPECT)
+        list(APPEND harness_args --sound-expect "${TEST_SOUND_EXPECT}")
     endif()
     # mtools puts the folders, from the tools bootstrap fetched.
     set(environment "")

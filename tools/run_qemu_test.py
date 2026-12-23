@@ -1048,7 +1048,7 @@ def main():
 
     args.sound_wav = None
     if args.sound_expect:
-        if not args.sound or args.series:
+        if not args.sound or args.boots > 1:
             parser.error("--sound-expect needs --sound, and one boot")
         try:
             args.sound_tune = sound_check.read_tune(args.sound_expect)

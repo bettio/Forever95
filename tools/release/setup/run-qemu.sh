@@ -23,6 +23,7 @@ usage: run-qemu.sh [--freedos] [--cd FILE] [--print] [QEMU OPTION]...
   --print     print the QEMU command instead of running it
 Any other option goes to QEMU as it is (-display sdl, for one).
 QEMU=PATH runs another qemu-system-i386; MEMORY=MB gives the PC more memory;
+SOUND=pa|pipewire|alsa|none picks the host's sound (pa by default);
 RUN_DIR=PATH keeps serial.log and qmp.sock there instead of beside this script.
 EOF
 }
@@ -59,11 +60,18 @@ while [ $# -gt 0 ]; do
     esac
 done
 
+sound=()
+case ${SOUND:-pa} in
+    none) ;;
+    *) sound=(-audiodev "${SOUND:-pa},id=sound0" -device sb16,audiodev=sound0) ;;
+esac
+
 command=("$qemu" ${accelerator[@]+"${accelerator[@]}"}
     -m "${MEMORY:-64}" -vga std
     -drive "file=$here/machine-$machine.img,format=raw,if=ide,index=0,snapshot=on"
     -drive "file=$here/forever95-setup.iso,format=raw,if=ide,index=2,media=cdrom,readonly=on"
     ${second_cd[@]+"${second_cd[@]}"}
+    ${sound[@]+"${sound[@]}"}
     -boot order=cd
     -chardev "stdio,id=serial0,logfile=$run/serial.log" -serial chardev:serial0
     -qmp "unix:$run/qmp.sock,server=on,wait=off"

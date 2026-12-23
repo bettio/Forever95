@@ -170,7 +170,7 @@ function(forever95_setup_files)
     cmake_parse_arguments(FILES "" "DIRECTORY;WORDS;OUT_VARIABLE" "" ${ARGN})
 
     get_property(f95 GLOBAL PROPERTY FOREVER95_F95_PROGRAM)
-    get_property(two_disks GLOBAL PROPERTY FOREVER95_SYSTEM_c_ide_d_ide_cd_MODULES)
+    get_property(two_disks GLOBAL PROPERTY FOREVER95_SYSTEM_installed_two_disks_MODULES)
     list(GET two_disks 0 two_disks_list)
     forever95_f95_boot_set(DIRECTORY "${FILES_DIRECTORY}" WORDS "${FILES_WORDS}"
                            OUT_VARIABLE boot_set)

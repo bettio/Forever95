@@ -9911,7 +9911,7 @@ if(FOREVER95_GUI)
         NAME preinstalled
         APP "${FOREVER95_SHELL_PROGRAM}"
         DISK release_preinstalled_c
-        SYSTEM preinstalled
+        SYSTEM installed_two_disks
         INIT
         IDE_ONLY
         ISO "${FOREVER95_RELEASE_DIR}/preinstalled-assets/forever95.iso"
@@ -9948,7 +9948,8 @@ if(FOREVER95_GUI)
     endif()
     # F95 with a resident program in front of INT 10h, which waits in it for a
     # tick that comes only while DOS runs (ADR-605): F95 gives the video BIOS's
-    # interrupt back before it starts the kernel.
+    # interrupt back before it starts the kernel, so the display driver sets its
+    # mode and knows the card's sizes.
     if(f95_freedos_disk)
         forever95_add_f95_test(
             NAME runtime.f95_resident DISK f95_freedos
@@ -9957,7 +9958,9 @@ if(FOREVER95_GUI)
                  "C:\\HOOK10.COM=${FOREVER95_DOS_DIR}/HOOK10.COM"
             BOOT_DONE "1:RUN: waiting for input"
             TIMEOUT 90
-            EXPECT "F95: the video BIOS's interrupt is its own again" "INIT: starting SHELL.EXE")
+            EXPECT "F95: the video BIOS's interrupt is its own again" "INIT: starting SHELL.EXE"
+                   "COMPONENT_OUT: display: VBE 0300: mode 0142h, 640x480x32"
+                   "COMPONENT_OUT: display: sizes: 640x480 800x600")
     endif()
     # F95 under a memory manager (ADR-464): FreeDOS in virtual 8086 mode under
     # JEMM386. With VCPI turned off F95 says it cannot start, its words sent
@@ -10127,6 +10130,8 @@ if(FOREVER95_GUI)
                         "1:COMPONENT: cdfs ready" "2:COMPONENT: cdfs ready"
                         "1:COMPONENT_OUT: cdfs_slave: E: has no CD-ROM drive"
                         "2:COMPONENT_OUT: cdfs_slave: E: has no CD-ROM drive"
+                        "1:COMPONENT: display ready" "1:COMPONENT: audio ready"
+                        "2:COMPONENT: display ready" "2:COMPONENT: audio ready"
             REJECT "SETUP: cannot" "SETUP: put in a Windows 95 CD"
                    "INIT: the session ended to shut down" "INIT: E: mounted")
     endif()
@@ -10201,7 +10206,8 @@ if(FOREVER95_GUI)
                         "1:SETUP: done" "1:INIT: the session ended to restart"
                         "1:INIT: C: mounted since" "1:INIT: C: unmounted" "1:RUN: restart"
                         "2:F95: starting the kernel" "2:INIT: C: mounted"
-                        "2:INIT: starting SHELL.EXE"
+                        "2:COMPONENT_OUT: display: VBE 0300: mode 0142h, 640x480x32"
+                        "2:COMPONENT: audio ready" "2:INIT: starting SHELL.EXE"
             REJECT "SETUP: failed" "SETUP: Quit Setup?" "press R to try"
                    "INIT: the session ended to shut down")
         add_test(NAME runtime.setup_cd_disk
@@ -10209,6 +10215,21 @@ if(FOREVER95_GUI)
                     ${setup_disk_facts} --cd-file WINDOWS/SYSTEM/F95/START.LST --fat 32 --chs 16 63
                     --package kernel freecom himemx keyb keyb_lay zmiy uhex nansi
                     --without deltree mkeyb)
+        # The PC from then on, its disk alone, and a sound card in it: the start-up
+        # sound of our scheme (ADR-393), sample for sample, through the drivers and
+        # the files Setup put there.
+        set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_setup_cd_installed
+                     "${CMAKE_CURRENT_BINARY_DIR}/logs/runtime.setup_cd.img")
+        forever95_add_f95_test(
+            NAME runtime.setup_cd_sound
+            DISK setup_cd_installed
+            SOUND sb16
+            SOUND_EXPECT "${glass_dir}/GLASS_START.WAV"
+            BOOT_INPUT "1:f95_shut_down.script:RUN: waiting for input"
+            TIMEOUT 120
+            EXPECT "COMPONENT_OUT: sb16: Sound Blaster 16 at 220h" "COMPONENT: audio ready"
+                   "INIT: started MMTASK.EXE /start" "INIT: shutting down"
+                   "SOUND: 79380 frames, mono s16 at 22050 Hz, from frame ")
         # A disk that has a volume with files and no system on it: they stay, and
         # the disk starts FreeDOS from then on. The PC has a second disk, which the
         # system installed mounts as D: by the start list for two. Windows'
@@ -10235,6 +10256,7 @@ if(FOREVER95_GUI)
                             "1:INIT: the session ended to restart" "1:RUN: restart"
                             "2:F95: starting the kernel"
                             "2:INIT: the registry is kept in C:\\WINDOWS"
+                            "2:COMPONENT: display ready" "2:COMPONENT: audio ready"
                             "2:INIT: D: mounted" "2:INIT: starting SHELL.EXE"
                 REJECT "SETUP: failed" "SETUP: Format the hard disk?" "SETUP: formatting drive C:"
                        "INIT: the session ended to shut down")
@@ -10293,6 +10315,7 @@ if(FOREVER95_GUI)
                     FIXTURES_REQUIRED ${name} LABELS "runtime;f95")
             endif()
         endforeach()
+        set_tests_properties(runtime.setup_cd_sound PROPERTIES FIXTURES_REQUIRED setup_cd)
     endif()
     # The same with a Windows 95 CD in the second CD drive (local, made from
     # Windows 95's own cabinets; ADR-459): Forever95 reads it as E:, and Setup

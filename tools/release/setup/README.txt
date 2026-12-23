@@ -42,8 +42,9 @@ Options, for both scripts
   --print     print the QEMU command instead of running it
   Any other option goes to QEMU as it is: -display sdl, for one.
   QEMU=PATH runs another qemu-system-i386; MEMORY=MB gives the PC more than
-  its 64 MB; RUN_DIR=PATH keeps serial.log and qmp.sock in that folder, for
-  two machines at once.
+  its 64 MB; SOUND=pipewire, alsa or none for a host without PulseAudio (the
+  PC has a Sound Blaster 16); RUN_DIR=PATH keeps serial.log and qmp.sock in
+  that folder, for two machines at once.
 
 Going back
   Quitting QEMU throws the run away. Within a run, QEMU's monitor (Ctrl+Alt+2

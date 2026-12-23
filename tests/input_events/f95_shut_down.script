@@ -1,0 +1,9 @@
+# The Shut Down box from the Start menu by the keyboard, as in
+# f95_ms_dos_mode.script: Enter for its first choice, once the start-up sound,
+# which is under four seconds long, has been played.
+wait 8000
+tap ctrl esc
+wait 2000
+tap u
+wait 3000
+tap ret
