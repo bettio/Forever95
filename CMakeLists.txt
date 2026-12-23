@@ -444,11 +444,13 @@ target_compile_options(forever95_core PUBLIC ${FOREVER95_KERNEL_FLAGS} $<$<CONFI
 # to that (ADR-068).
 if(FOREVER95_GUI)
     target_compile_definitions(forever95_core PUBLIC CONFIG_GUI=1)
-    target_sources(forever95_core PRIVATE
-        kernel/display/display.c
-        kernel/display/lfb.c
-        kernel/display/memfb.c
-        kernel/display/served.c
+    # The short loops over pixels start at a multiple of 32 bytes. Without KVM,
+    # QEMU goes from one turn of a loop straight into the next only where the
+    # whole loop lies in one page: with the fill's 12 bytes over a page's end, a
+    # fill took five times as long and a window's repaint more than twice as
+    # long. A loop of more than 32 bytes can still lie so, and so can one that
+    # the compiler expects to turn seldom.
+    set(FOREVER95_DRAWING
         kernel/gfx/draw.c
         kernel/gfx/shape.c
         kernel/gfx/bitmap.c
@@ -457,7 +459,15 @@ if(FOREVER95_GUI)
         kernel/gfx/surface.c
         kernel/gfx/text.c
         kernel/gfx/cursor.c
-        kernel/gfx/icon.c
+        kernel/gfx/icon.c)
+    set_source_files_properties(${FOREVER95_DRAWING} PROPERTIES
+        COMPILE_OPTIONS -falign-loops=32)
+    target_sources(forever95_core PRIVATE
+        kernel/display/display.c
+        kernel/display/lfb.c
+        kernel/display/memfb.c
+        kernel/display/served.c
+        ${FOREVER95_DRAWING}
         kernel/libk/sha256.c
         kernel/mm/device_map.c
         kernel/gui/gui_class.c
