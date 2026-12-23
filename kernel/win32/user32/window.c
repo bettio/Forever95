@@ -6554,15 +6554,16 @@ BOOL WINAPI u32_SetForegroundWindow(DWORD hWnd)
 GuiWindow *user32_system_menu_window(uint32_t popup)
 {
     User32Desktop *state = user32_desktop();
+    GuiWindow *window;
+    uint32_t cursor = 0;
 
-    for (uint32_t depth = 0;; depth++) {
-        GuiWindow *window = gui_window_at_depth(&state->windows, depth);
-
-        if (window == NULL || (window->system_menu != 0 &&
-                               gui_menu_submenu(&state->menus, window->system_menu, 0) == popup)) {
-            return window;
-        }
+    /* A child's too: an MDI child has a close box of its own. */
+    while ((window = gui_window_next(&state->windows, &cursor)) != NULL &&
+           (window->system_menu == 0 ||
+            gui_menu_submenu(&state->menus, window->system_menu, 0) != popup)) {
     }
+
+    return window;
 }
 
 void user32_gray_close(GuiWindow *window, bool grayed)

@@ -161,7 +161,9 @@ static Memo *memo_create(uint32_t hwnd, uint32_t pid)
  * as much for its undo, which may have to keep all of it. It doubles, so that
  * typing asks for memory seldom.
  *
- * Returns false with everything as it was when there is no memory for it.
+ * Returns false with everything as it was when there is no memory for it: the
+ * text set is refused, and what is typed or pasted is as at the limit
+ * (PROVISIONAL: what Windows 95 answers then was not measured).
  */
 static bool make_room(Memo *memo, uint32_t length)
 {

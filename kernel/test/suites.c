@@ -582,6 +582,7 @@
 #define GUI_MENU_TIMERS_SUITE "gui.menu_timers"
 #define GUI_MENU_WAITS_SUITE "gui.menu_waits"
 #define GUI_MDI_SUITE "gui.mdi"
+#define GUI_MDI_RULES_SUITE "gui.mdi_rules"
 #define GUI_MDI_FRAME_SUITE "gui.mdi_frame"
 #define GUI_MDI_FRAME_SCREENDUMP_SUITE "gui.mdi_frame_screendump"
 #define GUI_PEEK_INPUT_SUITE "gui.peek_input"
@@ -12443,6 +12444,27 @@ static const StatusCheck gui_mdi_checks[] = {
 
 #define GUI_MDI_CHECKS_LEN (sizeof(gui_mdi_checks) / sizeof(gui_mdi_checks[0]))
 
+static const StatusCheck gui_mdi_rules_checks[] = {
+    {"mdi_rules_bars", APP_GUI_MDI_RULES_BARS},
+    {"mdi_rules_scrolled", APP_GUI_MDI_RULES_SCROLLED},
+    {"mdi_rules_icons", APP_GUI_MDI_RULES_ICONS},
+    {"mdi_rules_listed", APP_GUI_MDI_RULES_LISTED},
+    {"mdi_rules_bar", APP_GUI_MDI_RULES_BAR},
+    {"mdi_rules_activated", APP_GUI_MDI_RULES_ACTIVATED},
+    {"mdi_rules_turns", APP_GUI_MDI_RULES_TURNS},
+    {"mdi_rules_last", APP_GUI_MDI_RULES_LAST},
+    {"mdi_rules_made", APP_GUI_MDI_RULES_MADE},
+    {"mdi_rules_maximized", APP_GUI_MDI_RULES_MAXIMIZED},
+    {"mdi_rules_asked", APP_GUI_MDI_RULES_ASKED},
+    {"mdi_rules_commands", APP_GUI_MDI_RULES_COMMANDS},
+    {"mdi_rules_keys", APP_GUI_MDI_RULES_KEYS},
+    {"mdi_rules_arranged", APP_GUI_MDI_RULES_ARRANGED},
+    {"mdi_rules_raised", APP_GUI_MDI_RULES_RAISED},
+    {"mdi_rules_stack_balance", APP_GUI_MDI_RULES_STACK_BALANCE},
+};
+
+#define GUI_MDI_RULES_CHECKS_LEN (sizeof(gui_mdi_rules_checks) / sizeof(gui_mdi_rules_checks[0]))
+
 static const StatusCheck user_char_class_checks[] = {
     {"char_class_lower", APP_CHAR_CLASS_LOWER},
     {"char_class_alphanumeric", APP_CHAR_CLASS_ALPHANUMERIC},
@@ -15865,6 +15887,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_menu_waits_checks, GUI_MENU_WAITS_CHECKS_LEN);
     } else if (strcmp(name, GUI_MDI_SUITE) == 0) {
         run_gui_status_checks(context, gui_mdi_checks, GUI_MDI_CHECKS_LEN);
+    } else if (strcmp(name, GUI_MDI_RULES_SUITE) == 0) {
+        run_gui_status_checks(context, gui_mdi_rules_checks, GUI_MDI_RULES_CHECKS_LEN);
     } else if (strcmp(name, GUI_MDI_FRAME_SUITE) == 0) {
         run_gui_frame_checks(context, GUI_MDI_FRAME_SCENE, false);
     } else if (strcmp(name, GUI_MDI_FRAME_SCREENDUMP_SUITE) == 0) {

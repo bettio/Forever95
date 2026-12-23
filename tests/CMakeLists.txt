@@ -20180,6 +20180,48 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The rules those programs never meet: hidden, disabled and refusing
+    # children, any style of child, a frame that is not the active window, and
+    # what the menus and the bars hold through it.
+    forever95_build_pe_fixture(
+        NAME app_gui_mdi_rules
+        SOURCE app_gui_mdi_rules.c
+        DEF kernel32_mdi_rules.def
+        LIBRARIES user32_mdi_rules.def gdi32_control_messages.def shell32_gui_shell_hook.def
+        PROFILE minimal
+        OUT_VARIABLE gui_mdi_rules_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.mdi_rules
+        APP "${gui_mdi_rules_fixture}"
+        LABELS "gui;win32"
+        TIMEOUT 30
+        EXPECT
+            "TEST_BEGIN: gui.mdi_rules"
+            "CHECK: mdi_rules_bars PASS"
+            "CHECK: mdi_rules_scrolled PASS"
+            "CHECK: mdi_rules_icons PASS"
+            "CHECK: mdi_rules_listed PASS"
+            "CHECK: mdi_rules_bar PASS"
+            "CHECK: mdi_rules_activated PASS"
+            "CHECK: mdi_rules_turns PASS"
+            "CHECK: mdi_rules_last PASS"
+            "CHECK: mdi_rules_made PASS"
+            "CHECK: mdi_rules_maximized PASS"
+            "CHECK: mdi_rules_asked PASS"
+            "CHECK: mdi_rules_commands PASS"
+            "CHECK: mdi_rules_keys PASS"
+            "CHECK: mdi_rules_arranged PASS"
+            "CHECK: mdi_rules_raised PASS"
+            "CHECK: mdi_rules_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "did not hold"
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     forever95_add_qemu_test(
         NAME gui.mdi_frame
         APP "${gui_mdi_fixture}"
