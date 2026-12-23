@@ -11895,6 +11895,7 @@ static const StatusCheck gui_comdlg_checks[] = {
     {"comdlg_type_keys", APP_COMDLG_TYPE_KEYS},
     {"comdlg_font_faces", APP_COMDLG_FONT_FACES},
     {"comdlg_sample_framed", APP_COMDLG_SAMPLE_FRAMED},
+    {"comdlg_ended_by_hook", APP_COMDLG_ENDED_BY_HOOK},
 };
 
 #define GUI_COMDLG_CHECKS_LEN (sizeof(gui_comdlg_checks) / sizeof(gui_comdlg_checks[0]))

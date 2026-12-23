@@ -242,7 +242,6 @@ typedef struct
     char start[BOX_PATH];
     char default_extension[BOX_TEXT];
     BOOL ready;
-    BOOL accepted;
     BOOL selection_owed;
     /* The items selected, the last one first, as a multiple selection names them. */
     int picked[PICKED_MAX];
@@ -1853,7 +1852,6 @@ static void finish(ExplorerBox *state, const char *path, BOOL recent)
     if (recent) {
         SHAddToRecentDocs(SHARD_PATH, path);
     }
-    state->accepted = TRUE;
     EndDialog(state->box, TRUE);
 }
 
@@ -1931,7 +1929,6 @@ static void answer_many(ExplorerBox *state, char (*names)[BOX_PATH], int count)
             *(WORD *) caller->lpstrFile = (WORD) needed;
         }
         comdlg32_error = FNERR_BUFFERTOOSMALL;
-        state->accepted = FALSE;
         EndDialog(state->box, FALSE);
         return;
     }
@@ -2075,7 +2072,6 @@ static void ok_pressed(ExplorerBox *state)
     if (!answer(state, path)) {
         /* Even a buffer too small adds the document to Recent (86E:386-387). */
         SHAddToRecentDocs(SHARD_PATH, path);
-        state->accepted = FALSE;
         EndDialog(state->box, FALSE);
         return;
     }
@@ -2831,7 +2827,6 @@ static BOOL WINAPI box_procedure(HWND box, UINT message, WPARAM wparam, LPARAM l
         if (id == IDOK) {
             ok_pressed(state);
         } else if (id == IDCANCEL) {
-            state->accepted = FALSE;
             EndDialog(box, FALSE);
         } else if (id == PSH_HELP) {
             tell_hook(state, CDN_HELP);
@@ -3017,10 +3012,19 @@ BOOL explorer_box_run(OPENFILENAMEA *ofn, BOOL save)
     if (state->items != NULL) {
         HeapFree(GetProcessHeap(), 0, state->items);
     }
-    BOOL accepted = result > 0 && state->accepted;
-
     HeapFree(GetProcessHeap(), 0, state);
+
+    /*
+     * The answer is the number the box was ended with, whoever ended it: a
+     * viewer's hook ends it with 1 and no file chosen, for a button of its own
+     * that plays a slideshow. A number that is no BOOL is a failed box
+     * (PROVISIONAL).
+     */
+    if (result != FALSE && result != TRUE) {
+        comdlg32_error = CDERR_DIALOGFAILURE;
+        result = FALSE;
+    }
     SetLastError(0);
 
-    return accepted;
+    return result;
 }

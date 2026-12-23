@@ -1514,6 +1514,7 @@
 #define APP_COMDLG_TYPE_KEYS 0x0020
 #define APP_COMDLG_FONT_FACES 0x0040
 #define APP_COMDLG_SAMPLE_FRAMED 0x0080
+#define APP_COMDLG_ENDED_BY_HOOK 0x0100
 
 /* gui.memo, one bit per check the memo program makes (NP2). */
 #define APP_MEMO_TEXT 0x0001

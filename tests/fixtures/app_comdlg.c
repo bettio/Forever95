@@ -9,7 +9,8 @@
  *
  * The common dialogs program: Notepad's six COMDLG32 calls and PrintDlgA.
  * Open and Save As, cancelled by a hook as their boxes come up, answer FALSE
- * with no error, which is what keeps Notepad from asking again; Page Setup
+ * with no error, which is what keeps Notepad from asking again; ended by
+ * the hook itself they answer what it ended them with. Page Setup
  * and Print, told not to warn, answer that
  * there is no printer; a Find structure of another size or naming no owner
  * gets no box; and
@@ -44,6 +45,7 @@ static int stack_balanced = 1;
 static unsigned long structure[32];
 
 __declspec(dllimport) void *__stdcall GetParent(void *hWnd);
+__declspec(dllimport) int __stdcall EndDialog(void *hDlg, int nResult);
 __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
                                                  long lParam);
 __declspec(dllimport) void *__stdcall GetDlgItem(void *hDlg, int nIDDlgItem);
@@ -96,6 +98,54 @@ static int check_cancelled(void)
     CALL(error[1] = CommDlgExtendedError());
 
     return !answer[0] && !answer[1] && error[0] == 0 && error[1] == 0;
+}
+
+#define CDERR_DIALOGFAILURE 0xFFFFUL
+
+/* What end_hook ends the box with. */
+static int end_result;
+
+static unsigned int __stdcall end_hook(void *child, unsigned int message, unsigned int wparam,
+                                       long lparam)
+{
+    (void) wparam;
+
+    if (message == WM_NOTIFY && ((const unsigned long *) lparam)[2] == CDN_INITDONE) {
+        EndDialog(GetParent(child), end_result);
+    }
+
+    return 0;
+}
+
+/* A box the hook ends with @p result: what the call answers, its error, and the name left alone. */
+static int ended_with(int result, int save, int wanted, unsigned long error)
+{
+    static char name[260] = "kept";
+    int answer;
+    unsigned long extended;
+
+    end_result = result;
+    app_fill(structure, 0, sizeof(structure));
+    structure[0] = 76;
+    structure[7] = (unsigned long) name;
+    structure[8] = sizeof(name);
+    structure[13] = OFN_EXPLORER | OFN_ENABLEHOOK;
+    structure[17] = (unsigned long) end_hook;
+    CALL(answer = save ? GetSaveFileNameA(structure) : GetOpenFileNameA(structure));
+    CALL(extended = CommDlgExtendedError());
+
+    return answer == wanted && extended == error && app_text_equal(name, "kept");
+}
+
+/*
+ * A viewer's hook ends its box with 1 for its own button, which plays a
+ * slideshow of names it keeps itself, and plays only when the call answers
+ * TRUE. Any number but 0 and 1 is a failed box (PROVISIONAL).
+ */
+static int check_ended_by_hook(void)
+{
+    return ended_with(1, 0, 1, 0) && ended_with(1, 1, 1, 0) && ended_with(0, 0, 0, 0) &&
+           ended_with(2, 0, 0, CDERR_DIALOGFAILURE) && ended_with(-1, 0, 0, CDERR_DIALOGFAILURE);
 }
 
 /* nFilterIndex as CDN_TYPECHANGE told it, 0 while none came. */
@@ -189,8 +239,6 @@ static int check_no_printer(void)
            no_printer(0, PSD_NOWARNING | PSD_RETURNDEFAULT, 0) && !answer &&
            extended == CDERR_STRUCTSIZE;
 }
-
-#define CDERR_DIALOGFAILURE 0xFFFFUL
 
 /* A Find structure of another size, or naming no owner, gets no box (86F:266-277). */
 static int check_find(void)
@@ -358,6 +406,9 @@ void mainCRTStartup(void)
     }
     if (sample_framed()) {
         bits |= APP_COMDLG_SAMPLE_FRAMED;
+    }
+    if (check_ended_by_hook()) {
+        bits |= APP_COMDLG_ENDED_BY_HOOK;
     }
     if (stack_balanced) {
         bits |= APP_COMDLG_STACK_BALANCE;
