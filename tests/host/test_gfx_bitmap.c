@@ -1285,11 +1285,13 @@ static void test_operations(void)
         bool stretched = true;
         bool uses[3] = {false, false, false};
         char what[64];
+        /* A plain copy goes another way where the layouts of both surfaces allow it. */
+        uint32_t rounds = rop == 0xCCU ? 20U * PLAIN_ROUNDS : PLAIN_ROUNDS;
 
-        for (uint32_t round = 0; round < PLAIN_ROUNDS; round++) {
+        for (uint32_t round = 0; round < rounds; round++) {
             as_defined = blt_as_defined((uint8_t) rop) && as_defined;
         }
-        for (uint32_t round = 0; round < PLAIN_ROUNDS; round++) {
+        for (uint32_t round = 0; round < rounds; round++) {
             stretched = stretch_as_defined((uint8_t) rop) && stretched;
         }
         for (uint32_t inputs = 0; inputs < 8; inputs++) {

@@ -5042,16 +5042,41 @@ static DisplayTraffic run_draw_speed_suite(const SuiteContext *context)
  */
 #define DRAW_SHOWN_WHOLE_STEPS 7600U
 
+#define DRAW_SENT_SCENE "draw_sent"
+
+static bool draw_sent_captured;
+
+/* The program also looks for messages once its window is up, with nothing changed yet. */
+static bool capture_draw_sent(void)
+{
+    if (display_traffic().posts < DRAW_SENT_CHANGES) {
+        return false;
+    }
+
+    draw_sent_captured = true;
+    gfx_suites_report_frame(DRAW_SENT_SCENE, display_desktop());
+    gfx_suites_wait_for_capture_as_sent(DRAW_SENT_SCENE);
+
+    return true;
+}
+
 /*
  * The program told to change a little of the screen now and then, over the
  * display driver: each change is a post of its own, of what changed and not
- * of the window around it.
+ * of the window around it. When it rests the screen is captured as those
+ * posts left it, where a change that none of them told of is missing.
  */
 static void run_draw_sent_suite(const SuiteContext *context)
 {
+    draw_sent_captured = false;
+    user32_on_settled(capture_draw_sent);
+
     DisplayTraffic seen = run_draw_speed_suite(context);
 
-    qemu_test_check("draw_sent_little", seen.small_posts >= DRAW_SENT_CHANGES);
+    user32_on_settled(NULL);
+    qemu_test_check("draw_sent_little", seen.small_posts >= DRAW_SENT_CHANGES &&
+                                            seen.posts - seen.small_posts < DRAW_SENT_CHANGES);
+    qemu_test_check("draw_sent_captured", draw_sent_captured);
 }
 
 /* The same with the whole screen filled each time: how long the driver takes to show it. */
@@ -8060,6 +8085,7 @@ static void run_cursor_gone_checks(const SuiteContext *context)
     static const AppCheck cursorgone_checks[] = {
         {"cursorgone_made", APP_CURSORGONE_MADE},
         {"cursorgone_clean", APP_CURSORGONE_CLEAN},
+        {"cursorgone_caret", APP_CURSORGONE_CARET},
     };
 
     run_self_checking_application(context, cursorgone_checks,
@@ -12153,6 +12179,10 @@ static const StatusCheck gui_bitmap_checks[] = {
     {"bitmaps_stack_balance", APP_GUI_BITMAPS_STACK_BALANCE},
     {"bitmaps_core", APP_GUI_BITMAPS_CORE},
     {"bitmaps_dib_parts", APP_GUI_BITMAPS_DIB_PARTS},
+    {"bitmaps_from_itself", APP_GUI_BITMAPS_FROM_ITSELF},
+    {"bitmaps_part_of_bits", APP_GUI_BITMAPS_PART_OF_BITS},
+    {"bitmaps_tables", APP_GUI_BITMAPS_TABLES},
+    {"bitmaps_small_box", APP_GUI_BITMAPS_SMALL_BOX},
 };
 
 #define GUI_BITMAP_CHECKS_LEN (sizeof(gui_bitmap_checks) / sizeof(gui_bitmap_checks[0]))

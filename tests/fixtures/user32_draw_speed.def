@@ -5,6 +5,8 @@ CreateWindowExA@48
 DestroyWindow@4
 DefWindowProcA@16
 PeekMessageA@20
+GetMessageA@16
+SetTimer@16
 TranslateMessage@4
 DispatchMessageA@4
 GetDC@4

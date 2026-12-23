@@ -41,6 +41,7 @@ static void test_xrgb_packing(void)
                                  gfx_format_xrgb8888()) == GfxSurfaceOk);
     host_expect_u32("xrgb packs as is", gfx_surface_pack(&surface, GFX_RGB(0x12, 0x34, 0x56)),
                     0x00123456);
+    host_expect_u32("xrgb stores no top byte", gfx_surface_pack(&surface, 0xFF123456), 0x00123456);
     host_expect_u32("xrgb unpacks as is", gfx_surface_unpack(&surface, 0x00ABCDEF), 0x00ABCDEF);
     host_expect_u32("xrgb ignores the top byte", gfx_surface_unpack(&surface, 0xFF000001),
                     0x00000001);
@@ -81,6 +82,18 @@ static void test_narrow_channels(void)
                     (0x10U << 11) | (0x10U << 5) | 0x01U);
     host_expect_u32("widened by repetition", gfx_surface_unpack(&surface, 0x10U << 11),
                     GFX_RGB(0x84, 0, 0));
+
+    /* The desktop's own layout but for blue, which has a bit less. */
+    static const GfxFormat almost = {
+        .bits_per_pixel = 32,
+        .red = {16, 8},
+        .green = {8, 8},
+        .blue = {0, 7},
+    };
+
+    (void) gfx_surface_init(&surface, storage, WIDTH, HEIGHT, WIDTH * GFX_BYTES_PER_PIXEL, &almost);
+    host_expect_u32("a narrow blue beside whole channels",
+                    gfx_surface_pack(&surface, GFX_RGB(0x12, 0x34, 0x56)), 0x0012342B);
 }
 
 static void test_padded_pitch(void)

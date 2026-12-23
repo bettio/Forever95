@@ -266,10 +266,8 @@ static void discard_serial_input(void)
  * however long the host takes (ADR-079). A byte typed at a terminal does as
  * well.
  */
-void gfx_suites_wait_for_capture(const char *scene)
+static void hold_for_capture(const char *scene)
 {
-    /* A display server has the whole frame on the screen first (ADR-402). */
-    (void) display_flush();
     discard_serial_input();
 
     serial_write("GUI_FRAME_READY: scene=");
@@ -283,6 +281,19 @@ void gfx_suites_wait_for_capture(const char *scene)
     irq_window_leave();
 
     discard_serial_input();
+}
+
+void gfx_suites_wait_for_capture(const char *scene)
+{
+    /* A display server has the whole frame on the screen first (ADR-402). */
+    (void) display_flush();
+    hold_for_capture(scene);
+}
+
+void gfx_suites_wait_for_capture_as_sent(const char *scene)
+{
+    (void) display_settle();
+    hold_for_capture(scene);
 }
 
 /* Scene A on the framebuffer, held there while the host takes a screendump. */

@@ -80,12 +80,17 @@ void display_traffic_watch(uint64_t (*clock)(void));
 DisplayTraffic display_traffic(void);
 
 /**
- * @brief Wait until the whole desktop is on the screen: before a frame is captured
+ * @brief Wait until what was drawn is on the screen, as far as the server was told of it
  *
  * A thread sleeps a tick at a time; the controller runs the threads. At once
  * when no server presents the desktop.
  *
  * @return false when the server did not answer in time
+ */
+bool display_settle(void);
+
+/**
+ * @brief The same for the whole desktop, drawn or not: before a frame is captured
  */
 bool display_flush(void);
 

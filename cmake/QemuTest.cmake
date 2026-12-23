@@ -65,7 +65,8 @@
 # SCREENDUMP gives the SHA-256 a QEMU screenshot's pixels must have. The
 # harness takes it when the guest prints GUI_FRAME_READY, saves it next to the
 # log as a PPM and a PNG, and also holds it to the guest's own GUI_FRAME_HASH
-# (ADR-070). GOLDEN_MISMATCH expects the screenshot to differ from that hash
+# (ADR-070); any holds it to that alone, where the picture is held elsewhere
+# and the question is whether the screen shows it. GOLDEN_MISMATCH expects the screenshot to differ from that hash
 # and nothing else to fail. A test with SCREENDUMP takes no ALSO_CPU twin,
 # which would write the same file.
 #

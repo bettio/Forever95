@@ -22,9 +22,11 @@
  *
  * With /slowly it makes one kind of change now and then instead, for what the
  * kernel counts of the display server's part: c moves the caret, t types a
- * letter, s fills a few pixels, p fills them under the pointer, f fills the
- * whole screen, and n changes nothing; /busy N does it beside N threads that
- * never wait.
+ * letter, b types one into a small text box, s fills a few pixels, p fills
+ * them under the pointer, m moves the pointer, f fills the whole screen, and
+ * n changes nothing; /busy N does it beside N threads that never wait. At the
+ * end it rests a moment, waiting for a message with no DC out, for what looks
+ * at the screen then.
  *
  * With /limits, for a clock that counts instructions, each kind of drawing at
  * 640 by 480 has as many steps as it may take, and the exit status says
@@ -102,6 +104,10 @@ __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg
 __declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd, unsigned int wMsgFilterMin,
                                                  unsigned int wMsgFilterMax,
                                                  unsigned int wRemoveMsg);
+__declspec(dllimport) int __stdcall GetMessageA(MSG *lpMsg, void *hWnd, unsigned int wMsgFilterMin,
+                                                unsigned int wMsgFilterMax);
+__declspec(dllimport) unsigned int __stdcall SetTimer(void *hWnd, unsigned int nIDEvent,
+                                                      unsigned int uElapse, void *lpTimerFunc);
 __declspec(dllimport) int __stdcall TranslateMessage(const MSG *lpMsg);
 __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
@@ -175,6 +181,7 @@ __declspec(dllimport) int __stdcall SetDIBitsToDevice(void *hdc, int XDest, int 
 #define WM_PAINT 0x000FU
 #define WM_CHAR 0x0102U
 #define EM_SETSEL 0x00B1U
+#define WM_TIMER 0x0113U
 #define WM_ENTERIDLE 0x0121U
 #define PM_REMOVE 1U
 #define SWP_NOSIZE 0x0001U
@@ -567,6 +574,12 @@ static void draw_small(int index)
     FillRect(screen_dc, &small, solid[index & 1]);
 }
 
+static void draw_pointer_move(int index)
+{
+    SetCursorPos(100 + index * 8, 60 + index * 4);
+    pump();
+}
+
 static void draw_move(int index)
 {
     SetWindowPos(shown[WINDOWS - 1], 0, 100 + index * 8, 60 + index * 4, 0, 0,
@@ -763,10 +776,25 @@ static unsigned long __stdcall spin(void *unused)
     }
 }
 
+static void rest(void)
+{
+    MSG message;
+
+    ReleaseDC(canvas, screen_dc);
+    DeleteDC(memory_dc);
+    SetTimer(canvas, 1, SLOW_MS, 0);
+    do {
+        GetMessageA(&message, 0, 0, 0);
+        DispatchMessageA(&message);
+    } while (message.message != WM_TIMER);
+}
+
 static void draw_slowly(char what, int threads)
 {
     void (*draw)(int) = what == 'c'   ? draw_caret_move
                         : what == 't' ? draw_typed
+                        : what == 'b' ? draw_box_typed
+                        : what == 'm' ? draw_pointer_move
                         : what == 'f' ? draw_fill
                                       : draw_small;
     unsigned long id;
@@ -776,9 +804,18 @@ static void draw_slowly(char what, int threads)
         CreateCaret(canvas, 0, 2, LINE_HEIGHT);
         ShowCaret(canvas);
     }
+    if (what == 'b') {
+        box = CreateWindowExA(0, "EDIT", "", WS_CHILD | WS_VISIBLE | ES_MULTILINE | ES_AUTOVSCROLL,
+                              20, 20, 100, 40, canvas, 0, instance, 0);
+        SetFocus(box);
+        pump();
+    }
     if (what == 'p') {
         SetCursorPos(202, 202);
         pump();
+    }
+    if (what == 'm') {
+        draw_pointer_move(-1);
     }
     for (int index = 0; index < threads; index++) {
         CreateThread(0, 0, (void *) spin, 0, 0, &id);
@@ -790,6 +827,7 @@ static void draw_slowly(char what, int threads)
         }
     }
     Sleep(SLOW_MS);
+    rest();
 }
 
 /* What follows @p word on the command line, or 0 when it is not there. */

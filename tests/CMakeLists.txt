@@ -18621,6 +18621,10 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: bitmaps_stack_balance PASS"
             "CHECK: bitmaps_core PASS"
             "CHECK: bitmaps_dib_parts PASS"
+            "CHECK: bitmaps_from_itself PASS"
+            "CHECK: bitmaps_part_of_bits PASS"
+            "CHECK: bitmaps_tables PASS"
+            "CHECK: bitmaps_small_box PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
@@ -23452,6 +23456,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_BEGIN: gui.cursor_gone"
             "CHECK: cursorgone_made PASS"
             "CHECK: cursorgone_clean PASS"
+            "CHECK: cursorgone_caret PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
@@ -27284,9 +27289,11 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
         # What a small change sends the display driver (ADR-780): the pixels
         # that changed, not the window they are in: a few pixels filled, away
-        # from the pointer and under it; a text cursor moved, and a letter
-        # typed with one.
-        foreach(change fill:s pointer:p caret:c letter:t)
+        # from the pointer and under it; the pointer moved; a text cursor moved,
+        # and a letter typed with one, in a window and in a text box. All that
+        # changed, too: the card then shows what the desktop has, with nothing
+        # sent again.
+        foreach(change fill:s pointer:p pointer_moved:m caret:c letter:t box:b)
             string(REPLACE ":" ";" change "${change}")
             list(GET change 0 changed)
             list(GET change 1 letter)
@@ -27298,12 +27305,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 SYSTEM display
                 COMMAND_LINE "display gui.draw_sent"
                 VGA std
+                SCREENDUMP any
                 LABELS "gui;win32;gfx;component"
                 TIMEOUT 30
                 EXPECT
                     "CHECK: display_started PASS"
                     "CHECK: draw_speed_ended PASS"
                     "CHECK: draw_sent_little PASS"
+                    "CHECK: draw_sent_captured PASS"
                     "TEST_RESULT: PASS"
                 REJECT
                     "did not present in time"

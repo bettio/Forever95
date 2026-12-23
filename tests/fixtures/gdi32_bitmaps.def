@@ -37,3 +37,5 @@ RealizePalette@4
 GetNearestColor@8
 SetTextColor@8
 SetBkColor@8
+SetBitmapBits@12
+ExcludeClipRect@20

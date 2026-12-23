@@ -8,11 +8,11 @@
  * the API it calls.
  *
  * Bitmaps and memory DCs as a program uses them: drawn into, blitted onto a
- * window and stretched, DIB sections written through their own bits and
- * through GDI, DIBs read and written, pattern and hatch brushes, a palette,
- * and the rules on selecting and deleting. It leaves a DC, a bitmap and a
- * DIB section behind, which its end must give back. One bit per rule that
- * held, with the app_checks signature (ADR-029).
+ * window and onto themselves, stretched, DIB sections written through their
+ * own bits and through GDI, DIBs read and written, pattern and hatch brushes,
+ * a palette, and the rules on selecting and deleting. It leaves a DC, a
+ * bitmap and a DIB section behind, which its end must give back. One bit per
+ * rule that held, with the app_checks signature (ADR-029).
  */
 
 #include "app_checks.h"
@@ -103,6 +103,8 @@ __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
 __declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
 __declspec(dllimport) int __stdcall FillRect(void *hDC, const RECT *lprc, void *hbr);
+__declspec(dllimport) int __stdcall DrawFrameControl(void *hdc, RECT *lprc, unsigned int uType,
+                                                      unsigned int uState);
 
 __declspec(dllimport) void *__stdcall CreateCompatibleDC(void *hdc);
 __declspec(dllimport) int __stdcall DeleteDC(void *hdc);
@@ -134,6 +136,10 @@ __declspec(dllimport) int __stdcall StretchBlt(void *hdcDest, int nXOriginDest, 
 __declspec(dllimport) int __stdcall PatBlt(void *hdc, int nXLeft, int nYLeft, int nWidth,
                                            int nHeight, unsigned long dwRop);
 __declspec(dllimport) long __stdcall GetBitmapBits(void *hbmp, long cbBuffer, void *lpvBits);
+__declspec(dllimport) long __stdcall SetBitmapBits(void *hbmp, unsigned long cBytes,
+                                                   const void *lpBits);
+__declspec(dllimport) int __stdcall ExcludeClipRect(void *hdc, int nLeftRect, int nTopRect,
+                                                    int nRightRect, int nBottomRect);
 __declspec(dllimport) int __stdcall GdiFlush(void);
 __declspec(dllimport) unsigned int __stdcall SetDIBColorTable(void *hdc, unsigned int uStartIndex,
                                                               unsigned int cEntries,
@@ -180,6 +186,8 @@ __declspec(dllimport) unsigned long __stdcall SetBkColor(void *hdc, unsigned lon
 #define WHITE_BRUSH 0
 #define HS_CROSS 4
 #define DIB_RGB_COLORS 0
+#define DFC_BUTTON 4
+#define DFCS_BUTTONCHECK 0
 #define SRCCOPY 0x00CC0020UL
 #define SRCAND 0x008800C6UL
 #define DSTINVERT 0x00550009UL
@@ -194,6 +202,10 @@ __declspec(dllimport) unsigned long __stdcall SetBkColor(void *hdc, unsigned lon
 #define BLACK 0x00000000UL
 #define ODD 0x00123456UL
 #define YELLOW 0x0000FFFFUL
+
+/* Red in the tables a bitmap of the screen is read with at 8 bits a pixel and at 4. */
+#define RED_OF_8 0xE0
+#define RED_OF_4 9
 
 static unsigned long before_call;
 static int stack_balanced = 1;
@@ -679,6 +691,136 @@ static unsigned long check_dib_parts(void)
     return right ? APP_GUI_BITMAPS_DIB_PARTS : 0;
 }
 
+/* Every pixel of the three a colour of its own, the same in each. */
+static void fields_fill(void)
+{
+    for (unsigned long index = 0; index < FIELD_CX * FIELD_CY; index++) {
+        whole.pixels[index] = (index * 0x00010307UL) & 0x00FFFFFFUL;
+    }
+    SetBitmapBits(whole.bitmap, sizeof(whole.pixels), whole.pixels);
+    SetBitmapBits(drawn.bitmap, sizeof(whole.pixels), whole.pixels);
+    SetBitmapBits(expected.bitmap, sizeof(whole.pixels), whole.pixels);
+}
+
+/*
+ * A drawing that reads the bitmap it writes leaves what one from a copy of
+ * the bitmap does: enlarged, mirrored and shrunk over itself, read from
+ * partly off it, and copied in the pieces that a clip leaves.
+ */
+static int from_itself(void)
+{
+    static const int stretches[][8] = {
+        {5, 4, 40, 20, 10, 6, 20, 15},  {30, 24, -25, -18, 8, 3, 25, 18},
+        {2, 2, 30, 30, -6, -4, 24, 20}, {20, 10, 36, 20, 45, 22, 30, 20},
+        {10, 8, 20, 10, 5, 5, 40, 25},
+    };
+    static const int copies[][4] = {{6, 3, 0, 0}, {0, 0, 7, 2}, {9, 5, -4, -3}, {2, 1, 30, 20}};
+    int right = 1;
+
+    for (unsigned long index = 0; index < sizeof(stretches) / sizeof(stretches[0]); index++) {
+        const int *at = stretches[index];
+
+        fields_fill();
+        StretchBlt(drawn.dc, at[0], at[1], at[2], at[3], drawn.dc, at[4], at[5], at[6], at[7],
+                   SRCCOPY);
+        StretchBlt(expected.dc, at[0], at[1], at[2], at[3], whole.dc, at[4], at[5], at[6], at[7],
+                   SRCCOPY);
+        right = fields_same() && right;
+    }
+    ExcludeClipRect(drawn.dc, 20, 10, 30, 20);
+    ExcludeClipRect(expected.dc, 20, 10, 30, 20);
+    for (unsigned long index = 0; index < sizeof(copies) / sizeof(copies[0]); index++) {
+        const int *at = copies[index];
+
+        fields_fill();
+        BitBlt(drawn.dc, at[0], at[1], 45, 25, drawn.dc, at[2], at[3], SRCCOPY);
+        BitBlt(expected.dc, at[0], at[1], 45, 25, whole.dc, at[2], at[3], SRCCOPY);
+        right = fields_same() && right;
+    }
+
+    return right;
+}
+
+/* Bits for two rows and a part of the third: the pixels past them stay as they were. */
+static int part_of_bits(void)
+{
+    const unsigned long given = FIELD_CX * 2 + 7;
+    int right = 1;
+
+    fields_fill();
+    for (unsigned long index = 0; index < FIELD_CX * FIELD_CY; index++) {
+        whole.pixels[index] ^= 0x00FFFFFFUL;
+    }
+    SetBitmapBits(drawn.bitmap, given * sizeof(whole.pixels[0]), whole.pixels);
+    fields_same();
+    for (unsigned long index = 0; index < FIELD_CX * FIELD_CY; index++) {
+        right = right && drawn.pixels[index] ==
+                             (index < given ? whole.pixels[index] : expected.pixels[index]);
+    }
+
+    return right;
+}
+
+/* A check box keeps its size around the middle of a rectangle smaller than it. */
+static int small_box(void)
+{
+    RECT small = {30, 16, 34, 20};
+    RECT large = {26, 12, 38, 24};
+    unsigned long corner;
+
+    fields_clear();
+    DrawFrameControl(drawn.dc, &small, DFC_BUTTON, DFCS_BUTTONCHECK);
+    DrawFrameControl(expected.dc, &large, DFC_BUTTON, DFCS_BUTTONCHECK);
+    corner = GetPixel(drawn.dc, 26, 12);
+
+    return fields_same() && corner != WHITE && corner != CLR_INVALID;
+}
+
+static unsigned long check_fields(void)
+{
+    unsigned long bits;
+
+    field_open(&whole, FIELD_CX, FIELD_CY);
+    field_open(&drawn, FIELD_CX, FIELD_CY);
+    field_open(&expected, FIELD_CX, FIELD_CY);
+
+    bits = small_box() ? APP_GUI_BITMAPS_SMALL_BOX : 0;
+    bits |= part_of_bits() ? APP_GUI_BITMAPS_PART_OF_BITS : 0;
+    /* Last: it leaves a clip in both DCs. */
+    bits |= from_itself() ? APP_GUI_BITMAPS_FROM_ITSELF : 0;
+
+    field_close(&whole);
+    field_close(&drawn);
+    field_close(&expected);
+
+    return bits;
+}
+
+/*
+ * One colour's place in the tables of 8 bits and of 4, asked for in turn: in
+ * each it has its own.
+ */
+static unsigned long check_tables(void)
+{
+    static unsigned char out[10 * 8];
+    unsigned char red8[4] = {RED_OF_8, RED_OF_8, RED_OF_8, RED_OF_8};
+    unsigned char back[4] = {0, 0, 0, 0};
+    void *indexed = CreateBitmap(4, 1, 1, 8, red8);
+    int right;
+
+    header(10, 8, 8);
+    GetDIBits(screen, colour_bitmap, 0, 1, out, &info, DIB_RGB_COLORS);
+    right = out[9] == RED_OF_8;
+    header(10, 8, 4);
+    GetDIBits(screen, colour_bitmap, 0, 1, out, &info, DIB_RGB_COLORS);
+    right = right && (out[4] & 0x0FU) == RED_OF_4;
+    GetBitmapBits(indexed, sizeof(back), back);
+    right = right && back[0] == RED_OF_8 && back[3] == RED_OF_8;
+    DeleteObject(indexed);
+
+    return right ? APP_GUI_BITMAPS_TABLES : 0;
+}
+
 /*
  * A mono pattern in the DC's colours, a hatch over its background (HS_CROSS
  * crosses at row 4 and column 4, Q52BMP2 hatch), and the brush origin, which
@@ -828,7 +970,9 @@ void mainCRTStartup(void)
         bits |= check_section();
         bits |= check_dibs(window_dc);
         bits |= check_core(window_dc);
+        bits |= check_tables();
         bits |= check_dib_parts();
+        bits |= check_fields();
         bits |= check_brushes(dc);
         bits |= check_palette(dc);
         bits |= check_limits(dc);

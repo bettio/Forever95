@@ -12,3 +12,7 @@ CreateIconIndirect@4
 DestroyCursor@4
 GetDC@4
 ReleaseDC@8
+CreateCaret@16
+SetCaretPos@8
+ShowCaret@4
+DestroyCaret@0

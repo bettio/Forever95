@@ -38,6 +38,11 @@ void gfx_suites_report_shown(const char *scene);
  */
 void gfx_suites_wait_for_capture(const char *scene);
 
+/**
+ * @brief The same without sending the frame again: the screen has what the drawings sent alone
+ */
+void gfx_suites_wait_for_capture_as_sent(const char *scene);
+
 #ifdef __cplusplus
 }
 #endif

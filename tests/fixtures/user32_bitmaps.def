@@ -7,3 +7,4 @@ DefWindowProcA@16
 GetDC@4
 ReleaseDC@8
 FillRect@12
+DrawFrameControl@16

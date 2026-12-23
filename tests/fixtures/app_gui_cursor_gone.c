@@ -10,8 +10,9 @@
  * The cursor-gone program: a cursor of its own, a black square whose hot spot
  * is well inside it, shown over a green window that covers the screen and
  * destroyed while it is shown. Once the pointer has moved on, the screen
- * where the square was is green again everywhere. It reports what it found
- * in its exit status (ADR-029).
+ * where the square was is green again everywhere. So it is once a caret has
+ * moved away from under the pointer, and then the pointer itself. It reports
+ * what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -74,6 +75,11 @@ __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned
 __declspec(dllimport) void *__stdcall SetCursor(void *hCursor);
 __declspec(dllimport) void *__stdcall CreateIconIndirect(ICONINFO *piconinfo);
 __declspec(dllimport) int __stdcall DestroyCursor(void *hCursor);
+__declspec(dllimport) int __stdcall CreateCaret(void *hWnd, void *hBitmap, int nWidth,
+                                                int nHeight);
+__declspec(dllimport) int __stdcall SetCaretPos(int X, int Y);
+__declspec(dllimport) int __stdcall ShowCaret(void *hWnd);
+__declspec(dllimport) int __stdcall DestroyCaret(void);
 __declspec(dllimport) void *__stdcall GetDC(void *hWnd);
 __declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
 __declspec(dllimport) void *__stdcall CreateSolidBrush(unsigned long color);
@@ -158,6 +164,27 @@ static int green_where_it_was(void)
     return green;
 }
 
+static int caret_gone_from_under(void *window)
+{
+    int seen;
+
+    CreateCaret(window, 0, 4, 12);
+    SetCaretPos(AT_X + 2, AT_Y + 2);
+    ShowCaret(window);
+    seen = !green_where_it_was();
+    place(AT_X, AT_Y);
+    pump();
+    SetCaretPos(10, 10);
+    place(100, 100);
+    pump();
+
+    int clean = green_where_it_was();
+
+    DestroyCaret();
+
+    return seen && clean;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -186,6 +213,9 @@ void mainCRTStartup(void)
     pump();
     if (green_where_it_was()) {
         checks |= APP_CURSORGONE_CLEAN;
+    }
+    if (caret_gone_from_under(window)) {
+        checks |= APP_CURSORGONE_CARET;
     }
 
     DestroyWindow(window);

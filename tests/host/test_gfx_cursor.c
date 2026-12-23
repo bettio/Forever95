@@ -162,6 +162,20 @@ static void test_another_picture(void)
     gfx_cursor_show(&cursor, &surface, 8, 0);
     host_expect("a smaller one covers no more than itself",
                 !gfx_cursor_covers(&cursor, gfx_rect(WIDTH - 4, 0, WIDTH, HEIGHT)));
+    gfx_cursor_hide(&cursor, &surface);
+
+    /* The last pixel of the last row alone, on the surface with the picture's top above it. */
+    for (uint32_t index = 0; index < GFX_CURSOR_SIDE * GFX_CURSOR_SIDE - 1U; index++) {
+        inverting[index] = 0;
+    }
+    gfx_cursor_set(&cursor, &whole);
+    gfx_cursor_show(&cursor, &surface, 0, -4);
+    host_expect("one whose last pixel alone draws",
+                gfx_surface_read(&surface, GFX_CURSOR_SIDE - 1, GFX_CURSOR_SIDE - 5) ==
+                        (GROUND ^ GFX_RGB(0xFF, 0xFF, 0xFF)) &&
+                    !gfx_cursor_covers(&cursor, gfx_rect(0, 0, GFX_CURSOR_SIDE - 1, HEIGHT)));
+    gfx_cursor_hide(&cursor, &surface);
+    host_expect("and it is put back", untouched());
 }
 
 void test_gfx_cursor(void)

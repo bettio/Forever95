@@ -1665,6 +1665,10 @@
 #define APP_GUI_BITMAPS_STACK_BALANCE 0x0200
 #define APP_GUI_BITMAPS_CORE 0x0400
 #define APP_GUI_BITMAPS_DIB_PARTS 0x0800
+#define APP_GUI_BITMAPS_FROM_ITSELF 0x1000
+#define APP_GUI_BITMAPS_PART_OF_BITS 0x2000
+#define APP_GUI_BITMAPS_TABLES 0x4000
+#define APP_GUI_BITMAPS_SMALL_BOX 0x8000
 
 /*
  * The gui.regions test (F3): region objects made, read back, combined,
@@ -2467,6 +2471,7 @@
 /* gui.cursor_gone, one bit per check the cursor-gone program makes (win32-gaps). */
 #define APP_CURSORGONE_MADE 0x0001
 #define APP_CURSORGONE_CLEAN 0x0002
+#define APP_CURSORGONE_CARET 0x0004
 
 /* gui.exclusive_screen, one bit per check the exclusive-screen program makes (M4). */
 #define APP_EXCL_TAKEN 0x0001

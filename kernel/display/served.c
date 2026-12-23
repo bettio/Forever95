@@ -454,18 +454,10 @@ static bool in_thread(void)
     return thread != NULL && thread->state == ThreadRunning;
 }
 
-bool display_flush(void)
+bool display_settle(void)
 {
     if (!served.in_use) {
         return true;
-    }
-    /*
-     * While a buffer is shown the desktop is not on the screen: its posts wait
-     * for its return, and the flush waits for the buffer's own, the pointer the
-     * server draws over it included.
-     */
-    if (served.shown == 0) {
-        display_damage(0, 0, (int32_t) served.surface.width, (int32_t) served.surface.height);
     }
     for (uint32_t tick = 0; tick < FLUSH_TICKS; tick++) {
         post();
@@ -487,6 +479,20 @@ bool display_flush(void)
     serial_write_line("GUI: the display server did not present in time");
 
     return false;
+}
+
+bool display_flush(void)
+{
+    /*
+     * While a buffer is shown the desktop is not on the screen: its posts wait
+     * for its return, and the flush waits for the buffer's own, the pointer the
+     * server draws over it included.
+     */
+    if (served.in_use && served.shown == 0) {
+        display_damage(0, 0, (int32_t) served.surface.width, (int32_t) served.surface.height);
+    }
+
+    return display_settle();
 }
 
 uint32_t display_sizes(DisplaySize *out, uint32_t max)
