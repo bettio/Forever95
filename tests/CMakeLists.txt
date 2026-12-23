@@ -1296,7 +1296,7 @@ set_tests_properties(tools.foreign_files PROPERTIES
 # kernel's own assembler and cut to their bytes, in every tree.
 set(FOREVER95_DOS_DIR "${CMAKE_BINARY_DIR}/dos")
 set(dos_outputs "")
-foreach(program HELLO.COM HELLO.EXE VECTORS.COM FAULT.COM SPIN.EXE FILES.COM DIRS.COM NOOUT.COM
+foreach(program HELLO.COM HELLO.EXE VECTORS.COM CONTROL.COM FAULT.COM SPIN.EXE FILES.COM DIRS.COM NOOUT.COM
         EX80.COM EXFF.COM RC.COM HOOK10.COM)
     string(TOLOWER "${program}" stem)
     string(REPLACE "." "_" stem "${stem}")
@@ -28364,6 +28364,24 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "RUN: done"
         REJECT
             "DLL_STUB: DOS!PORT"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
+    # ADR-336: the instructions for the processor's own control, which a DOS
+    # extender's start-up code may make in real mode.
+    forever95_add_runtime_test(
+        NAME run.dos_control
+        APP "${FOREVER95_DOS_DIR}/CONTROL.COM"
+        LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+        LABELS "runtime;process;win32"
+        EXPECT
+            "APP: entered"
+            "RUN: exited"
+            "APP_EXIT: 63"
+            "RUN: done"
+        REJECT
+            "DLL_STUB:"
             "PANIC:"
             "CPU_EXCEPTION:"
             "USER_EXCEPTION:")

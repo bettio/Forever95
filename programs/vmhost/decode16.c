@@ -387,11 +387,14 @@ static bool two_byte(Reader *reader)
     case 0x03:
         /* LAR and LSL read a selector. */
         return plain(reader, AccessRead, 2, 0);
+    case 0xA2:
+        /* CPUID. */
+        return true;
     case 0x06:
     case 0x08:
     case 0x09:
-    case 0xA2:
-        /* CLTS, INVD, WBINVD, CPUID. */
+        /* CLTS, INVD, WBINVD. */
+        out->kind = Decode16Control;
         return true;
     case 0x20:
     case 0x21:
@@ -400,6 +403,7 @@ static bool two_byte(Reader *reader)
     case 0x24:
     case 0x26:
         /* MOV to and from the control, debug and test registers: always a register. */
+        out->kind = Decode16Control;
         return skip(reader, 1);
     case 0xA0:
     case 0xA8:
@@ -909,4 +913,19 @@ bool decode16(const uint8_t *bytes, uint32_t available, const GuestRegs *regs,
               Decode16Instruction *out)
 {
     return decode_instruction(bytes, available, false, regs, out);
+}
+
+bool decode_at(Vm *vm, const GuestRegs *regs, Decode16Instruction *out)
+{
+    bool big = cpu_segment_big(vm, regs->cs);
+    uint32_t mask = big ? 0xFFFFFFFFU : WORD_MASK;
+    uint8_t bytes[DECODE16_INSTRUCTION_MAX];
+    uint32_t available = 0;
+
+    while (available < sizeof(bytes) &&
+           cpu_read(vm, regs->cs, (regs->eip + available) & mask, &bytes[available], 1)) {
+        available++;
+    }
+
+    return decode_instruction(bytes, available, big, regs, out);
 }

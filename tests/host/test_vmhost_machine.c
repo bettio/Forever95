@@ -310,6 +310,29 @@ static void test_divide(void)
     host_expect("DOS's own INT 0 ended it", dos.faulted && dos.fault_vector == 0);
 }
 
+/* ADR-336: MOV EAX, CR0 does nothing in real mode, IP goes past it; LGDT ends the program. */
+static void test_control(void)
+{
+    static const VmhostFakeStep steps[] = {
+        {CpuStepFault, {13, 0, 0}, 0xFFFD, NULL},
+        {CpuStepFault, {13, 0, 0}, 0x0107, at_stub},
+    };
+    static const uint8_t mov[] = {0x0F, 0x20, 0xC0};
+    static const uint8_t lgdt[] = {0x0F, 0x01, 0x17};
+    GuestRegs regs;
+
+    at_stub_reached = false;
+    start(steps, sizeof(steps) / sizeof(steps[0]), &regs);
+    memcpy(&fake.memory[PSP * 16U + 0xFFFDU], mov, sizeof(mov));
+    memcpy(&fake.memory[PSP * 16U + 0x0107U], lgdt, sizeof(lgdt));
+    regs.eax = 0x12345678U;
+    host_expect("ended", cpu_run(&vm, &regs));
+    host_expect("the run went on", at_stub_reached);
+    host_expect_u32("past the MOV, IP a word", at_stub_regs.eip, 0);
+    host_expect_u32("EAX as it was", at_stub_regs.eax, 0x12345678U);
+    host_expect("LGDT is the program's fault", dos.faulted && dos.fault_vector == 13);
+}
+
 void test_vmhost_machine(void)
 {
     test_tick();
@@ -317,4 +340,5 @@ void test_vmhost_machine(void)
     test_share_and_midnight();
     test_bios();
     test_divide();
+    test_control();
 }

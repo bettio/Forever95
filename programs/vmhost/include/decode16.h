@@ -53,7 +53,9 @@ typedef enum
     /* A load of a segment register other than CS: MOV, POP, LDS and its kin. */
     Decode16Load,
     /* A string instruction past the ports: MOVS, CMPS, STOS, LODS, SCAS. */
-    Decode16String
+    Decode16String,
+    /* CLTS, INVD, WBINVD, or a MOV to or from a control, debug or test register. */
+    Decode16Control
 } decode16_kind_t;
 
 /** Memory an instruction reaches: through which segment, where, how much, and how. */
@@ -109,6 +111,9 @@ bool decode_instruction(const uint8_t *bytes, uint32_t available, bool big, cons
 /** @brief decode_instruction() in a 16-bit code segment. */
 bool decode16(const uint8_t *bytes, uint32_t available, const GuestRegs *regs,
               Decode16Instruction *out);
+
+/** @brief decode_instruction() of what is at @p regs' CS:(E)IP in @p vm's memory. */
+bool decode_at(Vm *vm, const GuestRegs *regs, Decode16Instruction *out);
 
 #ifdef __cplusplus
 }

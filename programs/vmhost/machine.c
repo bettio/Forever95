@@ -32,6 +32,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "decode16.h"
 #include "dos.h"
 
 #define OFFSET_MASK 0xFFFFU
@@ -51,6 +52,7 @@
 #define COUNTS_A_TICK 0x10000U
 
 #define DIVIDE_ERROR 0U
+#define GENERAL_PROTECTION 13U
 
 /* The screen is shown at most this often while the guest runs, in milliseconds: a BIOS tick. */
 #define FLUSH_INTERVAL 55U
@@ -391,6 +393,25 @@ bool machine_break(Vm *vm, GuestRegs *regs)
 }
 
 /*
+ * Past an instruction for the processor's own control: a DOS extender's
+ * start-up code reads CR0 before it looks for a host (PMODE/W). It does
+ * nothing, a register read left as it was, as for a DPMI client's code
+ * (D3EXC; PROVISIONAL for real mode's, which it did not ask).
+ */
+static bool past_control(Vm *vm, const CpuEvent *event, GuestRegs *regs)
+{
+    Decode16Instruction instruction;
+
+    if (event->vector != GENERAL_PROTECTION || !decode_at(vm, regs, &instruction) ||
+        instruction.kind != Decode16Control) {
+        return false;
+    }
+    regs->eip = (regs->eip + instruction.length) & OFFSET_MASK;
+
+    return true;
+}
+
+/*
  * A divide error goes through the vector table, IP at the instruction, as a
  * 386 in real mode takes it: to the program's handler, or to DOS's stub,
  * which DOSHOST answers as Windows 95's DOS box did (ADR-307). Any other
@@ -404,7 +425,8 @@ static cpu_next_t on_fault(Vm *vm, const CpuEvent *event, GuestRegs *regs)
     if (dpmi != NULL && dpmi_fault(dpmi, vm, event, regs, &next)) {
         return settle(vm, regs, next);
     }
-    if (event->vector == DIVIDE_ERROR && enter_vector(vm, regs, DIVIDE_ERROR)) {
+    if (past_control(vm, event, regs) ||
+        (event->vector == DIVIDE_ERROR && enter_vector(vm, regs, DIVIDE_ERROR))) {
         return settle(vm, regs, CpuGoOn);
     }
 

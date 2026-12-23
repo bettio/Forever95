@@ -644,20 +644,6 @@ static void context_of(Context *context, const GuestRegs *regs)
     context->SegGs = regs->gs;
 }
 
-/* The instruction at CS:IP, as many of its bytes as its segment holds. */
-static bool instruction_at(Vm *vm, const GuestRegs *regs, Decode16Instruction *out)
-{
-    uint8_t bytes[DECODE16_INSTRUCTION_MAX];
-    uint32_t available = 0;
-
-    while (available < sizeof(bytes) &&
-           cpu_read(vm, regs->cs, (regs->eip + available) & OFFSET_MASK, &bytes[available], 1)) {
-        available++;
-    }
-
-    return decode16(bytes, available, regs, out);
-}
-
 /*
  * What guest code's fault is, and the callout that serves it: an INT n the
  * gate refused, HLT, a port, or any other fault as raised. CLI and STI the
@@ -678,7 +664,7 @@ static cpu_step_t step_of(Vm *vm, const ExceptionRecord *record, GuestRegs *regs
         event->vector = 3;
         return CpuStepInterrupt;
     }
-    if (vector != VECTOR_GENERAL_PROTECTION || !instruction_at(vm, regs, &instruction)) {
+    if (vector != VECTOR_GENERAL_PROTECTION || !decode_at(vm, regs, &instruction)) {
         return CpuStepFault;
     }
     if ((error & 7U) == ERROR_SOFTWARE_INTERRUPT) {

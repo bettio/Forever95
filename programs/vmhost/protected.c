@@ -28,28 +28,6 @@
 #define GENERAL_PROTECTION 13U
 #define OFFSET_MASK 0xFFFFU
 
-/* Whether the two-byte instruction at @p opcode is one the host passes over. */
-static bool passed_over(const uint8_t *opcode, uint32_t available)
-{
-    if (available < 2 || opcode[0] != 0x0F) {
-        return false;
-    }
-    switch (opcode[1]) {
-    case 0x06:
-    case 0x08:
-    case 0x09:
-    case 0x20:
-    case 0x21:
-    case 0x22:
-    case 0x23:
-    case 0x24:
-    case 0x26:
-        return true;
-    default:
-        return false;
-    }
-}
-
 /* Past the instruction: the guest goes on, unless its interrupts being on is what the host waits for. */
 static bool gone_past(const GuestRegs *regs, CpuEvent *event, bool window, cpu_step_t *step)
 {
@@ -64,10 +42,7 @@ static bool gone_past(const GuestRegs *regs, CpuEvent *event, bool window, cpu_s
 
 bool protected_ended(Vm *vm, GuestRegs *regs, CpuEvent *event, bool window, cpu_step_t *step)
 {
-    uint8_t bytes[DECODE16_INSTRUCTION_MAX];
     Decode16Instruction instruction;
-    uint32_t got = 0;
-    bool big = cpu_segment_big(vm, regs->cs);
 
     if (vm->shadow) {
         vm->shadow = false;
@@ -76,19 +51,14 @@ bool protected_ended(Vm *vm, GuestRegs *regs, CpuEvent *event, bool window, cpu_
             return gone_past(regs, event, window, step);
         }
     }
-    if (*step != CpuStepFault || event->vector != GENERAL_PROTECTION) {
-        return true;
-    }
-    while (got < sizeof(bytes) && cpu_read(vm, regs->cs, regs->eip + got, &bytes[got], 1)) {
-        got++;
-    }
-    if (!decode_instruction(bytes, got, big, regs, &instruction)) {
+    if (*step != CpuStepFault || event->vector != GENERAL_PROTECTION ||
+        !decode_at(vm, regs, &instruction)) {
         return true;
     }
 
     uint32_t next = regs->eip + instruction.length;
 
-    next = big ? next : next & OFFSET_MASK;
+    next = cpu_segment_big(vm, regs->cs) ? next : next & OFFSET_MASK;
     switch (instruction.kind) {
     case Decode16Interrupt:
         *step = CpuStepInterrupt;
@@ -116,12 +86,10 @@ bool protected_ended(Vm *vm, GuestRegs *regs, CpuEvent *event, bool window, cpu_
         }
         regs->eflags |= CPU_FLAG_INTERRUPT;
         return gone_past(regs, event, window, step);
-    default:
-        if (event->error != 0 ||
-            !passed_over(&bytes[instruction.prefix_bytes], got - instruction.prefix_bytes)) {
-            return true;
-        }
+    case Decode16Control:
         regs->eip = next;
         return gone_past(regs, event, window, step);
+    default:
+        return true;
     }
 }

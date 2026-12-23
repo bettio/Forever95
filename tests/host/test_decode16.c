@@ -112,6 +112,25 @@ static void addresses(void)
                     operand_is(&got, Decode16Cs, 0x1234 + 0xF7, 1, true, false));
 }
 
+/* What only the processor's most privileged code may do, and no memory with it. */
+static void control(void)
+{
+    static const uint8_t opcodes[] = {0x06, 0x08, 0x09, 0x20, 0x21, 0x22, 0x23, 0x24, 0x26};
+    static const uint8_t cpuid[] = {0x0F, 0xA2};
+    Decode16Instruction got;
+
+    for (uint32_t i = 0; i < sizeof(opcodes); i++) {
+        const uint8_t bytes[] = {0x66, 0x0F, opcodes[i], 0xC0};
+
+        host_expect("one of the processor's control", decoded(bytes, sizeof(bytes), &got) &&
+                                                          got.kind == Decode16Control &&
+                                                          got.operand_count == 0);
+        host_expect_u32("a MOV has a register's byte", got.length, opcodes[i] < 0x20 ? 3 : 4);
+    }
+    host_expect("CPUID is anyone's",
+                decoded(cpuid, sizeof(cpuid), &got) && got.kind == Decode16Plain);
+}
+
 static void kinds(void)
 {
     static const uint8_t movsw[] = {0xF3, 0xA5};
@@ -249,6 +268,7 @@ void test_decode16(void)
 {
     faults_measured();
     addresses();
+    control();
     kinds();
     refusals();
     big_code();

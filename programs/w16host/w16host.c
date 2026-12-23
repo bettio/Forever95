@@ -214,17 +214,10 @@ static Fault16Event fault_event(Vm *machine, const CpuEvent *event, const GuestR
     const uint16_t selectors[Decode16NoSegment] = {regs->es, regs->cs, regs->ss,
                                                    regs->ds, regs->fs, regs->gs};
     Fault16Event fault;
-    uint8_t bytes[DECODE16_INSTRUCTION_MAX];
-    uint32_t available = 0;
 
     fault.vector = event->vector;
     fault.error = event->error;
-    while (available < sizeof(bytes) &&
-           cpu_read(machine, regs->cs, (regs->eip + available) & DOS_OFFSET_MASK, &bytes[available],
-                    1)) {
-        available++;
-    }
-    fault.decoded = decode16(bytes, available, regs, &fault.instruction);
+    fault.decoded = decode_at(machine, regs, &fault.instruction);
     for (uint32_t i = 0; i < Decode16NoSegment; i++) {
         CpuDescriptor descriptor;
 
