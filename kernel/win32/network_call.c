@@ -18,7 +18,9 @@
 #include "libk.h"
 #include "net_client.h"
 #include "process.h"
+#include "scheduler.h"
 #include "sockets.h"
+#include "thread.h"
 #include "user_startup.h"
 
 _Static_assert(NET_CALL == SYSCALL_NETWORK, "the call WSOCK32.DLL makes is the one served here");
@@ -47,6 +49,7 @@ static const uint8_t operations[] = {
     [NET_OP_LOOK_UP] = FOR_PROGRAMS | MAKES_A_SOCKET | BYTES_IN,
 };
 
+/* NET_ERROR_DOWN for one whose network process has ended, which is told all the same. */
 static uint32_t find_socket(uint32_t handle, Socket **out)
 {
     const Win32HandleEntry *entry = handle_table_find(process_handles(), handle);
@@ -205,11 +208,100 @@ static uint32_t serve_ask(uint32_t at)
     return error;
 }
 
+/* The scheduler's tick, as KERNEL32's waits count it. */
+#define MILLISECONDS_PER_TICK 10U
+
+/* What the program waits for, looked at once; the socket, when there is one, or NULL. */
+typedef struct
+{
+    uint32_t ready;
+    Socket *socket;
+} Looked;
+
+/*
+ * Each one's state as it is now, told to the program. Every handle is looked
+ * for again each time: it may have been closed since.
+ */
+static uint32_t look_at_all(const NetWait *wait, Looked *looked)
+{
+    looked->ready = 0;
+    looked->socket = NULL;
+    for (uint32_t i = 0; i < wait->count; i++) {
+        void *at = (void *) (uintptr_t) (wait->waited + i * sizeof(NetWaited));
+        NetWaited one;
+
+        if (!process_copy_in(&one, at, sizeof(one))) {
+            return NET_CALL_BAD_POINTER;
+        }
+        if (one.socket == 0) {
+            if (!net_client_offered()) {
+                return NET_CALL_NO_NETWORK;
+            }
+            one.found = net_client_state()->state;
+        } else {
+            uint32_t error = find_socket(one.socket, &looked->socket);
+
+            /* One that is dead has a state all the same, which nobody waits past. */
+            if (error == NET_ERROR_NOT_SOCKET) {
+                return error;
+            }
+            one.found = looked->socket->known.state;
+            looked->ready += error != 0 && (one.found & one.states) == 0 ? 1U : 0U;
+            looked->socket->watched = looked->socket->watched || wait->count != 1U;
+        }
+        looked->ready += (one.found & one.states) != 0 ? 1U : 0U;
+        if (!process_copy_out(at, &one, sizeof(one))) {
+            return NET_CALL_BAD_POINTER;
+        }
+    }
+
+    return 0;
+}
+
+static uint32_t serve_wait(uint32_t at)
+{
+    NetWait wait;
+    Looked looked;
+
+    if (!process_user_writable((void *) (uintptr_t) at, sizeof(wait)) ||
+        !process_copy_in(&wait, (const void *) (uintptr_t) at, sizeof(wait))) {
+        return NET_CALL_BAD_POINTER;
+    }
+    if (wait.count > NET_WAITED_MAX) {
+        return NET_CALL_REFUSED;
+    }
+
+    bool for_ever = wait.milliseconds == NET_WAIT_FOR_EVER;
+    uint32_t ticks = wait.milliseconds / MILLISECONDS_PER_TICK +
+                     (wait.milliseconds % MILLISECONDS_PER_TICK != 0 ? 1U : 0U);
+    uint32_t deadline = scheduler_ticks() + ticks;
+
+    for (;;) {
+        uint32_t error = look_at_all(&wait, &looked);
+        int32_t left = (int32_t) (deadline - scheduler_ticks());
+
+        if (error != 0) {
+            return error;
+        }
+        if (looked.ready != 0 || (!for_ever && left <= 0)) {
+            break;
+        }
+        sockets_wait(wait.count == 1U ? looked.socket : NULL,
+                     for_ever ? THREAD_NO_DEADLINE : (uint32_t) left);
+    }
+    wait.ready = looked.ready;
+
+    return process_copy_out((void *) (uintptr_t) at, &wait, sizeof(wait)) ? 0
+                                                                          : NET_CALL_BAD_POINTER;
+}
+
 uint32_t network_call_serve(uint32_t call, uint32_t at)
 {
     switch (call) {
     case NET_CALL_ASK:
         return serve_ask(at);
+    case NET_CALL_WAIT:
+        return serve_wait(at);
     default:
         return NET_CALL_REFUSED;
     }

@@ -8,6 +8,8 @@
 
 #include "net_client.h"
 #include "physmap.h"
+#include "scheduler.h"
+#include "thread.h"
 
 static PhysAllocator *memory;
 
@@ -34,6 +36,27 @@ static SocketTable table = {.pages = &pages};
 
 /* Those the network process has not been asked to close yet, for want of room. */
 static Socket *closing;
+
+/* The threads that wait for several sockets, or for the network itself. */
+static WaitQueue watching;
+
+static void wake_all(WaitQueue *queue)
+{
+    Thread *thread;
+
+    while ((thread = wait_queue_pop(queue)) != NULL) {
+        scheduler_wake(thread, 0);
+    }
+}
+
+static void tell_changed(Socket *socket)
+{
+    wake_all(&socket->changed);
+    if (socket->watched) {
+        socket->watched = false;
+        wake_all(&watching);
+    }
+}
 
 void sockets_use(PhysAllocator *allocator)
 {
@@ -68,6 +91,7 @@ void socket_hold(Socket *socket)
 
 void socket_release(Socket *socket)
 {
+    tell_changed(socket);
     if (--socket->handles == 0) {
         socket_drop(socket);
     }
@@ -82,9 +106,19 @@ void sockets_told(uint32_t owner, const NetReport *report)
 {
     Socket *socket = socket_table_find(&table, owner);
 
-    if (socket != NULL) {
-        net_link_learn(&socket->known, report);
+    if (socket != NULL && net_link_learn(&socket->known, report)) {
+        tell_changed(socket);
     }
+}
+
+void sockets_network_changed(void)
+{
+    wake_all(&watching);
+}
+
+void sockets_wait(Socket *socket, uint32_t ticks)
+{
+    (void) thread_wait_for_network(socket != NULL ? &socket->changed : &watching, 0, ticks);
 }
 
 void sockets_answered_nobody(uint32_t owner, const NetAnswer *answer)
@@ -128,7 +162,9 @@ void sockets_server_ended(void)
                                      .state = NET_STATE_FAILED | NET_STATE_ENDED |
                                               NET_STATE_READABLE | NET_STATE_WRITABLE,
                                      .error = NET_ERROR_DOWN};
+        tell_changed(socket);
     }
+    sockets_network_changed();
 }
 
 uint32_t sockets_live(void)

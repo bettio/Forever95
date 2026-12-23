@@ -137,6 +137,13 @@ void net_client_server_ended(const Component *server)
     }
 }
 
+static void learn_network(const NetReport *report)
+{
+    if (net_link_learn(&network.state, report)) {
+        sockets_network_changed();
+    }
+}
+
 /* An answer nobody waits for: a socket that was made with it has to be closed. */
 static void finish_for_nobody(uint32_t room)
 {
@@ -170,7 +177,7 @@ void net_client_notified(void)
 
     while (net_link_next_event(&network.link, &event)) {
         if (event.owner == NET_OWNER_NETWORK) {
-            net_link_learn(&network.state, &event.report);
+            learn_network(&event.report);
         } else {
             sockets_told(event.owner, &event.report);
         }

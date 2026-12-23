@@ -57,8 +57,26 @@ void socket_hold(Socket *socket);
 
 /**
  * @brief A handle that named it is closed; the last closes the socket
+ *
+ * Whoever waits for the socket looks again whether it still has a handle to it.
  */
 void socket_release(Socket *socket);
+
+/**
+ * @brief Have the running thread wait until something changes
+ *
+ * It has looked at what it waits for since it last let go of the kernel lock,
+ * and looks again when this returns, whatever the reason.
+ *
+ * @param socket The one socket it waits for, or NULL for all it marked watched, and the network
+ * @param ticks How many ticks to wait at most, or THREAD_NO_DEADLINE
+ */
+void sockets_wait(Socket *socket, uint32_t ticks);
+
+/**
+ * @brief The network's own state has changed, or there is none any more
+ */
+void sockets_network_changed(void);
 
 /**
  * @brief The socket an owner's number names, or NULL once it is gone

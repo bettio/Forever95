@@ -3010,6 +3010,18 @@
 #define APP_SOCKETS_STACK_BALANCE 0x2000
 #define APP_SOCKETS_RESTART 0x4000
 
+/* winsock.wait and its twin, one bit per check their program makes (ADR-703). */
+#define APP_NET_WAIT_ONE 0x0001
+#define APP_NET_WAIT_TIME 0x0002
+#define APP_NET_WAIT_MANY 0x0004
+#define APP_NET_WAIT_CLOSED 0x0008
+#define APP_NET_WAIT_TOGETHER 0x0010
+#define APP_NET_WAIT_ENDED 0x0020
+#define APP_NET_WAIT_NETWORK 0x0040
+#define APP_NET_WAIT_REFUSED 0x0080
+#define APP_NET_WAIT_RESTART 0x0100
+#define APP_NET_WAIT_STACK_BALANCE 0x0200
+
 /* component.wave, one bit per check the wave device's program makes (ADR-386). */
 #define APP_WAVE_DEVICES 0x0001
 #define APP_WAVE_NOT_OPEN 0x0002

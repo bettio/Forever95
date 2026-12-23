@@ -8,7 +8,7 @@
 #define _FOREVER95_NET_CALL_H_
 
 /*
- * What WSOCK32.DLL asks of the kernel about the network (ADR-702): private
+ * What WSOCK32.DLL asks of the kernel about the network (ADR-702, 703): private
  * call 0xF0E0, with ECX one of the calls below and EDX where its structure is.
  * EAX is 0, or says why not: a NET_ERROR_*, or one of the NET_CALL_* answers,
  * which no network gives.
@@ -33,6 +33,15 @@
  */
 #define NET_CALL_ASK 0U
 
+/*
+ * Wait, a NetWait: until one of some sockets has one of the states wanted of
+ * it, or the time is over. A socket whose handle is closed meanwhile ends the
+ * wait with NET_ERROR_NOT_SOCKET, whoever closed it. What a state was when the
+ * wait ended says nothing of what the next request finds: another thread may
+ * have been quicker.
+ */
+#define NET_CALL_WAIT 1U
+
 /* There is no network process, or not any more. */
 #define NET_CALL_NO_NETWORK 1U
 /* The structure or the bytes it names are not the program's to read, or to write. */
@@ -55,5 +64,28 @@ typedef struct
     uint32_t results[NET_RESULTS];
     NetReport report;
 } NetAsk;
+
+typedef struct
+{
+    /* A handle, or 0 for the network itself, whose state NET_OP_STATUS tells too. */
+    uint32_t socket;
+    /* Any of these NET_STATE_* ends the wait. */
+    uint32_t states;
+    /* All of those that hold as it ends. */
+    uint32_t found;
+} NetWaited;
+
+#define NET_WAIT_FOR_EVER 0xFFFFFFFFU
+#define NET_WAITED_MAX 0x10000U
+
+typedef struct
+{
+    /* Where the program has its NetWaited, and how many, NET_WAITED_MAX at most. */
+    uint32_t waited;
+    uint32_t count;
+    uint32_t milliseconds;
+    /* How many have a state that was wanted; 0 when the time was over. */
+    uint32_t ready;
+} NetWait;
 
 #endif /* _FOREVER95_NET_CALL_H_ */

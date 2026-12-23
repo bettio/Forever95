@@ -143,6 +143,17 @@ static uint32_t net_state(uint32_t socket, uint32_t states)
     return 0;
 }
 
+/* The states wanted that a socket comes to have within some milliseconds, or 0; an error in *error. */
+static uint32_t net_wait(uint32_t socket, uint32_t states, uint32_t milliseconds, uint32_t *error)
+{
+    NetWaited waited = {.socket = socket, .states = states};
+    NetWait wait = {.waited = (uint32_t) &waited, .count = 1, .milliseconds = milliseconds};
+
+    *error = net_call(NET_CALL_WAIT, &wait);
+
+    return *error == 0 && wait.ready == 1 ? waited.found & states : 0;
+}
+
 /* A connection of two sockets, whose small pieces are not kept back for company. */
 static int net_pair(uint32_t *from, uint32_t *to)
 {

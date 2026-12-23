@@ -26394,6 +26394,68 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # Threads that wait for sockets (ADR-703): for one or for forty, for a time or
+    # for good, two for the same one, one whose handle is closed under it, and a
+    # program that is ended there.
+    forever95_build_pe_fixture(
+        NAME app_net_wait
+        SOURCE app_net_wait.c
+        DEF kernel32_net_wait.def
+        PROFILE minimal
+        INCLUDES "${CMAKE_SOURCE_DIR}/components/include"
+        OUT_VARIABLE FOREVER95_APP_NET_WAIT_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME winsock.wait
+        APP "${FOREVER95_APP_NET_WAIT_FIXTURE}"
+        SYSTEM network_alone
+        LABELS "component;net;winsock;win32"
+        ALSO_CPU 486
+        TIMEOUT 30
+        EXPECT
+            "CHECK: network_offered PASS"
+            "CHECK: wait_one PASS"
+            "CHECK: wait_time PASS"
+            "CHECK: wait_many PASS"
+            "CHECK: wait_closed PASS"
+            "CHECK: wait_together PASS"
+            "CHECK: wait_ended PASS"
+            "CHECK: wait_network PASS"
+            "CHECK: wait_refused PASS"
+            "CHECK: wait_stack_balance PASS"
+            "CHECK: network_after_run PASS"
+            "CHECK: network_released PASS"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "the network stack"
+            "COMPONENT: tcpip refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # And the network process started again under them.
+    forever95_add_qemu_test(
+        NAME winsock.wait_restart
+        APP "${FOREVER95_APP_NET_WAIT_FIXTURE}"
+        ARGS "/restart"
+        SYSTEM network_alone
+        LABELS "component;net;winsock;win32"
+        EXPECT
+            "CHECK: network_offered PASS"
+            "CHECK: wait_restart PASS"
+            "CHECK: wait_stack_balance PASS"
+            "CHECK: network_after_run PASS"
+            "CHECK: network_released PASS"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "the network stack"
+            "COMPONENT: tcpip failed"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # A machine with no network process says so.
     forever95_add_qemu_test(
         NAME winsock.link_none

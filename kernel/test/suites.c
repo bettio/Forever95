@@ -363,6 +363,8 @@
 #define WINSOCK_SOCKETS_TOY_SUITE "winsock.sockets_toy"
 #define WINSOCK_SOCKETS_DIES_SUITE "winsock.sockets_dies"
 #define WINSOCK_SOCKETS_RESTART_SUITE "winsock.sockets_restart"
+#define WINSOCK_WAIT_SUITE "winsock.wait"
+#define WINSOCK_WAIT_RESTART_SUITE "winsock.wait_restart"
 #define DSOUND_BUFFERS_SUITE "dsound.buffers"
 #define DSOUND_BUFFERS_NONE_SUITE "dsound.buffers_none"
 #define DSOUND_MIX_SUITE "dsound.mix"
@@ -4711,6 +4713,34 @@ static void run_winsock_sockets_restart_suite(const SuiteContext *context)
     static const AppCheck restart_checks[] = {
         {"sockets_restart", APP_SOCKETS_RESTART},
         {"sockets_stack_balance", APP_SOCKETS_STACK_BALANCE},
+    };
+
+    run_network_checks_as(context, restart_checks,
+                          sizeof(restart_checks) / sizeof(restart_checks[0]), false, true);
+}
+
+static void run_winsock_wait_suite(const SuiteContext *context)
+{
+    static const AppCheck wait_checks[] = {
+        {"wait_one", APP_NET_WAIT_ONE},
+        {"wait_time", APP_NET_WAIT_TIME},
+        {"wait_many", APP_NET_WAIT_MANY},
+        {"wait_closed", APP_NET_WAIT_CLOSED},
+        {"wait_together", APP_NET_WAIT_TOGETHER},
+        {"wait_ended", APP_NET_WAIT_ENDED},
+        {"wait_network", APP_NET_WAIT_NETWORK},
+        {"wait_refused", APP_NET_WAIT_REFUSED},
+        {"wait_stack_balance", APP_NET_WAIT_STACK_BALANCE},
+    };
+
+    run_network_checks(context, wait_checks, sizeof(wait_checks) / sizeof(wait_checks[0]), false);
+}
+
+static void run_winsock_wait_restart_suite(const SuiteContext *context)
+{
+    static const AppCheck restart_checks[] = {
+        {"wait_restart", APP_NET_WAIT_RESTART},
+        {"wait_stack_balance", APP_NET_WAIT_STACK_BALANCE},
     };
 
     run_network_checks_as(context, restart_checks,
@@ -15576,6 +15606,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_winsock_sockets_dies_suite(context);
     } else if (strcmp(name, WINSOCK_SOCKETS_RESTART_SUITE) == 0) {
         run_winsock_sockets_restart_suite(context);
+    } else if (strcmp(name, WINSOCK_WAIT_SUITE) == 0) {
+        run_winsock_wait_suite(context);
+    } else if (strcmp(name, WINSOCK_WAIT_RESTART_SUITE) == 0) {
+        run_winsock_wait_restart_suite(context);
     } else if (strcmp(name, DSOUND_BUFFERS_SUITE) == 0) {
         run_dsound_buffers_suite(context);
     } else if (strcmp(name, DSOUND_BUFFERS_NONE_SUITE) == 0) {

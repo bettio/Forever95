@@ -39,8 +39,10 @@ typedef struct Socket
     bool dead;
     /* The newest that is known of it, its stamp 0 before there is anything. */
     NetReport known;
-    /* The threads that wait for its state to change. */
+    /* The threads that wait for this one's state alone to change. */
     WaitQueue changed;
+    /* One that waits for several looked at it, and is to look again once it changes. */
+    bool watched;
     /* The next in the list of those the network process has still to close. */
     struct Socket *next_closing;
 } Socket;
