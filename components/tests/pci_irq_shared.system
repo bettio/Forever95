@@ -6,8 +6,9 @@
 -->
 <!--
  Two PCI cards on one line (ADR-690): timer has the RTL8139's interrupt,
- ne2k the NE2000's. kicks, started last, has ne2k end with its card's
- interrupt raised, then asks timer for one more of its own.
+ ne2k the NE2000's. kicks is ready, and ne2k started, once timer's card is
+ quiet; then it has ne2k end with its card's interrupt raised, and before that
+ asks timer for one more of its own.
 -->
 <system>
     <protection_domain name="timer" priority="30">
@@ -16,14 +17,14 @@
                     size="256" setvar_id="card_id" setvar_addr="card_base" />
         <pci_irq id="1" pci_ioport="0" setvar_id="irq" setvar_line="irq_line" />
     </protection_domain>
+    <protection_domain name="kicks" priority="25">
+        <program_image path="twokicks.elf" />
+    </protection_domain>
     <protection_domain name="ne2k" priority="20">
         <program_image path="ne2kirq.elf" />
         <pci_ioport id="0" vendor="0x10EC" device="0x8029" class="0x02" subclass="0x00" bar="0"
                     size="32" setvar_id="card_id" setvar_addr="card_base" />
         <pci_irq id="1" pci_ioport="0" setvar_id="irq" setvar_line="irq_line" />
-    </protection_domain>
-    <protection_domain name="kicks" priority="10">
-        <program_image path="twokicks.elf" />
     </protection_domain>
     <channel>
         <end pd="kicks" id="0" />
@@ -31,6 +32,6 @@
     </channel>
     <channel>
         <end pd="kicks" id="1" />
-        <end pd="timer" id="0" />
+        <end pd="timer" id="2" setvar_id="kick" />
     </channel>
 </system>

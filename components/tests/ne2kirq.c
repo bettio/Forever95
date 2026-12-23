@@ -9,11 +9,13 @@
  * RTL8139 has too (ADR-690). The card raises it when two bytes have been
  * read from its memory. The first is raised in init(), which then stays a
  * tenth of a second with the card holding the line, while only the other
- * card's component runs. Kicked, it raises one more, stays as long again and
- * ends: the card still holds the line, and only the other component has
- * acknowledged the interrupt.
+ * card's component runs. Whoever kicks is told once that one is dealt with.
+ * Kicked, it raises one more, says so, stays as long again and ends: the card
+ * still holds the line, and only the other component has acknowledged the
+ * interrupt.
  */
 
+#include <stdbool.h>
 #include <stdint.h>
 
 #include "forever95/wait_channel.h"
@@ -99,6 +101,7 @@ void notified(microkit_channel ch)
         unsigned int id = NO_SUCH_CALL;
 
         raise_interrupt();
+        microkit_notify(KICK);
         (void) forever95_wait_channel(KICK, STAY_MS);
         __asm__ __volatile__("int $0x30" : "+a"(id) : : "ecx", "edx", "memory");
         microkit_dbg_puts("the kernel let an unknown call through\n");
@@ -107,7 +110,10 @@ void notified(microkit_channel ch)
     if (ch != irq) {
         return;
     }
-    if ((card_read(INTERRUPT_STATUS) & INTERRUPT_TRANSFER) != 0) {
+
+    bool mine = (card_read(INTERRUPT_STATUS) & INTERRUPT_TRANSFER) != 0;
+
+    if (mine) {
         interrupts++;
         microkit_dbg_puts("interrupt ");
         test_print_number(interrupts);
@@ -115,4 +121,7 @@ void notified(microkit_channel ch)
         card_write(INTERRUPT_STATUS, INTERRUPT_TRANSFER);
     }
     microkit_irq_ack(ch);
+    if (mine) {
+        microkit_notify(KICK);
+    }
 }

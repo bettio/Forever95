@@ -33305,10 +33305,11 @@ forever95_add_qemu_test(
         "APP: fault")
 
 # Two PCI cards on one line (ADR-690), each component taking its own card's
-# interrupts from it. Ne2k raises one in init() and stays there: the line
-# waits for its acknowledgement, or timer would be told without end. Then it
-# ends with another raised and not acknowledged: the kernel stops its card and
-# waits for it no more, so the interrupt timer asks for afterwards comes.
+# interrupts from it. Ne2k raises one in init(), when timer's card is quiet, and
+# stays there: the line waits for its acknowledgement, and timer is told once.
+# Then it ends with another raised and not acknowledged: the kernel stops its
+# card and waits for it no more, so the interrupt timer's card has raised
+# meanwhile comes.
 forever95_add_qemu_test(
     NAME component.pci_irq_shared
     APP "${FOREVER95_COMPONENT_TEST_APP}"
@@ -33324,6 +33325,7 @@ forever95_add_qemu_test(
         "COMPONENT: ne2k ready"
         "COMPONENT: ne2k refused syscall FFFFFFFF"
         "COMPONENT_OUT: timer: kicked after interrupt 3"
+        "COMPONENT_OUT: timer: others' interrupts it was told of: 2"
         "COMPONENT_OUT: timer: interrupt 4"
         "COMPONENT: kicks ready"
         "CHECK: component_pci_irq_cards PASS"

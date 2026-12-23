@@ -9,10 +9,11 @@
  * (ADR-690). The card's own timer raises it, so no network is needed, and
  * the card holds its line until the timer's bit in its status is cleared.
  * The first interrupt is acknowledged to the kernel with the card holding
- * the line, so it comes again as the second; the third is a new one, and a
- * kick asks for a fourth. On a line it shares it is told of the other
- * card's interrupts too, which it says once, and once more when they never
- * stop.
+ * the line, so it comes again as the second; the third is a new one, after
+ * which the card is quiet. On a line it shares it says so to whoever kicks it,
+ * and a kick asks for a fourth. There it is told of the other card's interrupts
+ * too, which it says once, once more when they never stop, and how many they
+ * were when it is kicked.
  */
 
 #include <stdint.h>
@@ -32,10 +33,9 @@
 
 #define RESET_TRIES 100000U
 
-/* The kick's channel, which only the shared line's description has. */
-#define KICK 0U
 #define LEFT_RAISED 1U
 #define ONE_MORE 2U
+#define THEN_QUIET 3U
 /* No other card interrupts this often in the time a test takes. */
 #define WITHOUT_END 100U
 
@@ -44,6 +44,8 @@ uintptr_t card_id;
 uintptr_t card_base;
 uintptr_t irq;
 uintptr_t irq_line;
+/* The kick's channel, which only the shared line's description has. */
+uintptr_t kick;
 
 static uint32_t interrupts;
 static uint32_t others;
@@ -113,14 +115,18 @@ static void take_interrupt(void)
         return;
     }
     microkit_irq_ack((microkit_channel) irq);
+    if (kick != 0 && interrupts == THEN_QUIET) {
+        microkit_notify((microkit_channel) kick);
+    }
 }
 
 void notified(microkit_channel ch)
 {
     if (ch == irq) {
         take_interrupt();
-    } else if (ch == KICK) {
+    } else if (ch == kick) {
         say("kicked after interrupt ", interrupts);
+        say("others' interrupts it was told of: ", others);
         start_timer();
     }
 }
