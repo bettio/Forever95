@@ -63,6 +63,12 @@ void socket_hold(Socket *socket);
 void socket_release(Socket *socket);
 
 /**
+ * @brief The handle closed next goes because its program ended: when it is the
+ *        last, the connection is cut
+ */
+void socket_program_ended(Socket *socket);
+
+/**
  * @brief Have the running thread wait until something changes
  *
  * It has looked at what it waits for since it last let go of the kernel lock,

@@ -26185,6 +26185,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # What the programs that use the network's private call are built from. A
+    # change to a header of these folders builds them anew.
+    set(net_fixture_includes
+        "${CMAKE_SOURCE_DIR}/components/include"
+        "${CMAKE_SOURCE_DIR}/components/include/forever95"
+        "${CMAKE_SOURCE_DIR}/components/tests"
+        "${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+
     # The network process offers itself to the kernel, which asks it for
     # whatever programs want (ADR-702). With the real one, on a machine of its
     # own, its status comes back, and what is no program's to ask is refused.
@@ -26193,7 +26201,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         SOURCE app_net_link.c
         DEF kernel32_net_link.def
         PROFILE minimal
-        INCLUDES "${CMAKE_SOURCE_DIR}/components/include" "${CMAKE_SOURCE_DIR}/components/tests"
+        INCLUDES ${net_fixture_includes}
         OUT_VARIABLE FOREVER95_APP_NET_LINK_FIXTURE)
 
     forever95_add_qemu_test(
@@ -26285,7 +26293,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         SOURCE app_sockets.c
         DEF kernel32_sockets.def
         PROFILE minimal
-        INCLUDES "${CMAKE_SOURCE_DIR}/components/include" "${CMAKE_SOURCE_DIR}/components/tests"
+        INCLUDES ${net_fixture_includes}
         OUT_VARIABLE FOREVER95_APP_SOCKETS_FIXTURE)
 
     forever95_add_qemu_test(
@@ -26402,7 +26410,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         SOURCE app_net_wait.c
         DEF kernel32_net_wait.def
         PROFILE minimal
-        INCLUDES "${CMAKE_SOURCE_DIR}/components/include"
+        INCLUDES ${net_fixture_includes}
         OUT_VARIABLE FOREVER95_APP_NET_WAIT_FIXTURE)
 
     forever95_add_qemu_test(
@@ -26423,6 +26431,47 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: wait_network PASS"
             "CHECK: wait_refused PASS"
             "CHECK: wait_stack_balance PASS"
+            "CHECK: network_after_run PASS"
+            "CHECK: network_released PASS"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "the network stack"
+            "COMPONENT: tcpip refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # Sockets in ReadFile and WriteFile, the words the kernel keeps with them,
+    # and all of a program's closed at once, or cut at its end (ADR-703).
+    forever95_build_pe_fixture(
+        NAME app_net_files
+        SOURCE app_net_files.c
+        DEF kernel32_net_files.def
+        PROFILE minimal
+        INCLUDES ${net_fixture_includes}
+        OUT_VARIABLE FOREVER95_APP_NET_FILES_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME winsock.files
+        APP "${FOREVER95_APP_NET_FILES_FIXTURE}"
+        SYSTEM network_alone
+        LABELS "component;net;winsock;win32"
+        ALSO_CPU 486
+        TIMEOUT 30
+        EXPECT
+            "CHECK: network_offered PASS"
+            "CHECK: files_pass PASS"
+            "CHECK: files_waits PASS"
+            "CHECK: files_much PASS"
+            "CHECK: files_ends PASS"
+            "CHECK: files_refused PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: files_no_file PASS"
+            "CHECK: files_notes PASS"
+            "CHECK: files_all_closed PASS"
+            "CHECK: files_program_ends PASS"
+            "CHECK: files_stack_balance PASS"
             "CHECK: network_after_run PASS"
             "CHECK: network_released PASS"
             "CHECK: space_destroyed PASS"

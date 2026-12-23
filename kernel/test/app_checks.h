@@ -3022,6 +3022,19 @@
 #define APP_NET_WAIT_RESTART 0x0100
 #define APP_NET_WAIT_STACK_BALANCE 0x0200
 
+/* winsock.files, one bit per check its program makes (ADR-703). */
+#define APP_NET_FILES_PASS 0x0001
+#define APP_NET_FILES_WAITS 0x0002
+#define APP_NET_FILES_MUCH 0x0004
+#define APP_NET_FILES_ENDS 0x0008
+#define APP_NET_FILES_REFUSED 0x0010
+#define APP_NET_FILES_CLOSED 0x0020
+#define APP_NET_FILES_NO_FILE 0x0040
+#define APP_NET_FILES_NOTES 0x0080
+#define APP_NET_FILES_ALL_CLOSED 0x0100
+#define APP_NET_FILES_PROGRAM_ENDS 0x0200
+#define APP_NET_FILES_STACK_BALANCE 0x0400
+
 /* component.wave, one bit per check the wave device's program makes (ADR-386). */
 #define APP_WAVE_DEVICES 0x0001
 #define APP_WAVE_NOT_OPEN 0x0002

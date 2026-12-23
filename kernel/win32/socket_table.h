@@ -14,6 +14,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "forever95/net_call.h"
 #include "forever95/net_protocol.h"
 #include "wait_queue.h"
 
@@ -37,8 +38,12 @@ typedef struct Socket
     uint32_t handles;
     /* The network process ended, and nothing comes of it any more. */
     bool dead;
+    /* Its connection is cut when it is closed. */
+    bool cut;
     /* The newest that is known of it, its stamp 0 before there is anything. */
     NetReport known;
+    /* What WSOCK32.DLL keeps with it (forever95/net_call.h). */
+    uint32_t notes[NET_NOTES];
     /* The threads that wait for this one's state alone to change. */
     WaitQueue changed;
     /* One that waits for several looked at it, and is to look again once it changes. */

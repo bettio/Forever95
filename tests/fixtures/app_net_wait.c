@@ -190,9 +190,9 @@ static int check_many(void)
     int right = 1;
 
     for (uint32_t i = 0; i < MANY; i++) {
-        waited[i] = (NetWaited) {.socket = net_open(NET_KIND_DATAGRAM),
-                                 .states = NET_STATE_READABLE,
-                                 .found = 0xFFFFFFFFU};
+        waited[i].socket = net_open(NET_KIND_DATAGRAM);
+        waited[i].states = NET_STATE_READABLE;
+        waited[i].found = 0xFFFFFFFFU;
         right = net_ask_address(NET_OP_BIND, waited[i].socket, net_address(LOOPBACK, 0)) == 0 &&
                 right;
     }
@@ -354,13 +354,18 @@ static int check_restart(void)
     unsigned long length = app_strlen(name);
     uint32_t socket = net_open(NET_KIND_DATAGRAM);
     uint32_t error;
-    Waiter waiters[3] = {
-        {.waited = {{.socket = socket, .states = NET_STATE_READABLE}}, .count = 1},
-        {.waited = {{.socket = socket, .states = NET_STATE_CONNECTED},
-                    {.socket = net_open(NET_KIND_DATAGRAM), .states = NET_STATE_URGENT}},
-         .count = 2},
-        {.waited = {{.socket = 0, .states = NET_STATE_CONNECTED}}, .count = 1}};
+    static Waiter waiters[3];
 
+    waiters[0].waited[0].socket = socket;
+    waiters[0].waited[0].states = NET_STATE_READABLE;
+    waiters[0].count = 1;
+    waiters[1].waited[0].socket = socket;
+    waiters[1].waited[0].states = NET_STATE_CONNECTED;
+    waiters[1].waited[1].socket = net_open(NET_KIND_DATAGRAM);
+    waiters[1].waited[1].states = NET_STATE_URGENT;
+    waiters[1].count = 2;
+    waiters[2].waited[0].states = NET_STATE_CONNECTED;
+    waiters[2].count = 1;
     for (uint32_t i = 0; i < 3U; i++) {
         waiters[i].thread = start(wait_too, &waiters[i]);
     }

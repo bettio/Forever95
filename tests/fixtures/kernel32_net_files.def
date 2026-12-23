@@ -1,0 +1,20 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+CreateProcessA@40
+CreateThread@24
+DuplicateHandle@28
+GetCurrentProcess@0
+WaitForSingleObject@8
+CloseHandle@4
+ReadFile@20
+WriteFile@20
+GetFileType@4
+GetFileSize@8
+SetFilePointer@16
+FlushFileBuffers@4
+GetCommandLineA@0
+GetTickCount@0
+GetLastError@0
+SetLastError@4
+Sleep@4
+ExitProcess@4

@@ -77,12 +77,13 @@ uint8_t *net_client_room_bytes(uint32_t room);
 bool net_client_ask(uint32_t room, const NetRequest *request, NetAnswer *answer);
 
 /**
- * @brief Ask something of a socket that nobody waits for the answer of
+ * @brief Ask for a socket to be closed, which nobody waits for
  *
  * @param socket The process's number for it
+ * @param cut Whether its connection is cut
  * @return false when there is no room to ask now
  */
-bool net_client_tell(uint32_t op, uint32_t socket);
+bool net_client_close(uint32_t socket, bool cut);
 
 /**
  * @brief Give the running thread's room back

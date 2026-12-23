@@ -97,6 +97,11 @@ void socket_release(Socket *socket)
     }
 }
 
+void socket_program_ended(Socket *socket)
+{
+    socket->cut = socket->handles == 1U;
+}
+
 Socket *sockets_find(uint32_t owner)
 {
     return socket_table_find(&table, owner);
@@ -136,7 +141,7 @@ void sockets_answered_nobody(uint32_t owner, const NetAnswer *answer)
 
 void sockets_close_left(void)
 {
-    while (closing != NULL && net_client_tell(NET_OP_CLOSE, closing->number)) {
+    while (closing != NULL && net_client_close(closing->number, closing->cut)) {
         Socket *asked = closing;
 
         closing = asked->next_closing;

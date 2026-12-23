@@ -195,9 +195,12 @@ void *handle_table_find_object(const ProcessHandles *handles, uint32_t handle,
 void handle_table_release_objects(ProcessHandles *handles);
 
 /**
- * @brief Close every socket a process's handles name, as its end does
+ * @brief Close every handle to a socket that a process has
+ *
+ * @param ended The process ended: a connection nobody else has is cut, as on Windows 95 (Q114EXT)
+ * @return How many there were
  */
-void handle_table_close_sockets(ProcessHandles *handles);
+uint32_t handle_table_close_sockets(ProcessHandles *handles, bool ended);
 
 /**
  * @brief Open a second handle to what an open one names, as DuplicateHandle

@@ -22,6 +22,7 @@
 #include "handle_table.h"
 #include "handles.h"
 #include "libk.h"
+#include "network_call.h"
 #include "process.h"
 #include "thread.h"
 
@@ -213,6 +214,23 @@ static DWORD no_stream_error(DWORD hFile)
                                                              : ERROR_INVALID_HANDLE;
 }
 
+static bool is_socket(DWORD hFile)
+{
+    const Win32HandleEntry *entry = handle_table_find(process_handles(), hFile);
+
+    return entry != NULL && entry->type == Win32HandleSocket;
+}
+
+/* The same as recv() and send() on it, the errors too (Q114HND). */
+static bool move_socket(DWORD hFile, bool write, void *bytes, uint32_t length, uint32_t *moved)
+{
+    uint32_t error = network_call_move(hFile, write, bytes, length, moved);
+
+    thread_set_last_error(error);
+
+    return error == 0;
+}
+
 BOOL WINAPI k32_WriteFile(DWORD hFile, const void *lpBuffer, DWORD nNumberOfBytesToWrite,
                           DWORD *lpNumberOfBytesWritten, void *lpOverlapped)
 {
@@ -265,8 +283,13 @@ BOOL WINAPI k32_WriteFile(DWORD hFile, const void *lpBuffer, DWORD nNumberOfByte
     if (file != NULL && refused_by_handle(hFile, true)) {
         return FALSE;
     }
-    if (file != NULL ? !kernel32_file_write(file, lpBuffer, nNumberOfBytesToWrite, &written)
-                     : !write_device(hFile, lpBuffer, nNumberOfBytesToWrite, &written)) {
+    if (is_socket(hFile)) {
+        if (!move_socket(hFile, true, (void *) (uintptr_t) lpBuffer, nNumberOfBytesToWrite,
+                         &written)) {
+            return FALSE;
+        }
+    } else if (file != NULL ? !kernel32_file_write(file, lpBuffer, nNumberOfBytesToWrite, &written)
+                            : !write_device(hFile, lpBuffer, nNumberOfBytesToWrite, &written)) {
         return FALSE;
     }
 
@@ -388,8 +411,12 @@ BOOL WINAPI k32_ReadFile(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead
     if (file != NULL && refused_by_handle(hFile, false)) {
         return FALSE;
     }
-    if (file != NULL ? !kernel32_file_read(file, lpBuffer, nNumberOfBytesToRead, &read)
-                     : !read_device(hFile, lpBuffer, nNumberOfBytesToRead, &read)) {
+    if (is_socket(hFile)) {
+        if (!move_socket(hFile, false, lpBuffer, nNumberOfBytesToRead, &read)) {
+            return FALSE;
+        }
+    } else if (file != NULL ? !kernel32_file_read(file, lpBuffer, nNumberOfBytesToRead, &read)
+                            : !read_device(hFile, lpBuffer, nNumberOfBytesToRead, &read)) {
         return FALSE;
     }
 

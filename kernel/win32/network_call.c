@@ -62,20 +62,29 @@ static uint32_t find_socket(uint32_t handle, Socket **out)
     return (*out)->dead ? NET_ERROR_DOWN : 0;
 }
 
-static uint32_t close_socket(uint32_t handle)
+static uint32_t close_socket(NetAsk *ask)
 {
-    const Win32HandleEntry *entry = handle_table_find(process_handles(), handle);
+    if (ask->socket == 0) {
+        ask->results[0] = handle_table_close_sockets(process_handles(), false);
+        return 0;
+    }
+
+    const Win32HandleEntry *entry = handle_table_find(process_handles(), ask->socket);
 
     if (entry == NULL || entry->type != Win32HandleSocket) {
         return NET_ERROR_NOT_SOCKET;
     }
-    (void) handle_table_close(process_handles(), handle);
+    (void) handle_table_close(process_handles(), ask->socket);
 
     return 0;
 }
 
-/* The answer has a new socket's number: a handle to it takes that one's place, or it goes again. */
-static uint32_t give_handle(uint32_t owner, NetAnswer *answer)
+/*
+ * The answer has a new socket's number: a handle to it takes that one's place,
+ * or it goes again. One that was accepted waits, or does not, as the listening
+ * one does (Q114LST).
+ */
+static uint32_t give_handle(uint32_t owner, const uint32_t notes[NET_NOTES], NetAnswer *answer)
 {
     Socket *made = sockets_find(owner);
 
@@ -84,6 +93,7 @@ static uint32_t give_handle(uint32_t owner, NetAnswer *answer)
         return answer->error;
     }
     socket_made(made, answer->results[0]);
+    memcpy(made->notes, notes, sizeof(made->notes));
     answer->results[0] = handle_table_add(process_handles(), Win32HandleSocket, made);
     if (answer->results[0] == WIN32_HANDLE_NONE) {
         socket_drop(made);
@@ -138,9 +148,13 @@ static uint32_t ask_in_room(uint32_t room, uint8_t kind, NetAsk *ask)
     /* Either socket may be gone: its number finds nothing then. */
     if (owner != 0) {
         sockets_told(owner, &answer.report);
+        socket = sockets_find(owner);
+    }
+    if (socket != NULL) {
+        memcpy(ask->notes, socket->notes, sizeof(ask->notes));
     }
     if (made != NULL) {
-        answer.error = give_handle(request.arguments[NET_ARGUMENT_OWNER], &answer);
+        answer.error = give_handle(request.arguments[NET_ARGUMENT_OWNER], ask->notes, &answer);
     } else if ((kind & BYTES_OUT) != 0 && answer.error == 0 &&
                !process_copy_out(data, net_client_room_bytes(room), answer.results[0])) {
         answer.error = NET_CALL_BAD_POINTER;
@@ -153,53 +167,60 @@ static uint32_t ask_in_room(uint32_t room, uint8_t kind, NetAsk *ask)
     return answer.error;
 }
 
+/* A request of the program's, whose bytes alone are in its own memory. */
+static uint32_t pass_on(NetAsk *ask)
+{
+    uint8_t kind = ask->op < sizeof(operations) ? operations[ask->op] : 0;
+    uint32_t room;
+
+    memset(ask->notes, 0, sizeof(ask->notes));
+    if (ask->op == NET_OP_CLOSE) {
+        return close_socket(ask);
+    }
+    if (kind == 0) {
+        return NET_CALL_REFUSED;
+    }
+    if ((kind & (BYTES_IN | BYTES_OUT)) == 0) {
+        ask->length = 0;
+    }
+    if (ask->length > NET_AREA_SIZE) {
+        if ((kind & BYTES_IN) != 0) {
+            return NET_ERROR_MESSAGE_SIZE;
+        }
+        ask->length = NET_AREA_SIZE;
+    }
+
+    /* Looked at before anything is asked: bytes received for nobody would be lost. */
+    if ((kind & BYTES_OUT) != 0 &&
+        !process_user_writable((void *) (uintptr_t) ask->data, ask->length)) {
+        return NET_CALL_BAD_POINTER;
+    }
+    if ((kind & OF_A_SOCKET) != 0) {
+        Socket *socket;
+        uint32_t error = find_socket(ask->socket, &socket);
+
+        if (error != 0) {
+            return error;
+        }
+    }
+    if (!net_client_take_room(ask->length, &room)) {
+        return (kind & OF_A_SOCKET) != 0 ? NET_ERROR_DOWN : NET_CALL_NO_NETWORK;
+    }
+
+    return ask_in_room(room, kind, ask);
+}
+
 static uint32_t serve_ask(uint32_t at)
 {
     NetAsk ask;
-    uint32_t room;
 
     /* To be written too: it is where a new socket's handle goes. */
     if (!process_user_writable((void *) (uintptr_t) at, sizeof(ask)) ||
         !process_copy_in(&ask, (const void *) (uintptr_t) at, sizeof(ask))) {
         return NET_CALL_BAD_POINTER;
     }
-    if (ask.op == NET_OP_CLOSE) {
-        return close_socket(ask.socket);
-    }
 
-    uint8_t kind = ask.op < sizeof(operations) ? operations[ask.op] : 0;
-
-    if (kind == 0) {
-        return NET_CALL_REFUSED;
-    }
-    if ((kind & (BYTES_IN | BYTES_OUT)) == 0) {
-        ask.length = 0;
-    }
-    if (ask.length > NET_AREA_SIZE) {
-        if ((kind & BYTES_IN) != 0) {
-            return NET_ERROR_MESSAGE_SIZE;
-        }
-        ask.length = NET_AREA_SIZE;
-    }
-
-    /* Looked at before anything is asked: bytes received for nobody would be lost. */
-    if ((kind & BYTES_OUT) != 0 &&
-        !process_user_writable((void *) (uintptr_t) ask.data, ask.length)) {
-        return NET_CALL_BAD_POINTER;
-    }
-    if ((kind & OF_A_SOCKET) != 0) {
-        Socket *socket;
-        uint32_t error = find_socket(ask.socket, &socket);
-
-        if (error != 0) {
-            return error;
-        }
-    }
-    if (!net_client_take_room(ask.length, &room)) {
-        return (kind & OF_A_SOCKET) != 0 ? NET_ERROR_DOWN : NET_CALL_NO_NETWORK;
-    }
-
-    uint32_t error = ask_in_room(room, kind, &ask);
+    uint32_t error = pass_on(&ask);
 
     if (!process_copy_out((void *) (uintptr_t) at, &ask, sizeof(ask))) {
         return NET_CALL_BAD_POINTER;
@@ -210,6 +231,32 @@ static uint32_t serve_ask(uint32_t at)
 
 /* The scheduler's tick, as KERNEL32's waits count it. */
 #define MILLISECONDS_PER_TICK 10U
+
+/* A time a wait may take, NET_WAIT_FOR_EVER for any. */
+typedef struct
+{
+    bool for_ever;
+    uint32_t deadline;
+} Patience;
+
+static Patience patience_of(uint32_t milliseconds)
+{
+    uint32_t ticks = milliseconds / MILLISECONDS_PER_TICK +
+                     (milliseconds % MILLISECONDS_PER_TICK != 0 ? 1U : 0U);
+
+    return (Patience) {.for_ever = milliseconds == NET_WAIT_FOR_EVER,
+                       .deadline = scheduler_ticks() + ticks};
+}
+
+/* Whether any of it is left, and for how many ticks a thread may block then. */
+static bool patience_left(const Patience *patience, uint32_t *ticks)
+{
+    int32_t left = (int32_t) (patience->deadline - scheduler_ticks());
+
+    *ticks = patience->for_ever ? THREAD_NO_DEADLINE : (uint32_t) left;
+
+    return patience->for_ever || left > 0;
+}
 
 /* What the program waits for, looked at once; the socket, when there is one, or NULL. */
 typedef struct
@@ -238,6 +285,8 @@ static uint32_t look_at_all(const NetWait *wait, Looked *looked)
                 return NET_CALL_NO_NETWORK;
             }
             one.found = net_client_state()->state;
+            one.error = net_client_state()->error;
+            one.flags = 0;
         } else {
             uint32_t error = find_socket(one.socket, &looked->socket);
 
@@ -246,6 +295,8 @@ static uint32_t look_at_all(const NetWait *wait, Looked *looked)
                 return error;
             }
             one.found = looked->socket->known.state;
+            one.error = looked->socket->known.error;
+            one.flags = looked->socket->notes[NET_NOTE_FLAGS];
             looked->ready += error != 0 && (one.found & one.states) == 0 ? 1U : 0U;
             looked->socket->watched = looked->socket->watched || wait->count != 1U;
         }
@@ -271,28 +322,120 @@ static uint32_t serve_wait(uint32_t at)
         return NET_CALL_REFUSED;
     }
 
-    bool for_ever = wait.milliseconds == NET_WAIT_FOR_EVER;
-    uint32_t ticks = wait.milliseconds / MILLISECONDS_PER_TICK +
-                     (wait.milliseconds % MILLISECONDS_PER_TICK != 0 ? 1U : 0U);
-    uint32_t deadline = scheduler_ticks() + ticks;
+    Patience patience = patience_of(wait.milliseconds);
 
     for (;;) {
         uint32_t error = look_at_all(&wait, &looked);
-        int32_t left = (int32_t) (deadline - scheduler_ticks());
+        uint32_t ticks;
 
         if (error != 0) {
             return error;
         }
-        if (looked.ready != 0 || (!for_ever && left <= 0)) {
+        if (looked.ready != 0 || !patience_left(&patience, &ticks)) {
             break;
         }
-        sockets_wait(wait.count == 1U ? looked.socket : NULL,
-                     for_ever ? THREAD_NO_DEADLINE : (uint32_t) left);
+        sockets_wait(wait.count == 1U ? looked.socket : NULL, ticks);
     }
     wait.ready = looked.ready;
 
     return process_copy_out((void *) (uintptr_t) at, &wait, sizeof(wait)) ? 0
                                                                           : NET_CALL_BAD_POINTER;
+}
+
+static uint32_t serve_note(uint32_t at)
+{
+    NetNote note;
+    Socket *socket;
+
+    if (!process_copy_in(&note, (const void *) (uintptr_t) at, sizeof(note))) {
+        return NET_CALL_BAD_POINTER;
+    }
+    if (note.which >= NET_NOTES) {
+        return NET_CALL_REFUSED;
+    }
+
+    uint32_t error = find_socket(note.socket, &socket);
+
+    /* One that is dead has them all the same. */
+    if (error != NET_ERROR_NOT_SOCKET) {
+        socket->notes[note.which] = (socket->notes[note.which] & note.keep) | note.set;
+        error = 0;
+    }
+
+    return error;
+}
+
+/* WSAEINTR: the socket was closed under a call that waited for it, as closesocket() ends one. */
+#define CLOSED_MEANWHILE (NET_ERROR_BASE + 4U)
+/* WSAEFAULT: the program's memory went meanwhile. */
+#define NOT_THE_PROGRAMS (NET_ERROR_BASE + 14U)
+
+/* Until the socket has the state: 0, or why nobody is to wait for it any longer. */
+static uint32_t wait_for_state(uint32_t handle, uint32_t state, uint32_t milliseconds)
+{
+    Patience patience = patience_of(milliseconds);
+    Socket *socket;
+
+    for (;;) {
+        uint32_t error = find_socket(handle, &socket);
+        uint32_t ticks;
+
+        if (error == NET_ERROR_NOT_SOCKET) {
+            return CLOSED_MEANWHILE;
+        }
+        if (error != 0 || (socket->known.state & state) != 0) {
+            return error;
+        }
+        if (!patience_left(&patience, &ticks)) {
+            return NET_ERROR_TIMED_OUT;
+        }
+        sockets_wait(socket, ticks);
+    }
+}
+
+uint32_t network_call_move(uint32_t handle, bool send, void *bytes, uint32_t length,
+                           uint32_t *moved)
+{
+    const uint32_t state = send ? NET_STATE_WRITABLE : NET_STATE_READABLE;
+    const uint32_t time = send ? NET_NOTE_SEND_TIME : NET_NOTE_RECEIVE_TIME;
+
+    *moved = 0;
+    for (;;) {
+        uint32_t left = length - *moved;
+        NetAsk ask = {.op = send ? NET_OP_SEND : NET_OP_RECEIVE,
+                      .socket = handle,
+                      .data = (uint32_t) (uintptr_t) bytes + *moved,
+                      .length = left < NET_AREA_SIZE ? left : NET_AREA_SIZE};
+        uint32_t error = pass_on(&ask);
+
+        if (error == 0) {
+            *moved += ask.results[0];
+            if (!send) {
+                return (ask.results[1] & NET_FLAG_TRUNCATED) != 0 ? NET_ERROR_MESSAGE_SIZE : 0;
+            }
+            if (*moved >= length) {
+                return 0;
+            }
+            continue;
+        }
+        if (error == NET_CALL_BAD_POINTER) {
+            return NOT_THE_PROGRAMS;
+        }
+        if (error != NET_ERROR_WOULD_BLOCK) {
+            return error;
+        }
+        /* Nothing ever comes to where nobody can send. */
+        if ((ask.report.state & NET_STATE_BOUND) == 0) {
+            return NET_ERROR_INVALID;
+        }
+        if ((ask.notes[NET_NOTE_FLAGS] & NET_NOTED_NO_WAITING) != 0) {
+            return *moved != 0 ? 0 : NET_ERROR_WOULD_BLOCK;
+        }
+        error = wait_for_state(handle, state, ask.notes[time] - 1U);
+        if (error != 0) {
+            return error;
+        }
+    }
 }
 
 uint32_t network_call_serve(uint32_t call, uint32_t at)
@@ -302,6 +445,8 @@ uint32_t network_call_serve(uint32_t call, uint32_t at)
         return serve_ask(at);
     case NET_CALL_WAIT:
         return serve_wait(at);
+    case NET_CALL_NOTE:
+        return serve_note(at);
     default:
         return NET_CALL_REFUSED;
     }

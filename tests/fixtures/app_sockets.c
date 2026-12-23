@@ -153,7 +153,10 @@ static int check_made(void)
            net_ask(NET_OP_CLOSE, stream, 0) == 0 && net_ask(NET_OP_CLOSE, datagram, 0) == 0;
 }
 
-/* Every operation of a socket's on what is none: a number, an event, a socket that was closed. */
+/*
+ * Every operation of a socket's on what is none: a number, an event, a socket
+ * that was closed. Closing 0 closes all of them.
+ */
 static int check_not_one(void)
 {
     static const uint32_t of_a_socket[] = {
@@ -167,7 +170,9 @@ static int check_not_one(void)
 
     for (uint32_t i = 0; i < sizeof(none) / sizeof(none[0]); i++) {
         for (uint32_t j = 0; j < sizeof(of_a_socket) / sizeof(of_a_socket[0]); j++) {
-            right = net_ask(of_a_socket[j], none[i], 0) == NET_ERROR_NOT_SOCKET && right;
+            uint32_t expected = none[i] == 0 && of_a_socket[j] == NET_OP_CLOSE ? 0 : NET_ERROR_NOT_SOCKET;
+
+            right = net_ask(of_a_socket[j], none[i], 0) == expected && right;
         }
     }
 

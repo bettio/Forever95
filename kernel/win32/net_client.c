@@ -237,9 +237,9 @@ uint8_t *net_client_room_bytes(uint32_t room)
     return net_link_bytes(&network.link, room);
 }
 
-bool net_client_tell(uint32_t op, uint32_t socket)
+bool net_client_close(uint32_t socket, bool cut)
 {
-    NetRequest request = {.op = op, .socket = socket};
+    NetRequest request = {.op = NET_OP_CLOSE, .socket = socket, .arguments = {cut ? 1U : 0U}};
     uint32_t room;
 
     if (!network.offered || !network.link.served || !net_link_take(&network.link, 0, &room)) {

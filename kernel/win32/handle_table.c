@@ -262,16 +262,34 @@ void handle_table_release_objects(ProcessHandles *handles)
     win32_handle_table_release(&handles->table, release_object, NULL);
 }
 
+typedef struct
+{
+    ProcessHandles *handles;
+    bool ended;
+    uint32_t closed;
+} SocketsClosing;
+
 static void close_if_socket(const Win32HandleEntry *entry, uint32_t value, void *context)
 {
-    if (entry->type == Win32HandleSocket) {
-        (void) handle_table_close(context, value);
+    SocketsClosing *closing = context;
+
+    if (entry->type != Win32HandleSocket) {
+        return;
     }
+    if (closing->ended) {
+        socket_program_ended(entry->object);
+    }
+    (void) handle_table_close(closing->handles, value);
+    closing->closed++;
 }
 
-void handle_table_close_sockets(ProcessHandles *handles)
+uint32_t handle_table_close_sockets(ProcessHandles *handles, bool ended)
 {
-    win32_handle_table_each(&handles->table, close_if_socket, handles);
+    SocketsClosing closing = {.handles = handles, .ended = ended};
+
+    win32_handle_table_each(&handles->table, close_if_socket, &closing);
+
+    return closing.closed;
 }
 
 /* One more handle names what an entry names, in whichever table. */

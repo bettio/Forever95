@@ -42,6 +42,23 @@
  */
 #define NET_CALL_WAIT 1U
 
+/*
+ * Change one of the words that are kept with a socket for WSOCK32.DLL, a
+ * NetNote. Every handle to the socket has the same ones, in whichever program;
+ * they are 0 at first, and each request and each wait brings them along.
+ * ReadFile and WriteFile go by those named below.
+ */
+#define NET_CALL_NOTE 2U
+
+#define NET_NOTES 3U
+#define NET_NOTE_FLAGS 0U
+/* For how many milliseconds a call may wait to receive, or to send, and 1 more: 0 for ever. */
+#define NET_NOTE_RECEIVE_TIME 1U
+#define NET_NOTE_SEND_TIME 2U
+
+/* Flags. No call on the socket waits. */
+#define NET_NOTED_NO_WAITING 0x1U
+
 /* There is no network process, or not any more. */
 #define NET_CALL_NO_NETWORK 1U
 /* The structure or the bytes it names are not the program's to read, or to write. */
@@ -51,7 +68,10 @@
 
 typedef struct
 {
-    /* A NET_OP_* and what it takes. */
+    /*
+     * A NET_OP_* and what it takes. NET_OP_CLOSE with the socket 0 closes all
+     * of the program's own, and says in results[0] how many handles that were.
+     */
     uint32_t op;
     uint32_t socket;
     uint32_t arguments[NET_ARGUMENT_OWNER];
@@ -63,6 +83,8 @@ typedef struct
     /* What came back; results[0] is how many bytes did, where some do. */
     uint32_t results[NET_RESULTS];
     NetReport report;
+    /* Those of the socket asked. */
+    uint32_t notes[NET_NOTES];
 } NetAsk;
 
 typedef struct
@@ -71,8 +93,11 @@ typedef struct
     uint32_t socket;
     /* Any of these NET_STATE_* ends the wait. */
     uint32_t states;
-    /* All of those that hold as it ends. */
+    /* All of those that hold as it ends, and the error that goes with NET_STATE_FAILED. */
     uint32_t found;
+    uint32_t error;
+    /* Its word NET_NOTE_FLAGS. */
+    uint32_t flags;
 } NetWaited;
 
 #define NET_WAIT_FOR_EVER 0xFFFFFFFFU
@@ -87,5 +112,14 @@ typedef struct
     /* How many have a state that was wanted; 0 when the time was over. */
     uint32_t ready;
 } NetWait;
+
+typedef struct
+{
+    uint32_t socket;
+    /* Which word, which of its bits stay, and which are set. */
+    uint32_t which;
+    uint32_t keep;
+    uint32_t set;
+} NetNote;
 
 #endif /* _FOREVER95_NET_CALL_H_ */

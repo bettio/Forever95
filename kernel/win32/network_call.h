@@ -11,6 +11,7 @@
 extern "C" {
 #endif
 
+#include <stdbool.h>
 #include <stdint.h>
 
 /**
@@ -21,6 +22,18 @@ extern "C" {
  * @return 0, a NET_ERROR_* or a NET_CALL_* answer
  */
 uint32_t network_call_serve(uint32_t call, uint32_t at);
+
+/**
+ * @brief What ReadFile and WriteFile do with a socket: receive what there is, or
+ *        send all of it, and wait for that unless the socket's calls do not wait
+ *
+ * @param handle The current process's handle to a socket
+ * @param bytes The program's, which it can read, or write
+ * @param[out] moved How many bytes; 0 with success is the end of what comes
+ * @return 0 or a Winsock error
+ */
+uint32_t network_call_move(uint32_t handle, bool send, void *bytes, uint32_t length,
+                           uint32_t *moved);
 
 #ifdef __cplusplus
 }
