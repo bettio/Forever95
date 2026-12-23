@@ -15,6 +15,7 @@
 #include "libk.h"
 #include "physmap.h"
 #include "scheduler.h"
+#include "sockets.h"
 #include "thread.h"
 #include "wait_queue.h"
 
@@ -33,8 +34,10 @@ typedef struct
     WaitQueue wanting;
     /* The thread that waits for each room's answer. */
     WaitQueue answered[NET_SLOTS];
-    /* A room whose thread is gone while the process has its request. */
+    /* A room nobody waits for while the process has its request. */
     bool abandoned[NET_SLOTS];
+    /* The owner of the socket each room's request makes, or 0. */
+    uint32_t makes[NET_SLOTS];
 } NetClient;
 
 /* What a thread's wait says of the room it holds: the room and the offer it is of, never 0. */
@@ -72,13 +75,15 @@ static uint32_t held_name(uint32_t room)
 /*
  * Rooms go to those who wait for one in the order they came, handed to each
  * before it runs again: nobody overtakes one that wants many blocks, which
- * would never find them free otherwise.
+ * would never find them free otherwise. Sockets to close come before them all:
+ * each gives something back.
  */
 static void hand_out(void)
 {
     Thread *thread;
     uint32_t room;
 
+    sockets_close_left();
     while (network.link.served && (thread = wait_queue_first(&network.wanting)) != NULL &&
            net_link_take(&network.link, thread->wait.target, &room)) {
         wait_queue_pop(&network.wanting);
@@ -107,6 +112,7 @@ bool net_client_offer(Component *server, ComponentRegion *region, uint32_t chann
     network.channel = channel;
     network.region = region;
     component_region_hold(region);
+    sockets_use(region->allocator);
     net_link_start(&network.link, phys_to_virt(region->frames.base));
 
     return true;
@@ -117,6 +123,7 @@ static void end_offer(void)
     network.offered = false;
     component_region_unhold(network.region);
     network.region = NULL;
+    sockets_server_ended();
     wake_all(&network.wanting);
     for (uint32_t i = 0; i < NET_SLOTS; i++) {
         wake_all(&network.answered[i]);
@@ -127,6 +134,20 @@ void net_client_server_ended(const Component *server)
 {
     if (network.offered && network.server == server) {
         end_offer();
+    }
+}
+
+/* An answer nobody waits for: a socket that was made with it has to be closed. */
+static void finish_for_nobody(uint32_t room)
+{
+    NetAnswer answer;
+    uint32_t owner = network.makes[room];
+
+    net_link_read(&network.link, room, &answer);
+    network.abandoned[room] = false;
+    net_link_give(&network.link, room);
+    if (owner != 0) {
+        sockets_answered_nobody(owner, &answer);
     }
 }
 
@@ -150,6 +171,8 @@ void net_client_notified(void)
     while (net_link_next_event(&network.link, &event)) {
         if (event.owner == NET_OWNER_NETWORK) {
             net_link_learn(&network.state, &event.report);
+        } else {
+            sockets_told(event.owner, &event.report);
         }
     }
     if (net_link_events_awaited(&network.link)) {
@@ -160,8 +183,7 @@ void net_client_notified(void)
             continue;
         }
         if (network.abandoned[room]) {
-            network.abandoned[room] = false;
-            net_link_give(&network.link, room);
+            finish_for_nobody(room);
         } else {
             wake_all(&network.answered[room]);
         }
@@ -208,10 +230,27 @@ uint8_t *net_client_room_bytes(uint32_t room)
     return net_link_bytes(&network.link, room);
 }
 
+bool net_client_tell(uint32_t op, uint32_t socket)
+{
+    NetRequest request = {.op = op, .socket = socket};
+    uint32_t room;
+
+    if (!network.offered || !network.link.served || !net_link_take(&network.link, 0, &room)) {
+        return false;
+    }
+    network.abandoned[room] = true;
+    network.makes[room] = 0;
+    net_link_ask(&network.link, room, &request);
+    notify();
+
+    return true;
+}
+
 bool net_client_ask(uint32_t room, const NetRequest *request, NetAnswer *answer)
 {
     uint32_t generation = network.generation;
 
+    network.makes[room] = request->arguments[NET_ARGUMENT_OWNER];
     net_link_ask(&network.link, room, request);
     notify();
     while (still(generation) && !net_link_answered(&network.link, room)) {
@@ -240,11 +279,14 @@ void net_client_abandon_room(uint32_t held)
     if (!still(held >> HELD_ROOM_BITS)) {
         return;
     }
-    if (network.link.rooms[room].asked && !net_link_answered(&network.link, room)) {
+    if (!network.link.rooms[room].asked) {
+        net_link_give(&network.link, room);
+    } else if (net_link_answered(&network.link, room)) {
+        finish_for_nobody(room);
+    } else {
         network.abandoned[room] = true;
         return;
     }
-    net_link_give(&network.link, room);
     hand_out();
 }
 

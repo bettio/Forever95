@@ -1345,6 +1345,8 @@ static void end(Win32Process *process)
     process->running = false;
     set_state(process, ProcessSlotExited);
     give_files_back(process);
+    /* And its connections end with it, not when its handles go, which nobody waits for. */
+    handle_table_close_sockets(&process->handles);
     component_process_ended(process);
     wave_process_ended(process);
     system_sounds_process_ended(process);

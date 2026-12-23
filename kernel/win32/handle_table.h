@@ -195,6 +195,11 @@ void *handle_table_find_object(const ProcessHandles *handles, uint32_t handle,
 void handle_table_release_objects(ProcessHandles *handles);
 
 /**
+ * @brief Close every socket a process's handles name, as its end does
+ */
+void handle_table_close_sockets(ProcessHandles *handles);
+
+/**
  * @brief Open a second handle to what an open one names, as DuplicateHandle
  * does: a thread or object handle holds one more reference
  *

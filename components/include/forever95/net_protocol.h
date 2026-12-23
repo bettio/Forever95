@@ -42,6 +42,8 @@
 #define NET_REGION_VERSION 1U
 #define NET_SLOTS 16U
 #define NET_ARGUMENTS 4U
+/* Where a request that makes a socket has its owner; all others have 0 there. */
+#define NET_ARGUMENT_OWNER 3U
 #define NET_RESULTS 2U
 
 /*

@@ -55,6 +55,7 @@
 #include "serial.h"
 #include "shared_objects.h"
 #include "shared_views.h"
+#include "sockets.h"
 #include "sound_buffers.h"
 #include "syscall.h"
 #include "system_dlls.h"
@@ -358,6 +359,10 @@
 #define WINSOCK_LINK_TOY_SUITE "winsock.link_toy"
 #define WINSOCK_LINK_DIES_SUITE "winsock.link_dies"
 #define WINSOCK_LINK_NONE_SUITE "winsock.link_none"
+#define WINSOCK_SOCKETS_SUITE "winsock.sockets"
+#define WINSOCK_SOCKETS_TOY_SUITE "winsock.sockets_toy"
+#define WINSOCK_SOCKETS_DIES_SUITE "winsock.sockets_dies"
+#define WINSOCK_SOCKETS_RESTART_SUITE "winsock.sockets_restart"
 #define DSOUND_BUFFERS_SUITE "dsound.buffers"
 #define DSOUND_BUFFERS_NONE_SUITE "dsound.buffers_none"
 #define DSOUND_MIX_SUITE "dsound.mix"
@@ -4589,11 +4594,11 @@ static void run_component_net_restart_suite(const SuiteContext *context)
 
 /*
  * A program over the network process, or a toy one (ADR-702): the kernel has
- * its offer before the program starts, and no room of its region is taken any
- * more after it.
+ * its offer before the program starts, and after it no room of its region is
+ * taken any more, and no socket is left.
  */
-static void run_network_checks(const SuiteContext *context, const AppCheck *checks,
-                               size_t checks_len, bool server_ends)
+static void run_network_checks_as(const SuiteContext *context, const AppCheck *checks,
+                                  size_t checks_len, bool server_ends, bool program_is_init)
 {
     PhysSnapshot before = phys_snapshot(context->allocator);
     ComponentBootReport report;
@@ -4601,15 +4606,25 @@ static void run_network_checks(const SuiteContext *context, const AppCheck *chec
 
     qemu_test_check("network_offered", started == ComponentBootStarted && report.ready_len == 1 &&
                                            net_client_offered());
-    run_self_checking_application(context, checks, checks_len);
-    qemu_test_check("network_after_run",
-                    net_client_offered() == !server_ends && net_client_rooms_taken() == 0);
+    if (program_is_init) {
+        run_init_checking_application(context, checks, checks_len);
+    } else {
+        run_self_checking_application(context, checks, checks_len);
+    }
+    qemu_test_check("network_after_run", net_client_offered() == !server_ends &&
+                                             net_client_rooms_taken() == 0 && sockets_live() == 0);
 
     space_baseline = before;
     end_others(process_current());
 
     qemu_test_check("network_released", !net_client_offered() && components_live() == 0 &&
                                             component_regions_live() == 0);
+}
+
+static void run_network_checks(const SuiteContext *context, const AppCheck *checks,
+                               size_t checks_len, bool server_ends)
+{
+    run_network_checks_as(context, checks, checks_len, server_ends, false);
 }
 
 static void run_winsock_link_suite(const SuiteContext *context)
@@ -4647,6 +4662,59 @@ static void run_winsock_link_dies_suite(const SuiteContext *context)
     };
 
     run_network_checks(context, dies_checks, sizeof(dies_checks) / sizeof(dies_checks[0]), true);
+}
+
+static void run_winsock_sockets_suite(const SuiteContext *context)
+{
+    static const AppCheck sockets_checks[] = {
+        {"sockets_made", APP_SOCKETS_MADE},
+        {"sockets_not_one", APP_SOCKETS_NOT_ONE},
+        {"sockets_talk", APP_SOCKETS_TALK},
+        {"sockets_refused", APP_SOCKETS_REFUSED},
+        {"sockets_kernel", APP_SOCKETS_KERNEL},
+        {"sockets_copies", APP_SOCKETS_COPIES},
+        {"sockets_child", APP_SOCKETS_CHILD},
+        {"sockets_many", APP_SOCKETS_MANY},
+        {"sockets_names", APP_SOCKETS_NAMES},
+        {"sockets_left", APP_SOCKETS_LEFT},
+        {"sockets_stack_balance", APP_SOCKETS_STACK_BALANCE},
+    };
+
+    run_network_checks(context, sockets_checks, sizeof(sockets_checks) / sizeof(sockets_checks[0]),
+                       false);
+}
+
+static void run_winsock_sockets_toy_suite(const SuiteContext *context)
+{
+    static const AppCheck toy_checks[] = {
+        {"sockets_left_asking", APP_SOCKETS_LEFT_ASKING},
+        {"sockets_no_room", APP_SOCKETS_NO_ROOM},
+        {"sockets_not_one", APP_SOCKETS_NOT_ONE},
+        {"sockets_stack_balance", APP_SOCKETS_STACK_BALANCE},
+    };
+
+    run_network_checks(context, toy_checks, sizeof(toy_checks) / sizeof(toy_checks[0]), false);
+}
+
+static void run_winsock_sockets_dies_suite(const SuiteContext *context)
+{
+    static const AppCheck dies_checks[] = {
+        {"sockets_dies", APP_SOCKETS_DIES},
+        {"sockets_stack_balance", APP_SOCKETS_STACK_BALANCE},
+    };
+
+    run_network_checks(context, dies_checks, sizeof(dies_checks) / sizeof(dies_checks[0]), true);
+}
+
+static void run_winsock_sockets_restart_suite(const SuiteContext *context)
+{
+    static const AppCheck restart_checks[] = {
+        {"sockets_restart", APP_SOCKETS_RESTART},
+        {"sockets_stack_balance", APP_SOCKETS_STACK_BALANCE},
+    };
+
+    run_network_checks_as(context, restart_checks,
+                          sizeof(restart_checks) / sizeof(restart_checks[0]), false, true);
 }
 
 static void run_winsock_link_none_suite(const SuiteContext *context)
@@ -15500,6 +15568,14 @@ void suites_run(const char *name, const SuiteContext *context)
         run_winsock_link_dies_suite(context);
     } else if (strcmp(name, WINSOCK_LINK_NONE_SUITE) == 0) {
         run_winsock_link_none_suite(context);
+    } else if (strcmp(name, WINSOCK_SOCKETS_SUITE) == 0) {
+        run_winsock_sockets_suite(context);
+    } else if (strcmp(name, WINSOCK_SOCKETS_TOY_SUITE) == 0) {
+        run_winsock_sockets_toy_suite(context);
+    } else if (strcmp(name, WINSOCK_SOCKETS_DIES_SUITE) == 0) {
+        run_winsock_sockets_dies_suite(context);
+    } else if (strcmp(name, WINSOCK_SOCKETS_RESTART_SUITE) == 0) {
+        run_winsock_sockets_restart_suite(context);
     } else if (strcmp(name, DSOUND_BUFFERS_SUITE) == 0) {
         run_dsound_buffers_suite(context);
     } else if (strcmp(name, DSOUND_BUFFERS_NONE_SUITE) == 0) {

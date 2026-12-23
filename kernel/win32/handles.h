@@ -67,7 +67,9 @@ typedef enum
     /* Toolhelp's snapshot of the running programs (ADR-232), which no other handle names. */
     Win32HandleSnapshot,
     /* A virtual device driver opened by its name, \\.\VWIN32 (ADR-601). It holds nothing. */
-    Win32HandleDriver
+    Win32HandleDriver,
+    /* A socket of the network process's (sockets.h, ADR-703). */
+    Win32HandleSocket
 } win32_handle_type_t;
 
 typedef struct

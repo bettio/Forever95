@@ -2993,6 +2993,23 @@
 #define APP_NET_LINK_STACK_BALANCE 0x0400
 #define APP_NET_LINK_UNWRITABLE 0x0800
 
+/* winsock.sockets and its twins, one bit per check their program makes (ADR-703). */
+#define APP_SOCKETS_MADE 0x0001
+#define APP_SOCKETS_NOT_ONE 0x0002
+#define APP_SOCKETS_TALK 0x0004
+#define APP_SOCKETS_REFUSED 0x0008
+#define APP_SOCKETS_KERNEL 0x0010
+#define APP_SOCKETS_COPIES 0x0020
+#define APP_SOCKETS_CHILD 0x0040
+#define APP_SOCKETS_MANY 0x0080
+#define APP_SOCKETS_NAMES 0x0100
+#define APP_SOCKETS_LEFT 0x0200
+#define APP_SOCKETS_LEFT_ASKING 0x0400
+#define APP_SOCKETS_NO_ROOM 0x0800
+#define APP_SOCKETS_DIES 0x1000
+#define APP_SOCKETS_STACK_BALANCE 0x2000
+#define APP_SOCKETS_RESTART 0x4000
+
 /* component.wave, one bit per check the wave device's program makes (ADR-386). */
 #define APP_WAVE_DEVICES 0x0001
 #define APP_WAVE_NOT_OPEN 0x0002

@@ -11,6 +11,7 @@
 #include "file_object.h"
 #include "process.h"
 #include "shared_objects.h"
+#include "sockets.h"
 #include "thread.h"
 #include "toolhelp.h"
 
@@ -30,7 +31,8 @@ static bool names_console(win32_handle_type_t type)
     return type == Win32HandleConsoleInput || type == Win32HandleConsoleOutput;
 }
 
-/* What a handle to a console's input or screen buffer, or to a file, held, given back. */
+/* What a handle to a console's input or screen buffer, to a file or to a socket held, given back.
+ */
 static void release_console(const Win32HandleEntry *entry)
 {
     if (entry->type == Win32HandleConsoleInput) {
@@ -47,6 +49,9 @@ static void release_console(const Win32HandleEntry *entry)
     }
     if (entry->type == Win32HandleSnapshot) {
         toolhelp_release(entry->object);
+    }
+    if (entry->type == Win32HandleSocket) {
+        socket_release(entry->object);
     }
 }
 
@@ -257,6 +262,18 @@ void handle_table_release_objects(ProcessHandles *handles)
     win32_handle_table_release(&handles->table, release_object, NULL);
 }
 
+static void close_if_socket(const Win32HandleEntry *entry, uint32_t value, void *context)
+{
+    if (entry->type == Win32HandleSocket) {
+        (void) handle_table_close(context, value);
+    }
+}
+
+void handle_table_close_sockets(ProcessHandles *handles)
+{
+    win32_handle_table_each(&handles->table, close_if_socket, handles);
+}
+
 /* One more handle names what an entry names, in whichever table. */
 static void hold_entry(const Win32HandleEntry *entry)
 {
@@ -282,6 +299,10 @@ static void hold_entry(const Win32HandleEntry *entry)
 
     if (entry->type == Win32HandleFile) {
         file_object_hold(entry->object);
+    }
+
+    if (entry->type == Win32HandleSocket) {
+        socket_hold(entry->object);
     }
 }
 

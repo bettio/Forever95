@@ -256,6 +256,7 @@ void test_device_names(void);
 void test_disk_shape(void);
 void test_volume_lock(void);
 void test_net_link(void);
+void test_socket_table(void);
 
 void test_reloc(void);
 

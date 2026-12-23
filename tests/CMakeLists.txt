@@ -381,6 +381,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_volume_lock.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/net_link.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_net_link.c"
+        "${CMAKE_SOURCE_DIR}/kernel/win32/socket_table.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_socket_table.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/surface.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/draw.c"
         "${CMAKE_SOURCE_DIR}/kernel/gfx/shape.c"
@@ -584,7 +586,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock net_link reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock net_link socket_table reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -26273,6 +26275,121 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_RESULT: PASS"
         REJECT
             "still here"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # Sockets as handles of programs' (ADR-703), on a machine of its own.
+    forever95_build_pe_fixture(
+        NAME app_sockets
+        SOURCE app_sockets.c
+        DEF kernel32_sockets.def
+        PROFILE minimal
+        INCLUDES "${CMAKE_SOURCE_DIR}/components/include" "${CMAKE_SOURCE_DIR}/components/tests"
+        OUT_VARIABLE FOREVER95_APP_SOCKETS_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME winsock.sockets
+        APP "${FOREVER95_APP_SOCKETS_FIXTURE}"
+        SYSTEM network_alone
+        LABELS "component;net;winsock;win32"
+        ALSO_CPU 486
+        TIMEOUT 30
+        EXPECT
+            "CHECK: network_offered PASS"
+            "CHECK: sockets_made PASS"
+            "CHECK: sockets_not_one PASS"
+            "CHECK: sockets_talk PASS"
+            "CHECK: sockets_refused PASS"
+            "CHECK: sockets_kernel PASS"
+            "CHECK: sockets_copies PASS"
+            "CHECK: sockets_child PASS"
+            "CHECK: sockets_many PASS"
+            "CHECK: sockets_names PASS"
+            "CHECK: sockets_left PASS"
+            "CHECK: sockets_stack_balance PASS"
+            "CHECK: network_after_run PASS"
+            "CHECK: network_released PASS"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "the network stack"
+            "COMPONENT: tcpip refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # A socket that is made for a program which has ended by then is closed in
+    # the toy network process, and so is each that was closed while there was no
+    # room to ask it.
+    forever95_add_qemu_test(
+        NAME winsock.sockets_toy
+        APP "${FOREVER95_APP_SOCKETS_FIXTURE}"
+        ARGS "/toy"
+        SYSTEM toynet
+        LABELS "component;net;winsock;win32"
+        EXPECT
+            "COMPONENT_OUT: toynet: closed 4701"
+            "COMPONENT_OUT: toynet: closed 4702"
+            "COMPONENT_OUT: toynet: closed 4703"
+            "COMPONENT_OUT: toynet: closed 4704"
+            "COMPONENT_OUT: toynet: closed 4705"
+            "CHECK: network_offered PASS"
+            "CHECK: sockets_left_asking PASS"
+            "CHECK: sockets_no_room PASS"
+            "CHECK: sockets_not_one PASS"
+            "CHECK: sockets_stack_balance PASS"
+            "CHECK: network_after_run PASS"
+            "CHECK: network_released PASS"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "COMPONENT: toynet refused"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # And with that process they are all gone but for their handles.
+    forever95_add_qemu_test(
+        NAME winsock.sockets_dies
+        APP "${FOREVER95_APP_SOCKETS_FIXTURE}"
+        ARGS "/dies"
+        SYSTEM toynet
+        LABELS "component;net;winsock;win32"
+        EXPECT
+            "COMPONENT_OUT: toynet: dying with requests unanswered"
+            "CHECK: network_offered PASS"
+            "CHECK: sockets_dies PASS"
+            "CHECK: sockets_stack_balance PASS"
+            "CHECK: network_after_run PASS"
+            "CHECK: network_released PASS"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "still here"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # The real one started again: a program's sockets are gone with the first,
+    # and what it opens then is as good as ever.
+    forever95_add_qemu_test(
+        NAME winsock.sockets_restart
+        APP "${FOREVER95_APP_SOCKETS_FIXTURE}"
+        ARGS "/restart"
+        SYSTEM network_alone
+        LABELS "component;net;winsock;win32"
+        EXPECT
+            "CHECK: network_offered PASS"
+            "CHECK: sockets_restart PASS"
+            "CHECK: sockets_stack_balance PASS"
+            "CHECK: network_after_run PASS"
+            "CHECK: network_released PASS"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "the network stack"
+            "COMPONENT: tcpip failed"
             "APP: fault"
             "USER_EXCEPTION:"
             "PANIC:")

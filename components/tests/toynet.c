@@ -41,6 +41,7 @@ uintptr_t spare_region;
 static bool served;
 static bool dying;
 static bool kept[NET_SLOTS];
+static uint32_t opened;
 
 static NetRegion *region(void)
 {
@@ -78,8 +79,11 @@ static void answer(NetSlot *slot)
     for (uint32_t i = 0; i < slot->data_length; i++) {
         data[i] = toynet_byte(i, slot->arguments[1]);
     }
-    slot->results[0] = slot->data_length;
+    slot->results[0] = slot->op == NET_OP_OPEN ? TOYNET_FIRST + opened++ : slot->data_length;
     slot->results[1] = slot->sequence;
+    if (slot->op == NET_OP_CLOSE) {
+        say("closed ", slot->socket);
+    }
     slot->error = 0;
     THREAD_MEMORY_RELEASE();
     slot->state = NET_SLOT_ANSWERED;
@@ -138,9 +142,19 @@ static void answer_kept(void)
     }
 }
 
+static uint32_t what_to_do(const NetSlot *slot)
+{
+    if (slot->op == NET_OP_STATUS) {
+        return slot->arguments[0];
+    }
+
+    return slot->op == NET_OP_OPEN && slot->arguments[1] == TOYNET_KIND_LATE ? TOYNET_LATE
+                                                                             : TOYNET_ANSWER;
+}
+
 static void take(NetSlot *slot)
 {
-    uint32_t what = slot->op == NET_OP_STATUS ? slot->arguments[0] : TOYNET_ANSWER;
+    uint32_t what = what_to_do(slot);
 
     switch (what) {
     case TOYNET_HOLD:

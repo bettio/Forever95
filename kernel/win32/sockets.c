@@ -1,0 +1,137 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#include "sockets.h"
+
+#include "net_client.h"
+#include "physmap.h"
+
+static PhysAllocator *memory;
+
+static void *take_page(void)
+{
+    PhysRange page;
+
+    if (phys_allocate_aligned_range(memory, SOCKET_PAGE_SIZE, PHYS_FRAME_SIZE, &page) != PhysOk) {
+        return NULL;
+    }
+
+    return phys_to_virt(page.base);
+}
+
+static void give_page(void *page)
+{
+    PhysRange range = {virt_to_phys_kernel_direct(page), SOCKET_PAGE_SIZE};
+
+    (void) phys_release_range(memory, range);
+}
+
+static const SocketPages pages = {take_page, give_page};
+static SocketTable table = {.pages = &pages};
+
+/* Those the network process has not been asked to close yet, for want of room. */
+static Socket *closing;
+
+void sockets_use(PhysAllocator *allocator)
+{
+    memory = allocator;
+}
+
+Socket *socket_new(void)
+{
+    return socket_table_take(&table);
+}
+
+void socket_made(Socket *socket, uint32_t number)
+{
+    socket->number = number;
+}
+
+void socket_drop(Socket *socket)
+{
+    if (socket->number == 0) {
+        socket_table_give(&table, socket);
+        return;
+    }
+    socket->next_closing = closing;
+    closing = socket;
+    sockets_close_left();
+}
+
+void socket_hold(Socket *socket)
+{
+    socket->handles++;
+}
+
+void socket_release(Socket *socket)
+{
+    if (--socket->handles == 0) {
+        socket_drop(socket);
+    }
+}
+
+Socket *sockets_find(uint32_t owner)
+{
+    return socket_table_find(&table, owner);
+}
+
+void sockets_told(uint32_t owner, const NetReport *report)
+{
+    Socket *socket = socket_table_find(&table, owner);
+
+    if (socket != NULL) {
+        net_link_learn(&socket->known, report);
+    }
+}
+
+void sockets_answered_nobody(uint32_t owner, const NetAnswer *answer)
+{
+    Socket *socket = socket_table_find(&table, owner);
+
+    if (socket == NULL) {
+        return;
+    }
+    if (answer->error == 0) {
+        socket_made(socket, answer->results[0]);
+    }
+    socket_drop(socket);
+}
+
+void sockets_close_left(void)
+{
+    while (closing != NULL && net_client_tell(NET_OP_CLOSE, closing->number)) {
+        Socket *asked = closing;
+
+        closing = asked->next_closing;
+        socket_table_give(&table, asked);
+    }
+}
+
+void sockets_server_ended(void)
+{
+    uint32_t owner = 0;
+    Socket *socket;
+
+    closing = NULL;
+    while ((socket = socket_table_next(&table, owner)) != NULL) {
+        owner = socket->owner;
+        if (socket->handles == 0) {
+            socket_table_give(&table, socket);
+            continue;
+        }
+        socket->number = 0;
+        socket->dead = true;
+        socket->known = (NetReport) {.stamp = 1,
+                                     .state = NET_STATE_FAILED | NET_STATE_ENDED |
+                                              NET_STATE_READABLE | NET_STATE_WRITABLE,
+                                     .error = NET_ERROR_DOWN};
+    }
+}
+
+uint32_t sockets_live(void)
+{
+    return table.live;
+}

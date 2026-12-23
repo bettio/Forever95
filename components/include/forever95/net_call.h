@@ -24,6 +24,12 @@
  * One request of the network process's, a NetAsk: it is answered at once, as
  * net_protocol.h has it, and what cannot be done yet is
  * NET_ERROR_WOULD_BLOCK here too.
+ *
+ * A socket is a handle of the program's, and so is a name being looked up:
+ * NET_OP_OPEN, NET_OP_ACCEPT and NET_OP_LOOK_UP answer with a new one in
+ * results[0], every other operation is asked of one. A program may copy such a
+ * handle, or a child inherit it, and CloseHandle closes it, as NET_OP_CLOSE
+ * does for a socket alone.
  */
 #define NET_CALL_ASK 0U
 
@@ -38,7 +44,8 @@ typedef struct
 {
     /* A NET_OP_* and what it takes. */
     uint32_t op;
-    uint32_t arguments[NET_ARGUMENTS - 1U];
+    uint32_t socket;
+    uint32_t arguments[NET_ARGUMENT_OWNER];
     /* Asked with, or answered with. */
     NetAddress address;
     /* The bytes that go with the request, or room for those that come back, and how many. */

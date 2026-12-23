@@ -77,6 +77,14 @@ uint8_t *net_client_room_bytes(uint32_t room);
 bool net_client_ask(uint32_t room, const NetRequest *request, NetAnswer *answer);
 
 /**
+ * @brief Ask something of a socket that nobody waits for the answer of
+ *
+ * @param socket The process's number for it
+ * @return false when there is no room to ask now
+ */
+bool net_client_tell(uint32_t op, uint32_t socket);
+
+/**
  * @brief Give the running thread's room back
  */
 void net_client_give_room(uint32_t room);

@@ -26,6 +26,11 @@
 
 #define TOYNET_LATE_MS 300U
 
+/* A NET_OP_OPEN of this kind is late too. The sockets it makes have numbers from TOYNET_FIRST on,
+ * and it tells of each one it closes. */
+#define TOYNET_KIND_LATE 100U
+#define TOYNET_FIRST 4701U
+
 /* The error a lie is told with, which is none of the protocol's. */
 #define TOYNET_LIE_ERROR 0xDEADU
 
