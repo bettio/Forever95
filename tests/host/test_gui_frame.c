@@ -454,6 +454,7 @@ static void test_minmax_work_area(void)
     RECT inset = {100, 50, 600, 400};
     MINMAXINFO whole = gui_frame_minmax(WS_OVERLAPPEDWINDOW, screen);
     MINMAXINFO bar = gui_frame_minmax(WS_OVERLAPPEDWINDOW, above_bar);
+    MINMAXINFO icon = gui_frame_minmax(WS_OVERLAPPEDWINDOW | WS_MINIMIZE, screen);
     MINMAXINFO dialog = gui_frame_minmax(WS_DIALOG_CAPTION, inset);
 
     host_expect("the screen: 648x488 at -4,-4",
@@ -465,6 +466,9 @@ static void test_minmax_work_area(void)
     host_expect("a dialog frame in an inset area: 506x356 at 97,47",
                 dialog.ptMaxSize.x == 506 && dialog.ptMaxSize.y == 356 &&
                     dialog.ptMaxPosition.x == 97 && dialog.ptMaxPosition.y == 47);
+    host_expect("an icon opened maximized is as large as any window with its frame",
+                icon.ptMaxSize.x == 648 && icon.ptMaxSize.y == 488 && icon.ptMaxPosition.x == -4 &&
+                    icon.ptMaxPosition.y == -4);
     host_expect("the track limits are the screen's",
                 bar.ptMaxTrackSize.x == whole.ptMaxTrackSize.x &&
                     bar.ptMaxTrackSize.y == whole.ptMaxTrackSize.y &&

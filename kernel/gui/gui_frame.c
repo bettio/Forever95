@@ -161,7 +161,7 @@ RECT gui_frame_default_window(uint32_t nth, RECT work_area)
 
 MINMAXINFO gui_frame_minmax(uint32_t style, RECT work_area)
 {
-    int32_t frame = gui_frame_width(style);
+    int32_t frame = gui_frame_width(style & ~WS_MINIMIZE);
     MINMAXINFO limits = {
         .ptMaxSize = {work_area.right - work_area.left + 2 * frame,
                       work_area.bottom - work_area.top + 2 * frame},

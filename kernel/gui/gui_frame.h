@@ -159,11 +159,12 @@ RECT gui_frame_default_window(uint32_t nth, RECT work_area);
  * @brief What WM_GETMINMAXINFO proposes for a style
  *
  * Maximized, the frame lies just off the screen, so the maximized size and
- * position follow the frame's width (Q15NCWIN: 648x488 at -4,-4 for a
- * sizing frame, 646x486 at -3,-3 for a dialog frame). The track limits do
- * not. It is the work area that is filled, not the screen: with a 28-pixel
- * taskbar Windows 95 maximized to 648x460 (the reference machine's first
- * runs), its 640x452 work area and the frame.
+ * position follow the frame's width (Q15NCWIN: 648x488 at -4,-4 for a sizing
+ * frame, 646x486 at -3,-3 for a dialog frame). The track limits do not. It is
+ * the work area that is filled, not the screen: with a 28-pixel taskbar
+ * Windows 95 maximized to 648x460 (the reference machine's first runs), its
+ * 640x452 work area and the frame. An icon's own frame is thinner, and counts
+ * for nothing here: it is opened with its window's (PROVISIONAL).
  */
 MINMAXINFO gui_frame_minmax(uint32_t style, RECT work_area);
 
