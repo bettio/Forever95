@@ -107,6 +107,7 @@ DOS/32 Advanced DOS Extender technology."
 | `RICHED32.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` | `local/sys/RICHED32.DLL` |
 | `MFC42.DLL` | the Visual C++ 6.0 runtime package's (`VC6RedistSetup_deu.exe`), 6.0.8665.0 | `local/sys/MFC42.DLL` |
 | `MSVCRT.DLL` | the Windows Media Player 6.4 installer's (`wmp64.exe`), 5.00.7128 | `local/sys/MSVCRT.DLL` |
+| `MSACM32.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` | `local/sys/MSACM32.DLL` |
 | `WRITE.EXE` | Windows 95, `C:\WINDOWS` | `local/apps/WRITE.EXE` |
 | `WRITE32.WPC` | Windows 95's Write converter, `C:\Program Files\Accessories` | `local/wordpad-survey/WRITE32.WPC` |
 | `EDIT.COM`, `EDIT.HLP`, `MORE.COM`, `CHOICE.COM`, `ATTRIB.EXE` | Windows 95, `C:\WINDOWS\COMMAND` | `local/dos/win95/` |
@@ -161,7 +162,7 @@ mkdir -p local/sys local/apps/nt4 local/dos/win95 local/dos/extenders local/w16/
 W95=win95.img@@32256
 mcopy -n -i $W95 ::/WINDOWS/CALC.EXE ::/WINDOWS/NOTEPAD.EXE local/
 mcopy -n -i $W95 ::/WINDOWS/SYSTEM/MSVCRT40.DLL ::/WINDOWS/SYSTEM/COMCTL32.DLL local/sys/
-mcopy -n -i $W95 ::/WINDOWS/SYSTEM/MSVCRT20.DLL local/sys/
+mcopy -n -i $W95 ::/WINDOWS/SYSTEM/MSVCRT20.DLL ::/WINDOWS/SYSTEM/MSACM32.DLL local/sys/
 mcopy -n -i $W95 ::/WINDOWS/TASKMAN.EXE ::/WINDOWS/REGEDIT.EXE ::/WINDOWS/WINMINE.EXE local/apps/
 mcopy -n -i $W95 ::/WINDOWS/SOL.EXE ::/WINDOWS/FREECELL.EXE local/apps/
 mcopy -n -i $W95 ::/WINDOWS/SYSTEM/CARDS.DLL local/w16/w95/
@@ -217,6 +218,7 @@ df573d03764e85f4ebc138e26599b7619eeb7515b8f05ef4ff4a630257632ef4  OLEDLG.DLL
 73d1bc415994d52c0b0f6f98f7571ac83a624b466093f730fdd80ef2020819bd  RICHED32.DLL
 ec63a85030c60716acdcf060abfaa95a6a3528631622fa60e7d17fbea2f751f9  MFC42.DLL
 df9f2aab7f7119f214c5d743d961fde4bf324f19011fbbb7e9cf666856fba0ba  MSVCRT.DLL
+c711bca1e7329f26abdcf0e3c055d2f9689c504aeef262bd1fb8bc95017cf751  MSACM32.DLL
 760ae344e6f63ca2efde3fb6151d127003fbe0819e85fed0b218d8c813463aa2  WRITE.EXE
 564345bc94f6e3e7868cbc87b12a4e6f81c5fbf774f4948d1569b3811331bbf6  WRITE32.WPC
 68047c8ede4ee93cf704bdcc5d97caa3d5a5a787726d87cb39d4db9f25fa67a8  EDIT.COM
@@ -246,8 +248,8 @@ de81e783d7d1e668feaab7d67a9e4e09dab5c1661fd2dd59cb86da99885ba24e  apps/nt4/pinba
 ```
 
 COMCTL32.DLL, MSVCRT20.DLL, TASKMAN.EXE, REGEDIT.EXE, MSPAINT.EXE, the four MFC DLLs,
-OLEDLG.DLL, WORDPAD.EXE, RICHED32.DLL, MFC42.DLL, MSVCRT.DLL, the DOS files, winrar200.exe
-and Windows 95's 16-bit games and CARDS.DLL are the exceptions:
+OLEDLG.DLL, WORDPAD.EXE, RICHED32.DLL, MFC42.DLL, MSVCRT.DLL, MSACM32.DLL, the DOS files,
+winrar200.exe and Windows 95's 16-bit games and CARDS.DLL are the exceptions:
 their tests are held to those bytes, and with any others configuring warns and
 leaves them out.
 
@@ -365,7 +367,8 @@ in `C:\WINDOWS\SYSTEM`.
 every program of `local/` that `hand.shell` carries installed in its folders on a C: of 512 MiB
 (`c.img`), and the CD it starts from (`forever95.iso`). It holds Microsoft's files: keep it to
 yourself. Its `C:\WINDOWS\SYSTEM` also has `MFC42.DLL` and `MSVCRT.DLL`, which Windows 95 lacks
-and many programs of its last years count on, their installers included.
+and many programs of its last years count on, their installers included, and Windows 95's own
+`MSACM32.DLL`, through which music players play WAV files.
 No run writes its C:; `run-qemu.sh --d FILE` attaches a disk of your own as D:, raw or
 qcow2, which keeps what is installed on it from run to run and from one release to the next. When
 D: holds a `FOREVER95` folder, Forever95 keeps the registry there instead of in `C:\WINDOWS`, so the

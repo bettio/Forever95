@@ -10269,6 +10269,14 @@ if(FOREVER95_GUI)
             "file WINDOWS\\SYSTEM\\MSVCRT.DLL ${vc6_msvcrt}\n")
         list(APPEND preinstalled_files "${vc6_mfc42}" "${vc6_msvcrt}")
     endif()
+    # Windows 95's Audio Compression Manager, unchanged (local, pinned): a music player hands it
+    # every WAV file, and with no codec installed it still plays the plain ones.
+    forever95_local_binary(w95_msacm32 "sys/MSACM32.DLL"
+        "c711bca1e7329f26abdcf0e3c055d2f9689c504aeef262bd1fb8bc95017cf751")
+    if(w95_msacm32)
+        string(APPEND preinstalled_entries "file WINDOWS\\SYSTEM\\MSACM32.DLL ${w95_msacm32}\n")
+        list(APPEND preinstalled_files "${w95_msacm32}")
+    endif()
     forever95_write_if_changed("${shell_dir}/preinstalled.txt"
         "# The preinstalled machine's C: (ADR-418): hand.shell's programs in their folders\n"
         "# and the Start Menu's shortcuts to them.\n"
