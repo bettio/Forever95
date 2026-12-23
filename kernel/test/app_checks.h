@@ -3521,6 +3521,15 @@
 #define APP_SAVED_BITS_STALE_CARRIED 0x1000
 #define APP_SAVED_BITS_STALE_REVERSED 0x2000
 
+/* gui.saved_bits_controls: a control that draws itself at once under saved bits (ADR-107). */
+#define APP_SAVED_BITS_CONTROLS_STATIC 0x0001
+#define APP_SAVED_BITS_CONTROLS_BUTTON 0x0002
+#define APP_SAVED_BITS_CONTROLS_LISTBOX 0x0004
+#define APP_SAVED_BITS_CONTROLS_COMBOBOX 0x0008
+#define APP_SAVED_BITS_CONTROLS_SCROLLBAR 0x0010
+#define APP_SAVED_BITS_CONTROLS_EDIT 0x0020
+#define APP_SAVED_BITS_CONTROLS_MEMO 0x0040
+
 /* gui.raise_across: a window another process gives the foreground back to, repainted. */
 #define APP_GUI_RAISE_ACTIVE 0x0001
 #define APP_GUI_RAISE_REPAINTED 0x0002

@@ -191,7 +191,7 @@ void user32_scrollbar_redraw(const GuiCall *call, uint32_t hwnd, bool ask)
         return;
     }
 
-    uint32_t hdc = user32_window_dc(call, hwnd);
+    uint32_t hdc = user32_control_dc(call, hwnd);
 
     if (hdc != 0) {
         draw(call, hwnd, hdc, ask);

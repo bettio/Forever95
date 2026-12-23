@@ -839,7 +839,7 @@ static void draw_now(const GuiCall *call, uint32_t hwnd)
         return;
     }
 
-    uint32_t hdc = user32_window_dc(call, hwnd);
+    uint32_t hdc = user32_control_dc(call, hwnd);
 
     if (hdc != 0) {
         draw(call, hwnd, hdc, false);

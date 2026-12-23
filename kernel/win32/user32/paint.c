@@ -1132,6 +1132,18 @@ uint32_t user32_window_dc(const GuiCall *call, uint32_t hwnd)
     return dc != NULL ? dc->hdc : 0;
 }
 
+uint32_t user32_control_dc(const GuiCall *call, uint32_t hwnd)
+{
+    uint32_t hdc = user32_window_dc(call, hwnd);
+    const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
+
+    if (dc != NULL) {
+        user32_dc_drawing(dc, dc->clip);
+    }
+
+    return hdc;
+}
+
 /*
  * WM_ERASEBKGND with a DC over @p area of the client. What is erased is what
  * is owed, rectangle for rectangle and not its box: @p region of the client,

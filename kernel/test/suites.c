@@ -233,6 +233,7 @@
 #define GUI_DEFAULT_PLACE_SUITE "gui.default_place"
 #define GUI_OWN_FRAME_SUITE "gui.own_frame"
 #define GUI_SAVED_BITS_STALE_SUITE "gui.saved_bits_stale"
+#define GUI_SAVED_BITS_CONTROLS_SUITE "gui.saved_bits_controls"
 #define GUI_FIND_WINDOW_EX_SUITE "gui.find_window_ex"
 #define GUI_SHELL_FOLDERS_SUITE "gui.shell_folders"
 #define GUI_FILE_BOX_SUITE "gui.file_box"
@@ -11829,6 +11830,19 @@ static const StatusCheck gui_owed_meanwhile_checks[] = {
 #define GUI_OWED_MEANWHILE_CHECKS_LEN                                                              \
     (sizeof(gui_owed_meanwhile_checks) / sizeof(gui_owed_meanwhile_checks[0]))
 
+static const StatusCheck gui_saved_bits_controls_checks[] = {
+    {"saved_bits_static", APP_SAVED_BITS_CONTROLS_STATIC},
+    {"saved_bits_button", APP_SAVED_BITS_CONTROLS_BUTTON},
+    {"saved_bits_listbox", APP_SAVED_BITS_CONTROLS_LISTBOX},
+    {"saved_bits_combobox", APP_SAVED_BITS_CONTROLS_COMBOBOX},
+    {"saved_bits_scrollbar", APP_SAVED_BITS_CONTROLS_SCROLLBAR},
+    {"saved_bits_edit", APP_SAVED_BITS_CONTROLS_EDIT},
+    {"saved_bits_memo", APP_SAVED_BITS_CONTROLS_MEMO},
+};
+
+#define GUI_SAVED_BITS_CONTROLS_CHECKS_LEN                                                         \
+    (sizeof(gui_saved_bits_controls_checks) / sizeof(gui_saved_bits_controls_checks[0]))
+
 static const StatusCheck gui_early_erase_checks[] = {
     {"early_refused", APP_GUI_EARLY_REFUSED}, {"early_unasked", APP_GUI_EARLY_UNASKED},
     {"early_inside", APP_GUI_EARLY_INSIDE},   {"early_menu", APP_GUI_EARLY_MENU},
@@ -15476,6 +15490,9 @@ void suites_run(const char *name, const SuiteContext *context)
         run_own_frame_checks(context);
     } else if (strcmp(name, GUI_SAVED_BITS_STALE_SUITE) == 0) {
         run_saved_bits_stale_checks(context);
+    } else if (strcmp(name, GUI_SAVED_BITS_CONTROLS_SUITE) == 0) {
+        run_gui_status_checks(context, gui_saved_bits_controls_checks,
+                              GUI_SAVED_BITS_CONTROLS_CHECKS_LEN);
     } else if (strcmp(name, GUI_SHELL_FOLDERS_SUITE) == 0) {
         run_shell_folders_checks(context);
     } else if (strcmp(name, GUI_FILE_BOX_SUITE) == 0) {

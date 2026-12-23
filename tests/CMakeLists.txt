@@ -22191,6 +22191,37 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
         TIMEOUT 30)
 
+    # A control that draws itself at once under such a pop-up, outside any
+    # paint, shows what it drew once the pop-up is gone.
+    forever95_build_pe_fixture(
+        NAME app_gui_saved_bits_controls
+        SOURCE app_gui_saved_bits_controls.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_saved_bits_controls.def gdi32_saved_bits_controls.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_saved_bits_controls_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.saved_bits_controls
+        APP "${gui_saved_bits_controls_fixture}"
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.saved_bits_controls"
+            "CHECK: saved_bits_static PASS"
+            "CHECK: saved_bits_button PASS"
+            "CHECK: saved_bits_listbox PASS"
+            "CHECK: saved_bits_combobox PASS"
+            "CHECK: saved_bits_scrollbar PASS"
+            "CHECK: saved_bits_edit PASS"
+            "CHECK: saved_bits_memo PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Who takes the activation when the active window goes, as Q83ACT
     # measured it: the window active before it, and never the topmost tool
     # window above everything (ADR-215).
