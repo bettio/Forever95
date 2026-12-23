@@ -6,7 +6,7 @@
 
   make_pif.py --out FILE [--shape first|old|new] [--title TEXT] [--program PATH]
               [--directory PATH] [--params TEXT] [--params-386 TEXT]
-              [--close-on-exit] [--no-warning] [--cut SIZE]
+              [--close-on-exit] [--no-warning] [--icon FILE,INDEX] [--cut SIZE]
 
 The file has one of the three shapes a PIF has: "first", the 171h bytes of
 fields every version has; "old", the 545 bytes Windows 3.x wrote, with a 286
@@ -18,7 +18,8 @@ task in the background, both kinds of font with Auto, a toolbar.
 --params goes into the first fields and, where there is a 386 section,
 into it as well, as Windows writes them; --params-386 gives that section
 parameters of its own. --no-warning needs Windows 95's section, which is
-where a window's close is told not to ask. --cut keeps the file's first SIZE
+where a window's close is told not to ask, and --icon does, where the icon a
+shell shows the file by is named. --cut keeps the file's first SIZE
 bytes only: a file too short to be one, for the tests of what reads them.
 """
 
@@ -46,6 +47,8 @@ SIZE_386 = 0x68
 SIZE_WINDOW = 0x1AC
 
 PARAMS_386 = (0x28, 64)
+ICON_FILE = (0x58, 80)
+ICON_INDEX = 0xA8
 TASK_FLAGS = 0xAA
 TASK_BACKGROUND = 0x0002
 TASK_NO_WARNING = 0x0010
@@ -111,8 +114,14 @@ def build(arguments):
         struct.pack_into("<H", image, window + TASK_FLAGS, task)
         struct.pack_into("<H", image, window + FONT_FLAGS, FONT_ANY_AUTO)
         struct.pack_into("<H", image, window + TOOLBAR_FLAGS, TOOLBAR_SHOWN_SAVED)
-    elif arguments.no_warning:
-        fail("--no-warning needs Windows 95's shape")
+        if arguments.icon:
+            file, comma, index = arguments.icon.rpartition(",")
+            if not comma or not index.isdigit():
+                fail("--icon is a file, a comma and an index")
+            put_text(image, ICON_FILE, file, at=window)
+            struct.pack_into("<H", image, window + ICON_INDEX, int(index))
+    elif arguments.no_warning or arguments.icon:
+        fail("--no-warning and --icon need Windows 95's shape")
 
     return bytes(image)
 
@@ -128,6 +137,7 @@ def main():
     parser.add_argument("--params-386")
     parser.add_argument("--close-on-exit", action="store_true")
     parser.add_argument("--no-warning", action="store_true")
+    parser.add_argument("--icon")
     parser.add_argument("--cut", type=int)
     arguments = parser.parse_args()
 

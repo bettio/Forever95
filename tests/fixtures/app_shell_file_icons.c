@@ -22,6 +22,8 @@
 #define SHGFI_ICON 0x00000100U
 #define SHGFI_DISPLAYNAME 0x00000200U
 #define SHGFI_TYPENAME 0x00000400U
+#define SHGFI_ATTRIBUTES 0x00000800U
+#define SFGAO_LINK 0x00010000UL
 #define SHGFI_USEFILEATTRIBUTES 0x00000010U
 
 #define GENERIC_WRITE 0x40000000UL
@@ -156,6 +158,17 @@ static void put_rows(void *icon, int side, int middle, int bottom)
     ReleaseDC(0, screen);
 }
 
+static const char *last_name(const char *path)
+{
+    const char *name = path;
+
+    for (const char *at = path; *at != '\0'; at++) {
+        name = *at == '\\' ? at + 1 : name;
+    }
+
+    return name;
+}
+
 /* A file as the shell shows it, given its attributes or looked up. */
 static void show(const char *path, int given)
 {
@@ -164,19 +177,20 @@ static void show(const char *path, int given)
 
     app_fill(&info, 0, sizeof(info));
     SHGetFileInfoA(path, attributes, &info, sizeof(info),
-                   flags | SHGFI_DISPLAYNAME | SHGFI_TYPENAME | SHGFI_ICON);
-    put(path);
+                   flags | SHGFI_DISPLAYNAME | SHGFI_TYPENAME | SHGFI_ATTRIBUTES | SHGFI_ICON);
+    put(last_name(path));
     put(given ? " given <" : " <");
     put(info.szDisplayName);
     put("> <");
     put(info.szTypeName);
     put("> ");
+    put(!given && (info.dwAttributes & SFGAO_LINK) != 0 ? "link " : "");
     put_number(info.iIcon);
     put_rows(info.hIcon, 32, 14, 30);
     end_line();
     info.hIcon = 0;
     SHGetFileInfoA(path, attributes, &info, sizeof(info), flags | SHGFI_ICON | SHGFI_SMALLICON);
-    put(path);
+    put(last_name(path));
     put(given ? " given small" : " small");
     put_rows(info.hIcon, 16, 6, 14);
     end_line();
@@ -379,11 +393,22 @@ static void programs(void)
     show("C:\\LINKS\\Windows 3 tool.lnk", 0);
 }
 
+/* PIFs, shortcuts by their class: one that names an icon shows it, another a picture of its own. */
+static void pifs(void)
+{
+    show("C:\\PIFS\\PLAIN.PIF", 0);
+    show("C:\\PIFS\\OLD.PIF", 0);
+    show("C:\\PIFS\\NAMED.PIF", 0);
+    show("C:\\PIFS\\GONE.PIF", 0);
+    show("C:\\PIFS\\PLAIN.PIF", 1);
+}
+
 void mainCRTStartup(void)
 {
     CreateDirectoryA("C:\\ICONS", 0);
     icon_files();
     programs();
+    pifs();
 
     ExitProcess(0);
 }

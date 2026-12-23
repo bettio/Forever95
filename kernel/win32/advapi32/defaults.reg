@@ -36,6 +36,17 @@ REGEDIT4
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\batfile]
 @="MS-DOS Batch File"
 
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\.pif]
+@="piffile"
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\piffile]
+@="Shortcut to MS-DOS Program"
+"IsShortcut"=""
+"NeverShowExt"=""
+
+[HKEY_LOCAL_MACHINE\SOFTWARE\Classes\piffile\shell\open\command]
+@="\"%1\" %*"
+
 [HKEY_LOCAL_MACHINE\SOFTWARE\Classes\.dll]
 @="dllfile"
 

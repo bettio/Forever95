@@ -29,12 +29,14 @@ ICONS = ("application", "hand", "question", "exclamation", "asterisk", "winlogo"
 # The shell's own pictures after them, which no IDI_ number names: SHGetFileInfoA's folder, open
 # folder, drive and document, the arrow it lays over a shortcut's, the folder box's My Computer,
 # Recycle Bin, Desktop, Network Neighborhood and full Recycle Bin, the CD-ROM drive, a batch
-# file, a DOS program and a 16-bit Windows one. Windows 95's come from the assets' shell directory
-# where it has them, the project's otherwise.
+# file, a DOS program, a 16-bit Windows one and a program information file. Windows 95's come from
+# the assets' shell directory where it has them, the project's otherwise.
 SHELL_ICONS = ("folder", "folder_open", "drive", "document", "link", "computer", "bin", "desktop",
-               "network", "binfull", "cdrom", "batch", "dos_program", "win16_program")
-# The kinds of program Windows 95 has no picture for: it shows its application's.
-WIN95_APPLICATIONS = ("dos_program", "win16_program")
+               "network", "binfull", "cdrom", "batch", "dos_program", "win16_program", "pif")
+# What Windows 95 shows from elsewhere among the assets: its application's picture for every
+# program, and the MS-DOS logo, a DOS window's own, for a program information file.
+WIN95_ELSEWHERE = {"dos_program": "application.ico", "win16_program": "application.ico",
+                   "pif": "console/console.ico"}
 # In LoadCursorA's order, without IDC_SIZE and IDC_ICON, which Windows 95 answers NULL for.
 CURSORS = ("arrow", "ibeam", "wait", "cross", "up", "sizenwse", "sizenesw", "sizewe", "sizens",
            "sizeall", "no", "appstart", "help")
@@ -316,8 +318,8 @@ def main():
     icons = []
     for name in ICONS + SHELL_ICONS:
         shell_file = f"{args.win95}/shell/{name}.ico" if args.win95 else None
-        if args.win95 and name in WIN95_APPLICATIONS:
-            shell_file = f"{args.win95}/application.ico"
+        if args.win95 and name in WIN95_ELSEWHERE:
+            shell_file = f"{args.win95}/{WIN95_ELSEWHERE[name]}"
         if name in SHELL_ICONS and not (shell_file and os.path.exists(shell_file)):
             large = icon_from_art(f"{args.art}/icons/{name}.txt", 32)
             small = icon_from_art(f"{args.art}/icons/{name}16.txt", 16)

@@ -10,6 +10,7 @@
 
 #include "shell32.h"
 
+#include "../../../programs/vmhost/include/pif.h"
 #include "classify.h"
 #include "file.h"
 #include "gui_gateway.h"
@@ -308,6 +309,11 @@ static void type_name(const InfoTarget *target, char *out, size_t size)
     out[at] = '\0';
 }
 
+static bool is_pif(const InfoTarget *target)
+{
+    return target->kind == InfoFile && strcmp(target->class_name, "piffile") == 0;
+}
+
 /* SHELL32's index for a drive's, a folder's or a document's own picture, and its picture here. */
 static int32_t shell_index(const InfoTarget *target, uint32_t flags, uint32_t *picture_out)
 {
@@ -332,6 +338,14 @@ static int32_t shell_index(const InfoTarget *target, uint32_t flags, uint32_t *p
      */
     if (target->kind == InfoFile && strcmp(target->class_name, "batfile") == 0) {
         *picture_out = GfxIconBatch;
+        return SHELL_INDEX_DOCUMENT;
+    }
+    /*
+     * So is a PIF's that names no icon; its index stays the document's (PROVISIONAL: Windows
+     * 95 takes one of PIFMGR.DLL's, at whatever index the system's list has it).
+     */
+    if (is_pif(target)) {
+        *picture_out = GfxIconPif;
         return SHELL_INDEX_DOCUMENT;
     }
     *picture_out = GfxIconDocument;
@@ -401,9 +415,20 @@ static void file_icon_place(const InfoTarget *target, IconPlace *place)
     place->index = index;
 }
 
+/* A shortcut, by its class's mark: Windows 95 marks a .LNK's and a .PIF's. */
 static bool is_link(const InfoTarget *target)
 {
-    return target->kind == InfoFile && strcmp(target->class_name, "lnkfile") == 0;
+    char path[FILE_PATH_MAX];
+    char unused[4];
+    bool marked = false;
+
+    if (target->kind != InfoFile || target->class_name[0] == '\0') {
+        return false;
+    }
+    class_path(path, sizeof(path), target->class_name, "");
+    (void) class_value(path, "IsShortcut", unused, sizeof(unused), &marked);
+
+    return marked;
 }
 
 static bool find_target(const char *path, uint32_t given_attributes, bool use_given, bool names,
@@ -441,6 +466,25 @@ static void link_icon_place(const InfoTarget *link_target, uint32_t flags, IconP
     if (pointed.kind == InfoFile) {
         file_icon_place(&pointed, place);
     }
+}
+
+/*
+ * The icon a PIF names, which only Windows 95's section of one can: PIFMGR.DLL's
+ * by its number, or another file's. The place stays as it is for a PIF that
+ * names none.
+ */
+static void pif_icon_place(const InfoTarget *target, IconPlace *place)
+{
+    ExtractRead read;
+    PifFile pif;
+
+    shell32_extract_read(target->full, &read);
+    if (read.bytes != NULL && pif_read(read.bytes, read.size, &pif) && pif.icon_file[0] != '\0') {
+        memcpy(place->file, pif.icon_file, strlen(pif.icon_file) + 1);
+        place->index = pif.icon_index;
+        place->own = true;
+    }
+    shell32_extract_done(&read);
 }
 
 /*
@@ -668,7 +712,8 @@ static DWORD exe_type(const ExtractRead *read)
  *
  * A shortcut's picture is the icon it names, else its target's, with
  * SHELL32's arrow at its bottom left, and SHGFI_LINKOVERLAY lays the arrow
- * over any picture (85:258-259, 334-335, 373-374). The index of an icon that
+ * over any picture (85:258-259, 334-335, 373-374). A PIF is a shortcut to a
+ * DOS program, whose own picture it does not take. The index of an icon that
  * was found is its place in its file, where Windows 95 answers the system
  * image list's; of any other picture, SHELL32's.
  *
@@ -739,7 +784,9 @@ DWORD WINAPI sh32_SHGetFileInfoA(const char *pszPath, DWORD dwFileAttributes, vo
     if (target.kind == InfoFile) {
         file_icon_place(&target, &place);
     }
-    if (linked) {
+    if (linked && is_pif(&target)) {
+        pif_icon_place(&target, &place);
+    } else if (linked) {
         link_icon_place(&target, uFlags, &place);
     }
     if (use_given) {

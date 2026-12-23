@@ -14146,10 +14146,10 @@ if(FOREVER95_GUI)
     # configuration) is not here.
     forever95_add_w95t_test(Q58REG
         "25534d2f39194a346a0f01165712a8e17a3c21019a0fd0fe853685409f5c9100"
-        REPLACE "|f=hkcr|r=0|err=61453|sub=327|val=0" "|f=hkcr|r=0|err=61453|sub=24|val=0"
+        REPLACE "|f=hkcr|r=0|err=61453|sub=327|val=0" "|f=hkcr|r=0|err=61453|sub=26|val=0"
                 "|f=hkcr|msub=51|" "|f=hkcr|msub=14|"
                 "|f=lm_classes|r=0|err=61453|sub=327|val=0"
-                "|f=lm_classes|r=0|err=61453|sub=24|val=0"
+                "|f=lm_classes|r=0|err=61453|sub=26|val=0"
                 "|f=lm_classes|msub=51|" "|f=lm_classes|msub=14|"
                 "|f=hkcc|r=0|err=61453|sub=3|val=1" "|f=hkcc|r=0|err=61453|sub=3|val=0"
                 "|f=hkcc|msub=8|mcls=0|mname=12|mdata=4" "|f=hkcc|msub=8|mcls=0|mname=0|mdata=0"
@@ -25237,8 +25237,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # says. A program with no icon of its own shows what runs it, by its bytes
     # and not its name: DOS, the 16-bit host or neither, a shortcut to it the
     # same with the arrow; given its attributes alone, one picture for all, as
-    # on Windows 95. The pictures are ours, which a build with Windows 95's has
-    # not.
+    # on Windows 95. A PIF is a shortcut by its class, and shows the icon it
+    # names where that is there, else a picture of its own. The pictures are
+    # ours, which a build with Windows 95's has not.
     if(NOT FOREVER95_WIN95_ASSETS)
         forever95_build_pe_fixture(
             NAME app_shell_file_icons
@@ -25289,22 +25290,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         shown_rows(dos_shown dos_program)
         shown_rows(win16_shown win16_program)
         shown_rows(program_shown application)
-        # The arrow's square over the picture's bottom left, 11 pixels of row 30 and 7 of row 14.
-        foreach(kind IN ITEMS dos win16)
+        shown_rows(pif_shown pif)
+        # The arrow's square over the picture's bottom left, 11 pixels of row 30.
+        foreach(kind IN ITEMS dos win16 pif)
             string(REGEX REPLACE " ([^ ]*) ..........." " \\1 #ooooooooo#" ${kind}_link_shown
                                  "${${kind}_shown}")
         endforeach()
 
+        forever95_build_pif(NAME icons/PLAIN OUT_VARIABLE icon_pif_plain
+            ARGS --program TOOL.COM)
+        forever95_build_pif(NAME icons/OLD OUT_VARIABLE icon_pif_old
+            ARGS --shape old --program TOOL.COM)
+        forever95_build_pif(NAME icons/NAMED OUT_VARIABLE icon_pif_named
+            ARGS --program TOOL.COM --icon "C:\\ICONS\\SUN.ICO,0")
+        forever95_build_pif(NAME icons/GONE OUT_VARIABLE icon_pif_gone
+            ARGS --program TOOL.COM --icon "PIFMGR.DLL,12")
         set(file_icons_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/file_icons.txt")
         forever95_write_if_changed("${file_icons_manifest}"
             "dir WINDOWS\ndir WINDOWS\\SYSTEM\ndir ICONS\ndir LINKS\n"
             "file ICONS\\TOOL.COM ${CMAKE_CURRENT_SOURCE_DIR}/disks/empty.txt\n"
             "file ICONS\\WIN16.EXE ${CMAKE_CURRENT_SOURCE_DIR}/disks/empty.txt\n"
             "link \"LINKS\\Dos tool.lnk\" ICONS\\TOOL.COM\n"
-            "link \"LINKS\\Windows 3 tool.lnk\" ICONS\\WIN16.EXE\n")
+            "link \"LINKS\\Windows 3 tool.lnk\" ICONS\\WIN16.EXE\n"
+            "dir PIFS\nfile PIFS\\PLAIN.PIF ${icon_pif_plain}\nfile PIFS\\OLD.PIF ${icon_pif_old}\n"
+            "file PIFS\\NAMED.PIF ${icon_pif_named}\nfile PIFS\\GONE.PIF ${icon_pif_gone}\n")
         forever95_build_disk(
             NAME file_icons
             MANIFEST "${file_icons_manifest}"
+            FILES "${icon_pif_plain}" "${icon_pif_old}" "${icon_pif_named}" "${icon_pif_gone}"
             OUT_VARIABLE file_icons_test_disk)
         forever95_add_qemu_test(
             NAME shell.file_icons
@@ -25316,36 +25329,41 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             LABELS "gui;component"
             EXPECT
                 "CHECK: volume_offered PASS"
-                "APP_STDOUT: C:\\ICONS\\SUN.ICO <Sun> <Icon> 0${box_shown}\r"
-                "APP_STDOUT: C:\\ICONS\\SUN.ICO small .....######..... .....######.....\r"
-                "APP_STDOUT: C:\\ICONS\\HAND.CUR <Hand> <Cursor> 0${box_shown}\r"
-                "APP_STDOUT: C:\\ICONS\\HAND.CUR small .#############.. .#############..\r"
-                "APP_STDOUT: C:\\ICONS\\TEXT.ICO <Text> <Icon> 0${document_shown}\r"
-                "APP_STDOUT: C:\\ICONS\\TEXT.ICO small${document_shown_small}\r"
-                "APP_STDOUT: C:\\ICONS\\CUT.ICO <Cut> <Icon> 0${document_shown}\r"
-                "APP_STDOUT: C:\\ICONS\\CUT.ICO small${document_shown_small}\r"
+                "APP_STDOUT: SUN.ICO <Sun> <Icon> 0${box_shown}\r"
+                "APP_STDOUT: SUN.ICO small .....######..... .....######.....\r"
+                "APP_STDOUT: HAND.CUR <Hand> <Cursor> 0${box_shown}\r"
+                "APP_STDOUT: HAND.CUR small .#############.. .#############..\r"
+                "APP_STDOUT: TEXT.ICO <Text> <Icon> 0${document_shown}\r"
+                "APP_STDOUT: TEXT.ICO small${document_shown_small}\r"
+                "APP_STDOUT: CUT.ICO <Cut> <Icon> 0${document_shown}\r"
+                "APP_STDOUT: CUT.ICO small${document_shown_small}\r"
                 "APP_STDOUT: extracted C:\\ICONS\\SUN.ICO 1 1 1${box_shown}\r"
                 "APP_STDOUT: extracted C:\\ICONS\\SUN.ICO small .....######..... .....######.....\r"
                 "APP_STDOUT: extracted C:\\ICONS\\TEXT.ICO 1 0 a second a number 0 none\r"
-                "APP_STDOUT: C:\\ICONS\\DOS.EXE <Dos> <Application> 2${dos_shown}\r"
-                "APP_STDOUT: C:\\ICONS\\DOS.EXE small${dos_shown_small}\r"
-                "APP_STDOUT: C:\\ICONS\\SWAPPED.EXE <Swapped> <Application> 2${dos_shown}\r"
-                "APP_STDOUT: C:\\ICONS\\EXTENDER.EXE <Extender> <Application> 2${dos_shown}\r"
-                "APP_STDOUT: C:\\ICONS\\TOOL.COM <Tool> <MS-DOS Application> 2${dos_shown}\r"
-                "APP_STDOUT: C:\\ICONS\\TOOL.COM small${dos_shown_small}\r"
-                "APP_STDOUT: C:\\ICONS\\MZ.COM <Mz> <MS-DOS Application> 2${dos_shown}\r"
-                "APP_STDOUT: C:\\ICONS\\WIN16.EXE <Win16> <Application> 2${win16_shown}\r"
-                "APP_STDOUT: C:\\ICONS\\WIN16.EXE small${win16_shown_small}\r"
-                "APP_STDOUT: C:\\ICONS\\WIN16.COM <Win16> <MS-DOS Application> 2${win16_shown}\r"
-                "APP_STDOUT: C:\\ICONS\\WIN32.EXE <Win32> <Application> 2${program_shown}\r"
-                "APP_STDOUT: C:\\ICONS\\WIN32.EXE small${program_shown_small}\r"
-                "APP_STDOUT: C:\\ICONS\\WIN32.COM <Win32> <MS-DOS Application> 2${program_shown}\r"
-                "APP_STDOUT: C:\\ICONS\\EMPTY.EXE <Empty> <Application> 2${program_shown}\r"
-                "APP_STDOUT: C:\\ICONS\\DOS.EXE given <Dos> <Application> 2${program_shown}\r"
-                "APP_STDOUT: C:\\ICONS\\TOOL.COM given <Tool> <MS-DOS Application> 2${program_shown}\r"
-                "APP_STDOUT: C:\\LINKS\\Dos tool.lnk <Dos tool> <Shortcut> 2${dos_link_shown}\r"
-                "APP_STDOUT: C:\\LINKS\\Dos tool.lnk small ooo##oo###oo##o# #ooooo##########\r"
-                "APP_STDOUT: C:\\LINKS\\Windows 3 tool.lnk <Windows 3 tool> <Shortcut> 2${win16_link_shown}\r"
+                "APP_STDOUT: DOS.EXE <Dos> <Application> 2${dos_shown}\r"
+                "APP_STDOUT: DOS.EXE small${dos_shown_small}\r"
+                "APP_STDOUT: SWAPPED.EXE <Swapped> <Application> 2${dos_shown}\r"
+                "APP_STDOUT: EXTENDER.EXE <Extender> <Application> 2${dos_shown}\r"
+                "APP_STDOUT: TOOL.COM <Tool> <MS-DOS Application> 2${dos_shown}\r"
+                "APP_STDOUT: TOOL.COM small${dos_shown_small}\r"
+                "APP_STDOUT: MZ.COM <Mz> <MS-DOS Application> 2${dos_shown}\r"
+                "APP_STDOUT: WIN16.EXE <Win16> <Application> 2${win16_shown}\r"
+                "APP_STDOUT: WIN16.EXE small${win16_shown_small}\r"
+                "APP_STDOUT: WIN16.COM <Win16> <MS-DOS Application> 2${win16_shown}\r"
+                "APP_STDOUT: WIN32.EXE <Win32> <Application> 2${program_shown}\r"
+                "APP_STDOUT: WIN32.EXE small${program_shown_small}\r"
+                "APP_STDOUT: WIN32.COM <Win32> <MS-DOS Application> 2${program_shown}\r"
+                "APP_STDOUT: EMPTY.EXE <Empty> <Application> 2${program_shown}\r"
+                "APP_STDOUT: DOS.EXE given <Dos> <Application> 2${program_shown}\r"
+                "APP_STDOUT: TOOL.COM given <Tool> <MS-DOS Application> 2${program_shown}\r"
+                "APP_STDOUT: Dos tool.lnk <Dos tool> <Shortcut> link 2${dos_link_shown}\r"
+                "APP_STDOUT: Dos tool.lnk small ooo##oo###oo##o# #ooooo##########\r"
+                "APP_STDOUT: Windows 3 tool.lnk <Windows 3 tool> <Shortcut> link 2${win16_link_shown}\r"
+                "APP_STDOUT: PLAIN.PIF <Plain> <Shortcut to MS-DOS Program> link 0${pif_link_shown}\r"
+                "APP_STDOUT: OLD.PIF <Old> <Shortcut to MS-DOS Program> link 0${pif_link_shown}\r"
+                "APP_STDOUT: NAMED.PIF <Named> <Shortcut to MS-DOS Program> link 0 ...##########################... #ooooooooo###################...\r"
+                "APP_STDOUT: GONE.PIF <Gone> <Shortcut to MS-DOS Program> link 0${pif_link_shown}\r"
+                "APP_STDOUT: PLAIN.PIF given <Plain> <Shortcut to MS-DOS Program> 0${pif_shown}\r"
                 "APP_EXIT: 0"
                 "TEST_RESULT: PASS"
             REJECT

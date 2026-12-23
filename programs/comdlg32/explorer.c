@@ -633,7 +633,7 @@ static const char *dot_extension(const char *name)
 /*
  * Whether the files of an extension all show one picture, their class's. A
  * class whose DefaultIcon is "%1" shows each file's own, as a program's does,
- * and a shortcut what it leads to.
+ * a shortcut what it leads to or names, and a .COM what runs it.
  */
 static BOOL one_picture(const char *extension)
 {
@@ -641,7 +641,8 @@ static BOOL one_picture(const char *extension)
     char picture[BOX_PATH];
     LONG size = BOX_PATH - (LONG) sizeof(DEFAULT_ICON_KEY);
 
-    if (lstrcmpiA(extension, ".lnk") == 0) {
+    if (lstrcmpiA(extension, ".lnk") == 0 || lstrcmpiA(extension, ".pif") == 0 ||
+        lstrcmpiA(extension, ".com") == 0) {
         return FALSE;
     }
     if (extension[0] == '\0' || RegQueryValueA(HKEY_CLASSES_ROOT_KEY, extension, key, &size) != 0 ||

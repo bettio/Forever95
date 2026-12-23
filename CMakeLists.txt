@@ -154,7 +154,7 @@ set(FOREVER95_ICON_ART
 # The shell's pictures, which a local build takes from the assets' shell
 # directory where it has them (tools/icon_gen.py).
 foreach(name IN ITEMS folder folder_open drive document link computer bin desktop network binfull
-                      cdrom batch dos_program win16_program)
+                      cdrom batch dos_program win16_program pif)
     list(APPEND FOREVER95_ICON_ART "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/${name}.txt"
          "${CMAKE_SOURCE_DIR}/kernel/gfx/icons/${name}16.txt")
 endforeach()
@@ -549,6 +549,7 @@ if(FOREVER95_GUI)
         kernel/win32/shell32/recycle.c
         kernel/win32/shell32/idlist.c
         kernel/win32/shell32/link_read.c
+        programs/vmhost/pif.c
         kernel/win32/shell32/link_write.c
         kernel/win32/shell32/special.c
         kernel/win32/shell32/recent.c
@@ -625,6 +626,9 @@ if(FOREVER95_GUI)
         kernel/win32/shell32/shell_window.c
         kernel/win32/shell32/change_notify.c
         kernel/win32/user32/animate.c)
+    # The DOS host's reader of a program information file, whose icon SHELL32 shows.
+    set_source_files_properties(programs/vmhost/pif.c PROPERTIES
+        INCLUDE_DIRECTORIES "${CMAKE_SOURCE_DIR}/programs/vmhost/include")
     target_include_directories(forever95_core PUBLIC
         kernel/display
         kernel/gfx

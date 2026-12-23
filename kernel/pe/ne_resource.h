@@ -66,8 +66,9 @@ uint32_t ne_resource_count(const PeResourceSource *source, const PeResourceName 
 /**
  * @brief The name of the resource of a type at @p index, in the table's order
  *
- * The table's order is the order a linker wrote, which Windows 95's shell is
- * taken to follow for an icon's index (PROVISIONAL: unmeasured, B8).
+ * The table's order is the order a linker wrote, and the one an icon's index
+ * counts in: the PIF Windows 95 writes for EDIT names PIFMGR.DLL's icon 12,
+ * and the window it opened wore the table's thirteenth, a keyboard (D2).
  *
  * @return PeResourceMissing past the last one
  */

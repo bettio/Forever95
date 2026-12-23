@@ -70,6 +70,8 @@ typedef enum gfx_icon_id_t
     /* A DOS program, and a 16-bit Windows program with no icon of its own (SHGetFileInfoA). */
     GfxIconDosProgram,
     GfxIconWin16Program,
+    /* A program information file that names no icon (SHGetFileInfoA). */
+    GfxIconPif,
     GfxIconCount
 } gfx_icon_id_t;
 
