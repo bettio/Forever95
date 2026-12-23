@@ -25581,6 +25581,17 @@ set_tests_properties(tools.brand_art PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "brand_art: PASS")
 
+# What Forever95 is, in the same words wherever it says so.
+add_test(NAME tools.brand_words
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_brand_words.py"
+            "${CMAKE_SOURCE_DIR}/README.md" "${CMAKE_SOURCE_DIR}/programs/setup/INSTALL.TXT"
+            "${CMAKE_SOURCE_DIR}/programs/setup/dos/setup_about.h"
+            "${CMAKE_SOURCE_DIR}/tools/release/live/README.txt"
+            "${CMAKE_SOURCE_DIR}/tools/release/setup/README.txt")
+set_tests_properties(tools.brand_words PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "brand_words: PASS")
+
 # The font converter's .FON path (ADR-144), held without Windows 95: a
 # committed strike written into an NE file of my own is read back whole.
 add_test(NAME tools.font_table

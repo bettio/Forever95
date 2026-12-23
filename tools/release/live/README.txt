@@ -1,5 +1,9 @@
 Forever95's live CD, from master @COMMIT@
 
+Forever95 is an operating system for DOS and classic Windows applications: a
+modern reinterpretation of Windows 95, on a simple, modern architecture of its
+own.
+
 forever95-live.iso is the release: Forever95 started from its own CD, with
 only Forever95's own programs, its C: in memory. Everything else in this
 folder is for trying it in QEMU.

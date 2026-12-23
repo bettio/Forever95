@@ -1,7 +1,46 @@
 # Forever95
 
-A small i386 kernel that boots and runs unmodified 32-bit Windows 95 programs:
-it loads their PE32 images and answers their KERNEL32, USER32 and GDI32 calls.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="branding/svg/forever95-on-paper.svg">
+  <img src="branding/svg/forever95.svg" alt="The Forever95 ribbon" width="320">
+</picture>
+
+Forever95 is an operating system for DOS and classic Windows applications: a
+modern reinterpretation of Windows 95, on a simple, modern architecture of its
+own.
+
+It runs those programs as they are, each in a process of its own. A small i386
+kernel loads them and answers their KERNEL32, USER32 and GDI32 calls itself.
+The drivers for disks, sound, the display and the network, the file systems and
+the network stack are processes too, outside the kernel.
+
+What runs today:
+
+- Windows 95's own Calculator, Notepad, Paint, WordPad, Registry Editor and
+  Task Manager, and Windows NT 4.0's Minesweeper, FreeCell, Solitaire and 3D
+  Pinball;
+- other 32-bit programs, WinRAR 2.00 and its installer among them, and programs
+  that use DirectDraw and DirectSound;
+- 16-bit Windows programs: Windows 95's Minesweeper, Solitaire and FreeCell, and
+  Acrobat Reader 3.01's installer;
+- DOS programs, in a window: Windows 95's COMMAND.COM with batch files, EDIT,
+  MORE, CHOICE, FIND and SORT;
+- Forever95's own desktop, with folder windows, a taskbar and a Start menu, and
+  a Setup CD that installs it on a PC, together with FreeDOS where the disk is
+  empty.
+
+What does not, yet:
+
+- it has run in QEMU only, never on a real PC. Its drivers are for a PC of the
+  1990s: IDE disks and CD-ROM drives, PS/2 keyboards and mice, the Sound Blaster
+  16, VESA graphics cards and the RTL8139 network card. There are none for USB,
+  SATA's AHCI and NVMe;
+- there is no printing, no TrueType, no MIDI and no sound recording, and
+  programs cannot use the network;
+- DOS programs that need DPMI or XMS do not run.
+
+Forever95 is an independent project: Microsoft has not made, endorsed or
+reviewed it. Windows, Windows NT and MS-DOS are trademarks of Microsoft.
 
 ## Running Windows programs on it
 
@@ -478,7 +517,9 @@ python3 tools/netbsd_sync.py update    # takes it and writes the new digests; th
 
 ## License
 
-Apache-2.0 OR LGPL-2.1-or-later; see `LICENSE` and `LICENSES/`. What is in
+Apache-2.0 OR LGPL-2.1-or-later; see `LICENSE` and `LICENSES/`. The ribbon's
+drawings, in `branding/`, are under it too; `branding/README.md` says how the
+ribbon is shown, and what the licence does not cover. What is in
 `third_party/` has its authors' own licences, which each folder's
 `SOURCE.txt` names; NetBSD's are all in `third_party/netbsd/NOTICES.txt`.
 `tools/notices.py` gathers them all into the `NOTICES.txt` that goes with a

@@ -23,6 +23,7 @@
 
 #include "dos16.h"
 #include "screen.h"
+#include "setup_about.h"
 #include "setup_ini.h"
 #include "setup_paths.h"
 #include "setup_start.h"
@@ -273,8 +274,9 @@ static bool welcome(void)
     uint32_t row;
 
     screen_start("ENTER=Continue  F3=Exit");
-    row = screen_text(4, "Welcome to Setup.\n\nSetup installs Forever95 on this computer, in "
-                         "C:\\WINDOWS, and makes it start whenever the computer starts.");
+    row = screen_text(4, "Welcome to Setup.\n\n" SETUP_ABOUT
+                         "\n\nSetup installs Forever95 on this computer, in C:\\WINDOWS, and makes "
+                         "it start whenever the computer starts.");
     if (setup.windows) {
         row = screen_text(row + 1,
                           "This computer has Windows in C:\\WINDOWS. Forever95 takes over its "
