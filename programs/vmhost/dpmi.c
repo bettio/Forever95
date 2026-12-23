@@ -45,12 +45,17 @@ void dpmi_give(Dpmi *dpmi, void *memory)
     dpmi->os->give(dpmi->os_context, memory);
 }
 
-cpu_next_t dpmi_lost(Dpmi *dpmi)
+cpu_next_t dpmi_ends_by(Dpmi *dpmi, uint8_t vector)
 {
     dpmi->dos->faulted = true;
-    dpmi->dos->fault_vector = STACK_FAULT;
+    dpmi->dos->fault_vector = vector;
 
     return CpuStop;
+}
+
+cpu_next_t dpmi_lost(Dpmi *dpmi)
+{
+    return dpmi_ends_by(dpmi, STACK_FAULT);
 }
 
 void dpmi_start(Dpmi *dpmi, const DpmiOs *os, void *os_context, Dos *dos, DosMemory *memory,
@@ -391,7 +396,8 @@ bool dpmi_halt(Dpmi *dpmi, Vm *vm, GuestRegs *regs, cpu_next_t *next_out)
     } else if (at == DPMI_AT_SWITCH && dpmi->client != NULL) {
         *next_out = dpmi_raw_switch(dpmi, vm, regs);
     } else if (!real) {
-        return dpmi_stub(dpmi, vm, at, regs, next_out);
+        return dpmi_stub(dpmi, vm, at, regs, next_out) ||
+               dpmi_fault_stub(dpmi, vm, at, regs, next_out);
     } else if (at == DPMI_AT_ENTRY) {
         enter_protected(dpmi, vm, regs);
     } else if (at == DPMI_AT_REAL_BREAK || at == DPMI_AT_REAL_CRITICAL) {

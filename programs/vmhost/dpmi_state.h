@@ -153,7 +153,9 @@ typedef enum
     /* Real mode's code that called back: it goes on as the block then says. */
     DpmiLevelCallback,
     /* The mode a raw switch left: nothing returns to it, and the switch back forgets it. */
-    DpmiLevelSwitched
+    DpmiLevelSwitched,
+    /* An exception's handler: the code at fault goes on where the handler's frame then says. */
+    DpmiLevelException
 } dpmi_level_t;
 
 /*
@@ -180,6 +182,9 @@ struct DpmiLevel
 /** @brief @p size zeroed bytes of the host's own, or NULL */
 void *dpmi_take(Dpmi *dpmi, uint32_t size);
 void dpmi_give(Dpmi *dpmi, void *memory);
+
+/** @brief The client's program ends by exception @p vector, where its code is now */
+cpu_next_t dpmi_ends_by(Dpmi *dpmi, uint8_t vector);
 
 /** @brief The client's program ends for want of what the host needed to go on */
 cpu_next_t dpmi_lost(Dpmi *dpmi);
@@ -234,6 +239,10 @@ bool dpmi_enter_mouse(Dpmi *dpmi, Vm *vm, GuestRegs *regs);
 /** @brief The procedure of @p callback entered from real mode, whose code called it */
 bool dpmi_enter_callback(Dpmi *dpmi, Vm *vm, GuestRegs *regs, const DpmiCallback *callback);
 
+/** @brief The client's exception handler entered with its frame; false when there is no room */
+bool dpmi_enter_exception(Dpmi *dpmi, Vm *vm, GuestRegs *regs, DpmiAddress handler,
+                          uint32_t error);
+
 /** @brief 0306h's jump: to the other mode, whose registers are in @p regs's general ones */
 cpu_next_t dpmi_raw_switch(Dpmi *dpmi, Vm *vm, GuestRegs *regs);
 
@@ -257,9 +266,20 @@ void dpmi_handler_set(DpmiClient *client, uint8_t vector, DpmiAddress handler);
 /** @brief The HLT at @p at of the ROM, if it is a vector's stub, served with what is next */
 bool dpmi_stub(Dpmi *dpmi, Vm *vm, uint32_t at, GuestRegs *regs, cpu_next_t *next_out);
 
+/** @brief INT @p vector as the client's code makes it, or an exception handed on as one */
+cpu_next_t dpmi_software(Dpmi *dpmi, Vm *vm, uint8_t vector, GuestRegs *regs);
+
 /** @brief INT 31h's functions 0200h to 0205h, and 0900h to 0902h: whether each did as asked */
 bool dpmi_vectors_call(Dpmi *dpmi, Vm *vm, GuestRegs *regs);
 bool dpmi_flag_call(GuestRegs *regs);
+
+/* Exceptions (dpmi_faults.c). */
+
+/** @brief Exception @p vector of the client's code at @p regs, to its handler or what is without */
+cpu_next_t dpmi_raise(Dpmi *dpmi, Vm *vm, uint8_t vector, uint32_t error, GuestRegs *regs);
+
+/** @brief The HLT at @p at of the ROM, if it is an exception's default handler, served */
+bool dpmi_fault_stub(Dpmi *dpmi, Vm *vm, uint32_t at, GuestRegs *regs, cpu_next_t *next_out);
 
 /* The ways to real mode a client asks for (dpmi_real.c). */
 

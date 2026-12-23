@@ -507,11 +507,13 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi_exec.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi_interrupts.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi_levels.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi_faults.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi_memory.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi_real.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi_segments.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_dpmi.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_dpmi_dos.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_dpmi_faults.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_dpmi_memory.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_dpmi_real.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/appsinf.c"
@@ -578,7 +580,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -1338,6 +1340,8 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
                                 OUT_VARIABLE dos_d3int_program)
     forever95_build_dos_fixture(NAME D3REAL SOURCES d3real.c d3real_a.asm kit/pm_a.asm kit/pm.c
                                 OUT_VARIABLE dos_d3real_program)
+    forever95_build_dos_fixture(NAME D3EXC SOURCES d3exc.c d3exc_a.asm kit/pm_a.asm kit/pm.c
+                                OUT_VARIABLE dos_d3exc_program)
     forever95_build_dos_fixture(NAME D3MEM SOURCES d3mem.c kit/pm_a.asm kit/pm.c
                                 OUT_VARIABLE dos_d3mem_program)
     forever95_build_dos_fixture(NAME D3DOS SOURCES d3dos.c d3dos_a.asm kit/pm_a.asm kit/pm.c
@@ -28431,10 +28435,12 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         # program's switch to protected mode, what it finds there and its end
         # (D3ENTRY), every descriptor service (D3SEL), which handler gets which
         # interrupt, where and with which flags (D3INT), memory of every kind
-        # (D3MEM), and calls into real mode, callbacks out of it and the raw
-        # switch (D3REAL), a 16-bit and a 32-bit client of each. /T leaves out
-        # the lines that hold one host's own numbers. Masked: the upper half of
-        # a 16-bit client's ESP, which means nothing there or here; the size of
+        # (D3MEM), calls into real mode, callbacks out of it and the raw switch
+        # (D3REAL), and the processor's exceptions, to a handler of their own,
+        # an interrupt's or neither, with the instructions that the host passes
+        # (D3EXC), a 16-bit and a 32-bit client of each. /T leaves out the
+        # lines that hold one host's own numbers. Masked: the upper half of a
+        # 16-bit client's ESP, which means nothing there or here; the size of
         # this boot's environment; the aliases' places, where Windows 95
         # skipped a selector half-way: the privilege each asks for is held; and
         # the interrupt flag as PUSHF shows it, on Windows 95 the virtual one,
@@ -28532,6 +28538,33 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "PANIC:"
                     "CPU_EXCEPTION:"
                     "USER_EXCEPTION:")
+            # Masked: the error code of an exception that has none, rubbish on
+            # Windows 95; the selector of one that does, the client's first;
+            # and what 0B00h says to a write to be watched, which is not built:
+            # its exception's lines are left out, and it is the one stub named.
+            forever95_add_runtime_test(
+                NAME run.dpmi_exc${bits}
+                APP "${dos_d3exc_program}"
+                LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+                ARGS "/B:${bits} /T"
+                LABELS "runtime;process;win32"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D3EXC.txt"
+                STDOUT_MASK
+                    "bits=${bits}" "bits=*"
+                    "(vector=0[013456][|]error=)[0-9A-F]+" "\\1*"
+                    "(of=absent[|]vector=0B[|]error=00B)[4C]" "\\1*"
+                    "(:watching[|]).*" "\\1*"
+                EXPECT
+                    "APP: entered"
+                    "DLL_STUB: DOS!INT31.0B00"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
             # Masked: where this boot's DOS memory lies; that a new block is
             # zeros, where Windows 95 left what was there; the reset vector,
             # in the physical ROM a jump and in the DOS box's an INT 19h (D1BIOS);
@@ -28566,6 +28599,56 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "CPU_EXCEPTION:"
                     "USER_EXCEPTION:")
         endforeach()
+        # An exception nobody set a handler for (ADR-341): a divide error has
+        # DOS's own words and end, INT 3 goes through real mode's handler and
+        # on, and any other ends the program.
+        forever95_add_runtime_test(
+            NAME run.dpmi_unhandled_divide
+            APP "${dos_d3exc_program}"
+            LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+            ARGS "/B:32 /U:00"
+            LABELS "runtime;process;win32"
+            EXPECT
+                "APP_STDOUT: Your program caused a divide overflow error."
+                "RUN: exited"
+                "RUN: done"
+            REJECT
+                "DLL_STUB:"
+                "D3EXC:tried"
+                "PANIC:"
+                "CPU_EXCEPTION:"
+                "USER_EXCEPTION:")
+        forever95_add_runtime_test(
+            NAME run.dpmi_unhandled_int3
+            APP "${dos_d3exc_program}"
+            LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+            ARGS "/B:16 /U:02"
+            LABELS "runtime;process;win32"
+            EXPECT
+                "APP_STDOUT: D3EXC:tried|of=int3|came=0|handled=0"
+                "RUN: exited"
+                "APP_EXIT: 9"
+                "RUN: done"
+            REJECT
+                "DLL_STUB:"
+                "PANIC:"
+                "CPU_EXCEPTION:"
+                "USER_EXCEPTION:")
+        forever95_add_runtime_test(
+            NAME run.dpmi_unhandled_ud2
+            APP "${dos_d3exc_program}"
+            LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+            ARGS "/B:32 /U:05"
+            LABELS "runtime;process;win32"
+            EXPECT
+                "USER_EXCEPTION: pid=1 tid=1 raised code=C000001D"
+                "RUN: faulted"
+                "RUN: done"
+            REJECT
+                "DLL_STUB:"
+                "RUN: exited"
+                "PANIC:"
+                "CPU_EXCEPTION:")
 
         # D1ENV and D1ENTC, held to how Windows 95's DOS box started them in
         # D1: the registers EXEC leaves, the PSP, the tail, the environment,

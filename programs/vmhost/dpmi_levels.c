@@ -23,6 +23,21 @@
 #define SEGMENT_LAST 0xFFFFU
 #define PARAGRAPH 16U
 
+/* What an exception's handler finds above its return address, and may change. */
+enum
+{
+    FrameError,
+    FrameIp,
+    FrameCs,
+    FrameFlags,
+    FrameSp,
+    FrameSs,
+    FrameFields
+};
+
+/* The room above that frame: DPMI 1.0 has a longer one there, Windows 95 zeros (D3EXC). */
+#define FRAME_ROOM 32U
+
 uint32_t dpmi_real_vector(Vm *vm, uint8_t vector)
 {
     uint16_t offset = 0;
@@ -147,6 +162,34 @@ void dpmi_stub_answers(const Dpmi *dpmi, Vm *vm, const GuestRegs *regs)
     }
 }
 
+/*
+ * What the handler of the exception that came to @p next leaves: its own
+ * registers, but for those its frame has, which is where its far return left
+ * the stack. A 16-bit client's has the lower halves alone.
+ */
+static bool exception_left(Vm *vm, const GuestRegs *regs, GuestRegs *next)
+{
+    GuestRegs came = *next;
+    uint32_t frame[FrameFields];
+
+    *next = *regs;
+    for (uint32_t at = 0; at < FrameFields; at++) {
+        if (!cpu_pop(vm, next, &frame[at])) {
+            return false;
+        }
+    }
+    next->eip = came.eip;
+    next->esp = came.esp;
+    next->eflags = came.eflags;
+    cpu_answer(vm, &next->eip, frame[FrameIp]);
+    cpu_answer(vm, &next->esp, frame[FrameSp]);
+    cpu_answer(vm, &next->eflags, frame[FrameFlags]);
+    next->cs = (uint16_t) (frame[FrameCs] & DPMI_WORD);
+    next->ss = (uint16_t) (frame[FrameSs] & DPMI_WORD);
+
+    return true;
+}
+
 cpu_next_t dpmi_level_return(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
 {
     DpmiLevel *level = level_returning(dpmi, vm, regs);
@@ -158,8 +201,9 @@ cpu_next_t dpmi_level_return(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
     GuestRegs next = level->regs;
     dpmi_level_t kind = level->kind;
 
-    /* The block is named in the mode the procedure returns from. */
-    if (kind == DpmiLevelCallback && !dpmi_block_take(vm, regs, &next)) {
+    /* What these two leave is read in the mode they return from. */
+    if ((kind == DpmiLevelCallback && !dpmi_block_take(vm, regs, &next)) ||
+        (kind == DpmiLevelException && !exception_left(vm, regs, &next))) {
         return dpmi_lost(dpmi);
     }
     vm->mode = level->mode;
@@ -426,6 +470,28 @@ bool dpmi_enter_mouse(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
     regs->eflags |= CPU_FLAG_INTERRUPT;
 
     return true;
+}
+
+bool dpmi_enter_exception(Dpmi *dpmi, Vm *vm, GuestRegs *regs, DpmiAddress handler,
+                          uint32_t error)
+{
+    uint32_t frame[FrameFields] = {error,     regs->eip, regs->cs, regs->eflags,
+                                   regs->esp, regs->ss};
+
+    if (!handler_push(dpmi, vm, regs, dpmi->client, DpmiLevelException)) {
+        return false;
+    }
+    /* A push without room leaves the stack where it is, so the way back finds none either. */
+    for (uint32_t room = FRAME_ROOM / (vm->wide ? 4U : 2U); room != 0; room--) {
+        (void) cpu_push(vm, regs, 0);
+    }
+    for (uint32_t at = FrameFields; at != 0; at--) {
+        (void) cpu_push(vm, regs, frame[at - 1U]);
+    }
+    dpmi->level->esp = regs->esp;
+    regs->eflags &= ~(uint32_t) (CPU_FLAG_INTERRUPT | CPU_FLAG_TRAP);
+
+    return procedure_enter(dpmi, vm, regs, handler.selector, handler.offset);
 }
 
 /*

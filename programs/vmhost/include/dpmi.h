@@ -97,6 +97,7 @@ bool dpmi_found(const Vm *vm, GuestRegs *regs);
  */
 bool dpmi_interrupt(Dpmi *dpmi, Vm *vm, uint8_t vector, GuestRegs *regs, cpu_next_t *next_out);
 bool dpmi_halt(Dpmi *dpmi, Vm *vm, GuestRegs *regs, cpu_next_t *next_out);
+bool dpmi_fault(Dpmi *dpmi, Vm *vm, const CpuEvent *event, GuestRegs *regs, cpu_next_t *next_out);
 
 /**
  * @brief Interrupt @p vector of the machine's own entered from protected mode

@@ -521,6 +521,8 @@ static void test_dpmi_call_again(void)
 #define DPMI_INTERRUPTED 0x0300U
 #define DPMI_MOVED 0x0400U
 #define DPMI_ROM_MOUSE 0x0225U
+#define DPMI_INVALID 6U
+#define DPMI_FAULT_HANDLER 0x0500U
 
 static Machine machine;
 static DosMouse mouse;
@@ -628,15 +630,23 @@ static void dpmi_step_mouse(Vm *guest, GuestRegs *regs)
     dpmi_step_back(guest, regs);
 }
 
-static void dpmi_step_last(Vm *guest, GuestRegs *regs)
+static void dpmi_step_faults(Vm *guest, GuestRegs *regs)
 {
     dpmi_unchanged(guest, regs, DPMI_MOVED);
+    dpmi.client->faults[DPMI_INVALID].selector = regs->cs;
+    dpmi.client->faults[DPMI_INVALID].offset = DPMI_FAULT_HANDLER;
+}
+
+static void dpmi_step_handler(Vm *guest, GuestRegs *regs)
+{
+    (void) guest;
+    host_expect_u32("the client's own handler", regs->eip, DPMI_FAULT_HANDLER);
 }
 
 /*
  * The host behind the machine: the timer's interrupt and the mouse's call
  * find a client in protected mode, wait while its interrupts are off, and
- * leave it as it was; a fault there is no real-mode handler's.
+ * leave it as it was; a fault there is the client's first.
  */
 static void test_dpmi_machine(void)
 {
@@ -649,7 +659,8 @@ static void test_dpmi_machine(void)
         {CpuStepHalt, {0, 0, 0}, DPMI_AT_RETURN + 1U, dpmi_step_back},
         {CpuStepStopped, {CPU_STOPPED_DEADLINE, 0, 0}, DPMI_MOVED, dpmi_step_moves},
         {CpuStepHalt, {0, 0, 0}, DPMI_AT_RETURN + 1U, dpmi_step_mouse},
-        {CpuStepFault, {0, 0, 0}, DPMI_MOVED, dpmi_step_last},
+        {CpuStepFault, {DPMI_INVALID, 0, 0}, DPMI_MOVED, dpmi_step_faults},
+        {CpuStepFault, {DPMI_INVALID + 2U, 0, 0}, DPMI_FAULT_HANDLER, dpmi_step_handler},
     };
     GuestRegs regs;
 
@@ -671,7 +682,7 @@ static void test_dpmi_machine(void)
     machine.dpmi = &dpmi;
     host_expect("ended by the fault", cpu_run(&vm, &regs));
     host_expect_u32("every step taken", fake.taken, sizeof(steps) / sizeof(steps[0]));
-    host_expect("a divide error is DOS's to end", dos.faulted && dos.fault_vector == 0);
+    host_expect("one with no handler", dos.faulted && dos.fault_vector == DPMI_INVALID + 2U);
 }
 
 /* INT 23h's stub in real mode goes on to the handler the vector had before every switch. */

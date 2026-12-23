@@ -19,6 +19,8 @@
 
 #include "dos_calls.h"
 
+#define BREAKPOINT 3U
+#define OVERFLOW 4U
 #define USER_TICK 0x1CU
 #define DEVICES_END 0x10U
 #define SLAVE_DEVICES 0x70U
@@ -58,7 +60,7 @@ void dpmi_handler_set(DpmiClient *client, uint8_t vector, DpmiAddress handler)
  * off, and nothing but the handler's STI turns it on again: an IRET does not.
  * PROVISIONAL: of these ranges D3INT asked 01h, 03h, 05h and 70h.
  */
-static cpu_next_t software(Dpmi *dpmi, Vm *vm, uint8_t vector, GuestRegs *regs)
+cpu_next_t dpmi_software(Dpmi *dpmi, Vm *vm, uint8_t vector, GuestRegs *regs)
 {
     DpmiAddress handler;
     uint32_t interrupts = regs->eflags & CPU_FLAG_INTERRUPT;
@@ -96,6 +98,9 @@ bool dpmi_stub(Dpmi *dpmi, Vm *vm, uint32_t at, GuestRegs *regs, cpu_next_t *nex
 }
 
 /*
+ * In protected mode INT 3 and INTO are the processor's exceptions 3 and 4,
+ * whichever way they are written, and every other INT is only an interrupt.
+ *
  * In real mode only INT 1Ch is a client's: the BIOS makes it at each tick,
  * and Windows 95 gives it to the protected-mode handler first (D3INT). INT
  * 23h and 24h come there too, by the vectors the host took at the switch.
@@ -103,7 +108,9 @@ bool dpmi_stub(Dpmi *dpmi, Vm *vm, uint32_t at, GuestRegs *regs, cpu_next_t *nex
 bool dpmi_interrupt(Dpmi *dpmi, Vm *vm, uint8_t vector, GuestRegs *regs, cpu_next_t *next_out)
 {
     if (vm->mode == CpuModeProtected) {
-        *next_out = software(dpmi, vm, vector, regs);
+        *next_out = vector == BREAKPOINT || vector == OVERFLOW
+                        ? dpmi_raise(dpmi, vm, vector, 0, regs)
+                        : dpmi_software(dpmi, vm, vector, regs);
         return true;
     }
     if (vector != USER_TICK || dpmi->client == NULL || !dpmi_handled(dpmi->client, vector) ||

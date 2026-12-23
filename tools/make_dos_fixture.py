@@ -32,9 +32,10 @@ import struct
 import subprocess
 import sys
 
-# -fr: no error file beside wherever the build runs; -we: a warning fails it.
+# -fr: no error file beside wherever the build runs; -we: a warning fails it;
+# -fpi87: the coprocessor's instructions as they are, with no emulator's marks.
 C_FLAGS = ["-q", "-bt=dos", "-ms", "-0", "-zl", "-s", "-wx", "-we", "-d0", "-fr"]
-ASM_FLAGS = ["-q", "-fr"]
+ASM_FLAGS = ["-q", "-fr", "-fpi87"]
 
 MZ_SIGNATURES = (b"MZ", b"ZM")
 PARAGRAPH = 16

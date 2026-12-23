@@ -394,12 +394,17 @@ bool machine_break(Vm *vm, GuestRegs *regs)
  * A divide error goes through the vector table, IP at the instruction, as a
  * 386 in real mode takes it: to the program's handler, or to DOS's stub,
  * which DOSHOST answers as Windows 95's DOS box did (ADR-307). Any other
- * fault, and a DPMI client's, is DOS's to decide.
+ * fault is DOS's to decide, but for a DPMI client's in protected mode.
  */
 static cpu_next_t on_fault(Vm *vm, const CpuEvent *event, GuestRegs *regs)
 {
-    if (event->vector == DIVIDE_ERROR && vm->mode == CpuModeReal &&
-        enter_vector(vm, regs, DIVIDE_ERROR)) {
+    Dpmi *dpmi = the_machine->dpmi;
+    cpu_next_t next;
+
+    if (dpmi != NULL && dpmi_fault(dpmi, vm, event, regs, &next)) {
+        return settle(vm, regs, next);
+    }
+    if (event->vector == DIVIDE_ERROR && enter_vector(vm, regs, DIVIDE_ERROR)) {
         return settle(vm, regs, CpuGoOn);
     }
 
