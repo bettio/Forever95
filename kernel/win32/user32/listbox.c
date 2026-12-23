@@ -2479,6 +2479,24 @@ static uint32_t on_key_down(const GuiCall *call, uint32_t hwnd, uint32_t vk)
     return 0;
 }
 
+/* The top item moved to @p top, no further than the last page still fills the box. */
+/* From Wine's LISTBOX_SetTopItem (user32/listbox.c), changed December 2026. */
+static void scroll_rows(const GuiCall *call, uint32_t hwnd, int32_t top)
+{
+    const ListBox *box = box_of(hwnd);
+    int32_t last = box != NULL ? (int32_t) box->list->count - box->list->rows : 0;
+
+    if (top > last) {
+        top = last;
+    }
+    if (top < 0) {
+        top = 0;
+    }
+    if (box != NULL && top != box->list->top) {
+        (void) on_set_top(call, hwnd, top);
+    }
+}
+
 /* From Wine's LISTBOX_HandleVScroll (user32/listbox.c), changed November 2026. */
 static uint32_t on_vscroll(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
 {
@@ -2518,19 +2536,37 @@ static uint32_t on_vscroll(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
         return 0;
     }
 
-    int32_t last = (int32_t) box->list->count - box->list->rows;
-
-    if (top > last) {
-        top = last;
-    }
-    if (top < 0) {
-        top = 0;
-    }
-    if (top != box->list->top) {
-        (void) on_set_top(call, hwnd, top);
-    }
+    scroll_rows(call, hwnd, top);
 
     return 0;
+}
+
+/* The first column shown moved to @p column, in a box of several. */
+static void scroll_columns(const GuiCall *call, uint32_t hwnd, int32_t column)
+{
+    GuiListBox *list = box_of(hwnd)->list;
+    int32_t old_top = list->top;
+
+    gui_listbox_set_column(list, column < 0 ? 0 : column);
+    if (list->top != old_top) {
+        repaint_now(call, hwnd);
+        update_bar(call, hwnd);
+    }
+}
+
+/* A box of one column moved across to @p left, no further than its extent. */
+/* From Wine's LISTBOX_SetHorizontalPos (user32/listbox.c), changed December 2026. */
+static void scroll_across(const GuiCall *call, uint32_t hwnd, int32_t left)
+{
+    GuiListBox *list = box_of(hwnd)->list;
+    int32_t last = list->extent - list->width > 0 ? list->extent - list->width : 0;
+
+    left = left < 0 ? 0 : (left > last ? last : left);
+    if (left != list->left) {
+        list->left = left;
+        repaint_now(call, hwnd);
+        update_bar(call, hwnd);
+    }
 }
 
 /*
@@ -2553,7 +2589,6 @@ static uint32_t on_hscroll(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
 
     if (list->columns) {
         int32_t column = list->top / list->rows;
-        int32_t old_top = list->top;
         int32_t page = whole_columns(list);
 
         switch ((uint32_t) code) {
@@ -2582,16 +2617,11 @@ static uint32_t on_hscroll(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
         default:
             return 0;
         }
-        gui_listbox_set_column(list, column < 0 ? 0 : column);
-        if (list->top != old_top) {
-            repaint_now(call, hwnd);
-            update_bar(call, hwnd);
-        }
+        scroll_columns(call, hwnd, column);
         return 0;
     }
 
     int32_t left = list->left;
-    int32_t last = list->extent - list->width > 0 ? list->extent - list->width : 0;
 
     switch ((uint32_t) code) {
     case GUI_SB_LINEUP:
@@ -2614,19 +2644,54 @@ static uint32_t on_hscroll(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
         left = 0;
         break;
     case GUI_SB_BOTTOM:
-        left = last;
+        left = list->extent;
         break;
     default:
         return 0;
     }
-    left = left < 0 ? 0 : (left > last ? last : left);
-    if (left != list->left) {
-        list->left = left;
-        repaint_now(call, hwnd);
-        update_bar(call, hwnd);
-    }
+    scroll_across(call, hwnd, left);
 
     return 0;
+}
+
+/*
+ * The wheel moves the view and leaves the selection where it is: by items, by
+ * columns where there are several, all that fit at most, or, where a
+ * horizontal bar is all there is, across by characters, two thirds of the
+ * width at most. With no bar the box stays. The answer is 1 whatever moved, so
+ * no parent hears of it (PROVISIONAL).
+ * Introduced in Windows NT 4.0; not in Windows 95.
+ */
+static uint32_t on_wheel(const GuiCall *call, uint32_t hwnd, uint32_t wparam, uint32_t lparam)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    const ListBox *box = box_of(hwnd);
+
+    if (window == NULL || box == NULL) {
+        return 0;
+    }
+
+    const GuiListBox *list = box->list;
+    bool down = (window->style & WS_VSCROLL) != 0;
+    bool across = !down && (window->style & WS_HSCROLL) != 0;
+    int32_t character = system_character_width();
+    int32_t page =
+        down ? list->rows
+             : (list->columns ? whole_columns(list) : list->width / 3 * 2 / character) + 1;
+    int32_t steps;
+
+    if (!user32_wheel_steps(wparam, page, &steps)) {
+        return user32_def_window_proc(call, hwnd, WM_MOUSEWHEEL, wparam, lparam);
+    }
+    if (down) {
+        scroll_rows(call, hwnd, list->top + steps);
+    } else if (across && list->columns) {
+        scroll_columns(call, hwnd, list->top / list->rows + steps);
+    } else if (across) {
+        scroll_across(call, hwnd, list->left + steps * character);
+    }
+
+    return 1;
 }
 
 uint32_t user32_listbox_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,
@@ -2731,6 +2796,8 @@ uint32_t user32_listbox_procedure(const GuiCall *call, uint32_t hwnd, uint32_t m
         return on_vscroll(call, hwnd, wparam);
     case WM_HSCROLL:
         return on_hscroll(call, hwnd, wparam);
+    case WM_MOUSEWHEEL:
+        return on_wheel(call, hwnd, wparam, lparam);
     case LB_SETCOLUMNWIDTH: {
         ListBox *columned = box_of(hwnd);
 

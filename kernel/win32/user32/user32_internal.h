@@ -95,6 +95,8 @@ typedef struct User32Desktop
     GuiPointer pointer;
     /* SPI_SETWHEELSCROLLLINES's: the lines a notch of the wheel scrolls, 0xFFFFFFFF for a page. */
     uint32_t wheel_lines;
+    /* What is short of a notch, for the system's own controls. */
+    int32_t wheel_left;
     /* Where ClipCursor keeps the pointer, when it does. */
     RECT cursor_clip;
     bool cursor_clipped;
@@ -1716,6 +1718,18 @@ void user32_combo_flip(const GuiCall *call, uint32_t combo);
  *        CBN_SELCHANGE that follows leaves the list down
  */
 void user32_combo_keep_open(uint32_t combo);
+
+/**
+ * @brief How far WM_MOUSEWHEEL scrolls one of the system's own controls
+ *
+ * @param wparam The message's
+ * @param page How many steps the control shows
+ * @param[out] steps_out The steps, below 0 for up or left; 0 while the turn
+ *             is short of a notch
+ * @return false while Shift or Ctrl is held: the control does not scroll then,
+ *         and passes the message on (PROVISIONAL)
+ */
+bool user32_wheel_steps(uint32_t wparam, int32_t page, int32_t *steps_out);
 
 /** @brief A combo box's edit, or 0 for CBS_DROPDOWNLIST */
 uint32_t user32_combo_edit(uint32_t combo);

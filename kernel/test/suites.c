@@ -596,6 +596,7 @@
 #define GUI_PEEK_INPUT_SUITE "gui.peek_input"
 #define GUI_WHEEL_SUITE "gui.wheel"
 #define GUI_WHEEL_LINES_SUITE "gui.wheel_lines"
+#define GUI_WHEEL_CONTROLS_SUITE "gui.wheel_controls"
 #define GUI_RESIZE_CHILDREN_SUITE "gui.resize_children"
 #define GUI_MONO_BRUSH_SUITE "gui.mono_brush"
 #define GUI_PAGES_SUITE "gui.pages"
@@ -12737,6 +12738,27 @@ static const StatusCheck gui_wheel_lines_checks[] = {
 #define GUI_WHEEL_LINES_CHECKS_LEN                                                                 \
     (sizeof(gui_wheel_lines_checks) / sizeof(gui_wheel_lines_checks[0]))
 
+static const StatusCheck gui_wheel_controls_checks[] = {
+    {"gui_wheel_controls_memo", APP_GUI_WHEEL_CONTROLS_MEMO},
+    {"gui_wheel_controls_parts", APP_GUI_WHEEL_CONTROLS_PARTS},
+    {"gui_wheel_controls_lines", APP_GUI_WHEEL_CONTROLS_LINES},
+    {"gui_wheel_controls_shift", APP_GUI_WHEEL_CONTROLS_SHIFT},
+    {"gui_wheel_controls_across", APP_GUI_WHEEL_CONTROLS_ACROSS},
+    {"gui_wheel_controls_bare", APP_GUI_WHEEL_CONTROLS_BARE},
+    {"gui_wheel_controls_single", APP_GUI_WHEEL_CONTROLS_SINGLE},
+    {"gui_wheel_controls_list", APP_GUI_WHEEL_CONTROLS_LIST},
+    {"gui_wheel_controls_list_bare", APP_GUI_WHEEL_CONTROLS_LIST_BARE},
+    {"gui_wheel_controls_columns", APP_GUI_WHEEL_CONTROLS_COLUMNS},
+    {"gui_wheel_controls_wide", APP_GUI_WHEEL_CONTROLS_WIDE},
+    {"gui_wheel_controls_combo", APP_GUI_WHEEL_CONTROLS_COMBO},
+    {"gui_wheel_controls_combo_edit", APP_GUI_WHEEL_CONTROLS_COMBO_EDIT},
+    {"gui_wheel_controls_combo_list", APP_GUI_WHEEL_CONTROLS_COMBO_LIST},
+    {"gui_wheel_controls_tree", APP_GUI_WHEEL_CONTROLS_TREE},
+};
+
+#define GUI_WHEEL_CONTROLS_CHECKS_LEN                                                              \
+    (sizeof(gui_wheel_controls_checks) / sizeof(gui_wheel_controls_checks[0]))
+
 static const StatusCheck gui_menu_timers_checks[] = {
     {"gui_menu_timers_inside", APP_GUI_MENU_TIMERS_INSIDE},
     {"gui_menu_timers_idle", APP_GUI_MENU_TIMERS_IDLE},
@@ -16096,6 +16118,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_wheel_checks, GUI_WHEEL_CHECKS_LEN);
     } else if (strcmp(name, GUI_WHEEL_LINES_SUITE) == 0) {
         run_gui_status_checks(context, gui_wheel_lines_checks, GUI_WHEEL_LINES_CHECKS_LEN);
+    } else if (strcmp(name, GUI_WHEEL_CONTROLS_SUITE) == 0) {
+        run_gui_status_checks(context, gui_wheel_controls_checks, GUI_WHEEL_CONTROLS_CHECKS_LEN);
     } else if (strcmp(name, GUI_MENU_TIMERS_SUITE) == 0) {
         run_gui_status_checks(context, gui_menu_timers_checks, GUI_MENU_TIMERS_CHECKS_LEN);
     } else if (strcmp(name, GUI_RESIZE_CHILDREN_SUITE) == 0) {

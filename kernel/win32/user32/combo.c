@@ -1593,6 +1593,40 @@ static bool on_sys_key_down(const GuiCall *call, uint32_t hwnd, uint32_t vk)
 }
 
 /*
+ * The wheel is the list's while the list shows. A closed box goes to the item
+ * before or after, once a notch, as the arrows take it there, but stays with
+ * the extended interface, whose arrows drop the list. The answer is 1 whatever
+ * moved, so no parent hears of it (PROVISIONAL).
+ * Introduced in Windows NT 4.0; not in Windows 95.
+ */
+static uint32_t on_wheel(const GuiCall *call, uint32_t hwnd, uint32_t wparam, uint32_t lparam)
+{
+    const Combo *combo = combo_of(hwnd);
+    int32_t turn = (int16_t) (wparam >> 16);
+    int32_t turned = turn < 0 ? -turn : turn;
+    uint32_t answer = 1;
+
+    if (combo == NULL || (wparam & (MK_SHIFT | MK_CONTROL)) != 0) {
+        return user32_def_window_proc(call, hwnd, WM_MOUSEWHEEL, wparam, lparam);
+    }
+    if (combo->dropped || combo->kind == GUI_CBS_SIMPLE) {
+        user32_send(call, combo->list, WM_MOUSEWHEEL, wparam, lparam, &answer);
+        return answer;
+    }
+
+    for (; turned >= INPUT_WHEEL_NOTCH; turned -= INPUT_WHEEL_NOTCH) {
+        /* What the last step told the program may have changed or ended the box. */
+        combo = combo_of(hwnd);
+        if (combo == NULL || combo->dropped || combo->extended_ui) {
+            break;
+        }
+        user32_send(call, combo->list, WM_KEYDOWN, turn > 0 ? VK_UP : VK_DOWN, 0, NULL);
+    }
+
+    return answer;
+}
+
+/*
  * Enter and Escape are the box's while its list is down, not the dialog's,
  * the box knowing that itself (Q33COMBO, dlgcode: 0x85 for cd_dr's Enter,
  * 0x81 for its Tab and Down).
@@ -2061,6 +2095,8 @@ uint32_t user32_combo_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mes
             return 0;
         }
         return user32_def_window_proc(call, hwnd, message, wparam, lparam);
+    case WM_MOUSEWHEEL:
+        return on_wheel(call, hwnd, wparam, lparam);
     case WM_CHAR: {
         /* CBS_DROPDOWNLIST hands characters to its list as they came (Q33COMBO, letters1). */
         uint32_t answer = 0;

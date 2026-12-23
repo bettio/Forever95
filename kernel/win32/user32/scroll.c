@@ -521,3 +521,16 @@ BOOL WINAPI u32_IsZoomed(DWORD hWnd)
 
     return zoomed;
 }
+
+bool user32_wheel_steps(uint32_t wparam, int32_t page, int32_t *steps_out)
+{
+    User32Desktop *state = user32_desktop();
+
+    if ((wparam & (MK_SHIFT | MK_CONTROL)) != 0) {
+        return false;
+    }
+    *steps_out = gui_wheel_steps(state->wheel_lines, page,
+                                 gui_wheel_notches(&state->wheel_left, (int16_t) (wparam >> 16)));
+
+    return true;
+}

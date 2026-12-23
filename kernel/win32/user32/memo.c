@@ -1982,6 +1982,39 @@ static uint32_t on_scroll(const GuiCall *call, uint32_t hwnd, bool vertical, uin
     return 0;
 }
 
+/*
+ * The wheel scrolls the box by lines, or across by characters where a
+ * horizontal bar is all it has; with no bar it stays. The caret and the
+ * selection stay too, and the answer is 1 whatever moved, so no parent hears
+ * of it (PROVISIONAL).
+ * Introduced in Windows NT 4.0; not in Windows 95.
+ */
+static uint32_t on_wheel(const GuiCall *call, uint32_t hwnd, uint32_t wparam, uint32_t lparam)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    const Memo *memo = memo_of(hwnd);
+
+    if (window == NULL || memo == NULL) {
+        return 0;
+    }
+
+    RECT rect = format_rect(window, memo);
+    bool down = (window->style & WS_VSCROLL) != 0;
+    bool across = !down && (window->style & WS_HSCROLL) != 0;
+    int32_t page =
+        down ? (int32_t) visible_lines(window, memo) : (rect.right - rect.left) / step_width(memo);
+    int32_t steps;
+
+    if (!user32_wheel_steps(wparam, page, &steps)) {
+        return user32_def_window_proc(call, hwnd, WM_MOUSEWHEEL, wparam, lparam);
+    }
+    if (steps != 0 && (down || across)) {
+        (void) on_line_scroll(call, hwnd, down ? 0 : steps, down ? steps : 0);
+    }
+
+    return 1;
+}
+
 static uint32_t handle_message(const GuiCall *call, uint32_t hwnd, uint32_t message,
                                uint32_t wparam, uint32_t lparam);
 
@@ -2070,6 +2103,8 @@ static uint32_t handle_message(const GuiCall *call, uint32_t hwnd, uint32_t mess
     case WM_HSCROLL:
         return on_scroll(call, hwnd, message == WM_VSCROLL, wparam & 0xFFFFU,
                          (int16_t) (wparam >> 16));
+    case WM_MOUSEWHEEL:
+        return on_wheel(call, hwnd, wparam, lparam);
     case EM_SCROLLCARET:
         return on_scroll_caret(call, hwnd);
     case EM_LINESCROLL:

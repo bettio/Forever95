@@ -368,6 +368,30 @@ static void test_turns(void)
                 queue.count == 3 && gui_input_queue_at(&queue, 2)->turn == 32820 - 65536);
 }
 
+/* Parts of a notch add up, and a control scrolls by the setting's lines, a page at most. */
+static void test_wheel_steps(void)
+{
+    int32_t left = 0;
+
+    host_expect_u32("a notch away goes up", (uint32_t) gui_wheel_notches(&left, 120),
+                    (uint32_t) -1);
+    host_expect_u32("two near go down", (uint32_t) gui_wheel_notches(&left, -240), 2);
+    host_expect("nothing is left over", left == 0);
+    host_expect("a part is no notch", gui_wheel_notches(&left, -50) == 0 && left == 50);
+    host_expect("nor two", gui_wheel_notches(&left, -50) == 0 && left == 100);
+    host_expect("three are, and some is left", gui_wheel_notches(&left, -50) == 1 && left == 30);
+    host_expect("the way back uses that up", gui_wheel_notches(&left, 140) == 0 && left == -110);
+    host_expect("and goes on", gui_wheel_notches(&left, 10) == -1 && left == 0);
+
+    host_expect("three lines a notch", gui_wheel_steps(3, 10, 2) == 6);
+    host_expect("and up", gui_wheel_steps(3, 10, -1) == -3);
+    host_expect("a line of the page stays", gui_wheel_steps(3, 3, 1) == 2);
+    host_expect("a page of two moves by one", gui_wheel_steps(3, 2, 1) == 1);
+    host_expect("and so does one of none", gui_wheel_steps(3, 0, 1) == 1);
+    host_expect("a page a notch", gui_wheel_steps(0xFFFFFFFFU, 10, -1) == -9);
+    host_expect("no lines, no steps", gui_wheel_steps(0, 10, 5) == 0);
+}
+
 static GuiInputRecord key_record(uint32_t message, uint32_t vk, uint32_t lparam)
 {
     GuiInputRecord made = {message, 0, 0, 0, 0, vk, lparam, 0};
@@ -479,5 +503,6 @@ void test_gui_input(void)
     test_system_queue_remove();
     test_key_repeats();
     test_turns();
+    test_wheel_steps();
     test_double_click();
 }

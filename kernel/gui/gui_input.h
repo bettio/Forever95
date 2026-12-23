@@ -172,6 +172,28 @@ bool gui_pointer_is_press(uint32_t message);
  */
 bool gui_pointer_is_button(uint32_t message);
 
+/**
+ * @brief How many notches a turn of the wheel makes, with what the turns
+ *        before it left over
+ *
+ * @param left What is short of a notch, kept here from one turn to the next
+ * @param turn The turn, as WM_MOUSEWHEEL has it
+ * @return The notches, the way a scroll bar counts: below 0 away from the hand
+ */
+int32_t gui_wheel_notches(int32_t *left, int32_t turn);
+
+/**
+ * @brief How many steps a control scrolls for @p notches, as Windows NT 4.0's
+ *        do (PROVISIONAL)
+ *
+ * For each one, as many lines as SPI_SETWHEELSCROLLLINES set, but one line
+ * of the page stays in sight, and a page of a line or two still moves by one.
+ *
+ * @param lines The setting: 0 for none, 0xFFFFFFFF for a page
+ * @param page How many steps the control shows
+ */
+int32_t gui_wheel_steps(uint32_t lines, int32_t page, int32_t notches);
+
 /* What GetDoubleClickTime answers on Windows 95 until a program sets another (Q23SCROL). */
 #define GUI_DOUBLE_CLICK_MS 500U
 

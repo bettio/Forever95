@@ -1,0 +1,7 @@
+# The memo scroll program's box, its client at 44,63: a click in its text, at 100,100,
+# gives it the focus. Then the wheel four notches towards the hand, two of them in one
+# report, and one notch back: nine of its 30 lines down.
+move -220 -140
+click left
+wheel -1 -2 -1
+wheel 1

@@ -1255,6 +1255,28 @@ static uint32_t on_scroll(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
 }
 
 /*
+ * The wheel moves the view by items and leaves the caret, answering 1 whatever
+ * moved (PROVISIONAL).
+ * Introduced in Windows NT 4.0; not in Windows 95.
+ */
+static uint32_t on_wheel(const GuiCall *call, uint32_t hwnd, uint32_t wparam, uint32_t lparam)
+{
+    const TreeView *view = tree_of(hwnd);
+    const GuiWindow *window = user32_window(hwnd);
+    int32_t steps;
+
+    if (view == NULL || window == NULL) {
+        return 0;
+    }
+    if (!user32_wheel_steps(wparam, visible_rows(window), &steps)) {
+        return user32_def_window_proc(call, hwnd, WM_MOUSEWHEEL, wparam, lparam);
+    }
+    scroll_to(call, hwnd, (int32_t) view->tree->top + steps);
+
+    return 1;
+}
+
+/*
  * The focus shows the caret's label highlighted; a tree with no caret
  * selects its first visible item as it gains the focus (85R:42, REGEDIT's
  * form: BFFM_SELCHANGED after BFFM_INITIALIZED).
@@ -1355,6 +1377,8 @@ uint32_t user32_tree_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
         return on_press(call, hwnd, lparam, true);
     case WM_VSCROLL:
         return on_scroll(call, hwnd, wparam);
+    case WM_MOUSEWHEEL:
+        return on_wheel(call, hwnd, wparam, lparam);
     case TVM_INSERTITEMA:
         return on_insert(call, hwnd, lparam);
     case TVM_DELETEITEM:

@@ -17930,6 +17930,24 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_EXIT: 0"
         REJECT ${FOREVER95_W95T_REJECT})
 
+    # The same box by the host's own wheel, in reports of one notch and of two:
+    # nine lines down, three a notch.
+    forever95_add_qemu_test(
+        NAME gui.memo_wheel
+        SUITE gui.memo_scroll
+        APP "${memo_scroll_fixture}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/memo_wheel.script"
+        LABELS "gui;input;win32"
+        EXPECT
+            "INPUT_READY:"
+            "GUI_TOP_WINDOW: title=scroll"
+            "GUI_CHILD_SCROLL: id=0000000F v=0,29,6,9 h=0,204,182,0"
+            "CHECK: click_program_exited PASS"
+            "APP_EXIT: 0"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT ${FOREVER95_W95T_REJECT})
+
     # A text box's context menu worked with the host's right button: Select
     # All and Copy, each from the menu a right click opens, a click at the
     # end, then one more right click that leaves the menu open, Undo grayed
@@ -21209,6 +21227,46 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_wheel_lines_set PASS"
             "CHECK: gui_wheel_lines_kept PASS"
             "CHECK: gui_wheel_lines_told PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # What the system's own controls do with the wheel: edit, list and combo
+    # boxes, and the tree of SHBrowseForFolderA's box.
+    forever95_build_pe_fixture(
+        NAME app_gui_wheel_controls
+        SOURCE app_gui_wheel_controls.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_gui_wheel_controls.def shell32_browse.def
+        PROFILE minimal
+        OUT_VARIABLE gui_wheel_controls_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.wheel_controls
+        ALSO_CPU 486
+        APP "${gui_wheel_controls_fixture}"
+        LABELS "gui;win32;input"
+        TIMEOUT 20
+        EXPECT
+            "TEST_BEGIN: gui.wheel_controls"
+            "CHECK: gui_wheel_controls_memo PASS"
+            "CHECK: gui_wheel_controls_parts PASS"
+            "CHECK: gui_wheel_controls_lines PASS"
+            "CHECK: gui_wheel_controls_shift PASS"
+            "CHECK: gui_wheel_controls_across PASS"
+            "CHECK: gui_wheel_controls_bare PASS"
+            "CHECK: gui_wheel_controls_single PASS"
+            "CHECK: gui_wheel_controls_list PASS"
+            "CHECK: gui_wheel_controls_list_bare PASS"
+            "CHECK: gui_wheel_controls_columns PASS"
+            "CHECK: gui_wheel_controls_wide PASS"
+            "CHECK: gui_wheel_controls_combo PASS"
+            "CHECK: gui_wheel_controls_combo_edit PASS"
+            "CHECK: gui_wheel_controls_combo_list PASS"
+            "CHECK: gui_wheel_controls_tree PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
@@ -29148,6 +29206,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(
                 NAME W16SYSM SOURCES sysmodal.c OUT_VARIABLE w16_sysm_program)
             forever95_build_ne_fixture(
+                NAME W16WHEEL SOURCES wheel.c OUT_VARIABLE w16_wheel_program)
+            forever95_build_ne_fixture(
                 NAME W16SYSE SOURCES syserr.c IMPORTS SYSERRORBOX USER OUT_VARIABLE w16_syse_program)
             forever95_build_ne_fixture(
                 NAME W16INT0 SOURCES int0.c int0h.asm OUT_VARIABLE w16_int0_program)
@@ -29876,6 +29936,28 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "APP: entered"
                     "RUN: exited"
                     "APP_EXIT: 19"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # The wheel (ADR-634): a 16-bit program's list box scrolls by it, and
+            # its own window and message loop never see the message.
+            forever95_add_runtime_test(
+                NAME run.w16_wheel
+                APP "${w16_wheel_program}"
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/w16_wheel.script"
+                INPUT_READY "RUN: waiting for input"
+                LABELS "runtime;process;win32;win16;gui;input"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16WHEEL.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 23"
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"

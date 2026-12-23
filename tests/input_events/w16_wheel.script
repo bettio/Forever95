@@ -1,0 +1,6 @@
+# W16WHEEL: its list box has the focus. A notch of the wheel towards the hand scrolls
+# it; F gives the window itself the focus, which knows nothing of the next; Q ends it.
+wheel -1
+tap f
+wheel -1
+tap q

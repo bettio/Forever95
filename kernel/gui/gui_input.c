@@ -196,6 +196,22 @@ void gui_input_queue_remove(GuiInputQueue *queue, uint32_t index)
     queue->count--;
 }
 
+int32_t gui_wheel_notches(int32_t *left, int32_t turn)
+{
+    int32_t sum = *left - turn;
+
+    *left = sum % INPUT_WHEEL_NOTCH;
+
+    return sum / INPUT_WHEEL_NOTCH;
+}
+
+int32_t gui_wheel_steps(uint32_t lines, int32_t page, int32_t notches)
+{
+    uint32_t most = page > 2 ? (uint32_t) page - 1U : 1U;
+
+    return (int32_t) (lines < most ? lines : most) * notches;
+}
+
 static uint32_t double_click_ms = GUI_DOUBLE_CLICK_MS;
 
 uint32_t gui_double_click_time(void)
