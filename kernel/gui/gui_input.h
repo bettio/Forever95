@@ -114,11 +114,6 @@ bool gui_input_queue_push(GuiInputQueue *queue, const GuiInputRecord *record);
 const GuiInputRecord *gui_input_queue_peek(const GuiInputQueue *queue);
 
 /**
- * @brief Drop the record at the front
- */
-void gui_input_queue_pop(GuiInputQueue *queue);
-
-/**
  * @brief The record @p index places behind the front, or NULL
  */
 const GuiInputRecord *gui_input_queue_at(const GuiInputQueue *queue, uint32_t index);
@@ -127,7 +122,8 @@ const GuiInputRecord *gui_input_queue_at(const GuiInputQueue *queue, uint32_t in
  * @brief Take out the record @p index places behind the front, keeping the
  *        others in their order
  *
- * A modal loop takes the pointer's records past keys it leaves for later.
+ * A modal loop takes the pointer's records past keys it leaves for later, and
+ * a filtered look what is behind the records it refuses.
  */
 void gui_input_queue_remove(GuiInputQueue *queue, uint32_t index);
 

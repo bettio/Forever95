@@ -21,6 +21,8 @@
  *   - A press over a disabled window comes to nothing and hides nothing.
  *   - A key is seen, and GetKeyState hears of it only once it is taken; Tab
  *     with Alt down, which switches windows, is no program's to see.
+ *   - What a filter refuses hides nothing behind it, and stays for a look
+ *     that asks for it, in its place.
  * It reports what it found in its exit status (ADR-029).
  */
 
@@ -90,7 +92,9 @@ __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned
 #define WM_NCHITTEST 0x0084U
 #define WM_NCLBUTTONDOWN 0x00A1U
 #define WM_KEYDOWN 0x0100U
+#define WM_KEYUP 0x0101U
 #define WM_SYSKEYDOWN 0x0104U
+#define WM_MOUSEMOVE 0x0200U
 #define WM_LBUTTONDOWN 0x0201U
 #define WM_LBUTTONUP 0x0202U
 #define WM_LBUTTONDBLCLK 0x0203U
@@ -158,12 +162,17 @@ static void pump(void)
     }
 }
 
-/* The pointer brought to a place on the screen, and the move taken. */
-static void go_to(long x, long y)
+static void move_to(long x, long y)
 {
     mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE,
                 ((unsigned long) x * 65536UL + SCREEN_WIDTH - 1) / SCREEN_WIDTH,
                 ((unsigned long) y * 65536UL + SCREEN_HEIGHT - 1) / SCREEN_HEIGHT, 0, 0);
+}
+
+/* The pointer brought to a place on the screen, and the move taken. */
+static void go_to(long x, long y)
+{
+    move_to(x, y);
     pump();
 }
 
@@ -185,12 +194,17 @@ static void let_go(void)
     mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
 }
 
-/* One look, or one message taken: 0 when there is none. */
-static unsigned int peek(MSG *message, unsigned int remove)
+/* One look for messages from one kind to another, or one taken: 0 when there is none. */
+static unsigned int peek_for(MSG *message, unsigned int from, unsigned int to, unsigned int remove)
 {
     app_fill(message, 0, sizeof(*message));
 
-    return PeekMessageA(message, 0, 0, 0, remove) ? message->message : 0;
+    return PeekMessageA(message, 0, from, to, remove) ? message->message : 0;
+}
+
+static unsigned int peek(MSG *message, unsigned int remove)
+{
+    return peek_for(message, 0, 0, remove);
 }
 
 static int is_place(const MSG *message, void *hwnd, unsigned int kind)
@@ -345,6 +359,44 @@ static unsigned long check_keys(void)
     return checks;
 }
 
+/*
+ * Two moves, a key and a click, asked for by their kinds and not in the order
+ * they came in. The button is let go over the bare desktop, and a look for
+ * keys alone passes over that too: once the press has set the capture, the
+ * release is the window's.
+ */
+static unsigned long check_filter(void)
+{
+    MSG message;
+    int ok;
+
+    SetActiveWindow(first);
+    go_to(120, 100);
+    move_to(130, 100);
+    keybd_event('Q', SCAN_Q, 0, 0);
+    press();
+    keybd_event('Q', SCAN_Q, KEYEVENTF_KEYUP, 0);
+    move_to(300, 400);
+    let_go();
+
+    ok = peek_for(&message, WM_KEYDOWN, WM_KEYUP, PM_NOREMOVE) == WM_KEYDOWN &&
+         peek_for(&message, WM_KEYDOWN, WM_KEYUP, PM_REMOVE) == WM_KEYDOWN &&
+         message.wParam == 'Q' &&
+         peek_for(&message, WM_KEYDOWN, WM_KEYUP, PM_REMOVE) == WM_KEYUP &&
+         peek_for(&message, WM_KEYDOWN, WM_KEYUP, PM_REMOVE) == 0 &&
+         peek_for(&message, WM_LBUTTONDOWN, WM_LBUTTONDOWN, PM_REMOVE) == WM_LBUTTONDOWN &&
+         message.hwnd == first;
+    SetCapture(first);
+    ok = ok && peek_for(&message, WM_LBUTTONUP, WM_LBUTTONUP, PM_NOREMOVE) == WM_LBUTTONUP &&
+         peek_for(&message, WM_LBUTTONUP, WM_LBUTTONUP, PM_REMOVE) == WM_LBUTTONUP &&
+         message.hwnd == first && peek(&message, PM_REMOVE) == WM_MOUSEMOVE && message.x == 130 &&
+         peek(&message, PM_REMOVE) == WM_MOUSEMOVE && message.x == 300;
+    ReleaseCapture();
+    pump();
+
+    return ok ? APP_GUI_PEEK_FILTER : 0;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class;
@@ -372,6 +424,7 @@ void mainCRTStartup(void)
         checks |= check_window_again();
         checks |= check_disabled();
         checks |= check_keys();
+        checks |= check_filter();
     }
 
     DestroyWindow(first);

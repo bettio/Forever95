@@ -44,14 +44,6 @@ extern "C" {
  */
 #define GUI_QUEUE_NOTICE_CAPACITY 16U
 
-/*
- * Pointer input routed to the thread's windows and not yet retrieved: each
- * a mouse message in its raw form, the point on the screen, which the thread
- * itself turns into what its window is told (ADR-083). A move after a move
- * to the same window replaces it, as Windows coalesces mouse moves.
- */
-#define GUI_QUEUE_INPUT_CAPACITY 32U
-
 /* Where the ids Windows gives timers without a window start (Q05TIMER). */
 #define GUI_QUEUE_THREAD_TIMER_BASE 0x80U
 
@@ -92,11 +84,6 @@ typedef struct GuiQueue
     uint32_t notice_count;
     /* Notices refused because the queue was full. */
     uint32_t notices_dropped;
-    MSG input[GUI_QUEUE_INPUT_CAPACITY];
-    uint32_t input_head;
-    uint32_t input_count;
-    /* Input refused because the queue was full; the newest is what is lost. */
-    uint32_t input_dropped;
     /* Where the pointer was and when, for the last message the thread retrieved. */
     POINT last_pt;
     uint32_t last_time;
@@ -172,16 +159,6 @@ bool gui_queue_ahead_of_input(const GuiQueue *queue, const GuiFilter *filter);
 bool gui_queue_take_posted(GuiQueue *queue, MSG *out);
 
 /**
- * @brief Queue pointer input for the thread
- *
- * @param input WM_MOUSEMOVE, WM_LBUTTONDOWN or WM_LBUTTONUP, with the window
- *              it was routed to, the point on the screen in pt and lParam,
- *              and the buttons held in wParam
- * @return false when the queue is full
- */
-bool gui_queue_input(GuiQueue *queue, const MSG *input);
-
-/**
  * @brief Ask the thread to quit
  *
  * A quit already asked for and not yet retrieved keeps its code.
@@ -253,17 +230,18 @@ bool gui_queue_paint_pending(const GuiQueue *queue, GuiWindows *windows);
 /**
  * @brief Take the next message the filter allows, without waiting
  *
+ * Input is not among them: it waits in the system's queue, where the caller
+ * looks once gui_queue_ahead_of_input says that nothing comes before it.
+ *
  * @param windows Where a paint is looked for: a visible window of the queue's
  * thread whose update region is not empty
  * @param now The current tick, which timers are measured against
  * @param time What to stamp a synthesized message's time with
  * @param[out] out Receives the message
- * @param[out] input_out Whether it is raw pointer input, still to be made
- * into what the window is told
  * @return false when nothing is there to take
  */
 bool gui_queue_take(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filter, uint32_t now,
-                    uint32_t time, MSG *out, bool *input_out);
+                    uint32_t time, MSG *out);
 
 /**
  * @brief Whether a filter lets a message through
@@ -271,22 +249,9 @@ bool gui_queue_take(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filte
 bool gui_filter_allows(const GuiFilter *filter, uint32_t hwnd, uint32_t message);
 
 /**
- * @brief The oldest input the queue holds, still raw, or NULL
- */
-const MSG *gui_queue_input_front(const GuiQueue *queue);
-
-/**
- * @brief Drop what gui_queue_input_front answers
- */
-void gui_queue_input_drop(GuiQueue *queue);
-
-/**
  * @brief Find what gui_queue_take would take next, and leave it there
  *
- * Input is not looked at: which message it is has to be asked of its window,
- * which the caller does, before the paints and timers this finds.
- *
- * @return false when nothing but input, if anything, is there
+ * @return false when nothing is there to take
  */
 bool gui_queue_look(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filter, uint32_t now,
                     uint32_t time, MSG *out);

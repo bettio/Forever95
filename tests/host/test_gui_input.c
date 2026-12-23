@@ -273,11 +273,11 @@ static void test_system_queue(void)
     host_expect("two moves in a row are one, the later",
                 gui_input_queue_peek(&queue)->message == WM_MOUSEMOVE &&
                     gui_input_queue_peek(&queue)->x == 2);
-    gui_input_queue_pop(&queue);
+    gui_input_queue_remove(&queue, 0);
     host_expect("then the press", gui_input_queue_peek(&queue)->message == WM_LBUTTONDOWN);
-    gui_input_queue_pop(&queue);
+    gui_input_queue_remove(&queue, 0);
     host_expect("a move after a press is its own", gui_input_queue_peek(&queue)->x == 3);
-    gui_input_queue_pop(&queue);
+    gui_input_queue_remove(&queue, 0);
     host_expect("and then nothing", gui_input_queue_peek(&queue) == NULL);
 
     for (uint32_t index = 0; index < GUI_INPUT_QUEUE_CAPACITY + 3; index++) {
@@ -315,7 +315,7 @@ static void test_system_queue_remove(void)
     }
     host_expect("the rest keep their order", ordered);
     gui_input_queue_remove(&queue, 0);
-    host_expect("taking the front is a pop", gui_input_queue_peek(&queue)->x == 2);
+    host_expect("and the next is in front", gui_input_queue_peek(&queue)->x == 2);
 }
 
 static GuiInputRecord key_record(uint32_t message, uint32_t vk, uint32_t lparam)
@@ -354,15 +354,15 @@ static void test_key_repeats(void)
 
     host_expect_u32("three presses are one with a count of 3", gui_input_queue_peek(&queue)->lparam,
                     0x001E0003U);
-    gui_input_queue_pop(&queue);
+    gui_input_queue_remove(&queue, 0);
     host_expect_u32("another key is its own", gui_input_queue_peek(&queue)->vk, 'B');
-    gui_input_queue_pop(&queue);
-    gui_input_queue_pop(&queue);
+    gui_input_queue_remove(&queue, 0);
+    gui_input_queue_remove(&queue, 0);
     host_expect_u32("a release is never merged", gui_input_queue_peek(&queue)->message, WM_KEYUP);
-    gui_input_queue_pop(&queue);
+    gui_input_queue_remove(&queue, 0);
     host_expect_u32("a system press is not merged with a plain one",
                     gui_input_queue_peek(&queue)->lparam, 0x20300001U);
-    gui_input_queue_pop(&queue);
+    gui_input_queue_remove(&queue, 0);
     host_expect_u32("and the plain one after it stays", gui_input_queue_peek(&queue)->lparam,
                     0x40300001U);
 }

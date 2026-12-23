@@ -753,37 +753,37 @@ bool user32_focus_is_settled(const GuiCall *call, uint32_t hwnd);
 /* The window that takes the foreground when the active one @p leaving gives it up, or 0. */
 uint32_t user32_next_active(uint32_t leaving);
 
-/* Take the front of the system's input, if it is for one of the caller's windows. */
-void user32_claim_input(const GuiCall *call, GuiQueue *queue);
-
 /**
- * @brief The QS_ kind of the record at the front of the system's input when
- *        it is for a window of a thread's, or 0
+ * @brief The QS_ kinds of what is at the front of the system's input and for
+ *        a thread's windows, up to the first record that is not
  */
-uint32_t user32_input_waiting_kind(uint32_t tid);
+uint32_t user32_input_waiting_kinds(uint32_t tid);
 
-/* Make raw input into what its window is told, on the window's own thread. */
-bool user32_cook_input(const GuiCall *call, MSG *message);
-
-/* What a look at the input that removes nothing comes to. */
+/* What a look at the system's input comes to. */
 typedef enum
 {
     /* None for the caller, or none its filter lets through. */
     InputLookNothing,
-    /* A message, which is still to be taken. */
+    /* A message. */
     InputLookFound,
-    /* What was in front has gone: the queue is to be looked at again. */
+    /* What was found has come to nothing and gone: the queue is to be looked at again. */
     InputLookAgain
 } input_look_t;
 
 /**
- * @brief The front of the input, if it is for one of the caller's windows, as
- *        the message it will be, left where it is
+ * @brief Take the oldest input the filter lets through, if it is for one of
+ *        the caller's windows, and make it into what the window is told
  *
  * @param[out] out Receives the message when one is found
  */
-input_look_t user32_look_at_input(const GuiCall *call, GuiQueue *queue, const GuiFilter *filter,
-                                  MSG *out);
+input_look_t user32_take_input(const GuiCall *call, const GuiFilter *filter, MSG *out);
+
+/**
+ * @brief What user32_take_input would find, left where it is
+ *
+ * @param[out] out Receives the message when one is found
+ */
+input_look_t user32_look_at_input(const GuiCall *call, const GuiFilter *filter, MSG *out);
 
 /*
  * Post a message to the thread of the window it names, or to the caller's

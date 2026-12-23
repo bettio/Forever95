@@ -163,14 +163,6 @@ const GuiInputRecord *gui_input_queue_peek(const GuiInputQueue *queue)
     return queue->count != 0 ? &queue->records[queue->head] : NULL;
 }
 
-void gui_input_queue_pop(GuiInputQueue *queue)
-{
-    if (queue->count != 0) {
-        queue->head = (queue->head + 1) % GUI_INPUT_QUEUE_CAPACITY;
-        queue->count--;
-    }
-}
-
 const GuiInputRecord *gui_input_queue_at(const GuiInputQueue *queue, uint32_t index)
 {
     if (index >= queue->count) {

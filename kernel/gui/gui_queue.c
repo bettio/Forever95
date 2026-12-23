@@ -34,30 +34,6 @@ bool gui_queue_post(GuiQueue *queue, const MSG *message)
     return true;
 }
 
-bool gui_queue_input(GuiQueue *queue, const MSG *input)
-{
-    if (input->message == WM_MOUSEMOVE && queue->input_count != 0) {
-        uint32_t tail = (queue->input_head + queue->input_count - 1) % GUI_QUEUE_INPUT_CAPACITY;
-
-        if (queue->input[tail].message == WM_MOUSEMOVE && queue->input[tail].hwnd == input->hwnd) {
-            queue->input[tail] = *input;
-            queue->arrived |= QS_MOUSEMOVE;
-            return true;
-        }
-    }
-
-    if (queue->input_count == GUI_QUEUE_INPUT_CAPACITY) {
-        queue->input_dropped++;
-        return false;
-    }
-
-    queue->input[(queue->input_head + queue->input_count) % GUI_QUEUE_INPUT_CAPACITY] = *input;
-    queue->input_count++;
-    queue->arrived |= gui_queue_input_kind(input->message);
-
-    return true;
-}
-
 void gui_queue_quit(GuiQueue *queue, uint32_t code)
 {
     if (!queue->quit) {
@@ -360,45 +336,17 @@ bool gui_queue_ahead_of_input(const GuiQueue *queue, const GuiFilter *filter)
     return queue->quit && in_range(filter, WM_QUIT);
 }
 
-const MSG *gui_queue_input_front(const GuiQueue *queue)
-{
-    return queue->input_count != 0 ? &queue->input[queue->input_head] : NULL;
-}
-
-void gui_queue_input_drop(GuiQueue *queue)
-{
-    if (queue->input_count != 0) {
-        queue->input_head = (queue->input_head + 1) % GUI_QUEUE_INPUT_CAPACITY;
-        queue->input_count--;
-    }
-}
-
-/* Input is taken in order: what the filter passes over waits in front of the rest. */
-static bool take_input(GuiQueue *queue, const GuiFilter *filter, MSG *out)
-{
-    const MSG *oldest = gui_queue_input_front(queue);
-
-    if (oldest == NULL || !allows(filter, oldest->hwnd, oldest->message)) {
-        return false;
-    }
-
-    *out = *oldest;
-    gui_queue_input_drop(queue);
-
-    return true;
-}
-
 /*
  * What is taken comes in Windows 95's order: posted, quit, input, paint, then
- * timers. Looking without removing leaves each where it is, a timer's due
- * time included, and passes over input, which the caller has asked its window
- * about before.
+ * timers. Input is not the thread's until it is taken, so the caller looks
+ * for it in the system's queue before it comes here with nothing posted.
+ * Looking without removing leaves each where it is, a timer's due time
+ * included.
  */
 static bool take(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filter, uint32_t now,
-                 uint32_t time, bool remove, MSG *out, bool *input_out)
+                 uint32_t time, bool remove, MSG *out)
 {
     memset(out, 0, sizeof(*out));
-    *input_out = false;
 
     if (take_posted(queue, filter, remove, out)) {
         return true;
@@ -409,11 +357,6 @@ static bool take(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filter, 
         out->message = WM_QUIT;
         out->wParam = queue->quit_code;
         out->time = time;
-        return true;
-    }
-
-    if (remove && take_input(queue, filter, out)) {
-        *input_out = true;
         return true;
     }
 
@@ -449,17 +392,15 @@ static bool take(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filter, 
 }
 
 bool gui_queue_take(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filter, uint32_t now,
-                    uint32_t time, MSG *out, bool *input_out)
+                    uint32_t time, MSG *out)
 {
-    return take(queue, windows, filter, now, time, true, out, input_out);
+    return take(queue, windows, filter, now, time, true, out);
 }
 
 bool gui_queue_look(GuiQueue *queue, GuiWindows *windows, const GuiFilter *filter, uint32_t now,
                     uint32_t time, MSG *out)
 {
-    bool input;
-
-    return take(queue, windows, filter, now, time, false, out, &input);
+    return take(queue, windows, filter, now, time, false, out);
 }
 
 uint32_t gui_queue_input_kind(uint32_t message)

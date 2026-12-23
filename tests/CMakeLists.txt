@@ -20428,6 +20428,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_peek_disabled PASS"
             "CHECK: gui_peek_key PASS"
             "CHECK: gui_peek_switch PASS"
+            "CHECK: gui_peek_filter PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

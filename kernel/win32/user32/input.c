@@ -266,80 +266,84 @@ void user32_route_input(void)
     user32_caret_blink();
 }
 
-uint32_t user32_input_waiting_kind(uint32_t tid)
+uint32_t user32_input_waiting_kinds(uint32_t tid)
 {
-    const GuiInputRecord *head = gui_input_queue_peek(&user32_desktop()->input);
-    uint32_t message = 0;
+    const GuiInputQueue *input = &user32_desktop()->input;
+    const GuiInputRecord *record;
+    uint32_t kinds = 0;
 
-    if (head == NULL) {
-        return 0;
+    for (uint32_t index = 0; (record = gui_input_queue_at(input, index)) != NULL; index++) {
+        uint32_t message = 0;
+        const GuiWindow *target = target_of(record, &message);
+
+        if (target == NULL || target->owner_tid != tid) {
+            break;
+        }
+        kinds |= gui_queue_input_kind(message);
     }
 
-    const GuiWindow *target = target_of(head, &message);
-
-    return target != NULL && target->owner_tid == tid ? gui_queue_input_kind(message) : 0;
+    return kinds;
 }
 
 /*
- * The front of the system's input as the message it is claimed as, when it is
- * for one of the caller's own windows. One under no window is dropped on the
- * way; one for another thread's waits for that thread, which is woken.
+ * The oldest of the system's input that the filter lets through, as the
+ * message it is claimed as, when it is for one of the caller's own windows;
+ * @p index_out receives its place. What the filter refuses stays where it is
+ * for a look that asks for it, and what is behind it is looked at
+ * (PROVISIONAL): a program that asks for keys alone has them, whatever moves
+ * of the pointer came before. One let through that is under no window is
+ * dropped on the way; one refused is not, since a press in front of it may yet
+ * take the capture and make it a window's. One let through that is another
+ * thread's waits for that thread, which is woken when nothing is in front of
+ * it.
  */
-static bool front_for_caller(const GuiCall *call, MSG *claimed_out)
+static bool next_for_caller(const GuiCall *call, const GuiFilter *filter, uint32_t *index_out,
+                            MSG *claimed_out)
 {
     GuiInputQueue *input = &user32_desktop()->input;
+    const GuiInputRecord *record;
+    uint32_t index = 0;
 
-    for (const GuiInputRecord *head = gui_input_queue_peek(input); head != NULL;
-         head = gui_input_queue_peek(input)) {
+    while ((record = gui_input_queue_at(input, index)) != NULL) {
         uint32_t message = 0;
-        const GuiWindow *target = target_of(head, &message);
+        const GuiWindow *target = target_of(record, &message);
 
-        if (target == NULL) {
-            /* The pointer over the bare desktop shows the desktop's arrow. */
-            if (!gui_keyboard_is_key_message(head->message)) {
-                user32_pointer_on_desktop();
-            }
-            gui_input_queue_pop(input);
+        bool own = target != NULL && target->owner_tid == call->context.tid;
+
+        if (target != NULL && !own && index == 0) {
+            user32_queue_changed(target->owner_tid);
+        }
+        if (!gui_filter_allows(filter, target != NULL ? target->hwnd : 0, message)) {
+            index++;
             continue;
         }
-        if (target->owner_tid != call->context.tid) {
-            user32_queue_changed(target->owner_tid);
+        if (target == NULL) {
+            /* The pointer over the bare desktop shows the desktop's arrow. */
+            if (!gui_keyboard_is_key_message(message)) {
+                user32_pointer_on_desktop();
+            }
+            gui_input_queue_remove(input, index);
+            continue;
+        }
+        if (!own) {
             return false;
         }
 
         MSG claimed = {
-            target->hwnd,           message,    head->keys,
-            pack(head->x, head->y), head->time, {head->x, head->y},
+            target->hwnd,           message, record->keys, pack(record->x, record->y), record->time,
+            {record->x, record->y},
         };
 
         if (gui_keyboard_is_key_message(message)) {
-            claimed.wParam = head->vk;
-            claimed.lParam = head->lparam;
+            claimed.wParam = record->vk;
+            claimed.lParam = record->lparam;
         }
         *claimed_out = claimed;
+        *index_out = index;
         return true;
     }
 
     return false;
-}
-
-/*
- * One record at a time: a thread that takes its record and acts on it, taking
- * the capture say, has done so before the next one is placed (ADR-083).
- */
-void user32_claim_input(const GuiCall *call, GuiQueue *queue)
-{
-    MSG claimed;
-
-    if (queue->input_count != 0 || !front_for_caller(call, &claimed)) {
-        return;
-    }
-
-    gui_lock();
-    (void) gui_queue_input(queue, &claimed);
-    gui_unlock();
-    gui_input_queue_pop(&user32_desktop()->input);
-    wake_head_owner();
 }
 
 /*
@@ -638,7 +642,7 @@ static void give_pointer(MSG *message, const GuiWindow *window, uint32_t hit, bo
  * the non-client one, with the hit test in wParam and the point on the
  * screen.
  */
-bool user32_cook_input(const GuiCall *call, MSG *message)
+static bool cook_input(const GuiCall *call, MSG *message)
 {
     User32Desktop *state = user32_desktop();
     uint32_t hwnd = message->hwnd;
@@ -704,17 +708,21 @@ bool user32_cook_input(const GuiCall *call, MSG *message)
     return true;
 }
 
-/* The caller's oldest input: what it claimed and passed over, else the front of the system's. */
-static bool front_of_input(const GuiCall *call, const GuiQueue *queue, MSG *front_out)
+/*
+ * One record at a time: a thread that takes its record and acts on it, taking
+ * the capture say, has done so before the next one is placed (ADR-083).
+ */
+input_look_t user32_take_input(const GuiCall *call, const GuiFilter *filter, MSG *out)
 {
-    const MSG *claimed = gui_queue_input_front(queue);
+    uint32_t index;
 
-    if (claimed == NULL) {
-        return front_for_caller(call, front_out);
+    if (!next_for_caller(call, filter, &index, out)) {
+        return InputLookNothing;
     }
-    *front_out = *claimed;
+    gui_input_queue_remove(&user32_desktop()->input, index);
+    wake_head_owner();
 
-    return true;
+    return cook_input(call, out) ? InputLookFound : InputLookAgain;
 }
 
 static bool look_at_key(const GuiCall *call, MSG *message)
@@ -764,40 +772,36 @@ static bool look_at_pointer(const GuiCall *call, MSG *message)
  * What would come to nothing is taken at once, or it would hide what is
  * behind it: a key that switches windows, the pointer over a disabled window.
  */
-input_look_t user32_look_at_input(const GuiCall *call, GuiQueue *queue, const GuiFilter *filter,
-                                  MSG *out)
+input_look_t user32_look_at_input(const GuiCall *call, const GuiFilter *filter, MSG *out)
 {
-    MSG front;
+    MSG next;
     MSG still;
+    uint32_t index;
     bool key;
     bool found;
 
-    if (!front_of_input(call, queue, &front) ||
-        !gui_filter_allows(filter, front.hwnd, front.message)) {
+    if (!next_for_caller(call, filter, &index, &next)) {
         return InputLookNothing;
     }
 
-    *out = front;
-    key = gui_keyboard_is_key_message(front.message);
+    *out = next;
+    key = gui_keyboard_is_key_message(next.message);
     found = key ? look_at_key(call, out) : look_at_pointer(call, out);
 
     /* The window that was asked may have taken the record itself, or moved things about. */
-    if (!front_of_input(call, queue, &still) || memcmp(&front, &still, sizeof(front)) != 0) {
+    if (!next_for_caller(call, filter, &index, &still) ||
+        memcmp(&next, &still, sizeof(next)) != 0) {
         return InputLookAgain;
     }
     if (found) {
         return InputLookFound;
     }
 
-    if (gui_queue_input_front(queue) != NULL) {
-        gui_queue_input_drop(queue);
-    } else {
-        gui_input_queue_pop(&user32_desktop()->input);
-    }
+    gui_input_queue_remove(&user32_desktop()->input, index);
     if (key) {
-        (void) user32_cook_input(call, &front);
+        (void) cook_input(call, &next);
     } else {
-        button_state(user32_desktop()->key_state, front.message);
+        button_state(user32_desktop()->key_state, next.message);
         user32_pointer_taken(call);
     }
 

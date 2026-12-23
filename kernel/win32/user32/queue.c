@@ -1058,7 +1058,6 @@ bool user32_take_due_timer(const GuiCall *call, MSG *timer_out)
 {
     GuiQueue *queue = caller_queue(call, false);
     GuiFilter only_timers = {0, WM_TIMER, WM_TIMER};
-    bool raw = false;
     bool taken;
 
     if (queue == NULL) {
@@ -1067,20 +1066,20 @@ bool user32_take_due_timer(const GuiCall *call, MSG *timer_out)
 
     gui_lock();
     taken = gui_queue_take(queue, &user32_desktop()->windows, &only_timers, scheduler_ticks(),
-                           message_time(), timer_out, &raw);
+                           message_time(), timer_out);
     gui_unlock();
 
-    return taken && !raw && timer_out->message == WM_TIMER;
+    return taken && timer_out->message == WM_TIMER;
 }
 
 /*
  * What the queue holds now, as GetQueueStatus's QS_ kinds: what is posted,
- * sent, claimed or waiting at the front of the system's input for this
- * thread, a timer due, a window to paint.
+ * sent or waiting at the front of the system's input for this thread, a timer
+ * due, a window to paint.
  */
 static uint32_t queue_present(GuiQueue *queue)
 {
-    uint32_t present = user32_input_waiting_kind(queue->tid);
+    uint32_t present = user32_input_waiting_kinds(queue->tid);
     uint32_t due = 0;
 
     if (queue->posted_count != 0 || queue->quit) {
@@ -1088,11 +1087,6 @@ static uint32_t queue_present(GuiQueue *queue)
     }
     if (sends_head[queue - queues] != NULL) {
         present |= QS_SENDMESSAGE;
-    }
-    for (uint32_t offset = 0; offset < queue->input_count; offset++) {
-        uint32_t slot = (queue->input_head + offset) % GUI_QUEUE_INPUT_CAPACITY;
-
-        present |= gui_queue_input_kind(queue->input[slot].message);
     }
     gui_lock();
     if (gui_queue_next_due(queue, &due) && (int32_t) (due - scheduler_ticks()) <= 0) {
@@ -1119,8 +1113,7 @@ static uint32_t queue_new(GuiQueue *queue, uint32_t present)
 
 /*
  * A look at the queue, by GetMessage, PeekMessage or GetQueueStatus, makes
- * all it holds old, input it claimed into the queue as it looked included
- * (Q98WAIT2 key_peek).
+ * all it holds old, input its filter passed over included (Q98WAIT2 key_peek).
  */
 static void mark_seen(GuiQueue *queue)
 {
@@ -1141,7 +1134,6 @@ static bool look(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, bool r
                  bool *timed_out, uint32_t *due_out)
 {
     for (;;) {
-        bool raw = false;
         bool taken;
 
         user32_route_input();
@@ -1156,15 +1148,13 @@ static bool look(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, bool r
         gui_unlock();
 
         /*
-         * Input is claimed, and so given its window, only once nothing posted
+         * Input is taken, and so given its window, only once nothing posted
          * comes before it: a posted command may move the focus first, as
-         * Notepad's File > New does when its save prompt comes up. A look that
-         * removes nothing leaves it unclaimed.
+         * Notepad's File > New does when its save prompt comes up.
          */
-        if (!posted_first && remove) {
-            user32_claim_input(call, queue);
-        } else if (!posted_first) {
-            input_look_t seen = user32_look_at_input(call, queue, filter, out);
+        if (!posted_first) {
+            input_look_t seen = remove ? user32_take_input(call, filter, out)
+                                       : user32_look_at_input(call, filter, out);
 
             if (seen == InputLookAgain) {
                 continue;
@@ -1179,7 +1169,7 @@ static bool look(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, bool r
         gui_lock();
         if (remove) {
             taken = gui_queue_take(queue, &user32_desktop()->windows, filter, scheduler_ticks(),
-                                   message_time(), out, &raw);
+                                   message_time(), out);
         } else {
             taken = gui_queue_look(queue, &user32_desktop()->windows, filter, scheduler_ticks(),
                                    message_time(), out);
@@ -1187,13 +1177,10 @@ static bool look(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, bool r
         *timed_out = !taken && gui_queue_next_due(queue, due_out);
         gui_unlock();
 
-        if (taken && raw && !user32_cook_input(call, out)) {
-            continue;
-        }
-        if (taken && !raw && remove) {
+        if (taken && remove) {
             user32_dde_carry_take(call, out);
         }
-        if (taken && !raw &&
+        if (taken &&
             (out->message == WM_QUIT || out->message == WM_PAINT || out->message == WM_TIMER)) {
             out->pt = pointer_now();
         }

@@ -51,9 +51,7 @@ static void invalidate(GuiWindow *window)
 
 static uint32_t take(const GuiFilter *filter, uint32_t now, MSG *message)
 {
-    bool input;
-
-    if (!gui_queue_take(&queue, &windows, filter, now, now * 10, message, &input)) {
+    if (!gui_queue_take(&queue, &windows, filter, now, now * 10, message)) {
         return 0;
     }
     return message->message;
@@ -345,64 +343,6 @@ static void test_child_paint(void)
                 take(&anything, 0, &message) == WM_PAINT && message.hwnd == child->hwnd);
 }
 
-static void input(uint32_t hwnd, uint32_t message, int32_t x, int32_t y)
-{
-    MSG raw = {hwnd, message, 0, 0, 0, {x, y}};
-
-    gui_queue_input(&queue, &raw);
-}
-
-/*
- * Input comes after posted messages and the quit, and before a paint
- * (Q11CLICK); a move after a move to one window replaces it; a full queue
- * drops the newest.
- */
-static void test_input(void)
-{
-    MSG message;
-    bool raw;
-
-    reset();
-
-    GuiWindow *window = visible_window(TID);
-
-    invalidate(window);
-    gui_queue_quit(&queue, 3);
-    input(window->hwnd, WM_MOUSEMOVE, 1, 1);
-    input(window->hwnd, WM_MOUSEMOVE, 2, 2);
-    input(window->hwnd, WM_LBUTTONDOWN, 2, 2);
-    input(window->hwnd, WM_MOUSEMOVE, 3, 3);
-    post(window->hwnd, MARK, 1);
-
-    host_expect("the posted message first", take(&anything, 0, &message) == MARK);
-    host_expect("then the quit", take(&anything, 0, &message) == WM_QUIT);
-    host_expect("then the input, marked raw",
-                gui_queue_take(&queue, &windows, &anything, 0, 0, &message, &raw) &&
-                    message.message == WM_MOUSEMOVE && raw);
-    host_expect("the two moves as one, the later", message.pt.x == 2);
-    host_expect("then the press",
-                take(&anything, 0, &message) == WM_LBUTTONDOWN && message.pt.x == 2);
-    host_expect("a move after a press is its own",
-                take(&anything, 0, &message) == WM_MOUSEMOVE && message.pt.x == 3);
-    host_expect("then the paint", take(&anything, 0, &message) == WM_PAINT);
-
-    GuiWindow *other = visible_window(TID);
-
-    memset(&window->update, 0, sizeof(window->update));
-    input(window->hwnd, WM_MOUSEMOVE, 4, 4);
-    input(other->hwnd, WM_MOUSEMOVE, 5, 5);
-    host_expect("moves to two windows stay two",
-                take(&anything, 0, &message) == WM_MOUSEMOVE && message.hwnd == window->hwnd &&
-                    take(&anything, 0, &message) == WM_MOUSEMOVE && message.hwnd == other->hwnd);
-
-    for (uint32_t index = 0; index < GUI_QUEUE_INPUT_CAPACITY + 2; index++) {
-        input(window->hwnd, index % 2 == 0 ? WM_LBUTTONDOWN : WM_LBUTTONUP, (int32_t) index, 0);
-    }
-    host_expect_u32("a full queue drops the newest", queue.input_dropped, 2);
-    host_expect("and keeps the oldest",
-                take(&anything, 0, &message) == WM_LBUTTONDOWN && message.pt.x == 0);
-}
-
 /* What arrives is marked by its GetQueueStatus kind, for the waits that ask what is new. */
 static void test_arrived(void)
 {
@@ -413,15 +353,9 @@ static void test_arrived(void)
     host_expect_u32("nothing has come", queue.arrived, 0);
     post(window->hwnd, MARK, 1);
     host_expect_u32("a post", queue.arrived, QS_POSTMESSAGE);
-    queue.arrived = 0;
-    input(window->hwnd, WM_MOUSEMOVE, 1, 1);
-    input(window->hwnd, WM_MOUSEMOVE, 2, 2);
-    host_expect_u32("a move, folded into the last or not", queue.arrived, QS_MOUSEMOVE);
-    input(window->hwnd, WM_RBUTTONUP, 2, 2);
-    host_expect_u32("then a button", queue.arrived, QS_MOUSEMOVE | QS_MOUSEBUTTON);
-    queue.arrived = 0;
-    input(window->hwnd, WM_KEYDOWN, 0, 0);
-    host_expect_u32("a key", queue.arrived, QS_KEY);
+    host_expect_u32("a move", gui_queue_input_kind(WM_MOUSEMOVE), QS_MOUSEMOVE);
+    host_expect_u32("a release is a button", gui_queue_input_kind(WM_RBUTTONUP), QS_MOUSEBUTTON);
+    host_expect_u32("a key", gui_queue_input_kind(WM_KEYDOWN), QS_KEY);
     host_expect_u32("a double-click is a button", gui_queue_input_kind(WM_MBUTTONDBLCLK),
                     QS_MOUSEBUTTON);
     host_expect_u32("a character is a key", gui_queue_input_kind(WM_SYSCHAR), QS_KEY);
@@ -493,20 +427,8 @@ static void test_look(void)
     host_expect("a timer seen when due", look(11, &message) == WM_TIMER);
     host_expect("keeps its due time", take(&anything, 11, &message) == WM_TIMER);
 
-    host_expect("no input is in front", gui_queue_input_front(&queue) == NULL);
-    input(window->hwnd, WM_MOUSEMOVE, 1, 1);
-    input(window->hwnd, WM_LBUTTONDOWN, 2, 1);
-    host_expect("input is passed over", look(16, &message) == 0);
-    host_expect("and is there for its window to be asked",
-                gui_queue_input_front(&queue)->message == WM_MOUSEMOVE);
-    gui_queue_input_drop(&queue);
-    host_expect("dropped, the next is in front",
-                gui_queue_input_front(&queue)->message == WM_LBUTTONDOWN);
-    gui_queue_input_drop(&queue);
-    gui_queue_input_drop(&queue);
-    host_expect("and then none", gui_queue_input_front(&queue) == NULL && queue.input_count == 0);
     invalidate(window);
-    host_expect("the paint behind it is", look(16, &message) == WM_PAINT);
+    host_expect("a paint is seen before the next timer", look(16, &message) == WM_PAINT);
 }
 
 static void test_overflow(void)
@@ -574,7 +496,6 @@ void test_gui_queue(void)
     test_forget();
     test_filters();
     test_child_paint();
-    test_input();
     test_arrived();
     test_look();
     test_overflow();
