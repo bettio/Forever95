@@ -58,7 +58,8 @@ extern "C" {
     X(OpenSCManagerA, 12, 135)                                                                     \
     X(CloseServiceHandle, 4, 23)                                                                   \
     X(RegSetValueExW, 24, 195)                                                                     \
-    X(RegCreateKeyExW, 36, 156)
+    X(RegCreateKeyExW, 36, 156)                                                                    \
+    X(RegQueryValueExW, 24, 183)
 
 /*
  * Where ADVAPI32 sits: Windows 95's own place, 0xBFEC0000, which is inside

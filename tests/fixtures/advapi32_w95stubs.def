@@ -14,3 +14,4 @@ OpenSCManagerA@12
 CloseServiceHandle@4
 RegSetValueExW@24
 RegCreateKeyExW@36
+RegQueryValueExW@24

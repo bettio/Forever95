@@ -55,6 +55,9 @@ __declspec(dllimport) unsigned long __stdcall CreateFileW(unsigned long, unsigne
                                                           unsigned long, unsigned long,
                                                           unsigned long, unsigned long,
                                                           unsigned long);
+__declspec(dllimport) unsigned long __stdcall GetTempPathW(unsigned long, unsigned long);
+__declspec(dllimport) unsigned long __stdcall CopyFileW(unsigned long, unsigned long,
+                                                        unsigned long);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
@@ -106,6 +109,8 @@ void mainCRTStartup(void)
     STUB(0, HeapLock(W));
     STUB(0, HeapCompact(W, W));
     STUB(0, CreateFileW(W, W, W, W, W, W, W));
+    STUB(0, GetTempPathW(W, W));
+    STUB(0, CopyFileW(W, W, W));
     if (answers_right) {
         checks |= APP_W95STUBS_ANSWERS;
     }

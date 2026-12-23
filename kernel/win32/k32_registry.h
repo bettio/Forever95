@@ -390,7 +390,9 @@ extern "C" {
     X(ExpandEnvironmentStringsA, 12, 216)                                                          \
     X(GetSystemTimeAsFileTime, 4, 410)                                                             \
     X(WritePrivateProfileStructA, 20, 746)                                                         \
-    X(GetPrivateProfileStructA, 20, 372)
+    X(GetPrivateProfileStructA, 20, 372)                                                           \
+    X(GetTempPathW, 8, 417)                                                                        \
+    X(CopyFileW, 12, 150)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

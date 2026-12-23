@@ -97,7 +97,9 @@ KERNEL32_STUBS(KERNEL32_DECLARE_STUB)
     X(WriteConsoleOutputW, 5, 0)                                                                   \
     X(WriteConsoleW, 5, 0)                                                                         \
     X(SystemTimeToTzSpecificLocalTime, 3, 0)                                                       \
-    X(lstrcpyW, 2, 0)
+    X(lstrcpyW, 2, 0)                                                                              \
+    X(GetTempPathW, 2, 0)                                                                          \
+    X(CopyFileW, 3, 0)
 
 #define K32_W95_STUB_PARAMS_0 void
 #define K32_W95_STUB_PARAMS_1 DWORD

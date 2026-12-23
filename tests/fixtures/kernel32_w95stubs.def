@@ -24,6 +24,8 @@ HeapWalk@8
 HeapLock@4
 HeapCompact@8
 CreateFileW@28
+GetTempPathW@8
+CopyFileW@12
 GetLastError@0
 SetLastError@4
 ExitProcess@4

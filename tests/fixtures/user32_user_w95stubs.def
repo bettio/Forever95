@@ -2,3 +2,13 @@ LIBRARY USER32.dll
 EXPORTS
 LoadStringW@16
 wsprintfW
+GetWindowTextW@12
+GetWindowTextLengthW@4
+SetWindowTextW@8
+SetDlgItemTextW@12
+SendMessageW@16
+DialogBoxParamW@20
+CreateDialogParamW@20
+CreateWindowExA@48
+GetWindowTextA@12
+DestroyWindow@4

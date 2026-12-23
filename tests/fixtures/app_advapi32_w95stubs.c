@@ -48,6 +48,9 @@ __declspec(dllimport) long __stdcall RegCreateKeyExW(unsigned long, const unsign
                                                      unsigned long, unsigned short *,
                                                      unsigned long, unsigned long, void *,
                                                      unsigned long *, unsigned long *);
+__declspec(dllimport) long __stdcall RegQueryValueExW(unsigned long, const unsigned short *,
+                                                      unsigned long *, unsigned long *,
+                                                      unsigned char *, unsigned long *);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
@@ -146,6 +149,10 @@ void mainCRTStartup(void)
     STUB(0,
          (unsigned long) RegCreateKeyExW(HKEY_CURRENT_USER, key_name, 0, 0, 0, KEY_ALL_ACCESS, 0,
                                          &handle_out, &length_out),
+         service_and_wide);
+    STUB(0,
+         (unsigned long) RegQueryValueExW(HKEY_CURRENT_USER, value_name, 0, &handle_out, buffer,
+                                          &length_out),
          service_and_wide);
     if (service_and_wide) {
         checks |= APP_ADVSTUBS_SERVICE_AND_WIDE;

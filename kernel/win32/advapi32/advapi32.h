@@ -92,9 +92,9 @@ LONG WINAPI adv32_RegConnectRegistryA(const char *lpMachineName, DWORD hKey, DWO
  * entry is the name, how many DWORDs its arguments take and its answer, so
  * InitializeSecurityDescriptor and SetSecurityDescriptorOwner say they worked
  * while writing nothing, and a program that calls one sees what it would see
- * there. RegSetValueExW and RegCreateKeyExW answer 0 too, which a registry
- * call means as ERROR_SUCCESS while the last error says the call was not made:
- * that is what Windows 95 does.
+ * there. RegSetValueExW, RegCreateKeyExW and RegQueryValueExW answer 0 too,
+ * which a registry call means as ERROR_SUCCESS while the last error says the
+ * call was not made: that is what Windows 95 does.
  */
 #define ADVAPI32_W95_STUBS(X)                                                                      \
     X(AdjustTokenPrivileges, 6, 0)                                                                 \
@@ -110,7 +110,8 @@ LONG WINAPI adv32_RegConnectRegistryA(const char *lpMachineName, DWORD hKey, DWO
     X(OpenSCManagerA, 3, 0)                                                                        \
     X(CloseServiceHandle, 1, 0)                                                                    \
     X(RegSetValueExW, 6, 0)                                                                        \
-    X(RegCreateKeyExW, 9, 0)
+    X(RegCreateKeyExW, 9, 0)                                                                       \
+    X(RegQueryValueExW, 6, 0)
 
 #define ADV32_W95_STUB_PARAMS_1 DWORD
 #define ADV32_W95_STUB_PARAMS_2 DWORD, DWORD

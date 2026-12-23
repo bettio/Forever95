@@ -22535,8 +22535,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
-    # win32-gaps: USER32's LoadStringW and wsprintfW, which Windows 95 exports
-    # only as failing stubs and a DirectX setup DLL imports.
+    # USER32's calls that Windows 95 exports only as failing stubs: LoadStringW
+    # and wsprintfW, which a DirectX setup DLL imports, and seven that a music
+    # player's plug-in for Ogg Vorbis files imports.
     forever95_build_pe_fixture(
         NAME app_user_w95stubs
         SOURCE app_user_w95stubs.c

@@ -356,7 +356,14 @@ extern "C" {
     X(AttachThreadInput, 12, 8)                                                                    \
     X(IsCharLowerA, 4, 335)                                                                        \
     X(IsCharAlphaNumericA, 4, 332)                                                                 \
-    X(CreateMDIWindowA, 40, 80)
+    X(CreateMDIWindowA, 40, 80)                                                                    \
+    X(GetWindowTextW, 12, 310)                                                                     \
+    X(GetWindowTextLengthW, 4, 309)                                                                \
+    X(SetWindowTextW, 8, 515)                                                                      \
+    X(SetDlgItemTextW, 12, 473)                                                                    \
+    X(SendMessageW, 16, 454)                                                                       \
+    X(DialogBoxParamW, 20, 139)                                                                    \
+    X(CreateDialogParamW, 20, 75)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

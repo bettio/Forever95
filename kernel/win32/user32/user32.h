@@ -343,7 +343,14 @@ extern "C" {
     X(AttachThreadInput)                                                                           \
     X(IsCharLowerA)                                                                                \
     X(IsCharAlphaNumericA)                                                                         \
-    X(CreateMDIWindowA)
+    X(CreateMDIWindowA)                                                                            \
+    X(GetWindowTextW)                                                                              \
+    X(GetWindowTextLengthW)                                                                        \
+    X(SetWindowTextW)                                                                              \
+    X(SetDlgItemTextW)                                                                             \
+    X(SendMessageW)                                                                                \
+    X(DialogBoxParamW)                                                                             \
+    X(CreateDialogParamW)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_LoadCursorFromFileA(const char *lpFileName);
@@ -944,9 +951,19 @@ void user32_class_probe(void);
 #define USER32_W95_STUBS(X)                                                                        \
     X(LoadStringW, 4, 0)                                                                           \
     X(wsprintfW, 0, 0)                                                                             \
-    X(DrawTextW, 5, 0)
+    X(DrawTextW, 5, 0)                                                                             \
+    X(GetWindowTextW, 3, 0)                                                                        \
+    X(GetWindowTextLengthW, 1, 0)                                                                  \
+    X(SetWindowTextW, 2, 0)                                                                        \
+    X(SetDlgItemTextW, 3, 0)                                                                       \
+    X(SendMessageW, 4, 0)                                                                          \
+    X(DialogBoxParamW, 5, 0)                                                                       \
+    X(CreateDialogParamW, 5, 0)
 
 #define U32_W95_STUB_PARAMS_0 void
+#define U32_W95_STUB_PARAMS_1 DWORD
+#define U32_W95_STUB_PARAMS_2 DWORD, DWORD
+#define U32_W95_STUB_PARAMS_3 DWORD, DWORD, DWORD
 #define U32_W95_STUB_PARAMS_4 DWORD, DWORD, DWORD, DWORD
 #define U32_W95_STUB_PARAMS_5 DWORD, DWORD, DWORD, DWORD, DWORD
 
