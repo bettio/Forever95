@@ -14229,6 +14229,14 @@ if(FOREVER95_GUI)
         SKIP "\\|group\\|" "\\|catch\\|f=group\\|"
         TIMEOUT 40)
 
+    # connect that waits: to a port nobody has, to nobody, to odd addresses, and
+    # the 49 seconds for a machine that says nothing. One that a router says
+    # there is no way to is given up earlier.
+    forever95_add_sockets_probe(Q114CON PEER
+        REPLACE "|job|f=unreachable|r=-1|e=10065|ds=494" "|job|f=unreachable|r=-1|e=10065|ds=157"
+        MASK "\\|ds=(4[89][0-9]|50[0-9])" "|ds=49_seconds"
+        TIMEOUT 90)
+
     # The blocking hook: how often it runs, what is refused inside it, calls it
     # ends. A name asked for ended after its first call on Windows 95, whatever
     # it did; here when it cancels the call, at its fifth.
