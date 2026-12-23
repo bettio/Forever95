@@ -261,8 +261,9 @@ uint32_t gui_text_line_of(const GuiText *text, const GuiTextLayout *layout, uint
     return number;
 }
 
-int32_t gui_text_x_of(const GuiText *text, const GuiTextLayout *layout, const GuiTextLine *line,
-                      uint32_t index)
+/* How wide a line's characters are up to an index. */
+static int32_t width_to(const GuiText *text, const GuiTextLayout *layout, const GuiTextLine *line,
+                        uint32_t index)
 {
     uint32_t end = line->start + line->length;
     int32_t x = 0;
@@ -277,7 +278,34 @@ int32_t gui_text_x_of(const GuiText *text, const GuiTextLayout *layout, const Gu
 int32_t gui_text_line_width(const GuiText *text, const GuiTextLayout *layout,
                             const GuiTextLine *line)
 {
-    return gui_text_x_of(text, layout, line, line->start + line->length);
+    return width_to(text, layout, line, line->start + line->length);
+}
+
+/*
+ * Where a line's first character stands: before a line in the middle is half
+ * of what it leaves free, before one on the right all of it but a pixel. The
+ * spaces a wrapped line ends with count as the line's. PROVISIONAL: no run has
+ * drawn such a box yet.
+ */
+static int32_t line_left(const GuiText *text, const GuiTextLayout *layout, const GuiTextLine *line)
+{
+    if (layout->align == GuiTextAlignLeft) {
+        return 0;
+    }
+
+    int32_t room = layout->width - gui_text_line_width(text, layout, line);
+
+    if (room <= 0) {
+        return 0;
+    }
+
+    return layout->align == GuiTextAlignCenter ? room / 2 : room - 1;
+}
+
+int32_t gui_text_x_of(const GuiText *text, const GuiTextLayout *layout, const GuiTextLine *line,
+                      uint32_t index)
+{
+    return line_left(text, layout, line) + width_to(text, layout, line, index);
 }
 
 int32_t gui_text_widest(const GuiText *text, const GuiTextLayout *layout)
@@ -307,6 +335,7 @@ uint32_t gui_text_index_at(const GuiText *text, const GuiTextLayout *layout,
     uint32_t end = line->start + line->length;
     int32_t left = 0;
 
+    x -= line_left(text, layout, line);
     for (uint32_t at = line->start; at < end; at++) {
         char value = text->bytes[at];
         int32_t width = value == '\t' ? gfx_face_average(layout->face)
@@ -327,6 +356,7 @@ uint32_t gui_text_char_at(const GuiText *text, const GuiTextLayout *layout, cons
     uint32_t end = line->start + line->length;
     int32_t left = 0;
 
+    x -= line_left(text, layout, line);
     for (uint32_t at = line->start; at < end; at++) {
         left = advance(layout, text->bytes[at], left);
         if (x < left) {

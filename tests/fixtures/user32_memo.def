@@ -9,6 +9,12 @@ SendMessageA@16
 SetWindowTextA@8
 GetWindowTextA@12
 SetFocus@4
+UpdateWindow@4
+GetClientRect@8
+GetWindowLongA@8
+GetCaretPos@4
+GetDC@4
+ReleaseDC@8
 OpenClipboard@4
 EmptyClipboard@0
 CloseClipboard@0

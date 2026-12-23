@@ -59,6 +59,8 @@ typedef struct Memo
     GfxFace face;
     uint32_t first_line;
     int32_t x_offset;
+    /* Where its lines stand, as the style it was made with asked. */
+    gui_text_align_t align;
     bool format_lines;
     bool no_redraw;
     bool modified;
@@ -107,6 +109,26 @@ static void release(Memo *memo)
     phys_release_range(memo->allocator, frame);
 }
 
+/*
+ * ES_CENTER or ES_RIGHT, or WS_EX_RIGHT with neither, asked as the box is
+ * made: such a box always wraps, whatever its style says of scrolling, and its
+ * horizontal bar is taken from it. PROVISIONAL: no run has shown such a box
+ * yet.
+ */
+static void align_lines(GuiWindow *window, Memo *memo)
+{
+    if ((window->style & ES_RIGHT) != 0) {
+        memo->align = GuiTextAlignRight;
+    } else if ((window->style & ES_CENTER) != 0) {
+        memo->align = GuiTextAlignCenter;
+    } else if ((window->ex_style & WS_EX_RIGHT) != 0) {
+        memo->align = GuiTextAlignRight;
+    }
+    if (memo->align != GuiTextAlignLeft) {
+        window->style &= ~WS_HSCROLL;
+    }
+}
+
 static Memo *memo_create(uint32_t hwnd, uint32_t pid)
 {
     VmSpace *space = process_space();
@@ -127,6 +149,7 @@ static Memo *memo_create(uint32_t hwnd, uint32_t pid)
     memo->face = user32_window_face(user32_window(hwnd));
     gui_text_init(&memo->text, room, MEMO_FRAME_ROOM, room + MEMO_FRAME_ROOM, MEMO_FRAME_ROOM,
                   MEMO_LIMIT_DEFAULT);
+    align_lines(user32_window(hwnd), memo);
     memo->next = memos;
     memos = memo;
 
@@ -335,15 +358,21 @@ static uint32_t visible_lines(const GuiWindow *window, const Memo *memo)
     return (uint32_t) ((rect.bottom - rect.top) / line_height(memo));
 }
 
-/* A box with neither a horizontal bar nor ES_AUTOHSCROLL wraps its lines at its width. */
+/*
+ * A box with neither a horizontal bar nor ES_AUTOHSCROLL wraps its lines at
+ * its width, and so does one whose lines are not at the left.
+ */
 static GuiTextLayout layout_of(const GuiWindow *window, const Memo *memo)
 {
     GuiTextLayout layout;
     RECT rect = format_rect(window, memo);
 
     layout.face = &memo->face;
+    layout.align = memo->align;
     layout.width =
-        (window->style & (WS_HSCROLL | ES_AUTOHSCROLL)) == 0 ? rect.right - rect.left : 0;
+        memo->align != GuiTextAlignLeft || (window->style & (WS_HSCROLL | ES_AUTOHSCROLL)) == 0
+            ? rect.right - rect.left
+            : 0;
 
     return layout;
 }
@@ -393,7 +422,10 @@ static User32Fill ask_colours(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     return user32_control_fill(brush, inert ? GUI_COLOR_BTNFACE : GUI_COLOR_WINDOW);
 }
 
-/* The caret where its index is, or parked when that is out of view. */
+/*
+ * The caret where its index is, or parked when that is out of view, which it
+ * never is sideways in a box that wraps.
+ */
 static void place_caret(uint32_t hwnd)
 {
     const GuiWindow *window = user32_window(hwnd);
@@ -413,7 +445,7 @@ static void place_caret(uint32_t hwnd)
     int32_t width = user32_edit_caret_width(&memo->face);
 
     if (number < memo->first_line || number >= memo->first_line + visible_lines(window, memo) ||
-        x < rect.left || x > rect.right) {
+        (layout.width == 0 && (x < rect.left || x > rect.right))) {
         x = MEMO_CARET_PARKED;
         y = MEMO_CARET_PARKED;
     } else if (x > rect.right - width) {

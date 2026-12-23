@@ -10,7 +10,7 @@
  * ones Q22MEMO read: T1's lines, the caret's columns, clicks, word moves,
  * double-clicks, the wraps at 270 and 128 pixels with EM_FMTLINES's lengths,
  * and EM_UNDO undoing and redoing; then in the System font, whose characters
- * are as wide as each draws.
+ * are as wide as each draws; then lines in the middle and on the right.
  */
 
 #include "host_test.h"
@@ -28,9 +28,9 @@ static char bytes[1024];
 static char undo_bytes[1024];
 static GuiText text;
 static GfxFace fixed;
-static GuiTextLayout unwrapped = {&fixed, 0};
-static GuiTextLayout wrapped = {&fixed, 270};
-static GuiTextLayout narrow = {&fixed, 128};
+static GuiTextLayout unwrapped = {&fixed, 0, GuiTextAlignLeft};
+static GuiTextLayout wrapped = {&fixed, 270, GuiTextAlignLeft};
+static GuiTextLayout narrow = {&fixed, 128, GuiTextAlignLeft};
 
 /* A strike of the table by face and height; the test fails without it. */
 static GfxFace face_named(const char *name, uint8_t height)
@@ -279,7 +279,7 @@ static void test_limit(void)
 static void test_proportional(void)
 {
     GfxFace system = face_named("System", 16);
-    GuiTextLayout layout = {&system, 0};
+    GuiTextLayout layout = {&system, 0, GuiTextAlignLeft};
     GuiTextLine line;
     int32_t w = gfx_face_advance(&system, 'W');
     int32_t i = gfx_face_advance(&system, 'i');
@@ -310,6 +310,71 @@ static void test_proportional(void)
         gui_text_index_at(&text, &layout, &line, w + i + l + gfx_face_average(&system) / 2 + 1), 4);
 }
 
+/* Where a layout puts line @p number's first character. */
+static uint32_t left_of(const GuiTextLayout *layout, uint32_t number)
+{
+    GuiTextLine line;
+
+    gui_text_line_at(&text, layout, number, &line);
+
+    return (uint32_t) gui_text_x_of(&text, layout, &line, line.start);
+}
+
+/*
+ * What a line leaves free of the width is halved, or all of it but a pixel
+ * comes before it; a line that leaves none, or a pixel, is at the left. A
+ * click counts from there, and so does a character's place.
+ */
+static void test_aligned(void)
+{
+    GuiTextLayout center = {&fixed, 101, GuiTextAlignCenter};
+    GuiTextLayout right = {&fixed, 101, GuiTextAlignRight};
+    GuiTextLine line;
+
+    set("12\r\n\r\nabcdefghijkl");
+    host_expect_u32("aligned: two characters in the middle", left_of(&center, 0), 42);
+    host_expect_u32("aligned: an empty line in the middle", left_of(&center, 1), 50);
+    host_expect_u32("aligned: a long line in the middle", left_of(&center, 2), 2);
+    host_expect_u32("aligned: two characters on the right", left_of(&right, 0), 84);
+    host_expect_u32("aligned: an empty line on the right", left_of(&right, 1), 100);
+    host_expect_u32("aligned: a long line on the right", left_of(&right, 2), 4);
+    host_expect_u32("aligned: the widest is no wider for it",
+                    (uint32_t) gui_text_widest(&text, &right), 96);
+
+    gui_text_first_line(&text, &right, &line);
+    host_expect_u32("aligned: the line's end", (uint32_t) gui_text_x_of(&text, &right, &line, 2),
+                    100);
+    host_expect_u32("aligned: a click before the line", gui_text_index_at(&text, &right, &line, 3),
+                    0);
+    host_expect_u32("aligned: a click half into it", gui_text_index_at(&text, &right, &line, 88),
+                    0);
+    host_expect_u32("aligned: a click past half", gui_text_index_at(&text, &right, &line, 89), 1);
+    host_expect_u32("aligned: a click past the line", gui_text_index_at(&text, &right, &line, 100),
+                    2);
+    host_expect_u32("aligned: the character before the line",
+                    gui_text_char_at(&text, &right, &line, 3), 0);
+    host_expect_u32("aligned: the first character's last pixel",
+                    gui_text_char_at(&text, &right, &line, 91), 0);
+    host_expect_u32("aligned: the second's first", gui_text_char_at(&text, &right, &line, 92), 1);
+
+    center.width = right.width = 97;
+    host_expect_u32("aligned: a pixel left free in the middle", left_of(&center, 2), 0);
+    host_expect_u32("aligned: a pixel left free on the right", left_of(&right, 2), 0);
+    center.width = right.width = 96;
+    host_expect_u32("aligned: none in the middle", left_of(&center, 2), 0);
+    host_expect_u32("aligned: none on the right", left_of(&right, 2), 0);
+
+    /* "aaaa " is five characters wide, then "bbbb" four. */
+    set("aaaa bbbb");
+    center.width = right.width = 64;
+    host_expect_u32("aligned: a wrap's space counts in the middle", left_of(&center, 0), 12);
+    host_expect_u32("aligned: a wrap's space counts on the right", left_of(&right, 0), 23);
+    host_expect_u32("aligned: the line after it", left_of(&right, 1), 31);
+    /* Eight characters and the space that rides past the edge. */
+    set("aaaabbbb c");
+    host_expect_u32("aligned: wider than the width", left_of(&right, 0), 0);
+}
+
 void test_gui_text(void)
 {
     fixed = face_named("Fixedsys", 15);
@@ -321,4 +386,5 @@ void test_gui_text(void)
     test_undo();
     test_limit();
     test_proportional();
+    test_aligned();
 }

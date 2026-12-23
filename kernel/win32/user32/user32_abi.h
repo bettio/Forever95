@@ -678,6 +678,8 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define EM_GETLIMITTEXT 0x00D5U
 
 /* An edit control's styles. */
+#define ES_CENTER 0x00000001U
+#define ES_RIGHT 0x00000002U
 #define ES_MULTILINE 0x00000004U
 #define ES_AUTOVSCROLL 0x00000040U
 #define ES_AUTOHSCROLL 0x00000080U
@@ -769,6 +771,7 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define WS_EX_MDICHILD 0x00000040U
 #define WS_EX_TOOLWINDOW 0x00000080U
 #define WS_EX_CONTEXTHELP 0x00000400U
+#define WS_EX_RIGHT 0x00001000U
 
 /* The stock cursors a program may ask for with no instance. */
 #define IDC_ARROW 32512U

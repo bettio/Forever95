@@ -10,9 +10,9 @@
  * The memo program: a multi-line EDIT made as Notepad makes its own, told
  * what Q22MEMO told Windows 95's and asked what it answered there. Its
  * parent counts the notifications the box sends. A second box wraps, for
- * EM_FMTLINES. Then more boxes at once than a form has, and a text that
- * grows from nothing to the most a box holds. It reports what it found in its
- * exit status (ADR-029).
+ * EM_FMTLINES. Then more boxes at once than a form has, a text that grows
+ * from nothing to the most a box holds, and lines in the middle and on the
+ * right. It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -40,12 +40,23 @@ typedef struct
     long bottom;
 } RECT;
 
+typedef struct
+{
+    long x;
+    long y;
+} POINT;
+
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_CHILD 0x40000000UL
 #define WS_VISIBLE 0x10000000UL
 #define WS_VSCROLL 0x00200000UL
 #define WS_HSCROLL 0x00100000UL
+#define WS_EX_RIGHT 0x00001000UL
+#define GWL_STYLE (-16)
+#define ES_CENTER 0x0001UL
+#define ES_RIGHT 0x0002UL
 #define ES_MULTILINE 0x0004UL
+#define ES_AUTOHSCROLL 0x0080UL
 #define ES_NOHIDESEL 0x0100UL
 #define SW_SHOW 5
 #define COLOR_WINDOW 5
@@ -58,6 +69,8 @@ typedef struct
 #define WM_SETFONT 0x0030U
 #define WM_GETFONT 0x0031U
 #define WM_CHAR 0x0102U
+#define WM_LBUTTONDOWN 0x0201U
+#define WM_LBUTTONUP 0x0202U
 #define WM_COPY 0x0301U
 #define WM_PASTE 0x0302U
 #define WM_DESTROYCLIPBOARD 0x0307U
@@ -100,6 +113,9 @@ typedef struct
 #define WRAP_ID 16
 #define MANY_ID 100
 #define MANY_BOXES 24
+#define ALIGN_ID 17
+#define ALIGN_WIDTH 90
+#define ALIGN_HEIGHT 80
 
 /* The most characters a box holds, and a buffer for them and some more. */
 #define TEXT_MOST 65535
@@ -122,6 +138,13 @@ __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg,
 __declspec(dllimport) int __stdcall SetWindowTextA(void *hWnd, const char *lpString);
 __declspec(dllimport) int __stdcall GetWindowTextA(void *hWnd, char *lpString, int nMaxCount);
 __declspec(dllimport) void *__stdcall SetFocus(void *hWnd);
+__declspec(dllimport) int __stdcall UpdateWindow(void *hWnd);
+__declspec(dllimport) int __stdcall GetClientRect(void *hWnd, RECT *lpRect);
+__declspec(dllimport) long __stdcall GetWindowLongA(void *hWnd, int nIndex);
+__declspec(dllimport) int __stdcall GetCaretPos(POINT *lpPoint);
+__declspec(dllimport) void *__stdcall GetDC(void *hWnd);
+__declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
+__declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
 __declspec(dllimport) void *__stdcall GetStockObject(int fnObject);
 __declspec(dllimport) int __stdcall OpenClipboard(void *hWndNewOwner);
 __declspec(dllimport) int __stdcall EmptyClipboard(void);
@@ -616,6 +639,117 @@ static int check_copy(void)
     return ok;
 }
 
+/* Where the ink of a box's first line starts, and the pixel after its last. */
+static void ink_of(void *box, long *first, long *end)
+{
+    void *dc = GetDC(box);
+    int x;
+    int y;
+
+    *first = *end = -1;
+    for (x = 0; x < ALIGN_WIDTH; x++) {
+        for (y = 1; y < 16; y++) {
+            if (GetPixel(dc, x, y) == 0) {
+                *first = *first < 0 ? x : *first;
+                *end = x + 1;
+                break;
+            }
+        }
+    }
+    ReleaseDC(box, dc);
+}
+
+/* The caret's index after a press on the first line, @p x pixels into the client. */
+static long pressed_at(void *box, long x)
+{
+    send(box, WM_LBUTTONDOWN, 1, (8L << 16) | x);
+    send(box, WM_LBUTTONUP, 0, (8L << 16) | x);
+
+    return send(box, EM_GETSEL, 0, 0) & 0xFFFF;
+}
+
+static long caret_x(void *box, long index)
+{
+    POINT point = {-1, -1};
+
+    send(box, EM_SETSEL, index, index);
+    GetCaretPos(&point);
+
+    return point.x;
+}
+
+typedef struct
+{
+    unsigned long ex_style;
+    unsigned long style;
+    /* What comes before a line of two characters and before an empty one. */
+    long two;
+    long none;
+} Alignment;
+
+/*
+ * Lines at the left, in the middle and on the right of the 88 pixels a box 90
+ * wide has for them, 8 a character: what a line leaves free is halved, or all
+ * of it but a pixel comes before it. The ink, the caret, which stays two
+ * pixels inside, and a click all go by that. A box whose lines are not at the
+ * left wraps and has no bar, though it asks for both.
+ */
+static int check_align(void)
+{
+    static const Alignment alignments[] = {{0, 0, 0, 0},
+                                           {0, ES_CENTER, 36, 44},
+                                           {0, ES_RIGHT, 71, 87},
+                                           {WS_EX_RIGHT, 0, 71, 87},
+                                           {WS_EX_RIGHT, ES_CENTER, 36, 44}};
+    long left_first = 0;
+    long left_end = 0;
+    unsigned int index;
+    int ok = 1;
+
+    for (index = 0; index < sizeof(alignments) / sizeof(alignments[0]); index++) {
+        const Alignment *at = &alignments[index];
+        int left = at->two == 0;
+        long start = 1 + at->two;
+        long none = 1 + at->none;
+        RECT client = {0, 0, 0, 0};
+        long first;
+        long end;
+        void *box = CreateWindowExA(at->ex_style, "EDIT", "12\r\n\r\nabc",
+                                    WS_CHILD | WS_VISIBLE | WS_HSCROLL | ES_MULTILINE |
+                                        ES_AUTOHSCROLL | at->style,
+                                    210, 10, ALIGN_WIDTH, ALIGN_HEIGHT, window, (void *) ALIGN_ID,
+                                    GetModuleHandleA(0), 0);
+
+        send(box, WM_SETFONT, (unsigned int) GetStockObject(SYSTEM_FIXED_FONT), 0);
+        GetClientRect(box, &client);
+        ok = ok && ((GetWindowLongA(box, GWL_STYLE) & WS_HSCROLL) != 0) == left &&
+             client.right == ALIGN_WIDTH && client.bottom == ALIGN_HEIGHT - (left ? 16 : 0);
+
+        UpdateWindow(box);
+        ink_of(box, &first, &end);
+        if (left) {
+            left_first = first;
+            left_end = end;
+        }
+        ok = ok && first > at->two && end <= start + 16 && first == left_first + at->two &&
+             end == left_end + at->two;
+
+        ok = ok && pressed_at(box, 2) == 0 && pressed_at(box, start + 4) == 0 &&
+             pressed_at(box, start + 5) == 1 && pressed_at(box, start + 13) == 2;
+        ok = ok && caret_x(box, 0) == start && caret_x(box, 1) == start + 8 &&
+             caret_x(box, 4) == (none > ALIGN_WIDTH - 3 ? ALIGN_WIDTH - 3 : none);
+
+        SetWindowTextA(box, "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
+        ok = ok && send(box, EM_GETLINECOUNT, 0, 0) == (left ? 1 : 3);
+        /* Past the edge, behind the spaces a full line ends with, the caret stays in sight. */
+        SetWindowTextA(box, "aaaaaaaaaaa      ");
+        ok = ok && (left || caret_x(box, 17) == ALIGN_WIDTH - 3);
+        DestroyWindow(box);
+    }
+
+    return ok;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class;
@@ -671,6 +805,9 @@ void mainCRTStartup(void)
         }
         if (check_copy()) {
             bits |= APP_MEMO_COPY;
+        }
+        if (check_align()) {
+            bits |= APP_MEMO_ALIGN;
         }
     }
     DestroyWindow(window);

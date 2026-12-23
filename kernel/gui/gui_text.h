@@ -54,12 +54,21 @@ typedef struct GuiText
     uint32_t undo_removed;
 } GuiText;
 
+typedef enum
+{
+    GuiTextAlignLeft,
+    GuiTextAlignCenter,
+    GuiTextAlignRight
+} gui_text_align_t;
+
 typedef struct GuiTextLayout
 {
     /* The face the text is drawn in, which says how wide each character is. */
     const GfxFace *face;
     /* The width lines wrap at, in pixels, or 0 for none. */
     int32_t width;
+    /* Where in that width each line stands; with none to stand in, at the left. */
+    gui_text_align_t align;
 } GuiTextLayout;
 
 typedef struct GuiTextLine
@@ -151,19 +160,20 @@ uint32_t gui_text_line_of(const GuiText *text, const GuiTextLayout *layout, uint
                           GuiTextLine *line);
 
 /**
- * @brief How far into its line an index is, in pixels
+ * @brief Where an index of a line stands, in pixels from the layout's left
  */
 int32_t gui_text_x_of(const GuiText *text, const GuiTextLayout *layout, const GuiTextLine *line,
                       uint32_t index);
 
 /**
- * @brief Where a click at @p x, in pixels from a line's start, puts the caret
+ * @brief Where a click at @p x, in pixels from the layout's left, puts the caret
  */
 uint32_t gui_text_index_at(const GuiText *text, const GuiTextLayout *layout,
                            const GuiTextLine *line, int32_t x);
 
 /**
- * @brief The character under @p x, or the line's end past its last
+ * @brief The character under @p x, in pixels from the layout's left, the
+ * line's first before it, or the line's end past its last
  *
  * A double-click takes the word of the character it lands on, where a click
  * would have put the caret after it (Q22MEMO dbl_tab).
