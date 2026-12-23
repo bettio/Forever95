@@ -659,16 +659,23 @@ static uint32_t run_box(GuiCall *call, MessageBoxState *state, uint32_t box, uin
 
     while (!state->done && user32_window(box) != NULL) {
         MSG message;
-        bool taken_now = !told_idle && user32_take_message(call, &message);
 
-        /* Nothing is waiting: the owner of a box that tells it is told once, as a dialog's is. */
-        if (!told_idle && !taken_now) {
-            told_idle = true;
-            user32_send(call, owner, WM_ENTERIDLE, USER32_MSGF_DIALOGBOX, box, NULL);
+        if (!user32_take_message(call, &message)) {
+            /* A message that another thread sent, answered by now, may have answered the box. */
+            if (state->done || user32_window(box) == NULL) {
+                continue;
+            }
+            /* Nothing is waiting: the owner of a box that tells it is told once, as a dialog's. */
+            if (!told_idle) {
+                told_idle = true;
+                user32_send(call, owner, WM_ENTERIDLE, USER32_MSGF_DIALOGBOX, box, NULL);
+                continue;
+            }
+            user32_wait_for_message(call);
             continue;
         }
-        if (taken_now ? message.message == WM_QUIT : !user32_get_message(call, &message)) {
-            /* A WM_QUIT ends the box unanswered and is left for the program's own loop. */
+        if (message.message == WM_QUIT) {
+            /* It ends the box unanswered and is left for the program's own loop. */
             user32_post_quit(call, message.wParam);
             break;
         }

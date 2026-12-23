@@ -870,8 +870,9 @@ BOOL WINAPI u32_EndDialog(DWORD hDlg, LONG nResult)
  * answered, unless it ended there; then messages are read, the dialog's keys
  * taken and the rest dispatched, and each time nothing is waiting the owner
  * is told WM_ENTERIDLE. When EndDialog has been called the dialog is
- * destroyed and its result answered. A WM_QUIT ends it unanswered (-1) and
- * is left for the program's own loop.
+ * destroyed and its result answered, at once also where it was called inside
+ * a message that another thread sent (Q113END). A WM_QUIT ends it unanswered
+ * (-1) and is left for the program's own loop.
  */
 /* From Wine's DIALOG_DoDialogBox (user32/dialog.c), changed November 2026. */
 static uint32_t run_dialog(GuiCall *call, const DialogRequest *asked)
@@ -932,16 +933,20 @@ static uint32_t run_dialog(GuiCall *call, const DialogRequest *asked)
         MSG message;
 
         if (!user32_take_message(call, &message)) {
+            /* A message that another thread sent was answered as the queue was looked at. */
+            window = user32_window(hwnd);
+            if (window == NULL || (window->dialog_flags & GUI_DIALOG_ENDED) != 0) {
+                continue;
+            }
             if (!told_idle && owner != 0 && (window->style & DS_NOIDLEMSG) == 0) {
                 told_idle = true;
                 user32_send(call, owner, WM_ENTERIDLE, MSGF_DIALOGBOX, hwnd, NULL);
                 continue;
             }
-            if (!user32_get_message(call, &message)) {
-                user32_post_quit(call, message.wParam);
-                break;
-            }
-        } else if (message.message == WM_QUIT) {
+            user32_wait_for_message(call);
+            continue;
+        }
+        if (message.message == WM_QUIT) {
             user32_post_quit(call, message.wParam);
             break;
         }

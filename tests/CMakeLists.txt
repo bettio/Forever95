@@ -13740,6 +13740,16 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|mouse\\|"
         LABELS gui)
 
+    # A dialog box ended inside a message, posted or sent by another thread:
+    # DialogBox returns at once. Whether the sender has its answer by the time
+    # the line is written is a race; user.box_answered holds that it gets it.
+    forever95_add_w95t_test(Q113END
+        "68ff3628934e0b9456107c26d8db01142b3900834b9e9f4103876e2bfffc45ed"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        MASK "\\|sent=0x000000(00|55)\\|" "|sent=?|"
+        TIMEOUT 40
+        LABELS gui)
+
     # USER32's small calls of a viewer's setup and of MFC's programs: CopyIcon,
     # the help ids, WindowFromDC and DrawTextW, which only fails. Windows 95
     # still names the window of a DC given back to its cache; here that HDC
@@ -20255,6 +20265,49 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: parent: attached again yes\r"
             "APP_STDOUT: parent: still attached no\r"
             "APP_STDOUT: parent: the child gone, focus none, active none, capture none, cursor arrow\r"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # Boxes ended by a message that another thread sends them, with nothing else
+    # to wake their loops: a message box by its button's command and by
+    # WM_CLOSE; a dialog by EndDialog, whose sender still gets its answer, and
+    # by DestroyWindow.
+    forever95_build_pe_fixture(
+        NAME app_user_box_answered
+        SOURCE app_user_box_answered.c
+        DEF kernel32_user_box_answered.def
+        LIBRARIES user32_user_box_answered.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE user_box_answered_fixture)
+
+    forever95_add_qemu_test(
+        NAME user.box_answered
+        SUITE w95t.run
+        APP "${user_box_answered_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "APP_STDOUT: command: sender ended yes"
+            "APP_STDOUT: command: at once yes"
+            "APP_STDOUT: command: box gone yes"
+            "APP_STDOUT: command: answer 1 yes"
+            "APP_STDOUT: close: sender ended yes"
+            "APP_STDOUT: close: at once yes"
+            "APP_STDOUT: close: box gone yes"
+            "APP_STDOUT: close: answer 2 yes"
+            "APP_STDOUT: ended: sender ended yes"
+            "APP_STDOUT: ended: at once yes"
+            "APP_STDOUT: ended: box gone yes"
+            "APP_STDOUT: ended: answer 7 yes"
+            "APP_STDOUT: ended: sender told yes"
+            "APP_STDOUT: destroyed: sender ended yes"
+            "APP_STDOUT: destroyed: at once yes"
+            "APP_STDOUT: destroyed: box gone yes"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

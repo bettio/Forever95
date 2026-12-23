@@ -1,0 +1,188 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by a
+ * different compiler for a different target and keeps the Windows spelling of
+ * the API it calls.
+ *
+ * Boxes ended by a message that another thread sends them, with nothing else
+ * coming to wake their loops: a message box by its button's WM_COMMAND and by
+ * WM_CLOSE; a dialog by its procedure, whose answer the sender still gets,
+ * and one that its procedure destroys instead.
+ */
+
+#include "app_support.h"
+
+#define WM_NULL 0x0000U
+#define WM_CLOSE 0x0010U
+#define WM_INITDIALOG 0x0110U
+#define WM_COMMAND 0x0111U
+#define WM_USER 0x0400U
+#define WS_POPUP 0x80000000UL
+#define WS_VISIBLE 0x10000000UL
+#define MB_OKCANCEL 0x00000001U
+#define IDOK 1
+#define DWL_MSGRESULT 0
+
+#define BOX_TITLE "answered"
+#define END_IT 7U
+#define DESTROY_IT 8U
+#define SENDER_ANSWER 0x55L
+#define SETTLE_MS 100UL
+#define LATE_MS 1500UL
+#define WAIT_MS 15000UL
+
+/* A DLGTEMPLATE with no controls, no menu, the dialog class and an empty title. */
+typedef struct
+{
+    unsigned long style;
+    unsigned long dwExtendedStyle;
+    unsigned short cdit;
+    short x;
+    short y;
+    short cx;
+    short cy;
+    unsigned short menu;
+    unsigned short window_class;
+    unsigned short title;
+    unsigned short pad;
+} Template;
+
+/* What the other thread sends, and what became of it. */
+typedef struct
+{
+    unsigned int message;
+    unsigned int wparam;
+    void *box;
+    long answer;
+    int late;
+} Sending;
+
+__declspec(dllimport) int __stdcall CloseHandle(void *hObject);
+__declspec(dllimport) void *__stdcall CreateEventA(void *lpAttributes, int bManualReset,
+                                                   int bInitialState, const char *lpName);
+__declspec(dllimport) void *__stdcall CreateThread(void *lpAttributes, unsigned long dwStackSize,
+                                                   void *lpStart, void *lpParameter,
+                                                   unsigned long dwFlags, unsigned long *lpId);
+__declspec(dllimport) __declspec(noreturn) void __stdcall ExitProcess(unsigned int uExitCode);
+__declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
+__declspec(dllimport) int __stdcall SetEvent(void *hEvent);
+__declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
+__declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
+                                                                  unsigned long dwMilliseconds);
+
+__declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
+__declspec(dllimport) int __stdcall DialogBoxIndirectParamA(void *hInstance, const Template *box,
+                                                            void *hWndParent, void *lpDialogFunc,
+                                                            long dwInitParam);
+__declspec(dllimport) int __stdcall EndDialog(void *hDlg, int nResult);
+__declspec(dllimport) void *__stdcall FindWindowA(const char *lpClass, const char *lpWindow);
+__declspec(dllimport) int __stdcall IsWindow(void *hWnd);
+__declspec(dllimport) int __stdcall MessageBoxA(void *hWnd, const char *lpText,
+                                                const char *lpCaption, unsigned int uType);
+__declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
+                                                 long lParam);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg,
+                                                  unsigned int wParam, long lParam);
+__declspec(dllimport) long __stdcall SetWindowLongA(void *hWnd, int nIndex, long dwNewLong);
+
+static void *output;
+static void *over;
+static void *volatile dialog;
+
+/*
+ * Finds the box, gives its loop the time to go to sleep, and sends it the
+ * message. A box still there well after that is woken with a message that
+ * does nothing, so that the program can say it was late.
+ */
+static unsigned long __stdcall send_to_box(void *parameter)
+{
+    Sending *sending = parameter;
+    void *box = 0;
+
+    while (box == 0) {
+        Sleep(10);
+        box = dialog != 0 ? dialog : FindWindowA(0, BOX_TITLE);
+    }
+    sending->box = box;
+    Sleep(SETTLE_MS);
+    sending->answer = SendMessageA(box, sending->message, sending->wparam, 0);
+    if (WaitForSingleObject(over, LATE_MS) != 0) {
+        sending->late = 1;
+        PostMessageA(box, WM_NULL, 0, 0);
+    }
+
+    return 0;
+}
+
+static int __stdcall dialog_procedure(void *box, unsigned int message, unsigned int wparam,
+                                      long lparam)
+{
+    (void) lparam;
+
+    if (message == WM_INITDIALOG) {
+        dialog = box;
+        return 1;
+    }
+    if (message == WM_USER && wparam == END_IT) {
+        EndDialog(box, (int) wparam);
+        SetWindowLongA(box, DWL_MSGRESULT, SENDER_ANSWER);
+        return 1;
+    }
+    if (message == WM_USER && wparam == DESTROY_IT) {
+        DestroyWindow(box);
+        return 1;
+    }
+
+    return 0;
+}
+
+static void report(const char *name, const char *what, int right)
+{
+    app_write_text(output, name);
+    app_report(output, what, right ? "yes" : "no");
+}
+
+/* Runs a box while the other thread sends to it; says what came of both. */
+static int run(const char *name, Sending *sending, int as_dialog)
+{
+    static const Template template = {WS_POPUP | WS_VISIBLE, 0, 0, 20, 20, 100, 50, 0, 0, 0, 0};
+    unsigned long tid;
+    void *thread = CreateThread(0, 0, send_to_box, sending, 0, &tid);
+    int answer;
+
+    if (as_dialog) {
+        answer = DialogBoxIndirectParamA(GetModuleHandleA(0), &template, 0, dialog_procedure, 0);
+    } else {
+        answer = MessageBoxA(0, "Yes?", BOX_TITLE, MB_OKCANCEL);
+    }
+    SetEvent(over);
+    report(name, " sender ended ", WaitForSingleObject(thread, WAIT_MS) == 0);
+    CloseHandle(thread);
+    report(name, " at once ", sending->late == 0);
+    report(name, " box gone ", !IsWindow(sending->box));
+    dialog = 0;
+
+    return answer;
+}
+
+void mainCRTStartup(void)
+{
+    static Sending ok = {WM_COMMAND, IDOK, 0, 0, 0};
+    static Sending closed = {WM_CLOSE, 0, 0, 0, 0};
+    static Sending ended = {WM_USER, END_IT, 0, 0, 0};
+    static Sending destroyed = {WM_USER, DESTROY_IT, 0, 0, 0};
+
+    output = GetStdHandle(STD_OUTPUT_HANDLE);
+    over = CreateEventA(0, 0, 0, 0);
+
+    report("command:", " answer 1 ", run("command:", &ok, 0) == 1);
+    report("close:", " answer 2 ", run("close:", &closed, 0) == 2);
+    report("ended:", " answer 7 ", run("ended:", &ended, 1) == 7);
+    report("ended:", " sender told ", ended.answer == SENDER_ANSWER);
+    (void) run("destroyed:", &destroyed, 1);
+
+    ExitProcess(0);
+}

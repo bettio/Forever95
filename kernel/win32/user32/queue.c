@@ -1321,18 +1321,10 @@ bool user32_take_message(GuiCall *call, MSG *message_out)
     return queue != NULL && look(call, queue, &filter, true, message_out, &timed, &due);
 }
 
-bool user32_get_message(GuiCall *call, MSG *message_out)
+void user32_wait_for_message(const GuiCall *call)
 {
-    GuiFilter filter = {0, 0, 0};
-    GuiQueue *queue = caller_queue(call, true);
-
-    if (queue == NULL) {
-        return false;
-    }
-
-    wait_message(call, queue, &filter, message_out);
-
-    return message_out->message != WM_QUIT;
+    mark_idle(call->context.pid);
+    user32_wait_for_input_or_timer(call);
 }
 
 /*

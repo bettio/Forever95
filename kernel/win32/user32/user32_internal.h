@@ -1410,10 +1410,14 @@ uint32_t user32_buttons_queued(void);
 void user32_drop_input(void);
 
 /**
- * @brief GetMessageA's work for a loop the kernel runs: the next message,
- *        waiting for one; false for WM_QUIT
+ * @brief The wait of a loop the kernel runs, once user32_take_message has
+ *        found nothing: until something comes, or a timer is due
+ *
+ * What comes may be no more than a message another thread sent, which is
+ * answered here or as the loop looks again, and which may end the box the
+ * loop runs. So the loop asks whether it is over before each wait.
  */
-bool user32_get_message(GuiCall *call, MSG *message_out);
+void user32_wait_for_message(const GuiCall *call);
 
 /**
  * @brief DispatchMessageA's work for a loop the kernel runs
