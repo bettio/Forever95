@@ -350,3 +350,41 @@ uint32_t netclient_receive(NetSocket *socket, void *bytes, uint32_t size, NetAdd
         }
     }
 }
+
+uint32_t netclient_look_up(NetSocket *lookup, const char *name, const NetAddress *address)
+{
+    NetSlot *slot = netclient_slot(NET_OP_LOOK_UP, NULL);
+
+    *lookup = (NetSocket) {0};
+    slot->arguments[0] = NET_FAMILY_IPV4;
+    slot->arguments[3] = (uint32_t) (uintptr_t) lookup;
+    if (address != NULL) {
+        slot->address = *address;
+    } else {
+        slot->data_length = (uint32_t) strlen(name);
+        memcpy(region->data, name, slot->data_length);
+    }
+
+    uint32_t error = ask(slot, NULL);
+
+    lookup->number = slot->results[0];
+
+    return error;
+}
+
+uint32_t netclient_found(NetSocket *lookup, NetFound *found)
+{
+    if (netclient_wait(lookup, NET_STATE_READABLE | NET_STATE_FAILED) == 0) {
+        return NET_ERROR_TIMED_OUT;
+    }
+
+    NetSlot *slot = netclient_slot(NET_OP_RECEIVE, lookup);
+
+    slot->data_length = sizeof(*found);
+
+    uint32_t error = ask(slot, lookup);
+
+    memcpy(found, region->data, sizeof(*found));
+
+    return error;
+}

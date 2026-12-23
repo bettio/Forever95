@@ -12,6 +12,7 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "names.h"
 #include "network.h"
 #include "sddf/util/fence.h"
 #include "stack.h"
@@ -26,9 +27,11 @@
 
 typedef struct Served Served;
 
+/* A socket, or a name looked up, which has a number and a state as a socket does. */
 struct Served
 {
     StackSocket *socket;
+    NameLookup *lookup;
     uint32_t number;
     uint32_t owner;
     /* The last report of it, of which an event is told only what differs. */
@@ -190,7 +193,9 @@ static void mark_changed(Served *served)
 
 void server_changed(void *owner)
 {
-    mark_changed(owner);
+    if (owner != NULL) {
+        mark_changed(owner);
+    }
     stack_wake();
 }
 
@@ -200,10 +205,27 @@ void server_network_changed(void)
     stack_wake();
 }
 
+static NetReport look_at_lookup(const NameLookup *lookup)
+{
+    uint32_t error;
+
+    if (!names_over(lookup, &error)) {
+        return (NetReport) {.state = NET_STATE_CONNECTING};
+    }
+    if (error != 0) {
+        return (NetReport) {.state = NET_STATE_FAILED, .error = error};
+    }
+
+    return (NetReport) {.state = NET_STATE_READABLE, .waiting = sizeof(NetFound)};
+}
+
 static NetReport look(const Served *served)
 {
     StackState now;
 
+    if (served->lookup != NULL) {
+        return look_at_lookup(served->lookup);
+    }
     stack_state(served->socket, &now);
 
     return (NetReport) {.state = now.state, .error = now.error, .waiting = now.waiting};
@@ -319,6 +341,61 @@ static uint32_t answer_open(const NetSlot *asked, NetSlot *slot)
     return 0;
 }
 
+static uint32_t answer_look_up(const NetSlot *asked, NetSlot *slot)
+{
+    /* The client could write there meanwhile. */
+    static char name[NET_NAME_SIZE];
+    const uint8_t *data = data_of(asked);
+    bool backwards = asked->address.family != 0;
+
+    if (data == NULL || (!backwards && asked->data_length > sizeof(name))) {
+        return NET_ERROR_INVALID;
+    }
+    if (asked->arguments[0] != NET_FAMILY_IPV4) {
+        return NET_ERROR_FAMILY;
+    }
+
+    Served *made = add(asked->arguments[3]);
+
+    if (made == NULL) {
+        return NET_ERROR_NO_BUFFERS;
+    }
+
+    uint32_t error;
+
+    if (backwards) {
+        error = names_look_up_address(&asked->address, made, &made->lookup);
+    } else {
+        memcpy(name, data, asked->data_length);
+        error = names_look_up(name, asked->data_length, made, &made->lookup);
+    }
+    if (error != 0) {
+        forget(made);
+        return error;
+    }
+    slot->results[0] = made->number;
+    mark_changed(made);
+
+    return 0;
+}
+
+static uint32_t answer_found(const Served *served, const NetSlot *asked, NetSlot *slot)
+{
+    uint8_t *data = data_of(asked);
+    NetReport now = look(served);
+
+    if (data == NULL || asked->data_length < sizeof(NetFound)) {
+        return NET_ERROR_INVALID;
+    }
+    if ((now.state & NET_STATE_READABLE) == 0) {
+        return now.error != 0 ? now.error : NET_ERROR_WOULD_BLOCK;
+    }
+    memcpy(data, names_found(served->lookup), sizeof(NetFound));
+    slot->results[0] = sizeof(NetFound);
+
+    return 0;
+}
+
 static uint32_t answer_accept(Served *listening, const NetSlot *asked, NetSlot *slot)
 {
     Served *made = add(asked->arguments[3]);
@@ -386,8 +463,24 @@ static uint32_t answer_get_option(Served *served, const NetSlot *asked, NetSlot 
     return error;
 }
 
+static uint32_t answer_for_lookup(const Served *served, const NetSlot *asked, NetSlot *slot)
+{
+    switch (asked->op) {
+    case NET_OP_RECEIVE:
+        return answer_found(served, asked, slot);
+    case NET_OP_STATE:
+        return 0;
+    default:
+        return NET_ERROR_NOT_SUPPORTED;
+    }
+}
+
 static uint32_t answer_for(Served *served, const NetSlot *asked, NetSlot *slot)
 {
+    if (served->lookup != NULL) {
+        return answer_for_lookup(served, asked, slot);
+    }
+
     switch (asked->op) {
     case NET_OP_BIND:
         return stack_bind(served->socket, &asked->address);
@@ -454,7 +547,11 @@ static uint32_t answer_for_socket(const NetSlot *asked, NetSlot *slot)
         return NET_ERROR_NOT_SOCKET;
     }
     if (asked->op == NET_OP_CLOSE) {
-        stack_close(served->socket);
+        if (served->lookup != NULL) {
+            names_end(served->lookup);
+        } else {
+            stack_close(served->socket);
+        }
         forget(served);
         return 0;
     }
@@ -477,6 +574,9 @@ static void answer(NetSlot *slot)
     switch (asked.op) {
     case NET_OP_OPEN:
         slot->error = answer_open(&asked, slot);
+        break;
+    case NET_OP_LOOK_UP:
+        slot->error = answer_look_up(&asked, slot);
         break;
     case NET_OP_STATUS:
         slot->error = answer_status(&asked);

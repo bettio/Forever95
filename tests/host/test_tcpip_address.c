@@ -300,6 +300,8 @@ typedef struct
     uint32_t lease;
     uint32_t renew;
     uint32_t rebind;
+    const char *domain;
+    uint32_t domain_length;
 } Said;
 
 static const Said plain = {
@@ -399,6 +401,12 @@ static uint32_t make(uint8_t *frame, uint32_t kind, const Said *said)
     at = put_option(frame, at, 1, &said->mask, 1);
     at = put_option(frame, at, 3, &said->gateway, 1);
     at = put_option(frame, at, 6, said->names, names);
+    if (said->domain != NULL) {
+        frame[at++] = 15;
+        frame[at++] = (uint8_t) said->domain_length;
+        memcpy(frame + at, said->domain, said->domain_length);
+        at += said->domain_length;
+    }
     at = put_option(frame, at, 51, &said->lease, 1);
     at = put_option(frame, at, 58, &said->renew, 1);
     at = put_option(frame, at, 59, &said->rebind, 1);
@@ -517,11 +525,12 @@ static void test_first_lease(void)
     host_expect_u32("from a machine with no address", get(frame + MESSAGE + 12U, 4), 0);
     host_expect("named by its card", memcmp(frame + MESSAGE + 28U, machine, 6) == 0);
     host_expect_u32("with DHCP's mark", get(frame + MESSAGE + 236U, 4), 0x63825363);
-    host_expect("that wants a mask, a router and name servers",
-                size == 3U && wishes[0] == 1 && wishes[1] == 3 && wishes[2] == 6);
+    host_expect("that wants a mask, a router, name servers and a domain",
+                size == 4U && wishes[0] == 1 && wishes[1] == 3 && wishes[2] == 6 &&
+                    wishes[3] == 15);
     host_expect("and no address in particular, of no server",
                 !has_option(discover, 50) && !has_option(discover, 54));
-    host_expect_u32("and that says where its wishes end", frame[OPTIONS + 8U], 255);
+    host_expect_u32("and that says where its wishes end", frame[OPTIONS + 9U], 255);
 
     host_expect("an offer is for nobody else", answer(OFFER, &plain));
     go_on(0);
@@ -1405,6 +1414,7 @@ static void test_typed_in(void)
     NetConfiguration in_use;
     uint64_t at = 0;
 
+    strcpy(given.domain, "typed.example");
     begin(RandomLeast);
     get_lease(&plain);
     go_on(3U * SECOND);
@@ -1419,6 +1429,7 @@ static void test_typed_in(void)
     go_on(1U * MS);
     host_expect_u32("before it is used", address_in_use(&in_use), NET_FROM_FIXED);
     host_expect("as it was typed", memcmp(&in_use, &given, sizeof(given)) == 0);
+    host_expect_string("with its domain", in_use.domain, "typed.example");
     go_on(4000U * SECOND);
     host_expect_u32("no server is asked any more",
                     count_kind(before, REQUEST, &at) + count_kind(before, DISCOVER, &at), 0);
@@ -1601,6 +1612,36 @@ static void test_odd_networks(void)
                     IP(10, 0, 0, 2));
     host_expect_u32("of the first three", number_of(&in_use.name_servers[1]), IP(10, 0, 0, 3));
     host_expect_u32("for there is room for no more", in_use.name_servers[2].family, 0);
+    host_expect_string("a network need not have a domain", in_use.domain, "");
+
+    static char longest[256];
+    static const struct
+    {
+        const char *said;
+        uint32_t length;
+        const char *is;
+    } domains[] = {
+        {"lan", 3, "lan"},
+        {"Some_Where-1.example", 20, "Some_Where-1.example"},
+        {"lan\0", 4, "lan"},
+        {"fritz.box.", 10, "fritz.box"},
+        {"one.example two.example", 23, "one.example"},
+        {"evil\x1B[2J", 8, "evil"},
+        {".lan", 4, ""},
+        {"...", 3, ""},
+        {"", 0, ""},
+        {longest, 255, longest},
+    };
+
+    memset(longest, 'a', 255);
+    for (uint32_t i = 0; i < sizeof(domains) / sizeof(domains[0]); i++) {
+        said.domain = domains[i].said;
+        said.domain_length = domains[i].length;
+        begin(RandomVaries);
+        get_lease(&said);
+        (void) address_in_use(&in_use);
+        host_expect_string("of its domain what can be one is taken", in_use.domain, domains[i].is);
+    }
 
     static const uint32_t nobodys[] = {0,
                                        IP(127, 0, 0, 5),

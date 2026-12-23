@@ -443,11 +443,22 @@ foreach(variant IN ITEMS "" _checked)
         COMPONENTS "${self}" "${keeper}")
 endforeach()
 
+# NetBSD's parser of DNS messages (ADR-701). It is a program's code and not
+# its kernel's, so it is compiled as this process's own, over stand-ins of ours
+# for the few headers of a C library that it asks for.
+set(names_parser
+    "${FOREVER95_NETBSD_DIR}/lib/libc/nameser/ns_name.c"
+    "${FOREVER95_NETBSD_DIR}/lib/libc/nameser/ns_parse.c")
+set_source_files_properties(${names_parser} "${CMAKE_CURRENT_SOURCE_DIR}/tcpip/lookup.c" PROPERTIES
+    INCLUDE_DIRECTORIES "${CMAKE_CURRENT_SOURCE_DIR}/tcpip/dns/include;${FOREVER95_NETBSD_DIR}/include")
+set_source_files_properties(${names_parser} PROPERTIES COMPILE_OPTIONS "-w;-ffunction-sections")
+
 # The network process (ADR-698), and its clients in the tests.
 forever95_build_component(
     NAME tcpip.elf
     DIRECTORY tcpip
-    SOURCES tcpip.c server.c network.c address.c dhcp.c arp.c card.c ${network_sources} "${netbsd_stack}"
+    SOURCES tcpip.c server.c network.c address.c dhcp.c arp.c card.c names.c lookup.c
+            ${names_parser} ${network_sources} "${netbsd_stack}"
     OUT_VARIABLE tcpip)
 target_link_options(component_tcpip_elf PRIVATE -Wl,--gc-sections)
 foreach(CLIENT IN ITEMS netsockets)
@@ -465,7 +476,7 @@ foreach(CLIENT IN ITEMS netsockets)
 endforeach()
 
 # The same on the card (ADR-699), by an address from its network (ADR-700).
-foreach(CLIENT IN ITEMS netaddress nettalk)
+foreach(CLIENT IN ITEMS netaddress netnames nettalk)
     forever95_build_component(
         NAME ${CLIENT}.elf
         DIRECTORY tests

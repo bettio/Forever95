@@ -71,6 +71,11 @@ uint32_t netclient_set_option(NetSocket *socket, net_option_t option, int32_t va
 uint32_t netclient_send(NetSocket *socket, const void *bytes, uint32_t length,
                         const NetAddress *to);
 
+/* A name looked up, or with an address that one's; netclient_close() ends it. What was found, or
+ * why nothing was, is waited for with the second. */
+uint32_t netclient_look_up(NetSocket *lookup, const char *name, const NetAddress *address);
+uint32_t netclient_found(NetSocket *lookup, NetFound *found);
+
 /* What there is, at least a byte unless the stream has ended; or one datagram. */
 uint32_t netclient_receive(NetSocket *socket, void *bytes, uint32_t size, NetAddress *from,
                            uint32_t *received);

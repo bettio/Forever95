@@ -10,6 +10,8 @@
  */
 
 #include "host_test.h"
+#include "lookup.h"
+#include "names.h"
 #include "network.h"
 #include "server.h"
 #include "stack.h"
@@ -145,10 +147,37 @@ uint32_t stack_connect(StackSocket *socket, const NetAddress *address)
     return NET_ERROR_IN_PROGRESS;
 }
 
+/* The names' sockets, which have no owner: the last question, and the answers on their way. */
+static uint8_t question[LOOKUP_MESSAGE_SIZE];
+static uint32_t question_length;
+static uint32_t questions;
+static uint32_t question_error;
+static StackSocket *asking;
+static uint8_t answer_bytes[LOOKUP_ANSWER_SIZE];
+static uint32_t answer_length;
+static StackSocket *answered;
+
+void host_random(void *into, uint32_t size)
+{
+    static uint8_t next;
+
+    for (uint32_t i = 0; i < size; i++) {
+        ((uint8_t *) into)[i] = ++next;
+    }
+}
+
 uint32_t stack_send(StackSocket *socket, const void *bytes, uint32_t length, uint32_t flags,
                     const NetAddress *to, uint32_t *sent)
 {
-    (void) socket;
+    if (socket->owner == NULL) {
+        memcpy(question, bytes, length);
+        question_length = length;
+        questions++;
+        asking = socket;
+        given_address = *to;
+        *sent = length;
+        return question_error;
+    }
     note("send", (uint32_t) ((const uint8_t *) bytes - region.data), length, flags);
     if (to != NULL) {
         given_address = *to;
@@ -159,10 +188,22 @@ uint32_t stack_send(StackSocket *socket, const void *bytes, uint32_t length, uin
     return 0;
 }
 
+static const NetAddress name_server = {
+    .family = NET_FAMILY_IPV4, .length = 4, .port = 53, .bytes = {10, 0, 0, 2}};
+
 uint32_t stack_receive(StackSocket *socket, void *bytes, uint32_t size, uint32_t *flags,
                        NetAddress *from, uint32_t *received)
 {
-    (void) socket;
+    if (socket->owner == NULL) {
+        if (answered != socket) {
+            return NET_ERROR_WOULD_BLOCK;
+        }
+        answered = NULL;
+        *from = name_server;
+        *received = answer_length < size ? answer_length : size;
+        memcpy(bytes, answer_bytes, *received);
+        return 0;
+    }
     note("receive", (uint32_t) ((uint8_t *) bytes - region.data), size, *flags);
     *flags = NET_FLAG_TRUNCATED;
     from->port = 4321;
@@ -223,7 +264,7 @@ uint32_t network_error(void)
 
 void network_status(NetStatus *out)
 {
-    *out = (NetStatus) {.card = 1, .driver_starts = 5};
+    *out = (NetStatus) {.card = 1, .driver_starts = 5, .now = {.name_servers = {name_server}}};
 }
 
 uint32_t network_configure(uint32_t from, const NetConfiguration *to)
@@ -245,8 +286,12 @@ static void begin(void)
     no_memory = false;
     open_sockets = 0;
     pieces_out = 0;
+    questions = 0;
+    question_error = 0;
+    answered = NULL;
     sequence = 0xFFFFFFF0U;
     server_start(&region, notify);
+    names_start(server_changed);
 }
 
 static NetSlot *put(uint32_t at, uint32_t op, uint32_t socket)
@@ -823,6 +868,203 @@ static void test_network(void)
     host_expect("a region nobody serves", region.head.magic != NET_REGION_MAGIC);
 }
 
+/* A name asked for, its request answered; its number, or 0. */
+static uint32_t look_up(const char *name, uint32_t owner)
+{
+    NetSlot *slot = put(0, NET_OP_LOOK_UP, 0);
+
+    slot->arguments[0] = NET_FAMILY_IPV4;
+    slot->arguments[3] = owner;
+    slot->data_offset = 50;
+    slot->data_length = (uint32_t) strlen(name);
+    memcpy(region.data + 50, name, slot->data_length);
+    server_serve();
+    slot->state = NET_SLOT_FREE;
+    (void) names_serve();
+
+    return slot->error == 0 ? slot->results[0] : 0;
+}
+
+/* The answer to the last question, on its way: no more than its head, or with an address behind. */
+static void answer_as(uint32_t code, uint8_t last)
+{
+    uint8_t record[] = {0xC0, 12, 0, 1, 0, 1, 0, 0, 0, 9, 0, 4, 192, 0, 2, last};
+
+    memcpy(answer_bytes, question, question_length);
+    answer_length = question_length;
+    answer_bytes[2] = 0x81;
+    answer_bytes[3] = (uint8_t) (0x80U | code);
+    if (code == 0) {
+        answer_bytes[7] = 1;
+        memcpy(answer_bytes + answer_length, record, sizeof(record));
+        answer_length += sizeof(record);
+    }
+    answered = asking;
+}
+
+static void test_names(void)
+{
+    NetEvent event;
+    NetFound found;
+    NetSlot *slot;
+
+    begin();
+    uint32_t number = look_up("a.example", 70);
+
+    host_expect("a name being looked up has a number", number != 0);
+    host_expect_u32("and a socket of its own", open_sockets, 1);
+    host_expect_u32("by which it is asked for at once", questions, 1);
+    host_expect("of the network's server", memcmp(&given_address, &name_server, 24) == 0);
+    host_expect("with a number of chance", question[1] != 0 && question[0] == question[1] + 1U);
+    host_expect("the client hears of it", take_event(&event) && event.owner == 70);
+    host_expect_u32("that it is under way", event.report.state, NET_STATE_CONNECTING);
+    slot = put(0, NET_OP_RECEIVE, number);
+    slot->data_length = sizeof(found);
+    server_serve();
+    host_expect_u32("with nothing to take yet", slot->error, NET_ERROR_WOULD_BLOCK);
+
+    woken = 0;
+    server_changed(NULL);
+    host_expect_u32("what comes for it wakes main", woken, 1);
+    server_serve();
+    host_expect("and nobody else", !take_event(&event));
+    answer_as(0, 77);
+    (void) names_serve();
+    host_expect_u32("with the answer its socket is closed", open_sockets, 0);
+    server_serve();
+    host_expect("which is told", take_event(&event) && event.owner == 70);
+    host_expect("as something to take", event.report.state == NET_STATE_READABLE &&
+                                            event.report.error == 0 &&
+                                            event.report.waiting == sizeof(found));
+    slot = put(0, NET_OP_RECEIVE, number);
+    slot->data_offset = 1000;
+    slot->data_length = sizeof(found) - 1U;
+    server_serve();
+    host_expect_u32("by whoever has room for it", slot->error, NET_ERROR_INVALID);
+    slot = put(0, NET_OP_RECEIVE, number);
+    slot->data_offset = 1000;
+    slot->data_length = sizeof(found);
+    server_serve();
+    host_expect_u32("then it is there", slot->error, 0);
+    host_expect_u32("whole", slot->results[0], sizeof(found));
+    memcpy(&found, region.data + 1000, sizeof(found));
+    host_expect_string("with its name", found.name, "a.example");
+    host_expect("and its address", found.count == 1 && found.addresses[0].bytes[3] == 77);
+    host_expect_u32("it can do nothing else", ask(NET_OP_SEND, number, 0, 0)->error,
+                    NET_ERROR_NOT_SUPPORTED);
+    host_expect_u32("but say how it is", ask(NET_OP_STATE, number, 0, 0)->report.state,
+                    NET_STATE_READABLE);
+    host_expect_u32("until it is closed", ask(NET_OP_CLOSE, number, 0, 0)->error, 0);
+    host_expect_u32("then it is none", ask(NET_OP_STATE, number, 0, 0)->error,
+                    NET_ERROR_NOT_SOCKET);
+    host_expect_u32("and all memory is back but the table", pieces_out, 1);
+
+    number = look_up("nobody.example", 71);
+    take_all_events();
+    answer_as(3, 0);
+    (void) names_serve();
+    server_serve();
+    host_expect("a name that is none", take_event(&event) &&
+                                           event.report.state == NET_STATE_FAILED &&
+                                           event.report.error == NET_ERROR_NO_SUCH_NAME);
+    slot = put(0, NET_OP_RECEIVE, number);
+    slot->data_length = sizeof(found);
+    server_serve();
+    host_expect_u32("has that alone to say", slot->error, NET_ERROR_NO_SUCH_NAME);
+    (void) ask(NET_OP_CLOSE, number, 0, 0);
+
+    /* Three at once, of which the middle one is given up. */
+    uint32_t numbers[3];
+    StackSocket *sockets[3];
+
+    for (uint32_t i = 0; i < 3U; i++) {
+        numbers[i] = look_up("many.example", 80U + i);
+        sockets[i] = asking;
+    }
+    host_expect_u32("several are looked up at once", open_sockets, 3);
+    (void) ask(NET_OP_CLOSE, numbers[1], 0, 0);
+    host_expect_u32("one given up goes with its socket", open_sockets, 2);
+    take_all_events();
+    for (uint32_t i = 0; i < 3U; i += 2U) {
+        questions = 0;
+        asking = sockets[i];
+        answer_as(0, (uint8_t) i);
+        (void) names_serve();
+        host_expect_u32("another's number is not its answer", open_sockets, i == 0 ? 2 : 1);
+    }
+    host_expect_u32("the rest go on", ask(NET_OP_STATE, numbers[0], 0, 0)->report.state,
+                    NET_STATE_CONNECTING);
+    (void) ask(NET_OP_CLOSE, numbers[2], 0, 0);
+    (void) ask(NET_OP_CLOSE, numbers[0], 0, 0);
+    host_expect_u32("until they are closed as well", open_sockets, 0);
+    host_expect_u32("with nothing left", pieces_out, 1);
+    host_expect("and nothing due", names_serve() == UINT64_MAX);
+}
+
+static void test_names_refused(void)
+{
+    NetEvent event;
+    NetSlot *slot;
+
+    begin();
+    host_expect_u32("what is no name is refused at once", look_up("a..b", 1), 0);
+    host_expect_u32("with the reason", region.head.slot[0].error, NET_ERROR_NO_SUCH_NAME);
+    host_expect("and nothing is left", open_sockets == 0 && pieces_out == 1U && questions == 0);
+
+    slot = put(0, NET_OP_LOOK_UP, 0);
+    slot->arguments[0] = NET_FAMILY_IPV6;
+    server_serve();
+    host_expect_u32("other addresses are not looked for yet", slot->error, NET_ERROR_FAMILY);
+    slot = put(0, NET_OP_LOOK_UP, 0);
+    slot->arguments[0] = NET_FAMILY_IPV4;
+    slot->data_length = NET_NAME_SIZE + 1U;
+    server_serve();
+    host_expect_u32("nor a name longer than any", slot->error, NET_ERROR_INVALID);
+    slot = put(0, NET_OP_LOOK_UP, 0);
+    slot->arguments[0] = NET_FAMILY_IPV4;
+    slot->data_offset = NET_AREA_SIZE;
+    slot->data_length = 1;
+    server_serve();
+    host_expect_u32("or one that is not there", slot->error, NET_ERROR_INVALID);
+
+    slot = put(0, NET_OP_LOOK_UP, 0);
+    slot->arguments[0] = NET_FAMILY_IPV4;
+    slot->address = name_server;
+    server_serve();
+    (void) names_serve();
+    host_expect_u32("an address may be asked for its name", slot->error, 0);
+    host_expect("backwards", question[12] == 1 && question[13] == '2' && question[14] == 1);
+    (void) ask(NET_OP_CLOSE, slot->results[0], 0, 0);
+
+    /* This machine itself, and no network at all. */
+    take_all_events();
+    questions = 0;
+
+    uint32_t number = look_up("localhost", 5);
+
+    host_expect("this machine is found without a question",
+                number != 0 && questions == 0 && open_sockets == 0);
+    server_serve();
+    host_expect("at once", take_event(&event) && event.report.state == NET_STATE_READABLE);
+    (void) ask(NET_OP_CLOSE, number, 0, 0);
+    question_error = NET_ERROR_UNREACHABLE;
+    number = look_up("a.example", 6);
+    take_all_events();
+    server_serve();
+    host_expect("without a way to the server it is over at once",
+                take_event(&event) && event.report.state == NET_STATE_FAILED &&
+                    event.report.error == NET_ERROR_NAME_LATER);
+    host_expect_u32("after one try", questions, 1);
+    (void) ask(NET_OP_CLOSE, number, 0, 0);
+    question_error = 0;
+
+    no_memory = true;
+    host_expect_u32("without memory there is no lookup", look_up("a.example", 7), 0);
+    host_expect_u32("as is said", region.head.slot[0].error, NET_ERROR_NO_BUFFERS);
+    no_memory = false;
+    host_expect("and nothing is left of it", open_sockets == 0 && pieces_out == 1U);
+}
+
 static void test_stamps(void)
 {
     host_expect("anything is newer than nothing", net_stamp_newer(0x80000001U, 0));
@@ -843,5 +1085,7 @@ void test_tcpip_server(void)
     test_list();
     test_full_ring();
     test_network();
+    test_names();
+    test_names_refused();
     test_stamps();
 }

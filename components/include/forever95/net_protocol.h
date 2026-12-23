@@ -98,6 +98,14 @@
  *   come from (NET_FROM_*), with a NetConfiguration in the data area when it
  *   is NET_FROM_FIXED. It is answered before the address is in use, which an
  *   event tells. NET_FROM_LEASE renews the lease there is.
+ * NET_OP_LOOK_UP: no socket; arguments[0] the family of the addresses wanted,
+ *   [3] the owner; the name in the data area, with no 0 behind it. With
+ *   address, the other way round: its name, and no data. Out: results[0] the
+ *   lookup, a number like a socket's, whose state is NET_STATE_CONNECTING
+ *   until it is over, then NET_STATE_READABLE, or NET_STATE_FAILED with the
+ *   error (NET_ERROR_NO_SUCH_NAME and those after it). NET_OP_RECEIVE takes
+ *   the NetFound then, NET_OP_STATE asks how it is, and NET_OP_CLOSE ends it,
+ *   over or not.
  */
 #define NET_OP_OPEN 1U
 #define NET_OP_CLOSE 2U
@@ -114,6 +122,7 @@
 #define NET_OP_STATE 13U
 #define NET_OP_STATUS 14U
 #define NET_OP_CONFIGURE 15U
+#define NET_OP_LOOK_UP 16U
 
 /*
  * The owner of an event that is about the network itself, which no socket's
@@ -138,6 +147,9 @@
 
 #define NET_NAME_SERVERS 3U
 
+/* The longest name there can be, as text with a 0 behind it. */
+#define NET_NAME_SIZE 256U
+
 /* What a machine is given to be on a network. An address of the family 0 is none. */
 typedef struct
 {
@@ -146,7 +158,20 @@ typedef struct
     uint32_t prefix;
     NetAddress gateway;
     NetAddress name_servers[NET_NAME_SERVERS];
+    /* What its machines' names end in, so that one is found by the part before that. */
+    char domain[NET_NAME_SIZE];
 } NetConfiguration;
+
+/* What a lookup has found. */
+#define NET_FOUND_ADDRESSES 16U
+
+typedef struct
+{
+    /* The host's own name, which another one asked for may stand for. */
+    char name[NET_NAME_SIZE];
+    uint32_t count;
+    NetAddress addresses[NET_FOUND_ADDRESSES];
+} NetFound;
 
 typedef struct
 {

@@ -445,9 +445,10 @@ Images built this way contain Microsoft's files. Keep them to yourself.
 
 ## Keeping NetBSD's network stack up to date
 
-The TCP/IP stack is NetBSD's: the files of its `netbsd-11` branch that it
-takes, unchanged, are in `third_party/netbsd`, each pinned by its digest. To
-see whether NetBSD has fixed anything in them since, and to take it:
+The TCP/IP stack is NetBSD's, and so is the code that reads the answers of
+name servers: the files of its `netbsd-11` branch that this takes, unchanged,
+are in `third_party/netbsd`, each pinned by its digest. To see whether NetBSD
+has fixed anything in them since, and to take it:
 
 ```sh
 python3 tools/netbsd_sync.py check     # a few seconds; lists what is newer, and then exits 1

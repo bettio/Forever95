@@ -5,7 +5,7 @@
  */
 
 /*
- * The network process (ADR-697 to 700): one TCP/IP stack for the whole
+ * The network process (ADR-697 to 701): one TCP/IP stack for the whole
  * machine, whose programs share its addresses and its ports. Its client asks
  * for sockets in a region the two share, and the card's driver has its rings
  * in another.
@@ -22,6 +22,7 @@
 #include "forever95/net_protocol.h"
 #include "host_loop.h"
 #include "microkit.h"
+#include "names.h"
 #include "network.h"
 #include "server.h"
 #include "stack.h"
@@ -52,15 +53,17 @@ static void main_of_tcpip(void)
     static const NetworkClient network_client = {notify_driver, server_network_changed};
 
     server_start((NetRegion *) tcpip_region, notify_client);
+    names_start(server_changed);
     network_start(regions.shared_at != 0 ? &regions : NULL, &network_client);
     /* The client may have come to wait for the region before there was one. */
     notify_client();
 
     for (;;) {
         uint64_t until = network_serve();
+        uint64_t names_until = names_serve();
 
         server_serve();
-        stack_wait(until);
+        stack_wait(until < names_until ? until : names_until);
     }
 }
 

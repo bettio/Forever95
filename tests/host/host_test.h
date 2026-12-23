@@ -232,6 +232,7 @@ void test_tcpip_log(void);
 void test_tcpip_server(void);
 void test_tcpip_card(void);
 void test_tcpip_address(void);
+void test_tcpip_names(void);
 void test_rtl8139(void);
 void test_rtl8139_ring(void);
 

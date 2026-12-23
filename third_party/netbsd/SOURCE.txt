@@ -1,11 +1,12 @@
-Parts of NetBSD: its network stack, and what of its kernel that stands on
+Parts of NetBSD: its network stack, what of its kernel that stands on, and what
+reads the answers of name servers in its C library
 
 Upstream: https://github.com/NetBSD/src.git
 Branch:   netbsd-11
 Commit:   654655e59c0a07a220db08a3e12954e2dd33b064
 Date:     2026-12-17
-License:  BSD licences of two to four clauses, and a few files like them; each file
-          states its own, and NOTICES.txt beside this file has them all
+License:  BSD licences of two to four clauses, ISC's, and a few files like them; each
+          file states its own, and NOTICES.txt beside this file has them all
 
 sha256 f7b0a0274e01453e9e9611d3c540449305b5d397357afa1f6b29173611832e0f common/include/prop/plistref.h
 sha256 53fde3846d67ab00b5765c43d7c186539992ef69eb11c633c88a3baf9a7b0513 common/include/prop/prop_array.h
@@ -60,6 +61,10 @@ sha256 1aaff60ba3d1c0bae32a4a7292e830f0e952db89b00698507ccd3cffaf116741 common/l
 sha256 2779d2b2baf1a4dc86dcfa419235f42533874ffe989970b7f2020cfc9cfb9234 common/lib/libprop/prop_stack.c
 sha256 03681ffbfe2c41a70688e042cff3b5df8dedd13df729cf81ca71ef48c35aef7c common/lib/libprop/prop_stack.h
 sha256 fdbaee2e62804ba6f1a92d15391a1b251b5a1a075c0464989f9753c9220b8605 common/lib/libprop/prop_string.c
+sha256 076fc7b71e0fd9e318be6dd862101225d10bdd2e8c75d718eab0a3ca770e666e include/arpa/nameser.h
+sha256 a4fe4386b0e634d6929234dd09cf1a3818a3610afdfc25107b3a930e921d7e0a include/arpa/nameser_compat.h
+sha256 ce2300e4579b22b96d5c8da976c6521bcbcfd56fa275ee1140b10ff5161ad259 lib/libc/nameser/ns_name.c
+sha256 99f9799bd1a2a3bf25dcbe13004941765f69328a7910d344d28822a0ab8d8afa lib/libc/nameser/ns_parse.c
 sha256 a170bf6160ae7ce0fc8490b889cff04dd77bdbfba242939e733ecc5f3dacd346 sys/altq/if_altq.h
 sha256 ffc90e237a041f7bf70217c3afe84e10e02942cb8f5349c8f9106eccd29b9b86 sys/arch/i386/include/ansi.h
 sha256 ff538b24bb3d5637b9acadc45e9c754be21311d290871983515caae8e2ab609e sys/arch/i386/include/asm.h

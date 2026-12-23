@@ -58,7 +58,8 @@
 #define ANNOUNCEMENTS_APART (2U * SECOND)
 #define DEFENCES_APART (10U * SECOND)
 
-/* An address with what goes with it. All of it is numbers, so that two can be compared whole. */
+/* An address with what goes with it. There is nothing between its parts, and nothing behind the
+ * domain but zeros, so that two can be compared whole. */
 typedef struct
 {
     uint32_t from;
@@ -66,6 +67,7 @@ typedef struct
     uint32_t prefix;
     uint32_t gateway;
     uint32_t name_servers[NET_NAME_SERVERS];
+    char domain[NET_NAME_SIZE];
 } Place;
 
 /* Of one that is lent: by whom, how to reach that one, and until when. NEVER for any other. */
@@ -218,6 +220,26 @@ static bool is_gateway(uint32_t gateway, const Place *place)
 {
     return is_host(gateway, place->prefix) && gateway != place->address &&
            ((gateway ^ place->address) & mask_of(place->prefix)) == 0;
+}
+
+/* As much of it as can be the end of a name: some give several, or a dot at the end. */
+static void read_domain(const char *from, char out[NET_NAME_SIZE])
+{
+    uint32_t length = 0;
+
+    while (length < NET_NAME_SIZE - 1U) {
+        char character = from[length];
+        char lower = (char) (character | 0x20);
+
+        if (!((lower >= 'a' && lower <= 'z') || (character >= '0' && character <= '9') ||
+              character == '-' || character == '_' || (character == '.' && length != 0))) {
+            break;
+        }
+        out[length++] = character;
+    }
+    while (length != 0 && out[length - 1U] == '.') {
+        out[--length] = '\0';
+    }
 }
 
 static uint64_t patience(uint32_t tries)
@@ -574,6 +596,7 @@ static bool read_place(const DhcpAnswer *answer, Place *out)
             out->name_servers[name_servers++] = answer->name_servers[i];
         }
     }
+    read_domain(answer->domain, out->domain);
 
     return is_host(out->address, out->prefix);
 }
@@ -738,6 +761,7 @@ static bool read_typed(const NetConfiguration *from, Place *out)
             return false;
         }
     }
+    read_domain(from->domain, out->domain);
 
     return out->prefix != 0 && out->prefix <= 32U && read_ipv4(&from->address, &out->address) &&
            is_host(out->address, out->prefix) && read_ipv4(&from->gateway, &out->gateway) &&
@@ -776,6 +800,7 @@ uint32_t address_in_use(NetConfiguration *out)
     for (uint32_t i = 0; i < NET_NAME_SERVERS; i++) {
         out->name_servers[i] = ipv4(place->name_servers[i]);
     }
+    memcpy(out->domain, place->domain, sizeof(out->domain));
 
     return place->from;
 }

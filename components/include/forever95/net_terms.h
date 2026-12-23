@@ -119,4 +119,10 @@ typedef enum
 #define NET_ERROR_REFUSED 10061U
 #define NET_ERROR_HOST_UNREACHABLE 10065U
 
+/* Of a name: there is none such; no server answers, or not now; none can; it has no address. */
+#define NET_ERROR_NO_SUCH_NAME 11001U
+#define NET_ERROR_NAME_LATER 11002U
+#define NET_ERROR_NAME_REFUSED 11003U
+#define NET_ERROR_NO_ADDRESS 11004U
+
 #endif /* _FOREVER95_NET_TERMS_H_ */

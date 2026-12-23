@@ -42,9 +42,9 @@ void server_start(NetRegion *region, void (*notify)(void));
 void server_serve(void);
 
 /**
- * @brief What the stack's changed() does for a socket of the server's
+ * @brief What the stack's changed() does for a socket of the server's, and names.h's for a lookup
  *
- * @param owner The owner the server opened it with
+ * @param owner The owner the server gave it, or NULL for somebody else's, which only wakes main
  */
 void server_changed(void *owner);
 

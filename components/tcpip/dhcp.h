@@ -66,6 +66,8 @@ typedef struct
     uint32_t mask;
     uint32_t gateway;
     uint32_t name_servers[NET_NAME_SERVERS];
+    /* Whatever characters came, with a 0 behind them. */
+    char domain[NET_NAME_SIZE];
     /*
      * In seconds, 0 for what it does not say: how long it is lent, and when
      * to ask the same server again, and any. A lease without an end is all

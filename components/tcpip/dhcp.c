@@ -69,6 +69,7 @@ _Static_assert(AT_IP + IP_HEADER + UDP_HEADER + MESSAGE_SIZE == DHCP_FRAME_SIZE,
 #define OPTION_MASK 1U
 #define OPTION_ROUTERS 3U
 #define OPTION_NAME_SERVERS 6U
+#define OPTION_DOMAIN 15U
 #define OPTION_WANTED 50U
 #define OPTION_LEASE 51U
 #define OPTION_OVERLOAD 52U
@@ -126,7 +127,8 @@ static uint8_t *put_address(uint8_t *at, uint32_t option, uint32_t address)
 
 static void put_message(uint8_t *message, const DhcpQuestion *question)
 {
-    static const uint8_t wishes[] = {OPTION_MASK, OPTION_ROUTERS, OPTION_NAME_SERVERS};
+    static const uint8_t wishes[] = {OPTION_MASK, OPTION_ROUTERS, OPTION_NAME_SERVERS,
+                                     OPTION_DOMAIN};
     uint8_t *at = message + MESSAGE_OPTIONS;
 
     message[MESSAGE_OP] = QUESTION;
@@ -234,6 +236,11 @@ static void take_option(Options *options, uint32_t option, const uint8_t *value,
         for (uint32_t i = 0; i + 4U <= size && options->name_servers < NET_NAME_SERVERS; i += 4U) {
             answer->name_servers[options->name_servers++] = bytes_get_32(value + i);
         }
+        break;
+    case OPTION_DOMAIN:
+        /* An option has fewer bytes than there is room for. */
+        memcpy(answer->domain, value, size);
+        answer->domain[size] = '\0';
         break;
     case OPTION_LEASE:
         answer->lease = number(value, size);

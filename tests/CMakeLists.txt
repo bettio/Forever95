@@ -335,6 +335,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/components/tcpip/server.c"
         "${CMAKE_SOURCE_DIR}/components/tcpip/card.c"
         "${CMAKE_SOURCE_DIR}/components/tcpip/address.c"
+        "${CMAKE_SOURCE_DIR}/components/tcpip/names.c"
         "${CMAKE_SOURCE_DIR}/components/tcpip/dhcp.c"
         "${CMAKE_SOURCE_DIR}/components/tcpip/arp.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_tcpip_fibers.c"
@@ -344,6 +345,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_tcpip_server.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_tcpip_card.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_tcpip_address.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_tcpip_names.c"
         "${CMAKE_SOURCE_DIR}/components/rtl8139/rx_ring.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_rtl8139.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_rtl8139_ring.c"
@@ -548,7 +550,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_server tcpip_card tcpip_address rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map lfb gui_ops gui_window gui_arrange gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -592,6 +594,35 @@ if(FOREVER95_HOST_CC)
     if(FOREVER95_WIN95_ASSETS)
         set(host_icon_define "-DFOREVER95_WIN95_ICONS=1")
     endif()
+
+    # The names' lookup with NetBSD's parser under it (ADR-701) sees the
+    # component's stand-ins for a C library's headers here too, which would be
+    # in the way of the others: apart, and linked with them.
+    set(host_names "${CMAKE_CURRENT_BINARY_DIR}/host_names.o")
+    set(host_names_sources
+        "${CMAKE_SOURCE_DIR}/components/tcpip/lookup.c"
+        "${FOREVER95_NETBSD_DIR}/lib/libc/nameser/ns_name.c"
+        "${FOREVER95_NETBSD_DIR}/lib/libc/nameser/ns_parse.c")
+    file(GLOB_RECURSE host_names_headers CONFIGURE_DEPENDS
+        "${CMAKE_SOURCE_DIR}/components/tcpip/dns/include/*.h"
+        "${FOREVER95_NETBSD_DIR}/include/*.h")
+    add_custom_command(
+        OUTPUT "${host_names}"
+        COMMAND "${FOREVER95_HOST_CC}" -std=gnu11 -ffreestanding -fno-builtin -w -g -r
+                -I "${CMAKE_SOURCE_DIR}/components/tcpip/dns/include"
+                -I "${FOREVER95_NETBSD_DIR}/include"
+                -I "${CMAKE_SOURCE_DIR}/components/runtime"
+                -I "${CMAKE_SOURCE_DIR}/components/tcpip"
+                -I "${CMAKE_SOURCE_DIR}/components/include"
+                -o "${host_names}" ${host_names_sources}
+        DEPENDS ${host_names_sources} ${host_names_headers}
+                "${CMAKE_SOURCE_DIR}/components/runtime/string.h"
+                "${CMAKE_SOURCE_DIR}/components/tcpip/lookup.h"
+                "${CMAKE_SOURCE_DIR}/components/tcpip/bytes.h"
+                "${CMAKE_SOURCE_DIR}/components/include/forever95/net_protocol.h"
+                "${CMAKE_SOURCE_DIR}/components/include/forever95/net_terms.h"
+        COMMENT "Building the names' lookup for the host's tests"
+        VERBATIM)
 
     add_custom_command(
         OUTPUT "${host_test_binary}"
@@ -644,8 +675,8 @@ if(FOREVER95_HOST_CC)
                 -I "${CMAKE_SOURCE_DIR}/components/cdfs"
                 -I "${CMAKE_SOURCE_DIR}/components/display"
                 -I "${CMAKE_SOURCE_DIR}/components/rtl8139"
-                -o "${host_test_binary}" ${host_test_sources}
-        DEPENDS ${host_test_sources} ${host_test_headers} ${host_test_defs}
+                -o "${host_test_binary}" ${host_test_sources} "${host_names}"
+        DEPENDS ${host_test_sources} ${host_test_headers} ${host_test_defs} "${host_names}"
                 "${CMAKE_SOURCE_DIR}/components/rtl8139/rtl8139.c"
                 "${CMAKE_SOURCE_DIR}/kernel/libk/memory.c"
                 "${FOREVER95_FONT_INC}" "${FOREVER95_ICONS_INC}" "${FOREVER95_W16_MODULE_DATA}"
@@ -32957,6 +32988,42 @@ forever95_add_qemu_test(
         "panic"
         "the network stack"
         "is in use by"
+        "APP: fault"
+        "USER_EXCEPTION:")
+
+# Names (ADR-701), on the small network the tests' peer is: found by its two
+# name servers, not found, asked of the second when the first fails or is
+# silent, and never what somebody forges.
+forever95_add_qemu_test(
+    NAME component.tcpip_names
+    SUITE component.net_busy
+    APP "${FOREVER95_COMPONENT_TEST_APP}"
+    SYSTEM netnames
+    NET peer
+    TIMEOUT 30
+    LABELS "component;net;tcpip"
+    EXPECT
+        "COMPONENT_OUT: tcpip: address 10.9.0.15/24 by DHCP, gateway 10.9.0.1, names from 10.9.0.1"
+        "COMPONENT_OUT: netnames: a network with name servers: right"
+        "COMPONENT_OUT: netnames: a name: right"
+        "COMPONENT_OUT: netnames: one for another: right"
+        "COMPONENT_OUT: netnames: one of this network: right"
+        "COMPONENT_OUT: netnames: one there is not: right"
+        "COMPONENT_OUT: netnames: one with no address: right"
+        "COMPONENT_OUT: netnames: what is no name: right"
+        "COMPONENT_OUT: netnames: one the first server fails at: right"
+        "COMPONENT_OUT: netnames: one it is silent about: right"
+        "COMPONENT_OUT: netnames: the name of an address: right"
+        "COMPONENT_OUT: netnames: several at once: right"
+        "COMPONENT_OUT: netnames: and none is left behind: right"
+        "COMPONENT_OUT: netnames: done"
+        "CHECK: component_net PASS"
+        "CHECK: components_released PASS"
+        "CHECK: component_space_destroyed PASS"
+    REJECT
+        "wrong"
+        "panic"
+        "the network stack"
         "APP: fault"
         "USER_EXCEPTION:")
 
