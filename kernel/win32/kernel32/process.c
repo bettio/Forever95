@@ -1204,11 +1204,43 @@ DWORD WINAPI k32_LoadModule(const char *lpModuleName, const void *lpParameterBlo
 }
 
 /*
+ * The directory a start by the shell asks for: when it is not there, its
+ * drive's root (Q79SHEX nodir), or for a name with no drive the caller's own
+ * directory (PROVISIONAL), which an empty one here stands for.
+ */
+static DWORD take_shell_directory(const char *name, SpawnArguments *arguments)
+{
+    if (name[0] == '\0' || take_directory(name, arguments) == ERROR_SUCCESS) {
+        return ERROR_SUCCESS;
+    }
+    if (name[1] != ':') {
+        arguments->directory[0] = '\0';
+        return ERROR_SUCCESS;
+    }
+
+    const char root[] = {name[0], ':', '\\', '\0'};
+
+    return take_directory(root, arguments);
+}
+
+/* A started child's handles: the process's for a caller that asks for it, the rest closed. */
+static void hand_out(const PROCESS_INFORMATION *information, DWORD *process_out)
+{
+    handle_table_close(process_handles(), information->hThread);
+    if (process_out != NULL) {
+        *process_out = information->hProcess;
+    } else {
+        handle_table_close(process_handles(), information->hProcess);
+    }
+}
+
+/*
  * A command line the kernel holds, started as WinExec starts one, in
  * @p directory when it names one, for SHELL32's ShellExecuteA (ADR-190).
  * The answer is the error, ERROR_SUCCESS for a start.
  */
-DWORD k32_start_command(const char *command_line, const char *directory, UINT show)
+DWORD k32_start_command(const char *command_line, const char *directory, UINT show,
+                        DWORD *process_out)
 {
     PROCESS_INFORMATION information;
     SpawnArguments *arguments;
@@ -1234,8 +1266,8 @@ DWORD k32_start_command(const char *command_line, const char *directory, UINT sh
         arguments->startup.cb = sizeof(arguments->startup);
         arguments->startup.dwFlags = STARTF_USESHOWWINDOW;
         arguments->startup.wShowWindow = (WORD) show;
-        if (directory != NULL && directory[0] != '\0') {
-            error = take_directory(directory, arguments);
+        if (directory != NULL) {
+            error = take_shell_directory(directory, arguments);
         }
     }
     if (error == ERROR_SUCCESS) {
@@ -1245,14 +1277,11 @@ DWORD k32_start_command(const char *command_line, const char *directory, UINT sh
         error = start_child(arguments, &located, set, false, 0, &information);
     }
     load_set_end(set);
-    if (error != ERROR_SUCCESS) {
-        return error;
+    if (error == ERROR_SUCCESS) {
+        hand_out(&information, process_out);
     }
 
-    handle_table_close(process_handles(), information.hThread);
-    handle_table_close(process_handles(), information.hProcess);
-
-    return ERROR_SUCCESS;
+    return error;
 }
 
 /*
@@ -1318,6 +1347,13 @@ static bool locate_for_shell(const char *program, const char *directory, Located
     return out->program != NULL;
 }
 
+bool k32_program_found(const char *program, const char *directory)
+{
+    Located located;
+
+    return locate_for_shell(program, directory, &located);
+}
+
 /*
  * Q79SHEX exe, long, bare_dir: the program's full path in quotes, then a
  * space and the parameters whole; a boot module's path is in the root of C:
@@ -1360,12 +1396,12 @@ static DWORD quoted_command(const char *program, const Located *located, const c
 
 /*
  * Q79SHEX: a program ShellExecuteA starts, found by locate_for_shell, given
- * quoted_command's line, and started in the directory given, or in C:\ when
- * that is not there (nodir), or else in the caller's current directory
- * (exe), with STARTF_USESHOWWINDOW and the show asked.
+ * quoted_command's line, and started in the directory given
+ * (take_shell_directory), or else in the caller's current directory (exe),
+ * with STARTF_USESHOWWINDOW and the show asked.
  */
 DWORD k32_start_program(const char *program, const char *parameters, const char *directory,
-                        UINT show)
+                        UINT show, DWORD *process_out)
 {
     PROCESS_INFORMATION information;
     SpawnArguments *arguments;
@@ -1386,9 +1422,7 @@ DWORD k32_start_program(const char *program, const char *parameters, const char 
         arguments->startup.cb = sizeof(arguments->startup);
         arguments->startup.dwFlags = STARTF_USESHOWWINDOW;
         arguments->startup.wShowWindow = (WORD) show;
-        if (directory[0] != '\0' && take_directory(directory, arguments) != ERROR_SUCCESS) {
-            error = take_directory("C:\\", arguments);
-        }
+        error = take_shell_directory(directory, arguments);
     }
     if (error == ERROR_SUCCESS) {
         error = read_environment(NULL, arguments);
@@ -1400,14 +1434,11 @@ DWORD k32_start_program(const char *program, const char *parameters, const char 
         error = start_child(arguments, &located, set, false, 0, &information);
     }
     load_set_end(set);
-    if (error != ERROR_SUCCESS) {
-        return error;
+    if (error == ERROR_SUCCESS) {
+        hand_out(&information, process_out);
     }
 
-    handle_table_close(process_handles(), information.hThread);
-    handle_table_close(process_handles(), information.hProcess);
-
-    return ERROR_SUCCESS;
+    return error;
 }
 
 /*

@@ -1,0 +1,7 @@
+# The disk Q113PARS reads names on: the W95T disk with its C:\WINDOWS, the
+# desktop's folder in it, and two INI files, which the reference machine's
+# directory held in this order.
+include w95t_windows.txt
+dir WINDOWS\Desktop
+file WINDOWS\NETDET.INI empty.txt
+file WINDOWS\WIN.INI empty.txt

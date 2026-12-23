@@ -721,6 +721,15 @@ DWORD WINAPI k32_OpenFile(const char *lpFileName, void *lpReOpenBuff, UINT uStyl
  */
 bool kernel32_environment_value(const char *name, char *out, size_t size);
 
+/**
+ * @brief @p text with each %NAME% in it replaced by the running process's
+ *        variable of that name, as ExpandEnvironmentStringsA replaces them (Q113KRN)
+ *
+ * @return The bytes the whole takes, its NUL included. Where that is more than
+ *         @p size, @p out holds no more than its first pieces, with no NUL.
+ */
+uint32_t kernel32_expand_environment(const char *text, char *out, uint32_t size);
+
 void WINAPI k32_GetLocalTime(SYSTEMTIME *lpSystemTime);
 
 DWORD WINAPI k32_GetTimeZoneInformation(TIME_ZONE_INFORMATION *lpTimeZoneInformation);
@@ -1094,8 +1103,18 @@ void k32_profile_catch_up(uint32_t letter);
  */
 const BootObject *k32_program_named(const char *name);
 
-/* A command line the kernel holds, started as WinExec starts one; the error, or ERROR_SUCCESS. */
-DWORD k32_start_command(const char *command_line, const char *directory, UINT show);
+/** @brief Whether k32_start_program would find @p program, asked for in @p directory */
+bool k32_program_found(const char *program, const char *directory);
+
+/**
+ * @brief Start a command line the kernel holds, as WinExec starts one
+ *
+ * @param process_out Where the child's handle goes, the caller's to close, or
+ *        NULL for none
+ * @return The error, or ERROR_SUCCESS
+ */
+DWORD k32_start_command(const char *command_line, const char *directory, UINT show,
+                        DWORD *process_out);
 
 /**
  * @brief Start a program as ShellExecuteA does, by its name and the
@@ -1103,10 +1122,11 @@ DWORD k32_start_command(const char *command_line, const char *directory, UINT sh
  *
  * @param directory Where it starts, and where a bare name is looked for
  *        first; empty for the caller's current directory
+ * @param process_out As k32_start_command's
  * @return The error, or ERROR_SUCCESS
  */
 DWORD k32_start_program(const char *program, const char *parameters, const char *directory,
-                        UINT show);
+                        UINT show, DWORD *process_out);
 
 #ifdef __cplusplus
 }

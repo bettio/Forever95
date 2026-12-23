@@ -9,11 +9,14 @@
  *
  * What SHELL32 tells a shell's desktop (ADR-228), told here to a window of
  * class Progman of the program's own: ShellExecuteA on a folder, spelt three
- * ways and as a drive's root, sends WM_COPYDATA of kind 2 with the show
- * command and the full path, or its 8.3 form when the full one is too long to
- * carry, and answers 33 at once with the last error 0; a
+ * ways and as a drive's root, or on nothing, which is C:\, sends WM_COPYDATA
+ * of kind 2 with the show command and the full path, or its 8.3 form when the
+ * full one is too long to carry, and answers 7207 at once with the last error
+ * 14, as Windows 95's shell did (ADR-664); a
  * desktop that does not take it, and no desktop at all, leave a folder
- * answered as before, 31 with the error 1155. SHChangeNotify sends kind 3:
+ * answered as before, 31 with the error 1155. ShellExecuteExA sends the same
+ * for a folder's list, and the shell's own names for My Computer's and the
+ * Recycle Bin's; asked of the item's menu, it answers 42. SHChangeNotify sends kind 3:
  * the event, the flags, then two paths, a list's path, or two values; and
  * SHFileOperationA's first file into an empty Recycle Bin tells the desktop
  * the bin's icon changed. It reports what it found in its exit status
@@ -81,6 +84,9 @@ __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg
 __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOperation,
                                                    const char *lpFile, const char *lpParameters,
                                                    const char *lpDirectory, int nShowCmd);
+__declspec(dllimport) int __stdcall ShellExecuteExA(void *lpExecInfo);
+__declspec(dllimport) void *__stdcall ILCreateFromPath(const char *pszPath);
+__declspec(dllimport) void __stdcall SHFree(void *pv);
 __declspec(dllimport) void __stdcall SHChangeNotify(long wEventId, unsigned int uFlags,
                                                    const void *dwItem1, const void *dwItem2);
 __declspec(dllimport) long __stdcall SHGetSpecialFolderLocation(void *hwndOwner, int nFolder,
@@ -102,7 +108,15 @@ __declspec(dllimport) int __stdcall SHFileOperationA(SHFILEOPSTRUCTA *lpFileOp);
 #define SHCNF_PATH 0x0001U
 #define SHCNF_DWORD 0x0003U
 #define SHCNF_FLUSH 0x1000U
+#define CSIDL_BITBUCKET 0x000A
 #define CSIDL_DESKTOPDIRECTORY 0x0010
+#define CSIDL_DRIVES 0x0011
+#define SEE_MASK_IDLIST 0x0004UL
+#define SEE_MASK_INVOKEIDLIST 0x000CUL
+#define SEE_MASK_FLAG_NO_UI 0x0400UL
+#define FOLDER_OPENED 7207UL
+#define MENU_DID 42UL
+#define ERROR_OUTOFMEMORY 14UL
 #define FO_DELETE 3U
 #define FOF_SILENT 0x0004U
 #define FOF_NOCONFIRMATION 0x0010U
@@ -152,7 +166,14 @@ static int same(const char *left, const char *right)
     return *left == *right;
 }
 
-/* A folder sent: 33, the error 0, one notice of kind 2 with the show command and the path. */
+/* One notice of kind 2, with the show command and the path. */
+static int told_to_open(int show, const char *path)
+{
+    return told == 1 && told_kind == SHELL_OPEN_FOLDER && told_word(0) == (unsigned long) show &&
+           same((const char *) told_bytes + 4, path);
+}
+
+/* A folder sent: 7207, the error 14, and the notice. */
 static int sent(const char *verb, const char *file, int show, const char *path)
 {
     unsigned long answer;
@@ -161,8 +182,55 @@ static int sent(const char *verb, const char *file, int show, const char *path)
     SetLastError(SENTINEL);
     answer = (unsigned long) ShellExecuteA(0, verb, file, 0, 0, show);
 
-    return answer == 33 && GetLastError() == 0 && told == 1 && told_kind == SHELL_OPEN_FOLDER &&
-           told_word(0) == (unsigned long) show && same((const char *) told_bytes + 4, path);
+    return answer == FOLDER_OPENED && GetLastError() == ERROR_OUTOFMEMORY &&
+           told_to_open(show, path);
+}
+
+/* A request by a list alone: its answer, its instance, and what the last error says. */
+static int by_list(unsigned long mask, const char *verb, const void *list, int show,
+                   unsigned long instance, unsigned long error)
+{
+    /* SHELLEXECUTEINFOA's fifteen words. */
+    static unsigned long words[15];
+
+    words[0] = sizeof(words);
+    words[1] = mask | SEE_MASK_FLAG_NO_UI;
+    words[3] = (unsigned long) verb;
+    words[7] = (unsigned long) show;
+    words[8] = SENTINEL;
+    words[9] = (unsigned long) list;
+    told = 0;
+    SetLastError(SENTINEL);
+
+    return ShellExecuteExA(words) == (instance > 32) && words[8] == instance &&
+           GetLastError() == error;
+}
+
+static unsigned long check_lists(void)
+{
+    void *drives = 0;
+    void *bin = 0;
+    void *folder = ILCreateFromPath("C:\\SHELL");
+    int right =
+        folder != 0 && SHGetSpecialFolderLocation(0, CSIDL_DRIVES, &drives) == 0 &&
+        SHGetSpecialFolderLocation(0, CSIDL_BITBUCKET, &bin) == 0 &&
+        by_list(SEE_MASK_IDLIST, 0, drives, SW_SHOWNORMAL, FOLDER_OPENED, ERROR_OUTOFMEMORY) &&
+        told_to_open(SW_SHOWNORMAL, "::DRIVES") &&
+        by_list(SEE_MASK_INVOKEIDLIST, 0, bin, SW_SHOWMINIMIZED, MENU_DID, ERROR_OUTOFMEMORY) &&
+        told_to_open(SW_SHOWMINIMIZED, "::BITBUCKET") &&
+        by_list(SEE_MASK_INVOKEIDLIST, "Explore", folder, SW_SHOWNORMAL, MENU_DID,
+                ERROR_OUTOFMEMORY) &&
+        told_to_open(SW_SHOWNORMAL, "C:\\SHELL") &&
+        by_list(SEE_MASK_IDLIST, "print", drives, SW_SHOWNORMAL, SE_ERR_NOASSOC,
+                ERROR_NO_ASSOCIATION) &&
+        told == 0 && sent("open", 0, SW_SHOWNORMAL, "C:\\") &&
+        sent(0, "", SW_SHOWNORMAL, "C:\\");
+
+    SHFree(folder);
+    SHFree(bin);
+    SHFree(drives);
+
+    return right ? APP_SHELL_FOLDERS_LISTS : 0;
 }
 
 /*
@@ -291,6 +359,7 @@ void mainCRTStartup(void)
         checks |= APP_SHELL_FOLDERS_SENT;
     }
 
+    checks |= check_lists();
     checks |= check_changes();
     checks |= check_bin();
 

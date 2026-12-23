@@ -28,11 +28,6 @@
 #define RUN_CAPTION "Run"
 /* MessageBoxA's type for the box a command that cannot start brings up: OK, the stop sign. */
 #define RUN_NOT_FOUND_TYPE 0x0010U
-/* What a command that cannot start is told, around its file, in Forever95's words. */
-#define RUN_NOT_FOUND_BEFORE "There is no file '"
-#define RUN_NOT_FOUND_AFTER                                                                        \
-    "'. Check how its name and its folder are spelt. If they are right, a library it needs may "   \
-    "be missing."
 #define RUN_TEXT                                                                                   \
     "Type the name of a program, a folder or a document, and it will be opened for you."
 #define RUN_LABEL "&Open:"
@@ -355,7 +350,14 @@ static bool run_command(const GuiCall *call, uint32_t box, uint32_t id, uint32_t
     text[length] = '\0';
     split(text, file, parameters, sizeof(file));
     directory_of(run, file, directory);
-    if (shell32_execute("open", file, parameters, directory, SW_SHOWNORMAL) > SHELL_STARTED_ABOVE) {
+
+    const ShellExecution how = {.verb = "open",
+                                .file = file,
+                                .parameters = parameters,
+                                .directory = directory,
+                                .show = SW_SHOWNORMAL};
+
+    if (shell32_execute(&how).instance > SHELL_STARTED_ABOVE) {
         remember(text);
         user32_box_end(box, IDOK);
         return true;
@@ -366,14 +368,15 @@ static bool run_command(const GuiCall *call, uint32_t box, uint32_t id, uint32_t
      * its owner and captioned with the file says so, then the box again with
      * the command in it; nothing is remembered.
      */
-    static char message[COMMAND_SIZE + sizeof(RUN_NOT_FOUND_BEFORE) + sizeof(RUN_NOT_FOUND_AFTER)];
+    static char
+        message[COMMAND_SIZE + sizeof(SHELL32_NOT_FOUND_BEFORE) + sizeof(SHELL32_NOT_FOUND_AFTER)];
     RunContext *running = context;
-    uint32_t at = sizeof(RUN_NOT_FOUND_BEFORE) - 1U;
+    uint32_t at = sizeof(SHELL32_NOT_FOUND_BEFORE) - 1U;
     uint32_t file_length = (uint32_t) strlen(file);
 
-    memcpy(message, RUN_NOT_FOUND_BEFORE, at);
+    memcpy(message, SHELL32_NOT_FOUND_BEFORE, at);
     memcpy(message + at, file, file_length);
-    memcpy(message + at + file_length, RUN_NOT_FOUND_AFTER, sizeof(RUN_NOT_FOUND_AFTER));
+    memcpy(message + at + file_length, SHELL32_NOT_FOUND_AFTER, sizeof(SHELL32_NOT_FOUND_AFTER));
     running->failed = true;
     user32_hide_window(call, box);
     (void) user32_message_box(running->call, running->owner, message, file, RUN_NOT_FOUND_TYPE);

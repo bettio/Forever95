@@ -514,6 +514,7 @@ if(FOREVER95_GUI)
         kernel/win32/shell32/shell32_registry.c
         kernel/win32/shell32/about.c
         kernel/win32/shell32/shell.c
+        kernel/win32/shell32/execute.c
         kernel/win32/shell32/extract.c
         kernel/win32/shell32/file_info.c
         kernel/win32/shell32/file_op.c

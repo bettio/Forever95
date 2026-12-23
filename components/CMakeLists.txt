@@ -257,6 +257,14 @@ forever95_build_disk(
           "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
           "${CMAKE_SOURCE_DIR}/tests/disks/w95t_standin.txt"
     OUT_VARIABLE w95t_recent_disk)
+forever95_build_disk(
+    NAME w95t_desktop
+    MANIFEST "${CMAKE_SOURCE_DIR}/tests/disks/w95t_desktop.txt"
+    FILES "${CMAKE_SOURCE_DIR}/tests/disks/w95t_windows.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t_rev.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/w95t_standin.txt"
+          "${CMAKE_SOURCE_DIR}/tests/disks/empty.txt"
+    OUT_VARIABLE w95t_desktop_disk)
 # The probes meant for the reference's pruned copy B: the W95T disk with its marker.
 forever95_build_disk(
     NAME w95t_copyb

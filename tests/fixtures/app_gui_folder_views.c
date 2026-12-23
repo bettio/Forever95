@@ -114,6 +114,8 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
                                                    const char *lpDirectory, int nShowCmd);
 
 #define SW_SHOWNORMAL 1
+/* What ShellExecuteA answers for a folder the shell opened, as Explorer did (ADR-664). */
+#define FOLDER_OPENED 7207UL
 #define GWL_STYLE (-16)
 #define WM_KEYDOWN 0x0100U
 #define WM_COMMAND 0x0111U
@@ -333,7 +335,8 @@ static unsigned long check_fold(void)
     void *status;
     RECT size_column;
 
-    if ((unsigned long) ShellExecuteA(0, "open", "C:\\FOLD", 0, 0, SW_SHOWNORMAL) != 33 ||
+    if ((unsigned long) ShellExecuteA(0, "open", "C:\\FOLD", 0, 0, SW_SHOWNORMAL) !=
+            FOLDER_OPENED ||
         (window = shown("Fold")) == 0 || (list = list_of(window)) == 0) {
         return 0;
     }

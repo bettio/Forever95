@@ -103,8 +103,8 @@ const Shell32OwnItem *shell32_own_item(uint32_t index)
 {
     /* Their names and attributes are Q113FOLD's (item, desktop folders). */
     static const Shell32OwnItem items[] = {
-        {my_computer_item, "My Computer", 0xB0000154U},
-        {bin_item, "Recycle Bin", 0x20000144U},
+        {my_computer_item, "My Computer", "::DRIVES", 0xB0000154U},
+        {bin_item, "Recycle Bin", "::BITBUCKET", 0x20000144U},
     };
 
     return index < sizeof(items) / sizeof(items[0]) ? &items[index] : NULL;

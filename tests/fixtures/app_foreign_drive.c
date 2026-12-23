@@ -112,7 +112,7 @@ __declspec(dllimport) int __stdcall Process32Next(void *hSnapshot, PROCESSENTRY3
 #define TH32CS_SNAPPROCESS 0x2UL
 #define LONG_LINE 600UL
 #define ERROR_INVALID_PARAMETER 87UL
-#define SE_ERR_OOM 8UL
+#define SE_ERR_ACCESSDENIED 5UL
 
 /* The host's checks, all passed, and the kinds 0xF029 answers. */
 #define HOST_ALL 0x3FUL
@@ -169,9 +169,9 @@ static void line_of(const char *program, unsigned long total)
 /*
  * W3: a 16-bit program WinExec'd from 32-bit code with a 167-character line
  * is refused, and one with 70 starts. CreateProcessA says 87 here, and
- * ShellExecuteA, which answers its other refusals so, SE_ERR_OOM. The
- * stand-in host knows only its own two lines, so the 70 leave its
- * command-line bit unset.
+ * ShellExecuteA SE_ERR_ACCESSDENIED, as for every error it has no answer of
+ * its own for (ADR-664). The stand-in host knows only its own two lines, so
+ * the 70 leave its command-line bit unset.
  */
 static int ne_tail_right(void *go)
 {
@@ -199,7 +199,7 @@ static int ne_tail_right(void *go)
         CloseHandle(information.hProcess);
     }
 
-    return refused && shell == SE_ERR_OOM && started &&
+    return refused && shell == SE_ERR_ACCESSDENIED && started &&
            code == ((KIND_NE << 8) | (HOST_ALL & ~HOST_COMMAND_LINE));
 }
 #endif

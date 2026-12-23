@@ -143,6 +143,8 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
 #define MF_BYPOSITION 0x0400U
 #define MF_GRAYED 0x0001U
 #define SW_SHOWNORMAL 1
+/* What ShellExecuteA answers for a folder the shell opened, as Explorer did (ADR-664). */
+#define FOLDER_OPENED 7207UL
 #define WM_CLOSE 0x0010U
 #define WM_KEYDOWN 0x0100U
 #define WM_COMMAND 0x0111U
@@ -228,7 +230,7 @@ static void *open_folder(const char *path, const char *caption)
 {
     unsigned long answer = (unsigned long) ShellExecuteA(0, "open", path, 0, 0, SW_SHOWNORMAL);
 
-    return answer == 33 ? shown(caption) : 0;
+    return answer == FOLDER_OPENED ? shown(caption) : 0;
 }
 
 static void *list_of(void *window)

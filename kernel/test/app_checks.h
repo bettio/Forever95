@@ -2526,6 +2526,7 @@
 #define APP_SHELL_FOLDERS_CHANGE_PATH 0x0004
 #define APP_SHELL_FOLDERS_CHANGE_LIST 0x0008
 #define APP_SHELL_FOLDERS_BIN 0x0010
+#define APP_SHELL_FOLDERS_LISTS 0x0020
 
 /* gui.folder_open, one bit per check of SHELL.EXE's folder windows as they open (ADR-227). */
 #define APP_FOLDER_OPEN_ONE 0x0001

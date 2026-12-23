@@ -1,0 +1,12 @@
+LIBRARY USER32.dll
+EXPORTS
+CreateWindowExA@48
+DefWindowProcA@16
+FindWindowA@8
+GetActiveWindow@0
+GetClassNameA@12
+GetWindow@8
+GetWindowTextA@12
+IsWindowVisible@4
+PostMessageA@16
+RegisterClassA@4

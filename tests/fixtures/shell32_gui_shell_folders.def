@@ -5,3 +5,6 @@ SHChangeNotify@16
 SHGetSpecialFolderLocation@12
 SHGetPathFromIDListA@8
 SHFileOperationA@4
+ILCreateFromPath@4 @157 NONAME
+SHFree@4 @195 NONAME
+ShellExecuteExA@4

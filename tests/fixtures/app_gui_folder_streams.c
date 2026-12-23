@@ -110,6 +110,8 @@ __declspec(dllimport) long __stdcall RegQueryValueExA(void *hKey, const char *lp
 __declspec(dllimport) long __stdcall RegCloseKey(void *hKey);
 
 #define SW_SHOWNORMAL 1
+/* What ShellExecuteA answers for a folder the shell opened, as Explorer did (ADR-664). */
+#define FOLDER_OPENED 7207UL
 #define GWL_STYLE (-16)
 #define WM_CLOSE 0x0010U
 #define WM_COMMAND 0x0111U
@@ -184,7 +186,7 @@ static void *open_folder(const char *path, const char *caption)
 {
     unsigned long answer = (unsigned long) ShellExecuteA(0, "open", path, 0, 0, SW_SHOWNORMAL);
 
-    return answer == 33 ? shown(caption) : 0;
+    return answer == FOLDER_OPENED ? shown(caption) : 0;
 }
 
 static int close_folder(void *window, const char *caption)

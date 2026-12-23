@@ -8,7 +8,7 @@
  * the API it calls.
  *
  * SHELL.EXE's folder windows as they open (ADR-227; run 11's SHOTSV4, SHOTSV5,
- * SHOTSW19, SHOTSW20): ShellExecuteA on a folder answers 33 and a
+ * SHOTSW19, SHOTSW20): ShellExecuteA on a folder answers 7207 and a
  * CabinetWClass captioned with its display name comes, on a thread of its own,
  * 75c + 40 by 75r + 69 within 210..424 by 201..340 for what it shows, at
  * CW_USEDEFAULT's five places under the taskbar; the same folder spelt
@@ -101,6 +101,8 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
                                                    const char *lpDirectory, int nShowCmd);
 
 #define SW_SHOWNORMAL 1
+/* What ShellExecuteA answers for a folder the shell opened, as Explorer did (ADR-664). */
+#define FOLDER_OPENED 7207UL
 #define LVM_GETITEMSTATE 0x102CU
 #define LVIS_FOCUSED 0x0001UL
 #define LVIS_SELECTED 0x0002UL
@@ -167,7 +169,7 @@ static void *open_folder(const char *path, const char *caption)
 {
     unsigned long answer = (unsigned long) ShellExecuteA(0, "open", path, 0, 0, SW_SHOWNORMAL);
 
-    return answer == 33 ? shown(caption) : 0;
+    return answer == FOLDER_OPENED ? shown(caption) : 0;
 }
 
 static int placed(void *window, long x, long y, long width, long height)

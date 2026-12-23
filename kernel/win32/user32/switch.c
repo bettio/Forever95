@@ -331,7 +331,7 @@ static void control_escape(void)
         }
         return;
     }
-    (void) k32_start_command("TASKMAN.EXE", NULL, SW_SHOWNORMAL);
+    (void) k32_start_command("TASKMAN.EXE", NULL, SW_SHOWNORMAL, NULL);
 }
 
 /* What a key is to the switching, told from the keys as they are: nothing is done yet. */

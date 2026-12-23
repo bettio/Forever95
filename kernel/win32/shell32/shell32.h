@@ -18,6 +18,9 @@ extern "C" {
 #include "phys.h"
 #include "shell32_registry.h"
 
+/* A file no class takes, or a verb its class lacks. */
+#define ERROR_NO_ASSOCIATION 1155U
+
 /* The SHELL32 exports that have a body, which the syscall table is built from. */
 #define SHELL32_BODIES(X)                                                                          \
     X(ShellAboutA)                                                                                 \
@@ -48,7 +51,8 @@ extern "C" {
     X(SHBrowseForFolderA)                                                                          \
     X(SHFreeNameMappings)                                                                          \
     X(SHGetDesktopFolder)                                                                          \
-    X(SHGetDataFromIDListA)
+    X(SHGetDataFromIDListA)                                                                        \
+    X(ShellExecuteExA)
 
 /* A file read for its icons before the gateway, as ExtractIconA reads one (ADR-189). */
 typedef struct
@@ -136,12 +140,6 @@ LONG WINAPI sh32_ShellAboutA(DWORD hWnd, const char *szApp, const char *szOtherS
 WORD WINAPI sh32_ArrangeWindows(DWORD hwndParent, DWORD wFlags, DWORD lpRect, DWORD cKids,
                                 DWORD lpKids);
 
-/**
- * @brief ShellExecuteA's work on texts of the kernel's: a program started, or
- *        a document opened with its class's command (ADR-190)
- *
- * @return Above 32 when started, else SE_ERR_FNF, SE_ERR_PNF, SE_ERR_NOASSOC or SE_ERR_OOM
- */
 /*
  * What the kernel sends the shell's desktop as WM_COPYDATA, after the tray's
  * kinds 0 and 1 (ADR-217, ADR-228): a folder to open, as the show command and
@@ -158,8 +156,63 @@ WORD WINAPI sh32_ArrangeWindows(DWORD hwndParent, DWORD wFlags, DWORD lpRect, DW
  */
 bool shell32_tell_shell(uint32_t kind, const void *bytes, uint32_t size);
 
-uint32_t shell32_execute(const char *verb, const char *file, const char *parameters,
-                         const char *directory, uint32_t show);
+/* What a file that is not there is told, around its name (92R:26-31, Q92Rnofi). */
+#define SHELL32_NOT_FOUND_BEFORE "There is no file '"
+#define SHELL32_NOT_FOUND_AFTER                                                                    \
+    "'. Check how its name and its folder are spelt. If they are right, a library it needs may "   \
+    "be missing."
+
+#define SHELL32_VERB_MAX 32U
+#define SHELL32_CLASS_MAX 64U
+
+/* What a ShellExecute call asks for, its texts the kernel's (ADR-664). */
+typedef struct
+{
+    /* NULL for the class's own first verb. */
+    const char *verb;
+    /* An empty one is the folder C:\. */
+    const char *file;
+    const char *parameters;
+    const char *directory;
+    uint32_t show;
+    /* The class the file is opened with, by its name or by an open key; NULL and 0 for its own. */
+    const char *class_name;
+    uint32_t class_key;
+    /* Where the started program's handle goes, the caller's to close; NULL for none. */
+    DWORD *process;
+} ShellExecution;
+
+typedef struct
+{
+    /* ShellExecuteA's answer: above 32 for what was started or opened. */
+    uint32_t instance;
+    /* The last error it leaves. */
+    DWORD error;
+} ShellExecuted;
+
+/**
+ * @brief Start the program, open the document with its class's command
+ *        (ADR-190), or have the shell open the folder (ADR-228)
+ *
+ * The last error is left to the caller.
+ */
+ShellExecuted shell32_execute(const ShellExecution *how);
+
+/**
+ * @brief Have the shell open a place only it has, named as it names it ("::DRIVES")
+ *
+ * @param how Whose verb and show command are read, and no more
+ */
+ShellExecuted shell32_open_place(const char *place, const ShellExecution *how);
+
+/** @brief What a folder the shell opened answers */
+ShellExecuted shell32_folder_opened(void);
+
+/** @brief What a failure with this error answers */
+ShellExecuted shell32_failed(DWORD error);
+
+/** @brief ShellExecuteExA's request, a SHELLEXECUTEINFOA */
+BOOL WINAPI sh32_ShellExecuteExA(void *lpExecInfo);
 
 /* Exported by ordinal only: #48, #181 and #195, as Windows 95 exports them. */
 void WINAPI sh32_PathSetDlgItemPath(DWORD hDlg, DWORD id, const char *pszPath);
@@ -308,6 +361,8 @@ typedef struct
 {
     const uint8_t *item;
     const char *name;
+    /* What the shell calls its folder window's place (programs/shell/folder.h). */
+    const char *place;
     uint32_t attributes;
 } Shell32OwnItem;
 

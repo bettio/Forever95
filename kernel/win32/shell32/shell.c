@@ -24,22 +24,39 @@
 #include "volume.h"
 
 #define SE_ERR_FNF 2U
-#define SE_ERR_PNF 3U
+#define SE_ERR_ACCESSDENIED 5U
 #define SE_ERR_OOM 8U
+#define SE_ERR_SHARE 26U
 #define SE_ERR_NOASSOC 31U
+#define SE_ERR_DLLNOTFOUND 32U
 
 /* FindExecutableA's answer when it found a program, what Windows 95 gives (Q93FEXE). */
 #define FOUND_EXECUTABLE 42U
 #define WS_EX_ACCEPTFILES 0x00000010U
 
-/* What a start answers, as WinExec's does: above 32 (PROVISIONAL, B4). */
-#define SHELL_STARTED 33U
+/*
+ * What a program that started answers. Windows 95 gives its instance handle
+ * when it knows one already, and 42 otherwise, as nearly every time it was
+ * asked (Q79SHEX, Q113EXEC).
+ */
+#define PROGRAM_STARTED 42U
 
-#define VERB_MAX 32U
-#define CLASS_MAX 64U
+/*
+ * What a folder opened answers: the instance handle of the shell that shows
+ * it, which was this one each time Explorer was asked (SHOTSW), and the last
+ * error the asking leaves (Q113EXPL).
+ */
+#define FOLDER_OPENED 7207U
+#define FOLDER_OPENED_ERROR ERROR_OUTOFMEMORY
+
+/* The folder a call that names no file opens (Q113EXEC null_file, empty_file). */
+#define NO_FILE_FOLDER "C:\\"
+
+#define VERB_MAX SHELL32_VERB_MAX
+#define CLASS_MAX SHELL32_CLASS_MAX
 #define KEY_PATH_MAX 160U
 #define COMMAND_MAX PROCESS_COMMAND_LINE_SIZE
-#define ERROR_NO_ASSOCIATION 1155U
+#define ERROR_OUTOFMEMORY 14U
 #define ERROR_BAD_PATHNAME 161U
 
 /* Where Windows 95 keeps HKEY_CLASSES_ROOT: under HKEY_LOCAL_MACHINE. */
@@ -50,15 +67,15 @@ static bool copy_in(char *out, size_t size, const char *pointer)
     return pointer != NULL && process_user_string(out, size, pointer) == UserAccessOk;
 }
 
-/* A REG_SZ default value of a key under HKEY_CLASSES_ROOT, or false. */
-static bool class_value(const char *path, char *out, size_t size)
+/* The REG_SZ default value of the key @p path names under @p root, or false. */
+static bool key_value(uint32_t root, const char *path, char *out, size_t size)
 {
     Registry *registry = registry_machine();
     uint32_t key;
     RegistryValueView value;
     bool found = false;
 
-    if (registry_open(registry, REGISTRY_LOCAL_MACHINE, path, false, &key, NULL) != RegistryOk) {
+    if (registry_open(registry, root, path, false, &key, NULL) != RegistryOk) {
         return false;
     }
     if (registry_query(registry, key, NULL, &value) == RegistryOk &&
@@ -70,6 +87,11 @@ static bool class_value(const char *path, char *out, size_t size)
     registry_close(registry, key);
 
     return found;
+}
+
+static bool class_value(const char *path, char *out, size_t size)
+{
+    return key_value(REGISTRY_LOCAL_MACHINE, path, out, size);
 }
 
 static bool append(char *out, size_t size, const char *text)
@@ -86,28 +108,86 @@ static bool append(char *out, size_t size, const char *text)
 }
 
 /*
- * The command a document opens with: its extension's class, then the
- * class's shell\<verb>\command, with %1 standing for the document, or the
- * document after it when the command does not say where (PROVISIONAL).
+ * Where the class that opens a file has its keys, under the root the answer
+ * is: the class a program chose, by its name or by a key it has open, or the
+ * extension's. 0 when there is none.
  */
-static uint32_t document_command(const char *verb, const char *extension, const char *document,
-                                 char *command)
+static uint32_t class_keys(const ShellExecution *how, const char *extension, char *path,
+                           size_t size)
 {
-    static char path[KEY_PATH_MAX];
-    static char template_text[COMMAND_MAX];
     char class_name[CLASS_MAX];
 
     path[0] = '\0';
-    if (!append(path, sizeof(path), CLASSES) || !append(path, sizeof(path), extension) ||
+    if (how->class_key != 0) {
+        return how->class_key;
+    }
+    if (how->class_name != NULL) {
+        /* A CLSID stands for its own key (PROVISIONAL). */
+        return append(path, size, CLASSES) &&
+                       (how->class_name[0] != '{' || append(path, size, "CLSID\\")) &&
+                       append(path, size, how->class_name) && append(path, size, "\\")
+                   ? REGISTRY_LOCAL_MACHINE
+                   : 0;
+    }
+    if (!append(path, size, CLASSES) || !append(path, size, extension) ||
         !class_value(path, class_name, sizeof(class_name))) {
-        return SE_ERR_NOASSOC;
+        return 0;
     }
     path[0] = '\0';
-    if (!append(path, sizeof(path), CLASSES) || !append(path, sizeof(path), class_name) ||
-        !append(path, sizeof(path), "\\shell\\") || !append(path, sizeof(path), verb) ||
+
+    return append(path, size, CLASSES) && append(path, size, class_name) && append(path, size, "\\")
+               ? REGISTRY_LOCAL_MACHINE
+               : 0;
+}
+
+/*
+ * The class's own first verb, for a call that names none: what its shell key
+ * says, up to a comma, else "open" (PROVISIONAL: as Windows documents it).
+ */
+static void first_verb(uint32_t root, const char *class_path, char verb[VERB_MAX])
+{
+    static char path[KEY_PATH_MAX];
+    size_t length = 0;
+
+    path[0] = '\0';
+    if (append(path, sizeof(path), class_path) && append(path, sizeof(path), "shell") &&
+        key_value(root, path, verb, VERB_MAX)) {
+        while (verb[length] != '\0' && verb[length] != ',' && verb[length] != ' ') {
+            length++;
+        }
+    }
+    verb[length] = '\0';
+    if (length == 0) {
+        memcpy(verb, "open", sizeof("open"));
+    }
+}
+
+/*
+ * The command a document opens with: its class's shell\<verb>\command, with
+ * %1 standing for the document, or the document after it when the command
+ * does not say where (PROVISIONAL).
+ */
+static DWORD document_command(const ShellExecution *how, const char *extension,
+                              const char *document, char *command)
+{
+    static char class_path[KEY_PATH_MAX];
+    static char path[KEY_PATH_MAX];
+    static char template_text[COMMAND_MAX];
+    char verb[VERB_MAX];
+    uint32_t root = class_keys(how, extension, class_path, sizeof(class_path));
+
+    if (root == 0) {
+        return ERROR_NO_ASSOCIATION;
+    }
+    if (how->verb == NULL) {
+        first_verb(root, class_path, verb);
+    }
+    path[0] = '\0';
+    if (!append(path, sizeof(path), class_path) || !append(path, sizeof(path), "shell\\") ||
+        !append(path, sizeof(path), how->verb != NULL ? how->verb : verb) ||
         !append(path, sizeof(path), "\\command") ||
-        !class_value(path, template_text, sizeof(template_text))) {
-        return SE_ERR_NOASSOC;
+        !key_value(root, path, template_text, sizeof(template_text))) {
+        return ERROR_NO_ASSOCIATION;
     }
 
     command[0] = '\0';
@@ -118,20 +198,20 @@ static uint32_t document_command(const char *verb, const char *extension, const 
 
         if (at[0] == '%' && at[1] == '1') {
             if (!append(command, COMMAND_MAX, document)) {
-                return SE_ERR_OOM;
+                return ERROR_NOT_ENOUGH_MEMORY;
             }
             placed = true;
             at++;
         } else if (!append(command, COMMAND_MAX, one)) {
-            return SE_ERR_OOM;
+            return ERROR_NOT_ENOUGH_MEMORY;
         }
     }
     if (!placed &&
         (!append(command, COMMAND_MAX, " ") || !append(command, COMMAND_MAX, document))) {
-        return SE_ERR_OOM;
+        return ERROR_NOT_ENOUGH_MEMORY;
     }
 
-    return 0;
+    return ERROR_SUCCESS;
 }
 
 /* The program a command starts: its first word, or what its opening quotes hold. */
@@ -448,51 +528,82 @@ DWORD WINAPI sh32_FindExecutableA(const char *lpFile, const char *lpDirectory, c
     return answer;
 }
 
-static uint32_t answer_of(DWORD error)
+/* What a failure answers for its error (PROVISIONAL). */
+ShellExecuted shell32_failed(DWORD error)
 {
+    ShellExecuted executed = {.instance = SE_ERR_ACCESSDENIED, .error = error};
+
     switch (error) {
-    case ERROR_SUCCESS:
-        return SHELL_STARTED;
-    case ERROR_FILE_NOT_FOUND:
-        return SE_ERR_FNF;
-    case ERROR_PATH_NOT_FOUND:
-    case ERROR_DIRECTORY:
-        return SE_ERR_PNF;
+    case ERROR_OUTOFMEMORY:
+        executed.instance = SE_ERR_OOM;
+        break;
+    case ERROR_SHARING_VIOLATION:
+        executed.instance = SE_ERR_SHARE;
+        break;
+    case ERROR_NO_ASSOCIATION:
+        executed.instance = SE_ERR_NOASSOC;
+        break;
+    case ERROR_DLL_NOT_FOUND:
+        executed.instance = SE_ERR_DLLNOTFOUND;
+        break;
     default:
-        return SE_ERR_OOM;
+        if (error < SE_ERR_SHARE) {
+            executed.instance = error;
+        }
+        break;
     }
+
+    return executed;
+}
+
+static ShellExecuted started(DWORD error)
+{
+    const ShellExecuted program = {.instance = PROGRAM_STARTED, .error = ERROR_SUCCESS};
+
+    return error == ERROR_SUCCESS ? program : shell32_failed(error);
+}
+
+ShellExecuted shell32_folder_opened(void)
+{
+    return (ShellExecuted) {.instance = FOLDER_OPENED, .error = FOLDER_OPENED_ERROR};
 }
 
 /* What WM_COPYDATA carries between processes, less the show command before the path. */
 #define FOLDER_PATH_MAX 240U
 
 /*
- * A folder, or a drive's root, is the shell's to open (ADR-228): it answers at
- * once and the window comes afterwards, as Explorer's did (SV4:5-117,
- * SV5:6-23). The path goes made full, or in its 8.3 form when that is too
- * long to carry; true when a shell took it.
+ * A folder is the shell's to open (ADR-228): it answers at once and the
+ * window comes afterwards, as Explorer's did (SV4:5-117, SV5:6-23). True when
+ * a shell took it.
  */
-static bool open_folder(ShellTexts *texts, uint32_t show)
+static bool tell_open(const char *folder, uint32_t show)
 {
     struct
     {
         uint32_t show;
         char path[FOLDER_PATH_MAX];
     } request;
-    const char *path = texts->full;
+    uint32_t size = (uint32_t) strlen(folder) + 1;
 
-    if (strlen(path) >= FOLDER_PATH_MAX) {
-        if (kernel32_path_forms(texts->full, texts->long_form, texts->joined) != ERROR_SUCCESS ||
-            strlen(texts->joined) >= FOLDER_PATH_MAX) {
-            return false;
-        }
-        path = texts->joined;
+    if (size > sizeof(request.path)) {
+        return false;
     }
     request.show = show;
-    memcpy(request.path, path, strlen(path) + 1);
+    memcpy(request.path, folder, size);
 
     return shell32_tell_shell(SHELL32_SHELL_OPEN_FOLDER, &request,
-                              (uint32_t) (sizeof(request.show) + strlen(path) + 1));
+                              (uint32_t) sizeof(request.show) + size);
+}
+
+/* The folder's full path goes to the shell, or its 8.3 form when that is too long to carry. */
+static bool open_folder(ShellTexts *texts, uint32_t show)
+{
+    if (strlen(texts->full) < FOLDER_PATH_MAX) {
+        return tell_open(texts->full, show);
+    }
+
+    return kernel32_path_forms(texts->full, texts->long_form, texts->joined) == ERROR_SUCCESS &&
+           tell_open(texts->joined, show);
 }
 
 /* A served folder, or a drive's root, by its full path. */
@@ -505,18 +616,6 @@ static bool is_folder(const char *full)
            (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0;
 }
 
-/*
- * A program, an .EXE, a .COM, a batch file or a PIF, is started with its
- * parameters (k32_start_program), the last three in the DOS host (ADR-269,
- * ADR-328, ADR-329); any other file is opened with the command the
- * registry names for its extension's class and the verb, "open" when none
- * is given, the document in the place of %1, the parameters dropped
- * (ADR-190; Q79SHEX doc, doc_params). A document must be there when its
- * drive is served. Q79SHEX's answers: above 32 for a start, SE_ERR_FNF for
- * a program or document that is not there, below a directory that is not
- * there too (missing_dir), SE_ERR_NOASSOC for a file no class takes and a
- * verb its class lacks (noclass, noverb).
- */
 /*
  * A program named with no extension, the program extensions added in their
  * order: a name with a folder in that folder alone; a bare name in
@@ -564,28 +663,68 @@ static bool app_paths_name(const char *name, char *out)
     return true;
 }
 
-static uint32_t execute(ShellTexts *texts, const char *verb, uint32_t show)
+/*
+ * The verbs folders have. One to explore opens as one to open does (STAND-IN
+ * until the shell has the two-pane Explorer).
+ */
+static bool is_folder_verb(const char *verb)
+{
+    return verb == NULL || libk_strcasecmp(verb, "open") == 0 ||
+           libk_strcasecmp(verb, "explore") == 0;
+}
+
+/*
+ * With no shell, or one that does not take it, a folder is a file no class
+ * takes (PROVISIONAL: Windows 95 starts its Explorer.exe then).
+ */
+ShellExecuted shell32_open_place(const char *place, const ShellExecution *how)
+{
+    return is_folder_verb(how->verb) && tell_open(place, how->show)
+               ? shell32_folder_opened()
+               : shell32_failed(ERROR_NO_ASSOCIATION);
+}
+
+/* @p document opened with its class's command: @p extension's, when the caller names none. */
+static ShellExecuted open_document(ShellTexts *texts, const ShellExecution *how,
+                                   const char *extension, const char *document)
+{
+    DWORD error = document_command(how, extension, document, texts->command);
+
+    return error != ERROR_SUCCESS ? shell32_failed(error)
+                                  : started(k32_start_command(texts->command, texts->directory,
+                                                              (UINT) how->show, how->process));
+}
+
+/*
+ * A program, an .EXE, a .COM, a batch file or a PIF, is started with its
+ * parameters (k32_start_program), the last three in the DOS host (ADR-269,
+ * ADR-328, ADR-329); any other file is opened with the command the registry
+ * names for its extension's class and the verb, the document in the place of
+ * %1, the parameters dropped (ADR-190; Q79SHEX doc, doc_params). A document
+ * must be there when its drive is served. A program or a document that is not
+ * there is 2, below a directory that is not there too (Q79SHEX missing_dir,
+ * Q113EXEC no_path), and a file no class takes, or a verb its class lacks,
+ * 1155 (Q79SHEX noclass, noverb). With a class of the caller's own the file is
+ * its document, whatever it is, and not looked for (Q113EXEC no_class).
+ */
+static ShellExecuted execute(ShellTexts *texts, const ShellExecution *how)
 {
     const char *file = texts->file;
-    const char *parameters = texts->parameters;
     const char *directory = texts->directory;
     char *full = texts->full;
     const char *extension = NULL;
+    uint32_t attributes = 0;
     int32_t part;
 
-    if (file[0] == '\0') {
-        return SE_ERR_FNF;
+    if (how->class_name != NULL || how->class_key != 0) {
+        return open_document(texts, how, NULL, file);
     }
-
-    /*
-     * Windows 95's answer for a folder, 7207 every time, is no start's; ours
-     * is a start's (PROVISIONAL). With no shell, or one that does not take it,
-     * a folder is answered as before (PROVISIONAL: Windows 95 starts its
-     * Explorer.exe then).
-     */
-    if (libk_strcasecmp(verb, "open") == 0 && process_path_full(file, full, &part) == FilePathOk &&
-        is_folder(full) && open_folder(texts, show)) {
-        return SHELL_STARTED;
+    if (file[0] == '\0') {
+        memcpy(texts->file, NO_FILE_FOLDER, sizeof(NO_FILE_FOLDER));
+    }
+    if (is_folder_verb(how->verb) && process_path_full(file, full, &part) == FilePathOk &&
+        is_folder(full) && open_folder(texts, how->show)) {
+        return shell32_folder_opened();
     }
 
     for (const char *at = file; *at != '\0'; at++) {
@@ -596,129 +735,61 @@ static uint32_t execute(ShellTexts *texts, const char *verb, uint32_t show)
         }
     }
 
-    if (extension != NULL && runs_itself(extension)) {
-        if (libk_strcasecmp(verb, "open") != 0) {
-            return SE_ERR_NOASSOC;
-        }
-        return answer_of(k32_start_program(file, parameters, directory, (UINT) show));
-    }
-
-    uint32_t attributes = 0;
-
     if (extension == NULL) {
-        /* A file of that very name is a document no class takes, as before. */
+        /* A file of that very name is a document no class takes. */
         if (process_path_full(file, full, &part) == FilePathOk &&
             volume_exists((uint8_t) full[0]) &&
             kernel32_served_attributes(full, &attributes) == ERROR_SUCCESS) {
-            return SE_ERR_NOASSOC;
+            return shell32_failed(ERROR_NO_ASSOCIATION);
         }
-        if (!shell_program(texts)) {
-            /*
-             * A bare name its search cannot find is a program App Paths
-             * names, with .EXE added, as Windows 95's Run starts "wordpad"
-             * (PROVISIONAL); k32_start_program reads App Paths itself.
-             */
-            if (!app_paths_name(file, texts->program) || !k32_app_paths_known(texts->program)) {
-                return SE_ERR_FNF;
-            }
+        /*
+         * A bare name the search cannot find is a program App Paths names,
+         * with .EXE added, as Windows 95's Run starts "wordpad"
+         * (PROVISIONAL); k32_start_program reads App Paths itself.
+         */
+        if (!shell_program(texts) &&
+            (!app_paths_name(file, texts->program) || !k32_app_paths_known(texts->program))) {
+            return shell32_failed(ERROR_FILE_NOT_FOUND);
         }
-        if (libk_strcasecmp(verb, "open") != 0) {
-            return SE_ERR_NOASSOC;
-        }
-        return answer_of(k32_start_program(texts->program, parameters, directory, (UINT) show));
+        file = texts->program;
     }
-    if (process_path_full(file, full, &part) != FilePathOk) {
-        return SE_ERR_NOASSOC;
+    if (extension == NULL || runs_itself(extension)) {
+        if (how->verb != NULL && libk_strcasecmp(how->verb, "open") != 0) {
+            return shell32_failed(k32_program_found(file, directory) ? ERROR_NO_ASSOCIATION
+                                                                     : ERROR_FILE_NOT_FOUND);
+        }
+        return started(
+            k32_start_program(file, texts->parameters, directory, (UINT) how->show, how->process));
     }
 
+    if (process_path_full(file, full, &part) != FilePathOk) {
+        return shell32_failed(ERROR_NO_ASSOCIATION);
+    }
     if (volume_exists((uint8_t) full[0]) &&
         kernel32_served_attributes(full, &attributes) != ERROR_SUCCESS) {
-        return SE_ERR_FNF;
+        return shell32_failed(ERROR_FILE_NOT_FOUND);
     }
 
-    uint32_t refused = document_command(verb, extension, full, texts->command);
-
-    if (refused != 0) {
-        return refused;
-    }
-
-    return answer_of(k32_start_command(texts->command, directory, (UINT) show));
+    return open_document(texts, how, extension, full);
 }
 
-uint32_t shell32_execute(const char *verb, const char *file, const char *parameters,
-                         const char *directory, uint32_t show)
+ShellExecuted shell32_execute(const ShellExecution *how)
 {
     LoadSet *set;
     ShellTexts *texts = take_texts(&set);
-    uint32_t answer = SE_ERR_OOM;
+    ShellExecuted executed = shell32_failed(ERROR_NOT_ENOUGH_MEMORY);
 
     if (texts == NULL) {
-        return answer;
+        return executed;
     }
-    if (append(texts->file, sizeof(texts->file), file) &&
-        append(texts->parameters, sizeof(texts->parameters), parameters) &&
-        append(texts->directory, sizeof(texts->directory), directory)) {
-        answer = execute(texts, verb, show);
+    if (append(texts->file, sizeof(texts->file), how->file) &&
+        append(texts->parameters, sizeof(texts->parameters), how->parameters) &&
+        append(texts->directory, sizeof(texts->directory), how->directory)) {
+        executed = execute(texts, how);
     }
     load_set_end(set);
 
-    return answer;
-}
-
-/*
- * Q79SHEX: the answer, and the last error that says the same, 0 after a
- * start; the Run box, which asks shell32_execute itself, leaves it alone.
- * PROVISIONAL: SE_ERR_PNF's and SE_ERR_OOM's.
- */
-static DWORD answered(uint32_t answer)
-{
-    switch (answer) {
-    case SE_ERR_FNF:
-        thread_set_last_error(ERROR_FILE_NOT_FOUND);
-        break;
-    case SE_ERR_PNF:
-        thread_set_last_error(ERROR_PATH_NOT_FOUND);
-        break;
-    case SE_ERR_NOASSOC:
-        thread_set_last_error(ERROR_NO_ASSOCIATION);
-        break;
-    case SE_ERR_OOM:
-        thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
-        break;
-    default:
-        thread_set_last_error(ERROR_SUCCESS);
-        break;
-    }
-
-    return answer;
-}
-
-DWORD WINAPI sh32_ShellExecuteA(DWORD hwnd, const char *lpOperation, const char *lpFile,
-                                const char *lpParameters, const char *lpDirectory, LONG nShowCmd)
-{
-    char verb[VERB_MAX] = "open";
-    LoadSet *set;
-    ShellTexts *texts = take_texts(&set);
-    uint32_t answer = SE_ERR_FNF;
-
-    (void) hwnd;
-
-    if (texts == NULL) {
-        return answered(SE_ERR_OOM);
-    }
-    if (copy_in(texts->file, sizeof(texts->file), lpFile) && texts->file[0] != '\0') {
-        if (lpOperation != NULL && !copy_in(verb, sizeof(verb), lpOperation)) {
-            answer = SE_ERR_NOASSOC;
-        } else if ((lpParameters == NULL ||
-                    copy_in(texts->parameters, sizeof(texts->parameters), lpParameters)) &&
-                   (lpDirectory == NULL ||
-                    copy_in(texts->directory, sizeof(texts->directory), lpDirectory))) {
-            answer = execute(texts, verb, (uint32_t) nShowCmd);
-        }
-    }
-    load_set_end(set);
-
-    return answered(answer);
+    return executed;
 }
 
 /*

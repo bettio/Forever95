@@ -68,31 +68,33 @@ static char fold_case(char c)
 }
 
 /*
- * Where an entry's value starts, or NULL when the entry is not the name's.
- * Names are matched without regard to case, as Windows 95 matches them. The
- * name ends at the first '=' after its first character: Windows keeps entries
- * such as "=C:=C:\", whose name starts with one.
+ * Where an entry's value starts, or NULL when the entry is not that of the
+ * @p length characters at @p name. Names are matched without regard to case,
+ * as Windows 95 matches them. The name ends at the first '=' after its first
+ * character: Windows keeps entries such as "=C:=C:\", whose name starts with one.
  */
-static const char *entry_value(const char *entry, const char *name)
+static const char *named_value(const char *entry, const char *name, size_t length)
 {
-    size_t i = 0;
-
-    while (name[i] != '\0') {
+    for (size_t i = 0; i < length; i++) {
         if (entry[i] == '\0' || (i > 0 && entry[i] == '=') ||
             fold_case(entry[i]) != fold_case(name[i])) {
             return NULL;
         }
-        i++;
     }
 
-    return i > 0 && entry[i] == '=' ? &entry[i + 1] : NULL;
+    return length > 0 && entry[length] == '=' ? &entry[length + 1] : NULL;
+}
+
+static const char *entry_value(const char *entry, const char *name)
+{
+    return named_value(entry, name, strlen(name));
 }
 
 /* The value of the copy's entry for a name, or NULL when it has none. */
-static const char *copied_value(const char *name)
+static const char *copied_named_value(const char *name, size_t length)
 {
     for (const char *entry = environment_copy; *entry != '\0'; entry += strlen(entry) + 1) {
-        const char *value = entry_value(entry, name);
+        const char *value = named_value(entry, name, length);
 
         if (value != NULL) {
             return value;
@@ -100,6 +102,11 @@ static const char *copied_value(const char *name)
     }
 
     return NULL;
+}
+
+static const char *copied_value(const char *name)
+{
+    return copied_named_value(name, strlen(name));
 }
 
 bool kernel32_environment_value(const char *name, char *out, size_t size)
@@ -113,6 +120,48 @@ bool kernel32_environment_value(const char *name, char *out, size_t size)
     memcpy(out, value, length + 1);
 
     return true;
+}
+
+/*
+ * Q113KRN exp: the text goes over in pieces, a run without '%' or a name
+ * between two of them. An unknown name stays as it was written, and so does
+ * a '%' with none after it; a value is not looked through again. The first
+ * piece that does not fit with one byte to spare ends what is written.
+ */
+uint32_t kernel32_expand_environment(const char *text, char *out, uint32_t size)
+{
+    bool have_names = copy_environment();
+    uint32_t needed = 0;
+    bool fits = true;
+
+    while (*text != '\0') {
+        const char *piece = text;
+        const char *value = NULL;
+        size_t length = 1;
+
+        while (text[length] != '\0' && text[length] != '%') {
+            length++;
+        }
+        if (text[0] == '%' && text[length] == '%') {
+            value = have_names ? copied_named_value(text + 1, length - 1) : NULL;
+            length++;
+        }
+        text += length;
+        if (value != NULL) {
+            piece = value;
+            length = strlen(value);
+        }
+        fits = fits && needed + length < size;
+        if (fits) {
+            memcpy(out + needed, piece, length);
+        }
+        needed += (uint32_t) length;
+    }
+    if (fits && needed < size) {
+        out[needed] = '\0';
+    }
+
+    return needed + 1;
 }
 
 /*

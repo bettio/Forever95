@@ -13279,6 +13279,65 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|mouse\\|"
         LABELS "gui;gfx")
 
+    # The shell's folders as objects a program can list (ADR-663): the
+    # desktop's, My Computer's, a drive's and a folder's, by every method an
+    # IShellFolder and its list have. My Computer says IPersistFolder there.
+    forever95_add_w95t_test(Q113FOLD
+        "02fb17414cb6a9066e1aff004670e48f478ea46bb78885d3c95938bac21a5ede"
+        DISK w95t_desktop
+        REPLACE "|f=computer|i=persist_folder|r=0x00000000|p=2|" "|f=computer|i=persist_folder|r=0x80004002|p=0|"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        LABELS win32)
+
+    # The names those folders read, and SHGetPathFromIDListA's answers for
+    # what they make of them.
+    forever95_add_w95t_test(Q113PARS
+        "02fb17414cb6a9066e1aff004670e48f478ea46bb78885d3c95938bac21a5ede"
+        DISK w95t_desktop
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        LABELS win32)
+
+    # A folder's list: its order, its attributes and what
+    # SHGetDataFromIDListA says of each file. Masked: when the probe made its
+    # folder. GetUIObjectOf, which gives an item's menu, icon and drop target
+    # to a program that draws the shell itself, has none here.
+    forever95_add_w95t_test(Q113LIST
+        "02fb17414cb6a9066e1aff004670e48f478ea46bb78885d3c95938bac21a5ede"
+        DISK w95t_desktop
+        REPLACE "|i=menu|r=0x00000000|p=1" "|i=menu|r=0x80070057|p=0"
+                "|i=icon|r=0x00000000|p=1" "|i=icon|r=0x80070057|p=0"
+                "|i=data|r=0x00000000|p=1" "|i=data|r=0x80070057|p=0"
+                "|f=file|i=drop|r=0x80004005|p=0" "|f=file|i=drop|r=0x80070057|p=0"
+                "|f=sub|i=drop|r=0x00000000|p=1" "|f=sub|i=drop|r=0x80070057|p=0"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        MASK "(\\|time\\|.*\\|w=)0x[0-9A-F]+\\|wh=0x[0-9A-F]+" "\\1*"
+        LABELS win32)
+
+    # ShellExecuteExA (ADR-664): the request's sizes, its flags, the program's
+    # handle, its environment names, what a failure answers and the box it
+    # shows. Replaced: the instance handle one start answered in place of 42.
+    forever95_add_w95t_test(Q113EXEC
+        "02fb17414cb6a9066e1aff004670e48f478ea46bb78885d3c95938bac21a5ede"
+        SHELL
+        DISK w95t_shell
+        REPLACE "|f=mask_100|r=1|err=0|inst=ran|i42=0|" "|f=mask_100|r=1|err=0|inst=ran|i42=1|"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        TIMEOUT 90
+        LABELS win32)
+
+    # Folders through it, by their paths and their lists, with the shell
+    # running. The reference had lost what "explore" starts, and here it opens
+    # the one folder window; "properties" has no box here.
+    forever95_add_w95t_test(Q113EXPL
+        "02fb17414cb6a9066e1aff004670e48f478ea46bb78885d3c95938bac21a5ede"
+        SHELL
+        DISK w95t_shell
+        REPLACE "|f=explore|r=1|err=1155|" "|f=explore|r=1|err=14|"
+                "|f=properties|r=1|err=0|inst=ran|i42=1|i33=0|" "|f=properties|r=0|err=1155|inst=0x0000001F|"
+        SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|top\\|f=(explore|properties)\\|"
+        TIMEOUT 90
+        LABELS win32)
+
     # An Open box with a program's own template, its static 1119 smaller than
     # the standard controls' area, the same, taller, wider and both, with
     # controls of its own past it, on its edges and inside: where each goes
@@ -13509,15 +13568,12 @@ if(FOREVER95_GUI)
     # path in quotes and its parameters whole, a long line, its directories,
     # a bare name looked for where the call looks, the failures and the last
     # error each leaves, and documents opened by their class's command, on the
-    # W95T disk with Q79GUI.EXE, the twin it starts, beside it. Masked: the
-    # value a start answers, above 32 (42 there, 9815 and 9807 in its first
-    # try, 33 here).
+    # W95T disk with Q79GUI.EXE, the twin it starts, beside it.
     forever95_add_w95t_test(Q79SHEX
         "4b777c146a954aff654c2c12d2cd33d9ef5309c48ce345dad3cd2fcaadbb261d"
         DISK w95t
         LIBRARIES Q79GUI.EXE "6b256873a4f415a6200799adce3dbcfeb5d91637082d918587eb5a5ff23cff82"
         TIMEOUT 90
-        MASK "(\\|sxm\\|c=[a-z_]+\\|v=)[0-9]+$" "\\1started"
         LABELS win32)
 
     # A program's windows read and written from another process (Q63WIN, run 6c),
@@ -14230,8 +14286,7 @@ if(FOREVER95_GUI)
     # name the reference's display, and the pointer's moves. Masked everywhere:
     # - the windows' and the screen's CRCs (shots.folders compares the pixels,
     #   ADR-234), and whether SHOTS could write its BMPs;
-    # - ShellExecuteA's answer for a folder, 7207 there and 33 here (ADR-228),
-    #   and how long it took;
+    # - how long ShellExecuteA took to answer for a folder;
     # - the type-ahead's laps, counted in Windows 95's 55 ms ticks there;
     # - an owner-drawn address box's item data, read as text, a pointer in the
     #   shell's own memory, and a label's edit's text, which another process
@@ -14248,7 +14303,7 @@ if(FOREVER95_GUI)
     set(shots_masks
         "(crc=)0x[0-9A-F]+" "\\1*"
         "(\\|file=)[01]" "\\1*"
-        "(\\|exec\\|f=[^|]*\\|r=)(7207|33)\\|ms=[0-9]+" "\\1ok|ms=*"
+        "(\\|exec\\|f=[^|]*\\|r=[0-9]+\\|ms=)[0-9]+" "\\1*"
         "(\\|lap\\|f=[a-z0-9]+\\|k=[A-Z0-9]\\|ms=)[0-9]+" "\\1*"
         "(\\|comboi\\|f=[a-z0-9]+\\|i=[0-9]+\\|len=4\\|d=set\\|tx=).*$" "\\1*"
         "(\\|shotcs\\|f=[A-Z0-9]+\\|i=[0-9]+\\|st=0x540000C5\\|ex=0x00000000\\|tx=).*$" "\\1*"
@@ -22769,6 +22824,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: shell_folders_change_path PASS"
             "CHECK: shell_folders_change_list PASS"
             "CHECK: shell_folders_bin PASS"
+            "CHECK: shell_folders_lists PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"
@@ -23146,6 +23202,123 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: desktop again: 00000000 the same 2\r"
             "DLL_STUB: IShellFolder::BindToObject"
             "DLL_STUB: IShellFolder::GetUIObjectOf"
+            "APP_EXIT: 0"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # ShellExecuteExA (ADR-664), where Q113EXEC and Q113EXPL say nothing: a
+    # class by its name, its CLSID or a key, and by the menu's first verb;
+    # what each hands out; environment names and directories that are not
+    # there; lists; and each box's words, owner and title.
+    forever95_build_pe_fixture(
+        NAME app_shell_execute_ex
+        SOURCE app_shell_execute_ex.c
+        DEF kernel32_shell_execute_ex.def
+        LIBRARIES user32_shell_execute_ex.def advapi32_shell_execute_ex.def
+                  shell32_shell_execute_ex.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE shell_execute_ex_fixture)
+    # Its C: holds a copy to start, and a program one of whose DLLs is nowhere.
+    forever95_add_pe_defect(lacks_dll unknown-dll lacks_dll_program)
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/shell_execute_ex.txt"
+        CONTENT "dir WINDOWS\ndir FOLD\ndir \"FOLD\\Sub Folder\"\nfile WINDOWS\\EXKID.EXE ${shell_execute_ex_fixture}\nfile WINDOWS\\LACKS.EXE ${lacks_dll_program}\n"
+        @ONLY)
+    forever95_build_disk(
+        NAME shell_execute_ex
+        MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/shell_execute_ex.txt"
+        FILES "${shell_execute_ex_fixture}" "${lacks_dll_program}"
+        OUT_VARIABLE shell_execute_ex_disk)
+    forever95_add_qemu_test(
+        NAME shell.execute_ex
+        SUITE w95t.run
+        APP "${shell_execute_ex_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${shell_execute_ex_disk}"
+        TIMEOUT 60
+        LABELS "gui;component"
+        EXPECT
+            "CHECK: volume_offered PASS"
+            "APP_STDOUT: first verb: 1 error 0 instance 42 no process\r"
+            "APP_STDOUT: child 20: <C:\\FOLD\\DOC.EX1> in C:\\FOLD\r"
+            "APP_STDOUT: first verb, empty: 1 error 0 instance 42 no process\r"
+            "APP_STDOUT: child 21: <C:\\FOLD\\DOC.EX1> in C:\\FOLD\r"
+            "APP_STDOUT: open, with a handle: 1 error 0 instance 42 its child ended with 21\r"
+            "APP_STDOUT: its menu, no handle: 1 error 0 instance 42 no process\r"
+            "APP_STDOUT: its menu, no such verb: 0 error 1155 instance 31 no process\r"
+            "APP_STDOUT: a program, no such verb: 0 error 1155 instance 31 no process\r"
+            "APP_STDOUT: no program, no such verb: 0 error 2 instance 2 no process\r"
+            "APP_STDOUT: child 22: <C:\\NOWHERE.ABC> in C:\\FOLD\r"
+            "APP_STDOUT: a class's name: 1 error 0 instance 42 its child ended with 22\r"
+            "APP_STDOUT: a class's identifier: 1 error 0 instance 42 no process\r"
+            "APP_STDOUT: child 23: <\"C:\\FOLD\\DOC.EX1\" there> in C:\\FOLD\r"
+            "APP_STDOUT: a name of none: 1 error 0 instance 42 its child ended with 21\r"
+            "APP_STDOUT: child 22: <NOWHERE.ABC> in C:\\FOLD\r"
+            "APP_STDOUT: a class's key: 1 error 0 instance 42 its child ended with 22\r"
+            "APP_STDOUT: the menu before a class: 1 error 0 instance 42 no process\r"
+            "APP_STDOUT: child 30: <%EXDIR%> in C:\\FOLD\\Sub Folder\r"
+            "APP_STDOUT: names replaced: 1 error 0 instance 42 its child ended with 30\r"
+            "APP_STDOUT: a value not looked through: 0 error 2 instance 2 no process\r"
+            "APP_STDOUT: child 31: <> in C:\\\r"
+            "APP_STDOUT: too long a directory: 1 error 0 instance 42 its child ended with 31\r"
+            "APP_STDOUT: child 32: <> in C:\\\r"
+            "APP_STDOUT: a directory not there: 1 error 0 instance 42 its child ended with 32\r"
+            "APP_STDOUT: child 33: <> in C:\\FOLD\r"
+            "APP_STDOUT: a name not there: 1 error 0 instance 42 its child ended with 33\r"
+            "APP_STDOUT: child 21: <C:\\FOLD\\DOC.EX1> in C:\\\r"
+            "APP_STDOUT: a document's directory: 1 error 0 instance 42 its child ended with 21\r"
+            "APP_STDOUT: a drive not there: 0 error 267 instance 5 no process\r"
+            "APP_STDOUT: a program another has: 0 error 32 instance 26 no process\r"
+            "APP_STDOUT: a program's list: 1 error 0 instance 42 process kept\r"
+            "APP_STDOUT: child 40: <> in C:\\FOLD\r"
+            "APP_STDOUT: a document's list: 1 error 0 instance 42 process kept\r"
+            "APP_STDOUT: child 41: <> in C:\\FOLD\r"
+            "APP_STDOUT: a file before a list: 1 error 0 instance 42 its child ended with 41\r"
+            "APP_STDOUT: a verb its list lacks: 0 error 1155 instance 31 process kept\r"
+            "APP_STDOUT: no list: 0 error 2 instance 2 no process\r"
+            "APP_STDOUT: box <none.txt> button <OK> text <icon> text <There is no file 'none.txt'. Check how \r"
+            "APP_STDOUT: its name and its folder are spelt. If they are right, a library it needs may be missing.> \r"
+            "APP_STDOUT: owned by none\r"
+            "APP_STDOUT: not there: 0 error 2 instance 2 no process\r"
+            "APP_STDOUT: not there: boxes 1\r"
+            "APP_STDOUT: box <C:\\FOLD\\DATA.QQQ> button <OK> text <icon> text <No program is set up to do this \r"
+            "APP_STDOUT: with files of this kind.> owned by none\r"
+            "APP_STDOUT: no class: 0 error 1155 instance 31 no process\r"
+            "APP_STDOUT: no class: boxes 1\r"
+            "APP_STDOUT: box <%EXDIR%\\NONE.EXE> button <OK> text <icon> text <There is no file '%EXDIR%\\NONE.EXE'. \r"
+            "APP_STDOUT: Check how its name and its folder are spelt. If they are right, a library it needs \r"
+            "APP_STDOUT: may be missing.> owned by none\r"
+            "APP_STDOUT: a name in it: 0 error 2 instance 2 no process\r"
+            "APP_STDOUT: a name in it: boxes 1\r"
+            "APP_STDOUT: box <C:\\FOLD\\JUNK.EXE> button <OK> text <icon> text <C:\\FOLD\\JUNK.EXE is not a valid \r"
+            "APP_STDOUT: Win32 application./> owned by none\r"
+            "APP_STDOUT: no program: 0 error 193 instance 5 no process\r"
+            "APP_STDOUT: no program: boxes 1\r"
+            "APP_STDOUT: box <C:\\WINDOWS\\EXKID.EXE> button <OK> text <icon> text <This file is in use by another \r"
+            "APP_STDOUT: program.> owned by none\r"
+            "APP_STDOUT: another's: 0 error 32 instance 26 no process\r"
+            "APP_STDOUT: another's: boxes 1\r"
+            "APP_STDOUT: the other window is active\r"
+            "APP_STDOUT: a library not there: 0 error 1157 instance 32 no process\r"
+            "APP_STDOUT: a library not there: boxes 0\r"
+            "APP_STDOUT: box <C:\\WINDOWS\\EXKID.EXE> button <OK> text <icon> text <C:\\WINDOWS\\EXKID.EXE//The \r"
+            "APP_STDOUT: directory name is invalid./> owned by none\r"
+            "APP_STDOUT: the system's words: 0 error 267 instance 5 no process\r"
+            "APP_STDOUT: the system's words: boxes 1\r"
+            "APP_STDOUT: none asked: 0 error 2 instance 2 no process\r"
+            "APP_STDOUT: none asked: boxes 0\r"
+            "APP_STDOUT: the other is active still\r"
+            "APP_STDOUT: its name and its folder are spelt. If they are right, a library it needs may be missing.> \r"
+            "APP_STDOUT: owned\r"
+            "APP_STDOUT: an owner's: 0 error 2 instance 2 no process\r"
+            "APP_STDOUT: an owner's: boxes 1\r"
+            "APP_STDOUT: the owner is active\r"
+            "APP_STDOUT: no request: 0 error 998\r"
+            "APP_STDOUT: no file's name: 0 error 2 instance 2 no process\r"
+            "APP_STDOUT: no verb's name: 0 error 1155 instance 31 no process\r"
             "APP_EXIT: 0"
             "TEST_RESULT: PASS"
         REJECT
