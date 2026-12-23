@@ -91,6 +91,11 @@ uint32_t address_configure(uint32_t from, const NetConfiguration *to);
 uint32_t address_in_use(NetConfiguration *out);
 
 /**
+ * @brief Whether an address is to come, while none is in use
+ */
+bool address_sought(void);
+
+/**
  * @brief Whether the address typed in is another machine's, and so not used
  *
  * It is tried again when the cable has been out.

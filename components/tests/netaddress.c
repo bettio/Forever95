@@ -7,7 +7,8 @@
 /*
  * A client of the network process that follows the machine's address
  * (ADR-700). On a network with a server: the one it lends, one typed in, a
- * lent one again and none, each used for a conversation with another machine.
+ * lent one again and none, each used for a conversation with another machine,
+ * and whether one is to come.
  * On one without: the one the machine gives itself, used for a conversation
  * with itself, as there is nobody else.
  */
@@ -184,6 +185,13 @@ static void with_a_server(void)
                     status.now.address.family == 0 && nothing_elsewhere() &&
                     to_far_away() == NET_ERROR_UNREACHABLE);
     say("one of no kind", netclient_configure(NET_FROM_ITSELF, &none) == NET_ERROR_NOT_SUPPORTED);
+    say("whether one is to come",
+        netclient_network.known.state == NET_STATE_FAILED &&
+            netclient_configure(NET_FROM_LEASE, &none) == 0 &&
+            netclient_network.known.state == NET_STATE_CONNECTING &&
+            netclient_wait(&netclient_network, NET_STATE_CONNECTED | NET_STATE_FAILED) ==
+                NET_STATE_CONNECTED &&
+            lent());
 }
 
 /* A stream from the machine's address to the same one. */

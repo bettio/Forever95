@@ -248,13 +248,13 @@ void stack_state(StackSocket *socket, StackState *out)
     *out = socket->now;
 }
 
-static bool connected;
+static uint32_t network_is;
 static uint32_t trouble;
 static NetConfiguration configured;
 
-bool network_connected(void)
+uint32_t network_state(void)
 {
-    return connected;
+    return network_is;
 }
 
 uint32_t network_error(void)
@@ -279,10 +279,8 @@ static void begin(void)
 {
     memset(&region, 0xEE, sizeof(region));
     region.head.starts = 6;
-    connected = false;
+    network_is = NET_STATE_CONNECTING;
     trouble = 0;
-    notified = 0;
-    woken = 0;
     no_memory = false;
     open_sockets = 0;
     pieces_out = 0;
@@ -292,6 +290,11 @@ static void begin(void)
     sequence = 0xFFFFFFF0U;
     server_start(&region, notify);
     names_start(server_changed);
+    /* The network's own event, which test_network() looks at. */
+    server_serve();
+    region.head.event_head = region.head.event_tail;
+    notified = 0;
+    woken = 0;
 }
 
 static NetSlot *put(uint32_t at, uint32_t op, uint32_t socket)
@@ -786,6 +789,13 @@ static void test_network(void)
     NetConfiguration wanted = {.prefix = 24};
 
     begin();
+    server_start(&region, notify);
+    server_serve();
+    host_expect_u32("the client is told at once", notified, 1);
+    host_expect("of the network", take_event(&event) && event.owner == NET_OWNER_NETWORK);
+    host_expect_u32("how it is", event.report.state, NET_STATE_CONNECTING);
+    server_serve();
+    host_expect("which is no news then", !take_event(&event));
 
     NetSlot *slot = put(0, NET_OP_STATUS, 0);
 
@@ -795,11 +805,11 @@ static void test_network(void)
     memcpy(&status, region.data + 100, sizeof(status));
     host_expect_u32("a status", slot->error, 0);
     host_expect_u32("the network's", status.driver_starts, 5);
-    host_expect_u32("which is not there yet", slot->report.state, 0);
+    host_expect_u32("which is not there yet", slot->report.state, NET_STATE_CONNECTING);
 
     uint32_t stamp = slot->report.stamp;
 
-    connected = true;
+    network_is = NET_STATE_CONNECTED;
     trouble = NET_ERROR_IN_USE;
     slot = put(0, NET_OP_STATUS, 0);
     slot->data_length = sizeof(status);
@@ -807,7 +817,7 @@ static void test_network(void)
     host_expect_u32("or is", slot->report.state, NET_STATE_CONNECTED);
     host_expect_u32("with what is wrong with it", slot->report.error, NET_ERROR_IN_USE);
     host_expect("as is known from then on", net_stamp_newer(slot->report.stamp, stamp));
-    connected = false;
+    network_is = NET_STATE_FAILED;
     trouble = 0;
     slot = put(0, NET_OP_STATUS, 0);
     slot->data_length = sizeof(status) - 1U;
@@ -840,9 +850,10 @@ static void test_network(void)
 
     server_network_changed();
     server_serve();
-    host_expect("told that there is no network",
-                take_event(&event) && event.owner == NET_OWNER_NETWORK && event.report.state == 0);
-    connected = true;
+    host_expect("told that there is no network", take_event(&event) &&
+                                                     event.owner == NET_OWNER_NETWORK &&
+                                                     event.report.state == NET_STATE_FAILED);
+    network_is = NET_STATE_CONNECTED;
     notified = 0;
     woken = 0;
     server_network_changed();
@@ -857,11 +868,12 @@ static void test_network(void)
     server_serve();
     host_expect("once", !take_event(&event));
 
-    connected = false;
+    network_is = NET_STATE_FAILED;
     trouble = NET_ERROR_IN_USE;
     server_network_changed();
     server_serve();
-    host_expect("or that there is none", take_event(&event) && event.report.state == 0);
+    host_expect("or that there is none",
+                take_event(&event) && event.report.state == NET_STATE_FAILED);
     host_expect_u32("and why", event.report.error, NET_ERROR_IN_USE);
 
     server_not_yet(&region);

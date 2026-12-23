@@ -229,9 +229,16 @@ uint64_t network_serve(void)
     return more ? 0 : until;
 }
 
-bool network_connected(void)
+uint32_t network_state(void)
 {
-    return link && status.from != NET_FROM_NOWHERE;
+    if (!link) {
+        return NET_STATE_FAILED;
+    }
+    if (status.from != NET_FROM_NOWHERE) {
+        return NET_STATE_CONNECTED;
+    }
+
+    return address_sought() ? NET_STATE_CONNECTING : NET_STATE_FAILED;
 }
 
 uint32_t network_error(void)

@@ -176,7 +176,7 @@ static int check_status(void)
     app_fill(&status, GUARD, sizeof(status));
 
     return net_call(NET_CALL_ASK, &ask) == 0 && ask.results[0] == sizeof(status) &&
-           ask.report.stamp != 0 && ask.report.state == 0 && status.card == 0 &&
+           ask.report.stamp != 0 && ask.report.state == NET_STATE_FAILED && status.card == 0 &&
            status.link == 0 && status.from == NET_FROM_NOWHERE && status.now.address.family == 0;
 }
 

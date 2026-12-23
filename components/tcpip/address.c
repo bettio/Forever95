@@ -805,6 +805,11 @@ uint32_t address_in_use(NetConfiguration *out)
     return place->from;
 }
 
+bool address_sought(void)
+{
+    return lease != LeaseNone || candidate.place.from != NET_FROM_NOWHERE;
+}
+
 bool address_was_taken(void)
 {
     return typed_taken;

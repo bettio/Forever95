@@ -128,9 +128,10 @@
 
 /*
  * The owner of an event that is about the network itself, which no socket's
- * may be. Its state has NET_STATE_CONNECTED while the machine has a link and
- * an address, and its error is NET_ERROR_IN_USE when the address typed in is
- * another machine's.
+ * may be. Its state is NET_STATE_CONNECTED while the machine has a link and an
+ * address, NET_STATE_CONNECTING while it has a link and an address is to come,
+ * and NET_STATE_FAILED while none is; its error is NET_ERROR_IN_USE when the
+ * address typed in is another machine's. The process begins by telling it.
  */
 #define NET_OWNER_NETWORK 0U
 

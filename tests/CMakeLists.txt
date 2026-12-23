@@ -35787,6 +35787,7 @@ forever95_add_qemu_test(
         "COMPONENT_OUT: netaddress: a conversation from it again: right"
         "COMPONENT_OUT: netaddress: none: right"
         "COMPONENT_OUT: netaddress: one of no kind: right"
+        "COMPONENT_OUT: netaddress: whether one is to come: right"
         "COMPONENT_OUT: netaddress: done"
         "CHECK: component_net PASS"
         "CHECK: components_released PASS"

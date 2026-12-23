@@ -25,7 +25,7 @@ extern "C" {
 typedef struct
 {
     void (*notify_driver)(uint32_t channel);
-    /* network_connected(), network_error() or something else of the status has changed. */
+    /* network_state(), network_error() or something else of the status has changed. */
     void (*changed)(void);
 } NetworkClient;
 
@@ -45,9 +45,9 @@ void network_start(const CardRegions *regions, const NetworkClient *client);
 uint64_t network_serve(void);
 
 /**
- * @brief Whether the machine has a link and an address
+ * @brief The network's own state: NET_STATE_CONNECTED, NET_STATE_CONNECTING or NET_STATE_FAILED
  */
-bool network_connected(void);
+uint32_t network_state(void);
 
 /**
  * @brief The NET_ERROR_* that keeps the machine from the address it was given, or 0

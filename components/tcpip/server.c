@@ -76,7 +76,8 @@ void server_start(NetRegion *with, void (*notify)(void))
     first_free = NO_PLACE;
     first_changed = NULL;
     last_changed = NULL;
-    network_changed = false;
+    /* So the first turn tells how the network is. */
+    network_changed = true;
 
     uint32_t starts = region->head.starts;
 
@@ -277,9 +278,7 @@ static void add_event(uint32_t owner, NetReport report)
 /* What there is to know of the network itself. */
 static NetReport tell_network(void)
 {
-    return (NetReport) {.stamp = next_stamp(),
-                        .state = network_connected() ? NET_STATE_CONNECTED : 0,
-                        .error = network_error()};
+    return (NetReport) {.stamp = next_stamp(), .state = network_state(), .error = network_error()};
 }
 
 static bool tell_changes(void)

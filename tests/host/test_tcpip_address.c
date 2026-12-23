@@ -1559,6 +1559,40 @@ static void test_typed_wrong(void)
     host_expect_u32("and what there was is there still", address_now(), LENT);
 }
 
+/* Whether one is to come: whoever needs the network waits for it as long as that is so. */
+static void test_sought(void)
+{
+    NetConfiguration given = typed(IP(10, 0, 0, 77), 24, IP(10, 0, 0, 1));
+
+    begin(RandomLeast);
+    host_expect("no address is to come without a link", !address_sought());
+    address_link(true);
+    host_expect("one is with it", address_sought());
+    go_on(12U * SECOND);
+    host_expect("also while nobody answers", address_sought() && address_now() == 0);
+    address_link(false);
+    host_expect("not with the cable out again", !address_sought());
+    address_link(true);
+    go_on(0);
+    (void) answer(OFFER, &plain);
+    go_on(0);
+    host_expect("while a server is asked for what it offers", address_sought());
+    (void) answer(ACK, &plain);
+    go_on(0);
+    host_expect("and the others for what it gave", address_sought() && address_now() == 0);
+
+    begin(RandomLeast);
+    address_link(true);
+    (void) address_configure(NET_FROM_FIXED, &given);
+    host_expect("one typed in is to come", address_sought());
+    (void) arp_from(other_card, 2, IP(10, 0, 0, 77), 0);
+    host_expect("but not one that is another's", !address_sought());
+    (void) address_configure(NET_FROM_LEASE, NULL);
+    host_expect("a lease is", address_sought());
+    (void) address_configure(NET_FROM_NOWHERE, NULL);
+    host_expect("and nothing when none is wanted", !address_sought());
+}
+
 /* What a server may say about the network, and what is made of it. */
 static void test_odd_networks(void)
 {
@@ -2008,6 +2042,7 @@ void test_tcpip_address(void)
     test_defence();
     test_typed_in();
     test_typed_wrong();
+    test_sought();
     test_odd_networks();
     test_damaged();
     test_unusual();
