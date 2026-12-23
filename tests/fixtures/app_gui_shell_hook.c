@@ -10,8 +10,10 @@
  * message a listening window is posted, only while minimized windows are
  * hidden as a taskbar asks: a window shown, activated, retitled and hidden
  * tells 1, 4, 6 and 2 in that order; an owned window and a tool window tell
- * nothing; a forgotten listener hears nothing more. And the shell's desktop,
- * which a click activates where it is: a window over it stays over it.
+ * nothing of themselves; a forgotten listener hears nothing more. An
+ * activation is told with the window at the end of the owners, so that a
+ * program's button stands for its boxes too. And the shell's desktop, which a
+ * click activates where it is: a window over it stays over it.
  */
 
 #include "app_checks.h"
@@ -82,6 +84,8 @@ __declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned
                                                 unsigned long dwExtraInfo);
 __declspec(dllimport) void *__stdcall WindowFromPoint(POINT Point);
 __declspec(dllimport) void *__stdcall GetForegroundWindow(void);
+__declspec(dllimport) int __stdcall SetForegroundWindow(void *hWnd);
+__declspec(dllimport) int __stdcall EnableWindow(void *hWnd, int bEnable);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 
 #define WS_POPUP 0x80000000UL
@@ -98,6 +102,9 @@ __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 #define PM_REMOVE 0x0001U
 #define SPI_SETMINIMIZEDMETRICS 0x002CU
 #define ARW_HIDE 8
+
+#define ACTIVATED 0x0004UL
+#define ACTIVATED_FULL_SCREEN 0x8004UL
 
 /* The messages the listener heard, a code and a window each. */
 #define HEARD_CAPACITY 16
@@ -143,6 +150,78 @@ static int arrange(int how)
 static int heard_is(int index, unsigned long code, void *window)
 {
     return index < heard_count && heard_code[index] == code && heard_window[index] == window;
+}
+
+static void *shown(unsigned long extended, void *owner, int left, int width, int height)
+{
+    void *window = CreateWindowExA(extended, "F95_SHELL_HOOK", "s", WS_POPUP | WS_VISIBLE, left, left,
+                                   width, height, owner, 0, GetModuleHandleA(0), 0);
+
+    pump();
+
+    return window;
+}
+
+/* Whether bringing @p window to the front is told as @p code about @p told, and as nothing else. */
+static int told_as(void *window, unsigned long code, void *told)
+{
+    heard_count = 0;
+    SetForegroundWindow(window);
+    pump();
+
+    return heard_count == 1 && heard_is(0, code, told) && GetForegroundWindow() == window;
+}
+
+/*
+ * A box a program's window owns is told as that window, disabled or not, and
+ * so is a box of the box's and a tool window it owns; a tool window that
+ * nothing owns as no window at all (Q95HOOK2). While the window that owns it
+ * is hidden, nothing is told. A box over a window that takes the whole screen
+ * leaves the taskbar under it, and so does an owned window that takes it, but
+ * no tool window: the shell's own desktop is one.
+ */
+static int owners_told(void)
+{
+    void *other = shown(0, 0, 300, 100, 80);
+    void *window = shown(0, 0, 40, 200, 120);
+    void *box = shown(0, window, 60, 80, 60);
+    void *inner = shown(0, box, 80, 80, 60);
+    void *bar = shown(WS_EX_TOOLWINDOW, window, 100, 80, 60);
+    void *tool = shown(WS_EX_TOOLWINDOW, 0, 120, 80, 60);
+    int good = told_as(other, ACTIVATED, other) && told_as(box, ACTIVATED, window) &&
+               told_as(other, ACTIVATED, other) && told_as(inner, ACTIVATED, window) &&
+               told_as(other, ACTIVATED, other) && told_as(bar, ACTIVATED, window) &&
+               told_as(tool, ACTIVATED, 0);
+
+    EnableWindow(window, 0);
+    good = good && told_as(other, ACTIVATED, other) && told_as(box, ACTIVATED, window);
+
+    ShowWindow(window, SW_HIDE);
+    SetForegroundWindow(other);
+    pump();
+    heard_count = 0;
+    SetForegroundWindow(inner);
+    pump();
+    good = good && GetForegroundWindow() == inner && heard_count == 0;
+
+    void *whole = shown(0, 0, 0, 640, 480);
+    void *over = shown(0, whole, 60, 80, 60);
+    void *cover = shown(0, other, 0, 640, 480);
+    void *veil = shown(WS_EX_TOOLWINDOW, 0, 0, 640, 480);
+
+    good = good && told_as(other, ACTIVATED, other) &&
+           told_as(over, ACTIVATED_FULL_SCREEN, whole) && told_as(other, ACTIVATED, other) &&
+           told_as(whole, ACTIVATED_FULL_SCREEN, whole) && told_as(other, ACTIVATED, other) &&
+           told_as(cover, ACTIVATED_FULL_SCREEN, other) && told_as(veil, ACTIVATED, 0);
+
+    DestroyWindow(veil);
+    DestroyWindow(whole);
+    DestroyWindow(tool);
+    DestroyWindow(window);
+    DestroyWindow(other);
+    pump();
+
+    return good;
 }
 
 void mainCRTStartup(void)
@@ -198,7 +277,7 @@ void mainCRTStartup(void)
         checks |= APP_SHELL_HOOK_TOLD;
     }
 
-    /* An owned window and a tool window tell nothing (Q83TRAY 508-511). */
+    /* An owned window and a tool window tell nothing of themselves (Q83TRAY 508-511). */
     ShowWindow(window, SW_SHOW);
     pump();
     heard_count = 0;
@@ -222,6 +301,10 @@ void mainCRTStartup(void)
     }
     if (owned != 0 && tool != 0 && !owned_heard) {
         checks |= APP_SHELL_HOOK_SILENT;
+    }
+
+    if (owners_told()) {
+        checks |= APP_SHELL_HOOK_OWNERS;
     }
 
     /* Forgotten, a listener hears nothing more (Q83TRAY 519-521). */

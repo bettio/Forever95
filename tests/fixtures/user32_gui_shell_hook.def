@@ -13,3 +13,5 @@ DefWindowProcA@16
 mouse_event@20
 WindowFromPoint@8
 GetForegroundWindow@0
+SetForegroundWindow@4
+EnableWindow@8

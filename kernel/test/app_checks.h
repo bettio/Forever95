@@ -2426,6 +2426,7 @@
 #define APP_SHELL_HOOK_SILENT 0x0008
 #define APP_SHELL_HOOK_FORGOTTEN 0x0010
 #define APP_SHELL_HOOK_UNDER 0x0020
+#define APP_SHELL_HOOK_OWNERS 0x0040
 
 /* gui.desktop_files: the desktop folder's files on SHELL.EXE's desktop (ADR-220). */
 #define APP_DESKTOP_FILES_LISTED 0x0001

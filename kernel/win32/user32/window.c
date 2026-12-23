@@ -541,19 +541,64 @@ static void lose_foreground(const GuiCall *call, uint32_t hwnd, uint32_t next)
     }
 }
 
-/* The window at the end of its owners keeps it, for GetLastActivePopup (Q91SEND, popup). */
-static void note_last_active(uint32_t hwnd)
+/* The window at the end of a window's owners, itself where nothing owns it; NULL with one gone. */
+static GuiWindow *end_of_owners(uint32_t hwnd)
 {
     GuiWindow *top = NULL;
 
     for (uint32_t at = hwnd; at != 0;) {
         top = user32_window(at);
         if (top == NULL) {
-            return;
+            return NULL;
         }
         at = top->owner_hwnd != 0 ? top->owner_hwnd : user32_message_box_owner(at);
     }
-    top->last_active = hwnd;
+
+    return top;
+}
+
+/* The window at the end of its owners keeps it, for GetLastActivePopup (Q91SEND, popup). */
+static void note_last_active(uint32_t hwnd)
+{
+    GuiWindow *top = end_of_owners(hwnd);
+
+    if (top != NULL) {
+        top->last_active = hwnd;
+    }
+}
+
+/* A tool window is none that takes the whole screen, and so the shell's desktop is not. */
+static bool takes_whole_screen(const GuiWindow *window)
+{
+    return (window->ex_style & WS_EX_TOOLWINDOW) == 0 && window->window.left <= 0 &&
+           window->window.top <= 0 && window->window.right >= gui_screen_width() &&
+           window->window.bottom >= gui_screen_height();
+}
+
+/*
+ * The shell hears of an activation with the window whose button stands for the
+ * active one: the one at the end of its owners, so that a program's button is
+ * pushed while a box of the program's is active too; or with 0 where that has
+ * none, as a tool window (Q95HOOK2). With that window hidden it hears nothing.
+ *
+ * A window over the whole screen is told with the code's high bit set, 0x8004,
+ * which Explorer's taskbar takes to go under it: Paint's View Bitmap covered
+ * the taskbar on Windows 95 (SHOTSPA8, PA39). PROVISIONAL: it is told so while
+ * that window or one it owns is active.
+ */
+static void tell_shell_activated(uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    const GuiWindow *top = end_of_owners(hwnd);
+
+    if (top == NULL || !top->visible) {
+        return;
+    }
+
+    bool full_screen = takes_whole_screen(window) || takes_whole_screen(top);
+
+    user32_shell_tell(HSHELL_WINDOWACTIVATED | (full_screen ? HSHELL_FULL_SCREEN : 0U),
+                      gui_shell_listed(top) ? top->hwnd : 0);
 }
 
 /*
@@ -631,19 +676,7 @@ static void gain_foreground(const GuiCall *call, uint32_t hwnd, uint32_t previou
             return;
         }
     }
-    /*
-     * A window over the whole screen is told with the code's high bit set,
-     * 0x8004, which Explorer's taskbar takes to go under it: Paint's View
-     * Bitmap covered the taskbar on Windows 95 (SHOTSPA8, PA39). Which
-     * windows count is PROVISIONAL: any listed one whose frame takes in the
-     * screen.
-     */
-    bool full_screen = window->window.left <= 0 && window->window.top <= 0 &&
-                       window->window.right >= gui_screen_width() &&
-                       window->window.bottom >= gui_screen_height();
-
-    user32_shell_tell_listed(HSHELL_WINDOWACTIVATED | (full_screen ? HSHELL_FULL_SCREEN : 0U),
-                             window);
+    tell_shell_activated(hwnd);
 
     if (!same_application) {
         tell_application(call, window->owner_tid, true, previous_tid);
