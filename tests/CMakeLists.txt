@@ -22652,6 +22652,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: shellexec_no_directory PASS"
             "CHECK: shellexec_errors PASS"
             "CHECK: shellexec_bare PASS"
+            "CHECK: shellexec_apart PASS"
             "LOADED: C:\\WINDOWS\\SHELLKID.EXE"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"

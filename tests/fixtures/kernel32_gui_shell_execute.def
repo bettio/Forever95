@@ -11,3 +11,6 @@ lstrcpyA@8
 lstrcatA@8
 GetLastError@0
 SetLastError@4
+CreateThread@24
+WaitForSingleObject@8
+lstrcmpiA@8

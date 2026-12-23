@@ -1,3 +1,4 @@
 LIBRARY SHELL32.dll
 EXPORTS
 ShellExecuteA@24
+FindExecutableA@12

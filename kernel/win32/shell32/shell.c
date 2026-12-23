@@ -15,6 +15,7 @@
 #include "gui_gateway.h"
 #include "kernel32.h"
 #include "libk.h"
+#include "load_set.h"
 #include "process.h"
 #include "process_env.h"
 #include "registry.h"
@@ -171,13 +172,47 @@ static const char *const program_extensions[] = {".pif", ".com", ".exe", ".bat"}
 #define SEARCH_PATH_MAX 512U
 
 /*
+ * One call's texts. A look at a drive waits, and another thread's call may run
+ * meanwhile, so they are never static, as what is read of the registry may be.
+ */
+typedef struct
+{
+    char file[FILE_PATH_MAX];
+    char parameters[COMMAND_MAX];
+    char directory[FILE_PATH_MAX];
+    /* What the file names: its full path, and the program it is or opens with. */
+    char full[FILE_PATH_MAX];
+    char program[FILE_PATH_MAX];
+    char command[COMMAND_MAX];
+    /* A path's other forms, for whoever makes one. */
+    char joined[FILE_PATH_MAX];
+    char long_form[FILE_PATH_MAX];
+    /* The search for a program: PATH and its entry, a name in a folder, and each try's two. */
+    char path[SEARCH_PATH_MAX];
+    char entry[FILE_PATH_MAX];
+    char base[FILE_PATH_MAX];
+    char candidate[FILE_PATH_MAX];
+    char tried[FILE_PATH_MAX];
+} ShellTexts;
+
+/*
+ * They lie in an empty set of a start's files, which the thread gives back
+ * should it end while it waits. NULL when there is no memory.
+ */
+static ShellTexts *take_texts(LoadSet **set)
+{
+    void *room = NULL;
+
+    return load_set_begin(set, sizeof(ShellTexts), &room) == ERROR_SUCCESS ? room : NULL;
+}
+
+/*
  * @p base with each program extension added in turn, the first that is a
  * file; @p missed counts the tries that found nothing.
  */
-static bool program_at(const char *base, char *result, uint32_t *missed)
+static bool program_at(ShellTexts *texts, const char *base, char *result, uint32_t *missed)
 {
-    static char candidate[FILE_PATH_MAX];
-    static char full[FILE_PATH_MAX];
+    char *candidate = texts->candidate;
     int32_t part;
 
     for (uint32_t index = 0; index < sizeof(program_extensions) / sizeof(program_extensions[0]);
@@ -185,13 +220,13 @@ static bool program_at(const char *base, char *result, uint32_t *missed)
         uint32_t attributes = 0;
 
         candidate[0] = '\0';
-        if (!append(candidate, sizeof(candidate), base) ||
-            !append(candidate, sizeof(candidate), program_extensions[index])) {
+        if (!append(candidate, FILE_PATH_MAX, base) ||
+            !append(candidate, FILE_PATH_MAX, program_extensions[index])) {
             return false;
         }
-        if (process_path_full(candidate, full, &part) == FilePathOk &&
-            volume_exists((uint8_t) full[0]) &&
-            kernel32_served_attributes(full, &attributes) == ERROR_SUCCESS &&
+        if (process_path_full(candidate, texts->tried, &part) == FilePathOk &&
+            volume_exists((uint8_t) texts->tried[0]) &&
+            kernel32_served_attributes(texts->tried, &attributes) == ERROR_SUCCESS &&
             (attributes & FILE_ATTRIBUTE_DIRECTORY) == 0) {
             result[0] = '\0';
             (void) append(result, FILE_PATH_MAX, candidate);
@@ -204,49 +239,47 @@ static bool program_at(const char *base, char *result, uint32_t *missed)
 }
 
 /* @p name in @p folder, or the folder's own name for an empty one, as a program. */
-static bool program_in(const char *folder, const char *name, char *result, uint32_t *missed)
+static bool program_in(ShellTexts *texts, const char *folder, const char *name, char *result,
+                       uint32_t *missed)
 {
-    static char base[FILE_PATH_MAX];
+    char *base = texts->base;
     size_t length = strlen(folder);
 
     base[0] = '\0';
-    if (!append(base, sizeof(base), folder)) {
+    if (!append(base, FILE_PATH_MAX, folder)) {
         return false;
     }
     if (name[0] != '\0' &&
-        ((length != 0 && folder[length - 1] != '\\' && !append(base, sizeof(base), "\\")) ||
-         !append(base, sizeof(base), name))) {
+        ((length != 0 && folder[length - 1] != '\\' && !append(base, FILE_PATH_MAX, "\\")) ||
+         !append(base, FILE_PATH_MAX, name))) {
         return false;
     }
 
-    return program_at(base, result, missed);
+    return program_at(texts, base, result, missed);
 }
 
 /* @p name as a program in each of @p folders, then in each folder PATH names, in its order. */
-static bool search_program(const char *const *folders, uint32_t count, const char *name,
-                           char *result, uint32_t *missed)
+static bool search_program(ShellTexts *texts, const char *const *folders, uint32_t count,
+                           const char *name, char *result, uint32_t *missed)
 {
-    static char path[SEARCH_PATH_MAX];
-    static char entry[FILE_PATH_MAX];
-
     for (uint32_t index = 0; index < count; index++) {
-        if (program_in(folders[index], name, result, missed)) {
+        if (program_in(texts, folders[index], name, result, missed)) {
             return true;
         }
     }
-    if (!kernel32_environment_value("PATH", path, sizeof(path))) {
+    if (!kernel32_environment_value("PATH", texts->path, sizeof(texts->path))) {
         return false;
     }
-    for (const char *at = path; *at != '\0';) {
+    for (const char *at = texts->path; *at != '\0';) {
         size_t length = 0;
 
         while (at[length] != '\0' && at[length] != ';') {
             length++;
         }
-        if (length != 0 && length < sizeof(entry)) {
-            memcpy(entry, at, length);
-            entry[length] = '\0';
-            if (program_in(entry, name, result, missed)) {
+        if (length != 0 && length < sizeof(texts->entry)) {
+            memcpy(texts->entry, at, length);
+            texts->entry[length] = '\0';
+            if (program_in(texts, texts->entry, name, result, missed)) {
                 return true;
             }
         }
@@ -269,22 +302,22 @@ static bool search_program(const char *const *folders, uint32_t count, const cha
  * a program; 2 after a try that missed; 126 after the Folder class
  * (PROVISIONAL: why 126).
  */
-static uint32_t find_for_empty(const char *directory, char *result)
+static uint32_t find_for_empty(ShellTexts *texts, const char *directory, char *result)
 {
-    static char folder[FILE_PATH_MAX];
+    char *folder = texts->full;
     static char path[KEY_PATH_MAX];
     static char template_text[COMMAND_MAX];
     uint32_t missed = 0;
 
     folder[0] = '\0';
-    if (!append(folder, sizeof(folder),
+    if (!append(folder, FILE_PATH_MAX,
                 directory[0] != '\0' ? directory : process_current_directory())) {
         thread_set_last_error(ERROR_FILE_NOT_FOUND);
         return SE_ERR_FNF;
     }
     const char *const folders[] = {folder};
 
-    if (search_program(folders, 1, "", result, &missed)) {
+    if (search_program(texts, folders, 1, "", result, &missed)) {
         thread_set_last_error(missed == 0 ? ERROR_BAD_PATHNAME : ERROR_FILE_NOT_FOUND);
         return FOUND_EXECUTABLE;
     }
@@ -312,11 +345,13 @@ static uint32_t find_for_empty(const char *directory, char *result)
  * emptied for any answer but 42. An empty name is the folder's own
  * (find_for_empty).
  */
-static uint32_t find_executable(const char *file, const char *directory, char *result)
+static uint32_t find_executable(ShellTexts *texts)
 {
-    static char full[FILE_PATH_MAX];
-    static char joined[FILE_PATH_MAX];
-    static char long_form[FILE_PATH_MAX];
+    const char *file = texts->file;
+    const char *directory = texts->directory;
+    char *result = texts->program;
+    char *full = texts->full;
+    char *joined = texts->joined;
     static char path[KEY_PATH_MAX];
     static char template_text[COMMAND_MAX];
     char class_name[CLASS_MAX];
@@ -326,17 +361,17 @@ static uint32_t find_executable(const char *file, const char *directory, char *r
 
     result[0] = '\0';
     if (file[0] == '\0') {
-        return find_for_empty(directory, result);
+        return find_for_empty(texts, directory, result);
     }
     joined[0] = '\0';
     if (directory[0] != '\0' && !(file[0] != '\0' && (file[1] == ':' || file[0] == '\\'))) {
-        if (!append(joined, sizeof(joined), directory) ||
-            (directory[strlen(directory) - 1] != '\\' && !append(joined, sizeof(joined), "\\"))) {
+        if (!append(joined, FILE_PATH_MAX, directory) ||
+            (directory[strlen(directory) - 1] != '\\' && !append(joined, FILE_PATH_MAX, "\\"))) {
             thread_set_last_error(ERROR_FILE_NOT_FOUND);
             return SE_ERR_FNF;
         }
     }
-    if (!append(joined, sizeof(joined), file) ||
+    if (!append(joined, FILE_PATH_MAX, file) ||
         process_path_full(joined, full, &part) != FilePathOk) {
         thread_set_last_error(ERROR_FILE_NOT_FOUND);
         return SE_ERR_FNF;
@@ -346,8 +381,8 @@ static uint32_t find_executable(const char *file, const char *directory, char *r
                                                    : ERROR_FILE_NOT_FOUND;
 
     if (error == ERROR_PATH_NOT_FOUND && directory[0] != '\0' &&
-        process_path_full(directory, long_form, &part) == FilePathOk &&
-        kernel32_served_attributes(long_form, &attributes) != ERROR_SUCCESS) {
+        process_path_full(directory, texts->long_form, &part) == FilePathOk &&
+        kernel32_served_attributes(texts->long_form, &attributes) != ERROR_SUCCESS) {
         error = ERROR_FILE_NOT_FOUND;
     }
     if (error != ERROR_SUCCESS) {
@@ -367,8 +402,9 @@ static uint32_t find_executable(const char *file, const char *directory, char *r
         return SE_ERR_NOASSOC;
     }
     if (runs_itself(extension)) {
-        return kernel32_path_forms(full, long_form, result) == ERROR_SUCCESS ? FOUND_EXECUTABLE
-                                                                             : SE_ERR_FNF;
+        return kernel32_path_forms(full, texts->long_form, result) == ERROR_SUCCESS
+                   ? FOUND_EXECUTABLE
+                   : SE_ERR_FNF;
     }
     path[0] = '\0';
     if (!append(path, sizeof(path), CLASSES) || !append(path, sizeof(path), extension) ||
@@ -389,22 +425,25 @@ static uint32_t find_executable(const char *file, const char *directory, char *r
 
 DWORD WINAPI sh32_FindExecutableA(const char *lpFile, const char *lpDirectory, char *lpResult)
 {
-    static char file[FILE_PATH_MAX];
-    static char directory[FILE_PATH_MAX];
-    static char result[FILE_PATH_MAX];
+    LoadSet *set;
+    ShellTexts *texts = take_texts(&set);
+    uint32_t answer = SE_ERR_FNF;
 
-    directory[0] = '\0';
-    if (!copy_in(file, sizeof(file), lpFile) ||
-        (lpDirectory != NULL && !copy_in(directory, sizeof(directory), lpDirectory))) {
+    if (texts == NULL) {
+        thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+        return SE_ERR_OOM;
+    }
+    if (!copy_in(texts->file, sizeof(texts->file), lpFile) ||
+        (lpDirectory != NULL &&
+         !copy_in(texts->directory, sizeof(texts->directory), lpDirectory))) {
         thread_set_last_error(ERROR_FILE_NOT_FOUND);
-        return SE_ERR_FNF;
+    } else {
+        answer = find_executable(texts);
+        if (!process_copy_out(lpResult, texts->program, (uint32_t) strlen(texts->program) + 1)) {
+            answer = SE_ERR_FNF;
+        }
     }
-
-    uint32_t answer = find_executable(file, directory, result);
-
-    if (!process_copy_out(lpResult, result, (uint32_t) strlen(result) + 1)) {
-        return SE_ERR_FNF;
-    }
+    load_set_end(set);
 
     return answer;
 }
@@ -433,23 +472,21 @@ static uint32_t answer_of(DWORD error)
  * SV5:6-23). The path goes made full, or in its 8.3 form when that is too
  * long to carry; true when a shell took it.
  */
-static bool open_folder(const char *full, uint32_t show)
+static bool open_folder(ShellTexts *texts, uint32_t show)
 {
     struct
     {
         uint32_t show;
         char path[FOLDER_PATH_MAX];
     } request;
-    static char long_form[FILE_PATH_MAX];
-    static char short_form[FILE_PATH_MAX];
-    const char *path = full;
+    const char *path = texts->full;
 
     if (strlen(path) >= FOLDER_PATH_MAX) {
-        if (kernel32_path_forms(full, long_form, short_form) != ERROR_SUCCESS ||
-            strlen(short_form) >= FOLDER_PATH_MAX) {
+        if (kernel32_path_forms(texts->full, texts->long_form, texts->joined) != ERROR_SUCCESS ||
+            strlen(texts->joined) >= FOLDER_PATH_MAX) {
             return false;
         }
-        path = short_form;
+        path = texts->joined;
     }
     request.show = show;
     memcpy(request.path, path, strlen(path) + 1);
@@ -490,19 +527,22 @@ static bool is_folder(const char *full)
  * "regedit", and that a bare name it cannot find fails as a missing program
  * does (97R).
  */
-static bool shell_program(const char *name, const char *directory, char *result)
+static bool shell_program(ShellTexts *texts)
 {
-    const char *const folders[] = {directory[0] != '\0' ? directory : process_current_directory(),
+    const char *name = texts->file;
+    const char *const folders[] = {texts->directory[0] != '\0' ? texts->directory
+                                                               : process_current_directory(),
                                    K32_SYSTEM_DIRECTORY, K32_WINDOWS_DIRECTORY};
     uint32_t missed = 0;
 
     for (const char *at = name; *at != '\0'; at++) {
         if (*at == '\\' || *at == '/' || *at == ':') {
-            return program_at(name, result, &missed);
+            return program_at(texts, name, texts->program, &missed);
         }
     }
 
-    return search_program(folders, sizeof(folders) / sizeof(folders[0]), name, result, &missed);
+    return search_program(texts, folders, sizeof(folders) / sizeof(folders[0]), name,
+                          texts->program, &missed);
 }
 
 /* A bare @p name with .EXE added, as App Paths keys its programs; false for one with a folder. */
@@ -524,11 +564,12 @@ static bool app_paths_name(const char *name, char *out)
     return true;
 }
 
-uint32_t shell32_execute(const char *verb, const char *file, const char *parameters,
-                         const char *directory, uint32_t show)
+static uint32_t execute(ShellTexts *texts, const char *verb, uint32_t show)
 {
-    static char full[FILE_PATH_MAX];
-    static char command[COMMAND_MAX];
+    const char *file = texts->file;
+    const char *parameters = texts->parameters;
+    const char *directory = texts->directory;
+    char *full = texts->full;
     const char *extension = NULL;
     int32_t part;
 
@@ -543,7 +584,7 @@ uint32_t shell32_execute(const char *verb, const char *file, const char *paramet
      * Explorer.exe then).
      */
     if (libk_strcasecmp(verb, "open") == 0 && process_path_full(file, full, &part) == FilePathOk &&
-        is_folder(full) && open_folder(full, show)) {
+        is_folder(full) && open_folder(texts, show)) {
         return SHELL_STARTED;
     }
 
@@ -565,28 +606,26 @@ uint32_t shell32_execute(const char *verb, const char *file, const char *paramet
     uint32_t attributes = 0;
 
     if (extension == NULL) {
-        static char program[FILE_PATH_MAX];
-
         /* A file of that very name is a document no class takes, as before. */
         if (process_path_full(file, full, &part) == FilePathOk &&
             volume_exists((uint8_t) full[0]) &&
             kernel32_served_attributes(full, &attributes) == ERROR_SUCCESS) {
             return SE_ERR_NOASSOC;
         }
-        if (!shell_program(file, directory, program)) {
+        if (!shell_program(texts)) {
             /*
              * A bare name its search cannot find is a program App Paths
              * names, with .EXE added, as Windows 95's Run starts "wordpad"
              * (PROVISIONAL); k32_start_program reads App Paths itself.
              */
-            if (!app_paths_name(file, program) || !k32_app_paths_known(program)) {
+            if (!app_paths_name(file, texts->program) || !k32_app_paths_known(texts->program)) {
                 return SE_ERR_FNF;
             }
         }
         if (libk_strcasecmp(verb, "open") != 0) {
             return SE_ERR_NOASSOC;
         }
-        return answer_of(k32_start_program(program, parameters, directory, (UINT) show));
+        return answer_of(k32_start_program(texts->program, parameters, directory, (UINT) show));
     }
     if (process_path_full(file, full, &part) != FilePathOk) {
         return SE_ERR_NOASSOC;
@@ -597,13 +636,33 @@ uint32_t shell32_execute(const char *verb, const char *file, const char *paramet
         return SE_ERR_FNF;
     }
 
-    uint32_t refused = document_command(verb, extension, full, command);
+    uint32_t refused = document_command(verb, extension, full, texts->command);
 
     if (refused != 0) {
         return refused;
     }
 
-    return answer_of(k32_start_command(command, directory, (UINT) show));
+    return answer_of(k32_start_command(texts->command, directory, (UINT) show));
+}
+
+uint32_t shell32_execute(const char *verb, const char *file, const char *parameters,
+                         const char *directory, uint32_t show)
+{
+    LoadSet *set;
+    ShellTexts *texts = take_texts(&set);
+    uint32_t answer = SE_ERR_OOM;
+
+    if (texts == NULL) {
+        return answer;
+    }
+    if (append(texts->file, sizeof(texts->file), file) &&
+        append(texts->parameters, sizeof(texts->parameters), parameters) &&
+        append(texts->directory, sizeof(texts->directory), directory)) {
+        answer = execute(texts, verb, show);
+    }
+    load_set_end(set);
+
+    return answer;
 }
 
 /*
@@ -637,29 +696,29 @@ static DWORD answered(uint32_t answer)
 DWORD WINAPI sh32_ShellExecuteA(DWORD hwnd, const char *lpOperation, const char *lpFile,
                                 const char *lpParameters, const char *lpDirectory, LONG nShowCmd)
 {
-    static char file[FILE_PATH_MAX];
-    static char parameters[COMMAND_MAX];
-    static char directory[FILE_PATH_MAX];
-    char verb[VERB_MAX];
+    char verb[VERB_MAX] = "open";
+    LoadSet *set;
+    ShellTexts *texts = take_texts(&set);
+    uint32_t answer = SE_ERR_FNF;
 
     (void) hwnd;
 
-    if (!copy_in(file, sizeof(file), lpFile) || file[0] == '\0') {
-        return answered(SE_ERR_FNF);
+    if (texts == NULL) {
+        return answered(SE_ERR_OOM);
     }
-    if (lpOperation == NULL) {
-        memcpy(verb, "open", sizeof("open"));
-    } else if (!copy_in(verb, sizeof(verb), lpOperation)) {
-        return answered(SE_ERR_NOASSOC);
+    if (copy_in(texts->file, sizeof(texts->file), lpFile) && texts->file[0] != '\0') {
+        if (lpOperation != NULL && !copy_in(verb, sizeof(verb), lpOperation)) {
+            answer = SE_ERR_NOASSOC;
+        } else if ((lpParameters == NULL ||
+                    copy_in(texts->parameters, sizeof(texts->parameters), lpParameters)) &&
+                   (lpDirectory == NULL ||
+                    copy_in(texts->directory, sizeof(texts->directory), lpDirectory))) {
+            answer = execute(texts, verb, (uint32_t) nShowCmd);
+        }
     }
-    parameters[0] = '\0';
-    directory[0] = '\0';
-    if ((lpParameters != NULL && !copy_in(parameters, sizeof(parameters), lpParameters)) ||
-        (lpDirectory != NULL && !copy_in(directory, sizeof(directory), lpDirectory))) {
-        return answered(SE_ERR_FNF);
-    }
+    load_set_end(set);
 
-    return answered(shell32_execute(verb, file, parameters, directory, (uint32_t) nShowCmd));
+    return answered(answer);
 }
 
 /*

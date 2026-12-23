@@ -16,7 +16,8 @@
  * path in quotes, and one asked to start in a directory that is not there
  * starts in C:\. A copy in C:\WINDOWS starts by its name alone, with no
  * extension, as Run starts "regedit", and a name alone that no folder has
- * is not found. Started with /child, it is one of those copies: a window
+ * is not found. Two of its threads ask for different files at once, and each
+ * is told of its own. Started with /child, it is one of those copies: a window
  * titled with what it was started with, or its whole command line for
  * /child whole, and where, waiting to be closed. It reports in its exit
  * status (ADR-029).
@@ -89,6 +90,15 @@ __declspec(dllimport) long __stdcall RegSetValueA(void *hKey, const char *lpSubK
                                                  unsigned long cbData);
 __declspec(dllimport) long __stdcall RegQueryValueA(void *hKey, const char *lpSubKey,
                                                    char *lpValue, long *lpcbValue);
+__declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
+                                                  unsigned long dwStackSize, void *lpStartAddress,
+                                                  void *lpParameter, unsigned long dwCreationFlags,
+                                                  unsigned long *lpThreadId);
+__declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
+                                                                 unsigned long dwMilliseconds);
+__declspec(dllimport) int __stdcall lstrcmpiA(const char *lpString1, const char *lpString2);
+__declspec(dllimport) void *__stdcall FindExecutableA(const char *lpFile, const char *lpDirectory,
+                                                     char *lpResult);
 __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOperation,
                                                    const char *lpFile, const char *lpParameters,
                                                    const char *lpDirectory, int nShowCmd);
@@ -117,6 +127,9 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
 
 #define STEP_MS 20UL
 #define FOUND_MS 5000UL
+#define ASKED_TIMES 40
+#define ASKED_MS 20000UL
+#define FOUND_PROGRAM 42UL
 
 void mainCRTStartup(void);
 
@@ -215,6 +228,47 @@ static int error_after(const char *verb, const char *file, unsigned long error)
     return GetLastError() == error;
 }
 
+/* The files another thread asks for, over and over: each answer must be its own file's. */
+static unsigned long __stdcall other_thread(void *wrong)
+{
+    static char result[260];
+
+    for (int asked = 0; asked < ASKED_TIMES; asked++) {
+        if (answer("open", UNTAKEN, 0, 0) != SE_ERR_NOASSOC ||
+            (unsigned long) FindExecutableA("C:\\SHELL\\NONE.TXT", 0, result) != SE_ERR_FNF) {
+            ++*(int *) wrong;
+        }
+    }
+
+    return 0;
+}
+
+static int threads_apart(void)
+{
+    static char result[260];
+    static int others;
+    int wrong = 0;
+    unsigned long tid;
+    void *thread = CreateThread(0, 0, (void *) other_thread, &others, 0, &tid);
+
+    if (thread == 0) {
+        return 0;
+    }
+    for (int asked = 0; asked < ASKED_TIMES; asked++) {
+        if (answer("open", "C:\\SHELL\\NONE.TXT", 0, 0) != SE_ERR_FNF ||
+            (unsigned long) FindExecutableA(DOCUMENT, 0, result) != FOUND_PROGRAM ||
+            lstrcmpiA(result, "APP.EXE") != 0) {
+            wrong++;
+        }
+    }
+
+    int ended = WaitForSingleObject(thread, ASKED_MS) == 0;
+
+    CloseHandle(thread);
+
+    return ended && wrong == 0 && others == 0;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA class_info = {0, (void *) procedure, 0, 0, 0, 0, 0, 0, 0, "Opened"};
@@ -287,6 +341,10 @@ void mainCRTStartup(void)
         error_after("open", UNTAKEN, ERROR_NO_ASSOCIATION) &&
         error_after("print", "APP.EXE", ERROR_NO_ASSOCIATION)) {
         checks |= APP_SHELLEXEC_ERRORS;
+    }
+
+    if (threads_apart()) {
+        checks |= APP_SHELLEXEC_APART;
     }
 
     ExitProcess(APP_CHECKS_STATUS(checks));
