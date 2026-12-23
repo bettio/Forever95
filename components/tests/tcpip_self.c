@@ -631,6 +631,160 @@ static void hold_the_limit(void)
     say("which the machine has back", net_heap_held() <= most / 4U);
 }
 
+/*
+ * A card of the test's own, on a network with one other machine, which is
+ * played here. It has a place for a frame or, when it is full, none.
+ */
+#define FRAME_MAX 1514U
+#define FRAME_MIN 60U
+#define FRAMES_KEPT 8U
+#define ETHERNET_HEADER 14U
+#define IP_HEADER 20U
+#define UDP_HEADER 8U
+#define TEXT_AT (ETHERNET_HEADER + IP_HEADER + UDP_HEADER)
+/* Longer than the stack could keep a frame that it may send. */
+#define A_WHILE_NS (200ULL * NS_PER_MS)
+/* Longer than it takes to look at all of its memory, and shorter than it waits for an answer. */
+#define LONG_WAIT_NS (1800ULL * NS_PER_MS)
+
+static const uint8_t own_card[6] = {2, 0, 0, 0, 0, 1};
+static const uint8_t other_card[6] = {2, 0, 0, 0, 0, 2};
+static const NetAddress own_host = {
+    .family = NET_FAMILY_IPV4, .length = 4, .bytes = {192, 0, 2, 1}};
+static const NetAddress other_host = {
+    .family = NET_FAMILY_IPV4, .length = 4, .port = 9, .bytes = {192, 0, 2, 2}};
+
+static bool full;
+static uint8_t place[FRAME_MAX];
+/* The first bytes of the frames that went out, and how often the other's address was asked for. */
+static uint8_t went[FRAMES_KEPT][FRAME_MIN];
+static uint32_t went_count;
+static uint32_t questions;
+
+static uint8_t *card_place(void *owner)
+{
+    return owner == &full && !full ? place : NULL;
+}
+
+static void card_send(void *owner, uint8_t *in, uint32_t length)
+{
+    static const uint8_t question[] = {8, 6, 0, 1, 8, 0, 6, 4, 0, 1};
+
+    (void) owner;
+    if (memcmp(&in[12], question, sizeof(question)) == 0) {
+        /* The stack tells the others of its own address in the same way. */
+        questions += memcmp(&in[38], other_host.bytes, 4) == 0;
+    } else if (went_count < FRAMES_KEPT) {
+        memcpy(went[went_count], in, length < FRAME_MIN ? length : FRAME_MIN);
+        went_count++;
+    }
+}
+
+static bool goes_out(uint32_t frames)
+{
+    uint64_t until = host_time() + PATIENCE_NS;
+
+    while (went_count < frames && host_time() < until) {
+        stack_wait(until);
+    }
+
+    return went_count == frames;
+}
+
+static bool carries(uint32_t frame, const char *text)
+{
+    return memcmp(&went[frame][TEXT_AT], text, strlen(text)) == 0;
+}
+
+/* The other machine's answer to the question for its hardware address. */
+static bool answer_who_has(StackCard *card)
+{
+    static const uint8_t kinds[] = {8, 6, 0, 1, 8, 0, 6, 4, 0, 2};
+    uint8_t answer[FRAME_MIN] = {0};
+
+    memcpy(answer, own_card, 6);
+    memcpy(&answer[6], other_card, 6);
+    memcpy(&answer[12], kinds, sizeof(kinds));
+    memcpy(&answer[22], other_card, 6);
+    memcpy(&answer[28], other_host.bytes, 4);
+    memcpy(&answer[32], own_card, 6);
+    memcpy(&answer[38], own_host.bytes, 4);
+
+    return stack_card_receive(card, answer, sizeof(answer));
+}
+
+static void let_pass(uint64_t time)
+{
+    uint64_t until = host_time() + time;
+
+    while (host_time() < until) {
+        stack_wait(until);
+    }
+}
+
+/* The frame of a datagram, turned round: from the other machine, with another text as long. */
+static bool answer_datagram(StackCard *card, uint32_t frame, const char *text)
+{
+    uint8_t answer[FRAME_MIN];
+
+    memcpy(answer, went[frame], sizeof(answer));
+    memcpy(answer, own_card, 6);
+    memcpy(&answer[6], other_card, 6);
+    /* The two addresses, and the two ports, in each other's place leave the header's sum as it is.
+     */
+    memcpy(&answer[26], other_host.bytes, 4);
+    memcpy(&answer[30], own_host.bytes, 4);
+    memcpy(&answer[34], &went[frame][36], 2);
+    memcpy(&answer[36], &went[frame][34], 2);
+    /* A datagram may come without a sum of its own. */
+    answer[40] = 0;
+    answer[41] = 0;
+    memcpy(&answer[TEXT_AT], text, strlen(text));
+
+    return stack_card_receive(card, answer, sizeof(answer));
+}
+
+static void hold_a_card(void)
+{
+    static const StackCardDriver driver = {card_place, card_send};
+    const StackAddress address = {own_host, 24, {0}};
+    StackCard *card = NULL;
+    StackSocket *socket = open_socket(NET_KIND_DATAGRAM);
+    uint32_t sent;
+
+    say("a card",
+        stack_card_open(own_card, &driver, &full, &card) == 0 &&
+            stack_send(socket, "nowhere", 7, 0, &other_host, &sent) == NET_ERROR_UNREACHABLE &&
+            stack_card_set_address(card, &address) == 0);
+
+    /* What is to be sent waits for the answer, however long the other takes. */
+    bool waits = stack_send(socket, "one", 3, 0, &other_host, &sent) == 0;
+
+    let_pass(LONG_WAIT_NS);
+    waits = waits && questions >= 1U && went_count == 0;
+    say("the other's hardware address asked for",
+        waits && answer_who_has(card) && goes_out(1) && carries(0, "one"));
+
+    /* Three frames for a card that has no place for them. */
+    full = true;
+
+    bool taken = stack_send(socket, "two", 3, 0, &other_host, &sent) == 0 &&
+                 stack_send(socket, "three", 5, 0, &other_host, &sent) == 0 &&
+                 stack_send(socket, "four", 4, 0, &other_host, &sent) == 0;
+
+    let_pass(A_WHILE_NS);
+    taken = taken && went_count == 1;
+    full = false;
+    stack_card_ready(card);
+    say("frames that wait for a place",
+        taken && goes_out(4) && carries(1, "two") && carries(2, "three") && carries(3, "four"));
+    say("a frame that comes", answer_datagram(card, 0, "ONE") && receive_exactly(socket, 0, "ONE"));
+    say("no address any more",
+        stack_card_set_address(card, NULL) == 0 &&
+            stack_send(socket, "late", 4, 0, &other_host, &sent) == NET_ERROR_UNREACHABLE);
+    stack_close(socket);
+}
+
 static void main_of_self(void)
 {
     hold_a_stream();
@@ -641,6 +795,7 @@ static void main_of_self(void)
     hold_the_clock();
     hold_the_memory();
     hold_the_limit();
+    hold_a_card();
     microkit_notify(KEEPER);
 
     for (;;) {

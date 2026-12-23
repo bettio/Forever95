@@ -92,6 +92,7 @@ static bool woken;
 
 static StackSocket *starved;
 static uint64_t look_at_memory;
+static void (*give_up_what_waits)(void *unused, int flags);
 
 static void *take_stack(void)
 {
@@ -135,6 +136,38 @@ static bool has_pages(void *pool)
     return ((const struct pool *) pool)->pr_npages != 0;
 }
 
+static bool take_hook_off(void *of, uint32_t unused)
+{
+    struct pool *pool = of;
+
+    (void) unused;
+
+    if (pool->pr_drain_hook != NULL) {
+        give_up_what_waits = pool->pr_drain_hook;
+        pool->pr_drain_hook = NULL;
+    }
+
+    return false;
+}
+
+/*
+ * NetBSD drains its pools only when memory is short, and those of mbufs then
+ * have every protocol give up what it can do without: what waits for another
+ * machine's hardware address, the parts of datagrams, the segments that came
+ * out of turn. Here the pools are drained as a matter of course, so that idle
+ * pages go back, and that is asked for apart, when there is no room.
+ */
+static void keep_what_waits(void)
+{
+    static const PoolRound round = {drain_next, has_pages, take_hook_off};
+    struct mbuf *mbuf = m_gethdr(M_WAITOK, MT_DATA);
+
+    /* A pool nothing was ever taken from has no pages either. */
+    MCLGET(mbuf, M_WAITOK);
+    m_freem(mbuf);
+    pool_round(&round, 0);
+}
+
 /* The kernel starts on a thread of nobody's; from then on threads are its own. */
 static void begin(void *unused)
 {
@@ -149,6 +182,7 @@ static void begin(void *unused)
     ip_dad_count = 0;
 
     rump_schedule();
+    keep_what_waits();
     if (kthread_create(PRI_NONE, KTHREAD_MPSAFE, NULL, main_thread, NULL, NULL, "main") != 0) {
         host_end("no memory for the network process's work");
     }
@@ -197,8 +231,16 @@ static bool room_for(uint32_t bytes)
     pool_inactive_time = 0;
     pool_round(&round, bytes);
     pool_inactive_time = IDLE_PAGE_SECONDS;
+    if (is_left(bytes)) {
+        return true;
+    }
 
-    return is_left(bytes);
+    /* That takes them a moment, so it is for the next to ask. */
+    if (give_up_what_waits != NULL) {
+        give_up_what_waits(NULL, PR_NOWAIT);
+    }
+
+    return false;
 }
 
 static void starve(StackSocket *socket)

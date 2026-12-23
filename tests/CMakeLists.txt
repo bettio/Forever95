@@ -32860,7 +32860,12 @@ foreach(self IN ITEMS tcpip_self tcpip_self_checked)
             "and nothing is lost"
             "the one that waited is told"
             "then there is some again"
-            "which the machine has back")
+            "which the machine has back"
+            "a card"
+            "the other's hardware address asked for"
+            "frames that wait for a place"
+            "a frame that comes"
+            "no address any more")
         list(APPEND expected "COMPONENT_OUT: ${self}: ${what}: right")
     endforeach()
     forever95_add_qemu_test(
