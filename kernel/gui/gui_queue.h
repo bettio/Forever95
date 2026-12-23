@@ -39,10 +39,15 @@ extern "C" {
  * an answer: what activation tells the application losing the foreground
  * (Q09EXPOS, child_runs). GetMessageA hands each to its window's procedure
  * before it looks for anything else, as Windows 95 delivers sent messages.
- * This is not the cross-thread SendMessage, which waits for an answer and
- * is not built (documents/02 §11.2, ADR-077).
+ * This is not the cross-thread SendMessage, which waits for an answer
+ * (ADR-202, ADR-077).
+ *
+ * A queue has room for a few, and is lent a longer row while more of them
+ * wait: a thread of eight windows is left more than twenty when the foreground
+ * leaves it and comes back before it looks. No such limit is known of Windows
+ * 95 either.
  */
-#define GUI_QUEUE_NOTICE_CAPACITY 16U
+#define GUI_QUEUE_NOTICES_IN_PLACE 16U
 
 /* Where the ids Windows gives timers without a window start (Q05TIMER). */
 #define GUI_QUEUE_THREAD_TIMER_BASE 0x80U
@@ -79,10 +84,13 @@ typedef struct GuiQueue
     uint32_t quit_code;
     GuiTimer timers[GUI_QUEUE_TIMER_CAPACITY];
     uint32_t next_thread_timer;
-    MSG notices[GUI_QUEUE_NOTICE_CAPACITY];
+    MSG notices[GUI_QUEUE_NOTICES_IN_PLACE];
+    /* A longer row, in place of the one above while it is lent, or NULL. */
+    MSG *lent_notices;
+    uint32_t lent_room;
     uint32_t notice_head;
     uint32_t notice_count;
-    /* Notices refused because the queue was full. */
+    /* Notices refused because their row was full and no longer one was lent. */
     uint32_t notices_dropped;
     /* Another thread's call wants something of some of the thread's windows (GuiHanded). */
     bool handed_waits;
@@ -135,6 +143,19 @@ bool gui_queue_post(GuiQueue *queue, const MSG *message);
  * @return false when there is no room; it is counted, never overwritten
  */
 bool gui_queue_notify(GuiQueue *queue, const MSG *message);
+
+/** @brief Whether one more notice needs a longer row than the queue has */
+bool gui_queue_notices_full(const GuiQueue *queue);
+
+/**
+ * @brief Lend the queue a longer row for its notices, those waiting moved there in order
+ *
+ * The row stays the queue's until the last notice in it is taken, or until a
+ * longer one is lent; lent_notices names the one in use.
+ *
+ * @param room How many it holds, more than wait now
+ */
+void gui_queue_lend_notices(GuiQueue *queue, MSG *row, uint32_t room);
 
 /**
  * @brief Take the oldest notice

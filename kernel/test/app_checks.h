@@ -3675,6 +3675,14 @@
 #define APP_GUI_RAISE_REPAINTED 0x0002
 #define APP_GUI_RAISE_ENDED 0x0004
 
+/* gui.busy_activation: what a busy thread's windows are told of the foreground meanwhile. */
+#define APP_GUI_BUSY_FIRST 0x0001
+#define APP_GUI_BUSY_TOLD 0x0002
+#define APP_GUI_BUSY_ACTIVE 0x0004
+#define APP_GUI_BUSY_MANY_TOLD 0x0008
+#define APP_GUI_BUSY_MANY_ACTIVE 0x0010
+#define APP_GUI_BUSY_LEFT 0x0020
+
 /* gui.late_focus: a window that answers its activation late leaves the focus where it is by then.
  */
 #define APP_GUI_LATE_FOCUS_WINDOW 0x0001

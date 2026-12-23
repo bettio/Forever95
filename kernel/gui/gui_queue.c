@@ -176,19 +176,48 @@ bool gui_queue_next_due(const GuiQueue *queue, uint32_t *due_out)
     return found;
 }
 
+/* Where the notices are now, and how many fit there. */
+static MSG *notice_row(GuiQueue *queue)
+{
+    return queue->lent_notices != NULL ? queue->lent_notices : queue->notices;
+}
+
+static uint32_t notice_room(const GuiQueue *queue)
+{
+    return queue->lent_notices != NULL ? queue->lent_room : GUI_QUEUE_NOTICES_IN_PLACE;
+}
+
+bool gui_queue_notices_full(const GuiQueue *queue)
+{
+    return queue->notice_count == notice_room(queue);
+}
+
 bool gui_queue_notify(GuiQueue *queue, const MSG *message)
 {
-    if (queue->notice_count == GUI_QUEUE_NOTICE_CAPACITY) {
+    if (gui_queue_notices_full(queue)) {
         queue->notices_dropped++;
         return false;
     }
 
-    uint32_t tail = (queue->notice_head + queue->notice_count) % GUI_QUEUE_NOTICE_CAPACITY;
+    uint32_t tail = (queue->notice_head + queue->notice_count) % notice_room(queue);
 
-    queue->notices[tail] = *message;
+    notice_row(queue)[tail] = *message;
     queue->notice_count++;
 
     return true;
+}
+
+void gui_queue_lend_notices(GuiQueue *queue, MSG *row, uint32_t room)
+{
+    const MSG *old = notice_row(queue);
+    uint32_t old_room = notice_room(queue);
+
+    for (uint32_t index = 0; index < queue->notice_count; index++) {
+        row[index] = old[(queue->notice_head + index) % old_room];
+    }
+    queue->lent_notices = row;
+    queue->lent_room = room;
+    queue->notice_head = 0;
 }
 
 bool gui_queue_take_notice(GuiQueue *queue, MSG *out)
@@ -197,9 +226,14 @@ bool gui_queue_take_notice(GuiQueue *queue, MSG *out)
         return false;
     }
 
-    *out = queue->notices[queue->notice_head];
-    queue->notice_head = (queue->notice_head + 1) % GUI_QUEUE_NOTICE_CAPACITY;
+    *out = notice_row(queue)[queue->notice_head];
+    queue->notice_head = (queue->notice_head + 1) % notice_room(queue);
     queue->notice_count--;
+
+    if (queue->notice_count == 0) {
+        queue->lent_notices = NULL;
+        queue->notice_head = 0;
+    }
 
     return true;
 }

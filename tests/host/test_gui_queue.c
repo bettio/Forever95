@@ -462,11 +462,13 @@ static void test_notices(void)
     uint32_t taken = 0;
 
     reset();
-    for (uint32_t index = 0; index < GUI_QUEUE_NOTICE_CAPACITY; index++) {
+    for (uint32_t index = 0; index < GUI_QUEUE_NOTICES_IN_PLACE; index++) {
         MSG left = {0x282, MARK, index, 0, 0, {0, 0}};
 
+        host_expect("room for one more", !gui_queue_notices_full(&queue));
         host_expect("a notice fits", gui_queue_notify(&queue, &left));
     }
+    host_expect("and then none", gui_queue_notices_full(&queue));
 
     MSG extra = {0x282, MARK, 999, 0, 0, {0, 0}};
 
@@ -477,12 +479,82 @@ static void test_notices(void)
         host_expect("in order", notice.wParam == taken && notice.hwnd == 0x282);
         taken++;
     }
-    host_expect_u32("every one", taken, GUI_QUEUE_NOTICE_CAPACITY);
+    host_expect_u32("every one", taken, GUI_QUEUE_NOTICES_IN_PLACE);
 
     MSG posted = {0, MARK, 7, 0, 0, {0, 0}};
 
     gui_queue_post(&queue, &posted);
     host_expect("a notice is not a posted message", !gui_queue_take_notice(&queue, &notice));
+}
+
+static void notify(uint32_t number)
+{
+    MSG left = {0x282, MARK, number, 0, 0, {0, 0}};
+
+    host_expect("a notice fits", gui_queue_notify(&queue, &left));
+}
+
+static void expect_notice(uint32_t number)
+{
+    MSG notice = {0};
+
+    host_expect("a notice waits", gui_queue_take_notice(&queue, &notice));
+    host_expect_u32("the oldest", notice.wParam, number);
+}
+
+/*
+ * A longer row lent while notices wait, once and again, keeps them and their
+ * order, wherever the oldest stood; with the last one taken the queue goes
+ * back to its own places.
+ */
+static void test_lent_notices(void)
+{
+    static MSG longer[20];
+    static MSG longest[50];
+    uint32_t left = 0;
+    uint32_t taken = 0;
+
+    reset();
+    while (left < GUI_QUEUE_NOTICES_IN_PLACE) {
+        notify(left++);
+    }
+    /* The oldest stands in the middle of the row, and the newest before it. */
+    for (uint32_t index = 0; index < 5; index++) {
+        expect_notice(taken++);
+        notify(left++);
+    }
+    gui_queue_lend_notices(&queue, longer, 20);
+    host_expect("room again", !gui_queue_notices_full(&queue));
+    while (!gui_queue_notices_full(&queue)) {
+        notify(left++);
+    }
+    host_expect_u32("as many as were lent", left - taken, 20);
+    for (uint32_t index = 0; index < 7; index++) {
+        expect_notice(taken++);
+        notify(left++);
+    }
+    host_expect("the row lent first is in use", queue.lent_notices == longer);
+    gui_queue_lend_notices(&queue, longest, 50);
+    memset(longer, 0xEE, sizeof(longer));
+    while (!gui_queue_notices_full(&queue)) {
+        notify(left++);
+    }
+    host_expect_u32("as many as were lent then", left - taken, 50);
+    while (taken < left) {
+        host_expect("the row lent last is in use", queue.lent_notices == longest);
+        expect_notice(taken++);
+    }
+    host_expect("given back with the last one", queue.lent_notices == NULL);
+    host_expect_u32("none lost", queue.notices_dropped, 0);
+
+    memset(longest, 0xEE, sizeof(longest));
+    for (uint32_t index = 0; index < GUI_QUEUE_NOTICES_IN_PLACE; index++) {
+        notify(index);
+    }
+    host_expect("its own places again", gui_queue_notices_full(&queue));
+    for (uint32_t index = 0; index < GUI_QUEUE_NOTICES_IN_PLACE; index++) {
+        expect_notice(index);
+    }
 }
 
 void test_gui_queue(void)
@@ -501,4 +573,5 @@ void test_gui_queue(void)
     test_look();
     test_overflow();
     test_notices();
+    test_lent_notices();
 }

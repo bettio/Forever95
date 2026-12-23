@@ -20456,6 +20456,37 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A thread of eight windows that looks at no message while the foreground
+    # goes and comes back is told all of it, however often that was.
+    forever95_build_pe_fixture(
+        NAME app_gui_busy_activation
+        SOURCE app_gui_busy_activation.c
+        DEF kernel32_gui_busy_activation.def
+        LIBRARIES user32_gui_busy_activation.def
+        PROFILE minimal
+        OUT_VARIABLE gui_busy_activation_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.busy_activation
+        APP "${gui_busy_activation_fixture}"
+        LABELS "gui;win32"
+        TIMEOUT 60
+        EXPECT
+            "TEST_BEGIN: gui.busy_activation"
+            "CHECK: gui_busy_first PASS"
+            "CHECK: gui_busy_told PASS"
+            "CHECK: gui_busy_active PASS"
+            "CHECK: gui_busy_many_told PASS"
+            "CHECK: gui_busy_many_active PASS"
+            "CHECK: gui_busy_left PASS"
+            "CHECK: thread_frames PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # A window and a dialog whose thread answers WM_ACTIVATE once another
     # thread's window is in front leave the keyboard to that one.
     forever95_build_pe_fixture(

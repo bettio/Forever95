@@ -10,6 +10,8 @@
 #include "gui_queue.h"
 #include "handle_table.h"
 #include "libk.h"
+#include "phys.h"
+#include "physmap.h"
 #include "process.h"
 #include "scheduler.h"
 #include "thread.h"
@@ -92,9 +94,12 @@ typedef struct
     User32Send *sends_tail[QUEUE_CAPACITY];
     User32Send *answering[QUEUE_CAPACITY][ANSWER_DEPTH];
     uint32_t answering_depth[QUEUE_CAPACITY];
+    /* What a queue's longer row of notices lies in, its size 0 while none is lent. */
+    PhysRange notice_pages[QUEUE_CAPACITY];
 } QueueTables;
 
 static QueueTables *tables;
+static PhysAllocator *pages;
 
 #define queues (tables->queues)
 #define waiting (tables->waiting)
@@ -102,9 +107,11 @@ static QueueTables *tables;
 #define sends_tail (tables->sends_tail)
 #define answering (tables->answering)
 #define answering_depth (tables->answering_depth)
+#define notice_pages (tables->notice_pages)
 
 bool user32_queues_boot(PhysAllocator *allocator)
 {
+    pages = allocator;
     tables = user32_take_zeroed(allocator, sizeof(*tables));
 
     return tables != NULL;
@@ -259,6 +266,36 @@ void user32_queue_changed(uint32_t tid)
     }
 }
 
+static void release_notice_pages(const GuiQueue *queue)
+{
+    PhysRange *range = &notice_pages[queue - queues];
+
+    if (range->size != 0) {
+        phys_release_range(pages, *range);
+        range->size = 0;
+    }
+}
+
+/*
+ * Twice the room for a queue's notices, in whole pages, as a region's
+ * rectangles get theirs. With no memory to be had the queue keeps the row it
+ * has, and the notice is refused.
+ */
+static void lend_notice_pages(GuiQueue *queue)
+{
+    uint32_t bytes = (uint32_t) (2U * queue->notice_count * sizeof(MSG) + PHYS_FRAME_SIZE - 1U) &
+                     ~(uint32_t) (PHYS_FRAME_SIZE - 1U);
+    PhysRange range;
+
+    if (phys_allocate_aligned_range(pages, bytes, PHYS_FRAME_SIZE, &range) != PhysOk) {
+        return;
+    }
+
+    gui_queue_lend_notices(queue, phys_to_virt(range.base), bytes / (uint32_t) sizeof(MSG));
+    release_notice_pages(queue);
+    notice_pages[queue - queues] = range;
+}
+
 void user32_notify(const GuiWindow *window, uint32_t message, uint32_t wparam, uint32_t lparam)
 {
     GuiQueue *queue = queue_of(window->owner_pid, window->owner_tid, true);
@@ -269,7 +306,12 @@ void user32_notify(const GuiWindow *window, uint32_t message, uint32_t wparam, u
     }
 
     gui_lock();
+    if (gui_queue_notices_full(queue)) {
+        lend_notice_pages(queue);
+    }
+
     bool left = gui_queue_notify(queue, &notice);
+
     gui_unlock();
 
     if (left) {
@@ -336,6 +378,10 @@ static bool deliver_notice(const GuiCall *call, GuiQueue *queue)
 
     gui_lock();
     bool taken = gui_queue_take_notice(queue, &notice);
+
+    if (queue->lent_notices == NULL) {
+        release_notice_pages(queue);
+    }
     gui_unlock();
 
     if (!taken) {
@@ -973,6 +1019,7 @@ void user32_release_thread_queue(uint32_t tid)
 
         user32_caret_drop(slot);
         (void) gui_caret_destroy(&queue->caret);
+        release_notice_pages(queue);
         memset(queue, 0, sizeof(*queue));
     }
 }
@@ -983,6 +1030,7 @@ void user32_release_queues(uint32_t pid)
     for (uint32_t index = 0; index < QUEUE_CAPACITY; index++) {
         if (queues[index].used && queues[index].pid == pid) {
             user32_thread_ended(queues[index].tid);
+            release_notice_pages(&queues[index]);
             memset(&queues[index], 0, sizeof(queues[index]));
         }
     }
