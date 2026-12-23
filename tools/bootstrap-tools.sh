@@ -5,13 +5,14 @@
 #
 # Installs qemu-system-i386, grub-mkrescue, xorriso and mtools into
 # $PROJECT_ROOT/opt/tools without root, by extracting distribution packages,
-# Open Watcom 2.0 into $PROJECT_ROOT/opt/watcom, and FreeDOS's kernel and
-# command interpreter into $PROJECT_ROOT/opt/freedos.
+# Open Watcom 2.0 into $PROJECT_ROOT/opt/watcom, the DOS extender it comes
+# with into $PROJECT_ROOT/opt/dos32a, and FreeDOS's kernel and command
+# interpreter into $PROJECT_ROOT/opt/freedos.
 #
 # Package paths are resolved from the archive index at run time rather than
 # hardcoded, so the script keeps working as the host distribution moves on.
 # Open Watcom is the opposite: one snapshot, pinned by its digest, because the
-# 16-bit test programs it builds are held to their bytes.
+# test programs it builds are held to their bytes.
 
 set -eu
 
@@ -22,13 +23,20 @@ MIRROR="${MIRROR:-http://archive.ubuntu.com/ubuntu}"
 
 PACKAGES="${PACKAGES:-qemu-system-x86 grub-common grub2-common grub-pc-bin xorriso libisoburn1t64 libisofs6t64 libburn4t64 libefiboot1t64 libefivar1t64 mtools}"
 
-# Open Watcom builds the 16-bit Windows test programs and nothing else: the
-# kernel, the VM hosts and the DLLs never need it. Only its Linux tools, its
-# headers and its 16-bit libraries are unpacked.
+# Open Watcom builds the test programs for DOS and 16-bit Windows and nothing
+# else: the kernel, the VM hosts and the DLLs never need it. Only its Linux
+# tools, its headers and its 16-bit libraries are unpacked.
 WATCOM_DIR="${WATCOM_DIR:-$PROJECT_ROOT/opt/watcom}"
 WATCOM_URL="https://github.com/open-watcom/open-watcom-v2/releases/download/2026-12-05-Build/ow-snapshot.tar.xz"
 WATCOM_SHA256="04dad87fb4193e697cdfb6ad3a32c92c8ea58ae1e4aa2dddddfedd52b25753d5"
 WATCOM_PARTS="./binl64 ./h ./lib286 ./license.txt ./readme.txt"
+
+# DOS/32A, a free DOS extender, is what a 32-bit DOS test program is linked
+# with, to run as programs of its kind do (ADR-346). Open Watcom carries it,
+# so it comes from the same snapshot. It has a folder and a stamp of its own:
+# a compiler that is in its place already is not unpacked again for it.
+DOS32A_DIR="${DOS32A_DIR:-$PROJECT_ROOT/opt/dos32a}"
+DOS32A_PARTS="./binw/dos32a.exe ./binw/license.d32"
 
 # FreeDOS starts the disks on which the committed tests start Forever95 from
 # DOS through F95 (ADR-450), and the machine Setup's committed test installs
@@ -153,6 +161,17 @@ if [ "$(cat "$WATCOM_DIR/.snapshot-sha256" 2>/dev/null)" != "$WATCOM_SHA256" ]; 
     # shellcheck disable=SC2086 # the parts are separate words on purpose
     xzcat "$archive" | tar -x -C "$WATCOM_DIR" $WATCOM_PARTS
     printf '%s\n' "$WATCOM_SHA256" > "$WATCOM_DIR/.snapshot-sha256"
+fi
+if [ "$(cat "$DOS32A_DIR/.snapshot-sha256" 2>/dev/null)" != "$WATCOM_SHA256" ]; then
+    archive="$CACHE_DIR/ow-snapshot-$WATCOM_SHA256.tar.xz"
+    fetch "Open Watcom" "$WATCOM_URL" "$WATCOM_SHA256" "$archive"
+
+    log "extracting DOS/32A"
+    rm -rf "$DOS32A_DIR"
+    mkdir -p "$DOS32A_DIR"
+    # shellcheck disable=SC2086 # the parts are separate words on purpose
+    xzcat "$archive" | tar -x -C "$DOS32A_DIR" --strip-components=2 $DOS32A_PARTS
+    printf '%s\n' "$WATCOM_SHA256" > "$DOS32A_DIR/.snapshot-sha256"
 fi
 
 # A package's file, taken out under the name the disks give it.

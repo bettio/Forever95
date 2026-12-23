@@ -1379,6 +1379,11 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME BINARY SOURCES binary.c OUT_VARIABLE dos_binary_program)
     forever95_build_dos_fixture(NAME LISTS SOURCES lists.c OUT_VARIABLE dos_lists_program)
 endif()
+if(FOREVER95_DOS_EXTENDER)
+    # The very bytes Windows 95 ran as D3LE32A.EXE.
+    forever95_build_dos_fixture(NAME D3LE32A SOURCES d3le.c EXTENDER "${FOREVER95_DOS_EXTENDER}"
+                                OUT_VARIABLE dos_d3le_program)
+endif()
 
 # The 16-bit Windows test programs (ADR-274), built from their sources by Open
 # Watcom with the kit in w16/kit; tools.ne_fixtures, at the end, checks them.
@@ -32445,6 +32450,61 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "APP: fault"
                 "USER_EXCEPTION:"
                 "PANIC:")
+    endif()
+
+    # ADR-346: a 32-bit program behind a DOS extender (D3LE), which brings it
+    # to protected mode through DPMI: its selectors, a file of 100,000 bytes in
+    # one call each way, memory past the megabyte and below it, and the timer.
+    # Under DOS/32A, and under DOS/4GW, which is not ours to publish (local).
+    # Its lines are Windows 95's but for vesa's, ax=004F and signature=1 there,
+    # as VESA's modes come with graphics; masked, where DOS/4GW lies.
+    if(dos_d3le_program)
+        foreach(extender IN ITEMS EXTENDER DOS4GW)
+            string(TOLOWER "${extender}" extender_test)
+            set(extender_files "${dos_d3le_program}" "${FOREVER95_DOSHOST_PROGRAM}")
+            set(extender_line "")
+            set(extender_labels "component;win32;process")
+            set(extender_mask "")
+            if(extender STREQUAL "DOS4GW")
+                forever95_local_binary(extender_dos4gw "dos/extenders/DOS4GW.EXE"
+                    "b8265123ac8a189637448618409ef3ecd2e9f3e1a47062c685a02240f688dec1")
+                if(NOT extender_dos4gw)
+                    continue()
+                endif()
+                list(APPEND extender_files "${extender_dos4gw}")
+                set(extender_line "file DOS\\DOS4GW.EXE ${extender_dos4gw}\n")
+                list(APPEND extender_labels local)
+                set(extender_mask "(of=gs[|].*[|]base=)[0-9A-F]+" "\\1*")
+            endif()
+            file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_${extender_test}.txt"
+                CONTENT "dir DOS\nfile DOS\\D3LE32A.EXE ${dos_d3le_program}\n${extender_line}dir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+                @ONLY)
+            forever95_build_disk(
+                NAME dos_${extender_test}
+                MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_${extender_test}.txt"
+                FILES ${extender_files}
+                OUT_VARIABLE extender_disk)
+            forever95_add_qemu_test(
+                NAME k32.dpmi_${extender_test}
+                SUITE k32.dos_session
+                APP "${FOREVER95_APP_DOS_SESSION_FIXTURE}"
+                INPUT "${CMAKE_CURRENT_SOURCE_DIR}/dos/sessions/${extender}.TXT"
+                SYSTEM c_drive
+                LIBRARIES "${extender_disk}"
+                LABELS "${extender_labels}"
+                TIMEOUT 60
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/SESSION_${extender}.txt"
+                STDOUT_MASK ${extender_mask}
+                EXPECT
+                    "CHECK: dos_session_done PASS"
+                    "CHECK: space_destroyed PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+        endforeach()
     endif()
 
     # ADR-343: the console a DOS program shares takes the rows and columns of

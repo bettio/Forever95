@@ -7,6 +7,22 @@
 # it), and are left out with them when it is missing. They are C and Watcom
 # assembly over a kit of our own in tests/dos/kit, with no C runtime: the
 # kit's startup is the entry, and its lines are what the tests hold.
+#
+# A 32-bit one is linked behind DOS/32A, the free extender that
+# tools/bootstrap-tools.sh unpacks from the same snapshot, held here to the
+# digest of the one Windows 95 ran it under. Where that is missing, or another,
+# the program and its test are left out.
+
+set(FOREVER95_DOS32A_DIR "${CMAKE_SOURCE_DIR}/opt/dos32a"
+    CACHE PATH "DOS/32A, the DOS extender of the 32-bit DOS test program")
+set(FOREVER95_DOS_EXTENDER "")
+if(FOREVER95_CAN_BUILD_NE_FIXTURES AND EXISTS "${FOREVER95_DOS32A_DIR}/dos32a.exe"
+   AND EXISTS "${FOREVER95_WATCOM_DIR}/binl64/wcc386")
+    file(SHA256 "${FOREVER95_DOS32A_DIR}/dos32a.exe" dos32a_digest)
+    if(dos32a_digest STREQUAL "3f54cf42556c8efccbd924849d0f0fed89f0239fc129ae3a849f6f25beef107f")
+        set(FOREVER95_DOS_EXTENDER "${FOREVER95_DOS32A_DIR}/dos32a.exe")
+    endif()
+endif()
 
 # forever95_build_dos_fixture builds one DOS program from sources in
 # tests/dos through tools/make_dos_fixture.py, which holds every flag. The
@@ -16,20 +32,23 @@
 #
 # The program is NAME.EXE in the tree's dos directory, an MZ program with the
 # kit's MZ startup; with COM it is NAME.COM, a .COM image with the kit's .COM
-# startup.
+# startup. With EXTENDER, the file of a DOS extender, it is a 32-bit program
+# in an LE image behind that extender, with the kit's 32-bit startup.
 function(forever95_build_dos_fixture)
-    cmake_parse_arguments(DOS "COM" "NAME;OUT_VARIABLE" "SOURCES" ${ARGN})
+    cmake_parse_arguments(DOS "COM" "NAME;OUT_VARIABLE;EXTENDER" "SOURCES" ${ARGN})
 
     set(kit "${CMAKE_SOURCE_DIR}/tests/dos/kit")
     set(directory "${CMAKE_BINARY_DIR}/dos")
     if(DOS_COM)
         set(output "${directory}/${DOS_NAME}.COM")
-        set(sources "${kit}/startc.asm")
+        set(sources "${kit}/startc.asm" "${kit}/ints.asm" "${kit}/kit.c")
+    elseif(DOS_EXTENDER)
+        set(output "${directory}/${DOS_NAME}.EXE")
+        set(sources "${kit}/lestart.asm")
     else()
         set(output "${directory}/${DOS_NAME}.EXE")
-        set(sources "${kit}/start.asm")
+        set(sources "${kit}/start.asm" "${kit}/ints.asm" "${kit}/kit.c")
     endif()
-    list(APPEND sources "${kit}/ints.asm" "${kit}/kit.c")
     foreach(source IN LISTS DOS_SOURCES)
         list(APPEND sources "${CMAKE_SOURCE_DIR}/tests/dos/${source}")
     endforeach()
@@ -38,6 +57,9 @@ function(forever95_build_dos_fixture)
     set(arguments build --watcom "${FOREVER95_WATCOM_DIR}" --name "${DOS_NAME}" --include "${kit}")
     if(DOS_COM)
         list(APPEND arguments --com)
+    endif()
+    if(DOS_EXTENDER)
+        list(APPEND arguments --extender "${DOS_EXTENDER}")
     endif()
     list(APPEND arguments ${sources})
     string(REPLACE ";" "\n" arguments_text "${arguments}")
@@ -48,7 +70,7 @@ function(forever95_build_dos_fixture)
         OUTPUT "${output}"
         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/make_dos_fixture.py"
                 "@${arguments_file}" --out "${output}" --objdir "${directory}/${DOS_NAME}.obj"
-        DEPENDS ${sources} "${kit}/kit.h" "${kit}/pm.h"
+        DEPENDS ${sources} "${kit}/kit.h" "${kit}/pm.h" ${DOS_EXTENDER}
                 "${CMAKE_SOURCE_DIR}/tools/make_dos_fixture.py" "${arguments_file}"
         COMMENT "Building the DOS program ${DOS_NAME}"
         VERBATIM)

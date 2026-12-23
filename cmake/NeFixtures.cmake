@@ -4,10 +4,10 @@
 #
 # The 16-bit Windows test programs are built from source at build time by Open
 # Watcom, which tools/bootstrap-tools.sh unpacks into opt/watcom from a
-# snapshot pinned by its digest. Nothing else is built with it: the kernel,
-# the VM hosts and the DLLs come from the cross compiler and clang. Without
-# it the programs and the tests that run them are left out, as the PE
-# fixtures are without clang.
+# snapshot pinned by its digest. It builds the DOS ones too, and nothing else:
+# the kernel, the VM hosts and the DLLs come from the cross compiler and
+# clang. Without it the programs and the tests that run them are left out, as
+# the PE fixtures are without clang.
 
 set(FOREVER95_WATCOM_DIR "${CMAKE_SOURCE_DIR}/opt/watcom"
     CACHE PATH "Open Watcom 2.0, which builds the 16-bit Windows test programs")

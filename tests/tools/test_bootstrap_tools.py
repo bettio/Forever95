@@ -107,7 +107,8 @@ def watcom():
     """Open Watcom's snapshot, as much of it as the script takes."""
     made = io.BytesIO()
     with tarfile.open(fileobj=made, mode="w:xz") as tar:
-        for name in ("binl64/wlink", "h/dos.h", "lib286/dos.lib", "license.txt", "readme.txt"):
+        for name in ("binl64/wlink", "binw/dos32a.exe", "binw/license.d32", "h/dos.h",
+                     "lib286/dos.lib", "license.txt", "readme.txt"):
             data = b"#!/bin/sh\n" if name.endswith("wlink") else name.encode("ascii")
             entry = tarfile.TarInfo("./" + name)
             entry.size, entry.mode = len(data), 0o755
@@ -153,7 +154,8 @@ class Machine:
 
     def run(self, network="up", page_for="no address"):
         env = {name: value for name, value in os.environ.items()
-               if name not in ("TOOLS_DIR", "CACHE_DIR", "WATCOM_DIR", "FREEDOS_DIR", "MIRROR")}
+               if name not in ("TOOLS_DIR", "CACHE_DIR", "WATCOM_DIR", "DOS32A_DIR", "FREEDOS_DIR",
+                               "MIRROR")}
         env.update(PATH=f"{self.root / 'bin'}{os.pathsep}{env['PATH']}", SUITE="test",
                    PACKAGES=" ".join(PACKAGES), SERVER=str(self.server.folder), NETWORK=network,
                    PAGE_FOR=page_for)
@@ -211,6 +213,11 @@ def main():
     kernel = machine.root / "opt" / "freedos" / "KERNEL.SYS"
     expect("FreeDOS's kernel is taken out of its package",
            kernel.is_file() and kernel.read_text(encoding="ascii") == "BIN/KERNL386.SYS")
+    extender = machine.root / "opt" / "dos32a"
+    expect("DOS/32A and its licence have a folder of their own",
+           all((extender / name).is_file() and
+               (extender / name).read_text(encoding="ascii") == f"binw/{name}"
+               for name in ("dos32a.exe", "license.d32")))
     result = machine.run(network="down")
     expect("the next one needs no network", result.returncode == 0 and not server.asked(),
            result.stderr[-300:])

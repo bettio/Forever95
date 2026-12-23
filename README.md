@@ -63,8 +63,8 @@ about 40 minutes.
 The scripts take QEMU, GRUB, xorriso and mtools from the Ubuntu archive. On
 another distribution, set `SUITE=<ubuntu codename>`, or provide those tools
 yourself. The second also unpacks Open Watcom 2.0, a snapshot pinned by its
-digest, into `opt/watcom`: it builds the 16-bit Windows test programs and
-nothing else, and without it those programs and their tests are left out. It
+digest, into `opt/watcom`: it builds the test programs for DOS and 16-bit
+Windows and nothing else, and without it they and their tests are left out. It
 also fetches FreeDOS 1.3's kernel and command interpreter, each pinned by its
 digest, into `opt/freedos`: they start the disk that starts Forever95 from
 DOS, and without them that disk and its test are left out. With them come
@@ -78,6 +78,11 @@ them as FreeDOS publishes them, for a PC with nothing on its hard disk, but for
 7-Zip's, without its RAR unpacker, which is not free software. Without these
 packages it is a CD for PCs that run DOS already, and `make release-setup`
 refuses and says what to run.
+
+The same snapshot has DOS/32A, a free DOS extender, which goes into
+`opt/dos32a` with its licence: one test runs a 32-bit DOS program behind it,
+and nothing that is released holds it. As its licence asks: "This product uses
+DOS/32 Advanced DOS Extender technology."
 
 ```sh
 ./tools/build-cross-toolchain.sh   # i386-elf binutils and gcc into opt/cross
@@ -109,6 +114,7 @@ refuses and says what to run.
 | `FIND.EXE`, `SORT.EXE`, `MEM.EXE` | Windows 95, `C:\WINDOWS\COMMAND` | `local/dos/win95/` |
 | `APPS.INF` | Windows 95's list of the DOS programs it knows, `C:\WINDOWS\INF` | `local/dos/win95/APPS.INF` |
 | `DOSPRMPT.PIF`, `MSDOSPRM.PIF` | Windows 95's program information files for its MS-DOS Prompt: `C:\WINDOWS\DOSPRMPT.PIF`, and the Start menu's `MS-DOS Prompt.pif` | `local/dos/win95/` |
+| `DOS4GW.EXE` | DOS/4GW 1.97, a DOS extender, from the Open Watcom snapshot (`binw/dos4gw.exe`) | `local/dos/extenders/DOS4GW.EXE` |
 | `WINMINE.EXE`, `SOL.EXE`, `FREECELL.EXE` | Windows 95, `C:\WINDOWS` (16-bit) | `local/apps/` |
 | `CARDS.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` (16-bit) | `local/w16/w95/CARDS.DLL` |
 | `WINMINE.EXE`, `FREECELL.EXE`, `SOL.EXE`, `CARDS.DLL` | Windows NT 4.0, `C:\WINNT\SYSTEM32` | `local/apps/nt4/` |
@@ -150,7 +156,7 @@ it, and 32256 is sector 63, the usual one.
 ```sh
 . ./tools/env.sh
 export MTOOLS_SKIP_CHECK=1
-mkdir -p local/sys local/apps/nt4 local/dos/win95 local/w16/w95
+mkdir -p local/sys local/apps/nt4 local/dos/win95 local/dos/extenders local/w16/w95
 
 W95=win95.img@@32256
 mcopy -n -i $W95 ::/WINDOWS/CALC.EXE ::/WINDOWS/NOTEPAD.EXE local/
@@ -180,6 +186,9 @@ for f in WINMINE.EXE FREECELL.EXE SOL.EXE CARDS.DLL; do
 done
 mkdir -p local/apps/nt4/pinball
 mcopy -n -i $NT4 "::/Program Files/Windows NT/Pinball/*" local/apps/nt4/pinball/
+
+xzcat opt/.cache-tools/ow-snapshot-*.tar.xz | tar -x -O ./binw/dos4gw.exe \
+    > local/dos/extenders/DOS4GW.EXE
 ```
 
 These are the versions it is tested with (Windows 95 OSR2; Windows NT 4.0 with
@@ -222,6 +231,7 @@ eecdd269787f0a390131fdfa8959dc709debbec11fa7fbde53e8fc24e0025001  MEM.EXE
 8b7a77c497dd2227a654e020364791f2f3624d099117c92193bb5abfde3c332a  APPS.INF
 2672bb61b14d91e5ea6a07e7c2457b5218b60f0954665b13f5f86080ae608ac6  DOSPRMPT.PIF
 81a729e6e2880423729bf0d828300f55f64203a34ff7eeb1af8e12777e03b291  MSDOSPRM.PIF
+b8265123ac8a189637448618409ef3ecd2e9f3e1a47062c685a02240f688dec1  DOS4GW.EXE
 aa265efd40fe8ebfa74aa9fa216d1de759acb959948ceb25326f5ab33f3ccc99  winrar200.exe
 2bf854d0e50d13f4cb8b28be2f44a7888d376e6bf49e50be53eb3cf764c3a3dc  apps/WINMINE.EXE
 c893af023528f919c67c7831d12e669837149c8ee3516b1bdd1b35d8998a114e  apps/SOL.EXE
@@ -236,7 +246,7 @@ de81e783d7d1e668feaab7d67a9e4e09dab5c1661fd2dd59cb86da99885ba24e  apps/nt4/pinba
 ```
 
 COMCTL32.DLL, MSVCRT20.DLL, TASKMAN.EXE, REGEDIT.EXE, MSPAINT.EXE, the four MFC DLLs,
-OLEDLG.DLL, WORDPAD.EXE, RICHED32.DLL, MFC42.DLL, MSVCRT.DLL, the four DOS files, winrar200.exe
+OLEDLG.DLL, WORDPAD.EXE, RICHED32.DLL, MFC42.DLL, MSVCRT.DLL, the DOS files, winrar200.exe
 and Windows 95's 16-bit games and CARDS.DLL are the exceptions:
 their tests are held to those bytes, and with any others configuring warns and
 leaves them out.

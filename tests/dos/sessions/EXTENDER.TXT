@@ -1,0 +1,3 @@
+run C:\DOS\D3LE32A.EXE /T /O:C:\D3LE.TXT
+end 55
+file C:\D3LE.TXT
