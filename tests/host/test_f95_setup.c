@@ -136,6 +136,17 @@ static void check_ini_lines(void)
     cursor = 0;
     host_expect("ini.line_too_long", setup_ini_line(setup_ini, sizeof(setup_ini) - 1, "files",
                                                     &cursor, line, 10) == SetupIniTooLong);
+
+    host_expect("ini.has_line", setup_ini_has_line(setup_ini, sizeof(setup_ini) - 1, "Files",
+                                                   "windows\\system\\f95\\kernel.elf"));
+    host_expect("ini.has_line_whole",
+                !setup_ini_has_line(setup_ini, sizeof(setup_ini) - 1, "Files", "WINDOWS\\F95"));
+    host_expect("ini.has_line_other_section",
+                !setup_ini_has_line(setup_ini, sizeof(setup_ini) - 1, "Files", "NOT.ME"));
+    host_expect("ini.has_line_no_section",
+                !setup_ini_has_line(setup_ini, sizeof(setup_ini) - 1, "gone", "WINDOWS\\F95.COM"));
+    host_expect("ini.has_line_before_any_section",
+                !setup_ini_has_line("A.TXT\r\n[Files]\r\n", 16, "gone", "A.TXT"));
 }
 
 static void check_start_kind(void)

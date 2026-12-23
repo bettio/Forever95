@@ -317,7 +317,27 @@ static BOOL install_packages(SetupState *state)
     return TRUE;
 }
 
-/* What the DOS stage does on a PC that has a DOS (dos/main.c). */
+/* The day a file was last written, 0 for no file. */
+static WORD day_of(const char *path)
+{
+    WIN32_FIND_DATAA found;
+    HANDLE search = FindFirstFileA(path, &found);
+    WORD date = 0;
+    WORD time;
+
+    if (search != INVALID_HANDLE_VALUE) {
+        FindClose(search);
+        FileTimeToDosDateTime(&found.ftLastWriteTime, &date, &time);
+    }
+
+    return date;
+}
+
+/*
+ * What the DOS stage does on a PC that has a DOS (dos/main.c): a file of the
+ * PC's own stays where one of SETUP.INI's [IfMissing] would go, unless it is an
+ * earlier Setup's, dated as every file of the CD is.
+ */
 static BOOL copy_files(SetupState *state)
 {
     char from[SETUP_PATH_SIZE];
@@ -326,11 +346,19 @@ static BOOL copy_files(SetupState *state)
 
     while (next_file(&state->media, &cursor, from, to)) {
         setup_tell(state, to);
+        if (setup_ini_has_line(state->media.files, state->media.files_length, "IfMissing",
+                               to + 3) &&
+            setup_file_exists(to) && day_of(to) != day_of(from)) {
+            continue;
+        }
         /* A CD's file is read only, and its copy would be. */
         if (!setup_file_make_folders(to) || !setup_file_put_aside(to) ||
             !CopyFileA(from, to, FALSE) || !SetFileAttributesA(to, FILE_ATTRIBUTE_ARCHIVE)) {
             return FALSE;
         }
+    }
+    if (!setup_install_names()) {
+        return FALSE;
     }
 
     /*

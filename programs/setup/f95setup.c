@@ -90,6 +90,10 @@ void WinMainCRTStartup(void)
     if (backdrop == 0 || !setup_progress_register(state.instance)) {
         ExitProcess(1);
     }
+    /* SETUP.EXE's copies, whatever the user asks of the wizard. */
+    if (state.first_start && !state.cd_start && !setup_install_names()) {
+        setup_say("a file kept its short name");
+    }
     result =
         state.cd_start && !read_cd(backdrop) ? SETUP_ID_CANCEL : setup_wizard_run(&state, backdrop);
 

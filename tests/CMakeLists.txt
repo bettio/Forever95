@@ -9510,6 +9510,9 @@ if(FOREVER95_GUI)
     # further on for the same path takes the place of ours: Windows 95's own
     # COMCTL32.DLL, where local/ has it.
     forever95_own_files(own_files)
+    set(own_list "${CMAKE_CURRENT_BINARY_DIR}/own_files.txt")
+    list(JOIN own_files "\n" own_lines)
+    forever95_write_if_changed("${own_list}" "${own_lines}\n")
     # The Glass sound scheme alone (ADR-393), for the sound tests' disk.
     forever95_glass_sounds(glass_files glass_dir)
     set(glass_sounds "")
@@ -10075,10 +10078,21 @@ if(FOREVER95_GUI)
     # Windows source.
     set(setup_watch
         "C:\\F95TEST\\SETWATCH.EXE C:\\F95TEST\\CHECKS.TXT C:\\F95TEST\\DEFAULT.TXT")
+    # With no Windows source an install still has all of Forever95's own files.
+    set(setup_own_checks "")
+    foreach(pair IN LISTS own_files)
+        string(REGEX MATCH "^[^=]*" path "${pair}")
+        string(APPEND setup_own_checks "file|C:\\${path}|-1\n")
+    endforeach()
+    file(READ "${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_none.txt" setup_none_checks)
+    set(setup_none_list "${CMAKE_CURRENT_BINARY_DIR}/setup/f95_setup_none.txt")
+    forever95_write_if_changed("${setup_none_list}" "${setup_none_checks}" "${setup_own_checks}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+                 "${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_none.txt")
     forever95_build_setup_machine(NAME setup_freedos OUT_VARIABLE setup_freedos_disk)
     forever95_build_setup_cd(NAME setup_test FIRST_START "${setup_watch}" WORDS exit=qemu TREE
                              EXTRA "F95TEST\\SETWATCH.EXE=${setup_watch_fixture}"
-                                   "F95TEST\\DEFAULT.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_none.txt"
+                                   "F95TEST\\DEFAULT.TXT=${setup_none_list}"
                              OUT_VARIABLE setup_test_cd)
     get_property(setup_test_tree GLOBAL PROPERTY FOREVER95_SETUP_TREE_setup_test)
     if(setup_freedos_disk)
@@ -10156,7 +10170,7 @@ if(FOREVER95_GUI)
                 "WINDOWS/SYSTEM/F95/KERNEL.ELF" "WINDOWS/SYSTEM/OLE32.DLL" "WINDOWS/INF/APPS.INF")
             list(APPEND setup_disk_facts --cd-file "${entry}")
         endforeach()
-        list(APPEND setup_disk_facts --cd "${setup_boot_cd}")
+        list(APPEND setup_disk_facts --cd "${setup_boot_cd}" --own "${own_list}")
         forever95_add_f95_test(
             NAME runtime.setup_cd
             DISK blank_big
@@ -10195,6 +10209,7 @@ if(FOREVER95_GUI)
                 SLAVE q111b
                 SLAVE_SNAPSHOT
                 FILE "C:\\NOTES\\LETTER.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_cd.txt"
+                     "C:\\WINDOWS\\CONTROL.INI=${CMAKE_CURRENT_SOURCE_DIR}/setup/own_control.ini"
                 CD "${setup_boot_cd}"
                 CD_FIRST
                 CD_MEDIA "${setup_cds}"
@@ -10218,6 +10233,7 @@ if(FOREVER95_GUI)
                         WINDOWS/SYSTEM/F95/START.LST=WINDOWS/SYSTEM/F95/START2.LST
                         --package ${setup_boot_packages}
                         --file "NOTES/LETTER.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_cd.txt"
+                        --file "WINDOWS/CONTROL.INI=${CMAKE_CURRENT_SOURCE_DIR}/setup/own_control.ini"
                         --file "WINDOWS/CALC.EXE=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_cd.txt")
         endif()
         # A disk with a system on it is left alone, to the byte: the wizard says
@@ -10343,14 +10359,21 @@ if(FOREVER95_GUI)
     # (ADR-463): FORMAT and SYS left the kernel and its shell, and the person
     # copied the Setup CD into C:\F95SETUP. No CD driver, no XMS manager, no
     # FDCONFIG.SYS: SETUP finds no batch file named, takes C:\AUTOEXEC.BAT,
-    # adds F95 to it, and F95 starts the kernel with no XMS.
+    # adds F95 to it, and F95 starts the kernel with no XMS. An earlier Setup
+    # has been here: its COMCTL32.DLL, by its date, and its sound under the long
+    # name are replaced; the CONTROL.INI is the person's own, and stays.
+    set(setup_earlier "${CMAKE_CURRENT_BINARY_DIR}/setup/earlier")
+    forever95_write_if_changed("${setup_earlier}/SYSTEM/COMCTL32.DLL" "An earlier Setup's.\n")
+    forever95_write_if_changed("${setup_earlier}/MEDIA/Glass Start.wav" "An earlier Setup's.\n")
     forever95_build_setup_machine(NAME setup_bare_freedos BARE
                                   OUT_VARIABLE setup_bare_freedos_disk)
     if(setup_bare_freedos_disk)
         forever95_add_f95_test(
             NAME runtime.f95_setup_bare_freedos
             DISK setup_bare_freedos
-            PUT "${setup_test_tree}=F95SETUP"
+            PUT "${setup_test_tree}=F95SETUP" "${setup_earlier}=WINDOWS"
+            FILE "C:\\WINDOWS\\CONTROL.INI=${CMAKE_CURRENT_SOURCE_DIR}/setup/own_control.ini"
+                 "C:\\F95TEST\\CHECKS.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_again.txt"
             BOOTS 2
             TIMEOUT 300
             BOOT_INPUT "1:f95_setup_folder.script:DOS: ready"
@@ -10499,9 +10522,6 @@ if(FOREVER95_GUI)
     # nothing; and that each release has all of Forever95's own files.
     if(CMAKE_GENERATOR MATCHES "Ninja")
         get_property(refused_releases GLOBAL PROPERTY FOREVER95_REFUSED_RELEASES)
-        set(own_list "${CMAKE_CURRENT_BINARY_DIR}/own_files.txt")
-        list(JOIN own_files "\n" own_lines)
-        forever95_write_if_changed("${own_list}" "${own_lines}\n")
         add_test(NAME tools.release
             COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_release.py"
                     "${CMAKE_MAKE_PROGRAM}" "${CMAKE_BINARY_DIR}" "${CMAKE_SOURCE_DIR}"

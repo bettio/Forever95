@@ -216,6 +216,8 @@ int setup_wizard_run(SetupState *state, HWND backdrop);
 BOOL setup_progress_register(HINSTANCE instance);
 
 /* install.c */
+/* Our files with long names, which the CD and DOS have by short ones, given their own. */
+BOOL setup_install_names(void);
 BOOL setup_install_windows_found(void);
 BOOL setup_install_second_disk_found(void);
 BOOL setup_install_plan(SetupState *state);

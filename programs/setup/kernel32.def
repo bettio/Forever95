@@ -36,3 +36,5 @@ SetFileAttributesA@8
 SetFileTime@16
 DosDateTimeToFileTime@12
 LocalFileTimeToFileTime@8
+DeleteFileA@4
+FileTimeToDosDateTime@12

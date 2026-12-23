@@ -200,3 +200,26 @@ setup_ini_result_t setup_ini_line(const char *text, uint32_t length, const char 
 
     return SetupIniEnd;
 }
+
+bool setup_ini_has_line(const char *text, uint32_t length, const char *section, const char *wanted)
+{
+    uint32_t at = 0;
+
+    if (!find_section(text, length, section, &at)) {
+        return false;
+    }
+    while (at < length) {
+        SetupLine line = setup_text_line(text, length, at);
+        SetupSpan name;
+
+        if (header(text, line, &name)) {
+            break;
+        }
+        if (setup_text_is(text, setup_text_trimmed(text, line.content), wanted)) {
+            return true;
+        }
+        at = line.next;
+    }
+
+    return false;
+}

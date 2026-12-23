@@ -21,8 +21,8 @@ The build's own graph says what each target reaches:
   - a REFUSED release, one this tree cannot make whole, has its target too,
     which reaches no file of release/<name>/;
   - each release has every one of Forever95's own files, which OWN_FILES lists
-    as forever95_own_files does (ADR-604), a PATH=FILE a line: on its disk, or
-    in boot/ where it starts one program and no desktop;
+    as forever95_own_files does (ADR-604), a PATH=FILE a line: on its disk or
+    its CD, or in boot/ where it starts one program and no desktop;
   - the Setup CD carries every FreeDOS package tools/freedos-set.txt lists.
 """
 import os
@@ -115,12 +115,14 @@ def freedos_packages(source):
     return files
 
 
-def lacking(name, own, carried, reached):
+def lacking(name, own, build, carried, reached):
     """Which of our own files, by their paths on C:, release-@p name has nowhere."""
     if name in WHOLE_DISKS:
         return [path for path in own if path.upper() not in carried]
     if name != MODULE_RELEASE:
-        return []
+        # The Setup CD: what it is made of.
+        return [path for path, file in own.items()
+                if file not in reached and os.path.relpath(file, build) not in reached]
     missing = []
     for path in own:
         folder, _, file = path.rpartition("\\")
@@ -138,7 +140,7 @@ def main():
     refused = set(sys.argv[5:])
     failures = []
     with open(own_list, encoding="utf-8") as lines:
-        own = [line.partition("=")[0] for line in lines if line.strip()]
+        own = dict(line.strip().partition("=")[::2] for line in lines if line.strip())
     if not own:
         failures.append(f"{own_list} lists nothing")
     # The query tool: inputs leaves out what build.ninja itself is made from.
@@ -168,7 +170,7 @@ def main():
             on_disks.extend(manifest(build, path) or ())
         carried = {disk_name.upper() for disk_name, _ in on_disks}
         failures.extend(f"release-{name} does not carry {path}"
-                        for path in lacking(name, own, carried, reached))
+                        for path in lacking(name, own, build, carried, reached))
         for path in sorted(reached):
             if DISK.match(path) and path in default:
                 failures.append(f"the default build makes {path}, a disk release-{name} uses")

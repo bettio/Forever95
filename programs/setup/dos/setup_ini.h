@@ -57,4 +57,9 @@ setup_ini_result_t setup_ini_set(const char *text, uint32_t length, const char *
 setup_ini_result_t setup_ini_line(const char *text, uint32_t length, const char *section,
                                   uint32_t *cursor, char *line, uint32_t size);
 
+/**
+ * @brief Whether one of a section's lines is @p line, whatever its case
+ */
+bool setup_ini_has_line(const char *text, uint32_t length, const char *section, const char *line);
+
 #endif

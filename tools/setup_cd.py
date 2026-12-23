@@ -6,8 +6,9 @@
 
   \\SETUP.EXE   Setup's DOS stage
   \\INSTALL.TXT and any other --text, for a person to read, lines ended CR LF
-  \\SETUP.INI   [Setup] FirstStart=, what Forever95's first start runs, and
-               [Files], each file SETUP.EXE copies onto C:
+  \\SETUP.INI   [Setup] FirstStart=, what Forever95's first start runs,
+               [Files], each file SETUP.EXE copies onto C:, and [IfMissing],
+               those of them that never take the place of the PC's own
   \\F95\\...     those files, each at the path it takes on C:
   and each --at file at its path, as what the CD starts from: --boot names the
   one a PC's BIOS loads, by El Torito with no emulation
@@ -16,7 +17,8 @@ DOS reads a CD through a driver and an extender that know ISO 9660's own
 names only, 8.3 and in capitals, so the CD is level 1, and every path is
 checked to be one before anything is written. Each file keeps one date,
 1996-01-01 12:00 UTC, as the build's disks do, and SETUP.EXE gives it to
-what it copies.
+what it copies: by it a later Setup tells an [IfMissing] file of its own from
+the PC's.
 
 --tree keeps a copy of the CD's files in a folder too: what a Windows user
 copies the CD into, on C:, before running SETUP in MS-DOS mode, which reads
@@ -27,7 +29,8 @@ left as it is, date and all, so what is made from it is not made again
 (ninja's restat), and the folder's files are written only where they differ.
 
   setup_cd.py --xorriso XORRISO --setup SETUP.EXE --first-start COMMAND
-              --file ENTRY=PATH... [--text NAME=PATH...] [--at ENTRY=PATH...]
+              --file ENTRY=PATH... [--if-missing ENTRY...]
+              [--text NAME=PATH...] [--at ENTRY=PATH...]
               [--boot ENTRY] --out CD.ISO [--tree DIR]
 """
 import argparse
@@ -57,9 +60,11 @@ def entry_parts(entry):
     return parts
 
 
-def setup_ini(first_start, entries):
+def setup_ini(first_start, entries, if_missing):
     lines = ["; Forever95's Setup CD: what SETUP.EXE copies onto C: from F95 beside it.",
              "[Setup]", f"FirstStart={first_start}", "", "[Files]", *entries]
+    if if_missing:
+        lines += ["", "[IfMissing]", *if_missing]
     return "\r\n".join(lines) + "\r\n"
 
 
@@ -92,6 +97,9 @@ def make(args):
     files = pairs(args.file, "--file")
     others = pairs(args.at, "--at")
     entries = [entry for entry, _, _ in files]
+    for entry in args.if_missing:
+        if entry not in entries:
+            raise ValueError(f"--if-missing names a --file's entry, not {entry}")
     boot = boot_options(args.boot, others)
     texts = []
     for value in args.text:
@@ -111,7 +119,8 @@ def make(args):
     try:
         staging.mkdir()
         shutil.copyfile(args.setup, staging / "SETUP.EXE")
-        (staging / "SETUP.INI").write_bytes(setup_ini(args.first_start, entries).encode("ascii"))
+        (staging / "SETUP.INI").write_bytes(
+            setup_ini(args.first_start, entries, args.if_missing).encode("ascii"))
         for name, path in texts:
             lines = Path(path).read_text(encoding="ascii").splitlines()
             (staging / name).write_bytes(("\r\n".join(lines) + "\r\n").encode("ascii"))
@@ -179,6 +188,8 @@ def main():
                         help="what SYSTEM.INI's shell= runs at Forever95's first start")
     parser.add_argument("--file", action="append", default=[], metavar="ENTRY=PATH",
                         help="a file for the F95 folder, ENTRY its path there and on C:")
+    parser.add_argument("--if-missing", action="append", default=[], metavar="ENTRY",
+                        help="a --file that goes only where the PC has none of its own")
     parser.add_argument("--text", action="append", default=[], metavar="NAME=PATH",
                         help="a text for the CD's root, as INSTALL.TXT, its lines ended CR LF")
     parser.add_argument("--at", action="append", default=[], metavar="ENTRY=PATH",

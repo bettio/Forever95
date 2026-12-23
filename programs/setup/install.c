@@ -25,12 +25,15 @@
 #include "f95setup.h"
 
 #include "components.h"
+#include "dos/setup_ini.h"
 
 #define START_MENU_PROGRAMS "C:\\WINDOWS\\Start Menu\\Programs\\"
 #define START_MENU "C:\\WINDOWS\\Start Menu"
 /* Where a taken-over Windows' Start menu goes, by the path SETUP.EXE keeps its files at (ADR-457).
  */
 #define START_MENU_ASIDE "C:\\F95OLD\\WINDOWS\\Start Menu"
+/* The files that come by short names, each with the name it is to have (cmake/Setup.cmake). */
+#define LONG_NAMES "C:\\WINDOWS\\SYSTEM\\F95\\NAMES.INI"
 
 static const char *const folders[] = {
     "C:\\WINDOWS\\TEMP",
@@ -44,6 +47,53 @@ static const char *const folders[] = {
 #define FOLDERS (sizeof(folders) / sizeof(folders[0]))
 /* The wizard shows a file's name no longer than this before the next one's. */
 #define TELL_MS 100UL
+
+/* "PATH=NAME", a file of C: and the name it is to have, into both paths; FALSE for no such line. */
+static BOOL name_paths(const char *line, char *from, char *to)
+{
+    DWORD name = 0;
+    DWORD equals = 0;
+
+    while (line[equals] != '\0' && line[equals] != '=') {
+        if (line[equals++] == '\\') {
+            name = equals;
+        }
+    }
+    if (line[equals] == '\0') {
+        return FALSE;
+    }
+    wsprintfA(from, "C:\\%s", line);
+    from[3 + equals] = '\0';
+    lstrcpyA(to, from);
+    lstrcpyA(to + 3 + name, line + equals + 1);
+
+    return TRUE;
+}
+
+BOOL setup_install_names(void)
+{
+    char line[SETUP_PATH_SIZE / 2];
+    char from[SETUP_PATH_SIZE];
+    char to[SETUP_PATH_SIZE];
+    DWORD length = 0;
+    uint32_t cursor = 0;
+    BYTE *names = setup_file_read(LONG_NAMES, &length);
+    BOOL done = names != 0;
+
+    while (names != 0 && setup_ini_line((const char *) names, length, "LongNames", &cursor, line,
+                                        sizeof(line)) == SetupIniOk) {
+        if (!name_paths(line, from, to)) {
+            done = FALSE;
+        } else if (setup_file_exists(from)) {
+            /* An earlier Setup's has the name already. */
+            DeleteFileA(to);
+            done = MoveFileA(from, to) && done;
+        }
+    }
+    setup_file_release(names);
+
+    return done;
+}
 
 static bool cabinets_have(void *context, const SetupFile *file)
 {

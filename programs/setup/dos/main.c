@@ -7,7 +7,8 @@
 /*
  * SETUP.EXE, the Setup CD's DOS stage (ADR-454). It copies Forever95's files
  * from the F95 folder beside it onto C:, as SETUP.INI's [Files] lists them,
- * keeping in C:\F95OLD whatever of the machine's own they replace; makes F95
+ * keeping in C:\F95OLD whatever of the machine's own they replace, but for
+ * [IfMissing]'s, which replace nothing of its own (ADR-604); makes F95
  * the machine's start; has Forever95's first start run what SETUP.INI names,
  * whose Setup reads a Windows 95 CD itself (ADR-469);
  * and starts F95, which starts Forever95. What it does goes on COM1 too, a
@@ -406,6 +407,25 @@ static bool keep_copy(const char *path)
     return make_folders(setup.aside) && copy_bytes(path, setup.aside);
 }
 
+/*
+ * Whether the machine's own file stays where Setup has one of that name: one
+ * of SETUP.INI's [IfMissing]. An earlier Setup's is none of the machine's own:
+ * it is dated as every file of the CD is.
+ */
+static bool own_stays(void)
+{
+    static Dos16Find found;
+    uint32_t date;
+
+    if (!setup_ini_has_line(setup.ini, setup.ini_length, "IfMissing", setup.entry) ||
+        !dos16_find_first(setup.target, ANY_FILE, &found)) {
+        return false;
+    }
+    date = dos16_find_date(&found);
+
+    return !dos16_find_first(setup.source, ANY_FILE, &found) || dos16_find_date(&found) != date;
+}
+
 static void show_copy_bar(uint32_t done)
 {
     static char bar[COPY_BAR_WIDTH + SETUP_TEXT_BAR_EXTRA + 1];
@@ -433,6 +453,13 @@ static bool copy_files(void)
         dos16_text_add(&line, setup.target);
         screen_line(6, line.text);
         show_copy_bar(copied - 1);
+        if (own_stays()) {
+            dos16_text_start(&line);
+            dos16_text_add(&line, "SETUP: the computer's own stays: ");
+            dos16_text_add(&line, setup.target);
+            dos16_serial_line(line.text);
+            continue;
+        }
         if (!make_folders(setup.target) || !replace_file(setup.source, setup.target)) {
             return false;
         }

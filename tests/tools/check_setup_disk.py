@@ -8,7 +8,7 @@ with mtools.
 
   check_setup_disk.py IMAGE --boot BOOT.BIN --cache DIR --list LIST --cd CD.ISO
       --cd-file PATH[=ON_CD]... --fat 16|32 --chs HEADS SECTORS --package NAME...
-      --without NAME... [--aside IMAGE] [--file PATH=FILE]...
+      --without NAME... [--aside IMAGE] [--file PATH=FILE]... --own LIST
 
 The record holds FreeDOS's code, one active partition from 1 MiB to the
 disk's end and its ends as a BIOS of that geometry counts them; the volume's
@@ -20,7 +20,10 @@ the desktop. Each --cd-file is as the CD has it in its F95 folder, there or
 at ON_CD, which xorriso reads. With --aside the disk had its volume before, as that image
 shows: its record's table and its volume's fields are the same, and the
 sectors Setup replaced are kept in C:\\F95OLD. Each --file is a file of
-those bytes: one the disk had, or one of Windows' programs.
+those bytes: one the disk had, or one of Windows' programs. LIST has all of
+Forever95's own files, a PATH=FILE a line as forever95_own_files gives them:
+each is there under its long name, but where a --file is in its place, and
+none by the short name it came by.
 """
 import argparse
 import mmap
@@ -65,6 +68,13 @@ class Volume:
         result = subprocess.run(["mattrib", "-i", self.drive, "::/" + path.replace("\\", "/")],
                                 capture_output=True, env=self.env)
         return result.returncode == 0
+
+    def names(self, folder):
+        """The names in a folder of its, long ones where they have one."""
+        result = subprocess.run(["mdir", "-b", "-i", self.drive, f"::/{folder}"],
+                                capture_output=True, env=self.env)
+        return {line.rstrip("/").rpartition("/")[2]
+                for line in result.stdout.decode("ascii", "replace").splitlines()}
 
     def places(self):
         """Each name in its root folder with its place there: the order they were made in."""
@@ -219,6 +229,17 @@ def check_system(volume, args):
     expect(f"Forever95's files as the CD has them, but {wrong[:3]}", args.cd_file and not wrong)
 
 
+def check_own(volume, args):
+    kept = {entry.partition("=")[0].replace("\\", "/").upper() for entry in args.file}
+    lines = Path(args.own).read_text(encoding="utf-8").splitlines()
+    own = [line.partition("=")[::2] for line in lines]
+    wrong = [path for path, file in own if path.replace("\\", "/").upper() not in kept and
+             volume.read(path) != Path(file).read_bytes()]
+    expect(f"all of Forever95's own files are there, but {wrong[:3]}", own and not wrong)
+    media = {path.rpartition("\\")[2] for path, _ in own if path.startswith("WINDOWS\\MEDIA\\")}
+    expect("the sounds by their long names alone", volume.names("WINDOWS/MEDIA") == media)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("image")
@@ -234,6 +255,7 @@ def main():
     parser.add_argument("--without", nargs="+", default=[])
     parser.add_argument("--aside")
     parser.add_argument("--file", action="append", default=[])
+    parser.add_argument("--own", required=True)
     args = parser.parse_args()
 
     image = mapped(args.image)
@@ -244,6 +266,7 @@ def main():
     volume = Volume(args.image, first)
     check_packages(volume, args)
     check_system(volume, args)
+    check_own(volume, args)
     if before is not None:
         expect("the record Setup replaced is kept",
                volume.read("F95OLD/MBR.BIN") == before[:SECTOR])

@@ -19,3 +19,11 @@ folder|C:\WINDOWS\Start Menu\Programs\StartUp
 folder|C:\WINDOWS\Desktop
 value|AppEvents\Schemes\Apps\.Default\SystemStart\.Current|C:\WINDOWS\MEDIA\The Microsoft Sound.wav
 value|AppEvents\Schemes\Apps\.Default\.Default\.Current|C:\WINDOWS\MEDIA\DING.WAV
+file|C:\WINDOWS\SYSTEM\COMCTL32.DLL|379152
+file|C:\WINDOWS\SYSTEM\OLEDLG.DLL|112640
+file|C:\WINDOWS\CONTROL.INI|857
+missing|C:\F95OLD\WINDOWS\SYSTEM\COMCTL32.DLL
+file|C:\F95OLD\WINDOWS\SYSTEM\DDRAW.DLL|159744
+file|C:\F95OLD\WINDOWS\SYSTEM\DESK.CPL|8704
+file|C:\F95OLD\WINDOWS\CONTROL.EXE|2112
+file|C:\WINDOWS\MEDIA\Glass Start.wav|158804

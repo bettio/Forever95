@@ -13,10 +13,12 @@ the folder. "Left as it was" is the file's change time: a file written again
 gets a new one, even when its bytes and its date are the same. A CD given a
 file to start a PC by has El Torito's record and that file's image, found by
 its catalog; one given none has no such record, and a file that is not on the
-CD is refused. put_into()
+CD is refused. The files that never take the place of a PC's own are listed in
+SETUP.INI by themselves, and must be among those SETUP.EXE copies. put_into()
 puts a folder's files and folders into C:\\FOLDER of a disk already made,
 beside what the disk holds; put_files_into() puts single files at their
-paths, making the folders missing; both refuse a disk with no partition.
+paths, making the folders missing, each dated as the machine's own; both refuse
+a disk with no partition.
 media_files makes a medium in memory when there is room there, else beside the
 output, and install() leaves an output holding the same bytes as it was,
 puts a changed one in its place with its zeroed stretches holes, and leaves
@@ -26,6 +28,7 @@ nothing of its own behind.
 """
 import importlib.util
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -108,6 +111,20 @@ def check_cd(tools, xorriso, work):
     expect("a file no longer on the CD leaves the folder", not tree_two.exists() and
            tree_one.is_file())
 
+    expect("a CD with no file of that kind has no list of them",
+           b"[IfMissing]" not in (tree / "SETUP.INI").read_bytes())
+    command = [sys.executable, "-I", os.path.join(tools, "setup_cd.py"), "--xorriso", xorriso,
+               "--setup", str(work / "SETUP.EXE"), "--first-start", "F95SETUP.EXE", "--out",
+               str(out), "--tree", str(tree), "--file", f"WINDOWS\\ONE.TXT={one}", "--file",
+               f"WINDOWS\\TWO.TXT={two}", "--if-missing"]
+    subprocess.run([*command, "WINDOWS\\TWO.TXT"], check=True)
+    expect("SETUP.INI lists the file that never replaces a PC's own, beside them all",
+           (tree / "SETUP.INI").read_bytes().endswith(
+               b"[Files]\r\nWINDOWS\\ONE.TXT\r\nWINDOWS\\TWO.TXT\r\n\r\n"
+               b"[IfMissing]\r\nWINDOWS\\TWO.TXT\r\n"))
+    result = subprocess.run([*command, "WINDOWS\\THREE.TXT"], capture_output=True)
+    expect("one that is not on the CD is refused", result.returncode != 0 and not out.exists())
+
 
 def check_boot_cd(tools, xorriso, work):
     """What a PC's BIOS reads of a CD: the boot record, its catalog, the image it loads."""
@@ -154,6 +171,15 @@ def mtools_read(image, start, path):
     return result.stdout if result.returncode == 0 else None
 
 
+def mtools_day(image, start, path):
+    """The day a file of @p image's volume is dated, as mdir writes it."""
+    result = subprocess.run(["mdir", "-i", f"{image}@@{start * 512}", f"::/{path}"],
+                            capture_output=True, text=True,
+                            env=dict(os.environ, MTOOLS_SKIP_CHECK="1"))
+    found = re.search(r"\b\d{4}-\d\d-\d\d\b", result.stdout)
+    return found.group(0) if found else None
+
+
 def check_put(tools, work):
     spec = importlib.util.spec_from_file_location("dos_disk", os.path.join(tools, "dos_disk.py"))
     dos_disk = importlib.util.module_from_spec(spec)
@@ -185,6 +211,10 @@ def check_put(tools, work):
            b"kernel KERNEL.ELF exit=qemu\r\n")
     expect("with or without its drive's name",
            mtools_read(machine, start, "WINDOWS/F95.COM") == b"MZ setup")
+    expect("dated as the machine's own", mtools_day(machine, start, "WINDOWS/F95.COM") ==
+           "1995-07-11")
+    expect("where a copy of the CD keeps the CD's date",
+           mtools_day(machine, start, "F95SETUP/SETUP.EXE") == "1996-01-01")
 
     blank = work / "BLANK.IMG"
     blank.write_bytes(bytes(1 << 20))

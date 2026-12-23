@@ -155,11 +155,17 @@ endfunction()
 # ENTRY=PATH, ENTRY its path on C: and in the CD's F95 folder: F95 and what it
 # starts, with START2.LST, the start list that mounts a second hard disk as D:
 # (ADR-458) and the CD-ROM drives after it (ADR-467), which SETUP.EXE puts in
-# START.LST's place on a machine that has
-# one; F95SETUP.EXE, which Forever95's first start runs (ADR-455); the DOS and
-# Win16 hosts, the system sounds' helper and our ring-3 DLLs in
-# C:\WINDOWS\SYSTEM, where they take the place of a taken-over Windows' own; our
-# APPS.INF.
+# START.LST's place on a machine that has one; F95SETUP.EXE, which Forever95's
+# first start runs (ADR-455); and every file of forever95_own_files, where they
+# take the place of a taken-over Windows' own, but for those
+# FOREVER95_SETUP_IF_MISSING names. The CD and DOS know no long names: a file
+# that has one goes by its first letters, and NAMES.INI, which F95SETUP.EXE
+# reads, says what it is to be called.
+set(FOREVER95_SETUP_IF_MISSING
+    # Windows 95's has all that ours has, and more.
+    "WINDOWS\\SYSTEM\\COMCTL32.DLL" "WINDOWS\\SYSTEM\\OLEDLG.DLL"
+    # The desktop's patterns, a person's own among them.
+    "WINDOWS\\CONTROL.INI")
 function(forever95_setup_files)
     cmake_parse_arguments(FILES "" "DIRECTORY;WORDS;OUT_VARIABLE" "" ${ARGN})
 
@@ -176,22 +182,24 @@ function(forever95_setup_files)
     list(APPEND entries
         "WINDOWS\\SYSTEM\\F95\\BOOT.TXT=${FILES_DIRECTORY}/BOOT.TXT"
         "WINDOWS\\SYSTEM\\F95\\START2.LST=${two_disks_list}"
-        "WINDOWS\\SYSTEM\\COMDLG32.DLL=${FOREVER95_COMDLG32_LIBRARY}"
-        "WINDOWS\\SYSTEM\\OLE32.DLL=${FOREVER95_OLE32_LIBRARY}"
-        "WINDOWS\\SYSTEM\\OLEAUT32.DLL=${FOREVER95_OLEAUT32_LIBRARY}"
-        "WINDOWS\\SYSTEM\\WINSPOOL.DRV=${FOREVER95_WINSPOOL_LIBRARY}"
-        "WINDOWS\\SYSTEM\\VERSION.DLL=${FOREVER95_VERSION_LIBRARY}"
-        "WINDOWS\\SYSTEM\\DOSHOST.EXE=${FOREVER95_DOSHOST_PROGRAM}"
-        "WINDOWS\\INF\\APPS.INF=${CMAKE_SOURCE_DIR}/programs/vmhost/APPS.INF")
-    if(FOREVER95_W16HOST_PROGRAM)
-        list(APPEND entries "WINDOWS\\SYSTEM\\W16HOST.EXE=${FOREVER95_W16HOST_PROGRAM}")
-    endif()
-    # WINMM, and MMTASK.EXE, which INIT starts for the system sounds (ADR-387,
-    # ADR-390): GUI trees only, as they are.
-    if(FOREVER95_WINMM_LIBRARY)
-        list(APPEND entries "WINDOWS\\SYSTEM\\WINMM.DLL=${FOREVER95_WINMM_LIBRARY}"
-                            "WINDOWS\\SYSTEM\\MMTASK.EXE=${FOREVER95_MMTASK_PROGRAM}")
-    endif()
+        "WINDOWS\\SYSTEM\\F95\\NAMES.INI=${FILES_DIRECTORY}/NAMES.INI")
+    forever95_own_files(own_files)
+    set(names "[LongNames]\r\n")
+    foreach(pair IN LISTS own_files)
+        string(REGEX MATCH "^[^=]*" path "${pair}")
+        string(REGEX REPLACE "^[^=]*=" "" file "${pair}")
+        if(path MATCHES "^(.*[\\\\])([^\\\\]* [^\\\\]*)[.]([^.\\\\]*)$")
+            set(folder "${CMAKE_MATCH_1}")
+            set(long "${CMAKE_MATCH_2}.${CMAKE_MATCH_3}")
+            string(REPLACE " " "" short "${CMAKE_MATCH_2}")
+            string(SUBSTRING "${short}" 0 8 short)
+            string(TOUPPER "${short}.${CMAKE_MATCH_3}" short)
+            set(path "${folder}${short}")
+            string(APPEND names "${path}=${long}\r\n")
+        endif()
+        list(APPEND entries "${path}=${file}")
+    endforeach()
+    forever95_write_if_changed("${FILES_DIRECTORY}/NAMES.INI" "${names}")
     set(${FILES_OUT_VARIABLE} "${entries}" PARENT_SCOPE)
 endfunction()
 
@@ -276,6 +284,9 @@ function(forever95_build_setup_cd)
         string(REGEX REPLACE "^[^=]*=" "" file "${entry}")
         list(APPEND file_arguments --file "${entry}")
         list(APPEND files "${file}")
+    endforeach()
+    foreach(entry IN LISTS FOREVER95_SETUP_IF_MISSING)
+        list(APPEND file_arguments --if-missing "${entry}")
     endforeach()
     set(boot_targets "")
     if(CD_BOOT AND FOREVER95_CAN_BOOT_SETUP_CD)

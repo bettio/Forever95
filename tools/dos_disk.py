@@ -96,6 +96,10 @@ GRUB_KERNEL_SECTOR = 0x5C
 CORE_FIRST = 1
 # 1996-01-01 12:00:00 UTC, as disk_image.py writes every time.
 EPOCH = 820497600
+# 1995-07-11 09:50:00 UTC, for what a machine has of its own: Windows' files, and
+# those a test puts on it. The Setup CD's have the build's date, by which Setup
+# tells its own from the machine's.
+OWN_DATE = 805456200
 
 MSDOS_SYS = (
     "[Paths]\r\n"
@@ -159,8 +163,8 @@ class DiskError(Exception):
     """A disk this cannot make."""
 
 
-def run(arguments):
-    environment = dict(os.environ, MTOOLS_SKIP_CHECK="1", SOURCE_DATE_EPOCH=str(EPOCH))
+def run(arguments, date=EPOCH):
+    environment = dict(os.environ, MTOOLS_SKIP_CHECK="1", SOURCE_DATE_EPOCH=str(date))
     result = subprocess.run(arguments, env=environment, capture_output=True, text=True)
     if result.returncode != 0:
         raise DiskError(f"{' '.join(arguments)}: {result.stderr.strip()}")
@@ -288,8 +292,8 @@ class Volume:
         self.name = f"{image}@@{start * SECTOR}"
         self.work = work
 
-    def put(self, source, target, attributes=None):
-        run(["mcopy", "-o", "-i", self.name, source, f"::/{target}"])
+    def put(self, source, target, attributes=None, date=EPOCH):
+        run(["mcopy", "-o", "-i", self.name, source, f"::/{target}"], date)
         if attributes:
             run(["mattrib", "-i", self.name, *attributes, f"::/{target}"])
 
@@ -300,8 +304,8 @@ class Volume:
         self.put(path, target, attributes)
 
     def tree(self, source):
-        """A folder of the host's, whole, into the root, long names and all."""
-        run(["mcopy", "-s", "-o", "-i", self.name, source, "::/"])
+        """A folder of Windows', whole, into the root, long names and all."""
+        run(["mcopy", "-s", "-o", "-i", self.name, source, "::/"], OWN_DATE)
 
     def tree_into(self, source, target):
         """A folder's files and folders into a folder of the volume's."""
@@ -353,7 +357,8 @@ def put_files_into(image, entries):
     """Each PATH=FILE, a file of the host's, at C:\\PATH on a disk already made.
 
     PATH may begin with C:\\; its folders are made where they are missing. The
-    file goes straight from where the build left it, with no copy in between.
+    file goes straight from where the build left it, with no copy in between, and
+    is the machine's own by its date.
     """
     start = first_partition(image)
     volume = Volume(image, start, None)
@@ -370,7 +375,7 @@ def put_files_into(image, entries):
             if folder.upper() not in made:
                 volume.folder(folder)
                 made.add(folder.upper())
-        volume.put(file, "/".join(parts))
+        volume.put(file, "/".join(parts), date=OWN_DATE)
 
 
 def make_disk(args, made, work):

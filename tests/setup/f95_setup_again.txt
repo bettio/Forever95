@@ -1,0 +1,11 @@
+start|C:\WINDOWS\F95SETUP.EXE|C:\WINDOWS
+contains|C:\WINDOWS\SYSTEM\COMCTL32.DLL|InitCommonControls
+contains|C:\F95OLD\WINDOWS\SYSTEM\COMCTL32.DLL|An earlier Setup's
+contains|C:\WINDOWS\CONTROL.INI|The computer's own
+missing|C:\F95OLD\WINDOWS\CONTROL.INI
+file|C:\WINDOWS\SYSTEM\OLEDLG.DLL|-1
+file|C:\WINDOWS\MEDIA\Glass Start.wav|158804
+missing|C:\WINDOWS\MEDIA\GLASSSTA.WAV
+contains|C:\AUTOEXEC.BAT|C:\WINDOWS\F95.COM
+folder|C:\WINDOWS\Start Menu\Programs\StartUp
+missing|C:\WINDOWS\Start Menu\Programs\Accessories
