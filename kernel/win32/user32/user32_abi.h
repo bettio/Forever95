@@ -395,6 +395,8 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define WM_MBUTTONDOWN 0x0207U
 #define WM_MBUTTONUP 0x0208U
 #define WM_MBUTTONDBLCLK 0x0209U
+/* The wheel's turn, 120 a notch. Introduced in Windows NT 4.0; not in Windows 95. */
+#define WM_MOUSEWHEEL 0x020AU
 #define WM_CONTEXTMENU 0x007BU
 #define WM_STYLECHANGING 0x007CU
 #define WM_STYLECHANGED 0x007DU

@@ -288,8 +288,8 @@ static void test_passed(void)
 /* What Win16 lacks never reaches 16-bit code. */
 static void test_lacking(void)
 {
-    static const uint32_t lacking[] = {0x004E, 0x007B, 0x007C, 0x007D, 0x007F,
-                                       0x0080, 0x0214, 0x0231, 0x0281, 0x0317};
+    static const uint32_t lacking[] = {0x004E, 0x007B, 0x007C, 0x007D, 0x007F, 0x0080,
+                                       0x020A, 0x0214, 0x0231, 0x0281, 0x0317};
     w16_message_t how;
     uint32_t refused = 0;
 
@@ -301,6 +301,8 @@ static void test_lacking(void)
     host_expect_u32("Win32's own messages lacking", refused, sizeof(lacking) / sizeof(lacking[0]));
     (void) to16(0x00030286, 0x000F, 0, 0, &how);
     host_expect("WM_PAINT converted", how == W16MessageConverted);
+    (void) to16(0x00030286, 0x0209, 0, 0, &how);
+    host_expect("and a middle button's double click", how == W16MessageConverted);
 }
 
 /* An answer's kind: a word, a signed word, a handle, or a LONG. */

@@ -220,7 +220,8 @@ void gui_queue_forget_window(GuiQueue *queue, uint32_t hwnd);
 bool gui_queue_next_due(const GuiQueue *queue, uint32_t *due_out);
 
 /**
- * @brief The QS_ kind of an input message: a key, a move or a button
+ * @brief The QS_ kind of an input message: a key, a move or a button, whose
+ *        kind the wheel's is too, as in Windows NT 4.0 (PROVISIONAL)
  */
 uint32_t gui_queue_input_kind(uint32_t message);
 

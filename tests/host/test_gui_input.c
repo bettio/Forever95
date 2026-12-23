@@ -247,7 +247,7 @@ static void test_hit(void)
 
 static GuiInputRecord record(uint32_t message, int32_t x)
 {
-    GuiInputRecord made = {message, x, 0, 0, 0, 0, 0};
+    GuiInputRecord made = {message, x, 0, 0, 0, 0, 0, 0};
 
     return made;
 }
@@ -318,9 +318,59 @@ static void test_system_queue_remove(void)
     host_expect("and the next is in front", gui_input_queue_peek(&queue)->x == 2);
 }
 
+static GuiInputRecord turn_record(int32_t turn, int32_t x)
+{
+    GuiInputRecord made = record(WM_MOUSEWHEEL, x);
+
+    made.turn = turn;
+
+    return made;
+}
+
+/* Turns of the wheel in a row are one, where the last one was, in 16 bits. */
+static void test_turns(void)
+{
+    GuiInputQueue queue;
+    GuiInputRecord made;
+    GuiPointer pointer;
+    InputEvent event;
+
+    gui_pointer_init(&pointer, screen);
+    memset(&event, 0, sizeof(event));
+    event.type = InputPointerWheel;
+    host_expect("no turn is nothing",
+                gui_pointer_apply(&pointer, &event, screen) == GuiPointerNothing);
+    event.u.wheel.turn = -120;
+    host_expect("a turn leaves the pointer where it is, and unseen",
+                gui_pointer_apply(&pointer, &event, screen) == GuiPointerTurned &&
+                    pointer.x == 320 && pointer.y == 240 && pointer.keys == 0 && !pointer.seen);
+    host_expect_u32("and is WM_MOUSEWHEEL", gui_pointer_message(GuiPointerTurned, MK_LBUTTON),
+                    WM_MOUSEWHEEL);
+
+    gui_input_queue_init(&queue);
+    made = turn_record(120, 1);
+    gui_input_queue_push(&queue, &made);
+    made = turn_record(-360, 2);
+    gui_input_queue_push(&queue, &made);
+    host_expect("two turns in a row are one, in the later's place",
+                queue.count == 1 && gui_input_queue_peek(&queue)->turn == -240 &&
+                    gui_input_queue_peek(&queue)->x == 2);
+    made = record(WM_MOUSEMOVE, 3);
+    gui_input_queue_push(&queue, &made);
+    made = turn_record(120, 3);
+    gui_input_queue_push(&queue, &made);
+    host_expect("a move between two keeps them apart",
+                queue.count == 3 && gui_input_queue_at(&queue, 0)->turn == -240 &&
+                    gui_input_queue_at(&queue, 2)->turn == 120);
+    made = turn_record(32700, 3);
+    gui_input_queue_push(&queue, &made);
+    host_expect("a sum past 16 bits loses its high ones",
+                queue.count == 3 && gui_input_queue_at(&queue, 2)->turn == 32820 - 65536);
+}
+
 static GuiInputRecord key_record(uint32_t message, uint32_t vk, uint32_t lparam)
 {
-    GuiInputRecord made = {message, 0, 0, 0, 0, vk, lparam};
+    GuiInputRecord made = {message, 0, 0, 0, 0, vk, lparam, 0};
 
     return made;
 }
@@ -428,5 +478,6 @@ void test_gui_input(void)
     test_system_queue();
     test_system_queue_remove();
     test_key_repeats();
+    test_turns();
     test_double_click();
 }

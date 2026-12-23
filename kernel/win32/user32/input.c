@@ -41,6 +41,8 @@
 #define MOUSEEVENTF_RIGHTUP 0x0010U
 #define MOUSEEVENTF_MIDDLEDOWN 0x0020U
 #define MOUSEEVENTF_MIDDLEUP 0x0040U
+/* Introduced in Windows NT 4.0; not in Windows 95. */
+#define MOUSEEVENTF_WHEEL 0x0800U
 #define MOUSEEVENTF_ABSOLUTE 0x8000U
 
 static uint32_t pack(int32_t low, int32_t high)
@@ -69,6 +71,15 @@ static const GuiWindow *key_target(uint32_t *message)
     }
 
     return target;
+}
+
+/*
+ * Whether a record is told where the pointer is, to the window there or the
+ * capture's holder: a move or a button. A key and the wheel go to the focus.
+ */
+static bool is_placed(uint32_t message)
+{
+    return message == WM_MOUSEMOVE || gui_pointer_is_button(message);
 }
 
 /* The system-modal window, or NULL for none: one that went is none (ADR-294). */
@@ -101,6 +112,10 @@ static bool within(const GuiWindow *window, const GuiWindow *modal)
  * message the window is to get. While a window is system-modal, a pointer
  * record outside it is no window's, so it is dropped, and a key outside it
  * goes to it (ADR-294).
+ *
+ * The wheel is for the window with the focus and for no other: whoever holds
+ * the capture or is under the pointer, and the active window when nobody has
+ * the focus, hear nothing of it (PROVISIONAL).
  */
 static const GuiWindow *target_of(const GuiInputRecord *record, uint32_t *message)
 {
@@ -112,6 +127,11 @@ static const GuiWindow *target_of(const GuiInputRecord *record, uint32_t *messag
         const GuiWindow *keyed = key_target(message);
 
         return modal == NULL || within(keyed, modal) ? keyed : modal;
+    }
+    if (record->message == WM_MOUSEWHEEL) {
+        const GuiWindow *focused = user32_window(state->focus);
+
+        return modal == NULL || within(focused, modal) ? focused : NULL;
     }
 
     const GuiWindow *target = user32_window(state->capture);
@@ -197,6 +217,7 @@ static void route_key(const InputEvent *event)
         event->timestamp_ticks * MILLISECONDS_PER_TICK,
         stroke.vk,
         stroke.lparam,
+        0,
     };
 
     (void) gui_input_queue_push(&state->input, &record);
@@ -257,6 +278,7 @@ void user32_route_input(void)
             event.timestamp_ticks * MILLISECONDS_PER_TICK,
             0,
             0,
+            message == WM_MOUSEWHEEL ? event.u.wheel.turn : 0,
         };
 
         (void) gui_input_queue_push(&state->input, &record);
@@ -322,7 +344,7 @@ static bool next_for_caller(const GuiCall *call, const GuiFilter *filter, uint32
         }
         if (target == NULL) {
             /* The pointer over the bare desktop shows the desktop's arrow. */
-            if (!gui_keyboard_is_key_message(message)) {
+            if (is_placed(message)) {
                 user32_pointer_on_desktop();
             }
             gui_input_queue_remove(input, index);
@@ -340,6 +362,8 @@ static bool next_for_caller(const GuiCall *call, const GuiFilter *filter, uint32
         if (gui_keyboard_is_key_message(message)) {
             claimed.wParam = record->vk;
             claimed.lParam = record->lparam;
+        } else if (message == WM_MOUSEWHEEL) {
+            claimed.wParam = pack((int32_t) record->keys, record->turn);
         }
         *claimed_out = claimed;
         *index_out = index;
@@ -377,8 +401,10 @@ static void button_state(uint8_t *key_state, uint32_t message)
 /*
  * A modal loop takes the pointer's records, past any key waiting before one,
  * as Windows 95's move loop reads the mouse first: a key typed before the
- * button was let go is left for afterwards (Q15NCWIN, move_escape). Only
- * with no pointer record waiting is a key looked at, and only Escape taken.
+ * button was let go is left for afterwards (Q15NCWIN, move_escape). Only with
+ * no pointer record waiting is a key looked at, and only Escape taken. The
+ * wheel's turns are taken with the pointer's records, and the loops do nothing
+ * with them, as Windows NT 4.0's (PROVISIONAL).
  */
 bool user32_take_tracked_input(GuiInputRecord *record_out, bool *escape_out)
 {
@@ -414,15 +440,21 @@ bool user32_take_tracked_input(GuiInputRecord *record_out, bool *escape_out)
 }
 
 /*
- * A menu's loop reads the system's queue in order, the mouse's records and
- * the keyboard's alike, as Windows 95's does (Q20MENU): it looks at the
- * next one, and takes it only if it is the menu's.
+ * A menu's loop reads the system's queue in order, the mouse's records and the
+ * keyboard's alike, as Windows 95's does (Q20MENU): it looks at the next one,
+ * and takes it only if it is the menu's. A turn of the wheel is dropped
+ * unseen, as Windows NT 4.0 drops it for a thread in a menu (PROVISIONAL): as
+ * a record of the pointer's it would select what is under it.
  */
 bool user32_peek_input(GuiInputRecord *record_out)
 {
-    user32_route_input();
+    GuiInputQueue *input = &user32_desktop()->input;
+    const GuiInputRecord *record;
 
-    const GuiInputRecord *record = gui_input_queue_at(&user32_desktop()->input, 0);
+    user32_route_input();
+    while ((record = gui_input_queue_at(input, 0)) != NULL && record->message == WM_MOUSEWHEEL) {
+        gui_input_queue_remove(input, 0);
+    }
 
     if (record == NULL) {
         return false;
@@ -440,7 +472,7 @@ uint32_t user32_buttons_queued(void)
     const GuiInputRecord *record;
 
     for (uint32_t index = 0; (record = gui_input_queue_at(input, index)) != NULL; index++) {
-        if (!gui_keyboard_is_key_message(record->message) && record->message != WM_MOUSEMOVE) {
+        if (gui_pointer_is_button(record->message)) {
             buttons++;
         }
     }
@@ -669,6 +701,10 @@ static bool cook_input(const GuiCall *call, MSG *message)
     if (window == NULL || window->owner_tid != call->context.tid) {
         return false;
     }
+    /* The wheel comes as it is too: nothing is asked of the window on its way. */
+    if (raw == WM_MOUSEWHEEL) {
+        return true;
+    }
     button_state(state->key_state, raw);
     user32_pointer_taken(call);
 
@@ -788,6 +824,9 @@ input_look_t user32_look_at_input(const GuiCall *call, const GuiFilter *filter, 
     }
 
     *out = next;
+    if (next.message == WM_MOUSEWHEEL) {
+        return InputLookFound;
+    }
     key = gui_keyboard_is_key_message(next.message);
     found = key ? look_at_key(call, out) : look_at_pointer(call, out);
 
@@ -840,13 +879,14 @@ static void produce_button(uint8_t button, bool pressed)
  * pointer is before the call moves it (Q112MOVE call); an absolute move then
  * places the pointer at a fraction of the screen, and a relative one takes
  * it as far as the mouse's own counts would (Q112MOVE mv, ADR-630).
+ * MOUSEEVENTF_WHEEL turns the wheel by cButtons, 16 bits of it, between the
+ * two (PROVISIONAL).
  */
 void WINAPI u32_mouse_event(DWORD dwFlags, DWORD dx, DWORD dy, DWORD cButtons, DWORD dwExtraInfo)
 {
     GuiCall call;
     InputEvent event;
 
-    (void) cButtons;
     (void) dwExtraInfo;
     gui_gateway_enter(&call, GuiOpMouseEvent);
 
@@ -869,6 +909,12 @@ void WINAPI u32_mouse_event(DWORD dwFlags, DWORD dx, DWORD dy, DWORD cButtons, D
         produce_button(InputButtonMiddle, false);
     }
 
+    if ((dwFlags & MOUSEEVENTF_WHEEL) != 0) {
+        memset(&event, 0, sizeof(event));
+        event.type = InputPointerWheel;
+        event.u.wheel.turn = (int16_t) cButtons;
+        produce(&event);
+    }
     if ((dwFlags & MOUSEEVENTF_MOVE) != 0) {
         memset(&event, 0, sizeof(event));
         if ((dwFlags & MOUSEEVENTF_ABSOLUTE) != 0) {
@@ -968,6 +1014,7 @@ void user32_pointer_moved_under(void)
         pointer->y,
         pointer->keys | modifier_keys(),
         scheduler_ticks() * MILLISECONDS_PER_TICK,
+        0,
         0,
         0,
     };

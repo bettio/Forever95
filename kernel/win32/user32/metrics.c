@@ -13,6 +13,7 @@
 #include "gui_gdi.h"
 #include "gui_metrics.h"
 #include "gui_paint.h"
+#include "input_system.h"
 #include "libk.h"
 #include "process.h"
 #include "registry.h"
@@ -26,6 +27,8 @@
 #define SM_CYFULLSCREEN 17
 #define SM_CXMAXIMIZED 61
 #define SM_CYMAXIMIZED 62
+/* Whether the mouse has a wheel. Introduced in Windows NT 4.0; not in Windows 95. */
+#define SM_MOUSEWHEELPRESENT 75
 
 LONG WINAPI u32_GetSystemMetrics(LONG nIndex)
 {
@@ -38,6 +41,8 @@ LONG WINAPI u32_GetSystemMetrics(LONG nIndex)
     /* SM_ARRANGE is what SPI_SETMINIMIZEDMETRICS last set (ADR-188). */
     if (nIndex == SM_ARRANGE) {
         metric = (LONG) user32_desktop()->minimized_arrange;
+    } else if (nIndex == SM_MOUSEWHEELPRESENT) {
+        metric = input_system_has_wheel() ? 1 : 0;
     }
 
     /*

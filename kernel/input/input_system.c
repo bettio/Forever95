@@ -14,6 +14,7 @@
  * ring, so it is ready before any driver starts.
  */
 static InputRing system_ring;
+static bool wheel_present;
 
 InputRing *input_system_ring(void)
 {
@@ -42,4 +43,14 @@ bool input_system_pop(InputEvent *out)
     cpu_interrupts_restore(flags);
 
     return popped;
+}
+
+void input_system_set_wheel(bool present)
+{
+    wheel_present = present;
+}
+
+bool input_system_has_wheel(void)
+{
+    return wheel_present;
 }

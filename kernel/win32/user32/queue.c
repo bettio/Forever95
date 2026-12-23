@@ -1412,7 +1412,7 @@ uint32_t user32_dispatch(const GuiCall *call, const MSG *message)
 static bool is_input(uint32_t message)
 {
     return (message >= WM_KEYDOWN && message <= INPUT_KEY_LAST) ||
-           (message >= WM_MOUSEMOVE && message <= WM_MBUTTONDBLCLK) ||
+           (message >= WM_MOUSEMOVE && message <= WM_MOUSEWHEEL) ||
            (message >= WM_NCMOUSEMOVE && message <= INPUT_FRAME_LAST);
 }
 

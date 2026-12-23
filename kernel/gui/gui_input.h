@@ -48,7 +48,7 @@ typedef struct GuiPointer
     uint32_t keys;
     /* The MK_* bit of the button that last went down or up. */
     uint32_t button;
-    /* Whether any pointer event has come, which is when the cursor appears. */
+    /* Whether a move or a button has come, which is when the cursor appears. */
     bool seen;
 } GuiPointer;
 
@@ -58,24 +58,27 @@ typedef enum
     GuiPointerMoved,
     GuiPointerPressed,
     GuiPointerReleased,
+    GuiPointerTurned,
 } gui_pointer_change_t;
 
 /*
- * The system's queue of input (ADR-083, ADR-088). Each record is a move or
- * a button change where the pointer was when it happened, or a key;
- * which window it is for is decided only when a thread takes it, as Windows
- * 95 decides it at the head of its system queue, so a capture taken by one
- * message holds for the next (Q11CLICK, press_out), and a key goes where the
- * focus is by then. A move after a move replaces it, and a key pressed again
- * while its press still waits only counts one more repeat in it, keeping
- * its first lParam otherwise (Q13KEYS, repeat); when the queue is full the
- * newest is lost and counted. Like the ring, it holds a test's whole script.
+ * The system's queue of input (ADR-083, ADR-088). Each record is a move or a
+ * button change where the pointer was when it happened, or a key; which window
+ * it is for is decided only when a thread takes it, as Windows 95 decides it
+ * at the head of its system queue, so a capture taken by one message holds for
+ * the next (Q11CLICK, press_out), and a key goes where the focus is by then. A
+ * move after a move replaces it, and a key pressed again while its press still
+ * waits only counts one more repeat in it, keeping its first lParam otherwise
+ * (Q13KEYS, repeat). A turn of the wheel after another replaces it too, both
+ * turns added up, as in Windows NT 4.0 (PROVISIONAL). When the queue is full
+ * the newest is lost and counted. Like the ring, it holds a test's whole
+ * script.
  */
 #define GUI_INPUT_QUEUE_CAPACITY 256U
 
 typedef struct GuiInputRecord
 {
-    /* WM_MOUSEMOVE, a button's WM_xBUTTONDOWN or WM_xBUTTONUP, or a key's message. */
+    /* WM_MOUSEMOVE, WM_xBUTTONDOWN, WM_xBUTTONUP, WM_MOUSEWHEEL, or a key's message. */
     uint32_t message;
     int32_t x;
     int32_t y;
@@ -85,6 +88,8 @@ typedef struct GuiInputRecord
     /* A key's virtual key and lParam. */
     uint32_t vk;
     uint32_t lparam;
+    /* How far the wheel turned, in the 16 bits its message has for it. */
+    int32_t turn;
 } GuiInputRecord;
 
 typedef struct GuiInputQueue
@@ -101,8 +106,9 @@ typedef struct GuiInputQueue
 void gui_input_queue_init(GuiInputQueue *queue);
 
 /**
- * @brief Add a record behind the others, in place of a move at the back, or
- *        as one more repeat of the same key's press at the back
+ * @brief Add a record behind the others, in place of a move at the back, as
+ *        one more repeat of the same key's press there, or with the turn of
+ *        the wheel there added to its own
  *
  * @return false when the queue was full and the record is lost
  */
@@ -147,8 +153,9 @@ void gui_pointer_init(GuiPointer *pointer, RECT screen);
 gui_pointer_change_t gui_pointer_apply(GuiPointer *pointer, const InputEvent *event, RECT screen);
 
 /**
- * @brief The message a change becomes: WM_MOUSEMOVE, or the down or up
- *        message of the button @p button (an MK_* bit) names, or 0 for nothing
+ * @brief The message a change becomes: WM_MOUSEMOVE, WM_MOUSEWHEEL, or the
+ *        down or up message of the button @p button (an MK_* bit) names, or 0
+ *        for nothing
  */
 uint32_t gui_pointer_message(gui_pointer_change_t change, uint32_t button);
 

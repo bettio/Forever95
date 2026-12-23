@@ -42,6 +42,16 @@ bool input_system_push(const InputEvent *event);
  */
 bool input_system_pop(InputEvent *out);
 
+/**
+ * @brief Say whether this machine's mouse has a wheel, once, as it starts
+ */
+void input_system_set_wheel(bool present);
+
+/**
+ * @brief Whether it has one
+ */
+bool input_system_has_wheel(void);
+
 #ifdef __cplusplus
 }
 #endif

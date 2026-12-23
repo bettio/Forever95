@@ -358,6 +358,7 @@ static void test_arrived(void)
     host_expect_u32("a key", gui_queue_input_kind(WM_KEYDOWN), QS_KEY);
     host_expect_u32("a double-click is a button", gui_queue_input_kind(WM_MBUTTONDBLCLK),
                     QS_MOUSEBUTTON);
+    host_expect_u32("and so is the wheel", gui_queue_input_kind(WM_MOUSEWHEEL), QS_MOUSEBUTTON);
     host_expect_u32("a character is a key", gui_queue_input_kind(WM_SYSCHAR), QS_KEY);
 
     host_expect("no paint is pending", !gui_queue_paint_pending(&queue, &windows));

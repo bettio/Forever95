@@ -12867,10 +12867,12 @@ if(FOREVER95_GUI)
     # machine had a 24-bit display, and Program Manager behind the probe's
     # windows, where the pixels read just outside the frame show the desktop
     # here; its cascade put the CW_USEDEFAULT windows where it had got to,
-    # where an empty desktop here starts in the corner.
+    # where an empty desktop here starts in the corner. Metric 75 says that the
+    # mouse has a wheel, which came after Windows 95 (ADR-634).
     forever95_add_w95t_test(Q06METR
         "3d9b70162f05a9fb138261bbab3806c15cd8ff762c03b3c99a8040df4eeff331"
         REPLACE "after=other" "after=null" "|l=tid" "|l=0"
+                "first=72|m0=13|m1=0|m2=0|m3=0|" "first=72|m0=13|m1=0|m2=0|m3=1|"
                 "|bits=24|" "|bits=32|"
                 "window=44,44,524,386" "window=0,0,480,342" "origin=48,67" "origin=4,23"
                 "window=66,66,546,408" "window=22,22,502,364" "origin=70,89" "origin=26,45"
@@ -21143,6 +21145,43 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_peek_switch PASS"
             "CHECK: gui_peek_filter PASS"
             "CHECK: gui_peek_wait PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # The mouse's wheel, as Windows NT 4.0 has it (ADR-634): it goes to the
+    # window with the focus, and up from there to one that wants it.
+    forever95_build_pe_fixture(
+        NAME app_gui_wheel
+        SOURCE app_gui_wheel.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_gui_wheel.def
+        PROFILE minimal
+        OUT_VARIABLE gui_wheel_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.wheel
+        ALSO_CPU 486
+        APP "${gui_wheel_fixture}"
+        LABELS "gui;win32;input"
+        EXPECT
+            "TEST_BEGIN: gui.wheel"
+            "CHECK: gui_wheel_focus PASS"
+            "CHECK: gui_wheel_captured PASS"
+            "CHECK: gui_wheel_keys PASS"
+            "CHECK: gui_wheel_joined PASS"
+            "CHECK: gui_wheel_parent PASS"
+            "CHECK: gui_wheel_popup PASS"
+            "CHECK: gui_wheel_no_focus PASS"
+            "CHECK: gui_wheel_menu PASS"
+            "CHECK: gui_wheel_move PASS"
+            "CHECK: gui_wheel_wait PASS"
+            "CHECK: gui_wheel_still PASS"
+            "CHECK: gui_wheel_call PASS"
+            "CHECK: gui_wheel_present PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

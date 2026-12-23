@@ -57,6 +57,8 @@
 #define WM_MENUCHAR 0x0120U
 #define WM_CTLCOLORMSGBOX 0x0132U
 #define WM_CTLCOLORSTATIC 0x0138U
+/* Introduced in Windows NT 4.0; not in Windows 95. */
+#define WM_MOUSEWHEEL 0x020AU
 #define WM_PARENTNOTIFY 0x0210U
 #define WM_SIZING 0x0214U
 #define WM_CAPTURECHANGED 0x0215U
@@ -754,7 +756,10 @@ static w16_message_t control_to16(W16Host *host, const W16Message *in, w16_contr
     }
 }
 
-/* The messages Windows 95 sends a 32-bit window only (PROVISIONAL: W1's 16-bit creation had none).
+/*
+ * The messages Windows 95 sends a 32-bit window only (PROVISIONAL: W1's
+ * 16-bit creation had none), and the wheel's, whose turn a 16-bit wParam has
+ * no room for (PROVISIONAL).
  */
 static bool win16_lacks(uint32_t message)
 {
@@ -774,6 +779,7 @@ static bool win16_lacks(uint32_t message)
     case WM_DISPLAYCHANGE:
     case WM_GETICON:
     case WM_SETICON:
+    case WM_MOUSEWHEEL:
     case WM_SIZING:
     case WM_CAPTURECHANGED:
     case WM_MOVING:

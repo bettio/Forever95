@@ -384,6 +384,7 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
     serial_write(" wheel=");
     serial_write_dec(input.mouse_set_up.wheel ? 1 : 0);
     serial_putc('\n');
+    input_system_set_wheel(input.mouse_set_up.wheel);
 
     if (input.keyboard) {
         lines_wanted |= 1U << I8042_KEYBOARD_IRQ;

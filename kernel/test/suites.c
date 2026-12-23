@@ -594,6 +594,7 @@
 #define GUI_MDI_FRAME_SUITE "gui.mdi_frame"
 #define GUI_MDI_FRAME_SCREENDUMP_SUITE "gui.mdi_frame_screendump"
 #define GUI_PEEK_INPUT_SUITE "gui.peek_input"
+#define GUI_WHEEL_SUITE "gui.wheel"
 #define GUI_RESIZE_CHILDREN_SUITE "gui.resize_children"
 #define GUI_MONO_BRUSH_SUITE "gui.mono_brush"
 #define GUI_PAGES_SUITE "gui.pages"
@@ -12713,6 +12714,18 @@ static const StatusCheck gui_peek_input_checks[] = {
 
 #define GUI_PEEK_INPUT_CHECKS_LEN (sizeof(gui_peek_input_checks) / sizeof(gui_peek_input_checks[0]))
 
+static const StatusCheck gui_wheel_checks[] = {
+    {"gui_wheel_focus", APP_GUI_WHEEL_FOCUS},       {"gui_wheel_captured", APP_GUI_WHEEL_CAPTURED},
+    {"gui_wheel_keys", APP_GUI_WHEEL_KEYS},         {"gui_wheel_joined", APP_GUI_WHEEL_JOINED},
+    {"gui_wheel_parent", APP_GUI_WHEEL_PARENT},     {"gui_wheel_popup", APP_GUI_WHEEL_POPUP},
+    {"gui_wheel_no_focus", APP_GUI_WHEEL_NO_FOCUS}, {"gui_wheel_menu", APP_GUI_WHEEL_MENU},
+    {"gui_wheel_move", APP_GUI_WHEEL_MOVE},         {"gui_wheel_wait", APP_GUI_WHEEL_WAIT},
+    {"gui_wheel_still", APP_GUI_WHEEL_STILL},       {"gui_wheel_call", APP_GUI_WHEEL_CALL},
+    {"gui_wheel_present", APP_GUI_WHEEL_PRESENT},
+};
+
+#define GUI_WHEEL_CHECKS_LEN (sizeof(gui_wheel_checks) / sizeof(gui_wheel_checks[0]))
+
 static const StatusCheck gui_menu_timers_checks[] = {
     {"gui_menu_timers_inside", APP_GUI_MENU_TIMERS_INSIDE},
     {"gui_menu_timers_idle", APP_GUI_MENU_TIMERS_IDLE},
@@ -16068,6 +16081,8 @@ void suites_run(const char *name, const SuiteContext *context)
                               GUI_CONTROL_MESSAGES_CHECKS_LEN);
     } else if (strcmp(name, GUI_PEEK_INPUT_SUITE) == 0) {
         run_gui_status_checks(context, gui_peek_input_checks, GUI_PEEK_INPUT_CHECKS_LEN);
+    } else if (strcmp(name, GUI_WHEEL_SUITE) == 0) {
+        run_gui_status_checks(context, gui_wheel_checks, GUI_WHEEL_CHECKS_LEN);
     } else if (strcmp(name, GUI_MENU_TIMERS_SUITE) == 0) {
         run_gui_status_checks(context, gui_menu_timers_checks, GUI_MENU_TIMERS_CHECKS_LEN);
     } else if (strcmp(name, GUI_RESIZE_CHILDREN_SUITE) == 0) {

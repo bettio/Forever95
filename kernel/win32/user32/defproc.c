@@ -1063,6 +1063,7 @@ static uint32_t on_nchittest(const GuiWindow *window, uint32_t lparam)
 /*
  * A child lets its parent answer first, for WM_MOUSEACTIVATE and
  * WM_SETCURSOR both; a parent that has nothing to say leaves it to the child.
+ * Of the wheel the parent hears only once the child has passed on it.
  */
 static uint32_t ask_parent(const GuiCall *call, const GuiWindow *window, uint32_t message,
                            uint32_t wparam, uint32_t lparam)
@@ -1367,6 +1368,14 @@ uint32_t user32_def_window_proc(const GuiCall *call, uint32_t hwnd, uint32_t mes
     case GUI_WM_POPUPSYSTEMMENU:
         user32_system_menu_at(call, hwnd, (int16_t) (lparam & 0xFFFFU), (int16_t) (lparam >> 16),
                               true);
+        break;
+    /*
+     * The wheel goes from a child to its parent, as far up as it takes to find
+     * a window that wants it (PROVISIONAL). With none, nothing happens.
+     * Introduced in Windows NT 4.0; not in Windows 95.
+     */
+    case WM_MOUSEWHEEL:
+        (void) ask_parent(call, window, message, wparam, lparam);
         break;
     case WM_KEYDOWN:
         menu_key = 0;

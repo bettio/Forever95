@@ -113,6 +113,10 @@ gui_pointer_change_t gui_pointer_apply(GuiPointer *pointer, const InputEvent *ev
         return event->u.button.pressed ? GuiPointerPressed : GuiPointerReleased;
     }
 
+    /* The cursor waits for a move or a button: no window has been asked for its shape yet. */
+    case InputPointerWheel:
+        return event->u.wheel.turn != 0 ? GuiPointerTurned : GuiPointerNothing;
+
     default:
         return GuiPointerNothing;
     }
@@ -138,6 +142,13 @@ bool gui_input_queue_push(GuiInputQueue *queue, const GuiInputRecord *record)
 
         if (record->message == WM_MOUSEMOVE && tail->message == WM_MOUSEMOVE) {
             *tail = *record;
+            return true;
+        }
+        if (record->message == WM_MOUSEWHEEL && tail->message == WM_MOUSEWHEEL) {
+            int16_t turn = (int16_t) (tail->turn + record->turn);
+
+            *tail = *record;
+            tail->turn = turn;
             return true;
         }
         if (is_key_press(record->message) && tail->message == record->message &&
@@ -251,6 +262,8 @@ uint32_t gui_pointer_message(gui_pointer_change_t change, uint32_t button)
         return press;
     case GuiPointerReleased:
         return press != 0 ? press + 1U : 0;
+    case GuiPointerTurned:
+        return WM_MOUSEWHEEL;
     default:
         return 0;
     }

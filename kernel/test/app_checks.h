@@ -2135,6 +2135,21 @@
 #define APP_GUI_PEEK_FILTER 0x0100
 #define APP_GUI_PEEK_WAIT 0x0200
 
+/* gui.wheel: who hears the mouse's wheel, and how (ADR-634). */
+#define APP_GUI_WHEEL_FOCUS 0x0001
+#define APP_GUI_WHEEL_CAPTURED 0x0002
+#define APP_GUI_WHEEL_KEYS 0x0004
+#define APP_GUI_WHEEL_JOINED 0x0008
+#define APP_GUI_WHEEL_PARENT 0x0010
+#define APP_GUI_WHEEL_POPUP 0x0020
+#define APP_GUI_WHEEL_NO_FOCUS 0x0040
+#define APP_GUI_WHEEL_MENU 0x0080
+#define APP_GUI_WHEEL_MOVE 0x0100
+#define APP_GUI_WHEEL_WAIT 0x0200
+#define APP_GUI_WHEEL_STILL 0x0400
+#define APP_GUI_WHEEL_CALL 0x0800
+#define APP_GUI_WHEEL_PRESENT 0x1000
+
 /* gui.menu_timers, one bit per check the menu-loop timers program makes (C2, Q48CCA). */
 #define APP_GUI_MENU_TIMERS_INSIDE 0x0001
 #define APP_GUI_MENU_TIMERS_IDLE 0x0002

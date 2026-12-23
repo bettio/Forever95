@@ -408,7 +408,7 @@ uint32_t gui_queue_input_kind(uint32_t message)
     if (message == WM_MOUSEMOVE) {
         return QS_MOUSEMOVE;
     }
-    if (message >= WM_MOUSEMOVE && message <= WM_MBUTTONDBLCLK) {
+    if (message >= WM_MOUSEMOVE && message <= WM_MOUSEWHEEL) {
         return QS_MOUSEBUTTON;
     }
 
