@@ -16,7 +16,7 @@
  *                    runner wrote "D1RUN key NAME" before each program
  *   type TEXT        TEXT's keys into the console, a press and a release
  *                    each, Shift where asked
- *   key NAME         enter, esc, space, tab, bs, f6, alt, alt+LETTER or ctrl+LETTER
+ *   key NAME         enter, esc, space, tab, bs, f1 to f9, alt, alt+LETTER or ctrl+LETTER
  *   run COMMAND      COMMAND started with the console as its handles
  *   wait TEXT        until a row of the console holds TEXT (20 s at most)
  *   pause MS         a pause
@@ -364,8 +364,9 @@ static int named_key(const char *name)
     if (same(name, "bs")) {
         return tap(0x08, 0x0E, 0, 0x08);
     }
-    if (same(name, "f6")) {
-        return tap(0x75, 0x40, 0, 0);
+    if (name[0] == 'f' && name[1] >= '1' && name[1] <= '9' && name[2] == '\0') {
+        return tap((unsigned short) (0x70 + name[1] - '1'), (unsigned short) (0x3B + name[1] - '1'),
+                   0, 0);
     }
     if (same(name, "alt")) {
         return send(0x12, 0x38, 1, LEFT_ALT_PRESSED, 0) && send(0x12, 0x38, 0, 0, 0);

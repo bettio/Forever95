@@ -1,0 +1,124 @@
+# What was typed at Windows 95's MS-DOS Prompt in its run D3, key for key,
+# without its CD and CLS. COPY CON: a line edited with Backspace, Esc and
+# Tab, given again by F3, Ctrl+A in it and F6 to end it; one that Ctrl+C ends,
+# which makes no file; and two batch files. Ctrl+C at PAUSE, at the question
+# it brings, a letter that is no answer, N and Y, one batch file calling the
+# other; Ctrl+C and Esc at the prompt. The serial line has a line of the
+# window's once it is whole, so what waits for a prompt or a question waits
+# for the line before it, and a little more: DOS empties the keyboard before
+# it reads PAUSE's key and the question's.
+wait 1500
+type copy con one.txt
+tap ret
+wait 500
+type abcx
+tap backspace
+tap ret
+type second
+tap esc
+type third
+tap tab
+type t
+tap ret
+tap f3
+tap ret
+tap ctrl a
+tap ret
+tap f6
+tap ret
+until 1 file(s) copied
+type copy con two.txt
+tap ret
+wait 500
+type abc
+tap ctrl c
+until abc^C
+wait 500
+type dir two.txt
+tap ret
+until File not found
+type copy con b.bat
+tap ret
+wait 500
+type @echo off
+tap ret
+type echo one
+tap ret
+type pause
+tap ret
+type echo two
+tap ret
+type pause
+tap ret
+type echo three
+tap ret
+tap f6
+tap ret
+until 1 file(s) copied
+type copy con c.bat
+tap ret
+wait 500
+type @echo off
+tap ret
+type call b
+tap ret
+type echo after
+tap ret
+tap f6
+tap ret
+until 1 file(s) copied
+type b
+tap ret
+until APP_STDOUT: one
+wait 1000
+tap ctrl c
+until APP_STDOUT: ^C
+wait 1000
+tap ctrl c
+until (Y/N)?^C
+wait 1000
+type x
+until (Y/N)?x
+wait 1000
+type n
+until APP_STDOUT: two
+wait 1000
+tap ret
+until APP_STDOUT: three
+type c
+tap ret
+until APP_STDOUT: one
+wait 1000
+tap ctrl c
+until APP_STDOUT: ^C
+wait 1000
+type y
+until (Y/N)?y
+wait 500
+tap ctrl c
+until ^C
+wait 500
+type abc
+tap ctrl c
+until abc^C
+wait 500
+type abc
+tap esc
+tap ret
+wait 500
+type copy con prn2.txt /b
+tap ret
+wait 500
+type q
+tap ret
+tap f6
+tap ret
+until 1 file(s) copied
+tap ctrl c
+until ^C
+wait 500
+type exit
+tap ret
+until ended, exit code 0
+wait 1000
+down s

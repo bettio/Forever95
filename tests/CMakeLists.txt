@@ -32446,8 +32446,10 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "PANIC:")
     endif()
 
-    # ADR-349: COPY CON at Windows 95's COMMAND.COM (local), ended by F6 on a
-    # line of its own, and again in the same window, by a ^Z within a line.
+    # ADR-349: COPY CON at Windows 95's COMMAND.COM (local), a line edited with
+    # the keys typed at Windows 95's (its run D3, whose file had the same 26
+    # bytes) and ended by F6 on a line of its own; and again in the same
+    # window, ended by a ^Z within a line.
     if(dos_command_disk)
         forever95_add_qemu_test(
             NAME k32.dos_session_copy_con
@@ -32468,6 +32470,40 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "APP: fault"
                 "USER_EXCEPTION:"
                 "PANIC:")
+
+        # ADR-331 and ADR-349: what was typed by hand at Windows 95's MS-DOS
+        # Prompt in its run D3, typed in COMMAND.COM's own window here: COPY CON
+        # with a line's editing keys, a Ctrl+C in it, two batch files made with
+        # it, and Ctrl+C at PAUSE and at the question it brings. The lines are
+        # those of Windows 95's screen, but for the disk's own.
+        if(FOREVER95_GUI)
+            forever95_add_runtime_test(
+                NAME runtime.dos_prompt
+                INIT
+                SHELL "${dos_command_com}"
+                SYSTEM c_drive
+                LIBRARIES "${dos_command_disk}"
+                CONSOLE_VIEW
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/dos_prompt.script"
+                INPUT_READY "RUN: waiting for input"
+                LABELS "runtime;gui;input;local"
+                TIMEOUT 120
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/PROMPT.txt"
+                # A character taken back, as the screen has it.
+                STDOUT_MASK
+                    "(.).\\x08 \\x08" "\\1"
+                    " +[0-9,]+ bytes free" " * bytes free"
+                EXPECT
+                    "LOADED: C:\\WINDOWS\\COMMAND.COM"
+                    "INIT: COMMAND.COM ended, exit code 0"
+                    "INIT: shutting down"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+        endif()
     endif()
 
     # ADR-346: a 32-bit program behind a DOS extender (D3LE), which brings it

@@ -1,18 +1,25 @@
 =SESSION:end|code=0
-=SESSION:row|05|C:\x5C>copy con x.txt
-=SESSION:row|06|first line
-=SESSION:row|07|^Z
-=SESSION:row|08|        1 file(s) copied
-=SESSION:row|09|
-=SESSION:row|10|C:\x5C>copy con y.txt
-=SESSION:row|11|again
-=SESSION:row|12|tail^Z
-=SESSION:row|13|        1 file(s) copied
-=SESSION:row|14|
-=SESSION:row|15|C:\x5C>exit
-=SESSION:row|16|
-=SESSION:file|C:\X.TXT|size=12
-=SESSION:text|first line\x0D\x0A
-=SESSION:file|C:\Y.TXT|size=11
-=SESSION:text|again\x0D\x0A
-=SESSION:text|tail
+=SESSION:row|05|C:\x5C>copy con 1
+=SESSION:row|06|abc
+=SESSION:row|07|second\x5C
+=SESSION:row|08|third   t
+=SESSION:row|09|third   t
+=SESSION:row|10|^A
+=SESSION:row|11|^Z
+=SESSION:row|12|        1 file(s) copied
+=SESSION:row|13|
+=SESSION:row|14|C:\x5C>copy con 2
+=SESSION:row|15|ag
+=SESSION:row|16|ta^Z
+=SESSION:row|17|        1 file(s) copied
+=SESSION:row|18|
+=SESSION:row|19|C:\x5C>exit
+=SESSION:row|20|
+=SESSION:file|C:\1|size=26
+=SESSION:text|abc\x0D\x0A
+=SESSION:text|third\x09t\x0D\x0A
+=SESSION:text|third\x09t\x0D\x0A
+=SESSION:text|\x01\x0D\x0A
+=SESSION:file|C:\2|size=6
+=SESSION:text|ag\x0D\x0A
+=SESSION:text|ta
