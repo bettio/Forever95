@@ -648,6 +648,7 @@ static void test_files(void)
     host_expect("with the carry", carried(&regs));
     call(&regs, 0x4300, 0, 0, 0x200);
     host_expect_u32("43h: its attributes", regs.ecx & 0xFFFF, 0x20);
+    host_expect_u32("43h: and in AX", regs.eax & 0xFFFF, 0x20);
     cpu_write(&vm, regs.ds, 0x280, "B.TXT", 6);
     regs.es = regs.ds;
     regs.edi = 0x280;

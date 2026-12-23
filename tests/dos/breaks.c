@@ -9,9 +9,10 @@
  * handler returns: an IRET, or a far return with the carry clear, makes the
  * call again, which reads the next key; a far return with the carry set ends
  * the program, and its parent reads type 1 from 4Dh; DOS's own handler ends
- * it so too. The keys are put in the BIOS's buffer here, ^C first. The
- * children are this program again, the tail a letter: C ends through its
- * own handler, D through DOS's.
+ * it so too. The keys are put in the BIOS's buffer here, ^C first. 0Bh, which
+ * reads no key, takes a ^C it meets all the same, and tells of the key after
+ * it. The children are this program again, the tail a letter: C ends through
+ * its own handler, D through DOS's.
  */
 #include "kit.h"
 
@@ -59,6 +60,25 @@ static void broken_read(const char *tag)
     dos_line(tag);
     dos_hex("al", key, 2);
     dos_dec("handler_calls", (long) (dos_breaks - breaks));
+    dos_flush();
+}
+
+/* ^C, then x: 0Bh broken, then made again, with the x still to be read. */
+static void broken_look(const char *tag)
+{
+    WORD breaks = dos_breaks;
+    DosRegs regs;
+
+    put_key(KEY_CTRL_C);
+    put_key(KEY_X);
+    dos_regs(&regs, 0x0B00);
+    dos_int(0x21, &regs);
+    dos_line(tag);
+    dos_hex("al", regs.ax & 0xFFU, 2);
+    dos_dec("handler_calls", (long) (dos_breaks - breaks));
+    dos_regs(&regs, 0x0700);
+    dos_int(0x21, &regs);
+    dos_hex("key", regs.ax & 0xFFU, 2);
     dos_flush();
 }
 
@@ -153,6 +173,7 @@ int dos_main(void)
 
     /* The kit's own handler, which every program here starts with, returns with IRET. */
     broken_read("iret");
+    broken_look("look");
     set_break_vector(dos_cs(), DOS_HANDLER(dos_h23_clear));
     broken_read("far_clear");
     dos_line("far_carry");

@@ -3,4 +3,6 @@
 =LISTS:devices|ends=1
 =LISTS:upper|first=FFFF
 =LISTS:extended|kb=64384
+=LISTS:in_dos|flag=0
+=LISTS:swap|cf=0|same_segment=1|flag_at=1|critical=0|in_call=001A|always=001A
 =LISTS:END|verdict=0

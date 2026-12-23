@@ -10,7 +10,9 @@
  * clear) or answers AL=00 with ZF set, 0Bh says whether one is there, 0Ch
  * empties the buffer and then does AL's function. A key that is only a scan
  * code (F1, an arrow) gives 00h, then its scan code at the next read. 01h,
- * 08h, 0Ah and 3Fh check for ^C and Ctrl+Break; 06h and 07h do not.
+ * 08h, 0Ah, 0Bh and 3Fh check for ^C and Ctrl+Break; 06h and 07h do not.
+ * 0Bh takes the ^C it meets (D3DOS, from protected mode; PROVISIONAL that
+ * real mode's is no other, and that ^C in a file is only its next byte).
  *
  * 0Ah reads a line into the caller's buffer, editing it as it comes: BS takes
  * the last character back off the screen; Esc writes a backslash and starts
@@ -580,7 +582,15 @@ chars_call_t chars_call(DosChars *chars, Vm *vm, Dos *dos, GuestRegs *regs, bool
         if (break_marked(chars, vm)) {
             return broke(chars, vm, dos);
         }
-        set_al(regs, next_byte(chars, vm, dos, false, &byte) ? 0xFFU : 0x00U);
+        if (!next_byte(chars, vm, dos, false, &byte)) {
+            set_al(regs, 0x00);
+            return CharsAnswered;
+        }
+        if (byte == CTRL_C && !chars->redirected && !chars->scan_pending) {
+            (void) next_byte(chars, vm, dos, true, &byte);
+            return broke(chars, vm, dos);
+        }
+        set_al(regs, 0xFF);
         return CharsAnswered;
     case 0x0C:
         if (!chars->flushed) {

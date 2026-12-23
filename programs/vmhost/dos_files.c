@@ -214,6 +214,71 @@ static cpu_next_t open_file(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t kind)
     return dos_succeed(regs);
 }
 
+/* 6C00h's actions in DX, and what it did, in CX. */
+#define OPEN_IF_THERE 0x01U
+#define REPLACE_IF_THERE 0x02U
+#define CREATE_IF_NOT 0x10U
+#define DID_OPEN 1U
+#define DID_CREATE 2U
+#define DID_REPLACE 3U
+
+#define ERROR_FILE_EXISTS 80U
+
+cpu_next_t dos_open_extended(Vm *vm, Dos *dos, GuestRegs *regs, const char *path)
+{
+    uint16_t error = DOS_ERROR_FILE_NOT_FOUND;
+    uint16_t attributes = 0;
+    uint16_t handle = 0;
+    uint8_t action = (uint8_t) (regs->edx & 0xFFU);
+    bool directory = true;
+    uint8_t how;
+    uint16_t did;
+
+    if (dos->os->path_attributes == NULL) {
+        return dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
+    }
+    if (dos_device_at(dos, path, &directory) != DosDeviceNone ||
+        dos->os->path_attributes(dos->os_context, path, false, &attributes, &error)) {
+        if ((action & REPLACE_IF_THERE) != 0) {
+            how = DosCreate;
+            did = DID_REPLACE;
+        } else if ((action & OPEN_IF_THERE) != 0) {
+            how = DosOpenExisting;
+            did = DID_OPEN;
+        } else {
+            return dos_fail(regs, ERROR_FILE_EXISTS);
+        }
+    } else if ((action & CREATE_IF_NOT) != 0 && error == DOS_ERROR_FILE_NOT_FOUND) {
+        how = DosCreateNew;
+        did = DID_CREATE;
+    } else {
+        return dos_fail(regs, error);
+    }
+    if (!dos_open_path(vm, dos, path, how, (uint8_t) (regs->ebx & 0xFFU),
+                       (uint16_t) (regs->ecx & DOS_OFFSET_MASK), &handle, &error)) {
+        return dos_fail(regs, error);
+    }
+    dos_set_word(&regs->eax, handle);
+    dos_set_word(&regs->ecx, did);
+
+    return dos_succeed(regs);
+}
+
+/* 6C00h, whose name is at DS:SI, not DX; it has no other subfunction (PROVISIONAL). */
+static cpu_next_t open_chosen(Vm *vm, Dos *dos, GuestRegs *regs)
+{
+    char path[DOS_PATH_SIZE];
+
+    if ((regs->eax & 0xFFU) != 0) {
+        return dos_fail(regs, DOS_ERROR_INVALID_FUNCTION);
+    }
+    if (!dos_name_at(vm, regs->ds, regs->esi, path)) {
+        return dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
+    }
+
+    return dos_open_extended(vm, dos, regs, path);
+}
+
 /* Whether a system file is behind the entry: none is behind AUX, CON, PRN or a named device. */
 static bool has_file(const Dos *dos, uint8_t entry)
 {
@@ -648,7 +713,7 @@ static cpu_next_t file_time(Vm *vm, Dos *dos, GuestRegs *regs)
     return dos_succeed(regs);
 }
 
-/* 41h and 43h on DS:DX's path; 56h renames it to ES:DI's. */
+/* 41h and 43h on DS:DX's path, 4300h's attributes in AX too (D3DOS); 56h renames it to ES:DI's. */
 static cpu_next_t on_path(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t function)
 {
     char path[DOS_PATH_SIZE];
@@ -671,6 +736,7 @@ static cpu_next_t on_path(Vm *vm, Dos *dos, GuestRegs *regs, uint8_t function)
         ok = dos->os->path_attributes(dos->os_context, path, (regs->eax & 0xFFU) == 1, &attributes,
                                       &error);
         if (ok && (regs->eax & 0xFFU) == 0) {
+            dos_set_word(&regs->eax, attributes);
             dos_set_word(&regs->ecx, attributes);
         }
         break;
@@ -820,6 +886,9 @@ bool dos_files_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out)
         return true;
     case 0x68:
         *next_out = commit(vm, dos, regs);
+        return true;
+    case 0x6C:
+        *next_out = open_chosen(vm, dos, regs);
         return true;
     case 0x44:
         if ((regs->eax & 0xFFU) == 0x0DU && (regs->ecx & DOS_OFFSET_MASK) == MEDIA_ID) {

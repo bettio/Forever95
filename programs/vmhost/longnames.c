@@ -39,16 +39,6 @@
 #define SHOWN_IF_ASKED 0x16U
 #define DIRECTORY 0x10U
 
-/* 716Ch's actions in DX, and what it did, in CX. */
-#define OPEN_IF_THERE 0x01U
-#define REPLACE_IF_THERE 0x02U
-#define CREATE_IF_NOT 0x10U
-#define DID_OPEN 1U
-#define DID_CREATE 2U
-#define DID_REPLACE 3U
-
-#define DOS_ERROR_FILE_EXISTS 80U
-
 static bool has(const void *call)
 {
     return call != NULL;
@@ -463,52 +453,16 @@ static bool true_name(DosLongNames *names, Vm *vm, GuestRegs *regs)
     return true;
 }
 
-/*
- * 716Ch: DS:SI's file opened, made or emptied as DX's actions say, BL its
- * access and sharing, CX the attributes it is made with; CX says which.
- */
+/* 716Ch: 6C00h with a long name. */
 static void open_long(Vm *vm, Dos *dos, GuestRegs *regs)
 {
     char path[LONG_PATH_SIZE];
-    uint16_t error = DOS_ERROR_FILE_NOT_FOUND;
-    uint16_t attributes = 0;
-    uint16_t handle = 0;
-    uint8_t action = (uint8_t) (regs->edx & 0xFFU);
-    uint8_t mode = (uint8_t) (regs->ebx & 0xFFU);
-    uint8_t how;
-    uint16_t did;
 
-    if (!has(dos->os->path_attributes) ||
-        !dos_text_at(vm, regs->ds, regs->esi, path, sizeof(path))) {
-        (void) dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
-        return;
-    }
-    if (dos->os->path_attributes(dos->os_context, path, false, &attributes, &error)) {
-        if ((action & REPLACE_IF_THERE) != 0) {
-            how = DosCreate;
-            did = DID_REPLACE;
-        } else if ((action & OPEN_IF_THERE) != 0) {
-            how = DosOpenExisting;
-            did = DID_OPEN;
-        } else {
-            (void) dos_fail(regs, DOS_ERROR_FILE_EXISTS);
-            return;
-        }
-    } else if ((action & CREATE_IF_NOT) != 0 && error == DOS_ERROR_FILE_NOT_FOUND) {
-        how = DosCreateNew;
-        did = DID_CREATE;
+    if (dos_text_at(vm, regs->ds, regs->esi, path, sizeof(path))) {
+        (void) dos_open_extended(vm, dos, regs, path);
     } else {
-        (void) dos_fail(regs, error);
-        return;
+        (void) dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
     }
-    if (!dos_open_path(vm, dos, path, how, mode, (uint16_t) (regs->ecx & DOS_OFFSET_MASK),
-                       &handle, &error)) {
-        (void) dos_fail(regs, error);
-        return;
-    }
-    dos_set_word(&regs->eax, handle);
-    dos_set_word(&regs->ecx, did);
-    (void) dos_succeed(regs);
 }
 
 void long_names_start(DosLongNames *names, const DosLongOs *os, void *os_context)

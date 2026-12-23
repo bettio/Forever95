@@ -8,4 +8,12 @@
 =FILEINFO:4400_other|ax=4400|dx=0042|cf=0
 =FILEINFO:68_closed|cf=1|ax=0006
 =FILEINFO:5a_no_backslash|cf=0|folder=C:\DOS\|clock=1
+=FILEINFO:6c_missing|cf=1|ax=0002
+=FILEINFO:6c_made|cf=0|did=2
+=FILEINFO:6c_there|cf=1|ax=0050
+=FILEINFO:6c_opened|cf=0|did=1
+=FILEINFO:6c_opened|size=10
+=FILEINFO:6c_emptied|cf=0|did=3
+=FILEINFO:6c_emptied|size=0
+=FILEINFO:6c_device|cf=0|did=1
 =FILEINFO:END|verdict=0

@@ -236,7 +236,10 @@ static cpu_next_t find_first(Vm *vm, Dos *dos, GuestRegs *regs)
     }
     if (!dos->os->find_first(dos->os_context, pattern, attributes, &found, &search, &error)) {
         (void) cpu_write(vm, dos->dta_segment, dos->dta_offset, dta, DTA_BYTES);
-        return dos_fail(regs, error);
+        /* A drive that is not there, or holds no disk, is a path not found (D3DOS). */
+        return dos_fail(regs, dos_drive_exists(dos, drive_of(dos, pattern))
+                                  ? error
+                                  : DOS_ERROR_PATH_NOT_FOUND);
     }
     dos->searches[slot - 1U] = search;
     put_word(dta, DTA_SEARCH, slot);

@@ -45,7 +45,7 @@ bool dos_memory_start(Vm *vm, DosMemory *memory, uint16_t first);
 bool dos_memory_extended(Vm *vm, uint32_t kilobytes);
 
 /*
- * INT 21h's 48h, 49h, 4Ah, 52h and 58h for the program whose PSP is
+ * INT 21h's 34h, 48h, 49h, 4Ah, 52h, 58h and 5D06h for the program whose PSP is
  * @p owner: true when @p regs asked one of them, answered as DOS answers.
  */
 bool dos_memory_call(Vm *vm, DosMemory *memory, uint16_t owner, GuestRegs *regs);

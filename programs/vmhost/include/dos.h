@@ -415,6 +415,13 @@ uint16_t dos_tail_fcbs(Vm *vm, Dos *dos, uint16_t psp);
 bool dos_open_path(Vm *vm, Dos *dos, const char *path, uint8_t how, uint8_t mode,
                    uint16_t attributes, uint16_t *handle_out, uint16_t *error_out);
 
+/**
+ * @brief 6C00h over @p path, and 716Ch: opened, emptied or made as DX's
+ *        actions say, BL its access and sharing, CX the attributes it is made
+ *        with; CX says which it was
+ */
+cpu_next_t dos_open_extended(Vm *vm, Dos *dos, GuestRegs *regs, const char *path);
+
 /** @brief 3Eh for the host's own calls: false for a handle that names nothing. */
 bool dos_close_handle(Vm *vm, Dos *dos, uint16_t handle);
 

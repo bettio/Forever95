@@ -9,8 +9,9 @@
  * 440Dh 0866h's media ID, 7303h's free space with the volume's own
  * cluster and size (8 sectors, 4 GB on the tests' C:), the label an extended FCB
  * finds with 11h, the names a plain one finds with 11h and 12h in C:\DOS,
- * and 71A7h's times there and back. Where a value depends on the disk's
- * contents, the line says how it relates to another.
+ * 4Eh's search on a drive there is none of, and 71A7h's times there and
+ * back. Where a value depends on the disk's contents, the line says how it
+ * relates to another.
  */
 #include "kit.h"
 
@@ -25,6 +26,7 @@ static BYTE label_fcb[] = {0xFF, 0, 0, 0, 0, 0, 0x08, 3, '?', '?', '?', '?', '?'
 static BYTE names_fcb[] = {3, '?', '?', '?', '?', '?', '?', '?', '?', 'E', 'X', 'E', 0, 0, 0, 0};
 static const char root[] = "C:\\";
 static const char dos_dir[] = "C:\\DOS";
+static const char no_drive[] = "Q:\\*.*";
 
 static DWORD dword_at(const BYTE *bytes)
 {
@@ -112,6 +114,13 @@ int dos_main(void)
     dos_int(0x21, &regs);
     fcb_line("11_names", 0x1100, names_fcb, 0);
     fcb_line("12_names", 0x1200, names_fcb, 0);
+    dos_regs(&regs, 0x4E00);
+    regs.dx = (WORD) no_drive;
+    dos_int(0x21, &regs);
+    dos_line("4E_no_drive");
+    dos_dec("cf", (regs.flags & DOS_CARRY) != 0);
+    dos_hex("ax", regs.ax, 4);
+    dos_flush();
 
     dos_regs(&regs, 0x71A7);
     regs.bx = 0x9601;

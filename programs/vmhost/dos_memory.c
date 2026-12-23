@@ -407,6 +407,25 @@ static bool lay_devices(Vm *vm)
            cpu_low_write16(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET + LIST_UPPER, NO_UPPER_MEMORY);
 }
 
+/*
+ * What a resident program swaps to call DOS from an interrupt: the critical
+ * error's flag, then the InDOS flag 34h names, then what DOS keeps of the
+ * call under way. Both flags are always 0: a call is done before the program
+ * goes on, and one that waits for a key is made again, so DOS can be entered
+ * whenever an interrupt comes. PROVISIONAL: Windows 95's sizes are not
+ * measured; these are MS-DOS's least.
+ */
+#define SWAP_AT 0x0180U
+#define SWAP_SIZE 0x1AU
+#define SWAP_IN_DOS 1U
+
+static bool lay_swap(Vm *vm)
+{
+    static const uint8_t zeros[SWAP_SIZE] = {0};
+
+    return cpu_low_write(vm, DOS_LIST_SEGMENT, SWAP_AT, zeros, sizeof(zeros));
+}
+
 bool dos_memory_extended(Vm *vm, uint32_t kilobytes)
 {
     /* PROVISIONAL: what Windows 95 says of more than the word holds is not measured. */
@@ -420,7 +439,7 @@ bool dos_memory_start(Vm *vm, DosMemory *memory, uint16_t first)
     memory->strategy = FIT_FIRST;
 
     return cpu_low_write16(vm, DOS_LIST_SEGMENT, DOS_LIST_OFFSET - 2U, first) && lay_devices(vm) &&
-           lay_batch_chain(vm);
+           lay_batch_chain(vm) && lay_swap(vm);
 }
 
 bool dos_memory_call(Vm *vm, DosMemory *memory, uint16_t owner, GuestRegs *regs)
@@ -461,6 +480,21 @@ bool dos_memory_call(Vm *vm, DosMemory *memory, uint16_t owner, GuestRegs *regs)
         return true;
     case 0x58:
         strategy_call(memory, regs);
+        return true;
+    case 0x34:
+        regs->es = DOS_LIST_SEGMENT;
+        dos_set_word(&regs->ebx, SWAP_AT + SWAP_IN_DOS);
+        return true;
+    /* 5D06h: the area, and what of it to keep in a call and always. */
+    case 0x5D:
+        if (al_of(regs) != 0x06) {
+            return false;
+        }
+        regs->ds = DOS_LIST_SEGMENT;
+        dos_set_word(&regs->esi, SWAP_AT);
+        dos_set_word(&regs->ecx, SWAP_SIZE);
+        dos_set_word(&regs->edx, SWAP_SIZE);
+        (void) dos_succeed(regs);
         return true;
     default:
         return false;

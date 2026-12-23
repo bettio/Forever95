@@ -10,7 +10,9 @@
  * from NUL's header in the list to the one whose link says that there is no
  * other; where upper memory's headers start, FFFFh for nowhere, which is what
  * tells MEM that the chain is conventional memory; and the machine's kilobytes
- * above 1 MB, MEM's total of them.
+ * above 1 MB, MEM's total of them. Then the flag 34h names, 0 outside DOS, and
+ * the area 5D06h does, a resident program's to swap, whose second byte that
+ * flag is.
  */
 #include "kit.h"
 
@@ -76,6 +78,24 @@ int dos_main(void)
 
     dos_line("extended");
     dos_dec("kb", dos_peekw(regs.es, (WORD) (list + EXTENDED_AT)));
+    dos_flush();
+
+    dos_regs(&regs, 0x3400);
+    dos_int(0x21, &regs);
+    segment = regs.es;
+    at = regs.bx;
+    dos_line("in_dos");
+    dos_dec("flag", dos_peek(segment, at));
+    dos_flush();
+    dos_regs(&regs, 0x5D06);
+    dos_int(0x21, &regs);
+    dos_line("swap");
+    dos_dec("cf", (regs.flags & DOS_CARRY) != 0);
+    dos_dec("same_segment", regs.ds == segment);
+    dos_dec("flag_at", (WORD) (at - regs.si));
+    dos_dec("critical", dos_peek(regs.ds, regs.si));
+    dos_hex("in_call", regs.cx, 4);
+    dos_hex("always", regs.dx, 4);
     dos_flush();
     dos_end(0);
 

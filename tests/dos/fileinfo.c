@@ -11,7 +11,8 @@
  * which gets a backslash where it came without one (D2's SP2); 4400h is held
  * as Windows 95 answered it, AX kept and bit 6 of DX set until a write
  * reaches the file. 68h puts what was written on the disk, where a search
- * finds the file's size.
+ * finds the file's size. 6Ch opens, makes and empties a file as its actions
+ * say, and CX tells which it did.
  */
 #include "kit.h"
 
@@ -22,6 +23,7 @@ static char second[32] = "C:\\";
 /* As COMMAND.COM gives %TEMP% for its pipes' files, no backslash after it. */
 static char third[32] = "C:\\DOS";
 static const char digits[] = "0123456789";
+static const char extended[] = "C:\\DOS\\EXTENDED.OPN";
 
 /* 2Ch's time as one number, CX then DX, as 5Ah's names spell it. */
 static DWORD clock_now(void)
@@ -148,6 +150,44 @@ static void commit(const char *tag, WORD handle, const char *path)
     dos_flush();
 }
 
+/* 6Ch on @p path with @p action in DX: its handle, 0 when it failed. */
+static WORD open_extended(const char *tag, const char *path, WORD action)
+{
+    DosRegs regs;
+    int failed;
+
+    dos_regs(&regs, 0x6C00);
+    regs.bx = 0x0002;
+    regs.cx = 0;
+    regs.dx = action;
+    regs.si = (WORD) path;
+    dos_int(0x21, &regs);
+    failed = (regs.flags & DOS_CARRY) != 0;
+    dos_line(tag);
+    dos_dec("cf", failed);
+    if (failed) {
+        dos_hex("ax", regs.ax, 4);
+    } else {
+        dos_dec("did", regs.cx);
+    }
+    dos_flush();
+
+    return failed ? 0 : regs.ax;
+}
+
+static WORD size_of(WORD handle)
+{
+    DosRegs regs;
+
+    dos_regs(&regs, 0x4202);
+    regs.bx = handle;
+    regs.cx = 0;
+    regs.dx = 0;
+    dos_int(0x21, &regs);
+
+    return regs.ax;
+}
+
 static void close_handle(WORD handle)
 {
     DosRegs regs;
@@ -184,6 +224,27 @@ int dos_main(void)
     commit("68_closed", handle, 0);
     close_handle(other);
     close_handle(temporary("5a_no_backslash", third, 7, clock_now(), &one));
+
+    (void) open_extended("6c_missing", extended, 0x0001);
+    handle = open_extended("6c_made", extended, 0x0011);
+    dos_regs(&regs, 0x4000);
+    regs.bx = handle;
+    regs.cx = 10;
+    regs.dx = (WORD) digits;
+    dos_int(0x21, &regs);
+    close_handle(handle);
+    (void) open_extended("6c_there", extended, 0x0010);
+    handle = open_extended("6c_opened", extended, 0x0011);
+    dos_line("6c_opened");
+    dos_dec("size", size_of(handle));
+    dos_flush();
+    close_handle(handle);
+    handle = open_extended("6c_emptied", extended, 0x0012);
+    dos_line("6c_emptied");
+    dos_dec("size", size_of(handle));
+    dos_flush();
+    close_handle(handle);
+    close_handle(open_extended("6c_device", "NUL", 0x0001));
     dos_end(0);
 
     return 0;

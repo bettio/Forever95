@@ -13,7 +13,8 @@
  * drawn into video memory. Each call answers AX as D1MOU saw it: FFFFh at a
  * reset, the buttons from 0005h and 0006h, kept otherwise. On a screen of
  * more rows a reset makes the plane higher, 8 for each row (PROVISIONAL:
- * D1MOU had 25).
+ * D1MOU had 25). The state 0016h and 0017h keep in the program's memory is
+ * as long as Windows 95's (D3DOS), what is in it this driver's own.
  */
 #include "mouse.h"
 
@@ -38,6 +39,9 @@
 
 /* A handler is called at most once a tick of the BIOS's, in milliseconds (D1MOU). */
 #define CALL_INTERVAL 55U
+
+/* 0015h's bytes. */
+#define STATE_SIZE 0x01A1U
 
 #define PRESENT 0xFFFFU
 #define VERSION 0x0830U
@@ -161,8 +165,54 @@ static void button_call(DosMouse *mouse, GuestRegs *regs, bool presses)
     }
 }
 
+/* 000Ch: the events in @p mask are @p segment : @p offset's from now on. */
+static bool handler_set(DosMouse *mouse, Vm *vm, uint16_t mask, uint16_t segment, uint16_t offset,
+                        uint16_t handler_at)
+{
+    mouse->mask = mask;
+    mouse->handler_segment = segment;
+    mouse->handler_offset = offset;
+    mouse->pending = 0;
+
+    return cpu_low_write16(vm, ROM_SEGMENT, handler_at, offset) &&
+           cpu_low_write16(vm, ROM_SEGMENT, (uint16_t) (handler_at + 2U), segment);
+}
+
+/*
+ * 0016h's state into the program's memory, and 0017h's back. PROVISIONAL:
+ * memory that cannot be read changes nothing. A handler's call under way
+ * is no part of it.
+ */
+static void state_save(const DosMouse *mouse, Vm *vm, const GuestRegs *regs)
+{
+    const uint8_t *from = (const uint8_t *) mouse;
+    uint8_t state[STATE_SIZE];
+
+    _Static_assert(sizeof(*mouse) <= STATE_SIZE, "the driver's state is within what 0015h says");
+    for (uint32_t at = 0; at < STATE_SIZE; at++) {
+        state[at] = at < sizeof(*mouse) ? from[at] : 0;
+    }
+    (void) cpu_write(vm, regs->es, cpu_offset(vm, regs->edx), state, sizeof(state));
+}
+
+static void state_restore(DosMouse *mouse, Vm *vm, const GuestRegs *regs, uint16_t handler_at)
+{
+    DosMouse kept;
+
+    if (!cpu_read(vm, regs->es, cpu_offset(vm, regs->edx), &kept, sizeof(kept))) {
+        return;
+    }
+    kept.in_call = mouse->in_call;
+    kept.called = mouse->called;
+    kept.buttons = mouse->buttons;
+    *mouse = kept;
+    (void) handler_set(mouse, vm, kept.mask, kept.handler_segment, kept.handler_offset, handler_at);
+}
+
 bool mouse_call(DosMouse *mouse, Vm *vm, GuestRegs *regs, uint16_t handler_at)
 {
+    uint16_t mask = mouse->mask;
+
     switch (regs->eax & OFFSET_MASK) {
     case 0x0000:
     case 0x0021: {
@@ -211,16 +261,30 @@ bool mouse_call(DosMouse *mouse, Vm *vm, GuestRegs *regs, uint16_t handler_at)
         mouse->motion_x = 0;
         mouse->motion_y = 0;
         return true;
-    case 0x000C: {
-        uint16_t handler[2] = {(uint16_t) (regs->edx & OFFSET_MASK), regs->es};
+    case 0x000C:
+        return handler_set(mouse, vm, (uint16_t) (regs->ecx & OFFSET_MASK), regs->es,
+                           (uint16_t) (regs->edx & OFFSET_MASK), handler_at);
+    /* 000Ch that gives back what it replaced. */
+    case 0x0014: {
+        uint16_t segment = mouse->handler_segment;
+        uint16_t offset = mouse->handler_offset;
 
-        mouse->mask = (uint16_t) (regs->ecx & OFFSET_MASK);
-        mouse->handler_offset = handler[0];
-        mouse->handler_segment = handler[1];
-        mouse->pending = 0;
-        return cpu_low_write16(vm, ROM_SEGMENT, handler_at, handler[0]) &&
-               cpu_low_write16(vm, ROM_SEGMENT, (uint16_t) (handler_at + 2U), handler[1]);
+        (void) handler_set(mouse, vm, (uint16_t) (regs->ecx & OFFSET_MASK), regs->es,
+                           (uint16_t) (regs->edx & OFFSET_MASK), handler_at);
+        set_word(&regs->ecx, mask);
+        set_word(&regs->edx, offset);
+        regs->es = segment;
+        return true;
     }
+    case 0x0015:
+        set_word(&regs->ebx, STATE_SIZE);
+        return true;
+    case 0x0016:
+        state_save(mouse, vm, regs);
+        return true;
+    case 0x0017:
+        state_restore(mouse, vm, regs, handler_at);
+        return true;
     case 0x000F:
         if ((regs->ecx & OFFSET_MASK) != 0) {
             mouse->ratio_x = (uint16_t) (regs->ecx & OFFSET_MASK);
