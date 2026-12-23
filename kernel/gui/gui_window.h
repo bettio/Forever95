@@ -80,16 +80,19 @@ extern "C" {
 #define GUI_WINDOW_OWNED_LEVELS 8U
 
 /*
- * A placement one thread's call wants of another's window: the window's own
- * thread makes it at its next look at its messages, so that a window is never
+ * What one thread's call wants done to another's window: the window's own
+ * thread does it at its next look at its messages, so that a window is never
  * another size before its program has been asked (ADR-728).
  */
 typedef struct GuiHanded
 {
+    /* A command of ShowWindow's to follow first, plus one; 0 for none. */
+    uint32_t command;
+    /* Whether a placement waits, the one the rest describes. */
     bool waits;
     /* Its program says where it goes, and @p placed is only where it would go unasked. */
     bool asked;
-    /* WS_MINIMIZE and WS_MAXIMIZE as it was then: shown another way since, it stays as it is. */
+    /* WS_MINIMIZE and WS_MAXIMIZE as it is to be then: shown another way, it stays as it is. */
     uint32_t shown;
     /* SetWindowPos's flags. */
     uint32_t flags;
@@ -251,7 +254,7 @@ typedef struct GuiWindow
      * tells (Q41MDIB, mintop: min=0,456); -1,-1 before.
      */
     POINT minimized_at;
-    /* Where another thread's call wants the window, until its own puts it there. */
+    /* What another thread's call wants of the window, until its own has done it. */
     GuiHanded handed;
     /* Whether a minimized window was maximized, and goes back maximized. */
     bool restore_maximized;

@@ -14,6 +14,7 @@
 #include "user32.h"
 
 #include "gui_arrange.h"
+#include "gui_screen.h"
 #include "libk.h"
 #include "process.h"
 #include "user32_internal.h"
@@ -80,11 +81,14 @@ static void gather(Arrangement *set, uint32_t parent, uint32_t count, uint32_t k
 
 /*
  * What a window of the set is to the arrangement: a minimized or hidden one,
- * or a disabled one the flags skip, stays where it is and takes no place; a
- * maximized one is restored where it was and takes a place; one with no
- * sizing border keeps its size (Q80SHL arrange).
+ * or a disabled one the flags skip, stays where it is and takes no place, and
+ * so does one with no caption, a tool window, one above all others or, on the
+ * desktop, one off the screen; one with no sizing border keeps its size
+ * (Q80SHL arrange; the rest PROVISIONAL). A maximized one of the caller's is
+ * restored where it was and takes a place. Another thread's goes to its place,
+ * for that thread restores it before it places it (ADR-728).
  */
-static void sort(Arrangement *set, uint32_t flags)
+static void sort(const GuiCall *call, Arrangement *set, uint32_t flags, bool on_desktop)
 {
     for (uint32_t index = 0; index < set->count; index++) {
         const GuiWindow *window = user32_window(set->hwnd[index]);
@@ -96,10 +100,14 @@ static void sort(Arrangement *set, uint32_t flags)
         }
         slot->rect = window->window;
         if (!window->visible || (window->style & WS_MINIMIZE) != 0 ||
+            (window->style & WS_CAPTION) != WS_CAPTION ||
+            (window->ex_style & (WS_EX_TOPMOST | WS_EX_TOOLWINDOW)) != 0 ||
+            (on_desktop &&
+             gui_rect_is_empty(gui_rect_intersect(window->window, gui_screen_rect()))) ||
             ((flags & MDITILE_SKIPDISABLED) != 0 && (window->style & WS_DISABLED) != 0)) {
             continue;
         }
-        if ((window->style & WS_MAXIMIZE) != 0) {
+        if ((window->style & WS_MAXIMIZE) != 0 && window->owner_tid == call->context.tid) {
             slot->kind = GuiArrangeRestored;
         } else if ((window->style & WS_THICKFRAME) == 0) {
             slot->kind = GuiArrangeMoved;
@@ -214,16 +222,39 @@ static void place_together(const GuiCall *call, const Arrangement *set, bool fro
     }
 }
 
+/*
+ * Another thread's window left for that thread to restore, if it is
+ * maximized, and to place: a program may keep its window within a buffer it
+ * draws into, and has to hear of a size before it draws again.
+ */
+static void hand_over(GuiWindow *window, const GuiArrangeSlot *slot, RECT placed)
+{
+    GuiHanded handed = {
+        .command = (window->style & WS_MAXIMIZE) != 0 ? SW_SHOWNOACTIVATE + 1U : 0U,
+        .flags = SWP_NOCOPYBITS | SWP_NOACTIVATE | SWP_NOZORDER |
+                 (slot->kind == GuiArrangeMoved ? SWP_NOSIZE : 0U),
+        .placed = placed,
+    };
+
+    user32_hand_placement(window, &handed);
+}
+
 /* The desktop's windows placed as the arrangement says, the maximized ones restored first. */
 static void place(const GuiCall *call, const Arrangement *set, POINT origin)
 {
     for (uint32_t index = 0; index < set->count; index++) {
         const GuiArrangeSlot *slot = &set->slot[index];
+        GuiWindow *window = user32_window(set->hwnd[index]);
         RECT placed = gui_rect_offset(slot->rect, origin.x, origin.y);
 
-        if (slot->kind == GuiArrangeRestored) {
+        if (window == NULL || slot->kind == GuiArrangeLeft) {
+            continue;
+        }
+        if (window->owner_tid != call->context.tid) {
+            hand_over(window, slot, placed);
+        } else if (slot->kind == GuiArrangeRestored) {
             user32_restore_window(call, set->hwnd[index]);
-        } else if (slot->kind == GuiArrangeSized || slot->kind == GuiArrangeMoved) {
+        } else {
             user32_place_window(call, set->hwnd[index], placed, SWP_NOZORDER | SWP_NOACTIVATE);
         }
     }
@@ -249,7 +280,7 @@ static uint32_t arranged(const GuiCall *call, uint32_t parent, uint32_t how, uin
     }
 
     gather(&set, parent, count, kids);
-    sort(&set, how);
+    sort(call, &set, how, desktop(parent));
     to_area(&set, origin);
 
     uint32_t placed =

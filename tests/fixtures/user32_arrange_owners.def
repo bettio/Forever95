@@ -1,0 +1,15 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+CreateWindowExA@48
+DestroyWindow@4
+ShowWindow@8
+IsIconic@4
+IsZoomed@4
+DefWindowProcA@16
+GetWindowRect@8
+EnumWindows@8
+PeekMessageA@20
+DispatchMessageA@4
+CascadeWindows@20
+TileWindows@20

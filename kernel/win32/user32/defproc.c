@@ -406,6 +406,12 @@ static void maximize(const GuiCall *call, uint32_t hwnd, uint32_t more_flags)
         return;
     }
 
+    /* Its program says how large it may be, which its own thread alone can ask. */
+    if (window->owner_tid != call->context.tid && window->parent == 0) {
+        user32_hand_command(window, SW_SHOWMAXIMIZED);
+        return;
+    }
+
     MINMAXINFO limits = user32_min_max_info(call, hwnd);
 
     window = user32_window(hwnd);

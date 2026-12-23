@@ -2936,8 +2936,9 @@ BOOL user32_show_command(const GuiCall *call, uint32_t hWnd, LONG nCmdShow)
          */
         window = user32_window(hWnd);
         if (window != NULL && window->visible &&
-            (nCmdShow == SW_RESTORE || nCmdShow == SW_SHOWNORMAL) &&
-            (window->style & (WS_MAXIMIZE | WS_MINIMIZE)) != 0) {
+            (((nCmdShow == SW_RESTORE || nCmdShow == SW_SHOWNORMAL) &&
+              (window->style & (WS_MAXIMIZE | WS_MINIMIZE)) != 0) ||
+             (nCmdShow == SW_SHOWNOACTIVATE && (window->style & WS_MAXIMIZE) != 0))) {
             user32_restore_window(call, hWnd);
         }
         window = user32_window(hWnd);
@@ -5460,13 +5461,14 @@ void user32_place_deferred(const GuiCall *call, uint32_t record, const GuiDeferE
 /* How a window is shown, as a placement handed to its thread keeps it. */
 #define SHOWN_STATES (WS_MINIMIZE | WS_MAXIMIZE)
 
-/* The first window of the caller's, from the top, with a placement that waits for it. */
+/* The first window of the caller's, from the top, that something waits for. */
 static GuiWindow *next_handed(const GuiCall *call)
 {
     for (uint32_t depth = 0;; depth++) {
         GuiWindow *window = gui_window_at_depth(&user32_desktop()->windows, depth);
 
-        if (window == NULL || (window->handed.waits && window->owner_tid == call->context.tid)) {
+        if (window == NULL || (window->owner_tid == call->context.tid &&
+                               (window->handed.waits || window->handed.command != 0))) {
             return window;
         }
     }
@@ -5494,20 +5496,39 @@ static bool ask_maximized(const GuiCall *call, uint32_t hwnd, RECT *placed_out)
     return true;
 }
 
-bool user32_place_handed(const GuiCall *call)
+bool user32_do_handed(const GuiCall *call)
 {
     Placement placements[HANDED_TOGETHER];
     uint32_t count = 0;
+    bool some = false;
     GuiWindow *window;
 
     while (count < HANDED_TOGETHER && (window = next_handed(call)) != NULL) {
         uint32_t hwnd = window->hwnd;
         GuiHanded handed = window->handed;
 
+        some = true;
         window->handed.waits = false;
-        if ((window->style & SHOWN_STATES) != handed.shown ||
+        window->handed.command = 0;
+        if (handed.command != 0) {
+            (void) user32_show_command(call, hwnd, (LONG) (handed.command - 1U));
+            window = user32_window(hwnd);
+        }
+        if (!handed.waits || window == NULL || (window->style & SHOWN_STATES) != handed.shown ||
             (handed.asked && !ask_maximized(call, hwnd, &handed.placed))) {
             continue;
+        }
+
+        window = user32_window(hwnd);
+        if ((handed.flags & SWP_NOSIZE) != 0) {
+            handed.placed.right = handed.placed.left + window->window.right - window->window.left;
+            handed.placed.bottom = handed.placed.top + window->window.bottom - window->window.top;
+        }
+        if ((window->style & WS_MAXIMIZE) != 0) {
+            window->maximized_at = (POINT) {handed.placed.left, handed.placed.top};
+        }
+        if ((window->style & WS_MINIMIZE) != 0) {
+            window->minimized_at = (POINT) {handed.placed.left, handed.placed.top};
         }
         placements[count++] = (Placement) {
             .hwnd = hwnd,
@@ -5517,20 +5538,12 @@ bool user32_place_handed(const GuiCall *call)
             .told = handed.placed,
             .has_told = true,
         };
-
-        window = user32_window(hwnd);
-        if ((window->style & WS_MAXIMIZE) != 0) {
-            window->maximized_at = (POINT) {handed.placed.left, handed.placed.top};
-        }
-        if ((window->style & WS_MINIMIZE) != 0) {
-            window->minimized_at = (POINT) {handed.placed.left, handed.placed.top};
-        }
     }
     if (count != 0) {
         place_all(call, placements, count, 0);
     }
 
-    return count != 0;
+    return some;
 }
 
 static bool is_as_large_as(RECT rect, RECT area)
@@ -5560,7 +5573,8 @@ static bool prepare_placement(const GuiWindow *window, RECT from, RECT to, GuiHa
 
     bool is_maximized = (window->style & WS_MAXIMIZE) != 0U;
 
-    *handed = (GuiHanded) {.waits = false,
+    *handed = (GuiHanded) {.command = window->handed.command,
+                           .waits = false,
                            .asked = is_maximized && is_as_large_as(place, from),
                            .shown = window->style & SHOWN_STATES,
                            .flags = SWP_NOZORDER | SWP_NOACTIVATE,
@@ -5651,7 +5665,7 @@ void user32_screen_changed(const GuiCall *call, RECT old_screen, bool windows_fo
             follow_work_area(window, old_work, work);
         }
     }
-    while (user32_place_handed(call)) {
+    while (user32_do_handed(call)) {
     }
 
     user32_paint_desktop(screen);

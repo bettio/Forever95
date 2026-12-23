@@ -3024,6 +3024,20 @@
 #define APP_OWNERS_SHOWN 0x0200
 #define APP_OWNERS_FORGOTTEN 0x0400
 
+/* gui.arrange_owners, one bit per check on another thread's windows shown and arranged (ADR-728).
+ */
+#define APP_HANDED_MAXIMIZED 0x0001
+#define APP_HANDED_OPENED 0x0002
+#define APP_HANDED_TAKEN 0x0004
+#define APP_HANDED_OWN 0x0008
+#define APP_HANDED_LEFT 0x0010
+#define APP_HANDED_CASCADE 0x0020
+#define APP_HANDED_KEPT_OUT 0x0040
+#define APP_HANDED_TILE 0x0080
+#define APP_HANDED_WITHIN 0x0100
+#define APP_HANDED_NO_ACTIVATE 0x0200
+#define APP_HANDED_ENDED 0x0400
+
 /* gui.display_modes, one bit per check of the display settings program (ADR-405). */
 #define APP_MODES_LIST 0x0001
 #define APP_MODES_REFUSALS 0x0002

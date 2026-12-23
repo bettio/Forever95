@@ -381,6 +381,7 @@
 #define GUI_PINBALL_CALLS_SUITE "gui.pinball_calls"
 #define GUI_DISPLAY_MODES_SUITE "gui.display_modes"
 #define GUI_DISPLAY_OWNERS_SUITE "gui.display_owners"
+#define GUI_ARRANGE_OWNERS_SUITE "gui.arrange_owners"
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
 #define GUI_DRAW_SPEED_SUITE "gui.draw_speed"
 #define GUI_DRAW_SENT_SUITE "gui.draw_sent"
@@ -4766,6 +4767,22 @@ static void run_display_owners_suite(const SuiteContext *context)
 
     run_self_checking_application(context, owners_checks,
                                   sizeof(owners_checks) / sizeof(owners_checks[0]));
+}
+
+/* Another thread's windows maximized, restored, cascaded and tiled (ADR-728). */
+static void run_arrange_owners_suite(const SuiteContext *context)
+{
+    static const AppCheck handed_checks[] = {
+        {"handed_maximized", APP_HANDED_MAXIMIZED}, {"handed_opened", APP_HANDED_OPENED},
+        {"handed_taken", APP_HANDED_TAKEN},         {"handed_own", APP_HANDED_OWN},
+        {"handed_left", APP_HANDED_LEFT},           {"handed_cascade", APP_HANDED_CASCADE},
+        {"handed_kept_out", APP_HANDED_KEPT_OUT},   {"handed_tile", APP_HANDED_TILE},
+        {"handed_within", APP_HANDED_WITHIN},       {"handed_no_activate", APP_HANDED_NO_ACTIVATE},
+        {"handed_ended", APP_HANDED_ENDED},
+    };
+
+    run_self_checking_application(context, handed_checks,
+                                  sizeof(handed_checks) / sizeof(handed_checks[0]));
 }
 
 static void report_count(const char *name, uint64_t value)
@@ -15351,6 +15368,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_display_modes_suite(context);
     } else if (strcmp(name, GUI_DISPLAY_OWNERS_SUITE) == 0) {
         run_display_owners_suite(context);
+    } else if (strcmp(name, GUI_ARRANGE_OWNERS_SUITE) == 0) {
+        run_arrange_owners_suite(context);
     } else if (strcmp(name, GUI_DRAW_SPEED_SUITE) == 0) {
         (void) run_draw_speed_suite(context);
     } else if (strcmp(name, GUI_DRAW_SENT_SUITE) == 0) {

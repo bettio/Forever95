@@ -23806,6 +23806,44 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The same on another thread's windows, and those windows maximized and
+    # opened from here: their own thread does it at its next look, once their
+    # program has said how large they may be (ADR-728).
+    forever95_build_pe_fixture(
+        NAME app_arrange_owners
+        SOURCE app_arrange_owners.c
+        DEF kernel32_arrange_owners.def
+        LIBRARIES user32_arrange_owners.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE arrange_owners_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.arrange_owners
+        APP "${arrange_owners_fixture}"
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.arrange_owners"
+            "CHECK: handed_maximized PASS"
+            "CHECK: handed_opened PASS"
+            "CHECK: handed_taken PASS"
+            "CHECK: handed_own PASS"
+            "CHECK: handed_left PASS"
+            "CHECK: handed_cascade PASS"
+            "CHECK: handed_kept_out PASS"
+            "CHECK: handed_tile PASS"
+            "CHECK: handed_within PASS"
+            "CHECK: handed_no_activate PASS"
+            "CHECK: handed_ended PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # SHELL32's functions Windows 95 exports by ordinal only, imported by
     # their ordinals as TASKMAN and REGEDIT import them: PathSetDlgItemPath,
     # RegisterShellHook and SHFree (Q80SHL path, hook, shfree).

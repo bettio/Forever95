@@ -466,11 +466,18 @@ void user32_screen_changed(const GuiCall *call, RECT old_screen, bool windows_fo
 void user32_hand_placement(GuiWindow *window, const GuiHanded *handed);
 
 /**
- * @brief Make placements that were handed to the caller's windows, some at a time
+ * @brief Leave a command of ShowWindow's for a window's own thread to follow, as above
  *
- * @return false when none waited
+ * It is followed before a placement that waits as well.
  */
-bool user32_place_handed(const GuiCall *call);
+void user32_hand_command(GuiWindow *window, uint32_t command);
+
+/**
+ * @brief Do what was handed to the caller's windows, some of them at a time
+ *
+ * @return false when nothing waited
+ */
+bool user32_do_handed(const GuiCall *call);
 
 /**
  * @brief SPI_SETDESKPATTERN's work, outside the gateway: it may read or write WIN.INI (ADR-406)
