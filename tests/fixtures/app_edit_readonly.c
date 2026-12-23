@@ -15,8 +15,9 @@
  * text, and gives it back. The parent counts the changes the boxes tell it
  * of. Then the menus the boxes open, each item asked for by its letter: a
  * read-only box still undoes what its program did, and a password box offers
- * neither Paste nor Delete. It reports what it found in its exit status
- * (ADR-029).
+ * neither Paste nor Delete. Last, a cut while another thread has the
+ * clipboard open copies nothing and so takes nothing out of either box. It
+ * reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -75,6 +76,7 @@ typedef struct
 #define VK_ESCAPE 0x1BU
 #define KEYEVENTF_KEYUP 0x0002UL
 #define PM_REMOVE 1U
+#define INFINITE 0xFFFFFFFFUL
 
 #define CTRL_C 0x03U
 #define CTRL_V 0x16U
@@ -82,6 +84,18 @@ typedef struct
 #define BACKSPACE 0x08U
 
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
+__declspec(dllimport) void *__stdcall CreateEventA(void *lpEventAttributes, int bManualReset,
+                                                   int bInitialState, const char *lpName);
+__declspec(dllimport) int __stdcall SetEvent(void *hEvent);
+__declspec(dllimport) int __stdcall CloseHandle(void *hObject);
+__declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
+                                                   unsigned long dwStackSize, void *lpStartAddress,
+                                                   void *lpParameter, unsigned long dwCreationFlags,
+                                                   unsigned long *lpThreadId);
+__declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
+                                                                  unsigned long dwMilliseconds);
+__declspec(dllimport) int __stdcall OpenClipboard(void *hWndNewOwner);
+__declspec(dllimport) int __stdcall CloseClipboard(void);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
 __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
                                                       const char *lpClassName,
@@ -253,6 +267,57 @@ static int changes_by_menu(void *box, unsigned int letter)
     return !holds(box, start);
 }
 
+static void *opened;
+static void *done;
+
+static unsigned long __stdcall keep_clipboard(void *unused)
+{
+    int has = OpenClipboard(0);
+
+    (void) unused;
+    SetEvent(opened);
+    WaitForSingleObject(done, INFINITE);
+    if (has) {
+        CloseClipboard();
+    }
+
+    return has != 0;
+}
+
+/* The two characters selected cut out of a box: 1 taken out, 0 kept, -1 for anything else. */
+static int cuts(void *box)
+{
+    SetWindowTextA(box, start);
+    SendMessageA(box, EM_SETSEL, 2, 4);
+    SendMessageA(box, WM_CUT, 0, 0);
+
+    return holds(box, "abef") ? 1 : holds(box, start) ? 0 : -1;
+}
+
+static int cut_needs_copy(void *line, void *lines)
+{
+    unsigned long id;
+    void *thread;
+    int kept;
+
+    opened = CreateEventA(0, 1, 0, 0);
+    done = CreateEventA(0, 1, 0, 0);
+    thread = CreateThread(0, 0, (void *) keep_clipboard, 0, 0, &id);
+    if (opened == 0 || done == 0 || thread == 0) {
+        return 0;
+    }
+    WaitForSingleObject(opened, INFINITE);
+    kept = cuts(line) == 0 && cuts(lines) == 0 && SendMessageA(line, WM_COPY, 0, 0) == 0 &&
+           SendMessageA(lines, WM_COPY, 0, 0) == 0;
+    SetEvent(done);
+    WaitForSingleObject(thread, INFINITE);
+    CloseHandle(thread);
+    CloseHandle(opened);
+    CloseHandle(done);
+
+    return kept && cuts(line) == 1 && cuts(lines) == 1;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class;
@@ -306,6 +371,12 @@ void mainCRTStartup(void)
             changes_by_menu(plain, 'D') && !changes_by_menu(password, 'P') &&
             !changes_by_menu(password, 'D')) {
             bits |= APP_EDIT_READONLY_MENU;
+        }
+
+        SendMessageA(line, EM_SETREADONLY, 0, 0);
+        SendMessageA(lines, EM_SETREADONLY, 0, 0);
+        if (cut_needs_copy(line, lines)) {
+            bits |= APP_EDIT_READONLY_CUT;
         }
     }
     DestroyWindow(window);

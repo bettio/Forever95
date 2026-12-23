@@ -18577,11 +18577,12 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # Delete, a cut, a paste and a clear change nothing in either, Ctrl+C
     # copies, and the program's own changes go in. EM_SETREADONLY takes the
     # style away and gives it back. Then what their menus offer, and a
-    # password box's.
+    # password box's; and a cut that could not copy, the clipboard being
+    # open in another thread.
     forever95_build_pe_fixture(
         NAME app_edit_readonly
         SOURCE app_edit_readonly.c
-        DEF kernel32_gui.def
+        DEF kernel32_edit_readonly.def
         LIBRARIES user32_edit_readonly.def
         PROFILE minimal
         OUT_VARIABLE edit_readonly_fixture)
@@ -18600,6 +18601,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: edit_readonly_line_set PASS"
             "CHECK: edit_readonly_lines_set PASS"
             "CHECK: edit_readonly_menu PASS"
+            "CHECK: edit_cut_uncopied PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

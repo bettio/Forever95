@@ -1062,9 +1062,7 @@ static uint32_t copy(const GuiCall *call, uint32_t hwnd)
 
     uint32_t length = selection_end(window) - selection_start(window);
 
-    (void) user32_clipboard_put_text(call, hwnd, selected_text, length);
-
-    return length;
+    return user32_clipboard_put_text(call, hwnd, selected_text, length) ? length : 0;
 }
 
 /* The selection taken out, which EM_UNDO puts back. */
@@ -1078,13 +1076,18 @@ static void clear(const GuiCall *call, uint32_t hwnd)
 }
 
 /* A cut sends the box WM_COPY, then takes the selection out (Q26RBTN, memo_cut). */
+/* The text goes only once WM_COPY answers that it was copied, as in a single-line box. */
 static void cut(const GuiCall *call, uint32_t hwnd)
 {
+    uint32_t copied = 0;
+
     if (user32_edit_read_only(user32_window(hwnd))) {
         return;
     }
-    user32_send(call, hwnd, WM_COPY, 0, 0, NULL);
-    clear(call, hwnd);
+    user32_send(call, hwnd, WM_COPY, 0, 0, &copied);
+    if (copied != 0) {
+        clear(call, hwnd);
+    }
 }
 
 /* The clipboard's text in place of the selection, as much as the limit lets in. */

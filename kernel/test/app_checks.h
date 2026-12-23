@@ -1559,6 +1559,7 @@
 #define APP_EDIT_READONLY_LINE_SET 0x0008
 #define APP_EDIT_READONLY_LINES_SET 0x0010
 #define APP_EDIT_READONLY_MENU 0x0020
+#define APP_EDIT_READONLY_CUT 0x0040
 
 /*
  * The gui.uncover test (TG23): two windows of one process, each of

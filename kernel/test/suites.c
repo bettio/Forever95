@@ -11988,6 +11988,7 @@ static const StatusCheck gui_edit_readonly_checks[] = {
     {"edit_readonly_line_set", APP_EDIT_READONLY_LINE_SET},
     {"edit_readonly_lines_set", APP_EDIT_READONLY_LINES_SET},
     {"edit_readonly_menu", APP_EDIT_READONLY_MENU},
+    {"edit_cut_uncopied", APP_EDIT_READONLY_CUT},
 };
 
 #define GUI_EDIT_READONLY_CHECKS_LEN                                                               \

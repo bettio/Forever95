@@ -433,22 +433,27 @@ static uint32_t copy(const GuiCall *call, uint32_t hwnd)
 
     uint32_t length = selection_end(window) - selection_start(window);
 
-    (void) user32_clipboard_put_text(call, hwnd, selected_text, length);
-
-    return length;
+    return user32_clipboard_put_text(call, hwnd, selected_text, length) ? length : 0;
 }
 
 /* A cut sends the box WM_COPY, as a multi-line one does (Q26RBTN, memo_cut). */
+/*
+ * The box is sent WM_COPY, and what it answers says whether the text may go:
+ * one that could not be copied, with the clipboard open elsewhere, stays, as
+ * on Windows 95 (PROVISIONAL).
+ */
 static void cut(const GuiCall *call, uint32_t hwnd)
 {
+    uint32_t copied = 0;
+
     if (user32_edit_read_only(user32_window(hwnd))) {
         return;
     }
-    user32_send(call, hwnd, WM_COPY, 0, 0, NULL);
+    user32_send(call, hwnd, WM_COPY, 0, 0, &copied);
 
     GuiWindow *window = user32_window(hwnd);
 
-    if (window != NULL && has_selection(window) && delete_range(window, 0, 0)) {
+    if (copied != 0 && window != NULL && has_selection(window) && delete_range(window, 0, 0)) {
         changed(call, hwnd);
     }
 }
