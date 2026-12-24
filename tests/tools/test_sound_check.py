@@ -12,9 +12,9 @@ the player could not play is refused.
 
 A tune that is heard (ADR-729) is held by its pitches, their order and their
 lengths: a recording that is late or early by less than the slack passes, and
-one with another pitch, a pitch out of tune, one too many or too few, a part
-too long, too short, missing or before its turn, sound in a silence or after
-the end is refused.
+one with another pitch, a pitch out of tune, an octave too low, one too many
+or too few, a part too long, too short, missing or before its turn, sound in a
+silence or after the end is refused.
 
   test_sound_check.py TOOLS_DIR
 """
@@ -177,6 +177,8 @@ def main():
              (300, [(740, 9000)]), rest, last)
         hear("a pitch out of tune", "part 4, heard 440 659.3: 440 Hz is heard 50 cents off",
              first, second, rest, (300, [(452.9, 9000), top]))
+        hear("a note an octave too low", "part 4, heard 440 659.3: is the overtone of a note at",
+             first, second, rest, (300, [(220, 6000), low, top]))
         hear("another tone in a pure part", "part 1, only 440: is", (300, [low, brass]), second,
              rest, last)
         hear("a chord with a pitch missing", "part 4, heard 440 659.3: ", first, second, rest,

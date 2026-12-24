@@ -22,7 +22,9 @@ What an FM chip plays is held by ear (ADR-729): its samples are its maker's
 own. Such a tune file has the recording's rate and, in place of notes, what
 is heard one after the other, each with its length in milliseconds:
   only MS HZ...    these pitches, pure tones, and nothing else
-  heard MS HZ...   these pitches, whatever else their instruments add
+  heard MS HZ...   these pitches, whatever else their instruments add above
+                   them: a note an octave too low has its right pitch as an
+                   overtone, and is refused for its own
   quiet MS         silence
 Each has to come in its turn and last as long as it says, within SLACK_MS,
 since the guest's timer and QEMU's sound go by turns of 10 ms and a busy host
@@ -363,6 +365,8 @@ def check_heard(tune, samples):
         elif fit < LEAST[word]:
             failures.append(f"{name}: is {fit:.0%} of what is heard from {start * SLICE_MS} ms on, "
                             f"where {loudest(window, rate):.0f} Hz is the loudest")
+        elif word == "heard" and share(window, rate, min(chord) / 2) >= LEAST[word]:
+            failures.append(f"{name}: is the overtone of a note at {min(chord) / 2:g} Hz")
         else:
             for pitch in chord:
                 off = max(range(-CENTS_MOST, CENTS_MOST + 1, CENTS_STEP),
