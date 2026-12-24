@@ -105,6 +105,12 @@ def check_network(templates, name, folder, expect, *program):
     expect(words[at:at + 4] == ["-netdev", "user,id=net0", "-device",
                                 "rtl8139,netdev=net0,romfile="] and "-nic" not in words,
            f"no network card on a network of its own: {words}")
+    if folder.endswith("qemu"):
+        words, status = run(folder, "run-qemu.sh", "--port", "2323", *program)
+        expect(status == 0 and "user,id=net0,hostfwd=tcp:127.0.0.1:2323-:2323" in words,
+               f"--port 2323 leads to {words}")
+        words, status = run(folder, "run-qemu.sh", "--port", "70000", *program)
+        expect(status == 2, "a port that is none is taken")
     words, status = run(folder, "run-qemu.sh", "--no-network", *program)
     expect(status == 0 and "-nic" in words and words[words.index("-nic") + 1] == "none"
            and not any("netdev" in word for word in words),

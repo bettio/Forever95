@@ -53,7 +53,12 @@ The network
   machine. Forever95 gets an address there as it starts, and serial.log says
   which:
     tcpip: address 10.0.2.15/24 by DHCP, gateway 10.0.2.2, names from 10.0.2.3
-  No program can use the network yet.
+  Programs use it through WSOCK32.DLL, which is Winsock 1.1's, as Windows 95
+  has it. Two of our own are in C:\WINDOWS, to try it with from Start > Run:
+    answer                     waits for calls, in a window that stays open
+    fetch 127.0.0.1:2323       calls it, from the same machine
+  In the MS-DOS Prompt fetch info.cern.ch shows how that web server's page
+  begins; from Run its window would close as soon as it is done.
 
 Options, for both scripts
   --d FILE    your own disk as D:

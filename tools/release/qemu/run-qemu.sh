@@ -27,6 +27,7 @@ go to the program.
   --list      list the folders under local/ that hold a program
   --no-network
               leave the network card out of the machine
+  --port PORT let this computer reach the machine's PORT, at 127.0.0.1:PORT
   --print     print the QEMU command instead of running it
 Any other option before PROGRAM goes to QEMU as it is (-full-screen, for one).
 The window is SDL's where QEMU has one; -display gtk gives GTK's, which stands
@@ -86,6 +87,13 @@ while [ $# -gt 0 ]; do
         --no-network)
             network=(-nic none)
             shift ;;
+        --port)
+            if [[ ! ${2:-} =~ ^[1-9][0-9]{0,4}$ ]] || [ "$2" -gt 65535 ]; then
+                echo "run-qemu.sh: --port needs a port's number" >&2
+                exit 2
+            fi
+            network[1]+=",hostfwd=tcp:127.0.0.1:$2-:$2"
+            shift 2 ;;
         --print)
             print=yes
             shift ;;

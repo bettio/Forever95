@@ -40,7 +40,7 @@ RELEASES = {
     "qemu": ("run-qemu.sh", "run-kvm.sh", "README.txt", "NOTICES.txt", "c.img",
              "boot/forever95.elf", "boot/MODULES.TXT", "boot/INIT.EXE", "boot/START.LST",
              "boot/C.DSK", "boot/CONSOLE.EXE", "boot/builtin.dll", "boot/rtl8139.elf",
-             "boot/tcpip.elf"),
+             "boot/tcpip.elf", "programs/ANSWER.EXE", "programs/FETCH.EXE"),
     "live": ("forever95-live.iso", "run-qemu.sh", "run-kvm.sh", "README.txt", "NOTICES.txt"),
     "preinstalled-assets": ("forever95.iso", "c.img", "run-qemu.sh", "run-kvm.sh", "README.txt"),
 }

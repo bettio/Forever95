@@ -3,14 +3,16 @@
 #
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 #
-# Tries Forever95's network, in a machine in QEMU with no window:
+# Tries Forever95's network, in a machine in QEMU with no window, by one of its
+# own two programs for it:
 #
-#   net-try.sh fetch info.cern.ch    Forever95 looks the name up, asks the web
+#   net-try.sh fetch info.cern.ch    FETCH.EXE looks the name up, asks the web
 #                                    server there for its page and shows how it
 #                                    begins; HOST may have :PORT and /PATH
-#   net-try.sh answer                Forever95 waits for a call: nc 127.0.0.1 2323
-#                                    from another terminal, whose every line comes
-#                                    back; Ctrl+C here ends it
+#   net-try.sh answer                ANSWER.EXE waits for calls: nc 127.0.0.1 2323
+#                                    from another terminal, or from several,
+#                                    whose every line comes back; Ctrl+C here
+#                                    ends it
 #
 # The machine is on a network that QEMU makes for it alone (user networking):
 # it reaches what this computer reaches, and nobody reaches it, but for
@@ -27,21 +29,24 @@ port=${PORT:-2323}
 
 usage()
 {
-    sed -n '6,22s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2
+    sed -n '6,24s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2
     exit 2
 }
 
+# The kernel takes 255 characters of a module's line, what goes to the program among them.
 case ${1:-} in
-    fetch) [ $# -eq 2 ] || usage ;;
+    fetch) [ $# -eq 2 ] && [ ${#2} -le 200 ] || usage ;;
     answer) [ $# -eq 1 ] || usage ;;
     *) usage ;;
 esac
-what="$*"
+what=$1
+program=${1^^}.EXE
+argument=${2:-}
 
 # shellcheck source=tools/env.sh
 . "$root/tools/env.sh"
 
-modules=(systems/nettry/START.LST components/boot/{rtl8139,tcpip,nettry}.elf)
+modules=(systems/network/START.LST components/boot/{rtl8139,tcpip}.elf programs/{WSOCK32.DLL,"$program"})
 built()
 {
     for file in forever95.elf "${modules[@]}"; do
@@ -78,15 +83,15 @@ fi
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 mkdir "$scratch/no-plugins"
-printf '%s\n' "$what" > "$scratch/NETTRY.TXT"
 
-# The kernel takes no comma or space in a module's path, nor a long one: they are links here.
-initrd="NETTRY.TXT NETTRY.TXT"
+# The kernel takes no comma or space in a module's path, nor a long one: they are links here. In
+# what goes to the program a comma is one when it is there twice.
+initrd="$program APP.EXE -- ${argument//,/,,}"
 ln -s "$(realpath "$tree/forever95.elf")" "$scratch/kernel"
 for file in "${modules[@]}"; do
     name=$(basename "$file")
     ln -s "$(realpath "$tree/$file")" "$scratch/$name"
-    initrd+=",$name $name"
+    [ "$name" = "$program" ] || initrd+=",$name $name"
 done
 
 network=user,id=net0
@@ -95,15 +100,15 @@ if [ "$what" = answer ]; then
     echo "Once it waits, in another terminal: nc 127.0.0.1 $port. Ctrl+C here ends it."
 fi
 
-# What the network's processes say, one's own lines without its name, and what must not happen.
+# What the program and the network's processes say, and what must not happen.
 show()
 {
     sed -u -n -E \
         -e '/^COMPONENT_OUT: tcpip: \[/d' \
-        -e 's/^COMPONENT_OUT: nettry: \|/   /p' \
-        -e 's/^COMPONENT_OUT: nettry: //p' \
+        -e 's/^APP_STDOUT: \|/   /p' \
+        -e 's/^APP_STDOUT: //p' \
         -e 's/^COMPONENT_OUT: ((rtl8139|tcpip): )/\1/p' \
-        -e '/^(PANIC|CPU_EXCEPTION|COMPONENT: .* (failed|refused|left))/p'
+        -e '/^(PANIC|CPU_EXCEPTION|USER_EXCEPTION|PE_ERROR|COMPONENT: .* (failed|refused|left))/p'
 }
 
 # Ctrl+C is for the machine; the last words here are this script's.
@@ -118,6 +123,6 @@ echo "The whole log is in $log"
 
 # QEMU ends with a status of the machine's own: the log says whether it went well.
 case $what in
-    answer) grep -q '^COMPONENT_OUT: nettry: waiting for a call' "$log" ;;
-    *) grep -q '^COMPONENT_OUT: nettry: [0-9]* bytes in ' "$log" ;;
+    answer) grep -q '^APP_STDOUT: waiting for a call' "$log" ;;
+    *) grep -q '^APP_STDOUT: [0-9]* bytes in ' "$log" ;;
 esac

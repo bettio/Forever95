@@ -72,6 +72,21 @@ forever95_build_program(
     OUT_VARIABLE wsock32_library)
 set(FOREVER95_WSOCK32_LIBRARY "${wsock32_library}" PARENT_SCOPE)
 
+# FETCH.EXE and ANSWER.EXE, two console programs for trying a network, as
+# tools/net-try.sh does: a page of a web server, and a port that answers.
+foreach(NETWORK_PROGRAM IN ITEMS FETCH ANSWER)
+    string(TOLOWER "${NETWORK_PROGRAM}" network_directory)
+    forever95_build_program(
+        NAME ${NETWORK_PROGRAM}.EXE
+        DIRECTORY ${network_directory}
+        CONSOLE
+        SOURCES ${network_directory}.c ../nettext/nettext.c
+        IMPORTS kernel32.def wsock32.def
+        HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/nettext/nettext.h"
+        OUT_VARIABLE network_program)
+    set(FOREVER95_${NETWORK_PROGRAM}_PROGRAM "${network_program}" PARENT_SCOPE)
+endforeach()
+
 # DOSHOST.EXE, the host a DOS program runs in (ADR-269, ADR-273): a console
 # program, so every tree builds it. Its pure layers are the host tests' too.
 # The template of its one box is made by Setup's writer of them (ADR-357).

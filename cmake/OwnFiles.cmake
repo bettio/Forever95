@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 #
 # Forever95's own files, where a system has them on its C: (ADR-604): the
-# ring-3 DLLs, the hosts of DOS and 16-bit programs, the Control Panel and the
-# system sounds. Every disk and CD that Forever95 runs from or is installed
+# ring-3 DLLs, the hosts of DOS and 16-bit programs, the Control Panel, two
+# programs to try a network with, and the system sounds. Every disk and CD that Forever95 runs from or is installed
 # from takes them from this one list, so that none lacks what another has.
 
 # forever95_glass_sounds(<sounds> <folder>) makes our Glass sound scheme
@@ -46,8 +46,10 @@ function(forever95_own_files files_variable)
     set(system "WINDOWS\\SYSTEM")
     forever95_glass_sounds(sounds folder)
     set(files
+        "WINDOWS\\ANSWER.EXE=${FOREVER95_ANSWER_PROGRAM}"
         "WINDOWS\\CONTROL.EXE=${FOREVER95_CONTROL_PROGRAM}"
         "WINDOWS\\CONTROL.INI=${CMAKE_SOURCE_DIR}/programs/desk/control.ini"
+        "WINDOWS\\FETCH.EXE=${FOREVER95_FETCH_PROGRAM}"
         "WINDOWS\\INF\\APPS.INF=${CMAKE_SOURCE_DIR}/programs/vmhost/APPS.INF"
         "${system}\\COMCTL32.DLL=${FOREVER95_COMCTL32_LIBRARY}"
         "${system}\\COMDLG32.DLL=${FOREVER95_COMDLG32_LIBRARY}"

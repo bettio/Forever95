@@ -35,8 +35,7 @@ What does not, yet:
   1990s: IDE disks and CD-ROM drives, PS/2 keyboards and mice, the Sound Blaster
   16, VESA graphics cards and the RTL8139 network card. There are none for USB,
   SATA's AHCI and NVMe;
-- there is no printing, no TrueType, no MIDI and no sound recording, and
-  programs cannot use the network;
+- there is no printing, no TrueType, no MIDI and no sound recording;
 - DOS programs that need DPMI or XMS do not run.
 
 Forever95 is an independent project: Microsoft has not made, endorsed or
@@ -379,8 +378,10 @@ name as it comes up, as Explorer does: a batch file there can put back what an i
 The machines of these three releases have a network card, an RTL8139, on a network that QEMU makes
 for each alone: from inside it reaches what the host does, and nobody reaches it. Forever95 gets an
 address there by DHCP as it starts and says in its log which; where no server answers it picks one
-of its own in 169.254, as Windows 98 does. No program can use the network yet; `--no-network`
-leaves the card out.
+of its own in 169.254, as Windows 98 does. Programs use it through `WSOCK32.DLL`, Winsock 1.1's as
+Windows 95 has it: names, connections and datagrams, but no window messages about sockets yet.
+`--no-network` leaves the card out; the first program that asks for a socket there gets a network of
+the machine with itself alone.
 
 The releases' scripts open QEMU's SDL window where it has one, because its usual one, GTK's, stands
 still while a sound plays; a `-display` of your own goes first.
@@ -509,17 +510,18 @@ three that are meant to be shared.
 
 ## Trying the network
 
-Until programs can use it, `tools/net-try.sh` has Forever95 itself do so, in a machine in QEMU with
-no window. In a tree that is configured (`cmake --preset test-serial` makes one) it builds what it
-needs at the first try:
+`tools/net-try.sh` runs two small Windows programs of ours in a machine in QEMU with no window. In a
+tree that is configured (`cmake --preset test-serial` makes one) it builds what it needs at the first
+try:
 
 ```sh
 tools/net-try.sh fetch info.cern.ch   # looks the name up, asks the web server there for its page
-tools/net-try.sh answer               # waits for a call: nc 127.0.0.1 2323 from another terminal
+tools/net-try.sh answer               # waits for calls: nc 127.0.0.1 2323 from another terminal
 ```
 
-The first shows how the page begins. The second greets whoever calls and sends back what they type,
-until Ctrl+C.
+The first, `FETCH.EXE`, shows how the page begins. The second, `ANSWER.EXE`, greets whoever calls,
+several at the same time if they like, and sends back what they type, until Ctrl+C. Every Forever95
+disk has both in `C:\WINDOWS`, and the `qemu` release in `programs/`.
 
 ## Keeping NetBSD's network stack up to date
 

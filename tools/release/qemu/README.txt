@@ -9,6 +9,7 @@ program alone, as Forever95 can also start a machine.
                 display, sound, CD-ROM drive, network), INIT, the console
                 window, our DLLs, and the hosts of DOS and 16-bit Windows
                 programs
+  programs/     two programs of ours that use the network
   c.img         a C: with nothing on it but the system sounds, for what the
                 program saves during a run
   NOTICES.txt   the licences of what others made in it
@@ -49,12 +50,23 @@ The network
   machine. Forever95 gets an address there as it starts, and serial.log says
   which:
     tcpip: address 10.0.2.15/24 by DHCP, gateway 10.0.2.2, names from 10.0.2.3
-  No program can use the network yet.
+  Programs use it through WSOCK32.DLL, which is Winsock 1.1's, as Windows 95
+  has it. Two of our own are in programs/, to try it with:
+    ./run-kvm.sh programs/FETCH.EXE -- info.cern.ch
+                               asks for that web server's page and shows how it
+                               begins
+    ./run-kvm.sh --port 2323 programs/ANSWER.EXE
+                               waits for calls: nc 127.0.0.1 2323 in a terminal
+                               here, or in several; what you type comes back
+  A machine without the card has no network, until a program wants to talk to
+  another one in the same machine.
 
 Options, for both scripts, before the program
   --cd FILE   a CD in the CD-ROM drive, D:
   --no-network
               leave the network card out of the machine
+  --port PORT this computer, and nobody else, reaches the machine's PORT, at
+              127.0.0.1 and the same number
   --print     print the QEMU command instead of running it
   Any other option goes to QEMU as it is: -full-screen, for one.
   QEMU=PATH runs another qemu-system-i386; MEMORY=MB gives the machine other

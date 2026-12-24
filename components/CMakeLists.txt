@@ -482,8 +482,7 @@ foreach(CLIENT IN ITEMS netsockets)
 endforeach()
 
 # The same on the card (ADR-699), by an address from its network (ADR-700).
-# nettry is tools/net-try.sh's, which has Forever95 use a real one.
-foreach(CLIENT IN ITEMS nettry netaddress netnames nettalk)
+foreach(CLIENT IN ITEMS netaddress netnames nettalk)
     forever95_build_component(
         NAME ${CLIENT}.elf
         DIRECTORY tests
@@ -498,8 +497,9 @@ foreach(CLIENT IN ITEMS nettry netaddress netnames nettalk)
 endforeach()
 # What tools/net-try.sh needs, for a tree in which it is not built yet.
 add_custom_target(net-try)
-add_dependencies(net-try forever95.elf system_nettry component_nettry_elf_checked
-                 component_rtl8139_elf_checked component_tcpip_elf_checked)
+add_dependencies(net-try forever95.elf system_network component_rtl8139_elf_checked
+                 component_tcpip_elf_checked program_WSOCK32_DLL program_FETCH_EXE
+                 program_ANSWER_EXE)
 # For as long as a cable takes to be pulled out and put back.
 forever95_build_system(
     NAME nettalk_long

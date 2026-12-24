@@ -10965,7 +10965,8 @@ if(FOREVER95_GUI)
     # console window, our ring-3 DLLs and the hosts of DOS and 16-bit programs.
     # c.img is a blank C: but for the folders INIT keeps the registry and the
     # INI files in, and the system sounds. Nothing in it comes from local/: the
-    # programs are the person's own.
+    # programs are the person's own, but for the two of ours in programs/ that
+    # try the network.
     if(FOREVER95_WIN95_ASSETS)
         forever95_refuse_release(qemu "${FOREVER95_RELEASE_NOT_SHARED}")
     else()
@@ -11013,6 +11014,8 @@ if(FOREVER95_GUI)
                      "run-kvm.sh=${CMAKE_SOURCE_DIR}/tools/release/run-kvm.sh"
             FILES "boot/forever95.elf=$<TARGET_FILE:forever95.elf>" ${qemu_boot}
                   "boot/MODULES.TXT=${qemu_module_list}" "c.img=${qemu_ide_disk}"
+                  "programs/ANSWER.EXE=${FOREVER95_ANSWER_PROGRAM}"
+                  "programs/FETCH.EXE=${FOREVER95_FETCH_PROGRAM}"
                   "NOTICES.txt=${FOREVER95_NOTICES}"
             TEXTS "README.txt=${CMAKE_SOURCE_DIR}/tools/release/qemu/README.txt"
             TARGETS forever95.elf)
@@ -27370,6 +27373,57 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "USER_EXCEPTION:"
             "PANIC:")
+
+    # FETCH.EXE, a program of ours, through all of it on the runtime kernel: a
+    # name looked up, a page asked for and received, on the small network of
+    # tools/net_peer.py; a name there is none of; and the page once more with
+    # others on that network who talk all the time, as INIT's shell, since such a
+    # machine never comes to rest by itself. tools.net_try has it and ANSWER.EXE
+    # on a real network.
+    set(fetch_page
+        "APP_STDOUT: www.test.example is 192.0.2.7${FOREVER95_CR}"
+        "APP_STDOUT: connected to port 80, which answers:${FOREVER95_CR}"
+        "APP_STDOUT: | HTTP/1.0 200 OK${FOREVER95_CR}"
+        "APP_STDOUT: |${FOREVER95_CR}"
+        "APP_STDOUT: | <body>Fetched by its name.</body></html>${FOREVER95_CR}"
+        " bytes in ")
+    forever95_add_runtime_test(
+        NAME winsock.fetch
+        APP "${FOREVER95_FETCH_PROGRAM}"
+        ARGS "http://www.test.example/"
+        LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}"
+        SYSTEM network
+        NET peer
+        LABELS "dll;net;runtime;winsock;win32"
+        TIMEOUT 30
+        EXPECT ${fetch_page} "APP_EXIT: 0"
+        REJECT "the network stack" "DLL_STUB:" "APP: fault" "USER_EXCEPTION:" "PANIC:")
+    forever95_add_runtime_test(
+        NAME winsock.fetch_nobody
+        APP "${FOREVER95_FETCH_PROGRAM}"
+        ARGS "nobody.test.example"
+        LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}"
+        SYSTEM network
+        NET peer
+        LABELS "dll;net;runtime;winsock;win32"
+        TIMEOUT 30
+        EXPECT
+            "APP_STDOUT: nobody.test.example: no name server knows it, or none answers${FOREVER95_CR}"
+            "APP_EXIT: 1"
+        REJECT "connected" "DLL_STUB:" "APP: fault" "USER_EXCEPTION:" "PANIC:")
+    forever95_add_runtime_test(
+        NAME winsock.fetch_busy
+        INIT
+        SHELL "${FOREVER95_FETCH_PROGRAM}"
+        SHELL_ARGS "http://www.test.example/"
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}"
+        SYSTEM network
+        NET busy
+        LABELS "dll;net;runtime;winsock;win32"
+        TIMEOUT 30
+        EXPECT ${fetch_page} "INIT: FETCH.EXE ended, exit code 0" "APP_EXIT: 0"
+        REJECT "the network stack" "DLL_STUB:" "APP: fault" "USER_EXCEPTION:" "PANIC:")
 
     # A PC without a network card (ADR-706): the driver and the network process
     # have left, and init starts that one again, alone, for the first program

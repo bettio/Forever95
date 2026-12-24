@@ -8,7 +8,7 @@
 
 Its two commands, each in a machine of its own: a page fetched from a web
 server started here, which the machine finds at the address QEMU gives this
-computer; and two callers answered, one after the other, before Ctrl+C. And
+computer; and callers answered, two at the same time among them, before Ctrl+C. And
 the first try in a tree that has nothing built yet, with a cmake that is
 played here.
 """
@@ -106,7 +106,7 @@ def check_first_try(folder):
     cmake = os.path.join(tools, "cmake")
     with open(cmake, "w", encoding="utf-8") as fake:
         fake.write(f'#!/bin/sh\necho "$*" >> {asked}\n[ -z "$FAIL" ] || exit 1\n'
-                   f'for f in forever95.elf systems/nettry components/boot; do\n'
+                   f'for f in forever95.elf systems/network components/boot programs; do\n'
                    f'mkdir -p "$(dirname {tree}/$f)" && ln -s {BUILD}/$f {tree}/$f; done\n')
     os.chmod(cmake, 0o755)
     path = {"PATH": f"{tools}:{os.environ['PATH']}", "TREE": tree}
@@ -157,9 +157,26 @@ def check_answer(folder):
         expect("which is shown here too",
                f"    {words}\n    {words} {words}\n" in said and "has left" in said, said)
 
+    def call_together():
+        """Two callers at the same time, the first of whom speaks last."""
+        with (socket.create_connection(("127.0.0.1", port), timeout=SECONDS) as first,
+              socket.create_connection(("127.0.0.1", port), timeout=SECONDS) as second,
+              first.makefile("r", newline="") as to_first,
+              second.makefile("r", newline="") as to_second):
+            greeted = [heard.readline() for heard in (to_first, to_second)]
+            second.sendall(b"second\n")
+            answered = to_second.readline()
+            first.sendall(b"first\n")
+            expect("two callers at the same time each have an answer of their own",
+                   all(line.startswith("This is Forever95.") for line in greeted)
+                   and answered == "second\n" and to_first.readline() == "first\n", greeted)
+        said = until("waiting for a call")
+        expect("and both have left", said.count("has left") == 2, said)
+
     said = until("waiting for a call")
     try:
         call("ciao")
+        call_together()
         call("again")
     except OSError as error:
         expect(f"a call is taken: {error}", False, said)
