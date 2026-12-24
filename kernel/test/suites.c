@@ -301,6 +301,8 @@
 #define GUI_TRAY_ICONS_SUITE "gui.tray_icons"
 #define GUI_MIN_RECT_SUITE "gui.min_rect"
 #define GUI_SWITCH_KEYS_SUITE "gui.switch_keys"
+#define GUI_WINDOWS_KEY_SUITE "gui.windows_key"
+#define GUI_WINDOWS_KEY_EXCLUSIVE_SUITE "gui.windows_key_exclusive"
 #define GUI_INPUT_IDLE_SUITE "gui.input_idle"
 #define GUI_BUTTON_PICTURE_SUITE "gui.button_picture"
 #define GUI_TASK_MENU_SUITE "gui.task_menu"
@@ -8246,6 +8248,30 @@ static void run_switch_keys_checks(const SuiteContext *context)
 
     run_self_checking_application(context, switch_checks,
                                   sizeof(switch_checks) / sizeof(switch_checks[0]));
+}
+
+static void run_windows_key_checks(const SuiteContext *context)
+{
+    static const AppCheck key_checks[] = {
+        {"windows_key_alone", APP_WINDOWS_KEY_ALONE},
+        {"windows_key_held", APP_WINDOWS_KEY_HELD},
+        {"windows_key_with", APP_WINDOWS_KEY_WITH},
+        {"windows_key_after", APP_WINDOWS_KEY_AFTER},
+        {"windows_key_hot", APP_WINDOWS_KEY_HOT},
+        {"windows_key_switching", APP_WINDOWS_KEY_SWITCHING},
+    };
+
+    run_self_checking_application(context, key_checks, sizeof(key_checks) / sizeof(key_checks[0]));
+}
+
+static void run_windows_key_exclusive_checks(const SuiteContext *context)
+{
+    static const AppCheck key_checks[] = {
+        {"windows_key_exclusive", APP_WINDOWS_KEY_EXCLUSIVE},
+        {"windows_key_back", APP_WINDOWS_KEY_BACK},
+    };
+
+    run_self_checking_application(context, key_checks, sizeof(key_checks) / sizeof(key_checks[0]));
 }
 
 static void run_min_rect_checks(const SuiteContext *context)
@@ -16775,6 +16801,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_min_rect_checks(context);
     } else if (strcmp(name, GUI_SWITCH_KEYS_SUITE) == 0) {
         run_switch_keys_checks(context);
+    } else if (strcmp(name, GUI_WINDOWS_KEY_SUITE) == 0) {
+        run_windows_key_checks(context);
+    } else if (strcmp(name, GUI_WINDOWS_KEY_EXCLUSIVE_SUITE) == 0) {
+        run_windows_key_exclusive_checks(context);
     } else if (strcmp(name, GUI_INPUT_IDLE_SUITE) == 0) {
         run_input_idle_checks(context);
     } else if (strcmp(name, GUI_BUTTON_PICTURE_SUITE) == 0) {

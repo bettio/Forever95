@@ -57,6 +57,8 @@ typedef struct User32Switch
     bool alt_used;
     /* Ctrl+Esc's Esc comes up as WM_SYSKEYUP. */
     bool escape_up_system;
+    /* A Windows key is down, and nothing has come from another key since. */
+    bool windows_key_alone;
     /* Activated by the thread that delivered Alt's release, as it next looks. */
     uint32_t activate;
     uint32_t activate_tid;
@@ -1401,6 +1403,9 @@ void user32_exclusive_deactivated(uint32_t tid);
 void user32_exclusive_window_gone(uint32_t hwnd);
 void user32_exclusive_process_gone(uint32_t pid);
 
+/** @brief Whether a program shows a screen of its own instead of the desktop */
+bool user32_exclusive_held(void);
+
 /**
  * @brief Maximize a window as its caption's button would: a child in its parent's client
  */
@@ -1983,6 +1988,9 @@ bool user32_switch_key(const GuiCall *call, MSG *message);
  * @return false when nothing would be delivered for it
  */
 bool user32_switch_look(MSG *message);
+
+/** @brief A hot key was pressed, which no thread takes: a Windows key held is not alone */
+void user32_switch_hot_key(void);
 
 /** @brief Activate the window Alt+Tab chose, if this thread delivered Alt's release */
 void user32_switch_settle(const GuiCall *call);

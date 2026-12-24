@@ -24803,6 +24803,57 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A Windows key by itself opens the task list as Ctrl+Esc does; with another
+    # key in between, or while a program shows a screen of its own, it does not.
+    forever95_build_pe_fixture(
+        NAME app_gui_windows_key
+        SOURCE app_gui_windows_key.c
+        DEF kernel32_gui_windows_key.def
+        LIBRARIES user32_gui_windows_key.def shell32_gui_shell_hook.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_windows_key_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.windows_key
+        ALSO_CPU 486
+        APP "${gui_windows_key_fixture}"
+        LABELS "gui;input"
+        EXPECT
+            "TEST_BEGIN: gui.windows_key"
+            "CHECK: windows_key_alone PASS"
+            "CHECK: windows_key_held PASS"
+            "CHECK: windows_key_with PASS"
+            "CHECK: windows_key_after PASS"
+            "CHECK: windows_key_hot PASS"
+            "CHECK: windows_key_switching PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME gui.windows_key_exclusive
+        APP "${gui_windows_key_fixture}"
+        ARGS "/exclusive"
+        SYSTEM display
+        COMMAND_LINE "display gui.windows_key_exclusive"
+        LABELS "gui;input"
+        TIMEOUT 30
+        EXPECT
+            "TEST_BEGIN: gui.windows_key_exclusive"
+            "CHECK: windows_key_exclusive PASS"
+            "CHECK: windows_key_back PASS"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # HSHELL_GETMINRECT sent to a task list on another thread at minimize and
     # restore, and the zoom to the button it writes (ADR-216).
     forever95_build_pe_fixture(

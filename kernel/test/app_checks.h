@@ -2733,6 +2733,16 @@
 #define APP_SWITCH_HIDDEN_OWNER 0x4000
 #define APP_SWITCH_HIDDEN_ACTIVE 0x8000
 
+/* gui.windows_key and gui.windows_key_exclusive: a Windows key alone, with others and kept. */
+#define APP_WINDOWS_KEY_ALONE 0x0001
+#define APP_WINDOWS_KEY_HELD 0x0002
+#define APP_WINDOWS_KEY_WITH 0x0004
+#define APP_WINDOWS_KEY_AFTER 0x0008
+#define APP_WINDOWS_KEY_HOT 0x0010
+#define APP_WINDOWS_KEY_SWITCHING 0x0020
+#define APP_WINDOWS_KEY_EXCLUSIVE 0x0001
+#define APP_WINDOWS_KEY_BACK 0x0002
+
 /* gui.input_idle, one bit per check of WaitForInputIdle and VkKeyScanA. */
 #define APP_INPUT_IDLE_WAITED 0x0001
 #define APP_INPUT_IDLE_BAD_HANDLE 0x0002

@@ -206,6 +206,7 @@ static void route_key(const InputEvent *event)
     }
     if (event->u.key.pressed != 0 && user32_hot_key_pressed(stroke.vk)) {
         gui_keyboard_take(&state->keyboard, stroke.vk);
+        user32_switch_hot_key();
         return;
     }
 

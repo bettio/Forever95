@@ -518,6 +518,11 @@ void user32_exclusive_deactivated(uint32_t tid)
     settle_later();
 }
 
+bool user32_exclusive_held(void)
+{
+    return exclusive.held;
+}
+
 void user32_exclusive_window_gone(uint32_t hwnd)
 {
     if (hwnd != 0 && hwnd == exclusive.hwnd) {

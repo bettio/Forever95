@@ -7,10 +7,10 @@
 /*
  * The switching keys (ADR-218), as run 9's Q84SWCH measured them under
  * Program Manager and Q84HOOK under a taskbar shell: Alt+Tab's box, Alt+Esc
- * and Ctrl+Esc. Each key is acted on where the thread that takes it
- * retrieves it, the active window's, one press at a time: a program that
- * peeks for its messages switches as one that waits for them does, and
- * nothing waits in a loop of its own.
+ * and Ctrl+Esc, and a Windows key by itself, which does as Ctrl+Esc does.
+ * Each key is acted on where the thread that takes it retrieves it, the active
+ * window's, one press at a time: a program that peeks for its messages switches
+ * as one that waits for them does, and nothing waits in a loop of its own.
  */
 
 #include "user32.h"
@@ -408,17 +408,16 @@ static void alt_escape(const GuiCall *call)
 }
 
 /*
- * Ctrl+Esc: with minimized windows hidden, the task list registered with
- * RegisterShellHook is posted HSHELL_TASKMAN and nothing starts; with them
- * hidden and no task list, nothing happens; otherwise TASKMAN starts
- * (Q84HOOK 68-77, 102-110; Q84SWCH ctrlesc). HSHELL_TASKMAN's lParam was a
- * window not identified (PROVISIONAL: 0 here).
+ * What Ctrl+Esc brings up: with minimized windows hidden, the task list
+ * registered with RegisterShellHook is posted HSHELL_TASKMAN and nothing
+ * starts; with them hidden and no task list, nothing happens; otherwise
+ * TASKMAN starts (Q84HOOK 68-77, 102-110; Q84SWCH ctrlesc). HSHELL_TASKMAN's
+ * lParam was a window not identified (PROVISIONAL: 0 here).
  */
-static void control_escape(void)
+static void show_task_list(void)
 {
     User32Desktop *state = user32_desktop();
 
-    switching()->escape_up_system = true;
     if ((state->minimized_arrange & USER32_ARW_HIDE) != 0) {
         uint32_t task_list = gui_shell_hooks_nth(&state->shell_hooks, GUI_SHELL_TASKMAN, 0);
 
@@ -439,10 +438,16 @@ typedef enum
     SwitchCloseBox,
     SwitchAltEscape,
     SwitchControlEscape,
+    SwitchWindowsKey,
     SwitchReleaseKept,
     SwitchEscapeUp,
     SwitchAltUp
 } switch_key_t;
+
+static bool is_windows_key(uint32_t vk)
+{
+    return vk == VK_LWIN || vk == VK_RWIN;
+}
 
 static switch_key_t key_of(const MSG *message)
 {
@@ -470,6 +475,13 @@ static switch_key_t key_of(const MSG *message)
     }
     if (vk == VK_ESCAPE && down && control && !alt) {
         return SwitchControlEscape;
+    }
+    /*
+     * A Windows key pressed and released with no other key's press or release in
+     * between, its release never delivered (PROVISIONAL).
+     */
+    if (is_windows_key(vk) && !down && state->windows_key_alone) {
+        return SwitchWindowsKey;
     }
     /* Ctrl+Esc's Esc comes up as a system key (Q84SWCH ctrlesc 02). */
     if (vk == VK_ESCAPE && !down && state->escape_up_system) {
@@ -516,6 +528,7 @@ bool user32_switch_look(MSG *message)
     case SwitchCloseBox:
     case SwitchAltEscape:
     case SwitchControlEscape:
+    case SwitchWindowsKey:
     case SwitchReleaseKept:
         break;
     }
@@ -523,11 +536,33 @@ bool user32_switch_look(MSG *message)
     return false;
 }
 
+void user32_switch_hot_key(void)
+{
+    switching()->windows_key_alone = false;
+}
+
+/*
+ * As Ctrl+Esc, Alt+Tab's box gone first, but nothing while a program shows a
+ * screen mode of its own (PROVISIONAL).
+ */
+static void windows_key(void)
+{
+    if (switching()->open) {
+        close_box();
+    }
+    if (!user32_exclusive_held()) {
+        show_task_list();
+    }
+}
+
 bool user32_switch_key(const GuiCall *call, MSG *message)
 {
     switch_key_t key = key_of(message);
     bool delivered = user32_switch_look(message);
 
+    switching()->windows_key_alone =
+        is_windows_key(message->wParam) &&
+        (message->message == WM_KEYDOWN || message->message == WM_SYSKEYDOWN);
     switch (key) {
     case SwitchTab:
         tab(call, key_down(VK_SHIFT));
@@ -539,7 +574,11 @@ bool user32_switch_key(const GuiCall *call, MSG *message)
         alt_escape(call);
         break;
     case SwitchControlEscape:
-        control_escape();
+        switching()->escape_up_system = true;
+        show_task_list();
+        break;
+    case SwitchWindowsKey:
+        windows_key();
         break;
     case SwitchEscapeUp:
         switching()->escape_up_system = false;
