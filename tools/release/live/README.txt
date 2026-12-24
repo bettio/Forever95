@@ -45,6 +45,8 @@ The network
   reaches what this computer reaches, and nobody reaches the PC. Forever95 gets
   an address there as it starts, and serial.log says which:
     tcpip: address 10.0.2.15/24 by DHCP, gateway 10.0.2.2, names from 10.0.2.3
+  The card is an RTL8139, the one kind Forever95 knows. VirtualBox has none of
+  that kind, so there the PC is on no network.
   Programs use it through WSOCK32.DLL, which is Winsock 1.1's, as Windows 95
   has it. Three of our own are in C:\WINDOWS, to try it with from Start > Run:
     ping -t 10.0.2.2           asks this computer, as the PC sees it, for
