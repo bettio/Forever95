@@ -128,6 +128,7 @@ typedef struct
 
 __declspec(dllimport) void WINAPI GlobalMemoryStatus(MEMORYSTATUS *lpBuffer);
 __declspec(dllimport) BOOL WINAPI AllocConsole(void);
+__declspec(dllimport) BOOL WINAPI FreeConsole(void);
 __declspec(dllimport) DWORD WINAPI GetFileType(HANDLE hFile);
 
 #define FILE_TYPE_CHAR 2

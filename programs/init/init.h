@@ -192,9 +192,69 @@ void keep_shut_down(void);
 void log_view_start(void);
 
 /**
+ * @brief Open a console in place of the hidden one the boot gave init, and
+ *        show the kernel log in it from the boot's first line; its window
+ *        comes up later (ADR-800)
+ *
+ * @return FALSE where no console can be opened; TRUE for one shown already
+ */
+BOOL log_view_open(void);
+
+/**
+ * @brief Whether the kernel log's console has its window on the screen
+ */
+BOOL log_view_shown(void);
+
+/**
+ * @brief Wait, some seconds at most, until it has
+ */
+void log_view_wait(void);
+
+/**
  * @brief The console's window once it is shown, or 0 when there is none
  */
 HWND log_view_window(void);
+
+/**
+ * @brief Show the boot window with a bar of @p steps steps, where the boot
+ *        hides init's console (ADR-800)
+ *
+ * Where it does not, and while the messages are on the screen, no window is
+ * shown, and the calls below do nothing. Where the window cannot be made, the
+ * messages are opened.
+ */
+void progress_open(DWORD steps);
+
+/**
+ * @brief Whether the boot hides init's console, so that init asks in boxes
+ */
+BOOL progress_wanted(void);
+
+/**
+ * @brief The next step begins, called @p line; the bar has those before it as done
+ */
+void progress_step(const char *line);
+
+/**
+ * @brief The step that has begun goes on as @p line
+ */
+void progress_line(const char *line);
+
+/**
+ * @brief The step's trouble, for as long as a box asks what to do about it
+ */
+void progress_failed(const char *line);
+
+/**
+ * @brief The boot window, to own a box of init's, or 0
+ */
+HWND progress_window(void);
+
+/**
+ * @brief Close the window, now or, for a shell that is not up yet, once
+ *        another window has the foreground
+ */
+void progress_leave(BOOL shell_is_up);
 
 /**
  * @brief Ask, in a dialog box over the console's window, about a drive init could not mount
@@ -203,6 +263,16 @@ HWND log_view_window(void);
  * where no dialog can be shown, as without a window system
  */
 char dialog_ask_mount(char letter, DWORD error);
+
+/**
+ * @brief Ask, in a dialog box, what comes after a shell that ended by itself,
+ *        or without one, as @p text says
+ *
+ * @param restart Whether there is a shell to start again
+ * @return 'R' to start it again, 'M' to see the messages, which is no answer
+ * where they are on the screen, 'S' to shut down, or 0 where no dialog can be shown
+ */
+char dialog_ask_shell(const char *text, BOOL restart);
 
 /**
  * @brief Cover the screen with one line saying that the computer can be turned

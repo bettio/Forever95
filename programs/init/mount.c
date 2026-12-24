@@ -92,10 +92,26 @@ static char ask(HANDLE input, char letter, DWORD error)
     return answer;
 }
 
+/* A drive as the boot window has it: being read, or not to be read. */
+static void show_drive(char letter, const char *before, const char *after,
+                       void (*show)(const char *line))
+{
+    char line[INIT_LINE_SIZE];
+    char drive[3];
+
+    drive[0] = letter;
+    drive[1] = ':';
+    drive[2] = '\0';
+    text_append(line, text_append(line, text_append(line, 0, before), drive), after);
+    show(line);
+}
+
 BOOL mount_drives(HANDLE input, BOOL may_ask)
 {
     for (char letter = 'A'; letter <= 'Z'; letter++) {
         for (;;) {
+            show_drive(letter, "Reading drive ", "", progress_line);
+
             DWORD error = init_mount(letter);
 
             if (error == ERROR_INVALID_DRIVE) {
@@ -107,6 +123,7 @@ BOOL mount_drives(HANDLE input, BOOL may_ask)
                 break;
             }
             say_drive_error(letter, " could not be mounted, error ", error);
+            show_drive(letter, "Drive ", " could not be read", progress_failed);
 
             char answer = may_ask ? ask(input, letter, error) : ANSWER_CONTINUE;
 

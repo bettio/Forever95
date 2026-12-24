@@ -1,0 +1,3 @@
+# The boot window has gone, and the keyboard is the shell's.
+down k
+up k

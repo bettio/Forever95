@@ -6,11 +6,28 @@
 # runs. A windowed one is built only where there is a window system to run it.
 
 # INIT.EXE, the runtime kernel's first program when a boot holds it (ADR-174).
+# Its BITMAP 1 is the ribbon its boot window shows (ADR-800), drawn from the
+# master at the window's own size on the white behind it.
+set(init_made "${CMAKE_BINARY_DIR}/programs/init")
+set(init_ribbon "${init_made}/ribbon.bmp")
+set(ribbon_master "${CMAKE_SOURCE_DIR}/branding/svg/forever95.svg")
+add_custom_command(
+    OUTPUT "${init_ribbon}"
+    COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/ribbon_bitmap.py"
+            --master "${ribbon_master}" --width 144 --ground FFFFFF --out "${init_ribbon}"
+    DEPENDS "${CMAKE_SOURCE_DIR}/tools/ribbon_bitmap.py" "${ribbon_master}"
+    COMMENT "Drawing the boot window's ribbon"
+    VERBATIM)
+set(init_resources "${init_made}/init.rc")
+forever95_write_if_changed("${init_resources}" "1 BITMAP \"${init_ribbon}\"\n")
 forever95_build_program(
     NAME INIT.EXE
     DIRECTORY init
     CONSOLE
-    SOURCES init.c calls.c dialog.c farewell.c hive.c keep.c keys.c log.c mount.c network.c supervise.c text.c
+    SOURCES init.c calls.c dialog.c farewell.c hive.c keep.c keys.c log.c mount.c network.c
+            progress.c supervise.c text.c
+    RESOURCES "${init_resources}"
+    RESOURCE_INPUTS "${init_ribbon}"
     IMPORTS kernel32.def advapi32.def
     INCLUDES "${CMAKE_SOURCE_DIR}/components/include"
     HEADERS "${CMAKE_SOURCE_DIR}/components/include/forever95/registry_records.h"

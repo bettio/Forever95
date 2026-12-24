@@ -12,9 +12,13 @@
  * boot's first line, and the line init logged as it started this program, once
  * its log thread has caught up. It reads it through a copy of the handle that
  * init itself writes to. Init's window is already shown as it starts, since
- * init waits for it, so that the shell's own window comes up in front. It
- * reports what it found in its exit status (ADR-029), which init logs: 0 when
- * all held.
+ * init waits for it, so that the shell's own window comes up in front, and no
+ * boot window is beside it. It reports what it found in its exit status
+ * (ADR-029), which init logs: 0 when all held.
+ *
+ * Built with AFTER_ESC, for a boot that shows its window and no messages
+ * (ADR-800), it is a windowed program, which has no console of its own and
+ * which init waits for. The console it looks for is the one Esc opens there.
  */
 
 #include "app_support.h"
@@ -36,6 +40,7 @@
 #define FAIL_START_LINE 0x04UL
 #define FAIL_NO_WINDOW 0x08UL
 #define FAIL_SHARED 0x10UL
+#define FAIL_BOOT_WINDOW 0x20UL
 
 #define PROCESS_DUP_HANDLE 0x0040UL
 #define DUPLICATE_SAME_ACCESS 0x0002UL
@@ -148,8 +153,27 @@ static void *init_console(void)
     return INVALID_HANDLE;
 }
 
+#ifdef AFTER_ESC
+/* The messages come up while this runs, and the boot window goes once they are there. */
+static void wait_for_messages(void)
+{
+    for (unsigned long tries = 0; tries < TRIES; tries++) {
+        void *window = FindWindowA("tty", "Forever95");
+
+        if (window != 0 && IsWindowVisible(window) && FindWindowA("Forever95Boot", 0) == 0) {
+            break;
+        }
+        Sleep(TRY_MS);
+    }
+}
+#endif
+
 void mainCRTStartup(void)
 {
+#ifdef AFTER_ESC
+    wait_for_messages();
+#endif
+
     void *own = CreateFileA("CONOUT$", GENERIC_READ | GENERIC_WRITE,
                             FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
     void *window = FindWindowA("tty", "Forever95");
@@ -159,15 +183,24 @@ void mainCRTStartup(void)
     if (window == 0 || !IsWindowVisible(window)) {
         failures |= FAIL_NO_WINDOW;
     }
+    if (FindWindowA("Forever95Boot", 0) != 0) {
+        failures |= FAIL_BOOT_WINDOW;
+    }
 
     void *output = init_console();
 
     if (output == INVALID_HANDLE) {
         ExitProcess(failures | FAIL_NO_CONSOLE);
     }
+#ifndef AFTER_ESC
     if (own == INVALID_HANDLE || row_is(own, 0, BOOT_LINE)) {
         failures |= FAIL_SHARED;
     }
+#else
+    if (own != INVALID_HANDLE) {
+        failures |= FAIL_SHARED;
+    }
+#endif
 
     /* Init's log thread writes when the scheduler lets it, perhaps after this starts. */
     while (!any_row_is(output, START_LINE) && tries < TRIES) {

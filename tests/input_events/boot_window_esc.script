@@ -1,0 +1,9 @@
+# The shell has just been started and is not waiting for input, so the boot
+# window is still in front: Esc opens the messages. The shell ends once it has
+# read them, and S answers the box about it.
+wait 500
+down esc
+up esc
+wait 3000
+down s
+up s

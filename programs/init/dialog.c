@@ -9,12 +9,13 @@
  */
 
 /*
- * The question init asks about a drive it could not mount, as a dialog box
- * over its console window where there is a window system (ADR-183): Retry,
- * Continue or Shut down. The template is made here, in memory, since the
- * text names the drive and the error; USER32 is loaded only here and in the
- * log's view, so a kernel without a window system runs the same INIT.EXE
- * and asks in the console instead.
+ * What init asks, as dialog boxes over its console window or the boot's where
+ * there is a window system: about a drive it could not mount (ADR-183), and
+ * about a shell that ended by itself, which a boot that shows its messages
+ * asks in the console (ADR-800). The template is made here, in memory, since
+ * the text names the drive or the shell; USER32 is loaded only here and in
+ * init's other windows, so a kernel without a window system runs the same
+ * INIT.EXE and asks in the console instead.
  */
 
 #include "init.h"
@@ -48,12 +49,30 @@ typedef BOOL(WINAPI *EndDialogProcedure)(HWND hDlg, int nResult);
 #define IDCANCEL 2
 #define ID_SHUT_DOWN 3
 #define IDRETRY 4
+#define ID_MESSAGES 5
 #define ID_TEXT 0xFFFF
 
 /* Room for the header and four items, each with its text: words, aligned for DWORDs. */
 #define TEMPLATE_DWORDS 160
 
+/* The box and its buttons, in dialog units; the buttons are in its middle. */
+#define BOX_WIDTH 186
+#define BOX_HEIGHT 52
+#define BUTTON_WIDTH 50
+#define BUTTON_STEP 58
+#define BUTTONS_MOST 3
+
+typedef struct
+{
+    int id;
+    /* What the question's caller hears of it. */
+    char answer;
+    const char *label;
+} BoxButton;
+
 static EndDialogProcedure end_dialog;
+static const BoxButton *box_buttons;
+static int box_button_count;
 
 static WORD *put_word(WORD *at, WORD value)
 {
@@ -100,18 +119,32 @@ static WORD *put_item(WORD *at, const WORD *base, DWORD style, WORD x, WORD y, W
     return put_word(at, 0);
 }
 
+/* A question without a Cancel needs an answer: its box has no way to be closed. */
+static BOOL may_be_closed(void)
+{
+    for (int index = 0; index < box_button_count; index++) {
+        if (box_buttons[index].id == IDCANCEL) {
+            return TRUE;
+        }
+    }
+
+    return FALSE;
+}
+
 static void make_template(DWORD *buffer, const char *text)
 {
     WORD *base = (WORD *) buffer;
     WORD *at = base;
+    int x = (BOX_WIDTH + BUTTON_STEP - BUTTON_WIDTH - box_button_count * BUTTON_STEP) / 2;
 
-    at = put_dword(at, WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME | DS_CENTER | DS_SETFONT);
+    at = put_dword(at, WS_POPUP | WS_CAPTION | (may_be_closed() ? WS_SYSMENU : 0) | DS_MODALFRAME |
+                           DS_CENTER | DS_SETFONT);
     at = put_dword(at, 0);
-    at = put_word(at, 4);
+    at = put_word(at, (WORD) (1 + box_button_count));
     at = put_word(at, 0);
     at = put_word(at, 0);
-    at = put_word(at, 186);
-    at = put_word(at, 52);
+    at = put_word(at, BOX_WIDTH);
+    at = put_word(at, BOX_HEIGHT);
     /* No menu, the dialog's own class, the title, and the font. */
     at = put_word(at, 0);
     at = put_word(at, 0);
@@ -119,12 +152,11 @@ static void make_template(DWORD *buffer, const char *text)
     at = put_word(at, 8);
     at = put_text(at, "MS Sans Serif");
     at = put_item(at, base, SS_LEFT, 10, 10, 166, 10, ID_TEXT, CLASS_STATIC, text);
-    at = put_item(at, base, WS_TABSTOP | BS_DEFPUSHBUTTON, 10, 30, 50, 14, IDRETRY, CLASS_BUTTON,
-                  "&Retry");
-    at = put_item(at, base, WS_TABSTOP | BS_PUSHBUTTON, 68, 30, 50, 14, IDCANCEL, CLASS_BUTTON,
-                  "&Continue");
-    put_item(at, base, WS_TABSTOP | BS_PUSHBUTTON, 126, 30, 50, 14, ID_SHUT_DOWN, CLASS_BUTTON,
-             "&Shut down");
+    for (int index = 0; index < box_button_count; index++) {
+        at = put_item(at, base, WS_TABSTOP | (index == 0 ? BS_DEFPUSHBUTTON : BS_PUSHBUTTON),
+                      (WORD) (x + index * BUTTON_STEP), 30, BUTTON_WIDTH, 14,
+                      (WORD) box_buttons[index].id, CLASS_BUTTON, box_buttons[index].label);
+    }
 }
 
 static BOOL WINAPI answer_procedure(HWND dialog, UINT message, WPARAM wParam, LPARAM lParam)
@@ -137,21 +169,21 @@ static BOOL WINAPI answer_procedure(HWND dialog, UINT message, WPARAM wParam, LP
     if (message == WM_COMMAND) {
         int id = (int) (wParam & 0xFFFF);
 
-        if (id == IDRETRY || id == IDCANCEL || id == ID_SHUT_DOWN) {
-            end_dialog(dialog, id);
-            return TRUE;
+        for (int index = 0; index < box_button_count; index++) {
+            if (box_buttons[index].id == id) {
+                end_dialog(dialog, id);
+                return TRUE;
+            }
         }
     }
 
     return FALSE;
 }
 
-char dialog_ask_mount(char letter, DWORD error)
+/* The answer of the button that was pressed, or 0 where no box can be shown. */
+static char ask_in_box(const char *text, const BoxButton *buttons, int count)
 {
     static DWORD buffer[TEMPLATE_DWORDS];
-    char text[INIT_LINE_SIZE];
-    char drive[3];
-    DWORD length = 0;
     HINSTANCE user32 = LoadLibraryA("USER32.DLL");
 
     if (user32 == 0) {
@@ -166,6 +198,31 @@ char dialog_ask_mount(char letter, DWORD error)
         return 0;
     }
 
+    box_buttons = buttons;
+    box_button_count = count;
+    make_template(buffer, text);
+
+    HWND owner = log_view_shown() ? log_view_window() : progress_window();
+    int pressed = dialog_box(GetModuleHandleA(0), buffer, owner, answer_procedure, 0);
+
+    for (int index = 0; index < count; index++) {
+        if (buttons[index].id == pressed) {
+            return buttons[index].answer;
+        }
+    }
+
+    return 0;
+}
+
+char dialog_ask_mount(char letter, DWORD error)
+{
+    static const BoxButton buttons[] = {{IDRETRY, 'R', "&Retry"},
+                                        {IDCANCEL, 'C', "&Continue"},
+                                        {ID_SHUT_DOWN, 'S', "&Shut down"}};
+    char text[INIT_LINE_SIZE];
+    char drive[3];
+    DWORD length = 0;
+
     drive[0] = letter;
     drive[1] = ':';
     drive[2] = '\0';
@@ -173,16 +230,25 @@ char dialog_ask_mount(char letter, DWORD error)
     length = text_append(text, length, " could not be mounted, error ");
     length = text_append_decimal(text, length, error);
     text_append(text, length, ".");
-    make_template(buffer, text);
 
-    switch (dialog_box(GetModuleHandleA(0), buffer, log_view_window(), answer_procedure, 0)) {
-    case IDRETRY:
-        return 'R';
-    case IDCANCEL:
-        return 'C';
-    case ID_SHUT_DOWN:
-        return 'S';
-    default:
-        return 0;
+    return ask_in_box(text, buttons, sizeof(buttons) / sizeof(buttons[0]));
+}
+
+char dialog_ask_shell(const char *text, BOOL restart)
+{
+    static const BoxButton restart_button = {IDRETRY, 'R', "Start &again"};
+    static const BoxButton messages_button = {ID_MESSAGES, 'M', "&Messages"};
+    static const BoxButton shut_down_button = {ID_SHUT_DOWN, 'S', "&Shut down"};
+    static BoxButton buttons[BUTTONS_MOST];
+    int count = 0;
+
+    if (restart) {
+        buttons[count++] = restart_button;
     }
+    if (!log_view_shown()) {
+        buttons[count++] = messages_button;
+    }
+    buttons[count++] = shut_down_button;
+
+    return ask_in_box(text, buttons, count);
 }

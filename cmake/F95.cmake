@@ -80,7 +80,8 @@ endfunction()
 # modules a hand image's GRUB menu names, with an installed system's start
 # list (installed), and sets <var> to the files that go beside it in F95's
 # folder, each SHORT=PATH: KERNEL.ELF, then each module under its short
-# name. WORDS go on the kernel's command line, as exit=qemu for a test.
+# name. WORDS go on the kernel's command line, as exit=qemu for a test, and
+# messages, which has init show them in place of its window (ADR-800).
 function(forever95_f95_boot_set)
     cmake_parse_arguments(SET "" "DIRECTORY;WORDS;OUT_VARIABLE" "" ${ARGN})
 
@@ -186,14 +187,14 @@ endfunction()
 # forever95_f95_test_files(KIND msdos|freedos OUT_VARIABLE <var>) sets <var>
 # to F95's files as a test puts them on its copy of a BASE_ONLY disk, each
 # C:\PATH=FILE for forever95_add_f95_test's FILE: F95.COM (and on MS-DOS
-# WIN.COM, which F95 is), BOOT.TXT with exit=qemu, the kernel and the boot
+# WIN.COM, which F95 is), BOOT.TXT with a test's words, the kernel and the boot
 # modules, straight from where the build leaves them.
 function(forever95_f95_test_files)
     cmake_parse_arguments(TEST "" "KIND;OUT_VARIABLE" "" ${ARGN})
 
     get_property(f95 GLOBAL PROPERTY FOREVER95_F95_PROGRAM)
     set(directory "${CMAKE_BINARY_DIR}/disks/f95/test")
-    forever95_f95_boot_set(DIRECTORY "${directory}" WORDS exit=qemu OUT_VARIABLE pairs)
+    forever95_f95_boot_set(DIRECTORY "${directory}" WORDS "exit=qemu messages" OUT_VARIABLE pairs)
     set(files "C:\\WINDOWS\\F95.COM=${f95}"
               "C:\\WINDOWS\\SYSTEM\\F95\\BOOT.TXT=${directory}/BOOT.TXT")
     if(TEST_KIND STREQUAL "msdos")

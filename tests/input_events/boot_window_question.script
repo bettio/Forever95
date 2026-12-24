@@ -1,0 +1,12 @@
+# The shell ended, and a box asks what comes next. A starts the shell again,
+# which ends again; M opens the messages, over which the box comes back
+# without that button; S shuts down.
+wait 2000
+down a
+up a
+wait 2000
+down m
+up m
+wait 3000
+down s
+up s

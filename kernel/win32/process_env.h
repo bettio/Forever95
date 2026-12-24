@@ -71,6 +71,8 @@ typedef struct ProcessEnv
      */
     bool startup_given;
     STARTUPINFOA startup;
+    /* The boot asked for a program of its own to start with no window shown. */
+    bool start_hidden;
 } ProcessEnv;
 
 /**
@@ -149,6 +151,14 @@ const char *process_env_module_path(const ProcessEnv *env);
  */
 void process_env_give_start(ProcessEnv *env, const STARTUPINFOA *startup, const char *title,
                             const char *environment, uint32_t environment_size);
+
+/**
+ * @brief Have a program the boot starts read SW_HIDE as the way to show itself
+ *
+ * It is what a parent's STARTUPINFOA would say; whatever console the program
+ * has stays hidden until it shows one itself.
+ */
+void process_env_start_hidden(ProcessEnv *env);
 
 /**
  * @brief Fill a STARTUPINFOA as GetStartupInfoA answers it

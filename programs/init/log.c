@@ -10,7 +10,9 @@
 
 /*
  * The kernel log in init's console: a thread that waits for each new part of
- * the log and writes it there, from the boot's first line on.
+ * the log and writes it there, from the boot's first line on. The console is
+ * the one the boot shows when its command line asks for the messages, or one
+ * that init opens when they are asked for later (ADR-800).
  */
 
 #include "init.h"
@@ -39,36 +41,52 @@ static DWORD WINAPI show_log(void *output)
     }
 }
 
-/*
- * The console's window comes up in a process of its own, beside init. A
- * shell started before it is shown would end up behind it, and lose the
- * keyboard to it, so init waits until it is. USER32 is loaded only here: a
- * kernel without a window system has none, and no window to wait for.
- */
+/* Whether the log is written to a console, and that console's window once it is shown. */
+static BOOL log_shown;
 static HWND console_window;
 
-static void wait_for_window(void)
+static void start_log(HANDLE output)
 {
-    HINSTANCE user32 = LoadLibraryA("USER32.DLL");
+    DWORD id;
+
+    SetConsoleTitleA("Forever95");
+    CloseHandle(CreateThread(0, 0, show_log, output, 0, &id));
+    log_shown = TRUE;
+}
+
+/*
+ * USER32 is loaded only here: a kernel without a window system has none, and
+ * no window to look for.
+ */
+BOOL log_view_shown(void)
+{
+    HINSTANCE user32 = log_shown ? LoadLibraryA("USER32.DLL") : 0;
 
     if (user32 == 0) {
-        return;
+        return FALSE;
     }
 
     FindWindowAProcedure find = (FindWindowAProcedure) GetProcAddress(user32, "FindWindowA");
     IsWindowVisibleProcedure visible =
         (IsWindowVisibleProcedure) GetProcAddress(user32, "IsWindowVisible");
+    HWND window = find != 0 && visible != 0 ? find(CONSOLE_WINDOW_CLASS, 0) : 0;
 
-    if (find == 0 || visible == 0) {
+    console_window = window != 0 && visible(window) ? window : 0;
+
+    return console_window != 0;
+}
+
+/*
+ * The console's window comes up in a process of its own, beside init. A
+ * shell started before it is shown would end up behind it, and lose the
+ * keyboard to it, so init waits until it is.
+ */
+void log_view_wait(void)
+{
+    if (LoadLibraryA("USER32.DLL") == 0) {
         return;
     }
-    for (int tries = 0; tries < WINDOW_TRIES; tries++) {
-        HWND window = find(CONSOLE_WINDOW_CLASS, 0);
-
-        if (window != 0 && visible(window)) {
-            console_window = window;
-            return;
-        }
+    for (int tries = 0; tries < WINDOW_TRIES && !log_view_shown(); tries++) {
         Sleep(WINDOW_TRY_MS);
     }
 }
@@ -78,16 +96,40 @@ HWND log_view_window(void)
     return console_window;
 }
 
+/*
+ * The boot gave init a console it does not show, and one that has a console
+ * is refused another. Init keeps the standard handles it was started with, so
+ * the new console is not sent to the serial line, where the log goes by itself.
+ */
+BOOL log_view_open(void)
+{
+    HANDLE output;
+
+    if (log_shown) {
+        return TRUE;
+    }
+    FreeConsole();
+    if (!AllocConsole()) {
+        return FALSE;
+    }
+    output = CreateFileA("CONOUT$", GENERIC_READ | GENERIC_WRITE,
+                         FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
+    if (output == INVALID_HANDLE_VALUE) {
+        return FALSE;
+    }
+    start_log(output);
+
+    return TRUE;
+}
+
 void log_view_start(void)
 {
     HANDLE output = GetStdHandle(STD_OUTPUT_HANDLE);
     DWORD mode;
-    DWORD id;
 
     if (!GetConsoleMode(output, &mode)) {
         return;
     }
-    SetConsoleTitleA("Forever95");
-    CloseHandle(CreateThread(0, 0, show_log, output, 0, &id));
-    wait_for_window();
+    start_log(output);
+    log_view_wait();
 }

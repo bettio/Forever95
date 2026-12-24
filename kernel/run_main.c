@@ -13,6 +13,7 @@
 #include "init.h"
 #include "init_services.h"
 #include "process.h"
+#include "process_env.h"
 #include "process_report.h"
 #include "process_spawn.h"
 #include "serial.h"
@@ -35,10 +36,17 @@
 #define EXIT_QEMU_WORD "exit=qemu"
 /* F95 puts this word on the command line when it starts the kernel from DOS (ADR-450). */
 #define DOS_WORD "dos"
+/*
+ * With this word the boot shows its messages: init's console, with the kernel
+ * log, from the first line on. Without it init starts hidden, and shows a
+ * window of its own (ADR-800).
+ */
+#define MESSAGES_WORD "messages"
 #define INIT_PROGRAM_NAME "INIT.EXE"
 
 /* Too large for the kernel stack, and there is exactly one bring-up. */
 static KernelBoot boot;
+static bool messages_asked;
 
 /* Bring-up that works needs no commentary; one step that did not does. */
 static void report_failure(const char *name, bool passed)
@@ -83,6 +91,18 @@ static bool console_window_in_boot(void)
 #endif
 }
 
+/* Without a window system there is nothing init could show in its console's place. */
+static bool starts_hidden(const BootObject *init)
+{
+#ifdef CONFIG_GUI
+    return init != NULL && !messages_asked;
+#else
+    (void) init;
+
+    return false;
+#endif
+}
+
 static void run_application(void)
 {
     const BootObject *input = boot_objects_find(&boot.catalog, BOOT_INPUT_MODULE_NAME);
@@ -93,7 +113,7 @@ static void run_application(void)
     const BootObject *application = init != NULL ? init : boot_objects_application(&boot.catalog);
     process_spawn_error_t spawned = ProcessSpawnNotFound;
 
-    if (application != NULL && console_window_in_boot()) {
+    if (application != NULL && console_window_in_boot() && !starts_hidden(init)) {
         spawned = process_spawn_shown(&boot.catalog, &boot.allocator, application, input,
                                       init == NULL, &process, &load_error);
     } else if (application != NULL) {
@@ -120,6 +140,9 @@ static void run_application(void)
 
     if (init != NULL) {
         init_services_set(process_id(process));
+    }
+    if (starts_hidden(init)) {
+        process_env_start_hidden(process_env_of(process));
     }
 
     process_outcome_t outcome = process_start(process);
@@ -170,6 +193,7 @@ void kmain(uint32_t multiboot_magic, uint32_t multiboot_info_addr)
     kernel_init(multiboot_magic, multiboot_info_addr, report_failure, &boot);
     init_services_set_dos_start(
         kernel_command_has_word(multiboot_magic, multiboot_info_addr, DOS_WORD));
+    messages_asked = kernel_command_has_word(multiboot_magic, multiboot_info_addr, MESSAGES_WORD);
 
 #ifdef CONFIG_GUI
     /* A window program waits for its user here, however long that takes. */

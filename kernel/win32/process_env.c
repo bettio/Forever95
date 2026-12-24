@@ -199,6 +199,11 @@ void process_env_give_start(ProcessEnv *env, const STARTUPINFOA *startup, const 
     memcpy((void *) (uintptr_t) PARAMETERS_ENVIRONMENT, environment, environment_size);
 }
 
+void process_env_start_hidden(ProcessEnv *env)
+{
+    env->start_hidden = true;
+}
+
 void process_env_startup_info(const ProcessEnv *env, const ProcessHandles *handles,
                               STARTUPINFOA *info)
 {
@@ -220,4 +225,8 @@ void process_env_startup_info(const ProcessEnv *env, const ProcessHandles *handl
     info->hStdInput = handles->input_handle;
     info->hStdOutput = handles->output_handle;
     info->hStdError = handles->error_handle;
+    if (env->start_hidden) {
+        /* The way to show it is 0 already, which is SW_HIDE. */
+        info->dwFlags |= STARTF_USESHOWWINDOW;
+    }
 }

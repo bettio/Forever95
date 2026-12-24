@@ -242,7 +242,7 @@ function(forever95_build_boot_image)
 endfunction()
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT;SLAVE_SNAPSHOT;GUEST_TIME;FM;TEXT_SCREEN" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;CPU;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;REAL_TIME;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SCREENDUMP_AT;SOUND;SOUND_EXPECT;CD_MEDIA;NET"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT;BOOT_WINDOW;SLAVE_SNAPSHOT;GUEST_TIME;FM;TEXT_SCREEN" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;CPU;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;REAL_TIME;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SCREENDUMP_AT;SOUND;SOUND_EXPECT;CD_MEDIA;NET"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS;BOOT_EXPECT;CD;PCI_CARDS" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -262,6 +262,12 @@ function(forever95_add_qemu_test)
         if(NOT TEST_APP)
             set(TEST_APP "${FOREVER95_INIT_PROGRAM}")
         endif()
+    endif()
+    # Init shows its messages in every test of the runtime kernel with a window
+    # system, but one with BOOT_WINDOW, which has the window a release has in
+    # their place (ADR-800).
+    if(TEST_INIT AND FOREVER95_GUI AND TEST_KERNEL STREQUAL "forever95.elf" AND NOT TEST_BOOT_WINDOW)
+        string(APPEND TEST_COMMAND_LINE " messages")
     endif()
     if(TEST_SHELL)
         forever95_system_ini(system_ini "${TEST_NAME}" "${TEST_SHELL}" "${TEST_SHELL_ARGS}")
@@ -637,8 +643,9 @@ endfunction()
 # screenshot twins name c_drive, whose C: is always the RAM disk's. The image
 # and its disk belong to hand-images, outside the default build; a test that
 # boots one (forever95_add_shots_test) puts it into images. A release's image
-# names its target in PART_OF and its file in ISO (ADR-418); IDE_ONLY leaves
-# DISK's RAM disk out, for a start list with no RAM disk.
+# names its target in PART_OF and its file in ISO (ADR-418), and shows init's
+# window as it starts, where the others show its messages (ADR-800); IDE_ONLY
+# leaves DISK's RAM disk out, for a start list with no RAM disk.
 function(forever95_add_hand_image)
     cmake_parse_arguments(HAND "CONSOLE_VIEW;INIT;IDE_ONLY" "NAME;APP;ARGS;SYSTEM;DISK;ISO;PART_OF"
                           "LIBRARIES;FILES" ${ARGN})
@@ -689,13 +696,17 @@ function(forever95_add_hand_image)
         set(app_arguments " -- ${HAND_ARGS}")
     endif()
 
+    set(command_line "")
     if(NOT HAND_PART_OF)
         set(HAND_PART_OF hand-images)
+        if(HAND_INIT)
+            set(command_line messages)
+        endif()
     endif()
     forever95_build_boot_image(
         NAME "${HAND_NAME}"
         KERNEL forever95.elf
-        COMMAND_LINE ""
+        COMMAND_LINE "${command_line}"
         APP "${HAND_APP}"
         APP_NAME "${app_name}"
         APP_ARGUMENTS "${app_arguments}"

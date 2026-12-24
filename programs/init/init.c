@@ -19,7 +19,9 @@
  * which has said which (ADR-203).
  *
  * Everything it says goes into the kernel log, which is also what its console
- * shows: one record, in one order, on the screen and on the serial line.
+ * shows: one record, in one order, on the screen and on the serial line. The
+ * console is there when the boot asks for the messages, or Esc does; what a
+ * boot shows otherwise is a window with the step init is at (ADR-800).
  */
 
 #include "init.h"
@@ -37,9 +39,14 @@
 /* Room for a number of the Mouse key's, as text. */
 #define MOUSE_TEXT_SIZE 16
 
+/* The boot window's steps: the drives, the settings, the screen and the shell. */
+#define BOOT_STEPS 4U
+
 /* An answer to the question, from the keyboard or from STDIN.TXT. */
 #define ANSWER_RESTART 'R'
 #define ANSWER_SHUT_DOWN 'S'
+/* To see the log first, in a box alone. */
+#define ANSWER_MESSAGES 'M'
 
 void mainCRTStartup(void);
 
@@ -55,16 +62,18 @@ static void program_name(const char *command_line, char *name, DWORD size)
     name[length] = '\0';
 }
 
-static void say_number(const char *before, const char *name, const char *middle, DWORD number)
+/* What became of the shell, as the log has it and as the question's box says it. */
+static char shell_end[INIT_LINE_SIZE];
+
+static void say_shell_end(const char *name, const char *middle, DWORD number)
 {
-    char line[INIT_LINE_SIZE];
     DWORD length = 0;
 
-    length = text_append(line, length, before);
-    length = text_append(line, length, name);
-    length = text_append(line, length, middle);
-    length = text_append_decimal(line, length, number);
-    init_log_write(line, length);
+    length = text_append(shell_end, length, name);
+    length = text_append(shell_end, length, middle);
+    length = text_append_decimal(shell_end, length, number);
+    init_log_write(shell_end, length);
+    text_append(shell_end, length, ".");
 }
 
 static void say(const char *before, const char *name, const char *after)
@@ -111,25 +120,32 @@ static HANDLE start_mmtask(char *command_line)
 }
 
 /*
+ * The boot window goes once the shell waits for input. A shell that has not in
+ * time may still be starting, so the window stays until something else is in
+ * front of it. A boot without USER32 has no window and does not wait.
+ */
+static void wait_for_shell(HANDLE shell)
+{
+    HINSTANCE user32 = LoadLibraryA("USER32.DLL");
+    WaitForInputIdleProcedure wait =
+        user32 != 0 ? (WaitForInputIdleProcedure) GetProcAddress(user32, "WaitForInputIdle") : 0;
+
+    progress_leave(wait == 0 || wait(shell, SHELL_IDLE_MILLISECONDS) != WAIT_TIMEOUT);
+}
+
+/*
  * MMTASK.EXE, the system sounds' helper (ADR-390), started in each session
  * once its shell waits for input, as the session's end ends it with every
  * other program; the first session's plays the start-up sound (ADR-391). A
- * boot without it, as every serial one, has no system sounds, and one
- * without USER32 does not wait.
+ * boot without it, as every serial one, has no system sounds.
  */
-static void session_sounds(HANDLE shell)
+static void session_sounds(void)
 {
     static char first[] = "MMTASK.EXE /start";
     static char later[] = "MMTASK.EXE";
     static BOOL started_once;
-    HINSTANCE user32 = LoadLibraryA("USER32.DLL");
-    WaitForInputIdleProcedure wait =
-        user32 != 0 ? (WaitForInputIdleProcedure) GetProcAddress(user32, "WaitForInputIdle") : 0;
     HANDLE helper;
 
-    if (wait != 0) {
-        wait(shell, SHELL_IDLE_MILLISECONDS);
-    }
     helper = start_mmtask(started_once ? later : first);
     started_once = TRUE;
     if (helper != 0) {
@@ -155,6 +171,21 @@ static void exit_sound(void)
     }
 }
 
+/* What the boot window says of the shell: by what it brings, where that is known. */
+static void show_shell_step(const char *name, BOOL setup)
+{
+    char line[INIT_LINE_SIZE];
+
+    if (setup) {
+        progress_step("Starting Setup");
+    } else if (lstrcmpiA(name, "SHELL.EXE") == 0) {
+        progress_step("Starting the desktop");
+    } else {
+        text_append(line, text_append(line, 0, "Starting "), name);
+        progress_step(line);
+    }
+}
+
 /* Starts the shell and waits for it to end. */
 static void run_shell(char *command_line)
 {
@@ -170,15 +201,16 @@ static void run_shell(char *command_line)
     /* A console program has a window of its own: init's shows the log. */
     if (!CreateProcessA(0, command_line, 0, 0, FALSE, CREATE_NEW_CONSOLE, 0, 0, &startup,
                         &started)) {
-        say_number("", name, " could not start, error ", GetLastError());
+        say_shell_end(name, " could not start, error ", GetLastError());
         return;
     }
     CloseHandle(started.hThread);
-    session_sounds(started.hProcess);
+    wait_for_shell(started.hProcess);
+    session_sounds();
     WaitForSingleObject(started.hProcess, INFINITE);
     GetExitCodeProcess(started.hProcess, &code);
     CloseHandle(started.hProcess);
-    say_number("", name, " ended, exit code ", code);
+    say_shell_end(name, " ended, exit code ", code);
 }
 
 typedef BOOL(WINAPI *SystemParametersInfoAProcedure)(UINT uiAction, UINT uiParam, void *pvParam,
@@ -386,6 +418,30 @@ static char ask(HANDLE input, BOOL restart)
 }
 
 /*
+ * The same question in a box, where the console it would be typed into is
+ * hidden (ADR-800). The messages can be seen first; the question then stands
+ * over their window. Where no box can be shown there is nobody to ask.
+ */
+static char ask_in_boxes(const char *name, BOOL restart)
+{
+    char answer;
+
+    /* Whatever the shell came to, it is no step any more. */
+    progress_leave(TRUE);
+    do {
+        answer = dialog_ask_shell(restart ? shell_end : "There is no shell to start.", restart);
+        if (answer == ANSWER_MESSAGES && log_view_open()) {
+            log_view_wait();
+        }
+    } while (answer == ANSWER_MESSAGES);
+    if (answer == ANSWER_RESTART) {
+        say("starting ", name, " again, as asked");
+    }
+
+    return answer;
+}
+
+/*
  * Without the mark F95 starts Forever95 straight away, so a mark that
  * cannot be written is said, and the machine restarts all the same.
  */
@@ -436,6 +492,7 @@ void mainCRTStartup(void)
 
     /* Init is not to be ended from its own console. */
     SetConsoleCtrlHandler(0, TRUE);
+    progress_open(BOOT_STEPS);
     log_view_start();
     /*
      * With no drive mounted yet, SYSTEM.INI is the boot's own, whatever a
@@ -443,12 +500,15 @@ void mainCRTStartup(void)
      */
     GetPrivateProfileStringA("boot", "setup", "", shell, sizeof(shell), "SYSTEM.INI");
     setup = shell[0] != '\0';
+    progress_step("Reading the drives");
     if (!mount_drives(input, !setup)) {
         shut_down(FALSE);
     }
+    progress_step("Reading your settings");
     keep_start();
     supervise_start();
     network_start();
+    progress_step("Setting up the screen");
     restore_mode();
     restore_mouse();
     restore_wheel();
@@ -459,13 +519,15 @@ void mainCRTStartup(void)
         GetPrivateProfileStringA("boot", "shell", "", shell, sizeof(shell), "SYSTEM.INI");
     }
     program_name(shell, name, sizeof(name));
+    if (name[0] != '\0') {
+        show_shell_step(name, setup);
+    }
 
     for (;;) {
         DWORD session = INIT_SESSION_NOT_ENDED;
 
         if (shell[0] == '\0') {
             init_log_write_text("no shell in SYSTEM.INI's [boot] section");
-            init_log_write_text("press S to shut down");
         } else {
             /* CreateProcessA may write into the command line it is given. */
             text_copy(command_line, shell, sizeof(command_line));
@@ -498,8 +560,16 @@ void mainCRTStartup(void)
             restart = session == INIT_SESSION_RESTART;
             break;
         }
+        if (progress_wanted()) {
+            if (ask_in_boxes(name, shell[0] != '\0') != ANSWER_RESTART) {
+                break;
+            }
+            continue;
+        }
         if (shell[0] != '\0') {
             say("press R to start ", name, " again, S to shut down");
+        } else {
+            init_log_write_text("press S to shut down");
         }
         if (ask(input, shell[0] != '\0') != ANSWER_RESTART) {
             break;

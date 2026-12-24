@@ -10624,7 +10624,7 @@ if(FOREVER95_GUI)
     set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
                  "${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_none.txt")
     forever95_build_setup_machine(NAME setup_freedos OUT_VARIABLE setup_freedos_disk)
-    forever95_build_setup_cd(NAME setup_test FIRST_START "${setup_watch}" WORDS exit=qemu TREE
+    forever95_build_setup_cd(NAME setup_test FIRST_START "${setup_watch}" WORDS "exit=qemu messages" TREE
                              EXTRA "F95TEST\\SETWATCH.EXE=${setup_watch_fixture}"
                                    "F95TEST\\DEFAULT.TXT=${setup_none_list}"
                              OUT_VARIABLE setup_test_cd)
@@ -10703,7 +10703,7 @@ if(FOREVER95_GUI)
     # setup_cd_disk then reads the disk with mtools.
     if(FOREVER95_CAN_BOOT_SETUP_CD)
         set(setup_boot_packages kernel freecom himemx deltree keyb keyb_lay mkeyb zmiy uhex nansi)
-        forever95_build_setup_cd(NAME setup_boot FIRST_START F95SETUP.EXE WORDS exit=qemu BOOT
+        forever95_build_setup_cd(NAME setup_boot FIRST_START F95SETUP.EXE WORDS "exit=qemu messages" BOOT
                                  PACKAGES ${setup_boot_packages} OUT_VARIABLE setup_boot_cd)
         set(setup_disk_check
             ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV} ${Python3_EXECUTABLE} -I
@@ -17317,7 +17317,7 @@ if(FOREVER95_GUI)
         ISO
         SUITE gfx.screendump
         APP "${FOREVER95_MODULE_PROBE}"
-        SCREENDUMP "0000000000000000000000000000000000000000000000000000000000000000"
+        SCREENDUMP "7c9361037910bb9eeced4415b85b894c900dece1cc94374b9e369041e3dbadc2"
         GOLDEN_MISMATCH
         LABELS "gfx;negative"
         EXPECT
@@ -23196,6 +23196,146 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "PANIC:")
 
+    # ADR-800: without its messages, a boot shows a window of init's, in the
+    # middle of the screen and in front, from the first step until the shell
+    # waits for input; the next key is the shell's.
+    forever95_build_pe_fixture(
+        NAME app_boot_window
+        GUI
+        SOURCE app_boot_window.c
+        DEF kernel32_boot_window.def
+        LIBRARIES user32_boot_window.def gdi32_boot_window.def
+        PROFILE minimal
+        OUT_VARIABLE boot_window_shell)
+
+    # The window as the shell finds it, at its last step.
+    forever95_add_qemu_test(
+        NAME runtime.boot_window_shown
+        KERNEL forever95.elf
+        INIT
+        BOOT_WINDOW
+        SHELL "${boot_window_shell}"
+        SHELL_ARGS "p"
+        CONSOLE_VIEW
+        SCREENDUMP "7c9361037910bb9eeced4415b85b894c900dece1cc94374b9e369041e3dbadc2"
+        SCREENDUMP_AT "APP_STDOUT: BOOTWIN: shown"
+        DONE_MARKER "APP_STDOUT: BOOTWIN: shown"
+        LABELS "runtime;gui;process"
+        TIMEOUT 30
+        EXPECT
+            "INIT: starting app_boot_window.exe"
+        REJECT
+            "BOOT_FAILED:"
+            "APP: fault"
+            "PANIC:")
+
+    forever95_add_runtime_test(
+        NAME runtime.boot_window
+        INIT
+        BOOT_WINDOW
+        SHELL "${boot_window_shell}"
+        SHELL_ARGS "s"
+        CONSOLE_VIEW
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/boot_window_key.script"
+        INPUT_READY "APP_STDOUT: BOOTWIN: gone"
+        LABELS "runtime;gui;process;input"
+        TIMEOUT 30
+        EXPECT
+            "APP_STDOUT: BOOTWIN: shown"
+            "INIT: the session ended to shut down"
+            "INIT: shutting down"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "APP: fault"
+            "PANIC:")
+
+    # A shell that does not wait for input: after 8 seconds the window says
+    # that this takes a while, and it stays past the 30 init waits, until
+    # another window is in front.
+    forever95_add_runtime_test(
+        NAME runtime.boot_window_slow
+        INIT
+        BOOT_WINDOW
+        SHELL "${boot_window_shell}"
+        SHELL_ARGS "b"
+        CONSOLE_VIEW
+        GUEST_TIME
+        LABELS "runtime;gui;process"
+        TIMEOUT 60
+        EXPECT
+            "APP_STDOUT: BOOTWIN: slow"
+            "APP_STDOUT: BOOTWIN: gone"
+            "INIT: the session ended to shut down"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "APP: fault"
+            "PANIC:")
+
+    # Esc in the window opens the messages, from the boot's first line, and
+    # the window goes once they are there. The log is on the serial line by
+    # itself: the console does not send it a second time.
+    forever95_build_pe_fixture(
+        NAME app_init_shown_esc
+        GUI
+        SOURCE app_init_shown.c
+        DEF kernel32_init_shown.def
+        LIBRARIES user32_init_shown.def
+        DEFINES AFTER_ESC
+        PROFILE minimal
+        OUT_VARIABLE init_shown_esc_fixture)
+    set(init_show_esc_program "${CMAKE_BINARY_DIR}/tests/init/esc/INITSHOW.EXE")
+    add_custom_command(
+        OUTPUT "${init_show_esc_program}"
+        COMMAND ${CMAKE_COMMAND} -E copy "${init_shown_esc_fixture}" "${init_show_esc_program}"
+        DEPENDS "${init_shown_esc_fixture}"
+        COMMENT "Naming the shell that looks for Esc's messages INITSHOW.EXE"
+        VERBATIM)
+    add_custom_target(init_show_esc_program ALL DEPENDS "${init_show_esc_program}")
+    forever95_add_runtime_test(
+        NAME runtime.boot_window_esc
+        INIT
+        BOOT_WINDOW
+        SHELL "${init_show_esc_program}"
+        CONSOLE_VIEW
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/boot_window_esc.script"
+        INPUT_READY "INIT: starting INITSHOW.EXE"
+        LABELS "runtime;gui;process;input"
+        TIMEOUT 30
+        EXPECT
+            "INIT: INITSHOW.EXE ended, exit code 0"
+            "INIT: shutting down"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "APP_STDOUT: BOOT: entered"
+            "APP: fault"
+            "PANIC:")
+
+    # A shell that ends by itself: the question is a box. It starts the shell
+    # again, opens the messages, and shuts down.
+    forever95_add_runtime_test(
+        NAME runtime.boot_window_question
+        INIT
+        BOOT_WINDOW
+        SHELL "${boot_window_shell}"
+        SHELL_ARGS "e"
+        CONSOLE_VIEW
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/boot_window_question.script"
+        INPUT_READY "INIT: app_boot_window.exe ended, exit code 3"
+        LABELS "runtime;gui;process;input"
+        TIMEOUT 40
+        EXPECT
+            "INIT: starting app_boot_window.exe again, as asked"
+            "INIT: shutting down"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "INIT: press R"
+            "APP: fault"
+            "PANIC:")
+
     # T8b (ADR-183): with a window system, init asks about a drive it could
     # not mount in a dialog box over its console window, Retry, Continue or
     # Shut down, here answered by their keys: R fails again, C goes on, and
@@ -23221,6 +23361,31 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "RUN: done"
         REJECT
             "INIT: press R to try"
+            "INIT: C: mounted"
+            "APP: fault"
+            "PANIC:")
+
+    # The same question over the boot window (ADR-800), then its shell's.
+    forever95_add_runtime_test(
+        NAME runtime.boot_window_fail
+        INIT
+        BOOT_WINDOW
+        SHELL "${FOREVER95_APP_INIT_DRIVE_FIXTURE}"
+        SYSTEM c_drive
+        CONSOLE_VIEW
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/init_mount_dialog.script"
+        INPUT_READY "INIT: C: could not be mounted, error 21"
+        LABELS "runtime;gui;input;component"
+        TIMEOUT 40
+        EXPECT
+            "INIT: trying C: again"
+            "INIT: going on without C:"
+            "INIT: app_init_drive.exe ended, exit code 21"
+            "INIT: shutting down"
+            "APP_EXIT: 0"
+            "RUN: done"
+        REJECT
+            "INIT: press R"
             "INIT: C: mounted"
             "APP: fault"
             "PANIC:")

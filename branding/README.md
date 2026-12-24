@@ -69,6 +69,8 @@ their margin inside.
   which a program gets as IDI_WINLOGO;
 - on the Start button and as SHELL.EXE's icon, from the same two files;
 - on Setup's screen and as F95SETUP.EXE's icon, from those and `programs/setup/art/ribbon48.txt`;
+- in the window that Forever95 starts with, 144 pixels wide: `tools/ribbon_bitmap.py`
+  draws the master at any size as the build runs, and no picture of it is kept;
 - at the top of the repository's `README.md`, from `svg/`.
 
 The `.txt` files are character art, a letter a pixel. The test `tools.brand_art` compares each with
