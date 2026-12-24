@@ -99,6 +99,8 @@ void vga_start(Vga *card, uint32_t (*counts)(void *context), void *context)
     card->read_at = counts(context);
     card->beam = 0;
     card->blank = false;
+    card->start_written = false;
+    card->start_taken = false;
 }
 
 bool vga_shows_graphics(const Vga *card)
@@ -252,6 +254,10 @@ static void write_crtc(Vga *card, uint8_t value)
         }
         return;
     }
+    if ((index == VGA_CRTC_START_HIGH || index == VGA_CRTC_START_LOW) &&
+        card->crtc[index] != value) {
+        card->start_written = true;
+    }
     card->crtc[index] = value;
 }
 
@@ -317,6 +323,10 @@ bool vga_port_in(Vga *card, uint16_t port, uint8_t *value_out)
     case PORT_STATUS:
         *value_out = read_status(card);
         card->attribute_data = false;
+        if ((*value_out & STATUS_RETRACE) != 0 && card->start_written) {
+            card->start_written = false;
+            card->start_taken = true;
+        }
         return true;
     default:
         return false;

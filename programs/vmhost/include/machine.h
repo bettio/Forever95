@@ -56,6 +56,12 @@ typedef struct
      * run does next. May be NULL, when the call is made again.
      */
     cpu_next_t (*broke)(void *context, Vm *vm, GuestRegs *regs);
+    /*
+     * A fault before anybody else has it: true when it was for memory of the
+     * host's own making, and the instruction is done. Else @p event may have
+     * become the fault it has beside that one. May be NULL.
+     */
+    bool (*fault)(void *context, Vm *vm, CpuEvent *event, GuestRegs *regs);
 } MachineClock;
 
 typedef struct

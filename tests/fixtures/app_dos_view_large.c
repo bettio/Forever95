@@ -18,49 +18,13 @@
  */
 
 #include "app_checks.h"
-#include "app_dos_view.h"
-
-__declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
-                                                 long lParam);
-
-#define WM_CLOSE 0x0010U
-#define DESKTOP_WIDTH 640
-#define DESKTOP_HEIGHT 480
+#include "app_dos_view_text.h"
 
 void mainCRTStartup(void);
 
 static char draws_600[] = "C:\\DOS\\D3VID.EXE /M:103 /W:1 /T";
 static char draws_768[] = "C:\\DOS\\D3VID.EXE /M:105 /W:1 /T";
 static char draws_both[] = "C:\\DOS\\DRAWBOTH.EXE /B:32 /H";
-
-/* The console's window with the text of a program that has ended, closed by its box. */
-static int text_stays(void *process, const char *title)
-{
-    void *window = 0;
-    unsigned long waited;
-    char now[64] = "";
-
-    for (unsigned long tries = 0; tries < TRIES; tries++) {
-        int visible = 0;
-
-        CALL(window = FindWindowA("tty", 0));
-        if (window != 0) {
-            CALL(visible = IsWindowVisible(window));
-            CALL(GetWindowTextA(window, now, sizeof(now)));
-        }
-        if (visible && app_text_equal(now, title)) {
-            break;
-        }
-        rest();
-    }
-    if (!app_text_equal(now, title) || !screen_is(DESKTOP_WIDTH, DESKTOP_HEIGHT)) {
-        return 0;
-    }
-    CALL(PostMessageA(window, WM_CLOSE, 0, 0));
-    CALL(waited = WaitForSingleObject(process, END_WAIT));
-
-    return waited == WAIT_OBJECT_0;
-}
 
 /*
  * D3VID's picture, X xor Y, @p width by @p height: its first pixel black and,

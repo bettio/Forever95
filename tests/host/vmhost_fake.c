@@ -193,6 +193,7 @@ void vmhost_fake_start(Vm *vm, VmhostFake *fake, const VmhostFakeStep *steps, ui
     fake->taken = 0;
     vm->backend = &fake_backend;
     vm->backend_context = fake;
+    vm->closed = NULL;
     vm->mode = CpuModeReal;
     vm->segments = NULL;
     vm->low = false;

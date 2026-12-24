@@ -30,8 +30,9 @@ extern "C" {
 /* Bit 5 of the cursor's start register: no cursor shown. */
 #define VIDEO_CURSOR_OFF 0x20U
 
-/* What VideoHost's window takes for the guest's own memory. */
+/* What VideoHost's window takes for the guest's own memory, and for none, so that each access faults. */
 #define VIDEO_WINDOW_OWN 0xFFFFFFFFU
+#define VIDEO_WINDOW_CLOSED 0xFFFFFFFEU
 
 /* What the card needs of the host. */
 typedef struct
@@ -61,7 +62,12 @@ typedef struct
     Vga card;
     const VideoHost *host;
     void *context;
+    /* Whose A000h it is, and what is there now: a place in the card's memory, or VIDEO_WINDOW_*. */
+    Vm *vm;
+    uint32_t window;
     uint8_t *memory;
+    /* Something may have changed what the planes show since their picture was last made. */
+    bool drawn;
     /* VESA's mode as it was asked for, while one is shown, and where its window is, in steps. */
     uint16_t vesa_mode;
     uint16_t vesa_step;

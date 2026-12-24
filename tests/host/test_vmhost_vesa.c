@@ -285,7 +285,7 @@ static void test_vesa_set(void)
                 !vesa_video.card.large.shown && vesa_fake.memory[0x449] == 0x13);
     host_expect_u32("and told by its number", vesa_int("asked", 0x4F03, 0, 0, 0, DONE).ebx,
                     0xBBBB0013U);
-    (void) vesa_int("one of those not built", 0x4F02, 0x0012, 0, 0, REFUSED);
+    (void) vesa_int("one of those not built", 0x4F02, 0x0011, 0, 0, REFUSED);
     (void) vesa_int("a VESA one again", 0x4F02, 0x0101, 0, 0, DONE);
     (void) vesa_int("text by 00h", 0x0003, 0, 0, 0, 0x0030);
     host_expect("text it is, over the guest's own memory",

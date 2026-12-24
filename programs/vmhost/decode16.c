@@ -922,6 +922,10 @@ bool decode_at(Vm *vm, const GuestRegs *regs, Decode16Instruction *out)
     uint8_t bytes[DECODE16_INSTRUCTION_MAX];
     uint32_t available = 0;
 
+    /* All at once but near a segment's end: some programs have each access to a card decoded. */
+    if (cpu_read(vm, regs->cs, regs->eip & mask, bytes, sizeof(bytes))) {
+        available = sizeof(bytes);
+    }
     while (available < sizeof(bytes) &&
            cpu_read(vm, regs->cs, (regs->eip + available) & mask, &bytes[available], 1)) {
         available++;

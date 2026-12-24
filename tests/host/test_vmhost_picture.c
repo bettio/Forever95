@@ -162,9 +162,6 @@ static void test_shape_by_registers(void)
     set_attribute(VGA_ATTRIBUTE_MODE, 0x01);
     expect_size("a dot a pixel: 512", 512, 100, 1, 4);
 
-    /* Pixels in planes, four by four, are a way of their own. */
-    set_register(0x3C4, VGA_SEQUENCER_MEMORY, 0x06);
-    host_expect("not one after another: not built", !picture_shape(&video.card, &picture));
     set_mode(MODE_13);
     set_register(0x3CE, VGA_GRAPHICS_MODE, 0x10);
     host_expect("not of 256 colours: not built", !picture_shape(&video.card, &picture));

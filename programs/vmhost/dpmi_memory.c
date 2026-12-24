@@ -412,12 +412,18 @@ static bool blocks_call(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
     }
 }
 
-/* Whether the guest has memory at @p linear: its megabyte, or a block of its own. */
+/*
+ * Whether the guest has memory at @p linear: its megabyte, or a block of its
+ * own. What is closed of the megabyte is there too, and is not read: that
+ * would go through the card, and change the bytes it holds.
+ */
 static bool there(Vm *vm, uint32_t linear)
 {
+    const CpuClosed *closed = vm->closed;
     uint8_t byte;
 
-    return vm->backend->read(vm, linear, &byte, 1);
+    return (closed != NULL && linear - closed->linear < closed->size) ||
+           vm->backend->read(vm, linear, &byte, 1);
 }
 
 /*

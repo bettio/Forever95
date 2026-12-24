@@ -95,8 +95,8 @@ forever95_build_program(
     DIRECTORY vmhost
     CONSOLE
     SOURCES doshost.c dos_os.c v86.c cpu.c command.c load.c services.c dos_files.c dos_dirs.c
-            dos_memory.c dos_process.c pc.c machine.c bios.c video.c vga.c video_modes.c
-            video_colours.c vesa.c screen.c keyboard.c chario.c
+            dos_memory.c dos_process.c pc.c machine.c bios.c video.c vga.c vga_memory.c
+            video_modes.c video_colours.c video_window.c vesa.c screen.c keyboard.c chario.c
             multiplex.c longnames.c long_os.c mouse.c xms.c appsinf.c pif.c settings.c
             picture.c viewer.c
             segments.c protected.c decode16.c ldt.c dpmi.c dpmi_levels.c dpmi_interrupts.c

@@ -122,12 +122,79 @@ bool cpu_segment_big(const Vm *vm, uint16_t segment)
            (descriptor.high & DESCRIPTOR_BIG) != 0;
 }
 
+/* How many of @p size bytes at @p linear come before the closed part begins or ends. */
+static uint32_t stretch(const CpuClosed *closed, uint32_t linear, uint32_t size, bool *closed_out)
+{
+    uint32_t left = size;
+
+    *closed_out = linear - closed->linear < closed->size;
+    if (*closed_out) {
+        left = closed->size - (linear - closed->linear);
+    } else if (linear < closed->linear) {
+        left = closed->linear - linear;
+    }
+
+    return left < size ? left : size;
+}
+
+static bool read_linear(Vm *vm, uint32_t linear, void *out, uint32_t size)
+{
+    const CpuClosed *closed = vm->closed;
+    uint8_t *bytes = out;
+
+    if (closed == NULL) {
+        return vm->backend->read(vm, linear, out, size);
+    }
+    while (size != 0) {
+        bool through;
+        uint32_t count = stretch(closed, linear, size, &through);
+
+        for (uint32_t at = 0; through && at < count; at++) {
+            bytes[at] = closed->read(vm->closed_context, linear - closed->linear + at);
+        }
+        if (!through && !vm->backend->read(vm, linear, bytes, count)) {
+            return false;
+        }
+        linear += count;
+        bytes += count;
+        size -= count;
+    }
+
+    return true;
+}
+
+static bool write_linear(Vm *vm, uint32_t linear, const void *in, uint32_t size)
+{
+    const CpuClosed *closed = vm->closed;
+    const uint8_t *bytes = in;
+
+    if (closed == NULL) {
+        return vm->backend->write(vm, linear, in, size);
+    }
+    while (size != 0) {
+        bool through;
+        uint32_t count = stretch(closed, linear, size, &through);
+
+        for (uint32_t at = 0; through && at < count; at++) {
+            closed->write(vm->closed_context, linear - closed->linear + at, bytes[at]);
+        }
+        if (!through && !vm->backend->write(vm, linear, bytes, count)) {
+            return false;
+        }
+        linear += count;
+        bytes += count;
+        size -= count;
+    }
+
+    return true;
+}
+
 bool cpu_read(Vm *vm, uint16_t segment, uint32_t offset, void *out, uint32_t size)
 {
     uint32_t linear;
 
     return cpu_segment_linear(vm, segment, offset, size, &linear) &&
-           vm->backend->read(vm, linear, out, size);
+           read_linear(vm, linear, out, size);
 }
 
 bool cpu_write(Vm *vm, uint16_t segment, uint32_t offset, const void *bytes, uint32_t size)
@@ -135,7 +202,7 @@ bool cpu_write(Vm *vm, uint16_t segment, uint32_t offset, const void *bytes, uin
     uint32_t linear;
 
     return cpu_segment_linear(vm, segment, offset, size, &linear) &&
-           vm->backend->write(vm, linear, bytes, size);
+           write_linear(vm, linear, bytes, size);
 }
 
 void *cpu_host_at(Vm *vm, uint16_t selector, uint32_t offset, uint32_t size, bool write)
@@ -210,7 +277,7 @@ bool cpu_low_read(Vm *vm, uint16_t segment, uint32_t offset, void *out, uint32_t
     uint32_t linear;
 
     return low_linear(vm, segment, offset, size, &linear) &&
-           vm->backend->read(vm, linear, out, size);
+           read_linear(vm, linear, out, size);
 }
 
 bool cpu_low_write(Vm *vm, uint16_t segment, uint32_t offset, const void *bytes, uint32_t size)
@@ -218,7 +285,7 @@ bool cpu_low_write(Vm *vm, uint16_t segment, uint32_t offset, const void *bytes,
     uint32_t linear;
 
     return low_linear(vm, segment, offset, size, &linear) &&
-           vm->backend->write(vm, linear, bytes, size);
+           write_linear(vm, linear, bytes, size);
 }
 
 bool cpu_low_read16(Vm *vm, uint16_t segment, uint32_t offset, uint16_t *value_out)
@@ -356,8 +423,8 @@ bool cpu_memory_copy(Vm *vm, uint32_t to, uint32_t from, uint32_t size)
         uint32_t count = size - done < COPY_PIECE ? size - done : COPY_PIECE;
         uint32_t at = backwards ? size - done - count : done;
 
-        if (!vm->backend->read(vm, from + at, piece, count) ||
-            !vm->backend->write(vm, to + at, piece, count)) {
+        if (!read_linear(vm, from + at, piece, count) ||
+            !write_linear(vm, to + at, piece, count)) {
             return false;
         }
         done += count;

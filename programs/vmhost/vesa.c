@@ -23,6 +23,7 @@
 #include <stddef.h>
 
 #include "video_modes.h"
+#include "video_window.h"
 
 /* AX's answers: done; refused; and, with no 4Fh in AL, a call this BIOS does not have. */
 #define DONE 0x004FU
@@ -304,7 +305,7 @@ static bool window_call(Video *video, GuestRegs *regs)
     }
     switch (high_byte(regs->ebx)) {
     case 0x00:
-        if (step >= STEPS || !video->host->window(video->context, step * STEP)) {
+        if (step >= STEPS || !video_window_at(video, step * STEP)) {
             return false;
         }
         video->vesa_step = (uint16_t) step;

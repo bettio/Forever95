@@ -27,10 +27,17 @@ extern "C" {
 #define VGA_COLOURS 256U
 /* The card's memory: a VGA's 256 KB, and more for VESA's modes. */
 #define VGA_CARD_MEMORY 0x100000U
+/* A VGA's four planes, one after another at its beginning. */
+#define VGA_PLANES 4U
+#define VGA_PLANE_SIZE 0x10000U
 
 /* The sequencer's: its clock, with a bit that turns the picture off; how memory is laid out. */
 #define VGA_SEQUENCER_CLOCK 0x01U
 #define VGA_CLOCK_PICTURE_OFF 0x20U
+/* Each dot is as wide as two. */
+#define VGA_CLOCK_HALVED 0x08U
+/* Which planes a write reaches. */
+#define VGA_SEQUENCER_PLANES 0x02U
 #define VGA_SEQUENCER_MEMORY 0x04U
 /* In it: four pixels of 256 colours, one in each plane, are four bytes one after another. */
 #define VGA_SEQUENCER_CHAINED 0x08U
@@ -52,13 +59,41 @@ extern "C" {
 #define VGA_CRTC_LINES 0x12U
 /* How far the next row starts, in units of two addresses. */
 #define VGA_CRTC_PITCH 0x13U
+/* Each place counted is four bytes of a plane, by a bit here; one, by a bit there; else two. */
+#define VGA_CRTC_UNDERLINE 0x14U
+#define VGA_UNDERLINE_BY_FOUR 0x40U
+#define VGA_CRTC_MODE 0x17U
+#define VGA_CRTC_MODE_BY_ONE 0x40U
+/* The line after which the picture goes on from the memory's beginning, bits 8 and 9 elsewhere. */
+#define VGA_CRTC_COMPARE 0x18U
+#define VGA_OVERFLOW_COMPARE 0x10U
+#define VGA_HEIGHT_COMPARE 0x40U
 
-/* The graphics controller's mode, and its bit for pixels of 256 colours. */
+/*
+ * The graphics controller's: a colour, a bit a plane, and which planes are
+ * written with it whatever the processor writes; the colour a read compares
+ * with; how far the processor's byte is turned, and what is done with it and
+ * the latches; the plane a read gives.
+ */
+#define VGA_GRAPHICS_COLOUR 0x00U
+#define VGA_GRAPHICS_COLOURED 0x01U
+#define VGA_GRAPHICS_COMPARED 0x02U
+#define VGA_GRAPHICS_FUNCTION 0x03U
+#define VGA_GRAPHICS_READ_PLANE 0x04U
+/* Its mode: how a write goes, and a read; pixels of 256 colours. */
 #define VGA_GRAPHICS_MODE 0x05U
+#define VGA_GRAPHICS_WRITE 0x03U
+#define VGA_GRAPHICS_READ_COMPARES 0x08U
 #define VGA_GRAPHICS_256 0x40U
 /* Its memory map, and the bit there that says that the card shows no text. */
 #define VGA_GRAPHICS_MEMORY 0x06U
 #define VGA_MEMORY_GRAPHICS 0x01U
+/* Where the processor finds the memory: these two bits, and their value for A000h's 64 KB. */
+#define VGA_MEMORY_PLACE 0x0CU
+#define VGA_MEMORY_AT_A000 0x04U
+/* The planes a comparing read looks at, and the bits of a byte that a write changes. */
+#define VGA_GRAPHICS_CARED 0x07U
+#define VGA_GRAPHICS_BITS 0x08U
 
 /* 3C0h's bit beside a register's index: the picture is shown. */
 #define VGA_ATTRIBUTE_SHOWN 0x20U
@@ -66,12 +101,17 @@ extern "C" {
 #define VGA_ATTRIBUTE_COLOURS 0x10U
 #define VGA_ATTRIBUTE_MODE 0x10U
 #define VGA_ATTRIBUTE_BORDER 0x11U
+/* Which planes are seen, and how many dots of each row's first byte are not. */
+#define VGA_ATTRIBUTE_PLANES 0x12U
+#define VGA_ATTRIBUTE_PAN 0x13U
 #define VGA_ATTRIBUTE_PAGE 0x14U
 /*
- * In its mode: blinking, not bright, backgrounds; two dots a pixel, as one of 256 colours
- * takes; pages of 16 colours of the DAC's, not of 64.
+ * In its mode: blinking, not bright, backgrounds; the lines past the compared one are not
+ * moved by the dots left out; two dots a pixel, as one of 256 colours takes; pages of 16
+ * colours of the DAC's, not of 64.
  */
 #define VGA_MODE_BLINK 0x08U
+#define VGA_MODE_SPLIT_STAYS 0x20U
 #define VGA_MODE_TWO_DOTS 0x40U
 #define VGA_MODE_PAGES_OF_16 0x80U
 
@@ -115,6 +155,8 @@ typedef struct
     /* What a pixel is cut to before the DAC looks its colour up. */
     uint8_t colour_mask;
     VgaLarge large;
+    /* What each plane had where the processor last read: a write can put it, or some of it, back. */
+    uint8_t latches[VGA_PLANES];
     /* Which colour 3C9h is at, whether 3C7h put it there, to read, and how far into it. */
     uint8_t colour_index;
     bool colour_reading;
@@ -128,6 +170,12 @@ typedef struct
     uint32_t beam;
     /* Whether that read said that nothing was being shown. */
     bool blank;
+    /*
+     * The picture starts elsewhere since the last retrace a program saw, and
+     * has been taken from there at one: the screen shows it from then on.
+     */
+    bool start_written;
+    bool start_taken;
 } Vga;
 
 /** @brief A card whose beam goes by @p counts, no mode set yet */

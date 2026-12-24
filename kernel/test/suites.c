@@ -222,6 +222,7 @@
 #define GUI_DOS_ROWS_SUITE "gui.dos_rows"
 #define GUI_DOS_VIEW_SUITE "gui.dos_view"
 #define GUI_DOS_VIEW_LARGE_SUITE "gui.dos_view_large"
+#define GUI_DOS_VIEW_PLANES_SUITE "gui.dos_view_planes"
 #define GUI_DOS_WINDOW_SUITE "gui.dos_window"
 #define GUI_DOS_WINDOW_WORDS_SUITE "gui.dos_window_words"
 #define GUI_DOS_KNOWN_SUITE "gui.dos_known"
@@ -13692,7 +13693,7 @@ static bool capture_dos_view(void)
  * ADR-360: a DOS program's picture with the whole screen, driven by the
  * program that started it, and pinned with the mark the mouse made in it.
  */
-/* DRAWBOTH's frame, whose first pixel is the last it draws, over all of the screen. */
+/* DRAWBOTH's frame, whose first pixel is the last it draws, or PLANES', whose last one is. */
 static bool capture_dos_view_large(void)
 {
     const GfxSurface *desktop = display_desktop();
@@ -13721,6 +13722,27 @@ static void run_dos_view_large_suite(const SuiteContext *context)
     };
 
     frame_scene = "dos_view_large";
+    frame_captured = false;
+    frame_held = true;
+    user32_on_settled(capture_dos_view_large);
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+    user32_on_settled(NULL);
+    qemu_test_check("frame_captured", frame_captured);
+    check_view_ended();
+}
+
+/* The picture that PLANES.EXE makes a mode for, its frame over all of the screen too. */
+static void run_dos_view_planes_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_view_320x200", APP_DOS_VIEW_PLANES_200},
+        {"dos_view_640x480", APP_DOS_VIEW_PLANES_480},
+        {"dos_view_own_mode", APP_DOS_VIEW_PLANES_OWN},
+        {"dos_view_last_text", APP_DOS_VIEW_PLANES_TEXT},
+        {"dos_view_planes_stack_balance", APP_DOS_VIEW_PLANES_STACK_BALANCE},
+    };
+
+    frame_scene = "dos_view_planes";
     frame_captured = false;
     frame_held = true;
     user32_on_settled(capture_dos_view_large);
@@ -16766,6 +16788,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_view_suite(context);
     } else if (strcmp(name, GUI_DOS_VIEW_LARGE_SUITE) == 0) {
         run_dos_view_large_suite(context);
+    } else if (strcmp(name, GUI_DOS_VIEW_PLANES_SUITE) == 0) {
+        run_dos_view_planes_suite(context);
     } else if (strcmp(name, GUI_DOS_WINDOW_SUITE) == 0) {
         run_dos_window_suite(context);
     } else if (strcmp(name, GUI_DOS_WINDOW_WORDS_SUITE) == 0) {

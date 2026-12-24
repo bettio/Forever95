@@ -421,18 +421,23 @@ static bool past_control(Vm *vm, const CpuEvent *event, GuestRegs *regs)
  */
 static cpu_next_t on_fault(Vm *vm, const CpuEvent *event, GuestRegs *regs)
 {
+    const MachineClock *clock = &the_machine->clock;
     Dpmi *dpmi = the_machine->dpmi;
+    CpuEvent fault = *event;
     cpu_next_t next;
 
-    if (dpmi != NULL && dpmi_fault(dpmi, vm, event, regs, &next)) {
+    if (clock->fault != NULL && clock->fault(clock->context, vm, &fault, regs)) {
+        return settle(vm, regs, CpuGoOn);
+    }
+    if (dpmi != NULL && dpmi_fault(dpmi, vm, &fault, regs, &next)) {
         return settle(vm, regs, next);
     }
-    if (past_control(vm, event, regs) ||
-        (event->vector == DIVIDE_ERROR && enter_vector(vm, regs, DIVIDE_ERROR))) {
+    if (past_control(vm, &fault, regs) ||
+        (fault.vector == DIVIDE_ERROR && enter_vector(vm, regs, DIVIDE_ERROR))) {
         return settle(vm, regs, CpuGoOn);
     }
 
-    return settle(vm, regs, dos_callouts.fault(vm, event, regs));
+    return settle(vm, regs, dos_callouts.fault(vm, &fault, regs));
 }
 
 static cpu_next_t on_stopped(Vm *vm, uint32_t reason, GuestRegs *regs)

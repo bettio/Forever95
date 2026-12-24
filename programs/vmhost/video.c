@@ -29,7 +29,9 @@
 #include <stdint.h>
 
 #include "vesa.h"
+#include "vga_memory.h"
 #include "video_colours.h"
+#include "video_window.h"
 
 #define DATA_SEGMENT 0x0040U
 #define DATA_MODE 0x49U
@@ -60,6 +62,8 @@
 /* 13h's pixels, a byte each. */
 #define MODE_256 0x13U
 #define MODE_256_WIDTH 320U
+/* 0Ch's colour, in 16 colours: its bits turn the pixel's. */
+#define PIXEL_XOR 0x80U
 /* A page of the screen starts at a whole one of these. */
 #define PAGE_UNIT 0x0800U
 /* 12h's answer to a service it has. */
@@ -228,8 +232,12 @@ static void crtc_cursor(Video *video, Vm *vm)
 /* Its start and cursor for the active page. */
 static void crtc_page(Video *video, Vm *vm)
 {
-    uint16_t start = (uint16_t) (data16(vm, DATA_PAGE_START) / 2U);
+    uint16_t start = data16(vm, DATA_PAGE_START);
 
+    /* The card counts text's cells, two bytes each, and each byte where it has planes. */
+    if (!vga_has_planes(&video->card)) {
+        start /= 2U;
+    }
     video->card.crtc[VGA_CRTC_START_HIGH] = (uint8_t) (start >> 8);
     video->card.crtc[VGA_CRTC_START_LOW] = (uint8_t) (start & 0xFFU);
     crtc_cursor(video, vm);
@@ -385,13 +393,19 @@ void video_shape(const Video *video, VideoShape *shape_out)
 }
 
 /* Video memory as a mode set leaves it: blank cells, or pixels of 0. */
-static void clear_screen(Vm *vm)
+static void clear_screen(Video *video, Vm *vm)
 {
     static const uint8_t zeroes[0x100U];
 
     if (in_text(vm)) {
         for (uint32_t at = 0; at < VIDEO_SIZE; at += 2U) {
             write_cell(vm, at, BLANK);
+        }
+        return;
+    }
+    if (vga_has_planes(&video->card) && video->memory != NULL) {
+        for (uint32_t at = 0; at < VGA_PLANES * VGA_PLANE_SIZE; at += sizeof(uint32_t)) {
+            *(volatile uint32_t *) &video->memory[at] = 0;
         }
         return;
     }
@@ -407,14 +421,6 @@ uint8_t *video_memory(Video *video)
     }
 
     return video->memory;
-}
-
-/* What the guest finds at A000h: the card's memory in a mode of pixels, its own in one of text. */
-static void open_window(Video *video, bool graphics)
-{
-    if ((graphics ? video_memory(video) : video->memory) != NULL) {
-        (void) video->host->window(video->context, graphics ? 0U : VIDEO_WINDOW_OWN);
-    }
 }
 
 uint8_t video_mode_now(Vm *vm)
@@ -437,7 +443,8 @@ void video_enter_mode(Video *video, Vm *vm, const VideoMode *mode, uint8_t numbe
     set16(vm, DATA_HEIGHT, mode->height);
     set8(vm, DATA_CONTROL, (uint8_t) ((data8(vm, DATA_CONTROL) & ~KEEP) | (keep ? KEEP : 0U)));
     video_mode_load(mode, &video->card);
-    open_window(video, mode->graphics);
+    video->drawn = true;
+    video_window_follow(video);
     crtc_page(video, vm);
 }
 
@@ -450,7 +457,7 @@ bool video_set_mode(Video *video, Vm *vm, uint8_t number, bool keep, uint8_t *an
     }
     video_enter_mode(video, vm, mode, number, keep);
     if (!keep) {
-        clear_screen(vm);
+        clear_screen(video, vm);
     }
     *answer_out = mode->answer;
 
@@ -568,6 +575,36 @@ static void write_string(Video *video, Vm *vm, GuestRegs *regs)
 }
 
 /*
+ * A pixel of 16 colours on page @p page, whatever the card is told to do with
+ * the processor's own writes: its bits are one in each plane. Bit 7 of a
+ * colour written turns the bits that it has on, not all of them.
+ */
+static uint8_t planes_pixel(Video *video, Vm *vm, const GuestRegs *regs, bool write)
+{
+    uint32_t column = regs->ecx & 0xFFFFU;
+    uint32_t at = ((regs->ebx >> 8) & 0xFFU) * data16(vm, DATA_PAGE_SIZE) +
+                  (regs->edx & 0xFFFFU) * columns(vm) + column / 8U;
+    uint8_t bit = (uint8_t) (0x80U >> (column % 8U));
+    uint8_t given = (uint8_t) (regs->eax & 0xFFU);
+    uint8_t colour = 0;
+
+    for (uint32_t plane = 0; plane < VGA_PLANES; plane++) {
+        uint8_t *place = &video->memory[plane * VGA_PLANE_SIZE + at % VGA_PLANE_SIZE];
+        bool on = (given & (1U << plane)) != 0;
+
+        if (write && (given & PIXEL_XOR) != 0) {
+            *place ^= on ? bit : 0U;
+        } else if (write) {
+            *place = (uint8_t) ((*place & ~bit) | (on ? bit : 0U));
+        }
+        colour |= (*place & bit) != 0 ? (uint8_t) (1U << plane) : 0U;
+    }
+    video->drawn = video->drawn || write;
+
+    return write ? given : colour;
+}
+
+/*
  * 0Ch and 0Dh: a pixel at column CX of row DX. The place is not looked at: one
  * past the picture's edges is another's or none's, as on a VGA (PROVISIONAL).
  */
@@ -588,6 +625,8 @@ static bool pixel(Video *video, Vm *vm, GuestRegs *regs, bool write)
             return true;
         }
         colour = *place;
+    } else if (vga_has_planes(&video->card) && video->memory != NULL) {
+        colour = planes_pixel(video, vm, regs, write);
     } else if (mode != MODE_256) {
         return mode <= LAST_TEXT_MODE;
     } else if (write) {
@@ -606,7 +645,10 @@ bool video_start(Video *video, Vm *vm, const VideoHost *host, void *context)
 
     video->host = host;
     video->context = context;
+    video->vm = vm;
+    video->window = VIDEO_WINDOW_OWN;
     video->memory = NULL;
+    video->drawn = false;
     video->vesa_mode = 0;
     video->vesa_step = 0;
     vga_start(&video->card, host->counts, context);

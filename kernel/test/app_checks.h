@@ -4200,6 +4200,13 @@
 #define APP_DOS_VIEW_LARGE_TEXT 0x0008
 #define APP_DOS_VIEW_LARGE_STACK_BALANCE 0x0010
 
+/* gui.dos_view_planes: 16 colours there, and a program's own mode of 256 (ADR-364). */
+#define APP_DOS_VIEW_PLANES_200 0x0001
+#define APP_DOS_VIEW_PLANES_480 0x0002
+#define APP_DOS_VIEW_PLANES_OWN 0x0004
+#define APP_DOS_VIEW_PLANES_TEXT 0x0008
+#define APP_DOS_VIEW_PLANES_STACK_BALANCE 0x0010
+
 /* gui.dos_window: a DOS program's picture in a window, and what is left there (ADR-362). */
 #define APP_DOS_WINDOW_FRAMED 0x0001
 #define APP_DOS_WINDOW_SCROLLED 0x0002

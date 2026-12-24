@@ -56,6 +56,7 @@
 #include "settings.h"
 #include "vesa.h"
 #include "video.h"
+#include "video_window.h"
 #include "viewer.h"
 #include "v86.h"
 #include "xms.h"
@@ -72,6 +73,9 @@
 /* The scheduler's tick, in milliseconds and in the timer's counts. */
 #define TICK 10U
 #define TICK_COUNTS 11932U
+/* The rest after a picture made of planes: so many times as long as it took, at least this. */
+#define PICTURE_REST 4U
+#define PICTURE_REST_MIN 25U
 /* The records the console held before the program started, kept to type them in. */
 #define TYPED_AHEAD 128U
 #define TYPED_AHEAD_LATEST 1000U
@@ -346,6 +350,7 @@ static bool dos_character_call(DosHost *own, Vm *guest, GuestRegs *regs)
 
 static void hear_close(void);
 static void tell_window(unsigned long word);
+static void show_picture(bool at_once);
 static unsigned long running_word(void);
 static void show_title(void);
 
@@ -691,16 +696,37 @@ static bool on_port_in(void *context, uint16_t port, uint8_t *value_out)
 {
     DosHost *own = context;
 
-    return machine_port_in(&own->machine, port, value_out) ||
-           vga_port_in(&own->video.card, port, value_out);
+    if (machine_port_in(&own->machine, port, value_out)) {
+        return true;
+    }
+    if (!vga_port_in(&own->video.card, port, value_out)) {
+        return false;
+    }
+    /*
+     * The program saw the retrace that takes the start it wrote. What it
+     * draws next goes where the last picture was, so this one is shown now.
+     */
+    if (own->video.card.start_taken) {
+        own->video.card.start_taken = false;
+        show_picture(true);
+    }
+
+    return true;
 }
 
 static bool on_port_out(void *context, uint16_t port, uint8_t value)
 {
     DosHost *own = context;
 
-    return machine_port_out(&own->machine, port, value) ||
-           vga_port_out(&own->video.card, port, value);
+    if (machine_port_out(&own->machine, port, value)) {
+        return true;
+    }
+    if (!vga_port_out(&own->video.card, port, value)) {
+        return false;
+    }
+    video_port_written(&own->video, port);
+
+    return true;
 }
 
 /* The timer's own counts, 1193182 a second, for the card's retrace. */
@@ -729,19 +755,50 @@ static bool card_window(void *context, uint32_t offset)
     return viewer_window(&own->viewer, offset);
 }
 
+/*
+ * A picture of planes is made anew where something may have changed it, a
+ * plane open at A000h being drawn in unseen. Making one takes a share of the
+ * program's own time, so there is a rest after it, longer where it took longer.
+ */
+static bool make_picture(const Picture *picture, bool at_once)
+{
+    static DWORD made_at;
+    static DWORD rest;
+    DWORD now = GetTickCount();
+
+    if (!host.video.drawn && host.video.window == VIDEO_WINDOW_CLOSED) {
+        return true;
+    }
+    if (!at_once && now - made_at < rest) {
+        return false;
+    }
+    host.video.drawn = false;
+    picture_from_planes(&host.video.card, host.video.memory, picture);
+    made_at = GetTickCount();
+    rest = (made_at - now) * PICTURE_REST;
+    if (rest < PICTURE_REST_MIN) {
+        rest = PICTURE_REST_MIN;
+    }
+
+    return true;
+}
+
 /* The picture the card shows by now, or that it shows none, to the program that shows it. */
-static void show_picture(void)
+static void show_picture(bool at_once)
 {
     Picture picture;
+    bool shown = picture_shape(&host.video.card, &picture);
 
-    viewer_show(&host.viewer, picture_shape(&host.video.card, &picture) ? &picture : NULL,
-                &host.video.card, console_window);
+    if (shown && picture.from_planes && !make_picture(&picture, at_once)) {
+        return;
+    }
+    viewer_show(&host.viewer, shown ? &picture : NULL, &host.video.card, console_window);
 }
 
 static void card_moved(void *context)
 {
     (void) context;
-    show_picture();
+    show_picture(true);
 }
 
 /*
@@ -789,7 +846,7 @@ static void clock_flush(void *context)
 {
     (void) context;
     screen_flush(&host.screen, &vm, &host.video);
-    show_picture();
+    show_picture(false);
     if (own_console && closing_shown != host.multiplex.close_asked) {
         show_title();
     }
@@ -1016,7 +1073,7 @@ static void clock_keys(void *context, uint32_t now)
     (void) context;
     if (now - raw_polled >= RAW_POLL) {
         raw_polled = now;
-        show_picture();
+        show_picture(false);
         if (keys_raw) {
             take_console_records();
         }
@@ -1068,8 +1125,17 @@ static cpu_next_t on_break_returned(void *context, Vm *guest, GuestRegs *regs)
     return CpuGoOn;
 }
 
+/* What the guest does to the card's window while that is closed. */
+static bool on_card_fault(void *context, Vm *guest, CpuEvent *event, GuestRegs *regs)
+{
+    (void) context;
+
+    return video_window_fault(&host.video, guest, event, regs);
+}
+
 static const MachineClock machine_clock = {clock_now,   clock_wait, NULL,
-                                           clock_flush, clock_keys, on_break_returned};
+                                           clock_flush, clock_keys, on_break_returned,
+                                           on_card_fault};
 
 /* The data area's ticks for the time of day now. */
 static uint32_t ticks_now(void)

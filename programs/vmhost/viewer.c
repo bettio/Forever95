@@ -67,6 +67,11 @@ uint8_t *viewer_memory(Viewer *viewer, uint32_t size)
 
 bool viewer_window(Viewer *viewer, uint32_t offset)
 {
+    /* No mapping closes it (0xF034). */
+    if (offset == VIDEO_WINDOW_CLOSED) {
+        return show_window(0, 0) != FALSE;
+    }
+
     return show_window(viewer->mapping,
                        offset == VIDEO_WINDOW_OWN ? offset : DOS_VIEW_MEMORY + offset) != FALSE;
 }

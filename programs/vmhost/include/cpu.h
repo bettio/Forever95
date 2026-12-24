@@ -175,6 +175,19 @@ typedef struct
     cpu_next_t (*stopped)(Vm *vm, uint32_t reason, GuestRegs *regs);
 } CpuCallouts;
 
+/*
+ * Part of the megabyte that no memory is behind for now: a card's, which has
+ * to see each byte read and written. The guest's own accesses fault, and the
+ * host's copies of guest memory go through these (ADR-364).
+ */
+typedef struct
+{
+    uint32_t linear;
+    uint32_t size;
+    uint8_t (*read)(void *context, uint32_t at);
+    void (*write)(void *context, uint32_t at, uint8_t value);
+} CpuClosed;
+
 typedef enum
 {
     CpuModeReal,
@@ -209,6 +222,9 @@ struct Vm
     void *backend_context;
     const CpuCallouts *callouts;
     void *callouts_context;
+    /* What is closed of the megabyte; NULL while nothing is. */
+    const CpuClosed *closed;
+    void *closed_context;
     /* Real mode unless cpu_segments_start made it protected. */
     cpu_mode_t mode;
     CpuSegments *segments;

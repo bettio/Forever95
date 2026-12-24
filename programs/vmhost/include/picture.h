@@ -39,10 +39,15 @@ typedef struct
     uint32_t wrap;
     /* Whether a window shows none of it: Windows 95 kept VESA's modes to the whole screen (D3). */
     bool whole_only;
+    /* Whether it is there only once picture_from_planes has made it. */
+    bool from_planes;
 } Picture;
 
 /** @brief The picture @p card shows; false for text, and for pixels kept in a way not built */
 bool picture_shape(const Vga *card, Picture *picture_out);
+
+/** @brief Make @p picture, a byte a pixel, of the planes in the card's @p memory */
+void picture_from_planes(const Vga *card, uint8_t *memory, const Picture *picture);
 
 /** @brief What each byte of it is on the screen, 00RRGGBB, VGA_COLOURS of them */
 void picture_colours(const Vga *card, uint32_t *colours_out);
