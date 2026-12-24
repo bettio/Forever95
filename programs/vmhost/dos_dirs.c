@@ -187,6 +187,29 @@ static void end_search(Dos *dos, uint16_t slot)
  * DOS programs leave are ended when their slot is needed again, the oldest
  * first (PROVISIONAL).
  */
+/* A drive's volume label as a search finds it, a '.' after its first eight characters. */
+static bool find_label(const Dos *dos, uint8_t drive, DosFound *found_out)
+{
+    DosVolume volume;
+    uint16_t error;
+    uint32_t n = 0;
+
+    if (!has(dos->os->volume_info) ||
+        !dos->os->volume_info(dos->os_context, drive, &volume, &error) || volume.label[0] == '\0') {
+        return false;
+    }
+    *found_out = (DosFound) {.attributes = ATTRIBUTE_LABEL};
+    for (uint32_t i = 0; volume.label[i] != '\0' && n + 1U < sizeof(found_out->name); i++) {
+        if (i == 8U) {
+            found_out->name[n++] = '.';
+        }
+        found_out->name[n++] = volume.label[i];
+    }
+    found_out->name[n] = '\0';
+
+    return true;
+}
+
 static cpu_next_t find_first(Vm *vm, Dos *dos, GuestRegs *regs)
 {
     char pattern[DOS_PATH_SIZE];
@@ -234,12 +257,23 @@ static cpu_next_t find_first(Vm *vm, Dos *dos, GuestRegs *regs)
         dos_set_word(&regs->eax, 0);
         return dos_succeed(regs);
     }
+    /*
+     * The label's attribute alone finds the volume's label or nothing, as an
+     * FCB's does: FreeCOM's DIR (PROVISIONAL).
+     */
+    if (attributes == ATTRIBUTE_LABEL && dos_drive_exists(dos, drive_of(dos, pattern))) {
+        if (!find_label(dos, drive_of(dos, pattern), &found) || !put_found(vm, dos, dta, &found)) {
+            (void) cpu_write(vm, dos->dta_segment, dos->dta_offset, dta, DTA_BYTES);
+            return dos_fail(regs, DOS_ERROR_NO_MORE_FILES);
+        }
+        dos_set_word(&regs->eax, 0);
+        return dos_succeed(regs);
+    }
     if (!dos->os->find_first(dos->os_context, pattern, attributes, &found, &search, &error)) {
         (void) cpu_write(vm, dos->dta_segment, dos->dta_offset, dta, DTA_BYTES);
         /* A drive that is not there, or holds no disk, is a path not found (D3DOS). */
-        return dos_fail(regs, dos_drive_exists(dos, drive_of(dos, pattern))
-                                  ? error
-                                  : DOS_ERROR_PATH_NOT_FOUND);
+        return dos_fail(
+            regs, dos_drive_exists(dos, drive_of(dos, pattern)) ? error : DOS_ERROR_PATH_NOT_FOUND);
     }
     dos->searches[slot - 1U] = search;
     put_word(dta, DTA_SEARCH, slot);
@@ -310,26 +344,9 @@ static cpu_next_t fcb_find(Vm *vm, Dos *dos, GuestRegs *regs, bool first)
     drive = fcb[inner] != 0 ? (uint8_t) (fcb[inner] - 1U) : drive_of(dos, "");
     regs->eax = (regs->eax & ~0xFFU) | FCB_NONE;
     if (attributes == ATTRIBUTE_LABEL) {
-        DosVolume volume;
-
-        if (first && has(dos->os->volume_info) &&
-            dos->os->volume_info(dos->os_context, drive, &volume, &error) &&
-            volume.label[0] != '\0') {
-            DosFound label = {0};
-            char named[13];
-            uint32_t n = 0;
-
-            label.attributes = ATTRIBUTE_LABEL;
-            for (uint32_t i = 0; volume.label[i] != '\0' && n < 12U; i++) {
-                if (i == 8U) {
-                    named[n++] = '.';
-                }
-                named[n++] = volume.label[i];
-            }
-            named[n] = '\0';
-            if (put_fcb_found(vm, dos, extended, drive, named, &label)) {
-                regs->eax &= ~0xFFU;
-            }
+        if (first && find_label(dos, drive, &found) &&
+            put_fcb_found(vm, dos, extended, drive, found.name, &found)) {
+            regs->eax &= ~0xFFU;
         }
         return CpuGoOn;
     }

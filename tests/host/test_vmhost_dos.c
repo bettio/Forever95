@@ -1562,7 +1562,8 @@ static void test_fcb_find(void)
     static const uint8_t names_fcb[] = {0,   '?', '?', '?', '?', '?', '?', '?',
                                         '?', 'T', 'X', 'T', 0,   0,   0,   0};
     GuestRegs regs = start_files(0x1100, "A.TXT");
-    uint8_t found[40];
+    /* As long as a DTA with 4Eh's find in it, the longest of the three. */
+    uint8_t found[0x2B];
 
     dos_start(&vm, &dos, &with_dirs, &drive, dos.psp);
     host_expect_u32("3Ch: a file to find", call(&regs, 0x3C00, 0, 0, 0x200), 5);
@@ -1582,6 +1583,21 @@ static void test_fcb_find(void)
     host_expect_u32("the entry's attribute", found[19], 0x08);
     host_expect_u32("12h after a label: nothing more", call(&regs, 0x1200, 0, 0, 0x300) & 0xFF,
                     0xFF);
+
+    /* The same by 4Eh, whose pattern matches a file as well. */
+    cpu_write(&vm, regs.ds, 0x200, "C:\\*.*", 7);
+    strcpy(volume_label, "MYDISKNAMED");
+    host_expect("4Eh for the label finds it",
+                call(&regs, 0x4E00, 0, 0x08, 0x200) == 0 && !carried(&regs));
+    cpu_read(&vm, regs.ds, 0x400, found, sizeof(found));
+    host_expect_u32("with its attribute", found[0x15], 0x08);
+    host_expect_string("its name in two parts", (const char *) &found[0x1E], "MYDISKNA.MED");
+    host_expect_u32("4Fh after it: nothing more", call(&regs, 0x4F00, 0, 0, 0), 0x12);
+    volume_label[0] = '\0';
+    host_expect_u32("4Eh with no label there: no file instead", call(&regs, 0x4E00, 0, 0x08, 0x200),
+                    0x12);
+    host_expect("which is said", carried(&regs));
+    strcpy(volume_label, "MYDISK");
 
     cpu_write(&vm, regs.ds, 0x300, names_fcb, sizeof(names_fcb));
     host_expect_u32("11h for names: AL 00h", call(&regs, 0x1100, 0, 0, 0x300) & 0xFF, 0x00);
