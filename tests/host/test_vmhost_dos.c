@@ -1594,8 +1594,8 @@ static void test_fcb_find(void)
 {
     static const uint8_t label_fcb[] = {0xFF, 0,   0,   0,   0,   0,   0x08, 3, '?', '?', '?', '?',
                                         '?',  '?', '?', '?', '?', '?', '?',  0, 0,   0,   0};
-    static const uint8_t names_fcb[] = {0,   '?', '?', '?', '?', '?', '?', '?',
-                                        '?', 'T', 'X', 'T', 0,   0,   0,   0};
+    /* As long as an FCB is: the search's record takes more of it than the name. */
+    static const uint8_t names_fcb[37] = {0, '?', '?', '?', '?', '?', '?', '?', '?', 'T', 'X', 'T'};
     GuestRegs regs = start_files(0x1100, "A.TXT");
     /* As long as a DTA with 4Eh's find in it, the longest of the three. */
     uint8_t found[0x2B];
@@ -1636,7 +1636,7 @@ static void test_fcb_find(void)
 
     cpu_write(&vm, regs.ds, 0x300, names_fcb, sizeof(names_fcb));
     host_expect_u32("11h for names: AL 00h", call(&regs, 0x1100, 0, 0, 0x300) & 0xFF, 0x00);
-    host_expect_string("the search's pattern, on the current drive", searched, "C:????????.TXT");
+    host_expect_string("the search's pattern, on the current drive", searched, "C:*.TXT");
     host_expect_u32("a plain FCB's attributes: none", searched_attributes, 0);
     cpu_read(&vm, regs.ds, 0x400, found, sizeof(found));
     host_expect_u32("the drive first", found[0], 3);

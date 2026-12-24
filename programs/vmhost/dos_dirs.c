@@ -6,10 +6,9 @@
 
 /*
  * DOS's directories, drives, searches and clock (ADR-277), through the system's
- * calls in DosOs. A search lives in the program's DTA, as DOS keeps one:
- * its first 21 bytes hold the drive, the name as a template, the attributes
- * asked, how many names it has given, and which of the host's searches it
- * is, so 4Fh goes on from whatever DTA the program hands back. Pure.
+ * calls in DosOs. A search lives in the program's DTA, as DOS keeps one, in
+ * its first 21 bytes (dos_searches.c), so 4Fh goes on from whatever DTA the
+ * program hands back. Pure.
  */
 
 #include "dos.h"
@@ -20,31 +19,25 @@
 
 #define DRIVES 26U
 
-/* The DTA's fields (W1: Q101DOS's 4Eh and 4Fh). */
-#define DTA_DRIVE 0x00U
-#define DTA_TEMPLATE 0x01U
-#define DTA_SEARCH_ATTRIBUTES 0x0CU
-#define DTA_ENTRY 0x0DU
-#define DTA_SEARCH 0x0FU
+/* The DTA's fields after the search's record (W1: Q101DOS's 4Eh and 4Fh). */
 #define DTA_ATTRIBUTES 0x15U
 #define DTA_TIME 0x16U
 #define DTA_DATE 0x18U
 #define DTA_SIZE 0x1AU
 #define DTA_NAME 0x1EU
 #define DTA_BYTES 0x2BU
-#define TEMPLATE_SIZE 11U
 
 /* 36h's answer as Windows 95 gives it: no more clusters than FFF6h, up to 64 sectors each. */
 /*
  * An FCB, after an extended one's header of FFh, five bytes and the
- * attributes: the drive, the name's 11 bytes, then the current block, where
- * 11h keeps its search for 12h. What a search finds goes to the DTA as such
- * a header, the drive and the directory entry.
+ * attributes: the drive, the name's 11 bytes, then the current block and the
+ * rest, where 11h keeps its search for 12h, as MS-DOS does (dos_searches.c).
+ * What a search finds goes to the DTA as such a header, the drive and the
+ * directory entry.
  */
 #define FCB_EXTENDED 0xFFU
 #define FCB_HEADER 7U
 #define FCB_ATTRIBUTES 6U
-#define FCB_SEARCH 0x0CU
 #define FCB_FOUND_BYTES (FCB_HEADER + 1U + 32U)
 #define ENTRY_ATTRIBUTES 11U
 #define ENTRY_TIME 22U
@@ -66,8 +59,7 @@ static bool has(const void *call)
     return call != NULL;
 }
 
-/* A path's drive, 0 for A:, from its letter or else the current one. */
-static uint8_t drive_of(const Dos *dos, const char *path)
+uint8_t dos_drive_of(const Dos *dos, const char *path)
 {
     char letter = path[0];
 
@@ -79,46 +71,6 @@ static uint8_t drive_of(const Dos *dos, const char *path)
     }
 
     return has(dos->os->drive_get) ? dos->os->drive_get(dos->os_context) : 2U;
-}
-
-/* The pattern's last part as DOS's 11-byte template: blanks padding, '*' as '?'s. */
-static void template_of(const char *path, uint8_t *template)
-{
-    const char *name = path;
-
-    for (const char *at = path; *at != '\0'; at++) {
-        if (*at == '\\' || *at == '/' || *at == ':') {
-            name = at + 1;
-        }
-    }
-    for (uint32_t at = 0; at < TEMPLATE_SIZE; at++) {
-        template[at] = ' ';
-    }
-
-    uint32_t at = 0;
-    uint32_t limit = 8;
-
-    for (; *name != '\0'; name++) {
-        char c = *name;
-
-        if (c == '.') {
-            at = 8;
-            limit = TEMPLATE_SIZE;
-            continue;
-        }
-        if (c >= 'a' && c <= 'z') {
-            c = (char) (c - 'a' + 'A');
-        }
-        if (c == '*') {
-            while (at < limit) {
-                template[at++] = '?';
-            }
-            continue;
-        }
-        if (at < limit) {
-            template[at++] = (uint8_t) c;
-        }
-    }
 }
 
 /* The attribute a find gives a device. */
@@ -171,25 +123,6 @@ static void put_dword(uint8_t *bytes, uint32_t at, uint32_t value)
     put_word(bytes, at + 2U, value >> 16);
 }
 
-/* The DTA's search slot, from 1; the host's search is dos->searches[slot - 1]. */
-static uint16_t slot_of(const uint8_t *dta)
-{
-    return (uint16_t) (dta[DTA_SEARCH] | (dta[DTA_SEARCH + 1U] << 8));
-}
-
-static void end_search(Dos *dos, uint16_t slot)
-{
-    if (slot != 0 && slot <= DOS_SEARCHES && dos->searches[slot - 1U] != 0) {
-        dos->os->find_close(dos->os_context, dos->searches[slot - 1U]);
-        dos->searches[slot - 1U] = 0;
-    }
-}
-
-/*
- * 4Eh: the first name DS:DX's pattern matches with CX's attributes. Searches
- * DOS programs leave are ended when their slot is needed again, the oldest
- * first (PROVISIONAL).
- */
 /* A drive's volume label as a search finds it, a '.' after its first eight characters. */
 static bool find_label(const Dos *dos, uint8_t drive, DosFound *found_out)
 {
@@ -213,12 +146,12 @@ static bool find_label(const Dos *dos, uint8_t drive, DosFound *found_out)
     return true;
 }
 
+/* 4Eh: the first name DS:DX's pattern matches with CX's attributes. */
 static cpu_next_t find_first(Vm *vm, Dos *dos, GuestRegs *regs)
 {
     char pattern[DOS_PATH_SIZE];
     uint8_t dta[DTA_BYTES];
     DosFound found;
-    uint32_t search = 0;
     uint16_t error = DOS_ERROR_NO_MORE_FILES;
     uint8_t attributes = (uint8_t) (regs->ecx & 0xFFU);
 
@@ -226,16 +159,14 @@ static cpu_next_t find_first(Vm *vm, Dos *dos, GuestRegs *regs)
         return dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
     }
 
-    uint16_t slot = (uint16_t) (dos->next_search % DOS_SEARCHES + 1U);
+    uint8_t drive = dos_drive_of(dos, pattern);
 
-    dos->next_search++;
-    end_search(dos, slot);
     for (uint32_t at = 0; at < DTA_BYTES; at++) {
         dta[at] = 0;
     }
-    dta[DTA_DRIVE] = (uint8_t) (0x80U | (drive_of(dos, pattern) + 1U));
-    template_of(pattern, &dta[DTA_TEMPLATE]);
-    dta[DTA_SEARCH_ATTRIBUTES] = attributes;
+    dta[DOS_SEARCH_DRIVE] = (uint8_t) (0x80U | (drive + 1U));
+    dos_template_of(pattern, &dta[DOS_SEARCH_TEMPLATE]);
+    dta[DOS_SEARCH_ATTRIBUTES] = attributes;
 
     /*
      * A device's name in a directory that is there is found as the device,
@@ -264,24 +195,20 @@ static cpu_next_t find_first(Vm *vm, Dos *dos, GuestRegs *regs)
      * The label's attribute alone finds the volume's label or nothing, as an
      * FCB's does: FreeCOM's DIR (PROVISIONAL).
      */
-    if (attributes == ATTRIBUTE_LABEL && dos_drive_exists(dos, drive_of(dos, pattern))) {
-        if (!find_label(dos, drive_of(dos, pattern), &found) || !put_found(vm, dos, dta, &found)) {
+    if (attributes == ATTRIBUTE_LABEL && dos_drive_exists(dos, drive)) {
+        if (!find_label(dos, drive, &found) || !put_found(vm, dos, dta, &found)) {
             (void) cpu_write(vm, dos->dta_segment, dos->dta_offset, dta, DTA_BYTES);
             return dos_fail(regs, DOS_ERROR_NO_MORE_FILES);
         }
         dos_set_word(&regs->eax, 0);
         return dos_succeed(regs);
     }
-    if (!dos->os->find_first(dos->os_context, pattern, attributes, &found, &search, &error)) {
+    if (!dos_search_first(dos, pattern, attributes, dta, &found, &error)) {
         (void) cpu_write(vm, dos->dta_segment, dos->dta_offset, dta, DTA_BYTES);
         /* A drive that is not there, or holds no disk, is a path not found (D3DOS). */
-        return dos_fail(
-            regs, dos_drive_exists(dos, drive_of(dos, pattern)) ? error : DOS_ERROR_PATH_NOT_FOUND);
+        return dos_fail(regs, dos_drive_exists(dos, drive) ? error : DOS_ERROR_PATH_NOT_FOUND);
     }
-    dos->searches[slot - 1U] = search;
-    put_word(dta, DTA_SEARCH, slot);
     if (!put_found(vm, dos, dta, &found)) {
-        end_search(dos, slot);
         return dos_fail(regs, DOS_ERROR_NO_MORE_FILES);
     }
     dos_set_word(&regs->eax, 0);
@@ -306,7 +233,7 @@ static bool put_fcb_found(Vm *vm, const Dos *dos, bool extended, uint8_t drive, 
         at = FCB_HEADER;
     }
     answer[at] = (uint8_t) (drive + 1U);
-    template_of(name, &answer[at + 1U]);
+    dos_template_of(name, &answer[at + 1U]);
     answer[at + 1U + ENTRY_ATTRIBUTES] = found->attributes;
     put_word(answer, at + 1U + ENTRY_TIME, found->time);
     put_word(answer, at + 1U + ENTRY_DATE, found->date);
@@ -325,7 +252,7 @@ static bool put_fcb_found(Vm *vm, const Dos *dos, bool extended, uint8_t drive, 
 static cpu_next_t fcb_find(Vm *vm, Dos *dos, GuestRegs *regs, bool first)
 {
     uint32_t at = cpu_offset(vm, regs->edx);
-    uint8_t fcb[FCB_HEADER + 12U + 2U];
+    uint8_t fcb[FCB_HEADER + DOS_SEARCH_BYTES];
     bool extended;
     uint16_t inner;
     uint8_t attributes = 0;
@@ -344,7 +271,7 @@ static cpu_next_t fcb_find(Vm *vm, Dos *dos, GuestRegs *regs, bool first)
     if (extended) {
         attributes = fcb[FCB_ATTRIBUTES];
     }
-    drive = fcb[inner] != 0 ? (uint8_t) (fcb[inner] - 1U) : drive_of(dos, "");
+    drive = fcb[inner] != 0 ? (uint8_t) (fcb[inner] - 1U) : dos_drive_of(dos, "");
     regs->eax = (regs->eax & ~0xFFU) | FCB_NONE;
     if (attributes == ATTRIBUTE_LABEL) {
         if (first && find_label(dos, drive, &found) &&
@@ -357,8 +284,6 @@ static cpu_next_t fcb_find(Vm *vm, Dos *dos, GuestRegs *regs, bool first)
         return CpuGoOn;
     }
 
-    uint16_t slot = (uint16_t) (fcb[inner + FCB_SEARCH] | (fcb[inner + FCB_SEARCH + 1U] << 8));
-
     if (first) {
         pattern[length++] = (char) ('A' + drive);
         pattern[length++] = ':';
@@ -370,25 +295,14 @@ static cpu_next_t fcb_find(Vm *vm, Dos *dos, GuestRegs *regs, bool first)
             pattern[length++] = (char) fcb[inner + 9U + i];
         }
         pattern[length] = '\0';
-        slot = (uint16_t) (dos->next_search % DOS_SEARCHES + 1U);
-        dos->next_search++;
-        end_search(dos, slot);
-
-        uint32_t search = 0;
-
-        if (!dos->os->find_first(dos->os_context, pattern, attributes, &found, &search, &error)) {
+        if (!dos_search_first(dos, pattern, attributes, &fcb[inner], &found, &error)) {
             return CpuGoOn;
         }
-        dos->searches[slot - 1U] = search;
-        fcb[inner + FCB_SEARCH] = (uint8_t) (slot & 0xFFU);
-        fcb[inner + FCB_SEARCH + 1U] = (uint8_t) (slot >> 8);
-        (void) cpu_write(vm, regs->ds, cpu_offset(vm, at + inner + FCB_SEARCH),
-                         &fcb[inner + FCB_SEARCH], 2);
-    } else if (slot == 0 || slot > DOS_SEARCHES || dos->searches[slot - 1U] == 0 ||
-               !dos->os->find_next(dos->os_context, dos->searches[slot - 1U], &found, &error)) {
-        end_search(dos, slot);
+    } else if (!dos_search_next(dos, &fcb[inner], &found, &error)) {
         return CpuGoOn;
     }
+    (void) cpu_write(vm, regs->ds, cpu_offset(vm, at + inner + DOS_SEARCH_TEMPLATE),
+                     &fcb[inner + DOS_SEARCH_TEMPLATE], DOS_SEARCH_BYTES - DOS_SEARCH_TEMPLATE);
     if (put_fcb_found(vm, dos, extended, drive, found.name, &found)) {
         regs->eax &= ~0xFFU;
     }
@@ -420,7 +334,7 @@ static cpu_next_t extended_space(Vm *vm, Dos *dos, GuestRegs *regs)
     bool (*space_of)(void *, uint8_t, DosSpace *) =
         has(dos->os->exact_space) ? dos->os->exact_space : dos->os->drive_space;
 
-    if (!has(space_of) || !space_of(dos->os_context, drive_of(dos, root), &space)) {
+    if (!has(space_of) || !space_of(dos->os_context, dos_drive_of(dos, root), &space)) {
         return dos_fail(regs, DOS_ERROR_INVALID_DRIVE);
     }
     put_word(answer, 0, EXTENDED_SPACE_SIZE);
@@ -439,7 +353,7 @@ static cpu_next_t extended_space(Vm *vm, Dos *dos, GuestRegs *regs)
     return dos_succeed(regs);
 }
 
-/* 4Fh: the next name of the search in the DTA; 18 when there is none, and the search ends. */
+/* 4Fh: the next name of the search in the DTA; 18 when there is none. */
 static cpu_next_t find_next(Vm *vm, Dos *dos, GuestRegs *regs)
 {
     uint8_t dta[DTA_BYTES];
@@ -449,17 +363,9 @@ static cpu_next_t find_next(Vm *vm, Dos *dos, GuestRegs *regs)
     if (!cpu_read(vm, dos->dta_segment, dos->dta_offset, dta, DTA_BYTES)) {
         return dos_fail(regs, DOS_ERROR_NO_MORE_FILES);
     }
-
-    uint16_t slot = slot_of(dta);
-
-    if (slot == 0 || slot > DOS_SEARCHES || dos->searches[slot - 1U] == 0) {
-        return dos_fail(regs, DOS_ERROR_NO_MORE_FILES);
-    }
-    if (!dos->os->find_next(dos->os_context, dos->searches[slot - 1U], &found, &error)) {
-        end_search(dos, slot);
+    if (!dos_search_next(dos, dta, &found, &error)) {
         return dos_fail(regs, error);
     }
-    put_word(dta, DTA_ENTRY, (uint32_t) (dta[DTA_ENTRY] | (dta[DTA_ENTRY + 1U] << 8)) + 1U);
     (void) put_found(vm, dos, dta, &found);
     dos_set_word(&regs->eax, 0);
 
@@ -634,7 +540,7 @@ static cpu_next_t true_name(Vm *vm, Dos *dos, GuestRegs *regs)
     if (!dos_path_at(vm, regs->ds, regs->esi, path)) {
         return dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
     }
-    drive = drive_of(dos, path);
+    drive = dos_drive_of(dos, path);
     rest = path[0] != '\0' && path[1] == ':' ? path + 2 : path;
     result[0] = (char) ('A' + drive);
     result[1] = ':';
@@ -687,7 +593,7 @@ bool dos_drive_exists(Dos *dos, uint8_t drive)
 static cpu_next_t kind_of_drive(Dos *dos, GuestRegs *regs, bool attributes)
 {
     uint8_t asked = (uint8_t) (regs->ebx & 0xFFU);
-    uint8_t drive = asked != 0 ? (uint8_t) (asked - 1U) : drive_of(dos, "");
+    uint8_t drive = asked != 0 ? (uint8_t) (asked - 1U) : dos_drive_of(dos, "");
     dos_drive_t kind = has(dos->os->drive_kind) ? dos->os->drive_kind(dos->os_context, drive)
                                                 : DosDriveNone;
 
@@ -709,7 +615,7 @@ static cpu_next_t kind_of_drive(Dos *dos, GuestRegs *regs, bool attributes)
 static cpu_next_t free_space(Dos *dos, GuestRegs *regs)
 {
     uint8_t asked = (uint8_t) (regs->edx & 0xFFU);
-    uint8_t drive = asked != 0 ? (uint8_t) (asked - 1U) : drive_of(dos, "");
+    uint8_t drive = asked != 0 ? (uint8_t) (asked - 1U) : dos_drive_of(dos, "");
     DosSpace space;
 
     if (!has(dos->os->drive_space) || !dos->os->drive_space(dos->os_context, drive, &space)) {
@@ -847,7 +753,7 @@ bool dos_dirs_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out)
         *next_out = CpuGoOn;
         return true;
     case 0x19:
-        regs->eax = (regs->eax & ~0xFFU) | drive_of(dos, "");
+        regs->eax = (regs->eax & ~0xFFU) | dos_drive_of(dos, "");
         *next_out = CpuGoOn;
         return true;
     case 0x1A:

@@ -1109,6 +1109,7 @@ static const DosOs w16_dos_os = {
     .find_first = dos_os_find_first,
     .find_next = dos_os_find_next,
     .find_close = dos_os_find_close,
+    .memory = dos_os_memory,
     .local_time = dos_os_local_time,
     .interrupt = on_dos_interrupt,
     .port_in = on_port_in,

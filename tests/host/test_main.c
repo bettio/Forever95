@@ -213,6 +213,7 @@ static const Suite suites[] = {
     {"vmhost_adlib", test_vmhost_adlib},
     {"vmhost_dma", test_vmhost_dma},
     {"vmhost_ring", test_vmhost_ring},
+    {"vmhost_searches", test_vmhost_searches},
     {"vmhost_soundblaster", test_vmhost_soundblaster},
     {"display_vbe", test_display_vbe},
     {"display_present", test_display_present},

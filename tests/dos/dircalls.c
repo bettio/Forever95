@@ -24,7 +24,7 @@ static BYTE dta[48];
 static BYTE file_time[8];
 static BYTE label_fcb[] = {0xFF, 0, 0, 0, 0, 0, 0x08, 3, '?', '?', '?', '?', '?', '?', '?',
                            '?', '?', '?', '?', 0, 0, 0, 0, 0, 0};
-static BYTE names_fcb[] = {3, '?', '?', '?', '?', '?', '?', '?', '?', 'E', 'X', 'E', 0, 0, 0, 0};
+static BYTE names_fcb[37] = {3, '?', '?', '?', '?', '?', '?', '?', '?', 'E', 'X', 'E'};
 static const char root[] = "C:\\";
 static const char dos_dir[] = "C:\\DOS";
 static const char no_drive[] = "Q:\\*.*";

@@ -12,12 +12,11 @@
 #include <stdint.h>
 
 #include "cpu.h"
+#include "dos.h"
 
 #define DOS_OFFSET_MASK 0xFFFFU
 #define DOS_HIGH_WORDS 0xFFFF0000U
 #define DOS_CARRY 0x0001U
-/* The longest path a call reads, its NUL included. */
-#define DOS_PATH_SIZE 128U
 
 static inline void dos_set_word(uint32_t *reg, uint16_t value)
 {
@@ -82,5 +81,39 @@ static inline bool dos_path_at(Vm *vm, uint16_t segment, uint32_t offset, char *
  *        part in capitals, cut to eight characters and three after its dot
  */
 bool dos_name_at(Vm *vm, uint16_t segment, uint32_t offset, char *path);
+
+/** @brief A path's drive, 0 for A:, from its letter or else the current one */
+uint8_t dos_drive_of(const Dos *dos, const char *path);
+
+/** @brief Whether a path has '*' or '?' in it */
+bool dos_wildcards(const char *path);
+
+/*
+ * DOS's record of a search, which the program's memory holds: the DTA's first
+ * bytes, or those of the FCB that 11h was given. MS-DOS has the folder's
+ * first cluster where its number is here, and the last four for itself.
+ */
+#define DOS_SEARCH_DRIVE 0x00U
+#define DOS_SEARCH_TEMPLATE 0x01U
+#define DOS_SEARCH_ATTRIBUTES 0x0CU
+#define DOS_SEARCH_ENTRY 0x0DU
+#define DOS_SEARCH_FOLDER 0x0FU
+#define DOS_SEARCH_LENT 0x11U
+#define DOS_SEARCH_MARK 0x13U
+#define DOS_SEARCH_BYTES 0x15U
+#define DOS_TEMPLATE_SIZE 11U
+
+/** @brief A path's last part as DOS's eleven characters: blanks padding, '*' as '?'s */
+void dos_template_of(const char *path, uint8_t *template);
+
+/**
+ * @brief A search begun: the first name @p pattern fits, and @p record, but
+ *        for its drive, as the program is to keep it
+ */
+bool dos_search_first(Dos *dos, const char *pattern, uint8_t attributes, uint8_t *record,
+                      DosFound *found_out, uint16_t *error_out);
+
+/** @brief The next name of the search that @p record holds, which then stands there */
+bool dos_search_next(Dos *dos, uint8_t *record, DosFound *found_out, uint16_t *error_out);
 
 #endif /* _VMHOST_DOS_CALLS_H_ */

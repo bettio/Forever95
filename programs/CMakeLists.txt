@@ -160,7 +160,7 @@ forever95_build_program(
     DIRECTORY vmhost
     CONSOLE
     SOURCES doshost.c dos_os.c v86.c cpu.c command.c load.c services.c dos_files.c dos_dirs.c
-            dos_memory.c dos_process.c pc.c machine.c bios.c video.c vga.c vga_memory.c
+            dos_searches.c dos_memory.c dos_process.c pc.c machine.c bios.c video.c vga.c vga_memory.c
             video_modes.c video_colours.c video_window.c video_glyphs.c bios_fonts.c vesa.c
             screen.c keyboard.c chario.c
             multiplex.c longnames.c long_os.c mouse.c mouse_pointer.c xms.c appsinf.c pif.c
@@ -317,6 +317,7 @@ forever95_build_program(
             local.c system16.c heap16.c file16.c string16.c module16.c exec16.c catch16.c sel16.c keyboard16.c res16.c format16.c instance16.c handles16.c widen16.c proc16.c msg16.c window16.c message16.c geometry16.c gdi16.c draw16.c paint16.c dib16.c iconres.c icon16.c template16.c menu16.c dialog16.c more16.c shell16.c sound16.c mm16.c ver16.c reg16.c fault16.c syserr16.c thunk16.c w16_modules.c ../vmhost/cpu.c ../vmhost/segments.c ../vmhost/ldt.c ../vmhost/pm16.c
             ../vmhost/faultbox.c ../vmhost/faultbox_text.c
             ../vmhost/services.c ../vmhost/dos_files.c ../vmhost/dos_dirs.c
+            ../vmhost/dos_searches.c
             ../vmhost/dos_os.c ../vmhost/command.c
             ../../kernel/arch/i386/ldt_check.c ../vmhost/decode16.c
     IMPORTS kernel32.def user32.def gdi32.def shell32.def advapi32.def

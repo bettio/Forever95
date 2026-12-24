@@ -113,8 +113,10 @@ typedef struct
     uint8_t tail[DOS_TAIL_SIZE];
 } DosPsp;
 
-/* The searches a host keeps for DOS's 4Eh and 4Fh at once. */
+/* The system's searches that are lent to the program's (dos_searches.c). */
 #define DOS_SEARCHES 8U
+/* The longest path a call reads, its NUL included. */
+#define DOS_PATH_SIZE 128U
 
 /* A name a search found, as DOS's DTA shows it: the short name in capitals. */
 typedef struct
@@ -125,6 +127,20 @@ typedef struct
     uint32_t size;
     char name[13];
 } DosFound;
+
+/* One of the system's searches, lent to one of the program's: what that one's record says. */
+typedef struct
+{
+    /* 0 for none. */
+    uint32_t search;
+    uint16_t id;
+    uint16_t folder;
+    uint16_t entry;
+    /* The count of uses when it was last used. */
+    uint32_t used;
+} DosLent;
+
+typedef struct DosFolders DosFolders;
 
 /* A volume's serial number, its label ("" for none) and its file system's name, for 440Dh 0866h. */
 typedef struct
@@ -262,6 +278,8 @@ typedef struct
                        uint32_t *search_out, uint16_t *error_out);
     bool (*find_next)(void *context, uint32_t search, DosFound *found_out, uint16_t *error_out);
     void (*find_close)(void *context, uint32_t search);
+    /* Memory of the host's own, zeroed, kept as long as the host runs; NULL for none. */
+    void *(*memory)(void *context, uint32_t bytes);
     void (*local_time)(void *context, DosTime *time_out);
     /* The byte a device behind @p port answers; false when no device does. */
     bool (*port_in)(void *context, uint16_t port, uint8_t *value_out);
@@ -366,11 +384,14 @@ typedef struct
     /* A protected-mode program's vectors, selector:offset, 0 for the default. */
     uint32_t vectors[256];
     DosFile files[DOS_FILES];
-    /* The disk transfer area, PSP:80h at the start, and the host's searches kept for 4Fh. */
+    /* The disk transfer area, PSP:80h at the start. */
     uint16_t dta_segment;
     uint32_t dta_offset;
-    uint32_t searches[DOS_SEARCHES];
-    uint32_t next_search;
+    /* The searches: the system's lent, the last one's id, how often any was used, the folders. */
+    DosLent lent[DOS_SEARCHES];
+    uint16_t searches_lent;
+    uint32_t search_uses;
+    DosFolders *folders;
     /* The last INT 21h call that failed: its error, which 59h tells. */
     uint16_t last_error;
     /* VERIFY's setting, which 2Eh sets and 54h reads: writes are checked by nothing here. */

@@ -65,6 +65,7 @@ bool dos_os_find_first(void *context, const char *pattern, uint8_t attributes, D
                        uint32_t *search_out, uint16_t *error_out);
 bool dos_os_find_next(void *context, uint32_t search, DosFound *found_out, uint16_t *error_out);
 void dos_os_find_close(void *context, uint32_t search);
+void *dos_os_memory(void *context, uint32_t bytes);
 void dos_os_local_time(void *context, DosTime *time_out);
 
 #endif /* _VMHOST_DOS_OS_H_ */

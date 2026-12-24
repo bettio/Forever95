@@ -194,6 +194,7 @@ void test_vmhost_cmos(void);
 void test_vmhost_adlib(void);
 void test_vmhost_dma(void);
 void test_vmhost_ring(void);
+void test_vmhost_searches(void);
 void test_vmhost_soundblaster(void);
 void test_display_vbe(void);
 void test_display_present(void);

@@ -467,7 +467,10 @@ typedef struct
     uint8_t attributes;
 } DosOsSearch;
 
-static DosOsSearch searches[DOS_SEARCHES];
+/* One more than are lent, for a whole name's search, which ends at once (dos_searches.c). */
+#define SEARCHES (DOS_SEARCHES + 1U)
+
+static DosOsSearch searches[SEARCHES];
 
 static bool next_found(DosOsSearch *search, WIN32_FIND_DATAA *data, DosFound *found_out)
 {
@@ -487,10 +490,10 @@ bool dos_os_find_first(void *context, const char *pattern, uint8_t attributes, D
     uint32_t slot = 0;
 
     (void) context;
-    while (slot < DOS_SEARCHES && searches[slot].handle != 0) {
+    while (slot < SEARCHES && searches[slot].handle != 0) {
         slot++;
     }
-    if (slot == DOS_SEARCHES) {
+    if (slot == SEARCHES) {
         *error_out = DOS_ERROR_NO_MORE_FILES;
         return false;
     }
@@ -521,7 +524,7 @@ bool dos_os_find_next(void *context, uint32_t search, DosFound *found_out, uint1
     WIN32_FIND_DATAA data;
 
     (void) context;
-    if (search == 0 || search > DOS_SEARCHES || searches[search - 1U].handle == 0 ||
+    if (search == 0 || search > SEARCHES || searches[search - 1U].handle == 0 ||
         !next_found(&searches[search - 1U], &data, found_out)) {
         *error_out = DOS_ERROR_NO_MORE_FILES;
         return false;
@@ -533,10 +536,17 @@ bool dos_os_find_next(void *context, uint32_t search, DosFound *found_out, uint1
 void dos_os_find_close(void *context, uint32_t search)
 {
     (void) context;
-    if (search != 0 && search <= DOS_SEARCHES && searches[search - 1U].handle != 0) {
+    if (search != 0 && search <= SEARCHES && searches[search - 1U].handle != 0) {
         FindClose(searches[search - 1U].handle);
         searches[search - 1U].handle = 0;
     }
+}
+
+void *dos_os_memory(void *context, uint32_t bytes)
+{
+    (void) context;
+
+    return VirtualAlloc(0, bytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
 }
 
 void dos_os_local_time(void *context, DosTime *time_out)
@@ -579,5 +589,6 @@ const DosOs dos_os = {
     .find_first = dos_os_find_first,
     .find_next = dos_os_find_next,
     .find_close = dos_os_find_close,
+    .memory = dos_os_memory,
     .local_time = dos_os_local_time,
 };
