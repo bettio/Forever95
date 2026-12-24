@@ -782,7 +782,11 @@ static void draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool from_pai
         }
     }
     /* Inside the edge, round the edit too, the field is the brush's (Q33COMBO, cd_shut). */
-    gui_paint_fill(surface, &visible, text, fill);
+    if (owner_drawn) {
+        user32_fill_through(surface, dc, &visible, text, fill);
+    } else {
+        gui_paint_fill(surface, &visible, text, fill);
+    }
     if (combo->kind == GUI_CBS_DROPDOWNLIST) {
         GfxColor background = highlighted ? gui_system_color(GUI_COLOR_HIGHLIGHT) : fill;
         GfxColor foreground =

@@ -155,15 +155,10 @@ bool user32_erase_with(const GuiCall *call, uint32_t hwnd, uint32_t hdc, uint32_
 
     if (surface != NULL) {
         GuiRegion visible;
-        User32Parts parts;
-        const GuiRegion *part;
 
         user32_visible(window, dc->clip, &visible);
         user32_draw_begin(&visible);
-        user32_parts_begin(&parts, dc, &visible);
-        while ((part = user32_parts_next(&parts)) != NULL) {
-            gui_paint_fill(surface, part, dc->clip, color);
-        }
+        user32_fill_through(surface, dc, &visible, dc->clip, color);
         user32_draw_end();
     }
 

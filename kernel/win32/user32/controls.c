@@ -795,7 +795,7 @@ static void erase_owner_button(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     }
     user32_visible(window, dc->clip, &visible);
     user32_draw_begin(&visible);
-    gui_paint_fill(surface, &visible, window->client, fill);
+    user32_fill_through(surface, dc, &visible, window->client, fill);
     user32_draw_end();
 }
 

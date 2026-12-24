@@ -624,9 +624,11 @@ static void draw_in(const GuiCall *call, uint32_t hwnd, uint32_t hdc, list_draw_
     user32_visible(window, dc->clip, &visible);
     gui_region_intersect(&visible, window->client);
     user32_draw_begin(&visible);
-    if (what == ListDrawWhole) {
+    if (what == ListDrawWhole && box->owner_drawn) {
+        user32_fill_through(surface, dc, &visible, window->client, fill);
+    } else if (what == ListDrawWhole) {
         gui_paint_fill(surface, &visible, window->client, fill);
-        for (int32_t at = list->top; at < view_end(list) && !box->owner_drawn; at++) {
+        for (int32_t at = list->top; at < view_end(list); at++) {
             draw_row(surface, &visible, window, box, at, fill, dc->text_color);
         }
     } else if (!box->owner_drawn) {
@@ -1728,7 +1730,7 @@ static uint32_t on_erase(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 
         user32_visible(window, dc->clip, &visible);
         user32_draw_begin(&visible);
-        gui_paint_fill(surface, &visible, window->client, fill);
+        user32_fill_through(surface, dc, &visible, window->client, fill);
         user32_draw_end();
     }
 

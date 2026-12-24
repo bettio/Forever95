@@ -24384,6 +24384,36 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Owner-drawn controls painted again in two corners alone: what the
+    # control lays before its owner draws goes no further than the owner can.
+    forever95_build_pe_fixture(
+        NAME app_gui_owner_corners
+        SOURCE app_gui_owner_corners.c
+        DEF kernel32_owner_corners.def
+        LIBRARIES user32_owner_corners.def gdi32_owner_corners.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE owner_corners_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.owner_corners
+        ALSO_CPU 486
+        APP "${owner_corners_fixture}"
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.owner_corners"
+            "CHECK: corners_button PASS"
+            "CHECK: corners_list PASS"
+            "CHECK: corners_combo PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # SHELL32's functions Windows 95 exports by ordinal only, imported by
     # their ordinals as TASKMAN and REGEDIT import them: PathSetDlgItemPath,
     # RegisterShellHook and SHFree (Q80SHL path, hook, shfree).

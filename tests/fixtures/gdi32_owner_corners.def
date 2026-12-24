@@ -1,0 +1,7 @@
+LIBRARY GDI32.dll
+EXPORTS
+CreateRectRgn@16
+CombineRgn@16
+CreateSolidBrush@4
+DeleteObject@4
+GetPixel@12

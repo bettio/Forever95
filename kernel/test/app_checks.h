@@ -3179,6 +3179,11 @@
 #define APP_OWNED_ASKED_FROM_HERE 0x0040
 #define APP_OWNED_ENDED 0x0080
 
+/* gui.owner_corners, one bit per owner-drawn control painted again in two corners. */
+#define APP_CORNERS_BUTTON 0x0001
+#define APP_CORNERS_LIST 0x0002
+#define APP_CORNERS_COMBO 0x0004
+
 /* gui.display_modes, one bit per check of the display settings program (ADR-405). */
 #define APP_MODES_LIST 0x0001
 #define APP_MODES_REFUSALS 0x0002

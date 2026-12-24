@@ -1216,6 +1216,14 @@ typedef struct User32Parts
 void user32_parts_begin(User32Parts *parts, const GuiDc *dc, const GuiRegion *visible);
 const GuiRegion *user32_parts_next(User32Parts *parts);
 
+/*
+ * A rectangle of the screen filled through all of a DC's clip, in a drawing
+ * already begun: what a control lays before its owner draws goes no further
+ * than the owner itself can.
+ */
+void user32_fill_through(GfxSurface *surface, const GuiDc *dc, const GuiRegion *visible, RECT rect,
+                         GfxColor color);
+
 /* How many rectangles a DC's clip has, 0 for none. */
 uint32_t user32_dc_clip_count(const GuiDc *dc);
 

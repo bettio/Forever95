@@ -367,6 +367,18 @@ const GuiRegion *user32_parts_next(User32Parts *parts)
     return &part;
 }
 
+void user32_fill_through(GfxSurface *surface, const GuiDc *dc, const GuiRegion *visible, RECT rect,
+                         GfxColor color)
+{
+    User32Parts parts;
+    const GuiRegion *part;
+
+    user32_parts_begin(&parts, dc, visible);
+    while ((part = user32_parts_next(&parts)) != NULL) {
+        gui_paint_fill(surface, part, rect, color);
+    }
+}
+
 uint32_t user32_dc_clip_count(const GuiDc *dc)
 {
     uint32_t owned;
