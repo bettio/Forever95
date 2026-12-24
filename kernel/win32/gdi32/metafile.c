@@ -508,8 +508,9 @@ static uint32_t logfont16(const uint8_t *logfont, uint8_t *out)
 
 /*
  * The record that makes an object as a metafile keeps it: a font's LOGFONT16,
- * a pen's LOGPEN16 and a solid or hatched brush's LOGBRUSH16. A pattern brush
- * makes none here, and its selection is refused (PROVISIONAL: Q100META).
+ * a pen's LOGPEN16 and a solid or hatched brush's LOGBRUSH16, their colours the
+ * COLORREFs as given (Q100META selpen, selbrush). A pattern brush makes none
+ * here, and its selection is refused (PROVISIONAL: Q100META).
  */
 static bool append_create(GlobalMemory *global, GuiGdiMetafileInfo *records,
                           const GuiGdiObject *object)
@@ -524,14 +525,14 @@ static bool append_create(GlobalMemory *global, GuiGdiMetafileInfo *records,
     case GuiGdiPen:
         put_u16(bytes, 0, object->visible ? PS_SOLID_STYLE : PS_NULL_STYLE);
         put_u16(bytes, 2, object->width);
-        put_u32(bytes, 6, object->color);
+        put_u32(bytes, 6, gui_gdi_given_color(object->color));
         return append_bytes(global, records, META_CREATEPENINDIRECT, bytes, LOGPEN16_SIZE);
     case GuiGdiBrush:
         if (object->pattern || object->pattern_bitmap != 0) {
             return false;
         }
         put_u16(bytes, 0, object->style);
-        put_u32(bytes, 2, object->color);
+        put_u32(bytes, 2, gui_gdi_given_color(object->color));
         put_u16(bytes, 6, object->hatch);
         return append_bytes(global, records, META_CREATEBRUSHINDIRECT, bytes, LOGBRUSH16_SIZE);
     default:
@@ -1211,16 +1212,16 @@ static BOOL play_pen_or_brush(const uint8_t *record, bool pen, const HandleTable
     if (pen) {
         made = gui_gdi_create_pen(&user32_desktop()->gdi, call.context.pid, style != PS_NULL_STYLE,
                                   get_u16(record, RECORD_HEAD + 2U),
-                                  get_u32(record, RECORD_HEAD + 6U));
+                                  gdi32_kept_color(get_u32(record, RECORD_HEAD + 6U)));
     } else if (style == BRUSH_STYLE_SOLID) {
         made = gui_gdi_create_brush(&user32_desktop()->gdi, call.context.pid,
-                                    get_u32(record, RECORD_HEAD + 2U));
+                                    gdi32_kept_color(get_u32(record, RECORD_HEAD + 2U)));
     } else if (style == BRUSH_STYLE_NULL) {
         made = gui_gdi_stock(GUI_STOCK_NULL_BRUSH);
     } else if (style == BRUSH_STYLE_HATCHED) {
         made = gui_gdi_create_hatch_brush(&user32_desktop()->gdi, call.context.pid,
                                           get_u16(record, RECORD_HEAD + 6U),
-                                          get_u32(record, RECORD_HEAD + 2U));
+                                          gdi32_kept_color(get_u32(record, RECORD_HEAD + 2U)));
     }
     gui_gateway_leave(&call);
 

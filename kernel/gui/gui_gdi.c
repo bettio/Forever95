@@ -697,8 +697,8 @@ bool gui_gdi_names_entry(uint32_t color)
     return (color & 0xFF000000U) == GUI_GDI_PALETTE_ENTRY;
 }
 
-/* A pen's or a brush's colour as it was given: an entry's number is the same both ways. */
-static uint32_t colorref(GfxColor color)
+/* An entry's number is the same both ways. */
+uint32_t gui_gdi_given_color(GfxColor color)
 {
     if (gui_gdi_names_entry(color)) {
         return color;
@@ -785,11 +785,11 @@ uint32_t gui_gdi_describe(const GuiGdiObjects *objects, uint32_t handle, uint8_t
     case GuiGdiPen:
         put_u32(out, 0, object.visible ? PS_SOLID : PS_NULL);
         put_u32(out, 4, object.width);
-        put_u32(out, 12, colorref(object.color));
+        put_u32(out, 12, gui_gdi_given_color(object.color));
         return GUI_LOGPEN_SIZE;
     case GuiGdiBrush:
         put_u32(out, 0, !object.visible ? GUI_BS_NULL : object.style);
-        put_u32(out, 4, colorref(object.color));
+        put_u32(out, 4, gui_gdi_given_color(object.color));
         put_u32(out, 8,
                 object.pattern                   ? GUI_HALFTONE_BITMAP
                 : object.style == GUI_BS_PATTERN ? object.pattern_bitmap

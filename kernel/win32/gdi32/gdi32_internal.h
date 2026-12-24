@@ -37,6 +37,12 @@ GfxColor gdi32_color(DWORD colorref);
 GfxColor gdi32_dc_color(const GuiDc *dc, DWORD colorref);
 
 /**
+ * @brief What a pen or a brush keeps of the COLORREF it is made with: a colour,
+ *        or a palette's entry by its number, which is looked up as it draws
+ */
+GfxColor gdi32_kept_color(DWORD colorref);
+
+/**
  * @brief A pen's or a brush's colour as a DC draws it now: one that names a
  *        palette's entry is the DC's palette's, or the default one's with no DC
  */

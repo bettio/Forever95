@@ -1976,6 +1976,7 @@
 #define APP_GUI_META_COPIED 0x0040
 #define APP_GUI_META_RECORD 0x0080
 #define APP_GUI_META_DROPPED 0x0100
+#define APP_GUI_META_COLOURS 0x0200
 
 /* gui.gray, one bit per check the GrayStringA program makes (C1, Q43USER's answers). */
 #define APP_GUI_GRAY_MEASURED 0x0001

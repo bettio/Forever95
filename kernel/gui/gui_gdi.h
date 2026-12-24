@@ -280,6 +280,9 @@ GuiGdiObject *gui_gdi_get_owned(GuiGdiObjects *objects, uint32_t handle, gui_gdi
 /** @brief Whether a pen's or a brush's colour, or a COLORREF, names a palette's entry */
 bool gui_gdi_names_entry(uint32_t color);
 
+/** @brief The COLORREF a pen's or a brush's colour was given as */
+uint32_t gui_gdi_given_color(GfxColor color);
+
 /**
  * @brief A new pen: @p width 0 is a one-pixel pen, and a PS_NULL one draws nothing
  *

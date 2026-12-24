@@ -37,6 +37,10 @@ __declspec(dllimport) void *__stdcall CreateCompatibleBitmap(void *hdc, int nWid
 __declspec(dllimport) void *__stdcall SelectObject(void *hdc, void *hgdiobj);
 __declspec(dllimport) int __stdcall DeleteObject(void *hObject);
 __declspec(dllimport) unsigned long __stdcall GetObjectType(void *h);
+__declspec(dllimport) int __stdcall GetObjectA(void *hgdiobj, int cbBuffer, void *lpvObject);
+__declspec(dllimport) void *__stdcall CreatePen(int fnPenStyle, int nWidth, unsigned long crColor);
+__declspec(dllimport) void *__stdcall CreateSolidBrush(unsigned long crColor);
+__declspec(dllimport) void *__stdcall CreateHatchBrush(int fnStyle, unsigned long clrref);
 __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int nYPos);
 __declspec(dllimport) unsigned long __stdcall SetPixel(void *hdc, int X, int Y, unsigned long crColor);
 __declspec(dllimport) int __stdcall PatBlt(void *hdc, int nXLeft, int nYLeft, int nWidth, int nHeight,
@@ -72,12 +76,18 @@ __declspec(dllimport) int __stdcall PlayMetaFileRecord(void *hdc, void *lpHandle
 #define BLACKNESS 0x00000042UL
 #define WHITENESS 0x00FF0062UL
 #define SRCCOPY 0x00CC0020UL
+#define PATCOPY 0x00F00021UL
+#define PS_SOLID 0
+#define HS_HORIZONTAL 0
+#define PALETTEINDEX(i) (0x01000000UL | (unsigned long) (i))
 #define RGB(r, g, b) ((unsigned long) (r) | ((unsigned long) (g) << 8) | ((unsigned long) (b) << 16))
 #define RED RGB(0xFF, 0, 0)
 #define GREEN RGB(0, 0xFF, 0)
 #define BLUE RGB(0, 0, 0xFF)
 #define WHITE RGB(0xFF, 0xFF, 0xFF)
 #define BLACK RGB(0, 0, 0)
+/* Entry 2 of the default palette. */
+#define DARK_GREEN RGB(0, 0x80, 0)
 
 /* The records the metafile below holds, in order, and their sizes in words. */
 #define META_SETMAPMODE 0x0103
@@ -88,6 +98,8 @@ __declspec(dllimport) int __stdcall PlayMetaFileRecord(void *hdc, void *lpHandle
 #define META_PATBLT 0x061D
 #define META_DIBSTRETCHBLT 0x0B41
 #define META_DIBBITBLT 0x0940
+#define META_CREATEPENINDIRECT 0x02FA
+#define META_CREATEBRUSHINDIRECT 0x02FC
 #define RECORDS 9
 
 static const unsigned short functions[RECORDS] = {
@@ -290,6 +302,75 @@ static void check_one_record(void)
     canvas_close(canvas, bitmap);
 }
 
+/*
+ * What the four objects of the next metafile are in its records and once their
+ * records are played: the COLORREF of each, both times as it was given
+ * (Q100META selpen, selbrush), a palette's entry by its number too.
+ */
+#define OBJECTS 4
+
+static const unsigned long given[OBJECTS] = {RGB(1, 2, 3), RED, RGB(7, 8, 9), PALETTEINDEX(2)};
+static unsigned long recorded[OBJECTS];
+static unsigned long made[OBJECTS];
+static int objects_heard;
+
+static int __stdcall heard_object(void *hdc, void **table, const unsigned short *record,
+                                  int objects, long data)
+{
+    const unsigned short *colour = record[2] == META_CREATEPENINDIRECT     ? record + 6
+                                   : record[2] == META_CREATEBRUSHINDIRECT ? record + 4
+                                                                           : 0;
+    int played = PlayMetaFileRecord(hdc, table, record, objects);
+
+    (void) data;
+    if (colour != 0 && objects_heard < OBJECTS) {
+        unsigned long description[4] = {0, 0, 0, 0};
+
+        GetObjectA(table[objects_heard], sizeof(description), description);
+        recorded[objects_heard] = colour[0] | ((unsigned long) colour[1] << 16);
+        /* A LOGPEN has its colour last, a LOGBRUSH after its style. */
+        made[objects_heard] = description[colour == record + 6 ? 3 : 1];
+        objects_heard++;
+    }
+
+    return played;
+}
+
+static void check_colours(void)
+{
+    void *tools[OBJECTS];
+    void *bitmap;
+    void *canvas = canvas_open(&bitmap);
+    void *meta;
+    void *metafile;
+    int right;
+    int index;
+
+    tools[0] = CreatePen(PS_SOLID, 1, given[0]);
+    tools[1] = CreateSolidBrush(given[1]);
+    tools[2] = CreateHatchBrush(HS_HORIZONTAL, given[2]);
+    tools[3] = CreateSolidBrush(given[3]);
+    CALL(meta = CreateMetaFileA(0));
+    for (index = 0; index < OBJECTS; index++) {
+        SelectObject(meta, tools[index]);
+        PatBlt(meta, 4 * index, 0, 4, 4, PATCOPY);
+    }
+    CALL(metafile = CloseMetaFile(meta));
+    CALL(right = EnumMetaFile(canvas, metafile, (void *) heard_object, 0));
+
+    right = right && objects_heard == OBJECTS && GetPixel(canvas, 5, 1) == RED &&
+            GetPixel(canvas, 13, 1) == DARK_GREEN;
+    for (index = 0; index < OBJECTS; index++) {
+        right = right && recorded[index] == given[index] && made[index] == given[index];
+        DeleteObject(tools[index]);
+    }
+    if (right) {
+        checks |= APP_GUI_META_COLOURS;
+    }
+    DeleteMetaFile(metafile);
+    canvas_close(canvas, bitmap);
+}
+
 /* A metafile DC deleted before it is closed takes its records with it. */
 static void check_dropped(void)
 {
@@ -326,6 +407,7 @@ void mainCRTStartup(void)
     check_played(metafile);
     check_one_record();
     check_copied(metafile);
+    check_colours();
     check_dropped();
 
     ReleaseDC(0, screen);

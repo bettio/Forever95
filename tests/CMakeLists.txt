@@ -20181,6 +20181,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_meta_copied PASS"
             "CHECK: gui_meta_record PASS"
             "CHECK: gui_meta_dropped PASS"
+            "CHECK: gui_meta_colours PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

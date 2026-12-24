@@ -12880,6 +12880,7 @@ static const StatusCheck gui_metafile_checks[] = {
     {"gui_meta_copied", APP_GUI_META_COPIED},
     {"gui_meta_record", APP_GUI_META_RECORD},
     {"gui_meta_dropped", APP_GUI_META_DROPPED},
+    {"gui_meta_colours", APP_GUI_META_COLOURS},
 };
 
 #define GUI_METAFILE_CHECKS_LEN (sizeof(gui_metafile_checks) / sizeof(gui_metafile_checks[0]))

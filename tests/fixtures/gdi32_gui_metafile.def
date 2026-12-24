@@ -6,6 +6,10 @@ CreateCompatibleBitmap@12
 SelectObject@8
 DeleteObject@4
 GetObjectType@4
+GetObjectA@12
+CreatePen@12
+CreateSolidBrush@4
+CreateHatchBrush@8
 GetPixel@12
 SetPixel@16
 PatBlt@24
