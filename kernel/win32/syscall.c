@@ -211,8 +211,10 @@ static bool find_body(uint32_t id, SyscallBody *body_out, uint32_t *arg_bytes_ou
  * the request included, since the program may rewrite that too. Only the
  * destination is touched afterwards, and only through a copy that checks it
  * again then.
+ * Not inlined: what it holds would be in the frame of every private call,
+ * and those that run a window's procedure nest.
  */
-static uint32_t serve_copy_probe(TrapFrame *frame)
+__attribute__((noinline)) static uint32_t serve_copy_probe(TrapFrame *frame)
 {
     CopyProbeRequest request;
     uint8_t data[COPY_PROBE_MAX_SIZE];
@@ -302,8 +304,13 @@ static void serve_kernel_probe(TrapFrame *frame)
 #define SYSCALL_GATE_ERROR ((0x30U << 3) | 2U)
 #define SYSCALL_GATE_INSTRUCTION_SIZE 2U
 
-/* Their arguments are in registers: nothing called them, so nothing pushed any. */
-static void serve_private(TrapFrame *frame, uint32_t id)
+/*
+ * Their arguments are in registers: nothing called them, so nothing pushed
+ * any. Not inlined: a call of a system DLL nests in the program's callbacks
+ * as deep as THREAD_USER_CALL_DEPTH, and each time through the gate would
+ * carry what these keep.
+ */
+__attribute__((noinline)) static void serve_private(TrapFrame *frame, uint32_t id)
 {
     switch (id) {
     case USER_STARTUP_SYSCALL_ENTERED:
