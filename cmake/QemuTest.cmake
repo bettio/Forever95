@@ -70,7 +70,9 @@
 # (ADR-070); any holds it to that alone, where the picture is held elsewhere
 # and the question is whether the screen shows it. GOLDEN_MISMATCH expects the screenshot to differ from that hash
 # and nothing else to fail. A test with SCREENDUMP takes no ALSO_CPU twin,
-# which would write the same file.
+# which would write the same file. SCREENDUMP_AT takes it at a text the guest
+# prints instead, ends the guest there and holds it to the SHA-256 alone: what
+# stays on the screen of a guest that has stopped and hashed nothing.
 #
 # FOREVER95_SCENES_UNPINNED, set by a local build that draws text in Windows
 # 95's own fonts, keeps every scene but scene A from its pinned value: a frame
@@ -234,7 +236,7 @@ function(forever95_build_boot_image)
 endfunction()
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT;SLAVE_SNAPSHOT;GUEST_TIME;FM" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;CPU;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;REAL_TIME;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SOUND;SOUND_EXPECT;CD_MEDIA;NET"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT;SLAVE_SNAPSHOT;GUEST_TIME;FM" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;CPU;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;REAL_TIME;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SCREENDUMP_AT;SOUND;SOUND_EXPECT;CD_MEDIA;NET"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS;BOOT_EXPECT;CD;PCI_CARDS" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -466,6 +468,9 @@ function(forever95_add_qemu_test)
         list(APPEND harness_args
             --screendump "${log_dir}/${TEST_NAME}.ppm"
             --golden "${golden}")
+        if(TEST_SCREENDUMP_AT)
+            list(APPEND harness_args --screendump-at "${TEST_SCREENDUMP_AT}")
+        endif()
         if(TEST_GOLDEN_MISMATCH)
             list(APPEND harness_args --expect-golden-mismatch)
         endif()

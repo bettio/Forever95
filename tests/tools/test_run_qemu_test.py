@@ -164,6 +164,16 @@ out.write("TEST_RESULT: PASS\\n")
 out.flush()
 """
 
+# A guest that has stopped for good, its machine on, without a hash of its screen. What it
+# prints before is no reason to look yet.
+STOPPED = """
+import time
+print("GUI_FRAME_READY: scene=other", flush=True)
+time.sleep(0.3)
+print("stopped", flush=True)
+time.sleep(60)
+"""
+
 
 def main():
     tools, work = sys.argv[1], sys.argv[2]
@@ -404,6 +414,30 @@ def main():
     expect("a dump that fails is a failure",
            errors == ["shot V17: screendump failed: no display",
                       "shot V18: screendump failed: no display"])
+
+    captures = []
+
+    def capture(process, _socket, path, _deadline):
+        captures.append(process.poll())
+        Path(path).write_bytes(b"P6\n2 1\n255\n" + bytes(6))
+
+    screen = os.path.join(work, "last.ppm")
+    taken_by_qmp, harness.take_screendump = harness.take_screendump, capture
+    try:
+        output, timed_out, errors = harness.run_guest([sys.executable, "-c", STOPPED], 30, screen,
+                                                      screendump_at="stopped")
+    finally:
+        harness.take_screendump = taken_by_qmp
+    expect("a capture at a text is taken once, of a guest that still runs, and ends it",
+           captures == [None] and errors == [] and not timed_out and "stopped" in output)
+    black = hashlib.sha256(bytes(6)).hexdigest()
+    expect("it is held to the pinned hash alone",
+           harness.check_screendump(output, screen, black, False)[0] == [])
+    expect("another picture is seen",
+           harness.check_screendump(output, screen, "0" * 64, False)[0] ==
+           [harness.GOLDEN_MISMATCH])
+    expect("at a ready frame, the guest's own hash has to be there",
+           harness.check_screendump(output, screen, black)[0] != [])
 
     shots = os.path.join(work, "shots")
     os.makedirs(shots, exist_ok=True)

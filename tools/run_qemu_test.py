@@ -574,7 +574,8 @@ def until_line(output, until, prefix=STDOUT_PREFIX):
 
 
 def run_guest(command, timeout, screendump=None, qmp_socket=None, input_batches=None,
-              input_ready=INPUT_READY_MARKER, until=None, shot_dump=None, end_at=None):
+              input_ready=INPUT_READY_MARKER, until=None, shot_dump=None, end_at=None,
+              screendump_at=None):
     """Return (output, timed_out, screendump_error).
 
     Output is drained on a helper thread so that a guest which never terminates
@@ -583,8 +584,11 @@ def run_guest(command, timeout, screendump=None, qmp_socket=None, input_batches=
     come: what it does after that is not looked at. With @p end_at, it is
     ended once anything it prints holds that text. With @p shot_dump, each
     whole line saying SHOTS took a shot calls it with the shot's name, as the
-    line comes.
+    line comes. With @p screendump_at, the capture waits for that text instead
+    of a ready frame, and the guest is ended with it: what a guest that has
+    stopped leaves on its screen.
     """
+    capture_at = (screendump_at or FRAME_READY_MARKER).encode()
     deadline = time.monotonic() + timeout
     process = subprocess.Popen(
         command,
@@ -634,12 +638,15 @@ def run_guest(command, timeout, screendump=None, qmp_socket=None, input_batches=
             if end_at is not None and end_at.encode() in b"".join(chunks):
                 process.kill()
                 break
-            if screendump and not captured and FRAME_READY_MARKER.encode() in b"".join(chunks):
+            if screendump and not captured and capture_at in b"".join(chunks):
                 captured = True
                 try:
                     take_screendump(process, qmp_socket, screendump, deadline)
                 except (OSError, RuntimeError, ValueError) as error:
                     screendump_errors.append(f"screendump failed: {error}")
+                if screendump_at is not None:
+                    process.kill()
+                    break
             if (input_batches is not None and not injected
                     and input_ready.encode() in b"".join(chunks)):
                 injected = True
@@ -711,8 +718,11 @@ def write_png(path, width, height, pixels):
                           chunk(b"IDAT", zlib.compress(rows, 9)) + chunk(b"IEND", b""))
 
 
-def check_screendump(output, path, golden):
-    """Return (failures, summary line) for the captured frame."""
+def check_screendump(output, path, golden, hashed=True):
+    """Return (failures, summary line) for the captured frame.
+
+    Without @p hashed the guest printed no hash of its own to hold it to.
+    """
     failures = []
     # A boot may hash several scenes; the capture is of the one it held.
     ready = FRAME_READY_LINE.search(output)
@@ -721,7 +731,7 @@ def check_screendump(output, path, golden):
         if ready is None or line.group(1) == ready.group(1):
             reported = line
             break
-    if not reported:
+    if hashed and not reported:
         return ["no GUI_FRAME_HASH line to compare the screendump with"], None
     if not Path(path).exists():
         return ["no screendump was taken"], None
@@ -731,10 +741,10 @@ def check_screendump(output, path, golden):
     actual = hashlib.sha256(pixels).hexdigest()
     summary = f"SCREENDUMP: w={width} h={height} sha256={actual}"
 
-    if (width, height) != (int(reported.group(2)), int(reported.group(3))):
+    if hashed and (width, height) != (int(reported.group(2)), int(reported.group(3))):
         failures.append(f"screendump is {width}x{height}, the guest drew "
                         f"{reported.group(2)}x{reported.group(3)}")
-    if actual != reported.group(4):
+    if hashed and actual != reported.group(4):
         failures.append("screendump does not match the guest's frame hash")
     # "any" holds the screen to the guest's own hash alone, for a frame no
     # value is pinned for.
@@ -1019,6 +1029,9 @@ def main():
     parser.add_argument("--screendump", metavar="PPM",
                         help="capture the display here when the guest's frame is ready, "
                              "and hold it to the guest's hash and to --golden")
+    parser.add_argument("--screendump-at", metavar="TEXT",
+                        help="capture the display once the guest prints this, not at a ready "
+                             "frame, end the guest there, and hold the capture to --golden alone")
     parser.add_argument("--golden", help="the SHA-256 the captured frame's pixels must have, "
                                          "or 'any' for only the guest's own hash")
     parser.add_argument("--expect-golden-mismatch", action="store_true",
@@ -1076,6 +1089,8 @@ def main():
 
     if args.screendump and not args.golden:
         parser.error("--screendump needs --golden")
+    if args.screendump_at and not args.screendump:
+        parser.error("--screendump-at needs --screendump")
     if args.net in NET_PEERS and args.boots > 1:
         parser.error(f"--net {args.net} answers one boot")
 
@@ -1188,7 +1203,8 @@ def main():
             output, timed_out, failures = run_guest(command, args.timeout, args.screendump,
                                                     args.qmp_socket, input_batches,
                                                     args.input_ready, args.stdout_until,
-                                                    shot_dumper)
+                                                    shot_dumper,
+                                                    screendump_at=args.screendump_at)
         else:
             output, timed_out, failures = run_boots(args, command)
     finally:
@@ -1201,16 +1217,19 @@ def main():
             os.rmdir(socket_dir)
 
     if args.screendump:
-        if FRAME_READY_MARKER not in output:
-            failures.append(f"missing {FRAME_READY_MARKER}")
+        capture_at = args.screendump_at or FRAME_READY_MARKER
+        if capture_at not in output:
+            failures.append(f"missing {capture_at}")
         elif not failures:
             try:
-                frame_failures, summary = check_screendump(output, args.screendump, args.golden)
+                frame_failures, summary = check_screendump(output, args.screendump, args.golden,
+                                                           not args.screendump_at)
             except ValueError as error:
                 frame_failures, summary = [str(error)], None
             failures += frame_failures
             if summary:
-                output += summary + "\n"
+                # A guest ended at a text may have left its line open.
+                output += ("" if output.endswith("\n") else "\n") + summary + "\n"
 
     if peer_summary:
         output += peer_summary + "\n"
