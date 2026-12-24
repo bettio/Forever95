@@ -38,6 +38,8 @@ typedef UINT MMRESULT;
 #define WAVERR_STILLPLAYING 33U
 #define WAVERR_UNPREPARED 34U
 #define WAVERR_SYNC 35U
+#define MIDIERR_UNPREPARED 64U
+#define MIDIERR_STILLPLAYING 65U
 #define TIMERR_NOERROR 0U
 #define TIMERR_NOCANDO 97U
 
@@ -56,12 +58,28 @@ typedef UINT MMRESULT;
 #define MM_WOM_OPEN 0x3BBU
 #define MM_WOM_CLOSE 0x3BCU
 #define MM_WOM_DONE 0x3BDU
+#define MM_MOM_OPEN 0x3C7U
+#define MM_MOM_CLOSE 0x3C8U
+#define MM_MOM_DONE 0x3C9U
 
 #define WHDR_DONE 0x00000001UL
 #define WHDR_PREPARED 0x00000002UL
 #define WHDR_BEGINLOOP 0x00000004UL
 #define WHDR_ENDLOOP 0x00000008UL
 #define WHDR_INQUEUE 0x00000010UL
+
+#define MIDI_MAPPER 0xFFFFFFFFU
+
+#define MHDR_DONE 0x00000001UL
+#define MHDR_PREPARED 0x00000002UL
+#define MHDR_INQUEUE 0x00000004UL
+
+#define MOD_FMSYNTH 4U
+#define MOD_MAPPER 5U
+#define MIDICAPS_VOLUME 0x0001UL
+
+/* MIDI_CACHE_ALL, MIDI_CACHE_BESTFIT, MIDI_CACHE_QUERY and MIDI_UNCACHE, together. */
+#define MIDI_CACHE_LAST 7U
 
 #define TIME_MS 0x0001U
 #define TIME_SAMPLES 0x0002U
@@ -103,6 +121,33 @@ typedef struct
     WORD wReserved1;
     DWORD dwSupport;
 } WAVEOUTCAPSA;
+
+typedef struct
+{
+    WORD wMid;
+    WORD wPid;
+    UINT vDriverVersion;
+    char szPname[MAXPNAMELEN];
+    WORD wTechnology;
+    WORD wVoices;
+    WORD wNotes;
+    WORD wChannelMask;
+    DWORD dwSupport;
+} MIDIOUTCAPSA;
+
+/* Up to `reserved` as before Windows 95; the rest is for streams. */
+typedef struct midihdr_tag
+{
+    char *lpData;
+    DWORD dwBufferLength;
+    DWORD dwBytesRecorded;
+    DWORD dwUser;
+    DWORD dwFlags;
+    struct midihdr_tag *lpNext;
+    DWORD reserved;
+    DWORD dwOffset;
+    DWORD dwReserved[8];
+} MIDIHDR;
 
 typedef struct
 {
@@ -203,6 +248,14 @@ MMRESULT WINAPI waveOutReset(HANDLE handle);
 MMRESULT WINAPI waveOutClose(HANDLE handle);
 
 DWORD WINAPI timeGetTime(void);
+
+/*
+ * Tells the program that opened a device of @p message, as it asked to be told
+ * (@p kind, one of CALLBACK_*): a window or a thread by a message, an event by
+ * being set, its function by a call. @p first is the header it is about, or 0.
+ */
+void winmm_tell(DWORD kind, DWORD callback, HANDLE handle, UINT message, DWORD instance,
+                DWORD first);
 
 HMMIO WINAPI mmioOpenA(char *szFilename, MMIOINFO *lpmmioinfo, DWORD dwOpenFlags);
 LONG WINAPI mmioSeek(HMMIO hmmio, LONG lOffset, int iOrigin);

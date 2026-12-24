@@ -88,6 +88,16 @@ static const uint8_t quieter[32] = {
 };
 
 /*
+ * The same for the whole output's volume, one number for every 2,048 of its
+ * 65,536 values. Measured too: Windows 95 sets the card's mixer for it, whose
+ * levels are 2 dB apart, and these are the chip's steps nearest to them.
+ */
+static const uint8_t output_quieter[32] = {
+    63, 51, 40, 35, 29, 27, 24, 21, 19, 16, 16, 13, 13, 11, 11, 11,
+    8,  8,  8,  5,  5,  5,  3,  3,  3,  3,  3,  0,  0,  0,  0,  0,
+};
+
+/*
  * The bank was made for the eight waves of an OPL3. A YM3812 has the first
  * four, and would take the rest for them, two bits of a wave's number being
  * all it reads. These stand in for the rest there: with them, the bank's
@@ -123,9 +133,9 @@ static uint32_t voice_register(uint32_t voice, uint32_t number)
     return bank_of(voice) + number + voice % BANK_VOICES;
 }
 
+/* What a channel's controllers and its wheel set, but not its instrument. */
 static void start_channel(FmSynthChannel *channel)
 {
-    channel->program = 0;
     channel->volume = VOLUME_AT_START;
     channel->expression = 127;
     channel->pan = MIDDLE;
@@ -156,7 +166,7 @@ static void set_levels(FmSynth *synth, uint32_t index)
     const FmSynthVoice *voice = &synth->voices[index];
     const FmSynthChannel *channel = &synth->channels[voice->channel];
     uint32_t steps = quieter_by(voice->velocity) + quieter_by(channel->volume) +
-                     quieter_by(channel->expression) + quieter_by(synth->volume);
+                     quieter_by(channel->expression) + synth->quieter;
     bool both = (voice->part[PART_CONNECTION] & BOTH_SOUND) != 0;
     uint32_t at = operator_of(index) + REGISTER_LEVEL;
 
@@ -500,7 +510,7 @@ void fm_synth_message(FmSynth *synth, uint32_t message)
 
 void fm_synth_set_volume(FmSynth *synth, uint32_t volume)
 {
-    synth->volume = (uint8_t) volume;
+    synth->quieter = output_quieter[volume >> 11];
     change_voices(synth, EVERY_CHANNEL, set_levels);
 }
 
@@ -528,11 +538,12 @@ void fm_synth_start(FmSynth *synth, const uint8_t *bank, uint32_t voices, FmSynt
     synth->context = context;
     synth->voice_count = voices;
     synth->clock = 0;
-    synth->volume = 127;
+    synth->quieter = 0;
     for (uint32_t i = 0; i < sizeof(synth->registers) / sizeof(synth->registers[0]); i++) {
         synth->registers[i] = -1;
     }
     for (uint32_t i = 0; i < FM_SYNTH_CHANNELS; i++) {
+        synth->channels[i].program = 0;
         start_channel(&synth->channels[i]);
         forget_presses(synth, i);
     }

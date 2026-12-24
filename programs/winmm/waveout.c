@@ -116,22 +116,7 @@ static WaveOut *wave_out_of(HANDLE handle)
 
 static void tell(WaveOut *wave, UINT message, DWORD first)
 {
-    switch (wave->kind) {
-    case CALLBACK_WINDOW:
-        PostMessageA((HWND) wave->callback, message, (WPARAM) wave, (LPARAM) first);
-        break;
-    case CALLBACK_THREAD:
-        PostThreadMessageA(wave->callback, message, (WPARAM) wave, (LPARAM) first);
-        break;
-    case CALLBACK_FUNCTION:
-        ((WAVECALLBACK) wave->callback)((HANDLE) wave, message, wave->instance, first, 0);
-        break;
-    case CALLBACK_EVENT:
-        SetEvent((HANDLE) wave->callback);
-        break;
-    default:
-        break;
-    }
+    winmm_tell(wave->kind, wave->callback, (HANDLE) wave, message, wave->instance, first);
 }
 
 /*

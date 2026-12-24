@@ -15,8 +15,7 @@
  * one expected, and at the end how many it asked for.
  */
 
-#include "app_support.h"
-
+#include "app_answers.h"
 #include "app_mci.h"
 
 #define UNTOUCHED 0xEEEEEEEEUL
@@ -64,36 +63,6 @@ static const unsigned char frames_song[] = {
 static const unsigned char no_data[] = {
     'R', 'I', 'F', 'F', 12, 0, 0, 0, 'R', 'M', 'I', 'D', 'd', 'i', 's', 'p', 0, 0, 0, 0,
 };
-
-static unsigned long asked;
-static unsigned long others;
-
-static void say(const char *what)
-{
-    app_write_text(GetStdHandle(STD_OUTPUT_HANDLE), what);
-}
-
-static void say_number(unsigned long number)
-{
-    char digits[11];
-
-    app_dec(number, digits);
-    say(digits);
-}
-
-static void expect(const char *what, unsigned long got, unsigned long wanted)
-{
-    asked++;
-    if (got != wanted) {
-        others++;
-        say(what);
-        say(": ");
-        say_number(got);
-        say(", not ");
-        say_number(wanted);
-        say("\r\n");
-    }
-}
 
 /* One call, whose arguments the callee takes off the stack. */
 static unsigned long mci(unsigned int device, unsigned int message, unsigned long flags,
@@ -443,9 +412,5 @@ void mainCRTStartup(void)
         command_all(device, closed_commands, 1);
     }
 
-    say_number(asked);
-    say(" answers, ");
-    say_number(others);
-    say(" others\r\n");
-    ExitProcess(others != 0);
+    answers_end();
 }

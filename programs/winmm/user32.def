@@ -1,4 +1,5 @@
 LIBRARY USER32.dll
 EXPORTS
+IsWindow@4
 PostMessageA@16
 PostThreadMessageA@16

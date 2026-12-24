@@ -86,8 +86,8 @@ typedef struct
     void *context;
     uint32_t voice_count;
     uint32_t clock;
-    /* The whole output's, 0 to 127. */
-    uint8_t volume;
+    /* How much the whole output's volume quietens every voice, in the chip's steps. */
+    uint8_t quieter;
     FmSynthChannel channels[FM_SYNTH_CHANNELS];
     /* How often each key was pressed and not let go of yet. */
     uint8_t presses[FM_SYNTH_CHANNELS][FM_SYNTH_KEYS];
@@ -106,13 +106,13 @@ void fm_synth_start(FmSynth *synth, const uint8_t *bank, uint32_t voices, FmSynt
 /** One MIDI message, its status in the lowest byte, as midiOutShortMsg takes it. */
 void fm_synth_message(FmSynth *synth, uint32_t message);
 
-/** The whole output's volume, 0 to 127. */
+/** The whole output's volume, 0 to FFFFh: a side of midiOutSetVolume's. */
 void fm_synth_set_volume(FmSynth *synth, uint32_t volume);
 
 /** Every key up, what the pedals hold too; the channels stay as they are. */
 void fm_synth_let_go(FmSynth *synth);
 
-/** Every key up, and every channel as at the start. */
+/** Every key up, and every channel as at the start but for its instrument, which it keeps. */
 void fm_synth_reset(FmSynth *synth);
 
 #endif /* FOREVER95_FM_SYNTH_H */

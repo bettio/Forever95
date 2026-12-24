@@ -1,0 +1,17 @@
+# What gui.winmm_midiout is heard to play through midiOut and the FM chip (ADR-733): the
+# frequencies of the notes it names, all by an ocarina.
+rate 44100
+only 300 440            # a short message
+only 300 349.23         # one without a status, which ends the A too
+quiet 300
+only 300 659.26         # the one note a buffer leaves: what is dropped of it is not heard
+only 300 523.25         # one by the status the buffer ended with
+quiet 300
+only 300 440            # held while the volume changes under it
+quiet 300               # none
+only 300 440            # the right side's alone
+only 300 493.88         # the left side's alone, and the wheel at its top
+quiet 300               # a reset
+only 300 440            # the wheel is back, the instrument stays
+quiet 600               # closed, then a note under the volume set before the open
+only 300 523.25

@@ -15,8 +15,9 @@
  * once a process (stubs.c, ADR-251).
  */
 
-#include "fm_output.h"
 #include "winmm.h"
+
+#include "fm_output.h"
 
 /* What mmsystemGetVersion answers: 3.10, as MMSYSTEM's (PROVISIONAL). */
 #define WINMM_VERSION 0x030AU
@@ -28,8 +29,8 @@ CRITICAL_SECTION winmm_lock;
 
 /*
  * Windows 95's words for the codes it knows, by code: the multimedia system's
- * own, from 0, and waveOut's, from 32. "MMSYSTEM" and the code go before them
- * (error_text).
+ * own, from 0, waveOut's, from 32, and midiOut's, from 64. "MMSYSTEM" and the
+ * code go before them (error_text).
  */
 static const char *const system_texts[] = {
     "The specified command was carried out.",
@@ -67,6 +68,23 @@ static const char *const wave_texts[] = {
     "again.",
 };
 
+static const char *const midi_texts[] = {
+    "The MIDI header was not prepared. Use the Prepare function to prepare the header, and then "
+    "try again.",
+    "Media data is still playing. Reset the device, or wait until the data is finished playing.",
+    "There are no instruments defined for MIDI mapper. Use the MIDI tab in 'Multimedia "
+    "Properties' to set up instruments.",
+    "The port is transmitting data to the device. Wait until the data has been transmitted, and "
+    "then try again.",
+    /* MIDIERR_NODEVICE has no words. */
+    0,
+    "The MIDI Instrument Description File (.IDF) is invalid. For more information, contact the "
+    "file's manufacturer.",
+    "A MIDI call was made which is invalid with the current open mode. Reopen the device with the "
+    "correct mode.",
+    "Driver condition - do not callback this input event",
+};
+
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, void *reserved)
 {
     (void) instance;
@@ -84,13 +102,8 @@ UINT WINAPI mmsystemGetVersion(void)
     return WINMM_VERSION;
 }
 
-/* No device of these classes: no MIDI, no recording, no mixer, no joystick (PROVISIONAL). */
+/* No device of these classes: no recording, no MIDI input, no mixer, no joystick (PROVISIONAL). */
 UINT WINAPI waveInGetNumDevs(void)
-{
-    return 0;
-}
-
-UINT WINAPI midiOutGetNumDevs(void)
 {
     return 0;
 }
@@ -169,4 +182,31 @@ MMRESULT WINAPI waveOutGetErrorTextA(MMRESULT error, char *text, UINT size)
 {
     return error_text(error, wave_texts, WAVERR_BADFORMAT,
                       sizeof(wave_texts) / sizeof(wave_texts[0]), text, size);
+}
+
+MMRESULT WINAPI midiOutGetErrorTextA(MMRESULT error, char *text, UINT size)
+{
+    return error_text(error, midi_texts, MIDIERR_UNPREPARED,
+                      sizeof(midi_texts) / sizeof(midi_texts[0]), text, size);
+}
+
+void winmm_tell(DWORD kind, DWORD callback, HANDLE handle, UINT message, DWORD instance,
+                DWORD first)
+{
+    switch (kind) {
+    case CALLBACK_WINDOW:
+        PostMessageA((HWND) callback, message, (WPARAM) handle, (LPARAM) first);
+        break;
+    case CALLBACK_THREAD:
+        PostThreadMessageA(callback, message, (WPARAM) handle, (LPARAM) first);
+        break;
+    case CALLBACK_FUNCTION:
+        ((WAVECALLBACK) callback)(handle, message, instance, first, 0);
+        break;
+    case CALLBACK_EVENT:
+        SetEvent((HANDLE) callback);
+        break;
+    default:
+        break;
+    }
 }

@@ -566,7 +566,7 @@ static DWORD set_port(Sequencer *sequencer, DWORD port)
     if (port == MCI_NO_PORT) {
         return MCIERR_UNSUPPORTED_FUNCTION;
     }
-    if (port != MCI_MAPPER && (port != 0 || !winmm_fm_present())) {
+    if (port != MCI_MAPPER && (port != 0 || winmm_fm_voices() == 0)) {
         return MCIERR_SEQ_PORT_NONEXISTENT;
     }
     sequencer->port = port;
@@ -614,7 +614,7 @@ static DWORD capabilities(DWORD flags, MCI_GETDEVCAPS_PARMS *parameters)
         return MCIERR_MISSING_PARAMETER;
     }
     parameters->dwReturn = parameters->dwItem == MCI_GETDEVCAPS_CAN_PLAY
-                               ? (DWORD) winmm_fm_present()
+                               ? (DWORD) (winmm_fm_voices() != 0)
                                : answers[parameters->dwItem - 1U];
 
     return 0;

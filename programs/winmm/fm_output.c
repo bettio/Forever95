@@ -36,7 +36,15 @@
 
 CRITICAL_SECTION winmm_midi_lock;
 
+/* Both sides whole at the start. */
+#define VOLUME_AT_START 0xFFFFFFFFUL
+
 static FmSynth synth;
+/*
+ * This process's own (PROVISIONAL): Windows 95 may keep one for the machine,
+ * which outlives the program that set it.
+ */
+static DWORD volume = VOLUME_AT_START;
 static DWORD gathered[GATHERED];
 static DWORD gathered_count;
 
@@ -81,20 +89,32 @@ static void gather(void *context, uint32_t number, uint8_t value)
     gathered[gathered_count++] = number << 8 | value;
 }
 
-BOOL winmm_fm_present(void)
+DWORD winmm_fm_voices(void)
 {
     DWORD voices;
 
-    return fm_call(FM_VOICES, 0, 0, &voices) == FM_OK;
+    return fm_call(FM_VOICES, 0, 0, &voices) == FM_OK ? voices : 0;
+}
+
+/*
+ * The chip has one level for both of a voice's sides, so the louder side's
+ * volume is every voice's.
+ */
+static void apply_volume(void)
+{
+    DWORD left = volume & 0xFFFFUL;
+    DWORD right = volume >> 16;
+
+    fm_synth_set_volume(&synth, left > right ? left : right);
 }
 
 MMRESULT winmm_fm_open(void)
 {
-    DWORD voices;
+    DWORD voices = winmm_fm_voices();
     DWORD none;
 
     /* With no chip, Windows 95's answer for a PC that has no MIDI device. */
-    if (fm_call(FM_VOICES, 0, 0, &voices) != FM_OK) {
+    if (voices == 0) {
         return MMSYSERR_BADDEVICEID;
     }
 
@@ -104,8 +124,22 @@ MMRESULT winmm_fm_open(void)
         return result == FM_BUSY ? MMSYSERR_ALLOCATED : MMSYSERR_BADDEVICEID;
     }
     fm_synth_start(&synth, fm_bank, voices, gather, 0);
+    apply_volume();
 
     return MMSYSERR_NOERROR;
+}
+
+/* Where no player of this process holds the chip, the kernel takes no write. */
+void winmm_fm_set_volume(DWORD new_volume)
+{
+    volume = new_volume;
+    apply_volume();
+    winmm_fm_flush();
+}
+
+DWORD winmm_fm_volume(void)
+{
+    return volume;
 }
 
 void winmm_fm_message(DWORD message)
@@ -116,6 +150,12 @@ void winmm_fm_message(DWORD message)
 void winmm_fm_let_go(void)
 {
     fm_synth_let_go(&synth);
+    winmm_fm_flush();
+}
+
+void winmm_fm_reset(void)
+{
+    fm_synth_reset(&synth);
     winmm_fm_flush();
 }
 

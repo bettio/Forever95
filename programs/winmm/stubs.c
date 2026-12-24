@@ -89,23 +89,8 @@
     X(midiInStart, 1, MMSYSERR_NODRIVER)                                                           \
     X(midiInStop, 1, MMSYSERR_NODRIVER)                                                            \
     X(midiInUnprepareHeader, 3, MMSYSERR_NODRIVER)                                                 \
-    X(midiOutCacheDrumPatches, 4, MMSYSERR_NODRIVER)                                               \
-    X(midiOutCachePatches, 4, MMSYSERR_NODRIVER)                                                   \
-    X(midiOutClose, 1, MMSYSERR_NODRIVER)                                                          \
-    X(midiOutGetDevCapsA, 3, MMSYSERR_NODRIVER)                                                    \
     X(midiOutGetDevCapsW, 3, MMSYSERR_NODRIVER)                                                    \
-    X(midiOutGetErrorTextA, 3, MMSYSERR_NODRIVER)                                                  \
     X(midiOutGetErrorTextW, 3, MMSYSERR_NODRIVER)                                                  \
-    X(midiOutGetID, 2, MMSYSERR_NODRIVER)                                                          \
-    X(midiOutGetVolume, 2, MMSYSERR_NODRIVER)                                                      \
-    X(midiOutLongMsg, 3, MMSYSERR_NODRIVER)                                                        \
-    X(midiOutMessage, 4, MMSYSERR_NODRIVER)                                                        \
-    X(midiOutOpen, 5, MMSYSERR_NODRIVER)                                                           \
-    X(midiOutPrepareHeader, 3, MMSYSERR_NODRIVER)                                                  \
-    X(midiOutReset, 1, MMSYSERR_NODRIVER)                                                          \
-    X(midiOutSetVolume, 2, MMSYSERR_NODRIVER)                                                      \
-    X(midiOutShortMsg, 2, MMSYSERR_NODRIVER)                                                       \
-    X(midiOutUnprepareHeader, 3, MMSYSERR_NODRIVER)                                                \
     X(midiStreamClose, 1, MMSYSERR_NODRIVER)                                                       \
     X(midiStreamOpen, 6, MMSYSERR_NODRIVER)                                                        \
     X(midiStreamOut, 3, MMSYSERR_NODRIVER)                                                         \

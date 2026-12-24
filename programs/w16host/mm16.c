@@ -223,7 +223,12 @@ cpu_next_t mm16_mmsystemGetVersion(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
-/* The classes with no device, as WINMM answers them: MIDI, recording, aux, mixer, joystick. */
+/*
+ * The classes with no device, as WINMM answers them: recording, MIDI input, aux,
+ * mixer, joystick. MIDI output too, though WINMM has a device on a PC with an FM
+ * chip (STAND-IN until MMSYSTEM's midiOut calls are built here: a program that
+ * saw the device would end at the first of them it made).
+ */
 cpu_next_t mm16_NoDevices(W16Host *host, GuestRegs *regs)
 {
     (void) host;

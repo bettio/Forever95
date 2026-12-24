@@ -28381,6 +28381,64 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "USER_EXCEPTION:"
                 "PANIC:")
 
+        # midiOut on the FM chip (ADR-733): the notes a program plays by short
+        # messages and by buffers, heard, with what a volume and a reset do to
+        # one that is held, and beside it every answer of the calls: which of
+        # two faults is told, what the device and the mapper say of themselves,
+        # and how the program is told. The same program on a PC with no such
+        # chip, where every call finds no device.
+        forever95_build_pe_fixture(
+            NAME app_winmm_midiout
+            SOURCE app_winmm_midiout.c
+            INCLUDES "${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+            DEF kernel32_winmm_midiout.def
+            LIBRARIES winmm_midiout.def user32_winmm_midiout.def
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_WINMM_MIDIOUT_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME gui.winmm_midiout
+            SUITE w95t.run
+            APP "${FOREVER95_APP_WINMM_MIDIOUT_FIXTURE}"
+            SYSTEM fm_c
+            LIBRARIES "${FOREVER95_DISK_WINMM_PLAYSOUND}" "${FOREVER95_WINMM_LIBRARY}"
+            FM
+            SOUND_EXPECT "${CMAKE_SOURCE_DIR}/tests/sound/winmm_midiout.txt"
+            LABELS "component;sound;dll;win32"
+            TIMEOUT 40
+            EXPECT
+                "COMPONENT_OUT: fm: an OPL2 at 388h, 9 voices"
+                "SOUND: 14 parts, from"
+                "of the recording: as played"
+                "APP_STDOUT: 219 answers, 0 others\r"
+                "CHECK: space_destroyed PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
+        forever95_add_qemu_test(
+            NAME gui.winmm_midiout_none
+            SUITE w95t.run
+            APP "${FOREVER95_APP_WINMM_MIDIOUT_FIXTURE}"
+            ARGS "/none"
+            SYSTEM fm_c
+            LIBRARIES "${FOREVER95_DISK_WINMM_PLAYSOUND}" "${FOREVER95_WINMM_LIBRARY}"
+            LABELS "component;sound;dll;win32"
+            TIMEOUT 30
+            EXPECT
+                "COMPONENT_OUT: fm: no FM chip at 388h"
+                "APP_STDOUT: 82 answers, 0 others\r"
+                "CHECK: space_destroyed PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
         # WINMM's time calls (ADR-389): timeGetTime to the millisecond through
         # 0xF042, timeSetEvent's one-shot, periodic, event and self-killing
         # timers, and what it refuses. No card is needed.

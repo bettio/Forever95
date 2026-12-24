@@ -476,13 +476,48 @@ static void test_levels(void)
     send(CONTROLLER, 7, 0);
     host_expect_u32("no volume is silence", chip[0x43], 0x80 | 63);
     send(CONTROLLER, 7, 127);
-    fm_synth_set_volume(&synth, 64);
-    host_expect_u32("the whole output's volume", chip[0x43], 0x80 | (5 + 14));
+    fm_synth_set_volume(&synth, 0x8000);
+    host_expect_u32("half the whole output's volume, 6 decibels", chip[0x43], 0x80 | (5 + 7 + 8));
     send(PROGRAM, BOTH_HEARD, 0);
-    fm_synth_set_volume(&synth, 127);
+    fm_synth_set_volume(&synth, 0xFFFF);
     send(NOTE_ON, 62, 64);
     host_expect_u32("a modulator that is heard goes with it", chip[0x41], 0x40 | (0x11 + 7));
 
+    /*
+     * What Windows 95 sets a Sound Blaster 16's mixer to, measured there, by the
+     * volume's upper five bits: decibels under the loudest. The chip comes within
+     * half a step of 0.75 dB of all but the first, which is silence.
+     */
+    static const uint8_t decibels[32] = {
+        62, 38, 30, 26, 22, 20, 18, 16, 14, 12, 12, 10, 10, 8, 8, 8,
+        6,  6,  6,  4,  4,  4,  2,  2,  2,  2,  2,  0,  0,  0, 0, 0,
+    };
+    uint32_t right = 0;
+
+    start(OPL2);
+    send(CONTROLLER, 7, 127);
+    send(NOTE_ON, 60, 127);
+
+    uint32_t whole = chip[0x43] & 63U;
+
+    fm_synth_set_volume(&synth, 0x7FF);
+    host_expect_u32("the lowest volume is silence", chip[0x43] & 63U, 63);
+    for (uint32_t i = 1; i < 32; i++) {
+        uint32_t first;
+
+        fm_synth_set_volume(&synth, i << 11);
+        first = chip[0x43];
+        fm_synth_set_volume(&synth, i << 11 | 0x7FF);
+
+        uint32_t eighths = ((chip[0x43] & 63U) - whole) * 6U;
+
+        right += first == chip[0x43] && eighths + 3U >= decibels[i] * 8U &&
+                 eighths <= decibels[i] * 8U + 3U;
+    }
+    host_expect_u32("the others as the mixer's", right, 31);
+
+    /* A start puts back what the last player set. */
+    fm_synth_set_volume(&synth, 0x8000);
     start(OPL2);
     send(NOTE_ON, 60, 100);
     host_expect_u32("volume 100 at the start, and velocity 100", chip[0x43], 0x80 | (5 + 4));
@@ -681,12 +716,20 @@ static void test_silence(void)
         host_expect_u32("every key up, a pedal's too", pitch_of(0), silent(4, 345));
         send(NOTE_ON | channel, 72, 100);
         host_expect_u32("the channels stay as they were", pitch_of(1), sounding(4, 345));
+
+        uint32_t level = chip[0x44];
+
+        send(CONTROLLER | channel, 7, 20);
+        send(WHEEL | channel, 0x7F, 0x7F);
         fm_synth_reset(&synth);
         host_expect_u32("a reset lets go too", voices_down(OPL2), 0);
         send(NOTE_ON | channel, 72, 100);
-        host_expect_u32("and starts the channels again", pitch_of(2), sounding(5, 345));
+        host_expect_u32("the wheel is back, the instrument stays", pitch_of(2), sounding(4, 345));
+        host_expect_u32("the volume is back", chip[0x45], level);
         fm_synth_set_volume(&synth, 0);
         host_expect_u32("silent as a whole", chip[0x45], 0x80 | 63);
+        send(NOTE_OFF | channel, 72, 0);
+        host_expect_u32("and no pedal holds it", pitch_of(2), silent(4, 345));
     }
 
     /* Opened again, the synthesizer knows nothing of what the chip held or played. */
