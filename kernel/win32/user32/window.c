@@ -465,11 +465,7 @@ static uint32_t owner_tid_of(uint32_t hwnd)
     return window != NULL ? window->owner_tid : 0;
 }
 
-/*
- * A message about activation: sent now to a window of the calling thread,
- * left for its own thread's next GetMessageA otherwise (ADR-077).
- */
-static void tell(const GuiCall *call, uint32_t hwnd, uint32_t message, uint32_t wparam,
+void user32_tell(const GuiCall *call, uint32_t hwnd, uint32_t message, uint32_t wparam,
                  uint32_t lparam)
 {
     const GuiWindow *window = user32_window(hwnd);
@@ -508,8 +504,8 @@ static void tell_application(const GuiCall *call, uint32_t tid, bool active, uin
     }
 
     for (uint32_t index = 0; index < told.count; index++) {
-        tell(call, gui_window_list_hwnd(windows, &told, index), WM_ACTIVATEAPP,
-             active ? TRUE : FALSE, other_tid);
+        user32_tell(call, gui_window_list_hwnd(windows, &told, index), WM_ACTIVATEAPP,
+                    active ? TRUE : FALSE, other_tid);
     }
 }
 
@@ -540,8 +536,8 @@ static void lose_foreground(const GuiCall *call, uint32_t hwnd, uint32_t next)
 
     state->active = 0;
     /* With its own thread taking over, WM_NCACTIVATE says it is minimized too (Q80SHL close_n). */
-    tell(call, hwnd, WM_NCACTIVATE, same_application ? minimized_word(hwnd) : FALSE, named);
-    tell(call, hwnd, WM_ACTIVATE, WA_INACTIVE | minimized_word(hwnd), named);
+    user32_tell(call, hwnd, WM_NCACTIVATE, same_application ? minimized_word(hwnd) : FALSE, named);
+    user32_tell(call, hwnd, WM_ACTIVATE, WA_INACTIVE | minimized_word(hwnd), named);
 
     if (same_application) {
         return;
@@ -557,7 +553,7 @@ static void lose_foreground(const GuiCall *call, uint32_t hwnd, uint32_t next)
         if (tid != call->context.tid) {
             user32_focus_leaves(user32_window(focus));
         }
-        tell(call, focus, WM_KILLFOCUS, 0, 0);
+        user32_tell(call, focus, WM_KILLFOCUS, 0, 0);
     }
 }
 
@@ -712,8 +708,8 @@ static void gain_foreground(const GuiCall *call, uint32_t hwnd, uint32_t previou
     uint32_t said = how & ~USER32_ACTIVATE_FOR_FOCUS;
 
     note_last_active(hwnd);
-    tell(call, hwnd, WM_NCACTIVATE, TRUE, named);
-    tell(call, hwnd, WM_ACTIVATE, said | minimized_word(hwnd), named);
+    user32_tell(call, hwnd, WM_NCACTIVATE, TRUE, named);
+    user32_tell(call, hwnd, WM_ACTIVATE, said | minimized_word(hwnd), named);
     if ((how & USER32_ACTIVATE_FOR_FOCUS) == 0 && !unfocused_dialog) {
         user32_focus_activated(call, hwnd);
     }
@@ -1204,8 +1200,8 @@ void user32_set_focus(const GuiCall *call, uint32_t hwnd)
     uint32_t previous = shares_input(call, user32_window(state->focus)) ? state->focus : 0;
 
     state->focus = hwnd;
-    tell(call, previous, WM_KILLFOCUS, hwnd, 0);
-    tell(call, hwnd, WM_SETFOCUS, previous, 0);
+    user32_tell(call, previous, WM_KILLFOCUS, hwnd, 0);
+    user32_tell(call, hwnd, WM_SETFOCUS, previous, 0);
 }
 
 void user32_activate_and_focus(const GuiCall *call, uint32_t hwnd)

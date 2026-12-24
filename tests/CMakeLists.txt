@@ -24348,6 +24348,42 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The windows a window owns hide as it is minimized and come back as it is
+    # restored, whichever thread does it, a taskbar's among them (Q83ACT,
+    # Q95OWN, Q100USR).
+    forever95_build_pe_fixture(
+        NAME app_gui_owned_popups
+        SOURCE app_gui_owned_popups.c
+        DEF kernel32_owned_popups.def
+        LIBRARIES user32_owned_popups.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE owned_popups_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.owned_popups
+        ALSO_CPU 486
+        APP "${owned_popups_fixture}"
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.owned_popups"
+            "CHECK: owned_closed PASS"
+            "CHECK: owned_opened PASS"
+            "CHECK: owned_closed_from_here PASS"
+            "CHECK: owned_opened_from_here PASS"
+            "CHECK: owned_opened_again PASS"
+            "CHECK: owned_closed_again PASS"
+            "CHECK: owned_asked_from_here PASS"
+            "CHECK: owned_ended PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # SHELL32's functions Windows 95 exports by ordinal only, imported by
     # their ordinals as TASKMAN and REGEDIT import them: PathSetDlgItemPath,
     # RegisterShellHook and SHFree (Q80SHL path, hook, shfree).

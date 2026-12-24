@@ -320,6 +320,23 @@ void user32_notify(const GuiWindow *window, uint32_t message, uint32_t wparam, u
     }
 }
 
+bool user32_notice_waits(const GuiWindow *window, uint32_t message, MSG *newest)
+{
+    const GuiQueue *queue = queue_of(window->owner_pid, window->owner_tid, false);
+
+    if (queue == NULL) {
+        return false;
+    }
+
+    gui_lock();
+
+    bool waits = gui_queue_last_notice(queue, window->hwnd, message, newest);
+
+    gui_unlock();
+
+    return waits;
+}
+
 /* A window's own thread woken for what its GuiHanded holds. */
 static void wake_for_handed(const GuiWindow *window)
 {

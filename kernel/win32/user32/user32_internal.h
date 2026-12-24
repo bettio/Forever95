@@ -248,10 +248,11 @@ uint32_t user32_cbt(const GuiCall *call, uint32_t code, uint32_t wparam, uint32_
                     const void *payload, uint32_t payload_size);
 
 /**
- * @brief Tell the popups a window owns that it closes or opens, as minimizing
- *        and restoring it do and ShowOwnedPopups does: WM_SHOWWINDOW with
- *        SW_PARENTCLOSING to the visible ones, or SW_PARENTOPENING to the
- *        ones hidden so, from the top down
+ * @brief Tell the windows a window owns, itself or through another of them,
+ *        that it closes or opens, as minimizing and restoring it do and
+ *        ShowOwnedPopups does: WM_SHOWWINDOW with SW_PARENTCLOSING to the
+ *        visible ones, or SW_PARENTOPENING to the ones hidden so, from the top
+ *        down, another thread's at its next look at its messages
  */
 void user32_tell_owned_popups(const GuiCall *call, uint32_t hwnd, bool opening);
 
@@ -723,6 +724,20 @@ void user32_queue_changed(uint32_t tid);
  * for the answer. A full queue drops it (ADR-077).
  */
 void user32_notify(const GuiWindow *window, uint32_t message, uint32_t wparam, uint32_t lparam);
+
+/**
+ * @brief Find the newest message left so for a window that its thread has still to hear
+ *
+ * @return false when none of that message waits
+ */
+bool user32_notice_waits(const GuiWindow *window, uint32_t message, MSG *newest);
+
+/**
+ * @brief Tell a window something whose answer is not looked at: sent now to
+ *        the calling thread's own, left for another thread's with user32_notify
+ */
+void user32_tell(const GuiCall *call, uint32_t hwnd, uint32_t message, uint32_t wparam,
+                 uint32_t lparam);
 
 /** @brief Whether a window is being told by such a message that it was activated */
 bool user32_activated_late(const GuiCall *call, uint32_t hwnd);

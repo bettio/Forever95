@@ -397,6 +397,7 @@
 #define GUI_DISPLAY_MODES_SUITE "gui.display_modes"
 #define GUI_DISPLAY_OWNERS_SUITE "gui.display_owners"
 #define GUI_ARRANGE_OWNERS_SUITE "gui.arrange_owners"
+#define GUI_OWNED_POPUPS_SUITE "gui.owned_popups"
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
 #define GUI_DRAW_SPEED_SUITE "gui.draw_speed"
 #define GUI_DRAW_SENT_SUITE "gui.draw_sent"
@@ -4990,6 +4991,24 @@ static void run_arrange_owners_suite(const SuiteContext *context)
 
     run_self_checking_application(context, handed_checks,
                                   sizeof(handed_checks) / sizeof(handed_checks[0]));
+}
+
+/* The windows a window owns, hidden and shown with it by its own thread and by another. */
+static void run_owned_popups_suite(const SuiteContext *context)
+{
+    static const AppCheck owned_checks[] = {
+        {"owned_closed", APP_OWNED_CLOSED},
+        {"owned_opened", APP_OWNED_OPENED},
+        {"owned_closed_from_here", APP_OWNED_CLOSED_FROM_HERE},
+        {"owned_opened_from_here", APP_OWNED_OPENED_FROM_HERE},
+        {"owned_opened_again", APP_OWNED_OPENED_AGAIN},
+        {"owned_closed_again", APP_OWNED_CLOSED_AGAIN},
+        {"owned_asked_from_here", APP_OWNED_ASKED_FROM_HERE},
+        {"owned_ended", APP_OWNED_ENDED},
+    };
+
+    run_self_checking_application(context, owned_checks,
+                                  sizeof(owned_checks) / sizeof(owned_checks[0]));
 }
 
 static void report_count(const char *name, uint64_t value)
@@ -15820,6 +15839,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_display_owners_suite(context);
     } else if (strcmp(name, GUI_ARRANGE_OWNERS_SUITE) == 0) {
         run_arrange_owners_suite(context);
+    } else if (strcmp(name, GUI_OWNED_POPUPS_SUITE) == 0) {
+        run_owned_popups_suite(context);
     } else if (strcmp(name, GUI_DRAW_SPEED_SUITE) == 0) {
         (void) run_draw_speed_suite(context);
     } else if (strcmp(name, GUI_DRAW_SENT_SUITE) == 0) {

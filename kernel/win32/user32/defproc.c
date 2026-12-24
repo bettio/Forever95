@@ -549,10 +549,30 @@ static void on_showwindow(const GuiCall *call, GuiWindow *window, uint32_t hwnd,
 }
 
 /*
- * The popups a window owns hear WM_SHOWWINDOW with SW_PARENTCLOSING before it
+ * A window that shows hears that its owner closes, and one hidden so that it
+ * opens. Another thread's that has still to hear the last of it is taken for
+ * what that will make it: an owner minimized and restored before its thread
+ * looks at its messages shows its windows again.
+ */
+static bool hears_its_owner(const GuiWindow *window, bool opening)
+{
+    MSG newest;
+
+    if (user32_notice_waits(window, WM_SHOWWINDOW, &newest)) {
+        return opening ? newest.wParam == FALSE && newest.lParam == SW_PARENTCLOSING
+                       : newest.wParam != FALSE;
+    }
+
+    return opening ? window->hidden_with_owner : window->visible;
+}
+
+/*
+ * The windows a window owns hear WM_SHOWWINDOW with SW_PARENTCLOSING before it
  * is minimized, and SW_PARENTOPENING after it is restored, from the top down
- * (Q83ACT n_own: the first thing the minimize does; the restore's is
- * PROVISIONAL).
+ * (Q83ACT n_own: the first thing the minimize does; Q95OWN), those owned
+ * through another of them too (Q100USR own_hide). Windows 95 sends it to
+ * another thread's and waits (PROVISIONAL); here that thread does it as it
+ * next looks at its messages.
  */
 void user32_tell_owned_popups(const GuiCall *call, uint32_t hwnd, bool opening)
 {
@@ -566,20 +586,24 @@ void user32_tell_owned_popups(const GuiCall *call, uint32_t hwnd, bool opening)
         if (window == NULL) {
             break;
         }
-        if (window->owner_hwnd == hwnd && (opening ? window->hidden_with_owner : window->visible)) {
+        if (gui_window_owns(windows, hwnd, window)) {
             gui_window_list_add(windows, &owned, window);
         }
     }
     for (uint32_t index = 0; index < owned.count; index++) {
-        user32_send(call, gui_window_list_hwnd(windows, &owned, index), WM_SHOWWINDOW,
-                    opening ? TRUE : FALSE, opening ? SW_PARENTOPENING : SW_PARENTCLOSING, NULL);
+        const GuiWindow *window = user32_window(gui_window_list_hwnd(windows, &owned, index));
+
+        if (window != NULL && hears_its_owner(window, opening)) {
+            user32_tell(call, window->hwnd, WM_SHOWWINDOW, opening ? TRUE : FALSE,
+                        opening ? SW_PARENTOPENING : SW_PARENTCLOSING);
+        }
     }
 }
 
 /*
  * ShowOwnedPopups: the popups the window owns are told it closes or opens,
  * and DefWindowProcA hides or shows them as minimizing and restoring do
- * (PROVISIONAL: Q100USR).
+ * (Q100USR, own_hide and own_show).
  */
 BOOL WINAPI u32_ShowOwnedPopups(DWORD hWnd, BOOL fShow)
 {

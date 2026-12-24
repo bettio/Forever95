@@ -241,6 +241,22 @@ bool gui_queue_take_notice(GuiQueue *queue, MSG *out)
     return true;
 }
 
+bool gui_queue_last_notice(const GuiQueue *queue, uint32_t hwnd, uint32_t message, MSG *out)
+{
+    const MSG *row = queue->lent_notices != NULL ? queue->lent_notices : queue->notices;
+
+    for (uint32_t index = queue->notice_count; index > 0; index--) {
+        const MSG *notice = &row[(queue->notice_head + index - 1) % notice_room(queue)];
+
+        if (notice->hwnd == hwnd && notice->message == message) {
+            *out = *notice;
+            return true;
+        }
+    }
+
+    return false;
+}
+
 /*
  * A frame owed asks for a paint only of a window that has a frame: one with
  * none, a child whose parent's area was invalidated, is told of it from its

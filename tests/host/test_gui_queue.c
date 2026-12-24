@@ -557,6 +557,40 @@ static void test_lent_notices(void)
     }
 }
 
+/* The newest notice of a message for a window is found, and only one still waiting. */
+static void test_last_notice(void)
+{
+    static MSG longer[20];
+    MSG other_window = {0x286, MARK, 900, 0, 0, {0, 0}};
+    MSG other_message = {0x282, MARK + 1, 901, 0, 0, {0, 0}};
+    MSG found = {0};
+    uint32_t left = 0;
+
+    reset();
+    host_expect("none in an empty queue", !gui_queue_last_notice(&queue, 0x282, MARK, &found));
+    /* The oldest stands in the middle of the row, and the newest before it. */
+    while (left < GUI_QUEUE_NOTICES_IN_PLACE) {
+        notify(left++);
+    }
+    for (uint32_t index = 0; index < 5; index++) {
+        expect_notice(index);
+    }
+    notify(left++);
+    host_expect("another window's fits", gui_queue_notify(&queue, &other_window));
+    host_expect("another message fits", gui_queue_notify(&queue, &other_message));
+    host_expect("one waits", gui_queue_last_notice(&queue, 0x282, MARK, &found));
+    host_expect_u32("the newest", found.wParam, left - 1);
+    gui_queue_lend_notices(&queue, longer, 20);
+    notify(left);
+    host_expect("in a longer row too", gui_queue_last_notice(&queue, 0x282, MARK, &found));
+    host_expect_u32("the newest there", found.wParam, left);
+    host_expect("another window's own", gui_queue_last_notice(&queue, 0x286, MARK, &found));
+    host_expect_u32("is what is found for it", found.wParam, 900);
+    while (gui_queue_take_notice(&queue, &found)) {
+    }
+    host_expect("none once all are taken", !gui_queue_last_notice(&queue, 0x282, MARK, &found));
+}
+
 void test_gui_queue(void)
 {
     test_ahead_of_input();
@@ -573,5 +607,6 @@ void test_gui_queue(void)
     test_look();
     test_overflow();
     test_notices();
+    test_last_notice();
     test_lent_notices();
 }

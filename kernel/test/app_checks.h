@@ -3169,6 +3169,16 @@
 #define APP_HANDED_NO_ACTIVATE 0x0200
 #define APP_HANDED_ENDED 0x0400
 
+/* gui.owned_popups, one bit per check on the windows another window owns as it is minimized. */
+#define APP_OWNED_CLOSED 0x0001
+#define APP_OWNED_OPENED 0x0002
+#define APP_OWNED_CLOSED_FROM_HERE 0x0004
+#define APP_OWNED_OPENED_FROM_HERE 0x0008
+#define APP_OWNED_OPENED_AGAIN 0x0010
+#define APP_OWNED_CLOSED_AGAIN 0x0020
+#define APP_OWNED_ASKED_FROM_HERE 0x0040
+#define APP_OWNED_ENDED 0x0080
+
 /* gui.display_modes, one bit per check of the display settings program (ADR-405). */
 #define APP_MODES_LIST 0x0001
 #define APP_MODES_REFUSALS 0x0002

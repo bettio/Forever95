@@ -170,6 +170,13 @@ void gui_queue_lend_notices(GuiQueue *queue, MSG *row, uint32_t room);
 bool gui_queue_take_notice(GuiQueue *queue, MSG *out);
 
 /**
+ * @brief Find the newest notice of a message that waits for a window
+ *
+ * @return false when none waits
+ */
+bool gui_queue_last_notice(const GuiQueue *queue, uint32_t hwnd, uint32_t message, MSG *out);
+
+/**
  * @brief Whether a message the filter takes would be retrieved before input
  *
  * Posted messages and the quit come before input, so while one waits the
