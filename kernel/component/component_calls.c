@@ -432,13 +432,18 @@ static void serve_offer_display(Component *component, TrapFrame *frame)
 #define PAGE_MASK 0xFFFU
 #define ADDRESSES_END 0x100000000ULL
 
-/* The boot loader's framebuffer, described for the component; false when there is none to map. */
+/*
+ * The boot loader's framebuffer, described for the component; false when there
+ * is none to map. A text screen, which GRUB hands over where the card has no
+ * mode it could set, is none: its memory holds characters.
+ */
 static bool boot_framebuffer(Component *component, TrapFrame *frame, uint64_t *address,
                              uint64_t *size)
 {
     const BootInfo *info = display_boot_info();
 
-    if (info == NULL || !info->has_framebuffer || info->framebuffer.address >= ADDRESSES_END) {
+    if (info == NULL || !info->has_framebuffer || info->framebuffer.type != BootFramebufferRgb ||
+        info->framebuffer.address >= ADDRESSES_END) {
         return false;
     }
 

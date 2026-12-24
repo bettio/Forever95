@@ -42,7 +42,8 @@
 # finished well, for a kernel that has no suites and prints no verdict.
 # A test boots through QEMU's own Multiboot loader (-kernel), its program and
 # libraries passed as modules, unless it takes SHOTS dumps (SHOT_DUMPS) or says
-# ISO, for a test of GRUB's own path (its command line, its framebuffer). The
+# ISO, for a test of GRUB's own path (its command line, its framebuffer;
+# TEXT_SCREEN beside it leaves the screen in text mode). The
 # others get no image, so that a kernel change does not rewrite a copy of the
 # kernel per test. A test with SCREENDUMP and no start list of its own carries
 # the display driver's (display), which sets the screen's mode through the
@@ -115,9 +116,11 @@ endfunction()
 # (release-<name>) waits for release_guard. OUTPUT puts the image there, in
 # tests/<NAME>.iso's place. The files are staged only where their bytes
 # change, and the image is made beside the old one and renamed over it, so a
-# machine booted from the old image keeps it.
+# machine booted from the old image keeps it. TEXT_SCREEN has GRUB hand over a
+# text screen, as on a card with no mode it can set: said after the multiboot
+# command, which puts the kernel's own wish in the same variable.
 function(forever95_build_boot_image)
-    cmake_parse_arguments(IMAGE ""
+    cmake_parse_arguments(IMAGE "TEXT_SCREEN"
         "NAME;KERNEL;COMMAND_LINE;APP;APP_NAME;APP_ARGUMENTS;NEXT_APP;NEXT_ARGUMENTS;INPUT;OUT_VARIABLE;PART_OF;OUTPUT"
         "LIBRARIES;FILES" ${ARGN})
 
@@ -164,6 +167,9 @@ function(forever95_build_boot_image)
     if(FOREVER95_COMDLG32_LIBRARY)
         string(APPEND FOREVER95_MODULE_LINE
             "    module /boot/builtin.dll BUILTIN COMDLG32.DLL\n")
+    endif()
+    if(IMAGE_TEXT_SCREEN)
+        string(APPEND FOREVER95_MODULE_LINE "    set gfxpayload=text\n")
     endif()
     configure_file("${CMAKE_SOURCE_DIR}/grub/grub.cfg.in"
         "${iso_root}/boot/grub/grub.cfg" @ONLY)
@@ -236,7 +242,7 @@ function(forever95_build_boot_image)
 endfunction()
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT;SLAVE_SNAPSHOT;GUEST_TIME;FM" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;CPU;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;REAL_TIME;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SCREENDUMP_AT;SOUND;SOUND_EXPECT;CD_MEDIA;NET"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT;SLAVE_SNAPSHOT;GUEST_TIME;FM;TEXT_SCREEN" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;CPU;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;REAL_TIME;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SCREENDUMP_AT;SOUND;SOUND_EXPECT;CD_MEDIA;NET"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS;BOOT_EXPECT;CD;PCI_CARDS" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -513,7 +519,12 @@ function(forever95_add_qemu_test)
     endforeach()
 
     if(FOREVER95_CAN_BUILD_ISO AND NOT TEST_DIRECT AND (TEST_ISO OR TEST_SHOT_DUMPS))
+        set(text_screen)
+        if(TEST_TEXT_SCREEN)
+            set(text_screen TEXT_SCREEN)
+        endif()
         forever95_build_boot_image(
+            ${text_screen}
             NAME "${TEST_NAME}"
             KERNEL "${TEST_KERNEL}"
             COMMAND_LINE "${TEST_COMMAND_LINE}"

@@ -37,6 +37,11 @@
 #define VBE_INFO_AT REAL_MODE_SCRATCH
 #define VBE_MODE_AT (REAL_MODE_SCRATCH + VBE_INFO_BLOCK_SIZE)
 #define SIZES_A_LINE 6U
+/* BIOS mode 3, 80 columns by 25 lines of characters, each with its attribute byte. */
+#define TEXT_MODE 0x0003U
+#define TEXT_SCREEN_AT 0xB8000U
+#define TEXT_COLUMNS 80U
+#define TEXT_ATTRIBUTE 0x07U
 /* "adopt" and its line's end, as the list's file holds it. */
 #define CONFIG_SIZE 6U
 
@@ -119,6 +124,35 @@ static bool vbe_call(BiosRun *run, const char *what)
     microkit_dbg_puts("\n");
 
     return false;
+}
+
+/*
+ * A card whose BIOS has no mode for the desktop, one from before VBE 2.0 for
+ * instance, still shows text: without a word on it the computer would seem to
+ * have stopped. Mode 3, and the lines into its memory, light gray on black.
+ */
+static void say_on_text_screen(void)
+{
+    static const char *const lines[] = {
+        "Forever95 has started, but it cannot show its desktop on this computer.",
+        "",
+        "Its video card needs a BIOS with VESA BIOS Extensions 2.0 or later, and a mode",
+        "of 640 by 480 with a linear framebuffer.",
+    };
+    BiosRun run = {.eax = TEXT_MODE};
+
+    if (forever95_bios_megabyte() != COMPONENT_BIOS_GIVEN ||
+        real_mode_interrupt(0x10U, &run, CALL_MILLISECONDS, NULL) != RealModeDone) {
+        return;
+    }
+    for (uint32_t line = 0; line < sizeof(lines) / sizeof(lines[0]); line++) {
+        for (uint32_t at = 0; lines[line][at] != '\0'; at++) {
+            uint8_t cell[2] = {(uint8_t) lines[line][at], TEXT_ATTRIBUTE};
+
+            real_mode_write(TEXT_SCREEN_AT + (line * TEXT_COLUMNS + at) * sizeof(cell), cell,
+                            sizeof(cell));
+        }
+    }
 }
 
 static uint32_t read_modes(const VbeInfo *info)
@@ -582,6 +616,7 @@ void init(void)
     }
     if (!has_screen) {
         microkit_dbg_puts("no screen: the desktop is drawn and not shown\n");
+        say_on_text_screen();
         return;
     }
 

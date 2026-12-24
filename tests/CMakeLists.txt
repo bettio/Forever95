@@ -39079,6 +39079,29 @@ if(FOREVER95_GUI)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # A card with no mode for the desktop: GRUB hands over its text screen,
+    # which is no framebuffer to draw in, and the driver says there, in text,
+    # why no desktop shows.
+    forever95_add_qemu_test(
+        NAME component.display_text
+        ISO
+        TEXT_SCREEN
+        SUITE component.display_text
+        APP "${FOREVER95_COMPONENT_TEST_APP}"
+        SYSTEM display_adopt
+        LABELS "component" "gfx"
+        EXPECT
+            "GUI: display backend multiboot-fb unavailable: not_direct_rgb"
+            "GUI: desktop served by display 640x480"
+            "COMPONENT_OUT: display: no boot framebuffer"
+            "COMPONENT_OUT: display: no screen: the desktop is drawn and not shown"
+            "CHECK: display_says_so_in_text PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "COMPONENT_OUT: display: the boot loader's framebuffer"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     # The card's memory write combined as far as the CPU can (ADR-785): a PC
     # with QEMU's own model by the pages alone, one with a Pentium III by them
     # and a range register, one with a 486, which has neither, not at all. Nor
@@ -39799,7 +39822,7 @@ set(boot_path_cases
 if(FOREVER95_GUI)
     list(APPEND boot_path_cases IMAGE=gfx.lfb IMAGE=gfx.screendump IMAGE=gfx.screendump_rejects
          IMAGE=component.display_grub IMAGE=component.display_adopt DIRECT=gfx.no_framebuffer
-         DIRECT=gui.mvp2_screendump DIRECT=component.display_std
+         DIRECT=gui.mvp2_screendump DIRECT=component.display_std IMAGE=component.display_text
          IMAGE=runtime.f95_grub_ms_dos_mode)
 endif()
 add_test(NAME tools.boot_paths

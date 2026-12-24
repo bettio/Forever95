@@ -56,6 +56,7 @@
 #define COMPONENT_DISPLAY_SUITE "component.display_protocol"
 #define COMPONENT_DISPLAY_DRIVER_SUITE "component.display"
 #define COMPONENT_DISPLAY_HEADLESS_SUITE "component.display_headless"
+#define COMPONENT_DISPLAY_TEXT_SUITE "component.display_text"
 #define COMPONENT_CARD_MEMORY_SUITE "component.card_memory"
 #define COMPONENT_DMA_REGION_SUITE "component.dma_region"
 #define COMPONENT_SOUND_S16_SUITE "component.sound_s16"
@@ -620,6 +621,9 @@ static const Win32Process *start_display_driver(const SuiteContext *context)
     return ready ? report.ready[0] : NULL;
 }
 
+/* The memory of a text screen: a character, then its attribute. */
+#define TEXT_SCREEN_BASE 0xB8000U
+
 /*
  * The display driver (components/system/display.system, ADR-403): ready, the
  * desktop served; scene A drawn there is what the screen shows, which the host
@@ -638,6 +642,27 @@ static void run_display_driver(const SuiteContext *context, bool capture)
     display_damage(0, 0, (int32_t) desktop->width, (int32_t) desktop->height);
     gfx_suites_report_frame("primitives", desktop);
     gfx_suites_wait_for_capture("primitives");
+}
+
+/*
+ * The driver where the boot loader left a text screen: that is no framebuffer
+ * to show the desktop in, and the driver says so there, in characters.
+ */
+static void run_display_text(const SuiteContext *context)
+{
+    static const char words[] = "Forever95 has started, but";
+    const uint8_t *cells = phys_to_virt(TEXT_SCREEN_BASE);
+
+    if (start_display_driver(context) == NULL) {
+        return;
+    }
+
+    bool said = true;
+
+    for (uint32_t i = 0; words[i] != '\0'; i++) {
+        said = said && cells[i * 2U] == (uint8_t) words[i];
+    }
+    qemu_test_check("display_says_so_in_text", said);
 }
 
 /* The suites' own, apart from what they hold (cpu_tsc_probe.S, cpu_wc_probe.S). */
@@ -1333,6 +1358,8 @@ bool component_suites_run(const char *name, const SuiteContext *context)
         run_display_driver(context, true);
     } else if (strcmp(name, COMPONENT_DISPLAY_HEADLESS_SUITE) == 0) {
         run_display_driver(context, false);
+    } else if (strcmp(name, COMPONENT_DISPLAY_TEXT_SUITE) == 0) {
+        run_display_text(context);
     } else if (strcmp(name, COMPONENT_CARD_MEMORY_SUITE) == 0) {
         run_card_memory(context);
 #endif
