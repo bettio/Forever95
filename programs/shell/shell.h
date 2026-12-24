@@ -26,6 +26,9 @@
 /* What a change of the screen's mode tells every top-level window (ADR-405). */
 #define WM_DISPLAYCHANGE 0x007EU
 
+/* WM_SYSCOMMAND's command, without the bits the system keeps for itself. */
+#define SC_COMMAND 0xFFF0U
+
 /* What is inside it, in the bar's own coordinates. */
 #define SHELL_BUTTON_TOP 4
 #define SHELL_BUTTON_HEIGHT 22

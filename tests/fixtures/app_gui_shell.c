@@ -216,6 +216,8 @@ __declspec(dllimport) void *__stdcall MapViewOfFile(void *hFileMappingObject,
 #define VK_DOWN 0x28
 #define VK_CONTROL 0x11
 #define VK_ESCAPE 0x1B
+#define VK_MENU 0x12
+#define VK_F4 0x73
 #define WM_COMMAND 0x0111U
 #define WM_SETICON 0x0080U
 #define ICON_SMALL 0U
@@ -709,6 +711,28 @@ static int start_keys_right(void)
     return gone("#32770", "Run");
 }
 
+/*
+ * Alt+F4 on the bar or on the desktop opens the Shut Down box, as Explorer
+ * does, and closes neither: cancelled, the window is there as it was.
+ */
+static int alt_f4_offers_shut_down(void *window)
+{
+    void *box;
+
+    SetForegroundWindow(window);
+    wait_pumping(MENU_WAIT_MS);
+    keybd_event(VK_MENU, 0, 0, 0);
+    tap(VK_F4);
+    keybd_event(VK_MENU, 0, KEYEVENTF_KEYUP, 0);
+    box = find_shown("#32770", "Shut Down");
+    if (box == 0) {
+        return 0;
+    }
+    PostMessageA(box, WM_COMMAND, IDCANCEL, 0);
+
+    return gone("#32770", "Shut Down") && IsWindowVisible(window);
+}
+
 /* Started from the shortcut, the program is C:\WINDOWS\CHILD.EXE. */
 static int is_child(const char *line)
 {
@@ -897,6 +921,9 @@ static unsigned long use_shell(void *shell_process)
     }
     if (start_keys_right()) {
         checks |= APP_SHELL_START_KEYS;
+    }
+    if (alt_f4_offers_shut_down(bar) && alt_f4_offers_shut_down(FindWindowA("Progman", 0))) {
+        checks |= APP_SHELL_ALT_F4;
     }
 
     /* The shell ended as its message loop ends. */

@@ -744,6 +744,17 @@ static LRESULT WINAPI desktop_procedure(HWND hwnd, UINT message, WPARAM wparam, 
     if (message == WM_ACTIVATE && LOWORD(wparam) != WA_INACTIVE) {
         shell_tray_none_active();
     }
+    /*
+     * Alt+F4 on the desktop offers to end the session (run 11), and nothing
+     * closes or minimizes it (PROVISIONAL).
+     */
+    if (message == WM_SYSCOMMAND && (wparam & SC_COMMAND) == SC_CLOSE) {
+        ExitWindowsDialog(hwnd);
+        return 0;
+    }
+    if (message == WM_SYSCOMMAND && (wparam & SC_COMMAND) == SC_MINIMIZE) {
+        return 0;
+    }
     if (activate_shell != 0 && message == activate_shell) {
         SetForegroundWindow(hwnd);
         return 0;

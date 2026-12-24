@@ -824,6 +824,11 @@ static LRESULT WINAPI tray_procedure(HWND hwnd, UINT message, WPARAM wparam, LPA
     if (message == WM_COPYDATA) {
         return shell_tray_copydata((const COPYDATASTRUCT *) lparam);
     }
+    /* Alt+F4: the bar never closes, it offers to end the session (PROVISIONAL). */
+    if (message == WM_SYSCOMMAND && (wparam & SC_COMMAND) == SC_CLOSE) {
+        ExitWindowsDialog(hwnd);
+        return 0;
+    }
 
     return DefWindowProcA(hwnd, message, wparam, lparam);
 }
