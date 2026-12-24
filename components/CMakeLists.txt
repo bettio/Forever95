@@ -730,6 +730,9 @@ forever95_build_system(
     NAME c_drive_ide_sound
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive_ide_sound.system"
     COMPONENTS "${ata}" "${ramdisk}" "${fat}" "${sb16}" "${audio}")
+# The letter E for a CD server, whose own is D.
+set(cdfs_e_config "${CMAKE_CURRENT_BINARY_DIR}/cdfs_e_config")
+forever95_write_if_changed("${cdfs_e_config}" "E")
 # The hand images' (ADR-403): those two, the display driver beside each.
 if(FOREVER95_GUI)
     # C: on the RAM disk beside the display driver, for the display settings'
@@ -765,18 +768,19 @@ if(FOREVER95_GUI)
         COMPONENTS "${ata}" "${ramdisk}" "${fat}" "${sb16}" "${audio}" "${fm}" "${display}"
                    "${atapi}" "${cdfs}" ${network})
     # The live CD's (ADR-418): C: on the RAM disk alone, so that a PC's own
-    # disks are never touched, the wave device, the display driver, the CD-ROM
-    # drive as D:, the live CD in it, and the network.
+    # disks are never touched, the wave device, the display driver, the live CD's
+    # drive as D:, a second one, for a program's own CD, as E:, and the network.
     forever95_build_system(
         NAME live
         SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/sound.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/fm.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
-               "${CMAKE_CURRENT_SOURCE_DIR}/system/cd.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/cd2.system"
                ${network_system}
         COMPONENTS "${ramdisk}" "${fat}" "${sb16}" "${audio}" "${fm}" "${display}" "${atapi}"
-                   "${cdfs}" ${network})
+                   "${cdfs}" ${network}
+        SECTIONS "cdfs_slave:.cdfs_config=${cdfs_e_config}")
 endif()
 # Drives C: and D: (ADR-195): a second FAT server, the same image told the
 # letter D by its one-byte .fat_config section, serves the primary channel's
@@ -795,8 +799,6 @@ forever95_build_system(
     SECTIONS "fat_d:.fat_config=${fat_d_config}")
 # Drives C: and D: as c_drive_d_ide's, and the CD-ROM drive as E:, the letter after them, as
 # the reference machine had its drives (ADR-468).
-set(cdfs_e_config "${CMAKE_CURRENT_BINARY_DIR}/cdfs_e_config")
-forever95_write_if_changed("${cdfs_e_config}" "E")
 forever95_build_system(
     NAME c_drive_d_ide_cd
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive_d_ide.system"

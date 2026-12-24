@@ -9,7 +9,8 @@
  *
  * The shell init starts in its mount tests (ADR-183): it reads the start of
  * C:\README.TXT, which the hand images' disk holds, and ends with exit code 0
- * when it read something, or with the error it met, which init then says.
+ * when it read something, or with the error it met, which init then says. With
+ * SECOND_CD it reads a disc in the second CD-ROM drive, E:, instead.
  */
 
 __declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
@@ -35,11 +36,17 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 /* A file with nothing in it. */
 #define ERROR_HANDLE_EOF 38UL
 
+#ifdef SECOND_CD
+#define DRIVE_FILE "E:\\OTHER.TXT"
+#else
+#define DRIVE_FILE "C:\\README.TXT"
+#endif
+
 void mainCRTStartup(void)
 {
     char bytes[16];
     unsigned long done = 0;
-    void *file = CreateFileA("C:\\README.TXT", GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING,
+    void *file = CreateFileA(DRIVE_FILE, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING,
                              FILE_ATTRIBUTE_NORMAL, 0);
 
     if (file == INVALID_HANDLE_VALUE) {

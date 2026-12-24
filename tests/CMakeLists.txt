@@ -37111,6 +37111,41 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "PANIC:")
     endif()
 
+    # The live CD's own start list (ADR-418) on a PC with two CD-ROM drives: the
+    # first, where the live CD is, is D:, and a program's own disc in the second
+    # is read as E:.
+    if(FOREVER95_GUI AND fs_cd_disc AND fs_cd_other_disc)
+        forever95_build_pe_fixture(
+            NAME app_init_drive_cd
+            SOURCE app_init_drive.c
+            DEF kernel32_init_drive.def
+            PROFILE minimal
+            DEFINES SECOND_CD
+            OUT_VARIABLE FOREVER95_APP_INIT_DRIVE_CD_FIXTURE)
+        forever95_add_runtime_test(
+            NAME runtime.live_drives
+            INIT
+            SHELL "${FOREVER95_APP_INIT_DRIVE_CD_FIXTURE}"
+            SYSTEM live
+            LIBRARIES "${FOREVER95_DISK_HAND}"
+            CD "${fs_cd_disc}" "${fs_cd_other_disc}"
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+            LABELS "runtime;component"
+            TIMEOUT 30
+            EXPECT
+                "INIT: C: mounted"
+                "INIT: D: mounted"
+                "INIT: E: mounted"
+                "COMPONENT_OUT: cdfs_slave: E: holds F95OTHER"
+                "ended, exit code 0"
+                "INIT: shutting down"
+                "RUN: done"
+            REJECT
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+    endif()
+
     # The CD-ROM drive in the shell (ADR-467), a disc labelled F95FILES in D::
     # SHGetFileInfoA's name, type, attributes and pictures for it, the folder
     # box's tree, and My Computer's row, its type and its room. The pictures

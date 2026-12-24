@@ -62,7 +62,7 @@ The network
                                PC can make: fetch /w 127.0.0.1:2323 is one
 
 Options, for both scripts
-  --cd FILE   another CD in the second CD-ROM drive
+  --cd FILE   another CD in the second CD-ROM drive, E: (the live CD is D:)
   --no-network
               leave the network card out of the PC
   --print     print the QEMU command instead of running it

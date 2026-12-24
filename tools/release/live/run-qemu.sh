@@ -16,7 +16,7 @@ usage()
 {
     cat <<'EOF'
 usage: run-qemu.sh [--cd FILE] [--no-network] [--print] [QEMU OPTION]...
-  --cd FILE   another CD in the second CD-ROM drive
+  --cd FILE   another CD in the second CD-ROM drive, E: (the live CD is D:)
   --no-network
               leave the network card out of the machine
   --print     print the QEMU command instead of running it
