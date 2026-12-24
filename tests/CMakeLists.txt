@@ -21720,6 +21720,33 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # Letters typed in a menu: marked or an item's first, alone or shared, grayed
+    # or of none, and what its owner answers to one that is none's.
+    forever95_build_pe_fixture(
+        NAME app_gui_menu_letters
+        SOURCE app_gui_menu_letters.c
+        DEF kernel32_gui_many_pieces.def
+        LIBRARIES user32_menu_letters.def
+        PROFILE minimal
+        GUI
+        INCLUDES "${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+        OUT_VARIABLE gui_menu_letters_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.menu_letters
+        SUITE w95t.run
+        APP "${gui_menu_letters_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "APP_STDOUT: 68 answers, 0 others"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # The system menus of an MDI client's children: a child's own words, the one
     # behind the frame's picture, and an icon's, its place and the presses that
     # end it.

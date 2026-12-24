@@ -490,6 +490,36 @@ const char *gui_menu_accelerator(const char *text);
  */
 char gui_menu_mnemonic(const char *text);
 
+typedef enum
+{
+    /* No item answers to the letter. */
+    GuiMenuLetterNone,
+    /* Those that do are grayed. */
+    GuiMenuLetterGrayed,
+    /* One alone does: the letter chooses it. */
+    GuiMenuLetterOne,
+    /* Others do too: the letter selects one of them after the other. */
+    GuiMenuLetterMany
+} gui_menu_letter_t;
+
+/**
+ * @brief The item a typed character works, with @p selected the one selected
+ *        or GUI_MENU_NO_POSITION
+ *
+ * An item answers to the character its text marks with '&', in either case,
+ * and one whose text marks none to the character it begins with, but only
+ * where no item marks it. The search begins after the selected item and goes
+ * round the menu, passing over grayed items; a separator, a bitmap and an
+ * owner-drawn item answer to nothing. That a letter chooses the only item it
+ * marks and goes round several was measured (Q27KMENU, alt_letter), and so
+ * was one whose item is grayed (gray_open); the rest is PROVISIONAL.
+ *
+ * @param[out] position_out The item, set for GuiMenuLetterOne and
+ *             GuiMenuLetterMany alone
+ */
+gui_menu_letter_t gui_menu_letter(const GuiMenu *menu, uint32_t selected, uint32_t character,
+                                  uint32_t *position_out);
+
 /**
  * @brief How wide an item's label is drawn in @p face: the text before any
  *        tab, without the '&' that marks the mnemonic ("&&" shows one)

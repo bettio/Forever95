@@ -6,6 +6,7 @@
 
 #include "gui_menu.h"
 
+#include "codepage.h"
 #include "gui_font.h"
 #include "gui_frame.h"
 #include "libk.h"
@@ -891,6 +892,115 @@ char gui_menu_mnemonic(const char *text)
     }
 
     return 0;
+}
+
+typedef struct
+{
+    uint8_t letter;
+    bool marked;
+} LabelKey;
+
+typedef struct
+{
+    uint32_t answering;
+    uint32_t usable;
+    uint32_t first;
+    uint32_t after_selected;
+} LetterTally;
+
+static LabelKey label_key(const char *text)
+{
+    LabelKey key = {0U, false};
+    const char *cursor = text;
+
+    while (*cursor != '\0') {
+        if (*cursor != '&') {
+            cursor++;
+        } else if (cursor[1] == '&') {
+            cursor += 2;
+        } else {
+            /* A single '&' at the end yields letter 0, which no typed letter can equal. */
+            key.letter = codepage_lower_1252((uint8_t) cursor[1]);
+            key.marked = cursor[1] != '\0';
+            return key;
+        }
+    }
+
+    cursor = text;
+    if (*cursor == '\b') {
+        cursor++;
+    }
+    while (*cursor == ' ') {
+        cursor++;
+    }
+    key.letter = codepage_lower_1252((uint8_t) *cursor);
+
+    return key;
+}
+
+static void tally_add(LetterTally *tally, uint32_t position, uint32_t flags, uint32_t selected)
+{
+    tally->answering++;
+    if ((flags & (GUI_MF_GRAYED | GUI_MF_DISABLED)) != 0U) {
+        return;
+    }
+
+    if (tally->usable == 0U) {
+        tally->first = position;
+    }
+    /* GUI_MENU_NO_POSITION is above every position, so then nothing comes after the selection. */
+    if (position > selected && tally->after_selected == GUI_MENU_NO_POSITION) {
+        tally->after_selected = position;
+    }
+    tally->usable++;
+}
+
+gui_menu_letter_t gui_menu_letter(const GuiMenu *menu, uint32_t selected, uint32_t character,
+                                  uint32_t *position_out)
+{
+    const uint32_t silent_flags = GUI_MF_SEPARATOR | GUI_MF_BITMAP | GUI_MF_OWNERDRAW;
+    LetterTally marking = {0U, 0U, GUI_MENU_NO_POSITION, GUI_MENU_NO_POSITION};
+    LetterTally beginning = marking;
+    uint8_t letter = (uint8_t) (character & 0xFFU);
+
+    if (menu == NULL || menu->items == NULL || letter == 0U) {
+        return GuiMenuLetterNone;
+    }
+
+    letter = codepage_lower_1252(letter);
+    for (uint32_t position = 0U; position < menu->count; position++) {
+        const GuiMenuItem *item = &menu->items[position];
+
+        if ((item->flags & silent_flags) == 0U) {
+            LabelKey key = label_key(item->text);
+
+            if (key.letter == letter) {
+                tally_add(key.marked ? &marking : &beginning, position, item->flags, selected);
+            }
+        }
+    }
+
+    /* A grayed item that marks the letter still keeps those that merely begin with it silent. */
+    const LetterTally *tally = marking.answering != 0U ? &marking : &beginning;
+
+    if (tally->answering == 0U) {
+        return GuiMenuLetterNone;
+    }
+    if (tally->usable == 0U) {
+        return GuiMenuLetterGrayed;
+    }
+    if (tally->usable == 1U) {
+        *position_out = tally->first;
+        return GuiMenuLetterOne;
+    }
+
+    if (tally->after_selected != GUI_MENU_NO_POSITION) {
+        *position_out = tally->after_selected;
+    } else {
+        *position_out = tally->first;
+    }
+
+    return GuiMenuLetterMany;
 }
 
 int32_t gui_menu_label_width(const char *text, const GfxFace *face)

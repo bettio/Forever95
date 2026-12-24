@@ -17,6 +17,7 @@
 #include "physmap.h"
 #include "process.h"
 #include "scheduler.h"
+#include "system_sounds.h"
 #include "thread.h"
 #include "user32_internal.h"
 
@@ -47,11 +48,15 @@
 #define WM_NEXTMENU 0x0213U
 
 /* What WM_MENUCHAR's answer asks for in its high word. */
+#define MNC_IGNORE 0U
 #define MNC_CLOSE 1U
 #define MNC_EXECUTE 2U
 #define MNC_SELECT 3U
 
 #define MSGF_MENU 2U
+
+/* MessageBeep's default sound. */
+#define MB_OK 0U
 
 #define MENU_CLOSED 0xFFFFU
 
@@ -1606,65 +1611,6 @@ static uint32_t step(const MenuLoop *loop, bool forward)
     return GUI_MENU_NO_POSITION;
 }
 
-static uint32_t upper(uint32_t character)
-{
-    return character >= 'a' && character <= 'z' ? character - 'a' + 'A' : character;
-}
-
-static uint32_t lower(uint32_t character)
-{
-    return character >= 'A' && character <= 'Z' ? character - 'A' + 'a' : character;
-}
-
-static bool names(const GuiMenuItem *item, uint32_t vk)
-{
-    char mnemonic = gui_menu_mnemonic(item->text);
-
-    return mnemonic != 0 && upper((uint32_t) (uint8_t) mnemonic) == vk;
-}
-
-/* The menu bar's item whose mnemonic is @p vk, or none. */
-static uint32_t bar_mnemonic(const MenuLoop *loop, uint32_t vk)
-{
-    const GuiMenu *bar = gui_menu_find(menus(), loop->bar);
-
-    for (uint32_t position = 0; bar != NULL && position < bar->count; position++) {
-        if (names(&bar->items[position], vk)) {
-            return position;
-        }
-    }
-
-    return GUI_MENU_NO_POSITION;
-}
-
-/*
- * The popup's item whose mnemonic is @p vk, the first after the selected
- * one, round the popup, and how many items have it.
- */
-static uint32_t popup_mnemonic(const MenuLoop *loop, uint32_t vk, uint32_t *count_out)
-{
-    const GuiMenu *menu = gui_menu_find(menus(), loop->popup);
-    uint32_t found = GUI_MENU_NO_POSITION;
-
-    *count_out = 0;
-    if (menu == NULL || menu->count == 0) {
-        return found;
-    }
-
-    uint32_t first = loop->selected == GUI_MENU_NO_POSITION ? 0 : loop->selected + 1;
-
-    for (uint32_t tries = 0; tries < menu->count; tries++) {
-        uint32_t position = (first + tries) % menu->count;
-
-        if (names(&menu->items[position], vk)) {
-            found = *count_out == 0 ? position : found;
-            (*count_out)++;
-        }
-    }
-
-    return found;
-}
-
 /* How many places Left and Right go round: the system menu's, then the bar's items. */
 static uint32_t bar_count(const MenuLoop *loop)
 {
@@ -1739,115 +1685,172 @@ static void move_sideways(MenuLoop *loop, uint32_t vk)
     open_from_keyboard(loop);
 }
 
-/*
- * A letter no item answers asks the owner with WM_MENUCHAR, naming the
- * menu bar, or the system menu with MF_SYSMENU; an answer that is not
- * MNC_EXECUTE or MNC_SELECT with a bar position ends the loop (Q27KMENU,
- * alt_nomatch and armed_letter).
- */
-static menu_outcome_t ask_menu_char(MenuLoop *loop, uint32_t character)
+static menu_outcome_t go_to_place(MenuLoop *loop, uint32_t position, bool enter)
 {
-    bool system = loop->bar == 0 || loop->bar_item == SYSTEM_POSITION;
-    uint32_t answer = 0;
-
-    user32_send(loop->call, loop->owner, WM_MENUCHAR, pack(character, system ? GUI_MF_SYSMENU : 0),
-                system ? loop->system : loop->bar, &answer);
-
-    uint32_t how = answer >> 16;
-    uint32_t position = answer & 0xFFFFU;
-
-    if ((how != MNC_EXECUTE && how != MNC_SELECT) || position >= bar_count(loop)) {
-        return MenuCancelled;
-    }
-    select_bar_item(loop, position, false);
-    open_from_keyboard(loop);
-
-    return MenuGoOn;
-}
-
-/*
- * A letter no item of the open popup names asks the owner with WM_MENUCHAR,
- * naming the popup with MF_POPUP, and the system menu's with MF_SYSMENU too
- * (Q67HOOK, menuchar: 0x2010 in the high word). MNC_EXECUTE or MNC_SELECT
- * with one of its items works that item, and MNC_CLOSE ends the loop; any
- * other answer, 0 above all, leaves the popup open as it was. Q67HOOK's 0
- * answer was followed by two more WM_ENTERIDLE, and FreeCell's Game menu
- * stayed open at an O no item names (shots F08 of runs 5, 6b and 6c; run 4's
- * shot had lost the Alt+G to the statistics box closing). Unlike a bar's,
- * which ends the loop (ask_menu_char). A text box's quiet menu asks nobody
- * and goes on (PROVISIONAL: neither the message nor the quiet case was
- * measured).
- */
-static menu_outcome_t ask_popup_char(MenuLoop *loop, uint32_t character)
-{
-    const GuiMenu *menu = gui_menu_find(menus(), loop->popup);
-    uint32_t flags = GUI_MF_POPUP | (loop->system_open ? GUI_MF_SYSMENU : 0);
-    uint32_t answer = 0;
-
-    if (loop->quiet || menu == NULL) {
-        return MenuGoOn;
-    }
-    user32_send(loop->call, loop->owner, WM_MENUCHAR, pack(character, flags), loop->popup, &answer);
-
-    uint32_t how = answer >> 16;
-    uint32_t position = answer & 0xFFFFU;
-
-    menu = gui_menu_find(menus(), loop->popup);
-    if (menu == NULL || how == MNC_CLOSE) {
-        return MenuCancelled;
-    }
-    if ((how != MNC_EXECUTE && how != MNC_SELECT) || position >= menu->count) {
-        return MenuGoOn;
-    }
-    select_item(loop, position, false);
-
-    return how == MNC_EXECUTE ? choose(loop, true) : MenuGoOn;
-}
-
-/*
- * A letter in an open popup selects the item it names; when it is the only
- * one it is chosen, and when others share it the selection moves to the next
- * of them (Q27KMENU, alt_letter). A grayed item named alone ends the loop
- * with nothing chosen and no selection (gray_open). A letter no item names
- * asks the owner (ask_popup_char).
- */
-static menu_outcome_t popup_letter(MenuLoop *loop, uint32_t vk)
-{
-    uint32_t count;
-    uint32_t position = popup_mnemonic(loop, vk, &count);
-    const GuiMenuItem *item = popup_item(loop, position);
-
-    if (item == NULL) {
-        return ask_popup_char(loop, lower(vk));
-    }
-    if (count > 1) {
+    if (loop->popup != 0U) {
         select_item(loop, position, false);
-        return MenuGoOn;
+        if (enter) {
+            return choose(loop, true);
+        }
+    } else {
+        select_bar_item(loop, position, false);
+        if (enter) {
+            open_from_keyboard(loop);
+        }
     }
-    if ((item->flags & (GUI_MF_GRAYED | GUI_MF_DISABLED)) != 0) {
-        return MenuCancelled;
-    }
-    select_item(loop, position, false);
 
-    return choose(loop, true);
+    return MenuGoOn;
+}
+
+static uint32_t ask_owner_about_letter(const MenuLoop *loop, uint32_t character)
+{
+    uint32_t menu = loop->popup;
+    uint32_t flags = 0U;
+    uint32_t answer = 0U;
+
+    if (menu != 0U) {
+        flags = GUI_MF_POPUP;
+        if (loop->system_open) {
+            flags |= GUI_MF_SYSMENU;
+        }
+    } else if (loop->bar == 0U || loop->bar_item == SYSTEM_POSITION) {
+        menu = loop->system;
+        flags = GUI_MF_SYSMENU;
+    } else {
+        menu = loop->bar;
+    }
+
+    if (!user32_send(loop->call, loop->owner, WM_MENUCHAR, pack(character, flags), menu, &answer)) {
+        /* An owner that cannot answer has no use for the letter, so it counts as ignored. */
+        answer = pack(0U, MNC_IGNORE);
+    }
+
+    return answer;
+}
+
+static bool count_places(const MenuLoop *loop, bool in_popup, uint32_t *count_out)
+{
+    const GuiMenu *popup = NULL;
+
+    if (!in_popup) {
+        *count_out = bar_count(loop);
+        return true;
+    }
+
+    /* The owner's code may have destroyed the popup, so no earlier pointer to it can be trusted. */
+    popup = gui_menu_find(menus(), loop->popup);
+    if (popup == NULL) {
+        return false;
+    }
+    *count_out = popup->count;
+
+    return true;
 }
 
 /*
- * A letter with only the bar selected opens the bar item it names (Q20MENU's
- * mnemonics on the open popup's bar are Windows 95's documented behaviour,
- * not measured here), or asks the owner (Q27KMENU, armed_letter).
+ * The owner decides about a letter that no item takes, in its answer to
+ * WM_MENUCHAR. For a 0 there is a beep, and the bar's loop is over (Q27KMENU,
+ * alt_nomatch and armed_letter), while a popup stays open (Q67HOOK, menuchar;
+ * FreeCell's Game menu and an O, shots F08 of runs 5, 6b and 6c). There
+ * MNC_SELECT and MNC_CLOSE were seen to work too (Q82MENU, kchar). PROVISIONAL:
+ * MNC_EXECUTE, the three of them on the bar, and that a text box is asked for its
+ * own menu as well.
  */
-static menu_outcome_t bar_letter(MenuLoop *loop, uint32_t vk)
+static menu_outcome_t on_unanswered_letter(MenuLoop *loop, uint32_t character)
 {
-    uint32_t position = bar_mnemonic(loop, vk);
+    const bool in_popup = loop->popup != 0U;
+    const uint32_t answer = ask_owner_about_letter(loop, character);
+    const uint32_t position = answer & 0xFFFFU;
+    const uint32_t action = answer >> 16;
+    uint32_t count = 0U;
 
-    if (position == GUI_MENU_NO_POSITION) {
-        return ask_menu_char(loop, lower(vk));
+    switch (action) {
+    case MNC_IGNORE:
+        (void) system_sound_request(MB_OK);
+        return (in_popup && count_places(loop, in_popup, &count)) ? MenuGoOn : MenuCancelled;
+    case MNC_CLOSE:
+        return MenuCancelled;
+    case MNC_EXECUTE:
+    case MNC_SELECT:
+        if (!count_places(loop, in_popup, &count)) {
+            return MenuCancelled;
+        }
+        if (position >= count) {
+            return MenuGoOn;
+        }
+        return go_to_place(loop, position, action == MNC_EXECUTE);
+    default:
+        /* Even an answer that means nothing may come from an owner that destroyed the popup. */
+        return count_places(loop, in_popup, &count) ? MenuGoOn : MenuCancelled;
     }
-    select_bar_item(loop, position, false);
-    open_from_keyboard(loop);
+}
 
-    return MenuGoOn;
+static menu_outcome_t letter_in_menu(MenuLoop *loop, const GuiMenu *menu, uint32_t selected,
+                                     uint32_t character)
+{
+    uint32_t position = 0U;
+
+    switch (gui_menu_letter(menu, selected, character, &position)) {
+    case GuiMenuLetterOne:
+        return go_to_place(loop, position, true);
+    case GuiMenuLetterMany:
+        return go_to_place(loop, position, false);
+    case GuiMenuLetterGrayed:
+        return MenuCancelled;
+    case GuiMenuLetterNone:
+        break;
+    }
+
+    if (loop->popup == 0U && character == (uint32_t) ' ' && loop->system != 0U) {
+        return go_to_place(loop, SYSTEM_POSITION, true);
+    }
+
+    return on_unanswered_letter(loop, character);
+}
+
+/*
+ * What a letter does on the bar: an item that is the only one for it opens, the
+ * next of several is selected, and the loop is over where all of them are grayed.
+ * The space that no item takes opens the system menu. PROVISIONAL but for the
+ * first (Q27KMENU, alt_letter).
+ */
+static menu_outcome_t bar_letter(MenuLoop *loop, uint32_t character)
+{
+    uint32_t selected = loop->bar_item;
+
+    /* The system menu's place is no item of the bar, so the search starts at the front. */
+    if (selected == SYSTEM_POSITION) {
+        selected = GUI_MENU_NO_POSITION;
+    }
+
+    return letter_in_menu(loop, gui_menu_find(menus(), loop->bar), selected, character);
+}
+
+/* What a key types now, with the keys that are held. Shift alone, or an arrow, types nothing. */
+static menu_outcome_t on_letter(MenuLoop *loop, uint32_t vk)
+{
+    const GuiMenu *popup = NULL;
+    uint32_t character = 0U;
+
+    if (loop->popup == 0U && loop->bar_item == GUI_MENU_NO_POSITION) {
+        return MenuGoOn;
+    }
+
+    if (!gui_keyboard_char(user32_desktop()->key_state, vk, &character)) {
+        return MenuGoOn;
+    }
+
+    if (loop->popup == 0U) {
+        return bar_letter(loop, character);
+    }
+
+    popup = gui_menu_find(menus(), loop->popup);
+    if (popup == NULL) {
+        /* A missing menu would look like one without a match, and the owner would be asked. */
+        return MenuGoOn;
+    }
+
+    return letter_in_menu(loop, popup, loop->selected, character);
 }
 
 /*
@@ -1975,10 +1978,7 @@ static menu_outcome_t on_key(MenuLoop *loop, const GuiInputRecord *record)
         }
         return loop->selected != GUI_MENU_NO_POSITION ? choose(loop, true) : MenuCancelled;
     default:
-        if (loop->popup == 0 && on_bar) {
-            return bar_letter(loop, record->vk);
-        }
-        return popup_letter(loop, record->vk);
+        return on_letter(loop, record->vk);
     }
 }
 
@@ -2401,19 +2401,16 @@ void user32_menu_keyboard_track(const GuiCall *call, uint32_t hwnd, uint32_t cha
     start(&loop, initial_menu(&loop), false);
 
     menu_outcome_t outcome = MenuGoOn;
-    uint32_t position = character != 0 ? bar_mnemonic(&loop, upper(character)) : 0;
 
     if (character == 0) {
         select_bar_item(&loop, loop.bar != 0 ? 0 : SYSTEM_POSITION, false);
-    } else if (character == ' ' && loop.system != 0) {
-        select_bar_item(&loop, SYSTEM_POSITION, false);
-        open_from_keyboard(&loop);
-    } else if (position != GUI_MENU_NO_POSITION) {
-        select_bar_item(&loop, position, false);
-        open_from_keyboard(&loop);
+    } else if (character == ' ' && loop.system == 0) {
+        /* No system menu to open, and nobody to ask (PROVISIONAL). */
+        (void) system_sound_request(MB_OK);
+        outcome = MenuCancelled;
     } else {
-        outcome = ask_menu_char(&loop, character);
-        if (outcome != MenuGoOn) {
+        outcome = bar_letter(&loop, character);
+        if (outcome == MenuCancelled) {
             finish(&loop, false);
             user32_send(call, hwnd, WM_MENUSELECT, pack(0, MENU_CLOSED), 0, NULL);
             user32_send(call, hwnd, WM_EXITMENULOOP, FALSE, 0, NULL);
@@ -2422,7 +2419,10 @@ void user32_menu_keyboard_track(const GuiCall *call, uint32_t hwnd, uint32_t cha
         }
     }
 
-    outcome = run(&loop, true);
+    /* With nothing selected, after an owner's answer that names no place too, the loop is over. */
+    if (loop.bar_item != GUI_MENU_NO_POSITION) {
+        outcome = run(&loop, true);
+    }
     finish(&loop, false);
     conclude(&loop, outcome);
 }

@@ -1116,6 +1116,82 @@ static void test_columns_and_rows(void)
     (void) gui_menu_destroy(&menus, bar);
 }
 
+/* What @p letter does with @p selected selected, and the item it answers, when it answers one. */
+static void expect_letter(const GuiMenu *menu, const char *what, uint32_t selected, uint32_t letter,
+                          gui_menu_letter_t wanted, uint32_t wanted_position)
+{
+    uint32_t position = GUI_MENU_NO_POSITION;
+    gui_menu_letter_t answer = gui_menu_letter(menu, selected, letter, &position);
+
+    host_expect_u32(what, (uint32_t) answer, (uint32_t) wanted);
+    host_expect_u32(what, position, wanted_position);
+}
+
+/* @p menu's items made anew, with @p texts and nothing else. */
+static void set_texts(GuiMenu *menu, const char *const *texts, uint32_t count)
+{
+    memset(menu->items, 0, count * sizeof(menu->items[0]));
+    menu->count = count;
+    for (uint32_t index = 0; index < count; index++) {
+        strcpy(menu->items[index].text, texts[index]);
+    }
+}
+
+/*
+ * The item a letter works: a marked letter before one an unmarked text begins
+ * with, the next after the selected item, grayed ones passed over.
+ */
+static void test_letters(void)
+{
+    const uint32_t none = GUI_MENU_NO_POSITION;
+    static GuiMenuItem items[7];
+    GuiMenu menu = {.items = items};
+    const char *const marked[] = {"Copy...", "Source...",      "&Open",       "&Save as",
+                                  "Rest",    "Fish && &Chips", "Fish && Rice"};
+    const char *const unmarked[] = {"&Open", "Source...", "Copy...", "  Save", "\bSide"};
+    const char *const drawn[] = {"&Drawn", "&Drawn", "&Drawn"};
+
+    set_texts(&menu, marked, 7);
+    expect_letter(&menu, "a marked letter, though another begins with it", none, 's',
+                  GuiMenuLetterOne, 3);
+    expect_letter(&menu, "a mark after an ampersand shown", none, 'c', GuiMenuLetterOne, 5);
+    expect_letter(&menu, "in either case", none, 'O', GuiMenuLetterOne, 2);
+    expect_letter(&menu, "the first letter of the one text with no mark", none, 'f',
+                  GuiMenuLetterOne, 6);
+    expect_letter(&menu, "a letter of none", none, 'q', GuiMenuLetterNone, none);
+    expect_letter(&menu, "no letter", none, 0, GuiMenuLetterNone, none);
+    expect_letter(NULL, "no menu", none, 's', GuiMenuLetterNone, none);
+
+    /* With no mark, those that begin with the letter take turns. */
+    set_texts(&menu, unmarked, 5);
+    expect_letter(&menu, "the first that begins with it", none, 's', GuiMenuLetterMany, 1);
+    expect_letter(&menu, "the next, past its spaces", 1, 'S', GuiMenuLetterMany, 3);
+    expect_letter(&menu, "the next, which stands at the right", 3, 's', GuiMenuLetterMany, 4);
+    expect_letter(&menu, "and round to the first", 4, 's', GuiMenuLetterMany, 1);
+    expect_letter(&menu, "the selected one, when no other does", 0, 'o', GuiMenuLetterOne, 0);
+
+    /* A grayed one is passed over, and does not count among those that share the letter. */
+    items[1].flags = GUI_MF_GRAYED;
+    expect_letter(&menu, "the first that is not grayed", none, 's', GuiMenuLetterMany, 3);
+    items[4].flags = GUI_MF_DISABLED;
+    expect_letter(&menu, "the only one that is not", none, 's', GuiMenuLetterOne, 3);
+    expect_letter(&menu, "that one selected already", 3, 's', GuiMenuLetterOne, 3);
+    items[3].flags = GUI_MF_GRAYED;
+    expect_letter(&menu, "none that is not", none, 's', GuiMenuLetterGrayed, none);
+
+    set_texts(&menu, drawn, 3);
+    items[0].flags = GUI_MF_SEPARATOR;
+    items[1].flags = GUI_MF_BITMAP;
+    items[2].flags = GUI_MF_OWNERDRAW;
+    expect_letter(&menu, "a text that is not shown", none, 'd', GuiMenuLetterNone, none);
+    items[0].flags = 0;
+    items[0].text[0] = '\0';
+    expect_letter(&menu, "no letter, beside an item with no text", none, 0, GuiMenuLetterNone,
+                  none);
+    menu.count = 0;
+    expect_letter(&menu, "no items", none, 'd', GuiMenuLetterNone, none);
+}
+
 /*
  * What a frame's bar shows for its maximized MDI child is told by the number
  * in the item's bitmap, 1 to 7, and by nothing else: a program's own bitmap
@@ -1141,6 +1217,7 @@ static void test_bar_pictures(void)
 
 void test_gui_menu(void)
 {
+    test_letters();
     test_bar_pictures();
     test_columns_and_rows();
     test_extended_template();
