@@ -11,6 +11,7 @@
 #include "user32.h"
 
 #include "bitmap.h"
+#include "gui_button.h"
 #include "gui_edge.h"
 #include "gui_paint.h"
 #include "libk.h"
@@ -97,13 +98,6 @@
 #define WS_GROUP 0x00020000U
 #define WS_TABSTOP 0x00010000U
 
-/*
- * The check mark's box, and the space between it and the label, whose text
- * starts 18 pixels in (Q32SBAR, focus: the dots round it start at 17).
- */
-#define CHECK_MARK_SIZE 13
-#define CHECK_LABEL_GAP 5
-
 /* A static control's kind, the low bits of its style. */
 #define STATIC_TYPE_MASK 0x0000001FU
 #define SS_CENTER 0x00000001U
@@ -148,6 +142,7 @@
 #define DT_SINGLELINE 0x00000020U
 #define DT_EXPANDTABS 0x00000040U
 #define DT_NOPREFIX 0x00000800U
+#define DT_EDITCONTROL 0x00002000U
 
 static uint32_t procedure_address(uint32_t offset)
 {
@@ -619,116 +614,6 @@ static bool is_check(uint32_t type)
 }
 
 /*
- * A check box or a radio button asks its parent with WM_CTLCOLORSTATIC, as
- * Windows 95's do (Q18RES), fills itself with that brush, and draws its box
- * or circle at the left, centred down, with its label beside it.
- */
-static void draw_check(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
-{
-    uint32_t brush = 0;
-    const GuiWindow *window = user32_window(hwnd);
-
-    user32_dc_select_window_font(hdc, window);
-    if (window != NULL && window->parent != 0) {
-        user32_send(call, window->parent, WM_CTLCOLORSTATIC, hdc, hwnd, &brush);
-    }
-
-    window = user32_window(hwnd);
-    const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
-    GfxSurface *surface = user32_surface();
-
-    if (window == NULL || dc == NULL || surface == NULL) {
-        return;
-    }
-
-    GfxColor fill;
-    GuiRegion visible;
-    GfxFace face = user32_window_face(window);
-    int32_t height = window->client.bottom - window->client.top;
-    int32_t font_height = gfx_face_height(&face);
-
-    if (!user32_brush_color(dc, brush, &fill)) {
-        fill = gui_system_color(GUI_COLOR_BTNFACE);
-    }
-
-    int32_t label_x = window->client.left + CHECK_MARK_SIZE + CHECK_LABEL_GAP;
-    /*
-     * Centred as if the text were a pixel taller than its font: 13-pixel text
-     * starts on the first row of a button 15 high and on the second of one 16
-     * high (run 12's PA13 and PA11, Paint's Flip and Rotate and Attributes
-     * boxes; PROVISIONAL at other heights).
-     */
-    int32_t label_y = window->client.top + (height - font_height - 1) / 2;
-    bool focused = (window->control_state & BST_FOCUS) != 0;
-    bool disabled = (window->style & WS_DISABLED) != 0;
-    const char *text = window_text_of(window);
-    RECT label = {label_x - 1, label_y - 1, label_x + label_width(&face, text) + 1,
-                  label_y + font_height + 2};
-
-    user32_visible(window, dc->clip, &visible);
-    user32_draw_begin(&visible);
-    gui_paint_fill(surface, &visible, window->client, fill);
-    gui_paint_check_mark(
-        surface, &visible, window->client.left, window->client.top + (height - CHECK_MARK_SIZE) / 2,
-        is_radio(button_type(window)), window->control_state & BST_CHECK_MASK, disabled);
-    if (disabled) {
-        gui_paint_label_grayed(surface, &visible, label_x, label_y, &face, text);
-    } else {
-        gui_paint_label(surface, &visible, label_x, label_y, &face, text, dc->text_color);
-    }
-    user32_draw_end();
-
-    /*
-     * With the focus, the label has DrawFocusRect's dots round it, cut to
-     * the client: a pixel wider than its text's extent in its font each side,
-     * a pixel above it and two below (Q32SBAR, focus_rect: 13-pixel text in
-     * a 16-pixel box has them on its first row and its last).
-     */
-    if (focused) {
-        user32_draw_focus_rect(dc, gui_rect_intersect(label, window->client));
-    }
-}
-
-/*
- * A group box asks its parent as a check box does, and draws only its frame
- * and its label, which sits on the brush; what it encloses is its parent's
- * (the Find box's "Direction" in run 3's shot N08).
- */
-static void draw_group(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
-{
-    uint32_t brush = 0;
-    const GuiWindow *window = user32_window(hwnd);
-
-    user32_dc_select_window_font(hdc, window);
-    if (window != NULL && window->parent != 0) {
-        user32_send(call, window->parent, WM_CTLCOLORSTATIC, hdc, hwnd, &brush);
-    }
-
-    window = user32_window(hwnd);
-    const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
-    GfxSurface *surface = user32_surface();
-
-    if (window == NULL || dc == NULL || surface == NULL) {
-        return;
-    }
-
-    GfxColor fill;
-    GuiRegion visible;
-
-    if (!user32_brush_color(dc, brush, &fill)) {
-        fill = gui_system_color(GUI_COLOR_BTNFACE);
-    }
-
-    GfxFace face = user32_window_face(window);
-
-    user32_visible(window, dc->clip, &visible);
-    user32_draw_begin(&visible);
-    gui_paint_group_box(surface, &visible, window->client, &face, window_text_of(window),
-                        dc->text_color, fill);
-    user32_draw_end();
-}
-
-/*
  * An owner-drawn button asks for colours, then has its parent draw it: all
  * of it for a paint, its focus for a change of focus, its being pushed in or
  * let out for a change of state, with the state it has now (Q39ODRAW
@@ -806,109 +691,300 @@ static bool image_fits(const GuiWindow *window, uint32_t type)
                                 : type == IMAGE_ICON && (window->style & BS_ICON) != 0;
 }
 
-/*
- * A pictured button's bitmap or icon, in the middle of it and a pixel down
- * and right while it is pushed, as its text would be; clipped to inside its
- * edges (PROVISIONAL: Windows 95's picture buttons were not measured).
- */
-static void draw_button_picture(GfxSurface *surface, const GuiRegion *visible,
-                                const GuiWindow *window, const GuiDc *dc, bool pushed)
+/* A button's bitmap, or its icon: a BS_BITMAP one's is a bitmap whatever else its style says. */
+static bool button_picture_size(const GuiWindow *window, int32_t *width_out, int32_t *height_out)
 {
-    RECT rect = window->window;
-    RECT inside = {rect.left + 2, rect.top + 2, rect.right - 2, rect.bottom - 2};
-    int32_t shift = pushed ? 1 : 0;
-    int32_t width = 0;
-    int32_t height = 0;
-    GfxSurface picture;
-    const GfxIconImage *icon = NULL;
-    bool bitmap = (window->style & BS_BITMAP) != 0;
+    if ((window->style & BS_BITMAP) != 0) {
+        GfxSurface picture;
 
-    if (bitmap) {
         user32_bitmap_pull(window->image);
         if (!user32_bitmap_surface(window->image, &picture)) {
-            return;
+            return false;
         }
-        width = (int32_t) picture.width;
-        height = (int32_t) picture.height;
-    } else {
-        icon = user32_icon_image(window->image);
-        if (icon == NULL) {
-            return;
-        }
-        width = (int32_t) icon->width;
-        height = (int32_t) icon->height;
+        *width_out = (int32_t) picture.width;
+        *height_out = (int32_t) picture.height;
+
+        return true;
     }
 
-    int32_t x = rect.left + ((rect.right - rect.left) - width) / 2 + shift;
-    int32_t y = rect.top + ((rect.bottom - rect.top) - height) / 2 + shift;
+    const GfxIconImage *icon = user32_icon_image(window->image);
 
-    for (uint32_t index = 0; index < visible->count; index++) {
-        GuiRegion piece;
+    if (icon == NULL) {
+        return false;
+    }
+    *width_out = (int32_t) icon->width;
+    *height_out = (int32_t) icon->height;
 
-        gui_region_init(&piece, gui_rect_intersect(visible->rects[index], inside));
-        if (bitmap) {
-            draw_picture(surface, &piece, x, y, &picture, bitmap_is_mono(window->image), dc);
-        } else {
-            gui_paint_icon(surface, &piece, x, y, icon);
+    return true;
+}
+
+static void draw_button_picture(GfxSurface *surface, const GuiRegion *clip, const GuiWindow *window,
+                                const GuiDc *dc, RECT place)
+{
+    if ((window->style & BS_BITMAP) != 0) {
+        GfxSurface picture;
+
+        if (user32_bitmap_surface(window->image, &picture)) {
+            draw_picture(surface, clip, place.left, place.top, &picture,
+                         bitmap_is_mono(window->image), dc);
         }
+        return;
+    }
+
+    const GfxIconImage *icon = user32_icon_image(window->image);
+
+    if (icon != NULL) {
+        gui_paint_icon(surface, clip, place.left, place.top, icon);
+    }
+}
+
+/* A button as its geometry knows it, its client from 0, 0. */
+static GuiButton button_shape(const GuiWindow *window, const GfxFace *face)
+{
+    uint32_t type = button_type(window);
+
+    return (GuiButton) {
+        .kind = type == BS_GROUPBOX ? GuiButtonGroup
+                : is_check(type)    ? GuiButtonMarked
+                                    : GuiButtonPush,
+        .style = window->style,
+        .is_default = type == BS_DEFPUSHBUTTON,
+        .client = client_box(window),
+        .zero_width = gfx_text_width(face, "0", 1, NULL),
+        .zero_height = gfx_face_height(face),
+    };
+}
+
+static RECT button_on_screen(const GuiWindow *window, RECT rect)
+{
+    return gui_rect_offset(rect, window->client.left, window->client.top);
+}
+
+/*
+ * How the lines of a BS_MULTILINE button are broken and drawn: all from the
+ * left, in the middle of a push button too, since its alignment places them as
+ * one (PROVISIONAL).
+ */
+#define BUTTON_LINES (DT_WORDBREAK | DT_EDITCONTROL)
+
+/* A group box's label is one line whatever its style: its box is as wide as that. */
+static bool takes_lines(const GuiWindow *window)
+{
+    return (window->style & GUI_BS_MULTILINE) != 0 && button_type(window) != BS_GROUPBOX;
+}
+
+/*
+ * Where in its client a button shows its text, or the picture its style has it
+ * show instead: one with no picture shows nothing, its text neither
+ * (PROVISIONAL). A text is a pixel higher than its lines, and so lies a row
+ * above the middle of an even space (Q10CHILD, Q12BUTN, Q16EDIT; run 12's PA13
+ * and PA11, Paint's Flip and Rotate and Attributes boxes).
+ */
+static bool place_button_content(const GuiWindow *window, const GuiButton *button,
+                                 const GfxFace *face, RECT *place_out)
+{
+    const char *text = window_text_of(window);
+    int32_t width;
+    int32_t height;
+
+    if ((window->style & (BS_ICON | BS_BITMAP)) != 0) {
+        if (!button_picture_size(window, &width, &height)) {
+            return false;
+        }
+    } else if (takes_lines(window)) {
+        RECT lines = user32_text_rect_face(face, gui_button_lines_box(button), text,
+                                           (uint32_t) strlen(text), BUTTON_LINES);
+
+        width = lines.right - lines.left;
+        height = lines.bottom - lines.top + 1;
+    } else {
+        width = label_width(face, text);
+        height = gfx_face_height(face) + 1;
+    }
+    *place_out = gui_button_place(button, width, height);
+
+    return true;
+}
+
+/*
+ * A button's text or its picture, at @p place on the screen. A disabled
+ * one's text is embossed: the highlight a pixel down and right, the shadow
+ * over it (Notepad's Find Next, run 3's N08; the folder box's OK, run 9's
+ * BF01).
+ */
+static void draw_button_content(GfxSurface *surface, const GuiRegion *clip, const GuiWindow *window,
+                                const GuiDc *dc, const GfxFace *face, RECT place, GfxColor color)
+{
+    const char *text = window_text_of(window);
+    uint32_t length = (uint32_t) strlen(text);
+    bool disabled = (window->style & WS_DISABLED) != 0;
+
+    if ((window->style & (BS_ICON | BS_BITMAP)) != 0) {
+        draw_button_picture(surface, clip, window, dc, place);
+    } else if (!takes_lines(window) && disabled) {
+        gui_paint_label_grayed(surface, clip, place.left, place.top, face, text);
+    } else if (!takes_lines(window)) {
+        gui_paint_label(surface, clip, place.left, place.top, face, text, color);
+    } else if (disabled) {
+        user32_draw_text_face(surface, clip, face, gui_rect_offset(place, 1, 1), text, length,
+                              BUTTON_LINES, gui_system_color(GUI_COLOR_BTNHIGHLIGHT));
+        user32_draw_text_face(surface, clip, face, place, text, length, BUTTON_LINES,
+                              gui_system_color(GUI_COLOR_BTNSHADOW));
+    } else {
+        user32_draw_text_face(surface, clip, face, place, text, length, BUTTON_LINES, color);
     }
 }
 
 /*
- * A button asks its parent for colours as every control does, then draws
- * itself in the system's, as Windows 95's push buttons ignore the brush.
- * @p action is what an owner-drawn one tells its parent changed.
+ * A push button is drawn in the system's colours, as Windows 95's ignore the
+ * brush, its text cut to inside its edges (PROVISIONAL). Pushed, it shows a
+ * pixel further down and right.
+ *
+ * Neither this nor the two below are inlined: the parent is asked for
+ * colours first, which may run any of its program's code on this stack, and
+ * their regions need not lie there meanwhile.
  */
-static void draw_button_as(const GuiCall *call, uint32_t hwnd, uint32_t hdc, uint32_t action)
+__attribute__((noinline)) static void paint_push(GfxSurface *surface, const GuiWindow *window,
+                                                 const GuiDc *dc)
 {
-    const GuiWindow *window = user32_window(hwnd);
+    GuiRegion visible;
+    GuiRegion inside;
+    GfxFace face = user32_window_face(window);
+    GuiButton button = button_shape(window, &face);
+    bool pushed = (window->control_state & BST_PUSHED) != 0;
+    RECT place;
+    bool shows = place_button_content(window, &button, &face, &place);
 
-    if (button_type(window) == BS_OWNERDRAW) {
-        draw_owner_button(call, hwnd, hdc, action);
-        return;
+    user32_visible(window, dc->clip, &visible);
+    gui_region_inside(&inside, &visible, button_on_screen(window, gui_button_box(&button)));
+    user32_draw_begin(&visible);
+    gui_paint_button(surface, &visible, window->client, pushed, button.is_default);
+    if (shows) {
+        if (pushed) {
+            place = gui_rect_offset(place, 1, 1);
+        }
+        draw_button_content(surface, &inside, window, dc, &face, button_on_screen(window, place),
+                            gui_system_color(GUI_COLOR_BTNTEXT));
     }
-    if (is_check(button_type(window))) {
-        draw_check(call, hwnd, hdc);
-        return;
+    if (shows && (window->control_state & BST_FOCUS) != 0) {
+        gui_paint_button_focus(surface, &visible, window->client,
+                               button_on_screen(window, gui_button_focus(&button, place)));
     }
-    if (button_type(window) == BS_GROUPBOX) {
-        draw_group(call, hwnd, hdc);
-        return;
+    user32_draw_end();
+}
+
+/*
+ * A check box or a radio button is filled with its parent's brush, its box
+ * or circle at one side and its text beside it. With the focus, the text has
+ * DrawFocusRect's dots round it, cut to the client: a pixel wider than its
+ * extent each side, a pixel above it and two below (Q32SBAR, focus_rect:
+ * 13-pixel text in a 16-pixel box has them on its first row and its last).
+ */
+__attribute__((noinline)) static void paint_check(GfxSurface *surface, const GuiWindow *window,
+                                                  const GuiDc *dc, GfxColor ground)
+{
+    GuiRegion visible;
+    GfxFace face = user32_window_face(window);
+    GuiButton button = button_shape(window, &face);
+    RECT mark = button_on_screen(window, gui_button_mark(&button));
+    RECT place;
+    bool shows = place_button_content(window, &button, &face, &place);
+
+    user32_visible(window, dc->clip, &visible);
+    user32_draw_begin(&visible);
+    gui_paint_fill(surface, &visible, window->client, ground);
+    gui_paint_check_mark(surface, &visible, mark.left, mark.top, is_radio(button_type(window)),
+                         window->control_state & BST_CHECK_MASK,
+                         (window->style & WS_DISABLED) != 0);
+    if (shows) {
+        draw_button_content(surface, &visible, window, dc, &face, button_on_screen(window, place),
+                            dc->text_color);
     }
+    user32_draw_end();
+
+    if (shows && (window->control_state & BST_FOCUS) != 0) {
+        user32_draw_focus_rect(dc, button_on_screen(window, gui_button_focus(&button, place)));
+    }
+}
+
+/*
+ * A group box draws only its frame and its label, which sits on the brush;
+ * what it encloses is its parent's (the Find box's "Direction" in run 3's
+ * shot N08).
+ */
+__attribute__((noinline)) static void paint_group(GfxSurface *surface, const GuiWindow *window,
+                                                  const GuiDc *dc, GfxColor ground)
+{
+    GuiRegion visible;
+    GfxFace face = user32_window_face(window);
+    GuiButton button = button_shape(window, &face);
+    RECT place = {0, 0, 0, 0};
+    bool shows = place_button_content(window, &button, &face, &place);
+
+    place = button_on_screen(window, place);
+    user32_visible(window, dc->clip, &visible);
+    user32_draw_begin(&visible);
+    gui_paint_group_frame(surface, &visible, window->client, &face, place, ground);
+    if (shows) {
+        draw_button_content(surface, &visible, window, dc, &face, place, dc->text_color);
+    }
+    user32_draw_end();
+}
+
+/*
+ * Has the parent set a button's colours, as every control does, and answers
+ * the brush it gives: the face's colour for none.
+ */
+static GfxColor ask_button_ground(const GuiCall *call, uint32_t hwnd, uint32_t hdc,
+                                  uint32_t message)
+{
+    uint32_t brush = 0;
+    GfxColor ground;
+    const GuiWindow *window = user32_window(hwnd);
 
     user32_dc_select_window_font(hdc, window);
     if (window != NULL && window->parent != 0) {
-        user32_send(call, window->parent, WM_CTLCOLORBTN, hdc, hwnd, NULL);
+        user32_send(call, window->parent, message, hdc, hwnd, &brush);
+    }
+    if (!user32_brush_color(gui_dc_find(&user32_desktop()->dcs, hdc), brush, &ground)) {
+        ground = gui_system_color(GUI_COLOR_BTNFACE);
     }
 
-    window = user32_window(hwnd);
+    return ground;
+}
+
+/*
+ * A check box, a radio button or a group box asks its parent with
+ * WM_CTLCOLORSTATIC, as Windows 95's do (Q18RES), and a push button with
+ * WM_CTLCOLORBTN. @p action is what an owner-drawn one tells its parent
+ * changed.
+ */
+static void draw_button_as(const GuiCall *call, uint32_t hwnd, uint32_t hdc, uint32_t action)
+{
+    uint32_t type = button_type(user32_window(hwnd));
+    bool on_ground = is_check(type) || type == BS_GROUPBOX;
+
+    if (type == BS_OWNERDRAW) {
+        draw_owner_button(call, hwnd, hdc, action);
+        return;
+    }
+
+    GfxColor ground =
+        ask_button_ground(call, hwnd, hdc, on_ground ? WM_CTLCOLORSTATIC : WM_CTLCOLORBTN);
+    const GuiWindow *window = user32_window(hwnd);
     const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
     GfxSurface *surface = user32_surface();
 
     if (window == NULL || dc == NULL || surface == NULL) {
         return;
     }
-
-    GuiRegion visible;
-    GfxFace face = user32_window_face(window);
-    bool pushed = (window->control_state & BST_PUSHED) != 0;
-    bool focused = (window->control_state & BST_FOCUS) != 0;
-    bool is_default = (window->style & BUTTON_TYPE_MASK) == BS_DEFPUSHBUTTON;
-    bool pictured = (window->style & (BS_ICON | BS_BITMAP)) != 0 && window->image != 0;
-    bool disabled = (window->style & WS_DISABLED) != 0;
-
-    user32_visible(window, dc->clip, &visible);
-    user32_draw_begin(&visible);
-    gui_paint_button(surface, &visible, window->window, &face,
-                     pictured ? "" : window_text_of(window), pushed, focused && !pictured,
-                     is_default, disabled);
-    if (pictured) {
-        draw_button_picture(surface, &visible, window, dc, pushed);
-        if (focused) {
-            gui_paint_button_focus(surface, &visible, window->window, is_default);
-        }
+    if (type == BS_GROUPBOX) {
+        paint_group(surface, window, dc, ground);
+    } else if (on_ground) {
+        paint_check(surface, window, dc, ground);
+    } else {
+        paint_push(surface, window, dc);
     }
-    user32_draw_end();
 }
 
 static void draw_button(const GuiCall *call, uint32_t hwnd, uint32_t hdc)

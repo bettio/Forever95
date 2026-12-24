@@ -3294,6 +3294,15 @@
 #define APP_SHOWN_ACTIVE 0x0080
 #define APP_SHOWN_HIDDEN 0x0100
 
+/* gui.button_looks, one bit per kind of place a button's text or its picture takes. */
+#define APP_LOOKS_ALIGNED 0x0001
+#define APP_LOOKS_IN_LINES 0x0002
+#define APP_LOOKS_CUT 0x0004
+#define APP_LOOKS_BESIDE 0x0008
+#define APP_LOOKS_MARK_AND_LINES 0x0010
+#define APP_LOOKS_GROUPED 0x0020
+#define APP_LOOKS_PICTURED 0x0040
+
 /* gui.display_modes, one bit per check of the display settings program (ADR-405). */
 #define APP_MODES_LIST 0x0001
 #define APP_MODES_REFUSALS 0x0002

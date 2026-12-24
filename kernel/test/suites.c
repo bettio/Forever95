@@ -411,6 +411,7 @@
 #define GUI_OWNED_POPUPS_SUITE "gui.owned_popups"
 #define GUI_OWNER_CORNERS_SUITE "gui.owner_corners"
 #define GUI_SHOWN_PLACED_SUITE "gui.shown_placed"
+#define GUI_BUTTON_LOOKS_SUITE "gui.button_looks"
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
 #define GUI_DRAW_SPEED_SUITE "gui.draw_speed"
 #define GUI_DRAW_SENT_SUITE "gui.draw_sent"
@@ -5183,6 +5184,23 @@ static void run_shown_placed_suite(const SuiteContext *context)
 
     run_self_checking_application(context, shown_checks,
                                   sizeof(shown_checks) / sizeof(shown_checks[0]));
+}
+
+/* Buttons compared with pictures of what their styles make of them. */
+static void run_button_looks_suite(const SuiteContext *context)
+{
+    static const AppCheck looks_checks[] = {
+        {"looks_aligned", APP_LOOKS_ALIGNED},
+        {"looks_in_lines", APP_LOOKS_IN_LINES},
+        {"looks_cut", APP_LOOKS_CUT},
+        {"looks_beside", APP_LOOKS_BESIDE},
+        {"looks_mark_and_lines", APP_LOOKS_MARK_AND_LINES},
+        {"looks_grouped", APP_LOOKS_GROUPED},
+        {"looks_pictured", APP_LOOKS_PICTURED},
+    };
+
+    run_self_checking_application(context, looks_checks,
+                                  sizeof(looks_checks) / sizeof(looks_checks[0]));
 }
 
 static void report_count(const char *name, uint64_t value)
@@ -16197,6 +16215,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_owner_corners_suite(context);
     } else if (strcmp(name, GUI_SHOWN_PLACED_SUITE) == 0) {
         run_shown_placed_suite(context);
+    } else if (strcmp(name, GUI_BUTTON_LOOKS_SUITE) == 0) {
+        run_button_looks_suite(context);
     } else if (strcmp(name, GUI_DRAW_SPEED_SUITE) == 0) {
         (void) run_draw_speed_suite(context);
     } else if (strcmp(name, GUI_DRAW_SENT_SUITE) == 0) {

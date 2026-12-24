@@ -741,16 +741,15 @@ static void test_dcs(void)
     host_expect_u32("and only its", gui_dc_live(&dcs), 1);
 }
 
-/* A push button's edges, face and label, raised, pushed and focused. */
+/* A push button's edges and face, raised, pushed and focused. */
 static void test_button(void)
 {
     RECT rect = {100, 100, 240, 132};
     GuiRegion visible;
-    GfxFace face = spleen();
 
     reset();
     gui_region_init(&visible, rect);
-    gui_paint_button(&surface, &visible, rect, &face, "OK", false, false, false, false);
+    gui_paint_button(&surface, &visible, rect, false, false);
 
     expect_pixel("the outer edge's top left is white", 100, 100, WHITE);
     expect_pixel("its bottom right is black", 239, 131, BLACK);
@@ -759,41 +758,22 @@ static void test_button(void)
     expect_pixel("the face", 110, 110, LIGHT);
     expect_pixel("nothing outside", 99, 99, SENTINEL);
 
-    uint32_t inked = 0;
-    int32_t first_x = 240;
-
-    for (int32_t y = 102; y < 130; y++) {
-        for (int32_t x = 102; x < 238; x++) {
-            if (gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) == BLACK) {
-                inked++;
-                first_x = x < first_x ? x : first_x;
-            }
-        }
-    }
-    host_expect("the label is drawn", inked > 0);
-    host_expect("in the middle", first_x > 160 && first_x < 170);
-
     reset();
-    gui_paint_button(&surface, &visible, rect, &face, "OK", true, false, false, false);
+    gui_paint_button(&surface, &visible, rect, true, false);
     expect_pixel("pushed, the outer top left is black", 100, 100, BLACK);
     expect_pixel("and its bottom right white", 239, 131, WHITE);
     expect_pixel("the inner top left shadow", 101, 101, SHADOW);
 
-    int32_t pushed_first_x = 240;
-
-    for (int32_t y = 102; y < 130; y++) {
-        for (int32_t x = 102; x < 238; x++) {
-            if (gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) == BLACK &&
-                x < pushed_first_x) {
-                pushed_first_x = x;
-            }
-        }
-    }
-    host_expect_u32("the label moves right by one", (uint32_t) (pushed_first_x - first_x), 1);
+    reset();
+    gui_paint_button(&surface, &visible, rect, false, true);
+    expect_pixel("a default one's frame is black", 100, 100, BLACK);
+    expect_pixel("its edges are inside it", 101, 101, WHITE);
+    expect_pixel("all round", 238, 130, BLACK);
 
     reset();
-    gui_paint_button(&surface, &visible, rect, &face, "", false, true, false, false);
-    expect_pixel("the focus rectangle is three in, a dot where x+y is odd", 104, 103, BLACK);
+    gui_paint_button(&surface, &visible, rect, false, false);
+    gui_paint_button_focus(&surface, &visible, rect, (RECT) {103, 103, 237, 129});
+    expect_pixel("the focus rectangle has a dot where x+y is odd", 104, 103, BLACK);
     expect_pixel("dotted", 105, 103, LIGHT);
     expect_pixel("down its left side too", 103, 104, BLACK);
     expect_pixel("and on its right, at 136 in, by the same count", 236, 105, BLACK);
@@ -802,70 +782,89 @@ static void test_button(void)
     expect_pixel("not a column before", 104, 128, LIGHT);
 
     reset();
-    gui_paint_button(&surface, &visible, rect, &face, "", false, true, true, false);
+    gui_paint_button(&surface, &visible, rect, false, true);
+    gui_paint_button_focus(&surface, &visible, rect, (RECT) {104, 104, 236, 128});
     expect_pixel("a default button's is four in, dotted the same way", 105, 104, BLACK);
     expect_pixel("dotted", 106, 104, LIGHT);
     expect_pixel("down its left side", 104, 105, BLACK);
-
-    /* Disabled, the label is embossed: its shape in the shadow over the highlight. */
-    uint32_t shadowed = 0;
-    uint32_t still_black = 0;
-    int32_t last_x = 0;
-    int32_t last_y = 0;
-
-    reset();
-    gui_paint_button(&surface, &visible, rect, &face, "OK", false, false, false, true);
-    for (int32_t y = 102; y < 130; y++) {
-        for (int32_t x = 102; x < 238; x++) {
-            uint32_t color = gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y);
-
-            still_black += color == BLACK ? 1U : 0U;
-            if (color == SHADOW) {
-                shadowed++;
-                if (x + y > last_x + last_y) {
-                    last_x = x;
-                    last_y = y;
-                }
-            }
-        }
-    }
-    host_expect("disabled, nothing of the label is in the text colour", still_black == 0);
-    host_expect_u32("the label's shape is in the shadow colour", shadowed, inked);
-    expect_pixel("with the highlight a pixel down and right of it", last_x + 1, last_y + 1, WHITE);
 
     GuiRegion corner;
 
     reset();
     gui_region_init(&corner, (RECT) {100, 100, 120, 110});
-    gui_paint_button(&surface, &corner, rect, &face, "OK", false, false, false, false);
+    gui_paint_button(&surface, &corner, rect, false, false);
     expect_pixel("drawn inside the region", 110, 105, LIGHT);
     expect_pixel("and nowhere else", 130, 115, SENTINEL);
+}
+
+/* How many pixels are of a colour, and the last of them down and right. */
+static uint32_t count_color(uint32_t color, int32_t *last_x_out, int32_t *last_y_out)
+{
+    uint32_t count = 0;
+
+    for (int32_t y = 0; y < HEIGHT; y++) {
+        for (int32_t x = 0; x < WIDTH; x++) {
+            if (gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) == color) {
+                count++;
+                *last_x_out = x;
+                *last_y_out = y;
+            }
+        }
+    }
+
+    return count;
+}
+
+/* Disabled, a label is embossed: its shape in the shadow over the highlight. */
+static void test_label_grayed(void)
+{
+    RECT rect = {100, 100, 240, 132};
+    GuiRegion clip;
+    GfxFace face = spleen();
+    int32_t last_x = 0;
+    int32_t last_y = 0;
+
+    gui_region_init(&clip, rect);
+    reset();
+    gui_paint_label(&surface, &clip, 150, 105, &face, "OK", gui_system_color(GUI_COLOR_BTNTEXT));
+
+    uint32_t inked = count_color(BLACK, &last_x, &last_y);
+
+    host_expect("the label is drawn", inked > 0);
+
+    reset();
+    gui_paint_label_grayed(&surface, &clip, 150, 105, &face, "OK");
+    host_expect_u32("disabled, nothing of the label is in the text colour",
+                    count_color(BLACK, &last_x, &last_y), 0);
+    host_expect_u32("the label's shape is in the shadow colour",
+                    count_color(SHADOW, &last_x, &last_y), inked);
+    expect_pixel("with the highlight a pixel down and right of it", last_x + 1, last_y + 1, WHITE);
 }
 
 /*
  * A label's '&' is not drawn: "&Yes" is "Yes" with its Y underlined, as
  * wide as the Y's advance, on the row below the baseline, and "&&" shows a
- * single '&' with no underline. The label is centred by its extent in the
- * face: in Spleen's fixed cells and in MS Sans Serif 8's proportional ones.
+ * single '&' with no underline: in Spleen's fixed cells and in MS Sans Serif
+ * 8's proportional ones.
  */
-static void check_button_mnemonic(const GfxFace *face)
+static void check_label_mnemonic(const GfxFace *face)
 {
     static uint32_t plain[WIDTH * HEIGHT];
     RECT rect = {100, 100, 175, 123};
-    GuiRegion visible;
+    GuiRegion clip;
+    GfxColor text = gui_system_color(GUI_COLOR_BTNTEXT);
     uint32_t changed = 0;
     uint32_t not_black = 0;
     int32_t row = -1;
     bool one_row = true;
     int32_t first_x = WIDTH;
-    int32_t text_y = rect.top + (23 - gfx_face_height(face) - 1) / 2;
 
-    gui_region_init(&visible, rect);
+    gui_region_init(&clip, rect);
     reset();
-    gui_paint_button(&surface, &visible, rect, face, "Yes", false, false, false, false);
+    gui_paint_label(&surface, &clip, 110, 104, face, "Yes", text);
     memcpy(plain, storage, sizeof(plain));
     reset();
-    gui_paint_button(&surface, &visible, rect, face, "&Yes", false, false, false, false);
+    gui_paint_label(&surface, &clip, 110, 104, face, "&Yes", text);
 
     for (int32_t y = 0; y < HEIGHT; y++) {
         for (int32_t x = 0; x < WIDTH; x++) {
@@ -885,29 +884,28 @@ static void check_button_mnemonic(const GfxFace *face)
                     (uint32_t) gfx_face_advance(face, 'Y'));
     host_expect("on one row, in black, and nothing else changes", one_row && not_black == 0);
     host_expect_u32("the row below the baseline", (uint32_t) row,
-                    (uint32_t) (text_y + gfx_face_ascent(face) + 1));
-    host_expect_u32("under the Y, where the centred text starts", (uint32_t) first_x,
-                    (uint32_t) (rect.left + (75 - gfx_text_width(face, "Yes", 3, NULL)) / 2));
+                    (uint32_t) (104 + gfx_face_ascent(face) + 1));
+    host_expect_u32("under the Y, where the text starts", (uint32_t) first_x, 110);
 
     reset();
-    gui_paint_button(&surface, &visible, rect, face, "A&&B", false, false, false, false);
+    gui_paint_label(&surface, &clip, 110, 104, face, "A&&B", text);
     memcpy(plain, storage, sizeof(plain));
     reset();
-    gui_paint_button(&surface, &visible, rect, face, "A&B", false, false, false, false);
+    gui_paint_label(&surface, &clip, 110, 104, face, "A&B", text);
     host_expect("a doubled '&' is one, not underlining",
                 memcmp(plain, storage, sizeof(plain)) != 0);
 }
 
-static void test_button_mnemonic(void)
+static void test_label_mnemonic(void)
 {
     GfxFace fixed = spleen();
     GfxFace dialog = face_named("MS Sans Serif", 13);
 
-    check_button_mnemonic(&fixed);
+    check_label_mnemonic(&fixed);
     host_expect("MS Sans Serif 8 is in the table", dialog.font != gfx_font_system());
     host_expect("and proportional",
                 gfx_face_advance(&dialog, 'i') < gfx_face_advance(&dialog, 'W'));
-    check_button_mnemonic(&dialog);
+    check_label_mnemonic(&dialog);
 }
 
 /*
@@ -962,6 +960,7 @@ void test_gui_paint(void)
     test_rects();
     test_dcs();
     test_button();
-    test_button_mnemonic();
+    test_label_grayed();
+    test_label_mnemonic();
     test_bar_track_sides();
 }

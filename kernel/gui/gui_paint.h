@@ -219,25 +219,19 @@ void gui_paint_caption_buttons(GfxSurface *surface, const GuiWindow *window,
                                const GuiRegion *visible);
 
 /**
- * @brief Draw a push button over @p rect: its face, its 3-D edges, its label
- *        in the middle, and a dotted focus rectangle when it has the focus
+ * @brief Draw a push button's face and its 3-D edges over @p rect
  *
  * Raised, the outer edge is white above and left and black below and right,
- * the inner one light and shadow grey. Pushed, the edges are sunken and the
- * label moves a pixel down and right. The focus rectangle is three pixels
- * in (Q10CHILD, Q12BUTN). The default button has a black frame around all
- * of that, and its focus rectangle is solid, four pixels in (Q16EDIT). The
- * label is centred by its extent and height in @p face. A disabled one's
- * label is embossed as a disabled check box's is, the highlight a pixel down
- * and right and the shadow over it (Notepad's Find Next, run 3's N08; the
- * folder box's OK, run 9's BF01).
+ * the inner one light and shadow grey. Pushed, the edges are sunken. The
+ * default button has a black frame around all of that (Q10CHILD, Q12BUTN,
+ * Q16EDIT).
  */
-void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, const GfxFace *face,
-                      const char *label, bool pushed, bool focused, bool is_default, bool disabled);
+void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, bool pushed,
+                      bool is_default);
 
-/** @brief A push button's focus rectangle alone, where gui_paint_button draws it */
-void gui_paint_button_focus(GfxSurface *surface, const GuiRegion *visible, RECT rect,
-                            bool is_default);
+/** @brief The dots of the push button @p rect's focus, all along @p focus's edges (Q12BUTN,
+ * Q16EDIT) */
+void gui_paint_button_focus(GfxSurface *surface, const GuiRegion *visible, RECT rect, RECT focus);
 
 /**
  * @brief Draw a check box's box, or a radio button's circle, with its top
@@ -254,12 +248,14 @@ void gui_paint_check_mark(GfxSurface *surface, const GuiRegion *visible, int32_t
                           bool radio, uint32_t check, bool disabled);
 
 /**
- * @brief Draw a group box: an etched frame from half the label's height down,
- *        and the label over it nine pixels in, on @p fill, as Windows 95 drew
- *        the Find box's (run 3's shot N08)
+ * @brief Draw a group box's etched frame from half its font's height down, and
+ *        @p fill where its label goes over it, as Windows 95 drew the Find
+ *        box's (run 3's shot N08)
+ *
+ * @param label Where the label goes, as wide as it is: 0 for none.
  */
-void gui_paint_group_box(GfxSurface *surface, const GuiRegion *visible, RECT rect,
-                         const GfxFace *face, const char *label, GfxColor color, GfxColor fill);
+void gui_paint_group_frame(GfxSurface *surface, const GuiRegion *visible, RECT rect,
+                           const GfxFace *face, RECT label, GfxColor fill);
 
 /**
  * @brief Draw a menu bar over @p bar: the menu's colour and each item's text

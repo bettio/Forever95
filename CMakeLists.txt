@@ -509,6 +509,7 @@ if(FOREVER95_GUI)
         kernel/gui/gui_hook.c
         kernel/gui/gui_hot_key.c
         kernel/gui/gui_attach.c
+        kernel/gui/gui_button.c
         kernel/gui/gui_table.c
         kernel/gui/gui_clipboard.c
         kernel/gui/gui_text.c

@@ -113,6 +113,7 @@ void test_gui_hook(void);
 void test_gui_table(void);
 void test_gui_hot_key(void);
 void test_gui_attach(void);
+void test_gui_button(void);
 void test_gui_clipboard(void);
 void test_file_title(void);
 void test_ddraw_format(void);

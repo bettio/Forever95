@@ -584,10 +584,6 @@ static void frame_in(GfxSurface *surface, const GuiWindow *window, RECT clip,
     }
 }
 
-/* Where the focus rectangle sits, inside the button's edges (Q12BUTN, Q16EDIT). */
-#define BUTTON_FOCUS_INSET 3
-#define DEFAULT_FOCUS_INSET 4
-
 static void dot(GfxSurface *surface, const GfxRect *clip, int32_t x, int32_t y, GfxColor color)
 {
     gfx_fill_rect(surface, clip, gfx_rect(x, y, x + 1, y + 1), color);
@@ -673,86 +669,38 @@ void gui_paint_label(GfxSurface *surface, const GuiRegion *clip, int32_t x, int3
     }
 }
 
-/* A push button's label at @p x, @p y in @p color, its mnemonic underlined. */
-static void button_label_in(GfxSurface *surface, const GfxRect *limit, const GfxFace *face,
-                            int32_t x, int32_t y, const char *shown, uint32_t length,
-                            int32_t mnemonic, GfxColor color)
-{
-    gfx_draw_text(surface, limit, x, y, face, shown, length, NULL, color, NULL);
-    if (mnemonic >= 0) {
-        gfx_fill_rect(surface, limit, underline_of(face, x, y, shown, mnemonic), color);
-    }
-}
-
-static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, const GfxFace *face,
-                      const char *label, bool pushed, bool focused, bool is_default, bool disabled)
+static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, bool pushed, bool is_default)
 {
     GfxRect limit = to_gfx(gui_rect_intersect(limit_rect, rect));
     GfxRect whole = to_gfx(rect);
     GfxRect outer = is_default
                         ? gfx_rect(whole.left + 1, whole.top + 1, whole.right - 1, whole.bottom - 1)
                         : whole;
-    GfxColor black = gui_system_color(GUI_COLOR_3DDKSHADOW);
-    char shown[GUI_WINDOW_TITLE_SIZE];
-    int32_t mnemonic;
-    uint32_t length = shown_label(label, shown, sizeof(shown), &mnemonic);
-    int32_t shift = pushed ? 1 : 0;
-    int32_t text_x =
-        rect.left + ((rect.right - rect.left) - gfx_text_width(face, shown, length, NULL)) / 2;
-    /*
-     * A row above the middle when the space left is even (Q10CHILD and
-     * Q12BUTN: 7 rows above in 32; Q16EDIT: 3 in 23).
-     */
-    int32_t text_y = rect.top + ((rect.bottom - rect.top) - gfx_face_height(face) - 1) / 2;
 
     if (is_default) {
-        gfx_frame_rect(surface, &limit, whole, black);
+        gfx_frame_rect(surface, &limit, whole, gui_system_color(GUI_COLOR_3DDKSHADOW));
     }
     gfx_fill_rect(surface, &limit, outer, gui_system_color(GUI_COLOR_BTNFACE));
     edge_in(surface, &limit, outer, pushed ? GUI_EDGE_SUNKEN : GUI_EDGE_RAISED, GUI_BF_SOFT);
-
-    if (disabled) {
-        button_label_in(surface, &limit, face, text_x + shift + 1, text_y + shift + 1, shown,
-                        length, mnemonic, gui_system_color(GUI_COLOR_BTNHIGHLIGHT));
-        button_label_in(surface, &limit, face, text_x + shift, text_y + shift, shown, length,
-                        mnemonic, gui_system_color(GUI_COLOR_BTNSHADOW));
-    } else {
-        button_label_in(surface, &limit, face, text_x + shift, text_y + shift, shown, length,
-                        mnemonic, gui_system_color(GUI_COLOR_BTNTEXT));
-    }
-
-    if (focused) {
-        int32_t inset = is_default ? DEFAULT_FOCUS_INSET : BUTTON_FOCUS_INSET;
-
-        dotted_rect(surface, &limit,
-                    gfx_rect(whole.left + inset, whole.top + inset, whole.right - inset,
-                             whole.bottom - inset),
-                    whole.left, whole.top, gui_system_color(GUI_COLOR_BTNTEXT));
-    }
 }
 
-void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, const GfxFace *face,
-                      const char *label, bool pushed, bool focused, bool is_default, bool disabled)
+void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, bool pushed,
+                      bool is_default)
 {
     for (uint32_t index = 0; index < visible->count; index++) {
         button_in(surface, gui_rect_intersect(visible->rects[index], screen_of(surface)), rect,
-                  face, label, pushed, focused, is_default, disabled);
+                  pushed, is_default);
     }
 }
 
-void gui_paint_button_focus(GfxSurface *surface, const GuiRegion *visible, RECT rect,
-                            bool is_default)
+void gui_paint_button_focus(GfxSurface *surface, const GuiRegion *visible, RECT rect, RECT focus)
 {
-    int32_t inset = is_default ? DEFAULT_FOCUS_INSET : BUTTON_FOCUS_INSET;
-
     for (uint32_t index = 0; index < visible->count; index++) {
         GfxRect limit = to_gfx(gui_rect_intersect(
             gui_rect_intersect(visible->rects[index], screen_of(surface)), rect));
 
-        dotted_rect(
-            surface, &limit,
-            gfx_rect(rect.left + inset, rect.top + inset, rect.right - inset, rect.bottom - inset),
-            rect.left, rect.top, gui_system_color(GUI_COLOR_BTNTEXT));
+        dotted_rect(surface, &limit, to_gfx(focus), rect.left, rect.top,
+                    gui_system_color(GUI_COLOR_BTNTEXT));
     }
 }
 
@@ -1386,19 +1334,13 @@ void gui_paint_menu_item_arrow(GfxSurface *surface, const GuiRegion *visible, RE
                gui_system_color(highlighted ? GUI_COLOR_HIGHLIGHTTEXT : GUI_COLOR_MENUTEXT));
 }
 
-/*
- * Where a group box's label starts, and the gap left round it in the frame
- * (run 3's shot N08: the Find box's "Direction").
- */
-#define GROUP_LABEL_INSET 9
+/* The gap left round a group box's label in its frame (run 3's shot N08: the Find box's
+ * "Direction"). */
 #define GROUP_LABEL_GAP 2
 
-void gui_paint_group_box(GfxSurface *surface, const GuiRegion *visible, RECT rect,
-                         const GfxFace *face, const char *label, GfxColor color, GfxColor fill)
+void gui_paint_group_frame(GfxSurface *surface, const GuiRegion *visible, RECT rect,
+                           const GfxFace *face, RECT label, GfxColor fill)
 {
-    char shown[GUI_WINDOW_TITLE_SIZE];
-    int32_t mnemonic;
-    uint32_t length = shown_label(label, shown, sizeof(shown), &mnemonic);
     int32_t height = gfx_face_height(face);
     GfxRect frame = gfx_rect(rect.left, rect.top + height / 2, rect.right, rect.bottom);
 
@@ -1408,15 +1350,12 @@ void gui_paint_group_box(GfxSurface *surface, const GuiRegion *visible, RECT rec
         edge_in(surface, &clip, frame, GUI_BDR_SUNKENOUTER | GUI_BDR_RAISEDINNER, 0);
     }
 
-    if (length == 0) {
+    if (label.left == label.right) {
         return;
     }
 
-    int32_t x = rect.left + GROUP_LABEL_INSET;
-    RECT behind = {x - GROUP_LABEL_GAP, rect.top,
-                   x + gfx_text_width(face, shown, length, NULL) + GROUP_LABEL_GAP,
+    RECT behind = {label.left - GROUP_LABEL_GAP, rect.top, label.right + GROUP_LABEL_GAP,
                    rect.top + height};
 
     gui_paint_fill(surface, visible, gui_rect_intersect(behind, rect), fill);
-    gui_paint_label(surface, visible, x, rect.top, face, label, color);
 }
