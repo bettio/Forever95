@@ -10187,74 +10187,78 @@ if(FOREVER95_GUI)
     # another CD too, and its demos, on the Start menu: hand.shell without
     # local/'s programs, so that it may be published. Its start list touches no
     # hard disk.
-    forever95_add_release(live)
-    set(live_dir "${CMAKE_CURRENT_BINARY_DIR}/release_live")
-    set(live_programs "WINDOWS\\Start Menu\\Programs")
-    set(live_entries "")
-    set(live_files "")
-    forever95_manifest_files(live_entries live_files ${own_files}
-        "DOS\\HELLO.COM=${FOREVER95_DOS_DIR}/HELLO.COM"
-        "DOS\\HELLO.EXE=${FOREVER95_DOS_DIR}/HELLO.EXE")
-    string(APPEND live_entries "link \"${live_programs}\\MS-DOS Hello.lnk\" DOS\\HELLO.COM\n")
-    if(FOREVER95_CAN_BUILD_NE_FIXTURES)
-        string(APPEND live_entries
-            "dir WIN16\n"
-            "file WIN16\\HELLO.EXE ${w16_hello_program}\n"
-            "file WIN16\\DEMO.EXE ${w16_demo_program}\n"
-            "file WIN16\\FAULTS.EXE ${w16_faults_program}\n"
-            "link \"${live_programs}\\16-bit Demo.lnk\" WIN16\\DEMO.EXE\n"
-            "link \"${live_programs}\\16-bit Faults.lnk\" WIN16\\FAULTS.EXE\n")
-        list(APPEND live_files "${w16_hello_program}" "${w16_demo_program}" "${w16_faults_program}")
+    if(FOREVER95_WIN95_ASSETS)
+        forever95_refuse_release(live "${FOREVER95_RELEASE_NOT_SHARED}")
+    else()
+        forever95_add_release(live)
+        set(live_dir "${CMAKE_CURRENT_BINARY_DIR}/release_live")
+        set(live_programs "WINDOWS\\Start Menu\\Programs")
+        set(live_entries "")
+        set(live_files "")
+        forever95_manifest_files(live_entries live_files ${own_files}
+            "DOS\\HELLO.COM=${FOREVER95_DOS_DIR}/HELLO.COM"
+            "DOS\\HELLO.EXE=${FOREVER95_DOS_DIR}/HELLO.EXE")
+        string(APPEND live_entries "link \"${live_programs}\\MS-DOS Hello.lnk\" DOS\\HELLO.COM\n")
+        if(FOREVER95_CAN_BUILD_NE_FIXTURES)
+            string(APPEND live_entries
+                "dir WIN16\n"
+                "file WIN16\\HELLO.EXE ${w16_hello_program}\n"
+                "file WIN16\\DEMO.EXE ${w16_demo_program}\n"
+                "file WIN16\\FAULTS.EXE ${w16_faults_program}\n"
+                "link \"${live_programs}\\16-bit Demo.lnk\" WIN16\\DEMO.EXE\n"
+                "link \"${live_programs}\\16-bit Faults.lnk\" WIN16\\FAULTS.EXE\n")
+            list(APPEND live_files "${w16_hello_program}" "${w16_demo_program}" "${w16_faults_program}")
+        endif()
+        if(FOREVER95_CAN_BUILD_PE_FIXTURES)
+            string(APPEND live_entries
+                "dir DX\n"
+                "file DX\\FLIPDEMO.EXE ${FOREVER95_FLIPDEMO_FIXTURE}\n"
+                "link \"${live_programs}\\DirectDraw Demo.lnk\" DX\\FLIPDEMO.EXE\n")
+            list(APPEND live_files "${FOREVER95_FLIPDEMO_FIXTURE}")
+        endif()
+        forever95_write_if_changed("${live_dir}/disk.txt"
+            "# The live CD's C: (ADR-418): Forever95 alone, its programs in their\n"
+            "# folders and on the Start menu, its DLLs in C:\\WINDOWS\\SYSTEM.\n"
+            "dir WINDOWS\n"
+            "dir WINDOWS\\SYSTEM\n"
+            "dir WINDOWS\\TEMP\n"
+            "dir WINDOWS\\INF\n"
+            "dir WINDOWS\\MEDIA\n"
+            "dir DOS\n"
+            "dir \"WINDOWS\\Start Menu\"\n"
+            "dir \"${live_programs}\"\n"
+            "dir \"${live_programs}\\StartUp\"\n"
+            "dir \"WINDOWS\\Recent\"\n"
+            "dir \"WINDOWS\\Desktop\"\n"
+            "${live_entries}")
+        forever95_build_disk(
+            NAME live
+            MANIFEST "${live_dir}/disk.txt"
+            FILES ${live_files}
+            PART_OF release-live
+            OUT_VARIABLE live_disk)
+        forever95_add_hand_image(
+            NAME live
+            APP "${FOREVER95_SHELL_PROGRAM}"
+            DISK live
+            SYSTEM live
+            INIT
+            FILES "${FOREVER95_NOTICES_ON_CD}"
+            ISO "${FOREVER95_RELEASE_DIR}/live/forever95-live.iso"
+            PART_OF release-live)
+        forever95_release_files(live
+            PROGRAMS "run-qemu.sh=${CMAKE_SOURCE_DIR}/tools/release/live/run-qemu.sh"
+                     "run-kvm.sh=${CMAKE_SOURCE_DIR}/tools/release/run-kvm.sh"
+            FILES "NOTICES.txt=${FOREVER95_NOTICES}"
+            TEXTS "README.txt=${CMAKE_SOURCE_DIR}/tools/release/live/README.txt")
     endif()
-    if(FOREVER95_CAN_BUILD_PE_FIXTURES)
-        string(APPEND live_entries
-            "dir DX\n"
-            "file DX\\FLIPDEMO.EXE ${FOREVER95_FLIPDEMO_FIXTURE}\n"
-            "link \"${live_programs}\\DirectDraw Demo.lnk\" DX\\FLIPDEMO.EXE\n")
-        list(APPEND live_files "${FOREVER95_FLIPDEMO_FIXTURE}")
-    endif()
-    forever95_write_if_changed("${live_dir}/disk.txt"
-        "# The live CD's C: (ADR-418): Forever95 alone, its programs in their\n"
-        "# folders and on the Start menu, its DLLs in C:\\WINDOWS\\SYSTEM.\n"
-        "dir WINDOWS\n"
-        "dir WINDOWS\\SYSTEM\n"
-        "dir WINDOWS\\TEMP\n"
-        "dir WINDOWS\\INF\n"
-        "dir WINDOWS\\MEDIA\n"
-        "dir DOS\n"
-        "dir \"WINDOWS\\Start Menu\"\n"
-        "dir \"${live_programs}\"\n"
-        "dir \"${live_programs}\\StartUp\"\n"
-        "dir \"WINDOWS\\Recent\"\n"
-        "dir \"WINDOWS\\Desktop\"\n"
-        "${live_entries}")
-    forever95_build_disk(
-        NAME live
-        MANIFEST "${live_dir}/disk.txt"
-        FILES ${live_files}
-        PART_OF release-live
-        OUT_VARIABLE live_disk)
-    forever95_add_hand_image(
-        NAME live
-        APP "${FOREVER95_SHELL_PROGRAM}"
-        DISK live
-        SYSTEM live
-        INIT
-        FILES "${FOREVER95_NOTICES_ON_CD}"
-        ISO "${FOREVER95_RELEASE_DIR}/live/forever95-live.iso"
-        PART_OF release-live)
-    forever95_release_files(live
-        PROGRAMS "run-qemu.sh=${CMAKE_SOURCE_DIR}/tools/release/live/run-qemu.sh"
-                 "run-kvm.sh=${CMAKE_SOURCE_DIR}/tools/release/run-kvm.sh"
-        FILES "NOTICES.txt=${FOREVER95_NOTICES}"
-        TEXTS "README.txt=${CMAKE_SOURCE_DIR}/tools/release/live/README.txt")
 
     # release-preinstalled-assets (ADR-418): the desktop machine with every program of local/ that
     # hand.shell carries, installed on a 512 MiB C: so that installers fit, which no run
     # writes; C: and D: on the primary channel, D: a person's own disk given to run-qemu.sh --d and
     # kept from run to run, the CD-ROM drives after them. Local only, never shared: Windows'
     # programs are on it.
-    forever95_add_release(preinstalled-assets)
+    forever95_add_release(preinstalled-assets LOCAL)
     # Visual C++ 6.0's MFC42.DLL and the MSVCRT.DLL it runs on, in C:\WINDOWS\SYSTEM: Windows 95
     # has neither, but programs of its last years count on them without bringing them, as an
     # image viewer's installer does (local, pinned). Only this machine is for installing programs,
@@ -10915,7 +10919,9 @@ if(FOREVER95_GUI)
     # with the README. No test uses them, and only release-setup makes them,
     # from master's tip. Where bootstrap-tools.sh has not fetched what the CD and
     # the FreeDOS machine are made of, it is refused.
-    if(FOREVER95_CAN_BOOT_SETUP_CD AND FOREVER95_CAN_BUILD_SETUP_MACHINE)
+    if(FOREVER95_WIN95_ASSETS)
+        forever95_refuse_release(setup "${FOREVER95_RELEASE_NOT_SHARED}")
+    elseif(FOREVER95_CAN_BOOT_SETUP_CD AND FOREVER95_CAN_BUILD_SETUP_MACHINE)
         forever95_add_release(setup)
         forever95_build_setup_cd(NAME setup_published FIRST_START F95SETUP.EXE BOOT
                                  RELEASE setup/forever95-setup.iso OUT_VARIABLE setup_published_cd)
@@ -10948,53 +10954,57 @@ if(FOREVER95_GUI)
     # c.img is a blank C: but for the folders INIT keeps the registry and the
     # INI files in, and the system sounds. Nothing in it comes from local/: the
     # programs are the person's own.
-    forever95_add_release(qemu)
-    set(release_c_manifest "${CMAKE_CURRENT_BINARY_DIR}/release_qemu/c.txt")
-    forever95_write_if_changed("${release_c_manifest}"
-        "# The C: of release-qemu (ADR-418).\n"
-        "dir WINDOWS\n"
-        "dir WINDOWS\\SYSTEM\n"
-        "dir WINDOWS\\TEMP\n"
-        "${glass_disk_entries}")
-    forever95_build_disk(
-        NAME release_c
-        IDE
-        MANIFEST "${release_c_manifest}"
-        FILES ${glass_sounds}
-        PART_OF release-qemu
-        OUT_VARIABLE release_c_disk)
-    get_property(qemu_system GLOBAL PROPERTY FOREVER95_SYSTEM_release_qemu_MODULES)
-    get_property(qemu_ide_disk GLOBAL PROPERTY FOREVER95_IDE_DISK_release_c)
-    set(qemu_boot "boot/INIT.EXE=${FOREVER95_INIT_PROGRAM}")
-    set(qemu_modules "INIT.EXE INIT.EXE\n")
-    foreach(module IN LISTS qemu_system release_c_disk)
-        get_filename_component(module_name "${module}" NAME)
-        list(APPEND qemu_boot "boot/${module_name}=${module}")
-        string(APPEND qemu_modules "${module_name} ${module_name}\n")
-    endforeach()
-    list(APPEND qemu_boot "boot/CONSOLE.EXE=${FOREVER95_CONSOLE_PROGRAM}"
-                          "boot/builtin.dll=${FOREVER95_COMDLG32_LIBRARY}")
-    string(APPEND qemu_modules "CONSOLE.EXE CONSOLE.EXE\nbuiltin.dll BUILTIN COMDLG32.DLL\n")
-    # Of our own files (ADR-604), all that a program may load or start from
-    # C:\WINDOWS\SYSTEM: the built-in one is above, and DESK.CPL is the desktop's.
-    foreach(pair IN LISTS own_files)
-        string(REGEX REPLACE "^[^=]*=" "" program "${pair}")
-        get_filename_component(program_name "${program}" NAME)
-        if(pair MATCHES "^WINDOWS.SYSTEM." AND NOT program_name MATCHES "^(COMDLG32|DESK)[.]")
-            list(APPEND qemu_boot "boot/${program_name}=${program}")
-            string(APPEND qemu_modules "${program_name} ${program_name}\n")
-        endif()
-    endforeach()
-    set(qemu_module_list "${CMAKE_CURRENT_BINARY_DIR}/release_qemu/MODULES.TXT")
-    forever95_write_if_changed("${qemu_module_list}" "${qemu_modules}")
-    forever95_release_files(qemu
-        PROGRAMS "run-qemu.sh=${CMAKE_SOURCE_DIR}/tools/release/qemu/run-qemu.sh"
-                 "run-kvm.sh=${CMAKE_SOURCE_DIR}/tools/release/run-kvm.sh"
-        FILES "boot/forever95.elf=$<TARGET_FILE:forever95.elf>" ${qemu_boot}
-              "boot/MODULES.TXT=${qemu_module_list}" "c.img=${qemu_ide_disk}"
-              "NOTICES.txt=${FOREVER95_NOTICES}"
-        TEXTS "README.txt=${CMAKE_SOURCE_DIR}/tools/release/qemu/README.txt"
-        TARGETS forever95.elf)
+    if(FOREVER95_WIN95_ASSETS)
+        forever95_refuse_release(qemu "${FOREVER95_RELEASE_NOT_SHARED}")
+    else()
+        forever95_add_release(qemu)
+        set(release_c_manifest "${CMAKE_CURRENT_BINARY_DIR}/release_qemu/c.txt")
+        forever95_write_if_changed("${release_c_manifest}"
+            "# The C: of release-qemu (ADR-418).\n"
+            "dir WINDOWS\n"
+            "dir WINDOWS\\SYSTEM\n"
+            "dir WINDOWS\\TEMP\n"
+            "${glass_disk_entries}")
+        forever95_build_disk(
+            NAME release_c
+            IDE
+            MANIFEST "${release_c_manifest}"
+            FILES ${glass_sounds}
+            PART_OF release-qemu
+            OUT_VARIABLE release_c_disk)
+        get_property(qemu_system GLOBAL PROPERTY FOREVER95_SYSTEM_release_qemu_MODULES)
+        get_property(qemu_ide_disk GLOBAL PROPERTY FOREVER95_IDE_DISK_release_c)
+        set(qemu_boot "boot/INIT.EXE=${FOREVER95_INIT_PROGRAM}")
+        set(qemu_modules "INIT.EXE INIT.EXE\n")
+        foreach(module IN LISTS qemu_system release_c_disk)
+            get_filename_component(module_name "${module}" NAME)
+            list(APPEND qemu_boot "boot/${module_name}=${module}")
+            string(APPEND qemu_modules "${module_name} ${module_name}\n")
+        endforeach()
+        list(APPEND qemu_boot "boot/CONSOLE.EXE=${FOREVER95_CONSOLE_PROGRAM}"
+                              "boot/builtin.dll=${FOREVER95_COMDLG32_LIBRARY}")
+        string(APPEND qemu_modules "CONSOLE.EXE CONSOLE.EXE\nbuiltin.dll BUILTIN COMDLG32.DLL\n")
+        # Of our own files (ADR-604), all that a program may load or start from
+        # C:\WINDOWS\SYSTEM: the built-in one is above, and DESK.CPL is the desktop's.
+        foreach(pair IN LISTS own_files)
+            string(REGEX REPLACE "^[^=]*=" "" program "${pair}")
+            get_filename_component(program_name "${program}" NAME)
+            if(pair MATCHES "^WINDOWS.SYSTEM." AND NOT program_name MATCHES "^(COMDLG32|DESK)[.]")
+                list(APPEND qemu_boot "boot/${program_name}=${program}")
+                string(APPEND qemu_modules "${program_name} ${program_name}\n")
+            endif()
+        endforeach()
+        set(qemu_module_list "${CMAKE_CURRENT_BINARY_DIR}/release_qemu/MODULES.TXT")
+        forever95_write_if_changed("${qemu_module_list}" "${qemu_modules}")
+        forever95_release_files(qemu
+            PROGRAMS "run-qemu.sh=${CMAKE_SOURCE_DIR}/tools/release/qemu/run-qemu.sh"
+                     "run-kvm.sh=${CMAKE_SOURCE_DIR}/tools/release/run-kvm.sh"
+            FILES "boot/forever95.elf=$<TARGET_FILE:forever95.elf>" ${qemu_boot}
+                  "boot/MODULES.TXT=${qemu_module_list}" "c.img=${qemu_ide_disk}"
+                  "NOTICES.txt=${FOREVER95_NOTICES}"
+            TEXTS "README.txt=${CMAKE_SOURCE_DIR}/tools/release/qemu/README.txt"
+            TARGETS forever95.elf)
+    endif()
     # The build's own graph holds that release/ holds only what the release
     # targets make, each after release_guard, and nothing made from local/
     # outside a release's own local/ (ADR-418); that a refused release makes

@@ -503,7 +503,9 @@ cmake --preset dev-gui-win95
 cmake --build build-dev-gui-win95 --target tests/hand.shell.iso
 ```
 
-Images built this way contain Microsoft's files. Keep them to yourself.
+Images built this way contain Microsoft's files. Keep them to yourself. Of
+the releases, such a tree makes `preinstalled-assets` alone, and refuses the
+three that are meant to be shared.
 
 ## Trying the network
 

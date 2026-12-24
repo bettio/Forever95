@@ -16,7 +16,15 @@
 # (tools/release_files.py, tools/media_files.py): a machine running from the
 # old file keeps it. Nothing a release holds outside its local/ comes from
 # local/; tools.release holds both from the build's own graph.
+#
+# A release is meant to be shared, but for one that says LOCAL. A tree built
+# with Windows 95's assets (FOREVER95_WIN95_ASSETS) has Microsoft's pictures,
+# fonts and words in its kernel and its programs, so there every release meant
+# to be shared is refused, with FOREVER95_RELEASE_NOT_SHARED for the reason.
 
+string(CONCAT FOREVER95_RELEASE_NOT_SHARED
+    "this tree is built with Windows 95's own pictures, fonts and words (FOREVER95_WIN95_ASSETS), "
+    "which are not ours to share: make it in a tree without them")
 set(FOREVER95_RELEASE_DIR "${CMAKE_BINARY_DIR}/release")
 set(FOREVER95_RELEASE_COMMIT "${CMAKE_BINARY_DIR}/release_commit.txt")
 add_custom_target(releases)
@@ -44,11 +52,18 @@ function(forever95_gather_notices)
         VERBATIM)
 endfunction()
 
-# forever95_add_release(<name>) makes release-<name>, part of releases. Each
-# target that writes into release/<name>/ is made after release_guard, which
-# refuses a tree that is not master's tip and writes the commit's words into
-# FOREVER95_RELEASE_COMMIT when they change.
+# forever95_add_release(<name> [LOCAL]) makes release-<name>, part of releases.
+# Each target that writes into release/<name>/ is made after release_guard,
+# which refuses a tree that is not master's tip and writes the commit's words
+# into FOREVER95_RELEASE_COMMIT when they change. LOCAL is for a release made
+# with local/'s programs on it, which nobody shares; any other must be refused
+# in a tree with Windows 95's assets, and CMake stops where one is not.
 function(forever95_add_release name)
+    cmake_parse_arguments(RELEASE "LOCAL" "" "" ${ARGN})
+    if(FOREVER95_WIN95_ASSETS AND NOT RELEASE_LOCAL)
+        message(FATAL_ERROR "release-${name} may not be made: ${FOREVER95_RELEASE_NOT_SHARED}. "
+                            "Refuse it there (forever95_refuse_release), or say that it is LOCAL")
+    endif()
     if(NOT TARGET release_guard)
         add_custom_target(release_guard
             COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/release_guard.py"
@@ -64,9 +79,9 @@ function(forever95_add_release name)
 endfunction()
 
 # forever95_refuse_release(<name> <reason>) is for a tree that cannot make the
-# release whole: release-<name> writes nothing, says why, and fails, and so
-# does releases, which it is part of. A release with a part missing would look
-# like one.
+# release whole, or may not make it: release-<name> writes nothing, says why,
+# and fails, and so does releases, which it is part of. A release with a part
+# missing would look like one.
 function(forever95_refuse_release name reason)
     add_custom_target(release-${name}
         COMMAND ${CMAKE_COMMAND} -E echo "release-${name} is not made: ${reason}"

@@ -4,7 +4,9 @@
 #
 # forever95_refuse_release (cmake/Release.cmake), held in a project of its own
 # with one release and that one refused: the default build does not meet it;
-# release-part and releases fail and say why; release/ is not there after.
+# release-part and releases fail and say why; release/ is not there after. And
+# forever95_add_release in a tree with Windows 95's assets, which stops CMake
+# at a release meant to be shared and lets a LOCAL one be.
 #
 #   cmake -DMODULE=<cmake/Release.cmake> -DWORK=<folder> -DGENERATOR=<generator>
 #         -DMAKE_PROGRAM=<ninja> -P test_release_refused.cmake
@@ -43,6 +45,27 @@ foreach(target IN ITEMS release-part releases)
     expect("${target} says why and fails: ${said}" NOT result EQUAL 0 AND at GREATER -1)
 endforeach()
 expect("nothing is written for it" NOT EXISTS "${WORK}/build/release")
+
+foreach(release IN ITEMS "shared" "own LOCAL")
+    file(REMOVE_RECURSE "${WORK}")
+    file(WRITE "${WORK}/CMakeLists.txt"
+         "cmake_minimum_required(VERSION 3.21)\n"
+         "project(assets LANGUAGES NONE)\n"
+         "include(\"${MODULE}\")\n"
+         "forever95_add_release(${release})\n")
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}" -S "${WORK}" -B "${WORK}/build" -G "${GENERATOR}"
+                "-DCMAKE_MAKE_PROGRAM=${MAKE_PROGRAM}" "-DFOREVER95_WIN95_ASSETS=${WORK}"
+        RESULT_VARIABLE result OUTPUT_VARIABLE said ERROR_VARIABLE said)
+    # CMake breaks a message's lines where it likes.
+    string(REGEX REPLACE "[ \n]+" " " said "${said}")
+    string(FIND "${said}" "release-shared may not be made: this tree is built with Windows 95's" at)
+    if(release STREQUAL "shared")
+        expect("a release to be shared stops CMake: ${said}" NOT result EQUAL 0 AND at GREATER -1)
+    else()
+        expect("a local release does not: ${said}" result EQUAL 0 AND at EQUAL -1)
+    endif()
+endforeach()
 
 if(failures EQUAL 0)
     file(REMOVE_RECURSE "${WORK}")
