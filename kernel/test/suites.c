@@ -453,6 +453,7 @@
 #define VM86_FLAGS_SUITE "vm86.flags"
 #define VM86_STOPPED_SUITE "vm86.stopped"
 #define VM86_PROTECTED_SUITE "vm86.protected"
+#define VM86_VIDEO_SUITE "vm86.video"
 #define GUI_FOREIGN_NE_SUITE "gui.foreign_ne"
 #define GUI_W16_RUN_SUITE "gui.w16_run"
 #define GUI_W16_WATCH_SUITE "gui.w16_watch"
@@ -6208,6 +6209,21 @@ static void run_vm86_protected_suite(const SuiteContext *context)
     scheduler_reset_stats();
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
     qemu_test_check("timer_kernel_ticks", kernel_ticks_accounted(scheduler_stats()));
+}
+
+/*
+ * ADR-358: a mapping's pages as a DOS program's video memory. The program
+ * ends while one shows that has no handle and no view left.
+ */
+static void run_vm86_video_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"none", APP_V86V_NONE}, {"shown", APP_V86V_SHOWN},     {"moved", APP_V86V_MOVED},
+        {"end", APP_V86V_END},   {"closed", APP_V86V_CLOSED},   {"own", APP_V86V_OWN},
+        {"held", APP_V86V_HELD}, {"refused", APP_V86V_REFUSED},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
 }
 
 /* ADR-269: a DOS program of the boot's modules runs in the DOS host too, with no drive. */
@@ -16120,6 +16136,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_vm86_stopped_suite(context);
     } else if (strcmp(name, VM86_PROTECTED_SUITE) == 0) {
         run_vm86_protected_suite(context);
+    } else if (strcmp(name, VM86_VIDEO_SUITE) == 0) {
+        run_vm86_video_suite(context);
     } else if (strcmp(name, GUI_FOREIGN_NE_SUITE) == 0) {
         run_foreign_ne_suite(context);
 #ifdef CONFIG_GUI

@@ -13,6 +13,7 @@
 #include "paging.h"
 #include "panic.h"
 #include "physmap.h"
+#include "shared_objects.h"
 
 #define ENTRIES_PER_TABLE 1024U
 #define LOW_PAGES (VM86_LOW_SIZE / VM_PAGE_SIZE)
@@ -132,6 +133,23 @@ uint32_t vm86_low_give(VmSpace *space, Vm86Low *low)
     return 0;
 }
 
+void vm86_low_show(VmSpace *space, Vm86Low *low, const uint32_t *frames, struct SharedObject *video)
+{
+    uint32_t *entries = phys_to_virt(low->table.base);
+    uint32_t own = low->memory.base + VM86_VIDEO_START;
+
+    for (uint32_t page = 0; page < VM86_VIDEO_PAGES; page++) {
+        uint32_t frame = frames == NULL ? own + page * VM_PAGE_SIZE : frames[page];
+
+        entries[VM86_VIDEO_START / VM_PAGE_SIZE + page] = frame == 0 ? 0 : frame | USER_ENTRY;
+    }
+    flush(space);
+    if (low->video != NULL) {
+        shared_objects_release(shared_objects_machine(), low->video);
+    }
+    low->video = video;
+}
+
 void vm86_low_release(VmSpace *space, Vm86Low *low)
 {
     if (low->table.size == 0) {
@@ -153,6 +171,9 @@ void vm86_low_release(VmSpace *space, Vm86Low *low)
         physical_held = false;
     } else {
         phys_release_range(space->allocator, low->memory);
+    }
+    if (low->video != NULL) {
+        shared_objects_release(shared_objects_machine(), low->video);
     }
     memset(low, 0, sizeof(*low));
 }

@@ -40,6 +40,7 @@
 #include "low.h"
 #include "protected.h"
 #include "run.h"
+#include "video_window.h"
 #endif
 
 #ifdef CONFIG_GUI
@@ -411,6 +412,10 @@ __attribute__((noinline)) static void serve_private(TrapFrame *frame, uint32_t i
 #ifdef CONFIG_VM86
     case SYSCALL_LOW_MEGABYTE:
         frame->eax = vm86_low_give(process_space(), process_vm86_low(process_current()));
+        return;
+
+    case SYSCALL_VIDEO_WINDOW:
+        frame->eax = vm86_video_serve(frame->ecx, frame->edx);
         return;
 
     case SYSCALL_VM86_RUN:

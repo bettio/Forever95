@@ -650,6 +650,22 @@ extern "C" {
 #define SYSCALL_PROTECTED_RUN 0xF033
 
 /*
+ * What a DOS program's video memory is (ADR-358): the 64 KB at A0000h of the
+ * calling process's low megabyte. ECX is a handle to a PAGE_READWRITE mapping
+ * and EDX the offset in it, a whole page's first byte, that A0000h is from
+ * now on; what lies past the mapping's end is not there. The mapping stays for
+ * as long as it shows, its handles and views gone or not; writes so are no
+ * view's, and reach no file. With VIDEO_WINDOW_CLOSED none of the 64 KB is
+ * there, and each access of the program ends its run as a page fault.
+ * VIDEO_WINDOW_OWN gives the megabyte its own pages back, as they were. EAX
+ * comes back TRUE, or FALSE with nothing changed: another handle or offset, or
+ * no low megabyte.
+ */
+#define SYSCALL_VIDEO_WINDOW 0xF034
+#define VIDEO_WINDOW_CLOSED 0U
+#define VIDEO_WINDOW_OWN 0xFFFFFFFFU
+
+/*
  * A DOS host's console text, to the console's serial mirror as WriteConsoleA
  * would send it, but not drawn (ADR-306): the host draws the screen from its
  * program's video memory itself. ECX points at three words: the console

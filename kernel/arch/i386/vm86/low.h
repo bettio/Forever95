@@ -18,6 +18,11 @@ extern "C" {
 
 /** What real-mode code addresses, the HMA aside. */
 #define VM86_LOW_SIZE 0x00100000U
+/** The video memory in it that can be other pages than its own. */
+#define VM86_VIDEO_START 0x000A0000U
+#define VM86_VIDEO_PAGES 16U
+
+struct SharedObject;
 
 /**
  * A process's own low megabyte (ADR-271): a first page table of its own,
@@ -30,6 +35,8 @@ typedef struct Vm86Low
     PhysRange table;
     PhysRange memory;
     bool physical;
+    /** The mapping whose pages its video memory is, held for that long, or NULL (ADR-358). */
+    struct SharedObject *video;
 } Vm86Low;
 
 /**
@@ -63,6 +70,18 @@ vm86_physical_t vm86_low_give_physical(VmSpace *space, Vm86Low *low);
  * @brief Whether a space holds the machine's own first megabyte
  */
 bool vm86_low_physical_held(void);
+
+/**
+ * @brief Make the video memory of a space's own low megabyte other pages (ADR-358)
+ *
+ * The monitor itself reads a program's instructions and stack in the
+ * megabyte's own memory: code there that it has to emulate is not found.
+ *
+ * @param frames The frame of each page, 0 for none there, or NULL for the megabyte's own
+ * @param video The mapping they belong to, whose reference is given to @p low, or NULL
+ */
+void vm86_low_show(VmSpace *space, Vm86Low *low, const uint32_t *frames,
+                   struct SharedObject *video);
 
 /**
  * @brief Put the kernel's first table back in the directory and give the frames back

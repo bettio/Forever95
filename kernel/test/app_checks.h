@@ -226,6 +226,16 @@
 #define APP_PRUN_THREADS 0x2000
 #define APP_PRUN_NOT_RUN 0x4000
 
+/* vm86.video (ADR-358): a mapping's pages as a DOS program's video memory. */
+#define APP_V86V_NONE 0x0001
+#define APP_V86V_SHOWN 0x0002
+#define APP_V86V_MOVED 0x0004
+#define APP_V86V_END 0x0008
+#define APP_V86V_CLOSED 0x0010
+#define APP_V86V_OWN 0x0020
+#define APP_V86V_HELD 0x0040
+#define APP_V86V_REFUSED 0x0080
+
 /* k32.seh_unwind, one bit per check the unwind program makes (ADR-247). */
 #define APP_SEHU_ORDER 0x0001
 #define APP_SEHU_RECORD 0x0002

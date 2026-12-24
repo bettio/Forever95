@@ -35849,6 +35849,40 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # ADR-358: a mapping's pages as a DOS program's video memory: any 64 KB of
+    # them, what lies past their end not there, none at all, the megabyte's own
+    # again, and held while they show, the process's end included.
+    forever95_build_pe_fixture(
+        NAME app_vm86_video
+        SOURCE app_vm86_video.c
+        DEF kernel32_vm86_video.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_VM86_VIDEO_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME vm86.video
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_VM86_VIDEO_FIXTURE}"
+        LABELS "win32;mm"
+        EXPECT
+            "APP: entered"
+            "CHECK: none PASS"
+            "CHECK: shown PASS"
+            "CHECK: moved PASS"
+            "CHECK: end PASS"
+            "CHECK: closed PASS"
+            "CHECK: own PASS"
+            "CHECK: held PASS"
+            "CHECK: refused PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: objects_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "USER_EXCEPTION:"
+            "APP: fault"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     # ADR-269: no DOSHOST.EXE anywhere, so a DOS program answers 193 as before.
     forever95_add_qemu_test(
         NAME k32.foreign_no_host
