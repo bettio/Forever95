@@ -29,8 +29,9 @@ dump that fails is a failure. An earlier run's dumps go before a run,
 another test's stay, and --shot-dumps refuses what needs QMP for itself.
 
 A script may end the guest with a press: the releases after it, a key's or a
-button's, then find QEMU gone, and that is no failure. A press that does is
-one, and so is a release with a press still to come.
+button's, then find QEMU gone, or still there and saying that its guest no
+longer runs, and that is no failure. A press that does is one, and so is a
+release with a press still to come, or one QEMU refuses for another reason.
 
 Booted several times, a guest that counts its boots in a file finds each time
 what the boot before it wrote. Each boot is held as a run of its own, with the
@@ -738,8 +739,11 @@ def main():
                          {"execute": "set_link", "arguments": {"name": "net", "up": False}},
                          {"execute": "set_link", "arguments": {"name": "net", "up": True}}])
 
-    def ends_after(presses, steps):
-        """Whether the script fails with a QEMU that ends once it has taken that many events."""
+    def ends_after(presses, steps, says=None):
+        """Whether the script fails with a QEMU that ends once it has taken that many events.
+
+        With @p says, it lives on and refuses every later one in these words.
+        """
         with open(cd_script, "w", encoding="utf-8") as file:
             file.write(steps)
         Path(sock).unlink(missing_ok=True)
@@ -754,6 +758,9 @@ def main():
             for _ in range(1 + presses):
                 reader.readline()
                 connection.sendall(b'{"return": {}}\n')
+            while says is not None and reader.readline():
+                refused = {"error": {"class": "GenericError", "desc": says}}
+                connection.sendall((json.dumps(refused) + "\n").encode("utf-8"))
             reader.close()
             connection.close()
 
@@ -763,7 +770,7 @@ def main():
             harness.inject_input(Guest, sock, harness.read_input_script(cd_script),
                                  time.monotonic() + 10)
             return False
-        except (OSError, ValueError):
+        except (OSError, RuntimeError, ValueError):
             return True
         finally:
             taking.join(10)
@@ -773,6 +780,13 @@ def main():
            not ends_after(2, "tap ctrl c\n") and not ends_after(1, "click left\n"))
     expect("a press may not", ends_after(1, "tap ctrl c\n"))
     expect("nor a release with a press still to come", ends_after(1, "tap a\ntap b\n"))
+    stopped = "VM not running"
+    expect("the same releases may find the guest stopped, and QEMU still there",
+           not ends_after(2, "tap ctrl c\n", stopped) and not ends_after(1, "click left\n", stopped))
+    expect("a press may not find it stopped either", ends_after(1, "tap ctrl c\n", stopped))
+    expect("nor a release before another press", ends_after(1, "tap a\ntap b\n", stopped))
+    expect("a last release QEMU refuses for another reason is a failure",
+           ends_after(2, "tap ctrl c\n", "Input handler not found for event type key"))
     refusal = subprocess.run(
         [sys.executable, os.path.join(tools, "run_qemu_test.py"), "--kernel", "k", "--log",
          os.path.join(work, "refused.log"), "--net", "peer", "--boots", "2"],

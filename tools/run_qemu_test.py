@@ -487,6 +487,10 @@ def read_input_script(path, media=None):
     return batches
 
 
+# What QEMU answers to an event between its guest's shutdown and its own end.
+GUEST_STOPPED = "VM not running"
+
+
 def only_releases(step):
     """Whether a script's step lets keys or buttons go, and does nothing else."""
     return isinstance(step, list) and all(
@@ -503,7 +507,8 @@ def inject_input(process, qmp_socket, batches, deadline, output=None, read_more=
     the guest's output through @p read_more, which gives b"" once the guest
     has ended, until @p output holds its text past what the last one matched;
     QMP is opened only for the first key. The releases a script ends with may
-    find QEMU gone, when the press before them shut the guest down.
+    find QEMU gone, or about to go, when the press before them shut the guest
+    down.
     """
     last_press = len(batches)
     while last_press and only_releases(batches[last_press - 1]):
@@ -544,8 +549,9 @@ def inject_input(process, qmp_socket, batches, deadline, output=None, read_more=
                 qmp = Qmp(qmp_socket, deadline)
             try:
                 qmp.execute("input-send-event", {"events": events})
-            except (ConnectionError, ValueError):
-                if step < last_press:
+            except (ConnectionError, RuntimeError, ValueError) as error:
+                refused = isinstance(error, RuntimeError) and GUEST_STOPPED not in str(error)
+                if step < last_press or refused:
                     raise
                 break
             time.sleep(INPUT_PACING_SECONDS)
