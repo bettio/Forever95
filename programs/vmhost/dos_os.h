@@ -59,6 +59,7 @@ bool dos_os_dir_get(void *context, uint8_t drive, bool long_names, char *path_ou
                     uint16_t *error_out);
 uint8_t dos_os_drive_get(void *context);
 bool dos_os_drive_set(void *context, uint8_t drive);
+dos_drive_t dos_os_drive_kind(void *context, uint8_t drive);
 bool dos_os_drive_space(void *context, uint8_t drive, DosSpace *space_out);
 bool dos_os_find_first(void *context, const char *pattern, uint8_t attributes, DosFound *found_out,
                        uint32_t *search_out, uint16_t *error_out);

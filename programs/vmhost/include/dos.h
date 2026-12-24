@@ -153,6 +153,16 @@ typedef struct
     uint32_t handles[3];
 } DosWindowsStart;
 
+/* What a drive's letter names. */
+typedef enum
+{
+    DosDriveNone,
+    DosDriveRemovable,
+    DosDriveFixed,
+    /* One that another file system than DOS's own serves: a CD-ROM drive. */
+    DosDriveForeign,
+} dos_drive_t;
+
 /* A drive's space, before 36h fits it to DOS's words. */
 typedef struct
 {
@@ -228,6 +238,7 @@ typedef struct
                     uint16_t *error_out);
     uint8_t (*drive_get)(void *context);
     bool (*drive_set)(void *context, uint8_t drive);
+    dos_drive_t (*drive_kind)(void *context, uint8_t drive);
     bool (*drive_space)(void *context, uint8_t drive, DosSpace *space_out);
     /* 7303h's: the volume's own geometry where drive_space's is capped; NULL for drive_space's. */
     bool (*exact_space)(void *context, uint8_t drive, DosSpace *space_out);
@@ -424,7 +435,7 @@ bool dos_files_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out);
 
 /**
  * @brief INT 21h's directories, drives, searches and clock: 0Eh, 19h, 1Ah,
- * 2Ah, 2Ch, 2Fh, 36h, 39h-3Bh, 47h, 4Eh, 4Fh, 5Ah and 7147h.
+ * 2Ah, 2Ch, 2Fh, 36h, 39h-3Bh, 4408h, 4409h, 47h, 4Eh, 4Fh, 5Ah and 7147h.
  */
 bool dos_dirs_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out);
 

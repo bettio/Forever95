@@ -438,6 +438,7 @@
 #define K32_DOS_CHARS_SUITE "k32.dos_chars"
 #define K32_DOS_TEMPLATE_SUITE "k32.dos_template"
 #define K32_DOS_RUN_SUITE "k32.dos_run"
+#define K32_DOS_RUN_CD_SUITE "k32.dos_run_cd"
 #define K32_DOS_KNOWN_SUITE "k32.dos_known"
 #define K32_DOS_COMMAND_SUITE "k32.dos_command"
 #define K32_DOS_PIF_SUITE "k32.dos_pif"
@@ -5832,14 +5833,15 @@ static void run_dos_keys_suite(const SuiteContext *context)
     run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
 }
 
-/* ADR-311: a DOS program run from C: by its name, its lines its own. */
-static void run_dos_run_suite(const SuiteContext *context)
+/* ADR-311: a DOS program run from C: by its name, its lines its own; with @p cd, D: is a CD's. */
+static void run_dos_run_suite(const SuiteContext *context, bool cd)
 {
     static const AppCheck checks[] = {
         {"dos_run_ended", APP_DOS_RUN_ENDED},
     };
 
-    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+    run_drive_checks(context, checks, sizeof(checks) / sizeof(checks[0]), cd ? 4 : 2, cd ? 2 : 1,
+                     false, false);
 }
 
 /* The runner COMMAND.COM's tests use: the steps of a list, as D2's runner ran them. */
@@ -16447,7 +16449,9 @@ void suites_run(const char *name, const SuiteContext *context)
     } else if (strcmp(name, K32_DOS_TEMPLATE_SUITE) == 0) {
         run_dos_template_suite(context);
     } else if (strcmp(name, K32_DOS_RUN_SUITE) == 0) {
-        run_dos_run_suite(context);
+        run_dos_run_suite(context, false);
+    } else if (strcmp(name, K32_DOS_RUN_CD_SUITE) == 0) {
+        run_dos_run_suite(context, true);
     } else if (strcmp(name, K32_DOS_KNOWN_SUITE) == 0) {
         run_dos_known_suite(context);
     } else if (strcmp(name, K32_DOS_COMMAND_SUITE) == 0) {

@@ -1,0 +1,7 @@
+=DRIVES:A|current=0|4408_cf=1|ax=000F|4409_cf=1|ax=000F|dx=0000
+=DRIVES:B|current=0|4408_cf=1|ax=000F|4409_cf=1|ax=000F|dx=0000
+=DRIVES:C|current=1|4408_cf=0|ax=0001|4409_cf=0|ax=0000|dx=0840
+=DRIVES:D|current=1|4408_cf=1|ax=0001|4409_cf=0|ax=0000|dx=1000
+=DRIVES:E|current=0|4408_cf=1|ax=000F|4409_cf=1|ax=000F|dx=0000
+=DRIVES:F|current=0|4408_cf=1|ax=000F|4409_cf=1|ax=000F|dx=0000
+=DRIVES:END|verdict=0

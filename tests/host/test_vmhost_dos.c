@@ -1205,6 +1205,17 @@ static bool mem_dir_get(void *context, uint8_t drive, bool long_names, char *pat
     return true;
 }
 
+/* A diskette's, no B:, a disk, a CD-ROM drive. */
+static dos_drive_t mem_drive_kind(void *context, uint8_t drive)
+{
+    static const dos_drive_t kinds[] = {DosDriveRemovable, DosDriveNone, DosDriveFixed,
+                                        DosDriveForeign};
+
+    (void) context;
+
+    return drive < 4 ? kinds[drive] : DosDriveNone;
+}
+
 static bool mem_drive_space(void *context, uint8_t drive, DosSpace *space_out)
 {
     (void) context;
@@ -1323,6 +1334,7 @@ static const DosOs with_dirs = {
     .path_attributes = mem_attributes,
     .dir_get = mem_dir_get,
     .drive_get = mem_drive_get,
+    .drive_kind = mem_drive_kind,
     .drive_space = mem_drive_space,
     .volume_info = mem_volume_info,
     .find_first = mem_find_first,
@@ -1429,6 +1441,29 @@ static void test_name_clash(void)
 }
 
 /* What DIR and VOL ask of DOS (D2's SP5): 440Dh 0866h's media ID and 7303h's free space. */
+static void test_drive_kinds(void)
+{
+    GuestRegs regs = start_files(0x4408, "A.TXT");
+
+    dos_start(&vm, &dos, &with_dirs, &drive, dos.psp);
+    host_expect_u32("4408h: C: keeps its disk", call(&regs, 0x4408, 3, 0, 0), 1);
+    host_expect("without the carry", !carried(&regs));
+    host_expect_u32("BL 0, the current drive, does too", call(&regs, 0x4408, 0, 0, 0), 1);
+    host_expect_u32("a diskette is taken out", call(&regs, 0x4408, 1, 0, 0), 0);
+    host_expect("no error either", !carried(&regs));
+    host_expect_u32("no drive there: 15", call(&regs, 0x4408, 2, 0, 0), 15);
+    host_expect("with the carry", carried(&regs));
+    host_expect_u32("a CD-ROM drive is no device of DOS's: 1", call(&regs, 0x4408, 4, 0, 0), 1);
+    host_expect("with the carry too", carried(&regs));
+
+    host_expect_u32("4409h answers for a disk", call(&regs, 0x4409, 3, 0, 0x1234), 0);
+    host_expect_u32("its device's attributes", regs.edx, 0x0840);
+    host_expect_u32("for a CD-ROM drive", call(&regs, 0x4409, 4, 0, 0x1234), 0);
+    host_expect("that it is served elsewhere", !carried(&regs) && regs.edx == 0x1000U);
+    host_expect_u32("past Z: 15", call(&regs, 0x4409, 27, 0, 0x1234), 15);
+    host_expect("DX as it came", carried(&regs) && regs.edx == 0x1234U);
+}
+
 static void test_volume(void)
 {
     GuestRegs regs = start_files(0x440D, "A.TXT");
@@ -1744,6 +1779,7 @@ void test_vmhost_dos(void)
     test_tail_fcbs();
     test_redirected();
     test_verify();
+    test_drive_kinds();
     test_volume();
     test_fcb_find();
     test_true_name();

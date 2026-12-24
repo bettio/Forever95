@@ -381,6 +381,28 @@ bool dos_os_drive_set(void *context, uint8_t drive)
     return drive < 26U && SetCurrentDirectoryA(root) != FALSE;
 }
 
+dos_drive_t dos_os_drive_kind(void *context, uint8_t drive)
+{
+    char root[4] = {(char) ('A' + drive), ':', '\\', '\0'};
+
+    (void) context;
+    if (drive >= 26U) {
+        return DosDriveNone;
+    }
+    switch (GetDriveTypeA(root)) {
+    case DRIVE_REMOVABLE:
+        return DosDriveRemovable;
+    case DRIVE_FIXED:
+    case DRIVE_RAMDISK:
+        return DosDriveFixed;
+    case DRIVE_REMOTE:
+    case DRIVE_CDROM:
+        return DosDriveForeign;
+    default:
+        return DosDriveNone;
+    }
+}
+
 bool dos_os_drive_space(void *context, uint8_t drive, DosSpace *space_out)
 {
     char root[4] = {(char) ('A' + drive), ':', '\\', '\0'};
@@ -552,6 +574,7 @@ const DosOs dos_os = {
     .dir_get = dos_os_dir_get,
     .drive_get = dos_os_drive_get,
     .drive_set = dos_os_drive_set,
+    .drive_kind = dos_os_drive_kind,
     .drive_space = dos_os_drive_space,
     .find_first = dos_os_find_first,
     .find_next = dos_os_find_next,

@@ -29,9 +29,8 @@
  * will not (DH=03, the question forgotten), each answered AX=0000, as D1CLOSE
  * saw it.
  *
- * DOS's own: the code page 437 (6601h), C: fixed (4408h), a drive's device
- * attributes 0840h, an unknown drive's error 15 (4409h), a character's capital
- * for its own programs (1213h).
+ * DOS's own: the code page 437 (6601h), a character's capital for its own
+ * programs (1213h).
  *
  * 65h's tables, which EDIT and CHOICE ask for, for the United States and code
  * page 437: the capitals of 80h to FFh, the same for file names, the sorting
@@ -52,10 +51,6 @@
 #define CARRY 0x0001U
 #define ZERO 0x0040U
 #define TITLE_MAX 79U
-#define ERROR_INVALID_DRIVE 0x000FU
-#define DRIVE_C 3U
-#define DRIVE_LAST 26U
-#define DEVICE_ATTRIBUTES 0x0840U
 #define CODE_PAGE 437U
 
 typedef struct
@@ -624,8 +619,6 @@ static bool country(Vm *vm, GuestRegs *regs)
 
 bool multiplex_dos_call(Vm *vm, GuestRegs *regs)
 {
-    uint8_t drive = (uint8_t) (regs->ebx & 0xFFU);
-
     /* DX FFFFh sets the country instead: not built. */
     if (((regs->eax >> 8) & 0xFFU) == 0x38U && (regs->edx & OFFSET_MASK) != 0xFFFFU) {
         return country(vm, regs);
@@ -711,21 +704,6 @@ bool multiplex_dos_call(Vm *vm, GuestRegs *regs)
     case 0x6601:
         set_word(&regs->ebx, CODE_PAGE);
         set_word(&regs->edx, CODE_PAGE);
-        set_flag(regs, CARRY, false);
-        return true;
-    case 0x4408:
-    case 0x4409:
-        if (drive > DRIVE_LAST || (drive != 0 && drive != DRIVE_C)) {
-            set_word(&regs->eax, ERROR_INVALID_DRIVE);
-            set_flag(regs, CARRY, true);
-            return true;
-        }
-        if ((regs->eax & 0xFFU) == 0x08U) {
-            set_word(&regs->eax, 0x0001);
-        } else {
-            set_word(&regs->eax, 0x0000);
-            set_word(&regs->edx, DEVICE_ATTRIBUTES);
-        }
         set_flag(regs, CARRY, false);
         return true;
     default:

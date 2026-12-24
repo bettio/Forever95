@@ -57,6 +57,9 @@
 #define ERROR_BAD_LENGTH 0x18U
 #define CLUSTERS_MAX 0xFFF6U
 #define SECTORS_PER_CLUSTER_MAX 64U
+/* 4409h's attributes: a disk's (D1MPLX's C:), and the bit of a drive that is no device of DOS's. */
+#define DISK_ATTRIBUTES 0x0840U
+#define REMOTE_ATTRIBUTE 0x1000U
 
 static bool has(const void *call)
 {
@@ -675,6 +678,33 @@ bool dos_drive_exists(Dos *dos, uint8_t drive)
     return has(dos->os->drive_space) && dos->os->drive_space(dos->os_context, drive, &space);
 }
 
+/*
+ * 4408h, whether BL's drive keeps its disk, and 4409h, its device's
+ * attributes. DOS has no device for a drive that another file system serves:
+ * it refuses 4408h there, and 4409h's bit 12 says so (PROVISIONAL: MS-DOS's
+ * rule; D1MPLX asked Windows 95 about C: and about a drive there is not).
+ */
+static cpu_next_t kind_of_drive(Dos *dos, GuestRegs *regs, bool attributes)
+{
+    uint8_t asked = (uint8_t) (regs->ebx & 0xFFU);
+    uint8_t drive = asked != 0 ? (uint8_t) (asked - 1U) : drive_of(dos, "");
+    dos_drive_t kind = has(dos->os->drive_kind) ? dos->os->drive_kind(dos->os_context, drive)
+                                                : DosDriveNone;
+
+    if (kind == DosDriveNone) {
+        return dos_fail(regs, DOS_ERROR_INVALID_DRIVE);
+    }
+    if (kind == DosDriveForeign && !attributes) {
+        return dos_fail(regs, DOS_ERROR_INVALID_FUNCTION);
+    }
+    if (attributes) {
+        dos_set_word(&regs->edx, kind == DosDriveForeign ? REMOTE_ATTRIBUTE : DISK_ATTRIBUTES);
+    }
+    dos_set_word(&regs->eax, kind == DosDriveFixed && !attributes ? 1U : 0U);
+
+    return dos_succeed(regs);
+}
+
 /* 36h: DL's drive's clusters, sectors and free space; AX FFFFh for no drive. */
 static cpu_next_t free_space(Dos *dos, GuestRegs *regs)
 {
@@ -836,6 +866,12 @@ bool dos_dirs_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out)
         return true;
     case 0x36:
         *next_out = free_space(dos, regs);
+        return true;
+    case 0x44:
+        if (al != 0x08 && al != 0x09) {
+            return false;
+        }
+        *next_out = kind_of_drive(dos, regs, al == 0x09);
         return true;
     case 0x11:
     case 0x12:

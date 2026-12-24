@@ -1104,6 +1104,7 @@ static const DosOs w16_dos_os = {
     .dir_get = dos_os_dir_get,
     .drive_get = dos_os_drive_get,
     .drive_set = dos_os_drive_set,
+    .drive_kind = dos_os_drive_kind,
     .drive_space = dos_os_drive_space,
     .find_first = dos_os_find_first,
     .find_next = dos_os_find_next,
