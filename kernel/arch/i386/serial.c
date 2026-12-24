@@ -6,6 +6,8 @@
 
 #include "serial.h"
 
+#include <stdbool.h>
+
 #include "ioport.h"
 #include "kernel_log.h"
 #include "libk.h"
@@ -34,6 +36,9 @@
 /* 115200 baud: the 1.8432 MHz UART clock divided by a divisor of 1. */
 #define BAUD_DIVISOR 1
 
+/* Many PCs have no COM1. What is read where none is may never say that it is ready. */
+static bool present;
+
 void serial_init(void)
 {
     ioport_outb(COM1_INTERRUPT_ENABLE, 0x00);
@@ -42,6 +47,7 @@ void serial_init(void)
     ioport_outb(COM1_DIVISOR_LOW, BAUD_DIVISOR & 0xFF);
     ioport_outb(COM1_DIVISOR_HIGH, (BAUD_DIVISOR >> 8) & 0xFF);
     ioport_outb(COM1_LINE_CONTROL, LINE_CONTROL_8N1);
+    present = ioport_inb(COM1_LINE_CONTROL) == LINE_CONTROL_8N1;
 
     ioport_outb(COM1_FIFO_CONTROL, FIFO_CONTROL_ENABLE_AND_CLEAR);
     ioport_outb(COM1_MODEM_CONTROL, MODEM_CONTROL_DTR_RTS);
@@ -49,6 +55,10 @@ void serial_init(void)
 
 void serial_putc_unlogged(char ch)
 {
+    if (!present) {
+        return;
+    }
+
     while ((ioport_inb(COM1_LINE_STATUS) & LINE_STATUS_TRANSMIT_EMPTY) == 0) {
         /* The UART has not drained the holding register yet. */
     }
