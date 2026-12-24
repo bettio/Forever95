@@ -109,17 +109,24 @@ DWORD WINAPI g32_CreateRectRgnIndirect(const RECT *lprc)
     return handle;
 }
 
-DWORD WINAPI g32_CreateEllipticRgn(LONG nLeftRect, LONG nTopRect, LONG nRightRect, LONG nBottomRect)
+static LONG side(LONG from, LONG to)
+{
+    return from < to ? to - from : from - to;
+}
+
+/* A box with an ellipse's quarters at its corners; one a pixel wide or high is no region. */
+static DWORD round_region(RECT box, LONG corner_width, LONG corner_height)
 {
     GuiCall call;
-    RECT box = {nLeftRect, nTopRect, nRightRect, nBottomRect};
     uint32_t region = 0;
+    DWORD handle = 0;
 
     gui_gateway_enter(&call, GuiOpGdiObject);
 
-    DWORD handle = new_region(call.context.pid, &region);
-
-    if (handle != 0 && !user32_region_set_ellipse(region, box)) {
+    if (side(box.left, box.right) > 1 && side(box.top, box.bottom) > 1) {
+        handle = new_region(call.context.pid, &region);
+    }
+    if (handle != 0 && !user32_region_set_round_rect(region, box, corner_width, corner_height)) {
         drop_region(call.context.pid, handle);
         handle = 0;
     }
@@ -127,6 +134,37 @@ DWORD WINAPI g32_CreateEllipticRgn(LONG nLeftRect, LONG nTopRect, LONG nRightRec
     gui_gateway_leave(&call);
 
     return handle;
+}
+
+DWORD WINAPI g32_CreateEllipticRgn(LONG nLeftRect, LONG nTopRect, LONG nRightRect, LONG nBottomRect)
+{
+    RECT box = {nLeftRect, nTopRect, nRightRect, nBottomRect};
+
+    return round_region(box, side(box.left, box.right), side(box.top, box.bottom));
+}
+
+DWORD WINAPI g32_CreateEllipticRgnIndirect(const RECT *lprc)
+{
+    RECT box;
+
+    if (!process_copy_in(&box, lprc, sizeof(box))) {
+        return 0;
+    }
+
+    return g32_CreateEllipticRgn(box.left, box.top, box.right, box.bottom);
+}
+
+/* Corners with no width or no height leave the whole rectangle, its last column and row too. */
+DWORD WINAPI g32_CreateRoundRectRgn(LONG nLeftRect, LONG nTopRect, LONG nRightRect,
+                                    LONG nBottomRect, LONG nWidthEllipse, LONG nHeightEllipse)
+{
+    RECT box = {nLeftRect, nTopRect, nRightRect, nBottomRect};
+
+    if (nWidthEllipse == 0 || nHeightEllipse == 0) {
+        return g32_CreateRectRgn(nLeftRect, nTopRect, nRightRect, nBottomRect);
+    }
+
+    return round_region(box, nWidthEllipse, nHeightEllipse);
 }
 
 /* A polygon's points as CreatePolygonRgn reads them, kept off the kernel's stack. */

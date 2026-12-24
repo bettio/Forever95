@@ -200,7 +200,13 @@ extern "C" {
     X(GetEnhMetaFileW, 4, 256)                                                                     \
     X(PlayEnhMetaFile, 12, 335)                                                                    \
     X(SetWinMetaFileBits, 16, 411)                                                                 \
-    X(AnimatePalette, 16, 110)
+    X(AnimatePalette, 16, 110)                                                                     \
+    X(CreateDiscardableBitmap, 12, 143)                                                            \
+    X(CreateDIBPatternBrush, 8, 139)                                                               \
+    X(CreateEllipticRgnIndirect, 4, 145)                                                           \
+    X(CreatePenIndirect, 4, 161)                                                                   \
+    X(CreateRoundRectRgn, 24, 166)                                                                 \
+    X(DeviceCapabilitiesExA, 24, 178)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

@@ -18995,6 +18995,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # What a program of Windows 3.1's time asks of GDI32 beside the newer
+    # calls: round corners, a pen and a region from structures, a brush from a
+    # global block; each answer checked in the fixture.
+    forever95_build_pe_fixture(
+        NAME app_gui_shape_calls
+        SOURCE app_gui_shape_calls.c
+        DEF kernel32_shape_calls.def
+        LIBRARIES user32_dc.def gdi32_shape_calls.def
+        PROFILE minimal
+        GUI
+        INCLUDES "${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+        OUT_VARIABLE gui_shape_calls_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.shape_calls
+        SUITE w95t.run
+        APP "${gui_shape_calls_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "APP_STDOUT: 43 answers, 0 others"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # A DC's state as a program changes and keeps it (F3, Q36RGN's savedc and
     # origin): SaveDC's levels, the two origins, and SetROP2's mixes drawn.
     forever95_build_pe_fixture(
@@ -21121,6 +21149,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: close: at once yes"
             "APP_STDOUT: close: box gone yes"
             "APP_STDOUT: close: answer 2 yes"
+            "APP_STDOUT: language: sender ended yes"
+            "APP_STDOUT: language: box gone yes"
+            "APP_STDOUT: language: answer 2 yes"
             "APP_STDOUT: ended: sender ended yes"
             "APP_STDOUT: ended: at once yes"
             "APP_STDOUT: ended: box gone yes"

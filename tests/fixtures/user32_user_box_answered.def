@@ -6,6 +6,7 @@ EndDialog@8
 FindWindowA@8
 IsWindow@4
 MessageBoxA@16
+MessageBoxExA@20
 PostMessageA@16
 SendMessageA@16
 SetWindowLongA@12

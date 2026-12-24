@@ -1036,3 +1036,12 @@ LONG WINAPI u32_MessageBoxA(DWORD hWnd, const char *lpText, const char *lpCaptio
 
     return (LONG) answer;
 }
+
+/* The language changes nothing: the boxes have the system's own words (PROVISIONAL). */
+LONG WINAPI u32_MessageBoxExA(DWORD hWnd, const char *lpText, const char *lpCaption, DWORD uType,
+                              DWORD wLanguageId)
+{
+    (void) wLanguageId;
+
+    return u32_MessageBoxA(hWnd, lpText, lpCaption, uType);
+}

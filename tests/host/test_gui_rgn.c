@@ -419,6 +419,50 @@ static void test_rules(void)
                 gui_rgn_combine(&out, &a, &b, GUI_RGN_AND) && gui_rgn_equal(&out, &a));
 }
 
+/*
+ * A box with round corners is four ellipses, one at each corner, joined by the
+ * two bars between them; an ellipse leaves its own last column and row out.
+ */
+static void test_round_corners(void)
+{
+    static const RECT corners[4] = {
+        {3, 5, 24, 22},
+        {60, 5, 81, 22},
+        {3, 50, 24, 67},
+        {60, 50, 81, 67},
+    };
+    const RECT box = rect_of(3, 5, 81, 67);
+    GuiRgn round;
+    GuiRgn joined;
+    GuiRgn part;
+    GuiRgn next;
+
+    make_rect(&joined, storage_a, rect_of(3, 13, 80, 58));
+    make_rect(&part, storage_b, rect_of(13, 5, 70, 66));
+    gui_rgn_init(&next, storage_more, CAPACITY);
+    bool made = gui_rgn_combine(&next, &joined, &part, GUI_RGN_OR);
+
+    for (uint32_t index = 0; index < 4; index++) {
+        made = made && gui_rgn_set_ellipse(&part, corners[index]) &&
+               gui_rgn_combine(&joined, &next, &part, GUI_RGN_OR) &&
+               gui_rgn_combine(&next, &joined, &joined, GUI_RGN_AND);
+    }
+    gui_rgn_init(&round, storage_out, CAPACITY);
+    host_expect("round corners are four ellipses joined",
+                made && gui_rgn_set_round_rect(&round, box, 20, 16) &&
+                    gui_rgn_equal(&round, &next) && round.count > 4);
+    host_expect("round corners given backwards",
+                gui_rgn_set_round_rect(&part, rect_of(81, 67, 3, 5), 20, 16) &&
+                    gui_rgn_equal(&part, &round));
+
+    host_expect("corners larger than the box are an ellipse",
+                gui_rgn_set_round_rect(&round, box, 500, 400) && gui_rgn_set_ellipse(&part, box) &&
+                    gui_rgn_equal(&round, &part));
+    host_expect("a round corner a pixel wide leaves the box square",
+                gui_rgn_set_round_rect(&round, box, 1, 16) && round.count == 1 &&
+                    same_rect(round.rects[0], rect_of(3, 5, 80, 66)));
+}
+
 void test_gui_rgn(void)
 {
     host_expect("Q36RGN's trace is readable", load_trace());
@@ -428,6 +472,7 @@ void test_gui_rgn(void)
 
     test_creation();
     test_combinations();
+    test_round_corners();
     test_self_and_tests();
     test_update_regions();
     test_window_region();

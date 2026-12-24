@@ -77,6 +77,23 @@ DWORD WINAPI g32_CreatePen(LONG fnPenStyle, LONG nWidth, DWORD crColor)
     return pen;
 }
 
+/* LOGPEN's width is a POINT, whose y says nothing; a pen that cannot be read is none. */
+DWORD WINAPI g32_CreatePenIndirect(const void *lplgpn)
+{
+    struct
+    {
+        DWORD style;
+        POINT width;
+        DWORD color;
+    } given;
+
+    if (!process_copy_in(&given, lplgpn, sizeof(given))) {
+        return 0;
+    }
+
+    return g32_CreatePen((LONG) given.style, given.width.x, given.color);
+}
+
 /* ExtCreatePen's style bits. */
 #define PS_STYLE_MASK 0x0000000FU
 #define PS_TYPE_MASK 0x000F0000U
@@ -592,6 +609,11 @@ static DWORD global_dib_brush(DWORD block, DWORD usage)
     }
 
     return brush;
+}
+
+DWORD WINAPI g32_CreateDIBPatternBrush(DWORD hglbDIBPacked, DWORD fuColorSpec)
+{
+    return global_dib_brush(hglbDIBPacked, fuColorSpec);
 }
 
 /* LOGBRUSH's styles that make a brush of another. */

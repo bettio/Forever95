@@ -1126,7 +1126,8 @@ void user32_region_with_call(uint32_t region, bool with);
 GuiRgn *user32_region(uint32_t region);
 uint32_t user32_regions_held(void);
 bool user32_region_set_rect(uint32_t region, RECT rect);
-bool user32_region_set_ellipse(uint32_t region, RECT box);
+bool user32_region_set_round_rect(uint32_t region, RECT box, int32_t corner_width,
+                                  int32_t corner_height);
 
 /* CombineRgn's work; @p out may be @p a or @p b, and @p b is not read for GUI_RGN_COPY. */
 bool user32_region_combine(uint32_t out, uint32_t a, uint32_t b, uint32_t mode);

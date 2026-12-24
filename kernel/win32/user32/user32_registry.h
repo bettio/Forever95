@@ -366,7 +366,8 @@ extern "C" {
     X(CreateDialogParamW, 20, 75)                                                                  \
     X(SetWindowRgn, 12, 513)                                                                       \
     X(GetWindowRgn, 8, 306)                                                                        \
-    X(DrawCaptionTempA, 28, 154)
+    X(DrawCaptionTempA, 28, 154)                                                                   \
+    X(MessageBoxExA, 20, 388)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

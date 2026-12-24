@@ -112,7 +112,7 @@ static void test_valid_image(void)
  * Windows 95's MSACM32 imports, then the two a program asks of a socket's
  * handle, GetOverlappedResult first.
  */
-#define K32_IMAGE_SHA256 "b67147b7c6056959d4810ae158dc4bded3612dfdcbb1dca6c7ad00eb4fcc3d0b"
+#define K32_IMAGE_SHA256 "4c98d1b7a47a1f5fd1fd1f8f9c1a76e9a68cb346eee6febf4505ee26a94e4239"
 
 static void test_bytes_pinned(void)
 {

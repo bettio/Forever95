@@ -11,6 +11,7 @@ GlobalFlags@4
 GlobalHandle@4
 LocalAlloc@8
 LocalFree@4
+LocalHandle@4
 LocalReAlloc@12
 LocalLock@4
 LocalUnlock@4

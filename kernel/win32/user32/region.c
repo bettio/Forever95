@@ -281,12 +281,13 @@ bool user32_region_set_rect(uint32_t region, RECT rect)
     return body != NULL && gui_rgn_set_rect(&body->rgn, rect);
 }
 
-bool user32_region_set_ellipse(uint32_t region, RECT box)
+bool user32_region_set_round_rect(uint32_t region, RECT box, int32_t corner_width,
+                                  int32_t corner_height)
 {
     RegionBody *body = body_of(region);
 
     return body != NULL && reserve(body, gui_rgn_ellipse_rows(box)) &&
-           gui_rgn_set_ellipse(&body->rgn, box);
+           gui_rgn_set_round_rect(&body->rgn, box, corner_width, corner_height);
 }
 
 bool user32_region_combine(uint32_t out, uint32_t a, uint32_t b, uint32_t mode)

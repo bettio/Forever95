@@ -1204,6 +1204,12 @@ DWORD WINAPI g32_CreateCompatibleBitmap(DWORD hdc, LONG nWidth, LONG nHeight)
     return made;
 }
 
+/* Windows 95 discards none: it makes a compatible one. */
+DWORD WINAPI g32_CreateDiscardableBitmap(DWORD hdc, LONG nWidth, LONG nHeight)
+{
+    return g32_CreateCompatibleBitmap(hdc, nWidth, nHeight);
+}
+
 /* Rows of a DDB, WORD-aligned and top row first, written over its pixels. */
 static void ddb_store(uint32_t handle, const GuiGdiBitmapInfo *info, const uint8_t *bits,
                       uint32_t stride, uint32_t bytes)

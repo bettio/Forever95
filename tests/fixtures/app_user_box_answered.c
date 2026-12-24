@@ -9,7 +9,7 @@
  *
  * Boxes ended by a message that another thread sends them, with nothing else
  * coming to wake their loops: a message box by its button's WM_COMMAND and by
- * WM_CLOSE; a dialog by its procedure, whose answer the sender still gets,
+ * WM_CLOSE, one asked for in a language too; a dialog by its procedure, whose answer the sender still gets,
  * and one that its procedure destroys instead.
  */
 
@@ -25,6 +25,12 @@
 #define MB_OKCANCEL 0x00000001U
 #define IDOK 1
 #define DWL_MSGRESULT 0
+#define LANGUAGE_GERMAN 0x0407U
+
+/* The box that is put up. */
+#define MESSAGE_BOX 0
+#define DIALOG 1
+#define MESSAGE_BOX_IN_GERMAN 2
 
 #define BOX_TITLE "answered"
 #define END_IT 7U
@@ -82,6 +88,9 @@ __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClass, const cha
 __declspec(dllimport) int __stdcall IsWindow(void *hWnd);
 __declspec(dllimport) int __stdcall MessageBoxA(void *hWnd, const char *lpText,
                                                 const char *lpCaption, unsigned int uType);
+__declspec(dllimport) int __stdcall MessageBoxExA(void *hWnd, const char *lpText,
+                                                  const char *lpCaption, unsigned int uType,
+                                                  unsigned short wLanguageId);
 __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
                                                  long lParam);
 __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg,
@@ -146,15 +155,17 @@ static void report(const char *name, const char *what, int right)
 }
 
 /* Runs a box while the other thread sends to it; says what came of both. */
-static int run(const char *name, Sending *sending, int as_dialog)
+static int run(const char *name, Sending *sending, int kind)
 {
     static const Template template = {WS_POPUP | WS_VISIBLE, 0, 0, 20, 20, 100, 50, 0, 0, 0, 0};
     unsigned long tid;
     void *thread = CreateThread(0, 0, send_to_box, sending, 0, &tid);
     int answer;
 
-    if (as_dialog) {
+    if (kind == DIALOG) {
         answer = DialogBoxIndirectParamA(GetModuleHandleA(0), &template, 0, dialog_procedure, 0);
+    } else if (kind == MESSAGE_BOX_IN_GERMAN) {
+        answer = MessageBoxExA(0, "Yes?", BOX_TITLE, MB_OKCANCEL, LANGUAGE_GERMAN);
     } else {
         answer = MessageBoxA(0, "Yes?", BOX_TITLE, MB_OKCANCEL);
     }
@@ -178,11 +189,13 @@ void mainCRTStartup(void)
     output = GetStdHandle(STD_OUTPUT_HANDLE);
     over = CreateEventA(0, 0, 0, 0);
 
-    report("command:", " answer 1 ", run("command:", &ok, 0) == 1);
-    report("close:", " answer 2 ", run("close:", &closed, 0) == 2);
-    report("ended:", " answer 7 ", run("ended:", &ended, 1) == 7);
+    report("command:", " answer 1 ", run("command:", &ok, MESSAGE_BOX) == 1);
+    report("close:", " answer 2 ", run("close:", &closed, MESSAGE_BOX) == 2);
+    /* A Cancel button to close by, so the box's type has come through. */
+    report("language:", " answer 2 ", run("language:", &closed, MESSAGE_BOX_IN_GERMAN) == 2);
+    report("ended:", " answer 7 ", run("ended:", &ended, DIALOG) == 7);
     report("ended:", " sender told ", ended.answer == SENDER_ANSWER);
-    (void) run("destroyed:", &destroyed, 1);
+    (void) run("destroyed:", &destroyed, DIALOG);
 
     ExitProcess(0);
 }

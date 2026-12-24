@@ -330,7 +330,13 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(GetEnhMetaFileW)                                                                             \
     X(PlayEnhMetaFile)                                                                             \
     X(SetWinMetaFileBits)                                                                          \
-    X(AnimatePalette)
+    X(AnimatePalette)                                                                              \
+    X(CreateDiscardableBitmap)                                                                     \
+    X(CreateDIBPatternBrush)                                                                       \
+    X(CreateEllipticRgnIndirect)                                                                   \
+    X(CreatePenIndirect)                                                                           \
+    X(CreateRoundRectRgn)                                                                          \
+    X(DeviceCapabilitiesExA)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -353,6 +359,7 @@ BOOL WINAPI g32_Rectangle(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightR
 BOOL WINAPI g32_Ellipse(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect,
                         LONG nBottomRect);
 DWORD WINAPI g32_CreatePen(LONG fnPenStyle, LONG nWidth, DWORD crColor);
+DWORD WINAPI g32_CreatePenIndirect(const void *lplgpn);
 DWORD WINAPI g32_CreateSolidBrush(DWORD crColor);
 DWORD WINAPI g32_SelectObject(DWORD hdc, DWORD hgdiobj);
 DWORD WINAPI g32_DeleteObject(DWORD hObject);
@@ -391,6 +398,7 @@ LONG WINAPI g32_SetAbortProc(DWORD hdc, DWORD lpAbortProc);
 LONG WINAPI g32_GetObjectA(DWORD hgdiobj, LONG cbBuffer, void *lpvObject);
 DWORD WINAPI g32_CreateCompatibleDC(DWORD hdc);
 DWORD WINAPI g32_CreateCompatibleBitmap(DWORD hdc, LONG nWidth, LONG nHeight);
+DWORD WINAPI g32_CreateDiscardableBitmap(DWORD hdc, LONG nWidth, LONG nHeight);
 DWORD WINAPI g32_CreateBitmap(LONG nWidth, LONG nHeight, DWORD cPlanes, DWORD cBitsPerPel,
                               const void *lpvBits);
 DWORD WINAPI g32_CreateBitmapIndirect(const BITMAP *lpbm);
@@ -495,6 +503,7 @@ DWORD WINAPI g32_CreatePatternBrush(DWORD hbmp);
 DWORD WINAPI g32_CreateHatchBrush(LONG fnStyle, DWORD clrref);
 DWORD WINAPI g32_CreateBrushIndirect(const void *lplb);
 DWORD WINAPI g32_CreateDIBPatternBrushPt(const void *lpPackedDIB, DWORD iUsage);
+DWORD WINAPI g32_CreateDIBPatternBrush(DWORD hglbDIBPacked, DWORD fuColorSpec);
 BOOL WINAPI g32_SetBrushOrgEx(DWORD hdc, LONG nXOrg, LONG nYOrg, POINT *lppt);
 BOOL WINAPI g32_GetBrushOrgEx(DWORD hdc, POINT *lppt);
 BOOL WINAPI g32_UnrealizeObject(DWORD hgdiobj);
@@ -525,6 +534,9 @@ DWORD WINAPI g32_CreateRectRgn(LONG nLeftRect, LONG nTopRect, LONG nRightRect, L
 DWORD WINAPI g32_CreateRectRgnIndirect(const RECT *lprc);
 DWORD WINAPI g32_CreateEllipticRgn(LONG nLeftRect, LONG nTopRect, LONG nRightRect,
                                    LONG nBottomRect);
+DWORD WINAPI g32_CreateEllipticRgnIndirect(const RECT *lprc);
+DWORD WINAPI g32_CreateRoundRectRgn(LONG nLeftRect, LONG nTopRect, LONG nRightRect,
+                                    LONG nBottomRect, LONG nWidthEllipse, LONG nHeightEllipse);
 LONG WINAPI g32_CombineRgn(DWORD hrgnDest, DWORD hrgnSrc1, DWORD hrgnSrc2, LONG fnCombineMode);
 LONG WINAPI g32_GetRgnBox(DWORD hrgn, RECT *lprc);
 DWORD WINAPI g32_GetRegionData(DWORD hrgn, DWORD dwCount, void *lpRgnData);
@@ -561,9 +573,12 @@ LONG WINAPI g32_EnumFontFamiliesA(DWORD hdc, const char *lpszFamily, DWORD lpEnu
  * The names Windows 95's GDI32 exports only as failing stubs, listed as
  * USER32's are (USER32_W95_STUBS in user32.h).
  */
-#define GDI32_W95_STUBS(X) X(GetEnhMetaFileW, 1, 0)
+#define GDI32_W95_STUBS(X)                                                                         \
+    X(GetEnhMetaFileW, 1, 0)                                                                       \
+    X(DeviceCapabilitiesExA, 6, 0)
 
 #define G32_W95_STUB_PARAMS_1 DWORD
+#define G32_W95_STUB_PARAMS_6 DWORD, DWORD, DWORD, DWORD, DWORD, DWORD
 
 #define GDI32_DECLARE_W95_STUB(name, dwords, answer)                                               \
     DWORD WINAPI g32_##name(G32_W95_STUB_PARAMS_##dwords);

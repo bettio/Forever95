@@ -634,6 +634,8 @@ SIZE_T WINAPI k32_LocalSize(DWORD hMem);
 
 UINT WINAPI k32_LocalFlags(DWORD hMem);
 
+DWORD WINAPI k32_LocalHandle(const void *pMem);
+
 int WINAPI k32_MultiByteToWideChar(UINT CodePage, DWORD dwFlags, const char *lpMultiByteStr,
                                    int cbMultiByte, WCHAR *lpWideCharStr, int cchWideChar);
 

@@ -40,6 +40,7 @@ __declspec(dllimport) unsigned int __stdcall GlobalFlags(void *hMem);
 __declspec(dllimport) void *__stdcall GlobalHandle(const void *pMem);
 __declspec(dllimport) void *__stdcall LocalAlloc(unsigned int uFlags, unsigned long uBytes);
 __declspec(dllimport) void *__stdcall LocalFree(void *hMem);
+__declspec(dllimport) void *__stdcall LocalHandle(const void *pMem);
 __declspec(dllimport) void *__stdcall LocalReAlloc(void *hMem, unsigned long uBytes,
                                                    unsigned int uFlags);
 __declspec(dllimport) void *__stdcall LocalLock(void *hMem);
@@ -305,7 +306,8 @@ static int check_local(void)
     CALL(reused = LocalAlloc(LMEM_MOVEABLE, 64));
     CALL(pointer = (unsigned char *) LocalLock(reused));
     ok = ok && reused == moveable && pointer != 0 && LocalFlags(reused) == 1 &&
-         GlobalFlags(reused) == 1 && GlobalLock(reused) == pointer && LocalFlags(reused) == 2;
+         GlobalFlags(reused) == 1 && GlobalLock(reused) == pointer && LocalFlags(reused) == 2 &&
+         LocalHandle(pointer) == reused && LocalHandle(local) == local;
     CALL(GlobalUnlock(reused));
     CALL(LocalUnlock(reused));
 

@@ -80,6 +80,16 @@ uint32_t gui_rgn_ellipse_rows(RECT box);
 bool gui_rgn_set_ellipse(GuiRgn *rgn, RECT box);
 
 /**
+ * @brief Make the region CreateRoundRectRgn's: @p box with the four quarters
+ *        of an ellipse of @p corner_width by @p corner_height at its corners
+ *
+ * The ellipse is no larger than the box, and needs gui_rgn_ellipse_rows.
+ *
+ * @return False when the rows do not fit, the region then empty
+ */
+bool gui_rgn_set_round_rect(GuiRgn *rgn, RECT box, int32_t corner_width, int32_t corner_height);
+
+/**
  * @brief Combine two regions into a third, as CombineRgn does
  *
  * @param out Must be neither @p a nor @p b

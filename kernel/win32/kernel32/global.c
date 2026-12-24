@@ -178,6 +178,11 @@ DWORD WINAPI k32_GlobalHandle(const void *pMem)
     return handle;
 }
 
+DWORD WINAPI k32_LocalHandle(const void *pMem)
+{
+    return k32_GlobalHandle(pMem);
+}
+
 DWORD WINAPI k32_LocalAlloc(UINT uFlags, SIZE_T uBytes)
 {
     return k32_GlobalAlloc(uFlags, uBytes);
