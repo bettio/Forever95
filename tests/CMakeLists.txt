@@ -27406,6 +27406,16 @@ set_tests_properties(tools.brand_art PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "brand_art: PASS")
 
+# The ribbon drawn from its master at two sizes: twice as wide as high, its
+# colours in their order, ink around them, and the ground outside and in both
+# loops; a drawing that is not the master's kind is refused.
+add_test(NAME tools.ribbon_bitmap
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_ribbon_bitmap.py"
+            "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_SOURCE_DIR}/branding/svg/forever95.svg")
+set_tests_properties(tools.ribbon_bitmap PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "ribbon_bitmap: PASS")
+
 # What Forever95 is, in the same words wherever it says so.
 add_test(NAME tools.brand_words
     COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_brand_words.py"
