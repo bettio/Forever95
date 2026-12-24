@@ -10,3 +10,4 @@ ReleaseDC@8
 SendMessageA@16
 UpdateWindow@4
 WaitForInputIdle@8
+GetWindowRect@8

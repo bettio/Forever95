@@ -2754,8 +2754,9 @@ static void name_folder(Folder *folder)
     SHGetFileInfoA(folder->path, 0, &info, sizeof(info), SHGFI_DISPLAYNAME);
     lstrcpynA(folder->shown, info.szDisplayName[0] != '\0' ? info.szDisplayName : folder->path,
               MAX_PATH);
-    folder->big_icon = shell_icon_take(folder->path, 0, 0, FALSE);
-    folder->small_icon = shell_icon_take(folder->path, 0, 0, TRUE);
+    /* The open folder's, as a window of Windows 95's shows itself (Q100FLIN). */
+    folder->big_icon = shell_icon_take_open(folder->path, FALSE);
+    folder->small_icon = shell_icon_take_open(folder->path, TRUE);
 }
 
 HWND folder_window_make(HINSTANCE instance, const FolderOpen *open)

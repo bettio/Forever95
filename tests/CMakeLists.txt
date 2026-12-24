@@ -25920,10 +25920,17 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:")
 
     # A folder window's pictures (ADR-637), counted by the icons the machine
-    # has left: one for each of 120 icon files, one for ten texts and four for
-    # the window's own bars, as many after five refreshes and in Details, where
+    # has left: one for each of 120 icon files, one for ten texts and five for
+    # the window and its bars, as many after five refreshes and in Details, where
     # each file shows its small one, and none once the window is closed; with
-    # room for forty, a document's for the files that get none.
+    # room for forty, a document's for the files that get none. The window's
+    # own is the open folder.
+    set(folder_caption "")
+    if(NOT FOREVER95_WIN95_ASSETS)
+        shown_rows(folder_open folder_open)
+        string(REPLACE "." "o" folder_open_small "${folder_open_small}")
+        set(folder_caption "APP_STDOUT: caption${folder_open_small}\r")
+    endif()
     forever95_build_pe_fixture(
         NAME app_gui_folder_icons
         SOURCE app_gui_folder_icons.c
@@ -25943,12 +25950,13 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         TIMEOUT 120
         LABELS "gui;component"
         EXPECT
-            "APP_STDOUT: open 125\r"
+            "APP_STDOUT: open 126\r"
             "APP_STDOUT: large ...##########################...\r"
-            "APP_STDOUT: read again five times 125\r"
-            "APP_STDOUT: in details 125\r"
+            ${folder_caption}
+            "APP_STDOUT: read again five times 126\r"
+            "APP_STDOUT: in details 126\r"
             "APP_STDOUT: small .....######.....\r"
-            "APP_STDOUT: in large icons again 125\r"
+            "APP_STDOUT: in large icons again 126\r"
             "APP_STDOUT: closed 0\r"
             "APP_STDOUT: the first .....######.....\r"
             "APP_STDOUT: the last ..ooooooooooo#..\r"

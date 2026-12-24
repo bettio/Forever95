@@ -57,11 +57,13 @@ HICON shell_icon_own(int number, BOOL small)
 }
 
 /*
- * What a picture is one of: the place SHELL32 names for a folder or a drive;
- * all the files of a type that has one picture; or a file alone, as it was
- * last written, so that a program replaced by another shows the other's.
+ * What a picture is one of: the place SHELL32 names for a folder, open or
+ * not, or a drive; all the files of a type that has one picture; or a file
+ * alone, as it was last written, so that a program replaced by another shows
+ * the other's.
  */
-static void name_picture(const char *path, const FILETIME *written, DWORD size, char *out)
+static void name_picture(const char *path, const FILETIME *written, DWORD size, UINT open,
+                         char *out)
 {
     const char *extension = type_icon_extension(path);
 
@@ -70,7 +72,7 @@ static void name_picture(const char *path, const FILETIME *written, DWORD size, 
 
         where.szDisplayName[0] = '\0';
         where.iIcon = 0;
-        SHGetFileInfoA(path, 0, &where, sizeof(where), SHGFI_ICONLOCATION);
+        SHGetFileInfoA(path, 0, &where, sizeof(where), SHGFI_ICONLOCATION | open);
         wsprintfA(out, "%s|%d", where.szDisplayName[0] != '\0' ? where.szDisplayName : path,
                   where.iIcon);
     } else if (type_icon_shared(extension)) {
@@ -163,9 +165,18 @@ HICON shell_icon_take(const char *path, const FILETIME *written, DWORD size, BOO
 {
     char name[PICTURE_NAME_SIZE];
 
-    name_picture(path, written, size, name);
+    name_picture(path, written, size, 0, name);
 
     return take(name, path, 0, 0, small != 0);
+}
+
+HICON shell_icon_take_open(const char *path, BOOL small)
+{
+    char name[PICTURE_NAME_SIZE];
+
+    name_picture(path, 0, 0, SHGFI_OPENICON, name);
+
+    return take(name, path, 0, SHGFI_OPENICON, small != 0);
 }
 
 HICON shell_icon_take_type(const char *path, BOOL small)

@@ -122,6 +122,19 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
 /* What is left for the folder window when almost every icon is taken. */
 #define ICONS_LEFT 40
 #define WHITE 0x00FFFFFFUL
+/* The icon in a sizing window's caption, from the window's corner. */
+#define CAPTION_ICON_X 6
+#define CAPTION_ICON_Y 5
+
+typedef struct
+{
+    long left;
+    long top;
+    long right;
+    long bottom;
+} RECT;
+
+__declspec(dllimport) int __stdcall GetWindowRect(void *hWnd, RECT *lpRect);
 
 void mainCRTStartup(void);
 
@@ -347,6 +360,27 @@ static void put_row(const char *what, void *list, unsigned int item, int side)
     ReleaseDC(list, dc);
 }
 
+/* Two rows of the icon in the window's caption: '#' black, 'o' another colour. */
+static void put_caption_icon(void *window)
+{
+    RECT frame;
+    void *screen = GetDC(0);
+
+    GetWindowRect(window, &frame);
+    put("caption");
+    for (int row = 6; row <= 14; row += 8) {
+        put(" ");
+        for (int x = 0; x < 16; x++) {
+            put(GetPixel(screen, (int) frame.left + CAPTION_ICON_X + x,
+                         (int) frame.top + CAPTION_ICON_Y + row) == 0
+                    ? "#"
+                    : "o");
+        }
+    }
+    end_line();
+    ReleaseDC(0, screen);
+}
+
 static void look(void)
 {
     void *window = open_folder();
@@ -365,6 +399,7 @@ static void look(void)
     list = list_of(window);
     finding("open", before - room());
     put_row("large", list, 0, 32);
+    put_caption_icon(window);
     for (int time = 0; time < 5; time++) {
         SendMessageA(list, WM_KEYDOWN, VK_F5, 0);
     }
