@@ -201,6 +201,8 @@ static void begin(void *unused)
     tcp_keepinit = CALL_SECONDS * PR_SLOWHZ;
     /* Every connection begins as a copy of one that was made before. */
     tcp_tcpcb_template();
+    /* Who sends little by little waits for each piece to be acknowledged before the next. */
+    tcp_ack_on_push = 1;
 
     rump_schedule();
     keep_what_waits();

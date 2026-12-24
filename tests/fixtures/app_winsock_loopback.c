@@ -43,6 +43,8 @@ __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 #define COMMON_DATAGRAM 32768
 #define LARGEST_DATAGRAM 65507
 #define CALLERS 20U
+/* A fifth of a second for each would be far too long. */
+#define SINGLE_BYTES 100
 /* More than a program can have handles. */
 #define SOCKETS_MAX 256U
 
@@ -218,6 +220,26 @@ static int check_stream(void)
     return close_two(called, listening) && caller.result && right;
 }
 
+/*
+ * Bytes one by one: the next is not sent before the one before is acknowledged,
+ * and who receives it may not wait with that for something to send.
+ */
+static int pass_one_by_one(void)
+{
+    SOCKET one;
+    SOCKET other;
+    char got;
+    int right = pair(&one, &other);
+    unsigned long began = GetTickCount();
+
+    for (int i = 0; i < SINGLE_BYTES; i++) {
+        right = send(one, much + i, 1, 0) == 1 && recv(other, &got, 1, 0) == 1 && got == much[i] &&
+                right;
+    }
+
+    return close_two(one, other) && took(began, 0) && right;
+}
+
 /* One send of more than fits anywhere, which comes back once all of it went. */
 static int check_much(void)
 {
@@ -231,7 +253,8 @@ static int check_much(void)
     right = drain(other, received, MUCH) == MUCH && app_bytes_equal(received, much, MUCH) && right;
     finish(sender.thread);
 
-    return close_two(sender.socket, other) && sender.result == (int) MUCH && right;
+    return close_two(sender.socket, other) && sender.result == (int) MUCH && pass_one_by_one() &&
+           right;
 }
 
 /* Whether a datagram comes whole, and says who sent it. */
