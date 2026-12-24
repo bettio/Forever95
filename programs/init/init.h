@@ -160,6 +160,17 @@ void remount_drives(void);
 void supervise_start(void);
 
 /**
+ * @brief init_restart, for one of init's threads at a time; after supervise_start()
+ */
+DWORD restart_component(const char *name);
+
+/**
+ * @brief Where the boot left no network, start one for this PC alone once a
+ *        program wants it (ADR-706)
+ */
+void network_start(void);
+
+/**
  * @brief Load the registry kept on C:, when C: is mounted and has a
  *        C:\WINDOWS, and keep it there from now on (ADR-192)
  */

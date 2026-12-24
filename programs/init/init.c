@@ -11,7 +11,8 @@
 /*
  * INIT.EXE, the first program the runtime kernel starts when the boot holds
  * it (ADR-174). It mounts the drives the boot's servers offer (ADR-183),
- * starts again any of the boot's components that ends (ADR-184), starts the
+ * starts again any of the boot's components that ends (ADR-184), has a network
+ * ready for a program that wants one where there is no card (ADR-706), starts the
  * shell SYSTEM.INI names, as Windows 95 started the one in its [boot]
  * section, says when the shell ends and how, and asks whether to start it
  * again or shut down, unless the shell's session was ended by ExitWindowsEx,
@@ -439,6 +440,7 @@ void mainCRTStartup(void)
     }
     keep_start();
     supervise_start();
+    network_start();
     restore_mode();
     restore_mouse();
     restore_wheel();

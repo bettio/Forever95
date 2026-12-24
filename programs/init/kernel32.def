@@ -31,3 +31,5 @@ VirtualFree@12
 InitializeCriticalSection@4
 EnterCriticalSection@4
 LeaveCriticalSection@4
+CreateEventA@16
+SetEvent@4

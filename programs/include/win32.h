@@ -1556,7 +1556,12 @@ __declspec(dllimport) DWORD WINAPI GetShortPathNameA(const char *lpszLongPath, c
                                                      DWORD cchBuffer);
 __declspec(dllimport) HANDLE WINAPI CreateEventA(void *lpEventAttributes, BOOL bManualReset,
                                                  BOOL bInitialState, const char *lpName);
+__declspec(dllimport) HANDLE WINAPI OpenEventA(DWORD dwDesiredAccess, BOOL bInheritHandle,
+                                               const char *lpName);
 __declspec(dllimport) BOOL WINAPI SetEvent(HANDLE hEvent);
+
+#define EVENT_MODIFY_STATE 0x00000002UL
+#define SYNCHRONIZE 0x00100000UL
 __declspec(dllimport) BOOL WINAPI GetDiskFreeSpaceExA(const char *lpDirectoryName,
                                                       ULARGE_INTEGER *lpFreeBytesAvailableToCaller,
                                                       ULARGE_INTEGER *lpTotalNumberOfBytes,

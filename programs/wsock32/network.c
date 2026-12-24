@@ -10,10 +10,14 @@
 
 #include "network.h"
 
+#include "network_start.h"
+
 /* About as often as Windows 95 calls a program's blocking hook (Q114HOK). */
 #define HOOK_EVERY 10UL
 /* A network with a DHCP server gives an address in less than a second, one without in ten. */
 #define FIRST_ADDRESS_WAIT 20000UL
+/* The network process is there in less than a second. */
+#define START_WAIT 20000UL
 
 static DWORD network_call(DWORD call, void *structure)
 {
@@ -47,12 +51,40 @@ static DWORD look_at(NetWaited *waited, DWORD count, DWORD milliseconds, DWORD *
     return error;
 }
 
-BOOL network_there(void)
+static BOOL network_offered(void)
 {
     NetWaited network = {.socket = 0};
     DWORD ready;
 
     return look_at(&network, 1, 0, &ready) == 0;
+}
+
+/*
+ * A PC without a network card has nothing of a network in memory until the
+ * first program wants it, and init starts it then, for programs to talk to one
+ * another (ADR-706). Without init there is none.
+ */
+BOOL network_there(void)
+{
+    if (network_offered()) {
+        return TRUE;
+    }
+
+    HANDLE wanted = OpenEventA(EVENT_MODIFY_STATE, FALSE, NETWORK_WANTED_EVENT);
+    HANDLE answered = OpenEventA(SYNCHRONIZE, FALSE, NETWORK_ANSWERED_EVENT);
+
+    if (wanted != 0 && answered != 0) {
+        SetEvent(wanted);
+        WaitForSingleObject(answered, START_WAIT);
+    }
+    if (wanted != 0) {
+        CloseHandle(wanted);
+    }
+    if (answered != 0) {
+        CloseHandle(answered);
+    }
+
+    return network_offered();
 }
 
 DWORD network_ask(NetAsk *ask)

@@ -32,6 +32,20 @@ typedef struct
 static Restarted restarted[16];
 static DWORD restarted_count;
 
+/* The kernel starts components again for one thread at a time. */
+static CRITICAL_SECTION restarting;
+
+DWORD restart_component(const char *name)
+{
+    DWORD error;
+
+    EnterCriticalSection(&restarting);
+    error = init_restart(name);
+    LeaveCriticalSection(&restarting);
+
+    return error;
+}
+
 static BOOL same_name(const char *first, const char *second)
 {
     DWORD i = 0;
@@ -94,7 +108,7 @@ static DWORD WINAPI supervise(void *unused)
         record->restarts++;
         say_name("restarting ", name, "");
 
-        DWORD error = init_restart(name);
+        DWORD error = restart_component(name);
 
         if (error != 0) {
             char line[INIT_LINE_SIZE];
@@ -114,5 +128,6 @@ void supervise_start(void)
 {
     DWORD id;
 
+    InitializeCriticalSection(&restarting);
     CloseHandle(CreateThread(0, 0, supervise, 0, 0, &id));
 }

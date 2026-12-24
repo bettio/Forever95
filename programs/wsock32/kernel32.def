@@ -14,10 +14,13 @@ InterlockedDecrement@4
 InterlockedIncrement@4
 IsBadReadPtr@8
 IsBadWritePtr@8
+OpenEventA@12
 ReadFile@20
+SetEvent@4
 SetLastError@4
 TlsAlloc@0
 TlsFree@4
 TlsGetValue@4
 TlsSetValue@8
+WaitForSingleObject@8
 lstrcpyA@8

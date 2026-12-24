@@ -27371,6 +27371,94 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # A PC without a network card (ADR-706): the driver and the network process
+    # have left, and init starts that one again, alone, for the first program
+    # that asks. Without init there is no network.
+    forever95_build_pe_fixture(
+        NAME app_winsock_no_card
+        SOURCE app_winsock_no_card.c
+        DEF kernel32_winsock_no_card.def
+        LIBRARIES wsock32_no_card.def
+        PROFILE minimal
+        INCLUDES ${net_fixture_includes}
+        OUT_VARIABLE FOREVER95_APP_WINSOCK_NO_CARD_FIXTURE)
+
+    forever95_add_runtime_test(
+        NAME winsock.no_card
+        INIT
+        SHELL "${FOREVER95_APP_WINSOCK_NO_CARD_FIXTURE}"
+        SYSTEM network
+        LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}"
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "component;dll;net;runtime;winsock;win32"
+        TIMEOUT 30
+        EXPECT
+            "COMPONENT_OUT: tcpip: no network card"
+            "INIT: a program wants the network: starting it, for this PC alone"
+            "COMPONENT: tcpip ready"
+            "APP_STDOUT: a network at first 0"
+            "APP_STDOUT: two programs 1"
+            "APP_STDOUT: outside 10051"
+            "APP_STDOUT: at once 1"
+            "APP_STDOUT: a name 1"
+            "APP_STDOUT: a network then 1"
+            "INIT: shutting down"
+            "APP_EXIT: 0"
+        REJECT
+            "INIT: this PC has no network"
+            "INIT: tcpip ended"
+            "the network stack"
+            "DLL_STUB:"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    forever95_add_runtime_test(
+        NAME winsock.no_init
+        APP "${FOREVER95_APP_WINSOCK_NO_CARD_FIXTURE}"
+        ARGS "/none"
+        SYSTEM network
+        LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}"
+        LABELS "component;dll;net;runtime;winsock;win32"
+        EXPECT
+            "COMPONENT_OUT: tcpip: no network card"
+            "APP_STDOUT: a network at first 0"
+            "APP_STDOUT: a socket 10047"
+            "APP_STDOUT: a name 11004"
+            "APP_STDOUT: a network then 0"
+            "APP_EXIT: 0"
+        REJECT
+            "COMPONENT: tcpip ready"
+            "DLL_STUB:"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # A boot with no network process, as a PC has that Setup installs: init says
+    # so once, and nobody waits for it again.
+    forever95_add_runtime_test(
+        NAME winsock.no_network
+        INIT
+        SHELL "${FOREVER95_APP_WINSOCK_NO_CARD_FIXTURE}"
+        SHELL_ARGS "/none"
+        LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}"
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LABELS "dll;net;runtime;winsock;win32"
+        EXPECT
+            "INIT: a program wants the network: starting it, for this PC alone"
+            "INIT: this PC has no network"
+            "APP_STDOUT: a network at first 0"
+            "APP_STDOUT: a socket 10047"
+            "APP_STDOUT: a name 11004"
+            "APP_STDOUT: a network then 0"
+            "INIT: shutting down"
+            "APP_EXIT: 0"
+        REJECT
+            "DLL_STUB:"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # The file HOSTS, one with odd lines (ADR-705); w95t.q114nad has a plain one.
     forever95_build_pe_fixture(
         NAME app_winsock_hosts

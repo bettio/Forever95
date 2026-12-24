@@ -31,7 +31,11 @@
 #define NOTE_RECEIVE_BUFFER 3UL
 #define NOTE_SEND_BUFFER 4UL
 
-/** @brief Whether there is a network, if only the one of this machine with itself */
+/**
+ * @brief Whether there is a network, if only the one of this machine with itself
+ *
+ * It may be started first, which takes a moment.
+ */
 BOOL network_there(void);
 
 DWORD network_ask(NetAsk *ask);
