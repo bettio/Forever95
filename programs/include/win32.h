@@ -506,6 +506,8 @@ __declspec(dllimport) int WINAPI LoadStringA(HINSTANCE hInstance, UINT uID, char
                                              int nBufferMax);
 __declspec(dllimport) LRESULT WINAPI SendMessageA(HWND hWnd, UINT Msg, WPARAM wParam,
                                                   LPARAM lParam);
+__declspec(dllimport) BOOL WINAPI SendNotifyMessageA(HWND hWnd, UINT Msg, WPARAM wParam,
+                                                     LPARAM lParam);
 __declspec(dllimport) BOOL WINAPI GetWindowRect(HWND hWnd, RECT *lpRect);
 __declspec(dllimport) BOOL WINAPI GetClientRect(HWND hWnd, RECT *lpRect);
 __declspec(dllimport) BOOL WINAPI SetWindowPos(HWND hWnd, HWND hWndInsertAfter, int X, int Y,

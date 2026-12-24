@@ -292,6 +292,7 @@
 #define GUI_VIEWS_TABS_SUITE "gui.views_tabs"
 #define GUI_DESKTOP_FILES_SUITE "gui.desktop_files"
 #define GUI_TRAY_PROTOCOL_SUITE "gui.tray_protocol"
+#define GUI_TRAY_ICONS_SUITE "gui.tray_icons"
 #define GUI_MIN_RECT_SUITE "gui.min_rect"
 #define GUI_SWITCH_KEYS_SUITE "gui.switch_keys"
 #define GUI_INPUT_IDLE_SUITE "gui.input_idle"
@@ -8826,6 +8827,23 @@ static void run_gui_taskbar_checks(const SuiteContext *context)
                       false);
 }
 
+/* Icons in the notification area of our taskbar (ADR-675). */
+static void run_gui_tray_icons_checks(const SuiteContext *context)
+{
+    static const AppCheck tray_icons_checks[] = {
+        {"tray_icons_refused", APP_TRAY_ICONS_REFUSED},
+        {"tray_icons_drawn", APP_TRAY_ICONS_DRAWN},
+        {"tray_icons_changed", APP_TRAY_ICONS_CHANGED},
+        {"tray_icons_places", APP_TRAY_ICONS_PLACES},
+        {"tray_icons_silent", APP_TRAY_ICONS_SILENT},
+        {"tray_icons_gone", APP_TRAY_ICONS_GONE},
+        {"tray_icons_inactive", APP_TRAY_ICONS_INACTIVE},
+    };
+
+    run_volume_checks(context, tray_icons_checks,
+                      sizeof(tray_icons_checks) / sizeof(tray_icons_checks[0]), 2, false);
+}
+
 /* A console program shown with CONSOLE.EXE in the boot: its console's window. */
 static void run_console_view_checks(const SuiteContext *context)
 {
@@ -16622,6 +16640,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_folder_keys_checks(context);
     } else if (strcmp(name, GUI_TASKBAR_SUITE) == 0) {
         run_gui_taskbar_checks(context);
+    } else if (strcmp(name, GUI_TRAY_ICONS_SUITE) == 0) {
+        run_gui_tray_icons_checks(context);
     } else if (strcmp(name, CONSOLE_VIEW_SUITE) == 0) {
         run_console_view_checks(context);
     } else if (strcmp(name, CONSOLE_ORIGIN_WINDOW_SUITE) == 0) {

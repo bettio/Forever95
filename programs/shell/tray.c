@@ -57,7 +57,9 @@
 #define CLOCK_INSET 1
 #define CLOCK_WIDTH (NOTIFY_WIDTH - 2)
 #define CLOCK_HEIGHT (ROW_HEIGHT - 2)
-#define NOTIFY_ICON_STEP 18
+/* The icons' top in the notification area's window: what a tip of theirs sits on (95I, tip). */
+#define NOTIFY_ICONS_TOP 3
+#define CLASS_DOUBLE_CLICKS 0x0008U
 /* The Start button's picture: the 16x16 logo, and the word 19 pixels in (pix D01). */
 #define START_PICTURE_WIDTH 45
 #define START_PICTURE_HEIGHT 16
@@ -84,6 +86,9 @@
 #define BUTTON_FRAME 2
 #define WM_ACTIVATE 0x0006U
 #define WA_INACTIVE 0
+#define WM_MOUSEACTIVATE_ID 0x0021U
+#define HTCLIENT_AREA 1
+#define MA_NOACTIVATE_ID 3
 #define WM_RBUTTONUP 0x0205U
 #define GWL_STYLE (-16)
 #define WS_MINIMIZEBOX 0x00020000UL
@@ -111,6 +116,7 @@ enum
     TOOL_NONE,
     TOOL_START,
     TOOL_BUTTON,
+    TOOL_ICON,
     TOOL_CLOCK
 };
 
@@ -129,7 +135,6 @@ enum
 static Shell *tray_shell;
 static HWND tray;
 /* The notification area's icons, which widen it. */
-static int icon_count;
 static HWND start;
 static HWND band;
 static HWND tabs;
@@ -181,12 +186,14 @@ static int tab_of(HWND window)
     return -1;
 }
 
-/* The band's buttons fill its row, or take no room at all with none (SD:15). */
+/* The band's buttons fill it, as wide as it is (95I), or take no room at all with none (SD:15). */
 static void fit_tabs(void)
 {
     int count = (int) SendMessageA(tabs, TCM_GETITEMCOUNT, 0, 0);
+    RECT room;
 
-    MoveWindow(tabs, 0, 0, count > 0 ? BAND_WIDTH : 0, count > 0 ? ROW_HEIGHT : 0, TRUE);
+    GetClientRect(band, &room);
+    MoveWindow(tabs, 0, 0, count > 0 ? room.right : 0, count > 0 ? room.bottom : 0, TRUE);
 }
 
 /*
@@ -463,7 +470,7 @@ static HWND window_of_tab(int index)
     return (HWND) item.lParam;
 }
 
-/* The tool under the pointer, and for a button which one. */
+/* The tool under the pointer, and for a button or an icon which one. */
 static int tool_at(POINT pointer, int *button)
 {
     HWND window = WindowFromPoint(pointer);
@@ -480,6 +487,11 @@ static int tool_at(POINT pointer, int *button)
         ScreenToClient(tabs, &inside);
         *button = (int) SendMessageA(tabs, TCM_HITTEST, 0, (LPARAM) &inside);
         return *button >= 0 ? TOOL_BUTTON : TOOL_NONE;
+    }
+    if (window == notify_area) {
+        ScreenToClient(notify_area, &inside);
+        *button = shell_notify_icon_at((int) inside.x, (int) inside.y);
+        return *button >= 0 ? TOOL_ICON : TOOL_NONE;
     }
 
     return TOOL_NONE;
@@ -534,6 +546,10 @@ static int tip_words(int tool, int button, char *words, int size)
     } else if (tool == TOOL_CLOCK) {
         GetDateFormatA(LOCALE_USER_DEFAULT, DATE_LONGDATE, 0, 0, words, size);
         GetWindowRect(clock, &place);
+    } else if (tool == TOOL_ICON) {
+        lstrcpynA(words, shell_notify_tip(button), size);
+        GetWindowRect(notify_area, &place);
+        place.top += NOTIFY_ICONS_TOP;
     } else {
         if (title_cut(button)) {
             GetWindowTextA(window_of_tab(button), words, size);
@@ -747,15 +763,15 @@ static int tray_wider(void)
 
 /*
  * The band, then the notification area at the bar's right with the clock at
- * the area's right: each icon widens the area 18 pixels to the left
- * (85T:30-40), a wider screen widens the band, and the band gives the room
- * up (PROVISIONAL).
+ * the area's right: the icons widen the area to the left, a wider screen
+ * widens the band, and the band and its buttons give the room up (95I).
  */
 static void lay_out(void)
 {
-    int extra = icon_count * NOTIFY_ICON_STEP;
+    int extra = shell_notify_icons_width();
 
     MoveWindow(band, BAND_X, 0, BAND_WIDTH + tray_wider() - extra, ROW_HEIGHT, TRUE);
+    fit_tabs();
     MoveWindow(notify_area, NOTIFY_X + tray_wider() - extra, 0, NOTIFY_WIDTH + extra, ROW_HEIGHT,
                TRUE);
     MoveWindow(clock, CLOCK_INSET + extra, CLOCK_INSET, CLOCK_WIDTH, CLOCK_HEIGHT, TRUE);
@@ -813,6 +829,10 @@ static LRESULT WINAPI tray_procedure(HWND hwnd, UINT message, WPARAM wparam, LPA
     if (message == WM_TIMER_ID && wparam == TIP_TIMER) {
         tip_track();
         return 0;
+    }
+    /* A press on the bar leaves the active window active (95I, d2). */
+    if (message == WM_MOUSEACTIVATE_ID && LOWORD(lparam) == HTCLIENT_AREA) {
+        return MA_NOACTIVATE_ID;
     }
     /* No button is pressed while the tray is active (SA3:40). */
     if (message == WM_ACTIVATE && LOWORD(wparam) != WA_INACTIVE) {
@@ -880,7 +900,7 @@ static HGDIOBJ make_start_picture(void)
     return picture;
 }
 
-static BOOL register_class(HINSTANCE instance, const char *name, WNDPROC procedure)
+static BOOL register_class(HINSTANCE instance, const char *name, UINT style, WNDPROC procedure)
 {
     WNDCLASSA window_class;
     char *fill = (char *) &window_class;
@@ -888,6 +908,7 @@ static BOOL register_class(HINSTANCE instance, const char *name, WNDPROC procedu
     for (unsigned index = 0; index < sizeof(window_class); index++) {
         fill[index] = 0;
     }
+    window_class.style = style;
     window_class.lpfnWndProc = procedure;
     window_class.hInstance = instance;
     window_class.hCursor = LoadCursorA(0, IDC_ARROW);
@@ -902,10 +923,10 @@ BOOL shell_tray_make(Shell *shell)
     HINSTANCE instance = shell->instance;
 
     tray_shell = shell;
-    if (!register_class(instance, "Shell_TrayWnd", tray_procedure) ||
-        !register_class(instance, "MSTaskSwWClass", band_procedure) ||
-        !register_class(instance, "TrayNotifyWnd", DefWindowProcA) ||
-        !register_class(instance, "TrayClockWClass", clock_procedure)) {
+    if (!register_class(instance, "Shell_TrayWnd", 0, tray_procedure) ||
+        !register_class(instance, "MSTaskSwWClass", 0, band_procedure) ||
+        !register_class(instance, "TrayNotifyWnd", CLASS_DOUBLE_CLICKS, shell_notify_procedure) ||
+        !register_class(instance, "TrayClockWClass", 0, clock_procedure)) {
         return FALSE;
     }
 
@@ -952,10 +973,10 @@ BOOL shell_tray_make(Shell *shell)
     return TRUE;
 }
 
-void shell_tray_icons_changed(int count)
+void shell_tray_icons_changed(void)
 {
-    icon_count = count;
     lay_out();
+    InvalidateRect(notify_area, 0, TRUE);
 }
 
 void shell_tray_end(void)

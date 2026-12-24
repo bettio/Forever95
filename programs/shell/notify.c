@@ -10,9 +10,10 @@
 
 /*
  * What the tray answers to SHELL32's Shell_NotifyIconA and SHAppBarMessage,
- * which reach it as WM_COPYDATA (ADR-217), as Explorer's tray answered run
- * 9's Q85TRAY (85T:18-60). The icons are kept by window and id; drawing them
- * in the notification area waits for a program that shows one (PROVISIONAL).
+ * which reach it as WM_COPYDATA (ADR-217), as Explorer's tray answered run 9's
+ * Q85TRAY (85T:18-60); and the notification area's icons, kept by window and
+ * id, drawn, and their programs told of the pointer over them (ADR-675), as
+ * run 11's Q95ICON (95I) saw.
  */
 
 #include "shell.h"
@@ -24,6 +25,19 @@
 #define NIM_ADD 0UL
 #define NIM_MODIFY 1UL
 #define NIM_DELETE 2UL
+#define NIF_MESSAGE 1UL
+#define NIF_ICON 2UL
+#define NIF_TIP 4UL
+/* The request's words: its message, then the program's NOTIFYICONDATAA. */
+#define WORD_MESSAGE 1
+#define WORD_SIZE 2
+#define WORD_WINDOW 3
+#define WORD_ID 4
+#define WORD_FLAGS 5
+#define WORD_CALLBACK 6
+#define WORD_ICON 7
+#define WORD_TIP 8
+#define NOTIFY_DATA_SIZE 88UL
 
 #define ABM_NEW 0UL
 #define ABM_REMOVE 1UL
@@ -36,17 +50,34 @@
 #define ABM_WINDOWPOSCHANGED 9UL
 #define ABS_ALWAYSONTOP 2UL
 
-#define ICONS_MAX 16
+#define WM_MOUSEFIRST_ID 0x0200U
+#define WM_RBUTTONUP_ID 0x0205U
+#define WM_MOUSELAST_ID 0x0209U
+
+/* The first icon's corner in the area's client, and an icon's place: a pixel more than it (95I). */
+#define ICON_X 2
+#define ICON_Y 2
+#define ICON_SIZE 16
+#define ICON_PLACE 17
+
+#define ICONS_MORE 8
 #define BARS_MAX 8
 
 typedef struct
 {
     HWND window;
     UINT id;
+    /* What its window is told of the pointer with, 0 for nothing. */
+    UINT callback;
+    /* A copy of the program's, 0 for none. */
+    HICON picture;
+    char tip[64];
 } NotifyIcon;
 
-static NotifyIcon icons[ICONS_MAX];
+/* In the order they were added, which is their order from the left. */
+static NotifyIcon *icons;
 static int icon_count;
+static int icon_room;
 static HWND bars[BARS_MAX];
 static RECT bar_places[BARS_MAX];
 
@@ -61,39 +92,194 @@ static int icon_of(HWND window, UINT id)
     return -1;
 }
 
-/* NIM_ADD 1 for a new id, 0 for one there or a cbSize of 0; MODIFY and DELETE 1 for a known id. */
+/*
+ * What a request gives an icon, as its flags say. FALSE, with nothing
+ * changed, for a picture that is no icon.
+ */
+static BOOL take_request(NotifyIcon *icon, const DWORD *words)
+{
+    DWORD flags = words[WORD_FLAGS];
+
+    if ((flags & NIF_ICON) != 0) {
+        HICON given = (HICON) words[WORD_ICON];
+        HICON copy = 0;
+
+        if (given != 0) {
+            copy = (HICON) CopyImage(given, IMAGE_ICON, ICON_SIZE, ICON_SIZE, 0);
+            if (copy == 0) {
+                return FALSE;
+            }
+        }
+        if (icon->picture != 0) {
+            DestroyIcon(icon->picture);
+        }
+        icon->picture = copy;
+    }
+    if ((flags & NIF_MESSAGE) != 0) {
+        icon->callback = words[WORD_CALLBACK];
+    }
+    if ((flags & NIF_TIP) != 0) {
+        lstrcpynA(icon->tip, (const char *) &words[WORD_TIP], sizeof(icon->tip));
+    }
+
+    return TRUE;
+}
+
+/* Room for one icon more, FALSE where there is no memory for it. */
+static BOOL grow_icons(void)
+{
+    DWORD size = (DWORD) (icon_room + ICONS_MORE) * sizeof(NotifyIcon);
+    NotifyIcon *larger;
+
+    if (icon_count < icon_room) {
+        return TRUE;
+    }
+    larger = icons == 0 ? HeapAlloc(GetProcessHeap(), 0, size)
+                        : HeapReAlloc(GetProcessHeap(), 0, icons, size);
+    if (larger == 0) {
+        return FALSE;
+    }
+    icons = larger;
+    icon_room += ICONS_MORE;
+
+    return TRUE;
+}
+
+static BOOL add_icon(HWND window, UINT id, const DWORD *words)
+{
+    NotifyIcon icon = {window, id, 0, 0, ""};
+
+    if (!grow_icons() || !take_request(&icon, words)) {
+        return FALSE;
+    }
+    icons[icon_count] = icon;
+    icon_count++;
+    shell_tray_icons_changed();
+
+    return TRUE;
+}
+
+/* The icons after it go one place to the left (95I, d2). */
+static void remove_icon(int index)
+{
+    if (icons[index].picture != 0) {
+        DestroyIcon(icons[index].picture);
+    }
+    icon_count--;
+    for (int next = index; next < icon_count; next++) {
+        icons[next] = icons[next + 1];
+    }
+    shell_tray_icons_changed();
+}
+
+/*
+ * NIM_ADD answers 1 for a new id, NIM_MODIFY and NIM_DELETE for a known one;
+ * each 0 otherwise, and for data shorter than Windows 95's or a picture that
+ * is no icon (PROVISIONAL).
+ */
 static LRESULT notify_icon(const DWORD *words)
 {
-    DWORD message = words[1];
-    DWORD size = words[2];
-    HWND window = (HWND) words[3];
-    UINT id = (UINT) words[4];
+    HWND window = (HWND) words[WORD_WINDOW];
+    UINT id = (UINT) words[WORD_ID];
     int index = icon_of(window, id);
 
-    if (message == NIM_ADD) {
-        if (size == 0 || index >= 0 || icon_count >= ICONS_MAX) {
+    if (words[WORD_SIZE] < NOTIFY_DATA_SIZE) {
+        return 0;
+    }
+    if (words[WORD_MESSAGE] == NIM_ADD) {
+        return index < 0 && add_icon(window, id, words) ? 1 : 0;
+    }
+    if (index < 0) {
+        return 0;
+    }
+    if (words[WORD_MESSAGE] == NIM_MODIFY) {
+        if (!take_request(&icons[index], words)) {
             return 0;
         }
-        icons[icon_count].window = window;
-        icons[icon_count].id = id;
-        icon_count++;
-        shell_tray_icons_changed(icon_count);
+        shell_tray_icons_changed();
         return 1;
     }
-    if (message == NIM_MODIFY) {
-        return index >= 0 ? 1 : 0;
-    }
-    if (message == NIM_DELETE) {
-        if (index < 0) {
-            return 0;
-        }
-        icons[index] = icons[icon_count - 1];
-        icon_count--;
-        shell_tray_icons_changed(icon_count);
+    if (words[WORD_MESSAGE] == NIM_DELETE) {
+        remove_icon(index);
         return 1;
     }
 
     return 0;
+}
+
+/* How much the icons widen the area: 18 pixels for the first, 17 for each after it (95I). */
+int shell_notify_icons_width(void)
+{
+    return icon_count > 0 ? icon_count * ICON_PLACE + 1 : 0;
+}
+
+/* The icon whose place a point of the area's client is in, or -1 (PROVISIONAL). */
+int shell_notify_icon_at(int x, int y)
+{
+    int index;
+
+    if (x < ICON_X || y < ICON_Y || y >= ICON_Y + ICON_PLACE) {
+        return -1;
+    }
+    index = (x - ICON_X) / ICON_PLACE;
+
+    return index < icon_count ? index : -1;
+}
+
+const char *shell_notify_tip(int index)
+{
+    return icons[index].tip;
+}
+
+/*
+ * A mouse message over an icon goes to its window as the icon's own, with its
+ * id and the mouse message (95I). An icon whose window is gone goes away then
+ * (PROVISIONAL). Whether an icon took it.
+ */
+static BOOL tell_icon(UINT message, LPARAM lparam)
+{
+    int index = shell_notify_icon_at((short) LOWORD(lparam), (short) HIWORD(lparam));
+
+    if (index < 0 || icons[index].callback == 0) {
+        return FALSE;
+    }
+    if (IsWindow(icons[index].window)) {
+        SendNotifyMessageA(icons[index].window, icons[index].callback, (WPARAM) icons[index].id,
+                           (LPARAM) message);
+    } else {
+        remove_icon(index);
+    }
+
+    return TRUE;
+}
+
+static void draw_icons(HWND area)
+{
+    PAINTSTRUCT paint;
+    HDC dc = BeginPaint(area, &paint);
+
+    for (int index = 0; index < icon_count; index++) {
+        if (icons[index].picture != 0) {
+            DrawIconEx(dc, ICON_X + index * ICON_PLACE, ICON_Y, icons[index].picture, ICON_SIZE,
+                       ICON_SIZE, 0, 0, DI_NORMAL);
+        }
+    }
+    EndPaint(area, &paint);
+}
+
+LRESULT WINAPI shell_notify_procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    if (message == WM_PAINT) {
+        draw_icons(hwnd);
+        return 0;
+    }
+    /* A right click on an icon asks its program for a menu, never the bar. */
+    if (message >= WM_MOUSEFIRST_ID && message <= WM_MOUSELAST_ID && tell_icon(message, lparam) &&
+        message == WM_RBUTTONUP_ID) {
+        return 0;
+    }
+
+    return DefWindowProcA(hwnd, message, wparam, lparam);
 }
 
 static int bar_of(HWND window)

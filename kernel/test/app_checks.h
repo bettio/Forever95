@@ -3760,6 +3760,15 @@
 #define APP_TOPMOST_BOTTOM 0x0020
 #define APP_TOPMOST_DEFERRED 0x0040
 
+/* gui.tray_icons: icons in the taskbar's notification area (ADR-675). */
+#define APP_TRAY_ICONS_REFUSED 0x0001
+#define APP_TRAY_ICONS_DRAWN 0x0002
+#define APP_TRAY_ICONS_CHANGED 0x0004
+#define APP_TRAY_ICONS_PLACES 0x0008
+#define APP_TRAY_ICONS_SILENT 0x0010
+#define APP_TRAY_ICONS_GONE 0x0020
+#define APP_TRAY_ICONS_INACTIVE 0x0040
+
 /* gui.minimize: Q41MDIB's top-level window minimized and restored (ADR-188). */
 #define APP_MINIMIZE_ORDER 0x0001
 #define APP_MINIMIZE_TOLD 0x0002

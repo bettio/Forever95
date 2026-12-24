@@ -1,0 +1,21 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+CreateWindowExA@48
+DestroyWindow@4
+PeekMessageA@20
+DispatchMessageA@4
+PostMessageA@16
+DefWindowProcA@16
+FindWindowA@8
+GetWindow@8
+GetClassNameA@12
+IsWindowVisible@4
+GetWindowRect@8
+GetForegroundWindow@0
+SetForegroundWindow@4
+mouse_event@20
+CreateIcon@28
+DestroyIcon@4
+GetDC@4
+ReleaseDC@8

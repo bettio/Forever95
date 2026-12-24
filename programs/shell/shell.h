@@ -102,7 +102,7 @@ HWND shell_desktop(void);
 /* The taskbar's windows (tray.c). */
 BOOL shell_tray_make(Shell *shell);
 void shell_tray_end(void);
-void shell_tray_icons_changed(int count);
+void shell_tray_icons_changed(void);
 /* No button pressed: the desktop is active (SV3:127). */
 void shell_tray_none_active(void);
 
@@ -111,6 +111,12 @@ RECT shell_start_rect(void);
 
 /* The tray's answers to Shell_NotifyIconA and SHAppBarMessage (notify.c). */
 LRESULT shell_tray_copydata(const COPYDATASTRUCT *copy);
+
+/* The notification area's icons (notify.c): its window's procedure, their room and their tips. */
+LRESULT WINAPI shell_notify_procedure(HWND hwnd, UINT message, WPARAM wparam, LPARAM lparam);
+int shell_notify_icons_width(void);
+int shell_notify_icon_at(int x, int y);
+const char *shell_notify_tip(int index);
 
 /* The Start menu's banner, a bitmap @p width by @p height (banner.c). */
 HGDIOBJ shell_banner_make(HINSTANCE instance, int width, int height);

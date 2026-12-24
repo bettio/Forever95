@@ -13929,6 +13929,27 @@ if(FOREVER95_GUI)
         TIMEOUT 90
         LABELS win32)
 
+    # Icons in the taskbar's notification area, one to three of them and the
+    # middle one deleted, under our shell: the places of the area, the clock,
+    # the band and its buttons, which icon answers the pointer where, what its
+    # window is told of a move, a click, a right click and a double click, and
+    # its tip (ADR-675). Replaced: the clock, WINMM.DLL's there; and the
+    # buttons' control before the first button, which has no room here.
+    forever95_add_w95t_test(Q95ICON
+        "9b023f447c8ddcbd2a3ce148fb2b3c4f33e7dcbaf8c60671ec874907f6f6a6c0"
+        SHELL
+        DISK w95t_shell
+        REPLACE "|bind|clk=mm|" "|bind|clk=tick|"
+                "|c=start|tr=-2,452,642,482|band=60,456,571,478|tabs=60,456,571,478"
+                "|c=start|tr=-2,452,642,482|band=60,456,571,478|tabs=60,456,60,456"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        MASK "(\\|case\\|c=[a-z0-9_]+\\|ds=)[0-9]+" "\\1*"
+             "(\\|cb\\|c=[a-z0-9]+\\|i=[0-9]+\\|t=)[0-9]+" "\\1*"
+             "(crc=)0x[0-9A-F]+" "\\1*"
+             "(\\|file=)[01]" "\\1*"
+        TIMEOUT 120
+        LABELS "gui;input")
+
     # An Open box with a program's own template, its static 1119 smaller than
     # the standard controls' area, the same, taller, wider and both, with
     # controls of its own past it, on its edges and inside: where each goes
@@ -25248,6 +25269,46 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: shell_button_tip PASS"
             "CHECK: shell_alt_f4 PASS"
             "CHECK: shell_asked_buttons PASS"
+            "CHECK: volume_after_run PASS"
+            "CHECK: files_closed PASS"
+            "CHECK: volumes_released PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # Icons in the taskbar's notification area as their program sees them,
+    # beside SHELL.EXE (ADR-675); Q95ICON holds where they go and what their
+    # program is told.
+    forever95_build_pe_fixture(
+        NAME app_gui_tray_icons
+        SOURCE app_gui_tray_icons.c
+        DEF kernel32_gui_tray_icons.def
+        LIBRARIES user32_gui_tray_icons.def gdi32_gui_tray_icons.def shell32_gui_tray_icons.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_tray_icons_fixture)
+    forever95_add_qemu_test(
+        NAME gui.tray_icons
+        APP "${gui_tray_icons_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${FOREVER95_SHELL_PROGRAM}" "${taskbar_disk}"
+        TIMEOUT 60
+        LABELS "gui;input;component"
+        EXPECT
+            "TEST_BEGIN: gui.tray_icons"
+            "COMPONENT: fat ready"
+            "CHECK: volume_offered PASS"
+            "CHECK: tray_icons_refused PASS"
+            "CHECK: tray_icons_drawn PASS"
+            "CHECK: tray_icons_changed PASS"
+            "CHECK: tray_icons_places PASS"
+            "CHECK: tray_icons_silent PASS"
+            "CHECK: tray_icons_gone PASS"
+            "CHECK: tray_icons_inactive PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"

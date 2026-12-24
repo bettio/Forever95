@@ -92,3 +92,6 @@ GetWindowDC@4
 ClientToScreen@8
 GetSystemMetrics@4
 PaintDesktop@4
+IsWindow@4
+SendNotifyMessageA@16
+CopyImage@20
