@@ -27934,7 +27934,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         TIMEOUT 30
         EXPECT
             "COMPONENT_OUT: fm: an OPL2 at 388h, 9 voices"
-            "SOUND: 8 parts, from"
+            "SOUND: 9 parts, from"
             "of the recording: as played"
             "CHECK: fm_offered PASS"
             "CHECK: fm_voices PASS"
@@ -27984,7 +27984,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # The driver started again under a program that plays (ADR-184): the note
     # ends with the old one, the program no longer holds the chip, and it opens
-    # and plays the new one's.
+    # and plays the new one's, which finds the chip though its timer had run out.
     forever95_add_qemu_test(
         NAME component.fm_restart
         APP "${FOREVER95_APP_FM_FIXTURE}"

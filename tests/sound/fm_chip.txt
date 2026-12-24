@@ -8,3 +8,4 @@ quiet 320               # the chip closed, its keys up
 only 400 440            # a child's note, which ends with the child
 quiet 320
 only 400 659.3          # half of it after its holder's close, until the next open
+quiet 320               # the note that waited then is not played

@@ -11,8 +11,9 @@
  * through private call 0xF0F0, as WINMM does, and the harness hears what the
  * chip played (tests/sound/fm_chip.txt): voices 1, 5 and 9 one after the
  * other and then together; silence once their keys are up; a child's note,
- * and silence once the child has ended with the key down; a note that sounds
- * on after its holder's close, and silence as the chip is opened again.
+ * and silence once the child has ended with the key down; a note in the same
+ * voice that sounds on after its holder's close, and silence as the chip is
+ * opened again, though another note waited to be played then.
  * Before the open its writes and its close are refused; while it holds the
  * chip a second open of its own and a child's are busy; more writes than
  * there is room for are taken in part, at once; writes that are not the
@@ -104,6 +105,8 @@ __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 /* The driver's ring, and how many writes the kernel copies in at a time. */
 #define RING 1024UL
 #define COPIED 64UL
+#define TONE_WRITES 9UL
+#define KEY_WRITES 2UL
 
 /* QEMU's chip, a YM3812. */
 #define VOICES 9UL
@@ -156,12 +159,15 @@ static int play(const unsigned long *writes, unsigned long count)
     return fm(FM_OP_WRITE, (unsigned long) writes, count, &taken) == FM_OK && taken == count;
 }
 
-/* @p voice a pure tone: its carrier alone heard, at once and as long as its key is down. */
-static int make_tone(unsigned long voice)
+/*
+ * What makes @p voice a pure tone: its carrier alone heard, at once and as
+ * long as its key is down.
+ */
+static void add_tone(unsigned long *writes, unsigned long voice)
 {
     unsigned long modulator = voice / 3 * 8 + voice % 3;
     unsigned long carrier = modulator + 3;
-    unsigned long writes[] = {
+    const unsigned long tone[TONE_WRITES] = {
         WRITE(0x20 + modulator, 0x21), WRITE(0x40 + modulator, 0x3F),
         WRITE(0x60 + modulator, 0xF0), WRITE(0x80 + modulator, 0x0F),
         WRITE(0x20 + carrier, 0x21),   WRITE(0x40 + carrier, 0x08),
@@ -169,17 +175,33 @@ static int make_tone(unsigned long voice)
         WRITE(0xC0 + voice, 0x01),
     };
 
-    return play(writes, sizeof(writes) / sizeof(writes[0]));
+    for (unsigned long i = 0; i < TONE_WRITES; i++) {
+        writes[i] = tone[i];
+    }
+}
+
+static int make_tone(unsigned long voice)
+{
+    unsigned long writes[TONE_WRITES];
+
+    add_tone(writes, voice);
+
+    return play(writes, TONE_WRITES);
+}
+
+static void add_key(unsigned long *writes, unsigned long voice, unsigned long note, int down)
+{
+    writes[0] = WRITE(0xA0 + voice, note & 0xFF);
+    writes[1] = WRITE(0xB0 + voice, (down ? 0x20 : 0) | BLOCK << 2 | note >> 8);
 }
 
 static int key(unsigned long voice, unsigned long note, int down)
 {
-    unsigned long writes[] = {
-        WRITE(0xA0 + voice, note & 0xFF),
-        WRITE(0xB0 + voice, (down ? 0x20 : 0) | BLOCK << 2 | note >> 8),
-    };
+    unsigned long writes[KEY_WRITES];
 
-    return play(writes, 2);
+    add_key(writes, voice, note, down);
+
+    return play(writes, KEY_WRITES);
 }
 
 /* A note of its own, let go after its time. */
@@ -279,6 +301,25 @@ static int fills_ring(void)
     return given == count;
 }
 
+/*
+ * The ring full, a whole note at its end, and the chip opened anew before the
+ * driver has come to it: a note that is not to be heard.
+ */
+static int drops_what_waits(void)
+{
+    static unsigned long writes[RING];
+    unsigned long *note = writes + RING - TONE_WRITES - KEY_WRITES;
+
+    for (unsigned long i = 0; i < RING; i++) {
+        writes[i] = WRITE(0x41, 0x3F);
+    }
+    add_tone(note, 4);
+    add_key(note + TONE_WRITES, 4, NOTE_CIS5, 1);
+
+    return play(writes, RING) && fm(FM_OP_CLOSE, 0, 0, 0) == FM_OK &&
+           fm(FM_OP_OPEN, 0, 0, 0) == FM_OK;
+}
+
 /* No memory at all, and memory that ends after the kernel's first piece. */
 static int refuses_pointers(void)
 {
@@ -348,16 +389,17 @@ static unsigned long check_chip(void)
         checks |= APP_FM_CHILD;
     }
     CALL(Sleep(300));
-    if (fm(FM_OP_OPEN, 0, 0, 0) == FM_OK && make_tone(8) && key(8, NOTE_E5, 1)) {
+    /* The voice whose key the child left down. */
+    if (fm(FM_OP_OPEN, 0, 0, 0) == FM_OK && make_tone(0) && key(0, NOTE_E5, 1)) {
         CALL(Sleep(200));
         if (fm(FM_OP_CLOSE, 0, 0, 0) == FM_OK) {
             CALL(Sleep(200));
-            if (fm(FM_OP_OPEN, 0, 0, 0) == FM_OK) {
+            if (fm(FM_OP_OPEN, 0, 0, 0) == FM_OK && drops_what_waits()) {
                 checks |= APP_FM_AGAIN;
             }
         }
     }
-    CALL(Sleep(300));
+    CALL(Sleep(400));
 
     return checks;
 }
@@ -380,9 +422,12 @@ static unsigned long check_none(void)
 static unsigned long check_restart(void)
 {
     static const unsigned long quiet[1] = {WRITE(0x41, 0x3F)};
+    /* Timer 1, by which a driver knows the chip, has run out when the next one looks. */
+    static const unsigned long timer[] = {WRITE(0x02, 0xFF), WRITE(0x04, 0x21)};
     unsigned long checks = 0;
 
-    if (fm(FM_OP_OPEN, 0, 0, 0) == FM_OK && make_tone(0) && key(0, NOTE_A4, 1)) {
+    if (fm(FM_OP_OPEN, 0, 0, 0) == FM_OK && play(timer, 2) && make_tone(0) &&
+        key(0, NOTE_A4, 1)) {
         CALL(Sleep(400));
         if (restart("fm")) {
             checks |= APP_FM_RESTARTED;
