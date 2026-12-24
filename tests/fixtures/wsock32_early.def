@@ -5,6 +5,7 @@ connect@12
 gethostbyname@4
 ioctlsocket@12
 recv@16
+select@20
 send@16
 sendto@24
 setsockopt@20

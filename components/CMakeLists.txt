@@ -692,6 +692,11 @@ forever95_build_system(
     NAME c_drive_network
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive.system" ${network_system}
     COMPONENTS "${ramdisk}" "${fat}" ${network})
+forever95_build_system(
+    NAME c_drive_network_alone
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive.system"
+           "${CMAKE_CURRENT_SOURCE_DIR}/system/network_alone.system"
+    COMPONENTS "${ramdisk}" "${fat}" "${tcpip}")
 # Drive C: on the IDE disk (ADR-194), the ATA component and the FAT server.
 forever95_build_system(
     NAME c_ide

@@ -1,0 +1,12 @@
+# Odd on purpose: winsock.hosts asks for what is in it, and what is not.
+
+127.0.0.1       localhost
+10.1.2.3	Listed	listed2 LISTED3# cut off here: listed4
+   10.1.2.4   indented
+10.1.2.5
+10.1.2.5 # nobody
+no.address badline
+10.1.2.6 first
+10.1.2.7 first second
+10.1.2.3 another
+10.1.2.8 last

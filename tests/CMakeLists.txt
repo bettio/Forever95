@@ -27317,6 +27317,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: loopback_time_limit PASS"
             "CHECK: loopback_callers PASS"
             "CHECK: loopback_hook PASS"
+            "CHECK: loopback_odd PASS"
             "CHECK: loopback_many PASS"
             "CHECK: loopback_refused PASS"
             "CHECK: loopback_names PASS"
@@ -27360,8 +27361,59 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: its own 1"
             "APP_STDOUT: a page 1"
             "APP_STDOUT: a datagram 1"
+            "APP_STDOUT: a refusal 1"
             "APP_STDOUT: cancelled 1"
             "APP_EXIT: 0"
+        REJECT
+            "the network stack"
+            "DLL_STUB:"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # The file HOSTS, one with odd lines (ADR-705); w95t.q114nad has a plain one.
+    forever95_build_pe_fixture(
+        NAME app_winsock_hosts
+        SOURCE app_winsock_hosts.c
+        DEF kernel32_winsock_hosts.def
+        LIBRARIES wsock32_hosts.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_WINSOCK_HOSTS_FIXTURE)
+    forever95_build_disk(
+        NAME winsock_hosts
+        MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/winsock_hosts.txt"
+        FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/winsock_hosts_odd.txt"
+        OUT_VARIABLE winsock_hosts_disk)
+
+    forever95_add_qemu_test(
+        NAME winsock.hosts
+        SUITE w95t.run
+        APP "${FOREVER95_APP_WINSOCK_HOSTS_FIXTURE}"
+        LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}" "${winsock_hosts_disk}"
+        SYSTEM c_drive_network_alone
+        LABELS "component;dll;net;winsock;win32"
+        TIMEOUT 20
+        EXPECT
+            "CHECK: volume_offered PASS"
+            "CHECK: network_offered PASS"
+            "APP_STDOUT: listed: 3 Listed listed2 LISTED3${FOREVER95_LF}"
+            "APP_STDOUT: LISTED2: 3 Listed listed2 LISTED3${FOREVER95_LF}"
+            "APP_STDOUT: listed3: 3 Listed listed2 LISTED3${FOREVER95_LF}"
+            "APP_STDOUT: listed4: 11002${FOREVER95_LF}"
+            "APP_STDOUT: liste: 11002${FOREVER95_LF}"
+            "APP_STDOUT: indented: 4 indented${FOREVER95_LF}"
+            "APP_STDOUT: badline: 11002${FOREVER95_LF}"
+            "APP_STDOUT: nobody: 11002${FOREVER95_LF}"
+            "APP_STDOUT: first: 6 first${FOREVER95_LF}"
+            "APP_STDOUT: second: 7 first second${FOREVER95_LF}"
+            "APP_STDOUT: last: 8 last${FOREVER95_LF}"
+            "APP_STDOUT: 10.1.2.3: 3 Listed listed2 LISTED3${FOREVER95_LF}"
+            "APP_STDOUT: 10.1.2.5: 11004${FOREVER95_LF}"
+            "APP_STDOUT: 10.1.2.8: 8 last${FOREVER95_LF}"
+            "APP_STDOUT: 255.255.255.255: 11004${FOREVER95_LF}"
+            "APP_EXIT: 0"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
         REJECT
             "the network stack"
             "DLL_STUB:"

@@ -1,0 +1,4 @@
+# The disk of winsock.hosts: a file HOSTS with odd lines in it.
+dir W95T
+dir WINDOWS
+file WINDOWS\HOSTS winsock_hosts_odd.txt

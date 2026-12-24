@@ -119,22 +119,32 @@ static BOOL has_name(Span names, const char *name, UINT length)
     return FALSE;
 }
 
+/* The address a line begins with, INADDR_NONE for a line without one, and the names behind it. */
+static DWORD take_address(Span *line)
+{
+    Span word;
+    Span names;
+    Span first;
+
+    if (!next_word(line, &word)) {
+        return INADDR_NONE;
+    }
+    names = *line;
+
+    /* An address ends where the word does, at a blank or at the end of the line. */
+    return next_word(&names, &first) ? inet_addr(word.at) : INADDR_NONE;
+}
+
 BOOL hosts_find(const char *name, DWORD address, HostAnswer *answer)
 {
     char *text = read_hosts();
     const char *at = text;
     BOOL found = FALSE;
     Span line;
+    Span word;
 
     while (!found && text != 0 && next_line(&at, &line)) {
-        Span word;
-
-        if (!next_word(&line, &word)) {
-            continue;
-        }
-
-        /* It ends where the word does: at a blank, or at the end of the line. */
-        DWORD its_address = inet_addr(word.at);
+        DWORD its_address = take_address(&line);
 
         found = its_address != INADDR_NONE &&
                 (name != 0 ? has_name(line, name, text_length(name)) : its_address == address);

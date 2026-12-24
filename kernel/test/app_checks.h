@@ -3098,6 +3098,7 @@
 #define APP_LOOPBACK_STACK_BALANCE 0x0800
 #define APP_LOOPBACK_NAMES 0x1000
 #define APP_LOOPBACK_OUTSIDE 0x2000
+#define APP_LOOPBACK_ODD 0x4000
 
 /* component.wave, one bit per check the wave device's program makes (ADR-386). */
 #define APP_WAVE_DEVICES 0x0001

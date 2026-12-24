@@ -12,6 +12,7 @@ whether the conversation is cut instead.
 """
 
 import struct
+import time
 
 FIN, SYN, RST, PSH, ACK = 0x01, 0x02, 0x04, 0x08, 0x10
 MSS = 1460
@@ -53,6 +54,8 @@ def silent(taken, fresh):
 
 
 SERVICES = {7: echo, 80: page, 81: cut, 84: silent}
+# A port nobody is at whose refusal takes as long as one from far away.
+FAR, FAR_SECONDS = 85, 0.05
 
 
 class Conversation:
@@ -104,6 +107,8 @@ class Conversations:
         if service is silent:
             return
         if service is None:
+            if ends[3] == FAR:
+                time.sleep(FAR_SECONDS)
             yield RST | ACK, 0, (sequence + 1) & 0xFFFFFFFF, b"", b""
             return
         talk = self.open[ends] = Conversation(service, sequence)

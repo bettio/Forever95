@@ -71,10 +71,11 @@ static int took(unsigned long began, unsigned long milliseconds)
     return passed + 10UL >= milliseconds && passed < milliseconds + FAR_TOO_LONG;
 }
 
+/* No two pieces of it are alike, not even those of 64 KB that one request takes. */
 static void fill_much(void)
 {
     for (unsigned int i = 0; i < MUCH; i++) {
-        much[i] = (char) (i * 7U + (i >> 8));
+        much[i] = (char) (i * 7U + (i >> 8) + (i >> 16) * 31U);
     }
 }
 
@@ -183,6 +184,17 @@ static unsigned long __stdcall send_much(void *argument)
     return 0;
 }
 
+static unsigned long __stdcall receive_all(void *argument)
+{
+    Job *job = argument;
+
+    Sleep(A_WHILE);
+    while (recv(job->socket, received, MUCH, 0) > 0) {
+    }
+
+    return 0;
+}
+
 /* accept waits for a caller, recv for what it says, and then for its end. */
 static int check_stream(void)
 {
@@ -231,8 +243,10 @@ static int thrown(SOCKET one, const SOCKADDR_IN *one_at, SOCKET other, const SOC
     unsigned long waiting = 0;
 
     app_fill(received, 0, MUCH);
+    /* Asking for no bytes takes none of it away. */
     if (sendto(one, much, length, 0, other_at, sizeof(*other_at)) != length ||
-        ioctlsocket(other, FIONREAD, &waiting) != 0 || waiting != (unsigned long) length) {
+        recv(other, received, 0, 0) != 0 || ioctlsocket(other, FIONREAD, &waiting) != 0 ||
+        waiting != (unsigned long) length) {
         return 0;
     }
 
@@ -262,6 +276,19 @@ static int refuses(int answer, int error)
     return answer == SOCKET_ERROR && WSAGetLastError() == error;
 }
 
+/* As much goes at once as there is room for, all of which comes. */
+static int sends_some(SOCKET from, SOCKET to)
+{
+    unsigned long no = 0;
+    int sent = send(from, much, MUCH, 0);
+
+    app_fill(received, 0, MUCH);
+
+    return sent > 0 && ioctlsocket(to, FIONBIO, &no) == 0 &&
+           drain(to, received, (unsigned int) sent) == (unsigned int) sent &&
+           app_bytes_equal(received, much, (unsigned long) sent);
+}
+
 /* Nothing waits for a socket that is not to: each call says so, and select says when. */
 static int check_no_waiting(void)
 {
@@ -286,8 +313,32 @@ static int check_no_waiting(void)
     right = refuses(recv(calling, got, 4, 0), WSAEWOULDBLOCK) && right;
     right = send(calling, "now", 3, 0) == 3 && right;
     right = select(0, only(&set, called), 0, 0, 0) == 1 && recv(called, got, 4, 0) == 3 && right;
+    right = sends_some(calling, called) && right;
 
     return closesocket(listening) == 0 && close_two(calling, called) && right;
+}
+
+/* A connection that is full can be sent to again once the other side has taken something. */
+static int select_waits_for_room(const TIMEVAL *long_time)
+{
+    static Job receiver;
+    SOCKET one;
+    unsigned long yes = 1;
+    fd_set set;
+    int right = pair(&one, &receiver.socket) && ioctlsocket(one, FIONBIO, &yes) == 0;
+
+    while (send(one, much, MUCH, 0) > 0) {
+    }
+    right = WSAGetLastError() == WSAEWOULDBLOCK && right;
+    receiver.thread = start(receive_all, &receiver);
+
+    unsigned long began = GetTickCount();
+
+    right = select(0, 0, only(&set, one), 0, long_time) == 1 && took(began, 0) && right;
+    right = closesocket(one) == 0 && right;
+    finish(receiver.thread);
+
+    return closesocket(receiver.socket) == 0 && right;
 }
 
 /* A time that passes, none at all, and something that comes before the time is over. */
@@ -311,19 +362,28 @@ static int check_select_times(void)
     right = select(0, only(&set, other), 0, 0, &long_time) == 1 && set.fd_count == 1 &&
             took(began, 0) && right;
     finish(sender.thread);
+    /* With no socket there is nothing to wait for. */
+    began = GetTickCount();
+    right = select(0, 0, 0, 0, &long_time) == 0 && took(began, 0) && right;
 
-    return close_two(sender.socket, other) && sender.result && right;
+    return close_two(sender.socket, other) && sender.result &&
+           select_waits_for_room(&long_time) && right;
 }
 
 /* SO_RCVTIMEO: so long a recv waits, and no longer; the next waits again. */
 static int check_time_limit(void)
 {
     unsigned long limit = 200;
+    unsigned long yes = 1;
+    unsigned long no = 0;
     SOCKET one;
     SOCKET other;
     char got;
     int right = pair(&one, &other) &&
                 setsockopt(other, SOL_SOCKET, SO_RCVTIMEO, (const char *) &limit, 4) == 0;
+
+    /* It waits again once it has been told to, after it was not to. */
+    right = ioctlsocket(other, FIONBIO, &yes) == 0 && ioctlsocket(other, FIONBIO, &no) == 0 && right;
 
     for (int i = 0; i < 2; i++) {
         unsigned long began = GetTickCount();
@@ -387,9 +447,11 @@ static int __stdcall hook_that_cancels(void)
 /* A thread's hook runs while its calls wait, and may end them. */
 static int check_hook(void)
 {
+    static const TIMEVAL none = {0, 0};
     static Job sender;
     SOCKET other;
     char got;
+    fd_set set;
     int right = pair(&sender.socket, &other);
 
     hooked = 0;
@@ -401,8 +463,39 @@ static int check_hook(void)
     WSASetBlockingHook(hook_that_cancels);
     right = refuses(recv(other, &got, 1, 0), WSAEINTR) && hooked == 3 && right;
     right = WSAUnhookBlockingHook() == 0 && right;
+    /* With none to cancel it is the next that waits, and no call that does not. */
+    right = WSACancelBlockingCall() == 0 && right;
+    right = select(0, only(&set, other), 0, 0, &none) == 0 && right;
+    right = refuses(recv(other, &got, 1, 0), WSAEINTR) && right;
 
     return close_two(sender.socket, other) && right;
+}
+
+/*
+ * 0 is no socket, though the kernel's private call takes it for the network
+ * itself; and nobody is told an address there is no room for.
+ */
+static int check_odd(void)
+{
+    unsigned long yes = 1;
+    unsigned long no = 0;
+    /* On, for five seconds. */
+    unsigned long linger = 0x00050001UL;
+    int four = 4;
+    SOCKADDR_IN at;
+    int size = sizeof(at) - 1;
+    SOCKET one = bound(SOCK_STREAM, &at);
+    int right = refuses(getsockname(one, &at, &size), WSAEFAULT);
+
+    /* What is said not to be wanted, is not what was asked for before. */
+    right = setsockopt(one, SOL_SOCKET, SO_LINGER, (const char *) &linger, 4) == 0 &&
+            setsockopt(one, SOL_SOCKET, SO_DONTLINGER, (const char *) &no, 4) == 0 && right;
+    linger = 0;
+    right = getsockopt(one, SOL_SOCKET, SO_LINGER, (char *) &linger, &four) == 0 &&
+            linger == 0x00050001UL && closesocket(one) == 0 && right;
+
+    return refuses(closesocket(0), WSAENOTSOCK) && refuses(send(0, "x", 1, 0), WSAENOTSOCK) &&
+           refuses(ioctlsocket(0, FIONBIO, &yes), WSAENOTSOCK) && right;
 }
 
 /* As many as a program can have, more than once: each time the same number. */
@@ -430,6 +523,27 @@ static int check_many(void)
     return right;
 }
 
+/* A select that waits says of a refusal that the socket is in every set, each time it calls. */
+static int select_says_refused(const SOCKADDR_IN *nobody)
+{
+    static const TIMEVAL long_time = {5, 0};
+    SOCKET calling = socket(AF_INET, SOCK_STREAM, 0);
+    unsigned long yes = 1;
+    int right = ioctlsocket(calling, FIONBIO, &yes) == 0;
+
+    for (int i = 0; i < 2; i++) {
+        fd_set to_write;
+        fd_set odd;
+
+        right = refuses(connect(calling, nobody, sizeof(*nobody)), WSAEWOULDBLOCK) && right;
+        right = select(0, 0, only(&to_write, calling), only(&odd, calling), &long_time) == 2 && right;
+        /* Once told, it is no socket until it calls again. */
+        right = refuses(select(0, 0, only(&to_write, calling), 0, &long_time), WSAENOTSOCK) && right;
+    }
+
+    return closesocket(calling) == 0 && right;
+}
+
 /* A port nobody has refuses at once; the same socket may call again when somebody has it. */
 static int check_refused(void)
 {
@@ -440,6 +554,7 @@ static int check_refused(void)
     unsigned long began = GetTickCount();
 
     right = refuses(connect(calling, &at, sizeof(at)), WSAECONNREFUSED) && took(began, 0) && right;
+    right = select_says_refused(&at) && right;
     right = bind(listening, &at, sizeof(at)) == 0 && listen(listening, 1) == 0 &&
             connect(calling, &at, sizeof(at)) == 0 && right;
 
@@ -463,7 +578,9 @@ static int check_names(void)
     right = only_address(gethostbyname("Forever95"), LOOPBACK) && right;
     host = gethostbyname("loopback");
 
-    return only_address(host, LOOPBACK) && app_text_equal(host->h_name, "forever95") &&
+    right = only_address(host, LOOPBACK) && app_text_equal(host->h_name, "forever95") && right;
+
+    return gethostbyname("localhostess") == 0 && WSAGetLastError() == WSATRY_AGAIN &&
            only_address(gethostbyname("localhost"), LOOPBACK) &&
            only_address(gethostbyname(0), LOOPBACK) && right;
 }
@@ -517,6 +634,7 @@ void mainCRTStartup(void)
         checks |= check_time_limit() ? APP_LOOPBACK_TIME_LIMIT : 0;
         checks |= check_callers() ? APP_LOOPBACK_CALLERS : 0;
         checks |= check_hook() ? APP_LOOPBACK_HOOK : 0;
+        checks |= check_odd() ? APP_LOOPBACK_ODD : 0;
         checks |= check_many() ? APP_LOOPBACK_MANY : 0;
         checks |= check_refused() ? APP_LOOPBACK_REFUSED : 0;
         checks |= check_names() ? APP_LOOPBACK_NAMES : 0;

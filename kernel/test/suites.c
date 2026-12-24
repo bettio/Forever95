@@ -4780,6 +4780,7 @@ static void run_winsock_loopback_suite(const SuiteContext *context)
         {"loopback_time_limit", APP_LOOPBACK_TIME_LIMIT},
         {"loopback_callers", APP_LOOPBACK_CALLERS},
         {"loopback_hook", APP_LOOPBACK_HOOK},
+        {"loopback_odd", APP_LOOPBACK_ODD},
         {"loopback_many", APP_LOOPBACK_MANY},
         {"loopback_refused", APP_LOOPBACK_REFUSED},
         {"loopback_names", APP_LOOPBACK_NAMES},

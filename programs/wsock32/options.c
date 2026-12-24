@@ -221,7 +221,7 @@ static DWORD write_option(SOCKET s, const Option *option, const NetWaited *look,
         values[1] = value >> 16;
         return ask_option(s, NET_OP_SET_OPTION, option->which, values);
     case RuleDontLinger:
-        /* The seconds stay (Q114OPT). With 0 it says nothing. */
+        /* The seconds stay (Q114OPT). With 0 it says nothing (PROVISIONAL: not asked there). */
         error = value != 0 ? ask_option(s, NET_OP_GET_OPTION, option->which, values) : 0;
         values[0] = 0;
         return error != 0 || value == 0 ? error

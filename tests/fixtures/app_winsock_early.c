@@ -28,6 +28,7 @@ __declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
 __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
                                                                   unsigned long dwMilliseconds);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
+__declspec(dllimport) unsigned long __stdcall GetTickCount(void);
 
 #define INFINITE 0xFFFFFFFFUL
 
@@ -36,6 +37,10 @@ __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 #define OWN 0x0F00090AUL
 #define PORT_WEB 0x5000
 #define PORT_ECHO 0x0700
+/* Nobody is there, which takes a while to be told. */
+#define PORT_FAR 0x5500
+/* More than a program can have handles. */
+#define LOOKUPS 130
 
 typedef struct
 {
@@ -74,19 +79,50 @@ static int gets_page(SOCKET calling)
            app_bytes_equal(got, expected, sizeof(expected) - 1);
 }
 
+/* One that is found, and many that are not, after which a program can still have sockets. */
 static int name(void)
 {
     const HOSTENT *host = gethostbyname("www.test.example");
+    int right = host != 0 && *(unsigned long *) host->h_addr_list[0] == WEB;
 
-    return host != 0 && *(unsigned long *) host->h_addr_list[0] == WEB;
+    for (int i = 0; i < LOOKUPS; i++) {
+        right = gethostbyname("nobody.test.example") == 0 && right;
+    }
+
+    return closesocket(socket(AF_INET, SOCK_DGRAM, 0)) == 0 && right;
 }
 
 static int own(void)
 {
     const HOSTENT *host = gethostbyname(0);
+    int right = host != 0 && *(unsigned long *) host->h_addr_list[0] == OWN &&
+                app_text_equal(host->h_name, "forever95.test.example");
 
-    return host != 0 && *(unsigned long *) host->h_addr_list[0] == OWN &&
-           app_text_equal(host->h_name, "forever95.test.example");
+    host = gethostbyname("Forever95");
+
+    return host != 0 && *(unsigned long *) host->h_addr_list[0] == OWN && right;
+}
+
+/* A refusal comes while a select waits for nothing else, and ends it then, not with its time. */
+static int refused(void)
+{
+    static const TIMEVAL long_time = {10, 0};
+    SOCKET calling = socket(AF_INET, SOCK_STREAM, 0);
+    unsigned long yes = 1;
+    SOCKADDR_IN at;
+    fd_set odd;
+
+    address_of(&at, PORT_FAR);
+    odd.fd_count = 1;
+    odd.fd_array[0] = calling;
+
+    int right = ioctlsocket(calling, FIONBIO, &yes) == 0 &&
+                connect(calling, &at, sizeof(at)) == SOCKET_ERROR;
+    unsigned long began = GetTickCount();
+
+    right = select(0, 0, 0, &odd, &long_time) == 1 && GetTickCount() - began < 8000UL && right;
+
+    return closesocket(calling) == 0 && right;
 }
 
 static int page(void)
@@ -188,6 +224,7 @@ void mainCRTStartup(void)
         CloseHandle(all[i].thread);
         app_report(out, all[i].name, all[i].right ? "1" : "0");
     }
+    app_report(out, "a refusal ", refused() ? "1" : "0");
     WSACleanup();
     ExitProcess(0);
 }

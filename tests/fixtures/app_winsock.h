@@ -26,12 +26,15 @@ typedef unsigned long SOCKET;
 #define LOOPBACK 0x0100007FUL
 
 #define SOL_SOCKET 0xFFFF
+#define SO_LINGER 0x0080
+#define SO_DONTLINGER 0xFF7F
 #define SO_RCVBUF 0x1002
 #define SO_RCVTIMEO 0x1006
 #define FIONBIO 0x8004667EL
 #define FIONREAD 0x4004667FL
 
 #define WSAEINTR 10004
+#define WSAEFAULT 10014
 #define WSAEMFILE 10024
 #define WSAEWOULDBLOCK 10035
 #define WSAENOTSOCK 10038
@@ -87,9 +90,12 @@ __declspec(dllimport) SOCKET __stdcall accept(SOCKET s, SOCKADDR_IN *addr, int *
 __declspec(dllimport) int __stdcall bind(SOCKET s, const SOCKADDR_IN *addr, int namelen);
 __declspec(dllimport) int __stdcall closesocket(SOCKET s);
 __declspec(dllimport) int __stdcall connect(SOCKET s, const SOCKADDR_IN *name, int namelen);
+__declspec(dllimport) HOSTENT *__stdcall gethostbyaddr(const char *addr, int len, int type);
 __declspec(dllimport) HOSTENT *__stdcall gethostbyname(const char *name);
 __declspec(dllimport) int __stdcall gethostname(char *name, int namelen);
 __declspec(dllimport) int __stdcall getsockname(SOCKET s, SOCKADDR_IN *name, int *namelen);
+__declspec(dllimport) int __stdcall getsockopt(SOCKET s, int level, int optname, char *optval,
+                                               int *optlen);
 __declspec(dllimport) int __stdcall ioctlsocket(SOCKET s, long cmd, unsigned long *argp);
 __declspec(dllimport) int __stdcall listen(SOCKET s, int backlog);
 __declspec(dllimport) int __stdcall recv(SOCKET s, char *buf, int len, int flags);

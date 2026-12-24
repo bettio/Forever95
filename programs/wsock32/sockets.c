@@ -148,10 +148,6 @@ int WINAPI bind(SOCKET s, const void *addr, int namelen)
 
     DWORD error = address_read(addr, namelen, &ask.address);
 
-    if (error == 0 && (look.found & NET_STATE_BOUND) != 0) {
-        error = WSAEINVAL;
-    }
-
     return socket_answer(error != 0 ? error : network_ask(&ask));
 }
 

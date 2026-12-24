@@ -3,6 +3,7 @@ EXPORTS
 CreateThread@24
 WaitForSingleObject@8
 CloseHandle@4
+GetTickCount@0
 ExitProcess@4
 GetStdHandle@4
 WriteFile@20

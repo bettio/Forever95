@@ -35,7 +35,7 @@ void answer_add_address(HostAnswer *answer, DWORD address)
     answer->host.h_name = answer->room + answer->used;
 }
 
-/* One there is no more room for is left out. */
+/* One there is no more room for is left out. All of the room is 0 at first, and so each ends. */
 void answer_add_name(HostAnswer *answer, const char *name, UINT length)
 {
     char *at = answer->room + answer->used;
@@ -52,7 +52,6 @@ void answer_add_name(HostAnswer *answer, const char *name, UINT length)
     for (UINT i = 0; i < length; i++) {
         at[i] = name[i];
     }
-    at[length] = '\0';
     answer->used += length + 1U;
 }
 
