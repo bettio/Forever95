@@ -13583,6 +13583,25 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS "gui;gfx")
 
+    # Palettes (Q100PAL, run 12): made, read, changed and resized, the nearest
+    # entry, and PALETTEINDEX in pixels, pens, brushes and the text's colours,
+    # with the default palette and with one selected, in memory DCs, a window's
+    # and an 8-bit section. Left out, as not built Windows 95's way:
+    # - pmake, rsz1025: more than 1024 entries; rsz0: a palette of none;
+    # - pver: a LOGPALETTE of another version than 300h, taken here;
+    # - pflag, flags: the entries' flags, not kept here;
+    # - nearx, nearbad: PALETTEINDEX and no palette in GetNearestPaletteIndex;
+    # - syspal, half null: the halftone palette's 256 colours.
+    # Left out too: what new entries of a palette made longer hold, leftovers.
+    forever95_add_w95t_test(Q100PAL
+        "e9df403b2456fa03421abe1a58cd318e6fc940206d8b05e5f0c10c172b553d29"
+        SKIP "\\|env2?\\|"
+             "\\|pmake\\|n=(1025|4096)\\|" "\\|f=rsz(0|1025)\\|" "\\|ent\\|f=rsz[68]\\|"
+             "\\|pver\\|v=0x0000(0[014]00|FFFF)\\|" "\\|pflag\\|" "\\|ent\\|f=flags\\|"
+             "\\|nearx\\|" "\\|nearbad\\|"
+             "\\|syspal\\|" "\\|ent\\|f=(syspal|null)\\|" "\\|half\\|f=null\\|"
+        LABELS "gui;gfx")
+
     # The wallpaper (Q100WALL.EXE, run 12): files set in memory, a missing
     # one, "", "(None)", uiParam and SPIF_SENDWININICHANGE alone, and
     # PaintDesktop into a window and into memory DCs (Q100WALL); TileWallpaper
@@ -19856,6 +19875,44 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_RESULT: PASS"
         REJECT
             "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # A pen's or a brush's PALETTEINDEX is looked up as it draws, by every way
+    # there is to the screen and in the controls' own fills (ADR-732).
+    forever95_build_pe_fixture(
+        NAME app_palette_tools
+        SOURCE app_palette_tools.c
+        DEF kernel32_palette_tools.def
+        LIBRARIES user32_palette_tools.def gdi32_palette_tools.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE palette_tools_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.palette_tools
+        APP "${palette_tools_fixture}"
+        LABELS "gui;gfx;win32"
+        EXPECT
+            "TEST_BEGIN: gui.palette_tools"
+            "CHECK: palette_tools_fills PASS"
+            "CHECK: palette_tools_lines PASS"
+            "CHECK: palette_tools_makers PASS"
+            "CHECK: palette_tools_as_set PASS"
+            "CHECK: palette_tools_past_end PASS"
+            "CHECK: palette_tools_described PASS"
+            "CHECK: palette_tools_erased PASS"
+            "CHECK: palette_tools_statics PASS"
+            "CHECK: palette_tools_edits PASS"
+            "CHECK: palette_tools_lists PASS"
+            "CHECK: palette_tools_bar PASS"
+            "CHECK: palette_tools_by_default PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
             "PANIC:"
             "USER_EXCEPTION:")
 

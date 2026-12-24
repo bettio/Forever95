@@ -80,7 +80,7 @@ static GuiTrack track_of(uint32_t brush, const GuiDc *dc, const GuiWindow *windo
         track.odd = dc->background_color;
         track.origin_x = dc->origin_x;
         track.origin_y = dc->origin_y;
-    } else if (brush != 0 && user32_brush_color(brush, &solid)) {
+    } else if (brush != 0 && user32_brush_color(dc, brush, &solid)) {
         track.even = solid;
         track.odd = solid;
         track.sides = true;

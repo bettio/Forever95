@@ -22,16 +22,24 @@ GfxColor gdi32_color(DWORD colorref)
     return GFX_RGB(colorref & 0xFFU, (colorref >> 8) & 0xFFU, (colorref >> 16) & 0xFFU);
 }
 
-/* A colour PALETTEINDEX names: the high byte 1, the index in the low word. */
-#define PALETTE_INDEX_FLAG 0x01000000U
+GfxColor gdi32_drawn_color(const GuiDc *dc, GfxColor color)
+{
+    if (gui_gdi_names_entry(color)) {
+        return gdi32_palette_color(dc != NULL ? dc->palette : 0, color & 0xFFFFU);
+    }
+
+    return color;
+}
+
+/* What a pen or a brush keeps of the colour it is made with: an entry's number until it draws. */
+static GfxColor kept_color(DWORD colorref)
+{
+    return gui_gdi_names_entry(colorref) ? colorref : gdi32_color(colorref);
+}
 
 GfxColor gdi32_dc_color(const GuiDc *dc, DWORD colorref)
 {
-    if ((colorref & 0xFF000000U) == PALETTE_INDEX_FLAG) {
-        return gdi32_palette_color(dc->palette, colorref & 0xFFFFU);
-    }
-
-    return gdi32_color(colorref);
+    return gdi32_drawn_color(dc, kept_color(colorref));
 }
 
 DWORD gdi32_colorref(GfxColor color)
@@ -63,7 +71,7 @@ DWORD WINAPI g32_CreatePen(LONG fnPenStyle, LONG nWidth, DWORD crColor)
 
     DWORD pen =
         gui_gdi_create_pen(&user32_desktop()->gdi, call.context.pid, (DWORD) fnPenStyle != PS_NULL,
-                           nWidth > 0 ? (DWORD) nWidth : 1, gdi32_color(crColor));
+                           nWidth > 0 ? (DWORD) nWidth : 1, kept_color(crColor));
 
     gui_gateway_leave(&call);
 
@@ -100,7 +108,7 @@ DWORD WINAPI g32_ExtCreatePen(DWORD dwPenStyle, DWORD dwWidth, const void *lplb,
 
     DWORD pen = gui_gdi_create_pen(&user32_desktop()->gdi, call.context.pid,
                                    (dwPenStyle & PS_STYLE_MASK) != PS_NULL,
-                                   geometric && dwWidth > 0 ? dwWidth : 1, gdi32_color(brush[1]));
+                                   geometric && dwWidth > 0 ? dwWidth : 1, kept_color(brush[1]));
 
     gui_gateway_leave(&call);
 
@@ -114,7 +122,7 @@ DWORD WINAPI g32_CreateSolidBrush(DWORD crColor)
     gui_gateway_enter(&call, GuiOpGdiObject);
 
     DWORD brush =
-        gui_gdi_create_brush(&user32_desktop()->gdi, call.context.pid, gdi32_color(crColor));
+        gui_gdi_create_brush(&user32_desktop()->gdi, call.context.pid, kept_color(crColor));
 
     gui_gateway_leave(&call);
 
@@ -296,6 +304,12 @@ LONG WINAPI g32_GetObjectA(DWORD hgdiobj, LONG cbBuffer, void *lpvObject)
     return answer;
 }
 
+/* A DC's text or background colour as it was set: an entry of a palette by its number. */
+static DWORD as_set(GfxColor color, DWORD entry)
+{
+    return entry != 0 ? entry : gdi32_colorref(color);
+}
+
 DWORD WINAPI g32_SetTextColor(DWORD hdc, DWORD crColor)
 {
     GuiCall call;
@@ -312,8 +326,9 @@ DWORD WINAPI g32_SetTextColor(DWORD hdc, DWORD crColor)
     GuiDc *dc = gdi32_own_dc(&call, hdc);
 
     if (dc != NULL) {
-        previous = gdi32_colorref(dc->text_color);
+        previous = as_set(dc->text_color, dc->text_entry);
         dc->text_color = gdi32_dc_color(dc, crColor);
+        dc->text_entry = gui_gdi_names_entry(crColor) ? crColor : 0;
     }
 
     gui_gateway_leave(&call);
@@ -357,7 +372,7 @@ DWORD WINAPI g32_GetTextColor(DWORD hdc)
     const GuiDc *dc = gdi32_own_dc(&call, hdc);
 
     if (dc != NULL) {
-        colour = gdi32_colorref(dc->text_color);
+        colour = as_set(dc->text_color, dc->text_entry);
     }
 
     gui_gateway_leave(&call);
@@ -375,7 +390,7 @@ DWORD WINAPI g32_GetBkColor(DWORD hdc)
     const GuiDc *dc = gdi32_own_dc(&call, hdc);
 
     if (dc != NULL) {
-        colour = gdi32_colorref(dc->background_color);
+        colour = as_set(dc->background_color, dc->background_entry);
     }
 
     gui_gateway_leave(&call);
@@ -400,8 +415,9 @@ DWORD WINAPI g32_SetBkColor(DWORD hdc, DWORD crColor)
     GuiDc *dc = gdi32_own_dc(&call, hdc);
 
     if (dc != NULL) {
-        previous = gdi32_colorref(dc->background_color);
+        previous = as_set(dc->background_color, dc->background_entry);
         dc->background_color = gdi32_dc_color(dc, crColor);
+        dc->background_entry = gui_gdi_names_entry(crColor) ? crColor : 0;
     }
 
     gui_gateway_leave(&call);
@@ -630,7 +646,7 @@ DWORD WINAPI g32_CreateBrushIndirect(const void *lplb)
 
     gui_gateway_enter(&call, GuiOpGdiObject);
     brush = gui_gdi_create_styled_brush(&user32_desktop()->gdi, call.context.pid, given[0],
-                                        gdi32_color(given[1]), given[2]);
+                                        kept_color(given[1]), given[2]);
     gui_gateway_leave(&call);
 
     return brush;
@@ -644,7 +660,7 @@ DWORD WINAPI g32_CreateHatchBrush(LONG fnStyle, DWORD clrref)
 
     DWORD brush = fnStyle >= 0
                       ? gui_gdi_create_hatch_brush(&user32_desktop()->gdi, call.context.pid,
-                                                   (uint32_t) fnStyle, gdi32_color(clrref))
+                                                   (uint32_t) fnStyle, kept_color(clrref))
                       : 0;
 
     gui_gateway_leave(&call);

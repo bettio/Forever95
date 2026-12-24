@@ -66,6 +66,12 @@ typedef struct GuiDc
     RECT clip;
     GfxColor text_color;
     GfxColor background_color;
+    /*
+     * The two as they were set, where that named a palette's entry, and 0
+     * where it did not: what reading them answers (Q100PAL pidxc).
+     */
+    uint32_t text_entry;
+    uint32_t background_entry;
     uint32_t background_mode;
     /* The selected pen and brush, and where LineTo draws from (client coordinates). */
     uint32_t pen;

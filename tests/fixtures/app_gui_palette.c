@@ -188,7 +188,8 @@ void mainCRTStartup(void)
     CALL(pixel = GetPixel(memory, 1, 1));
     CALL(SetTextColor(memory, PALETTEINDEX(0)));
     CALL(text = GetTextColor(memory));
-    if (pixel == RGB(10, 20, 30) && text == RGB(200, 0, 0)) {
+    /* The colour is drawn as the entry's and read back as it was set (Q100PAL pidxc). */
+    if (pixel == RGB(10, 20, 30) && text == PALETTEINDEX(0)) {
         checks |= APP_GUI_PAL_INDEX_COLOR;
     }
     SelectPalette(memory, GetStockObject(DEFAULT_PALETTE), 0);

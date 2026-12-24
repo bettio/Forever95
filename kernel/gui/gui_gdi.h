@@ -192,6 +192,13 @@ typedef struct GuiGdiMetafileInfo
 #define GUI_LOGFONT_SIZE 60U
 #define GUI_LOGFONT_FACE_SIZE 32U
 
+/*
+ * What a pen's or a brush's colour is when PALETTEINDEX gave it: this mark and
+ * the number of an entry. Which colour that is, the palette says that the DC
+ * holds when they draw in it (Q100PAL pindex).
+ */
+#define GUI_GDI_PALETTE_ENTRY 0x01000000U
+
 typedef struct GuiGdiObject
 {
     uint32_t handle;
@@ -200,6 +207,7 @@ typedef struct GuiGdiObject
     bool visible;
     /* A pen's width in pixels, 1 for a cosmetic one; 0 for a brush. */
     uint32_t width;
+    /* A colour, or a palette's entry (GUI_GDI_PALETTE_ENTRY). */
     GfxColor color;
     /* The halftone brush: its colours are the DC's, not its own. */
     bool pattern;
@@ -268,6 +276,9 @@ GuiGdiObject *gui_gdi_get(GuiGdiObjects *objects, uint32_t handle);
  */
 GuiGdiObject *gui_gdi_get_owned(GuiGdiObjects *objects, uint32_t handle, gui_gdi_kind_t kind,
                                 uint32_t owner_pid);
+
+/** @brief Whether a pen's or a brush's colour, or a COLORREF, names a palette's entry */
+bool gui_gdi_names_entry(uint32_t color);
 
 /**
  * @brief A new pen: @p width 0 is a one-pixel pen, and a PS_NULL one draws nothing

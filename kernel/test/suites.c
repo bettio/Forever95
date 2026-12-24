@@ -304,6 +304,7 @@
 #define SHELL_EXIT_BOX_SUITE "shell.exit_box"
 #define GUI_ANIMATED_RECTS_SUITE "gui.animated_rects"
 #define GUI_CUT_BRUSH_SUITE "gui.cut_brush"
+#define GUI_PALETTE_TOOLS_SUITE "gui.palette_tools"
 #define GUI_TASKMAN_SUITE "gui.taskman"
 #define GUI_REGEDIT_SUITE "gui.regedit"
 #define GUI_MSPAINT_TOOLS_SUITE "gui.mspaint_tools"
@@ -8611,6 +8612,27 @@ static void run_cut_brush_checks(const SuiteContext *context)
                                   sizeof(cut_brush_checks) / sizeof(cut_brush_checks[0]));
 }
 
+static void run_palette_tools_checks(const SuiteContext *context)
+{
+    static const AppCheck palette_tools_checks[] = {
+        {"palette_tools_fills", APP_PALETTE_TOOLS_FILLS},
+        {"palette_tools_lines", APP_PALETTE_TOOLS_LINES},
+        {"palette_tools_makers", APP_PALETTE_TOOLS_MAKERS},
+        {"palette_tools_as_set", APP_PALETTE_TOOLS_AS_SET},
+        {"palette_tools_past_end", APP_PALETTE_TOOLS_PAST_END},
+        {"palette_tools_described", APP_PALETTE_TOOLS_DESCRIBED},
+        {"palette_tools_erased", APP_PALETTE_TOOLS_ERASED},
+        {"palette_tools_statics", APP_PALETTE_TOOLS_STATICS},
+        {"palette_tools_edits", APP_PALETTE_TOOLS_EDITS},
+        {"palette_tools_lists", APP_PALETTE_TOOLS_LISTS},
+        {"palette_tools_bar", APP_PALETTE_TOOLS_BAR},
+        {"palette_tools_by_default", APP_PALETTE_TOOLS_BY_DEFAULT},
+    };
+
+    run_self_checking_application(context, palette_tools_checks,
+                                  sizeof(palette_tools_checks) / sizeof(palette_tools_checks[0]));
+}
+
 static void run_animated_rects_checks(const SuiteContext *context)
 {
     static const AppCheck animated_checks[] = {
@@ -16488,6 +16510,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_animated_rects_checks(context);
     } else if (strcmp(name, GUI_CUT_BRUSH_SUITE) == 0) {
         run_cut_brush_checks(context);
+    } else if (strcmp(name, GUI_PALETTE_TOOLS_SUITE) == 0) {
+        run_palette_tools_checks(context);
     } else if (strcmp(name, GUI_TASKMAN_SUITE) == 0) {
         run_taskman_checks(context);
     } else if (strcmp(name, USER_END_SESSION_SUITE) == 0) {

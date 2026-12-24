@@ -36,7 +36,16 @@ GfxColor gdi32_color(DWORD colorref);
  */
 GfxColor gdi32_dc_color(const GuiDc *dc, DWORD colorref);
 
-/** @brief The palette's entry @p index as a colour, black past its end */
+/**
+ * @brief A pen's or a brush's colour as a DC draws it now: one that names a
+ *        palette's entry is the DC's palette's, or the default one's with no DC
+ */
+GfxColor gdi32_drawn_color(const GuiDc *dc, GfxColor color);
+
+/**
+ * @brief The palette's entry @p index as a colour; past its end, a program's
+ *        own palette answers its first and the default one black (Q100PAL pidx)
+ */
 GfxColor gdi32_palette_color(DWORD hpal, uint32_t index);
 
 /** @brief Take the table of palettes' entry stores, one per GDI slot, at boot */

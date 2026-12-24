@@ -159,7 +159,7 @@ static User32Fill ask_colours(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
                     &brush);
     }
 
-    return user32_control_fill(brush, inert ? GUI_COLOR_BTNFACE : GUI_COLOR_WINDOW);
+    return user32_control_fill(hdc, brush, inert ? GUI_COLOR_BTNFACE : GUI_COLOR_WINDOW);
 }
 
 GfxColor user32_edit_text_colour(const GuiWindow *window, const GuiDc *dc)

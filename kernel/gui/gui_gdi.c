@@ -692,8 +692,18 @@ static void put_u32(uint8_t *out, uint32_t offset, uint32_t value)
     out[offset + 3] = (uint8_t) (value >> 24);
 }
 
+bool gui_gdi_names_entry(uint32_t color)
+{
+    return (color & 0xFF000000U) == GUI_GDI_PALETTE_ENTRY;
+}
+
+/* A pen's or a brush's colour as it was given: an entry's number is the same both ways. */
 static uint32_t colorref(GfxColor color)
 {
+    if (gui_gdi_names_entry(color)) {
+        return color;
+    }
+
     return GFX_COLOR_RED(color) | (GFX_COLOR_GREEN(color) << 8) | (GFX_COLOR_BLUE(color) << 16);
 }
 

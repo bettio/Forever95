@@ -2370,17 +2370,20 @@ uint32_t user32_edit_context_menu(const GuiCall *call, uint32_t hwnd, uint32_t l
                                   const User32EditState *state);
 
 /**
- * @brief The colour a brush paints: a handle (stock, a system colour's or a
- * created one) or a system colour index plus one
+ * @brief The colour a brush paints in @p dc: a handle (stock, a system colour's
+ * or a created one) or a system colour index plus one
+ *
+ * @param dc Whose palette a brush made with PALETTEINDEX looks in; NULL for the
+ *           default one
  *
  * @return False for a brush that paints nothing or is not one
  */
-bool user32_brush_color(uint32_t brush, GfxColor *color_out);
+bool user32_brush_color(const GuiDc *dc, uint32_t brush, GfxColor *color_out);
 
 /*
  * What a control fills its client with, as its parent answered WM_CTLCOLOR*:
- * the brush's colour, the system colour that stands for no brush, or
- * nothing at all for a hollow brush.
+ * the brush's colour in the DC it was asked with, the system colour that stands
+ * for no brush, or nothing at all for a hollow brush.
  */
 typedef struct
 {
@@ -2388,7 +2391,7 @@ typedef struct
     bool hollow;
 } User32Fill;
 
-User32Fill user32_control_fill(uint32_t brush, uint32_t system_index);
+User32Fill user32_control_fill(uint32_t hdc, uint32_t brush, uint32_t system_index);
 
 /* The arrow's cursor handle, as LoadCursorA(NULL, IDC_ARROW) answers it. */
 uint32_t user32_arrow_cursor(void);

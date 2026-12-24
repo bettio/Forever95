@@ -759,7 +759,7 @@ static void draw(const GuiCall *call, uint32_t hwnd, uint32_t hdc, bool from_pai
     bool has_item = combo->kind == GUI_CBS_DROPDOWNLIST && selection >= 0 && !owner_drawn &&
                     user32_listbox_item_text(combo->list, selection, item, sizeof(item));
 
-    if (!user32_brush_color(brush, &fill)) {
+    if (!user32_brush_color(dc, brush, &fill)) {
         fill = gui_system_color(disabled ? GUI_COLOR_BTNFACE : GUI_COLOR_WINDOW);
     }
 

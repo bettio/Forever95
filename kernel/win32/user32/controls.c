@@ -532,7 +532,7 @@ static void draw_static(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     GuiRegion visible;
     uint32_t kind = static_kind(window);
 
-    if (!user32_brush_color(brush, &fill)) {
+    if (!user32_brush_color(dc, brush, &fill)) {
         fill = gui_system_color(GUI_COLOR_BTNFACE);
     }
 
@@ -647,7 +647,7 @@ static void draw_check(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     int32_t height = window->client.bottom - window->client.top;
     int32_t font_height = gfx_face_height(&face);
 
-    if (!user32_brush_color(brush, &fill)) {
+    if (!user32_brush_color(dc, brush, &fill)) {
         fill = gui_system_color(GUI_COLOR_BTNFACE);
     }
 
@@ -715,7 +715,7 @@ static void draw_group(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     GfxColor fill;
     GuiRegion visible;
 
-    if (!user32_brush_color(brush, &fill)) {
+    if (!user32_brush_color(dc, brush, &fill)) {
         fill = gui_system_color(GUI_COLOR_BTNFACE);
     }
 
@@ -790,7 +790,7 @@ static void erase_owner_button(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     GfxColor fill;
     GuiRegion visible;
 
-    if (!user32_brush_color(brush, &fill)) {
+    if (!user32_brush_color(dc, brush, &fill)) {
         fill = gui_system_color(GUI_COLOR_BTNFACE);
     }
     user32_visible(window, dc->clip, &visible);

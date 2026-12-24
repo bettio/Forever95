@@ -149,7 +149,7 @@ bool user32_erase_with(const GuiCall *call, uint32_t hwnd, uint32_t hdc, uint32_
     GfxColor color;
 
     if (window == NULL || dc == NULL || dc->owner_pid != call->context.pid ||
-        !user32_brush_color(brush, &color)) {
+        !user32_brush_color(dc, brush, &color)) {
         return false;
     }
 
@@ -294,6 +294,8 @@ static uint32_t on_ctlcolor(const GuiCall *call, uint32_t message, uint32_t hdc)
     if (dc != NULL && dc->owner_pid == call->context.pid) {
         dc->text_color = gui_system_color(scroll_bar ? GUI_COLOR_BTNFACE : GUI_COLOR_WINDOWTEXT);
         dc->background_color = gui_system_color(scroll_bar ? GUI_COLOR_BTNHIGHLIGHT : face);
+        dc->text_entry = 0;
+        dc->background_entry = 0;
     }
 
     return scroll_bar ? GUI_HALFTONE_BRUSH : gui_gdi_system_brush(face);

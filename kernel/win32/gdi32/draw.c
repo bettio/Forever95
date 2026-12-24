@@ -62,12 +62,12 @@ static GfxShapeStyle style_of(const GuiDc *dc)
 
     if (gui_gdi_find(gdi, dc->pen, &object) && object.visible) {
         style.pen_width = object.width;
-        style.pen = object.color;
+        style.pen = gdi32_drawn_color(dc, object.color);
     }
 
     if (gui_gdi_find(gdi, dc->brush, &object) && object.visible) {
         style.has_brush = true;
-        style.brush = object.color;
+        style.brush = gdi32_drawn_color(dc, object.color);
         if (gdi32_brush(dc, dc->brush, &shape_brush) && shape_brush.patterned) {
             style.pattern = &shape_brush;
         }

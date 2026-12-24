@@ -28,7 +28,7 @@
 #include "thread.h"
 #include "user32_internal.h"
 
-bool user32_brush_color(uint32_t brush, GfxColor *color_out)
+bool user32_brush_color(const GuiDc *dc, uint32_t brush, GfxColor *color_out)
 {
     GuiGdiObject object;
 
@@ -40,7 +40,7 @@ bool user32_brush_color(uint32_t brush, GfxColor *color_out)
         return false;
     }
 
-    *color_out = object.color;
+    *color_out = gdi32_drawn_color(dc, object.color);
 
     return true;
 }
@@ -50,12 +50,13 @@ bool user32_brush_color(uint32_t brush, GfxColor *color_out)
  * lies under it, as Paint's text tool asks for transparent text (Q100EDIT,
  * s1 and m1).
  */
-User32Fill user32_control_fill(uint32_t brush, uint32_t system_index)
+User32Fill user32_control_fill(uint32_t hdc, uint32_t brush, uint32_t system_index)
 {
+    const GuiDc *dc = gui_dc_find(&user32_desktop()->dcs, hdc);
     User32Fill fill = {gui_system_color(system_index), false};
     GuiGdiObject object;
 
-    if (user32_brush_color(brush, &fill.color)) {
+    if (user32_brush_color(dc, brush, &fill.color)) {
         return fill;
     }
     fill.hollow = gui_gdi_find(&user32_desktop()->gdi, brush, &object) &&
@@ -132,7 +133,7 @@ LONG WINAPI u32_FillRect(DWORD hDC, const RECT *lprc, DWORD hbr)
 
         if (patterned(dc, brush)) {
             gdi32_fill_with_brush(dc, area, brush);
-        } else if (user32_brush_color(brush, &color)) {
+        } else if (user32_brush_color(dc, brush, &color)) {
             fill_screen(dc, area, color);
         }
         filled = 1;
@@ -1108,7 +1109,7 @@ static LONG outline(DWORD hDC, const RECT *lprc, outline_kind_t kind, DWORD hbr)
     GuiDc *dc = gdi32_own_dc(&call, hDC);
     GfxColor color = 0;
     bool brush =
-        kind != OutlineFrame || (hbr > GUI_SYSTEM_COLORS && user32_brush_color(hbr, &color));
+        kind != OutlineFrame || (hbr > GUI_SYSTEM_COLORS && user32_brush_color(dc, hbr, &color));
 
     if (dc != NULL && brush && process_copy_in(&rect, lprc, sizeof(rect))) {
         RECT area = gui_dc_screen_rect(dc, rect);

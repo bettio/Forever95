@@ -390,13 +390,15 @@ bool gdi32_brush(const GuiDc *dc, uint32_t handle, GfxBrush *brush_out)
         return false;
     }
 
+    GfxColor color = gdi32_drawn_color(dc, object.color);
+
     if (object.pattern) {
         static const uint8_t halftone[GFX_PATTERN_SIZE] = {0xAA, 0x55, 0xAA, 0x55,
                                                            0xAA, 0x55, 0xAA, 0x55};
 
         gfx_brush_bits(brush_out, halftone, dc->background_color, dc->text_color);
     } else if (object.style == GUI_BS_HATCHED && gfx_hatch_rows(object.hatch, rows)) {
-        gfx_brush_bits(brush_out, rows, object.color, dc->background_color);
+        gfx_brush_bits(brush_out, rows, color, dc->background_color);
     } else if (object.pattern_bitmap != 0) {
         GuiGdiObject copy;
         GfxSurface surface;
@@ -412,19 +414,19 @@ bool gdi32_brush(const GuiDc *dc, uint32_t handle, GfxBrush *brush_out)
         brush_out->color = dc->background_color;
         for (uint32_t y = 0; y < GFX_PATTERN_SIZE; y++) {
             for (uint32_t x = 0; x < GFX_PATTERN_SIZE; x++) {
-                GfxColor color = gfx_surface_read(&surface, x % surface.width, y % surface.height);
+                GfxColor cell = gfx_surface_read(&surface, x % surface.width, y % surface.height);
 
                 if (mono) {
-                    color = gfx_mono_is_white(color) ? dc->background_color : dc->text_color;
+                    cell = gfx_mono_is_white(cell) ? dc->background_color : dc->text_color;
                 }
-                brush_out->cells[y * GFX_PATTERN_SIZE + x] = color;
+                brush_out->cells[y * GFX_PATTERN_SIZE + x] = cell;
             }
         }
     } else if (gdi32_holds_mono(dc)) {
         /* A solid brush is laid as Windows 95 realizes it on a monochrome bitmap. */
-        gfx_brush_dithered(brush_out, object.color);
+        gfx_brush_dithered(brush_out, color);
     } else {
-        gfx_brush_solid(brush_out, object.color);
+        gfx_brush_solid(brush_out, color);
     }
 
     brush_out->origin_x = object.realized ? object.origin_x : dc->origin_x + dc->brush_origin_x;

@@ -65,9 +65,9 @@ GfxColor gdi32_palette_color(DWORD hpal, uint32_t index)
     GuiGdiObject object;
     const uint8_t *entries = entries_of(hpal);
 
-    if (entries != NULL && gui_gdi_find(&user32_desktop()->gdi, hpal, &object) &&
-        index < object.colors) {
-        const uint8_t *entry = entries + index * PALETTE_ENTRY_SIZE;
+    /* Past the end its first (Q100PAL pidx; PROVISIONAL for the indexes of a DIB's table). */
+    if (entries != NULL && gui_gdi_find(&user32_desktop()->gdi, hpal, &object)) {
+        const uint8_t *entry = entries + (index < object.colors ? index : 0) * PALETTE_ENTRY_SIZE;
 
         return GFX_RGB(entry[0], entry[1], entry[2]);
     }

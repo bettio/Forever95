@@ -371,7 +371,7 @@ static GfxColor ask_colours(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
     if (window != NULL && told(window) != 0) {
         user32_send(call, told(window), WM_CTLCOLORLISTBOX, hdc, hwnd, &brush);
     }
-    if (!user32_brush_color(brush, &fill)) {
+    if (!user32_brush_color(gui_dc_find(&user32_desktop()->dcs, hdc), brush, &fill)) {
         fill = gui_system_color(GUI_COLOR_WINDOW);
     }
 
