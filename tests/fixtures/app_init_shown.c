@@ -7,13 +7,14 @@
  * different compiler for a different target and keeps the Windows spelling of
  * the API it calls.
  *
- * A shell INIT.EXE starts, which shares init's console and reads back what
- * init shows there (ADR-174): the kernel log from the boot's first line, and
- * the line init logged as it started this program, once its log thread has
- * caught up. The console's window is already shown as it starts, since init
- * waits for it, so that the shell's own window comes up in front. It reports
- * what it found in its exit status (ADR-029), which init logs: 0 when all
- * held.
+ * A shell INIT.EXE starts, a console program, which has a console of its own
+ * and reads back what init shows in its (ADR-174): the kernel log from the
+ * boot's first line, and the line init logged as it started this program, once
+ * its log thread has caught up. It reads it through a copy of the handle that
+ * init itself writes to. Init's window is already shown as it starts, since
+ * init waits for it, so that the shell's own window comes up in front. It
+ * reports what it found in its exit status (ADR-029), which init logs: 0 when
+ * all held.
  */
 
 #include "app_support.h"
@@ -34,6 +35,16 @@
 #define FAIL_BOOT_LINE 0x02UL
 #define FAIL_START_LINE 0x04UL
 #define FAIL_NO_WINDOW 0x08UL
+#define FAIL_SHARED 0x10UL
+
+#define PROCESS_DUP_HANDLE 0x0040UL
+#define DUPLICATE_SAME_ACCESS 0x0002UL
+#define TH32CS_SNAPPROCESS 0x0002UL
+
+/* A handle's place in its table, and how often that place was taken before, as KERNEL32 has them. */
+#define HANDLES 128UL
+#define GENERATIONS 4UL
+#define HANDLE_VALUE(generation, place) ((generation) << 12 | (0x104UL + 4UL * (place)))
 
 #define BOOT_LINE "BOOT: entered"
 #define START_LINE "INIT: starting INITSHOW.EXE"
@@ -44,10 +55,33 @@ typedef struct
     short Y;
 } COORD;
 
+typedef struct
+{
+    unsigned long dwSize;
+    unsigned long cntUsage;
+    unsigned long th32ProcessID;
+    unsigned long th32DefaultHeapID;
+    unsigned long th32ModuleID;
+    unsigned long cntThreads;
+    unsigned long th32ParentProcessID;
+    long pcPriClassBase;
+    unsigned long dwFlags;
+    char szExeFile[260];
+} PROCESSENTRY32;
+
 __declspec(dllimport) void *__stdcall CreateFileA(const char *, unsigned long, unsigned long,
                                                   void *, unsigned long, unsigned long, void *);
 __declspec(dllimport) int __stdcall ReadConsoleOutputCharacterA(void *, char *, unsigned long,
                                                                 COORD, unsigned long *);
+__declspec(dllimport) void *__stdcall CreateToolhelp32Snapshot(unsigned long, unsigned long);
+__declspec(dllimport) int __stdcall Process32First(void *, PROCESSENTRY32 *);
+__declspec(dllimport) int __stdcall Process32Next(void *, PROCESSENTRY32 *);
+__declspec(dllimport) unsigned long __stdcall GetCurrentProcessId(void);
+__declspec(dllimport) void *__stdcall GetCurrentProcess(void);
+__declspec(dllimport) void *__stdcall OpenProcess(unsigned long, int, unsigned long);
+__declspec(dllimport) int __stdcall DuplicateHandle(void *, void *, void *, void **, unsigned long,
+                                                    int, unsigned long);
+__declspec(dllimport) int __stdcall CloseHandle(void *);
 __declspec(dllimport) void __stdcall Sleep(unsigned long);
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int);
 __declspec(dllimport) void *__stdcall FindWindowA(const char *, const char *);
@@ -75,19 +109,64 @@ static int any_row_is(void *output, const char *text)
     return 0;
 }
 
+/* Who started this program: init. */
+static void *open_init(void)
+{
+    static PROCESSENTRY32 entry;
+    void *snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
+    unsigned long parent = 0;
+
+    entry.dwSize = sizeof(entry);
+    for (int more = Process32First(snapshot, &entry); more; more = Process32Next(snapshot, &entry)) {
+        if (entry.th32ProcessID == GetCurrentProcessId()) {
+            parent = entry.th32ParentProcessID;
+        }
+    }
+    CloseHandle(snapshot);
+
+    return OpenProcess(PROCESS_DUP_HANDLE, 0, parent);
+}
+
+/* A copy of the handle by which init writes to its console, whose first row is the log's. */
+static void *init_console(void)
+{
+    void *init = open_init();
+
+    for (unsigned long i = 0; i < GENERATIONS * HANDLES; i++) {
+        void *copy;
+
+        if (!DuplicateHandle(init, (void *) HANDLE_VALUE(i / HANDLES, i % HANDLES),
+                             GetCurrentProcess(), &copy, 0, 0, DUPLICATE_SAME_ACCESS)) {
+            continue;
+        }
+        if (row_is(copy, 0, BOOT_LINE)) {
+            return copy;
+        }
+        CloseHandle(copy);
+    }
+
+    return INVALID_HANDLE;
+}
+
 void mainCRTStartup(void)
 {
-    void *output = CreateFileA("CONOUT$", GENERIC_READ | GENERIC_WRITE,
-                               FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
-    void *window = FindWindowA("tty", 0);
+    void *own = CreateFileA("CONOUT$", GENERIC_READ | GENERIC_WRITE,
+                            FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
+    void *window = FindWindowA("tty", "Forever95");
     unsigned long failures = 0;
     unsigned long tries = 0;
 
     if (window == 0 || !IsWindowVisible(window)) {
         failures |= FAIL_NO_WINDOW;
     }
+
+    void *output = init_console();
+
     if (output == INVALID_HANDLE) {
         ExitProcess(failures | FAIL_NO_CONSOLE);
+    }
+    if (own == INVALID_HANDLE || row_is(own, 0, BOOT_LINE)) {
+        failures |= FAIL_SHARED;
     }
 
     /* Init's log thread writes when the scheduler lets it, perhaps after this starts. */

@@ -167,7 +167,9 @@ static void run_shell(char *command_line)
     program_name(command_line, name, sizeof(name));
     startup.cb = sizeof(startup);
     say("starting ", name, "");
-    if (!CreateProcessA(0, command_line, 0, 0, FALSE, 0, 0, 0, &startup, &started)) {
+    /* A console program has a window of its own: init's shows the log. */
+    if (!CreateProcessA(0, command_line, 0, 0, FALSE, CREATE_NEW_CONSOLE, 0, 0, &startup,
+                        &started)) {
         say_number("", name, " could not start, error ", GetLastError());
         return;
     }

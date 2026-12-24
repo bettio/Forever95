@@ -4,3 +4,11 @@ CreateFileA@28
 ReadConsoleOutputCharacterA@20
 Sleep@4
 ExitProcess@4
+CreateToolhelp32Snapshot@8
+Process32First@8
+Process32Next@8
+GetCurrentProcessId@0
+GetCurrentProcess@0
+OpenProcess@12
+DuplicateHandle@28
+CloseHandle@4

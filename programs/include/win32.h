@@ -146,6 +146,9 @@ __declspec(dllimport) void WINAPI RaiseException(DWORD dwExceptionCode, DWORD dw
                                                  const DWORD *lpArguments);
 __declspec(dllimport) HANDLE WINAPI GetStdHandle(DWORD nStdHandle);
 __declspec(dllimport) DWORD WINAPI GetLastError(void);
+/* CreateProcessA's flags. */
+#define CREATE_NEW_CONSOLE 0x00000010UL
+
 __declspec(dllimport) BOOL WINAPI CreateProcessA(const char *lpApplicationName, char *lpCommandLine,
                                                  void *lpProcessAttributes,
                                                  void *lpThreadAttributes, BOOL bInheritHandles,

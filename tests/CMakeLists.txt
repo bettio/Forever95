@@ -22752,9 +22752,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:")
 
     # T8: init's console, in its window, shows the kernel log, and a console
-    # program init starts shares it. INITSHOW finds the window shown, and
-    # reads back the boot's first line and the line init logged as it started
-    # it (ADR-174).
+    # program init starts has one of its own. INITSHOW finds init's window
+    # shown, and reads back there the boot's first line and the line init logged
+    # as it started it (ADR-174).
     set(init_show_program "${CMAKE_BINARY_DIR}/tests/init/INITSHOW.EXE")
     add_custom_command(
         OUTPUT "${init_show_program}"

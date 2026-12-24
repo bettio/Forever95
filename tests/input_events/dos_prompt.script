@@ -6,7 +6,8 @@
 # other; Ctrl+C and Esc at the prompt. The serial line has a line of the
 # window's once it is whole, so what waits for a prompt or a question waits
 # for the line before it, and a little more: DOS empties the keyboard before
-# it reads PAUSE's key and the question's.
+# it reads PAUSE's key and the question's. The window stays when COMMAND.COM has
+# ended, and is closed as anybody closes one.
 wait 1500
 type copy con one.txt
 tap ret
@@ -119,6 +120,8 @@ until ^C
 wait 500
 type exit
 tap ret
+wait 1000
+tap alt f4
 until ended, exit code 0
 wait 1000
 down s
