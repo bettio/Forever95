@@ -1,0 +1,75 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: our own programs are Windows programs, not kernel code.
+ * They are built by a different compiler for a different target and keep the
+ * Windows spelling of the API they call.
+ */
+
+#ifndef _WSOCK32_SERVICES_H_
+#define _WSOCK32_SERVICES_H_
+
+/*
+ * Services and protocols by their names and numbers (ADR-707), one answer of
+ * each thread's for both, which the next question writes over. Windows 95 lays
+ * both structures out without a gap: the protocol of a service is at 10
+ * (Q113WNAM, Q114ASH).
+ */
+
+#include "tables.h"
+
+#pragma pack(push, 2)
+typedef struct servent
+{
+    char *s_name;
+    char **s_aliases;
+    /* In the network's order of bytes. */
+    WORD s_port;
+    char *s_proto;
+} SERVENT;
+
+typedef struct protoent
+{
+    char *p_name;
+    char **p_aliases;
+    short p_proto;
+} PROTOENT;
+#pragma pack(pop)
+
+#define SERVICE_ALIASES_MAX 34U
+/* As long as a line may be: longer words are cut off. */
+#define SERVICE_NAMES_SIZE 512U
+
+struct ServiceAnswer
+{
+    union
+    {
+        SERVENT service;
+        PROTOENT protocol;
+    } told;
+    char *aliases[SERVICE_ALIASES_MAX + 1U];
+    char names[SERVICE_NAMES_SIZE];
+    UINT used;
+};
+
+/* What is asked: a name, or without one a number. */
+typedef struct ServiceQuestion
+{
+    const char *name;
+    /* A port, in the order of the machine's bytes, or a protocol's number. */
+    DWORD number;
+    /* The protocol a service is to be of, NULL for any. */
+    const char *protocol;
+} ServiceQuestion;
+
+/**
+ * @brief Look a service up in SERVICES, or a protocol in PROTOCOL
+ *
+ * @return 0; WSANO_DATA for one that is not there, WSANO_RECOVERY without the file
+ */
+DWORD service_find(const ServiceQuestion *question, ServiceAnswer *answer);
+DWORD protocol_find(const ServiceQuestion *question, ServiceAnswer *answer);
+
+#endif /* _WSOCK32_SERVICES_H_ */

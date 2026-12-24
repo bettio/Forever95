@@ -113,6 +113,7 @@ int WINAPI winsock_default_hook(void);
 #define ADDRESS_TEXT_SIZE 16
 
 typedef struct HostAnswer HostAnswer;
+typedef struct ServiceAnswer ServiceAnswer;
 
 /* What Winsock keeps for each thread, made at the thread's first call. */
 typedef struct WinsockThread
@@ -127,6 +128,8 @@ typedef struct WinsockThread
     char address_text[ADDRESS_TEXT_SIZE];
     /* What it was told of a host last, made at its first question (names.h). */
     HostAnswer *host;
+    /* The same of a service, or a protocol (services.h). */
+    ServiceAnswer *service;
 } WinsockThread;
 
 /* The calling thread's own, or NULL with WSAENOBUFS; the last error is 0 otherwise. */

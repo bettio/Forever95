@@ -1,0 +1,9 @@
+LIBRARY WSOCK32.dll
+EXPORTS
+getprotobyname@4
+getprotobynumber@4
+getservbyname@8
+getservbyport@8
+WSACleanup@0
+WSAGetLastError@0
+WSAStartup@8

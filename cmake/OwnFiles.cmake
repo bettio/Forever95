@@ -51,6 +51,8 @@ function(forever95_own_files files_variable)
         "WINDOWS\\CONTROL.INI=${CMAKE_SOURCE_DIR}/programs/desk/control.ini"
         "WINDOWS\\FETCH.EXE=${FOREVER95_FETCH_PROGRAM}"
         "WINDOWS\\INF\\APPS.INF=${CMAKE_SOURCE_DIR}/programs/vmhost/APPS.INF"
+        "WINDOWS\\PROTOCOL=${CMAKE_SOURCE_DIR}/programs/wsock32/PROTOCOL"
+        "WINDOWS\\SERVICES=${CMAKE_SOURCE_DIR}/programs/wsock32/SERVICES"
         "${system}\\COMCTL32.DLL=${FOREVER95_COMCTL32_LIBRARY}"
         "${system}\\COMDLG32.DLL=${FOREVER95_COMDLG32_LIBRARY}"
         "${system}\\DDRAW.DLL=${FOREVER95_DDRAW_LIBRARY}"

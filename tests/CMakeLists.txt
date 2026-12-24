@@ -3342,7 +3342,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: text 10.10.110.10"
             "APP_STDOUT: loaded and started 100"
             "APP_STDOUT: in the same memory 100"
-            "DLL_STUB: WSOCK32!getservbyname"
             "DLL_STUB: WSOCK32!NPLoadNameSpaces"
             "APP_EXIT: 0"
             "CHECK: space_destroyed PASS"
@@ -14151,18 +14150,11 @@ if(FOREVER95_GUI)
         UNTIL_LINE "Q113WSOK|make|"
         LABELS win32)
 
-    # The names a PC without a network knows (Q113WNAM): its own, and of the
-    # addresses those in HOSTS, which the probe makes halfway. The files
-    # SERVICES and PROTOCOL are not read yet, so what they name is as unknown
-    # after as it was before.
+    # The names a PC without a network knows (Q113WNAM): its own, and those in
+    # HOSTS, SERVICES and PROTOCOL, which the probe makes halfway.
     forever95_add_w95t_test(Q113WNAM
         "85393a8302b30cb50cc5855a88b6c634784afbc32214419ba050f2326a016d0e"
         DISK w95t_winsock
-        REPLACE "|r=0x00000001|wsa=0|err=0|ds=0|n=6|name=tcp" "|r=0x00000000|wsa=11003|err=11003|ds=0"
-                "|r=0x00000001|wsa=0|err=0|ds=0|name=udp" "|r=0x00000000|wsa=11003|err=11003|ds=0"
-                "|r=0x00000001|wsa=0|err=0|ds=0|port=0x00005000|p=bad"
-                "|r=0x00000000|wsa=11003|err=11003|ds=0"
-                "|r=0x00000001|wsa=0|err=0|ds=0|n=http" "|r=0x00000000|wsa=11003|err=11003|ds=0"
         SKIP "\\|env2?\\|" "\\|mouse\\|"
         LABELS win32)
 
@@ -14336,11 +14328,29 @@ if(FOREVER95_GUI)
         TIMEOUT 30)
 
     # Digits asked for as a name, addresses asked for their names, where the
-    # answer lies in memory, and the file HOSTS. The files SERVICES and PROTOCOL
-    # are not read yet.
-    forever95_add_sockets_probe(Q114NAD PEER DISK w95t_winsock
+    # answer lies in memory, and the file HOSTS; services and protocols by the
+    # files every disk of ours has (ADR-707), whose services know the web.
+    forever95_write_if_changed("${CMAKE_CURRENT_BINARY_DIR}/disks/w95t_winsock_names.txt"
+        "include ${CMAKE_CURRENT_BINARY_DIR}/disks/w95t_winsock.txt\n"
+        "file WINDOWS\\SERVICES ${CMAKE_SOURCE_DIR}/programs/wsock32/SERVICES\n"
+        "file WINDOWS\\PROTOCOL ${CMAKE_SOURCE_DIR}/programs/wsock32/PROTOCOL\n")
+    forever95_build_disk(
+        NAME w95t_winsock_names
+        MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/w95t_winsock_names.txt"
+        FILES "${CMAKE_CURRENT_BINARY_DIR}/disks/w95t_winsock.txt"
+              "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_windows.txt"
+              "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_rev.txt"
+              "${CMAKE_CURRENT_SOURCE_DIR}/disks/w95t_standin.txt"
+              "${FOREVER95_WSOCK32_LIBRARY}"
+              "${CMAKE_SOURCE_DIR}/programs/wsock32/SERVICES"
+              "${CMAKE_SOURCE_DIR}/programs/wsock32/PROTOCOL"
+        OUT_VARIABLE w95t_winsock_names_disk)
+    forever95_add_sockets_probe(Q114NAD PEER DISK w95t_winsock_names
         REPLACE "|name=user95.test.example" "|name=forever95.test.example"
-        SKIP "\\|(serv|prot)\\|"
+                "|serv|f=http|r=0|e=11004|ds=0"
+                "|serv|f=http|r=1|e=0|ds=0|port=80|name=http|proto=tcp|a0=www"
+                "|serv|f=www|r=0|e=11004|ds=0"
+                "|serv|f=www|r=1|e=0|ds=0|port=80|name=http|proto=tcp|a0=www"
         TIMEOUT 30)
 
     # USER32's small calls of a viewer's setup and of MFC's programs: CopyIcon,
@@ -27924,6 +27934,57 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_RESULT: PASS"
         REJECT
             "the network stack"
+            "DLL_STUB:"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # The files SERVICES and PROTOCOL, with odd lines (ADR-707); w95t.q114nad has
+    # those of every disk. No network is needed for either.
+    forever95_build_pe_fixture(
+        NAME app_winsock_services
+        SOURCE app_winsock_services.c
+        DEF kernel32_winsock_hosts.def
+        LIBRARIES wsock32_services.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_WINSOCK_SERVICES_FIXTURE)
+    forever95_build_disk(
+        NAME winsock_services
+        MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/winsock_services.txt"
+        FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/winsock_services_odd.txt"
+              "${CMAKE_CURRENT_SOURCE_DIR}/disks/winsock_protocol_odd.txt"
+        OUT_VARIABLE winsock_services_disk)
+
+    forever95_add_qemu_test(
+        NAME winsock.services
+        SUITE w95t.run
+        APP "${FOREVER95_APP_WINSOCK_SERVICES_FIXTURE}"
+        LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}" "${winsock_services_disk}"
+        SYSTEM c_drive
+        LABELS "component;dll;net;winsock;win32"
+        TIMEOUT 20
+        EXPECT
+            "CHECK: volume_offered PASS"
+            "APP_STDOUT: first tcp: 1000/tcp first one uno${FOREVER95_LF}"
+            "APP_STDOUT: UNO: 1000/tcp first one uno${FOREVER95_LF}"
+            "APP_STDOUT: eins: 11004${FOREVER95_LF}"
+            "APP_STDOUT: second TCP: 1001/tcp second${FOREVER95_LF}"
+            "APP_STDOUT: third: 11004${FOREVER95_LF}"
+            "APP_STDOUT: fifth: 11004${FOREVER95_LF}"
+            "APP_STDOUT: sixth tcp: 1004/tcp sixth${FOREVER95_LF}"
+            "APP_STDOUT: sixth: 1003/UDP SIXTH${FOREVER95_LF}"
+            "APP_STDOUT: last udp: 11004${FOREVER95_LF}"
+            "APP_STDOUT: 1005: 1005/tcp first${FOREVER95_LF}"
+            "APP_STDOUT: 1006: 1006/tcp last${FOREVER95_LF}"
+            "APP_STDOUT: none: 11004${FOREVER95_LF}"
+            "APP_STDOUT: odd2: 99 odd Odd1 ODD2${FOREVER95_LF}"
+            "APP_STDOUT: 100: 100 odd${FOREVER95_LF}"
+            "APP_STDOUT: 101: 101 last${FOREVER95_LF}"
+            "APP_STDOUT: 102: 11004${FOREVER95_LF}"
+            "APP_EXIT: 0"
+            "CHECK: space_destroyed PASS"
+            "TEST_RESULT: PASS"
+        REJECT
             "DLL_STUB:"
             "APP: fault"
             "USER_EXCEPTION:"

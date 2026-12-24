@@ -1,0 +1,12 @@
+# Protocols by their names: the number each has in a packet, and another name.
+
+ip          0       IP
+icmp        1       ICMP
+igmp        2       IGMP
+tcp         6       TCP
+egp         8       EGP
+udp         17      UDP
+gre         47      GRE
+esp         50      ESP
+ah          51      AH
+ospf        89      OSPF

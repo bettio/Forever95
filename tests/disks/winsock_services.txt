@@ -1,0 +1,5 @@
+# The disk of winsock.services: files SERVICES and PROTOCOL with odd lines in them.
+dir W95T
+dir WINDOWS
+file WINDOWS\SERVICES winsock_services_odd.txt
+file WINDOWS\PROTOCOL winsock_protocol_odd.txt

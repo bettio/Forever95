@@ -48,6 +48,9 @@ static void thread_forget(void)
         if (thread->host != 0) {
             HeapFree(GetProcessHeap(), 0, thread->host);
         }
+        if (thread->service != 0) {
+            HeapFree(GetProcessHeap(), 0, thread->service);
+        }
         HeapFree(GetProcessHeap(), 0, thread);
     }
 }

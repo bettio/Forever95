@@ -1,0 +1,10 @@
+# Odd on purpose: winsock.services asks for what is in it, and what is not.
+
+first 1000/tcp one uno# cut off here: eins
+   second	1001/tcp
+third
+fifth x/tcp
+SIXTH 1003/UDP
+sixth 1004/tcp
+first 1005/tcp
+last 1006/tcp

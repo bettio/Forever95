@@ -19,16 +19,10 @@
 
 /*
  * Each with how many DWORDs it takes off the stack, none where Windows 95's
- * has C's convention, its answer and its error. The names of services and
- * protocols are answered as Windows 95 does without its files SERVICES and
- * PROTOCOL (Q113WNAM).
+ * has C's convention, its answer and its error.
  */
 /* clang-format off: the list keeps one call to a line, in the order of the ordinals. */
 #define WSOCK32_STUBS(X)                                                                           \
-    X(getprotobyname, 1, 0, WSANO_RECOVERY)                                                        \
-    X(getprotobynumber, 1, 0, WSANO_RECOVERY)                                                      \
-    X(getservbyname, 2, 0, WSANO_RECOVERY)                                                         \
-    X(getservbyport, 2, 0, WSANO_RECOVERY)                                                         \
     X(WSAAsyncGetHostByAddr, 7, 0, WSAENETDOWN)                                                    \
     X(WSAAsyncGetHostByName, 5, 0, WSAENETDOWN)                                                    \
     X(WSAAsyncGetProtoByNumber, 5, 0, WSAENETDOWN)                                                 \
