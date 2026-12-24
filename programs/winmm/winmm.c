@@ -21,11 +21,15 @@
 /* What mmsystemGetVersion answers: 3.10, as MMSYSTEM's (PROVISIONAL). */
 #define WINMM_VERSION 0x030AU
 
+/* How many bytes of the buffer the words leave free (PROVISIONAL). */
+#define ERROR_FORMAT_LENGTH 16U
+
 CRITICAL_SECTION winmm_lock;
 
 /*
- * Windows 95's texts for the codes it knows, by code: the multimedia system's
- * own, from 0, and waveOut's, from 32.
+ * Windows 95's words for the codes it knows, by code: the multimedia system's
+ * own, from 0, and waveOut's, from 32. "MMSYSTEM" and the code go before them
+ * (error_text).
  */
 static const char *const system_texts[] = {
     "The specified command was carried out.",
@@ -111,39 +115,58 @@ UINT WINAPI joyGetNumDevs(void)
     return 0;
 }
 
-/* Copies @p text into @p out, cut to @p size with its terminator; nothing for a size of 0. */
-static void copy_text(char *out, UINT size, const char *text)
+/* Puts @p piece into @p text from @p at on, cut to @p size with its terminator: the new end. */
+static UINT append(char *text, UINT size, UINT at, const char *piece)
 {
-    UINT i = 0;
+    while (at + 1 < size && *piece != '\0') {
+        text[at++] = *piece++;
+    }
+    text[at] = '\0';
 
-    if (out == 0 || size == 0) {
-        return;
+    return at;
+}
+
+/*
+ * An error's text as Windows 95 writes it: MMSYSTEM's name, the code in three
+ * digits, a blank and the words, which are the system's own or, from @p first
+ * on, one of the @p count of a class of devices. A code that has none answers
+ * so, with an empty text; a size of 0 is no error, and nothing is written. The
+ * words are cut four bytes sooner than they need be (PROVISIONAL).
+ */
+static MMRESULT error_text(MMRESULT error, const char *const *words, UINT first, UINT count,
+                           char *text, UINT size)
+{
+    char start[] = "MMSYSTEM000 ";
+    const char *found = 0;
+    UINT room = size > ERROR_FORMAT_LENGTH ? size - ERROR_FORMAT_LENGTH : 1;
+    UINT at;
+
+    if (size == 0) {
+        return MMSYSERR_NOERROR;
     }
-    while (i + 1 < size && text[i] != '\0') {
-        out[i] = text[i];
-        i++;
+    if (IsBadWritePtr(text, size)) {
+        return MMSYSERR_INVALPARAM;
     }
-    out[i] = '\0';
+    if (error < sizeof(system_texts) / sizeof(system_texts[0])) {
+        found = system_texts[error];
+    } else if (error >= first && error - first < count) {
+        found = words[error - first];
+    }
+    text[0] = '\0';
+    if (found == 0) {
+        return MMSYSERR_BADERRNUM;
+    }
+    /* Every code that has words is below 100. */
+    start[9] = (char) ('0' + error / 10);
+    start[10] = (char) ('0' + error % 10);
+    at = append(text, size, 0, start);
+    append(text, at + room, at, found);
+
+    return MMSYSERR_NOERROR;
 }
 
 MMRESULT WINAPI waveOutGetErrorTextA(MMRESULT error, char *text, UINT size)
 {
-    const char *found = 0;
-
-    if (error < sizeof(system_texts) / sizeof(system_texts[0])) {
-        found = system_texts[error];
-    } else if (error >= WAVERR_BADFORMAT &&
-               error - WAVERR_BADFORMAT < sizeof(wave_texts) / sizeof(wave_texts[0])) {
-        found = wave_texts[error - WAVERR_BADFORMAT];
-    }
-    if (found == 0) {
-        copy_text(text, size, system_texts[MMSYSERR_BADERRNUM]);
-        return MMSYSERR_BADERRNUM;
-    }
-    if (text == 0 || size == 0) {
-        return MMSYSERR_INVALPARAM;
-    }
-    copy_text(text, size, found);
-
-    return MMSYSERR_NOERROR;
+    return error_text(error, wave_texts, WAVERR_BADFORMAT,
+                      sizeof(wave_texts) / sizeof(wave_texts[0]), text, size);
 }

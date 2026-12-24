@@ -12,6 +12,7 @@ GetProcessHeap@0
 HeapAlloc@12
 HeapFree@12
 InitializeCriticalSection@4
+IsBadWritePtr@8
 LeaveCriticalSection@4
 LoadResource@8
 LockResource@4

@@ -145,6 +145,7 @@ __declspec(dllimport) unsigned int __stdcall waveOutGetErrorTextA(unsigned int m
 #define MMSYSERR_NOERROR 0U
 #define MMSYSERR_ALLOCATED 4U
 #define MMSYSERR_INVALHANDLE 5U
+#define MMSYSERR_INVALPARAM 11U
 #define WAVERR_BADFORMAT 32U
 #define WAVERR_STILLPLAYING 33U
 #define WAVERR_UNPREPARED 34U
@@ -360,15 +361,63 @@ static int position_is_tune(void *wave)
            ms.value == TUNE_BYTES * 1000 / 44100;
 }
 
+/* What Windows 95 answers for an error's text: what it returns and how many bytes it writes. */
+typedef struct
+{
+    unsigned int error;
+    unsigned int size;
+    unsigned int answer;
+    unsigned int written;
+} ErrorText;
+
+/* Every error's text, as Windows 95 writes it with its Sound Blaster 16's driver. */
+static int texts_as_measured(void)
+{
+    static const ErrorText measured[] = {
+        {0, 128, 0, 51},   {1, 128, 0, 38},   {2, 128, 0, 76},   {3, 128, 0, 40},
+        {4, 128, 0, 95},   {5, 128, 0, 52},   {6, 128, 0, 57},   {7, 128, 0, 111},
+        {8, 128, 0, 114},  {9, 128, 0, 77},   {10, 128, 0, 61},  {11, 128, 0, 66},
+        {12, 128, 0, 78},  {13, 128, 0, 50},  {14, 128, 0, 46},  {15, 128, 0, 54},
+        {16, 128, 0, 67},  {17, 128, 0, 50},  {18, 128, 0, 61},  {19, 128, 0, 65},
+        {20, 128, 0, 63},  {21, 128, 9, 1},   {32, 128, 0, 124}, {33, 128, 0, 103},
+        {34, 128, 0, 114}, {35, 128, 0, 108}, {100, 128, 9, 1},  {4, 8, 0, 8},
+        {4, 1, 0, 1},      {4, 0, 0, 0},
+        /* PROVISIONAL: three letters of the words. */
+        {4, 20, 0, 16},
+    };
+    static const char whole[] = "MMSYSTEM004 The specified device is already in use. Wait until it "
+                                "is free, and then try again.";
+    char text[128];
+    unsigned int answer;
+    int same = 1;
+
+    for (unsigned int i = 0; i < sizeof(measured) / sizeof(measured[0]); i++) {
+        unsigned int written = 0;
+
+        app_fill(text, 0xEE, sizeof(text));
+        CALL(answer = waveOutGetErrorTextA(measured[i].error, text, measured[i].size));
+        while (written < sizeof(text) && (unsigned char) text[written] != 0xEE) {
+            written++;
+        }
+        same = same && answer == measured[i].answer && written == measured[i].written;
+        if (written > 12) {
+            same = same && text[9] == '0' + measured[i].error / 10 &&
+                   text[10] == '0' + measured[i].error % 10 && text[written - 1] == '\0';
+        }
+    }
+    CALL(answer = waveOutGetErrorTextA(MMSYSERR_ALLOCATED, 0, sizeof(text)));
+    same = same && answer == MMSYSERR_INVALPARAM;
+    CALL(answer = waveOutGetErrorTextA(MMSYSERR_ALLOCATED, text, sizeof(text)));
+
+    return same && answer == MMSYSERR_NOERROR && app_text_equal(text, whole);
+}
+
 void mainCRTStartup(void)
 {
-    static const char allocated_text[] =
-        "The specified device is already in use. Wait until it is free, and then try again.";
     unsigned long checks = 0;
     PCMWAVEFORMAT format;
     PCMWAVEFORMAT other;
     WAVEOUTCAPSA caps;
-    char text[128];
     void *wave = 0;
     void *second = 0;
     unsigned int answer;
@@ -395,8 +444,7 @@ void mainCRTStartup(void)
             checks |= APP_WINMM_QUERY;
         }
     }
-    CALL(answer = waveOutGetErrorTextA(MMSYSERR_ALLOCATED, text, sizeof(text)));
-    if (answer == MMSYSERR_NOERROR && app_text_equal(text, allocated_text)) {
+    if (texts_as_measured()) {
         checks |= APP_WINMM_TEXT;
     }
     CALL(answer = waveOutOpen(&wave, 0, &format, (unsigned long) callback, INSTANCE,

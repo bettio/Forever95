@@ -44,10 +44,11 @@ static void devices(void)
     w16_hex("formats", caps.dwFormats, 8);
     w16_dec("none", waveOutGetDevCaps(5, &caps, sizeof(caps)));
     w16_flush();
-    result = waveOutGetErrorText(MMSYSERR_ALLOCATED, text, sizeof(text));
+    result = waveOutGetErrorText(MMSYSERR_NODRIVER, text, sizeof(text));
     w16_line("error_text");
     w16_dec("result", result);
     w16_text("text", text);
+    w16_dec("size_0", waveOutGetErrorText(MMSYSERR_NODRIVER, text, 0));
     w16_flush();
 }
 

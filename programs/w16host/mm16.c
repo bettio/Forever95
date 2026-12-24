@@ -280,7 +280,7 @@ cpu_next_t mm16_waveOutGetDevCaps(W16Host *host, GuestRegs *regs)
     return CpuGoOn;
 }
 
-/* waveOutGetErrorText(wError, lpText, wSize): WINMM's text, cut to @p wSize. */
+/* waveOutGetErrorText(wError, lpText, wSize): WINMM's answer and its text, cut to @p wSize. */
 cpu_next_t mm16_waveOutGetErrorText(W16Host *host, GuestRegs *regs)
 {
     uint32_t size = w16_arg16(host, regs, 0);
@@ -292,7 +292,7 @@ cpu_next_t mm16_waveOutGetErrorText(W16Host *host, GuestRegs *regs)
     uint32_t length = 0;
 
     text[0] = '\0';
-    if (calls->error_text != NULL && size != 0) {
+    if (calls->error_text != NULL) {
         answer = calls->error_text(error, text, size < sizeof(text) ? size : sizeof(text));
     }
     while (text[length] != '\0') {
