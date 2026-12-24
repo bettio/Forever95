@@ -3195,6 +3195,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: filter_executes PASS"
             "CHECK: filter_passes PASS"
             "CHECK: thread_base_frame PASS"
+            "CHECK: top_words PASS"
+            "CHECK: thread_top_words PASS"
             "TEST_RESULT: PASS"
         REJECT
             "PE_ERROR:"
@@ -4070,7 +4072,7 @@ forever95_add_w95t_test(Q59X87
 # its slot's address plus 2 (ADR-100).
 forever95_add_w95t_test(Q17BAD
     "be481127bbee9107473e370292648eccf6ea274dfdc9f96958126d3b646b8936"
-    REPLACE "|name=gfree_stack|r=0x0063FE00|" "|name=gfree_stack|r=0x0055FFB8|"
+    REPLACE "|name=gfree_stack|r=0x0063FE00|" "|name=gfree_stack|r=0x0055FE00|"
             "|name=gfree_twice|r=0x0051004E|" "|name=gfree_twice|r=0x0056000E|"
     LABELS process
     TIMEOUT 30
@@ -13237,9 +13239,9 @@ if(FOREVER95_GUI)
         REPLACE "after=other" "after=null" "|l=tid" "|l=0" "0x000001B4" "0x00002005"
                 "0x000001BC" "0x00002019" "0x000001C4" "0x0000201D" "0x000001CC" "0x00002021"
                 "0x000001D4" "0x00002025" "0x000001EC" "0x00002031"
-                "w=0x0063FC04|l=0x0063FC08" "w=0x0055FEDC|l=0x0055FEE0"
-                "w=0x0063F790|l=0x0063F794" "w=0x0055FE94|l=0x0055FE98"
-                "w=0x0063F78C|l=0x0063F790" "w=0x0055FE94|l=0x0055FE98"
+                "w=0x0063FC04|l=0x0063FC08" "w=0x0055FD24|l=0x0055FD28"
+                "w=0x0063F790|l=0x0063F794" "w=0x0055FCDC|l=0x0055FCE0"
+                "w=0x0063F78C|l=0x0063F790" "w=0x0055FCDC|l=0x0055FCE0"
                 "caption_r|S|INITMENU|a|w=0x00000080" "caption_r|S|INITMENU|a|w=0x00002009"
                 "w=0x00000084|l=0xFFFF0000" "w=0x0000200D|l=0xFFFF0000"
                 "keys_a|S|INITMENU|a|w=0x00000080" "keys_a|S|INITMENU|a|w=0x00002011"
@@ -13282,9 +13284,9 @@ if(FOREVER95_GUI)
                 "|w=0x00000080|l=0x00000000" "|w=0x00002019|l=0x00000000"
                 "|l=0x00000080" "|l=0x00002019" "|w=0x00000084" "|w=0x0000201D"
                 "|l=0x00000084" "|l=0x0000201D" "|l=0x00000088" "|l=0x0000037E"
-                "w=0x00000025|l=0x0063F7D0" "w=0x00000025|l=0x0055FE98"
-                "w=0x00000027|l=0x0063F74C" "w=0x00000027|l=0x0055FE98"
-                "w=0x00000025|l=0x0063F74C" "w=0x00000025|l=0x0055FE98"
+                "w=0x00000025|l=0x0063F7D0" "w=0x00000025|l=0x0055FCE0"
+                "w=0x00000027|l=0x0063F74C" "w=0x00000027|l=0x0055FCE0"
+                "w=0x00000025|l=0x0063F74C" "w=0x00000025|l=0x0055FCE0"
                 "sys_max|S|NCPAINT|a|rgn=set" "sys_max|S|NCPAINT|a|w=1"
                 "max_dump|S|NCPAINT|a|rgn=set" "max_dump|S|NCPAINT|a|w=1"
         SKIP ${q27kmenu_px_skip}
@@ -13318,7 +13320,7 @@ if(FOREVER95_GUI)
                 "|l=tid" "|l=0"
                 "|up=0|rsv=4" "|up=0" "|up=1|rsv=4" "|up=1"
                 "SETFONT|a|w=0x0000010C" "SETFONT|a|w=0x00000110"
-                "|l=0x0063FA0E" "|l=0x0055FE88"
+                "|l=0x0063FA0E" "|l=0x0055FCD0"
                 "alive=2178901468" "alive=1"
                 "INITDIALOG|b|w=0x000003E0" "INITDIALOG|b|w=0x000002AA"
                 "INITDIALOG|other|w=0x000003F0" "INITDIALOG|other|w=0x000002BA"
@@ -16430,7 +16432,7 @@ if(FOREVER95_GUI)
         "55aba64601788088aa6506b6b110fc0b404fd54586aa238ccfcf31cebfc47777"
         UNINDEX
         REPLACE "|after=other|" "|after=null|" "|l=tid" "|l=0"
-                "|l=0x0063FC40" "|l=0x0055FF18"
+                "|l=0x0063FC40" "|l=0x0055FD60"
         SKIP ${q38lbox_skip}
         TIMEOUT 120
         ALSO_CPU 486)

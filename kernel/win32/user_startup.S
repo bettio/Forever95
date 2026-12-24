@@ -24,6 +24,22 @@
 /* lpvReserved is non-NULL for the DLLs loaded with the process (ADR-044). */
 #define RESERVED_FOR_PROCESS 1
 
+/*
+ * How far below the top of its stack a thread has the base frame, and how far
+ * the return address its program code starts with. Q17BAD's stack address
+ * shows where a process's first thread enters the program; the other places
+ * are PROVISIONAL. Borland's runtime takes the last two words of the stack for
+ * its own when a program starts, so the frame must not be there.
+ */
+#define FIRST_FRAME_DEPTH 0x98
+#define FIRST_ENTRY_DEPTH 0x1C4
+#define THREAD_FRAME_DEPTH 0x48
+#define THREAD_ENTRY_DEPTH 0x68
+
+/* What is pushed on the way there. */
+#define FRAME_SIZE 8
+#define WORD_SIZE 4
+
 .section .text.user_startup, "ax"
 
 .globl user_startup_code
@@ -35,13 +51,15 @@ user_startup_code:
  * has changed it. Then it puts KERNEL32's base frame on the stack, as every
  * Windows 95 thread starts under one, and every DLL loaded with the program
  * is attached, in loader order; one that refuses stops the process before the
- * program runs. The entry point is called with the stack as it is then, and
- * if it returns, that is ExitProcess(0) (kernel-abi.md section 10).
+ * program runs. The entry point is called as deep in the stack as Windows
+ * 95's, and if it returns, that is ExitProcess(0) (kernel-abi.md section 10).
  */
 .org USER_STARTUP_START
     movl $USER_STARTUP_SYSCALL_ENTERED, %eax
     int $IDT_SYSCALL_VECTOR
+    subl $(FIRST_FRAME_DEPTH - FRAME_SIZE), %esp
     call seh_push_base
+    subl $(FIRST_ENTRY_DEPTH - FIRST_FRAME_DEPTH - WORD_SIZE), %esp
 
     xorl %esi, %esi
 1:
@@ -104,7 +122,9 @@ user_startup_code:
  */
 .org USER_STARTUP_THREAD, 0xCC
     cld
+    subl $(THREAD_FRAME_DEPTH - FRAME_SIZE), %esp
     call seh_push_base
+    subl $(THREAD_ENTRY_DEPTH - THREAD_FRAME_DEPTH - 2 * WORD_SIZE), %esp
     pushl %esi
     call *%ebx
     movl %eax, %ecx

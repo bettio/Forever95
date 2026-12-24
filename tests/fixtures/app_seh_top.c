@@ -9,7 +9,9 @@
  * uef lines): UnhandledExceptionFilter answers what the filter
  * SetUnhandledExceptionFilter keeps answers, and "execute handler" when it
  * passes; every thread, a CreateThread thread too, starts under KERNEL32's
- * base frame, on its own stack, with nothing below it in the chain.
+ * base frame, on its own stack, with nothing below it in the chain. The last
+ * two words of that stack are not the frame's: Borland's runtime keeps its own
+ * there, and an exception nobody takes still has to end at the frame.
  */
 
 #include "app_checks.h"
@@ -25,6 +27,10 @@ __declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
 __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
                                                                   unsigned long dwMilliseconds);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
+__declspec(dllimport) void __stdcall RaiseException(unsigned long dwExceptionCode,
+                                                    unsigned long dwExceptionFlags,
+                                                    unsigned long nNumberOfArguments,
+                                                    const unsigned long *lpArguments);
 
 typedef struct
 {
@@ -55,6 +61,8 @@ typedef struct Frame
 #define KERNEL32_BASE 0xBFF70000UL
 #define KERNEL32_LIMIT 0xBFF80000UL
 #define INFINITE 0xFFFFFFFFUL
+/* How far below the top of its stack a process's first thread has the frame. */
+#define FIRST_FRAME_DEPTH 0x98UL
 
 static unsigned long thread_block(unsigned long offset)
 {
@@ -88,12 +96,33 @@ static long __stdcall answering_filter(EXCEPTION_POINTERS *pointers)
     return answer;
 }
 
+/* What Borland's runtime does at its start, then an exception no frame takes: the filter's, once. */
+static int top_words_are_free(void)
+{
+    unsigned long *top = (unsigned long *) thread_block(0x04);
+    const unsigned long kept[2] = {top[-2], top[-1]};
+    const unsigned long before = filter_calls;
+
+    top[-2] = 0x00000044UL;
+    top[-1] = 0x00000067UL;
+    answer = EXCEPTION_CONTINUE_EXECUTION;
+    SetUnhandledExceptionFilter(answering_filter);
+    RaiseException(0xE0005ED4UL, 0, 0, 0);
+    SetUnhandledExceptionFilter(0);
+    top[-2] = kept[0];
+    top[-1] = kept[1];
+
+    return filter_calls == before + 1;
+}
+
 static unsigned long thread_base;
+static unsigned long thread_words;
 
 static unsigned long __stdcall thread_start(void *parameter)
 {
     (void) parameter;
     thread_base = is_base_frame() ? 1 : 2;
+    thread_words = top_words_are_free() ? 1 : 2;
 
     return 0;
 }
@@ -105,7 +134,7 @@ void mainCRTStartup(void)
     EXCEPTION_POINTERS pointers = {&record, 0};
     void *thread;
 
-    if (is_base_frame()) {
+    if (is_base_frame() && thread_block(0x04) - thread_block(0x00) == FIRST_FRAME_DEPTH) {
         checks |= APP_SEHT_BASE_FRAME;
     }
 
@@ -124,10 +153,16 @@ void mainCRTStartup(void)
         checks |= APP_SEHT_FILTER_PASSES;
     }
     SetUnhandledExceptionFilter(0);
+    if (top_words_are_free()) {
+        checks |= APP_SEHT_TOP_WORDS;
+    }
 
     thread = CreateThread(0, 0, (void *) thread_start, 0, 0, 0);
     if (thread != 0 && WaitForSingleObject(thread, INFINITE) == 0 && thread_base == 1) {
         checks |= APP_SEHT_THREAD_BASE_FRAME;
+    }
+    if (thread_words == 1) {
+        checks |= APP_SEHT_THREAD_TOP_WORDS;
     }
     if (thread != 0) {
         CloseHandle(thread);

@@ -4028,6 +4028,8 @@ static void run_seh_top_checks(const SuiteContext *context)
         {"filter_executes", APP_SEHT_FILTER_EXECUTES},
         {"filter_passes", APP_SEHT_FILTER_PASSES},
         {"thread_base_frame", APP_SEHT_THREAD_BASE_FRAME},
+        {"top_words", APP_SEHT_TOP_WORDS},
+        {"thread_top_words", APP_SEHT_THREAD_TOP_WORDS},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));

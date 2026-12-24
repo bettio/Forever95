@@ -101,6 +101,8 @@
 #define APP_SEHT_FILTER_EXECUTES 0x0004
 #define APP_SEHT_FILTER_PASSES 0x0008
 #define APP_SEHT_THREAD_BASE_FRAME 0x0010
+#define APP_SEHT_TOP_WORDS 0x0020
+#define APP_SEHT_THREAD_TOP_WORDS 0x0040
 
 /* process.fault_seh (app_fault_seh.c): faults offered to the program's frames (ADR-265). */
 #define APP_FSEH_WRITE 0x0001
