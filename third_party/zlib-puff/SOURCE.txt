@@ -1,0 +1,7 @@
+Puff, the simple decompressor in zlib's contrib folder, by Mark Adler, which Setup's follows
+
+Upstream:  https://github.com/madler/zlib, contrib/puff
+Version:   puff 2.3
+License:   Zlib, see LICENSE in this directory, the notice at the top of its puff.h
+
+No file of zlib's is here. programs/setup/cab_inflate.c is an altered version of its puff.c.

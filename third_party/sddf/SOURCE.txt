@@ -1,0 +1,17 @@
+The sound and network interfaces of sDDF, the seL4 Device Driver Framework, by UNSW
+
+Upstream:  https://github.com/au-ts/sddf
+Version:   its main branch, as of December 2026
+License:   BSD-2-Clause, see LICENSE in this directory
+
+No file of sDDF's is here. These follow sDDF's, so that a driver and its clients build
+against either:
+
+  components/include/sddf/network/constants.h
+  components/include/sddf/network/queue.h
+  components/include/sddf/sound/queue.h
+  components/include/sddf/sound/sound.h
+  components/include/os/sddf.h and components/runtime/sddf.c, its layer over the system
+
+components/rtl8139/rtl8139.c is Forever95's own, in the parts that sDDF's drivers of
+Ethernet cards have.

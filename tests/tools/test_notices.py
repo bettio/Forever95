@@ -68,7 +68,8 @@ def check_ours(folder, third_party):
     parts = sum(entry.is_dir() for entry in os.scandir(third_party))
     expect("every one", text.count(RULE) == 2 * parts)
     for words in ("ChaN", "Frederic Cambus", "The NetBSD Foundation", "Wine's bitmap fonts",
-                  "GNU LESSER GENERAL PUBLIC LICENSE"):
+                  "the Wine project authors", "UNSW", "Breakaway Consulting", "Stuart Caie",
+                  "Mark Adler", "GNU GENERAL PUBLIC LICENSE", "GNU LESSER GENERAL PUBLIC LICENSE"):
         expect(f"with {words}", words in text)
 
 

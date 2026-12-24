@@ -1,0 +1,9 @@
+The programming interface of the seL4 Microkit, by Breakaway Consulting and UNSW
+
+Upstream:  https://github.com/seL4/microkit
+Version:   its main branch, as of November 2026
+License:   BSD-2-Clause, see LICENSE in this directory
+
+No file of Microkit's is here. components/include/microkit.h and
+components/runtime/microkit.c follow its libmicrokit (include/microkit.h and
+src/main.c), so that a protection domain written for it builds unchanged.

@@ -19,7 +19,11 @@ import sys
 LICENCES = ("LICENSE", "LICENSE.txt", "NOTICES.txt")
 HEAD = """\
 Forever95 carries these parts that others made, each under a licence of its
-own. The licences follow, in the same order.
+own. The licences follow, in the same order. Forever95 itself is under the GNU
+Lesser General Public License, which is in LICENSE.TXT beside this file; two of
+the parts call its text COPYING.LIB. The sources of Forever95 and of GRUB are
+published beside the images of its CDs. Those of FreeDOS's programs are on the
+CD itself, in the package of each: FREECOM.ZIP is COMMAND.COM's.
 """
 # Unlike the rules NetBSD's own has inside.
 RULE = "#" * 79

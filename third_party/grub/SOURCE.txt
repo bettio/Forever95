@@ -1,0 +1,13 @@
+GRUB, GNU's boot loader, by the Free Software Foundation, which starts Forever95's CDs
+
+Upstream:  https://www.gnu.org/software/grub/
+Version:   2.14 on the published CDs, from Ubuntu's packages grub-common, grub2-common and
+           grub-pc-bin 2.14-2ubuntu2; tools/bootstrap-tools.sh fetches those of the Ubuntu
+           it runs on, or of SUITE
+License:   GPL-3.0-or-later, see LICENSE in this directory, which is GRUB's COPYING, unmodified
+
+sha256 8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903 LICENSE
+
+Nothing of it is here but its licence. The CDs have GRUB as Ubuntu builds it. The sources
+of that very version are published beside the published CDs; whoever gives away a CD made
+with another version has to offer the sources of that one.

@@ -1,0 +1,26 @@
+Functions of Wine's, by Alexandre Julliard and others, which Forever95 follows in parts of
+its list boxes, scroll bars, edges, dialogs and exception handling
+
+Upstream:  https://gitlab.winehq.org/wine/wine (mirror https://github.com/wine-mirror/wine)
+Version:   wine-11.0 (tag object ce295733f9a67970b7f60d7af201f2ac16441a50,
+           commit db11d0fe6a169c457e23d007e20404643d067aa8)
+License:   LGPL-2.1-or-later, see LICENSE in this directory, Wine's own, unmodified. The text
+           it calls COPYING.LIB is LICENSES/LGPL-2.1-or-later.txt of this repository
+
+sha256 ae025f125a5d639f0f7abe5146efa1e3d7453cc10b744b2910806fa3f46626ef LICENSE
+
+No file of Wine's is here. The functions are in these files of Forever95's, each marked
+with "From Wine's", the name of Wine's function and the file it is in. The authors are
+named at the top of each file, which says too that the rest of it may also be used under
+Apache-2.0:
+
+  kernel/gui/gui_edge.c
+  kernel/gui/gui_listbox.c
+  kernel/gui/gui_rgn.c
+  kernel/gui/gui_scrollbar.c
+  kernel/win32/user32/dialog_box.c
+  kernel/win32/user32/draw.c
+  kernel/win32/user32/edit.c
+  kernel/win32/user32/listbox.c
+  kernel/win32/user32/window_info.c
+  kernel/win32/user_startup.S

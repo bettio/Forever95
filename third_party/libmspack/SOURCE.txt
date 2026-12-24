@@ -1,0 +1,11 @@
+The Quantum decompressor of libmspack, by Stuart Caie and Matthew Russotto, which Setup's
+follows
+
+Upstream:  https://www.cabextract.org.uk/libmspack/ (https://github.com/kyz/libmspack)
+Version:   its main branch, as of December 2026
+License:   LGPL-2.1-only, see LICENSE in this directory, the notice at the top of its qtmd.c.
+           The text it calls COPYING.LIB is LICENSES/LGPL-2.1-only.txt of this repository
+
+No file of libmspack's is here. programs/setup/cab_quantum.c and cab_quantum.h follow its
+mspack/qtmd.c and mspack/qtm.h. They are part of F95SETUP.EXE, which is therefore under
+version 2.1 of the LGPL alone.
