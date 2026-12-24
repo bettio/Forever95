@@ -139,13 +139,17 @@ def build_command(args):
         command += ["-qmp", f"unix:{args.qmp_socket},server=on,wait=off"]
 
     # A card held to a tune records what it plays beside the log (ADR-382); another plays to
-    # nothing.
-    if getattr(args, "sound", None):
+    # nothing. A Sound Blaster's FM chip is a device of its own in QEMU, on the same output.
+    cards = [args.sound] if getattr(args, "sound", None) else []
+    cards += ["adlib"] if getattr(args, "fm", False) else []
+    if cards:
         backend = "none,id=sound"
         if getattr(args, "sound_wav", None):
             backend = (f"wav,id=sound,path={args.sound_wav},"
                        f"{sound_check.audiodev_options(args.sound_tune)}")
-        command += ["-audiodev", backend, "-device", f"{args.sound},audiodev=sound"]
+        command += ["-audiodev", backend]
+        for card in cards:
+            command += ["-device", f"{card},audiodev=sound"]
 
     # The PCI cards: the one on the test's network (ADR-693), then those with no network behind
     # them (ADR-690). They take the slots from the first free one on, so that the firmware gives
@@ -946,6 +950,8 @@ def main():
     parser.add_argument("--sound", choices=("sb16",),
                         help="a sound card in the machine (ADR-380), its output played to "
                              "nothing")
+    parser.add_argument("--fm", action="store_true",
+                        help="an FM chip in the machine (ADR-729), QEMU's OPL2 at 388h")
     parser.add_argument("--pci-card", action="append", choices=("rtl8139", "ne2k_pci"),
                         help="put a network card with no network in the machine; repeatable, "
                              "each in the next free PCI slot")
@@ -1125,8 +1131,8 @@ def main():
 
     args.sound_wav = None
     if args.sound_expect:
-        if not args.sound or args.boots > 1:
-            parser.error("--sound-expect needs --sound, and one boot")
+        if not (args.sound or args.fm) or args.boots > 1:
+            parser.error("--sound-expect needs --sound or --fm, and one boot")
         try:
             args.sound_tune = sound_check.read_tune(args.sound_expect)
         except (OSError, sound_check.TuneError) as error:

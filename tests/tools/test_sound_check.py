@@ -10,9 +10,16 @@ after it, another rate, one channel, or nothing at all is refused for that
 reason. A tune's section is laid out as the player reads it, and a tune file
 the player could not play is refused.
 
+A tune that is heard (ADR-729) is held by its pitches, their order and their
+lengths: a recording that is late or early by less than the slack passes, and
+one with another pitch, a pitch out of tune, one too many or too few, a part
+too long, too short, missing or before its turn, sound in a silence or after
+the end is refused.
+
   test_sound_check.py TOOLS_DIR
 """
 import importlib.util
+import math
 import os
 import struct
 import sys
@@ -46,6 +53,26 @@ amplitude 12000
 note 500 152708156 228803718
 note 400 192400238 288274621
 """
+
+
+HEARD = """# what an FM chip is heard to play
+rate 44100
+only 300 440
+only 300 554.4
+quiet 260
+heard 300 440 659.3
+"""
+
+
+def tones(*parts):
+    """A recording of parts, each its milliseconds and its pure tones, pitch and loudness."""
+    samples = []
+    for milliseconds, chord in parts:
+        for index in range(44100 * milliseconds // 1000):
+            value = int(sum(loud * math.sin(2 * math.pi * pitch * index / 44100)
+                            for pitch, loud in chord))
+            samples += [value, value]
+    return samples
 
 
 def wav(samples, rate=22050, channels=2):
@@ -134,6 +161,44 @@ def main():
             except sound_check.TuneError:
                 pass
 
+        # What is heard: pure tones where only they may be, others beside them where not.
+        heard_path = path("heard.txt", HEARD)
+        low, high, top, brass = (440, 9000), (554.4, 9000), (659.3, 9000), (1318.6, 6000)
+        first, second, rest, last = (300, [low]), (300, [high]), (260, []), (300, [low, top, brass])
+
+        def hear(what, words, *parts):
+            check(what, tones((90, []), *parts, (200, [])), words, rate=44100,
+                  tune_path=heard_path)
+
+        hear("parts as heard", None, first, second, rest, last)
+        hear("parts a little late and early", None, (360, [low]), (230, [high]), (330, []), last)
+        hear("another pitch", "part 1, only 440: ", (300, [(494, 9000)]), second, rest, last)
+        hear("another pitch between two", "where 740 Hz is the loudest", first,
+             (300, [(740, 9000)]), rest, last)
+        hear("a pitch out of tune", "part 4, heard 440 659.3: 440 Hz is heard 50 cents off",
+             first, second, rest, (300, [(452.9, 9000), top]))
+        hear("another tone in a pure part", "part 1, only 440: is", (300, [low, brass]), second,
+             rest, last)
+        hear("a chord with a pitch missing", "part 4, heard 440 659.3: ", first, second, rest,
+             (300, [low, brass]))
+        hear("a part too long", "part 2, only 554.4: lasts", first, (480, [high]), rest, last)
+        hear("a part too short", "part 2, only 554.4: lasts", first, (140, [high]), rest, last)
+        hear("a part missing", "part 2, only 554.4: lasts", first, rest, last)
+        hear("parts the other way round", "part 1, only 440: lasts", second, first, rest, last)
+        hear("sound in a silence", "part 3, quiet: ", first, second,
+             (260, [(300, 900)]), last)
+        hear("sound after the end", "goes on after the tune", first, second, rest, last,
+             (100, []), (300, [low]))
+        check("nothing to hear", silence, "silent", rate=44100, tune_path=heard_path)
+        check("heard at another rate", played, "not 2 at the tune's 44100", tune_path=heard_path)
+        heard = sound_check.read_tune(heard_path)
+        for what, function in (("a section", sound_check.section), ("a WAV", sound_check.wav)):
+            try:
+                function(heard)
+                failures.append(f"{what} of a tune that is heard: made")
+            except sound_check.TuneError:
+                pass
+
         data = sound_check.section(tune)
         if len(data) != sound_check.SECTION_SIZE:
             failures.append(f"a section of {len(data)} bytes")
@@ -153,7 +218,17 @@ def main():
                 ("a line of another kind", MONO + "tempo 120\n", "is not a tune's line"),
                 ("a word for a number", MONO + "note 10 x\n", "not a number"),
                 ("a rate sDDF does not name", MONO.replace("22050", "22000"), "22000 Hz"),
-                ("twenty notes", MONO + "note 10 1\n" * 17, "20 notes")):
+                ("twenty notes", MONO + "note 10 1\n" * 17, "20 notes"),
+                ("a heard tune with no rate", HEARD.replace("rate 44100\n", ""), "None Hz"),
+                ("a silence with a pitch", HEARD.replace("quiet 260", "quiet 260 440"),
+                 "is not a line of a tune that is heard"),
+                ("a tone with no pitch", HEARD.replace("only 300 440", "only 300"),
+                 "is not a line of a tune that is heard"),
+                ("a part too short to be sure of", HEARD.replace("quiet 260", "quiet 100"),
+                 "is not a line of a tune that is heard"),
+                ("a note among what is heard", HEARD + "note 10 1\n",
+                 "is not a line of a tune that is heard"),
+                ("a word for a pitch", HEARD + "only 300 x\n", "is not all numbers")):
             try:
                 sound_check.read_tune(path("bad.txt", text))
                 failures.append(f"{what}: accepted")

@@ -234,7 +234,7 @@ function(forever95_build_boot_image)
 endfunction()
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT;SLAVE_SNAPSHOT;GUEST_TIME" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;CPU;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;REAL_TIME;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SOUND;SOUND_EXPECT;CD_MEDIA;NET"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT;SLAVE_SNAPSHOT;GUEST_TIME;FM" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;CPU;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;REAL_TIME;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SOUND;SOUND_EXPECT;CD_MEDIA;NET"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS;BOOT_EXPECT;CD;PCI_CARDS" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -346,6 +346,11 @@ function(forever95_add_qemu_test)
     if(TEST_SOUND)
         list(APPEND harness_args --sound "${TEST_SOUND}")
     endif()
+    # FM puts an FM chip in the machine (ADR-729), a Sound Blaster's or an
+    # AdLib's: QEMU's OPL2 at 388h, a device of its own beside its sb16.
+    if(TEST_FM)
+        list(APPEND harness_args --fm)
+    endif()
     # PCI_CARDS puts network cards with no network behind them in the machine
     # (ADR-690), QEMU's rtl8139 and ne2k_pci, in the PCI slots from 3 on; the
     # firmware gives those in 3 and 4 one interrupt line. The card QEMU adds by
@@ -361,8 +366,9 @@ function(forever95_add_qemu_test)
     if(TEST_NET)
         list(APPEND harness_args --net "${TEST_NET}")
     endif()
-    # SOUND_EXPECT records what the card played beside the log and holds it to
-    # that tune file, sample for sample (ADR-382).
+    # SOUND_EXPECT records what the cards played beside the log and holds it to
+    # that tune file: a wave's sample for sample (ADR-382), an FM chip's by its
+    # pitches and their lengths (ADR-729).
     if(TEST_SOUND_EXPECT)
         list(APPEND harness_args --sound-expect "${TEST_SOUND_EXPECT}")
     endif()
@@ -472,7 +478,7 @@ function(forever95_add_qemu_test)
     # of them. REAL_TIME keeps another test out, and is the reason.
     set(idle_label "")
     if(TEST_REAL_TIME OR TEST_INPUT_SCRIPT OR TEST_DRIVE OR TEST_SLAVE_DRIVE OR TEST_CD OR
-       TEST_SOUND OR TEST_NET OR TEST_BOOTS OR TEST_SCREENDUMP OR TEST_SHOT_DUMPS OR TEST_ISO)
+       TEST_SOUND OR TEST_FM OR TEST_NET OR TEST_BOOTS OR TEST_SCREENDUMP OR TEST_SHOT_DUMPS OR TEST_ISO)
         if(TEST_GUEST_TIME)
             message(FATAL_ERROR "${TEST_NAME}: GUEST_TIME, with something that needs the host's")
         endif()

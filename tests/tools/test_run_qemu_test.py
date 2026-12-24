@@ -5,8 +5,8 @@
 """tools/run_qemu_test.py's prefix mode (--stdout-until), its interleaved
 streams (--stdout-interleaved), its allowed faults (--allow-fault) and its
 boots (--boots, --expect-boot), its two IDE disks (--drive,
---slave-drive), each run's copy of a disk and the command it saves beside the
-log, held without QEMU.
+--slave-drive), its sound cards (--sound, --fm), each run's copy of a disk and
+the command it saves beside the log, held without QEMU.
 
 A guest of my own, a Python process, prints program lines and then hangs: the
 run ends at the first whole line that holds the text, long before its
@@ -492,6 +492,27 @@ def main():
     with_card = command(None, None, None, "cirrus")
     expect("the card named", with_card[with_card.index("-vga") + 1] == "cirrus")
     expect("no card unless named", "-vga" not in command(None, None, None))
+
+    # The sound cards (ADR-380, ADR-729): one output for both, which only a tune records.
+    def sounding(sound, fm, wav=None, tune=None):
+        args = argparse.Namespace(qemu="qemu", memory=64, cpu=None, rtc=None, qmp_socket=None,
+                                  drive_copy=None, slave_copy=None, iso=None, kernel="k",
+                                  append=None, initrd=None, vga=None, sound=sound, fm=fm,
+                                  sound_wav=wav, sound_tune=tune)
+        built = harness.build_command(args)
+        return [word for at, word in enumerate(built)
+                if at > 0 and built[at - 1] in ("-audiodev", "-device") and "audiodev" in word or
+                at > 0 and built[at - 1] == "-audiodev"]
+
+    expect("no sound card and no output unless asked for", sounding(None, False) == [])
+    expect("a sound card alone",
+           sounding("sb16", False) == ["none,id=sound", "sb16,audiodev=sound"])
+    expect("an FM chip alone", sounding(None, True) == ["none,id=sound", "adlib,audiodev=sound"])
+    heard = argparse.Namespace(rate=44100)
+    expect("both on one output, recorded",
+           sounding("sb16", True, "x.wav", heard) == [
+               "wav,id=sound,path=x.wav,out.frequency=44100,out.channels=2,out.format=s16",
+               "sb16,audiodev=sound", "adlib,audiodev=sound"])
 
     # The time a guest only waits through (ADR-633).
     def clocked(may_skip_idle, asked, rtc=None, guest_time=False):

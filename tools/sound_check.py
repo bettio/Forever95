@@ -18,6 +18,16 @@ In place of a tune, check takes a WAV file of signed 16-bit samples, a sound a
 program played, which the recording must then hold sample for sample, lined up
 on its first sample that is not 0 (ADR-393).
 
+What an FM chip plays is held by ear (ADR-729): its samples are its maker's
+own. Such a tune file has the recording's rate and, in place of notes, what
+is heard one after the other, each with its length in milliseconds:
+  only MS HZ...    these pitches, pure tones, and nothing else
+  heard MS HZ...   these pitches, whatever else their instruments add
+  quiet MS         silence
+Each has to come in its turn and last as long as it says, within SLACK_MS,
+since the guest's timer and QEMU's sound go by turns of 10 ms and a busy host
+makes both late.
+
 What a Sound Blaster 16 plays is always 16-bit (the driver widens 8-bit
 samples, ADR-384), so a recording is compared as signed 16-bit samples: an
 8-bit tune's sample s is (s - 128) << 8 there. QEMU records it exactly, but
@@ -25,6 +35,7 @@ a mono recording holds each sample twice over (its mixer adds the left and
 right it keeps), so it records in stereo, a mono tune's sample in both.
 """
 
+import math
 import struct
 import sys
 
@@ -42,6 +53,22 @@ TOLERANCE = 0
 RECORDED_CHANNELS = 2
 # Silence after the tune, in frames, which a half the card played again would break.
 QUIET_AFTER = 2048
+
+# How a recording is heard: a slice at a time, each heard over twice its length, with every
+# HEARD_STEP samples made one, which leaves pitches up to 2 kHz as they are.
+HEARD_WORDS = ("only", "heard", "quiet")
+HEARD_STEP = 4
+SLICE_MS = 20
+SLACK_MS = 120
+# At each end of a part, slices that the one before or after it may reach into.
+EDGE_SLICES = 2
+# A slice this much softer than the loudest is silence.
+QUIET_SHARE = 0.02
+# What of a part's sound its pitches hold at least, counted as if all were equally loud.
+LEAST = {"only": 0.8, "heard": 0.1, "quiet": 1.0}
+# A pitch is looked for up to a semitone off, in steps of an eighth of a tone.
+CENTS_STEP = 25
+CENTS_MOST = 100
 
 
 class TuneError(Exception):
@@ -73,6 +100,37 @@ class Sound:
         return len(self.samples) // self.channels
 
 
+class Heard:
+    """What is to be heard, part after part: its word, its milliseconds and its pitches."""
+
+    def __init__(self, rate, parts):
+        self.rate = rate
+        self.channels = RECORDED_CHANNELS
+        self.format = "s16"
+        self.parts = parts
+
+
+def read_heard(path, lines):
+    rate = None
+    parts = []
+    for number, words in lines:
+        try:
+            values = [float(word) for word in words[1:]]
+        except ValueError:
+            raise TuneError(f"{path}:{number}: {' '.join(words)!r} is not all numbers") from None
+        if words[0] == "rate" and len(values) == 1:
+            rate = int(values[0])
+        elif words[0] in HEARD_WORDS and values and values[0] >= 2 * SLACK_MS and (
+                (len(values) == 1) == (words[0] == "quiet")):
+            parts.append((words[0], int(values[0]), values[1:]))
+        else:
+            raise TuneError(f"{path}:{number}: {' '.join(words)!r} is not a line of a tune "
+                            "that is heard")
+    if rate not in RATES:
+        raise TuneError(f"{path}: {rate} Hz is not a rate sDDF names")
+    return Heard(rate, parts)
+
+
 def read_sound(path):
     try:
         fmt, samples = read_wav(path)
@@ -88,30 +146,31 @@ def read_tune(path):
     """A tune file's tune, or, for a .wav, the file's sound (ADR-393)."""
     if path.lower().endswith(".wav"):
         return read_sound(path)
+    with open(path, encoding="ascii") as stream:
+        lines = [(number, line.split("#", 1)[0].split()) for number, line in enumerate(stream, 1)]
+    lines = [(number, words) for number, words in lines if words]
+    if any(words[0] in HEARD_WORDS for _, words in lines):
+        return read_heard(path, lines)
     fields = {}
     notes = []
-    with open(path, encoding="ascii") as stream:
-        for number, line in enumerate(stream, 1):
-            words = line.split("#", 1)[0].split()
-            if not words:
-                continue
-            name, values = words[0], words[1:]
-            where = f"{path}:{number}"
-            if name == "format" and len(values) == 1:
-                fields["format"] = values[0]
-                continue
-            numbers = []
-            for value in values:
-                try:
-                    numbers.append(int(value))
-                except ValueError:
-                    raise TuneError(f"{where}: {value!r} is not a number") from None
-            if name == "note" and numbers:
-                notes.append((numbers[0], numbers[1:]))
-            elif name in ("rate", "channels", "amplitude") and len(numbers) == 1:
-                fields[name] = numbers[0]
-            else:
-                raise TuneError(f"{where}: {line.strip()!r} is not a tune's line")
+    for number, words in lines:
+        name, values = words[0], words[1:]
+        where = f"{path}:{number}"
+        if name == "format" and len(values) == 1:
+            fields["format"] = values[0]
+            continue
+        numbers = []
+        for value in values:
+            try:
+                numbers.append(int(value))
+            except ValueError:
+                raise TuneError(f"{where}: {value!r} is not a number") from None
+        if name == "note" and numbers:
+            notes.append((numbers[0], numbers[1:]))
+        elif name in ("rate", "channels", "amplitude") and len(numbers) == 1:
+            fields[name] = numbers[0]
+        else:
+            raise TuneError(f"{where}: {' '.join(words)!r} is not a tune's line")
     for name in ("rate", "channels", "format", "amplitude"):
         if name not in fields:
             raise TuneError(f"{path}: no {name}")
@@ -133,8 +192,8 @@ def read_tune(path):
 
 def section(tune):
     """The bytes the player's .sound_tune section holds."""
-    if isinstance(tune, Sound):
-        raise TuneError("a WAV file's sound is no tune for a player")
+    if not isinstance(tune, Tune):
+        raise TuneError("only a tune made of notes is one for a player")
     data = HEADER.pack(MAGIC, tune.rate, tune.channels, FORMATS[tune.format], tune.amplitude,
                        len(tune.notes))
     for frames, steps in tune.notes:
@@ -176,8 +235,8 @@ def played(tune):
 
 def wav(tune):
     """The tune as a program plays it from a WAV file: its own rate, channels and format."""
-    if isinstance(tune, Sound):
-        raise TuneError("a WAV file's sound is a WAV file already")
+    if not isinstance(tune, Tune):
+        raise TuneError("only a tune made of notes becomes a WAV file")
     width = 1 if tune.format == "u8" else 2
     body = bytearray()
     for frame in frames_of(tune):
@@ -219,6 +278,103 @@ def audiodev_options(tune):
     return f"out.frequency={tune.rate},out.channels={RECORDED_CHANNELS},out.format=s16"
 
 
+def share(samples, rate, pitch):
+    """What of the samples' sound one pitch holds: 1 when they are that pure tone."""
+    turn = 2 * math.cos(2 * math.pi * pitch / rate)
+    last = before = energy = 0.0
+    for value in samples:
+        last, before = value + turn * last - before, last
+        energy += value * value
+    power = last * last + before * before - turn * last * before
+    return 2 * power / (len(samples) * energy) if energy else 0.0
+
+
+def loudest(samples, rate):
+    """The pitch that holds most of the samples' sound, to an eighth of a tone, from 55 Hz up."""
+    return max((55 * 2 ** (step / 48) for step in range(5 * 48)),
+               key=lambda pitch: share(samples, rate, pitch), default=0)
+
+
+def fits(part, shares, quiet):
+    """How well a slice fits a part, 0 to 1: a chord as well as its faintest pitch does."""
+    word, _, pitches = part
+    if word == "quiet" or quiet:
+        return 1.0 if quiet and word == "quiet" else 0.0
+    return min(1.0, len(pitches) * min(shares[pitch] for pitch in pitches))
+
+
+def line_up(parts, slices):
+    """Where each part ends, as a slice's number, so that all fit best in their order."""
+    best = [slices[0][0]] + [-math.inf] * (len(parts) - 1)
+    came = []
+    for fit in slices[1:]:
+        # A tie stays: a part begins where it fits better than the one before it.
+        moved = [index > 0 and best[index - 1] > best[index] for index in range(len(parts))]
+        best = [(best[index - 1] if moved[index] else best[index]) + fit[index]
+                for index in range(len(parts))]
+        came.append(moved)
+    ends = [len(slices)] * len(parts)
+    index = max(range(len(parts)), key=lambda at: best[at])
+    for at in range(len(came) - 1, -1, -1):
+        if came[at][index]:
+            index -= 1
+            ends[index] = at + 1
+    return ends
+
+
+def check_heard(tune, samples):
+    """check() for a tune that is heard."""
+    rate = tune.rate // HEARD_STEP
+    left = samples[::RECORDED_CHANNELS]
+    heard = [sum(left[at:at + HEARD_STEP]) / HEARD_STEP
+             for at in range(0, len(left) - HEARD_STEP + 1, HEARD_STEP)]
+    size = rate * SLICE_MS // 1000
+    starts = range(0, len(heard) - 2 * size + 1, size)
+    loudness = [math.sqrt(sum(value * value for value in heard[at:at + size]) / size)
+                for at in starts]
+    softest = max(loudness, default=0.0) * QUIET_SHARE
+    first = next((index for index, value in enumerate(loudness) if value > softest), None)
+    if first is None:
+        return ["the recording is silent"], "SOUND: silent"
+    # After its last part a tune is silent for as long as the recording goes on.
+    parts = tune.parts + [("quiet", 0, [])]
+    pitches = sorted({pitch for _, _, chord in parts for pitch in chord})
+    slices = []
+    for index in range(first, len(starts)):
+        at = starts[index]
+        shares = {pitch: share(heard[at:at + 2 * size], rate, pitch) for pitch in pitches}
+        slices.append([fits(part, shares, loudness[index] <= softest) for part in parts])
+    ends = line_up(parts, slices)
+    failures = []
+    start = 0
+    for number, (part, end) in enumerate(zip(parts, ends)):
+        word, wanted, chord = part
+        lasts = (end - start) * SLICE_MS
+        name = f"part {number + 1}, {' '.join([word] + [f'{pitch:g}' for pitch in chord])}"
+        inner = slices[start + EDGE_SLICES:end - EDGE_SLICES]
+        fit = sum(slice_[number] for slice_ in inner) / len(inner) if inner else 0.0
+        window = heard[(first + start + EDGE_SLICES) * size:(first + end - EDGE_SLICES) * size]
+        if number == len(tune.parts):
+            if inner and fit < LEAST["quiet"]:
+                failures.append("the recording goes on after the tune")
+        elif abs(lasts - wanted) > SLACK_MS:
+            failures.append(f"{name}: lasts {lasts} ms from {start * SLICE_MS} ms on, "
+                            f"not {wanted}")
+        elif fit < LEAST[word]:
+            failures.append(f"{name}: is {fit:.0%} of what is heard from {start * SLICE_MS} ms on, "
+                            f"where {loudest(window, rate):.0f} Hz is the loudest")
+        else:
+            for pitch in chord:
+                off = max(range(-CENTS_MOST, CENTS_MOST + 1, CENTS_STEP),
+                          key=lambda cents, at=pitch: share(window, rate, at * 2 ** (cents / 1200)))
+                if abs(off) > CENTS_STEP:
+                    failures.append(f"{name}: {pitch:g} Hz is heard {off} cents off")
+        start = end
+    summary = (f"SOUND: {len(tune.parts)} parts, from {first * SLICE_MS} ms of the recording: "
+               f"{'as played' if not failures else failures[0]}")
+    return failures, summary
+
+
 def check(tune_path, wav_path):
     """The failures, none when the recording holds the tune, and a line that says what it found."""
     tune = read_tune(tune_path)
@@ -227,6 +383,8 @@ def check(tune_path, wav_path):
     if (tag, channels, rate, bits) != (1, RECORDED_CHANNELS, tune.rate, 16):
         return ([f"the recording is {channels} channels at {rate} Hz, {bits}-bit, not "
                  f"{RECORDED_CHANNELS} at the tune's {tune.rate}"], None)
+    if isinstance(tune, Heard):
+        return check_heard(tune, samples)
     want = played(tune)
     first = next((index for index, value in enumerate(samples) if value != 0), None)
     if first is None:
