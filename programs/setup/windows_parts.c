@@ -71,9 +71,22 @@ static void look_at_room(SetupDisk *disk)
     }
 }
 
+/* The drive an installed Windows is on that is the source. */
+static char windows_drive(const SetupState *state)
+{
+    return state->source == SetupSourceSecondDisk ? 'D' : 'C';
+}
+
+BOOL setup_windows_has(const SetupState *state, const SetupFile *file)
+{
+    char drive = windows_drive(state);
+
+    return state->source == SetupSourceCabinets ? in_cabinets(0, file) : on_drive(&drive, file);
+}
+
 BOOL setup_windows_look(SetupState *state)
 {
-    char drive = state->source == SetupSourceSecondDisk ? 'D' : 'C';
+    char drive = windows_drive(state);
 
     if (!state->cd_start) {
         look_at_room(&state->disk);

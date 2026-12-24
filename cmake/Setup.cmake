@@ -37,7 +37,7 @@ set(FOREVER95_SETUP_PICTURES
     "PICTURE=${setup_art}/wallpaper16.txt" "PROMPT=${setup_art}/prompt16.txt"
     "EDITOR=${setup_art}/dos_editor16.txt" "COMMAND=${setup_art}/dos_program16.txt"
     "REGEDIT=${setup_art}/registry16.txt" "TASKLIST=${setup_art}/task_list16.txt"
-    "CONTROLS=${setup_art}/controls16.txt")
+    "CONTROLS=${setup_art}/controls16.txt" "SHARED=${setup_art}/shared16.txt")
 
 if(FOREVER95_CAN_BUILD_FREEDOS_DISK AND EXISTS "${FOREVER95_FREEDOS_DIR}/UDVD2.SYS" AND
    EXISTS "${FOREVER95_FREEDOS_DIR}/SHSUCDX.COM" AND EXISTS "${FOREVER95_FREEDOS_DIR}/HIMEMX.EXE")

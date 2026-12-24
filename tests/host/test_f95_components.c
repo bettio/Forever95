@@ -18,6 +18,7 @@
 #define WORDPAD_BYTES 424416U
 #define CARDS_BYTES 148528U
 #define GAMES_BYTES (CARDS_BYTES + 224128U)
+#define SHARED_BYTES (173536U + 91648U + 280576U)
 
 /* A source with every file but those named. */
 typedef struct
@@ -91,11 +92,14 @@ static void check_offered(SetupPackageList *parts)
     static const char *const no_mfc[] = {"mfcuia32.dll"};
     static const char *const no_controls[] = {"comctl32.dll"};
     static const char *const no_registry[] = {"regedit.exe", "taskman.exe"};
+    static const char *const no_library[] = {"msvcrt.dll", "riched32.dll"};
     TestSource everything = {NULL, 0};
     TestSource without_cards = {no_cards, 1};
     TestSource without_mfc = {no_mfc, 1};
     TestSource without_controls = {no_controls, 1};
     TestSource without_registry = {no_registry, 2};
+    TestSource without_library = {no_library, 1};
+    TestSource without_text_box = {no_library, 2};
 
     setup_components_offer(test_has, &everything, false, parts);
     host_expect_u32("components.all", count_taken(parts), setup_components_len);
@@ -114,15 +118,23 @@ static void check_offered(SetupPackageList *parts)
     host_expect("components.back_again", taken(parts, "FreeCell") && taken(parts, "Solitaire"));
 
     setup_components_offer(test_has, &without_controls, false, parts);
-    host_expect("components.need_missing", !taken(parts, "Registry Editor") &&
-                                               !taken(parts, "Task List") &&
-                                               !taken(parts, "Common controls"));
+    host_expect("components.need_missing",
+                !taken(parts, "Registry Editor") && !taken(parts, "Task List") &&
+                    !taken(parts, "Common controls") && !taken(parts, "Files for other programs"));
+
+    /* A Windows 95 CD has no C library of a later compiler's, and the rest is there. */
+    setup_components_offer(test_has, &without_library, false, parts);
+    host_expect("components.does_without", taken(parts, "Files for other programs"));
+    setup_components_offer(test_has, &without_text_box, false, parts);
+    host_expect("components.not_without_the_rest", !taken(parts, "Files for other programs"));
 
     setup_components_offer(test_has, &without_registry, false, parts);
+    part_of(parts, "Files for other programs")->chosen = false;
     host_expect("components.need_alone", taken(parts, "Common controls"));
     host_expect_u32("components.nobody_needs",
                     setup_packages_needed_by(parts, place_of("Common controls")),
                     SETUP_PACKAGE_NONE);
+    part_of(parts, "Files for other programs")->chosen = true;
 
     /* A CD that is not in the drive yet; and what was left out stays out. */
     part_of(parts, "Paint")->chosen = false;
@@ -145,6 +157,9 @@ static void check_needs(SetupPackageList *parts)
     host_expect_u32("needs.second", setup_packages_needed_by(parts, controls),
                     place_of("Task List"));
     part_of(parts, "Task List")->chosen = false;
+    host_expect_u32("needs.third", setup_packages_needed_by(parts, controls),
+                    place_of("Files for other programs"));
+    part_of(parts, "Files for other programs")->chosen = false;
     host_expect("needs.none", !setup_packages_installs(parts, controls));
     host_expect("needs.group_out",
                 setup_packages_choice(parts, SetupSystemTools) == SetupChoiceNone);
@@ -162,7 +177,8 @@ static void check_in_place(SetupPackageList *parts)
     host_expect("in_place.sound", taken(parts, "Tada"));
     host_expect("in_place.nothing_to_do", !taken(parts, "Attrib") && !taken(parts, "Clouds") &&
                                               !taken(parts, "Registry Editor") &&
-                                              !taken(parts, "Common controls"));
+                                              !taken(parts, "Common controls") &&
+                                              !taken(parts, "Files for other programs"));
     setup_packages_installed(parts, SetupWallpapers, &all);
     host_expect_u32("in_place.no_wallpapers", all, 0);
     host_expect_u32("in_place.no_room", setup_components_size(parts, SETUP_EVERY_GROUP).bytes, 0);
@@ -181,6 +197,9 @@ static void check_sizes(SetupPackageList *parts)
     host_expect_u32("sizes.accessories", size.bytes, ACCESSORIES_BYTES);
     host_expect_u32("sizes.accessories_files", size.count, 13);
     host_expect_u32("sizes.games", setup_components_size(parts, SetupGames).bytes, GAMES_BYTES);
+    /* The one a source may lack counts all the same: the room is never too small. */
+    host_expect_u32("sizes.shared", part_of(parts, "Files for other programs")->files.bytes,
+                    SHARED_BYTES);
 
     part_of(parts, "WordPad")->chosen = false;
     host_expect_u32("sizes.without_wordpad", setup_components_size(parts, SetupAccessories).bytes,
@@ -249,6 +268,7 @@ static void check_table(void)
         const SetupComponent *component = &setup_components[i];
 
         host_expect(component->title, has_picture(component->key) && component->files_len > 0 &&
+                                          component->optional_len < component->files_len &&
                                           component->group < setup_component_groups_len);
         host_expect("table.said", strlen(component->title) < SETUP_PACKAGE_TITLE &&
                                       (component->about == NULL || strlen(component->about) < 128));

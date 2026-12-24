@@ -28,7 +28,8 @@ const SetupComponentGroup setup_component_groups[] = {
                          "Click the check box of each wallpaper you want."},
     [SetupDosCommands] = {"PROMPT", "MS-DOS commands", "For MS-DOS programs and batch files.",
                           "Click the check box of each program you want."},
-    [SetupSystemTools] = {"EXTRA", "System tools", 0,
+    [SetupSystemTools] = {"EXTRA", "System tools",
+                          "Registry Editor, Task List, and files programs need.",
                           "Click the check box of each program you want."},
 };
 
@@ -104,6 +105,17 @@ static const SetupFile task_list_files[] = {{"taskman.exe", WINDOWS, 0, 28672}};
 static const SetupFile controls_files[] = {{"comctl32.dll", SYSTEM, 0, 379152}};
 /* Both call COMCTL32 by numbers that only Windows 95's own has. */
 #define CONTROLS "Common controls"
+/*
+ * What other people's programs take for granted on a Windows 95, the controls
+ * among it, and Forever95 has none of: the box for text with fonts, which
+ * installers show their licence in, and the Audio Compression Manager, which
+ * players open a .WAV file through. The C library of Visual C++ 4.2 and later
+ * came with the programs that need it, so a Windows 95 CD has none and a
+ * Windows in use mostly does.
+ */
+static const SetupFile shared_files[] = {{"riched32.dll", SYSTEM, 0, 173536},
+                                         {"msacm32.dll", SYSTEM, 0, 91648},
+                                         {"msvcrt.dll", SYSTEM, 0, 280576}};
 
 /* Windows 95's wallpapers, by the names its SHELL.INF and APPLETS.INF give them. */
 #define WALLPAPER(cabinet_name, known_as, size)                                                    \
@@ -260,6 +272,13 @@ const SetupComponent setup_components[] = {
      .about = "Windows 95's own lists, bars and tabs, in place of Forever95's.",
      .group = SetupSystemTools,
      FILES(controls_files)},
+    {.key = "SHARED",
+     .title = "Files for other programs",
+     .about = "Parts of Windows 95 that many programs you install ask for, and do not bring.",
+     .group = SetupSystemTools,
+     FILES(shared_files),
+     .optional_len = 1,
+     .needs = CONTROLS},
 };
 
 const uint32_t setup_components_len = COUNT(setup_components);
@@ -297,10 +316,15 @@ static uint32_t place_of(const char *title)
     return SETUP_PACKAGE_NONE;
 }
 
+bool setup_components_optional(const SetupComponent *component, uint32_t file)
+{
+    return file >= component->files_len - component->optional_len;
+}
+
 static bool whole(setup_has_t has, void *context, const SetupComponent *component)
 {
     for (uint32_t file = 0; has != 0 && file < component->files_len; file++) {
-        if (!has(context, &component->files[file])) {
+        if (!setup_components_optional(component, file) && !has(context, &component->files[file])) {
             return false;
         }
     }

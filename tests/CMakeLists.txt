@@ -92,9 +92,9 @@ set(FOREVER95_SCENE_SETUP_SHA256 "a0c43b3701445e76537477b9ecf5d1fe3d38d55e44795c
 set(FOREVER95_SCENE_SETUP_COMPONENTS_SHA256 "baf07b3e63f314ac5ac3d859883b19db4cab4b4c215cfcc7f8472ffafd34dd30")
 set(FOREVER95_SCENE_SETUP_CHOICES_SHA256 "5e936b274f1e213d86f136d6503bce164c6b9403977bd8162bd951887ad7946d")
 set(FOREVER95_SCENE_SETUP_DETAILS_SHA256 "3ebf67cb383c17b1c4f6df6da4e19279ffd1ca4d773e98e136367679a4a10589")
-set(FOREVER95_SCENE_SETUP_WINDOWS_SHA256 "efe7960a8cb015c68029e35e4ea911e8b7bda46b38e714c0ce35556aa370a10d")
-set(FOREVER95_SCENE_SETUP_ACCESSORIES_SHA256 "f5a3aacdc5dbf0eef205463496f5e39dd1e51d186201add47e42e78269b95e60")
-set(FOREVER95_SCENE_SETUP_TOOLS_SHA256 "a6efcf0c6fdf333d689b4003f468b7f8463b932b70f75ddf72a22b00c3e2ded8")
+set(FOREVER95_SCENE_SETUP_WINDOWS_SHA256 "e8af7d0cb2da2acf665c78741ae292da78371358746737ccd324efd91f17e50d")
+set(FOREVER95_SCENE_SETUP_ACCESSORIES_SHA256 "8a062dc1a9d7dbf73f6cff462cf2eefe5e40d40fcc726dcc391f03036abbf4bd")
+set(FOREVER95_SCENE_SETUP_TOOLS_SHA256 "70308088aaf537093358050004c3c8acad2d42d1dfd5a878e035808d740c31d5")
 set(FOREVER95_SCENE_SETUP_FEW_SHA256 "39421df2ebd423fd70047cbe187e6f0240ed6ba088d3b1c0793465f508d9efeb")
 set(FOREVER95_SCENE_SETUP_IN_PLACE_SHA256 "232af4d292e97908a99d4020aa6c97fac2e3f1b00c0e25183a2050c4ced45bd0")
 set(FOREVER95_SCENE_SETUP_FULL_SHA256 "c9c23f228b0c64e3567b792d76c0926f7463c9578a47bf5fa0cf5d4217202667")
@@ -10600,10 +10600,19 @@ if(FOREVER95_GUI)
                    "INIT: the session ended to shut down" "INIT: E: mounted")
     endif()
     # The same machine with a folder of cabinets in C:\WIN95, as an OEM's
-    # machine has Windows 95's (ADR-469): ours holds a stand-in for Calculator's
-    # one file, and the second CD-ROM drive has a disc whose \WIN95 holds
-    # another. Setup looks at C:\WIN95 before any CD-ROM drive, so it takes
-    # Calculator from there, and nothing else, as no other component is whole.
+    # machine has Windows 95's (ADR-469): one of ours holds a stand-in for
+    # Calculator's one file, and the second CD-ROM drive has a disc whose \WIN95
+    # holds another. Setup looks at C:\WIN95 before any CD-ROM drive, so it takes
+    # Calculator from there. A second cabinet beside it has what other programs
+    # need but the C library, as Windows 95's own have, and Setup takes it so.
+    # No other component is whole.
+    set(setup_shared_files "")
+    foreach(name IN ITEMS comctl32.dll riched32.dll msacm32.dll)
+        list(APPEND setup_shared_files
+             "${name}=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt")
+    endforeach()
+    forever95_build_cab(NAME setup_shared FILES ${setup_shared_files}
+                        OUT_VARIABLE setup_shared_cab)
     forever95_build_cab(NAME setup_decoy
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_cd.txt"
                         OUT_VARIABLE setup_decoy_cab)
@@ -10612,12 +10621,13 @@ if(FOREVER95_GUI)
                                "dir WIN95\nfile WIN95\\DECOY.CAB ${setup_decoy_cab}\n")
     forever95_build_cd(NAME setup_decoy MANIFEST "${setup_decoy_manifest}" LABEL DECOY
                        FILES "${setup_decoy_cab}" OUT_VARIABLE setup_decoy_cd)
-    if(setup_freedos_disk AND setup_folder_cab AND setup_decoy_cd)
+    if(setup_freedos_disk AND setup_folder_cab AND setup_shared_cab AND setup_decoy_cd)
         forever95_add_f95_test(
             NAME runtime.f95_setup_cab_folder
             DISK setup_freedos
             CD "${setup_test_cd}" "${setup_decoy_cd}"
             FILE "C:\\WIN95\\F95TEST.CAB=${setup_folder_cab}"
+                 "C:\\WIN95\\SHARED.CAB=${setup_shared_cab}"
                  "C:\\F95TEST\\CHECKS.TXT=${CMAKE_CURRENT_SOURCE_DIR}/setup/f95_setup_cab_folder.txt"
             BOOTS 2
             TIMEOUT 180
@@ -10727,7 +10737,8 @@ if(FOREVER95_GUI)
         set(setup_stand_in "${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_cd.txt")
         set(setup_parts_files "")
         foreach(name IN ITEMS calc.exe notepad.exe winmine.exe ding.wav tada.wav egypt.bmp
-                command.com apps.inf find.exe more.com)
+                command.com apps.inf find.exe more.com comctl32.dll riched32.dll msacm32.dll
+                msvcrt.dll)
             list(APPEND setup_parts_files "${name}=${setup_stand_in}")
         endforeach()
         forever95_build_cab(NAME setup_parts FILES ${setup_parts_files}
@@ -10779,6 +10790,10 @@ if(FOREVER95_GUI)
                         --file "WINDOWS/INF/APPS.INF=${setup_stand_in}"
                         --file "WINDOWS/COMMAND.PIF=${setup_prompt_pif}"
                         --file "WINDOWS/COMMAND/MORE.COM=${setup_stand_in}"
+                        --file "WINDOWS/SYSTEM/COMCTL32.DLL=${setup_stand_in}"
+                        --file "WINDOWS/SYSTEM/RICHED32.DLL=${setup_stand_in}"
+                        --file "WINDOWS/SYSTEM/MSACM32.DLL=${setup_stand_in}"
+                        --file "WINDOWS/SYSTEM/MSVCRT.DLL=${setup_stand_in}"
                         --there "WINDOWS/Start Menu/Programs/MS-DOS Prompt.lnk"
                                 "WINDOWS/Start Menu/Programs/Accessories/Calculator.lnk"
                         --missing WINDOWS/NOTEPAD.EXE WINDOWS/MEDIA/TADA.WAV WINDOWS/WINMINE.EXE

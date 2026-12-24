@@ -211,6 +211,10 @@ BOOL setup_install_plan(SetupState *state)
         }
         for (uint32_t file = 0; state->source != SetupSourceWindows && file < component->files_len;
              file++) {
+            if (setup_components_optional(component, file) &&
+                !setup_windows_has(state, &component->files[file])) {
+                continue;
+            }
             if (!add_take(state, &component->files[file])) {
                 return FALSE;
             }

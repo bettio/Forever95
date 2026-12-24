@@ -167,7 +167,8 @@ static void check_order(void)
  * Windows 95's own cabinets, where the machine has them (tools/win95-cabinets.sh
  * --cd, local only): every one indexed from its first bytes, Calculator taken
  * from where the index says, held to the copy the tree pins, and every file of
- * Setup's components there, of the size their table says.
+ * Setup's components there, of the size their table says, but for those a
+ * component does without, which came with programs.
  */
 #ifdef FOREVER95_LOCAL_DIR
 #define INDEX_STRINGIFY_VALUE(value) #value
@@ -303,9 +304,11 @@ static void check_windows_95(void)
         const SetupComponent *component = &setup_components[i];
 
         for (uint32_t file = 0; file < component->files_len; file++) {
+            bool optional = setup_components_optional(component, file);
+
             found = cab_index_find(&index, component->files[file].name);
             host_expect_u32(component->files[file].name, found != NULL ? found->size : 0,
-                            component->files[file].bytes);
+                            optional ? 0 : component->files[file].bytes);
         }
     }
 }

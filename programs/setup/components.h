@@ -9,10 +9,10 @@
  * Windows source (ADR-456, ADR-606), in the groups its wizard offers them in:
  * each one's files, where Windows 95 puts them, its Start menu shortcut under
  * Windows 95's name and the sounds it sets. Setup offers a component only
- * when the source has all of its files, and the wizard's list of them is one
- * of parts, as FreeDOS's packages are (packages.h). Any of them works with
- * the others left out, but for the one it needs. The table holds only what
- * this tree's tests hold running.
+ * when the source has all of its files but those it does without, and the
+ * wizard's list of them is one of parts, as FreeDOS's packages are
+ * (packages.h). Any of them works with the others left out, but for the one it
+ * needs. The table holds only what this tree's tests hold running.
  */
 
 #ifndef _COMPONENTS_H_
@@ -85,6 +85,8 @@ typedef struct SetupComponent
     setup_component_group_t group;
     const SetupFile *files;
     uint32_t files_len;
+    /* The last of them, which it does without where the source has none. */
+    uint32_t optional_len;
     const SetupLink *links;
     uint32_t links_len;
     const SetupSound *sounds;
@@ -106,6 +108,11 @@ extern const uint32_t setup_component_groups_len;
 
 extern const SetupComponent setup_components[];
 extern const uint32_t setup_components_len;
+
+/**
+ * @brief Whether the component does without its file at @p file
+ */
+bool setup_components_optional(const SetupComponent *component, uint32_t file);
 
 /**
  * @brief Make @p parts, a list of setup_components_len, say what a source

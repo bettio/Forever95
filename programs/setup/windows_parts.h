@@ -18,6 +18,7 @@
 #ifndef _WINDOWS_PARTS_H_
 #define _WINDOWS_PARTS_H_
 
+#include "components.h"
 #include "parts_page.h"
 
 extern const SetupPartsKind setup_windows_parts;
@@ -34,5 +35,10 @@ BOOL setup_windows_start(SetupState *state);
  *         CD is not in the drive: the list then has everything
  */
 BOOL setup_windows_look(SetupState *state);
+
+/**
+ * @brief Whether the source setup_windows_look saw has a file
+ */
+BOOL setup_windows_has(const SetupState *state, const SetupFile *file);
 
 #endif
