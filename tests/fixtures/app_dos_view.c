@@ -99,9 +99,12 @@ static int console_hidden(void)
     return 0;
 }
 
+/* The button is let go and pressed again at once, and DRAW13's handler has to hear of each. */
 static int mouse_reaches(void)
 {
     CALL(mouse_event(MOUSEEVENTF_MOVE, ACROSS, DOWN, 0, 0));
+    CALL(mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0));
+    CALL(mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0));
     CALL(mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0));
     for (unsigned int passes = 0; passes < 10; passes++) {
         rest();

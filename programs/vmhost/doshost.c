@@ -983,7 +983,7 @@ static void take_viewer_records(void)
 {
     INPUT_RECORD record;
 
-    while (viewer_record(&host.viewer, &record)) {
+    while (!mouse_behind(&host.mouse) && viewer_record(&host.viewer, &record)) {
         if (record.EventType == MOUSE_EVENT) {
             const MOUSE_EVENT_RECORD *pointer = &record.Event.MouseEvent;
 

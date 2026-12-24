@@ -416,6 +416,28 @@ static void test_movements(void)
                     (1U << 16) | 30U);
 }
 
+/* What the mouse did next waits until the handler has heard of a button (ADR-360). */
+static void test_short_click(void)
+{
+    GuestRegs regs;
+
+    start();
+    set_mode(0x13, 40, 25, 8);
+    (void) call(0x0000, 0, 0, 0);
+    (void) call(0x000C, 0, 0x0003, 0x0A37);
+    mouse_moved(&mouse, &vm, 8, 0, 0);
+    host_expect("a movement: nothing waits for it", !mouse_behind(&mouse));
+    mouse_moved(&mouse, &vm, 0, 0, MOUSE_LEFT);
+    host_expect("a press, not heard yet", mouse_behind(&mouse));
+    mouse_entered(&mouse, START);
+    host_expect("not before it has its arguments", mouse_behind(&mouse));
+    memset(&regs, 0, sizeof(regs));
+    mouse_arguments(&mouse, &regs);
+    host_expect("then what follows can come", !mouse_behind(&mouse));
+    mouse_moved(&mouse, &vm, 0, 0, 0);
+    host_expect("a release it did not ask for", !mouse_behind(&mouse));
+}
+
 /* A game resets the driver in text, then sets its mode, and never resets it again. */
 static void test_mode_followed(void)
 {
@@ -448,6 +470,7 @@ void test_vmhost_mouse(void)
     test_planes();
     test_ranges_hold();
     test_movements();
+    test_short_click();
     test_mode_followed();
     test_unknown();
 }

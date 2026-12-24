@@ -107,6 +107,12 @@ bool mouse_call(DosMouse *mouse, Vm *vm, GuestRegs *regs, uint16_t handler_at);
  */
 bool mouse_due(const DosMouse *mouse, uint32_t now);
 
+/**
+ * @brief Whether the handler has still to hear of a button: what the mouse did
+ *        next waits, or a press and its release are one call with no button down
+ */
+bool mouse_behind(const DosMouse *mouse);
+
 /** @brief The machine entered the ROM's call of the handler at @p now */
 void mouse_entered(DosMouse *mouse, uint32_t now);
 

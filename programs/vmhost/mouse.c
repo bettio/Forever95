@@ -486,6 +486,11 @@ bool mouse_due(const DosMouse *mouse, uint32_t now)
            (mouse->pixels || mouse->called == 0 || now - mouse->called >= CALL_INTERVAL);
 }
 
+bool mouse_behind(const DosMouse *mouse)
+{
+    return (mouse->pending & mouse->mask & ~MOVED) != 0;
+}
+
 void mouse_entered(DosMouse *mouse, uint32_t now)
 {
     mouse->in_call = true;

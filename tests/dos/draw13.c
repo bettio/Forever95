@@ -8,7 +8,8 @@
  * DRAW13.EXE: a picture in 320x200 with 256 colours, and what its keys make
  * of it (ADR-360): P another colour for the same bytes, S the picture ten
  * rows further in its memory and back, M a mark where the mouse's driver has
- * the pointer, T text until another key, ESC the end, the picture still there.
+ * the pointer, and what its handler has heard of the buttons, T text until
+ * another key, ESC the end, the picture still there.
  *
  * Whoever looks at the picture while it is drawn reads it from its top left
  * corner on, so what is drawn ends there: the corner seen, all the rest is.
@@ -36,6 +37,8 @@ const char dos_name[] = "DRAW13";
 /* What S moves the picture by, in the CRTC's units of four pixels. */
 #define MOVED (10 * (WIDTH / 4))
 #define MARK 4
+/* 000Ch's events of the buttons, pressed and released. */
+#define BUTTON_EVENTS 0x001E
 #define EXIT_CODE 7
 
 static void dot(WORD x, WORD y, BYTE colour)
@@ -96,6 +99,31 @@ static void start_at(WORD address)
     dos_out(0x3D5, (BYTE) address);
 }
 
+static void hear_buttons(void)
+{
+    DosRegs regs;
+
+    dos_regs(&regs, 0x000C);
+    regs.cx = BUTTON_EVENTS;
+    regs.es = dos_cs();
+    regs.dx = DOS_HANDLER(dos_hmouse);
+    dos_int(0x33, &regs);
+}
+
+static void show_heard(void)
+{
+    static WORD shown;
+
+    for (; shown != dos_ring_next; shown++) {
+        volatile WORD *event = &dos_ring[(shown & (DOS_RING - 1)) * 8];
+
+        dos_line("heard");
+        dos_hex("events", event[1], 4);
+        dos_dec("buttons", event[2]);
+        dos_flush();
+    }
+}
+
 static void mark_pointer(char typed)
 {
     DosRegs regs;
@@ -110,6 +138,7 @@ static void mark_pointer(char typed)
     dos_dec("buttons", regs.bx);
     dos_hex("typed", typed, 2);
     dos_flush();
+    show_heard();
     for (y = MARK; y > 0; y--) {
         for (x = MARK; x > 0; x--) {
             dot((WORD) (regs.cx / 2 + x - 1), (WORD) (regs.dx + y - 1), (BYTE) (2 + regs.bx));
@@ -129,6 +158,7 @@ int dos_main(void)
     dos_line("mouse");
     dos_hex("ax", regs.ax, 4);
     dos_flush();
+    hear_buttons();
     set_mode(0x0013);
     draw();
     while ((typed = key()) != ESCAPE) {
