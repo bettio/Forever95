@@ -5,7 +5,7 @@
  */
 
 /*
- * INT 10h's text services under DOSHOST, as D1VID read Windows 95's DOS box
+ * INT 10h's services under DOSHOST, as D1VID read Windows 95's DOS box
  * (PROVISIONAL, one sample). Inside the box INT 10h was QEMU's VGA BIOS, so
  * some of what is kept here is that BIOS's: AL=30h after a mode set, the
  * CRTC's cursor lines for a mode, the way 01h scales a CGA cursor for a
@@ -18,12 +18,18 @@
  * else, TAB included; a line fed past the last row scrolls the page, the new
  * row taking the attribute of the cell under the cursor. 09h and 0Ah write
  * their cells one after another, on into the next row.
+ *
+ * In a graphics mode the services for text keep the cursor and draw nothing
+ * yet; its pixels are at A000h.
  */
 #include "video.h"
 
 #include <stddef.h>
 #include <stdbool.h>
 #include <stdint.h>
+
+#include "video_colours.h"
+#include "video_modes.h"
 
 #define DATA_SEGMENT 0x0040U
 #define DATA_MODE 0x49U
@@ -47,11 +53,13 @@
 #define KEEP 0x80U
 /* 40:87's: 01h's lines are the card's own, not to be scaled. */
 #define NOT_SCALED 0x01U
-#define MODE_SET_ANSWER 0x30U
-#define MODE_ROWS 25U
-#define MODE_HEIGHT 16U
-/* The shape 00h stores; the CRTC gets the mode's own cursor lines. */
-#define MODE_SHAPE 0x0607U
+/* The modes of text on a colour screen, and the segment a graphics mode's pixels are at. */
+#define LAST_TEXT_MODE 0x03U
+#define PIXEL_SEGMENT 0xA000U
+#define PIXEL_MEMORY 0x10000U
+/* 13h's pixels, a byte each. */
+#define MODE_256 0x13U
+#define MODE_256_WIDTH 320U
 /* A page of the screen starts at a whole one of these. */
 #define PAGE_UNIT 0x0800U
 /* 12h's answer to a service it has. */
@@ -68,10 +76,6 @@
 /* In the CRTC's height register, a cell's last line and each line shown twice. */
 #define HEIGHT_MASK 0x1FU
 #define HEIGHT_TWICE 0x80U
-#define OVERFLOW_LINES_8 0x02U
-#define OVERFLOW_LINES_9 0x40U
-#define PROTECTED 0x80U
-#define PROTECTED_REGISTERS 0x08U
 
 /* 1Bh's bytes: the data area's from its mode on as they lie there, and what the card is. */
 #define STATE_SIZE 0x40U
@@ -84,10 +88,8 @@
 #define STATE_PAGES 0x29U
 #define STATE_LINES 0x2AU
 #define STATE_MEMORY 0x31U
-/* A VGA with a colour screen, its 400 lines, its 256 KB. */
+/* A VGA with a colour screen, its 256 KB. */
 #define DISPLAY_VGA_COLOUR 0x08U
-#define COLOURS 0x10U
-#define LINES_400 0x02U
 #define MEMORY_256K 0x03U
 /* Where the video ROM keeps what the card can do. */
 #define VIDEO_ROM_SEGMENT 0xC000U
@@ -97,14 +99,6 @@
 #define BS 0x08U
 #define LF 0x0AU
 #define CR 0x0DU
-
-/* The CRTC's registers for the VGA's text modes of 40 and 80 columns: 400 lines, cells of 16. */
-static const uint8_t mode_crtc[2][VIDEO_CRTC_REGISTERS] = {
-    {0x2D, 0x27, 0x28, 0x90, 0x2B, 0xA0, 0xBF, 0x1F, 0x00, 0x4F, 0x0D, 0x0E, 0x00,
-     0x00, 0x00, 0x00, 0x9C, 0x8E, 0x8F, 0x14, 0x1F, 0x96, 0xB9, 0xA3, 0xFF},
-    {0x5F, 0x4F, 0x50, 0x82, 0x55, 0x81, 0xBF, 0x1F, 0x00, 0x4F, 0x0D, 0x0E, 0x00,
-     0x00, 0x00, 0x00, 0x9C, 0x8E, 0x8F, 0x28, 0x1F, 0x96, 0xB9, 0xA3, 0xFF},
-};
 
 /*
  * What the card can do: the table that 1Bh's answer points to, by the fields
@@ -137,13 +131,6 @@ static const uint8_t abilities[ABLE_SIZE] = {
     [ABLE_SERVICES] = SERVICES_LOW | SERVICES_COLOURS,
     [ABLE_SERVICES + 1U] = SERVICES_HIGH,
 };
-
-static void load_crtc(Video *video, uint8_t mode)
-{
-    for (uint32_t index = 0; index < VIDEO_CRTC_REGISTERS; index++) {
-        video->crtc[index] = mode_crtc[mode < 2U ? 0 : 1][index];
-    }
-}
 
 static uint8_t data8(Vm *vm, uint16_t at)
 {
@@ -191,18 +178,28 @@ static uint32_t cell_at(Vm *vm, uint8_t page, uint32_t row, uint32_t column)
            (row * columns(vm) + column) * 2U;
 }
 
+/* Whether the BIOS's mode is one of text, whose cells are at B800h. */
+static bool in_text(Vm *vm)
+{
+    return data8(vm, DATA_MODE) <= LAST_TEXT_MODE;
+}
+
 static uint16_t read_cell(Vm *vm, uint32_t at)
 {
     uint16_t value = 0;
 
-    (void) cpu_low_read16(vm, VIDEO_SEGMENT, at % VIDEO_SIZE, &value);
+    if (in_text(vm)) {
+        (void) cpu_low_read16(vm, VIDEO_SEGMENT, at % VIDEO_SIZE, &value);
+    }
 
     return value;
 }
 
 static void write_cell(Vm *vm, uint32_t at, uint16_t value)
 {
-    (void) cpu_low_write16(vm, VIDEO_SEGMENT, at % VIDEO_SIZE, value);
+    if (in_text(vm)) {
+        (void) cpu_low_write16(vm, VIDEO_SEGMENT, at % VIDEO_SIZE, value);
+    }
 }
 
 static void cursor_of(Vm *vm, uint8_t page, uint8_t *row_out, uint8_t *column_out)
@@ -213,8 +210,8 @@ static void cursor_of(Vm *vm, uint8_t page, uint8_t *row_out, uint8_t *column_ou
     *row_out = (uint8_t) (place >> 8);
 }
 
-/* The CRTC's start and cursor for the active page, in words. */
-static void crtc_place(Video *video, Vm *vm)
+/* The CRTC's cursor for the active page, in words. */
+static void crtc_cursor(Video *video, Vm *vm)
 {
     uint8_t row;
     uint8_t column;
@@ -224,17 +221,25 @@ static void crtc_place(Video *video, Vm *vm)
 
     uint16_t at = (uint16_t) (start + row * columns(vm) + column);
 
-    video->crtc[VIDEO_CRTC_START_HIGH] = (uint8_t) (start >> 8);
-    video->crtc[VIDEO_CRTC_START_LOW] = (uint8_t) (start & 0xFFU);
-    video->crtc[VIDEO_CRTC_CURSOR_HIGH] = (uint8_t) (at >> 8);
-    video->crtc[VIDEO_CRTC_CURSOR_LOW] = (uint8_t) (at & 0xFFU);
+    video->card.crtc[VGA_CRTC_CURSOR_HIGH] = (uint8_t) (at >> 8);
+    video->card.crtc[VGA_CRTC_CURSOR_LOW] = (uint8_t) (at & 0xFFU);
+}
+
+/* Its start and cursor for the active page. */
+static void crtc_page(Video *video, Vm *vm)
+{
+    uint16_t start = (uint16_t) (data16(vm, DATA_PAGE_START) / 2U);
+
+    video->card.crtc[VGA_CRTC_START_HIGH] = (uint8_t) (start >> 8);
+    video->card.crtc[VGA_CRTC_START_LOW] = (uint8_t) (start & 0xFFU);
+    crtc_cursor(video, vm);
 }
 
 static void set_cursor(Video *video, Vm *vm, uint8_t page, uint8_t row, uint8_t column)
 {
     set16(vm, (uint16_t) (DATA_CURSORS + 2U * (page % PAGES)), (uint16_t) ((row << 8) | column));
     if (page % PAGES == data8(vm, DATA_PAGE)) {
-        crtc_place(video, vm);
+        crtc_cursor(video, vm);
     }
 }
 
@@ -272,8 +277,8 @@ static void set_shape(Video *video, Vm *vm, uint8_t start, uint8_t end)
         height > CGA_HEIGHT) {
         stretch_cursor(height, &start, &end);
     }
-    video->crtc[VIDEO_CRTC_CURSOR_START] = start;
-    video->crtc[VIDEO_CRTC_CURSOR_END] = end;
+    video->card.crtc[VGA_CRTC_CURSOR_START] = start;
+    video->card.crtc[VGA_CRTC_CURSOR_END] = end;
 }
 
 /* 06h and 07h: the window's rows moved by @p lines, those it leaves filled with @p attribute. */
@@ -364,54 +369,63 @@ bool video_teletype(Video *video, Vm *vm, uint8_t c, uint8_t page)
 
 void video_shape(const Video *video, VideoShape *shape_out)
 {
-    const uint8_t *crtc = video->crtc;
-    uint32_t lines = crtc[VIDEO_CRTC_LINES] + 1U;
-    uint32_t height = (crtc[VIDEO_CRTC_HEIGHT] & HEIGHT_MASK) + 1U;
+    const uint8_t *crtc = video->card.crtc;
+    uint32_t lines = vga_lines(&video->card);
+    uint32_t height = (crtc[VGA_CRTC_HEIGHT] & HEIGHT_MASK) + 1U;
 
-    if ((crtc[VIDEO_CRTC_OVERFLOW] & OVERFLOW_LINES_8) != 0) {
-        lines += 0x100U;
-    }
-    if ((crtc[VIDEO_CRTC_OVERFLOW] & OVERFLOW_LINES_9) != 0) {
-        lines += 0x200U;
-    }
-    if ((crtc[VIDEO_CRTC_HEIGHT] & HEIGHT_TWICE) != 0) {
+    if ((crtc[VGA_CRTC_HEIGHT] & HEIGHT_TWICE) != 0) {
         lines /= 2U;
     }
     shape_out->start =
-        (uint16_t) ((crtc[VIDEO_CRTC_START_HIGH] << 8) | crtc[VIDEO_CRTC_START_LOW]);
-    shape_out->pitch = (uint16_t) (crtc[VIDEO_CRTC_PITCH] * 2U);
-    shape_out->columns = (uint16_t) (crtc[VIDEO_CRTC_COLUMNS] + 1U);
+        (uint16_t) ((crtc[VGA_CRTC_START_HIGH] << 8) | crtc[VGA_CRTC_START_LOW]);
+    shape_out->pitch = (uint16_t) (crtc[VGA_CRTC_PITCH] * 2U);
+    shape_out->columns = (uint16_t) (crtc[VGA_CRTC_COLUMNS] + 1U);
     shape_out->rows = (uint16_t) (lines < height ? 1U : lines / height);
     shape_out->height = (uint16_t) height;
 }
 
-/* 00h: a text mode; graphics modes are not built. */
-static bool set_mode(Video *video, Vm *vm, uint8_t asked)
+/* Video memory as a mode set leaves it: blank cells, or pixels of 0. */
+static void clear_screen(Vm *vm)
 {
-    uint8_t mode = (uint8_t) (asked & ~KEEP);
+    static const uint8_t zeroes[0x100U];
 
-    if (mode > 3U) {
+    if (in_text(vm)) {
+        for (uint32_t at = 0; at < VIDEO_SIZE; at += 2U) {
+            write_cell(vm, at, BLANK);
+        }
+        return;
+    }
+    for (uint32_t at = 0; at < PIXEL_MEMORY; at += sizeof(zeroes)) {
+        (void) cpu_low_write(vm, PIXEL_SEGMENT, (uint16_t) at, zeroes, sizeof(zeroes));
+    }
+}
+
+/* 00h, its answer in AL. */
+static bool set_mode(Video *video, Vm *vm, uint8_t asked, uint8_t *answer_out)
+{
+    const VideoMode *mode = video_mode((uint8_t) (asked & ~KEEP));
+
+    if (mode == NULL) {
         return false;
     }
-    set8(vm, DATA_MODE, mode);
-    set16(vm, DATA_COLUMNS, mode < 2U ? 40U : 80U);
-    set16(vm, DATA_PAGE_SIZE, mode < 2U ? 0x0800U : 0x1000U);
+    set8(vm, DATA_MODE, (uint8_t) (asked & ~KEEP));
+    set16(vm, DATA_COLUMNS, mode->columns);
+    set16(vm, DATA_PAGE_SIZE, mode->page_size);
     set16(vm, DATA_PAGE_START, 0);
     for (uint16_t page = 0; page < PAGES; page++) {
         set16(vm, (uint16_t) (DATA_CURSORS + 2U * page), 0);
     }
     set8(vm, DATA_PAGE, 0);
-    set16(vm, DATA_SHAPE, MODE_SHAPE);
-    set8(vm, DATA_ROWS, MODE_ROWS - 1U);
-    set16(vm, DATA_HEIGHT, MODE_HEIGHT);
+    set16(vm, DATA_SHAPE, mode->shape);
+    set8(vm, DATA_ROWS, (uint8_t) (mode->rows - 1U));
+    set16(vm, DATA_HEIGHT, mode->height);
     set8(vm, DATA_CONTROL, (uint8_t) ((data8(vm, DATA_CONTROL) & ~KEEP) | (asked & KEEP)));
-    load_crtc(video, mode);
-    crtc_place(video, vm);
+    video_mode_load(mode, &video->card);
+    crtc_page(video, vm);
     if ((asked & KEEP) == 0) {
-        for (uint32_t at = 0; at < VIDEO_SIZE; at += 2U) {
-            write_cell(vm, at, BLANK);
-        }
+        clear_screen(vm);
     }
+    *answer_out = mode->answer;
 
     return true;
 }
@@ -429,8 +443,8 @@ static void set_height(Video *video, Vm *vm, uint8_t height)
     if (height < FONT_HEIGHT_LEAST || height > HEIGHT_MASK + 1U) {
         return;
     }
-    video->crtc[VIDEO_CRTC_HEIGHT] =
-        (uint8_t) ((video->crtc[VIDEO_CRTC_HEIGHT] & ~HEIGHT_MASK) | (height - 1U));
+    video->card.crtc[VGA_CRTC_HEIGHT] =
+        (uint8_t) ((video->card.crtc[VGA_CRTC_HEIGHT] & ~HEIGHT_MASK) | (height - 1U));
     video_shape(video, &shape);
 
     uint32_t bytes = (uint32_t) shape.rows * columns(vm) * 2U;
@@ -526,19 +540,37 @@ static void write_string(Video *video, Vm *vm, GuestRegs *regs)
     }
 }
 
-bool video_start(Video *video, Vm *vm)
+/*
+ * 0Ch and 0Dh: a pixel at column CX of row DX. The place is not looked at: one
+ * past the picture's edges is another's or none's, as on a VGA (PROVISIONAL).
+ */
+static bool pixel(Vm *vm, GuestRegs *regs, bool write)
+{
+    uint8_t mode = data8(vm, DATA_MODE);
+    uint32_t at = (regs->edx & 0xFFFFU) * MODE_256_WIDTH + (regs->ecx & 0xFFFFU);
+    uint8_t colour = (uint8_t) (regs->eax & 0xFFU);
+
+    if (mode != MODE_256) {
+        return mode <= LAST_TEXT_MODE;
+    }
+    if (write) {
+        return cpu_low_write(vm, PIXEL_SEGMENT, (uint16_t) at, &colour, 1);
+    }
+    (void) cpu_low_read(vm, PIXEL_SEGMENT, (uint16_t) at, &colour, 1);
+    regs->eax = (regs->eax & ~0xFFU) | colour;
+
+    return true;
+}
+
+bool video_start(Video *video, Vm *vm, uint32_t (*counts)(void *context), void *context)
 {
     uint16_t shape = data16(vm, DATA_SHAPE);
 
-    load_crtc(video, data8(vm, DATA_MODE));
-    video->crtc_index = 0;
-    video->blink = false;
-    video->attribute_data = false;
-    video->attribute_index = 0;
-    video->retrace = false;
-    video->crtc[VIDEO_CRTC_CURSOR_START] = (uint8_t) (shape >> 8);
-    video->crtc[VIDEO_CRTC_CURSOR_END] = (uint8_t) (shape & 0xFFU);
-    crtc_place(video, vm);
+    vga_start(&video->card, counts, context);
+    video_mode_load(video_mode(data8(vm, DATA_MODE)), &video->card);
+    video->card.crtc[VGA_CRTC_CURSOR_START] = (uint8_t) (shape >> 8);
+    video->card.crtc[VGA_CRTC_CURSOR_END] = (uint8_t) (shape & 0xFFU);
+    crtc_page(video, vm);
 
     return cpu_write(vm, VIDEO_ROM_SEGMENT, ROM_ABILITIES, abilities, sizeof(abilities));
 }
@@ -554,6 +586,7 @@ static void give_state(Vm *vm, GuestRegs *regs)
     uint8_t state[STATE_SIZE];
     uint16_t height = data16(vm, DATA_HEIGHT);
     uint16_t page = data16(vm, DATA_PAGE_SIZE);
+    const VideoMode *mode = video_mode(data8(vm, DATA_MODE));
 
     for (uint32_t at = 0; at < STATE_SIZE; at++) {
         state[at] = 0;
@@ -566,9 +599,15 @@ static void give_state(Vm *vm, GuestRegs *regs)
     state[STATE_HEIGHT] = (uint8_t) (height & 0xFFU);
     state[STATE_HEIGHT + 1U] = (uint8_t) (height >> 8);
     state[STATE_DISPLAY] = DISPLAY_VGA_COLOUR;
-    state[STATE_COLOURS] = COLOURS;
-    state[STATE_PAGES] = (uint8_t) (page > VIDEO_SIZE / PAGES ? VIDEO_SIZE / page : PAGES);
-    state[STATE_LINES] = LINES_400;
+    if (mode != NULL) {
+        state[STATE_COLOURS] = (uint8_t) (mode->colours & 0xFFU);
+        state[STATE_COLOURS + 1U] = (uint8_t) (mode->colours >> 8);
+        /* A font of other lines changes a text page's size, and how many there are. */
+        state[STATE_PAGES] =
+            (uint8_t) (!mode->graphics && page > VIDEO_SIZE / PAGES ? VIDEO_SIZE / page
+                                                                    : mode->pages);
+        state[STATE_LINES] = mode->lines;
+    }
     state[STATE_MEMORY] = MEMORY_256K;
     (void) cpu_write(vm, regs->es, cpu_offset(vm, regs->edi), state, sizeof(state));
 }
@@ -581,13 +620,14 @@ bool video_call(Video *video, Vm *vm, GuestRegs *regs)
     uint8_t bl = (uint8_t) (regs->ebx & 0xFFU);
     uint8_t row;
     uint8_t column;
+    uint8_t answer = 0;
 
     switch (ah) {
     case 0x00:
-        if (!set_mode(video, vm, al)) {
+        if (!set_mode(video, vm, al, &answer)) {
             return false;
         }
-        set_byte(&regs->eax, 0, MODE_SET_ANSWER);
+        set_byte(&regs->eax, 0, answer);
         return true;
     case 0x01:
         set_shape(video, vm, (uint8_t) ((regs->ecx >> 8) & 0xFFU), (uint8_t) (regs->ecx & 0xFFU));
@@ -603,7 +643,7 @@ bool video_call(Video *video, Vm *vm, GuestRegs *regs)
     case 0x05:
         set8(vm, DATA_PAGE, (uint8_t) (al % PAGES));
         set16(vm, DATA_PAGE_START, (uint16_t) ((al % PAGES) * data16(vm, DATA_PAGE_SIZE)));
-        crtc_place(video, vm);
+        crtc_page(video, vm);
         return true;
     case 0x06:
     case 0x07:
@@ -626,19 +666,20 @@ bool video_call(Video *video, Vm *vm, GuestRegs *regs)
     /* The border's or palette's colour, which CLS sets: a window has no border (PROVISIONAL). */
     case 0x0B:
         return true;
+    case 0x0C:
+    case 0x0D:
+        return pixel(vm, regs, ah == 0x0C);
     case 0x0E:
         return video_teletype(video, vm, al, bh);
     case 0x0F:
         set_byte(&regs->eax, 8, (uint8_t) columns(vm));
-        set_byte(&regs->eax, 0, data8(vm, DATA_MODE));
+        /* The mode as it was asked for: its top bit when video memory was kept (PROVISIONAL). */
+        set_byte(&regs->eax, 0,
+                 (uint8_t) (data8(vm, DATA_MODE) | (data8(vm, DATA_CONTROL) & KEEP)));
         set_byte(&regs->ebx, 8, data8(vm, DATA_PAGE));
         return true;
     case 0x10:
-        if (al != 0x03) {
-            return false;
-        }
-        video->blink = bl != 0;
-        return true;
+        return video_colours_call(&video->card, vm, regs);
     case 0x11:
         if (al != 0x30) {
             return load_font(video, vm, al, bh);
@@ -707,76 +748,3 @@ bool video_call(Video *video, Vm *vm, GuestRegs *regs)
         return false;
     }
 }
-
-#define PORT_ATTRIBUTE 0x3C0U
-#define PORT_ATTRIBUTE_READ 0x3C1U
-#define PORT_MISC_WRITE 0x3C2U
-#define PORT_MISC_READ 0x3CCU
-#define PORT_CRTC_INDEX 0x3D4U
-#define PORT_CRTC_DATA 0x3D5U
-#define PORT_STATUS 0x3DAU
-/* The attribute controller's mode control register, and its blink bit. */
-#define ATTRIBUTE_MODE 0x10U
-#define ATTRIBUTE_INDEX_MASK 0x1FU
-#define MODE_BLINK 0x08U
-/* Display enable and vertical retrace, together (D1VID: 3DAh's bit 3 changed on nearly every read). */
-#define STATUS_BITS 0x09U
-/* A colour board's misc output: the CRTC at 3Dxh, its RAM on, 28 MHz. */
-#define MISC_OUTPUT 0x67U
-
-bool video_port_in(Video *video, uint16_t port, uint8_t *value_out)
-{
-    switch (port) {
-    case PORT_CRTC_INDEX:
-        *value_out = video->crtc_index;
-        return true;
-    case PORT_CRTC_DATA:
-        *value_out = video->crtc_index < VIDEO_CRTC_REGISTERS ? video->crtc[video->crtc_index] : 0;
-        return true;
-    case PORT_STATUS:
-        *value_out = video->retrace ? STATUS_BITS : 0;
-        video->retrace = !video->retrace;
-        video->attribute_data = false;
-        return true;
-    case PORT_ATTRIBUTE:
-        *value_out = video->attribute_index;
-        return true;
-    case PORT_ATTRIBUTE_READ:
-        *value_out = video->attribute_index == ATTRIBUTE_MODE && video->blink ? MODE_BLINK : 0;
-        return true;
-    case PORT_MISC_READ:
-        *value_out = MISC_OUTPUT;
-        return true;
-    default:
-        return false;
-    }
-}
-
-bool video_port_out(Video *video, uint16_t port, uint8_t value)
-{
-    switch (port) {
-    case PORT_CRTC_INDEX:
-        video->crtc_index = value;
-        return true;
-    case PORT_CRTC_DATA:
-        if (video->crtc_index < VIDEO_CRTC_REGISTERS &&
-            (video->crtc_index >= PROTECTED_REGISTERS ||
-             (video->crtc[VIDEO_CRTC_PROTECT] & PROTECTED) == 0)) {
-            video->crtc[video->crtc_index] = value;
-        }
-        return true;
-    case PORT_ATTRIBUTE:
-        if (!video->attribute_data) {
-            video->attribute_index = (uint8_t) (value & ATTRIBUTE_INDEX_MASK);
-        } else if (video->attribute_index == ATTRIBUTE_MODE) {
-            video->blink = (value & MODE_BLINK) != 0;
-        }
-        video->attribute_data = !video->attribute_data;
-        return true;
-    case PORT_MISC_WRITE:
-        return true;
-    default:
-        return false;
-    }
-}
-

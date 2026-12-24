@@ -684,14 +684,26 @@ static bool on_port_in(void *context, uint16_t port, uint8_t *value_out)
     DosHost *own = context;
 
     return machine_port_in(&own->machine, port, value_out) ||
-           video_port_in(&own->video, port, value_out);
+           vga_port_in(&own->video.card, port, value_out);
 }
 
 static bool on_port_out(void *context, uint16_t port, uint8_t value)
 {
     DosHost *own = context;
 
-    return machine_port_out(&own->machine, port, value) || video_port_out(&own->video, port, value);
+    return machine_port_out(&own->machine, port, value) ||
+           vga_port_out(&own->video.card, port, value);
+}
+
+/* The timer's own counts, 1193182 a second, for the card's retrace. */
+static uint32_t clock_counts(void *context)
+{
+    DWORD count[2] = {0, 0};
+
+    (void) context;
+    (void) QueryPerformanceCounter(count);
+
+    return count[0];
 }
 
 static uint32_t clock_now(void *context)
@@ -1622,7 +1634,7 @@ void mainCRTStartup(void)
         hear_close();
         tell_window(running_word());
     }
-    if (!video_start(&host.video, &vm) || !dpmi_lay(&vm) ||
+    if (!video_start(&host.video, &vm, clock_counts, NULL) || !dpmi_lay(&vm) ||
         !machine_start(&host.machine, &vm, &loaded.regs, &machine_clock, ticks_now())) {
         ExitProcess(EXIT_NO_MEGABYTE);
     }

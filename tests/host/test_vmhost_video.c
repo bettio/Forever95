@@ -22,6 +22,14 @@ static VmhostFake fake;
 static Vm vm;
 static Video video;
 
+/* The card's timer, which stands still here. */
+static uint32_t counts(void *context)
+{
+    (void) context;
+
+    return 0;
+}
+
 static uint16_t cell(uint32_t row, uint32_t column)
 {
     uint32_t at = 0xB8000U + (row * 80U + column) * 2U;
@@ -50,14 +58,14 @@ static void start(void)
 
     vmhost_fake_start(&vm, &fake, NULL, 0);
     host_expect("the BIOS laid", bios_start(&vm));
-    host_expect("the screen started", video_start(&video, &vm));
+    host_expect("the screen started", video_start(&video, &vm, counts, NULL));
     call(0x0003, 0, 0, 0, &regs);
 }
 
 static uint16_t crtc_cursor(void)
 {
-    return (uint16_t) ((video.crtc[VIDEO_CRTC_CURSOR_HIGH] << 8) |
-                       video.crtc[VIDEO_CRTC_CURSOR_LOW]);
+    return (uint16_t) ((video.card.crtc[VGA_CRTC_CURSOR_HIGH] << 8) |
+                       video.card.crtc[VGA_CRTC_CURSOR_LOW]);
 }
 
 static void test_mode(void)
@@ -66,13 +74,15 @@ static void test_mode(void)
 
     vmhost_fake_start(&vm, &fake, NULL, 0);
     host_expect("the BIOS laid", bios_start(&vm));
-    host_expect("the screen started", video_start(&video, &vm));
-    host_expect_u32("the cursor's lines at the start", video.crtc[VIDEO_CRTC_CURSOR_START], 0x0E);
+    host_expect("the screen started", video_start(&video, &vm, counts, NULL));
+    host_expect_u32("the cursor's lines at the start", video.card.crtc[VGA_CRTC_CURSOR_START],
+                    0x0E);
     call(0x0003, 0, 0, 0, &regs);
     host_expect_u32("AL 30h after it", regs.eax & 0xFF, 0x30);
     host_expect_u32("video memory blank", cell(24, 79), 0x0720);
     host_expect_u32("the shape 00h stores", data16(0x60), 0x0607);
-    host_expect_u32("the mode's own lines in the CRTC", video.crtc[VIDEO_CRTC_CURSOR_START], 0x0D);
+    host_expect_u32("the mode's own lines in the CRTC", video.card.crtc[VGA_CRTC_CURSOR_START],
+                    0x0D);
     fake.memory[0xB8000] = 'k';
     call(0x0083, 0, 0, 0, &regs);
     host_expect_u32("83h keeps video memory", fake.memory[0xB8000], 'k');
@@ -111,7 +121,7 @@ static void test_rows(void)
     host_expect_u32("its character", data16(0x85), 8);
     host_expect_u32("its page", data16(0x4C), 0x2000);
     host_expect_u32("the cursor stays", data16(0x50), 0x0306);
-    host_expect_u32("and fits the cell", video.crtc[VIDEO_CRTC_CURSOR_END], 7);
+    host_expect_u32("and fits the cell", video.card.crtc[VGA_CRTC_CURSOR_END], 7);
     call(0x0200, 0, 0, 0x314F, &regs);
     host_expect("Z at the last cell", video_teletype(&video, &vm, 'Z', 0));
     host_expect_u32("the 50 rows scrolled", cell(48, 79), 0x075A);
@@ -120,7 +130,7 @@ static void test_rows(void)
 
     call(0x1111, 0, 0, 0, &regs);
     expect_shape("28 rows of 14 lines", 80, 28, 14);
-    host_expect_u32("the cursor on the last line", video.crtc[VIDEO_CRTC_CURSOR_END], 13);
+    host_expect_u32("the cursor on the last line", video.card.crtc[VGA_CRTC_CURSOR_END], 13);
     call(0x1114, 0, 0, 0, &regs);
     expect_shape("25 rows of 16 lines", 80, 25, 16);
     call(0x1110, 0x0A00, 0, 0, &regs);
@@ -136,19 +146,19 @@ static void test_rows(void)
     expect_shape("a mode set is 25 rows, 350 lines asked or not", 80, 25, 16);
     host_expect_u32("the data area's rows again", fake.memory[0x484], 24);
 
-    (void) video_port_out(&video, 0x3D4, VIDEO_CRTC_HEIGHT);
-    (void) video_port_out(&video, 0x3D5, 0x47);
+    (void) vga_port_out(&video.card, 0x3D4, VGA_CRTC_HEIGHT);
+    (void) vga_port_out(&video.card, 0x3D5, 0x47);
     expect_shape("50 rows by the CRTC", 80, 50, 8);
-    (void) video_port_out(&video, 0x3D5, 0xC7);
+    (void) vga_port_out(&video.card, 0x3D5, 0xC7);
     expect_shape("each line twice", 80, 25, 8);
-    (void) video_port_out(&video, 0x3D4, VIDEO_CRTC_COLUMNS);
-    (void) video_port_out(&video, 0x3D5, 0x27);
-    host_expect_u32("a protected register kept", video.crtc[VIDEO_CRTC_COLUMNS], 0x4F);
-    (void) video_port_out(&video, 0x3D4, VIDEO_CRTC_PROTECT);
-    (void) video_port_out(&video, 0x3D5, 0x0E);
-    (void) video_port_out(&video, 0x3D4, VIDEO_CRTC_COLUMNS);
-    (void) video_port_out(&video, 0x3D5, 0x27);
-    host_expect_u32("then written", video.crtc[VIDEO_CRTC_COLUMNS], 0x27);
+    (void) vga_port_out(&video.card, 0x3D4, VGA_CRTC_COLUMNS);
+    (void) vga_port_out(&video.card, 0x3D5, 0x27);
+    host_expect_u32("a protected register kept", video.card.crtc[VGA_CRTC_COLUMNS], 0x4F);
+    (void) vga_port_out(&video.card, 0x3D4, VGA_CRTC_RETRACE_END);
+    (void) vga_port_out(&video.card, 0x3D5, 0x0E);
+    (void) vga_port_out(&video.card, 0x3D4, VGA_CRTC_COLUMNS);
+    (void) vga_port_out(&video.card, 0x3D5, 0x27);
+    host_expect_u32("then written", video.card.crtc[VGA_CRTC_COLUMNS], 0x27);
 }
 
 static void test_teletype(void)
@@ -191,26 +201,26 @@ static void test_cells_and_shapes(void)
     host_expect_u32("0Ah keeps the attributes", cell(5, 78), 0x2F4B);
 
     call(0x0100, 0, 0x0607, 0, &regs);
-    host_expect_u32("0607h scaled to 0Eh", video.crtc[VIDEO_CRTC_CURSOR_START], 0x0E);
-    host_expect_u32("and 0Fh", video.crtc[VIDEO_CRTC_CURSOR_END], 0x0F);
+    host_expect_u32("0607h scaled to 0Eh", video.card.crtc[VGA_CRTC_CURSOR_START], 0x0E);
+    host_expect_u32("and 0Fh", video.card.crtc[VGA_CRTC_CURSOR_END], 0x0F);
     host_expect_u32("stored as given", data16(0x60), 0x0607);
     call(0x0100, 0, 0x0007, 0, &regs);
-    host_expect_u32("0007h fills the cell", video.crtc[VIDEO_CRTC_CURSOR_START], 0x00);
-    host_expect_u32("  to its end", video.crtc[VIDEO_CRTC_CURSOR_END], 0x0F);
+    host_expect_u32("0007h fills the cell", video.card.crtc[VGA_CRTC_CURSOR_START], 0x00);
+    host_expect_u32("  to its end", video.card.crtc[VGA_CRTC_CURSOR_END], 0x0F);
     call(0x0100, 0, 0x0407, 0, &regs);
-    host_expect_u32("0407h its lower half", video.crtc[VIDEO_CRTC_CURSOR_START], 0x08);
+    host_expect_u32("0407h its lower half", video.card.crtc[VGA_CRTC_CURSOR_START], 0x08);
     call(0x0100, 0, 0x2000, 0, &regs);
-    host_expect_u32("2000h hides it", video.crtc[VIDEO_CRTC_CURSOR_START], VIDEO_CURSOR_OFF);
+    host_expect_u32("2000h hides it", video.card.crtc[VGA_CRTC_CURSOR_START], VIDEO_CURSOR_OFF);
     call(0x0100, 0, 0x000F, 0, &regs);
-    host_expect_u32("000Fh as it is", video.crtc[VIDEO_CRTC_CURSOR_END], 0x0F);
+    host_expect_u32("000Fh as it is", video.card.crtc[VGA_CRTC_CURSOR_END], 0x0F);
     call(0x1201, 0x0034, 0, 0, &regs);
     host_expect_u32("12h's 34h: its answer", regs.eax & 0xFF, 0x12);
     host_expect_u32("40:87 says so, and keeps the rest", data16(0x87), 0xF961);
     call(0x0100, 0, 0x0607, 0, &regs);
-    host_expect_u32("0607h as it is", video.crtc[VIDEO_CRTC_CURSOR_START], 0x06);
+    host_expect_u32("0607h as it is", video.card.crtc[VGA_CRTC_CURSOR_START], 0x06);
     call(0x1200, 0x0034, 0, 0, &regs);
     call(0x0100, 0, 0x0607, 0, &regs);
-    host_expect_u32("and scaled again", video.crtc[VIDEO_CRTC_CURSOR_START], 0x0E);
+    host_expect_u32("and scaled again", video.card.crtc[VGA_CRTC_CURSOR_START], 0x0E);
     memset(&regs, 0, sizeof(regs));
     regs.eax = 0x1202;
     regs.ebx = 0x0034;
@@ -218,7 +228,7 @@ static void test_cells_and_shapes(void)
 
     call(0x0501, 0, 0, 0, &regs);
     host_expect_u32("page 1's start", data16(0x4E), 0x1000);
-    host_expect_u32("the CRTC's start in words", video.crtc[VIDEO_CRTC_START_HIGH], 0x08);
+    host_expect_u32("the CRTC's start in words", video.card.crtc[VGA_CRTC_START_HIGH], 0x08);
     call(0x0200, 0x0100, 0, 0x0306, &regs);
     host_expect_u32("page 1's own cursor", data16(0x52), 0x0306);
     host_expect_u32("the CRTC's cursor on page 1", crtc_cursor(), 0x0800 + 3 * 80 + 6);
@@ -277,25 +287,20 @@ static void test_state(void)
 
 static void test_ports(void)
 {
-    uint8_t first = 0;
-    uint8_t second = 0;
     uint8_t value = 0;
 
     start();
-    host_expect("3DAh", video_port_in(&video, 0x3DA, &first));
-    host_expect("3DAh again", video_port_in(&video, 0x3DA, &second));
-    host_expect_u32("bits 0 and 3 together, toggling", (uint32_t) (first ^ second), 0x09);
-    host_expect("index", video_port_out(&video, 0x3D4, 0x0E));
-    host_expect("data", video_port_out(&video, 0x3D5, 0x06));
-    host_expect_u32("the CRTC moved", video.crtc[VIDEO_CRTC_CURSOR_HIGH], 0x06);
+    host_expect("index", vga_port_out(&video.card, 0x3D4, 0x0E));
+    host_expect("data", vga_port_out(&video.card, 0x3D5, 0x06));
+    host_expect_u32("the CRTC moved", video.card.crtc[VGA_CRTC_CURSOR_HIGH], 0x06);
     host_expect_u32("and the data area did not", data16(0x50), 0);
-    host_expect("read", video_port_in(&video, 0x3D5, &value));
+    host_expect("read", vga_port_in(&video.card, 0x3D5, &value));
     host_expect_u32("reads back", value, 0x06);
-    (void) video_port_in(&video, 0x3DA, &value);
-    host_expect("attribute index", video_port_out(&video, 0x3C0, 0x10));
-    host_expect("attribute data", video_port_out(&video, 0x3C0, 0x08));
-    host_expect("blink set by the port", video.blink);
-    host_expect("not a port of the screen's", !video_port_in(&video, 0x3B4, &value));
+    (void) vga_port_in(&video.card, 0x3DA, &value);
+    host_expect("attribute index", vga_port_out(&video.card, 0x3C0, 0x10));
+    host_expect("attribute data", vga_port_out(&video.card, 0x3C0, 0x08));
+    host_expect_u32("blink set by the port", video.card.attribute[VGA_ATTRIBUTE_MODE], 0x08);
+    host_expect("not a port of the screen's", !vga_port_in(&video.card, 0x3B4, &value));
 }
 
 /* A DPMI client in protected mode: the screen where it always is, 13h's text by ES:EBP. */

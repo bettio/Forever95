@@ -95,7 +95,8 @@ forever95_build_program(
     DIRECTORY vmhost
     CONSOLE
     SOURCES doshost.c dos_os.c v86.c cpu.c command.c load.c services.c dos_files.c dos_dirs.c
-            dos_memory.c dos_process.c pc.c machine.c bios.c video.c screen.c keyboard.c chario.c
+            dos_memory.c dos_process.c pc.c machine.c bios.c video.c vga.c video_modes.c
+            video_colours.c screen.c keyboard.c chario.c
             multiplex.c longnames.c long_os.c mouse.c xms.c appsinf.c pif.c settings.c
             segments.c protected.c decode16.c ldt.c dpmi.c dpmi_levels.c dpmi_interrupts.c
             dpmi_faults.c dpmi_real.c dpmi_segments.c dpmi_memory.c dpmi_calls.c dpmi_dos.c
@@ -111,6 +112,9 @@ forever95_build_program(
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/machine.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/bios.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/video.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/vga.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/video_modes.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/video_colours.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/dos_os.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/v86.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/screen.h"

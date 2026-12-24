@@ -79,3 +79,4 @@ GetConsoleTitleA@8
 GetModuleHandleA@4
 GetProcAddress@8
 LoadLibraryA@4
+QueryPerformanceCounter@4

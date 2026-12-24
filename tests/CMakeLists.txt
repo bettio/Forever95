@@ -507,7 +507,11 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/vmhost/bios.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_machine.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/video.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/vga.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/video_modes.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/video_colours.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_video.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_vga.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/keyboard.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_keyboard.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/mouse.c"
@@ -593,7 +597,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules midi_song fm_synth file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock net_link socket_table reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map card_memory lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_keyboard vmhost_mouse vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules midi_song fm_synth file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock net_link socket_table reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map card_memory lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_vga vmhost_keyboard vmhost_mouse vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -1395,6 +1399,8 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME WINEXEC SOURCES winexec.c OUT_VARIABLE dos_winexec_program)
     forever95_build_dos_fixture(NAME OLDNAMES SOURCES oldnames.c OUT_VARIABLE dos_oldnames_program)
     forever95_build_dos_fixture(NAME D2MODE SOURCES d2mode.c OUT_VARIABLE dos_d2mode_program)
+    forever95_build_dos_fixture(NAME D3VID SOURCES d3vid.c OUT_VARIABLE dos_d3vid_program)
+    forever95_build_dos_fixture(NAME MODE13 SOURCES mode13.c OUT_VARIABLE dos_mode13_program)
     forever95_build_dos_fixture(NAME QUIET SOURCES quiet.c OUT_VARIABLE dos_quiet_program)
     forever95_build_dos_fixture(NAME PORTS SOURCES ports.c OUT_VARIABLE dos_ports_program)
     forever95_build_dos_fixture(NAME BINARY SOURCES binary.c OUT_VARIABLE dos_binary_program)
@@ -30721,8 +30727,11 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         # waiting for the next tick, a tick lost to CLI and none between STI
         # and CLI; the timer's rate, its counts, and a quarter count's four
         # interrupts a tick, with tolerances for a second's timing; INT 10h's
-        # text services and the VGA's ports, read back from video memory.
+        # text services and the VGA's ports, read back from video memory. The
+        # retrace alone is a PC's, not that run's: QEMU's card changed its bit at
+        # every read (ADR-359).
         set(dos_tmr_real_time REAL_TIME "counts the timer's ticks in loops that never wait")
+        set(dos_vid_mask STDOUT_MASK "(:3da.*)first=0[019]" "\\1first=*")
         foreach(program bios tmr vid)
             string(TOUPPER "D1${program}" name)
             forever95_add_runtime_test(
@@ -30733,6 +30742,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 TIMEOUT 60
                 ${dos_${program}_real_time}
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/${name}.txt"
+                ${dos_${program}_mask}
                 EXPECT
                     "APP: entered"
                     "RUN: exited"
@@ -30755,6 +30765,48 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
             LABELS "runtime;process;win32"
             STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D2MODE.txt"
+            EXPECT
+                "APP: entered"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "DLL_STUB:"
+                "PE_ERROR:"
+                "PANIC:"
+                "CPU_EXCEPTION:"
+                "USER_EXCEPTION:")
+
+        # ADR-359, D3VID on Windows 95: a graphics mode set, described, drawn in
+        # and left, but for VESA's 4F00h, which answers there and not here yet.
+        forever95_add_runtime_test(
+            NAME run.dos_vid_13
+            APP "${dos_d3vid_program}"
+            LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+            ARGS "/M:13 /W:0 /T"
+            LABELS "runtime;process;win32"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D3VID13.txt"
+            EXPECT
+                "APP: entered"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "DLL_STUB:"
+                "PE_ERROR:"
+                "PANIC:"
+                "CPU_EXCEPTION:"
+                "USER_EXCEPTION:")
+
+        # What the VGA's documents say of 320x200 in 256 colours, and the
+        # retrace against the BIOS's clock, both on the guest's own time.
+        forever95_add_runtime_test(
+            NAME run.dos_mode13
+            APP "${dos_mode13_program}"
+            LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+            GUEST_TIME
+            LABELS "runtime;process;win32"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/MODE13.txt"
             EXPECT
                 "APP: entered"
                 "RUN: exited"

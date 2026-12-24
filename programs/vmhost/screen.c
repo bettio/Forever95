@@ -257,10 +257,10 @@ void screen_start(Screen *screen, Vm *vm, HANDLE output, BOOL shared)
 
 static void flush_cursor(Screen *screen, const Video *video, const VideoShape *shape)
 {
-    uint16_t at = (uint16_t) ((video->crtc[VIDEO_CRTC_CURSOR_HIGH] << 8) |
-                              video->crtc[VIDEO_CRTC_CURSOR_LOW]);
-    uint8_t first = video->crtc[VIDEO_CRTC_CURSOR_START];
-    uint8_t last = video->crtc[VIDEO_CRTC_CURSOR_END];
+    uint16_t at = (uint16_t) ((video->card.crtc[VGA_CRTC_CURSOR_HIGH] << 8) |
+                              video->card.crtc[VGA_CRTC_CURSOR_LOW]);
+    uint8_t first = video->card.crtc[VGA_CRTC_CURSOR_START];
+    uint8_t last = video->card.crtc[VGA_CRTC_CURSOR_END];
     uint16_t offset = (uint16_t) (at - shape->start);
     uint16_t pitch = shape->pitch != 0 ? shape->pitch : SCREEN_COLUMNS;
     COORD place = {(SHORT) (offset % pitch), (SHORT) (screen->top + offset / pitch)};
@@ -298,7 +298,7 @@ void screen_flush(Screen *screen, Vm *vm, const Video *video)
 {
     VideoShape shape;
 
-    if (!screen->shown) {
+    if (!screen->shown || vga_shows_graphics(&video->card)) {
         return;
     }
     video_shape(video, &shape);
@@ -317,7 +317,7 @@ void screen_take_back(Screen *screen, Vm *vm, Video *video)
     SMALL_RECT region = {0, screen->top, (SHORT) (screen->shape.X - 1),
                          (SHORT) (screen->top + screen->shape.Y - 1)};
 
-    if (!screen->shown || screen->shadow == 0 ||
+    if (!screen->shown || screen->shadow == 0 || vga_shows_graphics(&video->card) ||
         !ReadConsoleOutputA(screen->output, screen->shadow, screen->shape, origin, &region)) {
         return;
     }
@@ -339,8 +339,8 @@ void screen_take_back(Screen *screen, Vm *vm, Video *video)
     uint16_t place = (uint16_t) (shape.start + row * shape.pitch + column);
 
     (void) cpu_low_write16(vm, DATA_SEGMENT, DATA_CURSOR, (uint16_t) ((row << 8) | column));
-    video->crtc[VIDEO_CRTC_CURSOR_HIGH] = (uint8_t) (place >> 8);
-    video->crtc[VIDEO_CRTC_CURSOR_LOW] = (uint8_t) (place & 0xFFU);
+    video->card.crtc[VGA_CRTC_CURSOR_HIGH] = (uint8_t) (place >> 8);
+    video->card.crtc[VGA_CRTC_CURSOR_LOW] = (uint8_t) (place & 0xFFU);
 }
 
 void screen_end(Screen *screen, Vm *vm, const Video *video)

@@ -183,6 +183,7 @@ void test_vmhost_memory(void);
 void test_vmhost_pc(void);
 void test_vmhost_machine(void);
 void test_vmhost_video(void);
+void test_vmhost_vga(void);
 void test_display_vbe(void);
 void test_display_present(void);
 void test_vmhost_keyboard(void);

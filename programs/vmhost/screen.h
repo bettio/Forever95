@@ -59,7 +59,11 @@ typedef struct
  */
 void screen_start(Screen *screen, Vm *vm, HANDLE output, BOOL shared);
 
-/** @brief Give the console the card's columns and rows, what changed in them, and the cursor */
+/**
+ * @brief Give the console the card's columns and rows, what changed in them, and the cursor
+ *
+ * While the card shows a picture the console keeps the text it had.
+ */
 void screen_flush(Screen *screen, Vm *vm, const Video *video);
 
 /**

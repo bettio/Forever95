@@ -70,7 +70,7 @@
 =D1VID:01_back|ax=0100|bx=0000|cx=0D0E|dx=0000
 =D1VID:cursor_12_40|bios_cx=0D0E|bios_dx=0C28|crtc0a=0D|crtc0b=0E|crtc0c=00|crtc0d=00|crtc0e=03|crtc0f=E8
 =D1VID:cursor_crtc_moved|bios_cx=0D0E|bios_dx=0C28|crtc0a=0D|crtc0b=0E|crtc0c=00|crtc0d=00|crtc0e=06|crtc0f=7C
-=D1VID:3da|port=03DA|first=00|together=1|toggling=1
+=D1VID:3da|port=03DA|first=*|together=0|toggling=0
 =D1VID:0f|ax=5003|bx=0000|cx=0000|dx=0000
 =D1VID:12_10|ax=1200|bx=0003|cx=0009|dx=0000
 =D1VID:1a00|ax=1A1A|bx=0008|cx=0000|dx=0000
