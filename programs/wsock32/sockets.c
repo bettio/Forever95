@@ -104,9 +104,8 @@ DWORD address_read(const void *name, int length, NetAddress *out)
     if (in->sin_family != AF_INET) {
         return WSAEAFNOSUPPORT;
     }
-    *out = (NetAddress) {.family = NET_FAMILY_IPV4,
-                         .length = sizeof(in->sin_addr),
-                         .port = ntohs(in->sin_port)};
+    *out = (NetAddress) {
+        .family = NET_FAMILY_IPV4, .length = sizeof(in->sin_addr), .port = ntohs(in->sin_port)};
     *(DWORD *) out->bytes = in->sin_addr;
 
     return 0;
@@ -297,9 +296,9 @@ int WINAPI shutdown(SOCKET s, int how)
         (void) network_ask_of(s, NET_OP_SHUTDOWN, (DWORD) how);
     }
 
-    return socket_answer(how == NET_SHUTDOWN_SEND ? 0
-                                                  : network_note(s, NET_NOTE_FLAGS, 0xFFFFFFFFUL,
-                                                                 NOTED_SHUT_RECEIVE));
+    return socket_answer(how == NET_SHUTDOWN_SEND
+                             ? 0
+                             : network_note(s, NET_NOTE_FLAGS, 0xFFFFFFFFUL, NOTED_SHUT_RECEIVE));
 }
 
 static int name_of(SOCKET s, void *name, int *namelen, DWORD state, DWORD without)

@@ -153,7 +153,7 @@ static DWORD refused_to_receive(const NetWaited *look, const void *buf, int len,
 
     /* Nothing ever comes to where nobody can send. */
     return (look->flags & NOTED_DATAGRAMS) != 0 && (look->found & NET_STATE_BOUND) == 0 ? WSAEINVAL
-                                                                                       : 0;
+                                                                                        : 0;
 }
 
 int WINAPI recvfrom(SOCKET s, void *buf, int len, int flags, void *from, int *fromlen)

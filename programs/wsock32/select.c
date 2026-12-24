@@ -52,7 +52,8 @@ static DWORD awaited(const NetWaited *one, int set)
         return NET_STATE_WRITABLE;
     default:
         states |= (one->flags & NOTED_URGENT_INLINE) == 0 ? NET_STATE_URGENT : 0;
-        states |= (one->found & (NET_STATE_CONNECTED | NET_STATE_ENDED)) == 0 ? NET_STATE_FAILED : 0;
+        states |=
+            (one->found & (NET_STATE_CONNECTED | NET_STATE_ENDED)) == 0 ? NET_STATE_FAILED : 0;
         return states;
     }
 }
@@ -106,7 +107,8 @@ static int keep_those(const Selection *selection)
     return (int) left;
 }
 
-/* For ever without a time, and with one below 0 seconds; no time at all for less than 0 of a part. */
+/* For ever without a time, and with one below 0 seconds; no time at all for less than 0 of a part.
+ */
 static DWORD milliseconds_of(const TIMEVAL *timeout)
 {
     if (timeout == 0 || timeout->tv_sec < 0) {
@@ -136,8 +138,7 @@ static DWORD first_look(WinsockThread *thread, const Selection *selection, BOOL 
     for (DWORD i = 0; i < selection->count; i++) {
         const NetWaited *one = &selection->all[i];
 
-        if (never_connected(one->found) &&
-            (!may_wait || (one->flags & NOTED_FAILURE_TOLD) != 0)) {
+        if (never_connected(one->found) && (!may_wait || (one->flags & NOTED_FAILURE_TOLD) != 0)) {
             return WSAENOTSOCK;
         }
     }
@@ -169,10 +170,9 @@ static DWORD wait_for_any(WinsockThread *thread, const Selection *selection, DWO
         if (milliseconds != NET_WAIT_FOR_EVER && passed >= milliseconds) {
             break;
         }
-        error = network_wait(thread, selection->all, selection->count,
-                             milliseconds != NET_WAIT_FOR_EVER ? milliseconds - passed
-                                                               : NET_WAIT_FOR_EVER,
-                             &ready);
+        error = network_wait(
+            thread, selection->all, selection->count,
+            milliseconds != NET_WAIT_FOR_EVER ? milliseconds - passed : NET_WAIT_FOR_EVER, &ready);
     }
 
     return error;

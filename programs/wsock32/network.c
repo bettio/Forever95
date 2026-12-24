@@ -23,10 +23,7 @@ static DWORD network_call(DWORD call, void *structure)
 {
     DWORD answer = NET_CALL;
 
-    __asm__ __volatile__("int $0x30"
-                         : "+a"(answer)
-                         : "c"(call), "d"(structure)
-                         : "memory", "cc");
+    __asm__ __volatile__("int $0x30" : "+a"(answer) : "c"(call), "d"(structure) : "memory", "cc");
 
     switch (answer) {
     case NET_CALL_NO_NETWORK:
@@ -146,7 +143,8 @@ DWORD network_wait(WinsockThread *thread, NetWaited *waited, DWORD count, DWORD 
             return WSAEINTR;
         }
 
-        DWORD error = look_at(waited, count, hooked && left > HOOK_EVERY ? HOOK_EVERY : left, ready);
+        DWORD error =
+            look_at(waited, count, hooked && left > HOOK_EVERY ? HOOK_EVERY : left, ready);
 
         if (error != 0) {
             return error == WSAENOTSOCK ? WSAEINTR : error;
@@ -192,9 +190,8 @@ DWORD network_await_address(WinsockThread *thread)
     DWORD ready;
     DWORD error = network_wait(thread, &network, 1, 0, &ready);
 
-    return error != 0 || ready != 0
-               ? error
-               : network_wait(thread, &network, 1, FIRST_ADDRESS_WAIT, &ready);
+    return error != 0 || ready != 0 ? error
+                                    : network_wait(thread, &network, 1, FIRST_ADDRESS_WAIT, &ready);
 }
 
 BOOL never_connected(DWORD states)

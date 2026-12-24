@@ -164,7 +164,8 @@ static DWORD read_option(SOCKET s, const Option *option, const NetWaited *look, 
         *value = (look->flags & NOTED_DATAGRAMS) != 0 ? SOCK_DGRAM : SOCK_STREAM;
         break;
     case RuleError:
-        /* Whatever became of the socket, as on Windows 95: the call that finds an error tells it. */
+        /* Whatever became of the socket, as on Windows 95: the call that finds an error tells it.
+         */
         *value = 0;
         break;
     case RuleAlways:
