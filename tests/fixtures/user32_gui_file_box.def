@@ -6,3 +6,6 @@ PostMessageA@16
 SendMessageA@16
 CreateIcon@28
 DestroyIcon@4
+GetLastActivePopup@4
+SetTimer@16
+KillTimer@8

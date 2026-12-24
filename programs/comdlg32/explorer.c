@@ -1687,6 +1687,10 @@ static BOOL name_passes(ExplorerBox *state, char *path)
         return FALSE;
     }
     if (!file_exists(path)) {
+        /* A Save box is for new names too, and looks at neither flag (PROVISIONAL). */
+        if (state->save) {
+            return TRUE;
+        }
         /* A create prompt comes first, though OFN_CREATEPROMPT implies OFN_FILEMUSTEXIST (86E:228). */
         if ((caller->Flags & OFN_CREATEPROMPT) != 0) {
             return prompt(state, COMDLG32_STRING_CREATE, path, MB_YESNO | MB_ICONQUESTION) == IDYES;

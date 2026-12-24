@@ -16,6 +16,8 @@
  *   - a name with no extension gets the type's, three characters at most of
  *     what follows its pattern's first dot, or the program's own where that is
  *     no extension, and the box tells when it is not the program's;
+ *   - a new name is a Save box's to take without a question, though its flags
+ *     ask for files that exist;
  *   - the files of one type, what follows the last dot of a name, share one
  *     icon, but programs and shortcuts, which each have their own: seen by
  *     how many icons the system still has room for.
@@ -70,6 +72,10 @@ __declspec(dllimport) void *__stdcall CreateFileA(const char *lpFileName,
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) void *__stdcall GetParent(void *hWnd);
 __declspec(dllimport) void *__stdcall GetDlgItem(void *hDlg, int nIDDlgItem);
+__declspec(dllimport) void *__stdcall GetLastActivePopup(void *hWnd);
+__declspec(dllimport) unsigned int __stdcall SetTimer(void *hWnd, unsigned int nIDEvent,
+                                                      unsigned int uElapse, void *lpTimerFunc);
+__declspec(dllimport) int __stdcall KillTimer(void *hWnd, unsigned int uIDEvent);
 __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
                                                  long lParam);
 __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
@@ -99,6 +105,7 @@ typedef struct
 #define VK_END 0x23U
 #define IDOK 1U
 #define IDCANCEL 2U
+#define IDNO 7U
 #define CMB1 0x0470
 #define LST2 0x0461
 #define LVM_GETITEMCOUNT 0x1004U
@@ -107,6 +114,8 @@ typedef struct
 #define CDM_GETFOLDERPATH (0x0400U + 102U)
 #define OFN_ENABLEHOOK 0x00000020UL
 #define OFN_EXTENSIONDIFFERENT 0x00000400UL
+#define OFN_FILEMUSTEXIST 0x00001000UL
+#define OFN_CREATEPROMPT 0x00002000UL
 #define OFN_EXPLORER 0x00080000UL
 #define GENERIC_WRITE 0x40000000UL
 #define CREATE_NEW 1UL
@@ -123,6 +132,7 @@ static long listed;
 static long listed_after;
 static long icons_free;
 static char last_type[80];
+static void *accepted;
 
 static void *list_of(void *box)
 {
@@ -192,7 +202,8 @@ static unsigned int __stdcall accepting_hook(void *child, unsigned int message, 
     (void) wparam;
 
     if (message == WM_NOTIFY && ((const NMHDR *) lparam)->code == CDN_FOLDERCHANGE) {
-        PostMessageA(GetParent(child), WM_COMMAND, IDOK, 0);
+        accepted = GetParent(child);
+        PostMessageA(accepted, WM_COMMAND, IDOK, 0);
     }
 
     return 0;
@@ -239,6 +250,32 @@ static int saved_as(const char *types, const char *extension, const char *expect
            ((box.Flags & OFN_EXTENSIONDIFFERENT) != 0) == different;
 }
 
+/* A question over the box accepted, which should have none: refused, and the box cancelled. */
+static void __stdcall refuse(void *hwnd, unsigned int message, unsigned int id, unsigned long time)
+{
+    void *question = GetLastActivePopup(accepted);
+
+    (void) hwnd;
+    (void) message;
+    (void) id;
+    (void) time;
+
+    if (question != 0 && question != accepted) {
+        PostMessageA(question, WM_COMMAND, IDNO, 0);
+        PostMessageA(question, WM_COMMAND, IDOK, 0);
+        PostMessageA(accepted, WM_COMMAND, IDCANCEL, 0);
+    }
+}
+
+/* Whether NEW, which no file is called, is saved as with @p flags. */
+static int saved_new(unsigned long flags)
+{
+    set_up("Notes\0*.not\0", "NEW", "C:\\BOX", (void *) accepting_hook);
+    box.Flags |= flags;
+
+    return GetSaveFileNameA(&box) && app_text_equal(name, "C:\\BOX\\NEW");
+}
+
 static int make_file(const char *path)
 {
     void *file = CreateFileA(path, GENERIC_WRITE, 0, 0, CREATE_NEW, 0, 0);
@@ -280,6 +317,16 @@ static int check_extension(void)
            saved_as("Bare\0*.\0", "xyz", "C:\\BOX\\NEW", 1);
 }
 
+static int check_new_name(void)
+{
+    unsigned int timer = SetTimer(0, 0, 500, (void *) refuse);
+    int taken = saved_new(OFN_FILEMUSTEXIST) && saved_new(OFN_FILEMUSTEXIST | OFN_CREATEPROMPT);
+
+    KillTimer(0, timer);
+
+    return taken;
+}
+
 /* The icons three files of a type take more than one of them, their type told right; or -1. */
 static long more_icons(const char *all, const char *one, const char *type)
 {
@@ -315,6 +362,7 @@ void mainCRTStartup(void)
         checks |= check_folder() ? APP_GUI_FILE_BOX_FOLDER : 0;
         checks |= check_extension() ? APP_GUI_FILE_BOX_EXTENSION : 0;
         checks |= check_icons() ? APP_GUI_FILE_BOX_ICONS : 0;
+        checks |= check_new_name() ? APP_GUI_FILE_BOX_NEW : 0;
     }
 
     ExitProcess(APP_CHECKS_STATUS(checks));
