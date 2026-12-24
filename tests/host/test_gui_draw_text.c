@@ -126,6 +126,61 @@ static void test_wrap(void)
 }
 
 /*
+ * DT_EDITCONTROL's lines, 6 wide a character and 16 high (PROVISIONAL, but for
+ * a message box's, run 11).
+ */
+static void test_edit_control(void)
+{
+    const uint32_t lines = GUI_DT_WORDBREAK | GUI_DT_EDITCONTROL;
+
+    lay(&fixed, "abcdefgh ij", lines, 30, 100);
+    host_expect("a word wider than the line is broken after the characters that fit",
+                laid.line_count == 3 && laid.lines[0].width == 30 && laid.lines[1].width == 18 &&
+                    laid.lines[2].width == 12 && !laid.lines[0].broken && laid.lines[1].broken);
+    lay(&fixed, "ab cdefgh", lines, 30, 100);
+    host_expect("but starts its own line", laid.line_count == 3 && laid.lines[0].width == 12 &&
+                                               laid.lines[1].width == 30 &&
+                                               laid.lines[2].width == 6);
+    lay(&fixed, "abc", lines, 4, 100);
+    host_expect("one character goes on a line at least",
+                laid.line_count == 3 && laid.lines[0].width == 6 && laid.lines[2].width == 6);
+    lay(&fixed, "ab\n", lines, 200, 100);
+    host_expect("a break at the end starts no line", laid.line_count == 1 && laid.answer == 16);
+
+    lay(&fixed, "a\nb\nc", lines, 200, 47);
+    host_expect("a line that would show in part is left out",
+                laid.line_count == 2 && laid.answer == 32 && laid.length_drawn == 4);
+    lay(&fixed, "a\nb\nc", lines, 200, 48);
+    host_expect("one that just fits is not", laid.line_count == 3 && laid.length_drawn == 5);
+    lay(&fixed, "a\nb\nc", lines, 200, 10);
+    host_expect("the first line always shows", laid.line_count == 1 && laid.length_drawn == 2);
+}
+
+/*
+ * No line begins below the rectangle, unless the text is measured or not cut
+ * (PROVISIONAL).
+ */
+static void test_bottom(void)
+{
+    lay(&fixed, "a\nb\nc", 0, 200, 17);
+    host_expect("the last line drawn is the first that reaches below",
+                laid.line_count == 2 && laid.answer == 32 && laid.length_drawn == 4);
+    lay(&fixed, "a\nb\nc", 0, 200, 16);
+    host_expect("one that ends at the bottom is not that",
+                laid.line_count == 2 && laid.answer == 32);
+    lay(&fixed, "a\nb\nc", GUI_DT_NOCLIP, 200, 17);
+    host_expect("a text that is not cut goes on", laid.line_count == 3 && laid.answer == 48);
+    lay(&fixed, "a\nb\nc", GUI_DT_CALCRECT, 200, 0);
+    host_expect("and so does one measured", laid.line_count == 3 && laid.answer == 48);
+    lay(&fixed, "a\nb\n", 0, 200, 10);
+    host_expect("a break at the very end counts all the same",
+                laid.answer == 32 && laid.length_drawn == 2);
+    lay(&fixed, "&ab c&&d ef", GUI_DT_WORDBREAK, 18, 20);
+    host_expect("what was drawn is counted with its prefixes",
+                laid.line_count == 2 && laid.length_drawn == 9);
+}
+
+/*
  * DT_CALCRECT counts the space a break takes when the line still fits with
  * it, Q102WTXT's lines on Windows 95: "aaa bbb ccc ddd" at widths 38 to 45,
  * "aaa    bbb" on one line, and a break with more spaces after it.
@@ -312,6 +367,8 @@ void test_gui_draw_text(void)
 {
     test_lines();
     test_wrap();
+    test_edit_control();
+    test_bottom();
     test_break_blank();
     test_tabs_and_prefixes();
     test_alignment();

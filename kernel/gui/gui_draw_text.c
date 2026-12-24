@@ -25,6 +25,11 @@ typedef struct
     int32_t limit;
     int32_t left_margin;
     int32_t right_margin;
+    int32_t bottom;
+    /* The last line there is room for is laid. */
+    bool full;
+    /* Where the text left out begins, when that is inside one of its lines. */
+    const char *cut_at;
     GuiDrawText *out;
 } Layout;
 
@@ -256,9 +261,11 @@ static void add_line(Layout *layout, const char *shown, uint32_t length, uint32_
 }
 
 /*
- * Where a hard line breaks for DT_WORDBREAK: after the last word that fits,
- * or after one word. The break takes one space with it and no more: the
- * spaces after it start the next line (Q30DRAW, wrap_spaces).
+ * Where a hard line breaks for DT_WORDBREAK: after the last word that fits, or
+ * after one word. The break takes one space with it and no more: the spaces
+ * after it start the next line (Q30DRAW, wrap_spaces). With DT_EDITCONTROL a
+ * word wider than the line is broken itself, after the characters that fit,
+ * one at least (a message box's text, run 11; PROVISIONAL).
  */
 static uint32_t word_break(const Layout *layout, const char *shown, uint32_t length, uint32_t *next)
 {
@@ -275,6 +282,12 @@ static uint32_t word_break(const Layout *layout, const char *shown, uint32_t len
             *next = shown[end] == ' ' ? end + 1 : end;
             return end;
         }
+        if ((layout->flags & GUI_DT_EDITCONTROL) != 0 && !fits(layout, shown, word_end, 0)) {
+            uint32_t fitting = count_fitting(layout, shown, word_end, 0);
+
+            *next = fitting != 0 ? fitting : 1;
+            return *next;
+        }
         end = word_end;
         index = word_end;
         while (index < length && shown[index] == ' ') {
@@ -288,6 +301,33 @@ static uint32_t word_break(const Layout *layout, const char *shown, uint32_t len
     *next = length;
 
     return end;
+}
+
+/*
+ * Whether the line at @p y is the last one drawn: it reaches below the
+ * rectangle, or with DT_EDITCONTROL the one after it would, unless the text is
+ * not cut or only measured (PROVISIONAL).
+ */
+static bool fills(const Layout *layout, int32_t y, int32_t line_height)
+{
+    int32_t lines = (layout->flags & GUI_DT_EDITCONTROL) != 0 ? 2 : 1;
+
+    return (layout->flags & (GUI_DT_NOCLIP | GUI_DT_CALCRECT)) == 0 &&
+           y + lines * line_height > layout->bottom;
+}
+
+/* How many of the line's characters its first @p shown ones on the screen come from. */
+static uint32_t source_length(const Layout *layout, Source line, uint32_t shown)
+{
+    uint32_t index = 0;
+
+    for (; shown > 0 && index < line.length; shown--) {
+        bool prefix = line.text[index] == '&' && (layout->flags & GUI_DT_NOPREFIX) == 0;
+
+        index += prefix ? 2 : 1;
+    }
+
+    return index;
 }
 
 /* Breaks one hard line as DT_WORDBREAK asks, or not at all, and places what it gives. */
@@ -309,6 +349,7 @@ static int32_t place_hard_line(Layout *layout, Source line, int32_t y, int32_t l
             }
         }
         add_line(layout, shown, length, underline, y);
+        layout->full = fills(layout, y, line_height);
         return y + line_height;
     }
 
@@ -331,31 +372,25 @@ static int32_t place_hard_line(Layout *layout, Source line, int32_t y, int32_t l
                 placed->calc_width += blank;
             }
         }
+        layout->full = fills(layout, y, line_height);
         y += line_height;
         start += next;
-    } while (start < length);
+    } while (start < length && !layout->full);
+    if (start < length) {
+        layout->cut_at = line.text + source_length(layout, line, start);
+    }
 
     return y;
 }
 
-/*
- * The next hard line: up to CR LF, CR or LF, unless the text is one line. A
- * break at the very end still starts a line, an empty one (Q30DRAW,
- * trail_lf); @p broken carries that over from one call to the next.
- */
-static bool next_source(const char *text, uint32_t length, uint32_t *at, bool single, bool *broken,
-                        Source *line)
+/* The next hard line: up to CR LF, CR or LF, unless the text is one line. */
+static bool next_source(const char *text, uint32_t length, uint32_t *at, bool single, Source *line)
 {
     uint32_t start = *at;
     uint32_t end = start;
 
     if (start >= length) {
-        if (!*broken) {
-            return false;
-        }
-        *broken = false;
-        *line = (Source) {text + length, 0};
-        return true;
+        return false;
     }
     if (single) {
         *line = (Source) {text + start, length - start};
@@ -367,7 +402,6 @@ static bool next_source(const char *text, uint32_t length, uint32_t *at, bool si
         end++;
     }
     *line = (Source) {text + start, end - start};
-    *broken = end < length;
     if (end + 1 < length && text[end] == '\r' && text[end + 1] == '\n') {
         end += 2;
     } else if (end < length) {
@@ -427,13 +461,22 @@ void gui_draw_text_layout_ex(const char *text, uint32_t length, uint32_t format,
     uint32_t tabs = (format & GUI_DT_TABSTOP) != 0 ? params->tab_length : TAB_DEFAULT;
     int32_t room = rect.right - rect.left - params->left_margin - params->right_margin;
     Layout layout = {
-        metrics, format, 0, room, params->left_margin, params->right_margin, out,
+        metrics,
+        format,
+        0,
+        room,
+        params->left_margin,
+        params->right_margin,
+        rect.bottom - rect.top,
+        false,
+        NULL,
+        out,
     };
     int32_t line_height = metrics->height;
     int32_t y = 0;
     int32_t widest = 0;
     uint32_t at = 0;
-    bool broken = false;
+    bool single = (format & GUI_DT_SINGLELINE) != 0;
     Source line;
 
     memset(out, 0, sizeof(*out));
@@ -446,11 +489,19 @@ void gui_draw_text_layout_ex(const char *text, uint32_t length, uint32_t format,
     if (length > GUI_DRAW_TEXT_SIZE) {
         length = GUI_DRAW_TEXT_SIZE;
     }
-    out->length_drawn = length;
 
-    while (
-        next_source(text, length, &at, (layout.flags & GUI_DT_SINGLELINE) != 0, &broken, &line)) {
+    while (!layout.full && next_source(text, length, &at, single, &line)) {
         y = place_hard_line(&layout, line, y, line_height);
+    }
+    out->length_drawn = layout.cut_at != NULL ? (uint32_t) (layout.cut_at - text) : at;
+
+    /*
+     * A break at the very end starts a line, an empty one (Q30DRAW, trail_lf),
+     * but none with DT_EDITCONTROL (PROVISIONAL).
+     */
+    if (!single && (format & GUI_DT_EDITCONTROL) == 0 && length > 0 &&
+        (text[length - 1] == '\r' || text[length - 1] == '\n')) {
+        y = place_hard_line(&layout, (Source) {text + length, 0}, y, line_height);
     }
 
     for (uint32_t index = 0; index < out->line_count; index++) {
