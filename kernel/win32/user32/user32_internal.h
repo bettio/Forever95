@@ -1316,6 +1316,12 @@ bool user32_take_due_timer(const GuiCall *call, MSG *timer_out);
  */
 bool user32_take_posted(const GuiCall *call, MSG *message_out);
 
+/**
+ * @brief Take the WM_PAINT the caller's thread would be handed next, whichever
+ *        window of its owes it, for a modal loop to dispatch
+ */
+bool user32_take_paint(const GuiCall *call, MSG *message_out);
+
 /* Show a drag outline over @p rect, replacing any shown, or take it away. */
 void user32_show_outline(RECT rect);
 void user32_hide_outline(void);

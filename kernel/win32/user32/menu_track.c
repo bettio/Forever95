@@ -2063,6 +2063,27 @@ static bool dispatch_posted(const MenuLoop *loop)
 }
 
 /*
+ * Whatever window of the thread's owes a paint is painted while the menu is
+ * open, not its owner alone: paints are taken as GetMessage takes them, after
+ * the input and before the timers (PROVISIONAL). The desktop under the Start
+ * menu is one, where a DOS program's picture had the whole screen until the
+ * menu came.
+ */
+static bool dispatch_paint(const MenuLoop *loop)
+{
+    MSG paint;
+
+    if (!user32_take_paint(loop->call, &paint)) {
+        return false;
+    }
+    if (!user32_filter_message(loop->call, &paint, USER32_MSGF_MENU)) {
+        (void) user32_dispatch(loop->call, &paint);
+    }
+
+    return true;
+}
+
+/*
  * What WM_ENTERIDLE names: the window of the deepest level whose item is
  * selected, or the open level's when none is; nothing with only the bar
  * armed, nor for a popup menu alone until a deeper level has opened, after
@@ -2086,24 +2107,24 @@ static uint32_t idle_window(const MenuLoop *loop, bool popup_named)
 }
 
 /*
- * The owner is told the menu is idle, and what that left owing is painted
- * before the loop waits: MFC sets its status bar's text from WM_ENTERIDLE,
- * and Windows 95 shows it while the menu stays open (SHOTSPA, SHOTSWP, the
- * menu shots). No second WM_ENTERIDLE follows the paint (PROVISIONAL: no
- * probe invalidated a window from WM_ENTERIDLE).
+ * The owner is told the menu is idle. What that leaves owing is painted before
+ * the loop waits, and no second WM_ENTERIDLE follows the paint (PROVISIONAL):
+ * MFC sets its status bar's text from WM_ENTERIDLE, and Windows 95 shows it
+ * while the menu stays open (SHOTSPA, SHOTSWP, the menu shots).
  */
 static void tell_idle(MenuLoop *loop, bool popup_named)
 {
     user32_send(loop->call, loop->owner, WM_ENTERIDLE, MSGF_MENU, idle_window(loop, popup_named),
                 NULL);
-    user32_update_family(loop->call, loop->owner);
 }
 
 /*
  * Read the queue until the loop ends, telling the owner each time it is
  * idle; false when the owner went meanwhile. Input and what the program
- * posted end the idle, so the owner is told again after them, and a timer
- * handed out does not (Q82MENU, mhover's count of the times it was told).
+ * posted end the idle, so the owner is told again after them; a paint or a
+ * timer handed out does not (Q82MENU, mhover's count of the times it was
+ * told). What is owed is painted before the owner is told (Q27KMENU, nomenu:
+ * a window raised just before its menu opened).
  */
 static menu_outcome_t run(MenuLoop *loop, bool popup_named)
 {
@@ -2120,6 +2141,12 @@ static menu_outcome_t run(MenuLoop *loop, bool popup_named)
             continue;
         }
         if (!user32_peek_input(&record)) {
+            /* The levels lie above the thread's other windows, and the top one is painted first. */
+            draw_levels(loop);
+            if (dispatch_paint(loop)) {
+                continue;
+            }
+
             const HoverWait *hover = next_hover(loop);
 
             if (hover != NULL && (int32_t) (hover->due - scheduler_ticks()) <= 0) {
@@ -2131,19 +2158,10 @@ static menu_outcome_t run(MenuLoop *loop, bool popup_named)
                 continue;
             }
             if (!told_idle) {
-                /*
-                 * What the owner owes is painted before it is told the
-                 * menu is idle (Q27KMENU, nomenu: a window raised just
-                 * before its menu opened).
-                 */
-                user32_update_family(loop->call, loop->owner);
-                draw_levels(loop);
                 told_idle = true;
                 tell_idle(loop, popup_named);
                 continue;
             }
-            /* Another thread's window may have uncovered a level meanwhile. */
-            draw_levels(loop);
             /* Untimed unless a level waits on the pointer: a stalled loop must look stalled. */
             if (hover != NULL) {
                 user32_wait_for_input_until(loop->call, hover->due);

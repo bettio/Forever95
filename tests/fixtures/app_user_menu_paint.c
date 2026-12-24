@@ -15,8 +15,10 @@
  * item and the frame beside it, the owner is asked for that item alone, over
  * the whole menu for each. The menu's own thread lays one on a tick of the
  * 55 ms timer its loop hands out, and another thread lays two with no timer
- * running, when nothing but their going wakes the loop. It reports what it
- * found in its exit status (ADR-029).
+ * running, when nothing but their going wakes the loop. A last one, beside
+ * the menu, leaves nothing of itself on the owner either, nor on another
+ * window of the menu's thread. It reports what it found in its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -159,6 +161,14 @@ __declspec(dllimport) int __stdcall DeleteObject(void *ho);
 #define PART_AT (MENU_AT - 10), (ITEM_Y(1) - 5), 60, 10
 #define WHOLE_AT (MENU_AT - 10), (MENU_AT - 10), 140, 100
 
+/* Beside the menu: the thread's other window, what is laid over both, and a place in each. */
+#define OTHER_AT 430, 20, 150, 100
+#define BESIDE_AT 380, 60, 100, 40
+#define BESIDE_Y 80
+#define OWNER_X 400
+#define OTHER_X 450
+#define WHITE 0x00FFFFFFUL
+
 static const unsigned long colors[ITEMS] = {0x0000FFUL, 0x00FF00UL, 0xFF0000UL};
 
 static void *window;
@@ -245,6 +255,32 @@ static int nothing_left_of(void *laid)
     return covered && whole_at(LEFT_X) && frame_same(0);
 }
 
+/* Whether the owner and the thread's other window show their own ground beside the menu. */
+static int beside_whole(int whole)
+{
+    void *screen = GetDC(0);
+    int right = (GetPixel(screen, OWNER_X, BESIDE_Y) == WHITE) == whole &&
+                (GetPixel(screen, OTHER_X, BESIDE_Y) == WHITE) == whole;
+
+    ReleaseDC(0, screen);
+
+    return right;
+}
+
+/* A window laid beside the open menu and gone: whether both are painted while the menu stays. */
+static int beside_painted(void)
+{
+    int right = beside_whole(1);
+    void *laid = lay_over(BESIDE_AT);
+
+    Sleep(LAID_MS);
+    right = right && beside_whole(0);
+    DestroyWindow(laid);
+    Sleep(PAINTED_MS);
+
+    return right && beside_whole(1) && FindWindowA("#32768", 0) != 0;
+}
+
 static unsigned long __stdcall other_thread(void *unused)
 {
     int right;
@@ -257,6 +293,9 @@ static unsigned long __stdcall other_thread(void *unused)
     right = nothing_left_of(lay_over(WHOLE_AT)) && drawn_exactly(1, 1, 1) && right;
     if (right) {
         checks |= APP_USER_MENU_PAINT_OTHER_THREAD;
+    }
+    if (beside_painted()) {
+        checks |= APP_USER_MENU_PAINT_BESIDE;
     }
     tap(VK_ESCAPE, SCAN_ESCAPE, 0);
 
@@ -372,6 +411,7 @@ void mainCRTStartup(void)
     WNDCLASSA window_class;
     void *menu = CreatePopupMenu();
     void *next = CreatePopupMenu();
+    void *other;
 
     app_fill(&window_class, 0, sizeof(window_class));
     window_class.lpfnWndProc = (void *) owner_proc;
@@ -382,6 +422,8 @@ void mainCRTStartup(void)
     window_class.hbrBackground = (void *) (COLOR_HIGHLIGHT + 1);
     window_class.lpszClassName = "F95_MENU_OVER";
     RegisterClassA(&window_class);
+    other = CreateWindowExA(0, "F95_MENU_PAINT", "o", WS_POPUP_VISIBLE, OTHER_AT, 0, 0,
+                            GetModuleHandleA(0), 0);
     window = CreateWindowExA(0, "F95_MENU_PAINT", "m", WS_OVERLAPPEDWINDOW, 20, 20, 400, 300, 0, 0,
                              GetModuleHandleA(0), 0);
     ShowWindow(window, SW_SHOW);
@@ -402,5 +444,6 @@ void mainCRTStartup(void)
 
     DestroyMenu(menu);
     DestroyWindow(window);
+    DestroyWindow(other);
     ExitProcess(APP_CHECKS_STATUS(checks));
 }

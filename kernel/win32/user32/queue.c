@@ -1187,6 +1187,28 @@ bool user32_take_posted(const GuiCall *call, MSG *message_out)
     return taken;
 }
 
+bool user32_take_paint(const GuiCall *call, MSG *message_out)
+{
+    static const GuiFilter paints = {.first = WM_PAINT, .last = WM_PAINT};
+    GuiQueue *queue = caller_queue(call, false);
+    bool taken;
+
+    if (queue == NULL) {
+        return false;
+    }
+
+    gui_lock();
+    taken = gui_queue_take(queue, &user32_desktop()->windows, &paints, scheduler_ticks(),
+                           message_time(), message_out);
+    gui_unlock();
+    if (taken) {
+        message_out->pt = pointer_now();
+        user32_hook_message(call, message_out, true);
+    }
+
+    return taken;
+}
+
 bool user32_take_due_timer(const GuiCall *call, MSG *timer_out)
 {
     GuiQueue *queue = caller_queue(call, false);

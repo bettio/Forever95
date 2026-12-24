@@ -22179,6 +22179,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: user_menu_paint_edge PASS"
             "CHECK: user_menu_paint_uncovered PASS"
             "CHECK: user_menu_paint_other_thread PASS"
+            "CHECK: user_menu_paint_beside PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

@@ -13510,6 +13510,7 @@ static const StatusCheck user_menu_paint_checks[] = {
     {"user_menu_paint_edge", APP_USER_MENU_PAINT_EDGE},
     {"user_menu_paint_uncovered", APP_USER_MENU_PAINT_UNCOVERED},
     {"user_menu_paint_other_thread", APP_USER_MENU_PAINT_OTHER_THREAD},
+    {"user_menu_paint_beside", APP_USER_MENU_PAINT_BESIDE},
 };
 
 #define USER_MENU_PAINT_CHECKS_LEN                                                                 \
