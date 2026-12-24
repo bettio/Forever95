@@ -52,9 +52,9 @@ The network
     tcpip: address 10.0.2.15/24 by DHCP, gateway 10.0.2.2, names from 10.0.2.3
   Programs use it through WSOCK32.DLL, which is Winsock 1.1's, as Windows 95
   has it. Two of our own are in programs/, to try it with:
-    ./run-kvm.sh programs/FETCH.EXE -- info.cern.ch
-                               asks for that web server's page and shows how it
-                               begins
+    ./run-kvm.sh programs/FETCH.EXE -- /w info.cern.ch
+                               asks for that web server's page, shows how it
+                               begins and waits for Enter
     ./run-kvm.sh --port 2323 programs/ANSWER.EXE
                                waits for calls: nc 127.0.0.1 2323 in a terminal
                                here, or in several; what you type comes back

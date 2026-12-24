@@ -86,8 +86,8 @@ def check_fetch(folder):
     body = lines.index("    first") if "    first" in lines else 0
     expect("the page's lines come as they are, long ones in pieces",
            body and lines[body + 1].strip() == "" and lines[body + 2] == "    third?"
-           and "".join(line[4:] for line in lines[body + 3:body + 6]) == LONG.ljust(len(LONG))
-           and lines[body + 6] == "    line 0", output)
+           and "".join(line[4:] for line in lines[body + 3:body + 7]) == LONG.ljust(len(LONG))
+           and lines[body + 7] == "    line 0", output)
     expect("some of them", "    line 199" not in lines and any(
         line.endswith("of which these are the first") for line in lines), output)
 

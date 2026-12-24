@@ -27415,14 +27415,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME winsock.fetch_busy
         INIT
         SHELL "${FOREVER95_FETCH_PROGRAM}"
-        SHELL_ARGS "http://www.test.example/"
+        SHELL_ARGS "/w http://www.test.example/"
         INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
         LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}"
         SYSTEM network
         NET busy
         LABELS "dll;net;runtime;winsock;win32"
         TIMEOUT 30
-        EXPECT ${fetch_page} "INIT: FETCH.EXE ended, exit code 0" "APP_EXIT: 0"
+        EXPECT ${fetch_page} "APP_STDOUT: press Enter to end" "INIT: FETCH.EXE ended, exit code 0" "APP_EXIT: 0"
         REJECT "the network stack" "DLL_STUB:" "APP: fault" "USER_EXCEPTION:" "PANIC:")
 
     # A PC without a network card (ADR-706): the driver and the network process

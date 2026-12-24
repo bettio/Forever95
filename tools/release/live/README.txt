@@ -41,8 +41,10 @@ The network
     tcpip: address 10.0.2.15/24 by DHCP, gateway 10.0.2.2, names from 10.0.2.3
   Programs use it through WSOCK32.DLL, which is Winsock 1.1's, as Windows 95
   has it. Two of our own are in C:\WINDOWS, to try it with from Start > Run:
-    answer                     waits for calls, in a window that stays open
-    fetch 127.0.0.1:2323       calls it, from the same PC
+    fetch /w info.cern.ch      asks for that web server's page, shows how it
+                               begins and waits for Enter
+    answer                     waits for calls, which only programs in this
+                               PC can make: fetch /w 127.0.0.1:2323 is one
 
 Options, for both scripts
   --cd FILE   another CD in the second CD-ROM drive

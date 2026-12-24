@@ -14,8 +14,8 @@
 
 /* Of one line; the longest here is a page's, behind its bar. */
 #define LINE_SIZE 256U
-/* A longer line of somebody else's goes on in the next. */
-#define SHOWN_WIDTH 100U
+/* A longer line of somebody else's goes on in the next: a window has 80 columns, the bar in two. */
+#define SHOWN_WIDTH 77U
 
 static char line[LINE_SIZE];
 static DWORD line_length;

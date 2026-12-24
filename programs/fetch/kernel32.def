@@ -4,4 +4,5 @@ ExitProcess@4
 GetCommandLineA@0
 GetStdHandle@4
 GetTickCount@0
+ReadFile@20
 WriteFile@20

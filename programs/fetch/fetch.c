@@ -11,10 +11,11 @@
 /*
  * FETCH.EXE: a page of a web server, by the name of its computer.
  *
- *   FETCH [http://]HOST[:PORT][/PATH]
+ *   FETCH [/W] [http://]HOST[:PORT][/PATH]
  *
  * It says which address the name has, asks for the page as HTTP 1.0 has it, and
- * shows how the answer begins. It ends with 0 when the page came.
+ * shows how the answer begins. With /W it waits for Enter then, for a window of
+ * its own closes with it. It ends with 0 when the page came.
  */
 
 #include "../nettext/nettext.h"
@@ -80,7 +81,7 @@ static BOOL read_page(char *text, Page *page)
     page->port_text = 0;
     page->port = HTTP_PORT;
     if (*text == '\0' || text == colon) {
-        say("usage: FETCH [http://]HOST[:PORT][/PATH]\n");
+        say("usage: FETCH [/W] [http://]HOST[:PORT][/PATH]\n");
         return FALSE;
     }
     if (colon != 0) {
@@ -197,11 +198,39 @@ static BOOL fetch(const Page *page)
     return right;
 }
 
+/* "/W" and what blanks there are behind it, which *given moves past. */
+static BOOL takes_waiting(const char **given)
+{
+    const char *at = *given;
+
+    if (at[0] != '/' || (at[1] != 'W' && at[1] != 'w') || at[2] != ' ') {
+        return FALSE;
+    }
+    at += 2;
+    while (*at == ' ') {
+        at++;
+    }
+    *given = at;
+
+    return TRUE;
+}
+
+static void wait_for_enter(void)
+{
+    char key;
+    DWORD got;
+
+    say("press Enter to end\n");
+    while (ReadFile(GetStdHandle(STD_INPUT_HANDLE), &key, 1, &got, 0) && got == 1 && key != '\n') {
+    }
+}
+
 void mainCRTStartup(void)
 {
     static char arguments[ARGUMENTS_SIZE];
     static WSADATA winsock;
     const char *given = arguments_of(GetCommandLineA());
+    BOOL waits = takes_waiting(&given);
     DWORD length = 0;
     Page page;
 
@@ -220,5 +249,8 @@ void mainCRTStartup(void)
     BOOL came = fetch(&page);
 
     WSACleanup();
+    if (waits) {
+        wait_for_enter();
+    }
     ExitProcess(came ? 0 : 1);
 }
