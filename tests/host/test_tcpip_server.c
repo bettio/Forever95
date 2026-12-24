@@ -169,7 +169,7 @@ void host_random(void *into, uint32_t size)
 }
 
 /* The echo requests' packets: the last that was sent, and those that came and wait. */
-#define PACKETS 8U
+#define PACKETS 16U
 #define PACKET_SIZE 256U
 static uint8_t request[0x10000];
 static uint32_t request_length;
@@ -1183,11 +1183,21 @@ static NetSlot *take_echo(uint32_t number, uint32_t size)
 }
 
 /* What a router tells of a packet: four bytes, and how the packet began. */
-static const uint8_t *told_of_request(void)
+static uint8_t *told_of_request(void)
 {
     static uint8_t told[4 + 28];
 
     memcpy(told + 4, request, 28);
+
+    return told;
+}
+
+/* The same of a packet with one bit of the request's other, at a place of it. */
+static const uint8_t *told_of_another(uint32_t at, uint8_t bit)
+{
+    uint8_t *told = told_of_request();
+
+    told[4U + at] ^= bit;
 
     return told;
 }
@@ -1231,6 +1241,9 @@ static void test_echo(void)
     packet_came(asked_machine, 0, 0, 0, request + 24, 3);
     packet_came(asked_machine, 0, 3, 1, told_of_request(), 31);
     packet_came(machine, 0, 3, 1, told_of_request(), 32);
+    /* A router's word on another request, and on a reply with the same number. */
+    packet_came(asked_machine, 0, 3, 1, told_of_another(24, 1), 32);
+    packet_came(asked_machine, 0, 3, 1, told_of_another(20, 8), 32);
     packets[packets_last].bytes[0] = 0x44;
     packets[packets_last].length = 19;
     packets_last++;
