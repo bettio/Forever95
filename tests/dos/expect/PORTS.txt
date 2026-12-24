@@ -1,0 +1,5 @@
+=PORTS:words|moved=0006|left=0000|cursor_high=06|cursor_low=7C|cursor_start=0B
+=PORTS:down|moved=0000|left=0000|last=22
+=PORTS:read|moved=0004|left=0000|bytes=22222222
+=PORTS:one|moved=0003|value=33
+=PORTS:END|verdict=0

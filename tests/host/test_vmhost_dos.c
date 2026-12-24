@@ -294,10 +294,10 @@ static void test_chained(void)
     host_expect("and serves nothing", !dos.ended);
 }
 
-/* IN reads all ones and OUT is dropped, each port said once; string forms end the program. */
+/* IN reads all ones and OUT is dropped, each port said once; what is no port's ends the program. */
 static void test_ports(void)
 {
-    static const uint8_t code[] = {0xE4, 0x61, 0x66, 0xED, 0xEE, 0x6C};
+    static const uint8_t code[] = {0xE4, 0x61, 0x66, 0xED, 0xEE, 0x90};
     GuestRegs regs = start(0x0000);
 
     cpu_write(&vm, 0x2000, 0x0010, code, sizeof(code));
@@ -315,7 +315,7 @@ static void test_ports(void)
     host_expect_u32("AX kept", regs.eax, 0x1234);
     host_expect_u32("IP one on", regs.eip, 0x0015);
     host_expect_u32("each port said once", recorded.stub_count, 2);
-    host_expect("INSB ends the program", vm.callouts->port(&vm, 0x3F8, &regs) == CpuStop);
+    host_expect("a NOP ends the program", vm.callouts->port(&vm, 0x3F8, &regs) == CpuStop);
     host_expect("as a fault", dos.faulted && dos.fault_vector == 13);
 }
 
@@ -378,6 +378,132 @@ static void test_wide_ports(void)
     regs.eax = 0xAAAA5500;
     host_expect("IN AL, DX", vm.callouts->port(&vm, 0x3D4, &regs) == CpuGoOn);
     host_expect_u32("one byte read", regs.eax, 0xAAAA5511);
+}
+
+/* Port 60h takes and gives a stream of bytes, as a palette's port does. */
+static uint8_t streamed[4096];
+static uint32_t streamed_out;
+static uint32_t streamed_in;
+
+static bool stream_in(void *context, uint16_t port, uint8_t *value_out)
+{
+    (void) context;
+    if (port != 0x60 || streamed_in == sizeof(streamed)) {
+        return false;
+    }
+    *value_out = streamed[streamed_in++];
+
+    return true;
+}
+
+static bool stream_out(void *context, uint16_t port, uint8_t value)
+{
+    (void) context;
+    if (port != 0x60 || streamed_out == sizeof(streamed)) {
+        return false;
+    }
+    streamed[streamed_out++] = value;
+
+    return true;
+}
+
+static const DosOs with_stream = {
+    .write = record_write, .stub = record_stub, .port_in = stream_in, .port_out = stream_out};
+
+static GuestRegs start_stream(const uint8_t *code, uint32_t size)
+{
+    GuestRegs regs = start(0x0000);
+
+    dos.os = &with_stream;
+    streamed_out = 0;
+    streamed_in = 0;
+    memset(streamed, 0, sizeof(streamed));
+    cpu_write(&vm, 0x2000, 0x0010, code, size);
+    regs.cs = 0x2000;
+    regs.eip = 0x0010;
+    regs.ds = 0x3000;
+    regs.es = 0x4000;
+    regs.edx = 0x60;
+
+    return regs;
+}
+
+/*
+ * OUTS from DS:SI, or an override's segment, and INS to ES:DI, whatever
+ * overrides: one element, or CX of them under REP, up or down.
+ */
+static void test_port_strings(void)
+{
+    /* outsb; rep outsb; cs rep outsb; rep insb; outsw; */
+    static const uint8_t code[] = {0x6E, 0xF3, 0x6E, 0x2E, 0xF3, 0x6E,
+                                   0xF3, 0x6C, 0x6F, 0xF3, 0x6E};
+    GuestRegs regs = start_stream(code, sizeof(code));
+    char at_es[6] = {0};
+
+    cpu_write(&vm, 0x3000, 0x0100, "abcdefgh", 8);
+    regs.esi = 0xAAAA0100U;
+    regs.ecx = 0xBBBB0003U;
+    host_expect("OUTSB", vm.callouts->port(&vm, 0x60, &regs) == CpuGoOn);
+    host_expect("one byte", streamed_out == 1 && streamed[0] == 'a');
+    host_expect_u32("SI past it, its upper half kept", regs.esi, 0xAAAA0101U);
+    host_expect_u32("CX kept", regs.ecx, 0xBBBB0003U);
+    host_expect_u32("IP past it", regs.eip, 0x11);
+    host_expect("REP OUTSB", vm.callouts->port(&vm, 0x60, &regs) == CpuGoOn);
+    host_expect("CX of them", streamed_out == 4 && memcmp(streamed, "abcd", 4) == 0);
+    host_expect_u32("SI past them", regs.esi, 0xAAAA0104U);
+    host_expect_u32("CX used up", regs.ecx, 0xBBBB0000U);
+    host_expect_u32("IP past the prefix too", regs.eip, 0x13);
+
+    regs.esi = 0x0010;
+    regs.ecx = 2;
+    host_expect("CS: REP OUTSB", vm.callouts->port(&vm, 0x60, &regs) == CpuGoOn);
+    host_expect("from the code's segment",
+                streamed_out == 6 && streamed[4] == code[0] && streamed[5] == code[1]);
+    host_expect_u32("IP past both", regs.eip, 0x16);
+
+    /* Down: DF set. */
+    regs.edi = 0xCCCC0203U;
+    regs.ecx = 4;
+    regs.eflags |= CPU_FLAG_DIRECTION;
+    host_expect("REP INSB", vm.callouts->port(&vm, 0x60, &regs) == CpuGoOn);
+    cpu_read(&vm, 0x4000, 0x01FF, at_es, 6);
+    host_expect("to ES:DI, downwards", memcmp(at_es, "\0dcba\0", 6) == 0);
+    host_expect_u32("DI before them", regs.edi, 0xCCCC01FFU);
+    regs.esi = 0x0102;
+    host_expect("OUTSW", vm.callouts->port(&vm, 0x60, &regs) == CpuGoOn);
+    host_expect("the word's low byte to the port", streamed_out == 7 && streamed[6] == 'c');
+    host_expect_string("its high byte to the next", recorded.stubs[0], "DOS!PORT.0061");
+    host_expect_u32("SI down by a word", regs.esi, 0x0100);
+
+    regs.ecx = 0;
+    regs.eip = 0x19;
+    host_expect("REP with CX 0", vm.callouts->port(&vm, 0x60, &regs) == CpuGoOn);
+    host_expect("does nothing", streamed_out == 7 && regs.esi == 0x0100);
+    host_expect_u32("and is passed", regs.eip, 0x1B);
+}
+
+/* A long run stops for the interrupts, its registers saying where; one past its segment ends. */
+static void test_port_runs(void)
+{
+    static const uint8_t code[] = {0xF3, 0x6E, 0xF3, 0x6F};
+    GuestRegs regs = start_stream(code, sizeof(code));
+
+    regs.esi = 0x1000;
+    regs.ecx = 1500;
+    host_expect("1500 of them", vm.callouts->port(&vm, 0x60, &regs) == CpuGoOn);
+    host_expect_u32("1024 done", streamed_out, 1024);
+    host_expect_u32("SI after those", regs.esi, 0x1400);
+    host_expect_u32("the others left", regs.ecx, 476);
+    host_expect_u32("IP still at it", regs.eip, 0x10);
+    host_expect("the rest", vm.callouts->port(&vm, 0x60, &regs) == CpuGoOn);
+    host_expect("all of them done", streamed_out == 1500 && regs.ecx == 0);
+    host_expect_u32("and passed", regs.eip, 0x12);
+
+    regs.esi = 0xFFFD;
+    regs.ecx = 2;
+    host_expect("a word past the segment's end", vm.callouts->port(&vm, 0x60, &regs) == CpuStop);
+    host_expect("is a fault", dos.faulted && dos.fault_vector == 13);
+    host_expect("at that word", regs.esi == 0xFFFF && regs.ecx == 1 && regs.eip == 0x12);
 }
 
 /* A fault goes to a handler the program set for it, at the instruction, else ends it. */
@@ -958,6 +1084,35 @@ static void test_ports_big(void)
     host_expect("IN AL, 61h", vm.callouts->port(&vm, 0x61, &regs) == CpuGoOn);
     host_expect_u32("AL alone", regs.eax, 0xFFU);
     host_expect_u32("two more", regs.eip, FAR_AT + 5U);
+}
+
+/* A 32-bit client's strings: ESI and ECX whole, and with 67h SI and CX alone. */
+static void test_port_strings_big(void)
+{
+    static const uint8_t code[] = {0xF3, 0x6E, 0x67, 0xF3, 0x6E};
+    GuestRegs regs = start(0);
+
+    be_client(&regs, true);
+    dos.os = &with_stream;
+    streamed_out = 0;
+    memcpy(&fake.arena[FAR_AT - VMHOST_FAKE_ARENA_BASE], code, sizeof(code));
+    memcpy(&fake.arena[FAR_AT + 0x100 - VMHOST_FAKE_ARENA_BASE], "wxyz", 4);
+    cpu_low_write(&vm, 0x0000, 0x7000, "low", 3);
+    regs.cs = flat(CpuSegmentCode32);
+    regs.ds = flat(CpuSegmentData32);
+    regs.eip = FAR_AT;
+    regs.esi = FAR_AT + 0x100U;
+    regs.ecx = 4;
+    host_expect("REP OUTSB", vm.callouts->port(&vm, 0x60, &regs) == CpuGoOn);
+    host_expect("by ESI", streamed_out == 4 && memcmp(streamed, "wxyz", 4) == 0);
+    host_expect_u32("ESI past them", regs.esi, FAR_AT + 0x104U);
+    host_expect_u32("EIP past it", regs.eip, FAR_AT + 2U);
+    regs.esi = 0x00077000U;
+    regs.ecx = 0x00090003U;
+    host_expect("67h: REP OUTSB", vm.callouts->port(&vm, 0x60, &regs) == CpuGoOn);
+    host_expect("by SI, CX of them", streamed_out == 7 && memcmp(&streamed[4], "low", 3) == 0);
+    host_expect("their upper halves kept", regs.esi == 0x00077003U && regs.ecx == 0x00090000U);
+    host_expect_u32("EIP past all three", regs.eip, FAR_AT + 5U);
 }
 
 /*
@@ -1579,8 +1734,11 @@ void test_vmhost_dos(void)
     test_chained();
     test_ports();
     test_wide_ports();
+    test_port_strings();
+    test_port_runs();
     test_faults();
     test_wide();
     test_narrow();
     test_ports_big();
+    test_port_strings_big();
 }

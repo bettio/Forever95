@@ -1396,6 +1396,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME OLDNAMES SOURCES oldnames.c OUT_VARIABLE dos_oldnames_program)
     forever95_build_dos_fixture(NAME D2MODE SOURCES d2mode.c OUT_VARIABLE dos_d2mode_program)
     forever95_build_dos_fixture(NAME QUIET SOURCES quiet.c OUT_VARIABLE dos_quiet_program)
+    forever95_build_dos_fixture(NAME PORTS SOURCES ports.c OUT_VARIABLE dos_ports_program)
     forever95_build_dos_fixture(NAME BINARY SOURCES binary.c OUT_VARIABLE dos_binary_program)
     forever95_build_dos_fixture(NAME LISTS SOURCES lists.c OUT_VARIABLE dos_lists_program)
     forever95_build_dos_fixture(NAME MOMENT SOURCES moment.c OUT_VARIABLE dos_moment_program)
@@ -30754,6 +30755,26 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
             LABELS "runtime;process;win32"
             STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D2MODE.txt"
+            EXPECT
+                "APP: entered"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "DLL_STUB:"
+                "PE_ERROR:"
+                "PANIC:"
+                "CPU_EXCEPTION:"
+                "USER_EXCEPTION:")
+
+        # INS and OUTS, alone and under REP, up and down: the CRTC's registers
+        # written by words, read back as bytes.
+        forever95_add_runtime_test(
+            NAME run.dos_ports
+            APP "${dos_ports_program}"
+            LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+            LABELS "runtime;process;win32"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/PORTS.txt"
             EXPECT
                 "APP: entered"
                 "RUN: exited"

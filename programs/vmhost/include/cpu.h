@@ -253,6 +253,7 @@ struct Vm
 #define CPU_FLAG_ZERO 0x0040U
 #define CPU_FLAG_TRAP 0x0100U
 #define CPU_FLAG_INTERRUPT 0x0200U
+#define CPU_FLAG_DIRECTION 0x0400U
 /*
  * The interrupt window, asked in a timed step's flags: the step stops when the
  * guest turns its interrupts on. It is never in the flags a step gives back.

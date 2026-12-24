@@ -10,6 +10,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "decode16.h"
+
 #define STUBS (256U * 2U)
 /* The disk transfer area a program starts with, the PSP's second half. */
 #define DOS_DTA 0x80U
@@ -25,10 +27,13 @@
 #define STDOUT_HANDLE 1U
 #define STDERR_HANDLE 2U
 #define DOLLAR '$'
-#define OPERAND_SIZE 0x66U
 /* In a port instruction's opcode: a word or a doubleword, not a byte; OUT, not IN. */
 #define PORT_WORD 0x01U
 #define PORT_OUT 0x02U
+/* INS and OUTS, and how many of their elements are done before an interrupt may come. */
+#define PORT_STRINGS 0x6CU
+#define PORT_STRINGS_LAST 0x6FU
+#define PORT_RUN 1024U
 #define GENERAL_PROTECTION 13U
 /* The processor's own exceptions a DOS program may handle: divide error to device not available. */
 #define HANDLED_FAULTS 8U
@@ -699,71 +704,153 @@ static cpu_next_t on_halt(Vm *vm, GuestRegs *regs)
  * after the other, as a PC's bus makes them for a device of eight bits: a
  * program writes the VGA's index and data in one OUT 3D4h, AX. A port no
  * device answers behind reads all ones and drops what is written, and is
- * said once (PROVISIONAL: B8 measures 61h, 21h and 80h). The string forms,
- * and prefixes past the operand size, end the program.
+ * said once (PROVISIONAL: B8 measures 61h, 21h and 80h).
  */
+static void port_out(Dos *dos, uint16_t port, uint32_t size, uint32_t value)
+{
+    bool said = false;
+
+    for (uint32_t i = 0; i < size; i++) {
+        uint16_t at = (uint16_t) (port + i);
+        uint8_t byte = (uint8_t) (value >> (8U * i));
+        bool served = dos->os->port_out != NULL && dos->os->port_out(dos->os_context, at, byte);
+
+        if (!served && !said) {
+            dos_say(dos, dos->said_ports, at, "PORT.", at, 4);
+            said = true;
+        }
+    }
+}
+
+static uint32_t port_in(Dos *dos, uint16_t port, uint32_t size)
+{
+    uint32_t value = 0;
+    bool said = false;
+
+    for (uint32_t i = 0; i < size; i++) {
+        uint16_t at = (uint16_t) (port + i);
+        uint8_t byte = 0;
+        bool served = dos->os->port_in != NULL && dos->os->port_in(dos->os_context, at, &byte);
+
+        if (!served && !said) {
+            dos_say(dos, dos->said_ports, at, "PORT.", at, 4);
+            said = true;
+        }
+        value |= (uint32_t) (served ? byte : 0xFFU) << (8U * i);
+    }
+
+    return value;
+}
+
+/* What an instruction's override names, or DS. */
+static uint16_t segment_of(const GuestRegs *regs, decode16_segment_t segment)
+{
+    switch (segment) {
+    case Decode16Es:
+        return regs->es;
+    case Decode16Cs:
+        return regs->cs;
+    case Decode16Ss:
+        return regs->ss;
+    case Decode16Fs:
+        return regs->fs;
+    case Decode16Gs:
+        return regs->gs;
+    case Decode16Ds:
+    case Decode16NoSegment:
+    default:
+        return regs->ds;
+    }
+}
+
+/* A register of an address or a count, @p mask of it changed. */
+static void step_register(uint32_t *reg, uint32_t by, uint32_t mask)
+{
+    *reg = (*reg & ~mask) | ((*reg + by) & mask);
+}
+
+/*
+ * INS and OUTS, each element an access of its own, as many as (E)CX says
+ * under a REP: a program writes the palette's 768 bytes with one. A long run
+ * stops after PORT_RUN of them for the interrupts, as a processor's does
+ * between any two, (E)CX and the index saying how far it came. False where an
+ * element's memory is not there.
+ */
+static bool port_string(Vm *vm, uint16_t port, uint32_t size, bool out, GuestRegs *regs,
+                        const Decode16Instruction *instruction, bool *finished_out)
+{
+    Dos *dos = dos_of(vm);
+    uint32_t mask = instruction->address32 ? 0xFFFFFFFFU : OFFSET_MASK;
+    uint32_t by = (regs->eflags & CPU_FLAG_DIRECTION) != 0 ? 0U - size : size;
+    uint32_t left = instruction->repeat ? regs->ecx & mask : 1U;
+    uint16_t source = segment_of(regs, instruction->override);
+
+    for (uint32_t done = 0; left != 0 && done < PORT_RUN; done++) {
+        uint8_t bytes[4] = {0, 0, 0, 0};
+
+        if (out) {
+            if (!cpu_read(vm, source, regs->esi & mask, bytes, size)) {
+                return false;
+            }
+            port_out(dos, port, size,
+                     bytes[0] | ((uint32_t) bytes[1] << 8) | ((uint32_t) bytes[2] << 16) |
+                         ((uint32_t) bytes[3] << 24));
+            step_register(&regs->esi, by, mask);
+        } else {
+            uint32_t value = port_in(dos, port, size);
+
+            for (uint32_t i = 0; i < size; i++) {
+                bytes[i] = (uint8_t) (value >> (8U * i));
+            }
+            if (!cpu_write(vm, regs->es, regs->edi & mask, bytes, size)) {
+                return false;
+            }
+            step_register(&regs->edi, by, mask);
+        }
+        left--;
+        if (instruction->repeat) {
+            step_register(&regs->ecx, 0xFFFFFFFFU, mask);
+        }
+    }
+    *finished_out = left == 0;
+
+    return true;
+}
+
 static cpu_next_t on_port(Vm *vm, uint16_t port, GuestRegs *regs)
 {
     Dos *dos = dos_of(vm);
-    uint8_t bytes[3] = {0, 0, 0};
-    bool big = cpu_segment_big(vm, regs->cs);
-    uint32_t mask = big ? 0xFFFFFFFFU : OFFSET_MASK;
-    uint32_t ip = regs->eip & mask;
-    uint32_t got = 0;
-    uint32_t length;
+    Decode16Instruction instruction;
+    uint32_t mask = cpu_segment_big(vm, regs->cs) ? 0xFFFFFFFFU : OFFSET_MASK;
+    uint8_t opcode = 0;
+    bool finished = true;
 
-    /* Near its segment's end an instruction is shorter than three bytes, or cut. */
-    while (got < sizeof(bytes) && cpu_read(vm, regs->cs, ip + got, &bytes[got], 1)) {
-        got++;
-    }
-
-    /* 66h makes a word's port instruction a doubleword's, and in Big code the other way round. */
-    bool prefixed = bytes[0] == OPERAND_SIZE;
-    bool wide = prefixed != big;
-    uint8_t opcode = bytes[prefixed ? 1 : 0];
-
-    switch (opcode) {
-    case 0xE4:
-    case 0xE5:
-    case 0xE6:
-    case 0xE7:
-        length = 2;
-        break;
-    case 0xEC:
-    case 0xED:
-    case 0xEE:
-    case 0xEF:
-        length = 1;
-        break;
-    default:
+    if (!decode_at(vm, regs, &instruction) || instruction.kind != Decode16Port ||
+        !cpu_read(vm, regs->cs, (regs->eip + instruction.prefix_bytes) & mask, &opcode, 1)) {
         dos->faulted = true;
         dos->fault_vector = GENERAL_PROTECTION;
         return CpuStop;
     }
 
     bool out = (opcode & PORT_OUT) != 0;
-    uint32_t count = (opcode & PORT_WORD) == 0 ? 1U : wide ? 4U : 2U;
-    bool said = false;
+    uint32_t size = (opcode & PORT_WORD) == 0 ? 1U : instruction.operand32 ? 4U : 2U;
 
-    for (uint32_t i = 0; i < count; i++) {
-        uint16_t at = (uint16_t) (port + i);
-        uint32_t shift = 8U * i;
-        uint8_t value = out ? (uint8_t) (regs->eax >> shift) : 0xFFU;
-        bool served;
+    if (opcode >= PORT_STRINGS && opcode <= PORT_STRINGS_LAST) {
+        if (!port_string(vm, port, size, out, regs, &instruction, &finished)) {
+            dos->faulted = true;
+            dos->fault_vector = GENERAL_PROTECTION;
+            return CpuStop;
+        }
+    } else if (out) {
+        port_out(dos, port, size, regs->eax);
+    } else {
+        uint32_t changed = size == 4U ? 0xFFFFFFFFU : (1U << (8U * size)) - 1U;
 
-        if (out) {
-            served = dos->os->port_out != NULL && dos->os->port_out(dos->os_context, at, value);
-        } else {
-            served = dos->os->port_in != NULL && dos->os->port_in(dos->os_context, at, &value);
-            regs->eax = (regs->eax & ~(0xFFU << shift)) |
-                        ((uint32_t) (served ? value : 0xFFU) << shift);
-        }
-        if (!served && !said) {
-            dos_say(dos, dos->said_ports, at, "PORT.", at, 4);
-            said = true;
-        }
+        regs->eax = (regs->eax & ~changed) | port_in(dos, port, size);
     }
-    regs->eip = (ip + length + (prefixed ? 1U : 0U)) & mask;
+    if (finished) {
+        regs->eip = (regs->eip + instruction.length) & mask;
+    }
 
     return CpuGoOn;
 }
