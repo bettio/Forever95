@@ -131,7 +131,8 @@ forever95_build_program(
             dos_memory.c dos_process.c pc.c machine.c bios.c video.c vga.c vga_memory.c
             video_modes.c video_colours.c video_window.c video_glyphs.c bios_fonts.c vesa.c
             screen.c keyboard.c chario.c
-            multiplex.c longnames.c long_os.c mouse.c xms.c appsinf.c pif.c settings.c
+            multiplex.c longnames.c long_os.c mouse.c mouse_pointer.c xms.c appsinf.c pif.c
+            settings.c
             picture.c viewer.c
             segments.c protected.c decode16.c ldt.c dpmi.c dpmi_levels.c dpmi_interrupts.c
             dpmi_faults.c dpmi_real.c dpmi_segments.c dpmi_memory.c dpmi_calls.c dpmi_dos.c
@@ -166,6 +167,7 @@ forever95_build_program(
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/longnames.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/long_os.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/mouse.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/mouse_pointer.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/xms.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/appsinf.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/pif.h"

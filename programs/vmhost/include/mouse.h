@@ -29,6 +29,8 @@ extern "C" {
 #define MOUSE_LEFT 0x01U
 #define MOUSE_RIGHT 0x02U
 #define MOUSE_BUTTONS 2U
+/* The rows of the pointer's shape, and the pixels of each. */
+#define MOUSE_SHAPE 16U
 
 typedef struct
 {
@@ -72,8 +74,21 @@ typedef struct
      * (D3MOU), and in a window are kept alone (D1MOU).
      */
     int16_t range[4];
-    /* 0001h's and 0002h's count: 0 shown, below hidden. Nothing is drawn. */
+    /* 0001h's and 0002h's count: 0 shown, below hidden. mouse_pointer.c draws it in pixels. */
     int16_t shown;
+    /*
+     * 0009h's: which pixels of a row stay, which are turned after, the first
+     * the highest bit; and the one of them that is on the pointer's place. How
+     * often a shape was set tells the one drawn from the one to draw.
+     */
+    uint16_t stays[MOUSE_SHAPE];
+    uint16_t turned[MOUSE_SHAPE];
+    int16_t spot_x;
+    int16_t spot_y;
+    uint16_t shapes;
+    /* 0010h's area, which hides the pointer once it is there: left, top, right, bottom. */
+    bool away;
+    int16_t away_area[4];
     /* 000Ch's events and handler, the events the handler has not had, and its call. */
     uint16_t mask;
     uint16_t handler_segment;
@@ -94,6 +109,9 @@ typedef struct
 
 /** @brief The driver as at its reset, no handler set, on the plane of the mode the BIOS keeps */
 void mouse_start(DosMouse *mouse, Vm *vm);
+
+/** @brief Take the plane of a mode set since the driver last looked */
+void mouse_follow_mode(DosMouse *mouse, Vm *vm);
 
 /**
  * @brief A console's pointer record: its cell, @p column and @p row, and the

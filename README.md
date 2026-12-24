@@ -39,8 +39,8 @@ What does not, yet:
   are none for USB, SATA's AHCI and NVMe;
 - there is no printing, no TrueType and no sound recording, and MIDI plays
   from files alone;
-- DOS programs have no sound yet, and of the graphics modes only those of 256
-  colours, on the whole screen.
+- DOS programs have no sound yet, and of VESA's graphics modes only those of
+  256 colours.
 
 Forever95 is an independent project: Microsoft has not made, endorsed or
 reviewed it. Windows, Windows NT and MS-DOS are trademarks of Microsoft.

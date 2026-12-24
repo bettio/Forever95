@@ -52,6 +52,7 @@
 #include "longnames.h"
 #include "machine.h"
 #include "mouse.h"
+#include "mouse_pointer.h"
 #include "multiplex.h"
 #include "screen.h"
 #include "settings.h"
@@ -162,6 +163,7 @@ typedef struct
     DosMultiplex multiplex;
     DosLongNames long_names;
     DosMouse mouse;
+    MousePointer pointer;
     DosXms xms;
     Dpmi dpmi;
     Viewer viewer;
@@ -473,6 +475,7 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
     /* The mouse's driver (ADR-316): a call it does not know is DOS's, which says so. */
     case 0x33:
         answered = mouse_call(&own->mouse, guest, regs, MACHINE_ROM_MOUSE_HANDLER);
+        pointer_follow(&own->pointer, &own->mouse, &own->video, guest);
         break;
     case 0x2F:
         if (dpmi_found(guest, regs)) {
@@ -516,8 +519,19 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
         dos_os.local_time(context, &now);
         answered = machine_time_call(&own->machine, guest, regs, &now);
         break;
+    /*
+     * The driver sees a mode set, takes its pointer off the picture before it,
+     * and has it on the new one if it was shown (PROVISIONAL: not asked).
+     */
     case 0x10:
+        if (!video_sets_mode(regs)) {
+            answered = video_call(&own->video, guest, regs);
+            break;
+        }
+        pointer_lift(&own->pointer, &own->mouse, &own->video, guest);
         answered = video_call(&own->video, guest, regs);
+        mouse_follow_mode(&own->mouse, guest);
+        pointer_follow(&own->pointer, &own->mouse, &own->video, guest);
         break;
     /*
      * Expanded memory: there is none, and no driver to be found by its name,
@@ -1095,6 +1109,7 @@ static void take_viewer_records(void)
     while (!mouse_behind(&host.mouse) && viewer_record(&host.viewer, &record)) {
         if (record.EventType == MOUSE_EVENT) {
             take_pointer(&record.Event.MouseEvent);
+            pointer_follow(&host.pointer, &host.mouse, &host.video, &vm);
         } else {
             give_key(&record);
         }

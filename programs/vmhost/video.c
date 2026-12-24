@@ -141,6 +141,14 @@ static const uint8_t abilities[ABLE_SIZE] = {
     [ABLE_SERVICES + 1U] = SERVICES_HIGH,
 };
 
+/* Where 0Ch and 0Dh have a pixel: a page, and its column and row there. */
+typedef struct
+{
+    uint32_t page;
+    uint32_t x;
+    uint32_t y;
+} VideoPixel;
+
 static uint8_t data8(Vm *vm, uint16_t at)
 {
     uint8_t value = 0;
@@ -701,29 +709,27 @@ static void write_string(Video *video, Vm *vm, GuestRegs *regs)
 }
 
 /*
- * A pixel of 16 colours on page @p page, whatever the card is told to do with
- * the processor's own writes: its bits are one in each plane. Bit 7 of a
- * colour written turns the bits that it has on, not all of them.
+ * A pixel of 16 colours, whatever the card is told to do with the processor's
+ * own writes: its bits are one in each plane. Bit 7 of a colour written turns
+ * the bits that it has on, not all of them.
  */
-static uint8_t planes_pixel(Video *video, Vm *vm, const GuestRegs *regs, bool write)
+static uint8_t planes_pixel(Video *video, Vm *vm, const VideoPixel *place, uint8_t given,
+                            bool write)
 {
-    uint32_t column = regs->ecx & 0xFFFFU;
-    uint32_t at = ((regs->ebx >> 8) & 0xFFU) * data16(vm, DATA_PAGE_SIZE) +
-                  (regs->edx & 0xFFFFU) * columns(vm) + column / 8U;
-    uint8_t bit = (uint8_t) (0x80U >> (column % 8U));
-    uint8_t given = (uint8_t) (regs->eax & 0xFFU);
+    uint32_t at = place->page * data16(vm, DATA_PAGE_SIZE) + place->y * columns(vm) + place->x / 8U;
+    uint8_t bit = (uint8_t) (0x80U >> (place->x % 8U));
     uint8_t colour = 0;
 
     for (uint32_t plane = 0; plane < VGA_PLANES; plane++) {
-        uint8_t *place = &video->memory[plane * VGA_PLANE_SIZE + at % VGA_PLANE_SIZE];
+        uint8_t *byte = &video->memory[plane * VGA_PLANE_SIZE + at % VGA_PLANE_SIZE];
         bool on = (given & (1U << plane)) != 0;
 
         if (write && (given & PIXEL_XOR) != 0) {
-            *place ^= on ? bit : 0U;
+            *byte ^= on ? bit : 0U;
         } else if (write) {
-            *place = (uint8_t) ((*place & ~bit) | (on ? bit : 0U));
+            *byte = (uint8_t) ((*byte & ~bit) | (on ? bit : 0U));
         }
-        colour |= (*place & bit) != 0 ? (uint8_t) (1U << plane) : 0U;
+        colour |= (*byte & bit) != 0 ? (uint8_t) (1U << plane) : 0U;
     }
     video->drawn = video->drawn || write;
 
@@ -731,16 +737,14 @@ static uint8_t planes_pixel(Video *video, Vm *vm, const GuestRegs *regs, bool wr
 }
 
 /* The same of a CGA's pixel, of two bits or one, its row among the even ones or the odd ones. */
-static uint8_t cga_pixel(Vm *vm, const GuestRegs *regs, uint32_t bits, bool write)
+static uint8_t cga_pixel(Vm *vm, const VideoPixel *place, uint32_t bits, uint8_t given, bool write)
 {
-    uint32_t bit = (regs->ecx & 0xFFFFU) * bits;
-    uint32_t row = regs->edx & 0xFFFFU;
+    uint32_t bit = place->x * bits;
     uint32_t shift = 8U - bits - bit % 8U;
     uint8_t mask = (uint8_t) ((1U << bits) - 1U);
-    uint8_t given = (uint8_t) (regs->eax & 0xFFU);
     uint8_t byte = 0;
-    uint16_t at = (uint16_t) ((row / 2U * CGA_ROW + (row & 1U) * CGA_ODD_ROWS + bit / 8U) %
-                              VIDEO_SIZE);
+    uint32_t row = place->y / 2U * CGA_ROW + (place->y & 1U) * CGA_ODD_ROWS;
+    uint16_t at = (uint16_t) ((row + bit / 8U) % VIDEO_SIZE);
 
     (void) cpu_low_read(vm, VIDEO_SEGMENT, at, &byte, 1);
     if (!write) {
@@ -755,41 +759,77 @@ static uint8_t cga_pixel(Vm *vm, const GuestRegs *regs, uint32_t bits, bool writ
     return given;
 }
 
-/*
- * 0Ch and 0Dh: a pixel at column CX of row DX. The place is not looked at: one
- * past the picture's edges is another's or none's, as on a VGA (PROVISIONAL).
- */
-static bool pixel(Video *video, Vm *vm, GuestRegs *regs, bool write)
+/* The pixel's colour into @p colour, or @p colour there; false in a mode with none. */
+static bool pixel(Video *video, Vm *vm, const VideoPixel *place, uint8_t *colour, bool write)
 {
     const VgaLarge *large = &video->card.large;
     uint8_t mode = data8(vm, DATA_MODE);
     uint32_t pitch = large->shown ? large->pitch : MODE_256_WIDTH;
-    uint32_t at = (regs->edx & 0xFFFFU) * pitch + (regs->ecx & 0xFFFFU);
-    uint8_t colour = (uint8_t) (regs->eax & 0xFFU);
+    uint32_t at = place->y * pitch + place->x;
 
     if (large->shown) {
         /* Whatever part of it A000h shows. */
-        uint8_t *place = &video->memory[at % VGA_CARD_MEMORY];
+        uint8_t *byte = &video->memory[at % VGA_CARD_MEMORY];
 
         if (write) {
-            *place = colour;
-            return true;
+            *byte = *colour;
+        } else {
+            *colour = *byte;
         }
-        colour = *place;
-    } else if (vga_has_planes(&video->card) && video->memory != NULL) {
-        colour = planes_pixel(video, vm, regs, write);
-    } else if (vga_has_cga(&video->card)) {
-        colour = cga_pixel(vm, regs, mode == MODE_CGA_2 ? 1U : 2U, write);
-    } else if (mode != MODE_256) {
+        return true;
+    }
+    if (vga_has_planes(&video->card) && video->memory != NULL) {
+        *colour = planes_pixel(video, vm, place, *colour, write);
+        return true;
+    }
+    if (vga_has_cga(&video->card)) {
+        *colour = cga_pixel(vm, place, mode == MODE_CGA_2 ? 1U : 2U, *colour, write);
+        return true;
+    }
+    if (mode != MODE_256) {
         return mode <= LAST_TEXT_MODE;
-    } else if (write) {
-        return cpu_low_write(vm, PIXEL_SEGMENT, (uint16_t) at, &colour, 1);
-    } else {
-        (void) cpu_low_read(vm, PIXEL_SEGMENT, (uint16_t) at, &colour, 1);
+    }
+    if (write) {
+        return cpu_low_write(vm, PIXEL_SEGMENT, (uint16_t) at, colour, 1);
+    }
+
+    return cpu_low_read(vm, PIXEL_SEGMENT, (uint16_t) at, colour, 1);
+}
+
+/*
+ * 0Ch and 0Dh: a pixel at column CX of row DX. The place is not looked at: one
+ * past the picture's edges is another's or none's, as on a VGA (PROVISIONAL).
+ */
+static bool pixel_call(Video *video, Vm *vm, GuestRegs *regs, bool write)
+{
+    VideoPixel place = {.page = (regs->ebx >> 8) & 0xFFU,
+                        .x = regs->ecx & 0xFFFFU,
+                        .y = regs->edx & 0xFFFFU};
+    uint8_t colour = (uint8_t) (regs->eax & 0xFFU);
+
+    if (!pixel(video, vm, &place, &colour, write)) {
+        return false;
     }
     regs->eax = (regs->eax & ~0xFFU) | colour;
 
     return true;
+}
+
+uint8_t video_pixel(Video *video, Vm *vm, uint32_t x, uint32_t y)
+{
+    VideoPixel place = {.page = data8(vm, DATA_PAGE), .x = x, .y = y};
+    uint8_t colour = 0;
+
+    (void) pixel(video, vm, &place, &colour, false);
+
+    return colour;
+}
+
+void video_pixel_set(Video *video, Vm *vm, uint32_t x, uint32_t y, uint8_t colour)
+{
+    VideoPixel place = {.page = data8(vm, DATA_PAGE), .x = x, .y = y};
+
+    (void) pixel(video, vm, &place, &colour, true);
 }
 
 bool video_start(Video *video, Vm *vm, const VideoHost *host, void *context)
@@ -851,6 +891,11 @@ static void give_state(Vm *vm, GuestRegs *regs)
     }
     state[STATE_MEMORY] = MEMORY_256K;
     (void) cpu_write(vm, regs->es, cpu_offset(vm, regs->edi), state, sizeof(state));
+}
+
+bool video_sets_mode(const GuestRegs *regs)
+{
+    return ((regs->eax >> 8) & 0xFFU) == 0x00 || (regs->eax & 0xFFFFU) == 0x4F02U;
 }
 
 bool video_call(Video *video, Vm *vm, GuestRegs *regs)
@@ -919,7 +964,7 @@ bool video_call(Video *video, Vm *vm, GuestRegs *regs)
         return true;
     case 0x0C:
     case 0x0D:
-        return pixel(video, vm, regs, ah == 0x0C);
+        return pixel_call(video, vm, regs, ah == 0x0C);
     case 0x0E:
         return video_teletype(video, vm, al, bh, bl);
     case 0x0F:

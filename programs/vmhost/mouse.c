@@ -165,7 +165,7 @@ static void take_plane(DosMouse *mouse, Vm *vm)
 }
 
 /* A mode set since the driver last looked has a plane of its own. */
-static void follow_mode(DosMouse *mouse, Vm *vm)
+void mouse_follow_mode(DosMouse *mouse, Vm *vm)
 {
     uint8_t mode = mouse->mode;
 
@@ -174,9 +174,63 @@ static void follow_mode(DosMouse *mouse, Vm *vm)
     }
 }
 
+/*
+ * The pointer until a program gives one of its own: an arrow like the
+ * desktop's, black outside and white inside. Windows 95's has another shape.
+ */
+static const uint16_t arrow_stays[MOUSE_SHAPE] = {0x7FFF, 0x3FFF, 0x1FFF, 0x0FFF, 0x07FF, 0x03FF,
+                                                  0x01FF, 0x00FF, 0x007F, 0x003F, 0x001F, 0x00FF,
+                                                  0x087F, 0x187F, 0x3C3F, 0x7E7F};
+static const uint16_t arrow_turned[MOUSE_SHAPE] = {0x0000, 0x0000, 0x4000, 0x6000, 0x7000, 0x7800,
+                                                   0x7C00, 0x7E00, 0x7F00, 0x7F80, 0x7E00, 0x7600,
+                                                   0x6300, 0x4300, 0x0180, 0x0000};
+
+static void take_arrow(DosMouse *mouse)
+{
+    for (uint32_t row = 0; row < MOUSE_SHAPE; row++) {
+        mouse->stays[row] = arrow_stays[row];
+        mouse->turned[row] = arrow_turned[row];
+    }
+    mouse->spot_x = 0;
+    mouse->spot_y = 0;
+    mouse->shapes++;
+}
+
+/* 0009h: BX and CX the pixel on the pointer's place, ES:DX its rows, those that stay first. */
+static void take_shape(DosMouse *mouse, Vm *vm, const GuestRegs *regs)
+{
+    uint32_t at = cpu_offset(vm, regs->edx);
+
+    if (!cpu_read(vm, regs->es, at, mouse->stays, sizeof(mouse->stays)) ||
+        !cpu_read(vm, regs->es, cpu_offset(vm, at + sizeof(mouse->stays)), mouse->turned,
+                  sizeof(mouse->turned))) {
+        take_arrow(mouse);
+        return;
+    }
+    mouse->spot_x = (int16_t) (regs->ebx & OFFSET_MASK);
+    mouse->spot_y = (int16_t) (regs->ecx & OFFSET_MASK);
+    mouse->shapes++;
+}
+
+/*
+ * 0010h's area hides the pointer that is in it or comes there, as 0002h does,
+ * and is forgotten then, or at the next 0001h (PROVISIONAL: the driver's
+ * documentation, no probe has asked).
+ */
+static void look_at_area(DosMouse *mouse)
+{
+    if (mouse->away && mouse->x >= mouse->away_area[0] && mouse->y >= mouse->away_area[1] &&
+        mouse->x <= mouse->away_area[2] && mouse->y <= mouse->away_area[3]) {
+        mouse->shown--;
+        mouse->away = false;
+    }
+}
+
 /* All of a reset but the plane. */
 static void reset(DosMouse *mouse)
 {
+    take_arrow(mouse);
+    mouse->away = false;
     for (uint32_t button = 0; button < MOUSE_BUTTONS; button++) {
         mouse->presses[button] = 0;
         mouse->releases[button] = 0;
@@ -266,11 +320,12 @@ static int32_t places(int16_t *rest, int16_t mickeys, uint16_t ratio)
 
 void mouse_moved(DosMouse *mouse, Vm *vm, int16_t across, int16_t down, uint16_t buttons)
 {
-    follow_mode(mouse, vm);
+    mouse_follow_mode(mouse, vm);
     if (across != 0 || down != 0) {
         count_mickeys(mouse, across, down);
         mouse->x = held_x(mouse, mouse->x + places(&mouse->rest_x, across, mouse->ratio_x));
         mouse->y = held_y(mouse, mouse->y + places(&mouse->rest_y, down, mouse->ratio_y));
+        look_at_area(mouse);
     }
     take_buttons(mouse, buttons);
 }
@@ -282,7 +337,7 @@ void mouse_moved(DosMouse *mouse, Vm *vm, int16_t across, int16_t down, uint16_t
  */
 void mouse_placed(DosMouse *mouse, Vm *vm, const MousePixel *pixel, uint16_t buttons)
 {
-    follow_mode(mouse, vm);
+    mouse_follow_mode(mouse, vm);
     if (mouse->pixels && pixel->width != 0 && pixel->height != 0) {
         int16_t x = held_x(mouse, (int32_t) pixel->x * mouse->width / pixel->width);
         int16_t y = held_y(mouse, (int32_t) pixel->y * mouse->height / pixel->height);
@@ -296,6 +351,7 @@ void mouse_placed(DosMouse *mouse, Vm *vm, const MousePixel *pixel, uint16_t but
             mouse->y = y;
             mouse->rest_x = 0;
             mouse->rest_y = 0;
+            look_at_area(mouse);
         }
     }
     take_buttons(mouse, buttons);
@@ -373,23 +429,27 @@ static void state_save(const DosMouse *mouse, Vm *vm, const GuestRegs *regs)
 
 static void state_restore(DosMouse *mouse, Vm *vm, const GuestRegs *regs, uint16_t handler_at)
 {
-    DosMouse kept;
+    bool in_call = mouse->in_call;
+    uint32_t called = mouse->called;
+    uint16_t buttons = mouse->buttons;
+    uint16_t shapes = mouse->shapes;
 
-    if (!cpu_read(vm, regs->es, cpu_offset(vm, regs->edx), &kept, sizeof(kept))) {
+    if (!cpu_read(vm, regs->es, cpu_offset(vm, regs->edx), mouse, sizeof(*mouse))) {
         return;
     }
-    kept.in_call = mouse->in_call;
-    kept.called = mouse->called;
-    kept.buttons = mouse->buttons;
-    *mouse = kept;
-    (void) handler_set(mouse, vm, kept.mask, kept.handler_segment, kept.handler_offset, handler_at);
+    mouse->in_call = in_call;
+    mouse->called = called;
+    mouse->buttons = buttons;
+    mouse->shapes = (uint16_t) (shapes + 1U);
+    (void) handler_set(mouse, vm, mouse->mask, mouse->handler_segment, mouse->handler_offset,
+                       handler_at);
 }
 
 bool mouse_call(DosMouse *mouse, Vm *vm, GuestRegs *regs, uint16_t handler_at)
 {
     uint16_t mask = mouse->mask;
 
-    follow_mode(mouse, vm);
+    mouse_follow_mode(mouse, vm);
     switch (regs->eax & OFFSET_MASK) {
     case 0x0000:
     case 0x0021:
@@ -402,6 +462,7 @@ bool mouse_call(DosMouse *mouse, Vm *vm, GuestRegs *regs, uint16_t handler_at)
         if (mouse->shown < 0) {
             mouse->shown++;
         }
+        mouse->away = false;
         return true;
     case 0x0002:
         mouse->shown--;
@@ -414,6 +475,7 @@ bool mouse_call(DosMouse *mouse, Vm *vm, GuestRegs *regs, uint16_t handler_at)
     case 0x0004:
         mouse->x = held_x(mouse, (int16_t) (regs->ecx & OFFSET_MASK));
         mouse->y = held_y(mouse, (int16_t) (regs->edx & OFFSET_MASK));
+        look_at_area(mouse);
         return true;
     case 0x0005:
     case 0x0006:
@@ -424,6 +486,10 @@ bool mouse_call(DosMouse *mouse, Vm *vm, GuestRegs *regs, uint16_t handler_at)
         set_range(mouse, (regs->eax & OFFSET_MASK) == 0x0007 ? 0U : 2U,
                   (int16_t) (regs->ecx & OFFSET_MASK), (int16_t) (regs->edx & OFFSET_MASK));
         return true;
+    case 0x0009:
+        take_shape(mouse, vm, regs);
+        return true;
+    /* The pointer's look in text, which the console's window has instead. */
     case 0x000A:
         return true;
     case 0x000B:
@@ -447,6 +513,14 @@ bool mouse_call(DosMouse *mouse, Vm *vm, GuestRegs *regs, uint16_t handler_at)
         regs->es = segment;
         return true;
     }
+    case 0x0010:
+        mouse->away_area[0] = (int16_t) (regs->ecx & OFFSET_MASK);
+        mouse->away_area[1] = (int16_t) (regs->edx & OFFSET_MASK);
+        mouse->away_area[2] = (int16_t) (regs->esi & OFFSET_MASK);
+        mouse->away_area[3] = (int16_t) (regs->edi & OFFSET_MASK);
+        mouse->away = true;
+        look_at_area(mouse);
+        return true;
     case 0x0015:
         set_word(&regs->ebx, STATE_SIZE);
         return true;
@@ -490,8 +564,8 @@ bool mouse_call(DosMouse *mouse, Vm *vm, GuestRegs *regs, uint16_t handler_at)
     /* The count of 0001h and 0002h, the cursor's hot spot, and the kind of mouse. */
     case 0x002A:
         set_word(&regs->eax, (uint16_t) mouse->shown);
-        set_word(&regs->ebx, 0);
-        set_word(&regs->ecx, 0);
+        set_word(&regs->ebx, (uint16_t) mouse->spot_x);
+        set_word(&regs->ecx, (uint16_t) mouse->spot_y);
         set_word(&regs->edx, KIND_PS2);
         return true;
     /* The first and the last places (PROVISIONAL: asked with no range set). */

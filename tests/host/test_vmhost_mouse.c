@@ -280,7 +280,7 @@ static void test_unknown(void)
 
     start();
     memset(&regs, 0, sizeof(regs));
-    regs.eax = 0x0010;
+    regs.eax = 0x0011;
     host_expect("a call not built is not the driver's",
                 !mouse_call(&mouse, &vm, &regs, HANDLER_AT));
 }

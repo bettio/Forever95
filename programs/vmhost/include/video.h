@@ -98,11 +98,18 @@ bool video_start(Video *video, Vm *vm, const VideoHost *host, void *context);
  */
 bool video_call(Video *video, Vm *vm, GuestRegs *regs);
 
+/** @brief Whether INT 10h with @p regs is to set a mode, 00h's or 4F02h's */
+bool video_sets_mode(const GuestRegs *regs);
+
 /**
  * @brief Write @p c as INT 10h 0Eh would, on page @p page: DOS's console output
  *        goes this way too. @p colour counts in the graphics modes alone.
  */
 bool video_teletype(Video *video, Vm *vm, uint8_t c, uint8_t page, uint8_t colour);
+
+/** @brief The colour of a pixel of the page shown in a graphics mode, and @p colour for it */
+uint8_t video_pixel(Video *video, Vm *vm, uint32_t x, uint32_t y);
+void video_pixel_set(Video *video, Vm *vm, uint32_t x, uint32_t y, uint8_t colour);
 
 /** @brief What the card shows now */
 void video_shape(const Video *video, VideoShape *shape_out);
