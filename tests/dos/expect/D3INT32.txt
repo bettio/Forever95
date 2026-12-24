@@ -88,7 +88,7 @@
 =D3INT:timer|of=pm_1c_from_real|came=1
 =D3INT:frame|of=pm_1c_from_real|id=01C|own_ss=0|vif=0001|if=*|from_us=0|ret_if=1
 =D3INT:frame|of=pm_1c_from_real|id=01C|own_ss=0|vif=0001|if=*|from_us=0|ret_if=1
-=D3INT:held|clock=0|ticks_came=0|handler_ran=0
+=D3INT:held|clock=*|ticks_came=0|handler_ran=0
 =D3INT:nested|came_in=1
 =D3INT:frame|of=nested|id=018|own_ss=0|vif=0000|if=*|from_us=0|ret_if=1
 =D3INT:frame|of=nested|id=060|own_ss=0|vif=0000|if=*|from_us=1|ret_if=0

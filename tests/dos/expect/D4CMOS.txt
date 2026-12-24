@@ -1,0 +1,7 @@
+=D4CMOS:chip|index=FF|a=26|b=02|c=00|d=80
+=D4CMOS:time|one_second=1|apart=0|year=1|month=1|day=1|weekday=1
+=D4CMOS:second|waited=1|announced=1|next=1
+=D4CMOS:memory|base=640|above=64512|set=64512|sum=1
+=D4CMOS:devices|floppies=40|disks=00|equipment=27
+=D4CMOS:spare|before=00|written=5A|after=00
+=D4CMOS:END|verdict=0

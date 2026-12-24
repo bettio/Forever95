@@ -47,6 +47,7 @@
 #include "dosfault.h"
 #include "dpmi.h"
 #include "chario.h"
+#include "cmos.h"
 #include "console_host.h"
 #include "keyboard.h"
 #include "long_os.h"
@@ -169,6 +170,7 @@ typedef struct
     DosXms xms;
     Dpmi dpmi;
     Viewer viewer;
+    Cmos cmos;
     Adlib adlib;
     /* The program that asked for the PC's FM chip, which it holds until it ends. */
     uint16_t fm_psp;
@@ -724,7 +726,8 @@ static bool on_port_in(void *context, uint16_t port, uint8_t *value_out)
 
     if (machine_port_in(&own->machine, port, value_out) ||
         adlib_port_in(&own->adlib, port, value_out) ||
-        soundblaster_port_in(&own->card, port, value_out)) {
+        soundblaster_port_in(&own->card, port, value_out) ||
+        cmos_port_in(&own->cmos, port, value_out)) {
         return true;
     }
     if (!vga_port_in(&own->video.card, port, value_out)) {
@@ -746,7 +749,8 @@ static bool on_port_out(void *context, uint16_t port, uint8_t value)
 {
     DosHost *own = context;
 
-    if (machine_port_out(&own->machine, port, value) || adlib_port_out(&own->adlib, port, value)) {
+    if (machine_port_out(&own->machine, port, value) || adlib_port_out(&own->adlib, port, value) ||
+        cmos_port_out(&own->cmos, port, value)) {
         return true;
     }
     if (soundblaster_port_out(&own->card, port, value)) {
@@ -1934,6 +1938,7 @@ void mainCRTStartup(void)
         !machine_start(&host.machine, &vm, &loaded.regs, &machine_clock, ticks_now())) {
         ExitProcess(EXIT_NO_MEGABYTE);
     }
+    cmos_start(&host.cmos, &host_os, &host, extended_kilobytes());
     adlib_start(&host.adlib, &adlib_host, &host);
     dma_start(&host.dma);
     soundblaster_start(&host.card, &sound_wave, &host, &host.machine.pc, &host.dma, &vm);
