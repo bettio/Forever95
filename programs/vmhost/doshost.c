@@ -34,6 +34,7 @@
  */
 
 #include "win32.h"
+#include "adlib.h"
 #include "bios.h"
 #include "bios_fonts.h"
 
@@ -56,6 +57,7 @@
 #include "multiplex.h"
 #include "screen.h"
 #include "settings.h"
+#include "sound_out.h"
 #include "vesa.h"
 #include "video.h"
 #include "video_window.h"
@@ -167,6 +169,9 @@ typedef struct
     DosXms xms;
     Dpmi dpmi;
     Viewer viewer;
+    Adlib adlib;
+    /* The program that asked for the PC's FM chip, which it holds until it ends. */
+    uint16_t fm_psp;
 } DosHost;
 
 /* Statics, so they start zeroed with no C runtime to zero them, and stay off the stack. */
@@ -713,7 +718,8 @@ static bool on_port_in(void *context, uint16_t port, uint8_t *value_out)
 {
     DosHost *own = context;
 
-    if (machine_port_in(&own->machine, port, value_out)) {
+    if (machine_port_in(&own->machine, port, value_out) ||
+        adlib_port_in(&own->adlib, port, value_out)) {
         return true;
     }
     if (!vga_port_in(&own->video.card, port, value_out)) {
@@ -735,7 +741,7 @@ static bool on_port_out(void *context, uint16_t port, uint8_t value)
 {
     DosHost *own = context;
 
-    if (machine_port_out(&own->machine, port, value)) {
+    if (machine_port_out(&own->machine, port, value) || adlib_port_out(&own->adlib, port, value)) {
         return true;
     }
     if (!vga_port_out(&own->video.card, port, value)) {
@@ -865,6 +871,30 @@ static void card_wait(void *context, uint32_t counts)
 }
 
 static const VideoHost video_host = {clock_counts, card_memory, card_window, card_moved, card_wait};
+
+static uint32_t fm_open(void *context)
+{
+    DosHost *own = context;
+
+    own->fm_psp = dos.psp;
+
+    return sound_fm_open();
+}
+
+static bool fm_write(void *context, uint16_t number, uint8_t value)
+{
+    (void) context;
+
+    return sound_fm_write(number, value);
+}
+
+static void fm_close(void *context)
+{
+    (void) context;
+    sound_fm_close();
+}
+
+static const AdlibHost adlib_host = {fm_open, fm_write, fm_close, clock_counts};
 
 static uint32_t clock_now(void *context)
 {
@@ -1709,6 +1739,10 @@ static void program_ends(void *context, Vm *guest, uint16_t psp)
     DosHost *own = context;
 
     dpmi_program_ends(&own->dpmi, guest, psp);
+    /* One that stays resident asks for the chip again with its next note. */
+    if (psp == own->fm_psp) {
+        adlib_release(&own->adlib);
+    }
 }
 
 /* The machine's kilobytes above 1 MB: the kernel counts none below as memory. */
@@ -1876,6 +1910,7 @@ void mainCRTStartup(void)
         !machine_start(&host.machine, &vm, &loaded.regs, &machine_clock, ticks_now())) {
         ExitProcess(EXIT_NO_MEGABYTE);
     }
+    adlib_start(&host.adlib, &adlib_host, &host);
     mouse_start(&host.mouse, &vm);
     host.machine.mouse = &host.mouse;
     xms_start(&host.xms, pif || primary ? settings.xms_kilobytes : XMS_NO_LIMIT);

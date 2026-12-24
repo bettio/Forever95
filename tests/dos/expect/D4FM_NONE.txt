@@ -1,0 +1,4 @@
+=D4FM:adlib|first=FF|started=FF|cleared=FF
+=D4FM:ports|388=FF|389=FF|38A=FF|38B=FF|220=FF|221=FF|222=FF|223=FF|228=FF|229=FF
+=D4FM:END|verdict=0
+=D4FM:END|verdict=0

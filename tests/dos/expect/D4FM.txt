@@ -1,0 +1,7 @@
+=D4FM:adlib|first=06|started=C6|cleared=06
+=D4FM:ports|388=06|389=FF|38A=FF|38B=FF|220=06|221=FF|222=FF|223=FF|228=06|229=FF
+=D4FM:timers|one=C6|masked=A6|two=E6|again=E6|stopped=E6|cleared=06
+=D4FM:card|first=06|started=C6|cleared=06
+=D4FM:mono|first=06|started=C6|cleared=06
+=D4FM:END|verdict=0
+=D4FM:END|verdict=0

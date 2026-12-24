@@ -1,0 +1,9 @@
+# What k32.dos_fm's DOS program is heard to play on the FM chip (ADR-369): pure tones.
+rate 44100
+only 360 440            # at the AdLib's ports
+only 360 554.4          # at a mono card's
+only 360 659.3          # at a stereo card's
+quiet 300
+only 360 523.3          # the next program's note, gone with it though its release never ends
+quiet 300
+only 360 440            # the last one's, in the voice the first had made

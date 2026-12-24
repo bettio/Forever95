@@ -39,8 +39,8 @@ What does not, yet:
   are none for USB, SATA's AHCI and NVMe;
 - there is no printing, no TrueType and no sound recording, and MIDI plays
   from files alone;
-- DOS programs have no sound yet, and of VESA's graphics modes only those of
-  256 colours.
+- of a Sound Blaster, DOS programs have the FM chip's music alone, and of
+  VESA's graphics modes only those of 256 colours.
 
 Forever95 is an independent project: Microsoft has not made, endorsed or
 reviewed it. Windows, Windows NT and MS-DOS are trademarks of Microsoft.
@@ -465,6 +465,10 @@ card's FM chip, which is a device of its own in QEMU, played through the host's 
 
 with `pipewire` or `alsa` in place of `pa` where PulseAudio is not there, and without the last
 device where `qemu-system-i386 -device help` does not list `adlib`.
+
+A DOS program finds that chip at an AdLib's ports and at a Sound Blaster's, one program at a time.
+QEMU's is the first Sound Blaster's, of 9 voices: where a game's setup asks for its music's card,
+choose AdLib or Sound Blaster, not Sound Blaster Pro or 16, whose chip has twice as many.
 
 `hand.shell` has a CD-ROM drive as D:, the secondary channel's master, where `-cdrom` puts the
 image's own ISO: My Computer shows D: by that disc's label and opens it as any drive. In QEMU's
