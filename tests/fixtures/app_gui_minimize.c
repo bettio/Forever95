@@ -108,6 +108,7 @@ __declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction,
 
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_CHILD 0x40000000UL
+#define WS_CAPTION 0x00C00000UL
 #define WS_VISIBLE 0x10000000UL
 #define WM_MOVE 0x0003U
 #define WM_SIZE 0x0005U
@@ -122,6 +123,8 @@ __declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction,
 #define WM_NCACTIVATE 0x0086U
 #define WM_SYSCOMMAND 0x0112U
 #define SC_MINIMIZE 0xF020U
+#define SW_HIDE 0
+#define SIZE_MINIMIZED 1U
 #define SW_MINIMIZE 6
 #define SW_RESTORE 9
 #define SM_ARRANGE 56
@@ -172,6 +175,9 @@ static int traced(unsigned int message)
     }
 }
 
+/* The window that hides itself when it hears that it is minimized. */
+static void *hiding;
+
 static long __stdcall procedure(void *hwnd, unsigned int message, unsigned int wparam, long lparam)
 {
     if (traced(message) && seen_count < SEEN_CAPACITY) {
@@ -187,6 +193,9 @@ static long __stdcall procedure(void *hwnd, unsigned int message, unsigned int w
     }
     if (message == WM_QUERYOPEN) {
         return open_answer;
+    }
+    if (message == WM_SIZE && wparam == SIZE_MINIMIZED && hwnd == hiding) {
+        ShowWindow(hwnd, SW_HIDE);
     }
 
     return DefWindowProcA(hwnd, message, wparam, lparam);
@@ -383,6 +392,32 @@ void mainCRTStartup(void)
         }
         DestroyWindow(over);
         DestroyWindow(under);
+    }
+
+    /*
+     * A window of a program that keeps to an icon in the tray, and a child:
+     * hidden from within, each stays so, and is minimized all the same.
+     */
+    {
+        int hid;
+        void *kid;
+
+        hiding = CreateWindowExA(0, "Minimize", "hides", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 60, 60,
+                                 200, 150, 0, 0, GetModuleHandleA(0), 0);
+        ShowWindow(hiding, SW_MINIMIZE);
+        hid = !IsWindowVisible(hiding) && IsIconic(hiding);
+        ShowWindow(hiding, SW_RESTORE);
+        hid = hid && IsWindowVisible(hiding) && !IsIconic(hiding) &&
+              rect_is(hiding, 60, 60, 260, 210);
+        kid = hiding;
+        hiding = CreateWindowExA(0, "Minimize", "kid", WS_CHILD | WS_CAPTION | WS_VISIBLE, 5, 5,
+                                 120, 60, kid, 0, GetModuleHandleA(0), 0);
+        ShowWindow(hiding, SW_MINIMIZE);
+        if (hid && !IsWindowVisible(hiding) && IsIconic(hiding)) {
+            checks |= APP_MINIMIZE_HID_ITSELF;
+        }
+        DestroyWindow(kid);
+        hiding = 0;
     }
 
     if (arranged(0) && arrange(ARW_HIDE) && arranged(ARW_HIDE)) {

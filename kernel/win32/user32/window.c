@@ -1640,17 +1640,19 @@ static void show(const GuiCall *call, uint32_t hwnd)
  * hidden one is minimized where it is not seen, then shown without taking
  * the foreground; SW_SHOWMINIMIZED shows it as ShowWindow shows any window,
  * active (PROVISIONAL: Q63WIN measured only where SW_SHOWMINNOACTIVE put it;
- * the documented rule for the rest).
+ * the documented rule for the rest). One that was shown, and hid itself as it
+ * heard that it is minimized, stays hidden: so a program leaves the taskbar
+ * for an icon in the tray.
  */
 static void show_inactive(const GuiCall *call, uint32_t hwnd);
 
-static void show_minimized(const GuiCall *call, uint32_t hwnd, bool activates)
+static void show_minimized(const GuiCall *call, uint32_t hwnd, bool activates, bool was_visible)
 {
     user32_minimize_window(call, hwnd);
 
     GuiWindow *window = user32_window(hwnd);
 
-    if (window == NULL || window->visible) {
+    if (window == NULL || window->visible || was_visible) {
         return;
     }
     if (activates) {
@@ -3000,12 +3002,12 @@ BOOL user32_show_command(const GuiCall *call, uint32_t hWnd, LONG nCmdShow)
             (nCmdShow == SW_SHOWNOACTIVATE || nCmdShow == SW_SHOWNA) && window->parent == 0;
 
         if (minimizing && window->parent == 0) {
-            show_minimized(call, hWnd, nCmdShow == SW_SHOWMINIMIZED);
+            show_minimized(call, hWnd, nCmdShow == SW_SHOWMINIMIZED, was_visible != FALSE);
         } else if (minimizing) {
             /* A child becomes a bar in its parent, shown if it was not (Q80SHL kids: k3). */
             user32_minimize_window(call, hWnd);
             window = user32_window(hWnd);
-            if (window != NULL && !window->visible) {
+            if (window != NULL && !window->visible && was_visible == FALSE) {
                 show(call, hWnd);
             }
         } else if (inactive && !window->visible) {
@@ -3077,7 +3079,7 @@ BOOL WINAPI u32_CloseWindow(DWORD hWnd)
         } else if ((window->style & WS_MINIMIZE) == 0) {
             uint32_t active = user32_desktop()->active;
 
-            show_minimized(&call, hWnd, false);
+            show_minimized(&call, hWnd, false, window->visible);
 
             uint32_t next = active != 0 && active != hWnd ? topmost_but(hWnd, active) : 0;
 

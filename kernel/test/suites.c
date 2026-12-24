@@ -8759,11 +8759,17 @@ static void run_gui_vm_pm16_checks(const SuiteContext *context)
 static void run_gui_minimize_checks(const SuiteContext *context)
 {
     static const AppCheck minimize_checks[] = {
-        {"minimize_order", APP_MINIMIZE_ORDER},     {"minimize_told", APP_MINIMIZE_TOLD},
-        {"minimize_state", APP_MINIMIZE_STATE},     {"minimize_restore", APP_MINIMIZE_RESTORE},
-        {"minimize_refused", APP_MINIMIZE_REFUSED}, {"minimize_beside", APP_MINIMIZE_BESIDE},
-        {"minimize_hidden", APP_MINIMIZE_HIDDEN},   {"minimize_uncovered", APP_MINIMIZE_UNCOVERED},
-        {"minimize_next", APP_MINIMIZE_NEXT},       {"minimize_counted", APP_MINIMIZE_COUNTED},
+        {"minimize_order", APP_MINIMIZE_ORDER},
+        {"minimize_told", APP_MINIMIZE_TOLD},
+        {"minimize_state", APP_MINIMIZE_STATE},
+        {"minimize_restore", APP_MINIMIZE_RESTORE},
+        {"minimize_refused", APP_MINIMIZE_REFUSED},
+        {"minimize_beside", APP_MINIMIZE_BESIDE},
+        {"minimize_hidden", APP_MINIMIZE_HIDDEN},
+        {"minimize_uncovered", APP_MINIMIZE_UNCOVERED},
+        {"minimize_next", APP_MINIMIZE_NEXT},
+        {"minimize_counted", APP_MINIMIZE_COUNTED},
+        {"minimize_hid_itself", APP_MINIMIZE_HID_ITSELF},
     };
 
     run_self_checking_application(context, minimize_checks,
