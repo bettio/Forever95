@@ -1,0 +1,46 @@
+# The MS-DOS Prompt of an installed PC, FreeDOS's COMMAND.COM, from Start,
+# Programs: a batch file written there with COPY CON and run, and EXIT, which
+# closes the window. Then the same file from Run, which starts the interpreter
+# by itself. The Shut Down box ends it, as in f95_shut_down.script.
+wait 8000
+tap ctrl esc
+wait 2000
+tap p
+wait 2000
+tap m
+until FreeCom version
+wait 2000
+type copy con c:\hi.bat
+tap ret
+wait 500
+type @echo off
+tap ret
+type if %1==there echo hello %1
+tap ret
+type for %%a in (one two) do echo and %%a
+tap ret
+type echo done
+tap ret
+tap f6
+tap ret
+wait 1000
+type c:\hi there
+tap ret
+until APP_STDOUT: done
+wait 1000
+type exit
+tap ret
+wait 3000
+tap ctrl esc
+wait 2000
+tap r
+wait 2000
+type c:\hi.bat there
+tap ret
+until APP_STDOUT: done
+wait 3000
+tap ctrl esc
+wait 2000
+tap u
+wait 3000
+tap ret

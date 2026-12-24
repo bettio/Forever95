@@ -334,6 +334,20 @@ def check_real(tools, listed, names, cache, freedos_set, work):
     missing = subprocess.run(command + ["--package", "nowhere"], capture_output=True)
     expect("a package the list lacks is refused", missing.returncode != 0)
 
+    taken = out / "COMMAND.COM"
+
+    def take(package, member):
+        return subprocess.run([*command[:5], "--cache", cache, "--take", package, member, str(taken)],
+                              capture_output=True).returncode
+
+    freecom = next(p for p in packages if p.name == "freecom")
+    expect("one file is taken out of a package", take("freecom", "BIN/COMMAND.COM") == 0 and
+           taken.read_bytes() == freedos_set.open_package(cache, freecom).read("BIN/COMMAND.COM"))
+    expect("which has its sources", "SOURCE/FREECOM/SOURCES.ZIP" in
+           freedos_set.open_package(cache, freecom).namelist())
+    expect("one that is not there is refused", take("freecom", "BIN/NOTHING.COM") != 0)
+    expect("and so is another package", take("nowhere", "BIN/COMMAND.COM") != 0)
+
 
 def main():
     tools, listed, names, cache, work = *sys.argv[1:5], Path(sys.argv[5])

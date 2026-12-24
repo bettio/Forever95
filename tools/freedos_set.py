@@ -26,6 +26,9 @@ packed: it is unpacked here, each checked against the sums UPX keeps, and
 each sector against the hash it has below.
 
   freedos_set.py --list LIST --names NAMES --cache DIR --out DIR [--package NAME...]
+  freedos_set.py --list LIST --cache DIR --take PACKAGE MEMBER FILE
+
+The second takes one file out of a package.
 """
 import argparse
 import hashlib
@@ -462,14 +465,27 @@ def write_if_changed(path, data):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--list", required=True, help="tools/freedos-set.txt")
-    parser.add_argument("--names", required=True, help="tools/freedos-names.txt")
+    parser.add_argument("--names", help="tools/freedos-names.txt")
     parser.add_argument("--cache", required=True, help="where the packages' zips are")
-    parser.add_argument("--out", required=True, help="the folder FREEDOS.INI and BOOT.BIN go to")
+    parser.add_argument("--out", help="the folder FREEDOS.INI and BOOT.BIN go to")
+    parser.add_argument("--take", nargs=3, metavar=("PACKAGE", "MEMBER", "FILE"),
+                        help="write one file of a package, and nothing else")
     parser.add_argument("--package", action="append",
                         help="a package the CD carries; every one of the list when none is named")
     args = parser.parse_args()
+    if not args.take and not (args.names and args.out):
+        parser.error("--names and --out, or --take")
     try:
         every = read_list(args.list)
+        if args.take:
+            name, member, path = args.take
+            package = next((package for package in every if package.name == name), None)
+            if package is None:
+                raise ValueError(f"{name} is not in the list")
+            if member not in open_package(args.cache, package).namelist():
+                raise ValueError(f"{name} has no {member}")
+            write_if_changed(path, open_package(args.cache, package).read(member))
+            return 0
         names = args.package or [package.name for package in every]
         carried = [package for package in every if package.name in names]
         if len(carried) != len(set(names)):

@@ -41,6 +41,13 @@ Trying it on a PC that has FreeDOS
   4. Forever95's first start shows Setup's wizard; Next, then Finish, which
      restarts the PC into Forever95's desktop.
 
+DOS commands and batch files
+  On a PC that Setup installed, Start > Programs > MS-DOS Prompt opens a window
+  for them, and a batch file starts from Start > Run or a folder window. The
+  commands are FreeDOS's COMMAND.COM, or Windows 95's where you had Setup take
+  that. FreeDOS's games and tools are for FreeDOS's own prompt, which the menu
+  offers as the PC starts.
+
 INSTALL.TXT on the CD tells the rest, for a real PC too.
 
 The window

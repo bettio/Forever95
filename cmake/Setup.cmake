@@ -193,7 +193,9 @@ set(FOREVER95_SETUP_IF_MISSING
     # The desktop's patterns, a person's own among them.
     "WINDOWS\\CONTROL.INI"
     # Windows 95's lists some four hundred DOS programs, ours a few.
-    "WINDOWS\\INF\\APPS.INF")
+    "WINDOWS\\INF\\APPS.INF"
+    # Windows 95's belongs to the DOS it starts from; ours is FreeDOS's (ADR-712).
+    "WINDOWS\\COMMAND.COM" "WINDOWS\\COMMAND.PIF")
 function(forever95_setup_files)
     cmake_parse_arguments(FILES "" "DIRECTORY;WORDS;OUT_VARIABLE" "" ${ARGN})
 

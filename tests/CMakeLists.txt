@@ -10177,6 +10177,9 @@ if(FOREVER95_GUI)
             "file DOS\\HELLO.BAT ${shell_hello_bat}\n")
         list(APPEND shell_disk_files "${dos_command_com}" "${shell_command_pif}" "${dos_find}"
             "${dos_sort}" "${shell_hello_bat}")
+    endif()
+    # The shortcut is there for FreeDOS's as well (ADR-712).
+    if(shell_command_pif OR own_files MATCHES "COMMAND[.]COM=")
         string(APPEND shell_links
             "link \"${programs_folder}\\MS-DOS Prompt.lnk\" WINDOWS\\COMMAND.COM\n")
     endif()
@@ -10260,6 +10263,12 @@ if(FOREVER95_GUI)
             "DOS\\HELLO.COM=${FOREVER95_DOS_DIR}/HELLO.COM"
             "DOS\\HELLO.EXE=${FOREVER95_DOS_DIR}/HELLO.EXE")
         string(APPEND live_entries "link \"${live_programs}\\MS-DOS Hello.lnk\" DOS\\HELLO.COM\n")
+        # FreeDOS's COMMAND.COM (ADR-712), and on the CD the package with its sources.
+        forever95_freecom(live_command_com live_freecom)
+        if(live_command_com)
+            string(APPEND live_entries
+                "link \"${live_programs}\\MS-DOS Prompt.lnk\" WINDOWS\\COMMAND.COM\n")
+        endif()
         if(FOREVER95_CAN_BUILD_NE_FIXTURES)
             string(APPEND live_entries
                 "dir WIN16\n"
@@ -10304,7 +10313,7 @@ if(FOREVER95_GUI)
             DISK live
             SYSTEM live
             INIT
-            FILES "${FOREVER95_NOTICES_ON_CD}"
+            FILES "${FOREVER95_NOTICES_ON_CD}" ${live_freecom}
             ISO "${FOREVER95_RELEASE_DIR}/live/forever95-live.iso"
             PART_OF release-live)
         forever95_release_files(live
@@ -10742,6 +10751,17 @@ if(FOREVER95_GUI)
                    "APP_STDOUT: | <body>Fetched by its name.</body></html>"
                    "INIT: shutting down"
             REJECT "the network stack" "DLL_STUB:" "USER_EXCEPTION:" "PANIC:")
+        # FreeDOS's COMMAND.COM, which Setup puts on every PC (ADR-712): the
+        # MS-DOS Prompt, by its shortcut, and a batch file from Run.
+        forever95_add_f95_test(
+            NAME runtime.setup_cd_prompt
+            DISK setup_cd_installed
+            BOOT_INPUT "1:installed_prompt.script:RUN: waiting for input"
+            TIMEOUT 120
+            EXPECT "LOADED: C:\\WINDOWS\\COMMAND.COM" "APP_STDOUT: FreeCom version 0.86"
+                   "APP_STDOUT: C:\\WINDOWS>copy con c:\\hi.bat" "APP_STDOUT: hello there"
+                   "APP_STDOUT: and one" "APP_STDOUT: and two" "INIT: shutting down"
+            REJECT "Bad command" "Failed to load the strings" "USER_EXCEPTION:" "PANIC:")
         # A disk that has a volume with files and no system on it: they stay, and
         # the disk starts FreeDOS from then on. The PC has a second disk, which the
         # system installed mounts as D: by the start list for two. Windows'
@@ -10859,8 +10879,8 @@ if(FOREVER95_GUI)
                     FIXTURES_REQUIRED ${name} LABELS "runtime;f95")
             endif()
         endforeach()
-        set_tests_properties(runtime.setup_cd_sound runtime.setup_cd_network PROPERTIES
-            FIXTURES_REQUIRED setup_cd)
+        set_tests_properties(runtime.setup_cd_sound runtime.setup_cd_network
+            runtime.setup_cd_prompt PROPERTIES FIXTURES_REQUIRED setup_cd)
     endif()
     # The same with a Windows 95 CD in the second CD drive (local, made from
     # Windows 95's own cabinets; ADR-459): Forever95 reads it as E:, and Setup

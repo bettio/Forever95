@@ -28,7 +28,9 @@ The build's own graph says what each target reaches:
   - each release has every one of Forever95's own files, which OWN_FILES lists
     as forever95_own_files does (ADR-604), a PATH=FILE a line: on its disk or
     its CD, or in boot/ where it starts one program and no desktop;
-  - the Setup CD carries every FreeDOS package tools/freedos-set.txt lists.
+  - the Setup CD carries every FreeDOS package tools/freedos-set.txt lists;
+  - a release meant to be shared that has FreeDOS's COMMAND.COM on a disk has
+    the package it is from on its CD, with the sources (ADR-712).
 """
 import os
 import re
@@ -207,6 +209,11 @@ def main():
                 if from_local(source, build, origin):
                     failures.append(f"release-{name} puts {origin}, from local/, on a disk as "
                                     f"{disk_name}")
+        # The Setup CD has FreeDOS's packages all together, and is looked at just below.
+        if (name not in (*LOCAL_RELEASES, "setup") and
+                any(origin.endswith("freedos/COMMAND.COM") for _, origin in on_disks) and
+                "freedos/FREECOM.ZIP" not in reached):
+            failures.append(f"release-{name} carries FreeDOS's COMMAND.COM without its sources")
         if name == "setup":
             failures.extend(f"the Setup CD lacks FreeDOS's {file[1:]}"
                             for file in freedos_packages(source)

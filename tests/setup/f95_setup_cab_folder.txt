@@ -6,5 +6,6 @@ file|C:\WINDOWS\SYSTEM\MSACM32.DLL|146
 missing|C:\WINDOWS\SYSTEM\MSVCRT.DLL
 contains|C:\WINDOWS\Start Menu\Programs\Accessories\Calculator.lnk|CALC.EXE
 missing|C:\WINDOWS\NOTEPAD.EXE
-missing|C:\WINDOWS\COMMAND.PIF
+contains|C:\WINDOWS\COMMAND.COM|FreeCom
+contains|C:\WINDOWS\Start Menu\Programs\MS-DOS Prompt.lnk|COMMAND.COM
 missing|C:\WINDOWS\Start Menu\Programs\Accessories\Notepad.lnk

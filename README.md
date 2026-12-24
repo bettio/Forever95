@@ -24,9 +24,9 @@ What runs today:
   Winsock 1.1;
 - 16-bit Windows programs: Windows 95's Minesweeper, Solitaire and FreeCell, and
   Acrobat Reader 3.01's installer;
-- DOS programs, in a window: Windows 95's COMMAND.COM with batch files, EDIT,
-  MORE, CHOICE, FIND and SORT, and 32-bit ones through DPMI, behind a DOS
-  extender such as DOS/4GW;
+- DOS programs, in a window: FreeDOS's COMMAND.COM, or Windows 95's, with batch
+  files; Windows 95's EDIT, MORE, CHOICE, FIND and SORT; and 32-bit ones through
+  DPMI, behind a DOS extender such as DOS/4GW;
 - Forever95's own desktop, with folder windows, a taskbar and a Start menu, and
   a Setup CD that installs it on a PC, together with FreeDOS where the disk is
   empty.
@@ -329,9 +329,10 @@ box opens it in a window of its own, to type, use its menus with Alt and save. T
 titled "MS-DOS Editor", and File, Exit closes it: the DOS host knows the editor from
 `C:\WINDOWS\INF\APPS.INF`, Windows 95's list of DOS programs when `local/` has it and Forever95's
 own short one (`programs/vmhost/APPS.INF`) otherwise, and takes a program's settings from its
-`.PIF` file where it finds one. With Windows 95's `COMMAND.COM` in `local/`, Start, Programs,
-MS-DOS Prompt opens it in a window of that name, at `C:\WINDOWS>`, with FIND and SORT beside the
-editor; `exit` closes the window. A batch file runs through it from the Run box or a folder window,
+`.PIF` file where it finds one. Start, Programs, MS-DOS Prompt opens `COMMAND.COM` in a window of
+that name, at `C:\WINDOWS>`: Windows 95's when `local/` has it, with FIND and SORT beside the
+editor, and otherwise FreeDOS's, FreeCOM, out of the package `tools/bootstrap-tools.sh` fetches;
+`exit` closes the window. A batch file runs through it from the Run box or a folder window,
 as `c:\dos\hello.bat` does, and so does a `.PIF`, the program it names started with its settings.
 A DOS program's window opens in Windows 95's size, 492 by 259
 under the taskbar; the list in its toolbar chooses the text's size, and under Auto the window's
@@ -367,7 +368,8 @@ build-dev-gui/release/qemu/run-qemu.sh my-program/ -- /argument
 CD with only Forever95's own programs, its C: in memory, which touches no hard disk; nothing on it
 comes from `local/`, so it may be published. `run-qemu.sh` and `run-kvm.sh` beside it start a PC
 with no hard disk that boots it, and Start, Programs holds its demos: a DirectDraw one, two 16-bit
-Windows ones and a DOS one. A program brought on another CD (`--cd FILE`) finds Forever95's DLLs
+Windows ones and a DOS one, and the MS-DOS Prompt with FreeDOS's `COMMAND.COM`, whose package is
+on the CD with its sources. A program brought on another CD (`--cd FILE`) finds Forever95's DLLs
 in `C:\WINDOWS\SYSTEM`.
 
 `make release-preinstalled-assets` makes `release/preinstalled-assets/`: the desktop machine with

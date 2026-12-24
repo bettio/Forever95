@@ -1,0 +1,11 @@
+FreeCOM, FreeDOS's command interpreter, on Forever95's CDs: C:\WINDOWS\COMMAND.COM
+
+Upstream:  https://github.com/FDOS/freecom
+Version:   0.86a, from FreeDOS 1.4's package freecom, which tools/freedos-set.txt pins by its
+           SHA-256 and tools/bootstrap-tools.sh fetches
+License:   GNU General Public License, version 2 or later, see LICENSE in this directory, which
+           is the file "license" of its sources
+
+Nothing of it is here but its licence. The package, its sources inside
+(SOURCE/FREECOM/SOURCES.ZIP), goes as FreeDOS publishes it on each CD that
+COMMAND.COM is on: FREECOM.ZIP, with FreeDOS's others in \FREEDOS on Setup's.

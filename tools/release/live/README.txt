@@ -22,6 +22,14 @@ What is on it
   DOS program in its window). C:\WINDOWS\SYSTEM holds Forever95's own DLLs,
   for a program brought on another CD (--cd).
 
+DOS commands and batch files
+  Start > Programs > MS-DOS Prompt opens a window for them; exit closes it. A
+  batch file starts from Start > Run or a folder window as well. The commands
+  are FreeDOS's COMMAND.COM, FreeCOM 0.86a, which is free software under the
+  GNU General Public License: its package, sources and all, is on the CD as
+  FREECOM.ZIP. None of FreeDOS's other programs are here; Forever95's Setup CD
+  has them.
+
 C: is in memory: everything written goes when the machine stops. Shut Down
 ends the session.
 

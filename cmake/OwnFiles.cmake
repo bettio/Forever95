@@ -37,6 +37,41 @@ function(forever95_glass_sounds sounds_variable folder_variable)
     set(${folder_variable} "${folder}" PARENT_SCOPE)
 endfunction()
 
+# forever95_freecom(<program> <package>) sets <program> to FreeDOS's command
+# interpreter, FreeCOM, taken out of its package, and <package> to that
+# package (ADR-712). It has the sources, so it goes on each CD that is meant
+# to be shared, as FREECOM.ZIP. Both are empty where bootstrap has
+# not fetched FreeDOS 1.4: then no batch file runs without Windows 95's
+# COMMAND.COM.
+function(forever95_freecom program_variable package_variable)
+    set(program "")
+    set(package "")
+    list(FILTER FOREVER95_FREEDOS_PACKAGES INCLUDE REGEX "^freecom=")
+    string(REGEX REPLACE "^freecom=" "" archive "${FOREVER95_FREEDOS_PACKAGES}")
+    if(EXISTS "${archive}")
+        set(folder "${CMAKE_BINARY_DIR}/freedos")
+        set(program "${folder}/COMMAND.COM")
+        set(package "${folder}/FREECOM.ZIP")
+        get_property(made GLOBAL PROPERTY FOREVER95_FREECOM_MADE)
+        if(NOT made)
+            file(MAKE_DIRECTORY "${folder}")
+            add_custom_command(
+                OUTPUT "${program}" "${package}"
+                COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/freedos_set.py"
+                        --list "${FOREVER95_FREEDOS_LIST}" --cache "${FOREVER95_FREEDOS_CACHE}"
+                        --take freecom BIN/COMMAND.COM "${program}"
+                COMMAND ${CMAKE_COMMAND} -E copy "${archive}" "${package}"
+                DEPENDS "${archive}" "${FOREVER95_FREEDOS_LIST}"
+                        "${CMAKE_SOURCE_DIR}/tools/freedos_set.py"
+                COMMENT "Taking FreeDOS's COMMAND.COM out of its package"
+                VERBATIM)
+            set_property(GLOBAL PROPERTY FOREVER95_FREECOM_MADE TRUE)
+        endif()
+    endif()
+    set(${program_variable} "${program}" PARENT_SCOPE)
+    set(${package_variable} "${package}" PARENT_SCOPE)
+endfunction()
+
 # forever95_own_files(<files>) sets <files> to Forever95's own files, each
 # PATH=FILE, PATH its place on C: without the drive. Four of our programs are
 # not among them: INIT.EXE, SHELL.EXE and CONSOLE.EXE, which a boot carries as
@@ -73,6 +108,13 @@ function(forever95_own_files files_variable)
         "${system}\\WINSPOOL.DRV=${FOREVER95_WINSPOOL_LIBRARY}"
         "${system}\\WSOCK32.DLL=${FOREVER95_WSOCK32_LIBRARY}"
         ${sounds})
+    # For batch files and the MS-DOS Prompt, where Windows 95's is not there.
+    forever95_freecom(command_com package)
+    if(command_com)
+        forever95_prompt_pif(prompt_pif)
+        list(APPEND files "WINDOWS\\COMMAND.COM=${command_com}"
+                          "WINDOWS\\COMMAND.PIF=${prompt_pif}")
+    endif()
 
     set(named "${FOREVER95_INIT_PROGRAM}" "${FOREVER95_SHELL_PROGRAM}"
               "${FOREVER95_CONSOLE_PROGRAM}" "${FOREVER95_SETUP_PROGRAM}")

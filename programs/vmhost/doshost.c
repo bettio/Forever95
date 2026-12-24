@@ -111,7 +111,7 @@
 #define EXIT_NO_MEGABYTE 0x101U
 #define EXIT_NOT_LOADED 0x102U
 #define EXIT_NOT_RUN 0x103U
-/* A batch file with no interpreter where COMSPEC names one (PROVISIONAL, until FreeCOM). */
+/* A batch file with no interpreter where COMSPEC names one (PROVISIONAL). */
 #define EXIT_NO_INTERPRETER 0x104U
 
 #define PATH_SIZE 260

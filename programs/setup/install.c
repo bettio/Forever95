@@ -35,6 +35,8 @@
 #define START_MENU_ASIDE "C:\\F95OLD\\WINDOWS\\Start Menu"
 /* Where the CD's files for Setup itself are, F95's among them (cmake/Setup.cmake). */
 #define OWN_FOLDER "C:\\WINDOWS\\SYSTEM\\F95"
+/* What runs commands and batch files, whoever's it is. */
+#define COMMAND_COM "C:\\WINDOWS\\COMMAND.COM"
 /* The files that come by short names, each with the name it is to have. */
 #define LONG_NAMES OWN_FOLDER "\\NAMES.INI"
 
@@ -189,6 +191,26 @@ static BOOL add_shortcut(SetupState *state, const SetupComponent *component, con
     return TRUE;
 }
 
+static BOOL add_shortcuts(SetupState *state, const SetupComponent *component)
+{
+    for (uint32_t link = 0; link < component->links_len; link++) {
+        if (!add_shortcut(state, component, &component->links[link])) {
+            return FALSE;
+        }
+    }
+
+    return TRUE;
+}
+
+/*
+ * The MS-DOS Prompt has its shortcut on every PC (ADR-712): where Windows'
+ * commands are not taken it starts those there are, FreeDOS's or the PC's own.
+ */
+static BOOL is_there_anyway(const SetupComponent *component)
+{
+    return component->own != 0 && setup_file_exists(COMMAND_COM);
+}
+
 BOOL setup_install_plan(SetupState *state)
 {
     state->takes_len = 0;
@@ -207,6 +229,9 @@ BOOL setup_install_plan(SetupState *state)
         const SetupComponent *component = &setup_components[index];
 
         if (!setup_packages_installs(&state->windows, index)) {
+            if (is_there_anyway(component) && !add_shortcuts(state, component)) {
+                return FALSE;
+            }
             continue;
         }
         for (uint32_t file = 0; state->source != SetupSourceWindows && file < component->files_len;
@@ -219,10 +244,8 @@ BOOL setup_install_plan(SetupState *state)
                 return FALSE;
             }
         }
-        for (uint32_t link = 0; link < component->links_len; link++) {
-            if (!add_shortcut(state, component, &component->links[link])) {
-                return FALSE;
-            }
+        if (!add_shortcuts(state, component)) {
+            return FALSE;
         }
         for (uint32_t sound = 0; sound < component->sounds_len; sound++) {
             SetupSchemeSound *scheme = &state->sounds[state->sounds_len];
