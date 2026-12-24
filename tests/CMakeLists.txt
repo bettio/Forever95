@@ -23094,6 +23094,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: topmost_owned PASS"
             "CHECK: topmost_long PASS"
             "CHECK: topmost_bottom PASS"
+            "CHECK: topmost_deferred PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

@@ -5505,6 +5505,32 @@ static bool placement_of(const GuiWindow *window, DWORD hWndInsertAfter, LONG X,
 }
 
 /*
+ * HWND_TOPMOST puts a window in the topmost band and on its top;
+ * HWND_NOTOPMOST takes a topmost one out, to the top of the others, and leaves
+ * any other where it is, as Windows 95 documents (PROVISIONAL: Q44PLACE
+ * measured only a topmost window shown over others). A deferred placement asks
+ * for either as one of its own does. The answer is what the window goes after
+ * from there.
+ */
+static DWORD change_band(GuiWindow *window, DWORD after, DWORD flags)
+{
+    bool topmost = after == HWND_TOPMOST;
+
+    if (window->parent != 0 || (flags & SWP_NOZORDER) != 0 ||
+        (!topmost && (after != HWND_NOTOPMOST || !gui_window_topmost(window)))) {
+        return after;
+    }
+
+    gui_window_set_topmost(&user32_desktop()->windows, window, topmost);
+    /* Out of the band, the window is first put under it: no raise takes it down. */
+    if (!topmost) {
+        gui_window_settle(&user32_desktop()->windows, window);
+    }
+
+    return HWND_TOP;
+}
+
+/*
  * A window being destroyed is placed until it is told WM_DESTROY: a combo
  * box in a dialog going puts its list up as the activation moves on, which
  * sizes the box (Q33COMBO, destroy: WINDOWPOSCHANGING cd after the dialog
@@ -5527,26 +5553,8 @@ BOOL user32_set_window_pos(const GuiCall *call, DWORD hWnd, DWORD hWndInsertAfte
         return FALSE;
     }
 
-    /*
-     * HWND_TOPMOST puts a window in the topmost band and on its top;
-     * HWND_NOTOPMOST takes a topmost one out, to the top of the others, and
-     * leaves any other where it is, as Windows 95 documents (PROVISIONAL:
-     * Q44PLACE measured only a topmost window shown over others).
-     */
-    if (window->parent == 0 && (uFlags & SWP_NOZORDER) == 0 &&
-        (hWndInsertAfter == HWND_TOPMOST ||
-         (hWndInsertAfter == HWND_NOTOPMOST && gui_window_topmost(window)))) {
-        bool topmost = hWndInsertAfter == HWND_TOPMOST;
-
-        gui_window_set_topmost(&user32_desktop()->windows, window, topmost);
-        /* Out of the band, the window is first put under it: no raise takes it down. */
-        if (!topmost) {
-            gui_window_settle(&user32_desktop()->windows, window);
-        }
-        hWndInsertAfter = HWND_TOP;
-    }
-
-    bool activates = placement_of(window, hWndInsertAfter, X, Y, cx, cy, uFlags, &placement);
+    DWORD after = change_band(window, hWndInsertAfter, uFlags);
+    bool activates = placement_of(window, after, X, Y, cx, cy, uFlags, &placement);
 
     place_all(call, &placement, 1, activates ? hWnd : 0);
 
@@ -5587,9 +5595,10 @@ void user32_place_deferred(const GuiCall *call, uint32_t record, const GuiDeferE
 
     for (uint32_t index = 0; index < count; index++) {
         const GuiDeferEntry *entry = &entries[index];
-        const GuiWindow *window = user32_window(entry->hwnd);
-        bool activates = placement_of(window, entry->after, entry->x, entry->y, entry->cx,
-                                      entry->cy, entry->flags, &placements[index]);
+        GuiWindow *window = user32_window(entry->hwnd);
+        DWORD after = change_band(window, entry->after, entry->flags);
+        bool activates = placement_of(window, after, entry->x, entry->y, entry->cx, entry->cy,
+                                      entry->flags, &placements[index]);
 
         if (activates && activate == 0) {
             activate = entry->hwnd;

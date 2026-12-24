@@ -11,3 +11,6 @@ SetWindowLongA@12
 SetWindowPos@28
 SetActiveWindow@4
 WindowFromPoint@8
+BeginDeferWindowPos@4
+DeferWindowPos@32
+EndDeferWindowPos@4

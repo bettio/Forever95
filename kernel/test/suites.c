@@ -8772,9 +8772,10 @@ static void run_gui_minimize_checks(const SuiteContext *context)
 static void run_gui_topmost_checks(const SuiteContext *context)
 {
     static const AppCheck topmost_checks[] = {
-        {"topmost_create", APP_TOPMOST_CREATE}, {"topmost_raise", APP_TOPMOST_RAISE},
-        {"topmost_set", APP_TOPMOST_SET},       {"topmost_owned", APP_TOPMOST_OWNED},
-        {"topmost_long", APP_TOPMOST_LONG},     {"topmost_bottom", APP_TOPMOST_BOTTOM},
+        {"topmost_create", APP_TOPMOST_CREATE},     {"topmost_raise", APP_TOPMOST_RAISE},
+        {"topmost_set", APP_TOPMOST_SET},           {"topmost_owned", APP_TOPMOST_OWNED},
+        {"topmost_long", APP_TOPMOST_LONG},         {"topmost_bottom", APP_TOPMOST_BOTTOM},
+        {"topmost_deferred", APP_TOPMOST_DEFERRED},
     };
 
     run_self_checking_application(context, topmost_checks,

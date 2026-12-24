@@ -10,7 +10,9 @@
  * The topmost program: a topmost window stays over windows made or raised
  * after it, a window enters and leaves the band through SetWindowPos, a
  * window a topmost one owns is topmost too, and a topmost window put at the
- * bottom stops being one (ADR-187). It reports in its exit status (ADR-029).
+ * bottom stops being one (ADR-187). A deferral takes a window and the one it
+ * owns into the band and out of it, as a player does for "always on top". It
+ * reports in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -53,6 +55,11 @@ __declspec(dllimport) long __stdcall GetWindowLongA(void *hWnd, int nIndex);
 __declspec(dllimport) long __stdcall SetWindowLongA(void *hWnd, int nIndex, long dwNewLong);
 __declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
                                                 int cx, int cy, unsigned int uFlags);
+__declspec(dllimport) void *__stdcall BeginDeferWindowPos(int nNumWindows);
+__declspec(dllimport) void *__stdcall DeferWindowPos(void *hWinPosInfo, void *hWnd,
+                                                     void *hWndInsertAfter, int x, int y, int cx,
+                                                     int cy, unsigned int uFlags);
+__declspec(dllimport) int __stdcall EndDeferWindowPos(void *hWinPosInfo);
 __declspec(dllimport) void *__stdcall SetActiveWindow(void *hWnd);
 __declspec(dllimport) void *__stdcall WindowFromPoint(POINT Point);
 
@@ -69,6 +76,7 @@ __declspec(dllimport) void *__stdcall WindowFromPoint(POINT Point);
 #define HWND_NOTOPMOST ((void *) -2)
 #define SWP_NOSIZE 0x0001U
 #define SWP_NOMOVE 0x0002U
+#define SWP_NOZORDER 0x0004U
 #define SWP_NOACTIVATE 0x0010U
 
 void mainCRTStartup(void);
@@ -96,6 +104,40 @@ static int order_is(void *first, void *second, void *third)
     void *next = top != 0 ? GetWindow(top, GW_HWNDNEXT) : 0;
 
     return top == first && next == second && GetWindow(next, GW_HWNDNEXT) == third;
+}
+
+/* Two windows placed together, the owner first, both after @p after. */
+static int defer(void *owner, void *owned, void *after, unsigned int flags)
+{
+    void *gathered = BeginDeferWindowPos(2);
+
+    gathered = DeferWindowPos(gathered, owner, after, 180, 100, 200, 120, SWP_NOACTIVATE | flags);
+    gathered = DeferWindowPos(gathered, owned, after, 200, 140, 200, 120, SWP_NOACTIVATE | flags);
+
+    return gathered != 0 && EndDeferWindowPos(gathered);
+}
+
+/* Into the band over @p band, out of it to the top of the others, in place and moved. */
+static int band_deferred(void *band, void *plain)
+{
+    void *owner = make(0, WS_POPUP | WS_BORDER, 0, 180, 180);
+    void *owned = make(0, WS_POPUP | WS_BORDER, owner, 200, 200);
+    POINT there = {210, 110};
+    int right = order_is(band, owned, owner);
+
+    right = right && defer(owner, owned, HWND_TOPMOST, SWP_NOMOVE | SWP_NOSIZE) &&
+            topmost(owner) && topmost(owned) && order_is(owned, owner, band);
+    right = right && SetWindowPos(plain, HWND_TOP, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE) &&
+            order_is(owned, owner, band);
+    right = right && defer(owner, owned, HWND_NOTOPMOST, SWP_NOMOVE | SWP_NOSIZE) &&
+            !topmost(owner) && !topmost(owned) && order_is(band, owned, owner);
+    right = right && defer(owner, owned, HWND_TOPMOST, 0) && topmost(owner) &&
+            order_is(owned, owner, band) && WindowFromPoint(there) == owner;
+    /* Told not to change the order, neither is taken out of the band. */
+    right = right && defer(owner, owned, HWND_NOTOPMOST, SWP_NOZORDER) && topmost(owner) &&
+            order_is(owned, owner, band);
+
+    return DestroyWindow(owner) && right;
 }
 
 void mainCRTStartup(void)
@@ -155,6 +197,9 @@ void mainCRTStartup(void)
         !topmost(owned) && topmost(band) && GetTopWindow(0) == band &&
         GetWindow(owned, GW_HWNDNEXT) == 0) {
         checks |= APP_TOPMOST_BOTTOM;
+    }
+    if (band_deferred(band, plain)) {
+        checks |= APP_TOPMOST_DEFERRED;
     }
 
     ExitProcess(APP_CHECKS_STATUS(checks));

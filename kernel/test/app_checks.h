@@ -3758,6 +3758,7 @@
 #define APP_TOPMOST_OWNED 0x0008
 #define APP_TOPMOST_LONG 0x0010
 #define APP_TOPMOST_BOTTOM 0x0020
+#define APP_TOPMOST_DEFERRED 0x0040
 
 /* gui.minimize: Q41MDIB's top-level window minimized and restored (ADR-188). */
 #define APP_MINIMIZE_ORDER 0x0001
