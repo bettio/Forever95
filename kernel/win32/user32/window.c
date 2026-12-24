@@ -3914,12 +3914,15 @@ static void invalidate_gained(GuiWindow *window, RECT old_client)
  * A client that moved and changed size, of a class that does not ask to be
  * drawn again, keeps its pixels: what showed of the old client is copied to
  * the new one's top left corner, its children's with it, and only the rest
- * is owed a paint, erased first. FreeCell, whose class is CS_DBLCLKS alone
- * and which invalidates nothing on WM_SIZE, keeps its board through a
- * maximize and a restore so. Windows 95 sends the same messages either way
- * (Q29BASE, place and unplace: NCPAINT, ERASEBKGND, WM_PAINT later); which
- * pixels it keeps no probe has read back (PROVISIONAL: the default
- * NCCALCSIZE answer, the client's top left kept).
+ * is owed a paint, erased first. Its children there owe theirs too: one that
+ * keeps its place in the client is told by nothing else, and so the taskbar's
+ * buttons went missing once the screen had become smaller.
+ *
+ * FreeCell, whose class is CS_DBLCLKS alone and which invalidates nothing on
+ * WM_SIZE, keeps its board through a maximize and a restore so. Windows 95
+ * sends the same messages either way (Q29BASE, place and unplace: NCPAINT,
+ * ERASEBKGND, WM_PAINT later); which pixels it keeps no probe has read back
+ * (PROVISIONAL: the default NCCALCSIZE answer, the client's top left kept).
  */
 static void carry_client(GuiWindow *window, RECT old_client, const GuiRegion *shown_before)
 {
@@ -3963,7 +3966,7 @@ static void carry_client(GuiWindow *window, RECT old_client, const GuiRegion *sh
     copy_carried(count, dx, dy);
 
     for (uint32_t index = 0; index < missing.count; index++) {
-        user32_invalidate(window, missing.rects[index], true, false);
+        user32_invalidate(window, missing.rects[index], true, true);
     }
     invalidate_gained(window, old_client);
 }

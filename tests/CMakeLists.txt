@@ -22041,6 +22041,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A window moved and resized in one step paints what it has no pixels for,
+    # and its children there: one that was half or wholly under another window,
+    # and all of them from past the screen's edge, where a taskbar is once the
+    # screen has become smaller.
+    forever95_build_pe_fixture(
+        NAME app_gui_moved_children
+        SOURCE app_gui_moved_children.c
+        DEF kernel32_gui_many_pieces.def
+        LIBRARIES user32_moved_children.def gdi32_resize_children.def
+        PROFILE minimal
+        GUI
+        INCLUDES "${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+        OUT_VARIABLE gui_moved_children_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.moved_children
+        SUITE w95t.run
+        APP "${gui_moved_children_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "APP_STDOUT: 136 answers, 0 others"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # Extended menus as Windows 95 reads them (Q82MEX): a MENUEX template in
     # the program's memory, and what GetMenuItemInfoA answers of its items.
     forever95_build_pe_fixture(
