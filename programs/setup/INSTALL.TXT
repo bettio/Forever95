@@ -62,6 +62,18 @@ A PC with no DOS that cannot start from a CD
 
        C:\F95SETUP\SETUP
 
+The network
+-----------
+Forever95 knows one kind of network card, those with the RTL8139 chip. A
+PC that has one gets its address from the network as it starts. To see
+whether that works, choose Run from the Start menu and type
+
+    ping -t 192.168.1.1
+
+with your router's address, or any other computer's name, in place of
+that one: a line comes for each answer until you close the window. Among
+virtual machines QEMU has such a card, and VirtualBox has none.
+
 FreeDOS's games and tools
 -------------------------
 When the PC starts, its menu offers FreeDOS's command prompt. There each

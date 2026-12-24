@@ -829,10 +829,11 @@ if(FOREVER95_GUI)
                  "cdfs_slave:.cdfs_config=${cdfs_f_config}")
 endif()
 # An installed system's, which F95 starts from DOS (ADR-450): C: on the IDE
-# disk, the CD-ROM drives after it as D: and E:, the wave device and the display
-# driver. On a PC with two hard disks (ADR-458) the second is D:, and the CD-ROM
-# drives are E: and F:. The preinstalled machine's (ADR-418) is that with the
-# network, D: a person's own disk when there is one.
+# disk, the CD-ROM drives after it as D: and E:, the wave device, the display
+# driver and the network (ADR-711), which a PC without the card has none of in
+# memory. On a PC with two hard disks (ADR-458) the second is D:, and the CD-ROM
+# drives are E: and F:; that is the preinstalled machine's (ADR-418) as well,
+# whose D: is a person's own disk when there is one.
 if(FOREVER95_GUI)
     forever95_build_system(
         NAME installed
@@ -841,20 +842,12 @@ if(FOREVER95_GUI)
                "${CMAKE_CURRENT_SOURCE_DIR}/system/sound.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/fm.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
+               ${network_system}
         COMPONENTS "${ata}" "${fat}" "${atapi}" "${cdfs}" "${sb16}" "${audio}" "${fm}" "${display}"
+                   ${network}
         SECTIONS "cdfs_slave:.cdfs_config=${cdfs_e_config}")
     forever95_build_system(
         NAME installed_two_disks
-        SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_ide_d_ide.system"
-               "${CMAKE_CURRENT_SOURCE_DIR}/system/cd2.system"
-               "${CMAKE_CURRENT_SOURCE_DIR}/system/sound.system"
-               "${CMAKE_CURRENT_SOURCE_DIR}/system/fm.system"
-               "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
-        COMPONENTS "${ata}" "${fat}" "${atapi}" "${cdfs}" "${sb16}" "${audio}" "${fm}" "${display}"
-        SECTIONS "fat_d:.fat_config=${fat_d_config}" "cdfs:.cdfs_config=${cdfs_e_config}"
-                 "cdfs_slave:.cdfs_config=${cdfs_f_config}")
-    forever95_build_system(
-        NAME preinstalled
         SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_ide_d_ide.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/cd2.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/sound.system"

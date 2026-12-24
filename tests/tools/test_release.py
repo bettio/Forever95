@@ -52,7 +52,8 @@ ON_CD = {
                                 "components/tcpip.elf", "notices/cd/NOTICES.TXT"),
     "preinstalled-assets/forever95.iso": ("components/fm.elf", "components/rtl8139.elf",
                                           "components/tcpip.elf"),
-    "setup/forever95-setup.iso": ("components/fm.elf", "notices/cd/NOTICES.TXT"),
+    "setup/forever95-setup.iso": ("components/fm.elf", "components/rtl8139.elf",
+                                  "components/tcpip.elf", "notices/cd/NOTICES.TXT"),
 }
 # The releases made with local/'s programs on them, never shared: the only ones
 # that may reach local/.

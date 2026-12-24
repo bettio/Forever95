@@ -10351,7 +10351,7 @@ if(FOREVER95_GUI)
         NAME preinstalled
         APP "${FOREVER95_SHELL_PROGRAM}"
         DISK release_preinstalled_c
-        SYSTEM preinstalled
+        SYSTEM installed_two_disks
         INIT
         IDE_ONLY
         ISO "${FOREVER95_RELEASE_DIR}/preinstalled-assets/forever95.iso"
@@ -10697,6 +10697,26 @@ if(FOREVER95_GUI)
                    "COMPONENT_OUT: fm: an OPL2 at 388h, 9 voices" "COMPONENT: fm ready"
                    "INIT: started MMTASK.EXE /start" "INIT: shutting down"
                    "SOUND: 79380 frames, mono s16 at 22050 Hz, from frame ")
+        # And with a network card (ADR-711), on the small network of
+        # tools/net_peer.py: an address by itself, and two programs that Setup put
+        # there, with their DLLs, started from Run: a computer asked for an answer
+        # by its name, and another for a page.
+        forever95_add_f95_test(
+            NAME runtime.setup_cd_network
+            DISK setup_cd_installed
+            NET peer
+            BOOT_INPUT "1:installed_network.script:RUN: waiting for input"
+            TIMEOUT 120
+            LABELS "net;winsock"
+            EXPECT "COMPONENT: rtl8139 ready" "COMPONENT: tcpip ready"
+                   "COMPONENT_OUT: tcpip: address 10.9.0.15/24 by DHCP, gateway 10.9.0.1"
+                   "LOADED: C:\\WINDOWS\\PING.EXE" "LOADED: C:\\WINDOWS\\SYSTEM\\ICMP.DLL"
+                   "LOADED: C:\\WINDOWS\\SYSTEM\\WSOCK32.DLL"
+                   "APP_STDOUT: Pinging host.test.example [192.0.2.7] with 32 bytes of data:"
+                   "APP_STDOUT: Reply from 192.0.2.7: bytes=32 time"
+                   "APP_STDOUT: | <body>Fetched by its name.</body></html>"
+                   "INIT: shutting down"
+            REJECT "the network stack" "DLL_STUB:" "USER_EXCEPTION:" "PANIC:")
         # A disk that has a volume with files and no system on it: they stay, and
         # the disk starts FreeDOS from then on. The PC has a second disk, which the
         # system installed mounts as D: by the start list for two. Windows'
@@ -10809,7 +10829,8 @@ if(FOREVER95_GUI)
                     FIXTURES_REQUIRED ${name} LABELS "runtime;f95")
             endif()
         endforeach()
-        set_tests_properties(runtime.setup_cd_sound PROPERTIES FIXTURES_REQUIRED setup_cd)
+        set_tests_properties(runtime.setup_cd_sound runtime.setup_cd_network PROPERTIES
+            FIXTURES_REQUIRED setup_cd)
     endif()
     # The same with a Windows 95 CD in the second CD drive (local, made from
     # Windows 95's own cabinets; ADR-459): Forever95 reads it as E:, and Setup

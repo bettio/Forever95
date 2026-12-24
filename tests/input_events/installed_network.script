@@ -1,0 +1,25 @@
+# An installed PC on a network: from Start, Run..., PING.EXE asks a computer by
+# its name, and FETCH.EXE another for a page; then the Shut Down box, as in
+# f95_shut_down.script. The wait before all is the start-up sound's.
+wait 8000
+tap ctrl esc
+wait 2000
+tap r
+wait 2000
+type ping -n 1 www.test.example
+tap ret
+until TTL=64
+wait 2000
+tap ctrl esc
+wait 2000
+tap r
+wait 2000
+type fetch www.test.example
+tap ret
+until bytes in
+wait 2000
+tap ctrl esc
+wait 2000
+tap u
+wait 3000
+tap ret

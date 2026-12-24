@@ -58,10 +58,34 @@ The sound
   put it in where your QEMU has it (qemu-system-i386 -device help lists it).
   Without it the PC plays every other sound, and no music of that kind.
 
+The network
+  The PC has a network card, on a network that QEMU makes for it alone: the PC
+  reaches what this computer reaches, and nobody reaches the PC. Setup asks
+  nothing about it. Once Forever95 is installed it gets an address there as it
+  starts, and serial.log says which:
+    tcpip: address 10.0.2.15/24 by DHCP, gateway 10.0.2.2, names from 10.0.2.3
+  The card is an RTL8139, the one kind Forever95 knows. VirtualBox has none of
+  that kind, so there the PC is on no network.
+  Programs use it through WSOCK32.DLL, which is Winsock 1.1's, as Windows 95
+  has it. Three of our own are in C:\WINDOWS, to try it with from Start > Run:
+    ping -t 10.0.2.2           asks this computer, as the PC sees it, for an
+                               answer every second, until you close the
+                               window; a name will do as well.
+                               QEMU passes pings on to others only where this
+                               computer lets it: on Linux, where the command
+                               sysctl net.ipv4.ping_group_range shows a range
+                               with one of your groups in it
+    fetch /w info.cern.ch      asks for that web server's page, shows how it
+                               begins and waits for Enter
+    answer                     waits for calls, which only programs in this
+                               PC can make: fetch /w 127.0.0.1:2323 is one
+
 Options, for both scripts
   --freedos   the PC that has FreeDOS already
   --cd FILE   another CD in the second CD-ROM drive, a Windows 95 one for its
               programs
+  --no-network
+              leave the network card out of the PC
   --print     print the QEMU command instead of running it
   Any other option goes to QEMU as it is: -full-screen, for one.
   QEMU=PATH runs another qemu-system-i386; MEMORY=MB gives the PC more than

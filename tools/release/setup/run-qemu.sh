@@ -17,9 +17,12 @@ run=${RUN_DIR:-$here}
 usage()
 {
     cat <<'EOF'
-usage: run-qemu.sh [--freedos] [--cd FILE] [--print] [QEMU OPTION]...
+usage: run-qemu.sh [--freedos] [--cd FILE] [--no-network] [--print]
+                   [QEMU OPTION]...
   --freedos   a PC that runs FreeDOS already, instead of one with an empty disk
   --cd FILE   another CD in the second CD-ROM drive
+  --no-network
+              leave the network card out of the PC
   --print     print the QEMU command instead of running it
 Any other option goes to QEMU as it is (-full-screen, for one).
 The window is SDL's where QEMU has one; -display gtk gives GTK's, which stands
@@ -30,6 +33,8 @@ RUN_DIR=PATH keeps serial.log and qmp.sock there instead of beside this script.
 EOF
 }
 
+# A card on a network of the machine's own, which reaches what the host does and nobody reaches.
+network=(-netdev user,id=net0 -device rtl8139,netdev=net0,romfile=)
 accelerator=()
 second_cd=()
 extra=()
@@ -51,6 +56,9 @@ while [ $# -gt 0 ]; do
             fi
             second_cd=(-drive "file=$(realpath "$2"),format=raw,if=ide,index=3,media=cdrom,readonly=on")
             shift 2 ;;
+        --no-network)
+            network=(-nic none)
+            shift ;;
         --print)
             print=yes
             shift ;;
@@ -100,6 +108,7 @@ command=(${sdl[@]+"${sdl[@]}"} "$qemu" ${accelerator[@]+"${accelerator[@]}"}
     -drive "file=$here/forever95-setup.iso,format=raw,if=ide,index=2,media=cdrom,readonly=on"
     ${second_cd[@]+"${second_cd[@]}"}
     ${sound[@]+"${sound[@]}"}
+    "${network[@]}"
     -boot order=cd
     -chardev "stdio,id=serial0,logfile=$run/serial.log" -serial chardev:serial0
     -qmp "unix:$run/qmp.sock,server=on,wait=off" -monitor vc

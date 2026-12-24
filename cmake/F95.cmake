@@ -238,7 +238,7 @@ endfunction()
 # forever95_add_qemu_test (ADR-382, ADR-729).
 function(forever95_add_f95_test)
     cmake_parse_arguments(TEST "SLAVE_SNAPSHOT;CD_FIRST;FM"
-                          "NAME;DISK;SLAVE;BOOTS;TIMEOUT;CD_MEDIA;SOUND;SOUND_EXPECT"
+                          "NAME;DISK;SLAVE;BOOTS;TIMEOUT;CD_MEDIA;SOUND;SOUND_EXPECT;NET"
                           "CD;PUT;FILE;BOOT_INPUT;BOOT_DONE;BOOT_EXPECT;EXPECT;REJECT;LABELS"
                           ${ARGN})
 
@@ -293,6 +293,9 @@ function(forever95_add_f95_test)
     endif()
     if(TEST_SOUND_EXPECT)
         list(APPEND harness_args --sound-expect "${TEST_SOUND_EXPECT}")
+    endif()
+    if(TEST_NET)
+        list(APPEND harness_args --net "${TEST_NET}")
     endif()
     # mtools puts the folders, from the tools bootstrap fetched.
     set(environment "")

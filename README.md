@@ -383,11 +383,12 @@ programs installed on D: keep their settings, and the shell starts what the regi
 name as it comes up, as Explorer does: a batch file there can put back what an installer left in
 `C:\WINDOWS\SYSTEM`.
 
-The machines of these three releases have a network card, an RTL8139, on a network that QEMU makes
+The machines of these four releases have a network card, an RTL8139, on a network that QEMU makes
 for each alone: from inside it reaches what the host does, and nobody reaches it. Forever95 gets an
 address there by DHCP as it starts and says in its log which; where no server answers it picks one
-of its own in 169.254, as Windows 98 does. Programs use it through `WSOCK32.DLL`, Winsock 1.1's as
-Windows 95 has it: names, connections and datagrams, but no window messages about sockets yet.
+of its own in 169.254, as Windows 98 does. A PC that Setup installs has the same, with nothing asked.
+Programs use it through `WSOCK32.DLL`, Winsock 1.1's as Windows 95 has it: names, connections and
+datagrams, but no window messages about sockets yet; and through `ICMP.DLL`, which `PING.EXE` calls.
 `--no-network` leaves the card out; the first program that asks for a socket there gets a network of
 the machine with itself alone.
 
