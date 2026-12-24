@@ -1640,6 +1640,8 @@ static BOOL is_named(const char *string, const char *name)
  * W10). One the starter already had gives way either way (PROVISIONAL).
  * Where the PC has a sound card, BLASTER= says what one the program finds
  * (ADR-370), as AUTOEXEC.BAT does on a PC, unless the starter has said it.
+ * A program whose settings hide Windows from it reads no windir, which DOS
+ * alone does not set (PROVISIONAL, ADR-373; winbootdir is IO.SYS's own).
  * Past DOS's limit it is the starter's as it is, which the load then refuses
  * if it is too large itself.
  */
@@ -1656,7 +1658,7 @@ static const char *program_environment(BOOL with_line)
          string += length_of(string) + 1) {
         DWORD length = length_of(string) + 1;
 
-        if (is_named(string, name)) {
+        if (is_named(string, name) || (settings.hides_windows && is_named(string, "WINDIR="))) {
             continue;
         }
         if (is_named(string, "BLASTER=")) {
@@ -1923,6 +1925,7 @@ void mainCRTStartup(void)
         !multiplex_start(&host.multiplex, &vm, primary ? "" : name, primary ? window_title : "")) {
         ExitProcess(EXIT_NO_MEGABYTE);
     }
+    host.multiplex.hides_windows = settings.hides_windows;
     screen_start(&host.screen, &vm, console, (origin & ORIGIN_KIND) != ORIGIN_OWN);
     keyboard_input = CreateFileA("CONIN$", GENERIC_READ | GENERIC_WRITE,
                                  FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);

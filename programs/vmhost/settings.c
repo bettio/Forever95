@@ -24,6 +24,8 @@
 #define INVALID_FILE_SIZE 0xFFFFFFFFUL
 /* Enable's word for "close on exit", which one of Windows 95's entries has (MW.EXE). */
 #define CLOSE_ON_EXIT "cwe"
+/* "Prevent MS-DOS-based programs from detecting Windows": 38 entries, 27 of them installers. */
+#define HIDE_WINDOWS "lie"
 #define PIF_SUFFIX ".PIF"
 /* The Windows directory's own place for PIFs. */
 #define PIF_PLACE "\\PIF"
@@ -220,6 +222,8 @@ void settings_from_pif(const PifFile *pif, DosSettings *settings_out)
     lstrcpynA(settings_out->params, pif->params, sizeof(settings_out->params));
     settings_out->close_on_exit = pif->close_on_exit;
     settings_out->warns = pif->warns;
+    /* Its own flag for this is not read: no file that has it was measured (B8's list). */
+    settings_out->hides_windows = FALSE;
     settings_out->xms_kilobytes =
         pif->xms_kilobytes == PIF_NO_LIMIT ? XMS_NO_LIMIT : pif->xms_kilobytes;
     settings_out->dpmi_kilobytes =
@@ -242,6 +246,7 @@ void settings_read(const char *path, DosSettings *settings_out)
     settings_out->params[0] = '\0';
     settings_out->close_on_exit = FALSE;
     settings_out->warns = TRUE;
+    settings_out->hides_windows = FALSE;
     settings_out->xms_kilobytes = XMS_NO_LIMIT;
     settings_out->dpmi_kilobytes = DPMI_NO_LIMIT;
     for (at = 0; path[at] != '\0' && at + 1 < sizeof(directory); at++) {
@@ -285,6 +290,7 @@ void settings_read(const char *path, DosSettings *settings_out)
         lstrcpynA(settings_out->directory, directory, sizeof(settings_out->directory));
     }
     settings_out->close_on_exit = apps_inf_enables(&entry, CLOSE_ON_EXIT);
+    settings_out->hides_windows = apps_inf_enables(&entry, HIDE_WINDOWS);
     if (entry.xms_memory.given && entry.xms_memory.kilobytes != APPS_INF_MEMORY_ALL) {
         settings_out->xms_kilobytes = (DWORD) entry.xms_memory.kilobytes;
     }

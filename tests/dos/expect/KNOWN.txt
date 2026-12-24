@@ -58,8 +58,26 @@
 =KNOWN:title_app|ax=0001|text=
 =KNOWN:title_vm|ax=0001|text=Asks For Its Tail
 =KNOWN:END|verdict=0
+=KNOWN:tail|len=3|a= /S
+=KNOWN:cwd|drive=2|cf=0|dir=APPS
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=Sees Windows
+=KNOWN:windows|version=0004|known=0000|windir=1
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=3|a= /S
+=KNOWN:cwd|drive=2|cf=0|dir=APPS
+=KNOWN:title_app|ax=0001|text=
+=KNOWN:title_vm|ax=0001|text=Is Told Nothing Of Windows
+=KNOWN:windows|version=1600|known=160A|windir=0
+=KNOWN:END|verdict=0
 =KNOWN:tail|len=0|a=
 =KNOWN:cwd|drive=2|cf=0|dir=APPS
 =KNOWN:title_app|ax=0001|text=TAILED
 =KNOWN:title_vm|ax=0001|text=
+=KNOWN:END|verdict=0
+=KNOWN:tail|len=3|a= /S
+=KNOWN:cwd|drive=2|cf=0|dir=APPS
+=KNOWN:title_app|ax=0001|text=HIDDEN
+=KNOWN:title_vm|ax=0001|text=
+=KNOWN:windows|version=0004|known=0000|windir=1
 =KNOWN:END|verdict=0

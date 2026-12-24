@@ -12,7 +12,8 @@
  * machine's. /T:text sets the application's title first, as D1TITLE did;
  * /W:n waits n BIOS ticks before the end, so that its window can be read
  * while it runs; /E:n then empties the application's title again and waits
- * n ticks more.
+ * n ticks more. /S shows whether it can tell that Windows runs it: what INT
+ * 2Fh 1600h and 160Ah leave in AX, and whether its environment has windir=.
  */
 #include "kit.h"
 
@@ -63,6 +64,46 @@ static void show_title(const char *tag, WORD which)
     dos_flush();
 }
 
+/* Whether the environment of @p psp has a string that begins with windir=, as Windows spells it. */
+static WORD has_windir(WORD psp)
+{
+    static const char name[] = "windir=";
+    WORD environment = dos_peekw(psp, 0x2C);
+    WORD at = 0;
+    WORD i;
+
+    while (dos_peek(environment, at) != 0) {
+        i = 0;
+        while (name[i] != '\0' && dos_peek(environment, (WORD) (at + i)) == (BYTE) name[i]) {
+            i++;
+        }
+        if (name[i] == '\0') {
+            return 1;
+        }
+        while (dos_peek(environment, at) != 0) {
+            at++;
+        }
+        at++;
+    }
+
+    return 0;
+}
+
+static void show_windows(WORD psp)
+{
+    DosRegs regs;
+
+    dos_line("windows");
+    dos_regs(&regs, 0x1600);
+    dos_int(0x2F, &regs);
+    dos_hex("version", regs.ax, 4);
+    dos_regs(&regs, 0x160A);
+    dos_int(0x2F, &regs);
+    dos_hex("known", regs.ax, 4);
+    dos_dec("windir", has_windir(psp));
+    dos_flush();
+}
+
 int dos_main(void)
 {
     const char *option;
@@ -106,6 +147,9 @@ int dos_main(void)
 
     show_title("title_app", 0x0002);
     show_title("title_vm", 0x0003);
+    if (dos_flag('S')) {
+        show_windows(psp);
+    }
     if (wait != 0) {
         (void) dos_key(wait);
     }

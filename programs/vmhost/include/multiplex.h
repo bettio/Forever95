@@ -43,6 +43,11 @@ typedef struct
      */
     bool close_aware;
     volatile bool close_asked;
+    /*
+     * The calls that ask whether Windows runs, and which, go unanswered, as
+     * in DOS alone: for a program whose settings hide it (set by the host).
+     */
+    bool hides_windows;
 } DosMultiplex;
 
 typedef enum

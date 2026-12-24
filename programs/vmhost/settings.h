@@ -41,6 +41,8 @@ typedef struct
     BOOL close_on_exit;
     /* The window asks before its close ends the program while it runs. */
     BOOL warns;
+    /* The program finds nothing that says that Windows runs it (ADR-373). */
+    BOOL hides_windows;
     /* The kilobytes of extended memory the program may have, or XMS_NO_LIMIT. */
     DWORD xms_kilobytes;
     /* The same of a DPMI client's, or DPMI_NO_LIMIT. */

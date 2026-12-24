@@ -221,6 +221,7 @@ bool multiplex_start(DosMultiplex *multiplex, Vm *vm, const char *app_title, con
     copy_text(multiplex->vm_title, vm_title, sizeof(multiplex->vm_title));
     multiplex->close_aware = false;
     multiplex->close_asked = false;
+    multiplex->hides_windows = false;
     for (uint32_t i = 0; i < MESSAGES; i++) {
         uint16_t length = (uint16_t) (length_of(messages[i].text) + 1U);
 
@@ -393,9 +394,14 @@ multiplex_call_t multiplex_call(DosMultiplex *multiplex, Vm *vm, GuestRegs *regs
 {
     switch (regs->eax & OFFSET_MASK) {
     case 0x1600:
-        set_word(&regs->eax, 0x0004);
+        if (!multiplex->hides_windows) {
+            set_word(&regs->eax, 0x0004);
+        }
         return MultiplexAnswered;
     case 0x160A:
+        if (multiplex->hides_windows) {
+            return MultiplexAnswered;
+        }
         set_word(&regs->eax, 0x0000);
         set_word(&regs->ebx, 0x0400);
         set_word(&regs->ecx, 0x0003);

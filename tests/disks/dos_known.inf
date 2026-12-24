@@ -13,6 +13,8 @@ BARE.EXE=%BARE%,,0,1,BARE.EXE
 CLOSES.EXE=%CLOSES%,,0,1,CLOSES.EXE
 ROOTED.EXE=%ROOTED%,,0,,ROOTED.EXE
 ASKS.EXE=%ASKS%,,0,1,ASKS.EXE
+SEES.EXE=%SEES%,,0,1,SEES.EXE
+HIDDEN.EXE=%HIDDEN%,,0,1,HIDDEN.EXE
 
 [TITLED.EXE]
 LowMem=330
@@ -37,6 +39,14 @@ Enable=cwe
 [ASKS.EXE]
 Params="?"
 
+[SEES.EXE]
+Params="/S"
+Enable=uus
+
+[HIDDEN.EXE]
+Params="/S"
+Enable=uus,lie
+
 [Strings]
 TITLED="A Known Program"
 PLACED="Runs Where It Is"
@@ -46,3 +56,5 @@ BARE=""
 CLOSES="Closes When It Ends"
 ROOTED="Runs At The Root"
 ASKS="Asks For Its Tail"
+SEES="Sees Windows"
+HIDDEN="Is Told Nothing Of Windows"

@@ -80,8 +80,9 @@ typedef struct
  * own instead; a name in small letters; an entry with no title; a program
  * nothing knows, in capitals and in small letters; one in the root that runs
  * in its own directory, the root; one whose parameters Windows 95 asks for
- * in a box, which gets none (STAND-IN: the box is not built); and a known
- * one in this program's console, which keeps none of its settings.
+ * in a box, which gets none (STAND-IN: the box is not built); one that sees
+ * Windows, and one that its entry keeps from it (ADR-373); and two known ones
+ * in this program's console, which keep none of their settings.
  */
 static Start starts[] = {
     {"C:\\APPS\\A1\\TITLED.EXE", CREATE_NEW_CONSOLE},
@@ -96,7 +97,10 @@ static Start starts[] = {
     {"c:\\apps\\a1\\known.exe", CREATE_NEW_CONSOLE},
     {"C:\\ROOTED.EXE", CREATE_NEW_CONSOLE},
     {"C:\\APPS\\A1\\ASKS.EXE", CREATE_NEW_CONSOLE},
+    {"C:\\APPS\\A1\\SEES.EXE", CREATE_NEW_CONSOLE},
+    {"C:\\APPS\\A1\\HIDDEN.EXE", CREATE_NEW_CONSOLE},
     {"C:\\APPS\\A1\\TAILED.EXE", 0},
+    {"C:\\APPS\\A1\\HIDDEN.EXE /S", 0},
 };
 
 void mainCRTStartup(void);
