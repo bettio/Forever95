@@ -574,6 +574,17 @@ void user32_visible_whole(const GuiWindow *window, RECT limit, GuiRegion *region
 GuiWindow *user32_window(uint32_t hwnd);
 
 /**
+ * @brief Whether a style makes a window a child: WS_CHILD without WS_POPUP
+ *
+ * A window given both is a popup, as Windows 95's CreateWindowExA has it: it
+ * needs no parent, and one it is given is its owner.
+ */
+static inline bool user32_child_style(uint32_t style)
+{
+    return (style & (WS_CHILD | WS_POPUP)) == WS_CHILD;
+}
+
+/**
  * @brief Send a message to a window and wait for its procedure's answer
  *
  * Sent only to a window of the calling thread, whose procedure runs on it

@@ -309,7 +309,7 @@ static bool is_child(const GuiWindow *window)
  */
 static bool styled_child(const GuiWindow *window)
 {
-    return (window->style & WS_CHILD) != 0;
+    return user32_child_style(window->style);
 }
 
 /* A combo box's list, which keeps what is under it while it is down (ADR-137). */
@@ -628,13 +628,6 @@ static void tell_shell_activated(uint32_t hwnd)
                       gui_shell_listed(named) ? named->hwnd : 0);
 }
 
-/*
- * The window becomes the foreground one and goes on top, and the focus
- * follows it, unless USER32_ACTIVATE_FOR_FOCUS in @p how says that the
- * caller is about to put it in there itself. The rest of @p how is
- * WA_ACTIVE, or WA_CLICKACTIVE when a click did it, as Win32 tells the two
- * apart.
- */
 static RECT covered_bounds(const GuiWindow *window);
 
 /*
@@ -653,6 +646,13 @@ static void raise_group(const GuiCall *call, GuiWindow *window, User32Repairs *r
     user32_group_owe(call, window, covered, repairs);
 }
 
+/*
+ * The window becomes the foreground one and goes on top, and the focus
+ * follows it, unless USER32_ACTIVATE_FOR_FOCUS in @p how says that the
+ * caller is about to put it in there itself. The rest of @p how is
+ * WA_ACTIVE, or WA_CLICKACTIVE when a click did it, as Win32 tells the two
+ * apart.
+ */
 static void gain_foreground(const GuiCall *call, uint32_t hwnd, uint32_t previous,
                             uint32_t previous_tid, uint32_t how)
 {
@@ -2017,9 +2017,10 @@ bool user32_destroy_window(const GuiCall *call, uint32_t hwnd)
 
     /*
      * A child is told it is hidden first, and a top-level window is not
-     * (Q48CCA's controls and Q40MDI's children; Q01CREAT and Q03PAINT).
+     * (Q48CCA's controls and Q40MDI's children; Q01CREAT and Q03PAINT),
+     * unless it has WS_CHILD beside WS_POPUP.
      */
-    if (window->visible && styled_child(window)) {
+    if (window->visible && (window->style & WS_CHILD) != 0) {
         user32_send(call, hwnd, WM_SHOWWINDOW, FALSE, 0, NULL);
         window = user32_window(hwnd);
         if (window == NULL) {
@@ -2413,11 +2414,6 @@ _Static_assert(sizeof(CbtCreatePayload) == PROCESS_CALL_USER_PAYLOAD_MAX,
                "a hook's creation payload fills a call's payload and no more");
 
 /*
- * The parent a new window will have: a WS_CHILD window needs one, of the
- * caller's own process (PROVISIONAL: Win32 allows another's). A top-level
- * window with an owner is not supported yet, and is refused.
- */
-/*
  * A top-level window given a parent is owned by that window's top-level
  * window, as Win32 makes it. Only the caller's own windows can own one
  * (PROVISIONAL: Q24FIND's box was owned by a window of its own thread).
@@ -2441,16 +2437,17 @@ static bool owner_for(const GuiCall *call, uint32_t hwnd_parent, uint32_t *owner
 }
 
 /*
- * A WS_CHILD window whose parent is the desktop window is a top-level window
- * here, as a combo box's list is on Windows 95 (Q33COMBO, lbox); GetParent
- * answers the desktop window for it.
+ * The parent a new window will have: a child needs one, of the caller's own
+ * process (PROVISIONAL: Win32 allows another's). A WS_CHILD window whose parent
+ * is the desktop window is a top-level window here, as a combo box's list is on
+ * Windows 95 (Q33COMBO, lbox); GetParent answers the desktop window for it.
  */
 static bool parent_for(const GuiCall *call, uint32_t style, uint32_t hwnd_parent,
                        GuiWindow **parent_out)
 {
     *parent_out = NULL;
 
-    if ((style & WS_CHILD) == 0 || hwnd_parent == USER32_DESKTOP_WINDOW) {
+    if (!user32_child_style(style) || hwnd_parent == USER32_DESKTOP_WINDOW) {
         return true;
     }
 
@@ -2711,7 +2708,7 @@ static uint32_t create_window(const GuiCall *call, const User32Create *request,
      * A top-level window always clips its siblings, which GetWindowLongA
      * shows though CREATESTRUCT keeps the style asked for (Q29BASE place).
      */
-    window->style = (style & WS_CHILD) != 0 ? style : style | WS_CLIPSIBLINGS;
+    window->style = user32_child_style(style) ? style : style | WS_CLIPSIBLINGS;
     window->ex_style = gui_frame_ex_style(style, request->ex_style);
     if (parent == NULL) {
         /*
@@ -6485,7 +6482,7 @@ static uint32_t set_style(uint32_t hwnd, LONG index, uint32_t value)
              */
             uint32_t style = change.styleNew & ~WS_VISIBLE;
 
-            window->style = (style & WS_CHILD) != 0 ? style : style | WS_CLIPSIBLINGS;
+            window->style = is_child(window) ? style : style | WS_CLIPSIBLINGS;
             /*
              * The silent show (ADR-243): a child that gives itself WS_VISIBLE
              * while it is made is visible from then on, with nothing told,

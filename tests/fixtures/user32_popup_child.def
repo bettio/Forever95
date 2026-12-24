@@ -1,0 +1,23 @@
+LIBRARY USER32.dll
+EXPORTS
+CreateDialogIndirectParamA@20
+CreateWindowExA@48
+DefWindowProcA@16
+DestroyWindow@4
+DispatchMessageA@4
+GetActiveWindow@0
+GetFocus@0
+GetParent@4
+GetWindow@8
+GetWindowLongA@8
+GetWindowRect@8
+IsChild@8
+PeekMessageA@20
+RegisterClassA@4
+SendMessageA@16
+SetCursorPos@8
+SetFocus@4
+SetParent@8
+SetWindowLongA@12
+SetWindowPos@28
+mouse_event@20

@@ -49,7 +49,7 @@ static bool is_child(const GuiWindow *window)
 }
 
 /*
- * By the style, as Windows 95 answers: a WS_CHILD window's parent, the
+ * By the style, as Windows 95 answers: a child's parent, the
  * desktop for one on it; a pop-up's owner; nothing for any other window,
  * one SetParent put inside another too (Q43USER, par: p_in_m NULL, to_null
  * the desktop).
@@ -63,7 +63,7 @@ DWORD WINAPI u32_GetParent(DWORD hWnd)
 
     const GuiWindow *window = user32_window(hWnd);
 
-    if (window != NULL && (window->style & WS_CHILD) != 0) {
+    if (window != NULL && user32_child_style(window->style)) {
         parent = is_child(window) ? window->parent : USER32_DESKTOP_WINDOW;
     } else if (window != NULL && (window->style & WS_POPUP) != 0) {
         parent = window->owner_hwnd;

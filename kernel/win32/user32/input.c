@@ -497,7 +497,6 @@ void user32_drop_input(void)
     gui_input_queue_remove(&state->input, 0);
 }
 
-/* A press on a child, told to its parents in their clients' coordinates, with its button. */
 /*
  * A press on a child is told to its parent and to every parent above it,
  * each given the point in its own client, unless the child pressed asks
@@ -513,7 +512,7 @@ static void notify_press(const GuiCall *call, uint32_t hwnd, uint32_t press, int
     if (window == NULL || (window->ex_style & WS_EX_NOPARENTNOTIFY) != 0) {
         return;
     }
-    while (window != NULL && (window->style & WS_CHILD) != 0) {
+    while (window != NULL && user32_child_style(window->style)) {
         const GuiWindow *parent = gui_window_parent(windows, window);
 
         if (parent == NULL) {

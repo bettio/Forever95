@@ -315,7 +315,7 @@ static uint32_t on_activate(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
 {
     const GuiWindow *window = user32_window(hwnd);
 
-    if ((wparam & 0xFFFFU) != WA_INACTIVE && window != NULL && (window->style & WS_CHILD) == 0 &&
+    if ((wparam & 0xFFFFU) != WA_INACTIVE && window != NULL && !user32_child_style(window->style) &&
         !user32_focus_is_settled(call, hwnd)) {
         user32_activate_and_focus(call, hwnd);
     }
@@ -1001,7 +1001,7 @@ static void on_windowposchanging(const GuiCall *call, const GuiWindow *window, u
     WINDOWPOS position;
     uint32_t address = 0;
 
-    if (((window->parent != 0 || (window->style & WS_CHILD) != 0) &&
+    if (((window->parent != 0 || user32_child_style(window->style)) &&
          (window->ex_style & WS_EX_MDICHILD) == 0) ||
         (window->style & (WS_POPUP | WS_THICKFRAME)) == WS_POPUP ||
         !process_copy_in(&position, (const void *) (uintptr_t) lparam, sizeof(position)) ||

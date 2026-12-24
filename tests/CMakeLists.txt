@@ -24704,6 +24704,33 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A window given both WS_CHILD and WS_POPUP is a popup on Windows 95: made
+    # without a parent, owned by one it is given, on the screen's coordinates.
+    forever95_build_pe_fixture(
+        NAME app_gui_popup_child
+        SOURCE app_gui_popup_child.c
+        DEF kernel32_gui_many_pieces.def
+        LIBRARIES user32_popup_child.def
+        PROFILE minimal
+        GUI
+        INCLUDES "${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+        OUT_VARIABLE gui_popup_child_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.popup_child
+        SUITE w95t.run
+        APP "${gui_popup_child_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "APP_STDOUT: 34 answers, 0 others"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # The windows a window owns hide as it is minimized and come back as it is
     # restored, whichever thread does it, a taskbar's among them (Q83ACT,
     # Q95OWN, Q100USR).
