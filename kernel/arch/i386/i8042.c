@@ -265,6 +265,13 @@ static void top_half(uint32_t line, void *context, const TrapFrame *frame)
     }
 }
 
+static void open_line(I8042Devices *devices, uint32_t line)
+{
+    irq_register(line, top_half, NULL);
+    irq_unmask(line);
+    devices->lines |= (uint16_t) (1U << line);
+}
+
 I8042Devices i8042_init(InputRing *ring, i8042_clock_t clock)
 {
     I8042Devices devices = {0};
@@ -303,9 +310,7 @@ I8042Devices i8042_init(InputRing *ring, i8042_clock_t clock)
     (void) command(COMMAND_ENABLE_KEYBOARD);
     ps2_mouse_init(&controller.mouse, devices.mouse_set_up.wheel);
 
-    if (devices.keyboard) {
-        config |= CONFIG_KEYBOARD_IRQ;
-    }
+    config |= CONFIG_KEYBOARD_IRQ;
     if (devices.mouse) {
         config |= CONFIG_MOUSE_IRQ;
     }
@@ -317,13 +322,13 @@ I8042Devices i8042_init(InputRing *ring, i8042_clock_t clock)
     }
     flush();
 
-    if (devices.keyboard) {
-        irq_register(I8042_KEYBOARD_IRQ, top_half, NULL);
-        irq_unmask(I8042_KEYBOARD_IRQ);
-    }
+    /*
+     * A keyboard is heard whether or not it answered. The firmware that shows
+     * a USB one as this controller's may pass its keys on and say nothing.
+     */
+    open_line(&devices, I8042_KEYBOARD_IRQ);
     if (devices.mouse) {
-        irq_register(I8042_MOUSE_IRQ, top_half, NULL);
-        irq_unmask(I8042_MOUSE_IRQ);
+        open_line(&devices, I8042_MOUSE_IRQ);
     }
 
     return devices;

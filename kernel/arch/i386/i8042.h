@@ -28,6 +28,8 @@ typedef struct
     bool controller;
     bool keyboard;
     bool mouse;
+    /* The interrupt lines it opened, a bit each. */
+    uint16_t lines;
     /* What the mouse is, when there is one, and what it says it is set to. */
     Ps2MouseSetUp mouse_set_up;
 } I8042Devices;
@@ -38,8 +40,8 @@ typedef struct
  * The keyboard is left sending scan code set 1 through the controller's
  * translation, the mouse reporting as Windows 95's driver asks it to
  * (ADR-631), its wheel too when it has one (ADR-634), and each open line's
- * top half decoding into the ring (ADR-081). A device that does not answer
- * keeps its line masked.
+ * top half decoding into the ring (ADR-081). A mouse that does not answer
+ * keeps its line masked; a keyboard is heard all the same.
  *
  * @param ring Where decoded input goes
  * @param clock Stamps each event
