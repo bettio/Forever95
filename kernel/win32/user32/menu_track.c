@@ -1660,6 +1660,32 @@ static void open_from_keyboard(MenuLoop *loop)
 }
 
 /*
+ * Enter on a bar place with no popup open, and what stands for it: the place's
+ * popup opens. A command among the bar's items is chosen instead, and a grayed
+ * place ends the loop with nothing chosen (PROVISIONAL).
+ */
+static menu_outcome_t enter_bar_place(MenuLoop *loop)
+{
+    const GuiMenu *bar = gui_menu_find(menus(), loop->bar);
+
+    if (loop->bar_item != SYSTEM_POSITION && bar != NULL && loop->bar_item < bar->count) {
+        const GuiMenuItem *item = &bar->items[loop->bar_item];
+
+        if ((item->flags & (GUI_MF_GRAYED | GUI_MF_DISABLED)) != 0) {
+            return MenuCancelled;
+        }
+        if (item->submenu == 0) {
+            loop->chosen = item->id;
+            loop->chosen_system = false;
+            return MenuChosen;
+        }
+    }
+    open_from_keyboard(loop);
+
+    return MenuGoOn;
+}
+
+/*
  * Left and Right: with no popup open the selection moves along the bar
  * alone; with one open the place left is announced again, the next one
  * selected and its popup opened (Q20MENU, menu_keys; Q27KMENU, alt_tap and
@@ -1695,7 +1721,7 @@ static menu_outcome_t go_to_place(MenuLoop *loop, uint32_t position, bool enter)
     } else {
         select_bar_item(loop, position, false);
         if (enter) {
-            open_from_keyboard(loop);
+            return enter_bar_place(loop);
         }
     }
 
@@ -1973,8 +1999,7 @@ static menu_outcome_t on_key(MenuLoop *loop, const GuiInputRecord *record)
         return MenuGoOn;
     case VK_RETURN:
         if (loop->popup == 0 && on_bar) {
-            open_from_keyboard(loop);
-            return MenuGoOn;
+            return enter_bar_place(loop);
         }
         return loop->selected != GUI_MENU_NO_POSITION ? choose(loop, true) : MenuCancelled;
     default:
@@ -2410,7 +2435,7 @@ void user32_menu_keyboard_track(const GuiCall *call, uint32_t hwnd, uint32_t cha
         outcome = MenuCancelled;
     } else {
         outcome = bar_letter(&loop, character);
-        if (outcome == MenuCancelled) {
+        if (outcome != MenuGoOn) {
             finish(&loop, false);
             user32_send(call, hwnd, WM_MENUSELECT, pack(0, MENU_CLOSED), 0, NULL);
             user32_send(call, hwnd, WM_EXITMENULOOP, FALSE, 0, NULL);

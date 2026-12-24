@@ -100,10 +100,13 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define MNC_CLOSE 0x00010000L
 #define MNC_EXECUTE 0x00020000L
 #define MNC_SELECT 0x00030000L
+#define KEYEVENTF_EXTENDEDKEY 0x0001UL
 #define KEYEVENTF_KEYUP 0x0002UL
 #define VK_RETURN 0x0D
 #define VK_SHIFT 0x10
 #define VK_ESCAPE 0x1B
+#define VK_LEFT 0x25
+#define VK_RIGHT 0x27
 
 /* The helper that plays the system's sounds, which this program stands in for (user_startup.h). */
 #define SYSCALL_SYSTEM_SOUNDS 0xF043U
@@ -206,7 +209,7 @@ static void press(unsigned char vk)
 
 /*
  * The keys of @p keys, then the Escapes: a letter or a digit is its key, with Shift
- * for a capital and for '!'; '^' is Shift alone and '\r' Enter.
+ * for a capital and for '!'; '^' is Shift alone, '<' and '>' the arrows and '\r' Enter.
  */
 static void type(const char *keys)
 {
@@ -223,6 +226,11 @@ static void type(const char *keys)
             keybd_event(VK_SHIFT, 0, KEYEVENTF_KEYUP, 0);
         } else if (key == '^') {
             press(VK_SHIFT);
+        } else if (key == '<' || key == '>') {
+            unsigned char arrow = key == '<' ? VK_LEFT : VK_RIGHT;
+
+            keybd_event(arrow, 0, KEYEVENTF_EXTENDEDKEY, 0);
+            keybd_event(arrow, 0, KEYEVENTF_EXTENDEDKEY | KEYEVENTF_KEYUP, 0);
         } else {
             press((unsigned char) (key == '\r' ? VK_RETURN : key));
         }
@@ -391,6 +399,23 @@ static void bar_questions(void)
     char_answer = 0;
 }
 
+/* A command that stands on the bar itself, its last item, and a grayed popup there. */
+static void bar_commands(void)
+{
+    expect("the letter of a command on the bar", from_bar('g', ""), 500);
+    expect("ends the loop twice over", ends, 2);
+    expect("on a selected bar too", from_bar(0, "g"), 500);
+    expect("once", ends, 1);
+    expect("the arrows and Enter", from_bar(0, "<<\r"), 500);
+    expect("open nothing", popups, 0);
+    char_answer = MNC_EXECUTE | 4;
+    expect("its owner's word", from_bar(0, "q"), 500);
+    char_answer = 0;
+    expect("Enter on a grayed one", from_bar(0, ">>\r"), 0);
+    expect("opens nothing", popups, 0);
+    expect("and ends the loop", keys_down, LEVELS);
+}
+
 /* Alt and a space on a window with a menu bar and no system menu. */
 static void no_system_menu(void)
 {
@@ -451,6 +476,7 @@ void mainCRTStartup(void)
     append_popup("View", 0, 201);
     append_popup("Halt", MF_GRAYED, 301);
     append_popup("Volume", 0, 401);
+    AppendMenuA(bar, 0, 500, "Go");
     window = CreateWindowExA(0, "letters", "letters", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 40, 40, 400,
                              300, 0, bar, GetModuleHandleA(0), 0);
     expect("a window with a menu", window != 0, 1);
@@ -461,6 +487,7 @@ void mainCRTStartup(void)
     popup_questions();
     bar_letters();
     bar_questions();
+    bar_commands();
     no_system_menu();
     box_question();
 
