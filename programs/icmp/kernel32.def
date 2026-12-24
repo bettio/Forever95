@@ -1,0 +1,8 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+CloseHandle@4
+OpenEventA@12
+QueryPerformanceCounter@4
+SetEvent@4
+SetLastError@4
+WaitForSingleObject@8

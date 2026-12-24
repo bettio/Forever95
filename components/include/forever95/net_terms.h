@@ -42,6 +42,7 @@ _Static_assert(sizeof(NetAddress) == 24, "an address is the same to both sides")
 /* What a socket carries, by Winsock's numbers. */
 #define NET_KIND_STREAM 1U
 #define NET_KIND_DATAGRAM 2U
+/* Whole packets, their headers with them; the network process has these for itself. */
 #define NET_KIND_RAW 3U
 
 /*
@@ -61,6 +62,20 @@ _Static_assert(sizeof(NetAddress) == 24, "an address is the same to both sides")
 /* It has a port, whoever chose it. */
 #define NET_STATE_BOUND 0x80U
 #define NET_STATE_LISTENING 0x100U
+
+/*
+ * What an echo request came to: ICMP's type and code of the answer, its type
+ * of service, and how many routers could still have passed it on.
+ */
+#define NET_ECHO_TYPE(came) ((came) >> 24)
+#define NET_ECHO_CODE(came) ((came) >> 16 & 0xFFU)
+#define NET_ECHO_SERVICE(came) ((came) >> 8 & 0xFFU)
+#define NET_ECHO_STEPS(came) ((came) & 0xFFU)
+/* The types that answer one. */
+#define NET_ECHO_REPLY 0U
+#define NET_ECHO_UNREACHABLE 3U
+#define NET_ECHO_EXPIRED 11U
+#define NET_ECHO_BAD_HEADER 12U
 
 /* What a send or a receive may ask. */
 #define NET_FLAG_URGENT 0x1U
@@ -107,6 +122,7 @@ typedef enum
 #define NET_ERROR_NOT_SOCKET 10038U
 #define NET_ERROR_MESSAGE_SIZE 10040U
 #define NET_ERROR_NO_OPTION 10042U
+#define NET_ERROR_KIND 10044U
 #define NET_ERROR_NOT_SUPPORTED 10045U
 #define NET_ERROR_FAMILY 10047U
 #define NET_ERROR_IN_USE 10048U

@@ -47,6 +47,7 @@ static const uint8_t operations[] = {
     [NET_OP_STATE] = FOR_PROGRAMS | OF_A_SOCKET,
     [NET_OP_STATUS] = FOR_PROGRAMS | BYTES_OUT,
     [NET_OP_LOOK_UP] = FOR_PROGRAMS | MAKES_A_SOCKET | BYTES_IN,
+    [NET_OP_ECHO] = FOR_PROGRAMS | MAKES_A_SOCKET | BYTES_IN,
 };
 
 /* NET_ERROR_DOWN for one whose network process has ended, which is told all the same. */

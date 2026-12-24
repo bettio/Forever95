@@ -10,84 +10,10 @@
 
 #include "network.h"
 
-#include "network_start.h"
-
 /* About as often as Windows 95 calls a program's blocking hook (Q114HOK). */
 #define HOOK_EVERY 10UL
 /* A network with a DHCP server gives an address in less than a second, one without in ten. */
 #define FIRST_ADDRESS_WAIT 20000UL
-/* The network process is there in less than a second. */
-#define START_WAIT 20000UL
-
-static DWORD network_call(DWORD call, void *structure)
-{
-    DWORD answer = NET_CALL;
-
-    __asm__ __volatile__("int $0x30" : "+a"(answer) : "c"(call), "d"(structure) : "memory", "cc");
-
-    switch (answer) {
-    case NET_CALL_NO_NETWORK:
-        return WSAENETDOWN;
-    case NET_CALL_BAD_POINTER:
-        return WSAEFAULT;
-    case NET_CALL_REFUSED:
-        return WSAEOPNOTSUPP;
-    default:
-        return answer;
-    }
-}
-
-/* How some sockets are, at once or once one has a state wanted of it. */
-static DWORD look_at(NetWaited *waited, DWORD count, DWORD milliseconds, DWORD *ready)
-{
-    NetWait wait = {(DWORD) waited, count, milliseconds, 0};
-    DWORD error = network_call(NET_CALL_WAIT, &wait);
-
-    *ready = wait.ready;
-
-    return error;
-}
-
-static BOOL network_offered(void)
-{
-    NetWaited network = {.socket = 0};
-    DWORD ready;
-
-    return look_at(&network, 1, 0, &ready) == 0;
-}
-
-/*
- * A PC without a network card has nothing of a network in memory until the
- * first program wants it, and init starts it then, for programs to talk to one
- * another (ADR-706). Without init there is none.
- */
-BOOL network_there(void)
-{
-    if (network_offered()) {
-        return TRUE;
-    }
-
-    HANDLE wanted = OpenEventA(EVENT_MODIFY_STATE, FALSE, NETWORK_WANTED_EVENT);
-    HANDLE answered = OpenEventA(SYNCHRONIZE, FALSE, NETWORK_ANSWERED_EVENT);
-
-    if (wanted != 0 && answered != 0) {
-        SetEvent(wanted);
-        WaitForSingleObject(answered, START_WAIT);
-    }
-    if (wanted != 0) {
-        CloseHandle(wanted);
-    }
-    if (answered != 0) {
-        CloseHandle(answered);
-    }
-
-    return network_offered();
-}
-
-DWORD network_ask(NetAsk *ask)
-{
-    return network_call(NET_CALL_ASK, ask);
-}
 
 DWORD network_ask_of(SOCKET s, DWORD op, DWORD argument)
 {
@@ -115,7 +41,7 @@ WinsockThread *socket_enter(SOCKET s, NetWaited *look)
     look->socket = s;
     look->states = 0;
     /* 0 is the network itself to the kernel, and no socket. */
-    if (s == 0 || look_at(look, 1, 0, &ready) != 0) {
+    if (s == 0 || network_look(look, 1, 0, &ready) != 0) {
         SetLastError(WSAENOTSOCK);
         return 0;
     }
@@ -144,7 +70,7 @@ DWORD network_wait(WinsockThread *thread, NetWaited *waited, DWORD count, DWORD 
         }
 
         DWORD error =
-            look_at(waited, count, hooked && left > HOOK_EVERY ? HOOK_EVERY : left, ready);
+            network_look(waited, count, hooked && left > HOOK_EVERY ? HOOK_EVERY : left, ready);
 
         if (error != 0) {
             return error == WSAENOTSOCK ? WSAEINTR : error;

@@ -51,6 +51,13 @@ forever95_build_program(
     OUT_VARIABLE winspool_library)
 set(FOREVER95_WINSPOOL_LIBRARY "${winspool_library}" PARENT_SCOPE)
 
+# What the DLLs of the network share with the kernel and the network process.
+set(network_call_headers
+    "${CMAKE_CURRENT_SOURCE_DIR}/netcall/netcall.h"
+    "${CMAKE_SOURCE_DIR}/components/include/forever95/net_call.h"
+    "${CMAKE_SOURCE_DIR}/components/include/forever95/net_protocol.h"
+    "${CMAKE_SOURCE_DIR}/components/include/forever95/net_terms.h")
+
 # WSOCK32.DLL, ours, in ring 3: Winsock 1.1 as Windows 95 has it (ADR-673,
 # ADR-704), over the kernel's private call for the network. Carried as a file
 # on C:, never in the kernel's image. It needs only KERNEL32, so both trees
@@ -63,14 +70,28 @@ forever95_build_program(
     IMAGE_BASE 0x7C6C0000
     ENTRY _DllMain@12
     SOURCES wsock32.c network.c sockets.c transfer.c options.c select.c address.c names.c hosts.c
-            answer.c tables.c services.c stubs.c memory.c
+            answer.c tables.c services.c stubs.c memory.c ../netcall/netcall.c
     IMPORTS kernel32.def
     INCLUDES "${CMAKE_SOURCE_DIR}/components/include"
-    HEADERS "${CMAKE_SOURCE_DIR}/components/include/forever95/net_call.h"
-            "${CMAKE_SOURCE_DIR}/components/include/forever95/net_protocol.h"
-            "${CMAKE_SOURCE_DIR}/components/include/forever95/net_terms.h"
+    HEADERS ${network_call_headers}
     OUT_VARIABLE wsock32_library)
 set(FOREVER95_WSOCK32_LIBRARY "${wsock32_library}" PARENT_SCOPE)
+
+# ICMP.DLL, ours: echo requests, which PING is made of (ADR-710), over the same
+# call.
+forever95_build_program(
+    NAME ICMP.DLL
+    DIRECTORY icmp
+    LIBRARY
+    EXPORTS icmp.def
+    IMAGE_BASE 0x7E520000
+    ENTRY _DllMain@12
+    SOURCES icmp.c ../netcall/netcall.c ../wsock32/memory.c
+    IMPORTS kernel32.def
+    INCLUDES "${CMAKE_SOURCE_DIR}/components/include"
+    HEADERS ${network_call_headers}
+    OUT_VARIABLE icmp_library)
+set(FOREVER95_ICMP_LIBRARY "${icmp_library}" PARENT_SCOPE)
 
 # FETCH.EXE and ANSWER.EXE, two console programs for trying a network, as
 # tools/net-try.sh does: a page of a web server, and a port that answers.

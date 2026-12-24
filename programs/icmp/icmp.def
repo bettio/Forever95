@@ -1,0 +1,8 @@
+LIBRARY ICMP.dll
+EXPORTS
+IcmpCloseHandle@4 @1
+IcmpCreateFile@0 @2
+IcmpSendEcho@32 @3
+do_echo_rep@40 @4
+do_echo_req@40 @5
+register_icmp@0 @6

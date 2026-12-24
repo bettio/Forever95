@@ -25,6 +25,7 @@ struct StackSocket
 {
     void *owner;
     StackState now;
+    bool raw;
 };
 
 static NetRegion region;
@@ -98,6 +99,7 @@ uint32_t stack_open(uint32_t family, uint32_t kind, uint32_t protocol, void *own
         return NET_ERROR_FAMILY;
     }
     *out = new_socket(owner);
+    (*out)->raw = kind == NET_KIND_RAW;
 
     return 0;
 }
@@ -166,9 +168,45 @@ void host_random(void *into, uint32_t size)
     }
 }
 
+/* The echo requests' packets: the last that was sent, and those that came and wait. */
+#define PACKETS 8U
+#define PACKET_SIZE 256U
+static uint8_t request[0x10000];
+static uint32_t request_length;
+static uint32_t request_error;
+static struct
+{
+    uint8_t bytes[PACKET_SIZE];
+    uint32_t length;
+} packets[PACKETS];
+static uint32_t packets_first;
+static uint32_t packets_last;
+
+static uint32_t receive_packet(uint8_t *bytes, uint32_t size, uint32_t flags, NetAddress *from,
+                               uint32_t *received)
+{
+    if (packets_first == packets_last) {
+        return NET_ERROR_WOULD_BLOCK;
+    }
+    *received = packets[packets_first].length < size ? packets[packets_first].length : size;
+    memcpy(bytes, packets[packets_first].bytes, *received);
+    *from = (NetAddress) {.family = NET_FAMILY_IPV4, .length = 4};
+    memcpy(from->bytes, packets[packets_first].bytes + 12, 4);
+    packets_first += (flags & NET_FLAG_PEEK) != 0 ? 0 : 1U;
+
+    return 0;
+}
+
 uint32_t stack_send(StackSocket *socket, const void *bytes, uint32_t length, uint32_t flags,
                     const NetAddress *to, uint32_t *sent)
 {
+    if (socket->raw) {
+        memcpy(request, bytes, length);
+        request_length = length;
+        given_address = *to;
+        *sent = length;
+        return request_error;
+    }
     if (socket->owner == NULL) {
         memcpy(question, bytes, length);
         question_length = length;
@@ -194,6 +232,9 @@ static const NetAddress name_server = {
 uint32_t stack_receive(StackSocket *socket, void *bytes, uint32_t size, uint32_t *flags,
                        NetAddress *from, uint32_t *received)
 {
+    if (socket->raw) {
+        return receive_packet(bytes, size, *flags, from, received);
+    }
     if (socket->owner == NULL) {
         if (answered != socket) {
             return NET_ERROR_WOULD_BLOCK;
@@ -246,6 +287,9 @@ uint32_t stack_get_option(StackSocket *socket, net_option_t option, int32_t valu
 void stack_state(StackSocket *socket, StackState *out)
 {
     *out = socket->now;
+    if (socket->raw) {
+        out->waiting = packets_first != packets_last ? packets[packets_first].length : 0;
+    }
 }
 
 static uint32_t network_is;
@@ -1080,6 +1124,201 @@ static void test_names_refused(void)
     host_expect("and nothing is left of it", open_sockets == 0 && pieces_out == 1U);
 }
 
+/* Asks 10.0.0.7 for an echo of some bytes. */
+static uint32_t ask_echo(const char *bytes, uint32_t length, uint32_t owner)
+{
+    NetSlot *slot = put(0, NET_OP_ECHO, 0);
+
+    slot->address = name_server;
+    slot->address.bytes[3] = 7;
+    slot->arguments[0] = 3;
+    slot->arguments[1] = 0x10;
+    slot->arguments[2] = 1;
+    slot->arguments[3] = owner;
+    slot->data_offset = 2 * NET_BLOCK_SIZE;
+    slot->data_length = length;
+    memcpy(region.data + slot->data_offset, bytes, length);
+    packets_first = 0;
+    packets_last = 0;
+    server_serve();
+
+    return slot->error == 0 ? slot->results[0] : 0;
+}
+
+static const uint8_t machine[4] = {10, 0, 0, 15};
+static const uint8_t asked_machine[4] = {10, 0, 0, 7};
+
+/* A packet that came to this machine, with an ICMP message, from @p options words of options on. */
+static uint8_t *packet_came(const uint8_t from[4], uint32_t options, uint8_t type, uint8_t code,
+                            const uint8_t *rest, uint32_t length)
+{
+    uint8_t *bytes = packets[packets_last].bytes;
+    uint32_t header = 20U + 4U * options;
+
+    memset(bytes, 0, PACKET_SIZE);
+    bytes[0] = (uint8_t) (0x45U + options);
+    bytes[1] = 0x20;
+    bytes[8] = 61;
+    bytes[9] = 1;
+    memcpy(bytes + 12, from, 4);
+    memcpy(bytes + 16, machine, 4);
+    bytes[header] = type;
+    bytes[header + 1U] = code;
+    memcpy(bytes + header + 4U, rest, length);
+    packets[packets_last].length = header + 4U + length;
+    packets_last++;
+
+    return bytes;
+}
+
+static NetSlot *take_echo(uint32_t number, uint32_t size)
+{
+    NetSlot *slot = put(0, NET_OP_RECEIVE, number);
+
+    slot->data_offset = 0;
+    slot->data_length = size;
+    server_serve();
+
+    return slot;
+}
+
+/* What a router tells of a packet: four bytes, and how the packet began. */
+static const uint8_t *told_of_request(void)
+{
+    static uint8_t told[4 + 28];
+
+    memcpy(told + 4, request, 28);
+
+    return told;
+}
+
+static void test_echo(void)
+{
+    uint8_t wrong[12];
+    NetEvent event;
+    uint32_t sum = 0;
+
+    begin();
+
+    uint32_t number = ask_echo("odd", 3, 31);
+
+    host_expect("a request has a number", number != 0);
+    host_expect("a raw socket carries it",
+                given[1] == NET_KIND_RAW && given[2] == 1U && open_sockets == 1U);
+    host_expect_u32("two headers and the bytes", request_length, 31);
+    host_expect("an IPv4 header that says so",
+                request[0] == 0x45 && request[1] == 0x10 && request[2] == 0 && request[3] == 31);
+    host_expect("not to be cut, three routers at most, ICMP",
+                request[6] == 0x40 && request[7] == 0 && request[8] == 3 && request[9] == 1);
+    host_expect("to whom it is for", memcmp(request + 16, asked_machine, 4) == 0);
+    host_expect("a request with its bytes",
+                request[20] == 8 && request[21] == 0 && memcmp(request + 28, "odd", 3) == 0);
+    for (uint32_t i = 20; i < 32U; i += 2U) {
+        sum += (uint32_t) request[i] << 8 | (i + 1U < request_length ? request[i + 1U] : 0U);
+    }
+    host_expect_u32("whose checksum is right", (sum & 0xFFFFU) + (sum >> 16), 0xFFFF);
+    host_expect("nobody has answered", take_event(&event) && event.owner == 31U &&
+                                           event.report.state == NET_STATE_CONNECTING);
+    host_expect_u32("so there is nothing to take", take_echo(number, 100)->error,
+                    NET_ERROR_WOULD_BLOCK);
+
+    /* What is somebody else's, or not whole. */
+    memcpy(wrong, request + 24, 7);
+    wrong[3] ^= 1U;
+    packet_came(asked_machine, 0, 0, 0, wrong, 7);
+    packet_came(asked_machine, 0, 8, 0, request + 24, 7);
+    packet_came(asked_machine, 0, 5, 0, told_of_request(), 32);
+    packet_came(asked_machine, 0, 0, 0, request + 24, 3);
+    packet_came(asked_machine, 0, 3, 1, told_of_request(), 31);
+    packet_came(machine, 0, 3, 1, told_of_request(), 32);
+    packets[packets_last].bytes[0] = 0x44;
+    packets[packets_last].length = 19;
+    packets_last++;
+    host_expect_u32("none of these is an answer", ask(NET_OP_STATE, number, 0, 0)->report.state,
+                    NET_STATE_CONNECTING);
+    host_expect("and none stays", packets_first == packets_last);
+
+    /* The answer, behind some options, among others. */
+    packets_first = 0;
+    packets_last = 0;
+    packet_came(asked_machine, 0, 0, 0, wrong, 7);
+    packet_came(asked_machine, 10, 0, 0, request + 24, 7);
+    host_expect_u32("this is the answer", ask(NET_OP_STATE, number, 0, 0)->report.state,
+                    NET_STATE_READABLE);
+
+    NetSlot *slot = take_echo(number, 100);
+
+    host_expect_u32("it is taken", slot->error, 0);
+    host_expect("with its bytes", slot->results[0] == 3U && memcmp(region.data, "odd", 3) == 0);
+    host_expect("what it was", NET_ECHO_TYPE(slot->results[1]) == NET_ECHO_REPLY &&
+                                   NET_ECHO_SERVICE(slot->results[1]) == 0x20U &&
+                                   NET_ECHO_STEPS(slot->results[1]) == 61U);
+    host_expect("and whose", memcmp(slot->address.bytes, asked_machine, 4) == 0);
+    host_expect_u32("once", take_echo(number, 100)->error, NET_ERROR_WOULD_BLOCK);
+    packet_came(asked_machine, 0, 0, 0, request + 24, 7);
+    slot = take_echo(number, 2);
+    host_expect("as far as there is room", slot->error == 0 && slot->results[0] == 2U);
+    host_expect_u32("nothing else can be asked of one", ask(NET_OP_BIND, number, 0, 0)->error,
+                    NET_ERROR_NOT_SUPPORTED);
+    (void) ask(NET_OP_CLOSE, number, 0, 0);
+    host_expect("it goes with its socket", open_sockets == 0 && pieces_out == 1U);
+
+    /* Those who could not pass it on. */
+    static const uint8_t router[4] = {10, 0, 0, 1};
+    static const uint8_t types[] = {NET_ECHO_UNREACHABLE, NET_ECHO_EXPIRED, NET_ECHO_BAD_HEADER};
+
+    number = ask_echo("", 0, 32);
+    for (uint32_t i = 0; i < 3U; i++) {
+        packet_came(router, 0, types[i], 1, told_of_request(), 32);
+        slot = take_echo(number, 100);
+        host_expect("a router's word is an answer",
+                    slot->error == 0 && NET_ECHO_TYPE(slot->results[1]) == types[i] &&
+                        NET_ECHO_CODE(slot->results[1]) == 1U);
+        host_expect("with none of the bytes",
+                    slot->results[0] == 0 && memcmp(slot->address.bytes, router, 4) == 0);
+    }
+    slot = put(0, NET_OP_RECEIVE, number);
+    slot->data_offset = NET_AREA_SIZE;
+    slot->data_length = 1;
+    server_serve();
+    host_expect_u32("no room is refused", slot->error, NET_ERROR_INVALID);
+    (void) ask(NET_OP_CLOSE, number, 0, 0);
+
+    /* What cannot be sent at all. */
+    static char much[NET_AREA_SIZE - 2U * NET_BLOCK_SIZE];
+
+    request_error = NET_ERROR_UNREACHABLE;
+    host_expect_u32("where there is no way", ask_echo("x", 1, 33), 0);
+    host_expect_u32("that is said", region.head.slot[0].error, NET_ERROR_UNREACHABLE);
+    request_error = NET_ERROR_WOULD_BLOCK;
+    host_expect_u32("or no memory for the packet", ask_echo("x", 1, 33), 0);
+    host_expect_u32("which is said", region.head.slot[0].error, NET_ERROR_NO_BUFFERS);
+    request_error = 0;
+    slot = put(0, NET_OP_ECHO, 0);
+    slot->address = name_server;
+    slot->data_offset = 0;
+    slot->data_length = NET_AREA_SIZE;
+    server_serve();
+    host_expect_u32("more than a packet holds", slot->error, NET_ERROR_MESSAGE_SIZE);
+    slot = put(0, NET_OP_ECHO, 0);
+    slot->address.family = NET_FAMILY_IPV6;
+    server_serve();
+    host_expect_u32("an address of another family", slot->error, NET_ERROR_FAMILY);
+    no_memory = true;
+    host_expect_u32("no memory", ask_echo("x", 1, 33), 0);
+    no_memory = false;
+    host_expect("nothing is left of any", open_sockets == 0 && pieces_out == 1U);
+    number = ask_echo(much, sizeof(much), 34);
+    host_expect("a large one goes", number != 0 && request_length == sizeof(much) + 28U);
+    (void) ask(NET_OP_CLOSE, number, 0, 0);
+
+    slot = put(0, NET_OP_OPEN, 0);
+    slot->arguments[0] = NET_FAMILY_IPV4;
+    slot->arguments[1] = NET_KIND_RAW;
+    server_serve();
+    host_expect_u32("a raw socket is no program's", slot->error, NET_ERROR_KIND);
+}
+
 static void test_stamps(void)
 {
     host_expect("anything is newer than nothing", net_stamp_newer(0x80000001U, 0));
@@ -1102,5 +1341,6 @@ void test_tcpip_server(void)
     test_network();
     test_names();
     test_names_refused();
+    test_echo();
     test_stamps();
 }

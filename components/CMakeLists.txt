@@ -470,7 +470,7 @@ set_source_files_properties(${names_parser} PROPERTIES COMPILE_OPTIONS "-w;-ffun
 forever95_build_component(
     NAME tcpip.elf
     DIRECTORY tcpip
-    SOURCES tcpip.c server.c network.c address.c dhcp.c arp.c card.c names.c lookup.c
+    SOURCES tcpip.c server.c network.c address.c dhcp.c arp.c card.c names.c lookup.c echo.c
             ${names_parser} ${network_sources} "${netbsd_stack}"
     OUT_VARIABLE tcpip)
 target_link_options(component_tcpip_elf PRIVATE -Wl,--gc-sections)

@@ -353,6 +353,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/components/tcpip/card.c"
         "${CMAKE_SOURCE_DIR}/components/tcpip/address.c"
         "${CMAKE_SOURCE_DIR}/components/tcpip/names.c"
+        "${CMAKE_SOURCE_DIR}/components/tcpip/echo.c"
         "${CMAKE_SOURCE_DIR}/components/tcpip/dhcp.c"
         "${CMAKE_SOURCE_DIR}/components/tcpip/arp.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_tcpip_fibers.c"
@@ -14169,7 +14170,7 @@ if(FOREVER95_GUI)
         LABELS win32)
 
     # Sockets on a PC with a network, as Windows 95 with TCP/IP has them
-    # (ADR-704): Q114SOCK's entries over our WSOCK32.DLL and network process, on
+    # (ADR-704): Q114SOCK's and Q114ASYN's entries over our DLLs and network process, on
     # this machine alone, or with PEER on the small network that the reference
     # machine had too (tools/net_peer.py). Each names where ours differs, and
     # why. Two things differ everywhere. The last error of a call that waited
@@ -14190,8 +14191,12 @@ if(FOREVER95_GUI)
                 list(APPEND more ${option} ${SOCKETS_${option}})
             endif()
         endforeach()
+        set(program "1510866d91d5e322fce8efd850fbdf7487f68a805d1bb2e2c8b299a199192a1c")
+        if(id MATCHES "^Q114(ASE|ASR|OOB|ASH|ICM|EXM)$")
+            set(program "ea9506224c8e7779f23c9382ef455f513b6f40949f5bba30e999e82db981a7b6")
+        endif()
         forever95_add_w95t_test(${id}
-            "1510866d91d5e322fce8efd850fbdf7487f68a805d1bb2e2c8b299a199192a1c"
+            ${program}
             NETWORK ${network}
             REPLACE ${SOCKETS_REPLACE} "|e=65535" "|e=0"
             SKIP "\\|mouse\\|" ${SOCKETS_SKIP}
@@ -14316,6 +14321,15 @@ if(FOREVER95_GUI)
                 "Q114HOK|hooked|times=1" "Q114HOK|hooked|times=5"
         SKIP "\\|cancel\\|r=0"
         MASK "\\|over_100=[01]\\|over_1000=0\\|times=[0-9]+" "|not_1000_times")
+
+    # Echo requests by ICMP.DLL (ADR-710): answered by this machine and another,
+    # by nobody, by a router that knows no way, and by one that had to stop them.
+    # Replies start with other counts of steps than Windows 95's, and what it
+    # leaves of its own request in an answer that never came is not kept.
+    forever95_add_sockets_probe(Q114ICM PEER
+        REPLACE "|size=32|data=28|ttl=32" "|size=32|data=28|ttl=255"
+                "|data=-1061879780|" "|data=-1|"
+        TIMEOUT 30)
 
     # Names found and not found (ADR-705), this machine's among them, which is
     # FOREVER95 here. A name the first server fails at is asked of the second;

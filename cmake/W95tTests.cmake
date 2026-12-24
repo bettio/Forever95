@@ -127,9 +127,9 @@ set(FOREVER95_W95T_REJECT
 #   SHOTS_RUNS the runs under local/shots whose pictures a PIXELS twin
 #          compares with, run11-explorer when none is named: for a probe's
 #          own shots, the run that took the reference's (ADR-234).
-#   NETWORK a network for a probe of WSOCK32.DLL's (ADR-704), whose own goes in
-#          the boot with the network process: alone, for one that talks to
-#          itself at 127.0.0.1, or peer, for one that needs the small network
+#   NETWORK a network for a probe of WSOCK32.DLL's (ADR-704) or ICMP.DLL's
+#          (ADR-710), which go in the boot with the network process: alone, for
+#          one that talks to itself at 127.0.0.1, or peer, for one that needs the small network
 #          of tools/net_peer.py at the other end of the card's cable, as the
 #          reference machine had it. With a DISK, which has the DLL then, it is
 #          peer's.
@@ -704,7 +704,8 @@ function(forever95_add_w95t_test id expected_sha256)
             if(W95T_NETWORK STREQUAL "peer")
                 set(system network)
             endif()
-            list(APPEND test_arguments SYSTEM ${system} LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}")
+            list(APPEND test_arguments SYSTEM ${system} LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}"
+                 "${FOREVER95_ICMP_LIBRARY}")
         endif()
         list(APPEND W95T_LABELS net winsock)
         list(APPEND expect "CHECK: network_offered PASS")

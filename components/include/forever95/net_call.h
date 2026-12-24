@@ -25,11 +25,11 @@
  * net_protocol.h has it, and what cannot be done yet is
  * NET_ERROR_WOULD_BLOCK here too.
  *
- * A socket is a handle of the program's, and so is a name being looked up:
- * NET_OP_OPEN, NET_OP_ACCEPT and NET_OP_LOOK_UP answer with a new one in
- * results[0], every other operation is asked of one. A program may copy such a
- * handle, or a child inherit it, and CloseHandle closes it, as NET_OP_CLOSE
- * does for a socket alone.
+ * A socket is a handle of the program's, and so are a name being looked up and
+ * an echo request: NET_OP_OPEN, NET_OP_ACCEPT, NET_OP_LOOK_UP and NET_OP_ECHO
+ * answer with a new one in results[0], every other operation is asked of one. A program may copy
+ * such a handle, or a child inherit it, and CloseHandle closes it, as NET_OP_CLOSE does for a
+ * socket alone.
  */
 #define NET_CALL_ASK 0U
 

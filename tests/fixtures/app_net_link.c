@@ -183,7 +183,7 @@ static int check_status(void)
 /* What the network's own configuration is, or a socket the kernel makes no handle for. */
 static int check_refused(void)
 {
-    static const uint32_t refused[] = {0, NET_OP_CONFIGURE, NET_OP_LOOK_UP + 1U, 0xFFFFFFFFU};
+    static const uint32_t refused[] = {0, NET_OP_CONFIGURE, NET_OP_ECHO + 1U, 0xFFFFFFFFU};
     int right = net_call(0xFFFFFFFFU, 0) == NET_CALL_REFUSED;
 
     for (uint32_t i = 0; i < sizeof(refused) / sizeof(refused[0]); i++) {

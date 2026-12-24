@@ -87,6 +87,11 @@ void stack_give(void *memory);
 /**
  * @brief A new socket
  *
+ * One of NET_KIND_RAW sends and is given whole IPv4 packets, in the network's
+ * order of bytes: of those sent the stack fills in the source, where that is
+ * 0, and the header's checksum; of those that came the header's length says
+ * nothing.
+ *
  * @param protocol The protocol's number, or 0 for the kind's own
  * @param owner What changed() is told for it
  */

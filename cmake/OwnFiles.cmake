@@ -4,8 +4,9 @@
 #
 # Forever95's own files, where a system has them on its C: (ADR-604): the
 # ring-3 DLLs, the hosts of DOS and 16-bit programs, the Control Panel, two
-# programs to try a network with, and the system sounds. Every disk and CD that Forever95 runs from or is installed
-# from takes them from this one list, so that none lacks what another has.
+# programs to try a network with, and the system sounds. Every disk and CD that
+# Forever95 runs from or is installed from takes them from this one list, so
+# that none lacks what another has.
 
 # forever95_glass_sounds(<sounds> <folder>) makes our Glass sound scheme
 # (ADR-393), the seven files of tools/make_sounds.py, in <folder>, and sets
@@ -60,6 +61,7 @@ function(forever95_own_files files_variable)
         "${system}\\DOSHOST.EXE=${FOREVER95_DOSHOST_PROGRAM}"
         "${system}\\DOSVIEW.EXE=${FOREVER95_DOSVIEW_PROGRAM}"
         "${system}\\DSOUND.DLL=${FOREVER95_DSOUND_LIBRARY}"
+        "${system}\\ICMP.DLL=${FOREVER95_ICMP_LIBRARY}"
         "${system}\\MMTASK.EXE=${FOREVER95_MMTASK_PROGRAM}"
         "${system}\\OLE32.DLL=${FOREVER95_OLE32_LIBRARY}"
         "${system}\\OLEAUT32.DLL=${FOREVER95_OLEAUT32_LIBRARY}"

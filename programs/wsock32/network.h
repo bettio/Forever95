@@ -13,11 +13,11 @@
 
 /*
  * The network as WSOCK32.DLL has it (ADR-704): what the kernel answers at
- * once, by private call 0xF0E0, and the waits that a program's calls are made
- * of. Each of these returns 0 or a Winsock error.
+ * once (netcall.h), and the waits that a program's calls are made of. Each of
+ * these returns 0 or a Winsock error.
  */
 
-#include "forever95/net_call.h"
+#include "../netcall/netcall.h"
 #include "winsock.h"
 
 /* What this DLL has for itself in a socket's word NET_NOTE_FLAGS. */
@@ -30,15 +30,6 @@
 /* And its own words: the sizes a program gave the buffers, and one more. */
 #define NOTE_RECEIVE_BUFFER 3UL
 #define NOTE_SEND_BUFFER 4UL
-
-/**
- * @brief Whether there is a network, if only the one of this machine with itself
- *
- * It may be started first, which takes a moment.
- */
-BOOL network_there(void);
-
-DWORD network_ask(NetAsk *ask);
 
 /** @brief One that needs nothing but a number */
 DWORD network_ask_of(SOCKET s, DWORD op, DWORD argument);

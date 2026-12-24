@@ -68,7 +68,8 @@
  * NET_OP_OPEN are about the slot's socket.
  *
  * NET_OP_OPEN: arguments[0] the family (NET_FAMILY_*), [1] the kind
- *   (NET_KIND_*), [2] the protocol or 0 for the kind's own, [3] the owner.
+ *   (NET_KIND_*, but NET_KIND_RAW), [2] the protocol or 0 for the kind's own,
+ *   [3] the owner.
  *   Out: results[0] the socket. An event tells its first state.
  * NET_OP_CLOSE: arguments[0] 1 to cut the connection, else 0: what was still
  *   to be sent goes out behind it, unless NetOptionLinger said to cut, or
@@ -110,6 +111,15 @@
  *   error (NET_ERROR_NO_SUCH_NAME and those after it). NET_OP_RECEIVE takes
  *   the NetFound then, NET_OP_STATE asks how it is, and NET_OP_CLOSE ends it,
  *   over or not.
+ * NET_OP_ECHO: no socket; ask address, by ICMP, to send the bytes in the data
+ *   area back, as PING does; arguments[0] how many routers may pass that on, 0
+ *   for as many as other packets, [1] its type of service, [2] 1 when no
+ *   router is to cut it into pieces, [3] the owner. Out: results[0] the
+ *   request, a number like a socket's, whose state is NET_STATE_CONNECTING
+ *   until it is answered, then NET_STATE_READABLE. NET_OP_RECEIVE takes the
+ *   answer then: the bytes that came back, results[0] how many, [1] what it
+ *   was (NET_ECHO_TYPE() and those after it), address who sent it.
+ *   NET_OP_STATE asks how it is, and NET_OP_CLOSE ends it, answered or not.
  */
 #define NET_OP_OPEN 1U
 #define NET_OP_CLOSE 2U
@@ -127,6 +137,7 @@
 #define NET_OP_STATUS 14U
 #define NET_OP_CONFIGURE 15U
 #define NET_OP_LOOK_UP 16U
+#define NET_OP_ECHO 17U
 
 /*
  * The owner of an event that is about the network itself, which no socket's

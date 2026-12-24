@@ -86,7 +86,9 @@ __declspec(dllimport) SOCKET WINAPI accept(SOCKET s, SOCKADDR_IN *addr, int *add
 __declspec(dllimport) int WINAPI bind(SOCKET s, const SOCKADDR_IN *addr, int namelen);
 __declspec(dllimport) int WINAPI closesocket(SOCKET s);
 __declspec(dllimport) int WINAPI connect(SOCKET s, const SOCKADDR_IN *name, int namelen);
+__declspec(dllimport) HOSTENT *WINAPI gethostbyaddr(const char *addr, int len, int type);
 __declspec(dllimport) HOSTENT *WINAPI gethostbyname(const char *name);
+__declspec(dllimport) int WINAPI gethostname(char *name, int namelen);
 __declspec(dllimport) WORD WINAPI htons(WORD hostshort);
 __declspec(dllimport) DWORD WINAPI inet_addr(const char *cp);
 __declspec(dllimport) int WINAPI listen(SOCKET s, int backlog);

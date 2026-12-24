@@ -472,6 +472,9 @@ uint32_t stack_open(uint32_t family, uint32_t kind, uint32_t protocol, void *own
     if (kind == NET_KIND_DATAGRAM) {
         /* Nothing of one waits there, so there is room for the largest from the start. */
         error = soreserve(socket, DATAGRAM_LARGEST, socket->so_rcv.sb_hiwat);
+    } else if (kind == NET_KIND_RAW) {
+        sotoinpcb(socket)->inp_flags |= INP_HDRINCL;
+        error = soreserve(socket, IP_MAXPACKET, IP_MAXPACKET + sizeof(struct sockaddr_in));
     }
     take_over(made, socket);
     sounlock(socket);
@@ -755,6 +758,20 @@ static void describe(struct uio *uio, struct iovec *vector, void *bytes, uint32_
     UIO_SETUP_SYSSPACE(uio);
 }
 
+/* NetBSD takes the length and the flags of a whole packet in this machine's order of bytes. */
+static void describe_packet(struct uio *uio, struct iovec vectors[2], struct ip *header,
+                            const uint8_t *packet, uint32_t length)
+{
+    memcpy(header, packet, sizeof(*header));
+    NTOHS(header->ip_len);
+    NTOHS(header->ip_off);
+    describe(uio, &vectors[0], header, sizeof(*header), UIO_WRITE);
+    vectors[1].iov_base = __UNCONST(packet + sizeof(*header));
+    vectors[1].iov_len = length - sizeof(*header);
+    uio->uio_iovcnt = 2;
+    uio->uio_resid = length;
+}
+
 /*
  * What becomes of a datagram Windows 95 tells nobody, and a program's next call
  * is not to fail for it (Q114UNR). BSD tells it to a socket that is connected.
@@ -813,7 +830,8 @@ uint32_t stack_send(StackSocket *socket, const void *bytes, uint32_t length, uin
 {
     struct socket *native = socket->socket;
     struct sockaddr_storage address;
-    struct iovec vector;
+    struct iovec vectors[2];
+    struct ip header;
     struct uio uio;
     int how = MSG_DONTWAIT | ((flags & NET_FLAG_URGENT) != 0 ? MSG_OOB : 0);
 
@@ -834,7 +852,11 @@ uint32_t stack_send(StackSocket *socket, const void *bytes, uint32_t length, uin
         return NET_ERROR_WOULD_BLOCK;
     }
 
-    describe(&uio, &vector, __UNCONST(bytes), length, UIO_WRITE);
+    if (native->so_type == SOCK_RAW && length >= sizeof(header)) {
+        describe_packet(&uio, vectors, &header, bytes, length);
+    } else {
+        describe(&uio, vectors, __UNCONST(bytes), length, UIO_WRITE);
+    }
     forget_datagrams(native);
 
     u_long missing = stretch(native, length);
