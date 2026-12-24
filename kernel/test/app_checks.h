@@ -2032,6 +2032,20 @@
 #define APP_GUI_EDIT_SELECT_UP_DOWN 0x0200
 #define APP_GUI_EDIT_SELECT_UP_DOWN_SHIFT 0x0400
 
+/* gui.edit_scroll, one bit per check the program of boxes that scroll sideways makes. */
+#define APP_GUI_EDIT_SCROLL_PASTE 0x0001
+#define APP_GUI_EDIT_SCROLL_CLICK 0x0002
+#define APP_GUI_EDIT_SCROLL_ASKED 0x0004
+#define APP_GUI_EDIT_SCROLL_HIGHLIGHT 0x0008
+#define APP_GUI_EDIT_SCROLL_UNDO 0x0010
+#define APP_GUI_EDIT_SCROLL_STAYS 0x0020
+#define APP_GUI_EDIT_SCROLL_LIMIT 0x0040
+#define APP_GUI_EDIT_SCROLL_WORD 0x0080
+#define APP_GUI_EDIT_SCROLL_SETSEL 0x0100
+#define APP_GUI_EDIT_SCROLL_KEY 0x0200
+#define APP_GUI_EDIT_SCROLL_WHOLE 0x0400
+#define APP_GUI_EDIT_SCROLL_LONGER 0x0800
+
 /* gui.listbox_tabs, one bit per check the tabbed list boxes program makes. */
 #define APP_GUI_LISTBOX_TABS_DEFAULT 0x0001
 #define APP_GUI_LISTBOX_TABS_SET 0x0002

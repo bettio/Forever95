@@ -459,3 +459,87 @@ uint32_t gui_text_formatted_length(const GuiText *text, const GuiTextLayout *lay
 
     return length;
 }
+
+uint32_t gui_line_takes(const GfxFace *face, const char *line, uint32_t length, int32_t width)
+{
+    uint32_t count = 0;
+
+    while (count < length) {
+        width -= gfx_face_advance(face, (uint8_t) line[count]);
+        if (width < 0) {
+            break;
+        }
+        count++;
+    }
+
+    return count;
+}
+
+/* How many of the last characters before @p end @p width takes whole. */
+static uint32_t line_takes_before(const GfxFace *face, const char *line, uint32_t end,
+                                  int32_t width)
+{
+    uint32_t count = 0;
+
+    while (count < end) {
+        width -= gfx_face_advance(face, (uint8_t) line[end - 1U - count]);
+        if (width < 0) {
+            break;
+        }
+        count++;
+    }
+
+    return count;
+}
+
+/*
+ * Windows 95's rule (Q97EDIT, which holds every step of it). A caret past the
+ * line's end comes back in with three quarters as many characters before it as
+ * the line took, but the text is never moved further than its own end reaches
+ * the line's: so typing at the end moves it by as few characters as show the
+ * caret. A caret at the first character shown, or before it, gets as many
+ * before it as a quarter of the line takes.
+ */
+uint32_t gui_line_scrolled(const GfxFace *face, const char *line, uint32_t length, uint32_t first,
+                           uint32_t caret, int32_t width)
+{
+    if (caret <= first) {
+        return caret - line_takes_before(face, line, caret, width / 4);
+    }
+    if (gfx_text_width(face, line + first, caret - first, NULL) <= width) {
+        return first;
+    }
+
+    uint32_t before = 3U * gui_line_takes(face, line + first, length - first, width) / 4U;
+    uint32_t last = length - line_takes_before(face, line, length, width);
+
+    first = caret - before < last ? caret - before : last;
+    /* Far from where it was, among wider characters, so many may not fit (PROVISIONAL). */
+    while (first < caret && gfx_text_width(face, line + first, caret - first, NULL) > width) {
+        first++;
+    }
+
+    return first;
+}
+
+/*
+ * A character is passed within half an average width of its end, however wide
+ * it is itself (Q97EDIT, cf: 1 pixel in, an "f" of 3 is passed, both of "ij"
+ * are, and an "e" of 6 is not). Which half an odd average has is PROVISIONAL.
+ */
+uint32_t gui_line_index_at(const GfxFace *face, const char *shown, uint32_t length, int32_t x)
+{
+    int32_t half = (gfx_face_average(face) + 1) / 2;
+    int32_t reached = 0;
+    uint32_t index = 0;
+
+    while (index < length) {
+        reached += gfx_face_advance(face, (uint8_t) shown[index]);
+        if (reached - half > x) {
+            break;
+        }
+        index++;
+    }
+
+    return index;
+}

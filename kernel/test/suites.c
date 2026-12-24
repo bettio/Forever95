@@ -614,6 +614,7 @@
 #define GUI_COMBO_OWNER_SUITE "gui.combo_owner"
 #define GUI_LISTBOX_TABS_SUITE "gui.listbox_tabs"
 #define GUI_EDIT_SELECT_SUITE "gui.edit_select"
+#define GUI_EDIT_SCROLL_SUITE "gui.edit_scroll"
 #define GUI_WORDPAD_USER_SUITE "gui.wordpad_user"
 #define GUI_WORDPAD_GDI_SUITE "gui.wordpad_gdi"
 #define GUI_CLIP_VIEWER_SUITE "gui.clip_viewer"
@@ -12994,6 +12995,24 @@ static const StatusCheck gui_metafile_text_checks[] = {
 #define GUI_METAFILE_TEXT_CHECKS_LEN                                                               \
     (sizeof(gui_metafile_text_checks) / sizeof(gui_metafile_text_checks[0]))
 
+static const StatusCheck gui_edit_scroll_checks[] = {
+    {"gui_edit_scroll_paste", APP_GUI_EDIT_SCROLL_PASTE},
+    {"gui_edit_scroll_click", APP_GUI_EDIT_SCROLL_CLICK},
+    {"gui_edit_scroll_asked", APP_GUI_EDIT_SCROLL_ASKED},
+    {"gui_edit_scroll_highlight", APP_GUI_EDIT_SCROLL_HIGHLIGHT},
+    {"gui_edit_scroll_undo", APP_GUI_EDIT_SCROLL_UNDO},
+    {"gui_edit_scroll_word", APP_GUI_EDIT_SCROLL_WORD},
+    {"gui_edit_scroll_setsel", APP_GUI_EDIT_SCROLL_SETSEL},
+    {"gui_edit_scroll_key", APP_GUI_EDIT_SCROLL_KEY},
+    {"gui_edit_scroll_whole", APP_GUI_EDIT_SCROLL_WHOLE},
+    {"gui_edit_scroll_longer", APP_GUI_EDIT_SCROLL_LONGER},
+    {"gui_edit_scroll_stays", APP_GUI_EDIT_SCROLL_STAYS},
+    {"gui_edit_scroll_limit", APP_GUI_EDIT_SCROLL_LIMIT},
+};
+
+#define GUI_EDIT_SCROLL_CHECKS_LEN                                                                 \
+    (sizeof(gui_edit_scroll_checks) / sizeof(gui_edit_scroll_checks[0]))
+
 static const StatusCheck gui_edit_select_checks[] = {
     {"gui_edit_select_end", APP_GUI_EDIT_SELECT_END},
     {"gui_edit_select_left", APP_GUI_EDIT_SELECT_LEFT},
@@ -17066,6 +17085,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_combo_owner_checks, GUI_COMBO_OWNER_CHECKS_LEN);
     } else if (strcmp(name, GUI_LISTBOX_TABS_SUITE) == 0) {
         run_gui_status_checks(context, gui_listbox_tabs_checks, GUI_LISTBOX_TABS_CHECKS_LEN);
+    } else if (strcmp(name, GUI_EDIT_SCROLL_SUITE) == 0) {
+        run_gui_status_checks(context, gui_edit_scroll_checks, GUI_EDIT_SCROLL_CHECKS_LEN);
     } else if (strcmp(name, GUI_EDIT_SELECT_SUITE) == 0) {
         run_gui_status_checks(context, gui_edit_select_checks, GUI_EDIT_SELECT_CHECKS_LEN);
     } else if (strcmp(name, GUI_WORDPAD_USER_SUITE) == 0) {

@@ -13772,6 +13772,30 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS "gui;gfx")
 
+    # A one-line edit box scrolled sideways (Q97EDIT, run 11): forty letters
+    # typed into one with ES_AUTOHSCROLL that takes 22, then Home and End, Left
+    # and Right across both edges, Backspace, SetWindowTextA, EM_SETSEL and
+    # EM_SCROLLCARET, and forty more into one without the style, which refuses
+    # what does not fit: after each, the first character shown, the caret, where
+    # characters are and which is at the left edge, held line for line; and
+    # which columns have ink, for a letter that the line would cut is not drawn.
+    # The pictures' sums are left out, and in the committed tree, whose dialog
+    # font is Wine's copy, the letters' own pixels too.
+    set(q97edit_skip "\\|env2?\\|")
+    set(q97edit_mask
+        "(\\|shot\\|f=Q97E[1-3]\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
+        "(\\|shotw\\|f=Q97E[1-3]\\|.*crc=)0x[0-9A-F]+" "\\1*")
+    if(NOT FOREVER95_WIN95_FONTS)
+        list(APPEND q97edit_skip "\\|px\\|")
+        list(APPEND q97edit_mask "(\\|ink\\|f=[a-z]+\\|box=[0-9,]+\\|).*$" "\\1*")
+    endif()
+    forever95_add_w95t_test(Q97EDIT
+        "0f973f0ebef05f68a7db52f391b397e25a1169ee604ad8e169144f53d9c18c33"
+        SKIP ${q97edit_skip}
+        MASK ${q97edit_mask}
+        TIMEOUT 60
+        LABELS "gui;gfx")
+
     # DoDragDrop within one process (Q100DRAG, run 12), through our OLE32
     # from C:\WINDOWS\SYSTEM, where the probe's LoadLibraryA finds it as it
     # found Windows 95's (ADR-258): the rounds of QueryContinueDrag,
@@ -20742,6 +20766,44 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_edit_select_at_the_edges PASS"
             "CHECK: gui_edit_select_up_down PASS"
             "CHECK: gui_edit_select_up_down_shift PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # One-line boxes that scroll sideways, past what Q97EDIT's trace has: a
+    # line longer than the box pasted, a click in scrolled text, its highlight
+    # inside the line, an undo, and the boxes that take no more: one without
+    # the style, and one with a limit.
+    forever95_build_pe_fixture(
+        NAME app_gui_edit_scroll
+        SOURCE app_gui_edit_scroll.c
+        DEF kernel32_edit_select.def
+        LIBRARIES user32_edit_scroll.def gdi32_edit_scroll.def
+        PROFILE minimal
+        OUT_VARIABLE gui_edit_scroll_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.edit_scroll
+        ALSO_CPU 486
+        APP "${gui_edit_scroll_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.edit_scroll"
+            "CHECK: gui_edit_scroll_paste PASS"
+            "CHECK: gui_edit_scroll_click PASS"
+            "CHECK: gui_edit_scroll_asked PASS"
+            "CHECK: gui_edit_scroll_highlight PASS"
+            "CHECK: gui_edit_scroll_undo PASS"
+            "CHECK: gui_edit_scroll_word PASS"
+            "CHECK: gui_edit_scroll_setsel PASS"
+            "CHECK: gui_edit_scroll_key PASS"
+            "CHECK: gui_edit_scroll_whole PASS"
+            "CHECK: gui_edit_scroll_longer PASS"
+            "CHECK: gui_edit_scroll_stays PASS"
+            "CHECK: gui_edit_scroll_limit PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

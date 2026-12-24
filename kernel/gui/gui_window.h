@@ -282,6 +282,8 @@ typedef struct GuiWindow
     /* An EDIT's selection: where it was started and where the caret is, in characters. */
     uint32_t edit_anchor;
     uint32_t edit_caret;
+    /* The first character a one-line box shows, 0 but where ES_AUTOHSCROLL lets it scroll. */
+    uint32_t edit_first;
     /* A single-line box's undo: its text before its last change, while it has one. */
     GuiTextRun edit_undo_run;
     /*

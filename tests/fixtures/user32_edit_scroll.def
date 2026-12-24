@@ -1,0 +1,16 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+CreateWindowExA@48
+ShowWindow@8
+DefWindowProcA@16
+SendMessageA@16
+SetFocus@4
+PeekMessageA@20
+TranslateMessage@4
+DispatchMessageA@4
+keybd_event@16
+GetDC@4
+ReleaseDC@8
+GetClientRect@8
+GetSysColor@4

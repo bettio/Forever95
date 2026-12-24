@@ -220,6 +220,32 @@ void gui_text_word_at(const GuiText *text, const GuiTextLayout *layout, uint32_t
  */
 uint32_t gui_text_formatted_length(const GuiText *text, const GuiTextLayout *layout);
 
+/**
+ * @brief How many characters a one-line box's line takes whole: it draws no part of the next one
+ *        (Q97EDIT: "home" has the ink of "narrow")
+ */
+uint32_t gui_line_takes(const GfxFace *face, const char *line, uint32_t length, int32_t width);
+
+/**
+ * @brief A one-line box's first character shown, once its caret is in view
+ *
+ * It scrolls by whole characters, and not at all while the caret is in view.
+ *
+ * @param first The first character shown until now
+ * @param width How wide the line is, in pixels
+ */
+uint32_t gui_line_scrolled(const GfxFace *face, const char *line, uint32_t length, uint32_t first,
+                           uint32_t caret, int32_t width);
+
+/**
+ * @brief The boundary that a place in a one-line box stands for, in characters from the first
+ *        shown
+ *
+ * @param shown The characters from the first shown to the text's end
+ * @param x     Pixels from that first one's left edge
+ */
+uint32_t gui_line_index_at(const GfxFace *face, const char *shown, uint32_t length, int32_t x);
+
 #ifdef __cplusplus
 }
 #endif

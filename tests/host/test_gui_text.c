@@ -375,6 +375,67 @@ static void test_aligned(void)
     host_expect_u32("aligned: wider than the width", left_of(&right, 0), 0);
 }
 
+/* A one-line box's walk: the caret put at one place after another, the text whole all along. */
+typedef struct
+{
+    uint32_t caret;
+    uint32_t first;
+} Step;
+
+static void walk(const char *what, const GfxFace *face, const char *line, const Step *steps,
+                 uint32_t count, int32_t width)
+{
+    uint32_t first = 0;
+
+    for (uint32_t step = 0; step < count; step++) {
+        first =
+            gui_line_scrolled(face, line, (uint32_t) strlen(line), first, steps[step].caret, width);
+        host_expect_u32(what, first, steps[step].first);
+    }
+}
+
+/* Q97EDIT's box, 114 pixels in the dialog font, and its forty letters: what Windows 95 answered. */
+static void test_one_line(void)
+{
+    static const char typed[] = "abcdefghijklmnopqrstuvwxyz0123456789abcd";
+    static const uint32_t firsts[] = {0,  1,  2,  3,  4,  5,  6,  7,  8, 11,
+                                      12, 13, 14, 15, 16, 17, 19, 20, 21};
+    static const Step moves[] = {{0, 0},   {22, 0},  {23, 7},  {25, 7},  {40, 21},
+                                 {22, 21}, {21, 16}, {17, 16}, {16, 11}, {12, 11},
+                                 {40, 21}, {5, 1},   {40, 21}, {12, 5},  {0, 0}};
+    /* Wide letters far from narrow ones: three quarters of fifty do not fit there. */
+    static const char mixed[] = "llllllllllllllllllllllllllllllllllllllllllllllllllllllllllll"
+                                "WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW";
+    GfxFace dialog = face_named("MS Sans Serif", 13);
+    int32_t wide = gfx_face_advance(&dialog, 'W');
+    uint32_t first = 0;
+
+    for (uint32_t length = 22; length <= 40; length++) {
+        first = gui_line_scrolled(&dialog, typed, length, first, length, 114);
+        host_expect_u32("one line: typed at the end", first, firsts[length - 22]);
+    }
+    /* Backspace leaves the text where it is. */
+    host_expect_u32("one line: shorter again", gui_line_scrolled(&dialog, typed, 30, 21, 30, 114),
+                    21);
+    walk("one line: the caret moved", &dialog, typed, moves, sizeof(moves) / sizeof(moves[0]), 114);
+
+    first = gui_line_scrolled(&dialog, mixed, 120, 0, 100, 114);
+    host_expect_u32("one line: far off, the caret is in view", 100 - first,
+                    (uint32_t) (114 / wide));
+    host_expect_u32("one line: a line narrower than a letter shows the caret",
+                    gui_line_scrolled(&dialog, typed, 40, 0, 40, 3), 40);
+
+    /* One pixel into the first letter shown, as EM_CHARFROMPOS was asked. */
+    host_expect_u32("one line: a wide letter's left edge", gui_line_index_at(&dialog, "ef", 2, 1),
+                    0);
+    host_expect_u32("one line: a narrow letter's", gui_line_index_at(&dialog, "fg", 2, 1), 1);
+    host_expect_u32("one line: two narrower ones'", gui_line_index_at(&dialog, "ijk", 3, 1), 2);
+    host_expect_u32("one line: near a letter's end", gui_line_index_at(&dialog, "ab", 2, 3), 1);
+    host_expect_u32("one line: just before that", gui_line_index_at(&dialog, "ab", 2, 2), 0);
+    host_expect_u32("one line: past the end", gui_line_index_at(&dialog, "ab", 2, 80), 2);
+    host_expect_u32("one line: of nothing", gui_line_index_at(&dialog, "", 0, 5), 0);
+}
+
 void test_gui_text(void)
 {
     fixed = face_named("Fixedsys", 15);
@@ -387,4 +448,5 @@ void test_gui_text(void)
     test_limit();
     test_proportional();
     test_aligned();
+    test_one_line();
 }

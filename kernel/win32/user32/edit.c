@@ -13,6 +13,7 @@
 #include "user32.h"
 
 #include "gui_paint.h"
+#include "gui_text.h"
 #include "libk.h"
 #include "process.h"
 #include "text.h"
@@ -37,11 +38,14 @@
  * swaps the two and leaves the caret at the start (Q26RBTN, edit_undo). Its
  * context menu is the multi-line box's. Shift with Home, End and the arrows
  * extends the selection, and a double click selects the word under it
- * (ADR-097). Not built: a selection dragged with the mouse, scrolling the
- * text sideways and more than one line (PROVISIONAL).
- * A character that would not fit in the box is refused, as a box without
- * ES_AUTOHSCROLL refuses it, and a paste stops at the first one that does
- * not, or at the end of the clipboard's first line (PROVISIONAL).
+ * (ADR-097). Not built: a selection dragged with the mouse (PROVISIONAL).
+ *
+ * A box with ES_AUTOHSCROLL scrolls its text sideways by whole characters to
+ * keep its caret in view (Q97EDIT, gui_line_scrolled). In one without it a
+ * character that would not fit is refused (Q97EDIT, narrow), a paste stops at
+ * the first one, and a longer text that it is given stays where it is, the
+ * caret at its edge (PROVISIONAL). Either way a paste ends with the
+ * clipboard's first line (PROVISIONAL).
  */
 
 #define EDIT_DLGCODE (DLGC_WANTCHARS | DLGC_HASSETSEL | DLGC_WANTARROWS)
@@ -118,18 +122,58 @@ static RECT format_rect(const GuiWindow *window, const GfxFace *face)
     return rect;
 }
 
-/* Where a character boundary is, in the client's coordinates: the extent of the text before it. */
-static int32_t character_x(const GuiWindow *window, const GfxFace *face, uint32_t index)
+/* The first character shown, which a text made shorter behind the box's back may no longer have. */
+static uint32_t first_shown(const GuiWindow *window)
 {
-    return format_rect(window, face).left + gfx_text_width(face, edit_text(window), index, NULL);
+    uint32_t length = text_length(window);
+
+    return window->edit_first < length ? window->edit_first : length;
 }
 
-/* The caret to the boundary before @p index, at the top of the line. */
+/* Where a character boundary is, in the client's coordinates: left of it before the first shown. */
+static int32_t character_x(const GuiWindow *window, const GfxFace *face, uint32_t index)
+{
+    const char *text = edit_text(window);
+    uint32_t first = first_shown(window);
+    int32_t left = format_rect(window, face).left;
+
+    return index >= first ? left + gfx_text_width(face, text + first, index - first, NULL)
+                          : left - gfx_text_width(face, text + index, first - index, NULL);
+}
+
+/*
+ * The caret to the boundary before @p index, at the top of the line. Where
+ * the text ends with the line, it stays in the line's last column (Q97EDIT,
+ * t24: the text's end at 115 and the caret at 114).
+ */
 static void caret_to(uint32_t hwnd, const GuiWindow *window, uint32_t index)
 {
     GfxFace face = user32_window_face(window);
+    RECT format = format_rect(window, &face);
+    int32_t x = character_x(window, &face, index);
+    int32_t most = format.right - user32_edit_caret_width(&face);
 
-    user32_caret_move(hwnd, character_x(window, &face, index), format_rect(window, &face).top);
+    user32_caret_move(hwnd, x < most ? x : most, format.top);
+}
+
+/* The caret brought into view where the box may scroll: whether that moved the text. */
+static bool scroll_to_caret(GuiWindow *window)
+{
+    uint32_t first = first_shown(window);
+
+    if ((window->style & ES_AUTOHSCROLL) != 0) {
+        GfxFace face = user32_window_face(window);
+        RECT format = format_rect(window, &face);
+
+        first = gui_line_scrolled(&face, edit_text(window), text_length(window), first,
+                                  window->edit_caret, format.right - format.left);
+    }
+
+    bool moved = first != window->edit_first;
+
+    window->edit_first = first;
+
+    return moved;
 }
 
 static void notify(const GuiCall *call, uint32_t hwnd, uint32_t code)
@@ -182,10 +226,11 @@ static bool selection_shows(uint32_t hwnd, const GuiWindow *window)
 
 /*
  * The box drawn with @p client as its client on @p surface: the whole
- * client in `fill`, the frame, the text from the margin, and the
- * selection, where it shows, in the highlight colours. With `whole` false
- * only the selection is drawn: what turns selected is written in the
- * highlight colours, which need nothing from the parent.
+ * client in `fill`, the frame, the text from the first character shown, as
+ * many whole ones as the line takes, and the selection, where it shows, in
+ * the highlight colours. With `whole` false only the selection is drawn: what
+ * turns selected is written in the highlight colours, which need nothing from
+ * the parent.
  */
 static void draw_box(GfxSurface *surface, const GuiRegion *visible, RECT client, uint32_t hwnd,
                      const GuiWindow *window, const GuiDc *dc, User32Fill fill, bool whole)
@@ -194,23 +239,27 @@ static void draw_box(GfxSurface *surface, const GuiRegion *visible, RECT client,
     RECT format = format_rect(window, &face);
     int32_t x = client.left + format.left;
     int32_t y = client.top + format.top;
-    uint32_t start = selection_start(window);
-    uint32_t end = selection_end(window);
+    const char *text = edit_text(window);
+    uint32_t first = first_shown(window);
+    uint32_t past = first + gui_line_takes(&face, text + first, text_length(window) - first,
+                                           format.right - format.left);
+    uint32_t start = selection_start(window) > first ? selection_start(window) : first;
+    uint32_t end = selection_end(window) < past ? selection_end(window) : past;
 
     if (whole) {
         if (!fill.hollow) {
             gui_paint_fill(surface, visible, client, fill.color);
         }
         user32_edit_draw_border(surface, visible, window, client);
-        gui_paint_text(surface, visible, x, y, &face, edit_text(window), text_length(window),
+        gui_paint_text(surface, visible, x, y, &face, text + first, past - first,
                        user32_edit_text_colour(window, dc), user32_edit_text_back(dc));
     }
-    if (selection_shows(hwnd, window)) {
+    if (selection_shows(hwnd, window) && start < end) {
         GfxColor highlight = gui_system_color(GUI_COLOR_HIGHLIGHT);
 
         gui_paint_text(surface, visible, client.left + character_x(window, &face, start), y, &face,
-                       edit_text(window) + start, end - start,
-                       gui_system_color(GUI_COLOR_HIGHLIGHTTEXT), &highlight);
+                       text + start, end - start, gui_system_color(GUI_COLOR_HIGHLIGHTTEXT),
+                       &highlight);
     }
 }
 
@@ -325,15 +374,24 @@ static void paint(const GuiCall *call, uint32_t hwnd)
     }
 }
 
-/* A change to the text, told as Windows 95 tells it. */
+/* A change to the text, told as Windows 95 tells it, with the caret in view. */
 static void changed(const GuiCall *call, uint32_t hwnd)
 {
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL) {
+        (void) scroll_to_caret(window);
+    }
     notify(call, hwnd, EN_UPDATE);
     redraw_now(call, hwnd);
     notify(call, hwnd, EN_CHANGE);
 }
 
-/* The caret moved with nothing selected any more; the highlight goes if there was one. */
+/*
+ * The caret moved with nothing selected any more. The box is drawn again if
+ * something was, or if the text scrolled, after one ask for its colours
+ * (PROVISIONAL: Q97EDIT read the places, not the messages).
+ */
 static void place_caret(const GuiCall *call, uint32_t hwnd, uint32_t index)
 {
     GuiWindow *window = user32_window(hwnd);
@@ -347,7 +405,7 @@ static void place_caret(const GuiCall *call, uint32_t hwnd, uint32_t index)
     window->edit_anchor = index;
     window->edit_caret = index;
     window->edit_typing = false;
-    if (had_selection) {
+    if (scroll_to_caret(window) || had_selection) {
         redraw_now(call, hwnd);
     } else if (focused(hwnd)) {
         caret_to(hwnd, window, index);
@@ -380,25 +438,46 @@ static bool delete_range(GuiWindow *window, uint32_t from, uint32_t to)
 }
 
 /*
- * Whether the text with @p character in place of the selection is within
- * the limit and still fits in the line, as a box without ES_AUTOHSCROLL
- * keeps it.
+ * How many of these characters there is room for in place of the selection:
+ * within the limit, and in a box without ES_AUTOHSCROLL as many as still fit
+ * in the line.
  */
-static bool room_for(const GuiWindow *window, char character)
+static uint32_t room_for(const GuiWindow *window, const char *bytes, uint32_t count)
 {
+    const char *text = edit_text(window);
+    uint32_t length = text_length(window);
     uint32_t start = selection_start(window);
     uint32_t end = selection_end(window);
-    uint32_t length = text_length(window) - (end - start);
+    uint32_t kept = length - (end - start);
+    uint32_t most = window->edit_limit != 0 && window->edit_limit < GUI_EDIT_TEXT_MOST
+                        ? window->edit_limit
+                        : GUI_EDIT_TEXT_MOST;
+
+    if (kept >= most) {
+        return 0;
+    }
+    if (count > most - kept) {
+        count = most - kept;
+    }
+    if ((window->style & ES_AUTOHSCROLL) != 0) {
+        return count;
+    }
+
     GfxFace face = user32_window_face(window);
     RECT format = format_rect(window, &face);
-    const char *text = edit_text(window);
-    int32_t extent = gfx_text_width(&face, text, start, NULL) +
-                     gfx_face_advance(&face, (uint8_t) character) +
-                     gfx_text_width(&face, text + end, text_length(window) - end, NULL);
+    int32_t room = format.right - format.left - gfx_text_width(&face, text, start, NULL) -
+                   gfx_text_width(&face, text + end, length - end, NULL);
+    uint32_t taken = 0;
 
-    return length + 1 <= GUI_EDIT_TEXT_MOST &&
-           (window->edit_limit == 0 || length + 1 <= window->edit_limit) &&
-           extent <= format.right - format.left;
+    while (taken < count) {
+        room -= gfx_face_advance(&face, (uint8_t) bytes[taken]);
+        if (room < 0) {
+            break;
+        }
+        taken++;
+    }
+
+    return taken;
 }
 
 static bool key_down(uint32_t vk)
@@ -470,23 +549,25 @@ static void paste(const GuiCall *call, uint32_t hwnd)
     }
 
     bool any = delete_range(window, 0, 0);
+    uint32_t count = 0;
 
     if (!any) {
         remember(window, false);
     }
-    for (uint32_t index = 0; index < length && bytes[index] != '\r' && bytes[index] != '\n' &&
-                             room_for(window, bytes[index]);
-         index++) {
-        uint32_t length_now = text_length(window);
-        char *text = gui_window_text_resize(windows_of(), window, length_now + 1);
+    while (count < length && bytes[count] != '\r' && bytes[count] != '\n') {
+        count++;
+    }
+    count = room_for(window, bytes, count);
 
-        if (text == NULL) {
-            break;
-        }
-        memmove(text + window->edit_caret + 1, text + window->edit_caret,
+    uint32_t length_now = text_length(window);
+    char *text =
+        count != 0 ? gui_window_text_resize(windows_of(), window, length_now + count) : NULL;
+
+    if (text != NULL) {
+        memmove(text + window->edit_caret + count, text + window->edit_caret,
                 length_now - window->edit_caret + 1);
-        text[window->edit_caret] = bytes[index];
-        window->edit_caret++;
+        memcpy(text + window->edit_caret, bytes, count);
+        window->edit_caret += count;
         window->edit_anchor = window->edit_caret;
         any = true;
     }
@@ -525,7 +606,10 @@ static uint32_t on_char(const GuiCall *call, uint32_t hwnd, uint32_t character)
     default:
         break;
     }
-    if (character < 0x20U || character == 0x7FU || !room_for(window, (char) character)) {
+
+    char typed = (char) character;
+
+    if (character < 0x20U || character == 0x7FU || room_for(window, &typed, 1) == 0) {
         return 0;
     }
 
@@ -543,7 +627,7 @@ static uint32_t on_char(const GuiCall *call, uint32_t hwnd, uint32_t character)
     }
     memmove(text + window->edit_caret + 1, text + window->edit_caret,
             length - window->edit_caret + 1);
-    text[window->edit_caret] = (char) character;
+    text[window->edit_caret] = typed;
     window->edit_caret++;
     window->edit_anchor = window->edit_caret;
     window->edit_typing = true;
@@ -633,8 +717,11 @@ static uint32_t on_set_font(uint32_t hwnd, uint32_t font, bool redraw)
 {
     user32_set_window_font(hwnd, font, redraw);
 
-    const GuiWindow *window = user32_window(hwnd);
+    GuiWindow *window = user32_window(hwnd);
 
+    if (window != NULL) {
+        (void) scroll_to_caret(window);
+    }
     if (window != NULL && focused(hwnd)) {
         GfxFace face = user32_window_face(window);
 
@@ -663,28 +750,48 @@ static uint32_t on_get_rect(uint32_t hwnd, uint32_t lparam)
     return 0;
 }
 
-/*
- * The character boundary nearest to @p x: a click past the middle of a
- * character's advance goes after it (Q16EDIT, click). A click on the middle
- * pixel of an odd advance stays before it, as Wine's EDIT_CharFromPos has it;
- * PROVISIONAL: no measured click falls there.
- */
+/* The character boundary that @p x stands for, a click's and EM_CHARFROMPOS's alike. */
 static uint32_t index_at(const GuiWindow *window, int32_t x)
 {
     GfxFace face = user32_window_face(window);
-    int32_t left = format_rect(window, &face).left;
-    uint32_t length = text_length(window);
+    uint32_t first = first_shown(window);
 
-    for (uint32_t index = 0; index < length; index++) {
-        int32_t advance = gfx_face_advance(&face, (uint8_t) edit_text(window)[index]);
+    return first + gui_line_index_at(&face, edit_text(window) + first, text_length(window) - first,
+                                     x - format_rect(window, &face).left);
+}
 
-        if (x - left < advance / 2 + (advance & 1)) {
-            return index;
-        }
-        left += advance;
+/*
+ * EM_POSFROMCHAR: a character's left edge, left of the client for one before
+ * the first shown (Q97EDIT, p0: down to -105), -1 for one that the text does
+ * not have (Q97EDIT, focus). The place down is 0 in a one-line box, as Win32
+ * documents it (PROVISIONAL: no trace printed it).
+ */
+static uint32_t on_position_of(uint32_t hwnd, uint32_t index)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL || index >= text_length(window)) {
+        return UINT32_MAX;
     }
 
-    return length;
+    GfxFace face = user32_window_face(window);
+
+    return (uint32_t) character_x(window, &face, index) & 0xFFFFU;
+}
+
+/* EM_CHARFROMPOS (Q97EDIT, cf); -1 outside the client, as Win32 documents it (PROVISIONAL). */
+static uint32_t on_character_at(uint32_t hwnd, uint32_t lparam)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    int32_t x = (int16_t) (lparam & 0xFFFFU);
+    int32_t y = (int16_t) (lparam >> 16);
+
+    if (window == NULL || x < 0 || y < 0 || x >= window->client.right - window->client.left ||
+        y >= window->client.bottom - window->client.top) {
+        return UINT32_MAX;
+    }
+
+    return index_at(window, x);
 }
 
 /*
@@ -721,7 +828,7 @@ static uint32_t character_under(const GuiWindow *window, int32_t x)
     int32_t left = format_rect(window, &face).left;
     uint32_t length = text_length(window);
 
-    for (uint32_t index = 0; index < length; index++) {
+    for (uint32_t index = first_shown(window); index < length; index++) {
         left += gfx_face_advance(&face, (uint8_t) edit_text(window)[index]);
         if (x < left) {
             return index;
@@ -905,6 +1012,11 @@ static uint32_t on_set_selection(const GuiCall *call, uint32_t hwnd, uint32_t st
     window->edit_anchor = anchor;
     window->edit_caret = caret;
     window->edit_typing = false;
+    /* It scrolls the caret into view (Q97EDIT, setsel), and then all of the box is drawn. */
+    if (scroll_to_caret(window)) {
+        redraw_now(call, hwnd);
+        return TRUE;
+    }
     if (!changed || (!focused(hwnd) && (window->style & ES_NOHIDESEL) == 0)) {
         return TRUE;
     }
@@ -935,10 +1047,22 @@ static uint32_t on_set_selection(const GuiCall *call, uint32_t hwnd, uint32_t st
     return TRUE;
 }
 
+/* EM_SCROLLCARET: nothing after an EM_SETSEL, which has done it already (Q97EDIT, scroll). */
+static uint32_t on_scroll_caret(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL && scroll_to_caret(window)) {
+        redraw_now(call, hwnd);
+    }
+
+    return TRUE;
+}
+
 /*
- * New text starts with the caret at its start and is told as a change, but
- * is drawn only from the next WM_PAINT, and the caret moves only then
- * (Q16EDIT, settext).
+ * New text starts with the caret at its start, shown from there (Q97EDIT,
+ * settext), and is told as a change, but is drawn only from the next
+ * WM_PAINT, and the caret moves only then (Q16EDIT, settext).
  */
 static uint32_t on_set_text(const GuiCall *call, uint32_t hwnd, uint32_t wparam, uint32_t lparam)
 {
@@ -952,6 +1076,7 @@ static uint32_t on_set_text(const GuiCall *call, uint32_t hwnd, uint32_t wparam,
 
     window->edit_anchor = 0;
     window->edit_caret = 0;
+    window->edit_first = 0;
     window->edit_can_undo = false;
     window->edit_typing = false;
     /* A combo box's edit tells its box nothing of text the box set (Q33COMBO, cb_sel). */
@@ -1037,6 +1162,7 @@ static uint32_t undo(const GuiCall *call, uint32_t hwnd)
     window->edit_undo_run = after;
     window->edit_anchor = 0;
     window->edit_caret = 0;
+    window->edit_first = 0;
     window->edit_typing = false;
     notify(call, hwnd, EN_UPDATE);
     notify(call, hwnd, EN_CHANGE);
@@ -1278,6 +1404,15 @@ uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
         return on_get_selection(hwnd, wparam, lparam);
     case EM_SETSEL:
         return on_set_selection(call, hwnd, wparam, lparam);
+    case EM_SCROLLCARET:
+        return on_scroll_caret(call, hwnd);
+    /* A one-line box answers with a character, not a line (Q97EDIT, fv). */
+    case EM_GETFIRSTVISIBLELINE:
+        return window != NULL ? first_shown(window) : 0;
+    case EM_POSFROMCHAR:
+        return on_position_of(hwnd, wparam);
+    case EM_CHARFROMPOS:
+        return on_character_at(hwnd, lparam);
     case WM_SETTEXT:
         return on_set_text(call, hwnd, wparam, lparam);
     /* The Calculator copies its display through a hidden box with WM_CUT. */

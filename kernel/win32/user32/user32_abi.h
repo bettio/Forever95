@@ -682,6 +682,8 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define EM_EMPTYUNDOBUFFER 0x00CDU
 #define EM_GETFIRSTVISIBLELINE 0x00CEU
 #define EM_GETLIMITTEXT 0x00D5U
+#define EM_POSFROMCHAR 0x00D6U
+#define EM_CHARFROMPOS 0x00D7U
 
 /* An edit control's styles. */
 #define ES_CENTER 0x00000001U
