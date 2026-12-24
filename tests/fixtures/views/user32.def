@@ -57,3 +57,6 @@ IsWindow@4
 PostMessageA@16
 PaintDesktop@4
 SystemParametersInfoA@16
+SetCursor@4
+GetCursor@0
+mouse_event@20

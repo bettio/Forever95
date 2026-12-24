@@ -24544,6 +24544,28 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The pointer off a window's sizing edge onto a view: the arrow comes back
+    # over a list, the task band's buttons and a header, whose own dividers show
+    # the pointer that moves them.
+    forever95_add_qemu_test(
+        NAME gui.views_cursor
+        APP "${views_check_program}"
+        ARGS /cursor
+        LABELS "gui;input"
+        EXPECT
+            "TEST_BEGIN: gui.views_cursor"
+            "CHECK: views_cursor_list PASS"
+            "CHECK: views_cursor_tabs PASS"
+            "CHECK: views_cursor_header PASS"
+            "CHECK: views_cursor_divider PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # ToolbarWindow32 as Explorer's (SHOTSW5, SHOTSW14): twenty entries laid out
     # to 539, states read back, a click's command, and a tip asked of the
     # parent and shown below the pointer (ADR-219).

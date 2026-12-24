@@ -35,6 +35,9 @@
 #define WM_ERASEBKGND 0x0014U
 #define WM_LBUTTONDBLCLK 0x0203U
 #define WM_MOUSEMOVE 0x0200U
+#define WM_SETCURSOR 0x0020U
+#define HTCLIENT 1
+#define IDC_SIZEWE MAKEINTRESOURCEA(32644)
 #define WM_LBUTTONUP 0x0202U
 #define WM_CAPTURECHANGED 0x0215U
 #define DT_SINGLELINE 0x0020U
@@ -340,6 +343,22 @@ static LRESULT WINAPI header_procedure(HWND window, UINT message, WPARAM wparam,
         }
         SetCapture(window);
         return 0;
+    }
+    /*
+     * Its class has no cursor (Q48CCA), so that it can show where a press would
+     * move a divider (STAND-IN until COMCTL32's own pointer for that is drawn:
+     * USER32's horizontal arrows).
+     */
+    case WM_SETCURSOR: {
+        POINT pointer;
+
+        if (LOWORD(lparam) != HTCLIENT) {
+            return DefWindowProcA(window, message, wparam, lparam);
+        }
+        GetCursorPos(&pointer);
+        ScreenToClient(window, &pointer);
+        SetCursor(LoadCursorA(0, divider_at(header, pointer.x) >= 0 ? IDC_SIZEWE : IDC_ARROW));
+        return TRUE;
     }
     case WM_MOUSEMOVE:
         if (header->tracking >= 0) {

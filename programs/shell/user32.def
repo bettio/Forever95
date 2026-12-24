@@ -95,3 +95,4 @@ PaintDesktop@4
 IsWindow@4
 SendNotifyMessageA@16
 CopyImage@20
+SetCursor@4

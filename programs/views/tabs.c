@@ -336,6 +336,7 @@ BOOL views_register_tabs(HINSTANCE instance)
     tab_class.lpfnWndProc = tab_procedure;
     tab_class.cbWndExtra = 4;
     tab_class.hInstance = instance;
+    tab_class.hCursor = LoadCursorA(0, IDC_ARROW);
     tab_class.lpszClassName = "SysTabControl32";
 
     return RegisterClassA(&tab_class) != 0;

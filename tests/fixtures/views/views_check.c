@@ -31,6 +31,12 @@
 #define DESKTOP_STYLE 0x52002A40UL
 #define ITEMS 100
 #define GW_CHILD 5
+#define MOUSEEVENTF_MOVE 0x0001UL
+#define MOUSEEVENTF_LEFTDOWN 0x0002UL
+#define MOUSEEVENTF_LEFTUP 0x0004UL
+#define MOUSEEVENTF_ABSOLUTE 0x8000UL
+#define IDC_SIZEWE MAKEINTRESOURCEA(32644)
+#define IDC_SIZENS MAKEINTRESOURCEA(32645)
 #define WM_RBUTTONDOWN 0x0204U
 #define WM_RBUTTONUP 0x0205U
 #define MK_CONTROL 0x0008U
@@ -40,6 +46,9 @@
 /* A 312x271 client inside its scroll bar, as N13's (SV4:113): four icons a row. */
 #define WIDTH 328
 #define HEIGHT 271
+
+__declspec(dllimport) void WINAPI mouse_event(DWORD dwFlags, DWORD dx, DWORD dy, DWORD dwData,
+                                              DWORD dwExtraInfo);
 
 /* The header's notices the frame heard: each code's count, and the last one's item. */
 static int heard_click;
@@ -720,6 +729,76 @@ static void tabs_check(HINSTANCE instance, HWND frame)
     ExitProcess(APP_CHECKS_STATUS(checks));
 }
 
+/* The window that has the pointer at (x, y) takes it, as from the mouse itself. */
+static void point_at(int x, int y)
+{
+    MSG message;
+
+    mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE, ((DWORD) x * 65536UL + 32768UL) / 640UL,
+                ((DWORD) y * 65536UL + 32768UL) / 480UL, 0, 0);
+    while (PeekMessageA(&message, 0, 0, 0, PM_REMOVE)) {
+        DispatchMessageA(&message);
+    }
+}
+
+/*
+ * The arrow comes back when the pointer goes from its window's edge, where it
+ * is a sizing one, onto a list, the task band's buttons or a header; between
+ * two columns of the header it shows that a press there moves them.
+ */
+static void cursor_check(HINSTANCE instance, HWND frame)
+{
+    static const char *const classes[3] = {"SysListView32", "SysTabControl32", "SysHeader32"};
+    static const unsigned long found[3] = {APP_VIEWS_CURSOR_LIST, APP_VIEWS_CURSOR_TABS,
+                                           APP_VIEWS_CURSOR_HEADER};
+    const HCURSOR arrow = LoadCursorA(0, IDC_ARROW);
+    const HCURSOR sizing = LoadCursorA(0, IDC_SIZENS);
+    unsigned long checks = 0;
+    HWND sized = CreateWindowExA(0, "ViewsCheck", "sized", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100,
+                                 100, 300, 200, 0, 0, instance, 0);
+    RECT edges;
+    RECT client;
+    HD_ITEM column;
+
+    GetWindowRect(sized, &edges);
+    GetClientRect(sized, &client);
+    for (int index = 0; index < 3; index++) {
+        HWND view = CreateWindowExA(0, classes[index], "", WS_CHILD | WS_VISIBLE, 0, 0,
+                                    client.right, client.bottom, sized, (HMENU) 5, instance, 0);
+
+        if (index == 2) {
+            column.mask = HDI_TEXT | HDI_WIDTH | HDI_FORMAT;
+            column.cxy = 100;
+            column.pszText = "Name";
+            column.cchTextMax = 0;
+            column.fmt = HDF_STRING | HDF_LEFT;
+            column.lParam = 0;
+            SendMessageA(view, HDM_INSERTITEMA, 0, (LPARAM) &column);
+        }
+        point_at(150, edges.bottom - 2);
+        BOOL was_sizing = GetCursor() == sizing;
+
+        point_at(150, edges.bottom - 60);
+        if (view != 0 && was_sizing && GetCursor() == arrow) {
+            checks |= found[index];
+        }
+        if (index == 2) {
+            POINT divider = {100, 20};
+
+            ClientToScreen(view, &divider);
+            point_at(divider.x, divider.y);
+            if (GetCursor() == LoadCursorA(0, IDC_SIZEWE)) {
+                checks |= APP_VIEWS_CURSOR_DIVIDER;
+            }
+        }
+        DestroyWindow(view);
+    }
+
+    DestroyWindow(sized);
+    DestroyWindow(frame);
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}
+
 static void status_check(HINSTANCE instance, HWND frame)
 {
     unsigned long checks = 0;
@@ -1271,6 +1350,9 @@ void WinMainCRTStartup(void)
     }
     if (has_word("/threads")) {
         threads_check();
+    }
+    if (has_word("/cursor")) {
+        cursor_check(instance, frame);
     }
     if (has_word("/status")) {
         status_check(instance, frame);

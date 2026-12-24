@@ -90,3 +90,4 @@ PtInRect@12
 FrameRect@12
 PaintDesktop@4
 SystemParametersInfoA@16
+SetCursor@4

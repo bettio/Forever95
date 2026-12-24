@@ -1961,6 +1961,7 @@ BOOL views_register_lists(HINSTANCE instance)
     list_class.lpfnWndProc = list_procedure;
     list_class.cbWndExtra = 4;
     list_class.hInstance = instance;
+    list_class.hCursor = LoadCursorA(0, IDC_ARROW);
     list_class.lpszClassName = "SysListView32";
 
     return RegisterClassA(&list_class) != 0;

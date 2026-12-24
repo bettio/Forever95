@@ -290,6 +290,7 @@
 #define GUI_VIEWS_ARRANGE_SUITE "gui.views_arrange"
 #define GUI_VIEWS_THREADS_SUITE "gui.views_threads"
 #define GUI_VIEWS_STATUS_SUITE "gui.views_status"
+#define GUI_VIEWS_CURSOR_SUITE "gui.views_cursor"
 #define GUI_VIEWS_TOOLBAR_SUITE "gui.views_toolbar"
 #define GUI_VIEWS_ACROSS_SUITE "gui.views_across"
 #define GUI_VIEWS_WHEEL_SUITE "gui.views_wheel"
@@ -8479,6 +8480,19 @@ static void run_views_status_checks(const SuiteContext *context)
 
     run_self_checking_application(context, status_checks,
                                   sizeof(status_checks) / sizeof(status_checks[0]));
+}
+
+static void run_views_cursor_checks(const SuiteContext *context)
+{
+    static const AppCheck cursor_checks[] = {
+        {"views_cursor_list", APP_VIEWS_CURSOR_LIST},
+        {"views_cursor_tabs", APP_VIEWS_CURSOR_TABS},
+        {"views_cursor_header", APP_VIEWS_CURSOR_HEADER},
+        {"views_cursor_divider", APP_VIEWS_CURSOR_DIVIDER},
+    };
+
+    run_self_checking_application(context, cursor_checks,
+                                  sizeof(cursor_checks) / sizeof(cursor_checks[0]));
 }
 
 static void run_views_toolbar_checks(const SuiteContext *context)
@@ -16728,6 +16742,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_views_threads_checks(context);
     } else if (strcmp(name, GUI_VIEWS_STATUS_SUITE) == 0) {
         run_views_status_checks(context);
+    } else if (strcmp(name, GUI_VIEWS_CURSOR_SUITE) == 0) {
+        run_views_cursor_checks(context);
     } else if (strcmp(name, GUI_VIEWS_TOOLBAR_SUITE) == 0) {
         run_views_toolbar_checks(context);
     } else if (strcmp(name, GUI_VIEWS_TABS_SUITE) == 0) {
