@@ -9,10 +9,11 @@
  */
 
 /*
- * What init shows while Forever95 starts (ADR-800): a small window in the
- * middle of the screen with the ribbon, the step init is at, and a bar of the
- * steps that are done. It stands for the messages in init's console, which a
- * boot shows when its command line asks for them, and which Esc opens here.
+ * What init shows while Forever95 starts, and again while it shuts down
+ * (ADR-800): a small window in the middle of the screen with the ribbon, the
+ * step init is at, and a bar of the steps that are done. It stands for the
+ * messages in init's console, which a boot shows when its command line asks
+ * for them, and which Esc opens here.
  *
  * Init's own thread waits inside the kernel for a disk or for the shell, so
  * the window has a thread to itself, and init only posts to it: a window that
@@ -38,6 +39,8 @@
 
 #define WINDOW_CLASS "Forever95Boot"
 #define WINDOW_READY_MILLISECONDS 5000U
+#define SETTLE_TRIES 100
+#define SETTLE_TRY_MS 10U
 
 /* The client area: the ribbon and the name on white, then the step and the bar. */
 #define CLIENT_WIDTH 394
@@ -124,6 +127,9 @@ static struct
     char line[INIT_LINE_SIZE];
     DWORD begun;
     DWORD total;
+    /* How often init changed it, and how many of the changes have been painted. */
+    DWORD changes;
+    DWORD painted;
 } shown;
 
 /* The window as init's thread posts to it: 0 once it is closed, or never made. */
@@ -222,11 +228,13 @@ static void paint(HWND window)
     HDC dc = calls.BeginPaint(window, &paint_info);
     DWORD begun;
     DWORD total;
+    DWORD changes;
 
     EnterCriticalSection(&shown_lock);
     text_copy(line, shown.line, sizeof(line));
     begun = shown.begun;
     total = shown.total;
+    changes = shown.changes;
     LeaveCriticalSection(&shown_lock);
 
     fill(dc, 0, BAND_HEIGHT, CLIENT_WIDTH, CLIENT_HEIGHT, calls.GetSysColorBrush(COLOR_3DFACE));
@@ -241,6 +249,9 @@ static void paint(HWND window)
     /* The step that has begun is not done. */
     paint_bar(dc, begun != 0 ? begun - 1 : 0, total);
     calls.EndPaint(window, &paint_info);
+    EnterCriticalSection(&shown_lock);
+    shown.painted = changes;
+    LeaveCriticalSection(&shown_lock);
 }
 
 static void show_changes(HWND window)
@@ -431,6 +442,7 @@ static void change_line(const char *line, DWORD steps, BOOL timed)
     EnterCriticalSection(&shown_lock);
     text_copy(shown.line, line, sizeof(shown.line));
     shown.begun += steps;
+    shown.changes++;
     LeaveCriticalSection(&shown_lock);
     calls.PostMessageA(window, WM_BOOT_CHANGED, timed, 0);
 }
@@ -462,5 +474,23 @@ void progress_leave(BOOL shell_is_up)
     boot_window = 0;
     if (window != 0) {
         calls.PostMessageA(window, shell_is_up ? WM_BOOT_CLOSE : WM_BOOT_LEAVE, 0, 0);
+    }
+}
+
+static BOOL settled(void)
+{
+    BOOL all;
+
+    EnterCriticalSection(&shown_lock);
+    all = shown.painted == shown.changes;
+    LeaveCriticalSection(&shown_lock);
+
+    return all;
+}
+
+void progress_settle(void)
+{
+    for (int tries = 0; tries < SETTLE_TRIES && boot_window != 0 && !settled(); tries++) {
+        Sleep(SETTLE_TRY_MS);
     }
 }

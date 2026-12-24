@@ -184,6 +184,7 @@ void unmount_drives(void)
             continue;
         }
         mounted[letter - 'A'] = FALSE;
+        show_drive(letter, "Writing drive ", "", progress_line);
 
         DWORD error = init_unmount(letter);
 

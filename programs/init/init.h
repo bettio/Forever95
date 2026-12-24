@@ -257,6 +257,11 @@ HWND progress_window(void);
 void progress_leave(BOOL shell_is_up);
 
 /**
+ * @brief Wait, a second at most, until the window shows the line it has
+ */
+void progress_settle(void);
+
+/**
  * @brief Ask, in a dialog box over the console's window, about a drive init could not mount
  *
  * @return 'R' to try it again, 'C' to go on without it, 'S' to shut down, or 0

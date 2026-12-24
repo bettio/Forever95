@@ -41,6 +41,8 @@
 
 /* The boot window's steps: the drives, the settings, the screen and the shell. */
 #define BOOT_STEPS 4U
+/* A shut down's: the settings, the drives and the end; a session's end comes before. */
+#define SHUT_DOWN_STEPS 3U
 
 /* An answer to the question, from the keyboard or from STDIN.TXT. */
 #define ANSWER_RESTART 'R'
@@ -161,7 +163,11 @@ static void session_sounds(void)
 static void exit_sound(void)
 {
     static char command_line[] = "MMTASK.EXE /exit";
-    HANDLE helper = start_mmtask(command_line);
+    HANDLE helper;
+
+    progress_open(SHUT_DOWN_STEPS + 1U);
+    progress_step("Ending your session");
+    helper = start_mmtask(command_line);
 
     if (helper != 0) {
         if (WaitForSingleObject(helper, EXIT_SOUND_MILLISECONDS) == WAIT_TIMEOUT) {
@@ -471,10 +477,18 @@ static void leave_dos_mark(void)
 static void shut_down(BOOL restart)
 {
     init_log_write_text("shutting down");
+    if (progress_window() == 0) {
+        progress_open(SHUT_DOWN_STEPS);
+    }
+    progress_step("Saving your settings");
     notice_drives();
     keep_shut_down();
+    progress_step("Writing the drives");
     unmount_drives();
-    if (!restart) {
+    if (restart) {
+        progress_step("Restarting your computer");
+        progress_settle();
+    } else {
         farewell_show();
     }
     init_end_others();

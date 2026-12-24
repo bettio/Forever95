@@ -23336,6 +23336,89 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "PANIC:")
 
+    # A session's end shows the window again, while the exit sound plays, the
+    # drives are written and the machine restarts. In MMTASK.EXE's place, which
+    # init waits for then, a program that looks for it.
+    forever95_build_pe_fixture(
+        NAME app_boot_window_end
+        GUI
+        SOURCE app_boot_window.c
+        DEF kernel32_boot_window.def
+        LIBRARIES user32_boot_window.def gdi32_boot_window.def
+        DEFINES AS_MMTASK
+        PROFILE minimal
+        OUT_VARIABLE boot_window_end_fixture)
+    set(boot_window_end_program "${CMAKE_BINARY_DIR}/tests/init/end/MMTASK.EXE")
+    add_custom_command(
+        OUTPUT "${boot_window_end_program}"
+        COMMAND ${CMAKE_COMMAND} -E copy "${boot_window_end_fixture}" "${boot_window_end_program}"
+        DEPENDS "${boot_window_end_fixture}"
+        COMMENT "Naming the program that looks for the window at the end MMTASK.EXE"
+        VERBATIM)
+    add_custom_target(boot_window_end_program ALL DEPENDS "${boot_window_end_program}")
+    forever95_add_qemu_test(
+        NAME runtime.boot_window_ending
+        KERNEL forever95.elf
+        INIT
+        BOOT_WINDOW
+        SHELL "${boot_window_shell}"
+        SHELL_ARGS "r"
+        CONSOLE_VIEW
+        LIBRARIES "${boot_window_end_program}"
+        SCREENDUMP "215bc9bcd8fa3389c656e41eabb2ea14365f39aedf8cb95ea0dce45e88d1842b"
+        SCREENDUMP_AT "APP_STDOUT: BOOTWIN: shown at the end"
+        DONE_MARKER "APP_STDOUT: BOOTWIN: shown at the end"
+        LABELS "runtime;gui;process"
+        TIMEOUT 30
+        EXPECT
+            "INIT: the session ended to restart"
+        REJECT
+            "BOOT_FAILED:"
+            "PANIC:")
+    forever95_add_runtime_test(
+        NAME runtime.boot_window_restart
+        INIT
+        BOOT_WINDOW
+        SHELL "${boot_window_shell}"
+        SHELL_ARGS "r"
+        CONSOLE_VIEW
+        LIBRARIES "${boot_window_end_program}"
+        GUEST_TIME
+        LABELS "runtime;gui;process"
+        TIMEOUT 30
+        EXPECT
+            "APP_STDOUT: BOOTWIN: shown at the end"
+            "INIT: shutting down"
+            "APP_EXIT: 0"
+            "RUN: restart"
+            "RUN: done"
+        REJECT
+            "had not ended in time"
+            "APP: fault"
+            "PANIC:")
+
+    # One that ends to shut down: the last screen is over the window.
+    forever95_add_qemu_test(
+        NAME runtime.boot_window_shut_down
+        KERNEL forever95.elf
+        INIT
+        BOOT_WINDOW
+        SHELL "${boot_window_shell}"
+        SHELL_ARGS "d"
+        CONSOLE_VIEW
+        SCREENDUMP "87fb8121c1a71a82adf4e3c0d7c0772d25d50ec2a21f8b1068db040b8bc2d5d6"
+        SCREENDUMP_AT "RUN: done"
+        DONE_MARKER "RUN: done"
+        LABELS "runtime;gui;process"
+        TIMEOUT 30
+        EXPECT
+            "INIT: the session ended to shut down"
+            "INIT: shutting down"
+            "APP_EXIT: 0"
+        REJECT
+            "BOOT_FAILED:"
+            "PANIC:")
+
     # T8b (ADR-183): with a window system, init asks about a drive it could
     # not mount in a dialog box over its console window, Retry, Continue or
     # Shut down, here answered by their keys: R fails again, C goes on, and

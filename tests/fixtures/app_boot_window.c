@@ -21,10 +21,14 @@
  *   b  is busy for longer than init waits: the window says that the step takes
  *      a while and stays, until this shows a window of its own
  *   e  ends at once with code 3, as a shell that fails
+ *   d  ends the session to shut down, r to restart
  *
  * With s and b it ends the session to shut down when all was as it should be,
  * and otherwise ends with one bit for each thing that was not. It is a windowed
  * program, so that it has no console and init waits for it.
+ *
+ * Built with AS_MMTASK it stands in for MMTASK.EXE, which init starts at a
+ * session's end and waits for: it finds the window there again, and says so.
  */
 
 #define FAIL_NOT_SHOWN 1
@@ -50,6 +54,7 @@
 #define WS_VISIBLE 0x10000000UL
 #define STD_OUTPUT_HANDLE ((unsigned long) -11)
 #define EWX_SHUTDOWN 1
+#define EWX_REBOOT 2
 
 #define TRY_MS 100
 /* Long enough for the window to have painted its last step, and for a picture of it. */
@@ -263,16 +268,46 @@ static void stay_busy(void)
     }
 }
 
+#ifdef AS_MMTASK
+static void stand_in(const char *command_line)
+{
+    /* MMTASK.EXE /exit, at the session's end, and /start at its beginning. */
+    while (command_line[0] != '\0' && command_line[0] != '/') {
+        command_line++;
+    }
+    if (command_line[0] == '/' && command_line[1] == 'e') {
+        Sleep(PAINTED_MS);
+        look_at_window();
+        if (failures == 0) {
+            SAY("BOOTWIN: shown at the end");
+        }
+        Sleep(PICTURE_MS);
+    }
+    ExitProcess(0);
+}
+#endif
+
 void mainCRTStartup(void)
 {
     const char *end = GetCommandLineA();
 
+#ifdef AS_MMTASK
+    stand_in(end);
+#endif
     while (end[0] != '\0' && end[1] != '\0') {
         end++;
     }
     switch (*end) {
     case 'e':
         ExitProcess(ENDED_CODE);
+    case 'd':
+        ExitWindowsEx(EWX_SHUTDOWN, 0);
+        Sleep(BUSY_MS);
+        break;
+    case 'r':
+        ExitWindowsEx(EWX_REBOOT, 0);
+        Sleep(BUSY_MS);
+        break;
     case 'b':
         look_at_window();
         stay_busy();
