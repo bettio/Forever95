@@ -239,6 +239,12 @@ function(forever95_build_boot_image)
         list(APPEND iso_inputs "${file}")
     endforeach()
 
+    # My Computer shows a disc by its label, which grub-mkrescue makes ISOIMAGE:
+    # a release's has a name.
+    set(label "")
+    if(IMAGE_PART_OF MATCHES "^release-")
+        set(label -- -volid FOREVER95)
+    endif()
     add_custom_command(
         OUTPUT "${iso_file}"
         COMMAND ${CMAKE_COMMAND} -E copy_if_different
@@ -250,7 +256,7 @@ function(forever95_build_boot_image)
         COMMAND ${CMAKE_COMMAND} -E make_directory "${iso_directory}"
         COMMAND ${CMAKE_COMMAND} -E env ${FOREVER95_TOOL_ENV}
                 "${FOREVER95_GRUB_MKRESCUE}" -d "${FOREVER95_GRUB_MODULE_DIR}"
-                -o "${iso_file}.new" "${iso_root}"
+                -o "${iso_file}.new" "${iso_root}" ${label}
         COMMAND ${CMAKE_COMMAND} -E rename "${iso_file}.new" "${iso_file}"
         DEPENDS ${iso_inputs}
         COMMENT "Building boot image for ${IMAGE_NAME}"
