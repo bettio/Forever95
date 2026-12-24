@@ -24713,6 +24713,42 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A hidden window moved, sized and shown by one SetWindowPos is told all
+    # of it, on the desktop and in a parent that clips its children or not.
+    forever95_build_pe_fixture(
+        NAME app_gui_shown_placed
+        SOURCE app_gui_shown_placed.c
+        DEF kernel32_shown_placed.def
+        LIBRARIES user32_shown_placed.def gdi32_shown_placed.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE shown_placed_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.shown_placed
+        ALSO_CPU 486
+        APP "${shown_placed_fixture}"
+        LABELS "gui"
+        EXPECT
+            "TEST_BEGIN: gui.shown_placed"
+            "CHECK: shown_top PASS"
+            "CHECK: shown_child PASS"
+            "CHECK: shown_clipped PASS"
+            "CHECK: shown_its_own PASS"
+            "CHECK: shown_moved PASS"
+            "CHECK: shown_in_place PASS"
+            "CHECK: shown_on_top PASS"
+            "CHECK: shown_active PASS"
+            "CHECK: shown_hidden PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # SHELL32's functions Windows 95 exports by ordinal only, imported by
     # their ordinals as TASKMAN and REGEDIT import them: PathSetDlgItemPath,
     # RegisterShellHook and SHFree (Q80SHL path, hook, shfree).

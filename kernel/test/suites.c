@@ -410,6 +410,7 @@
 #define GUI_ARRANGE_OWNERS_SUITE "gui.arrange_owners"
 #define GUI_OWNED_POPUPS_SUITE "gui.owned_popups"
 #define GUI_OWNER_CORNERS_SUITE "gui.owner_corners"
+#define GUI_SHOWN_PLACED_SUITE "gui.shown_placed"
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
 #define GUI_DRAW_SPEED_SUITE "gui.draw_speed"
 #define GUI_DRAW_SENT_SUITE "gui.draw_sent"
@@ -5167,6 +5168,21 @@ static void run_owner_corners_suite(const SuiteContext *context)
 
     run_self_checking_application(context, corners_checks,
                                   sizeof(corners_checks) / sizeof(corners_checks[0]));
+}
+
+/* A hidden window moved, sized and shown by one SetWindowPos: what it is told. */
+static void run_shown_placed_suite(const SuiteContext *context)
+{
+    static const AppCheck shown_checks[] = {
+        {"shown_top", APP_SHOWN_TOP},         {"shown_child", APP_SHOWN_CHILD},
+        {"shown_clipped", APP_SHOWN_CLIPPED}, {"shown_its_own", APP_SHOWN_ITS_OWN},
+        {"shown_moved", APP_SHOWN_MOVED},     {"shown_in_place", APP_SHOWN_IN_PLACE},
+        {"shown_on_top", APP_SHOWN_ON_TOP},   {"shown_active", APP_SHOWN_ACTIVE},
+        {"shown_hidden", APP_SHOWN_HIDDEN},
+    };
+
+    run_self_checking_application(context, shown_checks,
+                                  sizeof(shown_checks) / sizeof(shown_checks[0]));
 }
 
 static void report_count(const char *name, uint64_t value)
@@ -16179,6 +16195,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_owned_popups_suite(context);
     } else if (strcmp(name, GUI_OWNER_CORNERS_SUITE) == 0) {
         run_owner_corners_suite(context);
+    } else if (strcmp(name, GUI_SHOWN_PLACED_SUITE) == 0) {
+        run_shown_placed_suite(context);
     } else if (strcmp(name, GUI_DRAW_SPEED_SUITE) == 0) {
         (void) run_draw_speed_suite(context);
     } else if (strcmp(name, GUI_DRAW_SENT_SUITE) == 0) {

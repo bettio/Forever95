@@ -3283,6 +3283,17 @@
 #define APP_CORNERS_LIST 0x0002
 #define APP_CORNERS_COMBO 0x0004
 
+/* gui.shown_placed, one bit per check on a hidden window placed and shown by one call. */
+#define APP_SHOWN_TOP 0x0001
+#define APP_SHOWN_CHILD 0x0002
+#define APP_SHOWN_CLIPPED 0x0004
+#define APP_SHOWN_ITS_OWN 0x0008
+#define APP_SHOWN_MOVED 0x0010
+#define APP_SHOWN_IN_PLACE 0x0020
+#define APP_SHOWN_ON_TOP 0x0040
+#define APP_SHOWN_ACTIVE 0x0080
+#define APP_SHOWN_HIDDEN 0x0100
+
 /* gui.display_modes, one bit per check of the display settings program (ADR-405). */
 #define APP_MODES_LIST 0x0001
 #define APP_MODES_REFUSALS 0x0002

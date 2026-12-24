@@ -4280,7 +4280,7 @@ static void tell_child_activated(const GuiCall *call, const Placement *placement
 {
     GuiWindow *window = user32_window(placement->hwnd);
 
-    if (placement->kind != PlaceMove || window == NULL || !styled_child(window) ||
+    if (placement->kind == PlaceLower || window == NULL || !styled_child(window) ||
         (placement->flags & SWP_NOACTIVATE) != 0) {
         return;
     }
@@ -4311,18 +4311,27 @@ static void settle_move(Placement *placement)
         placement->moved || placement->sized || placement->raised || placement->reframed || lowers;
 }
 
+/* Whether a placement shows a window that did not show, or hides one that did. */
+static bool shows_or_hides(const Placement *placement)
+{
+    return placement->kind == PlaceShow || placement->kind == PlaceHide;
+}
+
+/*
+ * A window shown or hidden is asked all that one moved is, for the same
+ * call may move, size and frame it too (Q41MDIB, max_next: 0x8074), and is
+ * made whatever else changes.
+ */
 static void ask_placed(const GuiCall *call, Placement *placement)
 {
     placement->live = false;
-    if (placement->kind == PlaceMove) {
-        ask_move(call, placement);
-    } else if (placement->kind == PlaceRaise) {
+    if (placement->kind == PlaceRaise) {
         ask_raise(call, placement);
     } else if (placement->kind == PlaceLower) {
         ask_lower(call, placement);
     } else {
-        send_window_pos(call, placement->hwnd, WM_WINDOWPOSCHANGING, false, placement->flags);
-        placement->live = user32_window(placement->hwnd) != NULL;
+        ask_move(call, placement);
+        placement->live = shows_or_hides(placement) && user32_window(placement->hwnd) != NULL;
     }
 }
 
@@ -4714,13 +4723,51 @@ static void make_lower(const GuiCall *call, const Placement *placement, User32Re
     uncover_lowered(call, window, &before, repairs);
 }
 
+/* Whether a placement's arguments say where the window goes, or how large it is. */
+static bool places_anew(const Placement *placement)
+{
+    return (placement->flags & (SWP_NOMOVE | SWP_NOSIZE)) != (SWP_NOMOVE | SWP_NOSIZE);
+}
+
+/*
+ * A window put where its placement says, and its client where its procedure
+ * left it, its children with it; one neither placed anew nor framed again
+ * stays as it is.
+ */
+static void take_place(GuiWindow *window, const Placement *placement)
+{
+    RECT client = window->client;
+
+    if (!places_anew(placement) && !placement->reframed) {
+        return;
+    }
+    if (places_anew(placement)) {
+        window->window = placement->placed;
+    }
+    window->client = user32_client_of(window, window->window);
+    carry_children(window, window->client.left - client.left, window->client.top - client.top);
+    clip_update(window);
+}
+
+/* The same for one that does not show, and its place in the order, which it takes hidden too. */
+static void put_unseen(const GuiCall *call, GuiWindow *window, const Placement *placement,
+                       User32Repairs *repairs)
+{
+    take_place(window, placement);
+    if (placement->to_bottom) {
+        gui_window_lower(&user32_desktop()->windows, window);
+    } else if ((placement->flags & SWP_NOZORDER) == 0) {
+        raise_group(call, window, repairs);
+    }
+}
+
 /*
  * SWP_SHOWWINDOW and SWP_HIDEWINDOW: no WM_SHOWWINDOW and no change of the
  * foreground, unlike ShowWindow (Q19DRAW, swp_show and swp_hide). A window
  * shown has its frame and background drawn; one hidden has what it
- * uncovered repainted. A window shown is first put where the same call puts
- * it, and on top when it asks to be (Q36RGN ncpaint: o shown at a new place
- * each time, over m; PROVISIONAL: what it is told of the move is not).
+ * uncovered repainted. Where the same call puts it, in place and in order,
+ * it goes while it does not show: before it is shown (Q36RGN ncpaint: o
+ * shown at a new place each time, over m), and after it is hidden.
  */
 static void make_shown(const GuiCall *call, Placement *placement, User32Repairs *repairs)
 {
@@ -4730,58 +4777,52 @@ static void make_shown(const GuiCall *call, Placement *placement, User32Repairs 
         return;
     }
 
-    bool showing = placement->kind == PlaceShow;
-
-    if (showing && (placement->flags & (SWP_NOMOVE | SWP_NOSIZE)) != (SWP_NOMOVE | SWP_NOSIZE)) {
-        RECT old_client = window->client;
-
-        window->window = placement->placed;
-        window->client = user32_client_of(window, placement->placed);
-        carry_children(window, window->client.left - old_client.left,
-                       window->client.top - old_client.top);
-        clip_update(window);
-    }
-    if (showing && (placement->flags & SWP_NOZORDER) == 0 && window->parent == 0) {
-        raise_group(call, window, repairs);
-    }
+    put_unseen(call, window, placement, repairs);
     /*
      * A window SetWindowPos shows keeps what it covers as ShowWindow's does,
      * and gives it back as it is hidden: COMCTL32's tooltips come and go so
      * with nothing under them painted (Q49CCB tip1, Q50CCC tc_unhov).
      */
-    if (showing && !window->visible) {
+    if (!window->visible) {
         user32_save_bits(window);
+        user32_shell_tell_listed(HSHELL_WINDOWCREATED, window);
+    }
+    window->visible = true;
+    user32_invalidate(window, window->window, true, true);
+    /*
+     * A child shown under a parent not shown itself is only marked shown, as
+     * ShowWindow's is (Q51CCD ls_show: a list view's header shown inside the
+     * list view's WM_SHOWWINDOW draws nothing).
+     */
+    if (gui_window_shown(&user32_desktop()->windows, window)) {
+        draw_or_wait(call, placement, 1, false, paints_later(window), repairs);
+    }
+}
+
+static void make_hidden(const GuiCall *call, const Placement *placement, User32Repairs *repairs)
+{
+    GuiWindow *window = user32_window(placement->hwnd);
+
+    if (window == NULL) {
+        return;
     }
 
     GuiRegion seen;
-    bool hiding_shown = !showing && gui_window_shown(&user32_desktop()->windows, window);
+    RECT owed = window->window;
+    bool shown = gui_window_shown(&user32_desktop()->windows, window);
 
-    if (hiding_shown) {
+    if (shown) {
         user32_visible(window, window->window, &seen);
     }
-    if (showing != window->visible) {
-        user32_shell_tell_listed(showing ? HSHELL_WINDOWCREATED : HSHELL_WINDOWDESTROYED, window);
-    }
-    window->visible = showing;
     if (window->visible) {
-        user32_invalidate(window, window->window, true, true);
-        /*
-         * A child shown under a parent not shown itself is only marked
-         * shown, as ShowWindow's is (Q51CCD ls_show: a list view's header
-         * shown inside the list view's WM_SHOWWINDOW draws nothing).
-         */
-        if (!gui_window_shown(&user32_desktop()->windows, window)) {
-            return;
-        }
-        draw_or_wait(call, placement, 1, false, paints_later(window), repairs);
-    } else {
-        RECT owed = window->window;
-
-        if (hiding_shown) {
-            (void) user32_restore_bits(window, &seen, &owed);
-        }
-        user32_uncover_window_into(call, window, owed, repairs);
+        user32_shell_tell_listed(HSHELL_WINDOWDESTROYED, window);
     }
+    window->visible = false;
+    if (shown) {
+        (void) user32_restore_bits(window, &seen, &owed);
+    }
+    user32_uncover_window_into(call, window, owed, repairs);
+    put_unseen(call, window, placement, repairs);
 }
 
 /*
@@ -4839,7 +4880,7 @@ static void tell_placed(const GuiCall *call, const Placement *placement)
                               placement->flags | SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE, HWND_BOTTOM);
         return;
     }
-    if (placement->kind != PlaceMove) {
+    if (placement->kind == PlaceRaise) {
         send_window_pos(call, placement->hwnd, WM_WINDOWPOSCHANGED, true,
                         placement->flags | SWP_NOCLIENTSIZE | SWP_NOCLIENTMOVE);
         return;
@@ -4936,10 +4977,10 @@ static void put_in_place(Placement *placement)
 {
     GuiWindows *windows = &user32_desktop()->windows;
     GuiWindow *window = user32_window(placement->hwnd);
-    bool raises =
-        placement->kind == PlaceRaise || (placement->kind == PlaceMove && placement->raised);
+    bool raises = placement->kind == PlaceRaise || placement->raised;
     bool lowers = placement->kind == PlaceLower || placement->to_bottom;
-    bool placed_anew = (placement->flags & (SWP_NOMOVE | SWP_NOSIZE)) != (SWP_NOMOVE | SWP_NOSIZE);
+    bool only_ordered =
+        !places_anew(placement) && !placement->reframed && !shows_or_hides(placement);
 
     if (window == NULL) {
         placement->live = false;
@@ -4950,7 +4991,7 @@ static void put_in_place(Placement *placement)
                      ? gui_window_child_at(windows, gui_window_parent(windows, window), 0) == window
                      : lowers && !anything_below(windows, window);
 
-    if ((raises || lowers) && there && !placed_anew && !placement->reframed) {
+    if ((raises || lowers) && there && only_ordered) {
         placement->live = false;
         return;
     }
@@ -4958,12 +4999,8 @@ static void put_in_place(Placement *placement)
     RECT from = window->window;
 
     placement->client_from = window->client;
-    if (placed_anew || placement->reframed) {
-        window->window = placed_anew ? placement->placed : window->window;
-        window->client = user32_client_of(window, window->window);
-        carry_children(window, window->client.left - placement->client_from.left,
-                       window->client.top - placement->client_from.top);
-        clip_update(window);
+    take_place(window, placement);
+    if (places_anew(placement) || placement->reframed) {
         user32_saved_bits_placed(window, from);
     }
     if (raises) {
@@ -4971,7 +5008,7 @@ static void put_in_place(Placement *placement)
     } else if (lowers) {
         gui_window_lower(windows, window);
     }
-    if (placement->kind == PlaceShow || placement->kind == PlaceHide) {
+    if (shows_or_hides(placement)) {
         window->visible = placement->kind == PlaceShow;
     }
 }
@@ -5289,8 +5326,10 @@ static void place_all(const GuiCall *call, Placement *placements, uint32_t count
             make_raise(call, placement, &repairs);
         } else if (placement->kind == PlaceLower) {
             make_lower(call, placement, &repairs);
-        } else {
+        } else if (placement->kind == PlaceShow) {
             make_shown(call, placement, &repairs);
+        } else {
+            make_hidden(call, placement, &repairs);
         }
     }
     if (activate != 0 && user32_window(activate) != NULL) {
@@ -5434,6 +5473,10 @@ static bool placement_of(const GuiWindow *window, DWORD hWndInsertAfter, LONG X,
     } else if ((flags & SWP_SHOWWINDOW) != 0 && !window->visible) {
         out->kind = PlaceShow;
         out->flags = flags;
+    }
+    if (shows_or_hides(out)) {
+        out->to_bottom = bottom;
+        out->under_all = bottom;
     } else if (bottom) {
         out->kind = PlaceLower;
         out->flags = flags;
