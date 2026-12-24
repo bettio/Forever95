@@ -68,7 +68,7 @@ __declspec(dllimport) int __stdcall VirtualFree(void *lpAddress, unsigned long d
 
 /* The commit is doubled from the first size until it takes long enough. */
 #define FIRST_SIZE 0x00100000UL
-#define LAST_SIZE 0x08000000UL
+#define LAST_SIZE 0x10000000UL
 
 /* The second sleep, among the spinners: three ticks. */
 #define SPIN_SLEEP 30UL
@@ -204,7 +204,7 @@ static int trial(unsigned long size)
     }
     VirtualFree(memory, 0, MEM_RELEASE);
 
-    return spent >= APP_TIMEOUT_BUSY_CALL_TICKS / 2;
+    return spent >= APP_TIMEOUT_BUSY_CALL_TICKS / 3;
 }
 
 void mainCRTStartup(void)

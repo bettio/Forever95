@@ -8045,7 +8045,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     forever95_add_qemu_test(
         NAME thread.timeout_busy
         APP "${timeout_busy_fixture}"
-        MEMORY 256
+        MEMORY 512
         TIMEOUT 30
         LABELS "thread;sched;win32"
         EXPECT
