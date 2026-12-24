@@ -82,7 +82,7 @@ for candidate in "${trees[@]}"; do
     fi
 done
 if [ -z "$tree" ]; then
-    echo "net-try.sh: no build tree in ${trees[*]}: README.md says how to make one" >&2
+    echo "net-try.sh: no build tree in ${trees[*]}: BUILDING.md says how to make one" >&2
     exit 2
 fi
 
