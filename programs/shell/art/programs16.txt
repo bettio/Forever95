@@ -1,0 +1,39 @@
+a #000000
+b #000080
+c #010C87
+d #03188F
+e #042496
+f #06309D
+g #073CA4
+h #545454
+i #0948AC
+j #0A54B3
+k #0C60BA
+l #0D6CC1
+m #0F78C9
+n #1084D0
+o #C0C0C0
+p #E6E9EE
+q #EAEDF1
+r #EEF0F4
+s #F2F4F6
+t #F7F8F9
+u #FBFBFC
+v #FFFFFF
+
+................
+hhhhhhhhhhhhhhha
+hooooooooooooooa
+hobcdefgijklmnoa
+hobvvvvgijklmnoa
+hobcdefgijklmnoa
+hovvvvvvvvvvvvoa
+houuuuuuuuuuuuoa
+hottttttttttttoa
+hossssssssssssoa
+horrrrrrrrrrrroa
+hoqqqqqqqqqqqqoa
+hoppppppppppppoa
+hooooooooooooooa
+aaaaaaaaaaaaaaaa
+................

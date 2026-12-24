@@ -882,8 +882,8 @@ add_custom_command(
     COMMENT "Drawing the shell's icon"
     VERBATIM)
 # Each of the shell's pictures: its number, the art it is drawn from and the
-# directory that art is in. The Start menu's rows borrow pictures already
-# drawn until their own are (PROVISIONAL). A local build with Windows 95's
+# directory that art is in. The Start menu's Documents row borrows the folder's
+# until its own is drawn (PROVISIONAL). A local build with Windows 95's
 # assets shows Explorer's and SHELL32's instead, with Explorer's Start logo
 # and banner as BITMAPs 1 and 2, which the shell draws its own in place of
 # where they are missing (win95-assets.sh). Icon 14, the Control Panel's, is
@@ -917,8 +917,8 @@ else()
     string(APPEND shell_rc_lines
         "STRINGTABLE\nBEGIN\n    64, \"&About Forever95\"\n    65, \"Forever95#\"\n"
         "    66, \"An operating system for DOS and classic Windows applications\"\nEND\n")
-    foreach(picture IN ITEMS "2:computer:shell" "3:bin:shell" "4:folder:shell" "5:document:shell"
-                             "6:settings:shell" "7:document:shell" "8:run:shell" "9:computer:shell"
+    foreach(picture IN ITEMS "2:computer:shell" "3:bin:shell" "4:programs:shell" "5:folder:shell"
+                             "6:settings:shell" "7:help:shell" "8:run:shell" "9:shut_down:shell"
                              "10:folder:shell" "11:document:shell" "12:taskbar:shell"
                              "13:binfull:shell" "14:control_panel:shell")
         string(REPLACE ":" ";" parts "${picture}")

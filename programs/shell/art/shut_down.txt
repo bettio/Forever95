@@ -1,0 +1,57 @@
+a #000000
+b #0E1414
+c #243030
+d #3A3A36
+e #4E4E4A
+f #585444
+g #6A6A64
+h #5A8C8C
+i #8F896F
+j #A7A188
+k #B1AB93
+l #C3BCA3
+m #CFC8AE
+n #D9D2BB
+o #DDD7C1
+p #E3DDC8
+q #E6E0CD
+r #EAE5D2
+s #EDE8D4
+t #EEEAD8
+u #F3EEDE
+v #F7F3E4
+w #FFFDF6
+x #FFFFFF
+
+......fffffffffffffffffffffffa..
+.....fppppppppppppppppppppppma..
+....fssssssssssssssssssssssmja..
+...fssssssssssssssssssssssmlja..
+..fwwwwwwwwwwwwwwwwwwwwwwwllja..
+..fvvvvvvvvvvvvvvvvvvvvvvvllja..
+..fvvkkkkkkkkkkkkkkkkkkvvvllja..
+..fvukbbcccbbbbbbbbbbbbuuullja..
+..fvukbcccbbbbbbbbbbbbbuuullja..
+..fvtkcccbbbbbbbbbbbbbbtttllja..
+..fvtkccbbbbbbbbbbbbbbbtttllja..
+..fvrkcbbbbbbbhhbbbbbbbrrrllja..
+..fvrkbbbbbbbhxxhbbbbbbrrrllja..
+..fvqkbbbbbbbhxxhbbbbbbqqqllja..
+..fvqkbbbbbbbbhhbbbbbbbqqqllja..
+..fvpkbbbbbbbbbbbbbbbbbpppllja..
+..fvpkbbbbbbbbbbbbbbbbbpppllja..
+..fvokbbbbbbbbbbbbbbbbbooollja..
+..fvokbbbbbbbbbbbbbbbbbooolljaaa
+..fvnwwwwwwwwwwwwwwwwwwnnnllipma
+..fvnnnnnnnnnnnnnnnnnnnnnnlipmja
+..fkkkkkkkkkkkkkkkkkkkkkkkismjja
+.fsssssssssssssssssssssssssmljja
+fwwwwwwwwwwwwwwwwwwwwwwwwwwlljja
+fvvvvvvvvvvvvvvvvvvvvvvvvvvlljja
+fvssgesssssssssiiiiiiiisssslljia
+fvppedpppppppppwwwwwwwwppppllia.
+fvnnnnnnnnnnnnnnnnnnnnnnnnnlia..
+fkkkkkkkkkkkkkkkkkkkkkkkkkkia...
+aaaaaaaaaaaaaaaaaaaaaaaaaaaa....
+................................
+................................
