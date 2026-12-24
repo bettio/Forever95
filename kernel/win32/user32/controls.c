@@ -895,6 +895,7 @@ __attribute__((noinline)) static void paint_check(GfxSurface *surface, const Gui
     gui_paint_fill(surface, &visible, window->client, ground);
     gui_paint_check_mark(surface, &visible, mark.left, mark.top, is_radio(button_type(window)),
                          window->control_state & BST_CHECK_MASK,
+                         (window->control_state & BST_PUSHED) != 0,
                          (window->style & WS_DISABLED) != 0);
     if (shows) {
         draw_button_content(surface, &visible, window, dc, &face, button_on_screen(window, place),

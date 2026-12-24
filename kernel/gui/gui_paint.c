@@ -954,8 +954,8 @@ static bool tick_at(int32_t x, int32_t y)
  * the mark on it, and '.' what is under it. The box is a sunken edge of two
  * lines with the tick in it, the radio button two rings and a dot round a
  * point between the pixels, dark towards the upper left and lit towards the
- * lower right. The look is Windows 95's (Q18RES), apart from the radio
- * button's dot, which the probe never saw checked (PROVISIONAL).
+ * lower right. The look is Windows 95's (Q18RES; the dot, Q61OBM's picture
+ * of OBM_CHECKBOXES).
  */
 static char check_box_at(int32_t x, int32_t y)
 {
@@ -998,15 +998,17 @@ static char radio_at(int32_t x, int32_t y)
 
 /*
  * A box in its third state is highlight and face by turns inside, highlight
- * where @p even, its mark in the shadow colour (Q45PIX, check3). A disabled
- * one's inside is the face's alone, as another disabled box's (PROVISIONAL).
+ * where @p even, its mark in the shadow colour (Q45PIX, check3). The inside
+ * of a held or a disabled one is the face's alone, whatever its state
+ * (Q61OBM's picture of OBM_CHECKBOXES).
  */
-static GfxColor check_color(char code, uint32_t check, bool disabled, bool even, bool *draw)
+static GfxColor check_color(char code, uint32_t check, bool held, bool disabled, bool even,
+                            bool *draw)
 {
     bool third = check == CHECK_THIRD_STATE;
-    uint32_t inside = disabled || (third && !even) ? GUI_COLOR_BTNFACE
-                      : third                      ? GUI_COLOR_BTNHIGHLIGHT
-                                                   : GUI_COLOR_WINDOW;
+    uint32_t inside = held || disabled || (third && !even) ? GUI_COLOR_BTNFACE
+                      : third                              ? GUI_COLOR_BTNHIGHLIGHT
+                                                           : GUI_COLOR_WINDOW;
 
     *draw = true;
 
@@ -1032,7 +1034,7 @@ static GfxColor check_color(char code, uint32_t check, bool disabled, bool even,
 }
 
 void gui_paint_check_mark(GfxSurface *surface, const GuiRegion *visible, int32_t x, int32_t y,
-                          bool radio, uint32_t check, bool disabled)
+                          bool radio, uint32_t check, bool held, bool disabled)
 {
     char (*at)(int32_t x, int32_t y) = radio ? radio_at : check_box_at;
 
@@ -1042,8 +1044,8 @@ void gui_paint_check_mark(GfxSurface *surface, const GuiRegion *visible, int32_t
         for (int32_t row = 0; row < CHECK_MARK_SIZE; row++) {
             for (int32_t column = 0; column < CHECK_MARK_SIZE; column++) {
                 bool draw;
-                GfxColor color =
-                    check_color(at(column, row), check, disabled, (row + column) % 2 == 0, &draw);
+                GfxColor color = check_color(at(column, row), check, held, disabled,
+                                             (row + column) % 2 == 0, &draw);
 
                 if (draw) {
                     gfx_fill_rect(surface, &clip,

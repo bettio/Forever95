@@ -396,15 +396,33 @@ static void test_check_mark_disabled(void)
 
     reset();
     gui_region_init(&whole, (RECT) {0, 0, WIDTH, HEIGHT});
-    gui_paint_check_mark(&surface, &whole, 100, 100, false, 1, false);
+    gui_paint_check_mark(&surface, &whole, 100, 100, false, 1, false, false);
     expect_pixel("an enabled box is white inside", 102, 102, WHITE);
     expect_pixel("with a black mark", 109, 103, BLACK);
-    gui_paint_check_mark(&surface, &whole, 100, 100, false, 1, true);
+    gui_paint_check_mark(&surface, &whole, 100, 100, false, 1, false, true);
     expect_pixel("a disabled box is the face's colour inside", 102, 102, LIGHT);
     expect_pixel("with a shadow mark", 109, 103, SHADOW);
-    gui_paint_check_mark(&surface, &whole, 100, 120, true, 1, true);
+    gui_paint_check_mark(&surface, &whole, 100, 120, true, 1, false, true);
     expect_pixel("a disabled radio button likewise", 106, 125, SHADOW);
     expect_pixel("round its dot", 104, 125, LIGHT);
+}
+
+/* While it is held, a box's inside is the face's colour and its mark stays (Q61OBM's picture). */
+static void test_check_mark_held(void)
+{
+    GuiRegion whole;
+
+    reset();
+    gui_region_init(&whole, (RECT) {0, 0, WIDTH, HEIGHT});
+    gui_paint_check_mark(&surface, &whole, 100, 100, false, 1, true, false);
+    expect_pixel("a held box is the face's colour inside", 102, 102, LIGHT);
+    expect_pixel("with its black mark", 109, 103, BLACK);
+    gui_paint_check_mark(&surface, &whole, 100, 120, true, 1, true, false);
+    expect_pixel("a held radio button keeps its dot", 106, 125, BLACK);
+    expect_pixel("the face's colour round it", 104, 125, LIGHT);
+    gui_paint_check_mark(&surface, &whole, 100, 140, false, 2, true, false);
+    expect_pixel("a held third state has no pattern", 102, 142, LIGHT);
+    expect_pixel("but its shadow mark", 109, 143, SHADOW);
 }
 
 /*
@@ -429,7 +447,7 @@ static void test_check_mark_third_state(void)
     }
     reset();
     gui_region_init(&whole, (RECT) {0, 0, WIDTH, HEIGHT});
-    gui_paint_check_mark(&surface, &whole, 100, 103, false, 2, false);
+    gui_paint_check_mark(&surface, &whole, 100, 103, false, 2, false, false);
     while (fgets(line, sizeof(line), trace) != NULL) {
         int y;
         char row[17];
@@ -450,7 +468,7 @@ static void test_check_mark_third_state(void)
     fclose(trace);
     host_expect_u32("the third state's rows", (uint32_t) rows, 13);
 
-    gui_paint_check_mark(&surface, &whole, 100, 100, false, 2, true);
+    gui_paint_check_mark(&surface, &whole, 100, 100, false, 2, false, true);
     expect_pixel("disabled, its inside is the face's alone", 102, 102, LIGHT);
     expect_pixel("disabled, its mark is the shadow's still", 109, 103, SHADOW);
 }
@@ -952,6 +970,7 @@ void test_gui_paint(void)
     test_caption_help_button();
     test_caption_grayed_close();
     test_check_mark_disabled();
+    test_check_mark_held();
     test_check_mark_third_state();
     test_menu_submenu_arrow();
     test_bar_pictures();

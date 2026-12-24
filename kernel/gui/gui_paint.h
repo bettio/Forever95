@@ -240,12 +240,14 @@ void gui_paint_button_focus(GfxSurface *surface, const GuiRegion *visible, RECT 
  *
  * @param check BST_UNCHECKED, BST_CHECKED or BST_INDETERMINATE, whose mark
  *              is gray on a pattern (Q45PIX)
- * @param disabled Drawn as a disabled control's: the inside in the button
- *                 face's colour (Solitaire's Keep score, run 4's shot L07)
- *                 and the mark in the shadow colour
+ * @param held Drawn as while the mouse or Space holds it: the inside in the
+ *             button face's colour (Q61OBM's picture of OBM_CHECKBOXES)
+ * @param disabled Drawn as a disabled control's: the inside in that colour
+ *                 too (Solitaire's Keep score, run 4's shot L07) and the
+ *                 mark in the shadow colour
  */
 void gui_paint_check_mark(GfxSurface *surface, const GuiRegion *visible, int32_t x, int32_t y,
-                          bool radio, uint32_t check, bool disabled);
+                          bool radio, uint32_t check, bool held, bool disabled);
 
 /**
  * @brief Draw a group box's etched frame from half its font's height down, and

@@ -39,9 +39,8 @@ typedef struct Obm
 
 /*
  * Q34BMP obm: each id's size and depth on Windows 95. Every picture but
- * OBM_CLOSE, OBM_CHECKBOXES and OBM_BTNCORNERS gives Windows 95's CRC; those
- * three are only their face, or Windows 3.1's layout, until their pixels are
- * measured (PROVISIONAL).
+ * OBM_CLOSE and OBM_BTNCORNERS gives Windows 95's CRC; those two are only
+ * their face (PROVISIONAL).
  */
 static const Obm obms[] = {
     {32754, 40, 22, false, ObmFace, 0},
@@ -103,22 +102,49 @@ bool gui_obm_shape(uint32_t id, uint32_t *width_out, uint32_t *height_out, bool 
 }
 
 /*
- * The check boxes in one picture, as Windows 3.1 laid them out: a column per
- * state (clear, checked, and both again), a row each for check boxes, radio
- * buttons and three-state boxes (PROVISIONAL).
+ * The check boxes in one picture, as Windows 95 has it (Q34BMP's CRC,
+ * Q61OBM's picture): a row each for check boxes and radio buttons, clear and
+ * checked and both again held, then a disabled radio button on black, a held
+ * box and the third state, held in the last cell.
  */
 static void draw_checks(GfxSurface *surface)
 {
+    static const struct
+    {
+        GfxColor ground;
+        uint8_t check;
+        bool radio;
+        bool held;
+        bool disabled;
+    } cells[3][4] = {
+        {{WHITE, 0, false, false, false},
+         {WHITE, 1, false, false, false},
+         {WHITE, 0, false, true, false},
+         {WHITE, 1, false, true, false}},
+        {{WHITE, 0, true, false, false},
+         {WHITE, 1, true, false, false},
+         {WHITE, 0, true, true, false},
+         {WHITE, 1, true, true, false}},
+        {{BLACK, 1, true, false, true},
+         {WHITE, 0, false, true, false},
+         {WHITE, 2, false, false, false},
+         {WHITE, 2, false, true, false}},
+    };
+    GfxRect bounds = gfx_surface_bounds(surface);
     GuiRegion region;
     RECT whole = {0, 0, (int32_t) surface->width, (int32_t) surface->height};
 
     gui_region_init(&region, whole);
-    for (uint32_t row = 0; row < 3; row++) {
-        for (uint32_t column = 0; column < 4; column++) {
-            uint32_t check = (column & 1U) != 0 ? (row == 2 ? 2U : 1U) : 0U;
+    for (int32_t row = 0; row < 3; row++) {
+        for (int32_t column = 0; column < 4; column++) {
+            int32_t x = column * CHECK_CELL;
+            int32_t y = row * CHECK_CELL;
 
-            gui_paint_check_mark(surface, &region, (int32_t) (column * CHECK_CELL),
-                                 (int32_t) (row * CHECK_CELL), row == 1, check, false);
+            gfx_fill_rect(surface, &bounds, gfx_rect(x, y, x + CHECK_CELL, y + CHECK_CELL),
+                          cells[row][column].ground);
+            gui_paint_check_mark(surface, &region, x, y, cells[row][column].radio,
+                                 cells[row][column].check, cells[row][column].held,
+                                 cells[row][column].disabled);
         }
     }
 }

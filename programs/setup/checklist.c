@@ -22,10 +22,11 @@
 #define NAME_ROOM 64
 
 /*
- * The system's check boxes, all in one picture: a column for a clear one and
- * one for a checked one, and in its third row the checked one is gray.
+ * The system's check boxes, all in one picture: a clear one and a checked one
+ * begin its first row, and the gray check is the third of its third row.
  */
 #define OBM_CHECKBOXES 32759
+#define GRAY_CHECK_COLUMN 2
 #define GRAY_CHECK_ROW 2
 
 static HBITMAP boxes;
@@ -91,9 +92,12 @@ static void draw_check_box(HDC dc, int x, int y, setup_choice_t choice)
 {
     HDC source = CreateCompatibleDC(dc);
     HGDIOBJ before = SelectObject(source, boxes);
+    BOOL gray = choice == SetupChoicePart;
+    int column = gray ? GRAY_CHECK_COLUMN : choice != SetupChoiceNone;
+    int row = gray ? GRAY_CHECK_ROW : 0;
 
-    BitBlt(dc, x, y, CHECK_SIZE, CHECK_SIZE, source, choice != SetupChoiceNone ? CHECK_SIZE : 0,
-           choice == SetupChoicePart ? GRAY_CHECK_ROW * CHECK_SIZE : 0, SRCCOPY);
+    BitBlt(dc, x, y, CHECK_SIZE, CHECK_SIZE, source, column * CHECK_SIZE, row * CHECK_SIZE,
+           SRCCOPY);
     SelectObject(source, before);
     DeleteDC(source);
 }

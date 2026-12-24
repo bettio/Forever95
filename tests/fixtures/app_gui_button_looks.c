@@ -448,6 +448,27 @@ static int pictured(void)
     return looks_so(window) && good;
 }
 
+/* A check box held is the face's colour inside, until it is let go of. */
+static int held_mark(void)
+{
+    RECT inside = {2, 2, 11, 11};
+    void *window = button(BS_CHECKBOX, "", MARK, MARK);
+    int good;
+
+    SelectObject(mark_dc, mark);
+    SendMessageA(window, BM_SETSTATE, 1, 0);
+    mark_at(0, 0);
+    FillRect(wanted_dc, &inside, (void *) (COLOR_BTNFACE + 1));
+    good = looks_so(window);
+
+    window = button(BS_CHECKBOX, "", MARK, MARK);
+    SendMessageA(window, BM_SETSTATE, 1, 0);
+    SendMessageA(window, BM_SETSTATE, 0, 0);
+    mark_at(0, 0);
+
+    return looks_so(window) && good;
+}
+
 void mainCRTStartup(void)
 {
     static WNDCLASSA window_class;
@@ -493,6 +514,7 @@ void mainCRTStartup(void)
     checks |= mark_and_lines() ? APP_LOOKS_MARK_AND_LINES : 0;
     checks |= grouped() ? APP_LOOKS_GROUPED : 0;
     checks |= pictured() ? APP_LOOKS_PICTURED : 0;
+    checks |= held_mark() ? APP_LOOKS_HELD_MARK : 0;
 
     DestroyWindow(parent);
     DeleteDC(wanted_dc);

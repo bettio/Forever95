@@ -13481,10 +13481,10 @@ if(FOREVER95_GUI)
     # screen says of its depth and rows is replaced, line by line (CreateBitmap
     # at 24 bits stays 24 here too). Replaced also: the rows of a DIB section
     # nothing wrote, which held an earlier section's bytes there and zeroes
-    # here, and the pixels of OBM_CLOSE, OBM_CHECKBOXES and OBM_BTNCORNERS,
-    # the three system bitmaps not yet drawn as Windows 95 draws them
-    # (gui_obm.c). Left out: the environment lines, and GetDIBits at 32 bits,
-    # whose layout fits nothing tried (PROVISIONAL).
+    # here, and the pixels of OBM_CLOSE and OBM_BTNCORNERS, the two system
+    # bitmaps not yet drawn as Windows 95 draws them (gui_obm.c). Left out:
+    # the environment lines, and GetDIBits at 32 bits, whose layout fits
+    # nothing tried (PROVISIONAL).
     forever95_add_w95t_test(Q34BMP
         "e2459f02e434a235b471fc95f15a0a098bf342bad40c5b0d4acc49f146bdc845"
         REPLACE "|bpp=24|pl=1|ncol=-1|" "|bpp=32|pl=1|ncol=-1|"
@@ -13498,8 +13498,7 @@ if(FOREVER95_GUI)
                 "=0x0027F2D1" "=0x0000FF01" "=0x000CFB41" "=0x0000FF01"
                 "=0x00A8A040" "=0x00000000" "=0x00F6000C" "=0x00000000"
                 "=0x00D80180" "=0x00000000"
-                "crc=0xE7E6B27A" "crc=0x56F0ACC2" "crc=0x3E587D5F" "crc=0x92BF279D"
-                "crc=0xA3992128" "crc=0x0A28F9BD"
+                "crc=0xE7E6B27A" "crc=0x56F0ACC2" "crc=0xA3992128" "crc=0x0A28F9BD"
         SKIP "\\|env2?\\|" "\\|getdib\\|f=g32\\|"
         ALSO_CPU 486)
 
@@ -24777,6 +24776,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: looks_mark_and_lines PASS"
             "CHECK: looks_grouped PASS"
             "CHECK: looks_pictured PASS"
+            "CHECK: looks_held_mark PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
