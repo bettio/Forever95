@@ -77,6 +77,8 @@ typedef struct
     uint32_t asked;
     /* The event is a HLT of the guest's, waited at. */
     bool halted;
+    /* The guest went on from the event before with its interrupts off. */
+    bool off;
     /* When the host was last asked to flush. */
     uint32_t flushed;
     /* The mouse's driver, whose handler the ROM calls; NULL for none. */

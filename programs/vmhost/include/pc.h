@@ -75,6 +75,9 @@ typedef struct
      */
     uint32_t behind;
     uint32_t waits;
+    /* Ticks kept back from being requested, and since when (pc_advance_running). */
+    uint32_t kept;
+    uint32_t kept_from;
     /* The counts of the ticks taken, less those of the BIOS's own (pc_whole_tick). */
     uint32_t spent;
 } PcTimer;
@@ -142,8 +145,18 @@ bool pc_key_break(Pc *pc);
 /** @brief Whether the controller holds no byte, read or not */
 bool pc_keyboard_idle(const Pc *pc);
 
-/** @brief The timer's ticks up to @p now, requested on IRQ0 */
+/** @brief The timer's ticks up to @p now, requested on IRQ0 with any that were kept back */
 void pc_advance(Pc *pc, uint32_t now);
+
+/**
+ * @brief pc_advance() after an event of a guest that goes on, its interrupts
+ *        off now or since the event before when @p off (ADR-372)
+ *
+ * A tick found due then is kept back until the program looks at the timer's
+ * count, half a period and 2.5 ms at the most: one of a timer that the program
+ * has made faster than the BIOS's, with no interrupt in service.
+ */
+void pc_advance_running(Pc *pc, uint32_t now, bool off);
 
 /**
  * @brief Whether the ticks taken make one of the BIOS's, 65536 counts, which is

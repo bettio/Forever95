@@ -79,6 +79,8 @@
 #define CATCH_UP_LIMIT COUNTS_A_SECOND
 /* A little less than the 10 ms the host may run the guest for without a look at the clock. */
 #define HOST_STEP 11000U
+/* The longest a tick is kept back, 2.5 ms (pc_advance_running). */
+#define KEPT_MOST 2983U
 #define MILLISECONDS 1000U
 
 static uint32_t period_of(const PcTimer *timer)
@@ -220,6 +222,7 @@ void pc_start(Pc *pc, uint32_t now)
     pc->timer.latch = 0;
     pc->timer.read_high = false;
     pc->timer.spent = 0;
+    pc->timer.kept = 0;
     set_reload(&pc->timer, 0, now);
 }
 
@@ -255,21 +258,59 @@ static bool clock_behind(const PcTimer *timer, uint32_t now)
     return timer->then - now <= HOST_STEP;
 }
 
-void pc_advance(Pc *pc, uint32_t now)
+/* The timer's own time is @p now: how many ticks that makes. */
+static uint32_t ticks_until(Pc *pc, uint32_t now)
 {
     PcTimer *timer = &pc->timer;
     uint32_t period = period_of(timer);
     uint32_t elapsed = now - timer->then;
+    uint32_t ticks;
 
     keyboard_latch(pc);
     if (clock_behind(timer, now)) {
-        return;
+        return 0;
     }
     timer->then = now;
     timer->gone += elapsed > CATCH_UP_LIMIT ? CATCH_UP_LIMIT : elapsed;
-    if (timer->gone >= period) {
-        request_ticks(pc, timer->gone / period);
-        timer->gone %= period;
+    ticks = timer->gone / period;
+    timer->gone %= period;
+
+    return ticks;
+}
+
+void pc_advance(Pc *pc, uint32_t now)
+{
+    uint32_t ticks = ticks_until(pc, now) + pc->timer.kept;
+
+    pc->timer.kept = 0;
+    if (ticks != 0) {
+        request_ticks(pc, ticks);
+    }
+}
+
+/*
+ * Our guest stops at each port and takes up to a millisecond, where a PC's
+ * processor takes microseconds. So a tick falls due here far more often while a
+ * program has the interrupts off, as to set a card up, and the program would
+ * lose a period of its clock. Such a tick waits for the program's next look at
+ * the clock.
+ */
+void pc_advance_running(Pc *pc, uint32_t now, bool off)
+{
+    PcTimer *timer = &pc->timer;
+    uint32_t most = period_of(timer) / 2U;
+
+    if (timer->kept == 0) {
+        if (!off || timer->reload == 0 || pc->master.isr != 0 ||
+            (pc->master.irr & (1U << PC_IRQ_TIMER)) != 0) {
+            pc_advance(pc, now);
+            return;
+        }
+        timer->kept_from = now;
+    }
+    timer->kept += ticks_until(pc, now);
+    if (now - timer->kept_from >= (most > KEPT_MOST ? KEPT_MOST : most)) {
+        pc_advance(pc, now);
     }
 }
 
@@ -431,7 +472,7 @@ bool pc_wants_window(const Pc *pc, const GuestRegs *regs)
 
 uint32_t pc_longest_run(const Pc *pc)
 {
-    uint32_t left = period_of(&pc->timer) - pc->timer.gone;
+    uint32_t left = pc->timer.kept != 0 ? 1U : period_of(&pc->timer) - pc->timer.gone;
     uint32_t milliseconds = (left * MILLISECONDS + COUNTS_A_SECOND - 1U) / COUNTS_A_SECOND;
 
     return milliseconds > LONGEST_RUN ? LONGEST_RUN : milliseconds;

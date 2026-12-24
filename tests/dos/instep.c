@@ -10,7 +10,9 @@
  * many of them and so much of the count gone, and looks again when one came
  * in between. Then the count is never found started again without its
  * interrupt; the time never goes back, though the program looks only now and
- * then; and it moves as the program looks, not in leaps.
+ * then; and it moves as the program looks, not in leaps. Nor does it go back
+ * where a tick falls due while the program uses ports with the interrupts off,
+ * and counts that tick only with the next one.
  */
 #include "kit.h"
 
@@ -25,6 +27,13 @@ const char dos_name[] = "INSTEP";
 #define MODE_BIOS 0x36U
 #define WATCHED_TICKS 100U
 #define SELDOM_TICKS 60U
+#define LOCKED_ROUNDS 30U
+/* What the ports of a round take of the count, begun with less than that left of it. */
+#define DRIVER_COUNTS 2000U
+#define LEFT_MOST 900U
+#define LEFT_LEAST 100U
+/* Any port will do. */
+#define SPEAKER_PORT 0x61U
 /* Of so many looks, those that find more than a period gone: the host at something else. */
 #define LEAPS_MOST 10U
 
@@ -36,6 +45,9 @@ static WORD zero;
 static WORD back;
 static WORD leaps;
 static DWORD last;
+/* The ticks not counted yet, as long as the interrupts are so many. */
+static WORD owed;
+static WORD owed_at;
 
 static void set_timer(BYTE mode, WORD divisor)
 {
@@ -57,6 +69,14 @@ static WORD count_now(void)
     return low | ((WORD) dos_in(TIMER_COUNT) << 8);
 }
 
+/* The interrupts as this program has counted them. */
+static WORD ticks_now(void)
+{
+    WORD came = dos_counts[DOS_COUNT_08];
+
+    return came == owed_at ? came - owed : came;
+}
+
 /* The time in the timer's counts since it was set, and what is wrong with it noted. */
 static void look(void)
 {
@@ -65,15 +85,62 @@ static void look(void)
     DWORD now;
 
     do {
-        ticks = dos_counts[DOS_COUNT_08];
+        ticks = ticks_now();
         count = count_now();
-    } while (ticks != dos_counts[DOS_COUNT_08]);
+    } while (ticks != ticks_now());
     now = times(ticks, DIVISOR) + DIVISOR - count;
     full += count >= DIVISOR;
     zero += count == 0;
     back += now < last;
     leaps += now > last + DIVISOR;
     last = now;
+}
+
+static void use_ports(WORD times_over)
+{
+    while (times_over-- != 0) {
+        (void) dos_in(SPEAKER_PORT);
+    }
+}
+
+/* How often a round has to use a port to take so much of the count. */
+static WORD driver_length(void)
+{
+    WORD before;
+    WORD after;
+
+    do {
+        before = count_now();
+        use_ports(16);
+        after = count_now();
+    } while (after >= before);
+
+    return DRIVER_COUNTS / ((before - after) / 16U + 1U) + 1U;
+}
+
+/* A round of ports with the interrupts off, a tick due meanwhile: whether one was. */
+static BYTE drive_locked(WORD length)
+{
+    WORD came;
+    WORD left;
+
+    /* The tick that makes up for the round before. */
+    while (dos_counts[DOS_COUNT_08] == owed_at) {
+    }
+    do {
+        left = count_now();
+    } while (left > LEFT_MOST || left < LEFT_LEAST);
+    look();
+    came = dos_counts[DOS_COUNT_08];
+    dos_cli();
+    use_ports(length);
+    dos_sti();
+    use_ports(1);
+    owed_at = dos_counts[DOS_COUNT_08];
+    owed = owed_at - came;
+    look();
+
+    return count_now() > left;
 }
 
 static void show(const char *tag)
@@ -105,6 +172,19 @@ int dos_main(void)
     }
     show("seldom");
     dos_flush();
+
+    {
+        WORD length = driver_length();
+        WORD due = 0;
+        WORD round;
+
+        for (round = 0; round < LOCKED_ROUNDS; round++) {
+            due += drive_locked(length);
+        }
+        show("locked");
+        dos_dec("mostly_due", due > LOCKED_ROUNDS / 2U);
+        dos_flush();
+    }
 
     set_timer(MODE_BIOS, 0);
     dos_end(0);

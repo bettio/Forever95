@@ -281,7 +281,12 @@ static cpu_next_t settle(Vm *vm, GuestRegs *regs, cpu_next_t next)
     if (machine->clock.keys != NULL) {
         machine->clock.keys(machine->clock.context, now);
     }
-    pc_advance(&machine->pc, machine->counts);
+    if (machine->halted) {
+        pc_advance(&machine->pc, machine->counts);
+    } else {
+        pc_advance_running(&machine->pc, machine->counts,
+                           machine->off || (regs->eflags & CPU_FLAG_INTERRUPT) == 0);
+    }
     run_sound(machine, now);
     if (machine->halted) {
         halt_on(machine, regs, now);
@@ -299,6 +304,7 @@ static cpu_next_t settle(Vm *vm, GuestRegs *regs, cpu_next_t next)
     } else {
         regs->eflags &= ~(uint32_t) CPU_FLAG_WINDOW;
     }
+    machine->off = (regs->eflags & CPU_FLAG_INTERRUPT) == 0;
 
     return CpuGoOn;
 }
@@ -543,6 +549,7 @@ bool machine_start(Machine *machine, Vm *vm, GuestRegs *regs, const MachineClock
     machine->dpmi = NULL;
     machine->sound = NULL;
     machine->halted = false;
+    machine->off = false;
     machine->counts = counts_of(machine);
     clock_moved(machine);
     machine->flushed = look_at_clocks(machine);

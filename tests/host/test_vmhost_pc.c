@@ -8,8 +8,9 @@
  * DOSHOST's PC (pc.c): the controllers' priority, masks, EOI, OCW3 and
  * initialization, the slave through the cascade, delivery as a processor
  * delivers, the timer's period, its backlog, reprogramming and counts, a
- * fast timer's ticks one after another and the BIOS's made of them, an
- * interrupt nobody has a handler for, and the deadline a run is given.
+ * fast timer's ticks one after another and the BIOS's made of them, those
+ * kept back while the guest's interrupts are off, an interrupt nobody has a
+ * handler for, and the deadline a run is given.
  */
 #include "host_test.h"
 
@@ -325,6 +326,90 @@ static void test_fast_ticks(void)
     host_expect("those of twenty lost but the last few", take_ticks(100) < 10);
 }
 
+/* The time so many counts after the start, on a timer of 6000 counts that starts there. */
+static uint32_t start_kept(void)
+{
+    uint32_t start = at(0);
+
+    pc_start(&pc, start);
+    set_divisor(6000, start);
+
+    return start;
+}
+
+/*
+ * A tick found due while the guest's interrupts are off is not requested at
+ * once: it waits for the program's next look at the count.
+ */
+static void test_kept_ticks(void)
+{
+    uint32_t start = start_kept();
+    uint8_t low = 0;
+
+    pc_advance_running(&pc, start + 5990, true);
+    host_expect("none due yet", pending_vector() == 0);
+    host_expect_u32("a run to the tick", pc_longest_run(&pc), 1);
+    pc_advance_running(&pc, start + 6010, true);
+    host_expect("kept back", pending_vector() == 0);
+    host_expect_u32("the next look at the clock is soon", pc_longest_run(&pc), 1);
+    pc_advance_running(&pc, start + 6100, false);
+    host_expect("still, the interrupts on again", pending_vector() == 0);
+    host_expect("the program latches the count", pc_port_out(&pc, 0x43, 0x00, start + 6200));
+    host_expect_u32("and has its tick with it", pending_vector(), 0x08);
+    host_expect("the count's low byte", pc_port_in(&pc, 0x40, start + 6200, &low));
+    host_expect_u32("200 counts into the next period", low, (6000 - 200) & 0xFF);
+    host_expect_u32("the one tick", take_ticks(100), 1);
+
+    /* Half a period at the most, whether the interrupts are on or off. */
+    start = start_kept();
+    pc_advance_running(&pc, start + 6000, true);
+    pc_advance_running(&pc, start + 6000 + 2982, true);
+    host_expect("a count short of 2.5 ms", pending_vector() == 0);
+    pc_advance_running(&pc, start + 6000 + 2983, true);
+    host_expect_u32("2.5 ms", take_ticks(100), 1);
+    set_divisor(1000, start + 10000);
+    pc_advance_running(&pc, start + 11000, true);
+    pc_advance_running(&pc, start + 11499, true);
+    host_expect("a count short of half its period", pending_vector() == 0);
+    pc_advance_running(&pc, start + 11500, true);
+    host_expect_u32("half its period", take_ticks(100), 1);
+
+    /* Those that fall due meanwhile come with it: none is lost, none comes twice. */
+    start = start_kept();
+    pc_advance_running(&pc, start + 13000, true);
+    host_expect("two at once, kept", pending_vector() == 0);
+    pc_advance(&pc, start + 13010);
+    host_expect_u32("both when the guest waits", take_ticks(100), 2);
+    pc_advance(&pc, start + 13020);
+    host_expect_u32("and no more", take_ticks(100), 0);
+}
+
+/* What is not kept back: the BIOS's own tick, and any with the interrupts on or one in service. */
+static void test_ticks_at_once(void)
+{
+    uint32_t start = start_kept();
+
+    pc_advance_running(&pc, start + 6000, false);
+    host_expect_u32("the interrupts on", take_ticks(100), 1);
+
+    start = start_kept();
+    pc_raise(&pc, PC_IRQ_KEYBOARD);
+    pc_acknowledge(&pc);
+    pc_advance_running(&pc, start + 6000, true);
+    host_expect_u32("a handler at work", pending_vector(), 0x08);
+
+    start = at(0);
+    pc_start(&pc, start);
+    pc_advance_running(&pc, start + FULL_COUNT, true);
+    host_expect_u32("the BIOS's own rate", pending_vector(), 0x08);
+
+    /* One that waits already is not the first: what follows is behind it, as ever. */
+    start = start_kept();
+    pc_advance(&pc, start + 6000);
+    pc_advance_running(&pc, start + 12000, true);
+    host_expect_u32("two", take_ticks(100), 2);
+}
+
 /* A PC's BIOS ends an interrupt that nobody has hooked, and masks its line. */
 static void test_unclaimed(void)
 {
@@ -532,6 +617,8 @@ void test_vmhost_pc(void)
     test_initialization();
     test_timer();
     test_fast_ticks();
+    test_kept_ticks();
+    test_ticks_at_once();
     test_unclaimed();
     test_whole_ticks();
     test_counts();

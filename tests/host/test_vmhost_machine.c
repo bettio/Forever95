@@ -9,8 +9,8 @@
  * ROM and its vectors, a tick delivered into it at a step's deadline, its
  * host call raising the data area's count, its EOI through DOS's port
  * callout, a program's HLT waiting for the next tick, a sped-up timer's
- * share of a tick, midnight, INT 1Ah's clock, INT 11h, 12h and 15h, and a
- * step for a sound card that plays.
+ * share of a tick, one due with the interrupts off, midnight, INT 1Ah's
+ * clock, INT 11h, 12h and 15h, and a step for a sound card that plays.
  */
 #include "host_test.h"
 
@@ -284,6 +284,41 @@ static void after_10(Vm *machine_vm, GuestRegs *regs)
     clock_time += 10;
 }
 
+/*
+ * A tick that fell due with the guest's interrupts off comes when the program
+ * looks at the timer, not as they go on (ADR-372): 5966 counts are 5 ms.
+ */
+static void test_tick_kept(void)
+{
+    GuestRegs regs;
+
+    start(NULL, 0, &regs);
+    host_expect("the timer's mode", machine_port_out(&machine, 0x43, 0x34));
+    host_expect("its divisor's low byte", machine_port_out(&machine, 0x40, 5966 & 0xFF));
+    host_expect("its high one", machine_port_out(&machine, 0x40, 5966 >> 8));
+    regs.eflags = 0;
+    host_expect("off", machine_callouts.stopped(&vm, CPU_STOPPED_DEADLINE, &regs) == CpuGoOn);
+    clock_time += 6;
+    regs.eflags = CPU_FLAG_INTERRUPT;
+    host_expect("on again", machine_callouts.stopped(&vm, CPU_STOPPED_DEADLINE, &regs) == CpuGoOn);
+    host_expect_u32("the program goes on", regs.eip, 0x0100);
+    host_expect_u32("for the shortest run", vm.until, clock_time + 1);
+    host_expect("the timer's count asked for", machine_port_out(&machine, 0x43, 0x00));
+    host_expect("a port", machine_callouts.stopped(&vm, CPU_STOPPED_DEADLINE, &regs) == CpuGoOn);
+    host_expect_u32("the tick's handler", regs.eip, MACHINE_ROM_START);
+
+    /* The next has the interrupts on since the event before. */
+    host_expect("ended", machine_port_out(&machine, 0x20, 0x20));
+    regs.cs = PSP;
+    regs.eip = 0x0100;
+    regs.eflags = CPU_FLAG_INTERRUPT;
+    host_expect("on", machine_callouts.stopped(&vm, CPU_STOPPED_DEADLINE, &regs) == CpuGoOn);
+    host_expect_u32("none due", regs.eip, 0x0100);
+    clock_time += 5;
+    host_expect("due", machine_callouts.stopped(&vm, CPU_STOPPED_DEADLINE, &regs) == CpuGoOn);
+    host_expect_u32("its handler at once", regs.eip, MACHINE_ROM_START);
+}
+
 /* While the card plays the guest has a step every 10 ms, and is told of the block's end in one. */
 static void test_sound(void)
 {
@@ -503,6 +538,7 @@ void test_vmhost_machine(void)
     test_tick();
     test_idle();
     test_halt_again();
+    test_tick_kept();
     test_sound();
     test_share_and_midnight();
     test_bios();
