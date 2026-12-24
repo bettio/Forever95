@@ -216,18 +216,43 @@ static int fits(void)
            turns((int) place[2], (int) origin[1], FACE);
 }
 
+/*
+ * Whether the console's window gets to be the active one, in the size of its
+ * text, and @p place then. It is shown as large as the picture's window was
+ * and takes its own size only afterwards (follow_size, programs/console/view.c),
+ * so its place is asked at each look: what was its title bar before may be one
+ * of its buttons after.
+ */
+static int console_active(long place[4])
+{
+    for (unsigned long tries = 0; tries < TRIES; tries++) {
+        unsigned long now;
+        void *console;
+        void *dc;
+
+        CALL(console = FindWindowA("tty", 0));
+        CALL(GetWindowRect(console, place));
+        CALL(dc = GetDC(0));
+        CALL(now = GetPixel(dc, (int) place[2] - CAPTION_X, (int) place[1] + CAPTION_Y));
+        CALL(ReleaseDC(0, dc));
+        if (now == ACTIVE_CAPTION && place[2] - place[0] < LARGE_WIDTH) {
+            return 1;
+        }
+        rest();
+    }
+
+    return 0;
+}
+
 /* The text where the window was, active as that was, and from there the whole screen again. */
 static int text_takes_place(void)
 {
     long place[4] = {0, 0, 0, 0};
-    void *console;
     int text;
 
     key('T', 0x14);
     text = window_is("tty", 1) && window_is("DosView", 0);
-    CALL(console = FindWindowA("tty", 0));
-    CALL(GetWindowRect(console, place));
-    text = turns((int) place[2] - CAPTION_X, (int) place[1] + CAPTION_Y, ACTIVE_CAPTION) && text;
+    text = console_active(place) && text;
     key('X', 0x2D);
     text = whole() && window_is("tty", 0) && text && place[0] == LARGE_X && place[1] == LARGE_Y;
     alt_enter();
