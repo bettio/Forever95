@@ -25279,6 +25279,29 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "PANIC:")
 
+    # The last screen of a shut down that leaves the power on: the kernel has
+    # stopped and the display driver ended, and the screen says that the
+    # computer can be turned off, not that a desktop has frozen.
+    forever95_add_qemu_test(
+        NAME runtime.last_screen
+        KERNEL forever95.elf
+        INIT
+        SHELL "${session_shell_fixture}"
+        CONSOLE_VIEW
+        SCREENDUMP "87fb8121c1a71a82adf4e3c0d7c0772d25d50ec2a21f8b1068db040b8bc2d5d6"
+        SCREENDUMP_AT "RUN: done"
+        DONE_MARKER "RUN: done"
+        LABELS "runtime;gui"
+        TIMEOUT 30
+        EXPECT
+            "INIT: the session ended to shut down"
+            "INIT: shutting down"
+            "GUI: desktop back in memory"
+            "APP_EXIT: 0"
+        REJECT
+            "BOOT_FAILED:"
+            "PANIC:")
+
     # ShellExecuteA: a program started with parameters in a directory, a
     # document opened with the command the registry names, and the refusals
     # (ADR-190); the program's path in quotes, a directory that is not there,

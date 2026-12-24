@@ -408,14 +408,19 @@ static void leave_dos_mark(void)
 
 /*
  * The registry written a last time, whatever is mounted unmounted, every
- * other process ended, and init ends.
+ * other process ended, and init ends. Where the machine does not start again
+ * by itself, the last screen says that it can be turned off: only then, with
+ * the drives written, is that so.
  */
-static void shut_down(void)
+static void shut_down(BOOL restart)
 {
     init_log_write_text("shutting down");
     notice_drives();
     keep_shut_down();
     unmount_drives();
+    if (!restart) {
+        farewell_show();
+    }
     init_end_others();
     ExitProcess(0);
 }
@@ -427,6 +432,7 @@ void mainCRTStartup(void)
     char name[SHELL_SIZE];
     HANDLE input = GetStdHandle(STD_INPUT_HANDLE);
     BOOL setup;
+    BOOL restart = FALSE;
 
     /* Init is not to be ended from its own console. */
     SetConsoleCtrlHandler(0, TRUE);
@@ -438,7 +444,7 @@ void mainCRTStartup(void)
     GetPrivateProfileStringA("boot", "setup", "", shell, sizeof(shell), "SYSTEM.INI");
     setup = shell[0] != '\0';
     if (!mount_drives(input, !setup)) {
-        shut_down();
+        shut_down(FALSE);
     }
     keep_start();
     supervise_start();
@@ -482,12 +488,14 @@ void mainCRTStartup(void)
              * sound on the way to MS-DOS mode; it is played as at a restart. */
             exit_sound();
             leave_dos_mark();
+            restart = TRUE;
             break;
         }
         if (session == INIT_SESSION_SHUT_DOWN || session == INIT_SESSION_RESTART) {
             init_log_write_text(session == INIT_SESSION_RESTART ? "the session ended to restart"
                                                                 : "the session ended to shut down");
             exit_sound();
+            restart = session == INIT_SESSION_RESTART;
             break;
         }
         if (shell[0] != '\0') {
@@ -498,5 +506,5 @@ void mainCRTStartup(void)
         }
     }
 
-    shut_down();
+    shut_down(restart);
 }

@@ -204,6 +204,12 @@ HWND log_view_window(void);
  */
 char dialog_ask_mount(char letter, DWORD error);
 
+/**
+ * @brief Cover the screen with one line saying that the computer can be turned
+ *        off, where there is a window system
+ */
+void farewell_show(void);
+
 /* Text without a C runtime. */
 DWORD text_append(char *line, DWORD length, const char *text);
 DWORD text_append_decimal(char *line, DWORD length, DWORD value);

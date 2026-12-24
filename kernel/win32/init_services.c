@@ -20,6 +20,10 @@
 #include "volume.h"
 #include "wait_queue.h"
 
+#ifdef CONFIG_GUI
+#include "served.h"
+#endif
+
 /*
  * There is one init and one log, both the machine's; init's place in the log
  * is kept here rather than in its memory, so it cannot claim to have read
@@ -131,9 +135,16 @@ bool init_services_write_log(uint32_t text, uint32_t length)
     return true;
 }
 
-/* No end is told once the machine shuts down: nothing is to be started again. */
+/*
+ * What init drew last is on the screen before the server that shows it ends:
+ * the screen keeps it until the power goes. And no end is told once the
+ * machine shuts down: nothing is to be started again.
+ */
 void init_services_end_others(void)
 {
+#ifdef CONFIG_GUI
+    (void) display_flush();
+#endif
     component_ends_silence();
     registry_keep_end();
     process_terminate_others(process_current());

@@ -10,7 +10,7 @@ forever95_build_program(
     NAME INIT.EXE
     DIRECTORY init
     CONSOLE
-    SOURCES init.c calls.c dialog.c hive.c keep.c keys.c log.c mount.c network.c supervise.c text.c
+    SOURCES init.c calls.c dialog.c farewell.c hive.c keep.c keys.c log.c mount.c network.c supervise.c text.c
     IMPORTS kernel32.def advapi32.def
     INCLUDES "${CMAKE_SOURCE_DIR}/components/include"
     HEADERS "${CMAKE_SOURCE_DIR}/components/include/forever95/registry_records.h"
