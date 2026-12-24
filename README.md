@@ -519,18 +519,22 @@ three that are meant to be shared.
 
 ## Trying the network
 
-`tools/net-try.sh` runs two small Windows programs of ours in a machine in QEMU with no window. In a
+`tools/net-try.sh` runs three small Windows programs of ours in a machine in QEMU with no window. In a
 tree that is configured (`cmake --preset test-serial` makes one) it builds what it needs at the first
 try:
 
 ```sh
+tools/net-try.sh ping 10.0.2.2        # asks this computer, as the machine sees it, for an answer
 tools/net-try.sh fetch info.cern.ch   # looks the name up, asks the web server there for its page
 tools/net-try.sh answer               # waits for calls: nc 127.0.0.1 2323 from another terminal
 ```
 
-The first, `FETCH.EXE`, shows how the page begins. The second, `ANSWER.EXE`, greets whoever calls,
-several at the same time if they like, and sends back what they type, until Ctrl+C. Every Forever95
-disk has both in `C:\WINDOWS`, and the `qemu` release in `programs/`.
+The first, `PING.EXE`, takes a name too, and Windows 95's options, which it lists when it is started
+with nothing. A computer outside answers only where this one lets QEMU ping: on Linux, where
+`sysctl net.ipv4.ping_group_range` shows a range that has one of your groups in it. The second,
+`FETCH.EXE`, shows how the page begins. The third, `ANSWER.EXE`, greets whoever calls, several at the
+same time if they like, and sends back what they type, until Ctrl+C. Every Forever95 disk has all
+three in `C:\WINDOWS`, and the `qemu` release in `programs/`.
 
 ## Keeping NetBSD's network stack up to date
 

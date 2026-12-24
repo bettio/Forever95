@@ -505,8 +505,8 @@ endforeach()
 # What tools/net-try.sh needs, for a tree in which it is not built yet.
 add_custom_target(net-try)
 add_dependencies(net-try forever95.elf system_network component_rtl8139_elf_checked
-                 component_tcpip_elf_checked program_WSOCK32_DLL program_FETCH_EXE
-                 program_ANSWER_EXE)
+                 component_tcpip_elf_checked program_WSOCK32_DLL program_ICMP_DLL
+                 program_PING_EXE program_FETCH_EXE program_ANSWER_EXE)
 # For as long as a cable takes to be pulled out and put back.
 forever95_build_system(
     NAME nettalk_long

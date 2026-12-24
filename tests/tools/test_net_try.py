@@ -6,11 +6,11 @@
 
   test_net_try.py SOURCE_DIR BUILD_DIR
 
-Its two commands, each in a machine of its own: a page fetched from a web
-server started here, which the machine finds at the address QEMU gives this
-computer; and callers answered, two at the same time among them, before Ctrl+C. And
-the first try in a tree that has nothing built yet, with a cmake that is
-played here.
+Its three commands, each in a machine of its own: this computer pinged, at the
+address QEMU gives it, with an option of PING's; a page fetched from a web
+server started here, at the same address; and callers answered, two at the same
+time among them, before Ctrl+C. And the first try in a tree that has nothing
+built yet, with a cmake that is played here.
 """
 
 import http.server
@@ -96,6 +96,22 @@ def check_fetch(folder):
     output = ended(fetching)
     expect("no server there: it says so, and ends so",
            fetching.returncode == 1 and "the connection was refused" in output, output)
+
+
+def check_ping(folder):
+    pinging = script(folder, "ping", "-n", "2", HERE)
+    output = ended(pinging)
+    expect("this computer answers a ping, twice",
+           pinging.returncode == 0 and output.count(f"Reply from {HERE}: bytes=32") == 2, output)
+    pinging = script(folder, "ping", "-n", "1", "-w", "200", "10.0.2.99")
+    output = ended(pinging)
+    expect("where nobody is, that is said",
+           pinging.returncode == 1 and "Request timed out." in output, output)
+    pinging = script(folder, "ping")
+    output = ended(pinging)
+    expect("a ping needs to know whom",
+           pinging.returncode == 2 and "net-try.sh ping 10.0.2.2" in output
+           and "once calls were taken." in output and "set -euo" not in output, output)
 
 
 def check_first_try(folder):
@@ -191,6 +207,7 @@ def check_answer(folder):
 
 def main():
     with tempfile.TemporaryDirectory(prefix="f95-try-") as folder:
+        check_ping(folder)
         check_fetch(folder)
         check_first_try(folder)
         check_answer(folder)

@@ -11053,6 +11053,7 @@ if(FOREVER95_GUI)
                   "boot/MODULES.TXT=${qemu_module_list}" "c.img=${qemu_ide_disk}"
                   "programs/ANSWER.EXE=${FOREVER95_ANSWER_PROGRAM}"
                   "programs/FETCH.EXE=${FOREVER95_FETCH_PROGRAM}"
+                  "programs/PING.EXE=${FOREVER95_PING_PROGRAM}"
                   "NOTICES.txt=${FOREVER95_NOTICES}"
             TEXTS "README.txt=${CMAKE_SOURCE_DIR}/tools/release/qemu/README.txt"
             TARGETS forever95.elf)
@@ -27814,6 +27815,76 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         TIMEOUT 30
         EXPECT ${fetch_page} "APP_STDOUT: press Enter to end" "INIT: FETCH.EXE ended, exit code 0" "APP_EXIT: 0"
         REJECT "the network stack" "DLL_STUB:" "APP: fault" "USER_EXCEPTION:" "PANIC:")
+
+    # PING.EXE (ADR-710), a boot for each thing it says, most of them in Windows
+    # 95's words: a computer that answers, by its name; nobody; no way there; too
+    # many steps; no such name; the largest request; and its help. The times are
+    # the host's matter.
+    set(ping_REJECT "the network stack" "DLL_STUB:" "APP: fault" "USER_EXCEPTION:" "PANIC:")
+    foreach(ping IN ITEMS
+            "answered|-n 2 www.test.example|0|Pinging host.test.example [192.0.2.7] with 32 bytes of data:|Reply from 192.0.2.7: bytes=32 time"
+            "nobody|-n 1 -w 300 10.9.0.99|1|Pinging 10.9.0.99 with 32 bytes of data:|Request timed out."
+            "no_way|/n 1 192.0.2.66|1|Reply from 10.9.0.1: Destination host unreachable."
+            "steps|-n 1 -i 1 192.0.2.7|1|Reply from 10.9.0.1: TTL expired in transit."
+            "by_address|-a -n 1 -l 0 10.9.0.1|0|Pinging router.test.example [10.9.0.1] with 0 bytes of data:|Reply from 10.9.0.1: bytes=0 time"
+            "no_name|nosuch.test.example|1|Bad IP address nosuch.test.example."
+            "largest|-n 1 -l 65500 127.0.0.1|0|Reply from 127.0.0.1: bytes=65500 time"
+            "whole|-f -n 1 -l 40000 127.0.0.1|1|Packet needs to be fragmented but DF set."
+            "help||1|PING asks another computer for an answer, to see whether it can be reached.")
+        string(REPLACE "|" ";" ping "${ping}")
+        list(POP_FRONT ping what arguments status)
+        list(TRANSFORM ping PREPEND "APP_STDOUT: ")
+        set(ping_reject ${ping_REJECT})
+        if(NOT what MATCHES "^(no_way|steps)$")
+            list(APPEND ping_reject "Destination" "TTL expired")
+        endif()
+        if(NOT what STREQUAL "nobody")
+            list(APPEND ping_reject "timed out")
+        endif()
+        forever95_add_runtime_test(
+            NAME winsock.ping_${what}
+            APP "${FOREVER95_PING_PROGRAM}"
+            ARGS "${arguments}"
+            LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}" "${FOREVER95_ICMP_LIBRARY}"
+            SYSTEM network
+            NET peer
+            LABELS "dll;net;runtime;winsock;win32"
+            TIMEOUT 30
+            EXPECT ${ping} "APP_EXIT: ${status}"
+            REJECT ${ping_reject} "This PC")
+    endforeach()
+
+    # And why nobody answers a PC without a card: it is on no network, or has
+    # none at all, where no init starts the one it has with itself.
+    forever95_add_runtime_test(
+        NAME winsock.ping_no_card
+        INIT
+        SHELL "${FOREVER95_PING_PROGRAM}"
+        SHELL_ARGS "-n 1 10.0.2.2"
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}" "${FOREVER95_ICMP_LIBRARY}"
+        SYSTEM network
+        LABELS "component;dll;net;runtime;winsock;win32"
+        TIMEOUT 30
+        EXPECT
+            "INIT: a program wants the network: starting it, for this PC alone"
+            "APP_STDOUT: Destination host unreachable."
+            "APP_STDOUT: This PC is on no network, so it reaches no other computer."
+            "INIT: PING.EXE ended, exit code 1"
+            "APP_EXIT: 0"
+        REJECT ${ping_REJECT} "timed out" "General failure")
+    forever95_add_runtime_test(
+        NAME winsock.ping_no_network
+        APP "${FOREVER95_PING_PROGRAM}"
+        ARGS "127.0.0.1"
+        LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}" "${FOREVER95_ICMP_LIBRARY}"
+        SYSTEM network
+        LABELS "component;dll;net;runtime;winsock;win32"
+        EXPECT
+            "APP_STDOUT: General failure."
+            "APP_STDOUT: This PC has no network."
+            "APP_EXIT: 1"
+        REJECT ${ping_REJECT} "Reply from")
 
     # A PC without a network card (ADR-706): the driver and the network process
     # have left, and init starts that one again, alone, for the first program

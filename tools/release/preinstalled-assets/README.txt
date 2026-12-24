@@ -61,7 +61,14 @@ The network
   which:
     tcpip: address 10.0.2.15/24 by DHCP, gateway 10.0.2.2, names from 10.0.2.3
   Programs use it through WSOCK32.DLL, which is Winsock 1.1's, as Windows 95
-  has it. Two of our own are in C:\WINDOWS, to try it with from Start > Run:
+  has it. Three of our own are in C:\WINDOWS, to try it with from Start > Run:
+    ping -t 10.0.2.2           asks this computer, as the machine sees it, for
+                               an answer every second, until you close the
+                               window; a name will do as well.
+                               QEMU passes pings on to others only where this
+                               computer lets it: on Linux, where the command
+                               sysctl net.ipv4.ping_group_range shows a range
+                               with one of your groups in it
     fetch /w info.cern.ch      asks for that web server's page, shows how it
                                begins and waits for Enter
     answer                     waits for calls, which only programs in this

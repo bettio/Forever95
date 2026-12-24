@@ -58,7 +58,14 @@ The network
   which:
     tcpip: address 10.0.2.15/24 by DHCP, gateway 10.0.2.2, names from 10.0.2.3
   Programs use it through WSOCK32.DLL, which is Winsock 1.1's, as Windows 95
-  has it. Two of our own are in programs/, to try it with:
+  has it. Three of our own are in programs/, to try it with:
+    ./run-kvm.sh programs/PING.EXE -- 10.0.2.2
+                               asks this computer, as the machine sees it, for
+                               an answer, four times; a name will do as well.
+                               QEMU passes pings on to others only where this
+                               computer lets it: on Linux, where the command
+                               sysctl net.ipv4.ping_group_range shows a range
+                               with one of your groups in it
     ./run-kvm.sh programs/FETCH.EXE -- /w info.cern.ch
                                asks for that web server's page, shows how it
                                begins and waits for Enter

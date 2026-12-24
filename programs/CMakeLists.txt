@@ -141,6 +141,17 @@ add_custom_command(
     COMMENT "Making the letters of a DOS program's video ROM"
     VERBATIM)
 
+# PING.EXE, a console program: whether another computer answers.
+forever95_build_program(
+    NAME PING.EXE
+    DIRECTORY ping
+    CONSOLE
+    SOURCES ping.c ../nettext/nettext.c
+    IMPORTS kernel32.def wsock32.def icmp.def
+    HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/nettext/nettext.h"
+    OUT_VARIABLE ping_program)
+set(FOREVER95_PING_PROGRAM "${ping_program}" PARENT_SCOPE)
+
 # DOSHOST.EXE, the host a DOS program runs in (ADR-269, ADR-273): a console
 # program, so every tree builds it. Its pure layers are the host tests' too.
 # The template of its one box is made by Setup's writer of them (ADR-357).

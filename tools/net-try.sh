@@ -4,8 +4,12 @@
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 #
 # Tries Forever95's network, in a machine in QEMU with no window, by one of its
-# own two programs for it:
+# own three programs for it:
 #
+#   net-try.sh ping 10.0.2.2         PING.EXE asks this computer for an answer,
+#                                    four times; another one by its name, or
+#                                    its address, where this computer lets QEMU
+#                                    do so. PING's own options go before HOST
 #   net-try.sh fetch info.cern.ch    FETCH.EXE looks the name up, asks the web
 #                                    server there for its page and shows how it
 #                                    begins; HOST may have :PORT and /PATH
@@ -20,7 +24,7 @@
 # TREE=DIR another build tree than the first that has what it needs, which it
 # builds where none has; QEMU=PATH another QEMU. The whole log stays in LOG,
 # forever95-net-try.log in the temporary folder unless given. It ends with 0
-# when a page came, or once calls were answered.
+# when an answer or a page came, or once calls were taken.
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -29,24 +33,26 @@ port=${PORT:-2323}
 
 usage()
 {
-    sed -n '6,24s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2
+    sed -n '6,28s/^# \{0,1\}//p' "${BASH_SOURCE[0]}" >&2
     exit 2
 }
 
 # The kernel takes 255 characters of a module's line, what goes to the program among them.
+argument=${*:2}
 case ${1:-} in
-    fetch) [ $# -eq 2 ] && [ ${#2} -le 200 ] || usage ;;
+    ping) [ $# -ge 2 ] && [ ${#argument} -le 200 ] || usage ;;
+    fetch) [ $# -eq 2 ] && [ ${#argument} -le 200 ] || usage ;;
     answer) [ $# -eq 1 ] || usage ;;
     *) usage ;;
 esac
 what=$1
 program=${1^^}.EXE
-argument=${2:-}
 
 # shellcheck source=tools/env.sh
 . "$root/tools/env.sh"
 
-modules=(systems/network/START.LST components/boot/{rtl8139,tcpip}.elf programs/{WSOCK32.DLL,"$program"})
+modules=(systems/network/START.LST components/boot/{rtl8139,tcpip}.elf
+         programs/{ICMP.DLL,WSOCK32.DLL,"$program"})
 built()
 {
     for file in forever95.elf "${modules[@]}"; do
@@ -124,5 +130,6 @@ echo "The whole log is in $log"
 # QEMU ends with a status of the machine's own: the log says whether it went well.
 case $what in
     answer) grep -q '^APP_STDOUT: waiting for a call' "$log" ;;
+    ping) grep -q '^APP_EXIT: 0' "$log" ;;
     *) grep -q '^APP_STDOUT: [0-9]* bytes in ' "$log" ;;
 esac
