@@ -267,10 +267,15 @@ extern "C" {
  * call back into the program and a block (ADR-065). ECX points at a
  * CopyProbeRequest. The kernel copies the request and the source in, calls
  * the callback if there is one, yields, and copies what it holds out to the
- * destination; EAX is 1 when it could, 0 when it could not. The test
+ * destination. Where the request names a word of the program's, the kernel
+ * yields until another thread has set it, or gives up after many turns, and
+ * copies out all the same. EAX comes back with the COPY_PROBE_ bits. The test
  * controller has to allow it first.
  */
 #define SYSCALL_COPY_PROBE 0xF009
+/* What the kernel held was copied out; the word was set before that. */
+#define COPY_PROBE_COPIED 0x1U
+#define COPY_PROBE_TOLD 0x2U
 
 /*
  * A test program's way of being switched away inside the kernel, holding the

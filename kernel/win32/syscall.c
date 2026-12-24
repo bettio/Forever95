@@ -148,9 +148,13 @@ typedef struct
     uint32_t size;
     uint32_t destination;
     uint32_t callback;
+    uint32_t told;
 } CopyProbeRequest;
 
 #define COPY_PROBE_MAX_SIZE 64U
+
+/* Far more turns than a thread needs to write a few bytes, however short a tick cuts them. */
+#define COPY_PROBE_MAX_TURNS 1000U
 
 /*
  * The CPU put the frame where the TSS told it to, so a frame from ring 3 that
@@ -207,17 +211,37 @@ static bool find_body(uint32_t id, SyscallBody *body_out, uint32_t *arg_bytes_ou
 }
 
 /*
- * Everything the probe uses after the callback and the yield is its own copy:
+ * One turn of another thread may end before it gets anywhere: a tick can take
+ * the CPU from it at its first instruction. So the probe goes on yielding
+ * until that thread says that it is done.
+ */
+static bool yield_until_told(const TrapFrame *frame, uint32_t told)
+{
+    uint32_t word = 0;
+
+    for (uint32_t turn = 0; word == 0 && turn < COPY_PROBE_MAX_TURNS; turn++) {
+        scheduler_yield(frame);
+        if (!process_copy_in(&word, (const void *) (uintptr_t) told, sizeof(word))) {
+            return false;
+        }
+    }
+
+    return word != 0;
+}
+
+/*
+ * Everything the probe uses after the callback and the yields is its own copy:
  * the request included, since the program may rewrite that too. Only the
- * destination is touched afterwards, and only through a copy that checks it
- * again then.
- * Not inlined: what it holds would be in the frame of every private call,
- * and those that run a window's procedure nest.
+ * destination and the word it waits for are touched afterwards, and only
+ * through copies that check them again then. Not inlined: what it holds would
+ * be in the frame of every private call, and those that run a window's
+ * procedure nest.
  */
 __attribute__((noinline)) static uint32_t serve_copy_probe(TrapFrame *frame)
 {
     CopyProbeRequest request;
     uint8_t data[COPY_PROBE_MAX_SIZE];
+    uint32_t answer = 0;
 
     if (!process_copy_in(&request, (const void *) (uintptr_t) frame->ecx, sizeof(request)) ||
         request.size > COPY_PROBE_MAX_SIZE ||
@@ -234,9 +258,17 @@ __attribute__((noinline)) static uint32_t serve_copy_probe(TrapFrame *frame)
         }
     }
 
-    scheduler_yield(frame);
+    if (request.told == 0) {
+        scheduler_yield(frame);
+    } else if (yield_until_told(frame, request.told)) {
+        answer |= COPY_PROBE_TOLD;
+    }
 
-    return process_copy_out((void *) (uintptr_t) request.destination, data, request.size) ? 1 : 0;
+    if (process_copy_out((void *) (uintptr_t) request.destination, data, request.size)) {
+        answer |= COPY_PROBE_COPIED;
+    }
+
+    return answer;
 }
 
 /*

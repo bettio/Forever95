@@ -14,7 +14,7 @@
  * - the callback of the first round scribbles over the source and releases
  *   its pages;
  * - in the second round a worker thread scribbles over the source while the
- *   kernel has yielded to it;
+ *   kernel yields to it, and the kernel yields until the worker says so;
  * - the callback of the third round decommits the destination, which the
  *   copy out must then refuse rather than write or fault on.
  * A kernel that read the source through the program's pointer after the
@@ -50,6 +50,10 @@ __declspec(dllimport) int __stdcall VirtualFree(void *lpAddress, unsigned long d
 
 #define PROBE_SIZE 32UL
 
+/* The probe's answer: it copied out; its word was set before that. */
+#define COPIED 1UL
+#define TOLD 2UL
+
 /* The kernel's CopyProbeRequest. */
 typedef struct
 {
@@ -57,6 +61,7 @@ typedef struct
     unsigned long size;
     unsigned char *destination;
     unsigned long(__stdcall *callback)(unsigned char *source);
+    volatile unsigned long *told;
 } CopyProbeRequest;
 
 static unsigned char source_second[PROBE_SIZE];
@@ -139,6 +144,8 @@ static unsigned long __stdcall worker(void *argument)
     while (!worker_stop) {
         if (worker_armed && !worker_scribbled) {
             fill(source_second, 0xE0);
+            /* The compiler may not say that it is done before it is. */
+            __asm__ __volatile__("" : : : "memory");
             worker_scribbled = 1;
         }
         yield();
@@ -161,9 +168,10 @@ static unsigned long callback_round(void)
     request.size = PROBE_SIZE;
     request.destination = destination;
     request.callback = scribble_and_release;
+    request.told = 0;
     callback_ran = 0;
 
-    if (copy_probe(&request) == 1 && callback_ran && holds(destination, 0x10)) {
+    if (copy_probe(&request) == COPIED && callback_ran && holds(destination, 0x10)) {
         return APP_COPY_CALLBACK;
     }
 
@@ -173,6 +181,7 @@ static unsigned long callback_round(void)
 static unsigned long block_round(void)
 {
     CopyProbeRequest request;
+    unsigned long answer;
     unsigned long bits = 0;
     void *thread = CreateThread(0, 0, worker, 0, 0, 0);
 
@@ -185,8 +194,13 @@ static unsigned long block_round(void)
     request.size = PROBE_SIZE;
     request.destination = destination;
     request.callback = arm_worker;
+    request.told = &worker_scribbled;
 
-    if (copy_probe(&request) == 1 && worker_scribbled && holds(destination, 0x40)) {
+    answer = copy_probe(&request);
+    if ((answer & TOLD) && holds(source_second, 0xE0)) {
+        bits |= APP_COPY_SCRIBBLED;
+    }
+    if ((answer & COPIED) && holds(destination, 0x40)) {
         bits |= APP_COPY_BLOCK;
     }
 
@@ -210,6 +224,7 @@ static unsigned long revalidate_round(void)
     request.size = PROBE_SIZE;
     request.destination = third_page;
     request.callback = decommit_destination;
+    request.told = 0;
     callback_ran = 0;
 
     if (copy_probe(&request) == 0 && callback_ran) {
@@ -227,6 +242,7 @@ static unsigned long refusal_round(void)
     request.size = PROBE_SIZE;
     request.destination = destination;
     request.callback = 0;
+    request.told = 0;
 
     return copy_probe(&request) == 0 ? APP_COPY_REFUSED : 0;
 }

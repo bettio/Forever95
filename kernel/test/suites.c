@@ -11848,12 +11848,16 @@ static const StatusCheck critsec_checks[] = {
 
 #define CRITSEC_CHECKS_LEN (sizeof(critsec_checks) / sizeof(critsec_checks[0]))
 
+/* One check to a line, in the order the program makes them; clang-format would pack them. */
+/* clang-format off */
 static const StatusCheck copy_lifetime_checks[] = {
     {"copy_survives_callback", APP_COPY_CALLBACK},
+    {"worker_scribbled", APP_COPY_SCRIBBLED},
     {"copy_survives_block", APP_COPY_BLOCK},
     {"copy_out_revalidated", APP_COPY_REVALIDATED},
     {"copy_in_refused", APP_COPY_REFUSED},
 };
+/* clang-format on */
 
 #define COPY_LIFETIME_CHECKS_LEN (sizeof(copy_lifetime_checks) / sizeof(copy_lifetime_checks[0]))
 

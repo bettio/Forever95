@@ -8117,6 +8117,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_BEGIN: user.copy_lifetime"
             "CHECK: thread_exited PASS"
             "CHECK: copy_survives_callback PASS"
+            "CHECK: worker_scribbled PASS"
             "CHECK: copy_survives_block PASS"
             "CHECK: copy_out_revalidated PASS"
             "CHECK: copy_in_refused PASS"

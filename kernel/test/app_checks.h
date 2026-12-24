@@ -1282,12 +1282,14 @@
 /*
  * The user.copy_lifetime test (TG20): what the copy probe copied in survives
  * the program scribbling over it from a callback and from another thread,
- * and the copy out checks its destination again.
+ * and the copy out checks its destination again. That the other thread did
+ * scribble while the kernel held its copy is a check of its own.
  */
 #define APP_COPY_CALLBACK 0x0001
 #define APP_COPY_BLOCK 0x0002
 #define APP_COPY_REVALIDATED 0x0004
 #define APP_COPY_REFUSED 0x0008
+#define APP_COPY_SCRIBBLED 0x0010
 
 /*
  * The handle.stale test (TG20): a thread handle's slot is reused, and the
