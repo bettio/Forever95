@@ -45,6 +45,8 @@ typedef struct
     bool auto_eoi;
     /* OCW3: the command port reads the in-service register, else the requests. */
     bool read_isr;
+    /* The write to a mask that last opened each input (Pc.openings), 0 for none since the start. */
+    uint32_t opened[8];
 } PcPic;
 
 /* The 8254's channel 0, which drives IRQ0, in GetTickCount's time. */
@@ -90,6 +92,8 @@ typedef struct
 {
     PcPic master;
     PcPic slave;
+    /* How many writes to the masks have opened an input. */
+    uint32_t openings;
     PcTimer timer;
     PcKeyboard keyboard;
 } Pc;
@@ -157,6 +161,21 @@ bool pc_deliver(Pc *pc, Vm *vm, GuestRegs *regs);
 
 /** @brief The pending request moved in service, once another has entered its handler */
 void pc_acknowledge(Pc *pc);
+
+/** @brief Whether the controllers' masks let input @p irq's interrupts through */
+bool pc_lets(const Pc *pc, uint8_t irq);
+
+/**
+ * @brief Which write to the masks opened input @p irq, a later one greater:
+ *        0 for one that is closed, or was open at the start
+ */
+uint32_t pc_opened(const Pc *pc, uint8_t irq);
+
+/**
+ * @brief Whether the guest has input @p irq's interrupt before it: requested and
+ *        let through, or its handler not yet at its end
+ */
+bool pc_serving(const Pc *pc, uint8_t irq);
 
 /** @brief The interrupt lines in service, a bit each, but the one the second controller is on */
 uint16_t pc_in_service(const Pc *pc);

@@ -54,6 +54,8 @@
 
 /* The screen is shown at most this often while the guest runs, in milliseconds: a BIOS tick. */
 #define FLUSH_INTERVAL 55U
+/* A guest whose sound card plays has a step this often, in milliseconds: the host's own tick. */
+#define SOUND_INTERVAL 10U
 
 /* The ROM's services: HLT, then one of these. */
 #define SERVICE_TICK 0x01U
@@ -159,6 +161,28 @@ static bool tick_data_area(Machine *machine, Vm *vm)
     return write_ticks(vm, count);
 }
 
+/* The sound card plays on once the clock has moved, and may have an interrupt for it. */
+static void run_sound(Machine *machine, uint32_t now)
+{
+    if (machine->sound != NULL && now != machine->sounded) {
+        machine->sounded = now;
+        soundblaster_run(machine->sound);
+    }
+}
+
+/* When the guest's next step ends at the latest. */
+static uint32_t deadline(const Machine *machine, uint32_t now)
+{
+    uint32_t until = pc_deadline(&machine->pc, now);
+
+    if (machine->sound != NULL && soundblaster_busy(machine->sound) &&
+        until - now > SOUND_INTERVAL) {
+        until = now + SOUND_INTERVAL;
+    }
+
+    return until;
+}
+
 /*
  * The interrupt that is due, if the guest's are on: a DPMI client's by its
  * host's way in, which real mode's vectors are not, any other's as a
@@ -206,6 +230,7 @@ static cpu_next_t settle(Vm *vm, GuestRegs *regs, cpu_next_t next)
         machine->clock.keys(machine->clock.context, now);
     }
     pc_advance(&machine->pc, now);
+    run_sound(machine, now);
     deliver(machine, vm, regs);
     /*
      * The mouse's handler, called as Windows 95's driver calls it: with the
@@ -216,7 +241,7 @@ static cpu_next_t settle(Vm *vm, GuestRegs *regs, cpu_next_t next)
         mouse_due(machine->mouse, now) && enter_mouse(machine, vm, regs)) {
         mouse_entered(machine->mouse, now);
     }
-    vm->until = pc_deadline(&machine->pc, now);
+    vm->until = deadline(machine, now);
     /* The window for the mouse's handler too: an INT 8 that ends with IRET otherwise hides it. */
     if (pc_wants_window(&machine->pc, regs) ||
         (machine->mouse != NULL && (regs->eflags & CPU_FLAG_INTERRUPT) == 0 &&
@@ -267,12 +292,13 @@ static void idle(Machine *machine)
     uint8_t vector;
 
     pc_advance(&machine->pc, now);
+    run_sound(machine, now);
     if (!pc_pending(&machine->pc, &vector)) {
         if (machine->clock.flush != NULL) {
             machine->clock.flush(machine->clock.context);
             machine->flushed = now;
         }
-        machine->clock.wait(machine->clock.context, pc_deadline(&machine->pc, now));
+        machine->clock.wait(machine->clock.context, deadline(machine, now));
         now = now_of(machine);
         if (machine->clock.keys != NULL) {
             machine->clock.keys(machine->clock.context, now);
@@ -467,6 +493,7 @@ bool machine_start(Machine *machine, Vm *vm, GuestRegs *regs, const MachineClock
     machine->clock = *clock;
     machine->mouse = NULL;
     machine->dpmi = NULL;
+    machine->sound = NULL;
     machine->flushed = clock->now(clock->context);
     pc_start(&machine->pc, now_of(machine));
     the_machine = machine;

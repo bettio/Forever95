@@ -529,9 +529,15 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/vmhost/mouse.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/mouse_pointer.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/adlib.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/dma.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/soundblaster.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/sound_ring.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_mouse.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_pointer.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_adlib.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_dma.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_ring.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_soundblaster.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/xms.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_xms.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/dpmi.c"
@@ -613,7 +619,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_button gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules midi_song fm_synth file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock net_link socket_table reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map card_memory lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_vga vmhost_picture vmhost_vesa vmhost_planes vmhost_glyphs vmhost_pointer vmhost_adlib vmhost_keyboard vmhost_mouse vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_button gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules midi_song fm_synth file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock net_link socket_table reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map card_memory lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_vga vmhost_picture vmhost_vesa vmhost_planes vmhost_glyphs vmhost_pointer vmhost_adlib vmhost_dma vmhost_ring vmhost_soundblaster vmhost_keyboard vmhost_mouse vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -1423,7 +1429,9 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME PLANES SOURCES planes.c kit/pm_a.asm kit/pm.c
                                 OUT_VARIABLE dos_planes_program)
     forever95_build_dos_fixture(NAME LETTERS SOURCES letters.c OUT_VARIABLE dos_letters_program)
-    forever95_build_dos_fixture(NAME D4FM SOURCES d4fm.c OUT_VARIABLE dos_d4fm_program)
+    forever95_build_dos_fixture(NAME D4FM SOURCES d4fm.c kit/self.c OUT_VARIABLE dos_d4fm_program)
+    forever95_build_dos_fixture(NAME D4SB SOURCES d4sb.c d4sb_a.asm kit/self.c kit/pm_a.asm kit/pm.c
+                                OUT_VARIABLE dos_d4sb_program)
     forever95_build_dos_fixture(NAME QUIET SOURCES quiet.c OUT_VARIABLE dos_quiet_program)
     forever95_build_dos_fixture(NAME PORTS SOURCES ports.c OUT_VARIABLE dos_ports_program)
     forever95_build_dos_fixture(NAME BINARY SOURCES binary.c OUT_VARIABLE dos_binary_program)
@@ -34046,12 +34054,12 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
         # play: each set of ports, a program it starts whose note would never
         # end, and its own voice after that one; and a PC without the chip.
         file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_sound.txt"
-            CONTENT "dir DOS\nfile DOS\\D4FM.EXE ${dos_d4fm_program}\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            CONTENT "dir DOS\nfile DOS\\D4FM.EXE ${dos_d4fm_program}\nfile DOS\\D4SB.EXE ${dos_d4sb_program}\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
             @ONLY)
         forever95_build_disk(
             NAME dos_sound
             MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_sound.txt"
-            FILES "${dos_d4fm_program}" "${FOREVER95_DOSHOST_PROGRAM}"
+            FILES "${dos_d4fm_program}" "${dos_d4sb_program}" "${FOREVER95_DOSHOST_PROGRAM}"
             OUT_VARIABLE FOREVER95_DISK_DOS_SOUND)
         forever95_add_qemu_test(
             NAME k32.dos_fm
@@ -34091,6 +34099,60 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             EXPECT
                 "COMPONENT_OUT: fm: no FM chip at 388h"
                 "LOADED: C:\\DOS\\D4FM.EXE"
+                "CHECK: dos_run_ended PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
+        # ADR-370: a Sound Blaster 16's samples as a DOS program plays them, by its
+        # interrupt and its DMA channel, in real mode and as a DPMI client of each
+        # width, held sample for sample to what the PC's card played; what a program
+        # leaves playing at its end; and a PC without a card.
+        foreach(width IN ITEMS 16 32)
+            forever95_add_qemu_test(
+                NAME k32.dos_card_${width}
+                SUITE k32.dos_run
+                APP "${FOREVER95_APP_DOS_RUN_FIXTURE}"
+                ARGS "D4SB /B:${width}"
+                SYSTEM wave_c
+                LIBRARIES "${FOREVER95_DISK_DOS_SOUND}"
+                SOUND sb16
+                SOUND_EXPECT "${CMAKE_SOURCE_DIR}/tests/sound/dos_card.txt"
+                LABELS "component;sound;win32;process"
+                TIMEOUT 30
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D4SB${width}.txt"
+                EXPECT
+                    "LOADED: C:\\DOS\\D4SB.EXE"
+                    "SOUND: 24576 frames, mono u8 at 22050 Hz, from frame "
+                    "of the recording: as played"
+                    "CHECK: dos_run_ended PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "no Sound Blaster"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+        endforeach()
+        forever95_add_qemu_test(
+            NAME k32.dos_card_none
+            SUITE k32.dos_run
+            APP "${FOREVER95_APP_DOS_RUN_FIXTURE}"
+            ARGS "D4SB"
+            SYSTEM wave_c
+            LIBRARIES "${FOREVER95_DISK_DOS_SOUND}"
+            LABELS "component;sound;win32;process"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D4SB_NONE.txt"
+            EXPECT
+                "no Sound Blaster"
+                "LOADED: C:\\DOS\\D4SB.EXE"
                 "CHECK: dos_run_ended PASS"
                 "CHECK: space_destroyed PASS"
                 "CHECK: volumes_released PASS"

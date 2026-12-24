@@ -4484,8 +4484,8 @@ static void run_files_checks(const SuiteContext *context)
  * Afterwards the volume is there while its server lives, and gone once it
  * ends, its region given back with it. The servers started before the
  * program, so space_destroyed holds the run to the memory there was before
- * either. An FM chip's driver is one more where there is a chip (ADR-369),
- * since without one it leaves.
+ * either. The list may hold more than the drive's @p components: a sound
+ * card's drivers (ADR-369, ADR-370).
  */
 static void run_drive_checks(const SuiteContext *context, const AppCheck *checks, size_t checks_len,
                              uint32_t components, uint32_t drives, bool server_ends,
@@ -4496,8 +4496,8 @@ static void run_drive_checks(const SuiteContext *context, const AppCheck *checks
     component_boot_result_t started = suite_start_components(context, &report);
 
     qemu_test_check("volume_offered", started == ComponentBootStarted &&
-                                          report.ready_len == components + (fm_ready() ? 1U : 0U) &&
-                                          volume_ready('C') && volume_ready('D') == (drives == 2) &&
+                                          report.ready_len >= components && volume_ready('C') &&
+                                          volume_ready('D') == (drives == 2) &&
                                           volumes_live() == drives);
 
     if (program_is_init) {

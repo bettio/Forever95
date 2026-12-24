@@ -122,6 +122,12 @@ void dos_end(int verdict);
 /* The lines' file committed (68h), so that what was written survives a guest that is killed. */
 void dos_commit(void);
 
+/*
+ * This program started again with /@p letter alone in its command tail (self.c): its exit code, or
+ * FFh when it did not start.
+ */
+BYTE dos_run_self(char letter);
+
 /* The BIOS's data: its segment, 0040h, or in protected mode the selector pm.c puts here. */
 extern WORD dos_bios;
 /* The BIOS's tick count, 0040:006C. */

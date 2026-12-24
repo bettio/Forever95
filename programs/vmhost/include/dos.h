@@ -242,9 +242,10 @@ typedef struct
     void (*program_runs)(void *context, const char *name, bool windows);
     /*
      * The program at @p psp is about to end, whoever ends it: what the host
-     * keeps for it goes, and the VM is in real mode.
+     * keeps for it goes, and the VM is in real mode. One that @p stays
+     * resident keeps its memory, and what plays from it.
      */
-    void (*program_ends)(void *context, Vm *vm, uint16_t psp);
+    void (*program_ends)(void *context, Vm *vm, uint16_t psp, bool stays);
     /* A search's first name and its handle (0 is none), its next names, and its end. */
     bool (*find_first)(void *context, const char *pattern, uint8_t attributes, DosFound *found_out,
                        uint32_t *search_out, uint16_t *error_out);

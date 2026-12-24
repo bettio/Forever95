@@ -1,0 +1,4 @@
+=D4SB:environment|blaster=none
+=D4SB:ports|224=FF|225=FF|226=FF|227=FF|22A=FF|22B=FF|22C=FF|22D=FF|22E=FF|22F=FF
+=D4SB:reset|answer=255
+=D4SB:END|verdict=0

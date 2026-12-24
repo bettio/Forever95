@@ -1,0 +1,19 @@
+=D4SB:environment|blaster=A220 I5 D1 H5 T6
+=D4SB:ports|224=00|225=00|226=FF|227=FF|22A=FF|22B=FF|22C=7F|22D=FF|22E=7F|22F=FF
+=D4SB:reset|answer=170
+=D4SB:processor|major=04|minor=05|inverted=3A|test=5A|speaker=00|on=FF|off=00|status=7F|again=00
+=D4SB:copyright|text=COPYRIGHT (C) CREATIVE TECHNOLOGY LTD, 1992.|end=0000
+=D4SB:mixer|irq=02|dma=22|status=00|index=82
+=D4SB:dma|address=1234|count=ABCD|page=07|low=34|high=12
+=D4SB:interrupt|asked_came=1|half=01|one_came=1|ended=02|then=00|count=FFFF|moved=1
+=D4SB:older|came=1|half=01|line=80|both=2|line=20|after=3|line=80
+=D4SB:blocks|mode=real|came=1|count=4|half=01|ended=02|left=FFFF
+=D4SB:again|mode=real|own=0|came=1|on_time=1|count=8|half=01
+=D4SB:paused|begun=1|still=1|came=0|went_on=1|left=FFFF
+=D4SB:again|mode=real|own=1|came=1|on_time=1|count=4|half=01
+=D4SB:left|how=ended|code=00|moves=0|came=0
+=D4SB:left|how=resident|code=00|moves=1|came=1
+=D4SB:client|bits=16
+=D4SB:blocks|mode=protected|came=1|count=4|half=01|ended=02|left=FFFF
+=D4SB:again|mode=protected|own=1|came=1|on_time=1|count=6|half=01
+=D4SB:END|verdict=0

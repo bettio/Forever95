@@ -18,6 +18,13 @@ In place of a tune, check takes a WAV file of signed 16-bit samples, a sound a
 program played, which the recording must then hold sample for sample, lined up
 on its first sample that is not 0 (ADR-393).
 
+A program that plays by its own clock (ADR-370) is silent now and then, its
+samples all there around the silence. Its tune says where, and how often more:
+  pause            between two notes, silence for as long as the player likes
+  stalls N         N silences at most inside its notes, those a busy host
+                   makes among them
+The recording is then held sample for sample but for these.
+
 What an FM chip plays is held by ear (ADR-729): its samples are its maker's
 own. Such a tune file has the recording's rate and, in place of notes, what
 is heard one after the other, each with its length in milliseconds:
@@ -78,12 +85,15 @@ class TuneError(Exception):
 
 
 class Tune:
-    def __init__(self, rate, channels, sample_format, amplitude, notes):
+    def __init__(self, rate, channels, sample_format, amplitude, notes, pauses=(), stalls=0):
         self.rate = rate
         self.channels = channels
         self.format = sample_format
         self.amplitude = amplitude
         self.notes = notes
+        # The frames that silence may come before, and how many more silences may come.
+        self.pauses = pauses
+        self.stalls = stalls
 
     def frames(self):
         return sum(frames for frames, _ in self.notes)
@@ -97,6 +107,8 @@ class Sound:
         self.channels = channels
         self.format = "s16"
         self.samples = samples
+        self.pauses = ()
+        self.stalls = 0
 
     def frames(self):
         return len(self.samples) // self.channels
@@ -153,8 +165,9 @@ def read_tune(path):
     lines = [(number, words) for number, words in lines if words]
     if any(words[0] in HEARD_WORDS for _, words in lines):
         return read_heard(path, lines)
-    fields = {}
+    fields = {"stalls": 0}
     notes = []
+    pauses = []
     for number, words in lines:
         name, values = words[0], words[1:]
         where = f"{path}:{number}"
@@ -169,7 +182,9 @@ def read_tune(path):
                 raise TuneError(f"{where}: {value!r} is not a number") from None
         if name == "note" and numbers:
             notes.append((numbers[0], numbers[1:]))
-        elif name in ("rate", "channels", "amplitude") and len(numbers) == 1:
+        elif name == "pause" and not numbers and notes:
+            pauses.append(sum(frames for frames, _ in notes))
+        elif name in ("rate", "channels", "amplitude", "stalls") and len(numbers) == 1:
             fields[name] = numbers[0]
         else:
             raise TuneError(f"{where}: {' '.join(words)!r} is not a tune's line")
@@ -189,13 +204,14 @@ def read_tune(path):
     for frames, steps in notes:
         if frames <= 0 or len(steps) != fields["channels"]:
             raise TuneError(f"{path}: a note needs frames and a step for each channel")
-    return Tune(fields["rate"], fields["channels"], fields["format"], fields["amplitude"], notes)
+    return Tune(fields["rate"], fields["channels"], fields["format"], fields["amplitude"], notes,
+                pauses, fields["stalls"])
 
 
 def section(tune):
     """The bytes the player's .sound_tune section holds."""
-    if not isinstance(tune, Tune):
-        raise TuneError("only a tune made of notes is one for a player")
+    if not isinstance(tune, Tune) or tune.pauses or tune.stalls:
+        raise TuneError("only a tune made of notes alone is one for a player")
     data = HEADER.pack(MAGIC, tune.rate, tune.channels, FORMATS[tune.format], tune.amplitude,
                        len(tune.notes))
     for frames, steps in tune.notes:
@@ -379,6 +395,39 @@ def check_heard(tune, samples):
     return failures, summary
 
 
+def frames_silent(samples, at):
+    """How many frames of nothing the samples have from there on."""
+    end = at
+    while end < len(samples) and samples[end] == 0:
+        end += 1
+    return (end - at) // RECORDED_CHANNELS
+
+
+def compare(tune, want, lead, samples, first):
+    """Where the recording's part of the tune ends, its stalls, and what is wrong, if anything."""
+    at = first
+    stalls = 0
+    for index in range(lead, len(want), RECORDED_CHANNELS):
+        frame = index // RECORDED_CHANNELS
+        if frame in tune.pauses:
+            silent = frames_silent(samples, at) - frames_silent(want, index)
+            at += max(silent, 0) * RECORDED_CHANNELS
+        wanted = want[index:index + RECORDED_CHANNELS]
+        if samples[at:at + RECORDED_CHANNELS] != wanted and stalls < tune.stalls:
+            silent = frames_silent(samples, at)
+            at += silent * RECORDED_CHANNELS
+            stalls += silent > 0
+        for side, value in enumerate(wanted):
+            if at + side >= len(samples):
+                return at, stalls, (f"the recording ends at frame {frame} of the tune's "
+                                    f"{tune.frames()}")
+            if abs(samples[at + side] - value) > TOLERANCE:
+                return at, stalls, (f"frame {frame}, {('left', 'right')[side]}: "
+                                    f"{samples[at + side]}, not {value}")
+        at += RECORDED_CHANNELS
+    return at, stalls, None
+
+
 def check(tune_path, wav_path):
     """The failures, none when the recording holds the tune, and a line that says what it found."""
     tune = read_tune(tune_path)
@@ -398,25 +447,15 @@ def check(tune_path, wav_path):
     lead = next((index for index, value in enumerate(want) if value != 0), 0)
     lead -= lead % RECORDED_CHANNELS
     first -= first % RECORDED_CHANNELS
-    failures = []
-    for index in range(lead, len(want)):
-        value = want[index]
-        at = first + index - lead
-        frame = index // RECORDED_CHANNELS
-        if at >= len(samples):
-            failures.append(f"the recording ends at frame {frame} of the tune's {tune.frames()}")
-            break
-        if abs(samples[at] - value) > TOLERANCE:
-            failures.append(f"frame {frame}, {('left', 'right')[index % 2]}: {samples[at]}, "
-                            f"not {value}")
-            break
-    end = first + len(want) - lead
+    end, stalls, wrong = compare(tune, want, lead, samples, first)
+    failures = [wrong] if wrong else []
     after = samples[end:end + QUIET_AFTER * RECORDED_CHANNELS]
     if not failures and any(abs(value) > TOLERANCE for value in after):
         failures.append("the recording goes on after the tune")
     summary = (f"SOUND: {tune.frames()} frames, {('mono', 'stereo')[tune.channels - 1]} "
                f"{tune.format} at {tune.rate} Hz, from frame {first // RECORDED_CHANNELS} of the "
-               f"recording: {'as played' if not failures else failures[0]}")
+               f"recording: {'as played' if not failures else failures[0]}"
+               f"{f', {stalls} stalls' if tune.stalls else ''}")
     return failures, summary
 
 

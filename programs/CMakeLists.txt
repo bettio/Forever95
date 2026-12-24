@@ -166,7 +166,7 @@ forever95_build_program(
             multiplex.c longnames.c long_os.c mouse.c mouse_pointer.c xms.c appsinf.c pif.c
             settings.c
             picture.c viewer.c
-            adlib.c sound_out.c
+            adlib.c dma.c soundblaster.c sound_ring.c sound_out.c
             segments.c protected.c decode16.c ldt.c dpmi.c dpmi_levels.c dpmi_interrupts.c
             dpmi_faults.c dpmi_real.c dpmi_segments.c dpmi_memory.c dpmi_calls.c dpmi_dos.c
             dpmi_exec.c dosfault.c dosfault_text.c
@@ -192,6 +192,9 @@ forever95_build_program(
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/viewer.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/include/dos_view.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/adlib.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/dma.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/soundblaster.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/sound_ring.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/sound_out.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/dos_os.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/v86.h"

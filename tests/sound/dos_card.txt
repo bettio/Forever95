@@ -1,0 +1,18 @@
+# What k32.dos_card's DOS program plays on its Sound Blaster (ADR-370): one wave
+# on and on, unsigned bytes in mono, at 440 Hz (85704562) and 660 (128556844).
+rate 22050
+channels 1
+format u8
+amplitude 16384
+stalls 3                # the program's own stop in the third part, and two for a busy host
+note 2048 85704562      # four blocks, each but the first started by the interrupt's handler
+pause
+note 8192 128556844     # a block that starts itself again, each half filled again once played
+pause
+note 2048 85704562      # stopped for four ticks somewhere in it
+pause
+note 4096 128556844     # the 16's own command
+pause
+note 2048 128556844     # as a DPMI client: blocks one by one, then one that starts itself again
+pause
+note 6144 85704562

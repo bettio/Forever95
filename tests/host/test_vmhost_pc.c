@@ -178,6 +178,31 @@ static void test_slave(void)
     host_expect("9 masked by Windows 95's 8Eh", pending_vector() == 0);
 }
 
+/* A card goes by which of its lines was opened last. */
+static void test_openings(void)
+{
+    pc_start(&pc, START);
+    host_expect_u32("5 is closed", pc_opened(&pc, 5), 0);
+    host_expect("2 is open since the start", pc_lets(&pc, 2) && pc_opened(&pc, 2) == 0);
+    out(0x21, 0x98);
+    host_expect("5 opened", pc_opened(&pc, 5) != 0);
+    out(0x21, 0x18);
+    host_expect("7 after it", pc_opened(&pc, 7) > pc_opened(&pc, 5));
+    out(0xA1, 0x8C);
+    host_expect("9 after both, on the slave", pc_opened(&pc, 9) > pc_opened(&pc, 7));
+    out(0x21, 0x1C);
+    host_expect_u32("9 closed with the cascade", pc_opened(&pc, 9), 0);
+    host_expect("a write that opens none leaves them",
+                pc_opened(&pc, 7) > pc_opened(&pc, 5) && pc_opened(&pc, 5) != 0);
+    out(0x21, 0x3C);
+    host_expect_u32("5 closed again", pc_opened(&pc, 5), 0);
+    out(0x21, 0x1C);
+    host_expect("and opened after 7", pc_opened(&pc, 5) > pc_opened(&pc, 7));
+    out(0x21, 0xFF);
+    out(0x21, 0x5F);
+    host_expect("two at once", pc_opened(&pc, 5) != 0 && pc_opened(&pc, 5) == pc_opened(&pc, 7));
+}
+
 static void test_initialization(void)
 {
     pc_start(&pc, START);
@@ -416,6 +441,7 @@ void test_vmhost_pc(void)
     test_in_service();
     test_specific_eoi_and_mask();
     test_slave();
+    test_openings();
     test_initialization();
     test_timer();
     test_fast_ticks();

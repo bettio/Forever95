@@ -185,45 +185,6 @@ static void play(WORD port, BYTE voice, WORD note)
     key(port, voice, note, 0);
 }
 
-/* This program again, with /@p letter: its exit code, or FFh when it did not start. */
-static BYTE run_self(char letter)
-{
-    static char path[80];
-    static char tail[] = "\003 /?\r";
-    static WORD block[7];
-    DosRegs regs;
-    WORD at = 0;
-    WORD i;
-    WORD environment = dos_peekw(dos_entry[9], 0x2C);
-
-    /* Past the environment's end and the count after it, the program's own path. */
-    while (dos_peekw(environment, at) != 0) {
-        at++;
-    }
-    at += 4;
-    for (i = 0; i < sizeof(path) - 1; i++) {
-        path[i] = dos_peek(environment, at + i);
-    }
-    tail[3] = letter;
-    block[1] = (WORD) tail;
-    block[2] = dos_ds();
-    block[3] = 0x5C;
-    block[4] = dos_entry[9];
-    block[5] = 0x6C;
-    block[6] = dos_entry[9];
-    dos_regs(&regs, 0x4B00);
-    regs.dx = (WORD) path;
-    regs.bx = (WORD) block;
-    dos_int(0x21, &regs);
-    if ((regs.flags & DOS_CARRY) != 0) {
-        return 0xFF;
-    }
-    dos_regs(&regs, 0x4D00);
-    dos_int(0x21, &regs);
-
-    return (BYTE) regs.ax;
-}
-
 /* How fast the ports are: the counts of eighteen of the BIOS's ticks. */
 static void show_speed(void)
 {
@@ -292,11 +253,11 @@ int dos_main(void)
         return 0;
     }
 
-    if (run_self('P') == 0) {
+    if (dos_run_self('P') == 0) {
         dos_wait(QUIET_TICKS);
-        (void) run_self('C');
+        (void) dos_run_self('C');
         dos_wait(QUIET_TICKS);
-        (void) run_self('A');
+        (void) dos_run_self('A');
     }
     dos_end(0);
 

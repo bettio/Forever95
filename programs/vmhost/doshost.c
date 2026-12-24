@@ -172,6 +172,10 @@ typedef struct
     Adlib adlib;
     /* The program that asked for the PC's FM chip, which it holds until it ends. */
     uint16_t fm_psp;
+    Dma dma;
+    SoundBlaster card;
+    /* The program that last told the card something. */
+    uint16_t card_psp;
 } DosHost;
 
 /* Statics, so they start zeroed with no C runtime to zero them, and stay off the stack. */
@@ -719,7 +723,8 @@ static bool on_port_in(void *context, uint16_t port, uint8_t *value_out)
     DosHost *own = context;
 
     if (machine_port_in(&own->machine, port, value_out) ||
-        adlib_port_in(&own->adlib, port, value_out)) {
+        adlib_port_in(&own->adlib, port, value_out) ||
+        soundblaster_port_in(&own->card, port, value_out)) {
         return true;
     }
     if (!vga_port_in(&own->video.card, port, value_out)) {
@@ -742,6 +747,10 @@ static bool on_port_out(void *context, uint16_t port, uint8_t value)
     DosHost *own = context;
 
     if (machine_port_out(&own->machine, port, value) || adlib_port_out(&own->adlib, port, value)) {
+        return true;
+    }
+    if (soundblaster_port_out(&own->card, port, value)) {
+        own->card_psp = dos.psp;
         return true;
     }
     if (!vga_port_out(&own->video.card, port, value)) {
@@ -1602,12 +1611,10 @@ static DWORD length_of(const char *text)
     return length;
 }
 
-/* Whether @p string names CMDLINE, whatever its case, as environment names are compared. */
-static BOOL is_cmdline(const char *string)
+/* Whether @p string begins with @p name, whatever its case, as environment names are compared. */
+static BOOL is_named(const char *string, const char *name)
 {
-    static const char name[] = "CMDLINE=";
-
-    for (DWORD at = 0; at < sizeof(name) - 1; at++) {
+    for (DWORD at = 0; name[at] != '\0'; at++) {
         char c = string[at];
 
         if ((c >= 'a' && c <= 'z' ? c - 'a' + 'A' : c) != name[at]) {
@@ -1627,22 +1634,29 @@ static BOOL is_cmdline(const char *string)
  * started into windows of its own by its name, by APPS.INF's line and by
  * PIFs, read the seven alone, its parent the virtual machine's first (D2,
  * W10). One the starter already had gives way either way (PROVISIONAL).
+ * Where the PC has a sound card, BLASTER= says what one the program finds
+ * (ADR-370), as AUTOEXEC.BAT does on a PC, unless the starter has said it.
  * Past DOS's limit it is the starter's as it is, which the load then refuses
  * if it is too large itself.
  */
 static const char *program_environment(BOOL with_line)
 {
     static const char name[] = "CMDLINE=";
+    static const char blaster[] = "BLASTER=A220 I5 D1 H5 T6";
     const char *given = GetEnvironmentStrings();
     const char *line = GetCommandLineA();
+    BOOL tells_card = sound_wave_present(NULL);
     DWORD at = 0;
 
     for (const char *string = given; string != NULL && *string != '\0';
          string += length_of(string) + 1) {
         DWORD length = length_of(string) + 1;
 
-        if (is_cmdline(string)) {
+        if (is_named(string, name)) {
             continue;
+        }
+        if (is_named(string, "BLASTER=")) {
+            tells_card = FALSE;
         }
         if (at + length >= sizeof(environment)) {
             return given;
@@ -1652,6 +1666,11 @@ static const char *program_environment(BOOL with_line)
         }
     }
 
+    if (tells_card && at + sizeof(blaster) < sizeof(environment)) {
+        for (DWORD i = 0; i < sizeof(blaster); i++) {
+            environment[at++] = blaster[i];
+        }
+    }
     if (!with_line) {
         environment[at] = '\0';
         return environment;
@@ -1734,14 +1753,19 @@ static uint32_t card_block(void *context, uint32_t address)
 
 static const DpmiOs dpmi_os = {heap_take, heap_give, card_block};
 
-static void program_ends(void *context, Vm *guest, uint16_t psp)
+static void program_ends(void *context, Vm *guest, uint16_t psp, bool stays)
 {
     DosHost *own = context;
 
     dpmi_program_ends(&own->dpmi, guest, psp);
-    /* One that stays resident asks for the chip again with its next note. */
+    if (stays) {
+        return;
+    }
     if (psp == own->fm_psp) {
         adlib_release(&own->adlib);
+    }
+    if (psp == own->card_psp) {
+        soundblaster_release(&own->card);
     }
 }
 
@@ -1911,6 +1935,9 @@ void mainCRTStartup(void)
         ExitProcess(EXIT_NO_MEGABYTE);
     }
     adlib_start(&host.adlib, &adlib_host, &host);
+    dma_start(&host.dma);
+    soundblaster_start(&host.card, &sound_wave, &host, &host.machine.pc, &host.dma, &vm);
+    host.machine.sound = &host.card;
     mouse_start(&host.mouse, &vm);
     host.machine.mouse = &host.mouse;
     xms_start(&host.xms, pif || primary ? settings.xms_kilobytes : XMS_NO_LIMIT);
@@ -1922,6 +1949,7 @@ void mainCRTStartup(void)
 
     BOOL ran = cpu_run(&vm, &loaded.regs);
 
+    sound_wave_finish();
     long_names_end(&host.long_names);
     keys_take(FALSE);
     screen_end(&host.screen, &vm, &host.video);

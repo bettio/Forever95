@@ -23,6 +23,7 @@
 #include "dpmi.h"
 #include "mouse.h"
 #include "pc.h"
+#include "soundblaster.h"
 #include "xms.h"
 
 #ifdef __cplusplus
@@ -76,6 +77,9 @@ typedef struct
     DosXms *xms;
     /* The DPMI host, which every event of the guest's goes to first; NULL for none. */
     Dpmi *dpmi;
+    /* The sound card, which plays as the clock moves, and when it was last let; NULL for none. */
+    SoundBlaster *sound;
+    uint32_t sounded;
 } Machine;
 
 /* What serves the guest's events: DOS's callouts, each followed by the machine's work. */

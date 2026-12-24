@@ -756,7 +756,7 @@ static cpu_next_t finish(DosProcesses *processes, Vm *vm, Dos *dos, DosMemory *m
 
     /* A DPMI client is one no more: everything from here on is real mode's (ADR-337). */
     if (dos->os->program_ends != NULL) {
-        dos->os->program_ends(dos->os_context, vm, psp);
+        dos->os->program_ends(dos->os_context, vm, psp, how == DOS_END_RESIDENT);
     }
     if (psp == processes->root) {
         dos->ended = true;

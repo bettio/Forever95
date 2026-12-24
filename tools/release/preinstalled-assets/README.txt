@@ -53,6 +53,10 @@ The sound
   scripts put it in where your QEMU has it (qemu-system-i386 -device help
   lists it). Without it the machine plays every other sound, and no music of
   that kind.
+  A DOS game finds a Sound Blaster at port 220, interrupt 5 or 7, whichever it
+  is set to, and DMA channel 1.
+  Where its setup asks which card plays its music, choose AdLib or Sound
+  Blaster: QEMU has the chip of these two, not the Pro's or the 16's.
 
 The network
   The machine has a network card, on a network that QEMU makes for it alone:

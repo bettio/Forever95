@@ -10,6 +10,9 @@ after it, another rate, one channel, or nothing at all is refused for that
 reason. A tune's section is laid out as the player reads it, and a tune file
 the player could not play is refused.
 
+A tune that names silences (ADR-370) is held but for these: as long as they
+like between two notes, so many inside them, and no frame lost by any.
+
 A tune that is heard (ADR-729) is held by its pitches, their order and their
 lengths: a recording that is late or early by less than the slack passes, and
 one with another pitch, a pitch out of tune, an octave too low, one too many
@@ -53,6 +56,9 @@ amplitude 12000
 note 500 152708156 228803718
 note 400 192400238 288274621
 """
+
+
+PAUSED = MONO.replace("note 900", "pause\nnote 900") + "stalls 1\n"
 
 
 HEARD = """# what an FM chip is heard to play
@@ -120,6 +126,28 @@ def main():
         check("another rate", played, "not 2 at the tune's 22050", rate=11025)
         check("one channel", played[::2], "the recording is 1 channels", channels=1)
         check("nothing", silence, "silent")
+
+        # Silences that a tune names, of any length: between its notes and, so many, inside them.
+        paused = path("paused.txt", PAUSED)
+        whole = [played[:1600], played[1600:]]
+        check("a tune with a pause, played on", played, None, tune_path=paused)
+        check("with its pause", whole[0] + [0] * 5000 + whole[1], None, tune_path=paused)
+        check("with its pause and a stall", played[:900] + [0] * 64 + played[900:1600] +
+              [0] * 10 + whole[1], None, tune_path=paused)
+        check("with two stalls", played[:900] + [0] * 64 + played[900:2000] + [0] * 64 +
+              played[2000:], "frame 1000", tune_path=paused)
+        check("with a frame lost in its pause", whole[0] + [0] * 50 + whole[1][2:], "frame 800",
+              tune_path=paused)
+        check("with a frame lost in a stall", played[:900] + [0] * 64 + played[902:], "frame 450",
+              tune_path=paused)
+        check("with a frame twice", played[:900] + played[898:], "frame 450", tune_path=paused)
+        check("with its end cut", whole[0] + [0] * 64 + whole[1][:600],
+              "the recording ends at frame 1100", tune_path=paused)
+        try:
+            sound_check.section(sound_check.read_tune(paused))
+            failures.append("a section of a tune with silences: made")
+        except sound_check.TuneError:
+            pass
 
         u8 = sound_check.read_tune(stereo)
         played_u8 = sound_check.played(u8)
@@ -221,6 +249,8 @@ def main():
                 ("a word for a number", MONO + "note 10 x\n", "not a number"),
                 ("a rate sDDF does not name", MONO.replace("22050", "22000"), "22000 Hz"),
                 ("twenty notes", MONO + "note 10 1\n" * 17, "20 notes"),
+                ("a pause before every note", "pause\n" + MONO, "is not a tune's line"),
+                ("a pause of a length", MONO + "pause 10\n", "is not a tune's line"),
                 ("a heard tune with no rate", HEARD.replace("rate 44100\n", ""), "None Hz"),
                 ("a silence with a pitch", HEARD.replace("quiet 260", "quiet 260 440"),
                  "is not a line of a tune that is heard"),

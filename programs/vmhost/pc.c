@@ -136,6 +136,9 @@ static void start_pic(PcPic *pic, uint8_t base, uint8_t mask)
     pic->single = false;
     pic->auto_eoi = false;
     pic->read_isr = false;
+    for (uint32_t input = 0; input < NO_INPUT; input++) {
+        pic->opened[input] = 0;
+    }
 }
 
 static void set_reload(PcTimer *timer, uint16_t reload, uint32_t now)
@@ -216,6 +219,7 @@ void pc_start(Pc *pc, uint32_t now)
     pc->keyboard.count = 0;
     pc->keyboard.output = 0;
     pc->keyboard.full = false;
+    pc->openings = 0;
     start_pic(&pc->master, MASTER_BASE, MASTER_MASK);
     start_pic(&pc->slave, SLAVE_BASE, SLAVE_MASK);
     pc->timer.access = ACCESS_BOTH;
@@ -343,6 +347,33 @@ void pc_acknowledge(Pc *pc)
     }
 }
 
+bool pc_lets(const Pc *pc, uint8_t irq)
+{
+    if (irq < NO_INPUT) {
+        return (pc->master.imr & (1U << irq)) == 0;
+    }
+
+    return (pc->slave.imr & (1U << (irq - NO_INPUT))) == 0 &&
+           (pc->master.imr & (1U << PC_IRQ_CASCADE)) == 0;
+}
+
+uint32_t pc_opened(const Pc *pc, uint8_t irq)
+{
+    if (!pc_lets(pc, irq)) {
+        return 0;
+    }
+
+    return irq < NO_INPUT ? pc->master.opened[irq] : pc->slave.opened[irq - NO_INPUT];
+}
+
+bool pc_serving(const Pc *pc, uint8_t irq)
+{
+    const PcPic *pic = irq < NO_INPUT ? &pc->master : &pc->slave;
+    uint8_t bit = (uint8_t) (1U << (irq % NO_INPUT));
+
+    return (pic->isr & bit) != 0 || ((pic->irr & bit) != 0 && pc_lets(pc, irq));
+}
+
 uint16_t pc_in_service(const Pc *pc)
 {
     return (uint16_t) ((pc->master.isr & ~(1U << PC_IRQ_CASCADE)) |
@@ -394,13 +425,28 @@ static uint8_t pic_read(const PcPic *pic, bool data)
     return pic->read_isr ? pic->isr : pic->irr;
 }
 
-static void pic_write(PcPic *pic, bool data, uint8_t value)
+static void set_mask(Pc *pc, PcPic *pic, uint8_t mask)
+{
+    uint8_t opens = (uint8_t) (pic->imr & ~mask);
+
+    if (opens != 0) {
+        pc->openings++;
+    }
+    for (uint32_t input = 0; input < NO_INPUT; input++) {
+        if ((opens & (1U << input)) != 0) {
+            pic->opened[input] = pc->openings;
+        }
+    }
+    pic->imr = mask;
+}
+
+static void pic_write(Pc *pc, PcPic *pic, bool data, uint8_t value)
 {
     if (!data && (value & ICW1) != 0) {
         pic->expecting = 2;
         pic->needs_icw4 = (value & ICW1_NEEDS_ICW4) != 0;
         pic->single = (value & ICW1_SINGLE) != 0;
-        pic->imr = 0;
+        set_mask(pc, pic, 0);
         pic->isr = 0;
         pic->auto_eoi = false;
         pic->read_isr = false;
@@ -420,7 +466,7 @@ static void pic_write(PcPic *pic, bool data, uint8_t value)
             pic->expecting = 0;
             return;
         default:
-            pic->imr = value;
+            set_mask(pc, pic, value);
             return;
         }
     }
@@ -559,11 +605,11 @@ bool pc_port_out(Pc *pc, uint16_t port, uint8_t value, uint32_t now)
     switch (port) {
     case MASTER_COMMAND:
     case MASTER_DATA:
-        pic_write(&pc->master, port == MASTER_DATA, value);
+        pic_write(pc, &pc->master, port == MASTER_DATA, value);
         return true;
     case SLAVE_COMMAND:
     case SLAVE_DATA:
-        pic_write(&pc->slave, port == SLAVE_DATA, value);
+        pic_write(pc, &pc->slave, port == SLAVE_DATA, value);
         return true;
     case KEYBOARD_DATA:
         keyboard_command(&pc->keyboard);

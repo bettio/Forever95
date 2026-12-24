@@ -39,8 +39,8 @@ What does not, yet:
   are none for USB, SATA's AHCI and NVMe;
 - there is no printing, no TrueType and no sound recording, and MIDI plays
   from files alone;
-- of a Sound Blaster, DOS programs have the FM chip's music alone, and of
-  VESA's graphics modes only those of 256 colours.
+- DOS programs have no PC speaker and no General MIDI, and of VESA's graphics
+  modes only those of 256 colours.
 
 Forever95 is an independent project: Microsoft has not made, endorsed or
 reviewed it. Windows, Windows NT and MS-DOS are trademarks of Microsoft.
@@ -466,9 +466,12 @@ card's FM chip, which is a device of its own in QEMU, played through the host's 
 with `pipewire` or `alsa` in place of `pa` where PulseAudio is not there, and without the last
 device where `qemu-system-i386 -device help` does not list `adlib`.
 
-A DOS program finds that chip at an AdLib's ports and at a Sound Blaster's, one program at a time.
-QEMU's is the first Sound Blaster's, of 9 voices: where a game's setup asks for its music's card,
-choose AdLib or Sound Blaster, not Sound Blaster Pro or 16, whose chip has twice as many.
+Where the PC has a sound card, a DOS program finds a Sound Blaster 16 at port 220h, interrupt 5 and
+DMA channels 1 and 5, whatever the PC's own is set to, and `BLASTER` in its environment says so. A
+program set to interrupt 7, as many of the first cards were, is heard there. Its effects are mixed
+with every other program's sound. Its music goes to the PC's FM chip, which one program at a time
+has. QEMU's is the first Sound Blaster's, of 9 voices: where a game's setup asks for its music's
+card, choose AdLib or Sound Blaster, not Sound Blaster Pro or 16, whose chip has twice as many.
 
 `hand.shell` has a CD-ROM drive as D:, the secondary channel's master, where `-cdrom` puts the
 image's own ISO: My Computer shows D: by that disc's label and opens it as any drive. In QEMU's

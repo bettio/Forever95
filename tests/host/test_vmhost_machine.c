@@ -9,7 +9,8 @@
  * ROM and its vectors, a tick delivered into it at a step's deadline, its
  * host call raising the data area's count, its EOI through DOS's port
  * callout, a program's HLT waiting for the next tick, a sped-up timer's
- * share of a tick, midnight, INT 1Ah's clock, and INT 11h, 12h and 15h.
+ * share of a tick, midnight, INT 1Ah's clock, INT 11h, 12h and 15h, and a
+ * step for a sound card that plays.
  */
 #include "host_test.h"
 
@@ -83,6 +84,45 @@ static const DosOs os = {
 };
 
 static const MachineClock clock = {fake_now, fake_wait, NULL};
+
+/* A sound card's way out, which is short of 22 frames for each millisecond that has gone by. */
+static uint32_t heard;
+
+static bool ears_present(void *context)
+{
+    (void) context;
+
+    return true;
+}
+
+static bool ears_open(void *context)
+{
+    (void) context;
+    heard = 0;
+
+    return true;
+}
+
+static int32_t ears_due(void *context)
+{
+    (void) context;
+
+    return (int32_t) ((clock_time - START) * 22U - heard);
+}
+
+static void ears_play(void *context, const int16_t *frames, uint32_t count)
+{
+    (void) context;
+    (void) frames;
+    heard += count;
+}
+
+static void ears_close(void *context)
+{
+    (void) context;
+}
+
+static const SoundBlasterHost ears = {ears_present, ears_open, ears_due, ears_play, ears_close};
 
 static uint32_t ticks(void)
 {
@@ -180,6 +220,50 @@ static void test_idle(void)
     start(steps, sizeof(steps) / sizeof(steps[0]), &regs);
     host_expect("ended by the fault", cpu_run(&vm, &regs));
     host_expect_u32("the HLT waited for the next tick", waited_until, START + 55);
+}
+
+static void after_10(Vm *machine_vm, GuestRegs *regs)
+{
+    (void) machine_vm;
+    (void) regs;
+    clock_time += 10;
+}
+
+/* While the card plays the guest has a step every 10 ms, and is told of the block's end in one. */
+static void test_sound(void)
+{
+    static const VmhostFakeStep steps[] = {
+        {CpuStepStopped, {CPU_STOPPED_DEADLINE, 0, 0}, 0x0110, after_10},
+        {CpuStepHalt, {0, 0, 0}, 0x0111, NULL},
+        {CpuStepFault, {6, 0, 0}, 0x0300, NULL},
+    };
+    static SoundBlaster card;
+    static Dma dma;
+    GuestRegs regs;
+
+    start(steps, sizeof(steps) / sizeof(steps[0]), &regs);
+    dma_start(&dma);
+    soundblaster_start(&card, &ears, NULL, &machine.pc, &dma, &vm);
+    machine.sound = &card;
+    host_expect("the card's interrupt let through", machine_port_out(&machine, 0x21, 0x98));
+    /* 80h: 15 ms and a little of silence, at the 22050 a second that a reset leaves. */
+    host_expect("a command", soundblaster_port_out(&card, 0x22C, 0x80) &&
+                                 soundblaster_port_out(&card, 0x22C, 0x4F) &&
+                                 soundblaster_port_out(&card, 0x22C, 0x01));
+    host_expect("ended by the fault", cpu_run(&vm, &regs));
+    host_expect_u32("the block, in two steps, and nothing after it yet", heard, 0x150);
+    host_expect_u32("the HLT waited for the next", waited_until, START + 20);
+    host_expect_u32("and the block's end went to its handler", regs.esp, 0xFFFE - 6U);
+    host_expect("which is interrupt 5's", pc_serving(&machine.pc, 5));
+    host_expect("nothing plays on", !soundblaster_busy(&card));
+
+    /* A card at rest changes nothing: the next tick's is the deadline. */
+    start(steps, 0, &regs);
+    soundblaster_start(&card, &ears, NULL, &machine.pc, &dma, &vm);
+    machine.sound = &card;
+    clock_time = START + 5;
+    host_expect("a wait", machine_callouts.halt(&vm, &regs) == CpuGoOn);
+    host_expect_u32("to the tick", waited_until, START + 55);
 }
 
 /* An interrupt of the timer's taken and ended, and the BIOS's handler's call to its host. */
@@ -363,6 +447,7 @@ void test_vmhost_machine(void)
 {
     test_tick();
     test_idle();
+    test_sound();
     test_share_and_midnight();
     test_bios();
     test_divide();
