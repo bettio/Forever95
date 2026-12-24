@@ -19,12 +19,14 @@ What runs today:
 - Windows 95's own Calculator, Notepad, Paint, WordPad, Registry Editor and
   Task Manager, and Windows NT 4.0's Minesweeper, FreeCell, Solitaire and 3D
   Pinball;
-- other 32-bit programs, WinRAR 2.00 and its installer among them, and programs
-  that use DirectDraw and DirectSound;
+- other 32-bit programs, WinRAR 2.00 and its installer among them, programs that
+  use DirectDraw and DirectSound, and programs that reach the Internet through
+  Winsock 1.1;
 - 16-bit Windows programs: Windows 95's Minesweeper, Solitaire and FreeCell, and
   Acrobat Reader 3.01's installer;
 - DOS programs, in a window: Windows 95's COMMAND.COM with batch files, EDIT,
-  MORE, CHOICE, FIND and SORT;
+  MORE, CHOICE, FIND and SORT, and 32-bit ones through DPMI, behind a DOS
+  extender such as DOS/4GW;
 - Forever95's own desktop, with folder windows, a taskbar and a Start menu, and
   a Setup CD that installs it on a PC, together with FreeDOS where the disk is
   empty.
@@ -37,7 +39,8 @@ What does not, yet:
   are none for USB, SATA's AHCI and NVMe;
 - there is no printing, no TrueType and no sound recording, and MIDI plays
   from files alone;
-- DOS programs that need DPMI or XMS do not run.
+- DOS programs have no sound yet, and of the graphics modes only those of 256
+  colours, on the whole screen.
 
 Forever95 is an independent project: Microsoft has not made, endorsed or
 reviewed it. Windows, Windows NT and MS-DOS are trademarks of Microsoft.
