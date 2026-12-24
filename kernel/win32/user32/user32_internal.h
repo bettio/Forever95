@@ -86,6 +86,12 @@ typedef struct User32Desktop
     uint32_t active;
     uint32_t focus;
     /*
+     * What had the focus as a thread behind the foreground window took it
+     * with SetFocus: the foreground window's, which has it again when that
+     * thread is done with it (ADR-666); or 0.
+     */
+    uint32_t focus_lent;
+    /*
      * The window that was active before the active one, given the
      * foreground back when the active one goes (ADR-215), or 0.
      */

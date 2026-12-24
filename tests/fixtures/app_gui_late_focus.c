@@ -18,7 +18,13 @@
  * And a dialog another thread's window took the foreground from, which hears
  * of it as its thread looks for messages: it has the control that had the
  * focus again as it comes back, with what was selected in it, also when the
- * program shows a toolbar of its own on the way. It reports through its exit
+ * program shows a toolbar of its own on the way.
+ *
+ * And a dialog that stays in front while another thread gives the focus to a
+ * window that is never shown, as an installer does as it closes: it has the
+ * focus again once that window, its thread or its process goes, or SetFocus
+ * takes it back. One that is shown comes to the front, and has it then; the
+ * dialog behind it gets nothing as it goes. It reports through its exit
  * status (ADR-029).
  */
 
@@ -50,6 +56,14 @@ typedef struct
     long y;
 } MSG;
 
+typedef struct
+{
+    void *hProcess;
+    void *hThread;
+    unsigned long dwProcessId;
+    unsigned long dwThreadId;
+} PROCESS_INFORMATION;
+
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
                                                    unsigned long dwStackSize, void *lpStartAddress,
@@ -61,6 +75,12 @@ __declspec(dllimport) int __stdcall SetEvent(void *hEvent);
 __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
                                                                   unsigned long dwMilliseconds);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
+__declspec(dllimport) const char *__stdcall GetCommandLineA(void);
+__declspec(dllimport) int __stdcall CreateProcessA(
+    const char *lpApplicationName, char *lpCommandLine, void *lpProcessAttributes,
+    void *lpThreadAttributes, int bInheritHandles, unsigned long dwCreationFlags,
+    void *lpEnvironment, const char *lpCurrentDirectory, void *lpStartupInfo,
+    PROCESS_INFORMATION *lpProcessInformation);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
 __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
                                                      const char *lpClassName,
@@ -91,6 +111,8 @@ __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_POPUP 0x80000000UL
+#define WS_CHILD 0x40000000UL
+#define WS_VISIBLE 0x10000000UL
 #define SW_HIDE 0
 #define SW_SHOWNORMAL 1
 #define SW_SHOW 5
@@ -101,6 +123,7 @@ __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 #define WM_ACTIVATE 0x0006U
 #define WM_SETTEXT 0x000CU
 #define WM_ACTIVATEAPP 0x001CU
+#define WM_NCDESTROY 0x0082U
 #define WM_GETDLGCODE 0x0087U
 #define DLGC_DEFPUSHBUTTON 0x0010L
 #define DLGC_UNDEFPUSHBUTTON 0x0020L
@@ -156,9 +179,19 @@ static void answer_late(unsigned int message, unsigned int wparam)
     }
 }
 
+/* A window that takes the focus back as it goes; one that leaves it where it is in front. */
+static void *volatile clinging;
+static void *volatile quiet;
+
 static long __stdcall late_procedure(void *window, unsigned int message, unsigned int wparam,
                                      long lparam)
 {
+    if (message == WM_NCDESTROY && window == clinging) {
+        SetFocus(window);
+    }
+    if (message == WM_ACTIVATE && window == quiet) {
+        return 0;
+    }
     answer_late(message, wparam);
     if (message == WM_ACTIVATEAPP && toolbar != 0) {
         ShowWindow(toolbar, wparam != 0 ? SW_SHOWNORMAL : SW_HIDE);
@@ -186,6 +219,101 @@ static void *make_window(const char *title, int x)
 {
     return CreateWindowExA(0, "F95_LATE", title, WS_OVERLAPPEDWINDOW, x, 20, 200, 120, 0, 0,
                            GetModuleHandleA(0), 0);
+}
+
+/* A window that is not shown, whose edit is given the focus: the edit. */
+static void *hide_focus(void **hidden)
+{
+    void *inside;
+
+    *hidden = make_window("Hidden", 240);
+    inside = CreateWindowExA(0, "EDIT", "", WS_CHILD | WS_VISIBLE, 5, 5, 60, 20, *hidden, 0,
+                             GetModuleHandleA(0), 0);
+    SetFocus(inside);
+
+    return inside;
+}
+
+static unsigned long __stdcall ending_thread(void *unused)
+{
+    void *hidden;
+
+    (void) unused;
+    (void) hide_focus(&hidden);
+
+    return 0;
+}
+
+/* One that comes to the front with the focus it took, and ends there. */
+static unsigned long __stdcall fronting_thread(void *unused)
+{
+    void *hidden;
+
+    (void) unused;
+    (void) hide_focus(&hidden);
+    quiet = hidden;
+    ShowWindow(hidden, SW_SHOW);
+
+    return 0;
+}
+
+static void run_to_end(void *thread)
+{
+    void *running = CreateThread(0, 0, thread, 0, 0, 0);
+
+    WaitForSingleObject(running, WAIT_MS);
+    CloseHandle(running);
+}
+
+static void look(void)
+{
+    SetEvent(done);
+    WaitForSingleObject(asked, WAIT_MS);
+}
+
+/* The focus taken behind the dialog in front, which looks at its own after each way it ends. */
+static void take_behind(void)
+{
+    char line[] = "APP.EXE /behind";
+    unsigned long startup[17] = {68};
+    PROCESS_INFORMATION child;
+    void *hidden;
+    void *inside = hide_focus(&hidden);
+    int had = GetFocus() == inside;
+
+    look();
+    DestroyWindow(hidden);
+
+    (void) hide_focus(&hidden);
+    clinging = hidden;
+    DestroyWindow(hidden);
+    look();
+
+    inside = hide_focus(&hidden);
+    had = had && GetFocus() == inside;
+    SetFocus(0);
+    look();
+    DestroyWindow(hidden);
+
+    run_to_end((void *) ending_thread);
+    look();
+
+    if (CreateProcessA(0, line, 0, 0, 0, 0, 0, 0, startup, &child)) {
+        WaitForSingleObject(child.hProcess, WAIT_MS);
+        CloseHandle(child.hThread);
+        CloseHandle(child.hProcess);
+    }
+    look();
+
+    run_to_end((void *) fronting_thread);
+    look();
+
+    (void) hide_focus(&hidden);
+    ShowWindow(hidden, SW_SHOW);
+    if (had && GetForegroundWindow() == hidden && GetFocus() == hidden) {
+        checks |= APP_GUI_LATE_FOCUS_SHOWN;
+    }
+    DestroyWindow(hidden);
 }
 
 /* The other window comes to the front when the late one is told, and is asked for the focus once
@@ -219,6 +347,7 @@ static unsigned long __stdcall other_thread(void *unused)
         SetEvent(done);
     }
     DestroyWindow(front);
+    take_behind();
 
     return 0;
 }
@@ -256,6 +385,13 @@ static int lies_over(void *window, void *other)
     }
 
     return window != 0;
+}
+
+/* The other thread goes on behind the dialog, until it has something to look at. */
+static void let_behind(void)
+{
+    SetEvent(asked);
+    WaitForSingleObject(done, WAIT_MS);
 }
 
 /* The dialog, whose second edit has the focus, leaves the front to the other thread and is back. */
@@ -343,8 +479,50 @@ static void leave_and_return(void *window, void *box)
     if (gone && GetForegroundWindow() == box && GetFocus() == first) {
         checks |= APP_GUI_LATE_FOCUS_GONE;
     }
+
+    /* The other thread takes the focus behind the dialog, and gives it up in four ways. */
+    static const unsigned long given_up[] = {
+        APP_GUI_LATE_FOCUS_DESTROYED,
+        APP_GUI_LATE_FOCUS_NONE,
+        APP_GUI_LATE_FOCUS_THREAD,
+        APP_GUI_LATE_FOCUS_PROCESS,
+    };
+
+    /* The dialog moves the focus itself meanwhile: it has nothing to have again. */
     wanted = 0;
+    let_behind();
+    SetFocus(GetDlgItem(box, ID_BUTTON));
+    SetFocus(0);
+    if (GetFocus() == 0) {
+        checks |= APP_GUI_LATE_FOCUS_OWN;
+    }
+    SetFocus(first);
+
+    for (int way = 0; way < 4; way++) {
+        let_behind();
+        if (GetForegroundWindow() == box && GetFocus() == first) {
+            checks |= given_up[way];
+        }
+    }
+
+    /* Nor has it once another window was in front. */
+    let_behind();
+    if (GetForegroundWindow() != box && GetFocus() == 0) {
+        checks |= APP_GUI_LATE_FOCUS_FRONT;
+    }
     SetEvent(asked);
+}
+
+/* Whether the program is the child that takes the focus and ends. */
+static int is_behind(void)
+{
+    const char *line = GetCommandLineA();
+
+    while (*line != 0 && *line != '/') {
+        line++;
+    }
+
+    return *line != 0;
 }
 
 void mainCRTStartup(void)
@@ -361,6 +539,10 @@ void mainCRTStartup(void)
     asked = CreateEventA(0, 0, 0, 0);
     done = CreateEventA(0, 0, 0, 0);
     (void) RegisterClassA(&kind);
+    if (is_behind()) {
+        (void) hide_focus(&window);
+        ExitProcess(0);
+    }
     window = make_window("Late", 20);
     box = CreateDialogIndirectParamA(GetModuleHandleA(0), layout, 0, (void *) late_dialog, 0);
     other = CreateThread(0, 0, (void *) other_thread, 0, 0, 0);

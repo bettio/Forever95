@@ -474,6 +474,28 @@ static uint32_t owner_tid_of(uint32_t hwnd)
     return window != NULL ? window->owner_tid : 0;
 }
 
+/*
+ * Who has the focus once the window that has it goes: nobody, or the window
+ * in front that it was borrowed from. Each thread has a focus of its own on
+ * Windows 95, so what a thread behind the one in front does with its own
+ * changes nothing there (Q113ATT, before). The desktop has a single one here,
+ * so such a thread borrows it, and the window in front, never told that it
+ * went, has it again. STAND-IN until each thread keeps its own (ADR-666).
+ */
+static uint32_t focus_left(void)
+{
+    User32Desktop *state = user32_desktop();
+    uint32_t lent = state->focus_lent;
+    const GuiWindow *window = user32_window(lent);
+
+    state->focus_lent = 0;
+    if (window == NULL || gui_window_root(&state->windows, window)->hwnd != state->active) {
+        return 0;
+    }
+
+    return lent;
+}
+
 void user32_tell(const GuiCall *call, uint32_t hwnd, uint32_t message, uint32_t wparam,
                  uint32_t lparam)
 {
@@ -897,7 +919,7 @@ static void hand_on_focus(const GuiCall *call, uint32_t hwnd, uint32_t rounds)
     if (parent == 0 || owner_tid_of(parent) != call->context.tid) {
         uint32_t focus = state->focus;
 
-        state->focus = 0;
+        state->focus = focus_left();
         user32_send(call, focus, WM_KILLFOCUS, 0, 0, NULL);
         return;
     }
@@ -1208,9 +1230,17 @@ void user32_set_focus(const GuiCall *call, uint32_t hwnd)
         return;
     }
 
-    uint32_t previous = shares_input(call, user32_window(state->focus)) ? state->focus : 0;
+    const GuiWindow *front = user32_window(state->active);
+    bool had_it = shares_input(call, user32_window(state->focus));
+    uint32_t previous = had_it ? state->focus : 0;
 
-    state->focus = hwnd;
+    /* Behind another program's window the focus is only borrowed (focus_left). */
+    if (front == NULL || shares_input(call, front)) {
+        state->focus_lent = 0;
+    } else if (!had_it) {
+        state->focus_lent = state->focus;
+    }
+    state->focus = hwnd != 0 ? hwnd : focus_left();
     user32_tell(call, previous, WM_KILLFOCUS, hwnd, 0);
     user32_tell(call, hwnd, WM_SETFOCUS, previous, 0);
 }
@@ -1869,7 +1899,7 @@ static void free_family(const GuiCall *call, uint32_t hwnd, bool tell)
     }
 
     if (state->focus == hwnd) {
-        state->focus = 0;
+        state->focus = focus_left();
     }
     if (state->capture == hwnd) {
         state->capture = 0;
@@ -3124,7 +3154,7 @@ void user32_release_process(uint32_t pid)
         user32_shell_activate_desktop();
     }
     if (focus != NULL && focus->owner_pid == pid) {
-        state->focus = 0;
+        state->focus = focus_left();
     }
 
     const GuiWindow *capture = user32_window(state->capture);
@@ -3221,7 +3251,13 @@ void user32_release_thread(uint32_t tid)
     user32_lock_release(0, tid);
     gui_hooks_release_thread(&state->hooks, tid);
 
-    uint32_t *held[] = {&state->focus, &state->capture, &state->previous_active};
+    const GuiWindow *focus = user32_window(state->focus);
+
+    if (focus != NULL && goes_with(focus, tid)) {
+        state->focus = focus_left();
+    }
+
+    uint32_t *held[] = {&state->capture, &state->previous_active};
 
     for (uint32_t index = 0; index < sizeof(held) / sizeof(held[0]); index++) {
         const GuiWindow *window = user32_window(*held[index]);

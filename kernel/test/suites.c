@@ -13426,6 +13426,13 @@ static const StatusCheck gui_late_focus_checks[] = {
     {"gui_late_focus_once", APP_GUI_LATE_FOCUS_ONCE},
     {"gui_late_focus_toolbar", APP_GUI_LATE_FOCUS_TOOLBAR},
     {"gui_late_focus_gone", APP_GUI_LATE_FOCUS_GONE},
+    {"gui_late_focus_destroyed", APP_GUI_LATE_FOCUS_DESTROYED},
+    {"gui_late_focus_none", APP_GUI_LATE_FOCUS_NONE},
+    {"gui_late_focus_thread", APP_GUI_LATE_FOCUS_THREAD},
+    {"gui_late_focus_process", APP_GUI_LATE_FOCUS_PROCESS},
+    {"gui_late_focus_front", APP_GUI_LATE_FOCUS_FRONT},
+    {"gui_late_focus_shown", APP_GUI_LATE_FOCUS_SHOWN},
+    {"gui_late_focus_own", APP_GUI_LATE_FOCUS_OWN},
 };
 
 #define GUI_LATE_FOCUS_CHECKS_LEN (sizeof(gui_late_focus_checks) / sizeof(gui_late_focus_checks[0]))
