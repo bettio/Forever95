@@ -233,14 +233,20 @@ RECT user32_styled_client_of(const GuiWindow *window, RECT placed)
     return client;
 }
 
+const RECT *user32_own_frame(const GuiWindow *window)
+{
+    return (window->style & WS_MINIMIZE) != 0 ? &window->bar_own : &window->frame_own;
+}
+
 RECT user32_client_of(const GuiWindow *window, RECT placed)
 {
     RECT client = user32_styled_client_of(window, placed);
+    const RECT *own = user32_own_frame(window);
 
-    client.left += window->frame_own.left;
-    client.top += window->frame_own.top;
-    client.right -= window->frame_own.right;
-    client.bottom -= window->frame_own.bottom;
+    client.left += own->left;
+    client.top += own->top;
+    client.right -= own->right;
+    client.bottom -= own->bottom;
     if (client.right < client.left) {
         client.right = client.left;
     }
@@ -267,11 +273,14 @@ static void keep_own_frame(uint32_t hwnd, uint32_t address, RECT placed)
     }
 
     RECT styled = user32_styled_client_of(window, placed);
+    RECT own = {answered.left - styled.left, answered.top - styled.top,
+                styled.right - answered.right, styled.bottom - answered.bottom};
 
-    window->frame_own.left = answered.left - styled.left;
-    window->frame_own.top = answered.top - styled.top;
-    window->frame_own.right = styled.right - answered.right;
-    window->frame_own.bottom = styled.bottom - answered.bottom;
+    if ((window->style & WS_MINIMIZE) != 0) {
+        window->bar_own = own;
+    } else {
+        window->frame_own = own;
+    }
 }
 
 /* A child's place is given in its parent's client coordinates, as Win32 does. */

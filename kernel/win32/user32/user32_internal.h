@@ -2689,6 +2689,9 @@ uint32_t user32_load_menu(const GuiCall *call, uint32_t instance, const PeResour
  */
 RECT user32_client_of(const GuiWindow *window, RECT placed);
 
+/* How much of a frame of its own a window has as it is: its bar's while it is minimized. */
+const RECT *user32_own_frame(const GuiWindow *window);
+
 /* What the window's styles, menu bar and scroll bars leave: DefWindowProcA's WM_NCCALCSIZE. */
 RECT user32_styled_client_of(const GuiWindow *window, RECT placed);
 

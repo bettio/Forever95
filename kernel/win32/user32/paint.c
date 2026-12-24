@@ -655,7 +655,7 @@ static const GfxIconImage *bar_icon(const GuiMenu *menu)
  */
 static void visible_frame(const GuiWindow *window, RECT area, GuiRegion *visible)
 {
-    const RECT *own = &window->frame_own;
+    const RECT *own = user32_own_frame(window);
 
     user32_visible(window, area, visible);
     if (own->left < 0 || own->top < 0 || own->right < 0 || own->bottom < 0) {

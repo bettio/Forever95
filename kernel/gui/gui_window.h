@@ -183,6 +183,12 @@ typedef struct GuiWindow
      */
     RECT frame_own;
     /*
+     * The same of its bar while it is minimized. Another thread, the
+     * taskbar's, may open the window without asking it, so what it last
+     * answered for its normal size must not be forgotten meanwhile.
+     */
+    RECT bar_own;
+    /*
      * The shape SetWindowRgn gave it, in its own coordinates, and the window
      * system's name for that shape's rectangles; NULL and 0 while it shows
      * whole. The program's region object goes with the shape, and is

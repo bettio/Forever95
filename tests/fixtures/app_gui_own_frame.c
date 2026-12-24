@@ -22,7 +22,9 @@
  * a point where its caption would be is its client's, what its WM_PAINT
  * fills shows there, before and after DefWindowProcA is told WM_NCPAINT, and
  * a child at 0,0 is at its corner. Framed anew, it is told nothing to draw;
- * but one that had its styles' frame until then is painted over it.
+ * but one that had its styles' frame until then is painted over it. It is all
+ * client again when another thread opens it, minimized by its own, though it
+ * is not asked then: the taskbar's buttons open a program's windows so.
  *
  * It reports what it found in its exit status (ADR-029).
  */
@@ -60,6 +62,16 @@ typedef struct
 
 typedef struct
 {
+    void *hwnd;
+    unsigned int message;
+    unsigned int wParam;
+    long lParam;
+    unsigned long time;
+    POINT pt;
+} MSG;
+
+typedef struct
+{
     void *hdc;
     int fErase;
     RECT rcPaint;
@@ -82,6 +94,17 @@ __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg
                                                    unsigned int wParam, long lParam);
 __declspec(dllimport) int __stdcall GetClientRect(void *hWnd, RECT *lpRect);
 __declspec(dllimport) int __stdcall ClientToScreen(void *hWnd, POINT *lpPoint);
+__declspec(dllimport) int __stdcall IsIconic(void *hWnd);
+__declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd, unsigned int wMsgFilterMin,
+                                                 unsigned int wMsgFilterMax,
+                                                 unsigned int wRemoveMsg);
+__declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
+__declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
+                                                   unsigned long dwStackSize, void *lpStartAddress,
+                                                   void *lpParameter, unsigned long dwCreationFlags,
+                                                   unsigned long *lpThreadId);
+__declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
+                                                                  unsigned long dwMilliseconds);
 __declspec(dllimport) int __stdcall MoveWindow(void *hWnd, int X, int Y, int nWidth, int nHeight,
                                                int bRepaint);
 __declspec(dllimport) int __stdcall UpdateWindow(void *hWnd);
@@ -111,6 +134,10 @@ __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
 #define WS_SYSMENU 0x00080000UL
 #define WS_MINIMIZEBOX 0x00020000UL
 #define SW_SHOW 5
+#define SW_MINIMIZE 6
+#define SW_RESTORE 9
+#define PM_REMOVE 1
+#define LONG_ENOUGH 20000UL
 #define SWP_NOSIZE 0x0001U
 #define SWP_NOMOVE 0x0002U
 #define SWP_NOZORDER 0x0004U
@@ -231,6 +258,13 @@ static int all_blue(void *window)
     return blue;
 }
 
+static unsigned long __stdcall open_it(void *window)
+{
+    ShowWindow(window, SW_RESTORE);
+
+    return 0;
+}
+
 static int client_is(void *window, long width, long height, long x, long y)
 {
     RECT client;
@@ -239,6 +273,27 @@ static int client_is(void *window, long width, long height, long x, long y)
     return window != 0 && GetClientRect(window, &client) && ClientToScreen(window, &origin) &&
            client.left == 0 && client.top == 0 && client.right == width &&
            client.bottom == height && origin.x == x && origin.y == y;
+}
+
+/* Minimized here, opened by another thread, and as it was once this one looks at its messages. */
+static int opened_by_another(void *window)
+{
+    MSG message;
+    void *thread;
+
+    ShowWindow(window, SW_MINIMIZE);
+    if (!IsIconic(window)) {
+        return 0;
+    }
+    thread = CreateThread(0, 0, (void *) open_it, window, 0, 0);
+    if (WaitForSingleObject(thread, LONG_ENOUGH) != 0) {
+        return 0;
+    }
+    while (PeekMessageA(&message, 0, 0, 0, PM_REMOVE)) {
+        DispatchMessageA(&message);
+    }
+
+    return !IsIconic(window) && client_is(window, 120, 80, 40, 200) && all_blue(window);
 }
 
 void mainCRTStartup(void)
@@ -347,6 +402,9 @@ void mainCRTStartup(void)
     if (told_as_framed(whole) == 0 && client_is(whole, 120, 80, 40, 200) &&
         told_as_child(0) == 0 && told_as_child(WS_CLIPCHILDREN) == 0) {
         checks |= APP_OWN_FRAME_WHOLE_REFRAMED;
+    }
+    if (opened_by_another(whole)) {
+        checks |= APP_OWN_FRAME_WHOLE_OPENED;
     }
     DestroyWindow(whole);
 
