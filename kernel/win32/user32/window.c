@@ -252,10 +252,9 @@ RECT user32_client_of(const GuiWindow *window, RECT placed)
 }
 
 /*
- * The frame a window's procedure keeps of its own: what it answered
- * WM_NCCALCSIZE with for @p placed, at @p address in its memory, against
- * what its styles leave. A side it gives back to the client keeps none, so
- * the frame its styles draw stays outside the client (PROVISIONAL).
+ * The client is what a window's procedure answers WM_NCCALCSIZE with for
+ * @p placed, at @p address in its memory: further in than its styles put it,
+ * or over the frame they have, up to the whole window (Q100NCP, cs0 to cs3).
  */
 static void keep_own_frame(uint32_t hwnd, uint32_t address, RECT placed)
 {
@@ -269,11 +268,10 @@ static void keep_own_frame(uint32_t hwnd, uint32_t address, RECT placed)
 
     RECT styled = user32_styled_client_of(window, placed);
 
-    window->frame_own.left = answered.left > styled.left ? answered.left - styled.left : 0;
-    window->frame_own.top = answered.top > styled.top ? answered.top - styled.top : 0;
-    window->frame_own.right = answered.right < styled.right ? styled.right - answered.right : 0;
-    window->frame_own.bottom =
-        answered.bottom < styled.bottom ? styled.bottom - answered.bottom : 0;
+    window->frame_own.left = answered.left - styled.left;
+    window->frame_own.top = answered.top - styled.top;
+    window->frame_own.right = styled.right - answered.right;
+    window->frame_own.bottom = styled.bottom - answered.bottom;
 }
 
 /* A child's place is given in its parent's client coordinates, as Win32 does. */
@@ -4502,7 +4500,14 @@ static void make_move(const GuiCall *call, Placement *placement, User32Repairs *
         return;
     }
 
-    if (!sized && !reframed && was_shown) {
+    /*
+     * One that is all client, and as large as it was, has no frame that a
+     * new one would change: it is told and drawn nothing (Q100NCP cs0f, cs3f).
+     */
+    bool framed = reframed && !(gui_rect_equal(window->window, window->client) &&
+                                gui_rect_equal(old, old_client));
+
+    if (!sized && !framed && was_shown) {
         carry_bits(window, old, &shown_before);
     } else if ((placement->flags & SWP_NOREDRAW) == 0) {
         /*

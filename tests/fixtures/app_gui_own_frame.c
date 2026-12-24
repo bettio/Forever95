@@ -14,7 +14,17 @@
  * and again once it is moved and sized; told WM_NCPAINT, what it draws there
  * through GetWindowDC stays outside its client, which its WM_PAINT fills. A
  * window that leaves the answer to DefWindowProcA keeps the client its
- * styles give it. It reports what it found in its exit status (ADR-029).
+ * styles give it.
+ *
+ * A window whose procedure leaves the rectangle as it came is all client,
+ * though its style has a caption, as a player's is that draws its own
+ * (Q100NCP cs0): made with no size, as that player makes it, and sized later;
+ * a point where its caption would be is its client's, what its WM_PAINT
+ * fills shows there, before and after DefWindowProcA is told WM_NCPAINT, and
+ * a child at 0,0 is at its corner. Framed anew, it is told nothing to draw;
+ * but one that had its styles' frame until then is painted over it.
+ *
+ * It reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -75,6 +85,14 @@ __declspec(dllimport) int __stdcall ClientToScreen(void *hWnd, POINT *lpPoint);
 __declspec(dllimport) int __stdcall MoveWindow(void *hWnd, int X, int Y, int nWidth, int nHeight,
                                                int bRepaint);
 __declspec(dllimport) int __stdcall UpdateWindow(void *hWnd);
+__declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
+__declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
+                                                 int cx, int cy, unsigned int uFlags);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg,
+                                                  unsigned int wParam, long lParam);
+__declspec(dllimport) void *__stdcall CreateMenu(void);
+__declspec(dllimport) int __stdcall AppendMenuA(void *hMenu, unsigned int uFlags,
+                                                unsigned int uIDNewItem, const char *lpNewItem);
 __declspec(dllimport) void *__stdcall GetWindowDC(void *hWnd);
 __declspec(dllimport) void *__stdcall BeginPaint(void *hWnd, PAINTSTRUCT *lpPaint);
 __declspec(dllimport) int __stdcall EndPaint(void *hWnd, const PAINTSTRUCT *lpPaint);
@@ -87,13 +105,32 @@ __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
 #define WS_POPUP 0x80000000UL
 #define WS_CHILD 0x40000000UL
 #define WS_VISIBLE 0x10000000UL
+#define WS_CAPTION 0x00C00000UL
+#define WS_BORDER 0x00800000UL
+#define WS_CLIPCHILDREN 0x02000000UL
+#define WS_SYSMENU 0x00080000UL
+#define WS_MINIMIZEBOX 0x00020000UL
+#define SW_SHOW 5
+#define SWP_NOSIZE 0x0001U
+#define SWP_NOMOVE 0x0002U
+#define SWP_NOZORDER 0x0004U
+#define SWP_NOACTIVATE 0x0010U
+#define SWP_FRAMECHANGED 0x0020U
 #define WM_PAINT 0x000FU
+#define WM_GETTEXT 0x000DU
+#define WM_ERASEBKGND 0x0014U
 #define WM_NCCALCSIZE 0x0083U
+#define WM_NCHITTEST 0x0084U
 #define WM_NCPAINT 0x0085U
+#define HTCLIENT 1
+#define WVR_ALIGNED 0xF0
 #define RED 0x000000FFUL
 #define BLUE 0x00FF0000UL
 
 static int ncpainted;
+static int leaves_frame;
+static int told_to_draw;
+static int asked_title;
 
 static long __stdcall own_procedure(void *window, unsigned int message, unsigned int wparam,
                                     long lparam)
@@ -132,6 +169,68 @@ static long __stdcall own_procedure(void *window, unsigned int message, unsigned
     return DefWindowProcA(window, message, wparam, lparam);
 }
 
+/* All client, whatever its style has: a player's window with a caption of its own. */
+static long __stdcall whole_procedure(void *window, unsigned int message, unsigned int wparam,
+                                      long lparam)
+{
+    if (message == WM_NCCALCSIZE && !leaves_frame) {
+        return WVR_ALIGNED;
+    }
+    if (message == WM_NCPAINT || message == WM_ERASEBKGND || message == WM_PAINT) {
+        told_to_draw++;
+    }
+    if (message == WM_GETTEXT) {
+        asked_title++;
+    }
+    if (message == WM_PAINT) {
+        return own_procedure(window, message, wparam, lparam);
+    }
+
+    return DefWindowProcA(window, message, wparam, lparam);
+}
+
+/* A window framed anew where it is: how much it is told to draw, by its paint too. */
+static int told_as_framed(void *window)
+{
+    told_to_draw = 0;
+    SetWindowPos(window, 0, 0, 0, 0, 0,
+                 SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    UpdateWindow(window);
+
+    return told_to_draw;
+}
+
+/* The same for a child that is all client, in a parent of @p style. */
+static int told_as_child(unsigned long style)
+{
+    void *instance = GetModuleHandleA(0);
+    void *holder = CreateWindowExA(0, "PlainFrame", "", WS_POPUP | WS_VISIBLE | style, 400, 100, 200,
+                                   200, 0, 0, instance, 0);
+    void *child = CreateWindowExA(0, "WholeClient", "", WS_CHILD | WS_VISIBLE | WS_BORDER, 10, 10,
+                                  120, 80, holder, (void *) 1, instance, 0);
+
+    UpdateWindow(holder);
+    UpdateWindow(child);
+
+    int told = told_as_framed(child);
+
+    DestroyWindow(holder);
+
+    return told;
+}
+
+/* Whether the window shows blue at both corners and where a caption and a menu would be. */
+static int all_blue(void *window)
+{
+    void *dc = GetWindowDC(window);
+    int blue = GetPixel(dc, 0, 0) == BLUE && GetPixel(dc, 60, 10) == BLUE &&
+               GetPixel(dc, 60, 28) == BLUE && GetPixel(dc, 119, 79) == BLUE;
+
+    ReleaseDC(window, dc);
+
+    return blue;
+}
+
 static int client_is(void *window, long width, long height, long x, long y)
 {
     RECT client;
@@ -148,6 +247,7 @@ void mainCRTStartup(void)
     unsigned long checks = 0;
     WNDCLASSA own_class = {0};
     WNDCLASSA plain_class = {0};
+    WNDCLASSA whole_class = {0};
 
     own_class.lpfnWndProc = own_procedure;
     own_class.hInstance = instance;
@@ -155,7 +255,11 @@ void mainCRTStartup(void)
     plain_class.lpfnWndProc = DefWindowProcA;
     plain_class.hInstance = instance;
     plain_class.lpszClassName = "PlainFrame";
-    if (RegisterClassA(&own_class) == 0 || RegisterClassA(&plain_class) == 0) {
+    whole_class.lpfnWndProc = whole_procedure;
+    whole_class.hInstance = instance;
+    whole_class.lpszClassName = "WholeClient";
+    if (RegisterClassA(&own_class) == 0 || RegisterClassA(&plain_class) == 0 ||
+        RegisterClassA(&whole_class) == 0) {
         ExitProcess(APP_CHECKS_STATUS(checks));
     }
 
@@ -200,5 +304,68 @@ void mainCRTStartup(void)
     DestroyWindow(child);
     DestroyWindow(parent);
     DestroyWindow(popup);
+
+    /* Made at 40,200 with no size, a caption and a menu, then 120x80: all of it is client. */
+    void *menu = CreateMenu();
+
+    AppendMenuA(menu, 0, 1, "Bar");
+
+    void *whole = CreateWindowExA(0, "WholeClient", "Whole",
+                                  WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX, 40, 200, 0, 0, 0, menu,
+                                  instance, 0);
+    int made = client_is(whole, 0, 0, 40, 200);
+
+    SetWindowPos(whole, 0, 0, 0, 120, 80, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+
+    void *corner = CreateWindowExA(0, "PlainFrame", "", WS_CHILD, 0, 0, 10, 10, whole, (void *) 1,
+                                   instance, 0);
+
+    if (made && client_is(whole, 120, 80, 40, 200) && client_is(corner, 10, 10, 40, 200)) {
+        checks |= APP_OWN_FRAME_WHOLE;
+    }
+
+    /* Points where the caption would be, its menu bar and its left edge. */
+    if (SendMessageA(whole, WM_NCHITTEST, 0, (210L << 16) | 100L) == HTCLIENT &&
+        SendMessageA(whole, WM_NCHITTEST, 0, (228L << 16) | 50L) == HTCLIENT &&
+        SendMessageA(whole, WM_NCHITTEST, 0, (260L << 16) | 40L) == HTCLIENT) {
+        checks |= APP_OWN_FRAME_WHOLE_HIT;
+    }
+
+    /* Shown and painted; its frame drawn again by DefWindowProcA is no pixel, and asks no title. */
+    ShowWindow(whole, SW_SHOW);
+    UpdateWindow(whole);
+
+    int blue = all_blue(whole);
+
+    asked_title = 0;
+    SendMessageA(whole, WM_NCPAINT, 1, 0);
+    if (blue && all_blue(whole) && asked_title == 0) {
+        checks |= APP_OWN_FRAME_WHOLE_PAINTED;
+    }
+
+    /* Framed anew where it is, it has nothing to draw, and neither has such a child. */
+    if (told_as_framed(whole) == 0 && client_is(whole, 120, 80, 40, 200) &&
+        told_as_child(0) == 0 && told_as_child(WS_CLIPCHILDREN) == 0) {
+        checks |= APP_OWN_FRAME_WHOLE_REFRAMED;
+    }
+    DestroyWindow(whole);
+
+    /* Its styles' frame at first, and none from the next time it is framed. */
+    leaves_frame = 1;
+
+    void *later = CreateWindowExA(0, "WholeClient", "Later", WS_CAPTION | WS_SYSMENU, 200, 200, 120,
+                                  80, 0, 0, instance, 0);
+
+    ShowWindow(later, SW_SHOW);
+    UpdateWindow(later);
+
+    int framed = !all_blue(later) && !client_is(later, 120, 80, 200, 200);
+
+    leaves_frame = 0;
+    if (told_as_framed(later) > 0 && framed && client_is(later, 120, 80, 200, 200) &&
+        all_blue(later)) {
+        checks |= APP_OWN_FRAME_WHOLE_LATER;
+    }
+    DestroyWindow(later);
     ExitProcess(APP_CHECKS_STATUS(checks));
 }

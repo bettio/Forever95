@@ -13733,6 +13733,24 @@ if(FOREVER95_GUI)
         MASK "(f=winrgn\\|y=[0-9]+\\|x=0\\|r0=)[WT]+" "\\1below"
         ALSO_CPU 486)
 
+    # A window whose procedure answers WM_NCCALCSIZE itself (Q100NCP's second
+    # part): its client is that answer, over its caption too, up to the whole
+    # window, a child's as well, made and framed anew: where it is, what
+    # WM_NCHITTEST answers there, its pixels, and the frame's messages. Left
+    # out: the first part, on the forms WM_NCPAINT comes in, the shape of a
+    # frame's region (ncr), and what SW_SHOWNA tells (after=, SIZE and MOVE)
+    # and a parent paints around a child, which differ here still.
+    set(q100ncp_forms "(mk|mkp|mkw|mkv|fc|fcp|sh|shp|rf|rfe|rfp|gr|nb|tf|tfp|ts)[uq]?")
+    forever95_add_w95t_test(Q100NCP
+        "44c4d935760255fa0813a9e900141d587c31e31b4dfd0fc58cbb255cce02190d"
+        SKIP "\\|env2?\\|" "\\|mouse\\|" "^Q100NCP\\|${q100ncp_forms}\\|"
+             "\\|cs\\|name=Q100\\|" "\\|(eb|ps)\\|w=[cpq]\\|" "\\|(ncr|upd|pre)\\|"
+             "\\|cs[012]\\|[0-9]+\\|[SR]\\|(SIZE|MOVE|WINDOWPOSCHANG[A-Z]+)\\|"
+             "\\|cs3\\|[0-9]+\\|([PD]\\|PAINT\\|p|R\\|PAINT)\\|"
+        UNINDEX
+        TIMEOUT 40
+        LABELS "gui")
+
     # GDI32's small calls that viewers, players and MFC's programs ask for:
     # DeleteObject given a DC, CreateBrushIndirect for every style with the
     # pixels each fills, CreateDIBPatternBrushPt, CreatePolyPolygonRgn,
@@ -23071,6 +23089,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # A frame a window's WM_NCCALCSIZE keeps of its own, inside what its styles
     # take, as COMCTL32's toolbar keeps its divider (run 11's SHOTSW14): the
     # client a pop-up and a child are made with, moved and sized, and painted.
+    # And a window with a caption's style that is all client, as Q100NCP's cs0.
     forever95_build_pe_fixture(
         NAME app_gui_own_frame
         SOURCE app_gui_own_frame.c
@@ -23090,6 +23109,11 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: own_frame_child PASS"
             "CHECK: own_frame_moved PASS"
             "CHECK: own_frame_painted PASS"
+            "CHECK: own_frame_whole PASS"
+            "CHECK: own_frame_whole_hit PASS"
+            "CHECK: own_frame_whole_painted PASS"
+            "CHECK: own_frame_whole_reframed PASS"
+            "CHECK: own_frame_whole_later PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

@@ -175,10 +175,11 @@ typedef struct GuiWindow
     RECT window;
     RECT client;
     /*
-     * What the window's procedure keeps for a frame of its own, inside what
-     * its styles take, as it last answered WM_NCCALCSIZE: each side's
-     * pixels, as COMCTL32's toolbar keeps 2 at its top for its divider
-     * (run 11's SHOTSW14).
+     * How much further in than its styles put it each side of the client is,
+     * as the window's procedure last answered WM_NCCALCSIZE: a frame of its
+     * own, as COMCTL32's toolbar keeps 2 pixels at its top for its divider
+     * (run 11's SHOTSW14). Less than 0 where the client covers the frame of
+     * its styles, as a player's does that draws its own caption (Q100NCP).
      */
     RECT frame_own;
     /*

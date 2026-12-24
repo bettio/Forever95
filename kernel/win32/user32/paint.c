@@ -637,6 +637,20 @@ static const GfxIconImage *bar_icon(const GuiMenu *menu)
     return child != NULL ? user32_caption_icon(child) : NULL;
 }
 
+/*
+ * Where a window's frame is drawn: what shows of it in @p area, but for what
+ * its client covers of it, which the window paints (Q100NCP cs2).
+ */
+static void visible_frame(const GuiWindow *window, RECT area, GuiRegion *visible)
+{
+    const RECT *own = &window->frame_own;
+
+    user32_visible(window, area, visible);
+    if (own->left < 0 || own->top < 0 || own->right < 0 || own->bottom < 0) {
+        gui_region_subtract(visible, window->client);
+    }
+}
+
 /* The menu bar, or the part of it @p area covers, drawn as it is. */
 static void paint_bar_area(const GuiWindow *window, RECT area)
 {
@@ -648,7 +662,7 @@ static void paint_bar_area(const GuiWindow *window, RECT area)
         return;
     }
 
-    user32_visible(window, area, &visible);
+    visible_frame(window, area, &visible);
     user32_draw_begin(&visible);
     gui_paint_menu_bar(surface, &visible, user32_menu_bar_rect(window), menu, bar_highlight(window),
                        byte_aligned(window), bar_icon(menu));
@@ -695,6 +709,15 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
     if (window == NULL || !gui_window_drawn(&user32_desktop()->windows, window)) {
         return;
     }
+    /*
+     * Nor of a window that is all client, when its frame is asked for (Q100NCP
+     * cs0). A caption alone, for a new title or an activation, is drawn
+     * whatever the client covers (PROVISIONAL): a program with a caption of
+     * its own takes WS_CAPTION away while it sets its title.
+     */
+    if (!caption_only && gui_rect_equal(window->window, window->client)) {
+        return;
+    }
     if (!caption_only && window->menu != 0 && (window->style & WS_MINIMIZE) == 0) {
         paint_bar(call, hwnd);
         window = user32_window(hwnd);
@@ -733,7 +756,11 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
     for (uint32_t band = 0; band < (caption_only ? 1U : 4U); band++) {
         user32_saved_bits_touched(window, bands[band]);
     }
-    user32_visible(window, window->window, &visible);
+    if (caption_only) {
+        user32_visible(window, window->window, &visible);
+    } else {
+        visible_frame(window, window->window, &visible);
+    }
 
     const GfxIconImage *icon = user32_caption_icon(window);
 

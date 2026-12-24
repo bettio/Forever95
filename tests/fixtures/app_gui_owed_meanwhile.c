@@ -55,6 +55,7 @@ typedef struct
 
 #define WS_CHILD 0x40000000UL
 #define WS_VISIBLE 0x10000000UL
+#define WS_BORDER 0x00800000UL
 #define WS_POPUP 0x80000000UL
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define SW_HIDE 0
@@ -338,7 +339,7 @@ void mainCRTStartup(void)
     checks |= erased_after(by_uncovering) ? APP_GUI_OWED_UNCOVERED : 0;
     checks |= erased_after(by_activation) ? APP_GUI_OWED_ACTIVATED : 0;
     checks |= erased_after(by_asking) ? APP_GUI_OWED_ASKED : 0;
-    child = made("child", WS_CHILD | WS_VISIBLE, 120, 20, 60, 40, window);
+    child = made("child", WS_CHILD | WS_VISIBLE | WS_BORDER, 120, 20, 60, 40, window);
     checks |= erased_after(by_child) ? APP_GUI_OWED_BEHIND : 0;
     checks |= without_a_dc(1) && without_a_dc(0) ? APP_GUI_OWED_NO_DC : 0;
     checks |= gone_meanwhile() ? APP_GUI_OWED_GONE : 0;

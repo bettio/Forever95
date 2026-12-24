@@ -8,6 +8,11 @@ GetClientRect@8
 ClientToScreen@8
 MoveWindow@24
 UpdateWindow@4
+ShowWindow@8
+SetWindowPos@28
+SendMessageA@16
+CreateMenu@0
+AppendMenuA@16
 GetWindowDC@4
 BeginPaint@8
 EndPaint@8

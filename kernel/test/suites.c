@@ -7589,6 +7589,11 @@ static void run_own_frame_checks(const SuiteContext *context)
         {"own_frame_child", APP_OWN_FRAME_CHILD},
         {"own_frame_moved", APP_OWN_FRAME_MOVED},
         {"own_frame_painted", APP_OWN_FRAME_PAINTED},
+        {"own_frame_whole", APP_OWN_FRAME_WHOLE},
+        {"own_frame_whole_hit", APP_OWN_FRAME_WHOLE_HIT},
+        {"own_frame_whole_painted", APP_OWN_FRAME_WHOLE_PAINTED},
+        {"own_frame_whole_reframed", APP_OWN_FRAME_WHOLE_REFRAMED},
+        {"own_frame_whole_later", APP_OWN_FRAME_WHOLE_LATER},
     };
 
     run_self_checking_application(context, frame_checks,
