@@ -789,6 +789,14 @@ static void test_button(void)
     expect_pixel("all round", 238, 130, BLACK);
 
     reset();
+    gui_paint_button(&surface, &visible, rect, true, true);
+    expect_pixel("a held default one keeps its frame", 100, 100, BLACK);
+    expect_pixel("with a line of shadow inside", 101, 101, SHADOW);
+    expect_pixel("all round it", 238, 130, SHADOW);
+    expect_pixel("and then the face", 102, 102, LIGHT);
+    expect_pixel("to the other corner", 237, 129, LIGHT);
+
+    reset();
     gui_paint_button(&surface, &visible, rect, false, false);
     gui_paint_button_focus(&surface, &visible, rect, (RECT) {103, 103, 237, 129});
     expect_pixel("the focus rectangle has a dot where x+y is odd", 104, 103, BLACK);

@@ -24777,6 +24777,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: looks_grouped PASS"
             "CHECK: looks_pictured PASS"
             "CHECK: looks_held_mark PASS"
+            "CHECK: looks_held_default PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

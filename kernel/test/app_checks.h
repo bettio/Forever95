@@ -3303,6 +3303,7 @@
 #define APP_LOOKS_GROUPED 0x0020
 #define APP_LOOKS_PICTURED 0x0040
 #define APP_LOOKS_HELD_MARK 0x0080
+#define APP_LOOKS_HELD_DEFAULT 0x0100
 
 /* gui.display_modes, one bit per check of the display settings program (ADR-405). */
 #define APP_MODES_LIST 0x0001

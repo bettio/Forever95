@@ -672,16 +672,15 @@ void gui_paint_label(GfxSurface *surface, const GuiRegion *clip, int32_t x, int3
 static void button_in(GfxSurface *surface, RECT limit_rect, RECT rect, bool pushed, bool is_default)
 {
     GfxRect limit = to_gfx(gui_rect_intersect(limit_rect, rect));
-    GfxRect whole = to_gfx(rect);
-    GfxRect outer = is_default
-                        ? gfx_rect(whole.left + 1, whole.top + 1, whole.right - 1, whole.bottom - 1)
-                        : whole;
+    uint32_t state = GUI_DFCS_BUTTONPUSH | (pushed ? GUI_DFCS_PUSHED : 0U);
+    RECT inside = rect;
 
     if (is_default) {
-        gfx_frame_rect(surface, &limit, whole, gui_system_color(GUI_COLOR_3DDKSHADOW));
+        gfx_frame_rect(surface, &limit, to_gfx(rect), gui_system_color(GUI_COLOR_3DDKSHADOW));
+        inside = (RECT) {rect.left + 1, rect.top + 1, rect.right - 1, rect.bottom - 1};
+        state |= pushed ? GUI_DFCS_FLAT : 0U;
     }
-    gfx_fill_rect(surface, &limit, outer, gui_system_color(GUI_COLOR_BTNFACE));
-    edge_in(surface, &limit, outer, pushed ? GUI_EDGE_SUNKEN : GUI_EDGE_RAISED, GUI_BF_SOFT);
+    (void) gui_edge_frame_control(surface, &limit, &inside, GUI_DFC_BUTTON, state);
 }
 
 void gui_paint_button(GfxSurface *surface, const GuiRegion *visible, RECT rect, bool pushed,

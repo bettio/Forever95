@@ -469,6 +469,22 @@ static int held_mark(void)
     return looks_so(window) && good;
 }
 
+/* The default push button held: a line of shadow inside its frame, and no edges. */
+static int held_default(void)
+{
+    void *window = button(BS_DEFPUSHBUTTON, "&Side", 100, 40);
+    RECT line = {1, 1, 99, 39};
+    RECT face = {2, 2, 98, 38};
+
+    SendMessageA(window, BM_SETSTATE, 1, 0);
+    black_frame();
+    FillRect(wanted_dc, &line, (void *) (COLOR_BTNSHADOW + 1));
+    FillRect(wanted_dc, &face, (void *) (COLOR_BTNFACE + 1));
+    line_at("&Side", (100 - line_width("&Side")) / 2 + 1, 14);
+
+    return looks_so(window);
+}
+
 void mainCRTStartup(void)
 {
     static WNDCLASSA window_class;
@@ -515,6 +531,7 @@ void mainCRTStartup(void)
     checks |= grouped() ? APP_LOOKS_GROUPED : 0;
     checks |= pictured() ? APP_LOOKS_PICTURED : 0;
     checks |= held_mark() ? APP_LOOKS_HELD_MARK : 0;
+    checks |= held_default() ? APP_LOOKS_HELD_DEFAULT : 0;
 
     DestroyWindow(parent);
     DeleteDC(wanted_dc);

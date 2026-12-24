@@ -5198,6 +5198,7 @@ static void run_button_looks_suite(const SuiteContext *context)
         {"looks_grouped", APP_LOOKS_GROUPED},
         {"looks_pictured", APP_LOOKS_PICTURED},
         {"looks_held_mark", APP_LOOKS_HELD_MARK},
+        {"looks_held_default", APP_LOOKS_HELD_DEFAULT},
     };
 
     run_self_checking_application(context, looks_checks,
