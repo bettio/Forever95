@@ -87,6 +87,10 @@ uint32_t gui_shell_hooks_count(const GuiShellHooks *hooks, uint32_t roles)
 
 bool gui_shell_listed(const GuiWindow *window)
 {
-    return window->parent == 0 && window->owner_hwnd == 0 &&
-           (window->ex_style & WS_EX_TOOLWINDOW) == 0;
+    if (window->parent != 0) {
+        return false;
+    }
+
+    return (window->ex_style & WS_EX_APPWINDOW) != 0 ||
+           (window->owner_hwnd == 0 && (window->ex_style & WS_EX_TOOLWINDOW) == 0);
 }

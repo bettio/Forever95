@@ -199,6 +199,7 @@ __declspec(dllimport) void *__stdcall MapViewOfFile(void *hFileMappingObject,
 #define WS_CAPTION 0x00C00000UL
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_EX_TOOLWINDOW 0x00000080UL
+#define WS_EX_APPWINDOW 0x00040000UL
 #define WS_VISIBLE 0x10000000UL
 #define WM_DESTROY 0x0002U
 #define WM_CLOSE 0x0010U
@@ -232,6 +233,8 @@ __declspec(dllimport) void *__stdcall MapViewOfFile(void *hFileMappingObject,
 #define SM_ARRANGE 56
 #define GW_HWNDNEXT 2
 #define GW_CHILD 5
+#define TCM_GETITEMCOUNT 0x1304U
+#define TCM_GETCURSEL 0x130BU
 #define TCM_GETITEMA 0x1305U
 #define TCIF_TEXT 0x0001UL
 #define PAGE_READWRITE 0x04UL
@@ -778,6 +781,60 @@ static int class_is(void *window, const char *name)
     return name[at] == '\0' && found[at] == '\0';
 }
 
+/* The task band's buttons, a tab control. */
+static void *tabs_of(void *bar)
+{
+    void *band = GetWindow(bar, GW_CHILD);
+
+    while (band != 0 && !class_is(band, "MSTaskSwWClass")) {
+        band = GetWindow(band, GW_HWNDNEXT);
+    }
+
+    return band != 0 ? GetWindow(band, GW_CHILD) : 0;
+}
+
+/* What the buttons answer, once the shell has heard of what was done. */
+static long buttons_say(void *tabs, unsigned int message)
+{
+    wait_pumping(MENU_WAIT_MS);
+
+    return SendMessageA(tabs, message, 0, 0);
+}
+
+/*
+ * An owned window and a tool window have a button each when they ask for one
+ * with WS_EX_APPWINDOW (95B: appw, toolapp), and none otherwise. The owned
+ * one's is pushed while it is active, and not its owner's.
+ */
+static int asked_buttons_right(void *bar)
+{
+    void *tabs = tabs_of(bar);
+    long before = buttons_say(tabs, TCM_GETITEMCOUNT);
+    void *shown[4];
+    long plain = -1;
+    long asked;
+    long pushed;
+
+    for (int index = 0; index < 4; index++) {
+        shown[index] = CreateWindowExA(
+            (index % 2 != 0 ? WS_EX_TOOLWINDOW : 0) | (index >= 2 ? WS_EX_APPWINDOW : 0), "ShellUser",
+            "SHELL ASKS", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 300, 250, 120, 60,
+            index % 2 != 0 ? 0 : own_window, 0, GetModuleHandleA(0), 0);
+        if (index == 1) {
+            plain = buttons_say(tabs, TCM_GETITEMCOUNT);
+        }
+    }
+    asked = buttons_say(tabs, TCM_GETITEMCOUNT);
+    SetForegroundWindow(shown[2]);
+    pushed = buttons_say(tabs, TCM_GETCURSEL);
+    for (int index = 0; index < 4; index++) {
+        DestroyWindow(shown[index]);
+    }
+
+    return before > 0 && plain == before && asked == before + 2 && pushed == before &&
+           buttons_say(tabs, TCM_GETITEMCOUNT) == before;
+}
+
 static int logo_right(void)
 {
     void *screen = GetDC(0);
@@ -921,6 +978,9 @@ static unsigned long use_shell(void *shell_process)
     }
     if (start_keys_right()) {
         checks |= APP_SHELL_START_KEYS;
+    }
+    if (asked_buttons_right(bar)) {
+        checks |= APP_SHELL_ASKED_BUTTONS;
     }
     if (alt_f4_offers_shut_down(bar) && alt_f4_offers_shut_down(FindWindowA("Progman", 0))) {
         checks |= APP_SHELL_ALT_F4;

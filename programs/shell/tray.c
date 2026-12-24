@@ -192,13 +192,18 @@ static void fit_tabs(void)
 /*
  * A window gets a button when it is shown, owned by nobody and no tool window
  * (85T, SA), with a title or none: Paint's View Bitmap got one (SHOTSPA8,
- * PA39).
+ * PA39). Any other gets one that asks for it with WS_EX_APPWINDOW (95B).
  */
 static BOOL deserves_button(HWND window)
 {
-    return window != tray && window != shell_desktop() && IsWindowVisible(window) &&
-           GetWindow(window, GW_OWNER) == 0 &&
-           (GetWindowLongA(window, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) == 0;
+    DWORD style = (DWORD) GetWindowLongA(window, GWL_EXSTYLE);
+
+    if (window == tray || window == shell_desktop() || !IsWindowVisible(window)) {
+        return FALSE;
+    }
+
+    return (style & WS_EX_APPWINDOW) != 0 ||
+           (GetWindow(window, GW_OWNER) == 0 && (style & WS_EX_TOOLWINDOW) == 0);
 }
 
 static void add_button(HWND window)

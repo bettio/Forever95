@@ -50,7 +50,10 @@ static void test_full(void)
                     gui_shell_hooks_count(&hooks, GUI_SHELL_TASKMAN) == 1);
 }
 
-/* The shell hears of top-level windows owned by nothing that are no tool windows. */
+/*
+ * The shell hears of top-level windows owned by nothing that are no tool
+ * windows, and of the others that ask for it, but never of a child.
+ */
 static void test_listed(void)
 {
     GuiWindow window;
@@ -62,9 +65,14 @@ static void test_listed(void)
     window.owner_hwnd = 0;
     window.ex_style = WS_EX_TOOLWINDOW;
     host_expect("nor a tool window", !gui_shell_listed(&window));
-    window.ex_style = 0;
+    window.ex_style = WS_EX_TOOLWINDOW | WS_EX_APPWINDOW;
+    host_expect("but a tool window that asks", gui_shell_listed(&window));
+    window.ex_style = WS_EX_APPWINDOW;
+    window.owner_hwnd = 0x282;
+    host_expect("and an owned one that asks", gui_shell_listed(&window));
+    window.owner_hwnd = 0;
     window.parent = 0x286;
-    host_expect("nor a child", !gui_shell_listed(&window));
+    host_expect("never a child", !gui_shell_listed(&window));
 }
 
 void test_gui_shell_hook(void)

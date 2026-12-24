@@ -593,9 +593,10 @@ static bool takes_whole_screen(const GuiWindow *window)
 
 /*
  * The shell hears of an activation with the window whose button stands for the
- * active one: the one at the end of its owners, so that a program's button is
- * pushed while a box of the program's is active too; or with 0 where that has
- * none, as a tool window (Q95HOOK2). With that window hidden it hears nothing.
+ * active one: itself where it has asked for one, else the one at the end of
+ * its owners, so that a program's button is pushed while a box of the
+ * program's is active too; or with 0 where that has none, as a tool window
+ * (Q95HOOK2). With the window at the end hidden it hears nothing.
  *
  * A window over the whole screen is told with the code's high bit set, 0x8004,
  * which Explorer's taskbar takes to go under it: Paint's View Bitmap covered
@@ -611,10 +612,11 @@ static void tell_shell_activated(uint32_t hwnd)
         return;
     }
 
+    const GuiWindow *named = gui_shell_listed(window) ? window : top;
     bool full_screen = takes_whole_screen(window) || takes_whole_screen(top);
 
     user32_shell_tell(HSHELL_WINDOWACTIVATED | (full_screen ? HSHELL_FULL_SCREEN : 0U),
-                      gui_shell_listed(top) ? top->hwnd : 0);
+                      gui_shell_listed(named) ? named->hwnd : 0);
 }
 
 /*

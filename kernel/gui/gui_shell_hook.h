@@ -66,7 +66,7 @@ uint32_t gui_shell_hooks_count(const GuiShellHooks *hooks, uint32_t roles);
 /**
  * @brief Whether the shell is told of a window: a top-level window owned by
  *        nothing and no tool window (Q83TRAY, Q84HOOK: owned and tool windows
- *        tell nothing)
+ *        tell nothing), and any that asks for it with WS_EX_APPWINDOW (95B)
  */
 bool gui_shell_listed(const GuiWindow *window);
 
