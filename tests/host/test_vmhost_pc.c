@@ -137,6 +137,7 @@ static void test_specific_eoi_and_mask(void)
     host_expect("1 delivered over it", pc_deliver(&pc, &vm, &regs));
     out(0x20, 0x0B);
     host_expect_u32("1 and 4 in service", in(0x20), 0x12);
+    host_expect_u32("1 and 4 for a box to name", pc_in_service(&pc), 0x0012);
     out(0x20, 0x64);
     host_expect_u32("a specific EOI ends 4 only", in(0x20), 0x02);
     out(0x20, 0x20);
@@ -168,6 +169,7 @@ static void test_slave(void)
     out(0x20, 0x0B);
     host_expect_u32("in service on the slave", in(0xA0), 0x10);
     host_expect_u32("and the cascade on the master", in(0x20), 0x04);
+    host_expect_u32("for a box to name, 12 alone", pc_in_service(&pc), 0x1000);
     out(0xA0, 0x20);
     out(0x20, 0x20);
     host_expect_u32("both ended", in(0xA0) | in(0x20), 0);

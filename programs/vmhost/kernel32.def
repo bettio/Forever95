@@ -75,3 +75,7 @@ GetDiskFreeSpaceExA@16
 lstrcmpA@8
 GetEnvironmentVariableA@12
 GlobalMemoryStatus@4
+GetConsoleTitleA@8
+GetModuleHandleA@4
+GetProcAddress@8
+LoadLibraryA@4

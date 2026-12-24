@@ -1,0 +1,9 @@
+# ADR-357: the key BADOP.COM waits for, then the box over its window that its
+# bad instruction brings: Alt+D for Details>>, and Enter for OK, which has the
+# focus once Details>> is greyed.
+tap spc
+until DOS vector=06
+wait 1000
+tap alt d
+wait 200
+tap ret

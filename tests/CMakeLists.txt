@@ -478,6 +478,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/w16host/fault16.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_fault16.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/faultbox_text.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/dosfault_text.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_faultbox.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/cpu.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/segments.c"
@@ -1308,7 +1309,7 @@ set_tests_properties(tools.foreign_files PROPERTIES
 set(FOREVER95_DOS_DIR "${CMAKE_BINARY_DIR}/dos")
 set(dos_outputs "")
 foreach(program HELLO.COM HELLO.EXE VECTORS.COM CONTROL.COM CAPITAL.COM FAULT.COM SPIN.EXE FILES.COM
-        DIRS.COM NOOUT.COM EX80.COM EXFF.COM RC.COM HOOK10.COM)
+        DIRS.COM NOOUT.COM EX80.COM EXFF.COM RC.COM HOOK10.COM BADOP.COM)
     string(TOLOWER "${program}" stem)
     string(REPLACE "." "_" stem "${stem}")
     add_custom_command(
@@ -34462,6 +34463,63 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "RUN: exited"
                 "APP_EXIT: 0"
                 "RUN: done")
+
+        # ADR-357: the box over the window of a program that an exception
+        # ended, where Windows 95 had it (D3) and as large, its words and
+        # what Details>> adds; the program's end with Windows 95's code at OK,
+        # with no question at the window's own close box; and the box whole on
+        # the screen when the window is not. Each end has its line in the log,
+        # one of the three that are allowed.
+        forever95_build_pe_fixture(
+            NAME app_dos_fault_box
+            SOURCE app_dos_fault_box.c
+            DEF kernel32_dos_fault_box.def
+            LIBRARIES user32_dos_fault_box.def
+            INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+            PROFILE minimal
+            OUT_VARIABLE dos_fault_box_fixture)
+        forever95_add_runtime_test(
+            NAME runtime.dos_fault_box
+            APP "${dos_fault_box_fixture}"
+            LIBRARIES "${FOREVER95_DOS_DIR}/BADOP.COM" "${FOREVER95_DOSHOST_PROGRAM}"
+            CONSOLE_VIEW
+            LABELS "runtime;gui;process"
+            TIMEOUT 60
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/BADOP.txt"
+            STDOUT_MASK "at=[0-9A-F]+:010B" "at=*"
+            ALLOW_FAULTS "DOS vector=06" "DOS vector=06" "DOS vector=06"
+            EXPECT
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "DLL_STUB:"
+                "PANIC:"
+                "CPU_EXCEPTION:")
+
+        # The same with real keys, in a program that the boot starts, whose
+        # line goes to the serial device it was given: Alt+D is Details>>, and
+        # Enter is OK once that is greyed.
+        forever95_add_runtime_test(
+            NAME runtime.dos_fault_keys
+            APP "${FOREVER95_DOS_DIR}/BADOP.COM"
+            LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+            CONSOLE_VIEW
+            INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/dos_fault_keys.script"
+            INPUT_READY "BADOP: press a key"
+            LABELS "runtime;gui;input"
+            TIMEOUT 60
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/BADOPK.txt"
+            STDOUT_MASK "at=[0-9A-F]+:010B" "at=*"
+            ALLOW_FAULTS "DOS vector=06"
+            EXPECT
+                "RUN: exited"
+                "APP_EXIT: 65411"
+                "RUN: done"
+            REJECT
+                "DLL_STUB:"
+                "PANIC:"
+                "CPU_EXCEPTION:")
 
         # ADR-316: MOUSE.EXE in its own window, the pointer moved and clicked
         # over it: the driver's answers, its handler's calls (their ticks

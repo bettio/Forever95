@@ -9,7 +9,8 @@
  */
 
 #include "template.h"
-#include "f95setup.h"
+
+#define DS_SETFONT 0x00000040UL
 
 static void put_word(SetupTemplate *template, WORD value)
 {

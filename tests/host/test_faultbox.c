@@ -8,11 +8,14 @@
  * The fatal box's texts (ADR-295): W3's x12 details, from x12's own registers
  * and bytes, line for line but the first, which the box's edit wraps; the
  * caption, the module's name with its first letter alone upper case; and a
- * room too small, cut and still ended.
+ * room too small, cut and still ended. And those of a DOS program's box
+ * (ADR-357): the exceptions Windows 95 tells apart and the one sentence for
+ * the rest, places as D3 read them and one past 64 KB, the interrupts.
  */
 
 #include "host_test.h"
 
+#include "dosfault.h"
 #include "faultbox.h"
 
 #include <string.h>
@@ -47,6 +50,63 @@ static FaultBoxDetails x12(void)
     return details;
 }
 
+/* What is said of an exception that ended a DOS program, by its vector, place and interrupts. */
+static const struct
+{
+    const char *what;
+    uint32_t vector;
+    uint16_t cs;
+    uint32_t eip;
+    uint16_t served;
+    DosFaultTexts texts;
+} dos_ends[] = {
+    {"an invalid instruction",
+     6,
+     0x008F,
+     0x2723,
+     0,
+     {"It ran an instruction that the processor does not know.", "008F:2723", "None",
+      "USER_EXCEPTION: DOS vector=06 at=008F:2723\r\n"}},
+    {"a protection fault, serving the timer",
+     13,
+     0x6658,
+     0x5B10,
+     0x0001,
+     {"It did something that the processor does not allow.", "6658:5B10", "IRQ 0",
+      "USER_EXCEPTION: DOS vector=0D at=6658:5B10\r\n"}},
+    {"a page fault past 64 KB, serving two",
+     14,
+     0x0097,
+     0x00012A00,
+     0x1002,
+     {"It used memory that is not there.", "0097:00012A00", "IRQ 1, 12",
+      "USER_EXCEPTION: DOS vector=0E at=0097:00012A00\r\n"}},
+    {"any other, at 64 KB's last byte, serving all",
+     11,
+     0xFFFF,
+     0xFFFF,
+     0xFFFF,
+     {"The processor stopped it with exception 0Bh.", "FFFF:FFFF",
+      "IRQ 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15",
+      "USER_EXCEPTION: DOS vector=0B at=FFFF:FFFF\r\n"}},
+};
+
+static void test_dos_texts(void)
+{
+    for (size_t i = 0; i < sizeof(dos_ends) / sizeof(dos_ends[0]); i++) {
+        const DosFaultTexts *expected = &dos_ends[i].texts;
+        GuestRegs regs = {.cs = dos_ends[i].cs, .eip = dos_ends[i].eip};
+        DosFaultTexts texts;
+
+        memset(&texts, 0xAA, sizeof(texts));
+        dosfault_texts(dos_ends[i].vector, &regs, dos_ends[i].served, &texts);
+        host_expect(dos_ends[i].what, strcmp(texts.words, expected->words) == 0 &&
+                                          strcmp(texts.place, expected->place) == 0 &&
+                                          strcmp(texts.served, expected->served) == 0 &&
+                                          strcmp(texts.line, expected->line) == 0);
+    }
+}
+
 void test_faultbox(void)
 {
     static const char expected[] =
@@ -73,4 +133,5 @@ void test_faultbox(void)
     host_expect("the caption: Q103flt", strcmp(caption, "Q103flt") == 0);
     faultbox_caption("W16FLT", caption, sizeof(caption));
     host_expect("the caption: W16flt", strcmp(caption, "W16flt") == 0);
+    test_dos_texts();
 }

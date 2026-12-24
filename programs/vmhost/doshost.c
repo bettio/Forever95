@@ -42,6 +42,7 @@
 #include "dos_memory.h"
 #include "dos_os.h"
 #include "dos_process.h"
+#include "dosfault.h"
 #include "dpmi.h"
 #include "chario.h"
 #include "console_host.h"
@@ -103,6 +104,8 @@
 #define CLOSING "Closing - "
 /* The exit code of a DOS program ended at its window's question (D2: 65413 on Windows 95). */
 #define ENDED_AT_CLOSE 0xFF85U
+/* And of one an exception ended, once its box is closed (D3: 65411). */
+#define ENDED_BY_EXCEPTION 0xFF83U
 /* What a DOS program's environment may hold, as DOS limits it. */
 #define ENVIRONMENT_SIZE 0x8000
 
@@ -614,6 +617,18 @@ static void teletype(DosHost *own, const uint8_t *bytes, uint32_t count, bool bi
     }
 }
 
+/* To the log beside the screen: the device a program started with, or @p output's console's. */
+static void log_text(DosHost *own, HANDLE output, const uint8_t *bytes, uint32_t count)
+{
+    uint32_t written = 0;
+
+    if (own->output_kind == StreamBeside) {
+        (void) dos_os_write(own, 1, bytes, count, &written);
+    } else {
+        mirror(output, bytes, count);
+    }
+}
+
 /*
  * Text DOS shows itself, through the CON device rather than handle 1: on the
  * screen, and wherever the program's text goes besides, but never into a
@@ -621,15 +636,11 @@ static void teletype(DosHost *own, const uint8_t *bytes, uint32_t count, bool bi
  */
 static void show_text(DosHost *own, const uint8_t *bytes, uint32_t count)
 {
-    uint32_t written = 0;
-
     if (own->screen.shown) {
         teletype(own, bytes, count, false);
     }
-    if (own->output_kind == StreamScreen) {
-        mirror(own->handles.output, bytes, count);
-    } else if (own->output_kind == StreamBeside) {
-        (void) dos_os_write(own, 1, bytes, count, &written);
+    if (own->output_kind != StreamAway) {
+        log_text(own, own->handles.output, bytes, count);
     }
 }
 
@@ -1406,6 +1417,29 @@ static DWORD exception_of(uint32_t vector)
     }
 }
 
+/*
+ * The end of a program that an exception ended, its registers still those of
+ * the instruction. Where @p console has a window Windows 95's box tells the
+ * user (ADR-357), and the program ends as it is closed, its window with it,
+ * whatever is on the screen (PROVISIONAL: D3's programs had drawn nothing).
+ * Meanwhile the window closes without its question, as there. The box is
+ * nothing a log shows, so a line there says what happened.
+ */
+static void end_by_exception(const GuestRegs *regs, HANDLE console, BOOL window)
+{
+    static DosFaultTexts texts;
+
+    if (window) {
+        dosfault_texts(dos.fault_vector, regs, pc_in_service(&host.machine.pc), &texts);
+        log_text(&host, console, (const uint8_t *) texts.line, (uint32_t) length_of(texts.line));
+        tell_window(CONSOLE_HOST_NONE);
+        if (dosfault_show(&texts)) {
+            ExitProcess(ENDED_BY_EXCEPTION);
+        }
+    }
+    RaiseException(exception_of(dos.fault_vector), EXCEPTION_NONCONTINUABLE, 0, 0);
+}
+
 /* The DPMI host's own memory, zeroed, from the process's heap. */
 static void *heap_take(void *context, uint32_t size)
 {
@@ -1610,7 +1644,7 @@ void mainCRTStartup(void)
         ExitProcess(EXIT_NOT_RUN);
     }
     if (dos.faulted) {
-        RaiseException(exception_of(dos.fault_vector), EXCEPTION_NONCONTINUABLE, 0, 0);
+        end_by_exception(&loaded.regs, console, (origin & ORIGIN_WINDOW) != 0);
     }
     /*
      * The window stays for what is on the screen. Windows 95 closes a finished

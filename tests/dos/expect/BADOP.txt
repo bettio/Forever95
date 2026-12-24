@@ -1,0 +1,21 @@
+=BADOP: press a key
+=USER_EXCEPTION: DOS vector=06 at=*
+=box|x=48|y=52|w=366|h=171|front=1|topmost=1|owned=1|owner_shown=0
+=text|said=This program has done something it may not do and has to be closed.
+=text|hint=If this keeps happening, tell the people who made the program.
+=text|ok=OK
+=text|more=&Details>>
+=more|x=0|y=0|w=366|h=256|greyed=1
+=text|words=It ran an instruction that the processor does not know.
+=text|place=010B|colon=1
+=text|served=None
+=ok|code=65411|window=0|boxes=0
+=BADOP: press a key
+=USER_EXCEPTION: DOS vector=06 at=*
+=last_corner|left=274|top=309|right=0|bottom=0
+=last_corner_more|left=274|top=224|right=0|bottom=0
+=window_closed|code=65413|window=0|boxes=0
+=BADOP: press a key
+=USER_EXCEPTION: DOS vector=06 at=*
+=first_corner|left=0|top=0|right=274|bottom=309
+=box_closed|code=65411|window=0|boxes=0

@@ -65,6 +65,7 @@ set(FOREVER95_WSOCK32_LIBRARY "${wsock32_library}" PARENT_SCOPE)
 
 # DOSHOST.EXE, the host a DOS program runs in (ADR-269, ADR-273): a console
 # program, so every tree builds it. Its pure layers are the host tests' too.
+# The template of its one box is made by Setup's writer of them (ADR-357).
 forever95_build_program(
     NAME DOSHOST.EXE
     DIRECTORY vmhost
@@ -74,8 +75,8 @@ forever95_build_program(
             multiplex.c longnames.c long_os.c mouse.c xms.c appsinf.c pif.c settings.c
             segments.c protected.c decode16.c ldt.c dpmi.c dpmi_levels.c dpmi_interrupts.c
             dpmi_faults.c dpmi_real.c dpmi_segments.c dpmi_memory.c dpmi_calls.c dpmi_dos.c
-            dpmi_exec.c
-            ../../kernel/arch/i386/ldt_check.c
+            dpmi_exec.c dosfault.c dosfault_text.c
+            ../setup/template.c ../../kernel/arch/i386/ldt_check.c
     IMPORTS kernel32.def
     HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/cpu.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/command.h"
@@ -105,6 +106,8 @@ forever95_build_program(
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/dpmi.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/dpmi_state.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/ldt.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/dosfault.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/setup/template.h"
             "${CMAKE_SOURCE_DIR}/kernel/arch/i386/ldt_check.h"
     OUT_VARIABLE doshost_program)
 set(FOREVER95_DOSHOST_PROGRAM "${doshost_program}" PARENT_SCOPE)

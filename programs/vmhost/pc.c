@@ -343,6 +343,12 @@ void pc_acknowledge(Pc *pc)
     }
 }
 
+uint16_t pc_in_service(const Pc *pc)
+{
+    return (uint16_t) ((pc->master.isr & ~(1U << PC_IRQ_CASCADE)) |
+                       ((uint32_t) pc->slave.isr << NO_INPUT));
+}
+
 bool pc_deliver(Pc *pc, Vm *vm, GuestRegs *regs)
 {
     uint8_t vector;
