@@ -7,8 +7,10 @@
 /*
  * MOMENT.EXE: DOS's time to the hundredth (ADR-356). The PC hears where a
  * second begins once one does. From there 2Ch keeps with the BIOS's ticks,
- * over the next second's start too: it moves at every tick or nearly, and by
- * 121 hundredths in 22 of them, a tick more or less at either end.
+ * over the next second's start too: by 121 hundredths in 22 of them, a tick
+ * more or less at either end. It steps by ticks of its own beside the BIOS's:
+ * where the two fall together, one read finds no step and the next finds two,
+ * so it moves at every other tick at the least.
  */
 #include "kit.h"
 
@@ -18,6 +20,7 @@ const char dos_name[] = "MOMENT";
 #define MINUTE 6000U
 #define TICKS_IN_TWO_SECONDS 37
 #define TICKS_WATCHED 22
+#define MOVES_AT_LEAST 10
 #define HUNDREDTHS_WATCHED 121
 #define HUNDREDTHS_IN_TICK 6
 
@@ -55,7 +58,7 @@ int dos_main(void)
     }
     dos_line("hundredths");
     dos_dec("ticks", TICKS_WATCHED);
-    dos_dec("moved", moved >= TICKS_WATCHED - 2);
+    dos_dec("moved", moved >= MOVES_AT_LEAST);
     dos_dec("kept", passed >= HUNDREDTHS_WATCHED - HUNDREDTHS_IN_TICK &&
                         passed <= HUNDREDTHS_WATCHED + HUNDREDTHS_IN_TICK);
     dos_flush();
