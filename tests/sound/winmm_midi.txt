@@ -1,0 +1,28 @@
+# What gui.winmm_midi is heard to play through WINMM and the FM chip (ADR-731): the frequencies
+# of the notes its song names, by four instruments, so that no octave is lost on the way.
+rate 44100
+# The whole song: an ocarina, a vibraphone, whose overtone two octaves up no piano has, a harp and
+# a piano, then the ocarina.
+only 300 440
+heard 300 349.23 1396.91
+heard 300 440
+heard 300 349.23
+only 400 523.25
+only 400 659.26
+only 400 587.33
+quiet 400
+heard 290 349.23 1396.91        # the vibraphone's part
+quiet 300
+only 300 523.25         # paused, and resumed where the next note comes
+quiet 300
+only 400 659.26
+quiet 300
+only 300 659.26         # stopped, gone on with into D, and D from its start
+quiet 300
+only 500 587.33
+quiet 300
+only 770 523.25         # at 60 beats a minute, and from its middle on at 20
+quiet 300
+only 435 440            # at 40
+quiet 420               # plays in which nothing sounds, and one that is closed
+only 300 659.26

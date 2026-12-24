@@ -8,8 +8,8 @@
  * the API it calls.
  *
  * The calls NT 4.0's 3D Pinball needs before it can run, answered as Windows
- * 95 answers with no MIDI device (ADR-395): MCI's open of the sequencer with
- * Pinball's own song is refused, no device installed, and gives no device;
+ * 95 answers them (ADR-395): MCI's open of the sequencer with Pinball's own
+ * song, which is not here, finds no file (ADR-731) and gives no device;
  * playing and closing a device no open gave are refused, no such device.
  * With no display driver to list other modes (ADR-405), no mode, and the
  * screen's own 640 by 480 at 32 bits, are taken, while 8 bits or 800 by 600
@@ -62,7 +62,7 @@ __declspec(dllimport) int __stdcall DeleteObject(void *ho);
 #define MCI_OPEN_TYPE 0x00002000UL
 #define MCI_OPEN_ELEMENT 0x00000200UL
 #define MCIERR_INVALID_DEVICE_ID 257UL
-#define MCIERR_DEVICE_NOT_INSTALLED 306UL
+#define MCIERR_FILE_NOT_FOUND 275UL
 #define NO_DEVICE 0xD0D0U
 
 /* DEVMODEA as Windows 95 lays it out: 148 bytes, dmSize at 36, dmFields at 40, the mode at 104. */
@@ -208,7 +208,7 @@ void mainCRTStartup(void)
     open.lpstrElementName = "PINBALL.MID";
     CALL(answer = mciSendCommandA(0, MCI_OPEN, MCI_OPEN_TYPE | MCI_OPEN_ELEMENT,
                                   (unsigned long) &open));
-    if (answer == MCIERR_DEVICE_NOT_INSTALLED && open.wDeviceID == NO_DEVICE) {
+    if (answer == MCIERR_FILE_NOT_FOUND && open.wDeviceID == NO_DEVICE) {
         checks |= APP_PINBALL_MCI_OPEN;
     }
     CALL(played = mciSendCommandA(1, MCI_PLAY, 0, 0));

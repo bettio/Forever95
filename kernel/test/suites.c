@@ -379,6 +379,7 @@
 #define DSOUND_MIX_SUITE "dsound.mix"
 #define GUI_WINMM_WAVEOUT_SUITE "gui.winmm_waveout"
 #define GUI_WINMM_PLAYSOUND_SUITE "gui.winmm_playsound"
+#define GUI_WINMM_MIDI_SUITE "gui.winmm_midi"
 #define GUI_WINMM_TIME_SUITE "gui.winmm_time"
 #define GUI_MMTASK_SUITE "gui.mmtask"
 #define DDRAW_OBJECT_SUITE "ddraw.object"
@@ -5030,6 +5031,29 @@ static void run_winmm_playsound_suite(const SuiteContext *context)
                     sizeof(playsound_checks) / sizeof(playsound_checks[0]), 4);
 }
 
+/* MCI's sequencer over C: and the FM chip (ADR-731): a song's plays, notices and pauses. */
+static void run_winmm_midi_suite(const SuiteContext *context)
+{
+    /* clang-format off */
+    static const AppCheck midi_checks[] = {
+        {"midi_opened", APP_MIDI_OPENED},
+        {"midi_port", APP_MIDI_PORT},
+        {"midi_whole", APP_MIDI_WHOLE},
+        {"midi_at_its_end", APP_MIDI_AT_ITS_END},
+        {"midi_part", APP_MIDI_PART},
+        {"midi_paused", APP_MIDI_PAUSED},
+        {"midi_stopped", APP_MIDI_STOPPED},
+        {"midi_slower", APP_MIDI_SLOWER},
+        {"midi_in_use", APP_MIDI_IN_USE},
+        {"midi_superseded", APP_MIDI_SUPERSEDED},
+        {"midi_closed", APP_MIDI_CLOSED},
+        {"midi_stack_balance", APP_MIDI_STACK_BALANCE},
+    };
+    /* clang-format on */
+
+    run_fm_checks(context, midi_checks, sizeof(midi_checks) / sizeof(midi_checks[0]), true, false);
+}
+
 /* WINMM's time calls (ADR-389): no card, no list, the program and WINMM alone. */
 static void run_winmm_time_suite(const SuiteContext *context)
 {
@@ -5344,7 +5368,7 @@ static void run_desk_pattern_suite(const SuiteContext *context)
                                   sizeof(pattern_checks) / sizeof(pattern_checks[0]));
 }
 
-/* The calls NT 4.0's 3D Pinball needs: no MIDI device (ADR-395), the screen's modes (ADR-405). */
+/* The calls NT 4.0's 3D Pinball needs: MCI's (ADR-395), the screen's modes (ADR-405). */
 static void run_pinball_calls_suite(const SuiteContext *context)
 {
     static const AppCheck pinball_checks[] = {
@@ -15967,6 +15991,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_winmm_waveout_suite(context);
     } else if (strcmp(name, GUI_WINMM_PLAYSOUND_SUITE) == 0) {
         run_winmm_playsound_suite(context);
+    } else if (strcmp(name, GUI_WINMM_MIDI_SUITE) == 0) {
+        run_winmm_midi_suite(context);
     } else if (strcmp(name, GUI_WINMM_TIME_SUITE) == 0) {
         run_winmm_time_suite(context);
     } else if (strcmp(name, GUI_MMTASK_SUITE) == 0) {

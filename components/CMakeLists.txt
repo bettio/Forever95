@@ -643,11 +643,16 @@ forever95_build_system(
     NAME wave_c
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/wave_c.system"
     COMPONENTS "${ramdisk}" "${fat}" "${sb16}" "${audio}")
-# The FM chip's driver alone (ADR-729).
+# The FM chip's driver (ADR-729), alone, and beside drive C: for WINMM's songs (ADR-731).
 forever95_build_system(
     NAME fm
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/fm.system"
     COMPONENTS "${fm}")
+forever95_build_system(
+    NAME fm_c
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive.system"
+           "${CMAKE_CURRENT_SOURCE_DIR}/system/fm.system"
+    COMPONENTS "${ramdisk}" "${fat}" "${fm}")
 # DMA memory (ADR-381): a region two components are told the physical address of.
 forever95_build_system(
     NAME dma

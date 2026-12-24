@@ -21,4 +21,6 @@ ResetEvent@4
 SetEvent@4
 SetFilePointer@16
 SizeofResource@8
+Sleep@4
 WaitForSingleObject@8
+lstrcmpiA@8

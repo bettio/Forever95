@@ -15,6 +15,7 @@
  * once a process (stubs.c, ADR-251).
  */
 
+#include "fm_output.h"
 #include "winmm.h"
 
 /* What mmsystemGetVersion answers: 3.10, as MMSYSTEM's (PROVISIONAL). */
@@ -68,6 +69,7 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, void *reserved)
     (void) reserved;
     if (reason == DLL_PROCESS_ATTACH) {
         InitializeCriticalSection(&winmm_lock);
+        InitializeCriticalSection(&winmm_midi_lock);
     }
 
     return TRUE;

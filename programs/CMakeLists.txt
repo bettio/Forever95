@@ -143,6 +143,19 @@ endif()
 # WINMM.DLL, ours, in ring 3 (ADR-387). It plays through the kernel's wave
 # device (ADR-386). Its window callbacks take USER32, so GUI trees only;
 # carried as a file on C: and as a boot module, never in the kernel's image.
+# The FM instruments of its MIDI side are one table, made of Freedoom's files
+# (ADR-730).
+set(fm_bank "${CMAKE_CURRENT_BINARY_DIR}/winmm/fm_bank.h")
+set(fm_instruments "${CMAKE_SOURCE_DIR}/third_party/freedoom-genmidi")
+file(GLOB fm_instrument_files CONFIGURE_DEPENDS "${fm_instruments}/instruments/*.sbi")
+add_custom_command(
+    OUTPUT "${fm_bank}"
+    COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/fm_bank.py"
+            "${fm_instruments}/SOURCE.txt" "${fm_bank}"
+    DEPENDS "${CMAKE_SOURCE_DIR}/tools/fm_bank.py" "${CMAKE_SOURCE_DIR}/tools/third_party.py"
+            "${fm_instruments}/SOURCE.txt" "${fm_instruments}/config.py" ${fm_instrument_files}
+    COMMENT "Making WINMM.DLL's FM instruments"
+    VERBATIM)
 forever95_build_program(
     NAME WINMM.DLL
     DIRECTORY winmm
@@ -150,9 +163,10 @@ forever95_build_program(
     EXPORTS winmm.def
     IMAGE_BASE 0x7FF00000
     ENTRY _DllMain@12
-    SOURCES winmm.c waveout.c playsound.c time.c mmio.c mci.c stubs.c
+    SOURCES winmm.c waveout.c playsound.c time.c mmio.c mci.c sequencer.c midi_song.c
+            fm_output.c fm_synth.c stubs.c
     IMPORTS kernel32.def user32.def advapi32.def
-    HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/winmm/winmm.h"
+    HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/winmm/winmm.h" "${fm_bank}"
     OUT_VARIABLE winmm_library)
 set(FOREVER95_WINMM_LIBRARY "${winmm_library}" PARENT_SCOPE)
 

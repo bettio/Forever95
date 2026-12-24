@@ -28086,6 +28086,87 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "USER_EXCEPTION:"
                 "PANIC:")
 
+        # A MIDI file played through MCI on the FM chip (ADR-731): what QEMU's
+        # chip played, recorded, has A at 440 Hz and the F below it, not their
+        # octaves, by four instruments, each part of the song for its time and
+        # the silences between them. Beside it the program holds the plays'
+        # answers, their positions and their notices.
+        forever95_build_pe_fixture(
+            NAME app_winmm_midi
+            SOURCE app_winmm_midi.c
+            INCLUDES "${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+            DEF kernel32_winmm_midi.def
+            LIBRARIES winmm_mci.def user32_winmm_midi.def
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_WINMM_MIDI_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME gui.winmm_midi
+            APP "${FOREVER95_APP_WINMM_MIDI_FIXTURE}"
+            SYSTEM fm_c
+            LIBRARIES "${FOREVER95_DISK_WINMM_PLAYSOUND}" "${FOREVER95_WINMM_LIBRARY}"
+            FM
+            SOUND_EXPECT "${CMAKE_SOURCE_DIR}/tests/sound/winmm_midi.txt"
+            LABELS "component;sound;dll;win32"
+            TIMEOUT 40
+            EXPECT
+                "COMPONENT: fat ready"
+                "COMPONENT_OUT: fm: an OPL2 at 388h, 9 voices"
+                "SOUND: 23 parts, from"
+                "of the recording: as played"
+                "CHECK: midi_opened PASS"
+                "CHECK: midi_port PASS"
+                "CHECK: midi_whole PASS"
+                "CHECK: midi_at_its_end PASS"
+                "CHECK: midi_part PASS"
+                "CHECK: midi_paused PASS"
+                "CHECK: midi_stopped PASS"
+                "CHECK: midi_slower PASS"
+                "CHECK: midi_in_use PASS"
+                "CHECK: midi_superseded PASS"
+                "CHECK: midi_closed PASS"
+                "CHECK: midi_stack_balance PASS"
+                "CHECK: fm_after_run PASS"
+                "CHECK: fm_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
+        # Every answer of MCI's that needs no play, on a PC with no FM chip
+        # (ADR-731): there a song opens and tells of itself, and its play finds
+        # no device, as on Windows 95. The program says which answers were
+        # others, and how many it asked for.
+        forever95_build_pe_fixture(
+            NAME app_winmm_mci
+            SOURCE app_winmm_mci.c
+            INCLUDES "${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
+            DEF kernel32_winmm_mci.def
+            LIBRARIES winmm_mci.def
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_WINMM_MCI_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME gui.winmm_mci
+            SUITE w95t.run
+            APP "${FOREVER95_APP_WINMM_MCI_FIXTURE}"
+            SYSTEM fm_c
+            LIBRARIES "${FOREVER95_DISK_WINMM_PLAYSOUND}" "${FOREVER95_WINMM_LIBRARY}"
+            LABELS "component;sound;dll;win32"
+            TIMEOUT 30
+            EXPECT
+                "COMPONENT_OUT: fm: no FM chip at 388h"
+                "APP_STDOUT: 338 answers, 0 others\r"
+                "CHECK: space_destroyed PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
         # WINMM's time calls (ADR-389): timeGetTime to the millisecond through
         # 0xF042, timeSetEvent's one-shot, periodic, event and self-killing
         # timers, and what it refuses. No card is needed.
@@ -28123,10 +28204,10 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "PANIC:")
 
         # The calls NT 4.0's 3D Pinball needs before it can run, answered as
-        # Windows 95 answers with no MIDI device (ADR-395), MCI's open of the
-        # sequencer refused, and with no display driver to list other modes
-        # (ADR-405): its own mode taken, others not shown, no palette to give
-        # the static colours up. No card, no local file.
+        # Windows 95 answers them (ADR-395): MCI's open of a song that is not
+        # there, and with no display driver to list other modes (ADR-405) its
+        # own mode taken, others not shown, no palette to give the static
+        # colours up. No card, no local file.
         forever95_build_pe_fixture(
             NAME app_pinball_calls
             SOURCE app_pinball_calls.c

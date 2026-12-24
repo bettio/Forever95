@@ -3180,6 +3180,20 @@
 #define APP_PLAYSOUND_MMIO_SEEK 0x1000
 #define APP_PLAYSOUND_MMIO_IN_PLACE 0x2000
 
+/* gui.winmm_midi, one bit per check its program makes of MCI's sequencer (ADR-731). */
+#define APP_MIDI_OPENED 0x0001
+#define APP_MIDI_PORT 0x0002
+#define APP_MIDI_WHOLE 0x0004
+#define APP_MIDI_AT_ITS_END 0x0008
+#define APP_MIDI_PART 0x0010
+#define APP_MIDI_PAUSED 0x0020
+#define APP_MIDI_STOPPED 0x0040
+#define APP_MIDI_SLOWER 0x0080
+#define APP_MIDI_IN_USE 0x0100
+#define APP_MIDI_SUPERSEDED 0x0200
+#define APP_MIDI_CLOSED 0x0400
+#define APP_MIDI_STACK_BALANCE 0x0800
+
 /* gui.pinball_calls, one bit per check of the calls NT 4.0's 3D Pinball needs (ADR-395, 396). */
 #define APP_PINBALL_MCI_OPEN 0x0001
 #define APP_PINBALL_MCI_NO_DEVICE 0x0002
