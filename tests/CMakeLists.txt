@@ -27627,6 +27627,46 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # The same through WSOCK32.DLL (ADR-704): threads that wait in its calls are
+    # ended, or their network is, and the program goes on with new sockets.
+    forever95_build_pe_fixture(
+        NAME app_winsock_ends
+        SOURCE app_winsock_ends.c
+        DEF kernel32_winsock_ends.def
+        LIBRARIES wsock32_ends.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_WINSOCK_ENDS_FIXTURE)
+    foreach(what IN ITEMS thread server)
+        set(arguments "")
+        if(what STREQUAL "server")
+            set(arguments ARGS "/network")
+        endif()
+        forever95_add_qemu_test(
+            NAME winsock.${what}_ends
+            APP "${FOREVER95_APP_WINSOCK_ENDS_FIXTURE}"
+            ${arguments}
+            LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}"
+            SYSTEM network_alone
+            LABELS "component;dll;net;winsock;win32"
+            TIMEOUT 30
+            EXPECT
+                "CHECK: network_offered PASS"
+                "CHECK: ends_waiting PASS"
+                "CHECK: ends_goes_on PASS"
+                "CHECK: ends_stack_balance PASS"
+                "CHECK: network_after_run PASS"
+                "CHECK: network_released PASS"
+                "CHECK: space_destroyed PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "the network stack"
+                "COMPONENT: tcpip failed"
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+    endforeach()
+
     # A machine with no network process says so.
     forever95_add_qemu_test(
         NAME winsock.link_none

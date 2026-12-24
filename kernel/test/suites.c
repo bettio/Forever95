@@ -368,6 +368,8 @@
 #define WINSOCK_FILES_SUITE "winsock.files"
 #define WINSOCK_WAIT_RESTART_SUITE "winsock.wait_restart"
 #define WINSOCK_LOOPBACK_SUITE "winsock.loopback"
+#define WINSOCK_THREAD_ENDS_SUITE "winsock.thread_ends"
+#define WINSOCK_SERVER_ENDS_SUITE "winsock.server_ends"
 #define DSOUND_BUFFERS_SUITE "dsound.buffers"
 #define DSOUND_BUFFERS_NONE_SUITE "dsound.buffers_none"
 #define DSOUND_MIX_SUITE "dsound.mix"
@@ -4791,6 +4793,19 @@ static void run_winsock_loopback_suite(const SuiteContext *context)
 
     run_network_checks(context, loopback_checks,
                        sizeof(loopback_checks) / sizeof(loopback_checks[0]), false);
+}
+
+/* Threads that wait in WSOCK32.DLL's calls are ended, or their network is (ADR-704). */
+static void run_winsock_ends_suite(const SuiteContext *context, bool network_ends)
+{
+    static const AppCheck ends_checks[] = {
+        {"ends_waiting", APP_WINSOCK_ENDS_WAITING},
+        {"ends_goes_on", APP_WINSOCK_ENDS_GOES_ON},
+        {"ends_stack_balance", APP_WINSOCK_ENDS_STACK_BALANCE},
+    };
+
+    run_network_checks_as(context, ends_checks, sizeof(ends_checks) / sizeof(ends_checks[0]), false,
+                          network_ends);
 }
 
 static void run_winsock_wait_restart_suite(const SuiteContext *context)
@@ -15854,6 +15869,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_winsock_files_suite(context);
     } else if (strcmp(name, WINSOCK_LOOPBACK_SUITE) == 0) {
         run_winsock_loopback_suite(context);
+    } else if (strcmp(name, WINSOCK_THREAD_ENDS_SUITE) == 0) {
+        run_winsock_ends_suite(context, false);
+    } else if (strcmp(name, WINSOCK_SERVER_ENDS_SUITE) == 0) {
+        run_winsock_ends_suite(context, true);
     } else if (strcmp(name, WINSOCK_WAIT_SUITE) == 0) {
         run_winsock_wait_suite(context);
     } else if (strcmp(name, WINSOCK_WAIT_RESTART_SUITE) == 0) {

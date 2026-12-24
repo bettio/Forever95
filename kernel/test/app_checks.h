@@ -3100,6 +3100,11 @@
 #define APP_LOOPBACK_OUTSIDE 0x2000
 #define APP_LOOPBACK_ODD 0x4000
 
+/* winsock.thread_ends and winsock.server_ends, one bit per check their program makes (ADR-704). */
+#define APP_WINSOCK_ENDS_WAITING 0x0001
+#define APP_WINSOCK_ENDS_GOES_ON 0x0002
+#define APP_WINSOCK_ENDS_STACK_BALANCE 0x0004
+
 /* component.wave, one bit per check the wave device's program makes (ADR-386). */
 #define APP_WAVE_DEVICES 0x0001
 #define APP_WAVE_NOT_OPEN 0x0002
