@@ -30391,6 +30391,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
             ARGS "/W"
             LABELS "runtime;process;win32"
+            REAL_TIME "copies through many ticks, and never waits"
             STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/HIGH.txt"
             EXPECT
                 "APP: entered"
@@ -30447,6 +30448,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
                 ARGS "/B:${bits} /T"
                 LABELS "runtime;process;win32"
+                REAL_TIME "walks through every selector, and never waits"
+                TIMEOUT 30
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D3SEL${bits}.txt"
                 STDOUT_MASK
                     "(:alias.*)ax=[0-9A-F]+[4C]$" "\\1ax=rpl0"
@@ -30468,6 +30471,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
                 ARGS "/B:${bits} /T"
                 LABELS "runtime;process;win32"
+                REAL_TIME "raises each interrupt in turn, and never waits"
+                TIMEOUT 30
                 STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D3INT${bits}.txt"
                 STDOUT_MASK
                     "(:frame.*[|]vif=[0-9A-F]+[|])if=[01]" "\\1if=*"
