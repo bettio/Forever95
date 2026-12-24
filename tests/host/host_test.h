@@ -125,6 +125,7 @@ void test_ddraw_chain(void);
 void test_ddraw_refresh(void);
 void test_mixer_streams(void);
 void test_dsound_rules(void);
+void test_midi_song(void);
 void test_file_path(void);
 void test_console_screen(void);
 void test_console_input(void);
