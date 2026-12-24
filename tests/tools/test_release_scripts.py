@@ -26,7 +26,8 @@ For release/qemu, a program's folder with a space and a comma in its path:
     kernel's modules, each line short enough and with no space or comma in
     its path, the kernel's command line within 127 bytes; a DLL of the
     program's own takes the place of the boot's of that name; a file that is
-    not a DLL stays out;
+    not a DLL stays out; --messages is the kernel's word messages, which the
+    guide tells of;
   - SYSTEM.INI starts the program with the arguments after --; C: is the
     release's blank disk, snapshot=on; QEMU options before the program go
     to QEMU; sound by PulseAudio unless SOUND=none; --cd and KVM as setup's;
@@ -359,6 +360,13 @@ def check_qemu(templates, work, failures):
     expect(status == 0 and "-audiodev" not in words, "SOUND=none still adds a sound card")
     expect([module.split(" ", 1)[1] for module in initrd(words)].count("WINMINE.EXE") == 1,
            "a program file is not its own module")
+
+    words, status = run(folder, "run-qemu.sh", "--messages", local)
+    expect(status == 0 and "-append" in words
+           and words[words.index("-append") + 1] == "exit=qemu messages"
+           and "--messages" not in words, f"--messages leads to {words}")
+    with open(os.path.join(templates, "qemu", "README.txt"), encoding="utf-8") as guide:
+        expect("\n  --messages " in guide.read(), "README.txt does not explain --messages")
 
     words, status = run(folder, "run-kvm.sh", "--cd", cd, local)
     expect(status == 0 and words[1:3] == ["-accel", "kvm"], "run-kvm.sh asks for no KVM")

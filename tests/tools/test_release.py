@@ -30,7 +30,9 @@ The build's own graph says what each target reaches:
     its CD, or in boot/ where it starts one program and no desktop;
   - the Setup CD carries every FreeDOS package tools/freedos-set.txt lists;
   - a release meant to be shared that has FreeDOS's COMMAND.COM on a disk has
-    the package it is from on its CD, with the sources (ADR-712).
+    the package it is from on its CD, with the sources (ADR-712);
+  - a release's CD waits three seconds in its GRUB menu, whose last entry is
+    the first with the word messages, which none but it has (ADR-800).
 """
 import os
 import re
@@ -60,6 +62,14 @@ ON_CD = {
 # The releases made with local/'s programs on them, never shared: the only ones
 # that may reach local/.
 LOCAL_RELEASES = ("preinstalled-assets",)
+
+# The GRUB menu of each release's CD, as CMake writes it.
+MENUS = {
+    "live": "tests/iso/live/boot/grub/grub.cfg",
+    "preinstalled-assets": "tests/iso/preinstalled/boot/grub/grub.cfg",
+    "setup": "disks/setup/setup_published/boot/GRUB.CFG",
+}
+MENU_ENTRY = re.compile(r'^menuentry "([^"]*)" \{\n(.*?)^\}$', re.MULTILINE | re.DOTALL)
 
 # The releases whose disk has all of Forever95's own files.
 WHOLE_DISKS = ("live", "preinstalled-assets")
@@ -160,6 +170,29 @@ def lacking(name, own, build, carried, reached):
     return missing
 
 
+def menu_faults(build, name):
+    """What is wrong with the menu of release-@p name's CD."""
+    try:
+        with open(os.path.join(build, MENUS[name]), encoding="utf-8") as menu:
+            text = menu.read()
+    except OSError as error:
+        return [f"release-{name} has no menu: {error}"]
+    entries = MENU_ENTRY.findall(text)
+    faults = []
+    if "\nset timeout=3\n" not in "\n" + text:
+        faults.append(f"release-{name}'s menu does not wait three seconds")
+    asking = [title for title, lines in entries if " messages\n" in lines]
+    if len(entries) < 2 or asking != [entries[-1][0]]:
+        faults.append(f"release-{name}'s menu offers the messages in {asking}")
+    else:
+        # The kernel's line ends in a blank where it has no words.
+        first = [line.rstrip() for line in entries[0][1].splitlines()]
+        last = [line.removesuffix(" messages") for line in entries[-1][1].splitlines()]
+        if first != last:
+            faults.append(f"release-{name}'s last entry starts something else than its first")
+    return faults
+
+
 def main():
     ninja, build, source, own_list = sys.argv[1:5]
     refused = set(sys.argv[5:])
@@ -194,6 +227,8 @@ def main():
         failures.extend(f"release-{name} needs {path}, which nothing makes"
                         for path in sorted(reached - made_here)
                         if not os.path.exists(os.path.join(build, path)))
+        if name in MENUS:
+            failures.extend(menu_faults(build, name))
         on_disks = []
         for path in sorted(reached):
             on_disks.extend(manifest(build, path) or ())

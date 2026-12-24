@@ -10418,7 +10418,8 @@ if(FOREVER95_GUI)
     # F95 with a resident program in front of INT 10h, which waits in it for a
     # tick that comes only while DOS runs (ADR-605): F95 gives the video BIOS's
     # interrupt back before it starts the kernel, so the display driver sets its
-    # mode and knows the card's sizes.
+    # mode and knows the card's sizes. AUTOEXEC.BAT asks F95 for the messages
+    # too, and the kernel's line has the word twice: F95's, and BOOT.TXT's.
     if(f95_freedos_disk)
         forever95_add_f95_test(
             NAME runtime.f95_resident DISK f95_freedos
@@ -10428,6 +10429,7 @@ if(FOREVER95_GUI)
             BOOT_DONE "1:RUN: waiting for input"
             TIMEOUT 90
             EXPECT "F95: the video BIOS's interrupt is its own again" "INIT: starting SHELL.EXE"
+                   "KERNEL.ELF dos messages exit=qemu messages"
                    "COMPONENT_OUT: display: VBE 0300: mode 0142h, 640x480x32"
                    "COMPONENT_OUT: display: sizes: 640x480 800x600")
     endif()

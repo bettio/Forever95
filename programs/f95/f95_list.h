@@ -71,6 +71,15 @@ f95_list_result_t f95_list_read(const char *text, uint32_t size, F95List *out,
                                 uint32_t *line_number);
 
 /**
+ * @brief Whether F95's own command line asks for Forever95's messages
+ *
+ * @param tail What follows F95's name there, not terminated
+ * @param length How many characters it has
+ * @return true when one of its words is /messages, in capitals or not
+ */
+bool f95_list_messages_asked(const char *tail, uint32_t length);
+
+/**
  * @brief The kernel's command line: its path, the word "dos", then its words
  *
  * The path comes first because GRUB puts it there. The word "dos" tells the
@@ -78,9 +87,12 @@ f95_list_result_t f95_list_read(const char *text, uint32_t size, F95List *out,
  * list's words, since a test kernel takes the last word as its suite.
  *
  * @param folder The folder BOOT.TXT is in, ending in a backslash
+ * @param messages Whether the word "messages" goes before the list's words,
+ *        for init to show Forever95's messages as it starts (ADR-800)
  * @return false when it would be longer than the kernel keeps
  */
-bool f95_list_command_line(const char *folder, const F95List *list, char *out, uint32_t out_size);
+bool f95_list_command_line(const char *folder, const F95List *list, bool messages, char *out,
+                           uint32_t out_size);
 
 /**
  * @brief A module's line: its path, then what BOOT.TXT gives after its name

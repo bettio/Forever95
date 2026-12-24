@@ -270,7 +270,9 @@ boot.
 
 `hand.shell.iso` holds GRUB, the Forever95 kernel, `INIT.EXE` and `SHELL.EXE`. Init is the first
 program to run: it shows the kernel's log in a console window titled Forever95, and starts the
-program that `SYSTEM.INI`'s `[boot] shell=` names. The image carries a C: drive, a FAT32 disk,
+program that `SYSTEM.INI`'s `[boot] shell=` names. The word `messages` on the kernel's command line
+asks for that console; without it, as in the releases, init shows a small window with the step it is
+at, where Esc opens the console. The image carries a C: drive, a FAT32 disk,
 which init mounts before it starts the program and unmounts when you shut down; if it cannot mount
 it, it asks in a dialog box whether to try again, to go on without it, or to shut down. Beside the
 ISO the build writes the same disk as a file of its own, `hand.shell.img`, of 64 MiB: attached as

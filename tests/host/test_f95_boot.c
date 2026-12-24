@@ -100,8 +100,10 @@ static void check_list_lines(void)
     char module_out[F95_LIST_LINE_SIZE];
 
     (void) f95_list_read(good_list, sizeof(good_list) - 1, &list, &line);
-    host_expect("list.command_fits", f95_list_command_line(FOLDER, &list, out, sizeof(out)));
+    host_expect("list.command_fits", f95_list_command_line(FOLDER, &list, false, out, sizeof(out)));
     host_expect_string("list.command", out, FOLDER "KERNEL.ELF dos exit=qemu");
+    host_expect("list.messages_fit", f95_list_command_line(FOLDER, &list, true, out, sizeof(out)));
+    host_expect_string("list.command_messages", out, FOLDER "KERNEL.ELF dos messages exit=qemu");
     host_expect("list.module_fits",
                 f95_list_module_line(FOLDER, &list.modules[2], module_out, sizeof(module_out)));
     host_expect_string("list.module_line", module_out, FOLDER "builtin.dll BUILTIN COMDLG32.DLL");
@@ -110,16 +112,35 @@ static void check_list_lines(void)
     host_expect_string("list.empty_line", module_out, FOLDER "EMPTY.TXT");
 
     list.words[0] = '\0';
-    host_expect("list.no_words", f95_list_command_line(FOLDER, &list, out, sizeof(out)));
+    host_expect("list.no_words", f95_list_command_line(FOLDER, &list, false, out, sizeof(out)));
     host_expect_string("list.command_no_words", out, FOLDER "KERNEL.ELF dos");
 
     /* 127 characters fit the kernel's 128 bytes; 128 do not. */
     memset(list.words, 'w', 127 - (strlen(FOLDER) + strlen("KERNEL.ELF dos ")));
     list.words[127 - (strlen(FOLDER) + strlen("KERNEL.ELF dos "))] = '\0';
-    host_expect("list.command_127", f95_list_command_line(FOLDER, &list, out, sizeof(out)));
+    host_expect("list.command_127", f95_list_command_line(FOLDER, &list, false, out, sizeof(out)));
     host_expect_u32("list.command_127_length", (uint32_t) strlen(out), 127);
     strcat(list.words, "w");
-    host_expect("list.command_128", !f95_list_command_line(FOLDER, &list, out, sizeof(out)));
+    host_expect("list.command_128", !f95_list_command_line(FOLDER, &list, false, out, sizeof(out)));
+}
+
+static bool asked(const char *tail)
+{
+    return f95_list_messages_asked(tail, (uint32_t) strlen(tail));
+}
+
+static void check_list_messages(void)
+{
+    host_expect("list.asked", asked(" /messages"));
+    host_expect("list.asked_capitals", asked(" /MESSAGES "));
+    host_expect("list.asked_last", asked(" /x\t/Messages"));
+    host_expect("list.asked_nothing", !asked(""));
+    host_expect("list.asked_blanks", !asked("  "));
+    host_expect("list.asked_no_slash", !asked(" messages"));
+    host_expect("list.asked_longer", !asked(" /messages2"));
+    host_expect("list.asked_shorter", !asked(" /message"));
+    /* What lies past the length is no part of the command line. */
+    host_expect("list.asked_cut", !f95_list_messages_asked(" /messages", 9));
 }
 
 /* An ELF32 image of the test's own: its header, its program headers, a Multiboot header. */
@@ -472,6 +493,7 @@ void test_f95_boot(void)
     check_list_read();
     check_list_refusals();
     check_list_lines();
+    check_list_messages();
     check_elf();
     check_layout();
     check_available();

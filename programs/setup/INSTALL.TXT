@@ -62,6 +62,15 @@ A PC with no DOS that cannot start from a CD
 
        C:\F95SETUP\SETUP
 
+If Forever95 does not come up
+-----------------------------
+While Forever95 starts, a small window names the step it is at. Press Esc
+there to see its messages instead. To see them from the first one, choose
+the last line of this CD's menu or, on a PC that has Forever95, type at
+DOS's prompt
+
+    C:\WINDOWS\F95 /MESSAGES
+
 The network
 -----------
 Forever95 knows one kind of network card, those with the RTL8139 chip. A

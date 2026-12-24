@@ -107,13 +107,29 @@ function(forever95_system_ini out_variable name shell shell_args)
     set(${out_variable} "${file}" PARENT_SCOPE)
 endfunction()
 
+# forever95_release_menu(<title> <kernel>) sets, for the GRUB menu its caller
+# is about to write, what a release's has and a test's has not (ADR-800): in
+# FOREVER95_MENU_SECONDS how long it waits for a key, and in
+# FOREVER95_MESSAGES_ENTRY its last entry, which starts <kernel>, a path and
+# its words, with the caller's FOREVER95_MODULE_LINE as the entry <title>
+# does, and has init show Forever95's messages in place of its window.
+function(forever95_release_menu title kernel)
+    string(STRIP "${kernel}" kernel)
+    string(CONCAT entry "\n\nmenuentry \"${title} and show its messages\" {\n"
+                        "    multiboot ${kernel} messages\n"
+                        "${FOREVER95_MODULE_LINE}    boot\n}")
+    set(FOREVER95_MENU_SECONDS 3 PARENT_SCOPE)
+    set(FOREVER95_MESSAGES_ENTRY "${entry}" PARENT_SCOPE)
+endfunction()
+
 # forever95_build_boot_image makes the GRUB image a test boots, or one to
 # boot by hand: the kernel, its command line and its modules, each module
 # named as the kernel finds it. APP_ARGUMENTS and NEXT_ARGUMENTS are the
 # module line's tail, " -- ..." or nothing; APP_NAME is the name the program
 # goes by, APP.EXE unless it is INIT.EXE. PART_OF names the target that makes
 # the image, images (the default build) unless another is named; a release's
-# (release-<name>) waits for release_guard. OUTPUT puts the image there, in
+# (release-<name>) waits for release_guard, and its menu offers Forever95's
+# messages, where any other image starts at once. OUTPUT puts the image there, in
 # tests/<NAME>.iso's place. The files are staged only where their bytes
 # change, and the image is made beside the old one and renamed over it, so a
 # machine booted from the old image keeps it. TEXT_SCREEN has GRUB hand over a
@@ -170,6 +186,14 @@ function(forever95_build_boot_image)
     endif()
     if(IMAGE_TEXT_SCREEN)
         string(APPEND FOREVER95_MODULE_LINE "    set gfxpayload=text\n")
+    endif()
+    set(FOREVER95_MENU_TITLE "Forever95 kernel")
+    set(FOREVER95_MENU_SECONDS 0)
+    set(FOREVER95_MESSAGES_ENTRY "")
+    if(IMAGE_PART_OF MATCHES "^release-")
+        set(FOREVER95_MENU_TITLE "Start Forever95")
+        forever95_release_menu("${FOREVER95_MENU_TITLE}"
+                               "/boot/${IMAGE_KERNEL} ${IMAGE_COMMAND_LINE}")
     endif()
     configure_file("${CMAKE_SOURCE_DIR}/grub/grub.cfg.in"
         "${iso_root}/boot/grub/grub.cfg" @ONLY)

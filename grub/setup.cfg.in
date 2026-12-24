@@ -3,7 +3,7 @@
 # still in the drive, the hard disk starts unless a key is pressed; on any
 # other, Setup.
 set default=0
-set timeout=0
+set timeout=@FOREVER95_MENU_SECONDS@
 for part in 1 2 3 4; do
     set volume="(hd0,msdos${part})"
     if [ -f ${volume}/WINDOWS/SYSTEM/F95/KERNEL.ELF ]; then
@@ -23,4 +23,4 @@ menuentry "Start this computer from its hard disk" {
     set root=(hd0)
     chainloader +1
     boot
-}
+}@FOREVER95_MESSAGES_ENTRY@

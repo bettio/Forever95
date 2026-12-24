@@ -25,6 +25,7 @@ with it; each FILE is another file the program loads (a DLL); the ARGUMENTs
 go to the program.
   --cd FILE   a CD in the CD-ROM drive (D:)
   --list      list the folders under local/ that hold a program
+  --messages  show Forever95's messages as it starts, not its small window
   --no-network
               leave the network card out of the machine
   --port PORT let this computer reach the machine's PORT, at 127.0.0.1:PORT
@@ -56,6 +57,7 @@ files=()
 arguments=()
 print=no
 window=ours
+kernel_words="exit=qemu"
 while [ $# -gt 0 ]; do
     if [ -n "$program" ]; then
         if [ "$1" = -- ]; then
@@ -84,6 +86,9 @@ while [ $# -gt 0 ]; do
                     sort -u | sed "s|^$here/||"
             fi
             exit 0 ;;
+        --messages)
+            kernel_words="exit=qemu messages"
+            shift ;;
         --no-network)
             network=(-nic none)
             shift ;;
@@ -205,7 +210,7 @@ fi
 # its window, for README.txt's saved points.
 command=(${sdl[@]+"${sdl[@]}"} "$qemu" ${accelerator[@]+"${accelerator[@]}"}
     -m "${MEMORY:-256}" -vga std ${display[@]+"${display[@]}"}
-    -kernel "$scratch/k" -append exit=qemu -initrd "$initrd"
+    -kernel "$scratch/k" -append "$kernel_words" -initrd "$initrd"
     -drive "file=$here/c.img,format=raw,if=ide,index=0,snapshot=on"
     ${cd_drive[@]+"${cd_drive[@]}"}
     ${sound[@]+"${sound[@]}"}

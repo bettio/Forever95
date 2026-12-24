@@ -41,6 +41,14 @@ Trying it on a PC that has FreeDOS
   4. Forever95's first start shows Setup's wizard; Next, then Finish, which
      restarts the PC into Forever95's desktop.
 
+As it starts
+  The CD's menu waits three seconds for a key and then starts Setup; where the
+  hard disk has Forever95 already it waits ten and starts that. While Forever95
+  starts, from the CD or from the disk, a small window names the step it is at.
+  Esc in it brings Forever95's messages instead. The menu's last line shows
+  them from the first one, and on a PC that has Forever95 so does
+  C:\WINDOWS\F95 /MESSAGES, typed at FreeDOS's prompt.
+
 DOS commands and batch files
   On a PC that Setup installed, Start > Programs > MS-DOS Prompt opens a window
   for them, and a batch file starts from Start > Run or a folder window. The

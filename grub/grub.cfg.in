@@ -1,7 +1,7 @@
-set timeout=0
+set timeout=@FOREVER95_MENU_SECONDS@
 set default=0
 
-menuentry "Forever95 kernel" {
+menuentry "@FOREVER95_MENU_TITLE@" {
     multiboot /boot/@FOREVER95_KERNEL_FILE@ @FOREVER95_COMMAND_LINE@
 @FOREVER95_MODULE_LINE@    boot
-}
+}@FOREVER95_MESSAGES_ENTRY@

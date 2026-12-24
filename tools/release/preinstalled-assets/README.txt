@@ -12,6 +12,12 @@ Every start is a clean machine: QEMU keeps what the machine writes to C: in a
 temporary file it deletes when it quits, so c.img never changes. A new release
 brings a new C:.
 
+As it starts
+  The CD's menu waits three seconds for a key and then starts Forever95. A
+  small window names the step it is at until the desktop is there, and again at
+  Shut Down. Esc in it brings Forever95's messages instead; the menu's second
+  line shows them from the first one.
+
 What is on C:
   What this tree's local/ has of: Calculator, Notepad, Paint, WordPad, Write,
   REGEDIT, TASKMAN, Windows 95's 16-bit games and NT 4.0's Pinball (Start >

@@ -223,7 +223,21 @@ static bool append(char *out, uint32_t out_size, uint32_t *length, const char *t
     return true;
 }
 
-bool f95_list_command_line(const char *folder, const F95List *list, char *out, uint32_t out_size)
+bool f95_list_messages_asked(const char *tail, uint32_t length)
+{
+    Span rest = trimmed((Span) {tail, tail + length});
+
+    while (rest.start < rest.end) {
+        if (word_is(first_word(rest, &rest), "/messages")) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+bool f95_list_command_line(const char *folder, const F95List *list, bool messages, char *out,
+                           uint32_t out_size)
 {
     uint32_t length = 0;
     bool fits = out_size > 0;
@@ -234,6 +248,9 @@ bool f95_list_command_line(const char *folder, const F95List *list, char *out, u
     fits = fits && append(out, out_size, &length, folder);
     fits = fits && append(out, out_size, &length, list->kernel);
     fits = fits && append(out, out_size, &length, " dos");
+    if (messages) {
+        fits = fits && append(out, out_size, &length, " messages");
+    }
     if (list->words[0] != '\0') {
         fits = fits && append(out, out_size, &length, " ");
         fits = fits && append(out, out_size, &length, list->words);

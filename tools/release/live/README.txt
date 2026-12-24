@@ -13,6 +13,12 @@ folder is for trying it in QEMU.
   run-kvm.sh    the same PC with KVM, many times faster where the host has it
   NOTICES.txt   the licences of what others made in it, which the CD has too
 
+As it starts
+  The CD's menu waits three seconds for a key and then starts Forever95. A
+  small window names the step it is at until the desktop is there, and again at
+  Shut Down. Esc in it brings Forever95's messages instead; the menu's second
+  line shows them from the first one.
+
 What is on it
   The desktop, its folder windows, the Start menu and the taskbar; Display
   Properties (Start > Settings > Control Panel); the system sounds; and, from

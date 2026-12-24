@@ -10,7 +10,8 @@
  * modules that file names through DOS, and hands the machine over as GRUB's
  * Multiboot loader does, so the kernel finds what it finds when an ISO
  * starts it. A mark the Shut Down box leaves for MS-DOS mode makes it give
- * DOS's prompt first, and EXIT there starts Forever95 again.
+ * DOS's prompt first, and EXIT there starts Forever95 again. F95 /messages
+ * shows Forever95's messages as it starts, in place of its window (ADR-800).
  *
  * Everything F95 keeps lives in one context in its segment's zeroed data:
  * a .COM program has one 64 KiB segment, and the stack below its top is
@@ -238,6 +239,16 @@ static bool read_small_file(const char *path, uint32_t *size)
     return true;
 }
 
+static bool messages_asked(void)
+{
+    static char tail[DOS16_PSP_TAIL_MAX];
+    uint32_t length = dos16_psp_word(DOS16_PSP_TAIL) & 0xFFU;
+
+    dos16_far_read((dos16_segment() << 4) + DOS16_PSP_TAIL + 1U, tail, sizeof(tail));
+
+    return f95_list_messages_asked(tail, length < sizeof(tail) ? length : sizeof(tail));
+}
+
 static bool read_list(void)
 {
     uint32_t size = 0;
@@ -265,7 +276,8 @@ static bool read_list(void)
         dos16_say(text.text);
         return false;
     }
-    if (!f95_list_command_line(boot.files, &boot.list, boot.command, sizeof(boot.command))) {
+    if (!f95_list_command_line(boot.files, &boot.list, messages_asked(), boot.command,
+                               sizeof(boot.command))) {
         dos16_say("F95: the kernel's command line is longer than the kernel keeps");
         return false;
     }
@@ -985,6 +997,10 @@ int dos16_main(void)
     }
     dos16_screen_line("Starting Forever95...");
     dos16_serial_line("F95: starting Forever95");
+    dos16_text_start(&text);
+    dos16_text_add(&text, "F95: the kernel's line is ");
+    dos16_text_add(&text, boot.command);
+    dos16_serial_line(text.text);
     if (!read_kernel() || !size_modules() || !read_memory_map() || !plan() || !find_video() ||
         !make_staging()) {
         return 1;

@@ -22,13 +22,16 @@
 
 /*
  * A program's whole segment, in paragraphs, and its PSP's words: the end of
- * its memory, its environment, and the two FCBs a child it starts is given.
+ * its memory, its environment, the two FCBs a child it starts is given, and
+ * its command line, a byte of length and then at most 127 characters.
  */
 #define DOS16_SEGMENT_PARAGRAPHS 0x1000U
 #define DOS16_PSP_TOP_OF_MEMORY 0x0002U
 #define DOS16_PSP_ENVIRONMENT 0x002CU
 #define DOS16_PSP_FIRST_FCB 0x005CU
 #define DOS16_PSP_SECOND_FCB 0x006CU
+#define DOS16_PSP_TAIL 0x0080U
+#define DOS16_PSP_TAIL_MAX 127U
 
 #define DOS16_STDOUT 1U
 #define DOS16_SEEK_FROM_START 0U

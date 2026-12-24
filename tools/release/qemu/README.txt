@@ -32,8 +32,14 @@ Starting a program
   A program that opens files of its own (help, data) needs them on a drive;
   C: starts blank.
 
-When the program ends, INIT asks: R starts it again, S shuts the machine
-down and quits QEMU.
+As it starts
+  A small window names the step Forever95 is at until the program is there.
+  Esc in it brings Forever95's messages instead, and --messages shows them
+  from the first one.
+
+When the program ends, a box asks whether to start it again or to shut the
+machine down, which quits QEMU. After --messages the messages' own window asks:
+R starts the program again, S shuts down.
 
 The window
   It is SDL's where your QEMU has one, since QEMU's usual one, GTK's, stands
@@ -82,6 +88,7 @@ The network
 
 Options, for both scripts, before the program
   --cd FILE   a CD in the CD-ROM drive, D:
+  --messages  Forever95's messages as it starts, not its small window
   --no-network
               leave the network card out of the machine
   --port PORT this computer, and nobody else, reaches the machine's PORT, at

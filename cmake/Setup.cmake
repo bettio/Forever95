@@ -109,14 +109,15 @@ function(forever95_setup_grub_image out_variable)
 endfunction()
 
 # forever95_setup_boot(DIRECTORY <dir> F95 <ENTRY=PATH>... [WORDS <words>]
-#                      OUT_VARIABLE <var>)
+#                      [RELEASE] OUT_VARIABLE <var>)
 # sets <var> to what the Setup CD starts a PC with, each ENTRY=PATH for
 # setup_cd.py's --at: GRUB, its menu, and in \BOOT the modules that are not
 # among F95, the files of the CD's F95 folder: the menu names those where they
 # are. The SYSTEM.INI there names the wizard as what INIT runs, whatever the
-# PC's disk holds.
+# PC's disk holds. RELEASE has the menu wait and offer Forever95's messages
+# (forever95_release_menu).
 function(forever95_setup_boot)
-    cmake_parse_arguments(BOOT "" "DIRECTORY;WORDS;OUT_VARIABLE" "F95" ${ARGN})
+    cmake_parse_arguments(BOOT "RELEASE" "DIRECTORY;WORDS;OUT_VARIABLE" "F95" ${ARGN})
 
     get_property(start_list GLOBAL PROPERTY FOREVER95_SYSTEM_setup_cd_MODULES)
     set(system_ini "${BOOT_DIRECTORY}/SYSTEM.INI")
@@ -155,6 +156,12 @@ function(forever95_setup_boot)
         string(APPEND FOREVER95_MODULE_LINE "    module ${place} ${name}\n")
     endforeach()
     set(FOREVER95_COMMAND_LINE "${BOOT_WORDS}")
+    set(FOREVER95_MENU_SECONDS 0)
+    set(FOREVER95_MESSAGES_ENTRY "")
+    if(BOOT_RELEASE)
+        forever95_release_menu("Set up Forever95 on this computer"
+                               "/F95/WINDOWS/SYSTEM/F95/KERNEL.ELF ${BOOT_WORDS}")
+    endif()
     configure_file("${CMAKE_SOURCE_DIR}/grub/setup.cfg.in" "${BOOT_DIRECTORY}/GRUB.CFG" @ONLY)
     set(${BOOT_OUT_VARIABLE} "${at}" PARENT_SCOPE)
 endfunction()
@@ -325,7 +332,7 @@ function(forever95_build_setup_cd)
     set(boot_targets "")
     if(CD_BOOT AND FOREVER95_CAN_BOOT_SETUP_CD)
         forever95_setup_boot(DIRECTORY "${directory}/boot" F95 ${entries} WORDS "${CD_WORDS}"
-                             OUT_VARIABLE at)
+                             ${kind} OUT_VARIABLE at)
         forever95_setup_packages(DIRECTORY "${directory}/freedos" PACKAGES ${CD_PACKAGES}
                                  OUT_VARIABLE packages)
         foreach(entry IN LISTS at packages)
