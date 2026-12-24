@@ -8,3 +8,4 @@ GetWindowRect@8
 PostMessageA@16
 SystemParametersInfoA@16
 ChangeDisplaySettingsA@8
+mouse_event@20

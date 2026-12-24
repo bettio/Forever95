@@ -29,7 +29,7 @@
 #define TIP_EXTRA_WIDTH 6
 #define TIP_TEXT_X 2
 #define TIP_TEXT_Y 1
-#define TIP_RIGHT_MOST 639
+#define SCREEN_WIDTH_METRIC 0
 
 #define COLOR_INFOTEXT 23
 #define COLOR_INFOBK 24
@@ -93,6 +93,14 @@ HWND tips_make(HINSTANCE instance, HWND owner)
                            TIP_STYLE, 0, 0, 0, 0, owner, 0, instance, 0);
 }
 
+/* A tip ends a pixel short of the screen's right edge at most, at 639 of 640 (SW14:90-91). */
+static int inside(int x, int width)
+{
+    int most = GetSystemMetrics(SCREEN_WIDTH_METRIC) - 1 - width;
+
+    return x > most ? most : x;
+}
+
 /* Where a tip goes as it shows: over every window, unless a window owns it. */
 static HWND tip_place(HWND tip)
 {
@@ -115,9 +123,7 @@ void tips_show(HWND tip, const char *text, int x, int tool_top)
     ReleaseDC(tip, dc);
 
     width = (int) size.cx + TIP_EXTRA_WIDTH;
-    if (x + width > TIP_RIGHT_MOST) {
-        x = TIP_RIGHT_MOST - width;
-    }
+    x = inside(x, width);
     SetWindowPos(tip, tip_place(tip), x, tool_top - TIP_HEIGHT, width, TIP_HEIGHT,
                  SWP_NOACTIVATE | SWP_SHOWWINDOW);
     InvalidateRect(tip, 0, TRUE);
@@ -147,9 +153,7 @@ static int text_width_of(HWND tip, const char *text)
 
 static void show_at(HWND tip, int x, int top, int width)
 {
-    if (x + width > TIP_RIGHT_MOST) {
-        x = TIP_RIGHT_MOST - width;
-    }
+    x = inside(x, width);
     SetWindowPos(tip, tip_place(tip), x, top, width, TIP_HEIGHT, SWP_NOACTIVATE | SWP_SHOWWINDOW);
     InvalidateRect(tip, 0, TRUE);
 }

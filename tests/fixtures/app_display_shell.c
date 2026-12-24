@@ -12,8 +12,9 @@
  * new bottom edge, as wide, the band widened and the notification area at the
  * bar's right as before; the work area is the screen above the bar, the
  * desktop window the whole screen and its view the work area, as Explorer's
- * were (V1, Q105SWCH); back at 640 by 480, all as they were. It reports what
- * it found in its exit status (ADR-029).
+ * were (V1, Q105SWCH), and the clock's tip above the clock, not at the edge of
+ * a narrower screen; back at 640 by 480, all as they were. It reports what it
+ * found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -85,8 +86,13 @@ __declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction,
                                                           unsigned int uiParam, void *pvParam,
                                                           unsigned int fWinIni);
 __declspec(dllimport) long __stdcall ChangeDisplaySettingsA(void *lpDevMode, unsigned long dwFlags);
+__declspec(dllimport) void __stdcall mouse_event(unsigned long dwFlags, unsigned long dx,
+                                                 unsigned long dy, unsigned long dwData,
+                                                 unsigned long dwExtraInfo);
 
 #define WM_QUIT 0x0012U
+#define MOUSEEVENTF_MOVE 0x0001UL
+#define MOUSEEVENTF_ABSOLUTE 0x8000UL
 #define SPI_GETWORKAREA 48U
 #define SHELL_WAIT_MS 30000UL
 #define FOLLOW_WAIT_MS 5000UL
@@ -205,6 +211,36 @@ static int follows(unsigned long width, unsigned long height)
            gap == band_gap && right_gap == notify_gap && area_width == notify_width;
 }
 
+/* The pointer rested on the clock at 800 by 600: its tip is above it, and ends before the edge. */
+static int clock_tip(void)
+{
+    void *area;
+    void *clock;
+    RECT place = {0, 0, 0, 0};
+    RECT tip = {0, 0, 0, 0};
+    int seen = 0;
+
+    CALL(area = FindWindowExA(tray, 0, "TrayNotifyWnd", 0));
+    CALL(clock = FindWindowExA(area, 0, "TrayClockWClass", 0));
+    CALL(GetWindowRect(clock, &place));
+    CALL(mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE,
+                     (unsigned long) (place.left + place.right) / 2 * 65536UL / 800UL + 40UL,
+                     (unsigned long) (place.top + place.bottom) / 2 * 65536UL / 600UL + 54UL, 0,
+                     0));
+    for (unsigned long waited = 0; waited < FOLLOW_WAIT_MS && !seen; waited += POLL_MS) {
+        void *window = 0;
+
+        CALL(Sleep(POLL_MS));
+        do {
+            CALL(window = FindWindowExA(0, window, "tooltips_class32", 0));
+            CALL(seen = window != 0 && IsWindowVisible(window) && GetWindowRect(window, &tip));
+        } while (window != 0 && !seen);
+    }
+
+    return seen && tip.right <= 799 && tip.right > place.left && tip.left < place.right &&
+           tip.bottom <= place.top;
+}
+
 void mainCRTStartup(void)
 {
     static char command[] = "SHELL.EXE";
@@ -227,6 +263,9 @@ void mainCRTStartup(void)
         bar_parts(&band_gap, &notify_gap, &notify_width);
         if (follows(800, 600)) {
             checks |= APP_DSHELL_UP;
+        }
+        if (clock_tip()) {
+            checks |= APP_DSHELL_TIP;
         }
         if (follows(640, 480)) {
             checks |= APP_DSHELL_BACK;

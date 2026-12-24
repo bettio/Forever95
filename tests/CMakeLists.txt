@@ -28927,6 +28927,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: display_started PASS"
                 "CHECK: dshell_started PASS"
                 "CHECK: dshell_up PASS"
+                "CHECK: dshell_tip PASS"
                 "CHECK: dshell_back PASS"
                 "CHECK: dshell_ended PASS"
                 "CHECK: dshell_stack_balance PASS"

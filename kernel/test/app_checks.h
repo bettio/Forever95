@@ -3330,6 +3330,7 @@
 #define APP_DSHELL_BACK 0x0004
 #define APP_DSHELL_ENDED 0x0008
 #define APP_DSHELL_STACK_BALANCE 0x0010
+#define APP_DSHELL_TIP 0x0020
 
 /* gui.desk_pattern, one bit per check of the desktop's pattern (ADR-406). */
 #define APP_PATTERN_SET 0x0001

@@ -5311,6 +5311,7 @@ static void run_display_shell_suite(const SuiteContext *context)
     static const AppCheck shell_checks[] = {
         {"dshell_started", APP_DSHELL_STARTED},
         {"dshell_up", APP_DSHELL_UP},
+        {"dshell_tip", APP_DSHELL_TIP},
         {"dshell_back", APP_DSHELL_BACK},
         {"dshell_ended", APP_DSHELL_ENDED},
         {"dshell_stack_balance", APP_DSHELL_STACK_BALANCE},
