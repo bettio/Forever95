@@ -1619,23 +1619,33 @@ static uint32_t bar_count(const MenuLoop *loop)
     return bar != NULL ? bar->count : 0;
 }
 
-/* The place beside the selected one on the bar, round it, the system menu's first. */
+/*
+ * The place beside the selected one on the bar, round it, the system menu's
+ * first. A separator is none, nor are a maximized MDI child's buttons: of its
+ * four pictures only its icon is stopped at (PROVISIONAL).
+ */
 static uint32_t beside(const MenuLoop *loop, bool forward)
 {
-    uint32_t places = bar_count(loop) + (loop->system != 0 ? 1U : 0U);
-    uint32_t index = loop->bar_item == SYSTEM_POSITION ? 0
-                     : loop->system != 0               ? loop->bar_item + 1
-                                                       : loop->bar_item;
+    const GuiMenu *bar = gui_menu_find(menus(), loop->bar);
+    uint32_t first = loop->system != 0 ? 1U : 0U;
+    uint32_t places = bar_count(loop) + first;
+    uint32_t index = loop->bar_item == SYSTEM_POSITION ? 0 : loop->bar_item + first;
 
-    if (places == 0) {
-        return loop->bar_item;
-    }
-    index = forward ? (index + 1) % places : (index + places - 1) % places;
-    if (loop->system != 0) {
-        return index == 0 ? SYSTEM_POSITION : index - 1;
+    for (uint32_t tries = 0; tries < places; tries++) {
+        index = forward ? (index + 1) % places : (index + places - 1) % places;
+        if (index < first) {
+            return SYSTEM_POSITION;
+        }
+
+        const GuiMenuItem *item = &bar->items[index - first];
+
+        if ((item->flags & GUI_MF_SEPARATOR) == 0 &&
+            (!gui_menu_picture(item) || item->bitmap == GUI_MENU_PICTURE_SYSTEM)) {
+            return index - first;
+        }
     }
 
-    return index;
+    return loop->bar_item;
 }
 
 /*

@@ -223,6 +223,7 @@ __declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction,
 #define WM_SYSKEYUP 0x0105U
 #define WM_COMMAND 0x0111U
 #define WM_SYSCOMMAND 0x0112U
+#define WM_MENUSELECT 0x011FU
 #define WM_TIMER 0x0113U
 #define WM_HSCROLL 0x0114U
 #define WM_MENUCHAR 0x0120U
@@ -281,12 +282,15 @@ __declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction,
 #define SC_MOVE 0xF010U
 #define SC_MAXIMIZE 0xF030U
 #define SC_NEXTWINDOW 0xF040U
+#define SC_KEYMENU 0xF100U
 #define SC_CLOSE 0xF060U
 #define PM_REMOVE 0x0001U
 #define MF_STRING 0x0000U
 #define MF_GRAYED 0x0001U
 #define MF_POPUP 0x0010U
 #define MF_SEPARATOR 0x0800U
+#define MF_SYSMENU 0x2000U
+#define MENU_CLOSED 0xFFFFU
 #define MF_BYCOMMAND 0x0000U
 #define MIIM_TYPE 0x0010U
 #define NO_ITEM 0xFFFFFFFFU
@@ -296,8 +300,11 @@ __declspec(dllimport) int __stdcall SystemParametersInfoA(unsigned int uiAction,
 #define VK_CONTROL 0x11
 #define VK_MENU 0x12
 #define VK_ESCAPE 0x1B
+#define VK_LEFT 0x25
+#define VK_RIGHT 0x27
 #define VK_F4 0x73U
 #define VK_F6 0x75U
+#define KEYEVENTF_EXTENDEDKEY 0x0001UL
 #define KEYEVENTF_KEYUP 0x0002UL
 #define WH_CBT 5
 #define HCBT_CREATEWND 3
@@ -355,6 +362,8 @@ static Heard heard;
 static void *refusing;
 /* Set, the child watched lets the queue run the next time it is asked about a placement. */
 static int pumps;
+/* The places of the bar selected one after the other, a digit each, the system menu's 9. */
+static unsigned long places;
 static long hooked_param;
 static long box_lines;
 static int stack_balanced = 1;
@@ -452,6 +461,9 @@ static long __stdcall frame_proc(void *hwnd, unsigned int message, unsigned int 
             PostMessageA(box, WM_COMMAND, IDCANCEL, 0);
         }
         return 0;
+    }
+    if (message == WM_MENUSELECT && wparam >> 16 != MENU_CLOSED) {
+        places = places * 10 + ((wparam >> 16 & MF_SYSMENU) != 0 ? 9 : wparam & 0xFFFFU);
     }
     CALL(before, answer = DefFrameProcA(hwnd, client, message, wparam, lparam));
 
@@ -1195,6 +1207,27 @@ static int translated(unsigned int message, unsigned int vk)
 }
 
 /* With Alt held too the client's keys are not its own, nor for a disabled child. */
+static void press(unsigned char vk, unsigned long flags)
+{
+    keybd_event(vk, 1, flags, 0);
+    keybd_event(vk, 1, flags | KEYEVENTF_KEYUP, 0);
+}
+
+/* Left and Right along a bar with a maximized child's icon, two menus, and its three buttons. */
+static int check_arrows(void)
+{
+    places = 0;
+    press(VK_LEFT, KEYEVENTF_EXTENDEDKEY);
+    press(VK_LEFT, KEYEVENTF_EXTENDEDKEY);
+    press(VK_RIGHT, KEYEVENTF_EXTENDEDKEY);
+    press(VK_RIGHT, KEYEVENTF_EXTENDEDKEY);
+    press(VK_ESCAPE, 0);
+    SendMessageA(frame, WM_SYSCOMMAND, SC_KEYMENU, 0);
+    drain();
+
+    return HELD(places == 9290);
+}
+
 static int check_keys(void)
 {
     void *second;
@@ -1216,6 +1249,8 @@ static int check_keys(void)
     held &= HELD(translated(WM_KEYDOWN, VK_F6) && active() != second);
     keybd_event(VK_CONTROL, 0x1D, KEYEVENTF_KEYUP, 0);
     drain();
+    ask(WM_MDIMAXIMIZE, second);
+    held &= check_arrows();
     close_frame();
 
     return held;

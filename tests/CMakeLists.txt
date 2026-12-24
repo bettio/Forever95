@@ -21738,7 +21738,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         APP "${gui_menu_letters_fixture}"
         LABELS "gui;win32"
         EXPECT
-            "APP_STDOUT: 78 answers, 0 others"
+            "APP_STDOUT: 79 answers, 0 others"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

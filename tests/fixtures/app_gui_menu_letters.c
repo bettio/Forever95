@@ -96,6 +96,7 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define PM_REMOVE 0x0001U
 #define MF_GRAYED 0x0001U
 #define MF_POPUP 0x0010U
+#define MF_SEPARATOR 0x0800U
 #define TPM_RETURNCMD 0x0100U
 #define MNC_CLOSE 0x00010000L
 #define MNC_EXECUTE 0x00020000L
@@ -423,6 +424,8 @@ static void no_system_menu(void)
     void *plain;
 
     AppendMenuA(menu, 0, 1, "One");
+    AppendMenuA(menu, MF_SEPARATOR, 0, 0);
+    AppendMenuA(menu, 0, 2, "Two");
     plain = CreateWindowExA(0, "letters", "plain", WS_POPUP | WS_CAPTION | WS_VISIBLE, 60, 60, 200,
                             100, 0, menu, GetModuleHandleA(0), 0);
     pump();
@@ -432,6 +435,7 @@ static void no_system_menu(void)
     expect("ends the loop once", ends, 1);
     expect("at once", keys_down, 1 + LEVELS);
     expect("with a beep", beeps(), 1);
+    expect("an arrow passes a separator on the bar", from_bar_of(plain, 0, ">\r"), 2);
     DestroyWindow(plain);
     pump();
 }
