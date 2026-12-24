@@ -380,6 +380,25 @@ bool pc_serving(const Pc *pc, uint8_t irq)
     return (pic->isr & bit) != 0 || ((pic->irr & bit) != 0 && pc_lets(pc, irq));
 }
 
+bool pc_unclaimed(Pc *pc, uint8_t vector)
+{
+    bool slave = vector >= pc->slave.base && vector < pc->slave.base + NO_INPUT;
+    PcPic *pic = slave ? &pc->slave : &pc->master;
+    uint8_t bit = (uint8_t) (1U << (vector % NO_INPUT));
+
+    if ((!slave && (vector < pic->base || vector >= pic->base + NO_INPUT)) ||
+        (pic->isr & bit) == 0) {
+        return false;
+    }
+    pic->imr |= bit;
+    pic->isr &= (uint8_t) ~bit;
+    if (slave) {
+        pc->master.isr &= (uint8_t) ~(1U << PC_IRQ_CASCADE);
+    }
+
+    return true;
+}
+
 uint16_t pc_in_service(const Pc *pc)
 {
     return (uint16_t) ((pc->master.isr & ~(1U << PC_IRQ_CASCADE)) |

@@ -8,8 +8,8 @@
  * DOSHOST's PC (pc.c): the controllers' priority, masks, EOI, OCW3 and
  * initialization, the slave through the cascade, delivery as a processor
  * delivers, the timer's period, its backlog, reprogramming and counts, a
- * fast timer's ticks one after another and the BIOS's made of them, and the
- * deadline a run is given.
+ * fast timer's ticks one after another and the BIOS's made of them, an
+ * interrupt nobody has a handler for, and the deadline a run is given.
  */
 #include "host_test.h"
 
@@ -325,6 +325,42 @@ static void test_fast_ticks(void)
     host_expect("those of twenty lost but the last few", take_ticks(100) < 10);
 }
 
+/* A PC's BIOS ends an interrupt that nobody has hooked, and masks its line. */
+static void test_unclaimed(void)
+{
+    pc_start(&pc, at(0));
+    out(0x21, 0x00);
+    pc_raise(&pc, 5);
+    pc_raise(&pc, 7);
+    host_expect("not in service yet: a program's own INT", !pc_unclaimed(&pc, 0x0D));
+    pc_acknowledge(&pc);
+    host_expect("5 in service holds 7 back", pending_vector() == 0);
+    host_expect("nobody's", pc_unclaimed(&pc, 0x0D));
+    host_expect_u32("its line masked", in(0x21), 0x20);
+    host_expect_u32("ended, and 7 can come", pending_vector(), 0x0F);
+    host_expect("once", !pc_unclaimed(&pc, 0x0D));
+
+    pc_start(&pc, at(0));
+    out(0xA1, 0x00);
+    pc_raise(&pc, 10);
+    pc_acknowledge(&pc);
+    host_expect("one of the slave's", pc_unclaimed(&pc, 0x72));
+    host_expect_u32("masked there", in(0xA1), 0x04);
+    host_expect_u32("and ended on both", pc_in_service(&pc) | pc.master.isr, 0);
+
+    /* The vectors a program has moved the controller to are the interrupts' then, 08h its own. */
+    pc_start(&pc, at(0));
+    out(0x20, 0x11);
+    out(0x21, 0x50);
+    out(0x21, 0x04);
+    out(0x21, 0x01);
+    pc_raise(&pc, 3);
+    pc_acknowledge(&pc);
+    host_expect("not the old vector's", !pc_unclaimed(&pc, 0x0B));
+    host_expect("the new one's", pc_unclaimed(&pc, 0x53));
+    host_expect("no controller's", !pc_unclaimed(&pc, 0x21));
+}
+
 /* The BIOS's tick is 65536 counts of those taken, however many interrupts pass them on. */
 static void test_whole_ticks(void)
 {
@@ -496,6 +532,7 @@ void test_vmhost_pc(void)
     test_initialization();
     test_timer();
     test_fast_ticks();
+    test_unclaimed();
     test_whole_ticks();
     test_counts();
     test_keyboard();

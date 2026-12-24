@@ -585,8 +585,9 @@ static bool on_dos_interrupt(void *context, Vm *guest, uint8_t vector, GuestRegs
         chars_ctrl_break(&own->chars);
         answered = true;
         break;
+    /* A device's that nobody has hooked, else a call of the BIOS's. */
     default:
-        answered = bios_call(guest, vector, regs);
+        answered = pc_unclaimed(&own->machine.pc, vector) || bios_call(guest, vector, regs);
         break;
     }
     if (answered) {

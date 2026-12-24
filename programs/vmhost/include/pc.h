@@ -190,6 +190,15 @@ bool pc_serving(const Pc *pc, uint8_t irq);
 /** @brief The interrupt lines in service, a bit each, but the one the second controller is on */
 uint16_t pc_in_service(const Pc *pc);
 
+/**
+ * @brief What a PC's BIOS does at @p vector, a hardware interrupt's that nobody
+ *        has hooked: its line masked, and the interrupt ended (ADR-370)
+ *
+ * @return false, with nothing done, when no interrupt of that vector's is in
+ *         service: a program has called it
+ */
+bool pc_unclaimed(Pc *pc, uint8_t vector);
+
 /** @brief Whether a run should stop when the guest turns its interrupts on */
 bool pc_wants_window(const Pc *pc, const GuestRegs *regs);
 

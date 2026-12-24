@@ -5,6 +5,7 @@
 =D4SB:copyright|text=COPYRIGHT (C) CREATIVE TECHNOLOGY LTD, 1992.|end=0000
 =D4SB:mixer|irq=02|dma=22|status=00|index=82
 =D4SB:dma|address=1234|count=ABCD|page=07|low=34|high=12
+=D4SB:nobody|serving=00|masked=A0|next_came=1|line=80
 =D4SB:interrupt|asked_came=1|half=01|one_came=1|ended=02|then=00|count=FFFF|moved=1
 =D4SB:older|came=1|half=01|line=80|both=2|line=20|after=3|line=80
 =D4SB:blocks|mode=real|came=1|count=4|half=01|ended=02|left=FFFF

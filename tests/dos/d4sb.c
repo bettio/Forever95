@@ -425,6 +425,38 @@ static void try_older_line(void)
     set_vector(OLDER_VECTOR, old_segment, old_offset);
 }
 
+/*
+ * The card's interrupt while nobody has a handler for it, as after a program
+ * that ended by a fault with its sound still playing: the BIOS ends it and
+ * masks its line. Then the one on line 7, which waits for as long as a more
+ * urgent one is in service.
+ */
+static void try_nobody(void)
+{
+    WORD old_offset = dos_peekw(0, OLDER_VECTOR * 4);
+    WORD old_segment = dos_peekw(0, OLDER_VECTOR * 4 + 2);
+    BYTE mask = dos_in(0x21);
+
+    dos_out(0x21, (BYTE) ((mask | OLDER_LINE_BIT) & ~LINE_BIT));
+    tell(0xF2);
+    dos_wait(1);
+    dos_line("nobody");
+    dos_out(0x20, 0x0B);
+    dos_hex("serving", dos_in(0x20), 2);
+    dos_out(0x20, 0x0A);
+    dos_hex("masked", dos_in(0x21) & (LINE_BIT | OLDER_LINE_BIT), 2);
+    (void) dos_in(STATUS);
+    set_vector(OLDER_VECTOR, dos_cs(), PM_CODE(sb_real));
+    dos_out(0x21, (BYTE) ((mask | LINE_BIT) & ~OLDER_LINE_BIT));
+    prepare(0);
+    tell(0xF2);
+    dos_dec("next_came", wait_for(1));
+    dos_hex("line", sb_line & (LINE_BIT | OLDER_LINE_BIT), 2);
+    dos_flush();
+    dos_out(0x21, mask);
+    set_vector(OLDER_VECTOR, old_segment, old_offset);
+}
+
 /* The buffer in four blocks: the program starts one, its handler the others. */
 static void play_blocks(const char *mode, DWORD step)
 {
@@ -609,6 +641,7 @@ int dos_main(void)
     show_dma();
 
     dos_pokew(dos_cs(), PM_CODE(sb_seg), dos_ds());
+    try_nobody();
     set_vector(VECTOR, dos_cs(), PM_CODE(sb_real));
     old_mask = dos_in(0x21);
     dos_out(0x21, (BYTE) (old_mask & ~LINE_BIT));
