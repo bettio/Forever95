@@ -6,18 +6,19 @@
 
 /*
  * DIRCALLS: what DIR and VOL ask of DOS (D2's SP5), on the box's own C::
- * 440Dh 0866h's media ID, 7303h's free space with the volume's own
- * cluster and size (8 sectors, 4 GB on the tests' C:), the label an extended FCB
- * finds with 11h, the names a plain one finds with 11h and 12h in C:\DOS,
- * 4Eh's search on a drive there is none of, and 71A7h's times there and
- * back. Where a value depends on the disk's contents, the line says how it
- * relates to another.
+ * 440Dh 0866h's media ID, which 6900h gives too, 7303h's free space with
+ * the volume's own cluster and size (8 sectors, 4 GB on the tests' C:), the
+ * label an extended FCB finds with 11h, the names a plain one finds with 11h
+ * and 12h in C:\DOS, 4Eh's search on a drive there is none of, and 71A7h's
+ * times there and back. Where a value depends on the disk's contents, the
+ * line says how it relates to another.
  */
 #include "kit.h"
 
 const char dos_name[] = "DIRCALLS";
 
 static BYTE id[25];
+static BYTE older_id[25];
 static BYTE space[0x2C];
 static BYTE dta[48];
 static BYTE file_time[8];
@@ -72,6 +73,8 @@ int dos_main(void)
     WORD date;
     WORD time;
     WORD hundredths;
+    WORD byte;
+    int same = 0;
 
     dos_regs(&regs, 0x440D);
     regs.bx = 3;
@@ -84,6 +87,17 @@ int dos_main(void)
     dos_hex("serial", dword_at(id + 2), 8);
     dos_ftext("label", dos_ds(), (WORD) (id + 6), 11);
     dos_ftext("file_system", dos_ds(), (WORD) (id + 17), 8);
+    dos_flush();
+    dos_regs(&regs, 0x6900);
+    regs.bx = 3;
+    regs.dx = (WORD) older_id;
+    dos_int(0x21, &regs);
+    for (byte = 0; byte < sizeof(id); byte++) {
+        same += older_id[byte] == id[byte];
+    }
+    dos_line("6900");
+    dos_dec("cf", (regs.flags & DOS_CARRY) != 0);
+    dos_dec("as_440D", same);
     dos_flush();
 
     dos_regs(&regs, 0x7303);

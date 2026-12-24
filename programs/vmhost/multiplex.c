@@ -141,9 +141,25 @@ static const uint8_t collating[] = {
 };
 /* clang-format on */
 
-/* Where 65h's tables were laid: the capitals, the sorting order, the double-byte table. */
+/*
+ * What a file's name can hold: characters 00h to FFh, but for 00h to 20h and
+ * the fourteen listed. The table is MS-DOS 4.0's, FILE_CHAR_TAB in its
+ * DOS/DOSMES.ASM.
+ */
+/* clang-format off */
+static const uint8_t name_characters[] = {
+    0x01, 0x00, 0xFF, 0x00, 0x00, 0x20, 0x02, 14,
+    '.', '"', '/', '\\', '[', ']', ':', '|', '<', '>', '+', '=', ';', ',',
+};
+/* clang-format on */
+
+/*
+ * Where 65h's tables were laid: the capitals, the sorting order, a name's
+ * characters, the double-byte table.
+ */
 static uint16_t uppercase_at;
 static uint16_t collating_at;
+static uint16_t name_characters_at;
 static uint16_t dbcs_at;
 /* And 38h's case-map routine after them. */
 static uint16_t case_map_at;
@@ -237,7 +253,8 @@ bool multiplex_start(DosMultiplex *multiplex, Vm *vm, const char *app_title, con
 
     uppercase_at = at;
     collating_at = (uint16_t) (uppercase_at + 2U + sizeof(uppercase));
-    dbcs_at = (uint16_t) (collating_at + 2U + sizeof(collating));
+    name_characters_at = (uint16_t) (collating_at + 2U + sizeof(collating));
+    dbcs_at = (uint16_t) (name_characters_at + 2U + sizeof(name_characters));
     case_map_at = (uint16_t) (dbcs_at + sizeof(no_dbcs));
 
     /*
@@ -257,6 +274,9 @@ bool multiplex_start(DosMultiplex *multiplex, Vm *vm, const char *app_title, con
            cpu_write16(vm, ROM_SEGMENT, collating_at, sizeof(collating)) &&
            cpu_write(vm, ROM_SEGMENT, (uint16_t) (collating_at + 2U), collating,
                      sizeof(collating)) &&
+           cpu_write16(vm, ROM_SEGMENT, name_characters_at, sizeof(name_characters)) &&
+           cpu_write(vm, ROM_SEGMENT, (uint16_t) (name_characters_at + 2U), name_characters,
+                     sizeof(name_characters)) &&
            cpu_write(vm, ROM_SEGMENT, dbcs_at, no_dbcs, sizeof(no_dbcs));
 }
 
@@ -612,6 +632,13 @@ bool multiplex_dos_call(Vm *vm, GuestRegs *regs)
     }
     switch (regs->eax & OFFSET_MASK) {
     /*
+     * The character that starts a switch, "/" whatever was set since DOS 5
+     * (PROVISIONAL: MS-DOS's way, not measured on Windows 95).
+     */
+    case 0x3700:
+        regs->edx = (regs->edx & ~0xFFU) | '/';
+        return true;
+    /*
      * The double-byte lead bytes' ranges at DS:SI: none, the table 6507h
      * names, past its length. AL 00h, AX as it came (D2's spy).
      */
@@ -652,6 +679,17 @@ bool multiplex_dos_call(Vm *vm, GuestRegs *regs)
     case 0x6502:
     case 0x6504:
         return give_table(vm, regs, uppercase_at);
+    /*
+     * The small letters, which FreeDOS's COMMAND.COM asks for as it starts:
+     * there is no such table for this country, and DOS refuses one it lacks as
+     * a function it does not know.
+     */
+    case 0x6503:
+        set_word(&regs->eax, 0x0001);
+        set_flag(regs, CARRY, true);
+        return true;
+    case 0x6505:
+        return give_table(vm, regs, name_characters_at);
     case 0x6506:
         return give_table(vm, regs, collating_at);
     case 0x6507:

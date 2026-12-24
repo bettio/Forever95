@@ -880,7 +880,8 @@ static cpu_next_t set_device_state(Vm *vm, Dos *dos, GuestRegs *regs)
  * serial number, its label ("NO NAME" with none) and its file system's name,
  * each padded with blanks, as DIR and VOL read them (D2's SP5 c121). The
  * name is the volume's as Win32 gives it, not its boot sector's
- * (PROVISIONAL: neither DIR nor VOL shows it).
+ * (PROVISIONAL: neither DIR nor VOL shows it). 6900h, DOS 4's older call,
+ * which FreeDOS's COMMAND.COM makes, gives the same (PROVISIONAL).
  */
 static cpu_next_t media_id(Vm *vm, Dos *dos, GuestRegs *regs)
 {
@@ -972,6 +973,13 @@ bool dos_files_call(Vm *vm, Dos *dos, GuestRegs *regs, cpu_next_t *next_out)
         }
         *next_out = (regs->eax & 0xFFU) == 0 ? device_information(vm, dos, regs)
                                              : set_device_state(vm, dos, regs);
+        return true;
+    /* Reads it; 6901h, which writes it, is not built. */
+    case 0x69:
+        if ((regs->eax & 0xFFU) != 0) {
+            return false;
+        }
+        *next_out = media_id(vm, dos, regs);
         return true;
     case 0x41:
     case 0x43:

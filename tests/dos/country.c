@@ -11,7 +11,9 @@
  * same record after its country and code page, whole and cut to the 7 bytes
  * FDINST asks for, and what it refuses. Then 6300h's
  * double-byte table, which 6507h names too; the interim console flag
- * 6301h sets and 6302h reads; and what 6523h makes of a yes or a no.
+ * 6301h sets and 6302h reads; what 6523h makes of a yes or a no; and what
+ * FreeDOS's COMMAND.COM asks as it starts: the switch character, the small
+ * letters, which DOS has no table of, and what a file's name can hold.
  */
 #include "kit.h"
 
@@ -93,6 +95,8 @@ int dos_main(void)
     WORD map_segment;
     WORD upper_segment;
     WORD upper_offset;
+    WORD names_segment;
+    WORD names_offset;
     WORD dbcs_segment;
     WORD dbcs_offset;
     int kept = 0;
@@ -167,6 +171,29 @@ int dos_main(void)
     dos_hex("al", regs.ax & 0xFF, 2);
     dos_hex("dl", regs.dx & 0xFF, 2);
     dos_dec("cf", (regs.flags & DOS_CARRY) != 0);
+    dos_flush();
+    dos_regs(&regs, 0x3700);
+    regs.dx = 0x55AA;
+    dos_int(0x21, &regs);
+    dos_line("3700");
+    dos_hex("al", regs.ax & 0xFF, 2);
+    dos_hex("dx", regs.dx, 4);
+    dos_flush();
+    dos_regs(&regs, 0x6503);
+    regs.bx = 0xFFFF;
+    regs.dx = 0xFFFF;
+    regs.cx = sizeof(pointer);
+    regs.di = (WORD) pointer;
+    dos_int(0x21, &regs);
+    dos_line("6503");
+    dos_hex("ax", regs.ax, 4);
+    dos_dec("cf", (regs.flags & DOS_CARRY) != 0);
+    dos_flush();
+    table_of(0x05, &names_segment, &names_offset);
+    dos_line("6505");
+    dos_hex("id", pointer[0], 2);
+    dos_hex("length", dos_peekw(names_segment, names_offset), 4);
+    dos_bytes("table", names_segment, (WORD) (names_offset + 2), 22);
     dos_flush();
     dos_line("6523");
     yes_no("Y", 'Y');

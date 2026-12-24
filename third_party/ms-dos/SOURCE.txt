@@ -1,4 +1,4 @@
-MS-DOS 4.0, by Microsoft and IBM: Forever95's DOS host has two tables of its published
+MS-DOS 4.0, by Microsoft and IBM: Forever95's DOS host has three tables of its published
 source, and goes by it where nothing was measured
 
 Upstream:  https://github.com/microsoft/MS-DOS, v4.0
@@ -7,9 +7,10 @@ License:   MIT, see LICENSE in this directory, Microsoft's own, unmodified
 
 sha256 b5179f780ec212a434efcc989a2295a140deb0bdb17182d2bf9c5f6f1f1a01c4 LICENSE
 
-No file of MS-DOS's is here, and no code of its was copied. Two tables were, in
+No file of MS-DOS's is here, and no code of its was copied. Three tables were, in
 programs/vmhost/multiplex.c: the capitals and the sorting order for country 1 and code page
-437 (us_ucase and us_collate in src/DEV/COUNTRY/MKCNTRY.ASM). What some functions do was
+437 (us_ucase and us_collate in src/DEV/COUNTRY/MKCNTRY.ASM), and which characters a file's
+name can hold (FILE_CHAR_TAB in src/DOS/DOSMES.ASM). What some functions do was
 learned from its source, in programs/vmhost/: how 29h of INT 21h reads a file's name
 (services.c), what 40h, 4400h and 4401h do with a device (dos_files.c), what 3Fh reads from
 one in binary and at a file's end (chario.c), and 1213h of INT 2Fh (multiplex.c).

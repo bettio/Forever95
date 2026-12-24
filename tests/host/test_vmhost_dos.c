@@ -1453,6 +1453,14 @@ static void test_volume(void)
     host_expect("BL 0, the current drive's; its label", memcmp(&id[6], "MYDISK     ", 11) == 0);
     host_expect_u32("a drive with no volume: 15", call(&regs, 0x440D, 1, 0x0866, 0x300), 15);
     host_expect("with the carry", carried(&regs));
+    memset(id, 0xEE, sizeof(id));
+    cpu_write(&vm, regs.ds, 0x300, id, sizeof(id));
+    call(&regs, 0x6900, 3, 0, 0x300);
+    cpu_read(&vm, regs.ds, 0x300, id, sizeof(id));
+    host_expect("6900h gives the same", !carried(&regs) && id[0] == 0 && id[5] == 0x3D &&
+                                            memcmp(&id[6], "MYDISK     FAT     ", 19) == 0);
+    call(&regs, 0x6901, 3, 0, 0x300);
+    host_expect("6901h, which would write it, is refused", carried(&regs));
 
     cpu_write(&vm, regs.ds, 0x200, "C:\\", 4);
     regs.es = regs.ds;
