@@ -25,7 +25,7 @@ forever95_build_program(
     DIRECTORY init
     CONSOLE
     SOURCES init.c calls.c dialog.c farewell.c hive.c keep.c keys.c log.c mount.c network.c
-            progress.c supervise.c text.c
+            progress.c step_time.c supervise.c text.c
     RESOURCES "${init_resources}"
     RESOURCE_INPUTS "${init_ribbon}"
     IMPORTS kernel32.def advapi32.def

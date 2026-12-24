@@ -24,6 +24,8 @@
 
 #include "init.h"
 
+#include "step_time.h"
+
 #define WM_ERASEBKGND 0x0014U
 #define WM_DISPLAYCHANGE 0x007EU
 #define WM_USER 0x0400U
@@ -136,6 +138,10 @@ static struct
 static HWND boot_window;
 static HANDLE window_ready;
 static HANDLE window_thread;
+
+/* Init's thread's alone: how long a step stays at least, and when the last one began. */
+static DWORD step_least;
+static DWORD step_began;
 
 /* The window's thread's alone. */
 static HGDIOBJ ribbon;
@@ -414,7 +420,7 @@ static void end_last_window(void)
     }
 }
 
-void progress_open(DWORD steps)
+void progress_open(DWORD steps, DWORD least)
 {
     DWORD id;
 
@@ -431,6 +437,7 @@ void progress_open(DWORD steps)
     shown.begun = 0;
     shown.total = steps;
     LeaveCriticalSection(&shown_lock);
+    step_least = least;
     window_thread = find_calls() ? CreateThread(0, 0, run_window, 0, 0, &id) : 0;
     if (window_thread != 0) {
         WaitForSingleObject(window_ready, WINDOW_READY_MILLISECONDS);
@@ -456,9 +463,25 @@ static void change_line(const char *line, DWORD steps, BOOL timed)
     calls.PostMessageA(window, WM_BOOT_CHANGED, timed, 0);
 }
 
+/*
+ * The step before this one is to be seen first. Init waits for that, and not
+ * the window alone: it would tell of the drives in front of a desktop that is
+ * up. Where there is no window, there is nothing to wait for.
+ */
+static void stay_on_step(void)
+{
+    DWORD left = step_time_left(step_least, step_began, GetTickCount());
+
+    if (boot_window != 0 && shown.begun != 0 && left != 0) {
+        Sleep(left);
+    }
+}
+
 void progress_step(const char *line)
 {
+    stay_on_step();
     change_line(line, 1, TRUE);
+    step_began = GetTickCount();
 }
 
 void progress_line(const char *line)

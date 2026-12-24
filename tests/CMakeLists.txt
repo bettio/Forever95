@@ -291,6 +291,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_profile.c"
         "${CMAKE_SOURCE_DIR}/programs/init/hive.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_hive.c"
+        "${CMAKE_SOURCE_DIR}/programs/init/step_time.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_step_time.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/calendar.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_calendar.c"
         "${CMAKE_SOURCE_DIR}/kernel/win32/muldiv.c"
@@ -624,7 +626,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_button gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules midi_song fm_synth file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock net_link socket_table reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map card_memory lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_searches vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_vga vmhost_picture vmhost_vesa vmhost_planes vmhost_glyphs vmhost_pointer vmhost_cmos vmhost_adlib vmhost_dma vmhost_ring vmhost_soundblaster vmhost_keyboard vmhost_mouse vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive step_time calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_button gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules midi_song fm_synth file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock net_link socket_table reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map card_memory lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_searches vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_vga vmhost_picture vmhost_vesa vmhost_planes vmhost_glyphs vmhost_pointer vmhost_cmos vmhost_adlib vmhost_dma vmhost_ring vmhost_soundblaster vmhost_keyboard vmhost_mouse vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -643,6 +645,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/components/cdfs/*.h"
         "${CMAKE_SOURCE_DIR}/components/display/*.h"
         "${CMAKE_SOURCE_DIR}/programs/init/hive.h"
+        "${CMAKE_SOURCE_DIR}/programs/init/step_time.h"
         "${CMAKE_SOURCE_DIR}/programs/views/icon_layout.h"
         "${CMAKE_SOURCE_DIR}/programs/comdlg32/file_title.h"
         "${CMAKE_SOURCE_DIR}/programs/ddraw/ddraw_*.h"
@@ -23283,6 +23286,35 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         REJECT
             "APP: fault"
             "PANIC:")
+
+    # Each step before the shell's stays for a quarter of a second at least, so
+    # the shell starts after three of them. By itself this boot takes less, which
+    # the one that shows the messages holds: it has no window to wait for.
+    foreach(shown IN ITEMS BOOT_WINDOW "")
+        set(steps_name runtime.boot_window_steps)
+        set(steps_mode t)
+        if(NOT shown)
+            set(steps_name runtime.boot_messages_steps)
+            set(steps_mode m)
+        endif()
+        forever95_add_runtime_test(
+            NAME ${steps_name}
+            INIT
+            ${shown}
+            SHELL "${boot_window_shell}"
+            SHELL_ARGS "${steps_mode}"
+            CONSOLE_VIEW
+            GUEST_TIME
+            LABELS "runtime;gui;process"
+            TIMEOUT 30
+            EXPECT
+                "INIT: the session ended to shut down"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "APP: fault"
+                "PANIC:")
+    endforeach()
 
     # The screen's kept size is made again while the window is up, and it goes
     # to the middle of the new screen.

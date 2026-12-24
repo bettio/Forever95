@@ -22,10 +22,14 @@
  *      a while and stays, until this shows a window of its own
  *   h  is busy as b is, shows no window at all, and ends the session
  *   e  ends at once with code 3, as a shell that fails
+ *   t  finds that the boot's steps have had their time before this started, and
+ *      the window as s does, and ends the session
+ *   m  finds that a boot without the window has not waited for them, and ends the
+ *      session
  *   d  finds the window as s does, and ends the session
  *   r  ends the session to restart
  *
- * With s, b, h and d the session ends to shut down when all was as it should
+ * With s, b, h, d, t and m the session ends to shut down when all was as it should
  * be, and otherwise this ends with one bit for each thing that was not. It is a
  * windowed program, so that it has no console and init waits for it.
  *
@@ -42,6 +46,8 @@
 #define FAIL_NOT_SLOW 64
 #define FAIL_GONE_EARLY 128
 #define FAIL_NO_RIBBON 256
+#define FAIL_TOO_SOON 512
+#define FAIL_TOO_LATE 1024
 #define ENDED_CODE 3
 
 #define BOOT_CLASS "Forever95Boot"
@@ -59,6 +65,8 @@
 #define EWX_SHUTDOWN 1
 #define EWX_REBOOT 2
 
+/* What the three steps before the shell's have together; the boot's own time is less. */
+#define STEPS_MS 750
 #define TRY_MS 100
 /* Long enough for the window to have painted its last step, and for a picture of it. */
 #define PAINTED_MS 500
@@ -117,6 +125,7 @@ IMPORT void __stdcall ExitProcess(unsigned int code);
 IMPORT char *__stdcall GetCommandLineA(void);
 IMPORT void *__stdcall GetModuleHandleA(const char *name);
 IMPORT void *__stdcall GetStdHandle(unsigned long which);
+IMPORT unsigned long __stdcall GetTickCount(void);
 IMPORT void __stdcall Sleep(unsigned long milliseconds);
 IMPORT int __stdcall WriteFile(void *file, const void *bytes, unsigned long size,
                                unsigned long *written, void *overlapped);
@@ -320,8 +329,22 @@ static void stand_in(const char *command_line)
 }
 #endif
 
+/* The clock begins with the boot: when this program started, by it, for whoever reads the log. */
+static void say_started(unsigned long ticks)
+{
+    static char line[] = "BOOTWIN: started at 00000 ms\r\n";
+    char *digit = line + sizeof(line) - sizeof(" ms\r\n") - 1;
+
+    for (int digits = 0; digits < 5; digits++) {
+        *digit-- = (char) ('0' + ticks % 10);
+        ticks /= 10;
+    }
+    say(line, sizeof(line) - 1);
+}
+
 void mainCRTStartup(void)
 {
+    unsigned long started = GetTickCount();
     const char *end = GetCommandLineA();
 
 #ifdef AS_MMTASK
@@ -335,6 +358,18 @@ void mainCRTStartup(void)
         ExitProcess(ENDED_CODE);
     case 'd':
         look_at_window();
+        end_shell();
+        break;
+    case 't':
+        say_started(started);
+        failures |= started < STEPS_MS ? FAIL_TOO_SOON : 0;
+        failures |= started >= 2 * STEPS_MS ? FAIL_TOO_LATE : 0;
+        look_at_window();
+        end_shell();
+        break;
+    case 'm':
+        say_started(started);
+        failures |= started >= STEPS_MS ? FAIL_TOO_LATE : 0;
         end_shell();
         break;
     case 'r':

@@ -4,5 +4,6 @@ ExitProcess@4
 GetCommandLineA@0
 GetModuleHandleA@4
 GetStdHandle@4
+GetTickCount@0
 Sleep@4
 WriteFile@20

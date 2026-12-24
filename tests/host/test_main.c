@@ -62,6 +62,7 @@ static const Suite suites[] = {
     {"global_memory", test_global_memory},
     {"profile", test_profile},
     {"hive", test_hive},
+    {"step_time", test_step_time},
     {"calendar", test_calendar},
     {"muldiv", test_muldiv},
     {"locale", test_locale},

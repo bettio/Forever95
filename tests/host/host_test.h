@@ -83,6 +83,7 @@ void test_shared_views(void);
 void test_atoms(void);
 void test_registry(void);
 void test_hive(void);
+void test_step_time(void);
 void test_object_pool(void);
 void test_heap(void);
 void test_global_memory(void);

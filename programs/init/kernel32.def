@@ -34,5 +34,6 @@ LeaveCriticalSection@4
 CreateEventA@16
 SetEvent@4
 GetStartupInfoA@4
+GetTickCount@0
 AllocConsole@0
 FreeConsole@0

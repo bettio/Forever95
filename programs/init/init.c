@@ -41,6 +41,12 @@
 
 /* The boot window's steps: the drives, the settings, the screen and the shell. */
 #define BOOT_STEPS 4U
+/*
+ * How long each of them stays before the next one at least, in milliseconds: a
+ * PC that starts in a fraction of a second would only flash the window. The
+ * shell starts at most three times as much later for it.
+ */
+#define BOOT_STEP_LEAST 250U
 /* A shut down's: the settings, the drives and the end; a session's end comes before. */
 #define SHUT_DOWN_STEPS 3U
 
@@ -165,7 +171,7 @@ static void exit_sound(void)
     static char command_line[] = "MMTASK.EXE /exit";
     HANDLE helper;
 
-    progress_open(SHUT_DOWN_STEPS + 1U);
+    progress_open(SHUT_DOWN_STEPS + 1U, 0);
     progress_step("Ending your session");
     helper = start_mmtask(command_line);
 
@@ -478,7 +484,7 @@ static void shut_down(BOOL restart)
 {
     init_log_write_text("shutting down");
     if (progress_window() == 0) {
-        progress_open(SHUT_DOWN_STEPS);
+        progress_open(SHUT_DOWN_STEPS, 0);
     }
     progress_step("Saving your settings");
     notice_drives();
@@ -506,7 +512,7 @@ void mainCRTStartup(void)
 
     /* Init is not to be ended from its own console. */
     SetConsoleCtrlHandler(0, TRUE);
-    progress_open(BOOT_STEPS);
+    progress_open(BOOT_STEPS, BOOT_STEP_LEAST);
     log_view_start();
     /*
      * With no drive mounted yet, SYSTEM.INI is the boot's own, whatever a
@@ -518,6 +524,8 @@ void mainCRTStartup(void)
     if (!mount_drives(input, !setup)) {
         shut_down(FALSE);
     }
+    /* The letters after the last drive's were asked for too, and no drive has them. */
+    progress_line("Reading the drives");
     progress_step("Reading your settings");
     keep_start();
     supervise_start();

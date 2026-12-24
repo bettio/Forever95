@@ -222,8 +222,11 @@ HWND log_view_window(void);
  * Where it does not, and while the messages are on the screen, no window is
  * shown, and the calls below do nothing. Where the window cannot be made, the
  * messages are opened.
+ *
+ * @param least How many milliseconds a step stays before the next one at
+ *        least: progress_step waits for what is left of them
  */
-void progress_open(DWORD steps);
+void progress_open(DWORD steps, DWORD least);
 
 /**
  * @brief Whether the boot hides init's console, so that init asks in boxes
