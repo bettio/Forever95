@@ -15,6 +15,7 @@
 #include "physmap.h"
 #include "process.h"
 #include "scheduler.h"
+#include "socket_watch.h"
 #include "thread.h"
 #include "user32_internal.h"
 #include "wait_queue.h"
@@ -1220,6 +1221,7 @@ bool user32_take_posted(const GuiCall *call, MSG *message_out)
     taken = gui_queue_take_posted(queue, message_out);
     gui_unlock();
     if (taken) {
+        socket_watch_room();
         user32_dde_carry_take(call, message_out);
         user32_hook_message(call, message_out, true);
     }
@@ -1377,6 +1379,7 @@ static bool look(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, bool r
         gui_unlock();
 
         if (taken && remove) {
+            socket_watch_room();
             user32_dde_carry_take(call, out);
         }
         if (taken && remove && out->message == WM_PAINT) {

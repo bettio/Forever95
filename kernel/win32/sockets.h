@@ -113,6 +113,11 @@ void sockets_close_left(void);
 void sockets_server_ended(void);
 
 /**
+ * @brief The next one after an owner's number, or after 0 the first; NULL after the last
+ */
+Socket *sockets_after(uint32_t owner);
+
+/**
  * @brief How many there are, for the tests
  */
 uint32_t sockets_live(void);

@@ -46,6 +46,7 @@
 #include <netinet/ip.h>
 #include <netinet/ip_var.h>
 #include <netinet/tcp.h>
+#include <netinet/tcp_fsm.h>
 #include <netinet/tcp_timer.h>
 #include <netinet/tcp_var.h>
 
@@ -106,6 +107,8 @@ struct StackSocket
      * being made, or 0. */
     bool connected;
     int ended_by;
+    /* The program wants to receive nothing more. */
+    bool deaf;
     /* The urgent bytes that came and are kept apart from the others, or NULL. */
     struct mbuf *urgent;
     /* What NetBSD forgets with a connection, for the next try: where it was bound, and this. */
@@ -1004,6 +1007,7 @@ uint32_t stack_shutdown(StackSocket *socket, uint32_t how)
     }
 
     solock(socket->socket);
+    socket->deaf = socket->deaf || ways[how] != SHUT_WR;
 
     int error = soshutdown(socket->socket, ways[how]);
 
@@ -1156,6 +1160,19 @@ static uint32_t waiting_in(const struct socket *native)
     return bytes;
 }
 
+/* The program wants to receive nothing more, and nothing else has ended what comes. */
+static bool is_deaf(const StackSocket *socket)
+{
+    if (!socket->deaf || !is_stream(socket)) {
+        return socket->deaf;
+    }
+
+    const struct inpcb *block = sotoinpcb(socket->socket);
+    const struct tcpcb *connection = block != NULL ? intotcpcb(block) : NULL;
+
+    return connection != NULL && !TCPS_HAVERCVDFIN(connection->t_state);
+}
+
 void stack_state(StackSocket *socket, StackState *out)
 {
     struct socket *native = socket->socket;
@@ -1185,6 +1202,9 @@ void stack_state(StackSocket *socket, StackState *out)
     /* One that was never connected has nothing that could end. */
     if ((native->so_state & SS_CANTRCVMORE) != 0 && (socket->connected || !is_stream(socket))) {
         state |= NET_STATE_ENDED;
+    }
+    if (is_deaf(socket)) {
+        state |= NET_STATE_DEAF;
     }
     if (error != 0) {
         state |= NET_STATE_FAILED;

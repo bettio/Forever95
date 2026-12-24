@@ -37,6 +37,9 @@ DWORD network_ask_of(SOCKET s, DWORD op, DWORD argument);
 /** @brief Change bits of one of a socket's words */
 DWORD network_note(SOCKET s, DWORD which, DWORD keep, DWORD set);
 
+/** @brief Have a window told of a socket's events */
+DWORD network_watch(NetWatch *watch);
+
 /**
  * @brief What every call on a socket begins with, before it looks at anything else
  *

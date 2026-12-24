@@ -62,6 +62,8 @@ _Static_assert(sizeof(NetAddress) == 24, "an address is the same to both sides")
 /* It has a port, whoever chose it. */
 #define NET_STATE_BOUND 0x80U
 #define NET_STATE_LISTENING 0x100U
+/* Nothing more is received because its program wants nothing more, not because that has ended. */
+#define NET_STATE_DEAF 0x200U
 
 /*
  * What an echo request came to: ICMP's type and code of the answer, its type

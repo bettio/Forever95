@@ -381,8 +381,8 @@ The machines of the releases have a network card, an RTL8139, on a network that 
 for each alone: from inside it reaches what the host does, and nobody reaches it. Forever95 gets an
 address there by DHCP as it starts and says in its log which; where no server answers it picks one
 of its own in 169.254, as Windows 98 does. A PC that Setup installs has the same, with nothing asked.
-Programs use it through `WSOCK32.DLL`, Winsock 1.1's as Windows 95 has it: names, connections and
-datagrams, but no window messages about sockets yet; and through `ICMP.DLL`, which `PING.EXE` calls.
+Programs use it through `WSOCK32.DLL`, Winsock 1.1's as Windows 95 has it: names, connections,
+datagrams and window messages about them; and through `ICMP.DLL`, which `PING.EXE` calls.
 `--no-network` leaves the card out; the first program that asks for a socket there gets a network of
 the machine with itself alone.
 

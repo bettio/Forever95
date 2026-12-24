@@ -28,6 +28,20 @@ extern "C" {
  * once the socket is gone, whoever has its place then.
  */
 
+/* A window that is told of a socket's events (socket_watch.h). */
+typedef struct
+{
+    /* 0 while there is none. */
+    uint32_t window;
+    uint32_t message;
+    /* The NET_EVENT_* it is told, and those of them that are to be told once they are so. */
+    uint32_t events;
+    uint32_t due;
+    /* The socket as its program names it, and which that is. */
+    uint32_t handle;
+    uint32_t pid;
+} SocketWatch;
+
 typedef struct Socket
 {
     /* Never 0, but for a place that is free. */
@@ -42,10 +56,13 @@ typedef struct Socket
     bool cut;
     /* One that waits for several looked at it, and is to look again once it changes. */
     bool watched;
+    /* It has called another, whose answer is an event. */
+    bool called;
     /* The newest that is known of it, its stamp 0 before there is anything. */
     NetReport known;
     /* What WSOCK32.DLL keeps with it (forever95/net_call.h). */
     uint32_t notes[NET_NOTES];
+    SocketWatch watch;
     /* The threads that wait for this one's state alone to change. */
     WaitQueue changed;
     /* The next in the list of those the network process has still to close. */

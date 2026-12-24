@@ -394,6 +394,9 @@
 #define WINSOCK_LOOPBACK_SUITE "winsock.loopback"
 #define WINSOCK_THREAD_ENDS_SUITE "winsock.thread_ends"
 #define WINSOCK_SERVER_ENDS_SUITE "winsock.server_ends"
+#ifdef CONFIG_GUI
+#define GUI_SOCKET_MESSAGES_SUITE "gui.socket_messages"
+#endif
 #define DSOUND_BUFFERS_SUITE "dsound.buffers"
 #define DSOUND_BUFFERS_NONE_SUITE "dsound.buffers_none"
 #define DSOUND_MIX_SUITE "dsound.mix"
@@ -4934,6 +4937,29 @@ static void run_winsock_ends_suite(const SuiteContext *context, bool network_end
     run_network_checks_as(context, ends_checks, sizeof(ends_checks) / sizeof(ends_checks[0]), false,
                           network_ends);
 }
+
+#ifdef CONFIG_GUI
+/* What windows are told of sockets, beside what Windows 95's traces hold (ADR-708). */
+static void run_gui_socket_messages_suite(const SuiteContext *context)
+{
+    static const AppCheck messages_checks[] = {
+        {"messages_datagrams", APP_SOCKET_MESSAGES_DATAGRAMS},
+        {"messages_full", APP_SOCKET_MESSAGES_FULL},
+        {"messages_callers", APP_SOCKET_MESSAGES_CALLERS},
+        {"messages_handles", APP_SOCKET_MESSAGES_HANDLES},
+        {"messages_program_ends", APP_SOCKET_MESSAGES_PROGRAM_ENDS},
+        {"messages_shut", APP_SOCKET_MESSAGES_SHUT},
+        {"messages_cut", APP_SOCKET_MESSAGES_CUT},
+        {"messages_again", APP_SOCKET_MESSAGES_AGAIN},
+        {"messages_urgent", APP_SOCKET_MESSAGES_URGENT},
+        {"messages_network_ends", APP_SOCKET_MESSAGES_NETWORK_ENDS},
+        {"messages_stack_balance", APP_SOCKET_MESSAGES_STACK_BALANCE},
+    };
+
+    run_network_checks_as(context, messages_checks,
+                          sizeof(messages_checks) / sizeof(messages_checks[0]), false, true);
+}
+#endif
 
 static void run_winsock_wait_restart_suite(const SuiteContext *context)
 {
@@ -16798,6 +16824,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_winsock_ends_suite(context, false);
     } else if (strcmp(name, WINSOCK_SERVER_ENDS_SUITE) == 0) {
         run_winsock_ends_suite(context, true);
+#ifdef CONFIG_GUI
+    } else if (strcmp(name, GUI_SOCKET_MESSAGES_SUITE) == 0) {
+        run_gui_socket_messages_suite(context);
+#endif
     } else if (strcmp(name, WINSOCK_WAIT_SUITE) == 0) {
         run_winsock_wait_suite(context);
     } else if (strcmp(name, WINSOCK_WAIT_RESTART_SUITE) == 0) {

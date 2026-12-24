@@ -51,6 +51,30 @@
  */
 #define NET_CALL_NOTE 2U
 
+/*
+ * Have a window told what happens to a socket, a NetWatch (ADR-708): each
+ * event is a message posted to it, wParam the socket as it was named here,
+ * lParam the NET_EVENT_* and above it the NET_ERROR_* it came with. What is so
+ * already is told at once. An event is told once, and again only after the
+ * program did what it is about: received or accepted something, sent more than
+ * there was room for, or called again.
+ *
+ * Each watch takes the place of the last; without events it ends. A socket
+ * that is watched does not wait (NET_NOTED_NO_WAITING), nor afterwards, and
+ * one accepted from it is watched as it is. A window that is none, or an event
+ * that is none, is NET_ERROR_INVALID.
+ */
+#define NET_CALL_WATCH 3U
+
+/* As WSAAsyncSelect has them. */
+#define NET_EVENT_READ 0x01U
+#define NET_EVENT_WRITE 0x02U
+#define NET_EVENT_URGENT 0x04U
+#define NET_EVENT_ACCEPT 0x08U
+#define NET_EVENT_CONNECT 0x10U
+#define NET_EVENT_CLOSE 0x20U
+#define NET_EVENT_ALL 0x3FU
+
 #define NET_NOTES 5U
 #define NET_NOTE_FLAGS 0U
 /* For how many milliseconds a call may wait to receive, or to send, and 1 more: 0 for ever. */
@@ -59,6 +83,8 @@
 
 /* Flags. No call on the socket waits. */
 #define NET_NOTED_NO_WAITING 0x1U
+/* It is watched, and is not to be told to wait. */
+#define NET_NOTED_WATCHED 0x2U
 
 /* There is no network process, or not any more. */
 #define NET_CALL_NO_NETWORK 1U
@@ -123,5 +149,15 @@ typedef struct
     uint32_t keep;
     uint32_t set;
 } NetNote;
+
+typedef struct
+{
+    uint32_t socket;
+    /* A window of any program's, and the message it is to be posted. */
+    uint32_t window;
+    uint32_t message;
+    /* NET_EVENT_*, or 0 to end it. */
+    uint32_t events;
+} NetWatch;
 
 #endif /* _FOREVER95_NET_CALL_H_ */

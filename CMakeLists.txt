@@ -630,6 +630,7 @@ if(FOREVER95_GUI)
         kernel/win32/user32/shell_hook.c
         kernel/win32/user32/switch.c
         kernel/win32/shell_page.c
+        kernel/win32/socket_watch.c
         kernel/win32/shell32/tray.c
         kernel/win32/shell32/shell_window.c
         kernel/win32/shell32/change_notify.c

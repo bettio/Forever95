@@ -14765,6 +14765,15 @@ if(FOREVER95_GUI)
     # Urgent bytes, kept apart and in line with the others (ADR-709).
     forever95_add_sockets_probe(Q114OOB TIMEOUT 30)
 
+    # Messages for sockets (ADR-708), in the order they are posted, through a
+    # connection's life, and what else the call does to a socket. A connection
+    # takes more here before it is full (Q114END), and the rest goes only as
+    # the other side reads: so when that one hears of it differs.
+    forever95_add_sockets_probe(Q114ASE
+        SKIP "\\|msg\\|s=caller\\|ev=read" "\\|quiet\\|f=(full|emptied)"
+        TIMEOUT 60)
+    forever95_add_sockets_probe(Q114ASR TIMEOUT 40)
+
     # Echo requests by ICMP.DLL (ADR-710): answered by this machine and another,
     # by nobody, by a router that knows no way, and by one that had to stop them.
     # Replies start with other counts of steps than Windows 95's, and what it
@@ -29552,6 +29561,49 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "USER_EXCEPTION:"
                 "PANIC:")
     endforeach()
+
+    # What windows are told of sockets (ADR-708), beside Windows 95's own traces.
+    if(FOREVER95_GUI)
+        forever95_build_pe_fixture(
+            NAME app_socket_messages
+            SOURCE app_socket_messages.c
+            DEF kernel32_socket_messages.def
+            LIBRARIES user32_socket_messages.def wsock32_socket_messages.def
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_SOCKET_MESSAGES_FIXTURE)
+        forever95_add_qemu_test(
+            NAME gui.socket_messages
+            APP "${FOREVER95_APP_SOCKET_MESSAGES_FIXTURE}"
+            LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}"
+            SYSTEM network_alone
+            LABELS "component;dll;gui;net;winsock;win32"
+            TIMEOUT 60
+            EXPECT
+                "CHECK: network_offered PASS"
+                "CHECK: messages_datagrams PASS"
+                "CHECK: messages_full PASS"
+                "CHECK: messages_callers PASS"
+                "CHECK: messages_handles PASS"
+                "CHECK: messages_program_ends PASS"
+                "CHECK: messages_shut PASS"
+                "CHECK: messages_cut PASS"
+                "CHECK: messages_again PASS"
+                "CHECK: messages_urgent PASS"
+                "CHECK: messages_network_ends PASS"
+                "CHECK: messages_stack_balance PASS"
+                "CHECK: network_after_run PASS"
+                "CHECK: network_released PASS"
+                "CHECK: space_destroyed PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "the network stack"
+                "COMPONENT: tcpip failed"
+                "DLL_STUB:"
+                "GUI_LIVE:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+    endif()
 
     # A machine with no network process says so.
     forever95_add_qemu_test(

@@ -29,6 +29,11 @@ DWORD network_note(SOCKET s, DWORD which, DWORD keep, DWORD set)
     return network_call(NET_CALL_NOTE, &note);
 }
 
+DWORD network_watch(NetWatch *watch)
+{
+    return network_call(NET_CALL_WATCH, watch);
+}
+
 WinsockThread *socket_enter(SOCKET s, NetWaited *look)
 {
     WinsockThread *thread = winsock_enter();

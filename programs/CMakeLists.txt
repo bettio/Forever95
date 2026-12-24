@@ -135,7 +135,7 @@ forever95_build_program(
     IMAGE_BASE 0x7C6C0000
     ENTRY _DllMain@12
     SOURCES wsock32.c network.c sockets.c transfer.c options.c select.c address.c names.c hosts.c
-            answer.c tables.c services.c stubs.c memory.c ../netcall/netcall.c
+            answer.c tables.c services.c messages.c stubs.c memory.c ../netcall/netcall.c
     IMPORTS kernel32.def
     INCLUDES "${CMAKE_SOURCE_DIR}/components/include"
     HEADERS ${network_call_headers}

@@ -19,6 +19,7 @@
 #include "net_client.h"
 #include "process.h"
 #include "scheduler.h"
+#include "socket_watch.h"
 #include "sockets.h"
 #include "thread.h"
 #include "user_startup.h"
@@ -83,9 +84,10 @@ static uint32_t close_socket(NetAsk *ask)
 /*
  * The answer has a new socket's number: a handle to it takes that one's place,
  * or it goes again. One that was accepted waits, or does not, as the listening
- * one does (Q114LST).
+ * one does (Q114LST), and is watched as that one is (Q114ASE).
  */
-static uint32_t give_handle(uint32_t owner, const uint32_t notes[NET_NOTES], NetAnswer *answer)
+static uint32_t give_handle(uint32_t owner, const uint32_t notes[NET_NOTES], const Socket *listener,
+                            NetAnswer *answer)
 {
     Socket *made = sockets_find(owner);
 
@@ -101,6 +103,9 @@ static uint32_t give_handle(uint32_t owner, const uint32_t notes[NET_NOTES], Net
         return NET_ERROR_TOO_MANY;
     }
     socket_hold(made);
+    if (listener != NULL) {
+        socket_watch_inherit(made, listener, answer->results[0]);
+    }
 
     return 0;
 }
@@ -138,6 +143,7 @@ static uint32_t ask_in_room(uint32_t room, uint8_t kind, NetAsk *ask)
     if (socket != NULL) {
         request.socket = socket->number;
         owner = socket->owner;
+        socket_watch_asking(socket, &request);
     }
     if (made != NULL) {
         request.arguments[NET_ARGUMENT_OWNER] = made->owner;
@@ -147,15 +153,16 @@ static uint32_t ask_in_room(uint32_t room, uint8_t kind, NetAsk *ask)
     }
 
     /* Either socket may be gone: its number finds nothing then. */
-    if (owner != 0) {
-        sockets_told(owner, &answer.report);
-        socket = sockets_find(owner);
-    }
+    socket = owner != 0 ? sockets_find(owner) : NULL;
     if (socket != NULL) {
+        socket_watch_asked(socket, &request, answer.error);
+        sockets_told(owner, &answer.report);
+        socket_watch_look(socket);
         memcpy(ask->notes, socket->notes, sizeof(ask->notes));
     }
     if (made != NULL) {
-        answer.error = give_handle(request.arguments[NET_ARGUMENT_OWNER], ask->notes, &answer);
+        answer.error =
+            give_handle(request.arguments[NET_ARGUMENT_OWNER], ask->notes, socket, &answer);
     } else if ((kind & BYTES_OUT) != 0 && answer.error == 0 &&
                !process_copy_out(data, net_client_room_bytes(room), answer.results[0])) {
         answer.error = NET_CALL_BAD_POINTER;
@@ -366,6 +373,20 @@ static uint32_t serve_note(uint32_t at)
     return error;
 }
 
+static uint32_t serve_watch(uint32_t at)
+{
+    NetWatch watch;
+    Socket *socket;
+
+    if (!process_copy_in(&watch, (const void *) (uintptr_t) at, sizeof(watch))) {
+        return NET_CALL_BAD_POINTER;
+    }
+
+    uint32_t error = find_socket(watch.socket, &socket);
+
+    return error != 0 ? error : socket_watch_set(socket, &watch);
+}
+
 /* WSAEINTR: the socket was closed under a call that waited for it, as closesocket() ends one. */
 #define CLOSED_MEANWHILE (NET_ERROR_BASE + 4U)
 /* WSAEFAULT: the program's memory went meanwhile. */
@@ -448,6 +469,8 @@ uint32_t network_call_serve(uint32_t call, uint32_t at)
         return serve_wait(at);
     case NET_CALL_NOTE:
         return serve_note(at);
+    case NET_CALL_WATCH:
+        return serve_watch(at);
     default:
         return NET_CALL_REFUSED;
     }

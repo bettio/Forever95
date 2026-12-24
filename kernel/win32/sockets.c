@@ -9,6 +9,7 @@
 #include "net_client.h"
 #include "physmap.h"
 #include "scheduler.h"
+#include "socket_watch.h"
 #include "thread.h"
 
 static PhysAllocator *memory;
@@ -56,6 +57,7 @@ static void tell_changed(Socket *socket)
         socket->watched = false;
         wake_all(&watching);
     }
+    socket_watch_look(socket);
 }
 
 void sockets_use(PhysAllocator *allocator)
@@ -177,6 +179,11 @@ void sockets_server_ended(void)
         tell_changed(socket);
     }
     sockets_network_changed();
+}
+
+Socket *sockets_after(uint32_t owner)
+{
+    return socket_table_next(&table, owner);
 }
 
 uint32_t sockets_live(void)

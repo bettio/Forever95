@@ -318,6 +318,23 @@ int WINAPI setsockopt(SOCKET s, int level, int optname, const void *optval, int 
 #define FIONREAD 0x4004667FUL
 #define SIOCATMARK 0x40047307UL
 
+/* NULL is taken without a word (Q114IOC). One that a window is told of does not wait (Q114ASR). */
+static DWORD set_waiting(SOCKET s, const NetWaited *look, const DWORD *not_to_wait)
+{
+    if (not_to_wait == 0) {
+        return 0;
+    }
+    if (IsBadReadPtr(not_to_wait, sizeof(*not_to_wait))) {
+        return WSAEFAULT;
+    }
+    if (*not_to_wait == 0 && (look->flags & NET_NOTED_WATCHED) != 0) {
+        return WSAEINVAL;
+    }
+
+    return network_note(s, NET_NOTE_FLAGS, ~NET_NOTED_NO_WAITING,
+                        *not_to_wait != 0 ? NET_NOTED_NO_WAITING : 0);
+}
+
 int WINAPI ioctlsocket(SOCKET s, LONG cmd, DWORD *argp)
 {
     NetAsk ask = {.op = NET_OP_STATE, .socket = s};
@@ -329,13 +346,7 @@ int WINAPI ioctlsocket(SOCKET s, LONG cmd, DWORD *argp)
     }
     switch ((DWORD) cmd) {
     case FIONBIO:
-        /* NULL is taken without a word (Q114IOC). */
-        if (argp != 0) {
-            error = IsBadReadPtr(argp, sizeof(*argp))
-                        ? WSAEFAULT
-                        : network_note(s, NET_NOTE_FLAGS, ~NET_NOTED_NO_WAITING,
-                                       *argp != 0 ? NET_NOTED_NO_WAITING : 0);
-        }
+        error = set_waiting(s, &look, argp);
         break;
     case FIONREAD:
         error = IsBadWritePtr(argp, sizeof(*argp)) ? WSAEFAULT : network_ask(&ask);
