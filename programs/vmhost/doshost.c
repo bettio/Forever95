@@ -1220,9 +1220,9 @@ static bool on_card_fault(void *context, Vm *guest, CpuEvent *event, GuestRegs *
     return video_window_fault(&host.video, guest, event, regs);
 }
 
-static const MachineClock machine_clock = {clock_now,   clock_wait, NULL,
-                                           clock_flush, clock_keys, on_break_returned,
-                                           on_card_fault};
+static const MachineClock machine_clock = {clock_now,     clock_wait,  NULL,
+                                           clock_flush,   clock_keys,  on_break_returned,
+                                           on_card_fault, clock_counts};
 
 /* The data area's ticks for the time of day now. */
 static uint32_t ticks_now(void)

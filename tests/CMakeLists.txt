@@ -1437,6 +1437,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME BINARY SOURCES binary.c OUT_VARIABLE dos_binary_program)
     forever95_build_dos_fixture(NAME LISTS SOURCES lists.c OUT_VARIABLE dos_lists_program)
     forever95_build_dos_fixture(NAME MOMENT SOURCES moment.c OUT_VARIABLE dos_moment_program)
+    forever95_build_dos_fixture(NAME INSTEP SOURCES instep.c OUT_VARIABLE dos_instep_program)
 endif()
 if(FOREVER95_DOS_EXTENDER)
     # The very bytes Windows 95 ran as D3LE32A.EXE.
@@ -31613,6 +31614,27 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             GUEST_TIME
             LABELS "runtime;process;win32"
             STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/MOMENT.txt"
+            EXPECT
+                "APP: entered"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "DLL_STUB:"
+                "PE_ERROR:"
+                "PANIC:"
+                "CPU_EXCEPTION:"
+                "USER_EXCEPTION:")
+
+        # ADR-372: the timer's count and its interrupts make one time, which
+        # never goes back, on the guest's own time.
+        forever95_add_runtime_test(
+            NAME run.dos_timer
+            APP "${dos_instep_program}"
+            LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+            GUEST_TIME
+            LABELS "runtime;process;win32"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/INSTEP.txt"
             EXPECT
                 "APP: entered"
                 "RUN: exited"

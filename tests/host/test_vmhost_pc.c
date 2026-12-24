@@ -18,11 +18,20 @@
 #include "pc.h"
 #include "vmhost_fake.h"
 
-#define START 1000U
+/* The timer's counts go round, and here they do within the first tick. */
+#define START 0xFFFFF000U
+#define COUNTS_A_SECOND 1193182U
 #define TICK_MS 55U
+#define FULL_COUNT 65536U
 
 static VmhostFake fake;
 static Pc pc;
+
+/* The time in the timer's counts, so many milliseconds from the start. */
+static uint32_t at(uint32_t milliseconds)
+{
+    return START + (uint32_t) ((uint64_t) milliseconds * COUNTS_A_SECOND / 1000U);
+}
 
 static uint8_t pending_vector(void)
 {
@@ -35,29 +44,29 @@ static uint8_t in(uint16_t port)
 {
     uint8_t value = 0;
 
-    host_expect("a port of the PC's", pc_port_in(&pc, port, START, &value));
+    host_expect("a port of the PC's", pc_port_in(&pc, port, at(0), &value));
 
     return value;
 }
 
 static void out(uint16_t port, uint8_t value)
 {
-    host_expect("a port of the PC's", pc_port_out(&pc, port, value, START));
+    host_expect("a port of the PC's", pc_port_out(&pc, port, value, at(0)));
 }
 
 static void test_start(void)
 {
-    pc_start(&pc, START);
+    pc_start(&pc, at(0));
     host_expect_u32("the master's mask, as Windows 95's", in(0x21), 0xB8);
     host_expect_u32("the slave's", in(0xA1), 0x8E);
     host_expect_u32("nothing requested", in(0x20), 0);
     host_expect("nothing pending", pending_vector() == 0);
-    host_expect("not a port of the PC's", !pc_port_out(&pc, 0x61, 0, START));
+    host_expect("not a port of the PC's", !pc_port_out(&pc, 0x61, 0, at(0)));
 }
 
 static void test_priority(void)
 {
-    pc_start(&pc, START);
+    pc_start(&pc, at(0));
     out(0x21, 0x00);
     pc_raise(&pc, 3);
     pc_raise(&pc, 1);
@@ -85,7 +94,7 @@ static void test_in_service(void)
     fake.memory[0x09 * 4 + 2] = 0x34;
     fake.memory[0x09 * 4 + 3] = 0x12;
 
-    pc_start(&pc, START);
+    pc_start(&pc, at(0));
     out(0x21, 0x00);
     pc_raise(&pc, 1);
     host_expect("delivered", pc_deliver(&pc, &vm, &regs));
@@ -128,7 +137,7 @@ static void test_specific_eoi_and_mask(void)
     regs.esp = 0x0100;
     regs.eflags = CPU_FLAG_INTERRUPT;
 
-    pc_start(&pc, START);
+    pc_start(&pc, at(0));
     out(0x21, 0x00);
     pc_raise(&pc, 4);
     host_expect("4 delivered", pc_deliver(&pc, &vm, &regs));
@@ -161,7 +170,7 @@ static void test_slave(void)
     regs.esp = 0x0100;
     regs.eflags = CPU_FLAG_INTERRUPT;
 
-    pc_start(&pc, START);
+    pc_start(&pc, at(0));
     pc_raise(&pc, PC_IRQ_MOUSE);
     host_expect_u32("IRQ 12 through the cascade", pending_vector(), 0x74);
     host_expect("delivered", pc_deliver(&pc, &vm, &regs));
@@ -181,7 +190,7 @@ static void test_slave(void)
 /* A card goes by which of its lines was opened last. */
 static void test_openings(void)
 {
-    pc_start(&pc, START);
+    pc_start(&pc, at(0));
     host_expect_u32("5 is closed", pc_opened(&pc, 5), 0);
     host_expect("2 is open since the start", pc_lets(&pc, 2) && pc_opened(&pc, 2) == 0);
     out(0x21, 0x98);
@@ -205,7 +214,7 @@ static void test_openings(void)
 
 static void test_initialization(void)
 {
-    pc_start(&pc, START);
+    pc_start(&pc, at(0));
     out(0x20, 0x11);
     out(0x21, 0x50);
     out(0x21, 0x04);
@@ -227,34 +236,31 @@ static void test_timer(void)
     regs.ss = 0x2000;
     regs.esp = 0x0100;
 
-    pc_start(&pc, START);
-    host_expect_u32("the next tick", pc_deadline(&pc, START), START + TICK_MS);
-    pc_advance(&pc, START + 54);
+    pc_start(&pc, at(0));
+    host_expect_u32("a run up to the next tick", pc_longest_run(&pc), TICK_MS);
+    pc_advance(&pc, at(54));
     host_expect("not yet at 54 ms", pending_vector() == 0);
-    pc_advance(&pc, START + 55);
+    pc_advance(&pc, at(55));
     host_expect_u32("a tick at 55 ms", pending_vector(), 0x08);
 
     /* Six ticks more with interrupts off: one request, the rest lost, as on a PC (D1BIOS). */
-    pc_advance(&pc, START + 55 + 6 * TICK_MS);
+    pc_advance(&pc, at(55 + 6 * TICK_MS));
     regs.eflags = CPU_FLAG_INTERRUPT;
     host_expect("a tick delivered", pc_deliver(&pc, &vm, &regs));
     regs.eflags = CPU_FLAG_INTERRUPT;
     host_expect("not two before its EOI", !pc_deliver(&pc, &vm, &regs));
-    host_expect("a port of the PC's", pc_port_out(&pc, 0x20, 0x20, START + 385));
+    host_expect("a port of the PC's", pc_port_out(&pc, 0x20, 0x20, at(385)));
     host_expect("the others lost", pending_vector() == 0);
 
     /* A quarter of the count: a tick within 14 ms, where the full count had none at 54. */
-    pc_start(&pc, START);
-    host_expect("mode", pc_port_out(&pc, 0x43, 0x36, START));
-    host_expect("low byte", pc_port_out(&pc, 0x40, 0x00, START));
-    host_expect("high byte", pc_port_out(&pc, 0x40, 0x40, START));
-    host_expect_u32("a quarter of the period", pc.timer.period, 13731);
-    pc_advance(&pc, START + 14);
+    pc_start(&pc, at(0));
+    host_expect("mode", pc_port_out(&pc, 0x43, 0x36, at(0)));
+    host_expect("low byte", pc_port_out(&pc, 0x40, 0x00, at(0)));
+    host_expect("high byte", pc_port_out(&pc, 0x40, 0x40, at(0)));
+    pc_advance(&pc, at(14));
     host_expect_u32("a tick at 14 ms", pending_vector(), 0x08);
-    /* 14,000 us less 13,731 leaves 269 owed: the next tick is 13,462 us away, 14 ms by the clock.
-     */
-    host_expect_u32("the next deadline within its period", pc_deadline(&pc, START + 14),
-                    START + 14 + 14);
+    /* 16,704 counts less 16,384 leaves 320: the next tick is 16,064 away, 13.5 ms. */
+    host_expect_u32("a run up to the next", pc_longest_run(&pc), 14);
 }
 
 /* At @p now: a port written at an earlier moment is a clock that went round. */
@@ -283,29 +289,40 @@ static uint32_t take_ticks(uint32_t most)
 /* D3TMR: every tick of a fast timer comes, though the clock moves past ten of them at once. */
 static void test_fast_ticks(void)
 {
-    pc_start(&pc, START);
-    set_divisor(1193, START);
-    host_expect_u32("a period under a millisecond", pc.timer.period, 999);
-    pc_advance(&pc, START + 10);
+    pc_start(&pc, at(0));
+    set_divisor(1193, at(0));
+    host_expect_u32("a run of a millisecond", pc_longest_run(&pc), 1);
+    pc_advance(&pc, at(10));
     host_expect_u32("ten in 10 ms", take_ticks(100), 10);
-    pc_advance(&pc, START + 20);
+    pc_advance(&pc, at(20));
     host_expect_u32("ten in the next", take_ticks(100), 10);
 
     /* Interrupts off while the clock moves on: the first alone, as at the BIOS's rate. */
-    pc_advance(&pc, START + 30);
-    pc_advance(&pc, START + 40);
+    pc_advance(&pc, at(30));
+    pc_advance(&pc, at(40));
     host_expect_u32("a request that waited past a move", take_ticks(100), 1);
 
     /* Three of ten taken when it moves: no time for so many, and one is left. */
-    pc_advance(&pc, START + 50);
+    pc_advance(&pc, at(50));
     host_expect_u32("three taken", take_ticks(3), 3);
-    pc_advance(&pc, START + 60);
+    pc_advance(&pc, at(60));
     host_expect_u32("the others lost but one", take_ticks(100), 1);
 
     /* A new count owes nothing of the last one's, but for the request made. */
-    pc_advance(&pc, START + 70);
-    set_divisor(0, START + 70);
+    pc_advance(&pc, at(70));
+    set_divisor(0, at(70));
     host_expect_u32("the request alone", take_ticks(100), 1);
+
+    /* Looked at more often than they are taken, none is lost before a step has gone by. */
+    set_divisor(1193, at(100));
+    for (uint32_t now = 101; now <= 105; now++) {
+        pc_advance(&pc, at(now));
+    }
+    host_expect_u32("all five", take_ticks(100), 5);
+    for (uint32_t now = 106; now <= 126; now++) {
+        pc_advance(&pc, at(now));
+    }
+    host_expect("those of twenty lost but the last few", take_ticks(100) < 10);
 }
 
 /* The BIOS's tick is 65536 counts of those taken, however many interrupts pass them on. */
@@ -313,9 +330,9 @@ static void test_whole_ticks(void)
 {
     uint32_t taken = 0;
 
-    pc_start(&pc, START);
+    pc_start(&pc, at(0));
     host_expect("none at the start", !pc_whole_tick(&pc));
-    pc_advance(&pc, START + 55);
+    pc_advance(&pc, at(55));
     (void) take_ticks(1);
     host_expect("one of the BIOS's own is one", pc_whole_tick(&pc));
     host_expect("and no more", !pc_whole_tick(&pc));
@@ -324,50 +341,84 @@ static void test_whole_ticks(void)
     out(0x20, 0x20);
     host_expect("a key's interrupt is none", !pc_whole_tick(&pc));
 
-    set_divisor(1193, START + 55);
-    for (uint32_t now = START + 60; !pc_whole_tick(&pc) && taken < 1000; now += 10) {
-        pc_advance(&pc, now);
+    set_divisor(1193, at(55));
+    for (uint32_t now = 60; !pc_whole_tick(&pc) && taken < 1000; now += 10) {
+        pc_advance(&pc, at(now));
         taken += take_ticks(1);
     }
     /* 54 of 1193 are 64422. */
     host_expect_u32("the 55th makes one", taken, 55);
 
     /* Half a second with none passed on: one is owed, not nine. */
-    for (uint32_t now = START + 600; now <= START + 1100; now += 10) {
-        pc_advance(&pc, now);
+    for (uint32_t now = 600; now <= 1100; now += 10) {
+        pc_advance(&pc, at(now));
         (void) take_ticks(100);
     }
     host_expect("one", pc_whole_tick(&pc));
     host_expect("no second", !pc_whole_tick(&pc));
-    pc_advance(&pc, START + 1110);
+    pc_advance(&pc, at(1110));
     (void) take_ticks(1);
     host_expect("the rest of it kept", pc_whole_tick(&pc));
 }
 
+/* The count latched and read as programs read it. */
+static uint32_t count_at(uint32_t now)
+{
+    uint8_t low = 0;
+    uint8_t high = 0;
+
+    host_expect("latch", pc_port_out(&pc, 0x43, 0x00, now));
+    host_expect("low", pc_port_in(&pc, 0x40, now, &low));
+    host_expect("high", pc_port_in(&pc, 0x40, now, &high));
+
+    return low | ((uint32_t) high << 8);
+}
+
+/*
+ * The count falls by one at each of the timer's own steps, and starts again
+ * where the interrupt comes: a program that makes a time of the two never
+ * finds the count started again and the interrupt not there.
+ */
 static void test_counts(void)
 {
-    uint16_t last = 0xFFFF;
-    bool falling = true;
+    uint8_t low = 0;
+    uint8_t high = 0;
 
-    pc_start(&pc, START);
-    pc_advance(&pc, START + 20);
-    for (uint32_t read = 0; read < 16; read++) {
-        uint8_t low = 0;
-        uint8_t high = 0;
+    pc_start(&pc, at(0));
+    host_expect_u32("20 ms gone", count_at(at(20)), FULL_COUNT - 23863U);
+    host_expect_u32("one more", count_at(at(20) + 1U), FULL_COUNT - 23864U);
+    host_expect("a latch", pc_port_out(&pc, 0x43, 0x00, at(20) + 100U));
+    host_expect("another before it is read", pc_port_out(&pc, 0x43, 0x00, at(20) + 200U));
+    host_expect("low", pc_port_in(&pc, 0x40, at(21), &low));
+    host_expect("high", pc_port_in(&pc, 0x40, at(22), &high));
+    host_expect_u32("the first one's count", low | ((uint32_t) high << 8),
+                    FULL_COUNT - 23863U - 100U);
 
-        host_expect("latch", pc_port_out(&pc, 0x43, 0x00, START + 20));
-        host_expect("low", pc_port_in(&pc, 0x40, START + 20, &low));
-        host_expect("high", pc_port_in(&pc, 0x40, START + 20, &high));
+    /* 200 interrupts a second. */
+    set_divisor(5966, at(30));
+    host_expect_u32("a count gone by the first look", count_at(at(30)), 5965);
+    host_expect_u32("the last", count_at(at(30) + 5965U), 1);
+    host_expect("no interrupt with it", pending_vector() == 0);
+    host_expect_u32("the first again", count_at(at(30) + 5966U), 5966);
+    host_expect_u32("and the interrupt", take_ticks(100), 1);
+    host_expect_u32("on it goes", count_at(at(30) + 3U * 5966U + 2U), 5964);
+    host_expect_u32("with the two since then", take_ticks(100), 2);
 
-        uint16_t count = (uint16_t) (low | (high << 8));
-
-        if (read > 0 && count >= last) {
-            falling = false;
-        }
-        last = count;
+    /* The clock stands still, and the program looks on; then the clock goes on by its own time. */
+    set_divisor(5966, at(60));
+    (void) take_ticks(100);
+    host_expect_u32("a look", count_at(at(60) + 5000U), 966);
+    host_expect_u32("another in the same count", count_at(at(60) + 5000U), 965);
+    host_expect_u32("and another", count_at(at(60) + 5000U), 964);
+    pc_advance(&pc, at(60) + 5001U);
+    host_expect("no tick of a clock that is behind", pending_vector() == 0);
+    host_expect_u32("still behind", count_at(at(60) + 5001U), 963);
+    host_expect_u32("the clock's own time", count_at(at(60) + 5100U), 866);
+    for (uint32_t look = 0; look < 20000U; look++) {
+        (void) count_at(at(60) + 5100U);
     }
-    host_expect("every latched count below the last", falling);
-    host_expect("about 20 ms gone: some 23,864 counts", last < 65536U - 23800U);
+    host_expect_u32("as many ticks as a step has, no more", take_ticks(100), 2);
+    host_expect_u32("and the clock's own time again", count_at(at(60) + 4U * 5966U + 7U), 5959);
 }
 
 /* IRQ1 delivered as the processor takes it, so that it is in service; the frame dropped. */
@@ -390,37 +441,37 @@ static void test_keyboard(void)
     memset(&regs, 0, sizeof(regs));
     fake.memory[0x09 * 4 + 2] = 0x34;
     fake.memory[0x09 * 4 + 3] = 0x12;
-    pc_start(&pc, START);
+    pc_start(&pc, at(0));
     host_expect_u32("64h at rest", in(0x64), 0x14);
     host_expect("a press queued", pc_key(&pc, 0x1E, false, true));
     host_expect("an extended release", pc_key(&pc, 0x48, true, false));
     host_expect("nothing latched before the PC moves", pending_vector() == 0);
-    pc_advance(&pc, START);
+    pc_advance(&pc, at(0));
     host_expect_u32("IRQ1 for the first byte", pending_vector(), 0x09);
     host_expect_u32("64h: a byte to read", in(0x64), 0x15);
     take_irq1(&vm, &regs);
     host_expect_u32("60h gives it", in(0x60), 0x1E);
     host_expect_u32("and keeps it", in(0x60), 0x1E);
     host_expect_u32("64h empty again", in(0x64), 0x14);
-    pc_advance(&pc, START);
+    pc_advance(&pc, at(0));
     host_expect("no next byte while INT 9 is in service", pending_vector() == 0);
     host_expect_u32("none latched behind it", in(0x64), 0x14);
     host_expect_u32("60h still the first", in(0x60), 0x1E);
     out(0x20, 0x20);
-    pc_advance(&pc, START);
+    pc_advance(&pc, at(0));
     host_expect_u32("after the EOI, the next", pending_vector(), 0x09);
     take_irq1(&vm, &regs);
     host_expect_u32("E0 first", in(0x60), 0xE0);
     out(0x20, 0x20);
-    pc_advance(&pc, START);
+    pc_advance(&pc, at(0));
     take_irq1(&vm, &regs);
     host_expect_u32("then the release", in(0x60), 0xC8);
     out(0x20, 0x20);
-    pc_advance(&pc, START);
+    pc_advance(&pc, at(0));
     host_expect("the controller idle", pc_keyboard_idle(&pc));
 
     out(0x60, 0xED);
-    pc_advance(&pc, START);
+    pc_advance(&pc, at(0));
     take_irq1(&vm, &regs);
     host_expect_u32("a command acknowledged", in(0x60), 0xFA);
     out(0x20, 0x20);

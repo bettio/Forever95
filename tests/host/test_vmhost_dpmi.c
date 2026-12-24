@@ -536,6 +536,13 @@ static uint32_t dpmi_now(void *context)
     return dpmi_time;
 }
 
+static uint32_t dpmi_counts(void *context)
+{
+    (void) context;
+
+    return (uint32_t) ((uint64_t) dpmi_time * 1193182U / 1000U);
+}
+
 static void dpmi_wait(void *context, uint32_t until)
 {
     (void) context;
@@ -556,7 +563,7 @@ static bool dpmi_port_out(void *context, uint16_t port, uint8_t value)
     return machine_port_out(&machine, port, value);
 }
 
-static const MachineClock dpmi_clock = {.now = dpmi_now, .wait = dpmi_wait};
+static const MachineClock dpmi_clock = {.now = dpmi_now, .wait = dpmi_wait, .counts = dpmi_counts};
 static const DosOs dpmi_machine_os = {.port_in = dpmi_port_in, .port_out = dpmi_port_out};
 
 /* The registers as the interrupted code had them, the run's own flag aside. */

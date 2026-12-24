@@ -71,26 +71,19 @@
 #define ACCESS_HIGH 2U
 #define ACCESS_BOTH 3U
 
-/* 1,000,000 / 1,193,182 Hz is 88/105 within a millionth: a count's microseconds. */
-#define COUNT_NUMERATOR 88U
-#define COUNT_DENOMINATOR 105U
+#define COUNTS_A_SECOND 1193182U
 #define FULL_COUNT 65536U
-/* What a read takes off the count, so that two reads within one millisecond differ (D1TMR). */
-#define READ_NUDGE 4U
-/* The period below which a tick is not timed: a microsecond. */
-#define SHORTEST_PERIOD 1U
 /* A run stops at least this often, in milliseconds: the BIOS's own tick. */
 #define LONGEST_RUN 55U
-/* Time owed past this, in milliseconds, is forgiven: a host that slept owes no ticks. */
-#define CATCH_UP_LIMIT 1000U
-#define MICROSECONDS 1000U
+/* Time owed past this is forgiven: a host that slept owes no ticks. */
+#define CATCH_UP_LIMIT COUNTS_A_SECOND
+/* A little less than the 10 ms the host may run the guest for without a look at the clock. */
+#define HOST_STEP 11000U
+#define MILLISECONDS 1000U
 
-static uint32_t period_of(uint16_t reload)
+static uint32_t period_of(const PcTimer *timer)
 {
-    uint32_t counts = reload == 0 ? FULL_COUNT : reload;
-    uint32_t period = counts * COUNT_NUMERATOR / COUNT_DENOMINATOR;
-
-    return period < SHORTEST_PERIOD ? SHORTEST_PERIOD : period;
+    return timer->reload == 0 ? FULL_COUNT : timer->reload;
 }
 
 /* The highest-priority input among @p bits, NO_INPUT for none. */
@@ -144,10 +137,8 @@ static void start_pic(PcPic *pic, uint8_t base, uint8_t mask)
 static void set_reload(PcTimer *timer, uint16_t reload, uint32_t now)
 {
     timer->reload = reload;
-    timer->period = period_of(reload);
-    timer->owed = 0;
+    timer->gone = 0;
     timer->then = now;
-    timer->nudge = 0;
     timer->behind = 0;
 }
 
@@ -233,37 +224,52 @@ void pc_start(Pc *pc, uint32_t now)
 }
 
 /*
- * The @p ticks the clock has just moved past. A request that still waits since
- * the move before says that the program keeps its interrupts off, or has no
- * time for so many: all but that one are lost.
+ * The @p ticks the clock has just moved past: several at once after a step of
+ * the guest's in which nobody looked at it, and each has its interrupt. If
+ * some still wait a whole step later, the program keeps its interrupts off or
+ * has no time for so many: all are lost but the one that is requested.
  */
 static void request_ticks(Pc *pc, uint32_t ticks)
 {
+    PcTimer *timer = &pc->timer;
     uint8_t request = (uint8_t) (1U << PC_IRQ_TIMER);
 
-    pc->timer.behind = (pc->master.irr & request) != 0 ? 0 : ticks - 1U;
-    pc->master.irr |= request;
+    if ((pc->master.irr & request) == 0) {
+        pc->master.irr |= request;
+        timer->behind = ticks - 1U;
+        timer->waits = timer->then;
+    } else if (timer->then - timer->waits >= HOST_STEP) {
+        timer->behind = 0;
+        timer->waits = timer->then;
+    } else {
+        timer->behind += ticks;
+    }
+}
+
+/*
+ * @p now is at or before the timer's own time: the program has looked at the
+ * count while the clock stood still (look_at_count), and the clock catches up.
+ */
+static bool clock_behind(const PcTimer *timer, uint32_t now)
+{
+    return timer->then - now <= HOST_STEP;
 }
 
 void pc_advance(Pc *pc, uint32_t now)
 {
     PcTimer *timer = &pc->timer;
+    uint32_t period = period_of(timer);
     uint32_t elapsed = now - timer->then;
 
     keyboard_latch(pc);
-    if (elapsed == 0) {
+    if (clock_behind(timer, now)) {
         return;
     }
     timer->then = now;
-    timer->nudge = 0;
-    if (elapsed > CATCH_UP_LIMIT) {
-        elapsed = CATCH_UP_LIMIT;
-    }
-    timer->owed += elapsed * MICROSECONDS;
-
-    if (timer->owed >= timer->period) {
-        request_ticks(pc, timer->owed / timer->period);
-        timer->owed %= timer->period;
+    timer->gone += elapsed > CATCH_UP_LIMIT ? CATCH_UP_LIMIT : elapsed;
+    if (timer->gone >= period) {
+        request_ticks(pc, timer->gone / period);
+        timer->gone %= period;
     }
 }
 
@@ -314,7 +320,7 @@ static void timer_taken(Pc *pc)
         timer->behind--;
         pc->master.irr |= (uint8_t) (1U << PC_IRQ_TIMER);
     }
-    timer->spent += timer->reload == 0 ? FULL_COUNT : timer->reload;
+    timer->spent += period_of(timer);
     if (timer->spent >= 2U * FULL_COUNT) {
         timer->spent = 2U * FULL_COUNT - 1U;
     }
@@ -404,16 +410,12 @@ bool pc_wants_window(const Pc *pc, const GuestRegs *regs)
     return (regs->eflags & CPU_FLAG_INTERRUPT) == 0 && pc_pending(pc, &vector);
 }
 
-uint32_t pc_deadline(const Pc *pc, uint32_t now)
+uint32_t pc_longest_run(const Pc *pc)
 {
-    uint32_t left = pc->timer.period - pc->timer.owed;
-    uint32_t milliseconds = (left + MICROSECONDS - 1U) / MICROSECONDS;
+    uint32_t left = period_of(&pc->timer) - pc->timer.gone;
+    uint32_t milliseconds = (left * MILLISECONDS + COUNTS_A_SECOND - 1U) / COUNTS_A_SECOND;
 
-    if (milliseconds > LONGEST_RUN) {
-        milliseconds = LONGEST_RUN;
-    }
-
-    return now + (milliseconds == 0 ? 1U : milliseconds);
+    return milliseconds > LONGEST_RUN ? LONGEST_RUN : milliseconds;
 }
 
 static uint8_t pic_read(const PcPic *pic, bool data)
@@ -486,15 +488,21 @@ static void pic_write(Pc *pc, PcPic *pic, bool data, uint8_t value)
     }
 }
 
-/* The count now, less what reads took off it within this millisecond. */
-static uint16_t current_count(PcTimer *timer)
+static uint16_t current_count(const PcTimer *timer)
 {
-    uint32_t full = timer->reload == 0 ? FULL_COUNT : timer->reload;
-    uint32_t gone = timer->owed * COUNT_DENOMINATOR / COUNT_NUMERATOR + timer->nudge;
+    return (uint16_t) (period_of(timer) - timer->gone);
+}
 
-    timer->nudge = (uint16_t) (timer->nudge + READ_NUDGE);
+/*
+ * A program's look at the count, each at least a count after the one before:
+ * on a PC it takes longer than that to reach a port. The kernel's clock can
+ * stand still for a while, its own interrupt being late on a busy machine.
+ */
+static void look_at_count(Pc *pc, uint32_t now)
+{
+    uint32_t then = pc->timer.then;
 
-    return (uint16_t) (full - gone % full);
+    pc_advance(pc, then - now < HOST_STEP ? then + 1U : now);
 }
 
 static uint8_t timer_read(PcTimer *timer)
@@ -567,7 +575,9 @@ bool pc_port_in(Pc *pc, uint16_t port, uint32_t now, uint8_t *value_out)
         *value_out = pic_read(&pc->slave, port == SLAVE_DATA);
         return true;
     case TIMER_0:
-        pc_advance(pc, now);
+        if (!pc->timer.latched) {
+            look_at_count(pc, now);
+        }
         *value_out = timer_read(&pc->timer);
         return true;
     case TIMER_1:
@@ -622,7 +632,7 @@ bool pc_port_out(Pc *pc, uint16_t port, uint8_t value, uint32_t now)
         timer_write(&pc->timer, value, now);
         return true;
     case TIMER_MODE:
-        pc_advance(pc, now);
+        look_at_count(pc, now);
         timer_mode(&pc->timer, value);
         return true;
     case TIMER_1:

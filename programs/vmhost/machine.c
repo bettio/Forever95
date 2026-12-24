@@ -54,6 +54,10 @@
 
 /* The screen is shown at most this often while the guest runs, in milliseconds: a BIOS tick. */
 #define FLUSH_INTERVAL 55U
+#define COUNTS_A_MILLISECOND 1193U
+/* The timer's ports: 40h to 43h. */
+#define TIMER_PORT 0x40U
+#define TIMER_PORTS 4U
 /* A guest whose sound card plays has a step this often, in milliseconds: the host's own tick. */
 #define SOUND_INTERVAL 10U
 
@@ -118,9 +122,31 @@ uint32_t machine_ticks_of(uint32_t milliseconds)
     return (uint32_t) (((uint64_t) milliseconds * TICK_SCALE) >> TICK_SHIFT);
 }
 
-static uint32_t now_of(const Machine *machine)
+static uint32_t counts_of(const Machine *machine)
 {
-    return machine->clock.now(machine->clock.context);
+    return machine->clock.counts(machine->clock.context);
+}
+
+/*
+ * Both clocks for the event under way. The one in milliseconds stands still
+ * for ten of them, so it is asked once in one: a guest in a port's loop makes
+ * a hundred thousand events a second, and each question calls the kernel.
+ */
+static uint32_t look_at_clocks(Machine *machine)
+{
+    machine->counts = counts_of(machine);
+    if (machine->counts - machine->asked >= COUNTS_A_MILLISECOND) {
+        machine->asked = machine->counts;
+        machine->now = machine->clock.now(machine->clock.context);
+    }
+
+    return machine->now;
+}
+
+/* The kernel's own clock has moved: it has ended a step by it, or a wait. */
+static void clock_moved(Machine *machine)
+{
+    machine->asked = machine->counts - COUNTS_A_MILLISECOND;
 }
 
 static bool write_ticks(Vm *vm, uint32_t count)
@@ -173,14 +199,13 @@ static void run_sound(Machine *machine, uint32_t now)
 /* When the guest's next step ends at the latest. */
 static uint32_t deadline(const Machine *machine, uint32_t now)
 {
-    uint32_t until = pc_deadline(&machine->pc, now);
+    uint32_t longest = pc_longest_run(&machine->pc);
 
-    if (machine->sound != NULL && soundblaster_busy(machine->sound) &&
-        until - now > SOUND_INTERVAL) {
-        until = now + SOUND_INTERVAL;
+    if (machine->sound != NULL && soundblaster_busy(machine->sound) && longest > SOUND_INTERVAL) {
+        longest = SOUND_INTERVAL;
     }
 
-    return until;
+    return now + longest;
 }
 
 /*
@@ -211,6 +236,33 @@ static bool enter_mouse(Machine *machine, Vm *vm, GuestRegs *regs)
            dpmi_enter_real(machine->dpmi, vm, regs, MACHINE_ROM_SEGMENT, ROM_MOUSE);
 }
 
+/*
+ * Whether the mouse's handler is to be called, as Windows 95's driver calls
+ * it: with the guest's interrupts on and none in service, one call at a time
+ * (D1MOU).
+ */
+static bool mouse_waits(const Machine *machine, const GuestRegs *regs, uint32_t now)
+{
+    return machine->mouse != NULL && (regs->eflags & CPU_FLAG_INTERRUPT) != 0 &&
+           machine->pc.master.isr == 0 && machine->pc.slave.isr == 0 &&
+           mouse_due(machine->mouse, now);
+}
+
+/*
+ * The guest is just past a HLT, which an interrupt alone ends: with none due
+ * it halts again. The host's wait may end before the timer's interrupt is
+ * due, as the two clocks have steps of their own.
+ */
+static void halt_on(Machine *machine, GuestRegs *regs, uint32_t now)
+{
+    uint8_t vector;
+
+    machine->halted = false;
+    if (!pc_pending(&machine->pc, &vector) && !mouse_waits(machine, regs, now)) {
+        regs->eip--;
+    }
+}
+
 /* After an event: the timer up to now, what is due delivered, the next step bounded. */
 static cpu_next_t settle(Vm *vm, GuestRegs *regs, cpu_next_t next)
 {
@@ -220,7 +272,7 @@ static cpu_next_t settle(Vm *vm, GuestRegs *regs, cpu_next_t next)
         return next;
     }
 
-    uint32_t now = now_of(machine);
+    uint32_t now = look_at_clocks(machine);
 
     if (machine->clock.flush != NULL && now - machine->flushed >= FLUSH_INTERVAL) {
         machine->clock.flush(machine->clock.context);
@@ -229,16 +281,13 @@ static cpu_next_t settle(Vm *vm, GuestRegs *regs, cpu_next_t next)
     if (machine->clock.keys != NULL) {
         machine->clock.keys(machine->clock.context, now);
     }
-    pc_advance(&machine->pc, now);
+    pc_advance(&machine->pc, machine->counts);
     run_sound(machine, now);
+    if (machine->halted) {
+        halt_on(machine, regs, now);
+    }
     deliver(machine, vm, regs);
-    /*
-     * The mouse's handler, called as Windows 95's driver calls it: with the
-     * guest's interrupts on and none in service, one call at a time (D1MOU).
-     */
-    if (machine->mouse != NULL && (regs->eflags & CPU_FLAG_INTERRUPT) != 0 &&
-        machine->pc.master.isr == 0 && machine->pc.slave.isr == 0 &&
-        mouse_due(machine->mouse, now) && enter_mouse(machine, vm, regs)) {
+    if (mouse_waits(machine, regs, now) && enter_mouse(machine, vm, regs)) {
         mouse_entered(machine->mouse, now);
     }
     vm->until = deadline(machine, now);
@@ -285,13 +334,13 @@ static cpu_next_t rom_call(Machine *machine, Vm *vm, GuestRegs *regs)
     return CpuGoOn;
 }
 
-/* The guest waits with its interrupts on: until one is due, unless one already waits. */
+/* The guest waits with its interrupts on: until one may be due, unless one already waits. */
 static void idle(Machine *machine)
 {
-    uint32_t now = now_of(machine);
+    uint32_t now = look_at_clocks(machine);
     uint8_t vector;
 
-    pc_advance(&machine->pc, now);
+    pc_advance(&machine->pc, machine->counts);
     run_sound(machine, now);
     if (!pc_pending(&machine->pc, &vector)) {
         if (machine->clock.flush != NULL) {
@@ -299,11 +348,7 @@ static void idle(Machine *machine)
             machine->flushed = now;
         }
         machine->clock.wait(machine->clock.context, deadline(machine, now));
-        now = now_of(machine);
-        if (machine->clock.keys != NULL) {
-            machine->clock.keys(machine->clock.context, now);
-        }
-        pc_advance(&machine->pc, now);
+        clock_moved(machine);
     }
 }
 
@@ -380,6 +425,7 @@ static cpu_next_t on_halt(Vm *vm, GuestRegs *regs)
 
     if (next == CpuGoOn && !rom && (regs->eflags & CPU_FLAG_INTERRUPT) != 0) {
         idle(machine);
+        machine->halted = true;
     }
 
     return settle(vm, regs, next);
@@ -468,7 +514,9 @@ static cpu_next_t on_fault(Vm *vm, const CpuEvent *event, GuestRegs *regs)
 
 static cpu_next_t on_stopped(Vm *vm, uint32_t reason, GuestRegs *regs)
 {
-    (void) reason;
+    if (reason == CPU_STOPPED_DEADLINE) {
+        clock_moved(the_machine);
+    }
 
     return settle(vm, regs, CpuGoOn);
 }
@@ -494,8 +542,12 @@ bool machine_start(Machine *machine, Vm *vm, GuestRegs *regs, const MachineClock
     machine->mouse = NULL;
     machine->dpmi = NULL;
     machine->sound = NULL;
-    machine->flushed = clock->now(clock->context);
-    pc_start(&machine->pc, now_of(machine));
+    machine->halted = false;
+    machine->counts = counts_of(machine);
+    clock_moved(machine);
+    machine->flushed = look_at_clocks(machine);
+    machine->sounded = machine->flushed;
+    pc_start(&machine->pc, machine->counts);
     the_machine = machine;
 
     if (!cpu_write(vm, MACHINE_ROM_SEGMENT, MACHINE_ROM_START, rom, sizeof(rom)) ||
@@ -533,9 +585,15 @@ static bool fixed_port(uint16_t port, uint8_t *value_out)
     }
 }
 
+/* The time a port is reached at, which matters to the timer's alone. */
+static uint32_t time_at(const Machine *machine, uint16_t port)
+{
+    return port >= TIMER_PORT && port < TIMER_PORT + TIMER_PORTS ? counts_of(machine) : 0;
+}
+
 bool machine_port_in(Machine *machine, uint16_t port, uint8_t *value_out)
 {
-    return pc_port_in(&machine->pc, port, now_of(machine), value_out) ||
+    return pc_port_in(&machine->pc, port, time_at(machine, port), value_out) ||
            fixed_port(port, value_out);
 }
 
@@ -543,7 +601,8 @@ bool machine_port_out(Machine *machine, uint16_t port, uint8_t value)
 {
     uint8_t unused;
 
-    return pc_port_out(&machine->pc, port, value, now_of(machine)) || fixed_port(port, &unused);
+    return pc_port_out(&machine->pc, port, value, time_at(machine, port)) ||
+           fixed_port(port, &unused);
 }
 
 static uint8_t bcd(uint32_t value)

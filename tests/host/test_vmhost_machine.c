@@ -30,6 +30,8 @@ static Dos dos;
 static Machine machine;
 static uint32_t clock_time;
 static uint32_t waited_until;
+/* The milliseconds that a wait ends early by, as the kernel's do that count by tens. */
+static uint32_t early;
 
 static uint32_t fake_now(void *context)
 {
@@ -42,7 +44,15 @@ static void fake_wait(void *context, uint32_t until)
 {
     (void) context;
     waited_until = until;
-    clock_time = until;
+    clock_time = until - early;
+}
+
+/* The timer's counts for the same time. */
+static uint32_t fake_counts(void *context)
+{
+    (void) context;
+
+    return (uint32_t) ((uint64_t) clock_time * 1193182U / 1000U);
 }
 
 static bool fake_write(void *context, uint16_t handle, const uint8_t *bytes, uint32_t count,
@@ -83,7 +93,7 @@ static const DosOs os = {
     .port_out = port_out,
 };
 
-static const MachineClock clock = {fake_now, fake_wait, NULL};
+static const MachineClock clock = {.now = fake_now, .wait = fake_wait, .counts = fake_counts};
 
 /* A sound card's way out, which is short of 22 frames for each millisecond that has gone by. */
 static uint32_t heard;
@@ -148,6 +158,7 @@ static void start(const VmhostFakeStep *steps, uint32_t count, GuestRegs *regs)
     regs->eflags = CPU_FLAG_INTERRUPT;
     clock_time = START;
     waited_until = 0;
+    early = 0;
     /* INT 6's vector DOS's own stub, as the loader lays it: the fault that ends each run. */
     fake.memory[0x06 * 4] = 0x0C;
     fake.memory[0x06 * 4 + 2] = 0x00;
@@ -220,6 +231,50 @@ static void test_idle(void)
     start(steps, sizeof(steps) / sizeof(steps[0]), &regs);
     host_expect("ended by the fault", cpu_run(&vm, &regs));
     host_expect_u32("the HLT waited for the next tick", waited_until, START + 55);
+}
+
+/* An interrupt alone ends a halt: with none due after the wait, the guest halts again. */
+static void test_halt_again(void)
+{
+    static DosMouse mouse;
+    GuestRegs regs;
+
+    start(NULL, 0, &regs);
+    early = 3;
+    regs.eip = 0x0101;
+    host_expect("a wait too short", machine_callouts.halt(&vm, &regs) == CpuGoOn);
+    host_expect_u32("back at the HLT", regs.eip, 0x0100);
+    host_expect_u32("no interrupt", regs.esp, 0xFFFE);
+    host_expect_u32("the next one is for the rest", vm.until, START + 55);
+    early = 0;
+    regs.eip = 0x0101;
+    host_expect("a wait to the tick", machine_callouts.halt(&vm, &regs) == CpuGoOn);
+    host_expect_u32("its handler", regs.eip, MACHINE_ROM_START);
+    host_expect_u32("goes back past the HLT", word_at(PSP * 16U + 0xFFFEU - 6U), 0x0101);
+
+    start(NULL, 0, &regs);
+    host_expect("a key", machine_key(&machine, 0x1E, false, true));
+    regs.eip = 0x0101;
+    host_expect("halted with it due", machine_callouts.halt(&vm, &regs) == CpuGoOn);
+    host_expect_u32("no wait", waited_until, 0);
+    host_expect_u32("goes back past the HLT", word_at(PSP * 16U + 0xFFFEU - 6U), 0x0101);
+
+    /* The mouse's handler is called as an interrupt's is. */
+    start(NULL, 0, &regs);
+    memset(&mouse, 0, sizeof(mouse));
+    mouse.mask = 1;
+    mouse.pending = 1;
+    machine.mouse = &mouse;
+    early = 3;
+    regs.eip = 0x0101;
+    host_expect("halted with the mouse moved", machine_callouts.halt(&vm, &regs) == CpuGoOn);
+    host_expect("its handler called", mouse.in_call);
+    host_expect_u32("goes back past the HLT", word_at(PSP * 16U + 0xFFFEU - 6U), 0x0101);
+
+    /* What is not a HLT goes on where it was. */
+    start(NULL, 0, &regs);
+    host_expect("a step's end", machine_callouts.stopped(&vm, 0, &regs) == CpuGoOn);
+    host_expect_u32("no step back", regs.eip, 0x0100);
 }
 
 static void after_10(Vm *machine_vm, GuestRegs *regs)
@@ -447,6 +502,7 @@ void test_vmhost_machine(void)
 {
     test_tick();
     test_idle();
+    test_halt_again();
     test_sound();
     test_share_and_midnight();
     test_bios();

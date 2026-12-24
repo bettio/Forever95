@@ -43,7 +43,7 @@ extern "C" {
 /* The host's time and its idle wait. */
 typedef struct
 {
-    /* GetTickCount's time, in milliseconds. */
+    /* GetTickCount's time, in milliseconds: it may stand still for ten of them. */
     uint32_t (*now)(void *context);
     /* Wait until @p until, or less: the guest is idle with its interrupts on. */
     void (*wait)(void *context, uint32_t until);
@@ -63,12 +63,20 @@ typedef struct
      * become the fault it has beside that one. May be NULL.
      */
     bool (*fault)(void *context, Vm *vm, CpuEvent *event, GuestRegs *regs);
+    /* The time in a PC timer's counts, 1193182 a second, which go round. */
+    uint32_t (*counts)(void *context);
 } MachineClock;
 
 typedef struct
 {
     Pc pc;
     MachineClock clock;
+    /* The event under way: its time in counts, and the milliseconds as last told, and when. */
+    uint32_t counts;
+    uint32_t now;
+    uint32_t asked;
+    /* The event is a HLT of the guest's, waited at. */
+    bool halted;
     /* When the host was last asked to flush. */
     uint32_t flushed;
     /* The mouse's driver, whose handler the ROM calls; NULL for none. */

@@ -49,12 +49,15 @@ typedef struct
     uint32_t opened[8];
 } PcPic;
 
-/* The 8254's channel 0, which drives IRQ0, in GetTickCount's time. */
+/*
+ * The 8254's channel 0, which drives IRQ0. Its time is its own input's, some
+ * 1,193,182 counts a second: a program that reads the count and has the
+ * interrupts counted beside it finds the two in step, as on a PC.
+ */
 typedef struct
 {
-    /* The count it starts from, 0 for 65536, and its period in microseconds. */
+    /* The count it starts from, 0 for 65536. */
     uint16_t reload;
-    uint32_t period;
     /* 43h's access mode for this channel: 1 low byte, 2 high byte, 3 both, low first. */
     uint8_t access;
     bool high_next;
@@ -63,13 +66,15 @@ typedef struct
     bool latched;
     uint16_t latch;
     bool read_high;
-    /* Time owed since the last tick, in microseconds, and when it was last counted. */
-    uint32_t owed;
+    /* The counts since the last tick, and when they were last counted. */
+    uint32_t gone;
     uint32_t then;
-    /* What reads have taken off the count, so that no two reads see one value. */
-    uint16_t nudge;
-    /* Ticks past the one requested, each requested as the one before it is taken. */
+    /*
+     * Ticks past the one requested, each requested as the one before it is
+     * taken, and since when some have been waiting without a pause.
+     */
     uint32_t behind;
+    uint32_t waits;
     /* The counts of the ticks taken, less those of the BIOS's own (pc_whole_tick). */
     uint32_t spent;
 } PcTimer;
@@ -102,14 +107,19 @@ typedef struct
  * @brief The PC as Windows 95's DOS box showed it at a program's start (D1BIOS)
  *
  * The controllers at vectors 08h and 70h, their masks B8h and 8Eh, the timer
- * at 65536 counts, @p now the time it starts from.
+ * at 65536 counts, @p now the time it starts from, in the timer's counts as
+ * every other time here.
  */
 void pc_start(Pc *pc, uint32_t now);
 
-/** @brief Read a port of the PC's: false when the port is none of them */
+/**
+ * @brief Read a port of the PC's: false when the port is none of them
+ *
+ * @p now matters to the timer's ports, 40h to 43h, alone.
+ */
 bool pc_port_in(Pc *pc, uint16_t port, uint32_t now, uint8_t *value_out);
 
-/** @brief Write a port of the PC's: false when the port is none of them */
+/** @brief Write a port of the PC's, as pc_port_in reads one */
 bool pc_port_out(Pc *pc, uint16_t port, uint8_t value, uint32_t now);
 
 /** @brief An edge on input @p irq: master 0 to 7, slave 8 to 15 */
@@ -184,10 +194,10 @@ uint16_t pc_in_service(const Pc *pc);
 bool pc_wants_window(const Pc *pc, const GuestRegs *regs);
 
 /**
- * @brief The time a run should stop by: the timer's next tick, and never
- *        later than a tick of the BIOS's from @p now
+ * @brief How many milliseconds a run may take at the most: up to the timer's
+ *        next tick, and never longer than one of the BIOS's
  */
-uint32_t pc_deadline(const Pc *pc, uint32_t now);
+uint32_t pc_longest_run(const Pc *pc);
 
 #ifdef __cplusplus
 }
