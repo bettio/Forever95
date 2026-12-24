@@ -1,9 +1,11 @@
 # The same on a disk with files and no system: back a page and on again, then
 # some of Windows' programs from a folder of cabinets on a CD, with one CD drive.
 tap ret
+until SETUP: License
+tap ret
 until SETUP: Your Hard Disk
 tap alt b
-until SETUP: Welcome to Forever95 Setup
+until SETUP: License
 tap ret
 until SETUP: Your Hard Disk
 tap ret

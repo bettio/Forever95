@@ -1,6 +1,8 @@
 # A disk with a system on it: Next does nothing, and Cancel, which Enter
 # answers there, asks before Setup is left, and asks again after a No.
 tap ret
+until SETUP: License
+tap ret
 until SETUP: Your Hard Disk
 tap alt n
 wait 500

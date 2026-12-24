@@ -997,6 +997,7 @@ __declspec(dllimport) BOOL WINAPI RedrawWindow(HWND hWnd, const RECT *lprcUpdate
 #define RDW_UPDATENOW 0x0100U
 #define RDW_ALLCHILDREN 0x0080U
 #define RT_DIALOG MAKEINTRESOURCEA(5)
+#define RT_RCDATA MAKEINTRESOURCEA(10)
 __declspec(dllimport) LRESULT WINAPI SendDlgItemMessageA(HWND hDlg, int nIDDlgItem, UINT Msg,
                                                          WPARAM wParam, LPARAM lParam);
 __declspec(dllimport) HINSTANCE WINAPI ShellExecuteA(HWND hwnd, const char *lpOperation,
@@ -1065,6 +1066,8 @@ __declspec(dllimport) LONG WINAPI RegFlushKey(HKEY hKey);
 #define WM_SETREDRAW 0x000B
 #define WM_SETTEXT 0x000C
 #define WM_NCDESTROY 0x0082
+#define WM_GETDLGCODE 0x0087
+#define DLGC_WANTARROWS 0x0001
 #define LB_ERR (-1)
 #define LB_INSERTSTRING 0x0181
 #define LB_GETTEXT 0x0189

@@ -1,9 +1,13 @@
-# FreeDOS's page of Setup's wizard (ADR-603), the third. A group is left out by
-# a press on its check box, then by two quick ones more taken and left out again,
-# which open no box. By the keys one package of each of two groups is left out in
-# the box Details opens, which gives the group a gray check: the space bar then
+# FreeDOS's page of Setup's wizard (ADR-603), the fourth. Enter goes on from
+# the license's box too, two tabs past Next. A group is left out by a press on
+# its check box, then by two quick ones more taken and left out again, which
+# open no box. By the keys one package of each of two groups is left out in the
+# box Details opens, which gives the group a gray check: the space bar then
 # takes the second of the two whole again. Last the sources are selected, which
 # have no details. The pointer ends over the bare blue.
+tap ret
+tap tab
+tap tab
 tap ret
 tap ret
 move -51 -16

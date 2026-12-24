@@ -1,6 +1,9 @@
 LIBRARY KERNEL32.dll
 EXPORTS
 GetModuleHandleA@4
+FindResourceA@12
+LoadResource@8
+LockResource@4
 ExitProcess@4
 lstrcmpiA@8
 CreateThread@24

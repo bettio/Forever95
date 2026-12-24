@@ -15,6 +15,9 @@
  * One dialog holds every page's controls, and a page shows its own. Its
  * template is made here, in memory, as INIT's are.
  *
+ * The page after the first shows the license whole, out of the program's
+ * resources (tools/license_text.py), and asks for no answer to it.
+ *
  * On a PC started from Setup's own CD two pages come before Windows'
  * programs (ADR-603): the hard disk's, which says what Setup makes of it or
  * why it leaves it alone, and FreeDOS's (freedos_parts.c). Where Windows'
@@ -45,6 +48,10 @@
 #define BACK_LEFT (NEXT_LEFT - BUTTON_WIDTH)
 /* The heading in bold, a size above the text's. */
 #define HEADING_HEIGHT 16
+/* The license's box, under four lines of text, as low as the page goes. */
+#define LICENSE_ROW 62
+#define LICENSE_HEIGHT 100
+#define LICENSE_RESOURCE "LICENSE"
 
 static const char *const source_texts[SetupSourceCount] = {
     "&None: Forever95's own programs only",
@@ -64,10 +71,11 @@ static const WORD source_rows[SetupSourceCount] = {78, 92, 106, 136};
 #define TITLE "Forever95 Setup"
 
 /* The pages up to the copying, in the order Next takes them. */
-static const setup_page_t cd_pages[] = {SetupPageWelcome, SetupPageDisk,    SetupPageFreedos,
-                                        SetupPageSource,  SetupPageWindows, SetupPageCopying};
-static const setup_page_t dos_pages[] = {SetupPageWelcome, SetupPageSource, SetupPageWindows,
-                                         SetupPageCopying};
+static const setup_page_t cd_pages[] = {SetupPageWelcome, SetupPageLicense, SetupPageDisk,
+                                        SetupPageFreedos, SetupPageSource,  SetupPageWindows,
+                                        SetupPageCopying};
+static const setup_page_t dos_pages[] = {SetupPageWelcome, SetupPageLicense, SetupPageSource,
+                                         SetupPageWindows, SetupPageCopying};
 
 static WORD template_words[TEMPLATE_WORDS];
 static SetupState *wizard_state;
@@ -96,6 +104,14 @@ static const void *make_template(void)
                         SETUP_CLASS_EDIT, wizard_state->cabinets);
     setup_template_item(&template, SS_LEFT | SS_NOPREFIX, PAGE_LEFT, 26, PAGE_WIDTH, 136,
                         SETUP_ID_LONG_TEXT, SETUP_CLASS_STATIC, "");
+    setup_template_item(&template, SS_LEFT, PAGE_LEFT, 26, PAGE_WIDTH, 32, SETUP_ID_LICENSE_TEXT,
+                        SETUP_CLASS_STATIC,
+                        "Forever95 is free software. You may use, copy, share and change it under "
+                        "the terms below, and it comes without any warranty. The parts that others "
+                        "made have licenses of their own: NOTICES.TXT on the CD has them.");
+    setup_template_item(&template, ES_MULTILINE | ES_READONLY | WS_VSCROLL | WS_BORDER | WS_TABSTOP,
+                        PAGE_LEFT, LICENSE_ROW, PAGE_WIDTH, LICENSE_HEIGHT, SETUP_ID_LICENSE,
+                        SETUP_CLASS_EDIT, "");
     setup_parts_page_items(&template);
     /* The progress bar is made at WM_INITDIALOG over this, a class of this program's own. */
     setup_template_item(&template, SS_LEFT, PAGE_LEFT, 84, PAGE_WIDTH, 10, SETUP_ID_PROGRESS,
@@ -217,9 +233,14 @@ static BOOL can_go_on(const SetupState *state)
 
 static void show_page(HWND dialog, SetupState *state, setup_page_t page)
 {
-    static const char *const headings[] = {
-        "Welcome to Forever95 Setup", "Your Hard Disk", "FreeDOS Components", "Windows' Programs",
-        "Windows' Components",        "Copying Files",  "Finishing Setup"};
+    static const char *const headings[] = {"Welcome to Forever95 Setup",
+                                           "License",
+                                           "Your Hard Disk",
+                                           "FreeDOS Components",
+                                           "Windows' Programs",
+                                           "Windows' Components",
+                                           "Copying Files",
+                                           "Finishing Setup"};
     char composed[TEXT_SIZE];
     const char *text = "";
     BOOL long_text = page == SetupPageWelcome || page == SetupPageDisk;
@@ -239,9 +260,10 @@ static void show_page(HWND dialog, SetupState *state, setup_page_t page)
         disk_text(&state->disk, composed);
         text = composed;
         break;
+    case SetupPageLicense:
     case SetupPageFreedos:
     case SetupPageWindows:
-        /* These have their own text (parts_page.c): the list starts higher than this one ends. */
+        /* These have their own text: what is below it starts higher than this one ends. */
         break;
     case SetupPageSource:
         text = state->cd_start
@@ -275,8 +297,12 @@ static void show_page(HWND dialog, SetupState *state, setup_page_t page)
     }
     SetDlgItemTextA(dialog, SETUP_ID_HEADING, headings[page]);
     SetDlgItemTextA(dialog, long_text ? SETUP_ID_LONG_TEXT : SETUP_ID_TEXT, text);
-    show(dialog, SETUP_ID_TEXT, !long_text && page != SetupPageFreedos && page != SetupPageWindows);
+    show(dialog, SETUP_ID_TEXT,
+         !long_text && page != SetupPageLicense && page != SetupPageFreedos &&
+             page != SetupPageWindows);
     show(dialog, SETUP_ID_LONG_TEXT, long_text);
+    show(dialog, SETUP_ID_LICENSE_TEXT, page == SetupPageLicense);
+    show(dialog, SETUP_ID_LICENSE, page == SetupPageLicense);
     setup_parts_page_show(dialog, state,
                           page == SetupPageFreedos   ? &setup_freedos_parts
                           : page == SetupPageWindows ? &setup_windows_parts
@@ -393,6 +419,35 @@ static void make_progress(HWND dialog, SetupState *state)
                     (HMENU) SETUP_ID_PROGRESS, state->instance, 0);
 }
 
+/* What the license's box answers messages with, but for the one below. */
+static WNDPROC license_box_proc;
+
+/*
+ * A box of several lines asks for every key. This one is there to be read, so
+ * it keeps those that scroll it, and Tab, Enter and Escape are the wizard's.
+ */
+static LRESULT WINAPI license_proc(HWND box, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    if (message == WM_GETDLGCODE) {
+        return DLGC_WANTARROWS;
+    }
+
+    return CallWindowProcA(license_box_proc, box, message, wparam, lparam);
+}
+
+/* The license, in the box of its page: its text ends with a byte of 0 in the resource. */
+static void show_license(HWND dialog, HINSTANCE instance)
+{
+    HANDLE found = FindResourceA(instance, LICENSE_RESOURCE, RT_RCDATA);
+    const char *text = found != 0 ? LockResource(LoadResource(instance, found)) : 0;
+
+    if (text != 0) {
+        SetDlgItemTextA(dialog, SETUP_ID_LICENSE, text);
+    }
+    license_box_proc = (WNDPROC) SetWindowLongA(GetDlgItem(dialog, SETUP_ID_LICENSE), GWL_WNDPROC,
+                                                (LONG) license_proc);
+}
+
 static void init_wizard(HWND dialog, SetupState *state)
 {
     RECT frame;
@@ -412,6 +467,7 @@ static void init_wizard(HWND dialog, SetupState *state)
     for (int source = 0; source < SetupSourceCount; source++) {
         EnableWindow(GetDlgItem(dialog, SETUP_ID_SOURCE_FIRST + source), state->found[source]);
     }
+    show_license(dialog, state->instance);
     setup_parts_page_start(dialog);
     show_page(dialog, state, SetupPageWelcome);
 }

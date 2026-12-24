@@ -1,6 +1,8 @@
 # A disk with a volume and too little room: Next gives a box, and once it is
 # answered the wizard is still where it was, from where Setup is left.
 tap ret
+until SETUP: License
+tap ret
 until SETUP: Your Hard Disk
 tap ret
 until SETUP: FreeDOS Components

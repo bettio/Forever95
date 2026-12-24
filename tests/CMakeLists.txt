@@ -90,6 +90,8 @@ set(FOREVER95_SCENE_CURSOR_KEY_SIZE_SHA256 "09473ae79193f9805f4e86254f5e6e5aee0f
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
 set(FOREVER95_SCENE_SETUP_SHA256 "a0c43b3701445e76537477b9ecf5d1fe3d38d55e44795ccd5d0bc7f36d5becf9")
 set(FOREVER95_SCENE_SETUP_NO_CD_SHA256 "c001347ffd95f53b5b4711fbfe450a073bcda89e4776c2eab6501a4ea13ff501")
+set(FOREVER95_SCENE_SETUP_LICENSE_SHA256 "9b5999798c35e7e16bd47fa2887b5438be487d32d8b63152d34ef0f582f0570d")
+set(FOREVER95_SCENE_SETUP_LICENSE_END_SHA256 "d7faa2c97e6f3567c9ec6fd97dc93ecac89b39f6d0b58679dc89e3a1c3919687")
 set(FOREVER95_SCENE_SETUP_COMPONENTS_SHA256 "baf07b3e63f314ac5ac3d859883b19db4cab4b4c215cfcc7f8472ffafd34dd30")
 set(FOREVER95_SCENE_SETUP_CHOICES_SHA256 "5e936b274f1e213d86f136d6503bce164c6b9403977bd8162bd951887ad7946d")
 set(FOREVER95_SCENE_SETUP_DETAILS_SHA256 "3ebf67cb383c17b1c4f6df6da4e19279ffd1ca4d773e98e136367679a4a10589")
@@ -10538,9 +10540,10 @@ if(FOREVER95_GUI)
                 "${setup_dir}/dos/setup_about.h" "${setup_dir}/dos/setup_ini.h"
                 "${setup_dir}/dos/setup_text.h"
         RESOURCES "${FOREVER95_SETUP_RESOURCES}"
-        RESOURCE_INPUTS ${FOREVER95_SETUP_ICONS}
+        RESOURCE_INPUTS ${FOREVER95_SETUP_RESOURCE_INPUTS}
         OUT_VARIABLE setup_pages_program)
-    # Three pictures of FreeDOS's. components is the list's end, with a group left
+    # Two pictures of the license's page, license as it opens and license_end at
+    # the license's last lines. Three of FreeDOS's: components is the list's end, with a group left
     # out by its check box, one of which a part is taken, and the sources
     # selected; choices its top, after the keys took the sources and left the
     # first group out; details the box for the packages of one group, opened by
@@ -10551,6 +10554,8 @@ if(FOREVER95_GUI)
     # Windows that has three of them; and in_place, from the one on drive C:,
     # where only what has a shortcut or a sound is there to choose, with no size.
     # full is the box that comes when they do not fit where FreeDOS did.
+    set(setup_scene_license "${FOREVER95_SCENE_SETUP_LICENSE_SHA256}")
+    set(setup_scene_license_end "${FOREVER95_SCENE_SETUP_LICENSE_END_SHA256}")
     set(setup_scene_components "${FOREVER95_SCENE_SETUP_COMPONENTS_SHA256}")
     set(setup_scene_choices "${FOREVER95_SCENE_SETUP_CHOICES_SHA256}")
     set(setup_scene_details "${FOREVER95_SCENE_SETUP_DETAILS_SHA256}")
@@ -10560,6 +10565,8 @@ if(FOREVER95_GUI)
     set(setup_scene_few "${FOREVER95_SCENE_SETUP_FEW_SHA256}")
     set(setup_scene_in_place "${FOREVER95_SCENE_SETUP_IN_PLACE_SHA256}")
     set(setup_scene_full "${FOREVER95_SCENE_SETUP_FULL_SHA256}")
+    set(setup_title_license "Forever95 Setup Wizard")
+    set(setup_title_license_end "Forever95 Setup Wizard")
     set(setup_title_components "Forever95 Setup Wizard")
     set(setup_title_choices "Forever95 Setup Wizard")
     set(setup_title_details "Keyboards and languages")
@@ -10572,7 +10579,8 @@ if(FOREVER95_GUI)
     set(setup_arguments_few ARGS "/few")
     set(setup_arguments_in_place ARGS "/place")
     set(setup_arguments_full ARGS "/full")
-    foreach(scene IN ITEMS components choices details windows accessories tools few in_place full)
+    foreach(scene IN ITEMS license license_end components choices details windows accessories tools
+            few in_place full)
         forever95_add_qemu_test(
             NAME gui.setup_${scene}
             SUITE gui.setup_screendump
@@ -40682,6 +40690,14 @@ add_test(NAME tools.notices
 set_tests_properties(tools.notices PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "notices: PASS")
+
+# The license as Setup's page has it (tools/license_text.py), every word of it.
+add_test(NAME tools.license_text
+    COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_license_text.py"
+            "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_SOURCE_DIR}/LICENSES/LGPL-2.1-or-later.txt")
+set_tests_properties(tools.license_text PROPERTIES
+    LABELS "host"
+    PASS_REGULAR_EXPRESSION "license_text: PASS")
 
 # NetBSD's files kept in step with its branch (ADR-696), on a small repository
 # of my own in its place: what is newer, taking it, single files, a branch

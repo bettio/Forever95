@@ -1,0 +1,7 @@
+# The same page at the license's last lines, where Ctrl+End goes in its box, two
+# tabs past Next: the whole of it is there to read.
+tap ret
+tap tab
+tap tab
+tap ctrl end
+move 300 230

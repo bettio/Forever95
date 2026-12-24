@@ -748,6 +748,18 @@ foreach(picture IN LISTS FOREVER95_SETUP_PICTURES)
     list(APPEND setup_icons "${icon}")
     string(APPEND setup_rc_lines "${name} ICON \"${icon}\"\n")
 endforeach()
+# The license, for the wizard's page that shows it.
+set(setup_license "${setup_made}/license.txt")
+set(license_file "${CMAKE_SOURCE_DIR}/LICENSES/LGPL-2.1-or-later.txt")
+add_custom_command(
+    OUTPUT "${setup_license}"
+    COMMAND ${CMAKE_COMMAND} -E make_directory "${setup_made}"
+    COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/license_text.py" page
+            "${license_file}" "${setup_license}"
+    DEPENDS "${CMAKE_SOURCE_DIR}/tools/license_text.py" "${license_file}"
+    COMMENT "Making the license of Setup's page"
+    VERBATIM)
+string(APPEND setup_rc_lines "LICENSE RCDATA \"${setup_license}\"\n")
 set(setup_resources "${setup_made}/setup.rc")
 forever95_write_if_changed("${setup_resources}" "${setup_rc_lines}")
 forever95_build_program(
@@ -759,7 +771,7 @@ forever95_build_program(
             target.c mbr.c fat_volume.c dos/setup_ini.c dos/setup_text.c dos/setup_paths.c
             ../dos16/libc.c
     RESOURCES "${setup_resources}"
-    RESOURCE_INPUTS ${setup_icons}
+    RESOURCE_INPUTS ${setup_icons} "${setup_license}"
     IMPORTS kernel32.def user32.def gdi32.def ole32.def advapi32.def
     HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/setup/f95setup.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/setup/parts_page.h"
@@ -785,7 +797,7 @@ forever95_build_program(
     OUT_VARIABLE setup_program)
 set(FOREVER95_SETUP_PROGRAM "${setup_program}" PARENT_SCOPE)
 set(FOREVER95_SETUP_RESOURCES "${setup_resources}" PARENT_SCOPE)
-set(FOREVER95_SETUP_ICONS "${setup_icons}" PARENT_SCOPE)
+set(FOREVER95_SETUP_RESOURCE_INPUTS ${setup_icons} "${setup_license}" PARENT_SCOPE)
 
 # The console window draws its own glyphs, a table for each cell of its font
 # list: Spleen's through code page 437, drawings of the bytes whose

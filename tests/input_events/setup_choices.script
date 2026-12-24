@@ -1,6 +1,12 @@
-# FreeDOS's page of Setup's wizard (ADR-603) by the keys alone: from the list, two
+# FreeDOS's page of Setup's wizard (ADR-603) by the keys alone. On the license's
+# page Tab goes into its box and out again, past Back to Next. From the list, two
 # tabs past Next, the sources on its last row are taken, and the first group is
 # left out, which the count below the list tells.
+tap ret
+tap tab
+tap tab
+tap tab
+tap tab
 tap ret
 tap ret
 tap tab

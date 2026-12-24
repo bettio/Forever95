@@ -10,13 +10,14 @@
 
 /*
  * Setup's wizard as a PC started from its CD shows it (ADR-603), for pictures
- * of its pages of parts: Setup's own sources, over a CD's list, a disk and
- * sizes that are made up here, and so stay as they are whatever FreeDOS's
- * packages and Forever95's files become. There is no Windows 95 CD to read, so
- * its components are all offered (ADR-606). With /few on its command line an
- * old Windows on a second disk has a few of them, and with /place the Windows
- * on drive C: has them all; with /full that drive has room for FreeDOS and not
- * for all of Windows' components. Nothing is installed: the tests quit it.
+ * of the license's page and of the pages of parts: Setup's own sources, over a
+ * CD's list, a disk and sizes that are made up here, and so stay as they are
+ * whatever FreeDOS's packages and Forever95's files become. There is no Windows
+ * 95 CD to read, so its components are all offered (ADR-606). With /few on its
+ * command line an old Windows on a second disk has a few of them, and with
+ * /place the Windows on drive C: has them all; with /full that drive has room
+ * for FreeDOS and not for all of Windows' components. Nothing is installed: the
+ * tests quit it.
  */
 
 #include "f95setup.h"

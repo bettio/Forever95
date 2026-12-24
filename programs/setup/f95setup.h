@@ -47,7 +47,9 @@ typedef HGDIOBJ HBITMAP;
 #define COLOR_BTNFACE 15
 #define SM_CXSCREEN 0
 #define WS_BORDER 0x00800000UL
+#define ES_MULTILINE 0x00000004UL
 #define ES_AUTOHSCROLL 0x00000080UL
+#define ES_READONLY 0x00000800UL
 #define SM_CYSCREEN 1
 #define EWX_REBOOT 0x00000002UL
 #define WM_NEXTDLGCTL 0x0028
@@ -91,6 +93,9 @@ __declspec(dllimport) BOOL WINAPI CopyFileA(const char *lpExistingFileName,
 #define SETUP_ID_ABOUT_FRAME 162
 /* The text of a page with nothing below it. */
 #define SETUP_ID_LONG_TEXT 171
+/* The license's page: what it says, and the box with the license. */
+#define SETUP_ID_LICENSE_TEXT 172
+#define SETUP_ID_LICENSE 173
 
 /* The wizard's work tells it how far it has got, and when it has ended. */
 #define SETUP_WM_STEP (WM_USER + 100)
@@ -115,6 +120,8 @@ typedef enum
 typedef enum
 {
     SetupPageWelcome,
+    /* To read, not to agree to: using Forever95 asks for nothing. */
+    SetupPageLicense,
     SetupPageDisk,
     SetupPageFreedos,
     SetupPageSource,

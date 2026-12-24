@@ -1,6 +1,8 @@
 # Setup's wizard on a PC started from its CD with an empty disk (ADR-603), by
 # the keyboard alone: Enter is Next on every page.
 tap ret
+until SETUP: License
+tap ret
 until SETUP: Your Hard Disk
 tap ret
 until SETUP: FreeDOS Components

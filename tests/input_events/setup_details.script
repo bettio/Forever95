@@ -4,6 +4,7 @@
 # either, then one that none needs; and the first of them is selected again.
 tap ret
 tap ret
+tap ret
 move 20 7
 click left
 click left
