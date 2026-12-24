@@ -8786,7 +8786,7 @@ static void run_gui_topmost_checks(const SuiteContext *context)
         {"topmost_create", APP_TOPMOST_CREATE},     {"topmost_raise", APP_TOPMOST_RAISE},
         {"topmost_set", APP_TOPMOST_SET},           {"topmost_owned", APP_TOPMOST_OWNED},
         {"topmost_long", APP_TOPMOST_LONG},         {"topmost_bottom", APP_TOPMOST_BOTTOM},
-        {"topmost_deferred", APP_TOPMOST_DEFERRED},
+        {"topmost_deferred", APP_TOPMOST_DEFERRED}, {"topmost_left", APP_TOPMOST_LEFT},
     };
 
     run_self_checking_application(context, topmost_checks,

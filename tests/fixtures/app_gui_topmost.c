@@ -11,8 +11,9 @@
  * after it, a window enters and leaves the band through SetWindowPos, a
  * window a topmost one owns is topmost too, and a topmost window put at the
  * bottom stops being one (ADR-187). A deferral takes a window and the one it
- * owns into the band and out of it, as a player does for "always on top". It
- * reports in its exit status (ADR-029).
+ * owns into the band and out of it, as a player does for "always on top". One
+ * that leaves the band goes under the windows there, which then owe what it
+ * covered of them. It reports in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -38,6 +39,14 @@ typedef struct
     long y;
 } POINT;
 
+typedef struct
+{
+    long left;
+    long top;
+    long right;
+    long bottom;
+} RECT;
+
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
 __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
@@ -62,6 +71,8 @@ __declspec(dllimport) void *__stdcall DeferWindowPos(void *hWinPosInfo, void *hW
 __declspec(dllimport) int __stdcall EndDeferWindowPos(void *hWinPosInfo);
 __declspec(dllimport) void *__stdcall SetActiveWindow(void *hWnd);
 __declspec(dllimport) void *__stdcall WindowFromPoint(POINT Point);
+__declspec(dllimport) int __stdcall UpdateWindow(void *hWnd);
+__declspec(dllimport) int __stdcall GetUpdateRect(void *hWnd, RECT *lpRect, int bErase);
 
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_POPUP 0x80000000UL
@@ -140,6 +151,47 @@ static int band_deferred(void *band, void *plain)
     return DestroyWindow(owner) && right;
 }
 
+/* Whether a window owes this much of its client, and, painted, owes nothing more. */
+static int owes(void *window, long left, long top, long right, long bottom)
+{
+    RECT update;
+    int right_part = GetUpdateRect(window, &update, 0) && update.left == left &&
+                     update.top == top && update.right == right && update.bottom == bottom;
+
+    UpdateWindow(window);
+
+    return right_part && !GetUpdateRect(window, 0, 0);
+}
+
+/*
+ * A window over another of the band leaves it: where it was, and then for
+ * another place, as a program that leaves the whole screen does under the
+ * taskbar. The other comes to show what it hid.
+ */
+static int left_right(void)
+{
+    void *under = make(WS_EX_TOPMOST, WS_POPUP | WS_BORDER, 0, 300, 200);
+    void *over = make(WS_EX_TOPMOST, WS_POPUP | WS_BORDER, 0, 320, 210);
+    int right;
+
+    UpdateWindow(under);
+    UpdateWindow(over);
+    right = !GetUpdateRect(under, 0, 0) &&
+            SetWindowPos(over, HWND_NOTOPMOST, 0, 0, 0, 0,
+                         SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE) &&
+            owes(under, 19, 9, 198, 118);
+
+    SetWindowPos(over, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    UpdateWindow(over);
+    right = right && !GetUpdateRect(under, 0, 0) &&
+            SetWindowPos(over, HWND_NOTOPMOST, 20, 300, 90, 80, SWP_NOACTIVATE) &&
+            owes(under, 19, 9, 198, 118);
+    DestroyWindow(over);
+    DestroyWindow(under);
+
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA class_info = {0, (void *) procedure, 0, 0, 0, 0, 0, 0, 0, "Topmost"};
@@ -200,6 +252,9 @@ void mainCRTStartup(void)
     }
     if (band_deferred(band, plain)) {
         checks |= APP_TOPMOST_DEFERRED;
+    }
+    if (left_right()) {
+        checks |= APP_TOPMOST_LEFT;
     }
 
     ExitProcess(APP_CHECKS_STATUS(checks));

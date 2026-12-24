@@ -3763,6 +3763,7 @@
 #define APP_TOPMOST_LONG 0x0010
 #define APP_TOPMOST_BOTTOM 0x0020
 #define APP_TOPMOST_DEFERRED 0x0040
+#define APP_TOPMOST_LEFT 0x0080
 
 /* gui.tray_icons: icons in the taskbar's notification area (ADR-675). */
 #define APP_TRAY_ICONS_REFUSED 0x0001

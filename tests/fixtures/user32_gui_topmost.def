@@ -14,3 +14,5 @@ WindowFromPoint@8
 BeginDeferWindowPos@4
 DeferWindowPos@32
 EndDeferWindowPos@4
+UpdateWindow@4
+GetUpdateRect@12

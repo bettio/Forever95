@@ -4770,6 +4770,37 @@ static void put_unseen(const GuiCall *call, GuiWindow *window, const Placement *
 }
 
 /*
+ * A window leaves the topmost band for the place right under it, where no
+ * raise takes it down. Not inlined, as uncover_lowered() is not.
+ */
+__attribute__((noinline)) static void go_under_band(const GuiCall *call, GuiWindow *window,
+                                                    User32Repairs *repairs)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    GuiRegion before;
+
+    user32_visible_whole(window, window->window, &before);
+    gui_window_set_topmost(windows, window, false);
+    gui_window_settle(windows, window);
+    uncover_lowered(call, window, &before, repairs);
+}
+
+/*
+ * What the band's windows now cover of the one that left it is theirs to
+ * paint, whatever its own placement does next: that tells only the windows
+ * under it. The taskbar stayed black where a DOS program's picture had had
+ * the whole screen (PROVISIONAL: when Windows 95 draws them was not
+ * measured).
+ */
+static void leave_band(const GuiCall *call, uint32_t hwnd)
+{
+    User32Repairs repairs = {.count = 0};
+
+    go_under_band(call, user32_window(hwnd), &repairs);
+    user32_repairs_run(call, &repairs);
+}
+
+/*
  * SWP_SHOWWINDOW and SWP_HIDEWINDOW: no WM_SHOWWINDOW and no change of the
  * foreground, unlike ShowWindow (Q19DRAW, swp_show and swp_hide). A window
  * shown has its frame and background drawn; one hidden has what it
@@ -5508,25 +5539,29 @@ static bool placement_of(const GuiWindow *window, DWORD hWndInsertAfter, LONG X,
  * HWND_NOTOPMOST takes a topmost one out, to the top of the others, and leaves
  * any other where it is, as Windows 95 documents (PROVISIONAL: Q44PLACE
  * measured only a topmost window shown over others). A deferred placement asks
- * for either as one of its own does. The answer is what the window goes after
- * from there.
+ * for either as one of its own does. What the window goes after from there
+ * comes back in @p after. The answer is the window, or NULL: out of the band,
+ * windows of the program's own are drawn first, and that may have ended this
+ * one.
  */
-static DWORD change_band(GuiWindow *window, DWORD after, DWORD flags)
+static GuiWindow *change_band(const GuiCall *call, uint32_t hwnd, DWORD *after, DWORD flags)
 {
-    bool topmost = after == HWND_TOPMOST;
+    GuiWindow *window = user32_window(hwnd);
+    bool topmost = *after == HWND_TOPMOST;
 
-    if (window->parent != 0 || (flags & SWP_NOZORDER) != 0 ||
-        (!topmost && (after != HWND_NOTOPMOST || !gui_window_topmost(window)))) {
-        return after;
+    if (window == NULL || window->parent != 0 || (flags & SWP_NOZORDER) != 0 ||
+        (!topmost && (*after != HWND_NOTOPMOST || !gui_window_topmost(window)))) {
+        return window;
     }
 
-    gui_window_set_topmost(&user32_desktop()->windows, window, topmost);
-    /* Out of the band, the window is first put under it: no raise takes it down. */
-    if (!topmost) {
-        gui_window_settle(&user32_desktop()->windows, window);
+    *after = HWND_TOP;
+    if (topmost) {
+        gui_window_set_topmost(&user32_desktop()->windows, window, true);
+        return window;
     }
+    leave_band(call, hwnd);
 
-    return HWND_TOP;
+    return user32_window(hwnd);
 }
 
 /*
@@ -5552,7 +5587,13 @@ BOOL user32_set_window_pos(const GuiCall *call, DWORD hWnd, DWORD hWndInsertAfte
         return FALSE;
     }
 
-    DWORD after = change_band(window, hWndInsertAfter, uFlags);
+    DWORD after = hWndInsertAfter;
+
+    window = change_band(call, hWnd, &after, uFlags);
+    if (window == NULL) {
+        return FALSE;
+    }
+
     bool activates = placement_of(window, after, X, Y, cx, cy, uFlags, &placement);
 
     place_all(call, &placement, 1, activates ? hWnd : 0);
@@ -5578,6 +5619,7 @@ void user32_place_deferred(const GuiCall *call, uint32_t record, const GuiDeferE
     Placement *placements = deferred_room[record % GUI_DEFER_CAPACITY];
     uint32_t activate = 0;
     uint32_t parent = 0;
+    uint32_t placed = 0;
 
     if (count > GUI_DEFER_ENTRIES) {
         count = GUI_DEFER_ENTRIES;
@@ -5594,17 +5636,21 @@ void user32_place_deferred(const GuiCall *call, uint32_t record, const GuiDeferE
 
     for (uint32_t index = 0; index < count; index++) {
         const GuiDeferEntry *entry = &entries[index];
-        GuiWindow *window = user32_window(entry->hwnd);
-        DWORD after = change_band(window, entry->after, entry->flags);
-        bool activates = placement_of(window, after, entry->x, entry->y, entry->cx, entry->cy,
-                                      entry->flags, &placements[index]);
+        DWORD after = entry->after;
+        const GuiWindow *window = change_band(call, entry->hwnd, &after, entry->flags);
 
-        if (activates && activate == 0) {
+        if (window == NULL) {
+            continue;
+        }
+        if (placement_of(window, after, entry->x, entry->y, entry->cx, entry->cy, entry->flags,
+                         &placements[placed]) &&
+            activate == 0) {
             activate = entry->hwnd;
         }
+        placed++;
     }
 
-    place_all(call, placements, count, activate);
+    place_all(call, placements, placed, activate);
 }
 
 /* Windows 95 sends it at a change of the screen's mode; VC2's headers predate it. */
