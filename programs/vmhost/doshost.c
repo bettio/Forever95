@@ -978,17 +978,33 @@ static void take_console_records(void)
     }
 }
 
-/* What the picture's window gives: keys, and how far the mouse went. */
+/* The mouse on the picture: how far it went, or in a window the pixel it is on. */
+static void take_pointer(const MOUSE_EVENT_RECORD *pointer)
+{
+    MousePixel pixel = {(uint16_t) pointer->dwMousePosition.X,
+                        (uint16_t) pointer->dwMousePosition.Y, 0, 0};
+    Picture picture;
+
+    if ((pointer->dwEventFlags & DOS_VIEW_PLACE) == 0) {
+        mouse_moved(&host.mouse, &vm, pointer->dwMousePosition.X, pointer->dwMousePosition.Y,
+                    buttons_of(pointer));
+        return;
+    }
+    if (picture_shape(&host.video.card, &picture)) {
+        pixel.width = (uint16_t) picture.width;
+        pixel.height = (uint16_t) picture.height;
+    }
+    mouse_placed(&host.mouse, &vm, &pixel, buttons_of(pointer));
+}
+
+/* What the picture's window gives: keys, and what the mouse does. */
 static void take_viewer_records(void)
 {
     INPUT_RECORD record;
 
     while (!mouse_behind(&host.mouse) && viewer_record(&host.viewer, &record)) {
         if (record.EventType == MOUSE_EVENT) {
-            const MOUSE_EVENT_RECORD *pointer = &record.Event.MouseEvent;
-
-            mouse_moved(&host.mouse, &vm, pointer->dwMousePosition.X, pointer->dwMousePosition.Y,
-                        buttons_of(pointer));
+            take_pointer(&record.Event.MouseEvent);
         } else {
             give_key(&record);
         }
@@ -1358,15 +1374,24 @@ static BOOL WINAPI on_finished(DWORD event)
     return TRUE;
 }
 
-/* The window stays, "Finished - TITLE", until it is closed (Q101DCON, Q102RED after_close). */
-static void linger(uint8_t code)
+/*
+ * The window stays, "Finished - TITLE", until it is closed (Q101DCON, Q102RED
+ * after_close): the picture's, when that is @p pictures, with nothing in it
+ * (D3). That one is another program's, without which there is none to close.
+ */
+static void linger(uint8_t code, BOOL pictures)
 {
     finished_code = code;
     tell_window(CONSOLE_HOST_FINISHED);
     lstrcpyA(state_title, FINISHED);
     lstrcatA(state_title, window_title);
-    SetConsoleTitleA(state_title);
+    viewer_title(&host.viewer, state_title);
     SetConsoleCtrlHandler(on_finished, TRUE);
+    if (pictures) {
+        viewer_finish(&host.viewer);
+        viewer_wait(&host.viewer);
+        ExitProcess(code);
+    }
     for (;;) {
         Sleep(INFINITE);
     }
@@ -1667,6 +1692,7 @@ void mainCRTStartup(void)
         }
     }
     lstrcpynA(shown_title, primary ? window_title : path, sizeof(shown_title));
+    host.viewer.console_ends = own;
     if (own) {
         viewer_title(&host.viewer, shown_title);
     }
@@ -1764,12 +1790,18 @@ void mainCRTStartup(void)
      * for the close (D2DRAW's endings; APPS.INF's Enable=cwe). A program that
      * ends while a close it took still waits leaves none either, whether it
      * said it would end or never answered (D1CLOSE, D2CLOSE). Nor does one
-     * that ends with its picture on the whole screen (D3).
+     * that ends with its picture on the whole screen; one whose picture is in
+     * a window leaves that (D3).
      */
-    if (shown_window && !settings.close_on_exit && !screen_blank(&host.screen) &&
-        !host.multiplex.close_asked && !vga_shows_graphics(&host.video.card)) {
-        viewer_end(&host.viewer, FALSE);
-        linger(dos.exit_code);
+    if (shown_window && !settings.close_on_exit && !host.multiplex.close_asked) {
+        if (!vga_shows_graphics(&host.video.card)) {
+            if (!screen_blank(&host.screen)) {
+                viewer_end(&host.viewer, FALSE);
+                linger(dos.exit_code, FALSE);
+            }
+        } else if (viewer_windowed(&host.viewer)) {
+            linger(dos.exit_code, TRUE);
+        }
     }
     viewer_end(&host.viewer, own);
     ExitProcess(dos.exit_code);

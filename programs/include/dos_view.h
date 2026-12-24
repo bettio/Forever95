@@ -9,7 +9,7 @@
  */
 
 /*
- * What DOSHOST.EXE and DOSVIEW.EXE share (ADR-360): one block of memory, a
+ * What DOSHOST.EXE and DOSVIEW.EXE share (ADR-360, 362): one block of memory, a
  * file mapping. The host, whose DOS program draws, keeps a picture in it, a
  * byte a pixel, and what colour each byte is. The viewer shows the picture
  * and puts in what the keyboard and the mouse do. Neither waits for the
@@ -27,7 +27,7 @@
 #define DOS_VIEW_NAME "DosView"
 #define DOS_VIEW_DIGITS 8
 
-#define DOS_VIEW_VERSION 1UL
+#define DOS_VIEW_VERSION 2UL
 #define DOS_VIEW_COLOURS 256
 /* A power of two: the counts of records go on past it. */
 #define DOS_VIEW_RECORDS 128UL
@@ -35,6 +35,9 @@
 #define DOS_VIEW_TITLE 256
 /* The title's end that tells one console's window from every other's: a letter for each bit. */
 #define DOS_VIEW_MARK 32
+
+/* In a record's dwEventFlags: the mouse's position is the pixel it is on, not how far it went. */
+#define DOS_VIEW_PLACE 0x00010000UL
 
 /*
  * Between a side's fields and the count that tells of them. An x86 processor
@@ -50,10 +53,11 @@ typedef struct
     DWORD version;
     /* The host's process, whose end is the viewer's. */
     DWORD host;
-    /* What the console's window is titled, which the viewer's own window takes. */
+    /* What the console's window is titled, and the viewer's own; the count steps after each. */
     char title[DOS_VIEW_TITLE];
+    volatile DWORD titled;
     /* Whether the console ends with its host, so that its window is not to be shown again. */
-    DWORD console_ends;
+    volatile DWORD console_ends;
     /* How many bytes there are at DOS_VIEW_MEMORY. */
     DWORD memory;
 
@@ -61,6 +65,10 @@ typedef struct
     volatile DWORD changes;
     /* Whether there is a picture. */
     volatile DWORD shown;
+    /* Whether only the whole screen shows it, and a window says so. */
+    DWORD whole_only;
+    /* Whether the program has ended, its picture in a window, which stays without it. */
+    DWORD finished;
     /* Its size in pixels, and how many times each is to be seen across and down. */
     DWORD width;
     DWORD height;
@@ -80,9 +88,12 @@ typedef struct
     volatile DWORD looked;
     /* And it has hidden that window, which nobody else will show again. */
     volatile DWORD hidden;
+    /* The picture is in a window, not on the whole screen. */
+    volatile DWORD windowed;
     /*
      * Its records, those put in and those taken out: a key as KEY_EVENT, and
-     * the mouse as MOUSE_EVENT, whose position is how far it went, not where.
+     * the mouse as MOUSE_EVENT, whose position is how far it went, or with
+     * DOS_VIEW_PLACE where it is.
      */
     volatile DWORD put;
     volatile DWORD taken;

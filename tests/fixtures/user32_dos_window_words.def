@@ -1,0 +1,15 @@
+LIBRARY USER32.dll
+EXPORTS
+FindWindowA@8
+FindWindowExA@16
+IsWindowVisible@4
+GetWindowLongA@8
+GetWindowRect@8
+GetClientRect@8
+ClientToScreen@8
+PostMessageA@16
+PeekMessageA@20
+DispatchMessageA@4
+keybd_event@16
+GetDC@4
+ReleaseDC@8

@@ -35436,6 +35436,85 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "APP: fault"
                     "USER_EXCEPTION:"
                     "PANIC:")
+
+            # ADR-362: Alt+Enter, and the picture in a window where the console's
+            # is, with what the window does to it; the one pinned is scrolled to
+            # its last corner, the arrow on the pixel the program had it on.
+            forever95_build_pe_fixture(
+                NAME app_dos_window
+                SOURCE app_dos_window.c
+                DEF kernel32_dos_view.def
+                LIBRARIES user32_dos_window.def gdi32_dos_view.def
+                PROFILE minimal
+                OUT_VARIABLE dos_window_fixture)
+            forever95_add_qemu_test(
+                NAME gui.dos_window
+                APP "${dos_window_fixture}"
+                SYSTEM display_c_drive
+                LIBRARIES "${dos_view_disk}"
+                COMMAND_LINE "display gui.dos_window"
+                CONSOLE_VIEW
+                SCREENDUMP "3840e27d11b5d82fb89f7513f1abfc0559c5935dc937f87c8179cd3e624ca259"
+                LABELS "component;win32;gui;process"
+                TIMEOUT 120
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/DRAW13W.txt"
+                EXPECT
+                    "CHECK: display_started PASS"
+                    "LOADED: C:\\DOS\\DRAW13.EXE"
+                    "LOADED: C:\\WINDOWS\\SYSTEM\\DOSVIEW.EXE"
+                    "CHECK: dos_window_framed PASS"
+                    "CHECK: dos_window_scrolled PASS"
+                    "CHECK: dos_window_mouse PASS"
+                    "CHECK: dos_window_whole PASS"
+                    "CHECK: dos_window_asked PASS"
+                    "CHECK: dos_window_fits PASS"
+                    "CHECK: dos_window_text PASS"
+                    "CHECK: dos_window_finished PASS"
+                    "CHECK: dos_window_said PASS"
+                    "CHECK: dos_window_closed PASS"
+                    "CHECK: dos_window_stack_balance PASS"
+                    "CHECK: frame_captured PASS"
+                    "CHECK: view_ended PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+
+            # The window of a picture in a mode of VESA's, which has only words.
+            forever95_build_pe_fixture(
+                NAME app_dos_window_words
+                SOURCE app_dos_window_words.c
+                DEF kernel32_dos_view_large.def
+                LIBRARIES user32_dos_window_words.def gdi32_dos_view.def
+                PROFILE minimal
+                OUT_VARIABLE dos_window_words_fixture)
+            forever95_add_qemu_test(
+                NAME gui.dos_window_words
+                APP "${dos_window_words_fixture}"
+                SYSTEM display_c_drive
+                LIBRARIES "${dos_view_disk}"
+                COMMAND_LINE "display gui.dos_window_words"
+                CONSOLE_VIEW
+                SCREENDUMP "750da20f160b902959ab44a3da55e24deadacf9e31fa8dad7e59c6a7e3d30e2e"
+                LABELS "component;win32;gui;process"
+                TIMEOUT 120
+                EXPECT
+                    "CHECK: display_started PASS"
+                    "LOADED: C:\\DOS\\DRAWBOTH.EXE"
+                    "CHECK: dos_window_words_shown PASS"
+                    "CHECK: dos_window_words_whole PASS"
+                    "CHECK: dos_window_words_text PASS"
+                    "CHECK: dos_window_words_stack_balance PASS"
+                    "CHECK: frame_captured PASS"
+                    "CHECK: view_ended PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
         endif()
 
         # ADR-273, W2 §5: given standard handles that are not a console, an MZ

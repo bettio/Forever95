@@ -438,6 +438,53 @@ static void test_short_click(void)
     host_expect("a release it did not ask for", !mouse_behind(&mouse));
 }
 
+/* In a window the driver's pointer goes where the arrow is, by the picture's pixels. */
+static void test_placed(void)
+{
+    MousePixel pixel = {250, 150, 320, 200};
+    GuestRegs regs;
+
+    start();
+    set_mode(0x13, 40, 25, 8);
+    (void) call(0x0000, 0, 0, 0);
+    mouse_moved(&mouse, &vm, 0, 1, 0);
+    (void) call(0x000B, 0, 0, 0);
+    mouse_placed(&mouse, &vm, &pixel, MOUSE_LEFT);
+    expect_place("13h's pixel, two places across", 500, 150);
+    host_expect_u32("and the button", mouse.buttons, MOUSE_LEFT);
+    regs = call(0x000B, 0, 0, 0);
+    host_expect_u32("8 mickeys for 8 places across", regs.ecx & 0xFFFFU, 180);
+    host_expect_u32("16 down", regs.edx & 0xFFFFU, 100);
+    mouse_moved(&mouse, &vm, 0, 1, 0);
+    expect_place("nothing is left of an older movement", 500, 150);
+    (void) call(0x0007, 0, 100, 200);
+    (void) call(0x0008, 0, 20, 40);
+    mouse_placed(&mouse, &vm, &pixel, 0);
+    expect_place("held by its ranges", 200, 40);
+    set_mode(0x12, 80, 30, 16);
+    pixel = (MousePixel) {639, 479, 640, 480};
+    mouse_placed(&mouse, &vm, &pixel, 0);
+    expect_place("12h's last pixel", 639, 479);
+}
+
+/* The picture may have gone since its window told of the mouse. */
+static void test_placed_late(void)
+{
+    MousePixel pixel = {250, 150, 0, 0};
+
+    start();
+    set_mode(0x13, 40, 25, 8);
+    (void) call(0x0000, 0, 0, 0);
+    mouse_placed(&mouse, &vm, &pixel, MOUSE_LEFT);
+    expect_place("no picture, no place", 320, 100);
+    host_expect_u32("the button all the same", mouse.buttons, MOUSE_LEFT);
+    pixel = (MousePixel) {250, 150, 320, 200};
+    set_mode(0x03, 80, 25, 16);
+    mouse_placed(&mouse, &vm, &pixel, 0);
+    expect_place("nor one in text", 320, 96);
+    host_expect_u32("let go", mouse.buttons, 0);
+}
+
 /* A game resets the driver in text, then sets its mode, and never resets it again. */
 static void test_mode_followed(void)
 {
@@ -471,6 +518,8 @@ void test_vmhost_mouse(void)
     test_ranges_hold();
     test_movements();
     test_short_click();
+    test_placed();
+    test_placed_late();
     test_mode_followed();
     test_unknown();
 }

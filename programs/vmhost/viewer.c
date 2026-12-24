@@ -84,10 +84,21 @@ static void put_title(const Viewer *viewer)
     }
 }
 
+/* The title without the mark, for the viewer's own window. */
+static void tell_title(const Viewer *viewer)
+{
+    if (viewer->block != 0) {
+        lstrcpyA(viewer->block->title, viewer->title);
+        DOS_VIEW_FENCE();
+        viewer->block->titled++;
+    }
+}
+
 void viewer_title(Viewer *viewer, const char *title)
 {
     lstrcpynA(viewer->title, title, sizeof(viewer->title));
     put_title(viewer);
+    tell_title(viewer);
 }
 
 /* DOSVIEW.EXE from Windows' own directory, or from what the machine was started with. */
@@ -107,7 +118,8 @@ static void start(Viewer *viewer, BOOL console)
 
         viewer->title[titled < sizeof(viewer->title) ? titled : 0] = '\0';
     }
-    lstrcpyA(viewer->block->title, viewer->title);
+    tell_title(viewer);
+    viewer->block->console_ends = viewer->console_ends;
     viewer->looking = console;
     viewer->block->looked = !console;
     if (console) {
@@ -138,7 +150,7 @@ static BOOL same_picture(const DosViewBlock *block, const Picture *picture, cons
     if (!block->shown || block->width != picture->width || block->height != picture->height ||
         block->across != picture->across || block->down != picture->down ||
         block->start != picture->start || block->pitch != picture->pitch ||
-        block->wrap != picture->wrap) {
+        block->wrap != picture->wrap || (block->whole_only != FALSE) != picture->whole_only) {
         return FALSE;
     }
     for (int pixel = 0; pixel < DOS_VIEW_COLOURS; pixel++) {
@@ -179,6 +191,7 @@ void viewer_show(Viewer *viewer, const Picture *picture, const Vga *card, BOOL c
         block->start = picture->start;
         block->pitch = picture->pitch;
         block->wrap = picture->wrap;
+        block->whole_only = picture->whole_only;
         for (int pixel = 0; pixel < DOS_VIEW_COLOURS; pixel++) {
             block->colours[pixel] = colours[pixel];
         }
@@ -221,6 +234,11 @@ BOOL viewer_gone(Viewer *viewer)
     return viewer->block->hidden != FALSE;
 }
 
+BOOL viewer_windowed(const Viewer *viewer)
+{
+    return viewer->process != 0 && viewer->block->windowed;
+}
+
 void viewer_end(Viewer *viewer, BOOL console_ends)
 {
     if (viewer->block == 0) {
@@ -234,4 +252,16 @@ void viewer_end(Viewer *viewer, BOOL console_ends)
     viewer->block->shown = FALSE;
     DOS_VIEW_FENCE();
     viewer->block->changes++;
+}
+
+void viewer_finish(Viewer *viewer)
+{
+    viewer->block->finished = TRUE;
+    DOS_VIEW_FENCE();
+    viewer->block->changes++;
+}
+
+void viewer_wait(const Viewer *viewer)
+{
+    (void) WaitForSingleObject(viewer->process, INFINITE);
 }

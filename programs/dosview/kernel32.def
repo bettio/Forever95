@@ -1,9 +1,12 @@
 LIBRARY KERNEL32.dll
 EXPORTS
 ExitProcess@4
+FindResourceA@12
 GetCommandLineA@0
 GetModuleHandleA@4
 GetTickCount@0
+LoadResource@8
+LockResource@4
 MapViewOfFile@20
 OpenFileMappingA@12
 OpenProcess@12

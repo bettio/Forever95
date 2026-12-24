@@ -276,6 +276,32 @@ void mouse_moved(DosMouse *mouse, Vm *vm, int16_t across, int16_t down, uint16_t
 }
 
 /*
+ * In a window the desktop's pointer is seen, and the driver's goes where it
+ * is, the mickeys being those of the way there, as in a window of text
+ * (PROVISIONAL: D3 moved the mouse on the whole screen alone).
+ */
+void mouse_placed(DosMouse *mouse, Vm *vm, const MousePixel *pixel, uint16_t buttons)
+{
+    follow_mode(mouse, vm);
+    if (mouse->pixels && pixel->width != 0 && pixel->height != 0) {
+        int16_t x = held_x(mouse, (int32_t) pixel->x * mouse->width / pixel->width);
+        int16_t y = held_y(mouse, (int32_t) pixel->y * mouse->height / pixel->height);
+
+        if (x != mouse->x || y != mouse->y) {
+            int32_t across = (x - mouse->x) * (int32_t) mouse->ratio_x / RATIO_PIXELS;
+            int32_t down = (y - mouse->y) * (int32_t) mouse->ratio_y / RATIO_PIXELS;
+
+            count_mickeys(mouse, (int16_t) across, (int16_t) down);
+            mouse->x = x;
+            mouse->y = y;
+            mouse->rest_x = 0;
+            mouse->rest_y = 0;
+        }
+    }
+    take_buttons(mouse, buttons);
+}
+
+/*
  * 0007h and 0008h, the two ends in either order, as the driver's documentation
  * has it; and a pointer outside a range that holds it comes in at once
  * (PROVISIONAL: D3MOU placed it by 0004h after each).

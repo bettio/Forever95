@@ -4200,6 +4200,25 @@
 #define APP_DOS_VIEW_LARGE_TEXT 0x0008
 #define APP_DOS_VIEW_LARGE_STACK_BALANCE 0x0010
 
+/* gui.dos_window: a DOS program's picture in a window, and what is left there (ADR-362). */
+#define APP_DOS_WINDOW_FRAMED 0x0001
+#define APP_DOS_WINDOW_SCROLLED 0x0002
+#define APP_DOS_WINDOW_MOUSE 0x0004
+#define APP_DOS_WINDOW_WHOLE 0x0008
+#define APP_DOS_WINDOW_FITS 0x0010
+#define APP_DOS_WINDOW_TEXT 0x0020
+#define APP_DOS_WINDOW_FINISHED 0x0040
+#define APP_DOS_WINDOW_SAID 0x0080
+#define APP_DOS_WINDOW_CLOSED 0x0100
+#define APP_DOS_WINDOW_STACK_BALANCE 0x0200
+#define APP_DOS_WINDOW_ASKED 0x0400
+
+/* gui.dos_window_words: the window of a picture that only the whole screen shows (ADR-362). */
+#define APP_DOS_WINDOW_WORDS_SHOWN 0x0001
+#define APP_DOS_WINDOW_WORDS_WHOLE 0x0002
+#define APP_DOS_WINDOW_WORDS_TEXT 0x0004
+#define APP_DOS_WINDOW_WORDS_STACK_BALANCE 0x0008
+
 /* k32.dos_endings: what a DOS program left on its screen, each ended with its code (ADR-320). */
 #define APP_DOS_ENDINGS_RAN 0x0001
 

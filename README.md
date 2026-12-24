@@ -335,7 +335,10 @@ editor; `exit` closes the window. A batch file runs through it from the Run box 
 as `c:\dos\hello.bat` does, and so does a `.PIF`, the program it names started with its settings.
 A DOS program's window opens in Windows 95's size, 492 by 259
 under the taskbar; the list in its toolbar chooses the text's size, and under Auto the window's
-size chooses it. Closing the window of a DOS program that still runs asks first. Each
+size chooses it. Closing the window of a DOS program that still runs asks first. A DOS
+program that draws has the whole screen, as on Windows 95. Alt+Enter puts its picture in such a
+window and back, and Ctrl+Esc or Alt+Tab leaves it as an icon on the taskbar; a VESA mode's
+picture is shown on the whole screen alone, and its window says so. Each
 program or DLL started from a drive is named
 in the kernel's log, which init's console window shows, as a `LOADED:` line with its path. Shut
 Down, at the bottom of the Start menu, ends the shell, and init then asks as it does when a

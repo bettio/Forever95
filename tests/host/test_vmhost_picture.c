@@ -129,6 +129,7 @@ static void test_shape(void)
     host_expect("13h: from the beginning, 320 a row, in 64 KB",
                 picture_shape(&video.card, &picture) && picture.start == 0 &&
                     picture.pitch == 320 && picture.wrap == 0x10000);
+    host_expect("13h: a window shows it too", !picture.whole_only);
 
     /* A program moves the picture over its memory: 4 pixels a step, 8 a step of the pitch. */
     set_register(0x3D4, VGA_CRTC_START_HIGH, 0x12);

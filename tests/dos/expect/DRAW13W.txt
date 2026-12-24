@@ -1,0 +1,5 @@
+=DRAW13:mouse|ax=FFFF
+=DRAW13:pointer|x=500|y=150|buttons=1|typed=6D
+=DRAW13:heard|events=0002|buttons=1
+=DRAW13:text
+=DRAW13:END|verdict=0

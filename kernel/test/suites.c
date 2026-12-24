@@ -222,6 +222,8 @@
 #define GUI_DOS_ROWS_SUITE "gui.dos_rows"
 #define GUI_DOS_VIEW_SUITE "gui.dos_view"
 #define GUI_DOS_VIEW_LARGE_SUITE "gui.dos_view_large"
+#define GUI_DOS_WINDOW_SUITE "gui.dos_window"
+#define GUI_DOS_WINDOW_WORDS_SUITE "gui.dos_window_words"
 #define GUI_DOS_KNOWN_SUITE "gui.dos_known"
 #define GUI_DOS_ENDINGS_SUITE "gui.dos_endings"
 #define GUI_DOS_REDIRECT_SUITE "gui.dos_redirect"
@@ -13658,6 +13660,17 @@ static bool capture_frame(void)
 #define DOS_VIEW_LARGE_WIDTH 640U
 #define DOS_VIEW_LARGE_HEIGHT 480U
 #define DOS_VIEW_LARGE_FRAME 0x00FFFFFFU
+/* The same mark in the window, scrolled to the picture's end, beside the arrow that made it. */
+#define DOS_WINDOW_WIDTH 800U
+#define DOS_WINDOW_MARK_X 337U
+#define DOS_WINDOW_MARK_Y 238U
+/* The desktop past the window of a picture with none in it, and the white it has instead. */
+#define DOS_WORDS_WIDTH 640U
+#define DOS_WORDS_DESKTOP_AT 479U
+#define DOS_WORDS_DESKTOP 0x00008080U
+#define DOS_WORDS_PANE_X 6U
+#define DOS_WORDS_PANE_Y 53U
+#define DOS_WORDS_PANE 0x00FFFFFFU
 
 static bool capture_dos_view(void)
 {
@@ -13711,6 +13724,86 @@ static void run_dos_view_large_suite(const SuiteContext *context)
     frame_captured = false;
     frame_held = true;
     user32_on_settled(capture_dos_view_large);
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+    user32_on_settled(NULL);
+    qemu_test_check("frame_captured", frame_captured);
+    check_view_ended();
+}
+
+static bool capture_dos_window(void)
+{
+    const GfxSurface *desktop = display_desktop();
+
+    if (frame_captured) {
+        return true;
+    }
+    if (desktop == NULL || desktop->width != DOS_WINDOW_WIDTH ||
+        gfx_surface_row(desktop, DOS_WINDOW_MARK_Y)[DOS_WINDOW_MARK_X] != DOS_VIEW_MARK_COLOUR) {
+        return false;
+    }
+
+    return capture_frame();
+}
+
+static bool capture_dos_window_words(void)
+{
+    const GfxSurface *desktop = display_desktop();
+
+    if (frame_captured) {
+        return true;
+    }
+    if (desktop == NULL || desktop->width != DOS_WORDS_WIDTH ||
+        gfx_surface_row(desktop, DOS_WORDS_DESKTOP_AT)[DOS_WORDS_WIDTH - 1U] != DOS_WORDS_DESKTOP ||
+        gfx_surface_row(desktop, DOS_WORDS_PANE_Y)[DOS_WORDS_PANE_X] != DOS_WORDS_PANE) {
+        return false;
+    }
+
+    return capture_frame();
+}
+
+/*
+ * ADR-362: the picture in a window, pinned as DRAW13's is after the mouse was
+ * placed in it, scrolled to its last corner.
+ */
+static void run_dos_window_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_window_framed", APP_DOS_WINDOW_FRAMED},
+        {"dos_window_scrolled", APP_DOS_WINDOW_SCROLLED},
+        {"dos_window_mouse", APP_DOS_WINDOW_MOUSE},
+        {"dos_window_whole", APP_DOS_WINDOW_WHOLE},
+        {"dos_window_asked", APP_DOS_WINDOW_ASKED},
+        {"dos_window_fits", APP_DOS_WINDOW_FITS},
+        {"dos_window_text", APP_DOS_WINDOW_TEXT},
+        {"dos_window_finished", APP_DOS_WINDOW_FINISHED},
+        {"dos_window_said", APP_DOS_WINDOW_SAID},
+        {"dos_window_closed", APP_DOS_WINDOW_CLOSED},
+        {"dos_window_stack_balance", APP_DOS_WINDOW_STACK_BALANCE},
+    };
+
+    frame_scene = "dos_window";
+    frame_captured = false;
+    frame_held = true;
+    user32_on_settled(capture_dos_window);
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+    user32_on_settled(NULL);
+    qemu_test_check("frame_captured", frame_captured);
+    check_view_ended();
+}
+
+static void run_dos_window_words_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_window_words_shown", APP_DOS_WINDOW_WORDS_SHOWN},
+        {"dos_window_words_whole", APP_DOS_WINDOW_WORDS_WHOLE},
+        {"dos_window_words_text", APP_DOS_WINDOW_WORDS_TEXT},
+        {"dos_window_words_stack_balance", APP_DOS_WINDOW_WORDS_STACK_BALANCE},
+    };
+
+    frame_scene = "dos_window_words";
+    frame_captured = false;
+    frame_held = true;
+    user32_on_settled(capture_dos_window_words);
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
     user32_on_settled(NULL);
     qemu_test_check("frame_captured", frame_captured);
@@ -16673,6 +16766,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_view_suite(context);
     } else if (strcmp(name, GUI_DOS_VIEW_LARGE_SUITE) == 0) {
         run_dos_view_large_suite(context);
+    } else if (strcmp(name, GUI_DOS_WINDOW_SUITE) == 0) {
+        run_dos_window_suite(context);
+    } else if (strcmp(name, GUI_DOS_WINDOW_WORDS_SUITE) == 0) {
+        run_dos_window_words_suite(context);
     } else if (strcmp(name, GUI_DOS_KNOWN_SUITE) == 0) {
         run_dos_known_window_suite(context);
     } else if (strcmp(name, GUI_DOS_ENDINGS_SUITE) == 0) {

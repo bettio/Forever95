@@ -83,6 +83,15 @@ typedef struct
     uint32_t called;
 } DosMouse;
 
+/* A pixel of a picture, and how many there are across and down. */
+typedef struct
+{
+    uint16_t x;
+    uint16_t y;
+    uint16_t width;
+    uint16_t height;
+} MousePixel;
+
 /** @brief The driver as at its reset, no handler set, on the plane of the mode the BIOS keeps */
 void mouse_start(DosMouse *mouse, Vm *vm);
 
@@ -94,6 +103,9 @@ void mouse_record(DosMouse *mouse, uint16_t column, uint16_t row, uint16_t butto
 
 /** @brief The mouse went @p across and @p down, in its own counts, and holds @p buttons */
 void mouse_moved(DosMouse *mouse, Vm *vm, int16_t across, int16_t down, uint16_t buttons);
+
+/** @brief The mouse is on @p pixel of the picture in a window, and holds @p buttons */
+void mouse_placed(DosMouse *mouse, Vm *vm, const MousePixel *pixel, uint16_t buttons);
 
 /**
  * @brief INT 33h with @p regs: false for a function not built. 000Ch writes

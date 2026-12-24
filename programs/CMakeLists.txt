@@ -765,20 +765,25 @@ forever95_build_program(
 set(FOREVER95_CONSOLE_PROGRAM "${program}" PARENT_SCOPE)
 
 # DOSVIEW.EXE, the pictures a DOS program draws (ADR-360): DOSHOST.EXE starts
-# it from C: when its program first asks for a mode of pixels. Its icon is the
-# console window's, which it stands for.
+# it from C: when its program first asks for a mode of pixels. Its icon and its
+# toolbar are the console window's, which it stands for.
 set(dosview_resources "${CMAKE_CURRENT_BINARY_DIR}/dosview/dosview.rc")
-forever95_write_if_changed("${dosview_resources}" "1 ICON \"${console_icon}\"\n")
+forever95_write_if_changed("${dosview_resources}"
+    "1 ICON \"${console_icon}\"\n"
+    "1 BITMAP \"${console_toolbar}\"\n")
 forever95_build_program(
     NAME DOSVIEW.EXE
     DIRECTORY dosview
-    SOURCES dosview.c picture.c screen.c ../views/held_keys.c
+    SOURCES dosview.c frame.c picture.c records.c screen.c ../views/console_bar.c
+            ../views/font_list.c ../views/held_keys.c
     IMPORTS kernel32.def user32.def gdi32.def
     HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/dosview/dosview.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/include/dos_view.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/views/console_bar.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/views/font_list.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/views/held_keys.h"
     RESOURCES "${dosview_resources}"
-    RESOURCE_INPUTS "${console_icon}"
+    RESOURCE_INPUTS "${console_icon}" "${console_toolbar}"
     OUT_VARIABLE dosview_program)
 set(FOREVER95_DOSVIEW_PROGRAM "${dosview_program}" PARENT_SCOPE)
 

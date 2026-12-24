@@ -35,6 +35,8 @@ typedef struct
     BOOL looking;
     /* The console's title, without that mark. */
     char title[DOS_VIEW_TITLE];
+    /* Whether the console is this program's own, whose window goes when it ends. */
+    BOOL console_ends;
 } Viewer;
 
 /**
@@ -55,8 +57,11 @@ bool viewer_window(Viewer *viewer, uint32_t offset);
  */
 void viewer_show(Viewer *viewer, const Picture *picture, const Vga *card, BOOL console);
 
-/** @brief The console's title from now on */
+/** @brief The console's title from now on, and the picture's window's */
 void viewer_title(Viewer *viewer, const char *title);
+
+/** @brief Whether the picture is in a window, which stays when its program ends */
+BOOL viewer_windowed(const Viewer *viewer);
 
 /** @brief The next key or movement the viewer gives back; FALSE for none */
 BOOL viewer_record(Viewer *viewer, INPUT_RECORD *record_out);
@@ -69,5 +74,11 @@ BOOL viewer_gone(Viewer *viewer);
 
 /** @brief The program has ended. @p console_ends when its console goes with it. */
 void viewer_end(Viewer *viewer, BOOL console_ends);
+
+/** @brief The program has ended, its picture in a window: that stays, and nothing is in it */
+void viewer_finish(Viewer *viewer);
+
+/** @brief Until the viewer has gone, and its window with it */
+void viewer_wait(const Viewer *viewer);
 
 #endif /* _VMHOST_VIEWER_H_ */

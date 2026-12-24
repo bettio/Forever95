@@ -234,7 +234,7 @@ static void expect_picture(const char *what, uint32_t width, uint32_t height, ui
 
     host_expect(what, picture_shape(&vesa_video.card, &picture) && picture.width == width &&
                           picture.height == height && picture.across == 1 && picture.down == 1 &&
-                          picture.start == start && picture.pitch == pitch &&
+                          picture.start == start && picture.pitch == pitch && picture.whole_only &&
                           picture.wrap == VGA_CARD_MEMORY);
 }
 

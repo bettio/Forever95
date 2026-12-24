@@ -37,6 +37,8 @@ typedef struct
     uint32_t start;
     uint32_t pitch;
     uint32_t wrap;
+    /* Whether a window shows none of it: Windows 95 kept VESA's modes to the whole screen (D3). */
+    bool whole_only;
 } Picture;
 
 /** @brief The picture @p card shows; false for text, and for pixels kept in a way not built */

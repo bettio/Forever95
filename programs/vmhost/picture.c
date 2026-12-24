@@ -41,6 +41,7 @@ bool picture_shape(const Vga *card, Picture *picture_out)
         picture_out->start = card->large.start;
         picture_out->pitch = card->large.pitch;
         picture_out->wrap = VGA_CARD_MEMORY;
+        picture_out->whole_only = true;
         return true;
     }
     if (!vga_shows_graphics(card) ||
@@ -63,6 +64,7 @@ bool picture_shape(const Vga *card, Picture *picture_out)
                          START_PIXELS;
     picture_out->pitch = card->crtc[VGA_CRTC_PITCH] * PITCH_PIXELS;
     picture_out->wrap = CHAINED_MEMORY;
+    picture_out->whole_only = false;
 
     return picture_out->height != 0;
 }

@@ -12,7 +12,8 @@
  * The picture out of the memory shared with the host. The host's program
  * writes there whenever it likes and tells nobody, so each look compares
  * every row with a copy, and draws from the copy only the rows that differ:
- * what is on the screen is always what the copy says.
+ * what is on the screen is always what the copy says, and a window that lost
+ * some of it is painted from the copy too, whatever the memory holds by then.
  */
 #include "dosview.h"
 
@@ -40,6 +41,7 @@ static BOOL looked_ever;
 
 /* The picture as the host had it then. */
 static BOOL there;
+static picture_kind_t kind;
 static DWORD width;
 static DWORD height;
 static DWORD across;
@@ -99,6 +101,7 @@ picture_t picture_look(void)
     DWORD old_height = there ? height * down : 0;
     DWORD old_columns = there ? width : 0;
     DWORD old_rows = there ? height : 0;
+    picture_kind_t old_kind = kind;
 
     if (looked_ever && changes == looked) {
         return there ? PictureThere : PictureNone;
@@ -114,6 +117,10 @@ picture_t picture_look(void)
     start = view->start;
     pitch = view->pitch;
     wrap = view->wrap;
+    kind = view->whole_only ? PictureWholeOnly : PictureDrawn;
+    if (view->finished) {
+        kind = PictureFinished;
+    }
     if (!there || !believed()) {
         there = FALSE;
         return PictureNone;
@@ -137,14 +144,35 @@ picture_t picture_look(void)
         }
     }
 
-    return width * across != old_width || height * down != old_height ? PictureResized
-                                                                       : PictureThere;
+    return width * across != old_width || height * down != old_height || kind != old_kind
+               ? PictureResized
+               : PictureThere;
+}
+
+picture_kind_t picture_kind(void)
+{
+    return kind;
 }
 
 void picture_extent(int *width_out, int *height_out)
 {
     *width_out = (int) (width * across);
     *height_out = (int) (height * down);
+}
+
+static int pixel_at(int at, DWORD pixels, DWORD times)
+{
+    int most = (int) (pixels * times) - 1;
+
+    at = at < most ? at : most;
+
+    return (at > 0 ? at : 0) / (int) times;
+}
+
+void picture_pixel(int x, int y, int *x_out, int *y_out)
+{
+    *x_out = pixel_at(x, width, across);
+    *y_out = pixel_at(y, height, down);
 }
 
 /* @p count bytes at @p from into the copy at @p to; whether any differed. */
@@ -197,11 +225,22 @@ static void draw_rows(HDC dc, int left, int top, DWORD row, DWORD count)
                   DIB_RGB_COLORS, SRCCOPY_ROP);
 }
 
-void picture_draw(HWND window, HDC dc, BOOL all)
+void picture_lost(void)
 {
-    RECT client;
-    int left;
-    int top;
+    whole = TRUE;
+}
+
+void picture_paint(HDC dc, int left, int top)
+{
+    if (there && !whole) {
+        SetStretchBltMode(dc, COLORONCOLOR);
+        draw_rows(dc, left, top, 0, height);
+    }
+}
+
+void picture_draw(HDC dc, int left, int top)
+{
+    BOOL all = whole;
     DWORD from = 0;
     /* One past the last row that changed since; none did. */
     DWORD to = 0;
@@ -209,12 +248,6 @@ void picture_draw(HWND window, HDC dc, BOOL all)
     if (!there) {
         return;
     }
-    GetClientRect(window, &client);
-    left = (client.right - (int) (width * across)) / 2;
-    top = (client.bottom - (int) (height * down)) / 2;
-    left = left > 0 ? left : 0;
-    top = top > 0 ? top : 0;
-    all = all || whole;
     whole = FALSE;
     SetStretchBltMode(dc, COLORONCOLOR);
     for (DWORD row = 0; row < height; row++) {
