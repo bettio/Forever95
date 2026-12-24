@@ -24,6 +24,9 @@ extern "C" {
 /** @brief Whether what the processor finds at A000h is the planes, a byte of each at every address */
 bool vga_has_planes(const Vga *card);
 
+/** @brief Whether the picture's pixels are at B800h, where a CGA had them, and text otherwise is */
+bool vga_has_cga(const Vga *card);
+
 /** @brief What the processor reads at @p at in A000h's segment; the latches keep the planes' bytes */
 uint8_t vga_read(Vga *card, const uint8_t *memory, uint32_t at);
 

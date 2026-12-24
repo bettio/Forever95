@@ -755,6 +755,30 @@ static bool card_window(void *context, uint32_t offset)
     return viewer_window(&own->viewer, offset);
 }
 
+/* What was at B800h when a CGA's picture was last made. */
+static uint8_t cga[PICTURE_CGA_SIZE];
+
+/* What is there now; whether it is something else. */
+static bool take_cga(void)
+{
+    static uint32_t now[PICTURE_CGA_SIZE / sizeof(uint32_t)];
+    bool changed = false;
+
+    if (!cpu_low_read(&vm, VIDEO_SEGMENT, 0, now, sizeof(now))) {
+        return false;
+    }
+    for (DWORD at = 0; at < sizeof(now) / sizeof(now[0]); at++) {
+        volatile uint32_t *was = (volatile uint32_t *) &cga[at * sizeof(now[0])];
+
+        if (*was != now[at]) {
+            *was = now[at];
+            changed = true;
+        }
+    }
+
+    return changed;
+}
+
 /*
  * A picture of planes is made anew where something may have changed it, a
  * plane open at A000h being drawn in unseen. Making one takes a share of the
@@ -772,8 +796,14 @@ static bool make_picture(const Picture *picture, bool at_once)
     if (!at_once && now - made_at < rest) {
         return false;
     }
+    if (picture->kind == PictureOfCga) {
+        if (take_cga() || host.video.drawn) {
+            picture_from_cga(&host.video.card, cga, host.video.memory, picture);
+        }
+    } else {
+        picture_from_planes(&host.video.card, host.video.memory, picture);
+    }
     host.video.drawn = false;
-    picture_from_planes(&host.video.card, host.video.memory, picture);
     made_at = GetTickCount();
     rest = (made_at - now) * PICTURE_REST;
     if (rest < PICTURE_REST_MIN) {
@@ -789,7 +819,7 @@ static void show_picture(bool at_once)
     Picture picture;
     bool shown = picture_shape(&host.video.card, &picture);
 
-    if (shown && picture.from_planes && !make_picture(&picture, at_once)) {
+    if (shown && picture.kind != PictureThere && !make_picture(&picture, at_once)) {
         return;
     }
     viewer_show(&host.viewer, shown ? &picture : NULL, &host.video.card, console_window);

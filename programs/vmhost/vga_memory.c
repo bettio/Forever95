@@ -48,6 +48,12 @@ bool vga_has_planes(const Vga *card)
            (card->graphics[VGA_GRAPHICS_MEMORY] & VGA_MEMORY_PLACE) == VGA_MEMORY_AT_A000;
 }
 
+bool vga_has_cga(const Vga *card)
+{
+    return !card->large.shown && vga_shows_graphics(card) &&
+           (card->graphics[VGA_GRAPHICS_MEMORY] & VGA_MEMORY_PLACE) == VGA_MEMORY_AT_B800;
+}
+
 /* All eight pixels' bits in a plane, for a colour that has the plane's bit or not. */
 static uint8_t spread(uint32_t colour, uint32_t plane)
 {

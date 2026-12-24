@@ -31146,7 +31146,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         # the window's code, and what it made of a start it was asked for, not
         # what it had been given. 100h was not among that card's modes: its
         # lines are ours.
-        foreach(mode 0D 0E 10 12 13 100 101 103 105)
+        foreach(mode 04 06 0D 0E 10 11 12 13 100 101 103 105)
             forever95_add_runtime_test(
                 NAME run.dos_vid_${mode}
                 APP "${dos_d3vid_program}"
@@ -35496,6 +35496,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "LOADED: C:\\DOS\\PLANES.EXE"
                     "CHECK: dos_view_320x200 PASS"
                     "CHECK: dos_view_640x480 PASS"
+                    "CHECK: dos_view_cga PASS"
                     "CHECK: dos_view_own_mode PASS"
                     "CHECK: dos_view_last_text PASS"
                     "CHECK: dos_view_planes_stack_balance PASS"

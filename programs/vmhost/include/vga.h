@@ -64,6 +64,8 @@ extern "C" {
 #define VGA_UNDERLINE_BY_FOUR 0x40U
 #define VGA_CRTC_MODE 0x17U
 #define VGA_CRTC_MODE_BY_ONE 0x40U
+/* Off, a row's odd lines are 8 KB after its even ones. */
+#define VGA_CRTC_MODE_WHOLE 0x01U
 /* The line after which the picture goes on from the memory's beginning, bits 8 and 9 elsewhere. */
 #define VGA_CRTC_COMPARE 0x18U
 #define VGA_OVERFLOW_COMPARE 0x10U
@@ -84,6 +86,8 @@ extern "C" {
 #define VGA_GRAPHICS_MODE 0x05U
 #define VGA_GRAPHICS_WRITE 0x03U
 #define VGA_GRAPHICS_READ_COMPARES 0x08U
+/* Two bits a pixel, one after another, as a CGA has them. */
+#define VGA_GRAPHICS_TWO_BITS 0x20U
 #define VGA_GRAPHICS_256 0x40U
 /* Its memory map, and the bit there that says that the card shows no text. */
 #define VGA_GRAPHICS_MEMORY 0x06U
@@ -91,6 +95,7 @@ extern "C" {
 /* Where the processor finds the memory: these two bits, and their value for A000h's 64 KB. */
 #define VGA_MEMORY_PLACE 0x0CU
 #define VGA_MEMORY_AT_A000 0x04U
+#define VGA_MEMORY_AT_B800 0x0CU
 /* The planes a comparing read looks at, and the bits of a byte that a write changes. */
 #define VGA_GRAPHICS_CARED 0x07U
 #define VGA_GRAPHICS_BITS 0x08U

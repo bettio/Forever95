@@ -62,8 +62,12 @@
 /* 13h's pixels, a byte each. */
 #define MODE_256 0x13U
 #define MODE_256_WIDTH 320U
-/* 0Ch's colour, in 16 colours: its bits turn the pixel's. */
+/* 0Ch's colour, in 16 colours or fewer: its bits turn the pixel's. */
 #define PIXEL_XOR 0x80U
+/* The CGA's mode of two colours; a row's bytes, and where its odd rows begin. */
+#define MODE_CGA_2 0x06U
+#define CGA_ROW 80U
+#define CGA_ODD_ROWS 0x2000U
 /* A page of the screen starts at a whole one of these. */
 #define PAGE_UNIT 0x0800U
 /* 12h's answer to a service it has. */
@@ -409,8 +413,13 @@ static void clear_screen(Video *video, Vm *vm)
         }
         return;
     }
-    for (uint32_t at = 0; at < PIXEL_MEMORY; at += sizeof(zeroes)) {
-        (void) cpu_low_write(vm, PIXEL_SEGMENT, (uint16_t) at, zeroes, sizeof(zeroes));
+
+    bool cga = vga_has_cga(&video->card);
+    uint32_t size = cga ? VIDEO_SIZE : PIXEL_MEMORY;
+
+    for (uint32_t at = 0; at < size; at += sizeof(zeroes)) {
+        (void) cpu_low_write(vm, cga ? VIDEO_SEGMENT : PIXEL_SEGMENT, (uint16_t) at, zeroes,
+                             sizeof(zeroes));
     }
 }
 
@@ -604,6 +613,31 @@ static uint8_t planes_pixel(Video *video, Vm *vm, const GuestRegs *regs, bool wr
     return write ? given : colour;
 }
 
+/* The same of a CGA's pixel, of two bits or one, its row among the even ones or the odd ones. */
+static uint8_t cga_pixel(Vm *vm, const GuestRegs *regs, uint32_t bits, bool write)
+{
+    uint32_t bit = (regs->ecx & 0xFFFFU) * bits;
+    uint32_t row = regs->edx & 0xFFFFU;
+    uint32_t shift = 8U - bits - bit % 8U;
+    uint8_t mask = (uint8_t) ((1U << bits) - 1U);
+    uint8_t given = (uint8_t) (regs->eax & 0xFFU);
+    uint8_t byte = 0;
+    uint16_t at = (uint16_t) ((row / 2U * CGA_ROW + (row & 1U) * CGA_ODD_ROWS + bit / 8U) %
+                              VIDEO_SIZE);
+
+    (void) cpu_low_read(vm, VIDEO_SEGMENT, at, &byte, 1);
+    if (!write) {
+        return (uint8_t) ((byte >> shift) & mask);
+    }
+    if ((given & PIXEL_XOR) == 0) {
+        byte &= (uint8_t) ~(uint32_t) (mask << shift);
+    }
+    byte ^= (uint8_t) ((given & mask) << shift);
+    (void) cpu_low_write(vm, VIDEO_SEGMENT, at, &byte, 1);
+
+    return given;
+}
+
 /*
  * 0Ch and 0Dh: a pixel at column CX of row DX. The place is not looked at: one
  * past the picture's edges is another's or none's, as on a VGA (PROVISIONAL).
@@ -627,6 +661,8 @@ static bool pixel(Video *video, Vm *vm, GuestRegs *regs, bool write)
         colour = *place;
     } else if (vga_has_planes(&video->card) && video->memory != NULL) {
         colour = planes_pixel(video, vm, regs, write);
+    } else if (vga_has_cga(&video->card)) {
+        colour = cga_pixel(vm, regs, mode == MODE_CGA_2 ? 1U : 2U, write);
     } else if (mode != MODE_256) {
         return mode <= LAST_TEXT_MODE;
     } else if (write) {
@@ -749,8 +785,13 @@ bool video_call(Video *video, Vm *vm, GuestRegs *regs)
     case 0x0A:
         write_cells(vm, bh, al, bl, (uint16_t) (regs->ecx & 0xFFFFU), ah == 0x0A);
         return true;
-    /* The border's or palette's colour, which CLS sets: a window has no border (PROVISIONAL). */
     case 0x0B:
+        if (vga_has_cga(&video->card)) {
+            video_colours_cga(&video->card, bh, bl);
+        } else if (bh == 0) {
+            /* The border's, which CLS sets, and nobody shows (PROVISIONAL). */
+            video->card.attribute[VGA_ATTRIBUTE_BORDER] = bl;
+        }
         return true;
     case 0x0C:
     case 0x0D:

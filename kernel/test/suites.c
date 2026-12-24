@@ -13737,6 +13737,7 @@ static void run_dos_view_planes_suite(const SuiteContext *context)
     static const AppCheck checks[] = {
         {"dos_view_320x200", APP_DOS_VIEW_PLANES_200},
         {"dos_view_640x480", APP_DOS_VIEW_PLANES_480},
+        {"dos_view_cga", APP_DOS_VIEW_PLANES_CGA},
         {"dos_view_own_mode", APP_DOS_VIEW_PLANES_OWN},
         {"dos_view_last_text", APP_DOS_VIEW_PLANES_TEXT},
         {"dos_view_planes_stack_balance", APP_DOS_VIEW_PLANES_STACK_BALANCE},

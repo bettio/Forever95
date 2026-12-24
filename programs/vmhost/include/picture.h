@@ -23,6 +23,19 @@
 extern "C" {
 #endif
 
+/* Where a picture comes from. */
+typedef enum
+{
+    /* It is in the card's memory as it is shown. */
+    PictureThere,
+    /* It is there only once picture_from_planes has made it, or picture_from_cga. */
+    PictureOfPlanes,
+    PictureOfCga
+} picture_kind_t;
+
+/* What a CGA's picture is made of: the 32 KB at B800h. */
+#define PICTURE_CGA_SIZE 0x8000U
+
 typedef struct
 {
     uint32_t width;
@@ -39,8 +52,7 @@ typedef struct
     uint32_t wrap;
     /* Whether a window shows none of it: Windows 95 kept VESA's modes to the whole screen (D3). */
     bool whole_only;
-    /* Whether it is there only once picture_from_planes has made it. */
-    bool from_planes;
+    picture_kind_t kind;
 } Picture;
 
 /** @brief The picture @p card shows; false for text, and for pixels kept in a way not built */
@@ -48,6 +60,9 @@ bool picture_shape(const Vga *card, Picture *picture_out);
 
 /** @brief Make @p picture, a byte a pixel, of the planes in the card's @p memory */
 void picture_from_planes(const Vga *card, uint8_t *memory, const Picture *picture);
+
+/** @brief The same of a CGA's pixels, two bits or one each, in the PICTURE_CGA_SIZE bytes @p cga */
+void picture_from_cga(const Vga *card, const uint8_t *cga, uint8_t *memory, const Picture *picture);
 
 /** @brief What each byte of it is on the screen, 00RRGGBB, VGA_COLOURS of them */
 void picture_colours(const Vga *card, uint32_t *colours_out);

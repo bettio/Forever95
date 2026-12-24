@@ -1,0 +1,8 @@
+=D3VID:asked|mode=004
+=D3VID:int10|of=4f00|ax=004F|bx=0000|cx=0000|dx=0000
+=D3VID:int10|of=00|ax=0030|bx=0000|cx=0000|dx=0000
+=D3VID:int10|of=0f|ax=2804|bx=0000|cx=0000|dx=0000
+=D3VID:drawn|mode=004|bank_failures=0
+=D3VID:stays|seconds=0
+=D3VID:int10|of=0f_later|ax=2804|bx=0000|cx=0000|dx=0000
+=D3VID:END|verdict=0

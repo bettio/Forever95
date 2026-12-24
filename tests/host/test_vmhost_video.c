@@ -99,8 +99,8 @@ static void test_mode(void)
     host_expect_u32("83h keeps video memory", fake.memory[0xB8000], 'k');
     host_expect_u32("and says so at 40:87", fake.memory[0x487] & 0x80, 0x80);
     memset(&regs, 0, sizeof(regs));
-    regs.eax = 0x0004;
-    host_expect("a graphics mode is not built", !video_call(&video, &vm, &regs));
+    regs.eax = 0x0007;
+    host_expect("a monochrome card's mode is not built", !video_call(&video, &vm, &regs));
 }
 
 /* What the card shows, as DOSHOST asks for it at each flush. */

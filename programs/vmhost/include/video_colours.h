@@ -29,6 +29,13 @@ extern "C" {
  */
 bool video_colours_call(Vga *card, Vm *vm, GuestRegs *regs);
 
+/**
+ * @brief INT 10h 0Bh in a CGA's modes: 0 for @p which sets the background, and
+ *        with bit 4 whether the other three are bright; else @p value's bit 0
+ *        is one of their two sets, green, red and brown or cyan, magenta and grey
+ */
+void video_colours_cga(Vga *card, uint8_t which, uint8_t value);
+
 #ifdef __cplusplus
 }
 #endif

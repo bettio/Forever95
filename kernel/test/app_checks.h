@@ -4206,6 +4206,7 @@
 #define APP_DOS_VIEW_PLANES_OWN 0x0004
 #define APP_DOS_VIEW_PLANES_TEXT 0x0008
 #define APP_DOS_VIEW_PLANES_STACK_BALANCE 0x0010
+#define APP_DOS_VIEW_PLANES_CGA 0x0020
 
 /* gui.dos_window: a DOS program's picture in a window, and what is left there (ADR-362). */
 #define APP_DOS_WINDOW_FRAMED 0x0001

@@ -125,6 +125,30 @@ static bool set_pages(Vga *card, uint8_t what, uint8_t value)
     return false;
 }
 
+/* In the numbers that a CGA's modes give their colours: the bright ones, and what 0Bh tells apart. */
+#define CGA_BRIGHT 0x10U
+#define CGA_BACKGROUND 0x07U
+#define CGA_BACKGROUND_BRIGHT 0x08U
+#define CGA_COLOURS 3U
+
+void video_colours_cga(Vga *card, uint8_t which, uint8_t value)
+{
+    uint8_t *colours = card->attribute;
+
+    if (which == 0) {
+        colours[0] = (uint8_t) ((value & CGA_BACKGROUND) |
+                                ((value & CGA_BACKGROUND_BRIGHT) != 0 ? CGA_BRIGHT : 0U));
+        colours[VGA_ATTRIBUTE_BORDER] = colours[0];
+    }
+    for (uint32_t colour = 1; colour <= CGA_COLOURS; colour++) {
+        if (which == 0) {
+            colours[colour] = (uint8_t) ((colours[colour] & ~CGA_BRIGHT) | (value & CGA_BRIGHT));
+        } else {
+            colours[colour] = (uint8_t) ((colours[colour] & ~1U) | (value & 1U));
+        }
+    }
+}
+
 bool video_colours_call(Vga *card, Vm *vm, GuestRegs *regs)
 {
     uint8_t al = low_byte(regs->eax);

@@ -412,7 +412,7 @@ static Picture planes_picture(void)
     Picture picture;
 
     host_expect("a picture", picture_shape(&planes_video.card, &picture));
-    host_expect("of planes", picture.from_planes);
+    host_expect("of planes", picture.kind == PictureOfPlanes);
     picture_from_planes(&planes_video.card, planes_memory, &picture);
 
     return picture;
@@ -523,6 +523,82 @@ static void pictures_of_programs(void)
     host_expect_u32("two pixels further", planes_pixel(&picture, 314, 239), 0xA0);
 }
 
+static uint32_t cga_int(uint16_t ax, uint16_t bx, uint16_t cx, uint16_t dx)
+{
+    GuestRegs regs;
+
+    memset(&regs, 0, sizeof(regs));
+    regs.eax = ax;
+    regs.ebx = bx;
+    regs.ecx = cx;
+    regs.edx = dx;
+    host_expect("a service of the CGA's modes", video_call(&planes_video, &planes_vm, &regs));
+
+    return regs.eax;
+}
+
+/* A CGA's modes: pixels at B800h, two bits each or one, the odd rows after the even ones. */
+static void pictures_of_a_cga(void)
+{
+    const uint8_t *cga = &planes_fake.memory[0xB8000U];
+    uint32_t colours[VGA_COLOURS];
+    Picture picture;
+
+    vmhost_fake_start(&planes_vm, &planes_fake, NULL, 0);
+    host_expect("the BIOS laid", bios_start(&planes_vm));
+    host_expect("the screen started", video_start(&planes_video, &planes_vm, &planes_host, NULL));
+    host_expect_u32("4 colours", cga_int(0x0005, 0, 0, 0), 0x30U);
+    host_expect_u32("no text left there", cga[0x3FFFU] | cga[1], 0);
+    host_expect_u32("the guest's own memory at A000h", planes_video.window, VIDEO_WINDOW_OWN);
+    (void) cga_int(0x0C02, 0, 5, 3);
+    host_expect_u32("a pixel of the second odd row", cga[0x2000U + 80U + 1U], 0x20U);
+    (void) cga_int(0x0C83, 0, 5, 3);
+    host_expect_u32("turned", cga_int(0x0D00, 0, 5, 3) & 0xFFU, 1);
+    (void) cga_int(0x0C02, 0, 319, 198);
+    host_expect("a picture", picture_shape(&planes_video.card, &picture));
+    host_expect("a CGA's", picture.kind == PictureOfCga);
+    host_expect_u32("its width", picture.width, 320);
+    host_expect_u32("its height", picture.height, 200);
+    host_expect_u32("two dots a pixel", picture.across, 2);
+    host_expect_u32("two lines", picture.down, 2);
+    picture_from_cga(&planes_video.card, cga, planes_memory, &picture);
+    host_expect_u32("the pixel turned", planes_pixel(&picture, 5, 3), 1);
+    host_expect_u32("one of the last even row", planes_pixel(&picture, 319, 198), 2);
+    host_expect_u32("nothing beside it", planes_pixel(&picture, 318, 198), 0);
+    picture_colours(&planes_video.card, colours);
+    host_expect_u32("bright cyan", colours[1], 0x55FFFFU);
+    host_expect_u32("bright magenta", colours[2], 0xFF55FFU);
+    (void) cga_int(0x0B00, 0x0100, 0, 0);
+    (void) cga_int(0x0B00, 0x0009, 0, 0);
+    picture_colours(&planes_video.card, colours);
+    host_expect_u32("the other three, not bright: green", colours[1], 0x00AA00U);
+    host_expect_u32("brown", colours[3], 0xAA5500U);
+    host_expect_u32("on bright blue", colours[0], 0x5555FFU);
+    planes_out(CRTC, 0x0D, 0x01);
+    picture_from_cga(&planes_video.card, cga, planes_memory, &picture);
+    host_expect_u32("eight pixels further", planes_pixel(&picture, 311, 198), 2);
+
+    host_expect_u32("2 colours", cga_int(0x0006, 0, 0, 0), 0x3FU);
+    (void) cga_int(0x0C01, 0, 639, 199);
+    host_expect_u32("the last pixel", cga[0x3F3FU], 0x01U);
+    host_expect("a picture", picture_shape(&planes_video.card, &picture));
+    host_expect_u32("its width", picture.width, 640);
+    host_expect_u32("a dot a pixel", picture.across, 1);
+    picture_from_cga(&planes_video.card, cga, planes_memory, &picture);
+    host_expect_u32("the last pixel shown", planes_pixel(&picture, 639, 199), 1);
+    picture_colours(&planes_video.card, colours);
+    host_expect_u32("white", colours[1], 0xFFFFFFU);
+
+    host_expect_u32("2 colours in four planes", cga_int(0x0011, 0, 0, 0), 0x20U);
+    planes_out(SEQUENCER, 2, 0x01);
+    host_expect("a byte of the first", cpu_low_write(&planes_vm, 0xA000U, 0, "\x80", 1));
+    planes_memory[0] = 0x80U;
+    picture = planes_picture();
+    host_expect_u32("its first pixel", planes_pixel(&picture, 0, 0), 1);
+    picture_colours(&planes_video.card, colours);
+    host_expect_u32("white by one plane", colours[1], 0xFFFFFFU);
+}
+
 /* A start written is the screen's from the retrace the program sees. */
 static void starts_taken(void)
 {
@@ -554,5 +630,6 @@ void test_vmhost_planes(void)
     pictures_of_16();
     pictures_that_scroll();
     pictures_of_programs();
+    pictures_of_a_cga();
     starts_taken();
 }

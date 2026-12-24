@@ -60,9 +60,14 @@ bool picture_shape(const Vga *card, Picture *picture_out)
 {
     uint32_t dots = (card->crtc[VGA_CRTC_COLUMNS] + 1U) * COLUMN_DOTS;
     uint8_t height = card->crtc[VGA_CRTC_HEIGHT];
-    bool planes = vga_has_planes(card);
+    picture_kind_t kind = PictureThere;
 
-    picture_out->from_planes = false;
+    if (vga_has_planes(card)) {
+        kind = PictureOfPlanes;
+    } else if (vga_has_cga(card)) {
+        kind = PictureOfCga;
+    }
+    picture_out->kind = kind;
     if (card->large.shown) {
         picture_out->width = card->large.width;
         picture_out->height = card->large.height;
@@ -74,8 +79,9 @@ bool picture_shape(const Vga *card, Picture *picture_out)
         picture_out->whole_only = true;
         return true;
     }
-    if (!planes && (!vga_shows_graphics(card) || !pixels_of_256(card) ||
-                    (card->sequencer[VGA_SEQUENCER_MEMORY] & VGA_SEQUENCER_CHAINED) == 0)) {
+    if (kind == PictureThere &&
+        (!vga_shows_graphics(card) || !pixels_of_256(card) ||
+         (card->sequencer[VGA_SEQUENCER_MEMORY] & VGA_SEQUENCER_CHAINED) == 0)) {
         return false;
     }
     picture_out->across = 1;
@@ -86,17 +92,17 @@ bool picture_shape(const Vga *card, Picture *picture_out)
     if ((card->sequencer[VGA_SEQUENCER_CLOCK] & VGA_CLOCK_HALVED) != 0) {
         picture_out->across *= 2U;
     }
-    picture_out->down = (height & HEIGHT_MASK) + 1U;
+    /* A CGA's lines are each a row of their own. */
+    picture_out->down = kind == PictureOfCga ? 1U : (height & HEIGHT_MASK) + 1U;
     if ((height & HEIGHT_TWICE) != 0) {
         picture_out->down *= 2U;
     }
     picture_out->height = vga_lines(card) / picture_out->down;
     picture_out->whole_only = false;
-    if (planes) {
+    if (kind != PictureThere) {
         picture_out->start = MADE_AT;
         picture_out->pitch = picture_out->width;
         picture_out->wrap = VGA_CARD_MEMORY;
-        picture_out->from_planes = true;
         return picture_out->height != 0 &&
                picture_out->width * picture_out->height <= MADE_MAX;
     }
@@ -153,6 +159,16 @@ static void row_of_256(const uint8_t *memory, uint32_t at, uint32_t unit, uint32
     }
 }
 
+/* How many bytes further each place that the CRTC counts is. */
+static uint32_t place_size(const Vga *card)
+{
+    if ((card->crtc[VGA_CRTC_UNDERLINE] & VGA_UNDERLINE_BY_FOUR) != 0) {
+        return 4;
+    }
+
+    return (card->crtc[VGA_CRTC_MODE] & VGA_CRTC_MODE_BY_ONE) != 0 ? 1U : 2U;
+}
+
 /*
  * The rows from the start the CRTC has, and from the memory's beginning past
  * the line it compares with, which is how a game keeps its status line still
@@ -167,15 +183,10 @@ void picture_from_planes(const Vga *card, uint8_t *memory, const Picture *pictur
     uint32_t count = picture->width / each;
     uint32_t pan = card->attribute[VGA_ATTRIBUTE_PAN] & PAN_MASK;
     uint32_t compare = card->crtc[VGA_CRTC_COMPARE];
-    uint32_t unit = 2;
+    uint32_t unit = place_size(card);
     uint8_t *out = &memory[picture->start];
     bool split = false;
 
-    if ((card->crtc[VGA_CRTC_UNDERLINE] & VGA_UNDERLINE_BY_FOUR) != 0) {
-        unit = 4;
-    } else if ((card->crtc[VGA_CRTC_MODE] & VGA_CRTC_MODE_BY_ONE) != 0) {
-        unit = 1;
-    }
     if ((card->crtc[VGA_CRTC_OVERFLOW] & VGA_OVERFLOW_COMPARE) != 0) {
         compare |= 0x100U;
     }
@@ -207,6 +218,35 @@ void picture_from_planes(const Vga *card, uint8_t *memory, const Picture *pictur
             out[pixel] = ((const uint8_t *) row)[pan + pixel];
         }
         at += card->crtc[VGA_CRTC_PITCH] * 2U * unit;
+    }
+}
+
+/* A CGA's odd rows, and where they are when the CRTC finds them by their line's lowest bit. */
+#define CGA_ODD_ROWS 0x2000U
+
+void picture_from_cga(const Vga *card, const uint8_t *cga, uint8_t *memory, const Picture *picture)
+{
+    uint32_t bits = (card->graphics[VGA_GRAPHICS_MODE] & VGA_GRAPHICS_TWO_BITS) != 0 ? 2U : 1U;
+    uint32_t lines = (card->crtc[VGA_CRTC_HEIGHT] & HEIGHT_MASK) + 1U;
+    uint32_t unit = place_size(card);
+    uint32_t start = (((uint32_t) card->crtc[VGA_CRTC_START_HIGH] << 8) |
+                      card->crtc[VGA_CRTC_START_LOW]) *
+                     unit;
+    uint8_t *out = &memory[picture->start];
+
+    for (uint32_t row = 0; row < picture->height; row++, out += picture->pitch) {
+        uint32_t line = row % lines;
+        uint32_t at = start + row / lines * card->crtc[VGA_CRTC_PITCH] * 2U * unit;
+
+        if ((card->crtc[VGA_CRTC_MODE] & VGA_CRTC_MODE_WHOLE) == 0) {
+            at = (at & ~CGA_ODD_ROWS) | ((line & 1U) != 0 ? CGA_ODD_ROWS : 0U);
+        }
+        for (uint32_t pixel = 0; pixel < picture->width; pixel++) {
+            uint32_t bit = pixel * bits;
+            uint8_t byte = cga[(at + bit / 8U) % PICTURE_CGA_SIZE];
+
+            out[pixel] = (uint8_t) ((byte >> (8U - bits - bit % 8U)) & ((1U << bits) - 1U));
+        }
     }
 }
 

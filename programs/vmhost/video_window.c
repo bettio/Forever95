@@ -74,7 +74,8 @@ void video_window_follow(Video *video)
 {
     uint32_t plane;
 
-    if (!vga_shows_graphics(&video->card) || video_memory(video) == NULL) {
+    if (!vga_shows_graphics(&video->card) || video_memory(video) == NULL ||
+        vga_has_cga(&video->card)) {
         (void) video_window_at(video, VIDEO_WINDOW_OWN);
     } else if (!vga_has_planes(&video->card)) {
         (void) video_window_at(video, 0);
