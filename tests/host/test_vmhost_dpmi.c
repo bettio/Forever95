@@ -673,7 +673,7 @@ static void test_dpmi_machine(void)
     dpmi_time = DPMI_CLOCK_START;
     host_expect("the BIOS", bios_start(&vm));
     host_expect("the machine", machine_start(&machine, &vm, &regs, &dpmi_clock, 1000));
-    mouse_start(&mouse);
+    mouse_start(&mouse, &vm);
     regs.eax = 0x000C;
     regs.ecx = 0x001F;
     regs.es = DPMI_HANDLER_SEGMENT;

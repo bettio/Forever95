@@ -26,6 +26,13 @@ extern "C" {
 #define VGA_ATTRIBUTE_REGISTERS 0x15U
 #define VGA_COLOURS 256U
 
+/* The sequencer's: its clock, with a bit that turns the picture off; how memory is laid out. */
+#define VGA_SEQUENCER_CLOCK 0x01U
+#define VGA_CLOCK_PICTURE_OFF 0x20U
+#define VGA_SEQUENCER_MEMORY 0x04U
+/* In it: four pixels of 256 colours, one in each plane, are four bytes one after another. */
+#define VGA_SEQUENCER_CHAINED 0x08U
+
 /* The CRTC's: the last column shown; bits 8 and 9 of the counts of lines; a cell's last line. */
 #define VGA_CRTC_COLUMNS 0x01U
 #define VGA_CRTC_TOTAL 0x06U
@@ -44,17 +51,26 @@ extern "C" {
 /* How far the next row starts, in units of two addresses. */
 #define VGA_CRTC_PITCH 0x13U
 
-/* The graphics controller's memory map, and its bit that says that the card shows no text. */
+/* The graphics controller's mode, and its bit for pixels of 256 colours. */
+#define VGA_GRAPHICS_MODE 0x05U
+#define VGA_GRAPHICS_256 0x40U
+/* Its memory map, and the bit there that says that the card shows no text. */
 #define VGA_GRAPHICS_MEMORY 0x06U
 #define VGA_MEMORY_GRAPHICS 0x01U
 
+/* 3C0h's bit beside a register's index: the picture is shown. */
+#define VGA_ATTRIBUTE_SHOWN 0x20U
 /* The attribute controller's, after its sixteen colours. */
 #define VGA_ATTRIBUTE_COLOURS 0x10U
 #define VGA_ATTRIBUTE_MODE 0x10U
 #define VGA_ATTRIBUTE_BORDER 0x11U
 #define VGA_ATTRIBUTE_PAGE 0x14U
-/* In its mode: blinking, not bright, backgrounds; pages of 16 colours of the DAC's, not of 64. */
+/*
+ * In its mode: blinking, not bright, backgrounds; two dots a pixel, as one of 256 colours
+ * takes; pages of 16 colours of the DAC's, not of 64.
+ */
 #define VGA_MODE_BLINK 0x08U
+#define VGA_MODE_TWO_DOTS 0x40U
 #define VGA_MODE_PAGES_OF_16 0x80U
 
 /* A colour as the DAC keeps it, six bits each. */
@@ -101,6 +117,9 @@ void vga_start(Vga *card, uint32_t (*counts)(void *context), void *context);
 
 /** @brief Whether the card shows a picture, not text */
 bool vga_shows_graphics(const Vga *card);
+
+/** @brief Whether it shows anything: a program turns the screen off, and on again, by its registers */
+bool vga_shows_anything(const Vga *card);
 
 /** @brief How many lines of the screen the card shows, a line shown twice counted twice */
 uint32_t vga_lines(const Vga *card);

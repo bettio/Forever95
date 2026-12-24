@@ -400,6 +400,17 @@ static void clear_screen(Vm *vm)
     }
 }
 
+/* What the guest finds at A000h: the card's memory in a mode of pixels, its own in one of text. */
+static void open_window(Video *video, bool graphics)
+{
+    if (graphics && video->memory == NULL) {
+        video->memory = video->host->memory(video->context, VIDEO_CARD_MEMORY);
+    }
+    if (video->memory != NULL) {
+        (void) video->host->window(video->context, graphics ? 0U : VIDEO_WINDOW_OWN);
+    }
+}
+
 /* 00h, its answer in AL. */
 static bool set_mode(Video *video, Vm *vm, uint8_t asked, uint8_t *answer_out)
 {
@@ -421,6 +432,7 @@ static bool set_mode(Video *video, Vm *vm, uint8_t asked, uint8_t *answer_out)
     set16(vm, DATA_HEIGHT, mode->height);
     set8(vm, DATA_CONTROL, (uint8_t) ((data8(vm, DATA_CONTROL) & ~KEEP) | (asked & KEEP)));
     video_mode_load(mode, &video->card);
+    open_window(video, mode->graphics);
     crtc_page(video, vm);
     if ((asked & KEEP) == 0) {
         clear_screen(vm);
@@ -562,11 +574,14 @@ static bool pixel(Vm *vm, GuestRegs *regs, bool write)
     return true;
 }
 
-bool video_start(Video *video, Vm *vm, uint32_t (*counts)(void *context), void *context)
+bool video_start(Video *video, Vm *vm, const VideoHost *host, void *context)
 {
     uint16_t shape = data16(vm, DATA_SHAPE);
 
-    vga_start(&video->card, counts, context);
+    video->host = host;
+    video->context = context;
+    video->memory = NULL;
+    vga_start(&video->card, host->counts, context);
     video_mode_load(video_mode(data8(vm, DATA_MODE)), &video->card);
     video->card.crtc[VGA_CRTC_CURSOR_START] = (uint8_t) (shape >> 8);
     video->card.crtc[VGA_CRTC_CURSOR_END] = (uint8_t) (shape & 0xFFU);

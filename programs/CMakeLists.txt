@@ -98,6 +98,7 @@ forever95_build_program(
             dos_memory.c dos_process.c pc.c machine.c bios.c video.c vga.c video_modes.c
             video_colours.c screen.c keyboard.c chario.c
             multiplex.c longnames.c long_os.c mouse.c xms.c appsinf.c pif.c settings.c
+            picture.c viewer.c
             segments.c protected.c decode16.c ldt.c dpmi.c dpmi_levels.c dpmi_interrupts.c
             dpmi_faults.c dpmi_real.c dpmi_segments.c dpmi_memory.c dpmi_calls.c dpmi_dos.c
             dpmi_exec.c dosfault.c dosfault_text.c
@@ -115,6 +116,9 @@ forever95_build_program(
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/vga.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/video_modes.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/video_colours.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/picture.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/viewer.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/include/dos_view.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/dos_os.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/v86.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/screen.h"
@@ -749,12 +753,31 @@ forever95_build_program(
     NAME CONSOLE.EXE
     DIRECTORY console
     SOURCES console.c view.c render.c keys.c menu.c toolbar.c fonts.c font_list.c boxes.c
+            ../views/held_keys.c
     IMPORTS kernel32.def user32.def gdi32.def
-    HEADERS "${console_glyphs}"
+    HEADERS "${console_glyphs}" "${CMAKE_CURRENT_SOURCE_DIR}/views/held_keys.h"
     RESOURCES "${console_resources}"
     RESOURCE_INPUTS "${console_icon}" "${console_toolbar}"
     OUT_VARIABLE program)
 set(FOREVER95_CONSOLE_PROGRAM "${program}" PARENT_SCOPE)
+
+# DOSVIEW.EXE, the pictures a DOS program draws (ADR-360): DOSHOST.EXE starts
+# it from C: when its program first asks for a mode of pixels. Its icon is the
+# console window's, which it stands for.
+set(dosview_resources "${CMAKE_CURRENT_BINARY_DIR}/dosview/dosview.rc")
+forever95_write_if_changed("${dosview_resources}" "1 ICON \"${console_icon}\"\n")
+forever95_build_program(
+    NAME DOSVIEW.EXE
+    DIRECTORY dosview
+    SOURCES dosview.c picture.c screen.c ../views/held_keys.c
+    IMPORTS kernel32.def user32.def gdi32.def
+    HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/dosview/dosview.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/include/dos_view.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/views/held_keys.h"
+    RESOURCES "${dosview_resources}"
+    RESOURCE_INPUTS "${console_icon}"
+    OUT_VARIABLE dosview_program)
+set(FOREVER95_DOSVIEW_PROGRAM "${dosview_program}" PARENT_SCOPE)
 
 # SHELL.EXE, the optional shell: a taskbar with a Start menu, a button for
 # each program's window and a clock (ADR-186). Only the images that name it

@@ -1667,4 +1667,20 @@ __declspec(dllimport) int WINAPI WideCharToMultiByte(UINT CodePage, DWORD dwFlag
                                                      int cbMultiByte, const char *lpDefaultChar,
                                                      BOOL *lpUsedDefaultChar);
 
+/* Memory two of our programs share, and what DOSVIEW.EXE shows of it. */
+#define FILE_MAP_WRITE 0x0002UL
+#define FILE_MAP_READ 0x0004UL
+#define STARTF_FORCEOFFFEEDBACK 0x00000080
+#define SYNCHRONIZE 0x00100000UL
+__declspec(dllimport) HANDLE WINAPI CreateFileMappingA(HANDLE hFile, void *lpFileMappingAttributes,
+                                                       DWORD flProtect, DWORD dwMaximumSizeHigh,
+                                                       DWORD dwMaximumSizeLow, const char *lpName);
+__declspec(dllimport) HANDLE WINAPI OpenFileMappingA(DWORD dwDesiredAccess, BOOL bInheritHandle,
+                                                     const char *lpName);
+__declspec(dllimport) void *WINAPI MapViewOfFile(HANDLE hFileMappingObject, DWORD dwDesiredAccess,
+                                                 DWORD dwFileOffsetHigh, DWORD dwFileOffsetLow,
+                                                 DWORD dwNumberOfBytesToMap);
+__declspec(dllimport) HANDLE WINAPI OpenProcess(DWORD dwDesiredAccess, BOOL bInheritHandle,
+                                                DWORD dwProcessId);
+
 #endif /* _WIN32_H_ */

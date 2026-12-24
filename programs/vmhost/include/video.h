@@ -28,9 +28,32 @@ extern "C" {
 /* Bit 5 of the cursor's start register: no cursor shown. */
 #define VIDEO_CURSOR_OFF 0x20U
 
+/* The memory a VGA has. */
+#define VIDEO_CARD_MEMORY 0x40000U
+/* What VideoHost's window takes for the guest's own memory. */
+#define VIDEO_WINDOW_OWN 0xFFFFFFFFU
+
+/* What the card needs of the host. */
+typedef struct
+{
+    /* The timer, 1193182 counts a second, for the retrace. */
+    uint32_t (*counts)(void *context);
+    /*
+     * Memory for pictures, @p size bytes of zeroes, asked for when the first
+     * one is to be drawn. NULL where there is none to have: the pixels are
+     * then in the guest's own memory at A000h, where nobody sees them.
+     */
+    uint8_t *(*memory)(void *context, uint32_t size);
+    /* The 64 KB at A000h are that memory's from @p offset on. */
+    bool (*window)(void *context, uint32_t offset);
+} VideoHost;
+
 typedef struct
 {
     Vga card;
+    const VideoHost *host;
+    void *context;
+    uint8_t *memory;
 } Video;
 
 /* The text the card shows, as the CRTC's registers have it, whoever wrote them. */
@@ -48,10 +71,8 @@ typedef struct
 /**
  * @brief The screen as a program finds it at its start: mode 3, the cursor's
  *        shape and place from the data area bios_start laid
- *
- * @param counts the host's timer, 1193182 counts a second, for the retrace
  */
-bool video_start(Video *video, Vm *vm, uint32_t (*counts)(void *context), void *context);
+bool video_start(Video *video, Vm *vm, const VideoHost *host, void *context);
 
 /**
  * @brief INT 10h, answered in @p regs

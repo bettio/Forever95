@@ -1,0 +1,5 @@
+LIBRARY GDI32.dll
+EXPORTS
+GetStockObject@4
+SetStretchBltMode@8
+StretchDIBits@52

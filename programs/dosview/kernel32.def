@@ -1,0 +1,14 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+ExitProcess@4
+GetCommandLineA@0
+GetModuleHandleA@4
+MapViewOfFile@20
+OpenFileMappingA@12
+OpenProcess@12
+VirtualAlloc@16
+VirtualFree@12
+WaitForSingleObject@8
+lstrcatA@8
+lstrcpyA@8
+lstrlenA@4

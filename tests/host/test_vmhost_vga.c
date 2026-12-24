@@ -36,6 +36,17 @@ static uint32_t counts(void *context)
     return timer;
 }
 
+/* No memory of the card's own: its pixels are the guest's, where these checks read them. */
+static uint8_t *no_memory(void *context, uint32_t size)
+{
+    (void) context;
+    (void) size;
+
+    return NULL;
+}
+
+static const VideoHost video_host = {counts, no_memory, NULL};
+
 static bool int10(uint16_t ax, uint16_t bx, uint16_t cx, uint16_t dx, GuestRegs *regs)
 {
     memset(regs, 0, sizeof(*regs));
@@ -55,7 +66,7 @@ static void start(uint8_t mode)
     timer = 0;
     vmhost_fake_start(&vm, &fake, NULL, 0);
     host_expect("the BIOS laid", bios_start(&vm));
-    host_expect("the screen started", video_start(&video, &vm, counts, NULL));
+    host_expect("the screen started", video_start(&video, &vm, &video_host, NULL));
     host_expect("the mode set", int10(mode, 0, 0, 0, &regs));
 }
 

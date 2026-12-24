@@ -1,0 +1,4 @@
+=DRAW13:mouse|ax=FFFF
+=DRAW13:pointer|x=400|y=120|buttons=1|typed=4D
+=DRAW13:text
+=DRAW13:END|verdict=0

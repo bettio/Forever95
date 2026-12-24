@@ -4124,6 +4124,18 @@
 #define APP_DOS_ROWS_ENDED 0x0008
 #define APP_DOS_ROWS_STACK_BALANCE 0x0010
 
+/* gui.dos_view: a DOS program's picture on the whole screen (ADR-360). */
+#define APP_DOS_VIEW_SHOWN 0x0001
+#define APP_DOS_VIEW_DRAWN 0x0002
+#define APP_DOS_VIEW_CONSOLE 0x0004
+#define APP_DOS_VIEW_COLOURS 0x0008
+#define APP_DOS_VIEW_MOVED 0x0010
+#define APP_DOS_VIEW_MOUSE 0x0020
+#define APP_DOS_VIEW_AWAY 0x0040
+#define APP_DOS_VIEW_TEXT 0x0080
+#define APP_DOS_VIEW_ENDED 0x0100
+#define APP_DOS_VIEW_STACK_BALANCE 0x0200
+
 /* k32.dos_endings: what a DOS program left on its screen, each ended with its code (ADR-320). */
 #define APP_DOS_ENDINGS_RAN 0x0001
 

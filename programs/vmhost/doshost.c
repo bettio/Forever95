@@ -55,6 +55,7 @@
 #include "screen.h"
 #include "settings.h"
 #include "video.h"
+#include "viewer.h"
 #include "v86.h"
 #include "xms.h"
 
@@ -152,6 +153,7 @@ typedef struct
     DosMouse mouse;
     DosXms xms;
     Dpmi dpmi;
+    Viewer viewer;
 } DosHost;
 
 /* Statics, so they start zeroed with no C runtime to zero them, and stay off the stack. */
@@ -200,6 +202,8 @@ static BOOL own_console;
 static BOOL own_window;
 /* Whether there is such a window on the screen, which is told how its program does. */
 static BOOL shown_window;
+/* Whether the console the program is in has a window, whoever's it is. */
+static BOOL console_window;
 /*
  * What its own console's window is titled while the program runs: the title
  * it started with, then 168Eh's two as the window shows them.
@@ -706,6 +710,32 @@ static uint32_t clock_counts(void *context)
     return count[0];
 }
 
+/* The card's memory, which another program shows (ADR-360). */
+static uint8_t *card_memory(void *context, uint32_t size)
+{
+    DosHost *own = context;
+
+    return viewer_memory(&own->viewer, size);
+}
+
+static bool card_window(void *context, uint32_t offset)
+{
+    DosHost *own = context;
+
+    return viewer_window(&own->viewer, offset);
+}
+
+static const VideoHost video_host = {clock_counts, card_memory, card_window};
+
+/* The picture the card shows by now, or that it shows none, to the program that shows it. */
+static void show_picture(void)
+{
+    Picture picture;
+
+    viewer_show(&host.viewer, picture_shape(&host.video.card, &picture) ? &picture : NULL,
+                &host.video.card, console_window);
+}
+
 static uint32_t clock_now(void *context)
 {
     (void) context;
@@ -733,6 +763,7 @@ static void clock_flush(void *context)
 {
     (void) context;
     screen_flush(&host.screen, &vm, &host.video);
+    show_picture();
     if (own_console && closing_shown != host.multiplex.close_asked) {
         show_title();
     }
@@ -893,32 +924,64 @@ static void give_key(const INPUT_RECORD *record)
                        (key->dwControlKeyState & ENHANCED_KEY) != 0, key->bKeyDown != FALSE);
 }
 
-static void clock_keys(void *context, uint32_t now)
+static uint16_t buttons_of(const MOUSE_EVENT_RECORD *pointer)
+{
+    return (uint16_t) (((pointer->dwButtonState & FROM_LEFT_1ST_BUTTON_PRESSED) != 0 ? MOUSE_LEFT
+                                                                                      : 0U) |
+                       ((pointer->dwButtonState & RIGHTMOST_BUTTON_PRESSED) != 0 ? MOUSE_RIGHT
+                                                                                  : 0U));
+}
+
+/* What the console's window gives: keys, and the cell the pointer is in. */
+static void take_console_records(void)
 {
     INPUT_RECORD got[8];
+    unsigned long block[3] = {(unsigned long) keyboard_input, (unsigned long) got,
+                              sizeof(got) / sizeof(got[0])};
+    unsigned long count = raw_call(SYSCALL_CONSOLE_RAW_READ, (unsigned long) block, 0);
 
+    for (unsigned long at = 0; at < count; at++) {
+        if (got[at].EventType == MOUSE_EVENT) {
+            const MOUSE_EVENT_RECORD *pointer = &got[at].Event.MouseEvent;
+
+            mouse_record(&host.mouse, (uint16_t) pointer->dwMousePosition.X,
+                         (uint16_t) pointer->dwMousePosition.Y, buttons_of(pointer));
+        } else {
+            give_key(&got[at]);
+        }
+    }
+}
+
+/* What the picture's window gives: keys, and how far the mouse went. */
+static void take_viewer_records(void)
+{
+    INPUT_RECORD record;
+
+    while (viewer_record(&host.viewer, &record)) {
+        if (record.EventType == MOUSE_EVENT) {
+            const MOUSE_EVENT_RECORD *pointer = &record.Event.MouseEvent;
+
+            mouse_moved(&host.mouse, &vm, pointer->dwMousePosition.X, pointer->dwMousePosition.Y,
+                        buttons_of(pointer));
+        } else {
+            give_key(&record);
+        }
+    }
+}
+
+static void clock_keys(void *context, uint32_t now)
+{
     (void) context;
-    if (keys_raw && now - raw_polled >= RAW_POLL) {
-        unsigned long block[3] = {(unsigned long) keyboard_input, (unsigned long) got,
-                                  sizeof(got) / sizeof(got[0])};
-        unsigned long count = raw_call(SYSCALL_CONSOLE_RAW_READ, (unsigned long) block, 0);
-
+    if (now - raw_polled >= RAW_POLL) {
         raw_polled = now;
-        for (unsigned long at = 0; at < count; at++) {
-            if (got[at].EventType == MOUSE_EVENT) {
-                const MOUSE_EVENT_RECORD *pointer = &got[at].Event.MouseEvent;
-
-                mouse_record(&host.mouse, (uint16_t) pointer->dwMousePosition.X,
-                             (uint16_t) pointer->dwMousePosition.Y,
-                             (uint16_t) (((pointer->dwButtonState & FROM_LEFT_1ST_BUTTON_PRESSED) != 0
-                                              ? MOUSE_LEFT
-                                              : 0U) |
-                                         ((pointer->dwButtonState & RIGHTMOST_BUTTON_PRESSED) != 0
-                                              ? MOUSE_RIGHT
-                                              : 0U)));
-            } else {
-                give_key(&got[at]);
-            }
+        show_picture();
+        if (keys_raw) {
+            take_console_records();
+        }
+        take_viewer_records();
+        /* The picture's window was all there was to see of the program: gone, it is closed. */
+        if (viewer_gone(&host.viewer)) {
+            ExitProcess(ENDED_AT_CLOSE);
         }
     }
     if (!typing && typed_next < typed_count && (int32_t) (now - typing_by) >= 0) {
@@ -1198,9 +1261,9 @@ static void show_title(void)
     if (closing_shown) {
         lstrcpyA(state_title, CLOSING);
         lstrcatA(state_title, shown_title);
-        SetConsoleTitleA(state_title);
+        viewer_title(&host.viewer, state_title);
     } else {
-        SetConsoleTitleA(shown_title);
+        viewer_title(&host.viewer, shown_title);
     }
 }
 
@@ -1571,7 +1634,7 @@ void mainCRTStartup(void)
     }
     lstrcpynA(shown_title, primary ? window_title : path, sizeof(shown_title));
     if (own) {
-        SetConsoleTitleA(shown_title);
+        viewer_title(&host.viewer, shown_title);
     }
     given.image = (const uint8_t *) program.address;
     given.image_size = program.size;
@@ -1629,16 +1692,17 @@ void mainCRTStartup(void)
                                  FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0);
     keys_take(TRUE);
     /* A window made for the program asks this host before it closes: it is told how to. */
-    shown_window = primary && (origin & ORIGIN_WINDOW) != 0;
+    console_window = (origin & ORIGIN_WINDOW) != 0;
+    shown_window = primary && console_window;
     if (shown_window) {
         hear_close();
         tell_window(running_word());
     }
-    if (!video_start(&host.video, &vm, clock_counts, NULL) || !dpmi_lay(&vm) ||
+    if (!video_start(&host.video, &vm, &video_host, &host) || !dpmi_lay(&vm) ||
         !machine_start(&host.machine, &vm, &loaded.regs, &machine_clock, ticks_now())) {
         ExitProcess(EXIT_NO_MEGABYTE);
     }
-    mouse_start(&host.mouse);
+    mouse_start(&host.mouse, &vm);
     host.machine.mouse = &host.mouse;
     xms_start(&host.xms, pif || primary ? settings.xms_kilobytes : XMS_NO_LIMIT);
     host.machine.xms = &host.xms;
@@ -1656,7 +1720,8 @@ void mainCRTStartup(void)
         ExitProcess(EXIT_NOT_RUN);
     }
     if (dos.faulted) {
-        end_by_exception(&loaded.regs, console, (origin & ORIGIN_WINDOW) != 0);
+        viewer_end(&host.viewer, FALSE);
+        end_by_exception(&loaded.regs, console, console_window);
     }
     /*
      * The window stays for what is on the screen. Windows 95 closes a finished
@@ -1664,11 +1729,14 @@ void mainCRTStartup(void)
      * as a program that never wrote does, and when the program's settings ask
      * for the close (D2DRAW's endings; APPS.INF's Enable=cwe). A program that
      * ends while a close it took still waits leaves none either, whether it
-     * said it would end or never answered (D1CLOSE, D2CLOSE).
+     * said it would end or never answered (D1CLOSE, D2CLOSE). Nor does one
+     * that ends with its picture on the whole screen (D3).
      */
     if (shown_window && !settings.close_on_exit && !screen_blank(&host.screen) &&
-        !host.multiplex.close_asked) {
+        !host.multiplex.close_asked && !vga_shows_graphics(&host.video.card)) {
+        viewer_end(&host.viewer, FALSE);
         linger(dos.exit_code);
     }
+    viewer_end(&host.viewer, own);
     ExitProcess(dos.exit_code);
 }

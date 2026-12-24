@@ -29,27 +29,14 @@
  * kept by the window while one is down, and let go when the focus goes.
  */
 #include "console_host.h"
+#include "held_keys.h"
 #include "view.h"
 
 #define SYSCALL_CONSOLE_KEY 0xF00EUL
 #define SYSCALL_CONSOLE_RAW_KEY 0xF02FUL
 
-#define SCAN_MASK 0x7FU
-#define SCAN_SHIFT 16
-#define EXTENDED_BIT (1UL << 24)
-#define SCAN_LEFT_SHIFT 0x2AU
-#define SCAN_RIGHT_SHIFT 0x36U
-#define SCAN_CTRL 0x1DU
-#define SCAN_ALT 0x38U
-
 /* The console's input, which names the console to the kernel. */
 static HANDLE console_input;
-
-/* The keys the DOS host was given down and not yet up, by extension and scan code. */
-static BYTE held[2][SCAN_MASK + 1U];
-
-/* The virtual key each of those was, for its release. */
-static BYTE held_key[2][SCAN_MASK + 1U];
 
 /* The pointer's cell and buttons as the DOS host was last given them. */
 static int pointer_column = -1;
@@ -100,55 +87,6 @@ static BOOL offer(const INPUT_RECORD *record)
     return taken != 0;
 }
 
-static DWORD control_state(BOOL extended)
-{
-    DWORD state = extended ? ENHANCED_KEY : 0;
-
-    if (held[0][SCAN_LEFT_SHIFT] || held[0][SCAN_RIGHT_SHIFT]) {
-        state |= SHIFT_PRESSED;
-    }
-    if (held[0][SCAN_CTRL]) {
-        state |= LEFT_CTRL_PRESSED;
-    }
-    if (held[1][SCAN_CTRL]) {
-        state |= RIGHT_CTRL_PRESSED;
-    }
-    if (held[0][SCAN_ALT]) {
-        state |= LEFT_ALT_PRESSED;
-    }
-    if (held[1][SCAN_ALT]) {
-        state |= RIGHT_ALT_PRESSED;
-    }
-    if ((GetKeyState(VK_NUMLOCK) & 1) != 0) {
-        state |= NUMLOCK_ON;
-    }
-    if ((GetKeyState(VK_SCROLL) & 1) != 0) {
-        state |= SCROLLLOCK_ON;
-    }
-    if ((GetKeyState(VK_CAPITAL) & 1) != 0) {
-        state |= CAPSLOCK_ON;
-    }
-
-    return state;
-}
-
-static BOOL give(WORD key, UINT scan, BOOL extended, BOOL down)
-{
-    INPUT_RECORD record;
-
-    held[extended ? 1 : 0][scan] = (BYTE) down;
-    held_key[extended ? 1 : 0][scan] = (BYTE) (down ? key : 0);
-    record.EventType = KEY_EVENT;
-    record.Event.KeyEvent.bKeyDown = down;
-    record.Event.KeyEvent.wRepeatCount = 1;
-    record.Event.KeyEvent.wVirtualKeyCode = key;
-    record.Event.KeyEvent.wVirtualScanCode = (WORD) scan;
-    record.Event.KeyEvent.uChar.UnicodeChar = 0;
-    record.Event.KeyEvent.dwControlKeyState = control_state(extended);
-
-    return offer(&record);
-}
-
 static BOOL give_pointer(int column, int row, DWORD buttons, DWORD flags)
 {
     INPUT_RECORD record;
@@ -157,7 +95,7 @@ static BOOL give_pointer(int column, int row, DWORD buttons, DWORD flags)
     record.Event.MouseEvent.dwMousePosition.X = (SHORT) column;
     record.Event.MouseEvent.dwMousePosition.Y = (SHORT) row;
     record.Event.MouseEvent.dwButtonState = buttons;
-    record.Event.MouseEvent.dwControlKeyState = control_state(FALSE);
+    record.Event.MouseEvent.dwControlKeyState = held_keys_state(FALSE);
     record.Event.MouseEvent.dwEventFlags = flags;
     pointer_column = column;
     pointer_row = row;
@@ -169,13 +107,7 @@ static BOOL give_pointer(int column, int row, DWORD buttons, DWORD flags)
 /* Every key and button the DOS host holds down, let go. */
 void keys_release(void)
 {
-    for (UINT side = 0; side < 2; side++) {
-        for (UINT scan = 0; scan <= SCAN_MASK; scan++) {
-            if (held[side][scan]) {
-                (void) give(held_key[side][scan], scan, side != 0, FALSE);
-            }
-        }
-    }
+    held_keys_release(offer);
     if (pointer_buttons != 0) {
         ReleaseCapture();
         (void) give_pointer(pointer_column, pointer_row, 0, 0);
@@ -241,10 +173,6 @@ typedef enum
 
 static raw_key_t raw_key(const MSG *message)
 {
-    BOOL down = message->message == WM_KEYDOWN || message->message == WM_SYSKEYDOWN;
-    UINT scan = (UINT) ((message->lParam >> SCAN_SHIFT) & SCAN_MASK);
-    BOOL extended = (message->lParam & EXTENDED_BIT) != 0;
-
     if (!offer(0)) {
         return KeyNotRaw;
     }
@@ -252,11 +180,7 @@ static raw_key_t raw_key(const MSG *message)
         keys_release();
         return KeyRawWindows;
     }
-    /* A release of a key the host was never given, or was given up already, is not its. */
-    if (!down && !held[extended ? 1 : 0][scan]) {
-        return KeyRawTaken;
-    }
-    (void) give((WORD) message->wParam, scan, extended, down);
+    held_keys_give(message, offer);
 
     return KeyRawTaken;
 }

@@ -33,9 +33,8 @@
 /* Read, the input status 1; written, the feature control. */
 #define PORT_STATUS 0x3DAU
 
-/* 3C0h's index, and the bit beside it that shows the picture. */
+/* 3C0h's index. */
 #define ATTRIBUTE_INDEX 0x1FU
-#define ATTRIBUTE_SHOWN 0x20U
 #define ATTRIBUTE_INDEX_BITS 0x3FU
 #define SEQUENCER_INDEX 0x07U
 #define GRAPHICS_INDEX 0x0FU
@@ -89,7 +88,7 @@ void vga_start(Vga *card, uint32_t (*counts)(void *context), void *context)
     card->sequencer_index = 0;
     card->crtc_index = 0;
     card->graphics_index = 0;
-    card->attribute_index = ATTRIBUTE_SHOWN;
+    card->attribute_index = VGA_ATTRIBUTE_SHOWN;
     card->attribute_data = false;
     card->colour_mask = 0xFFU;
     card->colour_index = 0;
@@ -105,6 +104,12 @@ void vga_start(Vga *card, uint32_t (*counts)(void *context), void *context)
 bool vga_shows_graphics(const Vga *card)
 {
     return (card->graphics[VGA_GRAPHICS_MEMORY] & VGA_MEMORY_GRAPHICS) != 0;
+}
+
+bool vga_shows_anything(const Vga *card)
+{
+    return (card->attribute_index & VGA_ATTRIBUTE_SHOWN) != 0 &&
+           (card->sequencer[VGA_SEQUENCER_CLOCK] & VGA_CLOCK_PICTURE_OFF) == 0;
 }
 
 /* A count of lines whose bits 8 and 9 are the overflow register's. */

@@ -8,11 +8,12 @@
 #define _VMHOST_MOUSE_H_
 
 /*
- * The mouse's driver, INT 33h, as Windows 95's DOS box answers it in a window
- * (D1MOU; ADR-316): positions in cells of 8 by 8 on a plane of 640 by 200,
- * mickeys by 000Fh's ratio, no cursor drawn into video memory, and an event
- * handler called through the ROM at most once a tick. Pure: guest memory only
- * through the CPU interface.
+ * The mouse's driver, INT 33h, as Windows 95's DOS box answers it: in a window
+ * (D1MOU; ADR-316) positions in cells of 8 by 8 on a plane of 640 by 200,
+ * mickeys by 000Fh's ratio, and an event handler called through the ROM at
+ * most once a tick; in a mode of pixels, on the whole screen (D3MOU; ADR-360),
+ * a plane of the mode's own, pixel by pixel, and ranges that hold the pointer.
+ * No cursor is drawn. Pure: guest memory only through the CPU interface.
  */
 
 #include <stdbool.h>
@@ -31,9 +32,21 @@ extern "C" {
 
 typedef struct
 {
-    /* The plane's height: 8 for each row of text there was at the last reset. */
+    /* The BIOS's mode the plane is for, and whether it is one of pixels. */
+    uint8_t mode;
+    bool pixels;
+    /*
+     * The plane: 640 wide, 8 high for each row of text there was at the last
+     * reset, or the mode's own; and how far apart its places are across, 2
+     * where the screen's pixels are.
+     */
+    int16_t width;
     int16_t height;
-    /* The pointer on the plane, 640 wide, at its cell's corner, and its buttons. */
+    int16_t step;
+    /* What is left of the mickeys that made no whole place, in 1/ratio of one. */
+    int16_t rest_x;
+    int16_t rest_y;
+    /* The pointer on the plane, at its cell's corner in text, and its buttons. */
     int16_t x;
     int16_t y;
     uint16_t buttons;
@@ -54,7 +67,10 @@ typedef struct
     uint16_t ratio_y;
     /* 001Ah's sensitivities and threshold, which 001Bh gives back. */
     uint16_t speeds[3];
-    /* 0007h's and 0008h's ranges, kept: in a window they do not hold the pointer (D1MOU). */
+    /*
+     * 0007h's and 0008h's ranges, which hold the pointer in a mode of pixels
+     * (D3MOU), and in a window are kept alone (D1MOU).
+     */
     int16_t range[4];
     /* 0001h's and 0002h's count: 0 shown, below hidden. Nothing is drawn. */
     int16_t shown;
@@ -67,8 +83,8 @@ typedef struct
     uint32_t called;
 } DosMouse;
 
-/** @brief The driver as at its reset, no handler set */
-void mouse_start(DosMouse *mouse);
+/** @brief The driver as at its reset, no handler set, on the plane of the mode the BIOS keeps */
+void mouse_start(DosMouse *mouse, Vm *vm);
 
 /**
  * @brief A console's pointer record: its cell, @p column and @p row, and the
@@ -76,13 +92,19 @@ void mouse_start(DosMouse *mouse);
  */
 void mouse_record(DosMouse *mouse, uint16_t column, uint16_t row, uint16_t buttons);
 
+/** @brief The mouse went @p across and @p down, in its own counts, and holds @p buttons */
+void mouse_moved(DosMouse *mouse, Vm *vm, int16_t across, int16_t down, uint16_t buttons);
+
 /**
  * @brief INT 33h with @p regs: false for a function not built. 000Ch writes
  *        the handler's address at @p handler_at in the ROM's segment.
  */
 bool mouse_call(DosMouse *mouse, Vm *vm, GuestRegs *regs, uint16_t handler_at);
 
-/** @brief Whether the handler is to be called now: events under its mask, none running, a tick since the last */
+/**
+ * @brief Whether the handler is to be called now: events under its mask, none
+ *        running, and in text a tick since the last
+ */
 bool mouse_due(const DosMouse *mouse, uint32_t now);
 
 /** @brief The machine entered the ROM's call of the handler at @p now */

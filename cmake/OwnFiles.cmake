@@ -56,6 +56,7 @@ function(forever95_own_files files_variable)
         "${system}\\DDRAW.DLL=${FOREVER95_DDRAW_LIBRARY}"
         "${system}\\DESK.CPL=${FOREVER95_DESK_APPLET}"
         "${system}\\DOSHOST.EXE=${FOREVER95_DOSHOST_PROGRAM}"
+        "${system}\\DOSVIEW.EXE=${FOREVER95_DOSVIEW_PROGRAM}"
         "${system}\\DSOUND.DLL=${FOREVER95_DSOUND_LIBRARY}"
         "${system}\\MMTASK.EXE=${FOREVER95_MMTASK_PROGRAM}"
         "${system}\\OLE32.DLL=${FOREVER95_OLE32_LIBRARY}"

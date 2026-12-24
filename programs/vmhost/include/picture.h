@@ -1,0 +1,52 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+/*
+ * The picture DOSHOST's card shows, as its registers have it, whoever wrote
+ * them: where in the card's memory its pixels are, how large they are on the
+ * screen, and what colour each is. A byte a pixel, one after another, is the
+ * way of 256 colours, the only one built. Portable C.
+ */
+
+#ifndef _VMHOST_PICTURE_H_
+#define _VMHOST_PICTURE_H_
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "vga.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct
+{
+    uint32_t width;
+    uint32_t height;
+    /* How many of a VGA's dots and lines a pixel takes. */
+    uint32_t across;
+    uint32_t down;
+    /*
+     * The first row's place in the card's memory, and how much further each
+     * next one is; past @c wrap, a power of two, the memory starts over.
+     */
+    uint32_t start;
+    uint32_t pitch;
+    uint32_t wrap;
+} Picture;
+
+/** @brief The picture @p card shows; false for text, and for pixels kept in a way not built */
+bool picture_shape(const Vga *card, Picture *picture_out);
+
+/** @brief What each byte of it is on the screen, 00RRGGBB, VGA_COLOURS of them */
+void picture_colours(const Vga *card, uint32_t *colours_out);
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _VMHOST_PICTURE_H_ */

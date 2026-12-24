@@ -220,6 +220,7 @@
 #define GUI_DOS_FINISHED_SUITE "gui.dos_finished"
 #define GUI_DOS_CASCADE_SUITE "gui.dos_cascade"
 #define GUI_DOS_ROWS_SUITE "gui.dos_rows"
+#define GUI_DOS_VIEW_SUITE "gui.dos_view"
 #define GUI_DOS_KNOWN_SUITE "gui.dos_known"
 #define GUI_DOS_ENDINGS_SUITE "gui.dos_endings"
 #define GUI_DOS_REDIRECT_SUITE "gui.dos_redirect"
@@ -13558,6 +13559,56 @@ static bool capture_frame(void)
     return true;
 }
 
+/* DRAW13's mark, the last thing its picture gets before it is taken: where, and its colour. */
+#define DOS_VIEW_MARK_X 400U
+#define DOS_VIEW_MARK_Y 280U
+#define DOS_VIEW_MARK_COLOUR 0x0000AAAAU
+
+static bool capture_dos_view(void)
+{
+    const GfxSurface *desktop = display_desktop();
+
+    /* Another program's thread comes here while the first waits for the display's server. */
+    if (frame_captured) {
+        return true;
+    }
+    if (desktop == NULL || desktop->width != 640U ||
+        gfx_surface_row(desktop, DOS_VIEW_MARK_Y)[DOS_VIEW_MARK_X] != DOS_VIEW_MARK_COLOUR) {
+        return false;
+    }
+
+    return capture_frame();
+}
+
+/*
+ * ADR-360: a DOS program's picture with the whole screen, driven by the
+ * program that started it, and pinned with the mark the mouse made in it.
+ */
+static void run_dos_view_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_view_shown", APP_DOS_VIEW_SHOWN},
+        {"dos_view_drawn", APP_DOS_VIEW_DRAWN},
+        {"dos_view_console", APP_DOS_VIEW_CONSOLE},
+        {"dos_view_colours", APP_DOS_VIEW_COLOURS},
+        {"dos_view_moved", APP_DOS_VIEW_MOVED},
+        {"dos_view_mouse", APP_DOS_VIEW_MOUSE},
+        {"dos_view_away", APP_DOS_VIEW_AWAY},
+        {"dos_view_text", APP_DOS_VIEW_TEXT},
+        {"dos_view_ended", APP_DOS_VIEW_ENDED},
+        {"dos_view_stack_balance", APP_DOS_VIEW_STACK_BALANCE},
+    };
+
+    frame_scene = "dos_view";
+    frame_captured = false;
+    frame_held = true;
+    user32_on_settled(capture_dos_view);
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+    user32_on_settled(NULL);
+    qemu_test_check("frame_captured", frame_captured);
+    check_view_ended();
+}
+
 /*
  * The program runs as any W95T program does; its frame is hashed the first
  * time it waits for a message with everything painted, and, for the
@@ -16477,6 +16528,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_cascade_suite(context);
     } else if (strcmp(name, GUI_DOS_ROWS_SUITE) == 0) {
         run_dos_rows_suite(context);
+    } else if (strcmp(name, GUI_DOS_VIEW_SUITE) == 0) {
+        run_dos_view_suite(context);
     } else if (strcmp(name, GUI_DOS_KNOWN_SUITE) == 0) {
         run_dos_known_window_suite(context);
     } else if (strcmp(name, GUI_DOS_ENDINGS_SUITE) == 0) {

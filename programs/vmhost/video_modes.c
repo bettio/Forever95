@@ -196,6 +196,9 @@ void video_mode_load(const VideoMode *mode, Vga *card)
     for (uint32_t index = 0; index < VGA_ATTRIBUTE_REGISTERS; index++) {
         card->attribute[index] = registers->attribute[index];
     }
+    /* The BIOS turns the screen on last, by the register's index. */
+    card->attribute_index = VGA_ATTRIBUTE_SHOWN;
+    card->attribute_data = false;
     card->colour_mask = 0xFFU;
     for (uint32_t number = 0; number < VGA_COLOURS; number++) {
         if (row->colours == ColoursVga) {

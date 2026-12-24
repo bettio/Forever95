@@ -30,6 +30,17 @@ static uint32_t counts(void *context)
     return 0;
 }
 
+/* No memory of the card's own: its pixels are the guest's, where these checks read them. */
+static uint8_t *no_memory(void *context, uint32_t size)
+{
+    (void) context;
+    (void) size;
+
+    return NULL;
+}
+
+static const VideoHost video_host = {counts, no_memory, NULL};
+
 static uint16_t cell(uint32_t row, uint32_t column)
 {
     uint32_t at = 0xB8000U + (row * 80U + column) * 2U;
@@ -58,7 +69,7 @@ static void start(void)
 
     vmhost_fake_start(&vm, &fake, NULL, 0);
     host_expect("the BIOS laid", bios_start(&vm));
-    host_expect("the screen started", video_start(&video, &vm, counts, NULL));
+    host_expect("the screen started", video_start(&video, &vm, &video_host, NULL));
     call(0x0003, 0, 0, 0, &regs);
 }
 
@@ -74,7 +85,7 @@ static void test_mode(void)
 
     vmhost_fake_start(&vm, &fake, NULL, 0);
     host_expect("the BIOS laid", bios_start(&vm));
-    host_expect("the screen started", video_start(&video, &vm, counts, NULL));
+    host_expect("the screen started", video_start(&video, &vm, &video_host, NULL));
     host_expect_u32("the cursor's lines at the start", video.card.crtc[VGA_CRTC_CURSOR_START],
                     0x0E);
     call(0x0003, 0, 0, 0, &regs);

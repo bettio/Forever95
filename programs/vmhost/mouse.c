@@ -5,7 +5,7 @@
  */
 
 /*
- * INT 33h as Windows 95's DOS box answered D1MOU in a window (ANSWERS-D1
+ * INT 33h as Windows 95's DOS box answered it, D1MOU in a window (ANSWERS-D1
  * section 13; PROVISIONAL, one sample): a two-button PS/2 mouse of the
  * driver's version 8.30, the pointer at a cell's corner on a plane of 640 by
  * 200, (320,96) after a reset, 000Bh's and the handler's mickeys by 000Fh's
@@ -15,6 +15,16 @@
  * more rows a reset makes the plane higher, 8 for each row (PROVISIONAL:
  * D1MOU had 25). The state 0016h and 0017h keep in the program's memory is
  * as long as Windows 95's (D3DOS), what is in it this driver's own.
+ *
+ * And as it answered D3MOU in modes of pixels, which have the whole screen
+ * (ADR-360): the plane 640 wide and the mode's lines high, even places alone
+ * where the screen has 320, 2048 by 2048 in VESA's modes; (320,100) after a
+ * reset in 13h; 0004h's place held by the ranges, which can go past the plane.
+ * There the mouse's movements come, not the pointer's place: by 000Fh's ratio
+ * they move it, and what makes no whole place waits for the next. A mode set
+ * with no reset after it has its own plane at once, the pointer in its middle
+ * (PROVISIONAL: every one of D3MOU's was reset); the handler hears of every
+ * movement, the pointer held or not, as often as they come (PROVISIONAL).
  */
 #include "mouse.h"
 
@@ -25,10 +35,25 @@
 #define PLANE_WIDTH 640
 #define PLANE_HEIGHT 200
 #define CELL 8
+/* VESA's modes have one plane, whatever their size. */
+#define VESA_PLANE 2048
 
-/* The BIOS data area's rows, less one; 0 in one from before it was kept there, for 25. */
+/*
+ * The BIOS data area's mode, its columns, its rows less one, 0 in one from
+ * before they were kept there, for 25, and a row's lines.
+ */
 #define DATA_SEGMENT 0x0040U
+#define DATA_MODE 0x49U
+#define DATA_COLUMNS 0x4AU
 #define DATA_ROWS 0x84U
+#define DATA_HEIGHT 0x85U
+
+/* The modes of text, and what the BIOS keeps for one of VESA's. */
+#define MODE_TEXT 0x03U
+#define MODE_LAST_TEXT 0x03U
+#define MODE_MONOCHROME 0x07U
+#define MODE_VESA 0xFFU
+#define COLUMNS_WIDE 40U
 
 /* 000Ch's events: the pointer moved, a button pressed or released. */
 #define MOVED 0x01U
@@ -46,6 +71,12 @@
 #define PRESENT 0xFFFFU
 #define VERSION 0x0830U
 #define PS2_IRQ0 0x0400U
+/* 002Ah's kind of mouse, a PS/2, and 0031h's furthest place, whatever the mode (D3MOU). */
+#define KIND_PS2 0x0004U
+#define FURTHEST 0x0400U
+
+/* 000Fh's ratio is the mickeys of this many pixels. */
+#define RATIO_PIXELS 8
 
 static void set_word(uint32_t *reg, uint16_t value)
 {
@@ -64,11 +95,88 @@ static int16_t on_plane(int32_t value, int32_t size)
     return (int16_t) (value - value % CELL);
 }
 
-static void reset(DosMouse *mouse, int32_t height)
+static int16_t held_in(int32_t value, int16_t least, int16_t most)
 {
-    mouse->height = (int16_t) height;
-    mouse->x = PLANE_WIDTH / 2;
-    mouse->y = on_plane(height / 2, height);
+    if (value > most) {
+        value = most;
+    }
+
+    return (int16_t) (value < least ? least : value);
+}
+
+/* Where a place is held: by the plane's edge and its cells in text, by the ranges in pixels. */
+static int16_t held_x(const DosMouse *mouse, int32_t value)
+{
+    if (!mouse->pixels) {
+        return on_plane(value, mouse->width);
+    }
+
+    return held_in(value, mouse->range[0], mouse->range[1]);
+}
+
+static int16_t held_y(const DosMouse *mouse, int32_t value)
+{
+    if (!mouse->pixels) {
+        return on_plane(value, mouse->height);
+    }
+
+    return held_in(value, mouse->range[2], mouse->range[3]);
+}
+
+/* The place across as a program reads it: a screen of 320 has every other one. */
+static uint16_t shown_x(const DosMouse *mouse, int16_t x)
+{
+    return (uint16_t) (x - x % mouse->step);
+}
+
+/* The plane of the mode the BIOS keeps, all of it the range, the pointer in its middle. */
+static void take_plane(DosMouse *mouse, Vm *vm)
+{
+    uint8_t mode = MODE_TEXT;
+    uint8_t last_row = 0;
+    uint16_t columns = 0;
+    uint16_t lines = 0;
+
+    (void) cpu_low_read(vm, DATA_SEGMENT, DATA_MODE, &mode, 1);
+    (void) cpu_low_read(vm, DATA_SEGMENT, DATA_ROWS, &last_row, 1);
+    (void) cpu_low_read16(vm, DATA_SEGMENT, DATA_COLUMNS, &columns);
+    (void) cpu_low_read16(vm, DATA_SEGMENT, DATA_HEIGHT, &lines);
+    mouse->mode = mode;
+    mouse->pixels = mode > MODE_LAST_TEXT && mode != MODE_MONOCHROME;
+    mouse->width = PLANE_WIDTH;
+    mouse->step = 1;
+    if (!mouse->pixels) {
+        mouse->height = (int16_t) (last_row == 0 ? PLANE_HEIGHT : (last_row + 1) * CELL);
+    } else if (mode == MODE_VESA) {
+        mouse->width = VESA_PLANE;
+        mouse->height = VESA_PLANE;
+    } else {
+        mouse->height = (int16_t) ((last_row + 1) * lines);
+        mouse->step = columns == COLUMNS_WIDE ? 2 : 1;
+    }
+    mouse->range[0] = 0;
+    mouse->range[1] = (int16_t) (mouse->width - 1);
+    mouse->range[2] = 0;
+    mouse->range[3] = (int16_t) (mouse->height - 1);
+    mouse->rest_x = 0;
+    mouse->rest_y = 0;
+    mouse->x = held_x(mouse, mouse->width / 2);
+    mouse->y = held_y(mouse, mouse->height / 2);
+}
+
+/* A mode set since the driver last looked has a plane of its own. */
+static void follow_mode(DosMouse *mouse, Vm *vm)
+{
+    uint8_t mode = mouse->mode;
+
+    if (cpu_low_read(vm, DATA_SEGMENT, DATA_MODE, &mode, 1) && mode != mouse->mode) {
+        take_plane(mouse, vm);
+    }
+}
+
+/* All of a reset but the plane. */
+static void reset(DosMouse *mouse)
+{
     for (uint32_t button = 0; button < MOUSE_BUTTONS; button++) {
         mouse->presses[button] = 0;
         mouse->releases[button] = 0;
@@ -83,16 +191,12 @@ static void reset(DosMouse *mouse, int32_t height)
     mouse->running_y = 0;
     mouse->ratio_x = 8;
     mouse->ratio_y = 16;
-    mouse->range[0] = 0;
-    mouse->range[1] = PLANE_WIDTH - 1;
-    mouse->range[2] = 0;
-    mouse->range[3] = (int16_t) (height - 1);
     mouse->shown = -1;
     mouse->mask = 0;
     mouse->pending = 0;
 }
 
-void mouse_start(DosMouse *mouse)
+void mouse_start(DosMouse *mouse, Vm *vm)
 {
     mouse->buttons = 0;
     mouse->speeds[0] = 50;
@@ -102,42 +206,88 @@ void mouse_start(DosMouse *mouse)
     mouse->handler_offset = 0;
     mouse->in_call = false;
     mouse->called = 0;
-    reset(mouse, PLANE_HEIGHT);
+    reset(mouse);
+    take_plane(mouse, vm);
 }
 
-void mouse_record(DosMouse *mouse, uint16_t column, uint16_t row, uint16_t buttons)
+static void count_mickeys(DosMouse *mouse, int16_t across, int16_t down)
 {
-    int16_t x = on_plane((int32_t) column * CELL, PLANE_WIDTH);
-    int16_t y = on_plane((int32_t) row * CELL, mouse->height);
+    mouse->motion_x = (int16_t) (mouse->motion_x + across);
+    mouse->motion_y = (int16_t) (mouse->motion_y + down);
+    mouse->running_x = (int16_t) (mouse->running_x + across);
+    mouse->running_y = (int16_t) (mouse->running_y + down);
+    mouse->pending |= MOVED;
+}
 
-    if (x != mouse->x || y != mouse->y) {
-        int16_t across = (int16_t) ((x - mouse->x) / CELL * (int16_t) mouse->ratio_x);
-        int16_t down = (int16_t) ((y - mouse->y) / CELL * (int16_t) mouse->ratio_y);
-
-        mouse->motion_x = (int16_t) (mouse->motion_x + across);
-        mouse->motion_y = (int16_t) (mouse->motion_y + down);
-        mouse->running_x = (int16_t) (mouse->running_x + across);
-        mouse->running_y = (int16_t) (mouse->running_y + down);
-        mouse->x = x;
-        mouse->y = y;
-        mouse->pending |= MOVED;
-    }
+static void take_buttons(DosMouse *mouse, uint16_t buttons)
+{
     for (uint32_t button = 0; button < MOUSE_BUTTONS; button++) {
         uint16_t bit = (uint16_t) (1U << button);
 
         if ((buttons & bit) != 0 && (mouse->buttons & bit) == 0) {
             mouse->presses[button]++;
-            mouse->pressed_x[button] = x;
-            mouse->pressed_y[button] = y;
+            mouse->pressed_x[button] = mouse->x;
+            mouse->pressed_y[button] = mouse->y;
             mouse->pending |= button == 0 ? LEFT_PRESSED : RIGHT_PRESSED;
         } else if ((buttons & bit) == 0 && (mouse->buttons & bit) != 0) {
             mouse->releases[button]++;
-            mouse->released_x[button] = x;
-            mouse->released_y[button] = y;
+            mouse->released_x[button] = mouse->x;
+            mouse->released_y[button] = mouse->y;
             mouse->pending |= button == 0 ? LEFT_RELEASED : RIGHT_RELEASED;
         }
     }
     mouse->buttons = buttons & (MOUSE_LEFT | MOUSE_RIGHT);
+}
+
+void mouse_record(DosMouse *mouse, uint16_t column, uint16_t row, uint16_t buttons)
+{
+    int16_t x = on_plane((int32_t) column * CELL, mouse->width);
+    int16_t y = on_plane((int32_t) row * CELL, mouse->height);
+
+    if (x != mouse->x || y != mouse->y) {
+        count_mickeys(mouse, (int16_t) ((x - mouse->x) / CELL * (int16_t) mouse->ratio_x),
+                      (int16_t) ((y - mouse->y) / CELL * (int16_t) mouse->ratio_y));
+        mouse->x = x;
+        mouse->y = y;
+    }
+    take_buttons(mouse, buttons);
+}
+
+/* The whole places @p mickeys make with what was left, and what is left now. */
+static int32_t places(int16_t *rest, int16_t mickeys, uint16_t ratio)
+{
+    int32_t all = *rest + (int32_t) mickeys * RATIO_PIXELS;
+    int32_t whole = all / ratio;
+
+    *rest = (int16_t) (all - whole * ratio);
+
+    return whole;
+}
+
+void mouse_moved(DosMouse *mouse, Vm *vm, int16_t across, int16_t down, uint16_t buttons)
+{
+    follow_mode(mouse, vm);
+    if (across != 0 || down != 0) {
+        count_mickeys(mouse, across, down);
+        mouse->x = held_x(mouse, mouse->x + places(&mouse->rest_x, across, mouse->ratio_x));
+        mouse->y = held_y(mouse, mouse->y + places(&mouse->rest_y, down, mouse->ratio_y));
+    }
+    take_buttons(mouse, buttons);
+}
+
+/*
+ * 0007h and 0008h, the two ends in either order, as the driver's documentation
+ * has it; and a pointer outside a range that holds it comes in at once
+ * (PROVISIONAL: D3MOU placed it by 0004h after each).
+ */
+static void set_range(DosMouse *mouse, uint32_t at, int16_t one, int16_t other)
+{
+    mouse->range[at] = one < other ? one : other;
+    mouse->range[at + 1U] = one < other ? other : one;
+    if (mouse->pixels) {
+        mouse->x = held_x(mouse, mouse->x);
+        mouse->y = held_y(mouse, mouse->y);
+    }
 }
 
 /* 0005h and 0006h: BX's button, its count since it was last asked, where its last one was. */
@@ -154,12 +304,12 @@ static void button_call(DosMouse *mouse, GuestRegs *regs, bool presses)
     }
     if (presses) {
         set_word(&regs->ebx, mouse->presses[button]);
-        set_word(&regs->ecx, (uint16_t) mouse->pressed_x[button]);
+        set_word(&regs->ecx, shown_x(mouse, mouse->pressed_x[button]));
         set_word(&regs->edx, (uint16_t) mouse->pressed_y[button]);
         mouse->presses[button] = 0;
     } else {
         set_word(&regs->ebx, mouse->releases[button]);
-        set_word(&regs->ecx, (uint16_t) mouse->released_x[button]);
+        set_word(&regs->ecx, shown_x(mouse, mouse->released_x[button]));
         set_word(&regs->edx, (uint16_t) mouse->released_y[button]);
         mouse->releases[button] = 0;
     }
@@ -213,17 +363,15 @@ bool mouse_call(DosMouse *mouse, Vm *vm, GuestRegs *regs, uint16_t handler_at)
 {
     uint16_t mask = mouse->mask;
 
+    follow_mode(mouse, vm);
     switch (regs->eax & OFFSET_MASK) {
     case 0x0000:
-    case 0x0021: {
-        uint8_t last_row = 0;
-
-        (void) cpu_low_read(vm, DATA_SEGMENT, DATA_ROWS, &last_row, 1);
-        reset(mouse, last_row == 0 ? PLANE_HEIGHT : (last_row + 1) * CELL);
+    case 0x0021:
+        reset(mouse);
+        take_plane(mouse, vm);
         set_word(&regs->eax, PRESENT);
         set_word(&regs->ebx, MOUSE_BUTTONS);
         return true;
-    }
     case 0x0001:
         if (mouse->shown < 0) {
             mouse->shown++;
@@ -234,25 +382,22 @@ bool mouse_call(DosMouse *mouse, Vm *vm, GuestRegs *regs, uint16_t handler_at)
         return true;
     case 0x0003:
         set_word(&regs->ebx, mouse->buttons);
-        set_word(&regs->ecx, (uint16_t) mouse->x);
+        set_word(&regs->ecx, shown_x(mouse, mouse->x));
         set_word(&regs->edx, (uint16_t) mouse->y);
         return true;
     case 0x0004:
-        mouse->x = on_plane((int16_t) (regs->ecx & OFFSET_MASK), PLANE_WIDTH);
-        mouse->y = on_plane((int16_t) (regs->edx & OFFSET_MASK), mouse->height);
+        mouse->x = held_x(mouse, (int16_t) (regs->ecx & OFFSET_MASK));
+        mouse->y = held_y(mouse, (int16_t) (regs->edx & OFFSET_MASK));
         return true;
     case 0x0005:
     case 0x0006:
         button_call(mouse, regs, (regs->eax & OFFSET_MASK) == 0x0005);
         return true;
     case 0x0007:
-    case 0x0008: {
-        uint32_t at = (regs->eax & OFFSET_MASK) == 0x0007 ? 0U : 2U;
-
-        mouse->range[at] = (int16_t) (regs->ecx & OFFSET_MASK);
-        mouse->range[at + 1U] = (int16_t) (regs->edx & OFFSET_MASK);
+    case 0x0008:
+        set_range(mouse, (regs->eax & OFFSET_MASK) == 0x0007 ? 0U : 2U,
+                  (int16_t) (regs->ecx & OFFSET_MASK), (int16_t) (regs->edx & OFFSET_MASK));
         return true;
-    }
     case 0x000A:
         return true;
     case 0x000B:
@@ -285,12 +430,15 @@ bool mouse_call(DosMouse *mouse, Vm *vm, GuestRegs *regs, uint16_t handler_at)
     case 0x0017:
         state_restore(mouse, vm, regs, handler_at);
         return true;
+    /* What was left of the mickeys was in the old ratio's parts. */
     case 0x000F:
         if ((regs->ecx & OFFSET_MASK) != 0) {
             mouse->ratio_x = (uint16_t) (regs->ecx & OFFSET_MASK);
+            mouse->rest_x = 0;
         }
         if ((regs->edx & OFFSET_MASK) != 0) {
             mouse->ratio_y = (uint16_t) (regs->edx & OFFSET_MASK);
+            mouse->rest_y = 0;
         }
         return true;
     case 0x001A:
@@ -307,6 +455,26 @@ bool mouse_call(DosMouse *mouse, Vm *vm, GuestRegs *regs, uint16_t handler_at)
         set_word(&regs->ebx, VERSION);
         set_word(&regs->ecx, PS2_IRQ0);
         return true;
+    /* The plane's last place; BX is 0 for a driver that is on. */
+    case 0x0026:
+        set_word(&regs->ebx, 0);
+        set_word(&regs->ecx, (uint16_t) (mouse->width - 1));
+        set_word(&regs->edx, (uint16_t) (mouse->height - 1));
+        return true;
+    /* The count of 0001h and 0002h, the cursor's hot spot, and the kind of mouse. */
+    case 0x002A:
+        set_word(&regs->eax, (uint16_t) mouse->shown);
+        set_word(&regs->ebx, 0);
+        set_word(&regs->ecx, 0);
+        set_word(&regs->edx, KIND_PS2);
+        return true;
+    /* The first and the last places (PROVISIONAL: asked with no range set). */
+    case 0x0031:
+        set_word(&regs->eax, 0);
+        set_word(&regs->ebx, 0);
+        set_word(&regs->ecx, FURTHEST);
+        set_word(&regs->edx, FURTHEST);
+        return true;
     default:
         return false;
     }
@@ -315,7 +483,7 @@ bool mouse_call(DosMouse *mouse, Vm *vm, GuestRegs *regs, uint16_t handler_at)
 bool mouse_due(const DosMouse *mouse, uint32_t now)
 {
     return (mouse->pending & mouse->mask) != 0 && !mouse->in_call &&
-           (mouse->called == 0 || now - mouse->called >= CALL_INTERVAL);
+           (mouse->pixels || mouse->called == 0 || now - mouse->called >= CALL_INTERVAL);
 }
 
 void mouse_entered(DosMouse *mouse, uint32_t now)
@@ -328,7 +496,7 @@ void mouse_arguments(DosMouse *mouse, GuestRegs *regs)
 {
     set_word(&regs->eax, (uint16_t) (mouse->pending & mouse->mask));
     set_word(&regs->ebx, mouse->buttons);
-    set_word(&regs->ecx, (uint16_t) mouse->x);
+    set_word(&regs->ecx, shown_x(mouse, mouse->x));
     set_word(&regs->edx, (uint16_t) mouse->y);
     set_word(&regs->esi, (uint16_t) mouse->running_x);
     set_word(&regs->edi, (uint16_t) mouse->running_y);

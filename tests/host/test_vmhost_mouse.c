@@ -10,7 +10,9 @@
  * cells of 8 on a plane of 640 by 200, mickeys by 000Fh's ratio, the buttons'
  * counts, ranges kept but not holding the pointer, and the handler's calls,
  * one at a time and one a tick at most; and the state a program saves and
- * puts back.
+ * puts back. Then to what it answered D3MOU in modes of pixels (ADR-360):
+ * each mode's plane, the ranges that hold the pointer there, and the mouse's
+ * movements by 000Fh's ratio.
  */
 #include <string.h>
 
@@ -43,7 +45,7 @@ static GuestRegs call(uint16_t ax, uint16_t bx, uint16_t cx, uint16_t dx)
 static void start(void)
 {
     vmhost_fake_start(&vm, &fake, NULL, 0);
-    mouse_start(&mouse);
+    mouse_start(&mouse, &vm);
 }
 
 static void test_resets(void)
@@ -283,6 +285,157 @@ static void test_unknown(void)
                 !mouse_call(&mouse, &vm, &regs, HANDLER_AT));
 }
 
+/* The data area as the BIOS leaves it in a mode: the driver's plane is made of it. */
+static void set_mode(uint8_t mode, uint16_t columns, uint8_t rows, uint16_t lines)
+{
+    fake.memory[0x449] = mode;
+    fake.memory[0x44A] = (uint8_t) columns;
+    fake.memory[0x44B] = (uint8_t) (columns >> 8);
+    fake.memory[0x484] = (uint8_t) (rows - 1U);
+    fake.memory[0x485] = (uint8_t) lines;
+    fake.memory[0x486] = 0;
+}
+
+static void expect_place(const char *name, uint32_t x, uint32_t y)
+{
+    GuestRegs regs = call(0x0003, 0, 0, 0);
+
+    host_expect_u32(name, (regs.ecx << 16) | (regs.edx & 0xFFFFU), (x << 16) | y);
+}
+
+/* Where 0004h leaves the pointer, as D3MOU asked. */
+static void expect_placed(const char *name, uint16_t at_x, uint16_t at_y, uint32_t x, uint32_t y)
+{
+    (void) call(0x0004, 0, at_x, at_y);
+    expect_place(name, x, y);
+}
+
+/* A mode's plane: where a reset puts the pointer, 0026h's last places, what 0004h gives. */
+static void expect_plane(const char *name, uint32_t width, uint32_t height, uint32_t step)
+{
+    GuestRegs regs = call(0x0000, 0, 0, 0);
+
+    host_expect_u32(name, regs.eax & 0xFFFFU, 0xFFFF);
+    expect_place("the middle", width / 2, height / 2);
+    regs = call(0x0026, 0x5555, 0, 0);
+    host_expect_u32("0026h: AX kept", regs.eax & 0xFFFFU, 0x0026);
+    host_expect_u32("0026h: on", regs.ebx & 0xFFFFU, 0);
+    host_expect_u32("0026h: the last place across", regs.ecx & 0xFFFFU, width - 1);
+    host_expect_u32("0026h: and down", regs.edx & 0xFFFFU, height - 1);
+    expect_placed("the first place", 0, 0, 0, 0);
+    expect_placed("the last", 10000, 10000, width - step, height - 1);
+    expect_placed("an odd one across", 101, 53, 101 - (step - 1), 53);
+    expect_placed("before the first", 0xFFF0, 0xFFF0, 0, 0);
+}
+
+static void test_planes(void)
+{
+    GuestRegs regs;
+
+    start();
+    set_mode(0x13, 40, 25, 8);
+    expect_plane("13h", 640, 200, 2);
+    set_mode(0x04, 40, 25, 8);
+    expect_plane("4", 640, 200, 2);
+    set_mode(0x06, 80, 25, 8);
+    expect_plane("6", 640, 200, 1);
+    set_mode(0x12, 80, 30, 16);
+    expect_plane("12h", 640, 480, 1);
+    set_mode(0xFF, 80, 30, 16);
+    expect_plane("VESA's", 2048, 2048, 1);
+
+    regs = call(0x002A, 0x5555, 0x5555, 0x5555);
+    host_expect_u32("002Ah: hidden once", regs.eax & 0xFFFFU, 0xFFFF);
+    host_expect_u32("002Ah: the hot spot", (regs.ebx | regs.ecx) & 0xFFFFU, 0);
+    host_expect_u32("002Ah: a PS/2 mouse", regs.edx & 0xFFFFU, 4);
+    regs = call(0x0031, 0x5555, 0x5555, 0x5555);
+    host_expect_u32("0031h: the first places", (regs.eax | regs.ebx) & 0xFFFFU, 0);
+    host_expect_u32("0031h: the last across", regs.ecx & 0xFFFFU, 0x0400);
+    host_expect_u32("0031h: and down", regs.edx & 0xFFFFU, 0x0400);
+
+    /* Text again: cells, and a console's pointer. */
+    set_mode(0x03, 80, 25, 16);
+    (void) call(0x0000, 0, 0, 0);
+    expect_place("text's middle", 320, 96);
+}
+
+static void test_ranges_hold(void)
+{
+    start();
+    set_mode(0x13, 40, 25, 8);
+    (void) call(0x0000, 0, 0, 0);
+    (void) call(0x0007, 0, 48, 5000);
+    (void) call(0x0008, 0, 24, 5000);
+    expect_placed("held by the range's first", 0, 0, 48, 24);
+    expect_placed("and its last, past the plane", 10000, 10000, 5000, 5000);
+    (void) call(0x0021, 0, 0, 0);
+    expect_placed("0021h: the plane's own again", 10000, 10000, 638, 199);
+    (void) call(0x0007, 0, 200, 100);
+    expect_place("a range the wrong way round, and the pointer comes in", 200, 199);
+    expect_placed("held by its lesser end", 0, 50, 100, 50);
+    (void) call(0x0008, 0, 60, 70);
+    expect_place("in from above", 100, 60);
+}
+
+static void test_movements(void)
+{
+    GuestRegs regs;
+
+    start();
+    set_mode(0x13, 40, 25, 8);
+    (void) call(0x0000, 0, 0, 0);
+    mouse_moved(&mouse, &vm, 1, 1, 0);
+    expect_place("a mickey: not yet seen", 320, 100);
+    mouse_moved(&mouse, &vm, 1, 1, 0);
+    expect_place("two: a pixel of 320, and a line", 322, 101);
+    regs = call(0x000B, 0, 0, 0);
+    host_expect_u32("000Bh: the mouse's own counts across", regs.ecx & 0xFFFFU, 2);
+    host_expect_u32("000Bh: and down", regs.edx & 0xFFFFU, 2);
+    mouse_moved(&mouse, &vm, -3, -3, 0);
+    expect_place("back, by the same steps", 318, 100);
+    mouse_moved(&mouse, &vm, 0, -1, 0);
+    expect_place("what was left makes a line", 318, 99);
+    mouse_moved(&mouse, &vm, -2000, 2000, 0);
+    expect_place("the edges hold it", 0, 199);
+    (void) call(0x000B, 0, 0, 0);
+    mouse_moved(&mouse, &vm, -5, 5, 0);
+    regs = call(0x000B, 0, 0, 0);
+    host_expect_u32("held, it still counts", regs.ecx & 0xFFFFU, 0xFFFB);
+
+    /* Twice as fast across, half as fast down. */
+    (void) call(0x000F, 0, 4, 32);
+    mouse_moved(&mouse, &vm, 10, -8, 0);
+    expect_place("by 000Fh's ratio", 20, 197);
+    mouse_moved(&mouse, &vm, 0, 0, MOUSE_LEFT);
+    mouse_moved(&mouse, &vm, 5, 0, 0);
+    regs = call(0x0005, 0, 0, 0);
+    host_expect_u32("a press where it was", (regs.ebx << 16) | (regs.ecx & 0xFFFFU),
+                    (1U << 16) | 20U);
+    regs = call(0x0006, 0, 0, 0);
+    host_expect_u32("let go where it went", (regs.ebx << 16) | (regs.ecx & 0xFFFFU),
+                    (1U << 16) | 30U);
+}
+
+/* A game resets the driver in text, then sets its mode, and never resets it again. */
+static void test_mode_followed(void)
+{
+    start();
+    set_mode(0x03, 80, 25, 16);
+    (void) call(0x0000, 0, 0, 0);
+    set_mode(0x13, 40, 25, 8);
+    expect_place("its plane, the pointer in the middle", 320, 100);
+    (void) call(0x000C, 0, 0x0001, 0x0A37);
+    mouse_moved(&mouse, &vm, 8, 0, 0);
+    expect_place("which goes by pixels", 328, 100);
+    host_expect("the handler hears", mouse_due(&mouse, START));
+    mouse_entered(&mouse, START);
+    mouse_returned(&mouse);
+    host_expect("and again within a tick", mouse_due(&mouse, START + 1U));
+    set_mode(0x03, 80, 25, 16);
+    mouse_moved(&mouse, &vm, 0, 0, 0);
+    expect_place("text's plane again", 320, 96);
+}
+
 void test_vmhost_mouse(void)
 {
     test_resets();
@@ -292,5 +445,9 @@ void test_vmhost_mouse(void)
     test_handler();
     test_handler_exchanged();
     test_state();
+    test_planes();
+    test_ranges_hold();
+    test_movements();
+    test_mode_followed();
     test_unknown();
 }
