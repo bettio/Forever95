@@ -164,6 +164,19 @@ def main():
     check("header_wide", "static const unsigned char console_glyphs_10x18[256 * 36] = {" in header
           and "    " + "0xFF, 0xC0, " * 18 + "/* DB */" in header)
 
+    bios = font.bios_tables(tables)
+    small, middle, large = (glyphs for _, glyphs in bios)
+    check("bios_cells", [cell for cell, _ in bios] == [(8, 8), (8, 14), (8, 16)] and
+          small == by_cell[(8, 8)] and large == by_cell[(8, 16)] and
+          all(len(rows) == 14 for rows in middle))
+    # A letter's rows stay where they are, and the dots over a capital are seen.
+    check("bios_14_rows", middle[0x41] == large[0x41][1:15] and middle[0x67] == large[0x67][1:15] and
+          middle[0x8E][0] == large[0x8E][0] and middle[0x8E][2:] == large[0x8E][3:15])
+    check("bios_14_lines", lines_join(font, middle, 8) and lines_differ(middle))
+    named = font.header(bios, ["a"], "bios_glyphs", "size")
+    check("bios_header", "#ifndef BIOS_GLYPHS_H" in named and
+          "static const unsigned char bios_glyphs_8x14[256 * 14] = {" in named)
+
     def without(name, byte):
         return {**drawn, name: {key: rows for key, rows in drawn[name].items() if key != byte}}
 

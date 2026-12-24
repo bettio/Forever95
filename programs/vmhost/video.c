@@ -19,8 +19,8 @@
  * row taking the attribute of the cell under the cursor. 09h and 0Ah write
  * their cells one after another, on into the next row.
  *
- * In a graphics mode the services for text keep the cursor and draw nothing
- * yet; its pixels are at A000h.
+ * In a graphics mode the letters are drawn as pixels (video_glyphs.h), and a
+ * cell's attribute is a colour.
  */
 #include "video.h"
 
@@ -31,6 +31,7 @@
 #include "vesa.h"
 #include "vga_memory.h"
 #include "video_colours.h"
+#include "video_glyphs.h"
 #include "video_window.h"
 
 #define DATA_SEGMENT 0x0040U
@@ -210,6 +211,33 @@ static void write_cell(Vm *vm, uint32_t at, uint16_t value)
     }
 }
 
+/* Page @p page of a graphics mode, as its letters are drawn. */
+static GlyphPage glyph_page(Video *video, Vm *vm, uint8_t page)
+{
+    GlyphPage shown = {.video = video,
+                       .vm = vm,
+                       .mode = data8(vm, DATA_MODE),
+                       .start = (uint32_t) (page % PAGES) * data16(vm, DATA_PAGE_SIZE),
+                       .columns = columns(vm),
+                       .height = data16(vm, DATA_HEIGHT)};
+
+    return shown;
+}
+
+/* One letter, or in a text mode one cell, @p attribute its colours. */
+static void write_letter(Video *video, Vm *vm, uint8_t page, uint32_t row, uint32_t column,
+                         uint8_t c, uint8_t attribute)
+{
+    if (in_text(vm)) {
+        write_cell(vm, cell_at(vm, page, row, column), (uint16_t) ((attribute << 8) | c));
+        return;
+    }
+
+    GlyphPage shown = glyph_page(video, vm, page);
+
+    glyphs_draw(&shown, row, column, c, attribute);
+}
+
 static void cursor_of(Vm *vm, uint8_t page, uint8_t *row_out, uint8_t *column_out)
 {
     uint16_t place = data16(vm, (uint16_t) (DATA_CURSORS + 2U * (page % PAGES)));
@@ -294,8 +322,8 @@ static void set_shape(Video *video, Vm *vm, uint8_t start, uint8_t end)
 }
 
 /* 06h and 07h: the window's rows moved by @p lines, those it leaves filled with @p attribute. */
-static void scroll(Vm *vm, uint8_t page, uint8_t top, uint8_t left, uint8_t bottom, uint8_t right,
-                   uint8_t lines, uint8_t attribute, bool up)
+static void scroll(Video *video, Vm *vm, uint8_t page, uint8_t top, uint8_t left, uint8_t bottom,
+                   uint8_t right, uint8_t lines, uint8_t attribute, bool up)
 {
     uint16_t last_column = (uint16_t) (columns(vm) - 1U);
     uint16_t last_row = (uint16_t) (rows(vm) - 1U);
@@ -315,6 +343,13 @@ static void scroll(Vm *vm, uint8_t page, uint8_t top, uint8_t left, uint8_t bott
     if (lines == 0 || lines > height) {
         lines = (uint8_t) height;
     }
+    if (!in_text(vm)) {
+        GlyphPage shown = glyph_page(video, vm, page);
+        GlyphArea area = {.top = top, .left = left, .bottom = bottom, .right = right};
+
+        glyphs_scroll(&shown, &area, lines, attribute, up);
+        return;
+    }
     for (uint32_t i = 0; i < height; i++) {
         uint32_t row = up ? top + i : bottom - i;
         bool moved = i + lines < height;
@@ -332,7 +367,7 @@ static void scroll(Vm *vm, uint8_t page, uint8_t top, uint8_t left, uint8_t bott
 /*
  * The cursor at @p row and @p column, the next row past the last column, the
  * page scrolled up past the last row: the new row takes the attribute of the
- * cell under the cursor.
+ * cell under the cursor, and in a graphics mode colour 0.
  */
 static void place(Video *video, Vm *vm, uint8_t page, uint32_t row, uint32_t column)
 {
@@ -345,13 +380,14 @@ static void place(Video *video, Vm *vm, uint8_t page, uint32_t row, uint32_t col
     if (row > last_row) {
         uint8_t attribute = (uint8_t) (read_cell(vm, cell_at(vm, page, last_row, column)) >> 8);
 
-        scroll(vm, page, 0, 0, (uint8_t) last_row, (uint8_t) (columns(vm) - 1U), 1, attribute, true);
+        scroll(video, vm, page, 0, 0, (uint8_t) last_row, (uint8_t) (columns(vm) - 1U), 1,
+               attribute, true);
         row = last_row;
     }
     set_cursor(video, vm, page, (uint8_t) row, (uint8_t) column);
 }
 
-bool video_teletype(Video *video, Vm *vm, uint8_t c, uint8_t page)
+bool video_teletype(Video *video, Vm *vm, uint8_t c, uint8_t page, uint8_t colour)
 {
     uint8_t row;
     uint8_t column;
@@ -369,13 +405,14 @@ bool video_teletype(Video *video, Vm *vm, uint8_t c, uint8_t page)
     case CR:
         place(video, vm, page, row, 0);
         return true;
-    default: {
-        uint32_t at = cell_at(vm, page, row, column);
-
-        write_cell(vm, at, (uint16_t) ((read_cell(vm, at) & 0xFF00U) | c));
+    default:
+        /* A cell keeps the colours it has. */
+        if (in_text(vm)) {
+            colour = (uint8_t) (read_cell(vm, cell_at(vm, page, row, column)) >> 8);
+        }
+        write_letter(video, vm, page, row, column, c, colour);
         place(video, vm, page, row, column + 1U);
         return true;
-    }
     }
 }
 
@@ -455,6 +492,9 @@ void video_enter_mode(Video *video, Vm *vm, const VideoMode *mode, uint8_t numbe
     video->drawn = true;
     video_window_follow(video);
     crtc_page(video, vm);
+    if (mode->graphics) {
+        glyphs_point(vm, GLYPHS_VECTOR, GLYPHS_ROM_SEGMENT, glyphs_rom(mode->height));
+    }
 }
 
 bool video_set_mode(Video *video, Vm *vm, uint8_t number, bool keep, uint8_t *answer_out)
@@ -528,14 +568,91 @@ static bool load_font(Video *video, Vm *vm, uint8_t function, uint8_t height)
     }
 }
 
-/* 09h and 0Ah: @p count cells from the cursor on, one after another; the cursor stays. */
-static void write_cells(Vm *vm, uint8_t page, uint8_t c, uint8_t attribute, uint16_t count,
-                        bool keep_attribute)
+/*
+ * 20h to 24h: the letters a graphics mode draws, INT 43h's or the second half
+ * of a CGA's, at the program's own address or in the ROM, and how many rows of
+ * them the screen has: DL, or one of three counts by BL. A client's selector
+ * is no place for a vector (PROVISIONAL: not asked there).
+ */
+static bool point_font(Vm *vm, const GuestRegs *regs)
+{
+    static const uint8_t counts[] = {0, 14, 25, 43};
+    uint8_t function = (uint8_t) (regs->eax & 0xFFU);
+    uint8_t which = (uint8_t) (regs->ebx & 0xFFU);
+    uint8_t count = which == 0 ? (uint8_t) (regs->edx & 0xFFU) : counts[which & 3U];
+    uint16_t height = (uint16_t) (regs->ecx & 0xFFFFU);
+    uint16_t offset = (uint16_t) (regs->ebp & 0xFFFFU);
+
+    if (function <= 0x21 && vm->mode != CpuModeReal) {
+        return false;
+    }
+    switch (function) {
+    case 0x20:
+        glyphs_point(vm, GLYPHS_VECTOR_CGA, regs->es, offset);
+        return true;
+    case 0x21:
+        glyphs_point(vm, GLYPHS_VECTOR, regs->es, offset);
+        break;
+    case 0x22:
+    case 0x23:
+    case 0x24:
+        height = function == 0x22 ? FONT_14 : function == 0x23 ? FONT_8 : FONT_16;
+        glyphs_point(vm, GLYPHS_VECTOR, GLYPHS_ROM_SEGMENT, glyphs_rom(height));
+        break;
+    default:
+        return false;
+    }
+    if (count != 0) {
+        set8(vm, DATA_ROWS, (uint8_t) (count - 1U));
+    }
+    set16(vm, DATA_HEIGHT, height);
+
+    return true;
+}
+
+/* 30h: where the letters BH asks for are; how high a letter is and the last row, whichever it is. */
+static void give_font(Vm *vm, GuestRegs *regs)
+{
+    static const uint16_t tables[] = {0,
+                                      0,
+                                      GLYPHS_ROM_14,
+                                      GLYPHS_ROM_8,
+                                      GLYPHS_ROM_8_CGA,
+                                      GLYPHS_ROM_NINE,
+                                      GLYPHS_ROM_16,
+                                      GLYPHS_ROM_NINE};
+    uint8_t which = (uint8_t) ((regs->ebx >> 8) & 0xFFU);
+    uint16_t segment = GLYPHS_ROM_SEGMENT;
+    uint16_t offset = 0;
+
+    if (which <= 1) {
+        glyphs_pointed(vm, which == 0 ? GLYPHS_VECTOR_CGA : GLYPHS_VECTOR, &segment, &offset);
+    } else if (which < sizeof(tables) / sizeof(tables[0])) {
+        offset = tables[which];
+    }
+    regs->ecx = (regs->ecx & 0xFFFF0000U) | data16(vm, DATA_HEIGHT);
+    regs->edx = (regs->edx & 0xFFFFFF00U) | data8(vm, DATA_ROWS);
+    regs->es = segment;
+    regs->ebp = (regs->ebp & 0xFFFF0000U) | offset;
+}
+
+/*
+ * 09h and 0Ah: @p count cells from the cursor on, one after another; the
+ * cursor stays. In a graphics mode both have a colour, and end with the row.
+ */
+static void write_cells(Video *video, Vm *vm, uint8_t page, uint8_t c, uint8_t attribute,
+                        uint16_t count, bool keep_attribute)
 {
     uint8_t row;
     uint8_t column;
 
     cursor_of(vm, page, &row, &column);
+    if (!in_text(vm)) {
+        for (uint32_t at = column; count != 0 && at < columns(vm); at++, count--) {
+            write_letter(video, vm, page, row, at, c, attribute);
+        }
+        return;
+    }
 
     uint32_t at = cell_at(vm, page, row, column);
 
@@ -567,7 +684,7 @@ static void write_string(Video *video, Vm *vm, GuestRegs *regs)
             (void) cpu_read(vm, regs->es, cpu_offset(vm, at++), &attribute, 1);
         }
         if (c == BEL || c == BS || c == LF || c == CR) {
-            (void) video_teletype(video, vm, c, page);
+            (void) video_teletype(video, vm, c, page, attribute);
             continue;
         }
 
@@ -575,7 +692,7 @@ static void write_string(Video *video, Vm *vm, GuestRegs *regs)
         uint8_t column;
 
         cursor_of(vm, page, &row, &column);
-        write_cell(vm, cell_at(vm, page, row, column), (uint16_t) ((attribute << 8) | c));
+        write_letter(video, vm, page, row, column, c, attribute);
         place(video, vm, page, row, column + 1U);
     }
     if ((mode & 1U) == 0) {
@@ -692,6 +809,8 @@ bool video_start(Video *video, Vm *vm, const VideoHost *host, void *context)
     video->card.crtc[VGA_CRTC_CURSOR_START] = (uint8_t) (shape >> 8);
     video->card.crtc[VGA_CRTC_CURSOR_END] = (uint8_t) (shape & 0xFFU);
     crtc_page(video, vm);
+    glyphs_point(vm, GLYPHS_VECTOR_CGA, GLYPHS_ROM_SEGMENT, GLYPHS_ROM_8_CGA);
+    glyphs_point(vm, GLYPHS_VECTOR, GLYPHS_ROM_SEGMENT, GLYPHS_ROM_16);
 
     return cpu_write(vm, VIDEO_ROM_SEGMENT, ROM_ABILITIES, abilities, sizeof(abilities)) &&
            vesa_lay(vm);
@@ -769,7 +888,7 @@ bool video_call(Video *video, Vm *vm, GuestRegs *regs)
         return true;
     case 0x06:
     case 0x07:
-        scroll(vm, data8(vm, DATA_PAGE), (uint8_t) ((regs->ecx >> 8) & 0xFFU),
+        scroll(video, vm, data8(vm, DATA_PAGE), (uint8_t) ((regs->ecx >> 8) & 0xFFU),
                (uint8_t) (regs->ecx & 0xFFU), (uint8_t) ((regs->edx >> 8) & 0xFFU),
                (uint8_t) (regs->edx & 0xFFU), al, bh, ah == 0x06);
         return true;
@@ -778,12 +897,17 @@ bool video_call(Video *video, Vm *vm, GuestRegs *regs)
 
         uint16_t cell = read_cell(vm, cell_at(vm, bh, row, column));
 
+        if (!in_text(vm)) {
+            GlyphPage shown = glyph_page(video, vm, bh);
+
+            cell = glyphs_read(&shown, row, column);
+        }
         regs->eax = (regs->eax & 0xFFFF0000U) | cell;
         return true;
     }
     case 0x09:
     case 0x0A:
-        write_cells(vm, bh, al, bl, (uint16_t) (regs->ecx & 0xFFFFU), ah == 0x0A);
+        write_cells(video, vm, bh, al, bl, (uint16_t) (regs->ecx & 0xFFFFU), ah == 0x0A);
         return true;
     case 0x0B:
         if (vga_has_cga(&video->card)) {
@@ -797,7 +921,7 @@ bool video_call(Video *video, Vm *vm, GuestRegs *regs)
     case 0x0D:
         return pixel(video, vm, regs, ah == 0x0C);
     case 0x0E:
-        return video_teletype(video, vm, al, bh);
+        return video_teletype(video, vm, al, bh, bl);
     case 0x0F:
         set_byte(&regs->eax, 8, (uint8_t) columns(vm));
         /* The mode as it was asked for: its top bit when video memory was kept (PROVISIONAL). */
@@ -808,14 +932,11 @@ bool video_call(Video *video, Vm *vm, GuestRegs *regs)
     case 0x10:
         return video_colours_call(&video->card, vm, regs);
     case 0x11:
-        if (al != 0x30) {
-            return load_font(video, vm, al, bh);
+        if (al == 0x30) {
+            give_font(vm, regs);
+            return true;
         }
-        regs->ecx = (regs->ecx & 0xFFFF0000U) | data16(vm, DATA_HEIGHT);
-        set_byte(&regs->edx, 0, data8(vm, DATA_ROWS));
-        regs->es = 0xC000U;
-        regs->ebp &= 0xFFFF0000U;
-        return true;
+        return al >= 0x20 ? point_font(vm, regs) : load_font(video, vm, al, bh);
     case 0x12:
         /*
          * The lines the next mode set gives. It gives 400 whatever is asked: D2MODE asked 350

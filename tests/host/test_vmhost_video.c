@@ -134,7 +134,7 @@ static void test_rows(void)
     host_expect_u32("the cursor stays", data16(0x50), 0x0306);
     host_expect_u32("and fits the cell", video.card.crtc[VGA_CRTC_CURSOR_END], 7);
     call(0x0200, 0, 0, 0x314F, &regs);
-    host_expect("Z at the last cell", video_teletype(&video, &vm, 'Z', 0));
+    host_expect("Z at the last cell", video_teletype(&video, &vm, 'Z', 0, 7));
     host_expect_u32("the 50 rows scrolled", cell(48, 79), 0x075A);
     call(0x1130, 0, 0, 0, &regs);
     host_expect_u32("1130h's last row", regs.edx & 0xFF, 49);
@@ -177,25 +177,25 @@ static void test_teletype(void)
     GuestRegs regs;
 
     start();
-    host_expect("A", video_teletype(&video, &vm, 'A', 0));
-    host_expect("TAB", video_teletype(&video, &vm, 0x09, 0));
+    host_expect("A", video_teletype(&video, &vm, 'A', 0, 7));
+    host_expect("TAB", video_teletype(&video, &vm, 0x09, 0, 7));
     host_expect_u32("TAB is a glyph", cell(0, 1), 0x0709);
-    host_expect("BS", video_teletype(&video, &vm, 0x08, 0));
+    host_expect("BS", video_teletype(&video, &vm, 0x08, 0, 7));
     host_expect_u32("BS goes back without erasing", data16(0x50), 0x0001);
     host_expect_u32("the TAB still there", cell(0, 1), 0x0709);
-    host_expect("LF", video_teletype(&video, &vm, 0x0A, 0));
+    host_expect("LF", video_teletype(&video, &vm, 0x0A, 0, 7));
     host_expect_u32("LF goes down only", data16(0x50), 0x0101);
-    host_expect("CR", video_teletype(&video, &vm, 0x0D, 0));
+    host_expect("CR", video_teletype(&video, &vm, 0x0D, 0, 7));
     host_expect_u32("CR goes to column 0", data16(0x50), 0x0100);
     host_expect_u32("the CRTC's cursor follows", crtc_cursor(), 80);
 
     call(0x0200, 0, 0, 0x184F, &regs);
-    host_expect("Z at the last cell", video_teletype(&video, &vm, 'Z', 0));
+    host_expect("Z at the last cell", video_teletype(&video, &vm, 'Z', 0, 7));
     host_expect_u32("the page scrolled", cell(23, 79), 0x075A);
     host_expect_u32("the cursor at the last row's start", data16(0x50), 0x1800);
 
     call(0x0920, 0x001E, 1, 0, &regs);
-    host_expect("LF on the last row", video_teletype(&video, &vm, 0x0A, 0));
+    host_expect("LF on the last row", video_teletype(&video, &vm, 0x0A, 0, 7));
     host_expect_u32("the new row takes the attribute under the cursor", cell(24, 0), 0x1E20);
 }
 
@@ -328,7 +328,7 @@ static void test_client(void)
     cpu_segments_start(&vm, &segments);
     vm.low = true;
     vm.wide = true;
-    host_expect("A", video_teletype(&video, &vm, 'A', 0));
+    host_expect("A", video_teletype(&video, &vm, 'A', 0, 7));
     host_expect_u32("on the screen", cell(0, 0), 0x0741);
     host_expect_u32("the cursor past it", data16(0x50), 0x0001);
     host_expect("a flat selector", cpu_selectors_alloc(&vm, 1, &selector) &&

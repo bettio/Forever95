@@ -100,9 +100,9 @@ bool video_call(Video *video, Vm *vm, GuestRegs *regs);
 
 /**
  * @brief Write @p c as INT 10h 0Eh would, on page @p page: DOS's console output
- *        goes this way too
+ *        goes this way too. @p colour counts in the graphics modes alone.
  */
-bool video_teletype(Video *video, Vm *vm, uint8_t c, uint8_t page);
+bool video_teletype(Video *video, Vm *vm, uint8_t c, uint8_t page, uint8_t colour);
 
 /** @brief What the card shows now */
 void video_shape(const Video *video, VideoShape *shape_out);

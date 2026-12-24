@@ -1,0 +1,11 @@
+=dddddddddA line of DOS's own, and a tab:	there
+=LETTERS:mode|m=004|height=8|last_row=24|bios=0|dos=0|teletype=0|read=64|moved_up=0
+=LETTERS:mode|m=006|height=8|last_row=24|bios=0|dos=0|teletype=0|read=64|moved_up=0
+=LETTERS:mode|m=00D|height=8|last_row=24|bios=0|dos=0|teletype=0|read=64|moved_up=0
+=LETTERS:mode|m=00E|height=8|last_row=24|bios=0|dos=0|teletype=0|read=64|moved_up=0
+=LETTERS:mode|m=010|height=14|last_row=24|bios=0|dos=0|teletype=0|read=64|moved_up=0
+=LETTERS:mode|m=011|height=16|last_row=29|bios=0|dos=0|teletype=0|read=64|moved_up=0
+=LETTERS:mode|m=012|height=16|last_row=29|bios=0|dos=0|teletype=0|read=64|moved_up=0
+=LETTERS:mode|m=013|height=8|last_row=24|bios=0|dos=0|teletype=0|read=64|moved_up=0
+=LETTERS:mode|m=101|height=16|last_row=29|bios=0|dos=0|teletype=0|read=64|moved_up=0
+=LETTERS:END|verdict=0

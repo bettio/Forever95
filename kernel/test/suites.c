@@ -223,6 +223,7 @@
 #define GUI_DOS_VIEW_SUITE "gui.dos_view"
 #define GUI_DOS_VIEW_LARGE_SUITE "gui.dos_view_large"
 #define GUI_DOS_VIEW_PLANES_SUITE "gui.dos_view_planes"
+#define GUI_DOS_LETTERS_SUITE "gui.dos_letters"
 #define GUI_DOS_WINDOW_SUITE "gui.dos_window"
 #define GUI_DOS_WINDOW_WORDS_SUITE "gui.dos_window_words"
 #define GUI_DOS_KNOWN_SUITE "gui.dos_known"
@@ -13753,6 +13754,41 @@ static void run_dos_view_planes_suite(const SuiteContext *context)
     check_view_ended();
 }
 
+/* The frame's last side is drawn from its top down: the pixel above its corner is the last. */
+static bool capture_dos_letters(void)
+{
+    const GfxSurface *desktop = display_desktop();
+
+    if (frame_captured) {
+        return true;
+    }
+    if (desktop == NULL || desktop->width != DOS_VIEW_LARGE_WIDTH ||
+        gfx_surface_row(desktop, DOS_VIEW_LARGE_HEIGHT - 2U)[DOS_VIEW_LARGE_WIDTH - 1U] !=
+            DOS_VIEW_LARGE_FRAME) {
+        return false;
+    }
+
+    return capture_frame();
+}
+
+static void run_dos_letters_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_letters_drawn", APP_DOS_LETTERS_DRAWN},
+        {"dos_letters_last_text", APP_DOS_LETTERS_TEXT},
+        {"dos_letters_stack_balance", APP_DOS_LETTERS_STACK_BALANCE},
+    };
+
+    frame_scene = "dos_letters";
+    frame_captured = false;
+    frame_held = true;
+    user32_on_settled(capture_dos_letters);
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+    user32_on_settled(NULL);
+    qemu_test_check("frame_captured", frame_captured);
+    check_view_ended();
+}
+
 static bool capture_dos_window(void)
 {
     const GfxSurface *desktop = display_desktop();
@@ -16791,6 +16827,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_view_large_suite(context);
     } else if (strcmp(name, GUI_DOS_VIEW_PLANES_SUITE) == 0) {
         run_dos_view_planes_suite(context);
+    } else if (strcmp(name, GUI_DOS_LETTERS_SUITE) == 0) {
+        run_dos_letters_suite(context);
     } else if (strcmp(name, GUI_DOS_WINDOW_SUITE) == 0) {
         run_dos_window_suite(context);
     } else if (strcmp(name, GUI_DOS_WINDOW_WORDS_SUITE) == 0) {

@@ -30,7 +30,12 @@ The tables are a C header, one array a cell: a byte's rows top first, each
 row one byte for a cell up to eight pixels wide and two for a wider one,
 the leftmost pixel in the first byte's bit 7.
 
-  console_font.py --record SOURCE.txt --spleen BDF... --drawn CELL LIST... --output HEADER
+--bios writes another header, the letters a DOS program finds in its video
+ROM: the 8x8 and 8x16 cells' tables, and one of 8x14, the 8x16 design with
+its first two rows joined and its last two, its lines drawn by rule.
+
+  console_font.py --record SOURCE.txt --spleen BDF... --drawn CELL LIST...
+                  [--output HEADER] [--bios HEADER]
 """
 
 import argparse
@@ -323,6 +328,21 @@ def cell_table(cell, designs):
     return glyphs
 
 
+def ends_joined(rows):
+    """An 8x16 glyph in 14 rows, those between where they were: only a mark over a capital has ink in the first."""
+    either = lambda one, other: [a | b for a, b in zip(one, other)]
+    return [either(rows[0], rows[1])] + [list(row) for row in rows[2:-2]] + [either(rows[-2], rows[-1])]
+
+
+def bios_tables(tables):
+    """[(cell, glyphs)] for the three cells of a VGA's BIOS, from the font list's."""
+    by_cell = dict(tables)
+    lines = joined_glyphs(8, 14, 2)
+    middle = [lines[byte] if joined(byte) else ends_joined(rows)
+              for byte, rows in enumerate(by_cell[(8, 16)])]
+    return [((8, 8), by_cell[(8, 8)]), ((8, 14), middle), ((8, 16), by_cell[(8, 16)])]
+
+
 def small_design(drawings, base):
     """The 4x6 design: its drawings, and the 5x8 design's other glyphs reduced."""
     glyphs = []
@@ -342,26 +362,26 @@ def row_bytes(width):
     return (width + 7) // 8
 
 
-def header(tables, sources):
+def header(tables, sources, name="console_glyphs", what="cell of the console window's font list"):
     out = [
         "/*",
         " * Made by tools/console_font.py, not to be edited, from:",
         *[" *   %s" % source for source in sources],
         " */",
         "",
-        "#ifndef CONSOLE_GLYPHS_H",
-        "#define CONSOLE_GLYPHS_H",
+        "#ifndef %s_H" % name.upper(),
+        "#define %s_H" % name.upper(),
         "",
         "/*",
-        " * Code page 437 in each cell of the console window's font list: a byte's",
+        " * Code page 437 in each %s: a byte's" % what,
         " * rows top first, a row's leftmost pixel in its first byte's bit 7.",
         " */",
     ]
     for (width, height), glyphs in tables:
         size = row_bytes(width)
         out.append("")
-        out.append("static const unsigned char console_glyphs_%dx%d[256 * %d] = {"
-                   % (width, height, height * size))
+        out.append("static const unsigned char %s_%dx%d[256 * %d] = {"
+                   % (name, width, height, height * size))
         for byte, rows in enumerate(glyphs):
             values = []
             for row in rows:
@@ -372,7 +392,7 @@ def header(tables, sources):
                            for index in range(size)]
             out.append("    %s, /* %02X */" % (", ".join(values), byte))
         out.append("};")
-    out += ["", "#endif /* CONSOLE_GLYPHS_H */", ""]
+    out += ["", "#endif /* %s_H */" % name.upper(), ""]
     return "\n".join(out)
 
 
@@ -402,8 +422,11 @@ def main():
                         help="one of Spleen's BDFs: 5x8, 6x12 and 8x16 are needed")
     parser.add_argument("--drawn", nargs=2, action="append", default=[],
                         metavar=("DESIGN", "LIST"), help="the glyphs drawn here for a design")
-    parser.add_argument("--output", type=Path, required=True, help="the header to write")
+    parser.add_argument("--output", type=Path, help="the header to write")
+    parser.add_argument("--bios", type=Path, help="the one of a video ROM's letters")
     args = parser.parse_args()
+    if args.output is None and args.bios is None:
+        parser.error("no header to write was named")
 
     spleens = {}
     sources = []
@@ -420,9 +443,13 @@ def main():
         drawn[name] = read_drawings(Path(path).read_text(), width, height)
         sources.append(Path(path).name)
 
-    text = header(tables_of(spleens, drawn), sources)
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(text)
+    tables = tables_of(spleens, drawn)
+    for path, text in ((args.output, header(tables, sources)),
+                       (args.bios, header(bios_tables(tables), sources, "bios_glyphs",
+                                          "size of a VGA's letters"))):
+        if path is not None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
     return 0
 
 

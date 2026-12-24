@@ -4208,6 +4208,11 @@
 #define APP_DOS_VIEW_PLANES_STACK_BALANCE 0x0010
 #define APP_DOS_VIEW_PLANES_CGA 0x0020
 
+/* gui.dos_letters: text in a graphics mode (ADR-366). */
+#define APP_DOS_LETTERS_DRAWN 0x0001
+#define APP_DOS_LETTERS_TEXT 0x0002
+#define APP_DOS_LETTERS_STACK_BALANCE 0x0004
+
 /* gui.dos_window: a DOS program's picture in a window, and what is left there (ADR-362). */
 #define APP_DOS_WINDOW_FRAMED 0x0001
 #define APP_DOS_WINDOW_SCROLLED 0x0002

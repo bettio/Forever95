@@ -188,6 +188,7 @@ void test_vmhost_vga(void);
 void test_vmhost_picture(void);
 void test_vmhost_vesa(void);
 void test_vmhost_planes(void);
+void test_vmhost_glyphs(void);
 void test_display_vbe(void);
 void test_display_present(void);
 void test_vmhost_keyboard(void);

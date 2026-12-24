@@ -87,6 +87,39 @@ foreach(NETWORK_PROGRAM IN ITEMS FETCH ANSWER)
     set(FOREVER95_${NETWORK_PROGRAM}_PROGRAM "${network_program}" PARENT_SCOPE)
 endforeach()
 
+# The letters of the video ROM a DOS program finds (ADR-366), made from what the
+# console window's are.
+set(glyph_spleen "${CMAKE_SOURCE_DIR}/third_party/spleen")
+set(glyph_drawn "${CMAKE_CURRENT_SOURCE_DIR}/console")
+set(glyph_arguments
+    --record "${glyph_spleen}/SOURCE.txt"
+    --spleen "${glyph_spleen}/spleen-5x8.bdf"
+    --spleen "${glyph_spleen}/spleen-6x12.bdf"
+    --spleen "${glyph_spleen}/spleen-8x16.bdf"
+    --drawn 4x6 "${glyph_drawn}/glyphs-4x6.txt"
+    --drawn 5x8 "${glyph_drawn}/glyphs-5x8.txt"
+    --drawn 6x12 "${glyph_drawn}/glyphs.txt"
+    --drawn 8x16 "${glyph_drawn}/glyphs-8x16.txt")
+set(glyph_inputs
+    "${CMAKE_SOURCE_DIR}/tools/console_font.py"
+    "${CMAKE_SOURCE_DIR}/tools/font_table.py"
+    "${glyph_spleen}/SOURCE.txt"
+    "${glyph_spleen}/spleen-5x8.bdf"
+    "${glyph_spleen}/spleen-6x12.bdf"
+    "${glyph_spleen}/spleen-8x16.bdf"
+    "${glyph_drawn}/glyphs-4x6.txt"
+    "${glyph_drawn}/glyphs-5x8.txt"
+    "${glyph_drawn}/glyphs.txt"
+    "${glyph_drawn}/glyphs-8x16.txt")
+set(bios_glyphs "${CMAKE_CURRENT_BINARY_DIR}/vmhost/bios_glyphs.h")
+add_custom_command(
+    OUTPUT "${bios_glyphs}"
+    COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/console_font.py"
+            ${glyph_arguments} --bios "${bios_glyphs}"
+    DEPENDS ${glyph_inputs}
+    COMMENT "Making the letters of a DOS program's video ROM"
+    VERBATIM)
+
 # DOSHOST.EXE, the host a DOS program runs in (ADR-269, ADR-273): a console
 # program, so every tree builds it. Its pure layers are the host tests' too.
 # The template of its one box is made by Setup's writer of them (ADR-357).
@@ -96,7 +129,8 @@ forever95_build_program(
     CONSOLE
     SOURCES doshost.c dos_os.c v86.c cpu.c command.c load.c services.c dos_files.c dos_dirs.c
             dos_memory.c dos_process.c pc.c machine.c bios.c video.c vga.c vga_memory.c
-            video_modes.c video_colours.c video_window.c vesa.c screen.c keyboard.c chario.c
+            video_modes.c video_colours.c video_window.c video_glyphs.c bios_fonts.c vesa.c
+            screen.c keyboard.c chario.c
             multiplex.c longnames.c long_os.c mouse.c xms.c appsinf.c pif.c settings.c
             picture.c viewer.c
             segments.c protected.c decode16.c ldt.c dpmi.c dpmi_levels.c dpmi_interrupts.c
@@ -116,6 +150,9 @@ forever95_build_program(
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/vga.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/video_modes.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/video_colours.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/video_glyphs.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/bios_fonts.h"
+            "${bios_glyphs}"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/vesa.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/picture.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/viewer.h"
@@ -695,30 +732,11 @@ set(FOREVER95_SETUP_ICONS "${setup_icons}" PARENT_SCOPE)
 # list: Spleen's through code page 437, drawings of the bytes whose
 # characters Spleen lacks, and the 4x6 cell's own letters.
 set(console_glyphs "${CMAKE_CURRENT_BINARY_DIR}/console/console_glyphs.h")
-set(console_spleen "${CMAKE_SOURCE_DIR}/third_party/spleen")
-set(console_drawn "${CMAKE_CURRENT_SOURCE_DIR}/console")
 add_custom_command(
     OUTPUT "${console_glyphs}"
     COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/console_font.py"
-            --record "${console_spleen}/SOURCE.txt"
-            --spleen "${console_spleen}/spleen-5x8.bdf"
-            --spleen "${console_spleen}/spleen-6x12.bdf"
-            --spleen "${console_spleen}/spleen-8x16.bdf"
-            --drawn 4x6 "${console_drawn}/glyphs-4x6.txt"
-            --drawn 5x8 "${console_drawn}/glyphs-5x8.txt"
-            --drawn 6x12 "${console_drawn}/glyphs.txt"
-            --drawn 8x16 "${console_drawn}/glyphs-8x16.txt"
-            --output "${console_glyphs}"
-    DEPENDS "${CMAKE_SOURCE_DIR}/tools/console_font.py"
-            "${CMAKE_SOURCE_DIR}/tools/font_table.py"
-            "${console_spleen}/spleen-5x8.bdf"
-            "${console_spleen}/spleen-6x12.bdf"
-            "${console_spleen}/spleen-8x16.bdf"
-            "${console_spleen}/SOURCE.txt"
-            "${console_drawn}/glyphs-4x6.txt"
-            "${console_drawn}/glyphs-5x8.txt"
-            "${console_drawn}/glyphs.txt"
-            "${console_drawn}/glyphs-8x16.txt"
+            ${glyph_arguments} --output "${console_glyphs}"
+    DEPENDS ${glyph_inputs}
     COMMENT "Making the console window's glyphs"
     VERBATIM)
 

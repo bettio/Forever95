@@ -35,6 +35,7 @@
 
 #include "win32.h"
 #include "bios.h"
+#include "bios_fonts.h"
 
 #include "command.h"
 #include "cpu.h"
@@ -88,6 +89,8 @@
 /* GetFileSize's answer for a handle with no size. */
 #define INVALID_FILE_SIZE 0xFFFFFFFFUL
 #define TAB_STOP 8U
+/* What DOS's console writes with in a graphics mode, light grey. */
+#define DOS_COLOUR 7U
 #define ORIGIN_KIND 0xFFUL
 #define ORIGIN_NONE 0UL
 #define ORIGIN_OWN 2UL
@@ -617,7 +620,7 @@ static void teletype(DosHost *own, const uint8_t *bytes, uint32_t count, bool bi
     (void) cpu_low_read(&vm, 0x40, 0x62, &page, 1);
     for (uint32_t at = 0; at < count; at++) {
         if (binary || bytes[at] != '\t') {
-            (void) video_teletype(&own->video, &vm, bytes[at], page);
+            (void) video_teletype(&own->video, &vm, bytes[at], page, DOS_COLOUR);
             continue;
         }
 
@@ -625,7 +628,7 @@ static void teletype(DosHost *own, const uint8_t *bytes, uint32_t count, bool bi
 
         (void) cpu_low_read(&vm, 0x40, (uint16_t) (0x50U + 2U * page), &column, 1);
         do {
-            (void) video_teletype(&own->video, &vm, ' ', page);
+            (void) video_teletype(&own->video, &vm, ' ', page, DOS_COLOUR);
         } while (++column % TAB_STOP != 0);
     }
 }
@@ -1839,7 +1842,7 @@ void mainCRTStartup(void)
     dos_process_start(&host.processes, loaded.psp);
     chars_start(&host.chars);
     long_names_start(&host.long_names, &long_os, 0);
-    if (!bios_start(&vm) ||
+    if (!bios_start(&vm) || !bios_fonts_lay(&vm) ||
         !multiplex_start(&host.multiplex, &vm, primary ? "" : name, primary ? window_title : "")) {
         ExitProcess(EXIT_NO_MEGABYTE);
     }
