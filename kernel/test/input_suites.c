@@ -19,6 +19,7 @@
 #define INPUT_EVENTS_SUITE "input.events"
 #define INPUT_GATHERED_SUITE "input.gathered"
 #define INPUT_AFTER_WHEEL_SUITE "input.after_wheel"
+#define INPUT_TYPED_AT_START_SUITE "input.typed_at_start"
 #define IRQ_INPUT_RING_SUITE "irq.input_ring"
 #define IRQ_INPUT_RING_OPEN_SUITE "irq.input_ring_open"
 
@@ -305,6 +306,39 @@ static void run_input_after_wheel_checks(void)
 }
 
 /*
+ * Keys typed while the driver starts the devices are not taken for what these
+ * answer. The host types all along: the first keys wait in the keyboard when
+ * the driver starts, and the others come at any moment of the starts that
+ * follow. The keyboard and the mouse, its wheel with it, are found each time.
+ */
+static void run_input_typed_at_start_checks(void)
+{
+    bool keyboard = true;
+    bool mouse = true;
+
+    discard_serial_input();
+    irq_mask(I8042_KEYBOARD_IRQ);
+    serial_write_line("INPUT_READY:");
+
+    irq_window_enter();
+    for (uint32_t i = 0; i < INPUT_QUIET_TICKS; i++) {
+        cpu_halt();
+    }
+    irq_window_leave();
+    qemu_test_check("keys_waiting", (ioport_inb(PS2_STATUS) & PS2_STATUS_OUTPUT_FULL) != 0);
+
+    do {
+        I8042Devices devices = i8042_init(input_system_ring(), scheduler_ticks);
+
+        keyboard = keyboard && devices.keyboard;
+        mouse = mouse && devices.mouse && devices.mouse_set_up.wheel;
+    } while (!serial_has_byte());
+
+    qemu_test_check("keyboard_found", keyboard);
+    qemu_test_check("mouse_found", mouse);
+}
+
+/*
  * A thread's kernel code reaches the ring through steps that each put
  * interrupts back as they found them, on or off, and the ring stays whole
  * however its events went in and out (ADR-353). Half the events go in with
@@ -369,6 +403,11 @@ bool input_suites_run(const char *name, const SuiteContext *context)
 
     if (strcmp(name, INPUT_AFTER_WHEEL_SUITE) == 0) {
         run_input_after_wheel_checks();
+        return true;
+    }
+
+    if (strcmp(name, INPUT_TYPED_AT_START_SUITE) == 0) {
+        run_input_typed_at_start_checks();
         return true;
     }
 

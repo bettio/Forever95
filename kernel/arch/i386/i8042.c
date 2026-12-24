@@ -127,16 +127,21 @@ static void flush(void)
     }
 }
 
-/* A device command answered by an acknowledgement, the mouse's through the controller. */
-static bool device_command(bool to_mouse, uint8_t value)
+/* The keys that were on their way come before the keyboard's acknowledgement, and go. */
+static bool start_keyboard(void)
 {
-    if (to_mouse && !command(COMMAND_TO_MOUSE)) {
+    uint8_t answer = 0;
+
+    if (!command(COMMAND_ENABLE_KEYBOARD) || !write_data(DEVICE_ENABLE_REPORTING)) {
         return false;
     }
+    for (uint32_t i = 0; i < FLUSH_LIMIT && answer != DEVICE_ACK; i++) {
+        if (!read_data(&answer)) {
+            return false;
+        }
+    }
 
-    uint8_t answer;
-
-    return write_data(value) && read_data(&answer) && answer == DEVICE_ACK;
+    return answer == DEVICE_ACK;
 }
 
 /*
@@ -168,9 +173,12 @@ static bool read_slowly(uint8_t *out)
 /* The way to the mouse that ps2_mouse_start sets it up by, through the controller. */
 static bool tell_mouse(void *context, uint8_t byte)
 {
+    uint8_t answer;
+
     (void) context;
 
-    return device_command(true, byte);
+    return command(COMMAND_TO_MOUSE) && write_data(byte) && read_data(&answer) &&
+           answer == DEVICE_ACK;
 }
 
 static bool hear_mouse(void *context, uint8_t *out, bool slowly)
@@ -287,9 +295,12 @@ I8042Devices i8042_init(InputRing *ring, i8042_clock_t clock)
     }
     devices.controller = true;
 
-    devices.keyboard =
-        command(COMMAND_ENABLE_KEYBOARD) && device_command(false, DEVICE_ENABLE_REPORTING);
+    devices.keyboard = start_keyboard();
+    /* The keyboard holds what is typed: a key would be taken for something the mouse says. */
+    (void) command(COMMAND_DISABLE_KEYBOARD);
+    flush();
     devices.mouse = start_mouse(&devices.mouse_set_up);
+    (void) command(COMMAND_ENABLE_KEYBOARD);
     ps2_mouse_init(&controller.mouse, devices.mouse_set_up.wheel);
 
     if (devices.keyboard) {

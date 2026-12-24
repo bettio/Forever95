@@ -17391,6 +17391,22 @@ if(FOREVER95_GUI)
             "PANIC:"
             "CPU_EXCEPTION:")
 
+    # Keys typed while the kernel starts the keyboard and the mouse are not
+    # taken for their answers: both are found, the wheel too.
+    forever95_add_qemu_test(
+        NAME input.typed_at_start
+        APP "${FOREVER95_MODULE_PROBE}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/typed_at_start.script"
+        LABELS "input"
+        EXPECT
+            "CHECK: keys_waiting PASS"
+            "CHECK: keyboard_found PASS"
+            "CHECK: mouse_found PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
     # The wheel's turns, in notches of 120, several in one report and with a
     # button and a move in it, each where it belongs among them (ADR-634).
     forever95_add_qemu_test(
