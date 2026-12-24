@@ -5136,7 +5136,7 @@ static void run_arrange_owners_suite(const SuiteContext *context)
         {"handed_left", APP_HANDED_LEFT},           {"handed_cascade", APP_HANDED_CASCADE},
         {"handed_kept_out", APP_HANDED_KEPT_OUT},   {"handed_tile", APP_HANDED_TILE},
         {"handed_within", APP_HANDED_WITHIN},       {"handed_no_activate", APP_HANDED_NO_ACTIVATE},
-        {"handed_ended", APP_HANDED_ENDED},
+        {"handed_drawn", APP_HANDED_DRAWN},         {"handed_ended", APP_HANDED_ENDED},
     };
 
     run_self_checking_application(context, handed_checks,

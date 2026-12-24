@@ -3273,6 +3273,7 @@
 #define APP_HANDED_WITHIN 0x0100
 #define APP_HANDED_NO_ACTIVATE 0x0200
 #define APP_HANDED_ENDED 0x0400
+#define APP_HANDED_DRAWN 0x0800
 
 /* gui.owned_popups, one bit per check on the windows another window owns as it is minimized. */
 #define APP_OWNED_CLOSED 0x0001

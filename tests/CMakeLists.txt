@@ -24724,6 +24724,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: handed_tile PASS"
             "CHECK: handed_within PASS"
             "CHECK: handed_no_activate PASS"
+            "CHECK: handed_drawn PASS"
             "CHECK: handed_ended PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"

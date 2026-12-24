@@ -13,8 +13,9 @@
  * then they are where they were, and then no message finds that one larger
  * than its program allows. The first thread's own windows are placed at once,
  * and a window above all others, a tool window, one with no caption and one
- * off the screen by nobody. It reports what it found in its exit status
- * (ADR-029).
+ * off the screen by nobody. One hidden and shown again by the first thread is
+ * drawn by the second, its frame too, though nothing lay over it. It reports
+ * what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -111,11 +112,14 @@ __declspec(dllimport) unsigned short __stdcall TileWindows(void *hwndParent, uns
 #define WS_VISIBLE 0x10000000UL
 #define WS_EX_TOPMOST 0x00000008UL
 #define WS_EX_TOOLWINDOW 0x00000080UL
+#define SW_HIDE 0
 #define SW_MAXIMIZE 3
 #define SW_SHOWNOACTIVATE 4
+#define SW_SHOW 5
 #define SW_MINIMIZE 6
 #define SW_RESTORE 9
 #define WM_GETMINMAXINFO 0x0024U
+#define WM_NCPAINT 0x0085U
 #define PM_REMOVE 1U
 #define LONG_ENOUGH 5000UL
 #define LIMIT_WIDTH 400
@@ -164,6 +168,8 @@ static volatile turn_t turn;
 /* Whether a message found the limited window larger than its program allows. */
 static volatile int outgrown;
 static volatile int asked;
+/* Whether the topmost window was told to draw its frame. */
+static volatile int framed;
 
 static int which(void *window)
 {
@@ -197,6 +203,9 @@ static long __stdcall window_proc(void *window, unsigned int message, unsigned i
             limits->ptMaxTrackSize = limits->ptMaxSize;
             return 0;
         }
+    }
+    if (message == WM_NCPAINT && which(window) == TOPMOST) {
+        framed = 1;
     }
 
     return DefWindowProcA(window, message, wparam, lparam);
@@ -341,6 +350,19 @@ static int opened(void)
            rect_is(LIMITED, -4, -4, LIMIT_WIDTH - 4, LIMIT_HEIGHT - 4);
 }
 
+/* The window above all others hidden and shown by the first thread, active or not. */
+static int drawn_again(int how)
+{
+    ShowWindow(windows[TOPMOST], SW_HIDE);
+    if (!let_look(LookOnly)) {
+        return 0;
+    }
+    framed = 0;
+    ShowWindow(windows[TOPMOST], how);
+
+    return !framed && let_look(LookOnly) && framed;
+}
+
 void mainCRTStartup(void)
 {
     static WNDCLASSA window_class;
@@ -406,6 +428,9 @@ void mainCRTStartup(void)
     ShowWindow(windows[OWN], SW_SHOWNOACTIVATE);
     if (!IsZoomed(windows[OWN]) && at_step(OWN, WIDTH, HEIGHT)) {
         checks |= APP_HANDED_NO_ACTIVATE;
+    }
+    if (drawn_again(SW_SHOW) && drawn_again(SW_SHOWNOACTIVATE)) {
+        checks |= APP_HANDED_DRAWN;
     }
 
     turn = End;

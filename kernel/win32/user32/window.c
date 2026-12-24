@@ -1324,12 +1324,19 @@ static void draw_placed(const GuiCall *call, uint32_t hwnd, uint32_t region, boo
  * erased now too (PROVISIONAL: no probe traced such a show's messages).
  * Paint's thumbnail, a popup whose child view draws from UpdateWindow
  * before the popup's own WM_PAINT, was erased over that view when its erase
- * waited for the paint.
+ * waited for the paint. Another thread's window is not called into from here:
+ * it keeps all it owes, its frame too, for its own paint, and its thread is
+ * told to look (ADR-077).
  */
 static void draw_shown(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindow *window = user32_window(hwnd);
 
+    if (window != NULL && window->owner_tid != call->context.tid) {
+        window->frame_whole = true;
+        user32_queue_changed(window->owner_tid);
+        return;
+    }
     if (window != NULL) {
         window->frame_whole = false;
     }
