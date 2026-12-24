@@ -10146,6 +10146,7 @@ if(FOREVER95_GUI)
             DEF kernel32_flipdemo.def
             LIBRARIES ddraw_flipdemo.def user32_flipdemo.def
             PROFILE minimal
+            GUI
             INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
             OUT_VARIABLE FOREVER95_FLIPDEMO_FIXTURE)
         string(APPEND shell_disk_entries
