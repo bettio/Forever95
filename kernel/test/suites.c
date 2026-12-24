@@ -471,6 +471,7 @@
 #define VM86_VIDEO_SUITE "vm86.video"
 #define GUI_FOREIGN_NE_SUITE "gui.foreign_ne"
 #define GUI_W16_RUN_SUITE "gui.w16_run"
+#define GUI_W16_RUN_CD_SUITE "gui.w16_run_cd"
 #define GUI_W16_WATCH_SUITE "gui.w16_watch"
 #define GUI_W16_EXTRACT_ICON_SUITE "gui.w16_extract_icon"
 #define GUI_W16_MENU_EDGE_SUITE "gui.w16_menu_edge"
@@ -5963,8 +5964,11 @@ static void run_dos_files_suite(const SuiteContext *context)
 }
 
 #ifdef CONFIG_GUI
-/* ADR-278: a 16-bit Windows program from C: in W16HOST.EXE, its lines on the boot's output. */
-static void run_w16_run_suite(const SuiteContext *context)
+/*
+ * ADR-278: a 16-bit Windows program from C: in W16HOST.EXE, its lines on the
+ * boot's output; with @p cd, D: is a CD's.
+ */
+static void run_w16_run_suite(const SuiteContext *context, bool cd)
 {
     static const AppCheck checks[] = {
         {"w16_started", APP_W16_RUN_STARTED},   {"w16_ended", APP_W16_RUN_ENDED},
@@ -5972,7 +5976,8 @@ static void run_w16_run_suite(const SuiteContext *context)
         {"w16_unlisted", APP_W16_RUN_UNLISTED},
     };
 
-    run_volume_checks(context, checks, sizeof(checks) / sizeof(checks[0]), 2, false);
+    run_drive_checks(context, checks, sizeof(checks) / sizeof(checks[0]), cd ? 4 : 2, cd ? 2 : 1,
+                     false, false);
 }
 
 /* ADR-515: a 16-bit module's icons taken from its file on C:, as a shell takes them. */
@@ -16571,7 +16576,9 @@ void suites_run(const char *name, const SuiteContext *context)
         run_foreign_ne_suite(context);
 #ifdef CONFIG_GUI
     } else if (strcmp(name, GUI_W16_RUN_SUITE) == 0) {
-        run_w16_run_suite(context);
+        run_w16_run_suite(context, false);
+    } else if (strcmp(name, GUI_W16_RUN_CD_SUITE) == 0) {
+        run_w16_run_suite(context, true);
     } else if (strcmp(name, GUI_W16_WATCH_SUITE) == 0) {
         run_w16_watch_suite(context);
     } else if (strcmp(name, GUI_W16_EXTRACT_ICON_SUITE) == 0) {

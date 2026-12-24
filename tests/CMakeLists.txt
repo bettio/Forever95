@@ -1424,6 +1424,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME DIRCALLS SOURCES dircalls.c OUT_VARIABLE dos_dircalls_program)
     forever95_build_dos_fixture(NAME DRIVES SOURCES drives.c OUT_VARIABLE dos_drives_program)
     forever95_build_dos_fixture(NAME SEARCHES SOURCES searches.c OUT_VARIABLE dos_searches_program)
+    forever95_build_dos_fixture(NAME FOLDERS SOURCES folders.c OUT_VARIABLE dos_folders_program)
     forever95_build_dos_fixture(NAME WINEXEC SOURCES winexec.c OUT_VARIABLE dos_winexec_program)
     forever95_build_dos_fixture(NAME OLDNAMES SOURCES oldnames.c OUT_VARIABLE dos_oldnames_program)
     forever95_build_dos_fixture(NAME D2MODE SOURCES d2mode.c OUT_VARIABLE dos_d2mode_program)
@@ -32323,6 +32324,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             forever95_build_ne_fixture(NAME W16FMT SOURCES format.c OUT_VARIABLE w16_fmt_program)
             forever95_build_ne_fixture(NAME W16FATAL SOURCES fatal.c OUT_VARIABLE w16_fatal_program)
             forever95_build_ne_fixture(NAME W16FILE SOURCES files16.c OUT_VARIABLE w16_file_program)
+            forever95_build_ne_fixture(
+                NAME W16FOLD SOURCES folders16.c OUT_VARIABLE w16_folders_program)
             forever95_build_ne_fixture(NAME W16SHARE SOURCES share.c OUT_VARIABLE w16_share_program)
             forever95_build_ne_fixture(
                 NAME W16DLL LIBRARY SOURCES library.c HEAP 1024 OUT_VARIABLE w16_dll_library)
@@ -32418,13 +32421,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             # code from STDIN.TXT.
             set(w16_disk_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/w16.txt")
             file(CONFIGURE OUTPUT "${w16_disk_manifest}"
-                CONTENT "dir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\ndir W16\nfile W16\\W16DOS.EXE ${w16_dos_program}\nfile W16\\W16FILE.EXE ${w16_file_program}\nfile W16\\W16SHARE.EXE ${w16_share_program}\nfile W16\\W16FLT.EXE ${w16_flt_program}\nfile W16\\W16USE.EXE ${w16_use_program}\nfile W16\\W16DLL.DLL ${w16_dll_library}\nfile W16\\W16LIB.DLL ${w16_lib_library}\nfile W16\\W16EXEC.EXE ${w16_exec_program}\nfile W16\\W16CHILD.EXE ${w16_child_program}\nfile W16\\W16NEST.EXE ${w16_nest_program}\nfile W16\\W16NESTL.DLL ${w16_nestl_library}\nfile W16\\W16PROC.EXE ${w16_proc_program}\nfile W16\\WAIT32.EXE ${FOREVER95_APP_W16_WAIT_FIXTURE}\nfile W16\\W16MSG.EXE ${w16_msg_program}\nfile W16\\MSG32.EXE ${FOREVER95_APP_W16_MSG32_FIXTURE}\nfile W16\\W16WEP.EXE ${w16_wep_program}\nfile W16\\W16WEPL.DLL ${w16_wepl_library}\ndir W16\\DATA\nfile W16\\DATA\\EXIST.TXT ${CMAKE_CURRENT_SOURCE_DIR}/w16/data/EXIST.TXT\nfile W16\\DATA\\T.INI ${CMAKE_CURRENT_SOURCE_DIR}/w16/data/T.INI\ndir W16\\OUT\n"
+                CONTENT "dir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\ndir W16\nfile W16\\W16DOS.EXE ${w16_dos_program}\nfile W16\\W16FILE.EXE ${w16_file_program}\nfile W16\\W16FOLD.EXE ${w16_folders_program}\nfile W16\\W16SHARE.EXE ${w16_share_program}\nfile W16\\W16FLT.EXE ${w16_flt_program}\nfile W16\\W16USE.EXE ${w16_use_program}\nfile W16\\W16DLL.DLL ${w16_dll_library}\nfile W16\\W16LIB.DLL ${w16_lib_library}\nfile W16\\W16EXEC.EXE ${w16_exec_program}\nfile W16\\W16CHILD.EXE ${w16_child_program}\nfile W16\\W16NEST.EXE ${w16_nest_program}\nfile W16\\W16NESTL.DLL ${w16_nestl_library}\nfile W16\\W16PROC.EXE ${w16_proc_program}\nfile W16\\WAIT32.EXE ${FOREVER95_APP_W16_WAIT_FIXTURE}\nfile W16\\W16MSG.EXE ${w16_msg_program}\nfile W16\\MSG32.EXE ${FOREVER95_APP_W16_MSG32_FIXTURE}\nfile W16\\W16WEP.EXE ${w16_wep_program}\nfile W16\\W16WEPL.DLL ${w16_wepl_library}\ndir W16\\DATA\nfile W16\\DATA\\EXIST.TXT ${CMAKE_CURRENT_SOURCE_DIR}/w16/data/EXIST.TXT\nfile W16\\DATA\\T.INI ${CMAKE_CURRENT_SOURCE_DIR}/w16/data/T.INI\ndir W16\\OUT\n"
                 @ONLY)
             forever95_build_disk(
                 NAME w16
                 MANIFEST "${w16_disk_manifest}"
                 FILES "${FOREVER95_W16HOST_PROGRAM}" "${FOREVER95_DOSHOST_PROGRAM}"
-                      "${w16_dos_program}" "${w16_file_program}" "${w16_share_program}"
+                      "${w16_dos_program}" "${w16_file_program}" "${w16_folders_program}"
+                      "${w16_share_program}"
                       "${w16_flt_program}" "${w16_use_program}"
                       "${w16_dll_library}" "${w16_lib_library}" "${w16_exec_program}"
                       "${w16_child_program}" "${FOREVER95_APP_W16_WAIT_FIXTURE}"
@@ -34564,7 +34568,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             PROFILE minimal
             OUT_VARIABLE FOREVER95_APP_DOS_D2CON_FIXTURE)
         file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_d1.txt"
-            CONTENT "dir DOS\nfile DOS\\D1MPLX.EXE ${dos_d1mplx_program}\nfile DOS\\EDITSTRT.EXE ${dos_editstrt_program}\nfile DOS\\FILEINFO.EXE ${dos_fileinfo_program}\nfile DOS\\LFN.EXE ${dos_lfn_program}\nfile DOS\\UTILSTRT.EXE ${dos_utilstrt_program}\nfile DOS\\PEEK.EXE ${dos_peek_program}\nfile DOS\\ERRORS.EXE ${dos_errors_program}\nfile DOS\\EXEC.EXE ${dos_exec_program}\nfile DOS\\CHILD.EXE ${dos_child_program}\nfile DOS\\BREAKS.EXE ${dos_breaks_program}\nfile DOS\\COUNTRY.EXE ${dos_country_program}\nfile DOS\\REDIR.EXE ${dos_redir_program}\nfile DOS\\KEYSIN.EXE ${dos_keysin_program}\nfile DOS\\KEYSCON.EXE ${dos_keyscon_program}\nfile DOS\\DEVICES.EXE ${dos_devices_program}\nfile DOS\\SHELLS.EXE ${dos_shells_program}\nfile DOS\\DIRCALLS.EXE ${dos_dircalls_program}\nfile DOS\\DRIVES.EXE ${dos_drives_program}\nfile DOS\\SEARCHES.EXE ${dos_searches_program}\nfile DOS\\WINEXEC.EXE ${dos_winexec_program}\nfile DOS\\OLDNAMES.EXE ${dos_oldnames_program}\nfile DOS\\BINARY.EXE ${dos_binary_program}\nfile DOS\\D2MODE.EXE ${dos_d2mode_program}\nfile DOS\\WINCHILD.EXE ${FOREVER95_APP_DOS_WINCHILD_FIXTURE}\ndir D1\nfile D1\\KEYS.IN ${CMAKE_CURRENT_SOURCE_DIR}/dos/data/KEYS.IN\ndir D1\\DATA\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            CONTENT "dir DOS\nfile DOS\\D1MPLX.EXE ${dos_d1mplx_program}\nfile DOS\\EDITSTRT.EXE ${dos_editstrt_program}\nfile DOS\\FILEINFO.EXE ${dos_fileinfo_program}\nfile DOS\\LFN.EXE ${dos_lfn_program}\nfile DOS\\UTILSTRT.EXE ${dos_utilstrt_program}\nfile DOS\\PEEK.EXE ${dos_peek_program}\nfile DOS\\ERRORS.EXE ${dos_errors_program}\nfile DOS\\EXEC.EXE ${dos_exec_program}\nfile DOS\\CHILD.EXE ${dos_child_program}\nfile DOS\\BREAKS.EXE ${dos_breaks_program}\nfile DOS\\COUNTRY.EXE ${dos_country_program}\nfile DOS\\REDIR.EXE ${dos_redir_program}\nfile DOS\\KEYSIN.EXE ${dos_keysin_program}\nfile DOS\\KEYSCON.EXE ${dos_keyscon_program}\nfile DOS\\DEVICES.EXE ${dos_devices_program}\nfile DOS\\SHELLS.EXE ${dos_shells_program}\nfile DOS\\DIRCALLS.EXE ${dos_dircalls_program}\nfile DOS\\DRIVES.EXE ${dos_drives_program}\nfile DOS\\SEARCHES.EXE ${dos_searches_program}\nfile DOS\\FOLDERS.EXE ${dos_folders_program}\nfile DOS\\WINEXEC.EXE ${dos_winexec_program}\nfile DOS\\OLDNAMES.EXE ${dos_oldnames_program}\nfile DOS\\BINARY.EXE ${dos_binary_program}\nfile DOS\\D2MODE.EXE ${dos_d2mode_program}\nfile DOS\\WINCHILD.EXE ${FOREVER95_APP_DOS_WINCHILD_FIXTURE}\ndir D1\nfile D1\\KEYS.IN ${CMAKE_CURRENT_SOURCE_DIR}/dos/data/KEYS.IN\ndir D1\\DATA\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
             @ONLY)
         forever95_build_disk(
             NAME dos_d1
@@ -34575,7 +34579,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                   "${dos_child_program}" "${dos_breaks_program}" "${dos_country_program}" "${dos_redir_program}"
                   "${dos_keysin_program}" "${dos_keyscon_program}" "${dos_devices_program}"
                   "${dos_shells_program}" "${dos_dircalls_program}" "${dos_drives_program}" "${dos_winexec_program}"
-                  "${dos_searches_program}"
+                  "${dos_searches_program}" "${dos_folders_program}"
                   "${dos_oldnames_program}" "${dos_d2mode_program}" "${dos_binary_program}"
                   "${FOREVER95_APP_DOS_WINCHILD_FIXTURE}"
                   "${CMAKE_CURRENT_SOURCE_DIR}/dos/data/KEYS.IN"
@@ -37839,6 +37843,56 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 "APP: fault"
                 "USER_EXCEPTION:"
                 "PANIC:")
+        # ADR-277: a current directory for every drive, as DOS keeps them.
+        forever95_add_qemu_test(
+            NAME k32.dos_folders
+            SUITE k32.dos_run_cd
+            APP "${FOREVER95_APP_DOS_RUN_FIXTURE}"
+            ARGS "FOLDERS"
+            SYSTEM c_drive_cd
+            LIBRARIES "${FOREVER95_DISK_DOS_D1}"
+            CD "${fs_cd_disc}"
+            LABELS "component;win32"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/FOLDERS.txt"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\DOS\\FOLDERS.EXE"
+                "CHECK: dos_run_ended PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+        if(FOREVER95_DISK_W16)
+            # The same for a 16-bit Windows program, OpenFile's names too.
+            forever95_add_qemu_test(
+                NAME gui.w16_folders
+                SUITE gui.w16_run_cd
+                APP "${FOREVER95_APP_W16_RUN_FIXTURE}"
+                SYSTEM c_drive_cd
+                LIBRARIES "${FOREVER95_DISK_W16}"
+                CD "${fs_cd_disc}"
+                INPUT "${CMAKE_CURRENT_SOURCE_DIR}/w16/run/folders.txt"
+                LABELS "component;win32;process;gui;win16"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16FOLD.txt"
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\W16\\W16FOLD.EXE"
+                    "CHECK: w16_started PASS"
+                    "CHECK: w16_ended PASS"
+                    "CHECK: w16_code PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+        endif()
         # ADR-375: as many searches at once as a program wants, on C:, and a
         # name with wildcards that is no folder, on both drives.
         forever95_add_qemu_test(

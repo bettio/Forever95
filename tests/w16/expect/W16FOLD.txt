@@ -1,0 +1,7 @@
+=W16FOLD:openfile|case=c_from_d|h_ok=1|path=C:\W16\DATA\EXIST.TXT
+=W16FOLD:openfile|case=c_parsed|h_ok=1|path=C:\W16\NAME.TXT
+=W16FOLD:lopen|case=c_from_d|h_ok=1
+=W16FOLD:cd|error=0000
+=W16FOLD:openfile|case=d_from_c|h_ok=1|path=D:\DIR\BIG.TXT
+=W16FOLD:lopen|case=d_from_c|h_ok=1
+=W16FOLD:openfile|case=here|h_ok=1|path=C:\W16\DATA\EXIST.TXT

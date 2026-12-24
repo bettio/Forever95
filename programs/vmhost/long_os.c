@@ -69,7 +69,8 @@ static bool find_first(void *context, const char *pattern, DosLongFound *found_o
                        uint32_t *search_out, uint16_t *error_out)
 {
     WIN32_FIND_DATAA data;
-    HANDLE handle = FindFirstFileA(pattern, &data);
+    char whole[DOS_OS_WHOLE_SIZE];
+    HANDLE handle = FindFirstFileA(dos_os_whole(pattern, whole), &data);
 
     (void) context;
     if (handle == INVALID_HANDLE_VALUE) {
@@ -145,7 +146,7 @@ static bool path_time(void *context, const char *path, uint8_t which, bool set, 
                       uint16_t *error_out)
 {
     WIN32_FIND_DATAA data;
-    HANDLE search = FindFirstFileA(path, &data);
+    char whole[DOS_OS_WHOLE_SIZE];
     const FILETIME *times[3] = {&data.ftCreationTime, &data.ftLastAccessTime,
                                 &data.ftLastWriteTime};
     FILETIME local;
@@ -155,6 +156,10 @@ static bool path_time(void *context, const char *path, uint8_t which, bool set, 
     bool ok;
 
     (void) context;
+    path = dos_os_whole(path, whole);
+
+    HANDLE search = FindFirstFileA(path, &data);
+
     if (search == INVALID_HANDLE_VALUE) {
         *error_out = last_error();
         return false;
@@ -212,6 +217,7 @@ static bool path_allocated(void *context, const char *path, uint32_t *bytes_out,
                            uint16_t *error_out)
 {
     char full[MAX_PATH];
+    char whole[DOS_OS_WHOLE_SIZE];
     char root[4];
     char *part = 0;
     WIN32_FIND_DATAA data;
@@ -222,7 +228,7 @@ static bool path_allocated(void *context, const char *path, uint32_t *bytes_out,
     HANDLE handle;
 
     (void) context;
-    if (GetFullPathNameA(path, sizeof(full), full, &part) == 0) {
+    if (GetFullPathNameA(dos_os_whole(path, whole), sizeof(full), full, &part) == 0) {
         *error_out = last_error();
         return false;
     }
@@ -311,11 +317,12 @@ static bool path_name(void *context, const char *path, dos_name_form_t form, cha
                       uint32_t size, uint16_t *error_out)
 {
     char full[MAX_PATH];
+    char whole[DOS_OS_WHOLE_SIZE];
     char *part = 0;
     uint32_t last = 0;
 
     (void) context;
-    if (GetFullPathNameA(path, sizeof(full), full, &part) == 0) {
+    if (GetFullPathNameA(dos_os_whole(path, whole), sizeof(full), full, &part) == 0) {
         *error_out = last_error();
         return false;
     }

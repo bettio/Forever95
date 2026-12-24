@@ -20,6 +20,60 @@
 #define SEEK_FAILED 0xFFFFFFFFUL
 /* What a search returns only when asked: hidden, system and directory entries. */
 #define DOS_SEARCHED_ONLY_AS_ASKED 0x16U
+#define DRIVE_LETTERS 26U
+#define ROOT_LENGTH 3U
+
+/*
+ * DOS keeps a current directory for every drive, and "D:NAME" counts from
+ * D:'s. A Win32 process has one, and SetCurrentDirectoryA("D:") goes to D:'s
+ * root, on Windows 95 too. So the directory of a drive that is left is kept
+ * here until the drive is current again (ADR-277); empty for its root, where
+ * every other drive starts (PROVISIONAL: what a DOS box inherits is not
+ * measured).
+ */
+static char left_in[DRIVE_LETTERS][MAX_PATH];
+
+static void copy_path(char to[MAX_PATH], const char *from)
+{
+    uint32_t at = 0;
+
+    for (; from[at] != '\0' && at + 1U < MAX_PATH; at++) {
+        to[at] = from[at];
+    }
+    to[at] = '\0';
+}
+
+/* The drive a path names, 0 for A:; DRIVE_LETTERS when it names none. */
+static uint32_t drive_named(const char *path)
+{
+    char letter = path[0] >= 'a' && path[0] <= 'z' ? (char) (path[0] - 'a' + 'A') : path[0];
+
+    return letter >= 'A' && letter <= 'Z' && path[1] == ':' ? (uint32_t) (letter - 'A')
+                                                            : DRIVE_LETTERS;
+}
+
+const char *dos_os_whole(const char *path, char whole[DOS_OS_WHOLE_SIZE])
+{
+    uint32_t drive = drive_named(path);
+    uint32_t length = 0;
+
+    if (drive == DRIVE_LETTERS || left_in[drive][0] == '\0' || path[2] == '\\' || path[2] == '/' ||
+        drive == dos_os_drive_get(0)) {
+        return path;
+    }
+    for (; left_in[drive][length] != '\0'; length++) {
+        whole[length] = left_in[drive][length];
+    }
+    if (path[2] != '\0') {
+        whole[length++] = '\\';
+    }
+    for (uint32_t at = 2; path[at] != '\0' && length + 1U < DOS_OS_WHOLE_SIZE; at++) {
+        whole[length++] = path[at];
+    }
+    whole[length] = '\0';
+
+    return whole;
+}
 
 bool dos_os_write(void *context, uint16_t handle, const uint8_t *bytes, uint32_t count,
                   uint32_t *written_out)
@@ -136,6 +190,10 @@ uint32_t dos_os_file_open(void *context, const char *path, uint8_t how, uint8_t 
                      : how == DosCreateNew ? CREATE_NEW
                                            : OPEN_EXISTING;
     DWORD made = attributes & DOS_MADE_ATTRIBUTES;
+    char whole[DOS_OS_WHOLE_SIZE];
+
+    path = dos_os_whole(path, whole);
+
     HANDLE file =
         CreateFileA(path, accesses[(mode & 0x07U) < 3U ? (mode & 0x07U) : 2U], sharing_of(mode), 0,
                     creation, made != 0 ? made : FILE_ATTRIBUTE_NORMAL, 0);
@@ -238,8 +296,10 @@ void dos_os_file_commit(void *context, uint32_t file)
 
 bool dos_os_path_delete(void *context, const char *path, uint16_t *error_out)
 {
+    char whole[DOS_OS_WHOLE_SIZE];
+
     (void) context;
-    if (!DeleteFileA(path)) {
+    if (!DeleteFileA(dos_os_whole(path, whole))) {
         *error_out = last_error();
         return false;
     }
@@ -249,8 +309,11 @@ bool dos_os_path_delete(void *context, const char *path, uint16_t *error_out)
 
 bool dos_os_path_rename(void *context, const char *from, const char *to, uint16_t *error_out)
 {
+    char whole_from[DOS_OS_WHOLE_SIZE];
+    char whole_to[DOS_OS_WHOLE_SIZE];
+
     (void) context;
-    if (!MoveFileA(from, to)) {
+    if (!MoveFileA(dos_os_whole(from, whole_from), dos_os_whole(to, whole_to))) {
         *error_out = last_error();
         return false;
     }
@@ -261,9 +324,11 @@ bool dos_os_path_rename(void *context, const char *from, const char *to, uint16_
 bool dos_os_path_attributes(void *context, const char *path, bool set, uint16_t *attributes,
                             uint16_t *error_out)
 {
+    char whole[DOS_OS_WHOLE_SIZE];
     DWORD found;
 
     (void) context;
+    path = dos_os_whole(path, whole);
     if (set) {
         DWORD wanted = *attributes & DOS_MADE_ATTRIBUTES;
 
@@ -293,8 +358,10 @@ static uint16_t directory_error(void)
 
 bool dos_os_dir_make(void *context, const char *path, uint16_t *error_out)
 {
+    char whole[DOS_OS_WHOLE_SIZE];
+
     (void) context;
-    if (!CreateDirectoryA(path, 0)) {
+    if (!CreateDirectoryA(dos_os_whole(path, whole), 0)) {
         *error_out = directory_error();
         return false;
     }
@@ -304,8 +371,10 @@ bool dos_os_dir_make(void *context, const char *path, uint16_t *error_out)
 
 bool dos_os_dir_remove(void *context, const char *path, uint16_t *error_out)
 {
+    char whole[DOS_OS_WHOLE_SIZE];
+
     (void) context;
-    if (!RemoveDirectoryA(path)) {
+    if (!RemoveDirectoryA(dos_os_whole(path, whole))) {
         *error_out = directory_error();
         return false;
     }
@@ -313,15 +382,27 @@ bool dos_os_dir_remove(void *context, const char *path, uint16_t *error_out)
     return true;
 }
 
+/*
+ * Another drive's directory is moved beside the current one: DOS stays on its
+ * drive. A letter alone moves nothing (PROVISIONAL).
+ */
 bool dos_os_dir_set(void *context, const char *path, uint16_t *error_out)
 {
-    (void) context;
-    if (!SetCurrentDirectoryA(path)) {
+    uint8_t current = dos_os_drive_get(context);
+    uint32_t named = drive_named(path);
+    bool beside = named != DRIVE_LETTERS && named != current;
+    bool done = beside ? dos_os_drive_set(context, (uint8_t) named) &&
+                             (path[2] == '\0' || SetCurrentDirectoryA(path))
+                       : SetCurrentDirectoryA(path) != FALSE;
+
+    if (!done) {
         *error_out = directory_error();
-        return false;
+    }
+    if (beside) {
+        (void) dos_os_drive_set(context, current);
     }
 
-    return true;
+    return done;
 }
 
 /* @p drive's directory (0 the current drive's, 1 A:), short or long, from the root's backslash on.
@@ -330,17 +411,19 @@ bool dos_os_dir_get(void *context, uint8_t drive, bool long_names, char *path_ou
                     uint16_t *error_out)
 {
     char asked[4] = {'A', ':', '.', '\0'};
-    char full[DOS_PATH_SIZE];
-    char shorter[DOS_PATH_SIZE];
+    char full[MAX_PATH];
+    char shorter[MAX_PATH];
+    char whole[DOS_OS_WHOLE_SIZE];
     const char *path = full;
     char *part = 0;
     uint32_t at = 0;
+    DWORD length;
 
     (void) context;
     asked[0] = (char) (drive != 0 ? 'A' + drive - 1 : 0);
-    if ((drive == 0 ? GetCurrentDirectoryA(sizeof(full), full)
-                    : GetFullPathNameA(asked, sizeof(full), full, &part)) == 0 ||
-        full[1] != ':') {
+    length = drive == 0 ? GetCurrentDirectoryA(sizeof(full), full)
+                        : GetFullPathNameA(dos_os_whole(asked, whole), sizeof(full), full, &part);
+    if (length == 0 || full[1] != ':') {
         *error_out = DOS_ERROR_INVALID_DRIVE;
         return false;
     }
@@ -360,7 +443,7 @@ bool dos_os_dir_get(void *context, uint8_t drive, bool long_names, char *path_ou
 
 uint8_t dos_os_drive_get(void *context)
 {
-    char full[DOS_PATH_SIZE];
+    char full[MAX_PATH];
     char letter;
 
     (void) context;
@@ -372,13 +455,29 @@ uint8_t dos_os_drive_get(void *context)
     return (uint8_t) (letter - 'A');
 }
 
+/* @p drive made current where it was left, or at its root when that directory has gone. */
 bool dos_os_drive_set(void *context, uint8_t drive)
 {
-    char root[3] = {(char) ('A' + drive), ':', '\0'};
+    char root[ROOT_LENGTH + 1U] = {(char) ('A' + drive), ':', '\\', '\0'};
+    char left[MAX_PATH];
+    uint8_t current = dos_os_drive_get(context);
 
-    (void) context;
+    if (drive >= DRIVE_LETTERS) {
+        return false;
+    }
+    if (drive == current) {
+        return true;
+    }
+    if (GetCurrentDirectoryA(sizeof(left), left) == 0 || left[ROOT_LENGTH] == '\0') {
+        left[0] = '\0';
+    }
+    if ((left_in[drive][0] == '\0' || !SetCurrentDirectoryA(left_in[drive])) &&
+        !SetCurrentDirectoryA(root)) {
+        return false;
+    }
+    copy_path(left_in[current], left);
 
-    return drive < 26U && SetCurrentDirectoryA(root) != FALSE;
+    return true;
 }
 
 dos_drive_t dos_os_drive_kind(void *context, uint8_t drive)
@@ -487,6 +586,7 @@ bool dos_os_find_first(void *context, const char *pattern, uint8_t attributes, D
                        uint32_t *search_out, uint16_t *error_out)
 {
     WIN32_FIND_DATAA data;
+    char whole[DOS_OS_WHOLE_SIZE];
     uint32_t slot = 0;
 
     (void) context;
@@ -498,7 +598,7 @@ bool dos_os_find_first(void *context, const char *pattern, uint8_t attributes, D
         return false;
     }
 
-    HANDLE handle = FindFirstFileA(pattern, &data);
+    HANDLE handle = FindFirstFileA(dos_os_whole(pattern, whole), &data);
 
     if (handle == INVALID_HANDLE_VALUE) {
         DWORD error = GetLastError();

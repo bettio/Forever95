@@ -36,6 +36,13 @@ bool dos_os_write(void *context, uint16_t handle, const uint8_t *bytes, uint32_t
 void dos_os_stub(void *context, const char *name);
 /* DOS's error number for Win32's @p error. */
 uint16_t dos_os_error(DWORD error);
+/* Room for a drive's directory and a name after it. */
+#define DOS_OS_WHOLE_SIZE (2U * MAX_PATH)
+/*
+ * @p path as Win32 is to have it: a name that counts from the directory of a
+ * drive that is not current gets that directory before it, in @p whole.
+ */
+const char *dos_os_whole(const char *path, char whole[DOS_OS_WHOLE_SIZE]);
 uint32_t dos_os_file_open(void *context, const char *path, uint8_t how, uint8_t mode,
                           uint16_t attributes, uint16_t *error_out);
 bool dos_os_file_read(void *context, uint32_t file, uint8_t *bytes, uint32_t count,

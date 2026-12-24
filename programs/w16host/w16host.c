@@ -433,14 +433,15 @@ static uint32_t free_memory(void *context)
     return status.dwAvailPhys;
 }
 
-/* A path made full and absolute, as the system makes it. */
+/* A path made full and absolute, as the system makes it, each drive with its own directory. */
 static uint32_t os_full_path(void *context, const char *path, char *full_out, uint32_t size)
 {
+    char whole[DOS_OS_WHOLE_SIZE];
     char *part = 0;
 
     (void) context;
 
-    return GetFullPathNameA(path, size, full_out, &part);
+    return GetFullPathNameA(dos_os_whole(path, whole), size, full_out, &part);
 }
 
 /* KERNEL's drive kinds: a CD-ROM is a remote drive, as Windows 95 answered (W1). */
