@@ -27248,12 +27248,17 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
 
         # How long drawing takes: the program's own lines, measured as its head
         # says; over the display driver, what the drawing sent it as well.
+        set(draw_speed_fonts "")
+        if(FOREVER95_WIN95_FONTS)
+            set(draw_speed_fonts DEFINES WINDOWS_95_FONTS)
+        endif()
         forever95_build_pe_fixture(
             NAME app_draw_speed
             SOURCE app_draw_speed.c
             DEF kernel32_draw_speed.def
             LIBRARIES user32_draw_speed.def gdi32_draw_speed.def
             PROFILE minimal
+            ${draw_speed_fonts}
             OUT_VARIABLE draw_speed_fixture)
         forever95_add_qemu_test(
             NAME gui.draw_speed

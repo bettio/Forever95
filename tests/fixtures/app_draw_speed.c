@@ -277,6 +277,13 @@ static char *add_dec(char *at, unsigned long value)
     return add_text(at, digits);
 }
 
+/* A letter takes more steps, 36, in Windows 95's own fonts, which a local build may have. */
+#ifdef WINDOWS_95_FONTS
+#define LETTER_STEPS 72
+#else
+#define LETTER_STEPS 30
+#endif
+
 /*
  * The steps each kind may take a time, twice what it took when the limit was
  * last set: room for what else changes, and none for a drawing gone back to a
@@ -305,7 +312,7 @@ static const Limit limits[] = {
     {"section_drawn", 25500},
     {"section_filled", 4500},
     {"section_shown", 1800},
-    {"letter", 30},
+    {"letter", LETTER_STEPS},
     {"icon", 100},
     {"scroll_line", 1100},
     {"small", 20},

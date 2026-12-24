@@ -9,7 +9,9 @@ the mode itself, and from a GRUB image only for a test that takes SHOTS dumps
 or says ISO. Each name given as IMAGE=<test> must boot from an image, each
 DIRECT=<test> through -kernel; and a test that boots from an image with no
 SHOTS dumps must be one of the IMAGE names, so that no test slips back to an
-image unseen.
+image unseen. The screenshot tests of a local build with Windows 95's assets
+replay a hand image, by another script than the harness (forever95_add_shots_test),
+and are left out.
 
   test_boot_paths.py CTEST BINARY_DIR [IMAGE=<test>|DIRECT=<test>]...
 """
@@ -44,6 +46,8 @@ def main():
 
     named = {name for kind, name in wanted if kind == "IMAGE"}
     for name, command in sorted(commands.items()):
+        if not any(argument.endswith("/run_qemu_test.py") for argument in command):
+            continue
         twin_of = name.rsplit(".", 1)[0] if name.endswith(".486") else name
         if "--iso" in command and "--shot-dumps" not in command and twin_of not in named:
             failures.append(f"{name}: boots from an image with no SHOTS dumps, and is not named")
