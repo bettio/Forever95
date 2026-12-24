@@ -24544,6 +24544,26 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A window's corner dragged by its status bar's grip: the bar shows what
+    # drawing all of it at the new size would.
+    forever95_add_qemu_test(
+        NAME gui.views_status_sized
+        APP "${views_check_program}"
+        ARGS /sized
+        LABELS "gui;input"
+        EXPECT
+            "TEST_BEGIN: gui.views_status_sized"
+            "CHECK: views_status_wider PASS"
+            "CHECK: views_status_narrower PASS"
+            "CHECK: views_status_taller PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # The pointer off a window's sizing edge onto a view: the arrow comes back
     # over a list, the task band's buttons and a header, whose own dividers show
     # the pointer that moves them.

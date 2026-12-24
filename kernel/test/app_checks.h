@@ -2649,6 +2649,11 @@
 #define APP_VIEWS_STATUS_TEXTS 0x0004
 #define APP_VIEWS_STATUS_SIMPLE 0x0008
 
+/* gui.views_status_sized: a window's corner dragged, its status bar drawn for the new size. */
+#define APP_VIEWS_STATUS_WIDER 0x0001
+#define APP_VIEWS_STATUS_NARROWER 0x0002
+#define APP_VIEWS_STATUS_TALLER 0x0004
+
 /* gui.views_cursor: the arrow again off a window's edge, and a header's divider. */
 #define APP_VIEWS_CURSOR_LIST 0x0001
 #define APP_VIEWS_CURSOR_TABS 0x0002

@@ -172,14 +172,22 @@ static void paint(StatusBar *status)
     EndPaint(status->window, &paint);
 }
 
-/* Along the parent's bottom, as wide as its client. */
+/*
+ * Along the parent's bottom, as wide as its client. A new width moves the last
+ * part's right edge and the grip, and may cut a text shorter: moving a window
+ * keeps what it showed, so all of it is drawn again.
+ */
 static void place(StatusBar *status)
 {
     RECT parent;
+    RECT before;
 
     GetClientRect(GetParent(status->window), &parent);
-    MoveWindow(status->window, 0, parent.bottom - STATUS_HEIGHT, parent.right, STATUS_HEIGHT,
-               TRUE);
+    GetClientRect(status->window, &before);
+    MoveWindow(status->window, 0, parent.bottom - STATUS_HEIGHT, parent.right, STATUS_HEIGHT, TRUE);
+    if (parent.right != before.right) {
+        InvalidateRect(status->window, 0, TRUE);
+    }
 }
 
 static LRESULT hit_test(StatusBar *status, LPARAM lparam)

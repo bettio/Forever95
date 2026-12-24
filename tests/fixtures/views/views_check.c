@@ -63,6 +63,8 @@ static int heard_begin_item = -1;
 static int heard_end_null;
 /* The edit being closed, and whether it was still shown while its owner was told. */
 static HWND ending_edit;
+/* The status bar the frame places as its size changes. */
+static HWND placed_status;
 static int heard_end_shown;
 /* What the closing edit said once the messages posted to it were dispatched. */
 static char heard_end_kept[16];
@@ -84,6 +86,9 @@ static volatile int heard_turns;
 
 static LRESULT WINAPI frame_procedure(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
 {
+    if (message == WM_SIZE && placed_status != 0) {
+        SendMessageA(placed_status, WM_SIZE, 0, 0);
+    }
     if (message == WM_MOUSEWHEEL) {
         heard_turns++;
     }
@@ -729,16 +734,26 @@ static void tabs_check(HINSTANCE instance, HWND frame)
     ExitProcess(APP_CHECKS_STATUS(checks));
 }
 
-/* The window that has the pointer at (x, y) takes it, as from the mouse itself. */
-static void point_at(int x, int y)
+static void mouse_to(int x, int y)
+{
+    mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE, ((DWORD) x * 65536UL + 32768UL) / 640UL,
+                ((DWORD) y * 65536UL + 32768UL) / 480UL, 0, 0);
+}
+
+static void take_input(void)
 {
     MSG message;
 
-    mouse_event(MOUSEEVENTF_MOVE | MOUSEEVENTF_ABSOLUTE, ((DWORD) x * 65536UL + 32768UL) / 640UL,
-                ((DWORD) y * 65536UL + 32768UL) / 480UL, 0, 0);
     while (PeekMessageA(&message, 0, 0, 0, PM_REMOVE)) {
         DispatchMessageA(&message);
     }
+}
+
+/* The window that has the pointer at (x, y) takes it, as from the mouse itself. */
+static void point_at(int x, int y)
+{
+    mouse_to(x, y);
+    take_input();
 }
 
 /*
@@ -794,6 +809,84 @@ static void cursor_check(HINSTANCE instance, HWND frame)
         DestroyWindow(view);
     }
 
+    DestroyWindow(sized);
+    DestroyWindow(frame);
+    ExitProcess(APP_CHECKS_STATUS(checks));
+}
+
+#define BAR_WIDTH 640
+#define BAR_HEIGHT 19
+
+static COLORREF bar_pixels[BAR_WIDTH * BAR_HEIGHT];
+
+/* What the bar shows is what drawing all of it again would show. */
+static BOOL shown_as_drawn(HWND status)
+{
+    BOOL same = TRUE;
+    RECT client;
+
+    GetClientRect(status, &client);
+    for (int pass = 0; pass < 2; pass++) {
+        HDC dc = GetDC(status);
+
+        for (int y = 0; y < client.bottom; y++) {
+            for (int x = 0; x < client.right; x++) {
+                COLORREF *kept = &bar_pixels[y * BAR_WIDTH + x];
+                COLORREF color = GetPixel(dc, x, y);
+
+                same = same && (pass == 0 || *kept == color);
+                *kept = color;
+            }
+        }
+        ReleaseDC(status, dc);
+        InvalidateRect(status, 0, TRUE);
+        UpdateWindow(status);
+    }
+
+    return same;
+}
+
+/* A window's corner dragged by its status bar's grip, the pointer then taken away. */
+static BOOL dragged(HWND sized, int across, int down)
+{
+    RECT before;
+    RECT after;
+
+    GetWindowRect(sized, &before);
+    point_at(before.right - 8, before.bottom - 8);
+    mouse_event(MOUSEEVENTF_LEFTDOWN, 0, 0, 0, 0);
+    mouse_to(before.right - 8 + across, before.bottom - 8 + down);
+    mouse_event(MOUSEEVENTF_LEFTUP, 0, 0, 0, 0);
+    take_input();
+    point_at(20, 20);
+    GetWindowRect(sized, &after);
+
+    return after.right == before.right + across && after.bottom == before.bottom + down;
+}
+
+/* The status bar of a window dragged wider and then narrower, its grip and last part with it. */
+static void status_sized_check(HINSTANCE instance, HWND frame)
+{
+    unsigned long checks = 0;
+    int rights[2] = {144, -1};
+    HWND sized = CreateWindowExA(0, "ViewsCheck", "sized", WS_OVERLAPPEDWINDOW | WS_VISIBLE, 100,
+                                 100, 300, 200, 0, 0, instance, 0);
+
+    placed_status = status_make(sized, 40961, instance);
+    SendMessageA(placed_status, SB_SETPARTS, 2, (LPARAM) rights);
+    SendMessageA(placed_status, SB_SETTEXTA, 0, (LPARAM) "6 object(s)");
+    SendMessageA(placed_status, SB_SETTEXTA, 1, (LPARAM) "1.21MB");
+    take_input();
+    if (dragged(sized, 90, 0) && shown_as_drawn(placed_status)) {
+        checks |= APP_VIEWS_STATUS_WIDER;
+    }
+    if (dragged(sized, -130, 0) && shown_as_drawn(placed_status)) {
+        checks |= APP_VIEWS_STATUS_NARROWER;
+    }
+    if (dragged(sized, 0, 60) && shown_as_drawn(placed_status)) {
+        checks |= APP_VIEWS_STATUS_TALLER;
+    }
+    placed_status = 0;
     DestroyWindow(sized);
     DestroyWindow(frame);
     ExitProcess(APP_CHECKS_STATUS(checks));
@@ -1353,6 +1446,9 @@ void WinMainCRTStartup(void)
     }
     if (has_word("/cursor")) {
         cursor_check(instance, frame);
+    }
+    if (has_word("/sized")) {
+        status_sized_check(instance, frame);
     }
     if (has_word("/status")) {
         status_check(instance, frame);
