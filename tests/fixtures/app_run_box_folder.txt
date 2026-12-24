@@ -1,0 +1,7 @@
+=RUNBOX:path,no-folder|in=C:\TOOLS
+=RUNBOX:path,empty-folder|in=C:\TOOLS
+=RUNBOX:path,folder|in=C:\OTHER
+=RUNBOX:path,folder,flag|in=C:\TOOLS
+=RUNBOX:root,no-folder|in=C:\
+=RUNBOX:name,no-folder,flag|in=C:\START
+=RUNBOX:name,folder,flag|in=C:\OTHER

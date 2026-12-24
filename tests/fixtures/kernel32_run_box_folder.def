@@ -1,0 +1,11 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+ExitProcess@4
+GetCommandLineA@0
+GetCurrentDirectoryA@8
+SetCurrentDirectoryA@4
+GetStdHandle@4
+WriteFile@20
+CreateEventA@16
+SetEvent@4
+WaitForSingleObject@8

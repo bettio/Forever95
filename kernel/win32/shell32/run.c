@@ -280,15 +280,16 @@ static void split(const char *command, char *file, char *parameters, uint32_t si
 }
 
 /*
- * With RFF_CALCDIRECTORY, a program named with a path starts in its own
- * folder (PROVISIONAL: untried).
+ * A command named with a path starts in that path's folder, unless the caller
+ * names a folder and leaves RFF_CALCDIRECTORY out; one with no path starts
+ * where the caller says, if it says (PROVISIONAL).
  */
 static void directory_of(const RunContext *run, const char *file, char *out)
 {
     const char *last = NULL;
 
     memcpy(out, run->directory, sizeof(run->directory));
-    if ((run->flags & RFF_CALCDIRECTORY) == 0) {
+    if (run->directory[0] != '\0' && (run->flags & RFF_CALCDIRECTORY) == 0) {
         return;
     }
     for (const char *at = file; *at != '\0'; at++) {

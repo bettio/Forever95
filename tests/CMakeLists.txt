@@ -25093,6 +25093,47 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # The folder a command of the Run box starts in: its path's, the caller's or
+    # the caller's own (PROVISIONAL). The program that opens the box is also the
+    # one it starts, under three names on C:, and prints where it is.
+    forever95_build_pe_fixture(
+        NAME app_run_box_folder
+        SOURCE app_run_box_folder.c
+        DEF kernel32_run_box_folder.def
+        LIBRARIES user32_run_box_folder.def shell32_run_box.def
+        PROFILE minimal
+        OUT_VARIABLE run_box_folder_fixture)
+    string(CONCAT run_box_folder_manifest
+        "dir START\ndir OTHER\ndir TOOLS\nfile TOOLS\\PLACE.EXE ${run_box_folder_fixture}\n"
+        "file ROOT.EXE ${run_box_folder_fixture}\ndir WINDOWS\n"
+        "file WINDOWS\\NAMED.EXE ${run_box_folder_fixture}\n")
+    file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/run_box_folder.txt"
+        CONTENT "${run_box_folder_manifest}" @ONLY)
+    forever95_build_disk(
+        NAME run_box_folder
+        MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/run_box_folder.txt"
+        FILES "${run_box_folder_fixture}"
+        OUT_VARIABLE run_box_folder_disk)
+    forever95_add_runtime_test(
+        NAME run.run_box_folder
+        APP "${run_box_folder_fixture}"
+        SYSTEM c_drive
+        LIBRARIES "${run_box_folder_disk}"
+        LABELS "runtime;gui;dll;component"
+        STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/app_run_box_folder.txt"
+        EXPECT
+            "LOADED: C:\\TOOLS\\PLACE.EXE"
+            "LOADED: C:\\WINDOWS\\NAMED.EXE"
+            "RUN: exited"
+            "APP_EXIT: 37"
+            "RUN: done"
+        REJECT
+            "DLL_STUB:"
+            "PE_ERROR:"
+            "PANIC:"
+            "CPU_EXCEPTION:"
+            "USER_EXCEPTION:")
+
     # SHELL32 #60 ExitWindowsDialog, imported by its ordinal as TASKMAN imports
     # it: the fake desktop, Windows 95's Shut Down box over it, a nested call
     # and a cancel (Q80RISK exit). Yes would end the session: the runtime
