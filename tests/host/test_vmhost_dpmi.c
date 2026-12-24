@@ -108,7 +108,7 @@ static void dpmi_dos_stub(void *context, const char *name)
     (void) snprintf(dpmi_said, sizeof(dpmi_said), "%s", name);
 }
 
-static const DpmiOs dpmi_test_os = {dpmi_test_take, dpmi_test_give};
+static const DpmiOs dpmi_test_os = {dpmi_test_take, dpmi_test_give, NULL};
 static const DosOs dpmi_dos_os = {.interrupt = dpmi_dos_interrupt, .stub = dpmi_dos_stub};
 
 static uint32_t dpmi_vector(uint8_t vector)

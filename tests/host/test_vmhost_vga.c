@@ -45,7 +45,7 @@ static uint8_t *no_memory(void *context, uint32_t size)
     return NULL;
 }
 
-static const VideoHost video_host = {counts, no_memory, NULL};
+static const VideoHost video_host = {counts, no_memory, NULL, NULL, NULL};
 
 static bool int10(uint16_t ax, uint16_t bx, uint16_t cx, uint16_t dx, GuestRegs *regs)
 {
@@ -410,6 +410,8 @@ static bool in_picture(void)
 
 static void test_retrace(void)
 {
+    uint32_t left;
+
     start(0x13);
     host_expect_u32("70 a second", retraces(5), 70);
     host_expect_u32("seen by one who reads every 2 ms", retraces(2387), 70);
@@ -430,6 +432,17 @@ static void test_retrace(void)
     host_expect("dark below it", !in_picture());
     host_expect_u32("before the retrace", in(0x3DA) & 0x08U, 0);
     host_expect_u32("a frame later one has begun", later(449), 0x09);
+
+    /* What is left until the next: 449 lines are 17025 counts of the timer and a bit. */
+    to_retrace();
+    left = vga_to_retrace(&video.card);
+    host_expect_u32("a frame from one to the next", left, 17025);
+    timer += left - 1U;
+    host_expect_u32("the last count of it", vga_to_retrace(&video.card), 1);
+    host_expect_u32("none has begun yet", in(0x3DA) & 0x08U, 0);
+    timer += 1U;
+    host_expect("a frame again", vga_to_retrace(&video.card) >= 17025U);
+    host_expect_u32("and one has begun", in(0x3DA) & 0x08U, 0x08);
 
     /* As far as the timer goes and round it. */
     timer = 0xFFFFFFF0U;

@@ -71,7 +71,7 @@ static void fault_give(void *context, void *memory)
     free(memory);
 }
 
-static const DpmiOs fault_os = {fault_take, fault_give};
+static const DpmiOs fault_os = {fault_take, fault_give, NULL};
 static const DosOs fault_dos_os = {0};
 static const DpmiAmounts fault_amounts = {0, DPMI_NO_LIMIT};
 

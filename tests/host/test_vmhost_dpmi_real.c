@@ -74,7 +74,7 @@ static void real_give(void *context, void *memory)
     free(memory);
 }
 
-static const DpmiOs real_os = {real_take, real_give};
+static const DpmiOs real_os = {real_take, real_give, NULL};
 static const DosOs real_dos_os = {0};
 static const DpmiAmounts real_amounts = {0, DPMI_NO_LIMIT};
 

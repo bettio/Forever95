@@ -39,7 +39,7 @@ static uint8_t *no_memory(void *context, uint32_t size)
     return NULL;
 }
 
-static const VideoHost video_host = {counts, no_memory, NULL};
+static const VideoHost video_host = {counts, no_memory, NULL, NULL, NULL};
 
 static uint16_t cell(uint32_t row, uint32_t column)
 {

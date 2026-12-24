@@ -35,6 +35,11 @@ typedef struct
     /* @p size zeroed bytes the guest cannot reach, or NULL; and back. */
     void *(*take)(void *context, uint32_t size);
     void (*give)(void *context, void *memory);
+    /*
+     * The linear address at which the guest has a device's memory that is at
+     * physical @p address, past the megabyte, or 0. NULL for no such device.
+     */
+    uint32_t (*device)(void *context, uint32_t address);
 } DpmiOs;
 
 /* The limit of a program whose settings give none. */

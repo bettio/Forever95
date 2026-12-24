@@ -26,7 +26,7 @@
 static VmhostFake fake;
 static Vm vm;
 static Video video;
-static uint8_t memory[VIDEO_CARD_MEMORY];
+static uint8_t memory[VGA_CARD_MEMORY];
 static uint32_t memory_asked;
 static uint32_t window_at;
 static uint32_t windows;
@@ -64,8 +64,8 @@ static bool window(void *context, uint32_t offset)
     return true;
 }
 
-static const VideoHost with_memory = {counts, memory_there, window};
-static const VideoHost without_memory = {counts, memory_none, window};
+static const VideoHost with_memory = {counts, memory_there, window, NULL, NULL};
+static const VideoHost without_memory = {counts, memory_none, window, NULL, NULL};
 
 static void start(const VideoHost *host)
 {

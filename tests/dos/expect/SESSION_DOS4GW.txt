@@ -15,6 +15,6 @@
 =SESSION:text|D3LE:block_used|wrong=00000000\x0D\x0A
 =SESSION:text|D3LE:block_free|cf=0\x0D\x0A
 =SESSION:text|D3LE:dos_block|cf=0\x0D\x0A
-=SESSION:text|D3LE:vesa|cf=0|ax=4F00|signature=0\x0D\x0A
+=SESSION:text|D3LE:vesa|cf=0|ax=004F|signature=1\x0D\x0A
 =SESSION:text|D3LE:timer|clock=1|ran=1\x0D\x0A
 =SESSION:text|D3LE:END|verdict=0\x0D\x0A

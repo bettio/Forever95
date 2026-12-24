@@ -22,6 +22,12 @@
 extern "C" {
 #endif
 
+/*
+ * What the data area keeps as the mode for any of VESA's, and 00h cannot ask
+ * for: 480 lines of 256 colours, with no size of its own (vesa.c has them).
+ */
+#define VIDEO_MODE_VESA 0xFFU
+
 typedef struct
 {
     uint8_t mode;
@@ -44,7 +50,7 @@ typedef struct
 /** @brief What 00h sets for @p mode, its top bit off; NULL for a mode not built */
 const VideoMode *video_mode(uint8_t mode);
 
-/** @brief The card's registers and colours as @p mode has them */
+/** @brief The card as @p mode has it: its registers, its colours, and no larger picture */
 void video_mode_load(const VideoMode *mode, Vga *card);
 
 #ifdef __cplusplus

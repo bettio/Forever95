@@ -133,6 +133,26 @@ uint32_t vga_lines(const Vga *card)
     return line_count(card, VGA_CRTC_LINES, LINES_8, LINES_9) + 1U;
 }
 
+/* The lines from one retrace's start to the next one's. */
+static uint32_t frame_lines(const Vga *card)
+{
+    return line_count(card, VGA_CRTC_TOTAL, TOTAL_8, TOTAL_9) + 2U;
+}
+
+/* How far the beam is past the start of the retrace it was after at 3DAh's last read. */
+static uint32_t beam_at(const Vga *card, uint32_t now)
+{
+    return card->beam + ((now - card->read_at) & READ_GAP) * COUNT_PARTS;
+}
+
+uint32_t vga_to_retrace(const Vga *card)
+{
+    uint32_t frame = frame_lines(card) * LINE_TIME;
+    uint32_t left = frame - beam_at(card, card->counts(card->context)) % frame;
+
+    return (left + COUNT_PARTS - 1U) / COUNT_PARTS;
+}
+
 /*
  * 3DAh. The beam goes by the host's time and the CRTC's counts: 449 lines, 70
  * frames a second, in the modes of 200 and 400 lines, 525 and 60 in those of
@@ -145,12 +165,12 @@ uint32_t vga_lines(const Vga *card)
  */
 static uint8_t read_status(Vga *card)
 {
-    uint32_t total = line_count(card, VGA_CRTC_TOTAL, TOTAL_8, TOTAL_9) + 2U;
+    uint32_t total = frame_lines(card);
     uint32_t start = line_count(card, VGA_CRTC_RETRACE_START, RETRACE_8, RETRACE_9);
     uint32_t retrace = (card->crtc[VGA_CRTC_RETRACE_END] - start) & RETRACE_END_BITS;
     uint32_t frame = total * LINE_TIME;
     uint32_t now = card->counts(card->context);
-    uint32_t beam = card->beam + ((now - card->read_at) & READ_GAP) * COUNT_PARTS;
+    uint32_t beam = beam_at(card, now);
     bool begun = beam >= frame;
 
     card->read_at = now;

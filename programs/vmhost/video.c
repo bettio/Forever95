@@ -28,8 +28,8 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "vesa.h"
 #include "video_colours.h"
-#include "video_modes.h"
 
 #define DATA_SEGMENT 0x0040U
 #define DATA_MODE 0x49U
@@ -400,26 +400,31 @@ static void clear_screen(Vm *vm)
     }
 }
 
+uint8_t *video_memory(Video *video)
+{
+    if (video->memory == NULL) {
+        video->memory = video->host->memory(video->context, VGA_CARD_MEMORY);
+    }
+
+    return video->memory;
+}
+
 /* What the guest finds at A000h: the card's memory in a mode of pixels, its own in one of text. */
 static void open_window(Video *video, bool graphics)
 {
-    if (graphics && video->memory == NULL) {
-        video->memory = video->host->memory(video->context, VIDEO_CARD_MEMORY);
-    }
-    if (video->memory != NULL) {
+    if ((graphics ? video_memory(video) : video->memory) != NULL) {
         (void) video->host->window(video->context, graphics ? 0U : VIDEO_WINDOW_OWN);
     }
 }
 
-/* 00h, its answer in AL. */
-static bool set_mode(Video *video, Vm *vm, uint8_t asked, uint8_t *answer_out)
+uint8_t video_mode_now(Vm *vm)
 {
-    const VideoMode *mode = video_mode((uint8_t) (asked & ~KEEP));
+    return data8(vm, DATA_MODE);
+}
 
-    if (mode == NULL) {
-        return false;
-    }
-    set8(vm, DATA_MODE, (uint8_t) (asked & ~KEEP));
+void video_enter_mode(Video *video, Vm *vm, const VideoMode *mode, uint8_t number, bool keep)
+{
+    set8(vm, DATA_MODE, number);
     set16(vm, DATA_COLUMNS, mode->columns);
     set16(vm, DATA_PAGE_SIZE, mode->page_size);
     set16(vm, DATA_PAGE_START, 0);
@@ -430,11 +435,21 @@ static bool set_mode(Video *video, Vm *vm, uint8_t asked, uint8_t *answer_out)
     set16(vm, DATA_SHAPE, mode->shape);
     set8(vm, DATA_ROWS, (uint8_t) (mode->rows - 1U));
     set16(vm, DATA_HEIGHT, mode->height);
-    set8(vm, DATA_CONTROL, (uint8_t) ((data8(vm, DATA_CONTROL) & ~KEEP) | (asked & KEEP)));
+    set8(vm, DATA_CONTROL, (uint8_t) ((data8(vm, DATA_CONTROL) & ~KEEP) | (keep ? KEEP : 0U)));
     video_mode_load(mode, &video->card);
     open_window(video, mode->graphics);
     crtc_page(video, vm);
-    if ((asked & KEEP) == 0) {
+}
+
+bool video_set_mode(Video *video, Vm *vm, uint8_t number, bool keep, uint8_t *answer_out)
+{
+    const VideoMode *mode = video_mode(number);
+
+    if (mode == NULL) {
+        return false;
+    }
+    video_enter_mode(video, vm, mode, number, keep);
+    if (!keep) {
         clear_screen(vm);
     }
     *answer_out = mode->answer;
@@ -556,19 +571,30 @@ static void write_string(Video *video, Vm *vm, GuestRegs *regs)
  * 0Ch and 0Dh: a pixel at column CX of row DX. The place is not looked at: one
  * past the picture's edges is another's or none's, as on a VGA (PROVISIONAL).
  */
-static bool pixel(Vm *vm, GuestRegs *regs, bool write)
+static bool pixel(Video *video, Vm *vm, GuestRegs *regs, bool write)
 {
+    const VgaLarge *large = &video->card.large;
     uint8_t mode = data8(vm, DATA_MODE);
-    uint32_t at = (regs->edx & 0xFFFFU) * MODE_256_WIDTH + (regs->ecx & 0xFFFFU);
+    uint32_t pitch = large->shown ? large->pitch : MODE_256_WIDTH;
+    uint32_t at = (regs->edx & 0xFFFFU) * pitch + (regs->ecx & 0xFFFFU);
     uint8_t colour = (uint8_t) (regs->eax & 0xFFU);
 
-    if (mode != MODE_256) {
+    if (large->shown) {
+        /* Whatever part of it A000h shows. */
+        uint8_t *place = &video->memory[at % VGA_CARD_MEMORY];
+
+        if (write) {
+            *place = colour;
+            return true;
+        }
+        colour = *place;
+    } else if (mode != MODE_256) {
         return mode <= LAST_TEXT_MODE;
-    }
-    if (write) {
+    } else if (write) {
         return cpu_low_write(vm, PIXEL_SEGMENT, (uint16_t) at, &colour, 1);
+    } else {
+        (void) cpu_low_read(vm, PIXEL_SEGMENT, (uint16_t) at, &colour, 1);
     }
-    (void) cpu_low_read(vm, PIXEL_SEGMENT, (uint16_t) at, &colour, 1);
     regs->eax = (regs->eax & ~0xFFU) | colour;
 
     return true;
@@ -581,13 +607,16 @@ bool video_start(Video *video, Vm *vm, const VideoHost *host, void *context)
     video->host = host;
     video->context = context;
     video->memory = NULL;
+    video->vesa_mode = 0;
+    video->vesa_step = 0;
     vga_start(&video->card, host->counts, context);
     video_mode_load(video_mode(data8(vm, DATA_MODE)), &video->card);
     video->card.crtc[VGA_CRTC_CURSOR_START] = (uint8_t) (shape >> 8);
     video->card.crtc[VGA_CRTC_CURSOR_END] = (uint8_t) (shape & 0xFFU);
     crtc_page(video, vm);
 
-    return cpu_write(vm, VIDEO_ROM_SEGMENT, ROM_ABILITIES, abilities, sizeof(abilities));
+    return cpu_write(vm, VIDEO_ROM_SEGMENT, ROM_ABILITIES, abilities, sizeof(abilities)) &&
+           vesa_lay(vm);
 }
 
 static void set_byte(uint32_t *reg, unsigned shift, uint8_t value)
@@ -639,7 +668,7 @@ bool video_call(Video *video, Vm *vm, GuestRegs *regs)
 
     switch (ah) {
     case 0x00:
-        if (!set_mode(video, vm, al, &answer)) {
+        if (!video_set_mode(video, vm, (uint8_t) (al & ~KEEP), (al & KEEP) != 0, &answer)) {
             return false;
         }
         set_byte(&regs->eax, 0, answer);
@@ -683,7 +712,7 @@ bool video_call(Video *video, Vm *vm, GuestRegs *regs)
         return true;
     case 0x0C:
     case 0x0D:
-        return pixel(vm, regs, ah == 0x0C);
+        return pixel(video, vm, regs, ah == 0x0C);
     case 0x0E:
         return video_teletype(video, vm, al, bh);
     case 0x0F:
@@ -742,13 +771,10 @@ bool video_call(Video *video, Vm *vm, GuestRegs *regs)
         give_state(vm, regs);
         set_byte(&regs->eax, 0, 0x1B);
         return true;
-    /*
-     * VESA's calls, and those by which a program looks for a Hercules card: a
-     * BIOS that has neither leaves the registers as they came. Windows 95's
-     * box answers the first, with the card's own modes, which come with
-     * graphics.
-     */
     case 0x4F:
+        vesa_call(video, vm, regs);
+        return true;
+    /* By which a program looks for a Hercules card: a BIOS without it leaves them as they came. */
     case 0xEF:
         return true;
     /*

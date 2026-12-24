@@ -8,7 +8,8 @@
  * The screen a DOS program draws on under DOSHOST: its card, the BIOS data
  * area's video fields, video memory at B800h and A000h, and INT 10h's
  * services over them. Portable C over the CPU interface; DOSHOST only. Of
- * the graphics modes 13h is built, without text in it.
+ * the graphics modes 13h is built and VESA's of 256 colours (vesa.h), without
+ * text in them.
  */
 
 #ifndef _VMHOST_VIDEO_H_
@@ -19,6 +20,7 @@
 
 #include "cpu.h"
 #include "vga.h"
+#include "video_modes.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -28,8 +30,6 @@ extern "C" {
 /* Bit 5 of the cursor's start register: no cursor shown. */
 #define VIDEO_CURSOR_OFF 0x20U
 
-/* The memory a VGA has. */
-#define VIDEO_CARD_MEMORY 0x40000U
 /* What VideoHost's window takes for the guest's own memory. */
 #define VIDEO_WINDOW_OWN 0xFFFFFFFFU
 
@@ -40,12 +40,20 @@ typedef struct
     uint32_t (*counts)(void *context);
     /*
      * Memory for pictures, @p size bytes of zeroes, asked for when the first
-     * one is to be drawn. NULL where there is none to have: the pixels are
-     * then in the guest's own memory at A000h, where nobody sees them.
+     * one is to be drawn. NULL where there is none to have: a VGA's pixels are
+     * then in the guest's own memory at A000h, where nobody sees them, and
+     * there are no larger pictures.
      */
     uint8_t *(*memory)(void *context, uint32_t size);
     /* The 64 KB at A000h are that memory's from @p offset on. */
     bool (*window)(void *context, uint32_t offset);
+    /*
+     * The picture is another part of that memory from now on. Whoever shows it
+     * is told at once: the program goes on to draw where the last one was.
+     */
+    void (*moved)(void *context);
+    /* So many of the timer's counts go by. */
+    void (*wait)(void *context, uint32_t counts);
 } VideoHost;
 
 typedef struct
@@ -54,6 +62,9 @@ typedef struct
     const VideoHost *host;
     void *context;
     uint8_t *memory;
+    /* VESA's mode as it was asked for, while one is shown, and where its window is, in steps. */
+    uint16_t vesa_mode;
+    uint16_t vesa_step;
 } Video;
 
 /* The text the card shows, as the CRTC's registers have it, whoever wrote them. */
@@ -89,6 +100,25 @@ bool video_teletype(Video *video, Vm *vm, uint8_t c, uint8_t page);
 
 /** @brief What the card shows now */
 void video_shape(const Video *video, VideoShape *shape_out);
+
+/**
+ * @brief 00h: mode @p number, video memory kept or cleared, and AL's answer
+ *
+ * @return false for a mode not built
+ */
+bool video_set_mode(Video *video, Vm *vm, uint8_t number, bool keep, uint8_t *answer_out);
+
+/**
+ * @brief What any mode set does but clear: the data area as @p mode has it, its
+ *        number @p number, the card's registers, and the card's memory at A000h
+ */
+void video_enter_mode(Video *video, Vm *vm, const VideoMode *mode, uint8_t number, bool keep);
+
+/** @brief The mode the data area keeps */
+uint8_t video_mode_now(Vm *vm);
+
+/** @brief The card's memory, asked of the host the first time; NULL when there is none */
+uint8_t *video_memory(Video *video);
 
 #ifdef __cplusplus
 }

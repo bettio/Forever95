@@ -4136,6 +4136,13 @@
 #define APP_DOS_VIEW_ENDED 0x0100
 #define APP_DOS_VIEW_STACK_BALANCE 0x0200
 
+/* gui.dos_view_large: VESA's pictures there, and one drawn both ways (ADR-361). */
+#define APP_DOS_VIEW_LARGE_600 0x0001
+#define APP_DOS_VIEW_LARGE_768 0x0002
+#define APP_DOS_VIEW_LARGE_BOTH 0x0004
+#define APP_DOS_VIEW_LARGE_TEXT 0x0008
+#define APP_DOS_VIEW_LARGE_STACK_BALANCE 0x0010
+
 /* k32.dos_endings: what a DOS program left on its screen, each ended with its code (ADR-320). */
 #define APP_DOS_ENDINGS_RAN 0x0001
 

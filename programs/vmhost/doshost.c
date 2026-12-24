@@ -54,6 +54,7 @@
 #include "multiplex.h"
 #include "screen.h"
 #include "settings.h"
+#include "vesa.h"
 #include "video.h"
 #include "viewer.h"
 #include "v86.h"
@@ -68,6 +69,9 @@
 #define VK_PAUSE 0x13U
 /* How often the console's raw keys are asked for while the program computes, in milliseconds. */
 #define RAW_POLL 10U
+/* The scheduler's tick, in milliseconds and in the timer's counts. */
+#define TICK 10U
+#define TICK_COUNTS 11932U
 /* The records the console held before the program started, kept to type them in. */
 #define TYPED_AHEAD 128U
 #define TYPED_AHEAD_LATEST 1000U
@@ -725,8 +729,6 @@ static bool card_window(void *context, uint32_t offset)
     return viewer_window(&own->viewer, offset);
 }
 
-static const VideoHost video_host = {clock_counts, card_memory, card_window};
-
 /* The picture the card shows by now, or that it shows none, to the program that shows it. */
 static void show_picture(void)
 {
@@ -735,6 +737,30 @@ static void show_picture(void)
     viewer_show(&host.viewer, picture_shape(&host.video.card, &picture) ? &picture : NULL,
                 &host.video.card, console_window);
 }
+
+static void card_moved(void *context)
+{
+    (void) context;
+    show_picture();
+}
+
+/*
+ * A wait to the count. A sleep ends with a tick of the scheduler's, no later
+ * than asked while there is a tick's time left; then the others have what is
+ * left, whoever shows the picture first of all.
+ */
+static void card_wait(void *context, uint32_t counts)
+{
+    uint32_t from = clock_counts(context);
+    uint32_t gone = 0;
+
+    while (gone < counts) {
+        Sleep(counts - gone >= TICK_COUNTS ? TICK : 0);
+        gone = clock_counts(context) - from;
+    }
+}
+
+static const VideoHost video_host = {clock_counts, card_memory, card_window, card_moved, card_wait};
 
 static uint32_t clock_now(void *context)
 {
@@ -1529,7 +1555,15 @@ static void heap_give(void *context, void *memory)
     (void) HeapFree(GetProcessHeap(), 0, memory);
 }
 
-static const DpmiOs dpmi_os = {heap_take, heap_give};
+/* The card's memory, for a client that has it whole (ADR-361): this process's addresses are its. */
+static uint32_t card_block(void *context, uint32_t address)
+{
+    DosHost *own = context;
+
+    return (uint32_t) vesa_memory(&own->video, address);
+}
+
+static const DpmiOs dpmi_os = {heap_take, heap_give, card_block};
 
 static void program_ends(void *context, Vm *guest, uint16_t psp)
 {
@@ -1708,7 +1742,7 @@ void mainCRTStartup(void)
     host.machine.xms = &host.xms;
     dpmi_amounts.machine = extended_kilobytes();
     dpmi_amounts.limit = pif || primary ? settings.dpmi_kilobytes : DPMI_NO_LIMIT;
-    dpmi_start(&host.dpmi, &dpmi_os, NULL, &dos, &host.memory, &dpmi_amounts);
+    dpmi_start(&host.dpmi, &dpmi_os, &host, &dos, &host.memory, &dpmi_amounts);
     host.machine.dpmi = &host.dpmi;
 
     BOOL ran = cpu_run(&vm, &loaded.regs);

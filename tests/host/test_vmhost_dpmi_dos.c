@@ -101,7 +101,7 @@ static void client_give(void *context, void *memory)
     free(memory);
 }
 
-static const DpmiOs client_os = {client_take, client_give};
+static const DpmiOs client_os = {client_take, client_give, NULL};
 static const DosOs client_dos_os = {.interrupt = service};
 static const DpmiAmounts client_amounts = {0, DPMI_NO_LIMIT};
 

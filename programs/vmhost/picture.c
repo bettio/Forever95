@@ -7,7 +7,8 @@
 /*
  * A picture from the card's registers (ADR-360). They tell all of it: a
  * program sets a mode by the BIOS and then changes some, for other sizes or
- * to move the picture over its memory, and no call says so.
+ * to move the picture over its memory, and no call says so. Only VESA's
+ * larger ones are told by calls alone (ADR-361).
  */
 #include "picture.h"
 
@@ -17,7 +18,7 @@
 /* The CRTC counts four pixels of 256 colours as one, and a row's length in two of those. */
 #define START_PIXELS 4U
 #define PITCH_PIXELS 8U
-/* What a segment reaches, and so all there is of a picture whose pixels lie one after another. */
+/* What a segment reaches, and so all there is of a VGA's picture of pixels one after another. */
 #define CHAINED_MEMORY 0x10000U
 
 /* The CRTC's height register: a row's last line, and each line shown twice. */
@@ -32,6 +33,16 @@ bool picture_shape(const Vga *card, Picture *picture_out)
     uint32_t dots = (card->crtc[VGA_CRTC_COLUMNS] + 1U) * COLUMN_DOTS;
     uint8_t height = card->crtc[VGA_CRTC_HEIGHT];
 
+    if (card->large.shown) {
+        picture_out->width = card->large.width;
+        picture_out->height = card->large.height;
+        picture_out->across = 1;
+        picture_out->down = 1;
+        picture_out->start = card->large.start;
+        picture_out->pitch = card->large.pitch;
+        picture_out->wrap = VGA_CARD_MEMORY;
+        return true;
+    }
     if (!vga_shows_graphics(card) ||
         (card->graphics[VGA_GRAPHICS_MODE] & VGA_GRAPHICS_256) == 0 ||
         (card->sequencer[VGA_SEQUENCER_MEMORY] & VGA_SEQUENCER_CHAINED) == 0) {

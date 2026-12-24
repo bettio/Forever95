@@ -511,9 +511,11 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/vmhost/picture.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/video_modes.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/video_colours.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/vesa.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_video.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_vga.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_picture.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_vesa.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/keyboard.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_keyboard.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/mouse.c"
@@ -599,7 +601,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules midi_song fm_synth file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock net_link socket_table reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map card_memory lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_vga vmhost_picture vmhost_keyboard vmhost_mouse vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules midi_song fm_synth file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock net_link socket_table reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map card_memory lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_vga vmhost_picture vmhost_vesa vmhost_keyboard vmhost_mouse vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -1404,6 +1406,8 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME D3VID SOURCES d3vid.c OUT_VARIABLE dos_d3vid_program)
     forever95_build_dos_fixture(NAME MODE13 SOURCES mode13.c OUT_VARIABLE dos_mode13_program)
     forever95_build_dos_fixture(NAME DRAW13 SOURCES draw13.c OUT_VARIABLE dos_draw13_program)
+    forever95_build_dos_fixture(NAME DRAWBOTH SOURCES drawboth.c kit/pm_a.asm kit/pm.c
+                                OUT_VARIABLE dos_drawboth_program)
     forever95_build_dos_fixture(NAME QUIET SOURCES quiet.c OUT_VARIABLE dos_quiet_program)
     forever95_build_dos_fixture(NAME PORTS SOURCES ports.c OUT_VARIABLE dos_ports_program)
     forever95_build_dos_fixture(NAME BINARY SOURCES binary.c OUT_VARIABLE dos_binary_program)
@@ -30785,26 +30789,59 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CPU_EXCEPTION:"
                 "USER_EXCEPTION:")
 
-        # ADR-359, D3VID on Windows 95: a graphics mode set, described, drawn in
-        # and left, but for VESA's 4F00h, which answers there and not here yet.
-        forever95_add_runtime_test(
-            NAME run.dos_vid_13
-            APP "${dos_d3vid_program}"
-            LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
-            ARGS "/M:13 /W:0 /T"
-            LABELS "runtime;process;win32"
-            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D3VID13.txt"
-            EXPECT
-                "APP: entered"
-                "RUN: exited"
-                "APP_EXIT: 0"
-                "RUN: done"
-            REJECT
-                "DLL_STUB:"
-                "PE_ERROR:"
-                "PANIC:"
-                "CPU_EXCEPTION:"
-                "USER_EXCEPTION:")
+        # ADR-359 and ADR-361, D3VID on Windows 95: a graphics mode set,
+        # described, drawn in and left. Masked: where the card's own BIOS had
+        # the window's code, and what it made of a start it was asked for, not
+        # what it had been given. 100h was not among that card's modes: its
+        # lines are ours.
+        foreach(mode 13 100 101 103 105)
+            forever95_add_runtime_test(
+                NAME run.dos_vid_${mode}
+                APP "${dos_d3vid_program}"
+                LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+                ARGS "/M:${mode} /W:0 /T"
+                LABELS "runtime;process;win32"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D3VID${mode}.txt"
+                STDOUT_MASK
+                    "(:raw_mode.*A00000)[0-9A-F]+" "\\1*"
+                    "(:int10[|]of=4f07_get[|].*)cx=....[|]dx=...." "\\1cx=*|dx=*"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+        endforeach()
+
+        # VESA's picture drawn by banks from real mode and as one block by a
+        # client of either width, each half read back the other way; then three
+        # pictures in turn, one a retrace, on the guest's own time.
+        foreach(bits 16 32)
+            forever95_add_runtime_test(
+                NAME run.dos_both_ways${bits}
+                APP "${dos_drawboth_program}"
+                LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+                ARGS "/B:${bits}"
+                GUEST_TIME
+                LABELS "runtime;process;win32"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/DRAWBOTH${bits}.txt"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+        endforeach()
 
         # What the VGA's documents say of 320x200 in 256 colours, and the
         # retrace against the BIOS's clock, both on the guest's own time.
@@ -34555,8 +34592,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
     # to protected mode through DPMI: its selectors, a file of 100,000 bytes in
     # one call each way, memory past the megabyte and below it, and the timer.
     # Under DOS/32A, and under DOS/4GW, which is not ours to publish (local).
-    # Its lines are Windows 95's but for vesa's, ax=004F and signature=1 there,
-    # as VESA's modes come with graphics; masked, where DOS/4GW lies.
+    # Its lines are Windows 95's; masked, where DOS/4GW lies.
     if(dos_d3le_program)
         foreach(extender IN ITEMS EXTENDER DOS4GW)
             string(TOLOWER "${extender}" extender_test)
@@ -34963,13 +34999,13 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
         # two between the bars, with a mark where the mouse was taken.
         if(FOREVER95_CAN_BUILD_NE_FIXTURES)
             file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_view.txt"
-                CONTENT "dir DOS\nfile DOS\\DRAW13.EXE ${dos_draw13_program}\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\nfile WINDOWS\\SYSTEM\\DOSVIEW.EXE ${FOREVER95_DOSVIEW_PROGRAM}\n"
+                CONTENT "dir DOS\nfile DOS\\DRAW13.EXE ${dos_draw13_program}\nfile DOS\\DRAWBOTH.EXE ${dos_drawboth_program}\nfile DOS\\D3VID.EXE ${dos_d3vid_program}\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\nfile WINDOWS\\SYSTEM\\DOSVIEW.EXE ${FOREVER95_DOSVIEW_PROGRAM}\n"
                 @ONLY)
             forever95_build_disk(
                 NAME dos_view
                 MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_view.txt"
-                FILES "${dos_draw13_program}" "${FOREVER95_DOSHOST_PROGRAM}"
-                      "${FOREVER95_DOSVIEW_PROGRAM}"
+                FILES "${dos_draw13_program}" "${dos_drawboth_program}" "${dos_d3vid_program}"
+                      "${FOREVER95_DOSHOST_PROGRAM}" "${FOREVER95_DOSVIEW_PROGRAM}"
                 OUT_VARIABLE dos_view_disk)
             forever95_build_pe_fixture(
                 NAME app_dos_view
@@ -35005,6 +35041,46 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "CHECK: dos_view_text PASS"
                     "CHECK: dos_view_ended PASS"
                     "CHECK: dos_view_stack_balance PASS"
+                    "CHECK: frame_captured PASS"
+                    "CHECK: view_ended PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:")
+
+            # ADR-361: VESA's larger pictures, for which the screen changes its
+            # size, and the one pinned, 640x480 of all the colours, drawn half by
+            # banks and half as one block by a 32-bit program.
+            forever95_build_pe_fixture(
+                NAME app_dos_view_large
+                SOURCE app_dos_view_large.c
+                DEF kernel32_dos_view_large.def
+                LIBRARIES user32_dos_view_large.def gdi32_dos_view.def
+                PROFILE minimal
+                OUT_VARIABLE dos_view_large_fixture)
+            forever95_add_qemu_test(
+                NAME gui.dos_view_large
+                APP "${dos_view_large_fixture}"
+                SYSTEM display_c_drive
+                LIBRARIES "${dos_view_disk}"
+                COMMAND_LINE "display gui.dos_view_large"
+                CONSOLE_VIEW
+                SCREENDUMP "be2d5b29930be30ca94d3ef0a80a8a5825c9cd111c8cc82311dcc1a9c2f9acd1"
+                LABELS "component;win32;gui;process"
+                TIMEOUT 120
+                EXPECT
+                    "CHECK: display_started PASS"
+                    "LOADED: C:\\DOS\\D3VID.EXE"
+                    "LOADED: C:\\DOS\\DRAWBOTH.EXE"
+                    "GUI: desktop served at 800x600"
+                    "GUI: desktop served at 1024x768"
+                    "CHECK: dos_view_800x600 PASS"
+                    "CHECK: dos_view_1024x768 PASS"
+                    "CHECK: dos_view_both_ways PASS"
+                    "CHECK: dos_view_last_text PASS"
+                    "CHECK: dos_view_large_stack_balance PASS"
                     "CHECK: frame_captured PASS"
                     "CHECK: view_ended PASS"
                     "TEST_RESULT: PASS"

@@ -452,14 +452,26 @@ static bool paging_call(Vm *vm, GuestRegs *regs)
     }
 }
 
-/* 0800h: the physical SI:DI bytes at BX:CX as linear memory, and there is no 0801h (D3MEM). */
-static bool physical_call(GuestRegs *regs)
+/*
+ * 0800h: the physical SI:DI bytes at BX:CX as linear memory, and there is no
+ * 0801h (D3MEM). Of a device's memory a program may ask for more than there
+ * is: it has the start of it, and what it finds past the end is a fault.
+ */
+static bool physical_call(const Dpmi *dpmi, GuestRegs *regs)
 {
     uint32_t address = pair(regs->ebx, regs->ecx);
     uint32_t size = pair(regs->esi, regs->edi);
+    uint32_t device = 0;
 
     if ((regs->eax & 0xFFU) != 0) {
         return false;
+    }
+    if (address >= CPU_MEMORY_SIZE && dpmi->os->device != NULL) {
+        device = dpmi->os->device(dpmi->os_context, address);
+    }
+    if (device != 0) {
+        answer_pair(&regs->ebx, &regs->ecx, device);
+        return true;
     }
     if (address >= ROM_HIGH) {
         address -= ROM_HIGH - ROM_LOW;
@@ -491,7 +503,7 @@ bool dpmi_memory_call(Dpmi *dpmi, Vm *vm, GuestRegs *regs)
     case 0x07:
         return paging_call(vm, regs);
     case 0x08:
-        return physical_call(regs);
+        return physical_call(dpmi, regs);
     default:
         return false;
     }

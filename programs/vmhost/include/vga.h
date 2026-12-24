@@ -25,6 +25,8 @@ extern "C" {
 #define VGA_GRAPHICS_REGISTERS 0x09U
 #define VGA_ATTRIBUTE_REGISTERS 0x15U
 #define VGA_COLOURS 256U
+/* The card's memory: a VGA's 256 KB, and more for VESA's modes. */
+#define VGA_CARD_MEMORY 0x100000U
 
 /* The sequencer's: its clock, with a bit that turns the picture off; how memory is laid out. */
 #define VGA_SEQUENCER_CLOCK 0x01U
@@ -81,6 +83,21 @@ typedef struct
     uint8_t blue;
 } VgaColour;
 
+/*
+ * A picture that a VGA's registers cannot tell, larger than a segment: a byte
+ * a pixel, one after another in the card's memory. VESA's BIOS sets it up.
+ */
+typedef struct
+{
+    /* It is what the card shows, whatever the registers say. */
+    bool shown;
+    uint16_t width;
+    uint16_t height;
+    /* A row's bytes, more than are seen when a program asks for it, and the first pixel's place. */
+    uint32_t pitch;
+    uint32_t start;
+} VgaLarge;
+
 typedef struct
 {
     uint8_t misc;
@@ -97,6 +114,7 @@ typedef struct
     VgaColour colours[VGA_COLOURS];
     /* What a pixel is cut to before the DAC looks its colour up. */
     uint8_t colour_mask;
+    VgaLarge large;
     /* Which colour 3C9h is at, whether 3C7h put it there, to read, and how far into it. */
     uint8_t colour_index;
     bool colour_reading;
@@ -123,6 +141,9 @@ bool vga_shows_anything(const Vga *card);
 
 /** @brief How many lines of the screen the card shows, a line shown twice counted twice */
 uint32_t vga_lines(const Vga *card);
+
+/** @brief How many of the timer's counts are left until a retrace begins, never none */
+uint32_t vga_to_retrace(const Vga *card);
 
 /** @brief A port of the card's: false for one it has none of */
 bool vga_port_in(Vga *card, uint16_t port, uint8_t *value_out);

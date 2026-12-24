@@ -1,0 +1,7 @@
+=DRAWBOTH:set|ax=004F
+=DRAWBOTH:client|bits=16
+=DRAWBOTH:mapped|cf=0
+=DRAWBOTH:read|drawn_by=window|read_by=block|unlike=0
+=DRAWBOTH:read|drawn_by=block|read_by=window|unlike=0
+=DRAWBOTH:in_turn|shown=60|failures=0|a_second=1
+=DRAWBOTH:END|verdict=0

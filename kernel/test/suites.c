@@ -221,6 +221,7 @@
 #define GUI_DOS_CASCADE_SUITE "gui.dos_cascade"
 #define GUI_DOS_ROWS_SUITE "gui.dos_rows"
 #define GUI_DOS_VIEW_SUITE "gui.dos_view"
+#define GUI_DOS_VIEW_LARGE_SUITE "gui.dos_view_large"
 #define GUI_DOS_KNOWN_SUITE "gui.dos_known"
 #define GUI_DOS_ENDINGS_SUITE "gui.dos_endings"
 #define GUI_DOS_REDIRECT_SUITE "gui.dos_redirect"
@@ -13563,6 +13564,9 @@ static bool capture_frame(void)
 #define DOS_VIEW_MARK_X 400U
 #define DOS_VIEW_MARK_Y 280U
 #define DOS_VIEW_MARK_COLOUR 0x0000AAAAU
+#define DOS_VIEW_LARGE_WIDTH 640U
+#define DOS_VIEW_LARGE_HEIGHT 480U
+#define DOS_VIEW_LARGE_FRAME 0x00FFFFFFU
 
 static bool capture_dos_view(void)
 {
@@ -13584,6 +13588,44 @@ static bool capture_dos_view(void)
  * ADR-360: a DOS program's picture with the whole screen, driven by the
  * program that started it, and pinned with the mark the mouse made in it.
  */
+/* DRAWBOTH's frame, whose first pixel is the last it draws, over all of the screen. */
+static bool capture_dos_view_large(void)
+{
+    const GfxSurface *desktop = display_desktop();
+
+    if (frame_captured) {
+        return true;
+    }
+    if (desktop == NULL || desktop->width != DOS_VIEW_LARGE_WIDTH ||
+        gfx_surface_row(desktop, 0)[0] != DOS_VIEW_LARGE_FRAME ||
+        gfx_surface_row(desktop, DOS_VIEW_LARGE_HEIGHT - 1U)[DOS_VIEW_LARGE_WIDTH - 1U] !=
+            DOS_VIEW_LARGE_FRAME) {
+        return false;
+    }
+
+    return capture_frame();
+}
+
+static void run_dos_view_large_suite(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"dos_view_800x600", APP_DOS_VIEW_LARGE_600},
+        {"dos_view_1024x768", APP_DOS_VIEW_LARGE_768},
+        {"dos_view_both_ways", APP_DOS_VIEW_LARGE_BOTH},
+        {"dos_view_last_text", APP_DOS_VIEW_LARGE_TEXT},
+        {"dos_view_large_stack_balance", APP_DOS_VIEW_LARGE_STACK_BALANCE},
+    };
+
+    frame_scene = "dos_view_large";
+    frame_captured = false;
+    frame_held = true;
+    user32_on_settled(capture_dos_view_large);
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+    user32_on_settled(NULL);
+    qemu_test_check("frame_captured", frame_captured);
+    check_view_ended();
+}
+
 static void run_dos_view_suite(const SuiteContext *context)
 {
     static const AppCheck checks[] = {
@@ -16530,6 +16572,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_dos_rows_suite(context);
     } else if (strcmp(name, GUI_DOS_VIEW_SUITE) == 0) {
         run_dos_view_suite(context);
+    } else if (strcmp(name, GUI_DOS_VIEW_LARGE_SUITE) == 0) {
+        run_dos_view_large_suite(context);
     } else if (strcmp(name, GUI_DOS_KNOWN_SUITE) == 0) {
         run_dos_known_window_suite(context);
     } else if (strcmp(name, GUI_DOS_ENDINGS_SUITE) == 0) {

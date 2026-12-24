@@ -1,0 +1,15 @@
+=D3VID:asked|mode=103
+=D3VID:int10|of=4f00|ax=004F|bx=0000|cx=0000|dx=0000
+=D3VID:int10|of=4f01|ax=004F|bx=0000|cx=0103|dx=0000
+=D3VID:raw_mode|attributes=00BB|windows=07001000400000A00000*|line=800|x=800|y=600|planes=1|bits=8|model=4
+=D3VID:int10|of=4f02|ax=004F|bx=0103|cx=0000|dx=0000
+=D3VID:int10|of=4f03|ax=004F|bx=0103|cx=0000|dx=0000
+=D3VID:int10|of=0f|ax=64FF|bx=0000|cx=0000|dx=0000
+=D3VID:drawn|mode=103|bank_failures=0
+=D3VID:colours|read=2A150505152A
+=D3VID:int10|of=4f07|ax=004F|bx=0000|cx=0000|dx=0010
+=D3VID:int10|of=4f07_get|ax=004F|bx=0001|cx=*|dx=*
+=D3VID:int10|of=4f07|ax=004F|bx=0000|cx=0000|dx=0000
+=D3VID:stays|seconds=0
+=D3VID:int10|of=0f_later|ax=64FF|bx=0000|cx=0000|dx=0000
+=D3VID:END|verdict=0

@@ -68,7 +68,15 @@ static void pool_give(void *context, void *memory)
     free(memory);
 }
 
-static const DpmiOs pool_os = {pool_take, pool_give};
+/* A device's memory, 64 KB at physical FC000000h, which the guest has at 9000000h. */
+static uint32_t pool_device(void *context, uint32_t address)
+{
+    (void) context;
+
+    return address >= 0xFC000000U && address < 0xFC010000U ? address - 0xF3000000U : 0;
+}
+
+static const DpmiOs pool_os = {pool_take, pool_give, pool_device};
 static const DosOs pool_dos_os = {0};
 
 /* The switch, from real mode. */
@@ -490,6 +498,12 @@ static void test_pool_physical(void)
     (void) pool_31h(0x0800, 0x000FFFFFU, 2, false);
     (void) pool_31h(0x0800, CPU_MEMORY_SIZE, 0, false);
     (void) pool_31h(0x0801, 0x000A0000U, 0, false);
+    regs = pool_31h(0x0800, 0xFC000000U, 0x00010000U, true);
+    host_expect_u32("a device's memory", pool_address(&regs), 0x09000000U);
+    regs = pool_31h(0x0800, 0xFC001000U, 0x00100000U, true);
+    host_expect_u32("from anywhere in it, more than there is", pool_address(&regs), 0x09001000U);
+    regs = pool_31h(0x0800, 0xFC010000U, 0x1000, false);
+    host_expect_u32("where there is none", pool_address(&regs), 0xFC010000U);
 }
 
 /* DOS's own calls: memory past the megabyte, by a selector for each 64 KB of a 16-bit client's. */

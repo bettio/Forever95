@@ -7,14 +7,13 @@
 /*
  * QUIET: what a PC takes and does not answer. INT 28h, which a program calls
  * while it waits for a key, is an IRET in DOS, which gives AL 0 for a function
- * past its last one. A video BIOS without VESA's
- * calls, or a Hercules card's, leaves the registers a program asks with as
- * they came, which is how the program can tell; Windows 95's box answers
- * 4F00h, with modes ours does not have yet. The coprocessor's ports F0h and
- * F1h take what a program's start-up code writes there. TopView's calls
- * leave a program its screen where it is, an AT's BIOS says that it has no
- * hard disk to read by sectors, and 1200h's BL 34h says whether 01h scales a
- * cursor drawn for a CGA.
+ * past its last one. A video BIOS without a Hercules card's calls leaves the
+ * registers a program asks with as they came, which is how the program can
+ * tell; of a VESA call it has not, 4F15h for one, AL no longer says 4Fh. The
+ * coprocessor's ports F0h and F1h take what a program's start-up code writes
+ * there. TopView's calls leave a program its screen where it is, an AT's BIOS
+ * says that it has no hard disk to read by sectors, and 1200h's BL 34h says
+ * whether 01h scales a cursor drawn for a CGA.
  */
 #include "kit.h"
 
@@ -83,7 +82,7 @@ int dos_main(void)
     asked("28", 0x28, 0x1111);
     asked("7455", 0x21, 0x7455);
     asked("ff88", 0x21, 0xFF88);
-    asked("4f00", 0x10, 0x4F00);
+    asked("4f15", 0x10, 0x4F15);
     asked("ef00", 0x10, 0xEF00);
     asked("fe00", 0x10, 0xFE00);
     asked("ff00", 0x10, 0xFF00);

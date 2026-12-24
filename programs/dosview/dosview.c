@@ -38,6 +38,12 @@
  */
 #define LOOK_INTERVAL 10U
 #define IDLE_INTERVAL 50U
+/*
+ * A look at a large picture takes a while, and the program that draws it
+ * shares the processor: it has it for twice as long, at least, after each.
+ */
+#define REST_TIMES 2U
+#define COUNTS_A_MILLISECOND 1193U
 /* How long the console's window is looked for: it may not have been made yet. */
 #define FIND_TRIES 200
 #define FIND_INTERVAL 10U
@@ -309,6 +315,29 @@ static void look(void)
     }
 }
 
+static DWORD counts_now(void)
+{
+    DWORD count[2] = {0, 0};
+
+    (void) QueryPerformanceCounter(count);
+
+    return count[0];
+}
+
+/* A look, and how long after it the next one may be, in milliseconds. */
+static DWORD look_and_rest(void)
+{
+    DWORD from = counts_now();
+    DWORD least;
+    DWORD rest;
+
+    look();
+    least = screen == ScreenWhole ? LOOK_INTERVAL : IDLE_INTERVAL;
+    rest = REST_TIMES * ((counts_now() - from) / COUNTS_A_MILLISECOND);
+
+    return rest > least ? rest : least;
+}
+
 /* The window of the host's console, by the title it has for as long as this looks for it. */
 static HWND find_console(void)
 {
@@ -375,6 +404,8 @@ void WinMainCRTStartup(void)
 {
     MSG message;
     DWORD ended = WAIT_TIMEOUT;
+    /* When the next look is due, whatever messages come before it. */
+    DWORD due;
 
     if (!open_block()) {
         ExitProcess(EXIT_NO_BLOCK);
@@ -387,16 +418,24 @@ void WinMainCRTStartup(void)
         ExitProcess(EXIT_NO_WINDOW);
     }
     picture_start(block);
+    due = GetTickCount();
     while (ended != WAIT_OBJECT_0) {
+        LONG left;
+
         while (PeekMessageA(&message, 0, 0, 0, PM_REMOVE)) {
             if (!key_message(&message)) {
                 TranslateMessage(&message);
                 DispatchMessageA(&message);
             }
         }
-        look();
-        ended = MsgWaitForMultipleObjects(
-            1, &host, FALSE, screen == ScreenWhole ? LOOK_INTERVAL : IDLE_INTERVAL, QS_ALLINPUT);
+        if ((LONG) (GetTickCount() - due) >= 0) {
+            DWORD rest = look_and_rest();
+
+            due = GetTickCount() + rest;
+        }
+        left = (LONG) (due - GetTickCount());
+        ended = MsgWaitForMultipleObjects(1, &host, FALSE, left > 0 ? (DWORD) left : 0,
+                                          QS_ALLINPUT);
     }
     /* A host that ended without a word leaves its console, if anyone's, to be seen again. */
     if (screen != ScreenText) {
