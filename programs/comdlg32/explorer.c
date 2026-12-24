@@ -1553,13 +1553,31 @@ static void add_default_extension(const ExplorerBox *state, char *path)
     lstrcpynA(path + length + 1, state->default_extension, DEFAULT_EXTENSION_ADDED + 1);
 }
 
+/*
+ * What a path takes in the caller's buffer: its NUL, and where several files
+ * may be picked a second one, as after the last of several (PROVISIONAL). A
+ * program that reads names up to an empty one stops there.
+ */
+static DWORD room_of(const OPENFILENAMEA *caller, const char *path)
+{
+    DWORD room = (DWORD) lstrlenA(path) + 1;
+
+    return (caller->Flags & OFN_ALLOWMULTISELECT) != 0 ? room + 1 : room;
+}
+
+static void write_path(OPENFILENAMEA *caller, const char *path)
+{
+    lstrcpyA(caller->lpstrFile, path);
+    caller->lpstrFile[room_of(caller, path) - 1] = '\0';
+}
+
 /* The answer written into the caller's structure (86:177-180; 86T:294-300). */
 static BOOL answer(ExplorerBox *state, const char *path)
 {
     OPENFILENAMEA *caller = state->caller;
     WORD offset;
     WORD extension;
-    int length = lstrlenA(path);
+    DWORD needed = room_of(caller, path);
 
     offsets(path, &offset, &extension);
     caller->nFileOffset = offset;
@@ -1567,9 +1585,9 @@ static BOOL answer(ExplorerBox *state, const char *path)
     if (caller->lpstrFileTitle != NULL && caller->nMaxFileTitle > 0) {
         lstrcpynA(caller->lpstrFileTitle, path + offset, (int) caller->nMaxFileTitle);
     }
-    if (caller->lpstrFile == NULL || (DWORD) length + 1 > caller->nMaxFile) {
+    if (caller->lpstrFile == NULL || needed > caller->nMaxFile) {
         if (caller->lpstrFile != NULL && caller->nMaxFile >= 2) {
-            *(WORD *) caller->lpstrFile = (WORD) (length + 1);
+            *(WORD *) caller->lpstrFile = (WORD) needed;
             if (caller->nMaxFile >= 3) {
                 caller->lpstrFile[2] = '\0';
             }
@@ -1577,7 +1595,7 @@ static BOOL answer(ExplorerBox *state, const char *path)
         comdlg32_error = FNERR_BUFFERTOOSMALL;
         return FALSE;
     }
-    lstrcpyA(caller->lpstrFile, path);
+    write_path(caller, path);
     /* An extension other than lpstrDefExt's, case aside, is told (86T:630; 99F:70). */
     caller->Flags &= ~OFN_EXTENSIONDIFFERENT;
     if (caller->lpstrDefExt != NULL) {
@@ -1744,8 +1762,8 @@ static void answer_unchecked(ExplorerBox *state, const char *path)
     if (caller->lpstrFileTitle != NULL && caller->nMaxFileTitle > 0) {
         caller->lpstrFileTitle[0] = '\0';
     }
-    if (caller->lpstrFile != NULL && (DWORD) length + 1 <= caller->nMaxFile) {
-        lstrcpyA(caller->lpstrFile, path);
+    if (caller->lpstrFile != NULL && room_of(caller, path) <= caller->nMaxFile) {
+        write_path(caller, path);
     }
 }
 

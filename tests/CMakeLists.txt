@@ -19302,6 +19302,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: comdlg_font_faces PASS"
             "CHECK: comdlg_sample_framed PASS"
             "CHECK: comdlg_ended_by_hook PASS"
+            "CHECK: comdlg_second_nul PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

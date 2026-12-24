@@ -10,7 +10,8 @@
  * The common dialogs program: Notepad's six COMDLG32 calls and PrintDlgA.
  * Open and Save As, cancelled by a hook as their boxes come up, answer FALSE
  * with no error, which is what keeps Notepad from asking again; ended by
- * the hook itself they answer what it ended them with. Page Setup
+ * the hook itself they answer what it ended them with. One name typed where
+ * several may be picked ends in two NULs, and wants room for both. Page Setup
  * and Print, told not to warn, answer that
  * there is no printer; an old-style Open box ended by its hook answers what
  * the hook said; a Find structure of another size or naming no owner
@@ -69,6 +70,7 @@ __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, 
 #define VK_END 0x23U
 #define CMB1 0x0470
 #define OFN_ENABLEHOOK 0x00000020UL
+#define OFN_ALLOWMULTISELECT 0x00000200UL
 #define OFN_EXPLORER 0x00080000UL
 
 /* The hook cancels the box as soon as it is up: its parent is the box. */
@@ -147,6 +149,76 @@ static int check_ended_by_hook(void)
 {
     return ended_with(1, 0, 1, 0) && ended_with(1, 1, 1, 0) && ended_with(0, 0, 0, 0) &&
            ended_with(2, 0, 0, CDERR_DIALOGFAILURE) && ended_with(-1, 0, 0, CDERR_DIALOGFAILURE);
+}
+
+#define WM_SETTEXT 0x000CU
+#define IDOK 1U
+#define EDT1 0x0480
+#define FNERR_BUFFERTOOSMALL 0x3003UL
+
+/* The hook types a name, as a person would, and presses Open. */
+static unsigned int __stdcall name_hook(void *child, unsigned int message, unsigned int wparam,
+                                        long lparam)
+{
+    (void) wparam;
+
+    if (message == WM_NOTIFY && ((const unsigned long *) lparam)[2] == CDN_INITDONE) {
+        void *box = GetParent(child);
+
+        SendMessageA(GetDlgItem(box, EDT1), WM_SETTEXT, 0, (long) "NEW.TXT");
+        PostMessageA(box, WM_COMMAND, IDOK, 0);
+    }
+
+    return 0;
+}
+
+/* What the box answers in a buffer of @p room, full of an older name's letters. */
+static int answer_in(char *name, unsigned long room, unsigned long flags)
+{
+    int answer;
+
+    for (int index = 1; index < 260; index++) {
+        name[index] = 'x';
+    }
+    name[0] = '\0';
+    app_fill(structure, 0, sizeof(structure));
+    structure[0] = 76;
+    structure[7] = (unsigned long) name;
+    structure[8] = room;
+    structure[13] = OFN_EXPLORER | OFN_ENABLEHOOK | flags;
+    structure[17] = (unsigned long) name_hook;
+    CALL(answer = GetOpenFileNameA(structure));
+
+    return answer;
+}
+
+static int check_second_nul(void)
+{
+    static char name[260];
+    unsigned long length = 0;
+    unsigned long error;
+
+    if (!answer_in(name, sizeof(name), 0)) {
+        return 0;
+    }
+    while (name[length] != '\0') {
+        length++;
+    }
+    /* One file alone: its NUL, and room for no more. */
+    if (length < 7 || name[length + 1] != 'x' || !answer_in(name, length + 1, 0) ||
+        name[length + 1] != 'x') {
+        return 0;
+    }
+    if (!answer_in(name, length + 2, OFN_ALLOWMULTISELECT) || name[length] != '\0' ||
+        name[length + 1] != '\0' || name[length + 2] != 'x') {
+        return 0;
+    }
+    if (answer_in(name, length + 1, OFN_ALLOWMULTISELECT)) {
+        return 0;
+    }
+    CALL(error = CommDlgExtendedError());
+
+    return error == FNERR_BUFFERTOOSMALL && *(const unsigned short *) name == length + 2;
 }
 
 /* nFilterIndex as CDN_TYPECHANGE told it, 0 while none came. */
@@ -463,6 +535,9 @@ void mainCRTStartup(void)
     }
     if (check_ended_by_hook()) {
         bits |= APP_COMDLG_ENDED_BY_HOOK;
+    }
+    if (check_second_nul()) {
+        bits |= APP_COMDLG_SECOND_NUL;
     }
     if (stack_balanced) {
         bits |= APP_COMDLG_STACK_BALANCE;

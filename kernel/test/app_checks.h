@@ -1532,6 +1532,7 @@
 #define APP_COMDLG_SAMPLE_FRAMED 0x0080
 #define APP_COMDLG_ENDED_BY_HOOK 0x0100
 #define APP_COMDLG_HOOK_ENDS 0x0200
+#define APP_COMDLG_SECOND_NUL 0x0400
 
 /* gui.memo, one bit per check the memo program makes (NP2). */
 #define APP_MEMO_TEXT 0x0001
