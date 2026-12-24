@@ -23,4 +23,10 @@
 =SEARCHES:folder_d|cf=0|ax=0010
 =SEARCHES:stars_d|cf=1|ax=0002
 =SEARCHES:root_d|cf=1|ax=0002
+=SEARCHES:short_name|cf=0|ax=6000|text=C:\D1\S\F03.TXT
+=SEARCHES:short_stars|cf=1|ax=0002
+=SEARCHES:long_stars|cf=1|ax=0002
+=SEARCHES:short_disc|cf=1|ax=0002
+=SEARCHES:space_stars|cf=1|ax=0002
+=SEARCHES:time_stars|cf=1|ax=0002
 =SEARCHES:END|verdict=0

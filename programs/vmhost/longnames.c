@@ -329,6 +329,22 @@ static void remove_files(DosLongNames *names, Vm *vm, Dos *dos, GuestRegs *regs)
     (void) dos_succeed(regs);
 }
 
+/*
+ * A name with wildcards is no file's, and the call fails as for one that is
+ * not there (PROVISIONAL). The system's own calls look a name up by a search,
+ * which takes the first that fits: FreeDOS's COPY asks for a pattern's short
+ * name, and took the "." it was given for a folder to copy.
+ */
+static bool is_pattern(const char *path, GuestRegs *regs)
+{
+    if (!dos_wildcards(path)) {
+        return false;
+    }
+    (void) dos_fail(regs, DOS_ERROR_FILE_NOT_FOUND);
+
+    return true;
+}
+
 /* 7143h's times, BL 3 to 8: which of the three, and whether it is written. */
 static bool time_call(DosLongNames *names, const char *path, GuestRegs *regs, uint8_t bl,
                       uint16_t *error)
@@ -369,6 +385,9 @@ static bool attributes(DosLongNames *names, Vm *vm, Dos *dos, GuestRegs *regs)
     }
     if (!dos_text_at(vm, regs->ds, regs->edx, path, sizeof(path))) {
         (void) dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
+        return true;
+    }
+    if (is_pattern(path, regs)) {
         return true;
     }
     switch (bl) {
@@ -436,6 +455,9 @@ static bool true_name(DosLongNames *names, Vm *vm, GuestRegs *regs)
     }
     if (!dos_text_at(vm, regs->ds, regs->esi, path, sizeof(path))) {
         (void) dos_fail(regs, DOS_ERROR_PATH_NOT_FOUND);
+        return true;
+    }
+    if (form != (uint8_t) DosNameFull && is_pattern(path, regs)) {
         return true;
     }
     if (!names->os->path_name(names->os_context, path, (dos_name_form_t) form, out, sizeof(out),

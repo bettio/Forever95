@@ -11,9 +11,10 @@
  * goes on whatever others were begun meanwhile: single names asked for, as a
  * program that copies a folder does for each file; one search within another,
  * folder by folder; and searches begun and left, as IF EXIST does. It goes on
- * past names deleted since, and from another current folder. Last, 4300h has
- * no answer for a name with wildcards: FreeDOS's COPY takes one that has the
- * attributes of a folder for a folder.
+ * past names deleted since, and from another current folder. Last, a name
+ * with wildcards is no file's: it has no attributes (4300h), no times (7143h)
+ * and no other name (7160h). FreeDOS's COPY asks for a pattern's short name
+ * and for the attributes of what it gets, to know whether that is a folder.
  */
 #include "kit.h"
 
@@ -240,6 +241,41 @@ static void attributes(const char *tag, const char *name)
     dos_flush();
 }
 
+/* 7160h's @p form of a name: 1 is the short one, 2 the long one. */
+static void name_of(const char *tag, BYTE form, const char *name)
+{
+    static char text[261];
+    DosRegs regs;
+
+    dos_regs(&regs, 0x7160);
+    regs.cx = form;
+    regs.si = (WORD) name;
+    regs.di = (WORD) text;
+    dos_int(0x21, &regs);
+    dos_line(tag);
+    dos_dec("cf", (regs.flags & DOS_CARRY) != 0);
+    dos_hex("ax", regs.ax, 4);
+    if ((regs.flags & DOS_CARRY) == 0) {
+        dos_text("text", text);
+    }
+    dos_flush();
+}
+
+/* 7143h: 2 is the space on the disk, 4 the time of the last write. */
+static void about(const char *tag, BYTE what, const char *name)
+{
+    DosRegs regs;
+
+    dos_regs(&regs, 0x7143);
+    regs.bx = what;
+    regs.dx = (WORD) name;
+    dos_int(0x21, &regs);
+    dos_line(tag);
+    dos_dec("cf", (regs.flags & DOS_CARRY) != 0);
+    dos_hex("ax", regs.ax, 4);
+    dos_flush();
+}
+
 int dos_main(void)
 {
     WORD i;
@@ -261,6 +297,12 @@ int dos_main(void)
     attributes("folder_d", "D:\\DIR");
     attributes("stars_d", "D:\\DIR\\*.*");
     attributes("root_d", "D:\\*.*");
+    name_of("short_name", 1, "C:\\D1\\S\\f03.txt");
+    name_of("short_stars", 1, "C:\\D1\\S\\*.*");
+    name_of("long_stars", 2, "C:\\D1\\S\\*.*");
+    name_of("short_disc", 1, "D:\\DIR\\*.*");
+    about("space_stars", 2, "C:\\D1\\S\\*.*");
+    about("time_stars", 4, "C:\\D1\\S\\*.*");
     dos_end(0);
 
     return 0;
