@@ -10,6 +10,7 @@ GetForegroundWindow@0
 GetMessageA@16
 GetSystemMetrics@4
 GetWindowRect@8
+InvalidateRect@12
 IsWindowVisible@4
 RegisterClassA@4
 ReleaseDC@8

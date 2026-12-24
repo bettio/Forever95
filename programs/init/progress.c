@@ -135,6 +135,7 @@ static struct
 /* The window as init's thread posts to it: 0 once it is closed, or never made. */
 static HWND boot_window;
 static HANDLE window_ready;
+static HANDLE window_thread;
 
 /* The window's thread's alone. */
 static HGDIOBJ ribbon;
@@ -381,9 +382,7 @@ static DWORD WINAPI run_window(void *unused)
         while (calls.GetMessageA(&message, 0, 0, 0) > 0) {
             calls.DispatchMessageA(&message);
         }
-        if (boot_window == window) {
-            boot_window = 0;
-        }
+        boot_window = 0;
     }
     calls.DeleteObject(name_font);
     calls.DeleteObject(ribbon);
@@ -401,10 +400,23 @@ BOOL progress_wanted(void)
     return (startup.dwFlags & STARTF_USESHOWWINDOW) != 0 && startup.wShowWindow == SW_HIDE;
 }
 
+/*
+ * A shell that never waited for input may have left the last window there: it
+ * goes first, and its thread with it, for what they draw with is the next one's.
+ */
+static void end_last_window(void)
+{
+    progress_leave(TRUE);
+    if (window_thread != 0) {
+        WaitForSingleObject(window_thread, WINDOW_READY_MILLISECONDS);
+        CloseHandle(window_thread);
+        window_thread = 0;
+    }
+}
+
 void progress_open(DWORD steps)
 {
     DWORD id;
-    HANDLE thread;
 
     if (!progress_wanted() || log_view_shown()) {
         return;
@@ -413,17 +425,14 @@ void progress_open(DWORD steps)
         InitializeCriticalSection(&shown_lock);
         window_ready = CreateEventA(0, FALSE, FALSE, 0);
     }
+    end_last_window();
     EnterCriticalSection(&shown_lock);
     shown.line[0] = '\0';
     shown.begun = 0;
     shown.total = steps;
     LeaveCriticalSection(&shown_lock);
-    if (boot_window != 0) {
-        return;
-    }
-    thread = find_calls() ? CreateThread(0, 0, run_window, 0, 0, &id) : 0;
-    if (thread != 0) {
-        CloseHandle(thread);
+    window_thread = find_calls() ? CreateThread(0, 0, run_window, 0, 0, &id) : 0;
+    if (window_thread != 0) {
         WaitForSingleObject(window_ready, WINDOW_READY_MILLISECONDS);
     }
     /* A boot is never left with nothing to see. */
@@ -471,7 +480,9 @@ void progress_leave(BOOL shell_is_up)
 {
     HWND window = boot_window;
 
-    boot_window = 0;
+    if (shell_is_up) {
+        boot_window = 0;
+    }
     if (window != 0) {
         calls.PostMessageA(window, shell_is_up ? WM_BOOT_CLOSE : WM_BOOT_LEAVE, 0, 0);
     }

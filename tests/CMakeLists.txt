@@ -23275,6 +23275,31 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "PANIC:")
 
+    # The screen's kept size is made again while the window is up, and it goes
+    # to the middle of the new screen.
+    get_property(kept_mode_disk GLOBAL PROPERTY FOREVER95_DISK_keep_mode)
+    if(kept_mode_disk)
+        forever95_add_runtime_test(
+            NAME runtime.boot_window_kept_mode
+            INIT
+            BOOT_WINDOW
+            SHELL "${boot_window_shell}"
+            SHELL_ARGS "d"
+            SYSTEM display_c_drive
+            LIBRARIES "${kept_mode_disk}"
+            CONSOLE_VIEW
+            LABELS "runtime;gui;component"
+            TIMEOUT 40
+            EXPECT
+                "INIT: the screen is 800,600, as kept"
+                "INIT: the session ended to shut down"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "APP: fault"
+                "PANIC:")
+    endif()
+
     # Esc in the window opens the messages, from the boot's first line, and
     # the window goes once they are there. The log is on the serial line by
     # itself: the console does not send it a second time.
@@ -23393,6 +23418,30 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "INIT: shutting down"
             "APP_EXIT: 0"
             "RUN: restart"
+            "RUN: done"
+        REJECT
+            "had not ended in time"
+            "APP: fault"
+            "PANIC:")
+
+    # After a shell that hung, the boot's window is still there when the
+    # session ends: another takes its place, with a ribbon of its own.
+    forever95_add_runtime_test(
+        NAME runtime.boot_window_hung
+        INIT
+        BOOT_WINDOW
+        SHELL "${boot_window_shell}"
+        SHELL_ARGS "h"
+        CONSOLE_VIEW
+        LIBRARIES "${boot_window_end_program}"
+        GUEST_TIME
+        LABELS "runtime;gui;process"
+        TIMEOUT 60
+        EXPECT
+            "APP_STDOUT: BOOTWIN: slow"
+            "APP_STDOUT: BOOTWIN: shown at the end"
+            "INIT: the session ended to shut down"
+            "APP_EXIT: 0"
             "RUN: done"
         REJECT
             "had not ended in time"

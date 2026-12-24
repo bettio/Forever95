@@ -13,19 +13,21 @@
  * (ADR-800), started while that window is still up. Its command line's last
  * letter says what it does:
  *
- *   s  finds the window in the middle of the screen, in front and with no
- *      console beside it, and says BOOTWIN: shown; then it waits for input as
- *      a shell does, says BOOTWIN: gone once the window is, and waits for a
- *      key, which has to reach it
+ *   s  finds the window in the middle of the screen, in front, with its ribbon
+ *      and no console beside it, and says BOOTWIN: shown; then it waits for
+ *      input as a shell does, says BOOTWIN: gone once the window is, and waits
+ *      for a key, which has to reach it
  *   p  finds the window as s does, and then stands still, for its picture
  *   b  is busy for longer than init waits: the window says that the step takes
  *      a while and stays, until this shows a window of its own
+ *   h  is busy as b is, shows no window at all, and ends the session
  *   e  ends at once with code 3, as a shell that fails
- *   d  ends the session to shut down, r to restart
+ *   d  finds the window as s does, and ends the session
+ *   r  ends the session to restart
  *
- * With s and b it ends the session to shut down when all was as it should be,
- * and otherwise ends with one bit for each thing that was not. It is a windowed
- * program, so that it has no console and init waits for it.
+ * With s, b, h and d the session ends to shut down when all was as it should
+ * be, and otherwise this ends with one bit for each thing that was not. It is a
+ * windowed program, so that it has no console and init waits for it.
  *
  * Built with AS_MMTASK it stands in for MMTASK.EXE, which init starts at a
  * session's end and waits for: it finds the window there again, and says so.
@@ -39,6 +41,7 @@
 #define FAIL_NO_KEY 32
 #define FAIL_NOT_SLOW 64
 #define FAIL_GONE_EARLY 128
+#define FAIL_NO_RIBBON 256
 #define ENDED_CODE 3
 
 #define BOOT_CLASS "Forever95Boot"
@@ -68,6 +71,11 @@
 #define SLOW_LEFT 16
 #define SLOW_RIGHT 200
 #define SLOW_ROW 152
+/* A line through the middle of the ribbon, and how much of it has a colour at least. */
+#define RIBBON_LEFT 18
+#define RIBBON_RIGHT 162
+#define RIBBON_ROW 48
+#define RIBBON_COLOURED 30
 
 typedef struct
 {
@@ -125,6 +133,7 @@ IMPORT void *__stdcall GetForegroundWindow(void);
 IMPORT int __stdcall GetMessageA(MSG *message, void *window, unsigned int first, unsigned int last);
 IMPORT int __stdcall GetSystemMetrics(int index);
 IMPORT int __stdcall GetWindowRect(void *window, RECT *rect);
+IMPORT int __stdcall InvalidateRect(void *window, const RECT *rect, int erase);
 IMPORT int __stdcall IsWindowVisible(void *window);
 IMPORT unsigned short __stdcall RegisterClassA(const WNDCLASSA *window_class);
 IMPORT int __stdcall ReleaseDC(void *window, void *dc);
@@ -157,6 +166,27 @@ static int about(long a, long b)
     return a - b <= 1 && b - a <= 1;
 }
 
+/* Painted once more with what the window still has to paint with. */
+static int paints_ribbon(void *window)
+{
+    void *dc;
+    int coloured = 0;
+
+    InvalidateRect(window, 0, 0);
+    Sleep(PAINTED_MS);
+    dc = GetDC(window);
+    for (int x = RIBBON_LEFT; x < RIBBON_RIGHT; x++) {
+        unsigned long pixel = GetPixel(dc, x, RIBBON_ROW);
+
+        if ((pixel & 0xFF) != ((pixel >> 8) & 0xFF) || (pixel & 0xFF) != ((pixel >> 16) & 0xFF)) {
+            coloured++;
+        }
+    }
+    ReleaseDC(window, dc);
+
+    return coloured >= RIBBON_COLOURED;
+}
+
 static void look_at_window(void)
 {
     void *window = FindWindowA(BOOT_CLASS, 0);
@@ -176,6 +206,9 @@ static void look_at_window(void)
     }
     if (visible(CONSOLE_CLASS)) {
         failures |= FAIL_CONSOLE;
+    }
+    if (!paints_ribbon(window)) {
+        failures |= FAIL_NO_RIBBON;
     }
 }
 
@@ -301,8 +334,8 @@ void mainCRTStartup(void)
     case 'e':
         ExitProcess(ENDED_CODE);
     case 'd':
-        ExitWindowsEx(EWX_SHUTDOWN, 0);
-        Sleep(BUSY_MS);
+        look_at_window();
+        end_shell();
         break;
     case 'r':
         ExitWindowsEx(EWX_REBOOT, 0);
@@ -312,6 +345,10 @@ void mainCRTStartup(void)
         look_at_window();
         stay_busy();
         run_shell();
+        break;
+    case 'h':
+        stay_busy();
+        end_shell();
         break;
     case 'p':
         Sleep(PAINTED_MS);
