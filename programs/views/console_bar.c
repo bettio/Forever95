@@ -9,7 +9,7 @@
  */
 
 /*
- * The console window's toolbar, as Windows 95's (K01): a band 28 rows high
+ * A console window's toolbar, as Windows 95's (K01): a band 28 rows high
  * across the top of the client, under an etched line, holding the font size
  * list and seven buttons, 23 by 22, each with a 16 by 16 picture from the
  * program's BITMAP 1, eight side by side: Mark, Copy and Paste together,
@@ -24,10 +24,18 @@
  * The font list is Windows 95's (D2): a drop-down list this window draws,
  * Auto and fourteen cells, eleven of them showing when it is down. A cell
  * chosen there, by the pointer or by keys, is the text's from the moment
- * the list goes up, and the window is made to fit it.
+ * the list goes up.
+ *
+ * The system menu's items are Windows 95's too (K03): Close shows no
+ * accelerator, and after it come Edit, which opens Mark, Copy, Paste and
+ * Scroll, Toolbar, checked while the toolbar shows, a separator and
+ * Properties. Edit's items are grayed, since nothing here marks, copies,
+ * pastes or scrolls yet, and Properties opens nothing (PROVISIONAL).
  */
 
-#include "view.h"
+#include "console_bar.h"
+
+#include "font_list.h"
 
 #define BUTTON_TOP 4
 #define BUTTON_WIDTH 23
@@ -44,7 +52,6 @@
 #define PICTURE_FACE 0xC0C0C0UL
 #define PICTURE_WHITE 0xFFFFFFUL
 
-#define FONTS_ID 1
 #define FONTS_TOP 5
 #define FONTS_WIDTH 92
 /* The box with its list down, which leaves the list 145 rows: eleven items (D2). */
@@ -192,7 +199,7 @@ static void draw_face(HDC dc, const Button *button)
                       (const BITMAPINFO *) &face_info, DIB_RGB_COLORS);
 }
 
-void toolbar_create(HWND window, HINSTANCE instance)
+void console_bar_create(HWND window, HINSTANCE instance, int chosen)
 {
     int item;
 
@@ -200,8 +207,8 @@ void toolbar_create(HWND window, HINSTANCE instance)
     fonts = CreateWindowExA(0, "COMBOBOX", "",
                             WS_CHILD | WS_VISIBLE | WS_VSCROLL | CBS_DROPDOWNLIST |
                                 CBS_OWNERDRAWFIXED | CBS_SORT | CBS_HASSTRINGS,
-                            0, FONTS_TOP, FONTS_WIDTH, FONTS_DROPPED, window, (HMENU) FONTS_ID,
-                            instance, 0);
+                            0, FONTS_TOP, FONTS_WIDTH, FONTS_DROPPED, window,
+                            (HMENU) CONSOLE_BAR_FONTS, instance, 0);
     SendMessageA(fonts, WM_SETFONT, (WPARAM) GetStockObject(DEFAULT_GUI_FONT), FALSE);
     /*
      * Windows 95's list is sorted and has its items in this order, "Auto"
@@ -219,12 +226,28 @@ void toolbar_create(HWND window, HINSTANCE instance)
             SendMessageA(fonts, CB_SETITEMDATA, (WPARAM) placed, (LPARAM) font_list_data(item));
         }
     }
-    SendMessageA(fonts, CB_SETCURSEL, (WPARAM) fonts_chosen(), 0);
+    SendMessageA(fonts, CB_SETCURSEL, (WPARAM) chosen, 0);
 }
 
-BOOL toolbar_measure_item(MEASUREITEMSTRUCT *item)
+void console_bar_menu(HWND window)
 {
-    if (item->CtlType != ODT_COMBOBOX || item->CtlID != FONTS_ID) {
+    HMENU system = GetSystemMenu(window, FALSE);
+    HMENU edit = CreatePopupMenu();
+
+    ModifyMenuA(system, SC_CLOSE, MF_BYCOMMAND | MF_STRING, SC_CLOSE, "&Close");
+    AppendMenuA(edit, MF_GRAYED, CONSOLE_BAR_MARK, "Mar&k");
+    AppendMenuA(edit, MF_GRAYED, CONSOLE_BAR_COPY, "Cop&y\tEnter");
+    AppendMenuA(edit, MF_GRAYED, CONSOLE_BAR_PASTE, "&Paste");
+    AppendMenuA(edit, MF_GRAYED, CONSOLE_BAR_SCROLL, "Scro&ll");
+    AppendMenuA(system, MF_POPUP, (UINT) edit, "&Edit");
+    AppendMenuA(system, MF_CHECKED, CONSOLE_BAR_TOOLBAR, "&Toolbar");
+    AppendMenuA(system, MF_SEPARATOR, 0, 0);
+    AppendMenuA(system, MF_STRING, CONSOLE_BAR_PROPERTIES, "&Properties");
+}
+
+BOOL console_bar_measure_item(MEASUREITEMSTRUCT *item)
+{
+    if (item->CtlType != ODT_COMBOBOX || item->CtlID != CONSOLE_BAR_FONTS) {
         return FALSE;
     }
     item->itemHeight = FONTS_ITEM_HEIGHT;
@@ -285,12 +308,12 @@ static void draw_number(HDC dc, int right, int top, int number)
  * The focus rectangle is drawn in the colours the list handed over, which
  * make its dots: in the text's own it would be a whole line.
  */
-BOOL toolbar_draw_item(const DRAWITEMSTRUCT *item)
+BOOL console_bar_draw_item(const DRAWITEMSTRUCT *item)
 {
     BOOL selected = (item->itemState & ODS_SELECTED) != 0;
     const FontListCell *cell;
 
-    if (item->CtlType != ODT_COMBOBOX || item->CtlID != FONTS_ID) {
+    if (item->CtlType != ODT_COMBOBOX || item->CtlID != CONSOLE_BAR_FONTS) {
         return FALSE;
     }
     FillRect(item->hDC, &item->rcItem, GetSysColorBrush(selected ? COLOR_HIGHLIGHT : COLOR_WINDOW));
@@ -328,38 +351,35 @@ BOOL toolbar_draw_item(const DRAWITEMSTRUCT *item)
  * list is up the field shows the choice in force, whatever the list was
  * left at, and the keys are the console's again.
  */
-BOOL toolbar_command(HWND window, WPARAM wparam)
+int console_bar_command(HWND window, WPARAM wparam, int chosen)
 {
-    LRESULT item;
-
-    if (LOWORD(wparam) != FONTS_ID) {
-        return FALSE;
+    if (LOWORD(wparam) != CONSOLE_BAR_FONTS) {
+        return CB_ERR;
     }
     switch (HIWORD(wparam)) {
     case CBN_SELENDOK:
-        item = SendMessageA(fonts, CB_GETCURSEL, 0, 0);
-        return item != CB_ERR && fonts_choose((int) item);
+        return (int) SendMessageA(fonts, CB_GETCURSEL, 0, 0);
     case CBN_CLOSEUP:
-        if (SendMessageA(fonts, CB_GETCURSEL, 0, 0) != fonts_chosen()) {
-            SendMessageA(fonts, CB_SETCURSEL, (WPARAM) fonts_chosen(), 0);
+        if (SendMessageA(fonts, CB_GETCURSEL, 0, 0) != chosen) {
+            SendMessageA(fonts, CB_SETCURSEL, (WPARAM) chosen, 0);
         }
         SetFocus(window);
-        return FALSE;
+        return CB_ERR;
     default:
-        return FALSE;
+        return CB_ERR;
     }
 }
 
-void toolbar_paint(HWND window, HDC dc, const RECT *area)
+void console_bar_paint(HWND window, HDC dc, const RECT *area)
 {
     RECT band;
     unsigned int index;
 
-    if (!shown || area->top >= VIEW_BAND_HEIGHT) {
+    if (!shown || area->top >= CONSOLE_BAR_HEIGHT) {
         return;
     }
     GetClientRect(window, &band);
-    band.bottom = VIEW_BAND_HEIGHT;
+    band.bottom = CONSOLE_BAR_HEIGHT;
     DrawEdge(dc, &band, EDGE_ETCHED, BF_TOP);
 
     for (index = 0; index < sizeof(buttons) / sizeof(buttons[0]); index++) {
@@ -373,29 +393,15 @@ void toolbar_paint(HWND window, HDC dc, const RECT *area)
     }
 }
 
-BOOL toolbar_shown(void)
+BOOL console_bar_shown(void)
 {
     return shown;
 }
 
-/*
- * A window that held its text whole does so again; one made smaller keeps
- * what it showed of the text.
- */
-void toolbar_toggle(HWND window)
+void console_bar_show(HWND window, BOOL show)
 {
-    SIZE whole = view_window_size();
-    RECT frame;
-    int change = shown ? -VIEW_BAND_HEIGHT : VIEW_BAND_HEIGHT;
-    int height;
-
-    GetWindowRect(window, &frame);
-    height = frame.bottom - frame.top;
-    shown = !shown;
-    height = height == whole.cy ? view_window_size().cy : height + change;
-    CheckMenuItem(GetSystemMenu(window, FALSE), VIEW_COMMAND_TOOLBAR,
-                  MF_BYCOMMAND | (shown ? MF_CHECKED : MF_UNCHECKED));
-    ShowWindow(fonts, shown ? SW_SHOW : SW_HIDE);
-    SetWindowPos(window, 0, 0, 0, frame.right - frame.left, height, SWP_NOMOVE | SWP_NOZORDER);
-    InvalidateRect(window, 0, TRUE);
+    shown = show;
+    CheckMenuItem(GetSystemMenu(window, FALSE), CONSOLE_BAR_TOOLBAR,
+                  MF_BYCOMMAND | (show ? MF_CHECKED : MF_UNCHECKED));
+    ShowWindow(fonts, show ? SW_SHOW : SW_HIDE);
 }

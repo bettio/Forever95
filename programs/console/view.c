@@ -42,7 +42,7 @@ static BOOL outgrown;
 
 int view_edge_top(void)
 {
-    return toolbar_shown() ? VIEW_BAND_HEIGHT : 0;
+    return console_bar_shown() ? CONSOLE_BAR_HEIGHT : 0;
 }
 
 int view_text_width(void)
@@ -270,7 +270,7 @@ static void paint(HWND window)
     if (edge.bottom > top + view_text_height() + 2 * VIEW_EDGE) {
         edge.bottom = top + view_text_height() + 2 * VIEW_EDGE;
     }
-    toolbar_paint(window, dc, &paint_info.rcPaint);
+    console_bar_paint(window, dc, &paint_info.rcPaint);
     render_text(dc, &paint_info.rcPaint);
     DrawEdge(dc, &edge, EDGE_SUNKEN, BF_RECT);
     EndPaint(window, &paint_info);
@@ -296,6 +296,30 @@ static void limit_size(MINMAXINFO *limits)
     limits->ptMaxSize.x = size.cx;
     limits->ptMaxSize.y = size.cy;
     limits->ptMaxTrackSize = limits->ptMaxSize;
+}
+
+/*
+ * The band shown or hidden, the window growing or shrinking by its height. A
+ * window that held its text whole does so again; one made smaller keeps what
+ * it showed of the text.
+ */
+static void toggle_band(HWND window)
+{
+    BOOL shown = console_bar_shown();
+    SIZE whole = view_window_size();
+    RECT frame;
+    int height;
+
+    GetWindowRect(window, &frame);
+    height = frame.bottom - frame.top;
+    console_bar_show(window, !shown);
+    if (height == whole.cy) {
+        height = view_window_size().cy;
+    } else {
+        height += shown ? -CONSOLE_BAR_HEIGHT : CONSOLE_BAR_HEIGHT;
+    }
+    SetWindowPos(window, 0, 0, 0, frame.right - frame.left, height, SWP_NOMOVE | SWP_NOZORDER);
+    InvalidateRect(window, 0, TRUE);
 }
 
 /* Registered messages start here; none below is asked about. */
@@ -335,17 +359,17 @@ LRESULT WINAPI view_procedure(HWND window, UINT message, WPARAM wparam, LPARAM l
         follow_size(window);
         return 0;
     case WM_MEASUREITEM:
-        if (toolbar_measure_item((MEASUREITEMSTRUCT *) lparam)) {
+        if (console_bar_measure_item((MEASUREITEMSTRUCT *) lparam)) {
             return TRUE;
         }
         return DefWindowProcA(window, message, wparam, lparam);
     case WM_DRAWITEM:
-        if (toolbar_draw_item((const DRAWITEMSTRUCT *) lparam)) {
+        if (console_bar_draw_item((const DRAWITEMSTRUCT *) lparam)) {
             return TRUE;
         }
         return DefWindowProcA(window, message, wparam, lparam);
     case WM_COMMAND:
-        if (toolbar_command(window, wparam)) {
+        if (fonts_choose(console_bar_command(window, wparam, fonts_chosen()))) {
             view_fit(window);
         }
         return 0;
@@ -366,12 +390,12 @@ LRESULT WINAPI view_procedure(HWND window, UINT message, WPARAM wparam, LPARAM l
         }
         return DefWindowProcA(window, message, wparam, lparam);
     case WM_SYSCOMMAND:
-        if (wparam == VIEW_COMMAND_TOOLBAR) {
-            toolbar_toggle(window);
+        if (wparam == CONSOLE_BAR_TOOLBAR) {
+            toggle_band(window);
             return 0;
         }
         /* Properties opens nothing yet (PROVISIONAL). */
-        if (wparam == VIEW_COMMAND_PROPERTIES) {
+        if (wparam == CONSOLE_BAR_PROPERTIES) {
             return 0;
         }
         return DefWindowProcA(window, message, wparam, lparam);

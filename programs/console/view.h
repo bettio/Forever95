@@ -18,6 +18,7 @@
  * The cell is one of its font list's (font_list.c).
  */
 
+#include "console_bar.h"
 #include "font_list.h"
 #include "win32.h"
 
@@ -33,9 +34,6 @@
 /* The font list's largest cell, which sizes what holds a row of cells. */
 #define VIEW_CELL_WIDTH_MAX 12
 #define VIEW_CELL_HEIGHT_MAX 22
-
-/* The toolbar's band, across the top of the client while it shows (K01). */
-#define VIEW_BAND_HEIGHT 28
 
 /* Where the text starts, inside its edge. */
 #define VIEW_TEXT_LEFT VIEW_EDGE
@@ -156,61 +154,6 @@ void render_cursor(HWND window);
  * @brief The window gained the focus, or lost it, and the caret with it
  */
 void render_focus(HWND window, BOOL focused);
-
-/* The console window's own commands in its system menu, as Windows 95 numbers them. */
-#define VIEW_COMMAND_COPY 0xE000
-#define VIEW_COMMAND_PASTE 0xE001
-#define VIEW_COMMAND_MARK 0xE002
-#define VIEW_COMMAND_SCROLL 0xE004
-#define VIEW_COMMAND_PROPERTIES 0xE005
-#define VIEW_COMMAND_TOOLBAR 0xE00E
-
-/**
- * @brief Make the toolbar's band and its font list for the window
- */
-void toolbar_create(HWND window, HINSTANCE instance);
-
-/**
- * @brief Answer how high the font list's field and rows are
- *
- * @return Whether the question was the font list's
- */
-BOOL toolbar_measure_item(MEASUREITEMSTRUCT *item);
-
-/**
- * @brief Draw one item of the font list, in its field or in a row
- *
- * @return Whether the item was the font list's
- */
-BOOL toolbar_draw_item(const DRAWITEMSTRUCT *item);
-
-/**
- * @brief A notice from the band's font list
- *
- * @return Whether it chose another cell for the text
- */
-BOOL toolbar_command(HWND window, WPARAM wparam);
-
-/**
- * @brief Draw the band's part of @p area
- */
-void toolbar_paint(HWND window, HDC dc, const RECT *area);
-
-/**
- * @brief Whether the band shows
- */
-BOOL toolbar_shown(void);
-
-/**
- * @brief Show the band if it is hidden, hide it if it shows, the window
- *        growing or shrinking by its height
- */
-void toolbar_toggle(HWND window);
-
-/**
- * @brief Give the window's system menu the console window's items
- */
-void menu_extend(HWND window);
 
 /**
  * @brief Name the console the window's keys and close go to, by its input

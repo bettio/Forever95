@@ -102,8 +102,8 @@ void WinMainCRTStartup(void)
     if (window == 0) {
         ExitProcess(EXIT_NO_WINDOW);
     }
-    toolbar_create(window, instance);
-    menu_extend(window);
+    console_bar_create(window, instance, fonts_chosen());
+    console_bar_menu(window);
     /* As its program was started: a console made hidden stays so (Q102RED com_hidden). */
     GetStartupInfoA(&startup);
     ShowWindow(window, (startup.dwFlags & STARTF_USESHOWWINDOW) != 0 ? startup.wShowWindow

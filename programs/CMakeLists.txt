@@ -753,10 +753,12 @@ forever95_write_if_changed("${console_resources}"
 forever95_build_program(
     NAME CONSOLE.EXE
     DIRECTORY console
-    SOURCES console.c view.c render.c keys.c menu.c toolbar.c fonts.c font_list.c boxes.c
-            ../views/held_keys.c
+    SOURCES console.c view.c render.c keys.c fonts.c boxes.c ../views/console_bar.c
+            ../views/font_list.c ../views/held_keys.c
     IMPORTS kernel32.def user32.def gdi32.def
-    HEADERS "${console_glyphs}" "${CMAKE_CURRENT_SOURCE_DIR}/views/held_keys.h"
+    HEADERS "${console_glyphs}" "${CMAKE_CURRENT_SOURCE_DIR}/views/console_bar.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/views/font_list.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/views/held_keys.h"
     RESOURCES "${console_resources}"
     RESOURCE_INPUTS "${console_icon}" "${console_toolbar}"
     OUT_VARIABLE program)
