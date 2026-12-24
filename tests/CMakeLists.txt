@@ -89,6 +89,7 @@ set(FOREVER95_SCENE_CURSOR_KEY_MOVE_SHA256 "6807dea22c6e5f5a737ea3ac57bf62d24ecf
 set(FOREVER95_SCENE_CURSOR_KEY_SIZE_SHA256 "09473ae79193f9805f4e86254f5e6e5aee0f6b5c26931dbe81f37ac0a63789b3")
 set(FOREVER95_SCENE_PRIMITIVES_SHA256 "08583b724efc2faaff83d4e844e9a7d12dac282fba826136bed0d742c6e88cbd")
 set(FOREVER95_SCENE_SETUP_SHA256 "a0c43b3701445e76537477b9ecf5d1fe3d38d55e44795ccd5d0bc7f36d5becf9")
+set(FOREVER95_SCENE_SETUP_NO_CD_SHA256 "c001347ffd95f53b5b4711fbfe450a073bcda89e4776c2eab6501a4ea13ff501")
 set(FOREVER95_SCENE_SETUP_COMPONENTS_SHA256 "baf07b3e63f314ac5ac3d859883b19db4cab4b4c215cfcc7f8472ffafd34dd30")
 set(FOREVER95_SCENE_SETUP_CHOICES_SHA256 "5e936b274f1e213d86f136d6503bce164c6b9403977bd8162bd951887ad7946d")
 set(FOREVER95_SCENE_SETUP_DETAILS_SHA256 "3ebf67cb383c17b1c4f6df6da4e19279ffd1ca4d773e98e136367679a4a10589")
@@ -10481,6 +10482,30 @@ if(FOREVER95_GUI)
             "CHECK: click_close_requested PASS"
             "CHECK: click_program_exited PASS"
             "APP_EXIT: 1"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT ${FOREVER95_W95T_REJECT})
+    # What a PC that Setup's CD started reads when the CD's drive is none that
+    # Forever95 knows, here one with no drive at all: which drives it works with.
+    # The box is closed as by Cancel, and Setup then asks for a restart.
+    forever95_add_qemu_test(
+        NAME gui.setup_no_cd
+        SUITE gui.setup_screendump
+        APP "${FOREVER95_SETUP_PROGRAM}"
+        ARGS "/CD"
+        LIBRARIES "${FOREVER95_OLE32_LIBRARY}" "${setup_wizard_ini}"
+        INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/setup_wizard.script"
+        SCREENDUMP "${FOREVER95_SCENE_SETUP_NO_CD_SHA256}"
+        LABELS "gui;gfx;input"
+        EXPECT
+            "GUI_TOP_WINDOW: title=Forever95 Setup"
+            "GUI_FRAME_READY: scene=setup"
+            "GUI_FRAME_HASH: scene=setup fmt=rgb24 w=640 h=480 sha256=${FOREVER95_SCENE_SETUP_NO_CD_SHA256}"
+            "CHECK: click_program_waited PASS"
+            "CHECK: click_program_waited_again PASS"
+            "CHECK: click_close_requested PASS"
+            "CHECK: click_program_exited PASS"
+            "APP_EXIT: 0"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT ${FOREVER95_W95T_REJECT})

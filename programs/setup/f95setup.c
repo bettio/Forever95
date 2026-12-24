@@ -68,7 +68,10 @@ static BOOL read_cd(HWND backdrop)
     while (!setup_media_open(&state.media)) {
         if (MessageBoxA(backdrop,
                         "Setup cannot read its CD in any CD-ROM drive. Put the CD in the drive "
-                        "again, then click OK.\n\nTo restart the computer, click Cancel.",
+                        "again, then click OK.\n\nForever95 works with IDE CD-ROM drives. Where "
+                        "the drive is on a SATA controller, the computer's BIOS setup may have a "
+                        "setting that shows it as an IDE drive.\n\nTo restart the computer, click "
+                        "Cancel.",
                         "Forever95 Setup", MB_OKCANCEL | MB_ICONEXCLAMATION) != IDOK) {
             return FALSE;
         }
