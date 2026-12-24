@@ -12994,10 +12994,15 @@ static const StatusCheck gui_metafile_text_checks[] = {
 static const StatusCheck gui_edit_select_checks[] = {
     {"gui_edit_select_end", APP_GUI_EDIT_SELECT_END},
     {"gui_edit_select_left", APP_GUI_EDIT_SELECT_LEFT},
-    {"gui_edit_select_collapse", APP_GUI_EDIT_SELECT_COLLAPSE},
+    {"gui_edit_select_right", APP_GUI_EDIT_SELECT_RIGHT},
     {"gui_edit_select_home", APP_GUI_EDIT_SELECT_HOME},
     {"gui_edit_select_word", APP_GUI_EDIT_SELECT_WORD},
     {"gui_edit_select_replace", APP_GUI_EDIT_SELECT_REPLACE},
+    {"gui_edit_select_from_end", APP_GUI_EDIT_SELECT_FROM_END},
+    {"gui_edit_select_from_start", APP_GUI_EDIT_SELECT_FROM_START},
+    {"gui_edit_select_at_the_edges", APP_GUI_EDIT_SELECT_AT_THE_EDGES},
+    {"gui_edit_select_up_down", APP_GUI_EDIT_SELECT_UP_DOWN},
+    {"gui_edit_select_up_down_shift", APP_GUI_EDIT_SELECT_UP_DOWN_SHIFT},
 };
 
 #define GUI_EDIT_SELECT_CHECKS_LEN                                                                 \

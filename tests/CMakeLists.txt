@@ -20614,8 +20614,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:")
 
     # A single-line edit selected by keys: Shift with End, the arrows and Home
-    # extends the selection from its anchor, an arrow alone ends at its edge,
-    # and a letter typed replaces it.
+    # extends the selection from its anchor, an arrow alone leaves from the
+    # caret, Up and Down as Left and Right, and a letter typed replaces it.
     forever95_build_pe_fixture(
         NAME app_gui_edit_select
         SOURCE app_gui_edit_select.c
@@ -20633,10 +20633,15 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "TEST_BEGIN: gui.edit_select"
             "CHECK: gui_edit_select_end PASS"
             "CHECK: gui_edit_select_left PASS"
-            "CHECK: gui_edit_select_collapse PASS"
+            "CHECK: gui_edit_select_right PASS"
             "CHECK: gui_edit_select_home PASS"
             "CHECK: gui_edit_select_replace PASS"
             "CHECK: gui_edit_select_word PASS"
+            "CHECK: gui_edit_select_from_end PASS"
+            "CHECK: gui_edit_select_from_start PASS"
+            "CHECK: gui_edit_select_at_the_edges PASS"
+            "CHECK: gui_edit_select_up_down PASS"
+            "CHECK: gui_edit_select_up_down_shift PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

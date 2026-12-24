@@ -8,12 +8,17 @@
  * the API it calls.
  *
  * A single-line edit selected with the keys: Home then Shift+End selects
- * all of "hello", Shift+Left gives one back, Right alone ends at the
- * selection's end, Shift+Home selects back to the start from there, and a
- * letter typed replaces what is selected. A double click inside "beta" of
- * "alpha beta gamma" selects the word with the space after it, as SHOTSPA2's
- * double click took Paint's width box's number whole. It reports through
- * its exit status (ADR-029).
+ * all of "hello", Shift+Left gives one back, Right alone goes one past the
+ * caret, back at the text's end, Shift+Home selects from the caret to the
+ * start, and a letter typed replaces what is selected. A double click inside
+ * "beta" of "alpha beta gamma" selects the word with the space after it, as
+ * SHOTSPA2's double click took Paint's width box's number whole.
+ *
+ * Then the arrows alone in that text, from a caret at either end of what is
+ * selected: each goes one character from the caret and drops the selection,
+ * as Windows 95 has it (Q100ESEL), and only drops it at the text's edges.
+ * Down does as Right (Q115READ) and Up as Left, with Shift too. It reports
+ * through its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -81,6 +86,7 @@ __declspec(dllimport) int __stdcall GetTextExtentPoint32A(void *hdc, const char 
 #define PM_REMOVE 0x0001
 #define WM_SETTEXT 0x000C
 #define EM_GETSEL 0x00B0
+#define EM_SETSEL 0x00B1
 #define WM_GETFONT 0x0031
 #define WM_LBUTTONDBLCLK 0x0203
 #define WM_LBUTTONUP 0x0202
@@ -90,7 +96,9 @@ __declspec(dllimport) int __stdcall GetTextExtentPoint32A(void *hdc, const char 
 #define VK_END 0x23
 #define VK_HOME 0x24
 #define VK_LEFT 0x25
+#define VK_UP 0x26
 #define VK_RIGHT 0x27
+#define VK_DOWN 0x28
 
 static long __stdcall parent_proc(void *hwnd, unsigned int message, unsigned int wparam,
                                   long lparam)
@@ -130,6 +138,31 @@ static void shifted(unsigned char vk)
 static int selected(void *edit, unsigned long start, unsigned long end)
 {
     return (unsigned long) SendMessageA(edit, EM_GETSEL, 0, 0) == ((end << 16) | start);
+}
+
+/* The key @p vk alone, with @p from to @p to selected and the caret at the larger. */
+static int from_end(void *edit, int from, int to, unsigned char vk, unsigned long at)
+{
+    (void) SendMessageA(edit, EM_SETSEL, (unsigned int) from, to);
+    key(vk);
+
+    return selected(edit, at, at);
+}
+
+/* The same with the caret at the start: Shift+Home from @p to, then Shift+Right to @p from. */
+static int from_start(void *edit, int from, int to, unsigned char vk, unsigned long at)
+{
+    (void) SendMessageA(edit, EM_SETSEL, (unsigned int) to, to);
+    shifted(VK_HOME);
+    for (int step = 0; step < from; step++) {
+        shifted(VK_RIGHT);
+    }
+    if (!selected(edit, (unsigned long) from, (unsigned long) to)) {
+        return 0;
+    }
+    key(vk);
+
+    return selected(edit, at, at);
 }
 
 /*
@@ -194,9 +227,10 @@ void mainCRTStartup(void)
         checks |= APP_GUI_EDIT_SELECT_LEFT;
     }
     key(VK_RIGHT);
-    if (selected(edit, 4, 4)) {
-        checks |= APP_GUI_EDIT_SELECT_COLLAPSE;
+    if (selected(edit, 5, 5)) {
+        checks |= APP_GUI_EDIT_SELECT_RIGHT;
     }
+    key(VK_LEFT);
     shifted(VK_HOME);
     if (selected(edit, 0, 4)) {
         checks |= APP_GUI_EDIT_SELECT_HOME;
@@ -209,6 +243,29 @@ void mainCRTStartup(void)
     (void) SendMessageA(edit, WM_SETTEXT, 0, (long) "alpha beta gamma");
     if (double_click_in(edit, "alpha be") && selected(edit, 6, 11)) {
         checks |= APP_GUI_EDIT_SELECT_WORD;
+    }
+
+    if (from_end(edit, 6, 10, VK_RIGHT, 11) && from_end(edit, 6, 10, VK_LEFT, 9)) {
+        checks |= APP_GUI_EDIT_SELECT_FROM_END;
+    }
+    if (from_start(edit, 1, 6, VK_LEFT, 0) && from_start(edit, 0, 16, VK_RIGHT, 1)) {
+        checks |= APP_GUI_EDIT_SELECT_FROM_START;
+    }
+    if (from_end(edit, 6, 16, VK_RIGHT, 16) && from_start(edit, 0, 6, VK_LEFT, 0)) {
+        checks |= APP_GUI_EDIT_SELECT_AT_THE_EDGES;
+    }
+    if (from_end(edit, 2, 5, VK_DOWN, 6) && from_end(edit, 2, 5, VK_UP, 4) &&
+        from_end(edit, 3, 3, VK_DOWN, 4) && from_end(edit, 3, 3, VK_UP, 2)) {
+        checks |= APP_GUI_EDIT_SELECT_UP_DOWN;
+    }
+    (void) SendMessageA(edit, EM_SETSEL, 2, 5);
+    shifted(VK_DOWN);
+    if (selected(edit, 2, 6)) {
+        shifted(VK_UP);
+        shifted(VK_UP);
+        if (selected(edit, 2, 4)) {
+            checks |= APP_GUI_EDIT_SELECT_UP_DOWN_SHIFT;
+        }
     }
 
     ExitProcess(APP_CHECKS_STATUS(checks));

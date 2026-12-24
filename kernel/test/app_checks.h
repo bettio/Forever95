@@ -2022,10 +2022,15 @@
 /* gui.edit_select, one bit per check the edit selected by keys makes. */
 #define APP_GUI_EDIT_SELECT_END 0x0001
 #define APP_GUI_EDIT_SELECT_LEFT 0x0002
-#define APP_GUI_EDIT_SELECT_COLLAPSE 0x0004
+#define APP_GUI_EDIT_SELECT_RIGHT 0x0004
 #define APP_GUI_EDIT_SELECT_HOME 0x0008
 #define APP_GUI_EDIT_SELECT_REPLACE 0x0010
 #define APP_GUI_EDIT_SELECT_WORD 0x0020
+#define APP_GUI_EDIT_SELECT_FROM_END 0x0040
+#define APP_GUI_EDIT_SELECT_FROM_START 0x0080
+#define APP_GUI_EDIT_SELECT_AT_THE_EDGES 0x0100
+#define APP_GUI_EDIT_SELECT_UP_DOWN 0x0200
+#define APP_GUI_EDIT_SELECT_UP_DOWN_SHIFT 0x0400
 
 /* gui.listbox_tabs, one bit per check the tabbed list boxes program makes. */
 #define APP_GUI_LISTBOX_TABS_DEFAULT 0x0001

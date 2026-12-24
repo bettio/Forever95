@@ -583,25 +583,19 @@ static uint32_t on_key_down(const GuiCall *call, uint32_t hwnd, uint32_t key)
     bool shift = key_down(VK_SHIFT);
 
     switch (key) {
+    /*
+     * An arrow leaves from the caret, whichever end of the selection it is
+     * at, not from the end on the arrow's side (Q100ESEL, left, right, left2
+     * and right2). Up and Down are Left and Right in a box of one line, but
+     * in a combo box's, whose list has taken them (Q115READ, down).
+     */
     case VK_LEFT:
-        if (shift) {
-            move_caret(call, hwnd, caret > 0 ? caret - 1 : 0, true);
-        } else {
-            place_caret(call, hwnd,
-                        has_selection(window) ? selection_start(window)
-                        : caret > 0           ? caret - 1
-                                              : 0);
-        }
+    case VK_UP:
+        move_caret(call, hwnd, caret > 0 ? caret - 1 : 0, shift);
         break;
     case VK_RIGHT:
-        if (shift) {
-            move_caret(call, hwnd, caret < length ? caret + 1 : length, true);
-        } else {
-            place_caret(call, hwnd,
-                        has_selection(window) ? selection_end(window)
-                        : caret < length      ? caret + 1
-                                              : length);
-        }
+    case VK_DOWN:
+        move_caret(call, hwnd, caret < length ? caret + 1 : length, shift);
         break;
     case VK_HOME:
         move_caret(call, hwnd, 0, shift);
