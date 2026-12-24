@@ -14762,6 +14762,9 @@ if(FOREVER95_GUI)
         SKIP "\\|cancel\\|r=0"
         MASK "\\|over_100=[01]\\|over_1000=0\\|times=[0-9]+" "|not_1000_times")
 
+    # Urgent bytes, kept apart and in line with the others (ADR-709).
+    forever95_add_sockets_probe(Q114OOB TIMEOUT 30)
+
     # Echo requests by ICMP.DLL (ADR-710): answered by this machine and another,
     # by nobody, by a router that knows no way, and by one that had to stop them.
     # Replies start with other counts of steps than Windows 95's, and what it

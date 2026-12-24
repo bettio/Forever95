@@ -106,6 +106,8 @@ struct StackSocket
      * being made, or 0. */
     bool connected;
     int ended_by;
+    /* The urgent bytes that came and are kept apart from the others, or NULL. */
+    struct mbuf *urgent;
     /* What NetBSD forgets with a connection, for the next try: where it was bound, and this. */
     struct sockaddr_in bound;
     bool no_delay;
@@ -418,6 +420,55 @@ static bool is_stream(const StackSocket *socket)
     return socket->socket->so_type == SOCK_STREAM;
 }
 
+/*
+ * BSD keeps the newest urgent byte alone, and ends a receive where that one
+ * was. On Windows 95 all of them wait, and a receive reads on (Q114OOB): so
+ * each is taken as it comes, and the mark with it. They are as many as one
+ * mbuf has room for, so that nobody fills the memory with them; what comes
+ * after those is lost, as all but one are to BSD.
+ */
+static void keep_urgent(StackSocket *socket)
+{
+    struct socket *native = socket->socket;
+    struct inpcb *block = sotoinpcb(native);
+    struct tcpcb *connection = block != NULL ? intotcpcb(block) : NULL;
+
+    native->so_oobmark = 0;
+    native->so_state &= ~SS_RCVATMARK;
+    if (connection == NULL || (connection->t_oobflags & TCPOOB_HAVEDATA) == 0) {
+        return;
+    }
+    if (socket->urgent == NULL) {
+        socket->urgent = m_get(M_DONTWAIT, MT_OOBDATA);
+        if (socket->urgent == NULL) {
+            return;
+        }
+        socket->urgent->m_len = 0;
+    }
+    if (M_TRAILINGSPACE(socket->urgent) != 0) {
+        mtod(socket->urgent, char *)[socket->urgent->m_len++] = connection->t_iobc;
+    }
+    connection->t_oobflags ^= TCPOOB_HAVEDATA | TCPOOB_HADDATA;
+}
+
+/* As many of them as there is room for, which stay when they are only looked at. */
+static uint32_t receive_urgent(StackSocket *socket, void *bytes, uint32_t size, bool peek)
+{
+    struct mbuf *urgent = socket->urgent;
+    uint32_t count = (uint32_t) ulmin(size, (u_long) urgent->m_len);
+
+    memcpy(bytes, mtod(urgent, const void *), count);
+    if (!peek) {
+        m_adj(urgent, (int) count);
+        if (urgent->m_len == 0) {
+            m_freem(urgent);
+            socket->urgent = NULL;
+        }
+    }
+
+    return count;
+}
+
 static void upcall(struct socket *socket, void *context, int events, int wait)
 {
     StackSocket *changed = context;
@@ -428,8 +479,11 @@ static void upcall(struct socket *socket, void *context, int events, int wait)
     if ((socket->so_state & SS_ISCONNECTED) != 0) {
         changed->connected = true;
     }
-    if (is_stream(changed) && socket->so_error != 0) {
-        changed->ended_by = socket->so_error;
+    if (is_stream(changed)) {
+        if (socket->so_error != 0) {
+            changed->ended_by = socket->so_error;
+        }
+        keep_urgent(changed);
     }
     client->changed(changed->owner);
 }
@@ -529,6 +583,7 @@ void stack_close(StackSocket *socket, bool cut)
         feed(socket);
     }
     close_native(socket->socket, cut || unread);
+    m_freem(socket->urgent);
     kmem_free(socket, sizeof(*socket));
 }
 
@@ -634,6 +689,7 @@ uint32_t stack_accept(StackSocket *socket, void *owner, StackSocket **out, NetAd
         take_over(made, accepted);
         made->connected = true;
         made->ended_by = accepted->so_error;
+        keep_urgent(made);
     }
     sounlock(listening);
 
@@ -913,6 +969,13 @@ uint32_t stack_receive(StackSocket *socket, void *bytes, uint32_t size, uint32_t
               ((*flags & NET_FLAG_PEEK) != 0 ? MSG_PEEK : 0);
 
     memset(from, 0, sizeof(*from));
+    if ((how & MSG_OOB) != 0 && socket->urgent != NULL) {
+        solock(native);
+        *received = receive_urgent(socket, bytes, size, (how & MSG_PEEK) != 0);
+        sounlock(native);
+        *flags = 0;
+        return 0;
+    }
     describe(&uio, &vector, bytes, size, UIO_READ);
     forget_datagrams(native);
 
@@ -1110,7 +1173,7 @@ void stack_state(StackSocket *socket, StackState *out)
     if (sowritable(native) && !socket->starved) {
         state |= NET_STATE_WRITABLE;
     }
-    if (native->so_oobmark != 0 || (native->so_state & (SS_RCVATMARK | SS_POLLRDBAND)) != 0) {
+    if (socket->urgent != NULL) {
         state |= NET_STATE_URGENT;
     }
     if ((native->so_state & SS_ISCONNECTING) != 0) {

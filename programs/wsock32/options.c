@@ -344,7 +344,7 @@ int WINAPI ioctlsocket(SOCKET s, LONG cmd, DWORD *argp)
         }
         break;
     case SIOCATMARK:
-        /* PROVISIONAL until urgent data are done: where it was asked it was at the mark. */
+        /* Windows 95 knows no other place than at the mark, and that only in line (Q114OOB). */
         if ((look.flags & NOTED_URGENT_INLINE) == 0) {
             error = WSAEINVAL;
         } else if (IsBadWritePtr(argp, sizeof(*argp))) {
