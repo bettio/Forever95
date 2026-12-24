@@ -1,0 +1,10 @@
+# What component.fm is heard to play through the FM chip (ADR-729): pure tones.
+rate 44100
+only 400 440
+only 300 554.4
+only 300 659.3
+only 400 440 554.4 659.3
+quiet 320               # the chip closed, its keys up
+only 400 440            # a child's note, which ends with the child
+quiet 320
+only 400 659.3          # half of it after its holder's close, until the next open

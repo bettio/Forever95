@@ -18,6 +18,8 @@
 #include "abi.h"
 #include "address_space.h"
 #include "entropy.h"
+#include "fm.h"
+#include "fm_server.h"
 #include "libk.h"
 #include "net_client.h"
 #include "panic.h"
@@ -150,6 +152,9 @@ static Component wave_end;
 
 /* The kernel's end of the channel the network process offers it (ADR-702). */
 static Component network_end;
+
+/* The kernel's end of the channel an FM chip's driver offers it (ADR-729). */
+static Component fm_end;
 
 #ifdef CONFIG_GUI
 /* The kernel's end of the channel a display server offers it (ADR-402): the one desktop. */
@@ -342,6 +347,42 @@ static void serve_offer_network(Component *component, TrapFrame *frame)
     frame->eax = 1;
 }
 
+/*
+ * An FM chip's driver offers it to the kernel (ADR-729): its page, one of its
+ * maps that nobody else maps, marked as fm_server.h says, and a channel the
+ * start list left unused. The driver has nothing to tell the kernel, so the
+ * channel goes one way.
+ */
+static void serve_offer_fm(Component *component, TrapFrame *frame)
+{
+    uint32_t channel = frame->edx;
+
+    if (channel >= COMPONENT_CHANNELS || component->links[channel].peer != NULL) {
+        refuse(component, "a channel taken: ", channel);
+    }
+
+    ComponentRegion *region = region_at(component, frame->ecx);
+
+    if (region == NULL || region->references != 1 || region->frames.size < FM_SERVER_REGION_SIZE) {
+        refuse(component, "an FM region at ", frame->ecx);
+    }
+
+    const FmServer *view = phys_to_virt(region->frames.base);
+
+    if (view->magic != FM_SERVER_MAGIC || view->version != FM_SERVER_VERSION) {
+        refuse(component, "an FM region of another protocol at ", frame->ecx);
+    }
+    if (!fm_offer(component, region, channel)) {
+        frame->eax = 0;
+        return;
+    }
+
+    ComponentLink link = {&fm_end, 0, 0};
+
+    component->links[channel] = link;
+    frame->eax = 1;
+}
+
 #ifdef CONFIG_GUI
 /*
  * A display server offers the kernel a display (ADR-402): its page for the
@@ -482,6 +523,9 @@ static void deliver(const ComponentLink *link)
     }
     if (peer == &network_end) {
         net_client_notified();
+        return;
+    }
+    if (peer == &fm_end) {
         return;
     }
 #ifdef CONFIG_GUI
@@ -811,6 +855,10 @@ void component_calls_serve(TrapFrame *frame)
 
     case COMPONENT_CALL_OFFER_NETWORK:
         serve_offer_network(component, frame);
+        return;
+
+    case COMPONENT_CALL_OFFER_FM:
+        serve_offer_fm(component, frame);
         return;
 
     case COMPONENT_CALL_SOUND_NEXT:

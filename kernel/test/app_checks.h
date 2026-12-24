@@ -3117,6 +3117,22 @@
 #define APP_WAVE_LARGE 0x0100
 #define APP_WAVE_ROOM 0x0200
 
+/* component.fm and its kin, one bit per check the FM chip's program makes (ADR-729). */
+#define APP_FM_VOICES 0x0001
+#define APP_FM_NOT_OPEN 0x0002
+#define APP_FM_BUSY 0x0004
+#define APP_FM_FULL 0x0008
+#define APP_FM_BAD_POINTER 0x0010
+#define APP_FM_BAD_CALL 0x0020
+#define APP_FM_PLAYED 0x0040
+#define APP_FM_CLOSED 0x0080
+#define APP_FM_CHILD 0x0100
+#define APP_FM_AGAIN 0x0200
+#define APP_FM_NONE 0x0400
+#define APP_FM_RESTARTED 0x0800
+#define APP_FM_LOST 0x1000
+#define APP_FM_STACK_BALANCE 0x2000
+
 /* dsound.buffers, one bit per check its program makes of DirectSound's buffers (ADR-492). */
 #define APP_SOUND_BUFFERS_MADE 0x0001
 #define APP_SOUND_BUFFERS_SET 0x0002

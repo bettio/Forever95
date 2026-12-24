@@ -123,6 +123,13 @@ forever95_build_component(
     SOURCES sb16.c
     OUT_VARIABLE sb16)
 set(FOREVER95_COMPONENT_SB16 "${sb16}" PARENT_SCOPE)
+# The FM chip (ADR-729): an OPL2 or OPL3 at 388h, which plays the register writes it is given.
+forever95_build_component(
+    NAME fm.elf
+    DIRECTORY fm
+    SOURCES fm.c
+    OUT_VARIABLE fm)
+set(FOREVER95_COMPONENT_FM "${fm}" PARENT_SCOPE)
 
 # The RTL8139's driver (ADR-692), over sDDF's network class (ADR-691).
 forever95_build_component(
@@ -636,6 +643,11 @@ forever95_build_system(
     NAME wave_c
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/tests/wave_c.system"
     COMPONENTS "${ramdisk}" "${fat}" "${sb16}" "${audio}")
+# The FM chip's driver alone (ADR-729).
+forever95_build_system(
+    NAME fm
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/fm.system"
+    COMPONENTS "${fm}")
 # DMA memory (ADR-381): a region two components are told the physical address of.
 forever95_build_system(
     NAME dma

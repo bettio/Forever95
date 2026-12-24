@@ -27682,6 +27682,107 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # The FM chip (ADR-729): its driver offers it to the kernel, and a program
+    # plays pure tones on it through private call 0xF0F0; what QEMU's chip
+    # played, recorded, has their pitches, in their order and for their time.
+    # The note of a child that ends with its key down ends with it, and one
+    # whose holder closed the chip sounds on until the next open.
+    forever95_build_pe_fixture(
+        NAME app_fm
+        SOURCE app_fm.c
+        DEF kernel32_fm.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_FM_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME component.fm
+        APP "${FOREVER95_APP_FM_FIXTURE}"
+        SYSTEM fm
+        FM
+        SOUND_EXPECT "${CMAKE_SOURCE_DIR}/tests/sound/fm_chip.txt"
+        LABELS "component;sound;win32"
+        TIMEOUT 30
+        EXPECT
+            "COMPONENT_OUT: fm: an OPL2 at 388h, 9 voices"
+            "SOUND: 8 parts, from"
+            "of the recording: as played"
+            "CHECK: fm_offered PASS"
+            "CHECK: fm_voices PASS"
+            "CHECK: fm_not_open PASS"
+            "CHECK: fm_busy PASS"
+            "CHECK: fm_full PASS"
+            "CHECK: fm_bad_pointer PASS"
+            "CHECK: fm_bad_call PASS"
+            "CHECK: fm_played PASS"
+            "CHECK: fm_closed PASS"
+            "CHECK: fm_child PASS"
+            "CHECK: fm_again PASS"
+            "CHECK: fm_stack_balance PASS"
+            "CHECK: fm_after_run PASS"
+            "CHECK: fm_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "no FM chip"
+            "the kernel has an FM chip already"
+            "COMPONENT: fm failed"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # A machine with no such chip boots as before: the driver says so and
+    # leaves, and a program finds no device.
+    forever95_add_qemu_test(
+        NAME component.fm_none
+        APP "${FOREVER95_APP_FM_FIXTURE}"
+        ARGS "/none"
+        SYSTEM fm
+        LABELS "component;sound;win32"
+        EXPECT
+            "COMPONENT_OUT: fm: no FM chip at 388h"
+            "CHECK: fm_offered PASS"
+            "CHECK: fm_none PASS"
+            "CHECK: fm_stack_balance PASS"
+            "CHECK: fm_after_run PASS"
+            "CHECK: fm_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "voices"
+            "COMPONENT: fm failed"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # The driver started again under a program that plays (ADR-184): the note
+    # ends with the old one, the program no longer holds the chip, and it opens
+    # and plays the new one's.
+    forever95_add_qemu_test(
+        NAME component.fm_restart
+        APP "${FOREVER95_APP_FM_FIXTURE}"
+        ARGS "/restart"
+        SYSTEM fm
+        FM
+        SOUND_EXPECT "${CMAKE_SOURCE_DIR}/tests/sound/fm_restart.txt"
+        LABELS "component;sound;win32"
+        TIMEOUT 30
+        EXPECT
+            "SOUND: 3 parts, from"
+            "of the recording: as played"
+            "CHECK: fm_offered PASS"
+            "CHECK: fm_restarted PASS"
+            "CHECK: fm_lost PASS"
+            "CHECK: fm_played PASS"
+            "CHECK: fm_stack_balance PASS"
+            "CHECK: fm_after_run PASS"
+            "CHECK: fm_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "no FM chip"
+            "the kernel has an FM chip already"
+            "COMPONENT: fm failed"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # The wave device (ADR-386): the audio server offers the kernel the Sound
     # Blaster 16 driver's stream, and a program plays C major's arpeggio
     # through private call 0xF041 in four buffers, which come back finished

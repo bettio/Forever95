@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+ Copyright 2026 Davide Bettio <davide@uninstall.it>
+
+ SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+-->
+<!--
+ The FM chip's driver (ADR-729), merged with a list that has the wave device: a
+ Sound Blaster's OPL2 or OPL3 at the AdLib's ports. The driver offers its page
+ to the kernel on its channel 0, which this list leaves unused. A machine with no
+ chip there boots as before, the driver saying so, with no music.
+-->
+<system>
+    <memory_region name="fm_writes" size="0x2000" />
+    <protection_domain name="fm" priority="200">
+        <program_image path="fm.elf" />
+        <map mr="fm_writes" vaddr="0x10000000" perms="rw" setvar_vaddr="server_at" />
+        <ioport id="0" addr="0x388" size="4" setvar_id="chip_id" setvar_addr="chip_base" />
+    </protection_domain>
+</system>

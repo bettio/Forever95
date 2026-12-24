@@ -357,6 +357,11 @@ def main():
     given, _ = read_list(data, with_ioports=True)
     if given != [(0, 0, 0x220, 16)]:
         failures.append(f"the Sound Blaster's ports read {given}")
+    data, report = start_list.make(
+        system(ported("chip", 1, '<ioport id="0" addr="0x388" size="4" />')), [hello])
+    given, _ = read_list(data, with_ioports=True)
+    if given != [(0, 0, 0x388, 4)]:
+        failures.append(f"an FM chip's ports read {given}")
     data, report = start_list.make(system(ported(
         "card", 1, '<ioport id="1" addr="0xC4" size="3" />',
         '<ioport id="2" addr="0xD4" size="5" />', '<ioport id="3" addr="0x8B" size="1" />')),

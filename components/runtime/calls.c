@@ -16,6 +16,7 @@
 #include "forever95/bios_run.h"
 #include "forever95/component_abi.h"
 #include "forever95/display_server.h"
+#include "forever95/fm_server.h"
 #include "forever95/fs_server.h"
 #include "forever95/leave.h"
 #include "forever95/memory.h"
@@ -226,6 +227,17 @@ uint32_t forever95_offer_network(NetRegion *region, uint32_t channel)
     if (id == 1) {
         microkit_notifications |= (uint64_t) 1 << channel;
     }
+
+    return id;
+}
+
+uint32_t forever95_offer_fm(FmServer *region, uint32_t channel)
+{
+    uint32_t id = COMPONENT_CALL_OFFER_FM;
+    uint32_t address = (uint32_t) region;
+    uint32_t link = channel;
+
+    __asm__ __volatile__("int $0x30" : "+a"(id), "+c"(address), "+d"(link) : : "memory");
 
     return id;
 }

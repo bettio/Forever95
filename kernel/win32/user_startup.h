@@ -736,6 +736,26 @@ extern "C" {
 #define WAVE_OP_CAPS 9U
 
 /*
+ * The FM chip (ADR-729): WINMM's way to it, and one day a DOS program's.
+ * ECX is the operation, EDX and EBX its arguments; EAX comes back as an FM_
+ * result and EDX as the operation's value, where it has one. One process at a
+ * time holds the chip, until it closes it or ends; one that ends leaves it
+ * silent.
+ *   FM_OP_VOICES: EDX the voices of the chip, 9 or 18. Any process may ask.
+ *   FM_OP_OPEN: the chip is the caller's: a YM3812 until the caller switches
+ *     an OPL3's own mode on, every voice silent.
+ *   FM_OP_WRITE: EDX where register writes are, a dword each, the register's
+ *     number << 8 and its value; EBX how many; EDX how many of them there was
+ *     room for. It never waits: the others are the caller's to give again.
+ *   FM_OP_CLOSE: the chip is free once it has played what it was given.
+ */
+#define SYSCALL_FM 0xF0F0
+#define FM_OP_VOICES 0U
+#define FM_OP_OPEN 1U
+#define FM_OP_WRITE 2U
+#define FM_OP_CLOSE 3U
+
+/*
  * DirectSound's buffers (ADR-492; DSOUND.DLL's): 0xF070, ECX the operation.
  * A buffer is the program's own memory, which the kernel copies from for the
  * audio server while it plays, and a status area of its own, which the
@@ -847,6 +867,13 @@ extern "C" {
 #define WAVE_NOT_OPEN 4U
 #define WAVE_BAD_POINTER 5U
 #define WAVE_BAD_CALL 6U
+
+#define FM_OK 0U
+#define FM_NO_DEVICE 1U
+#define FM_BUSY 2U
+#define FM_NOT_OPEN 3U
+#define FM_BAD_POINTER 4U
+#define FM_BAD_CALL 5U
 
 #ifdef __cplusplus
 }

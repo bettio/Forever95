@@ -14,6 +14,7 @@
 #include "cpu.h"
 #include "file_object.h"
 #include "file_path.h"
+#include "fm.h"
 #include "gdt.h"
 #include "handle_table.h"
 #include "idt.h"
@@ -1349,6 +1350,7 @@ static void end(Win32Process *process)
     (void) handle_table_close_sockets(&process->handles);
     component_process_ended(process);
     wave_process_ended(process);
+    fm_process_ended(process);
     system_sounds_process_ended(process);
     process_leave_console(process);
     console_owner_gone(process_id(process), end_view);

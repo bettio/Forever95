@@ -1,0 +1,6 @@
+# What component.fm_restart is heard to play: a note that ends with the FM chip's driver, and one
+# through the driver started in its place (ADR-729).
+rate 44100
+only 400 440
+quiet 320
+only 400 659.3

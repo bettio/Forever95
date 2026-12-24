@@ -213,6 +213,15 @@
  */
 #define COMPONENT_CALL_OFFER_NETWORK 0xE02EU
 
+/*
+ * Offer an FM chip to the kernel, as its driver (ADR-729). In: ECX where a
+ * region of the component's own, laid out as fm_server.h says and mapped by it
+ * alone, starts, EDX a channel the start list left unused, on which the kernel
+ * tells of new register writes. Out: EAX 1 when the chip is taken, 0 when the
+ * kernel has one already.
+ */
+#define COMPONENT_CALL_OFFER_FM 0xE030U
+
 #define COMPONENT_BIOS_GIVEN 0U
 #define COMPONENT_BIOS_BUSY 1U
 #define COMPONENT_BIOS_NO_MEMORY 2U

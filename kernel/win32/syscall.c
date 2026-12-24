@@ -13,6 +13,7 @@
 #include "component.h"
 #include "cpu.h"
 #include "execution_context.h"
+#include "fm.h"
 #include "gdt.h"
 #include "idt.h"
 #include "init_services.h"
@@ -510,6 +511,14 @@ __attribute__((noinline)) static void serve_private(TrapFrame *frame, uint32_t i
     case SYSCALL_NETWORK:
         frame->eax = network_call_serve(frame->ecx, frame->edx);
         return;
+
+    case SYSCALL_FM: {
+        uint32_t value;
+
+        frame->eax = fm_serve(frame->ecx, frame->edx, frame->ebx, &value);
+        frame->edx = value;
+        return;
+    }
 
     case SYSCALL_SOUND_BUFFER: {
         uint32_t value;

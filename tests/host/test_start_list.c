@@ -707,6 +707,9 @@ static void test_start_list_reads_ioports(void)
                 start_list_ports_allowed(0xC4, 3) && start_list_ports_allowed(0xD4, 5) &&
                     start_list_ports_allowed(0x8B, 1) && !start_list_ports_allowed(0xC0, 4) &&
                     !start_list_ports_allowed(0xD4, 6) && !start_list_ports_allowed(0x87, 1));
+    host_expect("and an FM chip's", start_list_ports_allowed(0x388, 4) &&
+                                        !start_list_ports_allowed(0x388, 5) &&
+                                        !start_list_ports_allowed(0x387, 2));
     build_ioports = NULL;
     build_ioport_count = 0;
 }

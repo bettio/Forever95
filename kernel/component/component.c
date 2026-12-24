@@ -14,6 +14,7 @@
 #include "abi.h"
 #include "address_space.h"
 #include "execution_context.h"
+#include "fm.h"
 #include "libk.h"
 #include "net_client.h"
 #include "panic.h"
@@ -730,6 +731,7 @@ void component_process_ended(Win32Process *process)
     volume_server_ended(component);
     wave_server_ended(component);
     net_client_server_ended(component);
+    fm_driver_ended(component);
 #ifdef CONFIG_GUI
     display_served_server_ended(component);
 #endif

@@ -23,6 +23,7 @@
 #include "cpu_vme.h"
 #include "exports.h"
 #include "file_object.h"
+#include "fm.h"
 #include "format.h"
 #include "frames.h"
 #include "gdt.h"
@@ -355,6 +356,9 @@
 #define COMPONENT_VOLUME_SUITE "component.volume"
 #define COMPONENT_RESTART_SUITE "component.restart"
 #define COMPONENT_WAVE_SUITE "component.wave"
+#define COMPONENT_FM_SUITE "component.fm"
+#define COMPONENT_FM_NONE_SUITE "component.fm_none"
+#define COMPONENT_FM_RESTART_SUITE "component.fm_restart"
 #define COMPONENT_NET_RESTART_SUITE "component.tcpip_restart"
 #define WINSOCK_LINK_SUITE "winsock.link"
 #define WINSOCK_LINK_TOY_SUITE "winsock.link_toy"
@@ -4866,6 +4870,75 @@ static void run_component_wave_suite(const SuiteContext *context)
     };
 
     run_wave_checks(context, wave_checks, sizeof(wave_checks) / sizeof(wave_checks[0]), 2);
+}
+
+/*
+ * The FM chip's driver alone (ADR-729): it offers the kernel the chip, or
+ * finds none and leaves, and the boot goes on either way. The program leaves
+ * the chip free; once the driver ends, the chip goes, and its region with it.
+ */
+static void run_fm_checks(const SuiteContext *context, const AppCheck *checks, size_t checks_len,
+                          bool chip, bool program_is_init)
+{
+    PhysSnapshot before = phys_snapshot(context->allocator);
+    ComponentBootReport report;
+    component_boot_result_t started = suite_start_components(context, &report);
+
+    qemu_test_check("fm_offered", started == ComponentBootStarted && fm_ready() == chip);
+    if (program_is_init) {
+        run_init_checking_application(context, checks, checks_len);
+    } else {
+        run_self_checking_application(context, checks, checks_len);
+    }
+    qemu_test_check("fm_after_run", fm_ready() == chip && !fm_held());
+
+    space_baseline = before;
+    end_others(process_current());
+
+    qemu_test_check("fm_released",
+                    !fm_ready() && components_live() == 0 && component_regions_live() == 0);
+}
+
+static void run_component_fm_suite(const SuiteContext *context)
+{
+    static const AppCheck fm_checks[] = {
+        {"fm_voices", APP_FM_VOICES},
+        {"fm_not_open", APP_FM_NOT_OPEN},
+        {"fm_busy", APP_FM_BUSY},
+        {"fm_full", APP_FM_FULL},
+        {"fm_bad_pointer", APP_FM_BAD_POINTER},
+        {"fm_bad_call", APP_FM_BAD_CALL},
+        {"fm_played", APP_FM_PLAYED},
+        {"fm_closed", APP_FM_CLOSED},
+        {"fm_child", APP_FM_CHILD},
+        {"fm_again", APP_FM_AGAIN},
+        {"fm_stack_balance", APP_FM_STACK_BALANCE},
+    };
+
+    run_fm_checks(context, fm_checks, sizeof(fm_checks) / sizeof(fm_checks[0]), true, false);
+}
+
+static void run_component_fm_none_suite(const SuiteContext *context)
+{
+    static const AppCheck none_checks[] = {
+        {"fm_none", APP_FM_NONE},
+        {"fm_stack_balance", APP_FM_STACK_BALANCE},
+    };
+
+    run_fm_checks(context, none_checks, sizeof(none_checks) / sizeof(none_checks[0]), false, false);
+}
+
+static void run_component_fm_restart_suite(const SuiteContext *context)
+{
+    static const AppCheck restart_checks[] = {
+        {"fm_restarted", APP_FM_RESTARTED},
+        {"fm_lost", APP_FM_LOST},
+        {"fm_played", APP_FM_PLAYED},
+        {"fm_stack_balance", APP_FM_STACK_BALANCE},
+    };
+
+    run_fm_checks(context, restart_checks, sizeof(restart_checks) / sizeof(restart_checks[0]), true,
+                  true);
 }
 
 /* DirectSound's buffers over the same list (ADR-492); every one freed with its program. */
@@ -15847,6 +15920,12 @@ void suites_run(const char *name, const SuiteContext *context)
         run_component_restart_suite(context);
     } else if (strcmp(name, COMPONENT_WAVE_SUITE) == 0) {
         run_component_wave_suite(context);
+    } else if (strcmp(name, COMPONENT_FM_SUITE) == 0) {
+        run_component_fm_suite(context);
+    } else if (strcmp(name, COMPONENT_FM_NONE_SUITE) == 0) {
+        run_component_fm_none_suite(context);
+    } else if (strcmp(name, COMPONENT_FM_RESTART_SUITE) == 0) {
+        run_component_fm_restart_suite(context);
     } else if (strcmp(name, COMPONENT_NET_RESTART_SUITE) == 0) {
         run_component_net_restart_suite(context);
     } else if (strcmp(name, WINSOCK_LINK_SUITE) == 0) {
