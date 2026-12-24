@@ -33,9 +33,10 @@ What does not, yet:
 
 - it has run in QEMU only, never on a real PC. Its drivers are for a PC of the
   1990s: IDE disks and CD-ROM drives, PS/2 keyboards and mice, the Sound Blaster
-  16, VESA graphics cards and the RTL8139 network card. There are none for USB,
-  SATA's AHCI and NVMe;
-- there is no printing, no TrueType, no MIDI and no sound recording;
+  16 with its FM chip, VESA graphics cards and the RTL8139 network card. There
+  are none for USB, SATA's AHCI and NVMe;
+- there is no printing, no TrueType and no sound recording, and MIDI plays
+  from files alone;
 - DOS programs that need DPMI or XMS do not run.
 
 Forever95 is an independent project: Microsoft has not made, endorsed or
@@ -339,8 +340,9 @@ program ends. The image's start list has Forever95's driver for a Sound Blaster 
 audio server, and init starts `MMTASK.EXE`, beside `WINMM.DLL` in `C:\WINDOWS\SYSTEM`, once the
 shell is up: it plays the sounds the registry's sound scheme names, at the start, at Shut Down,
 and when a program beeps or shows a message box. The scheme is Forever95's own, Glass, whose
-seven sounds `tools/make_sounds.py` makes at every build, in `C:\WINDOWS\MEDIA`. With no card
-in the machine the image is silent.
+seven sounds `tools/make_sounds.py` makes at every build, in `C:\WINDOWS\MEDIA`. The card's FM
+chip has a driver of its own, and `WINMM.DLL` plays a program's MIDI files on it with Freedoom's
+instruments (`third_party/freedoom-genmidi/`). With no card in the machine the image is silent.
 Run `cmake --preset dev-gui` again after adding files to `local/`. A target that does not exist
 means its files were not found.
 
@@ -447,14 +449,15 @@ as a component, sets 640x480 through the card's VBE BIOS, at the deepest of 32, 
 bits the card has, and draws the desktop in it. `-vga cirrus` works as well as `-vga std`; on
 Cirrus the desktop is shown in 24 bits. The serial log says which mode it took.
 
-To give `hand.shell` its Sound Blaster 16, at 220h, IRQ 5 and DMA 1 and 5 as QEMU has it, played
-through the host's sound server, add
+To give `hand.shell` its Sound Blaster 16, at 220h, IRQ 5 and DMA 1 and 5 as QEMU has it, and the
+card's FM chip, which is a device of its own in QEMU, played through the host's sound server, add
 
 ```sh
-    -audiodev pa,id=snd0 -device sb16,audiodev=snd0
+    -audiodev pa,id=snd0 -device sb16,audiodev=snd0 -device adlib,audiodev=snd0
 ```
 
-with `pipewire` or `alsa` in place of `pa` where PulseAudio is not there.
+with `pipewire` or `alsa` in place of `pa` where PulseAudio is not there, and without the last
+device where `qemu-system-i386 -device help` does not list `adlib`.
 
 `hand.shell` has a CD-ROM drive as D:, the secondary channel's master, where `-cdrom` puts the
 image's own ISO: My Computer shows D: by that disc's label and opens it as any drive. In QEMU's

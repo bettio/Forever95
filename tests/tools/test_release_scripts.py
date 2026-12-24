@@ -44,7 +44,10 @@ the monitor saves: the live CD's PC, which has none, one that it does not see.
 Every machine's window is SDL's where the QEMU that starts it lists sdl among
 its displays, with the mouse's counts passed on as they are, and QEMU's own
 choice where it does not; an option that says where the picture goes, and what
-the environment says of the mouse, go first. The QEMUs are stand-ins.
+the environment says of the mouse, go first. Every machine has the FM chip
+beside its Sound Blaster, on the same sound of the host's, where that QEMU
+lists the device adlib, and SOUND=none leaves both out. The QEMUs are
+stand-ins.
 """
 import os
 import shlex
@@ -53,26 +56,30 @@ import subprocess
 import sys
 
 
-# A QEMU that lists its displays as QEMU does and otherwise says how it was started.
+# A QEMU that lists its displays and devices as QEMU does and otherwise says how it was started.
 STAND_IN = """#!/bin/sh
-if [ "$*" = "-display help" ]; then
-    printf '%s\\n' 'Available display backend types:' none gtk DISPLAYegl-headless '' \\
-        'Some display backends support suboptions, sdl among them.'
-    exit 0
-fi
-echo "$SDL_MOUSE_RELATIVE_SCALING $SDL_MOUSE_RELATIVE_SPEED_SCALE $*"
+case "$*" in
+    "-display help")
+        printf '%s\\n' 'Available display backend types:' none gtk DISPLAYegl-headless '' \\
+            'Some display backends support suboptions, sdl among them.' ;;
+    "-device help")
+        printf '%s\\n' 'Sound devices:' DEVICE'name "sb16", bus ISA, desc "A card, no adlib"' ;;
+    *)
+        echo "$SDL_MOUSE_RELATIVE_SCALING $SDL_MOUSE_RELATIVE_SPEED_SCALE $*" ;;
+esac
 """
+CHIP = """'name "adlib", bus ISA, desc "Yamaha YM3812 (OPL2)"' """
 # The PATH that finds each of them first.
 PATHS = {}
 
 
 def make_stand_ins(work):
-    for name, display in (("sdl", "sdl "), ("no-sdl", "")):
+    for name, display, device in (("sdl", "sdl ", ""), ("no-sdl", "", ""), ("adlib", "", CHIP)):
         folder = os.path.join(work, name)
         os.makedirs(folder)
         program = os.path.join(folder, "qemu-system-i386")
         with open(program, "w", encoding="utf-8") as script:
-            script.write(STAND_IN.replace("DISPLAY", display))
+            script.write(STAND_IN.replace("DISPLAY", display).replace("DEVICE", device))
         os.chmod(program, 0o755)
         PATHS[name] = folder + ":" + os.environ.get("PATH", "/usr/bin:/bin")
 
@@ -117,6 +124,29 @@ def check_network(templates, name, folder, expect, *program):
            f"--no-network leaves the machine {words}")
     with open(os.path.join(templates, name, "README.txt"), encoding="utf-8") as guide:
         expect("\n  --no-network\n" in guide.read(), "README.txt does not explain --no-network")
+
+
+def check_sound(templates, name, folder, expect, *program):
+    chip = {"PATH": PATHS["adlib"]}
+    card = ["-audiodev", "pa,id=sound0", "-device", "sb16,audiodev=sound0"]
+    for environment, cards in ((chip, [*card, "-device", "adlib,audiodev=sound0"]),
+                               ({}, card)):
+        words, _ = run(folder, "run-qemu.sh", *program, environment=environment)
+        at = words.index("-audiodev") if "-audiodev" in words else 0
+        expect(words[at:at + len(cards)] == cards
+               and any("adlib" in word for word in words) == (environment is chip),
+               f"the sound cards are not {cards}: {words}")
+    words, _ = run(folder, "run-qemu.sh", *program, environment={**chip, "SOUND": "alsa"})
+    expect("alsa,id=sound0" in words and "adlib,audiodev=sound0" in words,
+           f"SOUND=alsa gives {words}")
+    words, _ = run(folder, "run-qemu.sh", *program, environment={**chip, "SOUND": "none"})
+    expect(not any("sound0" in word for word in words), f"SOUND=none leaves a card: {words}")
+    words, _ = run(folder, "run-qemu.sh", *program, environment={
+        "QEMU": os.path.join(PATHS["adlib"].split(":")[0], "qemu-system-i386")})
+    expect("adlib,audiodev=sound0" in words, f"QEMU= is not the one asked for its devices: {words}")
+    with open(os.path.join(templates, name, "README.txt"), encoding="utf-8") as guide:
+        words = guide.read()
+        expect("\nThe sound\n" in words and "adlib" in words, "README.txt does not tell of the chip")
 
 
 def check_window(templates, name, folder, expect, *program):
@@ -206,10 +236,6 @@ def check_setup(templates, work, failures):
            "the serial line is not logged in the release's folder")
     expect(f"unix:{folder}/qmp.sock,server=on,wait=off" in words,
            "QEMU's control socket is not in the release's folder")
-    expect("-audiodev" in words and "pa,id=sound0" in words and "sb16,audiodev=sound0" in words,
-           "no PulseAudio sound by default")
-    words, status = run(folder, "run-qemu.sh", environment={"SOUND": "none"})
-    expect(status == 0 and "-audiodev" not in words, "SOUND=none still adds a sound card")
 
     words, status = run(folder, "run-qemu.sh", "--cd", second, "-display", "sdl",
                         environment={"QEMU": "/opt/qemu/bin/qemu-system-i386", "MEMORY": "128"})
@@ -250,6 +276,7 @@ def check_setup(templates, work, failures):
     _, status = run(folder, "run-qemu.sh", "--cd")
     expect(status != 0, "a --cd with nothing after it is taken")
     check_monitor(folder, expect)
+    check_sound(templates, "setup", folder, expect)
     check_window(templates, "setup", folder, expect)
 
 
@@ -350,6 +377,7 @@ def check_qemu(templates, work, failures):
     expect(listing == ["local/nt4/winmine"], f"--list lists {listing}")
     check_network(templates, "qemu", folder, expect, local)
     check_monitor(folder, expect, local)
+    check_sound(templates, "qemu", folder, expect, local)
     check_window(templates, "qemu", folder, expect, local)
 
 
@@ -393,6 +421,7 @@ def check_live(templates, work, failures):
     expect(status != 0, "a --cd without a file is taken")
     check_network(templates, "live", folder, expect)
     check_monitor(folder, expect)
+    check_sound(templates, "live", folder, expect)
     check_window(templates, "live", folder, expect)
 
 
@@ -448,6 +477,7 @@ def check_preinstalled(templates, work, failures):
     expect(status != 0, "a --d without a disk is taken")
     check_network(templates, "preinstalled-assets", folder, expect)
     check_monitor(folder, expect)
+    check_sound(templates, "preinstalled-assets", folder, expect)
     check_window(templates, "preinstalled-assets", folder, expect)
 
 

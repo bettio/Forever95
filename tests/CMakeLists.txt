@@ -10651,19 +10651,22 @@ if(FOREVER95_GUI)
                     ${setup_disk_facts} --cd-file WINDOWS/SYSTEM/F95/START.LST --fat 32 --chs 16 63
                     --package kernel freecom himemx keyb keyb_lay zmiy uhex nansi
                     --without deltree mkeyb)
-        # The PC from then on, its disk alone, and a sound card in it: the start-up
-        # sound of our scheme (ADR-393), sample for sample, through the drivers and
-        # the files Setup put there.
+        # The PC from then on, its disk alone, and a sound card in it with its FM
+        # chip: the start-up sound of our scheme (ADR-393), sample for sample,
+        # through the drivers and the files Setup put there, and the chip found
+        # (ADR-729).
         set_property(GLOBAL PROPERTY FOREVER95_IDE_DISK_setup_cd_installed
                      "${CMAKE_CURRENT_BINARY_DIR}/logs/runtime.setup_cd.img")
         forever95_add_f95_test(
             NAME runtime.setup_cd_sound
             DISK setup_cd_installed
             SOUND sb16
+            FM
             SOUND_EXPECT "${glass_dir}/GLASS_START.WAV"
             BOOT_INPUT "1:f95_shut_down.script:RUN: waiting for input"
             TIMEOUT 120
             EXPECT "COMPONENT_OUT: sb16: Sound Blaster 16 at 220h" "COMPONENT: audio ready"
+                   "COMPONENT_OUT: fm: an OPL2 at 388h, 9 voices" "COMPONENT: fm ready"
                    "INIT: started MMTASK.EXE /start" "INIT: shutting down"
                    "SOUND: 79380 frames, mono s16 at 22050 Hz, from frame ")
         # A disk that has a volume with files and no system on it: they stay, and

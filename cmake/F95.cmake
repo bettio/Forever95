@@ -233,10 +233,11 @@ endfunction()
 # tests/input_events/SCRIPT in boot N once it prints READY; BOOT_DONE ends
 # boot N once it prints TEXT, which is then its line for having finished
 # well, and otherwise a boot finishes at the runtime kernel's RUN: done. The
-# timeout is each boot's own. SOUND puts a sound card in the machine, and
-# SOUND_EXPECT holds what it plays, as for forever95_add_qemu_test (ADR-382).
+# timeout is each boot's own. SOUND puts a sound card in the machine, FM an FM
+# chip beside it, and SOUND_EXPECT holds what they play, as for
+# forever95_add_qemu_test (ADR-382, ADR-729).
 function(forever95_add_f95_test)
-    cmake_parse_arguments(TEST "SLAVE_SNAPSHOT;CD_FIRST"
+    cmake_parse_arguments(TEST "SLAVE_SNAPSHOT;CD_FIRST;FM"
                           "NAME;DISK;SLAVE;BOOTS;TIMEOUT;CD_MEDIA;SOUND;SOUND_EXPECT"
                           "CD;PUT;FILE;BOOT_INPUT;BOOT_DONE;BOOT_EXPECT;EXPECT;REJECT;LABELS"
                           ${ARGN})
@@ -286,6 +287,9 @@ function(forever95_add_f95_test)
     endif()
     if(TEST_SOUND)
         list(APPEND harness_args --sound "${TEST_SOUND}")
+    endif()
+    if(TEST_FM)
+        list(APPEND harness_args --fm)
     endif()
     if(TEST_SOUND_EXPECT)
         list(APPEND harness_args --sound-expect "${TEST_SOUND_EXPECT}")

@@ -47,6 +47,13 @@ The window
   before the command, or as many times as the picture is enlarged, brings them
   back.
 
+The sound
+  The machine has a Sound Blaster 16. A program's MIDI files play on the FM
+  chip such a card has, which is a device of its own in QEMU, adlib: the
+  scripts put it in where your QEMU has it (qemu-system-i386 -device help
+  lists it). Without it the machine plays every other sound, and no music of
+  that kind.
+
 The network
   The machine has a network card, on a network that QEMU makes for it alone:
   the machine reaches what this computer reaches, and nobody reaches the
@@ -68,9 +75,9 @@ Options, for both scripts
   --print     print the QEMU command instead of running it
   Any other option goes to QEMU as it is: -full-screen, for one.
   QEMU=PATH runs another qemu-system-i386; MEMORY=MB gives the machine other
-  than 256 MB; SOUND=pipewire, alsa or none for a host without PulseAudio
-  (the machine has a Sound Blaster 16); RUN_DIR=PATH keeps serial.log and
-  qmp.sock in that folder, for two machines at once.
+  than 256 MB; SOUND=pipewire, alsa or none for a host without PulseAudio;
+  RUN_DIR=PATH keeps serial.log and qmp.sock in that folder, for two
+  machines at once.
 
 Going back
   Quitting QEMU throws C:'s changes away. Within a run, QEMU's monitor saves

@@ -748,20 +748,22 @@ if(FOREVER95_GUI)
     forever95_build_system(
         NAME hand_ide_sound
         SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive_ide_sound.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/fm.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/cd.system"
-        COMPONENTS "${ata}" "${ramdisk}" "${fat}" "${sb16}" "${audio}" "${display}" "${atapi}"
-                   "${cdfs}")
+        COMPONENTS "${ata}" "${ramdisk}" "${fat}" "${sb16}" "${audio}" "${fm}" "${display}"
+                   "${atapi}" "${cdfs}")
     # The same with the network (ADR-697), for a boot straight into one
     # program (release-qemu, ADR-418).
     forever95_build_system(
         NAME release_qemu
         SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive_ide_sound.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/fm.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/cd.system"
                ${network_system}
-        COMPONENTS "${ata}" "${ramdisk}" "${fat}" "${sb16}" "${audio}" "${display}" "${atapi}"
-                   "${cdfs}" ${network})
+        COMPONENTS "${ata}" "${ramdisk}" "${fat}" "${sb16}" "${audio}" "${fm}" "${display}"
+                   "${atapi}" "${cdfs}" ${network})
     # The live CD's (ADR-418): C: on the RAM disk alone, so that a PC's own
     # disks are never touched, the wave device, the display driver, the CD-ROM
     # drive as D:, the live CD in it, and the network.
@@ -769,11 +771,12 @@ if(FOREVER95_GUI)
         NAME live
         SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/sound.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/fm.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/cd.system"
                ${network_system}
-        COMPONENTS "${ramdisk}" "${fat}" "${sb16}" "${audio}" "${display}" "${atapi}" "${cdfs}"
-                   ${network})
+        COMPONENTS "${ramdisk}" "${fat}" "${sb16}" "${audio}" "${fm}" "${display}" "${atapi}"
+                   "${cdfs}" ${network})
 endif()
 # Drives C: and D: (ADR-195): a second FAT server, the same image told the
 # letter D by its one-byte .fat_config section, serves the primary channel's
@@ -836,16 +839,18 @@ if(FOREVER95_GUI)
         SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_ide.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/cd2.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/sound.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/fm.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
-        COMPONENTS "${ata}" "${fat}" "${atapi}" "${cdfs}" "${sb16}" "${audio}" "${display}"
+        COMPONENTS "${ata}" "${fat}" "${atapi}" "${cdfs}" "${sb16}" "${audio}" "${fm}" "${display}"
         SECTIONS "cdfs_slave:.cdfs_config=${cdfs_e_config}")
     forever95_build_system(
         NAME installed_two_disks
         SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_ide_d_ide.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/cd2.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/sound.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/fm.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
-        COMPONENTS "${ata}" "${fat}" "${atapi}" "${cdfs}" "${sb16}" "${audio}" "${display}"
+        COMPONENTS "${ata}" "${fat}" "${atapi}" "${cdfs}" "${sb16}" "${audio}" "${fm}" "${display}"
         SECTIONS "fat_d:.fat_config=${fat_d_config}" "cdfs:.cdfs_config=${cdfs_e_config}"
                  "cdfs_slave:.cdfs_config=${cdfs_f_config}")
     forever95_build_system(
@@ -853,9 +858,10 @@ if(FOREVER95_GUI)
         SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_ide_d_ide.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/cd2.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/sound.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/fm.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
                ${network_system}
-        COMPONENTS "${ata}" "${fat}" "${atapi}" "${cdfs}" "${sb16}" "${audio}" "${display}"
+        COMPONENTS "${ata}" "${fat}" "${atapi}" "${cdfs}" "${sb16}" "${audio}" "${fm}" "${display}"
                    ${network}
         SECTIONS "fat_d:.fat_config=${fat_d_config}" "cdfs:.cdfs_config=${cdfs_e_config}"
                  "cdfs_slave:.cdfs_config=${cdfs_f_config}")

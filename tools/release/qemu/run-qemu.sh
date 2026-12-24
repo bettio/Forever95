@@ -176,10 +176,16 @@ done < "$here/boot/MODULES.TXT"
 modules+=("$scratch/SYSTEM.INI SYSTEM.INI")
 initrd=$(IFS=,; printf '%s' "${modules[*]}")
 
+# A Sound Blaster 16, and the FM chip that such a card plays its music on: a
+# device of its own in QEMU, adlib, which not every QEMU has.
 sound=()
 case ${SOUND:-pa} in
     none) ;;
-    *) sound=(-audiodev "${SOUND:-pa},id=sound0" -device sb16,audiodev=sound0) ;;
+    *)
+        sound=(-audiodev "${SOUND:-pa},id=sound0" -device sb16,audiodev=sound0)
+        if [[ $("$qemu" -device help 2>/dev/null) == *'name "adlib"'* ]]; then
+            sound+=(-device adlib,audiodev=sound0)
+        fi ;;
 esac
 
 # QEMU's usual window, GTK's, paints nothing while the Sound Blaster plays: SDL's
