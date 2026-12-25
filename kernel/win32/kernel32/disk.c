@@ -425,8 +425,8 @@ DWORD WINAPI k32_GetLogicalDrives(void)
 #define DRIVE_LIST_MAX_SIZE (DRIVE_LETTER_COUNT * DRIVE_STRING_SIZE + 1U)
 
 /*
- * Fills list with all drive strings, in lower case as Windows 95's, and the
- * closing NUL, and returns the size with that NUL.
+ * Fills list with all drive strings, in lower case as Windows 95's (Q107KRN),
+ * and the closing NUL, and returns the size with that NUL.
  */
 static DWORD build_drive_list(DWORD drives, char list[DRIVE_LIST_MAX_SIZE])
 {
@@ -447,9 +447,9 @@ static DWORD build_drive_list(DWORD drives, char list[DRIVE_LIST_MAX_SIZE])
 }
 
 /*
- * A buffer too small for the whole list gets the strings that fit and no end
- * of the list, and the answer is the size to come back with. One that cannot be
- * written is answered 0 with ERROR_NOACCESS (PROVISIONAL).
+ * A buffer too small for the whole list gets the strings that fit and no end of
+ * the list, and the answer is the size to come back with (Q107KRN). One that
+ * cannot be written is answered 0 with ERROR_NOACCESS (PROVISIONAL).
  */
 DWORD WINAPI k32_GetLogicalDriveStringsA(DWORD nBufferLength, char *lpBuffer)
 {

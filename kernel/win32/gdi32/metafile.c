@@ -964,7 +964,7 @@ static bool copy_to_block(GlobalMemory *global, const void *from, uint32_t to, u
 
 /*
  * A metafile's bytes, its header and records, as Windows 95's GDI32 hands them
- * out (PROVISIONAL): their size for no buffer, 0 for a buffer too small,
+ * out (Q100MPLY, bitsize): their size for no buffer, 0 for a buffer too small,
  * otherwise the size once they are copied.
  */
 DWORD WINAPI g32_GetMetaFileBitsEx(DWORD hmf, DWORD nSize, void *lpvData)

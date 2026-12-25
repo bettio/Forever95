@@ -125,7 +125,10 @@ DWORD WINAPI g32_GetEnhMetaFileA(const char *lpszMetaFile)
     return 0;
 }
 
-/* The header's size for no buffer, whatever the handle and the size given (PROVISIONAL). */
+/*
+ * The header's size for no buffer, whatever the handle (Q113EMFN, header0) and
+ * the size given (PROVISIONAL).
+ */
 DWORD WINAPI g32_GetEnhMetaFileHeader(DWORD hemf, DWORD cbBuffer, void *lpemh)
 {
     (void) hemf;

@@ -354,8 +354,9 @@ DWORD WINAPI k32_GetTickCount(void)
 #define PERFORMANCE_FREQUENCY 1193180U
 
 /*
- * PROVISIONAL: a buffer that cannot be written answers FALSE, with
- * ERROR_NOACCESS.
+ * A buffer that cannot be written answers FALSE, with ERROR_NOACCESS
+ * (PROVISIONAL). For NULL, Windows 95 answers 1 and leaves the last error
+ * alone (Q107KRN).
  */
 static BOOL give_count(uint32_t *out, uint64_t count)
 {

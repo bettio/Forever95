@@ -929,7 +929,7 @@ DWORD WINAPI u32_LoadCursorA(DWORD hInstance, const char *lpCursorName)
     return handle;
 }
 
-/* LoadImageA from a file, at the cursor's default size (PROVISIONAL). */
+/* LoadImageA from a file (Q107CUR, cff), at the cursor's default size (PROVISIONAL). */
 DWORD WINAPI u32_LoadCursorFromFileA(const char *lpFileName)
 {
     return u32_LoadImageA(0, lpFileName, IMAGE_CURSOR, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE);
@@ -1087,7 +1087,7 @@ DWORD WINAPI u32_CopyImage(DWORD h, DWORD type, LONG cx, LONG cy, DWORD flags)
     return copy;
 }
 
-/* CopyImage asked for an icon, whatever it is given (PROVISIONAL). */
+/* CopyImage asked for an icon, whatever it is given (Q113SMAL, icon). */
 DWORD WINAPI u32_CopyIcon(DWORD hIcon)
 {
     return u32_CopyImage(hIcon, IMAGE_ICON, 0, 0, 0);

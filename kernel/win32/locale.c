@@ -463,7 +463,7 @@ locale_format_t locale_format_time(const LocaleTime *time, uint32_t flags, const
 }
 
 /*
- * Windows 95's own lists for U.S. English, in its order.
+ * Windows 95's own lists for U.S. English, in its order (Q100NLS, ef).
  */
 static const char *const short_dates[] = {"M/d/yy",     "M/d/yyyy", "MM/dd/yy",
                                           "MM/dd/yyyy", "yy/MM/dd", "dd-MMM-yy"};

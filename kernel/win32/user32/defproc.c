@@ -470,7 +470,7 @@ void user32_maximize_window(const GuiCall *call, uint32_t hwnd)
 
 /*
  * Where minimized windows are put off the screen once a shell asks for them
- * hidden (ARW_HIDE), as Windows 95 puts them.
+ * hidden (ARW_HIDE), as Windows 95 puts them (Q105SWCH).
  */
 #define HIDDEN_ICON_PLACE 3000
 

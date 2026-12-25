@@ -711,7 +711,7 @@ int WINAPI k32_GetTimeFormatA(DWORD Locale, DWORD dwFlags, const SYSTEMTIME *lpT
 #define LOCALE_SSHORTDATE 0x001FU
 #define LOCALE_SLONGDATE 0x0020U
 #define LOCALE_STIMEFORMAT 0x1003U
-/* This flag goes with any of the others, and changes nothing here (PROVISIONAL). */
+/* This flag goes with any of the others, and changes nothing (Q100NLS, d_c409). */
 #define LOCALE_USE_CP_ACP 0x40000000U
 
 /*
@@ -733,8 +733,8 @@ static bool call_format(DWORD procedure, const char *format)
 
 /*
  * The user's format first, then the list's others, as Windows 95 gives them
- * (PROVISIONAL). An alternate calendar's long dates would follow, and U.S.
- * English has none (PROVISIONAL: Q100NLS).
+ * (Q100NLS, ef; PROVISIONAL where the user's is not the list's first). An
+ * alternate calendar's long dates would follow, and U.S. English has none.
  */
 static void enumerate_formats(DWORD procedure, uint32_t current_type, locale_list_t list)
 {
@@ -1109,7 +1109,7 @@ BOOL WINAPI k32_GetStringTypeA(DWORD Locale, DWORD dwInfoType, const char *lpSrc
     return TRUE;
 }
 
-/* Both names answer alike (PROVISIONAL). */
+/* Both names answer alike (Q113KRN typ). */
 BOOL WINAPI k32_GetStringTypeExA(DWORD Locale, DWORD dwInfoType, const char *lpSrcStr, int cchSrc,
                                  WORD *lpCharType)
 {

@@ -6651,7 +6651,8 @@ DWORD WINAPI u32_SetWindowLongA(DWORD hWnd, LONG nIndex, DWORD dwNewLong)
 /*
  * A word from an extra-bytes offset whose two bytes the class's cbWndExtra
  * holds; the negative indices are the low words of the instance, the parent
- * and the identifier (PROVISIONAL: Q100WORD).
+ * and the identifier, and on Windows 95 those of -4 and -20 too (Q100WORD,
+ * neg).
  */
 static uint8_t *window_word(GuiWindow *window, LONG index)
 {

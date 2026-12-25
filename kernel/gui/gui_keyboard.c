@@ -139,9 +139,9 @@ typedef struct GuiKeyName
 
 /*
  * The names Windows 95 gives the keys of a US keyboard, by scan code, plain
- * and extended; a key not named here is named by its character. Q43USER read
- * 26 of them back through GetKeyNameTextA; the rest are PROVISIONAL until each
- * is asked.
+ * and extended; a key not named here is named by its character. Q62SVC read
+ * them all back through GetKeyNameTextA: 56h's alone is another there, a
+ * backslash.
  */
 /* clang-format off */
 static const GuiKeyName plain_names[] = {

@@ -722,12 +722,13 @@ static const CharsetEntry *charset_of(uint32_t which, uint32_t key)
 }
 
 /*
- * PROVISIONAL: the CHARSETINFO must be writable, and the signature's other
+ * The CHARSETINFO must be writable (PROVISIONAL), and the signature's other
  * fields are zeroed whatever follows. The source is a character set or a code
  * page in the pointer's own low word, or for TCI_SRCFONTSIG a FONTSIGNATURE's
  * code page bits read through it, with nothing in their second DWORD; it is
- * looked up in the table, the first exact match taken. Any other kind answers
- * FALSE.
+ * looked up in the table, the first exact match taken (Q100NLS, tci). Any
+ * other kind answers FALSE, and so does TCI_SRCLOCALE, which Windows 95
+ * answers for 409h.
  */
 BOOL WINAPI g32_TranslateCharsetInfo(DWORD *lpSrc, void *lpCs, DWORD dwFlags)
 {

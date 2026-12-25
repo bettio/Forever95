@@ -97,7 +97,7 @@ PeResourceName pe_resource_named(const char *name);
  * Of a resource's languages, the neutral one comes first, then the user's and
  * the system's defaults, US English and English, and failing those the first
  * numbered language, as Windows 95's FindResourceA takes them for a request of
- * no language on a US English system (PROVISIONAL).
+ * no language on a US English system (Q62SVC, rl).
  *
  * Every directory, entry and name is read through the source and checked
  * against the resource directory's bounds before it is used; the tree has
@@ -120,8 +120,9 @@ pe_resource_lookup_t pe_resource_find(const PeResourceSource *source, const PeRe
  * The language asked for comes first, then its primary language, then
  * pe_resource_find's languages. Only a language whose primary language is
  * neutral goes on to the first numbered one, so a request for a language the
- * resource lacks, outside that list, finds nothing (PROVISIONAL).
- * pe_resource_find is a request for language 0.
+ * resource lacks, outside that list, finds nothing. Windows 95 looks for US
+ * English and English too only when no language in particular is asked for
+ * (Q62SVC, rlx). pe_resource_find is a request for language 0.
  *
  * @param source The image's resource directory and how to read it
  * @param type The resource type

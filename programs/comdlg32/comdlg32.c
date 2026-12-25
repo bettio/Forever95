@@ -35,7 +35,8 @@ static BOOL program_is_new(void)
  * SHGetFileInfoA shows for the path, copied when the buffer is longer than it,
  * the answer 0, or else the size it needs; an older program, or a path with no
  * name to show, the 3.x parse, whose title is copied when the buffer holds it
- * and its NUL. A path that cannot be read is refused as invalid (PROVISIONAL).
+ * and its NUL. A path that cannot be read is refused as invalid, where Windows
+ * 95 ends the program (Q100CRSK, xC).
  */
 short WINAPI GetFileTitleA(const char *lpszFile, char *lpszTitle, WORD cbBuf)
 {

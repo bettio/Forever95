@@ -174,8 +174,8 @@ static void remove_icon(int index)
 
 /*
  * NIM_ADD answers 1 for a new id, NIM_MODIFY and NIM_DELETE for a known one;
- * each 0 otherwise, and for data shorter than Windows 95's or a picture that
- * is no icon (PROVISIONAL).
+ * each 0 otherwise, and for data shorter than Windows 95's (Q85TRAY, ni) or a
+ * picture that is no icon (PROVISIONAL).
  */
 static LRESULT notify_icon(const DWORD *words)
 {

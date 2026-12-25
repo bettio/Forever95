@@ -455,10 +455,10 @@ static HRESULT create_offscreen(DirectDrawObject *owner, const DdrawMode *screen
 }
 
 /*
- * CreateSurface's checks, in an order still to be measured: the cooperative
- * level first, with the out-pointer left alone, then the description and the
- * out-pointer, which is NULL from then on. The caps are read whether or not
- * DDSD_CAPS says so. PROVISIONAL until Q106SURF's create cases.
+ * CreateSurface's checks: the cooperative level first, with the out-pointer
+ * left alone, then the description and the out-pointer, which is NULL from
+ * then on. The caps are read whether or not DDSD_CAPS says so. PROVISIONAL:
+ * not yet held to Q106SURF's create cases.
  */
 HRESULT directdraw_surface_create(DirectDrawObject *owner, const DdrawMode *screen,
                                   DWORD video_total, DDSURFACEDESC *desc, IDirectDrawSurface **out,
@@ -989,10 +989,10 @@ static HRESULT blt_copy(SurfaceObject *destination, const RECT *destination_rect
 }
 
 /*
- * Blt's checks, in an order still to be measured, then a fill or a copy done
- * within the call: a blit is never still drawing. What DDRAW.DLL leaves to a
- * card it does not have says so and fails, as the caps say it would.
- * PROVISIONAL until Q106SURF's fill, copy and key cases.
+ * Blt's checks, then a fill or a copy done within the call: a blit is never
+ * still drawing. What DDRAW.DLL leaves to a card it does not have says so and
+ * fails, as the caps say it would. PROVISIONAL: not yet held to Q106SURF's
+ * fill, copy and key cases.
  */
 static HRESULT WINAPI surface_blt(IDirectDrawSurface *self, RECT *lpDestRect,
                                   IDirectDrawSurface *lpDDSrcSurface, RECT *lpSrcRect,
