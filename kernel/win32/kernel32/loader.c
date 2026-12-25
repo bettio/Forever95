@@ -229,9 +229,9 @@ DWORD WINAPI k32_GetProcAddress(DWORD hModule, const char *lpProcName)
 }
 
 /*
- * Win32's codes for why a load failed. Windows 95's own have not been
- * measured (ADR-045), save one: a file that is no program is 193 (Q54PROC
- * text, from CreateProcessA and WinExec alike).
+ * Win32's codes for why a load failed (ADR-045). A file that is no program is
+ * 193 (Q54PROC text, from CreateProcessA and WinExec alike); where another
+ * probe has measured one, it is named beside it.
  */
 DWORD k32_load_error(pe_error_t error)
 {

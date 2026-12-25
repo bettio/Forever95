@@ -41,10 +41,6 @@ typedef struct
 
 _Static_assert(sizeof(IdtRegister) == 6, "IDTR is a 6 byte operand");
 
-/*
- * Register state as exception_common leaves it: the pusha block, then the
- * vector and error code the stub pushed, then what the CPU itself pushed.
- */
 #define PAGE_FAULT_VECTOR 14U
 
 /* Page fault error code bits: the page was present, the access was a write. */

@@ -1095,8 +1095,7 @@ void process_fault(TrapFrame *frame, uint32_t cr2);
  * @brief End the process for an exception it raised itself (RaiseException)
  *
  * Reported and ended like a fault, with the raised code as the status. The
- * program's own handlers are not asked first: there is no SEH dispatch yet
- * (PROVISIONAL), so every raised exception is treated as unhandled.
+ * program's own handlers have been asked before, and none has taken it.
  *
  * @param code The exception code the program raised
  */

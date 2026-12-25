@@ -38,15 +38,15 @@ typedef struct GuiCall
     gui_op_t op;
 } GuiCall;
 
+/** @brief Whether a GUI operation is open now: what may wait must wait for it to close */
+bool gui_gateway_held(void);
+
 /**
  * @brief Start serving an operation for the running thread
  *
  * Every USER32 and GDI32 body starts here, and the call it fills is what the
  * GUI code is handed instead of any global notion of "the caller".
  */
-/** @brief Whether a GUI operation is open now: what may wait must wait for it to close */
-bool gui_gateway_held(void);
-
 void gui_gateway_enter(GuiCall *call, gui_op_t op);
 
 /**
@@ -60,8 +60,8 @@ void gui_gateway_leave(const GuiCall *call);
 /**
  * @brief Take the coarse GUI lock (documents/02 §14)
  *
- * One kernel, one CPU and no preemption inside the kernel make it a claim
- * rather than a mutex: what it buys is the check that nothing blocks, or runs
+ * The kernel's own lock lets one thread at a time change the window system, so
+ * this is a claim rather than a mutex: what it buys is the check that nothing blocks, or runs
  * program code, while it is held.
  */
 void gui_lock(void);

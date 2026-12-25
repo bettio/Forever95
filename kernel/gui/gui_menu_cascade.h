@@ -17,9 +17,8 @@ extern "C" {
 #include "user32_abi.h"
 
 /*
- * Where Windows 95 opens a menu's levels (Q82MENU, Q82MDRW; the digest
- * specs/win95-menus-measured.md, "Placement"). Everything is in screen
- * coordinates.
+ * Where Windows 95 opens a menu's levels (Q82MENU, Q82MDRW). Everything is in
+ * screen coordinates.
  */
 
 /* A submenu's left edge from its parent's right, and its top from its item's (82:66). */

@@ -18,8 +18,8 @@ extern "C" {
  * @brief Install the one task-state segment and load the task register
  *
  * PRABI-1 section 5: one TSS for the CPU, used only for the ring 0 stack an
- * entry from ring 3 switches to. Its I/O permission map lies beyond its
- * limit, so a program running with IOPL 0 is refused every port.
+ * entry from ring 3 switches to. Its I/O permission map refuses a program
+ * every port, but for those that tss_set_io_ports opens to a driver.
  */
 void tss_init(void);
 

@@ -475,8 +475,7 @@ void user32_invalidate_client(GuiWindow *window, RECT area, bool erase, bool chi
 /*
  * Take what an area of the screen covers of a window's client out of its
  * update region, and with @p children out of every visible child's it
- * reaches. The update region is a bounding box, so only a strip along a
- * whole side comes off; a hole leaves it as it was (PROVISIONAL).
+ * reaches.
  */
 void user32_validate(GuiWindow *window, RECT area, bool children);
 
@@ -596,8 +595,7 @@ static inline bool user32_child_style(uint32_t style)
  * @brief Send a message to a window and wait for its procedure's answer
  *
  * Sent only to a window of the calling thread, whose procedure runs on it
- * now; a window of another thread would need the cross-thread send, which is
- * not here yet, and is not sent to (documents/02 §11.2).
+ * now. A window of another thread is sent to by user32_send_any.
  *
  * @return false when nothing was called: no such window, or another thread's
  */
@@ -1461,9 +1459,8 @@ RECT user32_edit_inset(const GuiWindow *window, int32_t line_height);
 
 /**
  * @brief How wide an EDIT's caret is in @p face: two pixels, or one when the
- *        System font's average character is wider than the face's, as the
- *        Windows edit control sizes it (Q22MEMO: two in Fixedsys; PROVISIONAL
- *        in other faces, where no probe read it)
+ *        System font's average character is wider than the face's (Q22MEMO:
+ *        two in Fixedsys; PROVISIONAL in other faces, where no probe read it)
  */
 int32_t user32_edit_caret_width(const GfxFace *face);
 

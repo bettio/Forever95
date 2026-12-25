@@ -15,10 +15,9 @@
 #include "serial.h"
 
 /*
- * Nothing in this kernel turns a CPU exception into Win32 exception state, so
- * the only caller is a program handing over a record of its own. The contract
- * asks for deterministic diagnostics and EXCEPTION_EXECUTE_HANDLER, which lets
- * the caller's handler run; the marker is ADR-033.
+ * A program that calls it hands over a record of its own, or the one its
+ * filter was given. It gets EXCEPTION_EXECUTE_HANDLER, which lets its handler
+ * run; the marker on the serial line is ADR-033.
  *
  * Both pointers are the caller's and are copied, never followed: one the
  * program could not read counts as no record at all (ADR-031, ADR-057,

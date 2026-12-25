@@ -122,12 +122,6 @@ DWORD WINAPI k32_GetFileType(DWORD hFile)
         return FILE_TYPE_UNKNOWN;
     }
 
-    /*
-     * Both object types the initial profile has are character devices, and
-     * kernel32-api-contract.md section 16 answers for all three standard
-     * handles alike. A file or a pipe would answer differently, which is why
-     * this reads the type rather than assuming it.
-     */
     switch (entry->type) {
     case Win32HandleCharInput:
     case Win32HandleCharOutput:
@@ -154,7 +148,7 @@ DWORD WINAPI k32_GetFileType(DWORD hFile)
 }
 
 /*
- * There are no files yet (the disk is empty), so nothing has a size. Windows
+ * Only a file has a size. Windows
  * 95 answers -1 with ERROR_INVALID_HANDLE for an object that is not a file,
  * and for a value that names nothing (Q42SYS filesize_map, filesize_bad); a
  * character device answering the same is PROVISIONAL. The high half is left
@@ -547,11 +541,7 @@ DWORD WINAPI k32_SetFilePointer(DWORD hFile, LONG lDistanceToMove, LONG *lpDista
         return INVALID_SET_FILE_POINTER;
     }
 
-    /*
-     * Every object this profile has is a character device, and a stream of
-     * characters has no position to move, in either direction (ADR-040). A file
-     * object is what would first answer differently here.
-     */
+    /* A stream of characters has no position to move, in either direction (ADR-040). */
     thread_set_last_error(ERROR_INVALID_FUNCTION);
 
     return INVALID_SET_FILE_POINTER;
