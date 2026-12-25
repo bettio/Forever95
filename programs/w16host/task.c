@@ -59,7 +59,6 @@ static bool lay_psp(W16Global *global, uint16_t psp, uint16_t environment, const
     put_word(block, 0x32, JFT_SIZE);
     put_word(block, 0x34, 0x18);
     put_word(block, 0x36, psp);
-    put_word(block, 0x36, psp);
     fill(&block[0x38], 0xFF, 4);
     put_word(block, 0x40, DOS_VERSION);
     block[0x50] = 0xCD;

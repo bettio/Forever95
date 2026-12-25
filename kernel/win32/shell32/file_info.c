@@ -520,11 +520,9 @@ static bool find_target(const char *path, uint32_t given_attributes, bool use_gi
 {
     int32_t part;
     uint32_t attributes = given_attributes;
-    char shorter[FILE_PATH_MAX];
 
     target->given_mismatch = false;
     target->missing = false;
-    char longer[FILE_PATH_MAX];
 
     /*
      * Given its attributes, a path is named by its last element as it was
@@ -597,10 +595,6 @@ static bool find_target(const char *path, uint32_t given_attributes, bool use_gi
         if (kernel32_served_attributes(target->full, &attributes) != ERROR_SUCCESS) {
             thread_set_last_error(ERROR_FILE_NOT_FOUND);
             return false;
-        }
-        if (kernel32_path_forms(target->full, longer, shorter) == ERROR_SUCCESS) {
-            /* The long names, but each as the directory spells it: only the last is shown. */
-            (void) longer;
         }
     }
     target->kind = (attributes & FILE_ATTRIBUTE_DIRECTORY) != 0 ? InfoFolder : InfoFile;
