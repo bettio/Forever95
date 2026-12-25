@@ -6,7 +6,7 @@
 # makes every one and `make release-<name>` one, each in the tree's
 # release/<name>/. The tree is build-test-gui when there is one, else
 # build-dev-gui; BUILD=<tree> names another. A release is made only from
-# master's tip with nothing uncommitted. Everything else is built with cmake.
+# main's tip with nothing uncommitted. Everything else is built with cmake.
 
 BUILD ?= $(firstword $(wildcard build-test-gui) build-dev-gui)
 RELEASES := releases release-setup release-qemu release-live \

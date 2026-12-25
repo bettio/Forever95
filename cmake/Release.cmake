@@ -9,7 +9,7 @@
 # `make releases` and `make release-<name>` on. The default build makes none
 # of them.
 #
-# Only the release targets write there, and only from master's tip with
+# Only the release targets write there, and only from main's tip with
 # nothing uncommitted (tools/release_guard.py), so a release stays as it was
 # while other work rebuilds the tree around it. A release's own files are
 # copies, each put in place by a rename and only when its bytes change
@@ -67,7 +67,7 @@ endfunction()
 
 # forever95_add_release(<name> [LOCAL]) makes release-<name>, part of releases.
 # Each target that writes into release/<name>/ is made after release_guard,
-# which refuses a tree that is not master's tip and writes the commit's words
+# which refuses a tree that is not main's tip and writes the commit's words
 # into FOREVER95_RELEASE_COMMIT when they change. LOCAL is for a release made
 # with local/'s programs on it, which nobody shares; any other must be refused
 # in a tree with Windows 95's assets, and CMake stops where one is not.
@@ -82,7 +82,7 @@ function(forever95_add_release name)
             COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/release_guard.py"
                     "${CMAKE_SOURCE_DIR}" "${FOREVER95_RELEASE_COMMIT}"
             BYPRODUCTS "${FOREVER95_RELEASE_COMMIT}"
-            COMMENT "Checking that the tree is master's tip"
+            COMMENT "Checking that the tree is main's tip"
             VERBATIM)
         forever95_gather_notices()
     endif()

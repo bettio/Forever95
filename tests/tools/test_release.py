@@ -13,7 +13,7 @@ The build's own graph says what each target reaches:
     reaches them too;
   - the default build reaches nothing in release/;
   - whatever writes into release/ waits for release_guard, which lets only
-    master's tip make a release;
+    main's tip make a release;
   - nothing a release reaches comes from local/, where Microsoft's files are,
     by either name local/ has (a worktree's link, or where it leads), but
     for a release's own local/ part and the releases LOCAL_RELEASES names,

@@ -399,7 +399,7 @@ DOS's prompt, where `f95` starts Forever95. The tests start Forever95 from both 
 
 The releases are folders of the tree's `release/`, each something to run and use: `make
 releases` at the repository's root makes them all, `make release-<name>` one (or `cmake --build
-<tree> --target release-<name>`). They are made only from `master`'s tip with nothing
+<tree> --target release-<name>`). They are made only from `main`'s tip with nothing
 uncommitted; with `FOREVER95_RELEASE_UNCHECKED=1` in the environment, from any state of the tree,
 a source archive's included. The default build makes none of them. `make release-setup` makes
 `release/setup/`: `forever95-setup.iso`, Forever95's Setup CD; `machine-empty.img`, an empty hard

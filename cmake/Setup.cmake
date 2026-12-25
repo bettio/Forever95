@@ -169,7 +169,7 @@ endfunction()
 # forever95_setup_target(<target> <output> <kind>) makes <target> for
 # <output>: part of the default build when <kind> is empty, and for RELEASE of
 # release-setup (cmake/Release.cmake), what a person installs Forever95 from
-# and a machine to try it on, which no test needs: made only from master's
+# and a machine to try it on, which no test needs: made only from main's
 # tip, after release_guard.
 function(forever95_setup_target target output kind)
     if(kind STREQUAL "RELEASE")

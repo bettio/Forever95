@@ -1,4 +1,4 @@
-Forever95 straight into a program, from master @COMMIT@
+Forever95 straight into a program, from main @COMMIT@
 
 Boots Forever95 in QEMU straight into the program you name: no desktop, the
 program alone, as Forever95 can also start a machine.

@@ -1,4 +1,4 @@
-Forever95 with Windows' programs preinstalled, from master @COMMIT@
+Forever95 with Windows' programs preinstalled, from main @COMMIT@
 
 Local only: this machine carries programs of Microsoft's taken from local/.
 Never share anything in this folder.

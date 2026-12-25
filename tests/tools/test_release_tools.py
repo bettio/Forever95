@@ -7,10 +7,10 @@
   test_release_tools.py TOOLS_DIR WORK_DIR
 
 release_guard.py, in a scratch git repository:
-  - lets master's tip through and writes the commit's words, then leaves
+  - lets main's tip through and writes the commit's words, then leaves
     them, date and all, while the commit stays;
-  - refuses a commit other than master's tip, and a change to a tracked
-    file, but lets untracked files through;
+  - refuses a commit other than main's tip, a tree without that branch, and
+    a change to a tracked file, but lets untracked files through;
   - lets anything through with FOREVER95_RELEASE_UNCHECKED=1, saying so.
 release_files.py:
   - copies each file, a --program executable, a --text with @COMMIT@ filled;
@@ -51,7 +51,7 @@ def check_guard(tools, work, failures):
 
     repository = os.path.join(work, "repository")
     os.makedirs(repository)
-    git(repository, "init", "-q", "-b", "master")
+    git(repository, "init", "-q", "-b", "main")
     with open(os.path.join(repository, "kept.txt"), "w") as kept:
         kept.write("one\n")
     git(repository, "add", "kept.txt")
@@ -59,7 +59,7 @@ def check_guard(tools, work, failures):
     commit_file = os.path.join(work, "release_commit.txt")
 
     status, words = guard(tools, repository, commit_file)
-    expect(status == 0, f"master's tip refused: {words.strip()}")
+    expect(status == 0, f"main's tip refused: {words.strip()}")
     expect(os.path.exists(commit_file), "no commit file written")
     first = os.stat(commit_file)
     time.sleep(0.05)
@@ -75,7 +75,7 @@ def check_guard(tools, work, failures):
     with open(os.path.join(repository, "kept.txt"), "w") as kept:
         kept.write("two\n")
     status, words = guard(tools, repository, commit_file)
-    expect(status != 0 and "changed since master's tip" in words,
+    expect(status != 0 and "changed since main's tip" in words,
            "a change to a tracked file let through")
     status, words = guard(tools, repository, commit_file, unchecked=True)
     expect(status == 0, "FOREVER95_RELEASE_UNCHECKED=1 refused")
@@ -89,7 +89,12 @@ def check_guard(tools, work, failures):
         kept.write("three\n")
     git(repository, "commit", "-q", "-a", "-m", "Second")
     status, words = guard(tools, repository, commit_file)
-    expect(status != 0 and "not master's tip" in words, "a branch's commit let through")
+    expect(status != 0 and "not main's tip" in words, "a branch's commit let through")
+
+    git(repository, "switch", "-q", "main")
+    git(repository, "branch", "-m", "trunk")
+    status, words = guard(tools, repository, commit_file)
+    expect(status != 0 and "no main branch" in words, "a tree without main let through")
 
 
 def files(tools, directory, commit_file, *arguments):

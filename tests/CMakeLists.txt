@@ -11080,7 +11080,7 @@ if(FOREVER95_GUI)
     # (machine-empty.img) and one with FreeDOS and room for a Windows CD's
     # cabinets (machine-freedos.img); and the scripts that start them in QEMU
     # with the README. No test uses them, and only release-setup makes them,
-    # from master's tip. Where bootstrap-tools.sh has not fetched what the CD and
+    # from main's tip. Where bootstrap-tools.sh has not fetched what the CD and
     # the FreeDOS machine are made of, it is refused.
     if(FOREVER95_WIN95_ASSETS)
         forever95_refuse_release(setup "${FOREVER95_RELEASE_NOT_SHARED}")
@@ -11215,7 +11215,7 @@ if(FOREVER95_GUI)
     set_tests_properties(tools.release_scripts PROPERTIES
         LABELS "host"
         PASS_REGULAR_EXPRESSION "release_scripts: PASS")
-    # A release only from master's tip with nothing uncommitted, and its files
+    # A release only from main's tip with nothing uncommitted, and its files
     # put in place by a rename, only when their bytes change.
     add_test(NAME tools.release_tools
         COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_release_tools.py"

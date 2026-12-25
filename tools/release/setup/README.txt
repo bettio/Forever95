@@ -1,4 +1,4 @@
-Forever95's Setup, from master @COMMIT@
+Forever95's Setup, from main @COMMIT@
 
 Forever95 is an operating system for DOS and classic Windows applications: a
 modern reinterpretation of Windows 95, on a simple, modern architecture of its
