@@ -29,3 +29,4 @@ GetMenuItemCount@4
 GetMenuState@12
 GetMenuStringA@20
 keybd_event@16
+EnableWindow@8

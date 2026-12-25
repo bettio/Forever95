@@ -123,6 +123,7 @@ __declspec(dllimport) long __stdcall DefMDIChildProcA(void *hWnd, unsigned int u
                                                       unsigned int wParam, long lParam);
 __declspec(dllimport) int __stdcall TranslateMDISysAccel(void *hWndClient, const MSG *lpMsg);
 __declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
+__declspec(dllimport) int __stdcall EnableWindow(void *hWnd, int bEnable);
 __declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
 __declspec(dllimport) int __stdcall IsWindow(void *hWnd);
 __declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
@@ -169,6 +170,7 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define WM_MDITILE 0x0226U
 #define WM_MDICASCADE 0x0227U
 #define WM_MDIGETACTIVE 0x0229U
+#define WM_MDIREFRESHMENU 0x0234
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_CHILD 0x40000000UL
 #define WS_VISIBLE 0x10000000UL
@@ -493,6 +495,45 @@ static int check_bars(void)
     return before && brought && ((unsigned long) GetWindowLongA(client, GWL_STYLE) & bars) == 0;
 }
 
+static void *child_with(long id, void *const *more)
+{
+    int index;
+
+    for (index = 0; index < CHILDREN + 2; index++) {
+        void *child = index < CHILDREN ? children[index] : more[index - CHILDREN];
+
+        if (GetWindowLongA(child, GWL_ID) == id) {
+            return child;
+        }
+    }
+
+    return 0;
+}
+
+/* Behind the tenth child a list made again gives nobody another number (PROVISIONAL). */
+static int stays_behind(void)
+{
+    void *more[2];
+    void *eleventh;
+    void *twelfth;
+    int stayed;
+
+    more[0] = make_child("a", 0);
+    more[1] = make_child("b", 0);
+    eleventh = child_with(FIRST_CHILD + 10, more);
+    twelfth = child_with(FIRST_CHILD + 11, more);
+    EnableWindow(eleventh, 0);
+    SendMessageA(client, WM_MDIREFRESHMENU, 0, 0);
+    stayed = eleventh != 0 && twelfth != 0 &&
+             GetWindowLongA(eleventh, GWL_ID) == (long) FIRST_CHILD + 10 &&
+             GetWindowLongA(twelfth, GWL_ID) == (long) FIRST_CHILD + 11;
+    EnableWindow(eleventh, 1);
+    SendMessageA(client, WM_MDIDESTROY, (unsigned int) more[0], 0);
+    SendMessageA(client, WM_MDIDESTROY, (unsigned int) more[1], 0);
+
+    return stayed;
+}
+
 /* The active child takes the ninth line when it has none of its own (Q41MDIB many). */
 static int check_more(void)
 {
@@ -504,7 +545,7 @@ static int check_more(void)
 
     return GetMenuItemCount(window_menu) == 12 && line_is(FIRST_CHILD + 7, "&8 more", 0) &&
            line_is(FIRST_CHILD + 8, "&9 last", 1) &&
-           line_is(FIRST_CHILD + 9, "&More Windows...", 0);
+           line_is(FIRST_CHILD + 9, "&More Windows...", 0) && stays_behind();
 }
 
 static int check_closed(void)

@@ -140,6 +140,17 @@ static void test_bars(void)
     host_expect("and past the top edge",
                 bar_is(bars.down, true, -3, 42, 43) && bar_is(bars.across, false, 0, 71, 72));
 
+    /* As tiled children lie, one of them moved to the left (PROVISIONAL). */
+    bars = bars_for(-100, 0, 500, CLIENT_HEIGHT);
+    host_expect("past the left edge and to the very bottom: both ranges are the whole client's",
+                bar_is(bars.across, true, -13, 74, 72) && bar_is(bars.down, true, 0, 45, 43));
+    bars = bars_for(-100, 0, 500, CLIENT_HEIGHT - 1);
+    host_expect("a pixel short of it they are what the bars leave",
+                bar_is(bars.across, true, -13, 71, 72) && bar_is(bars.down, true, 0, 45, 43));
+    bars = gui_mdi_bars(175, 294, (RECT) {-2, 2, 155, 294}, true, true);
+    host_expect("so two pixels past the left edge are enough for a bar",
+                bar_is(bars.across, true, -1, 22, 20) && bar_is(bars.down, true, 0, 37, 35));
+
     bars = gui_mdi_bars(CLIENT_WIDTH, CLIENT_HEIGHT, (RECT) {0, 0, 650, 370}, false, true);
     host_expect("a client made with no horizontal bar shows none",
                 bar_is(bars.across, false, 0, 82, 72) && bar_is(bars.down, true, 0, 47, 45));
