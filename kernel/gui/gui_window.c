@@ -700,24 +700,26 @@ uint32_t gui_window_default_place(GuiWindows *windows)
 }
 
 /*
- * The window at the end of @p window's chain of owners, itself when it has
- * none. An owner out of the stacking order ends the chain below it, for
- * nothing can go up in an order it is not in: one SetParent has made a child
- * since, or the menu's window once the menu has closed (PROVISIONAL: neither
- * was measured).
+ * The last window of @p window's chain of owners that is in the stacking order,
+ * itself when none is. One that is not is passed over, for nothing can go up in
+ * an order it is not in: a SetParent has made it a child since, or it is the
+ * menu's window and the menu has closed (PROVISIONAL: neither was measured).
  */
 static const GuiWindow *root_owner(GuiWindows *windows, const GuiWindow *window)
 {
-    for (uint32_t step = 0; step < GUI_WINDOW_CAPACITY && window->owner_hwnd != 0; step++) {
-        const GuiWindow *owner = gui_window_find(windows, window->owner_hwnd);
+    const GuiWindow *root = window;
 
-        if (owner == NULL || !gui_window_stacked(windows, owner)) {
+    for (uint32_t step = 0; step < GUI_WINDOW_CAPACITY && window->owner_hwnd != 0; step++) {
+        window = gui_window_find(windows, window->owner_hwnd);
+        if (window == NULL) {
             break;
         }
-        window = owner;
+        if (gui_window_stacked(windows, window)) {
+            root = window;
+        }
     }
 
-    return window;
+    return root;
 }
 
 /* The window to the top, then each window it owns above it, keeping their order. */

@@ -1116,6 +1116,27 @@ static void test_owner_made_child(void)
     host_expect("  and raising it moves it alone", painted_in_turn(box_first, 3));
     gui_window_raise(&windows, frame);
     host_expect("  until the third window is raised again", painted_in_turn(frame_first, 3));
+
+    gui_windows_init(&windows);
+
+    GuiWindow *other = shown(PID_A, (RECT) {300, 20, 500, 170});
+
+    frame = shown(PID_A, (RECT) {20, 20, 420, 320});
+    owner = shown(PID_A, (RECT) {200, 200, 400, 400});
+
+    GuiWindow *middle = shown(PID_A, (RECT) {40, 60, 200, 160});
+
+    box = shown(PID_A, (RECT) {100, 100, 300, 200});
+
+    const GuiWindow *const all_up[] = {box, owner, other, frame, middle};
+
+    middle->owner_hwnd = owner->hwnd;
+    box->owner_hwnd = middle->hwnd;
+    host_expect("the middle one of three goes into a fourth window",
+                gui_window_set_parent(&windows, middle, frame));
+    gui_window_raise(&windows, other);
+    gui_window_raise(&windows, box);
+    host_expect("  and the last one's raise still takes the first up", painted_in_turn(all_up, 5));
 }
 
 /*
