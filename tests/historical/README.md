@@ -295,14 +295,11 @@ or are captures rather than tests:
   runs as a test where a build has Windows 95's own copy in `local/sys/` and
   the program in `local/apps/w95t/`, and only in the GUI tree, since the DLL
   imports MessageBoxA.
-- Q40MDI and Q41MDIB need MDI. The COMCTL32 probes Q49CCB to Q51CCD need
-  the complex common controls, and so does the application NPAD2. GALLERY
-  is held as far as its List page.
+- NPAD2, an application, has no test of its own yet.
 - The file probes run on disks made for them: Q55FILE, Q56DIR, Q69NAME,
   Q70FIO and Q71INI on a C:, and Q72FLOP with a second drive, D:, whose
   directory entries are read back afterwards and held to the ones Windows
-  95 left. Q70FIO's mappings of files, and its looks at its own program's
-  file, wait for programs run from C:.
+  95 left.
 - Q57CON, the console probe, runs whole with the console's window in the
   boot. Where its lines differ from Windows 95's the test names why:
   Program Manager is not running and the screen has 32 bits; the program is
@@ -310,15 +307,13 @@ or are captures rather than tests:
   to save its screenshots in, and the `shots.*` tests hold their pixels
   rather than their checksums; and IsWindow answers TRUE as 1, where
   Windows 95 answered with a pointer.
-- Q54PROC runs whole on the W95T disk. Its program is a module of the boot,
-  not a file on C:, so the starts that look for it there are refused, and
-  the test names those lines.
+- Q54PROC runs whole on the W95T disk, started from `C:\W95T\OUT\BIN` as
+  the suite's own runner started it.
 - Some probes are measurements, read as data rather than run as tests.
-  Q46PROV and Q53GAME settled rules the kernel follows now. Q44PLACE,
-  Q45PIX, Q47ANSW and Q60PROV hold the answers to rules still marked
-  PROVISIONAL, which nothing uses yet. Q61OBM holds Windows 95's pictures
-  of the three system bitmaps drawn here by my own rules; they wait to go
-  into the local assets build.
+  Q44PLACE, Q45PIX, Q46PROV and Q53GAME settled rules the kernel follows
+  now. Q47ANSW holds answers that nothing uses yet. Q61OBM photographed
+  Windows 95's system bitmaps: the picture is not here, and its trace has
+  only their places and sizes.
 - The screenshot programs (SHOTSU and the SHOTS modes) capture Windows 95's
   screen. Their pictures stay local, and the `shots.*` tests in the Windows
   95 assets build compare against them.

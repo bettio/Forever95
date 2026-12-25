@@ -37,7 +37,7 @@ Trying it on a PC that has FreeDOS
   1. ./run-kvm.sh --freedos
   2. At FreeDOS's prompt type d:\setup and press Enter.
   3. Setup's screen: Enter installs. Setup copies Forever95 to C:\WINDOWS,
-     keeping in C:\F95OLD what it replaces, and restarts the PC into it.
+     keeping in C:\F95OLD what it replaces, and starts it.
   4. Forever95's first start shows Setup's wizard; Next, then Finish, which
      restarts the PC into Forever95's desktop.
 

@@ -1,5 +1,6 @@
 Functions of Wine's, by Alexandre Julliard and others, which Forever95 follows in parts of
-its list boxes, scroll bars, edges, dialogs and exception handling
+its list and edit boxes, scroll bars, edges, regions, grayed text, dialogs, window places
+and exception handling
 
 Upstream:  https://gitlab.winehq.org/wine/wine (mirror https://github.com/wine-mirror/wine)
 Version:   wine-11.0 (tag object ce295733f9a67970b7f60d7af201f2ac16441a50,

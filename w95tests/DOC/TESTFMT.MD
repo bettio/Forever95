@@ -42,8 +42,8 @@ W95T|<ID>|PASS
   phase, and the `order` lines repeat the phase's messages in sequence, so a
   comparison that ignores line order still pins it.
 - Windows are printed by the names the probe gave them, `null` or `other`,
-  and pointers as `set` or `null`, never as values. Q07HANDL is the exception:
-  printing raw handle values is its purpose.
+  and pointers as `set` or `null`, never as values. Q07HANDL and the `raw`
+  lines of some probes are the exceptions: they are there to show the values.
 - Mouse messages depend on where the pointer is, so they are counted in a
   `mouse` line and left out of the trace.
 - No line exceeds 120 characters, and none contains `;`.

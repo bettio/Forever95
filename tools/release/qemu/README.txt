@@ -9,7 +9,7 @@ program alone, as Forever95 can also start a machine.
                 display, sound, CD-ROM drive, network), INIT, the console
                 window, our DLLs, and the hosts of DOS and 16-bit Windows
                 programs
-  programs/     two programs of ours that use the network
+  programs/     three programs of ours that use the network
   c.img         a C: with nothing on it but the system sounds, for what the
                 program saves during a run
   NOTICES.txt   the licences of what others made in it
@@ -30,7 +30,7 @@ Starting a program
   this file is a place for such folders; releases leave it as it is.
 
   A program that opens files of its own (help, data) needs them on a drive;
-  C: starts blank.
+  C: starts with nothing but the system sounds.
 
 As it starts
   A small window names the step Forever95 is at until the program is there.
@@ -38,7 +38,7 @@ As it starts
   from the first one.
 
 When the program ends, a box asks whether to start it again or to shut the
-machine down, which quits QEMU. After --messages the messages' own window asks:
+machine down; then close QEMU. After --messages the messages' own window asks:
 R starts the program again, S shuts down.
 
 The window

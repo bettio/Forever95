@@ -12,8 +12,7 @@ toolchain by hand.
 - `LIB/` — the import libraries for the custom DLLs.
 - `MAP/` — the linker maps (normalized to LF).
 - `RESULTS/` — the run on the reference machine (normalized to LF):
-  - `AUTO.TXT` — TSTRUN: **58/58 PASS** for the tests, plus the nine Q
-    probes (see below).
+  - `AUTO.TXT` — TSTRUN's verdicts, a line for each entry of all the runs.
   - `DIRECT.TXT` + `DIRECT/*.TXT` — the COMMAND.COM pass: every console fixture,
     all PASS.
   - `VIS.TXT` — the visual pass: 17/17 `seen=YES` (human-confirmed on screen).
@@ -437,6 +436,50 @@ Q95APPB), Q98EXPL (as Q98SHLE and Q98NOT1 to Q98NOT4), Q99BARE2 and Q98PM2 (as Q
 Q98PM3 and Q98PMX) are new. SHOTS.EXE is now this run's build; the traces of its older
 modes came from earlier builds whose modes it keeps unchanged.
 
+A twelfth run, on the eleventh run's machine with a fresh second disk, ran RUN12.LST
+under Program Manager: 84 of 84. Two earlier tries of that copy are not kept: in the
+first, SPI_SETDESKWALLPAPER refused a top-down bitmap and the PaintDesktop after it
+ended in a fatal exception that left no program able to make a window; the second lost
+five of Q100TABS' cases, whose children handed LB_SETTABSTOPS a read-only array that
+Windows 95 writes into. New programs, each with the entries it ran as: Q100NLS (Q100VER,
+Q100NLS), Q100SYNC (Q100DISK, Q100SYNC), Q100LOAD, Q100REGN, Q100SHOW, Q100MOVE (and
+Q100CWUD), Q100NCP, Q100VIS (Q100VIS, Q100VSAV, Q100TBAR, Q100VLCK), Q100WORD, Q100CBT
+and its hook DLL Q100HOOK.DLL (Q100CBT, Q100CBTG), Q100USR, Q100RAIS, Q100DLGX, Q100ACT
+(Q100ACT, Q100RSH, Q100ARRG), Q100SEND (Q100LOOP, Q100DDE, Q100SEND, Q100TEND),
+Q100CBDD, Q100ESEL, Q100TABS, Q100EDIT, Q100CTL (Q100CTL, Q100LIST), Q100CCX (Q100CCX,
+Q100CCXT), Q100GDI (Q100GDI, Q100GSHP, Q100GCLP), Q100PAL (Q100PAL, Q100PDIB), Q100MONO,
+Q100SDC, Q100TEXT, Q100META (Q100META, Q100MPLY), Q100OLE (Q100OLE, Q100OREG, Q100OCLP),
+Q100DRAG (Q100DRAG, Q100DRGX), Q100MENU (Q100MENU, Q100MGRY, Q100MLVL, Q100MHOV,
+Q100MTHR, Q100MORD), Q100PMBX (Q100PGC), Q100CLIP, Q100CBV, Q100CDLG (Q100CDLG,
+Q100TYPE, Q100CBOX, Q100CNAM, Q100COLD, Q100CFND, Q100PULL, Q100CCOL), Q100HKEY, Q100SHL
+(Q100SHL, Q100SHLR, Q100SHLX), Q100WALL, Q100BRSH, Q100SEH, Q100CXX (C++ against VC++
+2.0's MSVCRT20.DLL, built only in the guest), Q100BOX (Q100BOX, Q100BOXT, Q100BOXC),
+Q100HELP, Q100FOC, Q100BRWS (Q100BRWS, Q100BRWX), Q100BIN (Q100BINC) and Q100END.
+
+Four throwaway copies of the finished machine, each used once, ran what an entry cannot
+put back, from the same build (`runauto.bat`, never built again): RUN12S, where
+Q100MFNT, Q100DCLK, Q100USRS, Q100WINI and Q100SHLN passed and Q100ENDF's forced log-off
+ended the session as it should (its trace is not kept); RUN12Z, whose Q100ENDZ found the
+log-off going through although its caller, the only window to refuse it, would have
+refused (not kept either); RUN12X, 5 of 5 (Q100MGON, Q100MRSK, Q100PBAD, Q100GBAD and
+Q100WBAD); RUN12Y, 3 of 3 (Q100CRSK, Q100USRX, Q100WRDX); and RUN12R, where Q100RISK
+passed and Q100SYSM's system menu never closed, so its trace is not kept.
+
+The run's second part, a copy pruned to run Explorer, ran the same build. Under Program
+Manager it ran RUN12P, where Q100BANP is new (SHOTSP and SHOTSP2 ran again to prune the
+copy and are not kept), and RUN12M, 16 of 16: Q100PRN, SHOTS12's Paint modes SHOTSPA to
+SHOTSPA7 and WordPad modes SHOTSWP to SHOTSWP6, SHOTSR15 and Q100STUP. Q100STUP's two
+StartUp shortcuts started Q100DESK's peers at Explorer's first start; their traces are
+not kept here. With Explorer as the shell, TSTRUNW ran RUN12E: 40 of 40, with Q100DESK
+(Q100STUK, Q100LOGO, Q100WORK, Q100NARW, Q100RCNT), Q100TASK (Q100TIPP, Q100TIP2,
+Q100TIP3, Q100PRFG, Q100RUNB, Q100UNDO, Q100ATAB), Q100FOLD (Q100FTA, Q100FTB, Q100FSLW,
+Q100FBND, Q100FADR, Q100FHIT, Q100FLIN, Q100FNT1, Q100FNT2), Q100PMBX's Q100PGS,
+Q100PGX, Q100RCY1 and Q100RCY2, Q100SHLF, Q100CDLG's Q100PULT, Q100WALL's Q100WLAB,
+Q100BIN's Q100BIN and Q100BINS, and SHOTS12's modes SHOTSDK, SHOTSDK2, SHOTSPA8 and
+SHOTSFD to SHOTSFD7. Every run 12 mode of SHOTS ran from SHOTS12.EXE, the same SHOTS.OBJ
+linked a second time, so that SHOTS.EXE stays the build the earlier runs' traces came
+from.
+
 The photographs themselves show Windows 95's fonts, icons and cursors, so they are
 not kept here: the traces of SHOTSU, SHOTS, NPAD2 and GALLERY hold only each
 window's class, rectangle and a CRC of its pixels. COMCTL32's own pictures, such as
@@ -466,42 +509,3 @@ not reproducible bit-for-bit; its bytes are the reference, not a rebuild.
 
 These are the preserved-binary candidates for M14/M15. Do not replace them with
 a recompile.
-
-A twelfth run, on the eleventh run's machine with a fresh second disk, ran RUN12.LST under Program Manager: 84 of 84.
-Two earlier tries of that copy are not kept: in the first, SPI_SETDESKWALLPAPER refused a top-down bitmap and the
-PaintDesktop after it ended in a fatal exception that left no program able to make a window; the second lost five of
-Q100TABS' cases, whose children handed LB_SETTABSTOPS a read-only array that Windows 95 writes into. New programs,
-each with the entries it ran as: Q100NLS (Q100VER, Q100NLS), Q100SYNC (Q100DISK, Q100SYNC), Q100LOAD, Q100REGN,
-Q100SHOW, Q100MOVE (and Q100CWUD), Q100NCP, Q100VIS (Q100VIS, Q100VSAV, Q100TBAR, Q100VLCK), Q100WORD, Q100CBT and
-its hook DLL Q100HOOK.DLL (Q100CBT, Q100CBTG), Q100USR, Q100RAIS, Q100DLGX, Q100ACT (Q100ACT, Q100RSH, Q100ARRG),
-Q100SEND (Q100LOOP, Q100DDE, Q100SEND, Q100TEND), Q100CBDD, Q100ESEL, Q100TABS, Q100EDIT, Q100CTL (Q100CTL,
-Q100LIST), Q100CCX (Q100CCX, Q100CCXT), Q100GDI (Q100GDI, Q100GSHP, Q100GCLP), Q100PAL (Q100PAL, Q100PDIB), Q100MONO,
-Q100SDC, Q100TEXT, Q100META (Q100META, Q100MPLY), Q100OLE (Q100OLE, Q100OREG, Q100OCLP), Q100DRAG (Q100DRAG,
-Q100DRGX), Q100MENU (Q100MENU, Q100MGRY, Q100MLVL, Q100MHOV, Q100MTHR, Q100MORD), Q100PMBX (Q100PGC), Q100CLIP,
-Q100CBV, Q100CDLG (Q100CDLG, Q100TYPE, Q100CBOX, Q100CNAM, Q100COLD, Q100CFND, Q100PULL, Q100CCOL), Q100HKEY, Q100SHL
-(Q100SHL, Q100SHLR, Q100SHLX), Q100WALL, Q100BRSH, Q100SEH, Q100CXX (C++ against VC++ 2.0's MSVCRT20.DLL, built only
-in the guest), Q100BOX (Q100BOX, Q100BOXT, Q100BOXC), Q100HELP, Q100FOC, Q100BRWS (Q100BRWS, Q100BRWX), Q100BIN
-(Q100BINC) and Q100END.
-
-Four throwaway copies of the finished machine, each used once, ran what an entry cannot
-put back, from the same build (`runauto.bat`, never built again): RUN12S, where Q100MFNT,
-Q100DCLK, Q100USRS, Q100WINI and Q100SHLN passed and Q100ENDF's forced log-off ended the
-session as it should (its trace is not kept); RUN12Z, whose Q100ENDZ found the log-off
-going through although its caller, the only window to refuse it, would have refused (not
-kept either); RUN12X, 5 of 5 (Q100MGON, Q100MRSK, Q100PBAD, Q100GBAD and Q100WBAD);
-RUN12Y, 3 of 3 (Q100CRSK, Q100USRX, Q100WRDX); and RUN12R, where Q100RISK passed and
-Q100SYSM's system menu never closed, so its trace is not kept.
-
-The run's second part, a copy pruned to run Explorer, ran the same build. Under Program
-Manager it ran RUN12P, where Q100BANP is new (SHOTSP and SHOTSP2 ran again to prune the
-copy and are not kept), and RUN12M, 16 of 16: Q100PRN, SHOTS12's Paint modes SHOTSPA to
-SHOTSPA7 and WordPad modes SHOTSWP to SHOTSWP6, SHOTSR15 and Q100STUP. Q100STUP's two
-StartUp shortcuts started Q100DESK's peers at Explorer's first start; their traces are not
-kept here. With Explorer as the shell, TSTRUNW ran RUN12E: 40 of 40, with Q100DESK
-(Q100STUK, Q100LOGO, Q100WORK, Q100NARW, Q100RCNT), Q100TASK (Q100TIPP, Q100TIP2,
-Q100TIP3, Q100PRFG, Q100RUNB, Q100UNDO, Q100ATAB), Q100FOLD (Q100FTA, Q100FTB, Q100FSLW,
-Q100FBND, Q100FADR, Q100FHIT, Q100FLIN, Q100FNT1, Q100FNT2), Q100PMBX's Q100PGS, Q100PGX,
-Q100RCY1 and Q100RCY2, Q100SHLF, Q100CDLG's Q100PULT, Q100WALL's Q100WLAB, Q100BIN's
-Q100BIN and Q100BINS, and SHOTS12's modes SHOTSDK, SHOTSDK2, SHOTSPA8 and SHOTSFD to
-SHOTSFD7. Every run 12 mode of SHOTS ran from SHOTS12.EXE, the same SHOTS.OBJ linked a
-second time, so that SHOTS.EXE stays the build the earlier runs' traces came from.

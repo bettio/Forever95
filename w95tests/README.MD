@@ -165,7 +165,8 @@ binaries and results come back here.
 - `CATALOG.TSV` is the machine-readable index of every fixture.
 - `REF/OSR2/` holds the built binaries, logs and results captured from the
   reference machine, but not the 14 programs that have Visual C++'s C runtime
-  inside; `REF/OSR2/META/README.md` says what each guest run measured.
+  inside; `REF/OSR2/META/README.md` says what each run up to the twelfth
+  measured.
   Forever95's `w95t.*` tests run these binaries and hold them to these results
   (`tests/historical/README.md`).
 
@@ -184,6 +185,6 @@ test without working out the build first.
 
 ## What the suite leaves out
 
-Malformed-PE fixtures (the kernel's own `pe.*` tests build those on the host),
-networking, and DOS programs. Programs that need something only a guest run
-can show are written as probes and wait for the next batched guest run.
+Malformed-PE fixtures (the kernel's own `pe.*` tests build those on the host)
+and DOS programs. Programs that need something only a guest run can show are
+written as probes and wait for the next batched guest run.

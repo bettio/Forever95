@@ -46,7 +46,7 @@
 4. **Check locally** before touching the image:
 
    ```sh
-   ./HOST/CHECK.PY --include /path/to/extracted/MSVC20/INCLUDE
+   python3 HOST/CHECK.PY --include /path/to/extracted/MSVC20/INCLUDE
    ```
 
    or `--image /path/to/win95hd.img` to pull the headers straight from the

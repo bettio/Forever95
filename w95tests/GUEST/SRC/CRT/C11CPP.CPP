@@ -5,7 +5,7 @@
  *
  * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by
  * Visual C++ 2.0 for Win32 and keeps the Windows spelling of the API it calls.
- * It is C89 and links a normal C runtime.
+ * It is C++ and links a normal C runtime.
  */
 
 #include <stdio.h>
