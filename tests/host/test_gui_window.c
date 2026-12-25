@@ -1149,6 +1149,34 @@ static void test_owner_out_of_order(void)
                 painted_in_turn(box_first, 3) && !gui_window_stacked(&windows, menu));
 }
 
+/*
+ * A program may put the window of its open menu inside one of its own. That
+ * window is the system's, and the next menu's too: closed, it belongs to no
+ * family, so it comes back into the order as the top-level window it was made.
+ */
+static void test_menu_window_put_inside(void)
+{
+    /* The system's windows are made once, and the table keeps their names when it starts again. */
+    memset(&windows, 0, sizeof(windows));
+    gui_windows_init(&windows);
+
+    GuiWindow *menu = gui_window_create_system(&windows);
+    GuiWindow *low = shown(PID_A, (RECT) {20, 20, 220, 170});
+    GuiWindow *high = shown(PID_A, (RECT) {240, 20, 440, 170});
+    const GuiWindow *const inside[] = {high, low, menu};
+    const GuiWindow *const closed[] = {high, low};
+    const GuiWindow *const opened[] = {menu, high, low};
+
+    gui_window_stack(&windows, menu, true);
+    host_expect("an open menu's window goes into another",
+                gui_window_set_parent(&windows, menu, low) && painted_in_turn(inside, 3));
+    gui_window_stack(&windows, menu, false);
+    host_expect("  and leaves it as the menu closes",
+                gui_window_parent(&windows, menu) == NULL && painted_in_turn(closed, 2));
+    gui_window_stack(&windows, menu, true);
+    host_expect("  and is above every window at the next menu", painted_in_turn(opened, 3));
+}
+
 /* A field small enough to look at every pixel of it. */
 #define FIELD_WIDTH 64
 #define FIELD_HEIGHT 48
@@ -1294,6 +1322,7 @@ void test_gui_window(void)
     test_set_parent();
     test_owner_made_child();
     test_owner_out_of_order();
+    test_menu_window_put_inside();
     test_below_at();
     test_shapes();
 }

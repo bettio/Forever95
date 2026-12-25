@@ -343,6 +343,8 @@ void gui_window_stack(GuiWindows *windows, GuiWindow *window, bool stacked)
         link_on_top(windows, slot);
     } else if (!stacked) {
         unlink(windows, slot);
+        /* SetParent may have put it in a family since, which it leaves too. */
+        window->parent = 0;
     }
 }
 
