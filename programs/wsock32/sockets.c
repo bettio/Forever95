@@ -154,6 +154,7 @@ int WINAPI bind(SOCKET s, const void *addr, int namelen)
  * As many callers wait as the program asks for, 128 at most; Windows 95 lets
  * no more than five.
  *
+ * A queue of more than five:
  * Introduced in Windows NT 4.0; not in Windows 95.
  */
 int WINAPI listen(SOCKET s, int backlog)

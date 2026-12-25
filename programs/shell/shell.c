@@ -63,10 +63,9 @@ int shell_bar_top(void)
 
 /*
  * What a Run key names, started as the shell comes up, as Explorer starts it:
- * each value's command line, in the key's order (ADR-418). A person's own D:
- * names its batch file there, which puts back what installers left in
- * C:\WINDOWS\SYSTEM before a release's clean C:. PROVISIONAL: Windows 95's
- * order across the keys, its RunOnce and its StartUp folder are not measured.
+ * each value's command line, in the key's order (ADR-418). PROVISIONAL:
+ * Windows 95's order across the keys, its RunOnce and its StartUp folder are
+ * not measured.
  */
 static void run_startup(HKEY root)
 {

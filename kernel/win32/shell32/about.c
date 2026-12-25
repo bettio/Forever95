@@ -60,7 +60,7 @@
 #define ABOUT_STYLE (WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME | DS_SETFONT | DS_3DLOOK)
 #define ABOUT_LINE (SS_NOPREFIX | SS_LEFTNOWORDWRAP)
 
-/* The controls, as the template numbers them. */
+/* The controls' numbers in Windows 95's box, by which a program finds them. */
 #define ID_ICON 12297U
 #define ID_PRODUCT 13568U
 #define ID_SYSTEM 13579U

@@ -56,7 +56,7 @@
 
 #define IDYES 6U
 #define IDNO 7U
-/* Yes to All, the templates' 12807. */
+/* Yes to All's number in these boxes. */
 #define ID_YES_TO_ALL 12807U
 
 /* SHFILEOPSTRUCTA, packed into 30 bytes as Windows 95's SHELL32 reads it (R9:1206-1208). */
@@ -401,7 +401,7 @@ static uint32_t confirm_replace(const OpState *state, const char *there, const c
     describe_file(&old_entry, old_text, sizeof(old_text));
     describe_file(&new_entry, new_text, sizeof(new_text));
 
-    /* clang-format off: one control a line, in the template's order. */
+    /* clang-format off: one control a line, in the box's order. */
     const User32BoxItem items[] = {
         {"BUTTON", IDYES, 161, 120, 53, 14, 0x00010001U, "&Yes", 0},
         {"BUTTON", ID_YES_TO_ALL, 104, 120, 53, 14, 0x00010000U, "Yes to &All", 0},
@@ -483,8 +483,8 @@ typedef enum
 
 /*
  * Once made: its buttons under the headline shown and the box ended under
- * them, in pixels, its top where DS_CENTER put it for the template's height
- * (SHOTSB5: B16's program headline 85 high, buttons at 113, the box 172;
+ * them, in pixels, its top where DS_CENTER put it for the height it was made
+ * with (SHOTSB5: B16's program headline 85 high, buttons at 113, the box 172;
  * B17's read-only one 65, 93, 152).
  */
 static void special_made(const GuiCall *call, uint32_t box, void *context)
@@ -535,7 +535,7 @@ static uint32_t confirm(const OpState *state, op_box_t kind, bool recycle, const
     int16_t cy = 85;
     uint32_t picture = GfxIconDocument;
     bool four = kind == BoxProgram || kind == BoxReadOnly;
-    bool template_1011 = four || kind == BoxFile;
+    bool one_file = four || kind == BoxFile;
 
     char number[12] = "";
     const char *const question = recycle ? CONFIRM_RECYCLE_IT : CONFIRM_DELETE_IT;
@@ -579,7 +579,7 @@ static uint32_t confirm(const OpState *state, op_box_t kind, bool recycle, const
                         : recycle             ? SPECIAL_RECYCLE
                                               : SPECIAL_DELETE;
 
-    if (template_1011) {
+    if (one_file) {
         /*
          * A file's box: the buttons first, the icon, then five headlines of
          * which only the file's own shows, filled (SHOTSB5 B16, B17); the
@@ -601,7 +601,7 @@ static uint32_t confirm(const OpState *state, op_box_t kind, bool recycle, const
         icon_item = count_items;
         items[count_items++] =
             (User32BoxItem) {"STATIC", SPECIAL_ICON, 10, 10, 18, 20, 0x0003U, "", 0};
-        /* One control a statement, in the template's order. */
+        /* One control a statement, in the box's order. */
         /* clang-format off */
         items[count_items++] = (User32BoxItem) {"STATIC", SPECIAL_RECYCLE, 41, 10, 220, 28,
                                                 0x00020080U,
@@ -658,7 +658,7 @@ static uint32_t confirm(const OpState *state, op_box_t kind, bool recycle, const
         .icon = user32_icon_from_system_picture(call, picture, 32),
         .default_id = IDYES,
         .focus_id = IDYES,
-        .handler = template_1011 ? &special_handler : NULL,
+        .handler = one_file ? &special_handler : NULL,
         .context = &headline,
     };
 
