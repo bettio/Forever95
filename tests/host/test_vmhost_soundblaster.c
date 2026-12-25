@@ -614,6 +614,65 @@ static void test_never_told(void)
     host_expect_u32("the card says so", mixer(0x82) & 0x07U, 0x01);
 }
 
+/* A block of 100 again and again, of which so many frames have been played. */
+static void play_again(uint32_t frames)
+{
+    start();
+    fill(200);
+    set_bytes(AGAIN, 200);
+    tell_word(0x48, 99);
+    tell(0x1C);
+    pass(frames);
+}
+
+/*
+ * A reset takes the card's line down, and with it an interrupt that the
+ * program has not been given yet. A block may have ended since the host's last
+ * step, which the card finds out in the very OUT that resets it: a handler
+ * that came then would wait for good for a processor in reset to take a
+ * command, as D4SB's did once in forty runs.
+ */
+static void test_reset(void)
+{
+    play_again(50);
+    ears.due += 100;
+    out(0x226, 1);
+    host_expect("no interrupt inside the reset", !pending());
+    host_expect_u32("where no command is taken", in(0x22C) & 0x80U, 0x80);
+    out(0x226, 0);
+    host_expect_u32("the card answers", in(0x22A), 0xAA);
+    pass(300);
+    host_expect("and nothing comes after it", !pending());
+
+    /* The card's own alone, and nothing where it has none. */
+    play_again(150);
+    pc_raise(&pc, 1);
+    pc_raise(&pc, 7);
+    out(0x226, 1);
+    out(0x226, 0);
+    host_expect_u32("the other lines' still wait", pc.master.irr, (1U << 1) | (1U << 7));
+    out(0x226, 1);
+    out(0x226, 0);
+    host_expect_u32("after a second reset too", pc.master.irr, (1U << 1) | (1U << 7));
+
+    play_again(150);
+    handler_begins();
+    out(0x226, 1);
+    out(0x226, 0);
+    host_expect_u32("one that the program has is in service", pc_in_service(&pc), 1U << LINE);
+    handler_ends();
+    host_expect_u32("until it ends it", pc_in_service(&pc), 0);
+
+    /* No command takes the line down: the halt, the speaker's switch, the last block's. */
+    play_again(150);
+    tell(0xD0);
+    tell(0xD3);
+    tell(0xDA);
+    host_expect("the interrupt still waits", pending());
+    soundblaster_release(&card);
+    host_expect("but the program after this one does not get it", !pending());
+}
+
 static void test_pause(void)
 {
     start();
@@ -942,6 +1001,7 @@ void test_vmhost_soundblaster(void)
     test_one_by_one();
     test_again();
     test_never_told();
+    test_reset();
     test_pause();
     test_new();
     test_short();

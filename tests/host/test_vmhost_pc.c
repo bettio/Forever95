@@ -410,6 +410,24 @@ static void test_ticks_at_once(void)
     host_expect_u32("two", take_ticks(100), 2);
 }
 
+/* A line that goes down takes its request along, but for one that is taken already. */
+static void test_lowered(void)
+{
+    pc_start(&pc, at(0));
+    out(0x21, 0x00);
+    out(0xA1, 0x00);
+    pc_raise(&pc, 5);
+    pc_raise(&pc, 7);
+    pc_raise(&pc, 10);
+    pc_lower(&pc, 10);
+    host_expect_u32("the slave's is gone", pending_vector(), 0x0D);
+    pc_lower(&pc, 5);
+    host_expect_u32("and the master's, no other", pending_vector(), 0x0F);
+    pc_acknowledge(&pc);
+    pc_lower(&pc, 7);
+    host_expect_u32("one in service stays there", pc_in_service(&pc), 1U << 7);
+}
+
 /* A PC's BIOS ends an interrupt that nobody has hooked, and masks its line. */
 static void test_unclaimed(void)
 {
@@ -619,6 +637,7 @@ void test_vmhost_pc(void)
     test_fast_ticks();
     test_kept_ticks();
     test_ticks_at_once();
+    test_lowered();
     test_unclaimed();
     test_whole_ticks();
     test_counts();

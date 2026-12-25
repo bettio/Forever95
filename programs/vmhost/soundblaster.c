@@ -766,9 +766,15 @@ static void take_command(SoundBlaster *card, uint8_t value)
     }
 }
 
-/* Nothing plays and nothing is owed to the program: the processor after a reset. */
+/*
+ * Nothing plays and nothing is owed to the program: the processor after a
+ * reset. The card's line goes down, so that an interrupt which the program has
+ * not been given yet does not reach it in the reset: a block may have ended
+ * since the host's last step, and on a PC its interrupt would have come before.
+ */
 static void reset_processor(SoundBlaster *card)
 {
+    pc_lower(card->pc, card->line);
     card->given = 0;
     card->wanted = 0;
     card->answers_head = 0;

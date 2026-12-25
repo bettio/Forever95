@@ -129,6 +129,12 @@ bool pc_port_out(Pc *pc, uint16_t port, uint8_t value, uint32_t now);
 void pc_raise(Pc *pc, uint8_t irq);
 
 /**
+ * @brief Input @p irq goes down again: a request that no processor has taken
+ *        yet is gone, as at an 8259A
+ */
+void pc_lower(Pc *pc, uint8_t irq);
+
+/**
  * @brief A key's press or release, as a keyboard sends it in scan code set 1:
  *        E0h first for an extended key, the code with bit 7 set for a release
  *

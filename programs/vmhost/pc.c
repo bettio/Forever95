@@ -323,6 +323,15 @@ void pc_raise(Pc *pc, uint8_t irq)
     }
 }
 
+void pc_lower(Pc *pc, uint8_t irq)
+{
+    if (irq < NO_INPUT) {
+        pc->master.irr &= (uint8_t) ~(1U << irq);
+    } else if (irq < 2U * NO_INPUT) {
+        pc->slave.irr &= (uint8_t) ~(1U << (irq - NO_INPUT));
+    }
+}
+
 bool pc_pending(const Pc *pc, uint8_t *vector_out)
 {
     uint8_t master = master_wanted(pc);
