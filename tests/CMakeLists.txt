@@ -21165,6 +21165,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_group_pressed_otherwise PASS"
             "CHECK: gui_group_pressed_deep PASS"
             "CHECK: gui_group_pressed_apart PASS"
+            "CHECK: gui_group_pressed_below PASS"
             "CHECK: thread_frames PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

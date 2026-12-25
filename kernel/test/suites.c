@@ -13404,6 +13404,7 @@ static const StatusCheck gui_group_raise_checks[] = {
     {"gui_group_pressed_otherwise", APP_GUI_GROUP_PRESSED_OTHERWISE},
     {"gui_group_pressed_deep", APP_GUI_GROUP_PRESSED_DEEP},
     {"gui_group_pressed_apart", APP_GUI_GROUP_PRESSED_APART},
+    {"gui_group_pressed_below", APP_GUI_GROUP_PRESSED_BELOW},
 };
 
 #define GUI_GROUP_RAISE_CHECKS_LEN                                                                 \

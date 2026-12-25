@@ -17,3 +17,4 @@ SendMessageA@16
 MessageBeep@4
 GetDC@4
 ReleaseDC@8
+GetWindow@8

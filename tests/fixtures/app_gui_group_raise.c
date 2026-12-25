@@ -19,8 +19,9 @@
  * comes back with the blue one active, or with what the blue one has open
  * once that is disabled too. A press by another button only sounds the beep,
  * which every press does, and so does the left one's where another window of
- * the thread, not topmost, is met before the blue one. It reports through its
- * exit status (ADR-029).
+ * the thread, not topmost, is met before the blue one. A blue one that lies
+ * below the red one comes up all the same. It reports through its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -72,6 +73,7 @@ __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg
                                                    unsigned int wParam, long lParam);
 __declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
 __declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
+__declspec(dllimport) void *__stdcall GetWindow(void *hWnd, unsigned int uCmd);
 __declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
                                                  int cx, int cy, unsigned int uFlags);
 __declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd, unsigned int min,
@@ -104,6 +106,8 @@ __declspec(dllimport) void *__stdcall CreateSolidBrush(unsigned long crColor);
 #define HTERROR_WORD 0xFFFEU
 #define HWND_BOTTOM ((void *) 1)
 #define HWND_TOPMOST ((void *) -1)
+#define HWND_NOTOPMOST ((void *) -2)
+#define GW_HWNDNEXT 2
 #define MB_OK 0U
 #define MB_ICONASTERISK 0x40U
 /* The helper that plays the system's sounds, which this program stands in for (user_startup.h). */
@@ -298,6 +302,17 @@ static int only_beeps(unsigned int button)
            shows(BLUE_X, BLUE_Y, GREEN);
 }
 
+static int lies_below(void *window, void *upper)
+{
+    void *next = GetWindow(upper, GW_HWNDNEXT);
+
+    while (next != 0 && next != window) {
+        next = GetWindow(next, GW_HWNDNEXT);
+    }
+
+    return next != 0;
+}
+
 static unsigned long check_presses(void)
 {
     void *instance = GetModuleHandleA(0);
@@ -348,6 +363,14 @@ static unsigned long check_presses(void)
         if (press_disabled(WM_LBUTTONDOWN) && GetForegroundWindow() == owned && all_back()) {
             checks |= APP_GUI_GROUP_PRESSED_APART;
         }
+    }
+
+    /* The blue one below the red one, as Alt+Esc can leave it, with that window above both. */
+    SetWindowPos(apart, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    SetWindowPos(owned, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    if (covered() && lies_below(owned, owner) && lies_below(owner, apart) &&
+        press_disabled(WM_LBUTTONDOWN) && GetForegroundWindow() == owned && all_back()) {
+        checks |= APP_GUI_GROUP_PRESSED_BELOW;
     }
     DestroyWindow(apart);
 

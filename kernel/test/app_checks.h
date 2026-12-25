@@ -3915,6 +3915,7 @@
 #define APP_GUI_GROUP_PRESSED_OTHERWISE 0x1000
 #define APP_GUI_GROUP_PRESSED_DEEP 0x2000
 #define APP_GUI_GROUP_PRESSED_APART 0x4000
+#define APP_GUI_GROUP_PRESSED_BELOW 0x8000
 
 /* gui.busy_activation: what a busy thread's windows are told of the foreground meanwhile. */
 #define APP_GUI_BUSY_FIRST 0x0001
