@@ -25,3 +25,6 @@ Apache-2.0:
   kernel/win32/user32/listbox.c
   kernel/win32/user32/window_info.c
   kernel/win32/user_startup.S
+
+Elsewhere a comment may name Wine for a single rule, such as which window hears of
+something first: the rule alone was taken, no code.

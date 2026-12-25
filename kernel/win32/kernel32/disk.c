@@ -475,7 +475,7 @@ DWORD WINAPI k32_GetLogicalDriveStringsA(DWORD nBufferLength, char *lpBuffer)
         result = list_size;
     }
 
-    /* Another thread may have taken the memory away since the check, so the copy can still fail. */
+    /* The memory cannot go away after the check, but every copy's answer is looked at. */
     if (copy_size != 0U && !process_copy_out(lpBuffer, list, copy_size)) {
         thread_set_last_error(ERROR_NOACCESS);
         return 0U;

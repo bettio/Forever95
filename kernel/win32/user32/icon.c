@@ -637,11 +637,6 @@ static uint32_t load_bitmap(const GuiCall *call, uint32_t instance, const char *
 }
 
 /*
- * A static control's icon, named by its text: one of its module's icons as
- * LoadIconA finds it, or else a cursor, or else the system's (PROVISIONAL:
- * Wine's order; Q39ODRAW measured only the module's icon).
- */
-/*
  * The picture a static's text names: 0xFF and a number's two bytes, as a
  * template hands them (SHOTSPA2's PA15), or a name, "#n" among them.
  */
@@ -654,7 +649,13 @@ static PeResourceName static_picture_name(const char *text)
     return pe_resource_named(text);
 }
 
-/* From Wine's STATIC_LoadIconA (user32/static.c), changed November 2026. */
+/*
+ * A static control's icon, named by its text: one of its module's icons as
+ * LoadIconA finds it, or else a cursor, or else the system's (PROVISIONAL:
+ * Wine's order; Q39ODRAW measured only the module's icon).
+ *
+ * From Wine's STATIC_LoadIconA (user32/static.c), changed November 2026.
+ */
 uint32_t user32_static_icon(const GuiCall *call, uint32_t instance, const char *text)
 {
     PeResourceName name = static_picture_name(text);

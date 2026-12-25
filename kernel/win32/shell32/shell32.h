@@ -159,7 +159,7 @@ WORD WINAPI sh32_ArrangeWindows(DWORD hwndParent, DWORD wFlags, DWORD lpRect, DW
  */
 bool shell32_tell_shell(uint32_t kind, const void *bytes, uint32_t size);
 
-/* What a file that is not there is told, around its name (92R:26-31, Q92Rnofi). */
+/* The words for a missing file, its name where Windows 95 has it (92R:26-31, Q92Rnofi). */
 #define SHELL32_NOT_FOUND_BEFORE "There is no file '"
 #define SHELL32_NOT_FOUND_AFTER                                                                    \
     "'. Check how its name and its folder are spelt. If they are right, a library it needs may "   \

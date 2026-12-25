@@ -13153,7 +13153,7 @@ if(FOREVER95_GUI)
     # A BUTTON superclassed through GetClassInfoA and CallWindowProcA, pressed,
     # released, dragged off and back by the probe's own mouse_event: every
     # message, state and pixel of the button's edges and caption, held line
-    # for line. In the committed tree, where the System font is Wine's copy,
+    # for line. In the committed tree, where the System font is Wine's,
     # the row through the caption and the count of its ink are left out.
     set(q12butn_skip "\\|mouse\\|")
     if(NOT FOREVER95_WIN95_FONTS)
@@ -13210,7 +13210,7 @@ if(FOREVER95_GUI)
     # on timing, so those messages, the order lines and the per-phase indices
     # are left out on both sides, and so is IsDialogMessageA's answer line,
     # which follows every message alike. In the committed tree, where the
-    # System font is Wine's copy, the rows the buttons' text crosses are left
+    # System font is Wine's, the rows the buttons' text crosses are left
     # out too.
     set(q16edit_skip "\\|mouse\\|" "\\|0118\\|" "\\|idm\\|")
     if(NOT FOREVER95_WIN95_FONTS)
@@ -13589,7 +13589,7 @@ if(FOREVER95_GUI)
     # the dialog was moved partly off the screen and back, which Windows 95
     # sends from inside SetWindowPos and this kernel does not yet (the drops'
     # placement is held); and in the committed tree, whose MS Sans Serif is
-    # Wine's copy, the text rows of the drop-down list's field.
+    # Wine's, the text rows of the drop-down list's field.
     set(q33combo_skip "\\|place\\|[0-9]+\\|[SGDRX]\\|")
     if(NOT FOREVER95_WIN95_FONTS)
         list(APPEND q33combo_skip "\\|px\\|f=cl_(shut|focus)\\|y=([5-9]|1[0-4])\\|")
@@ -13820,7 +13820,7 @@ if(FOREVER95_GUI)
     # characters are and which is at the left edge, held line for line; and
     # which columns have ink, for a letter that the line would cut is not drawn.
     # The pictures' sums are left out, and in the committed tree, whose dialog
-    # font is Wine's copy, the letters' own pixels too.
+    # font is Wine's, the letters' own pixels too.
     set(q97edit_skip "\\|env2?\\|")
     set(q97edit_mask
         "(\\|shot\\|f=Q97E[1-3]\\|)file=[01]\\|crc=0x[0-9A-F]+" "\\1*"
@@ -16591,7 +16591,7 @@ if(FOREVER95_GUI)
     # paint, where this kernel draws the frame at once and erases the parent
     # after), and the repaints LB_SETCURSEL and LB_DELETESTRING make at once
     # after LB_SETITEMHEIGHT, which nothing here explains yet. In the committed
-    # tree, whose System font is Wine's copy, the pixel rows its glyphs cross
+    # tree, whose System font is Wine's, the pixel rows its glyphs cross
     # are left out too; a local build with Windows 95's fonts holds them.
     set(q38lbox_skip
         "\\|env2?\\|"
@@ -16624,7 +16624,7 @@ if(FOREVER95_GUI)
     # static's item). Left out: the paint the window owes after a list box
     # gets its scroll bar while being filled, which Windows 95 left this
     # overlapped window and no dialog (Q28DLG), for no reason found yet; and in
-    # the committed tree, whose System font is Wine's copy, the text statics'
+    # the committed tree, whose System font is Wine's, the text statics'
     # ink, which a local build with Windows 95's fonts holds.
     set(q39odraw_skip
         "\\|env2?\\|"
@@ -16740,9 +16740,9 @@ if(FOREVER95_GUI)
             "\\|ink\\|f=r_lI\\|box=3,4,6,13\\|" "\\|ink\\|f=i_lI\\|box=4,4,11,13\\|"
             "\\|ink\\|f=r_Hg\\|box=3,4,16,15\\|" "\\|ink\\|f=[us]_Hg\\|box=2,4,16,15\\|")
     else()
-        # The committed faces are Wine's copies of Windows 95's System,
-        # Fixedsys, MS Sans Serif 13, 16 and 20, Courier 13 and Small Fonts
-        # 11, with Spleen as Terminal. What Windows 95 answered from a strike
+        # The committed faces are Wine's, drawn to the measures of Windows 95's
+        # System, Fixedsys, MS Sans Serif 13, 16 and 20, Courier 13 and Small
+        # Fonts 11, with Spleen as Terminal. What Windows 95 answered from a strike
         # or a face they lack is left out too: the faces' sizes and families,
         # the requests it answered with one (Terminal, Small Fonts but 11, MS
         # Serif, MS Sans Serif 24, Courier 16 and 20), and the two stock fonts
@@ -16846,7 +16846,7 @@ if(FOREVER95_GUI)
     #   colours a third time before it tells EN_HSCROLL, this box after
     #   (handle).
     # The pixel rows are left out in the committed tree, whose Fixedsys is
-    # Wine's copy, not every letter of which is Windows 95's; with Windows 95's
+    # Wine's, which draws some letters otherwise; with Windows 95's
     # own fonts (a local assets build) they are held but for the corner between
     # the box's bars, where Windows 95 draws a size grip for a box in its
     # sizable parent's corner and this window system does not. The handle's raw

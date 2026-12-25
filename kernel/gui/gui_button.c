@@ -20,20 +20,20 @@ typedef enum
 {
     GuiDirectionAcross,
     GuiDirectionDown
-} GuiDirection;
+} gui_direction_t;
 
 typedef enum
 {
     GuiAlignStart,
     GuiAlignCentre,
     GuiAlignEnd
-} GuiAlign;
+} gui_align_t;
 
-static GuiAlign gui_button_alignment(const GuiButton *button, GuiDirection direction)
+static gui_align_t gui_button_alignment(const GuiButton *button, gui_direction_t direction)
 {
     uint32_t start_bit = GUI_BS_TOP;
     uint32_t end_bit = GUI_BS_BOTTOM;
-    GuiAlign unstyled = GuiAlignCentre;
+    gui_align_t unstyled = GuiAlignCentre;
 
     if (direction == GuiDirectionAcross) {
         start_bit = GUI_BS_LEFT;
@@ -60,7 +60,7 @@ static GuiAlign gui_button_alignment(const GuiButton *button, GuiDirection direc
     return unstyled;
 }
 
-static int32_t gui_aligned_start(GuiAlign align, int32_t low, int32_t high, int32_t length,
+static int32_t gui_aligned_start(gui_align_t align, int32_t low, int32_t high, int32_t length,
                                  int32_t gap)
 {
     int32_t start = 0;
@@ -98,7 +98,7 @@ static RECT gui_rect_inset(RECT rect, int32_t across, int32_t down)
 RECT gui_button_mark(const GuiButton *button)
 {
     RECT client = button->client;
-    GuiAlign down = gui_button_alignment(button, GuiDirectionDown);
+    gui_align_t down = gui_button_alignment(button, GuiDirectionDown);
     int32_t top =
         gui_aligned_start(GuiAlignCentre, client.top, client.bottom, GUI_BUTTON_MARK_SIZE, 0);
 
@@ -148,8 +148,8 @@ RECT gui_button_lines_box(const GuiButton *button)
 
 RECT gui_button_place(const GuiButton *button, int32_t width, int32_t height)
 {
-    GuiAlign across = gui_button_alignment(button, GuiDirectionAcross);
-    GuiAlign down = gui_button_alignment(button, GuiDirectionDown);
+    gui_align_t across = gui_button_alignment(button, GuiDirectionAcross);
+    gui_align_t down = gui_button_alignment(button, GuiDirectionDown);
     RECT box = gui_button_box(button);
 
     if (button->kind == GuiButtonGroup) {
