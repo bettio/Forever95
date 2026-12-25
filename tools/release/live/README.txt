@@ -11,7 +11,9 @@ folder is for trying it in QEMU.
   run-qemu.sh   a PC with no hard disk that boots the CD, in QEMU
                 (qemu-system-i386)
   run-kvm.sh    the same PC with KVM, many times faster where the host has it
-  NOTICES.txt   the licences of what others made in it, which the CD has too
+  LICENSE.txt   Forever95's licence, the GNU Lesser General Public License, which
+                the CD has too
+  NOTICES.txt   the licences of what others made in it, on the CD as well
 
 As it starts
   The CD's menu waits three seconds for a key and then starts Forever95. A

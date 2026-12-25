@@ -1,17 +1,56 @@
+Forever95
+
 Copyright 2026 Davide Bettio <davide@uninstall.it>
 
-SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+SPDX-License-Identifier: LGPL-2.1-or-later
 
-Forever95 is dual licensed. You may use it under the terms of either:
+Forever95 is free software; you can redistribute it and/or modify it under the
+terms of the GNU Lesser General Public License as published by the Free
+Software Foundation; either version 2.1 of the License, or (at your option)
+any later version. One program is an exception: Setup's, F95SETUP.EXE, is under
+version 2.1 of the License alone, because a part of it is.
 
-  - the Apache License, Version 2.0, or
-  - the GNU Lesser General Public License, version 2.1 or (at your
-    option) any later version.
+Forever95 is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR
+A PARTICULAR PURPOSE. See the GNU Lesser General Public License for more
+details.
+
+Single files
+------------
+
+That is the licence of Forever95 as a whole. Each source file says how it may
+be used by itself, on the SPDX-License-Identifier line at its top:
+
+  - most files may also be used under the Apache License, Version 2.0;
+  - a file with functions that follow Wine's is under the LGPL. Those functions
+    are marked "From Wine", and everything else in the file may also be used
+    under the Apache License, Version 2.0;
+  - Setup's Quantum decompressor, programs/setup/cab_quantum.c and its header,
+    follows libmspack's and is under version 2.1 of the LGPL and no other. That
+    is why F95SETUP.EXE, which it is a part of, is too;
+  - Setup's other decompressor, programs/setup/cab_inflate.c, follows zlib's
+    puff and is under zlib's licence;
+  - the files in components/ that follow sDDF's or Microkit's are under the
+    BSD-2-Clause licence;
+  - components/tcpip/netbsd/stack.c and rumpuser_locks.c have functions that
+    follow NetBSD's, under the BSD licences in third_party/netbsd-parts;
+  - programs/vmhost/multiplex.c has three tables of MS-DOS 4.0's, under the MIT
+    licence in third_party/ms-dos;
+  - a file without such a line, a list of exports, a test's script or a picture
+    for example, may be used as most files are: under the LGPL, version 2.1 or
+    later, or under the Apache License, Version 2.0.
+
+What is in third_party/ has its authors' own licences, which each folder names.
+The network process, tcpip.elf, is mostly NetBSD's code from there. Forever95's
+own files in it are among those that may be used under the Apache License, and
+that is how the two go together.
 
 Full texts are in the LICENSES directory:
 
-  LICENSES/Apache-2.0.txt
   LICENSES/LGPL-2.1-or-later.txt
-
-Each source file carries an SPDX-License-Identifier tag recording the
-terms that apply to it.
+  LICENSES/LGPL-2.1-only.txt
+  LICENSES/Apache-2.0.txt
+  LICENSES/BSD-2-Clause.txt
+  LICENSES/BSD-3-Clause.txt
+  LICENSES/MIT.txt
+  LICENSES/Zlib.txt

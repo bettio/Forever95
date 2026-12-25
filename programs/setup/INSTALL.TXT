@@ -106,7 +106,9 @@ Forever95's MS-DOS Prompt, in the Start menu's Programs, runs FreeDOS's
 COMMAND.COM, out of FREECOM.ZIP there, on a PC that has no COMMAND.COM in
 C:\WINDOWS; or Windows 95's, if you have Setup take it.
 
-What others made in Forever95
------------------------------
-NOTICES.TXT on this CD has the licences of the parts of Forever95 that
-others made.
+Licences
+--------
+Forever95 is free software, under the GNU Lesser General Public License:
+LICENSE.TXT on this CD has it. NOTICES.TXT has the licences of the parts
+that others made, GRUB's among them, which starts a PC from this CD. The
+sources of Forever95 and of GRUB are published beside this CD's image.

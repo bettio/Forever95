@@ -12,6 +12,7 @@ program alone, as Forever95 can also start a machine.
   programs/     three programs of ours that use the network
   c.img         a C: with nothing on it but the system sounds, for what the
                 program saves during a run
+  LICENSE.txt   Forever95's licence, the GNU Lesser General Public License
   NOTICES.txt   the licences of what others made in it
 
 Every start is a clean machine: QEMU keeps what the machine writes in a

@@ -37,7 +37,7 @@
 #define ABOUT_SYSTEM "Forever95"
 #define ABOUT_COPYRIGHT "Copyright \xA9 2026 Davide Bettio"
 #define ABOUT_LICENSED "This product is licensed under:"
-#define ABOUT_USER "Apache-2.0 OR LGPL-2.1-or-later"
+#define ABOUT_USER "LGPL-2.1-or-later"
 #define ABOUT_ORGANIZATION ""
 #define ABOUT_MEMORY "Physical Memory Available to Forever95:"
 #define ABOUT_RESOURCES "System Resources:"

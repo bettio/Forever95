@@ -29,9 +29,11 @@ set(FOREVER95_RELEASE_DIR "${CMAKE_BINARY_DIR}/release")
 set(FOREVER95_RELEASE_COMMIT "${CMAKE_BINARY_DIR}/release_commit.txt")
 add_custom_target(releases)
 
-# The licences of the parts of Forever95 that others made (third_party/), which
-# ask to go wherever those go: beside a release's README.txt, and, with DOS's
-# line ends, on a CD that is the release itself.
+# Forever95's licence, and those of the parts that others made (third_party/),
+# which go wherever Forever95 and those parts go: beside a release's README.txt,
+# and, with DOS's line ends, on a CD that is the release itself.
+set(FOREVER95_LICENSE "${CMAKE_BINARY_DIR}/notices/LICENSE.txt")
+set(FOREVER95_LICENSE_ON_CD "${CMAKE_BINARY_DIR}/notices/cd/LICENSE.TXT")
 set(FOREVER95_NOTICES "${CMAKE_BINARY_DIR}/notices/NOTICES.txt")
 set(FOREVER95_NOTICES_ON_CD "${CMAKE_BINARY_DIR}/notices/cd/NOTICES.TXT")
 
@@ -49,6 +51,17 @@ function(forever95_gather_notices)
                 "${CMAKE_SOURCE_DIR}/third_party" "${FOREVER95_NOTICES_ON_CD}" --crlf
         DEPENDS ${words} "${CMAKE_SOURCE_DIR}/tools/notices.py"
         COMMENT "Gathering the licences of what others made"
+        VERBATIM)
+    set(words "${CMAKE_SOURCE_DIR}/LICENSE" "${CMAKE_SOURCE_DIR}/LICENSES/LGPL-2.1-or-later.txt")
+    add_custom_command(
+        OUTPUT "${FOREVER95_LICENSE}" "${FOREVER95_LICENSE_ON_CD}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_BINARY_DIR}/notices/cd"
+        COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/license_text.py" file ${words}
+                "${FOREVER95_LICENSE}"
+        COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tools/license_text.py" file ${words}
+                "${FOREVER95_LICENSE_ON_CD}" --crlf
+        DEPENDS ${words} "${CMAKE_SOURCE_DIR}/tools/license_text.py"
+        COMMENT "Making the licence's file"
         VERBATIM)
 endfunction()
 

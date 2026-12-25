@@ -14,8 +14,10 @@ this folder is for trying it in QEMU.
   machine-empty.img    that PC's hard disk, 512 MB with nothing on it
   machine-freedos.img  another PC's, for --freedos: FreeDOS, its CD driver,
                        nothing of Forever95's
-  NOTICES.txt          the licences of what others made in Forever95, which
-                       the CD has too
+  LICENSE.txt          Forever95's licence, the GNU Lesser General Public
+                       License, which the CD has too
+  NOTICES.txt          the licences of what others made in Forever95, on the
+                       CD as well
 
 Every start is a clean PC. QEMU keeps what the machine writes in a temporary
 file it deletes when it quits, so neither disk image ever changes. A restart
@@ -24,10 +26,11 @@ inside the machine keeps what it wrote: Setup restarts the PC.
 Trying Setup on a PC with nothing on it
   1. ./run-kvm.sh, or ./run-qemu.sh where there is no KVM. The hard disk is
      empty, so the PC starts from the CD.
-  2. Setup's wizard comes up. Next, or Enter, goes from page to page: the hard
-     disk, FreeDOS's components, Windows' programs. With --cd and a Windows 95
-     CD, one more page has what Setup can take from it, all of it checked;
-     Details there chooses single programs, sounds and wallpapers.
+  2. Setup's wizard comes up. Next, or Enter, goes from page to page: the
+     license, the hard disk, FreeDOS's components, Windows' programs. With
+     --cd and a Windows 95 CD, one more page has what Setup can take from it,
+     all of it checked; Details there chooses single programs, sounds and
+     wallpapers.
   3. Setup asks before it formats the disk: Yes, or the Y key. Then it copies
      everything, which takes a few minutes without KVM.
   4. Finish restarts the PC, from its hard disk now: FreeDOS's menu shows for

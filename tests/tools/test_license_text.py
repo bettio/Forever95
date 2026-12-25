@@ -2,9 +2,9 @@
 #
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 
-"""The license as Setup's page has it (tools/license_text.py).
+"""The license as Setup's page and the CDs have it (tools/license_text.py).
 
-  test_license_text.py TOOLS_DIR TEXT
+  test_license_text.py TOOLS_DIR TEXT LICENSE
 """
 
 import os
@@ -14,6 +14,7 @@ import tempfile
 
 TOOL = os.path.join(sys.argv[1], "license_text.py")
 TEXT = sys.argv[2]
+LICENSE = sys.argv[3]
 # Longer than the least width a wrapped line has.
 LONG = "It is a line that goes on for as long as a file of this width allows it"
 
@@ -74,10 +75,22 @@ def check_file(folder):
            and not os.path.exists(f"{output}.none"))
 
 
+def check_ours(folder):
+    output = os.path.join(folder, "ours")
+    expect("the CD's file", make("file", LICENSE, TEXT, output).returncode == 0)
+    made = read(output)
+    expect("the whole license is in it", made.endswith(read(TEXT).rstrip(b"\n") + b"\n"))
+    # A program under other terms than the whole has to be named where the whole's are.
+    before = made[:made.index(read(TEXT).split(b"\n")[0].strip())]
+    expect("and the program that is an exception is named before it",
+           b"F95SETUP.EXE" in before and b"version 2.1" in before)
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder:
         check_page(folder)
         check_file(folder)
+        check_ours(folder)
     for failure in failures:
         print(f"license_text: FAIL: {failure}")
     print("license_text: " + ("FAIL" if failures else "PASS"))

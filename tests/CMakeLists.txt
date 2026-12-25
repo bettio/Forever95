@@ -64,7 +64,7 @@ set(FOREVER95_SCENE_COMBO_SHA256 "d049d32b7ad92f3369b42f302f0ebfc276b37f5867e2b2
 set(FOREVER95_SCENE_OWNER_DRAW_SHA256 "2aaaa93fb390594e002cfd0de573e72fc3d9041c7d356e9785264e1b6004fc11")
 set(FOREVER95_SCENE_TOOL_WINDOW_SHA256 "900a20b24156ea00a5c18a78ff65e03652e5caef4146c8ec42179824b66c4103")
 # ShellAboutA's box over its owner, looked at as a PNG before it was pinned.
-set(FOREVER95_SCENE_ABOUT_BOX_SHA256 "d14c05d0e5fe658eb598d4f54e5319f611ddee632a4dc1ea56489e6cdfa09646")
+set(FOREVER95_SCENE_ABOUT_BOX_SHA256 "e99280d63c17b1e20bb357f768a1a3c68f1d4bdbd97a8acd6ebd3e9b8d606b49")
 set(FOREVER95_SCENE_BROWSE_BOX_SHA256 "6b4438710fb486f347121a00e2092cce5d401dae8269a352b0079ec41ba96eda")
 # A window sized by the size box between its child's bars, looked at as a PNG
 # before it was pinned.
@@ -10324,13 +10324,13 @@ if(FOREVER95_GUI)
             DISK live
             SYSTEM live
             INIT
-            FILES "${FOREVER95_NOTICES_ON_CD}" ${live_freecom}
+            FILES "${FOREVER95_LICENSE_ON_CD}" "${FOREVER95_NOTICES_ON_CD}" ${live_freecom}
             ISO "${FOREVER95_RELEASE_DIR}/live/forever95-live.iso"
             PART_OF release-live)
         forever95_release_files(live
             PROGRAMS "run-qemu.sh=${CMAKE_SOURCE_DIR}/tools/release/live/run-qemu.sh"
                      "run-kvm.sh=${CMAKE_SOURCE_DIR}/tools/release/run-kvm.sh"
-            FILES "NOTICES.txt=${FOREVER95_NOTICES}"
+            FILES "LICENSE.txt=${FOREVER95_LICENSE}" "NOTICES.txt=${FOREVER95_NOTICES}"
             TEXTS "README.txt=${CMAKE_SOURCE_DIR}/tools/release/live/README.txt")
     endif()
 
@@ -11101,7 +11101,8 @@ if(FOREVER95_GUI)
         forever95_release_files(setup
             PROGRAMS "run-qemu.sh=${CMAKE_SOURCE_DIR}/tools/release/setup/run-qemu.sh"
                      "run-kvm.sh=${CMAKE_SOURCE_DIR}/tools/release/run-kvm.sh"
-            FILES "machine-empty.img=${setup_empty_disk}" "NOTICES.txt=${FOREVER95_NOTICES}"
+            FILES "machine-empty.img=${setup_empty_disk}" "LICENSE.txt=${FOREVER95_LICENSE}"
+                  "NOTICES.txt=${FOREVER95_NOTICES}"
             TEXTS "README.txt=${CMAKE_SOURCE_DIR}/tools/release/setup/README.txt")
     else()
         string(CONCAT refused "FreeDOS's packages, or GRUB's image for a CD, are missing: run "
@@ -11168,7 +11169,7 @@ if(FOREVER95_GUI)
                   "programs/ANSWER.EXE=${FOREVER95_ANSWER_PROGRAM}"
                   "programs/FETCH.EXE=${FOREVER95_FETCH_PROGRAM}"
                   "programs/PING.EXE=${FOREVER95_PING_PROGRAM}"
-                  "NOTICES.txt=${FOREVER95_NOTICES}"
+                  "LICENSE.txt=${FOREVER95_LICENSE}" "NOTICES.txt=${FOREVER95_NOTICES}"
             TEXTS "README.txt=${CMAKE_SOURCE_DIR}/tools/release/qemu/README.txt"
             TARGETS forever95.elf)
     endif()
@@ -15562,7 +15563,7 @@ if(FOREVER95_GUI)
             "|f=W62|i=9|st=0x50000080|ex=0x00000004|tx="
             "|f=W62|i=9|st=0x50000080|ex=0x00000004|tx=An operating system for "
             "|i=11|st=0x50000080|ex=0x00000004|tx=User95"
-            "|i=11|st=0x50000080|ex=0x00000004|tx=Apache-2.0 OR LGPL-2.1-o")
+            "|i=11|st=0x50000080|ex=0x00000004|tx=LGPL-2.1-or-later")
         # SHOTS clicks the row that opens the box where it finds Windows 95's
         # words. It says that ours are not them, and the harness types the
         # row's letter then, while SHOTS waits for the box all the same.
@@ -40692,10 +40693,12 @@ set_tests_properties(tools.notices PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "notices: PASS")
 
-# The license as Setup's page has it (tools/license_text.py), every word of it.
+# The license as Setup's page and the CDs have it (tools/license_text.py): every
+# word of it, and first what the license of the whole says.
 add_test(NAME tools.license_text
     COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_license_text.py"
-            "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_SOURCE_DIR}/LICENSES/LGPL-2.1-or-later.txt")
+            "${CMAKE_SOURCE_DIR}/tools" "${CMAKE_SOURCE_DIR}/LICENSES/LGPL-2.1-or-later.txt"
+            "${CMAKE_SOURCE_DIR}/LICENSE")
 set_tests_properties(tools.license_text PROPERTIES
     LABELS "host"
     PASS_REGULAR_EXPRESSION "license_text: PASS")

@@ -68,8 +68,16 @@ another way:
 
 ## License
 
-Apache-2.0 OR LGPL-2.1-or-later; see `LICENSE` and `LICENSES/`. What is in
+Forever95 is under the GNU Lesser General Public License, version 2.1 or later
+(LGPL-2.1-or-later), but for Setup's program, `F95SETUP.EXE`, which is under
+version 2.1 alone. Most of the files may also be used under the Apache License
+2.0: `LICENSE` says which, and the texts are in `LICENSES/`. What is in
 `third_party/` has its authors' own licences, which each folder names.
+
+Forever95 includes software developed by the University of California,
+Berkeley and its contributors, and by the NetBSD Foundation and its
+contributors. `third_party/netbsd/NOTICES.txt` names all the authors of the
+network stack.
 
 Forever95 is an independent project, not made or endorsed by Microsoft. Windows
 and MS-DOS are trademarks of Microsoft.

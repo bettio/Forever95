@@ -40,24 +40,28 @@ import subprocess
 import sys
 
 RELEASES = {
-    "setup": ("forever95-setup.iso", "run-qemu.sh", "run-kvm.sh", "README.txt", "NOTICES.txt"),
-    "qemu": ("run-qemu.sh", "run-kvm.sh", "README.txt", "NOTICES.txt", "c.img",
+    "setup": ("forever95-setup.iso", "run-qemu.sh", "run-kvm.sh", "README.txt", "LICENSE.txt",
+              "NOTICES.txt"),
+    "qemu": ("run-qemu.sh", "run-kvm.sh", "README.txt", "LICENSE.txt", "NOTICES.txt", "c.img",
              "boot/forever95.elf", "boot/MODULES.TXT", "boot/INIT.EXE", "boot/START.LST",
              "boot/C.DSK", "boot/CONSOLE.EXE", "boot/builtin.dll", "boot/fm.elf",
              "boot/rtl8139.elf", "boot/tcpip.elf", "programs/ANSWER.EXE",
              "programs/FETCH.EXE", "programs/PING.EXE"),
-    "live": ("forever95-live.iso", "run-qemu.sh", "run-kvm.sh", "README.txt", "NOTICES.txt"),
+    "live": ("forever95-live.iso", "run-qemu.sh", "run-kvm.sh", "README.txt", "LICENSE.txt",
+             "NOTICES.txt"),
     "preinstalled-assets": ("forever95.iso", "c.img", "run-qemu.sh", "run-kvm.sh", "README.txt"),
 }
 # What a CD that is a release itself has on it: the FM chip's driver (ADR-729), the network
 # (ADR-697), and the licences.
 ON_CD = {
     "live/forever95-live.iso": ("components/fm.elf", "components/rtl8139.elf",
-                                "components/tcpip.elf", "notices/cd/NOTICES.TXT"),
+                                "components/tcpip.elf", "notices/cd/LICENSE.TXT",
+                                "notices/cd/NOTICES.TXT"),
     "preinstalled-assets/forever95.iso": ("components/fm.elf", "components/rtl8139.elf",
                                           "components/tcpip.elf"),
     "setup/forever95-setup.iso": ("components/fm.elf", "components/rtl8139.elf",
-                                  "components/tcpip.elf", "notices/cd/NOTICES.TXT"),
+                                  "components/tcpip.elf", "notices/cd/LICENSE.TXT",
+                                  "notices/cd/NOTICES.TXT"),
 }
 # The releases made with local/'s programs on them, never shared: the only ones
 # that may reach local/.

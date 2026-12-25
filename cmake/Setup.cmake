@@ -299,8 +299,9 @@ endfunction()
 # With TREE its files are in disks/setup/<name>/TREE too, which
 # FOREVER95_SETUP_TREE_<name> names: what a Windows 95 machine carries as a
 # person copies the CD onto C:. RELEASE makes it release/<file>, part of
-# release-setup instead of the default build, with the licences of the parts
-# of Forever95 that others made in \NOTICES.TXT (cmake/Release.cmake).
+# release-setup instead of the default build, with Forever95's licence in
+# \LICENSE.TXT and those of the parts that others made in \NOTICES.TXT
+# (cmake/Release.cmake).
 # setup_cd.py writes neither the CD nor the folder's files where they already
 # hold the same bytes.
 function(forever95_build_setup_cd)
@@ -344,8 +345,9 @@ function(forever95_build_setup_cd)
         set(boot_targets setup_grub_image)
     endif()
     if(CD_RELEASE)
-        list(APPEND file_arguments --at "NOTICES.TXT=${FOREVER95_NOTICES_ON_CD}")
-        list(APPEND files "${FOREVER95_NOTICES_ON_CD}")
+        list(APPEND file_arguments --at "LICENSE.TXT=${FOREVER95_LICENSE_ON_CD}"
+                                   --at "NOTICES.TXT=${FOREVER95_NOTICES_ON_CD}")
+        list(APPEND files "${FOREVER95_LICENSE_ON_CD}" "${FOREVER95_NOTICES_ON_CD}")
     endif()
     set(tree_arguments "")
     if(CD_TREE)

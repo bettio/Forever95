@@ -78,6 +78,6 @@ the PNG of its size; a new one is named in its command, in `tests/CMakeLists.txt
 
 ## Licence
 
-The files here are under Forever95's own licence, Apache-2.0 OR LGPL-2.1-or-later. It covers the
+The files here, as most of Forever95's, are under Apache-2.0 OR LGPL-2.1-or-later. That covers the
 drawings. It gives no right to use the ribbon or the name Forever95 as the mark of something else,
 or to say that something else is Forever95.
