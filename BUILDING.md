@@ -13,8 +13,12 @@ First the host packages, here as Ubuntu names them:
 
 ```sh
 sudo apt install build-essential curl flex bison m4 patch bzip2 xz-utils \
-    cmake ninja-build python3
+    cmake ninja-build python3 clang llvm
 ```
+
+Clang and LLVM's tools build Forever95's Windows programs and the tests', and
+any version from 19 on will do. `clang-format` is needed only for the target
+`format-check`.
 
 Then the toolchain. It is needed once per checkout, needs no root, and takes
 about 40 minutes.
@@ -83,7 +87,7 @@ DOS/32 Advanced DOS Extender technology."
 | `_INS0432._MP` | its 32-bit engine, unpacked from `_inst32i.ex_` | `local/w16/acro3/inst32i/` |
 | `acrobat3.exe` | Acrobat Reader 3.01's self-extracting download (Adobe, 1996) | `local/misc-windows-programs/dl/acrobat3.exe` |
 | what its install left on Windows 95: its files, keys and values listed, its three shortcuts and `ACROREAD.INI` | an exploration run on the reference guest | `local/w16/acro3/m1/` |
-| `C01ML.EXE` and 13 more, listed in `cmake/HistoricalBinaries.cmake` | W95T programs that Visual C++ 2.0 linked with its C runtime, which is Microsoft's. A rebuild differs in its time stamp, so only a copy of the captured files will do | `local/apps/w95t/` |
+| `C01ML.EXE` and 13 more, listed in `cmake/HistoricalBinaries.cmake` | W95T programs that Visual C++ 2.0 linked with its C runtime, which is Microsoft's. A rebuild differs in its time stamp, so only a copy of the captured files will do. Nobody but the project has one, so everywhere else their tests are left out | `local/apps/w95t/` |
 
 The three games also need Windows 95's `MSVCRT40.DLL`. It is given to them
 under the name they import, `MSVCRT.DLL`. Windows 95's own `COMCTL32.DLL`
@@ -365,7 +369,8 @@ DOS's prompt, where `f95` starts Forever95. The tests start Forever95 from both 
 The releases are folders of the tree's `release/`, each something to run and use: `make
 releases` at the repository's root makes them all, `make release-<name>` one (or `cmake --build
 <tree> --target release-<name>`). They are made only from `master`'s tip with nothing
-uncommitted, and the default build makes none of them. `make release-setup` makes
+uncommitted; with `FOREVER95_RELEASE_UNCHECKED=1` in the environment, from any state of the tree,
+a source archive's included. The default build makes none of them. `make release-setup` makes
 `release/setup/`: `forever95-setup.iso`, Forever95's Setup CD; `machine-empty.img`, an empty hard
 disk to install it on, and `machine-freedos.img`, a FreeDOS machine with a CD driver and nothing
 of Forever95's; and `run-qemu.sh` and `run-kvm.sh`, which start the first in QEMU with the CD in
@@ -399,7 +404,24 @@ hard disk. To try it in QEMU, give it a blank disk of your own (`truncate -s 256
 a boot floppy of your own: FreeDOS's (its 1.4 Floppy Edition, `FD14-FloppyEdition.zip`, starts its
 own installer; leave it for a prompt) or a Windows 95 or 98 startup disk.
 
-### 4. Run one
+### 4. Run the tests
+
+```sh
+cmake --preset test-serial && cmake --build --preset test-serial
+ctest --test-dir build-test-serial -j8 --output-on-failure
+cmake --preset test-gui && cmake --build --preset test-gui
+ctest --test-dir build-test-gui -j8 --output-on-failure
+```
+
+The first pair is Forever95 on a serial line, the second the one with windows. Most of the tests
+start it in QEMU, each for a few seconds, and none needs a display, root or KVM. A test whose
+programs are not in `local/` is left out as the tree is configured: without that folder there are
+about 1,000 tests in the first tree and 2,000 in the second, and all of them are to pass. With
+`FOREVER95_SKIP_IDLE=1` in the environment, `ctest -L skips_idle` runs those that mostly wait in a
+quarter of their time. `ctest -N` lists the tests, `-R` takes some by their names, and a test's log
+and its QEMU command are in the tree's `tests/logs/`.
+
+### 5. Run one
 
 ```sh
 qemu-system-i386 -cdrom build-dev-gui/tests/hand.shell.iso \
