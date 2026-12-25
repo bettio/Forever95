@@ -74,10 +74,14 @@ version 2.1 alone. Most of the files may also be used under the Apache License
 2.0: `LICENSE` says which, and the texts are in `LICENSES/`. What is in
 `third_party/` has its authors' own licences, which each folder names.
 
-Forever95 includes software developed by the University of California,
-Berkeley and its contributors, and by the NetBSD Foundation and its
-contributors. `third_party/netbsd/NOTICES.txt` names all the authors of the
-network stack.
+The network stack is NetBSD's. This product includes software developed by the
+University of California, Berkeley and its contributors; at the Information
+Technology Division, US Naval Research Laboratory; by the University of
+California, Lawrence Berkeley Laboratory and its contributors; for the NetBSD
+Project (https://www.NetBSD.org/), by Wasabi Systems, Inc., Christopher G.
+Demetriou, Jonathan Stone and Jason R. Thorpe among others; and by the Alice
+Group, Rolf Grossmann and Emmanuel Dreyfus. `third_party/netbsd/NOTICES.txt`
+has the notices of all its authors.
 
 Forever95 is an independent project, not made or endorsed by Microsoft. Windows
 and MS-DOS are trademarks of Microsoft.
