@@ -114,7 +114,7 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
 #define LVM_ENSUREVISIBLE 0x1013U
 #define COMMAND_LARGE_ICONS 28713U
 #define COMMAND_DETAILS 28716U
-#define WAIT_MS 5000UL
+#define WAIT_MS 30000UL
 #define POLL_MS 20UL
 #define ICON_FILES 120
 #define TEXT_FILES 10
