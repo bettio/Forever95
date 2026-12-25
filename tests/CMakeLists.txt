@@ -25556,6 +25556,36 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A window destroyed between being placed and its turn, by another one
+    # placed with it or by itself as it is maximized: the others are placed.
+    forever95_build_pe_fixture(
+        NAME app_gui_placed_gone
+        SOURCE app_gui_placed_gone.c
+        DEF kernel32_gui.def
+        LIBRARIES user32_placed_gone.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE placed_gone_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.placed_gone
+        ALSO_CPU 486
+        APP "${placed_gone_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.placed_gone"
+            "CHECK: placed_gone_others PASS"
+            "CHECK: placed_gone_clipped PASS"
+            "CHECK: placed_gone_maximized PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Buttons whose styles put their texts at a side, at the top or the
     # bottom, in lines or on the left of a mark, each compared pixel by pixel
     # with a picture the program draws itself.

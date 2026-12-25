@@ -3342,6 +3342,11 @@
 #define APP_SHOWN_ACTIVE 0x0080
 #define APP_SHOWN_HIDDEN 0x0100
 
+/* gui.placed_gone, one bit per way a window goes between being placed and its turn. */
+#define APP_PLACED_GONE_OTHERS 0x0001
+#define APP_PLACED_GONE_CLIPPED 0x0002
+#define APP_PLACED_GONE_MAXIMIZED 0x0004
+
 /* gui.button_looks, one bit per kind of place a button's text or its picture takes. */
 #define APP_LOOKS_ALIGNED 0x0001
 #define APP_LOOKS_IN_LINES 0x0002

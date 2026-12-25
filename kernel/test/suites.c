@@ -420,6 +420,7 @@
 #define GUI_OWNED_POPUPS_SUITE "gui.owned_popups"
 #define GUI_OWNER_CORNERS_SUITE "gui.owner_corners"
 #define GUI_SHOWN_PLACED_SUITE "gui.shown_placed"
+#define GUI_PLACED_GONE_SUITE "gui.placed_gone"
 #define GUI_BUTTON_LOOKS_SUITE "gui.button_looks"
 #define GUI_DISPLAY_SHELL_SUITE "gui.display_shell"
 #define GUI_DRAW_SPEED_SUITE "gui.draw_speed"
@@ -5199,6 +5200,19 @@ static void run_shown_placed_suite(const SuiteContext *context)
 
     run_self_checking_application(context, shown_checks,
                                   sizeof(shown_checks) / sizeof(shown_checks[0]));
+}
+
+/* A window destroyed between being placed and its turn: it is left out, the others are not. */
+static void run_placed_gone_suite(const SuiteContext *context)
+{
+    static const AppCheck gone_checks[] = {
+        {"placed_gone_others", APP_PLACED_GONE_OTHERS},
+        {"placed_gone_clipped", APP_PLACED_GONE_CLIPPED},
+        {"placed_gone_maximized", APP_PLACED_GONE_MAXIMIZED},
+    };
+
+    run_self_checking_application(context, gone_checks,
+                                  sizeof(gone_checks) / sizeof(gone_checks[0]));
 }
 
 /* Buttons compared with pictures of what their styles make of them. */
@@ -16495,6 +16509,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_owner_corners_suite(context);
     } else if (strcmp(name, GUI_SHOWN_PLACED_SUITE) == 0) {
         run_shown_placed_suite(context);
+    } else if (strcmp(name, GUI_PLACED_GONE_SUITE) == 0) {
+        run_placed_gone_suite(context);
     } else if (strcmp(name, GUI_BUTTON_LOOKS_SUITE) == 0) {
         run_button_looks_suite(context);
     } else if (strcmp(name, GUI_DRAW_SPEED_SUITE) == 0) {

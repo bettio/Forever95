@@ -3619,6 +3619,17 @@ static RECT ask_placement(const GuiCall *call, uint32_t hwnd, RECT placed, uint3
                           const RECT *told, uint32_t after)
 {
     GuiWindow *window = user32_window(hwnd);
+
+    /*
+     * It may be gone before its turn: destroyed by a window placed with it,
+     * which was asked first, or by itself, as its caption asked for its title
+     * on the way to being maximized. Its placement is left out, and the others
+     * go on (PROVISIONAL: never measured).
+     */
+    if (window == NULL) {
+        return placed;
+    }
+
     RECT placed_there = as_placed(window, placed);
     WINDOWPOS position;
     uint32_t address = 0;
