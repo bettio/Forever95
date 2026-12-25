@@ -8,4 +8,5 @@ License:   LGPL-2.1-only, see LICENSE in this directory, the notice at the top o
 
 No file of libmspack's is here. programs/setup/cab_quantum.c and cab_quantum.h follow its
 mspack/qtmd.c and mspack/qtm.h. They are part of F95SETUP.EXE, which is therefore under
-version 2.1 of the LGPL alone.
+version 2.1 of the LGPL alone. The encoder in tests/host/test_cab_read.c has the same model,
+and is in no program.

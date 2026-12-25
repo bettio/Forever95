@@ -1,6 +1,6 @@
 Functions of Wine's, by Alexandre Julliard and others, which Forever95 follows in parts of
-its list and edit boxes, scroll bars, edges, regions, grayed text, dialogs, window places
-and exception handling
+its list, combo and edit boxes, scroll bars, edges, regions, grayed text, dialogs, window
+places, the clipboard's viewers, metafiles, a CD's serial number and exception handling
 
 Upstream:  https://gitlab.winehq.org/wine/wine (mirror https://github.com/wine-mirror/wine)
 Version:   wine-11.0 (tag object ce295733f9a67970b7f60d7af201f2ac16441a50,
@@ -15,14 +15,24 @@ with "From Wine's", the name of Wine's function and the file it is in. The autho
 named at the top of each file, which says too that the rest of it may also be used under
 Apache-2.0:
 
+  components/cdfs/iso9660.c
   kernel/gui/gui_edge.c
   kernel/gui/gui_listbox.c
   kernel/gui/gui_rgn.c
   kernel/gui/gui_scrollbar.c
+  kernel/win32/gdi32/metafile.c
+  kernel/win32/user32/clipboard.c
+  kernel/win32/user32/combo.c
+  kernel/win32/user32/controls.c
+  kernel/win32/user32/dialog.c
   kernel/win32/user32/dialog_box.c
+  kernel/win32/user32/dir_list.c
   kernel/win32/user32/draw.c
   kernel/win32/user32/edit.c
+  kernel/win32/user32/icon.c
   kernel/win32/user32/listbox.c
+  kernel/win32/user32/message_box.c
+  kernel/win32/user32/tree.c
   kernel/win32/user32/window_info.c
   kernel/win32/user_startup.S
 

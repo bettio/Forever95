@@ -485,6 +485,11 @@ not kept here: the traces of SHOTSU, SHOTS, NPAD2 and GALLERY hold only each
 window's class, rectangle and a CRC of its pixels. COMCTL32's own pictures, such as
 the standard toolbar images, appear in Q49CCB as CRCs only.
 
+Where a probe read a caption or the Start button back pixel by pixel, Windows 95's
+logo is left out of its trace. Q15NCWIN and Q27KMENU have no rows `y=3` to `y=21` of the
+corners it lies in, Q100LOGO has none of its picture (`px|f=startpx`), and in Q113RGNF
+(`f=ellipse` and `f=moved`) the sixteen columns of the icon are dashes.
+
 The traces of the older probes, Q01CREAT to Q33COMBO, were recorded first on the
 earlier screens, 8 bits a pixel for Q01–Q21 and 16 colours for Q22–Q33, each with
 a taskbar 28 pixels high. They have since been replaced by the second run's, made
