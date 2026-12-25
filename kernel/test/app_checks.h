@@ -2816,6 +2816,7 @@
 #define APP_OWN_FRAME_WHOLE_REFRAMED 0x0080
 #define APP_OWN_FRAME_WHOLE_LATER 0x0100
 #define APP_OWN_FRAME_WHOLE_OPENED 0x0200
+#define APP_OWN_FRAME_PAST 0x0400
 
 /* gui.find_window_ex, one bit per check of FindWindowExA. */
 #define APP_FIND_WINDOW_EX_TOP 0x0001

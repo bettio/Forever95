@@ -294,6 +294,8 @@ static void test_narrow_ellipses(void)
     lay(&varied, "c:\\dir\\file.txt", GUI_DT_PATH_ELLIPSIS | GUI_DT_END_ELLIPSIS | line,
         width_of(&varied, "...\\fi..."), 100);
     host_expect("path and end cut twice", cut_to("...\\fi..."));
+    lay(&varied, "&", GUI_DT_PATH_ELLIPSIS | line, -1, 100);
+    host_expect("path has its dots even for nothing", cut_to("..."));
 }
 
 static void test_ellipses(void)

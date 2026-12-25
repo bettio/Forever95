@@ -157,6 +157,14 @@ static void test_bars(void)
     bars = gui_mdi_bars(CLIENT_WIDTH, CLIENT_HEIGHT, (RECT) {0, 0, 650, 370}, true, false);
     host_expect("nor one made with no vertical bar",
                 bar_is(bars.across, true, 0, 82, 74) && bar_is(bars.down, false, 0, 47, 43));
+
+    /* What GetScrollInfo tells of a client that has no area (PROVISIONAL). */
+    bars = gui_mdi_bars(0, 500, (RECT) {0, 0, 0, 0}, true, true);
+    host_expect("a client without a width and without children has ranges all the same",
+                bar_is(bars.across, false, 0, -1, 0) && bar_is(bars.down, false, 0, 62, 63));
+    bars = gui_mdi_bars(64, -40, (RECT) {-33, 24, 8, 80}, true, true);
+    host_expect("with children the ranges are theirs alone",
+                bar_is(bars.across, false, -5, 1, 6) && bar_is(bars.down, true, 3, 10, -5));
 }
 
 static void test_scrolled(void)
@@ -186,6 +194,19 @@ static void test_scrolled(void)
     host_expect("and back", gui_mdi_scrolled(&bar, GUI_SB_PAGEUP, 0) == -19);
     host_expect("a range that starts below 0 goes to its start",
                 gui_mdi_scrolled(&bar, GUI_SB_TOP, 0) == -100);
+
+    /* A program can send the scroll messages where no bar shows (PROVISIONAL). */
+    bar = (GuiScrollBar) {0};
+    host_expect("with a page of 0 a line goes one unit, a page one unit the other way",
+                gui_mdi_scrolled(&bar, GUI_SB_LINEDOWN, 0) == 1 &&
+                    gui_mdi_scrolled(&bar, GUI_SB_PAGEUP, 0) == 1 &&
+                    gui_mdi_scrolled(&bar, GUI_SB_BOTTOM, 0) == 1 &&
+                    gui_mdi_scrolled(&bar, GUI_SB_PAGEDOWN, 0) == 0);
+    bar = (GuiScrollBar) {.min = 0, .max = 5, .page = 10, .pos = 0};
+    host_expect("a page longer than the range has its last position before the first",
+                gui_mdi_scrolled(&bar, GUI_SB_LINEDOWN, 0) == -4 &&
+                    gui_mdi_scrolled(&bar, GUI_SB_TOP, 0) == -4 &&
+                    gui_mdi_scrolled(&bar, GUI_SB_LINEUP, 0) == 0);
 }
 
 void test_gui_mdi(void)

@@ -150,6 +150,47 @@ static void test_layout(void)
     host_expect("paw: side by side, 189 and 223 wide",
                 same(kids[0].rect, 0, 0, 189, 293) && same(kids[1].rect, 189, 0, 412, 293));
 
+    /* Windows as CW_USEDEFAULT places them, the last one first in the list (PROVISIONAL). */
+    GuiArrangeEntry stairs[3] = {
+        {.rect = {44, 44, 524, 383}},
+        {.rect = {22, 22, 502, 361}},
+        {.rect = {0, 0, 480, 339}},
+    };
+
+    gui_arrange_layout(stairs, 3, (RECT) {0, 0, 640, 452});
+    host_expect("a cascade: one below, two beside each other above it",
+                same(stairs[0].rect, 0, 361, 640, 452) && same(stairs[1].rect, 251, 0, 640, 361) &&
+                    same(stairs[2].rect, 0, 0, 251, 180));
+
+    GuiArrangeEntry pair[2] = {
+        {.rect = {86, 19, 415, 337}},
+        {.rect = {36, 329, 297, 449}},
+    };
+
+    gui_arrange_layout(pair, 2, (RECT) {0, 0, 640, 452});
+    host_expect("two that barely overlap part where they do, one above the other",
+                same(pair[0].rect, 0, 0, 640, 333) && same(pair[1].rect, 0, 333, 640, 452));
+
+    GuiArrangeEntry touching[2] = {
+        {.rect = {0, 0, 1, 1}},
+        {.rect = {1, 1, 2, 2}},
+    };
+
+    gui_arrange_layout(touching, 2, (RECT) {0, 0, 2, 2});
+    host_expect("two that touch at a corner grow down before they grow across",
+                same(touching[0].rect, 0, 0, 1, 2) && same(touching[1].rect, 1, 0, 2, 2));
+
+    GuiArrangeEntry flat[3] = {
+        {.rect = {66, 66, 666, 206}},
+        {.rect = {44, 44, 383, 473}},
+        {.rect = {22, 22, 622, 451}},
+    };
+
+    gui_arrange_layout(flat, 3, (RECT) {0, 0, 800, 572});
+    host_expect("a third with no room between two ends without a height",
+                same(flat[0].rect, 0, 0, 800, 206) && same(flat[1].rect, 0, 206, 800, 572) &&
+                    same(flat[2].rect, 0, 206, 800, 206));
+
     GuiArrangeEntry holder[2] = {
         {.rect = {0, 0, 300, 300}},
         {.rect = {50, 50, 100, 100}},

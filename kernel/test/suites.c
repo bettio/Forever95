@@ -7869,6 +7869,7 @@ static void run_own_frame_checks(const SuiteContext *context)
         {"own_frame_whole_reframed", APP_OWN_FRAME_WHOLE_REFRAMED},
         {"own_frame_whole_later", APP_OWN_FRAME_WHOLE_LATER},
         {"own_frame_whole_opened", APP_OWN_FRAME_WHOLE_OPENED},
+        {"own_frame_past", APP_OWN_FRAME_PAST},
     };
 
     run_self_checking_application(context, frame_checks,

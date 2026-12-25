@@ -26,6 +26,9 @@
  * client again when another thread opens it, minimized by its own, though it
  * is not asked then: the taskbar's buttons open a program's windows so.
  *
+ * Where a client goes on past its window's edge nothing shows: a child out there
+ * is told to draw nothing when the one that lay over it moves away (PROVISIONAL).
+ *
  * It reports what it found in its exit status (ADR-029).
  */
 
@@ -147,6 +150,7 @@ __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
 #define WM_GETTEXT 0x000DU
 #define WM_ERASEBKGND 0x0014U
 #define WM_NCCALCSIZE 0x0083U
+#define WS_CLIPSIBLINGS 0x04000000UL
 #define WM_NCHITTEST 0x0084U
 #define WM_NCPAINT 0x0085U
 #define HTCLIENT 1
@@ -211,6 +215,18 @@ static long __stdcall whole_procedure(void *window, unsigned int message, unsign
     }
     if (message == WM_PAINT) {
         return own_procedure(window, message, wparam, lparam);
+    }
+
+    return DefWindowProcA(window, message, wparam, lparam);
+}
+
+/* A client that goes on 80 pixels past its window's right edge. */
+static long __stdcall past_procedure(void *window, unsigned int message, unsigned int wparam,
+                                     long lparam)
+{
+    if (message == WM_NCCALCSIZE) {
+        ((RECT *) lparam)->right += 80;
+        return 0;
     }
 
     return DefWindowProcA(window, message, wparam, lparam);
@@ -296,6 +312,27 @@ static int opened_by_another(void *window)
     return !IsIconic(window) && client_is(window, 120, 80, 40, 200) && all_blue(window);
 }
 
+/* What a child past its parent's edge is told to draw once the one over it has moved in. */
+static int told_past_edge(void *instance)
+{
+    unsigned long style = WS_CHILD | WS_VISIBLE | WS_CLIPSIBLINGS;
+    void *parent = CreateWindowExA(0, "PastFrame", "", WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN, 300,
+                                   300, 100, 60, 0, 0, instance, 0);
+    void *over = CreateWindowExA(0, "PlainFrame", "", style, 110, 10, 30, 20, parent, (void *) 1,
+                                 instance, 0);
+    void *bare = CreateWindowExA(0, "WholeClient", "", style, 110, 10, 30, 20, parent, (void *) 2,
+                                 instance, 0);
+    int past = client_is(parent, 180, 60, 300, 300) && client_is(bare, 30, 20, 410, 310);
+
+    UpdateWindow(bare);
+    told_to_draw = 0;
+    MoveWindow(over, 10, 10, 30, 20, 1);
+    UpdateWindow(bare);
+    DestroyWindow(parent);
+
+    return past ? told_to_draw : -1;
+}
+
 void mainCRTStartup(void)
 {
     void *instance = GetModuleHandleA(0);
@@ -303,6 +340,7 @@ void mainCRTStartup(void)
     WNDCLASSA own_class = {0};
     WNDCLASSA plain_class = {0};
     WNDCLASSA whole_class = {0};
+    WNDCLASSA past_class = {0};
 
     own_class.lpfnWndProc = own_procedure;
     own_class.hInstance = instance;
@@ -313,8 +351,11 @@ void mainCRTStartup(void)
     whole_class.lpfnWndProc = whole_procedure;
     whole_class.hInstance = instance;
     whole_class.lpszClassName = "WholeClient";
+    past_class.lpfnWndProc = past_procedure;
+    past_class.hInstance = instance;
+    past_class.lpszClassName = "PastFrame";
     if (RegisterClassA(&own_class) == 0 || RegisterClassA(&plain_class) == 0 ||
-        RegisterClassA(&whole_class) == 0) {
+        RegisterClassA(&whole_class) == 0 || RegisterClassA(&past_class) == 0) {
         ExitProcess(APP_CHECKS_STATUS(checks));
     }
 
@@ -425,5 +466,8 @@ void mainCRTStartup(void)
         checks |= APP_OWN_FRAME_WHOLE_LATER;
     }
     DestroyWindow(later);
+    if (told_past_edge(instance) == 0) {
+        checks |= APP_OWN_FRAME_PAST;
+    }
     ExitProcess(APP_CHECKS_STATUS(checks));
 }

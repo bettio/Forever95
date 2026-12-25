@@ -24118,6 +24118,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: own_frame_whole_reframed PASS"
             "CHECK: own_frame_whole_later PASS"
             "CHECK: own_frame_whole_opened PASS"
+            "CHECK: own_frame_past PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
