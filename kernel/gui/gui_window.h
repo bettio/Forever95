@@ -682,7 +682,8 @@ uint32_t gui_window_default_place(GuiWindows *windows);
  * A window that is not topmost stays under every topmost one. A top-level
  * window goes up with the windows it owns above it, and with
  * whatever owns it below it: the whole group comes to the top, as Windows 95
- * activates an owned window and its owner together (Q24FIND).
+ * activates an owned window and its owner together (Q24FIND). An owner that is
+ * not in the stacking order stays out of it.
  */
 void gui_window_raise(GuiWindows *windows, const GuiWindow *window);
 

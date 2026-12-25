@@ -1057,6 +1057,98 @@ static void test_set_parent(void)
                                               gui_window_parent(&windows, p) == m);
 }
 
+/* Whether painting meets these windows in turn, each once, and then ends. */
+static bool painted_in_turn(const GuiWindow *const *expected, uint32_t count)
+{
+    const GuiWindow *window = gui_window_next_in_paint_order(&windows, NULL);
+
+    for (uint32_t index = 0; index < count; index++) {
+        if (window != expected[index]) {
+            return false;
+        }
+        window = gui_window_next_in_paint_order(&windows, window);
+    }
+
+    return window == NULL;
+}
+
+/*
+ * A window that owns others may be made a child since. It has left the
+ * system's order, and neither raising what it owns nor asking what that would
+ * change brings it back: painting would then go round the two families for
+ * ever, or leave some of their windows out.
+ */
+static void test_owner_made_child(void)
+{
+    gui_windows_init(&windows);
+
+    GuiWindow *owner = shown(PID_A, (RECT) {20, 20, 220, 170});
+    GuiWindow *box = shown(PID_A, (RECT) {240, 20, 440, 170});
+    const GuiWindow *const nested[] = {box, owner};
+
+    box->owner_hwnd = owner->hwnd;
+    host_expect("an owner goes into the window it owns",
+                gui_window_set_parent(&windows, owner, box));
+    host_expect("raising that one would change nothing", !gui_window_raise_changes(&windows, box));
+    host_expect("  and asking has changed nothing", painted_in_turn(nested, 2));
+    gui_window_raise(&windows, box);
+    host_expect("  nor has raising it", painted_in_turn(nested, 2));
+
+    gui_windows_init(&windows);
+
+    GuiWindow *frame = shown(PID_A, (RECT) {20, 20, 420, 320});
+
+    owner = shown(PID_A, (RECT) {40, 60, 200, 160});
+    box = shown(PID_A, (RECT) {100, 100, 300, 200});
+
+    const GuiWindow *const frame_first[] = {frame, owner, box};
+    const GuiWindow *const box_first[] = {box, frame, owner};
+
+    box->owner_hwnd = owner->hwnd;
+    host_expect("an owner goes into a third window", gui_window_set_parent(&windows, owner, frame));
+    gui_window_raise(&windows, frame);
+    host_expect("  which goes up with it, and not with what it owns",
+                painted_in_turn(frame_first, 3));
+    host_expect("raising what it owns would change the order",
+                gui_window_raise_changes(&windows, box));
+    host_expect("  and asking has not", painted_in_turn(frame_first, 3));
+    gui_window_raise(&windows, box);
+    host_expect("  and raising it moves it alone", painted_in_turn(box_first, 3));
+    gui_window_raise(&windows, frame);
+    host_expect("  until the third window is raised again", painted_in_turn(frame_first, 3));
+}
+
+/*
+ * The menu's window is out of the order while no menu is open, and may own a
+ * popup made while one was. Raising that popup leaves it out, and asking what
+ * a raise would change, of the popup or of the menu's window itself, leaves
+ * the order as it was: no window comes into it twice.
+ */
+static void test_owner_out_of_order(void)
+{
+    gui_windows_init(&windows);
+
+    GuiWindow *menu = gui_window_create_system(&windows);
+    GuiWindow *box = shown(PID_A, (RECT) {100, 100, 300, 200});
+    GuiWindow *low = shown(PID_A, (RECT) {20, 20, 220, 170});
+    GuiWindow *high = shown(PID_A, (RECT) {240, 20, 440, 170});
+    const GuiWindow *const box_last[] = {high, low, box};
+    const GuiWindow *const box_first[] = {box, high, low};
+
+    box->owner_hwnd = menu->hwnd;
+    host_expect("raising a closed menu's popup would change the order",
+                gui_window_raise_changes(&windows, box));
+    host_expect("  and asking has not", painted_in_turn(box_last, 3));
+    gui_window_raise(&windows, box);
+    host_expect("  and raising it moves it alone",
+                painted_in_turn(box_first, 3) && !gui_window_stacked(&windows, menu));
+
+    host_expect("raising the menu's window would change the order",
+                gui_window_raise_changes(&windows, menu));
+    host_expect("  and asking has not",
+                painted_in_turn(box_first, 3) && !gui_window_stacked(&windows, menu));
+}
+
 /* A field small enough to look at every pixel of it. */
 #define FIELD_WIDTH 64
 #define FIELD_HEIGHT 48
@@ -1200,6 +1292,8 @@ void test_gui_window(void)
     test_frame();
     test_box_sizes();
     test_set_parent();
+    test_owner_made_child();
+    test_owner_out_of_order();
     test_below_at();
     test_shapes();
 }

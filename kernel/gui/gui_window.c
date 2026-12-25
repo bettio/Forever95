@@ -697,13 +697,19 @@ uint32_t gui_window_default_place(GuiWindows *windows)
     return windows->default_placed++;
 }
 
-/* The window at the end of @p window's chain of owners, itself when it has none. */
+/*
+ * The window at the end of @p window's chain of owners, itself when it has
+ * none. An owner out of the stacking order ends the chain below it, for
+ * nothing can go up in an order it is not in: one SetParent has made a child
+ * since, or the menu's window once the menu has closed (PROVISIONAL: neither
+ * was measured).
+ */
 static const GuiWindow *root_owner(GuiWindows *windows, const GuiWindow *window)
 {
     for (uint32_t step = 0; step < GUI_WINDOW_CAPACITY && window->owner_hwnd != 0; step++) {
         const GuiWindow *owner = gui_window_find(windows, window->owner_hwnd);
 
-        if (owner == NULL) {
+        if (owner == NULL || !gui_window_stacked(windows, owner)) {
             break;
         }
         window = owner;
@@ -902,6 +908,8 @@ bool gui_window_raise_changes(GuiWindows *windows, const GuiWindow *window)
     bool changed = memcmp(order, windows->order, order_len) != 0 ||
                    memcmp(children, windows->children, children_len) != 0;
 
+    /* A window that was out of the order, as a closed menu's is, has come into it. */
+    windows->order_len = order_len;
     memcpy(windows->order, order, order_len);
     memcpy(windows->children, children, children_len);
 
