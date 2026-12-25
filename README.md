@@ -33,7 +33,8 @@ from your Windows 95 CD.
 With QEMU, start the live image like this:
 
 ```sh
-qemu-system-i386 -m 128 -cdrom forever95-live.iso -nic user,model=rtl8139
+qemu-system-i386 -m 128 -cdrom forever95-live.iso -nic user,model=rtl8139 \
+    -device sb16
 ```
 
 and Setup like this, on a new disk:
@@ -41,7 +42,7 @@ and Setup like this, on a new disk:
 ```sh
 qemu-img create -f qcow2 forever95.qcow2 512M
 qemu-system-i386 -m 128 -cdrom forever95-setup.iso -hda forever95.qcow2 \
-    -nic user,model=rtl8139
+    -nic user,model=rtl8139 -device sb16
 ```
 
 If your computer has KVM, add `-accel kvm`: it is much faster. You can also use
