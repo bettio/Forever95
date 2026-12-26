@@ -12,8 +12,9 @@
  * their colours and shows a ramp of all 256, the pointer over it, which the
  * suite holds as the screen shows it. With /recolour every colour is changed
  * after that and nothing is drawn or presented: the suite then holds the same
- * bytes in the new colours. It reports what it found in its exit status
- * (ADR-029).
+ * bytes in the new colours. With /child it makes a child window over the ramp,
+ * which paints itself with GDI, and reads the bytes that gives the buffer. It
+ * reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -83,6 +84,10 @@ __declspec(dllimport) int __stdcall GetMessageA(MSG *lpMsg, void *hWnd, unsigned
 __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
 __declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
 __declspec(dllimport) int __stdcall GetDeviceCaps(void *hdc, int nIndex);
+__declspec(dllimport) void *__stdcall CreateSolidBrush(unsigned long color);
+__declspec(dllimport) int __stdcall UpdateWindow(void *hWnd);
+__declspec(dllimport) int __stdcall PatBlt(void *hdc, int x, int y, int w, int h,
+                                           unsigned long rop);
 
 #define EXCLUSIVE_CALL 0xF044UL
 #define MODE_CALL 0xF045UL
@@ -105,7 +110,10 @@ __declspec(dllimport) int __stdcall GetDeviceCaps(void *hdc, int nIndex);
 #define WM_DISPLAYCHANGE 0x007EU
 #define WM_QUERYNEWPALETTE 0x030FU
 #define WS_POPUP 0x80000000UL
+#define WS_CHILD 0x40000000UL
 #define WS_VISIBLE 0x10000000UL
+#define BLACKNESS 0x00000042UL
+#define WHITENESS 0x00FF0062UL
 #define WM_TIMER 0x0113U
 #define IDC_ARROW ((const char *) 32512)
 
@@ -158,7 +166,8 @@ static void make_colours(int second)
     }
 }
 
-static int recolours(void)
+/* Whether the word after the command line's / starts with a letter. */
+static int asked_for(char letter)
 {
     const char *line = GetCommandLineA();
 
@@ -166,7 +175,75 @@ static int recolours(void)
         line++;
     }
 
-    return *line == '/';
+    return *line == '/' && line[1] == letter;
+}
+
+#define CHILD_LEFT 100
+#define CHILD_TOP 60
+#define CHILD_WIDTH 200
+#define CHILD_HEIGHT 40
+#define CHILD_INDEX 77U
+
+static unsigned char ramp_at(unsigned long x, unsigned long y)
+{
+    return (unsigned char) (y < 240 ? x * 2 / 5 : 255 - x * 2 / 5);
+}
+
+/* The buffer's bytes: one index inside the child, or the ramp there too, and the ramp around it. */
+static int child_bytes(const unsigned char *pixels, int shown)
+{
+    for (unsigned long y = 0; y < 480; y++) {
+        for (unsigned long x = 0; x < 640; x++) {
+            int inside = x - CHILD_LEFT < CHILD_WIDTH && y - CHILD_TOP < CHILD_HEIGHT;
+
+            if (pixels[y * 640 + x] != (inside && shown ? CHILD_INDEX : ramp_at(x, y))) {
+                return 0;
+            }
+        }
+    }
+
+    return 1;
+}
+
+/*
+ * GDI draws on the screen, and the buffer is the screen: a child's paint is in
+ * it, in the index of its colour; the program's bytes take its place until the
+ * child draws again; and what the window itself draws is not in it (ADR-850).
+ */
+static int child_drawn(void *instance, void *window, unsigned char *pixels)
+{
+    WNDCLASSA wc = {0};
+    void *child;
+    void *dc;
+    int right;
+
+    wc.lpfnWndProc = (void *) DefWindowProcA;
+    wc.hInstance = instance;
+    wc.hbrBackground = CreateSolidBrush((colours[CHILD_INDEX] >> 16 & 0xFFUL) |
+                                        (colours[CHILD_INDEX] & 0xFF00UL) |
+                                        (colours[CHILD_INDEX] & 0xFFUL) << 16);
+    wc.lpszClassName = "ExclusiveChild";
+    RegisterClassA(&wc);
+    child = CreateWindowExA(0, "ExclusiveChild", "", WS_CHILD | WS_VISIBLE, CHILD_LEFT, CHILD_TOP,
+                            CHILD_WIDTH, CHILD_HEIGHT, window, 0, instance, 0);
+    UpdateWindow(child);
+    right = child != 0 && child_bytes(pixels, 1);
+
+    for (unsigned long y = CHILD_TOP; y < CHILD_TOP + CHILD_HEIGHT; y++) {
+        for (unsigned long x = CHILD_LEFT; x < CHILD_LEFT + CHILD_WIDTH; x++) {
+            pixels[y * 640 + x] = ramp_at(x, y);
+        }
+    }
+    dc = GetDC(window);
+    PatBlt(dc, 0, 0, 640, 480, WHITENESS);
+    ReleaseDC(window, dc);
+    right = right && child_bytes(pixels, 0);
+
+    dc = GetDC(child);
+    PatBlt(dc, 0, 0, CHILD_WIDTH, CHILD_HEIGHT, BLACKNESS);
+    ReleaseDC(child, dc);
+
+    return right && pixels[CHILD_TOP * 640 + CHILD_LEFT] != ramp_at(CHILD_LEFT, CHILD_TOP);
 }
 
 void mainCRTStartup(void)
@@ -216,7 +293,7 @@ void mainCRTStartup(void)
 
         for (unsigned long y = 0; y < 480; y++) {
             for (unsigned long x = 0; x < 640; x++) {
-                pixels[y * 640 + x] = (unsigned char) (y < 240 ? x * 2 / 5 : 255 - x * 2 / 5);
+                pixels[y * 640 + x] = ramp_at(x, y);
             }
         }
         SetCursorPos(400, 220);
@@ -225,7 +302,11 @@ void mainCRTStartup(void)
             private_call(PRESENT_CALL, 0, 0, 0) == DONE) {
             checks |= APP_EXCLIDX_SHOWN;
         }
-        if (recolours()) {
+        if (asked_for('c') &&
+            child_drawn(wc.hInstance, window, pixels)) {
+            checks |= APP_EXCLIDX_CHILD;
+        }
+        if (asked_for('r')) {
             Sleep(80);
             make_colours(1);
             if (private_call(COLOURS_CALL, (unsigned long) colours, 0, 0) != DONE) {

@@ -14,3 +14,4 @@ KillTimer@8
 GetMessageA@16
 DispatchMessageA@4
 DestroyWindow@4
+UpdateWindow@4

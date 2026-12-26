@@ -180,6 +180,15 @@ bool display_buffer_show(uint32_t index, bool whole, int32_t left, int32_t top, 
 void display_buffer_rows(uint32_t index, uint32_t top, uint32_t bottom);
 
 /**
+ * @brief A rectangle of the desktop copied into the shown buffer, as GDI draws on the screen
+ *
+ * Each pixel becomes the byte whose colour is nearest, the lowest of several.
+ * Nothing where the desktop is shown, or a buffer that is not
+ * DISPLAY_FORMAT_INDEX8.
+ */
+void display_buffer_draw(const DisplayRect *rect);
+
+/**
  * @brief The desktop's rectangles drawn over a shown buffer: the windows above
  *        an exclusive program's own (ADR-417)
  *

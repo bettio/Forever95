@@ -1,3 +1,5 @@
 LIBRARY GDI32.dll
 EXPORTS
 GetDeviceCaps@8
+CreateSolidBrush@4
+PatBlt@24

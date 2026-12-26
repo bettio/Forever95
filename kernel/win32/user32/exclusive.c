@@ -443,6 +443,47 @@ static uint32_t windows_above(DisplayRect *rects)
     return count;
 }
 
+/*
+ * Windows 95's GDI draws on the screen, which the exclusive program's front
+ * buffer is: an edit box that is a child of its window shows over its picture,
+ * until the program draws there again. A child's drawing is told by its
+ * bounds, which its frame holds; what the window itself draws stays on the
+ * desktop behind (ADR-850), and so do 16-bit screens' children.
+ */
+void user32_exclusive_child_drawn(const RECT *drawn)
+{
+    if (exclusive.pid == 0 || !exclusive.held || display_shown() == 0 ||
+        exclusive.buffers.format != DISPLAY_FORMAT_INDEX8) {
+        return;
+    }
+
+    GuiWindows *windows = &user32_desktop()->windows;
+    const GuiWindow *own = user32_window(exclusive.hwnd);
+    const GuiWindow *child;
+
+    for (uint32_t depth = 0;
+         own != NULL && (child = gui_window_child_at(windows, own, depth)) != NULL; depth++) {
+        const RECT *frame = &child->window;
+
+        if (!gui_window_shown(windows, child) || drawn->left < frame->left ||
+            drawn->top < frame->top || drawn->right > frame->right ||
+            drawn->bottom > frame->bottom) {
+            continue;
+        }
+
+        GuiRegion region;
+
+        user32_visible(child, *drawn, &region);
+        for (uint32_t i = 0; i < region.count; i++) {
+            DisplayRect rect = {region.rects[i].left, region.rects[i].top, region.rects[i].right,
+                                region.rects[i].bottom};
+
+            display_buffer_draw(&rect);
+        }
+        return;
+    }
+}
+
 void user32_exclusive_overlay(const RECT *drawn)
 {
     if (exclusive.pid == 0 || !exclusive.held || display_shown() == 0) {

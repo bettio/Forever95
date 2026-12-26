@@ -24816,6 +24816,33 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A child window of the exclusive one, painted by GDI on the 256-colour buffer.
+    forever95_add_qemu_test(
+        NAME gui.exclusive_child
+        APP "${gui_exclusive_index_fixture}"
+        ARGS "/child"
+        SCREENDUMP 65ca51bfde980f8a390e04ee9c355b0b5b1aa760ce82fef01a354d1260e6331e
+        LABELS "gui;gfx;win32"
+        TIMEOUT 60
+        EXPECT
+            "TEST_BEGIN: gui.exclusive_child"
+            "GUI_FRAME_READY: scene=exclusive_child"
+            "CHECK: excl_index_refused PASS"
+            "CHECK: excl_index_mode PASS"
+            "CHECK: excl_index_buffers PASS"
+            "CHECK: excl_index_shown PASS"
+            "CHECK: excl_index_back PASS"
+            "CHECK: excl_index_caps PASS"
+            "CHECK: excl_index_asked PASS"
+            "CHECK: excl_index_child PASS"
+            "CHECK: frame_captured PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # ADR-417: a box of the program's own over its exclusive screen, drawn over
     # its buffer as Windows 95's GDI draws it on the screen, the screen still
     # the program's after it.

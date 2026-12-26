@@ -348,6 +348,7 @@ void user32_draw_end(void)
         invert_outline(surface);
     }
     outline_hidden_for_drawing = false;
+    user32_exclusive_child_drawn(&drawing_bounds);
     if (hidden_for_drawing && surface != NULL) {
         cursor_show(&state->cursor, surface, state->pointer.x, state->pointer.y);
     }

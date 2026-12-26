@@ -944,6 +944,74 @@ void display_buffer_rows(uint32_t index, uint32_t top, uint32_t bottom)
     buffer_damage(0, (int32_t) top, (int32_t) served.buffers.width, (int32_t) bottom);
 }
 
+static uint8_t nearest_index(uint32_t xrgb)
+{
+    uint32_t best = 0;
+    uint32_t best_distance = UINT32_MAX;
+
+    for (uint32_t index = 0; index < DISPLAY_BUFFER_COLOURS && best_distance != 0; index++) {
+        uint32_t distance = 0;
+
+        for (uint32_t shift = 0; shift < 24U; shift += 8U) {
+            int32_t apart = (int32_t) (xrgb >> shift & 0xFFU) -
+                            (int32_t) (served.colours[index] >> shift & 0xFFU);
+
+            distance += (uint32_t) (apart * apart);
+        }
+        if (distance < best_distance) {
+            best_distance = distance;
+            best = index;
+        }
+    }
+
+    return (uint8_t) best;
+}
+
+void display_buffer_draw(const DisplayRect *rect)
+{
+    const GfxSurface *desktop = display_desktop();
+    const DisplayBuffers *buffers = &served.buffers;
+
+    if (!served.in_use || served.shown == 0 || desktop == NULL || !desktop->plain ||
+        buffers->format != DISPLAY_FORMAT_INDEX8) {
+        return;
+    }
+
+    uint32_t left = rect->left > 0 ? (uint32_t) rect->left : 0;
+    uint32_t top = rect->top > 0 ? (uint32_t) rect->top : 0;
+    uint32_t right = rect->right > 0 ? (uint32_t) rect->right : 0;
+    uint32_t bottom = rect->bottom > 0 ? (uint32_t) rect->bottom : 0;
+
+    right = right < buffers->width ? right : buffers->width;
+    right = right < desktop->width ? right : desktop->width;
+    bottom = bottom < buffers->height ? bottom : buffers->height;
+    bottom = bottom < desktop->height ? bottom : desktop->height;
+    if (left >= right || top >= bottom) {
+        return;
+    }
+
+    /* A window is mostly runs of one colour, so each run is looked up once. */
+    uint32_t looked_up = 0;
+    uint8_t index = nearest_index(looked_up);
+    uint8_t *pixels = phys_to_virt(buffers->frames[served.shown - 1U].base);
+
+    for (uint32_t y = top; y < bottom; y++) {
+        const uint32_t *from = (const uint32_t *) (desktop->pixels + y * desktop->pitch);
+        uint8_t *to = pixels + y * buffers->pitch;
+
+        for (uint32_t x = left; x < right; x++) {
+            uint32_t xrgb = from[x] & 0x00FFFFFFU;
+
+            if (xrgb != looked_up) {
+                looked_up = xrgb;
+                index = nearest_index(xrgb);
+            }
+            to[x] = index;
+        }
+    }
+    buffer_damage((int32_t) left, (int32_t) top, (int32_t) right, (int32_t) bottom);
+}
+
 void display_colours_set(const uint32_t *xrgb)
 {
     memcpy(served.colours, xrgb, sizeof(served.colours));
