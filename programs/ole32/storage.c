@@ -14,10 +14,12 @@
  * memory; no docfile bytes are written to the lock bytes, as nobody here
  * reads them. Lock bytes of ours keep the tree, so a storage opened on them
  * again finds it; on lock bytes of anyone else's the tree lasts as long as
- * its storages do. Every storage is direct: Commit and Revert do nothing.
+ * its storages do. So does that of a docfile made without a name or lock
+ * bytes. Every storage is direct: Commit and Revert do nothing.
  * Names are compared ignoring the case of A to Z (PROVISIONAL).
  */
 
+#include "dll_stub.h"
 #include "ole32.h"
 
 /* 31 characters and the NUL. */
@@ -278,6 +280,7 @@ static const Ole32StreamOwner stream_owner = {
 
 static const IStorageVtbl storage_methods;
 
+/* The mode Stat tells is what it was opened for, not how it was made (Q100OLE, Q119OLE). */
 static IStorage *storage_new(Element *element, DWORD mode, ILockBytes *lock_bytes)
 {
     Storage *storage = allocate(sizeof(Storage));
@@ -288,7 +291,7 @@ static IStorage *storage_new(Element *element, DWORD mode, ILockBytes *lock_byte
     storage->storage.lpVtbl = &storage_methods;
     storage->references = 1;
     storage->element = element;
-    storage->mode = mode;
+    storage->mode = mode & ~(STGM_CREATE | STGM_DELETEONRELEASE);
     storage->lock_bytes = lock_bytes;
     element_hold(element);
     if (lock_bytes != 0) {
@@ -918,6 +921,44 @@ HRESULT WINAPI StgCreateDocfileOnILockBytes(ILockBytes *plkbyt, DWORD grfMode, D
     ours = ole32_lock_bytes_keep_tree(plkbyt, root, drop_tree);
     if (!ours) {
         element_drop(root);
+    }
+
+    return S_OK;
+}
+
+/*
+ * One with no name that goes with its last storage is how a program passes data
+ * on within itself: a tree in memory does. STAND-IN until docfiles are written
+ * to disk: on Windows 95 it is a file in the temporary folder for as long, and
+ * Stat gives its path (Q119OLE docfile). One that is to stay is refused as one
+ * with a name is, for nobody would find it.
+ */
+HRESULT WINAPI StgCreateDocfile(const OLECHAR *pwcsName, DWORD grfMode, DWORD reserved,
+                                IStorage **ppstgOpen)
+{
+    static unsigned char said;
+    Element *root;
+
+    (void) reserved;
+    if (ppstgOpen == 0) {
+        return STG_E_INVALIDPOINTER;
+    }
+    *ppstgOpen = 0;
+    if ((grfMode & (STGM_WRITE | STGM_READWRITE)) == 0) {
+        return STG_E_INVALIDFLAG;
+    }
+    if (pwcsName != 0 || (grfMode & STGM_DELETEONRELEASE) == 0) {
+        dll_stub_said("OLE32!StgCreateDocfile", &said);
+        return E_NOTIMPL;
+    }
+    root = element_new(STGTY_STORAGE, 0);
+    if (root == 0) {
+        return STG_E_INSUFFICIENTMEMORY;
+    }
+    *ppstgOpen = storage_new(root, grfMode, 0);
+    if (*ppstgOpen == 0) {
+        release_memory(root);
+        return STG_E_INSUFFICIENTMEMORY;
     }
 
     return S_OK;

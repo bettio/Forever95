@@ -18240,7 +18240,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # streams and a storage in one, names in any case and refused ones,
     # enumerated, renamed, copied, moved and destroyed while open; the class,
     # user type and convert flag OLE keeps in a storage; the tree found again
-    # on the same lock bytes.
+    # on the same lock bytes; a docfile with no name, as some programs
+    # make one for a picture.
     forever95_add_qemu_test(
         NAME ole.storage
         APP "${FOREVER95_APP_OLE_STORAGE_FIXTURE}"
@@ -18258,6 +18259,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: storage_copied PASS"
             "CHECK: storage_moved PASS"
             "CHECK: storage_reopened PASS"
+            "CHECK: storage_temporary PASS"
+            "CHECK: storage_temporary_refused PASS"
             "TEST_RESULT: PASS"
         REJECT
             "PE_ERROR:"

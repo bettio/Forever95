@@ -57,7 +57,6 @@
     X(OleSaveToStream, 2, E_NOTIMPL)                                                               \
     X(OleSetMenuDescriptor, 5, E_NOTIMPL)                                                          \
     X(OleTranslateAccelerator, 3, E_NOTIMPL)                                                       \
-    X(StgCreateDocfile, 4, E_NOTIMPL)                                                              \
     X(StgIsStorageFile, 1, E_NOTIMPL)                                                              \
     X(StgOpenStorage, 6, E_NOTIMPL)                                                                \
     X(StgSetTimes, 4, E_NOTIMPL)

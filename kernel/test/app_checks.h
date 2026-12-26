@@ -364,6 +364,8 @@
 #define APP_OLE_STORAGE_COPIED 0x0080
 #define APP_OLE_STORAGE_MOVED 0x0100
 #define APP_OLE_STORAGE_REOPENED 0x0200
+#define APP_OLE_STORAGE_TEMPORARY 0x0400
+#define APP_OLE_STORAGE_TEMPORARY_REFUSED 0x0800
 
 /* ole.clipboard (ADR-251): the first program sets OLE's clipboard, the second reads it. */
 #define APP_OLE_CLIPF_SET 0x0001

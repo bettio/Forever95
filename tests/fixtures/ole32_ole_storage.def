@@ -2,6 +2,7 @@ LIBRARY OLE32.DLL
 EXPORTS
 CreateILockBytesOnHGlobal@12
 CreateStreamOnHGlobal@12
+StgCreateDocfile@16
 StgCreateDocfileOnILockBytes@16
 StgOpenStorageOnILockBytes@24
 StgIsStorageILockBytes@4

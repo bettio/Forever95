@@ -4140,6 +4140,8 @@ static void run_ole_storage_checks(const SuiteContext *context)
         {"storage_copied", APP_OLE_STORAGE_COPIED},
         {"storage_moved", APP_OLE_STORAGE_MOVED},
         {"storage_reopened", APP_OLE_STORAGE_REOPENED},
+        {"storage_temporary", APP_OLE_STORAGE_TEMPORARY},
+        {"storage_temporary_refused", APP_OLE_STORAGE_TEMPORARY_REFUSED},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));

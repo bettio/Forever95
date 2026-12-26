@@ -11,8 +11,9 @@
  * storage on lock bytes with streams and a storage in it, names in any case
  * and refused ones, its elements enumerated, renamed, copied to another
  * storage, moved and destroyed while open; the class, user type and convert
- * flag OLE keeps in a storage; and the tree found again on the same lock
- * bytes. It reports through its exit status (ADR-029).
+ * flag OLE keeps in a storage; the tree found again on the same lock bytes;
+ * and a docfile with no name, which goes with its storage. It reports through
+ * its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -25,6 +26,9 @@ __declspec(dllimport) long __stdcall CreateILockBytesOnHGlobal(void *hGlobal, in
                                                                ILockBytes **pplkbyt);
 __declspec(dllimport) long __stdcall CreateStreamOnHGlobal(void *hGlobal, int fDeleteOnRelease,
                                                            IStream **ppstm);
+__declspec(dllimport) long __stdcall StgCreateDocfile(const OLECHAR *pwcsName,
+                                                      unsigned long grfMode, unsigned long reserved,
+                                                      IStorage **ppstgOpen);
 __declspec(dllimport) long __stdcall StgCreateDocfileOnILockBytes(ILockBytes *plkbyt,
                                                                   unsigned long grfMode,
                                                                   unsigned long reserved,
@@ -251,6 +255,40 @@ static void copy_checks(IStorage *root)
     }
 }
 
+/* What Stat says of an open root: a storage of no size, in the mode it was opened for. */
+static int root_is(IStorage *root, unsigned long mode)
+{
+    STATSTG stat;
+
+    return root->lpVtbl->Stat(root, &stat, STATFLAG_NONAME) == S_OK && stat.type == STGTY_STORAGE &&
+           stat.cbSize == 0 && stat.grfMode == mode;
+}
+
+static void temporary_checks(void)
+{
+    const unsigned long open_mode = STGM_READWRITE | STGM_SHARE_EXCLUSIVE;
+    IStorage *direct = 0;
+    IStorage *transacted = 0;
+    IStorage *refused = (IStorage *) &checks;
+
+    if (StgCreateDocfile(0, STGM_DELETEONRELEASE | open_mode, 0, &direct) == S_OK &&
+        StgCreateDocfile(0, STGM_DELETEONRELEASE | STGM_TRANSACTED | open_mode, 0, &transacted) ==
+            S_OK &&
+        root_is(direct, open_mode) && root_is(transacted, STGM_TRANSACTED | open_mode) &&
+        put_stream(direct, data, "direct", 6) && put_stream(transacted, data, "other", 5) &&
+        direct->lpVtbl->Commit(direct, 0) == S_OK &&
+        transacted->lpVtbl->Commit(transacted, 0) == S_OK &&
+        has_stream(direct, data, "direct", 6) && has_stream(transacted, data, "other", 5) &&
+        direct->lpVtbl->Release(direct) == 0 && transacted->lpVtbl->Release(transacted) == 0) {
+        checks |= APP_OLE_STORAGE_TEMPORARY;
+    }
+    if (StgCreateDocfile(0, STGM_READ | STGM_SHARE_EXCLUSIVE, 0, &refused) == STG_E_INVALIDFLAG &&
+        refused == 0 &&
+        StgCreateDocfile(0, STGM_DELETEONRELEASE | open_mode, 0, 0) == STG_E_INVALIDPOINTER) {
+        checks |= APP_OLE_STORAGE_TEMPORARY_REFUSED;
+    }
+}
+
 void mainCRTStartup(void)
 {
     ILockBytes *bytes = 0;
@@ -261,7 +299,8 @@ void mainCRTStartup(void)
 
     if (CreateILockBytesOnHGlobal(0, 1, &bytes) != S_OK || StgIsStorageILockBytes(bytes) != S_FALSE ||
         StgCreateDocfileOnILockBytes(bytes, MODE, 0, &root) != S_OK ||
-        StgIsStorageILockBytes(bytes) != S_OK) {
+        StgIsStorageILockBytes(bytes) != S_OK ||
+        !root_is(root, STGM_READWRITE | STGM_SHARE_EXCLUSIVE)) {
         ExitProcess(APP_CHECKS_STATUS(checks));
     }
     tree_checks(root);
@@ -286,6 +325,7 @@ void mainCRTStartup(void)
         (void) empty->lpVtbl->Release(empty);
     }
     (void) bytes->lpVtbl->Release(bytes);
+    temporary_checks();
 
     ExitProcess(APP_CHECKS_STATUS(checks));
 }
