@@ -66,6 +66,9 @@ static void test_kinds(void)
     host_expect_u32("emulation blits", emulation[DDRAW_CAPS_WORD_CAPS] & 0x00000040U, 0x40);
     host_expect_u32("emulation fills", emulation[DDRAW_CAPS_WORD_CAPS] & 0x04000000U, 0x04000000U);
     host_expect_u32("source keys", emulation[DDRAW_CAPS_WORD_CKEY_CAPS] & 0x00000200U, 0x200);
+    host_expect_u32("palettes", emulation[DDRAW_CAPS_WORD_CAPS] & 0x00008000U, 0x8000);
+    host_expect_u32("of 4 and of 8 bits", emulation[DDRAW_CAPS_WORD_PAL_CAPS], 0x45);
+    host_expect_u32("none the driver's", driver[DDRAW_CAPS_WORD_PAL_CAPS], 0);
     host_expect_u32("driver's surfaces in video memory",
                     driver[DDRAW_CAPS_WORD_SURFACE_CAPS] & 0x4800U, 0x4000U);
     host_expect_u32("emulation's in system memory",

@@ -8,13 +8,15 @@
 
 /*
  * A DirectDraw mode is shown by the display server: 32 bits as the desktop
- * is, 16 bits converted while presenting. No 8-bit mode is listed, as there
- * are no palettes; which modes and in what order DirectX 3 lists them is
- * PROVISIONAL until Q106DDRW's mode list.
+ * is, 16 and 8 bits converted while presenting. DirectX lists each size at 8
+ * bits and then at 16 (Q106DDRW, with DirectX 6), and its card's 24-bit modes,
+ * which ours has not, after all of them; ours, of 32 bits, follow their size.
  */
-static const uint32_t depths[] = {16, 32};
+static const uint32_t depths[] = {8, 16, 32};
 
 #define DEPTHS_COUNT (sizeof(depths) / sizeof(depths[0]))
+
+_Static_assert(DEPTHS_COUNT == DDRAW_MODES_DEPTHS, "a full list has room for each depth");
 
 static bool listed_before(const uint32_t *widths, const uint32_t *heights, uint32_t index)
 {

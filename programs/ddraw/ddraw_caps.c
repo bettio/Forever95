@@ -9,6 +9,7 @@
 /* DDCAPS's flags as DirectX 3 numbers them. */
 #define CAPS_BLT 0x00000040U
 #define CAPS_BLTSTRETCH 0x00000200U
+#define CAPS_PALETTE 0x00008000U
 #define CAPS_READSCANLINE 0x00020000U
 #define CAPS_COLORKEY 0x00400000U
 #define CAPS_BLTCOLORFILL 0x04000000U
@@ -16,6 +17,9 @@
 #define CAPS_CANBLTSYSMEM 0x80000000U
 #define CAPS2_CERTIFIED 0x00000001U
 #define CKEY_SRCBLT 0x00000200U
+#define PALETTE_4BIT 0x00000001U
+#define PALETTE_8BIT 0x00000004U
+#define PALETTE_ALLOW256 0x00000040U
 #define CKEY_SRCBLTCLRSPACE 0x00000400U
 #define FX_BLTSHRINKX 0x00000400U
 #define FX_BLTSHRINKY 0x00001000U
@@ -53,8 +57,8 @@ static void set_word(uint32_t *words, uint32_t count, uint32_t index, uint32_t v
 /*
  * The driver answers as a card with no blitter of its own: bank-switched,
  * its scan line readable, so every blit is DirectDraw's emulation, whose
- * caps say what ours does: fills, copies, stretches and source keys, from
- * system memory too. PROVISIONAL until Q106DDRW's DirectX 3 trace, which
+ * caps say what ours does: fills, copies, stretches, source keys and
+ * palettes, from system memory too. PROVISIONAL until Q106DDRW's DirectX 3 trace, which
  * prints every word of both.
  */
 void ddraw_caps_fill(ddraw_caps_kind_t kind, uint32_t size, uint32_t video_total,
@@ -78,7 +82,10 @@ void ddraw_caps_fill(ddraw_caps_kind_t kind, uint32_t size, uint32_t video_total
         return;
     }
     set_word(words, count, DDRAW_CAPS_WORD_CAPS,
-             CAPS_BLT | CAPS_BLTSTRETCH | CAPS_COLORKEY | CAPS_BLTCOLORFILL | CAPS_CANBLTSYSMEM);
+             CAPS_BLT | CAPS_BLTSTRETCH | CAPS_PALETTE | CAPS_COLORKEY | CAPS_BLTCOLORFILL |
+                 CAPS_CANBLTSYSMEM);
+    set_word(words, count, DDRAW_CAPS_WORD_PAL_CAPS,
+             PALETTE_4BIT | PALETTE_8BIT | PALETTE_ALLOW256);
     set_word(words, count, DDRAW_CAPS_WORD_CKEY_CAPS, CKEY_SRCBLT | CKEY_SRCBLTCLRSPACE);
     set_word(words, count, DDRAW_CAPS_WORD_FX_CAPS,
              FX_BLTSHRINKX | FX_BLTSHRINKY | FX_BLTSTRETCHX | FX_BLTSTRETCHY);

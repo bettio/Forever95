@@ -6,7 +6,7 @@
 
 /*
  * DirectDraw's mode list: each of the display's sizes once, in its order, at
- * 16 and 32 bits; a full list cut where it is full; and the filters.
+ * 8, 16 and 32 bits; a full list cut where it is full; and the filters.
  */
 
 #include "host_test.h"
@@ -20,25 +20,26 @@ static void test_list(void)
     DdrawMode modes[DDRAW_MODES_MAX];
     uint32_t count = ddraw_modes_list(widths, heights, 5, modes, DDRAW_MODES_MAX);
 
-    host_expect_u32("three sizes, two depths", count, 6);
+    host_expect_u32("three sizes, three depths", count, 9);
     host_expect_u32("first width", modes[0].width, 640);
-    host_expect_u32("first depth", modes[0].bits, 16);
-    host_expect_u32("then 32", modes[1].bits, 32);
-    host_expect_u32("same size", modes[1].height, 480);
-    host_expect_u32("then 800", modes[2].width, 800);
-    host_expect_u32("then 1024", modes[4].width, 1024);
-    host_expect_u32("1024 tall", modes[5].height, 768);
-    host_expect_u32("refresh", modes[5].refresh, 0);
+    host_expect_u32("first depth", modes[0].bits, 8);
+    host_expect_u32("then 16", modes[1].bits, 16);
+    host_expect_u32("then 32", modes[2].bits, 32);
+    host_expect_u32("same size", modes[2].height, 480);
+    host_expect_u32("then 800", modes[3].width, 800);
+    host_expect_u32("then 1024", modes[6].width, 1024);
+    host_expect_u32("1024 tall", modes[8].height, 768);
+    host_expect_u32("refresh", modes[8].refresh, 0);
 }
 
 static void test_full(void)
 {
     static const uint32_t widths[] = {640, 800};
     static const uint32_t heights[] = {480, 600};
-    DdrawMode modes[3];
+    DdrawMode modes[4];
 
-    host_expect_u32("cut where full", ddraw_modes_list(widths, heights, 2, modes, 3), 3);
-    host_expect_u32("the last one in", modes[2].width, 800);
+    host_expect_u32("cut where full", ddraw_modes_list(widths, heights, 2, modes, 4), 4);
+    host_expect_u32("the last one in", modes[3].width, 800);
     host_expect_u32("nothing", ddraw_modes_list(widths, heights, 0, modes, 3), 0);
 }
 

@@ -8,7 +8,7 @@
  * ddraw.display: what our DDRAW.DLL's object says about the display
  * (ADR-482, ADR-483), over the display driver on QEMU's standard card: its
  * caps at DirectX 3's and DirectX 5's sizes, the video memory, the display's
- * mode, the modes it offers (each size USER32 lists, at 16 and 32 bits), and
+ * mode, the modes it offers (each size USER32 lists, at 8, 16 and 32 bits), and
  * the cooperative levels, exclusive mode one object's at a time.
  */
 
@@ -29,6 +29,7 @@ __declspec(dllimport) BOOL WINAPI EnumDisplaySettingsA(const char *lpszDeviceNam
 #define WORD_CAPS2 2U
 #define WORD_CKEY_CAPS 3U
 #define WORD_FX_CAPS 4U
+#define WORD_PAL_CAPS 6U
 #define WORD_VIDEO_TOTAL 15U
 #define WORD_VIDEO_FREE 16U
 #define WORD_SURFACE_CAPS 33U
@@ -51,7 +52,7 @@ __declspec(dllimport) BOOL WINAPI EnumDisplaySettingsA(const char *lpszDeviceNam
 #define DEVMODE_WIDTH_AT 108U
 #define DEVMODE_HEIGHT_AT 112U
 #define SIZES_MAX 32U
-#define MODES_MAX 64U
+#define MODES_MAX 96U
 
 static const GUID iid_second = DDRAW_IID_IDIRECTDRAW2;
 
@@ -116,15 +117,16 @@ static int driver_caps_are(const DWORD *words, DWORD end)
 
 static int emulation_caps_are(const DWORD *words, DWORD end)
 {
-    static const DWORD named[] = {WORD_CAPS, WORD_CKEY_CAPS, WORD_FX_CAPS, WORD_SURFACE_CAPS};
+    static const DWORD named[] = {WORD_CAPS, WORD_CKEY_CAPS, WORD_FX_CAPS, WORD_PAL_CAPS,
+                                  WORD_SURFACE_CAPS};
     static const DWORD values[] = {
-        DDCAPS_BLT | DDCAPS_BLTSTRETCH | DDCAPS_COLORKEY | DDCAPS_BLTCOLORFILL |
-            DDCAPS_CANBLTSYSMEM,
+        DDCAPS_BLT | DDCAPS_BLTSTRETCH | DDCAPS_PALETTE | DDCAPS_COLORKEY |
+            DDCAPS_BLTCOLORFILL | DDCAPS_CANBLTSYSMEM,
         DDCKEYCAPS_SRCBLT | DDCKEYCAPS_SRCBLTCLRSPACE,
         DDFXCAPS_BLTSHRINKX | DDFXCAPS_BLTSHRINKY | DDFXCAPS_BLTSTRETCHX | DDFXCAPS_BLTSTRETCHY,
-        CHAIN_CAPS | DDSCAPS_SYSTEMMEMORY};
+        DDPCAPS_4BIT | DDPCAPS_8BIT | DDPCAPS_ALLOW256, CHAIN_CAPS | DDSCAPS_SYSTEMMEMORY};
 
-    return written(words, end, named, values, 4);
+    return written(words, end, named, values, 5);
 }
 
 static int untouched(const DWORD *words)
@@ -229,9 +231,12 @@ static int video_memory(IDirectDraw *dd)
 static int described_as(const DDSURFACEDESC *desc, DWORD width, DWORD height, DWORD bits)
 {
     const DDPIXELFORMAT *format = &desc->ddpfPixelFormat;
+    DWORD flags = bits == 8 ? DDPF_RGB | DDPF_PALETTEINDEXED8 : DDPF_RGB;
     int masks;
 
-    if (bits == 16) {
+    if (bits == 8) {
+        masks = format->dwRBitMask == 0 && format->dwGBitMask == 0 && format->dwBBitMask == 0;
+    } else if (bits == 16) {
         masks = format->dwRBitMask == 0xF800 && format->dwGBitMask == 0x07E0 &&
                 format->dwBBitMask == 0x001F;
     } else {
@@ -242,7 +247,7 @@ static int described_as(const DDSURFACEDESC *desc, DWORD width, DWORD height, DW
            desc->dwWidth == width && desc->dwHeight == height &&
            desc->lPitch == (LONG) (width * (bits / 8)) && desc->dwRefreshRate == 0 &&
            desc->lpSurface == NULL && desc->ddsCaps.dwCaps == 0 &&
-           format->dwSize == sizeof(*format) && format->dwFlags == DDPF_RGB &&
+           format->dwSize == sizeof(*format) && format->dwFlags == flags &&
            format->dwFourCC == 0 && format->dwRGBBitCount == bits && masks &&
            format->dwRGBAlphaBitMask == 0;
 }
@@ -341,24 +346,24 @@ static DWORD listed_sizes(DWORD *widths, DWORD *heights)
 
 static ModesSeen seen;
 
-/* Each size USER32 lists, in its order, at 16 bits and then at 32. */
+/* Each size USER32 lists, in its order, at 8 bits, at 16 and then at 32. */
 static int modes(IDirectDraw *dd)
 {
     DWORD widths[SIZES_MAX];
     DWORD heights[SIZES_MAX];
     DWORD sizes = listed_sizes(widths, heights);
 
-    if (sizes < 2 || enumerate(dd, 0, NULL, &seen, 0) != DD_OK || seen.count != sizes * 2 ||
+    if (sizes < 2 || enumerate(dd, 0, NULL, &seen, 0) != DD_OK || seen.count != sizes * 3 ||
         !seen.described) {
         return 0;
     }
     for (DWORD index = 0; index < seen.count; index++) {
-        if (seen.widths[index] != widths[index / 2] || seen.heights[index] != heights[index / 2] ||
-            seen.bits[index] != (index % 2 == 0 ? 16U : 32U)) {
+        if (seen.widths[index] != widths[index / 3] || seen.heights[index] != heights[index / 3] ||
+            seen.bits[index] != 8UL << (index % 3)) {
             return 0;
         }
     }
-    return enumerate(dd, DDEDM_REFRESHRATES, NULL, &seen, 0) == DD_OK && seen.count == sizes * 2;
+    return enumerate(dd, DDEDM_REFRESHRATES, NULL, &seen, 0) == DD_OK && seen.count == sizes * 3;
 }
 
 /* A description's fields chosen by its flags; a callback's cancel; what is refused. */
@@ -371,11 +376,11 @@ static int modes_filtered(IDirectDraw *dd)
     filter.dwSize = sizeof(filter);
     filter.dwFlags = DDSD_WIDTH;
     filter.dwWidth = 800;
-    right = right && enumerate(dd, 0, &filter, &seen, 0) == DD_OK && seen.count == 2 &&
-            seen.heights[0] == 600 && seen.bits[0] == 16 && seen.bits[1] == 32;
+    right = right && enumerate(dd, 0, &filter, &seen, 0) == DD_OK && seen.count == 3 &&
+            seen.heights[0] == 600 && seen.bits[0] == 8 && seen.bits[2] == 32;
     filter.dwWidth = 1280;
-    right = right && enumerate(dd, 0, &filter, &seen, 0) == DD_OK && seen.count == 10 &&
-            seen.heights[0] == 720 && seen.heights[9] == 1024;
+    right = right && enumerate(dd, 0, &filter, &seen, 0) == DD_OK && seen.count == 15 &&
+            seen.heights[0] == 720 && seen.heights[14] == 1024;
     filter.dwFlags = DDSD_WIDTH | DDSD_HEIGHT | DDSD_PIXELFORMAT;
     filter.dwWidth = 1024;
     filter.dwHeight = 768;

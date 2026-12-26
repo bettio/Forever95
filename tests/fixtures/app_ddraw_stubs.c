@@ -27,7 +27,6 @@ __declspec(dllimport) HRESULT WINAPI DllGetClassObject(const GUID *rclsid, const
 #define WORDS 32
 
 /* Flags of methods DDRAW.DLL does not build, which ddraw.h leaves out. */
-#define DDPCAPS_8BIT 0x00000004UL
 #define DDENUMSURFACES_ALL 0x00000001UL
 #define DDBLTFAST_WAIT 0x00000010UL
 #define DDENUMOVERLAYZ_BACKTOFRONT 0x00000000UL
@@ -102,9 +101,6 @@ static void object_stubs(IDirectDraw *dd)
 {
     STUB(dd->lpVtbl->Compact(dd), UNSUPPORTED);
     STUB(dd->lpVtbl->CreateClipper(dd, 0, OUT(IDirectDrawClipper **), NULL), UNSUPPORTED);
-    STUB(dd->lpVtbl->CreatePalette(dd, DDPCAPS_8BIT, OUT(PALETTEENTRY *),
-                                   OUT(IDirectDrawPalette **), NULL),
-         UNSUPPORTED);
     STUB(dd->lpVtbl->DuplicateSurface(dd, OUT(IDirectDrawSurface *), OUT(IDirectDrawSurface **)),
          UNSUPPORTED);
     STUB(dd->lpVtbl->EnumSurfaces(dd, DDENUMSURFACES_ALL, OUT(DDSURFACEDESC *), NULL,
@@ -134,12 +130,10 @@ static void surface_stubs(IDirectDrawSurface *surface)
     STUB(surface->lpVtbl->GetColorKey(surface, DDCKEY_SRCBLT, OUT(DDCOLORKEY *)), UNSUPPORTED);
     STUB(surface->lpVtbl->GetDC(surface, OUT(HDC *)), UNSUPPORTED);
     STUB(surface->lpVtbl->GetOverlayPosition(surface, OUT(LONG *), OUT(LONG *) + 1), UNSUPPORTED);
-    STUB(surface->lpVtbl->GetPalette(surface, OUT(IDirectDrawPalette **)), UNSUPPORTED);
     STUB(surface->lpVtbl->ReleaseDC(surface, (HDC) SENTINEL), UNSUPPORTED);
     STUB(surface->lpVtbl->SetClipper(surface, NULL), UNSUPPORTED);
     STUB(surface->lpVtbl->SetColorKey(surface, DDCKEY_SRCBLT, OUT(DDCOLORKEY *)), UNSUPPORTED);
     STUB(surface->lpVtbl->SetOverlayPosition(surface, 1, 2), UNSUPPORTED);
-    STUB(surface->lpVtbl->SetPalette(surface, NULL), UNSUPPORTED);
     STUB(surface->lpVtbl->UpdateOverlay(surface, NULL, surface, NULL, DDOVER_SHOW, NULL),
          UNSUPPORTED);
     STUB(surface->lpVtbl->UpdateOverlayDisplay(surface, 0), UNSUPPORTED);

@@ -115,13 +115,39 @@ static void show(const SurfaceObject *surface, const RECT *part)
     }
 }
 
+/*
+ * The bytes of a 256-colour front's buffers given its palette's colours, or
+ * with none the system's, as the screen keeps them until a palette is set.
+ */
+static void show_colours(const SurfaceObject *surface)
+{
+    DWORD colours[DDRAW_PALETTE_COLOURS];
+
+    if (surface->front != surface || surface->format != DdrawFormatPalette8 ||
+        surface->buffer == DIRECTDRAW_NO_BUFFER || surface_lost(surface)) {
+        return;
+    }
+    directdraw_palette_colours(surface->palette, colours);
+    directdraw_display_colours(colours);
+}
+
+/* The front whose bytes the screen shows, whichever object's: one holds the screen at a time. */
+static SurfaceObject *indexed_front;
+
+void directdraw_surface_palette_changed(const PaletteObject *palette)
+{
+    if (indexed_front != NULL && indexed_front->palette == palette) {
+        show_colours(indexed_front);
+    }
+}
+
 static void hold(SurfaceInterface *held)
 {
     held->references++;
     held->surface->references++;
 }
 
-/* A surface's end gives back its pixels and its video memory, and its object forgets it. */
+/* A surface's end gives back its pixels, its palette and its video memory. */
 static void surface_free(SurfaceObject *surface)
 {
     DirectDrawObject *owner = surface->owner;
@@ -135,6 +161,12 @@ static void surface_free(SurfaceObject *surface)
     }
     if (owner->primary == surface) {
         owner->primary = NULL;
+    }
+    if (indexed_front == surface) {
+        indexed_front = NULL;
+    }
+    if (surface->palette != NULL) {
+        directdraw_palette_let_go(surface->palette);
     }
     video_used -= surface->video_bytes;
     surface->first.vtable = NULL;
@@ -237,6 +269,9 @@ static SurfaceObject *surface_new(DirectDrawObject *owner, DWORD caps, ddraw_for
 static HRESULT chain_buffers(DirectDrawObject *owner, DWORD count, DdrawLayout *layout,
                              DirectDrawBuffers *buffers)
 {
+    DWORD format =
+        layout->bytes_per_pixel == 1U ? DIRECTDRAW_DISPLAY_INDEX8 : DIRECTDRAW_DISPLAY_RGB555;
+
     if (count > DIRECTDRAW_DISPLAY_BUFFERS_MAX) {
         return DDERR_OUTOFVIDEOMEMORY;
     }
@@ -253,8 +288,8 @@ static HRESULT chain_buffers(DirectDrawObject *owner, DWORD count, DdrawLayout *
     default:
         return DDERR_UNSUPPORTED;
     }
-    if (buffers->format != DIRECTDRAW_DISPLAY_RGB555 || buffers->count != count ||
-        buffers->width != layout->width || buffers->height != layout->height ||
+    if (buffers->format != format || buffers->count != count || buffers->width != layout->width ||
+        buffers->height != layout->height ||
         buffers->pitch < layout->width * layout->bytes_per_pixel || buffers->state == 0) {
         directdraw_display_buffers(0, buffers);
         return DDERR_GENERIC;
@@ -265,7 +300,7 @@ static HRESULT chain_buffers(DirectDrawObject *owner, DWORD count, DdrawLayout *
     return DD_OK;
 }
 
-/* A buffer of a chain at a 16-bit mode takes M4's, made in the screen's generation now. */
+/* A buffer of a chain at an 8 or 16-bit mode takes M4's, made in the screen's generation now. */
 static void take_buffer(SurfaceObject *surface, const DirectDrawBuffers *buffers, DWORD index)
 {
     surface->pixels = (BYTE *) buffers->buffers[index];
@@ -276,7 +311,7 @@ static void take_buffer(SurfaceObject *surface, const DirectDrawBuffers *buffers
 /*
  * A flip chain, its front the screen and each back buffer in video memory,
  * as on a card whose frame buffer is the front; ddraw_chain.c has its caps
- * and its order. Each back buffer is held once by its attachment. At a
+ * and its order. Each back buffer is held once by its attachment. At an 8 or
  * 16-bit mode the buffers are M4's, which the display server shows from
  * the first flip or the first drawing on the front, the screen keeping what
  * it showed until then, as a card's does (ADR-488); at 32 bits, which M4
@@ -288,7 +323,7 @@ static HRESULT create_chain(DirectDrawObject *owner, const DdrawMode *screen, DW
 {
     ddraw_format_t format = ddraw_format_of_screen(screen->bits);
     DWORD video_free = video_used < video_total ? video_total - video_used : 0;
-    BOOL shown = format == DdrawFormatRgb555;
+    BOOL shown = format == DdrawFormatRgb555 || format == DdrawFormatPalette8;
     DirectDrawBuffers buffers;
     DdrawLayout layout;
     SurfaceObject *front;
@@ -346,6 +381,10 @@ static HRESULT create_chain(DirectDrawObject *owner, const DdrawMode *screen, DW
     }
     front->gdi_pixels = front->pixels;
     owner->primary = front;
+    if (shown && format == DdrawFormatPalette8) {
+        indexed_front = front;
+        show_colours(front);
+    }
     *out = (IDirectDrawSurface *) &front->first;
     return DD_OK;
 }
@@ -798,7 +837,75 @@ static HRESULT chain_restore(SurfaceObject *front, const DdrawMode *screen)
     } while (at != front);
     front->gdi_pixels = front->pixels;
     front->shown_at = 0;
+    show_colours(front);
     return DD_OK;
+}
+
+/* No palette set answers DDERR_NOPALETTEATTACHED, and NULL goes out (Q122PAL). */
+static HRESULT WINAPI surface_get_palette(IDirectDrawSurface *self,
+                                          IDirectDrawPalette **lplpDDPalette)
+{
+    SurfaceInterface *held;
+    HRESULT answer = DD_OK;
+
+    EnterCriticalSection(&directdraw_lock);
+    held = surface_checked(self);
+    if (held == NULL) {
+        answer = DDERR_INVALIDOBJECT;
+    } else if (IsBadWritePtr(lplpDDPalette, sizeof(*lplpDDPalette))) {
+        answer = DDERR_INVALIDPARAMS;
+    } else if (held->surface->palette == NULL) {
+        *lplpDDPalette = NULL;
+        answer = DDERR_NOPALETTEATTACHED;
+    } else {
+        *lplpDDPalette = directdraw_palette_hold(held->surface->palette);
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    return answer;
+}
+
+/*
+ * The surface holds its palette, once however often it is set, and NULL lets
+ * go of it; each surface has its own, a chain's back buffer too (Q122PAL).
+ * What is not a surface of bytes, or a palette too small for one, is refused,
+ * PROVISIONAL.
+ */
+static HRESULT WINAPI surface_set_palette(IDirectDrawSurface *self, IDirectDrawPalette *lpDDPalette)
+{
+    SurfaceInterface *held;
+    PaletteObject *palette = NULL;
+    PaletteObject *before;
+    HRESULT answer = DD_OK;
+
+    EnterCriticalSection(&directdraw_lock);
+    held = surface_checked(self);
+    if (lpDDPalette != NULL) {
+        palette = directdraw_palette_of(lpDDPalette);
+    }
+    if (held == NULL) {
+        answer = DDERR_INVALIDOBJECT;
+    } else if (lpDDPalette != NULL && palette == NULL) {
+        answer = DDERR_INVALIDPARAMS;
+    } else if (surface_lost(held->surface)) {
+        answer = DDERR_SURFACELOST;
+    } else if (held->surface->format != DdrawFormatPalette8 ||
+               (palette != NULL && !directdraw_palette_fits(palette))) {
+        answer = DDERR_INVALIDPIXELFORMAT;
+    } else if (palette == NULL && held->surface->palette == NULL) {
+        answer = DDERR_NOPALETTEATTACHED;
+    } else {
+        before = held->surface->palette;
+        held->surface->palette = palette;
+        if (palette != NULL) {
+            directdraw_palette_hold(palette);
+        }
+        if (before != NULL) {
+            directdraw_palette_let_go(before);
+        }
+        show_colours(held->surface);
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    return answer;
 }
 
 /*
@@ -1261,7 +1368,7 @@ const IDirectDrawSurfaceVtbl directdraw_surface_methods = {
     SURFACE(GetDC, directdraw_stub_IDirectDrawSurface_GetDC),
     SURFACE(GetFlipStatus, surface_get_flip_status),
     SURFACE(GetOverlayPosition, directdraw_stub_IDirectDrawSurface_GetOverlayPosition),
-    SURFACE(GetPalette, directdraw_stub_IDirectDrawSurface_GetPalette),
+    SURFACE(GetPalette, surface_get_palette),
     SURFACE(GetPixelFormat, surface_get_pixel_format),
     SURFACE(GetSurfaceDesc, surface_get_surface_desc),
     SURFACE(Initialize, surface_initialize),
@@ -1272,7 +1379,7 @@ const IDirectDrawSurfaceVtbl directdraw_surface_methods = {
     SURFACE(SetClipper, directdraw_stub_IDirectDrawSurface_SetClipper),
     SURFACE(SetColorKey, directdraw_stub_IDirectDrawSurface_SetColorKey),
     SURFACE(SetOverlayPosition, directdraw_stub_IDirectDrawSurface_SetOverlayPosition),
-    SURFACE(SetPalette, directdraw_stub_IDirectDrawSurface_SetPalette),
+    SURFACE(SetPalette, surface_set_palette),
     SURFACE(Unlock, surface_unlock),
     SURFACE(UpdateOverlay, directdraw_stub_IDirectDrawSurface_UpdateOverlay),
     SURFACE(UpdateOverlayDisplay, directdraw_stub_IDirectDrawSurface_UpdateOverlayDisplay),

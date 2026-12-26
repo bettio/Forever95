@@ -246,6 +246,8 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/tests/host/test_ddraw_caps.c"
         "${CMAKE_SOURCE_DIR}/programs/ddraw/ddraw_modes.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_ddraw_modes.c"
+        "${CMAKE_SOURCE_DIR}/programs/ddraw/ddraw_palette.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_ddraw_palette.c"
         "${CMAKE_SOURCE_DIR}/programs/ddraw/ddraw_level.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_ddraw_level.c"
         "${CMAKE_SOURCE_DIR}/programs/ddraw/ddraw_layout.c"
@@ -628,7 +630,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive step_time calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_button gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules midi_song fm_synth file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock net_link socket_table reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map card_memory lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_searches vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_vga vmhost_picture vmhost_vesa vmhost_planes vmhost_glyphs vmhost_pointer vmhost_cmos vmhost_adlib vmhost_dma vmhost_ring vmhost_soundblaster vmhost_keyboard vmhost_mouse vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive step_time calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_button gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_palette ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules midi_song fm_synth file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock net_link socket_table reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map card_memory lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_searches vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_vga vmhost_picture vmhost_vesa vmhost_planes vmhost_glyphs vmhost_pointer vmhost_cmos vmhost_adlib vmhost_dma vmhost_ring vmhost_soundblaster vmhost_keyboard vmhost_mouse vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -30354,7 +30356,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         # What a DirectDraw object says about the display (ADR-482, ADR-483),
         # over the display driver on QEMU's standard card: its caps at
         # DirectX 3's and DirectX 5's sizes, the video memory, the display's
-        # mode, the modes (each size the driver lists, at 16 and 32 bits) and
+        # mode, the modes (each size the driver lists, at 8, 16 and 32) and
         # the cooperative levels, exclusive mode one object's at a time.
         forever95_build_pe_fixture(
             NAME app_ddraw_display
@@ -30530,7 +30532,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: ddraw_stubs_stack_balance PASS"
                 "DLL_STUB: DDRAW!IDirectDraw::Compact"
                 "DLL_STUB: DDRAW!IDirectDraw::CreateClipper"
-                "DLL_STUB: DDRAW!IDirectDraw::CreatePalette"
                 "DLL_STUB: DDRAW!IDirectDraw::DuplicateSurface"
                 "DLL_STUB: DDRAW!IDirectDraw::EnumSurfaces"
                 "DLL_STUB: DDRAW!IDirectDrawSurface::AddAttachedSurface"
@@ -30544,12 +30545,10 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "DLL_STUB: DDRAW!IDirectDrawSurface::GetColorKey"
                 "DLL_STUB: DDRAW!IDirectDrawSurface::GetDC"
                 "DLL_STUB: DDRAW!IDirectDrawSurface::GetOverlayPosition"
-                "DLL_STUB: DDRAW!IDirectDrawSurface::GetPalette"
                 "DLL_STUB: DDRAW!IDirectDrawSurface::ReleaseDC"
                 "DLL_STUB: DDRAW!IDirectDrawSurface::SetClipper"
                 "DLL_STUB: DDRAW!IDirectDrawSurface::SetColorKey"
                 "DLL_STUB: DDRAW!IDirectDrawSurface::SetOverlayPosition"
-                "DLL_STUB: DDRAW!IDirectDrawSurface::SetPalette"
                 "DLL_STUB: DDRAW!IDirectDrawSurface::UpdateOverlayDisplay"
                 "DLL_STUB: DDRAW!IDirectDrawSurface::UpdateOverlayZOrder"
                 "DLL_STUB: DDRAW!IDirectDraw::CreateSurface"
@@ -30837,6 +30836,49 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: ddraw_flip_lost PASS"
                 "CHECK: ddraw_flip_ended PASS"
                 "CHECK: ddraw_flip_stack_balance PASS"
+                "CHECK: frame_captured PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "PE_ERROR:"
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:"
+                "CPU_EXCEPTION:")
+
+        # DirectDraw's palettes and a 256-colour chain on the screen: the flags,
+        # the ends Windows 95 keeps black and white, who holds a palette, and
+        # the frame after a flip and a change of the front's entries.
+        forever95_build_pe_fixture(
+            NAME app_ddraw_palette
+            SOURCE app_ddraw_palette.c
+            DEF kernel32_ddraw_palette.def
+            LIBRARIES ddraw_ddraw_palette.def user32_ddraw_palette.def
+            PROFILE minimal
+            INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+            OUT_VARIABLE FOREVER95_APP_DDRAW_PALETTE_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME ddraw.palette
+            APP "${FOREVER95_APP_DDRAW_PALETTE_FIXTURE}"
+            LIBRARIES "${FOREVER95_DDRAW_LIBRARY}"
+            SCREENDUMP "0fd64326cc5530850f4e5d4bf495c463212207fb4baa9f50c73fa946fcd6f9bc"
+            LABELS "dll;win32;gui;gfx"
+            TIMEOUT 60
+            EXPECT
+                "TEST_BEGIN: ddraw.palette"
+                "GUI_FRAME_READY: scene=palette"
+                "GUI_FRAME_HASH: scene=palette fmt=rgb24 w=640 h=480 sha256=0fd64326cc5530850f4e5d4bf495c463212207fb4baa9f50c73fa946fcd6f9bc"
+                "CHECK: ddraw_palette_flags PASS"
+                "CHECK: ddraw_palette_refused PASS"
+                "CHECK: ddraw_palette_words PASS"
+                "CHECK: ddraw_palette_made PASS"
+                "CHECK: ddraw_palette_held PASS"
+                "CHECK: ddraw_palette_ranges PASS"
+                "CHECK: ddraw_palette_shown PASS"
+                "CHECK: ddraw_palette_ended PASS"
+                "CHECK: ddraw_palette_stack_balance PASS"
                 "CHECK: frame_captured PASS"
                 "CHECK: gui_released PASS"
                 "TEST_RESULT: PASS"

@@ -20,8 +20,9 @@ extern "C" {
  * shown at. Pure, so the host tests it.
  */
 
-/* As many modes as a list holds: the display's sizes, two depths each. */
-#define DDRAW_MODES_MAX 64U
+/* As many modes as a list holds: 32 of the display's sizes, each at every depth. */
+#define DDRAW_MODES_DEPTHS 3U
+#define DDRAW_MODES_MAX (32U * DDRAW_MODES_DEPTHS)
 
 /* A DDSURFACEDESC's flags that name a filter's fields, as ddraw.h's DDSD_. */
 #define DDRAW_MODE_HEIGHT 0x00000002U
@@ -40,7 +41,7 @@ typedef struct DdrawMode
 /**
  * @brief The modes for the display's sizes, given as they are listed
  *
- * Each size once, in the order it first comes, at 16 and then 32 bits.
+ * Each size once, in the order it first comes, at 8, 16 and then 32 bits.
  *
  * @return How many modes were written, at most @p capacity
  */

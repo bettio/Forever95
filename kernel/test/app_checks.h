@@ -3568,6 +3568,17 @@
 #define APP_DDRAW_MODE_NOT_HELD 0x0400
 #define APP_DDRAW_MODE_HELD_ELSEWHERE 0x0800
 
+/* ddraw.palette: DirectDraw's palettes and a 256-colour chain (Q122PAL). */
+#define APP_DDRAW_PALETTE_FLAGS 0x0001
+#define APP_DDRAW_PALETTE_REFUSED 0x0002
+#define APP_DDRAW_PALETTE_WORDS 0x0004
+#define APP_DDRAW_PALETTE_MADE 0x0008
+#define APP_DDRAW_PALETTE_HELD 0x0010
+#define APP_DDRAW_PALETTE_RANGES 0x0020
+#define APP_DDRAW_PALETTE_SHOWN 0x0040
+#define APP_DDRAW_PALETTE_ENDED 0x0080
+#define APP_DDRAW_PALETTE_STACK_BALANCE 0x0100
+
 /* ddraw.flip, one bit per check its program makes of a chain on the screen (ADR-488). */
 #define APP_DDRAW_FLIP_MADE 0x0001
 #define APP_DDRAW_FLIP_DRAWN 0x0002

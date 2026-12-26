@@ -19,6 +19,7 @@
 #include "ddraw_layout.h"
 #include "ddraw_level.h"
 #include "ddraw_modes.h"
+#include "ddraw_palette.h"
 #include "ddraw_refresh.h"
 #include "dll_stub.h"
 #include "win32.h"
@@ -61,6 +62,7 @@ _Static_assert(DDRAW_CAPS_SIZE_DX3 == offsetof(DDCAPS, dwNLVBCaps) &&
                    DDRAW_CAPS_WORD_CAPS2 * 4U == offsetof(DDCAPS, dwCaps2) &&
                    DDRAW_CAPS_WORD_CKEY_CAPS * 4U == offsetof(DDCAPS, dwCKeyCaps) &&
                    DDRAW_CAPS_WORD_FX_CAPS * 4U == offsetof(DDCAPS, dwFXCaps) &&
+                   DDRAW_CAPS_WORD_PAL_CAPS * 4U == offsetof(DDCAPS, dwPalCaps) &&
                    DDRAW_CAPS_WORD_VIDEO_TOTAL * 4U == offsetof(DDCAPS, dwVidMemTotal) &&
                    DDRAW_CAPS_WORD_VIDEO_FREE * 4U == offsetof(DDCAPS, dwVidMemFree) &&
                    DDRAW_CAPS_WORD_SURFACE_CAPS * 4U == offsetof(DDCAPS, ddsCaps),
@@ -77,8 +79,15 @@ _Static_assert(DDRAW_CHAIN_BACKBUFFER == DDSCAPS_BACKBUFFER &&
                    DDRAW_CHAIN_VISIBLE == DDSCAPS_VISIBLE,
                "a chain's caps are DDSCAPS_'s");
 
+_Static_assert(DDRAW_PALETTE_4BIT == DDPCAPS_4BIT && DDRAW_PALETTE_8BIT == DDPCAPS_8BIT &&
+                   DDRAW_PALETTE_INITIALIZE == DDPCAPS_INITIALIZE &&
+                   DDRAW_PALETTE_ALLOW256 == DDPCAPS_ALLOW256 &&
+                   sizeof(DdrawPaletteEntry) == sizeof(PALETTEENTRY),
+               "a palette's flags are DDPCAPS_'s and its entries PALETTEENTRY's");
+
 typedef struct DirectDrawObject DirectDrawObject;
 typedef struct SurfaceObject SurfaceObject;
+typedef struct PaletteObject PaletteObject;
 
 /* One interface a program holds: what it calls through, its own count, and its object. */
 typedef struct DirectDrawInterface
@@ -155,6 +164,8 @@ struct SurfaceObject
     /* The part a lock handed out, to show on the screen at its unlock. */
     RECT locked_part;
     BOOL locked_whole;
+    /* What its bytes' colours are, held, or NULL. */
+    PaletteObject *palette;
 };
 
 /* Every call that reads or changes the DLL's objects does so under this one lock. */
@@ -183,7 +194,7 @@ BOOL directdraw_objects_alive(void);
 void directdraw_display_mode(DdrawMode *mode);
 
 /**
- * @brief The modes DirectDraw offers: each size the display lists, at 16 and 32 bits
+ * @brief The modes DirectDraw offers: each size the display lists, at 8, 16 and 32 bits
  *
  * @return How many it wrote, at most @p capacity
  */
@@ -235,6 +246,7 @@ DWORD directdraw_display_set_mode(DWORD width, DWORD height, DWORD bits);
 /* The buffers M4 makes for an exclusive program's chain, as 0xF046 answers them. */
 #define DIRECTDRAW_DISPLAY_BUFFERS_MAX 4U
 #define DIRECTDRAW_DISPLAY_RGB555 3U
+#define DIRECTDRAW_DISPLAY_INDEX8 4U
 #define DIRECTDRAW_NO_BUFFER 0xFFFFFFFFUL
 /* 0xF047's index for the desktop GDI draws on, the level, mode and buffers kept
  * (the kernel's DISPLAY_PRESENT_DESKTOP). */
@@ -267,6 +279,14 @@ DWORD directdraw_display_buffers(DWORD count, DirectDrawBuffers *answer);
  * @return A DIRECTDRAW_DISPLAY_ answer
  */
 DWORD directdraw_display_present(DWORD index, const RECT *part);
+
+/**
+ * @brief Gives the bytes of a 256-colour mode's buffers their colours, seen
+ *        at once where one is shown, and not waited for
+ *
+ * @param colours DDRAW_PALETTE_COLOURS colours, 0x00RRGGBB
+ */
+void directdraw_display_colours(const DWORD *colours);
 
 /** @brief The card's memory in bytes as its BIOS says, 0 where it is not known */
 DWORD directdraw_display_memory(void);
@@ -305,6 +325,28 @@ HRESULT directdraw_gdi_surface(DirectDrawObject *owner, IDirectDrawSurface **out
  */
 HRESULT directdraw_flip_to_gdi(DirectDrawObject *owner, BOOL *shown);
 
+/** @brief Shows a palette's new entries where the screen shows it, under the DLL's lock */
+void directdraw_surface_palette_changed(const PaletteObject *palette);
+
+/** @brief Makes a palette as CreatePalette asks, under the DLL's lock */
+HRESULT directdraw_palette_create(DWORD flags, const PALETTEENTRY *table, IDirectDrawPalette **out,
+                                  IUnknown *outer);
+
+/** @brief The palette a program names, or NULL when it is none of ours */
+PaletteObject *directdraw_palette_of(void *self);
+
+/** @brief Holds a palette once more; the interface it is held by */
+IDirectDrawPalette *directdraw_palette_hold(PaletteObject *palette);
+
+/** @brief Lets go of a palette, which ends with its last holder; how many are left */
+LONG directdraw_palette_let_go(PaletteObject *palette);
+
+/** @brief Whether a palette has a colour for every byte of a surface */
+BOOL directdraw_palette_fits(const PaletteObject *palette);
+
+/** @brief Every byte's colour, 0x00RRGGBB: a palette's, or with NULL the system's */
+void directdraw_palette_colours(const PaletteObject *palette, DWORD *colours);
+
 /** @brief Ends every surface of an object that ends, under the DLL's lock */
 void directdraw_surfaces_end(DirectDrawObject *owner);
 
@@ -326,7 +368,6 @@ DWORD directdraw_video_free(DWORD total);
 #define DIRECTDRAW_STUB_METHODS(X)                                                                 \
     X(IDirectDraw, Compact, 0)                                                                     \
     X(IDirectDraw, CreateClipper, 3)                                                               \
-    X(IDirectDraw, CreatePalette, 4)                                                               \
     X(IDirectDraw, DuplicateSurface, 2)                                                            \
     X(IDirectDraw, EnumSurfaces, 4)                                                                \
     X(IDirectDrawSurface, AddAttachedSurface, 1)                                                   \
@@ -340,12 +381,10 @@ DWORD directdraw_video_free(DWORD total);
     X(IDirectDrawSurface, GetColorKey, 2)                                                          \
     X(IDirectDrawSurface, GetDC, 1)                                                                \
     X(IDirectDrawSurface, GetOverlayPosition, 2)                                                   \
-    X(IDirectDrawSurface, GetPalette, 1)                                                           \
     X(IDirectDrawSurface, ReleaseDC, 1)                                                            \
     X(IDirectDrawSurface, SetClipper, 1)                                                           \
     X(IDirectDrawSurface, SetColorKey, 2)                                                          \
     X(IDirectDrawSurface, SetOverlayPosition, 2)                                                   \
-    X(IDirectDrawSurface, SetPalette, 1)                                                           \
     X(IDirectDrawSurface, UpdateOverlay, 5)                                                        \
     X(IDirectDrawSurface, UpdateOverlayDisplay, 1)                                                 \
     X(IDirectDrawSurface, UpdateOverlayZOrder, 2)

@@ -103,6 +103,7 @@
 #define DDERR_PRIMARYSURFACEALREADYEXISTS DDRAW_ERROR(564)
 #define DDERR_NOHWND DDRAW_ERROR(569)
 #define DDERR_HWNDALREADYSET DDRAW_ERROR(571)
+#define DDERR_NOPALETTEATTACHED DDRAW_ERROR(572)
 #define DDERR_EXCLUSIVEMODEALREADYSET DDRAW_ERROR(581)
 #define DDERR_NOTFLIPPABLE DDRAW_ERROR(582)
 #define DDERR_NOTLOCKED DDRAW_ERROR(584)
@@ -189,6 +190,7 @@ typedef struct DDSURFACEDESC
 
 #define DDCAPS_BLT 0x00000040UL
 #define DDCAPS_BLTSTRETCH 0x00000200UL
+#define DDCAPS_PALETTE 0x00008000UL
 #define DDCAPS_READSCANLINE 0x00020000UL
 #define DDCAPS_COLORKEY 0x00400000UL
 #define DDCAPS_BLTCOLORFILL 0x04000000UL
@@ -286,6 +288,11 @@ typedef struct DDSURFACEDESC
 #define DDCKEY_SRCOVERLAY 0x00000010UL
 
 #define DDFLIP_WAIT 0x00000001UL
+
+#define DDPCAPS_4BIT 0x00000001UL
+#define DDPCAPS_8BIT 0x00000004UL
+#define DDPCAPS_INITIALIZE 0x00000008UL
+#define DDPCAPS_ALLOW256 0x00000040UL
 
 #define DDGBS_CANBLT 0x00000001UL
 #define DDGBS_ISBLTDONE 0x00000002UL
@@ -558,6 +565,26 @@ typedef struct IDirectDrawSurfaceVtbl
 struct IDirectDrawSurface
 {
     const IDirectDrawSurfaceVtbl *lpVtbl;
+};
+
+/* IDirectDrawPalette's methods, in DirectX 3's order. */
+typedef struct IDirectDrawPaletteVtbl
+{
+    HRESULT(WINAPI *QueryInterface)(IDirectDrawPalette *self, REFIID riid, void **ppvObj);
+    ULONG(WINAPI *AddRef)(IDirectDrawPalette *self);
+    ULONG(WINAPI *Release)(IDirectDrawPalette *self);
+    HRESULT(WINAPI *GetCaps)(IDirectDrawPalette *self, DWORD *lpdwCaps);
+    HRESULT(WINAPI *GetEntries)(IDirectDrawPalette *self, DWORD dwFlags, DWORD dwBase,
+                                DWORD dwNumEntries, PALETTEENTRY *lpEntries);
+    HRESULT(WINAPI *Initialize)(IDirectDrawPalette *self, IDirectDraw *lpDD, DWORD dwFlags,
+                                PALETTEENTRY *lpDDColorTable);
+    HRESULT(WINAPI *SetEntries)(IDirectDrawPalette *self, DWORD dwFlags, DWORD dwStartingEntry,
+                                DWORD dwCount, PALETTEENTRY *lpEntries);
+} IDirectDrawPaletteVtbl;
+
+struct IDirectDrawPalette
+{
+    const IDirectDrawPaletteVtbl *lpVtbl;
 };
 
 _Static_assert(sizeof(DDPIXELFORMAT) == 32, "DDPIXELFORMAT is DirectX's 32 bytes");

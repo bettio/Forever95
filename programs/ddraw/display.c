@@ -27,8 +27,8 @@
 #define DEVMODE_WIDTH_AT 108
 #define DEVMODE_HEIGHT_AT 112
 
-/* As many sizes as a mode list holds, two depths each. */
-#define SIZES_MAX (DDRAW_MODES_MAX / 2U)
+/* As many sizes as a mode list holds, each at every depth. */
+#define SIZES_MAX (DDRAW_MODES_MAX / DDRAW_MODES_DEPTHS)
 
 /* M4's calls for the screen an exclusive program takes (user_startup.h, ADR-415). */
 #define DISPLAY_EXCLUSIVE_CALL 0xF044UL
@@ -36,6 +36,7 @@
 #define DISPLAY_BUFFERS_CALL 0xF046UL
 #define DISPLAY_PRESENT_CALL 0xF047UL
 #define DISPLAY_MEMORY_CALL 0xF048UL
+#define DISPLAY_COLOURS_CALL 0xF130UL
 
 /* Not in win32.h: SetWindowPos's band for a window leaving the topmost ones. */
 #define HWND_NOTOPMOST ((HWND) (-2))
@@ -152,6 +153,11 @@ DWORD directdraw_display_buffers(DWORD count, DirectDrawBuffers *answer)
 DWORD directdraw_display_present(DWORD index, const RECT *part)
 {
     return display_call(DISPLAY_PRESENT_CALL, index, (DWORD) part, 0);
+}
+
+void directdraw_display_colours(const DWORD *colours)
+{
+    display_call(DISPLAY_COLOURS_CALL, (DWORD) colours, 0, 0);
 }
 
 /*

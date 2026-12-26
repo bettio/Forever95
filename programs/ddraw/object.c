@@ -573,6 +573,24 @@ static HRESULT WINAPI restore_display_mode(IDirectDraw *self)
     return DD_OK;
 }
 
+/* A palette needs a cooperative level, any, and no 256-colour screen (Q122PAL). */
+static HRESULT WINAPI create_palette(IDirectDraw *self, DWORD dwFlags, PALETTEENTRY *lpColorTable,
+                                     IDirectDrawPalette **lplpDDPalette, IUnknown *pUnkOuter)
+{
+    DirectDrawInterface *held;
+    HRESULT answer = DDERR_INVALIDOBJECT;
+
+    EnterCriticalSection(&directdraw_lock);
+    held = interface_of(self);
+    if (held != NULL && held->object->level == 0) {
+        answer = DDERR_NOCOOPERATIVELEVELSET;
+    } else if (held != NULL) {
+        answer = directdraw_palette_create(dwFlags, lpColorTable, lplpDDPalette, pUnkOuter);
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    return answer;
+}
+
 /* The display's mode is read before the lock is taken: it asks USER32 and GDI32. */
 static HRESULT WINAPI create_surface(IDirectDraw *self, DDSURFACEDESC *lpDDSurfaceDesc,
                                      IDirectDrawSurface **lplpDDSurface, IUnknown *pUnkOuter)
@@ -745,7 +763,7 @@ const IDirectDrawVtbl directdraw_first_methods = {
     FIRST(Release, release),
     FIRST(Compact, directdraw_stub_IDirectDraw_Compact),
     FIRST(CreateClipper, directdraw_stub_IDirectDraw_CreateClipper),
-    FIRST(CreatePalette, directdraw_stub_IDirectDraw_CreatePalette),
+    FIRST(CreatePalette, create_palette),
     FIRST(CreateSurface, create_surface),
     FIRST(DuplicateSurface, directdraw_stub_IDirectDraw_DuplicateSurface),
     FIRST(EnumDisplayModes, enum_display_modes),
@@ -771,7 +789,7 @@ const IDirectDraw2Vtbl directdraw_second_methods = {
     SECOND(Release, release),
     SECOND(Compact, directdraw_stub_IDirectDraw_Compact),
     SECOND(CreateClipper, directdraw_stub_IDirectDraw_CreateClipper),
-    SECOND(CreatePalette, directdraw_stub_IDirectDraw_CreatePalette),
+    SECOND(CreatePalette, create_palette),
     SECOND(CreateSurface, create_surface),
     SECOND(DuplicateSurface, directdraw_stub_IDirectDraw_DuplicateSurface),
     SECOND(EnumDisplayModes, enum_display_modes),
