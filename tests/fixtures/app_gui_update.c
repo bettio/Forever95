@@ -13,7 +13,8 @@
  * read back with GetUpdateRgn and GetUpdateRect; the paint that follows,
  * whose DC's clip box is complex and whose drawing and erasing land only on
  * what was owed; RedrawWindow with a region; the region ScrollWindowEx
- * fills; and the children ScrollWindow takes along with the whole client.
+ * fills; the children ScrollWindow takes along with the whole client; and what
+ * a window first shown under another owes.
  * One bit per rule that held, with the app_checks signature (ADR-029).
  */
 
@@ -64,8 +65,11 @@ typedef struct
 #define WS_CHILD 0x40000000UL
 #define WS_VISIBLE 0x10000000UL
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
+#define WS_POPUP 0x80000000UL
+#define WS_EX_TOPMOST 0x00000008UL
 #define SW_SHOW 5
 #define COLOR_WINDOW 5
+#define CS_SAVEBITS 0x0800U
 #define WM_PAINT 0x000FU
 #define NULLREGION 1
 #define SIMPLEREGION 2
@@ -350,6 +354,50 @@ static unsigned long check_children(void)
                : 0;
 }
 
+/*
+ * A window first shown wholly under a topmost one owes no paint, so a program
+ * that never paints it can still empty its queue; told to paint there it owes
+ * that, and with the other gone it owes what shows (Q123CVR).
+ */
+static unsigned long check_covered(void)
+{
+    RECT owed;
+    void *over;
+    void *under;
+    int shown;
+    int asked;
+    int bare;
+    int kept;
+
+    CALL(over = CreateWindowExA(WS_EX_TOPMOST, "F95_UPDATE", "", WS_POPUP | WS_VISIBLE, 350, 260,
+                                200, 150, 0, 0, GetModuleHandleA(0), 0));
+    CALL(under = CreateWindowExA(0, "F95_UPDATE", "", WS_POPUP, 370, 280, 100, 80, 0, 0,
+                                 GetModuleHandleA(0), 0));
+    CALL(ShowWindow(under, SW_SHOW));
+    CALL(shown = GetUpdateRect(under, &owed, 0));
+    CALL(InvalidateRect(under, 0, 1));
+    CALL(asked = GetUpdateRect(under, &owed, 0));
+    asked = asked && same_rect(&owed, 0, 0, 100, 80);
+    CALL(UpdateWindow(under));
+    CALL(DestroyWindow(over));
+    CALL(bare = GetUpdateRect(under, &owed, 0));
+    CALL(DestroyWindow(under));
+
+    /* Under a box that keeps what is under it, too: that is not put back over the window. */
+    CALL(over = CreateWindowExA(WS_EX_TOPMOST, "F95_KEEPS", "", WS_POPUP | WS_VISIBLE, 350, 260,
+                                200, 150, 0, 0, GetModuleHandleA(0), 0));
+    CALL(UpdateWindow(over));
+    CALL(under = CreateWindowExA(0, "F95_UPDATE", "", WS_POPUP, 370, 280, 100, 80, 0, 0,
+                                 GetModuleHandleA(0), 0));
+    CALL(ShowWindow(under, SW_SHOW));
+    CALL(DestroyWindow(over));
+    CALL(kept = GetUpdateRect(under, &owed, 0));
+    kept = kept && same_rect(&owed, 0, 0, 100, 80);
+    CALL(DestroyWindow(under));
+
+    return over != 0 && under != 0 && !shown && asked && bare && kept ? APP_GUI_UPDATE_COVERED : 0;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class;
@@ -367,6 +415,9 @@ void mainCRTStartup(void)
     window_class.lpszClassName = "F95_UPDATE";
 
     CALL(RegisterClassA(&window_class));
+    window_class.style = CS_SAVEBITS;
+    window_class.lpszClassName = "F95_KEEPS";
+    CALL(RegisterClassA(&window_class));
     CALL(window = CreateWindowExA(0, "F95_UPDATE", "update", WS_OVERLAPPEDWINDOW, 40, 40, 300,
                                   200, 0, 0, GetModuleHandleA(0), 0));
     CALL(scratch = CreateRectRgn(0, 0, 0, 0));
@@ -379,6 +430,7 @@ void mainCRTStartup(void)
         bits |= check_redraw();
         bits |= check_scroll();
         bits |= check_children();
+        bits |= check_covered();
         CALL(DestroyWindow(window));
         CALL(DeleteObject(scratch));
     }

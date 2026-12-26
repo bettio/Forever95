@@ -1353,6 +1353,16 @@ static void draw_shown_clipped(const GuiCall *call, uint32_t hwnd);
 static void draw_placed(const GuiCall *call, uint32_t hwnd, uint32_t region, bool always_erase,
                         bool later, User32Repairs *repairs);
 
+/* In a frame of its own: a region is large, and what is sent from a show nests deep. */
+__attribute__((noinline)) static bool nothing_seen(const GuiWindow *window)
+{
+    GuiRegion seen;
+
+    user32_visible_whole(window, window->window, &seen);
+
+    return seen.count == 0;
+}
+
 /*
  * A window ShowWindow shows has its frame and background drawn now, from
  * inside the call (Q01CREAT), with the children it clips, whether it took
@@ -1368,6 +1378,19 @@ static void draw_placed(const GuiCall *call, uint32_t hwnd, uint32_t region, boo
 static void draw_shown(const GuiCall *call, uint32_t hwnd)
 {
     GuiWindow *window = user32_window(hwnd);
+
+    /*
+     * A top-level window shown where nothing of it can be seen, under others or
+     * past the screen's edges, owes nothing: it is told of no frame and no
+     * paint, now or later, until something of it shows (Q123CVR under, out).
+     */
+    if (window != NULL && window->parent == 0 && nothing_seen(window)) {
+        window->frame_whole = false;
+        user32_validate(window, window->window, true);
+        /* What a box above it keeps is not what is under it any more. */
+        user32_saved_bits_touched(window, window->window);
+        return;
+    }
 
     if (window != NULL && window->owner_tid != call->context.tid) {
         window->frame_whole = true;

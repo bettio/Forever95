@@ -12762,6 +12762,7 @@ static const StatusCheck gui_update_checks[] = {
     {"update_scroll", APP_GUI_UPDATE_SCROLL},
     {"update_stack_balance", APP_GUI_UPDATE_STACK_BALANCE},
     {"update_children", APP_GUI_UPDATE_CHILDREN},
+    {"update_covered", APP_GUI_UPDATE_COVERED},
 };
 
 #define GUI_UPDATE_CHECKS_LEN (sizeof(gui_update_checks) / sizeof(gui_update_checks[0]))
