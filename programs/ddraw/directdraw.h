@@ -22,6 +22,7 @@
 #include "ddraw_modes.h"
 #include "ddraw_palette.h"
 #include "ddraw_refresh.h"
+#include "ddraw_rows.h"
 #include "dll_stub.h"
 #include "win32.h"
 
@@ -90,6 +91,7 @@ typedef struct DirectDrawObject DirectDrawObject;
 typedef struct SurfaceObject SurfaceObject;
 typedef struct PaletteObject PaletteObject;
 typedef struct ClipperObject ClipperObject;
+typedef struct SurfaceDc SurfaceDc;
 
 /* One interface a program holds: what it calls through, its own count, and its object. */
 typedef struct DirectDrawInterface
@@ -168,6 +170,9 @@ struct SurfaceObject
     BOOL locked_whole;
     /* What its bytes' colours are, held, or NULL. */
     PaletteObject *palette;
+    /* Its DC with what it draws on, made at the first GetDC, and whether a program has it now. */
+    SurfaceDc *dc;
+    BOOL dc_out;
     /* Where blits onto it may draw, held, or NULL for all of it. */
     ClipperObject *clipper;
     /* The colour DDBLT_KEYSRC leaves out of a blit from it, where it has one. */
@@ -365,6 +370,22 @@ BOOL directdraw_palette_fits(const PaletteObject *palette);
 /** @brief Every byte's colour, 0x00RRGGBB: a palette's, or with NULL the system's */
 void directdraw_palette_colours(const PaletteObject *palette, DWORD *colours);
 
+/** @brief A DC, and a section to draw on, for surfaces of a size and a format; NULL for none */
+SurfaceDc *directdraw_dc_make(ddraw_format_t format, const DdrawLayout *layout);
+
+/**
+ * @brief The DC with the surface's pixels as they are now
+ *
+ * @param colours What an 8-bit surface's bytes show, 0x00RRGGBB; not read for another
+ */
+HDC directdraw_dc_open(SurfaceDc *made, const BYTE *pixels, const DdrawLayout *layout,
+                       const DWORD *colours);
+
+/** @brief What was drawn on the DC put in the surface's pixels, or dropped with NULL */
+void directdraw_dc_close(SurfaceDc *made, BYTE *pixels, const DdrawLayout *layout);
+
+void directdraw_dc_free(SurfaceDc *made);
+
 /** @brief Makes a clipper as CreateClipper asks, under the DLL's lock */
 HRESULT directdraw_clipper_create(DWORD flags, IDirectDrawClipper **out, IUnknown *outer);
 
@@ -412,9 +433,7 @@ DWORD directdraw_video_free(DWORD total);
     X(IDirectDrawSurface, DeleteAttachedSurface, 2)                                                \
     X(IDirectDrawSurface, EnumAttachedSurfaces, 2)                                                 \
     X(IDirectDrawSurface, EnumOverlayZOrders, 3)                                                   \
-    X(IDirectDrawSurface, GetDC, 1)                                                                \
     X(IDirectDrawSurface, GetOverlayPosition, 2)                                                   \
-    X(IDirectDrawSurface, ReleaseDC, 1)                                                            \
     X(IDirectDrawSurface, SetOverlayPosition, 2)                                                   \
     X(IDirectDrawSurface, UpdateOverlay, 5)                                                        \
     X(IDirectDrawSurface, UpdateOverlayDisplay, 1)                                                 \

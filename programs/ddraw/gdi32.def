@@ -1,3 +1,11 @@
 LIBRARY GDI32.dll
 EXPORTS
+CreateCompatibleDC@4
+CreateDIBSection@24
+DeleteDC@4
+DeleteObject@4
 GetDeviceCaps@8
+RestoreDC@8
+SaveDC@4
+SelectObject@8
+SetDIBColorTable@16

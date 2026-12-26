@@ -182,6 +182,9 @@ static void surface_free(SurfaceObject *surface)
     if (surface->clipper != NULL) {
         directdraw_clipper_let_go(surface->clipper);
     }
+    if (surface->dc != NULL) {
+        directdraw_dc_free(surface->dc);
+    }
     video_used -= surface->video_bytes;
     surface->first.vtable = NULL;
     if (surface->pixels != NULL && surface->buffer == DIRECTDRAW_NO_BUFFER) {
@@ -1011,7 +1014,7 @@ static HRESULT WINAPI surface_unlock(IDirectDrawSurface *self, void *lpSurfaceDa
         return DDERR_INVALIDOBJECT;
     }
     surface = held->surface;
-    if (surface->pixels == NULL) {
+    if (surface->pixels == NULL || surface->dc_out) {
         return DDERR_NOTLOCKED;
     }
     inside = at >= surface->pixels && at < surface->pixels + surface->layout.size;
@@ -1539,6 +1542,84 @@ static HRESULT WINAPI surface_set_clipper(IDirectDrawSurface *self, IDirectDrawC
     return answer;
 }
 
+/*
+ * A DC over the surface, which is locked while a program has it: one at a
+ * time, with the surface's colours, or the primary's when it has no palette
+ * (Q124DC). DirectX 6 refuses the primary's; DirectX 3 does not.
+ */
+static HRESULT WINAPI surface_get_dc(IDirectDrawSurface *self, HDC *lphDC)
+{
+    static unsigned char said_primary;
+    SurfaceInterface *held = surface_of(self);
+    DWORD colours[DDRAW_PALETTE_COLOURS];
+    const SurfaceObject *coloured;
+    SurfaceObject *surface;
+
+    if (held == NULL) {
+        return DDERR_INVALIDOBJECT;
+    }
+    if (IsBadWritePtr(lphDC, sizeof(*lphDC))) {
+        return DDERR_INVALIDPARAMS;
+    }
+    surface = held->surface;
+    if (surface_lost(surface)) {
+        return DDERR_SURFACELOST;
+    }
+    if (surface->pixels == NULL) {
+        dll_stub_said("DDRAW!IDirectDrawSurface::GetDC(primary)", &said_primary);
+        return DDERR_UNSUPPORTED;
+    }
+    if (!blt_hold(surface)) {
+        return surface->dc_out ? DDERR_DCALREADYCREATED : DDERR_SURFACEBUSY;
+    }
+    if (surface->dc == NULL) {
+        surface->dc = directdraw_dc_make(surface->format, &surface->layout);
+    }
+    if (surface->dc == NULL) {
+        blt_let_go(surface);
+        return DDERR_OUTOFMEMORY;
+    }
+    if (surface->format == DdrawFormatPalette8) {
+        EnterCriticalSection(&directdraw_lock);
+        coloured = surface->palette == NULL && surface->owner->primary != NULL
+                       ? surface->owner->primary
+                       : surface;
+        directdraw_palette_colours(coloured->palette, colours);
+        LeaveCriticalSection(&directdraw_lock);
+    }
+    *lphDC = directdraw_dc_open(surface->dc, surface->pixels, &surface->layout, colours);
+    surface->dc_out = TRUE;
+    return DD_OK;
+}
+
+/*
+ * What was drawn, put in the surface and shown. Any DC a program names gives
+ * the surface's back, another's or the screen's too, as in Windows 95 (Q124DC).
+ */
+static HRESULT WINAPI surface_release_dc(IDirectDrawSurface *self, HDC hDC)
+{
+    SurfaceInterface *held = surface_of(self);
+    SurfaceObject *surface;
+    BOOL lost;
+
+    (void) hDC;
+    if (held == NULL) {
+        return DDERR_INVALIDOBJECT;
+    }
+    surface = held->surface;
+    if (!surface->dc_out) {
+        return DDERR_NODC;
+    }
+    lost = surface_lost(surface);
+    directdraw_dc_close(surface->dc, lost ? NULL : surface->pixels, &surface->layout);
+    surface->dc_out = FALSE;
+    blt_let_go(surface);
+    if (!lost) {
+        show(surface, NULL);
+    }
+    return DD_OK;
+}
+
 #define SURFACE(field, function) DIRECTDRAW_ENTRY(IDirectDrawSurfaceVtbl, field, function)
 
 /* A chain no longer than this flips; a longer one cannot be made at any mode we list. */
@@ -1730,7 +1811,7 @@ const IDirectDrawSurfaceVtbl directdraw_surface_methods = {
     SURFACE(GetCaps, surface_get_caps),
     SURFACE(GetClipper, surface_get_clipper),
     SURFACE(GetColorKey, surface_get_color_key),
-    SURFACE(GetDC, directdraw_stub_IDirectDrawSurface_GetDC),
+    SURFACE(GetDC, surface_get_dc),
     SURFACE(GetFlipStatus, surface_get_flip_status),
     SURFACE(GetOverlayPosition, directdraw_stub_IDirectDrawSurface_GetOverlayPosition),
     SURFACE(GetPalette, surface_get_palette),
@@ -1739,7 +1820,7 @@ const IDirectDrawSurfaceVtbl directdraw_surface_methods = {
     SURFACE(Initialize, surface_initialize),
     SURFACE(IsLost, surface_is_lost),
     SURFACE(Lock, surface_lock),
-    SURFACE(ReleaseDC, directdraw_stub_IDirectDrawSurface_ReleaseDC),
+    SURFACE(ReleaseDC, surface_release_dc),
     SURFACE(Restore, surface_restore),
     SURFACE(SetClipper, surface_set_clipper),
     SURFACE(SetColorKey, surface_set_color_key),

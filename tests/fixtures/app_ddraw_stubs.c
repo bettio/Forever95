@@ -121,9 +121,7 @@ static void surface_stubs(IDirectDrawSurface *surface)
     STUB(surface->lpVtbl->EnumOverlayZOrders(surface, DDENUMOVERLAYZ_BACKTOFRONT, NULL,
                                              CALLBACK_OF(LPDDENUMSURFACESCALLBACK)),
          UNSUPPORTED);
-    STUB(surface->lpVtbl->GetDC(surface, OUT(HDC *)), UNSUPPORTED);
     STUB(surface->lpVtbl->GetOverlayPosition(surface, OUT(LONG *), OUT(LONG *) + 1), UNSUPPORTED);
-    STUB(surface->lpVtbl->ReleaseDC(surface, (HDC) SENTINEL), UNSUPPORTED);
     STUB(surface->lpVtbl->SetOverlayPosition(surface, 1, 2), UNSUPPORTED);
     STUB(surface->lpVtbl->UpdateOverlay(surface, NULL, surface, NULL, DDOVER_SHOW, NULL),
          UNSUPPORTED);

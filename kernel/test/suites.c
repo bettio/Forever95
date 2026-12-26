@@ -411,6 +411,7 @@
 #define DDRAW_PALETTE_SUITE "ddraw.palette"
 #define DDRAW_PRIMARY_SUITE "ddraw.primary"
 #define DDRAW_CLIPPER_SUITE "ddraw.clipper"
+#define DDRAW_DC_SUITE "ddraw.dc"
 #define DDRAW_FLIP_SUITE "ddraw.flip"
 #define DDRAW_FLIP_SHOWN_SUITE "ddraw.flip_shown"
 #define DDRAW_FLIP_PACED_SUITE "ddraw.flip_paced"
@@ -14328,6 +14329,24 @@ static void run_ddraw_clipper_suite(const SuiteContext *context)
                                   sizeof(ddraw_clipper_checks) / sizeof(ddraw_clipper_checks[0]));
 }
 
+/* ddraw.dc: what GDI leaves in a surface's memory through the DC it hands out. */
+static void run_ddraw_dc_suite(const SuiteContext *context)
+{
+    static const AppCheck ddraw_dc_checks[] = {
+        {"ddraw_dc_made", APP_DDRAW_DC_MADE},
+        {"ddraw_dc_busy", APP_DDRAW_DC_BUSY},
+        {"ddraw_dc_system", APP_DDRAW_DC_SYSTEM},
+        {"ddraw_dc_bare", APP_DDRAW_DC_BARE},
+        {"ddraw_dc_primary", APP_DDRAW_DC_PRIMARY},
+        {"ddraw_dc_other_formats", APP_DDRAW_DC_OTHER_FORMATS},
+        {"ddraw_dc_ended", APP_DDRAW_DC_ENDED},
+        {"ddraw_dc_stack_balance", APP_DDRAW_DC_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, ddraw_dc_checks,
+                                  sizeof(ddraw_dc_checks) / sizeof(ddraw_dc_checks[0]));
+}
+
 /* ddraw.flip_shown: the same program held at its first flip, its frame the flip's alone. */
 static void run_ddraw_flip_shown_suite(const SuiteContext *context)
 {
@@ -16590,6 +16609,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ddraw_primary_suite(context);
     } else if (strcmp(name, DDRAW_CLIPPER_SUITE) == 0) {
         run_ddraw_clipper_suite(context);
+    } else if (strcmp(name, DDRAW_DC_SUITE) == 0) {
+        run_ddraw_dc_suite(context);
     } else if (strcmp(name, DDRAW_FLIP_SUITE) == 0) {
         run_ddraw_flip_suite(context);
     } else if (strcmp(name, DDRAW_FLIP_SHOWN_SUITE) == 0) {

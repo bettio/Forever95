@@ -1,0 +1,8 @@
+LIBRARY GDI32.dll
+EXPORTS
+GetPixel@12
+GetTextColor@4
+SetBkMode@8
+SetPixel@16
+SetTextColor@8
+TextOutA@20
