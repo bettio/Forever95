@@ -13988,6 +13988,17 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|mouse\\|"
         LABELS "gui;gfx")
 
+    # What some programs hand over that most do not (Q119ODD):
+    # CreateIcon's planes and depth with litter above their bytes, and neither
+    # of the two; and rectangles thousands of pixels wide. Replaced: the
+    # screen's depth, 24 bits on the reference machine. Left out: a rectangle
+    # wider than 32767, whose edges are drawn there.
+    forever95_add_w95t_test(Q119ODD
+        "5e347bb76154c73931f44aad72179ea644aa19d6bb71aa8da5048fefb7917223"
+        REPLACE "|is=1,24" "|is=1,32"
+        SKIP "\\|mouse\\|" "\\|f=past\\|"
+        LABELS "gui;gfx")
+
     # What an enhanced metafile's calls answer for a handle, bytes and a file
     # that hold none (Q113EMFN). Left out: the four calls GDI32 does not have
     # yet, which no program here imports.
