@@ -1,6 +1,9 @@
 LIBRARY IMM32.dll
 EXPORTS
 ImmAssociateContext@8
+ImmGetCandidateListA@16
+ImmGetCompositionStringA@16
+ImmGetCompositionStringW@16
 ImmGetContext@4
 ImmGetDefaultIMEWnd@4
 ImmGetOpenStatus@4

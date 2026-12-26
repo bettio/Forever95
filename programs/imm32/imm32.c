@@ -12,12 +12,16 @@
  * IMM32.DLL, ours: the calls a program makes to turn an input method off or
  * to ask whether there is one, at Windows 95's ordinals. There is none here,
  * and each answers 0 and leaves the last error alone, as Windows 95 does with
- * none (Q124USR).
+ * none (Q124USR), but for the two that ask for the text being written: they
+ * answer that there is none (PROVISIONAL, as is ImmGetCandidateListA's 0: no
+ * probe has called these three).
  */
 
 #include "win32.h"
 
 typedef DWORD HIMC;
+
+#define IMM_ERROR_NODATA (-1)
 
 /*
  * Read by nobody. It is the one address in here, without which the linker
@@ -40,6 +44,31 @@ HIMC WINAPI ImmAssociateContext(HWND hWnd, HIMC hIMC)
     (void) hIMC;
 
     return 0;
+}
+
+DWORD WINAPI ImmGetCandidateListA(HIMC hIMC, DWORD deIndex, void *lpCandList, DWORD dwBufLen)
+{
+    (void) hIMC;
+    (void) deIndex;
+    (void) lpCandList;
+    (void) dwBufLen;
+
+    return 0;
+}
+
+LONG WINAPI ImmGetCompositionStringA(HIMC hIMC, DWORD dwIndex, void *lpBuf, DWORD dwBufLen)
+{
+    (void) hIMC;
+    (void) dwIndex;
+    (void) lpBuf;
+    (void) dwBufLen;
+
+    return IMM_ERROR_NODATA;
+}
+
+LONG WINAPI ImmGetCompositionStringW(HIMC hIMC, DWORD dwIndex, void *lpBuf, DWORD dwBufLen)
+{
+    return ImmGetCompositionStringA(hIMC, dwIndex, lpBuf, dwBufLen);
 }
 
 HIMC WINAPI ImmGetContext(HWND hWnd)

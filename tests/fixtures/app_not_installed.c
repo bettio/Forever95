@@ -16,6 +16,16 @@
 #include "app_support.h"
 
 __declspec(dllimport) unsigned long __stdcall ImmAssociateContext(void *hWnd, unsigned long hIMC);
+__declspec(dllimport) unsigned long __stdcall ImmGetCandidateListA(unsigned long hIMC,
+                                                                   unsigned long deIndex,
+                                                                   void *lpCandList,
+                                                                   unsigned long dwBufLen);
+__declspec(dllimport) long __stdcall ImmGetCompositionStringA(unsigned long hIMC,
+                                                              unsigned long dwIndex, void *lpBuf,
+                                                              unsigned long dwBufLen);
+__declspec(dllimport) long __stdcall ImmGetCompositionStringW(unsigned long hIMC,
+                                                              unsigned long dwIndex, void *lpBuf,
+                                                              unsigned long dwBufLen);
 __declspec(dllimport) unsigned long __stdcall ImmGetContext(void *hWnd);
 __declspec(dllimport) void *__stdcall ImmGetDefaultIMEWnd(void *hWnd);
 __declspec(dllimport) int __stdcall ImmGetOpenStatus(unsigned long hIMC);
@@ -83,12 +93,15 @@ static int at(const char *library, unsigned long ordinal, void *function)
     return GetProcAddress(GetModuleHandleA(library), (const char *) ordinal) == function;
 }
 
-/* No input method: 0 for everything, and the last error as it was. */
+/* No input method: 0 for everything but the text being written, and the last error as it was. */
 static int input_method(void)
 {
     unsigned long answers = 0;
 
     SetLastError(UNTOUCHED);
+    answers |= CALL(ImmGetCandidateListA(0, 0, untouched, sizeof(untouched)));
+    answers |= CALL(ImmGetCompositionStringA(0, 8, untouched, sizeof(untouched)) + 1);
+    answers |= CALL(ImmGetCompositionStringW(0, 8, untouched, sizeof(untouched)) + 1);
     answers |= CALL(ImmGetContext(0));
     answers |= CALL(ImmSetOpenStatus(0, 0));
     answers |= CALL(ImmGetOpenStatus(0));
@@ -96,7 +109,10 @@ static int input_method(void)
     answers |= CALL(ImmAssociateContext(0, 0));
     answers |= CALL(ImmReleaseContext(0, 0));
     answers |= CALL(ImmGetDefaultIMEWnd(0));
-    return answers == 0 && GetLastError() == UNTOUCHED && at("IMM32.DLL", 1, ImmAssociateContext) &&
+    return answers == 0 && unwritten() && GetLastError() == UNTOUCHED &&
+           at("IMM32.DLL", 1, ImmAssociateContext) && at("IMM32.DLL", 15, ImmGetCandidateListA) &&
+           at("IMM32.DLL", 22, ImmGetCompositionStringA) &&
+           at("IMM32.DLL", 23, ImmGetCompositionStringW) &&
            at("IMM32.DLL", 25, ImmGetContext) && at("IMM32.DLL", 29, ImmGetDefaultIMEWnd) &&
            at("IMM32.DLL", 40, ImmGetOpenStatus) && at("IMM32.DLL", 53, ImmNotifyIME) &&
            at("IMM32.DLL", 57, ImmReleaseContext) && at("IMM32.DLL", 66, ImmSetOpenStatus);
