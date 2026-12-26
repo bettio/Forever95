@@ -13,9 +13,10 @@
      the `env` lines), `PROBEIN` (guarded input, the watchdog and the deadline)
      and `PROBEMS` (message kinds, structure lines, subclassing) beside `PROBE`,
      and is built by the group of its run: `PROBE2` up to run 10, `PROBE3` for
-     run 11, `PROBE4` from run 12 (a group's target line grows with every
-     program; PROBE2's reached 1,993 characters). `PROBE.C` itself stays as it
-     is, so the older probes keep printing what they printed.
+     run 11, `PROBE4` for run 12, up to Q114 and for Q122 to Q124, `PROBE5` for
+     Q119 and Q120 (a group's target line grows with every program; PROBE2's
+     reached 1,993 characters). `PROBE.C` itself stays as it is, so the older
+     probes keep printing what they printed.
 
    Raw fixtures link no C runtime, so do not call `memset`/`memcpy` or use
    floating point, `__int64` or `__try`; a raw probe builds its exception frames

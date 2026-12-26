@@ -192,7 +192,7 @@ def check_makefile(full):
     # pseudo-targets must not collide with a GUEST root entry
     roots = set(os.listdir(GUEST))
     for pseudo in ("ALL","F95","PE","INPUT","MEM","THRD","DLLS","CRT","USER","GDI","PROBE","PROBE2",
-                   "PROBE3","PROBE4","APPS","RUNNERS"):
+                   "PROBE3","PROBE4","PROBE5","APPS","RUNNERS"):
         if pseudo in roots:
             fail("pseudo-target %s collides with a directory" % pseudo)
     return targets

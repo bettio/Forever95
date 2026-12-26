@@ -1,0 +1,223 @@
+Q119DDS|init|f=server|r=0x00000000
+Q119DDS|init|f=client|r=0x00000000
+Q119DDS|cmp|f=same|r=0
+Q119DDS|cmp|f=the client's|r=0
+Q119DDS|cmp|f=lower|r=0
+Q119DDS|cmp|f=before|r=-1
+Q119DDS|cmp|f=after|r=1
+Q119DDS|cmp|f=null first|r=-1
+Q119DDS|cmp|f=null second|r=1
+Q119DDS|cmp|f=nulls|r=0
+Q119DDS|make|f=text|r=set|n=28|t=text|err=0x00000000|free=1|err2=0x00000000
+Q119DDS|make|f=at 3|r=set|n=28|t=textext|err=0x00000000|free=1|err2=0x00000000
+Q119DDS|make|f=empty|r=set|n=28|t=textext|err=0x00000000|free=1|err2=0x00000000
+Q119DDS|make|f=no source|r=set|n=28|t=textext|err=0x00000000|free=1|err2=0x00000000
+Q119DDS|make|f=owned|r=set|n=28|t=text|err=0x00000000|free=1|err2=0x00000000
+Q119DDS|call|f=unregistered
+Q119DDS|conv|f=unregistered|r=null|err=0x0000400A
+Q119DDS|cli|x=REGISTER|t=0x000080A2|f=0|c=null|s1=Q119SRV|s2=Q119SRV:(0134)|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|srv|x=REGISTER|t=0x000080A2|f=0|c=null|s1=Q119SRV|s2=Q119SRV:(0134)|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|name|f=register|r=0x00000001|err=0x00000000
+Q119DDS|call|f=refused
+Q119DDS|srv|x=CONNECT|t=0x00001062|f=0|c=null|s1=Q119TOP|s2=Q119SRV|d=null
+Q119DDS|with|d1=set|d2=0x00000000
+Q119DDS|conv|f=refused|r=null|err=0x0000400A
+Q119DDS|call|f=another
+Q119DDS|conv|f=another|r=null|err=0x0000400A
+Q119DDS|name|f=filter off|r=0x00000000|err=0x00000000
+Q119DDS|call|f=another
+Q119DDS|srv|x=CONNECT|t=0x00001062|f=0|c=null|s1=Q119TOP|s2=Q119NONE|d=null
+Q119DDS|with|d1=set|d2=0x00000000
+Q119DDS|conv|f=another|r=null|err=0x0000400A
+Q119DDS|name|f=filter on|r=0x00000000|err=0x00000000
+Q119DDS|call|f=allowed
+Q119DDS|srv|x=CONNECT|t=0x00001062|f=0|c=null|s1=Q119TOP|s2=Q119SRV|d=null
+Q119DDS|with|d1=set|d2=0x00000000
+Q119DDS|srv|x=CONFIRM|t=0x00008072|f=0|c=set|s1=Q119TOP|s2=Q119SRV|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|conv|f=allowed|r=set|err=0x00000000
+Q119DDS|info|f=client|r=96|cb=96|user=0x00000000|part=set|err=0x00000000
+Q119DDS|names|sp=Q119SRV|sr=Q119SRV|top=Q119TOP|item=null
+Q119DDS|state|fmt=1|type=0x00001062|st=0x00000015|cs=0x00000002|le=0x00000000|list=null|ccb=36|cp=1004
+Q119DDS|info|f=server|r=96|cb=96|user=0x00000000|part=null|err=0x00000000
+Q119DDS|names|sp=null|sr=Q119SRV|top=Q119TOP|item=null
+Q119DDS|state|fmt=0|type=0x00000000|st=0x00000001|cs=0x00000002|le=0x00000000|list=null|ccb=36|cp=1004
+Q119DDS|user|r=1|err=0x00000000
+Q119DDS|info|f=server|r=96|cb=96|user=0x00001234|part=null|err=0x00000000
+Q119DDS|names|sp=null|sr=Q119SRV|top=Q119TOP|item=null
+Q119DDS|state|fmt=0|type=0x00000000|st=0x00000001|cs=0x00000002|le=0x00000000|list=null|ccb=36|cp=1004
+Q119DDS|info|f=no such|r=0|cb=96|user=0x00000000|part=null|err=0x0000400A
+Q119DDS|ask|f=request
+Q119DDS|srv|x=REQUEST|t=0x000020B0|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|got|f=request|n=28|t=first|res=0x97979797|err=0x00000000
+Q119DDS|info|f=server after|r=96|cb=96|user=0x00001234|part=null|err=0x00000000
+Q119DDS|names|sp=null|sr=Q119SRV|top=Q119TOP|item=null
+Q119DDS|state|fmt=0|type=0x00000000|st=0x00000001|cs=0x00000002|le=0x00000000|list=null|ccb=36|cp=1004
+Q119DDS|ask|f=nothing
+Q119DDS|srv|x=REQUEST|t=0x000020B0|f=1|c=set|s1=Q119TOP|s2=Q119NONE|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|got|f=nothing|d=null|res=0x97970000|err=0x00004009
+Q119DDS|ask|f=owned
+Q119DDS|srv|x=REQUEST|t=0x000020B0|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|got|f=owned|n=28|t=owned|res=0x97979797|err=0x00000000
+Q119DDS|ask|f=owned again
+Q119DDS|srv|x=REQUEST|t=0x000020B0|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|got|f=owned again|n=28|t=owned|res=0x97979797|err=0x00000000
+Q119DDS|free|r=1
+Q119DDS|ask|f=poke
+Q119DDS|srv|x=POKE|t=0x00004090|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|n=28|t=poked
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|got|f=poke|r=0x00000001|res=0x97978000|err=0x00000000
+Q119DDS|ask|f=poke busy
+Q119DDS|srv|x=POKE|t=0x00004090|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|n=28|t=poked
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|got|f=poke busy|r=0x00000000|res=0x97974000|err=0x00004001
+Q119DDS|ask|f=poke no
+Q119DDS|srv|x=POKE|t=0x00004090|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|n=28|t=poked
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|got|f=poke no|r=0x00000000|res=0x97970000|err=0x00004009
+Q119DDS|ask|f=poke 7
+Q119DDS|srv|x=POKE|t=0x00004090|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|n=28|t=poked
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|got|f=poke 7|r=0x00000001|res=0x97978007|err=0x00000000
+Q119DDS|ask|f=execute
+Q119DDS|srv|x=EXECUTE|t=0x00004050|f=0|c=set|s1=Q119TOP|s2=null|n=32|t=[do]
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|got|f=execute|r=0x00000001|res=0x97978000|err=0x00000000
+Q119DDS|ask|f=execute busy
+Q119DDS|srv|x=EXECUTE|t=0x00004050|f=0|c=set|s1=Q119TOP|s2=null|n=32|t=[do]
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|got|f=execute busy|r=0x00000000|res=0x97974000|err=0x00004001
+Q119DDS|ask|f=execute no
+Q119DDS|srv|x=EXECUTE|t=0x00004050|f=0|c=set|s1=Q119TOP|s2=null|n=32|t=[do]
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|got|f=execute no|r=0x00000000|res=0x97970000|err=0x00004009
+Q119DDS|ask|f=hot
+Q119DDS|srv|x=ADVSTART|t=0x00001030|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|got|f=hot|r=0x00000001|res=0x97978000|err=0x00000000
+Q119DDS|srv|x=ADVREQ|t=0x00002022|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|post|r=1|err=0x00000000
+Q119DDS|cli|x=ADVDATA|t=0x00004010|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|n=28|t=hotter
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|srv|x=ADVREQ|t=0x00002022|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|post all|r=1
+Q119DDS|cli|x=ADVDATA|t=0x00004010|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|n=28|t=for all
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|post other|r=1|err=0x00000000
+Q119DDS|ask|f=stop
+Q119DDS|srv|x=ADVSTOP|t=0x00008040|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|d=null
+Q119DDS|with|d1=0x00000000|d2=0x0000C0BC
+Q119DDS|got|f=stop|r=0x00000001|res=0x97978000|err=0x00000000
+Q119DDS|post none|r=1
+Q119DDS|ask|f=warm
+Q119DDS|srv|x=ADVSTART|t=0x00001030|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|got|f=warm|r=0x00000001|res=0x97978000|err=0x00000000
+Q119DDS|cli|x=ADVDATA|t=0x00004010|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|ask|f=stop warm
+Q119DDS|srv|x=ADVSTOP|t=0x00008040|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|d=null
+Q119DDS|with|d1=0x00000000|d2=0x0000C0BC
+Q119DDS|got|f=stop warm|r=0x00000001|res=0x97978000|err=0x00000000
+Q119DDS|ask|f=asked
+Q119DDS|srv|x=ADVSTART|t=0x00001030|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|got|f=asked|r=0x00000001|res=0x97978000|err=0x00000000
+Q119DDS|srv|x=ADVREQ|t=0x00002022|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|cli|x=ADVDATA|t=0x00004010|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|n=28|t=for all
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|srv|x=ADVREQ|t=0x00002022|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|d=null
+Q119DDS|with|d1=0x0000FFFF|d2=0x00000000
+Q119DDS|cli|x=ADVDATA|t=0x00004010|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|n=28|t=for all
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|ask|f=stop asked
+Q119DDS|srv|x=ADVSTOP|t=0x00008040|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|d=null
+Q119DDS|with|d1=0x00000000|d2=0x0000C0BC
+Q119DDS|got|f=stop asked|r=0x00000001|res=0x97978000|err=0x00000000
+Q119DDS|ask|f=refused
+Q119DDS|srv|x=ADVSTART|t=0x00001030|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|got|f=refused|r=0x00000000|res=0x97970000|err=0x00004009
+Q119DDS|ask|f=never on
+Q119DDS|got|f=never on|r=0x00000000|res=0x97970000|err=0x00004009
+Q119DDS|ask|f=request later
+Q119DDS|got|f=request later|r=0x00000001|res=set|err=0x00000000
+Q119DDS|srv|x=REQUEST|t=0x000020B0|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|cli|x=COMPLETE|t=0x00008080|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|n=28|t=later
+Q119DDS|with|d1=set|d2=0x00000000
+Q119DDS|info|f=one|r=96|cb=96|user=0x00000000|part=set|err=0x00000000
+Q119DDS|names|sp=Q119SRV|sr=Q119SRV|top=Q119TOP|item=Q119ITEM
+Q119DDS|state|fmt=1|type=0x000020B0|st=0x00000015|cs=0x00000005|le=0x00000000|list=null|ccb=36|cp=1004
+Q119DDS|user|r=1
+Q119DDS|info|f=one after|r=96|cb=96|user=0x0000004D|part=set|err=0x00000000
+Q119DDS|names|sp=Q119SRV|sr=Q119SRV|top=Q119TOP|item=Q119ITEM
+Q119DDS|state|fmt=1|type=0x000020B0|st=0x00000015|cs=0x00000005|le=0x00000000|list=null|ccb=36|cp=1004
+Q119DDS|drop|r=1|err=0x00000000
+Q119DDS|srv|x=REQUEST|t=0x000020B0|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|drop again|r=1|err=0x00000000
+Q119DDS|drop all|r=1|err=0x00000000
+Q119DDS|srv|x=REQUEST|t=0x000020B0|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|cli|x=COMPLETE|t=0x00008080|f=1|c=set|s1=Q119TOP|s2=Q119ITEM|n=28|t=later
+Q119DDS|with|d1=set|d2=0x00000000
+Q119DDS|disconnect|f=client|r=1
+Q119DDS|srv|x=DISCONNECT|t=0x000080C2|f=0|c=set|s1=null|s2=null|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|info|f=server|r=0|cb=96|user=0x00000000|part=null|err=0x0000400A
+Q119DDS|call|f=once more
+Q119DDS|srv|x=CONNECT|t=0x00001062|f=0|c=null|s1=Q119TOP|s2=Q119SRV|d=null
+Q119DDS|with|d1=set|d2=0x00000000
+Q119DDS|srv|x=CONFIRM|t=0x00008072|f=0|c=set|s1=Q119TOP|s2=Q119SRV|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|conv|f=once more|r=set|err=0x00000000
+Q119DDS|disconnect|f=server|r=1
+Q119DDS|cli|x=DISCONNECT|t=0x000080C2|f=0|c=set|s1=null|s2=null|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|ask|f=too late
+Q119DDS|got|f=too late|d=null|res=0x97979797|err=0x00004006
+Q119DDS|call|f=any topic
+Q119DDS|srv|x=WILD|t=0x000020E2|f=0|c=null|s1=null|s2=Q119SRV|d=null
+Q119DDS|with|d1=set|d2=0x00000000
+Q119DDS|srv|x=CONFIRM|t=0x00008072|f=0|c=set|s1=Q119TOP|s2=Q119SRV|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|conv|f=any topic|r=set|err=0x00000000
+Q119DDS|srv|x=DISCONNECT|t=0x000080C2|f=0|c=set|s1=null|s2=null|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|call|f=anyone
+Q119DDS|srv|x=WILD|t=0x000020E2|f=0|c=null|s1=Q119TOP|s2=null|d=null
+Q119DDS|with|d1=set|d2=0x00000000
+Q119DDS|srv|x=CONFIRM|t=0x00008072|f=0|c=set|s1=Q119TOP|s2=Q119SRV|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|conv|f=anyone|r=set|err=0x00000000
+Q119DDS|srv|x=DISCONNECT|t=0x000080C2|f=0|c=set|s1=null|s2=null|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|call|f=left
+Q119DDS|srv|x=CONNECT|t=0x00001062|f=0|c=null|s1=Q119TOP|s2=Q119SRV|d=null
+Q119DDS|with|d1=set|d2=0x00000000
+Q119DDS|srv|x=CONFIRM|t=0x00008072|f=0|c=set|s1=Q119TOP|s2=Q119SRV|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|conv|f=left|r=set|err=0x00000000
+Q119DDS|cli|x=UNREGISTER|t=0x000080D2|f=0|c=null|s1=Q119SRV|s2=Q119SRV:(0134)|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|srv|x=UNREGISTER|t=0x000080D2|f=0|c=null|s1=Q119SRV|s2=Q119SRV:(0134)|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|name|f=unregister|r=0x00000001|err=0x00000000
+Q119DDS|call|f=gone
+Q119DDS|conv|f=gone|r=null|err=0x0000400A
+Q119DDS|cli|x=DISCONNECT|t=0x000080C2|f=0|c=set|s1=null|s2=null|d=null
+Q119DDS|with|d1=0x00000000|d2=0x00000000
+Q119DDS|uninit|r=1
+Q119DDS|uninit|r=1
+Q119DDS|mouse|n=0
+W95T|Q119DDS|PASS

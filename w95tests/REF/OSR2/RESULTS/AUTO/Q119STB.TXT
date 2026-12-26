@@ -1,0 +1,33 @@
+Q119STB|stub|f=FormatMessageW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=GetStringTypeExW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=lstrcmpiW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=LoadLibraryW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=CharLowerBuffW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=CharUpperBuffW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=DispatchMessageW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=FindWindowW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=GetMessageW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=PeekMessageW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=PostMessageW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=SetWindowsHookExW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=VkKeyScanW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=GetTextFaceW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=GetTextMetricsW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=DeregisterEventSource|r=0x00000000|err=120|left=0
+Q119STB|stub|f=RegCreateKeyW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=RegDeleteKeyW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=RegDeleteValueW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=RegEnumKeyW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=RegEnumValueW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=RegOpenKeyW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=RegQueryValueW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=RegSetValueW|r=0x00000000|err=120|left=0
+Q119STB|stub|f=RegisterEventSourceA|r=0x00000000|err=120|left=0
+Q119STB|stub|f=ReportEventA|r=0x00000000|err=120|left=0
+Q119STB|stub|f=SetSecurityDescriptorDac|r=0x00000001|err=120|left=0
+Q119STB|flush|f=all|r=1|err=keep
+Q119STB|flush|f=part|r=1|err=keep
+Q119STB|flush|f=bad handle|r=1|err=keep
+Q119STB|flush|f=bad memory|r=1|err=keep
+Q119STB|mouse|n=0
+W95T|Q119STB|PASS

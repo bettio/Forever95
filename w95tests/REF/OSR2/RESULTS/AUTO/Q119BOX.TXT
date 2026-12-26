@@ -1,0 +1,51 @@
+Q119BOX|case|f=plain
+Q119BOX|box|t=Caption|client=0,0,110,75|ctx=0x00000000|style=0x94C801C5
+Q119BOX|item|c=Button|id=2|r=17,41,92,64|t=OK
+Q119BOX|item|c=Static|id=65535|r=11,11,101,26|t=What the box says
+Q119BOX|press|id=1|there=0
+Q119BOX|press|id=2|there=1
+Q119BOX|answer|f=plain|r=1|err=keep
+Q119BOX|case|f=question
+Q119BOX|box|t=Caption|client=0,0,260,94|ctx=0x00000000|style=0x94C801C5
+Q119BOX|item|c=Button|id=6|r=11,60,86,83|t=&Yes
+Q119BOX|item|c=Button|id=7|r=92,60,167,83|t=&No
+Q119BOX|item|c=Button|id=2|r=173,60,248,83|t=Cancel
+Q119BOX|item|c=Static|id=10|r=11,11,43,43|t=??
+Q119BOX|item|c=Static|id=65535|r=59,20,251,35|t=What the box says
+Q119BOX|press|id=7|there=1
+Q119BOX|answer|f=question|r=7|err=keep
+Q119BOX|case|f=user icon
+Q119BOX|answer|f=user icon|r=0|err=keep
+Q119BOX|case|f=own icon
+Q119BOX|box|t=Caption|client=0,0,179,94|ctx=0x00000000|style=0x94C801C5
+Q119BOX|item|c=Button|id=1|r=11,60,86,83|t=OK
+Q119BOX|item|c=Button|id=2|r=92,60,167,83|t=Cancel
+Q119BOX|item|c=Static|id=10|r=11,11,43,43|t=??
+Q119BOX|item|c=Static|id=65535|r=59,20,170,35|t=What the box says
+Q119BOX|press|id=2|there=1
+Q119BOX|answer|f=own icon|r=2|err=keep
+Q119BOX|case|f=help
+Q119BOX|box|t=Caption|client=0,0,179,75|ctx=0x00000077|style=0x94C801C5
+Q119BOX|item|c=Button|id=2|r=11,41,86,64|t=OK
+Q119BOX|item|c=Button|id=9|r=92,41,167,64|t=&Help
+Q119BOX|item|c=Static|id=65535|r=11,11,169,26|t=What the box says
+Q119BOX|press|id=9|there=1
+Q119BOX|help|cb=28|type=1|id=9|item=1|ctx=0x00000077
+Q119BOX|press|id=2|there=1
+Q119BOX|answer|f=help|r=1|err=keep
+Q119BOX|case|f=no caption
+Q119BOX|box|t=Error|client=0,0,110,75|ctx=0x00000000|style=0x94C801C5
+Q119BOX|item|c=Button|id=2|r=17,41,92,64|t=OK
+Q119BOX|item|c=Static|id=65535|r=11,11,101,26|t=What the box says
+Q119BOX|press|id=2|there=1
+Q119BOX|answer|f=no caption|r=1|err=keep
+Q119BOX|case|f=no text
+Q119BOX|answer|f=no text|r=0|err=keep
+Q119BOX|case|f=size 0
+Q119BOX|answer|f=size 0|r=0|err=keep
+Q119BOX|case|f=size 36
+Q119BOX|answer|f=size 36|r=0|err=keep
+Q119BOX|case|f=size 44
+Q119BOX|answer|f=size 44|r=0|err=keep
+Q119BOX|mouse|n=0
+W95T|Q119BOX|PASS

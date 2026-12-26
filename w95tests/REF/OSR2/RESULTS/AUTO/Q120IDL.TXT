@@ -1,0 +1,31 @@
+Q120IDL|idle|f=early look 1|r=0|again=0
+Q120IDL|idle|f=early take 1|r=0|again=0
+Q120IDL|idle|f=early take 5|r=0|again=0
+Q120IDL|idle|f=early no yield 5|r=258|again=258
+Q120IDL|idle|f=early filter 1|r=0|again=0
+Q120IDL|idle|f=early window 1|r=0|again=0
+Q120IDL|idle|f=early found|r=0|again=0
+Q120IDL|idle|f=early got|r=0|again=258
+Q120IDL|idle|f=late look 5|r=258|again=258
+Q120IDL|idle|f=late take 5|r=258|again=258
+Q120IDL|idle|f=late window 5|r=258|again=258
+Q120IDL|idle|f=late for ever|r=0|again=0
+Q120IDL|idle|f=late get|r=0|again=0
+Q120IDL|idle|f=late got|r=258|again=258
+Q120IDL|idle|f=late waitmessage|r=0|again=0
+Q120IDL|idle|f=late msgwait|r=0|again=0
+Q120IDL|idle|f=early ready|r=0|again=0
+Q120IDL|idle|f=early woken|r=0|again=258
+Q120IDL|idle|f=early msgwoken|r=0|again=258
+Q120IDL|idle|f=early look got|r=0|again=258
+Q120IDL|idle|f=early got look|r=0|again=258
+Q120IDL|idle|f=late look got|r=258|again=258
+Q120IDL|idle|f=late got look|r=258|again=258
+Q120IDL|idle|f=late main gets|r=0|again=0
+Q120IDL|idle|f=late main got|r=258|again=258
+Q120IDL|idle|f=asked look|r=258|again=258
+Q120IDL|idle|f=asked no yield|r=258|again=258
+Q120IDL|idle|f=asked got|r=258|again=258
+Q120IDL|idle|f=asked look got|r=258|again=258
+Q120IDL|mouse|n=0
+W95T|Q120IDL|PASS
