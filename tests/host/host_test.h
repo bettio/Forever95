@@ -162,6 +162,7 @@ void test_gui_rgn(void);
 void test_gui_input(void);
 void test_gui_keyboard(void);
 void test_gui_gdi(void);
+void test_gui_mapping(void);
 void test_gui_menu(void);
 void test_gui_text_store(void);
 void test_gui_template(void);

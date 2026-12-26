@@ -14,6 +14,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "gui_mapping.h"
 #include "object_pool.h"
 #include "surface.h"
 #include "user32_abi.h"
@@ -115,15 +116,8 @@ typedef struct GuiDc
     int32_t brush_origin_y;
     /* SetTextAlign's: TA_TOP | TA_LEFT to start with (Q35FONT cp prev=0). */
     uint32_t text_align;
-    /*
-     * MM_TEXT's two origins (Q36RGN origin): a logical point is drawn at
-     * itself less the window origin and plus the viewport origin, in the
-     * DC's device coordinates.
-     */
-    int32_t window_x;
-    int32_t window_y;
-    int32_t viewport_x;
-    int32_t viewport_y;
+    /* From the logical coordinates a program gives to the DC's device coordinates. */
+    GuiMapping mapping;
     /* SetROP2's mix. */
     uint32_t rop2;
     /* SetPolyFillMode's mode, as given: WINDING (2) fills by winding, any other alternately. */
@@ -289,6 +283,21 @@ int32_t gui_dc_device_x(const GuiDc *dc, int32_t x);
 int32_t gui_dc_device_y(const GuiDc *dc, int32_t y);
 
 /**
+ * @brief Whether the DC's mapping does more to a point than move it
+ */
+bool gui_dc_scales(const GuiDc *dc);
+
+/**
+ * @brief How many of the DC's device units a logical width takes from a logical x on
+ */
+int32_t gui_dc_device_width(const GuiDc *dc, int32_t x, int32_t width);
+
+/**
+ * @brief How many of the DC's device units a logical height takes from a logical y on
+ */
+int32_t gui_dc_device_height(const GuiDc *dc, int32_t y, int32_t height);
+
+/**
  * @brief A device point's x as a logical one
  */
 int32_t gui_dc_logical_x(const GuiDc *dc, int32_t x);
@@ -312,6 +321,14 @@ int32_t gui_dc_screen_y(const GuiDc *dc, int32_t y);
  * @brief A logical rectangle on the surface the DC draws on
  */
 RECT gui_dc_screen_rect(const GuiDc *dc, RECT rect);
+
+/**
+ * @brief The pixels a logical rectangle covers on the surface the DC draws on
+ *
+ * gui_dc_screen_rect's with its sides in order, as a fill takes it on an axis
+ * that runs the other way (Q119MDR fills and opaque).
+ */
+RECT gui_dc_screen_area(const GuiDc *dc, RECT rect);
 
 /**
  * @brief A rectangle on the DC's surface as a logical one

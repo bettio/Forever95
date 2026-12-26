@@ -270,8 +270,8 @@ static void test_dc_saved(void)
     host_expect_u32("SaveDC answers level 1", gui_dc_save(&dcs, dc), 1);
     dc->text_color = GFX_RGB(1, 2, 3);
     dc->rop2 = 7;
-    dc->window_x = 3;
-    dc->window_y = 4;
+    dc->mapping.x.window_origin = 3;
+    dc->mapping.y.window_origin = 4;
     dc->brush = gray;
     host_expect_u32("  then 2", gui_dc_save(&dcs, dc), 2);
     dc->text_color = GFX_RGB(4, 5, 6);
@@ -279,15 +279,15 @@ static void test_dc_saved(void)
     dc->brush = black;
     dc->clip = (RECT) {1, 1, 2, 2};
     host_expect("a state kept counts as selecting its brush", gui_dc_selects(&dcs, gray));
-    host_expect("-1 brings back the first set", gui_dc_restore(&dcs, dc, -1) &&
-                                                    dc->text_color == GFX_RGB(1, 2, 3) &&
-                                                    dc->rop2 == 7 && dc->window_x == 3 &&
-                                                    dc->brush == gray && dc->saved_levels == 1);
+    host_expect("-1 brings back the first set",
+                gui_dc_restore(&dcs, dc, -1) && dc->text_color == GFX_RGB(1, 2, 3) &&
+                    dc->rop2 == 7 && dc->mapping.x.window_origin == 3 && dc->brush == gray &&
+                    dc->saved_levels == 1);
     host_expect("  and leaves a window DC's own clip", dc->clip.right == 2);
     host_expect("the state it replaced selects nothing", !gui_dc_selects(&dcs, black));
     host_expect("5 is refused", !gui_dc_restore(&dcs, dc, 5) && dc->saved_levels == 1);
     host_expect("0 pops the first", gui_dc_restore(&dcs, dc, 0) && dc->rop2 == GUI_R2_COPYPEN &&
-                                        dc->window_x == 0 && dc->brush == white &&
+                                        dc->mapping.x.window_origin == 0 && dc->brush == white &&
                                         dc->saved_levels == 0);
     host_expect("a dropped level selects nothing", !gui_dc_selects(&dcs, gray));
     host_expect("nothing is left", !gui_dc_restore(&dcs, dc, 1) && !gui_dc_restore(&dcs, dc, -1));
@@ -465,10 +465,11 @@ static void test_dc_mapping(void)
     gui_dcs_init(&dcs);
     GuiDc *dc = gui_dc_create(&dcs, PID, 0x282, 100, 50, clip);
 
-    dc->window_x = 4;
-    dc->window_y = 4;
-    dc->viewport_x = 10;
-    dc->viewport_y = 6;
+    dc->mapping.x.window_origin = 4;
+    dc->mapping.y.window_origin = 4;
+    dc->mapping.x.viewport_origin = 10;
+    dc->mapping.y.viewport_origin = 6;
+    host_expect("a DC that only moves does not scale", !gui_dc_scales(dc));
     host_expect("logical 0,0 is device 6,2",
                 gui_dc_device_x(dc, 0) == 6 && gui_dc_device_y(dc, 0) == 2);
     host_expect("device 10,6 is logical 4,4",
@@ -482,6 +483,18 @@ static void test_dc_mapping(void)
 
     host_expect("a rectangle there and back",
                 screen.left == 106 && screen.bottom == 56 && back.left == 0 && back.bottom == 4);
+
+    /* A pixel and a half to a unit of y, which rises: y 2 is row 27 of the DC and y 8 row 18. */
+    dc->mapping.y = (GuiAxis) {0, 10, 30, -15};
+
+    RECT area = gui_dc_screen_area(dc, (RECT) {4, 2, 10, 8});
+
+    host_expect("a DC with an axis of other units scales", gui_dc_scales(dc));
+    host_expect("  its other axis does not",
+                gui_dc_device_width(dc, 4, 6) == 6 && gui_dc_device_width(dc, 5, 6) == 6);
+    host_expect("  a height goes up the screen", gui_dc_device_height(dc, 2, 6) == -9);
+    host_expect("  and an area has its sides in order",
+                area.left == 110 && area.top == 68 && area.right == 116 && area.bottom == 77);
 }
 
 static uint32_t read_u32(const uint8_t *bytes, uint32_t offset)

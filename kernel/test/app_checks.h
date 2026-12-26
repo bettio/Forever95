@@ -4408,4 +4408,9 @@
 #define APP_GUI_MANY_DCS_LEVELS 0x0008
 #define APP_GUI_MANY_DCS_DELETED 0x0010
 
+/* gui.mapped_copy: copies out of a DC that is scaled and turned round. */
+#define APP_GUI_MAPPED_COPY_PICTURE 0x0001
+#define APP_GUI_MAPPED_COPY_SOURCE 0x0002
+#define APP_GUI_MAPPED_COPY_ACROSS 0x0004
+
 #endif /* _APP_CHECKS_H_ */

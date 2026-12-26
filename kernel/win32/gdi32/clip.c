@@ -44,13 +44,10 @@ static uint32_t region_of(DWORD hrgn)
 /* A logical rectangle in the DC's device coordinates, its corners in order. */
 static RECT device_rect(const GuiDc *dc, LONG left, LONG top, LONG right, LONG bottom)
 {
-    int32_t x0 = gui_dc_device_x(dc, left);
-    int32_t y0 = gui_dc_device_y(dc, top);
-    int32_t x1 = gui_dc_device_x(dc, right);
-    int32_t y1 = gui_dc_device_y(dc, bottom);
-    RECT rect = {x0 < x1 ? x0 : x1, y0 < y1 ? y0 : y1, x0 < x1 ? x1 : x0, y0 < y1 ? y1 : y0};
+    RECT rect = {gui_dc_device_x(dc, left), gui_dc_device_y(dc, top), gui_dc_device_x(dc, right),
+                 gui_dc_device_y(dc, bottom)};
 
-    return rect;
+    return gui_rect_around(rect, 0);
 }
 
 /*
@@ -282,7 +279,10 @@ LONG WINAPI g32_ExcludeClipRect(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG n
     return cut_clip(hdc, nLeftRect, nTopRect, nRightRect, nBottomRect, GUI_RGN_DIFF);
 }
 
-/* With no clip region there is nothing to move, and the answer is the type all the same. */
+/*
+ * With no clip region there is nothing to move, and the answer is the type
+ * all the same. The offset is a logical distance (Q119MTX moved).
+ */
 LONG WINAPI g32_OffsetClipRgn(DWORD hdc, LONG nXOffset, LONG nYOffset)
 {
     GuiCall call;
@@ -293,7 +293,8 @@ LONG WINAPI g32_OffsetClipRgn(DWORD hdc, LONG nXOffset, LONG nYOffset)
     GuiDc *dc = gdi32_own_dc(&call, hdc);
 
     if (dc != NULL) {
-        user32_region_offset(dc->clip_region, nXOffset, nYOffset);
+        user32_region_offset(dc->clip_region, gui_axis_device_distance(&dc->mapping.x, nXOffset),
+                             gui_axis_device_distance(&dc->mapping.y, nYOffset));
         answer = (LONG) drawable_type(dc, NULL);
     }
 

@@ -629,6 +629,7 @@
 #define GUI_LISTBOX_TABS_SUITE "gui.listbox_tabs"
 #define GUI_LIST_HEIGHTS_SUITE "gui.list_heights"
 #define GUI_MANY_DCS_SUITE "gui.many_dcs"
+#define GUI_MAPPED_COPY_SUITE "gui.mapped_copy"
 #define GUI_EDIT_SELECT_SUITE "gui.edit_select"
 #define GUI_EDIT_SCROLL_SUITE "gui.edit_scroll"
 #define GUI_WORDPAD_USER_SUITE "gui.wordpad_user"
@@ -13164,6 +13165,15 @@ static const StatusCheck gui_many_dcs_checks[] = {
 
 #define GUI_MANY_DCS_CHECKS_LEN (sizeof(gui_many_dcs_checks) / sizeof(gui_many_dcs_checks[0]))
 
+static const StatusCheck gui_mapped_copy_checks[] = {
+    {"gui_mapped_copy_picture", APP_GUI_MAPPED_COPY_PICTURE},
+    {"gui_mapped_copy_source", APP_GUI_MAPPED_COPY_SOURCE},
+    {"gui_mapped_copy_across", APP_GUI_MAPPED_COPY_ACROSS},
+};
+
+#define GUI_MAPPED_COPY_CHECKS_LEN                                                                 \
+    (sizeof(gui_mapped_copy_checks) / sizeof(gui_mapped_copy_checks[0]))
+
 static const StatusCheck gui_combo_owner_checks[] = {
     {"gui_combo_owner_list_field", APP_GUI_COMBO_OWNER_LIST_FIELD},
     {"gui_combo_owner_edit_field", APP_GUI_COMBO_OWNER_EDIT_FIELD},
@@ -17379,6 +17389,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_list_heights_checks, GUI_LIST_HEIGHTS_CHECKS_LEN);
     } else if (strcmp(name, GUI_MANY_DCS_SUITE) == 0) {
         run_gui_status_checks(context, gui_many_dcs_checks, GUI_MANY_DCS_CHECKS_LEN);
+    } else if (strcmp(name, GUI_MAPPED_COPY_SUITE) == 0) {
+        run_gui_status_checks(context, gui_mapped_copy_checks, GUI_MAPPED_COPY_CHECKS_LEN);
     } else if (strcmp(name, GUI_EDIT_SCROLL_SUITE) == 0) {
         run_gui_status_checks(context, gui_edit_scroll_checks, GUI_EDIT_SCROLL_CHECKS_LEN);
     } else if (strcmp(name, GUI_EDIT_SELECT_SUITE) == 0) {

@@ -131,10 +131,11 @@ static int check_charset(void *dc)
     return answer[0] == ANSI_CHARSET && answer[1] == DEFAULT_CHARSET;
 }
 
+/* A thousand units to 96 pixels, as a printing program sets a page up. */
 static int check_mapping(void *dc)
 {
     SIZE old = {7, 7};
-    POINT points[2] = {{3, 4}, {-5, 6}};
+    POINT points[2] = {{500, 250}, {-1000, 6}};
     int answer[5];
 
     CALL(answer[0] = SetMapMode(dc, MM_ANISOTROPIC));
@@ -145,8 +146,8 @@ static int check_mapping(void *dc)
     CALL(answer[4] = LPtoDP(dc, points, 2));
 
     return answer[0] == MM_TEXT && answer[1] == 0 && answer[2] && window_extent && answer[3] &&
-           answer[4] && points[0].x == 3 && points[0].y == 4 && points[1].x == -5 &&
-           points[1].y == 6;
+           answer[4] && points[0].x == 48 && points[0].y == 24 && points[1].x == -96 &&
+           points[1].y == 1;
 }
 
 static int check_printer(void *dc)

@@ -351,6 +351,9 @@ static BOOL draw_beziers(DWORD hdc, const POINT *lpPoints, LONG nCount, bool fro
         if (from_position) {
             polygon_given[0] = (POINT) {dc->position_x, dc->position_y};
         }
+
+        POINT last = polygon_given[count - 1U];
+
         for (uint32_t index = 0; index < count; index++) {
             polygon_given[index].x = gui_dc_screen_x(dc, polygon_given[index].x);
             polygon_given[index].y = gui_dc_screen_y(dc, polygon_given[index].y);
@@ -365,8 +368,8 @@ static BOOL draw_beziers(DWORD hdc, const POINT *lpPoints, LONG nCount, bool fro
             draw(dc, &shape);
         }
         if (from_position) {
-            dc->position_x = dc->position_x + (polygon_given[count - 1U].x - polygon_given[0].x);
-            dc->position_y = dc->position_y + (polygon_given[count - 1U].y - polygon_given[0].y);
+            dc->position_x = last.x;
+            dc->position_y = last.y;
         }
         drawn = TRUE;
     }

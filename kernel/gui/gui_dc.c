@@ -9,6 +9,7 @@
 #include <stddef.h>
 
 #include "gui_gdi.h"
+#include "gui_region.h"
 #include "libk.h"
 
 #define HDC_BASE 0x0400U
@@ -91,10 +92,7 @@ GuiDc *gui_dc_create(GuiDcs *dcs, uint32_t owner_pid, uint32_t hwnd, int32_t ori
     dc->palette = gui_gdi_stock(GUI_STOCK_DEFAULT_PALETTE);
     dc->stretch_mode = 1U;
     dc->text_align = 0;
-    dc->window_x = 0;
-    dc->window_y = 0;
-    dc->viewport_x = 0;
-    dc->viewport_y = 0;
+    gui_mapping_init(&dc->mapping);
     dc->rop2 = GUI_R2_COPYPEN;
     dc->poly_fill_mode = GUI_ALTERNATE;
     dc->arc_direction = GUI_AD_COUNTERCLOCKWISE;
@@ -309,22 +307,37 @@ GuiDc *gui_dc_saved_state(GuiDcs *dcs, uint32_t hdc, uint32_t level)
 
 int32_t gui_dc_device_x(const GuiDc *dc, int32_t x)
 {
-    return x - dc->window_x + dc->viewport_x;
+    return gui_axis_to_device(&dc->mapping.x, x);
 }
 
 int32_t gui_dc_device_y(const GuiDc *dc, int32_t y)
 {
-    return y - dc->window_y + dc->viewport_y;
+    return gui_axis_to_device(&dc->mapping.y, y);
+}
+
+bool gui_dc_scales(const GuiDc *dc)
+{
+    return !gui_axis_moves(&dc->mapping.x) || !gui_axis_moves(&dc->mapping.y);
+}
+
+int32_t gui_dc_device_width(const GuiDc *dc, int32_t x, int32_t width)
+{
+    return gui_axis_device_extent(&dc->mapping.x, x, width);
+}
+
+int32_t gui_dc_device_height(const GuiDc *dc, int32_t y, int32_t height)
+{
+    return gui_axis_device_extent(&dc->mapping.y, y, height);
 }
 
 int32_t gui_dc_logical_x(const GuiDc *dc, int32_t x)
 {
-    return x - dc->viewport_x + dc->window_x;
+    return gui_axis_to_logical(&dc->mapping.x, x);
 }
 
 int32_t gui_dc_logical_y(const GuiDc *dc, int32_t y)
 {
-    return y - dc->viewport_y + dc->window_y;
+    return gui_axis_to_logical(&dc->mapping.y, y);
 }
 
 int32_t gui_dc_screen_x(const GuiDc *dc, int32_t x)
@@ -343,6 +356,11 @@ RECT gui_dc_screen_rect(const GuiDc *dc, RECT rect)
                    gui_dc_screen_x(dc, rect.right), gui_dc_screen_y(dc, rect.bottom)};
 
     return screen;
+}
+
+RECT gui_dc_screen_area(const GuiDc *dc, RECT rect)
+{
+    return gui_rect_around(gui_dc_screen_rect(dc, rect), 0);
 }
 
 RECT gui_dc_logical_rect(const GuiDc *dc, RECT rect)

@@ -1,0 +1,17 @@
+LIBRARY GDI32.dll
+EXPORTS
+CreateCompatibleDC@4
+CreateCompatibleBitmap@12
+SelectObject@8
+PatBlt@24
+BitBlt@36
+StretchBlt@44
+GetPixel@12
+SetPixel@16
+SetMapMode@8
+SetWindowOrgEx@16
+SetWindowExtEx@16
+SetViewportOrgEx@16
+SetViewportExtEx@16
+LPtoDP@12
+DPtoLP@12

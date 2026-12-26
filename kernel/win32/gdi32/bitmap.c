@@ -806,17 +806,34 @@ static void stretch(GuiDc *dc, int32_t x, int32_t y, int32_t width, int32_t heig
     }
 }
 
-/* A DC's source side: its device's pixels, moved to device coordinates. */
-static bool source_of(const GuiCall *call, DWORD hdc, int32_t x, int32_t y, Origin *out,
-                      int32_t *x_out, int32_t *y_out)
+/* A copy's place on one of its two sides: a corner and two extents of either sign. */
+typedef struct Area
+{
+    int32_t x;
+    int32_t y;
+    int32_t width;
+    int32_t height;
+} Area;
+
+/* A logical area on the surface the DC draws on. */
+static Area area_of(const GuiDc *dc, Area logical)
+{
+    Area area = {gui_dc_screen_x(dc, logical.x), gui_dc_screen_y(dc, logical.y),
+                 gui_dc_device_width(dc, logical.x, logical.width),
+                 gui_dc_device_height(dc, logical.y, logical.height)};
+
+    return area;
+}
+
+/* A DC's source side: its device's pixels, and the area of them that is read. */
+static bool source_of(const GuiCall *call, DWORD hdc, Area logical, Origin *out, Area *area_out)
 {
     const GuiDc *dc = gdi32_own_dc(call, hdc);
 
     if (dc == NULL || !origin_open(dc, out)) {
         return false;
     }
-    *x_out = gui_dc_screen_x(dc, x);
-    *y_out = gui_dc_screen_y(dc, y);
+    *area_out = area_of(dc, logical);
 
     return true;
 }
@@ -838,18 +855,22 @@ BOOL WINAPI g32_BitBlt(DWORD hdcDest, LONG nXDest, LONG nYDest, LONG nWidth, LON
     GuiDc *dc = gdi32_own_dc(&call, hdcDest);
     bool reads = gfx_rop3_uses_source(rop_index(dwRop));
     Origin source;
-    int32_t source_x = 0;
-    int32_t source_y = 0;
+    Area from = {0, 0, 0, 0};
 
-    if (dc != NULL &&
-        (!reads || source_of(&call, hdcSrc, nXSrc, nYSrc, &source, &source_x, &source_y))) {
-        GfxRect rect =
-            normalized(gui_dc_screen_x(dc, nXDest), gui_dc_screen_y(dc, nYDest), nWidth, nHeight);
+    if (dc != NULL && (!reads || source_of(&call, hdcSrc, (Area) {nXSrc, nYSrc, nWidth, nHeight},
+                                           &source, &from))) {
+        Area to = area_of(dc, (Area) {nXDest, nYDest, nWidth, nHeight});
 
-        /* A negative extent moves the source corner with the destination's (PROVISIONAL). */
-        source_x += nWidth < 0 ? nWidth : 0;
-        source_y += nHeight < 0 ? nHeight : 0;
-        blit(dc, rect, reads ? &source : NULL, source_x, source_y, dwRop, NULL);
+        if (reads && (from.width != to.width || from.height != to.height)) {
+            /* Two mappings that differ make it a stretch (Q119MDR bitblt). */
+            stretch(dc, to.x, to.y, to.width, to.height, &source, from.x, from.y, from.width,
+                    from.height, dwRop);
+        } else {
+            /* A negative extent moves the source corner with the destination's (PROVISIONAL). */
+            blit(dc, normalized(to.x, to.y, to.width, to.height), reads ? &source : NULL,
+                 from.x + (to.width < 0 ? to.width : 0), from.y + (to.height < 0 ? to.height : 0),
+                 dwRop, NULL);
+        }
         done = TRUE;
     }
 
@@ -877,14 +898,15 @@ BOOL WINAPI g32_StretchBlt(DWORD hdcDest, LONG nXOriginDest, LONG nYOriginDest, 
     GuiDc *dc = gdi32_own_dc(&call, hdcDest);
     bool reads = gfx_rop3_uses_source(rop_index(dwRop));
     Origin source;
-    int32_t source_x = 0;
-    int32_t source_y = 0;
+    Area from = {0, 0, nWidthSrc, nHeightSrc};
 
-    if (dc != NULL && (!reads || source_of(&call, hdcSrc, nXOriginSrc, nYOriginSrc, &source,
-                                           &source_x, &source_y))) {
-        stretch(dc, gui_dc_screen_x(dc, nXOriginDest), gui_dc_screen_y(dc, nYOriginDest),
-                nWidthDest, nHeightDest, reads ? &source : NULL, source_x, source_y, nWidthSrc,
-                nHeightSrc, dwRop);
+    if (dc != NULL && (!reads || source_of(&call, hdcSrc,
+                                           (Area) {nXOriginSrc, nYOriginSrc, nWidthSrc, nHeightSrc},
+                                           &source, &from))) {
+        Area to = area_of(dc, (Area) {nXOriginDest, nYOriginDest, nWidthDest, nHeightDest});
+
+        stretch(dc, to.x, to.y, to.width, to.height, reads ? &source : NULL, from.x, from.y,
+                from.width, from.height, dwRop);
         done = TRUE;
     }
 
@@ -910,9 +932,9 @@ BOOL WINAPI g32_PatBlt(DWORD hdc, LONG nXLeft, LONG nYLeft, LONG nWidth, LONG nH
     GuiDc *dc = gdi32_own_dc(&call, hdc);
 
     if (dc != NULL && !gfx_rop3_uses_source(rop_index(dwRop))) {
-        blit(dc,
-             normalized(gui_dc_screen_x(dc, nXLeft), gui_dc_screen_y(dc, nYLeft), nWidth, nHeight),
-             NULL, 0, 0, dwRop, NULL);
+        Area area = area_of(dc, (Area) {nXLeft, nYLeft, nWidth, nHeight});
+
+        blit(dc, normalized(area.x, area.y, area.width, area.height), NULL, 0, 0, dwRop, NULL);
         done = TRUE;
     }
 
@@ -1581,7 +1603,10 @@ static int32_t dib_top(const Dib *source, int32_t y, int32_t height)
     return source->top_down ? y : (int32_t) source->height - y - height;
 }
 
-/* The DIB placed as it is, its scans first .. first + count - 1 only (Q34BMP todev). */
+/*
+ * The DIB placed as it is, its scans first .. first + count - 1 only (Q34BMP
+ * todev), pixel for pixel and upright however the DC is mapped (Q119MDR dib).
+ */
 LONG WINAPI g32_SetDIBitsToDevice(DWORD hdc, LONG XDest, LONG YDest, DWORD dwWidth, DWORD dwHeight,
                                   LONG XSrc, LONG YSrc, DWORD uStartScan, DWORD cScanLines,
                                   const void *lpvBits, const void *lpbmi, DWORD fuColorUse)
@@ -1660,8 +1685,7 @@ LONG WINAPI g32_StretchDIBits(DWORD hdc, LONG XDest, LONG YDest, LONG nDestWidth
 
     if (dc != NULL && nSrcHeight >= 0 && nSrcWidth >= 0 &&
         dib_read(lpBitsInfo, iUsage, dc->palette, &dib)) {
-        int32_t x = gui_dc_screen_x(dc, XDest);
-        int32_t y = gui_dc_screen_y(dc, YDest);
+        Area to = area_of(dc, (Area) {XDest, YDest, nDestWidth, nDestHeight});
         int32_t top = dib_top(&dib, YSrc, nSrcHeight);
         GfxRect part = dib_part(&dib, gfx_rect(XSrc, top, XSrc + nSrcWidth, top + nSrcHeight));
 
@@ -1671,11 +1695,11 @@ LONG WINAPI g32_StretchDIBits(DWORD hdc, LONG XDest, LONG YDest, LONG nDestWidth
         source.dib = true;
         lines = nSrcHeight;
         if (!gfx_rop3_uses_source(rop_index(dwRop))) {
-            stretch(dc, x, y, nDestWidth, nDestHeight, NULL, 0, 0, 0, 0, dwRop);
+            stretch(dc, to.x, to.y, to.width, to.height, NULL, 0, 0, 0, 0, dwRop);
         } else if (gfx_rect_is_empty(part)) {
             /* Nothing of it to draw. */
         } else if (dib_surface(&dib, lpBits, 0, dib.height, part, &range, &source.surface)) {
-            stretch(dc, x, y, nDestWidth, nDestHeight, &source, XSrc - part.left, top - part.top,
+            stretch(dc, to.x, to.y, to.width, to.height, &source, XSrc - part.left, top - part.top,
                     nSrcWidth, nSrcHeight, dwRop);
             user32_scratch_release(range);
         } else {
