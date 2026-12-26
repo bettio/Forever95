@@ -563,19 +563,28 @@ static void leave_playing(void)
     dos_wait(1);
 }
 
-/* A program that ends as /@p letter has it: whether its sound goes on, and its interrupts. */
+/*
+ * A program that ends as /@p letter has it: whether its sound goes on, and
+ * its interrupts. The sound begins again every 93 ms, so one look may find
+ * it at the place where it was: it is looked at after each of five ticks.
+ */
 static void show_left(const char *how, char letter)
 {
     WORD count;
     WORD code = dos_run_self(letter);
+    int moves = 0;
+    int tick;
 
     sb_count = 0;
     count = read_word(DMA_COUNT);
-    dos_wait(4);
+    for (tick = 0; tick < 5; tick++) {
+        dos_wait(0);
+        moves = moves || read_word(DMA_COUNT) != count;
+    }
     dos_line("left");
     dos_text("how", how);
     dos_hex("code", code, 2);
-    dos_dec("moves", read_word(DMA_COUNT) != count);
+    dos_dec("moves", moves);
     dos_dec("came", sb_count != 0);
     dos_flush();
     (void) reset();
