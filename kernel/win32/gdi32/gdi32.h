@@ -348,7 +348,11 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(GetTextMetricsW)                                                                             \
     X(Pie)                                                                                         \
     X(GetBitmapDimensionEx)                                                                        \
-    X(SetBitmapDimensionEx)
+    X(SetBitmapDimensionEx)                                                                        \
+    X(CopyEnhMetaFileA)                                                                            \
+    X(GetEnhMetaFileBits)                                                                          \
+    X(GetWinMetaFileBits)                                                                          \
+    X(SetEnhMetaFileBits)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -489,6 +493,11 @@ DWORD WINAPI g32_CloseEnhMetaFile(DWORD hdc);
 DWORD WINAPI g32_CreateEnhMetaFileA(DWORD hdcRef, const char *lpFilename, const void *lpRect,
                                     const char *lpDescription);
 BOOL WINAPI g32_DeleteEnhMetaFile(DWORD hemf);
+DWORD WINAPI g32_CopyEnhMetaFileA(DWORD hemfSrc, const char *lpszFile);
+UINT WINAPI g32_GetEnhMetaFileBits(DWORD hemf, UINT cbBuffer, BYTE *lpbBuffer);
+UINT WINAPI g32_GetWinMetaFileBits(DWORD hemf, UINT cbBuffer, BYTE *lpbBuffer, int fnMapMode,
+                                   DWORD hdcRef);
+DWORD WINAPI g32_SetEnhMetaFileBits(UINT cbBuffer, const BYTE *lpData);
 DWORD WINAPI g32_GetEnhMetaFileA(const char *lpszMetaFile);
 DWORD WINAPI g32_GetEnhMetaFileHeader(DWORD hemf, DWORD cbBuffer, void *lpemh);
 DWORD WINAPI g32_GetEnhMetaFilePaletteEntries(DWORD hemf, DWORD cEntries, void *lppe);

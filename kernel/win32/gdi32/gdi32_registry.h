@@ -211,7 +211,11 @@ extern "C" {
     X(GetTextMetricsW, 8, 312)                                                                     \
     X(Pie, 36, 334)                                                                                \
     X(GetBitmapDimensionEx, 8, 222)                                                                \
-    X(SetBitmapDimensionEx, 16, 373)
+    X(SetBitmapDimensionEx, 16, 373)                                                               \
+    X(CopyEnhMetaFileA, 8, 126)                                                                    \
+    X(GetEnhMetaFileBits, 12, 251)                                                                 \
+    X(GetWinMetaFileBits, 20, 315)                                                                 \
+    X(SetEnhMetaFileBits, 8, 384)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

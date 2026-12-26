@@ -8,10 +8,11 @@
  * Enhanced metafiles, for programs that import their calls and rarely make
  * them, as an image viewer does. None can be made here yet, so no handle
  * names one, and each call that takes one answers what Windows 95's does for
- * a handle that is none (Q113EMFN). The three that would make one are traps
+ * a handle that is none (Q113EMFN). The four that would make one are traps
  * as ADR-026's are, until enhanced metafiles are built: CreateEnhMetaFileA,
- * GetEnhMetaFileA on a file that holds one, and SetWinMetaFileBits on a
- * metafile's bytes. What holds none is refused as Windows 95 refuses it.
+ * GetEnhMetaFileA on a file that holds one, SetEnhMetaFileBits on one's
+ * bytes, and SetWinMetaFileBits on a metafile's. What holds none is refused
+ * as Windows 95 refuses it.
  */
 
 #include "gdi32.h"
@@ -78,8 +79,37 @@ BOOL WINAPI g32_DeleteEnhMetaFile(DWORD hemf)
     return FALSE;
 }
 
+DWORD WINAPI g32_CopyEnhMetaFileA(DWORD hemfSrc, const char *lpszFile)
+{
+    (void) hemfSrc;
+    (void) lpszFile;
+
+    return 0;
+}
+
+UINT WINAPI g32_GetEnhMetaFileBits(DWORD hemf, UINT cbBuffer, BYTE *lpbBuffer)
+{
+    (void) hemf;
+    (void) cbBuffer;
+    (void) lpbBuffer;
+    thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+    return 0;
+}
+
+/* The last error is GetEnhMetaFileBits' (PROVISIONAL: not measured). */
+UINT WINAPI g32_GetWinMetaFileBits(DWORD hemf, UINT cbBuffer, BYTE *lpbBuffer, int fnMapMode,
+                                   DWORD hdcRef)
+{
+    (void) fnMapMode;
+    (void) hdcRef;
+
+    return g32_GetEnhMetaFileBits(hemf, cbBuffer, lpbBuffer);
+}
+
 /*
- * Whether a file's first bytes are an enhanced metafile's (PROVISIONAL).
+ * Whether the first bytes of a file or of a program's are an enhanced
+ * metafile's (PROVISIONAL).
  */
 static bool is_enh_metafile(const ENHMETAHEADER *header)
 {
@@ -123,6 +153,20 @@ DWORD WINAPI g32_GetEnhMetaFileA(const char *lpszMetaFile)
     }
 
     return 0;
+}
+
+DWORD WINAPI g32_SetEnhMetaFileBits(UINT cbBuffer, const BYTE *lpData)
+{
+    ENHMETAHEADER header;
+
+    if (cbBuffer < sizeof(header) || !process_copy_in(&header, lpData, sizeof(header)) ||
+        !is_enh_metafile(&header) || header.nBytes > cbBuffer) {
+        thread_set_last_error(ERROR_INVALID_PARAMETER);
+
+        return 0;
+    }
+
+    process_unimplemented("SetEnhMetaFileBits");
 }
 
 /*

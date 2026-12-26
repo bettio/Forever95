@@ -14278,17 +14278,13 @@ if(FOREVER95_GUI)
         LABELS "ole;gui")
 
     # What an enhanced metafile's calls answer for a handle, bytes and a file
-    # that hold none (Q113EMFN). Left out: the four calls GDI32 does not have
-    # yet, which no program here imports.
+    # that hold none (Q113EMFN). Left out: GetEnhMetaFileDescriptionA, which
+    # no program here imports.
     forever95_add_w95t_test(Q113EMFN
         "b9edd799751fb713a8dfcfbdeede27e1bf45844eacded703e04d42c6c4ff78fa"
         DISK w95t_windows
-        REPLACE "|f=GetEnhMetaFileBits|r=1" "|f=GetEnhMetaFileBits|r=0"
-                "|f=GetEnhMetaFileDescriptio|r=1" "|f=GetEnhMetaFileDescriptio|r=0"
-                "|f=CopyEnhMetaFileA|r=1" "|f=CopyEnhMetaFileA|r=0"
-                "|f=SetEnhMetaFileBits|r=1" "|f=SetEnhMetaFileBits|r=0"
-        SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|f=(null|bad|pen)_(bits|descr|copy)\\|"
-             "\\|f=set_(junk|empty)\\|"
+        REPLACE "|f=GetEnhMetaFileDescriptio|r=1" "|f=GetEnhMetaFileDescriptio|r=0"
+        SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|f=(null|bad|pen)_descr\\|"
         LABELS "gui;gfx")
 
     # The shell's folders as objects a program can list (ADR-663): the
