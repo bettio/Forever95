@@ -100,7 +100,10 @@ KERNEL32_STUBS(KERNEL32_DECLARE_STUB)
     X(lstrcpyW, 2, 0)                                                                              \
     X(GetTempPathW, 2, 0)                                                                          \
     X(CopyFileW, 3, 0)                                                                             \
-    X(GetHandleInformation, 2, 0)
+    X(GetHandleInformation, 2, 0)                                                                  \
+    X(GetProcessHeaps, 2, 0)                                                                       \
+    X(GetProcessWorkingSetSize, 3, 0)                                                              \
+    X(SetProcessWorkingSetSize, 3, 0)
 
 #define K32_W95_STUB_PARAMS_0 void
 #define K32_W95_STUB_PARAMS_1 DWORD

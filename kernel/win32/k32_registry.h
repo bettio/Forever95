@@ -399,7 +399,10 @@ extern "C" {
     X(LocalHandle, 4, 508)                                                                         \
     X(SleepEx, 8, 682)                                                                             \
     X(WaitForSingleObjectEx, 12, 726)                                                              \
-    X(QueueUserAPC, 12, 568)
+    X(QueueUserAPC, 12, 568)                                                                       \
+    X(GetProcessHeaps, 8, 378)                                                                     \
+    X(GetProcessWorkingSetSize, 12, 382)                                                           \
+    X(SetProcessWorkingSetSize, 12, 664)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

@@ -111,9 +111,10 @@ static void test_valid_image(void)
  * music player and its setup, ExpandEnvironmentStringsA first, then the pair
  * Windows 95's MSACM32 imports, then the two a program asks of a socket's
  * handle, GetOverlappedResult first, then the three that queue calls to a
- * thread and wait for them, SleepEx first.
+ * thread and wait for them, SleepEx first, then the three that ask for
+ * heaps and working sets, which Windows 95 only fails.
  */
-#define K32_IMAGE_SHA256 "0639cc372fe17de3ca05f17013abbfd5a59c92d73d6e401baf53ccb49f336f6c"
+#define K32_IMAGE_SHA256 "9e32688e62b14d1dcb197b4077527a0858b20458b879f2dce48b0f0a90e866b3"
 
 static void test_bytes_pinned(void)
 {

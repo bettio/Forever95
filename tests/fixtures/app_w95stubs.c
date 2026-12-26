@@ -59,6 +59,11 @@ __declspec(dllimport) unsigned long __stdcall GetTempPathW(unsigned long, unsign
 __declspec(dllimport) unsigned long __stdcall CopyFileW(unsigned long, unsigned long,
                                                         unsigned long);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
+__declspec(dllimport) unsigned long __stdcall GetProcessHeaps(unsigned long, unsigned long);
+__declspec(dllimport) unsigned long __stdcall GetProcessWorkingSetSize(unsigned long, unsigned long,
+                                                                       unsigned long);
+__declspec(dllimport) unsigned long __stdcall SetProcessWorkingSetSize(unsigned long, unsigned long,
+                                                                       unsigned long);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
 #define ERROR_CALL_NOT_IMPLEMENTED 120UL
@@ -111,6 +116,9 @@ void mainCRTStartup(void)
     STUB(0, CreateFileW(W, W, W, W, W, W, W));
     STUB(0, GetTempPathW(W, W));
     STUB(0, CopyFileW(W, W, W));
+    STUB(0, GetProcessHeaps(W, W));
+    STUB(0, GetProcessWorkingSetSize(W, W, W));
+    STUB(0, SetProcessWorkingSetSize(W, W, W));
     if (answers_right) {
         checks |= APP_W95STUBS_ANSWERS;
     }
