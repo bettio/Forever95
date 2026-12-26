@@ -366,7 +366,9 @@ extern "C" {
     X(PeekMessageW)                                                                                \
     X(PostMessageW)                                                                                \
     X(SetWindowsHookExW)                                                                           \
-    X(VkKeyScanW)
+    X(VkKeyScanW)                                                                                  \
+    X(CreateCursor)                                                                                \
+    X(IsWindowUnicode)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_LoadCursorFromFileA(const char *lpFileName);
@@ -412,6 +414,8 @@ DWORD WINAPI u32_CopyIcon(DWORD hIcon);
 DWORD WINAPI u32_CreateIconIndirect(const ICONINFO *piconinfo);
 DWORD WINAPI u32_CreateIcon(DWORD hInstance, LONG nWidth, LONG nHeight, DWORD cPlanes,
                             DWORD cBitsPixel, const uint8_t *lpbANDbits, const uint8_t *lpbXORbits);
+DWORD WINAPI u32_CreateCursor(DWORD hInst, LONG xHotSpot, LONG yHotSpot, LONG nWidth, LONG nHeight,
+                              const uint8_t *pvANDPlane, const uint8_t *pvXORPlane);
 BOOL WINAPI u32_GetIconInfo(DWORD hIcon, ICONINFO *piconinfo);
 BOOL WINAPI u32_DestroyIcon(DWORD hIcon);
 BOOL WINAPI u32_DestroyCursor(DWORD hCursor);
@@ -727,6 +731,7 @@ DWORD WINAPI u32_LoadCursorA(DWORD hInstance, const char *lpCursorName);
 BOOL WINAPI u32_PostMessageA(DWORD hWnd, DWORD Msg, DWORD wParam, DWORD lParam);
 BOOL WINAPI u32_InvalidateRect(DWORD hWnd, const RECT *lpRect, BOOL bErase);
 BOOL WINAPI u32_IsWindow(DWORD hWnd);
+BOOL WINAPI u32_IsWindowUnicode(DWORD hWnd);
 BOOL WINAPI u32_GetWindowRect(DWORD hWnd, RECT *lpRect);
 LONG WINAPI u32_GetClassNameA(DWORD hWnd, char *lpClassName, LONG nMaxCount);
 DWORD WINAPI u32_GetWindow(DWORD hWnd, DWORD uCmd);

@@ -379,7 +379,9 @@ extern "C" {
     X(PeekMessageW, 20, 414)                                                                       \
     X(PostMessageW, 16, 417)                                                                       \
     X(SetWindowsHookExW, 16, 519)                                                                  \
-    X(VkKeyScanW, 4, 565)
+    X(VkKeyScanW, 4, 565)                                                                          \
+    X(CreateCursor, 28, 69)                                                                        \
+    X(IsWindowUnicode, 4, 351)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

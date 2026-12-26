@@ -1264,40 +1264,30 @@ DWORD WINAPI u32_CreateIconIndirect(const ICONINFO *piconinfo)
 }
 
 /*
- * An icon from bits in the caller's memory, rows top first and WORD-aligned
+ * A picture from bits in the caller's memory, rows top first and WORD-aligned
  * as a device-dependent bitmap's: the AND mask's, then the XOR image's at one
- * bit (monochrome, as Q37ICON's createicon) or at 24 or 32 bits a pixel. Any
- * other depth is refused (PROVISIONAL: it would need the system palette), but
- * no planes and no depth are the screen's (Q119ODD). Both are BYTEs: what the
- * caller's push left above them says nothing.
+ * bit (monochrome, as Q37ICON's createicon) or at 24 or 32 bits a pixel. NULL
+ * where the bits cannot be read, or a side is not one an icon has.
  */
-DWORD WINAPI u32_CreateIcon(DWORD hInstance, LONG nWidth, LONG nHeight, DWORD cPlanes,
-                            DWORD cBitsPixel, const uint8_t *lpbANDbits, const uint8_t *lpbXORbits)
+static GuiIcon *icon_of_bits(const GuiCall *call, LONG width_asked, LONG height_asked,
+                             uint32_t bits, const uint8_t *and_bits, const uint8_t *xor_bits,
+                             GfxIconImage **image_out)
 {
-    GuiCall call;
     uint8_t row[GFX_ICON_SIDE_MAX * 4U];
-    DWORD made = 0;
-    uint32_t planes = cPlanes & 0xFFU;
-    uint32_t depth = cBitsPixel & 0xFFU;
-    uint32_t bits = planes == 0 && depth == 0 ? SCREEN_BITS_PER_PIXEL : planes * depth;
 
-    (void) hInstance;
-    gui_gateway_enter(&call, GuiOpLoadResource);
-
-    if (nWidth <= 0 || nHeight <= 0 || nWidth > (LONG) GFX_ICON_SIDE_MAX ||
-        nHeight > (LONG) GFX_ICON_SIDE_MAX || (bits != 1U && bits != 24U && bits != 32U)) {
-        gui_gateway_leave(&call);
-        return 0;
+    if (width_asked <= 0 || height_asked <= 0 || width_asked > (LONG) GFX_ICON_SIDE_MAX ||
+        height_asked > (LONG) GFX_ICON_SIDE_MAX) {
+        return NULL;
     }
 
-    uint32_t width = (uint32_t) nWidth;
-    uint32_t height = (uint32_t) nHeight;
+    uint32_t width = (uint32_t) width_asked;
+    uint32_t height = (uint32_t) height_asked;
     uint32_t mask_stride = gfx_ddb_stride(width, 1);
     uint32_t xor_stride = gfx_ddb_stride(width, bits);
     GfxRowFormat format = {bits, NULL, 0, GfxFieldsNone};
     GfxColor mono_table[2] = {MONO_BLACK, MONO_WHITE};
     GfxIconImage *image;
-    GuiIcon *icon = icon_make(call.context.pid, width, height, bits == 1U, &image);
+    GuiIcon *icon = icon_make(call->context.pid, width, height, bits == 1U, &image);
     bool read = icon != NULL;
 
     if (bits == 1U) {
@@ -1305,20 +1295,88 @@ DWORD WINAPI u32_CreateIcon(DWORD hInstance, LONG nWidth, LONG nHeight, DWORD cP
         format.table_count = 2;
     }
     for (uint32_t y = 0; read && y < height; y++) {
-        read = process_copy_in(row, lpbANDbits + y * mask_stride, mask_stride);
+        read = process_copy_in(row, and_bits + y * mask_stride, mask_stride);
         for (uint32_t x = 0; read && x < width; x++) {
             gfx_icon_set(image, x, y, ((row[x / 8U] >> (7U - x % 8U)) & 1U) != 0, MONO_BLACK);
         }
-        read = read && process_copy_in(row, lpbXORbits + y * xor_stride, xor_stride);
+        read = read && process_copy_in(row, xor_bits + y * xor_stride, xor_stride);
         for (uint32_t x = 0; read && x < width; x++) {
             gfx_icon_set(image, x, y, gfx_icon_masked(image, x, y), gfx_row_read(row, x, &format));
         }
     }
-    if (read) {
-        made = icon->handle;
-    } else if (icon != NULL) {
-        icon_destroy(icon->handle);
+    if (!read) {
+        if (icon != NULL) {
+            icon_destroy(icon->handle);
+        }
+        return NULL;
     }
+    *image_out = image;
+
+    return icon;
+}
+
+/*
+ * Any other depth is refused (PROVISIONAL: it would need the system palette),
+ * but no planes and no depth are the screen's (Q119ODD). Both are BYTEs: what
+ * the caller's push left above them says nothing.
+ */
+DWORD WINAPI u32_CreateIcon(DWORD hInstance, LONG nWidth, LONG nHeight, DWORD cPlanes,
+                            DWORD cBitsPixel, const uint8_t *lpbANDbits, const uint8_t *lpbXORbits)
+{
+    GuiCall call;
+    GuiIcon *icon = NULL;
+    GfxIconImage *image;
+    uint32_t planes = cPlanes & 0xFFU;
+    uint32_t depth = cBitsPixel & 0xFFU;
+    uint32_t bits = planes == 0 && depth == 0 ? SCREEN_BITS_PER_PIXEL : planes * depth;
+
+    (void) hInstance;
+    gui_gateway_enter(&call, GuiOpLoadResource);
+
+    if (bits == 1U || bits == 24U || bits == 32U) {
+        icon = icon_of_bits(&call, nWidth, nHeight, bits, lpbANDbits, lpbXORbits, &image);
+    }
+
+    DWORD made = icon != NULL ? icon->handle : 0;
+
+    gui_gateway_leave(&call);
+
+    return made;
+}
+
+/*
+ * A cursor of one bit a pixel, of the size asked for, whatever the pointer's
+ * is; with no size it is one pixel (Q119CUR c16, c48, c0; that this pixel is
+ * clear is PROVISIONAL). A hot spot outside the picture makes none (far;
+ * PROVISIONAL which side counts: it was past one and below 0 on the other).
+ */
+DWORD WINAPI u32_CreateCursor(DWORD hInst, LONG xHotSpot, LONG yHotSpot, LONG nWidth, LONG nHeight,
+                              const uint8_t *pvANDPlane, const uint8_t *pvXORPlane)
+{
+    GuiCall call;
+    GfxIconImage *image;
+    GuiIcon *icon;
+
+    (void) hInst;
+    gui_gateway_enter(&call, GuiOpLoadResource);
+
+    if (nWidth == 0 && nHeight == 0) {
+        icon = icon_make(call.context.pid, 1, 1, true, &image);
+    } else {
+        icon = icon_of_bits(&call, nWidth, nHeight, 1, pvANDPlane, pvXORPlane, &image);
+    }
+    if (icon != NULL && (xHotSpot < 0 || yHotSpot < 0 || (uint32_t) xHotSpot >= image->width ||
+                         (uint32_t) yHotSpot >= image->height)) {
+        icon_destroy(icon->handle);
+        icon = NULL;
+    }
+    if (icon != NULL) {
+        icon->cursor = true;
+        image->hot_x = xHotSpot;
+        image->hot_y = yHotSpot;
+    }
+
+    DWORD made = icon != NULL ? icon->handle : 0;
 
     gui_gateway_leave(&call);
 

@@ -14186,6 +14186,28 @@ if(FOREVER95_GUI)
         SKIP "\\|mouse\\|"
         LABELS "k32;user;gui")
 
+    # Cursors made from bits of the program's (Q119CUR): 32x32, 16x16, 24x20 and
+    # 48x48 ones with their hot spots, what GetIconInfo tells and DrawIcon
+    # draws of each, one with no size, one whose hot spot is outside it, and
+    # each destroyed twice. Replaced: what GetCursor answers after SetCursor of
+    # one that is not the pointer's size, another handle there and its own here;
+    # and the mask of the one with no size, a pixel of each half here.
+    forever95_add_w95t_test(Q119CUR
+        "ebb06020f3c8a267d68fdb33d2d1ef1cbfd48fb7b3df9da7e132ef2ea39024a5"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        REPLACE "Q119CUR|set|same=0" "Q119CUR|set|same=1"
+                "|hot=0,0|mask=1,1|" "|hot=0,0|mask=1,2|"
+        LABELS "gui")
+
+    # IsWindowUnicode's answer for a window, a control, the desktop's window and
+    # handles that name none, and the child ChildWindowFromPointEx finds at a
+    # point with each of its flags (Q119USR). Left out: the calls not built yet.
+    forever95_add_w95t_test(Q119USR
+        "ebb06020f3c8a267d68fdb33d2d1ef1cbfd48fb7b3df9da7e132ef2ea39024a5"
+        SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|absent\\|"
+             "\\|(class|is|and|table|destroy(ed)?|alpha|asc)\\|"
+        LABELS "gui")
+
     # Six small calls of OLE32's (Q119OLE): results written to a stream and
     # read back, the object that a thread keeps, OLE's version, and the class
     # that another is converted to; and docfiles with no name, plain,

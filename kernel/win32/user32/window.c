@@ -3406,6 +3406,14 @@ BOOL WINAPI u32_IsWindow(DWORD hWnd)
     return alive;
 }
 
+/* No window's procedure takes wide text on Windows 95, whatever is asked of (Q119USR isw). */
+BOOL WINAPI u32_IsWindowUnicode(DWORD hWnd)
+{
+    (void) hWnd;
+
+    return FALSE;
+}
+
 /*
  * The desktop window's rectangle is the screen, whatever its mode (ADR-405;
  * PROVISIONAL: as Windows documents it, no probe asked).
