@@ -1,0 +1,7 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+GetModuleHandleA@4
+Sleep@4
+SetLastError@4
+ExitProcess@4
+GetCommandLineA@0

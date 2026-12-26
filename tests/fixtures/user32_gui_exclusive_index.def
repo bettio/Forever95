@@ -1,0 +1,16 @@
+LIBRARY USER32.dll
+EXPORTS
+RegisterClassA@4
+CreateWindowExA@48
+DefWindowProcA@16
+SetForegroundWindow@4
+LoadCursorA@8
+SetCursor@4
+SetCursorPos@8
+GetDC@4
+ReleaseDC@8
+SetTimer@16
+KillTimer@8
+GetMessageA@16
+DispatchMessageA@4
+DestroyWindow@4

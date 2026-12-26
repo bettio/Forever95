@@ -147,13 +147,14 @@ typedef struct
 } DisplayBuffers;
 
 /**
- * @brief Buffers of 16-bit words for an exclusive program's screen, shown to the server
+ * @brief Buffers for an exclusive program's screen, of 16-bit words or of bytes, shown to the
+ * server
  *
  * Each is frames of the kernel's, zeroed, mapped read only in the server's
  * space; mapping them into the program is the caller's. Refused while a server
  * of version 3 is not there, while buffers exist, or with no memory.
  *
- * @param format DISPLAY_FORMAT_RGB565 or DISPLAY_FORMAT_RGB555
+ * @param format DISPLAY_FORMAT_RGB565, DISPLAY_FORMAT_RGB555 or DISPLAY_FORMAT_INDEX8
  */
 bool display_buffers_take(uint32_t count, uint32_t width, uint32_t height, uint32_t format,
                           DisplayBuffers *out);
@@ -192,10 +193,21 @@ void display_buffer_rows(uint32_t index, uint32_t top, uint32_t bottom);
  */
 void display_overlay_set(const DisplayRect *rects, uint32_t count, const DisplayRect *drawn);
 
+/**
+ * @brief What the bytes of a DISPLAY_FORMAT_INDEX8 buffer show
+ *
+ * Seen at once where one is shown, though nothing was drawn, and not waited
+ * for: several changes before the server's next answer are one.
+ *
+ * @param xrgb DISPLAY_BUFFER_COLOURS colours, 0x00RRGGBB
+ */
+void display_colours_set(const uint32_t *xrgb);
+
 /** @brief How many of the desktop's rectangles are drawn over a shown buffer now (ADR-417) */
 uint32_t display_overlay_count(void);
 
-/** @brief The depth programs are told the screen has: 16 while an exclusive program's mode is. */
+/** @brief The depth programs are told the screen has: 8 or 16 while an exclusive program's mode is.
+ */
 uint32_t display_reported_bits(void);
 
 /** @brief The shown buffer as the screen shows it, hashed as RGB24 rows; false with none shown */

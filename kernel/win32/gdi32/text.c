@@ -1115,6 +1115,29 @@ LONG WINAPI g32_EnumFontFamiliesExA(DWORD hdc, const void *lpLogfont, DWORD lpEn
 #define MILLIMETRES_PER_TEN_INCHES 254U
 
 /*
+ * What a screen of 256 colours answers differently (Q122PAL, on QEMU's
+ * Cirrus): it has a palette, 20 of whose 256 entries are the system's, each
+ * of 18 bits, and NUMCOLORS is those 20.
+ */
+static LONG palette_screen_caps(LONG index, LONG answer)
+{
+    switch (index) {
+    case NUMCOLORS:
+        return PALETTE_RESERVED;
+    case RASTERCAPS:
+        return answer | (LONG) RC_PALETTE;
+    case SIZEPALETTE:
+        return PALETTE_COLOURS;
+    case NUMRESERVED:
+        return PALETTE_RESERVED;
+    case COLORRES:
+        return PALETTE_COLOUR_BITS;
+    default:
+        return answer;
+    }
+}
+
+/*
  * What the screen is, for any DC on it, a memory DC included: its size, its
  * depth, one plane and 96 dots per inch (Q06METR; the reference machine's
  * depth was 8, this one's is 32), and its size in millimetres at that, cut
@@ -1181,6 +1204,9 @@ LONG WINAPI g32_GetDeviceCaps(DWORD hdc, LONG nIndex)
             break;
         default:
             break;
+        }
+        if (display_reported_bits() == 8U) {
+            answer = palette_screen_caps(nIndex, answer);
         }
     }
 

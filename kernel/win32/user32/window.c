@@ -5712,6 +5712,7 @@ void user32_place_deferred(const GuiCall *call, uint32_t record, const GuiDeferE
 
 /* Windows 95 sends it at a change of the screen's mode; VC2's headers predate it. */
 #define WM_DISPLAYCHANGE 0x007EU
+#define WM_QUERYNEWPALETTE 0x030FU
 
 /* As many of a thread's windows as are placed together; any more follow in their turn. */
 #define HANDED_TOGETHER 8U
@@ -5882,6 +5883,8 @@ static uint32_t screen_told[GUI_WINDOW_CAPACITY];
  * - last, every top-level window is told WM_DISPLAYCHANGE, the depth and the
  *   new size, the minimized too, in the stacking order; another thread's by a
  *   notice (ADR-202), after its own placement.
+ * At 256 colours the active window is asked for its palette after that, as a
+ * program's own change to such a mode has it (Q122PAL).
  */
 void user32_screen_changed(const GuiCall *call, RECT old_screen, bool windows_follow)
 {
@@ -5946,6 +5949,13 @@ void user32_screen_changed(const GuiCall *call, RECT old_screen, bool windows_fo
         } else {
             user32_notify(window, WM_DISPLAYCHANGE, display_reported_bits(), size);
         }
+    }
+
+    const GuiWindow *active = user32_window(state->active);
+
+    if (display_reported_bits() == 8U && active != NULL && !active->destroy_told &&
+        active->owner_tid == call->context.tid) {
+        (void) user32_send(call, active->hwnd, WM_QUERYNEWPALETTE, 0, 0, NULL);
     }
 }
 

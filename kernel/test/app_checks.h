@@ -2557,6 +2557,15 @@
 #define APP_EXCL_WINDOWS_KEPT 0x0400
 #define APP_EXCL_NESTED 0x0800
 
+/* gui.exclusive_index and its recolouring: a 256-colour exclusive screen. */
+#define APP_EXCLIDX_REFUSED 0x0001
+#define APP_EXCLIDX_MODE 0x0002
+#define APP_EXCLIDX_BUFFERS 0x0004
+#define APP_EXCLIDX_SHOWN 0x0008
+#define APP_EXCLIDX_BACK 0x0010
+#define APP_EXCLIDX_CAPS 0x0020
+#define APP_EXCLIDX_ASKED 0x0040
+
 /* gui.exclusive_end: the exclusive-end program took the screen and set its mode (M4). */
 #define APP_EXCLEND_SET 0x0001
 #define APP_EXCLEND_CRASH_BACK 0x0002

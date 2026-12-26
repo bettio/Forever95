@@ -8,16 +8,16 @@
  * An exclusive DirectDraw program's screen (M4, ADR-415), for DDRAW.DLL's
  * private calls: the window whose process took the screen with
  * DDSCL_EXCLUSIVE, the mode a process set and the desktop's size to put back,
- * the buffers of 16-bit words shared with the display server, and the word
- * the program reads, (generation << 1) | held, to see them lost without a
- * call. As Windows 95 with DirectX 6 does it (M3's Q106FULL and Q106LOST):
- * giving the level back keeps the mode; RestoreDisplayMode and the end of the
- * process that set it put the desktop's back; when the owner's application
- * loses the foreground its window is minimized (unless
- * DDSCL_NOWINDOWCHANGES), the desktop and its mode come back, and nothing
- * returns by itself at a new activation. 16 bits are 5:5:5, as on QEMU's
- * Cirrus. What waits for the display server is done where nothing holds the
- * window system: a call of the owner's, or the gate's settle step at any
+ * the buffers of 16-bit words, or of bytes that name 256 colours, shared with
+ * the display server, and the word the program reads, (generation << 1) | held,
+ * to see them lost without a call. As Windows 95 with DirectX 6 does it (M3's
+ * Q106FULL and Q106LOST): giving the level back keeps the mode;
+ * RestoreDisplayMode and the end of the process that set it put the desktop's
+ * back; when the owner's application loses the foreground its window is
+ * minimized (unless DDSCL_NOWINDOWCHANGES), the desktop and its mode come back,
+ * and nothing returns by itself at a new activation. 16 bits are 5:5:5, as on
+ * QEMU's Cirrus. What waits for the display server is done where nothing holds
+ * the window system: a call of the owner's, or the gate's settle step at any
  * thread's next call.
  */
 
@@ -298,7 +298,8 @@ static uint32_t set_mode(uint32_t width, uint32_t height, uint32_t bits)
     if (!in_front) {
         return DISPLAY_CALL_NOT_IN_FRONT;
     }
-    if ((bits != 16U && bits != DESKTOP_BITS) || desktop == NULL || !listed(width, height)) {
+    if ((bits != 8U && bits != 16U && bits != DESKTOP_BITS) || desktop == NULL ||
+        !listed(width, height)) {
         return DISPLAY_CALL_NOT_LISTED;
     }
     if (exclusive.mode_pid == 0) {
@@ -358,11 +359,15 @@ static uint32_t make_buffers(uint32_t count, uint32_t answer_at)
     if (!exclusive.held || desktop == NULL) {
         return DISPLAY_CALL_NOT_IN_FRONT;
     }
-    if (display_reported_bits() != 16U || count > DISPLAY_SERVER_BUFFERS) {
+    uint32_t bits = display_reported_bits();
+
+    if ((bits != 8U && bits != 16U) || count > DISPLAY_SERVER_BUFFERS) {
         return DISPLAY_CALL_NOT_LISTED;
     }
-    if (!make_state(space) || !display_buffers_take(count, desktop->width, desktop->height,
-                                                    DISPLAY_FORMAT_RGB555, &exclusive.buffers)) {
+    if (!make_state(space) ||
+        !display_buffers_take(count, desktop->width, desktop->height,
+                              bits == 8U ? DISPLAY_FORMAT_INDEX8 : DISPLAY_FORMAT_RGB555,
+                              &exclusive.buffers)) {
         return DISPLAY_CALL_NO_MEMORY;
     }
     memset(&answer, 0, sizeof(answer));
@@ -487,6 +492,22 @@ static uint32_t present(uint32_t index, uint32_t rect_at)
                : DISPLAY_CALL_NOT_IN_FRONT;
 }
 
+/* The 256 colours of the owner's buffers, kept for the next ones when it has none yet. */
+static uint32_t set_colours(uint32_t colours_at)
+{
+    uint32_t colours[DISPLAY_BUFFER_COLOURS];
+
+    if (exclusive.pid != process_id(process_current())) {
+        return DISPLAY_CALL_NOT_OWNER;
+    }
+    if (!process_copy_in(colours, (const void *) colours_at, sizeof(colours))) {
+        return DISPLAY_CALL_NOT_LISTED;
+    }
+    display_colours_set(colours);
+
+    return DISPLAY_CALL_DONE;
+}
+
 uint32_t user32_display_call(uint32_t id, uint32_t ecx, uint32_t edx, uint32_t ebx)
 {
     user32_exclusive_settle();
@@ -497,6 +518,8 @@ uint32_t user32_display_call(uint32_t id, uint32_t ecx, uint32_t edx, uint32_t e
         return set_mode(ecx, edx, ebx);
     case SYSCALL_DISPLAY_BUFFERS:
         return make_buffers(ecx, edx);
+    case SYSCALL_DISPLAY_COLOURS:
+        return set_colours(ecx);
     default:
         return present(ecx, edx);
     }

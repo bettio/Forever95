@@ -24477,6 +24477,16 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
         GUI
         OUT_VARIABLE gui_exclusive_fixture)
 
+    # The same at 256 colours, and the bytes on the screen recoloured.
+    forever95_build_pe_fixture(
+        NAME app_gui_exclusive_index
+        SOURCE app_gui_exclusive_index.c
+        DEF kernel32_gui_exclusive_index.def
+        LIBRARIES user32_gui_exclusive_index.def gdi32_gui_exclusive_index.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_exclusive_index_fixture)
+
     forever95_build_pe_fixture(
         NAME app_gui_exclusive_end
         SOURCE app_gui_exclusive_end.c
@@ -24545,6 +24555,57 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: excl_restored PASS"
             "CHECK: excl_desktop PASS"
             "CHECK: excl_memory PASS"
+            "CHECK: frame_captured PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # A 256-colour exclusive screen: its bytes in the program's colours, and in
+    # other ones it gives them afterwards, with nothing drawn between.
+    forever95_add_qemu_test(
+        NAME gui.exclusive_index
+        APP "${gui_exclusive_index_fixture}"
+        SCREENDUMP 1cf75d8c00808a61febfed8ee16f366a6f297432b012638c68d27834530a02f7
+        LABELS "gui;gfx;win32"
+        TIMEOUT 60
+        EXPECT
+            "TEST_BEGIN: gui.exclusive_index"
+            "GUI_FRAME_READY: scene=exclusive_index"
+            "CHECK: excl_index_refused PASS"
+            "CHECK: excl_index_mode PASS"
+            "CHECK: excl_index_buffers PASS"
+            "CHECK: excl_index_shown PASS"
+            "CHECK: excl_index_back PASS"
+            "CHECK: excl_index_caps PASS"
+            "CHECK: excl_index_asked PASS"
+            "CHECK: frame_captured PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    forever95_add_qemu_test(
+        NAME gui.exclusive_recolour
+        APP "${gui_exclusive_index_fixture}"
+        ARGS "/recolour"
+        SCREENDUMP 28114ca37367832097d266d5978c47574f0eb8861c621dd671f97b230f34a611
+        LABELS "gui;gfx;win32"
+        TIMEOUT 60
+        EXPECT
+            "TEST_BEGIN: gui.exclusive_recolour"
+            "GUI_FRAME_READY: scene=exclusive_recolour"
+            "CHECK: excl_index_refused PASS"
+            "CHECK: excl_index_mode PASS"
+            "CHECK: excl_index_buffers PASS"
+            "CHECK: excl_index_shown PASS"
+            "CHECK: excl_index_back PASS"
+            "CHECK: excl_index_caps PASS"
+            "CHECK: excl_index_asked PASS"
             "CHECK: frame_captured PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

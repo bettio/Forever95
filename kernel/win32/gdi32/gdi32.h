@@ -86,8 +86,15 @@ _Static_assert(sizeof(TEXTMETRICA) == 56, "TEXTMETRICA is 53 bytes padded to 56"
 /* More of GetDeviceCaps' indexes (Q34BMP caps), and the screen's raster capabilities. */
 #define RASTERCAPS 38
 #define SIZEPALETTE 104
+#define NUMRESERVED 106
 #define COLORRES 108
 #define SCREEN_RASTER_CAPS 0xFFFFEEB9U
+#define RC_PALETTE 0x0100U
+
+/* A screen of 256 colours: its palette, the system's part of it, and an entry's bits (Q122PAL). */
+#define PALETTE_COLOURS 256
+#define PALETTE_RESERVED 20
+#define PALETTE_COLOUR_BITS 18
 
 /* GetObjectA's BITMAP, as the SDK has it. */
 typedef struct

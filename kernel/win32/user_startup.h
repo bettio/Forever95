@@ -848,7 +848,7 @@ extern "C" {
  * An exclusive DirectDraw program's screen (M4, ADR-415; DDRAW.DLL's): 0xF044
  * takes or gives back the screen for a window of the caller's (ECX the window,
  * EDX the DDSCL word: DDSCL_EXCLUSIVE takes, without it gives back); 0xF045 sets
- * the screen's mode (ECX width, EDX height, EBX 16 or 32 bits; all 0 puts the
+ * the screen's mode (ECX width, EDX height, EBX 8, 16 or 32 bits; all 0 puts the
  * desktop's back); 0xF046 makes or frees the buffers (ECX how many, 0 frees; EDX
  * a DisplayBuffersAnswer to fill); 0xF047 shows a buffer, or a rectangle of the
  * one shown (ECX the buffer, EDX a RECT or 0 for all of it), and returns once it
@@ -865,6 +865,12 @@ extern "C" {
 #define SYSCALL_DISPLAY_BUFFERS 0xF046
 #define SYSCALL_DISPLAY_PRESENT 0xF047
 #define SYSCALL_DISPLAY_MEMORY 0xF048
+/*
+ * What the bytes of the caller's 256-colour buffers show, ECX the address of
+ * 256 colours, 0x00RRGGBB (DDRAW.DLL's palettes): seen at once, not waited for.
+ * EAX is a DISPLAY_CALL_ answer.
+ */
+#define SYSCALL_DISPLAY_COLOURS 0xF130
 #define DISPLAY_CALL_DONE 0U
 #define DISPLAY_CALL_NOT_LISTED 1U
 #define DISPLAY_CALL_NOT_OWNER 2U

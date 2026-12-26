@@ -102,6 +102,9 @@ static struct
     DisplayRect overlay[DISPLAY_OVERLAY_MAX];
     uint32_t overlay_count;
     uint32_t overlay_changed;
+    /* What a 256-colour buffer's bytes show, 0x00RRGGBB, written with the next post (version 6). */
+    uint32_t colours[DISPLAY_BUFFER_COLOURS];
+    bool colours_pending;
 } served;
 
 /* The desktop's posts as a suite counts them; with no clock nothing is. */
@@ -202,6 +205,18 @@ static void write_pointer(DisplayServerHeader *header)
     served.pointer_sent = true;
 }
 
+/* A 256-colour buffer's colours for the server, counted so that it sees they are new. */
+static void write_colours(DisplayServerHeader *header)
+{
+    DisplayBufferColours *page =
+        (DisplayBufferColours *) ((uint8_t *) header + DISPLAY_BUFFER_COLOURS_AT);
+
+    for (uint32_t index = 0; index < DISPLAY_BUFFER_COLOURS; index++) {
+        page->colour[index] = served.colours[index];
+    }
+    header->colours_changed++;
+}
+
 static void post(void)
 {
     if (!served.in_use) {
@@ -232,6 +247,10 @@ static void post(void)
         if (served.pointer_pending) {
             write_pointer(header);
             served.pointer_pending = false;
+        }
+        if (served.colours_pending) {
+            write_colours(header);
+            served.colours_pending = false;
         }
         if (header->version >= 5U) {
             for (uint32_t i = 0; i < served.overlay_count; i++) {
@@ -693,6 +712,12 @@ display_change_t display_change(uint32_t width, uint32_t height)
     return DisplayChangeDone;
 }
 
+/* How many bytes a buffer's pixel takes. */
+static uint32_t buffer_pixel_bytes(uint32_t format)
+{
+    return format == DISPLAY_FORMAT_INDEX8 ? 1U : 2U;
+}
+
 static uint32_t buffer_slot(uint32_t index)
 {
     return BUFFER_SLOT_FIRST + index * SURFACE_MAX;
@@ -750,12 +775,13 @@ bool display_buffers_take(uint32_t count, uint32_t width, uint32_t height, uint3
     if (!served.in_use || served.header->version < 3U || served.buffers.count != 0 || count == 0 ||
         count > DISPLAY_SERVER_BUFFERS || width < SIDE_MIN || width > SIDE_MAX ||
         height < SIDE_MIN || height > SIDE_MAX ||
-        (format != DISPLAY_FORMAT_RGB565 && format != DISPLAY_FORMAT_RGB555)) {
+        (format != DISPLAY_FORMAT_RGB565 && format != DISPLAY_FORMAT_RGB555 &&
+         format != DISPLAY_FORMAT_INDEX8)) {
         return false;
     }
 
-    /* Rows of whole dwords, as a card's 16-bit modes keep them. */
-    uint32_t pitch = (width * 2U + 3U) & ~3U;
+    /* Rows of whole dwords, as a card's modes keep them. */
+    uint32_t pitch = (width * buffer_pixel_bytes(format) + 3U) & ~3U;
     uint32_t size = (pitch * height + PHYS_FRAME_SIZE - 1U) & ~(PHYS_FRAME_SIZE - 1U);
     AddressSpace *space = process_address_space_of(served.server->process);
     DisplayServerHeader *header = served.header;
@@ -918,6 +944,17 @@ void display_buffer_rows(uint32_t index, uint32_t top, uint32_t bottom)
     buffer_damage(0, (int32_t) top, (int32_t) served.buffers.width, (int32_t) bottom);
 }
 
+void display_colours_set(const uint32_t *xrgb)
+{
+    memcpy(served.colours, xrgb, sizeof(served.colours));
+    served.colours_pending = true;
+    if (served.in_use && served.shown != 0) {
+        /* Every pixel shows its new colour, though no byte changed. */
+        buffer_damage(0, 0, (int32_t) served.buffers.width, (int32_t) served.buffers.height);
+        post();
+    }
+}
+
 void display_desktop_show(void)
 {
     if (served.shown == 0) {
@@ -968,11 +1005,26 @@ static uint32_t overlaid(uint32_t x, uint32_t y, uint32_t xrgb)
     return xrgb;
 }
 
+/* What one pixel of a shown buffer shows: its byte's colour, or its word widened. */
+static uint32_t buffer_pixel(const DisplayBuffers *buffers, const uint8_t *row, uint32_t x)
+{
+    if (buffers->format == DISPLAY_FORMAT_INDEX8) {
+        return served.colours[row[x]] & 0x00FFFFFFU;
+    }
+
+    bool five_five_five = buffers->format == DISPLAY_FORMAT_RGB555;
+    uint32_t word = (uint32_t) row[x * 2U] | ((uint32_t) row[x * 2U + 1U] << 8);
+    uint32_t red = five_five_five ? ((word >> 10) & 0x1FU) << 3 : (word >> 11) << 3;
+    uint32_t green = five_five_five ? ((word >> 5) & 0x1FU) << 3 : ((word >> 5) & 0x3FU) << 2;
+
+    return red << 16 | green << 8 | (word & 0x1FU) << 3;
+}
+
 /*
  * The shown buffer as the screen shows it, hashed as RGB24 rows (a test's
  * GUI_FRAME_HASH): each word widened as the server widens it, its fields moved
- * up, the desktop where a window above the program's is, and the pointer over
- * it all as the server draws it.
+ * up, or each byte its colour, the desktop where a window above the program's is, and the pointer
+ * over it all as the server draws it.
  */
 bool display_shown_hash(uint8_t digest[SHA256_DIGEST_SIZE], uint32_t *width, uint32_t *height)
 {
@@ -981,8 +1033,7 @@ bool display_shown_hash(uint8_t digest[SHA256_DIGEST_SIZE], uint32_t *width, uin
     }
 
     const DisplayBuffers *buffers = &served.buffers;
-    const uint8_t *words = phys_to_virt(buffers->frames[served.shown - 1U].base);
-    bool five_five_five = buffers->format == DISPLAY_FORMAT_RGB555;
+    const uint8_t *pixels = phys_to_virt(buffers->frames[served.shown - 1U].base);
     uint8_t chunk[HASH_CHUNK * 3U];
     Sha256 hash;
 
@@ -992,12 +1043,8 @@ bool display_shown_hash(uint8_t digest[SHA256_DIGEST_SIZE], uint32_t *width, uin
             uint32_t count = buffers->width - x < HASH_CHUNK ? buffers->width - x : HASH_CHUNK;
 
             for (uint32_t i = 0; i < count; i++) {
-                const uint8_t *at = words + y * buffers->pitch + (x + i) * 2U;
-                uint32_t word = (uint32_t) at[0] | ((uint32_t) at[1] << 8);
-                uint32_t red = five_five_five ? ((word >> 10) & 0x1FU) << 3 : (word >> 11) << 3;
-                uint32_t green =
-                    five_five_five ? ((word >> 5) & 0x1FU) << 3 : ((word >> 5) & 0x3FU) << 2;
-                uint32_t xrgb = overlaid(x + i, y, red << 16 | green << 8 | (word & 0x1FU) << 3);
+                uint32_t xrgb =
+                    overlaid(x + i, y, buffer_pixel(buffers, pixels + y * buffers->pitch, x + i));
                 int32_t in_x = (int32_t) (x + i) - served.pointer_left;
                 int32_t in_y = (int32_t) y - served.pointer_top;
                 const GfxIconImage *image = served.pointer_image;

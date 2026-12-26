@@ -482,7 +482,8 @@ __attribute__((noinline)) static void serve_private(TrapFrame *frame, uint32_t i
     case SYSCALL_DISPLAY_EXCLUSIVE:
     case SYSCALL_DISPLAY_MODE:
     case SYSCALL_DISPLAY_BUFFERS:
-    case SYSCALL_DISPLAY_PRESENT: {
+    case SYSCALL_DISPLAY_PRESENT:
+    case SYSCALL_DISPLAY_COLOURS: {
         /*
          * A mode change tells windows, calling into programs from this call;
          * a window procedure may make another display call meanwhile, whose

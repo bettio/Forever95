@@ -272,6 +272,8 @@
 #define GUI_EXCLUSIVE_SCREEN_SUITE "gui.exclusive_screen"
 #define GUI_EXCLUSIVE_BOX_SUITE "gui.exclusive_box"
 #define GUI_EXCLUSIVE_BOX_GONE_SUITE "gui.exclusive_box_gone"
+#define GUI_EXCLUSIVE_INDEX_SUITE "gui.exclusive_index"
+#define GUI_EXCLUSIVE_RECOLOUR_SUITE "gui.exclusive_recolour"
 #define GUI_EXCLUSIVE_WINDOWS_SUITE "gui.exclusive_windows"
 #define GUI_EXCLUSIVE_NESTED_SUITE "gui.exclusive_nested"
 #define GUI_EXCLUSIVE_END_SUITE "gui.exclusive_end"
@@ -14096,6 +14098,30 @@ static void run_exclusive_screen_checks(const SuiteContext *context)
 }
 
 /*
+ * A 256-colour exclusive screen, held at the program's first wait: its bytes
+ * in the colours it gave them, and, recoloured, in the ones it gave after them
+ * with nothing drawn between.
+ */
+static void run_exclusive_index_checks(const SuiteContext *context, const char *scene)
+{
+    static const AppCheck index_checks[] = {
+        {"excl_index_refused", APP_EXCLIDX_REFUSED}, {"excl_index_mode", APP_EXCLIDX_MODE},
+        {"excl_index_buffers", APP_EXCLIDX_BUFFERS}, {"excl_index_shown", APP_EXCLIDX_SHOWN},
+        {"excl_index_back", APP_EXCLIDX_BACK},       {"excl_index_caps", APP_EXCLIDX_CAPS},
+        {"excl_index_asked", APP_EXCLIDX_ASKED},
+    };
+
+    frame_scene = scene;
+    frame_captured = false;
+    frame_held = true;
+    user32_on_settled(capture_frame);
+    run_self_checking_application(context, index_checks,
+                                  sizeof(index_checks) / sizeof(index_checks[0]));
+    user32_on_settled(NULL);
+    qemu_test_check("frame_captured", frame_captured);
+}
+
+/*
  * ADR-417: the same program with a box of its own over its screen, held as it
  * waits: the box drawn over the buffer, as Windows 95's GDI draws it on the
  * screen, and the screen still the program's after it.
@@ -16774,6 +16800,10 @@ void suites_run(const char *name, const SuiteContext *context)
         run_exclusive_screen_checks(context);
     } else if (strcmp(name, GUI_EXCLUSIVE_BOX_SUITE) == 0) {
         run_exclusive_box_checks(context);
+    } else if (strcmp(name, GUI_EXCLUSIVE_INDEX_SUITE) == 0) {
+        run_exclusive_index_checks(context, "exclusive_index");
+    } else if (strcmp(name, GUI_EXCLUSIVE_RECOLOUR_SUITE) == 0) {
+        run_exclusive_index_checks(context, "exclusive_recolour");
     } else if (strcmp(name, GUI_EXCLUSIVE_BOX_GONE_SUITE) == 0) {
         run_exclusive_box_gone_checks(context);
     } else if (strcmp(name, GUI_EXCLUSIVE_WINDOWS_SUITE) == 0) {
