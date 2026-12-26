@@ -381,7 +381,14 @@ extern "C" {
     X(SetWindowsHookExW, 16, 519)                                                                  \
     X(VkKeyScanW, 4, 565)                                                                          \
     X(CreateCursor, 28, 69)                                                                        \
-    X(IsWindowUnicode, 4, 351)
+    X(IsWindowUnicode, 4, 351)                                                                     \
+    X(DdeAbandonTransaction, 12, 88)                                                               \
+    X(DdeCmpStringHandles, 8, 92)                                                                  \
+    X(DdeCreateDataHandle, 28, 95)                                                                 \
+    X(DdeNameService, 16, 109)                                                                     \
+    X(DdePostAdvise, 12, 110)                                                                      \
+    X(DdeQueryConvInfo, 12, 111)                                                                   \
+    X(DdeSetUserHandle, 12, 117)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

@@ -1950,7 +1950,8 @@ uint32_t user32_dialog_key(const GuiCall *call, uint32_t dialog, const MSG *mess
 #define USER32_SCROLLBAR_ATOM 0x0084U
 #define USER32_COMBOBOX_ATOM 0x0085U
 #define USER32_COMBOLBOX_ATOM 0x0086U
-/* DDEML's two classes, Windows 95's names (Q93DDE own, cwin); their atoms are not measured. */
+/* DDEML's classes, Windows 95's names (Q93DDE own, cwin; Q119DDR ack0); their atoms are not
+ * measured. */
 #define USER32_DDE_CLASS "DMGClass"
 #define USER32_DDE_ATOM 0x0087U
 #define USER32_DDE_CLIENT_CLASS "DMGClientClass"
@@ -1971,6 +1972,9 @@ uint32_t user32_dialog_key(const GuiCall *call, uint32_t dialog, const MSG *mess
 /* An MDI frame's client window (Q33COMBO cls); its atom is not measured (PROVISIONAL). */
 #define USER32_MDI_CLIENT_CLASS "MDIClient"
 #define USER32_MDI_CLIENT_ATOM 0x008AU
+/* DDEML's third class, a server's conversations. */
+#define USER32_DDE_SERVER_CLASS "DMGServerClass"
+#define USER32_DDE_SERVER_ATOM 0x008BU
 /* What a client window posts itself to see to its scroll bars, Windows 95's own (Q40MDI mk_a). */
 #define USER32_WM_MDI_BARS 0x003FU
 /* What it posts itself to arrange its icons, once its bars are seen to (Q41MDIB arrange). */
@@ -2089,7 +2093,7 @@ uint32_t user32_menu_window_procedure(const GuiCall *call, uint32_t hwnd, uint32
 /**
  * @brief The DDEML windows' procedure: a conversation's answers and ends (dde.c)
  */
-uint32_t user32_dde_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message, uint32_t wparam,
+uint32_t user32_dde_procedure(GuiCall *call, uint32_t hwnd, uint32_t message, uint32_t wparam,
                               uint32_t lparam);
 
 /**

@@ -368,7 +368,14 @@ extern "C" {
     X(SetWindowsHookExW)                                                                           \
     X(VkKeyScanW)                                                                                  \
     X(CreateCursor)                                                                                \
-    X(IsWindowUnicode)
+    X(IsWindowUnicode)                                                                             \
+    X(DdeAbandonTransaction)                                                                       \
+    X(DdeCmpStringHandles)                                                                         \
+    X(DdeCreateDataHandle)                                                                         \
+    X(DdeNameService)                                                                              \
+    X(DdePostAdvise)                                                                               \
+    X(DdeQueryConvInfo)                                                                            \
+    X(DdeSetUserHandle)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_LoadCursorFromFileA(const char *lpFileName);
@@ -595,6 +602,14 @@ UINT WINAPI u32_DdeGetLastError(DWORD idInst);
 DWORD WINAPI u32_DdeGetData(DWORD hData, DWORD pDst, DWORD cbMax, DWORD cbOff);
 BOOL WINAPI u32_SetDoubleClickTime(UINT uInterval);
 BOOL WINAPI u32_DdeUninitialize(DWORD idInst);
+BOOL WINAPI u32_DdeAbandonTransaction(DWORD idInst, DWORD hConv, DWORD idTransaction);
+int WINAPI u32_DdeCmpStringHandles(DWORD hsz1, DWORD hsz2);
+DWORD WINAPI u32_DdeCreateDataHandle(DWORD idInst, DWORD pSrc, DWORD cb, DWORD cbOff, DWORD hszItem,
+                                     DWORD wFmt, DWORD afCmd);
+DWORD WINAPI u32_DdeNameService(DWORD idInst, DWORD hsz1, DWORD hsz2, DWORD afCmd);
+BOOL WINAPI u32_DdePostAdvise(DWORD idInst, DWORD hszTopic, DWORD hszItem);
+UINT WINAPI u32_DdeQueryConvInfo(DWORD hConv, DWORD idTransaction, void *pConvInfo);
+BOOL WINAPI u32_DdeSetUserHandle(DWORD hConv, DWORD id, DWORD hUser);
 DWORD WINAPI u32_DdeQueryStringA(DWORD idInst, DWORD hsz, char *psz, DWORD cchMax, int iCodePage);
 DWORD WINAPI u32_PackDDElParam(DWORD msg, DWORD uiLo, DWORD uiHi);
 BOOL WINAPI u32_UnpackDDElParam(DWORD msg, DWORD lParam, DWORD *puiLo, DWORD *puiHi);

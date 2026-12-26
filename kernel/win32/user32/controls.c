@@ -263,6 +263,14 @@ void user32_register_system_classes(GuiClassTable *classes)
     entry.unnamed = false;
     (void) gui_class_register_atom(classes, GUI_CLASS_SYSTEM, USER32_MDI_CLIENT_CLASS, &entry,
                                    USER32_MDI_CLIENT_ATOM);
+
+    /* DDEML's window for a conversation it serves (ADR-813), as its other two. */
+    memset(&entry, 0, sizeof(entry));
+    entry.wndproc = procedure_address(USER32_CODE_DDE_PROC);
+    entry.instance = USER32_IMAGE_BASE;
+    entry.cursor = user32_arrow_cursor();
+    (void) gui_class_register_atom(classes, GUI_CLASS_SYSTEM, USER32_DDE_SERVER_CLASS, &entry,
+                                   USER32_DDE_SERVER_ATOM);
 }
 
 /* A control's text, however long, as its window keeps it. */
@@ -1705,8 +1713,12 @@ uint32_t user32_class_procedure(uint32_t class_id, uint32_t arguments_address)
         user32_message_box_prepare(arguments);
     }
 
-    gui_gateway_enter(&call, gui_op_for_procedure(arguments[1], class_id == USER32_CLASS_SCROLLBAR,
-                                                  GuiOpClassProcedure));
+    /* DDEML's answers a client of another thread's by sending to it, which waits. */
+    gui_gateway_enter(&call,
+                      class_id == USER32_CLASS_DDE
+                          ? GuiOpDde
+                          : gui_op_for_procedure(arguments[1], class_id == USER32_CLASS_SCROLLBAR,
+                                                 GuiOpClassProcedure));
 
     const GuiWindow *window = user32_window(arguments[0]);
 

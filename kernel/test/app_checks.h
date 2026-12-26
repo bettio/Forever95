@@ -2738,6 +2738,20 @@
 #define APP_DDE_CARRY_LONG 0x0008
 #define APP_DDE_CARRY_FREED 0x0010
 
+/* gui.dde_pair, one bit per check of DDEML at both ends, in two processes (ADR-813). */
+#define APP_DDE_PAIR_REGISTERED 0x0001
+#define APP_DDE_PAIR_CONNECTED 0x0002
+#define APP_DDE_PAIR_CONFIRMED 0x0004
+#define APP_DDE_PAIR_REQUESTED 0x0008
+#define APP_DDE_PAIR_POKED 0x0010
+#define APP_DDE_PAIR_EXECUTED 0x0020
+#define APP_DDE_PAIR_TOLD 0x0040
+#define APP_DDE_PAIR_ONE_AT_A_TIME 0x0080
+#define APP_DDE_PAIR_TOLD_SILENTLY 0x0100
+#define APP_DDE_PAIR_SEVERAL 0x0200
+#define APP_DDE_PAIR_ENDED 0x0400
+#define APP_DDE_PAIR_NO_ATOM 0x0800
+
 /* gui.tray_protocol, one bit per check of Shell_NotifyIconA and SHAppBarMessage (ADR-217). */
 #define APP_TRAY_PROTOCOL_ABSENT 0x0001
 #define APP_TRAY_PROTOCOL_NOTIFY 0x0002

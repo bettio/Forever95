@@ -142,11 +142,14 @@ static void conversations(void)
     GuiDdeInstance *other = gui_dde_instance_new(&dde, 7, 9, 0, 0);
     GuiDdeConversation *conversation = gui_dde_conversation_new(&dde, instance);
     uint32_t handle = gui_dde_handle(&conversation->head);
+    uint32_t cursor = 0;
 
     host_expect("a conversation of an instance",
                 conversation->instance == instance &&
-                    gui_dde_conversation_of(&dde, instance) == conversation &&
-                    gui_dde_conversation_of(&dde, other) == NULL);
+                    gui_dde_next_conversation(&dde, instance, &cursor) == conversation &&
+                    gui_dde_next_conversation(&dde, instance, &cursor) == NULL);
+    cursor = 0;
+    host_expect("and of no other", gui_dde_next_conversation(&dde, other, &cursor) == NULL);
     host_expect("it starts connecting", conversation->state == GuiDdeConnecting);
     host_expect("its handle names it", gui_dde_conversation(&dde, handle) == conversation);
     host_expect("and no instance or data",
@@ -213,6 +216,85 @@ static void transactions(void)
                                                       execute->next == NULL);
 }
 
+/* What an instance is asked for. */
+static void names(void)
+{
+    start();
+
+    GuiDdeInstance *instance = gui_dde_instance_new(&dde, 7, 9, 0, 0);
+
+    instance->window = 0x2A2;
+    host_expect("found by its window", gui_dde_instance_of_window(&dde, 0x2A2) == instance);
+    host_expect("window 0 finds none", gui_dde_instance_of_window(&dde, 0) == NULL);
+    host_expect("with no name, it serves nothing",
+                !gui_dde_serves(instance, 0xC001) && !gui_dde_serves(instance, 0));
+    host_expect("a name, and another", gui_dde_name_add(&dde, instance, 0xC001) &&
+                                           gui_dde_name_add(&dde, instance, 0xC002));
+    host_expect("it serves both, and one not named", gui_dde_serves(instance, 0xC001) &&
+                                                         gui_dde_serves(instance, 0xC002) &&
+                                                         gui_dde_serves(instance, 0));
+    host_expect("no other", !gui_dde_serves(instance, 0xC003));
+    instance->any_service = true;
+    host_expect("but with its filter off", gui_dde_serves(instance, 0xC003));
+    instance->any_service = false;
+    host_expect_u32("a name it has not", gui_dde_name_release(&dde, instance, 0xC003), 0);
+    host_expect_u32("the first", gui_dde_name_release(&dde, instance, 0xC001), 0xC001);
+    host_expect("which it serves no more",
+                !gui_dde_serves(instance, 0xC001) && gui_dde_serves(instance, 0xC002));
+    host_expect_u32("any", gui_dde_name_release(&dde, instance, 0), 0xC002);
+    host_expect_u32("until there is none", gui_dde_name_release(&dde, instance, 0), 0);
+    host_expect_u32("and nothing is kept of them", gui_dde_live(&dde), 1);
+}
+
+/* What DdePostAdvise has to tell, and to whom. */
+static void links(void)
+{
+    start();
+
+    GuiDdeInstance *instance = gui_dde_instance_new(&dde, 7, 9, 0, 0);
+    GuiDdeInstance *other = gui_dde_instance_new(&dde, 7, 9, 0, 0);
+    GuiDdeConversation *first = gui_dde_conversation_new(&dde, instance);
+    GuiDdeConversation *second = gui_dde_conversation_new(&dde, instance);
+    GuiDdeConversation *client = gui_dde_conversation_new(&dde, instance);
+    GuiDdeConversation *foreign = gui_dde_conversation_new(&dde, other);
+    GuiDdeConversation *in = NULL;
+
+    first->server = second->server = foreign->server = true;
+    first->state = second->state = client->state = foreign->state = GuiDdeConnected;
+    first->topic = foreign->topic = client->topic = 0xC100;
+    second->topic = 0xC200;
+
+    GuiDdeLink *text = gui_dde_link_add(&dde, first, 0xC001, 1);
+    GuiDdeLink *picture = gui_dde_link_add(&dde, first, 0xC001, 2);
+    GuiDdeLink *silent = gui_dde_link_add(&dde, second, 0xC001, 1);
+
+    (void) gui_dde_link_add(&dde, second, 0xC002, 1);
+    (void) gui_dde_link_add(&dde, client, 0xC001, 1);
+    (void) gui_dde_link_add(&dde, foreign, 0xC001, 1);
+    silent->no_data = true;
+    host_expect("a format apart is a link apart", text != picture);
+    host_expect("the same again is the same one", gui_dde_link_add(&dde, first, 0xC001, 1) == text);
+    host_expect("a link by its item and format", gui_dde_link(first, 0xC001, 2) == picture);
+    host_expect("by its item alone", gui_dde_link(first, 0xC001, 0) == text);
+    host_expect("none for an item nobody asked of", gui_dde_link(first, 0xC002, 0) == NULL);
+
+    host_expect_u32("one topic's item: two to be told with data",
+                    gui_dde_links_due(&dde, instance, 0xC100, 0xC001), 2);
+    host_expect("the first of them", gui_dde_next_due(&dde, instance, &in) == text && in == first);
+    host_expect("the second", gui_dde_next_due(&dde, instance, &in) == picture && in == first);
+    host_expect("and no more: no client's, no other instance's",
+                gui_dde_next_due(&dde, instance, &in) == NULL);
+    host_expect_u32("any topic: the silent one counts for none",
+                    gui_dde_links_due(&dde, instance, 0, 0xC001), 2);
+    host_expect_u32("any item too", gui_dde_links_due(&dde, instance, 0, 0), 3);
+    second->state = GuiDdeEnded;
+    host_expect_u32("an ended conversation has none", gui_dde_links_due(&dde, instance, 0, 0), 2);
+
+    gui_dde_link_free(&dde, first, text);
+    host_expect("a link gone, the other stays",
+                first->links == picture && gui_dde_link(first, 0xC001, 1) == NULL);
+}
+
 /* A block's way to another process, and an execute's copy there. */
 static void carries(void)
 {
@@ -268,6 +350,9 @@ static void packing(void)
 
     low = 0x93939393U;
     high = 0x93939393U;
+    host_expect("nor does a change with an item and no block (Q119DDR)",
+                !gui_dde_unpack(&dde, GUI_WM_DDE_DATA, 0xC0990000U, &low, &high) &&
+                    low == 0x93939393U && high == 0x93939393U);
     host_expect("data of 0 does not unpack",
                 !gui_dde_unpack(&dde, GUI_WM_DDE_DATA, 0, &low, &high) && low == 0x93939393U &&
                     high == 0x93939393U);
@@ -326,6 +411,8 @@ void test_gui_dde(void)
     strings();
     conversations();
     transactions();
+    names();
+    links();
     carries();
     answers();
     packing();

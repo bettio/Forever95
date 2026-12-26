@@ -14208,6 +14208,31 @@ if(FOREVER95_GUI)
              "\\|(class|is|and|table|destroy(ed)?|alpha|asc)\\|"
         LABELS "gui")
 
+    # DDEML's two ends in one thread (Q119DDS, Q119DDE.EXE /dds): names and who
+    # hears of them, a conversation's making, each transaction with the answers
+    # that a server may give it, advises told at once, with no data and one at a
+    # time, transactions that nobody waits for or that are given up, what a
+    # program is told of its conversations, and each end of one. Masked: the
+    # number of an instance's window in its name, and an atom's.
+    forever95_add_w95t_test(Q119DDS
+        "3e2c1e0f67ffe31bfdca6c83834decfa9ad008bf79b7fcce6e2c0ebf8396dbbf"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        MASK "SRV:\\([0-9A-F]+\\)" "SRV:(n)" "d2=0x0000C[0-9A-F]+$" "d2=atom"
+        TIMEOUT 60
+        LABELS "gui")
+
+    # The same server against a client that is no DDEML's (Q119DDR, /ddr): the
+    # messages it gets back, their blocks and their atoms. Replaced: how large
+    # the client's own block of five bytes is, which GlobalAlloc rounds to 32
+    # bytes there and to 16 here.
+    forever95_add_w95t_test(Q119DDR
+        "3e2c1e0f67ffe31bfdca6c83834decfa9ad008bf79b7fcce6e2c0ebf8396dbbf"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
+        REPLACE "|s2=null|n=32|" "|s2=null|n=16|"
+        MASK "SRV:\\([0-9A-F]+\\)" "SRV:(n)" "d2=0x0000C[0-9A-F]+$" "d2=atom"
+        TIMEOUT 60
+        LABELS "gui")
+
     # Six small calls of OLE32's (Q119OLE): results written to a stream and
     # read back, the object that a thread keeps, OLE's version, and the class
     # that another is converted to; and docfiles with no name, plain,
@@ -25574,6 +25599,47 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: dde_carry_requested PASS"
             "CHECK: dde_carry_long PASS"
             "CHECK: dde_carry_freed PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # DDEML at both ends, in two processes (ADR-813): a service's name heard of
+    # as it is registered; each transaction, with 70,000 bytes, with a data
+    # handle for its data, and several at once; changes told with data and
+    # without; the server ending in the middle of a transaction; and every
+    # atom given back.
+    forever95_build_pe_fixture(
+        NAME app_gui_dde_pair
+        SOURCE app_gui_dde_pair.c
+        DEF kernel32_gui_dde_pair.def
+        LIBRARIES user32_gui_dde_pair.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_dde_pair_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.dde_pair
+        APP "${gui_dde_pair_fixture}"
+        LABELS "gui;process"
+        TIMEOUT 60
+        EXPECT
+            "TEST_BEGIN: gui.dde_pair"
+            "CHECK: dde_pair_registered PASS"
+            "CHECK: dde_pair_connected PASS"
+            "CHECK: dde_pair_confirmed PASS"
+            "CHECK: dde_pair_requested PASS"
+            "CHECK: dde_pair_poked PASS"
+            "CHECK: dde_pair_executed PASS"
+            "CHECK: dde_pair_told PASS"
+            "CHECK: dde_pair_one_at_a_time PASS"
+            "CHECK: dde_pair_told_silently PASS"
+            "CHECK: dde_pair_several PASS"
+            "CHECK: dde_pair_ended PASS"
+            "CHECK: dde_pair_no_atom PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

@@ -1,0 +1,21 @@
+LIBRARY USER32.dll
+EXPORTS
+PeekMessageA@20
+GetMessageA@16
+DispatchMessageA@4
+DdeInitializeA@16
+DdeUninitialize@4
+DdeGetLastError@4
+DdeCreateStringHandleA@12
+DdeCmpStringHandles@8
+DdeNameService@16
+DdeConnect@16
+DdeDisconnect@4
+DdeQueryConvInfo@12
+DdeSetUserHandle@12
+DdeAbandonTransaction@12
+DdePostAdvise@12
+DdeClientTransaction@32
+DdeCreateDataHandle@28
+DdeGetData@16
+DdeFreeDataHandle@4

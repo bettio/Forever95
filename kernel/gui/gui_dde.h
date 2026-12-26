@@ -41,6 +41,7 @@ extern "C" {
 #define GUI_DMLERR_NO_ERROR 0x0000U
 #define GUI_DMLERR_BUSY 0x4001U
 #define GUI_DMLERR_DLL_NOT_INITIALIZED 0x4003U
+#define GUI_DMLERR_DLL_USAGE 0x4004U
 #define GUI_DMLERR_EXECACKTIMEOUT 0x4005U
 #define GUI_DMLERR_INVALIDPARAMETER 0x4006U
 #define GUI_DMLERR_MEMORY_ERROR 0x4008U
@@ -49,6 +50,7 @@ extern "C" {
 #define GUI_DMLERR_POSTMSG_FAILED 0x400CU
 #define GUI_DMLERR_REENTRANCY 0x400DU
 #define GUI_DMLERR_SYS_ERROR 0x400FU
+#define GUI_DMLERR_UNFOUND_QUEUE_ID 0x4011U
 
 /* An acknowledgement's status bits. */
 #define GUI_DDE_FACK 0x8000U
@@ -84,6 +86,8 @@ typedef enum
     GuiDdeTypeString,
     GuiDdeTypeConversation,
     GuiDdeTypeTransaction,
+    GuiDdeTypeLink,
+    GuiDdeTypeName,
     GuiDdeTypeData,
     GuiDdeTypeCarry,
     GuiDdeTypeCopy
@@ -105,6 +109,14 @@ typedef struct GuiDdeString
     uint16_t atom;
 } GuiDdeString;
 
+/* A service name that an instance registered, a reference to its global atom. */
+typedef struct GuiDdeName
+{
+    GuiDdeHead head;
+    struct GuiDdeName *next;
+    uint16_t atom;
+} GuiDdeName;
+
 typedef struct GuiDdeInstance
 {
     GuiDdeHead head;
@@ -116,6 +128,11 @@ typedef struct GuiDdeInstance
     /* Its DMGClass window, hidden, on its thread. */
     uint32_t window;
     GuiDdeString *strings;
+    GuiDdeName *names;
+    /* DNS_FILTEROFF: it is asked about services that it has not registered, too. */
+    bool any_service;
+    /* DdeUninitialize waits for its partners; it takes no new one. */
+    bool ending;
     /* How many asynchronous transactions it has begun, which numbers the next. */
     uint16_t transactions;
     /* Its thread waits for a transaction's answer, and may wait for no other meanwhile. */
@@ -137,6 +154,8 @@ typedef struct GuiDdeTransaction
     uint16_t format;
     uint16_t item;
     uint32_t block;
+    /* What DdeSetUserHandle gave it. */
+    uint32_t user;
     bool given_up;
     bool answered;
     /* The answer: the acknowledgement's status, or a request's data handle. */
@@ -144,21 +163,49 @@ typedef struct GuiDdeTransaction
     uint32_t data;
 } GuiDdeTransaction;
 
+/*
+ * An item whose changes a client asked to hear of. The server's conversation
+ * has it to tell them by; the client's too, as a change may be told with
+ * nothing but the item, and the callback is given the format.
+ */
+typedef struct GuiDdeLink
+{
+    GuiDdeHead head;
+    struct GuiDdeLink *next;
+    uint16_t item;
+    uint16_t format;
+    /* A change is told with no data (XTYPF_NODATA). */
+    bool no_data;
+    /* Data waits until the client has acknowledged the last (XTYPF_ACKREQ). */
+    bool one_by_one;
+    /* Data is on its way that the client has not acknowledged, and its block. */
+    bool sent;
+    uint32_t block;
+    /* It changed since, or DdePostAdvise has yet to come to it. */
+    bool changed;
+    bool due;
+} GuiDdeLink;
+
 typedef struct GuiDdeConversation
 {
     GuiDdeHead head;
     GuiDdeInstance *instance;
     gui_dde_state_t state;
+    /* This end is the server's. */
+    bool server;
+    /* What DdeSetUserHandle gave it. */
+    uint32_t user;
     /* Its own window, a child of the instance's, and its partner's. */
     uint32_t window;
     uint32_t partner;
     uint16_t service;
     uint16_t topic;
-    /* The atoms the partner's acknowledgement gave, which the client deletes. */
+    /* The atoms it deletes at its end: those the partner's acknowledgement gave, or a server's. */
     uint16_t partner_service;
     uint16_t partner_topic;
     /* In the order they were sent in, which is the one they are answered in. */
     GuiDdeTransaction *transactions;
+    GuiDdeLink *links;
 } GuiDdeConversation;
 
 /* A block a packed lParam names by its token, and the process whose Global memory holds it. */
@@ -174,6 +221,12 @@ typedef struct GuiDdeData
     GuiDdeHead head;
     uint32_t block;
     uint32_t size;
+    /* Where the bytes begin in the block: past a message's header, when it has room for one. */
+    uint32_t offset;
+    /* Its program's until that frees it (HDATA_APPOWNED). */
+    bool owned;
+    /* A message's block, which is not the handle's to free. */
+    bool lent;
 } GuiDdeData;
 
 /*
@@ -209,6 +262,8 @@ typedef union GuiDdeObject
     GuiDdeString string;
     GuiDdeConversation conversation;
     GuiDdeTransaction transaction;
+    GuiDdeLink link;
+    GuiDdeName name;
     GuiDdeData data;
     GuiDdeCarry carry;
     GuiDdeCopy copy;
@@ -270,6 +325,21 @@ bool gui_dde_string_add(GuiDde *dde, GuiDdeInstance *instance, uint16_t atom);
  */
 bool gui_dde_string_release(GuiDde *dde, GuiDdeInstance *instance, uint16_t atom);
 
+/* The instance whose window @p window is, or NULL. */
+GuiDdeInstance *gui_dde_instance_of_window(const GuiDde *dde, uint32_t window);
+
+/* A service name registered: false when there is no memory for it. */
+bool gui_dde_name_add(GuiDde *dde, GuiDdeInstance *instance, uint16_t atom);
+
+/* A name registered no more, @p atom or, when that is 0, any: its atom, or 0 for none such. */
+uint16_t gui_dde_name_release(GuiDde *dde, GuiDdeInstance *instance, uint16_t atom);
+
+/**
+ * @brief Whether an instance is asked for a service: one it registered, any
+ *        one with its filter off (Q119DDS another), any of its own for 0
+ */
+bool gui_dde_serves(const GuiDdeInstance *instance, uint16_t service);
+
 /* A new conversation of an instance, or NULL when there is no memory. */
 GuiDdeConversation *gui_dde_conversation_new(GuiDde *dde, GuiDdeInstance *instance);
 
@@ -279,8 +349,10 @@ GuiDdeConversation *gui_dde_conversation(const GuiDde *dde, uint32_t handle);
 /* The conversation whose window @p window is, or NULL. */
 GuiDdeConversation *gui_dde_conversation_of_window(const GuiDde *dde, uint32_t window);
 
-/* A conversation of the instance's, or NULL when it has none. */
-GuiDdeConversation *gui_dde_conversation_of(const GuiDde *dde, const GuiDdeInstance *instance);
+/* The next conversation of an instance's, from a cursor that starts at 0, or NULL after the last.
+ */
+GuiDdeConversation *gui_dde_next_conversation(const GuiDde *dde, const GuiDdeInstance *instance,
+                                              uint32_t *cursor);
 
 /**
  * @brief An execute's answer from its acknowledgement's status (Q93DDE ack,
@@ -306,8 +378,9 @@ uint32_t gui_dde_pack(GuiDde *dde, uint32_t pid, uint32_t message, uint32_t low,
 /**
  * @brief UnpackDDElParam: a token back to its block, the rest as packed
  *
- * Data, a poke and an advise of 0 answer false, the outputs untouched
- * (Q97DDE2 data0). A token no pack gave comes back as it is.
+ * Data, a poke and an advise with no token answer false, the outputs
+ * untouched (Q97DDE2 data0; Q119DDR's change told with no data, which has an
+ * item). A token no pack gave comes back as it is.
  */
 bool gui_dde_unpack(const GuiDde *dde, uint32_t message, uint32_t packed, uint32_t *low_out,
                     uint32_t *high_out);
@@ -362,6 +435,31 @@ GuiDdeTransaction *gui_dde_transaction_for(const GuiDdeConversation *conversatio
 /* A transaction out of its conversation's list, and gone. */
 void gui_dde_transaction_free(GuiDde *dde, GuiDdeConversation *conversation,
                               GuiDdeTransaction *transaction);
+
+/* The conversation's link for an item, in any format when @p format is 0, or NULL. */
+GuiDdeLink *gui_dde_link(const GuiDdeConversation *conversation, uint16_t item, uint16_t format);
+
+/* The link for an item in a format, made when there is none yet, or NULL when there is no memory.
+ */
+GuiDdeLink *gui_dde_link_add(GuiDde *dde, GuiDdeConversation *conversation, uint16_t item,
+                             uint16_t format);
+
+/* A link out of its conversation's list, and gone. */
+void gui_dde_link_free(GuiDde *dde, GuiDdeConversation *conversation, GuiDdeLink *link);
+
+/**
+ * @brief Mark an instance's links for an item as due to be told that it changed
+ *
+ * @param topic The conversations' topic, or 0 for every one
+ * @param item The item, or 0 for every one
+ * @return How many of them are told with data
+ */
+uint32_t gui_dde_links_due(const GuiDde *dde, const GuiDdeInstance *instance, uint16_t topic,
+                           uint16_t item);
+
+/* The next link of an instance's that is due, no longer so, and its conversation, or NULL. */
+GuiDdeLink *gui_dde_next_due(const GuiDde *dde, const GuiDdeInstance *instance,
+                             GuiDdeConversation **conversation_out);
 
 /* How many objects are alive, for the reap's check. */
 uint32_t gui_dde_live(const GuiDde *dde);

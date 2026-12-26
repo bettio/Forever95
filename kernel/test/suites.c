@@ -287,6 +287,7 @@
 #define USER_WINDOW_TEXT_SUITE "user.window_text"
 #define USER_DIALOG_LONG_TEXT_SUITE "user.dialog_long_text"
 #define GUI_DDE_CARRY_SUITE "gui.dde_carry"
+#define GUI_DDE_PAIR_SUITE "gui.dde_pair"
 #define GUI_VIEWS_SCROLL_SUITE "gui.views_scroll"
 #define GUI_VIEWS_MODES_SUITE "gui.views_modes"
 #define GUI_VIEWS_HEADER_SUITE "gui.views_header"
@@ -8543,6 +8544,27 @@ static void run_dde_carry_checks(const SuiteContext *context)
 
     run_self_checking_application(context, dde_carry_checks,
                                   sizeof(dde_carry_checks) / sizeof(dde_carry_checks[0]));
+}
+
+static void run_dde_pair_checks(const SuiteContext *context)
+{
+    static const AppCheck dde_pair_checks[] = {
+        {"dde_pair_registered", APP_DDE_PAIR_REGISTERED},
+        {"dde_pair_connected", APP_DDE_PAIR_CONNECTED},
+        {"dde_pair_confirmed", APP_DDE_PAIR_CONFIRMED},
+        {"dde_pair_requested", APP_DDE_PAIR_REQUESTED},
+        {"dde_pair_poked", APP_DDE_PAIR_POKED},
+        {"dde_pair_executed", APP_DDE_PAIR_EXECUTED},
+        {"dde_pair_told", APP_DDE_PAIR_TOLD},
+        {"dde_pair_one_at_a_time", APP_DDE_PAIR_ONE_AT_A_TIME},
+        {"dde_pair_told_silently", APP_DDE_PAIR_TOLD_SILENTLY},
+        {"dde_pair_several", APP_DDE_PAIR_SEVERAL},
+        {"dde_pair_ended", APP_DDE_PAIR_ENDED},
+        {"dde_pair_no_atom", APP_DDE_PAIR_NO_ATOM},
+    };
+
+    run_self_checking_application(context, dde_pair_checks,
+                                  sizeof(dde_pair_checks) / sizeof(dde_pair_checks[0]));
 }
 
 static void run_views_scroll_checks(const SuiteContext *context)
@@ -17102,6 +17124,8 @@ void suites_run(const char *name, const SuiteContext *context)
                               USER_DIALOG_LONG_TEXT_CHECKS_LEN);
     } else if (strcmp(name, GUI_DDE_CARRY_SUITE) == 0) {
         run_dde_carry_checks(context);
+    } else if (strcmp(name, GUI_DDE_PAIR_SUITE) == 0) {
+        run_dde_pair_checks(context);
     } else if (strcmp(name, GUI_VIEWS_SCROLL_SUITE) == 0) {
         run_views_scroll_checks(context);
     } else if (strcmp(name, GUI_VIEWS_MODES_SUITE) == 0) {

@@ -183,6 +183,66 @@ bool gui_dde_string_release(GuiDde *dde, GuiDdeInstance *instance, uint16_t atom
     return true;
 }
 
+GuiDdeInstance *gui_dde_instance_of_window(const GuiDde *dde, uint32_t window)
+{
+    GuiDdeInstance *instance;
+    uint32_t cursor = 0;
+
+    do {
+        instance = object_pool_next(&dde->pool, GuiDdeTypeInstance, &cursor);
+    } while (instance != NULL && (window == 0 || instance->window != window));
+
+    return instance;
+}
+
+bool gui_dde_name_add(GuiDde *dde, GuiDdeInstance *instance, uint16_t atom)
+{
+    GuiDdeName *name = object_new(dde, GuiDdeTypeName, instance->pid);
+
+    if (name == NULL) {
+        return false;
+    }
+    name->atom = atom;
+    name->next = instance->names;
+    instance->names = name;
+
+    return true;
+}
+
+uint16_t gui_dde_name_release(GuiDde *dde, GuiDdeInstance *instance, uint16_t atom)
+{
+    GuiDdeName **link = &instance->names;
+
+    while (*link != NULL && atom != 0 && (*link)->atom != atom) {
+        link = &(*link)->next;
+    }
+
+    GuiDdeName *name = *link;
+
+    if (name == NULL) {
+        return 0;
+    }
+    atom = name->atom;
+    *link = name->next;
+    gui_dde_free(dde, &name->head);
+
+    return atom;
+}
+
+bool gui_dde_serves(const GuiDdeInstance *instance, uint16_t service)
+{
+    const GuiDdeName *name = instance->names;
+
+    if (service == 0) {
+        return name != NULL;
+    }
+    while (name != NULL && name->atom != service) {
+        name = name->next;
+    }
+
+    return name != NULL || instance->any_service;
+}
+
 GuiDdeConversation *gui_dde_conversation_new(GuiDde *dde, GuiDdeInstance *instance)
 {
     GuiDdeConversation *conversation = object_new(dde, GuiDdeTypeConversation, instance->pid);
@@ -212,13 +272,13 @@ GuiDdeConversation *gui_dde_conversation_of_window(const GuiDde *dde, uint32_t w
     return conversation;
 }
 
-GuiDdeConversation *gui_dde_conversation_of(const GuiDde *dde, const GuiDdeInstance *instance)
+GuiDdeConversation *gui_dde_next_conversation(const GuiDde *dde, const GuiDdeInstance *instance,
+                                              uint32_t *cursor)
 {
     GuiDdeConversation *conversation;
-    uint32_t cursor = 0;
 
     do {
-        conversation = object_pool_next(&dde->pool, GuiDdeTypeConversation, &cursor);
+        conversation = object_pool_next(&dde->pool, GuiDdeTypeConversation, cursor);
     } while (conversation != NULL && conversation->instance != instance);
 
     return conversation;
@@ -290,7 +350,7 @@ bool gui_dde_unpack(const GuiDde *dde, uint32_t message, uint32_t packed, uint32
                     uint32_t *high_out)
 {
     if (packs_data(message)) {
-        if (packed == 0) {
+        if ((packed & 0xFFFFU) == 0) {
             return false;
         }
         *low_out = token_handle(dde, packed & 0xFFFFU);
@@ -450,6 +510,98 @@ void gui_dde_transaction_free(GuiDde *dde, GuiDdeConversation *conversation,
     }
     *link = transaction->next;
     gui_dde_free(dde, &transaction->head);
+}
+
+GuiDdeLink *gui_dde_link(const GuiDdeConversation *conversation, uint16_t item, uint16_t format)
+{
+    GuiDdeLink *link = conversation->links;
+
+    while (link != NULL && (link->item != item || (format != 0 && link->format != format))) {
+        link = link->next;
+    }
+
+    return link;
+}
+
+GuiDdeLink *gui_dde_link_add(GuiDde *dde, GuiDdeConversation *conversation, uint16_t item,
+                             uint16_t format)
+{
+    GuiDdeLink **last = &conversation->links;
+
+    while (*last != NULL && ((*last)->item != item || (*last)->format != format)) {
+        last = &(*last)->next;
+    }
+    if (*last == NULL) {
+        GuiDdeLink *link = object_new(dde, GuiDdeTypeLink, conversation->instance->pid);
+
+        if (link != NULL) {
+            link->item = item;
+            link->format = format;
+        }
+        *last = link;
+    }
+
+    return *last;
+}
+
+void gui_dde_link_free(GuiDde *dde, GuiDdeConversation *conversation, GuiDdeLink *link)
+{
+    GuiDdeLink **at = &conversation->links;
+
+    while (*at != link) {
+        at = &(*at)->next;
+    }
+    *at = link->next;
+    gui_dde_free(dde, &link->head);
+}
+
+/* The next conversation an instance serves in, from a cursor that starts at 0. */
+static GuiDdeConversation *next_served(const GuiDde *dde, const GuiDdeInstance *instance,
+                                       uint32_t *cursor)
+{
+    GuiDdeConversation *conversation;
+
+    do {
+        conversation = gui_dde_next_conversation(dde, instance, cursor);
+    } while (conversation != NULL &&
+             (!conversation->server || conversation->state != GuiDdeConnected));
+
+    return conversation;
+}
+
+uint32_t gui_dde_links_due(const GuiDde *dde, const GuiDdeInstance *instance, uint16_t topic,
+                           uint16_t item)
+{
+    const GuiDdeConversation *conversation;
+    uint32_t cursor = 0;
+    uint32_t count = 0;
+
+    while ((conversation = next_served(dde, instance, &cursor)) != NULL) {
+        for (GuiDdeLink *link = conversation->links; link != NULL; link = link->next) {
+            link->due =
+                (topic == 0 || conversation->topic == topic) && (item == 0 || link->item == item);
+            count += link->due && !link->no_data ? 1U : 0U;
+        }
+    }
+
+    return count;
+}
+
+GuiDdeLink *gui_dde_next_due(const GuiDde *dde, const GuiDdeInstance *instance,
+                             GuiDdeConversation **conversation_out)
+{
+    uint32_t cursor = 0;
+
+    while ((*conversation_out = next_served(dde, instance, &cursor)) != NULL) {
+        for (GuiDdeLink *link = (*conversation_out)->links; link != NULL; link = link->next) {
+            if (link->due) {
+                link->due = false;
+                return link;
+            }
+        }
+    }
+
+    return NULL;
 }
 
 uint32_t gui_dde_live(const GuiDde *dde)
