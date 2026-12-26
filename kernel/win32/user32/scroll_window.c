@@ -296,9 +296,12 @@ static void copy_dc_pieces(const GuiDc *dc, const GuiRegion *visible, const Piec
 /*
  * ScrollWindowEx's move on a DC: what the DC can reach of the scroll
  * rectangle inside the clip rectangle moves by dx, dy, landing only inside
- * the clip and where the DC draws; nothing is invalidated, and what the move
- * left uncovered is answered in the DC's own coordinates. A NULL rectangle is
- * the DC's whole reach (PROVISIONAL: Q100SDC).
+ * the clip and where the DC draws; nothing is invalidated. A NULL rectangle is
+ * the DC's whole reach. What the move left uncovered is a rectangle in the
+ * DC's logical units and a region in its pixels (Q100SDC m_org).
+ *
+ * PROVISIONAL: no probe scrolls a DC whose units are not pixels. The
+ * distances are taken as logical there, as the rectangles are.
  */
 BOOL WINAPI u32_ScrollDC(DWORD hDC, LONG dx, LONG dy, const RECT *lprcScroll, const RECT *lprcClip,
                          DWORD hrgnUpdate, RECT *lprcUpdate)
@@ -315,13 +318,15 @@ BOOL WINAPI u32_ScrollDC(DWORD hDC, LONG dx, LONG dy, const RECT *lprcScroll, co
 
     if (dc != NULL && read_rect(lprcScroll, &scroll) && read_rect(lprcClip, &clip) &&
         user32_dc_visible(dc, dc->clip, &visible)) {
-        RECT scroll_screen = lprcScroll != NULL ? gui_dc_screen_rect(dc, scroll) : dc->clip;
+        RECT scroll_screen = lprcScroll != NULL ? gui_dc_screen_area(dc, scroll) : dc->clip;
         RECT clip_screen = gui_rect_intersect(
-            lprcClip != NULL ? gui_dc_screen_rect(dc, clip) : dc->clip, dc->clip);
+            lprcClip != NULL ? gui_dc_screen_area(dc, clip) : dc->clip, dc->clip);
         RECT source = gui_rect_intersect(scroll_screen, clip_screen);
         static Pieces pieces;
         GuiRegion uncovered;
 
+        dx = gui_axis_device_distance(&dc->mapping.x, dx);
+        dy = gui_axis_device_distance(&dc->mapping.y, dy);
         landing_pieces(&visible, source, clip_screen, dx, dy, &pieces);
         gui_region_init(&uncovered, source);
         if (!pieces.overflowed) {
@@ -336,14 +341,13 @@ BOOL WINAPI u32_ScrollDC(DWORD hDC, LONG dx, LONG dy, const RECT *lprcScroll, co
         RECT bounds = gui_region_bounds(&uncovered);
         RECT owed =
             gui_rect_is_empty(bounds) ? (RECT) {0, 0, 0, 0} : gui_dc_logical_rect(dc, bounds);
-        RECT zero = gui_dc_logical_rect(dc, (RECT) {0, 0, 0, 0});
         uint32_t region = user32_region_object(hrgnUpdate);
 
         if (lprcUpdate != NULL) {
             (void) process_copy_out(lprcUpdate, &owed, sizeof(owed));
         }
         if (region != 0 && user32_region_from_pieces(region, uncovered.rects, uncovered.count)) {
-            user32_region_offset(region, zero.left, zero.top);
+            user32_region_offset(region, -dc->origin_x, -dc->origin_y);
         }
         done = TRUE;
     }

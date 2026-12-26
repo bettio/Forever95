@@ -14117,6 +14117,16 @@ if(FOREVER95_GUI)
              "\\|(p2r|abort|cpath)\\|"
         LABELS "gui;gfx")
 
+    # ScrollDC in a memory DC and in a window's (Q100SDC): what moves, what is
+    # uncovered as a rectangle in the DC's units and as a region in its pixels.
+    # Left out: a clip region or another window in the way, and a move that
+    # brings pixels from outside the clip rectangle, where Windows 95 counts
+    # more as uncovered.
+    forever95_add_w95t_test(Q100SDC
+        "54eddfcb1714b3e9d1db16f15567a233eb5bc223eebdeaa54945451024c95180"
+        SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|f=(m_cx|m_clip|w_clip|w_cov|w_covr)\\|"
+        LABELS "gui;gfx")
+
     # What an enhanced metafile's calls answer for a handle, bytes and a file
     # that hold none (Q113EMFN). Left out: the four calls GDI32 does not have
     # yet, which no program here imports.
