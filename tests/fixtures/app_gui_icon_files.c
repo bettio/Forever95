@@ -89,6 +89,7 @@ static int stack_balanced = 1;
 static unsigned char cursor_file[400];
 static unsigned char icon_file[600];
 static unsigned char bitmap_file[128];
+static unsigned char strip_file[14 + 40 + 8 + 5000 * 4];
 
 static void put16(unsigned char *at, unsigned long value)
 {
@@ -255,6 +256,38 @@ static unsigned long make_bitmap(void)
     return BMP_PIXELS + 24;
 }
 
+/* A strip of one column and 5000 rows, more than the 4096 that were the most. */
+static int strip_loaded(void)
+{
+    unsigned long length = 14 + 40 + 8 + 5000 * 4;
+    BITMAP shape;
+    void *strip;
+    int read;
+
+    put16(strip_file, 0x4D42);
+    put32(strip_file + 2, length);
+    put32(strip_file + 10, 62);
+    put32(strip_file + 14, 40);
+    put32(strip_file + 18, 1);
+    put32(strip_file + 22, 5000);
+    put16(strip_file + 26, 1);
+    put16(strip_file + 28, 8);
+    put32(strip_file + 46, 2);
+    strip_file[length - 4] = 1;
+    if (!file_written("C:\\STRIP.BMP", strip_file, length)) {
+        return 0;
+    }
+    CALL(strip = LoadImageA(0, "C:\\STRIP.BMP", IMAGE_BITMAP, 0, 0,
+                            LR_LOADFROMFILE | LR_CREATEDIBSECTION));
+    if (strip == 0) {
+        return 0;
+    }
+    CALL(read = GetObjectA(strip, sizeof(shape), &shape));
+
+    return read != 0 && ((const unsigned char *) shape.bmBits)[4999 * 4] == 1 &&
+           bitmap_is(strip, 1, 5000) && DeleteFileA("C:\\STRIP.BMP");
+}
+
 /* Five pixels packed as a run: no section holds such bytes, so a plain bitmap comes of it. */
 static int packed_loaded(void)
 {
@@ -333,7 +366,7 @@ void mainCRTStartup(void)
     }
 
     if (file_written("C:\\TEST.BMP", bitmap_file, make_bitmap()) && bitmap_loaded() &&
-        packed_loaded() &&
+        packed_loaded() && strip_loaded() &&
         DeleteFileA("C:\\TEST.BMP")) {
         checks |= APP_ICONFILE_BITMAP;
     }

@@ -28,7 +28,10 @@
 #define DIB_DEPTHS_OK(bits)                                                                        \
     ((bits) == 1U || (bits) == 4U || (bits) == 8U || (bits) == 16U || (bits) == 24U ||             \
      (bits) == 32U)
-#define BITMAP_SIDE_MAX 4096
+#define BITMAP_WIDTH_MAX 4096
+
+/* Rows are taken one by one, so a bitmap is as high as 16 bits can say (PROVISIONAL). */
+#define BITMAP_HEIGHT_MAX 0x7FFF
 
 /* A DIB a program handed over: header and colour table copied in, its bits left where they are. */
 typedef struct Dib
@@ -163,7 +166,7 @@ static bool dib_read_core(const void *info, uint32_t usage, DWORD palette, Dib *
     BITMAPCOREHEADER core;
 
     if (!process_copy_in(&core, info, sizeof(core)) || core.bcWidth == 0 || core.bcHeight == 0 ||
-        core.bcWidth > BITMAP_SIDE_MAX || core.bcHeight > BITMAP_SIDE_MAX ||
+        core.bcWidth > BITMAP_WIDTH_MAX || core.bcHeight > BITMAP_HEIGHT_MAX ||
         !DIB_DEPTHS_OK(core.bcBitCount)) {
         return false;
     }
@@ -200,8 +203,8 @@ static bool dib_read(const void *info, uint32_t usage, DWORD palette, Dib *out)
         return dib_read_core(info, usage, palette, out);
     }
     if (!process_copy_in(&header, info, sizeof(header)) || header.biSize < sizeof(header) ||
-        header.biWidth <= 0 || header.biHeight == 0 || header.biWidth > BITMAP_SIDE_MAX ||
-        header.biHeight > BITMAP_SIDE_MAX || header.biHeight < -BITMAP_SIDE_MAX ||
+        header.biWidth <= 0 || header.biHeight == 0 || header.biWidth > BITMAP_WIDTH_MAX ||
+        header.biHeight > BITMAP_HEIGHT_MAX || header.biHeight < -BITMAP_HEIGHT_MAX ||
         !DIB_DEPTHS_OK(header.biBitCount)) {
         return false;
     }
@@ -1203,8 +1206,8 @@ DWORD WINAPI g32_CreateCompatibleBitmap(DWORD hdc, LONG nWidth, LONG nHeight)
 
     const GuiDc *dc = gdi32_own_dc(&call, hdc);
 
-    if (dc != NULL && nWidth >= 0 && nHeight >= 0 && nWidth <= BITMAP_SIDE_MAX &&
-        nHeight <= BITMAP_SIDE_MAX) {
+    if (dc != NULL && nWidth >= 0 && nHeight >= 0 && nWidth <= BITMAP_WIDTH_MAX &&
+        nHeight <= BITMAP_HEIGHT_MAX) {
         GuiGdiObject selected;
         GuiGdiBitmapInfo info;
         bool held = dc->memory && bitmap_info(dc->bitmap, &selected);
@@ -1263,7 +1266,7 @@ static DWORD create_bitmap(const GuiCall *call, LONG width, LONG height, DWORD p
 {
     GuiGdiBitmapInfo info;
 
-    if (width < 0 || height < 0 || width > BITMAP_SIDE_MAX || height > BITMAP_SIDE_MAX ||
+    if (width < 0 || height < 0 || width > BITMAP_WIDTH_MAX || height > BITMAP_HEIGHT_MAX ||
         planes == 0 || !DIB_DEPTHS_OK(planes * bits)) {
         return 0;
     }
@@ -1664,7 +1667,7 @@ LONG WINAPI g32_SetDIBitsToDevice(DWORD hdc, LONG XDest, LONG YDest, DWORD dwWid
 
     GuiDc *dc = gdi32_own_dc(&call, hdc);
 
-    if (dc != NULL && dwWidth <= BITMAP_SIDE_MAX && dwHeight <= BITMAP_SIDE_MAX &&
+    if (dc != NULL && dwWidth <= BITMAP_WIDTH_MAX && dwHeight <= BITMAP_HEIGHT_MAX &&
         dib_read(lpbmi, fuColorUse, dc->palette, &dib)) {
         int32_t top = dib_top(&dib, YSrc, (int32_t) dwHeight);
         uint32_t first_row = dib_row_of(&dib, uStartScan);
