@@ -509,7 +509,9 @@ static void terminated(const GuiCall *call, GuiDdeConversation *conversation)
  * and told of names; a server's takes its client's messages (dde_server.c).
  * At a client's, during DdeConnect's walk, the first WM_DDE_ACK names the
  * partner, and a later one is ended at once; after it, an acknowledgement
- * answers a transaction, or frees one that timed out. The walk's
+ * answers a transaction, or frees one that timed out. Only the partner's
+ * messages count then: a window that was refused in the walk answers its own
+ * end, which is not the conversation's (gui.dde_carry twice). The walk's
  * acknowledgement is answered 1, as Windows 95's window answered the
  * server's SendMessageA (Q93DDE s1: acki x=1).
  */
@@ -544,10 +546,11 @@ uint32_t user32_dde_procedure(GuiCall *call, uint32_t hwnd, uint32_t message, ui
         }
         return 1;
     }
+    if (wparam == 0 || wparam != conversation->partner) {
+        return 0;
+    }
     if (message == GUI_WM_DDE_TERMINATE) {
         terminated(call, conversation);
-    } else if (wparam != conversation->partner) {
-        return 0;
     } else if (conversation->server) {
         user32_dde_served(call, conversation, message, lparam);
     } else if (message == GUI_WM_DDE_ACK) {

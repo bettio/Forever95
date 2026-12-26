@@ -8541,7 +8541,7 @@ static void run_dde_carry_checks(const SuiteContext *context)
     static const AppCheck dde_carry_checks[] = {
         {"dde_carry_executed", APP_DDE_CARRY_EXECUTED},   {"dde_carry_acked", APP_DDE_CARRY_ACKED},
         {"dde_carry_requested", APP_DDE_CARRY_REQUESTED}, {"dde_carry_long", APP_DDE_CARRY_LONG},
-        {"dde_carry_freed", APP_DDE_CARRY_FREED},
+        {"dde_carry_freed", APP_DDE_CARRY_FREED},         {"dde_carry_twice", APP_DDE_CARRY_TWICE},
     };
 
     run_self_checking_application(context, dde_carry_checks,

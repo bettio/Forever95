@@ -25603,7 +25603,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
     # carried in blocks between a DDEML client and a raw server in another
     # process, and the acknowledgement naming the client's own block (ADR-208);
     # both again with texts of many pages, and the server's block freed as it
-    # is posted, since the client has one of its own to free (ADR-813).
+    # is posted, since the client has one of its own to free (ADR-813); and a
+    # server that takes a conversation with two windows, of which one is kept.
     forever95_build_pe_fixture(
         NAME app_gui_dde_carry
         SOURCE app_gui_dde_carry.c
@@ -25624,6 +25625,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: dde_carry_requested PASS"
             "CHECK: dde_carry_long PASS"
             "CHECK: dde_carry_freed PASS"
+            "CHECK: dde_carry_twice PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

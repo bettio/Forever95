@@ -2740,6 +2740,7 @@
 #define APP_DDE_CARRY_REQUESTED 0x0004
 #define APP_DDE_CARRY_LONG 0x0008
 #define APP_DDE_CARRY_FREED 0x0010
+#define APP_DDE_CARRY_TWICE 0x0020
 
 /* gui.metafile_play, one bit per kind of record played. */
 #define APP_GUI_METAFILE_PLAY_LINES 0x0001

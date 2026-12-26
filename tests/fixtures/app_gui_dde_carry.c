@@ -12,8 +12,9 @@
  * that handle, and answers a request with a block of its own, which is gone
  * once it is posted; it exits with a bit for each command that read right and
  * for the block. The client checks the executes' answers, the requests' data
- * and the server's exit, with short texts and with some of many pages. Each
- * part reports in its exit status (ADR-029).
+ * and the server's exit, with short texts and with some of many pages. Before
+ * that it talks to a server that answers it with two windows. Each part
+ * reports in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -142,6 +143,7 @@ __declspec(dllimport) int __stdcall DdeUninitialize(unsigned long idInst);
 #define APPCMD_CLIENTONLY 0x00000010UL
 #define XTYP_EXECUTE 0x4050U
 #define XTYP_REQUEST 0x20B0U
+#define XTYP_DISCONNECT 0x80C2U
 #define WM_DDE_INITIATE 0x03E0U
 #define WM_DDE_TERMINATE 0x03E1U
 #define WM_DDE_ACK 0x03E4U
@@ -162,6 +164,8 @@ static unsigned char long_text[LONG_ANSWER];
 static int command_read;
 static int long_read;
 static int answer_freed;
+/* How often the client was told that a conversation ended. */
+static int disconnected;
 
 /* Text whose every byte says where it stands: "abc...", the period no power of two. */
 static void fill_long(unsigned char *bytes, unsigned long size)
@@ -217,6 +221,18 @@ static int names_item(long lparam, const char *item)
     return same_text(got, item);
 }
 
+/* The server's window, and two that both take a conversation about the topic TWICE. */
+static void *server_window;
+static void *twice_windows[2];
+
+static void acknowledge(void *client, void *window, const char *topic)
+{
+    unsigned long service = GlobalAddAtomA("CARRY");
+    unsigned long name = GlobalAddAtomA(topic);
+
+    SendMessageA(client, WM_DDE_ACK, (unsigned int) window, (long) (service | name << 16));
+}
+
 /* The server: a raw DDE window, as Program Manager's is. */
 static long __stdcall server_procedure(void *hwnd, unsigned int message, unsigned int wparam,
                                        long lparam)
@@ -225,11 +241,12 @@ static long __stdcall server_procedure(void *hwnd, unsigned int message, unsigne
 
     switch (message) {
     case WM_DDE_INITIATE:
-        if (names(lparam, "CARRY", "TOPIC")) {
-            unsigned long service = GlobalAddAtomA("CARRY");
-            unsigned long topic = GlobalAddAtomA("TOPIC");
-
-            SendMessageA(client, WM_DDE_ACK, (unsigned int) hwnd, (long) (service | topic << 16));
+        if (hwnd == server_window && names(lparam, "CARRY", "TOPIC")) {
+            acknowledge(client, hwnd, "TOPIC");
+        }
+        if (hwnd == twice_windows[0] && names(lparam, "CARRY", "TWICE")) {
+            acknowledge(client, twice_windows[0], "TWICE");
+            acknowledge(client, twice_windows[1], "TWICE");
         }
         return 0;
     case WM_DDE_EXECUTE: {
@@ -273,11 +290,19 @@ static long __stdcall server_procedure(void *hwnd, unsigned int message, unsigne
     }
     case WM_DDE_TERMINATE:
         PostMessageA(client, WM_DDE_TERMINATE, (unsigned int) hwnd, 0);
-        PostQuitMessage(0);
+        if (hwnd == server_window) {
+            PostQuitMessage(0);
+        }
         return 0;
     default:
         return DefWindowProcA(hwnd, message, wparam, lparam);
     }
+}
+
+static void *make_window(const char *title)
+{
+    return CreateWindowExA(0, class_name, title, WS_POPUP, 0, 0, 10, 10, 0, 0, GetModuleHandleA(0),
+                           0);
 }
 
 static void server(void)
@@ -291,13 +316,15 @@ static void server(void)
     window_class.lpszClassName = class_name;
     RegisterClassA(&window_class);
 
-    void *window = CreateWindowExA(0, class_name, "server", WS_POPUP, 0, 0, 10, 10, 0, 0,
-                                   GetModuleHandleA(0), 0);
+    /* The one the client looks for comes last, once the others can answer. */
+    twice_windows[0] = make_window("first");
+    twice_windows[1] = make_window("second");
+    server_window = make_window("server");
 
-    while (window != 0 && GetMessageA(&message, 0, 0, 0) > 0) {
+    while (server_window != 0 && GetMessageA(&message, 0, 0, 0) > 0) {
         DispatchMessageA(&message);
     }
-    DestroyWindow(window);
+    DestroyWindow(server_window);
     ExitProcess((command_read ? 1U : 0U) | (long_read ? 2U : 0U) | (answer_freed ? 4U : 0U));
 }
 
@@ -306,7 +333,6 @@ static unsigned long __stdcall callback(unsigned int type, unsigned int format,
                                         unsigned long two, unsigned long data,
                                         unsigned long data1, unsigned long data2)
 {
-    (void) type;
     (void) format;
     (void) conversation;
     (void) one;
@@ -315,7 +341,35 @@ static unsigned long __stdcall callback(unsigned int type, unsigned int format,
     (void) data1;
     (void) data2;
 
+    if (type == XTYP_DISCONNECT) {
+        disconnected++;
+    }
+
     return 0;
+}
+
+/*
+ * A server that takes the conversation with two windows: DDEML keeps the
+ * first and ends the second, whose answer to that is not the first one's end.
+ */
+static int one_of_two(unsigned long id, unsigned long service, unsigned long item)
+{
+    unsigned char text[16];
+    unsigned long conversation =
+        DdeConnect(id, service, DdeCreateStringHandleA(id, "TWICE", 0), 0);
+    unsigned long data = conversation != 0 ? DdeClientTransaction(0, 0, conversation, item, CF_TEXT,
+                                                                  XTYP_REQUEST, 2000, 0)
+                                           : 0;
+    int answered;
+
+    app_fill(text, 0, sizeof(text));
+    answered = data > 1 && DdeGetData(data, text, sizeof(text) - 1, 0) >= sizeof(answer_text) &&
+               same_text((const char *) text, answer_text) && disconnected == 0;
+    if (data > 1) {
+        DdeFreeDataHandle(data);
+    }
+
+    return conversation != 0 && DdeDisconnect(conversation) && answered;
 }
 
 static int has_word(const char *word)
@@ -362,6 +416,11 @@ void mainCRTStartup(void)
         unsigned long service = DdeCreateStringHandleA(id, "CARRY", 0);
         unsigned long topic = DdeCreateStringHandleA(id, "TOPIC", 0);
         unsigned long item = DdeCreateStringHandleA(id, "ITEM", 0);
+
+        if (one_of_two(id, service, item)) {
+            checks |= APP_DDE_CARRY_TWICE;
+        }
+
         unsigned long conversation = DdeConnect(id, service, topic, 0);
 
         if (conversation != 0 &&
