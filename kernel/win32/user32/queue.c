@@ -1654,6 +1654,7 @@ bool user32_post(const GuiCall *call, const MSG *message)
 {
     GuiQueue *queue;
     bool posted = false;
+    bool elsewhere = false;
     MSG carried = *message;
 
     if (message->hwnd == 0) {
@@ -1662,8 +1663,8 @@ bool user32_post(const GuiCall *call, const MSG *message)
         const GuiWindow *window = user32_window(message->hwnd);
 
         queue = window != NULL ? queue_of(window->owner_pid, window->owner_tid, true) : NULL;
-        if (queue != NULL && call != NULL && window->owner_pid != call->context.pid &&
-            !user32_dde_carry_post(call, &carried, window->owner_pid)) {
+        elsewhere = queue != NULL && call != NULL && window->owner_pid != call->context.pid;
+        if (elsewhere && !user32_dde_carry_post(&carried, window->owner_pid)) {
             queue = NULL;
         }
     }
@@ -1675,6 +1676,9 @@ bool user32_post(const GuiCall *call, const MSG *message)
 
         if (posted) {
             wake(queue);
+        }
+        if (elsewhere) {
+            user32_dde_carry_posted(message, &carried, posted);
         }
     }
 

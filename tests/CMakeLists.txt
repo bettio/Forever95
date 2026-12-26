@@ -25551,7 +25551,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
 
     # DDE between processes: an execute's command and a request's answer
     # carried in blocks between a DDEML client and a raw server in another
-    # process, and the acknowledgement naming the client's own block (ADR-208).
+    # process, and the acknowledgement naming the client's own block (ADR-208);
+    # both again with texts of many pages, and the server's block freed as it
+    # is posted, since the client has one of its own to free (ADR-813).
     forever95_build_pe_fixture(
         NAME app_gui_dde_carry
         SOURCE app_gui_dde_carry.c
@@ -25570,6 +25572,8 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: dde_carry_executed PASS"
             "CHECK: dde_carry_acked PASS"
             "CHECK: dde_carry_requested PASS"
+            "CHECK: dde_carry_long PASS"
+            "CHECK: dde_carry_freed PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

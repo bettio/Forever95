@@ -2735,6 +2735,8 @@
 #define APP_DDE_CARRY_EXECUTED 0x0001
 #define APP_DDE_CARRY_ACKED 0x0002
 #define APP_DDE_CARRY_REQUESTED 0x0004
+#define APP_DDE_CARRY_LONG 0x0008
+#define APP_DDE_CARRY_FREED 0x0010
 
 /* gui.tray_protocol, one bit per check of Shell_NotifyIconA and SHAppBarMessage (ADR-217). */
 #define APP_TRAY_PROTOCOL_ABSENT 0x0001

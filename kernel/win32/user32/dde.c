@@ -11,7 +11,9 @@
 #include "user32.h"
 
 #include "atoms.h"
+#include "dde.h"
 #include "execution_context.h"
+#include "frames.h"
 #include "global_memory.h"
 #include "gui_dde.h"
 #include "gui_gateway.h"
@@ -50,12 +52,11 @@
 #define TIMEOUT_ASYNC 0xFFFFFFFFU
 
 /* The flags word of DDEDATA, DDEPOKE and DDEADVISE. */
-#define DDE_FACKREQ 0x8000U
+#define DDE_FACKREQ USER32_DDE_FACKREQ
 #define DDE_FDEFERUPD 0x4000U
-#define DDE_FRELEASE 0x2000U
+#define DDE_FRELEASE USER32_DDE_FRELEASE
 #define DDE_FRESPONSE 0x1000U
-/* The flags word and the format before a block's data. */
-#define BLOCK_HEADER 4U
+#define BLOCK_HEADER USER32_DDE_HEADER
 
 #define DMLERR_ADVACKTIMEOUT 0x4000U
 #define DMLERR_DATAACKTIMEOUT 0x4002U
@@ -69,47 +70,43 @@
 #define MILLISECONDS_PER_TICK 10U
 
 /*
- * GMEM_MOVEABLE | GMEM_DDESHARE, rounded as the clipboard's blocks are: 32
- * bytes is what GlobalSize answered for Q93DDE's nine (Q22MEMO likewise).
+ * Blocks are rounded as the clipboard's are: 32 bytes is what GlobalSize
+ * answered for Q93DDE's nine (Q22MEMO likewise).
  */
-#define BLOCK_FLAGS (GLOBAL_FLAG_MOVEABLE | 0x2000U)
+#define BLOCK_FLAGS USER32_DDE_BLOCK_FLAGS
 #define BLOCK_GRANULE 32U
-#define BLOCK_MAX 0x10000U
+/* What no block is as large as: with a header and the rounding it still fits a word. */
+#define BLOCK_MAX 0x7FFF0000U
 #define COPY_CHUNK 64U
 
 /* The XTYP_ callbacks take eight arguments. */
 #define CALLBACK_ARGUMENTS 8U
 
-static GuiDde dde;
-static bool dde_ready;
+static GuiDde *dde;
 
-static GuiDde *dde_state(void)
+bool user32_dde_boot(PhysAllocator *allocator)
 {
-    if (!dde_ready) {
-        gui_dde_init(&dde);
-        dde_ready = true;
+    dde = user32_take_zeroed(allocator, sizeof(GuiDde));
+    if (dde == NULL) {
+        return false;
     }
+    gui_dde_init(dde, frame_table_room, allocator);
+    user32_dde_carry_boot(allocator);
 
-    return &dde;
+    return true;
 }
 
-static GuiDdeInstance *instance_of(const GuiDdeConversation *conversation)
+GuiDde *user32_dde_state(void)
 {
-    return &dde_state()->instances[conversation->instance];
+    return dde;
 }
 
 /* The calling thread's first instance, which an error goes to when no conversation is named. */
 static GuiDdeInstance *thread_instance(const GuiCall *call)
 {
-    GuiDde *state = dde_state();
+    uint32_t cursor = 0;
 
-    for (uint32_t slot = 0; slot < GUI_DDE_INSTANCES; slot++) {
-        if (state->instances[slot].used && state->instances[slot].tid == call->context.tid) {
-            return &state->instances[slot];
-        }
-    }
-
-    return NULL;
+    return gui_dde_next_instance(dde, call->context.tid, &cursor);
 }
 
 static void set_error(GuiDdeInstance *instance, uint32_t error)
@@ -150,7 +147,7 @@ static void post(const GuiCall *call, uint32_t hwnd, uint32_t message, uint32_t 
     (void) user32_post(call, &posted);
 }
 
-static void free_block(uint32_t block)
+void user32_dde_free_block(uint32_t block)
 {
     GlobalMemory *global = process_global_memory();
 
@@ -159,18 +156,18 @@ static void free_block(uint32_t block)
     }
 }
 
-/* A conversation gone: its window, the atoms its partner's answer gave, its slot. */
+/* A conversation gone: its window, the atoms its partner's answer gave, itself. */
 static void drop_conversation(const GuiCall *call, GuiDdeConversation *conversation)
 {
-    uint32_t client = conversation->client;
+    uint32_t window = conversation->window;
 
     delete_atom(conversation->partner_service);
     delete_atom(conversation->partner_topic);
-    free_block(conversation->block);
-    free_block(conversation->late_block);
-    gui_dde_conversation_free(dde_state(), conversation);
-    if (client != 0 && user32_window(client) != NULL) {
-        (void) user32_destroy_window(call, client);
+    user32_dde_free_block(conversation->block);
+    user32_dde_free_block(conversation->late_block);
+    gui_dde_free(dde, &conversation->head);
+    if (window != 0 && user32_window(window) != NULL) {
+        (void) user32_destroy_window(call, window);
     }
 }
 
@@ -194,16 +191,10 @@ static uint32_t call_back(const GuiCall *call, GuiDdeConversation *conversation,
                           uint32_t format, uint32_t item, uint32_t data, uint32_t data1,
                           uint32_t data2)
 {
-    GuiDdeInstance *instance = instance_of(conversation);
+    GuiDdeInstance *instance = conversation->instance;
     uint32_t arguments[CALLBACK_ARGUMENTS] = {
-        type,
-        format,
-        gui_dde_conversation_handle(dde_state(), conversation),
-        conversation->topic,
-        item,
-        data,
-        data1,
-        data2};
+        type,  format, gui_dde_handle(&conversation->head), conversation->topic, item, data,
+        data1, data2};
     uint32_t result = 0;
 
     if (instance->callback == 0) {
@@ -245,22 +236,24 @@ static uint32_t make_data(const GuiCall *call, uint32_t pointer, uint32_t size)
         (void) global_unlock(global, block, &locked);
     }
 
-    uint32_t handle = copied ? gui_dde_data_new(dde_state(), call->context.pid, block, size) : 0;
+    GuiDdeData *data = copied ? gui_dde_data_new(dde, call->context.pid, block, size) : NULL;
 
-    if (handle == 0) {
+    if (data == NULL) {
         (void) global_free(global, block);
+        return 0;
     }
 
-    return handle;
+    return gui_dde_handle(&data->head);
 }
 
-static void free_data(uint32_t handle)
+/* A data handle of the caller's gone, and its block. */
+static void free_data(const GuiCall *call, uint32_t handle)
 {
-    GuiDdeData *data = gui_dde_data(dde_state(), handle);
+    GuiDdeData *data = gui_dde_data(dde, call->context.pid, handle);
 
     if (data != NULL) {
-        free_block(data->block);
-        gui_dde_data_free(dde_state(), data);
+        user32_dde_free_block(data->block);
+        gui_dde_free(dde, &data->head);
     }
 }
 
@@ -276,7 +269,7 @@ static void free_data(uint32_t handle)
 static void complete(const GuiCall *call, GuiDdeConversation *conversation, uint32_t data,
                      uint32_t status)
 {
-    uint32_t handle = gui_dde_conversation_handle(dde_state(), conversation);
+    uint32_t handle = gui_dde_handle(&conversation->head);
     bool execute = conversation->type == XTYP_EXECUTE;
     uint32_t given = data != 0 ? data : 0x10000U | status;
 
@@ -284,28 +277,41 @@ static void complete(const GuiCall *call, GuiDdeConversation *conversation, uint
     conversation->async = false;
     (void) call_back(call, conversation, XTYP_XACT_COMPLETE, execute ? 0 : conversation->format,
                      execute ? 0 : conversation->item, given, conversation->transaction, status);
-    if (data != 0 && gui_dde_conversation(dde_state(), handle) != NULL) {
-        free_data(data);
+    if (data != 0 && gui_dde_conversation(dde, handle) != NULL) {
+        free_data(call, data);
     }
 }
 
 /*
- * The partner's acknowledgement: the transaction in flight answered, its
- * execute block freed, and a poke's or an advise's when it was refused, as
- * the protocol leaves those to the server once it takes them; or a block
- * whose transaction timed out freed late.
+ * Whether the partner is another process's, which was given a block of its
+ * own in place of each this process posted (dde_carry.c).
+ */
+static bool partner_elsewhere(const GuiCall *call, const GuiDdeConversation *conversation)
+{
+    const GuiWindow *window = user32_window(conversation->partner);
+
+    return window != NULL && window->owner_pid != call->context.pid;
+}
+
+/*
+ * The partner's acknowledgement: the transaction in flight answered and its
+ * block freed: an execute's; a poke's or an advise's when it was refused, as
+ * the protocol leaves those to the server once it takes them, or when the
+ * server had a block of its own; or a block whose transaction timed out
+ * freed late.
  */
 static void acknowledged(const GuiCall *call, GuiDdeConversation *conversation, uint16_t status)
 {
     if (!conversation->waiting || conversation->answered) {
-        free_block(conversation->late_block);
+        user32_dde_free_block(conversation->late_block);
         conversation->late_block = 0;
         return;
     }
     conversation->answered = true;
     conversation->status = status;
-    if (conversation->type == XTYP_EXECUTE || (status & GUI_DDE_FACK) == 0) {
-        free_block(conversation->block);
+    if (conversation->type == XTYP_EXECUTE || (status & GUI_DDE_FACK) == 0 ||
+        partner_elsewhere(call, conversation)) {
+        user32_dde_free_block(conversation->block);
     }
     conversation->block = 0;
     if (conversation->async) {
@@ -329,7 +335,7 @@ static void data_came(const GuiCall *call, GuiDdeConversation *conversation, uin
     uint8_t head[BLOCK_HEADER];
     bool locked;
 
-    if (global == NULL || !gui_dde_unpack(dde_state(), GUI_WM_DDE_DATA, lparam, &block, &item) ||
+    if (global == NULL || !gui_dde_unpack(dde, GUI_WM_DDE_DATA, lparam, &block, &item) ||
         global_size(global, block, &size) != GlobalOk || size < BLOCK_HEADER ||
         global_lock(global, block, &pointer) != GlobalOk || pointer == 0) {
         return;
@@ -339,7 +345,7 @@ static void data_came(const GuiCall *call, GuiDdeConversation *conversation, uin
     uint32_t flags = (uint32_t) head[0] | ((uint32_t) head[1] << 8);
     uint32_t format = (uint32_t) head[2] | ((uint32_t) head[3] << 8);
     uint32_t data = read ? make_data(call, pointer + BLOCK_HEADER, size - BLOCK_HEADER) : 0;
-    uint32_t handle = gui_dde_conversation_handle(dde_state(), conversation);
+    uint32_t handle = gui_dde_handle(&conversation->head);
 
     (void) global_unlock(global, block, &locked);
     if (!read) {
@@ -362,13 +368,13 @@ static void data_came(const GuiCall *call, GuiDdeConversation *conversation, uin
         }
     } else {
         status = call_back(call, conversation, XTYP_ADVDATA, format, item, data, 0, 0);
-        free_data(data);
+        free_data(call, data);
     }
-    conversation = gui_dde_conversation(dde_state(), handle);
+    conversation = gui_dde_conversation(dde, handle);
     if ((flags & DDE_FACKREQ) != 0 && conversation != NULL) {
-        post(call, conversation->partner, GUI_WM_DDE_ACK, conversation->client,
-             gui_dde_pack(dde_state(), call->context.pid, GUI_WM_DDE_ACK, status & 0xFFFFU, item,
-                          false, false));
+        post(call, conversation->partner, GUI_WM_DDE_ACK, conversation->window,
+             gui_dde_pack(dde, call->context.pid, GUI_WM_DDE_ACK, status & 0xFFFFU, item, false,
+                          false));
     }
 }
 
@@ -384,8 +390,7 @@ static void data_came(const GuiCall *call, GuiDdeConversation *conversation, uin
 uint32_t user32_dde_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message, uint32_t wparam,
                               uint32_t lparam)
 {
-    GuiDde *state = dde_state();
-    GuiDdeConversation *conversation = gui_dde_conversation_of_window(state, hwnd);
+    GuiDdeConversation *conversation = gui_dde_conversation_of_window(dde, hwnd);
 
     if (conversation == NULL || (message != GUI_WM_DDE_ACK && message != GUI_WM_DDE_TERMINATE &&
                                  message != GUI_WM_DDE_DATA)) {
@@ -420,11 +425,11 @@ uint32_t user32_dde_procedure(const GuiCall *call, uint32_t hwnd, uint32_t messa
         return 0;
     }
 
-    uint32_t handle = gui_dde_conversation_handle(state, conversation);
+    uint32_t handle = gui_dde_handle(&conversation->head);
 
     post(call, conversation->partner, GUI_WM_DDE_TERMINATE, hwnd, 0);
     conversation->state = GuiDdeEnded;
-    tell_disconnect(call, instance_of(conversation), handle);
+    tell_disconnect(call, conversation->instance, handle);
 
     return 0;
 }
@@ -441,31 +446,29 @@ UINT WINAPI u32_DdeInitializeA(DWORD *pidInst, DWORD pfnCallback, DWORD afCmd, D
 
     gui_gateway_enter(&call, GuiOpDde);
 
-    GuiDde *state = dde_state();
-    GuiDdeInstance *existing = given != 0 ? gui_dde_instance(state, given) : NULL;
+    GuiDdeInstance *instance = given != 0 ? gui_dde_instance(dde, given) : NULL;
 
-    if (existing != NULL) {
+    if (instance != NULL) {
         /* Initialized again: its flags change (PROVISIONAL). */
-        existing->flags = afCmd;
+        instance->flags = afCmd;
         answer = GUI_DMLERR_NO_ERROR;
     } else if (given == 0) {
-        uint32_t id =
-            gui_dde_instance_new(state, call.context.pid, call.context.tid, pfnCallback, afCmd);
-        GuiDdeInstance *instance = gui_dde_instance(state, id);
+        instance =
+            gui_dde_instance_new(dde, call.context.pid, call.context.tid, pfnCallback, afCmd);
+        answer = GUI_DMLERR_SYS_ERROR;
+
+        uint32_t id = instance != NULL ? gui_dde_handle(&instance->head) : 0;
         uint32_t window = instance != NULL ? make_window(&call, USER32_DDE_CLASS, WS_POPUP, 0) : 0;
 
-        instance = gui_dde_instance(state, id);
+        instance = gui_dde_instance(dde, id);
         if (instance != NULL && window != 0 && process_copy_out(pidInst, &id, sizeof(id))) {
             instance->window = window;
             answer = GUI_DMLERR_NO_ERROR;
         } else if (instance != NULL) {
-            gui_dde_instance_free(state, id);
+            gui_dde_free(dde, &instance->head);
             if (window != 0) {
                 (void) user32_destroy_window(&call, window);
             }
-            answer = GUI_DMLERR_SYS_ERROR;
-        } else {
-            answer = GUI_DMLERR_SYS_ERROR;
         }
     }
 
@@ -486,31 +489,25 @@ BOOL WINAPI u32_DdeUninitialize(DWORD idInst)
 
     gui_gateway_enter(&call, GuiOpDde);
 
-    GuiDde *state = dde_state();
-    GuiDdeInstance *instance = gui_dde_instance(state, idInst);
+    GuiDdeInstance *instance = gui_dde_instance(dde, idInst);
 
     if (instance != NULL) {
-        uint32_t slot = gui_dde_instance_slot(state, instance);
         uint32_t window = instance->window;
+        GuiDdeConversation *conversation;
 
-        for (uint32_t index = 0; index < GUI_DDE_CONVERSATIONS; index++) {
-            GuiDdeConversation *conversation = &state->conversations[index];
-
-            if (conversation->state == GuiDdeFree || conversation->instance != slot) {
-                continue;
-            }
+        while ((conversation = gui_dde_conversation_of(dde, instance)) != NULL) {
             if (conversation->state == GuiDdeConnected && conversation->partner != 0) {
-                post(&call, conversation->partner, GUI_WM_DDE_TERMINATE, conversation->client, 0);
+                post(&call, conversation->partner, GUI_WM_DDE_TERMINATE, conversation->window, 0);
             }
             drop_conversation(&call, conversation);
         }
-        for (uint32_t index = 0; index < GUI_DDE_STRINGS; index++) {
-            while (instance->strings[index].count != 0) {
-                instance->strings[index].count--;
-                delete_atom(instance->strings[index].atom);
-            }
+        while (instance->strings != NULL) {
+            uint16_t atom = instance->strings->atom;
+
+            (void) gui_dde_string_release(dde, instance, atom);
+            delete_atom(atom);
         }
-        gui_dde_instance_free(state, idInst);
+        gui_dde_free(dde, &instance->head);
         if (window != 0 && user32_window(window) != NULL) {
             (void) user32_destroy_window(&call, window);
         }
@@ -533,7 +530,7 @@ DWORD WINAPI u32_DdeCreateStringHandleA(DWORD idInst, const char *psz, int iCode
 
     gui_gateway_enter(&call, GuiOpDde);
 
-    GuiDdeInstance *instance = gui_dde_instance(dde_state(), idInst);
+    GuiDdeInstance *instance = gui_dde_instance(dde, idInst);
 
     if (instance == NULL) {
         atom = 0;
@@ -541,7 +538,7 @@ DWORD WINAPI u32_DdeCreateStringHandleA(DWORD idInst, const char *psz, int iCode
         set_error(instance, GUI_DMLERR_INVALIDPARAMETER);
     } else if (name[0] != '\0') {
         atom = atoms_add(atoms_machine(), ATOMS_GLOBAL, name);
-        if (atom != 0 && !gui_dde_string_add(instance, atom)) {
+        if (atom != 0 && !gui_dde_string_add(dde, instance, atom)) {
             delete_atom(atom);
             atom = 0;
         }
@@ -563,9 +560,10 @@ BOOL WINAPI u32_DdeFreeStringHandle(DWORD idInst, DWORD hsz)
 
     gui_gateway_enter(&call, GuiOpDde);
 
-    GuiDdeInstance *instance = gui_dde_instance(dde_state(), idInst);
+    GuiDdeInstance *instance = gui_dde_instance(dde, idInst);
 
-    if (instance != NULL && hsz <= 0xFFFFU && gui_dde_string_release(instance, (uint16_t) hsz)) {
+    if (instance != NULL && hsz <= 0xFFFFU &&
+        gui_dde_string_release(dde, instance, (uint16_t) hsz)) {
         delete_atom((uint16_t) hsz);
         answer = TRUE;
     }
@@ -586,7 +584,7 @@ DWORD WINAPI u32_DdeQueryStringA(DWORD idInst, DWORD hsz, char *psz, DWORD cchMa
 
     gui_gateway_enter(&call, GuiOpDde);
 
-    GuiDdeInstance *instance = gui_dde_instance(dde_state(), idInst);
+    GuiDdeInstance *instance = gui_dde_instance(dde, idInst);
 
     if (instance != NULL && hsz != 0 && hsz <= 0xFFFFU &&
         atoms_name(atoms_machine(), ATOMS_GLOBAL, (uint16_t) hsz, name)) {
@@ -628,13 +626,13 @@ static void ask_windows(GuiCall *call, uint32_t handle, uint32_t own, uint32_t i
         }
     }
     for (uint32_t index = 0; index < list.count; index++) {
-        GuiDdeConversation *conversation = gui_dde_conversation(dde_state(), handle);
+        GuiDdeConversation *conversation = gui_dde_conversation(dde, handle);
 
         if (conversation == NULL || conversation->partner != 0) {
             return;
         }
 
-        uint32_t client = conversation->client;
+        uint32_t client = conversation->window;
         uint32_t answer = 0;
 
         window = gui_window_list_at(windows, &list, index);
@@ -659,18 +657,18 @@ DWORD WINAPI u32_DdeConnect(DWORD idInst, DWORD hszService, DWORD hszTopic, DWOR
 
     gui_gateway_enter(&call, GuiOpDde);
 
-    GuiDde *state = dde_state();
-    GuiDdeInstance *instance = gui_dde_instance(state, idInst);
-    uint32_t handle = instance != NULL ? gui_dde_conversation_new(state, idInst) : 0;
-    GuiDdeConversation *conversation = gui_dde_conversation(state, handle);
+    GuiDdeInstance *instance = gui_dde_instance(dde, idInst);
+    GuiDdeConversation *conversation =
+        instance != NULL ? gui_dde_conversation_new(dde, instance) : NULL;
+    uint32_t handle = conversation != NULL ? gui_dde_handle(&conversation->head) : 0;
 
     if (conversation != NULL) {
         uint32_t own = instance->window;
         uint32_t client = make_window(&call, USER32_DDE_CLIENT_CLASS, WS_CHILD, own);
 
-        conversation = gui_dde_conversation(state, handle);
+        conversation = gui_dde_conversation(dde, handle);
         if (conversation != NULL && client != 0) {
-            conversation->client = client;
+            conversation->window = client;
             conversation->service = (uint16_t) hszService;
             conversation->topic = (uint16_t) hszTopic;
             ask_windows(&call, handle, own, (hszService & 0xFFFFU) | ((hszTopic & 0xFFFFU) << 16));
@@ -679,8 +677,8 @@ DWORD WINAPI u32_DdeConnect(DWORD idInst, DWORD hszService, DWORD hszTopic, DWOR
         }
     }
 
-    conversation = gui_dde_conversation(state, handle);
-    instance = gui_dde_instance(state, idInst);
+    conversation = gui_dde_conversation(dde, handle);
+    instance = gui_dde_instance(dde, idInst);
     if (conversation != NULL && conversation->partner != 0) {
         conversation->state = GuiDdeConnected;
         set_error(instance, GUI_DMLERR_NO_ERROR);
@@ -748,7 +746,7 @@ static uint32_t make_block(const uint8_t *head, uint32_t head_size, DWORD pData,
 static bool wait_for_answer(GuiCall *call, uint32_t handle, uint32_t deadline)
 {
     for (;;) {
-        GuiDdeConversation *conversation = gui_dde_conversation(dde_state(), handle);
+        GuiDdeConversation *conversation = gui_dde_conversation(dde, handle);
         MSG message;
 
         if (conversation == NULL || conversation->state != GuiDdeConnected) {
@@ -824,7 +822,7 @@ static bool send_transaction(const GuiCall *call, GuiDdeConversation *conversati
         block = make_block(head, BLOCK_HEADER, type == XTYP_POKE ? pData : 0,
                            type == XTYP_POKE ? cbData : 0);
         message = type == XTYP_POKE ? GUI_WM_DDE_POKE : GUI_WM_DDE_ADVISE;
-        lparam = gui_dde_pack(dde_state(), pid, message, block, item, true, false);
+        lparam = gui_dde_pack(dde, pid, message, block, item, true, false);
         break;
     case XTYP_REQUEST:
     case XTYP_ADVSTOP:
@@ -837,7 +835,7 @@ static bool send_transaction(const GuiCall *call, GuiDdeConversation *conversati
         return false;
     }
     conversation->block = block;
-    post(call, conversation->partner, message, conversation->client, lparam);
+    post(call, conversation->partner, message, conversation->window, lparam);
 
     return true;
 }
@@ -865,10 +863,9 @@ DWORD WINAPI u32_DdeClientTransaction(DWORD pData, DWORD cbData, DWORD hConv, DW
 
     gui_gateway_enter(&call, GuiOpDde);
 
-    GuiDde *state = dde_state();
-    GuiDdeConversation *conversation = gui_dde_conversation(state, hConv);
+    GuiDdeConversation *conversation = gui_dde_conversation(dde, hConv);
     GuiDdeInstance *instance =
-        conversation != NULL ? instance_of(conversation) : thread_instance(&call);
+        conversation != NULL ? conversation->instance : thread_instance(&call);
 
     if (conversation == NULL || conversation->state != GuiDdeConnected || conversation->waiting ||
         !known || (type != XTYP_EXECUTE && (hszItem == 0 || hszItem > 0xFFFFU))) {
@@ -899,9 +896,9 @@ DWORD WINAPI u32_DdeClientTransaction(DWORD pData, DWORD cbData, DWORD hConv, DW
                 scheduler_ticks() + (dwTimeout + MILLISECONDS_PER_TICK - 1) / MILLISECONDS_PER_TICK;
             bool answered = wait_for_answer(&call, hConv, deadline);
 
-            conversation = gui_dde_conversation(state, hConv);
+            conversation = gui_dde_conversation(dde, hConv);
             if (conversation != NULL) {
-                instance = instance_of(conversation);
+                instance = conversation->instance;
                 conversation->waiting = false;
                 if (answered && type == XTYP_REQUEST && conversation->data != 0) {
                     answer = conversation->data;
@@ -945,15 +942,15 @@ BOOL WINAPI u32_DdeDisconnect(DWORD hConv)
 
     gui_gateway_enter(&call, GuiOpDde);
 
-    GuiDdeConversation *conversation = gui_dde_conversation(dde_state(), hConv);
+    GuiDdeConversation *conversation = gui_dde_conversation(dde, hConv);
 
     if (conversation != NULL && conversation->state == GuiDdeConnected) {
         conversation->state = GuiDdeEnded;
-        post(&call, conversation->partner, GUI_WM_DDE_TERMINATE, conversation->client, 0);
-        set_error(instance_of(conversation), GUI_DMLERR_NO_ERROR);
+        post(&call, conversation->partner, GUI_WM_DDE_TERMINATE, conversation->window, 0);
+        set_error(conversation->instance, GUI_DMLERR_NO_ERROR);
         answer = TRUE;
     } else if (conversation != NULL) {
-        set_error(instance_of(conversation), GUI_DMLERR_NO_CONV_ESTABLISHED);
+        set_error(conversation->instance, GUI_DMLERR_NO_CONV_ESTABLISHED);
         drop_conversation(&call, conversation);
     } else {
         set_error(thread_instance(&call), GUI_DMLERR_NO_CONV_ESTABLISHED);
@@ -974,12 +971,7 @@ BOOL WINAPI u32_DdeFreeDataHandle(DWORD hData)
 
     gui_gateway_enter(&call, GuiOpDde);
 
-    GuiDdeData *data = gui_dde_data(dde_state(), hData);
-
-    if (data != NULL && data->pid == call.context.pid) {
-        free_data(hData);
-    }
-
+    free_data(&call, hData);
     gui_gateway_leave(&call);
 
     return TRUE;
@@ -997,12 +989,12 @@ DWORD WINAPI u32_DdeGetData(DWORD hData, DWORD pDst, DWORD cbMax, DWORD cbOff)
 
     gui_gateway_enter(&call, GuiOpDde);
 
-    GuiDdeData *data = gui_dde_data(dde_state(), hData);
+    GuiDdeData *data = gui_dde_data(dde, call.context.pid, hData);
     GlobalMemory *global = process_global_memory();
     uint32_t pointer = 0;
     bool locked;
 
-    if (data == NULL || data->pid != call.context.pid || global == NULL) {
+    if (data == NULL || global == NULL) {
         set_error(thread_instance(&call), GUI_DMLERR_INVALIDPARAMETER);
     } else if (pDst == 0) {
         answer = data->size;
@@ -1029,7 +1021,7 @@ DWORD WINAPI u32_DdeGetData(DWORD hData, DWORD pDst, DWORD cbMax, DWORD cbOff)
 
 UINT WINAPI u32_DdeGetLastError(DWORD idInst)
 {
-    return gui_dde_take_error(dde_state(), idInst);
+    return gui_dde_take_error(dde, idInst);
 }
 
 /* A value that names a live block of the caller's Global memory. */
@@ -1046,7 +1038,7 @@ DWORD WINAPI u32_PackDDElParam(DWORD msg, DWORD uiLo, DWORD uiHi)
 {
     uint32_t pid = process_id(process_current());
 
-    return gui_dde_pack(dde_state(), pid, msg, uiLo, uiHi, is_block(uiLo), is_block(uiHi));
+    return gui_dde_pack(dde, pid, msg, uiLo, uiHi, is_block(uiLo), is_block(uiHi));
 }
 
 BOOL WINAPI u32_UnpackDDElParam(DWORD msg, DWORD lParam, DWORD *puiLo, DWORD *puiHi)
@@ -1054,7 +1046,7 @@ BOOL WINAPI u32_UnpackDDElParam(DWORD msg, DWORD lParam, DWORD *puiLo, DWORD *pu
     uint32_t low = 0;
     uint32_t high = 0;
 
-    if (!gui_dde_unpack(dde_state(), msg, lParam, &low, &high)) {
+    if (!gui_dde_unpack(dde, msg, lParam, &low, &high)) {
         return FALSE;
     }
     if ((puiLo != NULL && !process_copy_out(puiLo, &low, sizeof(low))) ||
@@ -1086,235 +1078,39 @@ BOOL WINAPI u32_FreeDDElParam(DWORD msg, DWORD lParam)
     return TRUE;
 }
 
-/*
- * DDE between processes (ADR-208's amendment). A GMEM_DDESHARE block is an
- * ordinary block of its process's Global memory, which another process
- * cannot read (Q93SHR), so a message posted to another process's window
- * carries its block's bytes: kept here at the post, the lParam a mark of
- * them, and made into a block of the receiver's Global memory when its
- * thread takes the message. The acknowledgement that names such a copy goes
- * back naming the block it was made from, and the copy goes, as the protocol
- * leaves the receiver nothing to do with it once acknowledged.
- */
-#define CARRY_SLOTS 16U
-#define CARRY_BYTES 4096U
-#define CARRY_COPIES 32U
-/* A mark the receiver's queue holds instead of the lParam: this word and the slot. */
-#define CARRY_MARK 0xDDE00000U
-
-typedef struct
+/* What an object of a process that ends holds outside its own memory. */
+static void object_gone(void *object, void *context)
 {
-    bool used;
-    uint32_t message;
-    uint32_t to_pid;
-    uint32_t from_pid;
-    uint32_t original;
-    /* What else the lParam held: the item's atom; none for an execute. */
-    uint32_t word;
-    uint32_t size;
-    uint8_t bytes[CARRY_BYTES];
-} DdeCarry;
+    GuiDdeObject *gone = object;
 
-/* A copy a receiver was given, and the block in the sender's memory it was made from. */
-typedef struct
-{
-    uint32_t pid;
-    uint32_t copy;
-    uint32_t from_pid;
-    uint32_t original;
-} DdeCopy;
-
-typedef struct
-{
-    DdeCarry carries[CARRY_SLOTS];
-    DdeCopy copies[CARRY_COPIES];
-    uint32_t next_copy;
-} DdeCarries;
-
-static DdeCarries *carries;
-
-bool user32_dde_boot(PhysAllocator *allocator)
-{
-    carries = user32_take_zeroed(allocator, sizeof(DdeCarries));
-
-    return carries != NULL;
-}
-
-static bool carries_block(uint32_t message)
-{
-    return message == GUI_WM_DDE_EXECUTE || message == GUI_WM_DDE_DATA ||
-           message == GUI_WM_DDE_POKE || message == GUI_WM_DDE_ADVISE;
-}
-
-/* A slot free, or one whose receiver has ended since. */
-static DdeCarry *free_carry(uint32_t *slot_out)
-{
-    for (uint32_t slot = 0; slot < CARRY_SLOTS; slot++) {
-        DdeCarry *carry = &carries->carries[slot];
-
-        if (!carry->used || process_find_running(carry->to_pid) == NULL) {
-            *slot_out = slot;
-            return carry;
+    (void) context;
+    switch (gone->head.type) {
+    case GuiDdeTypeString:
+        for (; gone->string.count != 0; gone->string.count--) {
+            delete_atom(gone->string.atom);
         }
+        break;
+    case GuiDdeTypeConversation:
+        delete_atom(gone->conversation.partner_service);
+        delete_atom(gone->conversation.partner_topic);
+        break;
+    case GuiDdeTypeCarry:
+        user32_dde_carry_gone(&gone->carry);
+        break;
+    case GuiDdeTypeInstance:
+    case GuiDdeTypeData:
+    case GuiDdeTypeCopy:
+    default:
+        break;
     }
-
-    return NULL;
-}
-
-/* An acknowledgement naming a copy its sender was given: the original, and the copy freed. */
-static void carry_back(MSG *message)
-{
-    uint32_t status = 0;
-    uint32_t high = 0;
-    uint32_t pid = process_id(process_current());
-
-    if (!gui_dde_unpack(dde_state(), GUI_WM_DDE_ACK, message->lParam, &status, &high) ||
-        high <= 0xFFFFU) {
-        return;
-    }
-    for (uint32_t index = 0; index < CARRY_COPIES; index++) {
-        DdeCopy *copy = &carries->copies[index];
-
-        if (copy->copy == high && copy->pid == pid && copy->copy != 0) {
-            message->lParam = gui_dde_pack(dde_state(), copy->from_pid, GUI_WM_DDE_ACK, status,
-                                           copy->original, false, true);
-            free_block(copy->copy);
-            copy->copy = 0;
-            return;
-        }
-    }
-}
-
-bool user32_dde_carry_post(const GuiCall *call, MSG *message, uint32_t to_pid)
-{
-    GlobalMemory *global = process_global_memory();
-    uint32_t block = 0;
-    uint32_t word = 0;
-    uint32_t size = 0;
-    uint32_t pointer = 0;
-    uint32_t slot = 0;
-    bool locked;
-
-    (void) call;
-    if (message->message == GUI_WM_DDE_ACK) {
-        carry_back(message);
-        return true;
-    }
-    if (!carries_block(message->message) || global == NULL) {
-        return true;
-    }
-    if (message->message == GUI_WM_DDE_EXECUTE) {
-        block = message->lParam;
-    } else if (!gui_dde_unpack(dde_state(), message->message, message->lParam, &block, &word)) {
-        return true;
-    }
-    if (global_size(global, block, &size) != GlobalOk || size == 0) {
-        /* No block of the sender's: the lParam goes as it is, as it would on Windows 95. */
-        return true;
-    }
-
-    DdeCarry *carry = free_carry(&slot);
-
-    if (carry == NULL || size > CARRY_BYTES || global_lock(global, block, &pointer) != GlobalOk ||
-        pointer == 0) {
-        return false;
-    }
-
-    bool copied = process_copy_in(carry->bytes, (const void *) (uintptr_t) pointer, size);
-
-    (void) global_unlock(global, block, &locked);
-    if (!copied) {
-        return false;
-    }
-    carry->used = true;
-    carry->message = message->message;
-    carry->to_pid = to_pid;
-    carry->from_pid = process_id(process_current());
-    carry->original = block;
-    carry->word = word;
-    carry->size = size;
-    message->lParam = CARRY_MARK | slot;
-
-    return true;
-}
-
-void user32_dde_carry_take(const GuiCall *call, MSG *message)
-{
-    if (!carries_block(message->message) || (message->lParam & ~0xFFU) != CARRY_MARK ||
-        (message->lParam & 0xFFU) >= CARRY_SLOTS) {
-        return;
-    }
-
-    DdeCarry *carry = &carries->carries[message->lParam & 0xFFU];
-    GlobalMemory *global = process_global_memory();
-    uint32_t block = 0;
-    uint32_t pointer = 0;
-    bool locked;
-
-    if (!carry->used || carry->to_pid != call->context.pid || carry->message != message->message) {
-        return;
-    }
-    carry->used = false;
-    if (global == NULL || global_alloc(global, BLOCK_FLAGS, carry->size, &block) != GlobalOk) {
-        message->lParam = 0;
-        return;
-    }
-    if (global_lock(global, block, &pointer) != GlobalOk || pointer == 0 ||
-        !process_copy_out((void *) (uintptr_t) pointer, carry->bytes, carry->size)) {
-        (void) global_free(global, block);
-        message->lParam = 0;
-        return;
-    }
-    (void) global_unlock(global, block, &locked);
-
-    DdeCopy *copy = &carries->copies[carries->next_copy % CARRY_COPIES];
-
-    carries->next_copy = (carries->next_copy + 1) % CARRY_COPIES;
-    copy->pid = call->context.pid;
-    copy->copy = block;
-    copy->from_pid = carry->from_pid;
-    copy->original = carry->original;
-    message->lParam = message->message == GUI_WM_DDE_EXECUTE
-                          ? block
-                          : gui_dde_pack(dde_state(), call->context.pid, message->message, block,
-                                         carry->word, true, false);
 }
 
 void user32_dde_release_owner(uint32_t pid)
 {
-    GuiDde *state = dde_state();
-
-    for (uint32_t slot = 0; slot < GUI_DDE_INSTANCES; slot++) {
-        GuiDdeInstance *instance = &state->instances[slot];
-
-        if (!instance->used || instance->pid != pid) {
-            continue;
-        }
-        for (uint32_t index = 0; index < GUI_DDE_CONVERSATIONS; index++) {
-            GuiDdeConversation *conversation = &state->conversations[index];
-
-            if (conversation->state != GuiDdeFree && conversation->instance == slot) {
-                delete_atom(conversation->partner_service);
-                delete_atom(conversation->partner_topic);
-                gui_dde_conversation_free(state, conversation);
-            }
-        }
-        for (uint32_t index = 0; index < GUI_DDE_STRINGS; index++) {
-            while (instance->strings[index].count != 0) {
-                instance->strings[index].count--;
-                delete_atom(instance->strings[index].atom);
-            }
-        }
-        instance->used = false;
-    }
-    for (uint32_t slot = 0; slot < GUI_DDE_DATA; slot++) {
-        if (state->data[slot].used && state->data[slot].pid == pid) {
-            gui_dde_data_free(state, &state->data[slot]);
-        }
-    }
+    gui_dde_release_owner(dde, pid, object_gone, NULL);
 }
 
 uint32_t user32_dde_live(void)
 {
-    return gui_dde_live(dde_state());
+    return gui_dde_live(dde);
 }

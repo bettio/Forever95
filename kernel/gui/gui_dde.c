@@ -10,16 +10,17 @@
 
 /*
  * Handles that do not look like small integers: Windows 95 gave ids such as
- * 0x00020220 and conversations such as 0x00050180 (Q93DDE); a generation in
- * the high word and the slot in the low one, never 0.
+ * 0x00020220 and conversations such as 0x00050180 (Q93DDE). A generation in
+ * the high word, from 1 on, and the object's index in the low one.
  */
-#define INSTANCE_BASE 0x0220U
-#define INSTANCE_STEP 0x40U
-#define CONVERSATION_BASE 0x0180U
-#define CONVERSATION_STEP 0x0CU
-/* Data handles as Windows 95's are: well clear of 0 and 1 (Q97DDE2 xdata). */
-#define DATA_BASE 0x0340U
-#define DATA_STEP 0x10U
+#define HANDLE_FIRST 0x0180U
+#define HANDLE_STEP 4U
+/*
+ * A carry's mark. A packed lParam with this high word would hold an atom that
+ * takes thousands before it to reach, and no program's block is so high.
+ */
+#define CARRY_MARK 0xDDE00000U
+#define CARRY_MARK_MASK 0xFFFF0000U
 /*
  * Tokens shaped as Windows 95's selectors (0x115E in Q97DDE2): a local
  * descriptor's index, its table bit and privilege 2.
@@ -28,74 +29,92 @@
 #define TOKEN_STEP 0x08U
 #define TRANSACTION_LOW 0x0060U
 
-void gui_dde_init(GuiDde *dde)
+void gui_dde_init(GuiDde *dde, object_pool_room_fn room, void *room_context)
 {
     memset(dde, 0, sizeof(*dde));
-    dde->next_generation = 2;
+    object_pool_init(&dde->pool, dde->slots, dde->storage, sizeof(GuiDdeObject), GUI_DDE_FIRST);
+    object_pool_grow_by(&dde->pool, dde->parts, GUI_DDE_PART, GUI_DDE_MOST, room, room_context);
 }
 
-static uint16_t next_generation(GuiDde *dde)
+static void *object_new(GuiDde *dde, gui_dde_type_t type, uint32_t pid)
 {
-    uint16_t generation = dde->next_generation;
+    ObjectPoolRef ref;
+    GuiDdeHead *head = object_pool_alloc(&dde->pool, type, pid, &ref);
 
-    dde->next_generation = (uint16_t) (generation == 0x7FFFU ? 2U : generation + 1U);
+    if (head != NULL) {
+        head->ref = ref;
+        head->type = type;
+    }
 
-    return generation;
+    return head;
 }
 
-uint32_t gui_dde_instance_new(GuiDde *dde, uint32_t pid, uint32_t tid, uint32_t callback,
-                              uint32_t flags)
+uint32_t gui_dde_handle(const GuiDdeHead *object)
 {
-    for (uint32_t slot = 0; slot < GUI_DDE_INSTANCES; slot++) {
-        GuiDdeInstance *instance = &dde->instances[slot];
+    return (((object->ref.generation + 1U) & 0xFFFFU) << 16) |
+           (HANDLE_FIRST + object->ref.index * HANDLE_STEP);
+}
 
-        if (instance->used) {
-            continue;
-        }
-        memset(instance, 0, sizeof(*instance));
-        instance->used = true;
-        instance->generation = next_generation(dde);
+static void *object_named(const GuiDde *dde, uint32_t handle, gui_dde_type_t type, uint32_t pid)
+{
+    uint32_t low = handle & 0xFFFFU;
+    ObjectPoolRef ref;
+
+    if (low < HANDLE_FIRST || (low - HANDLE_FIRST) % HANDLE_STEP != 0) {
+        return NULL;
+    }
+    ref.index = (low - HANDLE_FIRST) / HANDLE_STEP;
+    ref.generation = ((handle >> 16) - 1U) & 0xFFFFU;
+
+    return object_pool_find(&dde->pool, ref, type, pid);
+}
+
+/* Whether an object is a process's, which its slot alone knows. */
+static bool owned_by(const GuiDde *dde, const GuiDdeHead *object, uint32_t pid)
+{
+    return object_pool_find(&dde->pool, object->ref, object->type, pid) != NULL;
+}
+
+void gui_dde_free(GuiDde *dde, GuiDdeHead *object)
+{
+    (void) object_pool_free(&dde->pool, object->ref);
+}
+
+void gui_dde_release_owner(GuiDde *dde, uint32_t pid, void (*gone)(void *object, void *context),
+                           void *context)
+{
+    (void) object_pool_release_owner(&dde->pool, pid, gone, context);
+}
+
+GuiDdeInstance *gui_dde_instance_new(GuiDde *dde, uint32_t pid, uint32_t tid, uint32_t callback,
+                                     uint32_t flags)
+{
+    GuiDdeInstance *instance = object_new(dde, GuiDdeTypeInstance, pid);
+
+    if (instance != NULL) {
         instance->pid = pid;
         instance->tid = tid;
         instance->callback = callback;
         instance->flags = flags;
-
-        return ((uint32_t) instance->generation << 16) | (INSTANCE_BASE + slot * INSTANCE_STEP);
     }
 
-    return 0;
+    return instance;
 }
 
-GuiDdeInstance *gui_dde_instance(GuiDde *dde, uint32_t id)
+GuiDdeInstance *gui_dde_instance(const GuiDde *dde, uint32_t id)
 {
-    uint32_t low = id & 0xFFFFU;
-
-    if (low < INSTANCE_BASE || (low - INSTANCE_BASE) % INSTANCE_STEP != 0) {
-        return NULL;
-    }
-
-    uint32_t slot = (low - INSTANCE_BASE) / INSTANCE_STEP;
-
-    if (slot >= GUI_DDE_INSTANCES || !dde->instances[slot].used ||
-        dde->instances[slot].generation != (id >> 16)) {
-        return NULL;
-    }
-
-    return &dde->instances[slot];
+    return object_named(dde, id, GuiDdeTypeInstance, OBJECT_POOL_ANY);
 }
 
-uint32_t gui_dde_instance_slot(const GuiDde *dde, const GuiDdeInstance *instance)
+GuiDdeInstance *gui_dde_next_instance(const GuiDde *dde, uint32_t tid, uint32_t *cursor)
 {
-    return (uint32_t) (instance - dde->instances);
-}
+    GuiDdeInstance *instance;
 
-void gui_dde_instance_free(GuiDde *dde, uint32_t id)
-{
-    GuiDdeInstance *instance = gui_dde_instance(dde, id);
+    do {
+        instance = object_pool_next(&dde->pool, GuiDdeTypeInstance, cursor);
+    } while (instance != NULL && instance->tid != tid);
 
-    if (instance != NULL) {
-        instance->used = false;
-    }
+    return instance;
 }
 
 uint32_t gui_dde_take_error(GuiDde *dde, uint32_t id)
@@ -117,114 +136,92 @@ uint32_t gui_dde_take_error(GuiDde *dde, uint32_t id)
     return error;
 }
 
-static GuiDdeString *string_of(GuiDdeInstance *instance, uint16_t atom)
+/* Where the instance's list names an atom's string, or its end. */
+static GuiDdeString **string_link(GuiDdeInstance *instance, uint16_t atom)
 {
-    for (uint32_t index = 0; index < GUI_DDE_STRINGS; index++) {
-        if (instance->strings[index].count != 0 && instance->strings[index].atom == atom) {
-            return &instance->strings[index];
-        }
+    GuiDdeString **link = &instance->strings;
+
+    while (*link != NULL && (*link)->atom != atom) {
+        link = &(*link)->next;
     }
 
-    return NULL;
+    return link;
 }
 
-bool gui_dde_string_add(GuiDdeInstance *instance, uint16_t atom)
+bool gui_dde_string_add(GuiDde *dde, GuiDdeInstance *instance, uint16_t atom)
 {
-    GuiDdeString *string = string_of(instance, atom);
+    GuiDdeString *string = *string_link(instance, atom);
 
-    if (string != NULL) {
-        string->count++;
-        return true;
-    }
-    for (uint32_t index = 0; index < GUI_DDE_STRINGS; index++) {
-        if (instance->strings[index].count == 0) {
-            instance->strings[index].atom = atom;
-            instance->strings[index].count = 1;
-            return true;
+    if (string == NULL) {
+        string = object_new(dde, GuiDdeTypeString, instance->pid);
+        if (string == NULL) {
+            return false;
         }
+        string->atom = atom;
+        string->next = instance->strings;
+        instance->strings = string;
     }
+    string->count++;
 
-    return false;
+    return true;
 }
 
-bool gui_dde_string_release(GuiDdeInstance *instance, uint16_t atom)
+bool gui_dde_string_release(GuiDde *dde, GuiDdeInstance *instance, uint16_t atom)
 {
-    GuiDdeString *string = string_of(instance, atom);
+    GuiDdeString **link = string_link(instance, atom);
+    GuiDdeString *string = *link;
 
     if (string == NULL) {
         return false;
     }
     string->count--;
+    if (string->count == 0) {
+        *link = string->next;
+        gui_dde_free(dde, &string->head);
+    }
 
     return true;
 }
 
-uint32_t gui_dde_conversation_new(GuiDde *dde, uint32_t instance_id)
+GuiDdeConversation *gui_dde_conversation_new(GuiDde *dde, GuiDdeInstance *instance)
 {
-    GuiDdeInstance *instance = gui_dde_instance(dde, instance_id);
+    GuiDdeConversation *conversation = object_new(dde, GuiDdeTypeConversation, instance->pid);
 
-    if (instance == NULL) {
-        return 0;
-    }
-    for (uint32_t slot = 0; slot < GUI_DDE_CONVERSATIONS; slot++) {
-        GuiDdeConversation *conversation = &dde->conversations[slot];
-
-        if (conversation->state != GuiDdeFree) {
-            continue;
-        }
-        memset(conversation, 0, sizeof(*conversation));
+    if (conversation != NULL) {
+        conversation->instance = instance;
         conversation->state = GuiDdeConnecting;
-        conversation->generation = next_generation(dde);
-        conversation->instance = gui_dde_instance_slot(dde, instance);
-
-        return gui_dde_conversation_handle(dde, conversation);
     }
 
-    return 0;
+    return conversation;
 }
 
-GuiDdeConversation *gui_dde_conversation(GuiDde *dde, uint32_t handle)
+GuiDdeConversation *gui_dde_conversation(const GuiDde *dde, uint32_t handle)
 {
-    uint32_t low = handle & 0xFFFFU;
-
-    if (low < CONVERSATION_BASE || (low - CONVERSATION_BASE) % CONVERSATION_STEP != 0) {
-        return NULL;
-    }
-
-    uint32_t slot = (low - CONVERSATION_BASE) / CONVERSATION_STEP;
-
-    if (slot >= GUI_DDE_CONVERSATIONS || dde->conversations[slot].state == GuiDdeFree ||
-        dde->conversations[slot].generation != (handle >> 16)) {
-        return NULL;
-    }
-
-    return &dde->conversations[slot];
+    return object_named(dde, handle, GuiDdeTypeConversation, OBJECT_POOL_ANY);
 }
 
-GuiDdeConversation *gui_dde_conversation_of_window(GuiDde *dde, uint32_t client)
+GuiDdeConversation *gui_dde_conversation_of_window(const GuiDde *dde, uint32_t window)
 {
-    for (uint32_t slot = 0; slot < GUI_DDE_CONVERSATIONS; slot++) {
-        if (dde->conversations[slot].state != GuiDdeFree &&
-            dde->conversations[slot].client == client) {
-            return &dde->conversations[slot];
-        }
-    }
+    GuiDdeConversation *conversation;
+    uint32_t cursor = 0;
 
-    return NULL;
+    do {
+        conversation = object_pool_next(&dde->pool, GuiDdeTypeConversation, &cursor);
+    } while (conversation != NULL && (window == 0 || conversation->window != window));
+
+    return conversation;
 }
 
-uint32_t gui_dde_conversation_handle(const GuiDde *dde, const GuiDdeConversation *conversation)
+GuiDdeConversation *gui_dde_conversation_of(const GuiDde *dde, const GuiDdeInstance *instance)
 {
-    uint32_t slot = (uint32_t) (conversation - dde->conversations);
+    GuiDdeConversation *conversation;
+    uint32_t cursor = 0;
 
-    return ((uint32_t) conversation->generation << 16) |
-           (CONVERSATION_BASE + slot * CONVERSATION_STEP);
-}
+    do {
+        conversation = object_pool_next(&dde->pool, GuiDdeTypeConversation, &cursor);
+    } while (conversation != NULL && conversation->instance != instance);
 
-void gui_dde_conversation_free(GuiDde *dde, GuiDdeConversation *conversation)
-{
-    (void) dde;
-    conversation->state = GuiDdeFree;
+    return conversation;
 }
 
 uint32_t gui_dde_ack_result(uint16_t status, uint32_t *error_out)
@@ -311,48 +308,70 @@ bool gui_dde_unpack(const GuiDde *dde, uint32_t message, uint32_t packed, uint32
     return true;
 }
 
-uint32_t gui_dde_data_new(GuiDde *dde, uint32_t pid, uint32_t block, uint32_t size)
+GuiDdeData *gui_dde_data_new(GuiDde *dde, uint32_t pid, uint32_t block, uint32_t size)
 {
-    for (uint32_t slot = 0; slot < GUI_DDE_DATA; slot++) {
-        GuiDdeData *data = &dde->data[slot];
+    GuiDdeData *data = object_new(dde, GuiDdeTypeData, pid);
 
-        if (data->used) {
-            continue;
-        }
-        data->used = true;
-        data->generation = next_generation(dde);
-        data->pid = pid;
+    if (data != NULL) {
         data->block = block;
         data->size = size;
-
-        return ((uint32_t) data->generation << 16) | (DATA_BASE + slot * DATA_STEP);
     }
 
-    return 0;
+    return data;
 }
 
-GuiDdeData *gui_dde_data(GuiDde *dde, uint32_t handle)
+GuiDdeData *gui_dde_data(const GuiDde *dde, uint32_t pid, uint32_t handle)
 {
-    uint32_t low = handle & 0xFFFFU;
-
-    if (low < DATA_BASE || (low - DATA_BASE) % DATA_STEP != 0) {
-        return NULL;
-    }
-
-    uint32_t slot = (low - DATA_BASE) / DATA_STEP;
-
-    if (slot >= GUI_DDE_DATA || !dde->data[slot].used ||
-        dde->data[slot].generation != (handle >> 16)) {
-        return NULL;
-    }
-
-    return &dde->data[slot];
+    return object_named(dde, handle, GuiDdeTypeData, pid);
 }
 
-void gui_dde_data_free(GuiDde *dde, GuiDdeData *data)
+GuiDdeCarry *gui_dde_carry_new(GuiDde *dde, uint32_t to_pid)
 {
-    (void) dde;
-    data->used = false;
+    return object_new(dde, GuiDdeTypeCarry, to_pid);
+}
+
+uint32_t gui_dde_carry_mark(const GuiDdeCarry *carry)
+{
+    return CARRY_MARK | carry->head.ref.index;
+}
+
+GuiDdeCarry *gui_dde_carry(const GuiDde *dde, uint32_t pid, uint32_t mark)
+{
+    GuiDdeCarry *carry;
+    uint32_t cursor = 0;
+
+    if ((mark & CARRY_MARK_MASK) != CARRY_MARK) {
+        return NULL;
+    }
+    do {
+        carry = object_pool_next(&dde->pool, GuiDdeTypeCarry, &cursor);
+    } while (carry != NULL &&
+             (gui_dde_carry_mark(carry) != mark || !owned_by(dde, &carry->head, pid)));
+
+    return carry;
+}
+
+GuiDdeCopy *gui_dde_copy_new(GuiDde *dde, uint32_t pid, uint32_t block)
+{
+    GuiDdeCopy *copy = object_new(dde, GuiDdeTypeCopy, pid);
+
+    if (copy != NULL) {
+        copy->block = block;
+    }
+
+    return copy;
+}
+
+GuiDdeCopy *gui_dde_copy(const GuiDde *dde, uint32_t pid, uint32_t block)
+{
+    GuiDdeCopy *copy;
+    uint32_t cursor = 0;
+
+    do {
+        copy = object_pool_next(&dde->pool, GuiDdeTypeCopy, &cursor);
+    } while (copy != NULL && (copy->block != block || !owned_by(dde, &copy->head, pid)));
+
+    return copy;
 }
 
 uint32_t gui_dde_transaction_id(GuiDdeInstance *instance)
@@ -364,17 +383,5 @@ uint32_t gui_dde_transaction_id(GuiDdeInstance *instance)
 
 uint32_t gui_dde_live(const GuiDde *dde)
 {
-    uint32_t live = 0;
-
-    for (uint32_t slot = 0; slot < GUI_DDE_INSTANCES; slot++) {
-        live += dde->instances[slot].used ? 1U : 0U;
-    }
-    for (uint32_t slot = 0; slot < GUI_DDE_CONVERSATIONS; slot++) {
-        live += dde->conversations[slot].state != GuiDdeFree ? 1U : 0U;
-    }
-    for (uint32_t slot = 0; slot < GUI_DDE_DATA; slot++) {
-        live += dde->data[slot].used ? 1U : 0U;
-    }
-
-    return live;
+    return object_pool_live(&dde->pool);
 }

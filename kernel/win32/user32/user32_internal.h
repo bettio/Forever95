@@ -1979,7 +1979,7 @@ uint32_t user32_dialog_key(const GuiCall *call, uint32_t dialog, const MSG *mess
 /** @brief Take the memory under Alt+Tab's box, at boot (ADR-218) */
 bool user32_switch_boot(PhysAllocator *allocator);
 
-/** @brief Take the memory DDE blocks are carried between processes in, at boot (ADR-208) */
+/** @brief Take the memory DDEML's state starts with, at boot (ADR-208, ADR-813) */
 bool user32_dde_boot(PhysAllocator *allocator);
 
 /** @brief Take the message queues' tables, at boot (ADR-226) */
@@ -1995,7 +1995,14 @@ bool user32_carets_boot(PhysAllocator *allocator);
  *
  * @return false when its block cannot be carried, and the post fails
  */
-bool user32_dde_carry_post(const GuiCall *call, MSG *message, uint32_t to_pid);
+bool user32_dde_carry_post(MSG *message, uint32_t to_pid);
+
+/**
+ * @brief The post of a message user32_dde_carry_post made @p carried of is
+ *        over: what it carries goes again when it @p posted nothing, and a
+ *        block its receiver was to free is freed here, where it still is
+ */
+void user32_dde_carry_posted(const MSG *message, const MSG *carried, bool posted);
 
 /**
  * @brief A DDE message the caller's thread takes: a carried block made again

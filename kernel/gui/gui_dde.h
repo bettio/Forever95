@@ -11,22 +11,31 @@
 extern "C" {
 #endif
 
+#include <stddef.h>
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "object_pool.h"
+
 /*
- * The DDEML client's state (ADR-208): its instances, each a thread's, and
- * their conversations. Pure: what a call answers and what it keeps, with the
- * windows, atoms and messages left to the kernel's USER32.
+ * DDEML's state (ADR-208): its instances, each a thread's, their string
+ * handles and conversations, the data handles, and the blocks on their way
+ * from one process to another. Each is an object of one pool, which takes
+ * more memory as it needs it (ADR-813), so nothing here has a number of its
+ * own that a program can use up. Pure: what a call answers and what it keeps,
+ * with the windows, atoms and messages left to the kernel's USER32.
  */
 
-#define GUI_DDE_INSTANCES 8U
-#define GUI_DDE_CONVERSATIONS 16U
-#define GUI_DDE_STRINGS 32U
+/*
+ * The objects there is room for from the start, how many more come at a
+ * time, and the most: a handle's low word holds an object's index.
+ */
+#define GUI_DDE_FIRST 64U
+#define GUI_DDE_PART 64U
+#define GUI_DDE_MOST 0x3F80U
+#define GUI_DDE_PARTS ((GUI_DDE_MOST - GUI_DDE_FIRST) / GUI_DDE_PART)
 /* The blocks packed into a DDE message's lParam, each under a 16-bit token, the latest kept. */
-#define GUI_DDE_TOKENS 64U
-/* The data handles DDEML holds for its clients: a request's answer, an advise's data. */
-#define GUI_DDE_DATA 32U
+#define GUI_DDE_TOKENS 512U
 
 /* The DMLERR_ values a call leaves for DdeGetLastError. */
 #define GUI_DMLERR_NO_ERROR 0x0000U
@@ -57,7 +66,6 @@ extern "C" {
 
 typedef enum
 {
-    GuiDdeFree,
     /* Its window is asking the top-level windows, no partner yet. */
     GuiDdeConnecting,
     GuiDdeConnected,
@@ -65,17 +73,35 @@ typedef enum
     GuiDdeEnded
 } gui_dde_state_t;
 
+typedef enum
+{
+    GuiDdeTypeInstance = 1,
+    GuiDdeTypeString,
+    GuiDdeTypeConversation,
+    GuiDdeTypeData,
+    GuiDdeTypeCarry,
+    GuiDdeTypeCopy
+} gui_dde_type_t;
+
+/* What every object starts with. An object's owner in the pool is a process. */
+typedef struct GuiDdeHead
+{
+    ObjectPoolRef ref;
+    gui_dde_type_t type;
+} GuiDdeHead;
+
 /* A string handle, a global atom, and how many times its instance made it. */
 typedef struct GuiDdeString
 {
+    GuiDdeHead head;
+    struct GuiDdeString *next;
+    uint32_t count;
     uint16_t atom;
-    uint16_t count;
 } GuiDdeString;
 
 typedef struct GuiDdeInstance
 {
-    bool used;
-    uint16_t generation;
+    GuiDdeHead head;
     uint32_t pid;
     uint32_t tid;
     uint32_t callback;
@@ -83,18 +109,18 @@ typedef struct GuiDdeInstance
     uint32_t error;
     /* Its DMGClass window, hidden, on its thread. */
     uint32_t window;
-    GuiDdeString strings[GUI_DDE_STRINGS];
+    GuiDdeString *strings;
     /* How many asynchronous transactions it has begun, which numbers the next. */
     uint16_t transactions;
 } GuiDdeInstance;
 
 typedef struct GuiDdeConversation
 {
+    GuiDdeHead head;
+    GuiDdeInstance *instance;
     gui_dde_state_t state;
-    uint16_t generation;
-    uint32_t instance;
-    /* Its DMGClientClass window, a child of the instance's. */
-    uint32_t client;
+    /* Its own window, a child of the instance's, and its partner's. */
+    uint32_t window;
     uint32_t partner;
     uint16_t service;
     uint16_t topic;
@@ -130,40 +156,86 @@ typedef struct GuiDdeToken
 /* A data handle: bytes in a block of its owner's Global memory. */
 typedef struct GuiDdeData
 {
-    bool used;
-    uint16_t generation;
-    uint32_t pid;
+    GuiDdeHead head;
     uint32_t block;
     uint32_t size;
 } GuiDdeData;
 
+/*
+ * A block posted to another process, whose object this is: the message that
+ * brings it, its bytes in memory of the kernel's, and what else the lParam
+ * held (the item's atom; nothing for an execute).
+ */
+typedef struct GuiDdeCarry
+{
+    GuiDdeHead head;
+    uint32_t message;
+    uint32_t from_pid;
+    uint32_t original;
+    uint32_t word;
+    uint32_t size;
+    void *bytes;
+    size_t room;
+} GuiDdeCarry;
+
+/* An execute's block as its receiver was given it, and the sender's it was made from. */
+typedef struct GuiDdeCopy
+{
+    GuiDdeHead head;
+    uint32_t block;
+    uint32_t from_pid;
+    uint32_t original;
+} GuiDdeCopy;
+
+typedef union GuiDdeObject
+{
+    GuiDdeHead head;
+    GuiDdeInstance instance;
+    GuiDdeString string;
+    GuiDdeConversation conversation;
+    GuiDdeData data;
+    GuiDdeCarry carry;
+    GuiDdeCopy copy;
+} GuiDdeObject;
+
 typedef struct GuiDde
 {
-    GuiDdeInstance instances[GUI_DDE_INSTANCES];
-    GuiDdeConversation conversations[GUI_DDE_CONVERSATIONS];
+    ObjectPool pool;
+    ObjectPoolSlot slots[GUI_DDE_FIRST];
+    GuiDdeObject storage[GUI_DDE_FIRST];
+    ObjectPoolPart parts[GUI_DDE_PARTS];
     GuiDdeToken tokens[GUI_DDE_TOKENS];
     uint32_t next_token;
-    GuiDdeData data[GUI_DDE_DATA];
-    uint16_t next_generation;
 } GuiDde;
 
-void gui_dde_init(GuiDde *dde);
+/* Nothing alive; @p room gives the memory for more objects than there are from the start. */
+void gui_dde_init(GuiDde *dde, object_pool_room_fn room, void *room_context);
 
 /**
- * @brief A new instance for a thread; its id, never 0, or 0 when all are taken
+ * @brief An object's name for a program: an instance's id, a conversation's or a data's handle
  *
- * An id is a slot and a generation, so a stale one names nothing again.
+ * Never 0 or 1, nor the name of anything again once the object is gone.
  */
-uint32_t gui_dde_instance_new(GuiDde *dde, uint32_t pid, uint32_t tid, uint32_t callback,
-                              uint32_t flags);
+uint32_t gui_dde_handle(const GuiDdeHead *object);
+
+/* An object gone, whatever it is; what it named is its caller's to let go first. */
+void gui_dde_free(GuiDde *dde, GuiDdeHead *object);
+
+/**
+ * @brief Every object of a process gone, @p gone told of each before
+ */
+void gui_dde_release_owner(GuiDde *dde, uint32_t pid, void (*gone)(void *object, void *context),
+                           void *context);
+
+/* A new instance for a thread, or NULL when there is no memory. */
+GuiDdeInstance *gui_dde_instance_new(GuiDde *dde, uint32_t pid, uint32_t tid, uint32_t callback,
+                                     uint32_t flags);
 
 /* The live instance an id names, or NULL. */
-GuiDdeInstance *gui_dde_instance(GuiDde *dde, uint32_t id);
+GuiDdeInstance *gui_dde_instance(const GuiDde *dde, uint32_t id);
 
-/* The slot of an instance, for its conversations. */
-uint32_t gui_dde_instance_slot(const GuiDde *dde, const GuiDdeInstance *instance);
-
-void gui_dde_instance_free(GuiDde *dde, uint32_t id);
+/* The next instance of a thread, from a cursor that starts at 0, or NULL after the last. */
+GuiDdeInstance *gui_dde_next_instance(const GuiDde *dde, uint32_t tid, uint32_t *cursor);
 
 /**
  * @brief What DdeGetLastError answers for an id, and the error cleared
@@ -173,28 +245,26 @@ void gui_dde_instance_free(GuiDde *dde, uint32_t id);
  */
 uint32_t gui_dde_take_error(GuiDde *dde, uint32_t id);
 
-/* A string handle made once more: false when the instance holds as many as it can. */
-bool gui_dde_string_add(GuiDdeInstance *instance, uint16_t atom);
+/* A string handle made once more: false when there is no memory for it. */
+bool gui_dde_string_add(GuiDde *dde, GuiDdeInstance *instance, uint16_t atom);
 
 /**
  * @brief A string handle freed once: false when the instance holds it no more
  *        (Q93DDE unhsz: the third free of a handle made twice)
  */
-bool gui_dde_string_release(GuiDdeInstance *instance, uint16_t atom);
+bool gui_dde_string_release(GuiDde *dde, GuiDdeInstance *instance, uint16_t atom);
 
-/* A new conversation of an instance; its handle, never 0, or 0 when all are taken. */
-uint32_t gui_dde_conversation_new(GuiDde *dde, uint32_t instance_id);
+/* A new conversation of an instance, or NULL when there is no memory. */
+GuiDdeConversation *gui_dde_conversation_new(GuiDde *dde, GuiDdeInstance *instance);
 
-/* The conversation a handle names, any state but free, or NULL. */
-GuiDdeConversation *gui_dde_conversation(GuiDde *dde, uint32_t handle);
+/* The live conversation a handle names, or NULL. */
+GuiDdeConversation *gui_dde_conversation(const GuiDde *dde, uint32_t handle);
 
-/* The conversation whose window @p client is, or NULL. */
-GuiDdeConversation *gui_dde_conversation_of_window(GuiDde *dde, uint32_t client);
+/* The conversation whose window @p window is, or NULL. */
+GuiDdeConversation *gui_dde_conversation_of_window(const GuiDde *dde, uint32_t window);
 
-/* The handle of a conversation, for a callback. */
-uint32_t gui_dde_conversation_handle(const GuiDde *dde, const GuiDdeConversation *conversation);
-
-void gui_dde_conversation_free(GuiDde *dde, GuiDdeConversation *conversation);
+/* A conversation of the instance's, or NULL when it has none. */
+GuiDdeConversation *gui_dde_conversation_of(const GuiDde *dde, const GuiDdeInstance *instance);
 
 /**
  * @brief An execute's answer from its acknowledgement's status (Q93DDE ack,
@@ -226,13 +296,26 @@ uint32_t gui_dde_pack(GuiDde *dde, uint32_t pid, uint32_t message, uint32_t low,
 bool gui_dde_unpack(const GuiDde *dde, uint32_t message, uint32_t packed, uint32_t *low_out,
                     uint32_t *high_out);
 
-/* A new data handle, never 0 or 1, or 0 when all are taken. */
-uint32_t gui_dde_data_new(GuiDde *dde, uint32_t pid, uint32_t block, uint32_t size);
+/* A new data handle of a process's, or NULL when there is no memory. */
+GuiDdeData *gui_dde_data_new(GuiDde *dde, uint32_t pid, uint32_t block, uint32_t size);
 
-/* The live data a handle names, or NULL. */
-GuiDdeData *gui_dde_data(GuiDde *dde, uint32_t handle);
+/* The live data a handle of the process's names, or NULL. */
+GuiDdeData *gui_dde_data(const GuiDde *dde, uint32_t pid, uint32_t handle);
 
-void gui_dde_data_free(GuiDde *dde, GuiDdeData *data);
+/* A new carry for a process, or NULL when there is no memory. */
+GuiDdeCarry *gui_dde_carry_new(GuiDde *dde, uint32_t to_pid);
+
+/* What the receiver's queue holds in place of the lParam: no block's handle or token. */
+uint32_t gui_dde_carry_mark(const GuiDdeCarry *carry);
+
+/* The carry of a process's that a queued lParam marks, or NULL. */
+GuiDdeCarry *gui_dde_carry(const GuiDde *dde, uint32_t pid, uint32_t mark);
+
+/* A new copy of a process's, or NULL when there is no memory. */
+GuiDdeCopy *gui_dde_copy_new(GuiDde *dde, uint32_t pid, uint32_t block);
+
+/* The copy a process was given as @p block, or NULL. */
+GuiDdeCopy *gui_dde_copy(const GuiDde *dde, uint32_t pid, uint32_t block);
 
 /**
  * @brief The id of an instance's next asynchronous transaction: its count in
@@ -240,7 +323,7 @@ void gui_dde_data_free(GuiDde *dde, GuiDdeData *data);
  */
 uint32_t gui_dde_transaction_id(GuiDdeInstance *instance);
 
-/* How many instances, conversations and data handles are alive, for the reap's check. */
+/* How many objects are alive, for the reap's check. */
 uint32_t gui_dde_live(const GuiDde *dde);
 
 #ifdef __cplusplus
