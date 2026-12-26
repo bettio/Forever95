@@ -31258,44 +31258,54 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         # A 256-colour primary with no back buffer, on the screen from its
         # making: blits, a locked box and a pointer kept from a lock, held as
         # the screen shows them with no call that sends them there; then lost
-        # and restored.
-        forever95_build_pe_fixture(
-            NAME app_ddraw_primary
-            SOURCE app_ddraw_primary.c
-            DEF kernel32_ddraw_primary.def
-            LIBRARIES ddraw_ddraw_primary.def user32_ddraw_primary.def
-            PROFILE minimal
-            INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
-            OUT_VARIABLE FOREVER95_APP_DDRAW_PRIMARY_FIXTURE)
+        # and restored. Then the same at 16 bits.
+        foreach(primary_case IN ITEMS
+                "8|ddraw.primary|5c4120031f3896e17a3907faf42638b6f8ee47171292c12fde3fc020fe512cf9"
+                "16|ddraw.primary16|a002d3164c33260822a5ec25bea11926019f113ef3ad2e6f8786dc0dbf4a2b71")
+            string(REPLACE "|" ";" primary_case "${primary_case}")
+            list(GET primary_case 0 primary_bits)
+            list(GET primary_case 1 primary_name)
+            list(GET primary_case 2 primary_scene)
+            forever95_build_pe_fixture(
+                NAME app_ddraw_primary${primary_bits}
+                SOURCE app_ddraw_primary.c
+                DEF kernel32_ddraw_primary.def
+                LIBRARIES ddraw_ddraw_primary.def user32_ddraw_primary.def
+                PROFILE minimal
+                DEFINES BITS=${primary_bits}
+                INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+                OUT_VARIABLE FOREVER95_APP_DDRAW_PRIMARY_FIXTURE)
 
-        forever95_add_qemu_test(
-            NAME ddraw.primary
-            APP "${FOREVER95_APP_DDRAW_PRIMARY_FIXTURE}"
-            LIBRARIES "${FOREVER95_DDRAW_LIBRARY}"
-            SCREENDUMP "5c4120031f3896e17a3907faf42638b6f8ee47171292c12fde3fc020fe512cf9"
-            LABELS "dll;win32;gui;gfx"
-            TIMEOUT 60
-            EXPECT
-                "TEST_BEGIN: ddraw.primary"
-                "GUI_FRAME_READY: scene=primary"
-                "GUI_FRAME_HASH: scene=primary fmt=rgb24 w=640 h=480 sha256=5c4120031f3896e17a3907faf42638b6f8ee47171292c12fde3fc020fe512cf9"
-                "CHECK: ddraw_primary_made PASS"
-                "CHECK: ddraw_primary_refused PASS"
-                "CHECK: ddraw_primary_kept_pointer PASS"
-                "CHECK: ddraw_primary_drawn PASS"
-                "CHECK: ddraw_primary_lost PASS"
-                "CHECK: ddraw_primary_ended PASS"
-                "CHECK: ddraw_primary_stack_balance PASS"
-                "CHECK: frame_captured PASS"
-                "CHECK: gui_released PASS"
-                "TEST_RESULT: PASS"
-            REJECT
-                "PE_ERROR:"
-                "DLL_STUB:"
-                "APP: fault"
-                "USER_EXCEPTION:"
-                "PANIC:"
-                "CPU_EXCEPTION:")
+            forever95_add_qemu_test(
+                NAME ${primary_name}
+                SUITE ddraw.primary
+                APP "${FOREVER95_APP_DDRAW_PRIMARY_FIXTURE}"
+                LIBRARIES "${FOREVER95_DDRAW_LIBRARY}"
+                SCREENDUMP "${primary_scene}"
+                LABELS "dll;win32;gui;gfx"
+                TIMEOUT 60
+                EXPECT
+                    "TEST_BEGIN: ddraw.primary"
+                    "GUI_FRAME_READY: scene=primary"
+                    "GUI_FRAME_HASH: scene=primary fmt=rgb24 w=640 h=480 sha256=${primary_scene}"
+                    "CHECK: ddraw_primary_made PASS"
+                    "CHECK: ddraw_primary_refused PASS"
+                    "CHECK: ddraw_primary_kept_pointer PASS"
+                    "CHECK: ddraw_primary_drawn PASS"
+                    "CHECK: ddraw_primary_lost PASS"
+                    "CHECK: ddraw_primary_ended PASS"
+                    "CHECK: ddraw_primary_stack_balance PASS"
+                    "CHECK: frame_captured PASS"
+                    "CHECK: gui_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "PE_ERROR:"
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "USER_EXCEPTION:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:")
+        endforeach()
 
         # A clipper's part of the screen: a window's, whole and with another
         # over it, and a list's; fills, copies and stretches cut to it.

@@ -10,6 +10,9 @@
  * which is the screen, so that whatever is drawn there is seen with no call
  * more. The suite holds the screen after fills, a copy with a key, a locked
  * box, and a line written through a pointer kept from the lock.
+ *
+ * ddraw.primary16 is the same program at 16 bits, whose pixels are the
+ * palette's colours.
  */
 
 #include "app_checks.h"
@@ -23,6 +26,15 @@ __declspec(dllimport) BOOL WINAPI KillTimer(HWND hWnd, UINT uIDEvent);
 
 #define WIDTH 640
 #define HEIGHT 480
+
+#if BITS == 16
+typedef WORD Pixel;
+#define OTHER_BITS 8
+#else
+typedef BYTE Pixel;
+#define OTHER_BITS 16
+#endif
+#define ROW ((LONG) (WIDTH * sizeof(Pixel)))
 #define PRIMARY_CAPS (DDSCAPS_PRIMARYSURFACE | DDSCAPS_VISIBLE | DDSCAPS_VIDEOMEMORY)
 
 static unsigned long before_call;
@@ -53,6 +65,26 @@ static void zero(void *at, unsigned long count)
 static LRESULT WINAPI procedure(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
     return DefWindowProcA(hwnd, message, wParam, lParam);
+}
+
+/* Three bits of red, three of green and two of blue: a colour each index. */
+static PALETTEENTRY colour_of(int index)
+{
+    PALETTEENTRY colour = {(BYTE) ((index & 7) * 36), (BYTE) (((index >> 3) & 7) * 36),
+                           (BYTE) ((index >> 6) * 85), 0};
+
+    return colour;
+}
+
+static Pixel pixel_of(int index)
+{
+#if BITS == 16
+    PALETTEENTRY colour = colour_of(index);
+
+    return (Pixel) ((colour.peRed >> 3) << 10 | (colour.peGreen >> 3) << 5 | colour.peBlue >> 3);
+#else
+    return (Pixel) index;
+#endif
 }
 
 static HWND make_window(void)
@@ -90,7 +122,7 @@ static HRESULT create(IDirectDraw *dd, DWORD caps, DWORD width, DWORD height,
 }
 
 static HRESULT fill(IDirectDrawSurface *surface, LONG left, LONG top, LONG right, LONG bottom,
-                    DWORD index)
+                    int index)
 {
     RECT part = {left, top, right, bottom};
     DDBLTFX fx;
@@ -98,7 +130,7 @@ static HRESULT fill(IDirectDrawSurface *surface, LONG left, LONG top, LONG right
 
     zero(&fx, sizeof(fx));
     fx.dwSize = sizeof(fx);
-    fx.dwFillColor = index;
+    fx.dwFillColor = pixel_of(index);
     BALANCED(answer = surface->lpVtbl->Blt(surface, &part, NULL, NULL,
                                            DDBLT_COLORFILL | DDBLT_WAIT, &fx));
     return answer;
@@ -129,9 +161,9 @@ static int all_zero(IDirectDrawSurface *surface)
 {
     LONG pitch;
     BYTE *pixels = locked(surface, NULL, &pitch);
-    int fine = pixels != NULL && pitch == WIDTH;
+    int fine = pixels != NULL && pitch == ROW;
 
-    for (LONG at = 0; fine && at < (LONG) WIDTH * HEIGHT; at++) {
+    for (LONG at = 0; fine && at < ROW * HEIGHT; at++) {
         fine = pixels[at] == 0;
     }
     return unlocked(surface) == DD_OK && fine;
@@ -149,8 +181,8 @@ static int made(IDirectDraw *dd, IDirectDrawSurface **primary)
     desc.dwSize = sizeof(desc);
     BALANCED(answer = (*primary)->lpVtbl->GetSurfaceDesc(*primary, &desc));
     return answer == DD_OK && desc.dwFlags == 0x100F && desc.dwWidth == WIDTH &&
-           desc.dwHeight == HEIGHT && desc.lPitch == WIDTH && desc.ddsCaps.dwCaps == PRIMARY_CAPS &&
-           desc.ddpfPixelFormat.dwRGBBitCount == 8 && all_zero(*primary);
+           desc.dwHeight == HEIGHT && desc.lPitch == ROW && desc.ddsCaps.dwCaps == PRIMARY_CAPS &&
+           desc.ddpfPixelFormat.dwRGBBitCount == BITS && all_zero(*primary);
 }
 
 /* One primary an object, with nothing to flip to and nothing attached. */
@@ -175,7 +207,7 @@ static int refused(IDirectDraw *dd, IDirectDrawSurface *primary)
            gdi == primary;
 }
 
-/* Three bits of red, three of green and two of blue: a colour each index. */
+#if BITS == 8
 static IDirectDrawPalette *colours(IDirectDraw *dd)
 {
     static PALETTEENTRY table[256];
@@ -183,13 +215,12 @@ static IDirectDrawPalette *colours(IDirectDraw *dd)
     HRESULT answer;
 
     for (int index = 0; index < 256; index++) {
-        table[index].peRed = (BYTE) ((index & 7) * 36);
-        table[index].peGreen = (BYTE) (((index >> 3) & 7) * 36);
-        table[index].peBlue = (BYTE) ((index >> 6) * 85);
+        table[index] = colour_of(index);
     }
     BALANCED(answer = dd->lpVtbl->CreatePalette(dd, 0x44, table, &palette, NULL));
     return answer == DD_OK ? palette : NULL;
 }
+#endif
 
 /* Fills, a ring whose middle its key leaves out, and a ramp in a locked box. */
 static int drawn(IDirectDraw *dd, IDirectDrawSurface *primary)
@@ -215,7 +246,7 @@ static int drawn(IDirectDraw *dd, IDirectDrawSurface *primary)
     pixels = locked(primary, &box, &pitch);
     for (LONG y = 0; pixels != NULL && y < 128; y++) {
         for (LONG x = 0; x < 128; x++) {
-            pixels[y * pitch + x] = (BYTE) (y / 8 * 16 + x / 8);
+            ((Pixel *) (pixels + y * pitch))[x] = pixel_of((int) (y / 8 * 16 + x / 8));
         }
     }
     answers[2] = unlocked(primary);
@@ -237,8 +268,8 @@ static int kept_pointer(IDirectDrawSurface *primary)
     }
     Sleep(50);
     for (LONG x = 100; x < 540; x++) {
-        pixels[400 * pitch + x] = 0x38;
-        pixels[401 * pitch + x] = 0x38;
+        ((Pixel *) (pixels + 400 * pitch))[x] = pixel_of(0x38);
+        ((Pixel *) (pixels + 401 * pitch))[x] = pixel_of(0x38);
     }
     Sleep(50);
     return 1;
@@ -261,11 +292,11 @@ static int lost(IDirectDraw *dd, IDirectDrawSurface *primary)
 {
     HRESULT answers[6];
 
-    BALANCED(answers[0] = dd->lpVtbl->SetDisplayMode(dd, WIDTH, HEIGHT, 16));
+    BALANCED(answers[0] = dd->lpVtbl->SetDisplayMode(dd, WIDTH, HEIGHT, OTHER_BITS));
     BALANCED(answers[1] = primary->lpVtbl->IsLost(primary));
     answers[2] = fill(primary, 0, 0, 8, 8, 1);
     BALANCED(answers[3] = primary->lpVtbl->Restore(primary));
-    BALANCED(answers[4] = dd->lpVtbl->SetDisplayMode(dd, WIDTH, HEIGHT, 8));
+    BALANCED(answers[4] = dd->lpVtbl->SetDisplayMode(dd, WIDTH, HEIGHT, BITS));
     BALANCED(answers[5] = primary->lpVtbl->Restore(primary));
     return answers[0] == DD_OK && answers[1] == DDERR_SURFACELOST &&
            answers[2] == DDERR_SURFACELOST && answers[3] == DDERR_WRONGMODE &&
@@ -278,22 +309,28 @@ void mainCRTStartup(void)
     unsigned long checks = 0;
     IDirectDraw *dd = NULL;
     IDirectDrawSurface *primary = NULL;
+#if BITS == 8
     IDirectDrawPalette *palette = NULL;
+#endif
     HWND window = make_window();
     HRESULT answers[3];
 
     if (DirectDrawCreate(NULL, &dd, NULL) == DD_OK && dd != NULL) {
         BALANCED(answers[0] = dd->lpVtbl->SetCooperativeLevel(
                      dd, window, DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN));
-        BALANCED(answers[1] = dd->lpVtbl->SetDisplayMode(dd, WIDTH, HEIGHT, 8));
+        BALANCED(answers[1] = dd->lpVtbl->SetDisplayMode(dd, WIDTH, HEIGHT, BITS));
         if (answers[0] == DD_OK && answers[1] == DD_OK && made(dd, &primary)) {
             checks |= APP_DDRAW_PRIMARY_MADE;
         }
     }
     if ((checks & APP_DDRAW_PRIMARY_MADE) != 0) {
+#if BITS == 8
         palette = colours(dd);
         BALANCED(answers[2] = primary->lpVtbl->SetPalette(primary, palette));
-        if (palette != NULL && answers[2] == DD_OK && drawn(dd, primary)) {
+#else
+        answers[2] = DD_OK;
+#endif
+        if (answers[2] == DD_OK && drawn(dd, primary)) {
             checks |= APP_DDRAW_PRIMARY_DRAWN;
         }
         if (refused(dd, primary)) {
@@ -308,9 +345,14 @@ void mainCRTStartup(void)
         }
         BALANCED(answers[0] = (HRESULT) primary->lpVtbl->Release(primary));
         BALANCED(answers[1] = dd->lpVtbl->RestoreDisplayMode(dd));
-        if (answers[0] == 0 && answers[1] == DD_OK && palette->lpVtbl->Release(palette) == 0) {
+        if (answers[0] == 0 && answers[1] == DD_OK) {
             checks |= APP_DDRAW_PRIMARY_ENDED;
         }
+#if BITS == 8
+        if (palette == NULL || palette->lpVtbl->Release(palette) != 0) {
+            checks &= ~(unsigned long) APP_DDRAW_PRIMARY_ENDED;
+        }
+#endif
     }
     if (dd != NULL) {
         dd->lpVtbl->Release(dd);

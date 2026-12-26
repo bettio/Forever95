@@ -113,7 +113,7 @@ static BOOL surface_lost(const SurfaceObject *surface)
     return state == NULL || (*state >> 1) != surface->generation;
 }
 
-/* A 256-colour primary with no back buffer, which is on the screen from the start. */
+/* A full-screen primary with no back buffer, whose memory the kernel sends to the screen. */
 static BOOL is_lone_primary(const SurfaceObject *surface)
 {
     return surface->front == surface && surface->backs == 0;
@@ -121,14 +121,33 @@ static BOOL is_lone_primary(const SurfaceObject *surface)
 
 /*
  * What was drawn on a chain's front, shown: the screen is its buffer. A
- * primary with no back buffer needs no call: programs draw on one in many
- * small pieces, and the kernel sends what they wrote there at each tick.
+ * primary with no back buffer needs one call, for the first thing drawn on
+ * it: programs draw on one in many small pieces, and the kernel sends what
+ * they wrote there at each tick.
  */
-static void show(const SurfaceObject *surface, const RECT *part)
+static void show(SurfaceObject *surface, const RECT *part)
 {
-    if (surface->front == surface && surface->backs != 0 &&
-        surface->buffer != DIRECTDRAW_NO_BUFFER) {
+    if (surface->front != surface || surface->buffer == DIRECTDRAW_NO_BUFFER) {
+        return;
+    }
+    if (surface->backs != 0) {
         directdraw_display_present(surface->buffer, part);
+    } else if (!surface->on_screen) {
+        surface->on_screen = TRUE;
+        directdraw_display_present(surface->buffer, NULL);
+    }
+}
+
+/*
+ * A lone primary with new memory: a 256-colour one is on the screen at once
+ * (PROVISIONAL). The screen keeps what it showed until something is drawn on a
+ * 16-bit one, as a card's does whose memory nobody cleared (PROVISIONAL).
+ */
+static void show_lone_primary(SurfaceObject *surface)
+{
+    surface->on_screen = FALSE;
+    if (surface->format == DdrawFormatPalette8) {
+        show(surface, NULL);
     }
 }
 
@@ -341,6 +360,12 @@ static HRESULT chain_buffers(DirectDrawObject *owner, DWORD count, DdrawLayout *
     return DD_OK;
 }
 
+/* Whether a full-screen program's surfaces at a mode of this format can be M4's buffers. */
+static BOOL has_buffers(ddraw_format_t format)
+{
+    return format == DdrawFormatRgb555 || format == DdrawFormatPalette8;
+}
+
 /* A buffer of a chain at an 8 or 16-bit mode takes M4's, made in the screen's generation now. */
 static void take_buffer(SurfaceObject *surface, const DirectDrawBuffers *buffers, DWORD index)
 {
@@ -364,7 +389,7 @@ static HRESULT create_chain(DirectDrawObject *owner, const DdrawMode *screen, DW
 {
     ddraw_format_t format = ddraw_format_of_screen(screen->bits);
     DWORD video_free = video_used < video_total ? video_total - video_used : 0;
-    BOOL shown = format == DdrawFormatRgb555 || format == DdrawFormatPalette8;
+    BOOL shown = has_buffers(format);
     DirectDrawBuffers buffers;
     DdrawLayout layout;
     SurfaceObject *front;
@@ -431,12 +456,12 @@ static HRESULT create_chain(DirectDrawObject *owner, const DdrawMode *screen, DW
 }
 
 /*
- * The primary of a 256-colour mode with no back buffer: one of M4's buffers,
- * zeroed, and shown from its making on, so that a program draws straight on
- * the screen as on a card (Q123KEY).
+ * The primary of a 256-colour or a 16-bit mode with no back buffer: one of
+ * M4's buffers, zeroed, so that a program draws straight on the screen as on
+ * a card (Q123KEY).
  */
-static HRESULT create_lone_primary(DirectDrawObject *owner, DWORD caps, DdrawLayout *layout,
-                                   IDirectDrawSurface **out)
+static HRESULT create_lone_primary(DirectDrawObject *owner, DWORD caps, ddraw_format_t format,
+                                   DdrawLayout *layout, IDirectDrawSurface **out)
 {
     DirectDrawBuffers buffers;
     SurfaceObject *surface;
@@ -445,7 +470,7 @@ static HRESULT create_lone_primary(DirectDrawObject *owner, DWORD caps, DdrawLay
     if (answer != DD_OK) {
         return answer;
     }
-    surface = surface_new(owner, caps, DdrawFormatPalette8, layout, FALSE);
+    surface = surface_new(owner, caps, format, layout, FALSE);
     if (surface == NULL) {
         directdraw_display_buffers(0, &buffers);
         owner->screen_state = NULL;
@@ -456,9 +481,11 @@ static HRESULT create_lone_primary(DirectDrawObject *owner, DWORD caps, DdrawLay
     surface->attached = surface;
     surface->gdi_pixels = surface->pixels;
     owner->primary = surface;
-    indexed_front = surface;
-    show_colours(surface);
-    directdraw_display_present(surface->buffer, NULL);
+    if (format == DdrawFormatPalette8) {
+        indexed_front = surface;
+        show_colours(surface);
+    }
+    show_lone_primary(surface);
     *out = (IDirectDrawSurface *) &surface->first;
     return DD_OK;
 }
@@ -499,8 +526,8 @@ static HRESULT create_primary(DirectDrawObject *owner, const DdrawMode *screen,
         return DDERR_GENERIC;
     }
     caps = (caps & ~CAPS_MEMORY) | DDSCAPS_VISIBLE | DDSCAPS_VIDEOMEMORY;
-    if (format == DdrawFormatPalette8 && (owner->level & DDSCL_EXCLUSIVE) != 0) {
-        return create_lone_primary(owner, caps, &layout, out);
+    if (has_buffers(format) && (owner->level & DDSCL_EXCLUSIVE) != 0) {
+        return create_lone_primary(owner, caps, format, &layout, out);
     }
     surface = surface_new(owner, caps, format, &layout, FALSE);
     if (surface == NULL) {
@@ -928,7 +955,7 @@ static HRESULT chain_restore(SurfaceObject *front, const DdrawMode *screen)
     front->shown_at = 0;
     show_colours(front);
     if (is_lone_primary(front)) {
-        directdraw_display_present(front->buffer, NULL);
+        show_lone_primary(front);
     }
     return DD_OK;
 }

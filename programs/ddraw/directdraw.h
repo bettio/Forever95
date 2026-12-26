@@ -163,6 +163,8 @@ struct SurfaceObject
     DWORD buffer;
     /* The screen's generation its buffer was made in: a later one has lost it. */
     DWORD generation;
+    /* A lone primary's: it is on the screen, whose memory it then is (ADR-852). */
+    BOOL on_screen;
     /* The front's: when its last flip shows, at the next vertical blank (ADR-486). */
     uint64_t shown_at;
     /* The front's: the memory GDI treats as the screen, its first buffer's (ADR-490). */
