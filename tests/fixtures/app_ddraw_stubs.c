@@ -31,6 +31,7 @@ __declspec(dllimport) HRESULT WINAPI DllGetClassObject(const GUID *rclsid, const
 #define DDOVERZ_SENDTOFRONT 0x00000000UL
 
 static const GUID iid_second = DDRAW_IID_IDIRECTDRAW2;
+static const GUID iid_direct3d = DDRAW_IID_IDIRECT3D;
 
 /* Everything a stub could write to: out-pointers, structures, a callback's mark. */
 static DWORD out[WORDS];
@@ -107,6 +108,13 @@ static void object_stubs(IDirectDraw *dd)
 static void second_stubs(IDirectDraw2 *dd2)
 {
     STUB(dd2->lpVtbl->Compact(dd2), UNSUPPORTED);
+}
+
+static void direct3d_stubs(IDirect3D *direct3d)
+{
+    STUB(direct3d->lpVtbl->CreateLight(direct3d, OUT(void **), NULL), UNSUPPORTED);
+    STUB(direct3d->lpVtbl->CreateMaterial(direct3d, OUT(void **), NULL), UNSUPPORTED);
+    STUB(direct3d->lpVtbl->CreateViewport(direct3d, OUT(void **), NULL), UNSUPPORTED);
 }
 
 static void surface_stubs(IDirectDrawSurface *surface)
@@ -200,13 +208,15 @@ void mainCRTStartup(void)
     unsigned long checks = 0;
     IDirectDraw *dd = NULL;
     IDirectDraw2 *dd2 = NULL;
+    IDirect3D *direct3d = NULL;
     IDirectDrawSurface *primary = NULL;
     IDirectDrawSurface *surface = NULL;
     int pass;
 
     DirectDrawCreate(NULL, &dd, NULL);
     if (dd != NULL && dd->lpVtbl->SetCooperativeLevel(dd, NULL, DDSCL_NORMAL) == DD_OK &&
-        dd->lpVtbl->QueryInterface(dd, &iid_second, (void **) &dd2) == DD_OK) {
+        dd->lpVtbl->QueryInterface(dd, &iid_second, (void **) &dd2) == DD_OK &&
+        dd->lpVtbl->QueryInterface(dd, &iid_direct3d, (void **) &direct3d) == DD_OK) {
         primary = made(dd, DDSCAPS_PRIMARYSURFACE);
         surface = made(dd, DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY);
     }
@@ -215,6 +225,7 @@ void mainCRTStartup(void)
         for (pass = 0; pass < 2; pass++) {
             object_stubs(dd);
             second_stubs(dd2);
+            direct3d_stubs(direct3d);
             surface_stubs(surface);
             unbuilt_corners(dd, primary, surface);
             export_stubs();
@@ -234,6 +245,9 @@ void mainCRTStartup(void)
     }
     if (primary != NULL) {
         primary->lpVtbl->Release(primary);
+    }
+    if (direct3d != NULL) {
+        direct3d->lpVtbl->Release(direct3d);
     }
     if (dd2 != NULL) {
         dd2->lpVtbl->Release(dd2);

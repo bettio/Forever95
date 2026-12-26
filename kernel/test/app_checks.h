@@ -3493,6 +3493,7 @@
 #define APP_DDRAW_OBJECT_UNLOAD 0x0040
 #define APP_DDRAW_OBJECT_IMAGE 0x0080
 #define APP_DDRAW_OBJECT_STACK_BALANCE 0x0100
+#define APP_DDRAW_OBJECT_DIRECT3D 0x0200
 
 /* ddraw.display, one bit per check its program makes of what DDRAW.DLL says (ADR-483). */
 #define APP_DDRAW_DISPLAY_CAPS 0x0001

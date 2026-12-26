@@ -5579,6 +5579,7 @@ static void run_ddraw_object_suite(const SuiteContext *context)
         {"ddraw_enumerate", APP_DDRAW_OBJECT_ENUMERATE},
         {"ddraw_create", APP_DDRAW_OBJECT_CREATE},
         {"ddraw_interfaces", APP_DDRAW_OBJECT_INTERFACES},
+        {"ddraw_direct3d", APP_DDRAW_OBJECT_DIRECT3D},
         {"ddraw_released", APP_DDRAW_OBJECT_RELEASED},
         {"ddraw_initialized", APP_DDRAW_OBJECT_INITIALIZED},
         {"ddraw_counts", APP_DDRAW_OBJECT_COUNTS},

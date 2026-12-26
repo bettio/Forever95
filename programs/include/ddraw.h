@@ -53,6 +53,9 @@
 #define DDRAW_IID_IDIRECTDRAWCLIPPER                                                               \
     DDRAW_GUID(IDirectDrawClipper, 0x6C14DB85UL, 0xA733, 0x11CE, 0xA5, 0x21, 0x00, 0x20, 0xAF,     \
                0x0B, 0xE5, 0x60)
+#define DDRAW_IID_IDIRECT3D                                                                        \
+    DDRAW_GUID(IDirect3D, 0x3BBA0080UL, 0x2421, 0x11CF, 0xA3, 0x1A, 0x00, 0xAA, 0x00, 0xB9, 0x33,  \
+               0x56)
 
 /* What DirectDrawCreate takes in place of a GUID, as DirectX 3's DDRAW.DLL does. */
 #define DDCREATE_HARDWAREONLY 0x00000001UL
@@ -425,6 +428,7 @@ typedef struct IDirectDrawSurface2 IDirectDrawSurface2;
 typedef struct IDirectDrawSurface3 IDirectDrawSurface3;
 typedef struct IDirectDrawPalette IDirectDrawPalette;
 typedef struct IDirectDrawClipper IDirectDrawClipper;
+typedef struct IDirect3D IDirect3D;
 
 /* wingdi.h's region as GetRegionData writes one, which a clipper's list is. */
 typedef struct RGNDATAHEADER
@@ -674,12 +678,33 @@ struct IDirectDrawPalette
     const IDirectDrawPaletteVtbl *lpVtbl;
 };
 
+/* d3d.h's: the structures it takes are named by no one here, since there is no device. */
+typedef struct IDirect3DVtbl
+{
+    HRESULT(WINAPI *QueryInterface)(IDirect3D *self, REFIID riid, void **ppvObj);
+    ULONG(WINAPI *AddRef)(IDirect3D *self);
+    ULONG(WINAPI *Release)(IDirect3D *self);
+    HRESULT(WINAPI *Initialize)(IDirect3D *self, REFIID riid);
+    HRESULT(WINAPI *EnumDevices)(IDirect3D *self, void *lpEnumDevicesCallback, void *lpUserArg);
+    HRESULT(WINAPI *CreateLight)(IDirect3D *self, void **lplpDirect3DLight, IUnknown *pUnkOuter);
+    HRESULT(WINAPI *CreateMaterial)(IDirect3D *self, void **lplpDirect3DMaterial,
+                                    IUnknown *pUnkOuter);
+    HRESULT(WINAPI *CreateViewport)(IDirect3D *self, void **lplpD3DViewport, IUnknown *pUnkOuter);
+    HRESULT(WINAPI *FindDevice)(IDirect3D *self, void *lpD3DFDS, void *lpD3DFDR);
+} IDirect3DVtbl;
+
+struct IDirect3D
+{
+    const IDirect3DVtbl *lpVtbl;
+};
+
 _Static_assert(sizeof(DDPIXELFORMAT) == 32, "DDPIXELFORMAT is DirectX's 32 bytes");
 _Static_assert(sizeof(DDSURFACEDESC) == 108, "DDSURFACEDESC is DirectX's 108 bytes");
 _Static_assert(sizeof(DDBLTFX) == 100, "DDBLTFX is DirectX's 100 bytes");
 _Static_assert(sizeof(DDCAPS) == 0x16C, "DDCAPS runs to DirectX 5's dwNLVBRops");
 _Static_assert(sizeof(IDirectDrawVtbl) == 23 * 4, "IDirectDraw has 23 methods");
 _Static_assert(sizeof(IDirectDraw2Vtbl) == 24 * 4, "IDirectDraw2 has 24 methods");
+_Static_assert(sizeof(IDirect3DVtbl) == 9 * 4, "IDirect3D has 9 methods");
 _Static_assert(sizeof(IDirectDrawSurfaceVtbl) == 36 * 4, "IDirectDrawSurface has 36 methods");
 _Static_assert(sizeof(IDirectDrawSurface2Vtbl) == 39 * 4, "IDirectDrawSurface2 has 39 methods");
 _Static_assert(sizeof(IDirectDrawSurface3Vtbl) == 40 * 4, "IDirectDrawSurface3 has 40 methods");

@@ -101,10 +101,18 @@ typedef struct DirectDrawInterface
     DirectDrawObject *object;
 } DirectDrawInterface;
 
+/* An object's Direct3D part, which the holds of its first interface count for (ADR-803). */
+typedef struct Direct3dPart
+{
+    const IDirect3DVtbl *vtable;
+    DirectDrawObject *object;
+} Direct3dPart;
+
 struct DirectDrawObject
 {
     DirectDrawInterface first;
     DirectDrawInterface second;
+    Direct3dPart direct3d;
     /* Every interface's count together: the object ends when it reaches 0. */
     LONG references;
     /* What DirectDrawCreate was given in place of a GUID: 0, or DDCREATE_*. */
@@ -191,6 +199,7 @@ extern CRITICAL_SECTION directdraw_lock;
 extern HANDLE directdraw_heap;
 
 extern const IDirectDrawVtbl directdraw_first_methods;
+extern const IDirect3DVtbl direct3d_methods;
 extern const IDirectDraw2Vtbl directdraw_second_methods;
 extern const IDirectDrawSurfaceVtbl directdraw_surface_methods;
 
@@ -436,6 +445,9 @@ DWORD directdraw_video_free(DWORD total);
     X(IDirectDraw, Compact, 0)                                                                     \
     X(IDirectDraw, DuplicateSurface, 2)                                                            \
     X(IDirectDraw, EnumSurfaces, 4)                                                                \
+    X(IDirect3D, CreateLight, 2)                                                                   \
+    X(IDirect3D, CreateMaterial, 2)                                                                \
+    X(IDirect3D, CreateViewport, 2)                                                                \
     X(IDirectDrawSurface, AddAttachedSurface, 1)                                                   \
     X(IDirectDrawSurface, AddOverlayDirtyRect, 1)                                                  \
     X(IDirectDrawSurface, BltBatch, 3)                                                             \

@@ -28,6 +28,7 @@ static const GUID iid_unknown = DDRAW_IID_IUNKNOWN;
 static const GUID iid_first = DDRAW_IID_IDIRECTDRAW;
 static const GUID iid_second = DDRAW_IID_IDIRECTDRAW2;
 static const GUID iid_surface = DDRAW_IID_IDIRECTDRAWSURFACE;
+static const GUID iid_direct3d = DDRAW_IID_IDIRECT3D;
 static const GUID made_up = {0x51060000UL, 0x0106, 0x0106, {1, 2, 3, 4, 5, 6, 7, 8}};
 
 static unsigned long before_call;
@@ -165,6 +166,40 @@ static int interfaces(IDirectDraw *first)
 }
 
 /*
+ * The Direct3D part: another table, whose holds are the first interface's
+ * (Q106DDRW qi), which gives the object's others too, and has no device.
+ */
+static int direct3d(IDirectDraw *first)
+{
+    IDirect3D *part = NULL;
+    IDirect3D *again = NULL;
+    IDirectDraw2 *second = NULL;
+    HRESULT answers[7];
+    ULONG holds[3];
+
+    BALANCED(answers[0] = first->lpVtbl->QueryInterface(first, &iid_direct3d, (void **) &part));
+    if (answers[0] != DD_OK || part == NULL || (void *) part == (void *) first) {
+        return 0;
+    }
+    BALANCED(holds[0] = part->lpVtbl->AddRef(part));
+    BALANCED(holds[1] = part->lpVtbl->Release(part));
+    BALANCED(answers[1] = part->lpVtbl->QueryInterface(part, &iid_second, (void **) &second));
+    BALANCED(answers[2] = part->lpVtbl->QueryInterface(part, &iid_direct3d, (void **) &again));
+    BALANCED(answers[3] = part->lpVtbl->Initialize(part, &iid_direct3d));
+    BALANCED(answers[4] = part->lpVtbl->EnumDevices(part, GARBAGE, NULL));
+    BALANCED(answers[5] = part->lpVtbl->FindDevice(part, GARBAGE, GARBAGE));
+    BALANCED(answers[6] = part->lpVtbl->EnumDevices(part, NULL, NULL));
+    if (second == NULL || again != part || second->lpVtbl->Release(second) != 0 ||
+        again->lpVtbl->Release(again) != 2) {
+        return 0;
+    }
+    BALANCED(holds[2] = part->lpVtbl->Release(part));
+    return holds[0] == 3 && holds[1] == 2 && holds[2] == 1 && answers[1] == DD_OK &&
+           answers[2] == DD_OK && answers[3] == DDERR_ALREADYINITIALIZED && answers[4] == DD_OK &&
+           answers[5] == DDERR_NOTFOUND && answers[6] == DDERR_INVALIDPARAMS;
+}
+
+/*
  * Each interface counts its own holds; the object outlives its first
  * interface while the second is held, and goes with the last.
  */
@@ -229,6 +264,9 @@ void mainCRTStartup(void)
         BALANCED(initialized = first->lpVtbl->Initialize(first, NULL));
         if (interfaces(first)) {
             checks |= APP_DDRAW_OBJECT_INTERFACES;
+        }
+        if (direct3d(first)) {
+            checks |= APP_DDRAW_OBJECT_DIRECT3D;
         }
         if (first->lpVtbl->Release(first) == 0) {
             checks |= APP_DDRAW_OBJECT_RELEASED;

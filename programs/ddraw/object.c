@@ -13,7 +13,8 @@
  * (ADR-481). Each interface is held and counted apart, as DirectX hands out
  * one per table of methods, made at the first QueryInterface for it; the
  * object lives while any is held. A later table, IDirectDraw4's, is one more
- * interface over the same bodies. PROVISIONAL until Q106DDRW's counts.
+ * interface over the same bodies. PROVISIONAL until Q106DDRW's counts. Its
+ * Direct3D part is direct3d.c's, held with the first interface.
  */
 
 #include "directdraw.h"
@@ -21,6 +22,7 @@
 static const GUID iid_unknown = DDRAW_IID_IUNKNOWN;
 static const GUID iid_first = DDRAW_IID_IDIRECTDRAW;
 static const GUID iid_second = DDRAW_IID_IDIRECTDRAW2;
+static const GUID iid_direct3d = DDRAW_IID_IDIRECT3D;
 
 static DirectDrawObject *objects;
 
@@ -92,6 +94,8 @@ IDirectDraw *directdraw_object_create(DWORD created_as)
     }
     object->first.object = object;
     object->second.object = object;
+    object->direct3d.vtable = &direct3d_methods;
+    object->direct3d.object = object;
     object->created_as = created_as;
     hold(&object->first);
     object->next = objects;
@@ -130,10 +134,15 @@ static HRESULT WINAPI query_interface(IDirectDraw *self, REFIID riid, void **ppv
         answer = &held->object->first;
     } else if (directdraw_same_guid(riid, &iid_second)) {
         answer = &held->object->second;
+    } else if (directdraw_same_guid(riid, &iid_direct3d)) {
+        answer = &held->object->first;
+        *ppvObj = &held->object->direct3d;
     }
     if (answer != NULL) {
         hold(answer);
-        *ppvObj = answer;
+        if (*ppvObj == NULL) {
+            *ppvObj = answer;
+        }
     }
     LeaveCriticalSection(&directdraw_lock);
     return answer != NULL ? DD_OK : E_NOINTERFACE;
