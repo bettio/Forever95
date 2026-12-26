@@ -1206,11 +1206,12 @@ static uint32_t undo(const GuiCall *call, uint32_t hwnd)
 /* The program's text, read into the kernel before it replaces the selection. */
 static char replacement[MEMO_TEXT_BYTES];
 
-static uint32_t on_replace_selection(const GuiCall *call, uint32_t hwnd, uint32_t can_undo,
-                                     uint32_t lparam)
+uint32_t user32_edit_program_text(uint32_t lparam, const char **text_out)
 {
     const char *source = (const char *) (uintptr_t) lparam;
     uint32_t length = 0;
+
+    *text_out = replacement;
 
     if (source != NULL) {
         user_access_result_t copied = process_user_string(replacement, sizeof(replacement), source);
@@ -1222,7 +1223,17 @@ static uint32_t on_replace_selection(const GuiCall *call, uint32_t hwnd, uint32_
             length = sizeof(replacement) - 1;
         }
     }
-    replace_selection(call, hwnd, replacement, length,
+
+    return length;
+}
+
+static uint32_t on_replace_selection(const GuiCall *call, uint32_t hwnd, uint32_t can_undo,
+                                     uint32_t lparam)
+{
+    const char *text;
+    uint32_t length = user32_edit_program_text(lparam, &text);
+
+    replace_selection(call, hwnd, text, length,
                       can_undo != 0 ? GuiTextUndoRecord : GuiTextUndoNone);
 
     /* The SDK calls it void; Windows 95's box answered 1 (Q22MEMO replacesel). */

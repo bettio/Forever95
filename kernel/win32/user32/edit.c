@@ -537,17 +537,10 @@ static void cut(const GuiCall *call, uint32_t hwnd)
     }
 }
 
-/* The clipboard's first line in place of the selection, as much of it as fits. */
-static void paste(const GuiCall *call, uint32_t hwnd)
+/* A text's first line in place of the selection, as much of it as fits; false when nothing changed.
+ */
+static bool put_in(GuiWindow *window, const char *bytes, uint32_t length)
 {
-    GuiWindow *window = user32_window(hwnd);
-    uint32_t length;
-    const char *bytes = user32_clipboard_text(call, &length);
-
-    if (window == NULL || user32_edit_read_only(window) || bytes == NULL || length == 0) {
-        return;
-    }
-
     bool any = delete_range(window, 0, 0);
     uint32_t count = 0;
 
@@ -571,9 +564,40 @@ static void paste(const GuiCall *call, uint32_t hwnd)
         window->edit_anchor = window->edit_caret;
         any = true;
     }
-    if (any) {
+
+    return any;
+}
+
+static void paste(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+    uint32_t length;
+    const char *bytes = user32_clipboard_text(call, &length);
+
+    if (window != NULL && !user32_edit_read_only(window) && bytes != NULL && length != 0 &&
+        put_in(window, bytes, length)) {
         changed(call, hwnd);
     }
+}
+
+/*
+ * EM_REPLACESEL: the program's text goes in as a pasted one does, into a
+ * read-only box too, as one change, and can be taken back only when the
+ * program says so. The answer is the multi-line box's (PROVISIONAL).
+ */
+static uint32_t on_replace_selection(const GuiCall *call, uint32_t hwnd, bool can_undo,
+                                     uint32_t lparam)
+{
+    GuiWindow *window = user32_window(hwnd);
+    const char *bytes;
+    uint32_t length = user32_edit_program_text(lparam, &bytes);
+
+    if (window != NULL && put_in(window, bytes, length)) {
+        window->edit_can_undo = window->edit_can_undo && can_undo;
+        changed(call, hwnd);
+    }
+
+    return 1;
 }
 
 static uint32_t on_char(const GuiCall *call, uint32_t hwnd, uint32_t character)
@@ -1424,6 +1448,8 @@ uint32_t user32_edit_procedure(const GuiCall *call, uint32_t hwnd, uint32_t mess
     case WM_PASTE:
         paste(call, hwnd);
         return 1;
+    case EM_REPLACESEL:
+        return on_replace_selection(call, hwnd, wparam != 0, lparam);
     case EM_UNDO:
     case WM_UNDO:
         return undo(call, hwnd);

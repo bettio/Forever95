@@ -2043,6 +2043,7 @@
 #define APP_GUI_EDIT_SELECT_AT_THE_EDGES 0x0100
 #define APP_GUI_EDIT_SELECT_UP_DOWN 0x0200
 #define APP_GUI_EDIT_SELECT_UP_DOWN_SHIFT 0x0400
+#define APP_GUI_EDIT_SELECT_BY_PROGRAM 0x0800
 
 /* gui.edit_scroll, one bit per check the program of boxes that scroll sideways makes. */
 #define APP_GUI_EDIT_SCROLL_PASTE 0x0001

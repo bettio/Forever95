@@ -17,8 +17,9 @@
  * Then the arrows alone in that text, from a caret at either end of what is
  * selected: each goes one character from the caret and drops the selection,
  * as Windows 95 has it (Q100ESEL), and only drops it at the text's edges.
- * Down does as Right (Q115READ) and Up as Left, with Shift too. It reports
- * through its exit status (ADR-029).
+ * Down does as Right (Q115READ) and Up as Left, with Shift too. At the end
+ * the program replaces what is selected itself. It reports through its exit
+ * status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -92,6 +93,12 @@ __declspec(dllimport) int __stdcall GetTextExtentPoint32A(void *hdc, const char 
 #define WM_LBUTTONUP 0x0202
 #define MK_LBUTTON 0x0001
 #define KEYEVENTF_KEYUP 0x0002UL
+#define WM_COMMAND 0x0111
+#define EN_CHANGE 0x0300
+#define EM_REPLACESEL 0x00C2
+#define EM_LIMITTEXT 0x00C5
+#define EM_CANUNDO 0x00C6
+#define EM_UNDO 0x00C7
 #define VK_SHIFT 0x10
 #define VK_END 0x23
 #define VK_HOME 0x24
@@ -100,9 +107,16 @@ __declspec(dllimport) int __stdcall GetTextExtentPoint32A(void *hdc, const char 
 #define VK_RIGHT 0x27
 #define VK_DOWN 0x28
 
+/* How often the box said that its text changed. */
+static int changes;
+
 static long __stdcall parent_proc(void *hwnd, unsigned int message, unsigned int wparam,
                                   long lparam)
 {
+    if (message == WM_COMMAND && (wparam >> 16) == EN_CHANGE) {
+        changes++;
+    }
+
     return DefWindowProcA(hwnd, message, wparam, lparam);
 }
 
@@ -192,6 +206,51 @@ static int double_click_in(void *edit, const char *before)
     return 1;
 }
 
+static int text_is(void *edit, const char *expected)
+{
+    char text[32];
+    int index = 0;
+
+    if (GetWindowTextA(edit, text, sizeof(text)) == 0) {
+        return 0;
+    }
+    while (text[index] != 0 && text[index] == expected[index]) {
+        index++;
+    }
+
+    return text[index] == expected[index];
+}
+
+/*
+ * The selection replaced by the program: one change, with the caret after the
+ * new text, taken back only when the program said that it could be, and as
+ * much of the text as the box may hold.
+ */
+static int replaced(void *edit)
+{
+    int before;
+
+    (void) SendMessageA(edit, WM_SETTEXT, 0, (long) "one two three");
+    (void) SendMessageA(edit, EM_SETSEL, 4, 7);
+    before = changes;
+    (void) SendMessageA(edit, EM_REPLACESEL, 0, (long) "2");
+    if (changes != before + 1 || !text_is(edit, "one 2 three") || !selected(edit, 5, 5) ||
+        SendMessageA(edit, EM_CANUNDO, 0, 0) != 0) {
+        return 0;
+    }
+    (void) SendMessageA(edit, EM_SETSEL, 4, 5);
+    (void) SendMessageA(edit, EM_REPLACESEL, 1, (long) "second");
+    if (!text_is(edit, "one second three") || SendMessageA(edit, EM_UNDO, 0, 0) == 0 ||
+        !text_is(edit, "one 2 three")) {
+        return 0;
+    }
+    (void) SendMessageA(edit, EM_LIMITTEXT, 13, 0);
+    (void) SendMessageA(edit, EM_SETSEL, 11, 11);
+    (void) SendMessageA(edit, EM_REPLACESEL, 0, (long) "abc");
+
+    return text_is(edit, "one 2 threeab") && selected(edit, 13, 13);
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class = {0};
@@ -266,6 +325,9 @@ void mainCRTStartup(void)
         if (selected(edit, 2, 4)) {
             checks |= APP_GUI_EDIT_SELECT_UP_DOWN_SHIFT;
         }
+    }
+    if (replaced(edit)) {
+        checks |= APP_GUI_EDIT_SELECT_BY_PROGRAM;
     }
 
     ExitProcess(APP_CHECKS_STATUS(checks));

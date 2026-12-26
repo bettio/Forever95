@@ -1511,6 +1511,15 @@ int32_t user32_edit_caret_width(const GfxFace *face);
 bool user32_edit_read_only(const GuiWindow *window);
 
 /**
+ * @brief EM_REPLACESEL's text, copied from the program, for an EDIT of either
+ *        kind: as much of it as a box could take
+ *
+ * @param[out] text_out Receives where it is until the next such call
+ * @return Its length, 0 for one that cannot be read
+ */
+uint32_t user32_edit_program_text(uint32_t lparam, const char **text_out);
+
+/**
  * @brief EM_SETREADONLY, for an EDIT of either kind: the style given or taken
  *        away, and the box owed a paint in the colours that go with it
  *

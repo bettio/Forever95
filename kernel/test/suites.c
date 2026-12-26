@@ -13248,6 +13248,7 @@ static const StatusCheck gui_edit_select_checks[] = {
     {"gui_edit_select_at_the_edges", APP_GUI_EDIT_SELECT_AT_THE_EDGES},
     {"gui_edit_select_up_down", APP_GUI_EDIT_SELECT_UP_DOWN},
     {"gui_edit_select_up_down_shift", APP_GUI_EDIT_SELECT_UP_DOWN_SHIFT},
+    {"gui_edit_select_by_program", APP_GUI_EDIT_SELECT_BY_PROGRAM},
 };
 
 #define GUI_EDIT_SELECT_CHECKS_LEN                                                                 \

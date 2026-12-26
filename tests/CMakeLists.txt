@@ -21171,6 +21171,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_edit_select_at_the_edges PASS"
             "CHECK: gui_edit_select_up_down PASS"
             "CHECK: gui_edit_select_up_down_shift PASS"
+            "CHECK: gui_edit_select_by_program PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT
