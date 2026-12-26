@@ -245,6 +245,9 @@ void gfx_icon_overlay(GfxIconImage *picture, const GfxIconImage *over);
 /* DrawIconEx's DI_MASK and DI_IMAGE. */
 #define GFX_ICON_DRAW_MASK 0x0001U
 #define GFX_ICON_DRAW_IMAGE 0x0002U
+/* The picture turned round on one axis, as a DC's mapping may have it. */
+#define GFX_ICON_DRAW_MIRRORED 0x0100U
+#define GFX_ICON_DRAW_FLIPPED 0x0200U
 
 /**
  * @brief DrawIconEx's drawing, width by height at x, y

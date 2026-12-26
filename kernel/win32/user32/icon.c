@@ -1425,10 +1425,23 @@ void user32_dc_draw_icon(GuiDc *dc, RECT area, const GfxIconImage *image, uint32
     user32_dc_end(dc, &visible, area);
 }
 
+/* A side's device units, @p at becoming the first of them: one below 0 ends at @p at. */
+static uint32_t icon_side(int32_t *at, int32_t extent)
+{
+    if (extent < 0) {
+        *at += extent + 1;
+        return 0U - (uint32_t) extent;
+    }
+
+    return (uint32_t) extent;
+}
+
 /*
  * DrawIconEx (Q37ICON draw): the mask ANDed and the image XORed, or either
  * alone copied (DI_MASK, DI_IMAGE), nothing for neither; at the picture's
  * own size for 0, SM_CXICON's with DI_DEFAULTSIZE, stretched to any other.
+ * Whichever it is goes through the DC's mapping, which may turn the picture
+ * round (Q119MDR icon).
  * A flicker-free brush fills the icon's box first, as drawing it offscreen
  * and copying it does. FALSE when nothing is drawn (PROVISIONAL, Wine's: the
  * probe did not read the answer).
@@ -1457,12 +1470,20 @@ static BOOL draw_icon(const GuiCall *call, DWORD hdc, LONG x, LONG y, DWORD icon
     }
     int32_t left = gui_dc_screen_x(dc, x);
     int32_t top = gui_dc_screen_y(dc, y);
-    RECT area = {left, top, left + (int32_t) width, top + (int32_t) height};
+    int32_t across = gui_dc_device_width(dc, x, (int32_t) width);
+    int32_t down = gui_dc_device_height(dc, y, (int32_t) height);
     uint32_t parts_drawn = (flags & DI_MASK) != 0 ? GFX_ICON_DRAW_MASK : 0U;
 
     if ((flags & DI_IMAGE) != 0) {
         parts_drawn |= GFX_ICON_DRAW_IMAGE;
     }
+    parts_drawn |= across < 0 ? GFX_ICON_DRAW_MIRRORED : 0U;
+    parts_drawn |= down < 0 ? GFX_ICON_DRAW_FLIPPED : 0U;
+    width = icon_side(&left, across);
+    height = icon_side(&top, down);
+
+    RECT area = {left, top, left + (int32_t) width, top + (int32_t) height};
+
     user32_dc_draw_icon(dc, area, image, parts_drawn, grounded ? &ground : NULL);
 
     return TRUE;

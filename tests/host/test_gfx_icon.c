@@ -887,27 +887,37 @@ static GfxColor defined_icon(const IconDrawing *drawing, const GfxIconImage *ima
 {
     int64_t column = (int64_t) x - drawing->x;
     int64_t row = (int64_t) y - drawing->y;
+    uint32_t parts = drawing->parts & DRAW_BOTH;
     uint32_t first[2];
     uint32_t count[2];
 
     if (column < 0 || row < 0 || column >= drawing->width || row >= drawing->height ||
         x < drawing->clip.left || x >= drawing->clip.right || y < drawing->clip.top ||
-        y >= drawing->clip.bottom || drawing->parts == 0) {
+        y >= drawing->clip.bottom || parts == 0) {
         return before;
     }
+
+    /* The brush under the picture is not turned with it. */
+    int64_t down = (drawing->parts & GFX_ICON_DRAW_FLIPPED) != 0 ? drawing->height - 1U - row : row;
+
     gfx_stretch_span((uint32_t) column, drawing->width, image->width, false, &first[0], &count[0]);
-    gfx_stretch_span((uint32_t) row, drawing->height, image->height, true, &first[1], &count[1]);
+    gfx_stretch_span((uint32_t) down, drawing->height, image->height, true, &first[1], &count[1]);
 
     uint32_t from_x = first[0] + count[0] - 1U;
     uint32_t from_y = first[1] + count[1] - 1U;
+
+    if ((drawing->parts & GFX_ICON_DRAW_MIRRORED) != 0) {
+        from_x = image->width - 1U - from_x;
+    }
+
     GfxColor through = gfx_icon_masked(image, from_x, from_y) ? GFX_RGB(255, 255, 255) : 0;
     GfxColor over = gfx_icon_xor(image, from_x, from_y);
     GfxColor ground = drawing->ground != NULL
                           ? gfx_brush_at(drawing->ground, (int32_t) column, (int32_t) row)
                           : before;
-    GfxColor result = drawing->parts == DRAW_BOTH            ? (ground & through) ^ over
-                      : drawing->parts == GFX_ICON_DRAW_MASK ? through
-                                                             : over;
+    GfxColor result = parts == DRAW_BOTH            ? (ground & through) ^ over
+                      : parts == GFX_ICON_DRAW_MASK ? through
+                                                    : over;
 
     return drawing->mono ? gfx_mono_of(result) : result;
 }
@@ -945,6 +955,8 @@ static void random_drawing(IconDrawing *drawing, const GfxIconImage *image, GfxB
                              SCENE_WIDTH + 10 - (int32_t) scene_random(60),
                              SCENE_HEIGHT + 4 - (int32_t) scene_random(8));
     drawing->parts = scene_random(4) == 0 ? scene_random(4) : DRAW_BOTH;
+    drawing->parts |= scene_random(4) == 0 ? GFX_ICON_DRAW_MIRRORED : 0U;
+    drawing->parts |= scene_random(4) == 0 ? GFX_ICON_DRAW_FLIPPED : 0U;
     drawing->ground = scene_random(3) == 0 ? brush : NULL;
     drawing->mono = scene_random(4) == 0;
 }
@@ -978,10 +990,10 @@ static bool icon_as_defined(const IconDrawing *drawing, const GfxIconImage *imag
 }
 
 /*
- * Pictures of any size, drawn at their own or another anywhere on surfaces
- * of three layouts: each pixel by its definition, whatever way gfx_icon_draw
- * takes to it. And one as wide and high as a program can ask for, of which
- * only what is on the surface may cost anything.
+ * Pictures of any size, drawn at their own or another, turned round or not,
+ * anywhere on surfaces of three layouts: each pixel by its definition,
+ * whatever way gfx_icon_draw takes to it. And one as wide and high as a program can ask for, of
+ * which only what is on the surface may cost anything.
  */
 static void test_any_icon(void)
 {

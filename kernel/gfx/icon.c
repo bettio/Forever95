@@ -529,7 +529,10 @@ void gfx_icon_draw(GfxSurface *surface, const GfxRect *clip, int32_t x, int32_t 
 
         while (count < STRIP_COLUMNS && left + (int32_t) count < limit.right &&
                first + count < width) {
-            columns[count] = kept(first + count, width, image->width, false);
+            uint32_t column = kept(first + count, width, image->width, false);
+
+            columns[count] =
+                (parts & GFX_ICON_DRAW_MIRRORED) != 0 ? image->width - 1U - column : column;
             count++;
         }
         for (int32_t at_y = limit.top; count != 0 && at_y < limit.bottom; at_y++) {
@@ -541,8 +544,11 @@ void gfx_icon_draw(GfxSurface *surface, const GfxRect *clip, int32_t x, int32_t 
             if (row >= height) {
                 break;
             }
-            strip_row(image, parts, columns, count, kept(row, height, image->height, true), through,
-                      over);
+
+            uint32_t down = (parts & GFX_ICON_DRAW_FLIPPED) != 0 ? height - 1U - row : row;
+
+            strip_row(image, parts, columns, count, kept(down, height, image->height, true),
+                      through, over);
             for (uint32_t i = 0; i < count; i++) {
                 GfxColor under = to[i];
 
