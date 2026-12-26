@@ -186,6 +186,16 @@ void gfx_draw_arc(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxPoi
                   GfxPoint end, const GfxShapeStyle *style);
 
 /**
+ * @brief Pie: gfx_draw_arc's part of the outline, a line from the box's
+ *        centre to each end of it, and the brush in what they close in
+ *
+ * The centre is a pixel, the upper left one of the middle where that is two
+ * or four. Both lines have both their ends (Q119GDI quarter, thin, same).
+ */
+void gfx_draw_pie(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxPoint start,
+                  GfxPoint end, const GfxShapeStyle *style);
+
+/**
  * @brief The upper left corner of an ellipse or of a box with round corners,
  *        row by row from the top; the other three are its mirrors
  *

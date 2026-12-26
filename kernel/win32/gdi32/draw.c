@@ -23,7 +23,8 @@ typedef enum
     ShapeRoundRect,
     ShapePolygon,
     ShapePolyline,
-    ShapeArc
+    ShapeArc,
+    ShapePie
 } shape_kind_t;
 
 typedef struct Shape
@@ -144,6 +145,10 @@ static void draw(const GuiDc *dc, const Shape *shape)
                 break;
             case ShapeArc:
                 gfx_draw_arc(surface, &limit, shape->box, shape->points[0], shape->points[1],
+                             &shape->style);
+                break;
+            case ShapePie:
+                gfx_draw_pie(surface, &limit, shape->box, shape->points[0], shape->points[1],
                              &shape->style);
                 break;
             }
@@ -679,8 +684,8 @@ BOOL WINAPI g32_ExtFloodFill(DWORD hdc, LONG nXStart, LONG nYStart, DWORD crColo
     return filled;
 }
 
-BOOL WINAPI g32_Arc(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect, LONG nBottomRect,
-                    LONG nXStartArc, LONG nYStartArc, LONG nXEndArc, LONG nYEndArc)
+/* Arc's and Pie's: the part of an ellipse between two radials, the DC's way round. */
+static BOOL draw_radial_shape(DWORD hdc, uint32_t kind, RECT rect, POINT start, POINT end)
 {
     GuiCall call;
     BOOL drawn = FALSE;
@@ -690,13 +695,13 @@ BOOL WINAPI g32_Arc(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect, L
     GuiDc *dc = gdi32_own_dc(&call, hdc);
 
     if (dc != NULL && !dc->information) {
-        GfxPoint start = {gui_dc_screen_x(dc, nXStartArc), gui_dc_screen_y(dc, nYStartArc)};
-        GfxPoint end = {gui_dc_screen_x(dc, nXEndArc), gui_dc_screen_y(dc, nYEndArc)};
+        GfxPoint from = {gui_dc_screen_x(dc, start.x), gui_dc_screen_y(dc, start.y)};
+        GfxPoint to = {gui_dc_screen_x(dc, end.x), gui_dc_screen_y(dc, end.y)};
         bool clockwise = dc->arc_direction == GUI_AD_CLOCKWISE;
-        GfxPoint radials[2] = {clockwise ? end : start, clockwise ? start : end};
-        Shape shape = {ShapeArc,
-                       gfx_rect(gui_dc_screen_x(dc, nLeftRect), gui_dc_screen_y(dc, nTopRect),
-                                gui_dc_screen_x(dc, nRightRect), gui_dc_screen_y(dc, nBottomRect)),
+        GfxPoint radials[2] = {clockwise ? to : from, clockwise ? from : to};
+        Shape shape = {kind,
+                       gfx_rect(gui_dc_screen_x(dc, rect.left), gui_dc_screen_y(dc, rect.top),
+                                gui_dc_screen_x(dc, rect.right), gui_dc_screen_y(dc, rect.bottom)),
                        style_of(dc), radials, 2};
 
         draw(dc, &shape);
@@ -706,6 +711,21 @@ BOOL WINAPI g32_Arc(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect, L
     gui_gateway_leave(&call);
 
     return drawn;
+}
+
+BOOL WINAPI g32_Arc(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect, LONG nBottomRect,
+                    LONG nXStartArc, LONG nYStartArc, LONG nXEndArc, LONG nYEndArc)
+{
+    return draw_radial_shape(hdc, ShapeArc, (RECT) {nLeftRect, nTopRect, nRightRect, nBottomRect},
+                             (POINT) {nXStartArc, nYStartArc}, (POINT) {nXEndArc, nYEndArc});
+}
+
+/* The position stays where it is, and an empty box answers TRUE too (Q119GDI pie). */
+BOOL WINAPI g32_Pie(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect, LONG nBottomRect,
+                    LONG nXRadial1, LONG nYRadial1, LONG nXRadial2, LONG nYRadial2)
+{
+    return draw_radial_shape(hdc, ShapePie, (RECT) {nLeftRect, nTopRect, nRightRect, nBottomRect},
+                             (POINT) {nXRadial1, nYRadial1}, (POINT) {nXRadial2, nYRadial2});
 }
 
 /*

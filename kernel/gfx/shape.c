@@ -743,6 +743,15 @@ static uint32_t outline_place(bool right, bool upper, int32_t row, int32_t colum
     return quarter << PLACE_QUARTER_BITS | along;
 }
 
+/* A pixel of an ellipse's outline: its quarter, and where it stands from the box's corner there. */
+typedef struct OutlinePixel
+{
+    bool right;
+    bool upper;
+    int32_t row;
+    int32_t column;
+} OutlinePixel;
+
 /*
  * The pixel of an ellipse's outline that a radial meets: in the first row
  * from the top or the bottom whose end the radial does not pass outside of,
@@ -752,7 +761,7 @@ static uint32_t outline_place(bool right, bool upper, int32_t row, int32_t colum
  * but three of the 31 measured ones, which are a pixel off; no rule that
  * holds those three too has been found.
  */
-static uint32_t radial_place(GfxRect box, GfxPoint point)
+static OutlinePixel radial_pixel(GfxRect box, GfxPoint point)
 {
     int32_t width_span = box.right - box.left - 1;
     int32_t height_span = box.bottom - box.top - 1;
@@ -784,7 +793,18 @@ static uint32_t radial_place(GfxRect box, GfxPoint point)
         column++;
     }
 
-    return outline_place(right, upper, row, column);
+    return (OutlinePixel) {right, upper, row, column};
+}
+
+static uint32_t place_of(OutlinePixel pixel)
+{
+    return outline_place(pixel.right, pixel.upper, pixel.row, pixel.column);
+}
+
+static GfxPoint point_of(GfxRect box, OutlinePixel pixel)
+{
+    return (GfxPoint) {pixel.right ? box.right - 1 - pixel.column : box.left + pixel.column,
+                       pixel.upper ? box.top + pixel.row : box.bottom - 1 - pixel.row};
 }
 
 typedef struct Arc
@@ -827,35 +847,288 @@ static void draw_arc_pixels(GfxSurface *surface, const GfxRect *clip, GfxRect bo
     }
 }
 
-void gfx_draw_arc(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxPoint start,
-                  GfxPoint end, const GfxShapeStyle *style)
+/* From one radial's pixel, which is in, to the other's, which is not; the whole outline for one. */
+static Arc arc_between(OutlinePixel start, OutlinePixel end)
 {
-    GfxRect box = normalised(rect);
-
-    if (!drawable(box) || style->pen_width == 0) {
-        return;
-    }
-
-    int32_t width = box.right - box.left;
-    int32_t height = box.bottom - box.top;
-
-    if (width < 2 || height < 2) {
-        return;
-    }
-
-    Arc arc = {radial_place(box, start), PLACE_MASK + 1U};
-    uint32_t stop = radial_place(box, end);
-    GfxCorner corner;
+    Arc arc = {place_of(start), PLACE_MASK + 1U};
+    uint32_t stop = place_of(end);
 
     if (stop != arc.start) {
         arc.length = (stop - arc.start) & PLACE_MASK;
     }
 
+    return arc;
+}
+
+static void draw_arc(GfxSurface *surface, const GfxRect *clip, GfxRect box, const Arc *arc,
+                     const GfxShapeStyle *style)
+{
+    int32_t width = box.right - box.left;
+    int32_t height = box.bottom - box.top;
+    GfxCorner corner;
+
     gfx_corner_begin(&corner, width, height, width, height);
     for (int32_t row = 0; 2 * row < height; row++) {
         gfx_corner_next(&corner);
         for (int32_t column = corner.first; column <= corner.last; column++) {
-            draw_arc_pixels(surface, clip, box, &arc, row, column, style);
+            draw_arc_pixels(surface, clip, box, arc, row, column, style);
+        }
+    }
+}
+
+/* Whether a box has an outline that an arc can be part of. */
+static bool has_outline(GfxRect box)
+{
+    return drawable(box) && box.right - box.left >= 2 && box.bottom - box.top >= 2;
+}
+
+void gfx_draw_arc(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxPoint start,
+                  GfxPoint end, const GfxShapeStyle *style)
+{
+    GfxRect box = normalised(rect);
+
+    if (!has_outline(box) || style->pen_width == 0) {
+        return;
+    }
+
+    Arc arc = arc_between(radial_pixel(box, start), radial_pixel(box, end));
+
+    draw_arc(surface, clip, box, &arc, style);
+}
+
+/*
+ * The pixels of a line in one row, as gfx_draw_line sets them but with both
+ * ends in, or none. Its rows come in order, so each side of the row is found
+ * by halving.
+ */
+static Span line_in_row(GfxPoint from, GfxPoint to, int32_t y)
+{
+    int32_t length = (int32_t) gfx_line_length(from.x, from.y, to.x, to.y);
+    bool down = to.y >= from.y;
+    int32_t bounds[2];
+    GfxPoint at;
+
+    if (down ? y < from.y || y > to.y : y > from.y || y < to.y) {
+        return (Span) {0, -1};
+    }
+    /* The first pixel in the row, and the first past it. */
+    for (int32_t past = 0; past < 2; past++) {
+        int32_t low = 0;
+        int32_t high = length + 1;
+
+        while (low < high) {
+            int32_t middle = low + (high - low) / 2;
+
+            gfx_line_point(from.x, from.y, to.x, to.y, (uint32_t) middle, &at.x, &at.y);
+            if ((down ? at.y - y : y - at.y) >= past) {
+                high = middle;
+            } else {
+                low = middle + 1;
+            }
+        }
+        bounds[past] = low;
+    }
+
+    Span span;
+
+    gfx_line_point(from.x, from.y, to.x, to.y, (uint32_t) bounds[0], &span.left, &at.y);
+    gfx_line_point(from.x, from.y, to.x, to.y, (uint32_t) bounds[1] - 1U, &span.right, &at.y);
+    if (span.left > span.right) {
+        span = (Span) {span.right, span.left};
+    }
+
+    return span;
+}
+
+/* A slice: its box, the two pixels of the outline it is cut to, and the arc between them. */
+typedef struct Slice
+{
+    GfxRect box;
+    GfxPoint centre;
+    GfxPoint from;
+    GfxPoint to;
+    Arc arc;
+} Slice;
+
+/* A slice in one row, between the ellipse's two sides. */
+typedef struct SliceRow
+{
+    /* From one side's outermost pixel to the other's, and what is between the sides. */
+    Span whole;
+    Span inside;
+    /* Whether the arc has a side's outermost pixel, and its innermost: left, right. */
+    bool outer[2];
+    bool inner[2];
+    /* The radial lines, the left one first, and the last column of either. */
+    Span lines[2];
+    int32_t end;
+    bool has_line;
+    /* What lies between the two lines is the slice's, not the gap's. */
+    bool between;
+} SliceRow;
+
+static SliceRow slice_row(const Slice *slice, const GfxCorner *corner, int32_t row, bool upper)
+{
+    const GfxRect *box = &slice->box;
+    int32_t y = upper ? box->top + row : box->bottom - 1 - row;
+    Span from = line_in_row(slice->centre, slice->from, y);
+    Span to = line_in_row(slice->centre, slice->to, y);
+    bool has_from = from.left <= from.right;
+    bool has_to = to.left <= to.right;
+    SliceRow out = {
+        .whole = {box->left + corner->first, box->right - 1 - corner->first},
+        .inside = {box->left + corner->last + 1, box->right - 2 - corner->last},
+        .lines = {has_from ? from : to, has_to ? to : from},
+        .has_line = has_from || has_to,
+        /* Counterclockwise from the first line: below the centre that is to its right. */
+        .between = y > slice->centre.y};
+
+    if (out.lines[1].left < out.lines[0].left) {
+        Span first = out.lines[1];
+
+        out.lines[1] = out.lines[0];
+        out.lines[0] = first;
+        out.between = !out.between;
+    }
+    out.end = out.lines[1].right > out.lines[0].right ? out.lines[1].right : out.lines[0].right;
+    for (uint32_t side = 0; side < 2U; side++) {
+        out.outer[side] = on_arc(&slice->arc, outline_place(side != 0, upper, row, corner->first));
+        out.inner[side] = on_arc(&slice->arc, outline_place(side != 0, upper, row, corner->last));
+    }
+
+    return out;
+}
+
+/*
+ * What a slice's outline closes in: up to three pieces, between the
+ * ellipse's sides and the radial lines. Those at the sides are the slice's
+ * where the arc is.
+ */
+static void brush_slice_row(GfxSurface *surface, const GfxRect *clip, int32_t y,
+                            const SliceRow *row, const GfxShapeStyle *style)
+{
+    int32_t left = row->inside.left;
+    int32_t right = row->inside.right;
+
+    if (!row->has_line) {
+        if (row->inner[0]) {
+            brush_run(surface, clip, left, right, y, style);
+        }
+        return;
+    }
+    if (row->inner[0]) {
+        brush_run(surface, clip, left, row->lines[0].left - 1, y, style);
+    }
+    if (row->between) {
+        brush_run(surface, clip, row->lines[0].right + 1, row->lines[1].left - 1, y, style);
+    }
+    if (row->inner[1]) {
+        brush_run(surface, clip, row->end + 1 > left ? row->end + 1 : left, right, y, style);
+    }
+}
+
+/*
+ * With no pen the outline is the brush's too, but for the last pixel of each
+ * run, as in every shape that is only filled (PROVISIONAL: one slice was
+ * measured, Q119GDI nopen).
+ */
+static void fill_slice_row(GfxSurface *surface, const GfxRect *clip, int32_t y, const SliceRow *row,
+                           const GfxShapeStyle *style)
+{
+    int32_t start = row->outer[0] ? row->whole.left : row->lines[0].left;
+    int32_t stop = row->has_line ? row->end : row->whole.right;
+
+    if (!row->has_line && !row->outer[0]) {
+        return;
+    }
+    if (row->has_line && !row->between && row->lines[0].right + 1 < row->lines[1].left) {
+        brush_run(surface, clip, start, row->lines[0].right - 1, y, style);
+        start = row->lines[1].left;
+    }
+    if (row->has_line && row->outer[1]) {
+        stop = row->whole.right;
+    }
+    brush_run(surface, clip, start, stop - 1, y, style);
+}
+
+/* The lowest row of a slice, which one that is only filled leaves out. */
+static int32_t lowest_row(const Slice *slice)
+{
+    int32_t lowest = slice->from.y > slice->to.y ? slice->from.y : slice->to.y;
+
+    if (on_arc(&slice->arc, 3U << PLACE_QUARTER_BITS)) {
+        return slice->box.bottom - 1;
+    }
+
+    return lowest > slice->centre.y ? lowest : slice->centre.y;
+}
+
+static void brush_slice(GfxSurface *surface, const GfxRect *clip, const Slice *slice,
+                        const GfxShapeStyle *style)
+{
+    int32_t width = slice->box.right - slice->box.left;
+    int32_t height = slice->box.bottom - slice->box.top;
+    int32_t lowest = lowest_row(slice);
+    GfxCorner corner;
+
+    gfx_corner_begin(&corner, width, height, width, height);
+    for (int32_t row = 0; 2 * row < height; row++) {
+        gfx_corner_next(&corner);
+        /* The middle row, where there is one, is the upper half's. */
+        for (uint32_t half = 0; half < (2 * row == height - 1 ? 1U : 2U); half++) {
+            bool upper = half == 0;
+            int32_t y = upper ? slice->box.top + row : slice->box.bottom - 1 - row;
+            SliceRow pieces = slice_row(slice, &corner, row, upper);
+
+            if (style->pen_width != 0) {
+                brush_slice_row(surface, clip, y, &pieces, style);
+            } else if (y < lowest) {
+                fill_slice_row(surface, clip, y, &pieces, style);
+            }
+        }
+    }
+}
+
+/* Half of a sum, rounded down where a division would round toward 0. */
+static int32_t half_down(int32_t sum)
+{
+    return sum >= 0 ? sum / 2 : -((1 - sum) / 2);
+}
+
+void gfx_draw_pie(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxPoint start,
+                  GfxPoint end, const GfxShapeStyle *style)
+{
+    GfxRect box = normalised(rect);
+
+    if (!has_outline(box)) {
+        return;
+    }
+
+    OutlinePixel first = radial_pixel(box, start);
+    OutlinePixel last = radial_pixel(box, end);
+    Slice slice = {box,
+                   {half_down(box.left + box.right - 1), half_down(box.top + box.bottom - 1)},
+                   point_of(box, first),
+                   point_of(box, last),
+                   arc_between(first, last)};
+
+    if (style->has_brush) {
+        brush_slice(surface, clip, &slice, style);
+    }
+    if (style->pen_width == 0) {
+        return;
+    }
+    draw_arc(surface, clip, box, &slice.arc, style);
+    for (uint32_t side = 0; side < 2U; side++) {
+        GfxPoint to = side == 0 ? slice.from : slice.to;
+
+        if (style->pen_width == 1) {
+            gfx_draw_line(surface, clip, slice.centre.x, slice.centre.y, to.x, to.y, style->pen,
+                          style->mix);
+            put_run(surface, clip, to.x, to.x, to.y, style->pen, style->mix);
+        } else {
+            gfx_draw_wide_line(surface, clip, slice.centre.x, slice.centre.y, to.x, to.y,
+                               style->pen_width, style->pen, style->mix);
         }
     }
 }

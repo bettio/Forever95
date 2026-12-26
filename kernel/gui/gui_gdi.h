@@ -164,6 +164,9 @@ typedef struct GuiGdiBitmapInfo
     uint32_t section_colors;
     /* A BI_BITFIELDS section's masks (a gfx_fields_t), GfxFieldsNone for BI_RGB. */
     uint32_t section_fields;
+    /* What its program says of its size, in no unit GDI knows: SetBitmapDimensionEx's. */
+    int16_t dimension_width;
+    int16_t dimension_height;
 } GuiGdiBitmapInfo;
 
 /*

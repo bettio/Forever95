@@ -208,7 +208,10 @@ extern "C" {
     X(CreateRoundRectRgn, 24, 166)                                                                 \
     X(DeviceCapabilitiesExA, 24, 178)                                                              \
     X(GetTextFaceW, 12, 310)                                                                       \
-    X(GetTextMetricsW, 8, 312)
+    X(GetTextMetricsW, 8, 312)                                                                     \
+    X(Pie, 36, 334)                                                                                \
+    X(GetBitmapDimensionEx, 8, 222)                                                                \
+    X(SetBitmapDimensionEx, 16, 373)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

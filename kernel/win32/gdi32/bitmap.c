@@ -1308,6 +1308,48 @@ DWORD WINAPI g32_CreateBitmap(LONG nWidth, LONG nHeight, DWORD cPlanes, DWORD cB
     return made;
 }
 
+/* A bitmap's dimension given in @p old_out, and @p set, unless that is NULL, in its place. */
+static BOOL bitmap_dimension(DWORD bitmap, const SIZE *set, SIZE *old_out)
+{
+    GuiCall call;
+    BOOL found = FALSE;
+    SIZE old = {0, 0};
+
+    gui_gateway_enter(&call, GuiOpGdiObject);
+
+    GuiGdiObject *object = gui_gdi_get(&user32_desktop()->gdi, bitmap);
+
+    if (object != NULL && object->kind == GuiGdiBitmap) {
+        old = (SIZE) {object->bitmap.dimension_width, object->bitmap.dimension_height};
+        if (set != NULL) {
+            object->bitmap.dimension_width = (int16_t) set->cx;
+            object->bitmap.dimension_height = (int16_t) set->cy;
+        }
+        found = old_out == NULL || process_copy_out(old_out, &old, sizeof(old));
+    }
+
+    gui_gateway_leave(&call);
+
+    return found;
+}
+
+/*
+ * 0 by 0 until it is set. A handle of no bitmap leaves the SIZE as it was, where
+ * Windows 95 writes into it (Q119GDI dim).
+ */
+BOOL WINAPI g32_GetBitmapDimensionEx(DWORD hBitmap, SIZE *lpDimension)
+{
+    return lpDimension != NULL ? bitmap_dimension(hBitmap, NULL, lpDimension) : FALSE;
+}
+
+/* Kept in 16 bits, as Windows 95's GDI keeps everything (Q119GDI dim large). */
+BOOL WINAPI g32_SetBitmapDimensionEx(DWORD hBitmap, LONG nWidth, LONG nHeight, SIZE *lpSize)
+{
+    SIZE set = {nWidth, nHeight};
+
+    return bitmap_dimension(hBitmap, &set, lpSize);
+}
+
 /* The program's bmWidthBytes is how its bits are laid out (Q34BMP indirect). */
 DWORD WINAPI g32_CreateBitmapIndirect(const BITMAP *lpbm)
 {

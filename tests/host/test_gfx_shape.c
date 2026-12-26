@@ -692,6 +692,7 @@ static void test_rows_in_sight(void)
                     gfx_draw_ellipse(&surface, NULL, box, &style);
                 } else {
                     gfx_draw_arc(&surface, NULL, box, right, left, &style);
+                    gfx_draw_pie(&surface, NULL, box, left, right, &style);
                 }
                 for (int32_t index = 0; index < CLIENT_WIDTH * CLIENT_HEIGHT; index++) {
                     int32_t y = index / CLIENT_WIDTH;
@@ -703,12 +704,111 @@ static void test_rows_in_sight(void)
                     gfx_draw_ellipse(&surface, &strip, box, &style);
                 } else {
                     gfx_draw_arc(&surface, &strip, box, right, left, &style);
+                    gfx_draw_pie(&surface, &strip, box, left, right, &style);
                 }
                 differing += rows_differing(CLIENT_WIDTH, CLIENT_HEIGHT);
             }
         }
     }
     host_expect_u32("rows of a figure that a clip changes", differing, 0);
+}
+
+/* What a flood from the surface's edges reaches without crossing black: what no outline closes in.
+ */
+static void flood_from_outside(uint8_t *reached, int32_t width, int32_t height)
+{
+    bool grew = true;
+
+    memset(reached, 0, (size_t) (width * height));
+    while (grew) {
+        grew = false;
+        for (int32_t index = 0; index < width * height; index++) {
+            int32_t x = index % width;
+            int32_t y = index / width;
+
+            if (reached[index] != 0 ||
+                gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) == BLACK) {
+                continue;
+            }
+            if (x == 0 || y == 0 || x == width - 1 || y == height - 1 || reached[index - 1] != 0 ||
+                reached[index + 1] != 0 || reached[index - width] != 0 ||
+                reached[index + width] != 0) {
+                reached[index] = 1;
+                grew = true;
+            }
+        }
+    }
+}
+
+/*
+ * Slices of many boxes between twelve directions: the brush never gets past
+ * the outline, and every pixel that is well inside of the slice, or well
+ * outside of it, is what the plane's geometry has it be.
+ */
+static void test_pies(void)
+{
+    enum
+    {
+        SIDE = 44,
+        WAYS = 12
+    };
+    /* A twelfth of a turn apart, none along an axis, in thousandths. */
+    static const int32_t ways[WAYS][2] = {{994, 110},   {806, 592},  {402, 916},   {-110, 994},
+                                          {-592, 806},  {-916, 402}, {-994, -110}, {-806, -592},
+                                          {-402, -916}, {110, -994}, {592, -806},  {916, -402}};
+    static uint8_t reached[SIDE * SIDE];
+    const GfxShapeStyle style = {1, BLACK, true, GFX_RGB(0xC0, 0xC0, 0xC0), 13, NULL, false};
+    uint32_t leaks = 0;
+    uint32_t wrong = 0;
+    uint32_t judged = 0;
+
+    for (uint32_t trial = 0; trial < 7U * 6U * WAYS * WAYS; trial++) {
+        int32_t width = 9 + 5 * (int32_t) (trial / (6U * WAYS * WAYS));
+        int32_t height = 8 + 6 * (int32_t) (trial / (WAYS * WAYS) % 6U);
+        uint32_t from = trial / WAYS % WAYS;
+        uint32_t turn = trial % WAYS + 1U;
+        const int32_t *first = ways[from];
+        const int32_t *last = ways[(from + turn) % WAYS];
+        GfxRect box = gfx_rect(2, 3, 2 + width, 3 + height);
+        double middle_x = (box.left + box.right - 1) / 2.0;
+        double middle_y = (box.top + box.bottom - 1) / 2.0;
+        double margin = 4.0 / (width < height ? width : height);
+
+        clear(SIDE, SIDE);
+        gfx_draw_pie(
+            &surface, NULL, box,
+            (GfxPoint) {(int32_t) middle_x + 5 * first[0], (int32_t) middle_y - 5 * first[1]},
+            (GfxPoint) {(int32_t) middle_x + 5 * last[0], (int32_t) middle_y - 5 * last[1]},
+            &style);
+        flood_from_outside(reached, SIDE, SIDE);
+        for (int32_t index = 0; index < SIDE * SIDE; index++) {
+            double dx = index % SIDE - middle_x;
+            double dy = middle_y - index / SIDE;
+            double across = 2 * dx / width;
+            double down = 2 * dy / height;
+            double square = across * across + down * down;
+            /* How far to the slice's side of each radial's line, in pixels. */
+            double past_first = (dy * first[0] - dx * first[1]) / 1000;
+            double before_last = (dx * last[1] - dy * last[0]) / 1000;
+            bool near_line = turn != WAYS && ((past_first > -1.6 && past_first < 1.6) ||
+                                              (before_last > -1.6 && before_last < 1.6));
+            bool inside = turn == WAYS || (turn <= WAYS / 2 ? past_first > 0 && before_last > 0
+                                                            : past_first > 0 || before_last > 0);
+            GfxColor color =
+                gfx_surface_read(&surface, (uint32_t) (index % SIDE), (uint32_t) (index / SIDE));
+
+            leaks += reached[index] != 0 && color == style.brush ? 1U : 0U;
+            if (color == BLACK || near_line ||
+                (square > (1 - margin) * (1 - margin) && square < (1 + margin) * (1 + margin))) {
+                continue;
+            }
+            judged++;
+            wrong += (color == style.brush) != (inside && square < 1) ? 1U : 0U;
+        }
+    }
+    host_expect_u32("no brush outside of a slice's outline", leaks, 0);
+    host_expect_u32("a slice where the plane has it", wrong, 0);
+    host_expect("with enough to judge by", judged > 1000000U);
 }
 
 /*
@@ -1353,6 +1453,7 @@ void test_gfx_shape(void)
     test_wide_box();
     test_largest_ellipse();
     test_rows_in_sight();
+    test_pies();
     test_mixes();
     test_xor_twice();
     test_written_once();

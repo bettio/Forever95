@@ -345,7 +345,10 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(CreateRoundRectRgn)                                                                          \
     X(DeviceCapabilitiesExA)                                                                       \
     X(GetTextFaceW)                                                                                \
-    X(GetTextMetricsW)
+    X(GetTextMetricsW)                                                                             \
+    X(Pie)                                                                                         \
+    X(GetBitmapDimensionEx)                                                                        \
+    X(SetBitmapDimensionEx)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -357,6 +360,10 @@ BOOL WINAPI g32_LineDDA(LONG nXStart, LONG nYStart, LONG nXEnd, LONG nYEnd, DWOR
 BOOL WINAPI g32_Polygon(DWORD hdc, const POINT *lpPoints, LONG nCount);
 BOOL WINAPI g32_Arc(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect, LONG nBottomRect,
                     LONG nXStartArc, LONG nYStartArc, LONG nXEndArc, LONG nYEndArc);
+BOOL WINAPI g32_Pie(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect, LONG nBottomRect,
+                    LONG nXRadial1, LONG nYRadial1, LONG nXRadial2, LONG nYRadial2);
+BOOL WINAPI g32_GetBitmapDimensionEx(DWORD hBitmap, SIZE *lpDimension);
+BOOL WINAPI g32_SetBitmapDimensionEx(DWORD hBitmap, LONG nWidth, LONG nHeight, SIZE *lpSize);
 BOOL WINAPI g32_SetObjectOwner(DWORD hObject, DWORD hOwner);
 
 DWORD WINAPI g32_CreateICA(const char *lpszDriver, const char *lpszDevice, const char *lpszOutput,

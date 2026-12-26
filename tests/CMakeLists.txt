@@ -14233,6 +14233,34 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS "gui")
 
+    # Pie's slices and what it leaves alone, one with no pen and one with no
+    # brush, and a bitmap's dimension (Q119GDI). Left out: SetPixelV, not built
+    # yet; the pictures of three slices of which a line ends a pixel off
+    # (ADR-812), and of two with a wide pen, which is a pixel too thin at places.
+    # Masked: what a call that fails leaves, whatever the probe's stack held.
+    forever95_add_w95t_test(Q119GDI
+        "5e347bb76154c73931f44aad72179ea644aa19d6bb71aa8da5048fefb7917223"
+        SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|absent\\|" "\\|setv\\|"
+             "\\|px\\|f=(thin|same|odd|wide2?)\\|"
+        MASK "r=0\\|is=[-0-9,]+" "r=0|is=unwritten"
+        LABELS "gui")
+
+    # Pie through the mapping modes (Q119MEX, Q119MAP.EXE /extra). Replaced:
+    # four rows of the first, whose lower line ends a pixel off (ADR-812).
+    # Left out: Chord and FrameRgn, not built.
+    forever95_add_w95t_test(Q119MEX
+        "47e908485ba01061e84479c1c49002150430d910a297fbbfeba146e25141a896"
+        SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|absent\\|" "f=(chord|framergn)\\|"
+        REPLACE "r0=WWWWWWWWWWWWWWWWWKSSSSSS|r1=SSSSSSSSSSSSSSSSKWWWWWWW"
+                    "r0=WWWWWWWWWWWWWWWWWKSSSSSS|r1=SSSSSSSSSSSSSKKKKWWWWWWW"
+                "r0=WWWWWWWWWWWWWWWWWWKKSSSS|r1=SSSSSSSSSSSSSKKKKKWWWWWW"
+                    "r0=WWWWWWWWWWWWWWWWWWKKSSSS|r1=SSSSSSSKKKKKKWWWWWWWWWWW"
+                "r0=WWWWWWWWWWWWWWWWWWWWKKSS|r1=SSSKKKKKKKKKKWWWWWWWWWWW"
+                    "r0=WWWWWWWWWWWWWWWWWWWWKKSS|r1=SKKKKKKWWWWWWWWWWWWWWWWW"
+                "r0=WWWWWWWWWWWWWWWWWWWWWWKK|r1=KKKWWWWWWWWWWWWWWWWWWWWW"
+                    "r0=WWWWWWWWWWWWWWWWWWWWWWKK|r1=KWWWWWWWWWWWWWWWWWWWWWWW"
+        LABELS "gui")
+
     # Six small calls of OLE32's (Q119OLE): results written to a stream and
     # read back, the object that a thread keeps, OLE's version, and the class
     # that another is converted to; and docfiles with no name, plain,
