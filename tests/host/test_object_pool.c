@@ -6,6 +6,8 @@
 
 #include "host_test.h"
 
+#include <stdlib.h>
+
 #include "object_pool.h"
 
 #define CAPACITY 4U
@@ -252,6 +254,336 @@ static void test_alloc_at(void)
                 object_pool_alloc_at(&pool, last, TYPE_A, OWNER_1) == NULL);
 }
 
+/* Two parts past the arrays, the second cut short: room for 4 + 3 + 2. */
+#define PART 3U
+#define PARTS 2U
+#define MOST (CAPACITY + PART + 2U)
+
+static ObjectPoolPart parts[PARTS];
+
+/* Memory for the parts, counted, and refused when a test says so. */
+typedef struct
+{
+    uint32_t held;
+    uint32_t asked;
+    bool refuses;
+} Room;
+
+static Room room;
+
+static void *room_for(void *old, size_t old_bytes, size_t bytes, size_t *size_out, void *context)
+{
+    Room *asked = context;
+
+    if (bytes == 0) {
+        host_expect("given back whole",
+                    old_bytes == PART * (sizeof(Object) + sizeof(ObjectPoolSlot)) + 100U);
+        free(old);
+        asked->held--;
+        return NULL;
+    }
+    asked->asked++;
+    if (asked->refuses) {
+        return NULL;
+    }
+    asked->held++;
+    /* More than was asked for, as whole frames are. */
+    *size_out = bytes + 100U;
+
+    return calloc(1, *size_out);
+}
+
+static void reset_growing(void)
+{
+    reset();
+    room = (Room) {0, 0, false};
+    for (uint32_t i = 0; i < PARTS; i++) {
+        parts[i] = (ObjectPoolPart) {NULL, 0, 0, 0};
+    }
+    object_pool_grow_by(&pool, parts, PART, MOST, room_for, &room);
+}
+
+static uint32_t taken(Object **found, ObjectPoolRef *refs, uint32_t count)
+{
+    uint32_t made = 0;
+
+    while (made < count) {
+        Object *object = object_pool_alloc(&pool, TYPE_A, OWNER_1, &refs[made]);
+
+        if (object == NULL) {
+            break;
+        }
+        host_expect("zeroed", object->value == 0 && object->more == 0);
+        object->value = 100U + refs[made].index;
+        object->more = ~object->value;
+        found[made++] = object;
+    }
+
+    return made;
+}
+
+/* Memory only once the arrays are full, a part at a time, and nothing moves. */
+static void test_grows(void)
+{
+    ObjectPoolRef refs[MOST + 1U];
+    Object *found[MOST + 1U];
+
+    reset_growing();
+    host_expect_u32("the arrays' own", taken(found, refs, CAPACITY), CAPACITY);
+    host_expect_u32("  ask for nothing", room.asked, 0);
+    host_expect_u32("then as many as there can be", taken(&found[CAPACITY], &refs[CAPACITY], MOST),
+                    MOST - CAPACITY);
+    host_expect_u32("  in two parts", room.held, 2);
+    host_expect_u32("  asked for once each", room.asked, 2);
+    host_expect_u32("all live", object_pool_live(&pool), MOST);
+    host_expect_u32("the high water", object_pool_high_water(&pool), MOST);
+
+    for (uint32_t i = 0; i < MOST; i++) {
+        host_expect_u32("in order", refs[i].index, i);
+        host_expect("found where it was made",
+                    object_pool_find(&pool, refs[i], TYPE_A, OWNER_1) == found[i]);
+        host_expect("with what was put there",
+                    found[i]->value == 100U + i && found[i]->more == ~(100U + i));
+    }
+
+    ObjectPoolRef outside = {MOST, 0};
+
+    host_expect("not past the end",
+                object_pool_find(&pool, outside, OBJECT_POOL_ANY, OBJECT_POOL_ANY) == NULL);
+}
+
+/*
+ * A part goes back when its last object goes, but for the part that emptied
+ * last, which stays while anything is live; and a name given before then
+ * finds nothing after the part has memory again.
+ */
+static void test_parts_given_back(void)
+{
+    ObjectPoolRef refs[MOST];
+    ObjectPoolRef again[MOST];
+    Object *found[MOST];
+
+    reset_growing();
+    (void) taken(found, refs, CAPACITY + PART);
+    for (uint32_t i = 0; i < PART; i++) {
+        host_expect("freed", object_pool_free(&pool, refs[CAPACITY + i]));
+    }
+    host_expect_u32("the part that emptied last stays", room.held, 1);
+    (void) taken(found, again, PART);
+    host_expect("  its slots at their next names",
+                again[0].index == CAPACITY && again[0].generation == 1);
+    host_expect_u32("  no memory asked for", room.asked, 1);
+
+    (void) taken(found, &again[PART], 2);
+    host_expect_u32("a second part", room.held, 2);
+    for (uint32_t i = 0; i < PART; i++) {
+        (void) object_pool_free(&pool, again[i]);
+    }
+    host_expect_u32("the first is the one kept", room.held, 2);
+    (void) object_pool_free(&pool, again[PART]);
+    host_expect_u32("one of the second gone changes nothing", room.held, 2);
+    (void) object_pool_free(&pool, again[PART + 1U]);
+    host_expect_u32("then the second is kept and the first goes", room.held, 1);
+    host_expect("  its slots off the free list with it",
+                taken(found, again, 2) == 2 && again[0].index == CAPACITY + PART &&
+                    again[1].index == CAPACITY + PART + 1U);
+
+    ObjectPoolRef back[PART];
+
+    host_expect_u32("the first has memory again", taken(found, back, PART), PART);
+    host_expect_u32("  a part more", room.held, 2);
+    host_expect("  past every name it gave", back[0].index == CAPACITY && back[0].generation == 2);
+    for (uint32_t i = 0; i < PART; i++) {
+        host_expect("  the first names find nothing",
+                    object_pool_find(&pool, refs[CAPACITY + i], OBJECT_POOL_ANY, OBJECT_POOL_ANY) ==
+                        NULL);
+    }
+
+    host_expect_u32("an owner's end leaves none",
+                    object_pool_release_owner(&pool, OWNER_1, NULL, NULL), MOST);
+    host_expect_u32("  no memory held", room.held, 0);
+    host_expect("nothing found in a part without memory",
+                object_pool_find(&pool, back[0], OBJECT_POOL_ANY, OBJECT_POOL_ANY) == NULL);
+    host_expect("  nor taken there by name",
+                object_pool_alloc_at(&pool, (ObjectPoolRef) {CAPACITY, 9}, TYPE_A, OWNER_1) ==
+                    NULL);
+    host_expect_u32("and the arrays serve as before", taken(found, refs, CAPACITY), CAPACITY);
+    host_expect_u32("  no memory held", room.held, 0);
+}
+
+/* The last object of all takes the part kept with it, whichever is freed last. */
+static void test_last_object(void)
+{
+    ObjectPoolRef refs[CAPACITY + 1U];
+    Object *found[CAPACITY + 1U];
+
+    reset_growing();
+    (void) taken(found, refs, CAPACITY + 1U);
+    (void) object_pool_free(&pool, refs[CAPACITY]);
+    host_expect_u32("kept while others live", room.held, 1);
+    for (uint32_t i = 0; i < CAPACITY; i++) {
+        (void) object_pool_free(&pool, refs[i]);
+    }
+    host_expect_u32("gone with the last", room.held, 0);
+}
+
+static void test_no_memory(void)
+{
+    ObjectPoolRef refs[CAPACITY];
+    ObjectPoolRef extra;
+    Object *found[CAPACITY];
+
+    reset_growing();
+    (void) taken(found, refs, CAPACITY);
+    room.refuses = true;
+    host_expect("no memory, no object", object_pool_alloc(&pool, TYPE_A, OWNER_1, &extra) == NULL);
+    host_expect_u32("  and nothing counted", object_pool_live(&pool), CAPACITY);
+    host_expect("a freed slot still comes back",
+                object_pool_free(&pool, refs[1]) &&
+                    object_pool_alloc(&pool, TYPE_A, OWNER_1, &extra) != NULL && extra.index == 1);
+    room.refuses = false;
+    host_expect("with memory again it grows",
+                object_pool_alloc(&pool, TYPE_A, OWNER_1, &extra) != NULL &&
+                    extra.index == CAPACITY);
+    (void) object_pool_release_owner(&pool, OWNER_1, NULL, NULL);
+}
+
+/* A part whose names are used up is passed over, as a retired slot is. */
+static void test_part_retired(void)
+{
+    ObjectPoolRef refs[CAPACITY + PART];
+    ObjectPoolRef extra;
+    Object *found[CAPACITY + PART];
+
+    reset_growing();
+    /* Stand in for 65535 reuses of the first part's slots. */
+    parts[0].generation = OBJECT_POOL_GENERATION_MAX;
+    (void) taken(found, refs, CAPACITY + 1U);
+    host_expect_u32("the last names of the first part", refs[CAPACITY].generation,
+                    OBJECT_POOL_GENERATION_MAX);
+    (void) object_pool_release_owner(&pool, OWNER_1, NULL, NULL);
+    host_expect_u32("  given back", room.held, 0);
+
+    (void) taken(found, refs, CAPACITY);
+    host_expect("the second part comes instead",
+                object_pool_alloc(&pool, TYPE_A, OWNER_1, &extra) != NULL &&
+                    extra.index == CAPACITY + PART && extra.generation == 0);
+    (void) object_pool_release_owner(&pool, OWNER_1, NULL, NULL);
+}
+
+/* A process's objects go wherever they are; a part another's object is in stays. */
+static void test_release_across_parts(void)
+{
+    ObjectPoolRef refs[MOST];
+    ObjectPoolRef other = {0, 0};
+    Object *found[MOST];
+
+    reset_growing();
+    (void) taken(found, refs, CAPACITY + PART - 1U);
+
+    Object *kept = object_pool_alloc(&pool, TYPE_B, OWNER_2, &other);
+
+    kept->value = 5;
+    (void) taken(found, refs, 2);
+    released_sum = 0;
+    host_expect_u32("eight released",
+                    object_pool_release_owner(&pool, OWNER_1, count_release, NULL), MOST - 1U);
+    host_expect_u32("each seen once", released_sum,
+                    100U * (MOST - 1U) + (MOST - 1U) * MOST / 2U - other.index);
+    host_expect_u32("the other's part stays", room.held, 1);
+    host_expect("  and its object where it was",
+                object_pool_find(&pool, other, TYPE_B, OWNER_2) == kept && kept->value == 5);
+    host_expect("  freed, it takes the part with it",
+                object_pool_free(&pool, other) && room.held == 0);
+}
+
+/* Every live object once, or those of a type, parts with no memory passed over. */
+static void test_next(void)
+{
+    ObjectPoolRef refs[MOST];
+    Object *found[MOST];
+    uint32_t cursor = 0;
+
+    reset_growing();
+    host_expect("none in an empty pool", object_pool_next(&pool, OBJECT_POOL_ANY, &cursor) == NULL);
+
+    (void) taken(found, refs, MOST);
+    for (uint32_t i = CAPACITY; i < CAPACITY + PART; i++) {
+        (void) object_pool_free(&pool, refs[i]);
+    }
+    (void) object_pool_free(&pool, refs[1]);
+    host_expect_u32("the end of an owner of nothing",
+                    object_pool_release_owner(&pool, OWNER_2, NULL, NULL), 0);
+    host_expect_u32("  gives the first part back, before the second", room.held, 1);
+    cursor = 0;
+
+    uint32_t seen = 0;
+    const Object *object;
+
+    while ((object = object_pool_next(&pool, OBJECT_POOL_ANY, &cursor)) != NULL) {
+        seen = seen * 10U + (object->value - 100U);
+    }
+    host_expect_u32("each once, in order", seen, 2378U);
+
+    ObjectPoolRef other;
+    Object *typed = object_pool_alloc(&pool, TYPE_B, OWNER_1, &other);
+
+    cursor = 0;
+    host_expect("one of a type", object_pool_next(&pool, TYPE_B, &cursor) == typed);
+    host_expect("  and no other", object_pool_next(&pool, TYPE_B, &cursor) == NULL);
+    (void) object_pool_release_owner(&pool, OWNER_1, NULL, NULL);
+}
+
+/* What a walk finds with a part that is not the pool's, all its slots in use, at a number. */
+static uint32_t walked_with_a_trap(uint32_t number)
+{
+    static struct
+    {
+        Object objects[PART];
+        ObjectPoolSlot slots[PART];
+    } trap;
+    uint32_t cursor = 0;
+    uint32_t seen = 0;
+
+    for (uint32_t i = 0; i < PART; i++) {
+        trap.slots[i] = (ObjectPoolSlot) {TYPE_A, OWNER_1, 0, 0, true, false};
+    }
+    parts[number].storage = (uint8_t *) &trap;
+    while (object_pool_next(&pool, OBJECT_POOL_ANY, &cursor) != NULL) {
+        seen++;
+    }
+    parts[number].storage = NULL;
+
+    return seen;
+}
+
+/* However many parts there could be, a walk looks at none past the last with memory. */
+static void test_walk_ends(void)
+{
+    ObjectPoolRef refs[MOST];
+    Object *found[MOST];
+
+    reset_growing();
+    host_expect_u32("no part is looked at before there is one", walked_with_a_trap(0), 0);
+    (void) taken(found, refs, CAPACITY + 1U);
+    host_expect_u32("  nor one past the first", walked_with_a_trap(1), CAPACITY + 1U);
+
+    (void) taken(&found[CAPACITY + 1U], &refs[CAPACITY + 1U], PARTS * PART);
+    for (uint32_t i = MOST; i-- > CAPACITY;) {
+        (void) object_pool_free(&pool, refs[i]);
+    }
+    host_expect_u32("  nor the second, once it has gone back", walked_with_a_trap(1), CAPACITY);
+
+    reset_growing();
+    (void) taken(found, refs, MOST);
+    for (uint32_t i = CAPACITY; i < MOST; i++) {
+        (void) object_pool_free(&pool, refs[i]);
+    }
+    host_expect_u32("the last part outlives the first", room.held, 1);
+    (void) object_pool_release_owner(&pool, OWNER_1, NULL, NULL);
+    host_expect_u32("  and with both gone, neither is looked at", walked_with_a_trap(0), 0);
+}
+
 void test_object_pool(void)
 {
     test_alloc_find_free();
@@ -260,4 +592,12 @@ void test_object_pool(void)
     test_fifo_reuse();
     test_retirement();
     test_release_owner();
+    test_grows();
+    test_parts_given_back();
+    test_last_object();
+    test_no_memory();
+    test_part_retired();
+    test_release_across_parts();
+    test_next();
+    test_walk_ends();
 }

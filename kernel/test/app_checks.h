@@ -4378,4 +4378,11 @@
 #define APP_GUI_LIST_HEIGHTS_VARIABLE 0x0002
 #define APP_GUI_LIST_HEIGHTS_WANTED 0x0004
 
+/* gui.many_dcs: hundreds of DCs at once, and of the states SaveDC keeps. */
+#define APP_GUI_MANY_DCS_MEMORY 0x0001
+#define APP_GUI_MANY_DCS_WINDOW 0x0002
+#define APP_GUI_MANY_DCS_SELECT 0x0004
+#define APP_GUI_MANY_DCS_LEVELS 0x0008
+#define APP_GUI_MANY_DCS_DELETED 0x0010
+
 #endif /* _APP_CHECKS_H_ */

@@ -71,8 +71,8 @@ typedef struct
 #define WM_NCPAINT 0x0085U
 #define RDW_INVALIDATE 0x0001U
 #define RDW_FRAME 0x0400U
-/* More than the system has. */
-#define MANY_DCS 256
+/* More than there can be. */
+#define MANY_DCS 16384
 
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
@@ -278,7 +278,7 @@ static int frame_after(void)
  */
 static int without_a_dc(int erase)
 {
-    void *taken[MANY_DCS];
+    static void *taken[MANY_DCS];
     int count = 0;
     int owed;
     RECT box;

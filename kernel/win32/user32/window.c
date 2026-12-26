@@ -6,6 +6,7 @@
 
 #include "user32.h"
 
+#include "frames.h"
 #include "gdi32.h"
 #include "gdi32_internal.h"
 #include "global_memory.h"
@@ -60,6 +61,8 @@
 static User32Desktop *desktop;
 static GuiMenuStore menu_store;
 static char *text_store;
+/* Where the desktop's tables that grow take their memory. */
+static PhysAllocator *frames;
 static bool desktop_ready;
 
 void *user32_take_zeroed(PhysAllocator *allocator, size_t size)
@@ -80,6 +83,7 @@ void *user32_take_zeroed(PhysAllocator *allocator, size_t size)
 
 bool user32_desktop_boot(PhysAllocator *allocator)
 {
+    frames = allocator;
     desktop = user32_take_zeroed(allocator, sizeof(*desktop));
     menu_store.slots = user32_take_zeroed(allocator, GUI_MENU_STORE_SLOTS_SIZE);
     menu_store.storage = user32_take_zeroed(allocator, GUI_MENU_STORE_STORAGE_SIZE);
@@ -107,6 +111,7 @@ User32Desktop *user32_desktop(void)
         gui_windows_init(&desktop->windows);
         gui_window_texts_give(&desktop->windows, text_store, GUI_TEXT_STORE_SIZE);
         gui_dcs_init(&desktop->dcs);
+        gui_dcs_grow_by(&desktop->dcs, frame_table_room, frames);
         gui_dcs_set_dropped(&desktop->dcs, user32_dc_dropped, NULL);
         gui_gdi_init(&desktop->gdi);
         gui_resources_init(&desktop->resources);

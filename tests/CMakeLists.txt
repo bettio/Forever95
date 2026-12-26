@@ -14299,6 +14299,15 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|mouse\\|"
         LABELS gui)
 
+    # Thousands of DCs at once, and more than a hundred states saved in one
+    # (Q119DCS, ADR-810). Masked: how many Windows 95 saves before it refuses,
+    # 151 there; there is no end to them here.
+    forever95_add_w95t_test(Q119DCS
+        "5e347bb76154c73931f44aad72179ea644aa19d6bb71aa8da5048fefb7917223"
+        SKIP "\\|mouse\\|"
+        MASK "\\|levels\\|n=[0-9]+" "|levels|n=*"
+        LABELS gui)
+
     # A dialog box ended inside a message, posted or sent by another thread:
     # DialogBox returns at once. Whether the sender has its answer by the time
     # the line is written is a race; user.box_answered holds that it gets it.
@@ -20987,6 +20996,36 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_list_heights_plain PASS"
             "CHECK: gui_list_heights_variable PASS"
             "CHECK: gui_list_heights_wanted PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
+    # Hundreds of DCs at once, and of the states SaveDC keeps (ADR-810), many
+    # of them left for the program's end to take back.
+    forever95_build_pe_fixture(
+        NAME app_gui_many_dcs
+        SOURCE app_gui_many_dcs.c
+        DEF kernel32_listbox_tabs.def
+        LIBRARIES user32_many_dcs.def gdi32_many_dcs.def
+        PROFILE minimal
+        OUT_VARIABLE gui_many_dcs_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.many_dcs
+        ALSO_CPU 486
+        APP "${gui_many_dcs_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.many_dcs"
+            "CHECK: gui_many_dcs_memory PASS"
+            "CHECK: gui_many_dcs_window PASS"
+            "CHECK: gui_many_dcs_select PASS"
+            "CHECK: gui_many_dcs_levels PASS"
+            "CHECK: gui_many_dcs_deleted PASS"
+            "CHECK: thread_frames PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

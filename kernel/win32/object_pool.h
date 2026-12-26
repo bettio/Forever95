@@ -16,11 +16,15 @@ extern "C" {
 #include <stdint.h>
 
 /*
- * A fixed number of objects of one size, each slot tagged with a type, an
- * owner and a generation (ADR-066). It is for kernel objects that a program
- * names by handle: handles now, windows, classes and DCs later. The caller
- * owns the storage, so a pool costs nothing beyond its arrays, and a capacity
- * fixed at build time is one that cannot leak.
+ * Objects of one size, each slot tagged with a type, an owner and a
+ * generation (ADR-066). It is for kernel objects that a program names by
+ * handle. The caller owns the arrays a pool starts with, and one that is
+ * never told to grow holds what fits in them.
+ *
+ * A pool told to grow (object_pool_grow_by) takes memory for more objects, a
+ * part at a time, once every slot it has is taken, and gives a part back
+ * when its last object goes (ADR-810). An object never moves, so a pointer
+ * to one is good for as long as the object is.
  *
  * An object is named by its slot and the slot's generation. Freeing it bumps
  * the generation, so a name taken before the free never finds what the slot
@@ -53,12 +57,46 @@ typedef struct
     bool retired;
 } ObjectPoolSlot;
 
+/**
+ * @brief Where a pool's parts come from (frame_table_room)
+ *
+ * Gives zeroed storage of at least @p bytes where @p old is NULL; with
+ * @p bytes 0 it gives the @p old_bytes at @p old back.
+ *
+ * @param[out] size_out Receives the storage's own size, which may be more
+ * @return The storage, or NULL when there is none
+ */
+typedef void *(*object_pool_room_fn)(void *old, size_t old_bytes, size_t bytes, size_t *size_out,
+                                     void *context);
+
+/* A run of objects past the pool's own arrays, with memory only while it is needed. */
+typedef struct
+{
+    /* The objects, whose size is a multiple of 4, and their slots after them; NULL for none. */
+    uint8_t *storage;
+    size_t size;
+    uint32_t live;
+    /* What its slots start at when it has memory again: past every name they had. */
+    uint32_t generation;
+} ObjectPoolPart;
+
 typedef struct
 {
     ObjectPoolSlot *slots;
     uint8_t *storage;
     size_t object_size;
+    /* How many objects the two arrays above hold; the parts' come after them. */
+    uint32_t first;
+    /* One past the last index an object can have. */
     uint32_t capacity;
+    /* One past the last index that has memory: a walk goes no further. */
+    uint32_t memory_end;
+    ObjectPoolPart *parts;
+    uint32_t part_objects;
+    /* An empty part that keeps its memory, for an object that comes and goes; or none. */
+    uint32_t spare;
+    object_pool_room_fn room;
+    void *room_context;
     uint32_t free_head;
     uint32_t free_tail;
     uint32_t live;
@@ -76,6 +114,18 @@ void object_pool_init(ObjectPool *pool, ObjectPoolSlot *slots, void *storage, si
                       uint32_t capacity);
 
 /**
+ * @brief Let a pool go past the arrays it was given
+ *
+ * @param parts One per @p part_objects objects from the arrays' end up to
+ *              @p capacity, zeroed
+ * @param part_objects How many objects a part holds
+ * @param capacity The most objects there can be, those of the arrays included
+ * @param room Gives a part its memory and takes it back
+ */
+void object_pool_grow_by(ObjectPool *pool, ObjectPoolPart *parts, uint32_t part_objects,
+                         uint32_t capacity, object_pool_room_fn room, void *room_context);
+
+/**
  * @brief Take the slot that has been free longest
  *
  * The object's bytes are zeroed.
@@ -83,7 +133,8 @@ void object_pool_init(ObjectPool *pool, ObjectPoolSlot *slots, void *storage, si
  * @param type What the object is, never OBJECT_POOL_ANY
  * @param owner Who holds it, never OBJECT_POOL_ANY
  * @param[out] ref_out Its name
- * @return The object, or NULL when every slot is taken or retired
+ * @return The object, or NULL when every slot is taken or retired and the
+ *         pool cannot grow
  */
 void *object_pool_alloc(ObjectPool *pool, uint32_t type, uint32_t owner, ObjectPoolRef *ref_out);
 
@@ -99,7 +150,7 @@ void *object_pool_alloc(ObjectPool *pool, uint32_t type, uint32_t owner, ObjectP
  * @param type What the object is, never OBJECT_POOL_ANY
  * @param owner Who holds it, never OBJECT_POOL_ANY
  * @return The object, zeroed, or NULL when the slot is out of range, taken,
- *         retired, or already past the name's generation
+ *         retired, without memory, or already past the name's generation
  */
 void *object_pool_alloc_at(ObjectPool *pool, ObjectPoolRef ref, uint32_t type, uint32_t owner);
 
@@ -113,6 +164,13 @@ void *object_pool_alloc_at(ObjectPool *pool, ObjectPoolRef ref, uint32_t type, u
  *         wrong type or owner
  */
 void *object_pool_find(const ObjectPool *pool, ObjectPoolRef ref, uint32_t type, uint32_t owner);
+
+/**
+ * @brief The next live object of a type, from a cursor that starts at 0
+ *
+ * @return The object, or NULL after the last
+ */
+void *object_pool_next(const ObjectPool *pool, uint32_t type, uint32_t *cursor);
 
 /**
  * @brief Give an object's slot back, and end every name it had

@@ -24,11 +24,15 @@ extern "C" {
  * (ADR-669), and its handle is shaped like an HWND but starts at 0x400 and is
  * tagged 1 (gui_window.h), so the two can never be taken for each other
  * (documents/02 §6.2, ADR-074).
+ *
+ * The table grows with what programs ask for (ADR-810): a program may keep a
+ * DC for each of a hundred controls. What bounds it is the handles' range,
+ * past the 4096 that a program got on Windows 95 without coming to an end
+ * (Q119DCS).
  */
-#define GUI_DC_CAPACITY 32U
-
-/* States SaveDC keeps, for every DC together (PROVISIONAL: past them SaveDC answers 0). */
-#define GUI_DC_SAVED_CAPACITY 64U
+#define GUI_DC_MOST 0x3F00U
+/* The DCs there is always room for. */
+#define GUI_DC_FIRST 32U
 
 /* SetROP2's mixes, R2_BLACK to R2_WHITE; R2_COPYPEN is where every DC starts (Q36RGN start). */
 #define GUI_R2_FIRST 1U
@@ -44,6 +48,8 @@ extern "C" {
 #define GUI_R2_LAST 16U
 
 #define GUI_OBJECT_DC 2U
+/* A state SaveDC keeps: an object of the table as a DC is, which no handle finds. */
+#define GUI_OBJECT_DC_STATE 3U
 
 /* SetBkMode's two modes; a paint DC starts OPAQUE (Q06METR). */
 #define GUI_BK_TRANSPARENT 1U
@@ -131,8 +137,12 @@ typedef struct GuiDc
     int32_t break_count;
     /* SetMapperFlags', kept and read back: every face here has the screen's aspect. */
     uint32_t mapper_flags;
-    /* How many states SaveDC holds for the DC. */
+    /*
+     * How many states SaveDC holds for the DC, and the newest one's name in
+     * the table: each state names the one before it in its own.
+     */
     uint32_t saved_levels;
+    uint32_t saved;
     /*
      * The program's clip region (SelectClipRgn and the clip calls) and the
      * window system's (a paint DC's update region, GetDCEx's), both in
@@ -156,13 +166,10 @@ typedef struct GuiDc
     uint32_t icm_mode;
 } GuiDc;
 
-/* A state SaveDC kept: its DC, which level it is, and the DC as it was. */
-typedef struct GuiDcSaved
-{
-    uint32_t hdc;
-    uint32_t level;
-    GuiDc state;
-} GuiDcSaved;
+/* The memory the table grows by at a time, and the DCs there is room for in it. */
+#define GUI_DC_PART_BYTES 0x4000U
+#define GUI_DC_PART ((uint32_t) (GUI_DC_PART_BYTES / (sizeof(GuiDc) + sizeof(ObjectPoolSlot))))
+#define GUI_DC_PARTS ((GUI_DC_MOST - GUI_DC_FIRST + GUI_DC_PART - 1U) / GUI_DC_PART)
 
 /**
  * @brief Told of each DC state that goes: a DC freed, a level dropped, a state RestoreDC replaced
@@ -172,17 +179,22 @@ typedef void (*GuiDcDropped)(void *context, const GuiDc *state);
 typedef struct GuiDcs
 {
     ObjectPool pool;
-    ObjectPoolSlot slots[GUI_DC_CAPACITY];
-    GuiDc storage[GUI_DC_CAPACITY];
-    GuiDcSaved saved[GUI_DC_SAVED_CAPACITY];
+    ObjectPoolSlot slots[GUI_DC_FIRST];
+    GuiDc storage[GUI_DC_FIRST];
+    ObjectPoolPart parts[GUI_DC_PARTS];
     GuiDcDropped dropped;
     void *dropped_context;
 } GuiDcs;
 
 /**
- * @brief Empty the table
+ * @brief Empty the table, which holds GUI_DC_FIRST objects until it is told where memory is
  */
 void gui_dcs_init(GuiDcs *dcs);
+
+/**
+ * @brief Where the table's memory past its first objects comes from
+ */
+void gui_dcs_grow_by(GuiDcs *dcs, object_pool_room_fn room, void *room_context);
 
 /**
  * @brief A new DC for a window, with Windows 95's defaults
@@ -190,7 +202,7 @@ void gui_dcs_init(GuiDcs *dcs);
  * Black text on white, drawn opaque (Q06METR), with the black pen, the
  * white brush and the position at the client's origin (Q14GDI).
  *
- * @return The DC, or NULL when the table is full
+ * @return The DC, or NULL when there is no memory for one
  */
 GuiDc *gui_dc_create(GuiDcs *dcs, uint32_t owner_pid, uint32_t hwnd, int32_t origin_x,
                      int32_t origin_y, RECT clip);
@@ -198,7 +210,7 @@ GuiDc *gui_dc_create(GuiDcs *dcs, uint32_t owner_pid, uint32_t hwnd, int32_t ori
 /**
  * @brief A new memory DC, drawing into the 1x1 default bitmap
  *
- * @return The DC, or NULL when the table is full
+ * @return The DC, or NULL when there is no memory for one
  */
 GuiDc *gui_dc_create_memory(GuiDcs *dcs, uint32_t owner_pid);
 
@@ -228,7 +240,7 @@ bool gui_dc_selects(const GuiDcs *dcs, uint32_t object);
 GuiDc *gui_dc_selecting_bitmap(GuiDcs *dcs, uint32_t bitmap);
 
 /**
- * @brief How many DCs are held
+ * @brief How many DCs are held, with the states SaveDC keeps for them
  */
 uint32_t gui_dc_live(const GuiDcs *dcs);
 
@@ -243,7 +255,7 @@ void gui_dcs_set_dropped(GuiDcs *dcs, GuiDcDropped dropped, void *context);
  * The level keeps the DC's clip region's name as it is; the window
  * system's region stays the DC's own and is not kept.
  *
- * @return The new level, counted from 1, or 0 when there is no room
+ * @return The new level, counted from 1, or 0 when there is no memory for it
  */
 uint32_t gui_dc_save(GuiDcs *dcs, GuiDc *dc);
 

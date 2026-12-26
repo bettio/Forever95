@@ -355,6 +355,107 @@ static void test_dc_dropped(void)
                 dropped_clips == 17 + 7 + 8 && gui_dc_live(&dcs) == 0);
 }
 
+/* Memory for the parts a table of DCs grows by, counted. */
+static uint32_t rooms_held;
+
+static void *dc_room(void *old, size_t old_bytes, size_t bytes, size_t *size_out, void *context)
+{
+    (void) old_bytes;
+    (void) context;
+    if (bytes == 0) {
+        free(old);
+        rooms_held--;
+        return NULL;
+    }
+    host_expect("a part is a few frames", bytes <= GUI_DC_PART_BYTES);
+    *size_out = GUI_DC_PART_BYTES;
+    rooms_held++;
+
+    return calloc(1, GUI_DC_PART_BYTES);
+}
+
+/*
+ * As many DCs as a program asks for, where there is memory: each with a
+ * handle of its own that finds it; and levels kept past any fixed number, in
+ * the same memory, which all goes back.
+ */
+static void test_dc_many(void)
+{
+    enum
+    {
+        Many = 700,
+        Levels = 150
+    };
+    static GuiDcs dcs;
+    static uint32_t handles[Many];
+    RECT clip = {0, 0, 32, 32};
+
+    gui_dcs_init(&dcs);
+    for (uint32_t i = 0; i < GUI_DC_FIRST; i++) {
+        host_expect("room for the first", gui_dc_create(&dcs, PID, 0, 0, 0, clip) != NULL);
+    }
+    host_expect("with no memory to grow by, no more",
+                gui_dc_create(&dcs, PID, 0, 0, 0, clip) == NULL);
+    gui_dc_release_owner(&dcs, PID);
+
+    gui_dcs_init(&dcs);
+    gui_dcs_grow_by(&dcs, dc_room, NULL);
+    rooms_held = 0;
+    for (uint32_t i = 0; i < Many; i++) {
+        GuiDc *dc = gui_dc_create(&dcs, i % 2U == 0 ? PID : OTHER_PID, i, 0, 0, clip);
+
+        host_expect("one more DC", dc != NULL);
+        handles[i] = dc->hdc;
+        dc->position_x = (int32_t) i;
+        host_expect("  its handle tagged as an HDC", (dc->hdc & 3U) == 1U);
+    }
+    host_expect_u32("all held", gui_dc_live(&dcs), Many);
+    host_expect_u32("  in as few parts as hold them", rooms_held,
+                    (Many - GUI_DC_FIRST + GUI_DC_PART - 1U) / GUI_DC_PART);
+    for (uint32_t i = 0; i < Many; i++) {
+        GuiDc *dc = gui_dc_find(&dcs, handles[i]);
+
+        host_expect("found by its handle",
+                    dc != NULL && dc->hwnd == i && dc->position_x == (int32_t) i);
+    }
+
+    GuiDc *last = gui_dc_find(&dcs, handles[Many - 1]);
+
+    last->brush = gui_gdi_stock(GUI_STOCK_GRAY_BRUSH);
+    host_expect("the last DC's brush is selected",
+                gui_dc_selects(&dcs, gui_gdi_stock(GUI_STOCK_GRAY_BRUSH)));
+    for (int32_t level = 1; level <= Levels; level++) {
+        last->position_y = level;
+        host_expect_u32("a level more", gui_dc_save(&dcs, last), (uint32_t) level);
+    }
+    last->brush = gui_gdi_stock(GUI_STOCK_WHITE_BRUSH);
+    host_expect("a level selects what it had",
+                gui_dc_selects(&dcs, gui_gdi_stock(GUI_STOCK_GRAY_BRUSH)));
+    host_expect("a level is read by its number",
+                gui_dc_saved_state(&dcs, last->hdc, 77)->position_y == 77 &&
+                    gui_dc_saved_state(&dcs, last->hdc, Levels)->position_y == Levels &&
+                    gui_dc_saved_state(&dcs, last->hdc, Levels + 1) == NULL &&
+                    gui_dc_saved_state(&dcs, last->hdc, 0) == NULL);
+    host_expect("no handle finds a level", gui_dc_find(&dcs, last->saved) == NULL);
+    host_expect("a level in the middle comes back", gui_dc_restore(&dcs, last, 77) &&
+                                                        last->position_y == 77 &&
+                                                        last->saved_levels == 76);
+    host_expect("  and the one before it",
+                gui_dc_restore(&dcs, last, -1) && last->position_y == 76);
+    host_expect_u32("  those past them gone", gui_dc_live(&dcs), Many + 75);
+
+    host_expect_u32("a process's end takes its DCs and their levels",
+                    gui_dc_release_owner(&dcs, OTHER_PID), Many / 2 + 75);
+    for (uint32_t i = 0; i < Many; i++) {
+        host_expect("  and no other's", (gui_dc_find(&dcs, handles[i]) != NULL) == (i % 2U == 0));
+    }
+    for (uint32_t i = 0; i < Many; i += 2U) {
+        host_expect("freed", gui_dc_free(&dcs, handles[i]));
+    }
+    host_expect_u32("nothing is held", gui_dc_live(&dcs), 0);
+    host_expect_u32("  nor any memory", rooms_held, 0);
+}
+
 /* Q36RGN origin: device = logical - window origin + viewport origin, and back. */
 static void test_dc_mapping(void)
 {
@@ -749,6 +850,7 @@ void test_gui_gdi(void)
     test_region_objects();
     test_dc_saved();
     test_dc_dropped();
+    test_dc_many();
     test_dc_mapping();
     test_describe();
     test_stock_fonts();
