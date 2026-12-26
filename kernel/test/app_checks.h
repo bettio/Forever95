@@ -2136,6 +2136,7 @@
 #define APP_DRAW_CAPTION_TITLE 0x0100
 #define APP_DRAW_CAPTION_CENTERED 0x0200
 #define APP_DRAW_CAPTION_NOTHING 0x0400
+#define APP_DRAW_CAPTION_NARROW 0x0800
 
 /* gui.simple_static: an SS_SIMPLE static with no text paints nothing (run 12's PA34). */
 #define APP_GUI_SIMPLE_STATIC_EMPTY 0x0001

@@ -412,6 +412,18 @@ static int higher(void *window)
     return DrawCaptionTempA(window, drawn, &place, font, 0, 0, BUTTON_FACE) && alike();
 }
 
+/* One narrower than it is high has its icon in the square, as high as it is, and no more. */
+static int narrow(void *window)
+{
+    RECT place = {2, 2, 12, 20};
+
+    clear();
+    want_ground(place.left, place.top, 20, place.bottom, COLOR_BTNFACE);
+    want_icon(4, 3, black);
+
+    return !DrawCaptionTempA(window, drawn, &place, font, 0, 0, BUTTON_FACE) && alike();
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -459,6 +471,9 @@ void mainCRTStartup(void)
     }
     if (cut(window)) {
         checks |= APP_DRAW_CAPTION_CUT;
+    }
+    if (narrow(window)) {
+        checks |= APP_DRAW_CAPTION_NARROW;
     }
     if (given(window)) {
         checks |= APP_DRAW_CAPTION_GIVEN;

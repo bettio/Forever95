@@ -8,6 +8,7 @@
 
 #include "draw.h"
 #include "gui_edge.h"
+#include "gui_paint.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -333,6 +334,80 @@ static void test_clip(void)
     host_expect("nothing is drawn outside the clip", clean);
 }
 
+/*
+ * In a DC of a pixel and a half to a unit each line of an edge goes through
+ * the mapping by itself, two pixels wide or one, as Q119MDR's fills have them;
+ * the rectangle is moved in the DC's units.
+ */
+static void test_scaled(void)
+{
+    static GuiDcs dcs;
+    RECT rect = {0, 0, 6, 6};
+    char across[10];
+    char down[10];
+
+    gui_dcs_init(&dcs);
+
+    GuiDc *dc = gui_dc_create(&dcs, 1, 0x282, 0, 0, (RECT) {0, 0, 12, 12});
+
+    dc->mapping.x = (GuiAxis) {0, 10, 0, 15};
+    dc->mapping.y = (GuiAxis) {0, 10, 9, -15};
+    gfx_surface_init(&surface, pixels, 12, 12, 12 * GFX_BYTES_PER_PIXEL, gfx_format_xrgb8888());
+    gfx_fill_rect(&surface, NULL, gfx_rect(0, 0, 12, 12), DESKTOP);
+    host_expect("an edge is drawn in a DC that scales",
+                gui_edge_draw_at(&(GuiEdgePlace) {&surface, NULL, dc}, &rect,
+                                 GUI_BDR_SUNKENOUTER | GUI_BDR_RAISEDINNER,
+                                 GUI_BF_RECT | GUI_BF_ADJUST));
+    for (uint32_t at = 0; at < 9; at++) {
+        across[at] = letter_of(gfx_surface_read(&surface, at, 4));
+        down[at] = letter_of(gfx_surface_read(&surface, 4, 8U - at));
+    }
+    across[9] = '\0';
+    down[9] = '\0';
+    host_expect_string("  its lines two pixels wide or one", across, "GGWTTTGGW");
+    host_expect_string("  going up the screen where y does", down, "GGWTTTGGW");
+    host_expect("  and the rectangle is moved in its units",
+                rect.left == 2 && rect.top == 2 && rect.right == 4 && rect.bottom == 4);
+}
+
+/*
+ * In a DC whose units are many to a pixel a checked button is a checkerboard
+ * of pixels all the same; and a pushed one that its edges fill has nothing
+ * inside them that would go over the edges.
+ */
+static void test_scaled_push(void)
+{
+    static GuiDcs dcs;
+    RECT many = {0, 0, 318, 318};
+    RECT few = {0, 0, 3, 3};
+    bool checkered = true;
+
+    gui_dcs_init(&dcs);
+
+    GuiDc *dc = gui_dc_create(&dcs, 1, 0x282, 0, 0, (RECT) {0, 0, 12, 12});
+    GuiEdgePlace place = {&surface, NULL, dc};
+
+    dc->mapping.x = (GuiAxis) {0, 2540, 0, 96};
+    dc->mapping.y = dc->mapping.x;
+    gfx_surface_init(&surface, pixels, 12, 12, 12 * GFX_BYTES_PER_PIXEL, gfx_format_xrgb8888());
+    gfx_fill_rect(&surface, NULL, gfx_rect(0, 0, 12, 12), DESKTOP);
+    gui_edge_frame_control_at(&place, &many, GUI_DFC_BUTTON,
+                              GUI_DFCS_BUTTONPUSH | GUI_DFCS_CHECKED);
+    for (uint32_t at = 0; at < 144; at++) {
+        GfxColor wanted = gui_system_color((at % 12 + at / 12) % 2 == 0 ? GUI_COLOR_BTNFACE
+                                                                        : GUI_COLOR_BTNHIGHLIGHT);
+
+        checkered = checkered && gfx_surface_read(&surface, at % 12, at / 12) == wanted;
+    }
+    host_expect("a checked button of 318 units is 12 pixels of checkerboard", checkered);
+
+    dc->mapping.x = (GuiAxis) {0, 10, 0, 15};
+    dc->mapping.y = dc->mapping.x;
+    gui_edge_frame_control_at(&place, &few, GUI_DFC_BUTTON, GUI_DFCS_BUTTONPUSH | GUI_DFCS_PUSHED);
+    host_expect("a pushed button of 3 units is its edges alone",
+                gfx_surface_read(&surface, 2, 2) == gui_system_color(GUI_COLOR_3DLIGHT));
+}
+
 #define THUMB_TRACE_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/Q48CCA.TXT"
 #define THUMB_WIDTH 11
 #define THUMB_HEIGHT 23
@@ -544,6 +619,8 @@ static void test_reach(void)
 void test_gui_edge(void)
 {
     test_reach();
+    test_scaled();
+    test_scaled_push();
 
     host_expect("the Q19DRAW trace can be read", load_trace(TRACE_PATH));
     if (trace == NULL) {

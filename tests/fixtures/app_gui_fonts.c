@@ -109,6 +109,8 @@ typedef int(__stdcall *FONTENUMPROCA)(const ENUMLOGFONTA *font, const TEXTMETRIC
 #define TA_BASELINE 24
 #define ETO_OPAQUE 2
 #define ETO_CLIPPED 4
+#define MM_TEXT 1
+#define MM_LOMETRIC 2
 #define RASTER_FONTTYPE 1
 #define WHITE 0x00FFFFFFUL
 #define BLACK 0x00000000UL
@@ -155,6 +157,7 @@ __declspec(dllimport) unsigned int __stdcall GetTextAlign(void *hdc);
 __declspec(dllimport) int __stdcall MoveToEx(void *hdc, int X, int Y, POINT *lpPoint);
 __declspec(dllimport) int __stdcall GetCurrentPositionEx(void *hdc, POINT *lpPoint);
 __declspec(dllimport) int __stdcall SetBkMode(void *hdc, int iBkMode);
+__declspec(dllimport) int __stdcall SetMapMode(void *hdc, int fnMapMode);
 __declspec(dllimport) unsigned long __stdcall SetBkColor(void *hdc, unsigned long crColor);
 __declspec(dllimport) unsigned long __stdcall SetTextColor(void *hdc, unsigned long crColor);
 __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int nXPos, int nYPos);
@@ -468,7 +471,38 @@ static unsigned long check_align(void)
                : 0;
 }
 
-/* ETO_OPAQUE, ETO_CLIPPED and lpDx (Q35FONT eo, ec, edx, enull). */
+/*
+ * Text clipped to a rectangle where the DC counts tenths of a millimetre
+ * upwards, so that the rectangle's bottom is a smaller number than its top:
+ * one that holds the text whole, and one 11 rows of pixels high.
+ */
+static int clipped_upwards(void)
+{
+    RECT page = {0, 0, 500, -100};
+    RECT strip = {0, 0, 500, -30};
+    void *old = SelectObject(dc, GetStockObject(SYSTEM_FONT));
+    int whole;
+    int cut;
+
+    blank();
+    SetMapMode(dc, MM_LOMETRIC);
+    ExtTextOutA(dc, 20, -20, ETO_CLIPPED, &page, "  ", 2, 0);
+    SetMapMode(dc, MM_TEXT);
+    whole = GetPixel(dc, 8, 8) == RED && GetPixel(dc, 8, 23) == RED && GetPixel(dc, 7, 8) == WHITE;
+    blank();
+    SetMapMode(dc, MM_LOMETRIC);
+    ExtTextOutA(dc, 20, -20, ETO_CLIPPED, &strip, "  ", 2, 0);
+    SetMapMode(dc, MM_TEXT);
+    cut = GetPixel(dc, 8, 10) == RED && GetPixel(dc, 8, 11) == WHITE;
+    SelectObject(dc, old);
+
+    return whole && cut;
+}
+
+/*
+ * ETO_OPAQUE, ETO_CLIPPED and lpDx (Q35FONT eo, ec, edx, enull), and
+ * ETO_CLIPPED where a DC counts its rows upwards.
+ */
 static unsigned long check_ext_text(void)
 {
     static const int spacing[2] = {9, 3};
@@ -496,6 +530,7 @@ static unsigned long check_ext_text(void)
     ExtTextOutA(dc, 20, 12, ETO_OPAQUE, &square, 0, 0, 0);
     ok = ok && GetPixel(dc, 2, 2) == RED && GetPixel(dc, 9, 9) == RED && GetPixel(dc, 10, 10) == WHITE &&
          GetPixel(dc, 20, 12) == WHITE;
+    ok = clipped_upwards() && ok;
     SelectObject(dc, old);
     DeleteObject(font);
 

@@ -14082,18 +14082,16 @@ if(FOREVER95_GUI)
 
     # Everything that draws, in five mappings: as MM_TEXT, a pixel and a half to
     # a unit, that upside down and from right to left, and a tenth of a pixel
-    # (Q119MDR). Left out: what fills or frames a rectangle, icons and rounded
-    # corners, which do not go by the mapping yet; the copies out of a source
-    # that begins a pixel past its bitmap, for two of the fifteen have another
-    # row's pixel there on Windows 95 and ours the edge's (host.gfx_bitmap holds
-    # some of the others); the row of an arc's first pixel, PROVISIONAL
-    # (ADR-812); and the rows where a Bezier curve lies against a polygon's
-    # edge, one pixel or two off.
+    # (Q119MDR). Left out: icons and rounded corners, which do not go by the
+    # mapping yet; the copies out of a source that begins a pixel past its
+    # bitmap, for two of the fifteen have another row's pixel there on Windows 95
+    # and ours the edge's (host.gfx_bitmap holds some of the others); the row of
+    # an arc's first pixel, PROVISIONAL (ADR-812); and the rows where a Bezier
+    # curve lies against a polygon's edge, one pixel or two off.
     forever95_add_w95t_test(Q119MDR
         "47e908485ba01061e84479c1c49002150430d910a297fbbfeba146e25141a896"
         SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|f=from\\|"
-             "\\|f=fills\\|" "\\|f=opaque\\|" "\\|f=icon\\|"
-             "\\|f=round\\|" "\\|f=arc\\|y=11\\|"
+             "\\|f=icon\\|" "\\|f=round\\|" "\\|f=arc\\|y=11\\|"
              "\\|f=polygon\\|y=(5|6|23|25|26)\\|"
         LABELS "gui;gfx")
 
@@ -17940,6 +17938,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: draw_caption_title PASS"
             "CHECK: draw_caption_centered PASS"
             "CHECK: draw_caption_nothing PASS"
+            "CHECK: draw_caption_narrow PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

@@ -314,7 +314,7 @@ BOOL WINAPI g32_FillRgn(DWORD hdc, DWORD hrgn, DWORD hbr)
         gui_gdi_find(&user32_desktop()->gdi, hbr, &brush) && brush.kind == GuiGdiBrush) {
         user32_bitmap_hold(dc->memory ? dc->bitmap : 0U);
         for (uint32_t index = 0; index < rgn->count; index++) {
-            gdi32_fill_with_brush(dc, gui_dc_screen_rect(dc, rgn->rects[index]), hbr);
+            gdi32_fill_with_brush(dc, gui_dc_screen_area(dc, rgn->rects[index]), hbr);
         }
         user32_bitmap_release();
         filled = TRUE;
@@ -344,7 +344,7 @@ BOOL WINAPI g32_InvertRgn(DWORD hdc, DWORD hrgn)
     if (dc != NULL && !dc->information && rgn != NULL) {
         user32_bitmap_hold(dc->memory ? dc->bitmap : 0U);
         for (uint32_t index = 0; index < rgn->count; index++) {
-            user32_invert_screen_rect(dc, gui_dc_screen_rect(dc, rgn->rects[index]));
+            user32_invert_screen_rect(dc, gui_dc_screen_area(dc, rgn->rects[index]));
         }
         user32_bitmap_release();
         inverted = TRUE;

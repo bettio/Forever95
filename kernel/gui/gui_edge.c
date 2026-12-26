@@ -28,12 +28,38 @@ static GfxColor color(uint32_t index)
     return gui_system_color(index);
 }
 
-/* A NULL surface works out the rectangle and the answer without drawing. */
-static void fill(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxColor fill_color)
+/*
+ * Where a piece of a figure is on the surface. One that the figure has no
+ * room for ends before it begins, and must not become one that the DC's
+ * mapping has turned round.
+ */
+static GfxRect piece_on(const GuiEdgePlace *place, GfxRect piece)
 {
-    if (surface != NULL) {
-        gfx_fill_rect(surface, clip, rect, fill_color);
+    if (place->dc == NULL || gfx_rect_is_empty(piece)) {
+        return piece;
     }
+
+    RECT area =
+        gui_dc_screen_area(place->dc, (RECT) {piece.left, piece.top, piece.right, piece.bottom});
+
+    return gfx_rect(area.left, area.top, area.right, area.bottom);
+}
+
+/* A piece of a figure. With no surface only the rectangle and the answer are worked out. */
+static void fill(const GuiEdgePlace *place, GfxRect piece, GfxColor fill_color)
+{
+    if (place->surface != NULL) {
+        gfx_fill_rect(place->surface, place->clip, piece_on(place, piece), fill_color);
+    }
+}
+
+static GfxPoint point_on(const GuiEdgePlace *place, int32_t x, int32_t y)
+{
+    if (place->dc != NULL) {
+        return (GfxPoint) {gui_dc_screen_x(place->dc, x), gui_dc_screen_y(place->dc, y)};
+    }
+
+    return (GfxPoint) {x, y};
 }
 
 /*
@@ -72,27 +98,24 @@ static Ring ring_of(uint32_t bits, bool outer, uint32_t flags)
 
 /* One ring on the named sides, then the rectangle moved in past it. */
 /* From Wine's UITOOLS95_DrawRectEdge (user32/uitools.c), changed from September 2026 on. */
-static RECT draw_ring(GfxSurface *surface, const GfxRect *clip, RECT rect, Ring ring,
-                      uint32_t flags)
+static RECT draw_ring(const GuiEdgePlace *place, RECT rect, Ring ring, uint32_t flags)
 {
     if (!ring.present || rect.left >= rect.right || rect.top >= rect.bottom) {
         return rect;
     }
 
     if ((flags & GUI_BF_TOP) != 0) {
-        fill(surface, clip, gfx_rect(rect.left, rect.top, rect.right, rect.top + 1), ring.top_left);
+        fill(place, gfx_rect(rect.left, rect.top, rect.right, rect.top + 1), ring.top_left);
     }
     if ((flags & GUI_BF_LEFT) != 0) {
-        fill(surface, clip, gfx_rect(rect.left, rect.top, rect.left + 1, rect.bottom),
-             ring.top_left);
+        fill(place, gfx_rect(rect.left, rect.top, rect.left + 1, rect.bottom), ring.top_left);
     }
     if ((flags & GUI_BF_BOTTOM) != 0) {
-        fill(surface, clip, gfx_rect(rect.left, rect.bottom - 1, rect.right, rect.bottom),
+        fill(place, gfx_rect(rect.left, rect.bottom - 1, rect.right, rect.bottom),
              ring.bottom_right);
     }
     if ((flags & GUI_BF_RIGHT) != 0) {
-        fill(surface, clip, gfx_rect(rect.right - 1, rect.top, rect.right, rect.bottom),
-             ring.bottom_right);
+        fill(place, gfx_rect(rect.right - 1, rect.top, rect.right, rect.bottom), ring.bottom_right);
     }
 
     rect.left += (flags & GUI_BF_LEFT) != 0 ? 1 : 0;
@@ -103,11 +126,14 @@ static RECT draw_ring(GfxSurface *surface, const GfxRect *clip, RECT rect, Ring 
     return rect;
 }
 
-static void line(GfxSurface *surface, const GfxRect *clip, int32_t x0, int32_t y0, int32_t x1,
-                 int32_t y1, GfxColor line_color)
+static void line(const GuiEdgePlace *place, int32_t x0, int32_t y0, int32_t x1, int32_t y1,
+                 GfxColor line_color)
 {
-    if (surface != NULL) {
-        gfx_draw_line(surface, clip, x0, y0, x1, y1, line_color, 0);
+    if (place->surface != NULL) {
+        GfxPoint from = point_on(place, x0, y0);
+        GfxPoint to = point_on(place, x1, y1);
+
+        gfx_draw_line(place->surface, place->clip, from.x, from.y, to.x, to.y, line_color, 0);
     }
 }
 
@@ -123,8 +149,7 @@ static void line(GfxSurface *surface, const GfxRect *clip, int32_t x0, int32_t y
  * beyond those two halves).
  */
 /* From Wine's UITOOLS95_DrawDiagEdge (user32/uitools.c), changed November 2026. */
-static void draw_diagonal(GfxSurface *surface, const GfxRect *clip, RECT *rect, uint32_t edge,
-                          uint32_t flags)
+static void draw_diagonal(const GuiEdgePlace *place, RECT *rect, uint32_t edge, uint32_t flags)
 {
     int32_t width = rect->right - rect->left;
     int32_t height = rect->bottom - rect->top;
@@ -169,7 +194,7 @@ static void draw_diagonal(GfxSurface *surface, const GfxRect *clip, RECT *rect, 
     }
 
     if (outer.present) {
-        line(surface, clip, spx, spy, epx, epy, bottom ? outer.bottom_right : outer.top_left);
+        line(place, spx, spy, epx, epy, bottom ? outer.bottom_right : outer.top_left);
     }
 
     switch (flags & GUI_BF_RECT) {
@@ -243,13 +268,16 @@ static void draw_diagonal(GfxSurface *surface, const GfxRect *clip, RECT *rect, 
     }
 
     if (inner.present) {
-        line(surface, clip, ix0, iy0, ix1, iy1, bottom ? inner.bottom_right : inner.top_left);
+        line(place, ix0, iy0, ix1, iy1, bottom ? inner.bottom_right : inner.top_left);
     }
 
-    if ((flags & GUI_BF_MIDDLE) != 0 && surface != NULL) {
+    if ((flags & GUI_BF_MIDDLE) != 0 && place->surface != NULL) {
         GfxShapeStyle face = {1, color(GUI_COLOR_BTNFACE), true, color(GUI_COLOR_BTNFACE), 0, NULL};
 
-        gfx_draw_polygon(surface, clip, points, 4, &face);
+        for (uint32_t index = 0; index < 4U; index++) {
+            points[index] = point_on(place, points[index].x, points[index].y);
+        }
+        gfx_draw_polygon(place->surface, place->clip, points, 4, &face);
     }
 
     if ((flags & GUI_BF_ADJUST) != 0) {
@@ -260,19 +288,18 @@ static void draw_diagonal(GfxSurface *surface, const GfxRect *clip, RECT *rect, 
     }
 }
 
-bool gui_edge_draw(GfxSurface *surface, const GfxRect *clip, RECT *rect, uint32_t edge,
-                   uint32_t flags)
+bool gui_edge_draw_at(const GuiEdgePlace *place, RECT *rect, uint32_t edge, uint32_t flags)
 {
     if ((flags & GUI_BF_DIAGONAL) != 0) {
-        draw_diagonal(surface, clip, rect, edge, flags);
+        draw_diagonal(place, rect, edge, flags);
         return true;
     }
 
-    RECT inside = draw_ring(surface, clip, *rect, ring_of(edge & 0x3U, true, flags), flags);
+    RECT inside = draw_ring(place, *rect, ring_of(edge & 0x3U, true, flags), flags);
 
-    inside = draw_ring(surface, clip, inside, ring_of(edge & 0xCU, false, flags), flags);
+    inside = draw_ring(place, inside, ring_of(edge & 0xCU, false, flags), flags);
     if ((flags & GUI_BF_MIDDLE) != 0 && inside.left < inside.right && inside.top < inside.bottom) {
-        fill(surface, clip, gfx_rect(inside.left, inside.top, inside.right, inside.bottom),
+        fill(place, gfx_rect(inside.left, inside.top, inside.right, inside.bottom),
              color(GUI_COLOR_BTNFACE));
     }
     if ((flags & GUI_BF_ADJUST) != 0) {
@@ -280,6 +307,12 @@ bool gui_edge_draw(GfxSurface *surface, const GfxRect *clip, RECT *rect, uint32_
     }
 
     return true;
+}
+
+bool gui_edge_draw(GfxSurface *surface, const GfxRect *clip, RECT *rect, uint32_t edge,
+                   uint32_t flags)
+{
+    return gui_edge_draw_at(&(GuiEdgePlace) {surface, clip, NULL}, rect, edge, flags);
 }
 
 /*
@@ -365,56 +398,74 @@ static bool glyph_color(char code, GfxColor *color_out)
     }
 }
 
-static void draw_glyph(GfxSurface *surface, const GfxRect *clip, char (*at)(int32_t x, int32_t y),
-                       int32_t left, int32_t top)
+static void draw_glyph(const GuiEdgePlace *place, char (*at)(int32_t x, int32_t y), int32_t left,
+                       int32_t top)
 {
     for (int32_t y = 0; y < GLYPH_SIZE; y++) {
         for (int32_t x = 0; x < GLYPH_SIZE; x++) {
             GfxColor pixel;
 
             if (glyph_color(at(x, y), &pixel)) {
-                fill(surface, clip, gfx_rect(left + x, top + y, left + x + 1, top + y + 1), pixel);
+                fill(place, gfx_rect(left + x, top + y, left + x + 1, top + y + 1), pixel);
             }
         }
     }
 }
 
-static void draw_push(GfxSurface *surface, const GfxRect *clip, RECT rect, uint32_t state)
+/*
+ * What a checked button has inside: a checkerboard of face and highlight,
+ * face where x+y counted from the button's corner is even (Q19DRAW,
+ * push_checked; the 16-colour screen read it as highlight throughout). Its
+ * squares are pixels in a DC that scales too, as a brush's are (PROVISIONAL).
+ */
+static void draw_checks(const GuiEdgePlace *place, GfxRect inside, GfxRect button)
+{
+    if (place->surface == NULL) {
+        return;
+    }
+
+    GfxRect area = gfx_rect_intersect(piece_on(place, inside), gfx_surface_bounds(place->surface));
+    GfxRect whole = piece_on(place, button);
+    GfxColor colors[2] = {color(GUI_COLOR_BTNFACE), color(GUI_COLOR_BTNHIGHLIGHT)};
+
+    if (place->clip != NULL) {
+        area = gfx_rect_intersect(area, *place->clip);
+    }
+    for (int32_t y = area.top; y < area.bottom; y++) {
+        for (int32_t x = area.left; x < area.right; x++) {
+            uint32_t from_corner =
+                (uint32_t) x - (uint32_t) whole.left + (uint32_t) y - (uint32_t) whole.top;
+
+            gfx_fill_rect(place->surface, NULL, gfx_rect(x, y, x + 1, y + 1),
+                          colors[from_corner % 2U]);
+        }
+    }
+}
+
+static void draw_push(const GuiEdgePlace *place, RECT rect, uint32_t state)
 {
     if ((state & GUI_DFCS_FLAT) != 0) {
-        (void) gui_edge_draw(surface, clip, &rect, GUI_EDGE_RAISED,
-                             GUI_BF_RECT | GUI_BF_FLAT | GUI_BF_MIDDLE);
+        (void) gui_edge_draw_at(place, &rect, GUI_EDGE_RAISED,
+                                GUI_BF_RECT | GUI_BF_FLAT | GUI_BF_MIDDLE);
         return;
     }
     if ((state & (GUI_DFCS_PUSHED | GUI_DFCS_CHECKED)) == 0) {
-        (void) gui_edge_draw(surface, clip, &rect, GUI_EDGE_RAISED,
-                             GUI_BF_RECT | GUI_BF_SOFT | GUI_BF_MIDDLE);
+        (void) gui_edge_draw_at(place, &rect, GUI_EDGE_RAISED,
+                                GUI_BF_RECT | GUI_BF_SOFT | GUI_BF_MIDDLE);
         return;
     }
 
-    int32_t corner_x = rect.left;
-    int32_t corner_y = rect.top;
+    GfxRect button = gfx_rect(rect.left, rect.top, rect.right, rect.bottom);
 
-    (void) gui_edge_draw(surface, clip, &rect, GUI_EDGE_SUNKEN,
-                         GUI_BF_RECT | GUI_BF_SOFT | GUI_BF_ADJUST);
+    (void) gui_edge_draw_at(place, &rect, GUI_EDGE_SUNKEN,
+                            GUI_BF_RECT | GUI_BF_SOFT | GUI_BF_ADJUST);
+
+    GfxRect inside = gfx_rect(rect.left, rect.top, rect.right, rect.bottom);
+
     if ((state & GUI_DFCS_CHECKED) == 0) {
-        fill(surface, clip, gfx_rect(rect.left, rect.top, rect.right, rect.bottom),
-             color(GUI_COLOR_BTNFACE));
-        return;
-    }
-
-    /*
-     * A checked one is a checkerboard of face and highlight, face where x+y
-     * counted from its corner is even (Q19DRAW, push_checked; the 16-colour
-     * screen read it as highlight throughout).
-     */
-    for (int32_t y = rect.top; y < rect.bottom; y++) {
-        for (int32_t x = rect.left; x < rect.right; x++) {
-            bool even = ((x - corner_x) + (y - corner_y)) % 2 == 0;
-
-            fill(surface, clip, gfx_rect(x, y, x + 1, y + 1),
-                 color(even ? GUI_COLOR_BTNFACE : GUI_COLOR_BTNHIGHLIGHT));
-        }
+        fill(place, inside, color(GUI_COLOR_BTNFACE));
+    } else {
+        draw_checks(place, inside, button);
     }
 }
 
@@ -446,8 +497,8 @@ static int32_t arrow_depth(int32_t width, int32_t height)
     return 290 * (square - 2) / 1000;
 }
 
-static void draw_arrow(GfxSurface *surface, const GfxRect *clip, RECT rect, uint32_t kind,
-                       int32_t shift, GfxColor arrow_color)
+static void draw_arrow(const GuiEdgePlace *place, RECT rect, uint32_t kind, int32_t shift,
+                       GfxColor arrow_color)
 {
     int32_t width = rect.right - rect.left;
     int32_t height = rect.bottom - rect.top;
@@ -468,21 +519,19 @@ static void draw_arrow(GfxSurface *surface, const GfxRect *clip, RECT rect, uint
 
         switch (kind) {
         case GUI_DFCS_SCROLLUP:
-            fill(surface, clip,
-                 gfx_rect(middle_x - step, top + step, middle_x + step + 1, top + step + 1),
+            fill(place, gfx_rect(middle_x - step, top + step, middle_x + step + 1, top + step + 1),
                  arrow_color);
             break;
         case GUI_DFCS_SCROLLDOWN:
         case GUI_DFCS_SCROLLCOMBOBOX:
-            fill(surface, clip,
+            fill(place,
                  gfx_rect(middle_x - widening, top + step, middle_x + widening + 1, top + step + 1),
                  arrow_color);
             break;
         case GUI_DFCS_SCROLLLEFT: {
             int32_t tip = depth >= 3 ? left - 1 : left;
 
-            fill(surface, clip,
-                 gfx_rect(tip + step, middle_y - step, tip + step + 1, middle_y + step + 1),
+            fill(place, gfx_rect(tip + step, middle_y - step, tip + step + 1, middle_y + step + 1),
                  arrow_color);
             break;
         }
@@ -490,7 +539,7 @@ static void draw_arrow(GfxSurface *surface, const GfxRect *clip, RECT rect, uint
         default: {
             int32_t base = left + depth % 2;
 
-            fill(surface, clip,
+            fill(place,
                  gfx_rect(base + step, middle_y - widening, base + step + 1,
                           middle_y + widening + 1),
                  arrow_color);
@@ -506,53 +555,53 @@ static void draw_arrow(GfxSurface *surface, const GfxRect *clip, RECT rect, uint
  */
 #define GRIP_REACH 11
 
-static void draw_grip(GfxSurface *surface, const GfxRect *clip, RECT rect)
+static void draw_grip(const GuiEdgePlace *place, RECT rect)
 {
     static const uint32_t stripes[] = {GUI_COLOR_BTNHIGHLIGHT, GUI_COLOR_BTNSHADOW,
                                        GUI_COLOR_BTNSHADOW, GUI_COLOR_BTNFACE};
 
-    fill(surface, clip, gfx_rect(rect.left, rect.top, rect.right, rect.bottom),
-         color(GUI_COLOR_BTNFACE));
-    for (int32_t y = rect.top; y < rect.bottom; y++) {
-        for (int32_t x = rect.left; x < rect.right; x++) {
-            int32_t from_corner = (rect.right - 1 - x) + (rect.bottom - 1 - y);
+    fill(place, gfx_rect(rect.left, rect.top, rect.right, rect.bottom), color(GUI_COLOR_BTNFACE));
+    for (int32_t down = GRIP_REACH; down >= 0; down--) {
+        for (int32_t across = GRIP_REACH - down; across >= 0; across--) {
+            int32_t x = rect.right - 1 - across;
+            int32_t y = rect.bottom - 1 - down;
 
-            if (from_corner <= GRIP_REACH) {
-                fill(surface, clip, gfx_rect(x, y, x + 1, y + 1),
-                     color(stripes[(GRIP_REACH - from_corner) % 4]));
+            if (x >= rect.left && y >= rect.top) {
+                fill(place, gfx_rect(x, y, x + 1, y + 1),
+                     color(stripes[(GRIP_REACH - across - down) % 4]));
             }
         }
     }
 }
 
 /* From Wine's UITOOLS95_DrawFrameScroll (user32/uitools.c), changed from September 2026 on. */
-static void draw_scroll(GfxSurface *surface, const GfxRect *clip, RECT rect, uint32_t state)
+static void draw_scroll(const GuiEdgePlace *place, RECT rect, uint32_t state)
 {
     uint32_t kind = state & GUI_DFCS_TYPEMASK;
     RECT face = rect;
 
     if (kind == GUI_DFCS_SCROLLSIZEGRIP) {
-        draw_grip(surface, clip, rect);
+        draw_grip(place, rect);
         return;
     }
 
     if ((state & GUI_DFCS_FLAT) != 0) {
-        (void) gui_edge_draw(surface, clip, &face, GUI_EDGE_RAISED,
-                             GUI_BF_RECT | GUI_BF_FLAT | GUI_BF_MIDDLE);
+        (void) gui_edge_draw_at(place, &face, GUI_EDGE_RAISED,
+                                GUI_BF_RECT | GUI_BF_FLAT | GUI_BF_MIDDLE);
     } else {
-        (void) gui_edge_draw(surface, clip, &face,
-                             (state & GUI_DFCS_PUSHED) != 0 ? GUI_EDGE_SUNKEN : GUI_EDGE_RAISED,
-                             GUI_BF_RECT | GUI_BF_MIDDLE);
+        (void) gui_edge_draw_at(place, &face,
+                                (state & GUI_DFCS_PUSHED) != 0 ? GUI_EDGE_SUNKEN : GUI_EDGE_RAISED,
+                                GUI_BF_RECT | GUI_BF_MIDDLE);
     }
 
     /* A flat arrow pushed moves too, as a scroll bar's held one does (Q23SCROL, held_arrow). */
     int32_t shift = (state & GUI_DFCS_PUSHED) != 0 ? 1 : 0;
 
     if ((state & GUI_DFCS_INACTIVE) != 0) {
-        draw_arrow(surface, clip, rect, kind, shift + 1, color(GUI_COLOR_BTNHIGHLIGHT));
-        draw_arrow(surface, clip, rect, kind, shift, color(GUI_COLOR_BTNSHADOW));
+        draw_arrow(place, rect, kind, shift + 1, color(GUI_COLOR_BTNHIGHLIGHT));
+        draw_arrow(place, rect, kind, shift, color(GUI_COLOR_BTNSHADOW));
     } else {
-        draw_arrow(surface, clip, rect, kind, shift, color(GUI_COLOR_BTNTEXT));
+        draw_arrow(place, rect, kind, shift, color(GUI_COLOR_BTNTEXT));
     }
 }
 
@@ -564,11 +613,10 @@ RECT gui_edge_reach(RECT rect)
     return gui_rect_around(rect, GLYPH_SIZE / 2 + (back_x > back_y ? back_x : back_y));
 }
 
-bool gui_edge_frame_control(GfxSurface *surface, const GfxRect *clip, RECT *rect, uint32_t type,
-                            uint32_t state)
+bool gui_edge_frame_control_at(const GuiEdgePlace *place, RECT *rect, uint32_t type, uint32_t state)
 {
     if (type == GUI_DFC_SCROLL) {
-        draw_scroll(surface, clip, *rect, state);
+        draw_scroll(place, *rect, state);
     }
     if (type != GUI_DFC_BUTTON) {
         return type == GUI_DFC_SCROLL;
@@ -579,17 +627,17 @@ bool gui_edge_frame_control(GfxSurface *surface, const GfxRect *clip, RECT *rect
 
     switch (state & GUI_DFCS_TYPEMASK) {
     case GUI_DFCS_BUTTONPUSH:
-        draw_push(surface, clip, *rect, state);
+        draw_push(place, *rect, state);
         break;
     case GUI_DFCS_BUTTONCHECK:
-        draw_glyph(surface, clip, check_glyph, glyph_left, glyph_top);
+        draw_glyph(place, check_glyph, glyph_left, glyph_top);
         if ((state & GUI_DFCS_CHECKED) != 0) {
-            draw_glyph(surface, clip, check_mark, glyph_left, glyph_top);
+            draw_glyph(place, check_mark, glyph_left, glyph_top);
         }
         break;
     case GUI_DFCS_BUTTONRADIO:
         /* A checked one's dot was not measured (PROVISIONAL): only the ring is drawn. */
-        draw_glyph(surface, clip, radio_glyph, glyph_left, glyph_top);
+        draw_glyph(place, radio_glyph, glyph_left, glyph_top);
         break;
     default:
         break;
@@ -603,4 +651,10 @@ bool gui_edge_frame_control(GfxSurface *surface, const GfxRect *clip, RECT *rect
     }
 
     return true;
+}
+
+bool gui_edge_frame_control(GfxSurface *surface, const GfxRect *clip, RECT *rect, uint32_t type,
+                            uint32_t state)
+{
+    return gui_edge_frame_control_at(&(GuiEdgePlace) {surface, clip, NULL}, rect, type, state);
 }

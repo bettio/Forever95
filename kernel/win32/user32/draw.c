@@ -114,7 +114,9 @@ static bool patterned(const GuiDc *dc, DWORD brush)
  * The brush is a handle or a system colour index plus one. A NULL brush
  * fills with the DC's own, as Windows 95 painted it white with a new DC's
  * (Q19DRAW, PROVISIONAL). Windows 95's answers are nonzero numbers of no
- * evident meaning; this one is 1.
+ * evident meaning; this one is 1. A rectangle that the DC's mapping turns
+ * round is filled as any other (Q119MDR fills); so is one the program gives
+ * backwards (PROVISIONAL).
  */
 LONG WINAPI u32_FillRect(DWORD hDC, const RECT *lprc, DWORD hbr)
 {
@@ -128,7 +130,7 @@ LONG WINAPI u32_FillRect(DWORD hDC, const RECT *lprc, DWORD hbr)
 
     if (dc != NULL && process_copy_in(&rect, lprc, sizeof(rect))) {
         DWORD brush = hbr != 0 ? hbr : dc->brush;
-        RECT area = gui_dc_screen_rect(dc, rect);
+        RECT area = gui_dc_screen_area(dc, rect);
         GfxColor color;
 
         if (patterned(dc, brush)) {
@@ -152,8 +154,9 @@ typedef enum
 
 /*
  * DrawEdge and DrawFrameControl: the figure drawn into every visible piece of
- * the DC's window, in screen coordinates, and the rectangle as the drawing
- * moved it written back in the DC's coordinates.
+ * the DC's window, and the rectangle as the drawing moved it written back in
+ * the DC's coordinates. It is drawn in screen coordinates, but in the DC's own
+ * where its mapping scales.
  */
 static BOOL draw_shape(shape_kind_t kind, DWORD hdc, RECT *lprc, uint32_t first, uint32_t second)
 {
@@ -168,11 +171,14 @@ static BOOL draw_shape(shape_kind_t kind, DWORD hdc, RECT *lprc, uint32_t first,
     GuiRegion visible;
 
     if (dc != NULL && process_copy_in(&rect, lprc, sizeof(rect))) {
+        bool scales = gui_dc_scales(dc);
         RECT screen = gui_dc_screen_rect(dc, rect);
-        RECT reach = gui_edge_reach(screen);
-        RECT moved = screen;
+        RECT given = scales ? rect : screen;
+        RECT reach = scales ? gui_dc_screen_area(dc, gui_edge_reach(rect)) : gui_edge_reach(screen);
+        RECT moved = given;
+        GuiEdgePlace place = {surface, NULL, scales ? dc : NULL};
 
-        user32_dc_drawing(dc, screen);
+        user32_dc_drawing(dc, scales ? reach : screen);
 
         bool shown =
             surface != NULL && user32_dc_visible(dc, reach, &visible) && visible.count != 0;
@@ -190,10 +196,11 @@ static BOOL draw_shape(shape_kind_t kind, DWORD hdc, RECT *lprc, uint32_t first,
                     RECT piece = part->rects[index];
                     GfxRect limit = gfx_rect(piece.left, piece.top, piece.right, piece.bottom);
 
-                    moved = screen;
+                    moved = given;
+                    place.clip = &limit;
                     drawn = kind == ShapeEdge
-                                ? gui_edge_draw(surface, &limit, &moved, first, second)
-                                : gui_edge_frame_control(surface, &limit, &moved, first, second);
+                                ? gui_edge_draw_at(&place, &moved, first, second)
+                                : gui_edge_frame_control_at(&place, &moved, first, second);
                     worked = true;
                 }
             }
@@ -201,16 +208,14 @@ static BOOL draw_shape(shape_kind_t kind, DWORD hdc, RECT *lprc, uint32_t first,
         }
         /* With nothing drawn the figure is still worked out, for its answer and rectangle. */
         if (!worked) {
-            GfxRect limit = gfx_rect(screen.left, screen.top, screen.right, screen.bottom);
-
-            moved = screen;
-            drawn = kind == ShapeEdge ? gui_edge_draw(NULL, &limit, &moved, first, second)
-                                      : gui_edge_frame_control(NULL, &limit, &moved, first, second);
+            place.surface = NULL;
+            moved = given;
+            drawn = kind == ShapeEdge ? gui_edge_draw_at(&place, &moved, first, second)
+                                      : gui_edge_frame_control_at(&place, &moved, first, second);
         }
 
-        if (moved.left != screen.left || moved.top != screen.top || moved.right != screen.right ||
-            moved.bottom != screen.bottom) {
-            RECT back = gui_dc_logical_rect(dc, moved);
+        if (!gui_rect_equal(moved, given)) {
+            RECT back = scales ? moved : gui_dc_logical_rect(dc, moved);
 
             (void) process_copy_out(lprc, &back, sizeof(back));
         }
@@ -741,7 +746,7 @@ static void fill_caption(GuiDc *dc, RECT rect, uint32_t flags)
     }
     dc->background_color = gui_system_color(GUI_COLOR_BTNFACE);
     dc->text_color = gui_system_color(GUI_COLOR_BTNHIGHLIGHT);
-    gdi32_fill_with_brush(dc, gui_dc_screen_rect(dc, rect), brush);
+    gdi32_fill_with_brush(dc, gui_dc_screen_area(dc, rect), brush);
 }
 
 /* The colour of a caption's words. */
@@ -774,7 +779,8 @@ static bool draw_caption(GuiDc *dc, RECT rect, uint32_t font, const GfxIconImage
             user32_dc_draw_icon(dc, gui_dc_screen_rect(dc, picture), icon,
                                 GFX_ICON_DRAW_MASK | GFX_ICON_DRAW_IMAGE, NULL);
         }
-        rect.left = cell.right;
+        /* A button narrower than it is high has no room beside its icon. */
+        rect.left = cell.right < rect.right ? cell.right : rect.right;
     }
     if ((flags & DC_TEXT) == 0) {
         return true;
@@ -1038,17 +1044,16 @@ static uint32_t outline_pieces(outline_kind_t kind, RECT area, RECT pieces[4])
 }
 
 /*
- * One figure drawn into each visible piece of the DC's window, in screen
- * coordinates. The focus rectangle's dots fall on the pixels whose x + y is
- * odd counted from the DC's origin, wherever the window is on the screen
- * (Q30DRAW, the _m and _p figures).
+ * One figure's pieces drawn into each visible piece of the DC's window, in
+ * screen coordinates. The focus rectangle's dots fall on the pixels whose
+ * x + y is odd counted from the DC's origin, wherever the window is on the
+ * screen (Q30DRAW, the _m and _p figures).
  */
-static void outline_screen(const GuiDc *dc, outline_kind_t kind, RECT area, GfxColor color)
+static void outline_draw(const GuiDc *dc, outline_kind_t kind, RECT area, const RECT pieces[4],
+                         uint32_t count, GfxColor color)
 {
     GfxSurface *surface = user32_dc_surface(dc);
     GuiRegion visible;
-    RECT pieces[4];
-    uint32_t count = outline_pieces(kind, area, pieces);
     uint32_t phase = ((uint32_t) (dc->origin_x + dc->origin_y) + 1U) & 1U;
     RECT reach = {0, 0, 0, 0};
 
@@ -1090,6 +1095,35 @@ static void outline_screen(const GuiDc *dc, outline_kind_t kind, RECT area, GfxC
     user32_dc_end(dc, &visible, reach);
 }
 
+static void outline_screen(const GuiDc *dc, outline_kind_t kind, RECT area, GfxColor color)
+{
+    RECT pieces[4];
+    uint32_t count = outline_pieces(kind, area, pieces);
+
+    outline_draw(dc, kind, area, pieces, count, color);
+}
+
+/*
+ * A logical rectangle's outline in a DC whose mapping scales: the same pieces,
+ * each a unit wide or high and put through the mapping by itself, and none
+ * where the mapping turns the rectangle round (Q119MDR fills). PROVISIONAL
+ * for one the program gives backwards: its lines are inside it all the same.
+ */
+static void outline_scaled(const GuiDc *dc, outline_kind_t kind, RECT rect, GfxColor color)
+{
+    RECT area = gui_dc_screen_rect(dc, rect);
+    RECT pieces[4];
+    uint32_t count = outline_pieces(kind, area, pieces);
+
+    if (count != 0) {
+        (void) outline_pieces(kind, gui_rect_around(rect, 0), pieces);
+    }
+    for (uint32_t at = 0; at < count; at++) {
+        pieces[at] = gui_dc_screen_area(dc, pieces[at]);
+    }
+    outline_draw(dc, kind, area, pieces, count, color);
+}
+
 /*
  * The three outlines a program draws with a rectangle and no pen: a focus
  * rectangle inverts every other pixel of its edge, so drawing it again takes
@@ -1112,9 +1146,11 @@ static LONG outline(DWORD hDC, const RECT *lprc, outline_kind_t kind, DWORD hbr)
         kind != OutlineFrame || (hbr > GUI_SYSTEM_COLORS && user32_brush_color(dc, hbr, &color));
 
     if (dc != NULL && brush && process_copy_in(&rect, lprc, sizeof(rect))) {
-        RECT area = gui_dc_screen_rect(dc, rect);
-
-        outline_screen(dc, kind, area, color);
+        if (gui_dc_scales(dc)) {
+            outline_scaled(dc, kind, rect, color);
+        } else {
+            outline_screen(dc, kind, gui_dc_screen_rect(dc, rect), color);
+        }
         drawn = kind == OutlineFrame ? (LONG) hbr : 1;
     }
 

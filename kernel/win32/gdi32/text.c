@@ -163,39 +163,22 @@ static RECT text_reach(const GuiDc *dc, const GfxFace *face, int32_t x, int32_t 
 }
 
 /*
- * The rectangle is taken with its sides in order: programs of MFC 3.0 ask for
- * some with an extent of -1, and Windows 95 filled the column and the row they
- * name (run 12's WordPad toolbar buttons and status panes). PROVISIONAL for
- * ETO_CLIPPED, which nothing has measured.
- */
-static RECT sides_in_order(const RECT *rect)
-{
-    RECT ordered = *rect;
-
-    if (rect->right < rect->left) {
-        ordered.left = rect->right;
-        ordered.right = rect->left;
-    }
-    if (rect->bottom < rect->top) {
-        ordered.top = rect->bottom;
-        ordered.bottom = rect->top;
-    }
-
-    return ordered;
-}
-
-/*
  * One run of text into a DC: ETO_OPAQUE fills @p rect with the background
  * colour first, ETO_CLIPPED keeps the text inside it, and the text's own
  * cells are filled too unless the background mode is TRANSPARENT (Q35FONT
  * eo, ec, edx, enull). Only where the DC may draw and no window above covers
  * it (ADR-076).
+ *
+ * The rectangle is taken with its sides in order: programs of MFC 3.0 ask for
+ * some with an extent of -1, and Windows 95 filled the column and the row they
+ * name (run 12's WordPad toolbar buttons and status panes), as it does where
+ * the DC's mapping turns one round (Q119MDR opaque). PROVISIONAL for
+ * ETO_CLIPPED, which nothing has measured.
  */
-static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RECT *asked,
+static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RECT *rect,
                      uint32_t length, const int32_t *dx)
 {
-    RECT ordered;
-    const RECT *rect = NULL;
+    RECT area = {0, 0, 0, 0};
     GfxFace face;
     GfxSurface *surface = user32_dc_surface(dc);
     RECT limit = dc->clip;
@@ -203,9 +186,8 @@ static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RE
     User32Parts parts;
     const GuiRegion *part;
 
-    if (asked != NULL) {
-        ordered = sides_in_order(asked);
-        rect = &ordered;
+    if (rect != NULL) {
+        area = gui_dc_screen_area(dc, *rect);
     }
     gdi32_dc_face(dc, &face, NULL);
     dx = added_space(dc, &face, length, dx);
@@ -214,22 +196,18 @@ static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RE
         return;
     }
     if (rect != NULL && (options & ETO_OPAQUE) != 0) {
-        RECT fill = gui_dc_screen_rect(dc, *rect);
-
-        user32_dc_drawing(dc, gui_rect_intersect(limit, fill));
-        if (user32_dc_visible(dc, gui_rect_intersect(limit, fill), &visible)) {
+        user32_dc_drawing(dc, gui_rect_intersect(limit, area));
+        if (user32_dc_visible(dc, gui_rect_intersect(limit, area), &visible)) {
             user32_dc_begin(dc, &visible);
             user32_parts_begin(&parts, dc, &visible);
             while ((part = user32_parts_next(&parts)) != NULL) {
-                gui_paint_fill(surface, part, fill, dc->background_color);
+                gui_paint_fill(surface, part, area, dc->background_color);
             }
-            user32_dc_end(dc, &visible, fill);
+            user32_dc_end(dc, &visible, area);
         }
     }
     if (rect != NULL && (options & ETO_CLIPPED) != 0) {
-        RECT within = gui_dc_screen_rect(dc, *rect);
-
-        limit = gui_rect_intersect(limit, within);
+        limit = gui_rect_intersect(limit, area);
     }
     if (length == 0) {
         return;

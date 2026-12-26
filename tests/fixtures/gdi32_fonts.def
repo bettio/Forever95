@@ -22,6 +22,7 @@ GetTextAlign@4
 MoveToEx@16
 GetCurrentPositionEx@8
 SetBkMode@8
+SetMapMode@8
 SetBkColor@8
 SetTextColor@8
 GetPixel@12

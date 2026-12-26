@@ -13302,6 +13302,7 @@ static const StatusCheck gui_draw_caption_checks[] = {
     {"draw_caption_title", APP_DRAW_CAPTION_TITLE},
     {"draw_caption_centered", APP_DRAW_CAPTION_CENTERED},
     {"draw_caption_nothing", APP_DRAW_CAPTION_NOTHING},
+    {"draw_caption_narrow", APP_DRAW_CAPTION_NARROW},
 };
 
 #define GUI_DRAW_CAPTION_CHECKS_LEN                                                                \

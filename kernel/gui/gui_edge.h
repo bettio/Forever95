@@ -15,6 +15,7 @@ extern "C" {
 #include <stdint.h>
 
 #include "draw.h"
+#include "gui_dc.h"
 #include "surface.h"
 #include "user32_abi.h"
 
@@ -64,6 +65,20 @@ extern "C" {
 #define GUI_DFCS_ADJUSTRECT 0x2000U
 #define GUI_DFCS_FLAT 0x4000U
 
+/*
+ * Where a figure is drawn. With no DC its rectangle is in the surface's
+ * coordinates. With one it is in the DC's logical coordinates, and each piece
+ * goes through the DC's mapping by itself: where a unit is a pixel and a half
+ * the lines of an edge are one pixel wide or two, and where it is less than
+ * a pixel most are not drawn at all (Q119MDR fills).
+ */
+typedef struct GuiEdgePlace
+{
+    GfxSurface *surface;
+    const GfxRect *clip;
+    const GuiDc *dc;
+} GuiEdgePlace;
+
 /**
  * @brief Draw DrawEdge's rings, and fill what they enclose for BF_MIDDLE
  *
@@ -84,6 +99,11 @@ bool gui_edge_draw(GfxSurface *surface, const GfxRect *clip, RECT *rect, uint32_
                    uint32_t flags);
 
 /**
+ * @brief gui_edge_draw in a place that may be a DC's
+ */
+bool gui_edge_draw_at(const GuiEdgePlace *place, RECT *rect, uint32_t edge, uint32_t flags);
+
+/**
  * @brief Draw a DFC_BUTTON or DFC_SCROLL frame control
  *
  * A push button is a soft raised edge over the face, pushed or checked a
@@ -102,6 +122,12 @@ bool gui_edge_draw(GfxSurface *surface, const GfxRect *clip, RECT *rect, uint32_
  */
 bool gui_edge_frame_control(GfxSurface *surface, const GfxRect *clip, RECT *rect, uint32_t type,
                             uint32_t state);
+
+/**
+ * @brief gui_edge_frame_control in a place that may be a DC's
+ */
+bool gui_edge_frame_control_at(const GuiEdgePlace *place, RECT *rect, uint32_t type,
+                               uint32_t state);
 
 /**
  * @brief Every pixel gui_edge_draw or gui_edge_frame_control can draw for @p rect
