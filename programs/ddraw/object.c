@@ -454,7 +454,7 @@ static HRESULT WINAPI set_cooperative_level(IDirectDraw *self, HWND hWnd, DWORD 
     if (!taking && exclusive_owner == object) {
         given_back = object->window;
         exclusive_owner = NULL;
-        /* M4 frees the buffers and the word's page with the level: its chain is lost. */
+        /* M4 frees the buffers with the level: its chain is lost. */
         object->screen_state = NULL;
     }
     object->level = dwFlags;

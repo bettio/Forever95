@@ -12,7 +12,8 @@
  * DDERR_SURFACELOST, its front's Restore DDERR_WRONGMODE and its back
  * buffer's DDERR_IMPLICITLYCREATED, the window active again or not; once
  * the program sets its mode again, the front's Restore gives the chain new
- * buffers. A system-memory surface is never lost.
+ * buffers. A system-memory surface is never lost. The window destroyed, the
+ * chain is lost again, and says so.
  */
 
 #include "app_checks.h"
@@ -274,6 +275,15 @@ static int restored(IDirectDraw *dd, IDirectDrawSurface *front, IDirectDrawSurfa
            desc.lPitch == (LONG) (WIDTH * 2);
 }
 
+/* The window destroyed, and the level with it: the chain the program still holds is lost. */
+static int window_gone(HWND window, IDirectDrawSurface *front, IDirectDrawSurface *back)
+{
+    DestroyWindow(window);
+    pump(1);
+    return answers_are(answers_of(front), DDERR_SURFACELOST, DDERR_WRONGMODE) &&
+           answers_are(answers_of(back), DDERR_SURFACELOST, DDERR_IMPLICITLYCREATED);
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -313,6 +323,9 @@ void mainCRTStartup(void)
         }
         if (plain != NULL) {
             plain->lpVtbl->Release(plain);
+        }
+        if (window_gone(window, front, back)) {
+            checks |= APP_DDRAW_LOST_WINDOW_GONE;
         }
         if (front->lpVtbl->Release(front) == 0 && dd->lpVtbl->RestoreDisplayMode(dd) == DD_OK) {
             checks |= APP_DDRAW_LOST_ENDED;

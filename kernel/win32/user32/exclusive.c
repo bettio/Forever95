@@ -66,7 +66,7 @@ static struct
     /* The buffers, where they are in the owner's space, and the state word's page. */
     DisplayBuffers buffers;
     uint32_t buffer_at[DISPLAY_SERVER_BUFFERS];
-    PhysRange state_frame;
+    uint32_t state_pid;
     uint32_t state_at;
     /* Work the window system cannot wait for, done at the next settle. */
     bool show_desktop;
@@ -77,10 +77,21 @@ static struct
 
 bool user32_exclusive_pending;
 
+static AddressSpace *space_of(uint32_t pid)
+{
+    Win32Process *process = process_find_running(pid);
+
+    return process != NULL ? process_address_space_of(process) : NULL;
+}
+
 static void write_state(void)
 {
-    if (exclusive.state_frame.size != 0) {
-        *(volatile uint32_t *) phys_to_virt(exclusive.state_frame.base) =
+    AddressSpace *space = space_of(exclusive.state_pid);
+    uint32_t frame;
+
+    /* Looked up at each write: the page is the program's, which may have freed it. */
+    if (space != NULL && vm_lookup(&space->vm, exclusive.state_at, &frame, NULL)) {
+        *(volatile uint32_t *) phys_to_virt(frame) =
             (exclusive.generation << 1) | (exclusive.held ? 1U : 0U);
     }
 }
@@ -90,13 +101,6 @@ static void lose(void)
     exclusive.held = false;
     exclusive.generation++;
     write_state();
-}
-
-static AddressSpace *space_of(uint32_t pid)
-{
-    Win32Process *process = process_find_running(pid);
-
-    return process != NULL ? process_address_space_of(process) : NULL;
 }
 
 /* A page map of the largest buffer the display takes: 16 MiB of 4 KiB pages. */
@@ -170,21 +174,6 @@ static void free_buffers(uint32_t pid)
     exclusive.buffers.count = 0;
 }
 
-static void free_state(uint32_t pid)
-{
-    AddressSpace *space = space_of(pid);
-
-    if (exclusive.state_frame.size == 0) {
-        return;
-    }
-    if (space != NULL) {
-        (void) address_space_release(space, exclusive.state_at);
-    }
-    (void) phys_release_range(display_memory(), exclusive.state_frame);
-    exclusive.state_frame.size = 0;
-    exclusive.state_at = 0;
-}
-
 static void put_mode_back(void)
 {
     if (exclusive.mode_pid == 0) {
@@ -209,7 +198,6 @@ void user32_exclusive_settle(void)
     if (exclusive.release) {
         exclusive.release = false;
         free_buffers(exclusive.release_pid);
-        free_state(exclusive.release_pid);
     }
     if (exclusive.show_desktop) {
         exclusive.show_desktop = false;
@@ -320,24 +308,30 @@ static uint32_t set_mode(uint32_t width, uint32_t height, uint32_t bits)
     return DISPLAY_CALL_DONE;
 }
 
-/* The word's page, read only in the owner's space, made once a level. */
+/*
+ * The word's page, the program's own and read only to it, made once a program:
+ * it stays when the level goes with the window, since a surface kept from
+ * before still reads there that it is lost.
+ */
 static bool make_state(AddressSpace *space)
 {
-    if (exclusive.state_frame.size != 0) {
+    uint32_t pid = process_id(process_current());
+    uint32_t base;
+
+    if (exclusive.state_pid == pid) {
         return true;
     }
-    if (phys_allocate_aligned_range(display_memory(), PHYS_FRAME_SIZE, PHYS_FRAME_SIZE,
-                                    &exclusive.state_frame) != PhysOk) {
-        exclusive.state_frame.size = 0;
+    if (address_space_reserve(space, 0, PHYS_FRAME_SIZE, RegionReservation, PAGE_READONLY, &base) !=
+        RegionsOk) {
         return false;
     }
-    memset(phys_to_virt(exclusive.state_frame.base), 0, PHYS_FRAME_SIZE);
-    if (address_space_share_anywhere(space, PHYS_FRAME_SIZE, exclusive.state_frame.base,
-                                     PAGE_READONLY, VmPageUser, &exclusive.state_at) != RegionsOk) {
-        (void) phys_release_range(display_memory(), exclusive.state_frame);
-        exclusive.state_frame.size = 0;
+    if (address_space_commit(space, base, PHYS_FRAME_SIZE, PAGE_READONLY, VmPageUser) !=
+        RegionsOk) {
+        (void) address_space_release(space, base);
         return false;
     }
+    exclusive.state_pid = pid;
+    exclusive.state_at = base;
 
     return true;
 }
@@ -629,6 +623,10 @@ void user32_exclusive_process_gone(uint32_t pid)
     if (pid == exclusive.mode_pid) {
         exclusive.restore_mode = true;
         settle_later();
+    }
+    if (pid == exclusive.state_pid) {
+        exclusive.state_pid = 0;
+        exclusive.state_at = 0;
     }
     /*
      * Its own thread ending it in a call of its own (ExitProcess), with no
