@@ -296,9 +296,9 @@ forever95_build_program(
     EXPORTS ddraw.def
     IMAGE_BASE 0x7FD40000
     ENTRY _DllMain@12
-    SOURCES ddraw.c object.c surface.c palette.c stubs.c display.c ddraw_blit.c ddraw_caps.c
+    SOURCES ddraw.c object.c surface.c palette.c clipper.c stubs.c display.c ddraw_blit.c ddraw_caps.c
             ddraw_chain.c ddraw_refresh.c ddraw_format.c ddraw_layout.c ddraw_level.c ddraw_modes.c
-            ddraw_palette.c
+            ddraw_palette.c ddraw_clip.c
     IMPORTS kernel32.def user32.def gdi32.def
     OUT_VARIABLE ddraw_library)
 set(FOREVER95_DDRAW_LIBRARY "${ddraw_library}" PARENT_SCOPE)

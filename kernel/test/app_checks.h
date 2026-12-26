@@ -3570,6 +3570,16 @@
 #define APP_DDRAW_MODE_NOT_HELD 0x0400
 #define APP_DDRAW_MODE_HELD_ELSEWHERE 0x0800
 
+/* ddraw.clipper: blits cut to a window's visible part and to a list (Q123KEY). */
+#define APP_DDRAW_CLIPPER_MADE 0x0001
+#define APP_DDRAW_CLIPPER_WINDOW 0x0002
+#define APP_DDRAW_CLIPPER_COVERED 0x0004
+#define APP_DDRAW_CLIPPER_COPIED 0x0008
+#define APP_DDRAW_CLIPPER_LISTED 0x0010
+#define APP_DDRAW_CLIPPER_REFUSED 0x0020
+#define APP_DDRAW_CLIPPER_ENDED 0x0040
+#define APP_DDRAW_CLIPPER_STACK_BALANCE 0x0080
+
 /* ddraw.primary: a 256-colour primary with no back buffer, drawn on straight (Q123KEY). */
 #define APP_DDRAW_PRIMARY_MADE 0x0001
 #define APP_DDRAW_PRIMARY_REFUSED 0x0002

@@ -18,8 +18,6 @@
 
 __declspec(dllimport) HRESULT WINAPI DirectDrawCreate(GUID *lpGUID, IDirectDraw **lplpDD,
                                                       IUnknown *pUnkOuter);
-__declspec(dllimport) HRESULT WINAPI DirectDrawCreateClipper(DWORD dwFlags, void **lplpDDClipper,
-                                                             IUnknown *pUnkOuter);
 __declspec(dllimport) HRESULT WINAPI DllGetClassObject(const GUID *rclsid, const GUID *riid,
                                                        void **ppv);
 
@@ -99,7 +97,6 @@ static HRESULT WINAPI enumerated(void *surface, void *desc, void *context)
 static void object_stubs(IDirectDraw *dd)
 {
     STUB(dd->lpVtbl->Compact(dd), UNSUPPORTED);
-    STUB(dd->lpVtbl->CreateClipper(dd, 0, OUT(IDirectDrawClipper **), NULL), UNSUPPORTED);
     STUB(dd->lpVtbl->DuplicateSurface(dd, OUT(IDirectDrawSurface *), OUT(IDirectDrawSurface **)),
          UNSUPPORTED);
     STUB(dd->lpVtbl->EnumSurfaces(dd, DDENUMSURFACES_ALL, OUT(DDSURFACEDESC *), NULL,
@@ -124,11 +121,9 @@ static void surface_stubs(IDirectDrawSurface *surface)
     STUB(surface->lpVtbl->EnumOverlayZOrders(surface, DDENUMOVERLAYZ_BACKTOFRONT, NULL,
                                              CALLBACK_OF(LPDDENUMSURFACESCALLBACK)),
          UNSUPPORTED);
-    STUB(surface->lpVtbl->GetClipper(surface, OUT(IDirectDrawClipper **)), UNSUPPORTED);
     STUB(surface->lpVtbl->GetDC(surface, OUT(HDC *)), UNSUPPORTED);
     STUB(surface->lpVtbl->GetOverlayPosition(surface, OUT(LONG *), OUT(LONG *) + 1), UNSUPPORTED);
     STUB(surface->lpVtbl->ReleaseDC(surface, (HDC) SENTINEL), UNSUPPORTED);
-    STUB(surface->lpVtbl->SetClipper(surface, NULL), UNSUPPORTED);
     STUB(surface->lpVtbl->SetOverlayPosition(surface, 1, 2), UNSUPPORTED);
     STUB(surface->lpVtbl->UpdateOverlay(surface, NULL, surface, NULL, DDOVER_SHOW, NULL),
          UNSUPPORTED);
@@ -176,7 +171,6 @@ static void unbuilt_corners(IDirectDraw *dd, IDirectDrawSurface *primary,
 
 static void export_stubs(void)
 {
-    STUB(DirectDrawCreateClipper(0, OUT(void **), NULL), UNSUPPORTED);
     STUB(DllGetClassObject(&iid_second, &iid_second, OUT(void **)), CLASS_E_CLASSNOTAVAILABLE);
 }
 

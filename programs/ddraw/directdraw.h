@@ -15,6 +15,7 @@
 #include "ddraw_blit.h"
 #include "ddraw_caps.h"
 #include "ddraw_chain.h"
+#include "ddraw_clip.h"
 #include "ddraw_format.h"
 #include "ddraw_layout.h"
 #include "ddraw_level.h"
@@ -88,6 +89,7 @@ _Static_assert(DDRAW_PALETTE_4BIT == DDPCAPS_4BIT && DDRAW_PALETTE_8BIT == DDPCA
 typedef struct DirectDrawObject DirectDrawObject;
 typedef struct SurfaceObject SurfaceObject;
 typedef struct PaletteObject PaletteObject;
+typedef struct ClipperObject ClipperObject;
 
 /* One interface a program holds: what it calls through, its own count, and its object. */
 typedef struct DirectDrawInterface
@@ -166,6 +168,8 @@ struct SurfaceObject
     BOOL locked_whole;
     /* What its bytes' colours are, held, or NULL. */
     PaletteObject *palette;
+    /* Where blits onto it may draw, held, or NULL for all of it. */
+    ClipperObject *clipper;
     /* The colour DDBLT_KEYSRC leaves out of a blit from it, where it has one. */
     DDCOLORKEY source_key;
     BOOL source_keyed;
@@ -291,6 +295,17 @@ DWORD directdraw_display_present(DWORD index, const RECT *part);
  */
 void directdraw_display_colours(const DWORD *colours);
 
+/* directdraw_display_visible's answer for no window (user_startup.h's DISPLAY_VISIBLE_NONE). */
+#define DIRECTDRAW_DISPLAY_NO_WINDOW 0xFFFFFFFFUL
+
+/**
+ * @brief What of a window's client no other window covers now, in screen coordinates
+ *
+ * @return How many rectangles there are, no more than @p room written, or
+ *         DIRECTDRAW_DISPLAY_NO_WINDOW
+ */
+DWORD directdraw_display_visible(HWND window, RECT *rects, DWORD room);
+
 /** @brief The card's memory in bytes as its BIOS says, 0 where it is not known */
 DWORD directdraw_display_memory(void);
 
@@ -350,6 +365,25 @@ BOOL directdraw_palette_fits(const PaletteObject *palette);
 /** @brief Every byte's colour, 0x00RRGGBB: a palette's, or with NULL the system's */
 void directdraw_palette_colours(const PaletteObject *palette, DWORD *colours);
 
+/** @brief Makes a clipper as CreateClipper asks, under the DLL's lock */
+HRESULT directdraw_clipper_create(DWORD flags, IDirectDrawClipper **out, IUnknown *outer);
+
+/** @brief The clipper a program names, or NULL when it is none of ours */
+ClipperObject *directdraw_clipper_of(void *self);
+
+/** @brief Holds a clipper once more; the interface it is held by */
+IDirectDrawClipper *directdraw_clipper_hold(ClipperObject *clipper);
+
+/** @brief Lets go of a clipper, which ends with its last holder; how many are left */
+LONG directdraw_clipper_let_go(ClipperObject *clipper);
+
+/**
+ * @brief Where a clipper lets a blit draw now, good until its next call, under the DLL's lock
+ *
+ * @return DDERR_NOCLIPLIST with neither a window nor a list
+ */
+HRESULT directdraw_clipper_rects(ClipperObject *clipper, const RECT **rects, DWORD *count);
+
 /** @brief Ends every surface of an object that ends, under the DLL's lock */
 void directdraw_surfaces_end(DirectDrawObject *owner);
 
@@ -370,7 +404,6 @@ DWORD directdraw_video_free(DWORD total);
  */
 #define DIRECTDRAW_STUB_METHODS(X)                                                                 \
     X(IDirectDraw, Compact, 0)                                                                     \
-    X(IDirectDraw, CreateClipper, 3)                                                               \
     X(IDirectDraw, DuplicateSurface, 2)                                                            \
     X(IDirectDraw, EnumSurfaces, 4)                                                                \
     X(IDirectDrawSurface, AddAttachedSurface, 1)                                                   \
@@ -379,11 +412,9 @@ DWORD directdraw_video_free(DWORD total);
     X(IDirectDrawSurface, DeleteAttachedSurface, 2)                                                \
     X(IDirectDrawSurface, EnumAttachedSurfaces, 2)                                                 \
     X(IDirectDrawSurface, EnumOverlayZOrders, 3)                                                   \
-    X(IDirectDrawSurface, GetClipper, 1)                                                           \
     X(IDirectDrawSurface, GetDC, 1)                                                                \
     X(IDirectDrawSurface, GetOverlayPosition, 2)                                                   \
     X(IDirectDrawSurface, ReleaseDC, 1)                                                            \
-    X(IDirectDrawSurface, SetClipper, 1)                                                           \
     X(IDirectDrawSurface, SetOverlayPosition, 2)                                                   \
     X(IDirectDrawSurface, UpdateOverlay, 5)                                                        \
     X(IDirectDrawSurface, UpdateOverlayDisplay, 1)                                                 \

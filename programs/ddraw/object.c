@@ -591,6 +591,19 @@ static HRESULT WINAPI create_palette(IDirectDraw *self, DWORD dwFlags, PALETTEEN
     return answer;
 }
 
+static HRESULT WINAPI create_clipper(IDirectDraw *self, DWORD dwFlags,
+                                     IDirectDrawClipper **lplpDDClipper, IUnknown *pUnkOuter)
+{
+    HRESULT answer = DDERR_INVALIDOBJECT;
+
+    EnterCriticalSection(&directdraw_lock);
+    if (interface_of(self) != NULL) {
+        answer = directdraw_clipper_create(dwFlags, lplpDDClipper, pUnkOuter);
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    return answer;
+}
+
 /* The display's mode is read before the lock is taken: it asks USER32 and GDI32. */
 static HRESULT WINAPI create_surface(IDirectDraw *self, DDSURFACEDESC *lpDDSurfaceDesc,
                                      IDirectDrawSurface **lplpDDSurface, IUnknown *pUnkOuter)
@@ -762,7 +775,7 @@ const IDirectDrawVtbl directdraw_first_methods = {
     FIRST(AddRef, add_ref),
     FIRST(Release, release),
     FIRST(Compact, directdraw_stub_IDirectDraw_Compact),
-    FIRST(CreateClipper, directdraw_stub_IDirectDraw_CreateClipper),
+    FIRST(CreateClipper, create_clipper),
     FIRST(CreatePalette, create_palette),
     FIRST(CreateSurface, create_surface),
     FIRST(DuplicateSurface, directdraw_stub_IDirectDraw_DuplicateSurface),
@@ -788,7 +801,7 @@ const IDirectDraw2Vtbl directdraw_second_methods = {
     SECOND(AddRef, add_ref),
     SECOND(Release, release),
     SECOND(Compact, directdraw_stub_IDirectDraw_Compact),
-    SECOND(CreateClipper, directdraw_stub_IDirectDraw_CreateClipper),
+    SECOND(CreateClipper, create_clipper),
     SECOND(CreatePalette, create_palette),
     SECOND(CreateSurface, create_surface),
     SECOND(DuplicateSurface, directdraw_stub_IDirectDraw_DuplicateSurface),

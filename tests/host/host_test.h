@@ -121,6 +121,7 @@ void test_ddraw_format(void);
 void test_ddraw_caps(void);
 void test_ddraw_modes(void);
 void test_ddraw_palette(void);
+void test_ddraw_clip(void);
 void test_ddraw_level(void);
 void test_ddraw_layout(void);
 void test_ddraw_blit(void);

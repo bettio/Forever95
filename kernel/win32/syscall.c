@@ -497,6 +497,10 @@ __attribute__((noinline)) static void serve_private(TrapFrame *frame, uint32_t i
         return;
     }
 
+    case SYSCALL_DISPLAY_VISIBLE:
+        frame->eax = user32_visible_rects(frame->ecx, frame->edx, frame->ebx);
+        return;
+
     case SYSCALL_DISPLAY_MEMORY:
         frame->eax = display_card_memory();
         return;

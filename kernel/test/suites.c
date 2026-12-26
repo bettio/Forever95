@@ -410,6 +410,7 @@
 #define DDRAW_MODE_SUITE "ddraw.mode"
 #define DDRAW_PALETTE_SUITE "ddraw.palette"
 #define DDRAW_PRIMARY_SUITE "ddraw.primary"
+#define DDRAW_CLIPPER_SUITE "ddraw.clipper"
 #define DDRAW_FLIP_SUITE "ddraw.flip"
 #define DDRAW_FLIP_SHOWN_SUITE "ddraw.flip_shown"
 #define DDRAW_FLIP_PACED_SUITE "ddraw.flip_paced"
@@ -14309,6 +14310,24 @@ static void run_ddraw_primary_suite(const SuiteContext *context)
     qemu_test_check("frame_captured", frame_captured);
 }
 
+/* ddraw.clipper: where a clipper lets blits draw, by a window and by a list. */
+static void run_ddraw_clipper_suite(const SuiteContext *context)
+{
+    static const AppCheck ddraw_clipper_checks[] = {
+        {"ddraw_clipper_made", APP_DDRAW_CLIPPER_MADE},
+        {"ddraw_clipper_window", APP_DDRAW_CLIPPER_WINDOW},
+        {"ddraw_clipper_covered", APP_DDRAW_CLIPPER_COVERED},
+        {"ddraw_clipper_copied", APP_DDRAW_CLIPPER_COPIED},
+        {"ddraw_clipper_listed", APP_DDRAW_CLIPPER_LISTED},
+        {"ddraw_clipper_refused", APP_DDRAW_CLIPPER_REFUSED},
+        {"ddraw_clipper_ended", APP_DDRAW_CLIPPER_ENDED},
+        {"ddraw_clipper_stack_balance", APP_DDRAW_CLIPPER_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, ddraw_clipper_checks,
+                                  sizeof(ddraw_clipper_checks) / sizeof(ddraw_clipper_checks[0]));
+}
+
 /* ddraw.flip_shown: the same program held at its first flip, its frame the flip's alone. */
 static void run_ddraw_flip_shown_suite(const SuiteContext *context)
 {
@@ -16569,6 +16588,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_ddraw_palette_suite(context);
     } else if (strcmp(name, DDRAW_PRIMARY_SUITE) == 0) {
         run_ddraw_primary_suite(context);
+    } else if (strcmp(name, DDRAW_CLIPPER_SUITE) == 0) {
+        run_ddraw_clipper_suite(context);
     } else if (strcmp(name, DDRAW_FLIP_SUITE) == 0) {
         run_ddraw_flip_suite(context);
     } else if (strcmp(name, DDRAW_FLIP_SHOWN_SUITE) == 0) {

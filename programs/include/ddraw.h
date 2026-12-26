@@ -73,6 +73,7 @@
 #define DDERR_INVALIDPIXELFORMAT DDRAW_ERROR(145)
 #define DDERR_INVALIDRECT DDRAW_ERROR(150)
 #define DDERR_LOCKEDSURFACES DDRAW_ERROR(160)
+#define DDERR_NOCLIPLIST DDRAW_ERROR(205)
 #define DDERR_NOCOOPERATIVELEVELSET DDRAW_ERROR(212)
 #define DDERR_NOCOLORKEY DDRAW_ERROR(215)
 #define DDERR_NOCOLORKEYHW DDRAW_ERROR(220)
@@ -102,6 +103,9 @@
 #define DDERR_INVALIDDIRECTDRAWGUID DDRAW_ERROR(561)
 #define DDERR_DIRECTDRAWALREADYCREATED DDRAW_ERROR(562)
 #define DDERR_PRIMARYSURFACEALREADYEXISTS DDRAW_ERROR(564)
+#define DDERR_REGIONTOOSMALL DDRAW_ERROR(566)
+#define DDERR_CLIPPERISUSINGHWND DDRAW_ERROR(567)
+#define DDERR_NOCLIPPERATTACHED DDRAW_ERROR(568)
 #define DDERR_NOHWND DDRAW_ERROR(569)
 #define DDERR_HWNDALREADYSET DDRAW_ERROR(571)
 #define DDERR_NOPALETTEATTACHED DDRAW_ERROR(572)
@@ -412,6 +416,43 @@ typedef struct IDirectDraw2 IDirectDraw2;
 typedef struct IDirectDrawSurface IDirectDrawSurface;
 typedef struct IDirectDrawPalette IDirectDrawPalette;
 typedef struct IDirectDrawClipper IDirectDrawClipper;
+
+/* wingdi.h's region as GetRegionData writes one, which a clipper's list is. */
+typedef struct RGNDATAHEADER
+{
+    DWORD dwSize;
+    DWORD iType;
+    DWORD nCount;
+    DWORD nRgnSize;
+    RECT rcBound;
+} RGNDATAHEADER;
+
+typedef struct RGNDATA
+{
+    RGNDATAHEADER rdh;
+    char Buffer[1];
+} RGNDATA;
+
+#define RDH_RECTANGLES 1
+
+typedef struct IDirectDrawClipperVtbl
+{
+    HRESULT(WINAPI *QueryInterface)(IDirectDrawClipper *self, REFIID riid, void **ppvObj);
+    ULONG(WINAPI *AddRef)(IDirectDrawClipper *self);
+    ULONG(WINAPI *Release)(IDirectDrawClipper *self);
+    HRESULT(WINAPI *GetClipList)(IDirectDrawClipper *self, RECT *lpRect, RGNDATA *lpClipList,
+                                 DWORD *lpdwSize);
+    HRESULT(WINAPI *GetHWnd)(IDirectDrawClipper *self, HWND *lphWnd);
+    HRESULT(WINAPI *Initialize)(IDirectDrawClipper *self, IDirectDraw *lpDD, DWORD dwFlags);
+    HRESULT(WINAPI *IsClipListChanged)(IDirectDrawClipper *self, BOOL *lpbChanged);
+    HRESULT(WINAPI *SetClipList)(IDirectDrawClipper *self, RGNDATA *lpClipList, DWORD dwFlags);
+    HRESULT(WINAPI *SetHWnd)(IDirectDrawClipper *self, DWORD dwFlags, HWND hWnd);
+} IDirectDrawClipperVtbl;
+
+struct IDirectDrawClipper
+{
+    const IDirectDrawClipperVtbl *lpVtbl;
+};
 
 typedef struct PALETTEENTRY
 {

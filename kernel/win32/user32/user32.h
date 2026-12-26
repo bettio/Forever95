@@ -858,6 +858,8 @@ void user32_regions_left(uint32_t tid, uint32_t address);
 /* An exclusive DirectDraw program's screen (M4, exclusive.c): its private calls, and the
  * work the window system leaves for the gate, done before a call when pending. */
 uint32_t user32_display_call(uint32_t id, uint32_t ecx, uint32_t edx, uint32_t ebx);
+/* 0xF131: a window's visible part copied out as rectangles; how many it has. */
+uint32_t user32_visible_rects(uint32_t hwnd, uint32_t rects_at, uint32_t room);
 extern bool user32_exclusive_pending;
 void user32_exclusive_settle(void);
 /* The shown buffer's pages its owner wrote, presented as a card scans out video memory. */

@@ -508,6 +508,31 @@ static uint32_t set_colours(uint32_t colours_at)
     return DISPLAY_CALL_DONE;
 }
 
+uint32_t user32_visible_rects(uint32_t hwnd, uint32_t rects_at, uint32_t room)
+{
+    GuiCall call;
+    GuiRegion region;
+    uint32_t count = DISPLAY_VISIBLE_NONE;
+
+    gui_gateway_enter(&call, GuiOpQuery);
+
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (window != NULL) {
+        user32_visible(window, window->client, &region);
+
+        uint32_t written = region.count < room ? region.count : room;
+
+        if (written == 0 ||
+            process_copy_out((void *) rects_at, region.rects, written * sizeof(region.rects[0]))) {
+            count = region.count;
+        }
+    }
+    gui_gateway_leave(&call);
+
+    return count;
+}
+
 uint32_t user32_display_call(uint32_t id, uint32_t ecx, uint32_t edx, uint32_t ebx)
 {
     user32_exclusive_settle();

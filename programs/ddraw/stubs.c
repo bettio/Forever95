@@ -28,15 +28,6 @@
 DIRECTDRAW_STUB_METHODS(DIRECTDRAW_DEFINE_STUB)
 #undef DIRECTDRAW_DEFINE_STUB
 
-/* Clippers are not built: no program we run cuts its blits by a window's region. */
-HRESULT WINAPI DirectDrawCreateClipper(DLL_STUB_PARAMETERS_3)
-{
-    static unsigned char said;
-
-    dll_stub_said("DDRAW!DirectDrawCreateClipper", &said);
-    return DDERR_UNSUPPORTED;
-}
-
 /* DirectDraw made through COM's class factories is not built. */
 HRESULT WINAPI DllGetClassObject(DLL_STUB_PARAMETERS_3)
 {

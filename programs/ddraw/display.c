@@ -37,6 +37,7 @@
 #define DISPLAY_PRESENT_CALL 0xF047UL
 #define DISPLAY_MEMORY_CALL 0xF048UL
 #define DISPLAY_COLOURS_CALL 0xF130UL
+#define DISPLAY_VISIBLE_CALL 0xF131UL
 
 /* Not in win32.h: SetWindowPos's band for a window leaving the topmost ones. */
 #define HWND_NOTOPMOST ((HWND) (-2))
@@ -158,6 +159,11 @@ DWORD directdraw_display_present(DWORD index, const RECT *part)
 void directdraw_display_colours(const DWORD *colours)
 {
     display_call(DISPLAY_COLOURS_CALL, (DWORD) colours, 0, 0);
+}
+
+DWORD directdraw_display_visible(HWND window, RECT *rects, DWORD room)
+{
+    return display_call(DISPLAY_VISIBLE_CALL, (DWORD) window, (DWORD) rects, room);
 }
 
 /*

@@ -179,6 +179,9 @@ static void surface_free(SurfaceObject *surface)
     if (surface->palette != NULL) {
         directdraw_palette_let_go(surface->palette);
     }
+    if (surface->clipper != NULL) {
+        directdraw_clipper_let_go(surface->clipper);
+    }
     video_used -= surface->video_bytes;
     surface->first.vtable = NULL;
     if (surface->pixels != NULL && surface->buffer == DIRECTDRAW_NO_BUFFER) {
@@ -1156,6 +1159,128 @@ static const DDCOLORKEY *own_key(const SurfaceObject *surface, DDCOLORKEY *key)
     return key;
 }
 
+/* Farther than any surface reaches, where a clipped blit's sums still fit their words. */
+#define CLIP_REACH 0x00FFFFFF
+#define CLIP_SIDE_MAX 0xFFFF
+
+/* A clipped blit's place: a part with a pixel in it, which may lie past the surface's edges. */
+static BOOL clipped_place(const SurfaceObject *surface, const RECT *rect, DdrawRect *place)
+{
+    place->left = rect != NULL ? rect->left : 0;
+    place->top = rect != NULL ? rect->top : 0;
+    place->right = rect != NULL ? rect->right : (int32_t) surface->layout.width;
+    place->bottom = rect != NULL ? rect->bottom : (int32_t) surface->layout.height;
+    return place->left >= -CLIP_REACH && place->top >= -CLIP_REACH && place->right <= CLIP_REACH &&
+           place->bottom <= CLIP_REACH && place->left < place->right &&
+           place->top < place->bottom && place->right - place->left <= CLIP_SIDE_MAX &&
+           place->bottom - place->top <= CLIP_SIDE_MAX;
+}
+
+/* The pieces of a blit that its clipper lets through, each drawn and shown. */
+static void blt_pieces(SurfaceObject *destination, const DdrawRect *place, const RECT *rects,
+                       DWORD count, const DdrawView *source, const DdrawKey *key, DWORD colour)
+{
+    DdrawRect whole = {0, 0, (int32_t) destination->layout.width,
+                       (int32_t) destination->layout.height};
+    DdrawRect inside;
+
+    if (!ddraw_clip_meet(place, &whole, &inside)) {
+        return;
+    }
+    for (DWORD index = 0; index < count; index++) {
+        DdrawRect piece;
+        RECT part;
+        DdrawView view;
+
+        if (!ddraw_clip_meet(&inside, (const DdrawRect *) &rects[index], &piece)) {
+            continue;
+        }
+        part.left = piece.left;
+        part.top = piece.top;
+        part.right = piece.right;
+        part.bottom = piece.bottom;
+        blt_part(destination, &part, &view);
+        if (source == NULL) {
+            ddraw_blit_fill(&view, colour);
+        } else {
+            ddraw_clip_copy(&view, (uint32_t) (piece.left - place->left),
+                            (uint32_t) (piece.top - place->top),
+                            (uint32_t) (place->right - place->left),
+                            (uint32_t) (place->bottom - place->top), source, key);
+        }
+        show(destination, &part);
+    }
+}
+
+/*
+ * A blit onto a surface with a clipper: cut to its rectangles and to the
+ * surface, where one without a clipper is refused past an edge (Q123KEY). A
+ * copy within one surface goes through a copy of its source, since one piece
+ * could write over what the next one reads. The clipper's rectangles are
+ * good under the DLL's lock alone.
+ */
+static HRESULT blt_clipped(SurfaceObject *destination, const RECT *destination_rect,
+                           SurfaceObject *source, const RECT *source_rect,
+                           const DDCOLORKEY *source_key, DWORD colour)
+{
+    DdrawView from;
+    DdrawView copy;
+    DdrawKey key;
+    DdrawRect place;
+    const RECT *rects;
+    DWORD count;
+    HRESULT answer;
+
+    if (!clipped_place(destination, destination_rect, &place) ||
+        (source != NULL && !blt_part(source, source_rect, &from))) {
+        return DDERR_INVALIDRECT;
+    }
+    if (source != NULL && source->format != destination->format) {
+        return DDERR_INVALIDPIXELFORMAT;
+    }
+    if (source_key != NULL) {
+        key.mask = ddraw_format_key_mask(source->format);
+        key.low = source_key->dwColorSpaceLowValue;
+        key.high = source_key->dwColorSpaceHighValue;
+    }
+    copy.pixels = NULL;
+    if (source == destination) {
+        copy = from;
+        copy.pitch = from.width * from.bytes_per_pixel;
+        copy.pixels = (uint8_t *) HeapAlloc(directdraw_heap, 0, copy.pitch * copy.height);
+        if (copy.pixels == NULL) {
+            return DDERR_OUTOFMEMORY;
+        }
+    }
+    EnterCriticalSection(&directdraw_lock);
+    answer = destination->clipper != NULL
+                 ? directdraw_clipper_rects(destination->clipper, &rects, &count)
+                 : DDERR_NOCLIPLIST;
+    if (answer == DD_OK && !blt_hold(destination)) {
+        answer = DDERR_SURFACEBUSY;
+    } else if (answer == DD_OK) {
+        if (source != NULL && source != destination && !blt_hold(source)) {
+            answer = DDERR_SURFACEBUSY;
+        } else {
+            if (copy.pixels != NULL) {
+                ddraw_blit_copy(&copy, &from, NULL);
+                from = copy;
+            }
+            blt_pieces(destination, &place, rects, count, source != NULL ? &from : NULL,
+                       source_key != NULL ? &key : NULL, colour);
+            if (source != NULL && source != destination) {
+                blt_let_go(source);
+            }
+        }
+        blt_let_go(destination);
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    if (copy.pixels != NULL) {
+        HeapFree(directdraw_heap, 0, copy.pixels);
+    }
+    return answer;
+}
+
 /*
  * Blt's checks, then a fill or a copy done within the call: a blit is never
  * still drawing. What DDRAW.DLL leaves to a card it does not have says so and
@@ -1197,6 +1322,9 @@ static HRESULT WINAPI surface_blt(IDirectDrawSurface *self, RECT *lpDestRect,
         return DDERR_SURFACELOST;
     }
     if ((dwFlags & DDBLT_COLORFILL) != 0) {
+        if (destination->clipper != NULL && destination->pixels != NULL) {
+            return blt_clipped(destination, lpDestRect, NULL, NULL, NULL, lpDDBltFx->dwFillColor);
+        }
         if (!blt_part(destination, lpDestRect, &to)) {
             return DDERR_INVALIDRECT;
         }
@@ -1233,6 +1361,9 @@ static HRESULT WINAPI surface_blt(IDirectDrawSurface *self, RECT *lpDestRect,
     if (destination->pixels == NULL || from->surface->pixels == NULL) {
         dll_stub_said("DDRAW!IDirectDrawSurface::Blt(primary)", &said_primary);
         return DDERR_UNSUPPORTED;
+    }
+    if (destination->clipper != NULL) {
+        return blt_clipped(destination, lpDestRect, from->surface, lpSrcRect, key, 0);
     }
     answer = blt_copy(destination, lpDestRect, from->surface, lpSrcRect, key);
     if (answer == DD_OK) {
@@ -1275,6 +1406,10 @@ static HRESULT WINAPI surface_blt_fast(IDirectDrawSurface *self, DWORD dwX, DWOR
     }
     if (destination->pixels == NULL || from->surface->pixels == NULL) {
         dll_stub_said("DDRAW!IDirectDrawSurface::BltFast(primary)", &said_primary);
+        return DDERR_UNSUPPORTED;
+    }
+    /* DirectX 3 has no clipped BltFast (Q123KEY). */
+    if (destination->clipper != NULL) {
         return DDERR_UNSUPPORTED;
     }
     /* A place past the surface is refused before it is a signed number. */
@@ -1346,6 +1481,62 @@ static HRESULT WINAPI surface_set_color_key(IDirectDrawSurface *self, DWORD dwFl
     }
     LeaveCriticalSection(&directdraw_lock);
     return DD_OK;
+}
+
+/* No clipper set answers DDERR_NOCLIPPERATTACHED, and NULL goes out (Q123KEY). */
+static HRESULT WINAPI surface_get_clipper(IDirectDrawSurface *self,
+                                          IDirectDrawClipper **lplpDDClipper)
+{
+    SurfaceInterface *held;
+    HRESULT answer = DD_OK;
+
+    EnterCriticalSection(&directdraw_lock);
+    held = surface_checked(self);
+    if (held == NULL) {
+        answer = DDERR_INVALIDOBJECT;
+    } else if (IsBadWritePtr(lplpDDClipper, sizeof(*lplpDDClipper))) {
+        answer = DDERR_INVALIDPARAMS;
+    } else if (held->surface->clipper == NULL) {
+        *lplpDDClipper = NULL;
+        answer = DDERR_NOCLIPPERATTACHED;
+    } else {
+        *lplpDDClipper = directdraw_clipper_hold(held->surface->clipper);
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    return answer;
+}
+
+/* The surface holds its clipper once, and NULL lets go of it, as of a palette (Q123KEY). */
+static HRESULT WINAPI surface_set_clipper(IDirectDrawSurface *self, IDirectDrawClipper *lpDDClipper)
+{
+    SurfaceInterface *held;
+    ClipperObject *clipper = NULL;
+    ClipperObject *before;
+    HRESULT answer = DD_OK;
+
+    EnterCriticalSection(&directdraw_lock);
+    held = surface_checked(self);
+    if (lpDDClipper != NULL) {
+        clipper = directdraw_clipper_of(lpDDClipper);
+    }
+    if (held == NULL) {
+        answer = DDERR_INVALIDOBJECT;
+    } else if (lpDDClipper != NULL && clipper == NULL) {
+        answer = DDERR_INVALIDPARAMS;
+    } else if (clipper == NULL && held->surface->clipper == NULL) {
+        answer = DDERR_NOCLIPPERATTACHED;
+    } else {
+        before = held->surface->clipper;
+        held->surface->clipper = clipper;
+        if (clipper != NULL) {
+            directdraw_clipper_hold(clipper);
+        }
+        if (before != NULL) {
+            directdraw_clipper_let_go(before);
+        }
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    return answer;
 }
 
 #define SURFACE(field, function) DIRECTDRAW_ENTRY(IDirectDrawSurfaceVtbl, field, function)
@@ -1537,7 +1728,7 @@ const IDirectDrawSurfaceVtbl directdraw_surface_methods = {
     SURFACE(GetAttachedSurface, surface_get_attached_surface),
     SURFACE(GetBltStatus, surface_get_blt_status),
     SURFACE(GetCaps, surface_get_caps),
-    SURFACE(GetClipper, directdraw_stub_IDirectDrawSurface_GetClipper),
+    SURFACE(GetClipper, surface_get_clipper),
     SURFACE(GetColorKey, surface_get_color_key),
     SURFACE(GetDC, directdraw_stub_IDirectDrawSurface_GetDC),
     SURFACE(GetFlipStatus, surface_get_flip_status),
@@ -1550,7 +1741,7 @@ const IDirectDrawSurfaceVtbl directdraw_surface_methods = {
     SURFACE(Lock, surface_lock),
     SURFACE(ReleaseDC, directdraw_stub_IDirectDrawSurface_ReleaseDC),
     SURFACE(Restore, surface_restore),
-    SURFACE(SetClipper, directdraw_stub_IDirectDrawSurface_SetClipper),
+    SURFACE(SetClipper, surface_set_clipper),
     SURFACE(SetColorKey, surface_set_color_key),
     SURFACE(SetOverlayPosition, directdraw_stub_IDirectDrawSurface_SetOverlayPosition),
     SURFACE(SetPalette, surface_set_palette),

@@ -871,6 +871,15 @@ extern "C" {
  * EAX is a DISPLAY_CALL_ answer.
  */
 #define SYSCALL_DISPLAY_COLOURS 0xF130
+/*
+ * What of a window's client no other window covers now, for DDRAW.DLL's
+ * clippers: ECX the window, EDX where its rectangles go, in screen
+ * coordinates, EBX how many there is room for. EAX is how many there are, of
+ * which no more than EBX are written, or DISPLAY_VISIBLE_NONE for no window or
+ * a place that cannot be written.
+ */
+#define SYSCALL_DISPLAY_VISIBLE 0xF131
+#define DISPLAY_VISIBLE_NONE 0xFFFFFFFFU
 #define DISPLAY_CALL_DONE 0U
 #define DISPLAY_CALL_NOT_LISTED 1U
 #define DISPLAY_CALL_NOT_OWNER 2U

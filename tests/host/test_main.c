@@ -96,6 +96,7 @@ static const Suite suites[] = {
     {"ddraw_caps", test_ddraw_caps},
     {"ddraw_modes", test_ddraw_modes},
     {"ddraw_palette", test_ddraw_palette},
+    {"ddraw_clip", test_ddraw_clip},
     {"ddraw_level", test_ddraw_level},
     {"ddraw_layout", test_ddraw_layout},
     {"ddraw_blit", test_ddraw_blit},
