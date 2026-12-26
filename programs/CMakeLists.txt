@@ -88,6 +88,18 @@ forever95_build_program(
     OUT_VARIABLE dplayx_library)
 set(FOREVER95_DPLAYX_LIBRARY "${dplayx_library}" PARENT_SCOPE)
 
+# DINPUT.DLL, ours: there to be found, DirectInput not built (ADR-855).
+forever95_build_program(
+    NAME DINPUT.DLL
+    DIRECTORY dinput
+    LIBRARY
+    EXPORTS dinput.def
+    IMAGE_BASE 0x7FED0000
+    ENTRY _DllMain@12
+    SOURCES dinput.c
+    OUT_VARIABLE dinput_library)
+set(FOREVER95_DINPUT_LIBRARY "${dinput_library}" PARENT_SCOPE)
+
 # WINSPOOL.DRV, ours, in ring 3: the calls MFC30 imports, as Windows 95 answers
 # them with no printer (ADR-251). Carried as a file on C: and as a boot
 # module, never in the kernel's image. It needs only KERNEL32, so both trees

@@ -34,6 +34,8 @@ __declspec(dllimport) long __stdcall DirectPlayEnumerateA(void *lpEnumDPCallback
 __declspec(dllimport) long __stdcall DirectPlayLobbyCreateA(const void *lpGUID, void **lplpDPL,
                                                             void *lpUnk, void *lpData,
                                                             unsigned long dwDataSize);
+__declspec(dllimport) long __stdcall DirectInputCreateA(void *hinst, unsigned long dwVersion,
+                                                        void **lplpDirectInput, void *punkOuter);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) void *__stdcall GetProcAddress(void *hModule, const char *lpProcName);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
@@ -43,6 +45,7 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define FOURCC_VIDC 0x63646976UL
 #define E_INVALIDARG 0x80070057UL
 #define DPERR_UNAVAILABLE 0x887700FAUL
+#define E_FAIL 0x80004005UL
 #define FILL 0x5A5A5A5AUL
 #define WORDS 32
 
@@ -138,6 +141,13 @@ static int network_play(void)
            at("DPLAYX.DLL", 4, DirectPlayLobbyCreateA) && at("DPLAYX.DLL", 9, DirectPlayEnumerate);
 }
 
+/* DirectInput is there to be found, and makes nothing. */
+static int direct_input(void)
+{
+    return CALL(DirectInputCreateA(0, 0x0500, (void **) untouched, 0)) == E_FAIL && unwritten() &&
+           at("DINPUT.DLL", 1, DirectInputCreateA);
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -153,6 +163,9 @@ void mainCRTStartup(void)
     }
     if (network_play()) {
         checks |= APP_NOT_INSTALLED_NETWORK_PLAY;
+    }
+    if (direct_input()) {
+        checks |= APP_NOT_INSTALLED_DIRECT_INPUT;
     }
     if (stack_balanced) {
         checks |= APP_NOT_INSTALLED_STACK_BALANCE;

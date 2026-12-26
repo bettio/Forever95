@@ -94,6 +94,7 @@ function(forever95_own_files files_variable)
         "${system}\\COMDLG32.DLL=${FOREVER95_COMDLG32_LIBRARY}"
         "${system}\\DDRAW.DLL=${FOREVER95_DDRAW_LIBRARY}"
         "${system}\\DESK.CPL=${FOREVER95_DESK_APPLET}"
+        "${system}\\DINPUT.DLL=${FOREVER95_DINPUT_LIBRARY}"
         "${system}\\DOSHOST.EXE=${FOREVER95_DOSHOST_PROGRAM}"
         "${system}\\DOSVIEW.EXE=${FOREVER95_DOSVIEW_PROGRAM}"
         "${system}\\DPLAYX.DLL=${FOREVER95_DPLAYX_LIBRARY}"

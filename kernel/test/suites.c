@@ -4325,6 +4325,7 @@ static void run_not_installed_checks(const SuiteContext *context)
         {"not_installed_input_method", APP_NOT_INSTALLED_INPUT_METHOD},
         {"not_installed_video", APP_NOT_INSTALLED_VIDEO},
         {"not_installed_network_play", APP_NOT_INSTALLED_NETWORK_PLAY},
+        {"not_installed_direct_input", APP_NOT_INSTALLED_DIRECT_INPUT},
         {"not_installed_stack_balance", APP_NOT_INSTALLED_STACK_BALANCE},
     };
 
