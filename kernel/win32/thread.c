@@ -542,6 +542,7 @@ void thread_condemn(Thread *thread, uint32_t exit_code, void (*end)(void))
     thread->suspend_count = 0;
     thread->wait.kind = ThreadWaitNone;
     thread->wait.has_deadline = false;
+    thread->wait.alertable = false;
     thread->exit_code = exit_code;
     thread->condemned = true;
 
