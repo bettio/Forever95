@@ -22,6 +22,7 @@ typedef enum
     ShapeEllipse,
     ShapeRoundRect,
     ShapePolygon,
+    ShapePolygons,
     ShapePolyline,
     ShapeArc,
     ShapePie
@@ -35,12 +36,16 @@ typedef struct Shape
     GfxShapeStyle style;
     /* A polygon's points, or an arc's start and end, in screen coordinates. */
     const GfxPoint *points;
+    /* How many they are; for several polygons, how many of polygon_counts count them. */
     uint32_t count;
 } Shape;
 
 /* A polygon's points as Polygon read them, kept off the kernel's stack. */
 static POINT polygon_given[GFX_POLYGON_MAX_POINTS];
 static GfxPoint polygon_points[GFX_POLYGON_MAX_POINTS];
+/* A PolyPolygon's counts: each polygon has two points at least. */
+#define POLYGONS_MOST (GFX_POLYGON_MAX_POINTS / 2U)
+static uint32_t polygon_counts[POLYGONS_MOST];
 
 static GfxRect to_gfx(RECT rect)
 {
@@ -139,6 +144,10 @@ static void draw(const GuiDc *dc, const Shape *shape)
                 break;
             case ShapePolygon:
                 gfx_draw_polygon(surface, &limit, shape->points, shape->count, &shape->style);
+                break;
+            case ShapePolygons:
+                gfx_draw_polygons(surface, &limit, shape->points, polygon_counts, shape->count,
+                                  &shape->style);
                 break;
             case ShapePolyline:
                 gfx_draw_polyline(surface, &limit, shape->points, shape->count, &shape->style);
@@ -266,6 +275,20 @@ BOOL WINAPI g32_RoundRect(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightR
     return drawn;
 }
 
+/* The first @p count points of polygon_given drawn, as so many polygons unless that is 0. */
+static void draw_given(shape_kind_t kind, const GuiDc *dc, uint32_t count, uint32_t polygons)
+{
+    for (uint32_t index = 0; index < count; index++) {
+        polygon_points[index].x = gui_dc_screen_x(dc, polygon_given[index].x);
+        polygon_points[index].y = gui_dc_screen_y(dc, polygon_given[index].y);
+    }
+
+    Shape shape = {kind, box_of(polygon_points, count), style_of(dc), polygon_points,
+                   polygons != 0 ? polygons : count};
+
+    draw(dc, &shape);
+}
+
 /*
  * Points read before anything is drawn, from the DC's position first when
  * @p from_position: fewer than two, more than GFX_POLYGON_MAX_POINTS, or
@@ -292,18 +315,100 @@ static BOOL draw_points(shape_kind_t kind, DWORD hdc, const POINT *lpPoints, LON
         if (from_position) {
             polygon_given[0] = (POINT) {dc->position_x, dc->position_y};
         }
-        for (uint32_t index = 0; index < count; index++) {
-            polygon_points[index].x = gui_dc_screen_x(dc, polygon_given[index].x);
-            polygon_points[index].y = gui_dc_screen_y(dc, polygon_given[index].y);
-        }
-
-        Shape shape = {kind, box_of(polygon_points, count), style_of(dc), polygon_points, count};
-
-        draw(dc, &shape);
+        draw_given(kind, dc, count, 0);
         if (from_position) {
             dc->position_x = polygon_given[count - 1U].x;
             dc->position_y = polygon_given[count - 1U].y;
         }
+        drawn = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return drawn;
+}
+
+/*
+ * How many points polygon_counts asks for, or 0 when a polygon has fewer
+ * than two or they are more than can be drawn.
+ */
+static uint32_t points_of(uint32_t polygons)
+{
+    uint32_t total = 0;
+
+    for (uint32_t index = 0; index < polygons; index++) {
+        if (polygon_counts[index] < 2U || polygon_counts[index] > GFX_POLYGON_MAX_POINTS - total) {
+            return 0;
+        }
+        total += polygon_counts[index];
+    }
+
+    return total;
+}
+
+/* Several polygons filled as one shape. What is refused is as Polygon's (PROVISIONAL). */
+BOOL WINAPI g32_PolyPolygon(DWORD hdc, const POINT *lpPoints, const LONG *lpPolyCounts, LONG nCount)
+{
+    GuiCall call;
+    BOOL drawn = FALSE;
+    uint32_t polygons = nCount < 1 ? 0 : (uint32_t) nCount;
+
+    gui_gateway_enter(&call, GuiOpDraw);
+
+    const GuiDc *dc = gdi32_own_dc(&call, hdc);
+    uint32_t total =
+        polygons != 0 && polygons <= POLYGONS_MOST &&
+                process_copy_in(polygon_counts, lpPolyCounts, polygons * sizeof(polygon_counts[0]))
+            ? points_of(polygons)
+            : 0;
+
+    if (dc != NULL && !dc->information && total != 0 &&
+        process_copy_in(polygon_given, lpPoints, total * sizeof(POINT))) {
+        draw_given(ShapePolygons, dc, total, polygons);
+        drawn = TRUE;
+    }
+
+    gui_gateway_leave(&call);
+
+    return drawn;
+}
+
+/* @p count signed words of a metafile's record, each made 32 bits. */
+static bool read_words(uint32_t address, uint32_t count, LONG *out)
+{
+    int16_t chunk[64];
+
+    for (uint32_t done = 0; done < count; done += 64U) {
+        uint32_t some = count - done < 64U ? count - done : 64U;
+
+        if (!process_copy_in(chunk, (const void *) (uintptr_t) (address + 2U * done), 2U * some)) {
+            return false;
+        }
+        for (uint32_t index = 0; index < some; index++) {
+            out[done + index] = chunk[index];
+        }
+    }
+
+    return true;
+}
+
+BOOL gdi32_play_points(DWORD hdc, bool closed, uint32_t counts, uint32_t polygons, uint32_t points,
+                       uint32_t room)
+{
+    GuiCall call;
+    BOOL drawn = FALSE;
+
+    gui_gateway_enter(&call, GuiOpDraw);
+
+    const GuiDc *dc = gdi32_own_dc(&call, hdc);
+    uint32_t total = polygons != 0 && polygons <= POLYGONS_MOST &&
+                             read_words(counts, polygons, (LONG *) polygon_counts)
+                         ? points_of(polygons)
+                         : 0;
+
+    if (dc != NULL && !dc->information && total != 0 && 4U * total <= room &&
+        read_words(points, 2U * total, &polygon_given[0].x)) {
+        draw_given(closed ? ShapePolygons : ShapePolyline, dc, total, closed ? polygons : 0);
         drawn = TRUE;
     }
 
@@ -420,7 +525,6 @@ BOOL WINAPI g32_PolylineTo(DWORD hdc, const POINT *lpPoints, LONG nCount)
 }
 
 /* ExtFloodFill's two kinds. */
-#define FLOODFILLBORDER 0U
 #define FLOODFILLSURFACE 1U
 
 /* The seeds a fill makes room for first, four bytes each; it makes more as it needs them. */

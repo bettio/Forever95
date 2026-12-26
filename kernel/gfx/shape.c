@@ -662,14 +662,6 @@ static void fill_run(void *context, int32_t y, int32_t left, int32_t right)
     brush_run(fill->surface, fill->clip, left, right, y, fill->style);
 }
 
-static void fill_polygon(GfxSurface *surface, const GfxRect *clip, const GfxPoint *points,
-                         uint32_t count, const GfxShapeStyle *style)
-{
-    PolygonFill fill = {surface, clip, style};
-
-    gfx_polygon_runs(points, count, style->winding, fill_run, &fill);
-}
-
 void gfx_draw_polyline(GfxSurface *surface, const GfxRect *clip, const GfxPoint *points,
                        uint32_t count, const GfxShapeStyle *style)
 {
@@ -690,20 +682,10 @@ void gfx_draw_polyline(GfxSurface *surface, const GfxRect *clip, const GfxPoint 
     }
 }
 
-void gfx_draw_polygon(GfxSurface *surface, const GfxRect *clip, const GfxPoint *points,
-                      uint32_t count, const GfxShapeStyle *style)
+/* A polygon's sides, the last back to where the first began. */
+static void draw_sides(GfxSurface *surface, const GfxRect *clip, const GfxPoint *points,
+                       uint32_t count, const GfxShapeStyle *style)
 {
-    if (count < 2U || count > GFX_POLYGON_MAX_POINTS) {
-        return;
-    }
-
-    if (style->has_brush) {
-        fill_polygon(surface, clip, points, count, style);
-    }
-    if (style->pen_width == 0) {
-        return;
-    }
-
     for (uint32_t index = 0; index < count; index++) {
         GfxPoint from = points[index];
         GfxPoint to = points[(index + 1U) % count];
@@ -715,6 +697,36 @@ void gfx_draw_polygon(GfxSurface *surface, const GfxRect *clip, const GfxPoint *
                                style->pen, style->mix);
         }
     }
+}
+
+void gfx_draw_polygons(GfxSurface *surface, const GfxRect *clip, const GfxPoint *points,
+                       const uint32_t *counts, uint32_t polygons, const GfxShapeStyle *style)
+{
+    PolygonFill fill = {surface, clip, style};
+    uint32_t total = 0;
+
+    for (uint32_t index = 0; index < polygons; index++) {
+        if (counts[index] < 2U || counts[index] > GFX_POLYGON_MAX_POINTS - total) {
+            return;
+        }
+        total += counts[index];
+    }
+    if (total == 0) {
+        return;
+    }
+    if (style->has_brush) {
+        gfx_polygons_runs(points, counts, polygons, style->winding, fill_run, &fill);
+    }
+    for (uint32_t index = 0; style->pen_width != 0 && index < polygons; index++) {
+        draw_sides(surface, clip, points, counts[index], style);
+        points += counts[index];
+    }
+}
+
+void gfx_draw_polygon(GfxSurface *surface, const GfxRect *clip, const GfxPoint *points,
+                      uint32_t count, const GfxShapeStyle *style)
+{
+    gfx_draw_polygons(surface, clip, points, &count, 1, style);
 }
 
 /*

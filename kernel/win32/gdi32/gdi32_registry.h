@@ -215,7 +215,8 @@ extern "C" {
     X(CopyEnhMetaFileA, 8, 126)                                                                    \
     X(GetEnhMetaFileBits, 12, 251)                                                                 \
     X(GetWinMetaFileBits, 20, 315)                                                                 \
-    X(SetEnhMetaFileBits, 8, 384)
+    X(SetEnhMetaFileBits, 8, 384)                                                                  \
+    X(PolyPolygon, 16, 343)
 
 /* Windows 95's GDI32 lives here, as Q07HANDL measured. */
 #define GDI32_IMAGE_BASE 0xBFF30000U

@@ -25632,6 +25632,39 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # A metafile's records played, each kind against the calls it stands for:
+    # lines, shapes, polygons, a moved origin, pictures, fills, and objects
+    # numbered on past one that is not made here.
+    forever95_build_pe_fixture(
+        NAME app_gui_metafile_play
+        SOURCE app_gui_metafile_play.c
+        DEF kernel32_exit.def
+        LIBRARIES user32_metafile_play.def gdi32_metafile_play.def
+        PROFILE minimal
+        GUI
+        OUT_VARIABLE gui_metafile_play_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.metafile_play
+        APP "${gui_metafile_play_fixture}"
+        LABELS "gui;gfx"
+        EXPECT
+            "TEST_BEGIN: gui.metafile_play"
+            "CHECK: metafile_play_lines PASS"
+            "CHECK: metafile_play_shapes PASS"
+            "CHECK: metafile_play_polygons PASS"
+            "CHECK: metafile_play_moved PASS"
+            "CHECK: metafile_play_pictures PASS"
+            "CHECK: metafile_play_floods PASS"
+            "CHECK: metafile_play_objects PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # DDEML at both ends, in two processes (ADR-813): a service's name heard of
     # as it is registered; each transaction, with 70,000 bytes, with a data
     # handle for its data, and several at once; changes told with data and

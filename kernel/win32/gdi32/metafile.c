@@ -50,6 +50,9 @@
 /* A record's head: its size in words, a DWORD, then its function. */
 #define RECORD_HEAD 6U
 #define RECORD_MOST_PARAMETERS 11U
+/* The words before the DIB of the records that have one after them. */
+#define STRETCHDIB_PARAMETERS 11U
+#define SETDIBTODEV_PARAMETERS 9U
 
 /* The DIB a blt records: a BITMAPINFOHEADER, then 24-bit rows from the bottom up. */
 #define DIB_HEADER_SIZE 40U
@@ -1059,35 +1062,46 @@ BOOL WINAPI g32_DeleteMetaFile(DWORD hmf)
     return deleted;
 }
 
-/*
- * A DIB record's bits as StretchDIBits draws them. The record keeps the
- * source's y from its top, as the source DC had it; StretchDIBits counts a
- * bottom-up DIB's from its bottom.
- */
-static BOOL play_dib(DWORD hdc, uint32_t info, const Placed *placed, DWORD rop)
+/* Where a record's DIB has its bits, past the header and the table, and its height; 0 for none. */
+static uint32_t dib_bits(uint32_t info, uint32_t usage, int32_t *height_out)
 {
     uint8_t header[DIB_HEADER_SIZE];
 
     if (!process_copy_in(header, (const void *) (uintptr_t) info, sizeof(header)) ||
         get_u32(header, 0) != DIB_HEADER_SIZE) {
-        return FALSE;
+        return 0;
     }
 
-    int32_t height = (int32_t) get_u32(header, 8);
     uint32_t bits = get_u16(header, 14);
     uint32_t compression = get_u32(header, 16);
     uint32_t used = get_u32(header, 32);
-    uint32_t table = bits <= 8U                    ? (used != 0 ? used : 1U << bits) * 4U
+    uint32_t table = bits <= 8U
+                         ? (used != 0 ? used : 1U << bits) * (usage == DIB_RGB_COLORS ? 4U : 2U)
                      : compression == BI_BITFIELDS ? 12U
                                                    : 0U;
-    LONG source_y =
-        height > 0 ? height - placed->source_y - placed->source_height : placed->source_y;
 
-    return g32_StretchDIBits(hdc, placed->x, placed->y, placed->width, placed->height,
-                             placed->source_x, source_y, placed->source_width,
-                             placed->source_height,
-                             (const void *) (uintptr_t) (info + DIB_HEADER_SIZE + table),
-                             (const void *) (uintptr_t) info, DIB_RGB_COLORS, rop) != 0
+    *height_out = (int32_t) get_u32(header, 8);
+
+    return info + DIB_HEADER_SIZE + table;
+}
+
+/*
+ * A DIB record's bits as StretchDIBits draws them. The record of a blit
+ * keeps the source's y from its top, as the source DC had it; StretchDIBits
+ * counts a bottom-up DIB's from its bottom, and its own record does too.
+ */
+static BOOL play_dib(DWORD hdc, uint32_t info, const Placed *placed, bool from_top, uint32_t usage,
+                     DWORD rop)
+{
+    int32_t height;
+    uint32_t bits = dib_bits(info, usage, &height);
+    LONG source_y = from_top && height > 0 ? height - placed->source_y - placed->source_height
+                                           : placed->source_y;
+
+    return bits != 0 && g32_StretchDIBits(hdc, placed->x, placed->y, placed->width, placed->height,
+                                          placed->source_x, source_y, placed->source_width,
+                                          placed->source_height, (const void *) (uintptr_t) bits,
+                                          (const void *) (uintptr_t) info, usage, rop) != 0
                ? TRUE
                : FALSE;
 }
@@ -1110,7 +1124,41 @@ static BOOL play_blt(DWORD hdc, uint32_t address, const uint8_t *record, bool st
     return play_dib(hdc,
                     address + RECORD_HEAD +
                         2U * (stretch ? DIBSTRETCHBLT_PARAMETERS : DIBBITBLT_PARAMETERS),
-                    &placed, rop);
+                    &placed, true, DIB_RGB_COLORS, rop);
+}
+
+/* StretchDIBits' and SetDIBitsToDevice's own records: the DIB after their parameters. */
+static BOOL play_dib_call(DWORD hdc, uint32_t address, const uint8_t *record, uint32_t words)
+{
+    bool stretch = get_u16(record, 4) == META_STRETCHDIB;
+    uint32_t parameters = stretch ? STRETCHDIB_PARAMETERS : SETDIBTODEV_PARAMETERS;
+    uint32_t info = address + RECORD_HEAD + 2U * parameters;
+    int32_t height;
+
+    if (words <= 3U + parameters) {
+        return FALSE;
+    }
+    if (stretch) {
+        Placed placed = {parameter(record, 10), parameter(record, 9), parameter(record, 8),
+                         parameter(record, 7),  parameter(record, 6), parameter(record, 5),
+                         parameter(record, 4),  parameter(record, 3)};
+
+        return play_dib(hdc, info, &placed, false, get_u16(record, RECORD_HEAD + 4U),
+                        get_u32(record, RECORD_HEAD));
+    }
+
+    uint32_t usage = get_u16(record, RECORD_HEAD);
+    uint32_t bits = dib_bits(info, usage, &height);
+
+    return bits != 0 &&
+                   g32_SetDIBitsToDevice(hdc, parameter(record, 8), parameter(record, 7),
+                                         (DWORD) parameter(record, 6), (DWORD) parameter(record, 5),
+                                         parameter(record, 4), parameter(record, 3),
+                                         (DWORD) parameter(record, 2), (DWORD) parameter(record, 1),
+                                         (const void *) (uintptr_t) bits,
+                                         (const void *) (uintptr_t) info, usage) != 0
+               ? TRUE
+               : FALSE;
 }
 
 /*
@@ -1291,6 +1339,90 @@ static BOOL play_text(DWORD hdc, uint32_t address, uint32_t words, bool extended
                                has_dx ? text_advances : NULL);
 }
 
+/*
+ * The shapes and lines, whose parameters are the call's own from the last to
+ * the first; FALSE for another record too.
+ */
+static BOOL play_shape(DWORD hdc, uint32_t address, const uint8_t *record, uint32_t words)
+{
+    uint32_t points = address + RECORD_HEAD + 2U;
+    uint32_t count = get_u16(record, RECORD_HEAD);
+    /* The bytes after the first parameter, which a polygon's points are in. */
+    uint32_t room = words > 4U ? 2U * (words - 4U) : 0;
+
+    switch (get_u16(record, 4)) {
+    case META_LINETO:
+        return g32_LineTo(hdc, parameter(record, 1), parameter(record, 0));
+    case META_MOVETO:
+        return g32_MoveToEx(hdc, parameter(record, 1), parameter(record, 0), NULL);
+    case META_RECTANGLE:
+        return g32_Rectangle(hdc, parameter(record, 3), parameter(record, 2), parameter(record, 1),
+                             parameter(record, 0));
+    case META_ELLIPSE:
+        return g32_Ellipse(hdc, parameter(record, 3), parameter(record, 2), parameter(record, 1),
+                           parameter(record, 0));
+    case META_ROUNDRECT:
+        return g32_RoundRect(hdc, parameter(record, 5), parameter(record, 4), parameter(record, 3),
+                             parameter(record, 2), parameter(record, 1), parameter(record, 0));
+    case META_ARC:
+        return g32_Arc(hdc, parameter(record, 7), parameter(record, 6), parameter(record, 5),
+                       parameter(record, 4), parameter(record, 3), parameter(record, 2),
+                       parameter(record, 1), parameter(record, 0));
+    case META_PIE:
+        return g32_Pie(hdc, parameter(record, 7), parameter(record, 6), parameter(record, 5),
+                       parameter(record, 4), parameter(record, 3), parameter(record, 2),
+                       parameter(record, 1), parameter(record, 0));
+    case META_POLYGON:
+    case META_POLYLINE:
+        return gdi32_play_points(hdc, get_u16(record, 4) == META_POLYGON, points - 2U, 1, points,
+                                 room);
+    case META_POLYPOLYGON:
+        return 2U * count <= room ? gdi32_play_points(hdc, true, points, count, points + 2U * count,
+                                                      room - 2U * count)
+                                  : FALSE;
+    case META_SETPIXEL:
+        (void) g32_SetPixel(hdc, parameter(record, 3), parameter(record, 2),
+                            get_u32(record, RECORD_HEAD));
+        return TRUE;
+    case META_FLOODFILL:
+        return g32_ExtFloodFill(hdc, parameter(record, 3), parameter(record, 2),
+                                get_u32(record, RECORD_HEAD), FLOODFILLBORDER);
+    case META_EXTFLOODFILL:
+        return g32_ExtFloodFill(hdc, parameter(record, 4), parameter(record, 3),
+                                get_u32(record, RECORD_HEAD + 2U), count);
+    default:
+        return FALSE;
+    }
+}
+
+/* The palettes and the brush with a picture, whose bytes are what their calls take. */
+static BOOL play_made(DWORD hdc, uint32_t address, const uint8_t *record, const HandleTable *table)
+{
+    switch (get_u16(record, 4)) {
+    case META_CREATEPALETTE:
+        return table_put(table,
+                         g32_CreatePalette((const void *) (uintptr_t) (address + RECORD_HEAD)));
+    case META_SELECTPALETTE: {
+        uint32_t palette = table_get(table, get_u16(record, RECORD_HEAD));
+
+        return palette != 0 && g32_SelectPalette(hdc, palette, FALSE) != 0 ? TRUE : FALSE;
+    }
+    case META_REALIZEPALETTE:
+        return g32_RealizePalette(hdc) != GDI_ERROR ? TRUE : FALSE;
+    case META_DIBCREATEPATTERNBRUSH:
+        return table_put(table, g32_CreateDIBPatternBrushPt(
+                                    (const void *) (uintptr_t) (address + RECORD_HEAD + 4U),
+                                    get_u16(record, RECORD_HEAD + 2U)));
+    default:
+        /*
+         * A region or a brush with a device's bitmap, not made here: the
+         * objects after it are numbered from its place on, which so is taken.
+         */
+        (void) table_put(table, gui_gdi_stock(GUI_STOCK_NULL_BRUSH));
+        return FALSE;
+    }
+}
+
 /* The record at @p address played on @p hdc: FALSE for one not known here, or broken. */
 static BOOL play(DWORD hdc, uint32_t address, const HandleTable *table)
 {
@@ -1397,8 +1529,44 @@ static BOOL play(DWORD hdc, uint32_t address, const HandleTable *table)
         return play_text(hdc, address, words, false);
     case META_EXTTEXTOUT:
         return play_text(hdc, address, words, true);
+    case META_SETROP2:
+        return g32_SetROP2(hdc, parameter(record, 0)) != 0 ? TRUE : FALSE;
+    case META_SETPOLYFILLMODE:
+        return g32_SetPolyFillMode(hdc, parameter(record, 0)) != 0 ? TRUE : FALSE;
+    case META_SETSTRETCHBLTMODE:
+        return g32_SetStretchBltMode(hdc, parameter(record, 0)) != 0 ? TRUE : FALSE;
+    case META_SETTEXTCHAREXTRA:
+        (void) g32_SetTextCharacterExtra(hdc, parameter(record, 0));
+        return TRUE;
+    case META_SETTEXTJUSTIFICATION:
+        return g32_SetTextJustification(hdc, parameter(record, 1), parameter(record, 0));
+    case META_OFFSETWINDOWORG:
+        return g32_OffsetWindowOrgEx(hdc, parameter(record, 1), parameter(record, 0), NULL);
+    case META_OFFSETVIEWPORTORG:
+        return g32_OffsetViewportOrgEx(hdc, parameter(record, 1), parameter(record, 0), NULL);
+    case META_SCALEVIEWPORTEXT:
+        return g32_ScaleViewportExtEx(hdc, parameter(record, 3), parameter(record, 2),
+                                      parameter(record, 1), parameter(record, 0), NULL);
+    case META_OFFSETCLIPRGN:
+        return g32_OffsetClipRgn(hdc, parameter(record, 1), parameter(record, 0)) != 0 ? TRUE
+                                                                                       : FALSE;
+    /* Hints, and what is for a printer or for the program that reads the file. */
+    case META_SETMAPPERFLAGS:
+    case META_SETRELABS:
+    case META_ESCAPE:
+        return TRUE;
+    case META_STRETCHDIB:
+    case META_SETDIBTODEV:
+        return play_dib_call(hdc, address, record, words);
+    case META_CREATEPALETTE:
+    case META_SELECTPALETTE:
+    case META_REALIZEPALETTE:
+    case META_DIBCREATEPATTERNBRUSH:
+    case META_CREATEPATTERNBRUSH:
+    case META_CREATEREGION:
+        return play_made(hdc, address, record, table);
     default:
-        return FALSE;
+        return play_shape(hdc, address, record, words);
     }
 }
 

@@ -288,6 +288,7 @@
 #define USER_DIALOG_LONG_TEXT_SUITE "user.dialog_long_text"
 #define GUI_DDE_CARRY_SUITE "gui.dde_carry"
 #define GUI_DDE_PAIR_SUITE "gui.dde_pair"
+#define GUI_METAFILE_PLAY_SUITE "gui.metafile_play"
 #define GUI_VIEWS_SCROLL_SUITE "gui.views_scroll"
 #define GUI_VIEWS_MODES_SUITE "gui.views_modes"
 #define GUI_VIEWS_HEADER_SUITE "gui.views_header"
@@ -8545,6 +8546,22 @@ static void run_dde_carry_checks(const SuiteContext *context)
 
     run_self_checking_application(context, dde_carry_checks,
                                   sizeof(dde_carry_checks) / sizeof(dde_carry_checks[0]));
+}
+
+static void run_metafile_play_checks(const SuiteContext *context)
+{
+    static const AppCheck metafile_play_checks[] = {
+        {"metafile_play_lines", APP_GUI_METAFILE_PLAY_LINES},
+        {"metafile_play_shapes", APP_GUI_METAFILE_PLAY_SHAPES},
+        {"metafile_play_polygons", APP_GUI_METAFILE_PLAY_POLYGONS},
+        {"metafile_play_moved", APP_GUI_METAFILE_PLAY_MOVED},
+        {"metafile_play_pictures", APP_GUI_METAFILE_PLAY_PICTURES},
+        {"metafile_play_floods", APP_GUI_METAFILE_PLAY_FLOODS},
+        {"metafile_play_objects", APP_GUI_METAFILE_PLAY_OBJECTS},
+    };
+
+    run_self_checking_application(context, metafile_play_checks,
+                                  sizeof(metafile_play_checks) / sizeof(metafile_play_checks[0]));
 }
 
 static void run_dde_pair_checks(const SuiteContext *context)
@@ -17128,6 +17145,8 @@ void suites_run(const char *name, const SuiteContext *context)
                               USER_DIALOG_LONG_TEXT_CHECKS_LEN);
     } else if (strcmp(name, GUI_DDE_CARRY_SUITE) == 0) {
         run_dde_carry_checks(context);
+    } else if (strcmp(name, GUI_METAFILE_PLAY_SUITE) == 0) {
+        run_metafile_play_checks(context);
     } else if (strcmp(name, GUI_DDE_PAIR_SUITE) == 0) {
         run_dde_pair_checks(context);
     } else if (strcmp(name, GUI_VIEWS_SCROLL_SUITE) == 0) {

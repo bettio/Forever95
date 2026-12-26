@@ -148,6 +148,16 @@ void gfx_draw_polygon(GfxSurface *surface, const GfxRect *clip, const GfxPoint *
                       uint32_t count, const GfxShapeStyle *style);
 
 /**
+ * @brief PolyPolygon: several polygons filled as one shape, each with its count
+ *        of the points, and each one's sides drawn
+ *
+ * One of fewer than two points, or more than GFX_POLYGON_MAX_POINTS in all,
+ * draws nothing.
+ */
+void gfx_draw_polygons(GfxSurface *surface, const GfxRect *clip, const GfxPoint *points,
+                       const uint32_t *counts, uint32_t polygons, const GfxShapeStyle *style);
+
+/**
  * @brief The runs of pixels a polygon's inside fills, row by row from the
  *        top, each as @p emit hears it: its row and its first and last
  *        column, as gfx_draw_polygon fills them

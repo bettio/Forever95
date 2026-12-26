@@ -2741,6 +2741,15 @@
 #define APP_DDE_CARRY_LONG 0x0008
 #define APP_DDE_CARRY_FREED 0x0010
 
+/* gui.metafile_play, one bit per kind of record played. */
+#define APP_GUI_METAFILE_PLAY_LINES 0x0001
+#define APP_GUI_METAFILE_PLAY_SHAPES 0x0002
+#define APP_GUI_METAFILE_PLAY_POLYGONS 0x0004
+#define APP_GUI_METAFILE_PLAY_MOVED 0x0008
+#define APP_GUI_METAFILE_PLAY_PICTURES 0x0010
+#define APP_GUI_METAFILE_PLAY_FLOODS 0x0020
+#define APP_GUI_METAFILE_PLAY_OBJECTS 0x0040
+
 /* gui.dde_pair, one bit per check of DDEML at both ends, in two processes (ADR-813). */
 #define APP_DDE_PAIR_REGISTERED 0x0001
 #define APP_DDE_PAIR_CONNECTED 0x0002

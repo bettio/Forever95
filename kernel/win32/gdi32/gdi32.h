@@ -352,7 +352,8 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(CopyEnhMetaFileA)                                                                            \
     X(GetEnhMetaFileBits)                                                                          \
     X(GetWinMetaFileBits)                                                                          \
-    X(SetEnhMetaFileBits)
+    X(SetEnhMetaFileBits)                                                                          \
+    X(PolyPolygon)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -362,6 +363,8 @@ BOOL WINAPI g32_LineTo(DWORD hdc, LONG nXEnd, LONG nYEnd);
 BOOL WINAPI g32_LineDDA(LONG nXStart, LONG nYStart, LONG nXEnd, LONG nYEnd, DWORD lpLineFunc,
                         LONG lpData);
 BOOL WINAPI g32_Polygon(DWORD hdc, const POINT *lpPoints, LONG nCount);
+BOOL WINAPI g32_PolyPolygon(DWORD hdc, const POINT *lpPoints, const LONG *lpPolyCounts,
+                            LONG nCount);
 BOOL WINAPI g32_Arc(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect, LONG nBottomRect,
                     LONG nXStartArc, LONG nYStartArc, LONG nXEndArc, LONG nYEndArc);
 BOOL WINAPI g32_Pie(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect, LONG nBottomRect,

@@ -115,6 +115,44 @@ GuiDc *gdi32_own_dc(const GuiCall *call, DWORD hdc);
 #define META_CREATEFONTINDIRECT 0x02FBU
 #define META_CREATEBRUSHINDIRECT 0x02FCU
 
+/* Those that are only played, for a metafile another Windows or program made. */
+#define META_REALIZEPALETTE 0x0035U
+#define META_CREATEPALETTE 0x00F7U
+#define META_SETROP2 0x0104U
+#define META_SETRELABS 0x0105U
+#define META_SETPOLYFILLMODE 0x0106U
+#define META_SETSTRETCHBLTMODE 0x0107U
+#define META_SETTEXTCHAREXTRA 0x0108U
+#define META_DIBCREATEPATTERNBRUSH 0x0142U
+#define META_CREATEPATTERNBRUSH 0x01F9U
+#define META_SETTEXTJUSTIFICATION 0x020AU
+#define META_OFFSETWINDOWORG 0x020FU
+#define META_OFFSETVIEWPORTORG 0x0211U
+#define META_LINETO 0x0213U
+#define META_MOVETO 0x0214U
+#define META_OFFSETCLIPRGN 0x0220U
+#define META_SETMAPPERFLAGS 0x0231U
+#define META_SELECTPALETTE 0x0234U
+#define META_POLYGON 0x0324U
+#define META_POLYLINE 0x0325U
+#define META_SCALEVIEWPORTEXT 0x0412U
+#define META_ELLIPSE 0x0418U
+#define META_FLOODFILL 0x0419U
+#define META_RECTANGLE 0x041BU
+#define META_SETPIXEL 0x041FU
+#define META_POLYPOLYGON 0x0538U
+#define META_EXTFLOODFILL 0x0548U
+#define META_ROUNDRECT 0x061CU
+#define META_ESCAPE 0x0626U
+#define META_CREATEREGION 0x06FFU
+#define META_ARC 0x0817U
+#define META_PIE 0x081AU
+#define META_SETDIBTODEV 0x0D33U
+#define META_STRETCHDIB 0x0F43U
+
+/* ExtFloodFill up to a colour, as FloodFill does, and not over one. */
+#define FLOODFILLBORDER 0U
+
 /* GetDeviceCaps' TECHNOLOGY for a metafile DC. */
 #define DT_METAFILE 5U
 
@@ -173,6 +211,16 @@ bool gdi32_metafile_text(DWORD hdc, LONG x, LONG y, DWORD options, const RECT *r
 /** @brief Whether @p hdc is a metafile DC of the caller's, for the calls that ask a DC and record
  * nothing */
 bool gdi32_metafile_dc(DWORD hdc);
+
+/**
+ * @brief A record's polygons, or its one open line, drawn from the program's
+ *        memory, where counts and points are words
+ *
+ * @param closed Polygons; false for a Polyline, whose count is the only one
+ * @param room How many bytes of points the record has
+ */
+BOOL gdi32_play_points(DWORD hdc, bool closed, uint32_t counts, uint32_t polygons, uint32_t points,
+                       uint32_t room);
 
 /**
  * @brief ExtTextOutA's drawing from a record: the text at a program address,
