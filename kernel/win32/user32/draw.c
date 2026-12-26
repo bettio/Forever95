@@ -259,8 +259,12 @@ LONG user32_next_text_tab(LONG position, const LONG *stops, uint32_t count, LONG
     return (position / interval + 1) * interval;
 }
 
-/* The face a DC of the caller's draws in, for TabbedTextOutA, which has no call of its own. */
-static bool dc_face(DWORD hdc, GfxFace *face_out, GuiFontRequest *request_out)
+/*
+ * The face a DC of the caller's draws in and how the DC maps it, for
+ * TabbedTextOutA, which has no call of its own.
+ */
+static bool dc_face(DWORD hdc, GfxFace *face_out, GuiFontRequest *request_out,
+                    GuiMapping *mapping_out)
 {
     GuiCall call;
     bool found = false;
@@ -271,6 +275,7 @@ static bool dc_face(DWORD hdc, GfxFace *face_out, GuiFontRequest *request_out)
 
     if (dc != NULL) {
         gdi32_dc_face(dc, face_out, request_out);
+        *mapping_out = dc->mapping;
         found = true;
     }
 
@@ -285,7 +290,8 @@ static bool dc_face(DWORD hdc, GfxFace *face_out, GuiFontRequest *request_out)
  * of the DC's face, as Win32 documents; with one, every that many pixels;
  * with more, at each in turn, measured from nTabOrigin, and past the last as
  * if there were none (PROVISIONAL: not measured). The answer is the extent:
- * the width in the low word, the face's height in the high.
+ * the width in the low word, the face's height in the high. In a DC that
+ * scales, all of it is in the DC's units (PROVISIONAL).
  */
 static DWORD tabbed_text(DWORD hDC, LONG X, LONG Y, const char *lpString, LONG nCount,
                          LONG nTabPositions, const LONG *lpnTabStopPositions, LONG nTabOrigin,
@@ -319,6 +325,7 @@ static DWORD tabbed_text(DWORD hDC, LONG X, LONG Y, const char *lpString, LONG n
     GfxFace face;
     GuiFontRequest request;
     GuiFontMetrics metrics;
+    GuiMapping mapping;
 
     if (length > TABBED_TEXT_LIMIT) {
         length = TABBED_TEXT_LIMIT;
@@ -331,10 +338,15 @@ static DWORD tabbed_text(DWORD hDC, LONG X, LONG Y, const char *lpString, LONG n
     }
     if (!process_copy_in(text, lpString, length) ||
         (count != 0 && !process_copy_in(stops, lpnTabStopPositions, count * sizeof(stops[0]))) ||
-        !dc_face(hDC, &face, &request)) {
+        !dc_face(hDC, &face, &request, &mapping)) {
         return 0;
     }
     gui_font_metrics(&face, &request, &metrics);
+
+    LONG cell = gui_axis_logical_measure(&mapping.x, metrics.average_width);
+    uint32_t height = (uint32_t) gui_axis_logical_extent(&mapping.y, metrics.height);
+
+    cell = cell > 0 ? cell : 1;
 
     for (uint32_t index = 0; index <= length; index++) {
         if (index != length && text[index] != '\t') {
@@ -344,15 +356,15 @@ static DWORD tabbed_text(DWORD hDC, LONG X, LONG Y, const char *lpString, LONG n
             g32_TextOutA(hDC, x, Y, lpString + start, (LONG) (index - start)) == FALSE) {
             return 0;
         }
-        x += gfx_text_width(&face, text + start, index - start, NULL);
+        x += gui_axis_logical_extent(&mapping.x,
+                                     gfx_text_width(&face, text + start, index - start, NULL));
         if (index != length) {
-            x = nTabOrigin +
-                user32_next_text_tab(x - nTabOrigin, stops, count, metrics.average_width);
+            x = nTabOrigin + user32_next_text_tab(x - nTabOrigin, stops, count, cell);
         }
         start = index + 1;
     }
 
-    return ((uint32_t) metrics.height << 16) | ((uint32_t) (x - X) & 0xFFFFU);
+    return (height << 16) | ((uint32_t) (x - X) & 0xFFFFU);
 }
 
 /* DrawTextA's text and what it is laid out as, one call at a time, off the kernel's stack. */
@@ -383,6 +395,49 @@ static GuiTextMetrics face_metrics(GfxFace *face)
 {
     GuiTextMetrics metrics = {face_width, face, gfx_face_height(face),
                               (int32_t) face->font->external_leading * face->scale, tab_unit(face)};
+
+    return metrics;
+}
+
+/* A DC's face as its mapping has it. */
+typedef struct MappedFace
+{
+    GfxFace *face;
+    const GuiMapping *mapping;
+} MappedFace;
+
+/* What an axis makes of an extent it is to be laid out by: below 0 where it runs the other way. */
+static int32_t signed_by(const GuiAxis *axis, int32_t extent)
+{
+    return gui_axis_turned(axis) ? -extent : extent;
+}
+
+static int32_t mapped_width(const char *text, uint32_t length, void *context)
+{
+    const MappedFace *mapped = context;
+    const GuiAxis *across = &mapped->mapping->x;
+
+    return signed_by(across,
+                     gui_axis_logical_extent(across, face_width(text, length, mapped->face)));
+}
+
+/*
+ * face_metrics in the units of a DC that scales: DrawTextA lays its text out
+ * in them, lines going down by less than 0 where the y axis is turned and
+ * DT_CALCRECT's width going the way the x axis does (Q119MTX dt).
+ */
+static GuiTextMetrics mapped_metrics(MappedFace *mapped)
+{
+    GuiTextMetrics metrics = face_metrics(mapped->face);
+    const GuiAxis *down = &mapped->mapping->y;
+    int32_t tab = gui_axis_logical_measure(&mapped->mapping->x, metrics.average_width);
+
+    metrics.width = mapped_width;
+    metrics.context = mapped;
+    metrics.height = signed_by(down, gui_axis_logical_measure(down, metrics.height));
+    metrics.external_leading =
+        signed_by(down, gui_axis_logical_measure(down, metrics.external_leading));
+    metrics.average_width = signed_by(&mapped->mapping->x, tab > 0 ? tab : 1);
 
     return metrics;
 }
@@ -461,29 +516,50 @@ static bool draw_text_copy_in(const char *text, LONG count, uint32_t *length_out
 }
 
 /*
- * What DrawTextA's layout made of a text, drawn with the layout's rectangle
- * at @p left, @p top on the surface: each run at its place, and the prefixed
- * character's underline the row below the baseline.
+ * Where a layout's rectangle has its top left corner: on the surface, or with
+ * a DC in the DC's own units, which the layout is in too.
+ */
+typedef struct LaidPlace
+{
+    const GuiDc *dc;
+    int32_t left;
+    int32_t top;
+} LaidPlace;
+
+static int32_t laid_x(const LaidPlace *place, int32_t x)
+{
+    return place->dc != NULL ? gui_dc_screen_x(place->dc, place->left + x) : place->left + x;
+}
+
+static int32_t laid_y(const LaidPlace *place, int32_t y)
+{
+    return place->dc != NULL ? gui_dc_screen_y(place->dc, place->top + y) : place->top + y;
+}
+
+/*
+ * What DrawTextA's layout made of a text, drawn where @p place says: each run
+ * at its place, and the prefixed character's underline the row below the
+ * baseline.
  */
 static void paint_laid(GfxSurface *surface, const GuiRegion *visible, const GfxFace *face,
-                       const GuiDrawText *laid, int32_t left, int32_t top, GfxColor color,
+                       const GuiDrawText *laid, const LaidPlace *place, GfxColor color,
                        const GfxColor *background)
 {
     for (uint32_t index = 0; index < laid->line_count; index++) {
         const GuiDrawTextLine *line = &laid->lines[index];
-        int32_t x = left + line->x;
-        int32_t y = top + line->y;
+        int32_t y = laid_y(place, line->y);
 
         for (uint32_t run = 0; run < line->run_count; run++) {
             const GuiDrawTextRun *piece = &laid->runs[line->first_run + run];
 
-            gui_paint_text_face(surface, visible, x + piece->x, y, face, laid->shown + piece->start,
-                                piece->length, NULL, color, background);
+            gui_paint_text_face(surface, visible, laid_x(place, line->x + piece->x), y, face,
+                                laid->shown + piece->start, piece->length, NULL, color, background);
         }
-        if (line->underline_width > 0) {
+        if (line->underline_width != 0) {
             int32_t under_top = y + gfx_face_ascent(face) + 1;
-            RECT under = {x + line->underline_x, under_top,
-                          x + line->underline_x + line->underline_width, under_top + 1};
+            int32_t from = line->x + line->underline_x;
+            RECT under = {laid_x(place, from), under_top,
+                          laid_x(place, from + line->underline_width), under_top + 1};
 
             gui_paint_fill(surface, visible, under, color);
         }
@@ -504,14 +580,17 @@ static void draw_text_lines(const GuiDc *dc, const GfxFace *face, const GuiDrawT
         return;
     }
 
+    LaidPlace place = {NULL, gui_dc_screen_x(dc, rect.left), gui_dc_screen_y(dc, rect.top)};
     User32Parts parts;
     const GuiRegion *part;
 
+    if (gui_dc_scales(dc)) {
+        place = (LaidPlace) {dc, rect.left, rect.top};
+    }
     user32_dc_begin(dc, &visible);
     user32_parts_begin(&parts, dc, &visible);
     while ((part = user32_parts_next(&parts)) != NULL) {
-        paint_laid(surface, part, face, laid, gui_dc_screen_x(dc, rect.left),
-                   gui_dc_screen_y(dc, rect.top), dc->text_color, background);
+        paint_laid(surface, part, face, laid, &place, dc->text_color, background);
     }
     user32_dc_end(dc, &visible, limit);
 }
@@ -574,7 +653,8 @@ void user32_draw_text_face(GfxSurface *surface, const GuiRegion *visible, const 
         clip = &inside;
     }
     gui_draw_text_layout(text, length, format, rect, &metrics, &label_laid);
-    paint_laid(surface, clip, &measured, &label_laid, rect.left, rect.top, color, NULL);
+    paint_laid(surface, clip, &measured, &label_laid, &(LaidPlace) {NULL, rect.left, rect.top},
+               color, NULL);
 }
 
 /*
@@ -610,7 +690,8 @@ static LONG draw_text(DWORD hDC, const char *lpString, LONG nCount, RECT *lpRect
 
         gdi32_dc_face(dc, &face, NULL);
 
-        GuiTextMetrics metrics = face_metrics(&face);
+        MappedFace mapped = {&face, &dc->mapping};
+        GuiTextMetrics metrics = gui_dc_scales(dc) ? mapped_metrics(&mapped) : face_metrics(&face);
 
         if (params != NULL) {
             gui_draw_text_layout_ex(draw_text_in, length, uFormat, rect, &metrics, params,

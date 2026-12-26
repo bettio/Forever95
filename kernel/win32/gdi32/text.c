@@ -48,12 +48,28 @@ static GuiGdiObjects *objects(void)
     return &user32_desktop()->gdi;
 }
 
+/* A font's size in pixels, never 0 for one a program asks for: 0 is the default size. */
+static int32_t font_pixels(const GuiAxis *axis, int32_t size)
+{
+    int32_t pixels = gui_axis_device_length(axis, size);
+
+    if (pixels == 0 && size != 0) {
+        return size < 0 ? -1 : 1;
+    }
+
+    return pixels;
+}
+
 void gdi32_dc_face(const GuiDc *dc, GfxFace *face_out, GuiFontRequest *request_out)
 {
     GuiFontRequest request;
 
     if (!gui_gdi_font_request(objects(), dc->font, &request)) {
         (void) gui_gdi_font_request(objects(), gui_gdi_stock(GUI_STOCK_SYSTEM_FONT), &request);
+    } else if (gui_dc_scales(dc) && !gui_gdi_is_stock_font(dc->font)) {
+        /* What a program asks for is in its own units (Q119MTX h13 to h24). */
+        request.height = font_pixels(&dc->mapping.y, request.height);
+        request.width = font_pixels(&dc->mapping.x, request.width);
     }
     *face_out = gui_font_choose(gfx_font_at(0), gfx_font_count(), &request);
     if (request_out != NULL) {
@@ -81,11 +97,20 @@ static bool text_copy_in(const char *string, LONG count, uint32_t *length_out)
  * TA_BASELINE up from y by the cell and the ascent; with TA_UPDATECP the run
  * starts at the current position and that moves to the run's other end, or
  * stays for TA_CENTER (PROVISIONAL).
+ *
+ * It is worked out in logical units, before the mapping: the run is drawn
+ * from there to the right and down however the DC's axes run, so on a turned
+ * one going back means going up in numbers. Only what TA_UPDATECP adds is
+ * added in any case (Q119MTX text).
  */
 static void place(GuiDc *dc, const GfxFace *face, int32_t width, int32_t *x, int32_t *y)
 {
     uint32_t align = dc->text_align;
     bool update = (align & TA_UPDATECP) != 0;
+    const GuiAxis *down = &dc->mapping.y;
+    int32_t units = gui_axis_logical_extent(&dc->mapping.x, width);
+    int32_t back = gui_axis_turned(&dc->mapping.x) ? -units : units;
+    int32_t up = 0;
 
     if (update) {
         *x = dc->position_x;
@@ -93,30 +118,55 @@ static void place(GuiDc *dc, const GfxFace *face, int32_t width, int32_t *x, int
     }
     switch (align & TA_CENTER) {
     case TA_CENTER:
-        *x -= width / 2;
+        *x -= back / 2;
         break;
     case TA_RIGHT:
-        *x -= width;
+        *x -= back;
         if (update) {
             dc->position_x = *x;
         }
         break;
     default:
         if (update) {
-            dc->position_x = *x + width;
+            dc->position_x = *x + units;
         }
         break;
     }
     switch (align & TA_BASELINE) {
     case TA_BASELINE:
-        *y -= gfx_face_ascent(face);
+        up = gui_axis_logical_measure(down, gfx_face_ascent(face));
         break;
     case TA_BOTTOM:
-        *y -= gfx_face_height(face);
+        up = gui_axis_logical_measure(down, gfx_face_height(face));
         break;
     default:
         break;
     }
+    *y -= gui_axis_turned(down) ? -up : up;
+}
+
+/*
+ * The advances a program gives, in the DC's units, as pixels: each character
+ * starts where the sum of those before it comes to (PROVISIONAL).
+ */
+static const int32_t *advances_in_pixels(const GuiDc *dc, uint32_t length, const int32_t *dx)
+{
+    int32_t units = 0;
+    int32_t before = 0;
+
+    if (dx == NULL || gui_axis_moves(&dc->mapping.x)) {
+        return dx;
+    }
+    for (uint32_t index = 0; index < length; index++) {
+        units += dx[index];
+
+        int32_t after = gui_axis_device_length(&dc->mapping.x, units);
+
+        spaced[index] = after - before;
+        before = after;
+    }
+
+    return spaced;
 }
 
 /*
@@ -135,14 +185,18 @@ static const int32_t *added_space(const GuiDc *dc, const GfxFace *face, uint32_t
     if (dx != NULL || (dc->char_extra == 0 && (dc->break_extra == 0 || dc->break_count <= 0))) {
         return dx;
     }
+
+    int32_t char_extra = gui_axis_device_length(&dc->mapping.x, dc->char_extra);
+    int32_t break_extra = gui_axis_device_length(&dc->mapping.x, dc->break_extra);
+
     memset(&request, 0, sizeof(request));
     gui_font_metrics(face, &request, &metrics);
     for (uint32_t index = 0; index < length; index++) {
-        spaced[index] = gui_font_char_width(face, (uint8_t) text[index]) + dc->char_extra;
+        spaced[index] = gui_font_char_width(face, (uint8_t) text[index]) + char_extra;
         if ((uint8_t) text[index] == metrics.break_char && dc->break_count > 0 &&
-            dc->break_extra != 0) {
-            int32_t share = dc->break_extra / dc->break_count;
-            int32_t left = dc->break_extra % dc->break_count;
+            break_extra != 0) {
+            int32_t share = break_extra / dc->break_count;
+            int32_t left = break_extra % dc->break_count;
 
             spaced[index] += share + ((int32_t) seen < left ? 1 : 0);
             seen++;
@@ -190,7 +244,7 @@ static void text_out(GuiDc *dc, int32_t x, int32_t y, uint32_t options, const RE
         area = gui_dc_screen_area(dc, *rect);
     }
     gdi32_dc_face(dc, &face, NULL);
-    dx = added_space(dc, &face, length, dx);
+    dx = added_space(dc, &face, length, advances_in_pixels(dc, length, dx));
     place(dc, &face, gfx_text_width(&face, text, length, dx), &x, &y);
     if (surface == NULL) {
         return;
@@ -319,7 +373,7 @@ BOOL gdi32_text_out_from(DWORD hdc, LONG x, LONG y, DWORD options, const RECT *r
     return drawn;
 }
 
-/* The DC's face, as GetTextMetricsA tells it (Q35FONT tm, stocktm). */
+/* The DC's face in the DC's units, as GetTextMetricsA tells it (Q35FONT, Q119MTX tm). */
 BOOL WINAPI g32_GetTextMetricsA(DWORD hdc, TEXTMETRICA *lptm)
 {
     GuiCall call;
@@ -338,19 +392,21 @@ BOOL WINAPI g32_GetTextMetricsA(DWORD hdc, TEXTMETRICA *lptm)
         GfxFace face;
         GuiFontRequest request;
         GuiFontMetrics font;
+        const GuiAxis *across = &dc->mapping.x;
+        const GuiAxis *down = &dc->mapping.y;
 
         gdi32_dc_face(dc, &face, &request);
         gui_font_metrics(&face, &request, &font);
         memset(&metrics, 0, sizeof(metrics));
-        metrics.tmHeight = font.height;
-        metrics.tmAscent = font.ascent;
-        metrics.tmDescent = font.descent;
-        metrics.tmInternalLeading = font.internal_leading;
-        metrics.tmExternalLeading = font.external_leading;
-        metrics.tmAveCharWidth = font.average_width;
-        metrics.tmMaxCharWidth = font.maximum_width;
+        metrics.tmHeight = gui_axis_logical_measure(down, font.height);
+        metrics.tmAscent = gui_axis_logical_measure(down, font.ascent);
+        metrics.tmDescent = gui_axis_logical_measure(down, font.descent);
+        metrics.tmInternalLeading = gui_axis_logical_measure(down, font.internal_leading);
+        metrics.tmExternalLeading = gui_axis_logical_measure(down, font.external_leading);
+        metrics.tmAveCharWidth = gui_axis_logical_measure(across, font.average_width);
+        metrics.tmMaxCharWidth = gui_axis_logical_measure(across, font.maximum_width);
         metrics.tmWeight = font.weight;
-        metrics.tmOverhang = font.overhang;
+        metrics.tmOverhang = gui_axis_logical_measure(across, font.overhang);
         metrics.tmDigitizedAspectX = font.digitized_aspect_x;
         metrics.tmDigitizedAspectY = font.digitized_aspect_y;
         metrics.tmFirstChar = font.first_char;
@@ -401,7 +457,8 @@ static BOOL extent(DWORD hdc, const char *lpString, LONG cbString, SIZE *lpSize)
         if (length != 0) {
             size.cx = gfx_text_width(&face, text, length, added_space(dc, &face, length, NULL)) +
                       gfx_face_overhang(&face);
-            size.cy = gfx_face_height(&face);
+            size.cx = gui_axis_logical_extent(&dc->mapping.x, size.cx);
+            size.cy = gui_axis_logical_extent(&dc->mapping.y, gfx_face_height(&face));
         }
         answered = process_copy_out(lpSize, &size, sizeof(size)) ? TRUE : FALSE;
     }
@@ -440,7 +497,8 @@ BOOL WINAPI g32_GetCharWidthA(DWORD hdc, DWORD iFirstChar, DWORD iLastChar, LONG
 
         gdi32_dc_face(dc, &face, NULL);
         for (uint32_t byte = iFirstChar; byte <= iLastChar; byte++) {
-            spacing[byte - iFirstChar] = gui_font_char_width(&face, (uint8_t) byte);
+            spacing[byte - iFirstChar] = gui_axis_logical_measure(
+                &dc->mapping.x, gui_font_char_width(&face, (uint8_t) byte));
         }
         answered = process_copy_out(lpBuffer, spacing, (iLastChar - iFirstChar + 1U) * sizeof(LONG))
                        ? TRUE

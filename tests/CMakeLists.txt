@@ -14095,6 +14095,16 @@ if(FOREVER95_GUI)
              "\\|f=polygon\\|y=(5|6|23|25|26)\\|"
         LABELS "gui;gfx")
 
+    # Fonts, text, pens and clipping in the same five (Q119MTX). Left out: a
+    # font 24 units high, which picks another of MS Sans Serif's sizes here, and
+    # the pens of 6 and of 20, whose ends are not square there. Masked:
+    # RectVisible's answer, any number but 0 there.
+    forever95_add_w95t_test(Q119MTX
+        "47e908485ba01061e84479c1c49002150430d910a297fbbfeba146e25141a896"
+        SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|f=h24\\|" "\\|ink\\|f=w(6|20)\\|"
+        MASK "\\|rin=(13|15|29|259)\\|" "|rin=*|"
+        LABELS "gui;gfx")
+
     # ExtSelectClipRgn's modes, what setting and scaling the extents does to
     # MM_TEXT and to MM_ANISOTROPIC, and copies turned round, grown and shrunk
     # (Q100GCLP). Left out: ExtSelectClipRgn with no region for another mode

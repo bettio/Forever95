@@ -362,6 +362,11 @@ uint32_t gui_gdi_create_font(GuiGdiObjects *objects, uint32_t owner_pid,
                              const uint8_t logfont[GUI_LOGFONT_SIZE]);
 
 /**
+ * @brief Whether a handle is a stock font's, whose size is in pixels in every mapping (Q119MTX)
+ */
+bool gui_gdi_is_stock_font(uint32_t handle);
+
+/**
  * @brief What the mapper is asked for a font: a created font's LOGFONTA, or
  *        a stock font's own (DEVICE_DEFAULT_FONT's names no face and is
  *        drawn as Courier 16, Q35FONT stocktm)

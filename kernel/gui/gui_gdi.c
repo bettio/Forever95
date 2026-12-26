@@ -521,6 +521,11 @@ void gui_gdi_request_of(const uint8_t logfont[GUI_LOGFONT_SIZE], GuiFontRequest 
     }
 }
 
+bool gui_gdi_is_stock_font(uint32_t handle)
+{
+    return stock_font(handle) != NULL;
+}
+
 bool gui_gdi_font_request(const GuiGdiObjects *objects, uint32_t handle,
                           GuiFontRequest *request_out)
 {

@@ -6,6 +6,7 @@
 
 #include "host_test.h"
 
+#include <stdio.h>
 #include <string.h>
 
 #include "gui_draw_text.h"
@@ -373,6 +374,132 @@ static void test_params(void)
     host_expect("DrawTextA has no margins", laid.lines[0].x == 0 && laid.calc.right == 32);
 }
 
+/* "Hi" is as wide as @p context says. */
+static int32_t told_width(const char *text, uint32_t length, void *context)
+{
+    (void) text;
+
+    return length == 0 ? 0 : *(const int32_t *) context;
+}
+
+/*
+ * A line and what it measures in a DC that maps its units (Q119MTX dt): lines
+ * go up in numbers where the y axis is turned round, and widths where the x
+ * axis is.
+ */
+static void test_mapped(void)
+{
+    static const struct
+    {
+        const char *what;
+        RECT rect;
+        int32_t width;
+        int32_t height;
+        int32_t centred;
+        int32_t answer;
+        RECT calc;
+    } mapped[] = {
+        {"as MM_TEXT", {3, 2, 45, 30}, 10, 13, 20, 13, {3, 2, 13, 15}},
+        {"a pixel and a half a unit", {2, 1, 30, 20}, 7, 9, 14, 9, {2, 1, 9, 10}},
+        {"upside down", {2, 1, 30, 20}, 7, -9, 5, -9, {2, 1, 9, -8}},
+        {"a tenth of a pixel", {33, 28, 500, 428}, 111, -185, 107, -185, {33, 28, 144, -157}},
+        {"from right to left", {2, 1, 30, 20}, -7, 9, 14, 9, {2, 1, -5, 10}},
+    };
+
+    for (uint32_t index = 0; index < sizeof(mapped) / sizeof(mapped[0]); index++) {
+        int32_t width = mapped[index].width;
+        const GuiTextMetrics metrics = {told_width, &width, mapped[index].height, 0, 6};
+
+        gui_draw_text_layout("Hi", 2, GUI_DT_CENTER | GUI_DT_VCENTER | GUI_DT_SINGLELINE,
+                             mapped[index].rect, &metrics, &laid);
+        host_expect(mapped[index].what, laid.answer == mapped[index].centred);
+        gui_draw_text_layout("Hi", 2, GUI_DT_CALCRECT, mapped[index].rect, &metrics, &laid);
+        host_expect(mapped[index].what,
+                    laid.answer == mapped[index].answer &&
+                        memcmp(&laid.calc, &mapped[index].calc, sizeof(laid.calc)) == 0);
+    }
+}
+
+static int32_t leftward_width(const char *text, uint32_t length, void *context)
+{
+    return -sans_width(text, length, context);
+}
+
+/* Whether what is laid is @p straight's, on the axes that are turned with its signs changed. */
+static bool turned_round(const GuiDrawText *straight, int32_t across, int32_t down)
+{
+    bool same = laid.line_count == straight->line_count && laid.run_count == straight->run_count &&
+                laid.shown_length == straight->shown_length &&
+                memcmp(laid.shown, straight->shown, laid.shown_length) == 0 &&
+                laid.length_drawn == straight->length_drawn &&
+                laid.answer == down * straight->answer &&
+                laid.calc.right == across * straight->calc.right &&
+                laid.calc.bottom == down * straight->calc.bottom;
+
+    for (uint32_t index = 0; same && index < laid.line_count; index++) {
+        same = laid.lines[index].x == across * straight->lines[index].x &&
+               laid.lines[index].y == down * straight->lines[index].y;
+    }
+    for (uint32_t index = 0; same && index < laid.run_count; index++) {
+        same = laid.runs[index].start == straight->runs[index].start &&
+               laid.runs[index].length == straight->runs[index].length &&
+               laid.runs[index].x == across * straight->runs[index].x;
+    }
+
+    return same;
+}
+
+/*
+ * Lines, words and tabs in a DC with an axis turned round, given a rectangle
+ * that is so too: as many and as long as in one that is not.
+ */
+static void test_turned(void)
+{
+    static const struct
+    {
+        const char *what;
+        uint32_t format;
+        uint32_t lines;
+    } formats[] = {
+        {"four lines, the last cut", 0, 4},
+        {"three that are whole", GUI_DT_EDITCONTROL, 3},
+        {"words", GUI_DT_WORDBREAK, 4},
+        {"words, none cut", GUI_DT_WORDBREAK | GUI_DT_NOCLIP, 7},
+        {"tabs", GUI_DT_EXPANDTABS | GUI_DT_NOCLIP, 5},
+        {"from the right", GUI_DT_RIGHT, 4},
+        {"an ellipsis", GUI_DT_SINGLELINE | GUI_DT_END_ELLIPSIS, 1},
+        {"measured", GUI_DT_CALCRECT | GUI_DT_WORDBREAK, 7},
+    };
+    static const char text[] = "one two three four\n\tfive\nsix seven eight\nnine\nten";
+    static GuiDrawText straight;
+
+    for (size_t index = 0; index < sizeof(formats) / sizeof(formats[0]); index++) {
+        for (int32_t turned = 0; turned < 4; turned++) {
+            int32_t across = (turned & 1) != 0 ? -1 : 1;
+            int32_t down = (turned & 2) != 0 ? -1 : 1;
+            GuiTextMetrics metrics = {across < 0 ? leftward_width : sans_width, NULL, 13 * down, 0,
+                                      6 * across};
+            char what[96];
+
+            gui_draw_text_layout(text, sizeof(text) - 1U, formats[index].format,
+                                 (RECT) {0, 0, 60 * across, 41 * down}, &metrics, &laid);
+            if (turned == 0) {
+                straight = laid;
+                host_expect_u32(formats[index].what, laid.line_count, formats[index].lines);
+            }
+            snprintf(what, sizeof(what), "  %s, turned %d", formats[index].what, (int) turned);
+            host_expect(what, turned_round(&straight, across, down));
+        }
+    }
+    for (int32_t across = -1; across < 2; across += 2) {
+        GuiTextMetrics metrics = {across < 0 ? leftward_width : sans_width, NULL, 13, 0, 6};
+
+        gui_draw_text_layout("abc\nab\n", 7, GUI_DT_CALCRECT, (RECT) {0, 0, 0, 0}, &metrics, &laid);
+        host_expect("the widest line counts, not the last or an empty one",
+                    laid.calc.right == 18 * across);
+    }
+}
+
 void test_gui_draw_text(void)
 {
     test_lines();
@@ -382,6 +509,8 @@ void test_gui_draw_text(void)
     test_break_blank();
     test_tabs_and_prefixes();
     test_alignment();
+    test_mapped();
+    test_turned();
     test_ellipses();
     test_narrow_ellipses();
     test_params();

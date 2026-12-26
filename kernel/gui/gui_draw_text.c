@@ -56,7 +56,7 @@ static int32_t line_width(const Layout *layout, const char *text, uint32_t lengt
     int32_t x = 0;
     uint32_t start = 0;
 
-    if (layout->tab_width <= 0) {
+    if (layout->tab_width == 0) {
         return width_of(layout, text, length);
     }
 
@@ -103,9 +103,15 @@ static uint32_t strip_prefixes(const Layout *layout, Source line, char *shown, u
     return length;
 }
 
+/* Whether a line has room for a width: where the x axis is turned round both are below 0. */
+static bool has_room(const Layout *layout, int32_t width)
+{
+    return width < 0 ? width >= layout->limit : width <= layout->limit;
+}
+
 static bool fits(const Layout *layout, const char *text, uint32_t length, int32_t extra)
 {
-    return line_width(layout, text, length) + extra <= layout->limit;
+    return has_room(layout, line_width(layout, text, length) + extra);
 }
 
 /* Answers how many characters from the start of text fit on the line with extra more pixels. */
@@ -237,7 +243,7 @@ static void add_line(Layout *layout, const char *shown, uint32_t length, uint32_
     line->first_run = out->run_count;
     line->broken = false;
     for (uint32_t index = 0; index <= length; index++) {
-        bool tab = index < length && shown[index] == '\t' && layout->tab_width > 0;
+        bool tab = index < length && shown[index] == '\t' && layout->tab_width != 0;
 
         if (index != length && !tab) {
             continue;
@@ -306,14 +312,16 @@ static uint32_t word_break(const Layout *layout, const char *shown, uint32_t len
 /*
  * Whether the line at @p y is the last one drawn: it reaches below the
  * rectangle, or with DT_EDITCONTROL the one after it would, unless the text is
- * not cut or only measured (PROVISIONAL).
+ * not cut or only measured (PROVISIONAL). Where the y axis is turned round,
+ * below is less.
  */
 static bool fills(const Layout *layout, int32_t y, int32_t line_height)
 {
     int32_t lines = (layout->flags & GUI_DT_EDITCONTROL) != 0 ? 2 : 1;
+    int32_t end = y + lines * line_height;
 
     return (layout->flags & (GUI_DT_NOCLIP | GUI_DT_CALCRECT)) == 0 &&
-           y + lines * line_height > layout->bottom;
+           (line_height < 0 ? end < layout->bottom : end > layout->bottom);
 }
 
 /* How many of the line's characters its first @p shown ones on the screen come from. */
@@ -368,7 +376,7 @@ static int32_t place_hard_line(Layout *layout, Source line, int32_t y, int32_t l
             int32_t blank = broken ? width_of(layout, shown + end, 1) : 0;
 
             placed->broken = broken;
-            if (broken && placed->width + blank <= layout->limit) {
+            if (broken && has_room(layout, placed->width + blank)) {
                 placed->calc_width += blank;
             }
         }
@@ -510,8 +518,11 @@ void gui_draw_text_layout_ex(const char *text, uint32_t length, uint32_t format,
     }
 
     for (uint32_t index = 0; index < out->line_count; index++) {
-        if (out->lines[index].calc_width > widest) {
-            widest = out->lines[index].calc_width;
+        int32_t wide = out->lines[index].calc_width;
+
+        /* Every width is below 0 in a DC whose x axis runs the other way. */
+        if ((wide > 0 && wide > widest) || (wide < 0 && wide < widest)) {
+            widest = wide;
         }
     }
 

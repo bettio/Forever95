@@ -392,6 +392,27 @@ __declspec(dllimport) int __stdcall DrawTextA(void *hdc, const char *lpString, i
 #define DT_NOPREFIX 0x0800U
 #define DT_CALCRECT 0x0400U
 
+/*
+ * Two lines of two red cells where the DC counts tenths of a millimetre
+ * upwards: the second one is 16 pixels below the first all the same.
+ */
+static int lines_upwards(void)
+{
+    RECT page = {0, 0, 500, -100};
+    void *old = SelectObject(dc, GetStockObject(SYSTEM_FONT));
+
+    SetBkMode(dc, OPAQUE);
+    SetBkColor(dc, RED);
+    blank();
+    SetMapMode(dc, MM_LOMETRIC);
+    DrawTextA(dc, "  \n  ", 5, &page, DT_NOPREFIX);
+    SetMapMode(dc, MM_TEXT);
+    SelectObject(dc, old);
+
+    return GetPixel(dc, 0, 0) == RED && GetPixel(dc, 0, 15) == RED && GetPixel(dc, 0, 16) == RED &&
+           GetPixel(dc, 0, 31) == RED;
+}
+
 /* How far DrawTextA lays "a<tab>b" out: the tab stop and b's extent. */
 static long tab_line(void)
 {
@@ -409,7 +430,7 @@ static long tab_line(void)
  * dialog's "8, MS Shell Dlg", which WIN.INI's substitutes make MS Sans Serif
  * 8 (FreeCell's Statistics box, run 4's shot F07), but 64 in the System
  * font, eight of its 52-letter average and not of the 7 it reports (Q30DRAW
- * tab).
+ * tab). And its lines, in a DC whose rows count upwards.
  */
 static unsigned long check_tabs(void)
 {
@@ -424,7 +445,7 @@ static unsigned long check_tabs(void)
     SelectObject(dc, old);
     DeleteObject(shell);
 
-    return dialog == 40 && system == 64 ? APP_GUI_FONTS_TABS : 0;
+    return dialog == 40 && system == 64 && lines_upwards() ? APP_GUI_FONTS_TABS : 0;
 }
 
 /* Two spaces in red cells: where each alignment puts them, and the current position. */

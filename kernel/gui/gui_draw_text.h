@@ -51,6 +51,11 @@ extern "C" {
 #define GUI_DRAW_TEXT_LINES 64U
 #define GUI_DRAW_TEXT_RUNS 128U
 
+/*
+ * In a DC whose x axis is turned round the widths are below 0, and in one
+ * whose y axis is the height and the leading are. Several lines or tabs there
+ * were never measured (PROVISIONAL).
+ */
 typedef struct GuiTextMetrics
 {
     /* The width of @p length bytes as the font draws them in a row. */
