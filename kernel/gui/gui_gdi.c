@@ -17,7 +17,10 @@
 #define GDI_GENERATION_SHIFT 16U
 #define GDI_LOW_MASK 0xFFFFU
 
-/* Q06METR and Q14GDI: the stock brushes' and pens' colours. */
+/*
+ * Q06METR and Q14GDI: the stock brushes' and pens' colours. The pens are of
+ * width 0 and NULL_PEN is white, as a metafile keeps them (Q100META selstock).
+ */
 static const GuiGdiObject stock[GUI_STOCK_COUNT] = {
     {.handle = GUI_STOCK_HANDLE(GUI_STOCK_WHITE_BRUSH),
      .kind = GuiGdiBrush,
@@ -53,18 +56,18 @@ static const GuiGdiObject stock[GUI_STOCK_COUNT] = {
     {.handle = GUI_STOCK_HANDLE(GUI_STOCK_WHITE_PEN),
      .kind = GuiGdiPen,
      .visible = true,
-     .width = 1,
+     .width = 0,
      .color = GFX_RGB(0xFF, 0xFF, 0xFF)},
     {.handle = GUI_STOCK_HANDLE(GUI_STOCK_BLACK_PEN),
      .kind = GuiGdiPen,
      .visible = true,
-     .width = 1,
+     .width = 0,
      .color = GFX_RGB(0x00, 0x00, 0x00)},
     {.handle = GUI_STOCK_HANDLE(GUI_STOCK_NULL_PEN),
      .kind = GuiGdiPen,
      .visible = false,
-     .width = 1,
-     .color = GFX_RGB(0x00, 0x00, 0x00)},
+     .width = 0,
+     .color = GFX_RGB(0xFF, 0xFF, 0xFF)},
     /* Then 9 to 17 (Q07HANDL): the fonts' handles are Windows 95's, from another range. */
     {.handle = GUI_STOCK_HANDLE(9U),
      .kind = GuiGdiOther,
@@ -367,8 +370,7 @@ static uint32_t create(GuiGdiObjects *objects, uint32_t owner_pid, const GuiGdiO
 uint32_t gui_gdi_create_pen(GuiGdiObjects *objects, uint32_t owner_pid, bool visible,
                             uint32_t width, GfxColor color)
 {
-    GuiGdiObject model = {
-        .kind = GuiGdiPen, .visible = visible, .width = width == 0 ? 1 : width, .color = color};
+    GuiGdiObject model = {.kind = GuiGdiPen, .visible = visible, .width = width, .color = color};
 
     return create(objects, owner_pid, &model);
 }

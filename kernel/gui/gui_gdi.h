@@ -205,7 +205,7 @@ typedef struct GuiGdiObject
     gui_gdi_kind_t kind;
     /* False for NULL_PEN, NULL_BRUSH and a PS_NULL pen: they draw nothing. */
     bool visible;
-    /* A pen's width in pixels, 1 for a cosmetic one; 0 for a brush. */
+    /* A pen's width in logical units, 0 for one a pixel wide in every mapping; 0 for a brush. */
     uint32_t width;
     /* A colour, or a palette's entry (GUI_GDI_PALETTE_ENTRY). */
     GfxColor color;

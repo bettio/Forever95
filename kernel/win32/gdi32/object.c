@@ -70,7 +70,7 @@ DWORD WINAPI g32_CreatePen(LONG fnPenStyle, LONG nWidth, DWORD crColor)
 
     DWORD pen =
         gui_gdi_create_pen(&user32_desktop()->gdi, call.context.pid, (DWORD) fnPenStyle != PS_NULL,
-                           nWidth > 0 ? (DWORD) nWidth : 1, gdi32_kept_color(crColor));
+                           nWidth > 0 ? (DWORD) nWidth : 0, gdi32_kept_color(crColor));
 
     gui_gateway_leave(&call);
 
@@ -122,9 +122,9 @@ DWORD WINAPI g32_ExtCreatePen(DWORD dwPenStyle, DWORD dwWidth, const void *lplb,
 
     gui_gateway_enter(&call, GuiOpGdiObject);
 
-    DWORD pen = gui_gdi_create_pen(
-        &user32_desktop()->gdi, call.context.pid, (dwPenStyle & PS_STYLE_MASK) != PS_NULL,
-        geometric && dwWidth > 0 ? dwWidth : 1, gdi32_kept_color(brush[1]));
+    DWORD pen = gui_gdi_create_pen(&user32_desktop()->gdi, call.context.pid,
+                                   (dwPenStyle & PS_STYLE_MASK) != PS_NULL, geometric ? dwWidth : 0,
+                                   gdi32_kept_color(brush[1]));
 
     gui_gateway_leave(&call);
 

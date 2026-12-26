@@ -50,6 +50,18 @@ static GfxRect to_gfx(RECT rect)
 static GfxBrush shape_brush;
 
 /*
+ * How many pixels wide a pen draws in the DC: its width through the mapping
+ * across, whichever way a line goes, and never less than one (Q119MTX w0 to
+ * w20).
+ */
+static uint32_t pen_pixels(const GuiDc *dc, const GuiGdiObject *pen)
+{
+    int32_t width = gui_axis_device_length(&dc->mapping.x, (int32_t) pen->width);
+
+    return width > 1 ? (uint32_t) width : 1U;
+}
+
+/*
  * The DC's pen, brush and mix as the rasterizer wants them; a hatched or
  * patterned brush fills with its cells, laid as a blit lays them (Q52BMP2,
  * rect_h and rect_p).
@@ -61,7 +73,7 @@ static GfxShapeStyle style_of(const GuiDc *dc)
     GuiGdiObjects *gdi = &user32_desktop()->gdi;
 
     if (gui_gdi_find(gdi, dc->pen, &object) && object.visible) {
-        style.pen_width = object.width;
+        style.pen_width = pen_pixels(dc, &object);
         style.pen = gdi32_drawn_color(dc, object.color);
     }
 
@@ -233,7 +245,8 @@ BOOL WINAPI g32_RoundRect(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightR
     GuiDc *dc = gdi32_own_dc(&call, hdc);
 
     if (dc != NULL && !dc->information) {
-        GfxPoint corner[1] = {{nWidth, nHeight}};
+        GfxPoint corner[1] = {{gui_axis_device_length(&dc->mapping.x, nWidth),
+                               gui_axis_device_length(&dc->mapping.y, nHeight)}};
         Shape shape = {ShapeRoundRect,
                        gfx_rect(gui_dc_screen_x(dc, nLeftRect), gui_dc_screen_y(dc, nTopRect),
                                 gui_dc_screen_x(dc, nRightRect), gui_dc_screen_y(dc, nBottomRect)),

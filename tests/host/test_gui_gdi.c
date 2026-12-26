@@ -64,9 +64,9 @@ static void test_stock(void)
     host_expect("NULL_BRUSH draws nothing",
                 gui_gdi_find(&objects, gui_gdi_stock(GUI_STOCK_NULL_BRUSH), &object) &&
                     !object.visible);
-    host_expect("BLACK_PEN is a one-pixel pen",
+    host_expect("BLACK_PEN is a pen of width 0 (Q100META selstock)",
                 gui_gdi_find(&objects, gui_gdi_stock(GUI_STOCK_BLACK_PEN), &object) &&
-                    object.kind == GuiGdiPen && object.width == 1);
+                    object.kind == GuiGdiPen && object.width == 0);
 
     host_expect("deleting a stock object succeeds",
                 gui_gdi_delete(&objects, gui_gdi_stock(GUI_STOCK_BLACK_PEN), false, NULL, NULL));
@@ -91,7 +91,7 @@ static void test_create(void)
     host_expect("the wide pen is found", gui_gdi_find(&objects, pen, &object));
     host_expect_u32("  3 wide", object.width, 3);
     host_expect_u32("  red", object.color, RED);
-    host_expect("width 0 is one pixel", gui_gdi_find(&objects, thin, &object) && object.width == 1);
+    host_expect("width 0 is kept", gui_gdi_find(&objects, thin, &object) && object.width == 0);
     host_expect("PS_NULL draws nothing",
                 gui_gdi_find(&objects, hidden, &object) && !object.visible);
     host_expect("the brush is a brush",
@@ -528,6 +528,8 @@ static void test_describe(void)
     host_expect_u32(
         "NULL_PEN is PS_NULL",
         (gui_gdi_describe(&objects, gui_gdi_stock(GUI_STOCK_NULL_PEN), out), read_u32(out, 0)), 5);
+    host_expect("  of width 0 and white (Q100META selstock)",
+                read_u32(out, 4) == 0 && read_u32(out, 12) == 0xFFFFFF);
     host_expect_u32("a brush is a LOGBRUSH",
                     gui_gdi_describe(&objects, gui_gdi_stock(GUI_STOCK_GRAY_BRUSH), out), 12);
     host_expect_u32("  of 808080", read_u32(out, 4), 0x808080);
