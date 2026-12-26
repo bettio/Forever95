@@ -28,7 +28,6 @@ __declspec(dllimport) HRESULT WINAPI DllGetClassObject(const GUID *rclsid, const
 
 /* Flags of methods DDRAW.DLL does not build, which ddraw.h leaves out. */
 #define DDENUMSURFACES_ALL 0x00000001UL
-#define DDBLTFAST_WAIT 0x00000010UL
 #define DDENUMOVERLAYZ_BACKTOFRONT 0x00000000UL
 #define DDOVER_SHOW 0x00004000UL
 #define DDOVERZ_SENDTOFRONT 0x00000000UL
@@ -118,7 +117,6 @@ static void surface_stubs(IDirectDrawSurface *surface)
     STUB(surface->lpVtbl->AddAttachedSurface(surface, surface), UNSUPPORTED);
     STUB(surface->lpVtbl->AddOverlayDirtyRect(surface, OUT(RECT *)), UNSUPPORTED);
     STUB(surface->lpVtbl->BltBatch(surface, OUT(void *), 1, 0), UNSUPPORTED);
-    STUB(surface->lpVtbl->BltFast(surface, 0, 0, surface, NULL, DDBLTFAST_WAIT), UNSUPPORTED);
     STUB(surface->lpVtbl->DeleteAttachedSurface(surface, 0, surface), UNSUPPORTED);
     STUB(surface->lpVtbl->EnumAttachedSurfaces(surface, NULL,
                                                CALLBACK_OF(LPDDENUMSURFACESCALLBACK)),
@@ -127,12 +125,10 @@ static void surface_stubs(IDirectDrawSurface *surface)
                                              CALLBACK_OF(LPDDENUMSURFACESCALLBACK)),
          UNSUPPORTED);
     STUB(surface->lpVtbl->GetClipper(surface, OUT(IDirectDrawClipper **)), UNSUPPORTED);
-    STUB(surface->lpVtbl->GetColorKey(surface, DDCKEY_SRCBLT, OUT(DDCOLORKEY *)), UNSUPPORTED);
     STUB(surface->lpVtbl->GetDC(surface, OUT(HDC *)), UNSUPPORTED);
     STUB(surface->lpVtbl->GetOverlayPosition(surface, OUT(LONG *), OUT(LONG *) + 1), UNSUPPORTED);
     STUB(surface->lpVtbl->ReleaseDC(surface, (HDC) SENTINEL), UNSUPPORTED);
     STUB(surface->lpVtbl->SetClipper(surface, NULL), UNSUPPORTED);
-    STUB(surface->lpVtbl->SetColorKey(surface, DDCKEY_SRCBLT, OUT(DDCOLORKEY *)), UNSUPPORTED);
     STUB(surface->lpVtbl->SetOverlayPosition(surface, 1, 2), UNSUPPORTED);
     STUB(surface->lpVtbl->UpdateOverlay(surface, NULL, surface, NULL, DDOVER_SHOW, NULL),
          UNSUPPORTED);

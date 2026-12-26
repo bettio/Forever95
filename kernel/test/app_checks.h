@@ -3491,6 +3491,8 @@
 #define APP_DDRAW_BLIT_REFUSED 0x0040
 #define APP_DDRAW_BLIT_BUSY 0x0080
 #define APP_DDRAW_BLIT_STACK_BALANCE 0x0100
+#define APP_DDRAW_BLIT_OWN_KEY 0x0200
+#define APP_DDRAW_BLIT_FAST 0x0400
 
 /* ddraw.chain, one bit per check its program makes of a flip chain (ADR-485). */
 #define APP_DDRAW_CHAIN_REFUSED 0x0001

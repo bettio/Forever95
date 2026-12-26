@@ -553,6 +553,139 @@ static int keys(IDirectDraw *dd)
     return fine;
 }
 
+static HRESULT set_key(IDirectDrawSurface *surface, DWORD flags, DWORD low, DWORD high)
+{
+    DDCOLORKEY key;
+    HRESULT answer;
+
+    key.dwColorSpaceLowValue = low;
+    key.dwColorSpaceHighValue = high;
+    BALANCED(answer = surface->lpVtbl->SetColorKey(surface, flags, &key));
+    return answer;
+}
+
+/* The surface answers with one colour, both of the key's values. */
+static int key_is(IDirectDrawSurface *surface, DWORD colour)
+{
+    DDCOLORKEY key;
+    HRESULT answer;
+
+    key.dwColorSpaceLowValue = 0x51225122UL;
+    key.dwColorSpaceHighValue = 0x51225122UL;
+    BALANCED(answer = surface->lpVtbl->GetColorKey(surface, DDCKEY_SRCBLT, &key));
+    return answer == DD_OK && key.dwColorSpaceLowValue == colour &&
+           key.dwColorSpaceHighValue == colour;
+}
+
+static int no_key(IDirectDrawSurface *surface, DWORD flags)
+{
+    DDCOLORKEY key;
+    HRESULT answer;
+
+    key.dwColorSpaceLowValue = 0x51225122UL;
+    key.dwColorSpaceHighValue = 0x51225122UL;
+    BALANCED(answer = surface->lpVtbl->GetColorKey(surface, flags, &key));
+    return answer == DDERR_NOCOLORKEY && key.dwColorSpaceLowValue == 0x51225122UL &&
+           key.dwColorSpaceHighValue == 0x51225122UL;
+}
+
+static int fill_all(IDirectDrawSurface *surface, DWORD colour)
+{
+    DDBLTFX fx;
+
+    fx_fill(&fx, colour);
+    return blt(surface, NULL, NULL, NULL, DDBLT_COLORFILL | WAIT, &fx) == DD_OK;
+}
+
+/* A surface's own key, as Windows 95 keeps one and a blit uses it only when asked (Q123KEY). */
+static int own_key(IDirectDraw *dd)
+{
+    IDirectDrawSurface *from = make(dd, Indexed, SIDE, SIDE);
+    IDirectDrawSurface *to = make(dd, Indexed, SIDE, SIDE);
+    RECT all;
+    HRESULT removed;
+    int fine;
+
+    rect_of(&all, 0, 0, SIDE, SIDE);
+    fine = from != NULL && to != NULL && paint(from, Indexed, SIDE, SIDE) &&
+           no_key(from, DDCKEY_SRCBLT) && set_key(from, DDCKEY_SRCBLT, 5, 5) == DD_OK &&
+           key_is(from, 5) && fill_all(to, 0xEE) &&
+           blt(to, NULL, from, NULL, DDBLT_KEYSRC | WAIT, NULL) == DD_OK &&
+           keyed_as(to, Indexed, 5, 5, 0xFF, 0xEE) && fill_all(to, 0xEE) &&
+           blt(to, NULL, from, NULL, WAIT, NULL) == DD_OK &&
+           moved_as(to, Indexed, SIDE, SIDE, &all, 0, 0, 0);
+
+    /* The low value stands for both, and the bits no pixel has are kept, not compared. */
+    fine = fine && set_key(from, DDCKEY_SRCBLT, 2, 0x20) == DD_OK && key_is(from, 2) &&
+           set_key(from, DDCKEY_SRCBLT, 9, 3) == DD_OK && key_is(from, 9) &&
+           set_key(from, DDCKEY_SRCBLT, 0x12345607UL, 0x12345607UL) == DD_OK &&
+           key_is(from, 0x12345607UL) && fill_all(to, 0xEE) &&
+           blt(to, NULL, from, NULL, DDBLT_KEYSRC | WAIT, NULL) == DD_OK &&
+           keyed_as(to, Indexed, 7, 7, 0xFF, 0xEE);
+    fine = fine && set_key(from, 0, 1, 1) == DDERR_INVALIDPARAMS &&
+           set_key(from, DDCKEY_DESTBLT, 1, 1) == DDERR_NOCOLORKEYHW &&
+           set_key(from, DDCKEY_SRCBLT | DDCKEY_COLORSPACE, 1, 4) == DDERR_NOCOLORKEYHW &&
+           key_is(from, 0x12345607UL) && no_key(from, DDCKEY_DESTBLT);
+    if (fine) {
+        BALANCED(removed = from->lpVtbl->SetColorKey(from, DDCKEY_SRCBLT, NULL));
+        fine = removed == DD_OK && no_key(from, DDCKEY_SRCBLT) &&
+               blt(to, NULL, from, NULL, DDBLT_KEYSRC | WAIT, NULL) == DDERR_INVALIDPARAMS;
+    }
+    release(from);
+    release(to);
+    return fine;
+}
+
+static HRESULT fast(IDirectDrawSurface *to, DWORD x, DWORD y, IDirectDrawSurface *from,
+                    RECT *part, DWORD flags)
+{
+    HRESULT answer;
+
+    BALANCED(answer = to->lpVtbl->BltFast(to, x, y, from, part, flags));
+    return answer;
+}
+
+/* BltFast copies whole or not at all: past an edge it is refused, where nothing is drawn. */
+static int fast_copies(IDirectDraw *dd)
+{
+    IDirectDrawSurface *from = make(dd, Indexed, SIDE, SIDE);
+    IDirectDrawSurface *to = make(dd, Indexed, SIDE, SIDE);
+    RECT all;
+    RECT part;
+    RECT place_of;
+    int fine;
+
+    rect_of(&all, 0, 0, SIDE, SIDE);
+    rect_of(&part, 4, 1, 12, 3);
+    fine = from != NULL && to != NULL && paint(from, Indexed, SIDE, SIDE) &&
+           fast(to, 0, 0, from, NULL, DDBLTFAST_WAIT) == DD_OK &&
+           moved_as(to, Indexed, SIDE, SIDE, &all, 0, 0, 0) && fill_all(to, 0xEE) &&
+           fast(to, 8, 14, from, &part, 0) == DD_OK &&
+           moved_as(to, Indexed, SIDE, SIDE, rect_of(&place_of, 8, 14, 16, 16), 4, 13, 0xEE);
+    fine = fine && fill_all(to, 0xEE) &&
+           fast(to, 0, 0, from, NULL, DDBLTFAST_SRCCOLORKEY) == DDERR_INVALIDPARAMS &&
+           set_key(from, DDCKEY_SRCBLT, 0x15, 0x15) == DD_OK &&
+           fast(to, 0, 0, from, NULL, DDBLTFAST_DESTCOLORKEY) == DDERR_INVALIDPARAMS &&
+           fast(to, 0, 0, from, NULL, 0x100) == DDERR_INVALIDPARAMS &&
+           fast(to, 9, 0, from, &part, DDBLTFAST_WAIT) == DDERR_INVALIDRECT &&
+           fast(to, 0, 15, from, &part, DDBLTFAST_WAIT) == DDERR_INVALIDRECT &&
+           fast(to, 0xFFFFFFFCUL, 0, from, &part, DDBLTFAST_WAIT) == DDERR_INVALIDRECT &&
+           fast(to, 0, 0, from, rect_of(&place_of, 4, 4, 4, 8), 0) == DDERR_INVALIDRECT &&
+           fast(to, 0, 0, from, rect_of(&place_of, 9, 9, 17, 12), 0) == DDERR_INVALIDRECT &&
+           fast(to, 0, 0, NULL, NULL, 0) == DDERR_INVALIDOBJECT &&
+           filled_as(to, Indexed, SIDE, SIDE, &all, 0xEE, 0);
+    fine = fine && fast(to, 0, 0, from, NULL, DDBLTFAST_SRCCOLORKEY | DDBLTFAST_WAIT) == DD_OK &&
+           keyed_as(to, Indexed, 0x15, 0x15, 0xFF, 0xEE) &&
+           fast(to, 0, 0, from, NULL, DDBLTFAST_NOCOLORKEY) == DD_OK &&
+           moved_as(to, Indexed, SIDE, SIDE, &all, 0, 0, 0);
+    /* Within one surface, each pixel is read before it is written over. */
+    fine = fine && fast(from, 5, 2, from, &part, DDBLTFAST_WAIT) == DD_OK &&
+           moved_as(from, Indexed, SIDE, SIDE, rect_of(&place_of, 5, 2, 13, 4), 1, 1, AS_PAINTED);
+    release(from);
+    release(to);
+    return fine;
+}
+
 static int refusals(IDirectDraw *dd)
 {
     IDirectDrawSurface *from = make(dd, Rgb32, SIDE, SIDE);
@@ -663,6 +796,12 @@ void mainCRTStartup(void)
         }
         if (keys(dd)) {
             checks |= APP_DDRAW_BLIT_KEY;
+        }
+        if (own_key(dd)) {
+            checks |= APP_DDRAW_BLIT_OWN_KEY;
+        }
+        if (fast_copies(dd)) {
+            checks |= APP_DDRAW_BLIT_FAST;
         }
         if (refusals(dd)) {
             checks |= APP_DDRAW_BLIT_REFUSED;

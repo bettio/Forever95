@@ -166,6 +166,9 @@ struct SurfaceObject
     BOOL locked_whole;
     /* What its bytes' colours are, held, or NULL. */
     PaletteObject *palette;
+    /* The colour DDBLT_KEYSRC leaves out of a blit from it, where it has one. */
+    DDCOLORKEY source_key;
+    BOOL source_keyed;
 };
 
 /* Every call that reads or changes the DLL's objects does so under this one lock. */
@@ -373,17 +376,14 @@ DWORD directdraw_video_free(DWORD total);
     X(IDirectDrawSurface, AddAttachedSurface, 1)                                                   \
     X(IDirectDrawSurface, AddOverlayDirtyRect, 1)                                                  \
     X(IDirectDrawSurface, BltBatch, 3)                                                             \
-    X(IDirectDrawSurface, BltFast, 5)                                                              \
     X(IDirectDrawSurface, DeleteAttachedSurface, 2)                                                \
     X(IDirectDrawSurface, EnumAttachedSurfaces, 2)                                                 \
     X(IDirectDrawSurface, EnumOverlayZOrders, 3)                                                   \
     X(IDirectDrawSurface, GetClipper, 1)                                                           \
-    X(IDirectDrawSurface, GetColorKey, 2)                                                          \
     X(IDirectDrawSurface, GetDC, 1)                                                                \
     X(IDirectDrawSurface, GetOverlayPosition, 2)                                                   \
     X(IDirectDrawSurface, ReleaseDC, 1)                                                            \
     X(IDirectDrawSurface, SetClipper, 1)                                                           \
-    X(IDirectDrawSurface, SetColorKey, 2)                                                          \
     X(IDirectDrawSurface, SetOverlayPosition, 2)                                                   \
     X(IDirectDrawSurface, UpdateOverlay, 5)                                                        \
     X(IDirectDrawSurface, UpdateOverlayDisplay, 1)                                                 \

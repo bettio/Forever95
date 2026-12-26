@@ -1053,8 +1053,8 @@ static HRESULT blt_stretch_within(const DdrawView *destination, const DdrawView 
 }
 
 static HRESULT blt_copy(SurfaceObject *destination, const RECT *destination_rect,
-                        SurfaceObject *source, const RECT *source_rect, DWORD flags,
-                        const DDBLTFX *fx)
+                        SurfaceObject *source, const RECT *source_rect,
+                        const DDCOLORKEY *source_key)
 {
     DdrawView to;
     DdrawView from;
@@ -1068,10 +1068,10 @@ static HRESULT blt_copy(SurfaceObject *destination, const RECT *destination_rect
     if (source->format != destination->format) {
         return DDERR_INVALIDPIXELFORMAT;
     }
-    if ((flags & DDBLT_KEYSRCOVERRIDE) != 0) {
-        key.low = fx->ddckSrcColorkey.dwColorSpaceLowValue;
-        key.high = fx->ddckSrcColorkey.dwColorSpaceHighValue;
+    if (source_key != NULL) {
         key.mask = ddraw_format_key_mask(source->format);
+        key.low = source_key->dwColorSpaceLowValue;
+        key.high = source_key->dwColorSpaceHighValue;
         keying = &key;
     }
     if (!blt_hold(destination)) {
@@ -1095,6 +1095,16 @@ static HRESULT blt_copy(SurfaceObject *destination, const RECT *destination_rect
     return answer;
 }
 
+/* A surface's own key is its pixels' bits alone; GetColorKey answers with all it was given. */
+static const DDCOLORKEY *own_key(const SurfaceObject *surface, DDCOLORKEY *key)
+{
+    DWORD mask = ddraw_format_key_mask(surface->format);
+
+    key->dwColorSpaceLowValue = surface->source_key.dwColorSpaceLowValue & mask;
+    key->dwColorSpaceHighValue = surface->source_key.dwColorSpaceHighValue & mask;
+    return key;
+}
+
 /*
  * Blt's checks, then a fill or a copy done within the call: a blit is never
  * still drawing. What DDRAW.DLL leaves to a card it does not have says so and
@@ -1110,6 +1120,8 @@ static HRESULT WINAPI surface_blt(IDirectDrawSurface *self, RECT *lpDestRect,
     SurfaceInterface *held = surface_of(self);
     SurfaceInterface *from;
     SurfaceObject *destination;
+    const DDCOLORKEY *key = NULL;
+    DDCOLORKEY own;
     DdrawView to;
     HRESULT answer;
 
@@ -1156,9 +1168,13 @@ static HRESULT WINAPI surface_blt(IDirectDrawSurface *self, RECT *lpDestRect,
     if (from == NULL) {
         return DDERR_INVALIDOBJECT;
     }
-    /* No surface has a key of its own while SetColorKey is not built. */
-    if ((dwFlags & DDBLT_KEYSRC) != 0) {
-        return DDERR_INVALIDPARAMS;
+    if ((dwFlags & DDBLT_KEYSRCOVERRIDE) != 0) {
+        key = &lpDDBltFx->ddckSrcColorkey;
+    } else if ((dwFlags & DDBLT_KEYSRC) != 0) {
+        if (!from->surface->source_keyed) {
+            return DDERR_INVALIDPARAMS;
+        }
+        key = own_key(from->surface, &own);
     }
     if (surface_lost(from->surface)) {
         return DDERR_SURFACELOST;
@@ -1167,11 +1183,118 @@ static HRESULT WINAPI surface_blt(IDirectDrawSurface *self, RECT *lpDestRect,
         dll_stub_said("DDRAW!IDirectDrawSurface::Blt(primary)", &said_primary);
         return DDERR_UNSUPPORTED;
     }
-    answer = blt_copy(destination, lpDestRect, from->surface, lpSrcRect, dwFlags, lpDDBltFx);
+    answer = blt_copy(destination, lpDestRect, from->surface, lpSrcRect, key);
     if (answer == DD_OK) {
         show(destination, lpDestRect);
     }
     return answer;
+}
+
+#define BLTFAST_KNOWN (DDBLTFAST_SRCCOLORKEY | DDBLTFAST_DESTCOLORKEY | DDBLTFAST_WAIT)
+
+/*
+ * A copy of the source's size to a place, as DirectX 3 does it (Q123KEY): a
+ * part past an edge is refused, not cut. A NULL source faults on Windows 95;
+ * here it is refused.
+ */
+static HRESULT WINAPI surface_blt_fast(IDirectDrawSurface *self, DWORD dwX, DWORD dwY,
+                                       IDirectDrawSurface *lpDDSrcSurface, RECT *lpSrcRect,
+                                       DWORD dwTrans)
+{
+    static unsigned char said_primary;
+    SurfaceInterface *held = surface_of(self);
+    SurfaceInterface *from = surface_of(lpDDSrcSurface);
+    SurfaceObject *destination;
+    DdrawView part;
+    DDCOLORKEY key;
+    RECT place;
+    HRESULT answer;
+
+    if (held == NULL || from == NULL) {
+        return DDERR_INVALIDOBJECT;
+    }
+    /* No surface has a destination key, so a blit that asks for one is refused. */
+    if ((dwTrans & ~BLTFAST_KNOWN) != 0 || (dwTrans & DDBLTFAST_DESTCOLORKEY) != 0 ||
+        ((dwTrans & DDBLTFAST_SRCCOLORKEY) != 0 && !from->surface->source_keyed)) {
+        return DDERR_INVALIDPARAMS;
+    }
+    destination = held->surface;
+    if (surface_lost(destination) || surface_lost(from->surface)) {
+        return DDERR_SURFACELOST;
+    }
+    if (destination->pixels == NULL || from->surface->pixels == NULL) {
+        dll_stub_said("DDRAW!IDirectDrawSurface::BltFast(primary)", &said_primary);
+        return DDERR_UNSUPPORTED;
+    }
+    /* A place past the surface is refused before it is a signed number. */
+    if (!blt_part(from->surface, lpSrcRect, &part) || dwX > destination->layout.width ||
+        dwY > destination->layout.height) {
+        return DDERR_INVALIDRECT;
+    }
+    place.left = (LONG) dwX;
+    place.top = (LONG) dwY;
+    place.right = place.left + (LONG) part.width;
+    place.bottom = place.top + (LONG) part.height;
+    answer = blt_copy(destination, &place, from->surface, lpSrcRect,
+                      (dwTrans & DDBLTFAST_SRCCOLORKEY) != 0 ? own_key(from->surface, &key) : NULL);
+    if (answer == DD_OK) {
+        show(destination, &place);
+    }
+    return answer;
+}
+
+#define CKEY_KNOWN                                                                                 \
+    (DDCKEY_COLORSPACE | DDCKEY_DESTBLT | DDCKEY_DESTOVERLAY | DDCKEY_SRCBLT | DDCKEY_SRCOVERLAY)
+
+/* PROVISIONAL: a flag no key has, or none at all, is refused as SetColorKey refuses none. */
+static HRESULT WINAPI surface_get_color_key(IDirectDrawSurface *self, DWORD dwFlags,
+                                            DDCOLORKEY *lpDDColorKey)
+{
+    SurfaceInterface *held = surface_of(self);
+    HRESULT answer = DDERR_NOCOLORKEY;
+
+    if (held == NULL) {
+        return DDERR_INVALIDOBJECT;
+    }
+    if (lpDDColorKey == NULL || dwFlags == 0 || (dwFlags & ~CKEY_KNOWN) != 0) {
+        return DDERR_INVALIDPARAMS;
+    }
+    EnterCriticalSection(&directdraw_lock);
+    if (dwFlags == DDCKEY_SRCBLT && held->surface->source_keyed) {
+        *lpDDColorKey = held->surface->source_key;
+        answer = DD_OK;
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    return answer;
+}
+
+/*
+ * A source key is one colour: Windows 95's emulation takes the low value for
+ * the high one too, whatever the range, and keeps the bits no pixel has
+ * (Q123KEY). Every other key wants a card.
+ */
+static HRESULT WINAPI surface_set_color_key(IDirectDrawSurface *self, DWORD dwFlags,
+                                            DDCOLORKEY *lpDDColorKey)
+{
+    SurfaceInterface *held = surface_of(self);
+
+    if (held == NULL) {
+        return DDERR_INVALIDOBJECT;
+    }
+    if (dwFlags == 0 || (dwFlags & ~CKEY_KNOWN) != 0) {
+        return DDERR_INVALIDPARAMS;
+    }
+    if (dwFlags != DDCKEY_SRCBLT) {
+        return DDERR_NOCOLORKEYHW;
+    }
+    EnterCriticalSection(&directdraw_lock);
+    held->surface->source_keyed = lpDDColorKey != NULL;
+    if (lpDDColorKey != NULL) {
+        held->surface->source_key.dwColorSpaceLowValue = lpDDColorKey->dwColorSpaceLowValue;
+        held->surface->source_key.dwColorSpaceHighValue = lpDDColorKey->dwColorSpaceLowValue;
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    return DD_OK;
 }
 
 #define SURFACE(field, function) DIRECTDRAW_ENTRY(IDirectDrawSurfaceVtbl, field, function)
@@ -1355,7 +1478,7 @@ const IDirectDrawSurfaceVtbl directdraw_surface_methods = {
     SURFACE(AddOverlayDirtyRect, directdraw_stub_IDirectDrawSurface_AddOverlayDirtyRect),
     SURFACE(Blt, surface_blt),
     SURFACE(BltBatch, directdraw_stub_IDirectDrawSurface_BltBatch),
-    SURFACE(BltFast, directdraw_stub_IDirectDrawSurface_BltFast),
+    SURFACE(BltFast, surface_blt_fast),
     SURFACE(DeleteAttachedSurface, directdraw_stub_IDirectDrawSurface_DeleteAttachedSurface),
     SURFACE(EnumAttachedSurfaces, directdraw_stub_IDirectDrawSurface_EnumAttachedSurfaces),
     SURFACE(EnumOverlayZOrders, directdraw_stub_IDirectDrawSurface_EnumOverlayZOrders),
@@ -1364,7 +1487,7 @@ const IDirectDrawSurfaceVtbl directdraw_surface_methods = {
     SURFACE(GetBltStatus, surface_get_blt_status),
     SURFACE(GetCaps, surface_get_caps),
     SURFACE(GetClipper, directdraw_stub_IDirectDrawSurface_GetClipper),
-    SURFACE(GetColorKey, directdraw_stub_IDirectDrawSurface_GetColorKey),
+    SURFACE(GetColorKey, surface_get_color_key),
     SURFACE(GetDC, directdraw_stub_IDirectDrawSurface_GetDC),
     SURFACE(GetFlipStatus, surface_get_flip_status),
     SURFACE(GetOverlayPosition, directdraw_stub_IDirectDrawSurface_GetOverlayPosition),
@@ -1377,7 +1500,7 @@ const IDirectDrawSurfaceVtbl directdraw_surface_methods = {
     SURFACE(ReleaseDC, directdraw_stub_IDirectDrawSurface_ReleaseDC),
     SURFACE(Restore, surface_restore),
     SURFACE(SetClipper, directdraw_stub_IDirectDrawSurface_SetClipper),
-    SURFACE(SetColorKey, directdraw_stub_IDirectDrawSurface_SetColorKey),
+    SURFACE(SetColorKey, surface_set_color_key),
     SURFACE(SetOverlayPosition, directdraw_stub_IDirectDrawSurface_SetOverlayPosition),
     SURFACE(SetPalette, surface_set_palette),
     SURFACE(Unlock, surface_unlock),

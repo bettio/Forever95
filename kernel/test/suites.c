@@ -5543,6 +5543,8 @@ static void run_ddraw_blit_suite(const SuiteContext *context)
         {"ddraw_blit_overlap", APP_DDRAW_BLIT_OVERLAP},
         {"ddraw_blit_stretch", APP_DDRAW_BLIT_STRETCH},
         {"ddraw_blit_key", APP_DDRAW_BLIT_KEY},
+        {"ddraw_blit_own_key", APP_DDRAW_BLIT_OWN_KEY},
+        {"ddraw_blit_fast", APP_DDRAW_BLIT_FAST},
         {"ddraw_blit_refused", APP_DDRAW_BLIT_REFUSED},
         {"ddraw_blit_busy", APP_DDRAW_BLIT_BUSY},
         {"ddraw_blit_stack_balance", APP_DDRAW_BLIT_STACK_BALANCE},
