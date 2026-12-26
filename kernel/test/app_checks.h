@@ -3673,6 +3673,7 @@
 #define APP_DDRAW_LOST_WINDOW_GONE 0x0100
 #define APP_DDRAW_LOST_ICON_FITS 0x0200
 #define APP_DDRAW_LOST_CAME_BACK 0x0400
+#define APP_DDRAW_LOST_ANOTHER 0x0800
 
 /* ddraw.gdi, one bit per check its program makes of the GDI surface (ADR-490). */
 #define APP_DDRAW_GDI_NOT_FOUND 0x0001

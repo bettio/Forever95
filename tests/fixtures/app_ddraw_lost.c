@@ -321,6 +321,23 @@ static int restored(IDirectDraw *dd, IDirectDrawSurface *front, IDirectDrawSurfa
            desc.lPitch == (LONG) (WIDTH * 2);
 }
 
+/* With another window of the program's active, its mode can be set again all the same. */
+static int mode_from_another(IDirectDraw *dd, IDirectDrawSurface *front)
+{
+    HWND second = CreateWindowExA(0, "DdrawLost", "Second", WS_POPUP | WS_VISIBLE, 40, 40, 80, 60,
+                                  NULL, NULL, GetModuleHandleA(NULL), NULL);
+    HRESULT answers[2];
+    int active;
+
+    SetForegroundWindow(second);
+    active = GetActiveWindow() == second;
+    BALANCED(answers[0] = dd->lpVtbl->SetDisplayMode(dd, WIDTH, HEIGHT, 16));
+    DestroyWindow(second);
+    pump(1);
+    BALANCED(answers[1] = front->lpVtbl->Restore(front));
+    return active && answers[0] == DD_OK && answers[1] == DD_OK;
+}
+
 /* The window destroyed, and the level with it: the chain the program still holds is lost. */
 static int window_gone(HWND window, IDirectDrawSurface *front, IDirectDrawSurface *back)
 {
@@ -378,6 +395,9 @@ void mainCRTStartup(void)
         }
         if (plain_kept && plain != NULL && answers_are(answers_of(plain), DD_OK, DD_OK)) {
             checks |= APP_DDRAW_LOST_SYSTEM_KEPT;
+        }
+        if (mode_from_another(dd, front)) {
+            checks |= APP_DDRAW_LOST_ANOTHER;
         }
         if (plain != NULL) {
             plain->lpVtbl->Release(plain);

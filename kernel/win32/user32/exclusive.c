@@ -194,14 +194,19 @@ static void put_mode_back(void)
     (void) user32_change_screen(exclusive.kept_width, exclusive.kept_height);
 }
 
-/* Whether the owner's window is the active one; an icon can be. */
+/*
+ * Whether the owner's program is in front: the active window is of the thread
+ * whose window took the screen, as the loss of the screen goes by the thread
+ * (user32_exclusive_deactivated). That window may be an icon.
+ */
 static bool in_front(bool open)
 {
     GuiCall call;
 
     gui_gateway_enter(&call, GuiOpDisplayChange);
     const GuiWindow *window = user32_window(exclusive.hwnd);
-    bool answer = window != NULL && user32_desktop()->active == exclusive.hwnd &&
+    const GuiWindow *active = user32_window(user32_desktop()->active);
+    bool answer = window != NULL && active != NULL && active->owner_tid == window->owner_tid &&
                   (!open || (window->style & WS_MINIMIZE) == 0);
 
     gui_gateway_leave(&call);

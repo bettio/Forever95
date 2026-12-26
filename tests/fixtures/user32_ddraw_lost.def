@@ -4,6 +4,7 @@ CreateWindowExA@48
 DefWindowProcA@16
 DestroyWindow@4
 DispatchMessageA@4
+GetActiveWindow@0
 GetDC@4
 GetMessageA@16
 GetSystemMetrics@4
