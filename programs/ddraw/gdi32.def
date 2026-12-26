@@ -1,5 +1,6 @@
 LIBRARY GDI32.dll
 EXPORTS
+BitBlt@36
 CreateCompatibleDC@4
 CreateDIBSection@24
 DeleteDC@4

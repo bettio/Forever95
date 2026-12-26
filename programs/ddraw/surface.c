@@ -140,14 +140,17 @@ static void show(SurfaceObject *surface, const RECT *part)
 
 /*
  * A lone primary with new memory: a 256-colour one is on the screen at once
- * (PROVISIONAL). The screen keeps what it showed until something is drawn on a
- * 16-bit one, as a card's does whose memory nobody cleared (PROVISIONAL).
+ * (PROVISIONAL). A 16-bit one has what the screen shows, as a card's memory does
+ * that nobody cleared, and is on the screen from the first drawing on it, so
+ * that what GDI draws until then is seen (PROVISIONAL).
  */
 static void show_lone_primary(SurfaceObject *surface)
 {
     surface->on_screen = FALSE;
     if (surface->format == DdrawFormatPalette8) {
         show(surface, NULL);
+    } else {
+        directdraw_dc_from_screen(surface->pixels, surface->format, &surface->layout);
     }
 }
 
@@ -457,8 +460,8 @@ static HRESULT create_chain(DirectDrawObject *owner, const DdrawMode *screen, DW
 
 /*
  * The primary of a 256-colour or a 16-bit mode with no back buffer: one of
- * M4's buffers, zeroed, so that a program draws straight on the screen as on
- * a card (Q123KEY).
+ * M4's buffers, so that a program draws straight on the screen as on a card
+ * (Q123KEY).
  */
 static HRESULT create_lone_primary(DirectDrawObject *owner, DWORD caps, ddraw_format_t format,
                                    DdrawLayout *layout, IDirectDrawSurface **out)

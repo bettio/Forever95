@@ -11,7 +11,8 @@
  * surface's memory never moves (Q124DC) and any surface has one, a buffer
  * shared with the display server too. The section stays with the surface, as
  * programs take a DC for each line of text; GDI reads in only what was
- * written there since its last call.
+ * written there since its last call. The same way in reverse gives a primary
+ * what the screen shows.
  */
 
 #include "directdraw.h"
@@ -154,5 +155,23 @@ void directdraw_dc_close(SurfaceDc *made, BYTE *pixels, const DdrawLayout *layou
     } else {
         ddraw_rows_changed(pixels, layout->pitch, made->bits, made->stride,
                            layout->width * layout->bytes_per_pixel, layout->height);
+    }
+}
+
+void directdraw_dc_from_screen(BYTE *pixels, ddraw_format_t format, const DdrawLayout *layout)
+{
+    SurfaceDc *made = directdraw_dc_make(format, layout);
+    HDC screen = GetDC(NULL);
+
+    if (made != NULL && screen != NULL) {
+        made->saved = SaveDC(made->dc);
+        BitBlt(made->dc, 0, 0, (int) layout->width, (int) layout->height, screen, 0, 0, SRCCOPY);
+        directdraw_dc_close(made, pixels, layout);
+    }
+    if (screen != NULL) {
+        ReleaseDC(NULL, screen);
+    }
+    if (made != NULL) {
+        directdraw_dc_free(made);
     }
 }

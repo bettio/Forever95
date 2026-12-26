@@ -12,7 +12,8 @@
  * box, and a line written through a pointer kept from the lock.
  *
  * ddraw.primary16 is the same program at 16 bits, whose pixels are the
- * palette's colours.
+ * palette's colours. That primary has what the screen shows when it is made:
+ * the window's own ground, white.
  */
 
 #include "app_checks.h"
@@ -30,9 +31,11 @@ __declspec(dllimport) BOOL WINAPI KillTimer(HWND hWnd, UINT uIDEvent);
 #if BITS == 16
 typedef WORD Pixel;
 #define OTHER_BITS 8
+#define GROUND 0x7FFF
 #else
 typedef BYTE Pixel;
 #define OTHER_BITS 16
+#define GROUND 0
 #endif
 #define ROW ((LONG) (WIDTH * sizeof(Pixel)))
 #define PRIMARY_CAPS (DDSCAPS_PRIMARYSURFACE | DDSCAPS_VISIBLE | DDSCAPS_VIDEOMEMORY)
@@ -96,12 +99,25 @@ static HWND make_window(void)
     wc.lpfnWndProc = procedure;
     wc.hInstance = GetModuleHandleA(NULL);
     wc.lpszClassName = "DdrawPrimary";
+#if BITS == 16
+    wc.hbrBackground = (HBRUSH) (COLOR_WINDOW + 1);
+#endif
     RegisterClassA(&wc);
     window = CreateWindowExA(0, "DdrawPrimary", "", WS_POPUP | WS_VISIBLE, 0, 0, 640, 480, NULL,
                              NULL, wc.hInstance, NULL);
     SetForegroundWindow(window);
     ShowCursor(FALSE);
     return window;
+}
+
+/* The screen at the depth asked for, with the window painted there as a new mode has it do. */
+static HRESULT set_mode(IDirectDraw *dd, HWND window, DWORD bits)
+{
+    HRESULT answer;
+
+    BALANCED(answer = dd->lpVtbl->SetDisplayMode(dd, WIDTH, HEIGHT, bits));
+    UpdateWindow(window);
+    return answer;
 }
 
 static HRESULT create(IDirectDraw *dd, DWORD caps, DWORD width, DWORD height,
@@ -156,15 +172,15 @@ static HRESULT unlocked(IDirectDrawSurface *surface)
     return answer;
 }
 
-/* Every byte of the screen's memory is 0. */
-static int all_zero(IDirectDrawSurface *surface)
+/* Every pixel of the screen's memory is as it was when nothing had been drawn there. */
+static int all_ground(IDirectDrawSurface *surface)
 {
     LONG pitch;
-    BYTE *pixels = locked(surface, NULL, &pitch);
+    const Pixel *pixels = (const Pixel *) locked(surface, NULL, &pitch);
     int fine = pixels != NULL && pitch == ROW;
 
-    for (LONG at = 0; fine && at < ROW * HEIGHT; at++) {
-        fine = pixels[at] == 0;
+    for (LONG at = 0; fine && at < (LONG) WIDTH * HEIGHT; at++) {
+        fine = pixels[at] == GROUND;
     }
     return unlocked(surface) == DD_OK && fine;
 }
@@ -182,7 +198,7 @@ static int made(IDirectDraw *dd, IDirectDrawSurface **primary)
     BALANCED(answer = (*primary)->lpVtbl->GetSurfaceDesc(*primary, &desc));
     return answer == DD_OK && desc.dwFlags == 0x100F && desc.dwWidth == WIDTH &&
            desc.dwHeight == HEIGHT && desc.lPitch == ROW && desc.ddsCaps.dwCaps == PRIMARY_CAPS &&
-           desc.ddpfPixelFormat.dwRGBBitCount == BITS && all_zero(*primary);
+           desc.ddpfPixelFormat.dwRGBBitCount == BITS && all_ground(*primary);
 }
 
 /* One primary an object, with nothing to flip to and nothing attached. */
@@ -287,20 +303,20 @@ static void hold_frame(HWND window)
     KillTimer(window, 1);
 }
 
-/* Another mode loses it; its own again and Restore give new memory, zeroed. */
-static int lost(IDirectDraw *dd, IDirectDrawSurface *primary)
+/* Another mode loses it; its own again and Restore give new memory. */
+static int lost(IDirectDraw *dd, IDirectDrawSurface *primary, HWND window)
 {
     HRESULT answers[6];
 
-    BALANCED(answers[0] = dd->lpVtbl->SetDisplayMode(dd, WIDTH, HEIGHT, OTHER_BITS));
+    answers[0] = set_mode(dd, window, OTHER_BITS);
     BALANCED(answers[1] = primary->lpVtbl->IsLost(primary));
     answers[2] = fill(primary, 0, 0, 8, 8, 1);
     BALANCED(answers[3] = primary->lpVtbl->Restore(primary));
-    BALANCED(answers[4] = dd->lpVtbl->SetDisplayMode(dd, WIDTH, HEIGHT, BITS));
+    answers[4] = set_mode(dd, window, BITS);
     BALANCED(answers[5] = primary->lpVtbl->Restore(primary));
     return answers[0] == DD_OK && answers[1] == DDERR_SURFACELOST &&
            answers[2] == DDERR_SURFACELOST && answers[3] == DDERR_WRONGMODE &&
-           answers[4] == DD_OK && answers[5] == DD_OK && all_zero(primary) &&
+           answers[4] == DD_OK && answers[5] == DD_OK && all_ground(primary) &&
            fill(primary, 0, 0, 8, 8, 1) == DD_OK;
 }
 
@@ -318,7 +334,7 @@ void mainCRTStartup(void)
     if (DirectDrawCreate(NULL, &dd, NULL) == DD_OK && dd != NULL) {
         BALANCED(answers[0] = dd->lpVtbl->SetCooperativeLevel(
                      dd, window, DDSCL_EXCLUSIVE | DDSCL_FULLSCREEN));
-        BALANCED(answers[1] = dd->lpVtbl->SetDisplayMode(dd, WIDTH, HEIGHT, BITS));
+        answers[1] = set_mode(dd, window, BITS);
         if (answers[0] == DD_OK && answers[1] == DD_OK && made(dd, &primary)) {
             checks |= APP_DDRAW_PRIMARY_MADE;
         }
@@ -340,7 +356,7 @@ void mainCRTStartup(void)
             checks |= APP_DDRAW_PRIMARY_KEPT_POINTER;
         }
         hold_frame(window);
-        if (lost(dd, primary)) {
+        if (lost(dd, primary, window)) {
             checks |= APP_DDRAW_PRIMARY_LOST;
         }
         BALANCED(answers[0] = (HRESULT) primary->lpVtbl->Release(primary));

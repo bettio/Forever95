@@ -10,3 +10,4 @@ RegisterClassA@4
 SetForegroundWindow@4
 SetTimer@16
 ShowCursor@4
+UpdateWindow@4

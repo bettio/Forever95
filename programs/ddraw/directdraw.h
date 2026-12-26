@@ -399,6 +399,13 @@ HDC directdraw_dc_open(SurfaceDc *made, const BYTE *pixels, const DdrawLayout *l
 /** @brief What was drawn on the DC put in the surface's pixels, or dropped with NULL */
 void directdraw_dc_close(SurfaceDc *made, BYTE *pixels, const DdrawLayout *layout);
 
+/**
+ * @brief Puts what the screen shows into a surface of its size, in @p format
+ *
+ * Without the memory for it the surface stays as it was.
+ */
+void directdraw_dc_from_screen(BYTE *pixels, ddraw_format_t format, const DdrawLayout *layout);
+
 void directdraw_dc_free(SurfaceDc *made);
 
 /** @brief Makes a clipper as CreateClipper asks, under the DLL's lock */
