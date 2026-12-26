@@ -11,8 +11,9 @@
 /*
  * What the registry says of classes (ADR-251), read from HKEY_CLASSES_ROOT as
  * OLE 2 laid it out: "<ProgID>\CLSID", and under "CLSID\{...}" the user type,
- * "ProgID", "AuxUserType\<form>", "MiscStatus[\<aspect>]" and "TreatAs".
- * Which error a missing key gives is Windows NT's (PROVISIONAL).
+ * "ProgID", "AuxUserType\<form>", "MiscStatus[\<aspect>]", "TreatAs" and
+ * "AutoConvertTo". Which error a missing key gives is Windows NT's
+ * (PROVISIONAL), but for OleGetAutoConvert's.
  */
 
 #include "ole32.h"
@@ -181,4 +182,30 @@ HRESULT WINAPI CoTreatAsClass(REFCLSID clsidOld, REFCLSID clsidNew)
     (void) RegCloseKey(opened);
 
     return answer == ERROR_SUCCESS ? S_OK : REGDB_E_WRITEREGDB;
+}
+
+/*
+ * The class whose objects this one's are to become as a container loads them,
+ * and the null class for any failure (Q119OLE convert); a key whose text
+ * names no class fails as such a text does (PROVISIONAL).
+ */
+HRESULT WINAPI OleGetAutoConvert(REFCLSID clsidOld, CLSID *pClsidNew)
+{
+    char key[KEY_SIZE];
+    char value[VALUE_SIZE];
+
+    *pClsidNew = ole32_guid_null;
+    if (!class_known(clsidOld)) {
+        return REGDB_E_CLASSNOTREG;
+    }
+    ole32_class_key(clsidOld, "AutoConvertTo", key, sizeof(key));
+    if (!class_value(key, value)) {
+        return REGDB_E_KEYMISSING;
+    }
+    if (!ole32_guid_from_text(value, pClsidNew)) {
+        *pClsidNew = ole32_guid_null;
+        return CO_E_CLASSSTRING;
+    }
+
+    return S_OK;
 }

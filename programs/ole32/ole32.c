@@ -27,12 +27,13 @@ static const IID iid_malloc = {0x00000002, 0x0000, 0x0000,
 
 /*
  * Each thread's counts of calls not yet undone: COM's, which CoInitialize
- * and OleInitialize both raise, and OLE's, OleInitialize's alone; and its
- * message filter.
+ * and OleInitialize both raise, and OLE's, OleInitialize's alone; its
+ * message filter; and the object it keeps with CoSetState.
  */
 static DWORD com_slot = TLS_OUT_OF_INDEXES;
 static DWORD init_slot = TLS_OUT_OF_INDEXES;
 static DWORD filter_slot = TLS_OUT_OF_INDEXES;
+static DWORD state_slot = TLS_OUT_OF_INDEXES;
 
 HINSTANCE ole32_instance;
 
@@ -45,14 +46,16 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, void *reserved)
         com_slot = TlsAlloc();
         init_slot = TlsAlloc();
         filter_slot = TlsAlloc();
+        state_slot = TlsAlloc();
         ole32_guids_begin();
         return com_slot != TLS_OUT_OF_INDEXES && init_slot != TLS_OUT_OF_INDEXES &&
-               filter_slot != TLS_OUT_OF_INDEXES;
+               filter_slot != TLS_OUT_OF_INDEXES && state_slot != TLS_OUT_OF_INDEXES;
     }
     if (reason == DLL_PROCESS_DETACH) {
         (void) TlsFree(com_slot);
         (void) TlsFree(init_slot);
         (void) TlsFree(filter_slot);
+        (void) TlsFree(state_slot);
         ole32_guids_end();
     }
 
@@ -270,4 +273,63 @@ HRESULT WINAPI CoRegisterMessageFilter(IUnknown *lpMessageFilter, IUnknown **lpl
     }
 
     return S_OK;
+}
+
+/*
+ * One object the thread keeps between calls: held while it is kept, the new
+ * one before the old one is let go (Q119OLE set). That each thread has its own
+ * is PROVISIONAL.
+ */
+HRESULT WINAPI CoSetState(IUnknown *pState)
+{
+    IUnknown *old = TlsGetValue(state_slot);
+
+    if (pState != 0) {
+        (void) pState->lpVtbl->AddRef(pState);
+    }
+    (void) TlsSetValue(state_slot, pState);
+    if (old != 0) {
+        (void) old->lpVtbl->Release(old);
+    }
+
+    return S_OK;
+}
+
+/* With a reference for the caller; S_FALSE and NULL where nothing is kept. */
+HRESULT WINAPI CoGetState(IUnknown **ppState)
+{
+    IUnknown *kept = TlsGetValue(state_slot);
+
+    *ppState = kept;
+    if (kept == 0) {
+        return S_FALSE;
+    }
+    (void) kept->lpVtbl->AddRef(kept);
+
+    return S_OK;
+}
+
+/* A result as four bytes of the stream, for the other side of a call to read. */
+HRESULT WINAPI CoMarshalHresult(IStream *pStm, HRESULT hresult)
+{
+    return pStm->lpVtbl->Write(pStm, &hresult, sizeof(hresult), 0);
+}
+
+/* S_OK past the stream's end too, where Windows 95 gives a value the stream never had (Q119OLE). */
+HRESULT WINAPI CoUnmarshalHresult(IStream *pStm, HRESULT *phresult)
+{
+    HRESULT result = S_OK;
+    HRESULT answer = pStm->lpVtbl->Read(pStm, &result, sizeof(result), 0);
+
+    *phresult = result;
+
+    return answer;
+}
+
+/* The version of Windows 95's OLE32.DLL: 23 above, 824 below (Q119OLE). */
+#define OLE_BUILD_VERSION 0x00170338UL
+
+DWORD WINAPI OleBuildVersion(void)
+{
+    return OLE_BUILD_VERSION;
 }

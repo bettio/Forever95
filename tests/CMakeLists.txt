@@ -14187,6 +14187,22 @@ if(FOREVER95_GUI)
         SKIP "\\|mouse\\|"
         LABELS "k32;user;gui")
 
+    # Six small calls of OLE32's (Q119OLE): results written to a stream and
+    # read back, the object that a thread keeps, OLE's version, and the class
+    # that another is converted to; and docfiles with no name, plain,
+    # transacted and deleted at its end. Left out, since ours is a tree in
+    # memory (STAND-IN): the one that stays when it is let go, and the others'
+    # name and file in the temporary folder. Masked: a result read past the
+    # stream's end, whatever the reference machine's stack held.
+    forever95_add_w95t_test(Q119OLE
+        "d192a5f7fad4bc4760330ddb316b5b1fdbd942ad2ffb6e2600138efad70cc05b"
+        DISK w95t_ole
+        SKIP "\\|mouse\\|" "\\|(docfile|stream|write|commit)\\|f=plain" "\\|(file|free)\\|"
+             "\\|stat\\|r=0x00000000\\|type=1\\|cb=0\\|mode=0x00000012\\|"
+        MASK "(\\|value\\|f=past\\|r=0x)[0-9A-F]+" "\\1*"
+             "(\\|stat\\|.*)\\|named=[01]\\|temp=[01]" "\\1"
+        LABELS "ole;gui")
+
     # What an enhanced metafile's calls answer for a handle, bytes and a file
     # that hold none (Q113EMFN). Left out: the four calls GDI32 does not have
     # yet, which no program here imports.
