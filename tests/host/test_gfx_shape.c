@@ -368,6 +368,127 @@ static void test_clip(void)
     host_expect("nothing is drawn outside the clip", clean);
 }
 
+/* The surface's rows from @p first up to @p end all @p color, end to end. */
+static bool rows_are(int32_t width, int32_t first, int32_t end, GfxColor color)
+{
+    for (int32_t y = first; y < end; y++) {
+        for (int32_t x = 0; x < width; x++) {
+            if (gfx_surface_read(&surface, (uint32_t) x, (uint32_t) y) != color) {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
+/*
+ * A box far wider than the surface is drawn where it crosses it, as Visual
+ * Basic programs draw a gradient: boxes thousands of pixels wide with a pen
+ * of two pixels and no brush.
+ */
+static void test_wide_box(void)
+{
+    GfxShapeStyle style = {2, BLACK, false, WHITE, GFX_MIX_COPYPEN};
+
+    clear(CELL, CELL);
+    gfx_draw_rectangle(&surface, NULL, gfx_rect(-20, 4, 4871, 16), &style);
+    host_expect("a box 4891 wide has its top and bottom edges",
+                rows_are(CELL, 3, 5, BLACK) && rows_are(CELL, 14, 16, BLACK));
+    host_expect("  and nothing else in sight", rows_are(CELL, 0, 3, WHITE) &&
+                                                   rows_are(CELL, 5, 14, WHITE) &&
+                                                   rows_are(CELL, 16, CELL, WHITE));
+
+    clear(CELL, CELL);
+    gfx_draw_rectangle(&surface, NULL, gfx_rect(-1, -1, GFX_SHAPE_MAX_EXTENT - 1, 9), &style);
+    host_expect("a box as wide as one may be too", rows_are(CELL, 7, 9, BLACK));
+}
+
+/*
+ * The largest circle's rows, held to the curve in arithmetic that has room
+ * for it: each inset is the first whose half-width is on or inside the
+ * curve, by either of the fit's two rules (gfx_ellipse_inset).
+ */
+static bool on_the_curve(int32_t inset, int32_t span, int32_t row)
+{
+    double offset = 2.0 * row - span;
+    double inner = offset < 0 ? -offset - 1.0 : offset - 1.0;
+    double reach = 4.0 * (span - 2 * inset);
+    double diameter = span;
+
+    return (reach - 1.0) * (reach - 1.0) <= 16.0 * (diameter * diameter - inner * inner) ||
+           (reach - 4.0) * (reach - 4.0) <= 16.0 * (diameter * diameter - offset * offset);
+}
+
+static void test_largest_ellipse(void)
+{
+    GfxShapeStyle style = {0, BLACK, true, BLACK, GFX_MIX_COPYPEN};
+    int32_t middle = GFX_SHAPE_MAX_EXTENT / 2;
+    uint32_t wrong = 0;
+
+    for (int32_t row = 0; row < middle; row++) {
+        int32_t inset = gfx_ellipse_inset(GFX_SHAPE_MAX_EXTENT, GFX_SHAPE_MAX_EXTENT, row);
+
+        if (!on_the_curve(inset, GFX_SHAPE_MAX_EXTENT - 1, row) ||
+            (inset > 0 && on_the_curve(inset - 1, GFX_SHAPE_MAX_EXTENT - 1, row))) {
+            wrong++;
+        }
+    }
+    host_expect_u32("rows of the largest circle off its curve", wrong, 0);
+
+    clear(CELL, CELL);
+    gfx_draw_ellipse(
+        &surface, NULL,
+        gfx_rect(-middle, -middle, GFX_SHAPE_MAX_EXTENT - middle, GFX_SHAPE_MAX_EXTENT - middle),
+        &style);
+    host_expect("the middle of the largest circle fills the surface",
+                rows_are(CELL, 0, CELL, BLACK));
+}
+
+/*
+ * Only the rows a clip shows are walked, and a wide pen reaches into it from
+ * rows that are not in it: through a clip a figure has the pixels it has
+ * without one, and there are none outside.
+ */
+static void test_rows_in_sight(void)
+{
+    static const uint32_t pens[] = {0, 1, 7};
+    GfxRect box = gfx_rect(10, 10, 210, 190);
+    GfxPoint right = {210, 100};
+    GfxPoint left = {10, 100};
+    uint32_t differing = 0;
+
+    for (size_t pen = 0; pen < sizeof(pens) / sizeof(pens[0]); pen++) {
+        GfxShapeStyle style = {pens[pen], BLACK, true, GFX_RGB(0x80, 0x80, 0x80), GFX_MIX_COPYPEN};
+
+        for (int32_t top = 0; top < CLIENT_HEIGHT; top += 5) {
+            GfxRect strip = gfx_rect(0, top, CLIENT_WIDTH, top + 5);
+
+            for (uint32_t arc = 0; arc < 2; arc++) {
+                clear(CLIENT_WIDTH, CLIENT_HEIGHT);
+                if (arc == 0) {
+                    gfx_draw_ellipse(&surface, NULL, box, &style);
+                } else {
+                    gfx_draw_arc(&surface, NULL, box, right, left, &style);
+                }
+                for (int32_t index = 0; index < CLIENT_WIDTH * CLIENT_HEIGHT; index++) {
+                    int32_t y = index / CLIENT_WIDTH;
+
+                    expected[index] = y >= strip.top && y < strip.bottom ? pixels[index] : WHITE;
+                }
+                clear(CLIENT_WIDTH, CLIENT_HEIGHT);
+                if (arc == 0) {
+                    gfx_draw_ellipse(&surface, &strip, box, &style);
+                } else {
+                    gfx_draw_arc(&surface, &strip, box, right, left, &style);
+                }
+                differing += rows_differing(CLIENT_WIDTH, CLIENT_HEIGHT);
+            }
+        }
+    }
+    host_expect_u32("rows of a figure that a clip changes", differing, 0);
+}
+
 /*
  * SetROP2's sixteen mixes, each written out as the SDK defines it rather
  * than from the bit numbering gfx_mix_rect uses.
@@ -803,6 +924,25 @@ static void test_arc(void)
         }
     }
     host_expect_u32("radials that coincide draw the whole outline", upper, outline);
+
+    /* Radials through far points: a quarter, whose products need more than 32 bits. */
+    GfxPoint far_right = {30000, -30000};
+    GfxPoint far_left = {-30000, -30000};
+
+    clear(40, 40);
+    gfx_draw_arc(&surface, NULL, gfx_rect(0, 0, 40, 40), far_right, far_left, &style);
+    upper = 0;
+    lower = 0;
+    for (uint32_t y = 0; y < 40; y++) {
+        for (uint32_t x = 0; x < 40; x++) {
+            if (gfx_surface_read(&surface, x, y) == BLACK) {
+                upper += y < 10 ? 1U : 0U;
+                lower += y >= 10 ? 1U : 0U;
+            }
+        }
+    }
+    host_expect("radials through far points draw the quarter between them",
+                lower == 0 && upper + 2U >= outline / 4U && upper <= outline / 4U + 2U);
 }
 
 void test_gfx_shape(void)
@@ -819,6 +959,9 @@ void test_gfx_shape(void)
     test_cross();
     test_large_ellipse();
     test_clip();
+    test_wide_box();
+    test_largest_ellipse();
+    test_rows_in_sight();
     test_mixes();
     test_xor_twice();
     test_pattern();

@@ -24,8 +24,12 @@ extern "C" {
  * clipped like the solid primitives in draw.h.
  */
 
-/* A rectangle or ellipse wider or taller than this is not drawn (PROVISIONAL). */
-#define GFX_SHAPE_MAX_EXTENT 4096
+/*
+ * A box wider or taller than this is not drawn (PROVISIONAL): as far as the
+ * SDK lets one reach on Windows 95, and the largest whose ellipse has
+ * products of 64 bits.
+ */
+#define GFX_SHAPE_MAX_EXTENT 32767
 
 /**
  * @brief Where a pen and a brush put their colour, or that one is absent

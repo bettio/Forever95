@@ -370,6 +370,30 @@ static Span rounded_row(GfxRect box, int32_t corner_width, int32_t corner_height
     return span;
 }
 
+typedef struct Rows
+{
+    int32_t first;
+    /* One past the last. */
+    int32_t end;
+} Rows;
+
+/* The rows of a box that a pen this wide can show in the clip: the others may be thousands. */
+static Rows rows_in_sight(const GfxSurface *surface, const GfxRect *clip, GfxRect box,
+                          uint32_t pen_width)
+{
+    GfxRect area = gfx_surface_bounds(surface);
+    int32_t reach = (int32_t) pen_width;
+
+    if (clip != NULL) {
+        area = gfx_rect_intersect(area, *clip);
+    }
+
+    Rows rows = {max_i32(0, area.top - reach - box.top),
+                 min_i32(box.bottom - box.top, area.bottom + reach - box.top)};
+
+    return rows;
+}
+
 static void draw_rounded(GfxSurface *surface, const GfxRect *clip, GfxRect box,
                          int32_t corner_width, int32_t corner_height, const GfxShapeStyle *style);
 
@@ -415,10 +439,12 @@ static void draw_rounded(GfxSurface *surface, const GfxRect *clip, GfxRect box,
         return;
     }
 
+    Rows rows = rows_in_sight(surface, clip, box, style->pen_width);
+
     /* Without a pen the brush fills the rows but the last, each one short (e_fill). */
     if (style->pen_width == 0) {
         if (style->has_brush) {
-            for (int32_t row = 0; row < height - 1; row++) {
+            for (int32_t row = rows.first; row < min_i32(rows.end, height - 1); row++) {
                 Span span = rounded_row(box, corner_width, corner_height, row);
 
                 brush_run(surface, clip, span.left, span.right - 1, box.top + row, style);
@@ -431,7 +457,7 @@ static void draw_rounded(GfxSurface *surface, const GfxRect *clip, GfxRect box,
      * The outline is every pixel of the rows' spans with a neighbour outside
      * them, above, below or beside; the brush has the rest (e_10, e_gray).
      */
-    for (int32_t row = 0; row < height; row++) {
+    for (int32_t row = rows.first; row < rows.end; row++) {
         Span span = rounded_row(box, corner_width, corner_height, row);
         int32_t y = box.top + row;
         int32_t inside_left = span.right + 1;
@@ -661,20 +687,25 @@ static GfxPoint from_centre(GfxRect box, int32_t x, int32_t y)
     return vector;
 }
 
-static int32_t cross(GfxPoint a, GfxPoint b)
+static int64_t cross(GfxPoint a, GfxPoint b)
 {
-    return a.x * b.y - a.y * b.x;
+    return (int64_t) a.x * b.y - (int64_t) a.y * b.x;
+}
+
+static int64_t dot(GfxPoint a, GfxPoint b)
+{
+    return (int64_t) a.x * b.x + (int64_t) a.y * b.y;
 }
 
 /* Whether a vector lies from the start radial counterclockwise up to, not on, the end radial. */
 static bool in_sweep(GfxPoint start, GfxPoint end, GfxPoint vector)
 {
-    int32_t turn = cross(start, end);
-    int32_t from_start = cross(start, vector);
-    int32_t to_end = cross(vector, end);
-    bool on_start = from_start == 0 && start.x * vector.x + start.y * vector.y > 0;
+    int64_t turn = cross(start, end);
+    int64_t from_start = cross(start, vector);
+    int64_t to_end = cross(vector, end);
+    bool on_start = from_start == 0 && dot(start, vector) > 0;
 
-    if (turn == 0 && start.x * end.x + start.y * end.y > 0) {
+    if (turn == 0 && dot(start, end) > 0) {
         return true;
     }
     if (turn > 0) {
@@ -699,9 +730,10 @@ void gfx_draw_arc(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxPoi
 
     GfxPoint from = from_centre(box, start.x, start.y);
     GfxPoint to = from_centre(box, end.x, end.y);
+    Rows rows = rows_in_sight(surface, clip, box, style->pen_width);
 
     /* The outline is gfx_draw_ellipse's, every pixel of a row's span with a neighbour outside. */
-    for (int32_t row = 0; row < height; row++) {
+    for (int32_t row = rows.first; row < rows.end; row++) {
         Span span = ellipse_row(box, row);
         int32_t y = box.top + row;
         int32_t inside_left = span.right + 1;
