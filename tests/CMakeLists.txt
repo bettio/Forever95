@@ -14136,13 +14136,12 @@ if(FOREVER95_GUI)
     # (Q119MDR). Left out: the copies out of a source that begins a pixel past
     # its bitmap, for two of the fifteen have another row's pixel there on
     # Windows 95 and ours the edge's (host.gfx_bitmap holds some of the others);
-    # the rows of a monochrome icon made smaller, whose rule is not known; the
-    # row of an arc's first pixel, PROVISIONAL (ADR-812); and those where a
+    # the row of an arc's first pixel, PROVISIONAL (ADR-812); and those where a
     # Bezier curve lies against a polygon's edge, one pixel or two off.
     forever95_add_w95t_test(Q119MDR
         "47e908485ba01061e84479c1c49002150430d910a297fbbfeba146e25141a896"
         SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|f=from\\|"
-             "\\|f=icon\\|y=(1[01236]|18|27)\\|" "\\|f=arc\\|y=11\\|"
+             "\\|f=arc\\|y=11\\|"
              "\\|f=polygon\\|y=(5|6|23|25|26)\\|"
         LABELS "gui;gfx")
 

@@ -255,9 +255,13 @@ void gfx_icon_overlay(GfxIconImage *picture, const GfxIconImage *over);
  * With both parts the mask is ANDed onto the surface and the image XORed
  * over it; either alone is copied; neither draws nothing (Q37ICON draw: a
  * transparent pixel shows the image XORed with what is under it). A size
- * other than the picture's stretches as gfx_stretch_span says. With
- * @p ground the box is first filled with it, as DrawIconEx's flicker-free
- * brush does. A monochrome destination keeps every result black or white.
+ * other than the picture's stretches as gfx_stretch_span says, but a
+ * monochrome picture that is made smaller has rules of its own: of a group's
+ * columns the first is drawn, and its rows are ANDed, the mask's and the
+ * image's alike (Q119CUR c48; Q119MDR icon; PROVISIONAL which columns and
+ * rows make a group, from three ratios). With @p ground the box is first
+ * filled with it, as DrawIconEx's flicker-free brush does. A monochrome
+ * destination keeps every result black or white.
  */
 void gfx_icon_draw(GfxSurface *surface, const GfxRect *clip, int32_t x, int32_t y, uint32_t width,
                    uint32_t height, const GfxIconImage *image, uint32_t parts,

@@ -905,13 +905,34 @@ static GfxColor defined_icon(const IconDrawing *drawing, const GfxIconImage *ima
 
     uint32_t from_x = first[0] + count[0] - 1U;
     uint32_t from_y = first[1] + count[1] - 1U;
+    uint32_t rows = 1;
 
+    /* A monochrome picture made smaller: a group's first column, and all of its rows. */
+    if (image->mono && drawing->width < image->width) {
+        bool turned = (drawing->parts & (GFX_ICON_DRAW_MIRRORED | GFX_ICON_DRAW_FLIPPED)) != 0;
+
+        for (from_x = first[0]; !turned && from_x * drawing->width < column * image->width;) {
+            from_x++;
+        }
+        while (!turned && from_x != 0 && (from_x - 1U) * drawing->width >= column * image->width) {
+            from_x--;
+        }
+    }
+    if (image->mono && drawing->height < image->height) {
+        gfx_stretch_span((uint32_t) down, drawing->height, image->height, false, &from_y, &rows);
+    }
     if ((drawing->parts & GFX_ICON_DRAW_MIRRORED) != 0) {
         from_x = image->width - 1U - from_x;
     }
 
-    GfxColor through = gfx_icon_masked(image, from_x, from_y) ? GFX_RGB(255, 255, 255) : 0;
-    GfxColor over = gfx_icon_xor(image, from_x, from_y);
+    GfxColor through = GFX_RGB(255, 255, 255);
+    GfxColor over = GFX_RGB(255, 255, 255);
+
+    for (uint32_t row_of = 0; row_of < rows; row_of++) {
+        through &= gfx_icon_masked(image, from_x, from_y + row_of) ? GFX_RGB(255, 255, 255) : 0;
+        over &= gfx_icon_xor(image, from_x, from_y + row_of);
+    }
+
     GfxColor ground = drawing->ground != NULL
                           ? gfx_brush_at(drawing->ground, (int32_t) column, (int32_t) row)
                           : before;
@@ -1021,12 +1042,126 @@ static void test_any_icon(void)
     host_expect("an icon of any size", icon_as_defined(&drawing, &image, &formats[0]));
 }
 
+/* A row of a picture as letters: black, white, the ground's grey and that inverted. */
+static void expect_row(const char *what, const GfxSurface *scene, uint32_t y, const char *wanted)
+{
+    char got[SCENE_WIDTH + 1U] = "";
+    uint32_t length = (uint32_t) strlen(wanted);
+
+    for (uint32_t x = 0; x < length; x++) {
+        GfxColor color = gfx_surface_read(scene, x, y);
+
+        got[x] = color == 0                           ? 'K'
+                 : color == GFX_RGB(255, 255, 255)    ? 'W'
+                 : color == GFX_RGB(0xC0, 0xC0, 0xC0) ? 'S'
+                 : color == GFX_RGB(0x3F, 0x3F, 0x3F) ? '0'
+                                                      : '?';
+    }
+    host_expect_string(what, got, wanted);
+}
+
+static void grey_scene(GfxSurface *scene)
+{
+    static const GfxFormat format = {32, {16, 8}, {8, 8}, {0, 8}};
+
+    (void) gfx_surface_init(scene, scene_pixels, SCENE_WIDTH, SCENE_HEIGHT,
+                            SCENE_WIDTH * GFX_BYTES_PER_PIXEL, &format);
+    for (uint32_t i = 0; i < SCENE_WIDTH * SCENE_HEIGHT; i++) {
+        scene_pixels[i] = gfx_surface_pack(scene, GFX_RGB(0xC0, 0xC0, 0xC0));
+    }
+}
+
+/*
+ * A 48x48 cursor of one bit drawn at 32x32, as Q119CUR drew it (c48): a black
+ * border, a white cross, a quarter that inverts. The cross's row goes black
+ * where the row under it is clear, and its column stays white.
+ */
+static void test_mono_shrunk(void)
+{
+    static uint8_t storage[PICTURE_BYTES];
+    GfxRect all = gfx_rect(0, 0, SCENE_WIDTH, SCENE_HEIGHT);
+    GfxIconImage image;
+    GfxSurface scene;
+
+    gfx_icon_layout(&image, 48, 48, true, storage);
+    for (uint32_t y = 0; y < 48; y++) {
+        for (uint32_t x = 0; x < 48; x++) {
+            bool border = x == 0 || y == 0 || x == 47 || y == 47;
+            bool cross = !border && (x == 24 || y == 24);
+            bool inverted = !border && !cross && x < 24 && y < 24;
+
+            gfx_icon_set(&image, x, y, !border && !cross,
+                         cross || inverted ? GFX_RGB(255, 255, 255) : 0);
+        }
+    }
+    grey_scene(&scene);
+    gfx_icon_draw(&scene, &all, 0, 0, 32, 32, &image, DRAW_BOTH, NULL, false);
+    expect_row("c48's border", &scene, 0, "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKSS");
+    expect_row("c48's first row inside", &scene, 1, "K000000000000000WSSSSSSSSSSSSSSKSS");
+    expect_row("c48's last row above the cross", &scene, 15, "K000000000000000WSSSSSSSSSSSSSSKSS");
+    expect_row("c48's cross", &scene, 16, "KKKKKKKKKKKKKKKKWKKKKKKKKKKKKKKKSS");
+    expect_row("c48's first row below it", &scene, 17, "KSSSSSSSSSSSSSSSWSSSSSSSSSSSSSSKSS");
+    expect_row("c48's last row inside", &scene, 30, "KSSSSSSSSSSSSSSSWSSSSSSSSSSSSSSKSS");
+    expect_row("c48's lower border", &scene, 31, "KKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKKSS");
+}
+
+/*
+ * A 16x16 icon of one bit, its first 4x4 black and the rest white or clear,
+ * drawn at 15x14 (Q119MDR icon): four rows of black always, and three columns
+ * upright but four turned round on either axis. At 1x1 it is black.
+ */
+static void test_mono_shrunk_turned(void)
+{
+    static const struct
+    {
+        const char *what;
+        uint32_t turn;
+        uint32_t columns;
+    } ways[] = {{"upright", 0, 3},
+                {"mirrored", GFX_ICON_DRAW_MIRRORED, 4},
+                {"flipped", GFX_ICON_DRAW_FLIPPED, 4}};
+    static uint8_t storage[PICTURE_BYTES];
+    GfxRect all = gfx_rect(0, 0, SCENE_WIDTH, SCENE_HEIGHT);
+    GfxIconImage image;
+    GfxSurface scene;
+
+    gfx_icon_layout(&image, 16, 16, true, storage);
+    for (uint32_t y = 0; y < 8; y++) {
+        for (uint32_t x = 0; x < 8; x++) {
+            gfx_icon_set(&image, x, y, false, x < 4 && y < 4 ? 0 : GFX_RGB(255, 255, 255));
+        }
+    }
+    for (uint32_t way = 0; way < 3; way++) {
+        uint32_t columns = 0;
+        uint32_t rows = 0;
+
+        grey_scene(&scene);
+        gfx_icon_draw(&scene, &all, 0, 0, 15, 14, &image, DRAW_BOTH | ways[way].turn, NULL, false);
+        for (uint32_t x = 0; x < 15; x++) {
+            uint32_t black = 0;
+
+            for (uint32_t y = 0; y < 14; y++) {
+                black += gfx_surface_read(&scene, x, y) == 0 ? 1U : 0U;
+            }
+            columns += black != 0 ? 1U : 0U;
+            rows = black > rows ? black : rows;
+        }
+        host_expect_u32(ways[way].what, columns, ways[way].columns);
+        host_expect_u32("and its rows", rows, 4);
+    }
+    grey_scene(&scene);
+    gfx_icon_draw(&scene, &all, 0, 0, 1, 1, &image, DRAW_BOTH | GFX_ICON_DRAW_FLIPPED, NULL, false);
+    expect_row("one pixel of it", &scene, 0, "KS");
+}
+
 void test_gfx_icon(void)
 {
     test_converted();
     test_cursors();
     test_drawn();
     test_any_icon();
+    test_mono_shrunk();
+    test_mono_shrunk_turned();
     test_stretch_span();
     test_freecell_small();
     test_overlay();

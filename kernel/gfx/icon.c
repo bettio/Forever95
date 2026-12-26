@@ -507,6 +507,48 @@ static void strip_row(const GfxIconImage *image, uint32_t parts, const uint32_t 
     }
 }
 
+/* The row of a strip that a group of the picture's rows makes, all of them ANDed. */
+static void strip_rows(const GfxIconImage *image, uint32_t parts, const uint32_t *columns,
+                       uint32_t count, uint32_t first, uint32_t rows, GfxColor *through,
+                       GfxColor *over)
+{
+    strip_row(image, parts, columns, count, first, through, over);
+    for (uint32_t row = 1; row < rows; row++) {
+        GfxColor more_through[STRIP_COLUMNS];
+        GfxColor more_over[STRIP_COLUMNS];
+
+        strip_row(image, parts, columns, count, first + row, more_through, more_over);
+        for (uint32_t i = 0; i < count; i++) {
+            through[i] &= more_through[i];
+            over[i] &= more_over[i];
+        }
+    }
+}
+
+/*
+ * The column of a picture that is drawn at destination column @p index. A
+ * monochrome one's shrink keeps the first of a group; the groups are the
+ * others' where the picture is turned round, and begin with the column at or
+ * past index * source / destination where it is not (Q119MDR icon: of 16
+ * columns drawn as 15, one of the first four is lost only when upright).
+ */
+static uint32_t drawn_column(const GfxIconImage *image, uint32_t parts, uint32_t index,
+                             uint32_t width)
+{
+    uint32_t first;
+    uint32_t count;
+
+    if (!image->mono || width >= image->width) {
+        return kept(index, width, image->width, false);
+    }
+    if ((parts & (GFX_ICON_DRAW_MIRRORED | GFX_ICON_DRAW_FLIPPED)) == 0) {
+        return (index * image->width + width - 1U) / width;
+    }
+    gfx_stretch_span(index, width, image->width, false, &first, &count);
+
+    return first;
+}
+
 void gfx_icon_draw(GfxSurface *surface, const GfxRect *clip, int32_t x, int32_t y, uint32_t width,
                    uint32_t height, const GfxIconImage *image, uint32_t parts,
                    const GfxBrush *ground, bool mono_destination)
@@ -529,7 +571,7 @@ void gfx_icon_draw(GfxSurface *surface, const GfxRect *clip, int32_t x, int32_t 
 
         while (count < STRIP_COLUMNS && left + (int32_t) count < limit.right &&
                first + count < width) {
-            uint32_t column = kept(first + count, width, image->width, false);
+            uint32_t column = drawn_column(image, parts, first + count, width);
 
             columns[count] =
                 (parts & GFX_ICON_DRAW_MIRRORED) != 0 ? image->width - 1U - column : column;
@@ -546,9 +588,15 @@ void gfx_icon_draw(GfxSurface *surface, const GfxRect *clip, int32_t x, int32_t 
             }
 
             uint32_t down = (parts & GFX_ICON_DRAW_FLIPPED) != 0 ? height - 1U - row : row;
+            uint32_t from = 0;
+            uint32_t rows = 1;
 
-            strip_row(image, parts, columns, count, kept(down, height, image->height, true),
-                      through, over);
+            if (image->mono && height < image->height) {
+                gfx_stretch_span(down, height, image->height, false, &from, &rows);
+            } else {
+                from = kept(down, height, image->height, true);
+            }
+            strip_rows(image, parts, columns, count, from, rows, through, over);
             for (uint32_t i = 0; i < count; i++) {
                 GfxColor under = to[i];
 
