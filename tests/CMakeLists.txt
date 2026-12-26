@@ -30889,6 +30889,48 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "PANIC:"
                 "CPU_EXCEPTION:")
 
+        # A 256-colour primary with no back buffer, on the screen from its
+        # making: blits, a locked box and a pointer kept from a lock, held as
+        # the screen shows them with no call that sends them there; then lost
+        # and restored.
+        forever95_build_pe_fixture(
+            NAME app_ddraw_primary
+            SOURCE app_ddraw_primary.c
+            DEF kernel32_ddraw_primary.def
+            LIBRARIES ddraw_ddraw_primary.def user32_ddraw_primary.def
+            PROFILE minimal
+            INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+            OUT_VARIABLE FOREVER95_APP_DDRAW_PRIMARY_FIXTURE)
+
+        forever95_add_qemu_test(
+            NAME ddraw.primary
+            APP "${FOREVER95_APP_DDRAW_PRIMARY_FIXTURE}"
+            LIBRARIES "${FOREVER95_DDRAW_LIBRARY}"
+            SCREENDUMP "5c4120031f3896e17a3907faf42638b6f8ee47171292c12fde3fc020fe512cf9"
+            LABELS "dll;win32;gui;gfx"
+            TIMEOUT 60
+            EXPECT
+                "TEST_BEGIN: ddraw.primary"
+                "GUI_FRAME_READY: scene=primary"
+                "GUI_FRAME_HASH: scene=primary fmt=rgb24 w=640 h=480 sha256=5c4120031f3896e17a3907faf42638b6f8ee47171292c12fde3fc020fe512cf9"
+                "CHECK: ddraw_primary_made PASS"
+                "CHECK: ddraw_primary_refused PASS"
+                "CHECK: ddraw_primary_kept_pointer PASS"
+                "CHECK: ddraw_primary_drawn PASS"
+                "CHECK: ddraw_primary_lost PASS"
+                "CHECK: ddraw_primary_ended PASS"
+                "CHECK: ddraw_primary_stack_balance PASS"
+                "CHECK: frame_captured PASS"
+                "CHECK: gui_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "PE_ERROR:"
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:"
+                "CPU_EXCEPTION:")
+
         # A chain lost and restored (ADR-489), as Windows 95 with DirectX 6
         # loses one: another thread's window in front, the window minimized,
         # the desktop's mode back, the chain lost, its Restore refused until

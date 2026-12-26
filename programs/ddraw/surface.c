@@ -107,10 +107,21 @@ static BOOL surface_lost(const SurfaceObject *surface)
     return state == NULL || (*state >> 1) != surface->generation;
 }
 
-/* What was drawn on a chain's front, shown: the screen is its buffer. */
+/* A 256-colour primary with no back buffer, which is on the screen from the start. */
+static BOOL is_lone_primary(const SurfaceObject *surface)
+{
+    return surface->front == surface && surface->backs == 0;
+}
+
+/*
+ * What was drawn on a chain's front, shown: the screen is its buffer. A
+ * primary with no back buffer needs no call: programs draw on one in many
+ * small pieces, and the kernel sends what they wrote there at each tick.
+ */
 static void show(const SurfaceObject *surface, const RECT *part)
 {
-    if (surface->front == surface && surface->buffer != DIRECTDRAW_NO_BUFFER) {
+    if (surface->front == surface && surface->backs != 0 &&
+        surface->buffer != DIRECTDRAW_NO_BUFFER) {
         directdraw_display_present(surface->buffer, part);
     }
 }
@@ -390,6 +401,39 @@ static HRESULT create_chain(DirectDrawObject *owner, const DdrawMode *screen, DW
 }
 
 /*
+ * The primary of a 256-colour mode with no back buffer: one of M4's buffers,
+ * zeroed, and shown from its making on, so that a program draws straight on
+ * the screen as on a card (Q123KEY).
+ */
+static HRESULT create_lone_primary(DirectDrawObject *owner, DWORD caps, DdrawLayout *layout,
+                                   IDirectDrawSurface **out)
+{
+    DirectDrawBuffers buffers;
+    SurfaceObject *surface;
+    HRESULT answer = chain_buffers(owner, 1, layout, &buffers);
+
+    if (answer != DD_OK) {
+        return answer;
+    }
+    surface = surface_new(owner, caps, DdrawFormatPalette8, layout, FALSE);
+    if (surface == NULL) {
+        directdraw_display_buffers(0, &buffers);
+        owner->screen_state = NULL;
+        return DDERR_OUTOFMEMORY;
+    }
+    take_buffer(surface, &buffers, 0);
+    surface->front = surface;
+    surface->attached = surface;
+    surface->gdi_pixels = surface->pixels;
+    owner->primary = surface;
+    indexed_front = surface;
+    show_colours(surface);
+    directdraw_display_present(surface->buffer, NULL);
+    *out = (IDirectDrawSurface *) &surface->first;
+    return DD_OK;
+}
+
+/*
  * The primary surface at the normal level: the screen's size and format,
  * its memory the display's. A primary with back buffers is a flip chain,
  * which needs exclusive mode and its count of back buffers. PROVISIONAL
@@ -424,8 +468,11 @@ static HRESULT create_primary(DirectDrawObject *owner, const DdrawMode *screen,
     if (!ddraw_layout_make(screen->width, screen->height, ddraw_format_bytes(format), &layout)) {
         return DDERR_GENERIC;
     }
-    surface = surface_new(owner, (caps & ~CAPS_MEMORY) | DDSCAPS_VISIBLE | DDSCAPS_VIDEOMEMORY,
-                          format, &layout, FALSE);
+    caps = (caps & ~CAPS_MEMORY) | DDSCAPS_VISIBLE | DDSCAPS_VIDEOMEMORY;
+    if (format == DdrawFormatPalette8 && (owner->level & DDSCL_EXCLUSIVE) != 0) {
+        return create_lone_primary(owner, caps, &layout, out);
+    }
+    surface = surface_new(owner, caps, format, &layout, FALSE);
     if (surface == NULL) {
         return DDERR_OUTOFMEMORY;
     }
@@ -632,7 +679,8 @@ static HRESULT WINAPI surface_get_attached_surface(IDirectDrawSurface *self, DDS
     } else {
         attached = held->surface->attached;
         *lplpDDAttachedSurface = NULL;
-        if (attached != NULL && ddraw_chain_matches(attached->caps, lpDDSCaps->dwCaps)) {
+        if (attached != NULL && attached != held->surface &&
+            ddraw_chain_matches(attached->caps, lpDDSCaps->dwCaps)) {
             hold(&attached->first);
             *lplpDDAttachedSurface = (IDirectDrawSurface *) &attached->first;
             answer = DD_OK;
@@ -838,6 +886,9 @@ static HRESULT chain_restore(SurfaceObject *front, const DdrawMode *screen)
     front->gdi_pixels = front->pixels;
     front->shown_at = 0;
     show_colours(front);
+    if (is_lone_primary(front)) {
+        directdraw_display_present(front->buffer, NULL);
+    }
     return DD_OK;
 }
 
@@ -1395,7 +1446,7 @@ HRESULT directdraw_flip_to_gdi(DirectDrawObject *owner, BOOL *shown)
     if (primary == NULL) {
         return DDERR_NOTFOUND;
     }
-    if (primary->front != primary) {
+    if (primary->front != primary || is_lone_primary(primary)) {
         return DD_OK;
     }
     if (surface_lost(primary)) {
@@ -1437,7 +1488,7 @@ static HRESULT WINAPI surface_flip(IDirectDrawSurface *self,
         return DDERR_INVALIDPARAMS;
     }
     front = held->surface;
-    if (front->front != front) {
+    if (front->front != front || is_lone_primary(front)) {
         return DDERR_NOTFLIPPABLE;
     }
     if (lpDDSurfaceTargetOverride != NULL) {
