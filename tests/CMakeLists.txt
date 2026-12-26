@@ -20588,6 +20588,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: iconfile_written PASS"
             "CHECK: iconfile_cursor PASS"
             "CHECK: iconfile_icon PASS"
+            "CHECK: iconfile_bitmap PASS"
             "CHECK: iconfile_refused PASS"
             "CHECK: iconfile_destroyed PASS"
             "CHECK: iconfile_stack_balance PASS"

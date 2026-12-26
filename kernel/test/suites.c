@@ -8483,6 +8483,7 @@ static void run_icon_files_checks(const SuiteContext *context)
         {"iconfile_written", APP_ICONFILE_WRITTEN},
         {"iconfile_cursor", APP_ICONFILE_CURSOR},
         {"iconfile_icon", APP_ICONFILE_ICON},
+        {"iconfile_bitmap", APP_ICONFILE_BITMAP},
         {"iconfile_refused", APP_ICONFILE_REFUSED},
         {"iconfile_destroyed", APP_ICONFILE_DESTROYED},
         {"iconfile_stack_balance", APP_ICONFILE_STACK_BALANCE},

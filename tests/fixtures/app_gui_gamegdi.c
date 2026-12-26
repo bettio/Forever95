@@ -81,6 +81,8 @@ __declspec(dllimport) void *__stdcall GetWindowDC(void *hWnd);
 __declspec(dllimport) int __stdcall ReleaseDC(void *hWnd, void *hDC);
 __declspec(dllimport) int __stdcall FlashWindow(void *hWnd, int bInvert);
 __declspec(dllimport) void *__stdcall LoadBitmapA(void *hInstance, const char *lpBitmapName);
+__declspec(dllimport) void *__stdcall LoadImageA(void *hInst, const char *name, unsigned int type,
+                                                 int cx, int cy, unsigned int fuLoad);
 __declspec(dllimport) void *__stdcall CreateICA(const char *lpszDriver, const char *lpszDevice,
                                                const char *lpszOutput, const void *lpdvmInit);
 __declspec(dllimport) void *__stdcall CreateCompatibleDC(void *hdc);
@@ -214,6 +216,9 @@ static int flash_right(void *window)
     return right;
 }
 
+/* The first byte of the red bitmap's bits in its file. */
+#define RED_FIRST_BYTE 0xAAU
+
 /*
  * A one-bit bitmap with a black and white table loads monochrome; one with a
  * red and white table, as CARDS.DLL's red number cards are, keeps its red
@@ -234,6 +239,12 @@ static int bitmaps_right(void)
     right = right && mono_info.bmBitsPixel == 1 && red_info.bmBitsPixel > 1 &&
             mono_info.bmWidth == 8 && red_info.bmWidth == 8;
     DeleteObject(mono);
+    DeleteObject(red);
+    /* With LR_CREATEDIBSECTION it is a section of its own depth, its bits to be read there. */
+    CALL(red = LoadImageA(GetModuleHandleA(0), (const char *) 2, 0, 0, 0, 0x2000U));
+    right = right && red != 0 && GetObjectA(red, sizeof(red_info), &red_info) != 0 &&
+            red_info.bmBitsPixel == 1 && red_info.bmWidthBytes == 4 && red_info.bmBits != 0 &&
+            ((const unsigned char *) red_info.bmBits)[0] == RED_FIRST_BYTE;
     DeleteObject(red);
 
     return right;

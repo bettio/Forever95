@@ -10,6 +10,7 @@
 
 #include "user32.h"
 
+#include "address_space.h"
 #include "gdi32.h"
 #include "gdi32_internal.h"
 #include "gui_frame.h"
@@ -46,6 +47,7 @@
 #define LR_LOADTRANSPARENT 0x0020U
 #define LR_DEFAULTSIZE 0x0040U
 #define LR_LOADMAP3DCOLORS 0x1000U
+#define LR_CREATEDIBSECTION 0x2000U
 #define LR_COPYFROMRESOURCE 0x4000U
 #define LR_SHARED 0x8000U
 
@@ -569,7 +571,8 @@ static uint32_t load_icon(const GuiCall *call, uint32_t instance, const char *na
  * its first pixel made the window's colour, or the face's with both (Q37ICON
  * lg_3d, lg_tr, lg_both: at the default scheme the greys stay as they were).
  * A colour is mapped wherever it is, not only where its index is
- * (PROVISIONAL: they differ only when two entries share a colour).
+ * (PROVISIONAL: they differ only when two entries share a colour). With
+ * LR_CREATEDIBSECTION it is a DIB section of the resource's own depth.
  */
 static uint32_t load_bitmap_named(const GuiCall *call, uint32_t instance,
                                   const PeResourceName *name, uint32_t flags)
@@ -585,6 +588,12 @@ static uint32_t load_bitmap_named(const GuiCall *call, uint32_t instance,
     }
 
     const void *packed = (const void *) (uintptr_t) (instance + data.rva);
+
+    /* Its colours are not mapped then (PROVISIONAL). */
+    if ((flags & LR_CREATEDIBSECTION) != 0) {
+        return gdi32_section_from_dib(call->context.pid, packed, NULL);
+    }
+
     uint32_t bitmap = gdi32_bitmap_from_packed(call->context.pid, packed);
     GfxSurface surface;
 
@@ -804,6 +813,17 @@ uint32_t user32_icon_from_icon_file(const GuiCall *call, const uint8_t *bytes, u
     return icon != NULL ? icon->handle : 0;
 }
 
+static uint32_t copy_bitmap(const GuiCall *call, uint32_t bitmap, LONG cx, LONG cy, uint32_t flags);
+
+static void delete_bitmap(const GuiCall *call, uint32_t bitmap)
+{
+    User32Desktop *state = user32_desktop();
+    uint32_t deleting = call->context.pid;
+
+    gui_gdi_delete(&state->gdi, bitmap, gui_dc_selects(&state->dcs, bitmap), user32_gdi_freed,
+                   &deleting);
+}
+
 /* What a file's path may hold, its terminator included. */
 #define ICON_PATH_BYTES 260U
 
@@ -849,10 +869,88 @@ static DWORD load_icon_file(const char *name, bool cursor, LONG cx, LONG cy, DWO
     return image;
 }
 
+/* A .bmp file's header: "BM", the file's size, two words of nothing, where the pixels begin. */
+#define BMP_HEADER_BYTES 14U
+#define BMP_PIXELS_OFFSET 10U
+#define BMP_MARK 0x4D42U
+
 /*
- * LR_LOADFROMFILE reads an icon or a cursor from its file (Windows 95 loaded
- * the probe's own .ICO, Q37ICON shared file=set); a bitmap from a file is
- * not built and answers 0.
+ * The bitmap in a .bmp file's bytes, by way of the program's own memory, where
+ * a DIB is read from: at the screen's depth, or with LR_CREATEDIBSECTION a DIB
+ * section as the file has it. A size asked for stretches it (PROVISIONAL, and
+ * a section then is one no more).
+ */
+static uint32_t bitmap_from_file_bytes(const GuiCall *call, const uint8_t *bytes, uint32_t size,
+                                       LONG cx, LONG cy, DWORD flags)
+{
+    uint32_t pid = call->context.pid;
+    uint32_t copy;
+    uint32_t bitmap;
+
+    if (size < BMP_HEADER_BYTES + DIB_BITS_END || file_word(bytes) != BMP_MARK) {
+        return 0;
+    }
+
+    uint32_t pixels = file_dword(bytes + BMP_PIXELS_OFFSET);
+
+    if (pixels < BMP_HEADER_BYTES || pixels >= size || !user32_bitmap_section_memory(size, &copy)) {
+        return 0;
+    }
+
+    const uint8_t *header = (const uint8_t *) (uintptr_t) (copy + BMP_HEADER_BYTES);
+
+    if (!process_copy_out((void *) (uintptr_t) copy, bytes, size)) {
+        bitmap = 0;
+    } else if ((flags & LR_CREATEDIBSECTION) != 0) {
+        bitmap = gdi32_section_from_dib(pid, header, (const uint8_t *) (uintptr_t) (copy + pixels));
+    } else {
+        bitmap = gdi32_bitmap_from_dib(pid, header, (const uint8_t *) (uintptr_t) (copy + pixels));
+    }
+    (void) address_space_release(process_address_space(), copy);
+    if (bitmap != 0 && (cx != 0 || cy != 0)) {
+        uint32_t read = bitmap;
+
+        bitmap = copy_bitmap(call, read, cx, cy, LR_COPYRETURNORG | LR_COPYDELETEORG);
+        if (bitmap == 0) {
+            delete_bitmap(call, read);
+        }
+    }
+
+    return bitmap;
+}
+
+/* LR_LOADFROMFILE's bitmap: its file found and read as an icon's is. */
+static DWORD load_bitmap_file(const char *name, LONG cx, LONG cy, DWORD flags)
+{
+    char path[ICON_PATH_BYTES];
+    LoadSet *set = NULL;
+    uint32_t size = 0;
+    GuiCall call;
+
+    if (name == NULL || process_user_string(path, sizeof(path), name) != UserAccessOk) {
+        return 0;
+    }
+
+    const uint8_t *bytes = k32_program_file(path, &set, &size);
+
+    if (bytes == NULL) {
+        thread_set_last_error(ERROR_FILE_NOT_FOUND);
+        return 0;
+    }
+
+    gui_gateway_enter(&call, GuiOpLoadResource);
+
+    DWORD image = bitmap_from_file_bytes(&call, bytes, size, cx, cy, flags);
+
+    gui_gateway_leave(&call);
+    load_set_end(set);
+
+    return image;
+}
+
+/*
+ * LR_LOADFROMFILE reads an icon, a cursor or a bitmap from its file (Windows
+ * 95 loaded the probe's own .ICO, Q37ICON shared file=set).
  */
 DWORD WINAPI u32_LoadImageA(DWORD hInst, const char *name, DWORD type, LONG cx, LONG cy,
                             DWORD fuLoad)
@@ -864,6 +962,9 @@ DWORD WINAPI u32_LoadImageA(DWORD hInst, const char *name, DWORD type, LONG cx, 
     if ((fuLoad & LR_LOADFROMFILE) != 0) {
         if ((type == IMAGE_ICON || type == IMAGE_CURSOR) && cx >= 0 && cy >= 0) {
             return load_icon_file(name, type == IMAGE_CURSOR, cx, cy, fuLoad);
+        }
+        if (type == IMAGE_BITMAP && cx >= 0 && cy >= 0) {
+            return load_bitmap_file(name, cx, cy, fuLoad);
         }
         return 0;
     }
@@ -995,11 +1096,7 @@ static uint32_t copy_bitmap(const GuiCall *call, uint32_t bitmap, LONG cx, LONG 
     }
     user32_bitmap_settle(copy, gfx_surface_bounds(&to));
     if ((flags & LR_COPYDELETEORG) != 0) {
-        User32Desktop *state = user32_desktop();
-        uint32_t deleting = call->context.pid;
-
-        gui_gdi_delete(&state->gdi, bitmap, gui_dc_selects(&state->dcs, bitmap), user32_gdi_freed,
-                       &deleting);
+        delete_bitmap(call, bitmap);
     }
 
     return copy;

@@ -10,7 +10,8 @@
  * The icon-file program: it writes a cursor file and an icon file of two sizes
  * to C:, then loads them back with LoadCursorFromFileA and LoadImageA's
  * LR_LOADFROMFILE: the cursor at its size with its hot spot, the icon's
- * picture of the size asked for, and of the default size. A file not there,
+ * picture of the size asked for, and of the default size, and a bitmap file
+ * as a DIB section and as a bitmap of the screen's. A file not there,
  * and a file that is no icon, answer 0. It reports what it found in its exit
  * status (ADR-029).
  */
@@ -67,10 +68,12 @@ __declspec(dllimport) int __stdcall DeleteObject(void *ho);
 #define FILE_ATTRIBUTE_NORMAL 0x80UL
 #define INVALID_HANDLE_VALUE ((void *) -1)
 #define ERROR_FILE_NOT_FOUND 2UL
+#define IMAGE_BITMAP 0U
 #define IMAGE_ICON 1U
 #define IMAGE_CURSOR 2U
 #define LR_LOADFROMFILE 0x0010U
 #define LR_DEFAULTSIZE 0x0040U
+#define LR_CREATEDIBSECTION 0x2000U
 
 /* The cursor's hot spot, which only its file says. */
 #define HOT_X 5
@@ -85,6 +88,7 @@ static int stack_balanced = 1;
 
 static unsigned char cursor_file[400];
 static unsigned char icon_file[600];
+static unsigned char bitmap_file[128];
 
 static void put16(unsigned char *at, unsigned long value)
 {
@@ -227,6 +231,80 @@ static int picture_is(void *picture, int is_icon, long side, unsigned long x, un
            info.yHotspot == y && info.hbmColor == 0 && bitmap_is(info.hbmMask, side, 2 * side);
 }
 
+/*
+ * A .bmp file of 5 by 3 pixels at eight bits, four colours, and six bytes of
+ * nothing between its table and its pixels, as some programs leave there.
+ */
+#define BMP_PIXELS (14 + 40 + 16 + 6)
+
+static unsigned long make_bitmap(void)
+{
+    put16(bitmap_file, 0x4D42);
+    put32(bitmap_file + 2, BMP_PIXELS + 24);
+    put32(bitmap_file + 10, BMP_PIXELS);
+    put32(bitmap_file + 14, 40);
+    put32(bitmap_file + 18, 5);
+    put32(bitmap_file + 22, 3);
+    put16(bitmap_file + 26, 1);
+    put16(bitmap_file + 28, 8);
+    put32(bitmap_file + 46, 4);
+    for (unsigned long index = 0; index < 24; index++) {
+        bitmap_file[BMP_PIXELS + index] = (unsigned char) (index % 4);
+    }
+
+    return BMP_PIXELS + 24;
+}
+
+/* Five pixels packed as a run: no section holds such bytes, so a plain bitmap comes of it. */
+static int packed_loaded(void)
+{
+    static const unsigned char run[4] = {5, 1, 0, 1};
+    void *packed;
+
+    put32(bitmap_file + 22, 1);
+    put32(bitmap_file + 30, 1);
+    put32(bitmap_file + 34, sizeof(run));
+    for (unsigned long index = 0; index < sizeof(run); index++) {
+        bitmap_file[BMP_PIXELS + index] = run[index];
+    }
+    if (!file_written("C:\\TEST.BMP", bitmap_file, BMP_PIXELS + sizeof(run))) {
+        return 0;
+    }
+    CALL(packed = LoadImageA(0, "C:\\TEST.BMP", IMAGE_BITMAP, 0, 0,
+                             LR_LOADFROMFILE | LR_CREATEDIBSECTION));
+
+    return bitmap_is(packed, 5, 1);
+}
+
+/* As a DIB section it keeps its depth and its bytes; else it is of the screen's; and stretched. */
+static int bitmap_loaded(void)
+{
+    BITMAP shape;
+    void *section;
+    void *plain;
+    void *wide;
+    void *none;
+    int right;
+
+    CALL(section = LoadImageA(0, "C:\\TEST.BMP", IMAGE_BITMAP, 0, 0,
+                              LR_LOADFROMFILE | LR_CREATEDIBSECTION));
+    CALL(plain = LoadImageA(0, "C:\\TEST.BMP", IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE));
+    CALL(wide = LoadImageA(0, "C:\\TEST.BMP", IMAGE_BITMAP, 10, 6, LR_LOADFROMFILE));
+    CALL(none = LoadImageA(0, "C:\\NOTICON.ICO", IMAGE_BITMAP, 0, 0, LR_LOADFROMFILE));
+    if (section == 0 || plain == 0 || none != 0 || !bitmap_is(wide, 10, 6)) {
+        return 0;
+    }
+    CALL(right = GetObjectA(section, sizeof(shape), &shape) == sizeof(shape));
+    right = right && shape.bmBitsPixel == 8 && shape.bmWidthBytes == 8 && shape.bmBits != 0;
+    for (unsigned long index = 0; right && index < 24; index++) {
+        right = ((const unsigned char *) shape.bmBits)[index] == index % 4;
+    }
+    right = right && GetObjectA(plain, sizeof(shape), &shape) != 0 && shape.bmBits == 0 &&
+            shape.bmBitsPixel == 32;
+
+    return bitmap_is(section, 5, 3) && bitmap_is(plain, 5, 3) && right;
+}
+
 void mainCRTStartup(void)
 {
     static const char not_icon[] = "This is a text file, not an icon.\r\n";
@@ -252,6 +330,12 @@ void mainCRTStartup(void)
     CALL(large = LoadImageA(0, "C:\\TEST.ICO", IMAGE_ICON, 0, 0, LR_LOADFROMFILE | LR_DEFAULTSIZE));
     if (picture_is(small, 1, 16, 8, 8) && picture_is(large, 1, 32, 16, 16) && small != large) {
         checks |= APP_ICONFILE_ICON;
+    }
+
+    if (file_written("C:\\TEST.BMP", bitmap_file, make_bitmap()) && bitmap_loaded() &&
+        packed_loaded() &&
+        DeleteFileA("C:\\TEST.BMP")) {
+        checks |= APP_ICONFILE_BITMAP;
     }
 
     SetLastError(0);

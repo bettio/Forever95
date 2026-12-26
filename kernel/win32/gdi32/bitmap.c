@@ -1327,6 +1327,70 @@ DWORD WINAPI g32_CreateBitmapIndirect(const BITMAP *lpbm)
     return made;
 }
 
+static uint32_t section_from(uint32_t pid, const void *header, uint32_t usage, DWORD palette,
+                             uint32_t *address_out, uint32_t *size_out)
+{
+    uint32_t address = 0;
+    GuiGdiBitmapInfo info;
+
+    if (!dib_read(header, usage, palette, &dib) || dib.compression != BI_RGB ||
+        !user32_bitmap_section_memory(dib.stride * dib.height, &address)) {
+        return 0;
+    }
+    memset(&info, 0, sizeof(info));
+    info.width = dib.width;
+    info.height = dib.height;
+    info.planes = 1;
+    info.bits = dib.bits;
+    info.section = true;
+    info.section_bits = address;
+    info.section_height = dib.top_down ? -(int32_t) dib.height : (int32_t) dib.height;
+    info.section_bpp = dib.bits;
+    info.section_colors = dib.colors;
+    info.section_fields = dib.fields;
+
+    uint32_t made = user32_bitmap_create(pid, &info);
+    GfxColor *table = made != 0 ? user32_bitmap_table(made) : NULL;
+
+    for (uint32_t index = 0; table != NULL && index < dib.colors; index++) {
+        table[index] = dib.table[index];
+    }
+    if (made == 0) {
+        address_space_release(process_address_space(), address);
+        return 0;
+    }
+    *address_out = address;
+    *size_out = dib.stride * dib.height;
+
+    return made;
+}
+
+uint32_t gdi32_section_from_dib(uint32_t pid, const void *header, const void *pixels)
+{
+    uint32_t to;
+    uint32_t size;
+
+    /* A packed one has no bytes a section could hold (PROVISIONAL). */
+    if (dib_read(header, DIB_RGB_COLORS, 0, &dib) && dib.compression != BI_RGB) {
+        return gdi32_bitmap_from_dib(pid, header, pixels);
+    }
+
+    uint32_t made = section_from(pid, header, DIB_RGB_COLORS, 0, &to, &size);
+    const uint8_t *from = pixels != NULL ? pixels : (const uint8_t *) header + dib.header_bytes;
+
+    /* By way of a row's buffer; bits cut short leave the rest as it was made, zero. */
+    for (uint32_t at = 0; made != 0 && at < size; at += DIB_ROW_MAX) {
+        uint32_t count = size - at < DIB_ROW_MAX ? size - at : DIB_ROW_MAX;
+
+        if (!process_copy_in(row, from + at, count) ||
+            !process_copy_out((void *) (uintptr_t) (to + at), row, count)) {
+            break;
+        }
+    }
+
+    return made;
+}
+
 /*
  * The bits are in the caller's memory and the bitmap reads them at each
  * use; a file mapping is not offered (PROVISIONAL).
@@ -1337,39 +1401,19 @@ DWORD WINAPI g32_CreateDIBSection(DWORD hdc, const void *pbmi, DWORD iUsage, DWO
     GuiCall call;
     DWORD made = 0;
     uint32_t address = 0;
+    uint32_t size = 0;
 
     (void) dwOffset;
     gui_gateway_enter(&call, GuiOpGdiObject);
 
     const GuiDc *dc = hdc != 0 ? gdi32_own_dc(&call, hdc) : NULL;
 
-    if ((hdc == 0 || dc != NULL) && hSection == 0 &&
-        dib_read(pbmi, iUsage, dc != NULL ? dc->palette : 0, &dib) && dib.compression == BI_RGB &&
-        user32_bitmap_section_memory(dib.stride * dib.height, &address)) {
-        GuiGdiBitmapInfo info;
-
-        memset(&info, 0, sizeof(info));
-        info.width = dib.width;
-        info.height = dib.height;
-        info.planes = 1;
-        info.bits = dib.bits;
-        info.section = true;
-        info.section_bits = address;
-        info.section_height = dib.top_down ? -(int32_t) dib.height : (int32_t) dib.height;
-        info.section_bpp = dib.bits;
-        info.section_colors = dib.colors;
-        info.section_fields = dib.fields;
-        made = user32_bitmap_create(call.context.pid, &info);
-
-        GfxColor *table = made != 0 ? user32_bitmap_table(made) : NULL;
-
-        for (uint32_t index = 0; table != NULL && index < dib.colors; index++) {
-            table[index] = dib.table[index];
-        }
-        if (made == 0) {
-            address_space_release(process_address_space(), address);
-        } else if (ppvBits != NULL && !process_copy_out(ppvBits, &address, sizeof(address))) {
-            /* The handle still names the section; only the pointer could not be given. */
+    if ((hdc == 0 || dc != NULL) && hSection == 0) {
+        made = section_from(call.context.pid, pbmi, iUsage, dc != NULL ? dc->palette : 0, &address,
+                            &size);
+        /* The handle names the section even where the pointer cannot be given. */
+        if (made != 0 && ppvBits != NULL) {
+            (void) process_copy_out(ppvBits, &address, sizeof(address));
         }
     }
 
@@ -1897,11 +1941,21 @@ bool gdi32_packed_surface(const void *packed, uint32_t usage, PhysRange *range_o
 
 uint32_t gdi32_bitmap_from_packed(uint32_t pid, const void *packed)
 {
+    return gdi32_bitmap_from_dib(pid, packed, NULL);
+}
+
+uint32_t gdi32_bitmap_from_dib(uint32_t pid, const void *header, const void *pixels)
+{
     GfxSurface surface;
     GuiGdiBitmapInfo info;
 
-    if (!dib_read(packed, DIB_RGB_COLORS, 0, &dib) ||
-        !dib_unpack(&dib, (const uint8_t *) packed + dib.header_bytes)) {
+    if (!dib_read(header, DIB_RGB_COLORS, 0, &dib)) {
+        return 0;
+    }
+
+    const uint8_t *bits = pixels != NULL ? pixels : (const uint8_t *) header + dib.header_bytes;
+
+    if (!dib_unpack(&dib, bits)) {
         return 0;
     }
     bool black_and_white = dib.bits == 1U && dib.colors >= 2U && dib.table[0] == GFX_RGB(0, 0, 0) &&
@@ -1910,7 +1964,6 @@ uint32_t gdi32_bitmap_from_packed(uint32_t pid, const void *packed)
     device_info(&info, dib.width, dib.height, black_and_white);
 
     uint32_t handle = user32_bitmap_create(pid, &info);
-    const uint8_t *bits = (const uint8_t *) packed + dib.header_bytes;
     GfxRowFormat format = dib_format(&dib);
 
     if (handle == 0 || !user32_bitmap_surface(handle, &surface)) {

@@ -2558,6 +2558,7 @@
 #define APP_ICONFILE_REFUSED 0x0008
 #define APP_ICONFILE_DESTROYED 0x0010
 #define APP_ICONFILE_STACK_BALANCE 0x0020
+#define APP_ICONFILE_BITMAP 0x0040
 
 /* gui.cursor_gone, one bit per check the cursor-gone program makes (win32-gaps). */
 #define APP_CURSORGONE_MADE 0x0001

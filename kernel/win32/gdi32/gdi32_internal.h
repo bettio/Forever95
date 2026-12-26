@@ -224,6 +224,12 @@ uint32_t gdi32_select_clip(GuiDc *dc, DWORD hrgn);
 /* A bitmap from a packed DIB (header, table, bits) in the caller's memory, or 0. */
 uint32_t gdi32_bitmap_from_packed(uint32_t pid, const void *packed);
 
+/* The same with the bits elsewhere in the caller's memory, or after the header for NULL. */
+uint32_t gdi32_bitmap_from_dib(uint32_t pid, const void *header, const void *pixels);
+
+/* A DIB section as CreateDIBSection makes one, with a DIB's bits in it; its pixels as above. */
+uint32_t gdi32_section_from_dib(uint32_t pid, const void *header, const void *pixels);
+
 /*
  * A packed DIB's pixels in its own colours, in frames user32_scratch_release
  * gives back; false for one that cannot be read. DIB_PAL_COLORS indexes the

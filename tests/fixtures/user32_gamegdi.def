@@ -11,3 +11,4 @@ GetWindowDC@4
 ReleaseDC@8
 FlashWindow@8
 LoadBitmapA@8
+LoadImageA@24
