@@ -39,8 +39,8 @@
 #define CBF_SKIP_DISCONNECTS 0x00200000U
 
 #define XTYP_DISCONNECT 0x80C2U
-#define XTYP_EXECUTE 0x4050U
-#define XTYP_REQUEST 0x20B0U
+#define XTYP_EXECUTE GUI_XTYP_EXECUTE
+#define XTYP_REQUEST GUI_XTYP_REQUEST
 #define XTYP_POKE 0x4090U
 #define XTYP_ADVSTART 0x1030U
 #define XTYP_ADVSTOP 0x8040U
@@ -156,6 +156,26 @@ void user32_dde_free_block(uint32_t block)
     }
 }
 
+/* A data handle of the caller's gone, and its block. */
+static void free_data(const GuiCall *call, uint32_t handle)
+{
+    GuiDdeData *data = gui_dde_data(dde, call->context.pid, handle);
+
+    if (data != NULL) {
+        user32_dde_free_block(data->block);
+        gui_dde_free(dde, &data->head);
+    }
+}
+
+/* A transaction over for good: its block and its answer's data go with it. */
+static void drop_transaction(const GuiCall *call, GuiDdeConversation *conversation,
+                             GuiDdeTransaction *transaction)
+{
+    user32_dde_free_block(transaction->block);
+    free_data(call, transaction->data);
+    gui_dde_transaction_free(dde, conversation, transaction);
+}
+
 /* A conversation gone: its window, the atoms its partner's answer gave, itself. */
 static void drop_conversation(const GuiCall *call, GuiDdeConversation *conversation)
 {
@@ -163,8 +183,9 @@ static void drop_conversation(const GuiCall *call, GuiDdeConversation *conversat
 
     delete_atom(conversation->partner_service);
     delete_atom(conversation->partner_topic);
-    user32_dde_free_block(conversation->block);
-    user32_dde_free_block(conversation->late_block);
+    while (conversation->transactions != NULL) {
+        drop_transaction(call, conversation, conversation->transactions);
+    }
     gui_dde_free(dde, &conversation->head);
     if (window != 0 && user32_window(window) != NULL) {
         (void) user32_destroy_window(call, window);
@@ -246,17 +267,6 @@ static uint32_t make_data(const GuiCall *call, uint32_t pointer, uint32_t size)
     return gui_dde_handle(&data->head);
 }
 
-/* A data handle of the caller's gone, and its block. */
-static void free_data(const GuiCall *call, uint32_t handle)
-{
-    GuiDdeData *data = gui_dde_data(dde, call->context.pid, handle);
-
-    if (data != NULL) {
-        user32_dde_free_block(data->block);
-        gui_dde_free(dde, &data->head);
-    }
-}
-
 /*
  * An asynchronous transaction answered: XTYP_XACT_COMPLETE with its id and
  * the status, or a request's data and 0 (Q97DDE2 cbd: d1=xid, d2 0x8000 or
@@ -266,19 +276,22 @@ static void free_data(const GuiCall *call, uint32_t handle)
  * (Q97DDE2 reinit skip). Its value was not measured; the status above bit 16
  * stands in (PROVISIONAL).
  */
-static void complete(const GuiCall *call, GuiDdeConversation *conversation, uint32_t data,
-                     uint32_t status)
+static void complete(const GuiCall *call, GuiDdeConversation *conversation,
+                     const GuiDdeTransaction *transaction)
 {
     uint32_t handle = gui_dde_handle(&conversation->head);
-    bool execute = conversation->type == XTYP_EXECUTE;
-    uint32_t given = data != 0 ? data : 0x10000U | status;
+    uint32_t id = transaction->id;
+    bool data = transaction->data != 0;
 
-    conversation->waiting = false;
-    conversation->async = false;
-    (void) call_back(call, conversation, XTYP_XACT_COMPLETE, execute ? 0 : conversation->format,
-                     execute ? 0 : conversation->item, given, conversation->transaction, status);
-    if (data != 0 && gui_dde_conversation(dde, handle) != NULL) {
-        free_data(call, data);
+    (void) call_back(call, conversation, XTYP_XACT_COMPLETE, transaction->format, transaction->item,
+                     data ? transaction->data : 0x10000U | transaction->status, id,
+                     data ? 0 : transaction->status);
+    conversation = gui_dde_conversation(dde, handle);
+
+    GuiDdeTransaction *over = conversation != NULL ? gui_dde_transaction(conversation, id) : NULL;
+
+    if (over != NULL) {
+        drop_transaction(call, conversation, over);
     }
 }
 
@@ -293,34 +306,48 @@ static bool partner_elsewhere(const GuiCall *call, const GuiDdeConversation *con
     return window != NULL && window->owner_pid != call->context.pid;
 }
 
-/*
- * The partner's acknowledgement: the transaction in flight answered and its
- * block freed: an execute's; a poke's or an advise's when it was refused, as
- * the protocol leaves those to the server once it takes them, or when the
- * server had a block of its own; or a block whose transaction timed out
- * freed late.
- */
-static void acknowledged(const GuiCall *call, GuiDdeConversation *conversation, uint16_t status)
+/* A transaction's answer: its waiter's to take, its program's to hear, or nobody's any more. */
+static void answered(const GuiCall *call, GuiDdeConversation *conversation,
+                     GuiDdeTransaction *transaction, uint32_t data, uint16_t status)
 {
-    if (!conversation->waiting || conversation->answered) {
-        user32_dde_free_block(conversation->late_block);
-        conversation->late_block = 0;
-        return;
-    }
-    conversation->answered = true;
-    conversation->status = status;
-    if (conversation->type == XTYP_EXECUTE || (status & GUI_DDE_FACK) == 0 ||
-        partner_elsewhere(call, conversation)) {
-        user32_dde_free_block(conversation->block);
-    }
-    conversation->block = 0;
-    if (conversation->async) {
-        complete(call, conversation, 0, status);
+    transaction->answered = true;
+    transaction->data = data;
+    transaction->status = status;
+    if (transaction->given_up) {
+        drop_transaction(call, conversation, transaction);
+    } else if (transaction->id != 0) {
+        complete(call, conversation, transaction);
     }
 }
 
 /*
- * WM_DDE_DATA: the answer to a request in flight when it says it is one
+ * The partner's acknowledgement, and the end of its transaction's block: an
+ * execute's; a poke's or an advise's when it was refused, as the protocol
+ * leaves those to the server once it takes them, or when the server had a
+ * block of its own.
+ */
+static void acknowledged(const GuiCall *call, GuiDdeConversation *conversation, uint32_t lparam)
+{
+    uint32_t status = 0;
+    uint32_t word = 0;
+
+    (void) gui_dde_unpack(dde, GUI_WM_DDE_ACK, lparam, &status, &word);
+
+    GuiDdeTransaction *transaction = gui_dde_transaction_for(conversation, word, false);
+
+    if (transaction == NULL) {
+        return;
+    }
+    if (transaction->type == XTYP_EXECUTE || (status & GUI_DDE_FACK) == 0 ||
+        partner_elsewhere(call, conversation)) {
+        user32_dde_free_block(transaction->block);
+    }
+    transaction->block = 0;
+    answered(call, conversation, transaction, 0, (uint16_t) status);
+}
+
+/*
+ * WM_DDE_DATA: the answer to a request when it says it is one and one waits
  * (fResponse), else an advise's data for the callback's XTYP_ADVDATA (Q97DDE2
  * advstart). Its bytes become a data handle; its block is freed when it says
  * so (fRelease), and acknowledged when it asks to be.
@@ -357,15 +384,11 @@ static void data_came(const GuiCall *call, GuiDdeConversation *conversation, uin
 
     uint32_t status = GUI_DDE_FACK;
 
-    if ((flags & DDE_FRESPONSE) != 0 && conversation->waiting && !conversation->answered &&
-        conversation->type == XTYP_REQUEST) {
-        conversation->answered = true;
-        conversation->status = GUI_DDE_FACK;
-        if (conversation->async) {
-            complete(call, conversation, data, 0);
-        } else {
-            conversation->data = data;
-        }
+    GuiDdeTransaction *request =
+        (flags & DDE_FRESPONSE) != 0 ? gui_dde_transaction_for(conversation, item, true) : NULL;
+
+    if (request != NULL) {
+        answered(call, conversation, request, data, data != 0 ? GUI_DDE_FACK : 0);
     } else {
         status = call_back(call, conversation, XTYP_ADVDATA, format, item, data, 0, 0);
         free_data(call, data);
@@ -381,8 +404,8 @@ static void data_came(const GuiCall *call, GuiDdeConversation *conversation, uin
 /*
  * The conversation window's procedure. During DdeConnect's walk the first
  * WM_DDE_ACK names the partner, and a later one is ended at once; after it,
- * an acknowledgement answers the execute in flight, or frees one that timed
- * out. The walk's acknowledgement is answered 1, as Windows 95's window
+ * an acknowledgement answers a transaction, or frees one that timed out. The
+ * walk's acknowledgement is answered 1, as Windows 95's window
  * answered the server's SendMessageA (Q93DDE s1: acki x=1). A
  * WM_DDE_TERMINATE from the partner is answered and the callback told
  * (Q93DDE ended); one answering ours ends the conversation.
@@ -410,7 +433,7 @@ uint32_t user32_dde_procedure(const GuiCall *call, uint32_t hwnd, uint32_t messa
     }
     if (message == GUI_WM_DDE_ACK) {
         if (wparam == conversation->partner) {
-            acknowledged(call, conversation, (uint16_t) (lparam & 0xFFFFU));
+            acknowledged(call, conversation, lparam);
         }
         return 0;
     }
@@ -740,19 +763,22 @@ static uint32_t make_block(const uint8_t *head, uint32_t head_size, DWORD pData,
 
 /*
  * The thread's messages are dispatched while it waits (Q93DDE: during=1),
- * until the conversation's window has the answer or the timeout ends the
- * wait; a WM_QUIT taken meanwhile is put back and ends it too.
+ * until the conversation's window has the transaction's answer or the
+ * timeout ends the wait; a WM_QUIT taken meanwhile is put back and ends it
+ * too.
  */
-static bool wait_for_answer(GuiCall *call, uint32_t handle, uint32_t deadline)
+static bool wait_for_answer(GuiCall *call, uint32_t conversation_handle,
+                            uint32_t transaction_handle, uint32_t deadline)
 {
     for (;;) {
-        GuiDdeConversation *conversation = gui_dde_conversation(dde, handle);
+        const GuiDdeConversation *conversation = gui_dde_conversation(dde, conversation_handle);
+        const GuiDdeTransaction *transaction = gui_dde_transaction_named(dde, transaction_handle);
         MSG message;
 
-        if (conversation == NULL || conversation->state != GuiDdeConnected) {
+        if (conversation == NULL || conversation->state != GuiDdeConnected || transaction == NULL) {
             return false;
         }
-        if (conversation->answered) {
+        if (transaction->answered) {
             return true;
         }
         if (user32_take_message(call, &message)) {
@@ -793,12 +819,14 @@ static uint32_t timeout_error(uint32_t type)
  * (Q97DDE2 evb: hd=0x2000), in blocks the lParam carries by token. False
  * when its block cannot be made.
  */
-static bool send_transaction(const GuiCall *call, GuiDdeConversation *conversation, uint32_t type,
-                             uint32_t flags, DWORD pData, DWORD cbData)
+static bool send_transaction(const GuiCall *call, const GuiDdeConversation *conversation,
+                             GuiDdeTransaction *transaction, uint32_t flags, DWORD pData,
+                             DWORD cbData)
 {
     uint32_t pid = call->context.pid;
-    uint32_t item = conversation->item;
-    uint32_t format = conversation->format;
+    uint32_t type = transaction->type;
+    uint32_t item = transaction->item;
+    uint32_t format = transaction->format;
     uint8_t head[BLOCK_HEADER] = {0, 0, (uint8_t) format, (uint8_t) (format >> 8)};
     uint32_t message;
     uint32_t lparam;
@@ -834,10 +862,63 @@ static bool send_transaction(const GuiCall *call, GuiDdeConversation *conversati
     if (block == 0 && (type == XTYP_EXECUTE || type == XTYP_POKE || type == XTYP_ADVSTART)) {
         return false;
     }
-    conversation->block = block;
+    transaction->block = block;
     post(call, conversation->partner, message, conversation->window, lparam);
 
     return true;
+}
+
+/*
+ * A transaction sent is waited for, and answers as DdeClientTransaction does.
+ * One whose time is over is given up; so is one whose conversation ends.
+ */
+static DWORD wait_for_transaction(GuiCall *call, GuiDdeConversation *conversation,
+                                  GuiDdeTransaction *transaction, DWORD dwTimeout, DWORD pdwResult)
+{
+    uint32_t id = gui_dde_handle(&conversation->instance->head);
+    uint32_t conversation_handle = gui_dde_handle(&conversation->head);
+    uint32_t transaction_handle = gui_dde_handle(&transaction->head);
+    uint32_t type = transaction->type;
+    uint32_t deadline =
+        scheduler_ticks() + (dwTimeout + MILLISECONDS_PER_TICK - 1) / MILLISECONDS_PER_TICK;
+    DWORD answer = 0;
+
+    conversation->instance->waiting = true;
+
+    bool answered = wait_for_answer(call, conversation_handle, transaction_handle, deadline);
+    GuiDdeInstance *instance = gui_dde_instance(dde, id);
+
+    if (instance != NULL) {
+        instance->waiting = false;
+    }
+    conversation = gui_dde_conversation(dde, conversation_handle);
+    transaction = gui_dde_transaction_named(dde, transaction_handle);
+    if (conversation == NULL || transaction == NULL) {
+        return 0;
+    }
+    if (!answered) {
+        transaction->given_up = true;
+        set_error(instance, conversation->state == GuiDdeConnected ? timeout_error(type)
+                                                                   : GUI_DMLERR_INVALIDPARAMETER);
+        return 0;
+    }
+    if (transaction->data != 0) {
+        answer = transaction->data;
+        transaction->data = 0;
+        set_error(instance, GUI_DMLERR_NO_ERROR);
+    } else {
+        uint32_t error = 0;
+        uint16_t status = transaction->status;
+
+        answer = gui_dde_ack_result(status, &error);
+        set_error(instance, error);
+        if (pdwResult != 0 && type != XTYP_REQUEST) {
+            (void) process_copy_out((void *) (uintptr_t) pdwResult, &status, sizeof(status));
+        }
+    }
+    drop_transaction(call, conversation, transaction);
+
+    return answer;
 }
 
 /*
@@ -849,7 +930,9 @@ static bool send_transaction(const GuiCall *call, GuiDdeConversation *conversati
  * 0 and the type's own timeout error with *pdwResult untouched; a
  * conversation its partner ended, or none, DMLERR_INVALIDPARAMETER at once.
  * TIMEOUT_ASYNC answers 1 and the transaction's id in *pdwResult at once,
- * and the callback hears XTYP_XACT_COMPLETE when the answer comes.
+ * and the callback hears XTYP_XACT_COMPLETE when the answer comes; others may
+ * be on their way meanwhile. An instance waits for one transaction at a
+ * time, as its documentation says (PROVISIONAL).
  */
 DWORD WINAPI u32_DdeClientTransaction(DWORD pData, DWORD cbData, DWORD hConv, DWORD hszItem,
                                       DWORD wFmt, DWORD wType, DWORD dwTimeout, DWORD pdwResult)
@@ -860,6 +943,7 @@ DWORD WINAPI u32_DdeClientTransaction(DWORD pData, DWORD cbData, DWORD hConv, DW
         wType == (XTYP_ADVSTART | (wType & (XTYPF_NODATA | XTYPF_ACKREQ))) ? XTYP_ADVSTART : wType;
     bool known = type == XTYP_EXECUTE || type == XTYP_REQUEST || type == XTYP_POKE ||
                  type == XTYP_ADVSTART || type == XTYP_ADVSTOP;
+    bool execute = type == XTYP_EXECUTE;
 
     gui_gateway_enter(&call, GuiOpDde);
 
@@ -867,61 +951,32 @@ DWORD WINAPI u32_DdeClientTransaction(DWORD pData, DWORD cbData, DWORD hConv, DW
     GuiDdeInstance *instance =
         conversation != NULL ? conversation->instance : thread_instance(&call);
 
-    if (conversation == NULL || conversation->state != GuiDdeConnected || conversation->waiting ||
-        !known || (type != XTYP_EXECUTE && (hszItem == 0 || hszItem > 0xFFFFU))) {
+    if (conversation == NULL || conversation->state != GuiDdeConnected || !known ||
+        (!execute && (hszItem == 0 || hszItem > 0xFFFFU))) {
         set_error(instance, GUI_DMLERR_INVALIDPARAMETER);
+    } else if (dwTimeout != TIMEOUT_ASYNC && instance->waiting) {
+        set_error(instance, GUI_DMLERR_REENTRANCY);
     } else {
-        conversation->type = type;
-        conversation->format = (uint16_t) wFmt;
-        conversation->item = type == XTYP_EXECUTE ? 0 : (uint16_t) hszItem;
-        conversation->waiting = true;
-        conversation->answered = false;
-        conversation->async = dwTimeout == TIMEOUT_ASYNC;
-        conversation->data = 0;
-        if (!send_transaction(&call, conversation, type, wType, pData, cbData)) {
-            conversation->waiting = false;
-            conversation->async = false;
+        GuiDdeTransaction *transaction =
+            gui_dde_transaction_new(dde, conversation, type, execute ? 0 : (uint16_t) wFmt,
+                                    execute ? 0 : (uint16_t) hszItem);
+
+        if (transaction == NULL) {
             set_error(instance, GUI_DMLERR_MEMORY_ERROR);
-        } else if (conversation->async) {
+        } else if (!send_transaction(&call, conversation, transaction, wType, pData, cbData)) {
+            drop_transaction(&call, conversation, transaction);
+            set_error(instance, GUI_DMLERR_MEMORY_ERROR);
+        } else if (dwTimeout == TIMEOUT_ASYNC) {
             uint32_t id = gui_dde_transaction_id(instance);
 
-            conversation->transaction = id;
+            transaction->id = id;
             set_error(instance, GUI_DMLERR_NO_ERROR);
             if (pdwResult != 0) {
                 (void) process_copy_out((void *) (uintptr_t) pdwResult, &id, sizeof(id));
             }
             answer = 1;
         } else {
-            uint32_t deadline =
-                scheduler_ticks() + (dwTimeout + MILLISECONDS_PER_TICK - 1) / MILLISECONDS_PER_TICK;
-            bool answered = wait_for_answer(&call, hConv, deadline);
-
-            conversation = gui_dde_conversation(dde, hConv);
-            if (conversation != NULL) {
-                instance = conversation->instance;
-                conversation->waiting = false;
-                if (answered && type == XTYP_REQUEST && conversation->data != 0) {
-                    answer = conversation->data;
-                    conversation->data = 0;
-                    set_error(instance, GUI_DMLERR_NO_ERROR);
-                } else if (answered) {
-                    uint32_t error = 0;
-                    uint16_t status = conversation->status;
-
-                    answer = gui_dde_ack_result(status, &error);
-                    set_error(instance, error);
-                    if (pdwResult != 0 && type != XTYP_REQUEST) {
-                        (void) process_copy_out((void *) (uintptr_t) pdwResult, &status,
-                                                sizeof(status));
-                    }
-                } else {
-                    conversation->late_block = conversation->block;
-                    conversation->block = 0;
-                    set_error(instance, conversation->state == GuiDdeConnected
-                                            ? timeout_error(type)
-                                            : GUI_DMLERR_INVALIDPARAMETER);
-                }
-            }
+            answer = wait_for_transaction(&call, conversation, transaction, dwTimeout, pdwResult);
         }
     }
 
@@ -1098,6 +1153,7 @@ static void object_gone(void *object, void *context)
         user32_dde_carry_gone(&gone->carry);
         break;
     case GuiDdeTypeInstance:
+    case GuiDdeTypeTransaction:
     case GuiDdeTypeData:
     case GuiDdeTypeCopy:
     default:

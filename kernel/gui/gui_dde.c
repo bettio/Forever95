@@ -381,6 +381,77 @@ uint32_t gui_dde_transaction_id(GuiDdeInstance *instance)
     return ((uint32_t) instance->transactions << 16) | TRANSACTION_LOW;
 }
 
+GuiDdeTransaction *gui_dde_transaction_new(GuiDde *dde, GuiDdeConversation *conversation,
+                                           uint32_t type, uint16_t format, uint16_t item)
+{
+    GuiDdeTransaction *transaction =
+        object_new(dde, GuiDdeTypeTransaction, conversation->instance->pid);
+    GuiDdeTransaction **link = &conversation->transactions;
+
+    if (transaction == NULL) {
+        return NULL;
+    }
+    while (*link != NULL) {
+        link = &(*link)->next;
+    }
+    *link = transaction;
+    transaction->type = type;
+    transaction->format = format;
+    transaction->item = item;
+
+    return transaction;
+}
+
+GuiDdeTransaction *gui_dde_transaction(const GuiDdeConversation *conversation, uint32_t id)
+{
+    GuiDdeTransaction *transaction = conversation->transactions;
+
+    while (transaction != NULL && (transaction->id != id || id == 0 || transaction->given_up)) {
+        transaction = transaction->next;
+    }
+
+    return transaction;
+}
+
+GuiDdeTransaction *gui_dde_transaction_named(const GuiDde *dde, uint32_t handle)
+{
+    return object_named(dde, handle, GuiDdeTypeTransaction, OBJECT_POOL_ANY);
+}
+
+GuiDdeTransaction *gui_dde_transaction_for(const GuiDdeConversation *conversation, uint32_t word,
+                                           bool request)
+{
+    GuiDdeTransaction *first = NULL;
+
+    for (GuiDdeTransaction *transaction = conversation->transactions; transaction != NULL;
+         transaction = transaction->next) {
+        if (transaction->answered || (request && transaction->type != GUI_XTYP_REQUEST)) {
+            continue;
+        }
+        if (word == (transaction->type == GUI_XTYP_EXECUTE ? transaction->block
+                                                           : (uint32_t) transaction->item)) {
+            return transaction;
+        }
+        if (first == NULL) {
+            first = transaction;
+        }
+    }
+
+    return first;
+}
+
+void gui_dde_transaction_free(GuiDde *dde, GuiDdeConversation *conversation,
+                              GuiDdeTransaction *transaction)
+{
+    GuiDdeTransaction **link = &conversation->transactions;
+
+    while (*link != transaction) {
+        link = &(*link)->next;
+    }
+    *link = transaction->next;
+    gui_dde_free(dde, &transaction->head);
+}
+
 uint32_t gui_dde_live(const GuiDde *dde)
 {
     return object_pool_live(&dde->pool);

@@ -47,11 +47,16 @@ extern "C" {
 #define GUI_DMLERR_NOTPROCESSED 0x4009U
 #define GUI_DMLERR_NO_CONV_ESTABLISHED 0x400AU
 #define GUI_DMLERR_POSTMSG_FAILED 0x400CU
+#define GUI_DMLERR_REENTRANCY 0x400DU
 #define GUI_DMLERR_SYS_ERROR 0x400FU
 
 /* An acknowledgement's status bits. */
 #define GUI_DDE_FACK 0x8000U
 #define GUI_DDE_FBUSY 0x4000U
+
+/* The transactions whose answer is not one like the others'. */
+#define GUI_XTYP_EXECUTE 0x4050U
+#define GUI_XTYP_REQUEST 0x20B0U
 
 /* The DDE messages, from WM_DDE_FIRST. */
 #define GUI_WM_DDE_INITIATE 0x03E0U
@@ -78,6 +83,7 @@ typedef enum
     GuiDdeTypeInstance = 1,
     GuiDdeTypeString,
     GuiDdeTypeConversation,
+    GuiDdeTypeTransaction,
     GuiDdeTypeData,
     GuiDdeTypeCarry,
     GuiDdeTypeCopy
@@ -112,7 +118,31 @@ typedef struct GuiDdeInstance
     GuiDdeString *strings;
     /* How many asynchronous transactions it has begun, which numbers the next. */
     uint16_t transactions;
+    /* Its thread waits for a transaction's answer, and may wait for no other meanwhile. */
+    bool waiting;
 } GuiDdeInstance;
+
+/*
+ * A transaction a client began, in its conversation's list from its message
+ * to its answer. One given up, as its time was over, stays until its answer
+ * comes, which nobody hears of but which lets its block go.
+ */
+typedef struct GuiDdeTransaction
+{
+    GuiDdeHead head;
+    struct GuiDdeTransaction *next;
+    /* What names an asynchronous one; 0 for one that is waited for. */
+    uint32_t id;
+    uint32_t type;
+    uint16_t format;
+    uint16_t item;
+    uint32_t block;
+    bool given_up;
+    bool answered;
+    /* The answer: the acknowledgement's status, or a request's data handle. */
+    uint16_t status;
+    uint32_t data;
+} GuiDdeTransaction;
 
 typedef struct GuiDdeConversation
 {
@@ -127,23 +157,8 @@ typedef struct GuiDdeConversation
     /* The atoms the partner's acknowledgement gave, which the client deletes. */
     uint16_t partner_service;
     uint16_t partner_topic;
-    /*
-     * The transaction in flight: its type, format and item, its id when it
-     * is asynchronous, its block, and whether and how it was answered: the
-     * acknowledgement's status, or a request's data handle.
-     */
-    bool waiting;
-    bool answered;
-    bool async;
-    uint32_t type;
-    uint16_t format;
-    uint16_t item;
-    uint32_t transaction;
-    uint16_t status;
-    uint32_t data;
-    uint32_t block;
-    /* A timed-out execute's block, freed when its acknowledgement comes after all. */
-    uint32_t late_block;
+    /* In the order they were sent in, which is the one they are answered in. */
+    GuiDdeTransaction *transactions;
 } GuiDdeConversation;
 
 /* A block a packed lParam names by its token, and the process whose Global memory holds it. */
@@ -193,6 +208,7 @@ typedef union GuiDdeObject
     GuiDdeInstance instance;
     GuiDdeString string;
     GuiDdeConversation conversation;
+    GuiDdeTransaction transaction;
     GuiDdeData data;
     GuiDdeCarry carry;
     GuiDdeCopy copy;
@@ -322,6 +338,30 @@ GuiDdeCopy *gui_dde_copy(const GuiDde *dde, uint32_t pid, uint32_t block);
  *        the high word, 0x60 in the low (Q97DDE2: 0x00010060 to 0x00050060)
  */
 uint32_t gui_dde_transaction_id(GuiDdeInstance *instance);
+
+/* A new transaction, the last of its conversation's, or NULL when there is no memory. */
+GuiDdeTransaction *gui_dde_transaction_new(GuiDde *dde, GuiDdeConversation *conversation,
+                                           uint32_t type, uint16_t format, uint16_t item);
+
+/* The conversation's transaction an id names, one given up left out, or NULL. */
+GuiDdeTransaction *gui_dde_transaction(const GuiDdeConversation *conversation, uint32_t id);
+
+/* The live transaction a handle of gui_dde_handle's names, or NULL. */
+GuiDdeTransaction *gui_dde_transaction_named(const GuiDde *dde, uint32_t handle);
+
+/**
+ * @brief The transaction an answer is for: the first unanswered one whose
+ *        item it names, or an execute's block, else the first unanswered
+ *
+ * @param word What the answer names: an item's atom, or a block's handle
+ * @param request Data came, which answers nothing but a request
+ */
+GuiDdeTransaction *gui_dde_transaction_for(const GuiDdeConversation *conversation, uint32_t word,
+                                           bool request);
+
+/* A transaction out of its conversation's list, and gone. */
+void gui_dde_transaction_free(GuiDde *dde, GuiDdeConversation *conversation,
+                              GuiDdeTransaction *transaction);
 
 /* How many objects are alive, for the reap's check. */
 uint32_t gui_dde_live(const GuiDde *dde);

@@ -163,6 +163,56 @@ static void conversations(void)
     host_expect_u32("the instances alone are alive", gui_dde_live(&dde), 2);
 }
 
+/* The queue a conversation's transactions are in, and which of them an answer is for. */
+static void transactions(void)
+{
+    start();
+
+    GuiDdeInstance *instance = gui_dde_instance_new(&dde, 7, 9, 0, 0);
+    GuiDdeConversation *conversation = gui_dde_conversation_new(&dde, instance);
+
+    host_expect("no transaction, no answer's",
+                gui_dde_transaction_for(conversation, 0xC001, false) == NULL);
+
+    GuiDdeTransaction *poke = gui_dde_transaction_new(&dde, conversation, 0x4090, 1, 0xC001);
+    GuiDdeTransaction *ask = gui_dde_transaction_new(&dde, conversation, 0x20B0, 1, 0xC002);
+    GuiDdeTransaction *again = gui_dde_transaction_new(&dde, conversation, 0x20B0, 1, 0xC002);
+    GuiDdeTransaction *execute = gui_dde_transaction_new(&dde, conversation, 0x4050, 0, 0);
+
+    execute->block = 0x00410010U;
+    ask->id = gui_dde_transaction_id(instance);
+    again->id = gui_dde_transaction_id(instance);
+    host_expect_u32("the first id (Q97DDE2 req_a)", ask->id, 0x00010060U);
+    host_expect_u32("the second", again->id, 0x00020060U);
+    host_expect("an id names its transaction",
+                gui_dde_transaction(conversation, again->id) == again);
+    host_expect("0 names none, though one has no id", gui_dde_transaction(conversation, 0) == NULL);
+    host_expect("a handle names one too",
+                gui_dde_transaction_named(&dde, gui_dde_handle(&poke->head)) == poke);
+
+    host_expect("an answer goes to the first of its item",
+                gui_dde_transaction_for(conversation, 0xC002, false) == ask);
+    host_expect("one that names a block to the execute",
+                gui_dde_transaction_for(conversation, 0x00410010U, false) == execute);
+    host_expect("one that names nothing known to the first",
+                gui_dde_transaction_for(conversation, 0xC009, false) == poke);
+    host_expect("data to the first request",
+                gui_dde_transaction_for(conversation, 0xC009, true) == ask);
+    ask->answered = true;
+    host_expect("once that is answered, to the next",
+                gui_dde_transaction_for(conversation, 0xC002, true) == again);
+    again->given_up = true;
+    host_expect("one given up still takes its answer",
+                gui_dde_transaction_for(conversation, 0xC002, true) == again);
+    host_expect("but its id names nothing", gui_dde_transaction(conversation, again->id) == NULL);
+
+    gui_dde_transaction_free(&dde, conversation, ask);
+    gui_dde_transaction_free(&dde, conversation, poke);
+    host_expect("the others stay in their order", conversation->transactions == again &&
+                                                      again->next == execute &&
+                                                      execute->next == NULL);
+}
+
 /* A block's way to another process, and an execute's copy there. */
 static void carries(void)
 {
@@ -256,8 +306,6 @@ static void packing(void)
 
 static void data_handles(void)
 {
-    GuiDdeInstance instance;
-
     start();
 
     GuiDdeData *data = gui_dde_data_new(&dde, 3, 0x00560010U, 28);
@@ -269,11 +317,6 @@ static void data_handles(void)
     host_expect_u32("it is alive", gui_dde_live(&dde), 1);
     gui_dde_free(&dde, &data->head);
     host_expect("freed, it names nothing", gui_dde_data(&dde, 3, handle) == NULL);
-
-    memset(&instance, 0, sizeof(instance));
-    host_expect_u32("the first transaction (Q97DDE2 req_a)", gui_dde_transaction_id(&instance),
-                    0x00010060U);
-    host_expect_u32("the second", gui_dde_transaction_id(&instance), 0x00020060U);
 }
 
 void test_gui_dde(void)
@@ -282,6 +325,7 @@ void test_gui_dde(void)
     growth();
     strings();
     conversations();
+    transactions();
     carries();
     answers();
     packing();
