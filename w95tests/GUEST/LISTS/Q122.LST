@@ -1,0 +1,7 @@
+; W95T list for a throwaway copy with DirectX: DirectDraw's 256-colour screen, its palettes,
+; colour keys, clippers and device contexts, and the small calls programs make beside it. The
+; last three change the screen. MAKEALL Q122.
+Q124USR 0 LINE - OUT\BIN\Q124USR.EXE
+Q122PAL 0 LINE - OUT\BIN\Q122PAL.EXE
+Q123KEY 0 LINE - OUT\BIN\Q123KEY.EXE
+Q124DC 0 LINE - OUT\BIN\Q124DC.EXE
