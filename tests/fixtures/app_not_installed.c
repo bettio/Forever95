@@ -27,6 +27,13 @@ __declspec(dllimport) int __stdcall ICInfo(unsigned long fccType, unsigned long 
                                            void *lpicinfo);
 __declspec(dllimport) void *__cdecl MCIWndCreateA(void *hwndParent, void *hInstance,
                                                   unsigned long dwStyle, const char *szFile);
+__declspec(dllimport) long __stdcall DirectPlayCreate(const void *lpGUID, void **lplpDP,
+                                                      void *pUnk);
+__declspec(dllimport) long __stdcall DirectPlayEnumerate(void *lpEnumDPCallback, void *lpContext);
+__declspec(dllimport) long __stdcall DirectPlayEnumerateA(void *lpEnumDPCallback, void *lpContext);
+__declspec(dllimport) long __stdcall DirectPlayLobbyCreateA(const void *lpGUID, void **lplpDPL,
+                                                            void *lpUnk, void *lpData,
+                                                            unsigned long dwDataSize);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) void *__stdcall GetProcAddress(void *hModule, const char *lpProcName);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
@@ -34,6 +41,8 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
 #define UNTOUCHED 0xDEADUL
 #define FOURCC_VIDC 0x63646976UL
+#define E_INVALIDARG 0x80070057UL
+#define DPERR_UNAVAILABLE 0x887700FAUL
 #define FILL 0x5A5A5A5AUL
 #define WORDS 32
 
@@ -42,6 +51,7 @@ static unsigned long untouched[WORDS];
 static unsigned long before_call;
 static unsigned long last_answer;
 static int stack_balanced = 1;
+static int providers;
 
 /* The call's answer, with the stack held to where it was. */
 static unsigned long answered(unsigned long answer, unsigned long stack)
@@ -100,6 +110,34 @@ static int video(void)
            at("MSVFW32.DLL", 45, MCIWndCreateA);
 }
 
+static int __stdcall provider(void *guid, char *name, unsigned long major, unsigned long minor,
+                              void *context)
+{
+    (void) guid;
+    (void) name;
+    (void) major;
+    (void) minor;
+    (void) context;
+    providers++;
+    return 1;
+}
+
+/* No provider to play over: none listed, and nothing made. */
+static int network_play(void)
+{
+    int fine;
+
+    fine = CALL(DirectPlayEnumerateA(provider, 0)) == 0 &&
+           CALL(DirectPlayEnumerate(provider, 0)) == 0 && providers == 0;
+    fine = fine && CALL(DirectPlayEnumerateA(0, 0)) == E_INVALIDARG;
+    fine = fine && CALL(DirectPlayCreate(untouched, (void **) untouched, 0)) == DPERR_UNAVAILABLE;
+    fine =
+        fine && CALL(DirectPlayLobbyCreateA(0, (void **) untouched, 0, 0, 0)) == DPERR_UNAVAILABLE;
+    return fine && unwritten() && at("DPLAYX.DLL", 1, DirectPlayCreate) &&
+           at("DPLAYX.DLL", 2, DirectPlayEnumerateA) &&
+           at("DPLAYX.DLL", 4, DirectPlayLobbyCreateA) && at("DPLAYX.DLL", 9, DirectPlayEnumerate);
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -112,6 +150,9 @@ void mainCRTStartup(void)
     }
     if (video()) {
         checks |= APP_NOT_INSTALLED_VIDEO;
+    }
+    if (network_play()) {
+        checks |= APP_NOT_INSTALLED_NETWORK_PLAY;
     }
     if (stack_balanced) {
         checks |= APP_NOT_INSTALLED_STACK_BALANCE;

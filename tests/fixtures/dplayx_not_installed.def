@@ -1,0 +1,6 @@
+LIBRARY DPLAYX.dll
+EXPORTS
+DirectPlayCreate@12
+DirectPlayEnumerateA@8
+DirectPlayLobbyCreateA@20
+DirectPlayEnumerate@8

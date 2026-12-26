@@ -76,6 +76,18 @@ forever95_build_program(
     OUT_VARIABLE msvfw32_library)
 set(FOREVER95_MSVFW32_LIBRARY "${msvfw32_library}" PARENT_SCOPE)
 
+# DPLAYX.DLL, ours: DirectPlay with no network to play over (ADR-855).
+forever95_build_program(
+    NAME DPLAYX.DLL
+    DIRECTORY dplayx
+    LIBRARY
+    EXPORTS dplayx.def
+    IMAGE_BASE 0x7FEC0000
+    ENTRY _DllMain@12
+    SOURCES dplayx.c
+    OUT_VARIABLE dplayx_library)
+set(FOREVER95_DPLAYX_LIBRARY "${dplayx_library}" PARENT_SCOPE)
+
 # WINSPOOL.DRV, ours, in ring 3: the calls MFC30 imports, as Windows 95 answers
 # them with no printer (ADR-251). Carried as a file on C: and as a boot
 # module, never in the kernel's image. It needs only KERNEL32, so both trees

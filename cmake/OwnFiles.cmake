@@ -96,6 +96,7 @@ function(forever95_own_files files_variable)
         "${system}\\DESK.CPL=${FOREVER95_DESK_APPLET}"
         "${system}\\DOSHOST.EXE=${FOREVER95_DOSHOST_PROGRAM}"
         "${system}\\DOSVIEW.EXE=${FOREVER95_DOSVIEW_PROGRAM}"
+        "${system}\\DPLAYX.DLL=${FOREVER95_DPLAYX_LIBRARY}"
         "${system}\\DSOUND.DLL=${FOREVER95_DSOUND_LIBRARY}"
         "${system}\\ICMP.DLL=${FOREVER95_ICMP_LIBRARY}"
         "${system}\\IMM32.DLL=${FOREVER95_IMM32_LIBRARY}"
