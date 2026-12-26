@@ -357,7 +357,16 @@ extern "C" {
     X(GetWindowRgn)                                                                                \
     X(DrawCaptionTempA)                                                                            \
     X(SetSysColors)                                                                                \
-    X(ChildWindowFromPointEx)
+    X(ChildWindowFromPointEx)                                                                      \
+    X(CharLowerBuffW)                                                                              \
+    X(CharUpperBuffW)                                                                              \
+    X(DispatchMessageW)                                                                            \
+    X(FindWindowW)                                                                                 \
+    X(GetMessageW)                                                                                 \
+    X(PeekMessageW)                                                                                \
+    X(PostMessageW)                                                                                \
+    X(SetWindowsHookExW)                                                                           \
+    X(VkKeyScanW)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_LoadCursorFromFileA(const char *lpFileName);
@@ -986,7 +995,16 @@ void user32_class_probe(void);
     X(SetDlgItemTextW, 3, 0)                                                                       \
     X(SendMessageW, 4, 0)                                                                          \
     X(DialogBoxParamW, 5, 0)                                                                       \
-    X(CreateDialogParamW, 5, 0)
+    X(CreateDialogParamW, 5, 0)                                                                    \
+    X(CharLowerBuffW, 2, 0)                                                                        \
+    X(CharUpperBuffW, 2, 0)                                                                        \
+    X(DispatchMessageW, 1, 0)                                                                      \
+    X(FindWindowW, 2, 0)                                                                           \
+    X(GetMessageW, 4, 0)                                                                           \
+    X(PeekMessageW, 5, 0)                                                                          \
+    X(PostMessageW, 4, 0)                                                                          \
+    X(SetWindowsHookExW, 4, 0)                                                                     \
+    X(VkKeyScanW, 1, 0)
 
 #define U32_W95_STUB_PARAMS_0 void
 #define U32_W95_STUB_PARAMS_1 DWORD

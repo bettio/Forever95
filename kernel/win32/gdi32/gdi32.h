@@ -343,7 +343,9 @@ _Static_assert(sizeof(BITMAPCOREHEADER) == 12, "BITMAPCOREHEADER is 12 bytes");
     X(CreateEllipticRgnIndirect)                                                                   \
     X(CreatePenIndirect)                                                                           \
     X(CreateRoundRectRgn)                                                                          \
-    X(DeviceCapabilitiesExA)
+    X(DeviceCapabilitiesExA)                                                                       \
+    X(GetTextFaceW)                                                                                \
+    X(GetTextMetricsW)
 
 BOOL WINAPI g32_TextOutA(DWORD hdc, LONG nXStart, LONG nYStart, const char *lpString,
                          LONG cchString);
@@ -582,9 +584,13 @@ LONG WINAPI g32_EnumFontFamiliesA(DWORD hdc, const char *lpszFamily, DWORD lpEnu
  */
 #define GDI32_W95_STUBS(X)                                                                         \
     X(GetEnhMetaFileW, 1, 0)                                                                       \
-    X(DeviceCapabilitiesExA, 6, 0)
+    X(DeviceCapabilitiesExA, 6, 0)                                                                 \
+    X(GetTextFaceW, 3, 0)                                                                          \
+    X(GetTextMetricsW, 2, 0)
 
 #define G32_W95_STUB_PARAMS_1 DWORD
+#define G32_W95_STUB_PARAMS_2 DWORD, DWORD
+#define G32_W95_STUB_PARAMS_3 DWORD, DWORD, DWORD
 #define G32_W95_STUB_PARAMS_6 DWORD, DWORD, DWORD, DWORD, DWORD, DWORD
 
 #define GDI32_DECLARE_W95_STUB(name, dwords, answer)                                               \

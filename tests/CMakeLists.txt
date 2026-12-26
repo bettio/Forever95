@@ -14178,6 +14178,15 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|f=(m_cx|m_clip|w_clip|w_cov|w_covr)\\|"
         LABELS "gui;gfx")
 
+    # Wide calls, the event log's and SetSecurityDescriptorDacl, which
+    # Windows 95 exports only to fail (Q119STB): what each answers, the last
+    # error it leaves, and that it takes its arguments off the stack. Left out:
+    # FlushInstructionCache, which works there and is not built.
+    forever95_add_w95t_test(Q119STB
+        "d192a5f7fad4bc4760330ddb316b5b1fdbd942ad2ffb6e2600138efad70cc05b"
+        SKIP "\\|mouse\\|" "\\|(flush|absent)\\|"
+        LABELS "k32;user;gui")
+
     # What an enhanced metafile's calls answer for a handle, bytes and a file
     # that hold none (Q113EMFN). Left out: the four calls GDI32 does not have
     # yet, which no program here imports.

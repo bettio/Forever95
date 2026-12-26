@@ -103,7 +103,11 @@ KERNEL32_STUBS(KERNEL32_DECLARE_STUB)
     X(GetHandleInformation, 2, 0)                                                                  \
     X(GetProcessHeaps, 2, 0)                                                                       \
     X(GetProcessWorkingSetSize, 3, 0)                                                              \
-    X(SetProcessWorkingSetSize, 3, 0)
+    X(SetProcessWorkingSetSize, 3, 0)                                                              \
+    X(FormatMessageW, 7, 0)                                                                        \
+    X(GetStringTypeExW, 5, 0)                                                                      \
+    X(lstrcmpiW, 2, 0)                                                                             \
+    X(LoadLibraryW, 1, 0)
 
 #define K32_W95_STUB_PARAMS_0 void
 #define K32_W95_STUB_PARAMS_1 DWORD

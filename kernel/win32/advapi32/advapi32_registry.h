@@ -59,7 +59,19 @@ extern "C" {
     X(CloseServiceHandle, 4, 23)                                                                   \
     X(RegSetValueExW, 24, 195)                                                                     \
     X(RegCreateKeyExW, 36, 156)                                                                    \
-    X(RegQueryValueExW, 24, 183)
+    X(RegQueryValueExW, 24, 183)                                                                   \
+    X(DeregisterEventSource, 4, 57)                                                                \
+    X(RegCreateKeyW, 12, 157)                                                                      \
+    X(RegDeleteKeyW, 8, 159)                                                                       \
+    X(RegDeleteValueW, 8, 161)                                                                     \
+    X(RegEnumKeyW, 16, 165)                                                                        \
+    X(RegEnumValueW, 32, 167)                                                                      \
+    X(RegOpenKeyW, 12, 176)                                                                        \
+    X(RegQueryValueW, 16, 184)                                                                     \
+    X(RegSetValueW, 20, 196)                                                                       \
+    X(RegisterEventSourceA, 8, 199)                                                                \
+    X(ReportEventA, 36, 203)                                                                       \
+    X(SetSecurityDescriptorDacl, 16, 211)
 
 /*
  * Where ADVAPI32 sits: Windows 95's own place, 0xBFEC0000, which is inside

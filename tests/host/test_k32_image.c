@@ -110,11 +110,12 @@ static void test_valid_image(void)
  * setup import, EnumResourceNamesA first, then FatalAppExitA, then those of a
  * music player and its setup, ExpandEnvironmentStringsA first, then the pair
  * Windows 95's MSACM32 imports, then the two a program asks of a socket's
- * handle, GetOverlappedResult first, then the three that queue calls to a
- * thread and wait for them, SleepEx first, then the three that ask for
- * heaps and working sets, which Windows 95 only fails.
+ * handle, GetOverlappedResult first, then LocalHandle, then the three that
+ * queue calls to a thread and wait for them, SleepEx first, then the three that
+ * ask for heaps and working sets, which Windows 95 only fails, then those that
+ * Visual Basic's runtimes import, FormatMessageW first.
  */
-#define K32_IMAGE_SHA256 "9e32688e62b14d1dcb197b4077527a0858b20458b879f2dce48b0f0a90e866b3"
+#define K32_IMAGE_SHA256 "29a728737d5c60d1d35d80d7c82a7d7b6a3d5026a312faeea4ea4a053433f1e8"
 
 static void test_bytes_pinned(void)
 {

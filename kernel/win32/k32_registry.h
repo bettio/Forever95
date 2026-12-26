@@ -402,7 +402,11 @@ extern "C" {
     X(QueueUserAPC, 12, 568)                                                                       \
     X(GetProcessHeaps, 8, 378)                                                                     \
     X(GetProcessWorkingSetSize, 12, 382)                                                           \
-    X(SetProcessWorkingSetSize, 12, 664)
+    X(SetProcessWorkingSetSize, 12, 664)                                                           \
+    X(FormatMessageW, 28, 266)                                                                     \
+    X(GetStringTypeExW, 20, 400)                                                                   \
+    X(lstrcmpiW, 8, 773)                                                                           \
+    X(LoadLibraryW, 4, 500)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

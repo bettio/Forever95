@@ -92,9 +92,9 @@ LONG WINAPI adv32_RegConnectRegistryA(const char *lpMachineName, DWORD hKey, DWO
  * entry is the name, how many DWORDs its arguments take and its answer, so
  * InitializeSecurityDescriptor and SetSecurityDescriptorOwner say they worked
  * while writing nothing, and a program that calls one sees what it would see
- * there. RegSetValueExW, RegCreateKeyExW and RegQueryValueExW answer 0 too,
- * which a registry call means as ERROR_SUCCESS while the last error says the
- * call was not made: that is what Windows 95 does.
+ * there. The registry's wide calls answer 0 too, which means ERROR_SUCCESS
+ * from a registry call while the last error says that it was not made: that is
+ * what Windows 95 does.
  */
 #define ADVAPI32_W95_STUBS(X)                                                                      \
     X(AdjustTokenPrivileges, 6, 0)                                                                 \
@@ -111,7 +111,19 @@ LONG WINAPI adv32_RegConnectRegistryA(const char *lpMachineName, DWORD hKey, DWO
     X(CloseServiceHandle, 1, 0)                                                                    \
     X(RegSetValueExW, 6, 0)                                                                        \
     X(RegCreateKeyExW, 9, 0)                                                                       \
-    X(RegQueryValueExW, 6, 0)
+    X(RegQueryValueExW, 6, 0)                                                                      \
+    X(DeregisterEventSource, 1, 0)                                                                 \
+    X(RegCreateKeyW, 3, 0)                                                                         \
+    X(RegDeleteKeyW, 2, 0)                                                                         \
+    X(RegDeleteValueW, 2, 0)                                                                       \
+    X(RegEnumKeyW, 4, 0)                                                                           \
+    X(RegEnumValueW, 8, 0)                                                                         \
+    X(RegOpenKeyW, 3, 0)                                                                           \
+    X(RegQueryValueW, 4, 0)                                                                        \
+    X(RegSetValueW, 5, 0)                                                                          \
+    X(RegisterEventSourceA, 2, 0)                                                                  \
+    X(ReportEventA, 9, 0)                                                                          \
+    X(SetSecurityDescriptorDacl, 4, 1)
 
 #define ADV32_W95_STUB_PARAMS_1 DWORD
 #define ADV32_W95_STUB_PARAMS_2 DWORD, DWORD
@@ -119,6 +131,7 @@ LONG WINAPI adv32_RegConnectRegistryA(const char *lpMachineName, DWORD hKey, DWO
 #define ADV32_W95_STUB_PARAMS_4 DWORD, DWORD, DWORD, DWORD
 #define ADV32_W95_STUB_PARAMS_5 DWORD, DWORD, DWORD, DWORD, DWORD
 #define ADV32_W95_STUB_PARAMS_6 DWORD, DWORD, DWORD, DWORD, DWORD, DWORD
+#define ADV32_W95_STUB_PARAMS_8 ADV32_W95_STUB_PARAMS_6, DWORD, DWORD
 #define ADV32_W95_STUB_PARAMS_9 ADV32_W95_STUB_PARAMS_6, DWORD, DWORD, DWORD
 #define ADV32_W95_STUB_PARAMS_11 ADV32_W95_STUB_PARAMS_6, DWORD, DWORD, DWORD, DWORD, DWORD
 

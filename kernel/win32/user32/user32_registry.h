@@ -370,7 +370,16 @@ extern "C" {
     X(MessageBoxExA, 20, 388)                                                                      \
     X(SetSysColors, 12, 499)                                                                       \
     X(MessageBoxW, 16, 392)                                                                        \
-    X(ChildWindowFromPointEx, 16, 52)
+    X(ChildWindowFromPointEx, 16, 52)                                                              \
+    X(CharLowerBuffW, 8, 29)                                                                       \
+    X(CharUpperBuffW, 8, 45)                                                                       \
+    X(DispatchMessageW, 4, 141)                                                                    \
+    X(FindWindowW, 8, 200)                                                                         \
+    X(GetMessageW, 16, 270)                                                                        \
+    X(PeekMessageW, 20, 414)                                                                       \
+    X(PostMessageW, 16, 417)                                                                       \
+    X(SetWindowsHookExW, 16, 519)                                                                  \
+    X(VkKeyScanW, 4, 565)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U
