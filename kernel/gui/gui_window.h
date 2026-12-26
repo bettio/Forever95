@@ -563,7 +563,8 @@ bool gui_window_size_box(const GuiWindow *window, RECT *rect_out);
  * client's bottom right corner is within an edge of the window's own. A
  * maximized window sizes nothing (Windows 95 shots N01 and N14: Notepad's
  * text box shows the grip where it meets its window's corner, and none
- * while Notepad is maximized; the edge and the caption are PROVISIONAL).
+ * while Notepad is maximized; the edge, two pixels, and the caption were
+ * measured there too, by WM_NCHITTEST's answers).
  */
 const GuiWindow *gui_window_box_sizes(GuiWindows *windows, const GuiWindow *window);
 

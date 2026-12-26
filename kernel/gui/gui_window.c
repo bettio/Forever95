@@ -439,7 +439,7 @@ const GuiWindow *gui_window_box_sizes(GuiWindows *windows, const GuiWindow *wind
     return gui_window_corner_sizes(windows, window);
 }
 
-/* A bar may stop just short of the frame and still look like its corner (PROVISIONAL). */
+/* A box this many pixels off the frame's corner, either way, is still at it on Windows 95. */
 #define CORNER_SLACK 2
 
 static const GuiWindow *innermost_sizable_window(GuiWindows *windows, const GuiWindow *window)

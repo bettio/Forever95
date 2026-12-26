@@ -45,10 +45,10 @@ static const EditMenuItem items[] = {
 /*
  * Grayed as Q26RBTN's four states show: Undo without anything to undo, Cut,
  * Copy and Delete without a selection, Paste without text on the clipboard,
- * Select All in an empty box. The rest is as on Windows 95 (PROVISIONAL): a
- * read-only box and a password box gray Cut, Paste and Delete, a password box
- * Copy too, neither looks at Undo, and Select All is grayed with everything
- * selected already.
+ * Select All in an empty box. As measured on Windows 95 too, a read-only box
+ * and a password box gray Cut, Paste and Delete, a password box Copy as well,
+ * and Select All is grayed with everything selected already. That neither box
+ * looks at Undo is PROVISIONAL.
  */
 static bool enabled(const GuiCall *call, uint16_t id, const User32EditState *state, uint32_t style)
 {
