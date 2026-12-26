@@ -611,6 +611,7 @@ _Static_assert(sizeof(SCROLLINFO) == 28, "SCROLLINFO is 28 bytes");
 #define HTNOWHERE 0U
 #define HTCLIENT 1U
 #define HTCAPTION 2U
+#define HTGROWBOX 4U
 #define HTMENU 5U
 #define HTHSCROLL 6U
 #define HTVSCROLL 7U

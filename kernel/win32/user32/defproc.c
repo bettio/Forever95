@@ -1086,7 +1086,6 @@ static uint32_t on_nchittest(const GuiWindow *window, uint32_t lparam)
     RECT bar = user32_menu_bar_rect(window);
     uint32_t hit = gui_frame_hit_test(window->style, user32_caption_ex_style(window),
                                       window->window, window->client, x, y);
-    RECT box;
 
     /* The client is looked at first, whatever part of the frame it covers (Q100NCP cs0, cs2). */
     if (hit != HTCLIENT && x >= bar.left && x < bar.right && y >= bar.top && y < bar.bottom) {
@@ -1094,9 +1093,7 @@ static uint32_t on_nchittest(const GuiWindow *window, uint32_t lparam)
     }
 
     /* A child's size box that sizes its window is that window's corner (Windows 95 shot N01). */
-    if (hit == HTBORDER && gui_window_size_box(window, &box) && x >= box.left && x < box.right &&
-        y >= box.top && y < box.bottom &&
-        gui_window_box_sizes(&user32_desktop()->windows, window) != NULL) {
+    if (hit == HTGROWBOX && gui_window_box_sizes(&user32_desktop()->windows, window) != NULL) {
         hit = HTBOTTOMRIGHT;
     }
 

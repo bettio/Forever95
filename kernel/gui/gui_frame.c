@@ -310,7 +310,8 @@ static uint32_t caption_hit(uint32_t style, uint32_t ex_style, RECT window, int3
 /*
  * The bars beside the client: anywhere on one is its HT code, and the box
  * where both meet is a sizing corner on a window that can be sized
- * (Q23SCROL). On any other window the box does nothing (PROVISIONAL).
+ * (Q23SCROL). On any other it is a size box that sizes nothing, as Windows 95
+ * answers for each kind of frame.
  */
 static uint32_t scroll_hit(uint32_t style, RECT client, int32_t x, int32_t y)
 {
@@ -324,7 +325,7 @@ static uint32_t scroll_hit(uint32_t style, RECT client, int32_t x, int32_t y)
         return HTHSCROLL;
     }
     if ((style & (WS_VSCROLL | WS_HSCROLL)) == (WS_VSCROLL | WS_HSCROLL) && right_of && below) {
-        return (style & WS_THICKFRAME) != 0 ? HTBOTTOMRIGHT : HTBORDER;
+        return (style & WS_THICKFRAME) != 0 ? HTBOTTOMRIGHT : HTGROWBOX;
     }
 
     return HTBORDER;

@@ -505,9 +505,9 @@ static void test_hits(void)
             message, gui_frame_hit_test(style, 0, window, client, x + spots[i].dx, y + spots[i].dy),
             (uint32_t) field(line, "r", -1));
     }
-    host_expect_u32("the size box of a window that cannot be sized does nothing",
+    host_expect_u32("the size box of a window that cannot be sized is one all the same",
                     gui_frame_hit_test(0x00300000U, 0, client, (RECT) {44, 63, 324, 244}, 330, 250),
-                    HTBORDER);
+                    HTGROWBOX);
 }
 
 static bool same_rect(RECT got, RECT want)
