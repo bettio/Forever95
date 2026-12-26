@@ -195,7 +195,14 @@ void gfx_blt(const GfxBlt *blt);
  * pixels and keeps the last of them (DELETESCANS, and HALFTONE, which Windows
  * 95 does the same way), ANDs them (ANDSCANS) or ORs them (ORSCANS), channel
  * by channel (Q34BMP stretch). Which pixels fall on which is
- * gfx_stretch_span's.
+ * gfx_stretch_span's: whichever way the copy is turned, its columns are
+ * counted from the destination's left and its rows from the source's top. A
+ * stretch by one pixel only is a copy (Q66GDI).
+ *
+ * A source that reaches past its surface leaves the pixels it has nothing
+ * for as they were, but for one pixel past the edge of a mirrored one, which
+ * is the edge's once more (PROVISIONAL, group_of); and one to be shrunk draws
+ * nothing at all (Q119MDR from).
  */
 typedef struct GfxStretch
 {
@@ -225,18 +232,14 @@ void gfx_stretch(const GfxStretch *stretch);
  * @brief The source pixels a stretch gives destination pixel @p index of one
  * axis: @p count of them from @p first, the last of which a shrink keeps
  *
- * Columns are counted from the left: growing repeats pixel index * source /
- * destination. Shrinking gives each destination pixel the source pixels
- * whose middle falls on it, a middle just on a boundary going to the pixel
- * before: source pixel s goes to ((2s + 1) * destination - 2) / (2 *
- * source). At a whole ratio that is the group Q34BMP measured; at another it
- * is what CARDS.DLL's card backs show, 71 by 96 shrunk to 33 by 62, every
- * pixel of the twelve (run 4's shot L06). Rows are counted from the bottom,
- * as a DIB stores them: a row grown from 16 to 40 repeats source - 1 -
- * (destination - 1 - index) * source / destination (Q37ICON grow, where
- * columns counted the same way miss). A shrink's rows come out alike from
- * either end at the ratios measured, and are counted from the bottom as well
- * (PROVISIONAL).
+ * Pixel i of the larger side goes with pixel (i * smaller + begins) / larger
+ * of the smaller, where begins is half of the smaller side, whole, for rows,
+ * and one less for columns: about the pixel its middle falls on. This is
+ * every ratio of Q66GDI's, in columns and in rows, but for sides one pixel
+ * apart; Q34BMP's groups; Q119MDR's bitblt and dib; CARDS.DLL's card backs, 71
+ * by 96 shrunk to 33 by 62, every pixel of the twelve (run 4's shot L06); and
+ * what Visual Basic's PaintPicture made of 16 by 16 pixels in 36 by 30 and of
+ * 64 by 64 in 40 by 20.
  *
  * @param rows Whether the axis is the vertical one
  */

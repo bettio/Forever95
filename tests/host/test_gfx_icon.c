@@ -776,7 +776,11 @@ static void test_q37_create(void)
     expect_pick("createicon", &image);
 }
 
-/* Rows count from the bottom when a stretch grows (Q37ICON grow); columns from the left. */
+/*
+ * Where the middle of a stretch's pixel falls on the line between two of the
+ * source's, a row takes the next one and a column the one before (Q37ICON
+ * grow).
+ */
 static void test_stretch_span(void)
 {
     uint32_t first;
@@ -790,7 +794,7 @@ static void test_stretch_span(void)
         gfx_stretch_span(index, 40, 16, false, &first, &count);
         columns[index] = first;
     }
-    host_expect_u32("a grown row repeats from the bottom", rows[39], 15);
+    host_expect_u32("the last grown row", rows[39], 15);
     host_expect_u32("the first grown row", rows[0], 0);
     host_expect_u32("row 1 of 40 is source row 0", rows[1], 0);
     host_expect_u32("row 2 of 40 is source row 1", rows[2], 1);

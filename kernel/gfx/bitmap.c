@@ -424,62 +424,59 @@ void gfx_blt(const GfxBlt *blt)
     }
 }
 
-/*
- * The first source pixel a shrink gives destination pixel @p index: the
- * first s with (2s + 1) * destination - 2 >= 2 * index * source.
- */
-static uint32_t shrink_first(uint32_t index, uint32_t destination, uint32_t source)
+/* The first pixel of a source that a shrink gives to destination pixel @p index or a later one. */
+static uint32_t shrink_first(uint32_t index, uint32_t destination, uint32_t source, uint32_t begins)
 {
     if (index == 0) {
         return 0;
     }
 
-    uint32_t first =
-        (2U * index * source + 2U - destination + 2U * destination - 1U) / (2U * destination);
-
-    return first < source ? first : source;
+    return (index * source - begins + destination - 1U) / destination;
 }
 
 void gfx_stretch_span(uint32_t index, uint32_t destination, uint32_t source, bool rows,
                       uint32_t *first, uint32_t *count)
 {
+    uint32_t smaller = destination < source ? destination : source;
+    uint32_t begins = smaller / 2U;
+
+    /* One pixel of the smaller side has nothing to begin with. */
+    if (!rows && begins > 0) {
+        begins--;
+    }
     if (destination < source) {
-        uint32_t at = rows ? destination - 1U - index : index;
-        uint32_t from = shrink_first(at, destination, source);
-
-        *count = shrink_first(at + 1U, destination, source) - from;
-        *first = rows ? source - from - *count : from;
+        *first = shrink_first(index, destination, source, begins);
+        *count = shrink_first(index + 1U, destination, source, begins) - *first;
         return;
     }
 
+    *first = (index * source + begins) / destination;
     *count = 1;
-    if (rows) {
-        uint32_t from_end = destination - 1U - index;
-
-        *first = source - 1U - from_end * source / destination;
-        return;
-    }
-
-    *first = index * source / destination;
 }
 
-static uint32_t magnitude(int32_t value)
+static uint32_t magnitude(int64_t value)
 {
     return (uint32_t) (value < 0 ? -value : value);
 }
 
-/* One axis of a stretch: where it goes, and where its source is. */
+/*
+ * One axis of a stretch: where it goes, and where its source is. The numbers
+ * are a program's, any that 32 bits hold, and it is their sums that are held
+ * against the source's edges: so 64 bits here.
+ */
 typedef struct
 {
-    int32_t at;
-    int32_t extent;
-    int32_t source_at;
-    int32_t source_extent;
+    int64_t at;
+    int64_t extent;
+    int64_t source_at;
+    int64_t source_extent;
     /* The source surface's size along the axis. */
-    uint32_t size;
+    int64_t size;
     bool rows;
     /* All of a group's pixels are asked for, not the last alone. */
     bool whole_groups;
+    /* The source is taken pixel by pixel, its size only one from the destination's. */
+    bool copied;
 } StretchAxis;
 
 /* The source's pixels one of the destination's takes along an axis. */
@@ -489,10 +486,61 @@ typedef struct
     uint32_t count;
 } StretchGroup;
 
+static int64_t last_along(int64_t at, int64_t extent)
+{
+    return extent < 0 ? at + extent + 1 : at + extent - 1;
+}
+
+static bool axis_turned(const StretchAxis *axis)
+{
+    return (axis->source_extent < 0) != (axis->extent < 0);
+}
+
 /*
- * What the destination's pixel @p to takes along an axis, of what is on the
- * source's surface; false where nothing is, and the pixel stays as it was. A
- * negative extent runs back from where it starts, so its last is its lowest.
+ * An axis begun at its other end. A stretch's columns are counted from the
+ * destination's left and its rows along the source, whichever of the two is
+ * turned round (Q119MDR bitblt, Q100GCLP flipst).
+ */
+static void begin_at_other_end(StretchAxis *axis)
+{
+    axis->at = last_along(axis->at, axis->extent);
+    axis->source_at = last_along(axis->source_at, axis->source_extent);
+    axis->extent = -axis->extent;
+    axis->source_extent = -axis->source_extent;
+}
+
+static bool axis_shrinks(const StretchAxis *axis)
+{
+    return magnitude(axis->source_extent) > magnitude(axis->extent);
+}
+
+/* Whether an axis's two sizes are the same or one pixel apart, and it is not turned. */
+static bool nearly_even(const StretchAxis *axis)
+{
+    uint32_t to = magnitude(axis->extent);
+    uint32_t from = magnitude(axis->source_extent);
+
+    return !axis_turned(axis) && to <= from + 1U && from <= to + 1U;
+}
+
+static bool on_surface(const StretchAxis *axis, int64_t at)
+{
+    return at >= 0 && at < axis->size;
+}
+
+static bool source_on_surface(const StretchAxis *axis)
+{
+    return on_surface(axis, axis->source_at) &&
+           on_surface(axis, last_along(axis->source_at, axis->source_extent));
+}
+
+/*
+ * What the destination's pixel @p to takes along an axis. Past the source's
+ * edge there is nothing to take, and the pixel stays as it was: false. But
+ * where a source is turned round, the pixel just past its edge is the edge's
+ * once more (Q119MDR from). PROVISIONAL: none further out was measured, and
+ * in two of the fifteen copies that were it is another row's: in one turned
+ * from left to right at its own size, the edge's a row further down.
  */
 static bool group_of(const StretchAxis *axis, int32_t to, StretchGroup *group_out)
 {
@@ -501,24 +549,31 @@ static bool group_of(const StretchAxis *axis, int32_t to, StretchGroup *group_ou
     uint32_t offset;
     uint32_t count;
 
-    gfx_stretch_span(index, magnitude(axis->extent), magnitude(axis->source_extent), axis->rows,
-                     &offset, &count);
+    if (axis->copied) {
+        uint32_t last = magnitude(axis->source_extent) - 1U;
 
-    int32_t first = back ? axis->source_at - (int32_t) (offset + count - 1U)
-                         : axis->source_at + (int32_t) offset;
-    int32_t last = first + (int32_t) count - 1;
-
-    first = first > 0 ? first : 0;
-    last = last < (int32_t) axis->size ? last : (int32_t) axis->size - 1;
-    if (first > last) {
-        return false;
+        offset = index < last ? index : last;
+        count = 1;
+    } else {
+        gfx_stretch_span(index, magnitude(axis->extent), magnitude(axis->source_extent), axis->rows,
+                         &offset, &count);
     }
+
+    int64_t first =
+        back ? axis->source_at - (int64_t) (offset + count - 1U) : axis->source_at + offset;
+
     if (!axis->whole_groups) {
-        first = back ? first : last;
-        last = first;
+        first = back ? first : first + count - 1;
+        count = 1;
+    }
+    if (!on_surface(axis, first)) {
+        if (!axis_turned(axis) || first < -1 || first > axis->size) {
+            return false;
+        }
+        first = first < 0 ? 0 : axis->size - 1;
     }
     group_out->first = (uint32_t) first;
-    group_out->count = (uint32_t) (last - first) + 1U;
+    group_out->count = count;
 
     return true;
 }
@@ -615,16 +670,41 @@ void gfx_stretch(const GfxStretch *stretch)
         return;
     }
 
-    bool shrinks = magnitude(stretch->source_width) > magnitude(stretch->width) ||
-                   magnitude(stretch->source_height) > magnitude(stretch->height);
-    bool whole =
-        shrinks && (stretch->mode == GFX_STRETCH_ANDSCANS || stretch->mode == GFX_STRETCH_ORSCANS);
-    StretchAxis across = {
-        stretch->x, stretch->width, stretch->source_x, stretch->source_width, from->width,
-        false,      whole};
-    StretchAxis down = {
-        stretch->y, stretch->height, stretch->source_y, stretch->source_height, from->height, true,
-        whole};
+    StretchAxis across = {.at = stretch->x,
+                          .extent = stretch->width,
+                          .source_at = stretch->source_x,
+                          .source_extent = stretch->source_width,
+                          .size = from->width};
+    StretchAxis down = {.at = stretch->y,
+                        .extent = stretch->height,
+                        .source_at = stretch->source_y,
+                        .source_extent = stretch->source_height,
+                        .size = from->height,
+                        .rows = true};
+    bool whole = (axis_shrinks(&across) || axis_shrinks(&down)) &&
+                 (stretch->mode == GFX_STRETCH_ANDSCANS || stretch->mode == GFX_STRETCH_ORSCANS);
+
+    if ((axis_shrinks(&across) && !source_on_surface(&across)) ||
+        (axis_shrinks(&down) && !source_on_surface(&down))) {
+        return;
+    }
+    across.whole_groups = whole;
+    down.whole_groups = whole;
+    /*
+     * A stretch by one pixel is none: the source is copied as it is, its
+     * last pixel once more where one is missing (Q66GDI c2to1, c3to2, c2to3,
+     * r2to1, r3to2; PROVISIONAL: no longer side was measured, nor one axis
+     * like that beside a real stretch).
+     */
+    across.copied = nearly_even(&across) && nearly_even(&down);
+    down.copied = across.copied;
+    if (stretch->width < 0) {
+        begin_at_other_end(&across);
+    }
+    if (stretch->source_height < 0) {
+        begin_at_other_end(&down);
+    }
+
     GfxRect area = gfx_rect_intersect(gfx_rect_intersect(cover, stretch->clip),
                                       gfx_surface_bounds(stretch->destination));
 

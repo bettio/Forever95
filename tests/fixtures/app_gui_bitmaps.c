@@ -935,6 +935,40 @@ static unsigned long check_limits(void *dc)
                : 0;
 }
 
+/*
+ * A source larger than any bitmap, begun inside one, draws nothing, however
+ * near its far edge comes to the last number an int holds or goes past it: it
+ * would be shrunk, and the mode a DC starts with reads all that it shrinks.
+ */
+static int past_every_bitmap(void)
+{
+    static const int sources[][4] = {
+        {2, 0, 0x7FFFFFFF, 10},  {0, 2, 10, 0x7FFFFFFF},  {2, 2, 0x7FFFFFFF, 0x7FFFFFFF},
+        {1, 0, 0x7FFFFFFF, 10},  {0, 0, 0x7FFFFFFF, 10},  {5, 5, 0x40000000, 0x7FFFFFFF - 1},
+        {5, 0, -0x7FFFFFFF, 10}, {0, 5, 10, -0x7FFFFFFF}, {3, 0, FIELD_CX, 10},
+    };
+    int right = 1;
+
+    field_open(&whole, FIELD_CX, FIELD_CY);
+    field_open(&drawn, FIELD_CX, FIELD_CY);
+    field_open(&expected, FIELD_CX, FIELD_CY);
+    fields_clear();
+    for (unsigned long index = 0; index < sizeof(sources) / sizeof(sources[0]); index++) {
+        const int *from = sources[index];
+        int done;
+
+        CALL(done = StretchBlt(drawn.dc, 0, 0, 10, 10, whole.dc, from[0], from[1], from[2],
+                               from[3], SRCCOPY));
+        right = done && right;
+    }
+    right = fields_same() && right;
+    field_close(&whole);
+    field_close(&drawn);
+    field_close(&expected);
+
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class;
@@ -975,7 +1009,7 @@ void mainCRTStartup(void)
         bits |= check_fields();
         bits |= check_brushes(dc);
         bits |= check_palette(dc);
-        bits |= check_limits(dc);
+        bits |= past_every_bitmap() ? check_limits(dc) : 0;
         ReleaseDC(window, window_dc);
         /* dc and colour_bitmap stay, selected, for the end of the process to give back. */
     }

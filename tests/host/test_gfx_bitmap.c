@@ -523,6 +523,214 @@ static void test_stretch(void)
     }
 }
 
+/* A stretch along one axis: where from and where to, and the source pixel each one shows. */
+typedef struct
+{
+    const char *name;
+    bool rows;
+    int32_t size;
+    int32_t from;
+    int32_t from_extent;
+    int32_t to;
+    int32_t to_extent;
+    /* In base 36, '.' for a pixel left as it was. */
+    const char *shows;
+} AxisStretch;
+
+/*
+ * Windows 95's pictures along one axis: Q119MDR's bitblt, from and dib and
+ * Q100GCLP's flipst; and Visual Basic's PaintPicture, whose picture's sum
+ * only these columns and rows give.
+ */
+static void test_stretch_axes(void)
+{
+    static const AxisStretch axes[] = {
+        {"8 columns to 12", false, 12, 0, 8, 0, 12, "001223445667"},
+        {"8 rows to 12", true, 8, 0, 8, 0, 12, "011233455677"},
+        {"5 rows to 7", true, 8, 0, 5, 0, 7, "0112334"},
+        {"4 columns to 18", false, 4, 0, 4, 0, 18, "000001111222223333"},
+        {"16 columns to 36", false, 16, 0, 16, 0, 36, "00111223344555667788999AABBCCDDDEEFF"},
+        {"16 rows to 30", true, 16, 0, 16, 0, 30, "0011223445566778899AABCCDDEEFF"},
+        {"12 columns to 18, turned", false, 12, 0, 12, 17, -18, "BBA998776554332110"},
+        {"4 columns to 18, turned", false, 4, 0, 4, 17, -18, "333332222111110000"},
+        {"5 rows to 7, turned", true, 8, 0, 5, 6, -7, "4332110"},
+        {"8 rows to 12, turned", true, 8, 0, 8, 11, -12, "776554332110"},
+        {"16 columns to 15, turned", false, 16, 0, 16, 14, -15, "FEDCBA876543210"},
+        {"16 columns turned to 15", false, 16, 15, -16, 0, 15, "FEDCBA876543210"},
+        {"3 columns of 12 to 2", false, 12, 4, 3, 0, 2, "45"},
+        {"2 rows of 8 to 3", true, 8, 4, 2, 0, 3, "455"},
+        {"8 rows past the bottom", true, 8, 2, 8, 0, 8, "234567.."},
+        {"8 rows turned, past the top", true, 8, 6, -8, 0, 8, "65432100"},
+        {"8 rows turned to 16, from past the bottom", true, 8, 8, -8, 0, 16, "7777665544332211"},
+        {"12 columns turned to 24, from past the right", false, 12, 12, -12, 0, 24,
+         "BBBBAA998877665544332211"},
+        {"4 columns turned, from two past the right", false, 4, 5, -4, 0, 4, ".332"},
+        {"18 columns of 12 to 12", false, 12, 0, 18, 0, 12, "............"},
+        {"12 rows of 8 to 8, turned", true, 8, 8, -12, 0, 8, "........"},
+    };
+
+    for (size_t index = 0; index < sizeof(axes) / sizeof(axes[0]); index++) {
+        const AxisStretch *axis = &axes[index];
+        size_t length = strlen(axis->shows);
+        GfxSurface destination;
+        GfxSurface from;
+        GfxSource source = {&from, false, BLACK, WHITE, WHITE};
+        GfxStretch stretch = {.destination = &destination,
+                              .x = axis->rows ? 0 : axis->to,
+                              .y = axis->rows ? axis->to : 0,
+                              .width = axis->rows ? 1 : axis->to_extent,
+                              .height = axis->rows ? axis->to_extent : 1,
+                              .source = &source,
+                              .source_x = axis->rows ? 0 : axis->from,
+                              .source_y = axis->rows ? axis->from : 0,
+                              .source_width = axis->rows ? 1 : axis->from_extent,
+                              .source_height = axis->rows ? axis->from_extent : 1,
+                              .rop = 0xCC,
+                              .mode = GFX_STRETCH_DELETESCANS};
+        char shows[64];
+
+        make_surface(&from, source_pixels, axis->rows ? 1U : (uint32_t) axis->size,
+                     axis->rows ? (uint32_t) axis->size : 1U);
+        for (int32_t i = 0; i < axis->size; i++) {
+            source_pixels[i] = (uint32_t) i;
+        }
+        make_surface(&destination, pixels, axis->rows ? 1U : (uint32_t) length,
+                     axis->rows ? (uint32_t) length : 1U);
+        fill(&destination, WHITE);
+        stretch.clip = gfx_surface_bounds(&destination);
+        gfx_stretch(&stretch);
+        for (size_t i = 0; i < length; i++) {
+            shows[i] =
+                pixels[i] == WHITE ? '.' : "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"[pixels[i] % 36U];
+        }
+        shows[length] = '\0';
+        host_expect_string(axis->name, shows, axis->shows);
+    }
+}
+
+/* A ratio of Q66GDI's: a row or a column of so many pixels stretched to so many. */
+typedef struct
+{
+    bool rows;
+    int32_t from;
+    int32_t to;
+    /* The source pixel each of the destination's shows, kept (COLORONCOLOR), in base 36. */
+    const char *kept;
+    /* Where each one's group begins and how many it has, put together (BLACKONWHITE). */
+    const char *first;
+    const char *count;
+} StretchRatio;
+
+/* What the destination's pixels show, each a digit: a pixel's number, or its cleared bits' lowest
+ * or count. */
+static void ratio_shown(const StretchRatio *ratio, uint32_t mode, char *first, char *count)
+{
+    static const char digits[] = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+    GfxSurface destination;
+    GfxSurface from;
+    GfxSource source = {&from, false, BLACK, WHITE, WHITE};
+    GfxStretch stretch = {.destination = &destination,
+                          .width = ratio->rows ? 1 : ratio->to,
+                          .height = ratio->rows ? ratio->to : 1,
+                          .source = &source,
+                          .source_width = ratio->rows ? 1 : ratio->from,
+                          .source_height = ratio->rows ? ratio->from : 1,
+                          .rop = 0xCC,
+                          .mode = mode};
+
+    make_surface(&from, source_pixels, (uint32_t) stretch.source_width,
+                 (uint32_t) stretch.source_height);
+    for (int32_t i = 0; i < ratio->from; i++) {
+        source_pixels[i] = WHITE & ~(1U << i);
+    }
+    make_surface(&destination, pixels, (uint32_t) stretch.width, (uint32_t) stretch.height);
+    fill(&destination, BLACK);
+    stretch.clip = gfx_surface_bounds(&destination);
+    gfx_stretch(&stretch);
+    for (int32_t i = 0; i < ratio->to; i++) {
+        uint32_t cleared = ~pixels[i] & WHITE;
+
+        first[i] = digits[(uint32_t) __builtin_ctz(cleared | (1U << 24)) % 36U];
+        count[i] = digits[(uint32_t) __builtin_popcount(cleared)];
+    }
+    first[ratio->to] = '\0';
+    count[ratio->to] = '\0';
+}
+
+/* Every ratio Q66GDI stretched a row and a column by, growing and shrinking. */
+static void test_stretch_ratios(void)
+{
+    /* clang-format off */
+    static const StretchRatio ratios[] = {
+        {false, 2, 1, "0", "0", "1"},
+        {false, 3, 1, "2", "0", "3"},
+        {false, 4, 1, "3", "0", "4"},
+        {false, 5, 1, "4", "0", "5"},
+        {false, 7, 1, "6", "0", "7"},
+        {false, 3, 2, "01", "01", "11"},
+        {false, 4, 2, "13", "02", "22"},
+        {false, 5, 2, "24", "03", "32"},
+        {false, 6, 2, "25", "03", "33"},
+        {false, 7, 2, "36", "04", "43"},
+        {false, 9, 2, "48", "05", "54"},
+        {false, 5, 3, "134", "024", "221"},
+        {false, 7, 3, "246", "035", "322"},
+        {false, 7, 4, "1346", "0245", "2212"},
+        {false, 9, 4, "1468", "0257", "2322"},
+        {false, 10, 7, "1235689", "0234679", "2112121"},
+        {false, 12, 5, "2469B", "0357A", "32232"},
+        {false, 12, 7, "134689B", "024579A", "2212212"},
+        {false, 2, 3, "011", "011", "111"},
+        {false, 2, 5, "00011", "00011", "11111"},
+        {false, 3, 5, "00112", "00112", "11111"},
+        {false, 3, 7, "0001122", "0001122", "1111111"},
+        {false, 4, 7, "0011233", "0011233", "1111111"},
+        {false, 5, 12, "000112233344", "000112233344", "111111111111"},
+        {false, 5, 5, "01234", "01234", "11111"},
+        {true, 2, 1, "0", "0", "1"},
+        {true, 3, 1, "2", "0", "3"},
+        {true, 4, 1, "3", "0", "4"},
+        {true, 5, 1, "4", "0", "5"},
+        {true, 7, 1, "6", "0", "7"},
+        {true, 3, 2, "01", "01", "11"},
+        {true, 4, 2, "13", "02", "22"},
+        {true, 5, 2, "14", "02", "23"},
+        {true, 6, 2, "25", "03", "33"},
+        {true, 7, 2, "26", "03", "34"},
+        {true, 9, 2, "38", "04", "45"},
+        {true, 5, 3, "124", "023", "212"},
+        {true, 7, 3, "146", "025", "232"},
+        {true, 7, 4, "1246", "0235", "2122"},
+        {true, 9, 4, "1368", "0247", "2232"},
+        {true, 10, 7, "0235689", "0134679", "1212121"},
+        {true, 12, 5, "1469B", "0257A", "23232"},
+        {true, 12, 7, "124689B", "023579A", "2122212"},
+        {true, 2, 3, "011", "011", "111"},
+        {true, 2, 5, "00111", "00111", "11111"},
+        {true, 3, 5, "00122", "00122", "11111"},
+        {true, 3, 7, "0011122", "0011122", "1111111"},
+        {true, 4, 7, "0012233", "0012233", "1111111"},
+        {true, 5, 12, "001112233344", "001112233344", "111111111111"},
+        {true, 5, 5, "01234", "01234", "11111"},
+    };
+    /* clang-format on */
+
+    for (size_t index = 0; index < sizeof(ratios) / sizeof(ratios[0]); index++) {
+        const StretchRatio *ratio = &ratios[index];
+        char first[40];
+        char count[40];
+        char what[64];
+
+        snprintf(what, sizeof(what), "%d %s to %d", (int) ratio->from,
+                 ratio->rows ? "rows" : "columns", (int) ratio->to);
+        ratio_shown(ratio, GFX_STRETCH_DELETESCANS, first, count);
+        host_expect_string(what, first, ratio->kept);
+        ratio_shown(ratio, GFX_STRETCH_ANDSCANS, first, count);
+        host_expect_string(what, first, ratio->first);
+        host_expect_string(what, count, ratio->count);
+    }
+}
+
 /* ---- PatBlt and brush origins ----------------------------------------------- */
 
 static void patblt(GfxSurface *surface, GfxRect rect, const GfxBrush *brush, uint8_t rop)
@@ -1081,59 +1289,132 @@ static int32_t along(int32_t at, int32_t start, int32_t extent)
     return index < (extent < 0 ? -extent : extent) ? index : -1;
 }
 
+/* One end of an extent of either sign: its lowest or its highest pixel. */
+static int32_t end_of(int32_t start, int32_t extent, bool highest)
+{
+    if ((extent > 0) == highest) {
+        return start + extent + (extent > 0 ? -1 : 1);
+    }
+
+    return start;
+}
+
+/* The pixel of an axis's smaller side that pixel @p index of the larger one goes with. */
+static int32_t goes_with(int32_t index, int32_t smaller, int32_t larger, bool rows)
+{
+    int32_t sum = index * smaller + smaller / 2 - (rows ? 0 : 1);
+
+    return sum > 0 ? sum / larger : 0;
+}
+
+/* Whether an axis's sizes are at most one pixel apart, and neither is turned. */
+static bool as_large(int32_t extent, int32_t source_extent)
+{
+    return (extent < 0) == (source_extent < 0) && abs(extent - source_extent) <= 1;
+}
+
 /*
- * What a stretch leaves at (x, y): of the source pixels gfx_stretch_span
- * gives it, those on the surface, ANDed, ORed or the last of them; with none
- * there, what it was.
+ * The source pixels of one of a stretch's along an axis, from @p first_out
+ * to @p last_out in the order they are gone over: columns from the
+ * destination's left, rows from the source's top. False where none is on the
+ * surface.
+ */
+static bool defined_group(int32_t at, int32_t start, int32_t extent, int32_t source,
+                          int32_t source_extent, int32_t size, bool rows, bool copied,
+                          int32_t *first_out, int32_t *last_out)
+{
+    bool turned = (extent < 0) != (source_extent < 0);
+    /* The end of the source that is gone over first, and where it lands. */
+    int32_t from = end_of(source, source_extent, !rows && turned);
+    int32_t lands = end_of(start, extent, rows && turned);
+    int32_t step = !rows && turned ? -1 : 1;
+    int32_t index = abs(at - lands);
+    int32_t first = -1;
+    int32_t last = -1;
+
+    for (int32_t i = 0; i < abs(source_extent); i++) {
+        bool among = copied ? i == index || (i < index && i == abs(source_extent) - 1)
+                     : abs(source_extent) > abs(extent)
+                         ? goes_with(i, abs(extent), abs(source_extent), rows) == index
+                         : goes_with(index, abs(source_extent), abs(extent), rows) == i;
+
+        if (among) {
+            first = first < 0 ? i : first;
+            last = i;
+        }
+    }
+    *first_out = from + step * first;
+    *last_out = from + step * last;
+    /* One pixel past the edge, turned round, is the edge's. */
+    if (turned && (*first_out == -1 || *first_out == size)) {
+        *first_out = *first_out < 0 ? 0 : size - 1;
+        *last_out = *first_out;
+    }
+
+    return *first_out >= 0 && *first_out < size && *last_out >= 0 && *last_out < size;
+}
+
+/* Whether a source to be shrunk along an axis reaches past its surface, which draws nothing. */
+static bool shrinks_past(int32_t extent, int32_t source, int32_t source_extent, int32_t size)
+{
+    return abs(source_extent) > abs(extent) && (end_of(source, source_extent, false) < 0 ||
+                                                end_of(source, source_extent, true) >= size);
+}
+
+/*
+ * What a stretch leaves at (x, y): of its group of source pixels all ANDed
+ * or ORed, or the last of them; with none there, what it was.
  */
 static uint32_t defined_stretch(const GfxStretch *stretch, const GfxSurface *to,
                                 const GfxSurface *from, int32_t x, int32_t y)
 {
-    int32_t column = along(x, stretch->x, stretch->width);
-    int32_t row = along(y, stretch->y, stretch->height);
-    int32_t step_x = stretch->source_width < 0 ? -1 : 1;
-    int32_t step_y = stretch->source_height < 0 ? -1 : 1;
+    bool joined = stretch->mode == GFX_STRETCH_ANDSCANS || stretch->mode == GFX_STRETCH_ORSCANS;
+    bool copied = as_large(stretch->width, stretch->source_width) &&
+                  as_large(stretch->height, stretch->source_height);
+    int32_t width = (int32_t) from->width;
+    int32_t height = (int32_t) from->height;
     GfxColor source = BLACK;
-    bool found = false;
-    uint32_t first[2];
-    uint32_t count[2];
+    int32_t columns[2];
+    int32_t rows[2];
 
-    if (column < 0 || row < 0 || !holds(stretch->clip, x, y)) {
+    if (along(x, stretch->x, stretch->width) < 0 || along(y, stretch->y, stretch->height) < 0 ||
+        !holds(stretch->clip, x, y)) {
         return gfx_surface_row(to, (uint32_t) y)[x];
     }
     if (stretch->source == NULL || !gfx_rop3_uses_source(stretch->rop)) {
         return defined_pixel(to, x, y, stretch->rop, stretch->brush, BLACK,
                              stretch->destination_mono);
     }
-    gfx_stretch_span((uint32_t) column, (uint32_t) abs(stretch->width),
-                     (uint32_t) abs(stretch->source_width), false, &first[0], &count[0]);
-    gfx_stretch_span((uint32_t) row, (uint32_t) abs(stretch->height),
-                     (uint32_t) abs(stretch->source_height), true, &first[1], &count[1]);
-    for (uint32_t j = first[1]; j < first[1] + count[1]; j++) {
-        for (uint32_t i = first[0]; i < first[0] + count[0]; i++) {
-            int32_t from_x = stretch->source_x + step_x * (int32_t) i;
-            int32_t from_y = stretch->source_y + step_y * (int32_t) j;
+    if (stretch->source_width == stretch->width && stretch->source_height == stretch->height) {
+        columns[0] = stretch->source_x + x - stretch->x;
+        rows[0] = stretch->source_y + y - stretch->y;
+        if (!holds(gfx_surface_bounds(from), columns[0], rows[0])) {
+            return gfx_surface_row(to, (uint32_t) y)[x];
+        }
+        source = gfx_surface_read(from, (uint32_t) columns[0], (uint32_t) rows[0]);
+    } else {
+        if (shrinks_past(stretch->width, stretch->source_x, stretch->source_width, width) ||
+            shrinks_past(stretch->height, stretch->source_y, stretch->source_height, height) ||
+            !defined_group(x, stretch->x, stretch->width, stretch->source_x, stretch->source_width,
+                           width, false, copied, &columns[0], &columns[1]) ||
+            !defined_group(y, stretch->y, stretch->height, stretch->source_y,
+                           stretch->source_height, height, true, copied, &rows[0], &rows[1])) {
+            return gfx_surface_row(to, (uint32_t) y)[x];
+        }
+        source = gfx_surface_read(from, (uint32_t) columns[1], (uint32_t) rows[1]);
+        for (int32_t j = rows[0]; joined && j <= rows[1]; j++) {
+            for (int32_t i = columns[0] < columns[1] ? columns[0] : columns[1];
+                 i <= (columns[0] < columns[1] ? columns[1] : columns[0]); i++) {
+                GfxColor color = gfx_surface_read(from, (uint32_t) i, (uint32_t) j);
 
-            if (!holds(gfx_surface_bounds(from), from_x, from_y)) {
-                continue;
+                source = stretch->mode == GFX_STRETCH_ANDSCANS ? source & color : source | color;
             }
-
-            GfxColor color = gfx_surface_read(from, (uint32_t) from_x, (uint32_t) from_y);
-
-            if (found && stretch->mode == GFX_STRETCH_ANDSCANS) {
-                color &= source;
-            } else if (found && stretch->mode == GFX_STRETCH_ORSCANS) {
-                color |= source;
-            }
-            source = color;
-            found = true;
         }
     }
 
-    return found ? defined_pixel(to, x, y, stretch->rop, stretch->brush,
-                                 defined_source(stretch->source, source, stretch->destination_mono),
-                                 stretch->destination_mono)
-                 : gfx_surface_row(to, (uint32_t) y)[x];
+    return defined_pixel(to, x, y, stretch->rop, stretch->brush,
+                         defined_source(stretch->source, source, stretch->destination_mono),
+                         stretch->destination_mono);
 }
 
 /* Two surfaces of random pixels, as they are and as they were, with a source's rules and a brush.
@@ -1502,6 +1783,8 @@ void test_gfx_bitmap(void)
     test_rops();
     test_mono();
     test_stretch();
+    test_stretch_axes();
+    test_stretch_ratios();
     test_card_back_span();
     test_patblt();
     test_getdib();
