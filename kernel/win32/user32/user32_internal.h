@@ -1742,6 +1742,11 @@ bool user32_show_scroll_bars(const GuiCall *call, uint32_t hwnd, uint32_t bits, 
 void user32_scroll_children(const GuiCall *call, uint32_t hwnd, int32_t dx, int32_t dy);
 
 /**
+ * @brief A combo box's list selects nothing any more, and gets no message for it
+ */
+void user32_listbox_unselect(uint32_t hwnd);
+
+/**
  * @brief The LISTBOX class's procedure
  */
 uint32_t user32_listbox_procedure(const GuiCall *call, uint32_t hwnd, uint32_t message,

@@ -11,8 +11,9 @@
  * the owner's to draw (ODS_COMBOBOXEDIT, item -1 when nothing is chosen, as
  * Q39ODRAW measured); a CBS_DROPDOWN's field is its edit control, and the
  * owner is asked only for the list's rows (WordPad's font box, which takes
- * every item's value for a font's description). It reports what it found in
- * its exit status (ADR-029).
+ * every item's value for a font's description). At the end, the drop-down
+ * given a text chooses nothing. It reports what it found in its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -100,7 +101,9 @@ __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg, 
 #define WM_DRAWITEM 0x002B
 #define WM_MEASUREITEM 0x002C
 #define CB_ADDSTRING 0x0143
+#define WM_SETTEXT 0x000C
 #define CB_SETCURSEL 0x014E
+#define CB_GETCURSEL 0x0147
 #define CB_SHOWDROPDOWN 0x014F
 #define ODT_COMBOBOX 3
 #define ODS_COMBOBOXEDIT 0x1000
@@ -214,6 +217,15 @@ void mainCRTStartup(void)
     /* Its list's rows are the owner's to draw, as any owner-drawn list's are. */
     if (rows_drawn[0] != 0 && field_drawn[0] == 0) {
         checks |= APP_GUI_COMBO_OWNER_ROWS;
+    }
+
+    /* A text of the program's own is no item's, so none is chosen any more. */
+    SendMessageA(dropdown, CB_SETCURSEL, 1, 0);
+    if (SendMessageA(dropdown, CB_GETCURSEL, 0, 0) == 1) {
+        SendMessageA(dropdown, WM_SETTEXT, 0, (long) "of its own");
+        if (SendMessageA(dropdown, CB_GETCURSEL, 0, 0) == -1) {
+            checks |= APP_GUI_COMBO_OWNER_TEXT;
+        }
     }
 
     DestroyWindow(window);

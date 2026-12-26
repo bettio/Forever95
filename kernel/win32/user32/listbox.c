@@ -1666,6 +1666,16 @@ static uint32_t on_selection_call(const GuiCall *call, uint32_t hwnd, bool selec
     return to_result(answer);
 }
 
+void user32_listbox_unselect(uint32_t hwnd)
+{
+    ListBox *box = box_of(hwnd);
+
+    if (box != NULL && gui_listbox_current(box->list) >= 0) {
+        (void) gui_listbox_select(box->list, -1);
+        invalidate(hwnd);
+    }
+}
+
 /* LB_GETSELITEMS: the selected items' indexes, as many as fit. */
 static uint32_t on_get_selected(uint32_t hwnd, int32_t most, uint32_t address)
 {
@@ -2977,7 +2987,7 @@ uint32_t user32_listbox_procedure(const GuiCall *call, uint32_t hwnd, uint32_t m
         return 0;
     }
     case LB_GETCARETINDEX:
-        return box != NULL ? to_result(box->list->caret) : 0;
+        return box != NULL ? to_result(gui_listbox_caret(box->list)) : 0;
     case LB_GETITEMHEIGHT:
         return box != NULL ? to_result(gui_listbox_item_height(box->list, (int32_t) wparam))
                            : to_result(GUI_LB_ERR);

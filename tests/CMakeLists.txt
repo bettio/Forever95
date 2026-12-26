@@ -21135,6 +21135,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_combo_owner_list_field PASS"
             "CHECK: gui_combo_owner_edit_field PASS"
             "CHECK: gui_combo_owner_rows PASS"
+            "CHECK: gui_combo_owner_text PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

@@ -13296,6 +13296,7 @@ static const StatusCheck gui_combo_owner_checks[] = {
     {"gui_combo_owner_list_field", APP_GUI_COMBO_OWNER_LIST_FIELD},
     {"gui_combo_owner_edit_field", APP_GUI_COMBO_OWNER_EDIT_FIELD},
     {"gui_combo_owner_rows", APP_GUI_COMBO_OWNER_ROWS},
+    {"gui_combo_owner_text", APP_GUI_COMBO_OWNER_TEXT},
 };
 
 #define GUI_COMBO_OWNER_CHECKS_LEN                                                                 \

@@ -462,8 +462,19 @@ int32_t gui_listbox_set_sel(GuiListBox *list, bool select, int32_t index)
         return GUI_LB_ERR;
     }
 
-    return index == -1 ? gui_listbox_select_range(list, select, 0, (int32_t) list->count - 1)
-                       : gui_listbox_select_range(list, select, index, index);
+    if (index == -1) {
+        return gui_listbox_select_range(list, select, 0, (int32_t) list->count - 1);
+    }
+    if (select) {
+        list->caret = index;
+    }
+
+    return gui_listbox_select_range(list, select, index, index);
+}
+
+int32_t gui_listbox_caret(const GuiListBox *list)
+{
+    return list->caret >= 0 ? list->caret : 0;
 }
 
 int32_t gui_listbox_select_range(GuiListBox *list, bool select, int32_t first, int32_t last)

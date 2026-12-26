@@ -242,12 +242,16 @@ bool gui_listbox_is_selected(const GuiListBox *list, int32_t index);
 int32_t gui_listbox_get_sel(const GuiListBox *list, int32_t index);
 
 /**
- * @brief LB_SETSEL: @p index -1 is every item; the caret and the anchor stay
- * (Q38LBOX, setsel_all)
+ * @brief LB_SETSEL: @p index -1 is every item, and the caret and the anchor
+ * stay (Q38LBOX, setsel_all); one item selected has the caret then, which
+ * one dropped leaves where it is
  *
  * @return 0, or GUI_LB_ERR for a bad index or a single-selection box
  */
 int32_t gui_listbox_set_sel(GuiListBox *list, bool select, int32_t index);
+
+/* LB_GETCARETINDEX: the item with the caret, and 0 for a box with none. */
+int32_t gui_listbox_caret(const GuiListBox *list);
 
 /**
  * @brief LB_SELITEMRANGE and LB_SELITEMRANGEEX: @p first to @p last, both

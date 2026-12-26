@@ -2069,6 +2069,7 @@
 #define APP_GUI_COMBO_OWNER_LIST_FIELD 0x0001
 #define APP_GUI_COMBO_OWNER_EDIT_FIELD 0x0002
 #define APP_GUI_COMBO_OWNER_ROWS 0x0004
+#define APP_GUI_COMBO_OWNER_TEXT 0x0008
 
 /* gui.metafile_text, one bit per check the program of text on metafile DCs makes (ADR-257). */
 #define APP_GUI_META_TEXT_RECORDS 0x0001

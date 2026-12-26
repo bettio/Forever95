@@ -586,6 +586,25 @@ static void q38_multiple(void)
     expect_state(&list, "a", "the caret and the anchor set");
 }
 
+/* What a program that selects by itself finds with LB_GETCARETINDEX, on Windows 95 too. */
+static void by_program(void)
+{
+    static GuiListBox list;
+
+    gui_listbox_init(&list, 16);
+    gui_listbox_set_style(&list, GUI_LBS_MULTIPLESEL);
+    fill(&list, 'a', 4);
+
+    host_expect_u32("the caret of a new box", (uint32_t) gui_listbox_caret(&list), 0);
+    (void) gui_listbox_set_sel(&list, true, 1);
+    (void) gui_listbox_set_sel(&list, true, 3);
+    host_expect_u32("the caret of the last item selected", (uint32_t) gui_listbox_caret(&list), 3);
+    (void) gui_listbox_set_sel(&list, false, 1);
+    host_expect_u32("the caret once another is dropped", (uint32_t) gui_listbox_caret(&list), 3);
+    gui_listbox_reset(&list);
+    host_expect_u32("the caret of an empty box", (uint32_t) gui_listbox_caret(&list), 0);
+}
+
 /* e: LBS_EXTENDEDSEL, 10 items, 7 rows. Its Ctrl presses and its keys went elsewhere. */
 static void q38_extended(void)
 {
@@ -908,6 +927,7 @@ void test_gui_listbox(void)
     host_expect("the Q39ODRAW trace can be read", load(Q39_PATH, q39, sizeof(q39)));
     host_expect("the Q46PROV trace can be read", load(Q46_PATH, q46, sizeof(q46)));
     q38_multiple();
+    by_program();
     q38_extended();
     q38_columns();
     q38_sorted();

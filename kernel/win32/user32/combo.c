@@ -1956,7 +1956,8 @@ static uint32_t set_item_height(const GuiCall *call, uint32_t hwnd, int32_t inde
 
 /*
  * WM_SETTEXT: the edit's text; CBS_DROPDOWNLIST takes none and answers
- * CB_ERR (Q33COMBO, cb_kinds).
+ * CB_ERR (Q33COMBO, cb_kinds). What the list had selected is not what the
+ * box shows any more, so it selects nothing, which no message tells it.
  */
 static uint32_t set_text(const GuiCall *call, uint32_t hwnd, uint32_t lparam)
 {
@@ -1966,7 +1967,14 @@ static uint32_t set_text(const GuiCall *call, uint32_t hwnd, uint32_t lparam)
         return CB_ERR;
     }
 
-    return to_edit(call, hwnd, WM_SETTEXT, 0, lparam);
+    uint32_t answer = to_edit(call, hwnd, WM_SETTEXT, 0, lparam);
+
+    combo = combo_of(hwnd);
+    if (combo != NULL) {
+        user32_listbox_unselect(combo->list);
+    }
+
+    return answer;
 }
 
 /*
