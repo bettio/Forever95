@@ -21,7 +21,7 @@
  * refused; and nothing kept for when it is mounted again. A file too long to
  * be read whole is read up to the cut, takes the writes that keep its text
  * within it, and is written back cut. A change the cache holds is in the
- * file half a second later. It reports what it found in its exit status
+ * file half a second later, and a file that a write starts is there at once. It reports what it found in its exit status
  * (ADR-029).
  */
 
@@ -201,8 +201,9 @@ static int flushes(const char *file, unsigned long error)
 /* Q71INI C1: a write stays in the cache until the flush, and the flush lets the cache go. */
 static int check_cache(void)
 {
-    return writes("C:\\P1.INI", "s", "k", "v", 1, ERROR_FILE_NOT_FOUND) &&
-           absent("C:\\P1.INI") && flushes("C:\\P1.INI", SENTINEL) &&
+    return writes("C:\\P1.INI", "s", "k", "u", 1, ERROR_FILE_NOT_FOUND) &&
+           flushes("C:\\P1.INI", SENTINEL) && writes("C:\\P1.INI", "s", "k", "v", 1, SENTINEL) &&
+           raw_is("C:\\P1.INI", "[s]\r\nk=u\r\n") && flushes("C:\\P1.INI", SENTINEL) &&
            raw_is("C:\\P1.INI", "[s]\r\nk=v\r\n") && raw_write("C:\\P1.INI", "[s]\r\nk=w\r\n") &&
            reads("C:\\P1.INI", "s", "k", "w", SENTINEL) &&
            raw_write("C:\\P1.INI", "[s]\r\nk=x\r\n") && reads("C:\\P1.INI", "s", "k", "w", SENTINEL);
@@ -211,8 +212,10 @@ static int check_cache(void)
 /* Reading another file writes back what the cache held (PROVISIONAL). */
 static int check_evict(void)
 {
-    return writes("C:\\P2.INI", "s", "k", "1", 1, ERROR_FILE_NOT_FOUND) &&
-           absent("C:\\P2.INI") && reads("C:\\P1.INI", "s", "k", "x", SENTINEL) &&
+    return writes("C:\\P2.INI", "s", "k", "0", 1, ERROR_FILE_NOT_FOUND) &&
+           flushes("C:\\P2.INI", SENTINEL) && writes("C:\\P2.INI", "s", "k", "1", 1, SENTINEL) &&
+           raw_is("C:\\P2.INI", "[s]\r\nk=0\r\n") &&
+           reads("C:\\P1.INI", "s", "k", "x", SENTINEL) &&
            raw_is("C:\\P2.INI", "[s]\r\nk=1\r\n");
 }
 
@@ -299,13 +302,28 @@ static int check_unmount(void)
            reads("C:\\P5.INI", "s", "k", "d", ERROR_FILE_NOT_FOUND) && absent("C:\\P5.INI");
 }
 
+/* A file that a write starts is there at once, for a program that deletes what it has written. */
+static int check_new(void)
+{
+    int there;
+
+    if (!writes("C:\\P7.INI", "s", "k", "7", 1, ERROR_FILE_NOT_FOUND)) {
+        return 0;
+    }
+    CALL(there = DeleteFileA("C:\\P7.INI"));
+
+    return there && absent("C:\\P7.INI");
+}
+
 /*
  * Q78PROF tpoll: a change the cache holds is not in the file at once, and is
  * half a second later, with no profile call between.
  */
 static int check_by_time(void)
 {
-    if (!writes("C:\\P6.INI", "s", "k", "6", 1, ERROR_FILE_NOT_FOUND) || !absent("C:\\P6.INI")) {
+    if (!writes("C:\\P6.INI", "s", "k", "5", 1, ERROR_FILE_NOT_FOUND) ||
+        !flushes("C:\\P6.INI", SENTINEL) || !writes("C:\\P6.INI", "s", "k", "6", 1, SENTINEL) ||
+        !raw_is("C:\\P6.INI", "[s]\r\nk=5\r\n")) {
         return 0;
     }
     CALL(Sleep(600));
@@ -401,6 +419,9 @@ void mainCRTStartup(void)
     }
     if (check_by_time()) {
         checks |= APP_FS_PROFILE_BY_TIME;
+    }
+    if (check_new()) {
+        checks |= APP_FS_PROFILE_NEW;
     }
     if (stack_balanced) {
         checks |= APP_FS_PROFILE_STACK_BALANCE;

@@ -3802,6 +3802,7 @@
 #define APP_FS_PROFILE_STACK_BALANCE 0x0040
 #define APP_FS_PROFILE_CUT 0x0080
 #define APP_FS_PROFILE_BY_TIME 0x0100
+#define APP_FS_PROFILE_NEW 0x0200
 
 /* k32.profile_blank: a section into a file of blank lines goes first (W1's ACROREAD.INI). */
 #define APP_PROFILE_BLANK_FIRST 0x0001

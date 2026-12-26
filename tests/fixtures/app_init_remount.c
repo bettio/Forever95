@@ -140,7 +140,11 @@ static unsigned long restart_once(void)
 
     if (old == INVALID_HANDLE_VALUE || !WriteFile(old, KEPT_TEXT, KEPT_LENGTH, &done, 0) ||
         done != KEPT_LENGTH || !FlushFileBuffers(old) ||
-        !WritePrivateProfileStringA("s", "k", "lost", STALE_NAME)) {
+        !WritePrivateProfileStringA("s", "k", "good", STALE_NAME)) {
+        return FAIL_WRITTEN;
+    }
+    (void) WritePrivateProfileStringA(0, 0, 0, STALE_NAME);
+    if (!WritePrivateProfileStringA("s", "k", "lost", STALE_NAME)) {
         return FAIL_WRITTEN;
     }
     if (!end_server()) {
@@ -153,9 +157,10 @@ static unsigned long restart_once(void)
         failures |= FAIL_KEPT;
     }
     {
+        /* The first write was flushed; the second was only in the cache. */
         char value[8];
 
-        if (GetPrivateProfileStringA("s", "k", "gone", value, sizeof(value), STALE_NAME) != 4 ||
+        if (GetPrivateProfileStringA("s", "k", "none", value, sizeof(value), STALE_NAME) != 4 ||
             value[0] != 'g') {
             failures |= FAIL_STALE;
         }

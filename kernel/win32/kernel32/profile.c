@@ -33,8 +33,9 @@
  *     default saying 5, a write is refused saying 21, and nothing is kept
  *     (Q77DRV ini, the empty CD-ROM drive), unless a file in memory stands
  *     in for it, below;
- *   - on a drive a server offers and has mounted, the file there. A write
- *     stays in the cache until the file is flushed (WritePrivateProfileStringA
+ *   - on a drive a server offers and has mounted, the file there. The write
+ *     that finds none makes it, its bytes still zero. A write's text stays in
+ *     the cache until the file is flushed (WritePrivateProfileStringA
  *     with three NULLs), another file is read or written, its drive is
  *     unmounted, or half a second has passed (k32_profile_catch_up); loading
  *     a file that is not there says 2, or 3 when its directory is not either
@@ -445,6 +446,30 @@ static bool writable(void)
 }
 
 /*
+ * A file that a write starts is there at once, as long as its text is by
+ * then, with every byte still zero until the text is written back (Q113INI
+ * written). So a program can delete what it has just written. When the
+ * drive cannot take it, the write-back tells.
+ */
+static void make_file(void)
+{
+    uint8_t *zeros = profiles.scratch->rest;
+    uint32_t length = profiles.text.length;
+    bool existed;
+
+    memset(zeros, 0, length);
+    profiles.cached = false;
+
+    DWORD error = kernel32_file_store(profiles.path, zeros, length, &existed, &profiles.open);
+
+    profiles.cached = true;
+    if (error == ERROR_SUCCESS) {
+        profiles.missing = ERROR_SUCCESS;
+        profiles.from_file = true;
+    }
+}
+
+/*
  * What a write changed kept: in memory at once, or in the cache until it is
  * written back. Any write leaves the cache to be written back, even one
  * that changed nothing (Q71INI delete_new: the file is there after the
@@ -457,6 +482,9 @@ static void changed(void)
     if (!profiles.dirty) {
         profiles.dirty = true;
         profiles.dirty_since = scheduler_ticks();
+    }
+    if (profiles.backing == ProfileBackingDisk && profiles.missing == ERROR_FILE_NOT_FOUND) {
+        make_file();
     }
 }
 

@@ -6643,6 +6643,7 @@ static void run_fs_profile_suite(const SuiteContext *context)
         {"fs_profile_stack_balance", APP_FS_PROFILE_STACK_BALANCE},
         {"fs_profile_cut", APP_FS_PROFILE_CUT},
         {"fs_profile_by_time", APP_FS_PROFILE_BY_TIME},
+        {"fs_profile_new", APP_FS_PROFILE_NEW},
     };
 
     run_volume_checks_as(context, profile_checks,

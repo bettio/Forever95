@@ -14505,13 +14505,11 @@ if(FOREVER95_GUI)
 
     # A structure kept in an INI file (Q113INI): the digits it becomes, and
     # what reading answers for another size, a wrong sum, and a text of other
-    # digits, quotes and spaces. One line differs: read before the cache is
-    # written back, Windows 95's file is there, its bytes still zero, where
-    # ours is made with its text (ADR-191).
+    # digits, quotes and spaces; and the file read before the cache is written
+    # back, there with its length and its bytes still zero.
     forever95_add_w95t_test(Q113INI
         "ff9dab72c0df6621a443b1d3ddaeb7709edcd9af985e76c80f38880cf44b3aad"
         DISK w95t_windows
-        REPLACE "|f=written|row=0|t=~~~~~~~~~~~~~~~~~~~~~~~~" "|f=written|t=none"
         SKIP "\\|env2?\\|" "\\|mouse\\|"
         LABELS win32)
 
@@ -39111,6 +39109,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             "CHECK: fs_profile_stack_balance PASS"
             "CHECK: fs_profile_cut PASS"
             "CHECK: fs_profile_by_time PASS"
+            "CHECK: fs_profile_new PASS"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"
             "CHECK: volumes_released PASS"
