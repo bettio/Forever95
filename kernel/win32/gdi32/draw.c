@@ -221,7 +221,7 @@ static GfxRect box_of(const GfxPoint *points, uint32_t count)
     return box;
 }
 
-/* An ellipse's rules, its corners an ellipse of nWidth by nHeight (ADR-250, PROVISIONAL). */
+/* An ellipse's rules, its corners an ellipse of nWidth by nHeight (ADR-250, ADR-812). */
 BOOL WINAPI g32_RoundRect(DWORD hdc, LONG nLeftRect, LONG nTopRect, LONG nRightRect,
                           LONG nBottomRect, LONG nWidth, LONG nHeight)
 {

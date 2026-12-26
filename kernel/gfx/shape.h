@@ -27,9 +27,16 @@ extern "C" {
 /*
  * A rectangle wider or taller than this has its edges and no fill (Q119ODD),
  * and an ellipse is not drawn (PROVISIONAL): as far as the SDK lets a box
- * reach on Windows 95, and the largest whose ellipse has products of 64 bits.
+ * reach on Windows 95. A wider pen is one as wide as this.
  */
 #define GFX_SHAPE_MAX_EXTENT 32767
+
+/*
+ * The widest and tallest box a GfxCorner follows, which is enough for the
+ * widest shape with the widest pen around it. The squares it works with would
+ * pass 32 bits in one 92683 wide.
+ */
+#define GFX_CORNER_MAX_EXTENT 65535
 
 /**
  * @brief Where a pen and a brush put their colour, or that one is absent
@@ -43,9 +50,10 @@ typedef struct GfxShapeStyle
     GfxColor brush;
     /*
      * SetROP2's mix for the pen and the brush alike (gfx_mix_rect), 0 for a
-     * plain write. Every pixel is written once, but under a wide pen's
-     * slanted line or ellipse, which are swept with overlapping squares
-     * (PROVISIONAL with any mix but a plain write).
+     * plain write. Every pixel is written once, but where an ellipse's
+     * one-pixel outline lies over its brush, as on Windows 95, and under a
+     * wide pen's slanted line or arc, which are swept with overlapping
+     * squares (PROVISIONAL with any mix but a plain write).
      */
     uint32_t mix;
     /* A hatched or patterned brush: its cell at each pixel, in place of the one colour. */
@@ -98,7 +106,8 @@ void gfx_draw_ellipse(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
  * @brief RoundRect(left, top, right, bottom, width, height), normalised first
  *
  * The ellipse's rules, its corners an ellipse of width by height, no wider
- * or taller than the box (PROVISIONAL).
+ * or taller than the box; corners of no width or no height are Rectangle's
+ * (PROVISIONAL).
  */
 void gfx_draw_round_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
                          int32_t corner_width, int32_t corner_height, const GfxShapeStyle *style);
@@ -169,22 +178,52 @@ void gfx_draw_polyline(GfxSurface *surface, const GfxRect *clip, const GfxPoint 
  * @brief Arc: the ellipse's outline from one radial counterclockwise to another
  *
  * The radials run from the box's centre through the start and the end
- * point; the outline's pixels from the first, which is in, to the second,
- * which is not, are drawn with the pen. Radials that coincide draw the
- * whole outline (PROVISIONAL: U11's arc, the upper half of its ellipse less
- * the end radial's pixel, is the only one seen).
+ * point. Each meets the outline at one of its pixels; the pixels from the
+ * first, which is in, to the second, which is not, are drawn with the pen.
+ * Radials that meet the same pixel draw the whole outline.
  */
 void gfx_draw_arc(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxPoint start,
                   GfxPoint end, const GfxShapeStyle *style);
 
 /**
- * @brief How far one row of an ellipse starts in from its box
+ * @brief The upper left corner of an ellipse or of a box with round corners,
+ *        row by row from the top; the other three are its mirrors
  *
- * Row @p row of a @p width by @p height box spans left + inset to
- * right - 1 - inset. The box must be at least 2 by 2 and at most
- * GFX_SHAPE_MAX_EXTENT either way.
+ * One row of the outline has the columns from first to last, counted in
+ * from the box's side: the outermost, and the one before the row above
+ * starts. A shape with no outline, a brush's without a pen or a region's, is
+ * one row and one column smaller, its last ones left out: a row of its upper
+ * half starts at first, one of its lower half, as far from the bottom as
+ * this is from the top, at last.
  */
-int32_t gfx_ellipse_inset(int32_t width, int32_t height, int32_t row);
+typedef struct GfxCorner
+{
+    int32_t first;
+    int32_t last;
+    /* The ellipse's half-axes, and how far the walk is from its middle. */
+    int32_t across;
+    int32_t down;
+    int32_t x;
+    int32_t y;
+    /* How far outside of the curve that is (gfx_corner_next). */
+    int64_t outside;
+} GfxCorner;
+
+/**
+ * @brief Start above the first row of a box
+ *
+ * @param width The box's own, GFX_CORNER_MAX_EXTENT at most, as @p height
+ * @param corner_width The width of the ellipse whose quarters the corners
+ *                     are, no wider than the box: the box's own for an
+ *                     ellipse, none for square corners
+ */
+void gfx_corner_begin(GfxCorner *corner, int32_t width, int32_t height, int32_t corner_width,
+                      int32_t corner_height);
+
+/**
+ * @brief Go down one row, no further than the box's middle
+ */
+void gfx_corner_next(GfxCorner *corner);
 
 #ifdef __cplusplus
 }

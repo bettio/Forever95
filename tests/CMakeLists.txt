@@ -71,7 +71,7 @@ set(FOREVER95_SCENE_BROWSE_BOX_SHA256 "6b4438710fb486f347121a00e2092cce5d401dae8
 set(FOREVER95_SCENE_GRIP_SHA256 "f5397a537b0d4b252a9e2ed7ffb49e1720aaeb9492fbc2d454e31536d29db8c0")
 set(FOREVER95_SCENE_GDI_G01LINE_SHA256 "b801cdcb5c665e85bda81da101a087931cc9af3f581f584adc2c7fb5cb8eca64")
 set(FOREVER95_SCENE_GDI_G02RECT_SHA256 "251ddaee65904523d579b16bac73d4cca327e43d735004e767108d0ce0b44726")
-set(FOREVER95_SCENE_GDI_G03ELPS_SHA256 "fe5f2c7534927dad4c4c16ae9760f8543716ee72e9577a0f2fd2abe46fe5857d")
+set(FOREVER95_SCENE_GDI_G03ELPS_SHA256 "40fcbf30d89434e4be21b94bc8d524bec2cacaceb1730fc874bede935272a2c6")
 set(FOREVER95_SCENE_GDI_G04TEXT_SHA256 "bf5e7d9d77b2ab522f32e40da8deb1f1162d22489e9acc78d4d69c6a96cea193")
 set(FOREVER95_SCENE_GDI_G05PEN_SHA256 "8633420d827a5a06bd76f2a57ace865fe77ce430729fd916b9348955984354a8")
 set(FOREVER95_SCENE_GDI_G06BRSH_SHA256 "0a23391cfa20398ec19ee22e528dd3042819ff1c19823e00609ee8f185261e4c")
@@ -13215,13 +13215,11 @@ if(FOREVER95_GUI)
         TOGGLED 0041 - 00BA -
         TIMEOUT 20)
     # The probe's own drawing read back with GetPixel: every figure's pixels
-    # and every object call's answer, held line for line. The figures whose
-    # pixels are PROVISIONAL (ADR-092) are left out on both sides: a wide
-    # diagonal and the ellipses the fit draws a pixel narrower on a few rows.
-    # In the committed tree, so is the one row of its "Ag" where the System
+    # and every object call's answer, held line for line. The wide diagonal,
+    # whose pixels are PROVISIONAL (ADR-092), is left out on both sides. In
+    # the committed tree, so is the one row of its "Ag" where the System
     # font's A, Wine's, is a pixel wider on each side than Windows 95's.
-    set(q14gdi_skip "\\|mouse\\|"
-        "\\|px\\|fig=(w3_d|e_18x8|e_8x18|e_20|e_w2|e_w3|g03_ellipse)\\|")
+    set(q14gdi_skip "\\|mouse\\|" "\\|px\\|fig=w3_d\\|")
     if(NOT FOREVER95_WIN95_FONTS)
         list(APPEND q14gdi_skip "\\|px\\|fig=t_transp\\|y=9\\|")
     endif()
@@ -13683,9 +13681,7 @@ if(FOREVER95_GUI)
     # - planes: a bitmap of four planes;
     # - section: a section over a file mapping (no CreateFileMappingA here);
     # - wdcbmp, syspal, big: a window DC's bitmap, the system palette, and
-    #   bitmaps of 2048x1024 and up, larger than this system makes;
-    # - shapes: RoundRect (absent);
-    # - the 6x7 ellipses, whose span fit is PROVISIONAL (ADR-092).
+    #   bitmaps of 2048x1024 and up, larger than this system makes.
     forever95_add_w95t_test(Q52BMP2
         "f4566fab582f62b2b57a38b5ba0cbfb686eaeede96e0008c1a961a712ec00a94"
         REPLACE "|bpp=24|comp=0x00000000|img=48|" "|bpp=32|comp=0x00000000|img=60|"
@@ -13693,8 +13689,6 @@ if(FOREVER95_GUI)
              "\\|(ddb|ddbget|ddbset)\\|" "\\|pxk?\\|f=(04|08|16|24)\\|"
              "\\|g32\\|" "\\|(plbits|plsel)\\|" "\\|px\\|f=planes\\|"
              "\\|(section|secview)\\|" "\\|(wdcbmp|syspal|big)\\|"
-             "\\|(shape|pxk?)\\|f=rrect_[hp]\\|"
-             "\\|ell\\|f=[mds]6x7\\|"
         ALSO_CPU 486)
 
     # Window classes by module (Q100WORD, run 12): a local class serves the
@@ -17016,9 +17010,9 @@ if(FOREVER95_GUI)
 
     # The G programs draw with pens and brushes and say only that their calls
     # returned; what they drew is each held to its own frame (ADR-092), drawn
-    # into a memfb and on the 486. G01LINE's cross and G05PEN's wide line are
-    # Windows 95's pixels, measured by Q14GDI; the others are built from the
-    # rules Q14GDI measured.
+    # into a memfb and on the 486. G01LINE's cross, G03ELPS's ellipse and
+    # G05PEN's wide line are Windows 95's pixels, measured by Q14GDI; the
+    # others are built from the rules Q14GDI measured.
     set(gdi_programs
         G01LINE "6f17b4d665d85f9da2c2c37a28184a586e7e826c59c9ad989987bb58fc535f1a"
         G02RECT "34d7b7aa5109d5b27380457f7216e5a3cc677fd9cabec9392cff66e7c00557e6"

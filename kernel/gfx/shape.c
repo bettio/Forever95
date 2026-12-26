@@ -227,10 +227,16 @@ static GfxRect normalised(GfxRect rect)
                     max_i32(rect.left, rect.right), max_i32(rect.top, rect.bottom));
 }
 
-static bool drawable(GfxRect rect)
+/* From one side of a box to the other, which may be further than an int says. */
+static uint32_t extent_of(int32_t from, int32_t to)
 {
-    return rect.right - rect.left <= GFX_SHAPE_MAX_EXTENT &&
-           rect.bottom - rect.top <= GFX_SHAPE_MAX_EXTENT;
+    return (uint32_t) to - (uint32_t) from;
+}
+
+static bool drawable(GfxRect box)
+{
+    return extent_of(box.left, box.right) <= GFX_SHAPE_MAX_EXTENT &&
+           extent_of(box.top, box.bottom) <= GFX_SHAPE_MAX_EXTENT;
 }
 
 void gfx_draw_rectangle(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
@@ -249,7 +255,8 @@ void gfx_draw_rectangle(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
     }
 
     /* A one-pixel box has no outline to draw and no inside (r_1). */
-    if (style->pen_width == 1 && (box.right - box.left < 2 || box.bottom - box.top < 2)) {
+    if (style->pen_width == 1 &&
+        (extent_of(box.left, box.right) < 2 || extent_of(box.top, box.bottom) < 2)) {
         return;
     }
 
@@ -281,60 +288,80 @@ void gfx_draw_rectangle(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
 }
 
 /*
- * Whether a half-width of `reach` (in half pixels) is within `slack`
- * eighths of a pixel of the ellipse at height `offset` (in half pixels), for
- * half-axes of width_span / 2 and height_span / 2 pixels:
- *     reach <= width_span * sqrt(height_span^2 - offset^2) / height_span + slack / 4
- * squared, in integers.
+ * This midpoint walk draws every ellipse, round corner and elliptic region
+ * that Windows 95 was seen to draw (Q14GDI, Q36RGN, Q66GDI, Q100GSHP,
+ * Q119MDR; ADR-812). Where the curve is the flatter way it goes on by a
+ * column, below that by a row, and the point half-way between the next two
+ * pixels says which of them is nearer.
+ *
+ * One term is not the textbook's. outside is four times
+ *     down^2 x^2 + across^2 y^2 - across^2 down^2,
+ * and the half pixel's own square would add across^2 to it in the flatter
+ * part and down^2 below. With across * down in both, where outside starts
+ * here, the pictures are Windows 95's. PROVISIONAL: the smaller of the two
+ * squares, in its place, draws every measured shape too.
  */
-static bool within(int32_t reach, int32_t slack, int32_t width_span, int32_t height_span,
-                   int32_t offset)
+static void corner_step(GfxCorner *corner)
 {
-    int32_t excess = 4 * reach - slack;
+    int32_t across_squared = corner->across * corner->across;
+    int32_t down_squared = corner->down * corner->down;
+    int64_t to_side = 4 * (int64_t) down_squared * (2 * corner->x + 1);
+    int64_t to_middle = 4 * (int64_t) across_squared * (2 * corner->y - 1);
+    bool side = true;
+    bool down = true;
 
-    if (excess <= 0) {
-        return true;
+    if ((int64_t) across_squared * corner->y > (int64_t) down_squared * (corner->x + 1)) {
+        down = corner->outside + to_side - 4 * (int64_t) across_squared * corner->y >= 0;
+    } else {
+        side = corner->outside - to_middle + 4 * (int64_t) down_squared * corner->x < 0;
     }
 
-    uint64_t lhs =
-        (uint64_t) excess * (uint64_t) excess * (uint64_t) height_span * (uint64_t) height_span;
-    uint64_t rhs =
-        16U * (uint64_t) width_span * (uint64_t) width_span *
-        ((uint64_t) height_span * (uint64_t) height_span - (uint64_t) offset * (uint64_t) offset);
-
-    return lhs <= rhs;
+    if (side) {
+        corner->outside += to_side;
+        corner->x++;
+    }
+    if (down) {
+        corner->outside -= to_middle;
+        corner->y--;
+    }
 }
 
-/*
- * PROVISIONAL (ADR-092): the fit closest to Q14GDI's ellipses. A row reaches
- * as far as the curve does half a row nearer the middle, plus an eighth, or
- * as far as the curve through the row itself rounds to, whichever is wider.
- * It matches every measured circle up to 11 pixels; 18x8, 8x18, 20x20 and
- * G03ELPS's 232x133 come out a pixel narrower on a few rows.
- */
-int32_t gfx_ellipse_inset(int32_t width, int32_t height, int32_t row)
+void gfx_corner_begin(GfxCorner *corner, int32_t width, int32_t height, int32_t corner_width,
+                      int32_t corner_height)
 {
-    int32_t width_span = width - 1;
-    int32_t height_span = height - 1;
-    int32_t offset = abs_i32(2 * row - height_span);
-    int32_t inner = offset > 0 ? offset - 1 : 0;
-    int32_t low = 0;
-    int32_t high = width_span / 2;
-
-    /* The smallest inset whose half-width still reaches the curve. */
-    while (low < high) {
-        int32_t middle = low + (high - low) / 2;
-        int32_t reach = width_span - 2 * middle;
-
-        if (within(reach, 1, width_span, height_span, inner) ||
-            within(reach, 4, width_span, height_span, offset)) {
-            high = middle;
-        } else {
-            low = middle + 1;
-        }
+    corner->across = min_i32(corner_width, width - 1) / 2;
+    corner->down = min_i32(corner_height, height - 1) / 2;
+    corner->x = 0;
+    corner->y = corner->down;
+    corner->outside = (int64_t) corner->across * corner->down;
+    if (corner->across <= 0 || corner->down <= 0) {
+        corner->y = -1;
     }
 
-    return low;
+    /* The row above the first would start past the middle, so that the first is all outline. */
+    corner->first = (width - 1) / 2 + 1;
+    corner->last = corner->first;
+}
+
+void gfx_corner_next(GfxCorner *corner)
+{
+    int32_t above = corner->first;
+    int32_t row = corner->y;
+
+    corner->first = 0;
+    if (row >= 0) {
+        int32_t reach = corner->x;
+
+        while (row > 0 && corner->y == row) {
+            reach = corner->x;
+            corner_step(corner);
+        }
+        if (row == 0) {
+            corner->y = -1;
+        }
+        corner->first = corner->across - reach;
+    }
+    corner->last = max_i32(above - 1, corner->first);
 }
 
 typedef struct Span
@@ -343,61 +370,131 @@ typedef struct Span
     int32_t right;
 } Span;
 
-/*
- * A row of a box whose corners are an ellipse of corner_width by
- * corner_height cut in four, its halves at the box's top and bottom: the
- * ellipse's own row there, the whole width between. An ellipse is the box
- * whose corner is the box itself.
- */
-static Span rounded_row(GfxRect box, int32_t corner_width, int32_t corner_height, int32_t row)
+/* The pen's part of one row of a shape: what @p inside leaves of @p whole. */
+static void pen_row(GfxSurface *surface, const GfxRect *clip, int32_t y, Span whole, Span inside,
+                    const GfxShapeStyle *style)
 {
-    int32_t height = box.bottom - box.top;
-    int32_t inset = 0;
-
-    if (corner_width >= 2 && corner_height >= 2) {
-        if (row < corner_height / 2) {
-            inset = gfx_ellipse_inset(corner_width, corner_height, row);
-        } else if (row >= height - (corner_height - corner_height / 2)) {
-            inset = gfx_ellipse_inset(corner_width, corner_height, row - (height - corner_height));
-        }
+    if (inside.left > inside.right) {
+        put_run(surface, clip, whole.left, whole.right, y, style->pen, style->mix);
+        return;
     }
 
-    Span span = {box.left + inset, box.right - 1 - inset};
+    put_run(surface, clip, whole.left, inside.left - 1, y, style->pen, style->mix);
+    put_run(surface, clip, inside.right + 1, whole.right, y, style->pen, style->mix);
+}
+
+/* The outline a one-pixel pen draws (e_10, o_8). */
+static void draw_outline(GfxSurface *surface, const GfxRect *clip, GfxRect box,
+                         int32_t corner_width, int32_t corner_height, const GfxShapeStyle *style)
+{
+    int32_t height = box.bottom - box.top;
+    GfxCorner corner;
+
+    gfx_corner_begin(&corner, box.right - box.left, height, corner_width, corner_height);
+    for (int32_t row = 0; 2 * row < height; row++) {
+        gfx_corner_next(&corner);
+
+        Span whole = {box.left + corner.first, box.right - 1 - corner.first};
+        Span inside = {box.left + corner.last + 1, box.right - 2 - corner.last};
+        int32_t mirror = height - 1 - row;
+
+        pen_row(surface, clip, box.top + row, whole, inside, style);
+        if (mirror != row) {
+            pen_row(surface, clip, box.top + mirror, whole, inside, style);
+        }
+    }
+}
+
+static void band_row(GfxSurface *surface, const GfxRect *clip, int32_t y, Span whole, Span inside,
+                     const GfxShapeStyle *style)
+{
+    if (style->has_brush) {
+        brush_run(surface, clip, inside.left, inside.right, y, style);
+    }
+    pen_row(surface, clip, y, whole, inside, style);
+}
+
+/* A row of a shape with no outline (GfxCorner), @p inset columns in on both sides. */
+static Span inset_span(GfxRect box, int32_t inset)
+{
+    Span span = {box.left + inset, box.right - 2 - inset};
 
     return span;
 }
 
-typedef struct Rows
+/*
+ * A pen of @p width draws a band between two shapes with no outline, whose
+ * boxes and corners are its width apart, and the brush fills the inner one
+ * (Q14GDI e_w2 and e_w3, Q100GSHP w3_8). A pen of no width leaves all to the
+ * brush (e_fill).
+ */
+static void draw_band(GfxSurface *surface, const GfxRect *clip, GfxRect box, int32_t width,
+                      int32_t corner_width, int32_t corner_height, const GfxShapeStyle *style)
 {
-    int32_t first;
-    /* One past the last. */
-    int32_t end;
-} Rows;
+    int32_t before = width / 2;
+    int32_t after = (width + 1) / 2;
+    GfxRect outer =
+        gfx_rect(box.left - before, box.top - before, box.right + after, box.bottom + after);
+    GfxRect inner =
+        gfx_rect(box.left + after, box.top + after, box.right - before, box.bottom - before);
+    int32_t last = outer.bottom - outer.top - 1;
+    GfxCorner around;
+    GfxCorner within;
 
-/* The rows of a box that a pen this wide can show in the clip: the others may be thousands. */
-static Rows rows_in_sight(const GfxSurface *surface, const GfxRect *clip, GfxRect box,
-                          uint32_t pen_width)
-{
-    GfxRect area = gfx_surface_bounds(surface);
-    int32_t reach = (int32_t) pen_width;
+    gfx_corner_begin(&around, outer.right - outer.left, last + 1, corner_width + width,
+                     corner_height + width);
+    gfx_corner_begin(&within, inner.right - inner.left, inner.bottom - inner.top,
+                     corner_width - width, corner_height - width);
 
-    if (clip != NULL) {
-        area = gfx_rect_intersect(area, *clip);
+    for (int32_t row = 0; 2 * row <= last; row++) {
+        Span none = {0, -1};
+        Span upper = none;
+        Span lower = none;
+
+        gfx_corner_next(&around);
+        if (row >= width) {
+            gfx_corner_next(&within);
+            upper = inset_span(inner, within.first);
+        }
+        if (row > width) {
+            lower = inset_span(inner, within.last);
+        }
+
+        /* The middle row, where there is one, is the lower half's. */
+        if (2 * row < last) {
+            band_row(surface, clip, outer.top + row, inset_span(outer, around.first), upper, style);
+        }
+        if (row > 0) {
+            band_row(surface, clip, outer.top + last - row, inset_span(outer, around.last), lower,
+                     style);
+        }
     }
-
-    Rows rows = {max_i32(0, area.top - reach - box.top),
-                 min_i32(box.bottom - box.top, area.bottom + reach - box.top)};
-
-    return rows;
 }
 
 static void draw_rounded(GfxSurface *surface, const GfxRect *clip, GfxRect box,
-                         int32_t corner_width, int32_t corner_height, const GfxShapeStyle *style);
-
-/* A row of an ellipse: the box whose corner is the box itself. */
-static Span ellipse_row(GfxRect box, int32_t row)
+                         int32_t corner_width, int32_t corner_height, const GfxShapeStyle *style)
 {
-    return rounded_row(box, box.right - box.left, box.bottom - box.top, row);
+    /* A box under 2 by 2 draws nothing (e_1). */
+    if (box.right - box.left < 2 || box.bottom - box.top < 2) {
+        return;
+    }
+
+    if (style->pen_width != 1) {
+        int32_t width = style->pen_width < GFX_SHAPE_MAX_EXTENT ? (int32_t) style->pen_width
+                                                                : GFX_SHAPE_MAX_EXTENT;
+
+        draw_band(surface, clip, box, width, corner_width, corner_height, style);
+        return;
+    }
+
+    /*
+     * The outline goes over what the brush fills without a pen, so that a mix
+     * takes the pixels under both of them twice (Q100GDI xell and nell).
+     */
+    if (style->has_brush) {
+        draw_band(surface, clip, box, 0, corner_width, corner_height, style);
+    }
+    draw_outline(surface, clip, box, corner_width, corner_height, style);
 }
 
 void gfx_draw_ellipse(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
@@ -405,88 +502,32 @@ void gfx_draw_ellipse(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
 {
     GfxRect box = normalised(rect);
 
-    draw_rounded(surface, clip, box, box.right - box.left, box.bottom - box.top, style);
+    if (drawable(box)) {
+        draw_rounded(surface, clip, box, box.right - box.left, box.bottom - box.top, style);
+    }
 }
 
-/*
- * PROVISIONAL (ADR-250): the ellipse's rules with the corner ellipse in
- * place of the whole box, which is no wider or taller than the box; one
- * RoundRect of Q52BMP2 (rrect_h) is the only one Windows 95 was seen to draw.
- */
+/* A corner's size, given with either sign, no larger than the side it is on. */
+static int32_t corner_on(int32_t corner, int32_t side)
+{
+    uint32_t size = corner < 0 ? 0U - (uint32_t) corner : (uint32_t) corner;
+
+    return size < (uint32_t) side ? (int32_t) size : side;
+}
+
 void gfx_draw_round_rect(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
                          int32_t corner_width, int32_t corner_height, const GfxShapeStyle *style)
 {
+    if (corner_width == 0 || corner_height == 0) {
+        gfx_draw_rectangle(surface, clip, rect, style);
+        return;
+    }
+
     GfxRect box = normalised(rect);
-    int32_t width = box.right - box.left;
-    int32_t height = box.bottom - box.top;
 
-    corner_width = abs_i32(corner_width);
-    corner_height = abs_i32(corner_height);
-    draw_rounded(surface, clip, box, corner_width < width ? corner_width : width,
-                 corner_height < height ? corner_height : height, style);
-}
-
-static void draw_rounded(GfxSurface *surface, const GfxRect *clip, GfxRect box,
-                         int32_t corner_width, int32_t corner_height, const GfxShapeStyle *style)
-{
-    int32_t height = box.bottom - box.top;
-
-    /* A box under 2 by 2 draws nothing (e_1). */
-    if (!drawable(box) || box.right - box.left < 2 || height < 2) {
-        return;
-    }
-
-    Rows rows = rows_in_sight(surface, clip, box, style->pen_width);
-
-    /* Without a pen the brush fills the rows but the last, each one short (e_fill). */
-    if (style->pen_width == 0) {
-        if (style->has_brush) {
-            for (int32_t row = rows.first; row < min_i32(rows.end, height - 1); row++) {
-                Span span = rounded_row(box, corner_width, corner_height, row);
-
-                brush_run(surface, clip, span.left, span.right - 1, box.top + row, style);
-            }
-        }
-        return;
-    }
-
-    /*
-     * The outline is every pixel of the rows' spans with a neighbour outside
-     * them, above, below or beside; the brush has the rest (e_10, e_gray).
-     */
-    for (int32_t row = rows.first; row < rows.end; row++) {
-        Span span = rounded_row(box, corner_width, corner_height, row);
-        int32_t y = box.top + row;
-        int32_t inside_left = span.right + 1;
-        int32_t inside_right = span.right;
-
-        if (row > 0 && row < height - 1) {
-            Span above = rounded_row(box, corner_width, corner_height, row - 1);
-            Span below = rounded_row(box, corner_width, corner_height, row + 1);
-
-            inside_left = max_i32(span.left + 1, max_i32(above.left, below.left));
-            inside_right = min_i32(span.right - 1, min_i32(above.right, below.right));
-        }
-
-        if (inside_left > inside_right) {
-            inside_left = span.right + 1;
-            inside_right = span.right;
-        } else if (style->has_brush) {
-            brush_run(surface, clip, inside_left, inside_right, y, style);
-        }
-
-        for (int32_t x = span.left; x <= span.right; x++) {
-            if (x >= inside_left && x <= inside_right) {
-                x = inside_right;
-                continue;
-            }
-            if (style->pen_width == 1) {
-                put_run(surface, clip, x, x, y, style->pen, style->mix);
-            } else {
-                /* PROVISIONAL: a wide pen is swept along the one-pixel outline. */
-                pen_square(surface, clip, x, y, style->pen_width, style->pen, style->mix);
-            }
-        }
+    if (drawable(box)) {
+        draw_rounded(surface, clip, box, corner_on(corner_width, box.right - box.left),
+                     corner_on(corner_height, box.bottom - box.top), style);
     }
 }
 
@@ -676,87 +717,145 @@ void gfx_draw_polygon(GfxSurface *surface, const GfxRect *clip, const GfxPoint *
     }
 }
 
-/* Twice a point's place from the box's centre, upwards positive, as the radials are measured. */
-static GfxPoint from_centre(GfxRect box, int32_t x, int32_t y)
+/*
+ * Where a pixel of an ellipse's outline stands, counted counterclockwise
+ * from the right: its quarter, then the rows from the box's top or bottom
+ * and the columns from its middle, backwards in the two quarters that are
+ * walked from the side. One on the box's middle column is the right half's,
+ * one on its middle row the upper half's (PROVISIONAL: no arc was seen to
+ * end there).
+ */
+#define PLACE_COLUMN_BITS 15U
+#define PLACE_QUARTER_BITS 29U
+#define PLACE_MASK ((4U << PLACE_QUARTER_BITS) - 1U)
+
+static uint32_t outline_place(bool right, bool upper, int32_t row, int32_t column)
 {
-    GfxPoint vector = {2 * x - (box.left + box.right - 1), (box.top + box.bottom - 1) - 2 * y};
+    uint32_t quarter_mask = (1U << PLACE_QUARTER_BITS) - 1U;
+    uint32_t quarter = upper ? (right ? 0U : 1U) : (right ? 3U : 2U);
+    uint32_t along = ((uint32_t) row << PLACE_COLUMN_BITS) +
+                     ((1U << PLACE_COLUMN_BITS) - 1U - (uint32_t) column);
 
-    return vector;
-}
-
-static int64_t cross(GfxPoint a, GfxPoint b)
-{
-    return (int64_t) a.x * b.y - (int64_t) a.y * b.x;
-}
-
-static int64_t dot(GfxPoint a, GfxPoint b)
-{
-    return (int64_t) a.x * b.x + (int64_t) a.y * b.y;
-}
-
-/* Whether a vector lies from the start radial counterclockwise up to, not on, the end radial. */
-static bool in_sweep(GfxPoint start, GfxPoint end, GfxPoint vector)
-{
-    int64_t turn = cross(start, end);
-    int64_t from_start = cross(start, vector);
-    int64_t to_end = cross(vector, end);
-    bool on_start = from_start == 0 && dot(start, vector) > 0;
-
-    if (turn == 0 && dot(start, end) > 0) {
-        return true;
-    }
-    if (turn > 0) {
-        return (from_start > 0 || on_start) && to_end > 0;
-    }
-    if (turn < 0) {
-        return !(cross(end, vector) >= 0 && cross(vector, start) > 0) || on_start;
+    if (right == upper) {
+        along = quarter_mask - along;
     }
 
-    return from_start > 0 || on_start;
+    return quarter << PLACE_QUARTER_BITS | along;
+}
+
+/*
+ * The pixel of an ellipse's outline that a radial meets: in the first row
+ * from the top or the bottom whose end the radial does not pass outside of,
+ * the pixel nearest to the radial. A radial that is the flatter way counts
+ * half a row nearer to the middle. PROVISIONAL (ADR-812): it holds every
+ * radial through a pixel of the outline, as Visual Basic's are, and all
+ * but three of the 31 measured ones, which are a pixel off; no rule that
+ * holds those three too has been found.
+ */
+static uint32_t radial_place(GfxRect box, GfxPoint point)
+{
+    int32_t width_span = box.right - box.left - 1;
+    int32_t height_span = box.bottom - box.top - 1;
+    /* From here on everything is twice its size: the centre may be between two pixels. */
+    int64_t dx = 2 * (int64_t) point.x - ((int64_t) box.left + box.right - 1);
+    int64_t dy = 2 * (int64_t) point.y - ((int64_t) box.top + box.bottom - 1);
+    bool right = dx >= 0;
+    bool upper = dy <= 0;
+    GfxCorner corner;
+    int32_t row = 0;
+
+    dx = right ? dx : -dx;
+    dy = upper ? -dy : dy;
+
+    int32_t slack = dy * width_span <= dx * height_span ? 1 : 0;
+
+    gfx_corner_begin(&corner, width_span + 1, height_span + 1, width_span + 1, height_span + 1);
+    gfx_corner_next(&corner);
+    /* It stops at the box's middle, if not before: there the outline is at the box's side. */
+    while ((width_span - 2 * corner.first) * dy < (height_span - 2 * row - slack) * dx) {
+        gfx_corner_next(&corner);
+        row++;
+    }
+
+    int32_t column = corner.first;
+
+    while (column < corner.last &&
+           (width_span - 2 * column - 1) * dy > (height_span - 2 * row) * dx) {
+        column++;
+    }
+
+    return outline_place(right, upper, row, column);
+}
+
+typedef struct Arc
+{
+    uint32_t start;
+    /* How many places on from the start the arc ends. */
+    uint32_t length;
+} Arc;
+
+static bool on_arc(const Arc *arc, uint32_t place)
+{
+    return ((place - arc->start) & PLACE_MASK) < arc->length;
+}
+
+/* A pixel of the outline and its mirrors, each drawn if the arc has it. */
+static void draw_arc_pixels(GfxSurface *surface, const GfxRect *clip, GfxRect box, const Arc *arc,
+                            int32_t row, int32_t column, const GfxShapeStyle *style)
+{
+    bool middle_column = box.left + column == box.right - 1 - column;
+    bool middle_row = box.top + row == box.bottom - 1 - row;
+
+    for (uint32_t mirror = 0; mirror < 4U; mirror++) {
+        bool right = (mirror & 1U) != 0;
+        bool upper = (mirror & 2U) != 0;
+
+        if ((middle_column && !right) || (middle_row && !upper) ||
+            !on_arc(arc, outline_place(right, upper, row, column))) {
+            continue;
+        }
+
+        int32_t x = right ? box.right - 1 - column : box.left + column;
+        int32_t y = upper ? box.top + row : box.bottom - 1 - row;
+
+        if (style->pen_width == 1) {
+            put_run(surface, clip, x, x, y, style->pen, style->mix);
+        } else {
+            /* PROVISIONAL: a wide pen is swept along the one-pixel outline. */
+            pen_square(surface, clip, x, y, style->pen_width, style->pen, style->mix);
+        }
+    }
 }
 
 void gfx_draw_arc(GfxSurface *surface, const GfxRect *clip, GfxRect rect, GfxPoint start,
                   GfxPoint end, const GfxShapeStyle *style)
 {
     GfxRect box = normalised(rect);
-    int32_t height = box.bottom - box.top;
 
-    if (!drawable(box) || box.right - box.left < 2 || height < 2 || style->pen_width == 0) {
+    if (!drawable(box) || style->pen_width == 0) {
         return;
     }
 
-    GfxPoint from = from_centre(box, start.x, start.y);
-    GfxPoint to = from_centre(box, end.x, end.y);
-    Rows rows = rows_in_sight(surface, clip, box, style->pen_width);
+    int32_t width = box.right - box.left;
+    int32_t height = box.bottom - box.top;
 
-    /* The outline is gfx_draw_ellipse's, every pixel of a row's span with a neighbour outside. */
-    for (int32_t row = rows.first; row < rows.end; row++) {
-        Span span = ellipse_row(box, row);
-        int32_t y = box.top + row;
-        int32_t inside_left = span.right + 1;
-        int32_t inside_right = span.right;
+    if (width < 2 || height < 2) {
+        return;
+    }
 
-        if (row > 0 && row < height - 1) {
-            Span above = ellipse_row(box, row - 1);
-            Span below = ellipse_row(box, row + 1);
+    Arc arc = {radial_place(box, start), PLACE_MASK + 1U};
+    uint32_t stop = radial_place(box, end);
+    GfxCorner corner;
 
-            inside_left = max_i32(span.left + 1, max_i32(above.left, below.left));
-            inside_right = min_i32(span.right - 1, min_i32(above.right, below.right));
-        }
+    if (stop != arc.start) {
+        arc.length = (stop - arc.start) & PLACE_MASK;
+    }
 
-        for (int32_t x = span.left; x <= span.right; x++) {
-            if (x >= inside_left && x <= inside_right) {
-                x = inside_right;
-                continue;
-            }
-            if (!in_sweep(from, to, from_centre(box, x, y))) {
-                continue;
-            }
-            if (style->pen_width == 1) {
-                put_run(surface, clip, x, x, y, style->pen, style->mix);
-            } else {
-                pen_square(surface, clip, x, y, style->pen_width, style->pen, style->mix);
-            }
+    gfx_corner_begin(&corner, width, height, width, height);
+    for (int32_t row = 0; 2 * row < height; row++) {
+        gfx_corner_next(&corner);
+        for (int32_t column = corner.first; column <= corner.last; column++) {
+            draw_arc_pixels(surface, clip, box, &arc, row, column, style);
         }
     }
 }

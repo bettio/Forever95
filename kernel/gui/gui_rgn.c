@@ -1,13 +1,7 @@
 /*
  * Copyright 2026 Davide Bettio <davide@uninstall.it>
- * Copyright 1993, 1994, 1995 Alexandre Julliard (functions marked "From Wine")
- * Copyright 1998 Huw Davies (functions marked "From Wine")
- * Copyright 1999 Alex Korobka (functions marked "From Wine")
  *
- * SPDX-License-Identifier: LGPL-2.1-or-later
- *
- * Everything except the functions marked "From Wine" may also be used under
- * Apache-2.0.
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
  */
 
 #include "gui_rgn.h"
@@ -15,6 +9,7 @@
 #include <stddef.h>
 
 #include "libk.h"
+#include "shape.h"
 
 /*
  * Bands are written one after another; once one is complete, it is folded
@@ -129,11 +124,6 @@ void gui_rgn_init(GuiRgn *rgn, RECT *storage, uint32_t capacity)
     update_box(rgn);
 }
 
-static int32_t min_i32(int32_t a, int32_t b)
-{
-    return a < b ? a : b;
-}
-
 static RECT normalized(RECT rect)
 {
     RECT result = rect;
@@ -170,111 +160,71 @@ bool gui_rgn_set_rect(GuiRgn *rgn, RECT rect)
 uint32_t gui_rgn_ellipse_rows(RECT box)
 {
     RECT shape = normalized(box);
-    int32_t height = shape.bottom - shape.top - 1;
+    uint32_t height = (uint32_t) shape.bottom - (uint32_t) shape.top;
 
-    return height > 0 ? (uint32_t) height : 1U;
+    /* One too tall is not made. */
+    return height > 1U && height <= GFX_CORNER_MAX_EXTENT ? height - 1U : 1U;
+}
+
+/* One row of a shape in @p box, @p inset columns in from both its sides. */
+static void put_row(Builder *builder, const RECT *box, int32_t inset, int32_t row)
+{
+    int32_t left = box->left + inset;
+    int32_t right = box->right - 1 - inset;
+
+    if (left < right) {
+        put(builder, left, box->top + row, right, box->top + row + 1);
+        finish_band(builder);
+    }
 }
 
 /*
- * A box whose corners are the quarters of an ellipse; an ellipse is the box
- * whose corners take all of it.
+ * The rows a brush without a pen fills of the same box (Q36RGN's three
+ * ellipses, 104 rows; PROVISIONAL for corners smaller than the box, whose
+ * fills Q100GSHP has and whose regions no probe has, and for a corner or a
+ * box too small for a curve, which makes a rectangle).
  *
- * Each row's inset from the box's left and from its right (Q36RGN's three
- * ellipses, 9x7, 30x20 and 120x80, 104 rows). The upper half is the ellipse
- * Wine draws, after Alois Zingl's algorithm, for the middle row down and
- * then mirrored. Each row of the lower half reaches a pixel further out on
- * both sides than the row the same distance from the top, but never past
- * the row above that one. PROVISIONAL: why Windows 95's lower half is wider
- * is not known; the rule holds every measured row. A box under 3 pixels in
- * either direction is a rectangle, as Wine makes it (unmeasured). PROVISIONAL
- * too: corners smaller than the box, whose straight sides go with the
- * ellipse's middle row, and corners given less than nothing, which leave the
- * box square.
- *
- * The rows are worked out in the region's own storage: the computed half's
- * insets in the lower rows' left, then every row's final inset in its right,
- * and only then the rectangles, written over them in order.
+ * The lower half's insets come with the upper half's rows, from the bottom
+ * up. They wait in the region's own storage, each in the place of its row's
+ * rectangle, which no rectangle written before it reaches.
  */
-/* From Wine's NtGdiCreateRoundRectRgn (win32u/region.c), changed December 2026. */
 bool gui_rgn_set_round_rect(GuiRgn *rgn, RECT box, int32_t corner_width, int32_t corner_height)
 {
     RECT shape = normalized(box);
-    int32_t right = shape.right - 1;
-    int32_t bottom = shape.bottom - 1;
-    int32_t width = min_i32(corner_width, right - shape.left);
-    int32_t height = min_i32(corner_height, bottom - shape.top);
-
-    if (width < 2 || height < 2) {
-        RECT rect = {shape.left, shape.top, right, bottom};
-
-        return gui_rgn_set_rect(rgn, rect);
-    }
-    if ((uint32_t) height > rgn->capacity) {
-        rgn->count = 0;
-        update_box(rgn);
-        return false;
-    }
-
-    RECT *rows = rgn->rects;
-    int64_t a = width - 1;
-    int64_t b = height - 1;
-    int64_t odd = (height - 1) & 1;
-    int64_t a_step = 8 * a * a;
-    int64_t b_step = 8 * b * b;
-    int64_t dx = 4 * b * b * (1 - a);
-    int64_t dy = 4 * a * a * (1 + odd);
-    int64_t error = dx + dy + a * a * odd;
-    int32_t x = 0;
-    int32_t y = height / 2;
-    int32_t last = height - 1;
-
-    for (int32_t row = y; row <= last; row++) {
-        rows[row].left = 0;
-    }
-    while (x <= width / 2) {
-        int64_t twice = 2 * error;
-
-        if (twice >= dx) {
-            x++;
-            dx += b_step;
-            error += dx;
-        }
-        if (twice <= dy) {
-            y++;
-            dy += a_step;
-            error += dy;
-            if (y <= last) {
-                rows[y].left = x;
-            }
-        }
-    }
-
-    /* The symmetric inset of row k is the computed half's, k or its mirror. */
-    for (int32_t row = height / 2; row <= last; row++) {
-        int32_t from_bottom = last - row;
-        int32_t next = from_bottom + 1;
-        int32_t own = rows[row].left;
-        int32_t inner = rows[next > last - next ? next : last - next].left;
-
-        rows[row].right = own - 1 > inner ? own - 1 : inner;
-    }
-    for (int32_t row = 0; row < height / 2; row++) {
-        rows[row].right = rows[last - row].left;
-    }
-
+    int64_t width = (int64_t) shape.right - shape.left;
+    int64_t height = (int64_t) shape.bottom - shape.top;
+    GfxCorner corner;
     Builder builder;
 
     builder_init(&builder, rgn);
-    /* The straight sides between the corners go with the lower half's first row. */
-    int32_t straight = bottom - shape.top - height;
+    if (width > GFX_CORNER_MAX_EXTENT || height > GFX_CORNER_MAX_EXTENT) {
+        builder.full = true;
+        return builder_end(&builder);
+    }
+    if (corner_width < 2 || corner_height < 2 || width < 3 || height < 3) {
+        RECT rect = {shape.left, shape.top, shape.right - 1, shape.bottom - 1};
 
-    for (int32_t row = 0; row <= last; row++) {
-        int32_t inset = rows[row].right;
-        int32_t top = shape.top + row + (row > height / 2 ? straight : 0);
-        int32_t end = shape.top + row + 1 + (row >= height / 2 ? straight : 0);
+        return gui_rgn_set_rect(rgn, rect);
+    }
+    if ((uint32_t) height - 1U > rgn->capacity) {
+        builder.full = true;
+        return builder_end(&builder);
+    }
 
-        put(&builder, shape.left + inset, top, right - inset, end);
-        finish_band(&builder);
+    int32_t last = (int32_t) height - 1;
+
+    gfx_corner_begin(&corner, (int32_t) width, (int32_t) height, corner_width, corner_height);
+    for (int32_t row = 0; 2 * row <= last; row++) {
+        gfx_corner_next(&corner);
+        if (2 * row < last) {
+            put_row(&builder, &shape, corner.first, row);
+        }
+        if (row > 0) {
+            rgn->rects[last - row].left = corner.last;
+        }
+    }
+    for (int32_t row = (last + 1) / 2; row < last; row++) {
+        put_row(&builder, &shape, rgn->rects[row].left, row);
     }
 
     return builder_end(&builder);
@@ -282,9 +232,8 @@ bool gui_rgn_set_round_rect(GuiRgn *rgn, RECT box, int32_t corner_width, int32_t
 
 bool gui_rgn_set_ellipse(GuiRgn *rgn, RECT box)
 {
-    RECT shape = normalized(box);
-
-    return gui_rgn_set_round_rect(rgn, shape, shape.right - shape.left, shape.bottom - shape.top);
+    /* Corners too large for their box are as large as it is. */
+    return gui_rgn_set_round_rect(rgn, box, GFX_CORNER_MAX_EXTENT, GFX_CORNER_MAX_EXTENT);
 }
 
 /* The index just past the band that starts at @p start. */

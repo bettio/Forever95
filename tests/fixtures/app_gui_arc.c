@@ -8,7 +8,8 @@
  * the API it calls.
  *
  * The GDI32 calls COMCTL32 imports that Q52BMP2 does not reach: Arc from
- * the right of a circle to its left, which draws its upper half; Polygon
+ * the right of a circle to its left, which draws its upper half and the one
+ * pixel below that it starts from, as Q66GDI's arc_q1 and arc_q2 do; Polygon
  * refusing too few points or points it cannot read; and SetObjectOwner,
  * TRUE for an object GDI knows. It reports what it found in its exit status
  * (ADR-029).
@@ -117,7 +118,7 @@ void mainCRTStartup(void)
             }
         }
     }
-    if (drawn == 1 && upper != 0 && lower == 0) {
+    if (drawn == 1 && upper != 0 && lower == 1 && GetPixel(dc, 49, 30) == BLACK) {
         checks |= APP_GUI_ARC_UPPER_HALF;
     }
 

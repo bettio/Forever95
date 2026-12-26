@@ -21,6 +21,7 @@
 #include <string.h>
 
 #include "gui_rgn.h"
+#include "shape.h"
 
 #define STRINGIFY_VALUE(x) #x
 #define STRINGIFY(x) STRINGIFY_VALUE(x)
@@ -393,6 +394,18 @@ static void test_rules(void)
                     gui_rgn_type(&small) == GUI_RGN_NULL);
     host_expect("an ellipse that does not fit is refused",
                 !gui_rgn_set_ellipse(&small, rect_of(0, 0, 9, 7)) && small.count == 0);
+    gui_rgn_init(&small, storage_more, 8);
+    host_expect("an ellipse with room for each of its rows",
+                gui_rgn_set_ellipse(&small, rect_of(0, 0, 14, 9)) && small.count <= 8 &&
+                    small.box.bottom == 8);
+    host_expect("  and one a row higher is refused",
+                !gui_rgn_set_ellipse(&small, rect_of(0, 0, 14, 10)) && small.count == 0);
+    gui_rgn_init(&small, one, 1);
+    host_expect("an ellipse too wide to follow is refused",
+                !gui_rgn_set_ellipse(&out, rect_of(0, 0, GFX_CORNER_MAX_EXTENT + 1, 9)) &&
+                    out.count == 0 &&
+                    gui_rgn_set_ellipse(&out, rect_of(0, 0, GFX_CORNER_MAX_EXTENT, 9)) &&
+                    out.box.right == GFX_CORNER_MAX_EXTENT - 1);
 
     /* An ellipse under 3 pixels either way is the box less its last row and column. */
     host_expect("a thin ellipse is a rectangle",
@@ -463,6 +476,39 @@ static void test_round_corners(void)
                     same_rect(round.rects[0], rect_of(3, 5, 80, 66)));
 }
 
+/* A region is what a brush without a pen fills of the same box, at every size. */
+static void test_brush_pixels(void)
+{
+    static uint32_t pixels[32 * 32];
+    static const int32_t corners[3][2] = {{100, 100}, {5, 9}, {12, 4}};
+    const GfxShapeStyle fill = {0, 0, true, GFX_RGB(0xFF, 0xFF, 0xFF), GFX_MIX_COPYPEN, NULL};
+    uint32_t unlike = 0;
+    GfxSurface surface;
+    GuiRgn rgn;
+
+    gfx_surface_init(&surface, pixels, 32, 32, 32 * GFX_BYTES_PER_PIXEL, gfx_format_xrgb8888());
+    gui_rgn_init(&rgn, storage_a, CAPACITY);
+    for (int32_t shape = 0; shape < 3 * 28 * 28; shape++) {
+        const int32_t *corner = corners[shape % 3];
+        int32_t right = 4 + shape / 3 % 28;
+        int32_t bottom = 4 + shape / 3 / 28;
+        bool same =
+            gui_rgn_set_round_rect(&rgn, rect_of(2, 1, right, bottom), corner[0], corner[1]);
+
+        memset(pixels, 0, sizeof(pixels));
+        gfx_draw_round_rect(&surface, NULL, gfx_rect(2, 1, right, bottom), corner[0], corner[1],
+                            &fill);
+        for (int32_t at = 0; at < 32 * 32; at++) {
+            bool filled =
+                gfx_surface_read(&surface, (uint32_t) (at % 32), (uint32_t) (at / 32)) != 0;
+
+            same = same && filled == gui_rgn_contains(&rgn, at % 32, at / 32);
+        }
+        unlike += same ? 0U : 1U;
+    }
+    host_expect_u32("regions unlike the brush's pixels", unlike, 0);
+}
+
 void test_gui_rgn(void)
 {
     host_expect("Q36RGN's trace is readable", load_trace());
@@ -473,6 +519,7 @@ void test_gui_rgn(void)
     test_creation();
     test_combinations();
     test_round_corners();
+    test_brush_pixels();
     test_self_and_tests();
     test_update_regions();
     test_window_region();

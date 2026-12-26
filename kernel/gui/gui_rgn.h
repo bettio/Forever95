@@ -84,8 +84,10 @@ bool gui_rgn_set_ellipse(GuiRgn *rgn, RECT box);
  *        of an ellipse of @p corner_width by @p corner_height at its corners
  *
  * The ellipse is no larger than the box, and needs gui_rgn_ellipse_rows.
+ * Corners under 2 pixels leave the box square.
  *
- * @return False when the rows do not fit, the region then empty
+ * @return False when the rows do not fit, or a side is longer than
+ *         GFX_CORNER_MAX_EXTENT, the region then empty
  */
 bool gui_rgn_set_round_rect(GuiRgn *rgn, RECT box, int32_t corner_width, int32_t corner_height);
 

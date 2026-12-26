@@ -17,18 +17,22 @@
  * Every figure Q14GDI drew on Windows 95 is drawn here and compared with
  * what the probe read back, pixel for pixel. The expected pixels come from
  * the trace itself, w95tests/REF/OSR2/RESULTS/AUTO/Q14GDI.TXT, so nothing is
- * copied out of it by hand. The figures are the probe's own table.
+ * copied out of it by hand. The figures are the probe's own table. Boxes with
+ * round corners are held to Q100GSHP's trace in the same way, arcs to
+ * Q66GDI's and Q119MDR's, and two ellipses drawn with a mix to Q100GDI's.
  */
 
 #define STRINGIFY_VALUE(x) #x
 #define STRINGIFY(x) STRINGIFY_VALUE(x)
-#define TRACE_PATH STRINGIFY(FOREVER95_W95T_RESULTS) "/Q14GDI.TXT"
+#define TRACE_PATH(probe) STRINGIFY(FOREVER95_W95T_RESULTS) "/" probe ".TXT"
 
 #define CELL 24
 #define CLIENT_WIDTH 312
 #define CLIENT_HEIGHT 213
 #define WHITE GFX_RGB(0xFF, 0xFF, 0xFF)
 #define BLACK GFX_RGB(0x00, 0x00, 0x00)
+#define MIX_NOT 6U
+#define MIX_XORPEN 7U
 
 typedef enum
 {
@@ -135,11 +139,12 @@ static const Figure figures[] = {
 
 /*
  * PROVISIONAL (ADR-092): not reproduced. Windows 95's wide diagonal is
- * wider, and the fitted ellipse is a pixel narrower on a few rows of these.
- * Text is drawn in another font.
+ * wider, and text is drawn in another font.
  */
 static const char *const provisional[] = {
-    "w3_d", "e_18x8", "e_8x18", "e_20", "e_w2", "e_w3", "t_opaque", "t_transp",
+    "w3_d",
+    "t_opaque",
+    "t_transp",
 };
 
 #define FIGURES (sizeof(figures) / sizeof(figures[0]))
@@ -151,26 +156,27 @@ static GfxSurface surface;
 
 static char *trace;
 
-static bool load_trace(void)
+static char *load_trace(const char *path)
 {
-    FILE *file = fopen(TRACE_PATH, "rb");
+    FILE *file = fopen(path, "rb");
 
     if (file == NULL) {
-        return false;
+        return NULL;
     }
 
     fseek(file, 0, SEEK_END);
     long size = ftell(file);
     fseek(file, 0, SEEK_SET);
-    trace = malloc((size_t) size + 1);
-    if (trace == NULL || fread(trace, 1, (size_t) size, file) != (size_t) size) {
-        fclose(file);
-        return false;
+    char *text = malloc((size_t) size + 1);
+    if (text != NULL && fread(text, 1, (size_t) size, file) == (size_t) size) {
+        text[size] = '\0';
+    } else {
+        free(text);
+        text = NULL;
     }
-    trace[size] = '\0';
     fclose(file);
 
-    return true;
+    return text;
 }
 
 static bool is_provisional(const char *name)
@@ -227,6 +233,93 @@ static bool expected_of(const char *name, int32_t width, int32_t height)
     }
 
     return found;
+}
+
+/*
+ * The rows of a picture in a later probe's trace, black on white: hex digits
+ * from the row's first pixel, or a dash for a row like the one above it.
+ */
+static bool bits_of(const char *text, const char *probe, const char *name, int32_t width,
+                    int32_t height)
+{
+    char prefix[64];
+    bool found = false;
+
+    for (int32_t index = 0; index < width * height; index++) {
+        expected[index] = WHITE;
+    }
+
+    snprintf(prefix, sizeof(prefix), "%s|b|f=%s|", probe, name);
+    for (const char *line = strstr(text, prefix); line != NULL; line = strstr(line + 1, prefix)) {
+        const char *cursor = line + strlen(prefix);
+        int32_t left = 0;
+
+        if (*cursor == 'x') {
+            left = (int32_t) strtol(cursor + 2, (char **) &cursor, 10);
+            cursor++;
+        }
+
+        int32_t y = (int32_t) strtol(cursor + 2, (char **) &cursor, 10);
+
+        found = true;
+        for (; *cursor == '|' && y < height; y++) {
+            GfxColor *row = &expected[y * width];
+
+            cursor = strchr(cursor, '=') + 1;
+            if (*cursor == '-') {
+                memcpy(row, row - width, (size_t) width * sizeof(*row));
+                cursor++;
+            }
+            for (int32_t x = left; isxdigit((unsigned char) *cursor); cursor++) {
+                char digit[2] = {*cursor, '\0'};
+                unsigned long bits = strtoul(digit, NULL, 16);
+
+                for (uint32_t bit = 0; bit < 4; bit++, x++) {
+                    if ((bits & (8U >> bit)) != 0 && x < width) {
+                        row[x] = BLACK;
+                    }
+                }
+            }
+        }
+    }
+
+    return found;
+}
+
+/*
+ * One of the pictures a trace of Q119MAP's has under a name, W a white pixel
+ * and K a black one: @p which counts them, one a mapping.
+ */
+static bool letters_of(const char *text, const char *name, uint32_t which, int32_t width,
+                       int32_t height)
+{
+    char prefix[64];
+    int32_t y = 0;
+
+    snprintf(prefix, sizeof(prefix), "Q119MDR|px|f=%s|y=0|", name);
+
+    const char *line = strstr(text, prefix);
+
+    for (; line != NULL && which > 0; which--) {
+        line = strstr(line + 1, prefix);
+    }
+
+    snprintf(prefix, sizeof(prefix), "Q119MDR|px|f=%s|", name);
+    for (; line != NULL && y < height; y++, line = strstr(line + 1, prefix)) {
+        const char *cursor = strstr(line, "|r0=");
+        int32_t x = 0;
+
+        for (cursor += 4; *cursor != '\r' && *cursor != '\n' && x < width; cursor++) {
+            if (*cursor == '|') {
+                cursor = strchr(cursor, '=');
+                continue;
+            }
+            expected[y * width + x] = *cursor == 'K' ? BLACK : WHITE;
+            x++;
+        }
+    }
+
+    return y == height;
 }
 
 static void clear(int32_t width, int32_t height)
@@ -328,11 +421,7 @@ static void test_cross(void)
                     rows_differing(CLIENT_WIDTH, CLIENT_HEIGHT), 0);
 }
 
-/*
- * G03ELPS's ellipse is PROVISIONAL: the fit makes 4 of its 133 spans a pixel
- * narrower, which changes the outline on 8 rows. The count is held so a
- * change to the fit shows either way.
- */
+/* G03ELPS's ellipse, 232 by 133 pixels. */
 static void test_large_ellipse(void)
 {
     GfxShapeStyle style = {1, BLACK, true, WHITE, GFX_MIX_COPYPEN};
@@ -343,7 +432,7 @@ static void test_large_ellipse(void)
     gfx_draw_ellipse(&surface, NULL, gfx_rect(40, 40, CLIENT_WIDTH - 40, CLIENT_HEIGHT - 40),
                      &style);
     host_expect_u32("G03ELPS's ellipse: rows unlike Windows 95's",
-                    rows_differing(CLIENT_WIDTH, CLIENT_HEIGHT), 8);
+                    rows_differing(CLIENT_WIDTH, CLIENT_HEIGHT), 0);
 }
 
 /* A clip is respected: the right half of a cross drawn with only the left allowed. */
@@ -390,6 +479,8 @@ static bool rows_are(int32_t width, int32_t first, int32_t end, GfxColor color)
 static void test_wide_box(void)
 {
     GfxShapeStyle style = {2, BLACK, false, WHITE, GFX_MIX_COPYPEN};
+    GfxShapeStyle filled = {1, BLACK, true, GFX_RGB(0xFF, 0x00, 0x00), GFX_MIX_COPYPEN};
+    GfxRect widest = gfx_rect(-2000000000, 4, 2000000000, 16);
 
     clear(CELL, CELL);
     gfx_draw_rectangle(&surface, NULL, gfx_rect(-20, 4, 4871, 16), &style);
@@ -402,53 +493,184 @@ static void test_wide_box(void)
     clear(CELL, CELL);
     gfx_draw_rectangle(&surface, NULL, gfx_rect(-1, -1, GFX_SHAPE_MAX_EXTENT - 1, 9), &style);
     host_expect("a box as wide as one may be too", rows_are(CELL, 7, 9, BLACK));
+
+    clear(CELL, CELL);
+    gfx_draw_ellipse(&surface, NULL, widest, &filled);
+    gfx_draw_round_rect(&surface, NULL, widest, 9, 9, &filled);
+    gfx_draw_arc(&surface, NULL, widest, (GfxPoint) {9, 0}, (GfxPoint) {0, 9}, &filled);
+    host_expect("one wider than an int says is no box for a curve", rows_are(CELL, 0, CELL, WHITE));
+    gfx_draw_rectangle(&surface, NULL, widest, &filled);
+    host_expect("  and has its edges and no fill", rows_are(CELL, 4, 5, BLACK) &&
+                                                       rows_are(CELL, 5, 15, WHITE) &&
+                                                       rows_are(CELL, 15, 16, BLACK));
 }
 
 /*
- * The largest circle's rows, held to the curve in arithmetic that has room
- * for it: each inset is the first whose half-width is on or inside the
- * curve, by either of the fit's two rules (gfx_ellipse_inset).
+ * Whether a row ends between where the curve crosses it and where it crosses
+ * the next one, give or take a pixel, in arithmetic of its own.
  */
-static bool on_the_curve(int32_t inset, int32_t span, int32_t row)
+static bool on_the_curve(const GfxCorner *corner, int32_t row)
 {
-    double offset = 2.0 * row - span;
-    double inner = offset < 0 ? -offset - 1.0 : offset - 1.0;
-    double reach = 4.0 * (span - 2 * inset);
-    double diameter = span;
+    if (corner->across == 0 || corner->down == 0) {
+        return corner->first == 0;
+    }
 
-    return (reach - 1.0) * (reach - 1.0) <= 16.0 * (diameter * diameter - inner * inner) ||
-           (reach - 4.0) * (reach - 4.0) <= 16.0 * (diameter * diameter - offset * offset);
+    double across = corner->across;
+    double down = corner->down;
+    double reach = across - corner->first;
+    double here = (down - row) / down;
+    double next = row < corner->down ? (down - row - 1.0) / down : 0.0;
+
+    return (reach + 1.0) * (reach + 1.0) >= across * across * (1.0 - here * here) &&
+           (reach < 1.0 || (reach - 1.0) * (reach - 1.0) <= across * across * (1.0 - next * next));
+}
+
+/* The corner of every ellipse, to the largest a wide pen makes: it widens down to the box's side.
+ */
+static void test_corners(void)
+{
+    static const int32_t large[] = {100, 4097, 32767, 65534, GFX_CORNER_MAX_EXTENT};
+    const int32_t small = 64;
+    const int32_t count = small + (int32_t) (sizeof(large) / sizeof(large[0]));
+    uint32_t off_curve = 0;
+    uint32_t narrowing = 0;
+    uint32_t short_of_side = 0;
+
+    for (int32_t across = 2; across < count; across++) {
+        for (int32_t down = 2; down < count; down++) {
+            int32_t width = across < small ? across : large[across - small];
+            int32_t height = down < small ? down : large[down - small];
+            int32_t before = width / 2;
+            GfxCorner corner;
+
+            gfx_corner_begin(&corner, width, height, width, height);
+            for (int32_t row = 0; 2 * row < height; row++) {
+                gfx_corner_next(&corner);
+                narrowing += corner.first < 0 || corner.first > before ||
+                                     corner.last < corner.first || corner.last > before
+                                 ? 1U
+                                 : 0U;
+                off_curve += row <= corner.down && !on_the_curve(&corner, row) ? 1U : 0U;
+                before = corner.first;
+            }
+            short_of_side += corner.first != 0 ? 1U : 0U;
+        }
+    }
+    host_expect_u32("rows of a corner off its curve", off_curve, 0);
+    host_expect_u32("rows of a corner narrower than the one above", narrowing, 0);
+    host_expect_u32("corners that end short of the box's side", short_of_side, 0);
+}
+
+/*
+ * An ellipse mixed into black with R2_XORPEN is the ellipse, where each pixel
+ * is written once: of any size, by a brush alone, a thin pen alone or a wide
+ * pen with a brush.
+ */
+static void test_written_once(void)
+{
+    static const GfxShapeStyle styles[] = {
+        {0, WHITE, true, GFX_RGB(0x00, 0xFF, 0x00), MIX_XORPEN, NULL},
+        {1, WHITE, false, WHITE, MIX_XORPEN, NULL},
+        {4, WHITE, true, GFX_RGB(0x00, 0xFF, 0x00), MIX_XORPEN, NULL},
+    };
+    uint32_t unlike = 0;
+
+    for (int32_t index = 0; index < 3 * 12 * 12; index++) {
+        GfxShapeStyle style = styles[index % 3];
+        GfxRect box = gfx_rect(3, 3, 5 + index / 3 % 12, 5 + index / 3 / 12);
+
+        for (uint32_t plain = 0; plain < 2; plain++) {
+            style.mix = plain != 0 ? GFX_MIX_COPYPEN : MIX_XORPEN;
+            clear(CELL, CELL);
+            gfx_fill_rect(&surface, NULL, gfx_rect(0, 0, CELL, CELL), BLACK);
+            gfx_draw_ellipse(&surface, NULL, box, &style);
+            if (plain == 0) {
+                memcpy(expected, pixels, CELL * CELL * sizeof(expected[0]));
+            }
+        }
+        unlike += rows_differing(CELL, CELL) != 0 ? 1U : 0U;
+    }
+    host_expect_u32("ellipses with a pixel written twice", unlike, 0);
 }
 
 static void test_largest_ellipse(void)
 {
     GfxShapeStyle style = {0, BLACK, true, BLACK, GFX_MIX_COPYPEN};
     int32_t middle = GFX_SHAPE_MAX_EXTENT / 2;
-    uint32_t wrong = 0;
-
-    for (int32_t row = 0; row < middle; row++) {
-        int32_t inset = gfx_ellipse_inset(GFX_SHAPE_MAX_EXTENT, GFX_SHAPE_MAX_EXTENT, row);
-
-        if (!on_the_curve(inset, GFX_SHAPE_MAX_EXTENT - 1, row) ||
-            (inset > 0 && on_the_curve(inset - 1, GFX_SHAPE_MAX_EXTENT - 1, row))) {
-            wrong++;
-        }
-    }
-    host_expect_u32("rows of the largest circle off its curve", wrong, 0);
+    GfxRect box =
+        gfx_rect(-middle, -middle, GFX_SHAPE_MAX_EXTENT - middle, GFX_SHAPE_MAX_EXTENT - middle);
 
     clear(CELL, CELL);
-    gfx_draw_ellipse(
-        &surface, NULL,
-        gfx_rect(-middle, -middle, GFX_SHAPE_MAX_EXTENT - middle, GFX_SHAPE_MAX_EXTENT - middle),
-        &style);
+    gfx_draw_ellipse(&surface, NULL, box, &style);
     host_expect("the middle of the largest circle fills the surface",
                 rows_are(CELL, 0, CELL, BLACK));
+
+    style.pen_width = UINT32_MAX;
+    clear(CELL, CELL);
+    gfx_draw_ellipse(&surface, NULL, gfx_rect(4, 4, 20, 20), &style);
+    host_expect("a pen wider than any box covers it", rows_are(CELL, 0, CELL, BLACK));
+}
+
+typedef struct
+{
+    const char *name;
+    GfxRect box;
+    int32_t width;
+    int32_t height;
+} Round;
+
+/* Q100GSHP's round boxes: each with the thin pen alone, then with a brush alone. */
+static void test_round_boxes(void)
+{
+    static const Round rounds[] = {
+        {"0", {2, 2, 34, 26}, 0, 0},       {"1", {2, 2, 34, 26}, 1, 1},
+        {"2", {2, 2, 34, 26}, 2, 2},       {"3", {2, 2, 34, 26}, 3, 3},
+        {"4", {2, 2, 34, 26}, 4, 4},       {"5", {2, 2, 34, 26}, 5, 5},
+        {"8", {2, 2, 34, 26}, 8, 8},       {"12x6", {2, 2, 34, 26}, 12, 6},
+        {"6x12", {2, 2, 34, 26}, 6, 12},   {"31x23", {2, 2, 34, 26}, 31, 23},
+        {"32x24", {2, 2, 34, 26}, 32, 24}, {"40", {2, 2, 34, 26}, 40, 40},
+        {"neg8", {2, 2, 34, 26}, -8, -8},  {"32x0", {2, 2, 34, 26}, 32, 0},
+        {"odd", {3, 3, 20, 14}, 7, 5},     {"thin", {2, 2, 30, 5}, 8, 8},
+        {"tall", {2, 2, 7, 26}, 8, 8},     {"q52", {1, 1, 15, 15}, 6, 6},
+    };
+    GfxShapeStyle outline = {1, BLACK, false, WHITE, GFX_MIX_COPYPEN, NULL};
+    GfxShapeStyle fill = {0, WHITE, true, BLACK, GFX_MIX_COPYPEN, NULL};
+    GfxShapeStyle wide = {3, BLACK, true, WHITE, GFX_MIX_COPYPEN, NULL};
+    char *text = load_trace(TRACE_PATH("Q100GSHP"));
+
+    host_expect("Q100GSHP's trace is readable", text != NULL);
+    if (text == NULL) {
+        return;
+    }
+
+    for (size_t index = 0; index < sizeof(rounds) / sizeof(rounds[0]); index++) {
+        const Round *round = &rounds[index];
+
+        for (uint32_t filled = 0; filled < 2; filled++) {
+            char name[32];
+            char what[96];
+
+            snprintf(name, sizeof(name), "%s%s", filled != 0 ? "i_" : "o_", round->name);
+            snprintf(what, sizeof(what), "%s is in the trace", name);
+            host_expect(what, bits_of(text, "Q100GSHP", name, 40, 32));
+            clear(40, 32);
+            gfx_draw_round_rect(&surface, NULL, round->box, round->width, round->height,
+                                filled != 0 ? &fill : &outline);
+            snprintf(what, sizeof(what), "%s: rows unlike Windows 95's", name);
+            host_expect_u32(what, rows_differing(40, 32), 0);
+        }
+    }
+
+    host_expect("w3_8 is in the trace", bits_of(text, "Q100GSHP", "w3_8", 40, 32));
+    clear(40, 32);
+    gfx_draw_round_rect(&surface, NULL, gfx_rect(2, 2, 34, 26), 8, 8, &wide);
+    host_expect_u32("w3_8: rows unlike Windows 95's", rows_differing(40, 32), 0);
+    free(text);
 }
 
 /*
- * Only the rows a clip shows are walked, and a wide pen reaches into it from
- * rows that are not in it: through a clip a figure has the pixels it has
- * without one, and there are none outside.
+ * Through a clip a figure has the pixels it has without one, those too that
+ * a wide pen puts there from rows out of sight, and there are none outside.
  */
 static void test_rows_in_sight(void)
 {
@@ -883,6 +1105,171 @@ static void test_polygon_runs(void)
     expect_runs("rwbow", bow, 4, true, 90);
 }
 
+/*
+ * Q100GDI's ellipse with R2_XORPEN and with R2_NOT: a red brush, and a black
+ * outline over it, which takes some of the brush's pixels a second time. The
+ * trace has the pixels that are not white in the end.
+ */
+static void test_mixed_ellipse(void)
+{
+    static const struct
+    {
+        const char *name;
+        uint32_t mix;
+    } figures_mixed[] = {{"xell", MIX_XORPEN}, {"nell", MIX_NOT}};
+    char *text = load_trace(TRACE_PATH("Q100GDI"));
+
+    host_expect("Q100GDI's trace is readable", text != NULL);
+    if (text == NULL) {
+        return;
+    }
+
+    for (size_t index = 0; index < 2; index++) {
+        const char *name = figures_mixed[index].name;
+        GfxShapeStyle style = {
+            1, BLACK, true, GFX_RGB(0xFF, 0x00, 0x00), figures_mixed[index].mix, NULL};
+        char what[96];
+
+        snprintf(what, sizeof(what), "%s is in the trace", name);
+        host_expect(what, bits_of(text, "Q100GDI", name, CELL, CELL));
+        clear(CELL, CELL);
+        gfx_draw_ellipse(&surface, NULL, gfx_rect(2, 2, 22, 14), &style);
+        for (int32_t at = 0; at < CELL * CELL; at++) {
+            GfxRect pixel = gfx_rect(at % CELL, at / CELL, at % CELL + 1, at / CELL + 1);
+
+            if (gfx_surface_read(&surface, (uint32_t) pixel.left, (uint32_t) pixel.top) != WHITE) {
+                gfx_fill_rect(&surface, NULL, pixel, BLACK);
+            }
+        }
+        snprintf(what, sizeof(what), "%s: rows unlike Windows 95's", name);
+        host_expect_u32(what, rows_differing(CELL, CELL), 0);
+    }
+    free(text);
+}
+
+typedef struct
+{
+    const char *name;
+    GfxRect box;
+    GfxPoint start;
+    GfxPoint end;
+} ArcFigure;
+
+static void test_measured_arcs(void)
+{
+    static const ArcFigure arcs[] = {
+        {"arc_q1", {4, 4, 28, 24}, {28, 14}, {16, 4}},
+        {"arc_q2", {4, 4, 28, 24}, {16, 4}, {4, 14}},
+        {"arc_q3", {4, 4, 28, 24}, {4, 14}, {16, 24}},
+        {"arc_q4", {4, 4, 28, 24}, {16, 24}, {28, 14}},
+        {"arc_full", {4, 4, 28, 24}, {28, 14}, {28, 14}},
+        {"arc_fullx", {4, 4, 28, 24}, {40, 40}, {40, 40}},
+        {"arc_270", {4, 4, 28, 24}, {28, 14}, {16, 24}},
+        {"arc_270b", {4, 4, 28, 24}, {16, 4}, {28, 14}},
+        {"arc_far", {4, 4, 28, 24}, {100, -60}, {-80, 30}},
+        {"arc_diag", {4, 4, 28, 24}, {28, 4}, {4, 24}},
+        {"arc_odd", {5, 5, 26, 22}, {26, 13}, {15, 5}},
+        {"arc_small", {4, 4, 8, 8}, {8, 6}, {6, 4}},
+    };
+    GfxShapeStyle style = {1, BLACK, false, WHITE, GFX_MIX_COPYPEN, NULL};
+    char *text = load_trace(TRACE_PATH("Q66GDI"));
+
+    host_expect("Q66GDI's trace is readable", text != NULL);
+    if (text == NULL) {
+        return;
+    }
+
+    for (size_t index = 0; index < sizeof(arcs) / sizeof(arcs[0]); index++) {
+        const ArcFigure *arc = &arcs[index];
+        char what[96];
+
+        snprintf(what, sizeof(what), "%s is in the trace", arc->name);
+        host_expect(what, bits_of(text, "Q66GDI", arc->name, 32, 28));
+        clear(32, 28);
+        gfx_draw_arc(&surface, NULL, arc->box, arc->start, arc->end, &style);
+        snprintf(what, sizeof(what), "%s: rows unlike Windows 95's", arc->name);
+        host_expect_u32(what, rows_differing(32, 28), 0);
+    }
+    free(text);
+}
+
+/* Q119MDR's arc in the four mappings that scale or turn it, in the board's own pixels. */
+static void test_mapped_arcs(void)
+{
+    static const ArcFigure arcs[] = {
+        {"up", {4, 3, 43, 27}, {43, 10}, {7, 3}},
+        {"down", {4, 28, 43, 4}, {43, 21}, {7, 28}},
+        {"small", {5, 27, 44, 3}, {44, 19}, {8, 27}},
+        {"left", {43, 3, 4, 27}, {4, 10}, {40, 3}},
+    };
+    GfxShapeStyle style = {1, BLACK, false, WHITE, GFX_MIX_COPYPEN, NULL};
+    char *text = load_trace(TRACE_PATH("Q119MDR"));
+
+    host_expect("Q119MDR's trace is readable", text != NULL);
+    if (text == NULL) {
+        return;
+    }
+
+    for (uint32_t index = 0; index < sizeof(arcs) / sizeof(arcs[0]); index++) {
+        const ArcFigure *arc = &arcs[index];
+        char what[96];
+
+        snprintf(what, sizeof(what), "the arc mapped %s is in the trace", arc->name);
+        host_expect(what, letters_of(text, "arc", index + 1, 48, 32));
+        clear(48, 32);
+        gfx_draw_arc(&surface, NULL, arc->box, arc->start, arc->end, &style);
+        snprintf(what, sizeof(what), "the arc mapped %s: rows unlike Windows 95's", arc->name);
+        host_expect_u32(what, rows_differing(48, 32), 0);
+    }
+    free(text);
+}
+
+/*
+ * An arc between two pixels of the outline, as Visual Basic draws every one
+ * of its own, starts at the first and ends before the second, in boxes of
+ * every size: with the one drawn the other way it is the whole outline, and
+ * no pixel is in both.
+ */
+static void test_arc_ends(void)
+{
+    const int32_t most = 26;
+    GfxShapeStyle style = {1, BLACK, false, WHITE, GFX_MIX_COPYPEN, NULL};
+    GfxShapeStyle other = {1, WHITE, false, WHITE, MIX_XORPEN, NULL};
+    uint32_t radials = 0;
+    uint32_t missed = 0;
+    uint32_t unlike = 0;
+
+    for (int32_t width = 2; width <= most; width++) {
+        for (int32_t height = 2; height <= most; height++) {
+            GfxRect box = gfx_rect(0, 0, width, height);
+
+            clear(width, height);
+            gfx_draw_ellipse(&surface, NULL, box, &style);
+            memcpy(expected, pixels, (size_t) (width * height) * sizeof(expected[0]));
+
+            for (int32_t at = 0; at < width * height; at++) {
+                GfxPoint start = {at % width, at / width};
+                GfxPoint end = {width - 1 - start.x, height - 1 - start.y};
+
+                if (expected[at] != BLACK) {
+                    continue;
+                }
+
+                clear(width, height);
+                gfx_draw_arc(&surface, NULL, box, start, end, &style);
+                radials++;
+                missed += pixels[at] != BLACK ? 1U : 0U;
+                /* A pixel in both would be white again. */
+                gfx_draw_arc(&surface, NULL, box, end, start, &other);
+                unlike += rows_differing(width, height) != 0 ? 1U : 0U;
+            }
+        }
+    }
+    host_expect("arcs were drawn from every pixel of every outline", radials > 20000U);
+    host_expect_u32("arcs that don't start at the pixel their radial goes through", missed, 0);
+    host_expect_u32("arcs that don't make up the outline with their other part", unlike, 0);
+}
+
 /* An arc from the right of an ellipse to its left is its upper half, the end's pixel left out. */
 static void test_arc(void)
 {
@@ -912,7 +1299,8 @@ static void test_arc(void)
             }
         }
     }
-    host_expect("the arc is the upper half", upper != 0 && lower == 0);
+    host_expect("the arc is the upper half, and the pixel below it that it starts from",
+                upper != 0 && lower == 1);
     host_expect_u32("and half of the outline", upper, outline / 2);
 
     clear(40, 40);
@@ -947,7 +1335,8 @@ static void test_arc(void)
 
 void test_gfx_shape(void)
 {
-    host_expect("the Q14GDI trace can be read", load_trace());
+    trace = load_trace(TRACE_PATH("Q14GDI"));
+    host_expect("the Q14GDI trace can be read", trace != NULL);
     if (trace == NULL) {
         return;
     }
@@ -958,16 +1347,23 @@ void test_gfx_shape(void)
     test_figures();
     test_cross();
     test_large_ellipse();
+    test_corners();
+    test_round_boxes();
     test_clip();
     test_wide_box();
     test_largest_ellipse();
     test_rows_in_sight();
     test_mixes();
     test_xor_twice();
+    test_written_once();
+    test_mixed_ellipse();
     test_pattern();
     test_polygon();
     test_polygon_runs();
     test_arc();
+    test_measured_arcs();
+    test_mapped_arcs();
+    test_arc_ends();
     free(trace);
     trace = NULL;
 }
