@@ -9,6 +9,7 @@
 #include "abi.h"
 #include "console.h"
 #include "cpu.h"
+#include "frames.h"
 #include "gdt.h"
 #include "k32_image.h"
 #include "kernel32.h"
@@ -66,20 +67,26 @@ typedef struct
 /*
  * The sections every process has made and not deleted, the C runtime's
  * locks among them: LIBCMT makes three at start and more as it needs them,
- * MSVCRT40 four, COMCTL32 one.
+ * MSVCRT40 four, COMCTL32 one. A large program may hold hundreds, so past
+ * those the boot has memory for, more is taken a part at a time and given
+ * back (ADR-810), as far as a name can say.
  */
-#define SECTION_CAPACITY 512U
+#define SECTIONS_AT_BOOT 512U
+#define SECTIONS_PART 256U
+#define SECTIONS_PARTS 125U
+#define SECTIONS_MOST (SECTIONS_AT_BOOT + SECTIONS_PARTS * SECTIONS_PART)
 
 /* A name's low bits are the slot plus one, so no name is 0; bit 31 makes it no TID. */
-#define SECTION_NAME_SLOT_BITS 10U
+#define SECTION_NAME_SLOT_BITS 15U
 #define SECTION_NAME_SLOT_MASK ((1U << SECTION_NAME_SLOT_BITS) - 1U)
 #define SECTION_NAME_FLAG 0x80000000U
 
-_Static_assert(SECTION_CAPACITY < SECTION_NAME_SLOT_MASK, "every slot fits a name's low bits");
+_Static_assert(SECTIONS_MOST < SECTION_NAME_SLOT_MASK, "every slot fits a name's low bits");
 _Static_assert((OBJECT_POOL_GENERATION_MAX << SECTION_NAME_SLOT_BITS) < SECTION_NAME_FLAG,
                "a generation never reaches the flag");
 
 static ObjectPool sections;
+static ObjectPoolPart section_parts[SECTIONS_PARTS];
 
 static Win32ThreadBlock *block_of(const Thread *thread)
 {
@@ -959,15 +966,17 @@ bool thread_sections_boot(PhysAllocator *allocator)
     PhysRange slots;
     PhysRange storage;
 
-    if (phys_allocate_aligned_range(allocator, SECTION_CAPACITY * sizeof(ObjectPoolSlot),
+    if (phys_allocate_aligned_range(allocator, SECTIONS_AT_BOOT * sizeof(ObjectPoolSlot),
                                     PHYS_FRAME_SIZE, &slots) != PhysOk ||
-        phys_allocate_aligned_range(allocator, SECTION_CAPACITY * sizeof(Section), PHYS_FRAME_SIZE,
+        phys_allocate_aligned_range(allocator, SECTIONS_AT_BOOT * sizeof(Section), PHYS_FRAME_SIZE,
                                     &storage) != PhysOk) {
         return false;
     }
 
     object_pool_init(&sections, phys_to_virt(slots.base), phys_to_virt(storage.base),
-                     sizeof(Section), SECTION_CAPACITY);
+                     sizeof(Section), SECTIONS_AT_BOOT);
+    object_pool_grow_by(&sections, section_parts, SECTIONS_PART, SECTIONS_MOST, frame_table_room,
+                        allocator);
 
     return true;
 }

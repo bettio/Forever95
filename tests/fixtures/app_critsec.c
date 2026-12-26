@@ -61,6 +61,8 @@ __declspec(dllimport) void __stdcall ReinitializeCriticalSection(
 /* How many times the primary yields while the worker waits, so a wrong wake shows. */
 #define WATCH_YIELDS 8
 
+#define MANY 1500
+
 /* The steps of the ownership check, each thread waiting for the other's. */
 #define STEP_ROUNDS_DONE 1UL
 #define STEP_HELD 2UL
@@ -216,6 +218,37 @@ static unsigned long check_delete(void)
     return bits;
 }
 
+/*
+ * More sections at once than the kernel has room for as it boots, each with a
+ * name of its own and each to be entered; then all of them again, in what the
+ * first ones gave back.
+ */
+static int many_at_once(void)
+{
+    static CRITICAL_SECTION many[MANY];
+    unsigned long round;
+    unsigned long i;
+
+    for (round = 0; round < 2; round++) {
+        for (i = 0; i < MANY; i++) {
+            InitializeCriticalSection(&many[i]);
+            if (many[i].OwningThread == 0 ||
+                (i > 0 && many[i].OwningThread == many[i - 1].OwningThread)) {
+                return 0;
+            }
+        }
+        for (i = 0; i < MANY; i++) {
+            EnterCriticalSection(&many[i]);
+        }
+        for (i = 0; i < MANY; i++) {
+            LeaveCriticalSection(&many[i]);
+            DeleteCriticalSection(&many[i]);
+        }
+    }
+
+    return 1;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long bits = 0;
@@ -253,6 +286,9 @@ void mainCRTStartup(void)
     }
 
     bits |= check_delete();
+    if (many_at_once()) {
+        bits |= APP_CRITSEC_MANY;
+    }
 
     ExitProcess(APP_CHECKS_STATUS(bits));
 }

@@ -8330,6 +8330,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: critsec_freed PASS"
             "CHECK: critsec_deleted PASS"
             "CHECK: critsec_reinitialized PASS"
+            "CHECK: critsec_many PASS"
             "CHECK: critsec_contended PASS"
             "CHECK: sections_released PASS"
             "CHECK: thread_frames PASS"

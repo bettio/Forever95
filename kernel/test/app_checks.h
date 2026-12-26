@@ -1299,6 +1299,7 @@
 #define APP_CRITSEC_FREED 0x0020
 #define APP_CRITSEC_DELETED 0x0040
 #define APP_CRITSEC_REINITIALIZED 0x0080
+#define APP_CRITSEC_MANY 0x0100
 
 /*
  * The user.copy_lifetime test (TG20): what the copy probe copied in survives

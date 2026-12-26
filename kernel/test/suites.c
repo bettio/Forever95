@@ -12285,6 +12285,7 @@ static const StatusCheck critsec_checks[] = {
     {"critsec_freed", APP_CRITSEC_FREED},
     {"critsec_deleted", APP_CRITSEC_DELETED},
     {"critsec_reinitialized", APP_CRITSEC_REINITIALIZED},
+    {"critsec_many", APP_CRITSEC_MANY},
 };
 
 #define CRITSEC_CHECKS_LEN (sizeof(critsec_checks) / sizeof(critsec_checks[0]))
