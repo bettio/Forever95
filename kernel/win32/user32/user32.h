@@ -356,7 +356,8 @@ extern "C" {
     X(SetWindowRgn)                                                                                \
     X(GetWindowRgn)                                                                                \
     X(DrawCaptionTempA)                                                                            \
-    X(SetSysColors)
+    X(SetSysColors)                                                                                \
+    X(ChildWindowFromPointEx)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_LoadCursorFromFileA(const char *lpFileName);
@@ -491,6 +492,7 @@ LONG WINAPI u32_GetDlgItemTextA(DWORD hDlg, LONG nIDDlgItem, char *lpString, LON
 BOOL WINAPI u32_GetCursorPos(POINT *lpPoint);
 
 DWORD WINAPI u32_ChildWindowFromPoint(DWORD hWndParent, LONG x, LONG y);
+DWORD WINAPI u32_ChildWindowFromPointEx(DWORD hWndParent, LONG x, LONG y, DWORD uFlags);
 
 DWORD WINAPI u32_GetLastActivePopup(DWORD hWnd);
 

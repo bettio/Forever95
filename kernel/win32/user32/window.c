@@ -6791,20 +6791,33 @@ static bool point_in(RECT rect, LONG x, LONG y)
     return x >= rect.left && x < rect.right && y >= rect.top && y < rect.bottom;
 }
 
+/* The flags of ChildWindowFromPointEx; Windows 95 ignores any other bit. */
+#define CWP_SKIPINVISIBLE 0x1U
+#define CWP_SKIPDISABLED 0x2U
+#define CWP_SKIPTRANSPARENT 0x4U
+
+static bool skipped(const GuiWindow *child, DWORD flags)
+{
+    return ((flags & CWP_SKIPINVISIBLE) != 0 && !child->visible) ||
+           ((flags & CWP_SKIPDISABLED) != 0 && (child->style & WS_DISABLED) != 0) ||
+           ((flags & CWP_SKIPTRANSPARENT) != 0 && (child->ex_style & WS_EX_TRANSPARENT) != 0);
+}
+
 /*
  * The point is in the parent's client coordinates. The parent's own children
- * are looked at from the top down, hidden and disabled ones too; their
- * children never are. A point in the parent but in no child is the parent,
- * and one outside it is nothing (PROVISIONAL: not measured).
+ * are looked at from the top down but for those the flags leave out; their
+ * children never are. A point in the parent but in no child is the parent, and
+ * one outside it is nothing. The last error is kept, no window included
+ * (Q119USR, Q124USR).
  */
-DWORD WINAPI u32_ChildWindowFromPoint(DWORD hWndParent, LONG x, LONG y)
+static uint32_t child_at(DWORD parent_hwnd, LONG x, LONG y, DWORD flags)
 {
     GuiCall call;
     uint32_t found = 0;
 
     gui_gateway_enter(&call, GuiOpQuery);
 
-    GuiWindow *parent = user32_window(hWndParent);
+    GuiWindow *parent = user32_window(parent_hwnd);
 
     if (parent != NULL) {
         LONG screen_x = parent->client.left + x;
@@ -6814,10 +6827,10 @@ DWORD WINAPI u32_ChildWindowFromPoint(DWORD hWndParent, LONG x, LONG y)
             GuiWindows *windows = &user32_desktop()->windows;
             const GuiWindow *child;
 
-            found = hWndParent;
+            found = parent_hwnd;
             for (uint32_t depth = 0; (child = gui_window_child_at(windows, parent, depth)) != NULL;
                  depth++) {
-                if (gui_window_holds(child, screen_x, screen_y)) {
+                if (gui_window_holds(child, screen_x, screen_y) && !skipped(child, flags)) {
                     found = child->hwnd;
                     break;
                 }
@@ -6828,6 +6841,16 @@ DWORD WINAPI u32_ChildWindowFromPoint(DWORD hWndParent, LONG x, LONG y)
     gui_gateway_leave(&call);
 
     return found;
+}
+
+DWORD WINAPI u32_ChildWindowFromPoint(DWORD hWndParent, LONG x, LONG y)
+{
+    return child_at(hWndParent, x, y, 0);
+}
+
+DWORD WINAPI u32_ChildWindowFromPointEx(DWORD hWndParent, LONG x, LONG y, DWORD uFlags)
+{
+    return child_at(hWndParent, x, y, uFlags);
 }
 
 /*

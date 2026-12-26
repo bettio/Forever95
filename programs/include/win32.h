@@ -1135,6 +1135,7 @@ __declspec(dllimport) LONG WINAPI GetMenuCheckMarkDimensions(void);
 __declspec(dllimport) BOOL WINAPI InvalidateRgn(HWND hWnd, HGDIOBJ hRgn, BOOL bErase);
 __declspec(dllimport) BOOL WINAPI ValidateRgn(HWND hWnd, HGDIOBJ hRgn);
 __declspec(dllimport) HWND WINAPI ChildWindowFromPoint(HWND hWndParent, POINT Point);
+__declspec(dllimport) HWND WINAPI ChildWindowFromPointEx(HWND hWndParent, POINT Point, UINT uFlags);
 __declspec(dllimport) BOOL WINAPI PatBlt(HDC hdc, int x, int y, int w, int h, DWORD rop);
 __declspec(dllimport) BOOL WINAPI StretchBlt(HDC hdcDest, int xDest, int yDest, int wDest,
                                              int hDest, HDC hdcSrc, int xSrc, int ySrc, int wSrc,

@@ -47,6 +47,7 @@ typedef struct
 
 #define WS_OVERLAPPEDWINDOW 0x00CF0000UL
 #define WS_CHILD 0x40000000UL
+#define WS_DISABLED 0x08000000UL
 #define WS_VISIBLE 0x10000000UL
 #define WS_BORDER 0x00800000UL
 #define SW_SHOW 5
@@ -82,6 +83,8 @@ __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
                                                      int nWidth, int nHeight, void *hWndParent,
                                                      void *hMenu, void *hInstance, void *lpParam);
 __declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
+__declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
+                                                 int cx, int cy, unsigned int uFlags);
 __declspec(dllimport) int __stdcall ShowWindow(void *hWnd, int nCmdShow);
 __declspec(dllimport) long __stdcall DefWindowProcA(void *hWnd, unsigned int Msg,
                                                    unsigned int wParam, long lParam);
@@ -99,6 +102,8 @@ __declspec(dllimport) int __stdcall GetDlgItemTextA(void *hDlg, int nIDDlgItem, 
                                                     int nMaxCount);
 __declspec(dllimport) int __stdcall GetCursorPos(POINT *lpPoint);
 __declspec(dllimport) void *__stdcall ChildWindowFromPoint(void *hWndParent, POINT Point);
+__declspec(dllimport) void *__stdcall ChildWindowFromPointEx(void *hWndParent, POINT Point,
+                                                             unsigned int uFlags);
 __declspec(dllimport) void *__stdcall GetLastActivePopup(void *hWnd);
 __declspec(dllimport) int __stdcall SetForegroundWindow(void *hWnd);
 __declspec(dllimport) long __stdcall TabbedTextOutA(void *hDC, int X, int Y, const char *lpString,
@@ -255,6 +260,48 @@ static int check_items(void)
            SendDlgItemMessageA(window, 99, WM_SETTEXT, 0, (long) "x") == 0;
 }
 
+/*
+ * A hidden, a disabled and a transparent child, each found or passed over as
+ * the flags say, and a plain one under the disabled one, found when that is
+ * passed over; other bits change nothing (Q119USR, Q124USR).
+ */
+static int check_skipped(void)
+{
+    static const unsigned int flags[] = {0, 1, 2, 4, 3, 7, 8, 0xFFFF};
+    void *children[4];
+    int right = 1;
+
+    for (int index = 0; index < 4; index++) {
+        static const unsigned long styles[] = {WS_CHILD, WS_CHILD | WS_VISIBLE | WS_DISABLED,
+                                               WS_CHILD | WS_VISIBLE, WS_CHILD | WS_VISIBLE};
+
+        children[index] = CreateWindowExA(index == 2 ? 0x20 : 0, "STATIC", "", styles[index],
+                                          index == 3 ? 170 : 150 + 20 * index, 100, 10, 10, window, 0, 0, 0);
+        right = right && children[index] != 0;
+    }
+    /* The disabled one on top, moved and sized by nothing. */
+    SetWindowPos(children[1], 0, 0, 0, 0, 0, 0x13);
+    SetLastError(1234);
+    for (int turn = 0; turn < 8; turn++) {
+        for (int index = 0; index < 3; index++) {
+            POINT at = {155 + 20 * index, 105};
+            void *under = index == 1 ? children[3] : window;
+            void *wanted = (flags[turn] & (1U << index)) != 0 ? under : children[index];
+
+            right = right && ChildWindowFromPointEx(window, at, flags[turn]) == wanted;
+        }
+    }
+    POINT outside = {2000, 2000};
+
+    right = right && ChildWindowFromPointEx(window, outside, 0) == 0 &&
+            ChildWindowFromPointEx((void *) 0x7777, outside, 0) == 0 && GetLastError() == 1234;
+    for (int index = 0; index < 4; index++) {
+        DestroyWindow(children[index]);
+    }
+
+    return right;
+}
+
 static int check_points(void)
 {
     POINT point;
@@ -267,7 +314,7 @@ static int check_points(void)
 
     return cursor && ChildWindowFromPoint(window, inside) == edit &&
            ChildWindowFromPoint(window, beside) == window &&
-           ChildWindowFromPoint(window, outside) == 0;
+           ChildWindowFromPoint(window, outside) == 0 && check_skipped();
 }
 
 static int check_activation(void)
