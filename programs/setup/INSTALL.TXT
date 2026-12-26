@@ -33,6 +33,22 @@ programs, sounds and wallpapers, all of them or the ones you choose, from
 a Windows found on the PC, or from a Windows 95 CD: put it in a CD-ROM
 drive before that window comes.
 
+A PC with an older Forever95
+----------------------------
+Setup puts this version over the older one. Your programs, files and
+settings stay, and C:\F95OLD gets the files it replaces.
+
+Start the PC from its hard disk, with this CD in the drive. In Forever95
+choose MS-DOS Prompt from the Start menu's Programs, and copy the CD to
+the hard disk, with the CD's own letter in place of E:
+
+    C:\FREEDOS\BIN\XCOPY E:\*.* C:\F95SETUP\ /S /E
+
+Then choose Shut Down, "Restart the computer in MS-DOS mode", and at its
+prompt type:
+
+    C:\F95SETUP\SETUP
+
 A PC with Windows 95
 --------------------
 In Windows, copy this whole CD into C:\F95SETUP. Then choose Shut Down,
