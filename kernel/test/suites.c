@@ -2629,6 +2629,35 @@ static void run_second_thread_checks(const Thread *primary)
     second_thread_kernel_stack = thread->kernel_stack;
 }
 
+/*
+ * A stack is what the header asks for, or CreateThread where that is more, in
+ * whole granules, and never under the least nor over the most (ADR-801).
+ */
+static bool stack_sizes_right(void)
+{
+    static const struct
+    {
+        uint32_t reserve;
+        uint32_t asked;
+        uint32_t size;
+    } cases[] = {
+        {0, 0, THREAD_STACK_SIZE},      {0x10000, 0x20000, THREAD_STACK_SIZE},
+        {0x100000, 0x1000, 0x100000},   {0x100001, 0, 0x110000},
+        {0x100000, 0x180000, 0x180000}, {0xFFFFFFFF, 0, THREAD_STACK_SIZE_MAX},
+    };
+    uint32_t *reserve = &process_loaded_image()->headers.size_of_stack_reserve;
+    uint32_t kept = *reserve;
+    bool right = true;
+
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); i++) {
+        *reserve = cases[i].reserve;
+        right = right && process_stack_size(process_current(), cases[i].asked) == cases[i].size;
+    }
+    *reserve = kept;
+
+    return right;
+}
+
 static void run_thread_checks(const SuiteContext *context)
 {
     Thread *thread;
@@ -2642,6 +2671,7 @@ static void run_thread_checks(const SuiteContext *context)
     PhysRange stack = {thread->stack_base, thread->stack_size};
     write_debug_range("app_stack", stack);
     qemu_test_check("app_stack", is_new_stack(thread));
+    qemu_test_check("stack_sizes", stack_sizes_right());
 
     serial_write("DEBUG: thread_tid=");
     serial_write_dec(thread->tid);
@@ -4534,6 +4564,23 @@ static void run_files_checks(const SuiteContext *context)
                                   sizeof(files_checks) / sizeof(files_checks[0]));
 }
 
+/* Nothing serves a component's faults, so its stack is there whole from the start (ADR-801). */
+static bool component_stacks_whole(void)
+{
+    bool whole = true;
+
+    for (Component *component = component_next(NULL); component != NULL;
+         component = component_next(component)) {
+        const Thread *thread = component->process != NULL && process_running(component->process)
+                                   ? process_primary_thread(component->process)
+                                   : NULL;
+
+        whole = whole && (thread == NULL || thread->stack_low == thread->stack_base);
+    }
+
+    return whole;
+}
+
 /*
  * A drive a file system's server offers (ADR-178): the boot's list is
  * started, its last component offers C:, and the program asks of it.
@@ -4562,6 +4609,7 @@ static void run_drive_checks(const SuiteContext *context, const AppCheck *checks
         run_self_checking_application(context, checks, checks_len);
     }
 
+    qemu_test_check("component_stacks", component_stacks_whole());
     qemu_test_check("volume_after_run", server_ends
                                             ? volumes_live() == 0
                                             : volumes_live() == drives && volume_ready('c'));
