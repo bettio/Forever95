@@ -248,19 +248,46 @@ bool waitable_prepare(const uint32_t *handles, uint32_t count, WaitMany *many)
     return true;
 }
 
+bool k32_queued_calls_run(void)
+{
+    bool made = false;
+    uint32_t routine;
+    uint32_t argument;
+
+    while (thread_call_take(&routine, &argument)) {
+        uint32_t nothing;
+
+        made = true;
+        if (!process_call_user(routine, &argument, 1, &nothing)) {
+            break;
+        }
+    }
+
+    return made;
+}
+
 /*
  * Windows 95 checks the count, then every handle, then that no object is
  * named twice, by one handle or by two, before it looks at any state
  * (Q98WAIT2 set_bad, dup_any, dupx_all). A wait for any answers the lowest
  * index signalled; a signal handed to it while it waits is its own, at that
  * index. The last error is left as it was unless the call fails.
+ *
+ * An alertable wait makes the calls queued to its thread instead, before it
+ * looks at its objects or as soon as one comes, and takes none of them
+ * (Q100SYNC wait_set, many_set). That it checks its handles first is
+ * PROVISIONAL.
  */
-static DWORD wait_many(const DWORD *handles, uint32_t nCount, bool all, DWORD dwMilliseconds)
+static DWORD wait_many(const DWORD *handles, uint32_t nCount, bool all, DWORD dwMilliseconds,
+                       bool alertable)
 {
     WaitMany many;
 
     if (!waitable_prepare(handles, nCount, &many)) {
         return WAIT_FAILED;
+    }
+    if (alertable && k32_queued_calls_run()) {
+        return WAIT_IO_COMPLETION;
     }
 
     DWORD result = waitable_try(&many, all);
@@ -279,6 +306,7 @@ static DWORD wait_many(const DWORD *handles, uint32_t nCount, bool all, DWORD dw
     }
 
     waitable_hold(&many);
+    thread_set_alertable(alertable);
     for (;;) {
         uint32_t left = ticks;
 
@@ -295,18 +323,23 @@ static DWORD wait_many(const DWORD *handles, uint32_t nCount, bool all, DWORD dw
             result = WAIT_OBJECT_0 + wait_queue_taken_by(thread_current());
             break;
         }
+        if (thread_current()->wait.result == THREAD_CALLED) {
+            break;
+        }
         result = waitable_try(&many, all);
         if (result != WAIT_TIMEOUT) {
             break;
         }
     }
+    thread_set_alertable(false);
     waitable_release(&many);
 
-    return result;
+    return result == WAIT_TIMEOUT && alertable && k32_queued_calls_run() ? WAIT_IO_COMPLETION
+                                                                         : result;
 }
 
-DWORD WINAPI k32_WaitForMultipleObjects(DWORD nCount, const DWORD *lpHandles, BOOL bWaitAll,
-                                        DWORD dwMilliseconds)
+DWORD WINAPI k32_WaitForMultipleObjectsEx(DWORD nCount, const DWORD *lpHandles, BOOL bWaitAll,
+                                          DWORD dwMilliseconds, BOOL bAlertable)
 {
     if (nCount == 0 || nCount > WAIT_MANY_MAX) {
         thread_set_last_error(ERROR_INVALID_EVENT_COUNT);
@@ -320,23 +353,25 @@ DWORD WINAPI k32_WaitForMultipleObjects(DWORD nCount, const DWORD *lpHandles, BO
         return WAIT_FAILED;
     }
 
-    return wait_many(handles, nCount, bWaitAll != FALSE, dwMilliseconds);
+    return wait_many(handles, nCount, bWaitAll != FALSE, dwMilliseconds, bAlertable != FALSE);
+}
+
+DWORD WINAPI k32_WaitForMultipleObjects(DWORD nCount, const DWORD *lpHandles, BOOL bWaitAll,
+                                        DWORD dwMilliseconds)
+{
+    return k32_WaitForMultipleObjectsEx(nCount, lpHandles, bWaitAll, dwMilliseconds, FALSE);
 }
 
 uint32_t waitable_wait_one(uint32_t handle, uint32_t milliseconds)
 {
-    return wait_many(&handle, 1, false, milliseconds);
+    return wait_many(&handle, 1, false, milliseconds, false);
 }
 
-/*
- * Nothing queues an asynchronous call to a thread here, so an alertable
- * wait is an ordinary one (PROVISIONAL: Windows 95's QueueUserAPC is not
- * built, so WAIT_IO_COMPLETION never comes).
- */
-DWORD WINAPI k32_WaitForMultipleObjectsEx(DWORD nCount, const DWORD *lpHandles, BOOL bWaitAll,
-                                          DWORD dwMilliseconds, BOOL bAlertable)
+DWORD WINAPI k32_WaitForSingleObjectEx(DWORD hHandle, DWORD dwMilliseconds, BOOL bAlertable)
 {
-    (void) bAlertable;
+    if (bAlertable == FALSE) {
+        return k32_WaitForSingleObject(hHandle, dwMilliseconds);
+    }
 
-    return k32_WaitForMultipleObjects(nCount, lpHandles, bWaitAll, dwMilliseconds);
+    return wait_many(&hHandle, 1, false, dwMilliseconds, true);
 }

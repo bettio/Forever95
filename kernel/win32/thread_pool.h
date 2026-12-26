@@ -112,6 +112,8 @@ typedef struct
     void (*many_release)(void *many);
     /* Whether a ThreadWaitMany wait is for all of its objects, which no signal hands one to. */
     bool all;
+    /* Whether a call queued to the thread ends the wait (thread_set_alertable). */
+    bool alertable;
     /*
      * The request slot of a drive's volume the thread holds from taking it to
      * giving it back, waiting or not (volume.h): a thread destroyed holding
@@ -182,6 +184,9 @@ typedef struct
     uint32_t entry_stack;
     uint32_t result;
 } ThreadUserCall;
+
+/* A call QueueUserAPC left for a thread, whose memory thread.c gives and takes back. */
+struct ThreadCall;
 
 /*
  * Everything a thread owns. The user stack and the thread block are addresses
@@ -254,6 +259,10 @@ typedef struct Thread
     int32_t priority;
 
     ThreadWait wait;
+
+    /* The calls queued to it, the oldest first, for its next alertable wait. */
+    struct ThreadCall *calls;
+    struct ThreadCall *last_call;
 
     /*
      * What its start routine returned or ExitThread was given; a thread ended

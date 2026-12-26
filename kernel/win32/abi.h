@@ -119,6 +119,7 @@ typedef uint16_t WCHAR;
 
 /* What WaitForSingleObject gives, and the timeout that never runs out. */
 #define WAIT_OBJECT_0 0x00000000
+#define WAIT_IO_COMPLETION 0x000000C0
 #define WAIT_TIMEOUT 0x00000102
 #define WAIT_FAILED ((DWORD) 0xFFFFFFFF)
 #define INFINITE ((DWORD) 0xFFFFFFFF)

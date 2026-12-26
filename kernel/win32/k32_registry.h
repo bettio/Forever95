@@ -396,7 +396,10 @@ extern "C" {
     X(TerminateThread, 8, 687)                                                                     \
     X(GetOverlappedResult, 16, 362)                                                                \
     X(GetHandleInformation, 8, 338)                                                                \
-    X(LocalHandle, 4, 508)
+    X(LocalHandle, 4, 508)                                                                         \
+    X(SleepEx, 8, 682)                                                                             \
+    X(WaitForSingleObjectEx, 12, 726)                                                              \
+    X(QueueUserAPC, 12, 568)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

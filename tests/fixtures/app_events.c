@@ -11,6 +11,10 @@
  * time, with a time that runs out and for good by threads a SetEvent lets go,
  * opened twice by name, duplicated and closed, and pulsed. Q58REG saw Windows 95 answer
  * CreateEventA with the last error 0 and a look at an unset event with 258.
+ * And the calls that QueueUserAPC leaves for a thread, beside what
+ * w95t.q100sync holds of them: hundreds at once, one queued by another, one
+ * that ends a wait for objects and takes none of them, and those of a thread
+ * that never makes them.
  * It reports what it found in its exit status (ADR-029).
  */
 
@@ -28,6 +32,17 @@ __declspec(dllimport) unsigned long __stdcall WaitForMultipleObjects(unsigned lo
                                                                      unsigned long dwMilliseconds);
 __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
                                                                   unsigned long dwMilliseconds);
+__declspec(dllimport) unsigned long __stdcall WaitForMultipleObjectsEx(unsigned long nCount,
+                                                                       void *const *lpHandles,
+                                                                       int bWaitAll,
+                                                                       unsigned long dwMilliseconds,
+                                                                       int bAlertable);
+__declspec(dllimport) unsigned long __stdcall WaitForSingleObjectEx(void *hHandle,
+                                                                    unsigned long dwMilliseconds,
+                                                                    int bAlertable);
+__declspec(dllimport) unsigned long __stdcall SleepEx(unsigned long dwMilliseconds, int bAlertable);
+__declspec(dllimport) unsigned long __stdcall QueueUserAPC(void(__stdcall *pfnAPC)(unsigned long),
+                                                           void *hThread, unsigned long dwData);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) void *__stdcall GetCurrentProcess(void);
 __declspec(dllimport) int __stdcall DuplicateHandle(void *hSourceProcessHandle, void *hSourceHandle,
@@ -47,6 +62,8 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
 #define WAIT_OBJECT_0 0x00000000UL
 #define WAIT_TIMEOUT 0x00000102UL
+#define WAIT_IO_COMPLETION 0x000000C0UL
+#define THIS_THREAD ((void *) 0xFFFFFFFEUL)
 #define WAIT_FAILED 0xFFFFFFFFUL
 #define INFINITE 0xFFFFFFFFUL
 #define DUPLICATE_SAME_ACCESS 0x00000002UL
@@ -301,6 +318,121 @@ static int close_right(void)
            WaitForSingleObject(copy, 0) == WAIT_OBJECT_0 && CloseHandle(copy);
 }
 
+/* More than the kernel has memory for when it starts, so that it takes some more. */
+#define MANY_CALLS 300UL
+
+static volatile unsigned long calls_made;
+static volatile int calls_in_order;
+
+static void __stdcall counted_call(unsigned long number)
+{
+    calls_in_order = calls_in_order && number == calls_made;
+    calls_made++;
+}
+
+/* It leaves another one, which the same wait makes. */
+static void __stdcall queueing_call(unsigned long number)
+{
+    counted_call(number);
+    QueueUserAPC(counted_call, THIS_THREAD, number + 1);
+}
+
+static int calls_queued_right(void)
+{
+    unsigned long queued = 0;
+    unsigned long answer;
+    unsigned long i;
+
+    calls_made = 0;
+    calls_in_order = 1;
+    for (i = 0; i < MANY_CALLS; i++) {
+        queued += QueueUserAPC(counted_call, THIS_THREAD, i) != 0;
+    }
+    if (queued != MANY_CALLS || SleepEx(0, 0) != 0 || calls_made != 0) {
+        return 0;
+    }
+    CALL(answer = SleepEx(0, 1));
+    if (answer != WAIT_IO_COMPLETION || calls_made != MANY_CALLS || !calls_in_order) {
+        return 0;
+    }
+
+    CALL(answer = QueueUserAPC(queueing_call, THIS_THREAD, calls_made));
+
+    return answer != 0 && SleepEx(1000, 1) == WAIT_IO_COMPLETION &&
+           calls_made == MANY_CALLS + 2 && calls_in_order && SleepEx(0, 1) == WAIT_TIMEOUT;
+}
+
+static void *call_events[2];
+static volatile unsigned long call_answers[3];
+
+/* Three waits for good, which only a queued call ends: for one, for any and for all. */
+static unsigned long __stdcall called_waiter(void *argument)
+{
+    (void) argument;
+    CALL(call_answers[0] = WaitForSingleObjectEx(call_events[0], INFINITE, 1));
+    CALL(call_answers[1] = WaitForMultipleObjectsEx(2, call_events, 0, INFINITE, 1));
+    CALL(call_answers[2] = WaitForMultipleObjectsEx(2, call_events, 1, INFINITE, 1));
+
+    return calls_made;
+}
+
+/* It ends with calls that no wait of its own has made. */
+static unsigned long __stdcall deaf_waiter(void *argument)
+{
+    (void) argument;
+    Sleep(50);
+
+    return calls_made;
+}
+
+/*
+ * Each call wakes the waiter, whose events are all as they were: the first is
+ * automatic, and set only once the waiter has gone. A thread that has ended
+ * takes no more calls, and a handle to nothing names none.
+ */
+static int calls_wake_right(void)
+{
+    void *thread;
+    unsigned long id;
+    unsigned long i;
+    int right = 1;
+
+    call_events[0] = CreateEventA(0, 0, 0, 0);
+    call_events[1] = CreateEventA(0, 1, 0, 0);
+    call_answers[0] = call_answers[1] = call_answers[2] = WAIT_FAILED;
+    calls_made = 0;
+    calls_in_order = 1;
+
+    thread = CreateThread(0, 0, called_waiter, 0, 0, &id);
+    Sleep(50);
+    right = right && call_answers[0] == WAIT_FAILED;
+    for (i = 0; i < 3; i++) {
+        right = right && QueueUserAPC(counted_call, thread, i) != 0;
+        Sleep(50);
+        right = right && call_answers[i] == WAIT_IO_COMPLETION && calls_made == i + 1;
+    }
+    right = right && WaitForSingleObject(thread, 1000) == WAIT_OBJECT_0 && calls_in_order;
+
+    SetLastError(KEPT);
+    right = right && QueueUserAPC(counted_call, thread, 3) == 0 &&
+            GetLastError() == ERROR_INVALID_HANDLE;
+    CloseHandle(thread);
+    right = right && QueueUserAPC(counted_call, thread, 3) == 0;
+    SetEvent(call_events[0]);
+    right = right && WaitForSingleObjectEx(call_events[0], 0, 1) == WAIT_OBJECT_0;
+
+    thread = CreateThread(0, 0, deaf_waiter, 0, 0, &id);
+    for (i = 0; i < MANY_CALLS; i++) {
+        right = right && QueueUserAPC(counted_call, thread, i) != 0;
+    }
+    right = right && WaitForSingleObject(thread, 1000) == WAIT_OBJECT_0 && calls_made == 3;
+    CloseHandle(thread);
+    CloseHandle(call_events[0]);
+    CloseHandle(call_events[1]);
+
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -325,6 +457,12 @@ void mainCRTStartup(void)
     }
     if (pulse_right()) {
         checks |= APP_EVENTS_PULSE;
+    }
+    if (calls_queued_right()) {
+        checks |= APP_EVENTS_CALLS;
+    }
+    if (calls_wake_right()) {
+        checks |= APP_EVENTS_CALLS_WAKE;
     }
     if (stack_balanced) {
         checks |= APP_EVENTS_STACK_BALANCE;

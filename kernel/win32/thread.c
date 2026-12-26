@@ -88,6 +88,28 @@ _Static_assert((OBJECT_POOL_GENERATION_MAX << SECTION_NAME_SLOT_BITS) < SECTION_
 static ObjectPool sections;
 static ObjectPoolPart section_parts[SECTIONS_PARTS];
 
+/*
+ * A call queued to a thread (QueueUserAPC), which owns it by its TID. There
+ * are as many as programs queue: past those the boot has memory for, more is
+ * taken a part at a time and given back, as the sections' is.
+ */
+typedef struct ThreadCall
+{
+    struct ThreadCall *next;
+    ObjectPoolRef ref;
+    uint32_t routine;
+    uint32_t argument;
+} ThreadCall;
+
+#define CALL_TYPE 1U
+#define CALLS_AT_BOOT 128U
+#define CALLS_PART 256U
+#define CALLS_PARTS 128U
+#define CALLS_MOST (CALLS_AT_BOOT + CALLS_PARTS * CALLS_PART)
+
+static ObjectPool calls;
+static ObjectPoolPart call_parts[CALLS_PARTS];
+
 static Win32ThreadBlock *block_of(const Thread *thread)
 {
     return (Win32ThreadBlock *) (uintptr_t) thread->tib;
@@ -323,16 +345,26 @@ static void release_waited_object(Thread *thread)
     }
 }
 
+/* The calls nobody will make any more. */
+static void release_calls(Thread *thread)
+{
+    (void) object_pool_release_owner(&calls, thread->tid, NULL, NULL);
+    thread->calls = NULL;
+    thread->last_call = NULL;
+}
+
 /*
  * What a thread holds of the machine's in the middle of a call: its place on
- * any queue, the object it waited on, and what the call had taken. Each is
- * given back once, so a thread released already gives back nothing more.
+ * any queue, the object it waited on, the calls queued to it, and what the
+ * call had taken. Each is given back once, so a thread released already gives
+ * back nothing more.
  */
 static void release_holdings(Thread *thread)
 {
     scheduler_lock_drop(thread);
     wait_queue_leave(thread);
     release_waited_object(thread);
+    release_calls(thread);
 #ifdef CONFIG_GUI
     user32_thread_ended(thread->tid);
 #endif
@@ -961,24 +993,95 @@ bool thread_fpu_boot(PhysAllocator *allocator)
     return true;
 }
 
-bool thread_sections_boot(PhysAllocator *allocator)
+/* A pool's first @p count objects, from the boot's memory. */
+static bool pool_boot(PhysAllocator *allocator, ObjectPool *pool, size_t object_size,
+                      uint32_t count)
 {
     PhysRange slots;
     PhysRange storage;
 
-    if (phys_allocate_aligned_range(allocator, SECTIONS_AT_BOOT * sizeof(ObjectPoolSlot),
-                                    PHYS_FRAME_SIZE, &slots) != PhysOk ||
-        phys_allocate_aligned_range(allocator, SECTIONS_AT_BOOT * sizeof(Section), PHYS_FRAME_SIZE,
-                                    &storage) != PhysOk) {
+    if (phys_allocate_aligned_range(allocator, count * sizeof(ObjectPoolSlot), PHYS_FRAME_SIZE,
+                                    &slots) != PhysOk ||
+        phys_allocate_aligned_range(allocator, count * object_size, PHYS_FRAME_SIZE, &storage) !=
+            PhysOk) {
         return false;
     }
 
-    object_pool_init(&sections, phys_to_virt(slots.base), phys_to_virt(storage.base),
-                     sizeof(Section), SECTIONS_AT_BOOT);
+    object_pool_init(pool, phys_to_virt(slots.base), phys_to_virt(storage.base), object_size,
+                     count);
+
+    return true;
+}
+
+bool thread_sections_boot(PhysAllocator *allocator)
+{
+    if (!pool_boot(allocator, &sections, sizeof(Section), SECTIONS_AT_BOOT)) {
+        return false;
+    }
     object_pool_grow_by(&sections, section_parts, SECTIONS_PART, SECTIONS_MOST, frame_table_room,
                         allocator);
 
     return true;
+}
+
+bool thread_calls_boot(PhysAllocator *allocator)
+{
+    if (!pool_boot(allocator, &calls, sizeof(ThreadCall), CALLS_AT_BOOT)) {
+        return false;
+    }
+    object_pool_grow_by(&calls, call_parts, CALLS_PART, CALLS_MOST, frame_table_room, allocator);
+
+    return true;
+}
+
+bool thread_call_queue(Thread *thread, uint32_t routine, uint32_t argument)
+{
+    ObjectPoolRef ref;
+    ThreadCall *call = object_pool_alloc(&calls, CALL_TYPE, thread->tid, &ref);
+
+    if (call == NULL) {
+        return false;
+    }
+
+    *call = (ThreadCall) {NULL, ref, routine, argument};
+    if (thread->calls == NULL) {
+        thread->calls = call;
+    } else {
+        thread->last_call->next = call;
+    }
+    thread->last_call = call;
+
+    if (thread->state == ThreadBlocked && thread->wait.alertable) {
+        scheduler_wake(thread, THREAD_CALLED);
+    }
+
+    return true;
+}
+
+bool thread_call_take(uint32_t *routine_out, uint32_t *argument_out)
+{
+    ThreadCall *call = current_thread->calls;
+
+    if (call == NULL) {
+        return false;
+    }
+
+    *routine_out = call->routine;
+    *argument_out = call->argument;
+    current_thread->calls = call->next;
+    object_pool_free(&calls, call->ref);
+
+    return true;
+}
+
+void thread_set_alertable(bool alertable)
+{
+    current_thread->wait.alertable = alertable;
+}
+
+uint32_t thread_calls_live(void)
+{
+    return object_pool_live(&calls);
 }
 
 static uint32_t current_pid(void)

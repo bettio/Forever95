@@ -6,6 +6,10 @@ ResetEvent@4
 PulseEvent@4
 WaitForMultipleObjects@16
 WaitForSingleObject@8
+WaitForMultipleObjectsEx@20
+WaitForSingleObjectEx@12
+SleepEx@8
+QueueUserAPC@12
 CloseHandle@4
 GetCurrentProcess@0
 DuplicateHandle@28

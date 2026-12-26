@@ -544,6 +544,7 @@ BOOL WINAPI k32_IsBadCodePtr(const void *lpfn);
 BOOL WINAPI k32_GetExitCodeThread(DWORD hThread, DWORD *lpExitCode);
 
 DWORD WINAPI k32_WaitForSingleObject(DWORD hHandle, DWORD dwMilliseconds);
+DWORD WINAPI k32_WaitForSingleObjectEx(DWORD hHandle, DWORD dwMilliseconds, BOOL bAlertable);
 
 DWORD WINAPI k32_WaitForMultipleObjects(DWORD nCount, const DWORD *lpHandles, BOOL bWaitAll,
                                         DWORD dwMilliseconds);
@@ -645,6 +646,8 @@ int WINAPI k32_CompareStringA(DWORD Locale, DWORD dwCmpFlags, const char *lpStri
                               const char *lpString2, int cchCount2);
 
 void WINAPI k32_Sleep(DWORD dwMilliseconds);
+DWORD WINAPI k32_SleepEx(DWORD dwMilliseconds, BOOL bAlertable);
+DWORD WINAPI k32_QueueUserAPC(DWORD pfnAPC, DWORD hThread, DWORD dwData);
 
 DWORD WINAPI k32_GetTickCount(void);
 BOOL WINAPI k32_QueryPerformanceFrequency(uint32_t *lpFrequency);

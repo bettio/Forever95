@@ -3042,6 +3042,8 @@
 #define APP_EVENTS_CLOSE 0x0020
 #define APP_EVENTS_STACK_BALANCE 0x0040
 #define APP_EVENTS_PULSE 0x0080
+#define APP_EVENTS_CALLS 0x0100
+#define APP_EVENTS_CALLS_WAKE 0x0200
 
 /* k32.mapping, one bit per check the file-mapping program makes (C1, Q42SYS's answers). */
 #define APP_MAPPING_ANONYMOUS 0x0001

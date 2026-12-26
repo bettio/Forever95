@@ -71,6 +71,17 @@ typedef struct
 bool waitable_prepare(const uint32_t *handles, uint32_t count, WaitMany *many);
 
 /**
+ * @brief Make every call queued to the running thread, the oldest first
+ *
+ * What an alertable wait does before it looks at its objects, and again when
+ * a call ends it (Q100SYNC apc). A call queued by one of them is made too.
+ * The program runs meanwhile, so nothing read before is good after it.
+ *
+ * @return Whether there was one
+ */
+bool k32_queued_calls_run(void);
+
+/**
  * @brief Take the lowest signalled object, or with all every one at once
  *
  * @return WAIT_OBJECT_0 + its index, WAIT_OBJECT_0 for all, or WAIT_TIMEOUT with nothing taken

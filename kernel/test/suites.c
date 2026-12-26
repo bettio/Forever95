@@ -7118,6 +7118,8 @@ static void run_events_checks(const SuiteContext *context)
         {"events_unnamed", APP_EVENTS_UNNAMED},
         {"events_manual", APP_EVENTS_MANUAL},
         {"events_automatic", APP_EVENTS_AUTOMATIC},
+        {"events_calls", APP_EVENTS_CALLS},
+        {"events_calls_wake", APP_EVENTS_CALLS_WAKE},
         {"events_wake", APP_EVENTS_WAKE},
         {"events_named", APP_EVENTS_NAMED},
         {"events_close", APP_EVENTS_CLOSE},
@@ -7127,6 +7129,7 @@ static void run_events_checks(const SuiteContext *context)
 
     run_self_checking_application(context, events_checks,
                                   sizeof(events_checks) / sizeof(events_checks[0]));
+    qemu_test_check("events_calls_released", thread_calls_live() == 0);
 }
 
 static void run_toolhelp_checks(const SuiteContext *context)

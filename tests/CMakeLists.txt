@@ -5892,6 +5892,9 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: events_close PASS"
             "CHECK: events_stack_balance PASS"
             "CHECK: events_pulse PASS"
+            "CHECK: events_calls PASS"
+            "CHECK: events_calls_wake PASS"
+            "CHECK: events_calls_released PASS"
             "CHECK: objects_released PASS"
             "TEST_RESULT: PASS"
         REJECT
@@ -13995,17 +13998,31 @@ if(FOREVER95_GUI)
     # Named objects made and opened (Q100SYNC /sync, run 12): Create on a
     # name an object of its own type or another has, and "" twice; the Open
     # calls, OpenEventA's among them, on a name missing, in another case, of
-    # another type, NULL and "", and with access 0. Held up to the names'
-    # lengths: the rest is KERNEL32's own to settle (run 12's part K).
+    # another type, NULL and "", and with access 0; ReleaseMutex by a thread
+    # that does not own it, handles closed and duplicated; the calls that
+    # QueueUserAPC leaves, and what every wait, alertable or not, answers with
+    # them; and MsgWaitForMultipleObjects with up to 63 objects.
+    # Left out, since ours still answers otherwise: names past 255 characters,
+    # a SECURITY_ATTRIBUTES of the wrong size and a name that cannot be read
+    # (len, salen, namebad), a semaphore made or released with counts out of
+    # range (sem, sem_bad, rs, rsn), the last error 0 that Windows 95 leaves
+    # on a handle's end and on a thread's first call of USER (ch, cs_, first,
+    # mwt, qstatus), and DuplicateHandle on snapshots, searches and consoles
+    # (search, chf, dhs, find, std_, x_).
     # Replaced: the clock the probe times with, WINMM's on the reference
-    # machine, which ours lacks.
+    # machine, which ours lacks. Masked: how long a wait took, and the number
+    # that QueueUserAPC answers.
     forever95_add_w95t_test(Q100SYNC
         "83c74ff2799799b0343b9d0fb008b196bac5b3f687d45404662f1ad0e878825c"
-        UNTIL_LINE "Q100SYNC|len|"
         SKIP "\\|env2?\\|"
+             "\\|len\\|" "\\|c=(salen|namebad|sem_bad|search|find|std_|x_|cs_|first|qstatus)"
+             "\\|(sem|rs|rsn|chf|dhs|mwt)\\|"
+             "\\|ch\\|c=(process|pthread|openself|thread|thread_live|conout|conin|snapshot)\\|"
         REPLACE "Q100SYNC|clk|src=mm" "Q100SYNC|clk|src=tick"
+        MASK "(\\|el=)[0-9]+" "\\1*"
+             "(\\|apo\\|q=)[0-9]+" "\\1*"
         TIMEOUT 60
-        LABELS win32)
+        LABELS "win32;thread")
 
     # The desktop's labels over a wallpaper (Q100WLAB, run 12, under
     # Explorer on copy B): My Computer's label a box of the desktop's colour

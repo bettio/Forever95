@@ -335,6 +335,52 @@ void WINAPI k32_Sleep(DWORD dwMilliseconds)
 }
 
 /*
+ * An alertable sleep makes the calls queued to its thread, before it sleeps
+ * or as soon as one comes, and one that runs out answers WAIT_TIMEOUT, not 0
+ * (Q100SYNC sleep_on, sleep_ex, two_late, apo).
+ */
+DWORD WINAPI k32_SleepEx(DWORD dwMilliseconds, BOOL bAlertable)
+{
+    if (bAlertable == FALSE) {
+        k32_Sleep(dwMilliseconds);
+        return 0;
+    }
+
+    if (k32_queued_calls_run()) {
+        return WAIT_IO_COMPLETION;
+    }
+    thread_set_alertable(true);
+    k32_Sleep(dwMilliseconds);
+    thread_set_alertable(false);
+
+    return k32_queued_calls_run() ? WAIT_IO_COMPLETION : WAIT_TIMEOUT;
+}
+
+/*
+ * Windows 95's answer is a number of its own that is not 0, with the last
+ * error kept (Q100SYNC apo). PROVISIONAL: a handle that names no thread, a
+ * thread that has ended, and one that has not begun yet, whose calls wait
+ * here for its first alertable wait.
+ */
+DWORD WINAPI k32_QueueUserAPC(DWORD pfnAPC, DWORD hThread, DWORD dwData)
+{
+    Thread *thread = hThread == K32_PSEUDO_THREAD
+                         ? thread_current()
+                         : handle_table_find_thread(process_handles(), hThread);
+
+    if (thread == NULL || thread->state == ThreadTerminated) {
+        thread_set_last_error(ERROR_INVALID_HANDLE);
+        return 0;
+    }
+    if (!thread_call_queue(thread, pfnAPC, dwData)) {
+        thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
+        return 0;
+    }
+
+    return 1;
+}
+
+/*
  * Milliseconds since boot, counted by the timer: it moves in steps of one
  * tick, 10 ms, where Windows 95's moves in finer ones (Q05TIMER measured a
  * 248 ms interval). Nothing measured depends on the finer step.

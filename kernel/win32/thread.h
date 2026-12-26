@@ -425,6 +425,44 @@ bool thread_wait_for_console(struct Console *console, uint32_t ticks);
  */
 void thread_sleep(uint32_t ticks);
 
+/* What a wait that a queued call ended was woken with. */
+#define THREAD_CALLED 0xFFFFFFF1U
+
+/**
+ * @brief Take the memory for the calls queued to threads, at boot
+ *
+ * @return false when the frames could not be had
+ */
+bool thread_calls_boot(PhysAllocator *allocator);
+
+/**
+ * @brief Queue a call for a thread to make in its next alertable wait
+ *
+ * One that waits alertably now is woken for it, with THREAD_CALLED.
+ *
+ * @param routine Where in the program to call
+ * @param argument What to pass
+ * @return false when there is no memory for one more
+ */
+bool thread_call_queue(Thread *thread, uint32_t routine, uint32_t argument);
+
+/**
+ * @brief Take the oldest call queued to the running thread
+ *
+ * @return false when none is left
+ */
+bool thread_call_take(uint32_t *routine_out, uint32_t *argument_out);
+
+/**
+ * @brief Say whether a queued call ends the running thread's waits from here on
+ */
+void thread_set_alertable(bool alertable);
+
+/**
+ * @brief How many calls are queued, to every thread
+ */
+uint32_t thread_calls_live(void);
+
 /**
  * @brief Block the current thread on a queue of the kernel log's readers,
  *        until the scheduler sees more logged (init_services_wake_readers)
