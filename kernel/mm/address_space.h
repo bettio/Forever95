@@ -119,7 +119,7 @@ regions_error_t address_space_share(AddressSpace *space, uint32_t address, uint3
  * @brief Share frames where they fit: address_space_share at a base the map chooses
  *
  * For frames a program and another owner both reach, such as an exclusive
- * program's screen buffers (M4), whose place in the program's space is not
+ * program's screen buffers (ADR-415), whose place in the program's space is not
  * the kernel's to fix.
  *
  * @param[out] base_out Receives where the frames are mapped

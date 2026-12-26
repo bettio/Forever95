@@ -30,7 +30,7 @@
 /* As many sizes as a mode list holds, each at every depth. */
 #define SIZES_MAX (DDRAW_MODES_MAX / DDRAW_MODES_DEPTHS)
 
-/* M4's calls for the screen an exclusive program takes (user_startup.h, ADR-415). */
+/* The kernel's calls for the screen an exclusive program takes (user_startup.h, ADR-415). */
 #define DISPLAY_EXCLUSIVE_CALL 0xF044UL
 #define DISPLAY_MODE_CALL 0xF045UL
 #define DISPLAY_BUFFERS_CALL 0xF046UL

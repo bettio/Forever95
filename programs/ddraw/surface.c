@@ -97,7 +97,7 @@ static SurfaceInterface *surface_checked(void *self)
 }
 
 /*
- * Whether a chain's buffer in M4's memory is lost: the screen's generation
+ * Whether a chain's buffer in the kernel's memory is lost: the screen's generation
  * moved since it was made, at a new mode or a focus loss, or the level that
  * held it was given back. The DLL's own memory is never lost. The word is
  * read where it is, with no call (ADR-488).
@@ -238,7 +238,7 @@ static void surface_free(SurfaceObject *surface)
 /*
  * A chain ends with its front, every back buffer with it whatever its
  * count, as DirectX ends a complex surface's parts with their root; a chain
- * in M4's buffers gives them back. PROVISIONAL until Q106FULL's rel cases.
+ * in the kernel's buffers gives them back. PROVISIONAL until Q106FULL's rel cases.
  */
 static void surface_end(SurfaceObject *surface)
 {
@@ -324,9 +324,9 @@ static SurfaceObject *surface_new(DirectDrawObject *owner, DWORD caps, ddraw_for
 }
 
 /*
- * M4's buffers for a chain of @p count at the screen's mode, the layout
- * theirs, and the screen's word kept; M4's answers as DirectDraw's
- * (PROVISIONAL: a screen not held DDERR_SURFACELOST, more buffers than M4
+ * The kernel's buffers for a chain of @p count at the screen's mode, the layout
+ * theirs, and the screen's word kept; the kernel's answers as DirectDraw's
+ * (PROVISIONAL: a screen not held DDERR_SURFACELOST, more buffers than it
  * makes DDERR_OUTOFVIDEOMEMORY).
  */
 static HRESULT chain_buffers(DirectDrawObject *owner, DWORD count, DdrawLayout *layout,
@@ -363,13 +363,13 @@ static HRESULT chain_buffers(DirectDrawObject *owner, DWORD count, DdrawLayout *
     return DD_OK;
 }
 
-/* Whether a full-screen program's surfaces at a mode of this format can be M4's buffers. */
+/* Whether a full-screen program's surfaces of this format can be the kernel's buffers. */
 static BOOL has_buffers(ddraw_format_t format)
 {
     return format == DdrawFormatRgb555 || format == DdrawFormatPalette8;
 }
 
-/* A buffer of a chain at an 8 or 16-bit mode takes M4's, made in the screen's generation now. */
+/* A buffer of a chain at an 8 or 16-bit mode is the kernel's, of the screen's generation now. */
 static void take_buffer(SurfaceObject *surface, const DirectDrawBuffers *buffers, DWORD index)
 {
     surface->pixels = (BYTE *) buffers->buffers[index];
@@ -381,9 +381,9 @@ static void take_buffer(SurfaceObject *surface, const DirectDrawBuffers *buffers
  * A flip chain, its front the screen and each back buffer in video memory,
  * as on a card whose frame buffer is the front; ddraw_chain.c has its caps
  * and its order. Each back buffer is held once by its attachment. At an 8 or
- * 16-bit mode the buffers are M4's, which the display server shows from
+ * 16-bit mode the buffers are the kernel's, which the display server shows from
  * the first flip or the first drawing on the front, the screen keeping what
- * it showed until then, as a card's does (ADR-488); at 32 bits, which M4
+ * it showed until then, as a card's does (ADR-488); at 32 bits, which it
  * does not show, they are the DLL's own memory. PROVISIONAL until
  * Q106FULL's chain cases.
  */
@@ -460,7 +460,7 @@ static HRESULT create_chain(DirectDrawObject *owner, const DdrawMode *screen, DW
 
 /*
  * The primary of a 256-colour or a 16-bit mode with no back buffer: one of
- * M4's buffers, so that a program draws straight on the screen as on a card
+ * the kernel's buffers, so that a program draws straight on the screen as on a card
  * (Q123KEY).
  */
 static HRESULT create_lone_primary(DirectDrawObject *owner, DWORD caps, ddraw_format_t format,
@@ -929,7 +929,7 @@ static HRESULT WINAPI surface_lock(IDirectDrawSurface *self, RECT *lpDestRect,
 }
 
 /*
- * A lost chain's front given new buffers by M4, the back buffers with it,
+ * A lost chain's front given new buffers by the kernel, the back buffers with it,
  * when the screen is the program's again in the chain's mode; their pixels
  * are zero, for the program to draw again.
  */
@@ -1800,12 +1800,12 @@ HRESULT directdraw_flip_to_gdi(DirectDrawObject *owner, BOOL *shown)
 /*
  * A flip moves the chain's memory along it, or to a target, the front taking
  * the next buffer's, as DirectX 6 does (Q106FULL; ddraw_chain_flipped), and
- * shows the front's new buffer through M4. It is done at the next vertical
+ * shows the front's new buffer through the kernel. It is done at the next vertical
  * blank (ADR-486): a flip before that waits for it with DDFLIP_WAIT and
  * answers DDERR_WASSTILLDRAWING without, as DirectX 6 does. Only a chain's
  * front flips (DDERR_NOTFLIPPABLE, Q106FULL); a flag but DDFLIP_WAIT, a
  * target not among its back buffers, and a buffer locked are refused,
- * PROVISIONAL. A chain at 32 bits, which M4 does not show, moves its memory
+ * PROVISIONAL. A chain at 32 bits, which it does not show, moves its memory
  * and says so once.
  */
 static HRESULT WINAPI surface_flip(IDirectDrawSurface *self,

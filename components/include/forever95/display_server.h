@@ -101,7 +101,7 @@ typedef struct
     volatile uint32_t answered;
     volatile int32_t answer;
     /*
-     * Version 3 (M4): what a post shows. 0 is the desktop; 1 to
+     * Version 3 (ADR-415): what a post shows. 0 is the desktop; 1 to
      * DISPLAY_SERVER_BUFFERS is that buffer of an exclusive program's, its
      * words in @c buffer_format, @c buffer_width by @c buffer_height, rows
      * @c buffer_pitch apart, mapped in the server's space at @c buffer_at,

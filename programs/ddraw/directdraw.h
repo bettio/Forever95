@@ -123,7 +123,7 @@ struct DirectDrawObject
     /* It set the display's mode, which RestoreDisplayMode and its end put back. */
     BOOL mode_set;
     /*
-     * While its chain is in M4's buffers, the screen's word, (generation << 1)
+     * While its chain is in the kernel's buffers, the screen's word, (generation << 1)
      * | held, read where it is without a call; NULL otherwise.
      */
     const volatile DWORD *screen_state;
@@ -167,7 +167,7 @@ struct SurfaceObject
     SurfaceObject *attached;
     /* The front's count of back buffers, 0 for every other surface. */
     DWORD backs;
-    /* Which of M4's buffers its memory is now, or DIRECTDRAW_NO_BUFFER for the DLL's own. */
+    /* Which of the kernel's buffers it has now, or DIRECTDRAW_NO_BUFFER for the DLL's own. */
     DWORD buffer;
     /* The screen's generation its buffer was made in: a later one has lost it. */
     DWORD generation;
@@ -247,7 +247,7 @@ void directdraw_wait_until(uint64_t when);
 /** @brief When the next vertical blank of a refresh of @p lines begins, on the clock */
 uint64_t directdraw_next_blank(uint32_t lines);
 
-/* The display's calls' answers (M4, user_startup.h's DISPLAY_CALL_). */
+/* The display's calls' answers (ADR-415, user_startup.h's DISPLAY_CALL_). */
 #define DIRECTDRAW_DISPLAY_DONE 0U
 #define DIRECTDRAW_DISPLAY_NOT_LISTED 1U
 #define DIRECTDRAW_DISPLAY_NOT_OWNER 2U
@@ -270,7 +270,7 @@ DWORD directdraw_display_exclusive(HWND window, DWORD level);
  */
 DWORD directdraw_display_set_mode(DWORD width, DWORD height, DWORD bits);
 
-/* The buffers M4 makes for an exclusive program's chain, as 0xF046 answers them. */
+/* The buffers the kernel makes for an exclusive program's chain, as 0xF046 answers them. */
 #define DIRECTDRAW_DISPLAY_BUFFERS_MAX 4U
 #define DIRECTDRAW_DISPLAY_RGB555 3U
 #define DIRECTDRAW_DISPLAY_INDEX8 4U
@@ -291,7 +291,7 @@ typedef struct DirectDrawBuffers
 } DirectDrawBuffers;
 
 /**
- * @brief Makes @p count of M4's buffers at the screen's mode, mapped into
+ * @brief Makes @p count of the kernel's buffers at the screen's mode, mapped into
  *        the process, freeing any it had; 0 only frees them
  *
  * @return A DIRECTDRAW_DISPLAY_ answer

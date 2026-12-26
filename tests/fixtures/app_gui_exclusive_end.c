@@ -7,7 +7,7 @@
  * different compiler for a different target and keeps the Windows spelling of
  * the API it calls.
  *
- * The exclusive-end program (M4): a window of its own takes the screen and sets
+ * The exclusive-end program (ADR-415): a window of its own takes the screen and sets
  * 800x600 at 16 bits through DDRAW.DLL's private calls, then the program ends
  * with the mode still set, as one that crashes would. The suite holds that the
  * desktop's mode came back and nothing of the bigger screen stayed. Started by

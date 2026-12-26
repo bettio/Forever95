@@ -424,7 +424,7 @@ static HRESULT WINAPI get_fourcc_codes(IDirectDraw *self, DWORD *lpNumCodes, DWO
 
 /*
  * The level and its window are the object's; exclusive mode is one
- * object's at a time, and the screen one process's (M4). Taking it covers
+ * object's at a time, and the screen one process's (ADR-415). Taking it covers
  * the screen with the window, topmost; the normal level gives the screen
  * back and takes the window out of the topmost band, keeping the mode, as
  * DirectX 6 does (Q106FULL). The screen held by another process answers
@@ -463,7 +463,7 @@ static HRESULT WINAPI set_cooperative_level(IDirectDraw *self, HWND hWnd, DWORD 
     if (!taking && exclusive_owner == object) {
         given_back = object->window;
         exclusive_owner = NULL;
-        /* M4 frees the buffers with the level: its chain is lost. */
+        /* The kernel frees the buffers with the level: its chain is lost. */
         object->screen_state = NULL;
     }
     object->level = dwFlags;
@@ -483,7 +483,7 @@ static HRESULT WINAPI set_cooperative_level(IDirectDraw *self, HWND hWnd, DWORD 
 
 /*
  * SetDisplayMode, both forms: a mode DirectDraw lists, set by the screen's
- * owner (M4), the window sized to it and kept topmost, as DirectX 6 does
+ * owner (ADR-415), the window sized to it and kept topmost, as DirectX 6 does
  * (Q106FULL). An unlisted size or depth answers DDERR_INVALIDMODE, as
  * there. Without exclusive mode ours answers DDERR_NOEXCLUSIVEMODE, and a
  * refresh rate the list lacks DDERR_INVALIDMODE, any flag
@@ -761,7 +761,7 @@ static HRESULT WINAPI get_gdi_surface(IDirectDraw *self, IDirectDrawSurface **lp
 
 /*
  * FlipToGDISurface (ADR-490): the chain's first front buffer made the front
- * again, and the desktop GDI draws on shown in place of the buffers (M4's
+ * again, and the desktop GDI draws on shown in place of the buffers (the kernel's
  * present of the desktop), so that a program's dialog is seen while it keeps
  * the screen; its next flip shows the chain again. The desktop is shown with
  * no lock of ours held.

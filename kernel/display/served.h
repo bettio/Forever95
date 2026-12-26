@@ -135,7 +135,7 @@ typedef enum
  */
 display_change_t display_change(uint32_t width, uint32_t height);
 
-/* An exclusive program's buffers (M4), as display_buffers_take made them. */
+/* An exclusive program's buffers (ADR-415), as display_buffers_take made them. */
 typedef struct
 {
     uint32_t count;
@@ -175,7 +175,7 @@ bool display_buffer_show(uint32_t index, bool whole, int32_t left, int32_t top, 
  * @brief Rows of the shown buffer written outside any present, presented at the next post
  *
  * Nothing when @p index is not the buffer shown: the scan-out of an exclusive
- * program's buffer (M4).
+ * program's buffer (ADR-415).
  */
 void display_buffer_rows(uint32_t index, uint32_t top, uint32_t bottom);
 

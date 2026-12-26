@@ -845,7 +845,7 @@ extern "C" {
 #define SYSTEM_SOUNDS_TAKEN 1U
 
 /*
- * An exclusive DirectDraw program's screen (M4, ADR-415; DDRAW.DLL's): 0xF044
+ * An exclusive DirectDraw program's screen (ADR-415; DDRAW.DLL's): 0xF044
  * takes or gives back the screen for a window of the caller's (ECX the window,
  * EDX the DDSCL word: DDSCL_EXCLUSIVE takes, without it gives back); 0xF045 sets
  * the screen's mode (ECX width, EDX height, EBX 8, 16 or 32 bits; all 0 puts the

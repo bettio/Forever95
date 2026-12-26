@@ -47,7 +47,7 @@ typedef struct
  */
 /*
  * What a 16-bit buffer's word holds, as an exclusive DirectDraw program draws
- * it (M4): red, green and blue in 5, 6 and 5 bits, or in 5 bits each with the
+ * it (ADR-415): red, green and blue in 5, 6 and 5 bits, or in 5 bits each with the
  * top bit unused, blue lowest.
  */
 typedef enum

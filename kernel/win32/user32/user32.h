@@ -859,7 +859,7 @@ void user32_thread_ended(uint32_t tid);
  */
 void user32_regions_left(uint32_t tid, uint32_t address);
 
-/* An exclusive DirectDraw program's screen (M4, exclusive.c): its private calls, and the
+/* An exclusive DirectDraw program's screen (ADR-415, exclusive.c): its private calls, and the
  * work the window system leaves for the gate, done before a call when pending. */
 uint32_t user32_display_call(uint32_t id, uint32_t ecx, uint32_t edx, uint32_t ebx);
 /* 0xF131: a window's visible part copied out as rectangles; how many it has. */

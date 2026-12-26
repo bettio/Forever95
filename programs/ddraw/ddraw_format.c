@@ -138,7 +138,7 @@ ddraw_format_t ddraw_format_of_depth(uint32_t bits)
 
 /*
  * A 16-bit screen holds 5:5:5 words, as Windows 95's Cirrus driver sets it
- * up and as the display server shows them (Q106FULL; M4), though DirectX
+ * up and as the display server shows them (Q106FULL; ADR-415), though DirectX
  * lists its 16-bit modes as 5:6:5 (Q106DDRW).
  */
 ddraw_format_t ddraw_format_of_screen(uint32_t bits)

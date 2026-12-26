@@ -850,7 +850,7 @@ void syscall_dispatch(TrapFrame *frame)
 #ifdef CONFIG_GUI
     /*
      * What an exclusive program's screen left for a thread outside the window
-     * system (M4). A change of mode tells the thread's own windows, so it is
+     * system (ADR-415). A change of mode tells the thread's own windows, so it is
      * served as a call of its own: with no frame named there would be no stack
      * to call into, and with an outer call's the stack below it is in use.
      */

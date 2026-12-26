@@ -8,7 +8,7 @@
  * The display driver's presenting (ADR-403): the desktop's 32-bit pixels as
  * each kind of screen stores them, a rectangle cut to what both have, and the
  * screen past the desktop cleared; and an exclusive program's 16-bit words, each
- * field moved up as a card shows a 16-bit mode (M4).
+ * field moved up as a card shows a 16-bit mode (ADR-415).
  */
 
 #include "host_test.h"

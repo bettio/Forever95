@@ -24811,7 +24811,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
-    # M4: an exclusive program's 16-bit screen through the display driver, held
+    # ADR-415: an exclusive program's 16-bit screen through the display driver, held
     # by its screendump, and what a focus loss and the level's end leave.
     forever95_build_pe_fixture(
         NAME app_gui_exclusive
@@ -31123,7 +31123,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "PANIC:"
                 "CPU_EXCEPTION:")
 
-        # Exclusive mode and the display's mode over M4's calls (ADR-487), on
+        # Exclusive mode and the display's mode over the kernel's calls (ADR-487), on
         # the display driver and QEMU's standard card: the window over the
         # screen and topmost, 800x600 at 16 bits and 5:5:5, a game's 16x16
         # probe surface, IDirectDraw2's form, the refusals, the normal level
@@ -31170,7 +31170,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "PANIC:"
                 "CPU_EXCEPTION:")
 
-        # A flip chain on the screen in M4's buffers (ADR-488): bars drawn in
+        # A flip chain on the screen in the kernel's buffers (ADR-488): bars drawn in
         # the back buffer, flipped, a fill and a locked box on the front, held
         # by the screendump as the screen shows them (the hash of the picture
         # drawn, its 5:5:5 words widened by shifts); then the memory moving at

@@ -14201,7 +14201,7 @@ static bool desktop_back(void)
 }
 
 /*
- * M4: a program that ends with its exclusive mode set: the desktop's mode
+ * ADR-415: a program that ends with its exclusive mode set: the desktop's mode
  * back at its end, and nothing of the bigger screen kept.
  */
 static void run_exclusive_end_checks(const SuiteContext *context)
@@ -14215,7 +14215,7 @@ static void run_exclusive_end_checks(const SuiteContext *context)
 }
 
 /*
- * M4: a program that faults with its exclusive mode set, started by another
+ * ADR-415: a program that faults with its exclusive mode set, started by another
  * that waits for it: the mode back at the waiter's next call, and the screen
  * the faulting program's alone while it holds it. The faulting thread ends in
  * no call of its own, where telling its windows would call into it outside
@@ -14235,7 +14235,7 @@ static void run_exclusive_crash_checks(const SuiteContext *context)
 }
 
 /*
- * M4: an exclusive program's 16-bit buffer on the screen, held by the
+ * ADR-415: an exclusive program's 16-bit buffer on the screen, held by the
  * screendump as the kernel says the screen shows it, its first wait for a
  * message being its frame; then the program's own checks.
  */

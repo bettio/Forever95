@@ -5,7 +5,7 @@
  */
 
 /*
- * An exclusive DirectDraw program's screen (M4, ADR-415), for DDRAW.DLL's
+ * An exclusive DirectDraw program's screen (ADR-415), for DDRAW.DLL's
  * private calls: the window whose process took the screen with
  * DDSCL_EXCLUSIVE, the mode a process set and the desktop's size to put back,
  * the buffers of 16-bit words, or of bytes that name 256 colours, shared with

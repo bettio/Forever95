@@ -326,7 +326,7 @@ static bool adopt_boot_framebuffer(void)
     return true;
 }
 
-/* An exclusive program's words as the screen stores them (M4), made again when either changes. */
+/* An exclusive program's words as the screen stores them, made again when either changes. */
 static PresentTable words_table;
 static bool words_table_made;
 static PresentScreen words_table_screen;
@@ -510,7 +510,7 @@ static void present_overlay(const DisplayServerHeader *header, uint32_t count, P
 }
 
 /*
- * A post of an exclusive program's buffer (M4): the rows of its rectangle
+ * A post of an exclusive program's buffer (ADR-415): the rows of its rectangle
  * whose pixels the screen does not show yet, through the table, then, where
  * the pointer's box meets it and the pointer or what is under it changed, the
  * box from the buffer again and the pointer over it, so that no part of an

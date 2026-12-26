@@ -8,7 +8,7 @@
  * The desktop onto the screen (ADR-403): its 32-bit pixels into whatever the
  * mode stores, each colour's top bits at its field's place. A screen whose
  * pixel is the desktop's own takes rows as they are. An exclusive program's
- * 16-bit buffer goes through a table of every word (M4), each field widened as
+ * 16-bit buffer goes through a table of every word (ADR-415), each field widened as
  * a card shows a 16-bit mode, its bits moved up with nothing below them, so
  * that a screen of the buffer's own kind takes the words as they are. A
  * 256-colour buffer's bytes go through a table of its 256 colours, in

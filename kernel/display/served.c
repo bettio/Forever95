@@ -39,7 +39,7 @@
  */
 #define SURFACE_SLOT_A 0x30000000U
 #define SURFACE_SLOT_B 0x38000000U
-/* An exclusive program's buffers in the server's space (M4), each as far apart as a surface may be.
+/* An exclusive program's buffers in the server's space, each as far apart as a surface may be.
  */
 #define BUFFER_SLOT_FIRST 0x40000000U
 /* Pixels a shown buffer's hash widens at a time, on the stack. */
@@ -78,7 +78,7 @@ static struct
     int32_t right;
     int32_t bottom;
     /*
-     * An exclusive program's screen (M4): its buffers, which one the screen
+     * An exclusive program's screen (ADR-415): its buffers, which one the screen
      * shows (0 the desktop, whose posts wait meanwhile), what was drawn in it
      * and not posted, and the pointer's state to write with the next post.
      */
@@ -1043,7 +1043,7 @@ uint32_t display_shown(void)
     return served.shown;
 }
 
-/* The desktop is drawn at 32 bits whatever programs are told (M4: "DirectDraw only"). */
+/* The desktop is drawn at 32 bits whatever programs are told (ADR-415). */
 static uint32_t reported_bits = 32U;
 
 uint32_t display_reported_bits(void)

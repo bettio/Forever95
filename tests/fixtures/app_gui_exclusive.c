@@ -7,7 +7,7 @@
  * different compiler for a different target and keeps the Windows spelling of
  * the API it calls.
  *
- * The exclusive-screen program (M4): a window of its own takes the screen
+ * The exclusive-screen program (ADR-415): a window of its own takes the screen
  * through DDRAW.DLL's private calls, sets 800x600 at 16 bits, makes two
  * buffers and shows the first, colour bars, which the suite holds as the
  * screen shows it; then a flip; then another thread's window in front, which
@@ -281,7 +281,7 @@ static void bars(const BUFFERS *buffers)
 
 /*
  * A block written into the shown buffer with no present after it: the
- * screen scans it out as a card scans its video memory (M4's scan-out).
+ * screen scans it out as a card scans its video memory (the kernel's scan-out).
  */
 static void block(const BUFFERS *buffers)
 {

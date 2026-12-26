@@ -2564,7 +2564,7 @@
 #define APP_CURSORGONE_CLEAN 0x0002
 #define APP_CURSORGONE_CARET 0x0004
 
-/* gui.exclusive_screen, one bit per check the exclusive-screen program makes (M4). */
+/* gui.exclusive_screen, one bit per check the exclusive-screen program makes (ADR-415). */
 #define APP_EXCL_TAKEN 0x0001
 #define APP_EXCL_MODE 0x0002
 #define APP_EXCL_BUFFERS 0x0004
@@ -2588,7 +2588,7 @@
 #define APP_EXCLIDX_ASKED 0x0040
 #define APP_EXCLIDX_CHILD 0x0080
 
-/* gui.exclusive_end: the exclusive-end program took the screen and set its mode (M4). */
+/* gui.exclusive_end: the exclusive-end program took the screen and set its mode (ADR-415). */
 #define APP_EXCLEND_SET 0x0001
 #define APP_EXCLEND_CRASH_BACK 0x0002
 #define APP_EXCLEND_FOREIGN 0x0004

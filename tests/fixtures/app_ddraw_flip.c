@@ -6,7 +6,7 @@
 
 /*
  * ddraw.flip: a flip chain on the screen through our DDRAW.DLL (ADR-488), in
- * M4's buffers at 800x600 and 16 bits, as Windows 95 with DirectX 6 flips
+ * the kernel's buffers at 800x600 and 16 bits, as Windows 95 with DirectX 6 flips
  * one (Q106FULL): bars drawn in the back buffer with Lock and Blt, flipped
  * to the screen, then a fill, a copy and a locked box drawn on the front,
  * and the back filled and written, which the screen must not show; the suite

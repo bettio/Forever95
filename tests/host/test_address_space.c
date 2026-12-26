@@ -336,7 +336,7 @@ static void test_share_keeps_its_frames(void)
 }
 
 /*
- * A share placed where it fits (an exclusive program's screen buffers, M4):
+ * A share placed where it fits (an exclusive program's screen buffers, ADR-415):
  * past what the space holds already, its frames in order, refused when the
  * arena has no room, and given back whole.
  */
