@@ -5951,6 +5951,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: mapping_close PASS"
             "CHECK: mapping_stack_balance PASS"
             "CHECK: mapping_offsets PASS"
+            "CHECK: mapping_large PASS"
             "CHECK: space_destroyed PASS"
             "CHECK: objects_released PASS"
             "TEST_RESULT: PASS"

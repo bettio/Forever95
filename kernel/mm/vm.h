@@ -39,10 +39,13 @@ extern "C" {
  * are made at boot and shared by every process directory, so a view is at
  * the same address in every process, as on Windows 95. It starts above the
  * arena's first 4 MiB, which has no table at all: 0x80000000 itself stays
- * one no program may touch (Q42SYS bad shared).
+ * one no program may touch (Q42SYS bad shared). A program that maps its data
+ * files whole may hold tens of megabytes at once. A mapping's pages are all in
+ * memory, so only as much of the window as there is RAM gets tables
+ * (paging_shared_views_size): 4 KiB for every 4 MiB, used or not.
  */
 #define VM_SHARED_VIEWS_BASE 0x80400000U
-#define VM_SHARED_VIEWS_SIZE 0x01000000U
+#define VM_SHARED_VIEWS_SIZE 0x08000000U
 
 /* What one page table covers. */
 #define VM_TABLE_SPAN 0x00400000U

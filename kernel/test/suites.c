@@ -7076,6 +7076,7 @@ static void run_mapping_checks(const SuiteContext *context)
         {"mapping_close", APP_MAPPING_CLOSE},
         {"mapping_stack_balance", APP_MAPPING_STACK_BALANCE},
         {"mapping_offsets", APP_MAPPING_OFFSETS},
+        {"mapping_large", APP_MAPPING_LARGE},
     };
 
     run_self_checking_application(context, mapping_checks,

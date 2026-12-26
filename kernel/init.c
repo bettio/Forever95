@@ -205,7 +205,8 @@ static bool is_kernel_space_sound(PhysRange kernel_image)
     for (uint32_t va = VM_SHARED_VIEWS_BASE; va - VM_SHARED_VIEWS_BASE < VM_SHARED_VIEWS_SIZE;
          va += VM_TABLE_SPAN) {
         uint32_t window = vm_directory_flags(space, va);
-        sound = sound && (window & VmPagePresent) != 0 && (window & VmPageUser) != 0 &&
+        uint32_t open = paging_shared_views_has_table(va) ? VmPagePresent | VmPageUser : 0;
+        sound = sound && (window & (VmPagePresent | VmPageUser)) == open &&
                 !vm_lookup(space, va, NULL, NULL);
     }
     sound = sound && (vm_directory_flags(space, VM_SHARED_BASE) & VmPagePresent) == 0;
@@ -441,9 +442,15 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
 
     /* Taken before any program runs, so no run grows the kernel's memory. */
     move_kernel_log(&boot->allocator);
+    _Static_assert(VM_SHARED_VIEWS_SIZE / SHARED_VIEWS_GRANULE <= SHARED_VIEWS_GRANULES,
+                   "the window's granules must fit their map");
     /* The window's last granule is the shell's page, which no mapping takes (ADR-217). */
-    shared_views_init(shared_views_machine(), VM_SHARED_VIEWS_BASE,
-                      VM_SHARED_VIEWS_SIZE - SHARED_VIEWS_GRANULE);
+    uint32_t views_size = paging_shared_views_size();
+
+    if (views_size > VM_SHARED_VIEWS_SIZE - SHARED_VIEWS_GRANULE) {
+        views_size = VM_SHARED_VIEWS_SIZE - SHARED_VIEWS_GRANULE;
+    }
+    shared_views_init(shared_views_machine(), VM_SHARED_VIEWS_BASE, views_size);
     if (!shared_objects_boot(&boot->allocator, kernel32_mapping_teardown) ||
         !atoms_boot(&boot->allocator) || !thread_fpu_boot(&boot->allocator) ||
         !thread_sections_boot(&boot->allocator) || !consoles_boot(&boot->allocator) ||

@@ -15,6 +15,7 @@
 #endif
 
 static VmSpace kernel_space;
+static uint32_t shared_views_size;
 
 #ifdef CONFIG_GUI
 static DeviceMap device_map;
@@ -48,6 +49,19 @@ static uint32_t top_of_ram(const PhysAllocator *allocator)
     return top > PHYSMAP_SIZE ? PHYSMAP_SIZE : page_up(top);
 }
 
+uint32_t paging_shared_views_size(void)
+{
+    return shared_views_size;
+}
+
+bool paging_shared_views_has_table(uint32_t va)
+{
+    uint32_t offset = va - VM_SHARED_VIEWS_BASE;
+
+    return offset < shared_views_size ||
+           (offset >= VM_SHARED_VIEWS_SIZE - VM_TABLE_SPAN && offset < VM_SHARED_VIEWS_SIZE);
+}
+
 bool paging_build_kernel_space(PhysAllocator *allocator, PhysRange kernel_image)
 {
     if (vm_space_init(&kernel_space, allocator) != VmOk) {
@@ -79,9 +93,14 @@ bool paging_build_kernel_space(PhysAllocator *allocator, PhysRange kernel_image)
      * Made now, before any process directory copies the kernel's, because a
      * table added later would be missing from every directory made before it.
      */
+    uint32_t ram = top_of_ram(allocator);
+
+    shared_views_size = ram >= VM_SHARED_VIEWS_SIZE
+                            ? VM_SHARED_VIEWS_SIZE
+                            : (ram + VM_TABLE_SPAN - 1U) / VM_TABLE_SPAN * VM_TABLE_SPAN;
     for (uint32_t va = VM_SHARED_VIEWS_BASE; va - VM_SHARED_VIEWS_BASE < VM_SHARED_VIEWS_SIZE;
          va += VM_TABLE_SPAN) {
-        if (vm_add_table(&kernel_space, va) != VmOk) {
+        if (paging_shared_views_has_table(va) && vm_add_table(&kernel_space, va) != VmOk) {
             return false;
         }
     }

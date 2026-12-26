@@ -45,6 +45,22 @@ bool paging_build_kernel_space(PhysAllocator *allocator, PhysRange kernel_image)
 void paging_enable(void);
 
 /**
+ * @brief How much of the file-mapping window mappings may use, from its start
+ *
+ * As much as there is RAM, in whole page tables, and at most
+ * VM_SHARED_VIEWS_SIZE: a mapping's pages are all in memory.
+ */
+uint32_t paging_shared_views_size(void);
+
+/**
+ * @brief Whether the table that covers an address of the window is made at boot
+ *
+ * The part mappings use has its tables, and so has the window's end, where
+ * the shell's page is.
+ */
+bool paging_shared_views_has_table(uint32_t va);
+
+/**
  * @brief The kernel's address space, whose kernel entries every other one shares
  */
 VmSpace *paging_kernel_space(void);

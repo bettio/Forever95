@@ -3046,6 +3046,7 @@
 #define APP_MAPPING_CLOSE 0x0010
 #define APP_MAPPING_STACK_BALANCE 0x0020
 #define APP_MAPPING_OFFSETS 0x0040
+#define APP_MAPPING_LARGE 0x0080
 
 /* k32.mapping_file, one bit per check the program mapping files on C: makes (ADR-201). */
 #define APP_MAPFILE_FILL 0x0001

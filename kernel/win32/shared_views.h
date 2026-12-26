@@ -29,8 +29,8 @@ extern "C" {
 /* Windows 95's allocation granularity: a mapping starts on one. */
 #define SHARED_VIEWS_GRANULE 0x00010000U
 
-/* The window's granules, for a window of up to 16 MiB. */
-#define SHARED_VIEWS_GRANULES 256U
+/* The window's granules, for a window of up to 128 MiB. */
+#define SHARED_VIEWS_GRANULES 2048U
 
 /* Views at distinct addresses or in distinct processes, across the machine. */
 #define SHARED_VIEWS_RECORDS 64U

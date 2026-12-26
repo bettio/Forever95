@@ -73,6 +73,8 @@ __declspec(dllimport) unsigned long __stdcall VirtualQuery(const void *lpAddress
 #define ERROR_INVALID_ADDRESS 487UL
 #define SHARED_VIEWS_BASE 0x80400000UL
 #define KEPT 0xF00DUL
+#define LARGE_COUNT 3
+#define LARGE_SIZE 0xA00000UL
 
 static unsigned long before_call;
 static int stack_balanced = 1;
@@ -272,6 +274,38 @@ static int close_right(void *mapping, unsigned char *view)
     return UnmapViewOfFile(kept) && IsBadReadPtr(kept, 1) && IsBadReadPtr((void *) 0x80000000UL, 4);
 }
 
+/*
+ * Three mappings of 10 MB held at once, each at a place of its own, which a
+ * program that maps its data files whole asks for.
+ */
+static int large_right(void)
+{
+    void *mappings[LARGE_COUNT];
+    unsigned char *views[LARGE_COUNT];
+    int right = 1;
+    int i;
+
+    for (i = 0; i < LARGE_COUNT; i++) {
+        views[i] = 0;
+        CALL(mappings[i] =
+                 CreateFileMappingA(INVALID_HANDLE_VALUE, 0, PAGE_READWRITE, 0, LARGE_SIZE, 0));
+        if (mappings[i] != 0) {
+            CALL(views[i] = MapViewOfFile(mappings[i], FILE_MAP_ALL_ACCESS, 0, 0, 0));
+        }
+        if (views[i] != 0) {
+            views[i][0] = (unsigned char) (i + 1);
+            views[i][LARGE_SIZE - 1UL] = (unsigned char) (i + 11);
+        }
+    }
+    for (i = 0; i < LARGE_COUNT; i++) {
+        right = right && views[i] != 0 && views[i][0] == i + 1 &&
+                views[i][LARGE_SIZE - 1UL] == i + 11 && UnmapViewOfFile(views[i]);
+        right = CloseHandle(mappings[i]) && right;
+    }
+
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -296,6 +330,9 @@ void mainCRTStartup(void)
     }
     if (offsets_right()) {
         checks |= APP_MAPPING_OFFSETS;
+    }
+    if (large_right()) {
+        checks |= APP_MAPPING_LARGE;
     }
     if (stack_balanced) {
         checks |= APP_MAPPING_STACK_BALANCE;
