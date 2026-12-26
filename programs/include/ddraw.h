@@ -43,6 +43,10 @@
 #define DDRAW_IID_IDIRECTDRAWSURFACE2                                                              \
     DDRAW_GUID(IDirectDrawSurface2, 0x57805885UL, 0x6EEC, 0x11CF, 0x94, 0x41, 0xA8, 0x23, 0x03,    \
                0xC1, 0x0E, 0x27)
+/* Introduced in DirectX 5; not in Windows 95. */
+#define DDRAW_IID_IDIRECTDRAWSURFACE3                                                              \
+    DDRAW_GUID(IDirectDrawSurface3, 0xDA044E00UL, 0x69B2, 0x11D0, 0xA1, 0xD5, 0x00, 0xAA, 0x00,    \
+               0xB8, 0xDF, 0xBB)
 #define DDRAW_IID_IDIRECTDRAWPALETTE                                                               \
     DDRAW_GUID(IDirectDrawPalette, 0x6C14DB84UL, 0xA733, 0x11CE, 0xA5, 0x21, 0x00, 0x20, 0xAF,     \
                0x0B, 0xE5, 0x60)
@@ -117,6 +121,7 @@
 #define DDERR_NODC DDRAW_ERROR(586)
 #define DDERR_UNSUPPORTEDMODE DDRAW_ERROR(590)
 #define DDERR_DCALREADYCREATED DDRAW_ERROR(620)
+#define DDERR_NOTPAGELOCKED DDRAW_ERROR(680)
 #define DDERR_INVALIDSURFACETYPE DDRAW_ERROR(592)
 
 #define CLASS_E_NOAGGREGATION ((HRESULT) 0x80040110UL)
@@ -416,6 +421,8 @@ typedef struct DDCAPS
 typedef struct IDirectDraw IDirectDraw;
 typedef struct IDirectDraw2 IDirectDraw2;
 typedef struct IDirectDrawSurface IDirectDrawSurface;
+typedef struct IDirectDrawSurface2 IDirectDrawSurface2;
+typedef struct IDirectDrawSurface3 IDirectDrawSurface3;
 typedef struct IDirectDrawPalette IDirectDrawPalette;
 typedef struct IDirectDrawClipper IDirectDrawClipper;
 
@@ -616,6 +623,37 @@ struct IDirectDrawSurface
     const IDirectDrawSurfaceVtbl *lpVtbl;
 };
 
+/* IDirectDrawSurface2's: the first one's, which take and give surfaces of its own kind, and three. */
+typedef struct IDirectDrawSurface2Vtbl
+{
+    IDirectDrawSurfaceVtbl first;
+    HRESULT(WINAPI *GetDDInterface)(IDirectDrawSurface2 *self, void **lplpDD);
+    HRESULT(WINAPI *PageLock)(IDirectDrawSurface2 *self, DWORD dwFlags);
+    HRESULT(WINAPI *PageUnlock)(IDirectDrawSurface2 *self, DWORD dwFlags);
+} IDirectDrawSurface2Vtbl;
+
+struct IDirectDrawSurface2
+{
+    const IDirectDrawSurface2Vtbl *lpVtbl;
+};
+
+/*
+ * IDirectDrawSurface3's: the second one's, and one more.
+ *
+ * Introduced in DirectX 5; not in Windows 95.
+ */
+typedef struct IDirectDrawSurface3Vtbl
+{
+    IDirectDrawSurface2Vtbl second;
+    HRESULT(WINAPI *SetSurfaceDesc)(IDirectDrawSurface3 *self, DDSURFACEDESC *lpddsd,
+                                    DWORD dwFlags);
+} IDirectDrawSurface3Vtbl;
+
+struct IDirectDrawSurface3
+{
+    const IDirectDrawSurface3Vtbl *lpVtbl;
+};
+
 /* IDirectDrawPalette's methods, in DirectX 3's order. */
 typedef struct IDirectDrawPaletteVtbl
 {
@@ -643,5 +681,7 @@ _Static_assert(sizeof(DDCAPS) == 0x16C, "DDCAPS runs to DirectX 5's dwNLVBRops")
 _Static_assert(sizeof(IDirectDrawVtbl) == 23 * 4, "IDirectDraw has 23 methods");
 _Static_assert(sizeof(IDirectDraw2Vtbl) == 24 * 4, "IDirectDraw2 has 24 methods");
 _Static_assert(sizeof(IDirectDrawSurfaceVtbl) == 36 * 4, "IDirectDrawSurface has 36 methods");
+_Static_assert(sizeof(IDirectDrawSurface2Vtbl) == 39 * 4, "IDirectDrawSurface2 has 39 methods");
+_Static_assert(sizeof(IDirectDrawSurface3Vtbl) == 40 * 4, "IDirectDrawSurface3 has 40 methods");
 
 #endif /* _DDRAW_H_ */

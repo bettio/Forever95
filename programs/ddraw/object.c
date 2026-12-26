@@ -99,6 +99,12 @@ IDirectDraw *directdraw_object_create(DWORD created_as)
     return (IDirectDraw *) &object->first;
 }
 
+IDirectDraw *directdraw_object_hold(DirectDrawObject *object)
+{
+    hold(&object->first);
+    return (IDirectDraw *) &object->first;
+}
+
 BOOL directdraw_objects_alive(void)
 {
     return objects != NULL;

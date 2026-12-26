@@ -28,6 +28,7 @@ static const GUID iid_unknown = DDRAW_IID_IUNKNOWN;
 static const GUID iid_second = DDRAW_IID_IDIRECTDRAW2;
 static const GUID iid_surface = DDRAW_IID_IDIRECTDRAWSURFACE;
 static const GUID iid_surface2 = DDRAW_IID_IDIRECTDRAWSURFACE2;
+static const GUID iid_surface3 = DDRAW_IID_IDIRECTDRAWSURFACE3;
 static const GUID iid_first = DDRAW_IID_IDIRECTDRAW;
 
 static unsigned long before_call;
@@ -571,6 +572,70 @@ static HRESULT query(IDirectDrawSurface *surface, const GUID *iid, void **out)
     return answer;
 }
 
+/*
+ * The later interfaces: each counted by itself, all of them the same surface,
+ * which stays until the last is let go; and what they have beyond the first
+ * one's methods.
+ */
+static int later_interfaces(IDirectDraw *dd)
+{
+    IDirectDrawSurface *surface = NULL;
+    IDirectDrawSurface2 *second;
+    IDirectDrawSurface3 *third;
+    IDirectDraw *owner = NULL;
+    DDSURFACEDESC desc;
+    void *out;
+    void *memory;
+    ULONG counts[6];
+    HRESULT answers[9];
+    int fine;
+
+    describe(&desc, DDSCAPS_OFFSCREENPLAIN | DDSCAPS_SYSTEMMEMORY, SIDE, SIDE);
+    if (make(dd, &desc, &surface) != DD_OK) {
+        return 0;
+    }
+    if (query(surface, &iid_surface2, &out) != DD_OK || out == surface) {
+        return 0;
+    }
+    second = (IDirectDrawSurface2 *) out;
+    if (query((IDirectDrawSurface *) second, &iid_surface3, &out) != DD_OK || out == second) {
+        return 0;
+    }
+    third = (IDirectDrawSurface3 *) out;
+    fine = query((IDirectDrawSurface *) third, &iid_surface, &out) == DD_OK && out == surface;
+    BALANCED(counts[0] = surface->lpVtbl->Release(surface));
+    BALANCED(counts[1] = second->lpVtbl->first.AddRef((IDirectDrawSurface *) second));
+    BALANCED(counts[2] = second->lpVtbl->first.Release((IDirectDrawSurface *) second));
+    fine = fine && counts[0] == 1 && counts[1] == 2 && counts[2] == 1;
+
+    zero(&desc, sizeof(desc));
+    desc.dwSize = sizeof(desc);
+    BALANCED(answers[0] = second->lpVtbl->first.Lock((IDirectDrawSurface *) second, NULL, &desc, 0,
+                                                     NULL));
+    memory = desc.lpSurface;
+    BALANCED(answers[1] = third->lpVtbl->second.first.Unlock((IDirectDrawSurface *) third, memory));
+    BALANCED(answers[2] = second->lpVtbl->GetDDInterface(second, (void **) &owner));
+    fine = fine && answers[0] == DD_OK && memory != NULL && answers[1] == DD_OK &&
+           answers[2] == DD_OK && owner == dd;
+    if (owner != NULL) {
+        owner->lpVtbl->Release(owner);
+    }
+    BALANCED(answers[3] = second->lpVtbl->PageUnlock(second, 0));
+    BALANCED(answers[4] = second->lpVtbl->PageLock(second, 1));
+    BALANCED(answers[5] = second->lpVtbl->PageLock(second, 0));
+    BALANCED(answers[6] = third->lpVtbl->second.PageUnlock((IDirectDrawSurface2 *) third, 0));
+    BALANCED(answers[7] = second->lpVtbl->GetDDInterface(second, NULL));
+    fine = fine && answers[3] == DDERR_NOTPAGELOCKED && answers[4] == DDERR_INVALIDPARAMS &&
+           answers[5] == DD_OK && answers[6] == DD_OK && answers[7] == DDERR_INVALIDPARAMS;
+
+    /* The first one let go, the surface is still there for the others. */
+    BALANCED(counts[3] = surface->lpVtbl->Release(surface));
+    BALANCED(answers[8] = third->lpVtbl->second.first.IsLost((IDirectDrawSurface *) third));
+    BALANCED(counts[4] = second->lpVtbl->first.Release((IDirectDrawSurface *) second));
+    BALANCED(counts[5] = third->lpVtbl->second.first.Release((IDirectDrawSurface *) third));
+    return fine && counts[3] == 0 && answers[8] == DD_OK && counts[4] == 0 && counts[5] == 0;
+}
+
 static int counts(IDirectDraw *dd)
 {
     IDirectDrawSurface *surface = NULL;
@@ -598,8 +663,7 @@ static int counts(IDirectDraw *dd)
     BALANCED(third = surface->lpVtbl->AddRef(surface));
     fine = fine && first == 2 && second == 1 && third == 2;
     BALANCED(surface->lpVtbl->Release(surface));
-    fine = fine && query(surface, &iid_surface2, &out) == E_NOINTERFACE && out == NULL &&
-           query(surface, &iid_first, &out) == E_NOINTERFACE && out == NULL;
+    fine = fine && query(surface, &iid_first, &out) == E_NOINTERFACE && out == NULL;
     BALANCED(nowhere = surface->lpVtbl->QueryInterface(surface, &iid_surface, NULL));
     fine = fine && nowhere == DDERR_INVALIDPARAMS;
 
@@ -671,6 +735,9 @@ void mainCRTStartup(void)
         }
         if (locks(dd)) {
             checks |= APP_DDRAW_SURFACE_LOCK;
+        }
+        if (later_interfaces(dd)) {
+            checks |= APP_DDRAW_SURFACE_LATER;
         }
         if (counts(dd)) {
             checks |= APP_DDRAW_SURFACE_COUNTS;

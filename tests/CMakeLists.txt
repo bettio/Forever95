@@ -30593,6 +30593,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: ddraw_surface_counts PASS"
                 "CHECK: ddraw_surface_ends PASS"
                 "CHECK: ddraw_surface_stack_balance PASS"
+                "CHECK: ddraw_surface_later PASS"
                 "TEST_RESULT: PASS"
             REJECT
                 "PE_ERROR:"

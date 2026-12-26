@@ -163,6 +163,29 @@ static int attached_is(IDirectDrawSurface *surface, DWORD caps, IDirectDrawSurfa
     return fine;
 }
 
+/* Asked through IDirectDrawSurface2, the back buffer comes as one too. */
+static int attached_later(IDirectDrawSurface *front, IDirectDrawSurface *back)
+{
+    static const GUID iid_surface2 = DDRAW_IID_IDIRECTDRAWSURFACE2;
+    void *front2 = NULL;
+    void *back2 = NULL;
+    HRESULT answers[2];
+    int fine;
+
+    BALANCED(answers[0] = front->lpVtbl->QueryInterface(front, &iid_surface2, &front2));
+    BALANCED(answers[1] = back->lpVtbl->QueryInterface(back, &iid_surface2, &back2));
+    fine = answers[0] == DD_OK && answers[1] == DD_OK && back2 != back &&
+           attached_is((IDirectDrawSurface *) front2, DDSCAPS_BACKBUFFER,
+                       (IDirectDrawSurface *) back2);
+    if (answers[0] == DD_OK) {
+        release((IDirectDrawSurface *) front2);
+    }
+    if (answers[1] == DD_OK) {
+        release((IDirectDrawSurface *) back2);
+    }
+    return fine;
+}
+
 static int not_attached(IDirectDrawSurface *surface, DWORD caps)
 {
     IDirectDrawSurface *found;
@@ -286,7 +309,8 @@ static int attachments(IDirectDraw *dd, IDirectDrawSurface *front, IDirectDrawSu
            attached_is(back, DDSCAPS_FLIP, front) && attached_is(back, DDSCAPS_FRONTBUFFER, front) &&
            attached_is(back, DDSCAPS_PRIMARYSURFACE | DDSCAPS_FLIP, front) &&
            not_attached(back, DDSCAPS_BACKBUFFER) && not_attached(front, DDSCAPS_FRONTBUFFER) &&
-           not_attached(front, DDSCAPS_BACKBUFFER | DDSCAPS_FRONTBUFFER);
+           not_attached(front, DDSCAPS_BACKBUFFER | DDSCAPS_FRONTBUFFER) &&
+           attached_later(front, back);
     describe(&desc, DDSD_CAPS | DDSD_WIDTH | DDSD_HEIGHT, DDSCAPS_OFFSCREENPLAIN, 0);
     desc.dwWidth = 16;
     desc.dwHeight = 16;

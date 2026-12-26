@@ -136,6 +136,8 @@ typedef struct SurfaceInterface
 struct SurfaceObject
 {
     SurfaceInterface first;
+    SurfaceInterface second;
+    SurfaceInterface third;
     /* Every interface's count together: the surface ends when it reaches 0. */
     LONG references;
     DirectDrawObject *owner;
@@ -170,6 +172,8 @@ struct SurfaceObject
     BOOL locked_whole;
     /* What its bytes' colours are, held, or NULL. */
     PaletteObject *palette;
+    /* PageLock's calls less PageUnlock's. */
+    DWORD page_locks;
     /* Its DC with what it draws on, made at the first GetDC, and whether a program has it now. */
     SurfaceDc *dc;
     BOOL dc_out;
@@ -405,6 +409,9 @@ LONG directdraw_clipper_let_go(ClipperObject *clipper);
  */
 HRESULT directdraw_clipper_rects(ClipperObject *clipper, const RECT **rects, DWORD *count);
 
+/** @brief The object's first interface, held once more, under the DLL's lock */
+IDirectDraw *directdraw_object_hold(DirectDrawObject *object);
+
 /** @brief Ends every surface of an object that ends, under the DLL's lock */
 void directdraw_surfaces_end(DirectDrawObject *owner);
 
@@ -437,7 +444,8 @@ DWORD directdraw_video_free(DWORD total);
     X(IDirectDrawSurface, SetOverlayPosition, 2)                                                   \
     X(IDirectDrawSurface, UpdateOverlay, 5)                                                        \
     X(IDirectDrawSurface, UpdateOverlayDisplay, 1)                                                 \
-    X(IDirectDrawSurface, UpdateOverlayZOrder, 2)
+    X(IDirectDrawSurface, UpdateOverlayZOrder, 2)                                                  \
+    X(IDirectDrawSurface3, SetSurfaceDesc, 2)
 
 #define DIRECTDRAW_STUB_ARGUMENTS_0 void *self
 #define DIRECTDRAW_STUB_ARGUMENTS_1 void *self, DWORD a1

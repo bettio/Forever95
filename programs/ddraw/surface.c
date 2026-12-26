@@ -22,6 +22,11 @@
 
 static const GUID iid_unknown = DDRAW_IID_IUNKNOWN;
 static const GUID iid_surface = DDRAW_IID_IDIRECTDRAWSURFACE;
+static const GUID iid_surface2 = DDRAW_IID_IDIRECTDRAWSURFACE2;
+static const GUID iid_surface3 = DDRAW_IID_IDIRECTDRAWSURFACE3;
+
+static const IDirectDrawSurface2Vtbl second_methods;
+static const IDirectDrawSurface3Vtbl third_methods;
 
 /* The bytes the process's surfaces take of the video memory. */
 static DWORD video_used;
@@ -75,7 +80,8 @@ static SurfaceInterface *surface_of(void *self)
 {
     SurfaceInterface *held = (SurfaceInterface *) self;
 
-    if (held == NULL || held->vtable != &directdraw_surface_methods) {
+    if (held == NULL || (held->vtable != &directdraw_surface_methods &&
+                         held->vtable != &second_methods && held->vtable != &third_methods)) {
         return NULL;
     }
     return held;
@@ -158,6 +164,18 @@ static void hold(SurfaceInterface *held)
     held->surface->references++;
 }
 
+/* @p surface's interface of the kind @p held is: a surface got from another is of its kind. */
+static SurfaceInterface *same_kind(const SurfaceInterface *held, SurfaceObject *surface)
+{
+    if (held->vtable == &second_methods) {
+        return &surface->second;
+    }
+    if (held->vtable == &third_methods) {
+        return &surface->third;
+    }
+    return &surface->first;
+}
+
 /* A surface's end gives back its pixels, its palette and its video memory. */
 static void surface_free(SurfaceObject *surface)
 {
@@ -187,6 +205,8 @@ static void surface_free(SurfaceObject *surface)
     }
     video_used -= surface->video_bytes;
     surface->first.vtable = NULL;
+    surface->second.vtable = NULL;
+    surface->third.vtable = NULL;
     if (surface->pixels != NULL && surface->buffer == DIRECTDRAW_NO_BUFFER) {
         HeapFree(directdraw_heap, 0, surface->pixels);
     }
@@ -263,6 +283,10 @@ static SurfaceObject *surface_new(DirectDrawObject *owner, DWORD caps, ddraw_for
     surface->first.vtable = &directdraw_surface_methods;
     surface->first.references = 1;
     surface->first.surface = surface;
+    surface->second.vtable = &second_methods;
+    surface->second.surface = surface;
+    surface->third.vtable = &third_methods;
+    surface->third.surface = surface;
     surface->references = 1;
     surface->owner = owner;
     surface->caps = caps;
@@ -606,6 +630,7 @@ static void describe_surface(const SurfaceObject *surface, DDSURFACEDESC *desc)
 static HRESULT WINAPI surface_query_interface(IDirectDrawSurface *self, REFIID riid, void **ppvObj)
 {
     SurfaceInterface *held;
+    SurfaceInterface *asked = NULL;
     HRESULT answer = E_NOINTERFACE;
 
     EnterCriticalSection(&directdraw_lock);
@@ -617,8 +642,16 @@ static HRESULT WINAPI surface_query_interface(IDirectDrawSurface *self, REFIID r
     } else {
         *ppvObj = NULL;
         if (directdraw_same_guid(riid, &iid_unknown) || directdraw_same_guid(riid, &iid_surface)) {
-            hold(&held->surface->first);
-            *ppvObj = &held->surface->first;
+            asked = &held->surface->first;
+        } else if (directdraw_same_guid(riid, &iid_surface2)) {
+            asked = &held->surface->second;
+        } else if (directdraw_same_guid(riid, &iid_surface3)) {
+            /* Introduced in DirectX 5; not in Windows 95. */
+            asked = &held->surface->third;
+        }
+        if (asked != NULL) {
+            hold(asked);
+            *ppvObj = asked;
             answer = DD_OK;
         }
     }
@@ -687,8 +720,10 @@ static HRESULT WINAPI surface_get_attached_surface(IDirectDrawSurface *self, DDS
         *lplpDDAttachedSurface = NULL;
         if (attached != NULL && attached != held->surface &&
             ddraw_chain_matches(attached->caps, lpDDSCaps->dwCaps)) {
-            hold(&attached->first);
-            *lplpDDAttachedSurface = (IDirectDrawSurface *) &attached->first;
+            SurfaceInterface *given = same_kind(held, attached);
+
+            hold(given);
+            *lplpDDAttachedSurface = (IDirectDrawSurface *) given;
             answer = DD_OK;
         }
     }
@@ -1793,41 +1828,122 @@ static HRESULT WINAPI surface_flip(IDirectDrawSurface *self,
     return DD_OK;
 }
 
-const IDirectDrawSurfaceVtbl directdraw_surface_methods = {
-    SURFACE(QueryInterface, surface_query_interface),
-    SURFACE(AddRef, surface_add_ref),
-    SURFACE(Release, surface_release),
-    SURFACE(AddAttachedSurface, directdraw_stub_IDirectDrawSurface_AddAttachedSurface),
-    SURFACE(AddOverlayDirtyRect, directdraw_stub_IDirectDrawSurface_AddOverlayDirtyRect),
-    SURFACE(Blt, surface_blt),
-    SURFACE(BltBatch, directdraw_stub_IDirectDrawSurface_BltBatch),
-    SURFACE(BltFast, surface_blt_fast),
-    SURFACE(DeleteAttachedSurface, directdraw_stub_IDirectDrawSurface_DeleteAttachedSurface),
-    SURFACE(EnumAttachedSurfaces, directdraw_stub_IDirectDrawSurface_EnumAttachedSurfaces),
-    SURFACE(EnumOverlayZOrders, directdraw_stub_IDirectDrawSurface_EnumOverlayZOrders),
-    SURFACE(Flip, surface_flip),
-    SURFACE(GetAttachedSurface, surface_get_attached_surface),
-    SURFACE(GetBltStatus, surface_get_blt_status),
-    SURFACE(GetCaps, surface_get_caps),
-    SURFACE(GetClipper, surface_get_clipper),
-    SURFACE(GetColorKey, surface_get_color_key),
-    SURFACE(GetDC, surface_get_dc),
-    SURFACE(GetFlipStatus, surface_get_flip_status),
-    SURFACE(GetOverlayPosition, directdraw_stub_IDirectDrawSurface_GetOverlayPosition),
-    SURFACE(GetPalette, surface_get_palette),
-    SURFACE(GetPixelFormat, surface_get_pixel_format),
-    SURFACE(GetSurfaceDesc, surface_get_surface_desc),
-    SURFACE(Initialize, surface_initialize),
-    SURFACE(IsLost, surface_is_lost),
-    SURFACE(Lock, surface_lock),
-    SURFACE(ReleaseDC, surface_release_dc),
-    SURFACE(Restore, surface_restore),
-    SURFACE(SetClipper, surface_set_clipper),
-    SURFACE(SetColorKey, surface_set_color_key),
-    SURFACE(SetOverlayPosition, directdraw_stub_IDirectDrawSurface_SetOverlayPosition),
-    SURFACE(SetPalette, surface_set_palette),
-    SURFACE(Unlock, surface_unlock),
-    SURFACE(UpdateOverlay, directdraw_stub_IDirectDrawSurface_UpdateOverlay),
-    SURFACE(UpdateOverlayDisplay, directdraw_stub_IDirectDrawSurface_UpdateOverlayDisplay),
-    SURFACE(UpdateOverlayZOrder, directdraw_stub_IDirectDrawSurface_UpdateOverlayZOrder),
+/*
+ * PROVISIONAL: the object's first interface, whichever one made the surface.
+ */
+static HRESULT WINAPI surface_get_dd_interface(IDirectDrawSurface2 *self, void **lplpDD)
+{
+    SurfaceInterface *held;
+    HRESULT answer = DD_OK;
+
+    EnterCriticalSection(&directdraw_lock);
+    held = surface_checked(self);
+    if (held == NULL) {
+        answer = DDERR_INVALIDOBJECT;
+    } else if (IsBadWritePtr(lplpDD, sizeof(*lplpDD))) {
+        answer = DDERR_INVALIDPARAMS;
+    } else {
+        *lplpDD = directdraw_object_hold(held->surface->owner);
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    return answer;
+}
+
+/* Memory never leaves the machine's here, so a lock of its pages only counts. PROVISIONAL. */
+static HRESULT WINAPI surface_page_lock(IDirectDrawSurface2 *self, DWORD dwFlags)
+{
+    SurfaceInterface *held;
+    HRESULT answer = DD_OK;
+
+    EnterCriticalSection(&directdraw_lock);
+    held = surface_checked(self);
+    if (held == NULL) {
+        answer = DDERR_INVALIDOBJECT;
+    } else if (dwFlags != 0) {
+        answer = DDERR_INVALIDPARAMS;
+    } else {
+        held->surface->page_locks++;
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    return answer;
+}
+
+static HRESULT WINAPI surface_page_unlock(IDirectDrawSurface2 *self, DWORD dwFlags)
+{
+    SurfaceInterface *held;
+    HRESULT answer = DD_OK;
+
+    EnterCriticalSection(&directdraw_lock);
+    held = surface_checked(self);
+    if (held == NULL) {
+        answer = DDERR_INVALIDOBJECT;
+    } else if (dwFlags != 0) {
+        answer = DDERR_INVALIDPARAMS;
+    } else if (held->surface->page_locks == 0) {
+        answer = DDERR_NOTPAGELOCKED;
+    } else {
+        held->surface->page_locks--;
+    }
+    LeaveCriticalSection(&directdraw_lock);
+    return answer;
+}
+
+/* The first interface's methods, which every later one has too, in the same places. */
+#define SURFACE_METHODS(X)                                                                         \
+    X(QueryInterface, surface_query_interface)                                                     \
+    X(AddRef, surface_add_ref)                                                                     \
+    X(Release, surface_release)                                                                    \
+    X(AddAttachedSurface, directdraw_stub_IDirectDrawSurface_AddAttachedSurface)                   \
+    X(AddOverlayDirtyRect, directdraw_stub_IDirectDrawSurface_AddOverlayDirtyRect)                 \
+    X(Blt, surface_blt)                                                                            \
+    X(BltBatch, directdraw_stub_IDirectDrawSurface_BltBatch)                                       \
+    X(BltFast, surface_blt_fast)                                                                   \
+    X(DeleteAttachedSurface, directdraw_stub_IDirectDrawSurface_DeleteAttachedSurface)             \
+    X(EnumAttachedSurfaces, directdraw_stub_IDirectDrawSurface_EnumAttachedSurfaces)               \
+    X(EnumOverlayZOrders, directdraw_stub_IDirectDrawSurface_EnumOverlayZOrders)                   \
+    X(Flip, surface_flip)                                                                          \
+    X(GetAttachedSurface, surface_get_attached_surface)                                            \
+    X(GetBltStatus, surface_get_blt_status)                                                        \
+    X(GetCaps, surface_get_caps)                                                                   \
+    X(GetClipper, surface_get_clipper)                                                             \
+    X(GetColorKey, surface_get_color_key)                                                          \
+    X(GetDC, surface_get_dc)                                                                       \
+    X(GetFlipStatus, surface_get_flip_status)                                                      \
+    X(GetOverlayPosition, directdraw_stub_IDirectDrawSurface_GetOverlayPosition)                   \
+    X(GetPalette, surface_get_palette)                                                             \
+    X(GetPixelFormat, surface_get_pixel_format)                                                    \
+    X(GetSurfaceDesc, surface_get_surface_desc)                                                    \
+    X(Initialize, surface_initialize)                                                              \
+    X(IsLost, surface_is_lost)                                                                     \
+    X(Lock, surface_lock)                                                                          \
+    X(ReleaseDC, surface_release_dc)                                                               \
+    X(Restore, surface_restore)                                                                    \
+    X(SetClipper, surface_set_clipper)                                                             \
+    X(SetColorKey, surface_set_color_key)                                                          \
+    X(SetOverlayPosition, directdraw_stub_IDirectDrawSurface_SetOverlayPosition)                   \
+    X(SetPalette, surface_set_palette)                                                             \
+    X(Unlock, surface_unlock)                                                                      \
+    X(UpdateOverlay, directdraw_stub_IDirectDrawSurface_UpdateOverlay)                             \
+    X(UpdateOverlayDisplay, directdraw_stub_IDirectDrawSurface_UpdateOverlayDisplay)               \
+    X(UpdateOverlayZOrder, directdraw_stub_IDirectDrawSurface_UpdateOverlayZOrder)
+
+#define SURFACE_ENTRY(field, function) SURFACE(field, function),
+
+const IDirectDrawSurfaceVtbl directdraw_surface_methods = {SURFACE_METHODS(SURFACE_ENTRY)};
+
+static const IDirectDrawSurface2Vtbl second_methods = {
+    .first = {SURFACE_METHODS(SURFACE_ENTRY)},
+    .GetDDInterface = surface_get_dd_interface,
+    .PageLock = surface_page_lock,
+    .PageUnlock = surface_page_unlock,
+};
+
+/* Introduced in DirectX 5; not in Windows 95. */
+static const IDirectDrawSurface3Vtbl third_methods = {
+    .second = {.first = {SURFACE_METHODS(SURFACE_ENTRY)},
+               .GetDDInterface = surface_get_dd_interface,
+               .PageLock = surface_page_lock,
+               .PageUnlock = surface_page_unlock},
+    DIRECTDRAW_ENTRY(IDirectDrawSurface3Vtbl, SetSurfaceDesc,
+                     directdraw_stub_IDirectDrawSurface3_SetSurfaceDesc),
 };

@@ -3490,6 +3490,7 @@
 #define APP_DDRAW_SURFACE_COUNTS 0x0040
 #define APP_DDRAW_SURFACE_ENDS 0x0080
 #define APP_DDRAW_SURFACE_STACK_BALANCE 0x0100
+#define APP_DDRAW_SURFACE_LATER 0x0200
 
 /* ddraw.blit, one bit per check its program makes of Blt (ADR-482). */
 #define APP_DDRAW_BLIT_FILL 0x0001

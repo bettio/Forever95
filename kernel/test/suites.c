@@ -5534,6 +5534,7 @@ static void run_ddraw_surface_suite(const SuiteContext *context)
         {"ddraw_surface_counts", APP_DDRAW_SURFACE_COUNTS},
         {"ddraw_surface_ends", APP_DDRAW_SURFACE_ENDS},
         {"ddraw_surface_stack_balance", APP_DDRAW_SURFACE_STACK_BALANCE},
+        {"ddraw_surface_later", APP_DDRAW_SURFACE_LATER},
     };
 
     run_self_checking_application(context, ddraw_surface_checks,
