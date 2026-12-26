@@ -25,9 +25,9 @@ extern "C" {
  */
 
 /*
- * A box wider or taller than this is not drawn (PROVISIONAL): as far as the
- * SDK lets one reach on Windows 95, and the largest whose ellipse has
- * products of 64 bits.
+ * A rectangle wider or taller than this has its edges and no fill (Q119ODD),
+ * and an ellipse is not drawn (PROVISIONAL): as far as the SDK lets a box
+ * reach on Windows 95, and the largest whose ellipse has products of 64 bits.
  */
 #define GFX_SHAPE_MAX_EXTENT 32767
 

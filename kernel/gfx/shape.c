@@ -237,14 +237,11 @@ void gfx_draw_rectangle(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
                         const GfxShapeStyle *style)
 {
     GfxRect box = normalised(rect);
-
-    if (!drawable(box)) {
-        return;
-    }
+    bool filled = style->has_brush && drawable(box);
 
     /* Without a pen the brush stops one short on the right and at the bottom (r_fill). */
     if (style->pen_width == 0) {
-        if (style->has_brush) {
+        if (filled) {
             brush_rect(surface, clip, gfx_rect(box.left, box.top, box.right - 1, box.bottom - 1),
                        style);
         }
@@ -264,7 +261,7 @@ void gfx_draw_rectangle(GfxSurface *surface, const GfxRect *clip, GfxRect rect,
     int32_t right = box.right - 1;
     int32_t bottom = box.bottom - 1;
 
-    if (style->has_brush) {
+    if (filled) {
         brush_rect(surface, clip,
                    gfx_rect(left + after + 1, top + after + 1, right - before, bottom - before),
                    style);
