@@ -143,7 +143,7 @@ int32_t gui_listbox_rows_for(int32_t client_height, int32_t item_height)
 
 int32_t gui_listbox_integral_height(int32_t client_height, int32_t item_height)
 {
-    return gui_listbox_rows_for(client_height, item_height) * item_height;
+    return item_height > 0 ? client_height / item_height * item_height : 0;
 }
 
 void gui_listbox_set_view(GuiListBox *list, int32_t width, int32_t height)
@@ -753,7 +753,7 @@ int32_t gui_listbox_set_item_height(GuiListBox *list, int32_t index, int32_t hei
 
 int32_t gui_listbox_item_height(const GuiListBox *list, int32_t index)
 {
-    if (list->variable) {
+    if (list->variable && list->count > 0) {
         return valid(list, index) ? (int32_t) list->items[index].height : GUI_LB_ERR;
     }
 

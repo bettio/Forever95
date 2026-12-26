@@ -123,7 +123,8 @@ int32_t gui_listbox_rows_for(int32_t client_height, int32_t item_height);
 /**
  * @brief The client height that keeps @p client_height's whole rows and no part of one
  *
- * What a box without LBS_NOINTEGRALHEIGHT shrinks to.
+ * What a box without LBS_NOINTEGRALHEIGHT shrinks to: to nothing where not
+ * even one row fits (Q119LST).
  */
 int32_t gui_listbox_integral_height(int32_t client_height, int32_t item_height);
 

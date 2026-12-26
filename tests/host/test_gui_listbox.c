@@ -389,6 +389,8 @@ static void heights(void)
                     4 * Q28_ITEM_HEIGHT);
     host_expect_u32("a box shorter than a row still shows one",
                     (uint32_t) gui_listbox_rows_for(5, Q28_ITEM_HEIGHT), 1);
+    host_expect_u32("but keeps no height",
+                    (uint32_t) gui_listbox_integral_height(5, Q28_ITEM_HEIGHT), 0);
 }
 
 /* A sorted box keeps word order, case ignored, and puts an equal item before its twin. */

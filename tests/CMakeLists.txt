@@ -16706,6 +16706,18 @@ if(FOREVER95_GUI)
         TIMEOUT 120
         ALSO_CPU 486)
 
+    # The heights list boxes keep (Q119LST), made and then sized: cut to whole
+    # rows, to none where not even one fits, but with LBS_NOINTEGRALHEIGHT or
+    # rows of their own heights; and the row's height such a list tells while
+    # it is empty. Left out: how long the wait for a child that looked once for
+    # a message took, which the probe left to a race; Q120IDL holds that.
+    forever95_add_w95t_test(Q119LST
+        "ebb06020f3c8a267d68fdb33d2d1ef1cbfd48fb7b3df9da7e132ef2ea39024a5"
+        DISK w95t
+        SKIP "\\|mouse\\|" "\\|idle\\|f=peeked\\|"
+        TIMEOUT 60
+        LABELS gui)
+
     # MDI (Q40MDI): a client window and its children made, activated by each
     # way there is, closed, and one put outside the client, whose scroll bars
     # come and go. Replaced, as the reference machine's: its console (after=)
