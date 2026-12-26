@@ -98,6 +98,7 @@ function(forever95_own_files files_variable)
         "${system}\\DOSVIEW.EXE=${FOREVER95_DOSVIEW_PROGRAM}"
         "${system}\\DSOUND.DLL=${FOREVER95_DSOUND_LIBRARY}"
         "${system}\\ICMP.DLL=${FOREVER95_ICMP_LIBRARY}"
+        "${system}\\IMM32.DLL=${FOREVER95_IMM32_LIBRARY}"
         "${system}\\MMTASK.EXE=${FOREVER95_MMTASK_PROGRAM}"
         "${system}\\OLE32.DLL=${FOREVER95_OLE32_LIBRARY}"
         "${system}\\OLEAUT32.DLL=${FOREVER95_OLEAUT32_LIBRARY}"

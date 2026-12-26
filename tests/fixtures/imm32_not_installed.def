@@ -1,0 +1,9 @@
+LIBRARY IMM32.dll
+EXPORTS
+ImmAssociateContext@8
+ImmGetContext@4
+ImmGetDefaultIMEWnd@4
+ImmGetOpenStatus@4
+ImmNotifyIME@16
+ImmReleaseContext@8
+ImmSetOpenStatus@8

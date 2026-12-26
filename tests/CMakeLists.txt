@@ -2272,6 +2272,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         OUT_VARIABLE FOREVER95_APP_WINSPOOL_STUBS_FIXTURE)
 
     forever95_build_pe_fixture(
+        NAME app_not_installed
+        SOURCE app_not_installed.c
+        DEF kernel32_not_installed.def
+        LIBRARIES imm32_not_installed.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_NOT_INSTALLED_FIXTURE)
+
+    forever95_build_pe_fixture(
         NAME app_dll_stub
         SOURCE app_dll_stub.c
         DEF kernel32_dll_stub.def
@@ -3289,6 +3297,23 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "DLL_STUB: WINSPOOL!EnumPortsA"
             "DLL_STUB: WINSPOOL!EnumPrinterDriversA"
             "DLL_STUB: WINSPOOL!GetPrinterDriverDirectoryA"
+            "TEST_RESULT: PASS"
+        REJECT
+            "PE_ERROR:"
+            "PANIC:"
+            "CPU_EXCEPTION:")
+
+    # ADR-855: our DLLs for what is not installed here, each call's answer and
+    # its ordinal.
+    forever95_add_qemu_test(
+        NAME dll.not_installed
+        APP "${FOREVER95_APP_NOT_INSTALLED_FIXTURE}"
+        LIBRARIES "${FOREVER95_IMM32_LIBRARY}"
+        LABELS "dll;win32"
+        EXPECT
+            "APP: entered"
+            "CHECK: not_installed_input_method PASS"
+            "CHECK: not_installed_stack_balance PASS"
             "TEST_RESULT: PASS"
         REJECT
             "PE_ERROR:"

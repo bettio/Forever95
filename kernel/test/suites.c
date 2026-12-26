@@ -157,6 +157,7 @@
 #define PROCESS_LDT_FAULT_SUITE "process.ldt_fault"
 #define DLL_WINSPOOL_SUITE "dll.winspool"
 #define DLL_WINSPOOL_STUBS_SUITE "dll.winspool_stubs"
+#define DLL_NOT_INSTALLED_SUITE "dll.not_installed"
 #define DLL_VERSION_INFO_SUITE "dll.version_info"
 #define DLL_VERSION_W95_SUITE "dll.version_w95"
 #define DLL_VERSION_FIND_SUITE "dll.version_find"
@@ -4312,6 +4313,17 @@ static void run_winspool_stubs_checks(const SuiteContext *context)
         {"stubs_failed", APP_WINSPOOL_STUBS_FAILED},
         {"stubs_unwritten", APP_WINSPOOL_STUBS_UNWRITTEN},
         {"stubs_stack_balance", APP_WINSPOOL_STUBS_STACK_BALANCE},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
+}
+
+/* ADR-855: our DLLs for what is not installed here. */
+static void run_not_installed_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"not_installed_input_method", APP_NOT_INSTALLED_INPUT_METHOD},
+        {"not_installed_stack_balance", APP_NOT_INSTALLED_STACK_BALANCE},
     };
 
     run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
@@ -16363,6 +16375,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_winspool_checks(context);
     } else if (strcmp(name, DLL_WINSPOOL_STUBS_SUITE) == 0) {
         run_winspool_stubs_checks(context);
+    } else if (strcmp(name, DLL_NOT_INSTALLED_SUITE) == 0) {
+        run_not_installed_checks(context);
     } else if (strcmp(name, DLL_VERSION_INFO_SUITE) == 0) {
         run_version_info_suite(context);
     } else if (strcmp(name, DLL_VERSION_W95_SUITE) == 0) {
