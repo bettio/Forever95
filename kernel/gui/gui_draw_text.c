@@ -421,7 +421,12 @@ static void align(Layout *layout, RECT rect, int32_t lines_height)
 
     if ((layout->flags & GUI_DT_SINGLELINE) != 0) {
         if ((layout->flags & GUI_DT_VCENTER) != 0) {
-            shift_y = height / 2 - lines_height / 2;
+            /*
+             * Halfway, a pixel left over below the text (Q119MTX dt: 13 in 28
+             * start 7 down). Text higher than its rectangle is rounded the
+             * same way (PROVISIONAL).
+             */
+            shift_y = (height - lines_height) >> 1;
         } else if ((layout->flags & GUI_DT_BOTTOM) != 0) {
             shift_y = height - lines_height;
         }

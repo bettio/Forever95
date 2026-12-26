@@ -248,6 +248,14 @@ static void test_alignment(void)
                 laid.lines[0].y == 12 && laid.answer == 28);
     host_expect("the calculated rectangle reaches the answer",
                 laid.calc.top == 30 && laid.calc.bottom == 58);
+    lay(&sans, "ab", GUI_DT_SINGLELINE | GUI_DT_VCENTER, 200, 28);
+    host_expect("the odd pixel is below it", laid.lines[0].y == 7 && laid.answer == 20);
+    gui_draw_text_layout("ab", 2, GUI_DT_SINGLELINE | GUI_DT_VCENTER, (RECT) {10, -50, 210, -22},
+                         &sans, &laid);
+    host_expect("in a rectangle above row 0 too", laid.lines[0].y == 7 && laid.answer == 20);
+    lay(&sans, "ab", GUI_DT_SINGLELINE | GUI_DT_VCENTER, 200, 10);
+    host_expect("and a line higher than its rectangle starts above it, the odd pixel with it",
+                laid.lines[0].y == -2 && laid.answer == 11);
     lay(&fixed, "ab", GUI_DT_SINGLELINE | GUI_DT_BOTTOM, 200, 40);
     host_expect("at the bottom",
                 laid.lines[0].y == 24 && laid.answer == 40 && laid.calc.bottom == 70);
