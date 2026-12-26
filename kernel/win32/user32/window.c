@@ -3138,8 +3138,6 @@ void user32_release_process(uint32_t pid)
     const GuiWindow *active = user32_window(state->active);
     const GuiWindow *focus = user32_window(state->focus);
 
-    user32_idle_release(pid);
-
     user32_carets_release(pid);
 
     /*

@@ -731,7 +731,7 @@ static uint32_t run_box(GuiCall *call, MessageBoxState *state, uint32_t box, uin
                 user32_send(call, owner, WM_ENTERIDLE, USER32_MSGF_DIALOGBOX, box, NULL);
                 continue;
             }
-            user32_wait_for_message(call);
+            user32_wait_for_input_or_timer(call);
             continue;
         }
         if (message.message == WM_QUIT) {

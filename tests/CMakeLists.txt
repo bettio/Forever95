@@ -13842,6 +13842,47 @@ if(FOREVER95_GUI)
         TIMEOUT 60
         LABELS "gui;gfx")
 
+    # When a process is idle for WaitForInputIdle (Q97IDLE and Q97IDLE2, run
+    # 11): in GetMessageA with nothing to take, on any of its threads and with
+    # no window; while it peeks and never calls GetMessageA; in a message box
+    # of its own; a console program at once; never while it only computes. A
+    # process that ended without it, and the caller's own, answer -1 with the
+    # last error kept, a handle that names no process -1 with 87. Left out:
+    # how long each wait took, whether a child had ended or a console program
+    # begun by then, and what the console's window is, which other tests
+    # hold. Replaced: the last error of a thread's first call that needs its
+    # message queue, which Windows 95 sets to 0 and nothing here does yet.
+    forever95_add_w95t_test(Q97IDLE
+        "0f973f0ebef05f68a7db52f391b397e25a1169ee604ad8e169144f53d9c18c33"
+        DISK w95t
+        LIBRARIES Q97CUI.EXE "e8e63c541d750d790060cb2e0bdc7c2f6b5198932da4bde973dcfbf177c058e6"
+        SKIP "\\|env2?\\|" "\\|(con2?|acon2?)\\|"
+        REPLACE "Q97IDLE|wfw|c=busy|n=1|made=1|done=1|r=0x00000102|err=0|"
+                "Q97IDLE|wfw|c=busy|n=1|made=1|done=1|r=0x00000102|err=kept|"
+        MASK "\\|(el|since|getat)=[0-9]+" "|\\1=*"
+             "(\\|c=exit\\|.*)\\|gone=[01]" "\\1|gone=*"
+             "(\\|c=con\\|.*)\\|after=[01]" "\\1|after=*"
+        TIMEOUT 60
+        LABELS "gui;process")
+    forever95_add_w95t_test(Q97IDLE2
+        "0f973f0ebef05f68a7db52f391b397e25a1169ee604ad8e169144f53d9c18c33"
+        DISK w95t
+        SKIP "\\|env2?\\|"
+        MASK "\\|(el|get|box|boxend)=[0-9]+" "|\\1=*"
+        TIMEOUT 90
+        LABELS "gui;process")
+
+    # And exactly when (Q120IDL): the call ends at once only if the process's
+    # first thread waits for input at that moment, and later as soon as any
+    # thread looks for a message or begins to wait for one, PM_NOYIELD's looks
+    # apart. A look made before the call, or after it gave up, does not count,
+    # nor does a wait that a message has ended. Each is asked twice.
+    forever95_add_w95t_test(Q120IDL
+        "4dbd896febd2e2a5e8b3e07325df6835d30d6a1838bfaeefffbf4bcc37a1b98d"
+        DISK w95t
+        TIMEOUT 120
+        LABELS "gui;process")
+
     # DoDragDrop within one process (Q100DRAG, run 12), through our OLE32
     # from C:\WINDOWS\SYSTEM, where the probe's LoadLibraryA finds it as it
     # found Windows 95's (ADR-258): the rounds of QueryContinueDrag,

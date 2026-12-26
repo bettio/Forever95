@@ -162,6 +162,7 @@ struct Win32Process
     LdtTable ldt;
 #ifdef CONFIG_GUI
     ProcessShell shell;
+    uint32_t input_looks;
 #endif
     /* The DOS or 16-bit program it hosts, in its own arena (ADR-269). */
     VmHostProgram hosted;
@@ -655,6 +656,11 @@ LdtTable *process_ldt(Win32Process *process)
 ProcessShell *process_shell(Win32Process *process)
 {
     return &process->shell;
+}
+
+uint32_t *process_input_looks(Win32Process *process)
+{
+    return &process->input_looks;
 }
 #endif
 

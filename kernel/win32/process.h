@@ -340,6 +340,12 @@ typedef struct
 } ProcessShell;
 
 ProcessShell *process_shell(Win32Process *process);
+
+/**
+ * @brief How often the process's threads have looked for a message, or begun to
+ *        wait for one: WaitForInputIdle ends as this changes
+ */
+uint32_t *process_input_looks(Win32Process *process);
 #endif
 
 /**

@@ -119,6 +119,11 @@ typedef struct GuiQueue
      */
     uint32_t arrived;
     uint32_t seen;
+    /*
+     * The thread waits for input now, or a WaitForInputIdle on its process
+     * ended by a look and it has not waited since (Q120IDL).
+     */
+    bool input_idle;
 } GuiQueue;
 
 /* What GetMessageA's last three arguments ask for; all zero asks for anything. */

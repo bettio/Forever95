@@ -982,7 +982,7 @@ static uint32_t run_dialog(GuiCall *call, const DialogRequest *asked)
                 user32_send(call, owner, WM_ENTERIDLE, MSGF_DIALOGBOX, hwnd, NULL);
                 continue;
             }
-            user32_wait_for_message(call);
+            user32_wait_for_input_or_timer(call);
             continue;
         }
         if (message.message == WM_QUIT) {

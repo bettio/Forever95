@@ -9,6 +9,7 @@
 #include "global_memory.h"
 #include "gui_queue.h"
 #include "handle_table.h"
+#include "kernel32.h"
 #include "libk.h"
 #include "phys.h"
 #include "physmap.h"
@@ -1090,6 +1091,24 @@ static uint32_t message_time(void)
     return scheduler_ticks() * MILLISECONDS_PER_TICK;
 }
 
+/*
+ * A look for a message ends each WaitForInputIdle on the process that is
+ * under way, whatever it finds, and so does beginning to wait for one; done
+ * while nobody waits, it leaves nothing behind (Q120IDL early, late, asked).
+ */
+static void count_look(const GuiCall *call)
+{
+    (*process_input_looks(call->context.thread->process))++;
+}
+
+/* Block until input comes: the thread is idle for as long as that lasts. */
+static void block_for_input(const GuiCall *call, GuiQueue *queue)
+{
+    queue->input_idle = true;
+    gui_gateway_block(call);
+    queue->input_idle = false;
+}
+
 /* Block until input or a post comes, or until @p deadline if @p timed. */
 static void wait_on_queue(const GuiCall *call, bool timed, uint32_t deadline)
 {
@@ -1109,6 +1128,7 @@ static void wait_on_queue(const GuiCall *call, bool timed, uint32_t deadline)
     }
 
     notice_settled();
+    count_look(call);
 
     ThreadWait *wait = &call->context.thread->wait;
 
@@ -1118,7 +1138,7 @@ static void wait_on_queue(const GuiCall *call, bool timed, uint32_t deadline)
     wait->timed_out = false;
     wait->has_deadline = timed;
     wait->deadline = deadline;
-    gui_gateway_block(call);
+    block_for_input(call, queue);
 }
 
 void user32_wait_for_input(const GuiCall *call)
@@ -1347,65 +1367,36 @@ static bool look(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, bool r
     }
 }
 
-/*
- * With nothing retrievable the thread blocks until something is posted to
- * it, input is routed to it, a window of its is invalidated, a notice is
- * left, or its next timer is due. The GUI lock is released first: another
- * thread must be able to post while this one waits (documents/13 §15).
- */
-/*
- * A process is idle for WaitForInputIdle from the first time one of its
- * threads waits in GetMessage with nothing to take (PROVISIONAL: Windows 95's
- * moment was not measured; SHOTS waits on it before it types into a program).
- */
-static void mark_idle(uint32_t pid)
-{
-    uint32_t *idle = user32_desktop()->idle_pids;
-    uint32_t free_entry = PROCESS_POOL_SIZE;
-
-    for (uint32_t index = 0; index < PROCESS_POOL_SIZE; index++) {
-        if (idle[index] == pid) {
-            return;
-        }
-        if (idle[index] == 0 && free_entry == PROCESS_POOL_SIZE) {
-            free_entry = index;
-        }
-    }
-    if (free_entry < PROCESS_POOL_SIZE) {
-        idle[free_entry] = pid;
-    }
-}
-
-static bool is_idle(uint32_t pid)
-{
-    const uint32_t *idle = user32_desktop()->idle_pids;
-
-    for (uint32_t index = 0; index < PROCESS_POOL_SIZE; index++) {
-        if (idle[index] == pid) {
-            return true;
-        }
-    }
-
-    return false;
-}
-
-void user32_idle_release(uint32_t pid)
-{
-    uint32_t *idle = user32_desktop()->idle_pids;
-
-    for (uint32_t index = 0; index < PROCESS_POOL_SIZE; index++) {
-        if (idle[index] == pid) {
-            idle[index] = 0;
-        }
-    }
-}
-
 #define WAIT_IDLE_MILLISECONDS_PER_TICK 10U
 
 /*
- * The answer is 0 once the process is idle, WAIT_TIMEOUT if the time runs
- * out first, and WAIT_FAILED for a handle that names no process or one that
- * ended without becoming idle (PROVISIONAL). It waits a tick at a time.
+ * The queue of the thread a process started on, or NULL where it has none.
+ * That thread may have ended before the others, and its slot may be another
+ * process's thread by now.
+ */
+static GuiQueue *first_queue(const Win32Process *process)
+{
+    const Thread *first = process_primary_thread(process);
+
+    return first != NULL && first->process == process
+               ? queue_of(process_id(process), first->tid, false)
+               : NULL;
+}
+
+/*
+ * The answer is 0 at once if the process's first thread waits for input at
+ * that moment, whatever its other threads do, and 0 as soon as any of them
+ * looks for a message or begins to wait for one, but for PeekMessage with
+ * PM_NOYIELD (Q120IDL). After a look the first thread counts as idle until it
+ * has next waited (PROVISIONAL for a look of another thread's). A console
+ * program always is idle: nobody waits for one to look at its messages
+ * (Q97IDLE con).
+ *
+ * It is WAIT_TIMEOUT if the time runs out first; WAIT_FAILED, with the last
+ * error as it was, for a process that ended meanwhile and for the caller's
+ * own, which cannot look while it waits here (exit, self); and WAIT_FAILED
+ * with ERROR_INVALID_PARAMETER for a handle that names no process (thread,
+ * null). It waits a tick at a time.
  */
 DWORD WINAPI u32_WaitForInputIdle(DWORD hProcess, DWORD dwMilliseconds)
 {
@@ -1417,19 +1408,35 @@ DWORD WINAPI u32_WaitForInputIdle(DWORD hProcess, DWORD dwMilliseconds)
     uint32_t ticks =
         (dwMilliseconds + WAIT_IDLE_MILLISECONDS_PER_TICK - 1U) / WAIT_IDLE_MILLISECONDS_PER_TICK;
     uint32_t deadline = scheduler_ticks() + ticks;
+    uint32_t looks = 0;
 
-    for (;;) {
-        Win32Process *process = handle_table_find_process(process_handles(), hProcess);
+    for (bool begun = false;; begun = true) {
+        Win32Process *process = hProcess == K32_PSEUDO_PROCESS
+                                    ? process_current()
+                                    : handle_table_find_process(process_handles(), hProcess);
 
         if (process == NULL) {
+            thread_set_last_error(ERROR_INVALID_PARAMETER);
             answer = WAIT_FAILED;
             break;
         }
-        if (is_idle(process_id(process))) {
+
+        GuiQueue *first = first_queue(process);
+        uint32_t looks_before = looks;
+
+        looks = *process_input_looks(process);
+
+        bool looked = begun && looks != looks_before;
+
+        if (looked && first != NULL) {
+            first->input_idle = true;
+        }
+        if (looked || (first != NULL && first->input_idle) ||
+            process_loaded_image_of(process)->headers.subsystem == IMAGE_SUBSYSTEM_WINDOWS_CUI) {
             answer = 0;
             break;
         }
-        if (!process_running(process)) {
+        if (!process_running(process) || process == process_current()) {
             answer = WAIT_FAILED;
             break;
         }
@@ -1445,15 +1452,21 @@ DWORD WINAPI u32_WaitForInputIdle(DWORD hProcess, DWORD dwMilliseconds)
     return answer;
 }
 
-/* GetMessageA's wait: look, and block until something comes or a timer is due. */
+/*
+ * GetMessageA's wait. With nothing retrievable the thread blocks until
+ * something is posted to it, input is routed to it, a window of its is
+ * invalidated, a notice is left, or its next timer is due. The GUI lock is
+ * released first: another thread must be able to post while this one waits
+ * (documents/13 §15).
+ */
 static void wait_message(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, MSG *message)
 {
     bool timed;
     uint32_t due = 0;
 
+    count_look(call);
     while (!look(call, queue, filter, true, message, &timed, &due)) {
         notice_settled();
-        mark_idle(call->context.pid);
 
         ThreadWait *wait = &call->context.thread->wait;
 
@@ -1463,7 +1476,7 @@ static void wait_message(GuiCall *call, GuiQueue *queue, const GuiFilter *filter
         wait->timed_out = false;
         wait->has_deadline = timed;
         wait->deadline = due;
-        gui_gateway_block(call);
+        block_for_input(call, queue);
     }
 }
 
@@ -1474,18 +1487,13 @@ bool user32_take_message(GuiCall *call, MSG *message_out)
     bool timed;
     uint32_t due = 0;
 
+    count_look(call);
     if (queue == NULL || !look(call, queue, &filter, true, message_out, &timed, &due)) {
         return false;
     }
     user32_hook_message(call, message_out, true);
 
     return true;
-}
-
-void user32_wait_for_message(const GuiCall *call)
-{
-    mark_idle(call->context.pid);
-    user32_wait_for_input_or_timer(call);
 }
 
 /*
@@ -1573,7 +1581,8 @@ LONG WINAPI u32_GetMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD w
  * GetMessageA's look, once, without waiting. PM_NOREMOVE leaves what it
  * finds where it is, input included: an MFC program calls GetMessageA only
  * once such a look has found something, and does its idle work until then.
- * PM_NOYIELD changes nothing: the call never gives the CPU away.
+ * The call never gives the CPU away, so all that PM_NOYIELD changes is that
+ * the look does not count for WaitForInputIdle.
  */
 BOOL WINAPI u32_PeekMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD wMsgFilterMax,
                              DWORD wRemoveMsg)
@@ -1595,6 +1604,9 @@ BOOL WINAPI u32_PeekMessageA(MSG *lpMsg, DWORD hWnd, DWORD wMsgFilterMin, DWORD 
         return FALSE;
     }
 
+    if ((wRemoveMsg & PM_NOYIELD) == 0) {
+        count_look(&call);
+    }
     if (look(&call, queue, &filter, (wRemoveMsg & PM_REMOVE) != 0, &message, &timed, &due)) {
         remember(queue, &message);
         user32_hook_message(&call, &message, (wRemoveMsg & PM_REMOVE) != 0);
@@ -2081,6 +2093,7 @@ DWORD WINAPI u32_MsgWaitForMultipleObjects(DWORD nCount, const DWORD *pHandles, 
 
     GuiQueue *queue = caller_queue(&call, true);
     ThreadWait *wait = &call.context.thread->wait;
+    bool waited = false;
 
     waitable_hold(&many);
     for (;;) {
@@ -2102,6 +2115,10 @@ DWORD WINAPI u32_MsgWaitForMultipleObjects(DWORD nCount, const DWORD *pHandles, 
             break;
         }
 
+        if (!waited) {
+            waited = true;
+            count_look(&call);
+        }
         wait->many = &many;
         wait->many_release = waitable_release;
         if (queue == NULL) {
@@ -2118,7 +2135,7 @@ DWORD WINAPI u32_MsgWaitForMultipleObjects(DWORD nCount, const DWORD *pHandles, 
             wait->timed_out = false;
             wait->has_deadline = true;
             wait->deadline = scheduler_ticks() + 1U;
-            gui_gateway_block(&call);
+            block_for_input(&call, queue);
         }
         wait->many = NULL;
         wait->many_release = NULL;

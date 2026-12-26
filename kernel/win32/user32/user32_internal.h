@@ -151,8 +151,6 @@ typedef struct User32Desktop
     /* The windows RegisterShellHook gave a role (ADR-216). */
     GuiShellHooks shell_hooks;
     User32Switch switching;
-    /* The processes WaitForInputIdle finds idle, by PID, 0 for a free entry. */
-    uint32_t idle_pids[PROCESS_POOL_SIZE];
     /*
      * LockWindowUpdate's window, or the desktop's handle, and the thread that
      * locked it; 0 for none. What drawing touched of it while it was locked,
@@ -1307,6 +1305,10 @@ void user32_wait_for_input_until(const GuiCall *call, uint32_t deadline);
  *
  * With no timer the wait is untimed, so a thread waiting this way is idle
  * as one in GetMessageA is. A timer already due returns at once.
+ *
+ * What comes may be no more than a message another thread sent, which is
+ * answered here or as the loop looks again, and which may end the box the
+ * loop runs. So the loop asks whether it is over before each wait.
  */
 void user32_wait_for_input_or_timer(const GuiCall *call);
 
@@ -1599,16 +1601,6 @@ uint32_t user32_buttons_queued(void);
  * @brief Take the record user32_peek_input saw; a key moves the key state
  */
 void user32_drop_input(void);
-
-/**
- * @brief The wait of a loop the kernel runs, once user32_take_message has
- *        found nothing: until something comes, or a timer is due
- *
- * What comes may be no more than a message another thread sent, which is
- * answered here or as the loop looks again, and which may end the box the
- * loop runs. So the loop asks whether it is over before each wait.
- */
-void user32_wait_for_message(const GuiCall *call);
 
 /**
  * @brief DispatchMessageA's work for a loop the kernel runs
@@ -2000,9 +1992,6 @@ void user32_switch_settle(const GuiCall *call);
 
 /** @brief Forget a window as it goes */
 void user32_switch_forget(uint32_t hwnd);
-
-/** @brief Forget that a process was idle, as it is released */
-void user32_idle_release(uint32_t pid);
 
 /** @brief Whether nothing is under a window among its siblings, or on the desktop */
 bool user32_lowest_window(const GuiWindow *window);
