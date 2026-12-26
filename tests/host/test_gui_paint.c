@@ -710,6 +710,16 @@ static void test_desktop_and_brushes(void)
     host_expect("0 is no brush", !gui_brush_color(0, &color));
     host_expect("nor is a handle past the system colours", !gui_brush_color(26, &color));
     host_expect("INFOBK comes back in RGB", gui_system_color(24) == GFX_RGB(0xFF, 0xFF, 0xE1));
+
+    gui_system_color_set(15, GFX_RGB(1, 2, 3));
+    gui_system_color_set(GUI_SYSTEM_COLORS, GFX_RGB(4, 5, 6));
+    host_expect("a colour set is the brush's too",
+                gui_brush_color(16, &color) && color == GFX_RGB(1, 2, 3));
+    host_expect("its neighbours stay",
+                gui_system_color(14) == WHITE && gui_system_color(24) == GFX_RGB(0xFF, 0xFF, 0xE1));
+    host_expect("nothing is past the table", gui_system_color(GUI_SYSTEM_COLORS) == 0);
+    gui_system_colors_reset();
+    host_expect("and Windows 95's come back", gui_system_color(15) == LIGHT);
 }
 
 static void test_rects(void)

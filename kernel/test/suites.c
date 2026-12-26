@@ -637,6 +637,7 @@
 #define GUI_DIALOG_FOCUS_SUITE "gui.dialog_focus"
 #define GUI_CHILD_ORDER_SUITE "gui.child_order"
 #define GUI_CAPTION_ICON_SUITE "gui.caption_icon"
+#define GUI_SYSTEM_COLORS_SUITE "gui.system_colors"
 #define GUI_DRAW_CAPTION_SUITE "gui.draw_caption"
 #define GUI_SIMPLE_STATIC_SUITE "gui.simple_static"
 #define GUI_CONTROL_MESSAGES_SUITE "gui.control_messages"
@@ -13244,6 +13245,20 @@ static const StatusCheck gui_caption_icon_checks[] = {
 #define GUI_CAPTION_ICON_CHECKS_LEN                                                                \
     (sizeof(gui_caption_icon_checks) / sizeof(gui_caption_icon_checks[0]))
 
+static const StatusCheck gui_system_colors_checks[] = {
+    {"system_colors_set", APP_SYSTEM_COLORS_SET},
+    {"system_colors_told", APP_SYSTEM_COLORS_TOLD},
+    {"system_colors_drawn", APP_SYSTEM_COLORS_DRAWN},
+    {"system_colors_same", APP_SYSTEM_COLORS_SAME},
+    {"system_colors_past", APP_SYSTEM_COLORS_PAST},
+    {"system_colors_unread", APP_SYSTEM_COLORS_UNREAD},
+    {"system_colors_kept", APP_SYSTEM_COLORS_KEPT},
+    {"system_colors_stack_balance", APP_SYSTEM_COLORS_STACK_BALANCE},
+};
+
+#define GUI_SYSTEM_COLORS_CHECKS_LEN                                                               \
+    (sizeof(gui_system_colors_checks) / sizeof(gui_system_colors_checks[0]))
+
 static const StatusCheck gui_draw_caption_checks[] = {
     {"draw_caption_button", APP_DRAW_CAPTION_BUTTON},
     {"draw_caption_pushed", APP_DRAW_CAPTION_PUSHED},
@@ -17357,6 +17372,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_gui_status_checks(context, gui_child_order_checks, GUI_CHILD_ORDER_CHECKS_LEN);
     } else if (strcmp(name, GUI_CAPTION_ICON_SUITE) == 0) {
         run_gui_status_checks(context, gui_caption_icon_checks, GUI_CAPTION_ICON_CHECKS_LEN);
+    } else if (strcmp(name, GUI_SYSTEM_COLORS_SUITE) == 0) {
+        run_gui_status_checks(context, gui_system_colors_checks, GUI_SYSTEM_COLORS_CHECKS_LEN);
     } else if (strcmp(name, GUI_DRAW_CAPTION_SUITE) == 0) {
         run_gui_status_checks(context, gui_draw_caption_checks, GUI_DRAW_CAPTION_CHECKS_LEN);
     } else if (strcmp(name, GUI_SIMPLE_STATIC_SUITE) == 0) {

@@ -515,6 +515,8 @@ __declspec(dllimport) BOOL WINAPI SetWindowPos(HWND hWnd, HWND hWndInsertAfter, 
                                                int cx, int cy, UINT uFlags);
 __declspec(dllimport) BOOL WINAPI InvalidateRect(HWND hWnd, const RECT *lpRect, BOOL bErase);
 __declspec(dllimport) DWORD WINAPI GetSysColor(int nIndex);
+__declspec(dllimport) BOOL WINAPI SetSysColors(int cElements, const int *lpaElements,
+                                               const DWORD *lpaRgbValues);
 __declspec(dllimport) HMENU WINAPI CreatePopupMenu(void);
 __declspec(dllimport) BOOL WINAPI AppendMenuA(HMENU hMenu, UINT uFlags, UINT uIDNewItem,
                                               const char *lpNewItem);

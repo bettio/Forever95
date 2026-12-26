@@ -20,7 +20,7 @@
  * GetSysColor 0 to 24 on the reference machine (Q06METR), turned from
  * Windows' 0x00BBGGRR into the renderer's 0x00RRGGBB.
  */
-static const GfxColor system_colors[GUI_SYSTEM_COLORS] = {
+static const GfxColor first_colors[GUI_SYSTEM_COLORS] = {
     GFX_RGB(0xC0, 0xC0, 0xC0), GFX_RGB(0x00, 0x80, 0x80), GFX_RGB(0x00, 0x00, 0x80),
     GFX_RGB(0x80, 0x80, 0x80), GFX_RGB(0xC0, 0xC0, 0xC0), GFX_RGB(0xFF, 0xFF, 0xFF),
     GFX_RGB(0x00, 0x00, 0x00), GFX_RGB(0x00, 0x00, 0x00), GFX_RGB(0x00, 0x00, 0x00),
@@ -32,9 +32,33 @@ static const GfxColor system_colors[GUI_SYSTEM_COLORS] = {
     GFX_RGB(0xFF, 0xFF, 0xE1),
 };
 
+static GfxColor system_colors[GUI_SYSTEM_COLORS];
+static bool colors_set;
+
+void gui_system_colors_reset(void)
+{
+    colors_set = false;
+}
+
+void gui_system_color_set(uint32_t index, GfxColor color)
+{
+    if (index >= GUI_SYSTEM_COLORS) {
+        return;
+    }
+    if (!colors_set) {
+        memcpy(system_colors, first_colors, sizeof(system_colors));
+        colors_set = true;
+    }
+    system_colors[index] = color;
+}
+
 GfxColor gui_system_color(uint32_t index)
 {
-    return index < GUI_SYSTEM_COLORS ? system_colors[index] : GFX_RGB(0, 0, 0);
+    if (index >= GUI_SYSTEM_COLORS) {
+        return GFX_RGB(0, 0, 0);
+    }
+
+    return colors_set ? system_colors[index] : first_colors[index];
 }
 
 bool gui_brush_color(uint32_t brush, GfxColor *color_out)

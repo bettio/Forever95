@@ -100,6 +100,45 @@ DWORD WINAPI u32_GetSysColorBrush(LONG nIndex)
     return brush;
 }
 
+/*
+ * The colours are the machine's: they stay when the program ends. One past
+ * the table is ignored, and a call that changes nothing, or names no colour
+ * at all, tells the windows and has them drawn again like any other
+ * (Q124USR). PROVISIONAL: a list that cannot be read changes nothing.
+ */
+BOOL WINAPI u32_SetSysColors(LONG cElements, const LONG *lpaElements, const DWORD *lpaRgbValues)
+{
+    GfxColor wanted[GUI_SYSTEM_COLORS];
+    bool named[GUI_SYSTEM_COLORS] = {false};
+    GuiCall call;
+
+    for (LONG at = 0; at < cElements; at++) {
+        LONG index;
+        DWORD value;
+
+        if (!process_copy_in(&index, lpaElements + at, sizeof(index)) ||
+            !process_copy_in(&value, lpaRgbValues + at, sizeof(value))) {
+            thread_set_last_error(ERROR_NOACCESS);
+            return FALSE;
+        }
+        if (index >= 0 && (uint32_t) index < GUI_SYSTEM_COLORS) {
+            wanted[index] = gdi32_color(value);
+            named[index] = true;
+        }
+    }
+
+    gui_gateway_enter(&call, GuiOpSystemColors);
+    for (uint32_t index = 0; index < GUI_SYSTEM_COLORS; index++) {
+        if (named[index]) {
+            gui_system_color_set(index, wanted[index]);
+        }
+    }
+    user32_colors_changed(&call);
+    gui_gateway_leave(&call);
+
+    return TRUE;
+}
+
 /* The window rectangle a client rectangle needs; a menu bar adds its height. */
 static BOOL adjust(RECT *lpRect, DWORD dwStyle, BOOL bMenu, DWORD dwExStyle)
 {

@@ -1,0 +1,13 @@
+LIBRARY USER32.dll
+EXPORTS
+CreateWindowExA@48
+DefWindowProcA@16
+DestroyWindow@4
+DispatchMessageA@4
+GetDC@4
+GetSysColor@4
+GetSysColorBrush@4
+PeekMessageA@20
+RegisterClassA@4
+ReleaseDC@8
+SetSysColors@12

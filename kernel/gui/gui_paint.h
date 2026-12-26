@@ -68,9 +68,19 @@ extern "C" {
 #define GUI_CAPTION_TEXT_INSET 2
 
 /**
- * @brief A system colour, as Windows 95 had it (Q06METR); black past the table
+ * @brief A system colour: Windows 95's (Q06METR) until one is set; black past the table
  */
 GfxColor gui_system_color(uint32_t index);
+
+/**
+ * @brief Give a system colour another value, for every program; an index past the table is ignored
+ */
+void gui_system_color_set(uint32_t index, GfxColor color);
+
+/**
+ * @brief Put Windows 95's colours back, as a boot has them
+ */
+void gui_system_colors_reset(void);
 
 /**
  * @brief The colour a class brush paints, when it names one

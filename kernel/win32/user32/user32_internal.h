@@ -510,6 +510,11 @@ void user32_paint_desktop(RECT area);
 void user32_screen_changed(const GuiCall *call, RECT old_screen, bool windows_follow);
 
 /**
+ * @brief Tell every top-level window that the system colours changed, then draw everything again
+ */
+void user32_colors_changed(const GuiCall *call);
+
+/**
  * @brief Leave a placement for a window's own thread, which is woken to make it
  *
  * It makes it at its next look at its messages, before anything is told or

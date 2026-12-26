@@ -17812,6 +17812,38 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # SetSysColors: every top-level window told inside the call, then the
+    # desktop and every window drawn again, a change or none (Q124USR).
+    forever95_build_pe_fixture(
+        NAME app_gui_system_colors
+        SOURCE app_gui_system_colors.c
+        DEF kernel32_gui_system_colors.def
+        LIBRARIES user32_gui_system_colors.def gdi32_gui_system_colors.def
+        PROFILE minimal
+        INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+        OUT_VARIABLE gui_system_colors_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.system_colors
+        APP "${gui_system_colors_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "APP: entered"
+            "CHECK: system_colors_set PASS"
+            "CHECK: system_colors_told PASS"
+            "CHECK: system_colors_drawn PASS"
+            "CHECK: system_colors_same PASS"
+            "CHECK: system_colors_past PASS"
+            "CHECK: system_colors_unread PASS"
+            "CHECK: system_colors_kept PASS"
+            "CHECK: system_colors_stack_balance PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # DrawCaptionTempA, a task button's face as Explorer draws it: each picture
     # against the one the other calls draw where its parts belong.
     forever95_build_pe_fixture(

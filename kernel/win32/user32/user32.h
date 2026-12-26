@@ -354,7 +354,8 @@ extern "C" {
     X(CreateDialogParamW)                                                                          \
     X(SetWindowRgn)                                                                                \
     X(GetWindowRgn)                                                                                \
-    X(DrawCaptionTempA)
+    X(DrawCaptionTempA)                                                                            \
+    X(SetSysColors)
 
 DWORD WINAPI u32_RegisterClassA(const WNDCLASSA *lpWndClass);
 DWORD WINAPI u32_LoadCursorFromFileA(const char *lpFileName);
@@ -381,6 +382,7 @@ BOOL WINAPI u32_GetClassInfoA(DWORD hInstance, const char *lpClassName, WNDCLASS
 LONG WINAPI u32_GetSystemMetrics(LONG nIndex);
 DWORD WINAPI u32_GetSysColor(LONG nIndex);
 DWORD WINAPI u32_GetSysColorBrush(LONG nIndex);
+BOOL WINAPI u32_SetSysColors(LONG cElements, const LONG *lpaElements, const DWORD *lpaRgbValues);
 BOOL WINAPI u32_LockWindowUpdate(DWORD hWndLock);
 BOOL WINAPI u32_AdjustWindowRect(RECT *lpRect, DWORD dwStyle, BOOL bMenu);
 BOOL WINAPI u32_AdjustWindowRectEx(RECT *lpRect, DWORD dwStyle, BOOL bMenu, DWORD dwExStyle);

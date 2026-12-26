@@ -2107,6 +2107,16 @@
 #define APP_GUI_CAPTION_ICON_MODAL_TAKEN 0x0080
 #define APP_GUI_CAPTION_ICON_MODAL_CLASS 0x0100
 
+/* gui.system_colors: SetSysColors, its messages and what is drawn after it (Q124USR). */
+#define APP_SYSTEM_COLORS_SET 0x0001
+#define APP_SYSTEM_COLORS_TOLD 0x0002
+#define APP_SYSTEM_COLORS_DRAWN 0x0004
+#define APP_SYSTEM_COLORS_SAME 0x0008
+#define APP_SYSTEM_COLORS_PAST 0x0010
+#define APP_SYSTEM_COLORS_UNREAD 0x0020
+#define APP_SYSTEM_COLORS_KEPT 0x0040
+#define APP_SYSTEM_COLORS_STACK_BALANCE 0x0080
+
 /* gui.draw_caption: DrawCaptionTempA, a task button's face or a caption drawn in a DC. */
 #define APP_DRAW_CAPTION_BUTTON 0x0001
 #define APP_DRAW_CAPTION_PUSHED 0x0002

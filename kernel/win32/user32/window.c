@@ -135,6 +135,7 @@ User32Desktop *user32_desktop(void)
         desktop->work_area = bounds;
         gui_pointer_init(&desktop->pointer, bounds);
         desktop->wheel_lines = GUI_WHEEL_LINES;
+        gui_system_colors_reset();
         gfx_cursor_init(&desktop->cursor, gfx_cursor_system(GfxCursorArrow));
         gui_input_queue_init(&desktop->input);
         gui_keyboard_init(&desktop->keyboard);
@@ -5960,6 +5961,37 @@ void user32_screen_changed(const GuiCall *call, RECT old_screen, bool windows_fo
         active->owner_tid == call->context.tid) {
         (void) user32_send(call, active->hwnd, WM_QUERYNEWPALETTE, 0, 0, NULL);
     }
+}
+
+#define WM_SYSCOLORCHANGE 0x0015U
+
+/*
+ * SetSysColors's end (Q124USR): the caller's own top-level windows hear of it
+ * inside the call and another thread's by a notice, as WM_DISPLAYCHANGE goes;
+ * then the desktop is drawn and every window owes its paint, frame and all.
+ */
+void user32_colors_changed(const GuiCall *call)
+{
+    GuiWindows *windows = &user32_desktop()->windows;
+    RECT screen = gui_screen_rect();
+    GuiWindowList list;
+
+    user32_broadcast_windows(&list, true);
+    for (uint32_t index = 0; index < list.count; index++) {
+        const GuiWindow *window = gui_window_list_at(windows, &list, index);
+
+        if (window == NULL) {
+            continue;
+        }
+        if (window->owner_tid == call->context.tid) {
+            (void) user32_send(call, window->hwnd, WM_SYSCOLORCHANGE, 0, 0, NULL);
+        } else {
+            user32_notify(window, WM_SYSCOLORCHANGE, 0, 0);
+        }
+    }
+
+    user32_paint_desktop(screen);
+    user32_redraw_every_window(screen, true);
 }
 
 /*
