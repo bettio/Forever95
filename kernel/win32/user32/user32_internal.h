@@ -1074,6 +1074,9 @@ void user32_lock_release(uint32_t pid, uint32_t tid);
  * may reach and put back afterwards, so what it covered is never kept stale.
  */
 void user32_draw_begin(const GuiRegion *region);
+
+/* A drawing of @p region that reads the screen at @p source, where it draws nothing. */
+void user32_draw_begin_from(const GuiRegion *region, RECT source);
 void user32_draw_end(void);
 
 /*
@@ -1414,6 +1417,26 @@ void user32_exclusive_activated(uint32_t hwnd);
 void user32_exclusive_deactivated(uint32_t tid);
 void user32_exclusive_window_gone(uint32_t hwnd);
 void user32_exclusive_process_gone(uint32_t pid);
+
+/*
+ * What the exclusive program's own windows draw, in its 256-colour picture too:
+ * told a drawing's region as it opens, NULL for a read of the screen, and at
+ * its end, the carets drawn and the pointer still off.
+ */
+void user32_exclusive_drawing(const GuiRegion *region);
+void user32_exclusive_drawn(void);
+
+/*
+ * The 256-colour picture under a window of its program's that keeps the pixels
+ * under it: its bytes go into the top bytes of @p bits, whose first is
+ * @p kept's top left corner and whose rows are @p stride apart.
+ * @return which picture it was, or 0 when the window is on none
+ */
+uint32_t user32_picture_keep(uint32_t hwnd, RECT kept, uint32_t *bits, int32_t stride);
+
+/* The part @p part of what was kept so, put back while @p picture is still the one shown. */
+void user32_picture_put(uint32_t picture, RECT kept, RECT part, const uint32_t *bits,
+                        int32_t stride);
 
 /** @brief Whether a program shows a screen of its own instead of the desktop */
 bool user32_exclusive_held(void);

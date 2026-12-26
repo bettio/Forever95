@@ -730,6 +730,10 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
     if (!caption_only && gui_rect_equal(window->window, window->client)) {
         return;
     }
+    /* A window with no caption has none to draw, nor is any of it touched (gui.exclusive_own). */
+    if (caption_only && (window->style & (WS_CAPTION | WS_MINIMIZE)) == 0) {
+        return;
+    }
     if (!caption_only && window->menu != 0 && (window->style & WS_MINIMIZE) == 0) {
         paint_bar(call, hwnd);
         window = user32_window(hwnd);
@@ -813,6 +817,8 @@ void user32_paint_nonclient(const GuiCall *call, uint32_t hwnd, bool caption_onl
 
 static uint32_t *saved_bits;
 static uint32_t saved_bits_owner;
+/* The 256-colour picture whose bytes are kept with them (user32_picture_keep), or 0. */
+static uint32_t saved_bits_picture;
 static RECT saved_bits_rect;
 /* The box of what windows under the keeper painted since it kept its bits. */
 static RECT saved_bits_stale;
@@ -821,6 +827,7 @@ static struct
 {
     uint32_t owner;
     RECT rect;
+    uint32_t picture;
     PhysAllocator *allocator;
     PhysRange range;
 } dropped_bits;
@@ -918,6 +925,8 @@ static void save_dropped(GuiWindow *window)
     dropped_bits.owner = window->hwnd;
     dropped_bits.rect = rect;
     copy_bits_with(rect, rect, phys_to_virt(dropped_bits.range.base), width, false);
+    dropped_bits.picture =
+        user32_picture_keep(window->hwnd, rect, phys_to_virt(dropped_bits.range.base), width);
     window->bits_saved = true;
 }
 
@@ -929,6 +938,8 @@ static bool restore_dropped(const GuiWindow *window)
     if (same) {
         copy_bits_with(rect, rect, phys_to_virt(dropped_bits.range.base), rect.right - rect.left,
                        true);
+        user32_picture_put(dropped_bits.picture, rect, rect, phys_to_virt(dropped_bits.range.base),
+                           rect.right - rect.left);
     }
     release_dropped();
 
@@ -964,6 +975,7 @@ void user32_save_bits(GuiWindow *window)
     }
 
     copy_bits(rect, false);
+    saved_bits_picture = user32_picture_keep(window->hwnd, rect, saved_bits, SAVED_BITS_WIDTH);
     saved_bits_owner = window->hwnd;
     saved_bits_rect = rect;
     saved_bits_stale = (RECT) {0, 0, 0, 0};
@@ -1014,6 +1026,9 @@ bool user32_restore_bits(const GuiWindow *window, const GuiRegion *seen, RECT *o
                 copy_bits_with(kept, part, saved_bits, SAVED_BITS_WIDTH, true);
             }
         }
+        /* The stale part too: what the exclusive window paints is not in its picture. */
+        user32_picture_put(saved_bits_picture, kept, gui_rect_intersect(kept, seen->rects[piece]),
+                           saved_bits, SAVED_BITS_WIDTH);
     }
     *owed = stale;
 

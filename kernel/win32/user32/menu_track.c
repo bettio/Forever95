@@ -102,6 +102,8 @@ static struct
     uint32_t hwnd;
     RECT rect;
     RECT stale;
+    /* The 256-colour picture whose bytes are kept with them, or 0. */
+    uint32_t picture;
 } keepers[GUI_MENU_DEPTH];
 
 /*
@@ -395,9 +397,10 @@ bool user32_menu_track_init(PhysAllocator *allocator)
 
 /*
  * Save what a level covers, or restore it but for @p stale, row by row, from
- * @p at in the saved pixels.
+ * @p at in the saved pixels. The picture under it is put back whole.
  */
-static void keep_pixels(RECT rect, bool restore, uint32_t at, RECT stale)
+static void keep_pixels(uint32_t hwnd, RECT rect, bool restore, uint32_t at, RECT stale,
+                        uint32_t *picture)
 {
     GfxSurface *surface = user32_surface();
     GuiRegion area;
@@ -432,6 +435,11 @@ static void keep_pixels(RECT rect, bool restore, uint32_t at, RECT stale)
         }
     }
     user32_draw_end();
+    if (restore) {
+        user32_picture_put(*picture, kept, kept, &saved_pixels[at], (int32_t) stride);
+    } else {
+        *picture = user32_picture_keep(hwnd, kept, &saved_pixels[at], (int32_t) stride);
+    }
 }
 
 /* A level's window keeps pixels from now on; @return false when no more can. */
@@ -447,6 +455,18 @@ static bool keeper_add(uint32_t hwnd, RECT rect)
     }
 
     return false;
+}
+
+/* Which picture the window's kept bytes are of; NULL when it keeps none. */
+static uint32_t *keeper_picture(uint32_t hwnd)
+{
+    for (uint32_t index = 0; index < GUI_MENU_DEPTH; index++) {
+        if (keepers[index].hwnd == hwnd) {
+            return &keepers[index].picture;
+        }
+    }
+
+    return NULL;
 }
 
 /* A level's window keeps none any more: what it kept that no longer holds. */
@@ -617,7 +637,7 @@ static bool show_level(MenuLoop *loop, uint32_t popup, RECT rect)
     loop->saved = saved_pixels != NULL && !loop->quiet &&
                   loop->save_next + size <= MENU_SAVED_PIXELS && keeper_add(hwnd, rect);
     if (loop->saved) {
-        keep_pixels(rect, false, loop->save_at, (RECT) {0, 0, 0, 0});
+        keep_pixels(hwnd, rect, false, loop->save_at, (RECT) {0, 0, 0, 0}, keeper_picture(hwnd));
         loop->save_next += size;
     }
     draw_popup(loop);
@@ -666,13 +686,15 @@ static void close_popup(MenuLoop *loop)
     }
 
     RECT owed = loop->popup_rect;
+    uint32_t picture = 0;
 
     if (loop->saved) {
+        picture = *keeper_picture(loop->popup_window);
         owed = keeper_drop(loop->popup_window);
     }
     user32_menu_window_give_back(loop->popup_window);
     if (loop->saved) {
-        keep_pixels(loop->popup_rect, true, loop->save_at, owed);
+        keep_pixels(0, loop->popup_rect, true, loop->save_at, owed, &picture);
         loop->save_next = loop->save_at;
         if (!gui_rect_is_empty(owed)) {
             user32_share_screen(loop->call, owed);

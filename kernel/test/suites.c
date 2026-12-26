@@ -277,6 +277,7 @@
 #define GUI_EXCLUSIVE_INDEX_SUITE "gui.exclusive_index"
 #define GUI_EXCLUSIVE_RECOLOUR_SUITE "gui.exclusive_recolour"
 #define GUI_EXCLUSIVE_CHILD_SUITE "gui.exclusive_child"
+#define GUI_EXCLUSIVE_OWN_SUITE "gui.exclusive_own"
 #define GUI_EXCLUSIVE_WINDOWS_SUITE "gui.exclusive_windows"
 #define GUI_EXCLUSIVE_NESTED_SUITE "gui.exclusive_nested"
 #define GUI_EXCLUSIVE_END_SUITE "gui.exclusive_end"
@@ -14279,9 +14280,10 @@ static void run_exclusive_index_checks(const SuiteContext *context, const char *
     frame_captured = false;
     frame_held = true;
     user32_on_settled(capture_frame);
-    /* The last is the child's, which the other scenes do not make. */
-    run_self_checking_application(context, index_checks,
-                                  strcmp(scene, "exclusive_child") == 0 ? count : count - 1U);
+    /* The last is the child's, or the owned window's, which the other scenes do not make. */
+    bool draws = strcmp(scene, "exclusive_child") == 0 || strcmp(scene, "exclusive_own") == 0;
+
+    run_self_checking_application(context, index_checks, draws ? count : count - 1U);
     user32_on_settled(NULL);
     qemu_test_check("frame_captured", frame_captured);
 }
@@ -17073,6 +17075,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_exclusive_index_checks(context, "exclusive_recolour");
     } else if (strcmp(name, GUI_EXCLUSIVE_CHILD_SUITE) == 0) {
         run_exclusive_index_checks(context, "exclusive_child");
+    } else if (strcmp(name, GUI_EXCLUSIVE_OWN_SUITE) == 0) {
+        run_exclusive_index_checks(context, "exclusive_own");
     } else if (strcmp(name, GUI_EXCLUSIVE_BOX_GONE_SUITE) == 0) {
         run_exclusive_box_gone_checks(context);
     } else if (strcmp(name, GUI_EXCLUSIVE_WINDOWS_SUITE) == 0) {

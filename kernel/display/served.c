@@ -1012,6 +1012,68 @@ void display_buffer_draw(const DisplayRect *rect)
     buffer_damage((int32_t) left, (int32_t) top, (int32_t) right, (int32_t) bottom);
 }
 
+/* The part of @p part on an INDEX8 buffer that is shown; false when there is none. */
+static bool on_the_picture(const DisplayRect *part, DisplayRect *out)
+{
+    const DisplayBuffers *buffers = &served.buffers;
+
+    if (!served.in_use || served.shown == 0 || buffers->format != DISPLAY_FORMAT_INDEX8) {
+        return false;
+    }
+    out->left = part->left > 0 ? part->left : 0;
+    out->top = part->top > 0 ? part->top : 0;
+    out->right = part->right < (int32_t) buffers->width ? part->right : (int32_t) buffers->width;
+    out->bottom =
+        part->bottom < (int32_t) buffers->height ? part->bottom : (int32_t) buffers->height;
+
+    return out->left < out->right && out->top < out->bottom;
+}
+
+static uint8_t *shown_row(int32_t y)
+{
+    const DisplayBuffers *buffers = &served.buffers;
+    uint8_t *pixels = phys_to_virt(buffers->frames[served.shown - 1U].base);
+
+    return pixels + (uint32_t) y * buffers->pitch;
+}
+
+void display_buffer_keep(const DisplayRect *kept, const DisplayRect *part, uint32_t *bits,
+                         int32_t stride)
+{
+    DisplayRect rect;
+
+    if (!on_the_picture(part, &rect)) {
+        return;
+    }
+    for (int32_t y = rect.top; y < rect.bottom; y++) {
+        const uint8_t *from = shown_row(y);
+        uint32_t *to = &bits[(y - kept->top) * stride - kept->left];
+
+        for (int32_t x = rect.left; x < rect.right; x++) {
+            to[x] = (to[x] & 0x00FFFFFFU) | (uint32_t) from[x] << 24;
+        }
+    }
+}
+
+void display_buffer_put(const DisplayRect *kept, const DisplayRect *part, const uint32_t *bits,
+                        int32_t stride)
+{
+    DisplayRect rect;
+
+    if (!on_the_picture(part, &rect)) {
+        return;
+    }
+    for (int32_t y = rect.top; y < rect.bottom; y++) {
+        const uint32_t *from = &bits[(y - kept->top) * stride - kept->left];
+        uint8_t *to = shown_row(y);
+
+        for (int32_t x = rect.left; x < rect.right; x++) {
+            to[x] = (uint8_t) (from[x] >> 24);
+        }
+    }
+    buffer_damage(rect.left, rect.top, rect.right, rect.bottom);
+}
+
 void display_colours_set(const uint32_t *xrgb)
 {
     memcpy(served.colours, xrgb, sizeof(served.colours));

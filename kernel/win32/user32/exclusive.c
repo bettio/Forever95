@@ -72,6 +72,8 @@ static struct
     /* The buffers, where they are in the owner's space, and the state word's page. */
     DisplayBuffers buffers;
     uint32_t buffer_at[DISPLAY_SERVER_BUFFERS];
+    /* Which buffers these are, never 0: what was kept of others is not put back. */
+    uint32_t picture;
     uint32_t state_pid;
     uint32_t state_at;
     /* Work the window system cannot wait for, done at the next settle. */
@@ -478,6 +480,7 @@ static uint32_t make_buffers(uint32_t count, uint32_t answer_at)
         }
         answer.buffers[i] = exclusive.buffer_at[i];
     }
+    exclusive.picture = exclusive.picture == UINT32_MAX ? 1U : exclusive.picture + 1U;
     answer.format = exclusive.buffers.format;
     answer.width = exclusive.buffers.width;
     answer.height = exclusive.buffers.height;
@@ -496,7 +499,8 @@ static uint32_t make_buffers(uint32_t count, uint32_t answer_at)
 /*
  * The windows above the program's own, which Windows 95's GDI draws on the
  * screen over its picture (ADR-417): every top-level window shown and stacked
- * above it, by its frame; past DISPLAY_OVERLAY_MAX the last takes in the rest.
+ * above it, by its frame, but the program's own over 256 colours (ADR-859);
+ * past DISPLAY_OVERLAY_MAX the last takes in the rest.
  * Read with the window system held: inside a drawing, or the gateway entered.
  */
 static uint32_t windows_above(DisplayRect *rects)
@@ -514,6 +518,11 @@ static uint32_t windows_above(DisplayRect *rects)
     for (uint32_t at = 0; at < depth; at++) {
         const GuiWindow *window = gui_window_at_depth(windows, at);
 
+        /* The program's own are in its 256-colour picture, as they drew themselves. */
+        if (window != NULL && window->owner_pid == exclusive.pid &&
+            exclusive.buffers.format == DISPLAY_FORMAT_INDEX8) {
+            continue;
+        }
         if (window == NULL || !gui_window_shown(windows, window) ||
             window->window.left >= window->window.right ||
             window->window.top >= window->window.bottom) {
@@ -540,43 +549,150 @@ static uint32_t windows_above(DisplayRect *rects)
 }
 
 /*
- * Windows 95's GDI draws on the screen, which the exclusive program's front
- * buffer is: an edit box that is a child of its window shows over its picture,
- * until the program draws there again. A child's drawing is told by its
- * bounds, which its frame holds; what the window itself draws stays on the
- * desktop behind (ADR-850), and so do 16-bit screens' children.
+ * The pieces of the drawing that is open, for its end. More than have a place
+ * here have physical memory of their own until then; without any, the first
+ * ones alone are kept.
  */
-void user32_exclusive_child_drawn(const RECT *drawn)
+static RECT own_pieces[GUI_REGION_OWN];
+static RECT *drawn_pieces = own_pieces;
+static uint32_t drawn_count;
+static PhysAllocator *pieces_allocator;
+static PhysRange pieces_range;
+
+static void forget_pieces(void)
 {
-    if (exclusive.pid == 0 || !exclusive.held || display_shown() == 0 ||
-        exclusive.buffers.format != DISPLAY_FORMAT_INDEX8) {
+    if (pieces_allocator != NULL) {
+        phys_release_range(pieces_allocator, pieces_range);
+        pieces_allocator = NULL;
+    }
+    drawn_pieces = own_pieces;
+    drawn_count = 0;
+}
+
+static uint32_t room_for_pieces(uint32_t count)
+{
+    VmSpace *space = process_space();
+
+    if (count <= GUI_REGION_OWN) {
+        return count;
+    }
+    if (space == NULL ||
+        phys_allocate_aligned_range(space->allocator, count * (uint32_t) sizeof(RECT),
+                                    PHYS_FRAME_SIZE, &pieces_range) != PhysOk) {
+        return GUI_REGION_OWN;
+    }
+    pieces_allocator = space->allocator;
+    drawn_pieces = phys_to_virt(pieces_range.base);
+
+    return count;
+}
+
+/* Whether what the program's own windows draw belongs in its picture: a 256-colour one. */
+static bool takes_drawings(void)
+{
+    return exclusive.pid != 0 && exclusive.held && display_shown() != 0 &&
+           exclusive.buffers.format == DISPLAY_FORMAT_INDEX8;
+}
+
+void user32_exclusive_drawing(const GuiRegion *region)
+{
+    forget_pieces();
+    if (region == NULL || !takes_drawings()) {
         return;
     }
 
+    uint32_t room = room_for_pieces(region->count);
+
+    while (drawn_count < room) {
+        drawn_pieces[drawn_count] = region->rects[drawn_count];
+        drawn_count++;
+    }
+}
+
+static bool lies_in(const RECT *part, const RECT *whole)
+{
+    return part->left >= whole->left && part->top >= whole->top && part->right <= whole->right &&
+           part->bottom <= whole->bottom;
+}
+
+/*
+ * Whether a piece of a drawing is a window's whose GDI output the picture
+ * takes: a child of the exclusive window, or another top-level window of its
+ * program's that is above it there. A piece is what can be seen of one window,
+ * so the topmost one at its corner drew it.
+ */
+static bool in_the_picture(const RECT *piece)
+{
     GuiWindows *windows = &user32_desktop()->windows;
-    const GuiWindow *own = user32_window(exclusive.hwnd);
+    const GuiWindow *top;
     const GuiWindow *child;
 
-    for (uint32_t depth = 0;
-         own != NULL && (child = gui_window_child_at(windows, own, depth)) != NULL; depth++) {
-        const RECT *frame = &child->window;
-
-        if (!gui_window_shown(windows, child) || drawn->left < frame->left ||
-            drawn->top < frame->top || drawn->right > frame->right ||
-            drawn->bottom > frame->bottom) {
+    for (uint32_t depth = 0; (top = gui_window_at_depth(windows, depth)) != NULL; depth++) {
+        if (top->parent != 0 || !gui_window_shown(windows, top) ||
+            !gui_window_holds(top, piece->left, piece->top)) {
             continue;
         }
+        if (top->hwnd != exclusive.hwnd) {
+            return top->owner_pid == exclusive.pid && lies_in(piece, &top->window) &&
+                   gui_window_depth(windows, user32_window(exclusive.hwnd)) > depth;
+        }
+        for (depth = 0; (child = gui_window_child_at(windows, top, depth)) != NULL; depth++) {
+            if (gui_window_shown(windows, child) && lies_in(piece, &child->window)) {
+                return true;
+            }
+        }
+        return false;
+    }
 
-        GuiRegion region;
+    return false;
+}
 
-        user32_visible(child, *drawn, &region);
-        for (uint32_t i = 0; i < region.count; i++) {
-            DisplayRect rect = {region.rects[i].left, region.rects[i].top, region.rects[i].right,
-                                region.rects[i].bottom};
+/*
+ * On Windows 95 GDI draws on the screen, which is the program's front buffer,
+ * and the last to draw there wins: the program's own windows are in a
+ * 256-colour picture as they draw themselves, until the program draws over
+ * them (ADR-857). The window that took the screen is not: what it paints late
+ * would wipe the picture.
+ */
+void user32_exclusive_drawn(void)
+{
+    if (!takes_drawings() || user32_window(exclusive.hwnd) == NULL) {
+        forget_pieces();
+        return;
+    }
+    for (uint32_t index = 0; index < drawn_count; index++) {
+        const RECT *piece = &drawn_pieces[index];
+
+        if (in_the_picture(piece)) {
+            DisplayRect rect = {piece->left, piece->top, piece->right, piece->bottom};
 
             display_buffer_draw(&rect);
         }
-        return;
+    }
+    forget_pieces();
+}
+
+uint32_t user32_picture_keep(uint32_t hwnd, RECT kept, uint32_t *bits, int32_t stride)
+{
+    const GuiWindow *window = user32_window(hwnd);
+    DisplayRect rect = {kept.left, kept.top, kept.right, kept.bottom};
+
+    if (window == NULL || window->owner_pid != exclusive.pid || !takes_drawings()) {
+        return 0;
+    }
+    display_buffer_keep(&rect, &rect, bits, stride);
+
+    return exclusive.picture;
+}
+
+void user32_picture_put(uint32_t picture, RECT kept, RECT part, const uint32_t *bits,
+                        int32_t stride)
+{
+    DisplayRect rect = {kept.left, kept.top, kept.right, kept.bottom};
+    DisplayRect put = {part.left, part.top, part.right, part.bottom};
+
+    if (picture != 0 && picture == exclusive.picture && takes_drawings()) {
+        display_buffer_put(&rect, &put, bits, stride);
     }
 }
 

@@ -538,16 +538,14 @@ static void bracket_begin(Target *target, const RECT *source_area)
         return;
     }
 
-    RECT bounds = screen_target ? gui_region_bounds(&target->visible) : *source_area;
-    GuiRegion region;
-
     if (screen_target && source_area != NULL) {
-        bounds = gui_rect_union(bounds, *source_area);
-    }
-    gui_region_init(&region, bounds);
-    if (screen_target) {
-        user32_draw_begin(&region);
+        user32_draw_begin_from(&target->visible, *source_area);
+    } else if (screen_target) {
+        user32_draw_begin(&target->visible);
     } else {
+        GuiRegion region;
+
+        gui_region_init(&region, *source_area);
         user32_bitmap_pull(target->dc->bitmap);
         user32_read_begin(&region);
     }

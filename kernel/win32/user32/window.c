@@ -3733,8 +3733,8 @@ static void copy_carried(uint32_t count, int32_t dx, int32_t dy)
         RECT source = carried[index].source;
         GuiRegion drawn;
 
-        gui_region_init(&drawn, gui_rect_union(source, carried[index].target));
-        user32_draw_begin(&drawn);
+        gui_region_init(&drawn, carried[index].target);
+        user32_draw_begin_from(&drawn, source);
         gfx_copy_rect(surface, gfx_rect(source.left, source.top, source.right, source.bottom), dx,
                       dy);
         user32_draw_end();

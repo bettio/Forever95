@@ -876,12 +876,6 @@ void user32_exclusive_scan_out(void);
  * bounds in @p drawn. With the window system held.
  */
 void user32_exclusive_overlay(const RECT *drawn);
-/*
- * What a child of the exclusive window drew, on its 256-colour buffer too: at
- * a drawing's end, the carets drawn and the pointer still off, with the
- * drawing's bounds.
- */
-void user32_exclusive_child_drawn(const RECT *drawn);
 uint32_t user32_exclusive_state(void);
 
 /**

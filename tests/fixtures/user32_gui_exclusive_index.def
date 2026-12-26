@@ -15,3 +15,4 @@ GetMessageA@16
 DispatchMessageA@4
 DestroyWindow@4
 UpdateWindow@4
+SetWindowPos@28

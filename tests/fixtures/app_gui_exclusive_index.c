@@ -13,7 +13,8 @@
  * suite holds as the screen shows it. With /recolour every colour is changed
  * after that and nothing is drawn or presented: the suite then holds the same
  * bytes in the new colours. With /child it makes a child window over the ramp,
- * which paints itself with GDI, and reads the bytes that gives the buffer. It
+ * which paints itself with GDI, and reads the bytes that gives the buffer; with
+ * /own a window it owns takes the child's place. It
  * reports what it found in its exit status (ADR-029).
  */
 
@@ -86,6 +87,8 @@ __declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
 __declspec(dllimport) int __stdcall GetDeviceCaps(void *hdc, int nIndex);
 __declspec(dllimport) void *__stdcall CreateSolidBrush(unsigned long color);
 __declspec(dllimport) int __stdcall UpdateWindow(void *hWnd);
+__declspec(dllimport) int __stdcall SetWindowPos(void *hWnd, void *hWndInsertAfter, int X, int Y,
+                                                 int cx, int cy, unsigned int uFlags);
 __declspec(dllimport) int __stdcall PatBlt(void *hdc, int x, int y, int w, int h,
                                            unsigned long rop);
 
@@ -107,6 +110,7 @@ __declspec(dllimport) int __stdcall PatBlt(void *hdc, int x, int y, int w, int h
 #define NUMRESERVED 106
 #define COLORRES 108
 #define RC_PALETTE 0x0100
+#define WM_NCACTIVATE 0x0086U
 #define WM_DISPLAYCHANGE 0x007EU
 #define WM_QUERYNEWPALETTE 0x030FU
 #define WS_POPUP 0x80000000UL
@@ -115,6 +119,10 @@ __declspec(dllimport) int __stdcall PatBlt(void *hdc, int x, int y, int w, int h
 #define BLACKNESS 0x00000042UL
 #define WHITENESS 0x00FF0062UL
 #define WM_TIMER 0x0113U
+#define CS_SAVEBITS 0x0800U
+#define SWP_NOSIZE 0x0001U
+#define SWP_NOZORDER 0x0004U
+#define SWP_NOACTIVATE 0x0010U
 #define IDC_ARROW ((const char *) 32512)
 
 static unsigned long private_call(unsigned long id, unsigned long ecx, unsigned long edx,
@@ -209,8 +217,9 @@ static int child_bytes(const unsigned char *pixels, int shown)
  * GDI draws on the screen, and the buffer is the screen: a child's paint is in
  * it, in the index of its colour; the program's bytes take its place until the
  * child draws again; and what the window itself draws is not in it (ADR-850).
+ * A window the exclusive one owns, above it, is no different.
  */
-static int child_drawn(void *instance, void *window, unsigned char *pixels)
+static int child_drawn(void *instance, void *window, unsigned char *pixels, unsigned long style)
 {
     WNDCLASSA wc = {0};
     void *child;
@@ -224,7 +233,7 @@ static int child_drawn(void *instance, void *window, unsigned char *pixels)
                                         (colours[CHILD_INDEX] & 0xFFUL) << 16);
     wc.lpszClassName = "ExclusiveChild";
     RegisterClassA(&wc);
-    child = CreateWindowExA(0, "ExclusiveChild", "", WS_CHILD | WS_VISIBLE, CHILD_LEFT, CHILD_TOP,
+    child = CreateWindowExA(0, "ExclusiveChild", "", style | WS_VISIBLE, CHILD_LEFT, CHILD_TOP,
                             CHILD_WIDTH, CHILD_HEIGHT, window, 0, instance, 0);
     UpdateWindow(child);
     right = child != 0 && child_bytes(pixels, 1);
@@ -237,6 +246,9 @@ static int child_drawn(void *instance, void *window, unsigned char *pixels)
     dc = GetDC(window);
     PatBlt(dc, 0, 0, 640, 480, WHITENESS);
     ReleaseDC(window, dc);
+    /* Nor does an activation draw on a window without a caption. */
+    DefWindowProcA(child, WM_NCACTIVATE, 0, 0);
+    DefWindowProcA(child, WM_NCACTIVATE, 1, 0);
     right = right && child_bytes(pixels, 0);
 
     dc = GetDC(child);
@@ -244,6 +256,85 @@ static int child_drawn(void *instance, void *window, unsigned char *pixels)
     ReleaseDC(child, dc);
 
     return right && pixels[CHILD_TOP * 640 + CHILD_LEFT] != ramp_at(CHILD_LEFT, CHILD_TOP);
+}
+
+static void draw_ramp(unsigned char *pixels)
+{
+    for (unsigned long y = 0; y < 480; y++) {
+        for (unsigned long x = 0; x < 640; x++) {
+            pixels[y * 640 + x] = ramp_at(x, y);
+        }
+    }
+}
+
+static void *own_window(void *instance, void *window, const char *name, int left, int top,
+                        int width, int height)
+{
+    void *own = CreateWindowExA(0, name, "", WS_POPUP | WS_VISIBLE, left, top, width, height,
+                                window, 0, instance, 0);
+
+    UpdateWindow(own);
+
+    return own;
+}
+
+/*
+ * One that keeps what is under it puts the picture's bytes back as it goes,
+ * though the exclusive window painted under it meanwhile; one that is moved is
+ * in the picture where it is now; and a drawing in one whose corner another
+ * covers is there but for that corner (ADR-859).
+ */
+static int own_windows_right(void *instance, void *window, unsigned char *pixels)
+{
+    WNDCLASSA wc = {0};
+    void *own;
+    void *corner;
+    void *dc;
+    int right;
+
+    wc.lpfnWndProc = (void *) DefWindowProcA;
+    wc.hInstance = instance;
+    wc.hbrBackground = CreateSolidBrush((colours[CHILD_INDEX] >> 16 & 0xFFUL) |
+                                        (colours[CHILD_INDEX] & 0xFF00UL) |
+                                        (colours[CHILD_INDEX] & 0xFFUL) << 16);
+    wc.lpszClassName = "ExclusiveOwn";
+    RegisterClassA(&wc);
+    wc.style = CS_SAVEBITS;
+    wc.lpszClassName = "ExclusiveKeeps";
+    RegisterClassA(&wc);
+
+    own = own_window(instance, window, "ExclusiveKeeps", CHILD_LEFT, CHILD_TOP, CHILD_WIDTH,
+                     CHILD_HEIGHT);
+    right = own != 0 && child_bytes(pixels, 1);
+    DestroyWindow(own);
+    right = right && child_bytes(pixels, 0);
+
+    own = own_window(instance, window, "ExclusiveOwn", CHILD_LEFT, CHILD_TOP + 200, CHILD_WIDTH,
+                     CHILD_HEIGHT);
+    draw_ramp(pixels);
+    /* What it shows is carried there, and in no paint of its own. */
+    dc = GetDC(own);
+    PatBlt(dc, 0, 0, CHILD_WIDTH, CHILD_HEIGHT, BLACKNESS);
+    ReleaseDC(own, dc);
+    draw_ramp(pixels);
+    SetWindowPos(own, 0, CHILD_LEFT, CHILD_TOP, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    right = right && pixels[CHILD_TOP * 640 + CHILD_LEFT] == pixels[(CHILD_TOP + 39) * 640 + 299] &&
+            pixels[CHILD_TOP * 640 + CHILD_LEFT] != ramp_at(CHILD_LEFT, CHILD_TOP) &&
+            pixels[CHILD_TOP * 640 + 299] != ramp_at(299, CHILD_TOP);
+
+    draw_ramp(pixels);
+    corner = own_window(instance, window, "ExclusiveOwn", CHILD_LEFT, CHILD_TOP, 20, 20);
+    dc = GetDC(own);
+    PatBlt(dc, 0, 0, CHILD_WIDTH, CHILD_HEIGHT, BLACKNESS);
+    ReleaseDC(own, dc);
+    right = right && corner != 0 && pixels[CHILD_TOP * 640 + CHILD_LEFT] == CHILD_INDEX &&
+            pixels[CHILD_TOP * 640 + 299] != ramp_at(299, CHILD_TOP) &&
+            pixels[(CHILD_TOP + 39) * 640 + CHILD_LEFT] != ramp_at(CHILD_LEFT, CHILD_TOP + 39);
+    DestroyWindow(corner);
+    DestroyWindow(own);
+    draw_ramp(pixels);
+
+    return right;
 }
 
 void mainCRTStartup(void)
@@ -291,19 +382,16 @@ void mainCRTStartup(void)
     if ((checks & APP_EXCLIDX_BUFFERS) != 0) {
         unsigned char *pixels = (unsigned char *) buffers.buffers[0];
 
-        for (unsigned long y = 0; y < 480; y++) {
-            for (unsigned long x = 0; x < 640; x++) {
-                pixels[y * 640 + x] = ramp_at(x, y);
-            }
-        }
+        draw_ramp(pixels);
         SetCursorPos(400, 220);
         SetCursor(wc.hCursor);
         if (private_call(COLOURS_CALL, (unsigned long) colours, 0, 0) == DONE &&
             private_call(PRESENT_CALL, 0, 0, 0) == DONE) {
             checks |= APP_EXCLIDX_SHOWN;
         }
-        if (asked_for('c') &&
-            child_drawn(wc.hInstance, window, pixels)) {
+        if ((asked_for('c') && child_drawn(wc.hInstance, window, pixels, WS_CHILD)) ||
+            (asked_for('o') && own_windows_right(wc.hInstance, window, pixels) &&
+             child_drawn(wc.hInstance, window, pixels, WS_POPUP))) {
             checks |= APP_EXCLIDX_CHILD;
         }
         if (asked_for('r')) {

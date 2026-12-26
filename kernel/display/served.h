@@ -189,6 +189,20 @@ void display_buffer_rows(uint32_t index, uint32_t top, uint32_t bottom);
 void display_buffer_draw(const DisplayRect *rect);
 
 /**
+ * @brief The shown buffer's bytes under a window, kept in the top bytes of the pixels it keeps
+ *
+ * @p bits begins at @p kept's top left corner, its rows @p stride pixels apart;
+ * the part @p part of it is kept. As display_buffer_draw(), nothing where no
+ * DISPLAY_FORMAT_INDEX8 buffer is shown.
+ */
+void display_buffer_keep(const DisplayRect *kept, const DisplayRect *part, uint32_t *bits,
+                         int32_t stride);
+
+/** @brief What display_buffer_keep() kept, put back into the buffer that is shown now */
+void display_buffer_put(const DisplayRect *kept, const DisplayRect *part, const uint32_t *bits,
+                        int32_t stride);
+
+/**
  * @brief The desktop's rectangles drawn over a shown buffer: the windows above
  *        an exclusive program's own (ADR-417)
  *

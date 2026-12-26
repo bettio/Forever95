@@ -283,7 +283,7 @@ static void caret_undraw(GfxSurface *surface, uint32_t slot)
 }
 
 /* Carets are taken off only for a drawing, never for a read of the screen. */
-static void begin(const GuiRegion *region, bool carets)
+static void begin(const GuiRegion *region, const RECT *read, bool carets)
 {
     User32Desktop *state = user32_desktop();
     GfxSurface *surface = user32_surface();
@@ -294,7 +294,12 @@ static void begin(const GuiRegion *region, bool carets)
 
     RECT bounds = gui_region_bounds(region);
 
+    if (read != NULL) {
+        bounds = gui_rect_union(bounds, *read);
+    }
     drawing_bounds = bounds;
+    /* A read of the screen, which takes no caret off, draws nothing. */
+    user32_exclusive_drawing(carets ? region : NULL);
     if (gfx_cursor_covers(&state->cursor,
                           gfx_rect(bounds.left, bounds.top, bounds.right, bounds.bottom))) {
         cursor_hide_for_drawing(&state->cursor, surface);
@@ -314,12 +319,17 @@ static void begin(const GuiRegion *region, bool carets)
 
 void user32_read_begin(const GuiRegion *region)
 {
-    begin(region, false);
+    begin(region, NULL, false);
 }
 
 void user32_draw_begin(const GuiRegion *region)
 {
-    begin(region, true);
+    begin(region, NULL, true);
+}
+
+void user32_draw_begin_from(const GuiRegion *region, RECT source)
+{
+    begin(region, &source, true);
 }
 
 void user32_draw_end(void)
@@ -348,7 +358,7 @@ void user32_draw_end(void)
         invert_outline(surface);
     }
     outline_hidden_for_drawing = false;
-    user32_exclusive_child_drawn(&drawing_bounds);
+    user32_exclusive_drawn();
     if (hidden_for_drawing && surface != NULL) {
         cursor_show(&state->cursor, surface, state->pointer.x, state->pointer.y);
     }
