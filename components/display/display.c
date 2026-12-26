@@ -375,6 +375,68 @@ static void copy_dropped(void)
     pointer_drawn = false;
 }
 
+/* A 256-colour buffer's colours as the screen stores them, and the kernel's count they are of. */
+static PresentColours colours;
+static bool colours_made;
+static uint32_t colours_taken;
+static PresentScreen colours_screen;
+
+/* Whether the colours are new to the screen: every pixel shown changes with them. */
+static bool take_colours(const DisplayServerHeader *header)
+{
+    if (colours_made && colours_taken == header->colours_changed &&
+        same_field(colours_screen.red, screen.red) &&
+        same_field(colours_screen.green, screen.green) &&
+        same_field(colours_screen.blue, screen.blue)) {
+        return false;
+    }
+
+    const DisplayBufferColours *page =
+        (const DisplayBufferColours *) (control_at + DISPLAY_BUFFER_COLOURS_AT);
+
+    present_colours_make(&colours, &screen, page->colour);
+    colours_taken = header->colours_changed;
+    colours_screen = screen;
+    colours_made = true;
+
+    return true;
+}
+
+/* The three ways onto the screen: words through @p table, or, with none, bytes through the colours.
+ */
+static void put_rect(const PresentTable *table, const PresentBuffer *buffer, int32_t left,
+                     int32_t top, int32_t right, int32_t bottom)
+{
+    if (table != NULL) {
+        present_words_rect(&screen, table, buffer, left, top, right, bottom);
+    } else {
+        present_indexes_rect(&screen, &colours, buffer, left, top, right, bottom);
+    }
+}
+
+static uint32_t put_changed(const PresentTable *table, const PresentBuffer *buffer, uint8_t *shown,
+                            int32_t left, int32_t top, int32_t right, int32_t bottom,
+                            int32_t forced_top, int32_t forced_bottom)
+{
+    if (table != NULL) {
+        return present_words_changed(&screen, table, buffer, shown, left, top, right, bottom,
+                                     forced_top, forced_bottom);
+    }
+
+    return present_indexes_changed(&screen, &colours, buffer, shown, left, top, right, bottom,
+                                   forced_top, forced_bottom);
+}
+
+static void put_in_box(const PresentTable *table, const PresentBuffer *buffer, int32_t left,
+                       int32_t top)
+{
+    if (table != NULL) {
+        present_box_words(&pointer_box, table, buffer, left, top);
+    } else {
+        present_box_indexes(&pointer_box, &colours, buffer, left, top);
+    }
+}
+
 static int32_t within(int32_t value, int32_t low, int32_t high)
 {
     return value < low ? low : (value > high ? high : value);
@@ -401,8 +463,8 @@ static bool present_rows(const PresentTable *table, const PresentBuffer *buffer,
     edges[2] = within(box_bottom, edges[1], bottom);
     for (int band = 0; band < 3; band++) {
         if (edges[band] < edges[band + 1] &&
-            present_words_changed(&screen, table, buffer, shown, left, edges[band], right,
-                                  edges[band + 1], forced_top, forced_bottom) != 0) {
+            put_changed(table, buffer, shown, left, edges[band], right, edges[band + 1], forced_top,
+                        forced_bottom) != 0) {
             *written = true;
             under = under || band == 1;
         }
@@ -449,7 +511,7 @@ static void present_overlay(const DisplayServerHeader *header, uint32_t count, P
 
 /*
  * A post of an exclusive program's buffer (M4): the rows of its rectangle
- * whose words the screen does not show yet, through the table, then, where
+ * whose pixels the screen does not show yet, through the table, then, where
  * the pointer's box meets it and the pointer or what is under it changed, the
  * box from the buffer again and the pointer over it, so that no part of an
  * old pointer stays.
@@ -459,8 +521,11 @@ static void present_buffer(const DisplayServerHeader *header, uint32_t index, in
 {
     PresentBuffer buffer = {(const uint8_t *) header->buffer_at[index], header->buffer_width,
                             header->buffer_height, header->buffer_pitch};
-    const PresentTable *table = words_table_for(
-        header->buffer_format == DISPLAY_FORMAT_RGB555 ? PresentWords555 : PresentWords565);
+    bool indexed = header->buffer_format == DISPLAY_FORMAT_INDEX8;
+    const PresentTable *table =
+        indexed ? NULL
+                : words_table_for(header->buffer_format == DISPLAY_FORMAT_RGB555 ? PresentWords555
+                                                                                 : PresentWords565);
     uint8_t *shown = (uint8_t *) (uintptr_t) header->shown_copy_at;
     int32_t size = (int32_t) DISPLAY_POINTER_SIZE;
     bool showing = header->pointer_shown != 0;
@@ -477,8 +542,13 @@ static void present_buffer(const DisplayServerHeader *header, uint32_t index, in
     bool overlay_moved = overlay_now != overlay_drawn;
     bool written = false;
 
+    if (indexed && take_colours(header)) {
+        /* The copy says which bytes are on the screen, and they mean other colours now. */
+        copy_dropped();
+        same_pointer = false;
+    }
     if (shown == NULL) {
-        present_words_rect(&screen, table, &buffer, left, top, right, bottom);
+        put_rect(table, &buffer, left, top, right, bottom);
         written = true;
     } else {
         if (header->shown_copy_at != copy_at || buffer.width != copy_shape.width ||
@@ -504,8 +574,7 @@ static void present_buffer(const DisplayServerHeader *header, uint32_t index, in
 
             redraw = meets && (!same_pointer || under);
         } else {
-            (void) present_words_changed(&screen, table, &buffer, shown, left, top, right, bottom,
-                                         top, bottom);
+            (void) put_changed(table, &buffer, shown, left, top, right, bottom, top, bottom);
             written = true;
             copy_good = left <= 0 && top <= 0 && right >= (int32_t) buffer.width &&
                         bottom >= (int32_t) buffer.height;
@@ -525,7 +594,7 @@ static void present_buffer(const DisplayServerHeader *header, uint32_t index, in
     if (!redraw) {
         return;
     }
-    present_box_words(&pointer_box, table, &buffer, pointer_left, pointer_top);
+    put_in_box(table, &buffer, pointer_left, pointer_top);
     present_overlay(header, overlays, &pointer_box);
     present_box_pointer(&pointer_box, &screen, (const uint8_t *) (uintptr_t) header->pointer_and,
                         (const uint32_t *) (control_at + DISPLAY_POINTER_COLOURS_AT));

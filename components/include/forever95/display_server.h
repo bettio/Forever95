@@ -17,11 +17,13 @@
  * (COMPONENT_CALL_OFFER_DISPLAY); the kernel writes the surface's shape, then
  * posts what it drew, one rectangle at a time, and the server answers each
  * post once what it covers is on the screen. Since version 3 the page is two:
- * the second holds the pointer's colours (DisplayPointerColours).
+ * the second holds the pointer's colours (DisplayPointerColours); since
+ * version 6 it is three, and the third holds those of a 256-colour buffer
+ * (DisplayBufferColours).
  */
 #define DISPLAY_SERVER_MAGIC 0x50534446U
-#define DISPLAY_SERVER_VERSION 5U
-#define DISPLAY_SERVER_REGION_SIZE 0x2000U
+#define DISPLAY_SERVER_VERSION 6U
+#define DISPLAY_SERVER_REGION_SIZE 0x3000U
 /* The most sizes a server lists (version 2). */
 #define DISPLAY_SERVER_MODES 32U
 
@@ -30,6 +32,8 @@
 /* Version 3: an exclusive program's 16-bit words, blue lowest. */
 #define DISPLAY_FORMAT_RGB565 2U
 #define DISPLAY_FORMAT_RGB555 3U
+/* Version 6: an exclusive program's bytes, each an index into the third page's colours. */
+#define DISPLAY_FORMAT_INDEX8 4U
 
 /* An exclusive program's buffers at most (version 3): a front one and three back ones. */
 #define DISPLAY_SERVER_BUFFERS 4U
@@ -147,6 +151,13 @@ typedef struct
     volatile uint32_t overlay_count;
     volatile uint32_t overlay_changed;
     volatile DisplayRect overlay[DISPLAY_OVERLAY_MAX];
+    /*
+     * Version 6: counted up each time the kernel writes the third page's
+     * colours, which it does with a post and only while none is out. A change
+     * shows everywhere at once though no byte of the buffer changed, so the
+     * post that carries one is whole.
+     */
+    volatile uint32_t colours_changed;
 } DisplayServerHeader;
 
 /* The second page (version 3): the pointer's XOR colours, 0x00RRGGBB, row by row. */
@@ -156,6 +167,17 @@ typedef struct
 } DisplayPointerColours;
 
 #define DISPLAY_POINTER_COLOURS_AT 0x1000U
+
+/* How many colours a byte names. */
+#define DISPLAY_BUFFER_COLOURS 256U
+
+/* The third page (version 6): what the bytes of a DISPLAY_FORMAT_INDEX8 buffer show, 0x00RRGGBB. */
+typedef struct
+{
+    volatile uint32_t colour[DISPLAY_BUFFER_COLOURS];
+} DisplayBufferColours;
+
+#define DISPLAY_BUFFER_COLOURS_AT 0x2000U
 
 _Static_assert(sizeof(DisplayServerHeader) <= DISPLAY_POINTER_COLOURS_AT,
                "the header is the region's first page");

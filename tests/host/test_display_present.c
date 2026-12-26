@@ -219,6 +219,76 @@ static void test_display_present_changed(void)
             wide[1] == 0xAAAAAAAA);
 }
 
+/* A 256-colour buffer: each byte its colour, and the same bytes in other colours. */
+static void test_display_present_indexes(void)
+{
+    static uint32_t xrgb[PRESENT_COLOURS];
+    static PresentColours colours;
+    static PresentBox under;
+    uint8_t indexes[8 * 3] = {
+        0, 1, 2, 3, 4, 5, 255, 9, 7, 7, 7, 7, 7, 7, 7, 7, 1, 2, 3, 4, 5, 6, 7, 8,
+    };
+    uint8_t shown[8 * 3];
+    uint8_t pixels[8 * 3 * 4];
+    uint32_t *wide = (uint32_t *) (void *) pixels;
+    uint16_t *narrow = (uint16_t *) (void *) pixels;
+    PresentBuffer buffer = {indexes, 7, 3, 8};
+    PresentScreen screen = screen_of(pixels, 8, 3, 32, 32, (PresentField) {8, 16},
+                                     (PresentField) {8, 8}, (PresentField) {8, 0});
+    PresentScreen small = screen_of(pixels, 8, 3, 16, 16, (PresentField) {5, 11},
+                                    (PresentField) {6, 5}, (PresentField) {5, 0});
+    PresentScreen packed = screen_of(pixels, 8, 3, 24, 24, (PresentField) {8, 16},
+                                     (PresentField) {8, 8}, (PresentField) {8, 0});
+
+    for (uint32_t i = 0; i < PRESENT_COLOURS; i++) {
+        xrgb[i] = i << 16 | (255U - i) << 8 | (i ^ 0x55U);
+    }
+    present_colours_make(&colours, &screen, xrgb);
+    memset(pixels, 0xAA, sizeof(pixels));
+    present_indexes_rect(&screen, &colours, &buffer, 0, 0, 100, 1);
+    host_expect("each byte shows its colour, all eight bits of it, and none past the buffer",
+                wide[0] == 0x0000FF55 && wide[1] == 0x0001FE54 && wide[6] == 0x00FF00AA &&
+                    wide[7] == 0xAAAAAAAA && wide[8] == 0xAAAAAAAA);
+    present_colours_make(&colours, &packed, xrgb);
+    memset(pixels, 0xAA, sizeof(pixels));
+    present_indexes_rect(&packed, &colours, &buffer, 1, 0, 7, 1);
+    host_expect("in three bytes a pixel, from the second on",
+                pixels[2] == 0xAA && pixels[3] == 0x54 && pixels[4] == 0xFE && pixels[5] == 0x01 &&
+                    pixels[18] == 0xAA && pixels[19] == 0x00 && pixels[20] == 0xFF &&
+                    pixels[21] == 0xAA);
+    present_colours_make(&colours, &small, xrgb);
+    memset(pixels, 0xAA, sizeof(pixels));
+    present_indexes_rect(&small, &colours, &buffer, 5, 0, 7, 1);
+    host_expect("and in two, each colour's top bits",
+                narrow[4] == 0xAAAA && narrow[5] == present_pack(&small, xrgb[5]) &&
+                    narrow[6] == present_pack(&small, xrgb[255]) && narrow[7] == 0xAAAA);
+
+    present_colours_make(&colours, &screen, xrgb);
+    memcpy(shown, indexes, sizeof(shown));
+    shown[8 + 6] = 1;
+    memset(pixels, 0xAA, sizeof(pixels));
+    host_expect("a byte left of the change is not enough to write its row",
+                present_indexes_changed(&screen, &colours, &buffer, shown, 0, 0, 6, 3, 0, 0) == 0);
+    host_expect("only the row whose bytes differ is written, and copied",
+                present_indexes_changed(&screen, &colours, &buffer, shown, 1, 0, 7, 3, 0, 0) == 1 &&
+                    wide[1] == 0xAAAAAAAA && wide[8] == 0xAAAAAAAA && wide[9] == xrgb[7] &&
+                    wide[14] == xrgb[7] && wide[17] == 0xAAAAAAAA && shown[8 + 6] == 7 &&
+                    present_indexes_changed(&screen, &colours, &buffer, shown, 0, 0, 7, 3, 0, 0) ==
+                        0);
+    xrgb[7] = 0x00123456;
+    present_colours_make(&colours, &screen, xrgb);
+    host_expect("the same bytes in other colours are written where they are forced",
+                present_indexes_changed(&screen, &colours, &buffer, shown, 0, 0, 7, 3, 1, 3) == 2 &&
+                    wide[8] == 0x00123456 && wide[16 + 6] == 0x00123456 && wide[0] == 0xAAAAAAAA);
+
+    present_box_indexes(&under, &colours, &buffer, -1, 1);
+    host_expect("under the pointer the buffer's colours, and nothing outside it",
+                under.value[0] == 0 && under.value[1] == 0x00123456 &&
+                    under.value[7] == 0x00123456 && under.value[8] == 0 &&
+                    under.value[PRESENT_POINTER_SIZE + 1U] == xrgb[1] &&
+                    under.value[2U * PRESENT_POINTER_SIZE + 1U] == 0);
+}
+
 /* The word whose colour lies under the pointers below, and what a 32-bit screen shows for it. */
 #define UNDER_WORD 0x2ACE
 #define UNDER 0x00285870U
@@ -510,6 +580,7 @@ void test_display_present(void)
     test_display_present_cuts();
     test_display_present_words();
     test_display_present_changed();
+    test_display_present_indexes();
     test_display_present_pointer();
     test_display_present_any();
     test_display_present_any_pointer();

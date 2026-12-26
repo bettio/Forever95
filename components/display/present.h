@@ -65,7 +65,15 @@ typedef struct
     uint32_t value[PRESENT_WORDS];
 } PresentTable;
 
-/* A buffer of 16-bit words, rows @c pitch bytes apart. */
+#define PRESENT_COLOURS 256U
+
+/* What each byte of a 256-colour buffer shows, as the screen stores it. */
+typedef struct
+{
+    uint32_t value[PRESENT_COLOURS];
+} PresentColours;
+
+/* A buffer of 16-bit words, or of bytes, rows @c pitch bytes apart. */
 typedef struct
 {
     const uint8_t *pixels;
@@ -82,6 +90,18 @@ uint32_t present_words_changed(const PresentScreen *screen, const PresentTable *
                                const PresentBuffer *buffer, uint8_t *shown, int32_t left,
                                int32_t top, int32_t right, int32_t bottom, int32_t forced_top,
                                int32_t forced_bottom);
+
+/* The same three for a 256-colour buffer, its bytes looked up in @c colours. */
+void present_colours_make(PresentColours *colours, const PresentScreen *screen,
+                          const volatile uint32_t *xrgb);
+void present_indexes_rect(const PresentScreen *screen, const PresentColours *colours,
+                          const PresentBuffer *buffer, int32_t left, int32_t top, int32_t right,
+                          int32_t bottom);
+uint32_t present_indexes_changed(const PresentScreen *screen, const PresentColours *colours,
+                                 const PresentBuffer *buffer, uint8_t *shown, int32_t left,
+                                 int32_t top, int32_t right, int32_t bottom, int32_t forced_top,
+                                 int32_t forced_bottom);
+
 void present_rect(const PresentScreen *screen, const PresentDesktop *desktop, int32_t left,
                   int32_t top, int32_t right, int32_t bottom);
 
@@ -107,6 +127,8 @@ typedef struct
 
 void present_box_words(PresentBox *box, const PresentTable *table, const PresentBuffer *buffer,
                        int32_t left, int32_t top);
+void present_box_indexes(PresentBox *box, const PresentColours *colours,
+                         const PresentBuffer *buffer, int32_t left, int32_t top);
 void present_box_desktop(PresentBox *box, const PresentScreen *screen,
                          const PresentDesktop *desktop, int32_t left, int32_t top, int32_t right,
                          int32_t bottom);
