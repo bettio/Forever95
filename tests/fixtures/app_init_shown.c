@@ -189,6 +189,15 @@ void mainCRTStartup(void)
 
     void *output = init_console();
 
+    /*
+     * Init's log thread writes when the scheduler lets it, perhaps after its
+     * window is up, and perhaps after this starts.
+     */
+    while (output == INVALID_HANDLE && tries < TRIES) {
+        Sleep(TRY_MS);
+        tries++;
+        output = init_console();
+    }
     if (output == INVALID_HANDLE) {
         ExitProcess(failures | FAIL_NO_CONSOLE);
     }
@@ -202,7 +211,6 @@ void mainCRTStartup(void)
     }
 #endif
 
-    /* Init's log thread writes when the scheduler lets it, perhaps after this starts. */
     while (!any_row_is(output, START_LINE) && tries < TRIES) {
         Sleep(TRY_MS);
         tries++;
