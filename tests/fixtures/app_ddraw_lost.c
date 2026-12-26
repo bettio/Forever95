@@ -10,7 +10,8 @@
  * thread's window takes the foreground, the program's window is minimized
  * and the desktop's mode comes back, and the chain answers
  * DDERR_SURFACELOST, its front's Restore DDERR_WRONGMODE and its back
- * buffer's DDERR_IMPLICITLYCREATED, the window active again or not; once
+ * buffer's DDERR_IMPLICITLYCREATED, the icon active again or not. The icon
+ * opened, its mode is back and Restore is allowed (Q124BAR); once more, as
  * the program sets its mode again, the front's Restore gives the chain new
  * buffers. A system-memory surface is never lost. The window destroyed, the
  * chain is lost again, and says so.
@@ -29,12 +30,15 @@ __declspec(dllimport) BOOL WINAPI PostThreadMessageA(DWORD idThread, UINT Msg, W
 #define SM_CXSCREEN 0
 #define SM_CYSCREEN 1
 #define BITSPIXEL 12
+#define WM_APP 0x8000
 #define CHAIN_CAPS                                                                                 \
     (DDSCAPS_PRIMARYSURFACE | DDSCAPS_FLIP | DDSCAPS_COMPLEX | DDSCAPS_3DDEVICE)
 
 static unsigned long before_call;
 static int stack_balanced = 1;
 static HANDLE front_ready;
+static HANDLE opened;
+static DWORD opener_id;
 
 static unsigned long stack_pointer(void)
 {
@@ -116,6 +120,12 @@ static DWORD WINAPI other(void *parameter)
     SetForegroundWindow(front);
     SetEvent(front_ready);
     while (GetMessageA(&msg, NULL, 0, 0) > 0) {
+        if (msg.message == WM_APP) {
+            ShowWindow((HWND) msg.wParam, SW_RESTORE);
+            SetForegroundWindow((HWND) msg.wParam);
+            SetEvent(opened);
+            continue;
+        }
         DispatchMessageA(&msg);
     }
     DestroyWindow(front);
@@ -200,6 +210,7 @@ static int lost_away(HWND window, IDirectDrawSurface *front, IDirectDrawSurface 
     HRESULT flipped;
 
     front_ready = CreateEventA(NULL, TRUE, FALSE, NULL);
+    opened = CreateEventA(NULL, TRUE, FALSE, NULL);
     *thread = CreateThread(NULL, 0, other, NULL, 0, other_id);
     if (front_ready == NULL || *thread == NULL) {
         return 0;
@@ -213,18 +224,6 @@ static int lost_away(HWND window, IDirectDrawSurface *front, IDirectDrawSurface 
            flipped == DDERR_SURFACELOST;
 }
 
-/* The icon opens on the desktop's screen, not at the size the program had on its own. */
-static int icon_fits(HWND window)
-{
-    WINDOWPLACEMENT placement;
-
-    zero(&placement, sizeof(placement));
-    placement.length = sizeof(placement);
-    return GetWindowPlacement(window, &placement) && placement.rcNormalPosition.right <= 640 &&
-           placement.rcNormalPosition.bottom <= 480;
-}
-
-/* The window active again but its mode not set: still lost, the front not restored. */
 /*
  * Away, a copy from a lost buffer is refused as a fill into one is, and the
  * mode cannot be set until the window is in front again, the desktop's mode
@@ -241,17 +240,49 @@ static int away_refused(IDirectDraw *dd, IDirectDrawSurface *plain, IDirectDrawS
     return copied == DDERR_SURFACELOST && mode == DDERR_SURFACELOST && screen_is(640, 480, 32);
 }
 
-static int lost_again(HWND window, IDirectDrawSurface *front, HANDLE thread, DWORD other_id)
+/* Active again while it is still an icon: nothing comes back (Q106LOST, again). */
+static int lost_again(HWND window, IDirectDrawSurface *front)
 {
-    PostThreadMessageA(other_id, WM_QUIT, 0, 0);
-    WaitForSingleObject(thread, 5000);
-    CloseHandle(thread);
-    CloseHandle(front_ready);
-    ShowWindow(window, SW_RESTORE);
     SetForegroundWindow(window);
     pump(5);
-    return screen_is(640, 480, 32) &&
+    return IsIconic(window) && screen_is(640, 480, 32) &&
            answers_are(answers_of(front), DDERR_SURFACELOST, DDERR_WRONGMODE);
+}
+
+/* The icon opens on the desktop's screen, not at the size the program had on its own. */
+static int icon_fits(HWND window)
+{
+    WINDOWPLACEMENT placement;
+
+    zero(&placement, sizeof(placement));
+    placement.length = sizeof(placement);
+    return GetWindowPlacement(window, &placement) && placement.rcNormalPosition.right <= 640 &&
+           placement.rcNormalPosition.bottom <= 480;
+}
+
+/*
+ * The icon opened by another thread, as a taskbar opens one, and the program
+ * back with its mode, its window over the whole screen and above every other.
+ * Its chain is lost until the front's Restore, which the screen allows now
+ * (Q124BAR).
+ */
+static int came_back(HWND window, IDirectDrawSurface *front, IDirectDrawSurface *back)
+{
+    RECT place;
+    Answers first;
+
+    PostThreadMessageA(opener_id, WM_APP, (WPARAM) window, 0);
+    WaitForSingleObject(opened, 5000);
+    pump(10);
+    zero(&place, sizeof(place));
+    GetWindowRect(window, &place);
+    first = answers_of(front);
+    return !IsIconic(window) && screen_is((long) WIDTH, (long) HEIGHT, 16) && place.left == 0 &&
+           place.top == 0 && place.right == (LONG) WIDTH && place.bottom == (LONG) HEIGHT &&
+           (GetWindowLongA(window, GWL_EXSTYLE) & WS_EX_TOPMOST) != 0 &&
+           answers_are(first, DDERR_SURFACELOST, DD_OK) &&
+           answers_are(answers_of(front), DD_OK, DD_OK) &&
+           answers_are(answers_of(back), DD_OK, DD_OK);
 }
 
 /*
@@ -330,8 +361,17 @@ void mainCRTStartup(void)
         if (icon_fits(window)) {
             checks |= APP_DDRAW_LOST_ICON_FITS;
         }
-        if (thread != NULL && lost_again(window, front, thread, other_id)) {
+        if (thread != NULL && lost_again(window, front)) {
             checks |= APP_DDRAW_LOST_AGAIN;
+        }
+        opener_id = other_id;
+        if (thread != NULL && came_back(window, front, back)) {
+            checks |= APP_DDRAW_LOST_CAME_BACK;
+        }
+        if (thread != NULL) {
+            PostThreadMessageA(other_id, WM_QUIT, 0, 0);
+            WaitForSingleObject(thread, 5000);
+            CloseHandle(thread);
         }
         if (restored(dd, front, back)) {
             checks |= APP_DDRAW_LOST_RESTORED;

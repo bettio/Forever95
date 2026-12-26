@@ -1410,6 +1410,7 @@ void user32_minimize_window(const GuiCall *call, uint32_t hwnd);
 LONG user32_change_screen(uint32_t width, uint32_t height);
 
 /* What an exclusive DirectDraw program's screen hears of the window system (exclusive.c). */
+void user32_exclusive_activated(uint32_t hwnd);
 void user32_exclusive_deactivated(uint32_t tid);
 void user32_exclusive_window_gone(uint32_t hwnd);
 void user32_exclusive_process_gone(uint32_t pid);

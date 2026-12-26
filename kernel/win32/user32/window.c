@@ -732,6 +732,7 @@ static void gain_foreground(const GuiCall *call, uint32_t hwnd, uint32_t previou
         }
     }
     tell_shell_activated(hwnd);
+    user32_exclusive_activated(hwnd);
 
     if (!same_application) {
         tell_application(call, window->owner_tid, true, previous_tid);

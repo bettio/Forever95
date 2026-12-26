@@ -784,6 +784,10 @@ static void restore(const GuiCall *call, uint32_t hwnd, bool as_it_was)
         }
         user32_tell_owned_popups(call, hwnd, true);
         focus_opened(call, hwnd);
+        /* An icon that was active already gets no activation to come back by. */
+        if (user32_desktop()->active == hwnd) {
+            user32_exclusive_activated(hwnd);
+        }
         return;
     }
 

@@ -7,7 +7,9 @@ DispatchMessageA@4
 GetDC@4
 GetMessageA@16
 GetSystemMetrics@4
+GetWindowLongA@8
 GetWindowPlacement@8
+GetWindowRect@8
 IsIconic@4
 PeekMessageA@20
 PostThreadMessageA@16

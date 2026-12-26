@@ -14,11 +14,12 @@
  * Q106FULL and Q106LOST): giving the level back keeps the mode;
  * RestoreDisplayMode and the end of the process that set it put the desktop's
  * back; when the owner's application loses the foreground its window is
- * minimized (unless DDSCL_NOWINDOWCHANGES), the desktop and its mode come back,
- * and nothing returns by itself at a new activation. 16 bits are 5:5:5, as on
- * QEMU's Cirrus. What waits for the display server is done where nothing holds
- * the window system: a call of the owner's, or the gate's settle step at any
- * thread's next call.
+ * minimized (unless DDSCL_NOWINDOWCHANGES) and the desktop and its mode come
+ * back; active again as an icon it changes nothing, and open again it brings
+ * its mode with it (Q124OWN, Q124BAR). 16 bits are 5:5:5, as on QEMU's Cirrus.
+ * What waits for the display server is done where nothing holds the window
+ * system: a call of the owner's, or the gate's settle step at any thread's
+ * next call.
  */
 
 #include "user32_internal.h"
@@ -26,6 +27,7 @@
 #include "address_space.h"
 #include "display.h"
 #include "gui_gateway.h"
+#include "gui_screen.h"
 #include "libk.h"
 #include "phys.h"
 #include "physmap.h"
@@ -63,6 +65,10 @@ static struct
     uint32_t mode_pid;
     uint32_t kept_width;
     uint32_t kept_height;
+    /* The mode the owner last set at this level, to come back to; no width when it set none. */
+    uint32_t mode_width;
+    uint32_t mode_height;
+    uint32_t mode_bits;
     /* The buffers, where they are in the owner's space, and the state word's page. */
     DisplayBuffers buffers;
     uint32_t buffer_at[DISPLAY_SERVER_BUFFERS];
@@ -72,6 +78,7 @@ static struct
     bool show_desktop;
     bool restore_mode;
     bool minimize;
+    bool come_back;
     bool release;
     uint32_t release_pid;
 } exclusive;
@@ -185,6 +192,21 @@ static void put_mode_back(void)
     (void) user32_change_screen(exclusive.kept_width, exclusive.kept_height);
 }
 
+/* Whether the owner's window is the active one; an icon can be. */
+static bool in_front(bool open)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpDisplayChange);
+    const GuiWindow *window = user32_window(exclusive.hwnd);
+    bool answer = window != NULL && user32_desktop()->active == exclusive.hwnd &&
+                  (!open || (window->style & WS_MINIMIZE) == 0);
+
+    gui_gateway_leave(&call);
+
+    return answer;
+}
+
 /*
  * The owner's window made an icon by its own thread, with no WM_SYSCOMMAND,
  * which a program may keep to itself: Q106LOST shows none. It comes after the
@@ -201,6 +223,72 @@ static void minimize_window(void)
         user32_hand_command(window, SW_SHOWMINNOACTIVE);
     }
     gui_gateway_leave(&call);
+}
+
+/* A mode shown for the owner, whose screen it is from then on, its surfaces lost by it. */
+static bool show_mode(uint32_t width, uint32_t height, uint32_t bits)
+{
+    const GfxSurface *desktop = display_desktop();
+
+    if (desktop == NULL) {
+        return false;
+    }
+    if (exclusive.mode_pid == 0) {
+        exclusive.kept_width = desktop->width;
+        exclusive.kept_height = desktop->height;
+    }
+    exclusive.mode_pid = exclusive.pid;
+    /* A new mode loses the buffers of the old one, as a mode change loses surfaces. */
+    free_buffers(exclusive.pid);
+    display_report_bits(bits);
+    if (user32_change_screen(width, height) != 0) {
+        return false;
+    }
+    exclusive.held = true;
+    exclusive.generation++;
+    write_state();
+
+    return true;
+}
+
+/* The owner's window over the whole screen again, by its own thread, and above every other. */
+static void cover_screen(void)
+{
+    User32Desktop *state = user32_desktop();
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpDisplayChange);
+    GuiWindow *window = user32_window(exclusive.hwnd);
+
+    if (window != NULL) {
+        GuiHanded handed = {.command = window->handed.command,
+                            .shown = window->style & (WS_MINIMIZE | WS_MAXIMIZE),
+                            .flags = SWP_NOZORDER | SWP_NOACTIVATE,
+                            .placed = gui_screen_rect()};
+
+        gui_window_set_topmost(&state->windows, window, true);
+        gui_window_raise(&state->windows, window);
+        user32_hand_placement(window, &handed);
+    }
+    gui_gateway_leave(&call);
+}
+
+/*
+ * The owner's window is open and in front again, and its mode with it, as
+ * DirectDraw sets it on Windows 95 (Q124OWN, Q124BAR). The surfaces stay lost
+ * until the program restores them. A window that went meanwhile, or gave the
+ * foreground up again, brings nothing back.
+ */
+static void come_back(void)
+{
+    if (exclusive.pid == 0 || exclusive.held || !in_front(true)) {
+        return;
+    }
+    if (show_mode(exclusive.mode_width, exclusive.mode_height, exclusive.mode_bits)) {
+        cover_screen();
+    } else {
+        put_mode_back();
+    }
 }
 
 static void settle_later(void)
@@ -230,6 +318,10 @@ void user32_exclusive_settle(void)
         exclusive.minimize = false;
         minimize_window();
     }
+    if (exclusive.come_back) {
+        exclusive.come_back = false;
+        come_back();
+    }
 }
 
 /* The level given up: the screen the desktop's again, the mode left as it is (Q106FULL lvnull). */
@@ -242,6 +334,7 @@ static void give_up_level(void)
     exclusive.pid = 0;
     exclusive.hwnd = 0;
     exclusive.level = 0;
+    exclusive.mode_width = 0;
     settle_later();
 }
 
@@ -290,43 +383,29 @@ static bool listed(uint32_t width, uint32_t height)
 static uint32_t set_mode(uint32_t width, uint32_t height, uint32_t bits)
 {
     uint32_t pid = process_id(process_current());
-    const GfxSurface *desktop = display_desktop();
-    GuiCall call;
-    bool in_front;
 
     if (width == 0 && height == 0 && bits == 0) {
         if (exclusive.mode_pid == pid) {
             put_mode_back();
+        }
+        if (exclusive.pid == pid) {
+            exclusive.mode_width = 0;
         }
         return DISPLAY_CALL_DONE;
     }
     if (exclusive.pid != pid) {
         return DISPLAY_CALL_NOT_OWNER;
     }
-    gui_gateway_enter(&call, GuiOpDisplayChange);
-    in_front = user32_desktop()->active == exclusive.hwnd;
-    gui_gateway_leave(&call);
-    if (!in_front) {
+    if (!in_front(false)) {
         return DISPLAY_CALL_NOT_IN_FRONT;
     }
-    if ((bits != 8U && bits != 16U && bits != DESKTOP_BITS) || desktop == NULL ||
-        !listed(width, height)) {
+    if ((bits != 8U && bits != 16U && bits != DESKTOP_BITS) || !listed(width, height) ||
+        !show_mode(width, height, bits)) {
         return DISPLAY_CALL_NOT_LISTED;
     }
-    if (exclusive.mode_pid == 0) {
-        exclusive.kept_width = desktop->width;
-        exclusive.kept_height = desktop->height;
-    }
-    exclusive.mode_pid = pid;
-    /* A new mode loses the buffers of the old one, as a mode change loses surfaces. */
-    free_buffers(pid);
-    display_report_bits(bits);
-    if (user32_change_screen(width, height) != 0) {
-        return DISPLAY_CALL_NOT_LISTED;
-    }
-    exclusive.held = true;
-    exclusive.generation++;
-    write_state();
+    exclusive.mode_width = width;
+    exclusive.mode_height = height;
+    exclusive.mode_bits = bits;
 
     return DISPLAY_CALL_DONE;
 }
@@ -606,6 +685,18 @@ uint32_t user32_display_call(uint32_t id, uint32_t ecx, uint32_t edx, uint32_t e
     default:
         return present(ecx, edx);
     }
+}
+
+void user32_exclusive_activated(uint32_t hwnd)
+{
+    const GuiWindow *window = user32_window(hwnd);
+
+    if (hwnd == 0 || hwnd != exclusive.hwnd || exclusive.held || exclusive.mode_width == 0 ||
+        window == NULL || (window->style & WS_MINIMIZE) != 0) {
+        return;
+    }
+    exclusive.come_back = true;
+    settle_later();
 }
 
 void user32_exclusive_deactivated(uint32_t tid)
