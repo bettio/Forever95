@@ -100,6 +100,11 @@ void fiber_wake_all(FiberQueue *queue);
 void fiber_yield(void);
 
 /**
+ * @brief Whether any other can go on
+ */
+bool fiber_others_ready(void);
+
+/**
  * @brief End the running fiber
  */
 __attribute__((noreturn)) void fiber_exit(void);

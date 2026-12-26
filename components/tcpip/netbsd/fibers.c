@@ -268,6 +268,11 @@ void fiber_yield(void)
     leave();
 }
 
+bool fiber_others_ready(void)
+{
+    return ready.first != NULL;
+}
+
 /* Out of the list of all, its stack back: nobody runs on it, and nobody names it any more. */
 static void discard(Fiber *fiber)
 {

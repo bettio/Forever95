@@ -4899,6 +4899,7 @@ static void run_winsock_loopback_suite(const SuiteContext *context)
 {
     static const AppCheck loopback_checks[] = {
         {"loopback_stream", APP_LOOPBACK_STREAM},
+        {"loopback_seen_at_once", APP_LOOPBACK_SEEN_AT_ONCE},
         {"loopback_much", APP_LOOPBACK_MUCH},
         {"loopback_datagrams", APP_LOOPBACK_DATAGRAMS},
         {"loopback_no_waiting", APP_LOOPBACK_NO_WAITING},

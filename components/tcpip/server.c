@@ -653,19 +653,20 @@ static void answer(NetSlot *slot)
         slot->error = answer_for_socket(&asked, slot);
         break;
     }
-    THREAD_MEMORY_RELEASE();
-    slot->state = NET_SLOT_ANSWERED;
 }
 
-/* The asked slot with the lowest sequence number, or NULL: requests are answered as asked. */
-static NetSlot *next_asked(void)
+/*
+ * The asked slot with the lowest sequence number that is not worked out yet,
+ * or NULL: requests are answered as asked.
+ */
+static NetSlot *next_asked(const bool *worked_out)
 {
     NetSlot *next = NULL;
 
     for (uint32_t i = 0; i < NET_SLOTS; i++) {
         NetSlot *slot = &region->head.slot[i];
 
-        if (slot->state == NET_SLOT_ASKED &&
+        if (slot->state == NET_SLOT_ASKED && !worked_out[i] &&
             (next == NULL || (int32_t) (slot->sequence - next->sequence) < 0)) {
             next = slot;
         }
@@ -675,16 +676,33 @@ static NetSlot *next_asked(void)
     return next;
 }
 
+/*
+ * A program that has sent something to its own machine may look for it at once,
+ * and on Windows 95 finds it there (Q114SEL something_there). So the client has
+ * an answer only when the stack has done what the request set going, and what
+ * that changed is told before it.
+ */
 void server_serve(void)
 {
+    bool worked_out[NET_SLOTS] = {false};
     NetSlot *slot;
     bool anything = false;
 
-    while ((slot = next_asked()) != NULL) {
+    while ((slot = next_asked(worked_out)) != NULL) {
         answer(slot);
+        worked_out[slot - region->head.slot] = true;
         anything = true;
     }
+    if (anything) {
+        stack_settle();
+    }
     anything = tell_changes() || anything;
+    THREAD_MEMORY_RELEASE();
+    for (uint32_t i = 0; i < NET_SLOTS; i++) {
+        if (worked_out[i]) {
+            region->head.slot[i].state = NET_SLOT_ANSWERED;
+        }
+    }
     if (anything) {
         notify_client();
     }

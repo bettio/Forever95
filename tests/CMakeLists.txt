@@ -28894,6 +28894,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         EXPECT
             "CHECK: network_offered PASS"
             "CHECK: loopback_stream PASS"
+            "CHECK: loopback_seen_at_once PASS"
             "CHECK: loopback_much PASS"
             "CHECK: loopback_datagrams PASS"
             "CHECK: loopback_no_waiting PASS"

@@ -31,6 +31,9 @@ struct StackSocket
 static NetRegion region;
 static uint32_t notified;
 static uint32_t woken;
+static uint32_t settled;
+static uint32_t state_as_settled;
+static void *changes_as_it_settles;
 static bool no_memory;
 /* The door's function called last, and what it was given. */
 static const char *called;
@@ -51,6 +54,16 @@ static void notify(void)
 void stack_wake(void)
 {
     woken++;
+}
+
+/* The stack's work after a request: what it changed, and what the client could see till then. */
+void stack_settle(void)
+{
+    settled++;
+    state_as_settled = region.head.slot[0].state;
+    if (changes_as_it_settles != NULL) {
+        server_changed(changes_as_it_settles);
+    }
 }
 
 void *stack_take(uint32_t size)
@@ -670,6 +683,35 @@ static void change(StackSocket *socket, uint32_t state)
 {
     socket->now.state = state;
     server_changed(socket->owner);
+}
+
+/* The client sees no answer before the stack is done with the request, and then all of it at once.
+ */
+static void test_settled(void)
+{
+    NetEvent event;
+
+    begin();
+
+    uint32_t socket = open_one(1);
+    StackSocket *other = (open_one(2), latest);
+
+    take_all_events();
+    notified = 0;
+    settled = 0;
+    other->now.state = NET_STATE_READABLE;
+    changes_as_it_settles = other->owner;
+    (void) ask(NET_OP_SEND, socket, 0, 0);
+    changes_as_it_settles = NULL;
+    host_expect_u32("the stack had its turn", settled, 1);
+    host_expect_u32("with no answer to see yet", state_as_settled, NET_SLOT_ASKED);
+    host_expect("what it changed is told", take_event(&event));
+    host_expect_u32("of the other", event.owner, 2);
+    host_expect_u32("which has something", event.report.state, NET_STATE_READABLE);
+    host_expect_u32("all in one go", notified, 1);
+
+    server_serve();
+    host_expect_u32("no turn for nothing", settled, 1);
 }
 
 static void test_events(void)
@@ -1348,6 +1390,7 @@ void test_tcpip_server(void)
     test_no_memory();
     test_order();
     test_accept();
+    test_settled();
     test_events();
     test_list();
     test_full_ring();

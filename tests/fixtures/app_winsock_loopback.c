@@ -45,6 +45,8 @@ __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 #define CALLERS 20U
 /* A fifth of a second for each would be far too long. */
 #define SINGLE_BYTES 100
+/* Enough for a switch between threads to come at the wrong moment in some. */
+#define SENT_AND_SEEN 500
 /* More than a program can have handles. */
 #define SOCKETS_MAX 256U
 
@@ -238,6 +240,26 @@ static int pass_one_by_one(void)
     }
 
     return close_two(one, other) && took(began, 0) && right;
+}
+
+/* A byte sent to this machine is there for the very next look, which waits for nothing. */
+static int check_seen_at_once(void)
+{
+    static const TIMEVAL no_time = {0, 0};
+    SOCKET one;
+    SOCKET other;
+    fd_set set;
+    char got;
+    int seen = 0;
+    int right = pair(&one, &other);
+
+    for (int i = 0; i < SENT_AND_SEEN; i++) {
+        right = send(one, much, 1, 0) == 1 && right;
+        seen += select(0, only(&set, other), 0, 0, &no_time) == 1;
+        right = recv(other, &got, 1, 0) == 1 && right;
+    }
+
+    return close_two(one, other) && seen == SENT_AND_SEEN && right;
 }
 
 /* One send of more than fits anywhere, which comes back once all of it went. */
@@ -650,6 +672,7 @@ void mainCRTStartup(void)
     fill_much();
     if (WSAStartup(0x0101, &data) == 0) {
         checks |= check_stream() ? APP_LOOPBACK_STREAM : 0;
+        checks |= check_seen_at_once() ? APP_LOOPBACK_SEEN_AT_ONCE : 0;
         checks |= check_much() ? APP_LOOPBACK_MUCH : 0;
         checks |= check_datagrams() ? APP_LOOPBACK_DATAGRAMS : 0;
         checks |= check_no_waiting() ? APP_LOOPBACK_NO_WAITING : 0;

@@ -3217,6 +3217,7 @@
 #define APP_LOOPBACK_NAMES 0x1000
 #define APP_LOOPBACK_OUTSIDE 0x2000
 #define APP_LOOPBACK_ODD 0x4000
+#define APP_LOOPBACK_SEEN_AT_ONCE 0x8000
 
 /* winsock.thread_ends and winsock.server_ends, one bit per check their program makes (ADR-704). */
 #define APP_WINSOCK_ENDS_WAITING 0x0001

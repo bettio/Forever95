@@ -77,6 +77,15 @@ void stack_wait(uint64_t until);
 void stack_wake(void);
 
 /**
+ * @brief Let the stack do, from the client's main, what it was given to do
+ *
+ * What was sent to this machine itself has come when this returns. It waits
+ * for no time and for no other machine, and not without end: a stack that
+ * always has more to do goes on with it afterwards.
+ */
+void stack_settle(void);
+
+/**
  * @brief Memory out of the stack's own share, for whoever is in front of it
  *
  * @return size bytes, whatever they were, or NULL

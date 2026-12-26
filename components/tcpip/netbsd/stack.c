@@ -81,6 +81,12 @@
 /* subr_pool.c's, in no header: for how many seconds a page has to be idle. */
 extern int pool_inactive_time;
 
+/*
+ * How often the others go before the client's main goes on. A byte sent to this
+ * machine takes a few: the packet, the program's side of it, the acknowledgement.
+ */
+#define SETTLE_ROUNDS 16U
+
 /* An IP packet less the heads of IP and UDP. */
 #define DATAGRAM_LARGEST 65507U
 
@@ -325,6 +331,17 @@ void stack_wait(uint64_t until)
         fiber_wait(&main_waiting, until < look_at_memory ? until : look_at_memory);
     }
     woken = false;
+    netbsd_take_back(locks, NULL);
+}
+
+void stack_settle(void)
+{
+    /* This wakes the threads of the soft interrupts asked for: until then none is ready. */
+    int locks = netbsd_let_go(NULL);
+
+    for (uint32_t i = 0; i < SETTLE_ROUNDS && fiber_others_ready(); i++) {
+        fiber_yield();
+    }
     netbsd_take_back(locks, NULL);
 }
 
