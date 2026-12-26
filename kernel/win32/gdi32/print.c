@@ -15,7 +15,6 @@
 
 #define DEFAULT_CHARSET 1
 #define SP_ERROR (-1)
-#define MM_ANISOTROPIC 8
 
 static void put_s32(uint8_t *out, uint32_t offset, int32_t value)
 {
@@ -87,75 +86,6 @@ LONG WINAPI g32_GetTextCharset(DWORD hdc)
     gui_gateway_leave(&call);
 
     return charset;
-}
-
-/*
- * Every DC draws in MM_TEXT, its two origins aside (state.c). Another mode
- * can be named, which answers the one in force, but nothing is drawn by it,
- * and the extents of MM_TEXT are one by one whatever is asked (PROVISIONAL).
- */
-LONG WINAPI g32_SetMapMode(DWORD hdc, LONG fnMapMode)
-{
-    GuiCall call;
-    const uint32_t mode[] = {(uint32_t) fnMapMode};
-    BOOL recorded;
-
-    if (gdi32_metafile_record(hdc, META_SETMAPMODE, mode, 1, &recorded)) {
-        return recorded;
-    }
-
-    gui_gateway_enter(&call, GuiOpQuery);
-
-    LONG previous =
-        gdi32_own_dc(&call, hdc) != NULL && fnMapMode >= MM_TEXT && fnMapMode <= MM_ANISOTROPIC
-            ? MM_TEXT
-            : 0;
-
-    gui_gateway_leave(&call);
-
-    return previous;
-}
-
-static BOOL set_extent(DWORD hdc, SIZE *lpSize)
-{
-    GuiCall call;
-    SIZE extent = {1, 1};
-    BOOL answered = FALSE;
-
-    gui_gateway_enter(&call, GuiOpQuery);
-
-    if (gdi32_own_dc(&call, hdc) != NULL) {
-        answered =
-            lpSize == NULL || process_copy_out(lpSize, &extent, sizeof(extent)) ? TRUE : FALSE;
-    }
-
-    gui_gateway_leave(&call);
-
-    return answered;
-}
-
-BOOL WINAPI g32_SetWindowExtEx(DWORD hdc, LONG nXExtent, LONG nYExtent, SIZE *lpSize)
-{
-    const uint32_t extent[] = {(uint32_t) nYExtent, (uint32_t) nXExtent};
-    BOOL recorded;
-
-    if (gdi32_metafile_record(hdc, META_SETWINDOWEXT, extent, 2, &recorded)) {
-        return recorded;
-    }
-
-    return set_extent(hdc, lpSize);
-}
-
-BOOL WINAPI g32_SetViewportExtEx(DWORD hdc, LONG nXExtent, LONG nYExtent, SIZE *lpSize)
-{
-    const uint32_t extent[] = {(uint32_t) nYExtent, (uint32_t) nXExtent};
-    BOOL recorded;
-
-    if (gdi32_metafile_record(hdc, META_SETVIEWPORTEXT, extent, 2, &recorded)) {
-        return recorded;
-    }
-
-    return set_extent(hdc, lpSize);
 }
 
 /* Escape's query of the others. */

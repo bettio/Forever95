@@ -474,19 +474,6 @@ DWORD WINAPI g32_GetTextAlign(DWORD hdc)
     return align;
 }
 
-LONG WINAPI g32_GetMapMode(DWORD hdc)
-{
-    GuiCall call;
-
-    gui_gateway_enter(&call, GuiOpQuery);
-
-    LONG mode = gdi32_own_dc(&call, hdc) != NULL ? MM_TEXT : 0;
-
-    gui_gateway_leave(&call);
-
-    return mode;
-}
-
 /* The position is in the DC's own coordinates; the old one is written only when asked for. */
 BOOL WINAPI g32_MoveToEx(DWORD hdc, LONG X, LONG Y, POINT *lpPoint)
 {
