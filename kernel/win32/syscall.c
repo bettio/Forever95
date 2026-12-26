@@ -848,9 +848,18 @@ void syscall_dispatch(TrapFrame *frame)
     }
 
 #ifdef CONFIG_GUI
-    /* What an exclusive program's screen left for a thread outside the window system (M4). */
+    /*
+     * What an exclusive program's screen left for a thread outside the window
+     * system (M4). A change of mode tells the thread's own windows, so it is
+     * served as a call of its own: with no frame named there would be no stack
+     * to call into, and with an outer call's the stack below it is in use.
+     */
     if (user32_exclusive_pending) {
+        TrapFrame *outer = thread_current()->serving;
+
+        thread_current()->serving = frame;
         user32_exclusive_settle();
+        thread_current()->serving = outer;
     }
 #endif
 
