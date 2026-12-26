@@ -262,6 +262,7 @@ LONG WINAPI mmioSeek(HMMIO hmmio, LONG lOffset, int iOrigin);
 LONG WINAPI mmioRead(HMMIO hmmio, char *pch, LONG cch);
 MMRESULT WINAPI mmioDescend(HMMIO hmmio, MMCKINFO *lpck, const MMCKINFO *lpckParent, UINT wFlags);
 MMRESULT WINAPI mmioClose(HMMIO hmmio, UINT wFlags);
+MMRESULT WINAPI mmioSetBuffer(HMMIO hmmio, char *pchBuffer, LONG cchBuffer, UINT wFlags);
 
 /* The wave device's private call (kernel/win32/user_startup.h, ADR-386). */
 #define WINMM_WAVE_CALL 0xF041UL

@@ -119,6 +119,8 @@ __declspec(dllimport) unsigned int __stdcall mmioDescend(void *hmmio, MMCKINFO *
 __declspec(dllimport) unsigned int __stdcall mmioAscend(void *hmmio, MMCKINFO *lpck,
                                                         unsigned int wFlags);
 __declspec(dllimport) unsigned int __stdcall mmioClose(void *hmmio, unsigned int wFlags);
+__declspec(dllimport) unsigned int __stdcall mmioSetBuffer(void *hmmio, char *pchBuffer,
+                                                           long cchBuffer, unsigned int wFlags);
 __declspec(dllimport) unsigned int __stdcall mmioGetInfo(void *hmmio, MMIOINFO *lpmmioinfo,
                                                          unsigned int wFlags);
 __declspec(dllimport) unsigned int __stdcall mmioSetInfo(void *hmmio, const MMIOINFO *lpmmioinfo,
@@ -134,6 +136,7 @@ __declspec(dllimport) unsigned int __stdcall mmioAdvance(void *hmmio, MMIOINFO *
 #define MMIO_FINDCHUNK 0x0010U
 #define MMIO_FINDRIFF 0x0020U
 #define MMIOERR_CHUNKNOTFOUND 265U
+#define MMSYSERR_INVALHANDLE 5U
 #define MMIOERR_UNBUFFERED 266U
 #define MMIO_DEFAULTBUFFER 8192L
 #define TUNE_FILE "C:\\WINDOWS\\TUNE.WAV"
@@ -472,6 +475,59 @@ static int mmio_in_place(void)
     return ok && answer == MMIOERR_UNBUFFERED;
 }
 
+/* The open stands at AT, with BUFFER of SIZE bytes, empty, and reads the tune on from there. */
+static int reads_on(void *mmio, const char *buffer, long size, long at, long count)
+{
+    MMIOINFO info;
+    unsigned int answer;
+    long where;
+    long got;
+
+    app_fill(&info, 0, sizeof(info));
+    CALL(answer = mmioGetInfo(mmio, &info, 0));
+    CALL(where = mmioSeek(mmio, 0, 1));
+    CALL(got = mmioRead(mmio, (char *) read_back, count));
+
+    return answer == 0 && info.cchBuffer == size && (buffer == 0 || info.pchBuffer == buffer) &&
+           (info.pchBuffer != 0) == (size != 0) && info.pchNext == info.pchBuffer &&
+           info.pchEndRead == info.pchBuffer && where == at && got == count &&
+           same_bytes(read_back, tune_wav + at, (unsigned long) count);
+}
+
+/*
+ * An open given a buffer of the program's, then one of WINMM's own, then none,
+ * reading on in between from where it stood.
+ */
+static int mmio_set_buffer(void)
+{
+    static char tune[] = TUNE_FILE;
+    static char buffer[100];
+    void *mmio;
+    unsigned int answer;
+    long at = 5;
+    int ok;
+
+    CALL(mmio = mmioOpenA(tune, 0, MMIO_READ | MMIO_ALLOCBUF));
+    if (mmio == 0) {
+        return 0;
+    }
+    CALL(ok = mmioRead(mmio, (char *) read_back, at) == at);
+    CALL(answer = mmioSetBuffer(mmio, buffer, sizeof(buffer), 0));
+    ok = ok && answer == 0 && reads_on(mmio, buffer, sizeof(buffer), at, 250) &&
+         same_bytes((const unsigned char *) buffer, tune_wav + at + 200, 50);
+    CALL(answer = mmioSetBuffer(mmio, 0, 64, 0));
+    ok = ok && answer == 0 && reads_on(mmio, 0, 64, at + 250, 100);
+    CALL(answer = mmioSetBuffer(mmio, 0, 0, 0));
+    ok = ok && answer == 0 && reads_on(mmio, 0, 0, at + 350, 100);
+    CALL(answer = mmioSetBuffer(mmio, buffer, sizeof(buffer), 0));
+    ok = ok && answer == 0 && reads_on(mmio, buffer, sizeof(buffer), at + 450, 30);
+    CALL(answer = mmioClose(mmio, 0));
+    ok = ok && answer == 0;
+    CALL(answer = mmioSetBuffer(mmio, 0, 64, 0));
+
+    return ok && answer == MMSYSERR_INVALHANDLE;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -537,6 +593,9 @@ void mainCRTStartup(void)
     }
     if (mmio_in_place()) {
         checks |= APP_PLAYSOUND_MMIO_IN_PLACE;
+    }
+    if (mmio_set_buffer()) {
+        checks |= APP_PLAYSOUND_MMIO_SET_BUFFER;
     }
     if (stack_balanced) {
         checks |= APP_PLAYSOUND_STACK_BALANCE;

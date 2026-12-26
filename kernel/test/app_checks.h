@@ -3294,6 +3294,7 @@
 #define APP_PLAYSOUND_MMIO 0x0800
 #define APP_PLAYSOUND_MMIO_SEEK 0x1000
 #define APP_PLAYSOUND_MMIO_IN_PLACE 0x2000
+#define APP_PLAYSOUND_MMIO_SET_BUFFER 0x4000
 
 /* gui.winmm_midi, one bit per check its program makes of MCI's sequencer (ADR-731). */
 #define APP_MIDI_OPENED 0x0001

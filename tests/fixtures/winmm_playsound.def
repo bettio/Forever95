@@ -9,5 +9,6 @@ mmioGetInfo@12
 mmioOpenA@12
 mmioRead@12
 mmioSeek@12
+mmioSetBuffer@16
 mmioSetInfo@12
 sndPlaySoundA@8

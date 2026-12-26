@@ -5142,6 +5142,7 @@ static void run_winmm_playsound_suite(const SuiteContext *context)
         {"playsound_mmio", APP_PLAYSOUND_MMIO},
         {"playsound_mmio_seek", APP_PLAYSOUND_MMIO_SEEK},
         {"playsound_mmio_in_place", APP_PLAYSOUND_MMIO_IN_PLACE},
+        {"playsound_mmio_set_buffer", APP_PLAYSOUND_MMIO_SET_BUFFER},
         {"playsound_stack_balance", APP_PLAYSOUND_STACK_BALANCE},
     };
 

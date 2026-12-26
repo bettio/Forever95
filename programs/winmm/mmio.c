@@ -14,10 +14,11 @@
  * access and sharing bits are OpenFile's own. An open without MMIO_ALLOCBUF is
  * read straight through; one with it reads through a buffer of its own, which
  * a program may read in place (mmioGetInfo, mmioAdvance, mmioSetInfo), as
- * DirectX's samples read a WAV's samples and games copied them. Writing,
- * memory files, a buffer the caller gives, I/O procedures and the open's other
- * uses are not built (stubs.c): an open that asks for them cannot open. No
- * probe has measured Windows 95's mmio, so every answer here is PROVISIONAL.
+ * DirectX's samples read a WAV's samples and games copied them. mmioSetBuffer
+ * gives an open a buffer, the caller's own too, or takes it away. Writing,
+ * memory files, an open that brings its buffer, I/O procedures and the open's
+ * other uses are not built (stubs.c): an open that asks for them cannot open.
+ * No probe has measured Windows 95's mmio, so every answer here is PROVISIONAL.
  */
 
 #include "winmm.h"
@@ -53,7 +54,9 @@ typedef struct
     DWORD magic;
     HANDLE file;
     DWORD flags;
+    /* The buffer, and its memory where that is ours: a caller's is not. */
     char *buffer;
+    char *own;
     LONG size;
     char *next;
     char *end_read;
@@ -211,7 +214,8 @@ HMMIO WINAPI mmioOpenA(char *szFilename, MMIOINFO *lpmmioinfo, DWORD dwOpenFlags
     if (mmio != 0 && (dwOpenFlags & MMIO_ALLOCBUF) != 0) {
         mmio->size = lpmmioinfo != 0 && lpmmioinfo->cchBuffer > 0 ? lpmmioinfo->cchBuffer
                                                                   : MMIO_DEFAULTBUFFER;
-        mmio->buffer = (char *) HeapAlloc(GetProcessHeap(), 0, (DWORD) mmio->size);
+        mmio->own = (char *) HeapAlloc(GetProcessHeap(), 0, (DWORD) mmio->size);
+        mmio->buffer = mmio->own;
         mmio->next = mmio->buffer;
         mmio->end_read = mmio->buffer;
         if (mmio->buffer == 0) {
@@ -233,8 +237,8 @@ HMMIO WINAPI mmioOpenA(char *szFilename, MMIOINFO *lpmmioinfo, DWORD dwOpenFlags
     if (slot < 0) {
         CloseHandle((HANDLE) file);
         if (mmio != 0) {
-            if (mmio->buffer != 0) {
-                HeapFree(GetProcessHeap(), 0, mmio->buffer);
+            if (mmio->own != 0) {
+                HeapFree(GetProcessHeap(), 0, mmio->own);
             }
             HeapFree(GetProcessHeap(), 0, mmio);
         }
@@ -385,10 +389,57 @@ MMRESULT WINAPI mmioClose(HMMIO hmmio, UINT wFlags)
     LeaveCriticalSection(&winmm_lock);
     CloseHandle(mmio->file);
     mmio->magic = 0;
-    if (mmio->buffer != 0) {
-        HeapFree(GetProcessHeap(), 0, mmio->buffer);
+    if (mmio->own != 0) {
+        HeapFree(GetProcessHeap(), 0, mmio->own);
     }
     HeapFree(GetProcessHeap(), 0, mmio);
+
+    return MMSYSERR_NOERROR;
+}
+
+/*
+ * A buffer for the open from here on: the caller's, or with none given one of
+ * ours of that size, or with no size either none at all. The open stands
+ * where it did, and the new buffer is empty; one that cannot be had leaves the
+ * old one.
+ */
+MMRESULT WINAPI mmioSetBuffer(HMMIO hmmio, char *pchBuffer, LONG cchBuffer, UINT wFlags)
+{
+    Mmio *mmio = mmio_of(hmmio);
+    char *own = 0;
+    LONG at;
+
+    (void) wFlags;
+    if (mmio == 0) {
+        return MMSYSERR_INVALHANDLE;
+    }
+    if (cchBuffer < 0 || (pchBuffer != 0 && cchBuffer == 0)) {
+        return MMSYSERR_INVALPARAM;
+    }
+    if (pchBuffer == 0 && cchBuffer != 0) {
+        own = (char *) HeapAlloc(GetProcessHeap(), 0, (DWORD) cchBuffer);
+        if (own == 0) {
+            return MMIOERR_OUTOFMEMORY;
+        }
+    }
+    at = tell(mmio);
+    if (at < 0 || SetFilePointer(mmio->file, at, 0, FILE_BEGIN) != (DWORD) at) {
+        if (own != 0) {
+            HeapFree(GetProcessHeap(), 0, own);
+        }
+        return MMIOERR_CANNOTSEEK;
+    }
+    if (mmio->own != 0) {
+        HeapFree(GetProcessHeap(), 0, mmio->own);
+    }
+    mmio->own = own;
+    mmio->buffer = own != 0 ? own : pchBuffer;
+    mmio->size = cchBuffer;
+    mmio->next = mmio->buffer;
+    mmio->end_read = mmio->buffer;
+    mmio->buffer_at = at;
+    mmio->disk_at = at;
+    mmio->flags = own != 0 ? mmio->flags | MMIO_ALLOCBUF : mmio->flags & ~MMIO_ALLOCBUF;
 
     return MMSYSERR_NOERROR;
 }

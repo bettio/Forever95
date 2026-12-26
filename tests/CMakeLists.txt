@@ -29694,6 +29694,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: playsound_mmio PASS"
                 "CHECK: playsound_mmio_seek PASS"
                 "CHECK: playsound_mmio_in_place PASS"
+                "CHECK: playsound_mmio_set_buffer PASS"
                 "CHECK: playsound_stack_balance PASS"
                 "CHECK: wave_after_run PASS"
                 "CHECK: wave_released PASS"
