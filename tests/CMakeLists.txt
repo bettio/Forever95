@@ -20613,6 +20613,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: gui_section_gray PASS"
             "CHECK: gui_section_table0 PASS"
             "CHECK: gui_section_table_change PASS"
+            "CHECK: gui_section_own_colours PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"
         REJECT

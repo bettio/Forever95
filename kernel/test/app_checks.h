@@ -1959,6 +1959,7 @@
 #define APP_GUI_SECTION_GRAY 0x0200
 #define APP_GUI_SECTION_TABLE0 0x0400
 #define APP_GUI_SECTION_TABLE_CHANGE 0x0800
+#define APP_GUI_SECTION_OWN_COLOURS 0x1000
 
 /* gui.items_across, one bit per check the program driving another's dialog makes (ADR-202). */
 #define APP_GUI_ITEMS_TEXT 0x0001

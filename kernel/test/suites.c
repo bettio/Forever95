@@ -13144,6 +13144,7 @@ static const StatusCheck gui_section_checks[] = {
     {"gui_section_gray", APP_GUI_SECTION_GRAY},
     {"gui_section_table0", APP_GUI_SECTION_TABLE0},
     {"gui_section_table_change", APP_GUI_SECTION_TABLE_CHANGE},
+    {"gui_section_own_colours", APP_GUI_SECTION_OWN_COLOURS},
 };
 
 #define GUI_SECTION_CHECKS_LEN (sizeof(gui_section_checks) / sizeof(gui_section_checks[0]))

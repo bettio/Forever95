@@ -557,6 +557,57 @@ static void run_table(void)
 }
 
 /*
+ * A section of 16 colours read back at its own depth: the colours it was made
+ * with, black for those it was not given, and each index as it was written,
+ * also where two of them have the same colour; from the picture's top when
+ * that is asked for, though the section runs from its bottom.
+ */
+static void run_own_colours(void)
+{
+    static BITMAPINFO256 info;
+    static BITMAPINFO256 asked;
+    static const unsigned char colours[12] = {0x11, 0x22, 0x33, 0, 0xEE, 0xDD, 0xCC, 0, 0x11, 0x22, 0x33, 0};
+    static unsigned char back[4 * HEIGHT];
+    unsigned char *index_bits = 0;
+    void *four;
+    int right = 1;
+    int at;
+
+    info.bmiHeader = header;
+    info.bmiHeader.biWidth = 8;
+    info.bmiHeader.biBitCount = 4;
+    info.bmiHeader.biClrUsed = 3;
+    asked.bmiHeader = info.bmiHeader;
+    asked.bmiHeader.biHeight = -HEIGHT;
+    asked.bmiHeader.biClrUsed = 0;
+    for (at = 0; at < 12; at++) {
+        info.bmiColors[at] = colours[at];
+    }
+    for (at = 0; at < 64; at++) {
+        asked.bmiColors[at] = 0x77;
+    }
+    CALL(four = CreateDIBSection(screen, &info.bmiHeader, DIB_RGB_COLORS, (void **) &index_bits, 0, 0));
+    if (four == 0 || index_bits == 0) {
+        return;
+    }
+    for (at = 0; at < 4 * HEIGHT; at++) {
+        index_bits[at] = (unsigned char) (at < 4 ? 0x20 : 0x12);
+    }
+    CALL(at = GetDIBits(screen, four, 0, HEIGHT, back, &asked, DIB_RGB_COLORS));
+    right = at == HEIGHT;
+    for (at = 0; at < 64; at++) {
+        right = right && asked.bmiColors[at] == (at < 12 ? colours[at] : 0);
+    }
+    for (at = 0; at < 4 * HEIGHT; at++) {
+        right = right && back[at] == (at >= 4 * (HEIGHT - 1) ? 0x20 : 0x12);
+    }
+    if (right) {
+        checks |= APP_GUI_SECTION_OWN_COLOURS;
+    }
+    DeleteObject(four);
+}
+
+/*
  * Each drawing call on the section and on a bitmap of the screen's depth,
  * then the section's bytes against the other's read out whole: what a call
  * drew outside what it wrote back would be missing from the bytes.
@@ -611,6 +662,7 @@ void mainCRTStartup(void)
             run_writes();
             run_gray();
             run_table();
+            run_own_colours();
         }
         section_close();
     }

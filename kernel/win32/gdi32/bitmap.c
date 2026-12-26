@@ -1533,6 +1533,27 @@ LONG WINAPI g32_SetBitmapBits(DWORD hbmp, DWORD cBytes, const void *lpBits)
 
 /* ---- DIBs ---------------------------------------------------------------------- */
 
+/* A DIB section's own colours, black for those that it was given none for (PROVISIONAL). */
+static void own_table(uint32_t bitmap, const GuiGdiBitmapInfo *info, GfxColor *table,
+                      uint32_t count)
+{
+    const GfxColor *kept = user32_bitmap_table(bitmap);
+
+    for (uint32_t index = 0; index < count; index++) {
+        table[index] = kept != NULL && index < info->section_colors ? kept[index] : 0;
+    }
+}
+
+/* A DIB section's row, from the picture's top, as its owner's memory has it, into the row's room.
+ */
+static bool own_row(const GuiGdiBitmapInfo *info, uint32_t y, uint32_t stride)
+{
+    uint32_t line = info->section_height < 0 ? y : info->height - 1U - y;
+
+    return process_copy_in(row, (const void *) (uintptr_t) (info->section_bits + line * stride),
+                           stride);
+}
+
 /*
  * A bitmap's scans as a DIB at the depth asked for, bottom-up unless the
  * height is negative; at 8 bits and fewer the table is GetDIBits' own
@@ -1546,6 +1567,11 @@ LONG WINAPI g32_SetBitmapBits(DWORD hbmp, DWORD cBytes, const void *lpBits)
  * white only where they equal the DC's background colour (Paint's
  * monochrome save, SHOTSPA6: orange on white became black; PROVISIONAL:
  * one colour, on a white background, was measured).
+ *
+ * A DIB section asked for at its own depth gives its own colours and the
+ * indexes that it holds, which is how OLE draws a picture of a few colours:
+ * a Visual Basic program's of 2, 16 and 256 had each colour of its file on
+ * Windows 95.
  */
 LONG WINAPI g32_GetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLines, void *lpvBits,
                           void *lpbi, DWORD uUsage)
@@ -1584,7 +1610,11 @@ LONG WINAPI g32_GetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLi
             uint8_t *table_out = (uint8_t *) lpbi + header.biSize;
             bool ok = stride <= DIB_ROW_MAX;
             bool keyed = bits == 1U && info->section && depth_of(info) != 1U;
+            bool own = bits <= 8U && info->section && depth_of(info) == bits;
 
+            if (own) {
+                own_table(hbmp, info, table, count);
+            }
             if (header.biCompression == BI_BITFIELDS && bits == 16U) {
                 static const uint32_t masks[3] = {0x7C00U, 0x03E0U, 0x001FU};
 
@@ -1601,11 +1631,13 @@ LONG WINAPI g32_GetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLi
             for (uint32_t scan = uStartScan;
                  ok && lpvBits != NULL && scan < uStartScan + cScanLines && scan < info->height;
                  scan++) {
-                const GfxColor *colors =
-                    gfx_surface_row(&surface, top_down ? scan : info->height - 1U - scan);
+                uint32_t y = top_down ? scan : info->height - 1U - scan;
+                const GfxColor *colors = gfx_surface_row(&surface, y);
 
                 memset(row, 0, stride);
-                if (!keyed) {
+                if (own) {
+                    ok = own_row(info, y, stride);
+                } else if (!keyed) {
                     gfx_row_write_run(row, 0, info->width, &format, colors, &found);
                 }
                 for (uint32_t x = 0; keyed && x < info->width; x++) {
@@ -1613,8 +1645,8 @@ LONG WINAPI g32_GetDIBits(DWORD hdc, DWORD hbmp, DWORD uStartScan, DWORD cScanLi
                         row[x / 8U] |= (uint8_t) (0x80U >> (x % 8U));
                     }
                 }
-                ok = process_copy_out((uint8_t *) lpvBits + (scan - uStartScan) * stride, row,
-                                      stride);
+                ok = ok && process_copy_out((uint8_t *) lpvBits + (scan - uStartScan) * stride, row,
+                                            stride);
                 lines += ok ? 1 : 0;
             }
             if (ok && lpvBits == NULL) {
