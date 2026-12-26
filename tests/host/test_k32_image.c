@@ -115,7 +115,7 @@ static void test_valid_image(void)
  * ask for heaps and working sets, which Windows 95 only fails, then those that
  * Visual Basic's runtimes import, FormatMessageW first.
  */
-#define K32_IMAGE_SHA256 "29a728737d5c60d1d35d80d7c82a7d7b6a3d5026a312faeea4ea4a053433f1e8"
+#define K32_IMAGE_SHA256 "5c2c82248fe11c9e30590e092d55fc069c26ea5549d1507a8c603e67e7146a97"
 
 static void test_bytes_pinned(void)
 {

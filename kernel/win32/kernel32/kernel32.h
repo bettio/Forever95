@@ -521,6 +521,8 @@ BOOL WINAPI k32_VirtualFree(void *lpAddress, SIZE_T dwSize, DWORD dwFreeType);
 BOOL WINAPI k32_VirtualProtect(void *lpAddress, SIZE_T dwSize, DWORD flNewProtect,
                                DWORD *lpflOldProtect);
 
+BOOL WINAPI k32_FlushInstructionCache(DWORD hProcess, const void *lpBaseAddress, SIZE_T dwSize);
+
 SIZE_T WINAPI k32_VirtualQuery(const void *lpAddress, MEMORY_BASIC_INFORMATION *lpBuffer,
                                SIZE_T dwLength);
 

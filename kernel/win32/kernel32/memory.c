@@ -210,6 +210,20 @@ BOOL WINAPI k32_VirtualProtect(void *lpAddress, SIZE_T dwSize, DWORD flNewProtec
 }
 
 /*
+ * The processor sees what a program writes over its own code by the next jump,
+ * and the way back from this call is one. Windows 95 asks nothing of the handle
+ * or the range (Q119STB flush).
+ */
+BOOL WINAPI k32_FlushInstructionCache(DWORD hProcess, const void *lpBaseAddress, SIZE_T dwSize)
+{
+    (void) hProcess;
+    (void) lpBaseAddress;
+    (void) dwSize;
+
+    return TRUE;
+}
+
+/*
  * The region map answers, never the page tables: a committed PAGE_NOACCESS
  * page is not present in hardware and is still committed (protected-runtime
  * specification section 6.8, ADR-055).

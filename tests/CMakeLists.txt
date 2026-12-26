@@ -14180,11 +14180,11 @@ if(FOREVER95_GUI)
 
     # Wide calls, the event log's and SetSecurityDescriptorDacl, which
     # Windows 95 exports only to fail (Q119STB): what each answers, the last
-    # error it leaves, and that it takes its arguments off the stack. Left out:
-    # FlushInstructionCache, which works there and is not built.
+    # error it leaves, and that it takes its arguments off the stack; and
+    # FlushInstructionCache, which answers 1 whatever it is given.
     forever95_add_w95t_test(Q119STB
         "d192a5f7fad4bc4760330ddb316b5b1fdbd942ad2ffb6e2600138efad70cc05b"
-        SKIP "\\|mouse\\|" "\\|(flush|absent)\\|"
+        SKIP "\\|mouse\\|"
         LABELS "k32;user;gui")
 
     # What an enhanced metafile's calls answer for a handle, bytes and a file
