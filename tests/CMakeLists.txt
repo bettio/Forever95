@@ -20902,6 +20902,34 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "PANIC:"
             "USER_EXCEPTION:")
 
+    # How high a list box ends up: cut to whole rows, but for one whose rows
+    # have heights of their own, which keeps what it is given, as a list that
+    # sizes itself relies on.
+    forever95_build_pe_fixture(
+        NAME app_gui_list_heights
+        SOURCE app_gui_list_heights.c
+        DEF kernel32_listbox_tabs.def
+        LIBRARIES user32_list_heights.def
+        PROFILE minimal
+        OUT_VARIABLE gui_list_heights_fixture)
+
+    forever95_add_qemu_test(
+        NAME gui.list_heights
+        ALSO_CPU 486
+        APP "${gui_list_heights_fixture}"
+        LABELS "gui;win32"
+        EXPECT
+            "TEST_BEGIN: gui.list_heights"
+            "CHECK: gui_list_heights_plain PASS"
+            "CHECK: gui_list_heights_variable PASS"
+            "CHECK: gui_list_heights_wanted PASS"
+            "CHECK: gui_released PASS"
+            "TEST_RESULT: PASS"
+        REJECT
+            "APP: fault"
+            "PANIC:"
+            "USER_EXCEPTION:")
+
     # Text on a metafile DC as RichEdit draws WordPad's selection into the
     # picture MFC copies (ADR-257): the DC's answers, the records, their objects'
     # slots, and the text played back the same as drawn straight.

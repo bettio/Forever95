@@ -870,8 +870,18 @@ static void update_bar(const GuiCall *call, uint32_t hwnd)
 }
 
 /*
- * The rows the client shows, its height cut to whole ones unless
- * LBS_NOINTEGRALHEIGHT, or unless @p cut is false. A combo box's list is
+ * Whether the box keeps to whole rows: not with LBS_NOINTEGRALHEIGHT, nor
+ * where each row has a height of its own (LBS_OWNERDRAWVARIABLE), which the
+ * SDK says enforces that style.
+ */
+static bool whole_rows(const GuiWindow *window)
+{
+    return (window->style & (LBS_NOINTEGRALHEIGHT | GUI_LBS_OWNERDRAWVARIABLE)) == 0;
+}
+
+/*
+ * The rows the client shows, its height cut to whole ones where the box
+ * keeps to them, unless @p cut is false. A combo box's list is
  * cut only when it is made and from the WM_SIZE it posts itself, not as its
  * combo box places it, and is painted again when that cuts it (Q33COMBO,
  * dlg: cs's list placed 80 high with the dialog's font, cut to 69 at its
@@ -889,7 +899,7 @@ static void fit(const GuiCall *call, uint32_t hwnd, bool cut)
     int32_t height = client_height(window);
     int32_t item_height = box->list->item_height;
 
-    if (cut && (window->style & LBS_NOINTEGRALHEIGHT) == 0) {
+    if (cut && whole_rows(window)) {
         int32_t whole = gui_listbox_integral_height(height, item_height);
 
         if (whole != height) {
@@ -1030,8 +1040,7 @@ static uint32_t on_create(const GuiCall *call, uint32_t hwnd)
 
         const GuiWindow *made = user32_window(hwnd);
 
-        if (made != NULL &&
-            (made->style & (LBS_NOINTEGRALHEIGHT | GUI_LBS_OWNERDRAWVARIABLE)) == 0) {
+        if (made != NULL && whole_rows(made)) {
             MSG size = {hwnd, WM_SIZE, 0, 0, 0, {0, 0}};
 
             (void) user32_post(call, &size);

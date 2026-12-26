@@ -4373,4 +4373,9 @@
 #define APP_DOS_REDIRECT_CHAR 0x0008
 #define APP_DOS_REDIRECT_PATH 0x0010
 
+/* gui.list_heights: a list box cut to whole rows, or not. */
+#define APP_GUI_LIST_HEIGHTS_PLAIN 0x0001
+#define APP_GUI_LIST_HEIGHTS_VARIABLE 0x0002
+#define APP_GUI_LIST_HEIGHTS_WANTED 0x0004
+
 #endif /* _APP_CHECKS_H_ */
