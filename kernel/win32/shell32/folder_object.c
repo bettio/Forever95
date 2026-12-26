@@ -22,7 +22,6 @@
 
 #include "shell32.h"
 
-#include "codepage.h"
 #include "file.h"
 #include "handles.h"
 #include "idlist.h"
@@ -821,27 +820,6 @@ static uint32_t folder_compare(uint32_t object, uint32_t by, uint32_t first, uin
 
 /* ---- Names into lists, lists into folders ---- */
 
-/* A name in UTF-16 as the ANSI code page has it, '?' for what it has not. */
-static bool read_wide(uint32_t address, char out[FILE_PATH_MAX])
-{
-    for (uint32_t i = 0; address != 0 && i < FILE_PATH_MAX; i++) {
-        uint16_t unit;
-        uint8_t byte = '?';
-
-        if (!get(address + i * sizeof(unit), &unit, sizeof(unit))) {
-            return false;
-        }
-        if (unit == 0) {
-            out[i] = '\0';
-            return true;
-        }
-        (void) codepage_from_unicode(CODEPAGE_ANSI, unit, &byte);
-        out[i] = (char) byte;
-    }
-
-    return false;
-}
-
 static bool names_drive(const char *text)
 {
     char letter = (char) (text[0] & ~0x20);
@@ -872,7 +850,9 @@ __attribute__((noinline)) static uint32_t parse_name(uint32_t object, uint32_t w
     uint32_t end = 0;
     idlist_place_t place = folder_place(object, path);
 
-    if (place == IdListOther || !read_wide(wide, text)) {
+    if (place == IdListOther || wide == 0 ||
+        process_user_wide_string(text, sizeof(text), (const uint16_t *) (uintptr_t) wide) !=
+            UserAccessOk) {
         return E_INVALIDARG;
     }
 

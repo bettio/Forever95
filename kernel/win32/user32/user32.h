@@ -107,6 +107,7 @@ extern "C" {
     X(TrackPopupMenuEx)                                                                            \
     X(MessageBoxA)                                                                                 \
     X(MessageBoxExA)                                                                               \
+    X(MessageBoxW)                                                                                 \
     X(CharNextA)                                                                                   \
     X(CharPrevA)                                                                                   \
     X(RegisterWindowMessageA)                                                                      \
@@ -466,6 +467,7 @@ BOOL WINAPI u32_TrackPopupMenu(DWORD hMenu, DWORD uFlags, LONG x, LONG y, LONG n
                                DWORD hWnd, const RECT *prcRect);
 LONG WINAPI u32_MessageBoxA(DWORD hWnd, const char *lpText, const char *lpCaption, DWORD uType);
 
+LONG WINAPI u32_MessageBoxW(DWORD hWnd, const WCHAR *lpText, const WCHAR *lpCaption, DWORD uType);
 LONG WINAPI u32_MessageBoxExA(DWORD hWnd, const char *lpText, const char *lpCaption, DWORD uType,
                               DWORD wLanguageId);
 

@@ -1009,8 +1009,15 @@ void user32_fatal_box(const char *text)
     gui_gateway_leave(&call);
 }
 
+static user_access_result_t copy_text(char *dest, size_t dest_size, const void *text, bool wide)
+{
+    return wide ? process_user_wide_string(dest, dest_size, text)
+                : process_user_string(dest, dest_size, text);
+}
+
 /* The strings are the program's and are copied; a NULL caption is "Error", as Windows 95's. */
-LONG WINAPI u32_MessageBoxA(DWORD hWnd, const char *lpText, const char *lpCaption, DWORD uType)
+static LONG box_with_text(DWORD hWnd, const void *lpText, const void *lpCaption, DWORD uType,
+                          bool wide)
 {
     GuiCall call;
     char text[MESSAGE_BOX_TEXT_SIZE];
@@ -1022,11 +1029,10 @@ LONG WINAPI u32_MessageBoxA(DWORD hWnd, const char *lpText, const char *lpCaptio
     text[0] = '\0';
     memcpy(caption, "Error", sizeof("Error"));
     /* A text longer than the box keeps is shown cut. */
-    if (lpText != NULL && process_user_string(text, sizeof(text), lpText) == UserAccessFault) {
+    if (lpText != NULL && copy_text(text, sizeof(text), lpText, wide) == UserAccessFault) {
         text[0] = '\0';
     }
-    if (lpCaption != NULL &&
-        process_user_string(caption, sizeof(caption), lpCaption) != UserAccessOk) {
+    if (lpCaption != NULL && copy_text(caption, sizeof(caption), lpCaption, wide) != UserAccessOk) {
         memcpy(caption, "Error", sizeof("Error"));
     }
 
@@ -1035,6 +1041,20 @@ LONG WINAPI u32_MessageBoxA(DWORD hWnd, const char *lpText, const char *lpCaptio
     gui_gateway_leave(&call);
 
     return (LONG) answer;
+}
+
+LONG WINAPI u32_MessageBoxA(DWORD hWnd, const char *lpText, const char *lpCaption, DWORD uType)
+{
+    return box_with_text(hWnd, lpText, lpCaption, uType, false);
+}
+
+/*
+ * One of the few wide calls that work on Windows 95, whose box is an ANSI one:
+ * a character its code page lacks is '?' (PROVISIONAL: no probe called it).
+ */
+LONG WINAPI u32_MessageBoxW(DWORD hWnd, const WCHAR *lpText, const WCHAR *lpCaption, DWORD uType)
+{
+    return box_with_text(hWnd, lpText, lpCaption, uType, true);
 }
 
 /* The language changes nothing: the boxes have the system's own words (PROVISIONAL). */

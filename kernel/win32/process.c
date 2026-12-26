@@ -9,6 +9,7 @@
 #include "abi.h"
 #include "atoms.h"
 #include "char_device.h"
+#include "codepage.h"
 #include "component.h"
 #include "console.h"
 #include "cpu.h"
@@ -1126,6 +1127,27 @@ user_access_result_t process_user_string(char *dest, size_t dest_size, const cha
     }
 
     return user_copy_string(space, dest, dest_size, (uint32_t) (uintptr_t) pointer);
+}
+
+user_access_result_t process_user_wide_string(char *dest, size_t dest_size, const uint16_t *pointer)
+{
+    for (size_t i = 0; i < dest_size; i++) {
+        uint16_t unit;
+        uint8_t byte = '?';
+
+        if (!process_copy_in(&unit, pointer + i, sizeof(unit))) {
+            return UserAccessFault;
+        }
+        if (unit == 0) {
+            dest[i] = '\0';
+            return UserAccessOk;
+        }
+        (void) codepage_from_unicode(CODEPAGE_ANSI, unit, &byte);
+        dest[i] = (char) byte;
+    }
+    dest[dest_size - 1] = '\0';
+
+    return UserAccessTooLong;
 }
 
 void process_set_image(Win32Process *process, PhysRange image)

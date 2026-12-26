@@ -368,7 +368,8 @@ extern "C" {
     X(GetWindowRgn, 8, 306)                                                                        \
     X(DrawCaptionTempA, 28, 154)                                                                   \
     X(MessageBoxExA, 20, 388)                                                                      \
-    X(SetSysColors, 12, 499)
+    X(SetSysColors, 12, 499)                                                                       \
+    X(MessageBoxW, 16, 392)
 
 /* Windows 95's USER32 lives here, as Q07HANDL measured. */
 #define USER32_IMAGE_BASE 0xBFF60000U

@@ -9,8 +9,9 @@
  *
  * Boxes ended by a message that another thread sends them, with nothing else
  * coming to wake their loops: a message box by its button's WM_COMMAND and by
- * WM_CLOSE, one asked for in a language too; a dialog by its procedure, whose answer the sender still gets,
- * and one that its procedure destroys instead.
+ * WM_CLOSE, one asked for in a language too, and one whose text is UTF-16; a
+ * dialog by its procedure, whose answer the sender still gets, and one that
+ * its procedure destroys instead.
  */
 
 #include "app_support.h"
@@ -31,6 +32,10 @@
 #define MESSAGE_BOX 0
 #define DIALOG 1
 #define MESSAGE_BOX_IN_GERMAN 2
+#define MESSAGE_BOX_WIDE 3
+/* The control a message box says its text in. */
+#define TEXT_ID 0xFFFF
+#define TEXT_ROOM 16
 
 #define BOX_TITLE "answered"
 #define END_IT 7U
@@ -64,6 +69,7 @@ typedef struct
     void *box;
     long answer;
     int late;
+    char text[TEXT_ROOM];
 } Sending;
 
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
@@ -85,12 +91,17 @@ __declspec(dllimport) int __stdcall DialogBoxIndirectParamA(void *hInstance, con
                                                             long dwInitParam);
 __declspec(dllimport) int __stdcall EndDialog(void *hDlg, int nResult);
 __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClass, const char *lpWindow);
+__declspec(dllimport) unsigned int __stdcall GetDlgItemTextA(void *hDlg, int nIDDlgItem,
+                                                             char *lpString, int nMaxCount);
 __declspec(dllimport) int __stdcall IsWindow(void *hWnd);
 __declspec(dllimport) int __stdcall MessageBoxA(void *hWnd, const char *lpText,
                                                 const char *lpCaption, unsigned int uType);
 __declspec(dllimport) int __stdcall MessageBoxExA(void *hWnd, const char *lpText,
                                                   const char *lpCaption, unsigned int uType,
                                                   unsigned short wLanguageId);
+__declspec(dllimport) int __stdcall MessageBoxW(void *hWnd, const unsigned short *lpText,
+                                                const unsigned short *lpCaption,
+                                                unsigned int uType);
 __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, unsigned int wParam,
                                                  long lParam);
 __declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg,
@@ -117,6 +128,7 @@ static unsigned long __stdcall send_to_box(void *parameter)
     }
     sending->box = box;
     Sleep(SETTLE_MS);
+    (void) GetDlgItemTextA(box, TEXT_ID, sending->text, TEXT_ROOM);
     sending->answer = SendMessageA(box, sending->message, sending->wparam, 0);
     if (WaitForSingleObject(over, LATE_MS) != 0) {
         sending->late = 1;
@@ -154,16 +166,31 @@ static void report(const char *name, const char *what, int right)
     app_report(output, what, right ? "yes" : "no");
 }
 
+static int same_text(const char *a, const char *b)
+{
+    while (*a != '\0' && *a == *b) {
+        a++;
+        b++;
+    }
+
+    return *a == *b;
+}
+
 /* Runs a box while the other thread sends to it; says what came of both. */
 static int run(const char *name, Sending *sending, int kind)
 {
     static const Template template = {WS_POPUP | WS_VISIBLE, 0, 0, 20, 20, 100, 50, 0, 0, 0, 0};
+    /* A dash that the code page has at 97h, and a letter it has not. */
+    static const unsigned short wide_text[] = {'Y', 'e', 's', 0x2014, 0x0416, '?', 0};
+    static const unsigned short wide_title[] = {'a', 'n', 's', 'w', 'e', 'r', 'e', 'd', 0};
     unsigned long tid;
     void *thread = CreateThread(0, 0, send_to_box, sending, 0, &tid);
     int answer;
 
     if (kind == DIALOG) {
         answer = DialogBoxIndirectParamA(GetModuleHandleA(0), &template, 0, dialog_procedure, 0);
+    } else if (kind == MESSAGE_BOX_WIDE) {
+        answer = MessageBoxW(0, wide_text, wide_title, MB_OKCANCEL);
     } else if (kind == MESSAGE_BOX_IN_GERMAN) {
         answer = MessageBoxExA(0, "Yes?", BOX_TITLE, MB_OKCANCEL, LANGUAGE_GERMAN);
     } else {
@@ -181,10 +208,11 @@ static int run(const char *name, Sending *sending, int kind)
 
 void mainCRTStartup(void)
 {
-    static Sending ok = {WM_COMMAND, IDOK, 0, 0, 0};
-    static Sending closed = {WM_CLOSE, 0, 0, 0, 0};
-    static Sending ended = {WM_USER, END_IT, 0, 0, 0};
-    static Sending destroyed = {WM_USER, DESTROY_IT, 0, 0, 0};
+    static Sending ok = {WM_COMMAND, IDOK, 0, 0, 0, ""};
+    static Sending closed = {WM_CLOSE, 0, 0, 0, 0, ""};
+    static Sending wide = {WM_COMMAND, IDOK, 0, 0, 0, ""};
+    static Sending ended = {WM_USER, END_IT, 0, 0, 0, ""};
+    static Sending destroyed = {WM_USER, DESTROY_IT, 0, 0, 0, ""};
 
     output = GetStdHandle(STD_OUTPUT_HANDLE);
     over = CreateEventA(0, 0, 0, 0);
@@ -193,6 +221,8 @@ void mainCRTStartup(void)
     report("close:", " answer 2 ", run("close:", &closed, MESSAGE_BOX) == 2);
     /* A Cancel button to close by, so the box's type has come through. */
     report("language:", " answer 2 ", run("language:", &closed, MESSAGE_BOX_IN_GERMAN) == 2);
+    report("wide:", " answer 1 ", run("wide:", &wide, MESSAGE_BOX_WIDE) == 1);
+    report("wide:", " text ", same_text(wide.text, "Yes\x97??") && same_text(ok.text, "Yes?"));
     report("ended:", " answer 7 ", run("ended:", &ended, DIALOG) == 7);
     report("ended:", " sender told ", ended.answer == SENDER_ANSWER);
     (void) run("destroyed:", &destroyed, DIALOG);

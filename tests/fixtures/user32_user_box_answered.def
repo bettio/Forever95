@@ -4,9 +4,11 @@ DestroyWindow@4
 DialogBoxIndirectParamA@20
 EndDialog@8
 FindWindowA@8
+GetDlgItemTextA@16
 IsWindow@4
 MessageBoxA@16
 MessageBoxExA@20
+MessageBoxW@16
 PostMessageA@16
 SendMessageA@16
 SetWindowLongA@12

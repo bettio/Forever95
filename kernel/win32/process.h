@@ -733,6 +733,17 @@ uint32_t process_call_user_payload_address(uint32_t payload_size);
 user_access_result_t process_user_string(char *dest, size_t dest_size, const char *pointer);
 
 /**
+ * @brief Copy a UTF-16 string the program handed the kernel, as the ANSI code page has it
+ *
+ * What the code page lacks is '?'.
+ *
+ * @param[out] dest Receives the string, terminated, cut where it is too long
+ * @param dest_size Size of dest, terminator included; at least 1
+ */
+user_access_result_t process_user_wide_string(char *dest, size_t dest_size,
+                                              const uint16_t *pointer);
+
+/**
  * @brief Record where the program's image is
  *
  * GetModuleFileNameA accepts the image base as a name for the running
