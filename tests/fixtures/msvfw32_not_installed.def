@@ -1,4 +1,9 @@
 LIBRARY MSVFW32.dll
 EXPORTS
+ICCompress
+ICDecompress
+ICGetInfo@12
 ICInfo@12
+ICLocate@20
+ICSendMessage@16
 MCIWndCreateA

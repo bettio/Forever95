@@ -35,6 +35,18 @@ __declspec(dllimport) int __stdcall ImmReleaseContext(void *hWnd, unsigned long 
 __declspec(dllimport) int __stdcall ImmSetOpenStatus(unsigned long hIMC, int fOpen);
 __declspec(dllimport) int __stdcall ICInfo(unsigned long fccType, unsigned long fccHandler,
                                            void *lpicinfo);
+__declspec(dllimport) void *__stdcall ICLocate(unsigned long fccType, unsigned long fccHandler,
+                                               void *lpbiIn, void *lpbiOut, unsigned short wFlags);
+__declspec(dllimport) long __stdcall ICGetInfo(void *hic, void *picinfo, unsigned long cb);
+__declspec(dllimport) long __stdcall ICSendMessage(void *hic, unsigned int msg, unsigned long dw1,
+                                                   unsigned long dw2);
+__declspec(dllimport) unsigned long __cdecl
+ICCompress(void *hic, unsigned long dwFlags, void *lpbiOutput, void *lpData, void *lpbiInput,
+           void *lpBits, unsigned long *lpckid, unsigned long *lpdwFlags, long lFrameNum,
+           unsigned long dwFrameSize, unsigned long dwQuality, void *lpbiPrev, void *lpPrev);
+__declspec(dllimport) unsigned long __cdecl ICDecompress(void *hic, unsigned long dwFlags,
+                                                         void *lpbiFormat, void *lpData, void *lpbi,
+                                                         void *lpBits);
 __declspec(dllimport) void *__cdecl MCIWndCreateA(void *hwndParent, void *hInstance,
                                                   unsigned long dwStyle, const char *szFile);
 __declspec(dllimport) long __stdcall DirectPlayCreate(const void *lpGUID, void **lplpDP,
@@ -57,6 +69,7 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define DPERR_UNAVAILABLE 0x887700FAUL
 #define E_FAIL 0x80004005UL
 #define FILL 0x5A5A5A5AUL
+#define ICERR_BADHANDLE 0xFFFFFFF8UL
 #define WORDS 32
 
 /* What every call is given to write to, and none does. */
@@ -124,9 +137,19 @@ static int video(void)
     unsigned long answers = 0;
 
     answers |= CALL(ICInfo(FOURCC_VIDC, 0, untouched));
+    answers |= CALL(ICLocate(FOURCC_VIDC, 0, untouched, untouched, 2));
+    answers |= CALL(ICGetInfo(0, untouched, sizeof(untouched)));
+    answers |= CALL(ICSendMessage(0, 0x5000, 0, 0)) ^ ICERR_BADHANDLE;
+    answers |= CALL(ICCompress(0, 0, untouched, untouched, untouched, untouched, untouched, untouched,
+                               0, 0, 0, 0, 0)) ^
+               ICERR_BADHANDLE;
+    answers |= CALL(ICDecompress(0, 0, untouched, untouched, untouched, untouched)) ^
+               ICERR_BADHANDLE;
     answers |= CALL(MCIWndCreateA(0, 0, 0, "A.AVI"));
-    return answers == 0 && unwritten() && at("MSVFW32.DLL", 33, ICInfo) &&
-           at("MSVFW32.DLL", 45, MCIWndCreateA);
+    return answers == 0 && unwritten() && at("MSVFW32.DLL", 23, ICCompress) &&
+           at("MSVFW32.DLL", 26, ICDecompress) && at("MSVFW32.DLL", 30, ICGetInfo) &&
+           at("MSVFW32.DLL", 33, ICInfo) && at("MSVFW32.DLL", 35, ICLocate) &&
+           at("MSVFW32.DLL", 40, ICSendMessage) && at("MSVFW32.DLL", 45, MCIWndCreateA);
 }
 
 static int __stdcall provider(void *guid, char *name, unsigned long major, unsigned long minor,
