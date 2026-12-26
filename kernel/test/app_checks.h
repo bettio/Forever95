@@ -264,6 +264,7 @@
 /* dll.not_installed: our DLLs for what is not installed (ADR-855). */
 #define APP_NOT_INSTALLED_STACK_BALANCE 0x0001
 #define APP_NOT_INSTALLED_INPUT_METHOD 0x0002
+#define APP_NOT_INSTALLED_VIDEO 0x0004
 
 /* dll.version_info and dll.version_w95: our VERSION.DLL reading files on C: (acrobat-setup). */
 #define APP_VERSION_SIZE 0x0001

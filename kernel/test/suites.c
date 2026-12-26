@@ -4323,6 +4323,7 @@ static void run_not_installed_checks(const SuiteContext *context)
 {
     static const AppCheck checks[] = {
         {"not_installed_input_method", APP_NOT_INSTALLED_INPUT_METHOD},
+        {"not_installed_video", APP_NOT_INSTALLED_VIDEO},
         {"not_installed_stack_balance", APP_NOT_INSTALLED_STACK_BALANCE},
     };
 

@@ -64,6 +64,18 @@ forever95_build_program(
     OUT_VARIABLE imm32_library)
 set(FOREVER95_IMM32_LIBRARY "${imm32_library}" PARENT_SCOPE)
 
+# MSVFW32.DLL, ours: no video codec, and no window for a video (ADR-855).
+forever95_build_program(
+    NAME MSVFW32.DLL
+    DIRECTORY msvfw32
+    LIBRARY
+    EXPORTS msvfw32.def
+    IMAGE_BASE 0x7FEB0000
+    ENTRY _DllMain@12
+    SOURCES msvfw32.c
+    OUT_VARIABLE msvfw32_library)
+set(FOREVER95_MSVFW32_LIBRARY "${msvfw32_library}" PARENT_SCOPE)
+
 # WINSPOOL.DRV, ours, in ring 3: the calls MFC30 imports, as Windows 95 answers
 # them with no printer (ADR-251). Carried as a file on C: and as a boot
 # module, never in the kernel's image. It needs only KERNEL32, so both trees

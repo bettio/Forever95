@@ -2275,7 +2275,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME app_not_installed
         SOURCE app_not_installed.c
         DEF kernel32_not_installed.def
-        LIBRARIES imm32_not_installed.def
+        LIBRARIES imm32_not_installed.def msvfw32_not_installed.def
         PROFILE minimal
         OUT_VARIABLE FOREVER95_APP_NOT_INSTALLED_FIXTURE)
 
@@ -3308,12 +3308,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
     forever95_add_qemu_test(
         NAME dll.not_installed
         APP "${FOREVER95_APP_NOT_INSTALLED_FIXTURE}"
-        LIBRARIES "${FOREVER95_IMM32_LIBRARY}"
+        LIBRARIES "${FOREVER95_IMM32_LIBRARY}" "${FOREVER95_MSVFW32_LIBRARY}"
         LABELS "dll;win32"
         EXPECT
             "APP: entered"
             "CHECK: not_installed_input_method PASS"
+            "CHECK: not_installed_video PASS"
             "CHECK: not_installed_stack_balance PASS"
+            "DLL_STUB: MSVFW32!MCIWndCreateA"
             "TEST_RESULT: PASS"
         REJECT
             "PE_ERROR:"

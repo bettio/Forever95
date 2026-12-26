@@ -23,13 +23,22 @@ __declspec(dllimport) int __stdcall ImmNotifyIME(unsigned long hIMC, unsigned lo
                                                  unsigned long dwIndex, unsigned long dwValue);
 __declspec(dllimport) int __stdcall ImmReleaseContext(void *hWnd, unsigned long hIMC);
 __declspec(dllimport) int __stdcall ImmSetOpenStatus(unsigned long hIMC, int fOpen);
+__declspec(dllimport) int __stdcall ICInfo(unsigned long fccType, unsigned long fccHandler,
+                                           void *lpicinfo);
+__declspec(dllimport) void *__cdecl MCIWndCreateA(void *hwndParent, void *hInstance,
+                                                  unsigned long dwStyle, const char *szFile);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) void *__stdcall GetProcAddress(void *hModule, const char *lpProcName);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
 #define UNTOUCHED 0xDEADUL
+#define FOURCC_VIDC 0x63646976UL
+#define FILL 0x5A5A5A5AUL
+#define WORDS 32
 
+/* What every call is given to write to, and none does. */
+static unsigned long untouched[WORDS];
 static unsigned long before_call;
 static unsigned long last_answer;
 static int stack_balanced = 1;
@@ -44,6 +53,16 @@ static unsigned long answered(unsigned long answer, unsigned long stack)
 #define CALL(expression)                                                                           \
     (before_call = app_stack_pointer(), last_answer = (unsigned long) (expression),                \
      answered(last_answer, app_stack_pointer()))
+
+static int unwritten(void)
+{
+    for (int index = 0; index < WORDS; index++) {
+        if (untouched[index] != FILL) {
+            return 0;
+        }
+    }
+    return 1;
+}
 
 /* Whether @p library has @p function at @p ordinal. */
 static int at(const char *library, unsigned long ordinal, void *function)
@@ -70,12 +89,29 @@ static int input_method(void)
            at("IMM32.DLL", 57, ImmReleaseContext) && at("IMM32.DLL", 66, ImmSetOpenStatus);
 }
 
+/* No codec for a video, and no window to show one in. */
+static int video(void)
+{
+    unsigned long answers = 0;
+
+    answers |= CALL(ICInfo(FOURCC_VIDC, 0, untouched));
+    answers |= CALL(MCIWndCreateA(0, 0, 0, "A.AVI"));
+    return answers == 0 && unwritten() && at("MSVFW32.DLL", 33, ICInfo) &&
+           at("MSVFW32.DLL", 45, MCIWndCreateA);
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
 
+    for (int index = 0; index < WORDS; index++) {
+        untouched[index] = FILL;
+    }
     if (input_method()) {
         checks |= APP_NOT_INSTALLED_INPUT_METHOD;
+    }
+    if (video()) {
+        checks |= APP_NOT_INSTALLED_VIDEO;
     }
     if (stack_balanced) {
         checks |= APP_NOT_INSTALLED_STACK_BALANCE;

@@ -1,0 +1,4 @@
+LIBRARY MSVFW32.dll
+EXPORTS
+ICInfo@12
+MCIWndCreateA
