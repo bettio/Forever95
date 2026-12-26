@@ -155,6 +155,12 @@ __declspec(dllimport) int __stdcall DrawIconEx(void *hdc, int xLeft, int yTop, v
 __declspec(dllimport) int __stdcall FillRect(void *hDC, const RECT *lprc, void *hbr);
 __declspec(dllimport) void *__stdcall CreateSolidBrush(unsigned long crColor);
 
+/* CreateIcon with its two BYTEs as the whole words a compiler may push. */
+typedef void *(__stdcall *create_icon_words_fn)(void *hInstance, int nWidth, int nHeight,
+                                                unsigned long cPlanes, unsigned long cBitsPixel,
+                                                const unsigned char *lpbANDbits,
+                                                const unsigned char *lpbXORbits);
+
 static unsigned long before_call;
 static int stack_balanced = 1;
 
@@ -269,6 +275,8 @@ static unsigned long check_create(void)
     void *old;
     void *cursor_mask;
     void *eight;
+    void *littered;
+    create_icon_words_fn create_icon_words = (create_icon_words_fn) CreateIcon;
     int ok;
     int got;
 
@@ -316,6 +324,11 @@ static unsigned long check_create(void)
     ok = made_mono != 0 && icon_is(made_mono, 1, 32, 32, 16, 16) && ok;
     CALL(eight = CreateIcon(0, 32, 32, 1, 8, and_bits, xor_bits));
     ok = eight == 0 && ok;
+
+    /* The planes and the depth are BYTEs, whatever else the caller pushed with them. */
+    CALL(littered = create_icon_words(0, 32, 32, 0x00200001UL, 0xABCDEF01UL, and_bits, xor_bits));
+    ok = littered != 0 && icon_is(littered, 1, 32, 32, 16, 16) && ok;
+    CALL(DestroyIcon(littered));
 
     return ok ? APP_GUI_ICONS_CREATE : 0;
 }

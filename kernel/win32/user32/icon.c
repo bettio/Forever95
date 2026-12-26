@@ -1171,6 +1171,8 @@ DWORD WINAPI u32_CreateIconIndirect(const ICONINFO *piconinfo)
  * as a device-dependent bitmap's: the AND mask's, then the XOR image's at one
  * bit (monochrome, as Q37ICON's createicon) or at 24 or 32 bits a pixel. Any
  * other depth is refused (PROVISIONAL: it would need the system palette).
+ * The planes and the depth are BYTEs: what the caller's push left above them
+ * says nothing.
  */
 DWORD WINAPI u32_CreateIcon(DWORD hInstance, LONG nWidth, LONG nHeight, DWORD cPlanes,
                             DWORD cBitsPixel, const uint8_t *lpbANDbits, const uint8_t *lpbXORbits)
@@ -1178,7 +1180,7 @@ DWORD WINAPI u32_CreateIcon(DWORD hInstance, LONG nWidth, LONG nHeight, DWORD cP
     GuiCall call;
     uint8_t row[GFX_ICON_SIDE_MAX * 4U];
     DWORD made = 0;
-    uint32_t bits = cPlanes * cBitsPixel;
+    uint32_t bits = (cPlanes & 0xFFU) * (cBitsPixel & 0xFFU);
 
     (void) hInstance;
     gui_gateway_enter(&call, GuiOpLoadResource);
