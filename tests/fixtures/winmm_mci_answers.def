@@ -1,0 +1,4 @@
+LIBRARY WINMM.dll
+EXPORTS
+mciGetErrorStringA@12
+mciSendCommandA@16

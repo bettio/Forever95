@@ -29596,7 +29596,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             SOURCE app_winmm_mci.c
             INCLUDES "${CMAKE_CURRENT_SOURCE_DIR}/fixtures"
             DEF kernel32_winmm_mci.def
-            LIBRARIES winmm_mci.def
+            LIBRARIES winmm_mci_answers.def
             PROFILE minimal
             OUT_VARIABLE FOREVER95_APP_WINMM_MCI_FIXTURE)
 
@@ -29610,7 +29610,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             TIMEOUT 30
             EXPECT
                 "COMPONENT_OUT: fm: no FM chip at 388h"
-                "APP_STDOUT: 338 answers, 0 others\r"
+                "APP_STDOUT: 354 answers, 0 others\r"
                 "CHECK: space_destroyed PASS"
                 "TEST_RESULT: PASS"
             REJECT

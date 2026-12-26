@@ -18,6 +18,9 @@
 #include "app_answers.h"
 #include "app_mci.h"
 
+__declspec(dllimport) int __stdcall mciGetErrorStringA(unsigned long mcierr, char *pszText,
+                                                       unsigned int cchText);
+
 #define UNTOUCHED 0xEEEEEEEEUL
 
 #define MCI_SPIN 0x080CU
@@ -378,6 +381,40 @@ static void ask_texts(void)
     info("the file of nothing", 3, MCI_INFO_FILE, 20, 0, 274);
 }
 
+/* An error's words into @p size bytes, and nothing written past them. */
+static void words(const char *what, unsigned long error, unsigned long size, const char *text)
+{
+    static char buffer[128];
+    unsigned long length = 0;
+    int as_said = 1;
+
+    app_fill(buffer, 0xEE, sizeof(buffer));
+    expect(what, (unsigned long) mciGetErrorStringA(error, buffer, size), text[0] != '\0');
+    while (size != 0 && text[length] != '\0') {
+        as_said = as_said && buffer[length] == text[length];
+        length++;
+    }
+    if (size != 0) {
+        as_said = as_said && buffer[length] == '\0';
+        length++;
+    }
+    expect(what, as_said && app_all_bytes_are(buffer + length, 0xEE, sizeof(buffer) - length), 1);
+}
+
+static void ask_errors(void)
+{
+    words("the first error", 257, 128,
+          "Invalid MCI device ID. Use the ID returned when opening the MCI device.");
+    words("one from a device of its own", 0x00030101UL, 128,
+          "Invalid MCI device ID. Use the ID returned when opening the MCI device.");
+    words("the last", 350, 128, "This CD disc does not contain a universal product code.");
+    words("one cut", 304, 13, "The filename");
+    words("one with no words", 283, 128, "");
+    words("the one before the first", 256, 128, "");
+    words("the one after the last", 351, 128, "");
+    words("one in no room", 257, 0, "");
+}
+
 void mainCRTStartup(void)
 {
     MCI_OPEN_PARMSA every = {0, UNTOUCHED, 0, SONG_FILE, 0};
@@ -389,6 +426,7 @@ void mainCRTStartup(void)
                             write_file("C:\\FRAMES.RMI", frames_song, sizeof(frames_song)) &&
                             write_file("C:\\NODATA.RMI", no_data, sizeof(no_data)), 1);
 
+    ask_errors();
     expect("an open with no parameters", mci(0, MCI_OPEN, BY_FILE, 0), 297);
     open_all(refused, COUNT(refused));
     command_all(1, closed_commands, COUNT(closed_commands));

@@ -64,7 +64,6 @@
     X(mciGetDeviceIDFromElementIDW, 2, 0)                                                          \
     X(mciGetDeviceIDW, 1, 0)                                                                       \
     X(mciGetDriverData, 1, 0)                                                                      \
-    X(mciGetErrorStringA, 3, 0)                                                                    \
     X(mciGetErrorStringW, 3, 0)                                                                    \
     X(mciGetYieldProc, 2, 0)                                                                       \
     X(mciLoadCommandResource, 3, MCI_NO_COMMAND_TABLE)                                             \
