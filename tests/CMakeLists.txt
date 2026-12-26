@@ -31267,6 +31267,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: ddraw_lost_again PASS"
                 "CHECK: ddraw_lost_restored PASS"
                 "CHECK: ddraw_lost_system_kept PASS"
+                "CHECK: ddraw_lost_icon_fits PASS"
                 "CHECK: ddraw_lost_window_gone PASS"
                 "CHECK: ddraw_lost_ended PASS"
                 "CHECK: ddraw_lost_stack_balance PASS"

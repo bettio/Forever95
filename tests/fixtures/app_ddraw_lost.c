@@ -58,8 +58,12 @@ static void zero(void *at, unsigned long count)
     }
 }
 
+/* It keeps every system command to itself, as full-screen programs may: it is minimized without one. */
 static LRESULT WINAPI procedure(HWND hwnd, UINT message, WPARAM wParam, LPARAM lParam)
 {
+    if (message == WM_SYSCOMMAND) {
+        return 0;
+    }
     return DefWindowProcA(hwnd, message, wParam, lParam);
 }
 
@@ -209,6 +213,17 @@ static int lost_away(HWND window, IDirectDrawSurface *front, IDirectDrawSurface 
            flipped == DDERR_SURFACELOST;
 }
 
+/* The icon opens on the desktop's screen, not at the size the program had on its own. */
+static int icon_fits(HWND window)
+{
+    WINDOWPLACEMENT placement;
+
+    zero(&placement, sizeof(placement));
+    placement.length = sizeof(placement);
+    return GetWindowPlacement(window, &placement) && placement.rcNormalPosition.right <= 640 &&
+           placement.rcNormalPosition.bottom <= 480;
+}
+
 /* The window active again but its mode not set: still lost, the front not restored. */
 /*
  * Away, a copy from a lost buffer is refused as a fill into one is, and the
@@ -312,6 +327,9 @@ void mainCRTStartup(void)
             checks |= APP_DDRAW_LOST_AWAY_REFUSED;
         }
         plain_kept = plain != NULL && answers_are(answers_of(plain), DD_OK, DD_OK);
+        if (icon_fits(window)) {
+            checks |= APP_DDRAW_LOST_ICON_FITS;
+        }
         if (thread != NULL && lost_again(window, front, thread, other_id)) {
             checks |= APP_DDRAW_LOST_AGAIN;
         }

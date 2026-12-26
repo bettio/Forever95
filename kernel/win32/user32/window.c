@@ -5769,11 +5769,13 @@ bool user32_do_handed(const GuiCall *call)
     while (count < HANDED_TOGETHER && (window = next_handed(call)) != NULL) {
         uint32_t hwnd = window->hwnd;
         GuiHanded handed = window->handed;
+        /* A window goes to its new place before it is minimized, to open there again. */
+        bool then_minimized = handed.waits && handed.command == SW_SHOWMINNOACTIVE + 1U;
 
         some = true;
         window->handed.waits = false;
-        window->handed.command = 0;
-        if (handed.command != 0) {
+        window->handed.command = then_minimized ? handed.command : 0;
+        if (handed.command != 0 && !then_minimized) {
             (void) user32_show_command(call, hwnd, (LONG) (handed.command - 1U));
             window = user32_window(hwnd);
         }
@@ -5801,6 +5803,9 @@ bool user32_do_handed(const GuiCall *call)
             .told = handed.placed,
             .has_told = true,
         };
+        if (then_minimized) {
+            break;
+        }
     }
     if (count != 0) {
         place_all(call, placements, count, 0);

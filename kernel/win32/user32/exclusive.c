@@ -71,6 +71,7 @@ static struct
     /* Work the window system cannot wait for, done at the next settle. */
     bool show_desktop;
     bool restore_mode;
+    bool minimize;
     bool release;
     uint32_t release_pid;
 } exclusive;
@@ -184,6 +185,24 @@ static void put_mode_back(void)
     (void) user32_change_screen(exclusive.kept_width, exclusive.kept_height);
 }
 
+/*
+ * The owner's window made an icon by its own thread, with no WM_SYSCOMMAND,
+ * which a program may keep to itself: Q106LOST shows none. It comes after the
+ * desktop's mode, so that the place it opens at again is on that screen.
+ */
+static void minimize_window(void)
+{
+    GuiCall call;
+
+    gui_gateway_enter(&call, GuiOpDisplayChange);
+    GuiWindow *window = user32_window(exclusive.hwnd);
+
+    if (window != NULL && user32_desktop()->active != exclusive.hwnd) {
+        user32_hand_command(window, SW_SHOWMINNOACTIVE);
+    }
+    gui_gateway_leave(&call);
+}
+
 static void settle_later(void)
 {
     user32_exclusive_pending = true;
@@ -206,6 +225,10 @@ void user32_exclusive_settle(void)
     if (exclusive.restore_mode) {
         exclusive.restore_mode = false;
         put_mode_back();
+    }
+    if (exclusive.minimize) {
+        exclusive.minimize = false;
+        minimize_window();
     }
 }
 
@@ -594,7 +617,7 @@ void user32_exclusive_deactivated(uint32_t tid)
     }
     lose();
     if ((exclusive.level & DISPLAY_DDSCL_NOWINDOWCHANGES) == 0) {
-        (void) user32_post_window(exclusive.hwnd, WM_SYSCOMMAND, SC_MINIMIZE, 0);
+        exclusive.minimize = true;
     }
     exclusive.show_desktop = true;
     exclusive.restore_mode = exclusive.mode_pid != 0;

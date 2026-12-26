@@ -5730,6 +5730,7 @@ static void run_ddraw_lost_suite(const SuiteContext *context)
         {"ddraw_lost_again", APP_DDRAW_LOST_AGAIN},
         {"ddraw_lost_restored", APP_DDRAW_LOST_RESTORED},
         {"ddraw_lost_system_kept", APP_DDRAW_LOST_SYSTEM_KEPT},
+        {"ddraw_lost_icon_fits", APP_DDRAW_LOST_ICON_FITS},
         {"ddraw_lost_window_gone", APP_DDRAW_LOST_WINDOW_GONE},
         {"ddraw_lost_ended", APP_DDRAW_LOST_ENDED},
         {"ddraw_lost_stack_balance", APP_DDRAW_LOST_STACK_BALANCE},
