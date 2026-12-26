@@ -65,6 +65,7 @@ extern "C" {
 #define PE_OPT_MAJOR_SUBSYSTEM_VERSION_OFFSET 48
 #define PE_OPT_MINOR_SUBSYSTEM_VERSION_OFFSET 50
 #define PE_OPT_SUBSYSTEM_OFFSET 68
+#define PE_OPT_SIZE_OF_STACK_RESERVE_OFFSET 72
 #define PE_OPT_SIZE_OF_HEAP_RESERVE_OFFSET 80
 #define PE_OPT_SIZE_OF_HEAP_COMMIT_OFFSET 84
 #define PE_OPT_NUMBER_OF_RVA_AND_SIZES_OFFSET 92
@@ -265,6 +266,9 @@ _Static_assert(offsetof(IMAGE_OPTIONAL_HEADER32, MinorSubsystemVersion) ==
                "MinorSubsystemVersion offset");
 _Static_assert(offsetof(IMAGE_OPTIONAL_HEADER32, Subsystem) == PE_OPT_SUBSYSTEM_OFFSET,
                "Subsystem offset");
+_Static_assert(offsetof(IMAGE_OPTIONAL_HEADER32, SizeOfStackReserve) ==
+                   PE_OPT_SIZE_OF_STACK_RESERVE_OFFSET,
+               "SizeOfStackReserve offset");
 _Static_assert(offsetof(IMAGE_OPTIONAL_HEADER32, SizeOfHeapReserve) ==
                    PE_OPT_SIZE_OF_HEAP_RESERVE_OFFSET,
                "SizeOfHeapReserve offset");
@@ -415,7 +419,9 @@ typedef struct
     uint32_t file_alignment;
     uint32_t size_of_image;
     uint32_t size_of_headers;
-    /* What the process heap reserves and commits at first; only an EXE's count. */
+    /* What a thread's stack and the process heap reserve, and the heap commits at first; only an
+     * EXE's count. */
+    uint32_t size_of_stack_reserve;
     uint32_t size_of_heap_reserve;
     uint32_t size_of_heap_commit;
     uint32_t number_of_rva_and_sizes;

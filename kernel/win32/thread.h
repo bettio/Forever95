@@ -39,12 +39,36 @@ _Static_assert(offsetof(Win32ThreadBlock, stack_low) == 8, "FS:[8] is the stack 
 _Static_assert(offsetof(Win32ThreadBlock, last_error) == 12, "FS:[12] is the last error");
 
 /*
- * kernel-abi.md requires at least 64 KiB, four byte aligned. This is the
- * figure ADR-007 picked. It is a reservation like any other, so it starts on
- * the 64 KiB allocation granularity, and it is committed whole, since nothing
- * grows it on demand: there is no guard page and no demand paging (ADR-054).
+ * The least a thread's stack reserves, whatever its program's header asks
+ * for; most ask for 1 MiB. Its pages are given from the top down as they are
+ * reached (thread_stack_reach), so what is never used costs addresses and no
+ * memory.
  */
 #define THREAD_STACK_SIZE (256U * 1024U)
+
+/* The most a header or a program may have, well inside the private arena. */
+#define THREAD_STACK_SIZE_MAX 0x10000000U
+
+/*
+ * What a thread has of its stack as it starts, beside the page to be touched
+ * next. Windows 95 commits as much as the header or CreateThread names, one
+ * page mostly (Q125STK); more than that is given here as it is reached.
+ */
+#define THREAD_STACK_FIRST VM_PAGE_SIZE
+
+/*
+ * Reserved on both sides of a stack and never given, as on Windows 95
+ * (Q125STK): running past either end is a fault, and no write into whatever
+ * lies there.
+ */
+#define THREAD_STACK_MARGIN 0x10000U
+
+/*
+ * The last two pages are given together when the stack first reaches the
+ * upper one, and the thread hears then that its stack ends, with what is left
+ * of them for its handler (Q125STK).
+ */
+#define THREAD_STACK_LAST (2U * VM_PAGE_SIZE)
 
 /*
  * The thread blocks of a process, one page each, at the very top of its
@@ -67,14 +91,23 @@ typedef enum
     ThreadNoMemory
 } thread_error_t;
 
+typedef enum
+{
+    /* No page to give there: the access is what it looks like. */
+    ThreadStackElsewhere,
+    ThreadStackGiven,
+    /* Given, and they are the stack's last. */
+    ThreadStackEnds
+} thread_stack_reach_t;
+
 /**
  * @brief Create a thread of a process, with everything it owns
  *
- * Takes a pool slot, maps the slot's kernel stack, reserves and commits a user
- * stack, and commits the first free thread block page, which is filled in
- * through its own address: the process's space must be the loaded one. The
- * first thread of a process is its primary one; any other is created the same
- * way and owns the same things.
+ * Takes a pool slot, maps the slot's kernel stack, reserves a user stack and
+ * gives its first pages, and commits the first free thread block page, which
+ * is filled in through its own address: the process's space must be the loaded
+ * one. The first thread of a process is its primary one; any other is created
+ * the same way and owns the same things.
  *
  * The stack takes the lowest free slot in the private arena, so the primary
  * thread is created after the program and its DLLs are placed, which leaves
@@ -89,6 +122,31 @@ typedef enum
  */
 thread_error_t thread_create(Win32Process *process, AddressSpace *space, uint32_t stack_size,
                              Thread **thread_out);
+
+/**
+ * @brief Give a thread's stack the pages down to one that has been reached
+ *
+ * Every page between it and those already there comes with it, and the thread
+ * block's stack limit follows. Windows 95 gives the next page alone, below
+ * what the header or CreateThread asked to have at the start (Q125STK); as
+ * that is not given at once here, any touch inside the stack counts.
+ *
+ * @param space The process's private arena, which need not be the loaded one
+ * @param address What was touched and is not there
+ */
+thread_stack_reach_t thread_stack_reach(Thread *thread, AddressSpace *space, uint32_t address);
+
+/**
+ * @brief The thread of a process whose stack holds an address, or NULL
+ */
+Thread *thread_of_stack(const Win32Process *process, uint32_t address);
+
+/**
+ * @brief Give a thread the whole of its stack, as a component has it, which grows none
+ *
+ * @return Whether there was memory for it
+ */
+bool thread_stack_fill(AddressSpace *space, Thread *thread);
 
 /**
  * @brief Give back everything a thread owns, then its slot

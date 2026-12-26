@@ -951,6 +951,19 @@ void process_queue(Win32Process *process);
 void process_queue_component(Win32Process *process, uint32_t entry);
 
 /**
+ * @brief What a thread of a program reserves for its stack
+ *
+ * @param asked What CreateThread was given; 0 for what the program's header asks for
+ * @return Bytes, a whole number of REGIONS_GRANULARITY
+ */
+uint32_t process_stack_size(const Win32Process *process, uint32_t asked);
+
+/**
+ * @brief Give a program a page of a stack of its that a call has to reach (user_access_ask)
+ */
+bool process_give_page(const VmSpace *space, uint32_t page);
+
+/**
  * @brief Give a process another thread, which starts at start(argument)
  *
  * The thread is new and not queued. The process's space is loaded.

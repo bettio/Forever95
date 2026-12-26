@@ -24,6 +24,7 @@
 #include "shared_objects.h"
 #include "trap_return.h"
 #include "tss.h"
+#include "user_access.h"
 #include "user_frame.h"
 #include "user_startup.h"
 #include "volume.h"
@@ -85,25 +86,101 @@ static Win32ThreadBlock *block_of(const Thread *thread)
     return (Win32ThreadBlock *) (uintptr_t) thread->tib;
 }
 
+/*
+ * The stack's pages from @p low up to those it has, and under them the one to
+ * be touched next, committed and open to nobody, as VirtualQuery shows it on
+ * Windows 95 (Q125STK). There is none under the last.
+ */
+static bool give_stack(AddressSpace *space, Thread *thread, uint32_t low)
+{
+    if (address_space_commit(space, low, thread->stack_low - low, PAGE_READWRITE,
+                             VmPageWritable | VmPageUser) != RegionsOk) {
+        return false;
+    }
+    thread->stack_low = low;
+
+    return low == thread->stack_base ||
+           address_space_commit(space, low - VM_PAGE_SIZE, VM_PAGE_SIZE, PAGE_NOACCESS,
+                                VmPageNoAccess | VmPageUser) == RegionsOk;
+}
+
 static bool reserve_stack(AddressSpace *space, uint32_t size, Thread *thread)
 {
     uint32_t base;
 
-    if (address_space_reserve(space, 0, size, RegionReservation, PAGE_READWRITE, &base) !=
-        RegionsOk) {
+    if (address_space_reserve(space, 0, size + 2U * THREAD_STACK_MARGIN, RegionReservation,
+                              PAGE_NOACCESS, &base) != RegionsOk) {
         return false;
     }
 
-    if (address_space_commit(space, base, size, PAGE_READWRITE, VmPageWritable | VmPageUser) !=
-        RegionsOk) {
-        address_space_release(space, base);
-        return false;
-    }
-
-    thread->stack_base = base;
+    thread->stack_base = base + THREAD_STACK_MARGIN;
     thread->stack_size = size;
+    thread->stack_low = thread->stack_base + size;
+    if (!give_stack(space, thread, thread->stack_low - THREAD_STACK_FIRST)) {
+        address_space_release(space, base);
+        thread->stack_base = 0;
+        return false;
+    }
 
     return true;
+}
+
+bool thread_stack_fill(AddressSpace *space, Thread *thread)
+{
+    return give_stack(space, thread, thread->stack_base);
+}
+
+/*
+ * What the thread block says of the stack's lower end: the page to be touched
+ * next, under those that are there, or the end once there is none (Q125STK).
+ */
+static uint32_t stack_limit(const Thread *thread)
+{
+    return thread->stack_low > thread->stack_base ? thread->stack_low - VM_PAGE_SIZE
+                                                  : thread->stack_base;
+}
+
+Thread *thread_of_stack(const Win32Process *process, uint32_t address)
+{
+    for (size_t i = 0; i < THREAD_POOL_SIZE; i++) {
+        Thread *thread = &thread_pool.threads[i];
+
+        if (thread->state != ThreadFree && thread->process == process && thread->stack_base != 0 &&
+            address - thread->stack_base < thread->stack_size) {
+            return thread;
+        }
+    }
+
+    return NULL;
+}
+
+/*
+ * A page that the program took away itself, or protected, lies above
+ * stack_low: what it did to its own stack stays as it is.
+ */
+thread_stack_reach_t thread_stack_reach(Thread *thread, AddressSpace *space, uint32_t address)
+{
+    uint32_t page = address & ~(VM_PAGE_SIZE - 1U);
+
+    if (thread == NULL || page < thread->stack_base || page >= thread->stack_low) {
+        return ThreadStackElsewhere;
+    }
+
+    bool ends = page < thread->stack_base + THREAD_STACK_LAST;
+    uint32_t limit_at = thread->tib + offsetof(Win32ThreadBlock, stack_low);
+    uint32_t before = stack_limit(thread);
+    uint32_t limit;
+
+    if (!give_stack(space, thread, ends ? thread->stack_base : page)) {
+        return ThreadStackElsewhere;
+    }
+    /* A program that runs on a stack of its own making has named that one in the block. */
+    if (user_copy_from(&space->vm, &limit, limit_at, sizeof(limit)) && limit == before) {
+        limit = stack_limit(thread);
+        (void) user_copy_to(&space->vm, limit_at, &limit, sizeof(limit));
+    }
+
+    return ends ? ThreadStackEnds : ThreadStackGiven;
 }
 
 /*
@@ -151,7 +228,7 @@ static void fill_block(Thread *thread)
 
     block->exception_list = 0xFFFFFFFFU;
     block->stack_high = thread->stack_base + thread->stack_size;
-    block->stack_low = thread->stack_base;
+    block->stack_low = stack_limit(thread);
     block->last_error = ERROR_SUCCESS;
 }
 
@@ -301,7 +378,7 @@ static void release_resources(AddressSpace *space, Thread *thread)
 
     if (thread->stack_base != 0) {
         if (!thread->condemned) {
-            address_space_release(space, thread->stack_base);
+            address_space_release(space, thread->stack_base - THREAD_STACK_MARGIN);
         }
         thread->stack_base = 0;
     }

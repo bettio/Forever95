@@ -46,6 +46,7 @@
 #include "system_dlls.h"
 #include "thread.h"
 #include "tss.h"
+#include "user_access.h"
 
 #ifdef CONFIG_VM86
 #include "run.h"
@@ -347,6 +348,7 @@ void kernel_init(uint32_t multiboot_magic, uint32_t multiboot_info_addr,
 
     idt_set_syscall_handler(syscall_dispatch);
     idt_set_user_fault_handler(process_fault);
+    user_access_ask(process_give_page);
 #ifdef CONFIG_VM86
     idt_set_v86_fault_handler(vm86_fault);
 #endif

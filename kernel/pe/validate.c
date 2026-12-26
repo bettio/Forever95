@@ -185,6 +185,8 @@ static pe_error_t read_optional_header(const uint8_t *file, uint32_t file_size,
     read_u32(file, file_size, base + PE_OPT_FILE_ALIGNMENT_OFFSET, &out->file_alignment);
     read_u32(file, file_size, base + PE_OPT_SIZE_OF_IMAGE_OFFSET, &out->size_of_image);
     read_u32(file, file_size, base + PE_OPT_SIZE_OF_HEADERS_OFFSET, &out->size_of_headers);
+    read_u32(file, file_size, base + PE_OPT_SIZE_OF_STACK_RESERVE_OFFSET,
+             &out->size_of_stack_reserve);
     read_u32(file, file_size, base + PE_OPT_SIZE_OF_HEAP_RESERVE_OFFSET,
              &out->size_of_heap_reserve);
     read_u32(file, file_size, base + PE_OPT_SIZE_OF_HEAP_COMMIT_OFFSET, &out->size_of_heap_commit);

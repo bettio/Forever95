@@ -4144,12 +4144,12 @@ forever95_add_w95t_test(Q59X87
 # and how each child ended, case 12's heap written over included, which ends
 # its child with 0xFFFFFFFF at the next allocation (ADR-099). GlobalFree hands
 # back the stack address and the freed handle it was given, so those two are
-# this kernel's own values: its stacks lie elsewhere, and a moveable handle is
+# this kernel's own values: its stacks lie 64 KB lower, and a moveable handle is
 # its slot's address plus 2 (ADR-100).
 forever95_add_w95t_test(Q17BAD
     "be481127bbee9107473e370292648eccf6ea274dfdc9f96958126d3b646b8936"
-    REPLACE "|name=gfree_stack|r=0x0063FE00|" "|name=gfree_stack|r=0x0055FE00|"
-            "|name=gfree_twice|r=0x0051004E|" "|name=gfree_twice|r=0x0056000E|"
+    REPLACE "|name=gfree_stack|r=0x0063FE00|" "|name=gfree_stack|r=0x0062FE00|"
+            "|name=gfree_twice|r=0x0051004E|" "|name=gfree_twice|r=0x0064000E|"
     LABELS process
     TIMEOUT 30
     ALSO_CPU 486)
@@ -5961,6 +5961,39 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP: fault"
             "FAIL_REASON:"
             "PANIC:")
+
+    # A thread's stack: as large as the header asks for, its pages given as they
+    # are reached (Q125STK).
+    forever95_build_pe_fixture(
+        NAME app_stack
+        SOURCE app_stack.c
+        DEF kernel32_stack.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_STACK_FIXTURE)
+
+    forever95_add_qemu_test(
+        NAME k32.stack
+        ALSO_CPU 486
+        APP "${FOREVER95_APP_STACK_FIXTURE}"
+        LABELS "win32;mm;thread"
+        EXPECT
+            "TEST_BEGIN: k32.stack"
+            "CHECK: stack_header PASS"
+            "CHECK: stack_reserved PASS"
+            "CHECK: stack_buffer PASS"
+            "CHECK: stack_deep PASS"
+            "CHECK: stack_threads PASS"
+            "CHECK: stack_other PASS"
+            "CHECK: stack_ends PASS"
+            "CHECK: space_destroyed PASS"
+            "CHECK: objects_released PASS"
+            "TEST_RESULT: PASS"
+        ALLOW_FAULTS "error=00000006" "error=00000006"
+        REJECT
+            "APP: fault"
+            "FAIL_REASON:"
+            "PANIC:"
+            "PROCESS_EXIT:")
 
     # C1: one named mapping, two processes, each seeing the other's words.
     forever95_build_pe_fixture(
@@ -13404,9 +13437,9 @@ if(FOREVER95_GUI)
         REPLACE "after=other" "after=null" "|l=tid" "|l=0" "0x000001B4" "0x00002005"
                 "0x000001BC" "0x00002019" "0x000001C4" "0x0000201D" "0x000001CC" "0x00002021"
                 "0x000001D4" "0x00002025" "0x000001EC" "0x00002031"
-                "w=0x0063FC04|l=0x0063FC08" "w=0x0055FD24|l=0x0055FD28"
-                "w=0x0063F790|l=0x0063F794" "w=0x0055FCDC|l=0x0055FCE0"
-                "w=0x0063F78C|l=0x0063F790" "w=0x0055FCDC|l=0x0055FCE0"
+                "w=0x0063FC04|l=0x0063FC08" "w=0x0062FD24|l=0x0062FD28"
+                "w=0x0063F790|l=0x0063F794" "w=0x0062FCDC|l=0x0062FCE0"
+                "w=0x0063F78C|l=0x0063F790" "w=0x0062FCDC|l=0x0062FCE0"
                 "caption_r|S|INITMENU|a|w=0x00000080" "caption_r|S|INITMENU|a|w=0x00002009"
                 "w=0x00000084|l=0xFFFF0000" "w=0x0000200D|l=0xFFFF0000"
                 "keys_a|S|INITMENU|a|w=0x00000080" "keys_a|S|INITMENU|a|w=0x00002011"
@@ -13449,9 +13482,9 @@ if(FOREVER95_GUI)
                 "|w=0x00000080|l=0x00000000" "|w=0x00002019|l=0x00000000"
                 "|l=0x00000080" "|l=0x00002019" "|w=0x00000084" "|w=0x0000201D"
                 "|l=0x00000084" "|l=0x0000201D" "|l=0x00000088" "|l=0x0000037E"
-                "w=0x00000025|l=0x0063F7D0" "w=0x00000025|l=0x0055FCE0"
-                "w=0x00000027|l=0x0063F74C" "w=0x00000027|l=0x0055FCE0"
-                "w=0x00000025|l=0x0063F74C" "w=0x00000025|l=0x0055FCE0"
+                "w=0x00000025|l=0x0063F7D0" "w=0x00000025|l=0x0062FCE0"
+                "w=0x00000027|l=0x0063F74C" "w=0x00000027|l=0x0062FCE0"
+                "w=0x00000025|l=0x0063F74C" "w=0x00000025|l=0x0062FCE0"
                 "sys_max|S|NCPAINT|a|rgn=set" "sys_max|S|NCPAINT|a|w=1"
                 "max_dump|S|NCPAINT|a|rgn=set" "max_dump|S|NCPAINT|a|w=1"
         SKIP ${q27kmenu_px_skip}
@@ -13485,7 +13518,7 @@ if(FOREVER95_GUI)
                 "|l=tid" "|l=0"
                 "|up=0|rsv=4" "|up=0" "|up=1|rsv=4" "|up=1"
                 "SETFONT|a|w=0x0000010C" "SETFONT|a|w=0x00000110"
-                "|l=0x0063FA0E" "|l=0x0055FCD0"
+                "|l=0x0063FA0E" "|l=0x0062FCD0"
                 "alive=2178901468" "alive=1"
                 "INITDIALOG|b|w=0x000003E0" "INITDIALOG|b|w=0x000002AA"
                 "INITDIALOG|other|w=0x000003F0" "INITDIALOG|other|w=0x000002BA"
@@ -14675,14 +14708,14 @@ if(FOREVER95_GUI)
     # whole, each case in a child of its own (ADR-263, ADR-265): RaiseException's
     # record and CONTEXT, the dispatch's order, flags and answers, RtlUnwind,
     # the frames refused, the faults, the base frame and the top-level filter.
-    # The faults are each child's own: four page faults (two of them stacks
-    # run out by a refused frame raised over and over, roles 11 and 23), a
-    # division by zero, INT 3 and UD2, and two filters that end their
-    # children. Stack addresses and the registers RtlUnwind leaves are masked.
+    # The faults are each child's own: six page faults (four of them of stacks
+    # run out by a refused frame raised over and over, roles 11 and 23: one as
+    # each reaches its last pages and one past them), a division by zero, INT 3
+    # and UD2, and two filters that end their children. Stack addresses and the registers RtlUnwind leaves are masked.
     forever95_add_w95t_test(Q100SEH
         "c5c81d7ff6e102830e9646349216507d114387e0c9b2b3716435ee5e7a517975"
         TIMEOUT 60
-        FAULTS "vector=0E" "vector=0E" "vector=0E" "vector=0E" "vector=00" "error=0000001A"
+        FAULTS "vector=0E" "vector=0E" "vector=0E" "vector=0E" "vector=0E" "vector=0E" "vector=00" "error=0000001A"
                "vector=06" "raised code=E0001060" "raised code=E0001060"
         MASK "\\|esi=0x[0-9A-F]+\\|edi=[^|]+" "|esi=S|edi=D"
              "\\|ebp=0x[0-9A-F]+" "|ebp=B"
@@ -16760,7 +16793,7 @@ if(FOREVER95_GUI)
         "55aba64601788088aa6506b6b110fc0b404fd54586aa238ccfcf31cebfc47777"
         UNINDEX
         REPLACE "|after=other|" "|after=null|" "|l=tid" "|l=0"
-                "|l=0x0063FC40" "|l=0x0055FD60"
+                "|l=0x0063FC40" "|l=0x0062FD60"
         SKIP ${q38lbox_skip}
         TIMEOUT 120
         ALSO_CPU 486)

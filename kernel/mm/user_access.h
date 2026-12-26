@@ -40,6 +40,23 @@ typedef enum
 } user_access_result_t;
 
 /**
+ * @brief Whoever can give a program a page that it has not touched yet
+ *
+ * @param page The page's first address
+ * @return Whether the page is there now
+ */
+typedef bool (*user_access_page_fn)(const VmSpace *space, uint32_t page);
+
+/**
+ * @brief Name who is asked for a page that is not there, before a range that has it is refused
+ *
+ * A thread's stack gets its pages as they are reached, by its program or by
+ * the kernel on its behalf: a call may be given a buffer in one that the
+ * program never touched. NULL, as it is at first, asks nobody.
+ */
+void user_access_ask(user_access_page_fn ask);
+
+/**
  * @brief Whether a program may read every byte of a range
  *
  * Refused when the range wraps around, starts below VM_USER_BASE or reaches

@@ -11,6 +11,26 @@
 
 #define PAGE_MASK (~(VM_PAGE_SIZE - 1))
 
+static user_access_page_fn page_asked;
+
+void user_access_ask(user_access_page_fn ask)
+{
+    page_asked = ask;
+}
+
+static bool page_flags(const VmSpace *space, uint32_t page, uint32_t *flags_out)
+{
+    bool mapped = vm_lookup(space, page, NULL, flags_out);
+
+    /* A page that is kept but open to nobody may be a stack's next one. */
+    if ((!mapped || (*flags_out & VmPagePresent) == 0) && page_asked != NULL &&
+        page_asked(space, page)) {
+        mapped = vm_lookup(space, page, NULL, flags_out);
+    }
+
+    return mapped;
+}
+
 static bool range_accessible(const VmSpace *space, uint32_t address, uint32_t size,
                              uint32_t required)
 {
@@ -26,7 +46,7 @@ static bool range_accessible(const VmSpace *space, uint32_t address, uint32_t si
 
     for (uint32_t page = address & PAGE_MASK;; page += VM_PAGE_SIZE) {
         uint32_t flags;
-        if (!vm_lookup(space, page, NULL, &flags) || (flags & required) != required) {
+        if (!page_flags(space, page, &flags) || (flags & required) != required) {
             return false;
         }
 

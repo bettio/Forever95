@@ -16,9 +16,6 @@
 #include "tls.h"
 #include "waitable.h"
 
-/* The largest stack a program may ask for, well inside the private arena. */
-#define MAXIMUM_STACK_SIZE 0x10000000U
-
 /*
  * Windows 95 starts a program's own threads with the x87 at 53-bit precision,
  * though the program's first thread and its DLLs' attach start at 64
@@ -40,7 +37,7 @@
 DWORD WINAPI k32_CreateThread(void *lpThreadAttributes, DWORD dwStackSize, DWORD lpStartAddress,
                               void *lpParameter, DWORD dwCreationFlags, DWORD *lpThreadId)
 {
-    if ((dwCreationFlags & ~CREATE_SUSPENDED) != 0 || dwStackSize > MAXIMUM_STACK_SIZE) {
+    if ((dwCreationFlags & ~CREATE_SUSPENDED) != 0 || dwStackSize > THREAD_STACK_SIZE_MAX) {
         thread_set_last_error(ERROR_INVALID_PARAMETER);
         return 0;
     }
@@ -51,14 +48,11 @@ DWORD WINAPI k32_CreateThread(void *lpThreadAttributes, DWORD dwStackSize, DWORD
     }
 
     Win32Process *process = process_current();
-    uint32_t stack_size =
-        dwStackSize == 0 ? THREAD_STACK_SIZE
-                         : (dwStackSize + REGIONS_GRANULARITY - 1) & ~(REGIONS_GRANULARITY - 1);
     Thread *thread;
 
     thread_reclaim_ended(process, process_address_space());
 
-    if (process_create_thread(process, stack_size, lpStartAddress,
+    if (process_create_thread(process, process_stack_size(process, dwStackSize), lpStartAddress,
                               (uint32_t) (uintptr_t) lpParameter, &thread) != ThreadOk) {
         thread_set_last_error(ERROR_NOT_ENOUGH_MEMORY);
         return 0;

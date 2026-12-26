@@ -200,6 +200,8 @@ typedef struct Thread
     TrapFrame *frame;
     uint32_t stack_base;
     uint32_t stack_size;
+    /* The lowest page of it given so far: from here up it is all there. */
+    uint32_t stack_low;
     uint32_t tib;
     ThreadUserCall user_calls[THREAD_USER_CALL_DEPTH];
     uint32_t user_call_depth;

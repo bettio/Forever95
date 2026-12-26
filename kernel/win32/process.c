@@ -844,7 +844,7 @@ bool process_ctrl_event(const Console *console, uint32_t event, uint32_t pid)
             (event == PROCESS_CTRL_CLOSE_EVENT && process->ctrl_handler_count == 0)) {
             continue;
         }
-        if (process_create_thread(process, THREAD_STACK_SIZE,
+        if (process_create_thread(process, process_stack_size(process, 0),
                                   k32_image_user_code_address(USER_STARTUP_CTRL), event,
                                   &thread) == ThreadOk) {
             scheduler_add(thread);
@@ -1183,10 +1183,57 @@ static void flush_output(void)
     handle_table_flush_output(&current()->handles);
 }
 
+/*
+ * Every thread reserves what the program's header asks for, and one created
+ * with a larger size takes that instead (Q125STK). A header that asks for less
+ * than the least gets the least.
+ */
+uint32_t process_stack_size(const Win32Process *process, uint32_t asked)
+{
+    uint32_t size = process->image.headers.size_of_stack_reserve;
+
+    if (asked > size) {
+        size = asked;
+    }
+    if (size < THREAD_STACK_SIZE) {
+        return THREAD_STACK_SIZE;
+    }
+    if (size > THREAD_STACK_SIZE_MAX) {
+        return THREAD_STACK_SIZE_MAX;
+    }
+
+    return (size + REGIONS_GRANULARITY - 1U) & ~(REGIONS_GRANULARITY - 1U);
+}
+
+/* Which process has a space: the current one but for a copy into another's. */
+static Win32Process *process_of_space(const VmSpace *space)
+{
+    Win32Process *loaded = execution_context_loaded();
+
+    if (loaded != NULL && &loaded->space.vm == space) {
+        return loaded;
+    }
+    for (uint32_t slot = 0; slot < PROCESS_POOL_SIZE; slot++) {
+        if (processes[slot] != NULL && &processes[slot]->space.vm == space) {
+            return processes[slot];
+        }
+    }
+
+    return NULL;
+}
+
+bool process_give_page(const VmSpace *space, uint32_t page)
+{
+    Win32Process *process = process_of_space(space);
+
+    return process != NULL && thread_stack_reach(thread_of_stack(process, page), &process->space,
+                                                 page) != ThreadStackElsewhere;
+}
+
 static thread_error_t create_primary(Win32Process *process, bool make_current)
 {
     thread_error_t error =
-        thread_create(process, &process->space, THREAD_STACK_SIZE, &process->primary);
+        thread_create(process, &process->space, process_stack_size(process, 0), &process->primary);
 
     if (error == ThreadOk) {
         if (make_current) {
@@ -1216,6 +1263,11 @@ thread_error_t process_create_component_thread(Win32Process *process, uint32_t s
 {
     thread_error_t error = thread_create(process, &process->space, stack_size, &process->primary);
 
+    if (error == ThreadOk && !thread_stack_fill(&process->space, process->primary)) {
+        thread_destroy(&process->space, process->primary);
+        process->primary = NULL;
+        error = ThreadNoMemory;
+    }
     if (error == ThreadOk) {
         set_state(process, ProcessSlotReady);
     }
@@ -1931,6 +1983,7 @@ __attribute__((noreturn)) void process_finish(void)
  */
 #define STATUS_ACCESS_VIOLATION 0xC0000005U
 #define STATUS_ILLEGAL_INSTRUCTION 0xC000001DU
+#define STATUS_STACK_OVERFLOW 0xC00000FDU
 #define STATUS_INTEGER_DIVIDE_BY_ZERO 0xC0000094U
 #define STATUS_PRIVILEGED_INSTRUCTION 0xC0000096U
 
@@ -1990,6 +2043,20 @@ static uint32_t breakpoint_length(const TrapFrame *frame)
     }
 
     return 0;
+}
+
+/* A page fault's error code says that the page was there, but not open to the access. */
+#define PAGE_FAULT_PRESENT 0x01U
+
+/* A stack grows by its own thread's touch; another thread's is a fault (Q125STK). */
+static thread_stack_reach_t reach_stack(const TrapFrame *frame, uint32_t cr2)
+{
+    if (frame->vector != VECTOR_PAGE_FAULT || (frame->error_code & PAGE_FAULT_PRESENT) != 0 ||
+        !current()->running || current()->component != NULL) {
+        return ThreadStackElsewhere;
+    }
+
+    return thread_stack_reach(thread_current(), &current()->space, cr2);
 }
 
 static uint32_t exception_code(const TrapFrame *frame)
@@ -2063,8 +2130,15 @@ void process_fault(TrapFrame *frame, uint32_t cr2)
     }
 #endif
 
+    /* A stack's next page, given at the first touch: nothing the program hears of. */
+    thread_stack_reach_t reached = reach_stack(frame, cr2);
+
+    if (reached == ThreadStackGiven) {
+        return;
+    }
+
     Thread *thread = thread_current();
-    uint32_t code = exception_code(frame);
+    uint32_t code = reached == ThreadStackEnds ? STATUS_STACK_OVERFLOW : exception_code(frame);
     uint32_t eip = frame->eip;
     bool flat = TRAP_FRAME_SELECTOR(frame->cs) == GDT_SELECTOR_USER_CODE &&
                 TRAP_FRAME_SELECTOR(frame->user_ss) == GDT_SELECTOR_USER_DATA;

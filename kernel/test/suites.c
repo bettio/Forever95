@@ -196,6 +196,7 @@
 #define K32_EVENTS_SUITE "k32.events"
 #define K32_TOOLHELP_SUITE "k32.toolhelp"
 #define K32_MAPPING_SUITE "k32.mapping"
+#define K32_STACK_SUITE "k32.stack"
 #define K32_ATOMS_SUITE "k32.atoms"
 #define K32_ORDINALS_SUITE "k32.ordinals"
 #define K32_THUNKS_SUITE "k32.thunks"
@@ -2551,6 +2552,28 @@ static uint32_t live_ring0_stack(void)
 static uint32_t second_thread_tid;
 static KernelStack second_thread_kernel_stack;
 
+/* A new thread's stack is all reserved, and has its first page, the next to be touched and no
+ * other. */
+static bool is_new_stack(const Thread *thread)
+{
+    uint32_t top = thread->stack_base + thread->stack_size;
+    PhysRange first = {top - THREAD_STACK_FIRST, THREAD_STACK_FIRST};
+    PhysRange next = {first.base - VM_PAGE_SIZE, VM_PAGE_SIZE};
+    PhysRange below = {next.base - VM_PAGE_SIZE, VM_PAGE_SIZE};
+    uint32_t flags;
+    const Region *region = regions_lookup(process_memory(), thread->stack_base);
+
+    return thread->stack_size == THREAD_STACK_SIZE &&
+           thread->stack_base % REGIONS_GRANULARITY == 0 && region != NULL &&
+           region->range.base == thread->stack_base - THREAD_STACK_MARGIN &&
+           region->range.size == thread->stack_size + 2U * THREAD_STACK_MARGIN &&
+           thread->stack_low == first.base && regions_is_committed(process_memory(), first) &&
+           vm_lookup(process_space(), first.base, NULL, &flags) && (flags & VmPagePresent) != 0 &&
+           regions_is_committed(process_memory(), next) &&
+           vm_lookup(process_space(), next.base, NULL, &flags) && (flags & VmPagePresent) == 0 &&
+           !regions_is_committed(process_memory(), below);
+}
+
 /*
  * A second thread of the same process owns its own copy of everything the
  * first one does: the next kernel stack slot, the next thread block page, and
@@ -2590,18 +2613,17 @@ static void run_second_thread_checks(const Thread *primary)
                         vm_lookup(process_space(), thread->tib, NULL, &flags) &&
                         flags == (VmPagePresent | VmPageWritable | VmPageUser));
     qemu_test_check("thread_second_stack",
-                    stack.size == THREAD_STACK_SIZE &&
-                        regions_is_committed(process_memory(), stack) &&
+                    is_new_stack(thread) &&
                         (stack.base >= primary->stack_base + primary->stack_size ||
                          stack.base + stack.size <= primary->stack_base));
 
     /* Its block describes its own stack, and the first thread's is untouched. */
     const Win32ThreadBlock *second = (const Win32ThreadBlock *) (uintptr_t) thread->tib;
-    qemu_test_check("thread_second_tib", second->exception_list == 0xFFFFFFFFU &&
-                                             second->stack_high == stack.base + stack.size &&
-                                             second->stack_low == stack.base &&
-                                             second->last_error == ERROR_SUCCESS &&
-                                             read_thread_field(4) != second->stack_high);
+    qemu_test_check(
+        "thread_second_tib",
+        second->exception_list == 0xFFFFFFFFU && second->stack_high == stack.base + stack.size &&
+            second->stack_low == thread->stack_low - VM_PAGE_SIZE &&
+            second->last_error == ERROR_SUCCESS && read_thread_field(4) != second->stack_high);
 
     second_thread_tid = thread->tid;
     second_thread_kernel_stack = thread->kernel_stack;
@@ -2619,10 +2641,7 @@ static void run_thread_checks(const SuiteContext *context)
 
     PhysRange stack = {thread->stack_base, thread->stack_size};
     write_debug_range("app_stack", stack);
-    qemu_test_check("app_stack", stack.size == THREAD_STACK_SIZE &&
-                                     (stack.base % REGIONS_GRANULARITY) == 0 &&
-                                     regions_lookup(process_memory(), stack.base) != NULL &&
-                                     regions_is_committed(process_memory(), stack));
+    qemu_test_check("app_stack", is_new_stack(thread));
 
     serial_write("DEBUG: thread_tid=");
     serial_write_dec(thread->tid);
@@ -2647,8 +2666,9 @@ static void run_thread_checks(const SuiteContext *context)
     qemu_test_check("tib_in_arena", is_block_in_arena(thread));
     qemu_test_check("tss_esp0_current", live_ring0_stack() == thread->kernel_stack.top);
     qemu_test_check("seh_chain_head", read_thread_field(0) == 0xFFFFFFFFU);
-    qemu_test_check("thread_stack_bounds", read_thread_field(4) == stack.base + stack.size &&
-                                               read_thread_field(8) == stack.base);
+    qemu_test_check("thread_stack_bounds",
+                    read_thread_field(4) == stack.base + stack.size &&
+                        read_thread_field(8) == thread->stack_low - VM_PAGE_SIZE);
     qemu_test_check("thread_last_error", read_thread_field(12) == ERROR_SUCCESS);
 
     /* The kernel's own writes have to land in the block FS reaches. */
@@ -7071,6 +7091,18 @@ static void run_toolhelp_checks(const SuiteContext *context)
 
     run_self_checking_application(context, toolhelp_checks,
                                   sizeof(toolhelp_checks) / sizeof(toolhelp_checks[0]));
+}
+
+static void run_stack_checks(const SuiteContext *context)
+{
+    static const AppCheck checks[] = {
+        {"stack_header", APP_STACK_HEADER},   {"stack_reserved", APP_STACK_RESERVED},
+        {"stack_buffer", APP_STACK_BUFFER},   {"stack_deep", APP_STACK_DEEP},
+        {"stack_threads", APP_STACK_THREADS}, {"stack_other", APP_STACK_OTHER},
+        {"stack_ends", APP_STACK_ENDS},
+    };
+
+    run_self_checking_application(context, checks, sizeof(checks) / sizeof(checks[0]));
 }
 
 static void run_mapping_checks(const SuiteContext *context)
@@ -16542,6 +16574,8 @@ void suites_run(const char *name, const SuiteContext *context)
         run_toolhelp_checks(context);
     } else if (strcmp(name, K32_MAPPING_SUITE) == 0) {
         run_mapping_checks(context);
+    } else if (strcmp(name, K32_STACK_SUITE) == 0) {
+        run_stack_checks(context);
     } else if (strcmp(name, K32_ATOMS_SUITE) == 0) {
         run_atoms_checks(context);
     } else if (strcmp(name, K32_ORDINALS_SUITE) == 0) {

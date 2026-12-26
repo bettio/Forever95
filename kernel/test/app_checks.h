@@ -3052,6 +3052,15 @@
 #define APP_MAPPING_OFFSETS 0x0040
 #define APP_MAPPING_LARGE 0x0080
 
+/* k32.stack, one bit per check its program makes of its threads' stacks (Q125STK). */
+#define APP_STACK_HEADER 0x0001
+#define APP_STACK_RESERVED 0x0002
+#define APP_STACK_BUFFER 0x0004
+#define APP_STACK_DEEP 0x0008
+#define APP_STACK_THREADS 0x0010
+#define APP_STACK_OTHER 0x0020
+#define APP_STACK_ENDS 0x0040
+
 /* k32.mapping_file, one bit per check the program mapping files on C: makes (ADR-201). */
 #define APP_MAPFILE_FILL 0x0001
 #define APP_MAPFILE_SIZES 0x0002
