@@ -20,3 +20,6 @@ RedrawWindow@16
 ScrollWindowEx@32
 ScrollWindow@20
 GetWindowRect@8
+PeekMessageA@20
+DispatchMessageA@4
+ValidateRect@8

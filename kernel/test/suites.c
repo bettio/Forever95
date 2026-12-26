@@ -12764,6 +12764,7 @@ static const StatusCheck gui_update_checks[] = {
     {"update_stack_balance", APP_GUI_UPDATE_STACK_BALANCE},
     {"update_children", APP_GUI_UPDATE_CHILDREN},
     {"update_covered", APP_GUI_UPDATE_COVERED},
+    {"update_validated", APP_GUI_UPDATE_VALIDATED},
 };
 
 #define GUI_UPDATE_CHECKS_LEN (sizeof(gui_update_checks) / sizeof(gui_update_checks[0]))

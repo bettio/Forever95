@@ -195,6 +195,26 @@ static GuiQueue *caller_queue(const GuiCall *call, bool create)
     return queue_of(call->context.pid, call->context.tid, create);
 }
 
+void user32_paint_begun(const GuiCall *call, uint32_t hwnd)
+{
+    GuiQueue *queue = caller_queue(call, false);
+
+    if (queue != NULL && queue->paint_taken == hwnd) {
+        queue->paint_taken = 0;
+    }
+}
+
+/* The window whose WM_PAINT the thread took and did not paint: what is drawn for it. */
+static void finish_paint(const GuiCall *call, GuiQueue *queue)
+{
+    uint32_t unpainted = queue->paint_taken;
+
+    if (unpainted != 0) {
+        queue->paint_taken = 0;
+        user32_paint_for(call, unpainted);
+    }
+}
+
 GuiCaret *user32_thread_caret(uint32_t pid, uint32_t tid, bool create, uint32_t *slot_out)
 {
     GuiQueue *queue = queue_of(pid, tid, create);
@@ -1216,12 +1236,14 @@ bool user32_take_paint(const GuiCall *call, MSG *message_out)
     if (queue == NULL) {
         return false;
     }
+    finish_paint(call, queue);
 
     gui_lock();
     taken = gui_queue_take(queue, &user32_desktop()->windows, &paints, scheduler_ticks(),
                            message_time(), message_out);
     gui_unlock();
     if (taken) {
+        queue->paint_taken = message_out->hwnd;
         message_out->pt = pointer_now();
         user32_hook_message(call, message_out, true);
     }
@@ -1315,6 +1337,7 @@ static bool look(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, bool r
         user32_route_input();
         user32_switch_settle(call);
 
+        finish_paint(call, queue);
         if (deliver_send(call, queue) || do_handed(call, queue) || deliver_notice(call, queue)) {
             continue;
         }
@@ -1355,6 +1378,9 @@ static bool look(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, bool r
 
         if (taken && remove) {
             user32_dde_carry_take(call, out);
+        }
+        if (taken && remove && out->message == WM_PAINT) {
+            queue->paint_taken = out->hwnd;
         }
         if (taken &&
             (out->message == WM_QUIT || out->message == WM_PAINT || out->message == WM_TIMER)) {

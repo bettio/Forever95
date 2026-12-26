@@ -92,6 +92,8 @@ typedef struct GuiQueue
     uint32_t notice_count;
     /* Notices refused because their row was full and no longer one was lent. */
     uint32_t notices_dropped;
+    /* The window whose WM_PAINT was taken last, until it calls BeginPaint; 0 for none. */
+    uint32_t paint_taken;
     /* Another thread's call wants something of some of the thread's windows (GuiHanded). */
     bool handed_waits;
     /* Where the pointer was and when, for the last message the thread retrieved. */

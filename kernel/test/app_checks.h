@@ -1771,6 +1771,7 @@
 #define APP_GUI_UPDATE_STACK_BALANCE 0x0080
 #define APP_GUI_UPDATE_CHILDREN 0x0100
 #define APP_GUI_UPDATE_COVERED 0x0200
+#define APP_GUI_UPDATE_VALIDATED 0x0400
 
 /* gui.gamegdi, one bit per check the games' drawing program makes (G1). */
 #define APP_GUI_GAMEGDI_INFORMATION 0x0001

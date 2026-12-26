@@ -1314,6 +1314,51 @@ static void tell_children_frames(const GuiCall *call, uint32_t hwnd)
     }
 }
 
+/* The frame a window of the caller's owes, drawn; the window, or NULL when it went by it. */
+static GuiWindow *send_owed_frame(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL || (!window->frame_whole && !window->frame_dirty)) {
+        return window;
+    }
+
+    uint32_t region = window->frame_whole ? 1 : user32_frame_region(window);
+
+    window->frame_whole = false;
+    window->frame_dirty = false;
+    window->frame_area = (RECT) {0, 0, 0, 0};
+    user32_send(call, hwnd, WM_NCPAINT, region, 0, NULL);
+    user32_frame_region_done(region);
+
+    return user32_window(hwnd);
+}
+
+/*
+ * A window that took its WM_PAINT and called no BeginPaint has its frame and
+ * its background drawn for it, once: what it owes of its client goes on asking
+ * for a paint, but its frame does not (Q123FRM). Windows 95 has done so by the
+ * time the program looks for another message; when before that was not seen.
+ */
+void user32_paint_for(const GuiCall *call, uint32_t hwnd)
+{
+    GuiWindow *window = user32_window(hwnd);
+
+    if (window == NULL || window->owner_tid != call->context.tid ||
+        !gui_window_drawn(&user32_desktop()->windows, window)) {
+        return;
+    }
+    window = send_owed_frame(call, hwnd);
+    if (window != NULL && window->update_erase) {
+        (void) user32_erase(call, hwnd);
+        /* Once, whatever it answered (PROVISIONAL): it is not asked at every look. */
+        window = user32_window(hwnd);
+        if (window != NULL) {
+            window->update_erase = false;
+        }
+    }
+}
+
 /*
  * fErase says the background still needs erasing: 0 when WM_ERASEBKGND was
  * sent and answered that it erased, and when nothing asked for an erase at
@@ -1334,16 +1379,9 @@ uint32_t user32_begin_paint(const GuiCall *call, uint32_t hwnd, PAINTSTRUCT *pai
      */
     bool own = window->owner_tid == call->context.tid;
 
-    if (own && (window->frame_whole || window->frame_dirty)) {
-        uint32_t region = window->frame_whole ? 1 : user32_frame_region(window);
-
-        window->frame_whole = false;
-        window->frame_dirty = false;
-        window->frame_area = (RECT) {0, 0, 0, 0};
-        user32_send(call, hwnd, WM_NCPAINT, region, 0, NULL);
-        user32_frame_region_done(region);
-
-        window = user32_window(hwnd);
+    if (own) {
+        user32_paint_begun(call, hwnd);
+        window = send_owed_frame(call, hwnd);
         if (window == NULL) {
             return 0;
         }

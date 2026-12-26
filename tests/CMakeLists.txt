@@ -19625,6 +19625,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: update_scroll PASS"
             "CHECK: update_children PASS"
             "CHECK: update_covered PASS"
+            "CHECK: update_validated PASS"
             "CHECK: update_stack_balance PASS"
             "CHECK: gui_released PASS"
             "TEST_RESULT: PASS"

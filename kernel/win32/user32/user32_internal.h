@@ -1412,6 +1412,12 @@ void user32_minimize_window(const GuiCall *call, uint32_t hwnd);
 /** @brief The screen's size changed as ChangeDisplaySettingsA changes it; DISP_CHANGE_ answer */
 LONG user32_change_screen(uint32_t width, uint32_t height);
 
+/* What a window owes whose WM_PAINT was taken and answered without BeginPaint, drawn for it. */
+void user32_paint_for(const GuiCall *call, uint32_t hwnd);
+
+/* BeginPaint is called for the window whose WM_PAINT the caller took. */
+void user32_paint_begun(const GuiCall *call, uint32_t hwnd);
+
 /* What an exclusive DirectDraw program's screen hears of the window system (exclusive.c). */
 void user32_exclusive_activated(uint32_t hwnd);
 void user32_exclusive_deactivated(uint32_t tid);

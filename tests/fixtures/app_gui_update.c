@@ -14,7 +14,7 @@
  * whose DC's clip box is complex and whose drawing and erasing land only on
  * what was owed; RedrawWindow with a region; the region ScrollWindowEx
  * fills; the children ScrollWindow takes along with the whole client; and what
- * a window first shown under another owes.
+ * a window first shown under another owes, or one that validates itself alone.
  * One bit per rule that held, with the app_checks signature (ADR-029).
  */
 
@@ -71,6 +71,9 @@ typedef struct
 #define COLOR_WINDOW 5
 #define CS_SAVEBITS 0x0800U
 #define WM_PAINT 0x000FU
+#define WM_NCPAINT 0x0085U
+#define PM_REMOVE 1U
+#define WS_EX_CLIENTEDGE 0x00000200UL
 #define NULLREGION 1
 #define SIMPLEREGION 2
 #define COMPLEXREGION 3
@@ -80,6 +83,22 @@ typedef struct
 #define WHITE 0x00FFFFFFUL
 #define GRAY 0x00808080UL
 
+typedef struct
+{
+    void *hwnd;
+    unsigned int message;
+    unsigned int wParam;
+    long lParam;
+    unsigned long time;
+    long x;
+    long y;
+} MSG;
+
+__declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd, unsigned int wMsgFilterMin,
+                                                 unsigned int wMsgFilterMax,
+                                                 unsigned int wRemoveMsg);
+__declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
+__declspec(dllimport) int __stdcall ValidateRect(void *hWnd, const RECT *lpRect);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) unsigned short __stdcall RegisterClassA(const WNDCLASSA *lpWndClass);
 __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
@@ -398,6 +417,56 @@ static unsigned long check_covered(void)
     return over != 0 && under != 0 && !shown && asked && bare && kept ? APP_GUI_UPDATE_COVERED : 0;
 }
 
+static int frames_drawn;
+static int paints_asked;
+
+/* It says that it is painted, and never calls BeginPaint. */
+static long __stdcall validating_proc(void *hwnd, unsigned int message, unsigned int wparam,
+                                      long lparam)
+{
+    if (message == WM_PAINT) {
+        paints_asked++;
+        ValidateRect(hwnd, 0);
+        return 0;
+    }
+    if (message == WM_NCPAINT) {
+        frames_drawn++;
+    }
+
+    return DefWindowProcA(hwnd, message, wparam, lparam);
+}
+
+/*
+ * A child with a frame that only validates itself: its frame is drawn for it,
+ * once, and asks for no paint again, so that the queue comes to its end
+ * (Q123FRM, v par).
+ */
+static unsigned long check_validated(void)
+{
+    MSG message;
+    void *child;
+    int taken = 0;
+
+    CALL(child = CreateWindowExA(WS_EX_CLIENTEDGE, "F95_VALIDATE", "", WS_CHILD | WS_VISIBLE, 20,
+                                 20, 80, 60, window, 0, GetModuleHandleA(0), 0));
+    while (taken++ < 40 && PeekMessageA(&message, 0, 0, 0, PM_REMOVE)) {
+        DispatchMessageA(&message);
+    }
+    frames_drawn = 0;
+    paints_asked = 0;
+    taken = 0;
+    CALL(InvalidateRect(window, 0, 1));
+    while (taken < 40 && PeekMessageA(&message, 0, 0, 0, PM_REMOVE)) {
+        taken++;
+        DispatchMessageA(&message);
+    }
+    CALL(DestroyWindow(child));
+
+    return child != 0 && taken < 40 && paints_asked == 1 && frames_drawn == 1
+               ? APP_GUI_UPDATE_VALIDATED
+               : 0;
+}
+
 void mainCRTStartup(void)
 {
     WNDCLASSA window_class;
@@ -418,6 +487,10 @@ void mainCRTStartup(void)
     window_class.style = CS_SAVEBITS;
     window_class.lpszClassName = "F95_KEEPS";
     CALL(RegisterClassA(&window_class));
+    window_class.style = 0;
+    window_class.lpfnWndProc = (void *) validating_proc;
+    window_class.lpszClassName = "F95_VALIDATE";
+    CALL(RegisterClassA(&window_class));
     CALL(window = CreateWindowExA(0, "F95_UPDATE", "update", WS_OVERLAPPEDWINDOW, 40, 40, 300,
                                   200, 0, 0, GetModuleHandleA(0), 0));
     CALL(scratch = CreateRectRgn(0, 0, 0, 0));
@@ -431,6 +504,7 @@ void mainCRTStartup(void)
         bits |= check_scroll();
         bits |= check_children();
         bits |= check_covered();
+        bits |= check_validated();
         CALL(DestroyWindow(window));
         CALL(DeleteObject(scratch));
     }
