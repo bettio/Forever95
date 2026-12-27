@@ -10,7 +10,7 @@
 
 /*
  * Handles that do not look like small integers: Windows 95 gave ids such as
- * 0x00020220 and conversations such as 0x00050180 (Q93DDE). A generation in
+ * 0x000B0290 and conversations such as 0x000E03B4 (Q93DDE). A generation in
  * the high word, from 1 on, and the object's index in the low one.
  */
 #define HANDLE_FIRST 0x0180U

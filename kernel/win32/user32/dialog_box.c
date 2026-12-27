@@ -129,7 +129,7 @@ static void release_name(GuiTextRun *run)
  * drawn as a sunken client edge (Q28DLG, the list box). With a font, each
  * control is told it after it is made.
  */
-/* From Wine's DIALOG_CreateControls32 (user32/dialog.c), changed November 2026. */
+/* From Wine's DIALOG_CreateControls32 (user32/dialog.c), changed from November 2026 on. */
 static bool create_controls(const GuiCall *call, uint32_t dialog, uint32_t instance,
                             const GuiTemplate *source, const GuiDialogTemplate *header,
                             uint32_t address, uint32_t font)
@@ -310,7 +310,7 @@ typedef struct DialogRequest
     bool owner_disabled;
 } DialogRequest;
 
-/* From Wine's DIALOG_CreateIndirect (user32/dialog.c), changed November 2026. */
+/* From Wine's DIALOG_CreateIndirect (user32/dialog.c), changed from November 2026 on. */
 static uint32_t make_window(const GuiCall *call, const DialogRequest *request,
                             const GuiTemplate *source, GuiDialogTemplate *header,
                             uint32_t *items_out)
@@ -431,7 +431,7 @@ static uint32_t make_window(const GuiCall *call, const DialogRequest *request,
  * but its controls are still told the font: the Calculator's display is in
  * MS Sans Serif 8 on Windows 95 (run 3's shot C02).
  */
-/* From Wine's DIALOG_CreateIndirect (user32/dialog.c), changed November 2026. */
+/* From Wine's DIALOG_CreateIndirect (user32/dialog.c), changed from November 2026 on. */
 static uint32_t create_dialog(const GuiCall *call, const DialogRequest *request)
 {
     GuiTemplate source;
@@ -750,7 +750,7 @@ static uint32_t erase(const GuiCall *call, uint32_t hwnd, uint32_t hdc)
 }
 
 /* What DefDlgProcA does for a message the DLGPROC did not take. */
-/* From Wine's DEFDLG_Proc (user32/defdlg.c), changed November 2026. */
+/* From Wine's DEFDLG_Proc (user32/defdlg.c), changed from November 2026 on. */
 static uint32_t dialog_default(const GuiCall *call, uint32_t hwnd, uint32_t message,
                                uint32_t wparam, uint32_t lparam)
 {
@@ -913,7 +913,7 @@ BOOL WINAPI u32_EndDialog(DWORD hDlg, LONG nResult)
  * a message that another thread sent (Q113END). A WM_QUIT ends it unanswered
  * (-1) and is left for the program's own loop.
  */
-/* From Wine's DIALOG_DoDialogBox (user32/dialog.c), changed November 2026. */
+/* From Wine's DIALOG_DoDialogBox (user32/dialog.c), changed from November 2026 on. */
 static uint32_t run_dialog(GuiCall *call, const DialogRequest *asked)
 {
     DialogRequest request = *asked;

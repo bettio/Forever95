@@ -1138,7 +1138,7 @@ static int32_t list_height(const Combo *combo, uint32_t count)
  * (f4_d1, cb_drop). A list dropped with no button held takes the capture
  * at once; held, the box keeps it until the button comes up.
  *
- * From Wine's CBDropDown (user32/combo.c), changed November 2026.
+ * From Wine's CBDropDown (user32/combo.c), changed from November 2026 on.
  */
 static void drop(const GuiCall *call, uint32_t hwnd, bool held, bool by_key)
 {

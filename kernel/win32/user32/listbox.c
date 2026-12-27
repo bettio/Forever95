@@ -2518,7 +2518,7 @@ static void scroll_rows(const GuiCall *call, uint32_t hwnd, int32_t top)
     }
 }
 
-/* From Wine's LISTBOX_HandleVScroll (user32/listbox.c), changed November 2026. */
+/* From Wine's LISTBOX_HandleVScroll (user32/listbox.c), changed from November 2026 on. */
 static uint32_t on_vscroll(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
 {
     const ListBox *box = box_of(hwnd);
@@ -2595,7 +2595,7 @@ static void scroll_across(const GuiCall *call, uint32_t hwnd, int32_t left)
  * step across a horizontal extent, a page of the client's width
  * (PROVISIONAL: Wine's; Q38LBOX never scrolls across).
  */
-/* From Wine's LISTBOX_HandleHScroll (user32/listbox.c), changed November 2026. */
+/* From Wine's LISTBOX_HandleHScroll (user32/listbox.c), changed from November 2026 on. */
 static uint32_t on_hscroll(const GuiCall *call, uint32_t hwnd, uint32_t wparam)
 {
     ListBox *box = box_of(hwnd);

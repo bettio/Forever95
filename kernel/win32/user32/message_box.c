@@ -703,7 +703,7 @@ static uint32_t owner_of(const GuiCall *call, uint32_t owner)
  * placed behind the box it owns (Q21MBOX). Once the box has an answer the
  * owner is enabled, and the box's going hands it the foreground back.
  *
- * From Wine's DIALOG_DoDialogBox (user32/dialog.c), changed November 2026.
+ * From Wine's DIALOG_DoDialogBox (user32/dialog.c), changed from November 2026 on.
  */
 static uint32_t run_box(GuiCall *call, MessageBoxState *state, uint32_t box, uint32_t owner,
                         bool owner_was_disabled)
@@ -828,7 +828,7 @@ uint32_t user32_message_box(GuiCall *call, uint32_t owner, const char *text, con
  * owner is the caller's window, the Shut Down box's the fake desktop), a
  * modal frame with no icon in its caption, and each control told the font.
  *
- * From Wine's DIALOG_CreateIndirect (user32/dialog.c), changed November 2026.
+ * From Wine's DIALOG_CreateIndirect (user32/dialog.c), changed from November 2026 on.
  */
 static uint32_t create_from_template(const GuiCall *call, uint32_t owner, const User32Box *layout)
 {

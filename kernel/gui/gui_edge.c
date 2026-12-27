@@ -148,7 +148,7 @@ static void line(const GuiEdgePlace *place, int32_t x0, int32_t y0, int32_t x1, 
  * colour, and BF_ADJUST moves the named sides in past the lines (PROVISIONAL
  * beyond those two halves).
  */
-/* From Wine's UITOOLS95_DrawDiagEdge (user32/uitools.c), changed November 2026. */
+/* From Wine's UITOOLS95_DrawDiagEdge (user32/uitools.c), changed from November 2026 on. */
 static void draw_diagonal(const GuiEdgePlace *place, RECT *rect, uint32_t edge, uint32_t flags)
 {
     int32_t width = rect->right - rect->left;

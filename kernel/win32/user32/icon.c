@@ -663,7 +663,7 @@ static PeResourceName static_picture_name(const char *text)
  * LoadIconA finds it, or else a cursor, or else the system's (PROVISIONAL:
  * Wine's order; Q39ODRAW measured only the module's icon).
  *
- * From Wine's STATIC_LoadIconA (user32/static.c), changed November 2026.
+ * From Wine's STATIC_LoadIconA (user32/static.c), changed from November 2026 on.
  */
 uint32_t user32_static_icon(const GuiCall *call, uint32_t instance, const char *text)
 {
