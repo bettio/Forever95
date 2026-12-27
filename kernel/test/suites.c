@@ -7901,6 +7901,7 @@ static void run_gui_shell_execute_checks(const SuiteContext *context)
         {"shellexec_errors", APP_SHELLEXEC_ERRORS},
         {"shellexec_bare", APP_SHELLEXEC_BARE},
         {"shellexec_apart", APP_SHELLEXEC_APART},
+        {"shellexec_shortcut", APP_SHELLEXEC_SHORTCUT},
     };
 
     run_volume_checks(context, shell_execute_checks,

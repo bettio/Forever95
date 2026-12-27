@@ -26705,9 +26705,9 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:")
 
     # gui.shell_execute's C:: the shell disk, and a copy of the fixture in
-    # C:\WINDOWS that a name alone starts.
+    # C:\WINDOWS that a name alone starts, and a shortcut to it.
     file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/shell_execute.txt"
-        CONTENT "include ${shell_manifest}\ndir WINDOWS\nfile WINDOWS\\SHELLKID.EXE ${gui_shell_execute_fixture}\n"
+        CONTENT "include ${shell_manifest}\ndir WINDOWS\nfile WINDOWS\\SHELLKID.EXE ${gui_shell_execute_fixture}\nlink SHELL\\Kid.lnk WINDOWS\\SHELLKID.EXE\nlink SHELL\\Text.lnk SHELL\\START.TXT\n"
         @ONLY)
     forever95_build_disk(
         NAME shell_execute
@@ -26733,6 +26733,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: shellexec_errors PASS"
             "CHECK: shellexec_bare PASS"
             "CHECK: shellexec_apart PASS"
+            "CHECK: shellexec_shortcut PASS"
             "LOADED: C:\\WINDOWS\\SHELLKID.EXE"
             "CHECK: volume_after_run PASS"
             "CHECK: files_closed PASS"

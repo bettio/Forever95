@@ -17,7 +17,8 @@
  * starts in C:\. A copy in C:\WINDOWS starts by its name alone, with no
  * extension, as Run starts "regedit", and a name alone that no folder has
  * is not found. Two of its threads ask for different files at once, and each
- * is told of its own. Started with /child, it is one of those copies: a window
+ * is told of its own. A shortcut opens the program or the document it names.
+ * Started with /child, it is one of those copies: a window
  * titled with what it was started with, or its whole command line for
  * /child whole, and where, waiting to be closed. It reports in its exit
  * status (ADR-029).
@@ -124,6 +125,7 @@ __declspec(dllimport) void *__stdcall ShellExecuteA(void *hwnd, const char *lpOp
 #define CHILD_COMMAND "APP.EXE /child %1"
 #define DOCUMENT "C:\\SHELL\\START.TXT"
 #define UNTAKEN "C:\\SHELL\\NOBODY.ZZZ"
+#define EMPTY_LINK "C:\\SHELL\\EMPTY.LNK"
 
 #define STEP_MS 20UL
 #define FOUND_MS 5000UL
@@ -341,6 +343,19 @@ void mainCRTStartup(void)
         error_after("open", UNTAKEN, ERROR_NO_ASSOCIATION) &&
         error_after("print", "APP.EXE", ERROR_NO_ASSOCIATION)) {
         checks |= APP_SHELLEXEC_ERRORS;
+    }
+
+    /* A shortcut opens what it names, in the folder it says; one of no sense is nobody's. */
+    title_of("/child link", "C:\\WINDOWS", expected);
+    if (answer("open", "C:\\SHELL\\Kid.lnk", "/child link", "C:\\SHELL") > STARTED_ABOVE &&
+        came_and_closed(expected)) {
+        title_of("/child " DOCUMENT, "C:\\SHELL", expected);
+        untaken = CreateFileA(EMPTY_LINK, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, 0, 0);
+        if (untaken != INVALID_HANDLE_VALUE && CloseHandle(untaken) &&
+            answer(0, "C:\\SHELL\\Text.lnk", 0, 0) > STARTED_ABOVE && came_and_closed(expected) &&
+            answer("open", EMPTY_LINK, 0, 0) == SE_ERR_NOASSOC) {
+            checks |= APP_SHELLEXEC_SHORTCUT;
+        }
     }
 
     if (threads_apart()) {

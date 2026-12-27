@@ -15,6 +15,7 @@
 #include "gui_gateway.h"
 #include "kernel32.h"
 #include "libk.h"
+#include "link_read.h"
 #include "load_set.h"
 #include "process.h"
 #include "process_env.h"
@@ -273,6 +274,8 @@ typedef struct
     char base[FILE_PATH_MAX];
     char candidate[FILE_PATH_MAX];
     char tried[FILE_PATH_MAX];
+    /* What a shortcut says of its target. */
+    ShellLink link;
 } ShellTexts;
 
 /*
@@ -695,6 +698,50 @@ static ShellExecuted open_document(ShellTexts *texts, const ShellExecution *how,
                                                               (UINT) how->show, how->process));
 }
 
+static ShellExecuted execute(ShellTexts *texts, const ShellExecution *how, bool by_shortcut);
+
+/*
+ * What a shortcut names is opened in its place: in the shortcut's folder and
+ * with its arguments, the caller's after them, and its window as the shortcut
+ * has it unless the caller asks for more than a normal one. PROVISIONAL: no
+ * run opened a shortcut through ShellExecuteA. One that names another
+ * shortcut, or cannot be read, is a file no class takes.
+ */
+static ShellExecuted open_shortcut(ShellTexts *texts, const ShellExecution *how)
+{
+    ShellExecution target = *how;
+    ShellLink *link = &texts->link;
+    ExtractRead read;
+
+    shell32_extract_read(texts->full, &read);
+
+    bool understood = read.bytes != NULL && link_read(read.bytes, read.size, link);
+
+    shell32_extract_done(&read);
+    if (!understood || link->target[0] == '\0') {
+        return shell32_failed(ERROR_NO_ASSOCIATION);
+    }
+    if (link->arguments[0] != '\0') {
+        texts->command[0] = '\0';
+        if (!append(texts->command, sizeof(texts->command), link->arguments) ||
+            (texts->parameters[0] != '\0' &&
+             (!append(texts->command, sizeof(texts->command), " ") ||
+              !append(texts->command, sizeof(texts->command), texts->parameters)))) {
+            return shell32_failed(ERROR_NOT_ENOUGH_MEMORY);
+        }
+        memcpy(texts->parameters, texts->command, strlen(texts->command) + 1);
+    }
+    if (link->working_directory[0] != '\0') {
+        memcpy(texts->directory, link->working_directory, strlen(link->working_directory) + 1);
+    }
+    if (how->show == SW_SHOWNORMAL && link->show != 0) {
+        target.show = link->show;
+    }
+    memcpy(texts->file, link->target, strlen(link->target) + 1);
+
+    return execute(texts, &target, true);
+}
+
 /*
  * A program, an .EXE, a .COM, a batch file or a PIF, is started with its
  * parameters (k32_start_program), the last three in the DOS host (ADR-269,
@@ -707,7 +754,7 @@ static ShellExecuted open_document(ShellTexts *texts, const ShellExecution *how,
  * 1155 (Q79SHEX noclass, noverb). With a class of the caller's own the file is
  * its document, whatever it is, and not looked for (Q113EXEC no_class).
  */
-static ShellExecuted execute(ShellTexts *texts, const ShellExecution *how)
+static ShellExecuted execute(ShellTexts *texts, const ShellExecution *how, bool by_shortcut)
 {
     const char *file = texts->file;
     const char *directory = texts->directory;
@@ -770,6 +817,11 @@ static ShellExecuted execute(ShellTexts *texts, const ShellExecution *how)
         return shell32_failed(ERROR_FILE_NOT_FOUND);
     }
 
+    if (!by_shortcut && libk_strcasecmp(extension, ".lnk") == 0 &&
+        (how->verb == NULL || libk_strcasecmp(how->verb, "open") == 0)) {
+        return open_shortcut(texts, how);
+    }
+
     return open_document(texts, how, extension, full);
 }
 
@@ -785,7 +837,7 @@ ShellExecuted shell32_execute(const ShellExecution *how)
     if (append(texts->file, sizeof(texts->file), how->file) &&
         append(texts->parameters, sizeof(texts->parameters), how->parameters) &&
         append(texts->directory, sizeof(texts->directory), how->directory)) {
-        executed = execute(texts, how);
+        executed = execute(texts, how, false);
     }
     load_set_end(set);
 
