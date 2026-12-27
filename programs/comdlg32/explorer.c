@@ -67,7 +67,6 @@
 /* The template and the controls, as dlgs.h numbers them. */
 #define NEWFILEOPENORD 1547
 #define STC1 0x0440
-#define STC2 0x0441
 #define STC3 0x0442
 #define STC4 0x0443
 #define CHX1_ID 0x0410
@@ -102,7 +101,6 @@
 #define OFN_NOREADONLYRETURN 0x00008000UL
 #define OFN_NOTESTFILECREATE 0x00010000UL
 #define OFN_NODEREFERENCELINKS 0x00100000UL
-#define OFN_OVERWRITEPROMPT 0x00000002UL
 
 #define CDN_FIRST (0U - 601U)
 #define CDN_INITDONE (CDN_FIRST - 0U)

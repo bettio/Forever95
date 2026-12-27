@@ -5,12 +5,13 @@
  */
 
 /*
- * The old-style Open box, which Windows 95 shows for a GetOpenFileNameA
+ * The old-style Open and Save As boxes, which Windows 95 shows for a call
  * without OFN_EXPLORER that names a hook or a template (run 10's Q93OPEN, run
- * 9's 86R). Its own template is laid out as 86R measured. A caller's is used
- * as it is, its controls found by their standard ids and those it moved off
- * the box left where it put them, as WinRAR 2.00's Extract options box does
- * with the files, their types and the name.
+ * 9's 86R). Save As is the same box, its title and its types' label its own,
+ * its files there to be seen in gray (Q100OL03). Its own template is laid out as 86R measured. A
+ * caller's is used as it is, its controls found by their standard ids and those it moved off the
+ * box left where it put them, as WinRAR 2.00's Extract options box does with the files, their types
+ * and the name.
  *
  * The hook sees what Windows 95's sees, in its order: every message before
  * the box handles it, the registered LBSELCHSTRING and FILEOKSTRING, and
@@ -61,6 +62,7 @@ typedef struct
     /* lst2's open folders, c:\ and each below it, above their subfolders. */
     int depth;
     BOOL ready;
+    BOOL save;
     UINT lbselch;
     UINT fileok;
     /* The last error the caller is left with: a typed name's check (Q93OPEN std, 0x10B). */
@@ -360,7 +362,9 @@ static void box_draw(OpenBox *box, const DRAWITEMSTRUCT *item)
         FillRect(dc, &mark, GetSysColorBrush(COLOR_HIGHLIGHT));
     }
     SetBkMode(dc, TRANSPARENT);
-    SetTextColor(dc, GetSysColor(lit ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT));
+    SetTextColor(dc, GetSysColor(lit                                ? COLOR_HIGHLIGHTTEXT
+                                 : box->save && item->CtlID == LST1 ? COLOR_GRAYTEXT
+                                                                    : COLOR_WINDOWTEXT));
     TextOutA(dc, x, (int) item->rcItem.top + (height - box_text_height(box)) / 2, shown,
              lstrlenA(shown));
     if ((item->itemState & ODS_FOCUS) != 0) {
@@ -793,6 +797,21 @@ static void box_refuse(const OpenBox *box, const char *name, const char *why)
     MessageBoxA(box->hwnd, text, title, MB_OK | MB_ICONEXCLAMATION);
 }
 
+/* PROVISIONAL: our own words here too, and No keeps the box. */
+static BOOL box_replaces(const OpenBox *box, const char *name)
+{
+    char text[BOX_PATH + 96];
+    char title[96];
+
+    lstrcpynA(text, name, BOX_PATH);
+    lstrcatA(text, "\nThis file is already there. Do you want to replace it?");
+    title[0] = '\0';
+    GetWindowTextA(box->hwnd, title, sizeof(title));
+
+    return MessageBoxA(box->hwnd, text, title, MB_YESNO | MB_ICONEXCLAMATION | MB_DEFBUTTON2) ==
+           IDYES;
+}
+
 static BOOL folder_of_exists(const char *path)
 {
     char folder[BOX_PATH];
@@ -871,13 +890,18 @@ static void box_ok(OpenBox *box)
             lstrlenA(chosen) >= BOX_PATH) {
             return;
         }
-        if ((box->copy.Flags & OFN_FILEMUSTEXIST) != 0 &&
+        /* A new name is Save As's to take, as the Explorer-style box takes it (PROVISIONAL). */
+        if (!box->save && (box->copy.Flags & OFN_FILEMUSTEXIST) != 0 &&
             GetFileAttributesA(chosen) == INVALID_FILE_ATTRIBUTES) {
             box_refuse(box, chosen, "This file was not found. Check its name and try again.");
             return;
         }
         if ((box->copy.Flags & OFN_PATHMUSTEXIST) != 0 && !folder_of_exists(chosen)) {
             box_refuse(box, chosen, "This folder was not found. Check its name and try again.");
+            return;
+        }
+        if (box->save && (box->copy.Flags & OFN_OVERWRITEPROMPT) != 0 &&
+            GetFileAttributesA(chosen) != INVALID_FILE_ATTRIBUTES && !box_replaces(box, chosen)) {
             return;
         }
     }
@@ -966,6 +990,7 @@ static BOOL box_init(OpenBox *box, WPARAM focus)
     HWND types = GetDlgItem(hwnd, CMB1);
     const char *filter = box->copy.lpstrFilter;
     const char *file = box->copy.lpstrFile;
+    BOOL own_template = (box->copy.Flags & (OFN_ENABLETEMPLATE | OFN_ENABLETEMPLATEHANDLE)) == 0;
     int drive;
 
     if (types != NULL && filter != NULL) {
@@ -995,6 +1020,11 @@ static BOOL box_init(OpenBox *box, WPARAM focus)
     box_notify(box, CMB2, drive);
     if (box->copy.lpstrTitle != NULL) {
         SetWindowTextA(hwnd, box->copy.lpstrTitle);
+    } else if (box->save && own_template) {
+        SetWindowTextA(hwnd, "Save As");
+    }
+    if (box->save && own_template) {
+        SetDlgItemTextA(hwnd, STC2, "Save file as &type:");
     }
     if ((box->copy.Flags & OFN_SHOWHELP) == 0) {
         put_away(hwnd, PSH15);
@@ -1065,7 +1095,7 @@ BOOL open_box_wanted(const OPENFILENAMEA *ofn)
  * tmpl, nav and cancel 0, std 0x10B), and OFN_LONGNAMES is added to the
  * caller's flags whatever the answer (Q93OPEN, 86R).
  */
-BOOL open_box_run(OPENFILENAMEA *ofn)
+BOOL open_box_run(OPENFILENAMEA *ofn, BOOL save)
 {
     static const int pictures[BOX_PICTURES] = {COMDLG32_ICON_FOLDER_OPEN, COMDLG32_ICON_FOLDER,
                                                COMDLG32_ICON_DRIVE};
@@ -1098,6 +1128,7 @@ BOOL open_box_run(OPENFILENAMEA *ofn)
     }
     zero_bytes(&box, sizeof(box));
     box.caller = ofn;
+    box.save = save;
     copy_bytes(&box.copy, ofn, sizeof(box.copy));
     box.hook = (ofn->Flags & OFN_ENABLEHOOK) != 0 ? ofn->lpfnHook : NULL;
     box.thread = GetCurrentThreadId();

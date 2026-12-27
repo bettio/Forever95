@@ -40,6 +40,7 @@ typedef struct
     const char *lpTemplateName;
 } OPENFILENAMEA;
 
+#define OFN_OVERWRITEPROMPT 0x00000002UL
 #define OFN_READONLY 0x00000001UL
 #define OFN_HIDEREADONLY 0x00000004UL
 #define OFN_NOCHANGEDIR 0x00000008UL
@@ -60,6 +61,7 @@ typedef struct
 #define CHX1 0x0410
 #define PSH15 0x040E
 #define STC1 0x0440
+#define STC2 0x0441
 #define LST1 0x0460
 #define LST2 0x0461
 #define CMB1 0x0470
@@ -119,6 +121,7 @@ BOOL explorer_box_run(OPENFILENAMEA *ofn, BOOL save);
 
 BOOL open_box_wanted(const OPENFILENAMEA *ofn);
 
-BOOL open_box_run(OPENFILENAMEA *ofn);
+/** @brief The old-style box, Open or Save As, for a call open_box_wanted() takes */
+BOOL open_box_run(OPENFILENAMEA *ofn, BOOL save);
 
 #endif /* _COMDLG32_H_ */

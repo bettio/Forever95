@@ -82,18 +82,16 @@ short WINAPI GetFileTitleA(const char *lpszFile, char *lpszTitle, WORD cbBuf)
 BOOL WINAPI GetOpenFileNameA(OPENFILENAMEA *lpofn)
 {
     if (open_box_wanted(lpofn)) {
-        return open_box_run(lpofn);
+        return open_box_run(lpofn, FALSE);
     }
 
     return explorer_box_run(lpofn, FALSE);
 }
 
-/* An old-style Save As is not built: such a call answers FALSE with no error (PROVISIONAL). */
 BOOL WINAPI GetSaveFileNameA(OPENFILENAMEA *lpofn)
 {
     if (open_box_wanted(lpofn)) {
-        comdlg32_error = 0;
-        return FALSE;
+        return open_box_run(lpofn, TRUE);
     }
 
     return explorer_box_run(lpofn, TRUE);

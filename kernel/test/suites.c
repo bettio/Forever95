@@ -8075,6 +8075,7 @@ static void run_file_box_checks(const SuiteContext *context)
         {"file_box_extension", APP_GUI_FILE_BOX_EXTENSION},
         {"file_box_icons", APP_GUI_FILE_BOX_ICONS},
         {"file_box_new", APP_GUI_FILE_BOX_NEW},
+        {"file_box_old_save", APP_GUI_FILE_BOX_OLD_SAVE},
     };
 
     run_volume_checks(context, file_box_checks,

@@ -20,7 +20,9 @@
  *     ask for files that exist;
  *   - the files of one type, what follows the last dot of a name, share one
  *     icon, but programs and shortcuts, which each have their own: seen by
- *     how many icons the system still has room for.
+ *     how many icons the system still has room for;
+ *   - the old-style Save As, which a hook without OFN_EXPLORER asks for: its
+ *     title and its label, a new name taken, and one that is there asked about.
  * It reports what held in its exit status (ADR-029).
  */
 
@@ -99,19 +101,23 @@ typedef struct
     long lParam;
 } LV_ITEMA;
 
+#define WM_GETTEXT 0x000DU
 #define WM_NOTIFY 0x004EU
 #define WM_KEYDOWN 0x0100U
+#define WM_INITDIALOG 0x0110U
 #define WM_COMMAND 0x0111U
 #define VK_END 0x23U
 #define IDOK 1U
 #define IDCANCEL 2U
 #define IDNO 7U
+#define STC2 0x0441
 #define CMB1 0x0470
 #define LST2 0x0461
 #define LVM_GETITEMCOUNT 0x1004U
 #define LVM_GETITEMTEXTA 0x102DU
 #define CDN_FOLDERCHANGE (0U - 603U)
 #define CDM_GETFOLDERPATH (0x0400U + 102U)
+#define OFN_OVERWRITEPROMPT 0x00000002UL
 #define OFN_ENABLEHOOK 0x00000020UL
 #define OFN_EXTENSIONDIFFERENT 0x00000400UL
 #define OFN_FILEMUSTEXIST 0x00001000UL
@@ -133,6 +139,9 @@ static long listed_after;
 static long icons_free;
 static char last_type[80];
 static void *accepted;
+static int refused;
+static char title[80];
+static char label[80];
 
 static void *list_of(void *box)
 {
@@ -209,6 +218,23 @@ static unsigned int __stdcall accepting_hook(void *child, unsigned int message, 
     return 0;
 }
 
+/* The old-style box itself, not a child of it: accepted as it comes up. */
+static unsigned int __stdcall old_hook(void *old_box, unsigned int message, unsigned int wparam,
+                                       long lparam)
+{
+    (void) wparam;
+    (void) lparam;
+
+    if (message == WM_INITDIALOG) {
+        accepted = old_box;
+        SendMessageA(old_box, WM_GETTEXT, sizeof(title), (long) title);
+        SendMessageA(GetDlgItem(old_box, STC2), WM_GETTEXT, sizeof(label), (long) label);
+        PostMessageA(old_box, WM_COMMAND, IDOK, 0);
+    }
+
+    return 0;
+}
+
 static OPENFILENAMEA box;
 
 static void set_up(const char *types, const char *given, const char *start, void *hook)
@@ -261,6 +287,7 @@ static void __stdcall refuse(void *hwnd, unsigned int message, unsigned int id, 
     (void) time;
 
     if (question != 0 && question != accepted) {
+        refused++;
         PostMessageA(question, WM_COMMAND, IDNO, 0);
         PostMessageA(question, WM_COMMAND, IDOK, 0);
         PostMessageA(accepted, WM_COMMAND, IDCANCEL, 0);
@@ -327,6 +354,29 @@ static int check_new_name(void)
     return taken;
 }
 
+static int old_save(const char *given)
+{
+    set_up("Notes\0*.not\0", given, "C:\\BOX", (void *) old_hook);
+    box.Flags = OFN_ENABLEHOOK | OFN_OVERWRITEPROMPT | OFN_FILEMUSTEXIST;
+
+    return GetSaveFileNameA(&box);
+}
+
+static int check_old_save(void)
+{
+    unsigned int timer = SetTimer(0, 0, 500, (void *) refuse);
+    int taken;
+
+    refused = 0;
+    taken = old_save("NEWER.NOT") && app_text_equal(name, "C:\\BOX\\NEWER.NOT") &&
+            box.nFileOffset == 7 && box.nFileExtension == 13 && app_text_equal(title, "Save As") &&
+            app_text_equal(label, "Save file as &type:") && refused == 0;
+    taken = !old_save("ONE.NOT") && refused != 0 && taken;
+    KillTimer(0, timer);
+
+    return taken;
+}
+
 /* The icons three files of a type take more than one of them, their type told right; or -1. */
 static long more_icons(const char *all, const char *one, const char *type)
 {
@@ -363,6 +413,7 @@ void mainCRTStartup(void)
         checks |= check_extension() ? APP_GUI_FILE_BOX_EXTENSION : 0;
         checks |= check_icons() ? APP_GUI_FILE_BOX_ICONS : 0;
         checks |= check_new_name() ? APP_GUI_FILE_BOX_NEW : 0;
+        checks |= check_old_save() ? APP_GUI_FILE_BOX_OLD_SAVE : 0;
     }
 
     ExitProcess(APP_CHECKS_STATUS(checks));
