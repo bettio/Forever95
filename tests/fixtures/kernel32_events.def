@@ -15,6 +15,7 @@ GetCurrentProcess@0
 DuplicateHandle@28
 CreateThread@24
 Sleep@4
+GetTickCount@0
 GetLastError@0
 SetLastError@4
 ExitProcess@4

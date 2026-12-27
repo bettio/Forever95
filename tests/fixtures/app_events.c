@@ -13,8 +13,8 @@
  * CreateEventA with the last error 0 and a look at an unset event with 258.
  * And the calls that QueueUserAPC leaves for a thread, beside what
  * w95t.q100sync holds of them: hundreds at once, one queued by another, one
- * that ends a wait for objects and takes none of them, and those of a thread
- * that never makes them.
+ * that ends a wait for objects and takes none of them, waits that they leave
+ * alone, and those of a thread that never makes them.
  * It reports what it found in its exit status (ADR-029).
  */
 
@@ -57,6 +57,7 @@ __declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
                                                    unsigned long dwCreationFlags,
                                                    unsigned long *lpThreadId);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
+__declspec(dllimport) unsigned long __stdcall GetTickCount(void);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 
@@ -341,6 +342,7 @@ static int calls_queued_right(void)
 {
     unsigned long queued = 0;
     unsigned long answer;
+    unsigned long began;
     unsigned long i;
 
     calls_made = 0;
@@ -357,8 +359,10 @@ static int calls_queued_right(void)
     }
 
     CALL(answer = QueueUserAPC(queueing_call, THIS_THREAD, calls_made));
+    began = GetTickCount();
 
-    return answer != 0 && SleepEx(1000, 1) == WAIT_IO_COMPLETION &&
+    /* It does not sleep first: the call is there already. */
+    return answer != 0 && SleepEx(1000, 1) == WAIT_IO_COMPLETION && GetTickCount() - began < 500 &&
            calls_made == MANY_CALLS + 2 && calls_in_order && SleepEx(0, 1) == WAIT_TIMEOUT;
 }
 
@@ -433,6 +437,59 @@ static int calls_wake_right(void)
     return right;
 }
 
+static volatile unsigned long slept;
+static volatile unsigned long made_before;
+
+/* A sleep and a wait that say nothing of calls, after a wait that allows them and gets its event. */
+static unsigned long __stdcall plain_waiter(void *argument)
+{
+    unsigned long began;
+
+    (void) argument;
+    CALL(call_answers[0] = WaitForSingleObjectEx(call_events[0], INFINITE, 1));
+    CALL(began = GetTickCount());
+    CALL(Sleep(300));
+    CALL(slept = GetTickCount() - began);
+    CALL(call_answers[1] = WaitForSingleObject(call_events[1], INFINITE));
+    made_before = calls_made;
+    CALL(call_answers[2] = SleepEx(0, 1));
+
+    return calls_made;
+}
+
+/* A call cuts neither short, and both are made once the thread waits so that it may. */
+static int calls_leave_right(void)
+{
+    void *thread;
+    unsigned long id;
+    int right;
+
+    call_events[0] = CreateEventA(0, 0, 0, 0);
+    call_events[1] = CreateEventA(0, 1, 0, 0);
+    call_answers[0] = call_answers[1] = call_answers[2] = WAIT_FAILED;
+    calls_made = 0;
+    calls_in_order = 1;
+
+    thread = CreateThread(0, 0, plain_waiter, 0, 0, &id);
+    Sleep(50);
+    SetEvent(call_events[0]);
+    Sleep(100);
+    right = call_answers[0] == WAIT_OBJECT_0 && QueueUserAPC(counted_call, thread, 0) != 0;
+    Sleep(300);
+    right = right && QueueUserAPC(counted_call, thread, 1) != 0;
+    Sleep(50);
+    right = right && call_answers[1] == WAIT_FAILED && calls_made == 0;
+    SetEvent(call_events[1]);
+    right = right && WaitForSingleObject(thread, 1000) == WAIT_OBJECT_0 && slept >= 250 &&
+            call_answers[1] == WAIT_OBJECT_0 && made_before == 0 &&
+            call_answers[2] == WAIT_IO_COMPLETION && calls_made == 2 && calls_in_order;
+    CloseHandle(thread);
+    CloseHandle(call_events[0]);
+    CloseHandle(call_events[1]);
+
+    return right;
+}
+
 void mainCRTStartup(void)
 {
     unsigned long checks = 0;
@@ -463,6 +520,9 @@ void mainCRTStartup(void)
     }
     if (calls_wake_right()) {
         checks |= APP_EVENTS_CALLS_WAKE;
+    }
+    if (calls_leave_right()) {
+        checks |= APP_EVENTS_CALLS_LEAVE;
     }
     if (stack_balanced) {
         checks |= APP_EVENTS_STACK_BALANCE;

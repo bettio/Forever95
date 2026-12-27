@@ -7128,6 +7128,7 @@ static void run_events_checks(const SuiteContext *context)
         {"events_automatic", APP_EVENTS_AUTOMATIC},
         {"events_calls", APP_EVENTS_CALLS},
         {"events_calls_wake", APP_EVENTS_CALLS_WAKE},
+        {"events_calls_leave", APP_EVENTS_CALLS_LEAVE},
         {"events_wake", APP_EVENTS_WAKE},
         {"events_named", APP_EVENTS_NAMED},
         {"events_close", APP_EVENTS_CLOSE},
@@ -14495,9 +14496,24 @@ static void run_ddraw_palette_suite(const SuiteContext *context)
     qemu_test_check("frame_captured", frame_captured);
 }
 
+/* Whether the program's own picture is what the screen shows at its second wait. */
+static bool primary_shown_again;
+
+static bool capture_primary(void)
+{
+    if (!frame_captured) {
+        (void) capture_frame();
+        return false;
+    }
+    primary_shown_again = display_shown() != 0;
+
+    return true;
+}
+
 /*
  * ddraw.primary: what a program drew on a 256-colour primary with no back
- * buffer, on the screen with no call that shows it.
+ * buffer, on the screen with no call that shows it, and there again once it is
+ * drawn on after it was lost and restored.
  */
 static void run_ddraw_primary_suite(const SuiteContext *context)
 {
@@ -14514,11 +14530,13 @@ static void run_ddraw_primary_suite(const SuiteContext *context)
     frame_scene = "primary";
     frame_captured = false;
     frame_held = true;
-    user32_on_settled(capture_frame);
+    primary_shown_again = false;
+    user32_on_settled(capture_primary);
     run_self_checking_application(context, ddraw_primary_checks,
                                   sizeof(ddraw_primary_checks) / sizeof(ddraw_primary_checks[0]));
     user32_on_settled(NULL);
     qemu_test_check("frame_captured", frame_captured);
+    qemu_test_check("primary_shown_again", primary_shown_again);
 }
 
 /* ddraw.clipper: where a clipper lets blits draw, by a window and by a list. */

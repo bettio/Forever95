@@ -48,6 +48,10 @@ __declspec(dllimport) int __stdcall WriteFile(void *hFile, const void *lpBuffer,
                                               void *lpOverlapped);
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
+__declspec(dllimport) void *__stdcall GetProcessHeap(void);
+__declspec(dllimport) void *__stdcall HeapAlloc(void *hHeap, unsigned long dwFlags,
+                                                unsigned long dwBytes);
+__declspec(dllimport) int __stdcall HeapFree(void *hHeap, unsigned long dwFlags, void *lpMem);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
 __declspec(dllimport) long __stdcall RegCreateKeyA(void *hKey, const char *lpSubKey,
@@ -494,38 +498,44 @@ static int reads_on(void *mmio, const char *buffer, long size, long at, long cou
            same_bytes(read_back, tune_wav + at, (unsigned long) count);
 }
 
+#define OWN_BUFFER 100L
+
 /*
  * An open given a buffer of the program's, then one of WINMM's own, then none,
- * reading on in between from where it stood.
+ * reading on in between from where it stood. The program's is still its own to
+ * free at the end.
  */
 static int mmio_set_buffer(void)
 {
     static char tune[] = TUNE_FILE;
-    static char buffer[100];
+    char *buffer;
     void *mmio;
     unsigned int answer;
     long at = 5;
+    int freed;
     int ok;
 
+    CALL(buffer = (char *) HeapAlloc(GetProcessHeap(), 0, OWN_BUFFER));
     CALL(mmio = mmioOpenA(tune, 0, MMIO_READ | MMIO_ALLOCBUF));
-    if (mmio == 0) {
+    if (mmio == 0 || buffer == 0) {
         return 0;
     }
     CALL(ok = mmioRead(mmio, (char *) read_back, at) == at);
-    CALL(answer = mmioSetBuffer(mmio, buffer, sizeof(buffer), 0));
-    ok = ok && answer == 0 && reads_on(mmio, buffer, sizeof(buffer), at, 250) &&
+    CALL(answer = mmioSetBuffer(mmio, buffer, OWN_BUFFER, 0));
+    ok = ok && answer == 0 && reads_on(mmio, buffer, OWN_BUFFER, at, 250) &&
          same_bytes((const unsigned char *) buffer, tune_wav + at + 200, 50);
     CALL(answer = mmioSetBuffer(mmio, 0, 64, 0));
     ok = ok && answer == 0 && reads_on(mmio, 0, 64, at + 250, 100);
     CALL(answer = mmioSetBuffer(mmio, 0, 0, 0));
     ok = ok && answer == 0 && reads_on(mmio, 0, 0, at + 350, 100);
-    CALL(answer = mmioSetBuffer(mmio, buffer, sizeof(buffer), 0));
-    ok = ok && answer == 0 && reads_on(mmio, buffer, sizeof(buffer), at + 450, 30);
+    CALL(answer = mmioSetBuffer(mmio, buffer, OWN_BUFFER, 0));
+    ok = ok && answer == 0 && reads_on(mmio, buffer, OWN_BUFFER, at + 450, 30);
     CALL(answer = mmioClose(mmio, 0));
     ok = ok && answer == 0;
     CALL(answer = mmioSetBuffer(mmio, 0, 64, 0));
+    CALL(freed = HeapFree(GetProcessHeap(), 0, buffer));
 
-    return ok && answer == MMSYSERR_INVALHANDLE;
+    return ok && answer == MMSYSERR_INVALHANDLE && freed != 0;
 }
 
 void mainCRTStartup(void)

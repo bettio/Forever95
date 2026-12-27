@@ -9,7 +9,8 @@
  * DDRAW.DLL, as Windows 95 with DirectX 3 has one (Q123KEY): its own memory,
  * which is the screen, so that whatever is drawn there is seen with no call
  * more. The suite holds the screen after fills, a copy with a key, a locked
- * box, and a line written through a pointer kept from the lock.
+ * box, and a line written through a pointer kept from the lock; and that the
+ * screen is this memory again once it was lost, restored and drawn on.
  *
  * ddraw.primary16 is the same program at 16 bits, whose pixels are the
  * palette's colours. That primary has what the screen shows when it is made:
@@ -291,7 +292,7 @@ static int kept_pointer(IDirectDrawSurface *primary)
     return 1;
 }
 
-/* A wait for a message with the frame on the screen: the suite holds that frame. */
+/* A wait for a message with the frame on the screen, for the suite to look at. */
 static void hold_frame(HWND window)
 {
     MSG msg;
@@ -359,6 +360,7 @@ void mainCRTStartup(void)
         if (lost(dd, primary, window)) {
             checks |= APP_DDRAW_PRIMARY_LOST;
         }
+        hold_frame(window);
         BALANCED(answers[0] = (HRESULT) primary->lpVtbl->Release(primary));
         BALANCED(answers[1] = dd->lpVtbl->RestoreDisplayMode(dd));
         if (answers[0] == 0 && answers[1] == DD_OK) {

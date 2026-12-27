@@ -5894,6 +5894,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: events_pulse PASS"
             "CHECK: events_calls PASS"
             "CHECK: events_calls_wake PASS"
+            "CHECK: events_calls_leave PASS"
             "CHECK: events_calls_released PASS"
             "CHECK: objects_released PASS"
             "TEST_RESULT: PASS"
@@ -31472,7 +31473,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         # A 256-colour primary with no back buffer, on the screen from its
         # making: blits, a locked box and a pointer kept from a lock, held as
         # the screen shows them with no call that sends them there; then lost
-        # and restored. Then the same at 16 bits.
+        # and restored, and on the screen again. Then the same at 16 bits.
         foreach(primary_case IN ITEMS
                 "8|ddraw.primary|5c4120031f3896e17a3907faf42638b6f8ee47171292c12fde3fc020fe512cf9"
                 "16|ddraw.primary16|a002d3164c33260822a5ec25bea11926019f113ef3ad2e6f8786dc0dbf4a2b71")
@@ -31509,6 +31510,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "CHECK: ddraw_primary_lost PASS"
                     "CHECK: ddraw_primary_ended PASS"
                     "CHECK: ddraw_primary_stack_balance PASS"
+                    "CHECK: primary_shown_again PASS"
                     "CHECK: frame_captured PASS"
                     "CHECK: gui_released PASS"
                     "TEST_RESULT: PASS"
