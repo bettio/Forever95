@@ -124,6 +124,16 @@ void scheduler_add(Thread *thread);
 void scheduler_remove(const Thread *thread);
 
 /**
+ * @brief Take a thread that has not run yet out of the queue, and leave any
+ *        other where it is
+ *
+ * A tick may have a new thread run at any moment, whoever holds the kernel
+ * lock. One that has run is in the queue again as a ready thread, and nothing
+ * would put it back, so what it is and its removal are one step.
+ */
+void scheduler_hold_new(const Thread *thread);
+
+/**
  * @brief Run the queue until nothing is left in it
  *
  * For the controller. Returns once a thread has stopped with no other

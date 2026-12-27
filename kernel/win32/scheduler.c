@@ -290,6 +290,17 @@ void scheduler_remove(const Thread *thread)
     cpu_interrupts_restore(flags);
 }
 
+void scheduler_hold_new(const Thread *thread)
+{
+    uint32_t flags = cpu_interrupts_save();
+
+    if (thread->state == ThreadNew) {
+        run_queue_remove(&run_queue, thread);
+    }
+
+    cpu_interrupts_restore(flags);
+}
+
 static bool (*source_waiting)(void);
 static void (*source_route)(void);
 

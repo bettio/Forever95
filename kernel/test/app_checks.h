@@ -3065,6 +3065,7 @@
 #define APP_SUSPEND_OWN 0x0010
 #define APP_SUSPEND_ENDED 0x0020
 #define APP_SUSPEND_STACK_BALANCE 0x0040
+#define APP_SUSPEND_OFTEN 0x0080
 
 /* k32.events, one bit per check the events program makes (C1). */
 #define APP_EVENTS_UNNAMED 0x0001

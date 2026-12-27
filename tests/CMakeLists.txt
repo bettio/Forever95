@@ -6839,6 +6839,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: suspend_stopped PASS"
             "CHECK: suspend_waiting PASS"
             "CHECK: suspend_unstarted PASS"
+            "CHECK: suspend_often PASS"
             "CHECK: suspend_own PASS"
             "CHECK: suspend_ended PASS"
             "CHECK: suspend_stack_balance PASS"

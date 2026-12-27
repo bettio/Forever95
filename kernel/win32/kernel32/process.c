@@ -1788,8 +1788,8 @@ DWORD WINAPI k32_SuspendThread(DWORD hThread)
     DWORD previous = thread->suspend_count;
 
     thread->suspend_count++;
-    if (previous == 0 && thread->state == ThreadNew) {
-        scheduler_remove(thread);
+    if (previous == 0) {
+        scheduler_hold_new(thread);
     }
 
     return previous;

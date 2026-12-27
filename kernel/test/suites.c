@@ -6955,20 +6955,28 @@ static void run_system_locales_checks(const SuiteContext *context)
                                   sizeof(locales_checks) / sizeof(locales_checks[0]));
 }
 
+/*
+ * The timer at its fastest, so that ticks come inside SuspendThread itself: at
+ * a hundred a second one in some thousand calls was cut there.
+ */
 static void run_suspend_checks(const SuiteContext *context)
 {
+    uint32_t asked = scheduler_stress();
     static const AppCheck suspend_checks[] = {
         {"suspend_counts", APP_SUSPEND_COUNTS},
         {"suspend_stopped", APP_SUSPEND_STOPPED},
         {"suspend_waiting", APP_SUSPEND_WAITING},
         {"suspend_unstarted", APP_SUSPEND_UNSTARTED},
+        {"suspend_often", APP_SUSPEND_OFTEN},
         {"suspend_own", APP_SUSPEND_OWN},
         {"suspend_ended", APP_SUSPEND_ENDED},
         {"suspend_stack_balance", APP_SUSPEND_STACK_BALANCE},
     };
 
+    scheduler_set_stress(PIT_STRESS_MAX);
     run_self_checking_application(context, suspend_checks,
                                   sizeof(suspend_checks) / sizeof(suspend_checks[0]));
+    scheduler_set_stress(asked);
 }
 
 static void run_badptr_checks(const SuiteContext *context)

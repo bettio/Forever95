@@ -12,8 +12,10 @@
  * suspended thread runs none of its code: one counting in a loop stops until
  * its last resume, one blocked in a wait goes on only after it, one that
  * never ran starts only after it, and one that suspends itself waits for
- * another's resume. A thread left suspended ends with the process. It
- * reports what it found in its exit status (ADR-029).
+ * another's resume. A thread left suspended ends with the process. And a
+ * thread suspended as it is about to run its first quantum, whenever the tick
+ * comes, is not lost by it. It reports what it found in its exit status
+ * (ADR-029).
  */
 
 #include "app_checks.h"
@@ -55,6 +57,8 @@ static int stack_balanced = 1;
 static volatile unsigned long counted[2];
 static volatile unsigned long after_wait;
 static volatile unsigned long after_own;
+static volatile unsigned long stop;
+static volatile unsigned long spins;
 static void *event;
 
 static unsigned long __stdcall counter(void *argument)
@@ -80,6 +84,17 @@ static unsigned long __stdcall own(void *argument)
 {
     (void) argument;
     after_own = SuspendThread(GetCurrentThread()) + 1;
+
+    return 0;
+}
+
+/* It computes until it is told to end, and calls nothing meanwhile. */
+static unsigned long __stdcall spinner(void *argument)
+{
+    (void) argument;
+    while (stop == 0) {
+        spins++;
+    }
 
     return 0;
 }
@@ -164,6 +179,33 @@ static int unstarted_right(void)
     return right;
 }
 
+/*
+ * The same over and over, under the suite's fast ticks, so that one comes
+ * while a new thread is being suspended, which then runs a quantum first: each
+ * goes on after its resume.
+ */
+#define OFTEN 4000
+
+static int often_right(void)
+{
+    int right = 1;
+    int i;
+
+    for (i = 0; right && i < OFTEN; i++) {
+        void *thread;
+
+        stop = 0;
+        thread = CreateThread(0, 0, spinner, 0, 0, 0);
+        right = SuspendThread(thread) == 0;
+        stop = 1;
+        right = ResumeThread(thread) == 1 && right &&
+                WaitForSingleObject(thread, 1000) == WAIT_OBJECT_0;
+        CloseHandle(thread);
+    }
+
+    return right;
+}
+
 /* A thread that suspends itself waits there until another resumes it. */
 static int own_right(void)
 {
@@ -217,6 +259,9 @@ void mainCRTStartup(void)
     }
     if (unstarted_right()) {
         checks |= APP_SUSPEND_UNSTARTED;
+    }
+    if (often_right()) {
+        checks |= APP_SUSPEND_OFTEN;
     }
     if (own_right()) {
         checks |= APP_SUSPEND_OWN;
