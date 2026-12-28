@@ -270,7 +270,11 @@ static uint16_t number_of(SOCKET handle)
     return 0;
 }
 
-/* The next number, never one that a closed socket had. */
+/*
+ * The next number, never one that a closed socket had. One accepted from @p like
+ * is watched as that is, as in 32 bits (PROVISIONAL: W16SOCK accepted from none
+ * that was watched).
+ */
 static uint16_t number(SOCKET handle, const Numbered *like)
 {
     uint32_t size = (winsock.count + 1U) * sizeof(Numbered);

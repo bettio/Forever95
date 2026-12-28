@@ -1555,6 +1555,10 @@ static void test_own_cards(void)
     (void) own_cards_from_card(came, 60);
     (void) ask(NET_OP_CLOSE, one, 0, 0);
     host_expect("one is left, and the card takes all", takes_all);
+    one = open_frames(41);
+    host_expect("the first address is free again, though a later one is taken",
+                memcmp(ask(NET_OP_NAME, one, 0, 0)->address.bytes, mine, 6) == 0);
+    (void) ask(NET_OP_CLOSE, one, 0, 0);
     (void) ask(NET_OP_CLOSE, two, 0, 0);
     host_expect("the last closed", !takes_all);
     host_expect_u32("nothing is left of any", pieces_out, 1);

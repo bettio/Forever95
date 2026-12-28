@@ -382,6 +382,7 @@ static void burst_line(const BYTE *hardware, const BYTE *ip)
     WORD came = 0;
     WORD echoes = 0;
     WORD in_order = 1;
+    WORD held = 0;
     WORD length;
     WORD handle;
     WORD sum;
@@ -414,13 +415,16 @@ static void burst_line(const BYTE *hardware, const BYTE *ip)
         if (came++ == 0) {
             dos_wait(1);
             dos_cli();
+            held = packet_came;
             spin();
+            held = packet_came == held;
             (void) send_echo(hardware, ip, 100);
             dos_sti();
         }
     }
     dos_line("burst");
     dos_dec("came", came);
+    dos_dec("held", held);
     dos_dec("in_order", in_order);
     dos_dec("echoes", echoes);
     dos_flush();
