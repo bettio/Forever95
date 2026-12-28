@@ -1,0 +1,9 @@
+Q114NUL|dll|missing=0
+Q114NUL|child|f=recvex_no_flags|code=0x60FF273D
+Q114NUL|err|f=no_text|size=29|a=-> :Connection reset by |b=peer?
+Q114NUL|child|f=perror_no_text|code=0x60000000
+Q114NUL|child|f=overlapped_no_count|code=0x60000057
+Q114NUL|child|f=read_no_count|code=0x60000057
+Q114NUL|child|f=recvex_other_stack|code=0x60040000
+Q114NUL|mouse|n=0
+W95T|Q114NUL|PASS

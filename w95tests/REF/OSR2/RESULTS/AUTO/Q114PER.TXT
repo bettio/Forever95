@@ -1,0 +1,110 @@
+Q114PER|dll|missing=0
+Q114PER|err|f=minus_1|size=25|a=> x:Unknown error number|b=?
+Q114PER|unknown|from=0|to=0
+Q114PER|err|f=1|size=14|a=> x:Not Owner?
+Q114PER|err|f=2|size=30|a=> x:No Such file or dire|b=ctory?
+Q114PER|err|f=3|size=20|a=> x:No such process?
+Q114PER|err|f=4|size=28|a=> x:Interrupted system c|b=all?
+Q114PER|err|f=5|size=14|a=> x:I/O Error?
+Q114PER|err|f=6|size=30|a=> x:No such device or ad|b=dress?
+Q114PER|err|f=7|size=22|a=> x:Arg list too long?
+Q114PER|err|f=8|size=22|a=> x:Exec format error?
+Q114PER|err|f=9|size=20|a=> x:Bad file number?
+Q114PER|err|f=10|size=16|a=> x:No children?
+Q114PER|err|f=11|size=26|a=> x:Operation would bloc|b=k?
+Q114PER|err|f=12|size=22|a=> x:Not enough memory?
+Q114PER|err|f=13|size=22|a=> x:Permission denied?
+Q114PER|err|f=14|size=16|a=> x:Bad address?
+Q114PER|unknown|from=15|to=15
+Q114PER|err|f=16|size=35|a=> x:Mount device or dire|b=ctory busy?
+Q114PER|err|f=17|size=16|a=> x:File exists?
+Q114PER|err|f=18|size=22|a=> x:Cross-device link?
+Q114PER|err|f=19|size=19|a=> x:No such device?
+Q114PER|err|f=20|size=20|a=> x:Not a directory?
+Q114PER|err|f=21|size=19|a=> x:Is a directory?
+Q114PER|err|f=22|size=21|a=> x:Invalid argument?
+Q114PER|err|f=23|size=24|a=> x:File table overflow?
+Q114PER|err|f=24|size=24|a=> x:Too many open files?
+Q114PER|err|f=25|size=24|a=> x:Too many open files?
+Q114PER|unknown|from=26|to=26
+Q114PER|err|f=27|size=19|a=> x:File too large?
+Q114PER|err|f=28|size=28|a=> x:No space left on dev|b=ice?
+Q114PER|err|f=29|size=17|a=> x:Illegal seek?
+Q114PER|err|f=30|size=26|a=> x:Read-only file syste|b=m?
+Q114PER|err|f=31|size=19|a=> x:Too many links?
+Q114PER|err|f=32|size=16|a=> x:Broken pipe?
+Q114PER|err|f=33|size=18|a=> x:Math argument?
+Q114PER|err|f=34|size=21|a=> x:Result too large?
+Q114PER|unknown|from=35|to=35
+Q114PER|err|f=36|size=34|a=> x:Resource deadlock wo|b=uld occur?
+Q114PER|unknown|from=37|to=55
+Q114PER|err|f=56|size=31|a=> x:No message of desire|b=d type?
+Q114PER|err|f=57|size=23|a=> x:Identifier removed?
+Q114PER|err|f=58|size=32|a=> x:Channel number out o|b=f range?
+Q114PER|err|f=59|size=28|a=> x:Level 2 not sychroni|b=zed?
+Q114PER|err|f=60|size=19|a=> x:Level 3 halted?
+Q114PER|unknown|from=9999|to=10003
+Q114PER|err|f=10004|size=29|a=-> x:Interrupted system |b=call?
+Q114PER|unknown|from=10005|to=10008
+Q114PER|err|f=10009|size=21|a=-> x:Bad file number?
+Q114PER|unknown|from=10010|to=10013
+Q114PER|err|f=10014|size=17|a=-> x:Bad address?
+Q114PER|unknown|from=10015|to=10021
+Q114PER|err|f=10022|size=22|a=-> x:Invalid argument?
+Q114PER|unknown|from=10023|to=10023
+Q114PER|err|f=10024|size=25|a=-> x:Too many open files|b=?
+Q114PER|unknown|from=10025|to=10034
+Q114PER|err|f=10035|size=27|a=-> x:Operation would blo|b=ck?
+Q114PER|err|f=10036|size=31|a=-> x:Operation now in pr|b=ogress?
+Q114PER|err|f=10037|size=35|a=-> x:Operation already i|b=n progress?
+Q114PER|err|f=10038|size=36|a=-> x:Socket operation on|b= non-socket?
+Q114PER|err|f=10039|size=34|a=-> x:Destination address|b= required?
+Q114PER|err|f=10040|size=22|a=-> x:Message too long?
+Q114PER|err|f=10041|size=39|a=-> x:Protocol is wrong t|b=ype for socket?
+Q114PER|err|f=10042|size=25|a=-> x:Bad protocol option|b=?
+Q114PER|err|f=10043|size=28|a=-> x:Protocol not suppor|b=ted?
+Q114PER|err|f=10044|size=31|a=-> x:Socket type not sup|b=ported?
+Q114PER|err|f=10045|size=39|a=-> x:Operation not suppo|b=rted on socket?
+Q114PER|err|f=10046|size=35|a=-> x:Protocol family not|b= supported?
+Q114PER|err|f=10047|size=53|a=-> x:Address family not |b=supported by protocol fa|c=mily?
+Q114PER|err|f=10048|size=28|a=-> x:Address already in |b=use?
+Q114PER|err|f=10049|size=36|a=-> x:Can't assign reques|b=ted address?
+Q114PER|err|f=10050|size=21|a=-> x:Network is down?
+Q114PER|err|f=10051|size=30|a=-> x:ICMP network unreac|b=hable?
+Q114PER|err|f=10052|size=23|a=-> x:Network was reset?
+Q114PER|err|f=10053|size=38|a=-> x:Software caused con|b=nection abort?
+Q114PER|err|f=10054|size=30|a=-> x:Connection reset by|b= peer?
+Q114PER|err|f=10055|size=34|a=-> x:No buffer space is |b=supported?
+Q114PER|err|f=10056|size=33|a=-> x:Socket is already c|b=onnected?
+Q114PER|err|f=10057|size=29|a=-> x:Socket is not conne|b=cted?
+Q114PER|err|f=10058|size=38|a=-> x:Can't send after so|b=cket shutdown?
+Q114PER|err|f=10059|size=25|a=-> x:Too many references|b=?
+Q114PER|err|f=10060|size=26|a=-> x:Connection timed ou|b=t?
+Q114PER|err|f=10061|size=24|a=-> x:Connection refused?
+Q114PER|err|f=10062|size=39|a=-> x:Too many levels of |b=symbolic links?
+Q114PER|err|f=10063|size=19|a=-> x:Name too long?
+Q114PER|err|f=10064|size=18|a=-> x:Host is down?
+Q114PER|err|f=10065|size=25|a=-> x:Host is unreachable|b=?
+Q114PER|err|f=10066|size=25|a=-> x:Directory not empty|b=?
+Q114PER|err|f=10067|size=23|a=-> x:EPROCLIM returned?
+Q114PER|err|f=10068|size=21|a=-> x:EUSERS returned?
+Q114PER|err|f=10069|size=25|a=-> x:Disk quota exceeded|b=?
+Q114PER|err|f=10070|size=21|a=-> x:ESTALE returned?
+Q114PER|err|f=10071|size=26|a=-> x:The object is remot|b=e?
+Q114PER|unknown|from=10072|to=10090
+Q114PER|err|f=10091|size=22|a=-> x:System not ready?
+Q114PER|err|f=10092|size=30|a=-> x:Version is not supp|b=orted?
+Q114PER|unknown|from=10093|to=10120
+Q114PER|unknown|from=10999|to=11000
+Q114PER|err|f=11001|size=20|a=-> x:Host not found?
+Q114PER|err|f=11002|size=15|a=-> x:Try again?
+Q114PER|err|f=11003|size=27|a=-> x:Non-recoverable err|b=or?
+Q114PER|err|f=11004|size=30|a=-> x:No data record avai|b=lable?
+Q114PER|unknown|from=11005|to=11020
+Q114PER|bytes|last=0x0A6B636F
+Q114PER|err|f=last_error|size=30|a=-> x:Connection reset by|b= peer?
+Q114PER|err|f=empty_text|size=29|a=-> :Connection reset by |b=peer?
+Q114PER|err|f=long_text|size=57|a=-> a text of some length|b= for it:Connection reset|c= by peer?
+Q114PER|err|f=percent|size=33|a=-> 50%s:Connection reset|b= by peer?
+Q114PER|mouse|n=0
+W95T|Q114PER|PASS
