@@ -3377,6 +3377,7 @@ static void run_load_library_checks(const SuiteContext *context)
         {"free_bad", APP_LOADLIB_FREE_BAD},
         {"load_kernel32", APP_LOADLIB_LOAD_KERNEL32},
         {"load_many", APP_LOADLIB_LOAD_MANY},
+        {"free_by_thread", APP_LOADLIB_FREE_BY_THREAD},
         {"stack_balance", APP_LOADLIB_STACK_BALANCE},
     };
 

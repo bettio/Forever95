@@ -22,6 +22,14 @@ __declspec(dllimport) int __stdcall FreeLibrary(void *hLibModule);
 __declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) void *__stdcall GetProcAddress(void *hModule, const char *lpProcName);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
+__declspec(dllimport) int __stdcall CloseHandle(void *hObject);
+__declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
+                                                   unsigned long dwStackSize, void *lpStartAddress,
+                                                   void *lpParameter, unsigned long dwCreationFlags,
+                                                   unsigned long *lpThreadId);
+__declspec(dllimport) int __stdcall GetExitCodeThread(void *hThread, unsigned long *lpExitCode);
+__declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
+                                                                  unsigned long dwMilliseconds);
 __declspec(dllimport) unsigned long __stdcall LibBTwice(unsigned long value);
 
 #define ERROR_INVALID_HANDLE 6
@@ -29,6 +37,8 @@ __declspec(dllimport) unsigned long __stdcall LibBTwice(unsigned long value);
 #define ERROR_DLL_NOT_FOUND 1157
 #define ERROR_BAD_EXE_FORMAT 193
 #define ERROR_DLL_INIT_FAILED 1114
+
+#define INFINITE 0xFFFFFFFFUL
 
 #define KERNEL32_HANDLE ((void *) 0xBFF70000UL)
 
@@ -86,6 +96,26 @@ static int load_many(void)
         }
     }
     return right;
+}
+
+/* The library is let go by a thread in its own code, which ends there with the code it gave. */
+static int freed_by_its_thread(void)
+{
+    unsigned long code = 0;
+    unsigned long id;
+    void *libd = CALL(LoadLibraryA("LIBD.DLL"));
+    void *leave = CALL(GetProcAddress(libd, "LibDLeave"));
+
+    write_text("THREAD=");
+    void *thread = CALL(CreateThread(0, 0, leave, libd, 0, &id));
+    CALL(WaitForSingleObject(thread, INFINITE));
+    CALL(GetExitCodeThread(thread, &code));
+    write_text("\r\n");
+    CALL(CloseHandle(thread));
+
+    void *left = CALL(GetModuleHandleA("LIBD.DLL"));
+
+    return leave != 0 && code == 7 && left == 0;
 }
 
 void mainCRTStartup(void)
@@ -200,6 +230,9 @@ void mainCRTStartup(void)
 
     if (load_many()) {
         checks |= APP_LOADLIB_LOAD_MANY;
+    }
+    if (freed_by_its_thread()) {
+        checks |= APP_LOADLIB_FREE_BY_THREAD;
     }
     if (stack_balanced) {
         checks |= APP_LOADLIB_STACK_BALANCE;

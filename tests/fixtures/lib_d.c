@@ -13,6 +13,8 @@
  * the detaches is on the program's output line.
  */
 
+__declspec(dllimport) void __stdcall FreeLibraryAndExitThread(void *hLibModule,
+                                                              unsigned long dwExitCode);
 __declspec(dllimport) void *__stdcall GetStdHandle(unsigned long nStdHandle);
 __declspec(dllimport) int __stdcall WriteFile(void *hFile, const void *lpBuffer,
                                               unsigned long nNumberOfBytesToWrite,
@@ -35,6 +37,14 @@ void __stdcall LibDRecord(unsigned long tag)
         LibDSequence[LibDSequenceLen] = tag;
     }
     LibDSequenceLen++;
+}
+
+/* A thread's start: it lets go of this library, whose handle it is given, while it runs its code. */
+unsigned long __stdcall LibDLeave(void *library)
+{
+    FreeLibraryAndExitThread(library, 7);
+
+    return 8;
 }
 
 /* Where the linker's own record of the image says it is, to set hinstDLL against. */

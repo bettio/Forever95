@@ -454,6 +454,13 @@ BOOL WINAPI k32_FreeLibrary(DWORD hLibModule)
     return TRUE;
 }
 
+/* For a thread that runs the library's own code, which has nothing to come back to after it. */
+void WINAPI k32_FreeLibraryAndExitThread(DWORD hLibModule, DWORD dwExitCode)
+{
+    (void) k32_FreeLibrary(hLibModule);
+    process_end_thread(dwExitCode);
+}
+
 /*
  * On Windows 95 the module's DllMain is told no more of threads starting and
  * ending; nothing here tells a DllMain of threads yet (DLL_THREAD_ATTACH is

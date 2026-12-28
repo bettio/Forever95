@@ -485,6 +485,8 @@ DWORD WINAPI k32_LoadLibraryExA(const char *lpLibFileName, DWORD hFile, DWORD dw
 
 BOOL WINAPI k32_FreeLibrary(DWORD hLibModule);
 
+void WINAPI k32_FreeLibraryAndExitThread(DWORD hLibModule, DWORD dwExitCode);
+
 char *WINAPI k32_GetCommandLineA(void);
 
 char *WINAPI k32_GetEnvironmentStrings(void);

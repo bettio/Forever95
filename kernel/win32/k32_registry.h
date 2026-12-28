@@ -407,7 +407,8 @@ extern "C" {
     X(GetStringTypeExW, 20, 400)                                                                   \
     X(lstrcmpiW, 8, 773)                                                                           \
     X(LoadLibraryW, 4, 500)                                                                        \
-    X(FlushInstructionCache, 12, 261)
+    X(FlushInstructionCache, 12, 261)                                                              \
+    X(FreeLibraryAndExitThread, 8, 272)
 
 /*
  * Exports that are code in KERNEL32's own image rather than thunks, since

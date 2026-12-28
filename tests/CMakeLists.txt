@@ -1751,7 +1751,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         NAME LIBD.DLL
         SOURCE lib_d.c
         EXPORTS lib_d.def
-        DEF kernel32_attach_dll.def
+        DEF kernel32_lib_d.def
         ENTRY _DllMain@12
         IMAGE_BASE 0x10100000
         OUT_VARIABLE FOREVER95_LIBD_FIXTURE)
@@ -1992,9 +1992,11 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "CHECK: free_bad PASS"
             "CHECK: load_kernel32 PASS"
             "CHECK: load_many PASS"
+            "CHECK: free_by_thread PASS"
             "CHECK: stack_balance PASS"
             "APP_STDOUT: FREE=cd"
             "APP_STDOUT: AGAIN=cd"
+            "APP_STDOUT: THREAD=d"
             "CHECK: dll_unmapped PASS"
             "CHECK: memory_returned PASS"
             "TEST_RESULT: PASS"

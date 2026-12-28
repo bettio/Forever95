@@ -113,9 +113,10 @@ static void test_valid_image(void)
  * handle, GetOverlappedResult first, then LocalHandle, then the three that
  * queue calls to a thread and wait for them, SleepEx first, then the three that
  * ask for heaps and working sets, which Windows 95 only fails, then those that
- * Visual Basic's runtimes import, FormatMessageW first.
+ * Visual Basic's runtimes import, FormatMessageW first, then
+ * FreeLibraryAndExitThread, which WSOCK32.DLL's threads end with.
  */
-#define K32_IMAGE_SHA256 "5c2c82248fe11c9e30590e092d55fc069c26ea5549d1507a8c603e67e7146a97"
+#define K32_IMAGE_SHA256 "c53936c49d7ca580bf0843115bcee6660e9a55c299ed2640f367cc04efc17ca5"
 
 static void test_bytes_pinned(void)
 {
