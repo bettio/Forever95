@@ -68,3 +68,9 @@ GlobalDeleteAtom@4
 GlobalFindAtomA@4
 GlobalGetAtomNameA@12
 MulDiv@12
+lstrcpyA@8
+lstrlenA@4
+GetProcessHeap@0
+HeapAlloc@12
+HeapReAlloc@16
+HeapFree@12

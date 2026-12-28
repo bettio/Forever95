@@ -20,7 +20,7 @@ static uint16_t ordinal_of(w16_module_t module, const char *name)
 
 /*
  * Windows 95's KRNL386.EXE, USER.EXE, GDI.EXE, KEYBOARD.DRV, SHELL.DLL,
- * MMSOUND.DRV, MMSYSTEM.DLL and VER.DLL export this many names.
+ * MMSOUND.DRV, MMSYSTEM.DLL, VER.DLL and WINSOCK.DLL export this many names.
  */
 static void test_counts(void)
 {
@@ -32,6 +32,7 @@ static void test_counts(void)
     host_expect_u32("SOUND", w16_modules[W16ModuleSound].count, 18);
     host_expect_u32("MMSYSTEM", w16_modules[W16ModuleMmsystem].count, 169);
     host_expect_u32("VER", w16_modules[W16ModuleVer].count, 12);
+    host_expect_u32("WINSOCK", w16_modules[W16ModuleWinsock].count, 54);
 }
 
 /* The calls SETUP.EXE's startup makes first, at the ordinals it imports them by. */

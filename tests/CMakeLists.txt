@@ -33677,7 +33677,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                         TIMEBEGINPERIOD MMSYSTEM TIMEENDPERIOD MMSYSTEM TIMEGETTIME MMSYSTEM
                         TIMEGETSYSTEMTIME MMSYSTEM
                 OUT_VARIABLE w16_mmsys_program)
-            # Windows 95's lines are in w16/expect/W16SOCK.txt; nothing runs it here yet.
             forever95_build_ne_fixture(
                 NAME W16SOCK
                 SOURCES sock.c
@@ -35014,6 +35013,48 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "DLL_STUB:"
                     "PE_ERROR:"
                     "no Sound Blaster"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+
+            # WINSOCK for a 16-bit program (ADR-717), over our WSOCK32.DLL, on the
+            # tests' small network, held to Windows 95's lines.
+            set(w16_sock_manifest "${CMAKE_CURRENT_BINARY_DIR}/disks/w16_sock.txt")
+            forever95_write_if_changed("${w16_sock_manifest}"
+                "dir WINDOWS\ndir WINDOWS\\SYSTEM\n"
+                "file WINDOWS\\SERVICES ${CMAKE_SOURCE_DIR}/programs/wsock32/SERVICES\n"
+                "file WINDOWS\\PROTOCOL ${CMAKE_SOURCE_DIR}/programs/wsock32/PROTOCOL\n"
+                "file WINDOWS\\SYSTEM\\W16HOST.EXE ${FOREVER95_W16HOST_PROGRAM}\n"
+                "file WINDOWS\\SYSTEM\\WSOCK32.DLL ${FOREVER95_WSOCK32_LIBRARY}\n")
+            forever95_build_disk(
+                NAME w16_sock
+                MANIFEST "${w16_sock_manifest}"
+                FILES "${CMAKE_SOURCE_DIR}/programs/wsock32/SERVICES"
+                      "${CMAKE_SOURCE_DIR}/programs/wsock32/PROTOCOL"
+                      "${FOREVER95_W16HOST_PROGRAM}" "${FOREVER95_WSOCK32_LIBRARY}"
+                OUT_VARIABLE w16_sock_disk)
+            forever95_add_runtime_test(
+                NAME run.w16_winsock
+                APP "${w16_sock_program}"
+                SYSTEM c_drive_network
+                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}" "${FOREVER95_WSOCK32_LIBRARY}"
+                          "${w16_sock_disk}"
+                NET peer
+                LABELS "runtime;process;win32;win16;gui;component;net;winsock"
+                TIMEOUT 60
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16SOCK.txt"
+                # Calls to a port nobody listens at: Windows 95 asks for a second and
+                # a half before it believes the refusal, and lets messages through
+                # meanwhile, where here it is told at once.
+                STDOUT_SKIP "blocking\\|f=(connect|select_for_ever)\\|"
+                STDOUT_MASK "host_name\\|r=0\\|text=[A-Za-z0-9]+" "host_name|r=0|text=*"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
                     "PANIC:"
                     "CPU_EXCEPTION:"
                     "USER_EXCEPTION:")

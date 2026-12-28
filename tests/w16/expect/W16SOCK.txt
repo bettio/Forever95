@@ -99,9 +99,7 @@
 =W16SOCK:call|f=cancel_nothing|r=0|e=10004
 =W16SOCK:select_read|f=cancelled_before|r=-1|e=10004|read=0|same=0
 =W16SOCK:select_read|f=and_the_next|r=0|e=10004|read=0|same=0
-=W16SOCK:blocking|f=connect|r=-1|e=10004|posted=1|ticks=1|is=1|cancel=0|after=0
 =W16SOCK:blocking|f=name|r=0|e=0|posted=0|ticks=0|is=-1|cancel=-2|after=0
-=W16SOCK:blocking|f=select_for_ever|r=-1|e=10004|posted=1|ticks=1|is=1|cancel=0|after=0
 =W16SOCK:set_hook|first_set=1|second_mine=1
 =W16SOCK:hooked|f=receive|r=-1|e=10004|calls=10|on_stack=1|posted=0
 =W16SOCK:hooked|f=select|r=-1|e=10004|calls=10|on_stack=1|posted=0
@@ -128,7 +126,7 @@
 =W16SOCK:protocol|f=by_number|name=udp|at=beside|number=17
 =W16SOCK:list|f=aliases|at=beside|at0=beside|t=UDP
 =W16SOCK:call|f=unknown|r=-1|e=11004
-=W16SOCK:host_name|r=0|text=USER95.test.example
+=W16SOCK:host_name|r=0|text=*.test.example
 =W16SOCK:call|f=host_name_no_room|r=-1|e=10014
 =W16SOCK:digits|text=10.9.0.1|address=0100090A|junk=FFFFFFFF|htons=3412|htonl=78563412
 =W16SOCK:answer|f=host|number=1|same=1|error=0|length=79

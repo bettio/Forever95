@@ -33,6 +33,7 @@ typedef enum
     W16ModuleSound,
     W16ModuleMmsystem,
     W16ModuleVer,
+    W16ModuleWinsock,
     W16ModuleCount
 } w16_module_t;
 
