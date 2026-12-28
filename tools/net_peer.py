@@ -25,6 +25,7 @@ has come too far when it has no more steps to go. At its port 8 the router takes
 a datagram that names a group, a port and some bytes, and sends those bytes there
 itself, so that a guest can hear a group's datagram from another machine. From
 its port 86 come a datagram, and after a rest six at once, for one of any kind.
+LATE answers a ping alone, and takes its time.
 Every other frame is counted and left alone, so nobody else is there.
 
 A busy one has other machines on it too, which look for each other all the
@@ -59,6 +60,8 @@ BROADCAST = b"\xff" * ADDRESS_SIZE
 QUIET_SECONDS = 0.1
 OTHER_HARDWARE = bytes.fromhex("020000000014")
 OTHER, SOUGHT = "10.9.0.20", "10.9.0.21"
+# One that is far away, or slow: a tenth of a second passes before it answers.
+LATE, LATE_SECONDS = "10.9.0.3", 0.1
 HARDWARE = bytes.fromhex("020000000002")
 ROUTER = "10.9.0.1"
 SECOND_SERVER = "10.9.0.2"
@@ -162,9 +165,9 @@ def control(to_hardware, sender, to, kind, code, rest):
 
 
 def arp_answers(frame):
-    """The peer's own two addresses have its hardware one."""
+    """The peer's own three addresses have its hardware one."""
     operation, sender, sender_address, _, target = struct.unpack_from(">H6s4s6s4s", frame, 20)
-    if operation == 1 and target in (address(ROUTER), address(SECOND_SERVER)):
+    if operation == 1 and target in (address(ROUTER), address(SECOND_SERVER), address(LATE)):
         answer = (sender + HARDWARE
                   + struct.pack(">HHHBBH", ETHERTYPE_ARP, 1, ETHERTYPE_IP, 6, 4, 2)
                   + HARDWARE + target + sender + sender_address)
@@ -281,6 +284,10 @@ class Network:
                 return
         if server == UNREACHABLE:
             yield control(sender, ROUTER, back, NO_WAY, NO_HOST, told)
+        elif server == LATE:
+            if protocol == PROTOCOL_ICMP and payload[0] == PING:
+                time.sleep(LATE_SECONDS)
+                yield control(sender, server, back, PING_REPLY, 0, payload[4:])
         elif server not in WEB and server not in (ROUTER, SECOND_SERVER):
             return
         elif server in WEB and steps <= 1:

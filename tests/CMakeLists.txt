@@ -29316,13 +29316,14 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         REJECT "the network stack" "DLL_STUB:" "APP: fault" "USER_EXCEPTION:" "PANIC:")
 
     # PING.EXE (ADR-710), a boot for each thing it says, most of them in Windows
-    # 95's words: a computer that answers, by its name; nobody; no way there; too
-    # many steps; no such name; the largest request; and its help. The times are
-    # the host's matter.
+    # 95's words: a computer that answers, by its name; nobody; one that takes a
+    # tenth of a second; no way there; too many steps; no such name; the largest
+    # request; and its help. The times are the host's matter.
     set(ping_REJECT "the network stack" "DLL_STUB:" "APP: fault" "USER_EXCEPTION:" "PANIC:")
     foreach(ping IN ITEMS
             "answered|-n 2 www.test.example|0|Pinging host.test.example [192.0.2.7] with 32 bytes of data:|Reply from 192.0.2.7: bytes=32 time"
             "nobody|-n 1 -w 300 10.9.0.99|1|Pinging 10.9.0.99 with 32 bytes of data:|Request timed out."
+            "late|-n 1 10.9.0.3|0|Pinging 10.9.0.3 with 32 bytes of data:|Reply from 10.9.0.3: bytes=32 time"
             "no_way|/n 1 192.0.2.66|1|Reply from 10.9.0.1: Destination host unreachable."
             "steps|-n 1 -i 1 192.0.2.7|1|Reply from 10.9.0.1: TTL expired in transit."
             "by_address|-a -n 1 -l 0 10.9.0.1|0|Pinging router.test.example [10.9.0.1] with 0 bytes of data:|Reply from 10.9.0.1: bytes=0 time"
@@ -29352,6 +29353,20 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             EXPECT ${ping} "APP_EXIT: ${status}"
             REJECT ${ping_reject} "This PC")
     endforeach()
+
+    # The PC itself answers at once, before it has an address: nobody is at this
+    # cable's other end, so it would be seconds until it gives itself one.
+    forever95_add_runtime_test(
+        NAME winsock.ping_itself_first
+        APP "${FOREVER95_PING_PROGRAM}"
+        ARGS "-n 1 127.0.0.1"
+        LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}" "${FOREVER95_ICMP_LIBRARY}"
+        SYSTEM network
+        PCI_CARDS rtl8139
+        LABELS "dll;net;runtime;winsock;win32"
+        TIMEOUT 40
+        EXPECT "APP_STDOUT: Reply from 127.0.0.1: bytes=32 time" "APP_EXIT: 0"
+        REJECT ${ping_REJECT} "tcpip: address" "timed out")
 
     # And why nobody answers a PC without a card: it is on no network, or has
     # none at all, where no init starts the one it has with itself.
