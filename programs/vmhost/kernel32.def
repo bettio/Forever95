@@ -85,3 +85,6 @@ CreateFileMappingA@24
 MapViewOfFile@20
 GetCurrentProcessId@0
 GetSystemDirectoryA@8
+CreateEventA@16
+OpenEventA@12
+SetEvent@4

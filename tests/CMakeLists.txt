@@ -547,6 +547,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/vmhost/keyboard.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_keyboard.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/mouse.c"
+        "${CMAKE_SOURCE_DIR}/programs/vmhost/packet.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/mouse_pointer.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/cmos.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/adlib.c"
@@ -554,6 +555,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/programs/vmhost/soundblaster.c"
         "${CMAKE_SOURCE_DIR}/programs/vmhost/sound_ring.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_mouse.c"
+        "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_packet.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_pointer.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_cmos.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_vmhost_adlib.c"
@@ -641,7 +643,7 @@ if(FOREVER95_HOST_CC)
                         FILES "calc.exe=${CMAKE_CURRENT_SOURCE_DIR}/setup/calc_folder.txt"
                         OUT_VARIABLE setup_folder_cab)
 
-    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive step_time calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_button gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_palette ddraw_clip ddraw_rows ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules midi_song fm_synth file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock net_link socket_table reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map card_memory lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_mapping gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_searches vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_vga vmhost_picture vmhost_vesa vmhost_planes vmhost_glyphs vmhost_pointer vmhost_cmos vmhost_adlib vmhost_dma vmhost_ring vmhost_soundblaster vmhost_keyboard vmhost_mouse vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
+    set(host_test_suites libk boot_info f95_boot cab_read cab_index f95_setup f95_components setup_look setup_mbr setup_zip setup_freedos setup_volume setup_packages setup_target boot_objects phys frames vm user_access kernel_stacks regions address_space pe imports handles tls threads process_pool run_queue deadlines kernel_lock wait_queue object_pool shared_objects shared_views atoms registry heap global_memory profile hive step_time calendar muldiv locale sort wsprintf gui_atom gui_prop gui_hook gui_table gui_hot_key gui_attach gui_button gui_clipboard gui_text gui_listbox gui_tree gui_dde gui_combo gui_font gui_caret gui_defer gui_draw_text file_title ddraw_format ddraw_caps ddraw_modes ddraw_palette ddraw_clip ddraw_rows ddraw_level ddraw_layout ddraw_blit ddraw_chain ddraw_refresh mixer_streams dsound_rules midi_song fm_synth file_path path_compact format_message console_screen console_input char_device kernel_log component_elf start_list pci net_queue random_pool tcpip_fibers tcpip_heap tcpip_locks tcpip_log tcpip_pools tcpip_server tcpip_card tcpip_address tcpip_names rtl8139 rtl8139_ring display_vbe display_present disk_image fat_match fat_partition sharing iso9660 device_names disk_shape volume_lock net_link socket_table reloc codepage exports pe_resource k32_registry k32_image gfx_surface gfx_draw gfx_shape gfx_bitmap sha256 gfx_hash gfx_text gfx_font gfx_cursor gfx_icon gui_icon gfx_scene device_map card_memory lfb gui_ops gui_window gui_arrange gui_screen gui_mdi gui_queue gui_paint gui_edge gui_frame gui_metrics gui_scrollbar gui_region gui_rgn gui_input gui_keyboard gui_gdi gui_mapping gui_menu gui_menu_cascade gui_text_store gui_shell_hook gui_switch icon_layout shell_link change_watch recycle folder_text progman_parse console_fonts gui_template gui_dialog input_gather input_ring ps2_keyboard ps2_mouse trap_frame ldt_check rtc_moment executable vm86 decode16 fault16 faultbox vmhost_cpu vmhost_segments vmhost_protected vmhost_command vmhost_load vmhost_dos vmhost_searches vmhost_memory vmhost_pc vmhost_machine vmhost_video vmhost_vga vmhost_picture vmhost_vesa vmhost_planes vmhost_glyphs vmhost_pointer vmhost_cmos vmhost_adlib vmhost_dma vmhost_ring vmhost_soundblaster vmhost_keyboard vmhost_mouse vmhost_packet vmhost_xms vmhost_dpmi vmhost_dpmi_dos vmhost_dpmi_faults vmhost_dpmi_memory vmhost_dpmi_real vmhost_appsinf vmhost_pif vmhost_process w16_modules w16_global w16_local w16_ne w16_load w16_task w16_entry w16_user w16_res w16_ne_resource w16_handles w16_proc w16_msg)
 
     # The sources are compiled in one command with no dependency file, so the
     # headers they include are listed too, or a changed constant would leave
@@ -1389,6 +1391,8 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     forever95_build_dos_fixture(NAME D1ENV SOURCES d1env.c OUT_VARIABLE dos_d1env_program)
     forever95_build_dos_fixture(NAME D1ENTC COM SOURCES d1entc.c OUT_VARIABLE dos_d1entc_program)
     forever95_build_dos_fixture(NAME D1BIOS SOURCES d1bios.c OUT_VARIABLE dos_d1bios_program)
+    forever95_build_dos_fixture(NAME PACKET SOURCES packet.c packet_a.asm
+                                OUT_VARIABLE dos_packet_program)
     forever95_build_dos_fixture(NAME D1TMR SOURCES d1tmr.c OUT_VARIABLE dos_d1tmr_program)
     forever95_build_dos_fixture(NAME D1VID SOURCES d1vid.c OUT_VARIABLE dos_d1vid_program)
     forever95_build_dos_fixture(NAME D1SCR SOURCES d1scr.c OUT_VARIABLE dos_d1scr_program)
@@ -33393,6 +33397,47 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "CPU_EXCEPTION:"
                     "USER_EXCEPTION:")
         endforeach()
+
+        # The packet driver of a DOS window (ADR-718) for a program of ours that has a
+        # network of its own: what the driver says and refuses, and then the small
+        # network's router and this very PC, each found by its address and asked for
+        # an echo. Without a card INT 60h is empty.
+        forever95_add_runtime_test(
+            NAME run.dos_packet
+            APP "${dos_packet_program}"
+            LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+            SYSTEM network
+            NET peer
+            LABELS "runtime;process;win32;net;component"
+            TIMEOUT 40
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/PACKET.txt"
+            EXPECT
+                "APP: entered"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "PE_ERROR:"
+                "PANIC:"
+                "CPU_EXCEPTION:"
+                "USER_EXCEPTION:")
+        forever95_add_runtime_test(
+            NAME run.dos_packet_none
+            APP "${dos_packet_program}"
+            ARGS "/N"
+            LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+            LABELS "runtime;process;win32;net"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/PACKETN.txt"
+            EXPECT
+                "APP: entered"
+                "RUN: exited"
+                "APP_EXIT: 0"
+                "RUN: done"
+            REJECT
+                "PE_ERROR:"
+                "PANIC:"
+                "CPU_EXCEPTION:"
+                "USER_EXCEPTION:")
 
         # D1BIOS, D1TMR and D1VID, held to Windows 95's DOS box in D1: the data area,
         # the vectors nobody serves (ADR-347; Windows 95 has 28h among them), INT 11h, 12h, 15h and 1Ah, the ROM's bytes, the flags, the ports, HLT

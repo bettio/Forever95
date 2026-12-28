@@ -58,7 +58,8 @@
 /* The timer's ports: 40h to 43h. */
 #define TIMER_PORT 0x40U
 #define TIMER_PORTS 4U
-/* A guest whose sound card plays has a step this often, in milliseconds: the host's own tick. */
+/* A guest whose sound card plays, or that has a network card, has a step this often, in
+ * milliseconds: the host's own tick. */
 #define SOUND_INTERVAL 10U
 
 /* The ROM's services: HLT, then one of these. */
@@ -201,7 +202,9 @@ static uint32_t deadline(const Machine *machine, uint32_t now)
 {
     uint32_t longest = pc_longest_run(&machine->pc);
 
-    if (machine->sound != NULL && soundblaster_busy(machine->sound) && longest > SOUND_INTERVAL) {
+    if (((machine->sound != NULL && soundblaster_busy(machine->sound)) ||
+         (machine->packet != NULL && packet_open(machine->packet))) &&
+        longest > SOUND_INTERVAL) {
         longest = SOUND_INTERVAL;
     }
 
@@ -225,15 +228,22 @@ static void deliver(Machine *machine, Vm *vm, GuestRegs *regs)
     }
 }
 
-/* The ROM's routine that calls the mouse's handler, which is real-mode code. */
-static bool enter_mouse(Machine *machine, Vm *vm, GuestRegs *regs)
+/* A routine of the ROM's that calls a handler of the program's, which is real-mode code. */
+static bool enter_routine(Machine *machine, Vm *vm, GuestRegs *regs, uint16_t offset)
 {
     if (vm->mode == CpuModeReal) {
-        return cpu_interrupt_enter(vm, regs, MACHINE_ROM_SEGMENT, ROM_MOUSE);
+        return cpu_interrupt_enter(vm, regs, MACHINE_ROM_SEGMENT, offset);
     }
 
     return machine->dpmi != NULL &&
-           dpmi_enter_real(machine->dpmi, vm, regs, MACHINE_ROM_SEGMENT, ROM_MOUSE);
+           dpmi_enter_real(machine->dpmi, vm, regs, MACHINE_ROM_SEGMENT, offset);
+}
+
+/* Whether a handler may be called now: with the guest's interrupts on and none in service. */
+static bool may_enter(const Machine *machine, const GuestRegs *regs)
+{
+    return (regs->eflags & CPU_FLAG_INTERRUPT) != 0 && machine->pc.master.isr == 0 &&
+           machine->pc.slave.isr == 0;
 }
 
 /*
@@ -243,9 +253,13 @@ static bool enter_mouse(Machine *machine, Vm *vm, GuestRegs *regs)
  */
 static bool mouse_waits(const Machine *machine, const GuestRegs *regs, uint32_t now)
 {
-    return machine->mouse != NULL && (regs->eflags & CPU_FLAG_INTERRUPT) != 0 &&
-           machine->pc.master.isr == 0 && machine->pc.slave.isr == 0 &&
-           mouse_due(machine->mouse, now);
+    return machine->mouse != NULL && may_enter(machine, regs) && mouse_due(machine->mouse, now);
+}
+
+/* Whether a frame's receiver is, as a card's interrupt would have it called. */
+static bool packet_waits(const Machine *machine, Vm *vm, const GuestRegs *regs)
+{
+    return machine->packet != NULL && may_enter(machine, regs) && packet_due(machine->packet, vm);
 }
 
 /*
@@ -253,12 +267,13 @@ static bool mouse_waits(const Machine *machine, const GuestRegs *regs, uint32_t 
  * it halts again. The host's wait may end before the timer's interrupt is
  * due, as the two clocks have steps of their own.
  */
-static void halt_on(Machine *machine, GuestRegs *regs, uint32_t now)
+static void halt_on(Machine *machine, Vm *vm, GuestRegs *regs, uint32_t now)
 {
     uint8_t vector;
 
     machine->halted = false;
-    if (!pc_pending(&machine->pc, &vector) && !mouse_waits(machine, regs, now)) {
+    if (!pc_pending(&machine->pc, &vector) && !mouse_waits(machine, regs, now) &&
+        !packet_waits(machine, vm, regs)) {
         regs->eip--;
     }
 }
@@ -289,17 +304,21 @@ static cpu_next_t settle(Vm *vm, GuestRegs *regs, cpu_next_t next)
     }
     run_sound(machine, now);
     if (machine->halted) {
-        halt_on(machine, regs, now);
+        halt_on(machine, vm, regs, now);
     }
     deliver(machine, vm, regs);
-    if (mouse_waits(machine, regs, now) && enter_mouse(machine, vm, regs)) {
+    if (mouse_waits(machine, regs, now) && enter_routine(machine, vm, regs, ROM_MOUSE)) {
         mouse_entered(machine->mouse, now);
+    } else if (packet_waits(machine, vm, regs) &&
+               enter_routine(machine, vm, regs, PACKET_ROM_RECEIVER)) {
+        packet_entered(machine->packet);
     }
     vm->until = deadline(machine, now);
-    /* The window for the mouse's handler too: an INT 8 that ends with IRET otherwise hides it. */
+    /* The window for these handlers too: an INT 8 that ends with IRET otherwise hides it. */
     if (pc_wants_window(&machine->pc, regs) ||
-        (machine->mouse != NULL && (regs->eflags & CPU_FLAG_INTERRUPT) == 0 &&
-         mouse_due(machine->mouse, now))) {
+        ((regs->eflags & CPU_FLAG_INTERRUPT) == 0 &&
+         ((machine->mouse != NULL && mouse_due(machine->mouse, now)) ||
+          (machine->packet != NULL && packet_due(machine->packet, vm))))) {
         regs->eflags |= CPU_FLAG_WINDOW;
     } else {
         regs->eflags &= ~(uint32_t) CPU_FLAG_WINDOW;
@@ -333,6 +352,9 @@ static cpu_next_t rom_call(Machine *machine, Vm *vm, GuestRegs *regs)
         mouse_returned(machine->mouse);
     } else if (service == SERVICE_XMS && machine->xms != NULL) {
         xms_call(machine->xms, vm, regs);
+    } else if (service >= PACKET_SERVICE_CALL && service <= PACKET_SERVICE_DONE &&
+               machine->packet != NULL) {
+        packet_service(machine->packet, vm, regs, service);
     } else if (service == SERVICE_BREAK_RETURNED && machine->clock.broke != NULL) {
         return machine->clock.broke(machine->clock.context, vm, regs);
     }
@@ -546,6 +568,7 @@ bool machine_start(Machine *machine, Vm *vm, GuestRegs *regs, const MachineClock
 {
     machine->clock = *clock;
     machine->mouse = NULL;
+    machine->packet = NULL;
     machine->dpmi = NULL;
     machine->sound = NULL;
     machine->halted = false;

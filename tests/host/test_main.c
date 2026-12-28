@@ -224,6 +224,7 @@ static const Suite suites[] = {
     {"display_present", test_display_present},
     {"vmhost_keyboard", test_vmhost_keyboard},
     {"vmhost_mouse", test_vmhost_mouse},
+    {"vmhost_packet", test_vmhost_packet},
     {"vmhost_xms", test_vmhost_xms},
     {"vmhost_dpmi", test_vmhost_dpmi},
     {"vmhost_dpmi_dos", test_vmhost_dpmi_dos},

@@ -22,6 +22,7 @@
 #include "dos.h"
 #include "dpmi.h"
 #include "mouse.h"
+#include "packet.h"
 #include "pc.h"
 #include "soundblaster.h"
 #include "xms.h"
@@ -85,6 +86,8 @@ typedef struct
     DosMouse *mouse;
     /* The extended memory driver, whose entry is in the ROM; NULL for none. */
     DosXms *xms;
+    /* The packet driver, whose receivers the ROM calls; NULL on a PC without a network card. */
+    DosPacket *packet;
     /* The DPMI host, which every event of the guest's goes to first; NULL for none. */
     Dpmi *dpmi;
     /* The sound card, which plays as the clock moves, and when it was last let; NULL for none. */

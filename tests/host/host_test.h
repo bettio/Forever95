@@ -205,6 +205,7 @@ void test_display_vbe(void);
 void test_display_present(void);
 void test_vmhost_keyboard(void);
 void test_vmhost_mouse(void);
+void test_vmhost_packet(void);
 void test_vmhost_xms(void);
 void test_vmhost_dpmi(void);
 void test_vmhost_dpmi_dos(void);

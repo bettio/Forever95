@@ -55,6 +55,8 @@
 #include "machine.h"
 #include "mouse.h"
 #include "mouse_pointer.h"
+#include "packet.h"
+#include "packet_card.h"
 #include "multiplex.h"
 #include "screen.h"
 #include "settings.h"
@@ -168,6 +170,7 @@ typedef struct
     DosMouse mouse;
     MousePointer pointer;
     DosXms xms;
+    DosPacket packet;
     Dpmi dpmi;
     Viewer viewer;
     Cmos cmos;
@@ -918,13 +921,21 @@ static uint32_t clock_now(void *context)
 }
 
 /* The guest idles with its interrupts on: the host sleeps until its next tick. */
+/* The program a packet driver's handle belongs to. */
+static uint16_t program_now(void *context)
+{
+    (void) context;
+
+    return dos.psp;
+}
+
 static void clock_wait(void *context, uint32_t until)
 {
     DWORD now = GetTickCount();
 
     (void) context;
     if ((LONG) (until - now) > 0) {
-        Sleep(until - now);
+        packet_card_wait(until - now);
     }
 }
 
@@ -1768,6 +1779,9 @@ static void program_ends(void *context, Vm *guest, uint16_t psp, bool stays)
     if (stays) {
         return;
     }
+    if (own->machine.packet != NULL) {
+        packet_program_ends(own->machine.packet, psp);
+    }
     if (psp == own->fm_psp) {
         adlib_release(&own->adlib);
     }
@@ -1951,6 +1965,10 @@ void mainCRTStartup(void)
     host.machine.mouse = &host.mouse;
     xms_start(&host.xms, pif || primary ? settings.xms_kilobytes : XMS_NO_LIMIT);
     host.machine.xms = &host.xms;
+    if (packet_card_there() &&
+        packet_start(&host.packet, &vm, packet_card_start(program_now, &host))) {
+        host.machine.packet = &host.packet;
+    }
     dpmi_amounts.machine = extended_kilobytes();
     dpmi_amounts.limit = pif || primary ? settings.dpmi_kilobytes : DPMI_NO_LIMIT;
     dpmi_start(&host.dpmi, &dpmi_os, &host, &dos, &host.memory, &dpmi_amounts);

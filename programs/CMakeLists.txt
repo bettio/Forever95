@@ -229,7 +229,7 @@ forever95_build_program(
             video_modes.c video_colours.c video_window.c video_glyphs.c bios_fonts.c vesa.c
             screen.c keyboard.c chario.c
             multiplex.c longnames.c long_os.c mouse.c mouse_pointer.c xms.c appsinf.c pif.c
-            settings.c
+            settings.c packet.c packet_card.c ../netcall/netcall.c
             picture.c viewer.c
             cmos.c adlib.c dma.c soundblaster.c sound_ring.c sound_out.c
             segments.c protected.c decode16.c ldt.c dpmi.c dpmi_levels.c dpmi_interrupts.c
@@ -237,6 +237,7 @@ forever95_build_program(
             dpmi_exec.c dosfault.c dosfault_text.c
             ../setup/template.c ../../kernel/arch/i386/ldt_check.c
     IMPORTS kernel32.def
+    INCLUDES "${CMAKE_SOURCE_DIR}/components/include"
     HEADERS "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/cpu.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/command.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/dos.h"
@@ -273,6 +274,8 @@ forever95_build_program(
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/mouse.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/mouse_pointer.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/xms.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/packet.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/packet_card.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/appsinf.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/pif.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/settings.h"
@@ -285,6 +288,7 @@ forever95_build_program(
             "${CMAKE_CURRENT_SOURCE_DIR}/vmhost/include/dosfault.h"
             "${CMAKE_CURRENT_SOURCE_DIR}/setup/template.h"
             "${CMAKE_SOURCE_DIR}/kernel/arch/i386/ldt_check.h"
+            ${network_call_headers}
     OUT_VARIABLE doshost_program)
 set(FOREVER95_DOSHOST_PROGRAM "${doshost_program}" PARENT_SCOPE)
 
