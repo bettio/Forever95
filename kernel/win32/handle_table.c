@@ -11,6 +11,7 @@
 #include "file_object.h"
 #include "process.h"
 #include "shared_objects.h"
+#include "socket_pending.h"
 #include "sockets.h"
 #include "thread.h"
 #include "toolhelp.h"
@@ -131,6 +132,10 @@ bool handle_table_close(ProcessHandles *handles, uint32_t handle)
 
     if (entry == NULL) {
         return false;
+    }
+
+    if (entry->type == Win32HandleSocket) {
+        socket_pending_closed(handles, handle);
     }
 
     Thread *thread = entry->type == Win32HandleThread ? (Thread *) entry->object : NULL;

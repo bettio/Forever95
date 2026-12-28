@@ -77,6 +77,25 @@ uint8_t *net_client_room_bytes(uint32_t room);
 bool net_client_ask(uint32_t room, const NetRequest *request, NetAnswer *answer);
 
 /**
+ * @brief A room for a request that no thread waits for, now or not at all
+ *
+ * Every thread that waits for one comes first.
+ */
+bool net_client_try_room(uint32_t bytes, uint32_t *room_out);
+
+/**
+ * @brief Give such a room back, unasked
+ */
+void net_client_return_room(uint32_t room);
+
+/**
+ * @brief Ask in such a room, which goes back by itself with the answer
+ *
+ * @param tag Not 0: what socket_pending_answered() is told the answer under
+ */
+void net_client_ask_beside(uint32_t room, const NetRequest *request, uint32_t tag);
+
+/**
  * @brief Ask for a socket to be closed, which nobody waits for
  *
  * @param socket The process's number for it

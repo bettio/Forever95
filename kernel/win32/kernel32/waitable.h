@@ -14,6 +14,7 @@ extern "C" {
 #include <stdbool.h>
 #include <stdint.h>
 
+#include "shared_objects.h"
 #include "wait_queue.h"
 
 /*
@@ -114,6 +115,15 @@ void waitable_release(void *context);
  * @return The waiter that took it, or NULL when none did and the object stays signalled
  */
 struct Thread *waitable_hand_off(WaitQueue *queue);
+
+/**
+ * @brief SetEvent, for an event the system sets for a program
+ *
+ * A manual-reset event lets every waiter go and stays set. An automatic one
+ * goes to the longest waiter, or stays set for the next wait when there is
+ * none: either way one wait takes the signal.
+ */
+void waitable_set_event(SharedEvent *event);
 
 /**
  * @brief WaitForSingleObject on a mutex or a semaphore, as one of many

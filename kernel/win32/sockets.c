@@ -9,12 +9,13 @@
 #include "net_client.h"
 #include "physmap.h"
 #include "scheduler.h"
+#include "socket_pending.h"
 #include "socket_watch.h"
 #include "thread.h"
 
 static PhysAllocator *memory;
 
-static void *take_page(void)
+void *sockets_take_page(void)
 {
     PhysRange page;
 
@@ -25,14 +26,14 @@ static void *take_page(void)
     return phys_to_virt(page.base);
 }
 
-static void give_page(void *page)
+void sockets_give_page(void *page)
 {
     PhysRange range = {virt_to_phys_kernel_direct(page), SOCKET_PAGE_SIZE};
 
     (void) phys_release_range(memory, range);
 }
 
-static const SocketPages pages = {take_page, give_page};
+static const SocketPages pages = {sockets_take_page, sockets_give_page};
 static SocketTable table = {.pages = &pages};
 
 /* Those the network process has not been asked to close yet, for want of room. */
@@ -58,6 +59,7 @@ static void tell_changed(Socket *socket)
         wake_all(&watching);
     }
     socket_watch_look(socket);
+    socket_pending_look(socket);
 }
 
 void sockets_use(PhysAllocator *allocator)
@@ -164,6 +166,7 @@ void sockets_server_ended(void)
     Socket *socket;
 
     closing = NULL;
+    socket_pending_unasked();
     while ((socket = socket_table_next(&table, owner)) != NULL) {
         owner = socket->owner;
         if (socket->handles == 0) {

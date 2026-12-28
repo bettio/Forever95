@@ -31,6 +31,12 @@ extern "C" {
 void sockets_use(PhysAllocator *allocator);
 
 /**
+ * @brief A page of that memory, SOCKET_PAGE_SIZE bytes on a page's border, or NULL
+ */
+void *sockets_take_page(void);
+void sockets_give_page(void *page);
+
+/**
  * @brief A record for a socket the network process is about to be asked for
  *
  * It has no handle, and goes by itself if the thread ends before the answer.

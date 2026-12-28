@@ -9,6 +9,7 @@
 #include "cpu.h"
 #include "handle_table.h"
 #include "libk.h"
+#include "overlapped.h"
 #include "process.h"
 #include "scheduler.h"
 #include "shared_objects.h"
@@ -325,11 +326,6 @@ static SharedObject *event_of(DWORD hEvent)
     return object;
 }
 
-/*
- * A manual-reset event lets every waiter go and stays set. An automatic one
- * goes to the longest waiter, or stays set for the next wait when there is
- * none: either way one wait takes the signal.
- */
 BOOL WINAPI k32_SetEvent(DWORD hEvent)
 {
     SharedObject *object = event_of(hEvent);
@@ -337,18 +333,7 @@ BOOL WINAPI k32_SetEvent(DWORD hEvent)
     if (object == NULL) {
         return FALSE;
     }
-
-    SharedEvent *event = &object->as.event;
-    Thread *waiter;
-
-    if (event->manual_reset) {
-        event->signalled = true;
-        while ((waiter = wait_queue_pop(&event->waiters)) != NULL) {
-            scheduler_wake(waiter, WAIT_OBJECT_0);
-        }
-    } else if (waitable_hand_off(&event->waiters) == NULL) {
-        event->signalled = true;
-    }
+    waitable_set_event(&object->as.event);
 
     return TRUE;
 }
@@ -365,16 +350,6 @@ BOOL WINAPI k32_ResetEvent(DWORD hEvent)
 
     return TRUE;
 }
-
-/* OVERLAPPED, as a program has it: what came of the call, how many bytes, and the event told. */
-typedef struct
-{
-    uint32_t internal;
-    uint32_t internal_high;
-    uint32_t offset;
-    uint32_t offset_high;
-    uint32_t event;
-} Overlapped;
 
 typedef struct
 {

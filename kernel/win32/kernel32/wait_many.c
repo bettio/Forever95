@@ -44,6 +44,20 @@ Thread *waitable_hand_off(WaitQueue *queue)
     return NULL;
 }
 
+void waitable_set_event(SharedEvent *event)
+{
+    Thread *waiter;
+
+    if (event->manual_reset) {
+        event->signalled = true;
+        while ((waiter = wait_queue_pop(&event->waiters)) != NULL) {
+            scheduler_wake(waiter, WAIT_OBJECT_0);
+        }
+    } else if (waitable_hand_off(&event->waiters) == NULL) {
+        event->signalled = true;
+    }
+}
+
 /*
  * A handle Windows 95 waits on, or false for one it answers 6 for. The
  * pseudo-handles of the calling process and thread are waited on and never

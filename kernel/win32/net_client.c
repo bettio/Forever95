@@ -15,6 +15,7 @@
 #include "libk.h"
 #include "physmap.h"
 #include "scheduler.h"
+#include "socket_pending.h"
 #include "sockets.h"
 #include "thread.h"
 #include "wait_queue.h"
@@ -38,6 +39,8 @@ typedef struct
     bool abandoned[NET_SLOTS];
     /* The owner of the socket each room's request makes, or 0. */
     uint32_t makes[NET_SLOTS];
+    /* What a request that no thread waits for was asked under, or 0. */
+    uint32_t beside[NET_SLOTS];
 } NetClient;
 
 /* What a thread's wait says of the room it holds: the room and the offer it is of, never 0. */
@@ -89,6 +92,9 @@ static void hand_out(void)
         wait_queue_pop(&network.wanting);
         thread->wait.network_room = held_name(room);
         scheduler_wake(thread, 0);
+    }
+    if (network.link.served && wait_queue_first(&network.wanting) == NULL) {
+        socket_pending_room();
     }
 }
 
@@ -158,6 +164,17 @@ static void finish_for_nobody(uint32_t room)
     }
 }
 
+static void answer_beside(uint32_t room)
+{
+    uint32_t tag = network.beside[room];
+    NetAnswer answer;
+
+    net_link_read(&network.link, room, &answer);
+    network.beside[room] = 0;
+    socket_pending_answered(tag, &answer, net_link_bytes(&network.link, room));
+    net_link_give(&network.link, room);
+}
+
 void net_client_notified(void)
 {
     NetEvent event;
@@ -189,7 +206,9 @@ void net_client_notified(void)
         if (!net_link_answered(&network.link, room)) {
             continue;
         }
-        if (network.abandoned[room]) {
+        if (network.beside[room] != 0) {
+            answer_beside(room);
+        } else if (network.abandoned[room]) {
             finish_for_nobody(room);
         } else {
             wake_all(&network.answered[room]);
@@ -235,6 +254,25 @@ bool net_client_take_room(uint32_t bytes, uint32_t *room_out)
 uint8_t *net_client_room_bytes(uint32_t room)
 {
     return net_link_bytes(&network.link, room);
+}
+
+bool net_client_try_room(uint32_t bytes, uint32_t *room_out)
+{
+    return network.offered && network.link.served && wait_queue_first(&network.wanting) == NULL &&
+           net_link_take(&network.link, bytes, room_out);
+}
+
+void net_client_return_room(uint32_t room)
+{
+    net_link_give(&network.link, room);
+}
+
+void net_client_ask_beside(uint32_t room, const NetRequest *request, uint32_t tag)
+{
+    network.makes[room] = 0;
+    network.beside[room] = tag;
+    net_link_ask(&network.link, room, request);
+    notify();
 }
 
 bool net_client_close(uint32_t socket, bool cut)

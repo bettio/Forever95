@@ -57,6 +57,7 @@
 #include "serial.h"
 #include "shared_objects.h"
 #include "shared_views.h"
+#include "socket_pending.h"
 #include "sockets.h"
 #include "sound_buffers.h"
 #include "syscall.h"
@@ -4758,7 +4759,8 @@ static void run_network_checks_as(const SuiteContext *context, const AppCheck *c
         run_self_checking_application(context, checks, checks_len);
     }
     qemu_test_check("network_after_run", net_client_offered() == !server_ends &&
-                                             net_client_rooms_taken() == 0 && sockets_live() == 0);
+                                             net_client_rooms_taken() == 0 && sockets_live() == 0 &&
+                                             socket_pending_live() == 0);
 
     space_baseline = before;
     end_others(process_current());

@@ -327,6 +327,7 @@ add_library(forever95_core OBJECT
     kernel/win32/net_client.c
     kernel/win32/socket_table.c
     kernel/win32/sockets.c
+    kernel/win32/socket_pending.c
     kernel/win32/fm.c
     kernel/win32/sound_buffers.c
     kernel/win32/file_object.c

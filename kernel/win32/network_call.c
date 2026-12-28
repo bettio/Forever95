@@ -461,6 +461,55 @@ uint32_t network_call_move(uint32_t handle, bool send, void *bytes, uint32_t len
     }
 }
 
+/* As much as can be moved now: NET_ERROR_WOULD_BLOCK when the rest is to come. */
+static uint32_t move_at_once(PendingCall *call, uint32_t whole)
+{
+    NetAsk ask = {.op = call->send ? NET_OP_SEND : NET_OP_RECEIVE,
+                  .socket = call->handle,
+                  .data = call->bytes,
+                  .length = call->length < NET_AREA_SIZE ? call->length : NET_AREA_SIZE};
+    uint32_t error = pass_on(&ask);
+
+    if (error != 0) {
+        /* A connection that was cut is no error of a read's, but the end of what comes (Q114OVE).
+         */
+        return !call->send && (ask.report.state & NET_STATE_ENDED) != 0 ? 0 : error;
+    }
+    call->moved = ask.results[0];
+    if (!call->send) {
+        /* Of a datagram that is longer than the room the program hears its whole length. */
+        if ((ask.results[1] & NET_FLAG_TRUNCATED) != 0 && whole > call->moved) {
+            call->moved = whole;
+        }
+        return 0;
+    }
+
+    return call->moved < call->length ? NET_ERROR_WOULD_BLOCK : 0;
+}
+
+uint32_t network_call_start(PendingCall *call)
+{
+    Socket *socket;
+    uint32_t error = find_socket(call->handle, &socket);
+
+    if (error == 0) {
+        error = socket_pending_any(socket, call->send) ? NET_ERROR_WOULD_BLOCK
+                                                       : move_at_once(call, socket->known.waiting);
+    }
+    if (error == NET_ERROR_WOULD_BLOCK) {
+        error = find_socket(call->handle, &socket);
+        if (error == 0 && (socket->known.state & NET_STATE_BOUND) == 0) {
+            error = NET_ERROR_INVALID;
+        }
+        if (error == 0 && socket_pending_add(socket, call)) {
+            return 0;
+        }
+    }
+    socket_pending_say(call, error == 0 ? call->moved : 0);
+
+    return error == 0 ? 0 : NETWORK_CALL_FAILED;
+}
+
 uint32_t network_call_serve(uint32_t call, uint32_t at)
 {
     switch (call) {

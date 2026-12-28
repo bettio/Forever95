@@ -14745,17 +14745,11 @@ if(FOREVER95_GUI)
         REPLACE "|f=urgent_inline|r=2|e=0|ds=0|rd=0|wr=1|ex=1"
                 "|f=urgent_inline|r=1|e=0|ds=0|rd=0|wr=1|ex=0")
 
-    # Sockets as KERNEL32's handles, their copies and a child that inherits one.
-    # What GetFileType leaves as the error means nothing there. Reads and writes
-    # that go on beside the program are not here yet: they are refused, and the
-    # bytes meant for them come with the next.
+    # Sockets as KERNEL32's handles, their copies and a child that inherits one;
+    # and reads and writes that go on beside the program (ADR-716). What
+    # GetFileType leaves as the error means nothing there.
     forever95_add_sockets_probe(Q114HND
-        REPLACE "|f=type|r=0x00000000|e=40420" "|f=type|r=0x00000000|e=6"
-                "|r=0x00000000|e=997" "|r=0x00000000|e=87"
-                "|f=written_so|r=4" "|f=written_so|r=6"
-        DROP_AFTER "\\|f=read_there\\|" 1
-                   "\\|f=read_waits\\|r=0x00000000\\|e=997" 1
-                   "\\|f=write\\|r=0x00000000\\|e=997" 1)
+        REPLACE "|f=type|r=0x00000000|e=40420" "|f=type|r=0x00000000|e=6")
 
     # What the other side sees of a program that ends in five ways, each time a
     # cut; what the program sent just before is not lost with it.

@@ -23,6 +23,7 @@
 #include "handles.h"
 #include "libk.h"
 #include "network_call.h"
+#include "overlapped.h"
 #include "process.h"
 #include "thread.h"
 
@@ -176,14 +177,81 @@ static bool read_device(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead,
  * Q70FIO ovread and ovwrite: a call refused for its OVERLAPPED says it moved
  * nothing, through a count the program can be told it in.
  */
-static void refuse_overlapped(DWORD *count)
+static void refuse_overlapped(DWORD hFile, DWORD *count)
 {
     uint32_t none = 0;
 
     if (count != NULL) {
         (void) process_copy_out(count, &none, sizeof(none));
     }
-    thread_set_last_error(ERROR_INVALID_PARAMETER);
+    /* A handle that is closed is told as one, not the structure (Q114OVR). */
+    thread_set_last_error(handle_table_find(process_handles(), hFile) == NULL
+                              ? ERROR_INVALID_HANDLE
+                              : ERROR_INVALID_PARAMETER);
+}
+
+static bool is_socket(DWORD hFile)
+{
+    const Win32HandleEntry *entry = handle_table_find(process_handles(), hFile);
+
+    return entry != NULL && entry->type == Win32HandleSocket;
+}
+
+/* The same as recv() and send() on it, the errors too (Q114HND). */
+static bool move_socket(DWORD hFile, bool write, void *bytes, uint32_t length, uint32_t *moved)
+{
+    uint32_t error = network_call_move(hFile, write, bytes, length, moved);
+
+    thread_set_last_error(error);
+
+    return error == 0;
+}
+
+/*
+ * A socket's call with an OVERLAPPED, as Q114OVR has it. Without an event it
+ * waits like any other, and leaves the count in the structure too. With one it
+ * is always still going on, whatever it moved already.
+ */
+static bool move_beside(DWORD hFile, bool write, void *bytes, uint32_t length, DWORD *count,
+                        void *structure)
+{
+    uint32_t moved = 0;
+    Overlapped overlapped;
+
+    if (count != NULL && !process_copy_out(count, &moved, sizeof(moved))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return false;
+    }
+    if (length == 0) {
+        return true;
+    }
+    if (!process_user_writable(structure, sizeof(overlapped)) ||
+        !process_copy_in(&overlapped, structure, sizeof(overlapped)) ||
+        !(write ? process_user_readable(bytes, length) : process_user_writable(bytes, length))) {
+        thread_set_last_error(ERROR_NOACCESS);
+        return false;
+    }
+
+    uint32_t *high = &((Overlapped *) structure)->internal_high;
+
+    if (overlapped.event == 0) {
+        return move_socket(hFile, write, bytes, length, &moved) &&
+               process_copy_out(high, &moved, sizeof(moved)) &&
+               (count == NULL || process_copy_out(count, &moved, sizeof(moved)));
+    }
+
+    PendingCall call = {
+        .handle = hFile,
+        .send = write,
+        .bytes = (uint32_t) (uintptr_t) bytes,
+        .length = length,
+        .overlapped = (uint32_t) (uintptr_t) structure,
+        .event = handle_table_find_object(process_handles(), overlapped.event, Win32HandleEvent)};
+    uint32_t error = call.event == NULL ? ERROR_INVALID_HANDLE : network_call_start(&call);
+
+    thread_set_last_error(error == 0 ? ERROR_IO_PENDING : error);
+
+    return false;
 }
 
 /* A handle DuplicateHandle gave less access refuses as its open would (ADR-197). */
@@ -209,33 +277,21 @@ static DWORD no_stream_error(DWORD hFile)
                                                              : ERROR_INVALID_HANDLE;
 }
 
-static bool is_socket(DWORD hFile)
-{
-    const Win32HandleEntry *entry = handle_table_find(process_handles(), hFile);
-
-    return entry != NULL && entry->type == Win32HandleSocket;
-}
-
-/* The same as recv() and send() on it, the errors too (Q114HND). */
-static bool move_socket(DWORD hFile, bool write, void *bytes, uint32_t length, uint32_t *moved)
-{
-    uint32_t error = network_call_move(hFile, write, bytes, length, moved);
-
-    thread_set_last_error(error);
-
-    return error == 0;
-}
-
 BOOL WINAPI k32_WriteFile(DWORD hFile, const void *lpBuffer, DWORD nNumberOfBytesToWrite,
                           DWORD *lpNumberOfBytesWritten, void *lpOverlapped)
 {
     /*
-     * Overlapped I/O is refused before anything else happens, because a caller
-     * asking for it is asking for a completion this profile will never deliver
-     * and must not be given a synchronous write instead.
+     * Overlapped I/O of anything but a socket is refused before anything else
+     * happens, because a caller asking for it is asking for a completion this
+     * profile will never deliver and must not be given a synchronous write
+     * instead.
      */
+    if (lpOverlapped != NULL && is_socket(hFile)) {
+        return move_beside(hFile, true, (void *) (uintptr_t) lpBuffer, nNumberOfBytesToWrite,
+                           lpNumberOfBytesWritten, lpOverlapped);
+    }
     if (lpOverlapped != NULL) {
-        refuse_overlapped(lpNumberOfBytesWritten);
+        refuse_overlapped(hFile, lpNumberOfBytesWritten);
 
         return FALSE;
     }
@@ -364,8 +420,12 @@ BOOL WINAPI k32_ReadFile(DWORD hFile, void *lpBuffer, DWORD nNumberOfBytesToRead
                          DWORD *lpNumberOfBytesRead, void *lpOverlapped)
 {
     /* The same order as WriteFile, for the same reasons (ADR-015, ADR-034). */
+    if (lpOverlapped != NULL && is_socket(hFile)) {
+        return move_beside(hFile, false, lpBuffer, nNumberOfBytesToRead, lpNumberOfBytesRead,
+                           lpOverlapped);
+    }
     if (lpOverlapped != NULL) {
-        refuse_overlapped(lpNumberOfBytesRead);
+        refuse_overlapped(hFile, lpNumberOfBytesRead);
 
         return FALSE;
     }
