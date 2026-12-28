@@ -13,8 +13,10 @@
  * address (ADR-705), on the small network of tools/net_peer.py. A call that may
  * not wait is refused. Five threads that may, each with something else to ask
  * of the network, wait for the address and are served then; and a blocking
- * hook can end that wait as any other. It prints 1 for each that went right: it
- * runs on the runtime kernel, which starts a program as soon as it can.
+ * hook can end that wait as any other. What is sent at once to a machine whose
+ * hardware address nobody has asked for yet all comes there. It prints 1 for
+ * each that went right: it runs on the runtime kernel, which starts a program
+ * as soon as it can.
  */
 
 #include "app_support.h"
@@ -35,6 +37,9 @@ __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
 /* In the network's order of bytes: www.test.example, and what the machine is given. */
 #define WEB 0x070200C0UL
 #define OWN 0x0F00090AUL
+/* The second name server, which only this program's last check has to do with. */
+#define NEIGHBOUR 0x0200090AUL
+#define TOGETHER 8
 #define PORT_WEB 0x5000
 #define PORT_ECHO 0x0700
 /* Nobody is there, which takes a while to be told. */
@@ -137,23 +142,30 @@ static int page(void)
     return closesocket(calling) == 0 && right;
 }
 
-/* One may be lost, as on any network, while others go out for the first time too. */
-static int datagram(void)
+/* So many at once, which all come back. */
+static int echoes(unsigned long who, int wanted)
 {
     SOCKET throwing = socket(AF_INET, SOCK_DGRAM, 0);
-    unsigned long limit = 500;
+    unsigned long limit = 5000;
     SOCKADDR_IN at;
     char got[8];
     int right = setsockopt(throwing, SOL_SOCKET, SO_RCVTIMEO, (const char *) &limit, 4) == 0;
-    int count = 0;
 
     address_of(&at, PORT_ECHO);
-    for (int i = 0; i < 10 && count != 5 && right; i++) {
-        right = sendto(throwing, "early", 5, 0, &at, sizeof(at)) == 5;
-        count = recv(throwing, got, sizeof(got), 0);
+    at.sin_addr = who;
+    for (int i = 0; i < wanted; i++) {
+        right = sendto(throwing, "early", 5, 0, &at, sizeof(at)) == 5 && right;
+    }
+    for (int i = 0; i < wanted && right; i++) {
+        right = recv(throwing, got, sizeof(got), 0) == 5 && app_bytes_equal(got, "early", 5);
     }
 
-    return closesocket(throwing) == 0 && right && count == 5 && app_bytes_equal(got, "early", 5);
+    return closesocket(throwing) == 0 && right;
+}
+
+static int datagram(void)
+{
+    return echoes(WEB, 1);
 }
 
 static int __stdcall hook_that_cancels(void)
@@ -225,6 +237,7 @@ void mainCRTStartup(void)
         app_report(out, all[i].name, all[i].right ? "1" : "0");
     }
     app_report(out, "a refusal ", refused() ? "1" : "0");
+    app_report(out, "together ", echoes(NEIGHBOUR, TOGETHER) ? "1" : "0");
     WSACleanup();
     ExitProcess(0);
 }

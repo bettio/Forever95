@@ -29140,6 +29140,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: a datagram 1"
             "APP_STDOUT: a refusal 1"
             "APP_STDOUT: cancelled 1"
+            "APP_STDOUT: together 1"
             "APP_EXIT: 0"
         REJECT
             "the network stack"

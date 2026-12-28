@@ -34,6 +34,7 @@
 #include <sys/protosw.h>
 #include <sys/socket.h>
 #include <sys/socketvar.h>
+#include <sys/sysctl.h>
 #include <sys/systm.h>
 #include <sys/uio.h>
 
@@ -87,6 +88,13 @@ extern int pool_inactive_time;
  * machine takes a few: the packet, the program's side of it, the acknowledgement.
  */
 #define SETTLE_ROUNDS 16U
+
+/*
+ * How many packets wait while another machine's hardware address is asked for.
+ * NetBSD keeps the last alone, and three names looked up at once are two
+ * questions to a server that never came.
+ */
+#define HELD_FOR_ADDRESS 16
 
 /* An IP packet less the heads of IP and UDP. */
 #define DATAGRAM_LARGEST 65507U
@@ -197,9 +205,30 @@ static void keep_what_waits(void)
     pool_round(&round, 0);
 }
 
+/* One of the kernel's numbers that have no name for others in its code, but one for sysctl. */
+static void set_number(const char *const *path, int value)
+{
+    const struct sysctlnode *node = &sysctl_root;
+
+    for (; *path != NULL; path++) {
+        const struct sysctlnode *end = node->sysctl_child + node->sysctl_clen;
+
+        node = node->sysctl_child;
+        while (node != end && strcmp(node->sysctl_name, *path) != 0) {
+            node++;
+        }
+        if (node == end) {
+            host_end("the network stack has no such setting");
+        }
+    }
+    *(int *) node->sysctl_data = value;
+}
+
 /* The kernel starts on a thread of nobody's; from then on threads are its own. */
 static void begin(void *unused)
 {
+    static const char *const held[] = {"net", "inet", "arp", "maxqueuelen", NULL};
+
     (void) unused;
 
     if (rump_init() != 0) {
@@ -214,6 +243,7 @@ static void begin(void *unused)
     tcp_tcpcb_template();
     /* Who sends little by little waits for each piece to be acknowledged before the next. */
     tcp_ack_on_push = 1;
+    set_number(held, HELD_FOR_ADDRESS);
 
     rump_schedule();
     keep_what_waits();
