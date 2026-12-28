@@ -1,0 +1,5 @@
+# The disk of the tests of Windows 95's own network programs: what FTP is told to
+# do, and the folder that the test kernel starts programs in.
+dir W95T
+dir WINDOWS
+file FTP1.TXT ../net/w95_ftp_refused.txt

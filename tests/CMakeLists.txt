@@ -30003,6 +30003,53 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 EXPECT "APP_STDOUT: done: say the page"
                 REJECT "APP_STDOUT: FAILED" "DLL_STUB:" "USER_EXCEPTION:" "PANIC:")
         endforeach()
+
+        # Windows 95's own network programs, those of the preinstalled machine
+        # above, on the small network of tools/net_peer.py, over our DLLs.
+        set(w95_tools_REJECT
+            "the network stack" "COMPONENT: tcpip failed" "DLL_STUB:" "GUI_LIVE:" "APP: fault"
+            "USER_EXCEPTION:" "PANIC:")
+        forever95_build_disk(
+            NAME net_tools
+            MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/net_tools.txt"
+            FILES "${CMAKE_CURRENT_SOURCE_DIR}/net/w95_ftp_refused.txt"
+            OUT_VARIABLE net_tools_disk)
+
+        # PING, TRACERT and FTP, side by side but for the first, which has the
+        # router's hardware address looked for: the lines that Windows 95 printed
+        # for the same words on the same network, but for their times. That
+        # computer was called user95, and answered itself with a TTL of 32, where
+        # NetBSD does with 255. Nobody was at the network's port for FTP then, so
+        # here it calls another. What it says of that was on the screen, and the
+        # rest in its file.
+        if(w95_ping AND w95_tracert AND w95_ftp AND w95_crtdll)
+            forever95_build_pe_fixture(
+                NAME app_at_once
+                SOURCE app_at_once.c
+                DEF kernel32_at_once.def
+                PROFILE minimal
+                OUT_VARIABLE at_once_fixture)
+            forever95_add_qemu_test(
+                NAME winsock.w95_tools
+                SUITE w95t.run
+                APP "${at_once_fixture}"
+                INPUT "${CMAKE_CURRENT_SOURCE_DIR}/net/w95_tools.txt"
+                LIBRARIES "${w95_ping}" "${w95_tracert}" "${w95_ftp}" "${w95_crtdll}"
+                    "${FOREVER95_WSOCK32_LIBRARY}" "${FOREVER95_ICMP_LIBRARY}" "${net_tools_disk}"
+                SYSTEM c_drive_network
+                NET peer
+                LABELS "dll;gui;local;net;winsock;win32"
+                TIMEOUT 30
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/net/w95_tools_lines.txt"
+                STDOUT_MASK
+                    "time[=<][0-9]+ms" "time"
+                    " +<?[0-9]+ ms" " time"
+                    "(10.9.0.15|127.0.0.1): bytes=32 time TTL=255" "\\1: bytes=32 time TTL=32"
+                    "^Pinging forever95" "Pinging user95"
+                    "open 10.9.0.1 9 " "open 10.9.0.1 "
+                EXPECT "APP_EXIT: 0" "TEST_RESULT: PASS"
+                REJECT ${w95_tools_REJECT})
+        endif()
     endif()
 
     # A machine with no network process says so.

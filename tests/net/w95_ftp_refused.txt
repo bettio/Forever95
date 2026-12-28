@@ -1,0 +1,5 @@
+open 10.9.0.1 9 
+status 
+open nosuch.test.example 
+help 
+quit 

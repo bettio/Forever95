@@ -1,0 +1,15 @@
+TRACERT -d -h 3 192.0.2.66
+
+TRACERT 192.0.2.7
+PING 127.0.0.1
+PING -n 2 10.9.0.1
+PING -n 2 www.test.example
+PING -n 2 -a 192.0.2.7
+PING -n 2 10.9.0.99
+PING -n 2 192.0.2.66
+PING -n 2 -i 1 192.0.2.7
+PING -n 1 nosuch.test.example
+PING -n 1 -l 1000 10.9.0.1
+PING -n 1 forever95
+PING -n 1 localhost
+FTP -n -s:C:\FTP1.TXT
