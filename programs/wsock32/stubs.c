@@ -28,15 +28,12 @@
     X(Arecv, 4, SOCKET_ERROR, WSAENETDOWN)                                                         \
     X(Asend, 4, SOCKET_ERROR, WSAENETDOWN)                                                         \
     X(WSHEnumProtocols, 0, SOCKET_ERROR, WSAENETDOWN)                                              \
-    X(getnetbyname, 1, 0, WSANO_RECOVERY)                                                          \
     X(rcmd, 6, SOCKET_ERROR, WSAENETDOWN)                                                          \
     X(rresvport, 0, SOCKET_ERROR, WSAENETDOWN)                                                     \
     X(dn_expand, 0, SOCKET_ERROR, WSAENETDOWN)                                                     \
-    X(WSARecvEx, 4, SOCKET_ERROR, WSAENETDOWN)                                                     \
     X(s_perror, 2, 0, WSAENETDOWN)                                                                 \
     X(GetAddressByNameA, 10, SOCKET_ERROR, WSAENETDOWN)                                            \
     X(GetAddressByNameW, 10, SOCKET_ERROR, WSAENETDOWN)                                            \
-    X(EnumProtocolsA, 3, SOCKET_ERROR, WSAENETDOWN)                                                \
     X(EnumProtocolsW, 3, SOCKET_ERROR, WSAENETDOWN)                                                \
     X(GetTypeByNameA, 2, SOCKET_ERROR, WSAENETDOWN)                                                \
     X(GetTypeByNameW, 2, SOCKET_ERROR, WSAENETDOWN)                                                \

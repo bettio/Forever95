@@ -12,10 +12,10 @@
 #define _WSOCK32_TABLES_H_
 
 /*
- * The three files of names in the folder of Windows, HOSTS, SERVICES and
- * PROTOCOL (ADR-705, ADR-707): a line for each, its words with blanks between
- * them, and behind a '#' what is meant for people. Each is read again for each
- * question, so a change counts at once (Q114NAD).
+ * The four files of names in the folder of Windows, HOSTS, SERVICES, PROTOCOL
+ * and NETWORKS (ADR-705, ADR-707): a line for each, its words with blanks
+ * between them, and behind a '#' what is meant for people. Each is read again
+ * for each question, so a change counts at once (Q114NAD).
  */
 
 #include "winsock.h"

@@ -87,6 +87,7 @@ function(forever95_own_files files_variable)
         "WINDOWS\\CONTROL.INI=${CMAKE_SOURCE_DIR}/programs/desk/control.ini"
         "WINDOWS\\FETCH.EXE=${FOREVER95_FETCH_PROGRAM}"
         "WINDOWS\\INF\\APPS.INF=${CMAKE_SOURCE_DIR}/programs/vmhost/APPS.INF"
+        "WINDOWS\\NETWORKS=${CMAKE_SOURCE_DIR}/programs/wsock32/NETWORKS"
         "WINDOWS\\PING.EXE=${FOREVER95_PING_PROGRAM}"
         "WINDOWS\\PROTOCOL=${CMAKE_SOURCE_DIR}/programs/wsock32/PROTOCOL"
         "WINDOWS\\SERVICES=${CMAKE_SOURCE_DIR}/programs/wsock32/SERVICES"

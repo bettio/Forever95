@@ -152,6 +152,7 @@ void *memcpy(void *to, const void *from, unsigned int length);
 /* Of the DLL's own exports, those its other files call. */
 WORD WINAPI htons(WORD hostshort);
 DWORD WINAPI inet_addr(const char *cp);
+DWORD WINAPI inet_network(const char *cp);
 WORD WINAPI ntohs(WORD netshort);
 
 #endif /* _WINSOCK_H_ */

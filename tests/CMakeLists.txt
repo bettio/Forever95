@@ -14798,7 +14798,8 @@ if(FOREVER95_GUI)
     forever95_write_if_changed("${CMAKE_CURRENT_BINARY_DIR}/disks/w95t_winsock_names.txt"
         "include ${CMAKE_CURRENT_BINARY_DIR}/disks/w95t_winsock.txt\n"
         "file WINDOWS\\SERVICES ${CMAKE_SOURCE_DIR}/programs/wsock32/SERVICES\n"
-        "file WINDOWS\\PROTOCOL ${CMAKE_SOURCE_DIR}/programs/wsock32/PROTOCOL\n")
+        "file WINDOWS\\PROTOCOL ${CMAKE_SOURCE_DIR}/programs/wsock32/PROTOCOL\n"
+        "file WINDOWS\\NETWORKS ${CMAKE_SOURCE_DIR}/programs/wsock32/NETWORKS\n")
     forever95_build_disk(
         NAME w95t_winsock_names
         MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/w95t_winsock_names.txt"
@@ -14809,6 +14810,7 @@ if(FOREVER95_GUI)
               "${FOREVER95_WSOCK32_LIBRARY}"
               "${CMAKE_SOURCE_DIR}/programs/wsock32/SERVICES"
               "${CMAKE_SOURCE_DIR}/programs/wsock32/PROTOCOL"
+              "${CMAKE_SOURCE_DIR}/programs/wsock32/NETWORKS"
         OUT_VARIABLE w95t_winsock_names_disk)
     forever95_add_sockets_probe(Q114NAD PEER DISK w95t_winsock_names
         REPLACE "|name=user95.test.example" "|name=forever95.test.example"
@@ -14825,6 +14827,10 @@ if(FOREVER95_GUI)
     forever95_add_sockets_probe(Q114ASH PEER DISK w95t_winsock_names
         REPLACE "|f=small_room|same=1|err=10055|len=80" "|f=small_room|same=1|err=10055|len=64"
         TIMEOUT 60)
+
+    # Microsoft's own calls: the protocols there are, a receive whose flags come
+    # by their address, and a network by its name.
+    forever95_add_sockets_probe(Q114EXM PEER DISK w95t_winsock_names TIMEOUT 30)
 
     # USER32's small calls of a viewer's setup and of MFC's programs: CopyIcon,
     # the help ids, WindowFromDC and DrawTextW, which only fails. Windows 95

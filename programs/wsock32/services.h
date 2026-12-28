@@ -12,10 +12,10 @@
 #define _WSOCK32_SERVICES_H_
 
 /*
- * Services and protocols by their names and numbers (ADR-707), one answer of
- * each thread's for both, which the next question writes over. Windows 95 lays
- * both structures out without a gap: the protocol of a service is at 10
- * (Q113WNAM, Q114ASH).
+ * Services and protocols by their names and numbers (ADR-707), and networks by
+ * their names: one answer of each thread's for all, which the next question
+ * writes over. Windows 95 lays the structures out without a gap: the protocol
+ * of a service is at 10 (Q113WNAM, Q114ASH; a network's is PROVISIONAL).
  */
 
 #include "tables.h"
@@ -36,6 +36,15 @@ typedef struct protoent
     char **p_aliases;
     short p_proto;
 } PROTOENT;
+
+typedef struct netent
+{
+    char *n_name;
+    char **n_aliases;
+    short n_addrtype;
+    /* In the order of the machine's bytes. */
+    DWORD n_net;
+} NETENT;
 #pragma pack(pop)
 
 #define SERVICE_ALIASES_MAX 34U
@@ -48,6 +57,7 @@ struct ServiceAnswer
     {
         SERVENT service;
         PROTOENT protocol;
+        NETENT network;
     } told;
     char *aliases[SERVICE_ALIASES_MAX + 1U];
     char names[SERVICE_NAMES_SIZE];
@@ -65,11 +75,12 @@ typedef struct ServiceQuestion
 } ServiceQuestion;
 
 /**
- * @brief Look a service up in SERVICES, or a protocol in PROTOCOL
+ * @brief Look a service up in SERVICES, a protocol in PROTOCOL, or a network in NETWORKS
  *
  * @return 0; WSANO_DATA for one that is not there, WSANO_RECOVERY without the file
  */
 DWORD service_find(const ServiceQuestion *question, ServiceAnswer *answer);
 DWORD protocol_find(const ServiceQuestion *question, ServiceAnswer *answer);
+DWORD network_find(const ServiceQuestion *question, ServiceAnswer *answer);
 
 #endif /* _WSOCK32_SERVICES_H_ */

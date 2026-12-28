@@ -101,32 +101,66 @@ DWORD service_find(const ServiceQuestion *question, ServiceAnswer *answer)
     return error;
 }
 
-DWORD protocol_find(const ServiceQuestion *question, ServiceAnswer *answer)
+/* The entry of a file whose lines have a name, a number and other names, kept in that order. */
+static DWORD entry_find(const char *file, DWORD (*number_of)(Span *word),
+                        const ServiceQuestion *question, ServiceAnswer *answer, DWORD *number)
 {
     DWORD error = WSANO_DATA;
     Table table;
     Span line;
     Span name;
-    Span number;
+    Span word;
 
-    if (!table_open(&table, "\\PROTOCOL")) {
+    if (!table_open(&table, file)) {
         return WSANO_RECOVERY;
     }
-    while (error != 0 && next_entry(&table, &line, &name, &number)) {
-        DWORD protocol = word_number(&number);
-
+    while (error != 0 && next_entry(&table, &line, &name, &word)) {
+        *number = number_of(&word);
         if (question->name != 0 ? !is_called(&name, line, question->name)
-                                : protocol != question->number) {
+                                : *number != question->number) {
             continue;
         }
         memset(answer, 0, sizeof(*answer));
-        answer->told.protocol.p_name = keep(answer, &name);
-        answer->told.protocol.p_aliases = answer->aliases;
-        answer->told.protocol.p_proto = (short) protocol;
+        (void) keep(answer, &name);
         keep_aliases(answer, line);
         error = 0;
     }
     table_close(&table);
+
+    return error;
+}
+
+DWORD protocol_find(const ServiceQuestion *question, ServiceAnswer *answer)
+{
+    DWORD number;
+    DWORD error = entry_find("\\PROTOCOL", word_number, question, answer, &number);
+
+    if (error == 0) {
+        answer->told.protocol.p_name = answer->names;
+        answer->told.protocol.p_aliases = answer->aliases;
+        answer->told.protocol.p_proto = (short) number;
+    }
+
+    return error;
+}
+
+/* "127", or as much of an address as is the network's. */
+static DWORD network_number(Span *word)
+{
+    return inet_network(word->at);
+}
+
+DWORD network_find(const ServiceQuestion *question, ServiceAnswer *answer)
+{
+    DWORD number;
+    DWORD error = entry_find("\\NETWORKS", network_number, question, answer, &number);
+
+    if (error == 0) {
+        answer->told.network.n_name = answer->names;
+        answer->told.network.n_aliases = answer->aliases;
+        answer->told.network.n_addrtype = AF_INET;
+        answer->told.network.n_net = number;
+    }
 
     return error;
 }
@@ -180,4 +214,12 @@ PROTOENT *WINAPI getprotobynumber(int number)
     ServiceAnswer *answer = answer_to(&question, protocol_find);
 
     return answer != 0 ? &answer->told.protocol : 0;
+}
+
+NETENT *WINAPI getnetbyname(const char *name)
+{
+    ServiceQuestion question = {.name = name};
+    ServiceAnswer *answer = answer_to(&question, network_find);
+
+    return answer != 0 ? &answer->told.network : 0;
 }
