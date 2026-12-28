@@ -30012,7 +30012,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         forever95_build_disk(
             NAME net_tools
             MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/net_tools.txt"
-            FILES "${CMAKE_CURRENT_SOURCE_DIR}/net/w95_ftp_refused.txt"
+            FILES "${CMAKE_CURRENT_SOURCE_DIR}/net/w95_ftp.txt"
+                  "${CMAKE_CURRENT_SOURCE_DIR}/net/w95_ftp_refused.txt"
             OUT_VARIABLE net_tools_disk)
 
         # PING, TRACERT and FTP, side by side but for the first, which has the
@@ -30047,6 +30048,28 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "(10.9.0.15|127.0.0.1): bytes=32 time TTL=255" "\\1: bytes=32 time TTL=32"
                     "^Pinging forever95" "Pinging user95"
                     "open 10.9.0.1 9 " "open 10.9.0.1 "
+                EXPECT "APP_EXIT: 0" "TEST_RESULT: PASS"
+                REJECT ${w95_tools_REJECT})
+        endif()
+
+        # A whole session of FTP, by a script: a refused call and one that is
+        # taken, then a text and a binary file fetched, sent back and fetched
+        # again, each over a connection that the server makes. Its CRC of a file
+        # it is sent is that of the one it gave, but for the text sent as the bytes
+        # that lie on C:, where its lines have the ends that a text has there.
+        if(w95_ftp AND w95_crtdll)
+            forever95_add_qemu_test(
+                NAME winsock.w95_ftp
+                SUITE w95t.run
+                APP "${w95_ftp}"
+                ARGS "-s:C:\\FTP.TXT"
+                LIBRARIES "${w95_crtdll}" "${FOREVER95_WSOCK32_LIBRARY}" "${net_tools_disk}"
+                SYSTEM c_drive_network
+                NET peer
+                LABELS "dll;gui;local;net;winsock;win32"
+                TIMEOUT 30
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/net/w95_ftp_lines.txt"
+                STDOUT_MASK "in [0-9.]+ seconds \\([0-9.]+ Kbytes/sec\\)" "in no time"
                 EXPECT "APP_EXIT: 0" "TEST_RESULT: PASS"
                 REJECT ${w95_tools_REJECT})
         endif()

@@ -3,3 +3,4 @@
 dir W95T
 dir WINDOWS
 file FTP1.TXT ../net/w95_ftp_refused.txt
+file FTP.TXT ../net/w95_ftp.txt

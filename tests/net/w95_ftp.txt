@@ -1,0 +1,24 @@
+open 10.9.0.1 9
+open www.test.example
+guest
+secret
+pwd
+dir
+get readme.txt c:\readme.txt
+put c:\readme.txt letter.txt
+binary
+put c:\readme.txt raw.txt
+cd pub
+ls
+get bytes.bin c:\bytes.bin
+put c:\bytes.bin again.bin
+get again.bin c:\again.bin
+cd ..
+mget r*
+y
+n
+dir
+delete letter.txt
+get letter.txt c:\letter.txt
+remotehelp
+quit
