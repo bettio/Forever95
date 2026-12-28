@@ -12,6 +12,7 @@ import socket
 import struct
 import sys
 import tempfile
+import zlib
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, sys.argv[1])
@@ -204,21 +205,36 @@ def check_control():
 
 
 class Caller:
-    """The guest's side of a conversation, which has some room and says so."""
+    """The guest's side of a conversation, which has some room and says so.
 
-    def __init__(self, to, port, window=4000):
-        self.network, self.to, self.port, self.window = net_peer.Network(), to, port, window
+    One made beside another is on the same network, at a port of its own, and waits to be called.
+    """
+
+    def __init__(self, to, port, window=4000, beside=None, own=5000):
+        self.network = beside.network if beside else net_peer.Network()
+        self.guest = beside.guest if beside else {}
+        self.guest[own] = self
+        self.to, self.port, self.window, self.own = to, port, window, own
         self.sequence, self.next_in, self.got, self.flags = 100, 0, b"", []
+        self.sent = self.sequence
 
     def say(self, flags, data=b"", sequence=None):
         """Send a segment and take in what comes back, acknowledging it, until nothing does."""
-        waiting = [(flags, data, self.sequence if sequence is None else sequence)]
+        waiting = [(self, flags, data, self.sequence if sequence is None else sequence)]
         while waiting:
-            flags, data, sequence = waiting.pop(0)
-            head = struct.pack(">HHIIBBHHH", 5000, self.port, sequence, self.next_in, 5 << 4,
-                               flags, self.window, 0, 0)
-            for sent in answers(ip(6, head + data, self.to), self.network):
-                self.take(sent, waiting)
+            caller, flags, data, sequence = waiting.pop(0)
+            caller.sent = max(caller.sent, sequence + len(data)
+                              + bool(flags & (net_tcp.SYN | net_tcp.FIN)))
+            head = struct.pack(">HHIIBBHHH", caller.own, caller.port, sequence, caller.next_in,
+                               5 << 4, flags, caller.window, 0, 0)
+            for sent in answers(ip(6, head + data, caller.to), self.network):
+                self.guest[struct.unpack_from(">H", sent, 36)[0]].take(sent, waiting)
+
+    def hears(self, data):
+        """What is answered to some bytes."""
+        before = len(self.got)
+        self.say(net_tcp.ACK, data)
+        return self.got[before:]
 
     def take(self, sent, waiting):
         size = struct.unpack_from(">H", sent, 16)[0] - 20
@@ -229,16 +245,33 @@ class Caller:
         self.flags.append(flags)
         if flags & net_tcp.RST:
             return
+        if flags == net_tcp.SYN:
+            expect("a call from the port it is to come from",
+                   sent[34:36] == struct.pack(">H", self.port))
+            self.next_in = (sequence + 1) & 0xFFFFFFFF
+            waiting.append((self, *self.answer_call()))
+            return
         if flags & net_tcp.SYN:
             self.next_in = (sequence + 1) & 0xFFFFFFFF
         else:
             expect("each byte in its place", sequence == self.next_in)
             self.next_in = (sequence + len(data) + (flags & net_tcp.FIN)) & 0xFFFFFFFF
         self.got += data
+        expect("all that was sent acknowledged", acknowledged == self.sent)
         self.sequence = acknowledged
         expect("no more at once than there is room for", len(data) <= min(self.window, 1460))
         if data or flags & (net_tcp.SYN | net_tcp.FIN):
-            waiting.append((net_tcp.ACK, b"", self.sequence))
+            waiting.append((self, net_tcp.ACK, b"", self.sequence))
+
+    def answer_call(self):
+        return net_tcp.SYN | net_tcp.ACK, b"", self.sequence
+
+
+class Refuser(Caller):
+    """A port of the guest's where nobody waits."""
+
+    def answer_call(self):
+        return net_tcp.RST | net_tcp.ACK, b"", 0
 
 
 def check_conversations():
@@ -274,6 +307,140 @@ def check_conversations():
     talk = Caller("10.9.0.1", 84)
     talk.say(net_tcp.SYN)
     expect("one that says nothing", talk.flags == [])
+
+
+def check_ftp():
+    talk = Caller("192.0.2.7", 21)
+    talk.say(net_tcp.SYN)
+    expect("an FTP server greets", talk.got == b"220 ftp.test.example FTP server ready.\r\n")
+    for line, answer in ((b"USER somebody", b"331 Password required for somebody."),
+                         (b"PASS nothing", b"230 User somebody logged in."),
+                         (b"syst", b"215 UNIX Type: L8"),
+                         (b"CWD pub", b"250 CWD command successful."),
+                         (b"XPWD", b'257 "/pub" is current directory.'),
+                         (b"CWD ..", b"250 CWD command successful."),
+                         (b"PWD", b'257 "/" is current directory.'),
+                         (b"CWD /nowhere", b"550 /nowhere: No such file or directory."),
+                         (b"RETR nothing", b"550 nothing: No such file or directory."),
+                         (b"DELE pub", b"550 pub: No such file or directory."),
+                         (b"TYPE E", b"500 'TYPE': command not understood."),
+                         (b"PASV", b"500 'PASV': command not understood.")):
+        expect(f"{line.decode()} answered", talk.hears(line + b"\r\n") == answer + b"\r\n")
+    expect("no answer to half a line", talk.hears(b"SY") == b"")
+    expect("one to each of two at once", talk.hears(b"ST\r\nTYPE A\r\n")
+           == b"215 UNIX Type: L8\r\n200 Type set to A.\r\n")
+
+    ports = iter(range(1034, 2000))
+
+    def transfer(line, sent=None, of=Caller, window=4000):
+        """What comes at the port a PORT names, and is said meanwhile."""
+        own = next(ports)
+        data = of("192.0.2.7", 20, window, beside=talk, own=own)
+        named = f"PORT 10,9,0,15,{own >> 8},{own & 255}\r\n".encode()
+        expect("a port named", talk.hears(named) == b"200 PORT command successful.\r\n")
+        said = talk.hears(line + b"\r\n")
+        if sent is not None:
+            before = len(talk.got)
+            data.say(net_tcp.ACK, sent)
+            data.say(net_tcp.FIN | net_tcp.ACK)
+            said += talk.got[before:]
+        expect("a file's end is the connection's", data.flags[-1] & (net_tcp.FIN | net_tcp.RST)
+               or of is Refuser)
+        return data.got, said
+
+    def done(kind, name, size=None):
+        whole = "" if size is None else f": {size[0]} bytes, CRC {size[1]:08X}"
+        return (f"150 Opening {kind} mode data connection for {name}.\r\n"
+                f"226 Transfer complete{whole}.\r\n").encode()
+
+    text = net_tcp.FTP_FILES["/readme.txt"]
+    binary = net_tcp.FTP_FILES["/pub/bytes.bin"]
+    expect("a list", transfer(b"LIST") == (
+        b"drwxr-xr-x   2 ftp      ftp           512 Dec 23 18:30 pub\r\n"
+        b"-rw-r--r--   1 ftp      ftp      %8d Dec 23 18:30 readme.txt\r\n" % len(text),
+        done("ASCII", "file list")))
+    expect("a text's lines end as a text's do on the way",
+           transfer(b"RETR readme.txt") == (text.replace(b"\n", b"\r\n"),
+                                            done("ASCII", "readme.txt", (69, zlib.crc32(text)))))
+    expect("and one that comes is kept with this end's",
+           transfer(b"STOR new", b"one\r\ntwo\r\n")
+           == (b"", done("ASCII", "new", (8, zlib.crc32(b"one\ntwo\n")))))
+    expect("a binary type", talk.hears(b"TYPE I\r\n") == b"200 Type set to I.\r\n")
+    expect("in which it comes back as it was kept",
+           transfer(b"RETR new") == (b"one\ntwo\n", done("BINARY", "new",
+                                                        (8, zlib.crc32(b"one\ntwo\n")))))
+    expect("the bytes that end a line, together and apart",
+           [binary.count(b"\r\n") > 0, binary.count(b"\r") - binary.count(b"\r\n"),
+            binary.count(b"\n") - binary.count(b"\r\n"), len(set(binary))] == [True, 1, 1, 256])
+    whole = (20000, zlib.crc32(binary))
+    expect("every byte, also to a guest with little room",
+           transfer(b"RETR /pub/bytes.bin", window=700)
+           == (binary, done("BINARY", "/pub/bytes.bin", whole)))
+    expect("and back", transfer(b"STOR pub/again", binary)
+           == (b"", done("BINARY", "pub/again", whole)))
+    expect("the names in a folder", transfer(b"NLST pub")[0] == b"again\nbytes.bin\n")
+    expect("those of some files", transfer(b"NLST pub/b*")[0] == b"bytes.bin\n"
+           and transfer(b"NLST n*")[0] == b"new\n")
+    expect("one file's line alone", transfer(b"LIST new")[0]
+           == b"-rw-r--r--   1 ftp      ftp             8 Dec 23 18:30 new\n")
+    expect("no list of nothing", talk.hears(b"NLST *.exe\r\n")
+           == b"550 *.exe: No such file or directory.\r\n")
+    expect("nothing in an empty file", transfer(b"STOR nothing", b"")[1]
+           == done("BINARY", "nothing", (0, 0)))
+    expect("which comes back as empty", transfer(b"RETR nothing")
+           == (b"", done("BINARY", "nothing", (0, 0))))
+    expect("one taken away", talk.hears(b"DELE nothing\r\n") == b"250 DELE command successful.\r\n"
+           and talk.hears(b"RETR nothing\r\n") == b"550 nothing: No such file or directory.\r\n")
+    expect("a guest that refuses the call", transfer(b"LIST", of=Refuser)
+           == (b"", b"150 Opening BINARY mode data connection for file list.\r\n"
+                    b"426 Connection closed; transfer aborted.\r\n"))
+    other = Caller("192.0.2.7", 21, beside=talk, own=5001)
+    other.say(net_tcp.SYN)
+    data = Caller("192.0.2.7", 20, beside=talk, own=1033)
+    other.hears(b"PORT 10,9,0,15,4,9\r\nRETR new\r\n")
+    expect("what was left is there for whoever comes next", data.got == b"one\r\ntwo\r\n")
+    expect("goodbye", talk.hears(b"QUIT\r\n") == b"221 Goodbye.\r\n"
+           and talk.flags[-1] & net_tcp.FIN)
+    expect("another network begins with what this one did",
+           sorted(net_tcp.FTP_FILES) == ["/pub/bytes.bin", "/readme.txt"])
+
+
+def check_telnet():
+    offers = b"\xFF\xFB\x01\xFF\xFB\x03\xFF\xFD\x18"
+    greeting = b"\r\nThe tests' computer, at a terminal of type VT100\r\n\r\nlogin: "
+    talk = Caller("10.9.0.1", 23)
+    talk.say(net_tcp.SYN)
+    expect("a Telnet server begins with what it would do", talk.got == offers)
+    expect("with no word about what it is granted", talk.hears(b"\xFF\xFD\x01\xFF\xFD\x03") == b"")
+    expect("a window's size and a printer refused",
+           talk.hears(b"\xFF\xFB\x1F\xFF\xFD\x05") == b"\xFF\xFE\x1F\xFF\xFC\x05")
+    expect("what is typed too early kept", talk.hears(b"me\r\0") == b"")
+    expect("the terminal's type asked for",
+           talk.hears(b"\xFF\xFB\x18") == b"\xFF\xFA\x18\x01\xFF\xF0")
+    expect("half an answer waited for", talk.hears(b"\xFF\xFA\x18\0VT1") == b"")
+    expect("then the greeting, and what was typed", talk.hears(b"00\xFF\xF0")
+           == greeting + b"me\r\nPassword: ")
+    expect("no echo of a password", talk.hears(b"secret") == b"")
+    expect("a word that tells whose it is", talk.hears(b"\r\n") == b"\r\nWelcome, me.\r\n$ ")
+    expect("an echo", talk.hears(b"hel") == b"hel")
+    expect("letters taken back, and no more than there are",
+           talk.hears(b"\b\x7F\b\b") == b"\b \b" * 3)
+    expect("another command passed over", talk.hears(b"\xFF\xF1") == b"")
+    expect("a word it knows", talk.hears(b"help\r\n")
+           == b"help\r\nThe words are count, help, mark and quit.\r\n$ ")
+    counted = talk.hears(b"count\r\n").split(b"\r\n")
+    expect("many lines to a guest with little room",
+           counted[1:-1] == [b"%d" % number for number in range(1, 3001)] and counted[-1] == b"$ ")
+    expect("one it does not", talk.hears(b"halt\r\0") == b"halt\r\nhalt: not found\r\n$ ")
+    expect("none at all", talk.hears(b"\r\n") == b"\r\n$ ")
+    expect("the end", talk.hears(b"quit\r\n") == b"quit\r\nGoodbye.\r\n"
+           and talk.flags[-1] & net_tcp.FIN)
+    expect("and no word after it", talk.hears(b"help") == b"")
+
+    talk = Caller("10.9.0.1", 23)
+    talk.say(net_tcp.SYN)
+    expect("a terminal that does not say what it is",
+           talk.hears(b"\xFF\xFC\x18") == greeting.replace(b"VT100", b"unknown"))
 
 
 def check_socket(folder):
@@ -328,6 +495,8 @@ def main():
     check_network()
     check_control()
     check_conversations()
+    check_ftp()
+    check_telnet()
     with tempfile.TemporaryDirectory(prefix="f95-net-") as folder:
         check_socket(folder)
     for failure in failures:

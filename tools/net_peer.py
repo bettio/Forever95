@@ -291,7 +291,8 @@ class Network:
             yield control(sender, server, back, NO_WAY, NO_PORT, told)
         elif protocol == PROTOCOL_TCP and len(payload) >= 20:
             guest_port, port = struct.unpack_from(">HH", payload)
-            for what in self.conversations.answers((back, guest_port, server, port), payload):
+            talks = self.conversations.answers((back, guest_port, server, port), payload)
+            for (back, guest_port, server, port), what in talks:
                 yield segment(sender, server, port, back, guest_port, what)
 
 
