@@ -14734,8 +14734,8 @@ if(FOREVER95_GUI)
         MASK "\\|catch\\|f=(size|large)\\|r=(-1\\|e=10035|32768\\|e=0|6[0-9]+\\|e=0)\\|.*" "|catch|large"
              "\\|of_100=(9|[1-9][0-9])$" "|of_100=some")
 
-    # Every option at every level. Those of groups of machines are not here yet.
-    forever95_add_sockets_probe(Q114OPT SKIP "\\|f=ip_multicast_")
+    # Every option at every level.
+    forever95_add_sockets_probe(Q114OPT)
 
     forever95_add_sockets_probe(Q114IOC)
 
@@ -14767,10 +14767,8 @@ if(FOREVER95_GUI)
     forever95_add_sockets_probe(Q114NBC PEER)
 
     # Datagrams to a port or a machine that is not there, of which nobody hears,
-    # and broadcasts. Groups of machines are not here yet.
-    forever95_add_sockets_probe(Q114UNR PEER
-        SKIP "\\|group\\|" "\\|catch\\|f=group\\|"
-        TIMEOUT 40)
+    # broadcasts, and one to a group that the socket is in itself (ADR-715).
+    forever95_add_sockets_probe(Q114UNR PEER TIMEOUT 40)
 
     # connect that waits: to a port nobody has, to nobody, to odd addresses, and
     # the 49 seconds for a machine that says nothing. One that a router says
@@ -29445,6 +29443,39 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # Datagrams to a group of machines from another one (ADR-715), through the
+    # card, which takes such frames only while somebody is in a group.
+    forever95_build_pe_fixture(
+        NAME app_winsock_groups
+        SOURCE app_winsock_groups.c
+        DEF kernel32_winsock_typed.def
+        LIBRARIES wsock32_groups.def
+        PROFILE minimal
+        INCLUDES ${net_fixture_includes}
+        OUT_VARIABLE FOREVER95_APP_WINSOCK_GROUPS_FIXTURE)
+    forever95_add_runtime_test(
+        NAME winsock.groups
+        APP "${FOREVER95_APP_WINSOCK_GROUPS_FIXTURE}"
+        LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}"
+        SYSTEM network
+        NET peer
+        LABELS "dll;net;runtime;winsock;win32"
+        TIMEOUT 30
+        EXPECT
+            "APP_STDOUT: outside 1"
+            "APP_STDOUT: inside 1"
+            "APP_STDOUT: both 1"
+            "APP_STDOUT: one left 1"
+            "APP_STDOUT: nobody left 1"
+            "APP_STDOUT: no way out 1"
+            "APP_EXIT: 0"
+        REJECT
+            "the network stack"
+            "DLL_STUB:"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # The file HOSTS, one with odd lines (ADR-705); w95t.q114nad has a plain one.
     forever95_build_pe_fixture(
         NAME app_winsock_hosts
@@ -40314,6 +40345,7 @@ foreach(self IN ITEMS tcpip_self tcpip_self_checked)
             "the other's hardware address asked for"
             "frames that wait for a place"
             "a frame that comes"
+            "a group's frames wanted while somebody is in it"
             "no address any more")
         list(APPEND expected "COMPONENT_OUT: ${self}: ${what}: right")
     endforeach()

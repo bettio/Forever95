@@ -197,6 +197,8 @@ typedef struct
      */
     uint8_t *(*place)(void *owner);
     void (*send)(void *owner, uint8_t *place, uint32_t length);
+    /* Whether somebody listens to a group of machines, whose frames are wanted then. */
+    void (*groups)(void *owner, bool listens);
 } StackCardDriver;
 
 /*

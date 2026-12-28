@@ -97,10 +97,16 @@ static void down(struct ifnet *interface, int disable)
 
 static int control(struct ifnet *interface, u_long request, void *data)
 {
+    StackCard *card = interface->if_softc;
     int error = ether_ioctl(interface, request, data);
 
-    /* The groups listened to have changed: the card takes no group's frames but everybody's. */
-    return error == ENETRESET ? 0 : error;
+    if (error != ENETRESET) {
+        return error;
+    }
+    /* The groups listened to have changed. With an address one of them is that of all machines. */
+    card->driver->groups(card->owner, card->ethernet.ec_multicnt > 1);
+
+    return 0;
 }
 
 uint32_t stack_card_open(const uint8_t address[STACK_CARD_ADDRESS_SIZE],
@@ -237,6 +243,20 @@ static int add_gateway(const NetAddress *gateway)
                      (struct sockaddr *) &everywhere, RTF_UP | RTF_GATEWAY | RTF_STATIC, NULL);
 }
 
+/* A group is on this network whatever the way out of it is, or if there is none. */
+static int add_way_to_groups(const NetAddress *own)
+{
+    struct sockaddr_in groups = ipv4(NULL);
+    struct sockaddr_in mask = ipv4(NULL);
+    struct sockaddr_in from = ipv4(own->bytes);
+
+    groups.sin_addr.s_addr = INADDR_UNSPEC_GROUP;
+    mask.sin_addr.s_addr = IN_CLASSD_NET;
+
+    return rtrequest(RTM_ADD, (struct sockaddr *) &groups, (struct sockaddr *) &from,
+                     (struct sockaddr *) &mask, RTF_UP | RTF_STATIC, NULL);
+}
+
 static void take_address_away(StackCard *card)
 {
     if (card->address.address.family != 0) {
@@ -268,12 +288,13 @@ uint32_t stack_card_set_address(StackCard *card, const StackAddress *to)
         return stack_error_of(error);
     }
     card->address = *to;
-    if (to->gateway.family != 0) {
+    error = add_way_to_groups(&to->address);
+    if (error == 0 && to->gateway.family != 0) {
         error = add_gateway(&to->gateway);
-        if (error != 0) {
-            /* An address with no way out is one all the same, but not what was asked for. */
-            take_address_away(card);
-        }
+    }
+    if (error != 0) {
+        /* An address with no way out is one all the same, but not what was asked for. */
+        take_address_away(card);
     }
 
     return stack_error_of(error);

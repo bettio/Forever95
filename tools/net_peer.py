@@ -21,8 +21,10 @@ Its router and its second name server, and the two of WEB beyond the router,
 can be talked to (ADR-705): they answer a ping, have net_tcp.py's services, and
 refuse a call to any other port and a datagram to any but 7, which they send
 back. To UNREACHABLE the router says that there is no way, and that a datagram
-has come too far when it has no more steps to go. Every other frame is counted
-and left alone, so nobody else is there.
+has come too far when it has no more steps to go. At its port 8 the router takes
+a datagram that names a group, a port and some bytes, and sends those bytes there
+itself, so that a guest can hear a group's datagram from another machine. Every
+other frame is counted and left alone, so nobody else is there.
 
 A busy one has other machines on it too, which look for each other all the
 time: a broadcast every tenth of a second, from the moment QEMU comes.
@@ -63,7 +65,7 @@ FORGER = "10.9.0.66"
 DOMAIN = "test.example"
 LEASE_SECONDS = 3600
 DHCP_SERVER_PORT, DHCP_CLIENT_PORT, NAMES_PORT = 67, 68, 53
-ECHO_PORT = 7
+ECHO_PORT, GROUP_PORT = 7, 8
 # Who can be talked to, and who the router says cannot be reached.
 WEB = {"192.0.2.7", "192.0.2.8"}
 UNREACHABLE = "192.0.2.66"
@@ -126,6 +128,14 @@ def datagram(to_hardware, sender, sender_port, to, to_port, payload):
     ports = struct.pack(">HHH", sender_port, to_port, length)
     udp = ports + struct.pack(">H", checksum(pseudo + ports + b"\0\0" + payload) or 0xFFFF)
     return packet(to_hardware, sender, to, PROTOCOL_UDP, udp + payload)
+
+
+def group_datagram(wish):
+    """The router's own to the group and the port that the guest's datagram begins with."""
+    group, port = wish[:4], int.from_bytes(wish[4:6], "big")
+    # A group has no machine to ask: its hardware address holds the low 23 bits of its own.
+    to_hardware = bytes.fromhex("01005e") + bytes([group[1] & 0x7F]) + group[2:]
+    return datagram(to_hardware, ROUTER, GROUP_PORT, socket.inet_ntoa(group), port, wish[6:])
 
 
 def segment(to_hardware, sender, sender_port, to, to_port, what):
@@ -275,6 +285,8 @@ class Network:
             yield control(sender, server, back, PING_REPLY, 0, payload[4:])
         elif protocol == PROTOCOL_UDP and port == ECHO_PORT:
             yield datagram(sender, server, port, back, guest_port, payload[8:])
+        elif protocol == PROTOCOL_UDP and (server, port) == (ROUTER, GROUP_PORT):
+            yield group_datagram(payload[8:])
         elif protocol == PROTOCOL_UDP:
             yield control(sender, server, back, NO_WAY, NO_PORT, told)
         elif protocol == PROTOCOL_TCP and len(payload) >= 20:

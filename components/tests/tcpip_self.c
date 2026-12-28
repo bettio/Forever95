@@ -798,7 +798,7 @@ static void hold_options(void)
         stack_set_option(socket, NetOptionKind, cases[0].values) == NET_ERROR_NO_OPTION &&
             stack_set_option(socket, NetOptionError, cases[0].values) == NET_ERROR_NO_OPTION &&
             stack_set_option(socket, NetOptionListening, cases[0].values) == NET_ERROR_NO_OPTION &&
-            stack_get_option(socket, (net_option_t) (NetOptionLinger + 1), values) ==
+            stack_get_option(socket, (net_option_t) (NetOptionGroupLeave + 1), values) ==
                 NET_ERROR_NO_OPTION);
     stack_close(socket, false);
 }
@@ -1051,6 +1051,17 @@ static uint8_t *card_place(void *owner)
     return owner == &full && !full ? place : NULL;
 }
 
+/* Whether the card was to take the frames to groups, and how often it was told. */
+static bool groups_wanted;
+static uint32_t groups_told;
+
+static void card_groups(void *owner, bool listens)
+{
+    (void) owner;
+    groups_wanted = listens;
+    groups_told++;
+}
+
 static void card_send(void *owner, uint8_t *in, uint32_t length)
 {
     static const uint8_t question[] = {8, 6, 0, 1, 8, 0, 6, 4, 0, 1};
@@ -1131,7 +1142,7 @@ static bool answer_datagram(StackCard *card, uint32_t frame, const char *text)
 
 static void hold_a_card(void)
 {
-    static const StackCardDriver driver = {card_place, card_send};
+    static const StackCardDriver driver = {card_place, card_send, card_groups};
     const StackAddress address = {own_host, 24, {0}};
     StackCard *card = NULL;
     StackSocket *socket = open_socket(NET_KIND_DATAGRAM);
@@ -1164,6 +1175,14 @@ static void hold_a_card(void)
     say("frames that wait for a place",
         taken && goes_out(4) && carries(1, "two") && carries(2, "three") && carries(3, "four"));
     say("a frame that comes", answer_datagram(card, 0, "ONE") && receive_exactly(socket, 0, "ONE"));
+
+    /* 239.129.2.3, by the one interface there is. With an address the machine is in one already. */
+    static const int32_t group[2] = {0x030281EF, 0};
+    bool heard = groups_told != 0 && !groups_wanted &&
+                 stack_set_option(socket, NetOptionGroupJoin, group) == 0 && groups_wanted;
+
+    say("a group's frames wanted while somebody is in it",
+        heard && stack_set_option(socket, NetOptionGroupLeave, group) == 0 && !groups_wanted);
     say("no address any more",
         stack_card_set_address(card, NULL) == 0 &&
             stack_send(socket, "late", 4, 0, &other_host, &sent) == NET_ERROR_UNREACHABLE);

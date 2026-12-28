@@ -10,8 +10,8 @@
 
 /*
  * A socket's options (ADR-704), those Windows 95 has, as Q114OPT found them:
- * which there are for streams and for datagrams, and what each reads as. What
- * groups of machines take, datagrams to many, is not here yet.
+ * which there are for streams and for datagrams, and what each reads as; and
+ * those of datagrams to groups of machines (ADR-715, Q114UNR).
  */
 
 #include "network.h"
@@ -43,7 +43,10 @@ typedef enum Rule
     RuleListening,
     RuleKind,
     RuleError,
-    RuleAlways
+    RuleAlways,
+    /* Of a socket that is bound: a value as it is, and a group, which cannot be read. */
+    RuleGroupValue,
+    RuleGroupMember
 } Rule;
 
 typedef struct Option
@@ -75,6 +78,11 @@ static const Option options[] = {
     {SOL_SOCKET, 0x1006, OF_ALL, RuleTime, NET_NOTE_RECEIVE_TIME, 0},
     {SOL_SOCKET, 0x1007, OF_ALL | READ_ALONE, RuleError, 0, 0},
     {SOL_SOCKET, 0x1008, OF_ALL | READ_ALONE, RuleKind, 0, 0},
+    {IPPROTO_IP, 0x0002, OF_DATAGRAMS, RuleGroupValue, NetOptionGroupInterface, 0},
+    {IPPROTO_IP, 0x0003, OF_DATAGRAMS, RuleGroupValue, NetOptionGroupHops, 0},
+    {IPPROTO_IP, 0x0004, OF_DATAGRAMS | READ_ALONE, RuleAlways, 0, 0x01},
+    {IPPROTO_IP, 0x0005, OF_DATAGRAMS, RuleGroupMember, NetOptionGroupJoin, 0},
+    {IPPROTO_IP, 0x0006, OF_DATAGRAMS, RuleGroupMember, NetOptionGroupLeave, 0},
     {IPPROTO_TCP, 0x0001, OF_STREAMS, RuleSwitch, NetOptionNoDelay, 0x01},
     {IPPROTO_TCP, 0x7000, OF_STREAMS, RuleAlways, 0, 0x01},
 };
@@ -171,9 +179,42 @@ static DWORD read_option(SOCKET s, const Option *option, const NetWaited *look, 
     case RuleAlways:
         *value = option->yes;
         break;
+    case RuleGroupValue:
+        error = ask_option(s, NET_OP_GET_OPTION, option->which, values);
+        *value = values[0];
+        break;
+    case RuleGroupMember:
+        /* PROVISIONAL: no run has asked for one. */
+        error = WSAENOPROTOOPT;
+        break;
     }
 
     return error;
+}
+
+static BOOL is_bound(SOCKET s)
+{
+    NetAsk ask = {.op = NET_OP_NAME, .socket = s};
+
+    return network_ask(&ask) == 0 && ask.address.port != 0;
+}
+
+/* A group goes with the interface it is on: with the group alone it is refused (Q114UNR). */
+static DWORD write_group_option(SOCKET s, const Option *option, const DWORD *value, int length)
+{
+    DWORD values[2] = {value[0], 0};
+
+    if (!is_bound(s)) {
+        return WSAEINVAL;
+    }
+    if (option->rule == RuleGroupMember) {
+        if (length < (int) sizeof(values) || IsBadReadPtr(value, sizeof(values))) {
+            return WSAEINVAL;
+        }
+        values[1] = value[1];
+    }
+
+    return ask_option(s, NET_OP_SET_OPTION, option->which, values);
 }
 
 /*
@@ -311,7 +352,13 @@ int WINAPI setsockopt(SOCKET s, int level, int optname, const void *optval, int 
 
     DWORD error = refused_option(level, option, look.flags);
 
-    return socket_answer(error != 0 ? error : write_option(s, option, &look, value));
+    if (error == 0) {
+        error = option->rule == RuleGroupValue || option->rule == RuleGroupMember
+                    ? write_group_option(s, option, optval, optlen)
+                    : write_option(s, option, &look, value);
+    }
+
+    return socket_answer(error);
 }
 
 #define FIONBIO 0x8004667EUL

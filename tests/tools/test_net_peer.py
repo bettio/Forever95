@@ -190,6 +190,17 @@ def check_control():
     expect("a datagram that comes back", sums_right(back) and back[42:50] == b"datagram"
            and back[34:38] == struct.pack(">HH", 7, 4000))
     expect("a broadcast is nobody's", list(answers(udp(b"x", "10.9.0.255", 137))) == [])
+    wish = socket.inet_aton("239.129.2.3") + struct.pack(">H", 4001) + b"to all of you"
+    sent, = answers(udp(wish, "10.9.0.1", 8))
+    expect("a datagram to a group, when the guest asks for it",
+           sent[:14] == bytes.fromhex("01005e010203" "020000000002" "0800") and sums_right(sent)
+           and sent[26:34] == socket.inet_aton("10.9.0.1") + socket.inet_aton("239.129.2.3")
+           and sent[34:38] == struct.pack(">HH", 8, 4001)
+           and sent[42:42 + 13] == b"to all of you")
+    refused, = answers(udp(wish, "10.9.0.2", 8))
+    expect("from the router alone", refused[34:36] == b"\x03\x03")
+    expect("and one of the guest's own to a group is nobody's",
+           list(answers(udp(b"x", "239.129.2.3", 4001))) == [])
 
 
 class Caller:

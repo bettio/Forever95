@@ -108,7 +108,18 @@ typedef enum
     NetOptionKind,
     NetOptionListening,
     NetOptionMaximumSegment,
-    NetOptionLinger
+    NetOptionLinger,
+    /*
+     * Of datagrams to a group of machines: the address of the interface they
+     * go out by, 0 for the one there is, and how many routers may pass them on;
+     * and a group whose datagrams the socket is to have, or not any more, with
+     * the interface as the second value. An address is a number here as it lies
+     * in a packet.
+     */
+    NetOptionGroupInterface,
+    NetOptionGroupHops,
+    NetOptionGroupJoin,
+    NetOptionGroupLeave
 } net_option_t;
 
 /*

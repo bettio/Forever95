@@ -136,6 +136,12 @@ static void send(void *owner, uint8_t *in, uint32_t length)
     card_send(length);
 }
 
+static void listen_to_groups(void *owner, bool listens)
+{
+    (void) owner;
+    card_want(listens ? NET_WANTS_GROUPS : 0);
+}
+
 static void send_frame(const uint8_t *frame, uint32_t length)
 {
     uint8_t *in = card_place();
@@ -193,7 +199,7 @@ static void address_taken(const NetAddress *address, const uint8_t *hardware)
 void network_start(const CardRegions *regions, const NetworkClient *of)
 {
     static CardClient card_client = {received, link_changed, places_again, NULL};
-    static const StackCardDriver driver = {place, send};
+    static const StackCardDriver driver = {place, send, listen_to_groups};
     static const AddressClient address_client = {send_frame, host_time, random_below,
                                                  address_changed, address_taken};
 

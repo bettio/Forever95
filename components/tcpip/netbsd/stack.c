@@ -1091,7 +1091,21 @@ static const NativeOption native_options[] = {
     [NetOptionListening] = {SOL_SOCKET, SO_ACCEPTCONN},
     [NetOptionMaximumSegment] = {IPPROTO_TCP, TCP_MAXSEG},
     [NetOptionLinger] = {SOL_SOCKET, SO_LINGER},
+    [NetOptionGroupInterface] = {IPPROTO_IP, IP_MULTICAST_IF},
+    [NetOptionGroupHops] = {IPPROTO_IP, IP_MULTICAST_TTL},
+    [NetOptionGroupJoin] = {IPPROTO_IP, IP_ADD_MEMBERSHIP},
+    [NetOptionGroupLeave] = {IPPROTO_IP, IP_DROP_MEMBERSHIP},
 };
+
+/* Those whose value the kernel has as a structure of two numbers. */
+static bool is_pair(net_option_t option)
+{
+    return option == NetOptionLinger || option == NetOptionGroupJoin ||
+           option == NetOptionGroupLeave;
+}
+_Static_assert(sizeof(struct linger) == 2 * sizeof(int32_t) &&
+                   sizeof(struct ip_mreq) == 2 * sizeof(int32_t),
+               "each is two numbers, in the order of the option's values");
 
 uint32_t stack_set_option(StackSocket *socket, net_option_t option, const int32_t values[2])
 {
@@ -1105,13 +1119,12 @@ uint32_t stack_set_option(StackSocket *socket, net_option_t option, const int32_
 
     /* The ones that are only read the kernel itself refuses to set. */
     const NativeOption *native = &native_options[option];
-    struct linger linger = {values[0], values[1]};
     struct sockopt request;
     int error;
 
-    if (option == NetOptionLinger) {
-        sockopt_init(&request, native->level, native->name, sizeof(linger));
-        error = sockopt_set(&request, &linger, sizeof(linger));
+    if (is_pair(option)) {
+        sockopt_init(&request, native->level, native->name, 2 * sizeof(values[0]));
+        error = sockopt_set(&request, values, 2 * sizeof(values[0]));
     } else {
         sockopt_init(&request, native->level, native->name, sizeof(int));
         error = sockopt_setint(&request, values[0]);
