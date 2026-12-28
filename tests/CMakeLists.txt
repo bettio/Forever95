@@ -30074,6 +30074,53 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 EXPECT "APP_EXIT: 0" "TEST_RESULT: PASS"
                 REJECT ${w95_tools_REJECT})
         endif()
+
+        # TELNET, a window program, which hears of its connection by messages. A
+        # program of ours starts it and says what its terminal has at the end:
+        # every letter typed is there once, as the other computer sent it back,
+        # and a password's are not.
+        if(w95_telnet)
+            forever95_build_pe_fixture(
+                NAME app_telnet
+                SOURCE app_telnet.c
+                DEF kernel32_telnet.def
+                LIBRARIES user32_telnet.def
+                PROFILE minimal
+                OUT_VARIABLE telnet_fixture)
+            forever95_add_runtime_test(
+                NAME winsock.w95_telnet
+                APP "${telnet_fixture}"
+                ARGS "10.9.0.1"
+                LIBRARIES "${w95_telnet}" "${FOREVER95_WSOCK32_LIBRARY}"
+                SYSTEM network
+                NET peer
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/telnet.script"
+                INPUT_READY "TELNET: Telnet - 10.9.0.1"
+                LABELS "dll;gui;input;local;net;runtime;winsock;win32"
+                TIMEOUT 30
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/net/w95_telnet_lines.txt"
+                EXPECT "APP_EXIT: 0"
+                REJECT ${w95_tools_REJECT})
+            # And its window after more than three times what it reads at once:
+            # the last of three thousand numbers, a word written over them.
+            forever95_add_qemu_test(
+                NAME winsock.w95_telnet_screendump
+                KERNEL forever95.elf
+                COMMAND_LINE exit=qemu
+                APP "${telnet_fixture}"
+                ARGS "/still 10.9.0.1"
+                LIBRARIES "${w95_telnet}" "${FOREVER95_WSOCK32_LIBRARY}"
+                SYSTEM display_network
+                NET peer
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/telnet_count.script"
+                INPUT_READY "TELNET: Telnet - 10.9.0.1"
+                SCREENDUMP "378516f7da3bee54aecd83f649de8c651e497fdde446085d64977f06475e0198"
+                SCREENDUMP_AT "TELNET: Connection to host lost."
+                DONE_MARKER "TELNET: Connection to host lost."
+                LABELS "dll;gfx;gui;input;local;net;runtime;winsock;win32"
+                TIMEOUT 30
+                REJECT ${w95_tools_REJECT})
+        endif()
     endif()
 
     # A machine with no network process says so.

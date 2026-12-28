@@ -429,8 +429,9 @@ def check_telnet():
     expect("a word it knows", talk.hears(b"help\r\n")
            == b"help\r\nThe words are count, help, mark and quit.\r\n$ ")
     counted = talk.hears(b"count\r\n").split(b"\r\n")
-    expect("many lines to a guest with little room",
-           counted[1:-1] == [b"%d" % number for number in range(1, 3001)] and counted[-1] == b"$ ")
+    expect("many numbers to a guest with little room, ten to a line",
+           b" ".join(counted[1:-1]).split() == [b"%d" % number for number in range(1, 3001)]
+           and len(counted) == 302 and counted[-1] == b"$ ")
     expect("one it does not", talk.hears(b"halt\r\0") == b"halt\r\nhalt: not found\r\n$ ")
     expect("none at all", talk.hears(b"\r\n") == b"\r\n$ ")
     expect("the end", talk.hears(b"quit\r\n") == b"quit\r\nGoodbye.\r\n"

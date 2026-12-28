@@ -1,0 +1,16 @@
+# What is typed to another computer through Windows 95's TELNET: a name and a
+# password, a word with a letter taken back, one that writes elsewhere on the
+# screen, one the computer does not know, and the end.
+type guest
+tap ret
+type secret
+tap ret
+type helpx
+tap backspace
+tap ret
+type mark
+tap ret
+type what
+tap ret
+type quit
+tap ret

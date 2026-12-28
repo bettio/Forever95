@@ -1,0 +1,12 @@
+# Three thousand numbers from another computer through Windows 95's TELNET, a
+# word that it puts elsewhere on the screen, and the end.
+type me
+tap ret
+type it
+tap ret
+type count
+tap ret
+type mark
+tap ret
+type quit
+tap ret

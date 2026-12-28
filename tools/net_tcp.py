@@ -191,7 +191,9 @@ SPOKEN = re.compile(rb"\xFF([\xFB-\xFE])(.)|\xFF\xFA(.*?)\xFF\xF0|\xFF[^\xFA-\xF
 LOGIN, PASSWORD, READY = "login: ", "Password: ", "$ "
 TELNET_WORDS = {
     "": "",
-    "count": "".join(f"{number}\r\n" for number in range(1, 3001)),
+    # Three thousand numbers, ten to a line.
+    "count": "".join(" ".join(map(str, range(first, first + 10))) + "\r\n"
+                     for first in range(1, 3001, 10)),
     "help": "The words are count, help, mark and quit.\r\n",
     # By a VT100's ways: the cursor's place kept, a word at another in reverse, and back.
     "mark": "\x1B7\x1B[18;9H\x1B[7mhere\x1B[m\x1B8",
