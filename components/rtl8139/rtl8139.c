@@ -38,6 +38,7 @@
 #define EVENT_STATUS 0x3EU
 #define TX_CONFIGURATION 0x40U
 #define RX_CONFIGURATION 0x44U
+#define RX_GROUP_BINS 0x08U
 #define CONFIGURATION_LOCK 0x50U
 #define CONFIGURATION_1 0x52U
 #define MEDIA_STATUS 0x58U
@@ -79,9 +80,11 @@
 /*
  * The ring's size, a frame going on past its end, DMA in bursts of any size,
  * nothing given to the ring before the whole frame is in the card; frames to
- * the card's own address and broadcasts.
+ * the card's own address and broadcasts, and on request to groups, and all.
  */
 #define RX_CONFIGURATION_VALUE 0x0000F78AU
+#define RX_ALL 0x00000001U
+#define RX_GROUPS 0x00000004U
 
 #define TX_DESCRIPTORS 4U
 #define TX_UNDERRUN 0x00004000U
@@ -123,6 +126,8 @@ static bool rings_known;
 static uint32_t rx_offset;
 /* The client holds every buffer: frames wait in the ring, and the card tells of none. */
 static bool rx_waiting;
+/* What the card was told last of the client's word about that. */
+static uint32_t rx_wanted;
 
 /* The buffers handed to the card, by descriptor, and how many ever were and have come back. */
 static net_buff_desc_t tx_sending[TX_DESCRIPTORS];
@@ -214,6 +219,18 @@ static bool card_reset(void)
     return false;
 }
 
+static uint32_t rx_configuration(void)
+{
+    uint32_t value = RX_CONFIGURATION_VALUE;
+
+    rx_wanted = *(volatile uint32_t *) &info->wanted;
+    if ((rx_wanted & (NET_WANTS_GROUPS | NET_WANTS_ALL)) != 0) {
+        value |= RX_GROUPS;
+    }
+
+    return (rx_wanted & NET_WANTS_ALL) != 0 ? value | RX_ALL : value;
+}
+
 /* Everything a reset takes from the card. It wants both directions on before it is told how. */
 static void card_start(void)
 {
@@ -222,7 +239,10 @@ static void card_start(void)
     card_write_32(RX_RING, (uint32_t) ring_paddr);
     card_write_8(COMMAND, COMMAND_RX_ON | COMMAND_TX_ON);
     card_write_32(TX_CONFIGURATION, TX_CONFIGURATION_VALUE);
-    card_write_32(RX_CONFIGURATION, RX_CONFIGURATION_VALUE);
+    card_write_32(RX_CONFIGURATION, rx_configuration());
+    /* The card sorts groups into 64 bins, of which a client that wants any has all. */
+    card_write_32(RX_GROUP_BINS, 0xFFFFFFFFU);
+    card_write_32(RX_GROUP_BINS + 4U, 0xFFFFFFFFU);
     card_write_16(RX_READ_POINTER, rtl8139_ring_read_pointer(rx_offset));
     card_write_16(EVENT_STATUS, EVENTS_EVERY);
     card_write_16(EVENT_MASK, events_wanted());
@@ -460,6 +480,28 @@ static void rx_return(void)
     }
 }
 
+/*
+ * Other frames are wanted. The card is told with its receiver off, and both
+ * sides begin the ring anew: a real card does so when it receives again,
+ * QEMU's whenever it is told which frames to take. What the ring has is taken
+ * out first; what comes in between is lost, as Ethernet allows.
+ */
+static void rx_begin_anew(void)
+{
+    rx_return();
+    if (!card) {
+        return;
+    }
+    rx_offset = 0;
+    rx_waiting = false;
+    card_write_8(COMMAND, COMMAND_TX_ON);
+    card_write_32(RX_RING, (uint32_t) ring_paddr);
+    card_write_8(COMMAND, COMMAND_RX_ON | COMMAND_TX_ON);
+    card_write_32(RX_CONFIGURATION, rx_configuration());
+    card_write_16(RX_READ_POINTER, rtl8139_ring_read_pointer(rx_offset));
+    card_write_16(EVENT_MASK, events_wanted());
+}
+
 /* The frames the card has done with, oldest first. */
 static void tx_return(void)
 {
@@ -597,8 +639,13 @@ void notified(microkit_channel ch)
         microkit_irq_ack(ch);
     } else if (ch == NET_RX_CHANNEL && info->empty_asked != info->empty_done) {
         empty_rings();
-    } else if (ch == NET_RX_CHANNEL && rx_waiting) {
-        rx_return();
+    } else if (ch == NET_RX_CHANNEL && rings_known) {
+        if (rx_waiting) {
+            rx_return();
+        }
+        if (card && *(volatile uint32_t *) &info->wanted != rx_wanted) {
+            rx_begin_anew();
+        }
     } else if (ch == NET_TX_CHANNEL && rings_known) {
         tx_provide();
     }

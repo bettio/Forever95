@@ -61,6 +61,7 @@ static struct
     uint32_t mask;
     uint32_t status;
     uint32_t rx_configuration;
+    uint32_t group_bins[2];
     uint32_t tx_configuration;
     uint32_t read_pointer;
     uint32_t written;
@@ -183,6 +184,11 @@ static void card_out(uint32_t port, uint32_t value)
     }
     switch (offset) {
     case COMMAND:
+        /* A real card begins its ring anew when it receives again. */
+        if ((value & ~fake.command & COMMAND_RX_ON) != 0) {
+            fake.written = 0;
+            fake.read_pointer = 0xFFF0U;
+        }
         fake.command = value;
         if ((value & COMMAND_RESET) != 0) {
             fake.resets++;
@@ -238,6 +244,15 @@ static void card_out(uint32_t port, uint32_t value)
         break;
     case RX_CONFIGURATION:
         fake.rx_configuration = (fake.command & COMMAND_RX_ON) != 0 ? value : 0;
+        /* QEMU's does so here. */
+        fake.written = 0;
+        fake.read_pointer = 0xFFF0U;
+        break;
+    case RX_GROUP_BINS:
+        fake.group_bins[0] = value;
+        break;
+    case RX_GROUP_BINS + 4U:
+        fake.group_bins[1] = value;
         break;
     default:
         break;
@@ -408,6 +423,49 @@ static NetInfo *start_with_card(void)
     rx_told = 0;
 
     return found;
+}
+
+/* The client's word about more frames, before the card is started, after that, and through a reset.
+ */
+static void check_wanted_frames(void)
+{
+    NetInfo *found = start_with_card();
+
+    host_expect_u32("all bins of groups open", fake.group_bins[0] & fake.group_bins[1],
+                    0xFFFFFFFFU);
+    found->wanted = NET_WANTS_GROUPS;
+    host_expect_u32("the card hears nothing by itself", fake.rx_configuration,
+                    RX_CONFIGURATION_VALUE);
+    rtl8139_notified(NET_RX_CHANNEL);
+    host_expect_u32("groups' frames on request", fake.rx_configuration,
+                    RX_CONFIGURATION_VALUE | 0x4U);
+    found->wanted = NET_WANTS_ALL;
+    rtl8139_notified(NET_RX_CHANNEL);
+    host_expect_u32("everybody's", fake.rx_configuration, RX_CONFIGURATION_VALUE | 0x5U);
+    fake.rx_configuration = 0;
+    rtl8139_notified(NET_RX_CHANNEL);
+    host_expect_u32("the card is told once", fake.rx_configuration, 0);
+    client_begins(found);
+    host_expect_u32("and again after a reset", fake.rx_configuration,
+                    RX_CONFIGURATION_VALUE | 0x5U);
+
+    /* A frame that the ring has then is taken out first, and the next one is found. */
+    net_buff_desc_t frame;
+    uint32_t came = 0;
+
+    client_gives_buffers(NET_BUFFERS);
+    card_receives(0x11, 100, 1);
+    found->wanted = 0;
+    rtl8139_notified(NET_RX_CHANNEL);
+    host_expect_u32("until they are wanted no more", fake.rx_configuration, RX_CONFIGURATION_VALUE);
+    host_expect_u32("both directions on again", fake.command, COMMAND_RX_ON | COMMAND_TX_ON);
+    card_receives(0x22, 200, 1);
+    (void) interrupts();
+    while (net_dequeue_active(&client_rx, &frame) == 0) {
+        came = came << 16 | frame.len;
+    }
+    host_expect_u32("no frame lost and none made up", came, 100U << 16 | 200U);
+    host_expect_u32("nor the card reset for it", found->restarts, 0);
 }
 
 static void check_card_start(void)
@@ -758,6 +816,7 @@ void test_rtl8139(void)
 {
     check_client_again();
     check_card_start();
+    check_wanted_frames();
     check_card_missing();
     check_card_receiving();
     check_card_waiting();

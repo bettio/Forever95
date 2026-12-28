@@ -12,7 +12,7 @@
  * regions (ADR-691): a page of what sDDF's network class has no place for,
  * the card's address, its link and the driver's counters, and then the
  * class's four rings, a page each. The driver writes the first page alone,
- * but for one word of the client's.
+ * but for two words of the client's.
  *
  * Either may end and be started again (ADR-699), so no ring is used before
  * both know that it is empty. The client raises empty_asked and notifies the
@@ -54,6 +54,11 @@
 #define NET_CARD_NONE 1U
 #define NET_CARD_READY 2U
 
+/* The frames wanted beside those to the card's own address and to everybody: to any group of
+ * machines, and everybody's to whomever. */
+#define NET_WANTS_GROUPS 0x1U
+#define NET_WANTS_ALL 0x2U
+
 typedef struct
 {
     uint32_t card;
@@ -78,6 +83,9 @@ typedef struct
     uint32_t empty_done;
     /* The client's: raised to have the rings emptied. */
     uint32_t empty_asked;
+    /* The client's: NET_WANTS_*, told on the receive channel. A driver that starts again finds it.
+     */
+    uint32_t wanted;
 } NetInfo;
 
 _Static_assert(sizeof(net_queue_t) + NET_BUFFERS * sizeof(net_buff_desc_t) <=

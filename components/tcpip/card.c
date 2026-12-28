@@ -136,6 +136,15 @@ bool card_serve(void)
     return more;
 }
 
+void card_want(uint32_t frames)
+{
+    if (info->wanted != frames) {
+        info->wanted = frames;
+        THREAD_MEMORY_RELEASE();
+        client->notify_driver(NET_RX_CHANNEL);
+    }
+}
+
 uint8_t *card_place(void)
 {
     if (rings_ready && net_dequeue_free(&tx_queue, &placed) != 0) {

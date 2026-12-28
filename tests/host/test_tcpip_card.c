@@ -115,6 +115,21 @@ static void start_with_card(void)
     tx_notified = 0;
 }
 
+static void test_wanted_frames(void)
+{
+    start_with_card();
+    rx_notified = 0;
+    card_want(0);
+    host_expect("nothing more is wanted at first", info->wanted == 0 && rx_notified == 0);
+    card_want(NET_WANTS_GROUPS);
+    host_expect("what is wanted is told the driver",
+                info->wanted == NET_WANTS_GROUPS && rx_notified == 1U);
+    card_want(NET_WANTS_GROUPS);
+    host_expect_u32("once", rx_notified, 1U);
+    card_want(0);
+    host_expect("and what is not any more", info->wanted == 0 && rx_notified == 2U);
+}
+
 /* The driver has received a frame into the client's next buffer. */
 static bool driver_receives(uint8_t value, uint32_t length)
 {
@@ -296,6 +311,7 @@ static void test_driver_again(void)
 
 void test_tcpip_card(void)
 {
+    test_wanted_frames();
     test_start();
     test_receiving();
     test_sending();

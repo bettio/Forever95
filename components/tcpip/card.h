@@ -59,6 +59,11 @@ const NetInfo *card_start(const CardRegions *regions, const CardClient *client);
 bool card_serve(void);
 
 /**
+ * @brief Which frames to take beside the card's own and everybody's, NET_WANTS_*
+ */
+void card_want(uint32_t frames);
+
+/**
  * @brief A place for a frame of NET_FRAME_MAX bytes, or NULL when there is none
  */
 uint8_t *card_place(void);
