@@ -4777,6 +4777,7 @@ static void run_winsock_link_suite(const SuiteContext *context)
 {
     static const AppCheck link_checks[] = {
         {"link_status", APP_NET_LINK_STATUS},
+        {"link_configure", APP_NET_LINK_CONFIGURE},
         {"link_refused", APP_NET_LINK_REFUSED},
         {"link_pointers", APP_NET_LINK_POINTERS},
         {"link_stack_balance", APP_NET_LINK_STACK_BALANCE},

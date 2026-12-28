@@ -587,7 +587,7 @@ static uint32_t answer_configure(const NetSlot *asked)
     NetConfiguration configuration;
 
     memset(&configuration, 0, sizeof(configuration));
-    if (asked->arguments[0] == NET_FROM_FIXED) {
+    if (asked->arguments[0] == NET_FROM_FIXED || asked->data_length != 0) {
         if (data == NULL || asked->data_length < sizeof(configuration)) {
             return NET_ERROR_INVALID;
         }

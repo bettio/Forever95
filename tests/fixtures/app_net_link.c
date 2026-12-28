@@ -180,10 +180,29 @@ static int check_status(void)
            status.link == 0 && status.from == NET_FROM_NOWHERE && status.now.address.family == 0;
 }
 
-/* What the network's own configuration is, or a socket the kernel makes no handle for. */
+/* Where the address comes from is any program's to say, though this machine has no card. */
+static int check_configure(void)
+{
+    NetConfiguration typed;
+    NetAsk half = {.op = NET_OP_CONFIGURE,
+                   .arguments = {NET_FROM_FIXED, 0, 0},
+                   .data = (uint32_t) &typed,
+                   .length = sizeof(typed) - 1U};
+    NetAsk nowhere = {.op = NET_OP_CONFIGURE, .arguments = {NET_FROM_NOWHERE, 0, 0}};
+    NetAsk unread = {
+        .op = NET_OP_CONFIGURE, .arguments = {NET_FROM_FIXED, 0, 0}, .length = sizeof(typed)};
+
+    app_fill(&typed, 0, sizeof(typed));
+
+    return net_call(NET_CALL_ASK, &half) == NET_ERROR_INVALID &&
+           net_call(NET_CALL_ASK, &nowhere) == NET_ERROR_DOWN &&
+           net_call(NET_CALL_ASK, &unread) == NET_CALL_BAD_POINTER;
+}
+
+/* No operation, or one that there is not. */
 static int check_refused(void)
 {
-    static const uint32_t refused[] = {0, NET_OP_CONFIGURE, NET_OP_ECHO + 1U, 0xFFFFFFFFU};
+    static const uint32_t refused[] = {0, NET_OP_ECHO + 1U, 0xFFFFFFFFU};
     int right = net_call(0xFFFFFFFFU, 0) == NET_CALL_REFUSED;
 
     for (uint32_t i = 0; i < sizeof(refused) / sizeof(refused[0]); i++) {
@@ -413,6 +432,7 @@ void mainCRTStartup(void)
         break;
     default:
         checks |= check_status() ? APP_NET_LINK_STATUS : 0;
+        checks |= check_configure() ? APP_NET_LINK_CONFIGURE : 0;
         checks |= check_refused() ? APP_NET_LINK_REFUSED : 0;
         checks |= check_pointers() ? APP_NET_LINK_POINTERS : 0;
         break;

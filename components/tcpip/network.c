@@ -250,6 +250,10 @@ void network_status(NetStatus *out)
 {
     status.link = link;
     status.driver_starts = card != NULL ? info->starts : 0;
+    if (card != NULL) {
+        address_lent(&status.lender, &status.lent_for, &status.lent_left);
+        status.asking = address_asking();
+    }
     *out = status;
 }
 

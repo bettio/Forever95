@@ -30,6 +30,7 @@
 #define DECLINE 4
 #define ACK 5
 #define NAK 6
+#define RELEASE 7
 
 /* A frame with a DHCP message, whose options begin where the fixed part ends. */
 #define UDP 34U
@@ -126,6 +127,8 @@ static void taken(const NetAddress *address, const uint8_t *by)
 }
 
 static const AddressClient client = {take_frame, now, random_below, changed, taken};
+
+static const NetConfiguration nothing_typed;
 
 static uint32_t get(const uint8_t *at, uint32_t bytes)
 {
@@ -1451,7 +1454,8 @@ static void test_typed_in(void)
     host_expect_u32("it stays whoever insists", from_now(), NET_FROM_FIXED);
     host_expect_u32("who hears of it now and then", sent_count, before + 1U);
 
-    host_expect_u32("a lease can be asked for again", address_configure(NET_FROM_LEASE, NULL), 0);
+    host_expect_u32("a lease can be asked for again",
+                    address_configure(NET_FROM_LEASE, &nothing_typed), 0);
     host_expect_u32("in the place of that", address_now(), 0);
     go_on(0);
     host_expect_u32("from any server", kind_of(last()), DISCOVER);
@@ -1481,8 +1485,8 @@ static void test_typed_in(void)
     get_lease(&plain);
     go_on(5U * SECOND);
     changes = 0;
-    host_expect_u32("a lease there is can be asked for", address_configure(NET_FROM_LEASE, NULL),
-                    0);
+    host_expect_u32("a lease there is can be asked for",
+                    address_configure(NET_FROM_LEASE, &nothing_typed), 0);
     go_on(0);
     host_expect_u32("which renews it", kind_of(last()), REQUEST);
     (void) answer(ACK, &plain);
@@ -1505,6 +1509,171 @@ static void test_typed_in(void)
     host_expect("the stack sees all there is", !answer(OFFER, &plain));
 }
 
+/* A lease that is not wanted any more goes back to its server, by the way its answer came. */
+static void test_given_back(void)
+{
+    NetConfiguration given = typed(IP(10, 0, 0, 77), 24, IP(10, 0, 0, 1));
+    const Sent *release;
+    uint64_t at = 0;
+
+    begin(RandomLeast);
+    get_lease(&plain);
+    go_on(5U * SECOND);
+
+    uint32_t before = sent_count;
+
+    host_expect_u32("no address may be wanted", address_configure(NET_FROM_NOWHERE, NULL), 0);
+    host_expect_u32("the lease goes back at once", sent_count, before + 1U);
+    release = last();
+    host_expect_u32("with a word to its server", kind_of(release), RELEASE);
+    host_expect("alone", memcmp(release->bytes, server_card, 6) == 0 &&
+                             get(release->bytes + 30, 4) == SERVER);
+    host_expect("from the address it is about", get(release->bytes + 26, 4) == LENT &&
+                                                    get(release->bytes + MESSAGE + 12U, 4) == LENT);
+    host_expect_u32("which names the server", option_number(release, 54), SERVER);
+    host_expect("and wants nothing", !has_option(release, 50) && !has_option(release, 55));
+    host_expect("in a whole message", sums_right(release->bytes));
+    host_expect_u32("there is no address then", address_now(), 0);
+    go_on(1000U * SECOND);
+    host_expect_u32("nor is one asked for", sent_count, before + 1U);
+
+    host_expect_u32("until one is wanted again", address_configure(NET_FROM_LEASE, &nothing_typed),
+                    0);
+    go_on(0);
+    host_expect_u32("from any server", kind_of(last()), DISCOVER);
+    host_expect_u32("if it can be, the same", option_number(last(), 50), LENT);
+
+    begin(RandomLeast);
+    get_lease(&plain);
+    before = sent_count;
+    (void) address_configure(NET_FROM_FIXED, &given);
+    host_expect_u32("one typed in sends the lease back too", count_kind(before, RELEASE, &at), 1);
+    before = sent_count;
+    (void) address_configure(NET_FROM_NOWHERE, NULL);
+    go_on(SECOND);
+    host_expect_u32("and is nobody's to have back", sent_count, before);
+
+    begin(RandomLeast);
+    get_lease(&plain);
+    address_link(false);
+    before = sent_count;
+    (void) address_configure(NET_FROM_NOWHERE, NULL);
+    host_expect_u32("without a link nobody would hear it", sent_count, before);
+    host_expect_u32("and the address goes all the same", address_now(), 0);
+}
+
+static void expect_terms(uint32_t lender, uint32_t past, uint32_t left)
+{
+    NetAddress by;
+    uint32_t for_seconds;
+    uint32_t left_seconds;
+
+    address_lent(&by, &for_seconds, &left_seconds);
+    host_expect_u32("who lent it", number_of(&by), lender);
+    host_expect_u32("since when", for_seconds, past);
+    host_expect_u32("and until when", left_seconds, left);
+}
+
+static void test_terms(void)
+{
+    NetConfiguration given = typed(IP(10, 0, 0, 77), 24, IP(10, 0, 0, 1));
+    Said for_ever = plain;
+
+    begin(RandomLeast);
+    expect_terms(0, 0, 0);
+    host_expect("nobody is asked without a link", !address_asking());
+    address_link(true);
+    host_expect("somebody is with one", address_asking());
+    get_lease(&plain);
+    host_expect("nobody once there is one", !address_asking());
+    /* The others were asked for half a second meanwhile. */
+    go_on(500U * MS);
+    expect_terms(SERVER, 1, 3599);
+    go_on(1000U * SECOND - 1U);
+    expect_terms(SERVER, 1000, 2599);
+    go_on(1);
+    expect_terms(SERVER, 1001, 2599);
+
+    (void) address_configure(NET_FROM_LEASE, &nothing_typed);
+    host_expect("more time is asked for", address_asking() && address_now() == LENT);
+    go_on(0);
+    (void) answer(ACK, &plain);
+    host_expect("and the others for the address", address_asking());
+    go_on(500U * MS);
+    host_expect("until it is there", !address_asking());
+    expect_terms(SERVER, 0, 3599);
+
+    for_ever.lease = 0xFFFFFFFFU;
+    begin(RandomLeast);
+    get_lease(&for_ever);
+    go_on(100000U * SECOND);
+    expect_terms(SERVER, 100000, NET_LENT_FOR_EVER);
+
+    (void) address_configure(NET_FROM_FIXED, &given);
+    host_expect("one typed in is asked for", address_asking());
+    go_on(SECOND);
+    host_expect("for a moment", !address_asking() && address_now() == IP(10, 0, 0, 77));
+    expect_terms(0, 0, 0);
+}
+
+/* What goes before the word of the server that lends the address. */
+static void test_company(void)
+{
+    NetConfiguration company = typed(0, 0, IP(10, 0, 0, 9));
+    NetConfiguration in_use;
+    Said said = plain;
+
+    said.domain = "server.example";
+    said.domain_length = 14;
+    company.address.family = 0;
+    company.name_servers[0] =
+        (NetAddress) {.family = NET_FAMILY_IPV4, .length = 4, .bytes = {10, 0, 0, 53}};
+    strcpy(company.domain, "typed.example");
+
+    begin(RandomLeast);
+    get_lease(&said);
+    changes = 0;
+    host_expect_u32("a lease can have company", address_configure(NET_FROM_LEASE, &company), 0);
+    host_expect_u32("which is told at once", changes, 1);
+    (void) address_in_use(&in_use);
+    host_expect_u32("the address is the server's", number_of(&in_use.address), LENT);
+    host_expect_u32("the gateway is not", number_of(&in_use.gateway), IP(10, 0, 0, 9));
+    host_expect_u32("nor who knows names", number_of(&in_use.name_servers[0]), IP(10, 0, 0, 53));
+    host_expect_u32("none of the server's beside it", number_of(&in_use.name_servers[1]), 0);
+    host_expect_string("nor the domain", in_use.domain, "typed.example");
+    go_on(0);
+    (void) answer(ACK, &said);
+    go_on(SECOND);
+    (void) address_in_use(&in_use);
+    host_expect_u32("a new answer changes none of it", number_of(&in_use.gateway), IP(10, 0, 0, 9));
+    host_expect_u32("nor tells any", changes, 1);
+
+    /* The same address on another network, where the gateway typed in is not. */
+    said.address = IP(10, 7, 0, 50);
+    said.gateway = IP(10, 7, 0, 1);
+    begin(RandomLeast);
+    address_link(true);
+    (void) address_configure(NET_FROM_LEASE, &company);
+    get_lease(&said);
+    (void) address_in_use(&in_use);
+    host_expect_u32("a gateway elsewhere is no way out", number_of(&in_use.gateway),
+                    IP(10, 7, 0, 1));
+    host_expect_string("the rest stays", in_use.domain, "typed.example");
+
+    changes = 0;
+    (void) address_configure(NET_FROM_LEASE, &nothing_typed);
+    (void) address_in_use(&in_use);
+    host_expect("without company the server's word is all",
+                changes == 1 && number_of(&in_use.name_servers[0]) == IP(10, 0, 0, 2));
+    host_expect_string("of its domain too", in_use.domain, "server.example");
+
+    company.gateway.length = 16;
+    host_expect_u32("a gateway of another length is none",
+                    address_configure(NET_FROM_LEASE, &company), NET_ERROR_INVALID);
+    (void) address_in_use(&in_use);
+    host_expect_string("and nothing of it is taken", in_use.domain, "server.example");
+}
+
 static void test_typed_wrong(void)
 {
     NetConfiguration good = typed(IP(10, 0, 0, 77), 24, 0);
@@ -1512,7 +1681,7 @@ static void test_typed_wrong(void)
     begin(RandomLeast);
     get_lease(&plain);
     host_expect_u32("one with no way out will do", address_configure(NET_FROM_FIXED, &good), 0);
-    (void) address_configure(NET_FROM_LEASE, NULL);
+    (void) address_configure(NET_FROM_LEASE, &nothing_typed);
     get_lease(&plain);
 
     static const uint32_t bad[][3] = {
@@ -1587,7 +1756,7 @@ static void test_sought(void)
     host_expect("one typed in is to come", address_sought());
     (void) arp_from(other_card, 2, IP(10, 0, 0, 77), 0);
     host_expect("but not one that is another's", !address_sought());
-    (void) address_configure(NET_FROM_LEASE, NULL);
+    (void) address_configure(NET_FROM_LEASE, &nothing_typed);
     host_expect("a lease is", address_sought());
     (void) address_configure(NET_FROM_NOWHERE, NULL);
     host_expect("and nothing when none is wanted", !address_sought());
@@ -2041,6 +2210,9 @@ void test_tcpip_address(void)
     test_own_taken();
     test_defence();
     test_typed_in();
+    test_given_back();
+    test_terms();
+    test_company();
     test_typed_wrong();
     test_sought();
     test_odd_networks();

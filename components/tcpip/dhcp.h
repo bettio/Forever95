@@ -35,7 +35,8 @@ typedef enum
     DhcpRequest,
     DhcpDecline,
     DhcpAck,
-    DhcpNak
+    DhcpNak,
+    DhcpRelease
 } dhcp_kind_t;
 
 typedef struct

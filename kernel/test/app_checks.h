@@ -3189,6 +3189,7 @@
 #define APP_NET_LINK_NONE 0x0200
 #define APP_NET_LINK_STACK_BALANCE 0x0400
 #define APP_NET_LINK_UNWRITABLE 0x0800
+#define APP_NET_LINK_CONFIGURE 0x1000
 
 /* winsock.sockets and its twins, one bit per check their program makes (ADR-703). */
 #define APP_SOCKETS_MADE 0x0001

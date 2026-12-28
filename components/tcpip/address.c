@@ -70,11 +70,14 @@ typedef struct
     char domain[NET_NAME_SIZE];
 } Place;
 
-/* Of one that is lent: by whom, how to reach that one, and until when. NEVER for any other. */
+/* Of one that is lent: by whom, how to reach that one, since when, for how many seconds, and until
+ * when. NEVER for any other. */
 typedef struct
 {
     uint32_t server;
     uint8_t server_hardware[DHCP_HARDWARE_SIZE];
+    uint64_t lent_at;
+    uint32_t seconds;
     uint64_t renew_at;
     uint64_t rebind_at;
     uint64_t ends_at;
@@ -124,7 +127,8 @@ static const AddressClient *client;
 static uint8_t hardware[DHCP_HARDWARE_SIZE];
 static bool link;
 
-/* Where the address is to come from; the one typed in, and whether that one was taken. */
+/* Where the address is to come from; what was typed in, all of it or what is to go before a
+ * server's word, and whether that address was taken. */
 static uint32_t wanted_from;
 static Holding typed;
 static bool typed_taken;
@@ -274,6 +278,21 @@ static void send_question(DhcpQuestion question)
 static uint32_t seconds_since(uint64_t then, uint64_t now)
 {
     return (uint32_t) ((now - then) >> 30);
+}
+
+/* Exact, where the other need not be: a program shows it. */
+static uint32_t whole_seconds(uint64_t time)
+{
+    uint32_t seconds = 0;
+
+    for (uint32_t bit = 0x80000000U; bit != 0; bit >>= 1) {
+        if (time >= bit * SECOND) {
+            time -= bit * SECOND;
+            seconds |= bit;
+        }
+    }
+
+    return seconds;
 }
 
 static void use(const Holding *what)
@@ -611,6 +630,8 @@ static void read_terms(const DhcpAnswer *answer, Terms *out)
     *out = nothing.terms;
     out->server = answer->server;
     memcpy(out->server_hardware, answer->server_hardware, sizeof(out->server_hardware));
+    out->lent_at = asked_at;
+    out->seconds = seconds;
     if (answer->renew_after != 0 && answer->renew_after < answer->rebind_after &&
         answer->rebind_after < seconds) {
         renew = answer->renew_after * SECOND;
@@ -622,6 +643,20 @@ static void read_terms(const DhcpAnswer *answer, Terms *out)
     out->renew_at = asked_at + renew;
     out->rebind_at = asked_at + rebind;
     out->ends_at = asked_at + length;
+}
+
+/* The server may lend it to another at once (RFC 2131, 4.4.6). It answers nothing. */
+static void give_back(void)
+{
+    const Terms *terms = &in_use.terms;
+
+    transaction = client->random(UINT32_MAX);
+    waited = 0;
+    send_question((DhcpQuestion) {.kind = DhcpRelease,
+                                  .current = in_use.place.address,
+                                  .offered_by = terms->server,
+                                  .to = terms->server,
+                                  .to_hardware = terms->server_hardware});
 }
 
 static void lent(const DhcpAnswer *answer)
@@ -751,11 +786,10 @@ uint64_t address_serve(void)
     return earlier(earlier(ask_at, probe_at), earlier(announce_at, in_use.terms.ends_at));
 }
 
-static bool read_typed(const NetConfiguration *from, Place *out)
+/* What goes with an address, as it was typed in. */
+static bool read_company(const NetConfiguration *from, Place *out)
 {
     memset(out, 0, sizeof(*out));
-    out->from = NET_FROM_FIXED;
-    out->prefix = from->prefix;
     for (uint32_t i = 0; i < NET_NAME_SERVERS; i++) {
         if (!read_ipv4(&from->name_servers[i], &out->name_servers[i])) {
             return false;
@@ -763,9 +797,48 @@ static bool read_typed(const NetConfiguration *from, Place *out)
     }
     read_domain(from->domain, out->domain);
 
+    return read_ipv4(&from->gateway, &out->gateway);
+}
+
+static bool read_typed(const NetConfiguration *from, Place *out)
+{
+    if (!read_company(from, out)) {
+        return false;
+    }
+    out->from = NET_FROM_FIXED;
+    out->prefix = from->prefix;
+
     return out->prefix != 0 && out->prefix <= 32U && read_ipv4(&from->address, &out->address) &&
-           is_host(out->address, out->prefix) && read_ipv4(&from->gateway, &out->gateway) &&
+           is_host(out->address, out->prefix) &&
            (out->gateway == 0 || is_gateway(out->gateway, out));
+}
+
+/* A gateway that was typed in for another network than the lease's leads nowhere. */
+static void prefer_typed(Place *place)
+{
+    const Place *company = &typed.place;
+
+    if (is_gateway(company->gateway, place)) {
+        place->gateway = company->gateway;
+    }
+    if (company->name_servers[0] != 0) {
+        memcpy(place->name_servers, company->name_servers, sizeof(place->name_servers));
+    }
+    if (company->domain[0] != '\0') {
+        memcpy(place->domain, company->domain, sizeof(place->domain));
+    }
+}
+
+static bool read_wanted(uint32_t from, const NetConfiguration *to, Place *out)
+{
+    switch (from) {
+    case NET_FROM_FIXED:
+        return read_typed(to, out);
+    case NET_FROM_LEASE:
+        return read_company(to, out);
+    default:
+        return true;
+    }
 }
 
 uint32_t address_configure(uint32_t from, const NetConfiguration *to)
@@ -775,14 +848,21 @@ uint32_t address_configure(uint32_t from, const NetConfiguration *to)
     if (from > NET_FROM_LEASE) {
         return NET_ERROR_NOT_SUPPORTED;
     }
-    if (from == NET_FROM_FIXED && !read_typed(to, &given.place)) {
+    if (!read_wanted(from, to, &given.place)) {
         return NET_ERROR_INVALID;
     }
+
+    bool same = memcmp(&typed.place, &given.place, sizeof(given.place)) == 0;
 
     wanted_from = from;
     typed = given;
     if (from != NET_FROM_LEASE || in_use.place.from == NET_FROM_FIXED) {
+        if (link && in_use.place.from == NET_FROM_LEASE) {
+            give_back();
+        }
         lose();
+    } else if (in_use.place.from == NET_FROM_LEASE && !same) {
+        client->changed();
     }
     begin();
 
@@ -791,23 +871,47 @@ uint32_t address_configure(uint32_t from, const NetConfiguration *to)
 
 uint32_t address_in_use(NetConfiguration *out)
 {
-    const Place *place = &in_use.place;
+    Place place = in_use.place;
 
-    memset(out, 0, sizeof(*out));
-    out->address = ipv4(place->address);
-    out->prefix = place->prefix;
-    out->gateway = ipv4(place->gateway);
-    for (uint32_t i = 0; i < NET_NAME_SERVERS; i++) {
-        out->name_servers[i] = ipv4(place->name_servers[i]);
+    if (place.from == NET_FROM_LEASE) {
+        prefer_typed(&place);
     }
-    memcpy(out->domain, place->domain, sizeof(out->domain));
+    memset(out, 0, sizeof(*out));
+    out->address = ipv4(place.address);
+    out->prefix = place.prefix;
+    out->gateway = ipv4(place.gateway);
+    for (uint32_t i = 0; i < NET_NAME_SERVERS; i++) {
+        out->name_servers[i] = ipv4(place.name_servers[i]);
+    }
+    memcpy(out->domain, place.domain, sizeof(out->domain));
 
-    return place->from;
+    return place.from;
+}
+
+void address_lent(NetAddress *lender, uint32_t *past, uint32_t *left)
+{
+    const Terms *terms = &in_use.terms;
+    uint64_t now = client->now();
+
+    *lender = ipv4(terms->server);
+    *past = 0;
+    *left = 0;
+    if (in_use.place.from == NET_FROM_LEASE) {
+        *past = whole_seconds(now - terms->lent_at);
+        *left =
+            terms->seconds == UINT32_MAX ? NET_LENT_FOR_EVER : whole_seconds(terms->ends_at - now);
+    }
 }
 
 bool address_sought(void)
 {
     return lease != LeaseNone || candidate.place.from != NET_FROM_NOWHERE;
+}
+
+bool address_asking(void)
+{
+    return (lease >= LeaseSelecting && lease <= LeaseProbing) ||
+           candidate.place.from != NET_FROM_NOWHERE;
 }
 
 bool address_was_taken(void)

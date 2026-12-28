@@ -74,10 +74,12 @@ uint64_t address_serve(void);
 /**
  * @brief Where the address is to come from
  *
- * Asking for a lease again, with one there, renews it.
+ * Asking for a lease again, with one there, renews it. One that is not wanted
+ * any more is given back.
  *
  * @param from NET_FROM_LEASE, NET_FROM_FIXED or NET_FROM_NOWHERE
- * @param to What to use, for NET_FROM_FIXED
+ * @param to What to use, for NET_FROM_FIXED; for NET_FROM_LEASE, what of the gateway, the name
+ * servers and the domain goes before the server's word, each empty where that one's does
  * @return 0 or a NET_ERROR_*
  */
 uint32_t address_configure(uint32_t from, const NetConfiguration *to);
@@ -91,9 +93,23 @@ uint32_t address_configure(uint32_t from, const NetConfiguration *to);
 uint32_t address_in_use(NetConfiguration *out);
 
 /**
+ * @brief Who lent the address in use, and how it stands with that
+ *
+ * @param[out] lender Of the family 0 for an address that nobody lent, whose numbers are 0
+ * @param[out] past For how many seconds it has been lent
+ * @param[out] left For how many it still is, NET_LENT_FOR_EVER where it has no end
+ */
+void address_lent(NetAddress *lender, uint32_t *past, uint32_t *left);
+
+/**
  * @brief Whether an address is to come, while none is in use
  */
 bool address_sought(void);
+
+/**
+ * @brief Whether the network is being asked for one, in use or not
+ */
+bool address_asking(void);
 
 /**
  * @brief Whether the address typed in is another machine's, and so not used

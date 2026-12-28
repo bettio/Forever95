@@ -102,7 +102,10 @@
  * NET_OP_CONFIGURE: no socket; arguments[0] where the machine's address is to
  *   come from (NET_FROM_*), with a NetConfiguration in the data area when it
  *   is NET_FROM_FIXED. It is answered before the address is in use, which an
- *   event tells. NET_FROM_LEASE renews the lease there is.
+ *   event tells. NET_FROM_LEASE renews the lease there is; a NetConfiguration
+ *   with it has what goes before the server's word, any of the gateway, the
+ *   name servers and the domain. A lease that is not wanted any more is given
+ *   back, with NET_FROM_NOWHERE too.
  * NET_OP_LOOK_UP: no socket; arguments[0] the family of the addresses wanted,
  *   [3] the owner; the name in the data area, with no 0 behind it. With
  *   address, the other way round: its name, and no data. Out: results[0] the
@@ -190,6 +193,8 @@ typedef struct
     NetAddress addresses[NET_FOUND_ADDRESSES];
 } NetFound;
 
+#define NET_LENT_FOR_EVER 0xFFFFFFFFU
+
 typedef struct
 {
     /* 1 with a network card, and with a link on it. */
@@ -200,6 +205,15 @@ typedef struct
     /* What is in use now, and where it is from. */
     uint32_t from;
     NetConfiguration now;
+    /*
+     * Of an address that is lent: by whom, for how many seconds it has been,
+     * and how many are left, NET_LENT_FOR_EVER where it has no end.
+     */
+    NetAddress lender;
+    uint32_t lent_for;
+    uint32_t lent_left;
+    /* 1 while the network is asked for an address, whether one is in use or not. */
+    uint32_t asking;
     /* How often the card's driver has started. */
     uint32_t driver_starts;
     /* Since the network process started; the lost ones came, and there was no memory for them. */

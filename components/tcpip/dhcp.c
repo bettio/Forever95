@@ -145,7 +145,7 @@ static void put_message(uint8_t *message, const DhcpQuestion *question)
     at[2] = (uint8_t) question->kind;
     at = put_address(at + 3, OPTION_WANTED, question->wanted);
     at = put_address(at, OPTION_SERVER, question->offered_by);
-    if (question->kind != DhcpDecline) {
+    if (question->kind == DhcpDiscover || question->kind == DhcpRequest) {
         at[0] = OPTION_WISHES;
         at[1] = sizeof(wishes);
         memcpy(at + 2, wishes, sizeof(wishes));

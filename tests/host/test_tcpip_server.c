@@ -936,6 +936,20 @@ static void test_network(void)
     called = "";
     ask(NET_OP_CONFIGURE, 0, NET_FROM_LEASE, 0);
     host_expect_string("nor does a lease", called, "configure");
+    host_expect_u32("which has no more of the last one", configured.prefix, 0);
+    slot = put(0, NET_OP_CONFIGURE, 0);
+    slot->arguments[0] = NET_FROM_LEASE;
+    slot->data_length = sizeof(wanted);
+    memcpy(region.data, &wanted, sizeof(wanted));
+    server_serve();
+    host_expect_u32("but it may have one", configured.prefix, 24);
+    slot = put(0, NET_OP_CONFIGURE, 0);
+    slot->arguments[0] = NET_FROM_LEASE;
+    slot->data_length = 1;
+    called = "";
+    server_serve();
+    host_expect_u32("a whole one", slot->error, NET_ERROR_INVALID);
+    host_expect_string("or none", called, "");
 
     server_network_changed();
     server_serve();

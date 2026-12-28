@@ -28871,6 +28871,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "COMPONENT: tcpip ready"
             "CHECK: network_offered PASS"
             "CHECK: link_status PASS"
+            "CHECK: link_configure PASS"
             "CHECK: link_refused PASS"
             "CHECK: link_pointers PASS"
             "CHECK: link_stack_balance PASS"
