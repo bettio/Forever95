@@ -1,5 +1,5 @@
 # The next start of the same PC: what was typed in is still there and in use.
-# Then the network lends the address again.
+# Then it is all taken out, and the network lends the address again.
 start WINIPCFG.EXE
 box IP Configuration
 text 122 10.9.0.80
@@ -36,5 +36,15 @@ start WINIPCFG.EXE
 box IP Configuration
 text 122 10.9.0.15
 ready 110
+press 114
+box IP Configuration
+text 130 forever95.test.example
 press 1
+ended
+start CONTROL.EXE NETCPL.CPL
+box TCP/IP Properties
+gray 1041
+page 1
+rows 203
+shut
 ended

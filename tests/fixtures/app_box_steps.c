@@ -21,7 +21,7 @@
  *   has ID WORDS         say what it has, whether that begins with them or not
  *   type ID WORDS        put them there
  *   choose ID NUMBER     select a list's row
- *   rows ID WORDS        wait until a list has one row, with these words
+ *   rows ID WORDS        wait until a list has one row, with these words, or none without any
  *   press ID             click it
  *   gray ID, ready ID    wait until it is grayed, or is not
  *   file PATH            write what a file has
@@ -248,6 +248,9 @@ static BOOL step(char *line)
         return TRUE;
     }
     if (starts_with(line, "rows ")) {
+        if (*at == '\0') {
+            return SendMessageA(control, LB_GETCOUNT, 0, 0) == 0;
+        }
         SendMessageA(control, LB_GETTEXT, 0, (LPARAM) text);
         return SendMessageA(control, LB_GETCOUNT, 0, 0) == 1 && lstrcmpA(text, at) == 0;
     }

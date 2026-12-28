@@ -18,9 +18,14 @@ type 1044 80
 text 1061 255
 text 1062 0
 type 1061 255
-type 1062 255
+type 1062 0
 type 1063 255
 type 1064 0
+press 1
+box Network
+shut
+back TCP/IP Properties
+type 1062 255
 page 1
 gray 202
 type 2011 10
