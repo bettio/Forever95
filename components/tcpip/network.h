@@ -57,6 +57,12 @@ uint32_t network_error(void);
 void network_status(NetStatus *out);
 
 /**
+ * @brief Whether there is a card, whose network a program can have a card of its own on
+ * (own_card.h)
+ */
+bool network_has_card(void);
+
+/**
  * @brief Where the machine's address is to come from
  *
  * @param from NET_FROM_*

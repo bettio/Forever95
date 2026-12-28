@@ -15,6 +15,7 @@
 #include "echo.h"
 #include "names.h"
 #include "network.h"
+#include "own_card.h"
 #include "sddf/util/fence.h"
 #include "stack.h"
 
@@ -28,12 +29,14 @@
 
 typedef struct Served Served;
 
-/* A socket; or a name looked up, or an echo request, which has a number and a state as one does. */
+/* A socket; or a name looked up, an echo request or a program's own card, which have a number and a
+ * state as one does. */
 struct Served
 {
     StackSocket *socket;
     NameLookup *lookup;
     Echo *echo;
+    OwnCard *own_card;
     uint32_t number;
     uint32_t owner;
     /* The last report of it, of which an event is told only what differs. */
@@ -233,6 +236,13 @@ static NetReport look(const Served *served)
         return (NetReport) {.state = echo_answered(served->echo) ? NET_STATE_READABLE
                                                                  : NET_STATE_CONNECTING};
     }
+    if (served->own_card != NULL) {
+        uint32_t waiting = own_card_waiting(served->own_card);
+
+        return (NetReport) {.state = NET_STATE_BOUND | NET_STATE_WRITABLE |
+                                     (waiting != 0 ? NET_STATE_READABLE : 0),
+                            .waiting = waiting};
+    }
     stack_state(served->socket, &now);
 
     return (NetReport) {.state = now.state, .error = now.error, .waiting = now.waiting};
@@ -327,8 +337,13 @@ static uint8_t *data_of(const NetSlot *asked)
 
 static uint32_t answer_open(const NetSlot *asked, NetSlot *slot)
 {
+    bool own_card = asked->arguments[1] == NET_KIND_FRAMES;
+
     if (asked->arguments[1] == NET_KIND_RAW) {
         return NET_ERROR_KIND;
+    }
+    if (own_card && !network_has_card()) {
+        return NET_ERROR_DOWN;
     }
 
     Served *made = add(asked->arguments[3]);
@@ -337,8 +352,9 @@ static uint32_t answer_open(const NetSlot *asked, NetSlot *slot)
         return NET_ERROR_NO_BUFFERS;
     }
 
-    uint32_t error = stack_open(asked->arguments[0], asked->arguments[1], asked->arguments[2], made,
-                                &made->socket);
+    uint32_t error = own_card ? own_card_open(made, &made->own_card)
+                              : stack_open(asked->arguments[0], asked->arguments[1],
+                                           asked->arguments[2], made, &made->socket);
 
     if (error != 0) {
         forget(made);
@@ -529,8 +545,42 @@ static uint32_t answer_for_echo(const Served *served, const NetSlot *asked, NetS
     }
 }
 
+static uint32_t answer_for_own_card(const Served *served, const NetSlot *asked, NetSlot *slot)
+{
+    uint8_t *data = data_of(asked);
+
+    switch (asked->op) {
+    case NET_OP_SEND:
+        slot->results[0] = asked->data_length;
+        return data == NULL ? NET_ERROR_INVALID
+                            : own_card_send(served->own_card, data, asked->data_length);
+    case NET_OP_RECEIVE:
+        if (data == NULL) {
+            return NET_ERROR_INVALID;
+        }
+        slot->results[0] = own_card_receive(served->own_card, data, asked->data_length);
+        slot->results[1] = slot->results[0] > asked->data_length ? NET_FLAG_TRUNCATED : 0;
+        if (slot->results[0] > asked->data_length) {
+            slot->results[0] = asked->data_length;
+        }
+        return slot->results[0] != 0 ? 0 : NET_ERROR_WOULD_BLOCK;
+    case NET_OP_NAME:
+        slot->address =
+            (NetAddress) {.family = NET_FAMILY_ETHERNET, .length = OWN_CARD_ADDRESS_SIZE};
+        memcpy(slot->address.bytes, own_card_address(served->own_card), OWN_CARD_ADDRESS_SIZE);
+        return 0;
+    case NET_OP_STATE:
+        return 0;
+    default:
+        return NET_ERROR_NOT_SUPPORTED;
+    }
+}
+
 static uint32_t answer_for(Served *served, const NetSlot *asked, NetSlot *slot)
 {
+    if (served->own_card != NULL) {
+        return answer_for_own_card(served, asked, slot);
+    }
     if (served->lookup != NULL) {
         return answer_for_lookup(served, asked, slot);
     }
@@ -609,6 +659,8 @@ static uint32_t answer_for_socket(const NetSlot *asked, NetSlot *slot)
             names_end(served->lookup);
         } else if (served->echo != NULL) {
             echo_end(served->echo);
+        } else if (served->own_card != NULL) {
+            own_card_close(served->own_card);
         } else {
             stack_close(served->socket, asked->arguments[0] != 0);
         }

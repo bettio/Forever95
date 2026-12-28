@@ -369,6 +369,7 @@ if(FOREVER95_HOST_CC)
         "${CMAKE_SOURCE_DIR}/components/tcpip/address.c"
         "${CMAKE_SOURCE_DIR}/components/tcpip/names.c"
         "${CMAKE_SOURCE_DIR}/components/tcpip/echo.c"
+        "${CMAKE_SOURCE_DIR}/components/tcpip/own_card.c"
         "${CMAKE_SOURCE_DIR}/components/tcpip/dhcp.c"
         "${CMAKE_SOURCE_DIR}/components/tcpip/arp.c"
         "${CMAKE_SOURCE_DIR}/tests/host/test_tcpip_fibers.c"

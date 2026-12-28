@@ -11,6 +11,8 @@
 
 #include "address.h"
 #include "netbsd/host.h"
+#include "own_card.h"
+#include "server.h"
 #include "stack.h"
 
 /* Room for a line of the log. */
@@ -100,11 +102,19 @@ static void say_address(void)
     host_say(line);
 }
 
+/* What is for this machine itself. */
+static void take_frame(const uint8_t *frame, uint32_t length)
+{
+    if (!address_frame(frame, length) && !stack_card_receive(card, frame, length)) {
+        status.frames_lost++;
+    }
+}
+
 static void received(const uint8_t *frame, uint32_t length)
 {
     status.frames_received++;
-    if (!address_frame(frame, length) && !stack_card_receive(card, frame, length)) {
-        status.frames_lost++;
+    if (own_cards_from_card(frame, length)) {
+        take_frame(frame, length);
     }
 }
 
@@ -131,25 +141,47 @@ static uint8_t *place(void *owner)
 static void send(void *owner, uint8_t *in, uint32_t length)
 {
     (void) owner;
-    (void) in;
+    own_cards_from_stack(in, length);
     status.frames_sent++;
     card_send(length);
+}
+
+/* Which frames the card is to take beside this machine's own and everybody's. */
+static uint32_t wanted;
+
+static void want(uint32_t which, bool is_wanted)
+{
+    wanted = is_wanted ? wanted | which : wanted & ~which;
+    card_want(wanted);
 }
 
 static void listen_to_groups(void *owner, bool listens)
 {
     (void) owner;
-    card_want(listens ? NET_WANTS_GROUPS : 0);
+    want(NET_WANTS_GROUPS, listens);
 }
 
-static void send_frame(const uint8_t *frame, uint32_t length)
+static void listen_to_all(bool all)
+{
+    want(NET_WANTS_ALL, all);
+}
+
+/* One of a program's card, which the switch has given its other ends already. */
+static void send_out(const uint8_t *frame, uint32_t length)
 {
     uint8_t *in = card_place();
 
     if (in != NULL) {
         memcpy(in, frame, length);
-        send(NULL, in, length);
+        status.frames_sent++;
+        card_send(length);
     }
+}
+
+static void send_frame(const uint8_t *frame, uint32_t length)
+{
+    own_cards_from_stack(frame, length);
+    send_out(frame, length);
 }
 
 static uint32_t random_below(uint32_t below)
@@ -200,12 +232,15 @@ void network_start(const CardRegions *regions, const NetworkClient *of)
 {
     static CardClient card_client = {received, link_changed, places_again, NULL};
     static const StackCardDriver driver = {place, send, listen_to_groups};
+    static const OwnCardClient own_card_client = {send_out, take_frame, server_changed,
+                                                  listen_to_all};
     static const AddressClient address_client = {send_frame, host_time, random_below,
                                                  address_changed, address_taken};
 
     client = of;
     card = NULL;
     link = false;
+    wanted = 0;
     memset(&status, 0, sizeof(status));
     if (regions == NULL) {
         return;
@@ -220,6 +255,7 @@ void network_start(const CardRegions *regions, const NetworkClient *of)
     }
     status.card = 1;
     memcpy(status.hardware_address, info->address, sizeof(status.hardware_address));
+    own_cards_start(info->address, &own_card_client);
     address_start(info->address, &address_client);
 }
 
@@ -233,6 +269,11 @@ uint64_t network_serve(void)
     uint64_t until = address_serve();
 
     return more ? 0 : until;
+}
+
+bool network_has_card(void)
+{
+    return card != NULL;
 }
 
 uint32_t network_state(void)

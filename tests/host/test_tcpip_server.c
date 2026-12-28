@@ -13,6 +13,7 @@
 #include "lookup.h"
 #include "names.h"
 #include "network.h"
+#include "own_card.h"
 #include "server.h"
 #include "stack.h"
 
@@ -308,6 +309,13 @@ void stack_state(StackSocket *socket, StackState *out)
 static uint32_t network_is;
 static uint32_t trouble;
 static NetConfiguration configured;
+
+static bool has_card;
+
+bool network_has_card(void)
+{
+    return has_card;
+}
 
 uint32_t network_state(void)
 {
@@ -1388,6 +1396,173 @@ static void test_echo(void)
     host_expect_u32("a raw socket is no program's", slot->error, NET_ERROR_KIND);
 }
 
+/* What went out by the card and into the stack, and whether the card takes all frames. */
+static uint32_t frames_out;
+static uint32_t frames_in;
+static bool takes_all;
+
+static void frame_out(const uint8_t *frame, uint32_t length)
+{
+    (void) frame;
+    frames_out += length;
+}
+
+static void frame_in(const uint8_t *frame, uint32_t length)
+{
+    (void) frame;
+    frames_in += length;
+}
+
+static void take_all(bool all)
+{
+    takes_all = all;
+}
+
+static uint32_t open_frames(uint32_t owner)
+{
+    NetSlot *slot = put(0, NET_OP_OPEN, 0);
+
+    slot->arguments[1] = NET_KIND_FRAMES;
+    slot->arguments[3] = owner;
+    server_serve();
+    slot->state = NET_SLOT_FREE;
+
+    return slot->error == 0 ? slot->results[0] : 0;
+}
+
+/* Send a frame of @p length bytes to @p to; its bytes are where the client has them. */
+static uint32_t send_frame(uint32_t number, const uint8_t to[6], uint32_t length)
+{
+    NetSlot *slot = put(0, NET_OP_SEND, number);
+
+    slot->data_offset = NET_BLOCK_SIZE;
+    slot->data_length = length;
+    memset(region.data + NET_BLOCK_SIZE, 0x5A, length);
+    memcpy(region.data + NET_BLOCK_SIZE, to, 6);
+    frames_out = 0;
+    frames_in = 0;
+    server_serve();
+    slot->state = NET_SLOT_FREE;
+
+    return slot->error;
+}
+
+/* How long the frame is that @p number receives, into @p room bytes; its first byte in @p first. */
+static uint32_t receive_frame(uint32_t number, uint32_t room, uint8_t *first, uint32_t *flags)
+{
+    NetSlot *slot = put(0, NET_OP_RECEIVE, number);
+
+    slot->data_offset = NET_BLOCK_SIZE;
+    slot->data_length = room;
+    region.data[NET_BLOCK_SIZE] = 0;
+    server_serve();
+    slot->state = NET_SLOT_FREE;
+    *first = region.data[NET_BLOCK_SIZE];
+    *flags = slot->results[1];
+
+    return slot->error == 0 ? slot->results[0] : 0;
+}
+
+/* A program's own card: the ends of the switch in own_card.c, asked for as sockets are. */
+static void test_own_cards(void)
+{
+    static const OwnCardClient client = {frame_out, frame_in, server_changed, take_all};
+    static const uint8_t own[6] = {0x52, 0x54, 0, 0x12, 0x34, 0x56};
+    static const uint8_t other[6] = {0x52, 0x54, 0, 1, 2, 3};
+    static const uint8_t everybody[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+    static const uint8_t group[6] = {0x01, 0x00, 0x5E, 0, 0, 1};
+    uint8_t came[64] = {0};
+    uint8_t first;
+    uint8_t mine[6];
+    uint32_t flags;
+    NetSlot *slot;
+
+    begin();
+    own_cards_start(own, &client);
+    takes_all = false;
+    has_card = false;
+    host_expect_u32("without a card there is none", open_frames(40), 0);
+    has_card = true;
+    memcpy(came, other, sizeof(other));
+    host_expect("with none open the stack has what the card takes", own_cards_from_card(came, 60));
+
+    uint32_t one = open_frames(41);
+    uint32_t two = open_frames(42);
+
+    host_expect("two are open, and the card takes all", one != 0 && two != 0 && takes_all);
+    slot = ask(NET_OP_NAME, two, 0, 0);
+    host_expect("a name is an address of a card's",
+                slot->error == 0 && slot->address.family == NET_FAMILY_ETHERNET &&
+                    slot->address.length == 6);
+    host_expect_u32("made by nobody who sells cards", slot->address.bytes[0] & 3U, 2);
+    host_expect("and no other's", memcmp(slot->address.bytes, own, 6) != 0);
+    slot = ask(NET_OP_NAME, one, 0, 0);
+    memcpy(mine, slot->address.bytes, 6);
+    slot = ask(NET_OP_NAME, two, 0, 0);
+    host_expect("nor the first one's", memcmp(slot->address.bytes, mine, 6) != 0);
+    (void) ask(NET_OP_CLOSE, two, 0, 0);
+    two = open_frames(42);
+    host_expect("one that is over leaves its address to the next",
+                memcmp(ask(NET_OP_NAME, two, 0, 0)->address.bytes, slot->address.bytes, 6) == 0);
+
+    host_expect_u32("nothing has come", receive_frame(one, 100, &first, &flags), 0);
+    memcpy(came, mine, 6);
+    host_expect("a frame for the first is not the stack's", !own_cards_from_card(came, 60));
+    host_expect_u32("the first has it", receive_frame(one, 100, &first, &flags), 60);
+    host_expect_u32("from its first byte", first, mine[0]);
+    host_expect_u32("once", receive_frame(one, 100, &first, &flags), 0);
+    host_expect_u32("and the other none", receive_frame(two, 100, &first, &flags), 0);
+    memcpy(came, own, 6);
+    host_expect("the machine's own is the stack's", own_cards_from_card(came, 60));
+    host_expect_u32("alone", receive_frame(one, 100, &first, &flags), 0);
+    memcpy(came, other, 6);
+    host_expect("somebody else's is nobody's here", !own_cards_from_card(came, 60));
+    host_expect_u32("at all", receive_frame(one, 100, &first, &flags), 0);
+    memcpy(came, everybody, 6);
+    host_expect("everybody's is the stack's too", own_cards_from_card(came, 60));
+    host_expect("and both have it", receive_frame(one, 100, &first, &flags) == 60 &&
+                                        receive_frame(two, 100, &first, &flags) == 60);
+
+    host_expect_u32("one to another machine", send_frame(one, other, 80), 0);
+    host_expect("goes out alone", frames_out == 80 && frames_in == 0);
+    host_expect_u32("one to this machine", send_frame(one, own, 81), 0);
+    host_expect("stays in", frames_out == 0 && frames_in == 81);
+    host_expect_u32("one to the other program", send_frame(two, mine, 82), 0);
+    host_expect("goes there alone", frames_out == 0 && frames_in == 0);
+    host_expect_u32("less than all of it is told", receive_frame(one, 40, &first, &flags), 40);
+    host_expect_u32("as cut off", flags, NET_FLAG_TRUNCATED);
+    host_expect_u32("one to a group", send_frame(one, group, 83), 0);
+    host_expect("goes everywhere", frames_out == 83 && frames_in == 83);
+    host_expect_u32("the other program too", receive_frame(two, 100, &first, &flags), 83);
+    host_expect_u32("but not back", receive_frame(one, 100, &first, &flags), 0);
+    host_expect_u32("too short", send_frame(one, other, 13), NET_ERROR_MESSAGE_SIZE);
+    host_expect_u32("too long", send_frame(one, other, 1515), NET_ERROR_MESSAGE_SIZE);
+    host_expect_u32("the longest", send_frame(one, other, 1514), 0);
+    host_expect_u32("another thing than frames", ask(NET_OP_LISTEN, one, 1, 0)->error,
+                    NET_ERROR_NOT_SUPPORTED);
+
+    memcpy(came, mine, 6);
+    own_cards_from_stack(came, 60);
+    host_expect_u32("what the stack sends it", receive_frame(one, 100, &first, &flags), 60);
+    for (uint32_t i = 0; i < 40U; i++) {
+        (void) own_cards_from_card(came, 60);
+    }
+    for (uint32_t i = 0; i < 32U; i++) {
+        host_expect_u32("as many as a card keeps", receive_frame(one, 100, &first, &flags), 60);
+    }
+    host_expect_u32("and no more", receive_frame(one, 100, &first, &flags), 0);
+
+    (void) own_cards_from_card(came, 60);
+    (void) ask(NET_OP_CLOSE, one, 0, 0);
+    host_expect("one is left, and the card takes all", takes_all);
+    (void) ask(NET_OP_CLOSE, two, 0, 0);
+    host_expect("the last closed", !takes_all);
+    host_expect_u32("nothing is left of any", pieces_out, 1);
+    no_memory = true;
+    host_expect_u32("no memory", open_frames(43), 0);
+    no_memory = false;
+}
+
 static void test_stamps(void)
 {
     host_expect("anything is newer than nothing", net_stamp_newer(0x80000001U, 0));
@@ -1412,5 +1587,6 @@ void test_tcpip_server(void)
     test_names();
     test_names_refused();
     test_echo();
+    test_own_cards();
     test_stamps();
 }

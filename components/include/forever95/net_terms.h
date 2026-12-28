@@ -18,6 +18,8 @@
 /* The families of addresses, by Winsock's numbers. */
 #define NET_FAMILY_IPV4 2U
 #define NET_FAMILY_IPV6 23U
+/* A card's own address on an Ethernet, 6 bytes: of a socket of whole frames alone. */
+#define NET_FAMILY_ETHERNET 6U
 
 /* As long as the longest address, an IPv6 one. */
 #define NET_ADDRESS_MAX 16U
@@ -44,6 +46,12 @@ _Static_assert(sizeof(NetAddress) == 24, "an address is the same to both sides")
 #define NET_KIND_DATAGRAM 2U
 /* Whole packets, their headers with them; the network process has these for itself. */
 #define NET_KIND_RAW 3U
+/*
+ * A network card of the program's own on the machine's network (ADR-718): it
+ * sends and receives whole Ethernet frames, one a request, and has an address
+ * of its own, which NET_OP_NAME tells.
+ */
+#define NET_KIND_FRAMES 4U
 
 /*
  * What a socket is ready for, and what has become of it. Readable is one with
