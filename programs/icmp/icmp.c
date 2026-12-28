@@ -199,6 +199,11 @@ DWORD WINAPI IcmpSendEcho(HANDLE IcmpHandle, DWORD DestinationAddress, const voi
     }
     *reply = (ICMP_ECHO_REPLY) {0};
     *(DWORD *) ask.address.bytes = DestinationAddress;
+    /* It would not get anywhere, and the answer is not told of that (Q114PTS). */
+    if (RequestOptions != 0 && RequestOptions->Ttl == 0) {
+        SetLastError(IP_BAD_OPTION);
+        return 0;
+    }
     if (RequestOptions != 0) {
         ask.arguments[0] = RequestOptions->Ttl;
         ask.arguments[1] = RequestOptions->Tos;

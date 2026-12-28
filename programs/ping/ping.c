@@ -30,6 +30,8 @@
 #define SIZE_LARGEST 65500UL
 /* From one request to the next, in milliseconds. */
 #define EVERY 1000UL
+/* How many routers may pass a request on, unless an option says it. */
+#define STEPS_USUAL 32U
 /* The bytes sent are these many letters from 'a' on, again and again. */
 #define LETTERS 23U
 
@@ -360,7 +362,8 @@ void mainCRTStartup(void)
     static char line[ARGUMENTS_SIZE];
     static char name[NAME_SIZE];
     static WSADATA winsock;
-    static Wanted wanted = {.count = 4, .size = 32, .patience = 1000};
+    static Wanted wanted = {
+        .count = 4, .size = 32, .patience = 1000, .options = {.Ttl = STEPS_USUAL}};
     const char *given = arguments_of(GetCommandLineA());
     DWORD address = 0;
 

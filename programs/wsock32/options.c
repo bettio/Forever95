@@ -25,6 +25,9 @@
 /* What the network process has ready for datagrams at first, which is not made less. */
 #define DATAGRAM_ROOM 41600UL
 
+/* The first byte of every address of this PC alone, 127.0.0.1 among them. */
+#define LOCAL_NETWORK 127UL
+
 /* Whose it is, and which way it goes. */
 #define OF_STREAMS 0x01
 #define OF_DATAGRAMS 0x02
@@ -88,11 +91,15 @@ static const Option options[] = {
 };
 /* clang-format on */
 
-/* An option there is, for one of the two kinds of sockets at least, or NULL. */
+/*
+ * An option there is, for one of the two kinds of sockets at least, or NULL.
+ * SO_DONTLINGER is all the other bits of SO_LINGER, of which 16 count: Windows
+ * 95 knows it with those above them and without (Q114PTS, Q114OPT).
+ */
 static const Option *find_option(int level, int name)
 {
     for (UINT i = 0; i < sizeof(options) / sizeof(options[0]); i++) {
-        if (options[i].level == level && options[i].name == name) {
+        if (options[i].level == level && options[i].name == (WORD) name) {
             return &options[i];
         }
     }
@@ -199,7 +206,11 @@ static BOOL is_bound(SOCKET s)
     return network_ask(&ask) == 0 && ask.address.port != 0;
 }
 
-/* A group goes with the interface it is on: with the group alone it is refused (Q114UNR). */
+/*
+ * A group goes with the interface it is on: with the group alone it is refused
+ * (Q114UNR). Of an interface or a group that will not do Windows 95 says the
+ * same whatever is wrong with it (Q114GRP), and no group is on the PC's own.
+ */
 static DWORD write_group_option(SOCKET s, const Option *option, const DWORD *value, int length)
 {
     DWORD values[2] = {value[0], 0};
@@ -212,9 +223,14 @@ static DWORD write_group_option(SOCKET s, const Option *option, const DWORD *val
             return WSAEINVAL;
         }
         values[1] = value[1];
+        if ((values[1] & 0xFFUL) == LOCAL_NETWORK) {
+            return WSAENOBUFS;
+        }
     }
 
-    return ask_option(s, NET_OP_SET_OPTION, option->which, values);
+    DWORD error = ask_option(s, NET_OP_SET_OPTION, option->which, values);
+
+    return error != 0 && option->which != NetOptionGroupHops ? WSAENOBUFS : error;
 }
 
 /*
@@ -263,11 +279,10 @@ static DWORD write_option(SOCKET s, const Option *option, const NetWaited *look,
         values[1] = value >> 16;
         return ask_option(s, NET_OP_SET_OPTION, option->which, values);
     case RuleDontLinger:
-        /* The seconds stay (Q114OPT). With 0 it says nothing (PROVISIONAL: not asked there). */
-        error = value != 0 ? ask_option(s, NET_OP_GET_OPTION, option->which, values) : 0;
-        values[0] = 0;
-        return error != 0 || value == 0 ? error
-                                        : ask_option(s, NET_OP_SET_OPTION, option->which, values);
+        /* The seconds stay, and 0 is the same as to linger (Q114OPT, Q114PTS). */
+        error = ask_option(s, NET_OP_GET_OPTION, option->which, values);
+        values[0] = value == 0;
+        return error != 0 ? error : ask_option(s, NET_OP_SET_OPTION, option->which, values);
     case RuleBuffer:
         return set_buffer(s, option, look, value);
     case RuleTime:

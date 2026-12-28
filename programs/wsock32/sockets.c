@@ -17,6 +17,9 @@
 
 #include "network.h"
 
+/* The first four bits of the address of every group of machines. */
+#define GROUPS 0xE
+
 #define LISTEN_MAX 128
 
 /*
@@ -146,6 +149,11 @@ int WINAPI bind(SOCKET s, const void *addr, int namelen)
     }
 
     DWORD error = address_read(addr, namelen, &ask.address);
+
+    /* A group is no address of this PC's (Q114GRP). */
+    if (error == 0 && ask.address.bytes[0] >> 4 == GROUPS) {
+        error = WSAEADDRNOTAVAIL;
+    }
 
     return socket_answer(error != 0 ? error : network_ask(&ask));
 }
