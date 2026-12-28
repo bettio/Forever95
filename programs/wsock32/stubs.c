@@ -34,7 +34,6 @@
     X(s_perror, 2, 0, WSAENETDOWN)                                                                 \
     X(GetAddressByNameA, 10, SOCKET_ERROR, WSAENETDOWN)                                            \
     X(GetAddressByNameW, 10, SOCKET_ERROR, WSAENETDOWN)                                            \
-    X(EnumProtocolsW, 3, SOCKET_ERROR, WSAENETDOWN)                                                \
     X(GetTypeByNameA, 2, SOCKET_ERROR, WSAENETDOWN)                                                \
     X(GetTypeByNameW, 2, SOCKET_ERROR, WSAENETDOWN)                                                \
     X(GetNameByTypeA, 3, SOCKET_ERROR, WSAENETDOWN)                                                \

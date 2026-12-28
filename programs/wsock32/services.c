@@ -144,23 +144,33 @@ DWORD protocol_find(const ServiceQuestion *question, ServiceAnswer *answer)
     return error;
 }
 
-/* "127", or as much of an address as is the network's. */
-static DWORD network_number(Span *word)
-{
-    return inet_network(word->at);
-}
-
+/*
+ * The number is told as inet_addr() reads it, and the other names of a network
+ * are not looked at, nor told (Q114ENU).
+ */
 DWORD network_find(const ServiceQuestion *question, ServiceAnswer *answer)
 {
-    DWORD number;
-    DWORD error = entry_find("\\NETWORKS", network_number, question, answer, &number);
+    DWORD error = WSANO_DATA;
+    Table table;
+    Span line;
+    Span name;
+    Span word;
 
-    if (error == 0) {
-        answer->told.network.n_name = answer->names;
+    if (!table_open(&table, "\\NETWORKS")) {
+        return WSANO_RECOVERY;
+    }
+    while (error != 0 && next_entry(&table, &line, &name, &word)) {
+        if (!word_is(&name, question->name)) {
+            continue;
+        }
+        memset(answer, 0, sizeof(*answer));
+        answer->told.network.n_name = keep(answer, &name);
         answer->told.network.n_aliases = answer->aliases;
         answer->told.network.n_addrtype = AF_INET;
-        answer->told.network.n_net = number;
+        answer->told.network.n_net = inet_addr(word.at);
+        error = 0;
     }
+    table_close(&table);
 
     return error;
 }

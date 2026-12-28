@@ -14644,7 +14644,8 @@ if(FOREVER95_GUI)
     # and succeeded is what Windows 95's own waiting left there, and 0 here.
     # Times are a matter of the host: winsock.loopback holds ours to bounds.
     function(forever95_add_sockets_probe id)
-        cmake_parse_arguments(SOCKETS "PEER" "TIMEOUT;DISK" "REPLACE;SKIP;MASK;DROP_AFTER" ${ARGN})
+        cmake_parse_arguments(SOCKETS "PEER" "TIMEOUT;DISK;UNTIL_LINE" "REPLACE;SKIP;MASK;DROP_AFTER"
+                              ${ARGN})
         set(network alone)
         if(SOCKETS_PEER)
             set(network peer)
@@ -14653,7 +14654,7 @@ if(FOREVER95_GUI)
         if(SOCKETS_DROP_AFTER)
             list(APPEND more DROP_AFTER ${SOCKETS_DROP_AFTER})
         endif()
-        foreach(option IN ITEMS TIMEOUT DISK)
+        foreach(option IN ITEMS TIMEOUT DISK UNTIL_LINE)
             if(SOCKETS_${option})
                 list(APPEND more ${option} ${SOCKETS_${option}})
             endif()
@@ -14661,6 +14662,8 @@ if(FOREVER95_GUI)
         set(program "1510866d91d5e322fce8efd850fbdf7487f68a805d1bb2e2c8b299a199192a1c")
         if(id MATCHES "^Q114(ASE|ASR|OOB|ASH|ICM|EXM)$")
             set(program "ea9506224c8e7779f23c9382ef455f513b6f40949f5bba30e999e82db981a7b6")
+        elseif(id MATCHES "^Q114(OVR|OVE|GRP|PTS|ASB|ASV|PER|ENU|NUL)$")
+            set(program "ee33badf890ee0fb11cf7e9b9872160d77c13a5e155eeb1bc00e4aed318e1a96")
         endif()
         forever95_add_w95t_test(${id}
             ${program}
@@ -14784,6 +14787,69 @@ if(FOREVER95_GUI)
     # Urgent bytes, kept apart and in line with the others (ADR-709).
     forever95_add_sockets_probe(Q114OOB TIMEOUT 30)
 
+    # Calls that go on beside the program (ADR-716), each word of theirs. A
+    # connection takes 60,000 bytes at once here, so that such a write is over
+    # in the call; and the second word of a datagram's read that waits is an
+    # address of Windows 95's own.
+    forever95_add_sockets_probe(Q114OVR
+        REPLACE "|write|f=sixty_thousand|r=0|e=997|n=0|i=own|h=60000|ev=0"
+                "|write|f=sixty_thousand|r=0|e=997|n=0|i=own|h=60000|ev=1"
+                "|result|f=nobody_reads|r=0|e=996|n=0|i=own|h=60000|ev=0"
+                "|result|f=nobody_reads|r=1|e=keep|n=60000|i=own|h=60000|ev=1"
+                "|i=own|h=own|" "|i=own|h=0|"
+        TIMEOUT 60)
+
+    # What ends them. The children, one with a socket of its parent's, are left
+    # out: w95t.q114hnd has one, and a read of an inherited socket, which works
+    # here, fails there without an error. WSACleanup leaves the error of a
+    # socket that was closed as a handle before.
+    forever95_add_sockets_probe(Q114OVE
+        REPLACE "|write|f=write_cut|r=0|e=997|n=0|i=own|h=60000|ev=0"
+                "|write|f=write_cut|r=0|e=997|n=0|i=own|h=60000|ev=1"
+                "|await|f=write_cut|r=1|e=keep|n=0|i=own|h=0|"
+                "|await|f=write_cut|r=1|e=keep|n=0|i=own|h=60000|"
+                "|result|f=write_cut|r=1|e=keep|n=0|i=own|h=0|"
+                "|result|f=write_cut|r=1|e=keep|n=60000|i=own|h=60000|"
+                "|write|f=write_closed|r=0|e=997|n=0|i=own|h=60000|ev=0"
+                "|write|f=write_closed|r=0|e=997|n=0|i=own|h=60000|ev=1"
+                "|await|f=write_closed|r=1|e=keep|n=0|i=own|h=0|"
+                "|await|f=write_closed|r=1|e=keep|n=0|i=own|h=60000|"
+                "|result|f=write_closed|r=0|e=6|n=77|i=own|h=0|"
+                "|result|f=write_closed|r=0|e=6|n=77|i=own|h=60000|"
+                "|result|f=write_drained|r=0|e=6|n=77|i=own|h=0|"
+                "|result|f=write_drained|r=0|e=6|n=77|i=own|h=60000|"
+                "|job|f=cleanup|r=0|e=0" "|job|f=cleanup|r=0|e=6"
+        SKIP "\\|child\\|" "\\|f=[a-z_]*(child|without_a_structure|once_more)[a-z_]*\\|"
+        TIMEOUT 60)
+
+    # Groups of machines (ADR-715), every size and every wrong one. A membership
+    # is the group and the card as they were named there, and the group alone
+    # here; a socket has 20 at most, NetBSD's number; and one that is bound to
+    # this machine's own address hears no group.
+    forever95_add_sockets_probe(Q114GRP PEER
+        REPLACE "|join|f=twice_own_card|r=0|e=0" "|join|f=twice_own_card|r=-1|e=10055"
+                "|leave|f=joined_by_another|r=-1|e=10055" "|leave|f=joined_by_another|r=0|e=0"
+                "|join|f=own_card|r=-1|e=10055" "|join|f=own_card|r=0|e=0"
+                "|many|f=one_socket|r=0|e=0" "|many|f=one_socket|r=-1|e=10055" "|n=200" "|n=20"
+                "|heard|f=at_its_address|r=13|t=to_an_address|by=own"
+                "|heard|f=at_its_address|r=0|t=|by=nobody"
+                "|heard|f=far_at_its_address|r=3|t=far|by=router"
+                "|heard|f=far_at_its_address|r=0|t=|by=nobody"
+        TIMEOUT 60)
+
+    # SO_LINGER and its other half, echo requests of every size, and calls to a
+    # port that somebody has and does not listen at: refused there after a
+    # second and a half, and here not answered at all, as BSD has it.
+    forever95_add_sockets_probe(Q114PTS PEER
+        REPLACE "|job|f=bound|r=-1|e=10061" "|job|f=bound|r=-1|e=10060"
+                "|job|f=bound_everywhere|r=-1|e=10061" "|job|f=bound_everywhere|r=-1|e=10060"
+        TIMEOUT 120)
+
+    # Second watches of a socket, of every kind. What is left out behind them:
+    # a datagram socket's, which tells of a connection too here, and bytes for a
+    # socket that wants none any more, which cut the connection there.
+    forever95_add_sockets_probe(Q114ASB UNTIL_LINE "|connect|f=datagram" TIMEOUT 60)
+
     # Messages for sockets (ADR-708), in the order they are posted, through a
     # connection's life, and what else the call does to a socket. A connection
     # takes more here before it is full (Q114END), and the rest goes only as
@@ -14851,6 +14917,14 @@ if(FOREVER95_GUI)
     # Microsoft's own calls: the protocols there are, a receive whose flags come
     # by their address, and a network by its name.
     forever95_add_sockets_probe(Q114EXM PEER DISK w95t_winsock_names TIMEOUT 30)
+
+    # Both again in the second run: where a service's names lie in a program's
+    # room, whose order the call itself tells of an unknown one, and every size
+    # and list of protocols, WSARecvEx's flags, and a network's number.
+    forever95_add_sockets_probe(Q114ASV PEER DISK w95t_winsock_names
+        REPLACE "|ask|f=unknown|r=1|e=11004" "|ask|f=unknown|r=1|e=0"
+        TIMEOUT 60)
+    forever95_add_sockets_probe(Q114ENU PEER DISK w95t_winsock_names)
 
     # USER32's small calls of a viewer's setup and of MFC's programs: CopyIcon,
     # the help ids, WindowFromDC and DrawTextW, which only fails. Windows 95

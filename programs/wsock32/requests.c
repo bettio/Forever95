@@ -148,8 +148,12 @@ static void pack_host(Packed *packed, const HostAnswer *answer)
     packed->used = (packed->used + HOST_ALIGNMENT - 1U) & ~(HOST_ALIGNMENT - 1U);
 }
 
-/* The list of other names and the names themselves, behind a structure of @p size bytes. */
-static char *pack_names(Packed *packed, UINT size, const char *name, char *const *aliases)
+/*
+ * The list of other names and the names themselves, behind a structure of
+ * @p size bytes: its own first, then a service's protocol, then the others (Q114ASV).
+ */
+static char *pack_names(Packed *packed, UINT size, const char *name, char **protocol,
+                        char *const *aliases)
 {
     UINT count = 0;
 
@@ -161,6 +165,9 @@ static char *pack_names(Packed *packed, UINT size, const char *name, char *const
     UINT list = pack_list(packed, count);
     char *own = pack_text(packed, name);
 
+    if (protocol != 0) {
+        *protocol = pack_text(packed, *protocol);
+    }
     for (UINT i = 0; i < count; i++) {
         point(packed, list, i, pack_text(packed, aliases[i]));
     }
@@ -192,7 +199,6 @@ static DWORD find_host_by_address(Request *request)
     return error;
 }
 
-/* A service's protocol goes behind its other names (PROVISIONAL: the one measured has none). */
 static DWORD find_service(Request *request)
 {
     const Question *asked = &request->question;
@@ -203,10 +209,9 @@ static DWORD find_service(Request *request)
     if (error == 0) {
         SERVENT service = request->found.service.told.service;
 
-        service.s_name =
-            pack_names(&request->packed, sizeof(service), service.s_name, service.s_aliases);
+        service.s_name = pack_names(&request->packed, sizeof(service), service.s_name,
+                                    &service.s_proto, service.s_aliases);
         service.s_aliases = (char **) (asked->room + sizeof(service));
-        service.s_proto = pack_text(&request->packed, service.s_proto);
         memcpy(request->packed.bytes, &service, sizeof(service));
     }
 
@@ -223,7 +228,7 @@ static DWORD find_protocol(Request *request)
         PROTOENT protocol = request->found.service.told.protocol;
 
         protocol.p_name =
-            pack_names(&request->packed, sizeof(protocol), protocol.p_name, protocol.p_aliases);
+            pack_names(&request->packed, sizeof(protocol), protocol.p_name, 0, protocol.p_aliases);
         protocol.p_aliases = (char **) (asked->room + sizeof(protocol));
         memcpy(request->packed.bytes, &protocol, sizeof(protocol));
     }
@@ -485,6 +490,13 @@ void requests_cancel(void)
 {
     EnterCriticalSection(&lock);
     for (Request *request = requests; request != 0; request = request->next) {
+        const Question *question = &request->question;
+
+        /* A program that ends Winsock is told of each, to try again (Q114ASV). */
+        if (!request->cancelled && post_message != 0 && is_window(question->window)) {
+            (void) post_message(question->window, question->message, request->number,
+                                MAKELPARAM(0, WSATRY_AGAIN));
+        }
         request->cancelled = TRUE;
     }
     LeaveCriticalSection(&lock);

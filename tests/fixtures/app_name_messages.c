@@ -61,6 +61,7 @@ __declspec(dllimport) int __stdcall PostMessageA(void *hWnd, unsigned int Msg, u
 
 #define WSAEINVAL 10022
 #define WSAENOBUFS 10055
+#define WSATRY_AGAIN 11002
 
 #define HELD "held.test.example"
 #define LET_GO "go.test.example"
@@ -319,6 +320,10 @@ static int check_cleanup(void)
     before = host_named(window, WM_TOLD, HELD, rooms[0], sizeof(rooms[0]));
     right = before != 0 && clean_up() == 0 && start(0x0101, data) == 0;
     after = host_named(window, WM_TOLD, HELD, rooms[1], sizeof(rooms[1]));
+    /* The first is over with the cleanup, which says to try again. */
+    hear(1, LONG_ENOUGH);
+    right = was_told(before, 0, WSATRY_AGAIN) && right;
+    told_count = 0;
     right = one_is_told(&before, 1) && right;
 
     return right && after != before && told[0].number == after;

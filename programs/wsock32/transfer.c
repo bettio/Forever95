@@ -215,5 +215,9 @@ int WINAPI recv(SOCKET s, void *buf, int len, int flags)
  */
 int WINAPI WSARecvEx(SOCKET s, void *buf, int len, int *flags)
 {
-    return recv(s, buf, len, *flags);
+    int wanted = *flags;
+
+    *flags = 0;
+
+    return recv(s, buf, len, wanted);
 }

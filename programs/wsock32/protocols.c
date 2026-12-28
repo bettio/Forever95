@@ -12,6 +12,7 @@
 
 #include "names.h"
 
+#define ERROR_NOT_SUPPORTED 50UL
 #define ERROR_INSUFFICIENT_BUFFER 122UL
 
 typedef struct ProtocolInfo
@@ -48,40 +49,52 @@ static BOOL is_wanted(const int *numbers, int number)
 }
 
 /*
- * The structures, and their names behind them. It needs no WSAStartup. Where
- * the names are and what a list does is PROVISIONAL.
+ * The structures at the beginning of the room, and their names at its end, the
+ * first one's last. The room wanted is that of all there are, whatever is asked
+ * for, and is told each time; none for protocols there are not (Q114ENU). It
+ * needs no WSAStartup.
  */
 int WINAPI EnumProtocolsA(const int *lpiProtocols, void *lpProtocolBuffer,
                           DWORD *lpdwBufferLength)
 {
     ProtocolInfo *info = lpProtocolBuffer;
+    DWORD room = *lpdwBufferLength;
+    char *name = (char *) lpProtocolBuffer + room;
     DWORD needed = 0;
     int count = 0;
-    char *name;
 
     for (UINT i = 0; i < PROTOCOLS; i++) {
-        if (is_wanted(lpiProtocols, protocols[i].protocol)) {
-            needed += sizeof(*info) + text_length(protocols[i].name) + 1U;
-            count++;
-        }
+        needed += sizeof(*info) + text_length(protocols[i].name) + 1U;
+        count += is_wanted(lpiProtocols, protocols[i].protocol) ? 1 : 0;
     }
-    if (*lpdwBufferLength < needed) {
-        *lpdwBufferLength = needed;
+    *lpdwBufferLength = count != 0 ? needed : 0;
+    if (count != 0 && room < needed) {
         SetLastError(ERROR_INSUFFICIENT_BUFFER);
         return SOCKET_ERROR;
     }
 
-    name = (char *) (info + count);
     for (UINT i = 0; i < PROTOCOLS; i++) {
         if (is_wanted(lpiProtocols, protocols[i].protocol)) {
             UINT size = text_length(protocols[i].name) + 1U;
 
+            name -= size;
             *info = protocols[i];
             info->name = memcpy(name, protocols[i].name, size);
             info++;
-            name += size;
         }
     }
 
     return count;
+}
+
+/* Windows 95 has it for its number alone. */
+int WINAPI EnumProtocolsW(const int *lpiProtocols, void *lpProtocolBuffer,
+                          DWORD *lpdwBufferLength)
+{
+    (void) lpiProtocols;
+    (void) lpProtocolBuffer;
+    (void) lpdwBufferLength;
+    SetLastError(ERROR_NOT_SUPPORTED);
+
+    return SOCKET_ERROR;
 }

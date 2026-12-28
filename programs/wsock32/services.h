@@ -42,7 +42,7 @@ typedef struct netent
     char *n_name;
     char **n_aliases;
     short n_addrtype;
-    /* In the order of the machine's bytes. */
+    /* As inet_addr() has it: the last of its bytes is the network's, of a number alone. */
     DWORD n_net;
 } NETENT;
 #pragma pack(pop)
