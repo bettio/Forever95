@@ -1337,6 +1337,7 @@ static bool look(GuiCall *call, GuiQueue *queue, const GuiFilter *filter, bool r
         bool taken;
 
         user32_route_input();
+        socket_watch_release();
         user32_switch_settle(call);
 
         finish_paint(call, queue);
@@ -2074,6 +2075,7 @@ DWORD WINAPI u32_GetQueueStatus(UINT flags)
 
     if (queue != NULL) {
         user32_route_input();
+        socket_watch_release();
 
         uint32_t present = queue_present(queue);
 
@@ -2132,6 +2134,7 @@ DWORD WINAPI u32_MsgWaitForMultipleObjects(DWORD nCount, const DWORD *pHandles, 
     for (;;) {
         if (queue != NULL) {
             user32_route_input();
+            socket_watch_release();
             if ((queue_new(queue, queue_present(queue)) & dwWakeMask) != 0) {
                 answer = WAIT_OBJECT_0 + nCount;
                 break;

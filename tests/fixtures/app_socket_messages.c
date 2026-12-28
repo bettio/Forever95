@@ -13,8 +13,9 @@
  * another names the socket; a program that ends, whose window's message it was
  * not; what the program shut itself; a cut with bytes still to be read; a
  * second call after a refused one; an urgent byte that came before its
- * connection was accepted; a watch that is called off; and a network process
- * that ends. The suite names the program init, so that it may end that one. It starts itself with
+ * connection was accepted; a watch that is called off; the message for what is
+ * left beside one that the program posts itself; and a network process that
+ * ends. The suite names the program init, so that it may end that one. It starts itself with
  * "/child", which watches a socket it inherited for its parent's window. It
  * reports what it found in its exit status (ADR-029), and says what it heard
  * where that is not what it was to hear.
@@ -67,8 +68,13 @@ __declspec(dllimport) int __stdcall DuplicateHandle(void *hSourceProcessHandle, 
                                                     void **lpTargetHandle,
                                                     unsigned long dwDesiredAccess,
                                                     int bInheritHandle, unsigned long dwOptions);
+__declspec(dllimport) void *__stdcall CreateThread(void *lpThreadAttributes,
+                                                   unsigned long dwStackSize, void *lpStartAddress,
+                                                   void *lpParameter, unsigned long dwCreationFlags,
+                                                   unsigned long *lpThreadId);
 __declspec(dllimport) char *__stdcall GetCommandLineA(void);
 __declspec(dllimport) void *__stdcall GetCurrentProcess(void);
+__declspec(dllimport) int __stdcall GetExitCodeThread(void *hThread, unsigned long *lpExitCode);
 __declspec(dllimport) unsigned long __stdcall GetTickCount(void);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
@@ -82,6 +88,12 @@ __declspec(dllimport) void *__stdcall CreateWindowExA(unsigned long dwExStyle,
                                                       void *hMenu, void *hInstance, void *lpParam);
 __declspec(dllimport) int __stdcall DestroyWindow(void *hWnd);
 __declspec(dllimport) long __stdcall DispatchMessageA(const MSG *lpMsg);
+__declspec(dllimport) int __stdcall GetMessageA(MSG *lpMsg, void *hWnd, unsigned int wMsgFilterMin,
+                                                unsigned int wMsgFilterMax);
+__declspec(dllimport) unsigned long __stdcall GetQueueStatus(unsigned int flags);
+__declspec(dllimport) unsigned long __stdcall MsgWaitForMultipleObjects(
+    unsigned long nCount, void *const *pHandles, int fWaitAll, unsigned long dwMilliseconds,
+    unsigned long dwWakeMask);
 __declspec(dllimport) int __stdcall PeekMessageA(MSG *lpMsg, void *hWnd, unsigned int wMsgFilterMin,
                                                  unsigned int wMsgFilterMax,
                                                  unsigned int wRemoveMsg);
@@ -93,6 +105,7 @@ __declspec(dllimport) int __stdcall WSAAsyncSelect(SOCKET s, void *hWnd, unsigne
                                                    long lEvent);
 
 #define PM_REMOVE 1U
+#define QS_POSTMESSAGE 0x0008U
 #define WM_USER 0x0400U
 #define WM_HEARD (WM_USER + 1U)
 #define WM_FILLING (WM_USER + 2U)
@@ -483,6 +496,78 @@ static int check_urgent(void)
     return right;
 }
 
+static int receives_one(void)
+{
+    char got;
+
+    return recv(sockets[CALLED], &got, 1, 0) == 1;
+}
+
+static unsigned long __stdcall receive_later(void *unused)
+{
+    (void) unused;
+    Sleep(QUIET);
+
+    return receives_one() ? 0UL : 1UL;
+}
+
+static unsigned long __stdcall look_for_a_message(void *unused)
+{
+    MSG message;
+
+    (void) unused;
+
+    return (unsigned long) PeekMessageA(&message, 0, 0, 0, PM_REMOVE);
+}
+
+/* Whether another thread runs to its end and says 0. */
+static int beside(void *function)
+{
+    unsigned long said = 1;
+    void *thread = CreateThread(0, 0, function, 0, 0, 0);
+
+    WaitForSingleObject(thread, INFINITE);
+    GetExitCodeThread(thread, &said);
+    CloseHandle(thread);
+
+    return said == 0;
+}
+
+static unsigned int next_message(void)
+{
+    MSG message;
+
+    return GetMessageA(&message, 0, 0, 0) > 0 ? message.message : 0;
+}
+
+/*
+ * What is left after a part was received is told of behind what the program
+ * posts itself before it looks for a message, whichever way it looks and
+ * whoever else does; and at once when it was another thread that received the
+ * part, as this one waits.
+ */
+static int check_behind(void)
+{
+    int right = talk() && watch(CALLED, FD_READ);
+    void *thread;
+
+    right = send(sockets[CALLER], "12345", 5, 0) == 5 && heard("Sr") && right;
+    right = receives_one() && beside(look_for_a_message) &&
+            PostMessageA(window, WM_FILLING, 0, 0) && right;
+    right = next_message() == WM_FILLING && next_message() == WM_HEARD && right;
+    right = receives_one() &&
+            MsgWaitForMultipleObjects(0, 0, 0, INFINITE, QS_POSTMESSAGE) == 0 && right;
+    right = heard("Sr") && receives_one() && right;
+    right = (GetQueueStatus(QS_POSTMESSAGE) >> 16) == QS_POSTMESSAGE && heard("Sr") && right;
+    thread = CreateThread(0, 0, receive_later, 0, 0, 0);
+    right = next_message() == WM_HEARD && receives(CALLED, "5") && heard("") && right;
+    WaitForSingleObject(thread, INFINITE);
+    CloseHandle(thread);
+    hang_up();
+
+    return right;
+}
+
 static void end_network(void)
 {
     const char *name = "tcpip";
@@ -535,6 +620,7 @@ void mainCRTStartup(void)
         checks |= check_cut() ? APP_SOCKET_MESSAGES_CUT : 0;
         checks |= check_again() ? APP_SOCKET_MESSAGES_AGAIN : 0;
         checks |= check_urgent() ? APP_SOCKET_MESSAGES_URGENT : 0;
+        checks |= check_behind() ? APP_SOCKET_MESSAGES_BEHIND : 0;
         checks |= check_network_ends() ? APP_SOCKET_MESSAGES_NETWORK_ENDS : 0;
         WSACleanup();
     }

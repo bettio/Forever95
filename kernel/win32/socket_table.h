@@ -40,6 +40,11 @@ typedef struct
     /* The socket as its program names it, and which that is. */
     uint32_t handle;
     uint32_t pid;
+    /*
+     * The window's thread, from a request of its own about the socket until it looks for a message:
+     * what it is to be told of waits as long.
+     */
+    uint32_t held_by;
 } SocketWatch;
 
 typedef struct Socket

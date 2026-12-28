@@ -53,9 +53,15 @@ void socket_watch_asking(Socket *socket, const NetRequest *request);
 /**
  * @brief The request was made, after which some events are due again
  *
- * They are told, where they are so, once the socket is looked at.
+ * They are told, where they are so, once the socket is looked at; but when the
+ * window's own thread made it, once that looks for a message.
  */
 void socket_watch_asked(Socket *socket, const NetRequest *request, uint32_t error);
+
+/**
+ * @brief The current thread looks for a message: post what its own requests brought
+ */
+void socket_watch_release(void);
 
 /**
  * @brief A message left a queue: post those there was no room for

@@ -2,10 +2,12 @@ LIBRARY KERNEL32.dll
 EXPORTS
 CloseHandle@4
 CreateProcessA@40
+CreateThread@24
 DuplicateHandle@28
 ExitProcess@4
 GetCommandLineA@0
 GetCurrentProcess@0
+GetExitCodeThread@8
 GetStdHandle@4
 GetTickCount@0
 Sleep@4

@@ -19,6 +19,9 @@
 /* A message found its window's queue full, and is posted once there is room. */
 static bool missed;
 
+/* Some socket's messages wait for its window's thread to look for one. */
+static bool held;
+
 /* A window of nobody's any more, or a handle that is closed: what comes later has neither. */
 static bool is_heard(const Socket *socket)
 {
@@ -83,6 +86,9 @@ static void tell(Socket *socket, uint32_t events)
 {
     SocketWatch *watch = &socket->watch;
 
+    if (watch->held_by != 0) {
+        return;
+    }
     for (uint32_t event = NET_EVENT_READ; event <= NET_EVENT_CLOSE; event <<= 1) {
         if ((watch->events & watch->due & events & event) == 0 || !is_so(socket, event)) {
             continue;
@@ -139,10 +145,17 @@ void socket_watch_inherit(Socket *accepted, const Socket *listener, uint32_t han
     }
 }
 
-/* A connection is told of before what came over it (Q114ASE). */
+/*
+ * A connection is told of before what came over it (Q114ASE). Nothing is held
+ * back any more once the network brings something (Q114ASR posted_before_it), or
+ * another thread makes a request: the window's own may wait for a message by then.
+ */
 void socket_watch_look(Socket *socket)
 {
     if (socket->watch.window != 0) {
+        if (socket->watch.held_by != thread_current()->tid) {
+            socket->watch.held_by = 0;
+        }
         tell(socket, NET_EVENT_CONNECT);
         tell(socket, NET_EVENT_ALL);
     }
@@ -156,10 +169,30 @@ void socket_watch_asking(Socket *socket, const NetRequest *request)
     }
 }
 
+/*
+ * What is left after a request of the window's own thread is told of behind the
+ * messages which that thread posts itself before it looks for one. Windows 95's
+ * TELNET receives a part and posts itself that there is one, and it loses text
+ * when the next part is told of before that (PROVISIONAL: in which order Windows
+ * 95 has the two).
+ */
+static void hold(Socket *socket)
+{
+    const GuiWindow *window = user32_window(socket->watch.window);
+
+    if (window != NULL) {
+        socket->watch.held_by = window->owner_tid;
+        held = true;
+    }
+}
+
 void socket_watch_asked(Socket *socket, const NetRequest *request, uint32_t error)
 {
     uint32_t *due = &socket->watch.due;
 
+    if (socket->watch.window != 0) {
+        hold(socket);
+    }
     switch (request->op) {
     case NET_OP_CONNECT:
         /* What the program was told by the call itself is no event: a datagram's peer, or why not.
@@ -179,6 +212,26 @@ void socket_watch_asked(Socket *socket, const NetRequest *request, uint32_t erro
         break;
     default:
         break;
+    }
+}
+
+void socket_watch_release(void)
+{
+    const uint32_t tid = thread_current()->tid;
+    uint32_t owner = 0;
+    Socket *socket;
+
+    if (!held) {
+        return;
+    }
+    held = false;
+    while ((socket = sockets_after(owner)) != NULL) {
+        owner = socket->owner;
+        if (socket->watch.held_by == tid) {
+            socket->watch.held_by = 0;
+            socket_watch_look(socket);
+        }
+        held = held || socket->watch.held_by != 0;
     }
 }
 

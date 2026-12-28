@@ -4958,6 +4958,7 @@ static void run_gui_socket_messages_suite(const SuiteContext *context)
         {"messages_cut", APP_SOCKET_MESSAGES_CUT},
         {"messages_again", APP_SOCKET_MESSAGES_AGAIN},
         {"messages_urgent", APP_SOCKET_MESSAGES_URGENT},
+        {"messages_behind", APP_SOCKET_MESSAGES_BEHIND},
         {"messages_network_ends", APP_SOCKET_MESSAGES_NETWORK_ENDS},
         {"messages_stack_balance", APP_SOCKET_MESSAGES_STACK_BALANCE},
     };
