@@ -1,0 +1,13 @@
+; W95T list for sockets, the second: overlapped calls, groups of machines, and what Q114 left
+; open. Run where Q114.LST runs: on a throwaway copy of the reference with TCP/IP and a network
+; card, and tools/net_peer.py at the other end of its cable (honest). MAKEALL Q114B. The two that
+; could upset the rest come last.
+Q114OVR 0 LINE - OUT\BIN\Q114MORE.EXE /ovr
+Q114GRP 0 LINE - OUT\BIN\Q114MORE.EXE /grp
+Q114PTS 0 LINE - OUT\BIN\Q114MORE.EXE /pts
+Q114ASB 0 LINE - OUT\BIN\Q114MORE.EXE /asb
+Q114ASV 0 LINE - OUT\BIN\Q114MORE.EXE /asv
+Q114PER 0 LINE - OUT\BIN\Q114MORE.EXE /per
+Q114ENU 0 LINE - OUT\BIN\Q114MORE.EXE /enu
+Q114OVE 0 LINE - OUT\BIN\Q114MORE.EXE /ove
+Q114NUL 0 LINE - OUT\BIN\Q114MORE.EXE /nul
