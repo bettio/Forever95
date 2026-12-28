@@ -66,4 +66,14 @@ BOOL same_letters(const char *one, const char *other, UINT length);
  */
 BOOL hosts_find(const char *name, DWORD address, HostAnswer *answer);
 
+/**
+ * @brief What gethostbyname and gethostbyaddr answer, for whoever asks
+ *
+ * @param thread Who waits meanwhile, with its hook
+ * @return 0, or the error
+ */
+DWORD host_by_name(WinsockThread *thread, const char *name, HostAnswer *answer);
+DWORD host_by_address(WinsockThread *thread, const char *address, int length, int type,
+                      HostAnswer *answer);
+
 #endif /* _WSOCK32_NAMES_H_ */

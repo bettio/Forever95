@@ -3,8 +3,10 @@ EXPORTS
 ExitProcess@4
 FreeLibrary@4
 GetLastError@0
+GetModuleHandleA@4
 GetProcAddress@8
 GetStdHandle@4
 LoadLibraryA@4
 SetLastError@4
+Sleep@4
 WriteFile@20

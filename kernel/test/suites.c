@@ -396,6 +396,7 @@
 #define WINSOCK_SERVER_ENDS_SUITE "winsock.server_ends"
 #ifdef CONFIG_GUI
 #define GUI_SOCKET_MESSAGES_SUITE "gui.socket_messages"
+#define GUI_NAME_MESSAGES_SUITE "gui.name_messages"
 #endif
 #define DSOUND_BUFFERS_SUITE "dsound.buffers"
 #define DSOUND_BUFFERS_NONE_SUITE "dsound.buffers_none"
@@ -4959,6 +4960,25 @@ static void run_gui_socket_messages_suite(const SuiteContext *context)
 
     run_network_checks_as(context, messages_checks,
                           sizeof(messages_checks) / sizeof(messages_checks[0]), false, true);
+}
+
+/* Names asked for with a message, beside what Windows 95's trace holds (ADR-713). */
+static void run_gui_name_messages_suite(const SuiteContext *context)
+{
+    static const AppCheck names_checks[] = {
+        {"names_service", APP_NAME_MESSAGES_SERVICE},
+        {"names_many", APP_NAME_MESSAGES_MANY},
+        {"names_full", APP_NAME_MESSAGES_FULL},
+        {"names_unheard", APP_NAME_MESSAGES_UNHEARD},
+        {"names_too_many", APP_NAME_MESSAGES_TOO_MANY},
+        {"names_cleanup", APP_NAME_MESSAGES_CLEANUP},
+        {"names_library", APP_NAME_MESSAGES_LIBRARY},
+        {"names_stack_balance", APP_NAME_MESSAGES_STACK_BALANCE},
+    };
+
+    /* The drive's two, for the files SERVICES and PROTOCOL, the card's driver and the network. */
+    run_volume_checks(context, names_checks, sizeof(names_checks) / sizeof(names_checks[0]), 4,
+                      false);
 }
 #endif
 
@@ -16828,6 +16848,8 @@ void suites_run(const char *name, const SuiteContext *context)
 #ifdef CONFIG_GUI
     } else if (strcmp(name, GUI_SOCKET_MESSAGES_SUITE) == 0) {
         run_gui_socket_messages_suite(context);
+    } else if (strcmp(name, GUI_NAME_MESSAGES_SUITE) == 0) {
+        run_gui_name_messages_suite(context);
 #endif
     } else if (strcmp(name, WINSOCK_WAIT_SUITE) == 0) {
         run_winsock_wait_suite(context);

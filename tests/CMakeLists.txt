@@ -14601,14 +14601,11 @@ if(FOREVER95_GUI)
         SKIP "\\|env2?\\|" "\\|mouse\\|"
         LABELS win32)
 
-    # The calls that answer with a message (Q113WASY), but for the names asked
-    # for so: that only fails yet, so the last request to cancel is none.
+    # The calls that answer with a message (Q113WASY).
     forever95_add_w95t_test(Q113WASY
         "85393a8302b30cb50cc5855a88b6c634784afbc32214419ba050f2326a016d0e"
         DISK w95t_winsock
-        REPLACE "|cancel|f=ended|r=-1|wsa=10022|err=10022|ds=0"
-                "|cancel|f=ended|r=0x00000000|wsa=0|err=0|ds=0"
-        SKIP "\\|env2?\\|" "\\|mouse\\|" "\\|async\\|" "\\|done\\|"
+        SKIP "\\|env2?\\|" "\\|mouse\\|"
         LABELS win32)
 
     # Sockets on a PC with a network, as Windows 95 with TCP/IP has them
@@ -14820,6 +14817,14 @@ if(FOREVER95_GUI)
                 "|serv|f=www|r=0|e=11004|ds=0"
                 "|serv|f=www|r=1|e=0|ds=0|port=80|name=http|proto=tcp|a0=www"
         TIMEOUT 30)
+
+    # Names asked for with a message (ADR-713): of hosts, services and
+    # protocols, with each answer's length and where its parts are, and a
+    # request cancelled twice. For a room that is too small Windows 95 counts in
+    # the host's other name, which it still knew from the request before.
+    forever95_add_sockets_probe(Q114ASH PEER DISK w95t_winsock_names
+        REPLACE "|f=small_room|same=1|err=10055|len=80" "|f=small_room|same=1|err=10055|len=64"
+        TIMEOUT 60)
 
     # USER32's small calls of a viewer's setup and of MFC's programs: CopyIcon,
     # the help ids, WindowFromDC and DrawTextW, which only fails. Windows 95
@@ -29596,6 +29601,50 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "CHECK: messages_stack_balance PASS"
                 "CHECK: network_after_run PASS"
                 "CHECK: network_released PASS"
+                "CHECK: space_destroyed PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "the network stack"
+                "COMPONENT: tcpip failed"
+                "DLL_STUB:"
+                "GUI_LIVE:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
+        # Names asked for with a message (ADR-713), beside Windows 95's own trace.
+        forever95_build_pe_fixture(
+            NAME app_name_messages
+            SOURCE app_name_messages.c
+            DEF kernel32_name_messages.def
+            LIBRARIES user32_name_messages.def
+            PROFILE minimal
+            OUT_VARIABLE FOREVER95_APP_NAME_MESSAGES_FIXTURE)
+        forever95_build_disk(
+            NAME winsock_tables
+            MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/winsock_tables.txt"
+            FILES "${CMAKE_SOURCE_DIR}/programs/wsock32/SERVICES"
+                  "${CMAKE_SOURCE_DIR}/programs/wsock32/PROTOCOL"
+            OUT_VARIABLE winsock_tables_disk)
+        forever95_add_qemu_test(
+            NAME gui.name_messages
+            APP "${FOREVER95_APP_NAME_MESSAGES_FIXTURE}"
+            LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}" "${winsock_tables_disk}"
+            SYSTEM c_drive_network
+            NET peer
+            LABELS "component;dll;gui;net;winsock;win32"
+            TIMEOUT 60
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "CHECK: names_service PASS"
+                "CHECK: names_many PASS"
+                "CHECK: names_full PASS"
+                "CHECK: names_unheard PASS"
+                "CHECK: names_too_many PASS"
+                "CHECK: names_cleanup PASS"
+                "CHECK: names_library PASS"
+                "CHECK: names_stack_balance PASS"
+                "CHECK: volumes_released PASS"
                 "CHECK: space_destroyed PASS"
                 "TEST_RESULT: PASS"
             REJECT

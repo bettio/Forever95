@@ -19,6 +19,7 @@
 
 __declspec(dllimport) int __stdcall FreeLibrary(void *hLibModule);
 __declspec(dllimport) unsigned long __stdcall GetLastError(void);
+__declspec(dllimport) void *__stdcall GetModuleHandleA(const char *lpModuleName);
 __declspec(dllimport) void *__stdcall GetProcAddress(void *hModule, const char *lpProcName);
 __declspec(dllimport) void *__stdcall LoadLibraryA(const char *lpLibFileName);
 __declspec(dllimport) long __stdcall RegCloseKey(void *hKey);
@@ -29,6 +30,7 @@ __declspec(dllimport) long __stdcall RegSetValueExA(void *hKey, const char *lpVa
                                                     unsigned long Reserved, unsigned long dwType,
                                                     const void *lpData, unsigned long cbData);
 __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
+__declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
 
 #define ERROR_KEPT 0x4321UL
 #define WSAENOTSOCK 10038UL
@@ -394,13 +396,20 @@ static void check_orders(void)
     }
 }
 
-/* The heap gives a load what the one before it gave back, the thread's own memory too. */
+/*
+ * The heap gives a load what the one before it gave back, the thread's own
+ * memory too. The names asked for with a message hold the library until each
+ * is looked up, so that comes first.
+ */
 static void check_loads(void)
 {
     char *first = 0;
     unsigned long loaded = 0;
     unsigned long same = 0;
 
+    while (GetModuleHandleA("WSOCK32.DLL") != 0) {
+        Sleep(10);
+    }
     for (unsigned int round = 0; round < LOADS; round++) {
         winsock = LoadLibraryA("WSOCK32.DLL");
         if (winsock == 0) {

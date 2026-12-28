@@ -23,12 +23,6 @@
  */
 /* clang-format off: the list keeps one call to a line, in the order of the ordinals. */
 #define WSOCK32_STUBS(X)                                                                           \
-    X(WSAAsyncGetHostByAddr, 7, 0, WSAENETDOWN)                                                    \
-    X(WSAAsyncGetHostByName, 5, 0, WSAENETDOWN)                                                    \
-    X(WSAAsyncGetProtoByNumber, 5, 0, WSAENETDOWN)                                                 \
-    X(WSAAsyncGetProtoByName, 5, 0, WSAENETDOWN)                                                   \
-    X(WSAAsyncGetServByPort, 6, 0, WSAENETDOWN)                                                    \
-    X(WSAAsyncGetServByName, 6, 0, WSAENETDOWN)                                                    \
     X(WsControl, 6, WSAENETDOWN, WSAENETDOWN)                                                      \
     X(closesockinfo, 1, WSAENETDOWN, WSAENETDOWN)                                                  \
     X(Arecv, 4, SOCKET_ERROR, WSAENETDOWN)                                                         \

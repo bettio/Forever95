@@ -14,7 +14,8 @@ addresses swapped and its own number, from 0, in the four bytes after those.
 It is a small network as well (ADR-701), 10.9.0.0/24: it lends the address
 10.9.0.15, with a router, two name servers and a domain, and answers for the
 names in NAMES. Before each answer about a name come two forged ones, as
-somebody who can only guess would send them.
+somebody who can only guess would send them. The answers about HELD wait until
+the guest asks for LET_GO, so that it says itself when they come.
 
 Its router and its second name server, and the two of WEB beyond the router,
 can be talked to (ADR-705): they answer a ping, have net_tcp.py's services, and
@@ -81,12 +82,15 @@ NAMES = {
     "mail.test.example": [],
     "silent.test.example": [(TYPE_A, "192.0.2.9")],
     "broken.test.example": [(TYPE_A, "192.0.2.10")],
+    "held.test.example": [(TYPE_A, "192.0.2.11")],
+    "go.test.example": [(TYPE_A, "192.0.2.12")],
     "1.0.9.10.in-addr.arpa": [(TYPE_PTR, "router.test.example")],
 }
 # What the first server does not answer, or neither, and what it says that it cannot.
 FIRST_SILENT = {"silent.test.example"}
 MUTE = {"mute.test.example"}
 FIRST_FAILS = {"broken.test.example"}
+HELD, LET_GO = "held.test.example", "go.test.example"
 # There is nothing under it, says a server that has the names of that place itself.
 GONE = "gone."
 FORGED = "192.0.2.66"
@@ -187,8 +191,11 @@ def record(name, kind, value):
     return name_bytes(name) + struct.pack(">HHIH", kind, 1, 300, len(held)) + held
 
 
-def names_answers(sender, sender_address, sender_port, server, query, honest=False):
-    """What the name server at @p server says to a question, after what a forger does."""
+def names_answers(sender, sender_address, sender_port, server, query, held, honest=False):
+    """What the name server at @p server says to a question, after what a forger does.
+
+    @p held has the answers that wait, whoever they are for.
+    """
     number = struct.unpack_from(">H", query)[0]
     parts, at = [], 12
     while query[at]:
@@ -223,6 +230,12 @@ def names_answers(sender, sender_address, sender_port, server, query, honest=Fal
         records.append(record(at, *NAMES[at][0]))
         at = NAMES[at][0][1]
     records += [record(at, kind, value) for kind, value in NAMES[at] if kind == wanted]
+    if name == HELD:
+        held.append(frame(server, message(number, 0, records)))
+        return
+    if name == LET_GO:
+        yield from held
+        held.clear()
     yield frame(server, message(number, 0, records))
 
 
@@ -231,6 +244,7 @@ class Network:
 
     def __init__(self, honest=False):
         self.honest = honest
+        self.held = []
         self.conversations = net_tcp.Conversations()
 
     def answers(self, frame):
@@ -249,7 +263,7 @@ class Network:
                 return
             if port == NAMES_PORT and server in (ROUTER, SECOND_SERVER):
                 yield from names_answers(sender, guest, guest_port, server, payload[8:],
-                                         self.honest)
+                                         self.held, self.honest)
                 return
         if server == UNREACHABLE:
             yield control(sender, ROUTER, back, NO_WAY, NO_HOST, told)

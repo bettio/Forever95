@@ -236,70 +236,67 @@ static DWORD find_name(WinsockThread *thread, const char *name, HostAnswer *answ
     return hosts_find(name, 0, answer) ? 0 : find_by_servers(thread, name, answer);
 }
 
-void *WINAPI gethostbyname(const char *name)
+DWORD host_by_name(WinsockThread *thread, const char *name, HostAnswer *answer)
 {
-    WinsockThread *thread = winsock_enter();
-    DWORD error;
-
-    if (thread == 0) {
-        return 0;
-    }
-    /* Then no name has an address, not even "localhost", an address in digits or none. */
-    if (!network_there()) {
-        SetLastError(WSANO_DATA);
-        return 0;
-    }
-    error = answer_of(thread) != 0 ? find_name(thread, name, thread->host) : WSAENOBUFS;
-    SetLastError(error);
-
-    return error == 0 ? &thread->host->host : 0;
+    /* Without a network no name has an address, not even "localhost", one in digits or none. */
+    return network_there() ? find_name(thread, name, answer) : WSANO_DATA;
 }
 
 /* The length is not looked at, and told as it came, but for what HOSTS has (Q114NAD). */
-void *WINAPI gethostbyaddr(const char *addr, int len, int type)
+DWORD host_by_address(WinsockThread *thread, const char *address, int length, int type,
+                      HostAnswer *answer)
 {
-    WinsockThread *thread = winsock_enter();
     NetAsk ask = {.op = NET_OP_LOOK_UP,
                   .arguments = {NET_FAMILY_IPV4, 0, 0},
                   .address = {.family = NET_FAMILY_IPV4, .length = sizeof(DWORD)}};
     NetFound found;
 
+    if (address == 0 || type != AF_INET) {
+        return address != 0 ? WSANO_RECOVERY : WSANO_DATA;
+    }
+    if (hosts_find(0, *(const DWORD *) address, answer)) {
+        return 0;
+    }
+    *(DWORD *) ask.address.bytes = *(const DWORD *) address;
+    if (ask_servers(thread, &ask, &found) != 0) {
+        return WSANO_DATA;
+    }
+    answer_begin(answer, length);
+    answer_add_address(answer, *(const DWORD *) address);
+    answer_add_name(answer, found.name, text_length(found.name));
+
+    return 0;
+}
+
+/* The thread's one answer, or NULL with the last error. */
+static void *tell(const WinsockThread *thread, DWORD error)
+{
+    SetLastError(error);
+
+    return error == 0 ? &thread->host->host : 0;
+}
+
+void *WINAPI gethostbyname(const char *name)
+{
+    WinsockThread *thread = winsock_enter();
+
     if (thread == 0) {
         return 0;
     }
-    if (addr == 0 || type != AF_INET) {
-        SetLastError(addr != 0 ? WSANO_RECOVERY : WSANO_DATA);
-        return 0;
-    }
-    if (answer_of(thread) == 0) {
-        SetLastError(WSAENOBUFS);
-        return 0;
-    }
-    if (!hosts_find(0, *(const DWORD *) addr, thread->host)) {
-        *(DWORD *) ask.address.bytes = *(const DWORD *) addr;
-        if (ask_servers(thread, &ask, &found) != 0) {
-            SetLastError(WSANO_DATA);
-            return 0;
-        }
-        answer_begin(thread->host, len);
-        answer_add_address(thread->host, *(const DWORD *) addr);
-        answer_add_name(thread->host, found.name, text_length(found.name));
-    }
-    SetLastError(0);
 
-    return &thread->host->host;
+    return tell(thread, answer_of(thread) != 0 ? host_by_name(thread, name, thread->host)
+                                               : WSAENOBUFS);
 }
 
-/* Ends the wait for a name that a message was to bring: none is ever open, and 0 is no error. */
-int WINAPI WSACancelAsyncRequest(HANDLE hAsyncTaskHandle)
+void *WINAPI gethostbyaddr(const char *addr, int len, int type)
 {
-    if (winsock_enter() == 0) {
-        return SOCKET_ERROR;
-    }
-    if (hAsyncTaskHandle != 0) {
-        SetLastError(WSAEINVAL);
-        return SOCKET_ERROR;
+    WinsockThread *thread = winsock_enter();
+
+    if (thread == 0) {
+        return 0;
     }
 
-    return 0;
+    return tell(thread, answer_of(thread) != 0
+                            ? host_by_address(thread, addr, len, type, thread->host)
+                            : WSAENOBUFS);
 }

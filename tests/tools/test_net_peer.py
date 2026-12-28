@@ -108,10 +108,10 @@ def check_network():
     expect("a DECLINE gets no answer",
            list(answers(udp(bytes(message), "255.255.255.255", 67, "0.0.0.0", 68))) == [])
 
-    def look_up(name, server="10.9.0.1", kind=1):
+    def look_up(name, server="10.9.0.1", kind=1, network=None):
         query = (struct.pack(">6H", 0xBEEF, 0x0100, 1, 0, 0, 0) + net_peer.name_bytes(name)
                  + struct.pack(">HH", kind, 1))
-        return list(answers(udp(query, server, 53)))
+        return list(answers(udp(query, server, 53), network))
 
     sent = look_up("www.test.example")
     expect("two forged answers come first", len(sent) == 3 and all(map(sums_right, sent)))
@@ -139,6 +139,14 @@ def check_network():
     expect("one that neither server answers",
            [len(look_up("mute.test.example", server)) for server in ("10.9.0.1", "10.9.0.2")]
            == [2, 2])
+    network = net_peer.Network()
+    expect("one that waits, from either server",
+           [len(look_up("held.test.example", server, network=network))
+            for server in ("10.9.0.1", "10.9.0.2")] == [2, 2])
+    expect("both once the guest says so, before that name's own",
+           [heard[-4:] for heard in look_up("go.test.example", network=network)[2:]]
+           == [socket.inet_aton(where) for where in ("192.0.2.11", "192.0.2.11", "192.0.2.12")])
+    expect("and none again", len(look_up("go.test.example", network=network)) == 3)
 
     message[242] = 1
     message[10] = 0x80

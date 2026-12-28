@@ -3270,6 +3270,16 @@
 #define APP_SOCKET_MESSAGES_STACK_BALANCE 0x0200
 #define APP_SOCKET_MESSAGES_URGENT 0x0400
 
+/* gui.name_messages, one bit per check its program makes (ADR-713). */
+#define APP_NAME_MESSAGES_SERVICE 0x0001
+#define APP_NAME_MESSAGES_MANY 0x0002
+#define APP_NAME_MESSAGES_FULL 0x0004
+#define APP_NAME_MESSAGES_UNHEARD 0x0008
+#define APP_NAME_MESSAGES_TOO_MANY 0x0010
+#define APP_NAME_MESSAGES_CLEANUP 0x0020
+#define APP_NAME_MESSAGES_LIBRARY 0x0040
+#define APP_NAME_MESSAGES_STACK_BALANCE 0x0080
+
 /* component.wave, one bit per check the wave device's program makes (ADR-386). */
 #define APP_WAVE_DEVICES 0x0001
 #define APP_WAVE_NOT_OPEN 0x0002

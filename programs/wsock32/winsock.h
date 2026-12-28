@@ -147,6 +147,7 @@ void winsock_handle_made(void);
 
 /* memory.c. */
 void *memset(void *to, int value, unsigned int length);
+void *memcpy(void *to, const void *from, unsigned int length);
 
 /* Of the DLL's own exports, those its other files call. */
 WORD WINAPI htons(WORD hostshort);

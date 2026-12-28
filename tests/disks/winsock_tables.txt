@@ -1,0 +1,4 @@
+# The disk of gui.name_messages: the files SERVICES and PROTOCOL that every disk of ours has.
+dir WINDOWS
+file WINDOWS\SERVICES ../../programs/wsock32/SERVICES
+file WINDOWS\PROTOCOL ../../programs/wsock32/PROTOCOL

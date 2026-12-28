@@ -19,6 +19,7 @@
  */
 
 #include "network.h"
+#include "requests.h"
 
 #define VERSION_1_1 0x0101U
 #define SOCKETS_MAX 32767U
@@ -61,6 +62,7 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, void *reserved)
     (void) reserved;
 
     if (reason == DLL_PROCESS_ATTACH) {
+        requests_start();
         thread_slot = TlsAlloc();
         return thread_slot != TLS_OUT_OF_INDEXES;
     }
@@ -70,6 +72,7 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, void *reserved)
     } else if (reason == DLL_PROCESS_DETACH) {
         thread_forget();
         TlsFree(thread_slot);
+        requests_end();
     }
 
     return TRUE;
@@ -152,7 +155,8 @@ int WINAPI WSAStartup(WORD wVersionRequired, WSADATA *lpWSAData)
 }
 
 /*
- * The last one closes the sockets still open. Every number that has named one
+ * The last one closes the sockets still open, and no name asked for with a
+ * message is told of any more (PROVISIONAL). Every number that has named one
  * since the first start is looked at, so that a number that is no socket any
  * more leaves its error behind (Q113WSA, Q113WTHR; the rest PROVISIONAL).
  */
@@ -162,7 +166,11 @@ int WINAPI WSACleanup(void)
         return SOCKET_ERROR;
     }
 
-    if (InterlockedDecrement(&starts) == 0 && handles_made != 0) {
+    if (InterlockedDecrement(&starts) != 0) {
+        return 0;
+    }
+    requests_cancel();
+    if (handles_made != 0) {
         NetAsk close_all = {.op = NET_OP_CLOSE};
         LONG made = handles_made;
 
