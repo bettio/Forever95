@@ -29940,6 +29940,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             LABELS "component;gui;net;runtime;winsock;win32"
             TIMEOUT 60
             EXPECT
+                "IP Address. . . . . . . . . : 0.0.0.0"
+                "DHCP Server . . . . . . . . : 255.255.255.255"
                 "APP_STDOUT: all steps done"
                 "APP_EXIT: 0"
             REJECT

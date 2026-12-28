@@ -139,7 +139,12 @@ void facts_read(Facts *facts, DWORD name_server)
     bits = now->prefix;
     network_address_text(bits == 0 ? 0 : 0xFFFFFFFFUL << (32U - bits), facts->text[FactMask]);
     other_address_text(&now->gateway, facts->text[FactGateway]);
-    other_address_text(&status.lender, facts->text[FactLender]);
+    if (status.from == NET_FROM_NOWHERE && facts->lendable) {
+        /* It would ask everybody. */
+        lstrcpyA(facts->text[FactLender], "255.255.255.255");
+    } else {
+        other_address_text(&status.lender, facts->text[FactLender]);
+    }
     lease_times(&status, facts);
 }
 
@@ -201,7 +206,9 @@ BOOL facts_write(const char *path)
     write_line(file, "IP Address. . . . . . . . . ", facts.text[FactAddress]);
     write_line(file, "Subnet Mask . . . . . . . . ", facts.text[FactMask]);
     write_line(file, "Default Gateway . . . . . . ", facts.text[FactGateway]);
-    write_line(file, "DHCP Server . . . . . . . . ", facts.text[FactLender]);
+    if (facts.lendable) {
+        write_line(file, "DHCP Server . . . . . . . . ", facts.text[FactLender]);
+    }
     write_line(file, "Lease Obtained. . . . . . . ", facts.text[FactObtained]);
     write_line(file, "Lease Expires . . . . . . . ", facts.text[FactExpires]);
     CloseHandle(file);

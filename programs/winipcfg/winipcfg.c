@@ -88,12 +88,15 @@ static void show(HWND dialog)
     for (DWORD i = 0; i < sizeof(places) / sizeof(places[0]); i++) {
         show_text(dialog, places[i].control, facts.text[places[i].fact]);
     }
-    enable(dialog, ID_RELEASE, facts.lent && !waiting);
-    enable(dialog, ID_RELEASE_ALL, facts.lent && !waiting);
+    /* Release too when there is nothing to give back, which a box then says. */
+    enable(dialog, ID_RELEASE, facts.lendable && !waiting);
+    enable(dialog, ID_RELEASE_ALL, facts.lendable && !waiting);
     enable(dialog, ID_RENEW, facts.lendable && !waiting);
     enable(dialog, ID_RENEW_ALL, facts.lendable && !waiting);
     if (GetDlgItem(dialog, ID_NEXT_SERVER) != 0) {
-        ShowWindow(GetDlgItem(dialog, ID_NEXT_SERVER), facts.name_servers > 1U ? SW_SHOW : SW_HIDE);
+        ShowWindow(GetDlgItem(dialog, ID_NEXT_SERVER),
+                   facts.lendable || facts.name_servers > 1U ? SW_SHOW : SW_HIDE);
+        enable(dialog, ID_NEXT_SERVER, facts.name_servers > 1U);
     }
     /* Whoever pressed a button that then was grayed goes on with it. */
     if (!waiting && GetForegroundWindow() == dialog && GetFocus() == 0) {
@@ -150,11 +153,20 @@ static void look(HWND dialog)
     SetCursor(LoadCursorA(0, IDC_ARROW));
     show(dialog);
     if (late) {
-        MessageBoxA(dialog,
-                    "No server has given this PC an address. If the cable is in and this goes on, "
-                    "ask whoever looks after the network for an address, and type it in under "
-                    "Network in the Control Panel.",
-                    TITLE, MB_OK | MB_ICONEXCLAMATION);
+        MessageBoxA(dialog, "Error\n\nDHCP Server Unavailable: Renewing adapter \"\"", TITLE,
+                    MB_OK | MB_ICONSTOP);
+    }
+}
+
+/* The adapter has no name here, nor had Windows 95's in either box. */
+static void release(HWND dialog)
+{
+    if (facts.lent) {
+        (void) facts_release();
+        show(dialog);
+    } else {
+        MessageBoxA(dialog, "IP Address for adapter  is already released", TITLE,
+                    MB_OK | MB_ICONSTOP);
     }
 }
 
@@ -185,8 +197,7 @@ static BOOL WINAPI box_procedure(HWND dialog, UINT message, WPARAM first, LPARAM
             return TRUE;
         case ID_RELEASE:
         case ID_RELEASE_ALL:
-            (void) facts_release();
-            show(dialog);
+            release(dialog);
             return TRUE;
         case ID_RENEW:
         case ID_RENEW_ALL:
