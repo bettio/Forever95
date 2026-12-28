@@ -15,6 +15,7 @@ conversation is cut. One that has to remember what was said is a class, of which
 every conversation makes itself an object as it begins.
 """
 
+import collections
 import fnmatch
 import posixpath
 import re
@@ -22,7 +23,10 @@ import struct
 import time
 import zlib
 
-FIN, SYN, RST, PSH, ACK = 0x01, 0x02, 0x04, 0x08, 0x10
+FIN, SYN, RST, PSH, ACK, URG = 0x01, 0x02, 0x04, 0x08, 0x10, 0x20
+# A segment's own fields; the last is how many of its bytes, and of the next ones', are urgent.
+Segment = collections.namedtuple("Segment", "flags sequence acknowledged options data urgent",
+                                 defaults=(b"", b"", 0))
 MSS = 1460
 MSS_OPTION = struct.pack(">BBH", 2, 4, MSS)
 WINDOW = 0x4000
@@ -185,6 +189,7 @@ class Ftp:
 
 # Telnet's commands (RFC 854), and the options there is something to say about.
 SUBNEGOTIATION_END, SUBNEGOTIATION, WILL, WONT, DO, DONT, IAC = 240, 250, 251, 252, 253, 254, 255
+DATA_MARK = 242
 ECHO, NO_GO_AHEAD, TERMINAL_TYPE, SEND = 1, 3, 24, 1
 # A word about an option, one within an option, another command, or a character.
 SPOKEN = re.compile(rb"\xFF([\xFB-\xFE])(.)|\xFF\xFA(.*?)\xFF\xF0|\xFF[^\xFA-\xFE]|([^\xFF])", re.S)
@@ -249,6 +254,13 @@ class Telnet:
             line, self.line = self.line, ""
             self.say("\r\n")
             self.enter(line)
+        elif key == "\x03":
+            # A Ctrl+C lets go of what was typed, and BSD's server says so with a mark that is
+            # urgent, to overtake what is on its way.
+            self.line = ""
+            self.talk.out += bytes([IAC, DATA_MARK])
+            self.talk.urgent = len(self.talk.out)
+            self.say(f"^C\r\n{self.asks}")
         elif key in "\b\x7F":
             if self.line:
                 self.line = self.line[:-1]
@@ -289,8 +301,10 @@ class Conversation:
         self.over = None
         self.next_in = 0
         self.taken = b""
-        # What is still to be sent, and from where on it has not been acknowledged.
+        # What is still to be sent, how much of it is urgent, and from where on what was sent has
+        # not been acknowledged.
         self.out = b""
+        self.urgent = 0
         self.next_out = (FIRST_SEQUENCE + 1) & 0xFFFFFFFF
         self.acknowledged = self.next_out
         # The guest has room for nothing until it has taken the call, or knows that its own was.
@@ -309,10 +323,7 @@ class Conversations:
         self.files = dict(FTP_FILES)
 
     def answers(self, between, segment):
-        """What is sent for a segment, each with its two ends.
-
-        That is (flags, sequence, acknowledged, options, bytes).
-        """
+        """The segments sent for one, each with its two ends."""
         for what in self.heard(between, segment):
             yield between, what
         # What one hears may give another something to say.
@@ -333,16 +344,16 @@ class Conversations:
                 talk.over(None)
             return
         if talk is None:
-            yield RST, acknowledged, 0, b"", b""
+            yield Segment(RST, acknowledged, 0)
             return
         talk.acknowledged, talk.window = acknowledged, window
         if flags & SYN:
             talk.next_in = (sequence + 1) & 0xFFFFFFFF
-            yield ACK, talk.next_out, talk.next_in, b"", b""
+            yield Segment(ACK, talk.next_out, talk.next_in)
         elif sequence != talk.next_in:
             # It had that already, or asks whether anybody is there.
             if data or flags & FIN or sequence == (talk.next_in - 1) & 0xFFFFFFFF:
-                yield ACK, talk.next_out, talk.next_in, b"", b""
+                yield Segment(ACK, talk.next_out, talk.next_in)
         elif data or flags & FIN:
             yield from self.took(talk, data, bool(flags & FIN))
 
@@ -353,11 +364,11 @@ class Conversations:
         if service is None:
             if between[3] == FAR:
                 time.sleep(FAR_SECONDS)
-            yield RST | ACK, 0, (sequence + 1) & 0xFFFFFFFF, b"", b""
+            yield Segment(RST | ACK, 0, (sequence + 1) & 0xFFFFFFFF)
             return
         talk = self.open[between] = Conversation(self, between, service)
         talk.next_in = (sequence + 1) & 0xFFFFFFFF
-        yield SYN | ACK, FIRST_SEQUENCE, talk.next_in, MSS_OPTION, b""
+        yield Segment(SYN | ACK, FIRST_SEQUENCE, talk.next_in, MSS_OPTION)
 
     def call(self, between, data, over):
         """Call the guest, to send it DATA or, when that is None, to take what it sends.
@@ -376,26 +387,28 @@ class Conversations:
             talk.service(talk, data)
         if talk.cut:
             del self.open[talk.between]
-            yield RST | ACK, talk.next_out, talk.next_in, b"", b""
+            yield Segment(RST | ACK, talk.next_out, talk.next_in)
             return
         talk.ends = talk.ends or last
-        yield ACK, talk.next_out, talk.next_in, b"", b""
+        yield Segment(ACK, talk.next_out, talk.next_in)
 
     def send(self, talk):
         if talk.calls:
             talk.calls = False
-            yield SYN, FIRST_SEQUENCE, 0, MSS_OPTION, b""
+            yield Segment(SYN, FIRST_SEQUENCE, 0, MSS_OPTION)
         while talk.out:
             room = talk.window - ((talk.next_out - talk.acknowledged) & 0xFFFFFFFF)
             part = talk.out[:min(MSS, room)] if room > 0 else b""
             if not part:
                 return
             talk.out = talk.out[len(part):]
-            yield PSH | ACK, talk.next_out, talk.next_in, b"", part
+            yield Segment(PSH | ACK | (URG if talk.urgent else 0), talk.next_out, talk.next_in,
+                          data=part, urgent=talk.urgent)
             talk.next_out = (talk.next_out + len(part)) & 0xFFFFFFFF
+            talk.urgent = max(0, talk.urgent - len(part))
         if talk.ends and not talk.ended and talk.window:
             talk.ended = True
-            yield FIN | ACK, talk.next_out, talk.next_in, b"", b""
+            yield Segment(FIN | ACK, talk.next_out, talk.next_in)
             talk.next_out = (talk.next_out + 1) & 0xFFFFFFFF
             if talk.over:
                 talk.over(talk.taken)

@@ -216,7 +216,7 @@ class Caller:
         self.guest[own] = self
         self.to, self.port, self.window, self.own = to, port, window, own
         self.sequence, self.next_in, self.got, self.flags = 100, 0, b"", []
-        self.sent = self.sequence
+        self.sent, self.urgent = self.sequence, []
 
     def say(self, flags, data=b"", sequence=None):
         """Send a segment and take in what comes back, acknowledging it, until nothing does."""
@@ -243,6 +243,8 @@ class Caller:
         sequence, acknowledged, offset, flags = struct.unpack_from(">IIBB", sent, 38)
         data = sent[34 + (offset >> 4) * 4:34 + size]
         self.flags.append(flags)
+        if flags & net_tcp.URG:
+            self.urgent.append(data[:struct.unpack_from(">H", sent, 52)[0]])
         if flags & net_tcp.RST:
             return
         if flags == net_tcp.SYN:
@@ -426,6 +428,8 @@ def check_telnet():
     expect("letters taken back, and no more than there are",
            talk.hears(b"\b\x7F\b\b") == b"\b \b" * 3)
     expect("another command passed over", talk.hears(b"\xFF\xF1") == b"")
+    expect("a Ctrl+C", talk.hears(b"nothing\x03") == b"nothing\xFF\xF2^C\r\n$ ")
+    expect("whose mark is urgent, and nothing after it", talk.urgent == [b"nothing\xFF\xF2"])
     expect("a word it knows", talk.hears(b"help\r\n")
            == b"help\r\nThe words are count, help, mark and quit.\r\n$ ")
     counted = talk.hears(b"count\r\n").split(b"\r\n")
@@ -437,6 +441,7 @@ def check_telnet():
     expect("the end", talk.hears(b"quit\r\n") == b"quit\r\nGoodbye.\r\n"
            and talk.flags[-1] & net_tcp.FIN)
     expect("and no word after it", talk.hears(b"help") == b"")
+    expect("one mark, and nothing else was urgent", len(talk.urgent) == 1)
 
     talk = Caller("10.9.0.1", 23)
     talk.say(net_tcp.SYN)

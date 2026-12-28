@@ -140,14 +140,14 @@ def group_datagram(wish):
 
 def segment(to_hardware, sender, sender_port, to, to_port, what):
     """A TCP segment of net_tcp.py's as a whole frame from the peer."""
-    flags, sequence, acknowledged, options, data = what
+    flags, sequence, acknowledged, options, data, urgent = what
     size = 20 + len(options)
     head = struct.pack(">HHIIBBH", sender_port, to_port, sequence, acknowledged, size // 4 << 4,
                        flags, net_tcp.WINDOW)
     pseudo = address(sender) + address(to) + struct.pack(">HH", PROTOCOL_TCP, size + len(data))
-    told = checksum(pseudo + head + b"\0" * 4 + options + data)
+    told = checksum(pseudo + head + struct.pack(">HH", 0, urgent) + options + data)
     return packet(to_hardware, sender, to, PROTOCOL_TCP,
-                  head + struct.pack(">HH", told, 0) + options + data)
+                  head + struct.pack(">HH", told, urgent) + options + data)
 
 
 def control(to_hardware, sender, to, kind, code, rest):
