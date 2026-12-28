@@ -9,6 +9,7 @@
 =PACKET:who_has|name=router|error=0|came=1|handle=2|long_enough=1|to_us=1|type=0806|answer=2|ip=0A090001|at=020000000002
 =PACKET:echo|name=router|error=0|came=1|handle=1|length=74|from=1|kind=0|ours=1|bytes=1|sum=1
 =PACKET:echo|name=router|error=0|came=1|handle=1|length=74|from=1|kind=0|ours=1|bytes=1|sum=1
+=PACKET:burst|came=7|in_order=1|echoes=1
 =PACKET:refusing|asked=1|came=0|length=74|ahead=74|type=0008|interrupts=0
 =PACKET:who_has|name=this_pc|error=0|came=1|handle=2|long_enough=1|to_us=1|type=0806|answer=2|ip=0A09000F|at=525400950001
 =PACKET:echo|name=this_pc|error=0|came=1|handle=1|length=74|from=1|kind=0|ours=1|bytes=1|sum=1

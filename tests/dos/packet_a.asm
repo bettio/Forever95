@@ -3,11 +3,11 @@
 ; SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 ;
 ; packet.c's receiver, which the packet driver calls twice for a frame: for room, which is the
-; next of eight, and with the frame in it. What it is called with is kept for the program to print.
+; next of sixteen, and with the frame in it. What it is called with is kept for the program to print.
         .8086
         name    packet_a
 
-ROOMS           equ     8
+ROOMS           equ     16
 ROOM_SIZE       equ     1514
 
 _TEXT   segment word public 'CODE'

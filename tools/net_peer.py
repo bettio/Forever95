@@ -23,8 +23,9 @@ refuse a call to any other port and a datagram to any but 7, which they send
 back. To UNREACHABLE the router says that there is no way, and that a datagram
 has come too far when it has no more steps to go. At its port 8 the router takes
 a datagram that names a group, a port and some bytes, and sends those bytes there
-itself, so that a guest can hear a group's datagram from another machine. Every
-other frame is counted and left alone, so nobody else is there.
+itself, so that a guest can hear a group's datagram from another machine. From
+its port 86 come a datagram, and after a rest six at once, for one of any kind.
+Every other frame is counted and left alone, so nobody else is there.
 
 A busy one has other machines on it too, which look for each other all the
 time: a broadcast every tenth of a second, from the moment QEMU comes.
@@ -39,6 +40,7 @@ import socket
 import struct
 import sys
 import threading
+import time
 
 import net_tcp
 
@@ -65,7 +67,9 @@ FORGER = "10.9.0.66"
 DOMAIN = "test.example"
 LEASE_SECONDS = 3600
 DHCP_SERVER_PORT, DHCP_CLIENT_PORT, NAMES_PORT = 67, 68, 53
-ECHO_PORT, GROUP_PORT = 7, 8
+ECHO_PORT, GROUP_PORT, BURST_PORT = 7, 8, 86
+# What comes from the last: one, and after a rest these many at once.
+BURST, REST_SECONDS = 6, 0.4
 # Who can be talked to, and who the router says cannot be reached.
 WEB = {"192.0.2.7", "192.0.2.8"}
 UNREACHABLE = "192.0.2.66"
@@ -287,6 +291,11 @@ class Network:
             yield datagram(sender, server, port, back, guest_port, payload[8:])
         elif protocol == PROTOCOL_UDP and (server, port) == (ROUTER, GROUP_PORT):
             yield group_datagram(payload[8:])
+        elif protocol == PROTOCOL_UDP and (server, port) == (ROUTER, BURST_PORT):
+            yield datagram(sender, server, port, back, guest_port, b"\0")
+            time.sleep(REST_SECONDS)
+            for number in range(1, BURST + 1):
+                yield datagram(sender, server, port, back, guest_port, bytes([number]) * 1000)
         elif protocol == PROTOCOL_UDP:
             yield control(sender, server, back, NO_WAY, NO_PORT, told)
         elif protocol == PROTOCOL_TCP and len(payload) >= 20:

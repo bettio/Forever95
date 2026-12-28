@@ -51,11 +51,13 @@ bool packet_card_there(void)
     return network_ask(&ask) == 0 && status.card != 0;
 }
 
+/* The event is the program's to reset, as on Windows 95: a read leaves one that is set (Q114OVR). */
 static void read_next(void)
 {
     DWORD count;
 
     card.reading.bytes = 0;
+    ResetEvent(card.reading.came);
     if (!ReadFile(card.socket, card.frame, sizeof(card.frame), &count, &card.reading) &&
         GetLastError() != ERROR_IO_PENDING) {
         card.lost = true;

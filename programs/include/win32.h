@@ -1574,6 +1574,7 @@ __declspec(dllimport) HANDLE WINAPI CreateEventA(void *lpEventAttributes, BOOL b
 __declspec(dllimport) HANDLE WINAPI OpenEventA(DWORD dwDesiredAccess, BOOL bInheritHandle,
                                                const char *lpName);
 __declspec(dllimport) BOOL WINAPI SetEvent(HANDLE hEvent);
+__declspec(dllimport) BOOL WINAPI ResetEvent(HANDLE hEvent);
 
 #define EVENT_MODIFY_STATE 0x00000002UL
 #define SYNCHRONIZE 0x00100000UL

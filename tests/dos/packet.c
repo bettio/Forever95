@@ -18,7 +18,7 @@
 
 const char dos_name[] = "PACKET";
 
-#define ROOMS 8
+#define ROOMS 16
 #define ROOM_SIZE 1514
 #define ETHERNET 1
 #define ANY_TYPE 0xFFFFU
@@ -271,6 +271,16 @@ static WORD sum_of(const BYTE *bytes, WORD count)
     return (WORD) ~sum;
 }
 
+#define ICMP 1
+#define UDP 17
+
+/* A packet from @p ip: others send theirs to everybody, the PC's DHCP among them. */
+static int is_from(const BYTE *came, const BYTE *ip)
+{
+    return same(came + 12, type_ip, 2) && same(came + HEADER + 12, ip, 4) &&
+           same(came, own, 6);
+}
+
 #define ECHO_BYTES 32
 #define ECHO_LENGTH (HEADER + 20 + 8 + ECHO_BYTES)
 
@@ -286,7 +296,7 @@ static WORD send_echo(const BYTE *hardware, const BYTE *ip, BYTE sequence)
     header[3] = 20 + 8 + ECHO_BYTES;
     header[5] = sequence;
     header[8] = 64;
-    header[9] = 1;
+    header[9] = ICMP;
     copy(header + 12, own_ip, 4);
     copy(header + 16, ip, 4);
     sum = sum_of(header, 20);
@@ -314,7 +324,7 @@ static void echo_line(const char *name, const BYTE *hardware, const BYTE *ip, BY
 
     do {
         came = next_frame(TICKS_MAX, &length, &handle);
-    } while (came != 0 && !same(came + 12, type_ip, 2));
+    } while (came != 0 && !is_from(came, ip));
     dos_line("echo");
     dos_text("name", name);
     dos_dec("error", error);
@@ -330,6 +340,89 @@ static void echo_line(const char *name, const BYTE *hardware, const BYTE *ip, BY
         dos_dec("bytes", same(echo + 8, frame + HEADER + 28, ECHO_BYTES));
         dos_dec("sum", sum_of(echo, 8 + ECHO_BYTES) == 0);
     }
+    dos_flush();
+}
+
+#define BURST 6
+#define BURST_PORT 86
+#define SPIN_COUNTS 800000UL
+
+static WORD timer_count(void)
+{
+    WORD count;
+
+    dos_out(0x43, 0);
+    count = dos_in(0x40);
+
+    return count | dos_in(0x40) << 8;
+}
+
+/* Time goes by with the interrupts off, by the timer's own count: a third of a second at least. */
+static void spin(void)
+{
+    DWORD passed = 0;
+    WORD last = timer_count();
+
+    while (passed < SPIN_COUNTS) {
+        WORD now = timer_count();
+
+        passed += (WORD) (last - now);
+        last = now;
+    }
+}
+
+/*
+ * What a download does to a busy program: a word goes out, one datagram comes
+ * back, nothing for a while, and then six at once, which wait in the card. The
+ * program sends something before it takes them, and none is lost.
+ */
+static void burst_line(const BYTE *hardware, const BYTE *ip)
+{
+    BYTE *header = frame + HEADER;
+    WORD came = 0;
+    WORD echoes = 0;
+    WORD in_order = 1;
+    WORD length;
+    WORD handle;
+    WORD sum;
+    BYTE *frame_came;
+
+    begin_frame(hardware, type_ip);
+    header[0] = 0x45;
+    header[3] = 20 + 8 + 2;
+    header[8] = 64;
+    header[9] = UDP;
+    copy(header + 12, own_ip, 4);
+    copy(header + 16, ip, 4);
+    sum = sum_of(header, 20);
+    header[10] = (BYTE) (sum >> 8);
+    header[11] = (BYTE) sum;
+    header[20] = 0x20;
+    header[23] = BURST_PORT;
+    header[25] = 8 + 2;
+    (void) send(60);
+    while ((came <= BURST || echoes == 0) &&
+           (frame_came = next_frame(TICKS_MAX, &length, &handle)) != 0) {
+        if (!is_from(frame_came, ip)) {
+            continue;
+        }
+        if (frame_came[HEADER + 9] == ICMP) {
+            echoes++;
+            continue;
+        }
+        in_order = in_order && frame_came[HEADER + 28] == (BYTE) came;
+        if (came++ == 0) {
+            dos_wait(1);
+            dos_cli();
+            spin();
+            (void) send_echo(hardware, ip, 100);
+            dos_sti();
+        }
+    }
+    dos_line("burst");
+    dos_dec("came", came);
+    dos_dec("in_order", in_order);
+    dos_dec("echoes", echoes);
     dos_flush();
 }
 
@@ -492,7 +585,7 @@ static void refusing_line(const BYTE *hardware, const BYTE *ip)
     dos_wait(2);
     do {
         came = next_frame(1, &length, &handle);
-    } while (came != 0 && !same(came + 12, type_ip, 2));
+    } while (came != 0 && !is_from(came, ip));
     dos_line("refusing");
     dos_dec("asked", packet_asked);
     dos_dec("came", came != 0);
@@ -542,6 +635,7 @@ int dos_main(void)
     if (who_has("router", router, router_at)) {
         echo_line("router", router_at, router, 1);
         echo_line("router", router_at, router, 2);
+        burst_line(router_at, router);
         refusing_line(router_at, router);
     }
     if (who_has("this_pc", this_pc, this_pc_at)) {
