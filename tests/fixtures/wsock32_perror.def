@@ -1,0 +1,3 @@
+LIBRARY WSOCK32.dll
+EXPORTS
+s_perror@8

@@ -31,7 +31,6 @@
     X(rcmd, 6, SOCKET_ERROR, WSAENETDOWN)                                                          \
     X(rresvport, 0, SOCKET_ERROR, WSAENETDOWN)                                                     \
     X(dn_expand, 0, SOCKET_ERROR, WSAENETDOWN)                                                     \
-    X(s_perror, 2, 0, WSAENETDOWN)                                                                 \
     X(GetAddressByNameA, 10, SOCKET_ERROR, WSAENETDOWN)                                            \
     X(GetAddressByNameW, 10, SOCKET_ERROR, WSAENETDOWN)                                            \
     X(GetTypeByNameA, 2, SOCKET_ERROR, WSAENETDOWN)                                                \

@@ -12,6 +12,7 @@ GetFileSize@8
 GetLastError@0
 GetProcAddress@8
 GetProcessHeap@0
+GetStdHandle@4
 GetTickCount@0
 GetWindowsDirectoryA@8
 HeapAlloc@12
@@ -33,4 +34,5 @@ TlsFree@4
 TlsGetValue@4
 TlsSetValue@8
 WaitForSingleObject@8
+WriteFile@20
 lstrcpyA@8

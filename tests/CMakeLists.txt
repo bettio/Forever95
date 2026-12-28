@@ -14926,6 +14926,8 @@ if(FOREVER95_GUI)
         REPLACE "|ask|f=unknown|r=1|e=11004" "|ask|f=unknown|r=1|e=0"
         TIMEOUT 60)
     forever95_add_sockets_probe(Q114ENU PEER DISK w95t_winsock_names)
+    # Every number's words, and where they go.
+    forever95_add_sockets_probe(Q114PER PEER DISK w95t_winsock_names)
 
     # USER32's small calls of a viewer's setup and of MFC's programs: CopyIcon,
     # the help ids, WindowFromDC and DrawTextW, which only fails. Windows 95
@@ -29640,6 +29642,38 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_EXIT: 0"
             "CHECK: space_destroyed PASS"
             "TEST_RESULT: PASS"
+        REJECT
+            "DLL_STUB:"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
+    # An error in words on standard error alone, for the numbers w95t.q114per does
+    # not ask about: Windows 95 said each of them so in its second run.
+    forever95_build_pe_fixture(
+        NAME app_winsock_perror
+        SOURCE app_winsock_perror.c
+        DEF kernel32_winsock_perror.def
+        LIBRARIES wsock32_perror.def
+        PROFILE minimal
+        OUT_VARIABLE FOREVER95_APP_WINSOCK_PERROR_FIXTURE)
+    forever95_add_runtime_test(
+        NAME winsock.perror
+        APP "${FOREVER95_APP_WINSOCK_PERROR_FIXTURE}"
+        LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}"
+        LABELS "dll;runtime;winsock;win32"
+        EXPECT
+            "APP_STDOUT: > 61:Level 3 reset"
+            "APP_STDOUT: > 72:Unknown error number"
+            "APP_STDOUT: > 94:lib section in code file corrupted"
+            "APP_STDOUT: > 97:Unknown error number"
+            "APP_STDOUT: > 152:Sockets library not initialized"
+            "APP_STDOUT: > 153:Unknown error number"
+            "APP_STDOUT: > 10013:Unknown error number"
+            "APP_STDOUT: > 10093:Unknown error number"
+            "APP_STDOUT: > 12345:Unknown error number"
+            "APP_STDOUT: -> :Connection refused"
+            "APP_EXIT: 0"
         REJECT
             "DLL_STUB:"
             "APP: fault"
