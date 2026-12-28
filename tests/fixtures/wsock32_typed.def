@@ -1,0 +1,6 @@
+LIBRARY WSOCK32.dll
+EXPORTS
+gethostbyname@4
+gethostname@8
+WSACleanup@0
+WSAStartup@8

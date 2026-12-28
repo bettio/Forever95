@@ -1,0 +1,3 @@
+# A disk whose kept registry has an address typed in for the network (ADR-714).
+dir WINDOWS
+file WINDOWS\SYSTEM.REG network_typed.reg

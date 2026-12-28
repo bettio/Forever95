@@ -37,3 +37,4 @@ GetStartupInfoA@4
 GetTickCount@0
 AllocConsole@0
 FreeConsole@0
+OpenEventA@12

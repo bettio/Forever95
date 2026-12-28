@@ -164,11 +164,19 @@ void supervise_start(void);
  */
 DWORD restart_component(const char *name);
 
+/** The network's process, as the boot's start list names it. */
+#define NETWORK_COMPONENT "tcpip"
+
 /**
- * @brief Where the boot left no network, start one for this PC alone once a
- *        program wants it (ADR-706)
+ * @brief Tell the network what was typed in for it (ADR-714); where the boot
+ *        left none, start one for this PC alone once a program wants it (ADR-706)
  */
 void network_start(void);
+
+/**
+ * @brief Tell a network that has just started what was typed in for it
+ */
+void network_configure(void);
 
 /**
  * @brief Load the registry kept on C:, when C: is mounted and has a

@@ -15,11 +15,11 @@
  * (Q113WNAM).
  */
 
+#include "../netcall/settings.h"
 #include "names.h"
 #include "network.h"
 
 #define ERROR_FILE_NOT_FOUND 2UL
-#define MAX_COMPUTERNAME_LENGTH 15
 #define LOCAL_ADDRESS 0x0100007FUL
 /* The longest name there can be, and the end of it. */
 #define NAME_SIZE 256U
@@ -50,10 +50,11 @@ static void look_at_network(NetStatus *status)
     }
 }
 
-/* The computer's name, with the network's domain behind it when it has one. */
+/* The computer's name, or the one typed in for its network (Q114NAM); and the network's domain
+ * behind it when it has one. */
 typedef struct OwnName
 {
-    char text[MAX_COMPUTERNAME_LENGTH + 1U + NET_NAME_SIZE];
+    char text[NETWORK_HOST_SIZE + NET_NAME_SIZE];
     UINT length;
     /* Without the domain. */
     UINT short_length;
@@ -61,11 +62,11 @@ typedef struct OwnName
 
 static void make_own_name(OwnName *own, const NetStatus *status)
 {
-    char computer[MAX_COMPUTERNAME_LENGTH + 1];
+    char computer[NETWORK_HOST_SIZE];
     DWORD size = sizeof(computer);
     const char *domain = status->now.domain;
 
-    if (!GetComputerNameA(computer, &size)) {
+    if (!network_host_name(computer) && !GetComputerNameA(computer, &size)) {
         computer[0] = '\0';
     }
     own->length = 0;

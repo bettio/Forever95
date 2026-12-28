@@ -1,0 +1,13 @@
+REGEDIT4
+
+[HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\Class\NetTrans\0000]
+"IPAddress"="10.9.0.77"
+"IPMask"="255.255.255.0"
+"DefaultGateway"="10.9.0.1,10.9.0.2"
+
+[HKEY_LOCAL_MACHINE\System\CurrentControlSet\Services\VxD\MSTCP]
+"EnableDNS"="1"
+"HostName"="Typed_In"
+"Domain"="typed.example"
+"NameServer"="10.9.0.2,10.9.0.1"
+

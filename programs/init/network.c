@@ -9,36 +9,43 @@
  */
 
 /*
- * The network of a PC without a network card (ADR-706). Its process has left
- * at the boot, and nothing of it is in memory. The first program that asks for
- * it, through WSOCK32.DLL, has init start it again: from then on programs can
- * talk to one another at 127.0.0.1. When it ends later, it is started again as
- * any component (supervise.c).
+ * The network as somebody wanted it, and that of a PC without a network card.
+ * A network's process begins by asking for an address, before any drive is
+ * there: once the settings are read it is told what was typed in, if anything
+ * was (ADR-714), and again when it had to be started again.
+ *
+ * On a PC without a card the process has left at the boot, and nothing of it
+ * is in memory (ADR-706). The first program that asks for it, through
+ * WSOCK32.DLL, has init start it again: from then on programs can talk to one
+ * another at 127.0.0.1. When it ends later, it is started again as any
+ * component (supervise.c).
  */
 
 #include "init.h"
 
-#include "forever95/net_call.h"
+#include "../netcall/settings.h"
 #include "network_start.h"
-
-/* Its name in the boot's start list. */
-#define NETWORK_COMPONENT "tcpip"
 
 static HANDLE wanted;
 static HANDLE answered;
 
 /* The kernel is offered one, by a process that found a card. */
-static BOOL network_there(void)
+static BOOL offered(void)
 {
-    static NetWaited network;
-    static NetWait wait;
-    DWORD id = NET_CALL;
+    NetWaited network = {.socket = 0};
+    DWORD ready;
 
-    wait.waited = (DWORD) &network;
-    wait.count = 1;
-    __asm__ __volatile__("int $0x30" : "+a"(id) : "c"(NET_CALL_WAIT), "d"(&wait) : "memory");
+    return network_look(&network, 1, 0, &ready) == 0;
+}
 
-    return id != NET_CALL_NO_NETWORK;
+void network_configure(void)
+{
+    NetworkSettings settings;
+
+    network_settings_read(&settings);
+    if (!network_settings_plain(&settings) && network_settings_apply(&settings) != 0) {
+        init_log_write_text("the network does not take the address that was typed in");
+    }
 }
 
 static DWORD WINAPI start_when_wanted(void *unused)
@@ -58,7 +65,8 @@ void network_start(void)
 {
     DWORD id;
 
-    if (network_there()) {
+    if (offered()) {
+        network_configure();
         return;
     }
     wanted = CreateEventA(0, FALSE, FALSE, NETWORK_WANTED_EVENT);

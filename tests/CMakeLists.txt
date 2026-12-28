@@ -29395,6 +29395,51 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
+    # An address that somebody typed in, with all that goes with it (ADR-714), in
+    # the registry kept on C:. Init tells the network, whose process began by
+    # asking for a lease, and a program changes it again.
+    forever95_build_pe_fixture(
+        NAME app_winsock_typed
+        SOURCE app_winsock_typed.c
+        DEF kernel32_winsock_typed.def
+        LIBRARIES wsock32_typed.def
+        PROFILE minimal
+        INCLUDES ${net_fixture_includes}
+        OUT_VARIABLE FOREVER95_APP_WINSOCK_TYPED_FIXTURE)
+    forever95_build_disk(
+        NAME network_typed
+        MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/disks/network_typed.txt"
+        FILES "${CMAKE_CURRENT_SOURCE_DIR}/disks/network_typed.reg"
+        OUT_VARIABLE network_typed_disk)
+    forever95_add_runtime_test(
+        NAME winsock.typed
+        INIT
+        SHELL "${FOREVER95_APP_WINSOCK_TYPED_FIXTURE}"
+        SYSTEM c_drive_network
+        LIBRARIES "${FOREVER95_WSOCK32_LIBRARY}" "${network_typed_disk}"
+        INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+        NET peer
+        LABELS "component;dll;net;runtime;winsock;win32"
+        TIMEOUT 30
+        EXPECT
+            "COMPONENT_OUT: tcpip: address 10.9.0.77/24, gateway 10.9.0.1, names from 10.9.0.2"
+            "COMPONENT_OUT: tcpip: no address"
+            "COMPONENT_OUT: tcpip: address 10.9.0.15/24 by DHCP, gateway 10.9.0.1, names from 10.9.0.1"
+            "APP_STDOUT: as typed 1"
+            "APP_STDOUT: its name 1"
+            "APP_STDOUT: a host 1"
+            "APP_STDOUT: none 1"
+            "APP_STDOUT: a lease 1"
+            "INIT: shutting down"
+            "APP_EXIT: 0"
+        REJECT
+            "INIT: the network does not take"
+            "the network stack"
+            "DLL_STUB:"
+            "APP: fault"
+            "USER_EXCEPTION:"
+            "PANIC:")
+
     # The file HOSTS, one with odd lines (ADR-705); w95t.q114nad has a plain one.
     forever95_build_pe_fixture(
         NAME app_winsock_hosts

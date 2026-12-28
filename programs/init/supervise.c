@@ -121,6 +121,9 @@ static DWORD WINAPI supervise(void *unused)
             continue;
         }
         remount_drives();
+        if (same_name(name, NETWORK_COMPONENT)) {
+            network_configure();
+        }
     }
 }
 

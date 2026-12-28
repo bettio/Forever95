@@ -5,6 +5,13 @@
 # Our own Win32 programs, which the boot image carries beside the programs it
 # runs. A windowed one is built only where there is a window system to run it.
 
+# What our programs of the network share with the kernel and the network process.
+set(network_call_headers
+    "${CMAKE_CURRENT_SOURCE_DIR}/netcall/netcall.h"
+    "${CMAKE_SOURCE_DIR}/components/include/forever95/net_call.h"
+    "${CMAKE_SOURCE_DIR}/components/include/forever95/net_protocol.h"
+    "${CMAKE_SOURCE_DIR}/components/include/forever95/net_terms.h")
+
 # INIT.EXE, the runtime kernel's first program when a boot holds it (ADR-174).
 # Its BITMAP 1 is the ribbon its boot window shows (ADR-800), drawn from the
 # master at the window's own size on the white behind it.
@@ -25,15 +32,14 @@ forever95_build_program(
     DIRECTORY init
     CONSOLE
     SOURCES init.c calls.c dialog.c farewell.c hive.c keep.c keys.c log.c mount.c network.c
-            progress.c step_time.c supervise.c text.c
+            progress.c step_time.c supervise.c text.c ../netcall/netcall.c ../netcall/settings.c
+            ../wsock32/memory.c
     RESOURCES "${init_resources}"
     RESOURCE_INPUTS "${init_ribbon}"
     IMPORTS kernel32.def advapi32.def
     INCLUDES "${CMAKE_SOURCE_DIR}/components/include"
     HEADERS "${CMAKE_SOURCE_DIR}/components/include/forever95/registry_records.h"
-            "${CMAKE_SOURCE_DIR}/components/include/forever95/net_call.h"
-            "${CMAKE_SOURCE_DIR}/components/include/forever95/net_protocol.h"
-            "${CMAKE_SOURCE_DIR}/components/include/forever95/net_terms.h"
+            ${network_call_headers} "${CMAKE_CURRENT_SOURCE_DIR}/netcall/settings.h"
     OUT_VARIABLE init_program)
 set(FOREVER95_INIT_PROGRAM "${init_program}" PARENT_SCOPE)
 
@@ -116,13 +122,6 @@ forever95_build_program(
     OUT_VARIABLE winspool_library)
 set(FOREVER95_WINSPOOL_LIBRARY "${winspool_library}" PARENT_SCOPE)
 
-# What the DLLs of the network share with the kernel and the network process.
-set(network_call_headers
-    "${CMAKE_CURRENT_SOURCE_DIR}/netcall/netcall.h"
-    "${CMAKE_SOURCE_DIR}/components/include/forever95/net_call.h"
-    "${CMAKE_SOURCE_DIR}/components/include/forever95/net_protocol.h"
-    "${CMAKE_SOURCE_DIR}/components/include/forever95/net_terms.h")
-
 # WSOCK32.DLL, ours, in ring 3: Winsock 1.1 as Windows 95 has it (ADR-673,
 # ADR-704), over the kernel's private call for the network. Carried as a file
 # on C:, never in the kernel's image. It needs only KERNEL32, so both trees
@@ -136,10 +135,10 @@ forever95_build_program(
     ENTRY _DllMain@12
     SOURCES wsock32.c network.c sockets.c transfer.c options.c select.c address.c names.c hosts.c
             answer.c tables.c services.c messages.c requests.c protocols.c stubs.c memory.c
-            ../netcall/netcall.c
-    IMPORTS kernel32.def
+            ../netcall/netcall.c ../netcall/settings.c
+    IMPORTS kernel32.def advapi32.def
     INCLUDES "${CMAKE_SOURCE_DIR}/components/include"
-    HEADERS ${network_call_headers}
+    HEADERS ${network_call_headers} "${CMAKE_CURRENT_SOURCE_DIR}/netcall/settings.h"
     OUT_VARIABLE wsock32_library)
 set(FOREVER95_WSOCK32_LIBRARY "${wsock32_library}" PARENT_SCOPE)
 
