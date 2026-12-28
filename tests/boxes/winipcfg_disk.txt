@@ -1,0 +1,4 @@
+# C: for the tests of WINIPCFG: the steps, and room for what it writes.
+dir WINDOWS
+file STEPS.TXT winipcfg.txt
+file SMALL.TXT winipcfg_small.txt

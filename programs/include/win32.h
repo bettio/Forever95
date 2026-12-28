@@ -919,6 +919,8 @@ __declspec(dllimport) BOOL WINAPI WritePrivateProfileStringA(const char *lpAppNa
                                                              const char *lpFileName);
 __declspec(dllimport) BOOL WINAPI FileTimeToSystemTime(const FILETIME *lpFileTime,
                                                        SYSTEMTIME *lpSystemTime);
+__declspec(dllimport) BOOL WINAPI SystemTimeToFileTime(const SYSTEMTIME *lpSystemTime,
+                                                       FILETIME *lpFileTime);
 __declspec(dllimport) int WINAPI lstrcmpiA(const char *lpString1, const char *lpString2);
 __declspec(dllimport) char *WINAPI lstrcpyA(char *lpString1, const char *lpString2);
 __declspec(dllimport) char *WINAPI lstrcatA(char *lpString1, const char *lpString2);

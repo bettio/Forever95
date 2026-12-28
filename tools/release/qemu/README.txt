@@ -69,7 +69,10 @@ The network
   which:
     tcpip: address 10.0.2.15/24 by DHCP, gateway 10.0.2.2, names from 10.0.2.3
   Programs use it through WSOCK32.DLL, which is Winsock 1.1's, as Windows 95
-  has it. Three of our own are in programs/, to try it with:
+  has it. Four of our own are in programs/, to try it with:
+    ./run-kvm.sh programs/WINIPCFG.EXE
+                               shows the address and who gave it, gives it back
+                               (Release) and asks for one again (Renew)
     ./run-kvm.sh programs/PING.EXE -- -t 10.0.2.2
                                asks this computer, as the machine sees it, for
                                an answer every second, until you close PING's

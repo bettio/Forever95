@@ -723,6 +723,40 @@ forever95_build_program(
     OUT_VARIABLE control_program)
 set(FOREVER95_CONTROL_PROGRAM "${control_program}" PARENT_SCOPE)
 
+# WINIPCFG.EXE, ours (ADR-714): how the PC is on its network, laid out as
+# Windows 95's, and its address given back or asked for again. Carried as a file
+# on C:. Its icon is the network's of my own.
+set(network_made "${CMAKE_CURRENT_BINARY_DIR}/network")
+set(network_icon "${network_made}/network.ico")
+set(network_art "${CMAKE_SOURCE_DIR}/kernel/gfx/icons")
+file(MAKE_DIRECTORY "${network_made}")
+add_custom_command(
+    OUTPUT "${network_icon}"
+    COMMAND Python3::Interpreter "${CMAKE_SOURCE_DIR}/tools/program_art.py" ico
+            "${network_art}/network.txt" "${network_art}/network16.txt" "${network_icon}"
+    DEPENDS "${CMAKE_SOURCE_DIR}/tools/program_art.py" "${CMAKE_SOURCE_DIR}/tools/icon_gen.py"
+            "${network_art}/network.txt" "${network_art}/network16.txt"
+    COMMENT "Drawing the network programs' icon"
+    VERBATIM)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+             "${CMAKE_CURRENT_SOURCE_DIR}/winipcfg/winipcfg.rc")
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/winipcfg/winipcfg.rc" winipcfg_rc_lines)
+forever95_write_if_changed("${network_made}/winipcfg.rc" "1 ICON \"${network_icon}\"\n\n"
+    "${winipcfg_rc_lines}")
+forever95_build_program(
+    NAME WINIPCFG.EXE
+    DIRECTORY winipcfg
+    SOURCES winipcfg.c facts.c ../netcall/netcall.c ../netcall/settings.c ../wsock32/memory.c
+    IMPORTS kernel32.def user32.def advapi32.def wsock32.def
+    INCLUDES "${CMAKE_SOURCE_DIR}/components/include"
+    HEADERS ${network_call_headers} "${CMAKE_CURRENT_SOURCE_DIR}/netcall/settings.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/winipcfg/winipcfg.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/winipcfg/winipcfg_ids.h"
+    RESOURCES "${network_made}/winipcfg.rc"
+    RESOURCE_INPUTS "${network_icon}"
+    OUT_VARIABLE winipcfg_program)
+set(FOREVER95_WINIPCFG_PROGRAM "${winipcfg_program}" PARENT_SCOPE)
+
 # OLE32.DLL, ours, in ring 3 (ADR-251): COM and OLE 2 within one process, as
 # much of them as Paint and MFC 3.0 reach, and the shell's link class
 # installers make shortcuts with (ADR-289); the rest are stubs that say so.

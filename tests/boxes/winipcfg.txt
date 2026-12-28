@@ -1,0 +1,42 @@
+# WINIPCFG on the tests' small network: the small box, the address given back
+# and asked for again, and the large box.
+start WINIPCFG.EXE
+box IP Configuration
+text 122 10.9.0.15
+text 121 52-54-00-95-00-01
+text 123 255.255.255.0
+text 124 10.9.0.1
+text 120 Realtek RTL8139 Adapter
+ready 110
+ready 111
+say the small box
+press 110
+text 122 0.0.0.0
+text 123 0.0.0.0
+text 124 
+gray 110
+gray 112
+ready 111
+press 113
+gray 111
+text 122 10.9.0.15
+ready 111
+ready 110
+press 114
+box IP Configuration
+text 131 10.9.0.1
+press 132
+text 131 10.9.0.2
+press 132
+text 131 10.9.0.1
+text 125 10.9.0.1
+has 130 
+has 126 
+has 127 
+say the large box
+press 1
+gone
+ended
+start WINIPCFG.EXE /batch C:\IP.TXT
+ended
+file C:\IP.TXT

@@ -92,6 +92,7 @@ set(FOREVER95_SCENE_SETUP_SHA256 "a0c43b3701445e76537477b9ecf5d1fe3d38d55e44795c
 set(FOREVER95_SCENE_SETUP_NO_CD_SHA256 "c001347ffd95f53b5b4711fbfe450a073bcda89e4776c2eab6501a4ea13ff501")
 set(FOREVER95_SCENE_SETUP_LICENSE_SHA256 "9b5999798c35e7e16bd47fa2887b5438be487d32d8b63152d34ef0f582f0570d")
 set(FOREVER95_SCENE_SETUP_LICENSE_END_SHA256 "d7faa2c97e6f3567c9ec6fd97dc93ecac89b39f6d0b58679dc89e3a1c3919687")
+set(FOREVER95_SCENE_WINIPCFG_SHA256 "fe9f67b5d58aa144ec5eb9de535974aba71fbef061122d2a23ddf1ef74c45628")
 set(FOREVER95_SCENE_SETUP_COMPONENTS_SHA256 "baf07b3e63f314ac5ac3d859883b19db4cab4b4c215cfcc7f8472ffafd34dd30")
 set(FOREVER95_SCENE_SETUP_CHOICES_SHA256 "5e936b274f1e213d86f136d6503bce164c6b9403977bd8162bd951887ad7946d")
 set(FOREVER95_SCENE_SETUP_DETAILS_SHA256 "3ebf67cb383c17b1c4f6df6da4e19279ffd1ca4d773e98e136367679a4a10589")
@@ -11274,6 +11275,7 @@ if(FOREVER95_GUI)
                   "programs/ANSWER.EXE=${FOREVER95_ANSWER_PROGRAM}"
                   "programs/FETCH.EXE=${FOREVER95_FETCH_PROGRAM}"
                   "programs/PING.EXE=${FOREVER95_PING_PROGRAM}"
+                  "programs/WINIPCFG.EXE=${FOREVER95_WINIPCFG_PROGRAM}"
                   "LICENSE.txt=${FOREVER95_LICENSE}" "NOTICES.txt=${FOREVER95_NOTICES}"
             TEXTS "README.txt=${CMAKE_SOURCE_DIR}/tools/release/qemu/README.txt"
             TARGETS forever95.elf)
@@ -29727,6 +29729,65 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "COMPONENT: tcpip failed"
                 "DLL_STUB:"
                 "GUI_LIVE:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
+        # WINIPCFG.EXE (ADR-714) on the small network, driven from another
+        # process as a person would: tests/boxes/winipcfg.txt has the steps, and
+        # app_box_steps.c what each does. The picture is the small box's.
+        forever95_build_pe_fixture(
+            NAME app_box_steps
+            SOURCE app_box_steps.c
+            DEF kernel32_box_steps.def
+            LIBRARIES user32_box_steps.def
+            PROFILE minimal
+            GUI
+            INCLUDES "${CMAKE_SOURCE_DIR}/programs/include"
+            OUT_VARIABLE box_steps_fixture)
+        forever95_build_disk(
+            NAME winipcfg_steps
+            MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/boxes/winipcfg_disk.txt"
+            FILES "${CMAKE_CURRENT_SOURCE_DIR}/boxes/winipcfg.txt"
+                  "${CMAKE_CURRENT_SOURCE_DIR}/boxes/winipcfg_small.txt"
+            OUT_VARIABLE winipcfg_disk)
+        forever95_add_qemu_test(
+            NAME gui.winipcfg_small
+            KERNEL forever95.elf
+            INIT
+            SHELL "${box_steps_fixture}"
+            SHELL_ARGS "C:\\SMALL.TXT"
+            SYSTEM display_network
+            VGA std
+            LIBRARIES "${FOREVER95_WINIPCFG_PROGRAM}" "${FOREVER95_WSOCK32_LIBRARY}"
+                      "${winipcfg_disk}"
+            NET peer
+            SCREENDUMP "${FOREVER95_SCENE_WINIPCFG_SHA256}"
+            SCREENDUMP_AT "APP_STDOUT: done: say the small box"
+            DONE_MARKER "APP_STDOUT: done: say the small box"
+            LABELS "component;gfx;gui;net;runtime;winsock;win32"
+            TIMEOUT 60
+            EXPECT "APP_STDOUT: done: say the small box"
+            REJECT "APP_STDOUT: FAILED" "DLL_STUB:" "USER_EXCEPTION:" "PANIC:")
+        forever95_add_runtime_test(
+            NAME gui.winipcfg
+            INIT
+            SHELL "${box_steps_fixture}"
+            SHELL_ARGS "C:\\STEPS.TXT"
+            SYSTEM c_drive_network
+            LIBRARIES "${FOREVER95_WINIPCFG_PROGRAM}" "${FOREVER95_WSOCK32_LIBRARY}"
+                      "${winipcfg_disk}"
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+            NET peer
+            LABELS "component;gui;net;runtime;winsock;win32"
+            TIMEOUT 60
+            EXPECT
+                "APP_STDOUT: all steps done"
+                "APP_EXIT: 0"
+            REJECT
+                "APP_STDOUT: FAILED"
+                "the network stack"
+                "DLL_STUB:"
                 "APP: fault"
                 "USER_EXCEPTION:"
                 "PANIC:")

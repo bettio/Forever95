@@ -1,0 +1,8 @@
+# WINIPCFG's small box, for its picture.
+start WINIPCFG.EXE
+box IP Configuration
+text 122 10.9.0.15
+text 124 10.9.0.1
+ready 111
+say the small box
+stay

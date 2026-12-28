@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
 #
 # Forever95's own files, where a system has them on its C: (ADR-604): the
-# ring-3 DLLs, the hosts of DOS and 16-bit programs, the Control Panel, three
-# programs to try a network with, and the system sounds. Every disk and CD that
+# ring-3 DLLs, the hosts of DOS and 16-bit programs, the Control Panel, the
+# programs for the network, and the system sounds. Every disk and CD that
 # Forever95 runs from or is installed from takes them from this one list, so
 # that none lacks what another has.
 
@@ -91,6 +91,7 @@ function(forever95_own_files files_variable)
         "WINDOWS\\PING.EXE=${FOREVER95_PING_PROGRAM}"
         "WINDOWS\\PROTOCOL=${CMAKE_SOURCE_DIR}/programs/wsock32/PROTOCOL"
         "WINDOWS\\SERVICES=${CMAKE_SOURCE_DIR}/programs/wsock32/SERVICES"
+        "WINDOWS\\WINIPCFG.EXE=${FOREVER95_WINIPCFG_PROGRAM}"
         "${system}\\COMCTL32.DLL=${FOREVER95_COMCTL32_LIBRARY}"
         "${system}\\COMDLG32.DLL=${FOREVER95_COMDLG32_LIBRARY}"
         "${system}\\DDRAW.DLL=${FOREVER95_DDRAW_LIBRARY}"

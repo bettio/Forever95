@@ -68,7 +68,7 @@ The network
   The card is an RTL8139, the one kind Forever95 knows. VirtualBox has none of
   that kind, so there the PC is on no network.
   Programs use it through WSOCK32.DLL, which is Winsock 1.1's, as Windows 95
-  has it. Three of our own are in C:\WINDOWS, to try it with from Start > Run:
+  has it. Four of our own are in C:\WINDOWS, to try it with from Start > Run:
     ping -t 10.0.2.2           asks this computer, as the PC sees it, for
                                an answer every second, until you close the
                                window; a name will do as well.
@@ -78,6 +78,8 @@ The network
                                with one of your groups in it
     fetch /w info.cern.ch      asks for that web server's page, shows how it
                                begins and waits for Enter
+    winipcfg                   shows the address and who gave it, gives it back
+                               (Release) and asks for one again (Renew)
     answer                     waits for calls, which only programs in this
                                PC can make: fetch /w 127.0.0.1:2323 is one
 

@@ -1,0 +1,93 @@
+// Copyright 2026 Davide Bettio <davide@uninstall.it>
+//
+// SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+
+// WINIPCFG's two boxes: the small one it opens with, and the large one behind "More Info >>".
+// Their places and sizes were measured in screenshots of the running Windows 95 and turned into
+// dialog units; the numbers are Forever95's own.
+
+100 DIALOG 0, 0, 204, 133
+STYLE 0x80CA00C0
+CAPTION "IP Configuration"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "", -1, "Button", 0x50000007, 1, 89, 201, 42
+    CONTROL "OK", 1, "Button", 0x50010001, 20, 97, 48, 14
+    CONTROL "Relea&se", 110, "Button", 0x50010000, 76, 97, 48, 14
+    CONTROL "Re&new", 111, "Button", 0x50010000, 132, 97, 48, 14
+    CONTROL "Rele&ase All", 112, "Button", 0x50010000, 20, 114, 48, 14
+    CONTROL "Rene&w All", 113, "Button", 0x50010000, 76, 114, 48, 14
+    CONTROL "&More Info >>", 114, "Button", 0x50010000, 132, 114, 48, 14
+    CONTROL "Ethernet Adapter Information", -1, "Button", 0x50000007, 1, 0, 201, 90
+    CONTROL "", 120, "ComboBox", 0x50210003, 80, 18, 120, 60
+    CONTROL "Adapter Address", -1, "Static", 0x50000000, 24, 34, 54, 8
+    CONTROL "", -1, "Static", 0x50001000, 80, 32, 87, 12
+    CONTROL "", 121, "Static", 0x50000081, 81, 34, 85, 8
+    CONTROL "IP Address", -1, "Static", 0x50000000, 41, 47, 37, 8
+    CONTROL "", -1, "Static", 0x50001000, 80, 46, 87, 12
+    CONTROL "", 122, "Static", 0x50000081, 81, 48, 85, 8
+    CONTROL "Subnet Mask", -1, "Static", 0x50000000, 33, 61, 45, 8
+    CONTROL "", -1, "Static", 0x50001000, 80, 60, 87, 12
+    CONTROL "", 123, "Static", 0x50000081, 81, 62, 85, 8
+    CONTROL "Default Gateway", -1, "Static", 0x50000000, 22, 76, 56, 8
+    CONTROL "", -1, "Static", 0x50001000, 80, 74, 87, 12
+    CONTROL "", 124, "Static", 0x50000081, 81, 75, 85, 8
+END
+
+101 DIALOG 0, 0, 240, 262
+STYLE 0x80CA00C0
+CAPTION "IP Configuration"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "", -1, "Button", 0x50000007, 2, 235, 237, 25
+    CONTROL "OK", 1, "Button", 0x50010001, 8, 243, 40, 14
+    CONTROL "Relea&se", 110, "Button", 0x50010000, 54, 243, 40, 14
+    CONTROL "Re&new", 111, "Button", 0x50010000, 100, 243, 40, 14
+    CONTROL "Rele&ase All", 112, "Button", 0x50010000, 144, 243, 43, 14
+    CONTROL "Rene&w All", 113, "Button", 0x50010000, 192, 243, 40, 14
+    CONTROL "Ethernet Adapter Information", -1, "Button", 0x50000007, 2, 88, 237, 148
+    CONTROL "", 120, "ComboBox", 0x50210003, 116, 95, 120, 60
+    CONTROL "Adapter Address", -1, "Static", 0x50000002, 13, 111, 100, 8
+    CONTROL "", -1, "Static", 0x50001000, 116, 109, 88, 12
+    CONTROL "", 121, "Static", 0x50000081, 117, 111, 86, 8
+    CONTROL "IP Address", -1, "Static", 0x50000002, 13, 124, 100, 8
+    CONTROL "", -1, "Static", 0x50001000, 116, 123, 88, 12
+    CONTROL "", 122, "Static", 0x50000081, 117, 125, 86, 8
+    CONTROL "Subnet Mask", -1, "Static", 0x50000002, 13, 138, 100, 8
+    CONTROL "", -1, "Static", 0x50001000, 116, 137, 88, 12
+    CONTROL "", 123, "Static", 0x50000081, 117, 139, 86, 8
+    CONTROL "Default Gateway", -1, "Static", 0x50000002, 13, 152, 100, 8
+    CONTROL "", -1, "Static", 0x50001000, 116, 151, 88, 12
+    CONTROL "", 124, "Static", 0x50000081, 117, 152, 86, 8
+    CONTROL "DHCP Server", -1, "Static", 0x50000002, 13, 166, 100, 8
+    CONTROL "", -1, "Static", 0x50001000, 116, 165, 88, 12
+    CONTROL "", 125, "Static", 0x50000081, 117, 167, 86, 8
+    CONTROL "Primary WINS Server", -1, "Static", 0x50000002, 13, 179, 100, 8
+    CONTROL "", -1, "Static", 0x50001000, 116, 179, 88, 12
+    CONTROL "Secondary WINS Server", -1, "Static", 0x50000002, 13, 194, 100, 8
+    CONTROL "", -1, "Static", 0x50001000, 116, 193, 88, 12
+    CONTROL "Lease Obtained", -1, "Static", 0x50000002, 13, 209, 100, 8
+    CONTROL "", -1, "Static", 0x50001000, 116, 207, 120, 12
+    CONTROL "", 126, "Static", 0x50000081, 118, 209, 117, 8
+    CONTROL "Lease Expires", -1, "Static", 0x50000002, 13, 223, 100, 8
+    CONTROL "", -1, "Static", 0x50001000, 116, 221, 120, 12
+    CONTROL "", 127, "Static", 0x50000081, 118, 223, 117, 8
+    CONTROL "Host Information", -1, "Button", 0x50000007, 2, 0, 237, 88
+    CONTROL "Host Name", -1, "Static", 0x50000002, 13, 9, 100, 8
+    CONTROL "", -1, "Static", 0x50001000, 116, 7, 120, 12
+    CONTROL "", 130, "Static", 0x50000081, 117, 8, 118, 8
+    CONTROL "DNS Servers", -1, "Static", 0x50000002, 13, 23, 100, 8
+    CONTROL "", -1, "Static", 0x50001000, 116, 21, 88, 12
+    CONTROL "", 131, "Static", 0x50000081, 117, 23, 86, 8
+    CONTROL "...", 132, "Button", 0x40010000, 208, 21, 12, 12
+    CONTROL "Node Type", -1, "Static", 0x50000002, 13, 37, 100, 8
+    CONTROL "", -1, "Static", 0x50001000, 116, 35, 88, 12
+    CONTROL "NetBIOS Scope Id", -1, "Static", 0x50000002, 13, 51, 100, 8
+    CONTROL "", -1, "Static", 0x50001000, 116, 49, 120, 12
+    CONTROL "IP Routing Enabled", -1, "Static", 0x50000002, 13, 63, 100, 8
+    CONTROL "", -1, "Static", 0x50001000, 116, 63, 10, 10
+    CONTROL "WINS Proxy Enabled", -1, "Static", 0x50000002, 141, 63, 80, 8
+    CONTROL "", -1, "Static", 0x50001000, 225, 63, 10, 10
+    CONTROL "NetBIOS Resolution Uses DNS", -1, "Static", 0x50000002, 13, 75, 100, 8
+    CONTROL "", -1, "Static", 0x50001000, 116, 75, 10, 10
+END

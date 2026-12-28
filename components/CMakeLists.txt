@@ -742,6 +742,12 @@ if(FOREVER95_GUI)
         SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive.system"
                "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system"
         COMPONENTS "${ramdisk}" "${fat}" "${display}")
+    # The same with the network, for pictures of the programs about it (ADR-714).
+    forever95_build_system(
+        NAME display_network
+        SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive.system"
+               "${CMAKE_CURRENT_SOURCE_DIR}/system/display.system" ${network_system}
+        COMPONENTS "${ramdisk}" "${fat}" "${display}" ${network})
     forever95_build_system(
         NAME hand_ide
         SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_drive_ide.system"

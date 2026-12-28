@@ -88,6 +88,8 @@ The network
                                sysctl net.ipv4.ping_group_range shows a range
                                with one of your groups in it
   And our own:
+    winipcfg                   shows the address and who gave it, gives it back
+                               (Release) and asks for one again (Renew)
     fetch /w info.cern.ch      asks for that web server's page, shows how it
                                begins and waits for Enter
     answer                     waits for calls, which only programs in this

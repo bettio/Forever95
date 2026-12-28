@@ -1,0 +1,25 @@
+LIBRARY USER32.dll
+EXPORTS
+DialogBoxParamA@20
+EnableWindow@8
+EndDialog@8
+GetDlgItem@8
+GetFocus@0
+GetForegroundWindow@0
+GetSystemMetrics@4
+GetWindowRect@8
+GetWindowTextA@12
+IsWindowEnabled@4
+KillTimer@8
+LoadCursorA@8
+LoadIconA@8
+MessageBoxA@16
+SendMessageA@16
+SetCursor@4
+SetFocus@4
+SetTimer@16
+SetWindowLongA@12
+SetWindowPos@28
+SetWindowTextA@8
+ShowWindow@8
+wsprintfA
