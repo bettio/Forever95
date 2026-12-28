@@ -1,0 +1,16 @@
+# One page of the Network applet, for its picture. The button pressed last has
+# the focus, where no text cursor blinks.
+start CONTROL.EXE NETCPL.CPL,,1
+box TCP/IP Properties
+type 2011 10
+type 2012 9
+type 2013 0
+type 2014 1
+ready 202
+press 202
+rows 203 10.9.0.1
+choose 203 0
+ready 204
+settle
+say the page
+stay

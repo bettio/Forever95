@@ -1,0 +1,63 @@
+// Copyright 2026 Davide Bettio <davide@uninstall.it>
+//
+// SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+
+// The three pages of Network in the Control Panel: the PC's address, its gateways, and its names.
+// Their places and sizes were measured in screenshots of the running Windows 95 and turned into
+// dialog units; the numbers and the sentences are Forever95's own.
+
+100 DIALOG 0, 0, 220, 180
+STYLE 0x40C800C4
+CAPTION "IP Address"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "Type in an address only if the network gives none, or if this PC is to keep the same one. Most networks give a PC its address when it starts. What you type in is used as soon as you press OK, with no restart.", -1, "Static", 0x50000000, 10, 8, 200, 40
+    CONTROL "", -1, "Button", 0x50000007, 10, 79, 200, 72
+    CONTROL "&Obtain an IP address automatically", 101, "Button", 0x50030009, 15, 63, 125, 10
+    CONTROL "&Specify an IP address:", 102, "Button", 0x50000009, 15, 79, 83, 10
+    CONTROL "&IP Address:", 103, "Static", 0x50020000, 30, 100, 50, 8
+    CONTROL "", 104, "F95Address", 0x50010000, 85, 99, 90, 13
+    CONTROL "S&ubnet Mask:", 105, "Static", 0x50000000, 30, 123, 50, 8
+    CONTROL "", 106, "F95Address", 0x50010000, 85, 121, 90, 13
+END
+
+200 DIALOG 0, 0, 220, 180
+STYLE 0x40C800C4
+CAPTION "Gateway"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "The gateway is the way to other networks, such as the Internet. The first in the list is the one in use; with an address the network gives, none has to be typed in.", -1, "Static", 0x50000000, 10, 8, 200, 40
+    CONTROL "&New gateway:", -1, "Static", 0x50000000, 16, 63, 90, 8
+    CONTROL "", 201, "F95Address", 0x50010000, 16, 74, 90, 13
+    CONTROL "&Add", 202, "Button", 0x50010000, 116, 74, 50, 14
+    CONTROL "&Installed gateways:", -1, "Button", 0x50000007, 10, 99, 200, 70
+    CONTROL "", 203, "ListBox", 0x50A10101, 20, 114, 87, 45
+    CONTROL "&Remove", 204, "Button", 0x50010000, 116, 114, 50, 14
+END
+
+300 DIALOG 0, 0, 220, 180
+STYLE 0x40C800C4
+CAPTION "DNS Configuration"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "", -1, "Button", 0x50000007, 7, 24, 205, 116
+    CONTROL "D&isable DNS", 301, "Button", 0x50030009, 15, 8, 55, 10
+    CONTROL "&Enable DNS", 302, "Button", 0x50000009, 15, 24, 52, 10
+    CONTROL "&Host:", 303, "Static", 0x50020000, 15, 45, 20, 8
+    CONTROL "", 304, "Edit", 0x50810080, 35, 43, 60, 14
+    CONTROL "D&omain:", 305, "Static", 0x50000000, 114, 45, 30, 8
+    CONTROL "", 306, "Edit", 0x50810080, 144, 43, 60, 14
+    CONTROL "DNS Server Search Order", 307, "Static", 0x50000000, 15, 67, 84, 8
+    CONTROL "", -1, "Static", 0x50000004, 100, 71, 104, 1
+    CONTROL "", 308, "F95Address", 0x50010000, 25, 80, 90, 14
+    CONTROL "&Add", 309, "Button", 0x50010000, 130, 80, 50, 14
+    CONTROL "", 310, "ListBox", 0x50A10101, 25, 98, 90, 35
+    CONTROL "&Remove", 311, "Button", 0x50010000, 130, 98, 50, 14
+    CONTROL "Without DNS of its own, this PC asks the name servers that the network gives with the address.", -1, "Static", 0x50000000, 7, 147, 205, 16
+END
+
+STRINGTABLE
+BEGIN
+    1, "Network"
+    2, "Sets how this PC gets its address on the network."
+END

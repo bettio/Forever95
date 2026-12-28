@@ -1,0 +1,4 @@
+# C: for the tests of the Network applet: the steps of two starts.
+dir WINDOWS
+file STEPS.TXT network.txt
+file SECOND.TXT network_second.txt

@@ -294,6 +294,19 @@ def check_socket(folder):
     expect("which ends the others too", peer.over.is_set())
     os.unlink(path)
 
+    # A test that starts its machine again: each QEMU is answered in its turn.
+    peer = net_peer.Peer(path)
+    for start in ("the first start", "the second"):
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as qemu:
+            qemu.settimeout(5)
+            qemu.connect(path)
+            qemu.sendall(on_the_wire(frame(2)))
+            expected = b"".join(map(on_the_wire, answers(frame(2))))
+            with qemu.makefile("rb") as reader:
+                expect(start + " is answered", reader.read(len(expected)) == expected)
+    expect("and both are counted", peer.close().startswith("NET: the peer took 2 frames"))
+    os.unlink(path)
+
     peer = net_peer.Peer(path)
     expect("a QEMU that never came", peer.close() == "NET: the peer took 0 frames and sent 0")
     expect("does not hold the peer", not peer.thread.is_alive())

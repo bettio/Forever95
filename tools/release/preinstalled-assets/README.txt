@@ -94,6 +94,8 @@ The network
                                begins and waits for Enter
     answer                     waits for calls, which only programs in this
                                machine can make: fetch /w 127.0.0.1:2323 is one
+  Where a network gives no address, one is typed in under Network in the
+  Control Panel (Start > Settings). It is used at once, and kept.
 
 Options, for both scripts
   --d FILE    your own disk as D:

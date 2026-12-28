@@ -4,5 +4,6 @@ box IP Configuration
 text 122 10.9.0.15
 text 124 10.9.0.1
 ready 111
+settle
 say the small box
 stay

@@ -1,0 +1,6 @@
+# One page of the Network applet, for its picture.
+start CONTROL.EXE NETCPL.CPL,,2
+box TCP/IP Properties
+settle
+say the page
+stay

@@ -82,6 +82,8 @@ The network
                                (Release) and asks for one again (Renew)
     answer                     waits for calls, which only programs in this
                                PC can make: fetch /w 127.0.0.1:2323 is one
+  Where a network gives no address, one is typed in under Network in the
+  Control Panel (Start > Settings). It is used at once, and kept.
 
 Options, for both scripts
   --cd FILE   another CD in the second CD-ROM drive, E: (the live CD is D:)

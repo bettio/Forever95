@@ -315,7 +315,7 @@ def read_frame(reader):
 
 
 class Peer:
-    """Answers one QEMU's frames, on a thread of its own, until QEMU ends."""
+    """Answers QEMU's frames, on a thread of its own: one QEMU's until it ends, then the next's."""
 
     def __init__(self, path, busy=False, honest=False):
         self.network = Network(honest)
@@ -335,9 +335,9 @@ class Peer:
             connection.sendall(LENGTH.pack(len(frame)) + frame)
             self.sent += 1
 
-    def others_talk(self, connection):
+    def others_talk(self, connection, over):
         try:
-            while not self.over.wait(QUIET_SECONDS):
+            while not over.wait(QUIET_SECONDS):
                 self.send(connection, others_question())
         except OSError:
             # QEMU ended.
@@ -345,20 +345,29 @@ class Peer:
 
     def serve(self):
         try:
-            connection, _ = self.listener.accept()
+            while True:
+                connection, _ = self.listener.accept()
+                self.serve_one(connection)
+        except OSError:
+            # Closed: no other QEMU comes, or none ever did.
+            self.over.set()
+
+    def serve_one(self, connection):
+        over = threading.Event()
+        try:
             with connection, connection.makefile("rb") as reader:
                 if self.busy:
-                    threading.Thread(target=self.others_talk, args=(connection,),
+                    threading.Thread(target=self.others_talk, args=(connection, over),
                                      daemon=True).start()
                 while (frame := read_frame(reader)) is not None:
                     self.taken += 1
                     for answer in answers(frame, self.network):
                         self.send(connection, answer)
         except OSError:
-            # QEMU ended with a frame under way, or never came.
+            # QEMU ended with a frame under way.
             pass
         finally:
-            self.over.set()
+            over.set()
 
     def close(self):
         """Wait for the last frames, and say how many there were."""

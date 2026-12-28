@@ -719,6 +719,11 @@ forever95_build_system(
     NAME c_ide
     SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_ide.system"
     COMPONENTS "${ata}" "${fat}")
+# The same with the network, for settings of it that are still there at the next start (ADR-714).
+forever95_build_system(
+    NAME c_ide_network
+    SYSTEM "${CMAKE_CURRENT_SOURCE_DIR}/system/c_ide.system" ${network_system}
+    COMPONENTS "${ata}" "${fat}" ${network})
 # Drive C: on the IDE disk, or on the RAM disk when the machine has none
 # (ADR-194): the hand images'.
 forever95_build_system(

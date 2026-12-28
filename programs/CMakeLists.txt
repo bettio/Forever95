@@ -757,6 +757,32 @@ forever95_build_program(
     OUT_VARIABLE winipcfg_program)
 set(FOREVER95_WINIPCFG_PROGRAM "${winipcfg_program}" PARENT_SCOPE)
 
+# NETCPL.CPL, ours (ADR-714): the Control Panel's Network applet, TCP/IP's own
+# pages, over our COMCTL32 or Windows 95's, where an address, gateways and name
+# servers are typed in.
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+             "${CMAKE_CURRENT_SOURCE_DIR}/netcpl/netcpl.rc")
+file(READ "${CMAKE_CURRENT_SOURCE_DIR}/netcpl/netcpl.rc" netcpl_rc_lines)
+forever95_write_if_changed("${network_made}/netcpl.rc" "1 ICON \"${network_icon}\"\n\n"
+    "${netcpl_rc_lines}")
+forever95_build_program(
+    NAME NETCPL.CPL
+    DIRECTORY netcpl
+    LIBRARY
+    EXPORTS netcpl.def
+    IMAGE_BASE 0x7FD20000
+    ENTRY _DllMain@12
+    SOURCES netcpl.c pages.c address_field.c ../netcall/netcall.c ../netcall/settings.c
+            ../wsock32/memory.c
+    IMPORTS kernel32.def user32.def gdi32.def advapi32.def comctl32.def
+    INCLUDES "${CMAKE_SOURCE_DIR}/components/include"
+    HEADERS ${network_call_headers} "${CMAKE_CURRENT_SOURCE_DIR}/netcall/settings.h"
+            "${CMAKE_CURRENT_SOURCE_DIR}/netcpl/netcpl.h"
+    RESOURCES "${network_made}/netcpl.rc"
+    RESOURCE_INPUTS "${network_icon}"
+    OUT_VARIABLE netcpl_applet)
+set(FOREVER95_NETCPL_APPLET "${netcpl_applet}" PARENT_SCOPE)
+
 # OLE32.DLL, ours, in ring 3 (ADR-251): COM and OLE 2 within one process, as
 # much of them as Paint and MFC 3.0 reach, and the shell's link class
 # installers make shortcuts with (ADR-289); the rest are stubs that say so.

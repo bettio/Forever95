@@ -93,6 +93,9 @@ set(FOREVER95_SCENE_SETUP_NO_CD_SHA256 "c001347ffd95f53b5b4711fbfe450a073bcda89e
 set(FOREVER95_SCENE_SETUP_LICENSE_SHA256 "9b5999798c35e7e16bd47fa2887b5438be487d32d8b63152d34ef0f582f0570d")
 set(FOREVER95_SCENE_SETUP_LICENSE_END_SHA256 "d7faa2c97e6f3567c9ec6fd97dc93ecac89b39f6d0b58679dc89e3a1c3919687")
 set(FOREVER95_SCENE_WINIPCFG_SHA256 "fe9f67b5d58aa144ec5eb9de535974aba71fbef061122d2a23ddf1ef74c45628")
+set(FOREVER95_SCENE_NETWORK_ADDRESS_SHA256 "02766707fa3f1c97589cf93c5d3bab0de50cb324f0c44e3f8957c65f52ab4327")
+set(FOREVER95_SCENE_NETWORK_GATEWAY_SHA256 "25341d763ad468c1aa4ac517603139c724d393d9a75203d5d36a36c8e6a23ae4")
+set(FOREVER95_SCENE_NETWORK_NAMES_SHA256 "b1cfb7913e26179e03a06f6127f36bd925710247df191e8e0de01720305ee958")
 set(FOREVER95_SCENE_SETUP_COMPONENTS_SHA256 "baf07b3e63f314ac5ac3d859883b19db4cab4b4c215cfcc7f8472ffafd34dd30")
 set(FOREVER95_SCENE_SETUP_CHOICES_SHA256 "5e936b274f1e213d86f136d6503bce164c6b9403977bd8162bd951887ad7946d")
 set(FOREVER95_SCENE_SETUP_DETAILS_SHA256 "3ebf67cb383c17b1c4f6df6da4e19279ffd1ca4d773e98e136367679a4a10589")
@@ -29791,6 +29794,80 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 "APP: fault"
                 "USER_EXCEPTION:"
                 "PANIC:")
+
+        # The Control Panel's Network applet (ADR-714), driven the same way over
+        # two starts of one disk: an address, a gateway and a name server typed
+        # in are used at once, and at the next start; then they are taken out,
+        # and the network lends the address again.
+        forever95_build_disk(
+            NAME network_steps
+            IDE
+            MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/boxes/network_disk.txt"
+            FILES "${CMAKE_CURRENT_SOURCE_DIR}/boxes/network.txt"
+                  "${CMAKE_CURRENT_SOURCE_DIR}/boxes/network_second.txt"
+            OUT_VARIABLE network_steps_disk)
+        forever95_add_runtime_test(
+            NAME gui.network_applet
+            INIT
+            SHELL "${box_steps_fixture}"
+            SHELL_ARGS "C:\\STEPS.TXT"
+            SYSTEM c_ide_network
+            DRIVE network_steps
+            LIBRARIES "${FOREVER95_CONTROL_PROGRAM}" "${FOREVER95_NETCPL_APPLET}"
+                      "${FOREVER95_COMCTL32_LIBRARY}" "${FOREVER95_WINIPCFG_PROGRAM}"
+                      "${FOREVER95_WSOCK32_LIBRARY}"
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/init/shut_down.txt"
+            NET peer
+            BOOTS 2
+            LABELS "component;gui;net;runtime;winsock;win32"
+            TIMEOUT 60
+            BOOT_EXPECT
+                "1:COMPONENT_OUT: tcpip: address 10.9.0.80/24, gateway 10.9.0.1, names from 10.9.0.2"
+                "1:APP_STDOUT: all steps done"
+                "2:COMPONENT_OUT: tcpip: address 10.9.0.80/24, gateway 10.9.0.1, names from 10.9.0.2"
+                "2:COMPONENT_OUT: tcpip: address 10.9.0.15/24 by DHCP, gateway 10.9.0.1, names from 10.9.0.1"
+                "2:APP_STDOUT: all steps done"
+            REJECT
+                "APP_STDOUT: FAILED"
+                "INIT: the network does not take"
+                "the network stack"
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
+        # Its three pages, each opened by its number as CONTROL.EXE takes it:
+        # the address with one typed in, the gateways, and the name servers.
+        set(network_page0 "${FOREVER95_SCENE_NETWORK_ADDRESS_SHA256}")
+        set(network_page1 "${FOREVER95_SCENE_NETWORK_GATEWAY_SHA256}")
+        set(network_page2 "${FOREVER95_SCENE_NETWORK_NAMES_SHA256}")
+        forever95_build_disk(
+            NAME network_pages
+            MANIFEST "${CMAKE_CURRENT_SOURCE_DIR}/boxes/network_pages.txt"
+            FILES "${CMAKE_CURRENT_SOURCE_DIR}/boxes/network_page0.txt"
+                  "${CMAKE_CURRENT_SOURCE_DIR}/boxes/network_page1.txt"
+                  "${CMAKE_CURRENT_SOURCE_DIR}/boxes/network_page2.txt"
+            OUT_VARIABLE network_pages_disk)
+        foreach(page IN ITEMS 0 1 2)
+            forever95_add_qemu_test(
+                NAME gui.network_page${page}
+                KERNEL forever95.elf
+                INIT
+                SHELL "${box_steps_fixture}"
+                SHELL_ARGS "C:\\PAGE${page}.TXT"
+                SYSTEM display_network
+                VGA std
+                LIBRARIES "${FOREVER95_CONTROL_PROGRAM}" "${FOREVER95_NETCPL_APPLET}"
+                          "${FOREVER95_COMCTL32_LIBRARY}" "${network_pages_disk}"
+                NET peer
+                SCREENDUMP "${network_page${page}}"
+                SCREENDUMP_AT "APP_STDOUT: done: say the page"
+                DONE_MARKER "APP_STDOUT: done: say the page"
+                LABELS "component;gfx;gui;net;runtime;win32"
+                TIMEOUT 60
+                EXPECT "APP_STDOUT: done: say the page"
+                REJECT "APP_STDOUT: FAILED" "DLL_STUB:" "USER_EXCEPTION:" "PANIC:")
+        endforeach()
     endif()
 
     # A machine with no network process says so.

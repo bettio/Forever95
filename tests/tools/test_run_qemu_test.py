@@ -823,12 +823,6 @@ def main():
            ends_after(2, "tap ctrl c\n", "Input handler not found for event type key"))
     refusal = subprocess.run(
         [sys.executable, os.path.join(tools, "run_qemu_test.py"), "--kernel", "k", "--log",
-         os.path.join(work, "refused.log"), "--net", "peer", "--boots", "2"],
-        capture_output=True, text=True)
-    expect("a network's peer has one boot to answer",
-           refusal.returncode == 2 and "--net peer answers one boot" in refusal.stderr)
-    refusal = subprocess.run(
-        [sys.executable, os.path.join(tools, "run_qemu_test.py"), "--kernel", "k", "--log",
          os.path.join(work, "refused.log"), "--disk-put", "SETUP=F95SETUP"],
         capture_output=True, text=True)
     expect("--disk-put refuses a run with no disk",

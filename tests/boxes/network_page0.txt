@@ -1,0 +1,13 @@
+# One page of the Network applet, for its picture.
+start CONTROL.EXE NETCPL.CPL,,0
+box TCP/IP Properties
+press 102
+ready 1041
+type 1041 10
+type 1042 9
+type 1043 0
+type 1044 80
+text 1061 255
+settle
+say the page
+stay

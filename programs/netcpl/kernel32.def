@@ -1,0 +1,7 @@
+LIBRARY KERNEL32.dll
+EXPORTS
+CloseHandle@4
+OpenEventA@12
+SetEvent@4
+WaitForSingleObject@8
+lstrlenA@4

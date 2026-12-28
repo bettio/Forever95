@@ -105,6 +105,8 @@ The network
                                PC can make: fetch /w 127.0.0.1:2323 is one
   From a Windows 95 CD Setup also takes Telnet, FTP and Tracert: they are in the
   System tools of its page for Windows' programs, and start from Start > Run.
+  Where a network gives no address, one is typed in under Network in the
+  Control Panel (Start > Settings). It is used at once, and kept.
 
 Options, for both scripts
   --freedos   the PC that has FreeDOS already

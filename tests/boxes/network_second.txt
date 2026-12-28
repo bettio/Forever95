@@ -1,0 +1,40 @@
+# The next start of the same PC: what was typed in is still there and in use.
+# Then the network lends the address again.
+start WINIPCFG.EXE
+box IP Configuration
+text 122 10.9.0.80
+gray 110
+press 1
+ended
+start CONTROL.EXE NETCPL.CPL
+box TCP/IP Properties
+ready 1041
+text 1041 10
+text 1044 80
+text 1063 255
+page 1
+rows 203 10.9.0.1
+page 2
+text 304 Typed
+text 306 typed.example
+rows 310 10.9.0.2
+choose 310 0
+ready 311
+press 311
+press 301
+gray 304
+page 1
+choose 203 0
+ready 204
+press 204
+page 0
+press 101
+gray 1041
+press 1
+ended
+start WINIPCFG.EXE
+box IP Configuration
+text 122 10.9.0.15
+ready 110
+press 1
+ended

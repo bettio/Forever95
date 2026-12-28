@@ -105,6 +105,7 @@ function(forever95_own_files files_variable)
         "${system}\\IMM32.DLL=${FOREVER95_IMM32_LIBRARY}"
         "${system}\\MMTASK.EXE=${FOREVER95_MMTASK_PROGRAM}"
         "${system}\\MSVFW32.DLL=${FOREVER95_MSVFW32_LIBRARY}"
+        "${system}\\NETCPL.CPL=${FOREVER95_NETCPL_APPLET}"
         "${system}\\OLE32.DLL=${FOREVER95_OLE32_LIBRARY}"
         "${system}\\OLEAUT32.DLL=${FOREVER95_OLEAUT32_LIBRARY}"
         "${system}\\OLEDLG.DLL=${FOREVER95_OLEDLG_LIBRARY}"

@@ -1,0 +1,5 @@
+# C: for the pictures of the Network applet's pages.
+dir WINDOWS
+file PAGE0.TXT network_page0.txt
+file PAGE1.TXT network_page1.txt
+file PAGE2.TXT network_page2.txt

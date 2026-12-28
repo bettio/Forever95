@@ -1091,8 +1091,6 @@ def main():
         parser.error("--screendump needs --golden")
     if args.screendump_at and not args.screendump:
         parser.error("--screendump-at needs --screendump")
-    if args.net in NET_PEERS and args.boots > 1:
-        parser.error(f"--net {args.net} answers one boot")
 
     # A boot that names its own end, as one whose guest never stops by itself, is a series too.
     args.series = args.boots > 1 or bool(args.expect_boot or args.boot_input or args.boot_done)
@@ -1178,7 +1176,7 @@ def main():
         socket_dir = tempfile.mkdtemp(prefix="f95-qmp-")
     if needs_qmp:
         args.qmp_socket = os.path.join(socket_dir, "qmp.sock")
-    # The peer listens before QEMU starts, which connects to it once.
+    # The peer listens before QEMU starts, which connects to it once a boot.
     peer = None
     if args.net in NET_PEERS:
         args.net_socket = os.path.join(socket_dir, "net.sock")

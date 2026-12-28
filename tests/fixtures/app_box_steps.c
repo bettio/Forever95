@@ -13,21 +13,26 @@
  * a step a line, and what comes of each is written.
  *
  *   start COMMAND LINE   a program
- *   box TITLE            go on with the window of that title, once it is there
+ *   box TITLE            go on with another window, of that title, once it is there
+ *   back TITLE           go on with one that was there before
+ *   shut                 close it
  *   page NUMBER          show a property sheet's page
  *   text ID WORDS        wait until a control has these words
  *   has ID WORDS         say what it has, whether that begins with them or not
  *   type ID WORDS        put them there
  *   choose ID NUMBER     select a list's row
+ *   rows ID WORDS        wait until a list has one row, with these words
  *   press ID             click it
  *   gray ID, ready ID    wait until it is grayed, or is not
  *   file PATH            write what a file has
  *   say WORDS
+ *   settle               let the program draw what has changed
  *   stay                 for whoever takes a picture then
  *   gone                 wait until the box is no more
  *   ended                wait until the program has ended
+ *   then PATH            the next start has that file's steps in place of these
  *
- * A step that does not come true in twenty seconds is said to have failed, and
+ * A step that does not come true in fifteen seconds is said to have failed, and
  * is the last.
  */
 
@@ -38,16 +43,21 @@
 #define ROOM 4096U
 #define TITLE_SIZE 128
 #define TEXT_SIZE 400
-#define PATIENCE 200
+#define PATIENCE 150
 #define LOOK_EVERY 100UL
+#define SETTLED 300UL
 #define PSM_SETCURSEL (0x0400U + 101U)
 #define WM_GETTEXT 0x000DU
 
 __declspec(dllimport) HWND WINAPI FindWindowExA(HWND hWndParent, HWND hWndChildAfter,
                                                 const char *lpszClass, const char *lpszWindow);
 
+__declspec(dllimport) BOOL WINAPI CopyFileA(const char *lpExistingFileName,
+                                            const char *lpNewFileName, BOOL bFailIfExists);
+
 static HWND box;
 static HANDLE program;
+static const char *steps_path;
 
 static void say(const char *text)
 {
@@ -67,26 +77,23 @@ static void say_line(const char *step, const char *words)
     say(line);
 }
 
-/* A visible control, however deep: a sheet's pages are windows of their own. */
+/* A visible control: the box's own before those of the pages in it, which may have the same number. */
 static HWND find_below(HWND window, LONG id)
 {
+    HWND found = 0;
+
     for (HWND child = GetWindow(window, GW_CHILD); child != 0;
          child = GetWindow(child, GW_HWNDNEXT)) {
-        HWND found;
-
-        if (!IsWindowVisible(child)) {
-            continue;
-        }
-        if (GetWindowLongA(child, GWL_ID) == id) {
+        if (IsWindowVisible(child) && GetWindowLongA(child, GWL_ID) == id) {
             return child;
         }
-        found = find_below(child, id);
-        if (found != 0) {
-            return found;
-        }
+    }
+    for (HWND child = GetWindow(window, GW_CHILD); child != 0 && found == 0;
+         child = GetWindow(child, GW_HWNDNEXT)) {
+        found = IsWindowVisible(child) ? find_below(child, id) : 0;
     }
 
-    return 0;
+    return found;
 }
 
 static LONG read_id(const char **at)
@@ -134,9 +141,8 @@ static BOOL start(char *command_line)
     return TRUE;
 }
 
-static BOOL find_box(const char *title)
+static BOOL find_box(const char *title, HWND before)
 {
-    HWND before = box;
 
     box = 0;
     do {
@@ -181,12 +187,25 @@ static BOOL step(char *line)
         return start(line + 6);
     }
     if (starts_with(line, "box ")) {
-        return find_box(line + 4);
+        return find_box(line + 4, box);
+    }
+    if (starts_with(line, "back ")) {
+        return find_box(line + 5, 0);
+    }
+    if (starts_with(line, "shut")) {
+        return PostMessageA(box, WM_CLOSE, 0, 0);
+    }
+    if (starts_with(line, "then ")) {
+        return CopyFileA(line + 5, steps_path, FALSE);
     }
     if (starts_with(line, "file ")) {
         return show_file(line + 5);
     }
     if (starts_with(line, "say ")) {
+        return TRUE;
+    }
+    if (starts_with(line, "settle")) {
+        Sleep(SETTLED);
         return TRUE;
     }
     if (starts_with(line, "stay")) {
@@ -228,6 +247,10 @@ static BOOL step(char *line)
         SendMessageA(control, WM_SETTEXT, 0, (LPARAM) at);
         return TRUE;
     }
+    if (starts_with(line, "rows ")) {
+        SendMessageA(control, LB_GETTEXT, 0, (LPARAM) text);
+        return SendMessageA(control, LB_GETCOUNT, 0, 0) == 1 && lstrcmpA(text, at) == 0;
+    }
     if (starts_with(line, "choose ")) {
         SendMessageA(control, LB_SETCURSEL, (WPARAM) read_id(&at), 0);
         PostMessageA(GetParent(control), WM_COMMAND, MAKELONG(id, LBN_SELCHANGE),
@@ -268,6 +291,7 @@ static DWORD read_steps(char *steps)
     while (*path == ' ') {
         path++;
     }
+    steps_path = path;
     file = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, 0, OPEN_EXISTING, 0, 0);
     if (file != INVALID_HANDLE_VALUE) {
         ReadFile(file, steps, ROOM - 1U, &length, 0);

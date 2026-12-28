@@ -1,0 +1,65 @@
+# The Network applet on the tests' small network. The first start types in an
+# address, a gateway and a name server, each used at once; what is wrong is
+# refused with words. The second start, of the same disk, still has them, and
+# has the network lend the address again.
+start CONTROL.EXE NETCPL.CPL
+box TCP/IP Properties
+gray 1041
+press 102
+ready 1041
+type 1041 10
+type 1042 9
+press 1
+box Network
+shut
+back TCP/IP Properties
+type 1043 0
+type 1044 80
+text 1061 255
+text 1062 0
+type 1061 255
+type 1062 255
+type 1063 255
+type 1064 0
+page 1
+gray 202
+type 2011 10
+type 2012 9
+type 2013 0
+type 2014 1
+ready 202
+press 202
+rows 203 10.9.0.1
+gray 204
+page 2
+gray 304
+press 302
+ready 304
+type 304 Typed
+type 306 typed.example
+type 3081 10
+type 3082 9
+type 3083 0
+type 3084 2
+press 309
+rows 310 10.9.0.2
+page 0
+text 1044 80
+say the first page
+press 1
+gone
+ended
+start WINIPCFG.EXE
+box IP Configuration
+text 122 10.9.0.80
+text 124 10.9.0.1
+gray 110
+gray 111
+press 114
+box IP Configuration
+text 130 typed.typed.example
+text 131 10.9.0.2
+text 126 
+press 1
+ended
+then C:\SECOND.TXT
