@@ -29,7 +29,7 @@ const SetupComponentGroup setup_component_groups[] = {
     [SetupDosCommands] = {"PROMPT", "MS-DOS commands", "For MS-DOS programs and batch files.",
                           "Click the check box of each program you want."},
     [SetupSystemTools] = {"EXTRA", "System tools",
-                          "Registry Editor, Task List, and files programs need.",
+                          "Registry Editor, network programs, and files programs need.",
                           "Click the check box of each program you want."},
 };
 
@@ -102,6 +102,12 @@ static const SetupFile sort_files[] = {{"sort.exe", COMMAND, 0, 25882}};
 /* Windows 95 gives the Registry Editor and the Task List no shortcut of their own. */
 static const SetupFile registry_files[] = {{"regedit.exe", WINDOWS, 0, 105984}};
 static const SetupFile task_list_files[] = {{"taskman.exe", WINDOWS, 0, 28672}};
+/* What Forever95 has none of its own for; its PING is there already. */
+static const SetupFile telnet_files[] = {{"telnet.exe", WINDOWS, 0, 66672}};
+/* The C library that Windows 95's programs for the prompt are built on. */
+#define PROMPT_LIBRARY {"crtdll.dll", SYSTEM, 0, 161280}
+static const SetupFile ftp_files[] = {{"ftp.exe", WINDOWS, 0, 37520}, PROMPT_LIBRARY};
+static const SetupFile tracert_files[] = {{"tracert.exe", WINDOWS, 0, 9056}, PROMPT_LIBRARY};
 static const SetupFile controls_files[] = {{"comctl32.dll", SYSTEM, 0, 379152}};
 /* Both call COMCTL32 by numbers that only Windows 95's own has. */
 #define CONTROLS "Common controls"
@@ -267,6 +273,23 @@ const SetupComponent setup_components[] = {
      .group = SetupSystemTools,
      FILES(task_list_files),
      .needs = CONTROLS},
+    {.key = "NETWORK",
+     .title = "Telnet",
+     .about = "Works on another computer, at its own prompt. To start it, type telnet in Run on the "
+              "Start menu.",
+     .group = SetupSystemTools,
+     FILES(telnet_files)},
+    {.key = "NETWORK",
+     .title = "FTP",
+     .about = "Copies files from and to other computers. To start it, type ftp in Run on the Start "
+              "menu.",
+     .group = SetupSystemTools,
+     FILES(ftp_files)},
+    {.key = "NETWORK",
+     .title = "Tracert",
+     .about = "Shows the way to another computer: type tracert and its name at the MS-DOS prompt.",
+     .group = SetupSystemTools,
+     FILES(tracert_files)},
     {.key = "CONTROLS",
      .title = CONTROLS,
      .about = "Windows 95's own lists, bars and tabs, in place of Forever95's.",

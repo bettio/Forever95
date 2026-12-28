@@ -19,6 +19,8 @@
 #define CARDS_BYTES 148528U
 #define GAMES_BYTES (CARDS_BYTES + 224128U)
 #define SHARED_BYTES (173536U + 91648U + 280576U)
+/* The two of them, the controls, the three network programs and what two of those share. */
+#define TOOLS_BYTES (105984U + 28672U + 379152U + 66672U + 37520U + 9056U + 161280U + SHARED_BYTES)
 
 /* A source with every file but those named. */
 typedef struct
@@ -161,6 +163,9 @@ static void check_needs(SetupPackageList *parts)
                     place_of("Files for other programs"));
     part_of(parts, "Files for other programs")->chosen = false;
     host_expect("needs.none", !setup_packages_installs(parts, controls));
+    part_of(parts, "Telnet")->chosen = false;
+    part_of(parts, "FTP")->chosen = false;
+    part_of(parts, "Tracert")->chosen = false;
     host_expect("needs.group_out",
                 setup_packages_choice(parts, SetupSystemTools) == SetupChoiceNone);
     setup_packages_choose(parts, SetupSystemTools, true);
@@ -175,10 +180,10 @@ static void check_in_place(SetupPackageList *parts)
     setup_components_offer(test_has, &everything, true, parts);
     host_expect("in_place.shortcut", taken(parts, "Calculator") && taken(parts, "MS-DOS Prompt"));
     host_expect("in_place.sound", taken(parts, "Tada"));
-    host_expect("in_place.nothing_to_do", !taken(parts, "Attrib") && !taken(parts, "Clouds") &&
-                                              !taken(parts, "Registry Editor") &&
-                                              !taken(parts, "Common controls") &&
-                                              !taken(parts, "Files for other programs"));
+    host_expect("in_place.nothing_to_do",
+                !taken(parts, "Attrib") && !taken(parts, "Clouds") &&
+                    !taken(parts, "Registry Editor") && !taken(parts, "Telnet") &&
+                    !taken(parts, "Common controls") && !taken(parts, "Files for other programs"));
     setup_packages_installed(parts, SetupWallpapers, &all);
     host_expect_u32("in_place.no_wallpapers", all, 0);
     host_expect_u32("in_place.no_room", setup_components_size(parts, SETUP_EVERY_GROUP).bytes, 0);
@@ -200,6 +205,8 @@ static void check_sizes(SetupPackageList *parts)
     /* The one a source may lack counts all the same: the room is never too small. */
     host_expect_u32("sizes.shared", part_of(parts, "Files for other programs")->files.bytes,
                     SHARED_BYTES);
+    host_expect_u32("sizes.tools", setup_components_size(parts, SetupSystemTools).bytes,
+                    TOOLS_BYTES);
 
     part_of(parts, "WordPad")->chosen = false;
     host_expect_u32("sizes.without_wordpad", setup_components_size(parts, SetupAccessories).bytes,

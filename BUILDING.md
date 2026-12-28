@@ -66,6 +66,8 @@ DOS/32 Advanced DOS Extender technology."
 | `MSVCRT20.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` | `local/sys/MSVCRT20.DLL` |
 | `TASKMAN.EXE` | Windows 95, `C:\WINDOWS` | `local/apps/TASKMAN.EXE` |
 | `REGEDIT.EXE` | Windows 95, `C:\WINDOWS` | `local/apps/REGEDIT.EXE` |
+| `PING.EXE`, `TRACERT.EXE`, `FTP.EXE`, `TELNET.EXE` | Windows 95 with TCP/IP installed, `C:\WINDOWS` | `local/net/win95/` |
+| `CRTDLL.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` | `local/net/win95/CRTDLL.DLL` |
 | `MSPAINT.EXE` | Windows 95, `C:\Program Files\Accessories` | `local/apps/MSPAINT.EXE` |
 | `MFC30.DLL`, `MFCO30.DLL`, `MFCANS32.DLL`, `MFCUIA32.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` | `local/sys/` |
 | `OLEDLG.DLL` | Windows 95, `C:\WINDOWS\SYSTEM` | `local/sys/OLEDLG.DLL` |
@@ -130,7 +132,7 @@ it, and 32256 is sector 63, the usual one.
 . ./tools/env.sh
 export MTOOLS_SKIP_CHECK=1
 mkdir -p local/sys local/apps/nt4 local/dos/win95 local/dos/extenders local/w16/w95 \
-    local/wordpad-survey
+    local/wordpad-survey local/net/win95
 
 W95=win95.img@@32256
 mcopy -n -i $W95 ::/WINDOWS/CALC.EXE ::/WINDOWS/NOTEPAD.EXE local/
@@ -142,6 +144,9 @@ mcopy -n -i $W95 ::/WINDOWS/SYSTEM/CARDS.DLL local/w16/w95/
 mcopy -n -i $W95 "::/Program Files/Accessories/MSPAINT.EXE" local/apps/
 for f in MFC30.DLL MFCO30.DLL MFCANS32.DLL MFCUIA32.DLL OLEDLG.DLL RICHED32.DLL; do
     mcopy -n -i $W95 ::/WINDOWS/SYSTEM/$f local/sys/
+done
+for f in PING.EXE TRACERT.EXE FTP.EXE TELNET.EXE SYSTEM/CRTDLL.DLL; do
+    mcopy -n -i $W95 ::/WINDOWS/$f local/net/win95/
 done
 mcopy -n -i $W95 "::/Program Files/Accessories/WORDPAD.EXE" local/apps/
 mcopy -n -i $W95 ::/WINDOWS/WRITE.EXE local/apps/
@@ -177,6 +182,11 @@ cab2e499b7ca8b3afc1901b6647dc39f5f98d33a100d10e14db72363e8c37997  MSVCRT40.DLL
 4b3b86420b99341d00b2e55c6273f54e40595978c0c671c8d2f9430a075634ee  MSVCRT20.DLL
 3bd6d97b7df988e52fccc0e66cabeb16b6c84cbbe1bcf6fd935ca0109d926b63  TASKMAN.EXE
 a8411f1d924e7535ae4fffe7aec05947439c0c64653044e03131f29a3e666ade  REGEDIT.EXE
+d452118c4b95b556288780dbf33ca3291c481429f863ccdb83b1dd5b8c6511dc  PING.EXE
+332f4933a1813622f345ab7d88cf02cac67f95f0d1f855047ce8ddfe4d50d3ca  TRACERT.EXE
+a60c3b6d45aa1bae4fc9aa337b4800f25585d9f3e1fad1537dd2cd29583a1b90  FTP.EXE
+4928c52d34b68b217fa8350edf641a13d9e54c2d8af2ad6295c161742e8de037  TELNET.EXE
+f5e7e09f5447dc8acbbde006917e17b9e6f7c72582be03efb504f004f2df35dc  CRTDLL.DLL
 86fc83f836b745566df3c509b7210f1201e2b6bb2e09367260e7cdc800186d55  MSPAINT.EXE
 8b40dd7bb91ca280e90f9097697b0f93c4c1b732caeec9bb10e7d3a888a3d876  setup.exe
 4a727815c5e1a2089782775e3c4e3ae54c5723c2a449326509ec839cfc2b7367  _setup.dll
@@ -220,7 +230,8 @@ cdee67d4fa86aa54fec0d15f48534b163986b522e0cb825995abedd085bccf9f  WINMINE.EXE
 de81e783d7d1e668feaab7d67a9e4e09dab5c1661fd2dd59cb86da99885ba24e  apps/nt4/pinball/PINBALL.DAT
 ```
 
-COMCTL32.DLL, MSVCRT20.DLL, TASKMAN.EXE, REGEDIT.EXE, MSPAINT.EXE, the four MFC DLLs,
+COMCTL32.DLL, MSVCRT20.DLL, TASKMAN.EXE, REGEDIT.EXE, the four network programs and
+CRTDLL.DLL, MSPAINT.EXE, the four MFC DLLs,
 OLEDLG.DLL, WORDPAD.EXE, RICHED32.DLL, MFC42.DLL, MSVCRT.DLL, MSACM32.DLL, the DOS files,
 winrar200.exe and Windows 95's 16-bit games and CARDS.DLL are the exceptions:
 their tests are held to those bytes, and with any others configuring warns and

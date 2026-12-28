@@ -22,7 +22,8 @@ What is on C:
   What this tree's local/ has of: Calculator, Notepad, Paint, WordPad, Write,
   REGEDIT, TASKMAN, Windows 95's 16-bit games and NT 4.0's Pinball (Start >
   Programs > Accessories), MS-DOS Prompt with Windows 95's COMMAND.COM, EDIT,
-  MORE, CHOICE, FIND and SORT, Windows 95's COMCTL32 and MSACM32, Visual C++
+  MORE, CHOICE, FIND and SORT, Windows 95's TELNET, FTP, PING and TRACERT
+  ("The network", below), its COMCTL32 and MSACM32, Visual C++
   6.0's MFC42 and MSVCRT, which many later programs count on, and installers
   in C:\SETUP; and Forever95's own: Display Properties, the sound scheme, the
   DirectDraw demo (C:\DX), the 16-bit demos (C:\WIN16) and the DOS hello
@@ -71,7 +72,14 @@ The network
   which:
     tcpip: address 10.0.2.15/24 by DHCP, gateway 10.0.2.2, names from 10.0.2.3
   Programs use it through WSOCK32.DLL, which is Winsock 1.1's, as Windows 95
-  has it. Three of our own are in C:\WINDOWS, to try it with from Start > Run:
+  has it. Some to try it with are in C:\WINDOWS. Windows 95's own, where this
+  tree's local/ has them, from Start > Run or an MS-DOS Prompt:
+    telnet HOST                works on another computer, at its own prompt.
+                               With 10.0.2.2 for HOST it is this one; another
+                               port goes in the Connect box, by its number
+    ftp HOST                   copies files: a name and a password, then dir,
+                               get FILE, put FILE and quit
+    tracert HOST               shows the way there, in an MS-DOS Prompt
     ping -t 10.0.2.2           asks this computer, as the machine sees it, for
                                an answer every second, until you close the
                                window; a name will do as well.
@@ -79,6 +87,7 @@ The network
                                computer lets it: on Linux, where the command
                                sysctl net.ipv4.ping_group_range shows a range
                                with one of your groups in it
+  And our own:
     fetch /w info.cern.ch      asks for that web server's page, shows how it
                                begins and waits for Enter
     answer                     waits for calls, which only programs in this

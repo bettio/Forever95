@@ -101,6 +101,8 @@ The network
                                begins and waits for Enter
     answer                     waits for calls, which only programs in this
                                PC can make: fetch /w 127.0.0.1:2323 is one
+  From a Windows 95 CD Setup also takes Telnet, FTP and Tracert: they are in the
+  System tools of its page for Windows' programs, and start from Start > Run.
 
 Options, for both scripts
   --freedos   the PC that has FreeDOS already

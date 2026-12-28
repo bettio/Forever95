@@ -95,9 +95,9 @@ set(FOREVER95_SCENE_SETUP_LICENSE_END_SHA256 "d7faa2c97e6f3567c9ec6fd97dc93ecac8
 set(FOREVER95_SCENE_SETUP_COMPONENTS_SHA256 "baf07b3e63f314ac5ac3d859883b19db4cab4b4c215cfcc7f8472ffafd34dd30")
 set(FOREVER95_SCENE_SETUP_CHOICES_SHA256 "5e936b274f1e213d86f136d6503bce164c6b9403977bd8162bd951887ad7946d")
 set(FOREVER95_SCENE_SETUP_DETAILS_SHA256 "3ebf67cb383c17b1c4f6df6da4e19279ffd1ca4d773e98e136367679a4a10589")
-set(FOREVER95_SCENE_SETUP_WINDOWS_SHA256 "e8af7d0cb2da2acf665c78741ae292da78371358746737ccd324efd91f17e50d")
-set(FOREVER95_SCENE_SETUP_ACCESSORIES_SHA256 "8a062dc1a9d7dbf73f6cff462cf2eefe5e40d40fcc726dcc391f03036abbf4bd")
-set(FOREVER95_SCENE_SETUP_TOOLS_SHA256 "70308088aaf537093358050004c3c8acad2d42d1dfd5a878e035808d740c31d5")
+set(FOREVER95_SCENE_SETUP_WINDOWS_SHA256 "3049abde380b7cd164a5207f9f295f63a212fe008a690813bd81f9e2df735293")
+set(FOREVER95_SCENE_SETUP_ACCESSORIES_SHA256 "2220069bfdefb7a156a725d4392abdfba6ae15b3f87936fb5ae6f7549730a128")
+set(FOREVER95_SCENE_SETUP_TOOLS_SHA256 "01997bb4ccc775b97233a216d8b98226387e9c898d624c6208ce40254ef0c0eb")
 set(FOREVER95_SCENE_SETUP_FEW_SHA256 "39421df2ebd423fd70047cbe187e6f0240ed6ba088d3b1c0793465f508d9efeb")
 set(FOREVER95_SCENE_SETUP_IN_PLACE_SHA256 "232af4d292e97908a99d4020aa6c97fac2e3f1b00c0e25183a2050c4ced45bd0")
 set(FOREVER95_SCENE_SETUP_FULL_SHA256 "c9c23f228b0c64e3567b792d76c0926f7463c9578a47bf5fa0cf5d4217202667")
@@ -10446,6 +10446,28 @@ if(FOREVER95_GUI)
         string(APPEND preinstalled_entries "file WINDOWS\\SYSTEM\\MSACM32.DLL ${w95_msacm32}\n")
         list(APPEND preinstalled_files "${w95_msacm32}")
     endif()
+    # Windows 95's own network programs, unchanged (local, pinned), and the C library that those
+    # for the prompt are built on. Its PING takes the place of ours on this machine alone.
+    forever95_local_binary(w95_ping "net/win95/PING.EXE"
+        "d452118c4b95b556288780dbf33ca3291c481429f863ccdb83b1dd5b8c6511dc")
+    forever95_local_binary(w95_tracert "net/win95/TRACERT.EXE"
+        "332f4933a1813622f345ab7d88cf02cac67f95f0d1f855047ce8ddfe4d50d3ca")
+    forever95_local_binary(w95_ftp "net/win95/FTP.EXE"
+        "a60c3b6d45aa1bae4fc9aa337b4800f25585d9f3e1fad1537dd2cd29583a1b90")
+    forever95_local_binary(w95_telnet "net/win95/TELNET.EXE"
+        "4928c52d34b68b217fa8350edf641a13d9e54c2d8af2ad6295c161742e8de037")
+    forever95_local_binary(w95_crtdll "net/win95/CRTDLL.DLL"
+        "f5e7e09f5447dc8acbbde006917e17b9e6f7c72582be03efb504f004f2df35dc")
+    if(w95_ping AND w95_tracert AND w95_ftp AND w95_telnet AND w95_crtdll)
+        string(APPEND preinstalled_entries
+            "file WINDOWS\\PING.EXE ${w95_ping}\n"
+            "file WINDOWS\\TRACERT.EXE ${w95_tracert}\n"
+            "file WINDOWS\\FTP.EXE ${w95_ftp}\n"
+            "file WINDOWS\\TELNET.EXE ${w95_telnet}\n"
+            "file WINDOWS\\SYSTEM\\CRTDLL.DLL ${w95_crtdll}\n")
+        list(APPEND preinstalled_files "${w95_ping}" "${w95_tracert}" "${w95_ftp}" "${w95_telnet}"
+             "${w95_crtdll}")
+    endif()
     forever95_write_if_changed("${shell_dir}/preinstalled.txt"
         "# The preinstalled machine's C: (ADR-418): hand.shell's programs in their folders\n"
         "# and the Start Menu's shortcuts to them.\n"
@@ -11024,6 +11046,7 @@ if(FOREVER95_GUI)
             "WINDOWS\\SYSTEM\\MFC30.DLL=${mfc30_dll}"
             "WINDOWS\\SYSTEM\\COMCTL32.DLL=${gallery_comctl32}"
             "WINDOWS\\SYSTEM\\CARDS.DLL=${w95_cards}" "WINDOWS\\WINMINE.EXE=${w95_winmine}"
+            "WINDOWS\\TELNET.EXE=${w95_telnet}" "WINDOWS\\SYSTEM\\CRTDLL.DLL=${w95_crtdll}"
             "WINDOWS\\COMMAND\\EDIT.COM=${dos_edit}")
         string(REGEX REPLACE "=.*$" "" installed "${reference}")
         string(REGEX REPLACE "^[^=]*=" "" pinned "${reference}")
