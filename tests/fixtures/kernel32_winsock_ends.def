@@ -7,3 +7,7 @@ CloseHandle@4
 GetCommandLineA@0
 Sleep@4
 ExitProcess@4
+GetLastError@0
+CreateEventA@16
+ReadFile@20
+GetOverlappedResult@16

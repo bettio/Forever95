@@ -29660,6 +29660,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             EXPECT
                 "CHECK: network_offered PASS"
                 "CHECK: ends_waiting PASS"
+                "CHECK: ends_beside PASS"
                 "CHECK: ends_goes_on PASS"
                 "CHECK: ends_stack_balance PASS"
                 "CHECK: network_after_run PASS"

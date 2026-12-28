@@ -13,8 +13,10 @@
  * recv, send, accept and select. In the first they are ended there, by
  * TerminateThread; in the second, named init, the network process ends under
  * them: each call says that the network is down. Either way the program goes on
- * with new sockets, and leaves nothing behind. It reports what it found in its
- * exit status (ADR-029).
+ * with new sockets, and leaves nothing behind. Two reads go on beside it all
+ * (ADR-716): with the network gone they are over with nothing, and else they
+ * share what comes then. A last one is still waiting as the program ends. It
+ * reports what it found in its exit status (ADR-029).
  */
 
 #include "app_checks.h"
@@ -32,7 +34,29 @@ __declspec(dllimport) unsigned long __stdcall WaitForSingleObject(void *hHandle,
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) char *__stdcall GetCommandLineA(void);
 __declspec(dllimport) void __stdcall Sleep(unsigned long dwMilliseconds);
+__declspec(dllimport) unsigned long __stdcall GetLastError(void);
+__declspec(dllimport) void *__stdcall CreateEventA(void *lpEventAttributes, int bManualReset,
+                                                   int bInitialState, const char *lpName);
 
+typedef struct
+{
+    unsigned long Internal;
+    unsigned long InternalHigh;
+    unsigned long Offset;
+    unsigned long OffsetHigh;
+    void *hEvent;
+} OVERLAPPED;
+
+__declspec(dllimport) int __stdcall ReadFile(void *hFile, void *lpBuffer,
+                                             unsigned long nNumberOfBytesToRead,
+                                             unsigned long *lpNumberOfBytesRead,
+                                             OVERLAPPED *lpOverlapped);
+__declspec(dllimport) int __stdcall GetOverlappedResult(void *hFile, OVERLAPPED *lpOverlapped,
+                                                        unsigned long *lpNumberOfBytesTransferred,
+                                                        int bWait);
+
+#define ERROR_IO_INCOMPLETE 996UL
+#define ERROR_IO_PENDING 997UL
 #define INFINITE 0xFFFFFFFFUL
 #define WAIT_OBJECT_0 0UL
 #define WAIT_TIMEOUT 258UL
@@ -189,6 +213,69 @@ static int check_ends(int network_ends)
     return (!network_ends || waiters[3].answer == 1) && right;
 }
 
+/* A read that goes on beside the program. */
+typedef struct
+{
+    OVERLAPPED overlapped;
+    char room[20];
+} Beside;
+
+static int begin_beside(Beside *read, SOCKET s)
+{
+    unsigned long count = 77;
+
+    read->overlapped.hEvent = CreateEventA(0, 1, 0, 0);
+
+    return !ReadFile((void *) s, read->room, sizeof(read->room), &count, &read->overlapped) &&
+           GetLastError() == ERROR_IO_PENDING && count == 0;
+}
+
+/* Over, with so many bytes. */
+static int ended_with(Beside *read, SOCKET s, unsigned long bytes)
+{
+    unsigned long count = 77;
+
+    return WaitForSingleObject(read->overlapped.hEvent, 5000) == WAIT_OBJECT_0 &&
+           GetOverlappedResult((void *) s, &read->overlapped, &count, 0) && count == bytes &&
+           CloseHandle(read->overlapped.hEvent);
+}
+
+static Beside first_read;
+static Beside second_read;
+static SOCKET reading;
+static SOCKET writing;
+
+static int begin_two(void)
+{
+    unsigned long count = 77;
+
+    return talk(&reading, &writing) && begin_beside(&first_read, reading) &&
+           begin_beside(&second_read, reading) &&
+           !GetOverlappedResult((void *) reading, &first_read.overlapped, &count, 0) &&
+           GetLastError() == ERROR_IO_INCOMPLETE && count == 0;
+}
+
+static int end_two(int network_ends)
+{
+    int right = network_ends || send(writing, "all", 3, 0) == 3;
+
+    right = ended_with(&first_read, reading, network_ends ? 0 : 3) && right;
+    right = ended_with(&second_read, reading, 0) && right;
+    right = (network_ends || app_bytes_equal(first_read.room, "all", 3)) && right;
+
+    return closesocket(reading) == 0 && closesocket(writing) == 0 && right;
+}
+
+/* Nobody closes the socket, and the program ends. */
+static int leave_one_waiting(void)
+{
+    static Beside last_read;
+    static WSADATA data;
+
+    return WSAStartup(0x0101, &data) == 0 && talk(&reading, &writing) &&
+           begin_beside(&last_read, reading);
+}
+
 static int check_goes_on(void)
 {
     SOCKET one;
@@ -209,9 +296,13 @@ void mainCRTStartup(void)
         line++;
     }
     if (WSAStartup(0x0101, &data) == 0) {
+        int beside = begin_two();
+
         checks |= check_ends(*line == '/') ? APP_WINSOCK_ENDS_WAITING : 0;
+        beside = end_two(*line == '/') && beside;
         checks |= check_goes_on() ? APP_WINSOCK_ENDS_GOES_ON : 0;
         WSACleanup();
+        checks |= leave_one_waiting() && beside ? APP_WINSOCK_ENDS_BESIDE : 0;
     }
     checks |= app_stack_pointer() == before ? APP_WINSOCK_ENDS_STACK_BALANCE : 0;
 

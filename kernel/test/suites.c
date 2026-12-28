@@ -4935,6 +4935,7 @@ static void run_winsock_ends_suite(const SuiteContext *context, bool network_end
 {
     static const AppCheck ends_checks[] = {
         {"ends_waiting", APP_WINSOCK_ENDS_WAITING},
+        {"ends_beside", APP_WINSOCK_ENDS_BESIDE},
         {"ends_goes_on", APP_WINSOCK_ENDS_GOES_ON},
         {"ends_stack_balance", APP_WINSOCK_ENDS_STACK_BALANCE},
     };

@@ -218,8 +218,8 @@ static bool move_beside(DWORD hFile, bool write, void *bytes, uint32_t length, D
     uint32_t moved = 0;
     Overlapped overlapped;
 
-    if (count != NULL && !process_copy_out(count, &moved, sizeof(moved))) {
-        thread_set_last_error(ERROR_NOACCESS);
+    if (count == NULL || !process_copy_out(count, &moved, sizeof(moved))) {
+        thread_set_last_error(count == NULL ? ERROR_INVALID_PARAMETER : ERROR_NOACCESS);
         return false;
     }
     if (length == 0) {
@@ -237,7 +237,7 @@ static bool move_beside(DWORD hFile, bool write, void *bytes, uint32_t length, D
     if (overlapped.event == 0) {
         return move_socket(hFile, write, bytes, length, &moved) &&
                process_copy_out(high, &moved, sizeof(moved)) &&
-               (count == NULL || process_copy_out(count, &moved, sizeof(moved)));
+               process_copy_out(count, &moved, sizeof(moved));
     }
 
     PendingCall call = {

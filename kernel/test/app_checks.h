@@ -3257,6 +3257,7 @@
 #define APP_WINSOCK_ENDS_WAITING 0x0001
 #define APP_WINSOCK_ENDS_GOES_ON 0x0002
 #define APP_WINSOCK_ENDS_STACK_BALANCE 0x0004
+#define APP_WINSOCK_ENDS_BESIDE 0x0008
 
 /* gui.socket_messages, one bit per check its program makes (ADR-708). */
 #define APP_SOCKET_MESSAGES_DATAGRAMS 0x0001
