@@ -1,0 +1,181 @@
+A near jump, call or return went where it said, and the fetch from there
+faulted, with the call's address already pushed and the return's taken off
+the stack. A processor refuses the jump itself, so that nothing has happened
+yet: the fault names the jump, and the stack is as it was.
+
+How many bits of the place count is the operand's size to say, not the code
+segment's: a 66h prefix makes a jump of 16-bit code one of 32 bits.
+
+--- a/i386.c
++++ b/i386.c
+@@ -1811,8 +1811,11 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 		if ((op & ~1) == 0x74) {
+ 			if ((cpu->cc.dst == 0) ^ (op & 1)) {
+ 				sword d = sext8(pload8(cpu, cpu->ifetch.paddr + 1));
+-				cpu->next_ip += d + 2;
+-				if (cpu->code16) cpu->next_ip &= 0xffff;
++				uword to = cpu->next_ip + d + 2;
++				if (cpu->code16) to &= 0xffff;
++				/* the jump faults by itself */
++				if (likely(to <= cpu->seg[SEG_CS].limit))
++					cpu->next_ip = to;
+ 			}
+ 		}
+ 	}
+@@ -3046,43 +3049,32 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ #define OUTSb() OUTS_helper(8)
+ #define OUTS() if (opsz16) { OUTS_helper(16) } else { OUTS_helper(32) }
+ 
++/* where a near jump goes: 16 bits of it count with a 16-bit operand, and one
++   past the segment's end is the jump's own fault */
++#define NEAR(name, target) \
++	uword name = (target) & (opsz16 ? 0xffff : 0xffffffff); \
++	if (unlikely(name > cpu->seg[SEG_CS].limit)) THROW(EX_GP, 0);
++
+ #define JCXZb(i, li, _) \
+ 	sword d = sext8(li(i)); \
+-	if (adsz16) { \
+-		if (lreg16(1) == 0) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+-	} else { \
+-		if (lreg32(1) == 0) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+-	}
++	if ((adsz16 ? lreg16(1) : lreg32(1)) == 0) { NEAR(to, cpu->next_ip + d) cpu->next_ip = to; }
++
++#define LOOP_helper(COUNT_COND) \
++	uword left = adsz16 ? (u16) (lreg16(1) - 1) : lreg32(1) - 1; \
++	if (left && COUNT_COND) { NEAR(to, cpu->next_ip + d) cpu->next_ip = to; } \
++	if (adsz16) sreg16(1, left); else sreg32(1, left);
+ 
+ #define LOOPb(i, li, _) \
+ 	sword d = sext8(li(i)); \
+-	if (adsz16) { \
+-		sreg16(1, lreg16(1) - 1); \
+-		if (lreg16(1)) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+-	} else { \
+-		sreg32(1, lreg32(1) - 1); \
+-		if (lreg32(1)) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+-	}
++	LOOP_helper(true)
+ 
+ #define LOOPEb(i, li, _) \
+ 	sword d = sext8(li(i)); \
+-	if (adsz16) { \
+-		sreg16(1, lreg16(1) - 1); \
+-		if (lreg16(1) && get_ZF(cpu)) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+-	} else { \
+-		sreg32(1, lreg32(1) - 1); \
+-		if (lreg32(1) && get_ZF(cpu)) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+-	}
++	LOOP_helper(get_ZF(cpu))
+ 
+ #define LOOPNEb(i, li, _) \
+ 	sword d = sext8(li(i)); \
+-	if (adsz16) { \
+-		sreg16(1, lreg16(1) - 1); \
+-		if (lreg16(1) && !get_ZF(cpu)) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+-	} else { \
+-		sreg32(1, lreg32(1) - 1); \
+-		if (lreg32(1) && !get_ZF(cpu)) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
+-	}
++	LOOP_helper(!get_ZF(cpu))
+ 
+ #define COND() \
+ 	int cond; \
+@@ -3107,7 +3099,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 
+ #define JCC_common(d) \
+ 	COND() \
+-	if (cond) { cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff; } \
++	if (cond) { NEAR(to, cpu->next_ip + d) cpu->next_ip = to; } \
+ 
+ #define SETCCb(a, la, sa) \
+ 	COND() \
+@@ -3127,21 +3119,26 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 
+ #define JMPb(i, li, _) \
+ 	sword d = sext8(li(i)); \
+-	cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff;
++	NEAR(to, cpu->next_ip + d) \
++	cpu->next_ip = to;
+ 
+ #define JMPw(i, li, _) \
+ 	sword d = sext16(li(i)); \
+-	cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff;
++	NEAR(to, cpu->next_ip + d) \
++	cpu->next_ip = to;
+ 
+ #define JMPd(i, li, _) \
+ 	sword d = sext32(li(i)); \
+-	cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff;
++	NEAR(to, cpu->next_ip + d) \
++	cpu->next_ip = to;
+ 
+ #define JMPABSw(i, li, _) \
+-	cpu->next_ip = li(i);
++	NEAR(to, li(i)) \
++	cpu->next_ip = to;
+ 
+ #define JMPABSd(i, li, _) \
+-	cpu->next_ip = li(i);
++	NEAR(to, li(i)) \
++	cpu->next_ip = to;
+ 
+ #define JMPFAR(addr, seg) \
+ 	if ((cpu->cr0 & 1) && !(cpu->flags & VM)) { \
+@@ -3178,30 +3175,34 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 	sword d = sext16(li(i)); \
+ 	uword sp = lreg32(4); \
+ 	TRY(translate16(cpu, &meml, 2, SEG_SS, (sp - 2) & sp_mask)); \
++	NEAR(to, cpu->next_ip + d) \
+ 	set_sp(sp - 2, sp_mask); \
+ 	saddr16(&meml, cpu->next_ip); \
+-	cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff;
++	cpu->next_ip = to;
+ 
+ #define CALLd(i, li, _) \
+ 	sword d = sext32(li(i)); \
+ 	uword sp = lreg32(4); \
+ 	TRY(translate32(cpu, &meml, 2, SEG_SS, (sp - 4) & sp_mask)); \
++	NEAR(to, cpu->next_ip + d) \
+ 	set_sp(sp - 4, sp_mask); \
+ 	saddr32(&meml, cpu->next_ip); \
+-	cpu->next_ip += d; if (code16) cpu->next_ip &= 0xffff;
++	cpu->next_ip = to;
+ 
+ #define CALLABSw(i, li, _) \
+-	uword nip = li(i); \
+ 	uword sp = lreg32(4); \
++	uword target = li(i); \
+ 	TRY(translate16(cpu, &meml, 2, SEG_SS, (sp - 2) & sp_mask)); \
++	NEAR(nip, target) \
+ 	set_sp(sp - 2, sp_mask); \
+ 	saddr16(&meml, cpu->next_ip); \
+ 	cpu->next_ip = nip;
+ 
+ #define CALLABSd(i, li, _) \
+-	uword nip = li(i); \
+ 	uword sp = lreg32(4); \
++	uword target = li(i); \
+ 	TRY(translate32(cpu, &meml, 2, SEG_SS, (sp - 4) & sp_mask)); \
++	NEAR(nip, target) \
+ 	set_sp(sp - 4, sp_mask); \
+ 	saddr32(&meml, cpu->next_ip); \
+ 	cpu->next_ip = nip;
+@@ -3210,13 +3211,15 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 	if (opsz16) { \
+ 		uword sp = lreg32(4); \
+ 		TRY(translate16(cpu, &meml, 1, SEG_SS, sp & sp_mask)); \
++		NEAR(to, laddr16(&meml)) \
+ 		set_sp(sp + 2 + li(i), sp_mask); \
+-		cpu->next_ip = laddr16(&meml); \
++		cpu->next_ip = to; \
+ 	} else { \
+ 		uword sp = lreg32(4); \
+ 		TRY(translate32(cpu, &meml, 1, SEG_SS, sp & sp_mask)); \
++		NEAR(to, laddr32(&meml)) \
+ 		set_sp(sp + 4 + li(i), sp_mask); \
+-		cpu->next_ip = laddr32(&meml); \
++		cpu->next_ip = to; \
+ 	}
+ 
+ #define RET() RETw(0, limm, 0)
