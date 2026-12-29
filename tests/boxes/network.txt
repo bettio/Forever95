@@ -25,7 +25,13 @@ press 1
 box Network
 shut
 back TCP/IP Properties
-type 1062 255
+click 106 32 8
+settle
+keys 255.255.0
+text 1061 255
+text 1062 255
+text 1063 255
+text 1064 0
 page 1
 gray 202
 type 2011 10

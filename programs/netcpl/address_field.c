@@ -21,6 +21,9 @@
 /* The edit control's own procedure, below ours. */
 static WNDPROC edit_procedure;
 
+/* The part that a full number before it led to, until something is typed there. */
+static HWND led_to;
+
 static HWND part_of(HWND field, int part)
 {
     return GetDlgItem(field, GetWindowLongA(field, GWL_ID) * 10 + 1 + part);
@@ -68,7 +71,8 @@ BOOL address_field_get(HWND field, DWORD *address)
     return TRUE;
 }
 
-static void go_to(HWND from, int step)
+/* The part @p step from this one, which has the focus then; 0 when there is none. */
+static HWND go_to(HWND from, int step)
 {
     HWND field = GetParent(from);
     HWND part = GetDlgItem(field, GetWindowLongA(from, GWL_ID) + step);
@@ -77,9 +81,15 @@ static void go_to(HWND from, int step)
         SetFocus(part);
         SendMessageA(part, EM_SETSEL, 0, -1);
     }
+
+    return part;
 }
 
-/* Digits alone go in; what ends a number, or is one too many for it, leads to the next. */
+/*
+ * Digits alone go in; what ends a number, or is one too many for it, leads to
+ * the next. A dot typed behind a number that was full has been answered then:
+ * it does not lead one further.
+ */
 static LRESULT WINAPI part_procedure(HWND part, UINT message, WPARAM first, LPARAM second)
 {
     LRESULT result;
@@ -87,11 +97,13 @@ static LRESULT WINAPI part_procedure(HWND part, UINT message, WPARAM first, LPAR
     switch (message) {
     case WM_CHAR:
         if (first == '.' || first == ' ') {
-            if (GetWindowTextLengthA(part) != 0) {
+            if (part != led_to && GetWindowTextLengthA(part) != 0) {
                 go_to(part, 1);
             }
+            led_to = 0;
             return 0;
         }
+        led_to = 0;
         if (first == '\b' && GetWindowTextLengthA(part) == 0) {
             go_to(part, -1);
             return 0;
@@ -101,7 +113,7 @@ static LRESULT WINAPI part_procedure(HWND part, UINT message, WPARAM first, LPAR
         }
         result = CallWindowProcA(edit_procedure, part, message, first, second);
         if (first >= '0' && GetWindowTextLengthA(part) == DIGITS) {
-            go_to(part, 1);
+            led_to = go_to(part, 1);
         }
         return result;
     case WM_KILLFOCUS:
@@ -134,6 +146,15 @@ static void create_parts(HWND field)
     }
 }
 
+static LONG inside_width(HWND field)
+{
+    RECT inside;
+
+    GetClientRect(field, &inside);
+
+    return inside.right;
+}
+
 /* A black frame, as Windows 95's has, and the dots between the numbers. */
 static void paint(HWND field)
 {
@@ -162,9 +183,34 @@ static void paint(HWND field)
     EndPaint(field, &paint);
 }
 
+/* A click beside the numbers, on a dot most likely, is meant for the one that is nearest. */
+static void clicked(HWND field, LONG x)
+{
+    LONG nearest = inside_width(field);
+    int wanted = 0;
+
+    for (int part = 0; part < PARTS; part++) {
+        RECT rect;
+        LONG away;
+
+        GetWindowRect(part_of(field, part), &rect);
+        MapWindowPoints(0, field, (POINT *) &rect, 2);
+        away = x < rect.left ? rect.left - x : x - (rect.right - 1);
+        if (away < nearest) {
+            nearest = away;
+            wanted = part;
+        }
+    }
+    SetFocus(part_of(field, wanted));
+    SendMessageA(part_of(field, wanted), EM_SETSEL, 0, -1);
+}
+
 static LRESULT WINAPI field_procedure(HWND field, UINT message, WPARAM first, LPARAM second)
 {
     switch (message) {
+    case WM_LBUTTONDOWN:
+        clicked(field, (SHORT) LOWORD(second));
+        return 0;
     case WM_CREATE:
         create_parts(field);
         return 0;

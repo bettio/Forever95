@@ -23,6 +23,8 @@
  *   choose ID NUMBER     select a list's row
  *   rows ID WORDS        wait until a list has one row, with these words, or none without any
  *   press ID             click it
+ *   click ID X Y         click it there
+ *   keys WORDS           typed where the focus is, as it moves
  *   gray ID, ready ID    wait until it is grayed, or is not
  *   file PATH            write what a file has
  *   say WORDS
@@ -51,6 +53,9 @@
 
 __declspec(dllimport) HWND WINAPI FindWindowExA(HWND hWndParent, HWND hWndChildAfter,
                                                 const char *lpszClass, const char *lpszWindow);
+
+__declspec(dllimport) BOOL WINAPI AttachThreadInput(DWORD idAttach, DWORD idAttachTo,
+                                                    BOOL fAttach);
 
 __declspec(dllimport) BOOL WINAPI CopyFileA(const char *lpExistingFileName,
                                             const char *lpNewFileName, BOOL bFailIfExists);
@@ -152,10 +157,37 @@ static BOOL find_box(const char *title, HWND before)
     return box != 0;
 }
 
-static void click(HWND control)
+static void click(HWND control, LONG x, LONG y)
 {
-    PostMessageA(control, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(4, 4));
-    PostMessageA(control, WM_LBUTTONUP, 0, MAKELPARAM(4, 4));
+    PostMessageA(control, WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(x, y));
+    PostMessageA(control, WM_LBUTTONUP, 0, MAKELPARAM(x, y));
+}
+
+/* The focus of the box's thread, which only a thread that shares its input is told. */
+static HWND focus_of_box(void)
+{
+    DWORD thread = GetWindowThreadProcessId(box, 0);
+    HWND focus;
+
+    AttachThreadInput(GetCurrentThreadId(), thread, TRUE);
+    focus = GetFocus();
+    AttachThreadInput(GetCurrentThreadId(), thread, FALSE);
+
+    return focus;
+}
+
+static BOOL type_keys(const char *keys)
+{
+    for (; *keys != '\0'; keys++) {
+        HWND focus = focus_of_box();
+
+        if (focus == 0) {
+            return FALSE;
+        }
+        SendMessageA(focus, WM_CHAR, (WPARAM) (BYTE) *keys, 1);
+    }
+
+    return TRUE;
 }
 
 static BOOL show_file(const char *path)
@@ -208,6 +240,9 @@ static BOOL step(char *line)
         Sleep(SETTLED);
         return TRUE;
     }
+    if (starts_with(line, "keys ")) {
+        return type_keys(line + 5);
+    }
     if (starts_with(line, "stay")) {
         Sleep(INFINITE);
     }
@@ -240,7 +275,13 @@ static BOOL step(char *line)
         return IsWindowEnabled(control);
     }
     if (starts_with(line, "press ")) {
-        click(control);
+        click(control, 4, 4);
+        return TRUE;
+    }
+    if (starts_with(line, "click ")) {
+        LONG x = read_id(&at);
+
+        click(control, x, read_id(&at));
         return TRUE;
     }
     if (starts_with(line, "type ")) {

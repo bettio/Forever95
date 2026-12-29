@@ -15,3 +15,4 @@ lstrcatA@8
 lstrcmpA@8
 lstrcpyA@8
 lstrlenA@4
+GetCurrentThreadId@0
