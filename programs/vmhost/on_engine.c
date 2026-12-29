@@ -59,8 +59,9 @@ bool __wrap_viewer_window(Viewer *viewer, uint32_t offset)
     if (viewer->block != NULL) {
         uint8_t *memory = (uint8_t *) viewer->block + DOS_VIEW_MEMORY;
 
-        plain_card(memory, viewer->block->memory);
-        emulated_changed(guest, (uint32_t) (uintptr_t) memory, viewer->block->memory);
+        if (plain_card(memory, viewer->block->memory)) {
+            emulated_changed(guest, (uint32_t) (uintptr_t) memory, viewer->block->memory);
+        }
         if (offset < viewer->block->memory) {
             place = &memory[offset];
             size = viewer->block->memory - offset;
@@ -69,7 +70,7 @@ bool __wrap_viewer_window(Viewer *viewer, uint32_t offset)
     if (place == NULL && offset != VIDEO_WINDOW_OWN && offset != VIDEO_WINDOW_CLOSED) {
         return false;
     }
-    plain_window(place, size < PLAIN_WINDOW_SIZE ? size : PLAIN_WINDOW_SIZE);
+    plain_window(place, size);
     if (guest->closed != NULL) {
         closed = guest->closed;
     }

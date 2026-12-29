@@ -41,12 +41,16 @@ engine_page_t plain_page(void *context, uint32_t linear, uint8_t **place_out);
 /**
  * @brief Let the guest reach a card's memory whole as well, at the host's own
  * address of it, which is the one that DPMI names to a client
+ *
+ * @return Whether that is new, and an engine to be told of it: a DOS host has
+ *         one card, whose memory stays where it is
  */
-void plain_card(uint8_t *memory, uint32_t size);
+bool plain_card(uint8_t *memory, uint32_t size);
 
 /**
- * @brief Have @p size bytes at @p place in the card's window, and nothing
- * behind them; with NULL the megabyte's own memory is there again
+ * @brief Have the card's memory from @p place on in its window, @p size bytes
+ * or as many as go in, and nothing behind them; with NULL the megabyte's own
+ * memory is there again
  *
  * Whoever has told an engine of these places tells it of the change.
  */

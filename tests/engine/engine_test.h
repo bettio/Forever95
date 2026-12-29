@@ -18,6 +18,7 @@ void test_engine_interface(void);
 void test_engine_real(void);
 void test_engine_protected(void);
 void test_engine_libc(void);
+void test_engine_plain(void);
 /* @p path is guest/sums.c's program, its bytes alone. */
 void test_engine_program(const char *path);
 

@@ -209,20 +209,23 @@ static uint32_t memory_free(Vm *vm)
     return status.dwAvailPhys - status.dwAvailPhys / LEFT_TO_OTHERS;
 }
 
-void plain_card(uint8_t *memory, uint32_t size)
+bool plain_card(uint8_t *memory, uint32_t size)
 {
     static Block card;
 
-    if (card.size == 0) {
-        card = (Block) {blocks, (uint32_t) (uintptr_t) memory, size};
-        blocks = &card;
+    if (card.size != 0) {
+        return false;
     }
+    card = (Block) {blocks, (uint32_t) (uintptr_t) memory, size};
+    blocks = &card;
+
+    return true;
 }
 
 void plain_window(uint8_t *place, uint32_t size)
 {
     window = place;
-    window_size = size;
+    window_size = size < PLAIN_WINDOW_SIZE ? size : PLAIN_WINDOW_SIZE;
 }
 
 static const CpuBackend plain_backend = {.read = read_guest,

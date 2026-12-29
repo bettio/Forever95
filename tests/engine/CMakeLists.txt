@@ -29,17 +29,20 @@ set(engine_test_sources
     "${CMAKE_CURRENT_SOURCE_DIR}/test_engine.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_libc.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_native.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/test_plain.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_program.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_protected.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_real.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_recorded.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_tiny386.c")
-set(engine_test_suites tiny386 interface real protected libc native)
+set(engine_test_suites tiny386 interface real protected libc plain native)
 
 # Compiled in one command with no dependency file, as tests/host is.
 file(GLOB engine_test_headers CONFIGURE_DEPENDS
     "${CMAKE_SOURCE_DIR}/programs/engine/include/*.h"
     "${CMAKE_SOURCE_DIR}/programs/engine/libc/*.[ch]"
+    "${CMAKE_SOURCE_DIR}/programs/include/*.h"
+    "${CMAKE_SOURCE_DIR}/programs/vmhost/plain.[ch]"
     "${CMAKE_SOURCE_DIR}/programs/vmhost/include/*.h"
     "${CMAKE_SOURCE_DIR}/kernel/arch/i386/ldt_check.h"
     "${CMAKE_SOURCE_DIR}/tests/host/*.h"
@@ -50,6 +53,8 @@ add_custom_command(
             -I "${tiny386_dir}"
             -I "${CMAKE_SOURCE_DIR}/programs/engine/include"
             -I "${CMAKE_SOURCE_DIR}/programs/vmhost/include"
+            -I "${CMAKE_SOURCE_DIR}/programs/vmhost"
+            -I "${CMAKE_SOURCE_DIR}/programs/include"
             -I "${CMAKE_SOURCE_DIR}/kernel/arch/i386"
             -I "${CMAKE_SOURCE_DIR}/tests/host"
             -o "${engine_test_binary}" ${engine_test_sources} "${tiny386_host_object}" -lm

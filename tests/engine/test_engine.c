@@ -37,8 +37,12 @@
 #define DEBUG_EXCEPTION 1U
 #define INVALID_OPCODE 6U
 #define FLAGS_ARITHMETIC 0x08D5U
+#define FLAG_PARITY 0x0004U
 #define FLAG_AUXILIARY 0x0010U
+#define FLAG_ZERO 0x0040U
 #define FLAG_OVERFLOW 0x0800U
+/* Carry and auxiliary, which AAA and AAS set together. */
+#define FLAGS_CARRIED 0x0011U
 /* All that BSF and BSR leave clear: carry, auxiliary, sign and overflow. */
 #define FLAGS_OF_A_SCAN 0x0891U
 #define FLAG_IOPL 0x3000U
@@ -275,6 +279,7 @@ static void test_rounds(void)
 {
     static const uint8_t search[] = {0xF2, 0xAE}; /* repne scasb */
     static const uint8_t fill[] = {0xF3, 0xAA};   /* rep stosb */
+    static const uint8_t fill_16[] = {0x67, 0xF3, 0xAA};
 
     begin(search, sizeof(search), CODE32);
     memory[DATA_AT + 1U] = 0x5A;
@@ -306,6 +311,15 @@ static void test_rounds(void)
     run_to_fault(false);
     expect_fault("no round at all, and the trap", DEBUG_EXCEPTION, 0, 0);
     host_expect("behind it at once", regs.eip == 2 && regs.ecx == 0 && regs.edi == 2);
+
+    /* With an address of 16 bits the count is CX's, whatever is above it. */
+    begin(fill_16, sizeof(fill_16), CODE32);
+    regs.es = DATA;
+    regs.ecx = 0x10000U;
+    regs.eflags |= CPU_FLAG_TRAP;
+    run_to_fault(false);
+    expect_fault("no round by CX", DEBUG_EXCEPTION, 0, 0);
+    host_expect("behind it too", regs.eip == 3 && regs.ecx == 0x10000U && regs.edi == 0);
 
     /* A round that faults is not one: the count is as it was. */
     begin(fill, sizeof(fill), CODE32);
@@ -395,6 +409,43 @@ static void test_flags_left_open(void)
             others += flags[0] != flags[1] || (flags[0] & followers[at].clear) != 0;
         }
         host_expect_u32(followers[at].name, others, 0);
+    }
+}
+
+/*
+ * Behind a scan and behind AAA and AAS the flags that the manual leaves open
+ * are the result's on every PC of today, not those of the comparison before.
+ */
+static void test_flags_of_a_result(void)
+{
+    static const struct
+    {
+        const char *name;
+        uint8_t code[5]; /* cmp eax, ebx; then it */
+        uint32_t eax;
+        uint32_t ebx;
+        uint32_t ecx;
+        uint32_t flags;
+    } cases[] = {
+        {"BSF to 3", {0x3B, 0xC3, 0x0F, 0xBC, 0xC1}, 1, 0, 8, FLAG_PARITY},
+        {"BSF to 1", {0x3B, 0xC3, 0x0F, 0xBC, 0xC1}, 0, 0, 2, 0},
+        {"BSF of nothing", {0x3B, 0xC3, 0x0F, 0xBC, 0xC1}, 1, 0, 0, FLAG_ZERO | FLAG_PARITY},
+        {"BSR to 3", {0x3B, 0xC3, 0x0F, 0xBD, 0xC1}, 1, 0, 8, FLAG_PARITY},
+        {"BSR to 1", {0x3B, 0xC3, 0x0F, 0xBD, 0xC1}, 0, 0, 2, 0},
+        {"BSR of nothing", {0x3B, 0xC3, 0x0F, 0xBD, 0xC1}, 1, 0, 0, FLAG_ZERO | FLAG_PARITY},
+        {"AAA of 1", {0x3B, 0xC3, 0x37}, 1, 1, 0, 0},
+        {"AAA of 10", {0x3B, 0xC3, 0x37}, 10, 9, 0, FLAGS_CARRIED | FLAG_PARITY | FLAG_ZERO},
+        {"AAS of 1", {0x3B, 0xC3, 0x3F}, 1, 1, 0, 0},
+        {"AAS of 12", {0x3B, 0xC3, 0x3F}, 12, 11, 0, FLAGS_CARRIED | FLAG_PARITY},
+    };
+
+    for (size_t at = 0; at < sizeof(cases) / sizeof(cases[0]); at++) {
+        begin(cases[at].code, sizeof(cases[at].code), CODE32);
+        regs.eax = cases[at].eax;
+        regs.ebx = cases[at].ebx;
+        regs.ecx = cases[at].ecx;
+        (void) engine->run(processor, table, &regs, 2, &event);
+        host_expect_u32(cases[at].name, regs.eflags & FLAGS_ARITHMETIC, cases[at].flags);
     }
 }
 
@@ -721,6 +772,7 @@ void test_engine_interface(void)
     test_count();
     test_rounds();
     test_flags_left_open();
+    test_flags_of_a_result();
     test_segment_end();
     test_long_instructions();
     test_down_to_nothing();

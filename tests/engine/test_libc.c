@@ -28,6 +28,8 @@
 /* The exponents that a double has: 2 to the least is the smallest number there is. */
 #define EXPONENT_LEAST (-1074)
 #define EXPONENT_MOST 1023
+/* The x87's control word has it round upwards. */
+#define ROUND_UP 0x0800U
 
 double libc_atan2(double y, double x);
 double libc_ceil(double x);
@@ -230,9 +232,34 @@ static void test_divide(void)
     host_expect("the lowest by 1", libc_divdi3(INT64_MIN, 1) == INT64_MIN);
 }
 
+/*
+ * A program may have its x87 round another way. These do as they are called all
+ * the same, and leave the program's way as it was.
+ */
+static void test_other_rounding(void)
+{
+    uint16_t before;
+    uint16_t upwards;
+    uint16_t after;
+    double nearest;
+    double down;
+
+    __asm__ __volatile__("fnstcw %0" : "=m"(before));
+    upwards = before | ROUND_UP;
+    __asm__ __volatile__("fldcw %0" : : "m"(upwards));
+    nearest = libc_nearbyint(2.25);
+    down = libc_floor(-2.25);
+    __asm__ __volatile__("fnstcw %0" : "=m"(after));
+    __asm__ __volatile__("fldcw %0" : : "m"(before));
+    host_expect("to the nearest all the same", nearest == 2.0);
+    host_expect("downwards all the same", down == -3.0);
+    host_expect_u32("the program's own way after it", after, upwards);
+}
+
 void test_engine_libc(void)
 {
     test_exact();
+    test_other_rounding();
     test_near();
     test_ends();
     test_divide();
