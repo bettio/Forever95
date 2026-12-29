@@ -10,8 +10,8 @@
  * per case, each run in this task from its dialog. Where the program goes on, a
  * box says what it found after the fault, and a line says the same for the
  * demo's test; where the table ends the task, the fatal box comes first. On a
- * PC every write through a segment that forbids it asks first; QEMU's own
- * processor lets those just past a limit and through CS land.
+ * PC each of its writes through a segment that forbids it asks first; QEMU's
+ * own processor lets those just past a limit and through CS land.
  */
 #include "kit.h"
 

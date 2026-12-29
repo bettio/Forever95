@@ -64,9 +64,9 @@ static const Form asked[] = {
     {"movzx ax,[bx]", 3, {0x0F, 0xB6, 0x07}},
     {"xadd [bx],al", 3, {0x0F, 0xC0, 0x07}},
     {"sete [bx]", 3, {0x0F, 0x94, 0x07}},
-    {"mov es", 3, {0x26, 0x88, 0x07}},
-    {"mov cs", 3, {0x2E, 0x88, 0x07}},
-    {"mov al,es", 3, {0x26, 0x8A, 0x07}},
+    {"mov es:[bx],al", 3, {0x26, 0x88, 0x07}},
+    {"mov cs:[bx],al", 3, {0x2E, 0x88, 0x07}},
+    {"mov al,es:[bx]", 3, {0x26, 0x8A, 0x07}},
     {"mov gs,ax", 2, {0x8E, 0xE8}},
     {"lfs ax,[bx]", 3, {0x0F, 0xB4, 0x07}},
     {"lgs ax,[bx]", 3, {0x0F, 0xB5, 0x07}},
@@ -93,7 +93,7 @@ static const Form asked[] = {
     {"rep mov [bx],al", 3, {0xF3, 0x88, 0x07}},
     {"mov [bx],al with 66h", 3, {0x66, 0x88, 0x07}},
     {"mov dword [bx],imm", 7, {0x66, 0xC7, 0x07, 0xAA, 0xAA, 0xAA, 0xAA}},
-    {"mov es", 4, {0x67, 0x26, 0x88, 0x03}},
+    {"mov es:[ebx],al", 4, {0x67, 0x26, 0x88, 0x03}},
     {"add [bx],ax", 2, {0x01, 0x07}},
     {"add ax,[bx]", 2, {0x03, 0x07}},
     {"adc [bx],al", 2, {0x10, 0x07}},
@@ -122,7 +122,7 @@ static const Form asked[] = {
     {"seto [bx]", 3, {0x0F, 0x90, 0x07}},
     {"setg [bx]", 3, {0x0F, 0x9F, 0x07}},
     {"bt word [bx],1", 4, {0x0F, 0xBA, 0x27, 0x01}},
-    {"pop es", 3, {0x26, 0x8F, 0x07}},
+    {"pop es:[bx]", 3, {0x26, 0x8F, 0x07}},
     {"call [bx+0]", 3, {0xFF, 0x57, 0x00}},
     {"call [bx+f000h]", 4, {0xFF, 0x97, 0x00, 0xF0}},
 };
@@ -191,7 +191,7 @@ static const Form ended[] = {
     {"lock add word [bx],1", 4, {0xF0, 0x83, 0x07, 0x01}},
     {"repne movsb", 2, {0xF2, 0xA4}},
     {"repe cmpsb", 2, {0xF3, 0xA6}},
-    {"lock add es", 4, {0x26, 0xF0, 0x00, 0x07}},
+    {"lock add es:[bx],al", 4, {0x26, 0xF0, 0x00, 0x07}},
 };
 
 /* What it passes over unasked. */
@@ -268,7 +268,6 @@ static void test_silent(void)
     }
 }
 
-/* What the fault is called, and that the instruction decides whatever it was. */
 /* An instruction may be fifteen bytes long: here fourteen prefixes, and one byte that says what it
  * is. */
 static void test_longest(void)
@@ -287,6 +286,7 @@ static void test_longest(void)
                 event.decoded && fault16_answer(&event).action == Fault16Fatal);
 }
 
+/* What the fault is called, and that the instruction decides whatever it was. */
 static void test_faults(void)
 {
     static const uint8_t move[] = {0x88, 0x07};
@@ -299,8 +299,7 @@ static void test_faults(void)
     Fault16Event event;
 
     event = event_of(FAULT16_STACK, move, sizeof(move));
-    host_expect("a read past the stack's end is asked for",
-                is(&event, Fault16Ask, Fault16StackFault));
+    host_expect("a stack fault at a MOV is asked for", is(&event, Fault16Ask, Fault16StackFault));
     event = event_of(FAULT16_STACK, push, sizeof(push));
     host_expect("but no push", is(&event, Fault16Fatal, Fault16StackFault));
     event = event_of(FAULT16_DIVIDE, divide, sizeof(divide));
@@ -311,7 +310,7 @@ static void test_faults(void)
     host_expect("nor what is no instruction",
                 !event.decoded && is(&event, Fault16Fatal, Fault16InvalidInstruction));
     event = event_of(FAULT16_INVALID_OPCODE, control, sizeof(control));
-    host_expect("nor a register that the processor does not have",
+    host_expect("nor a control move that the processor takes for none",
                 is(&event, Fault16Fatal, Fault16InvalidInstruction));
 
     /* On QEMU's own processor a null selector's access is a page fault at 0. */
@@ -322,7 +321,7 @@ static void test_faults(void)
 
     event = event_of(FAULT16_GENERAL_PROTECTION, move, sizeof(move));
     event.in_module = false;
-    host_expect("code that is no module's ends the task (Q126's Y)",
+    host_expect("code that is no module's ends the task (Q127's, run from data)",
                 is(&event, Fault16Fatal, Fault16GeneralProtection));
     event = event_of(FAULT16_GENERAL_PROTECTION, move, 1);
     host_expect("so does an instruction that the segment ends in",
