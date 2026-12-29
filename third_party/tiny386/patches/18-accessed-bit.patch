@@ -1,0 +1,54 @@
+A processor sets the accessed bit of a descriptor when it loads a segment
+register from it, and so tells whoever asks by LAR which segments were used.
+The bit is set in the guest's table, or in the host's where the host keeps it.
+
+--- a/i386.c
++++ b/i386.c
+@@ -1141,6 +1141,22 @@ static bool read_desc(CPUI386 *cpu, int sel, uword *w1, uword *w2)
+ 	return true;
+ }
+ 
++/* w2 is the descriptor's second half: the processor marks what it loads */
++static bool mark_accessed(CPUI386 *cpu, int sel, uword w2)
++{
++	OptAddr meml;
++	uword off = sel & 0xfff8;
++	if (w2 & (1 << 8))
++		return true;
++	if (cpu->cb.page) {
++		cpu->cb.tables[(sel >> 2) & 1][off / 4 + 1] = w2 | (1 << 8);
++		return true;
++	}
++	TRY(translate_laddr(cpu, &meml, 2, (sel & 0x4 ? cpu->seg[SEG_LDT].base : cpu->gdt.base) + off + 4, 4, 0));
++	store32(cpu, &meml, w2 | (1 << 8));
++	return true;
++}
++
+ /* after a segment's limit or flags have changed */
+ static void seg_settle(CPUI386 *cpu, int seg)
+ {
+@@ -1223,6 +1239,8 @@ static bool set_seg_pl(CPUI386 *cpu, int seg, int sel, int pl)
+ 			break;
+ 		}
+ 		if (!p) THROW((seg == SEG_SS ? EX_SS : EX_NP), err);
++		if (s)
++			TRY(mark_accessed(cpu, sel, w2));
+ 	} else if (seg == SEG_SS) {
+ 		THROW(EX_GP, 0);
+ 	}
+--- a/i386.h
++++ b/i386.h
+@@ -51,10 +51,11 @@ typedef struct {
+ 	   1 to read it, 3 to write it too, and where it is from phys_mem on.
+ 	   The answer is kept until cpui386_forget(). Its descriptor tables are
+ 	   then the host's as well, the global and the local one, each with its
+-	   limit; there is no task state segment. */
++	   limit, and have the accessed bit set in them as segments are loaded;
++	   there is no task state segment. */
+ 	void *host;
+ 	int (*page)(void *host, uword linear, uword *at);
+-	const u32 *tables[2];
++	u32 *tables[2];
+ 	uword table_limits[2];
+ } CPU_CB;
+ 

@@ -8,9 +8,10 @@
  * What an engine owes its host (engine.h), whatever processor is inside: where
  * guest code may begin and what happens where it may not, a selector that is
  * gone, how many instructions run, pages that are asked for once and again
- * when the host says so, the BIOS's data at 40h, and in real-mode code each
- * thing that stops a program under our hosts. The instructions themselves are
- * held by test_native.c and test_recorded.c.
+ * when the host says so, the BIOS's data at 40h, descriptors marked as they are
+ * loaded, and in real-mode code each thing that stops a program under our
+ * hosts. The instructions themselves are held by test_native.c and
+ * test_recorded.c.
  */
 #include <string.h>
 #include <stdbool.h>
@@ -34,6 +35,7 @@
 #define PAGE_FAULT 14U
 #define DEBUG_EXCEPTION 1U
 #define FLAG_NESTED 0x4000U
+#define DESCRIPTOR_ACCESSED 0x00000100U
 
 #define CODE16 CPU_SELECTOR(1)
 #define CODE32 CPU_SELECTOR(2)
@@ -256,6 +258,42 @@ static void test_real_mode(void)
     expect_fault("a paragraph with nothing there", PAGE_FAULT, 4, 0x20010U);
 }
 
+static bool is_marked(uint32_t index)
+{
+    return (table[index].high & DESCRIPTOR_ACCESSED) != 0;
+}
+
+/* A descriptor is marked in the host's own table as the guest loads it, and not before. */
+static void test_accessed(void)
+{
+    static const uint8_t code[] = {
+        0xB8, 0x3F, 0x00, 0x00, 0x00, /* mov eax, the selector of entry 7 */
+        0x0F, 0x02, 0xC8,             /* lar ecx, eax */
+        0x40,                         /* inc eax, a selector to one more */
+        0x83, 0xC0, 0x07,             /* add eax, 7: entry 8's */
+        0x8E, 0xC0,                   /* mov es, eax */
+        0x0F, 0x02, 0xD0,             /* lar edx, eax */
+        0x04, 0x08,                   /* add al, 8: entry 9's, which is not present */
+        0x8E, 0xE0,                   /* mov fs, eax */
+    };
+
+    table[7] = descriptor(DATA_AT, 0x7FFFU, 0xF2, false);
+    table[8] = descriptor(DATA_AT, 0x7FFFU, 0xF2, false);
+    table[9] = descriptor(DATA_AT, 0x7FFFU, 0x72, false);
+    table[10] = descriptor(CODE_AT, 0x6FFFU, 0xFA, true);
+    table[11] = descriptor(DATA_AT, 0x7FFFU, 0xF2, false);
+    begin(code, sizeof(code), CPU_SELECTOR(10));
+    regs.gs = CPU_SELECTOR(11);
+    run_to_fault(false);
+    expect_fault("the one that is not present", NOT_PRESENT, CPU_SELECTOR(9) & ~3U, 0);
+    host_expect_u32("LAR of one that nobody loaded", regs.ecx, 0xF200U);
+    host_expect_u32("LAR of one that the guest has", regs.edx, 0xF300U);
+    host_expect("only asked about", !is_marked(7));
+    host_expect("loaded", is_marked(8));
+    host_expect("refused", !is_marked(9));
+    host_expect("loaded as the run began, to run and to read", is_marked(10) && is_marked(11));
+}
+
 static void test_nested_return(void)
 {
     static const uint8_t code[] = {0xCF};
@@ -281,6 +319,7 @@ void test_engine_interface(void)
     test_count();
     test_pages();
     test_real_mode();
+    test_accessed();
     test_nested_return();
     engine->end(processor);
 }

@@ -95,13 +95,14 @@ typedef struct
      * the one in @p regs comes back on, whatever it was.
      *
      * @param table The guest's descriptor table, CPU_SELECTORS entries that are
-     *              read where they are, or NULL for real-mode code
+     *              read where they are, or NULL for real-mode code. One that is
+     *              loaded has its accessed bit set, as by any processor
      * @param[in,out] regs Where it starts, then where it is: at the instruction
      *                     that faulted, behind the last one otherwise
      * @param[out] event With EngineFaulted, the vector, the error code, 0 for a
      *                   vector without one, and a page fault's address
      */
-    engine_end_t (*run)(EngineProcessor *processor, const CpuDescriptor *table, GuestRegs *regs,
+    engine_end_t (*run)(EngineProcessor *processor, CpuDescriptor *table, GuestRegs *regs,
                         uint32_t instructions, CpuEvent *event);
 
     /** @brief What page() answered for @p size bytes from @p linear holds no longer. */

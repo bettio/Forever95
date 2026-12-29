@@ -62,7 +62,7 @@ static bool deadline_passed(const Vm *vm)
  * STI's shadow is pending the instruction after it runs first. The interrupt
  * flag in @p regs is the guest's, whatever the engine makes of its own.
  */
-static cpu_step_t go(Vm *vm, const CpuDescriptor *table, GuestRegs *regs, CpuEvent *event)
+static cpu_step_t go(Vm *vm, CpuDescriptor *table, GuestRegs *regs, CpuEvent *event)
 {
     const Emulated *own = emulated_of(vm);
     uint32_t interrupts = regs->eflags & CPU_FLAG_INTERRUPT;

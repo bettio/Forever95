@@ -226,7 +226,7 @@ static void test_memory_of_a_host(void)
         HALT,
     };
     /* Null, then code and data of a page from HOST_LINEAR on, for privilege 3. */
-    static const uint32_t table[] = {0, 0, 0x00000FFFU, 0x4040FB00U, 0x00000FFFU, 0x4040F300U};
+    static uint32_t table[] = {0, 0, 0x00000FFFU, 0x4040FB00U, 0x00000FFFU, 0x4040F300U};
     CPU_CB *calls;
     CPUI386 *cpu = cpui386_new(4, (char *) memory, MEMORY_SIZE, &calls);
     CPUI386_State state = {.flags = 2, .cr0 = 0x80000001U};
@@ -262,6 +262,24 @@ static void test_memory_of_a_host(void)
     cpui386_delete(cpu);
 }
 
+/* The same mark in a table that is the guest's own memory. */
+static void test_accessed(void)
+{
+    static const uint8_t code[] = {0x8E, 0xD8, HALT}; /* mov ds, eax; hlt */
+    static const uint8_t data[8] = {0xFF, 0xFF, 0x00, 0x00, 0x00, 0x92, 0x00, 0x00};
+    CPUI386 *cpu = cpui386_new(4, (char *) memory, MEMORY_SIZE, NULL);
+    CPUI386_State state = {
+        .ip = CODE_AT, .flags = 2, .cr0 = 1, .gdt_base = 0x2000U, .gdt_limit = 0x0F};
+
+    memcpy(&memory[CODE_AT], code, sizeof(code));
+    memcpy(&memory[0x2008], data, sizeof(data));
+    state.gpr[RegisterAx] = 8;
+    cpui386_set_state(cpu, &state);
+    cpui386_step(cpu, 1);
+    host_expect_u32("a segment of the guest's own table", memory[0x200D], 0x93);
+    cpui386_delete(cpu);
+}
+
 /* A real processor shuts down for it: the program stands still, and its host goes on. */
 static void test_shutdown(void)
 {
@@ -294,4 +312,5 @@ void test_engine_tiny386(void)
     test_gates();
     test_later_instructions();
     test_memory_of_a_host();
+    test_accessed();
 }

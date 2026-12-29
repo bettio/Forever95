@@ -55,9 +55,10 @@ struct EngineProcessor
 
 /*
  * What a program finds without a table of its own, by numbers that programs
- * for Windows 95 know: 40h is the BIOS's data, as in our kernel (ADR-337).
+ * for Windows 95 know: 40h is the BIOS's data, as in our kernel (ADR-337). The
+ * processor would mark it as accessed, and it is already.
  */
-static const CpuDescriptor system_table[] = {
+static CpuDescriptor system_table[] = {
     [8] = {0x040002FFU, 0x0000F300U},
 };
 
@@ -184,7 +185,7 @@ static bool has_error_code(uint32_t vector)
     return vector == 8U || (vector >= 10U && vector <= PAGE_FAULT);
 }
 
-static engine_end_t run(EngineProcessor *processor, const CpuDescriptor *table, GuestRegs *regs,
+static engine_end_t run(EngineProcessor *processor, CpuDescriptor *table, GuestRegs *regs,
                         uint32_t instructions, CpuEvent *event)
 {
     CPUI386 *cpu = processor->cpu;
