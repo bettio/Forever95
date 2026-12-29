@@ -1,0 +1,67 @@
+MOV to and from the segment registers 6 and 7, which are none, reached into
+other registers of the processor, and seven of the eight members of POP's
+group and of the two that move a number were taken for the first. A real 386
+refuses them as invalid opcodes, before it looks at any memory.
+
+--- a/i386.c
++++ b/i386.c
+@@ -1345,6 +1345,13 @@ static inline void clear_segs(CPUI386 *cpu)
+ 		INST ## SUFFIX(&meml, imm ## BIT, laddr ## BIT, saddr ## BIT, limm, 0) \
+ 	}
+ 
++/* of a group of eight the first alone means something */
++#define ALONE \
++	TRY(peek8a(cpu, &modrm)); \
++	if (modrm & 0x38) THROW0(EX_UD);
++#define EbIbalone(...) ALONE EbIb(__VA_ARGS__)
++#define EvIvalone(...) ALONE EvIv(__VA_ARGS__)
++
+ #define EbIb(...) EI_helper(8, , __VA_ARGS__)
+ #define EvIv(...) if (opsz16) { EI_helper(16, w, __VA_ARGS__) } else { EI_helper(32, d, __VA_ARGS__) }
+ 
+@@ -1703,6 +1710,7 @@ static inline void clear_segs(CPUI386 *cpu)
+ #define EwSw(rwm, INST) \
+ 	TRY(fetch8(cpu, &modrm)); \
+ 	int reg = (modrm >> 3) & 7; \
++	if (reg > SEG_GS) THROW0(EX_UD); \
+ 	int mod = modrm >> 6; \
+ 	int rm = modrm & 7; \
+ 	if (mod == 3) { \
+@@ -1720,6 +1728,7 @@ static inline void clear_segs(CPUI386 *cpu)
+ #define SwEw(rwm, INST) \
+ 	TRY(fetch8(cpu, &modrm)); \
+ 	int reg = (modrm >> 3) & 7; \
++	if (reg > SEG_GS || reg == SEG_CS) THROW0(EX_UD); \
+ 	int mod = modrm >> 6; \
+ 	int rm = modrm & 7; \
+ 	if (mod == 3) { \
+@@ -2300,7 +2309,6 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ #define MOVw(a, b, la, sa, lb, sb) sa(a, lb(b));
+ #define MOVd(a, b, la, sa, lb, sb) sa(a, lb(b));
+ #define MOVSeg(a, b, la, sa, lb, sb) \
+-	if (a == SEG_CS) THROW0(EX_UD); \
+ 	if (a == SEG_SS) stepcount++; \
+ 	TRY(set_seg(cpu, a, lb(b)));
+ #define MOVZXdb(a, b, la, sa, lb, sb) sa(a, lb(b));
+@@ -2570,7 +2578,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 		saddr ## BIT(&meml, src); \
+ 	}
+ 
+-#define POP() if (opsz16) { POP_helper(16) } else { POP_helper(32) }
++#define POP() ALONE if (opsz16) { POP_helper(16) } else { POP_helper(32) }
+ 
+ #define PUSHF() \
+ 	if ((cpu->flags & VM) && get_IOPL(cpu) < 3) THROW(EX_GP, 0); \
+--- a/i386ins.def
++++ b/i386ins.def
+@@ -149,8 +149,8 @@ I(C(0xc2), Iw,     0, RETw)
+ I(C(0xc3), _,      0, RET)
+ I(C(0xc4), GvMp,   1, LES)
+ I(C(0xc5), GvMp,   1, LDS)
+-I(C(0xc6), EbIb,   2, MOVb)
+-I(C(0xc7), EvIv,   2, MOV)
++I(C(0xc6), EbIbalone, 2, MOVb)
++I(C(0xc7), EvIvalone, 2, MOV)
+ I(C(0xc8), IwIb,   0, ENTER)
+ I(C(0xc9), _,   0, LEAVE)
+ I(C(0xca), Iw,     0, RETFARw)

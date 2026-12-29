@@ -11,6 +11,10 @@
  * tools/real386_cases.py, whose head has the file's layout, and are never in
  * git. Three SIB bytes that scale an index they do not name are left out: what
  * they address is undefined, and later processors do otherwise.
+ *
+ * Two more things a 386 does alone, and are passed over: its POPAD takes the
+ * upper half of ESP from the stack, and an AAM by 0 has changed the flags by
+ * the time it faults.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -21,10 +25,6 @@
 #include "engine_test.h"
 #include "host_test.h"
 #include "i386.h"
-
-/* How many cases still come out otherwise, and how many stretches leave a stray byte. */
-#define WRONG_KNOWN 111U
-#define STRAY_KNOWN 7U
 
 /* The highest address that real mode reaches is 10FFEFh. */
 #define MEMORY_SIZE 0x110000U
@@ -211,8 +211,19 @@ static uint8_t defined_at(const RecordedCase *recorded, uint32_t address)
     return 0xFFU;
 }
 
+/* What the engine is not held to, of the case that @p name has: see the head of this file. */
+static void pass_over(RecordedCase *recorded, const char *name, const uint32_t *registers)
+{
+    if (strncmp(name, "6661", NAME_SIZE) == 0) {
+        recorded->after[Esp] = (recorded->after[Esp] & 0xFFFFU) | (registers[Esp] & 0xFFFF0000U);
+    }
+    if (strncmp(name, "D4", NAME_SIZE) == 0 && recorded->exception == 0) {
+        recorded->defined = 0;
+    }
+}
+
 /* Whether the case comes out as it did on the 386; memory is as before it afterwards. */
-static bool holds(CPUI386 *cpu, const RecordedCase *recorded)
+static bool holds(CPUI386 *cpu, RecordedCase *recorded, const char *name)
 {
     uint32_t registers[REGISTERS];
     uint32_t bytes = (uint32_t) recorded->found + recorded->changed;
@@ -227,6 +238,7 @@ static bool holds(CPUI386 *cpu, const RecordedCase *recorded)
 
     bool same = run(cpu, recorded, registers);
 
+    pass_over(recorded, name, registers);
     for (int at = Cr0; same && at <= Eip; at++) {
         same = registers[at] == recorded->after[at];
     }
@@ -314,7 +326,7 @@ void test_engine_recorded(const char *path)
             left_out++;
             continue;
         }
-        if (!holds(cpu, &recorded)) {
+        if (!holds(cpu, &recorded, (const char *) &names[(size_t) recorded.name * NAME_SIZE])) {
             wrong[recorded.name]++;
             wrong_count++;
         }
@@ -326,9 +338,9 @@ void test_engine_recorded(const char *path)
         }
     }
     cpui386_delete(cpu);
-    host_expect_u32("cases that come out otherwise than on a 386", wrong_count, WRONG_KNOWN);
-    host_expect_u32("stretches with a byte written elsewhere", stray_count, STRAY_KNOWN);
-    for (uint32_t name = 0; wrong_count != WRONG_KNOWN && name < names_count; name++) {
+    host_expect_u32("cases that come out otherwise than on a 386", wrong_count, 0);
+    host_expect_u32("stretches with a byte written elsewhere", stray_count, 0);
+    for (uint32_t name = 0; wrong_count != 0 && name < names_count; name++) {
         if (wrong[name] != 0) {
             printf("%.12s: %u of %u\n", (const char *) &names[(size_t) name * NAME_SIZE],
                    wrong[name], cases[name]);
