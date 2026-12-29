@@ -7,6 +7,8 @@
 #ifndef _ENGINE_TEST_H_
 #define _ENGINE_TEST_H_
 
+#include <stdint.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -15,6 +17,9 @@ void test_engine_tiny386(void);
 
 /* With no @p path to the recorded cases it has nothing to do. */
 void test_engine_recorded(const char *path);
+
+/* Prints the first @p examples of what comes out otherwise. */
+void test_engine_native(uint32_t examples);
 
 #ifdef __cplusplus
 }

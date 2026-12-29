@@ -4,9 +4,11 @@
  * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
  */
 
-/* The x86 engines' own runner: one suite by its name, with the file it reads, or all of them. */
+/* The x86 engines' own runner: one suite by its name, with what it takes, or all of them. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <stdint.h>
 
 #include "engine_test.h"
 #include "host_test.h"
@@ -17,16 +19,22 @@ typedef struct
     void (*run)(void);
 } Suite;
 
-static const char *suite_file = NULL;
+static const char *suite_argument = NULL;
 
 static void run_recorded(void)
 {
-    test_engine_recorded(suite_file);
+    test_engine_recorded(suite_argument);
+}
+
+static void run_native(void)
+{
+    test_engine_native(suite_argument != NULL ? (uint32_t) strtoul(suite_argument, NULL, 10) : 0);
 }
 
 static const Suite suites[] = {
     {"tiny386", test_engine_tiny386},
     {"recorded", run_recorded},
+    {"native", run_native},
 };
 
 #define SUITES_LEN (sizeof(suites) / sizeof(suites[0]))
@@ -35,7 +43,7 @@ int main(int argc, char **argv)
 {
     size_t found = 0;
 
-    suite_file = argc > 2 ? argv[2] : NULL;
+    suite_argument = argc > 2 ? argv[2] : NULL;
     for (size_t at = 0; at < SUITES_LEN; at++) {
         if (argc < 2 || strcmp(argv[1], suites[at].name) == 0) {
             suites[at].run();
