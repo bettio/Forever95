@@ -1,0 +1,118 @@
+The carry and the overflow flag that shifts and rotates of more than one place
+leave were made up, or of a shift the compiler may do as it likes with. Intel
+leaves some of them undefined, but a real 386 is regular: it leaves what the
+last of so many single places would, as SingleStepTests' cases have it. Only a
+byte shifted by 16 or 24 leaves the carry that 8 places do.
+
+A double shift of a word by more than 16 goes on with the source once more.
+
+--- a/i386.c
++++ b/i386.c
+@@ -1898,8 +1898,10 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 	uword x = la(a); \
+ 	uword y = (lb(b)) & 0x1f; \
+ 	if (y) { \
++		/* the last bit out: of 8 bits, 16 and 24 places give what 8 do */ \
++		uword last = BIT == 8 && !(y & 7) ? 8 : y; \
+ 		cpu->cc.dst = sext ## BIT(x << y); \
+-		cpu->cc.dst2 = ((x >> (BIT - y)) & 1); \
++		cpu->cc.dst2 = last > BIT ? 0 : (x >> (BIT - last)) & 1; \
+ 		cpu->cc.op = CC_SHL; \
+ 		cpu->cc.mask = CF | PF | ZF | SF | OF; \
+ 		sa(a, cpu->cc.dst); \
+@@ -1913,7 +1915,7 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 	uword x = la(a); \
+ 	uword y0 = lb(b); \
+ 	uword y = y0 & (BIT - 1); \
+-	uword res = x; \
++	uword res = sext ## BIT(x); \
+ 	if (y) { \
+ 		res = sext ## BIT((x << y) | (x >> (BIT - y))); \
+ 		sa(a, res); \
+@@ -1942,6 +1944,11 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 		SET_BIT(cpu->flags, of1, OF); \
+ 		cpu->cc.mask &= ~(CF | OF); \
+ 		sa(a, res); \
++	} else if ((lb(b)) & 0x1f) { \
++		/* once round and the carry: OF alone is new */ \
++		int of1 = ((x >> (BIT - 1)) & 1) ^ get_CF(cpu); \
++		SET_BIT(cpu->flags, of1, OF); \
++		cpu->cc.mask &= ~OF; \
+ 	}
+ 
+ #define RCLb(...) RCL_helper(8, __VA_ARGS__)
+@@ -1960,6 +1967,10 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 		SET_BIT(cpu->flags, of1, OF); \
+ 		cpu->cc.mask &= ~(CF | OF); \
+ 		sa(a, res); \
++	} else if ((lb(b)) & 0x1f) { \
++		int of1 = ((x ^ (x << 1)) >> (BIT - 1)) & 1; \
++		SET_BIT(cpu->flags, of1, OF); \
++		cpu->cc.mask &= ~OF; \
+ 	}
+ 
+ #define RCRb(...) RCR_helper(8, __VA_ARGS__)
+@@ -1991,9 +2002,11 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 	uword x = la(a); \
+ 	uword y = (lb(b)) & 0x1f; \
+ 	if (y) { \
+-		cpu->cc.src1 = sext ## BIT(x); \
++		uword last = BIT == 8 && !(y & 7) ? 8 : y; \
++		/* what was there before the last place: past the first its sign is 0 */ \
++		cpu->cc.src1 = y == 1 ? sext ## BIT(x) : 0; \
+ 		cpu->cc.dst = sext ## BIT(x >> y); \
+-		cpu->cc.dst2 = (x >> (y - 1)) & 1; \
++		cpu->cc.dst2 = (x >> (last - 1)) & 1; \
+ 		cpu->cc.op = CC_SHR; \
+ 		cpu->cc.mask = CF | PF | ZF | SF | OF; \
+ 		sa(a, cpu->cc.dst); \
+@@ -2003,22 +2016,24 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ #define SHRw(...) SHR_helper(16, __VA_ARGS__)
+ #define SHRd(...) SHR_helper(32, __VA_ARGS__)
+ 
++/* past the operand's size a real 386 goes on with the source again; the sign
++   that changes, or not, is the last place's */
+ #define SHLD_helper(BIT, a, b, c, la, sa, lb, sb, lc, sc) \
+ 	int count = (lc(c)) & 0x1f; \
+ 	uword x = la(a); \
+ 	uword y = lb(b); \
+ 	if (count) { \
+-		cpu->cc.src1 = sext ## BIT(x); \
+-		if (BIT < count) {  /* undocumented */ \
+-			uword z = x; x = y; y = z; \
++		if (BIT < count) { \
++			x = y; \
+ 			count -= BIT; \
+ 		} \
+ 		cpu->cc.dst = sext ## BIT((x << count) | (y >> (BIT - count))); \
+ 		if (count == 1) { \
+ 			cpu->cc.dst2 = sext ## BIT(x); \
+ 		} else { \
+-			cpu->cc.dst2 = sext ## BIT((x << (count - 1)) | (count == 1 ? 0 : (y >> (BIT - (count - 1))))); \
++			cpu->cc.dst2 = sext ## BIT((x << (count - 1)) | (y >> (BIT - (count - 1)))); \
+ 		} \
++		cpu->cc.src1 = cpu->cc.dst2; \
+ 		cpu->cc.op = CC_SHLD; \
+ 		cpu->cc.mask = CF | PF | ZF | SF | OF; \
+ 		sa(a, cpu->cc.dst); \
+@@ -2032,17 +2047,17 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 	uword x = la(a); \
+ 	uword y = lb(b); \
+ 	if (count) { \
+-		if (BIT < count) {  /* undocumented */ \
+-			uword z = x; x = y; y = z; \
++		if (BIT < count) { \
++			x = y; \
+ 			count -= BIT; \
+ 		} \
+-		cpu->cc.src1 = sext ## BIT(x); \
+ 		cpu->cc.dst = sext ## BIT((x >> count) | (y << (BIT - count))); \
+ 		if (count == 1) { \
+ 			cpu->cc.dst2 = sext ## BIT(x); \
+ 		} else { \
+ 			cpu->cc.dst2 = sext ## BIT((x >> (count - 1)) | (y << (BIT - (count - 1)))); \
+ 		} \
++		cpu->cc.src1 = cpu->cc.dst2; \
+ 		cpu->cc.op = CC_SHRD; \
+ 		cpu->cc.mask = CF | PF | ZF | SF | OF; \
+ 		sa(a, cpu->cc.dst); \
