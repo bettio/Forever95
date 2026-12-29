@@ -105,6 +105,8 @@ The network
                                PC can make: fetch /w 127.0.0.1:2323 is one
   From a Windows 95 CD Setup also takes Telnet, FTP and Tracert: they are in the
   System tools of its page for Windows' programs, and start from Start > Run.
+  FTP logs in here, but gets no list and no file: for those the other computer
+  has to call back, and QEMU's network lets nobody in.
   Where a network gives no address, one is typed in under Network in the
   Control Panel (Start > Settings). It is used at once, and kept.
 

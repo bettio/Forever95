@@ -78,8 +78,12 @@ The network
                                With 10.0.2.2 for HOST it is this one; another
                                port goes in the Connect box, by its number
     ftp HOST                   copies files: a name and a password, then dir,
-                               get FILE, put FILE and quit
-    tracert HOST               shows the way there, in an MS-DOS Prompt
+                               get FILE, put FILE and quit. Here only the first
+                               two work: for each list and each file the other
+                               computer has to call back, and QEMU's network
+                               lets nobody in
+    tracert HOST               shows the way there, in an MS-DOS Prompt: here
+                               its end alone, as QEMU's network hides the rest
     ping -t 10.0.2.2           asks this computer, as the machine sees it, for
                                an answer every second, until you close the
                                window; a name will do as well.
