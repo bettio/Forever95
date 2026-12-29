@@ -13,7 +13,7 @@
 
 /*
  * The packet driver's card (ADR-718): one of this process's own on the PC's
- * network, which the network process has it for the asking.
+ * network, which the network process gives to whoever asks.
  */
 
 #include <stdbool.h>

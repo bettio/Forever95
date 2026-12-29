@@ -19,7 +19,7 @@
 void requests_start(void);
 void requests_end(void);
 
-/** @brief Tell nobody of those still under way: the program is done with Winsock */
+/** @brief Tell of each still under way to try again: the program is done with Winsock (Q114ASV) */
 void requests_cancel(void);
 
 #endif /* _WSOCK32_REQUESTS_H_ */

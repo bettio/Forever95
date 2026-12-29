@@ -35,8 +35,9 @@
 #define LOOK_TIMER 1
 #define LOOK_EVERY 200U
 /*
- * The network has asked every server twice by then (address.c). How long
- * Windows 95 waits, and what it says, is not measured yet (PROVISIONAL).
+ * The network has asked every server twice by then (address.c). Windows 95 gives
+ * up after 4 to 5 seconds while the lease is held, and after 8 to 9 without one
+ * (by hand in its second run); what it says then is said here too.
  */
 #define PATIENCE 12500UL
 #define ARGUMENT_SIZE 260U

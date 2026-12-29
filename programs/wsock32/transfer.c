@@ -212,7 +212,8 @@ int WINAPI recv(SOCKET s, void *buf, int len, int flags)
 
 /*
  * Microsoft's own, which is to say in the flags that a datagram was cut short.
- * Windows 95 fails for it as recv does, and leaves them alone (Q114EXM).
+ * Windows 95 fails for it as recv does, and the flags are 0 afterwards (Q114EXM,
+ * Q114ENU).
  */
 int WINAPI WSARecvEx(SOCKET s, void *buf, int len, int *flags)
 {

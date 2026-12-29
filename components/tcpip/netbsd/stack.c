@@ -8,8 +8,9 @@
  *
  * stack_accept, stack_connect and stack_name follow accept, connect and
  * getsockname in NetBSD's sys/kern/uipc_syscalls.c, whose notices are in
- * third_party/netbsd-parts/LICENSE. Everything else here may also be used under
- * the first two licences alone.
+ * third_party/netbsd-parts/LICENSE; and keep_urgent marks a byte as taken as
+ * tcp_recvoob does in sys/netinet/tcp_usrreq.c, which is in third_party/netbsd.
+ * Everything else here may also be used under the first two licences alone.
  */
 
 /*

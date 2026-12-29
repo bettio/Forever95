@@ -10,9 +10,9 @@
 
 /*
  * NETCPL.CPL (ADR-714), ours: the Control Panel's Network applet. Windows 95's
- * opens on a list of clients, adapters, protocols and services; Forever95 has
- * one adapter and one protocol, so this one opens straight on that one's
- * pages, laid out as Windows 95's.
+ * opens on a list of what the network is made of; Forever95 has one adapter and
+ * one protocol, so this one opens straight on that one's pages, laid out as
+ * Windows 95's.
  *
  * What is typed in works at once, where Windows 95 asks for a restart: a new
  * address in place of a restart was introduced in Windows 2000; not in Windows

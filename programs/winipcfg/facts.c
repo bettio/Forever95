@@ -42,7 +42,10 @@ static void other_address_text(const NetAddress *address, char *text)
     }
 }
 
-/* As Windows 95 writes it, "Tue Dec 22 26 9:05:50 AM"; a day below 10 has a 0 (PROVISIONAL). */
+/*
+ * As Windows 95's own file had it in the second run, "Sun Dec 27 26 9:00:05 AM";
+ * a day below 10 has a 0 (PROVISIONAL).
+ */
 static void time_text(Ticks at, char *text)
 {
     static const char days[] = "Sun\0Mon\0Tue\0Wed\0Thu\0Fri\0Sat";

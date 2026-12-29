@@ -20,7 +20,12 @@ typedef struct ErrorWords
     const char *words;
 } ErrorWords;
 
-/* Windows 95's own words: C's errors, System V's among them, and Winsock's (Q114PER). */
+/*
+ * What Windows 95 printed when it was asked for one number after another: C's
+ * errors, System V's among them, and Winsock's. w95t.q114per holds 0 to 60 and
+ * all of Winsock's; 61 to 152 were asked for by hand in the same run, and
+ * winsock.perror holds some of those.
+ */
 static const ErrorWords known_errors[] = {
     {1, "Not Owner"},
     {2, "No Such file or directory"},

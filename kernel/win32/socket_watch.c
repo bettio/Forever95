@@ -146,9 +146,11 @@ void socket_watch_inherit(Socket *accepted, const Socket *listener, uint32_t han
 }
 
 /*
- * A connection is told of before what came over it (Q114ASE). Nothing is held
- * back any more once the network brings something (Q114ASR posted_before_it), or
- * another thread makes a request: the window's own may wait for a message by then.
+ * A connection is told of before anything else about it: before that it may
+ * write, in Q114ASE, where nothing had come yet (PROVISIONAL for bytes that
+ * have). A new watch has an order of its own (Q114ASB). Nothing is held back any
+ * more once the network brings something (Q114ASR posted_before_it), or another
+ * thread makes a request: the window's own may wait for a message by then.
  */
 void socket_watch_look(Socket *socket)
 {
@@ -171,10 +173,10 @@ void socket_watch_asking(Socket *socket, const NetRequest *request)
 
 /*
  * What is left after a request of the window's own thread is told of behind the
- * messages which that thread posts itself before it looks for one. Windows 95's
- * TELNET receives a part and posts itself that there is one, and it loses text
- * when the next part is told of before that (PROVISIONAL: in which order Windows
- * 95 has the two).
+ * messages which that thread posts itself before it looks for one. As its calls
+ * show, Windows 95's TELNET receives a part and then posts itself a message, and
+ * it loses text when the next part is told of before that (PROVISIONAL: in which
+ * order Windows 95 has the two).
  */
 static void hold(Socket *socket)
 {

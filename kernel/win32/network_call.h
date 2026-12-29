@@ -37,7 +37,7 @@ uint32_t network_call_serve(uint32_t call, uint32_t at);
 uint32_t network_call_move(uint32_t handle, bool send, void *bytes, uint32_t length,
                            uint32_t *moved);
 
-/* ReadFile and WriteFile say no more of what a socket refuses them at once (Q114OVR). */
+/* With an event, ReadFile and WriteFile say no more of what a socket refuses at once (Q114OVR). */
 #define NETWORK_CALL_FAILED 0xFFFFFFFFU
 
 /**

@@ -492,7 +492,7 @@ void requests_cancel(void)
     for (Request *request = requests; request != 0; request = request->next) {
         const Question *question = &request->question;
 
-        /* A program that ends Winsock is told of each, to try again (Q114ASV). */
+        /* A program that ends Winsock is told to try again (Q114ASV, which had one under way). */
         if (!request->cancelled && post_message != 0 && is_window(question->window)) {
             (void) post_message(question->window, question->message, request->number,
                                 MAKELPARAM(0, WSATRY_AGAIN));

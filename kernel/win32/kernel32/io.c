@@ -210,7 +210,7 @@ static bool move_socket(DWORD hFile, bool write, void *bytes, uint32_t length, u
 /*
  * A socket's call with an OVERLAPPED, as Q114OVR has it. Without an event it
  * waits like any other, and leaves the count in the structure too. With one it
- * is always still going on, whatever it moved already.
+ * is still going on, whatever it moved already; but one for no bytes is over.
  */
 static bool move_beside(DWORD hFile, bool write, void *bytes, uint32_t length, DWORD *count,
                         void *structure)

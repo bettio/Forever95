@@ -15,7 +15,8 @@
  * Services and protocols by their names and numbers (ADR-707), and networks by
  * their names: one answer of each thread's for all, which the next question
  * writes over. Windows 95 lays the structures out without a gap: the protocol
- * of a service is at 10 (Q113WNAM, Q114ASH; a network's is PROVISIONAL).
+ * of a service is at 10 (Q113WNAM, Q114ASH), and so is a network's number
+ * (Q114ENU).
  */
 
 #include "tables.h"

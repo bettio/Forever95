@@ -12,10 +12,11 @@
  *
  * Sockets have numbers of this module's, 1, 2, 3 and so on, as handles are
  * wider than a word. A call that waits lets the program's own messages through
- * by a blocking hook, this module's or the program's. WSOCK32's messages, of
- * sockets and of names asked for, go to a window of this module's, which the
- * program's own loop serves: it turns each into one of 16 bits and posts that
- * on.
+ * by a blocking hook, this module's or the program's; this module's lets none
+ * through while a name is looked up, or in a select with a limit. WSOCK32's
+ * messages, of sockets and of names asked for, go to a window of this module's,
+ * which the program's own loop serves: it turns each into one of 16 bits and
+ * posts that on.
  */
 
 #include "w16_handlers.h"

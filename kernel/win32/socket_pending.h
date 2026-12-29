@@ -28,7 +28,8 @@ extern "C" {
  *
  * A call belongs to the handle it was made with, and is over when that is
  * closed, with 0 bytes and its event set, as any other that comes to nothing
- * (Q114OVE). So a program that ends leaves none: its sockets are closed first.
+ * (Q114OVE, whose sockets had one handle each). So a program that ends leaves
+ * none: its sockets are closed first.
  */
 
 /* A call that has begun: the program's own addresses, and what is done of it already. */

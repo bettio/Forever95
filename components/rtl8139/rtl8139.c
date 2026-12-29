@@ -482,9 +482,10 @@ static void rx_return(void)
 
 /*
  * Other frames are wanted. The card is told with its receiver off, and both
- * sides begin the ring anew: a real card does so when it receives again,
- * QEMU's whenever it is told which frames to take. What the ring has is taken
- * out first; what comes in between is lost, as Ethernet allows.
+ * sides begin the ring anew: QEMU's does so whenever it is told which frames to
+ * take, and a real card is taken to when it receives again (PROVISIONAL: no run
+ * on one). What the ring has is taken out first; what comes in between is lost,
+ * as Ethernet allows.
  */
 static void rx_begin_anew(void)
 {

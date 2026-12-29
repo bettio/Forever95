@@ -202,9 +202,9 @@ static unsigned long __stdcall receive_all(void *argument)
     return 0;
 }
 
-/* accept waits for a caller, recv for what it says, and then for its end. */
 static int refuses(int answer, int error);
 
+/* accept waits for a caller, recv for what it says, and then for its end. */
 static int check_stream(void)
 {
     static Job caller;
@@ -480,7 +480,8 @@ static unsigned int connected_at(int backlog)
 /* As many wait as the program asked for, one at least, and one more, which is there on its way. */
 static int check_callers(void)
 {
-    return connected_at(0) == 2 && connected_at(-1) == 2 && connected_at(1) == 2 && connected_at(8) == 9 && connected_at(100) == CALLERS;
+    return connected_at(0) == 2 && connected_at(-1) == 2 && connected_at(1) == 2 &&
+           connected_at(8) == 9 && connected_at(100) == CALLERS;
 }
 
 static unsigned int hooked;

@@ -184,7 +184,7 @@ static void card_out(uint32_t port, uint32_t value)
     }
     switch (offset) {
     case COMMAND:
-        /* A real card begins its ring anew when it receives again. */
+        /* As a real card is taken to begin its ring anew when it receives again (PROVISIONAL). */
         if ((value & ~fake.command & COMMAND_RX_ON) != 0) {
             fake.written = 0;
             fake.read_pointer = 0xFFF0U;

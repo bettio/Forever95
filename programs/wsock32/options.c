@@ -10,8 +10,9 @@
 
 /*
  * A socket's options (ADR-704), those Windows 95 has, as Q114OPT found them:
- * which there are for streams and for datagrams, and what each reads as; and
- * those of datagrams to groups of machines (ADR-715, Q114UNR).
+ * which there are for streams and for datagrams, and what each reads as, but
+ * that no listener was asked whether it is one (PROVISIONAL); and those of
+ * datagrams to groups of machines (ADR-715, Q114UNR, Q114GRP).
  */
 
 #include "network.h"
@@ -191,7 +192,7 @@ static DWORD read_option(SOCKET s, const Option *option, const NetWaited *look, 
         *value = values[0];
         break;
     case RuleGroupMember:
-        /* PROVISIONAL: no run has asked for one. */
+        /* It can be set alone (Q114GRP). */
         error = WSAENOPROTOOPT;
         break;
     }

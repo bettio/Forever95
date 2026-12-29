@@ -12,10 +12,11 @@
 #define _NETCALL_SETTINGS_H_
 
 /*
- * What somebody typed in for the network (ADR-714), in the registry where
- * Windows 95 keeps it: the address and the gateways with the protocol, in
- * Class\NetTrans\0000, the PC's name and who knows the others' with TCP/IP's
- * own settings, in VxD\MSTCP. Init has the network follow it at every start,
+ * What somebody typed in for the network (ADR-714), in the registry: the address
+ * and the gateways with the protocol, in Class\NetTrans\0000, where Windows 95
+ * keeps them (seen in its second run); the PC's name and who knows the others'
+ * with TCP/IP's own settings, in VxD\MSTCP, where Windows 95 reads the name
+ * (Q114NAM; the rest PROVISIONAL). Init has the network follow it at every start,
  * and whoever changes it does at once.
  */
 

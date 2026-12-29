@@ -155,10 +155,11 @@ int WINAPI WSAStartup(WORD wVersionRequired, WSADATA *lpWSAData)
 }
 
 /*
- * The last one closes the sockets still open, and no name asked for with a
- * message is told of any more (PROVISIONAL). Every number that has named one
- * since the first start is looked at, so that a number that is no socket any
- * more leaves its error behind (Q113WSA, Q113WTHR; the rest PROVISIONAL).
+ * The last one closes the sockets still open, and tells of a name asked for with
+ * a message to try again (Q114ASV). It can leave error 6 behind: here when a
+ * number has named a socket since the first start and names none any more, as
+ * after the sockets of Q114TWO. That is our reading (PROVISIONAL): in Q114OVE
+ * Windows 95 left none though some had been closed.
  */
 int WINAPI WSACleanup(void)
 {

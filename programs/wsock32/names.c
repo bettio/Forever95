@@ -50,8 +50,8 @@ static void look_at_network(NetStatus *status)
     }
 }
 
-/* The computer's name, or the one typed in for its network (Q114NAM); and the network's domain
- * behind it when it has one. */
+/* The computer's name, or the one the registry has for its network (Q114NAM); and the network's
+ * domain behind it when it has one. */
 typedef struct OwnName
 {
     char text[NETWORK_HOST_SIZE + NET_NAME_SIZE];
@@ -243,7 +243,8 @@ DWORD host_by_name(WinsockThread *thread, const char *name, HostAnswer *answer)
     return network_there() ? find_name(thread, name, answer) : WSANO_DATA;
 }
 
-/* The length is not looked at, and told as it came, but for what HOSTS has (Q114NAD). */
+/* The length is not looked at, and told as it came (Q114NAD); for what HOSTS has it is 4, and
+ * nobody asked for that with another (PROVISIONAL). */
 DWORD host_by_address(WinsockThread *thread, const char *address, int length, int type,
                       HostAnswer *answer)
 {

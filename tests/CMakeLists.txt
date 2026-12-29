@@ -14742,7 +14742,7 @@ if(FOREVER95_GUI)
         MASK "\\|catch\\|f=(size|large)\\|r=(-1\\|e=10035|32768\\|e=0|6[0-9]+\\|e=0)\\|.*" "|catch|large"
              "\\|of_100=(9|[1-9][0-9])$" "|of_100=some")
 
-    # Every option at every level.
+    # Every option there is a name for, each at its own level.
     forever95_add_sockets_probe(Q114OPT)
 
     forever95_add_sockets_probe(Q114IOC)
@@ -14806,8 +14806,8 @@ if(FOREVER95_GUI)
 
     # What ends them. The children, one with a socket of its parent's, are left
     # out: w95t.q114hnd has one, and a read of an inherited socket, which works
-    # here, fails there without an error. WSACleanup leaves the error of a
-    # socket that was closed as a handle before.
+    # here, fails there without an error. WSACleanup leaves error 6 here, for a
+    # socket that was closed as a handle before, and none there.
     forever95_add_sockets_probe(Q114OVE
         REPLACE "|write|f=write_cut|r=0|e=997|n=0|i=own|h=60000|ev=0"
                 "|write|f=write_cut|r=0|e=997|n=0|i=own|h=60000|ev=1"
@@ -14842,9 +14842,10 @@ if(FOREVER95_GUI)
                 "|heard|f=far_at_its_address|r=0|t=|by=nobody"
         TIMEOUT 60)
 
-    # SO_LINGER and its other half, echo requests of every size, and calls to a
-    # port that somebody has and does not listen at: refused there after a
-    # second and a half, and here not answered at all, as BSD has it.
+    # SO_LINGER and its other half, echo requests with every room for the
+    # answer, and calls to a port that somebody has and does not listen at:
+    # refused there after a second and a half, and here not answered at all, as
+    # BSD has it.
     forever95_add_sockets_probe(Q114PTS PEER
         REPLACE "|job|f=bound|r=-1|e=10061" "|job|f=bound|r=-1|e=10060"
                 "|job|f=bound_everywhere|r=-1|e=10061" "|job|f=bound_everywhere|r=-1|e=10060"
@@ -14913,8 +14914,9 @@ if(FOREVER95_GUI)
 
     # Names asked for with a message (ADR-713): of hosts, services and
     # protocols, with each answer's length and where its parts are, and a
-    # request cancelled twice. For a room that is too small Windows 95 counts in
-    # the host's other name, which it still knew from the request before.
+    # request cancelled twice. For a room that is too small Windows 95 wants 80
+    # bytes, and here 64 are: most likely it counts in the host's other name,
+    # which it knew from the request before.
     forever95_add_sockets_probe(Q114ASH PEER DISK w95t_winsock_names
         REPLACE "|f=small_room|same=1|err=10055|len=80" "|f=small_room|same=1|err=10055|len=64"
         TIMEOUT 60)
@@ -14924,13 +14926,13 @@ if(FOREVER95_GUI)
     forever95_add_sockets_probe(Q114EXM PEER DISK w95t_winsock_names TIMEOUT 30)
 
     # Both again in the second run: where a service's names lie in a program's
-    # room, whose order the call itself tells of an unknown one, and every size
-    # and list of protocols, WSARecvEx's flags, and a network's number.
+    # room, and what the call itself says of an unknown one; every size and list
+    # of protocols, WSARecvEx's flags, and a network's number.
     forever95_add_sockets_probe(Q114ASV PEER DISK w95t_winsock_names
         REPLACE "|ask|f=unknown|r=1|e=11004" "|ask|f=unknown|r=1|e=0"
         TIMEOUT 60)
     forever95_add_sockets_probe(Q114ENU PEER DISK w95t_winsock_names)
-    # Every number's words, and where they go.
+    # The words of C's numbers up to 60 and of all of Winsock's, and where they go.
     forever95_add_sockets_probe(Q114PER PEER DISK w95t_winsock_names)
 
     # USER32's small calls of a viewer's setup and of MFC's programs: CopyIcon,
@@ -29668,8 +29670,10 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             "USER_EXCEPTION:"
             "PANIC:")
 
-    # An error in words on standard error alone, for the numbers w95t.q114per does
-    # not ask about: Windows 95 said each of them so in its second run.
+    # An error in words on standard error alone. Of the numbers past 60, which
+    # w95t.q114per does not ask about, some that Windows 95 was asked for by hand
+    # in its second run; two of Winsock's without words, which that test has too;
+    # one that nobody asked for (PROVISIONAL); and no text (Q114NUL).
     forever95_build_pe_fixture(
         NAME app_winsock_perror
         SOURCE app_winsock_perror.c
