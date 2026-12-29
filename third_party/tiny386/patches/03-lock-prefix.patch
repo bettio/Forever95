@@ -1,0 +1,70 @@
+A LOCK prefix was passed over. A processor takes it before an instruction
+that reads and writes memory in one go, and refuses it as an invalid opcode
+before any other, BT included. SingleStepTests' cases have a real 386 do so
+for each instruction.
+
+--- a/i386.c
++++ b/i386.c
+@@ -3985,6 +3985,44 @@ static bool pmcall(CPUI386 *cpu, bool opsz16, uword addr, int sel, bool isjmp);
+ static bool pmret(CPUI386 *cpu, bool opsz16, int off, bool isiret);
+ noinline static bool __IRETD_real_mode_helper(CPUI386 *cpu);
+ 
++/* whether what follows a LOCK prefix changes memory in a way that can be
++   locked; bytes that cannot be read fault by themselves */
++noinline static bool lock_allowed(CPUI386 *cpu)
++{
++	OptAddr res;
++	uword ip = cpu->next_ip;
++	bool two = false;
++	u8 op, modrm, regs;
++#define NEXT(b) \
++	if (ip - cpu->ip > 14 || !translate8r(cpu, &res, SEG_CS, ip)) return true; \
++	b = load8(cpu, &res); \
++	ip++;
++	do {
++		NEXT(op)
++	} while ((op & ~0x18) == 0x26 || (op & ~3) == 0x64 || op == 0xf0 || (op & ~1) == 0xf2);
++	if (op == 0x0f) {
++		two = true;
++		NEXT(op)
++	}
++	/* regs: the ModRM byte's middle fields that count */
++	switch (op | two << 8) {
++	case 0x1ab: case 0x1b3: case 0x1bb: regs = 0xff; break;
++	case 0x1ba: regs = 0xe0; break;
++	case 0x1b0: case 0x1b1: case 0x1c0: case 0x1c1: regs = cpu->gen > 3 ? 0xff : 0; break;
++	case 0x1c7: regs = 0x02; break;
++	case 0x80: case 0x81: case 0x82: case 0x83: regs = 0x7f; break;
++	case 0x86: case 0x87: regs = 0xff; break;
++	case 0xf6: case 0xf7: regs = 0x0c; break;
++	case 0xfe: case 0xff: regs = 0x03; break;
++	default: regs = !two && op < 0x38 && (op & 7) < 2 ? 0xff : 0;
++	}
++	if (!regs)
++		return false;
++	NEXT(modrm)
++#undef NEXT
++	return modrm < 0xc0 && (regs >> ((modrm >> 3) & 7) & 1);
++}
++
+ static bool verbose;
+ 
+ #define ARGCOUNT_IMPL(_0, _1, _2, _3, _4, _5, _6, _7, _8, _9, _10, _11, _12, _13, _14, _15, _16, _17, ...) _17
+@@ -4071,7 +4109,7 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
+ 		HANDLE_PREFIX(0x67, adsz16 = !code16)
+ 		HANDLE_PREFIX(0xf3, rep = 1) // REP
+ 		HANDLE_PREFIX(0xf2, rep = 2) // REPNE
+-		HANDLE_PREFIX(0xf0, /*lock = true*/)
++		HANDLE_PREFIX(0xf0, if (!lock_allowed(cpu)) THROW0(EX_UD))
+ #undef HANDLE_PREFIX
+ 		break;
+ 	}
+@@ -4128,7 +4166,7 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
+ 		HANDLE_PREFIX(67, adsz16 = !code16)
+ 		HANDLE_PREFIX(f3, rep = 1) // REP
+ 		HANDLE_PREFIX(f2, rep = 2) // REPNE
+-		HANDLE_PREFIX(f0, /*lock = true*/)
++		HANDLE_PREFIX(f0, if (!lock_allowed(cpu)) THROW0(EX_UD))
+ #undef HANDLE_PREFIX
+ #endif
+ 	eswitch(b1) {

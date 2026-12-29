@@ -23,8 +23,8 @@
 #include "i386.h"
 
 /* How many cases still come out otherwise, and how many stretches leave a stray byte. */
-#define WRONG_KNOWN 3996U
-#define STRAY_KNOWN 119U
+#define WRONG_KNOWN 2392U
+#define STRAY_KNOWN 39U
 
 /* The highest address that real mode reaches is 10FFEFh. */
 #define MEMORY_SIZE 0x110000U
