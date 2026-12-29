@@ -4282,13 +4282,15 @@
 
 /*
  * gui.w16_run: a program from C: run to its end by the runner, with the code STDIN.TXT names, and
- * each key STDIN.TXT gives typed into a window that then went, none of them on the taskbar.
+ * each key STDIN.TXT gives typed into a window that then went, none of them on the taskbar, and
+ * each text that it names in one of them.
  */
 #define APP_W16_RUN_STARTED 0x0001
 #define APP_W16_RUN_ENDED 0x0002
 #define APP_W16_RUN_CODE 0x0004
 #define APP_W16_RUN_KEYS 0x0008
 #define APP_W16_RUN_UNLISTED 0x0010
+#define APP_W16_RUN_TEXT 0x0020
 
 /*
  * gui.w16_extract_icon: a 16-bit module's icons taken from its file, as a

@@ -6148,7 +6148,7 @@ static void run_w16_run_suite(const SuiteContext *context, bool cd)
     static const AppCheck checks[] = {
         {"w16_started", APP_W16_RUN_STARTED},   {"w16_ended", APP_W16_RUN_ENDED},
         {"w16_code", APP_W16_RUN_CODE},         {"w16_keys", APP_W16_RUN_KEYS},
-        {"w16_unlisted", APP_W16_RUN_UNLISTED},
+        {"w16_unlisted", APP_W16_RUN_UNLISTED}, {"w16_text", APP_W16_RUN_TEXT},
     };
 
     run_drive_checks(context, checks, sizeof(checks) / sizeof(checks[0]), cd ? 4 : 2, cd ? 2 : 1,
