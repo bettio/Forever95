@@ -165,6 +165,15 @@ bool handle_table_narrow(ProcessHandles *handles, uint32_t handle, uint32_t acce
 bool handle_table_set_modeless(ProcessHandles *handles, uint32_t handle);
 
 /**
+ * @brief Make @p handle, a console's, the process's standard one for @p selector
+ *
+ * A program hands its standard handles to a child through STARTUPINFO, so a
+ * child inherits them (PROVISIONAL: as their documentation has it; no run has
+ * looked at the mark on Windows 95).
+ */
+void handle_table_give_std_handle(ProcessHandles *handles, uint32_t selector, uint32_t handle);
+
+/**
  * @brief Give a child its parent's inheritable handles, at the same values
  */
 void handle_table_inherit(ProcessHandles *child, const ProcessHandles *parent);

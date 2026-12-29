@@ -23278,6 +23278,7 @@ if(FOREVER95_GUI AND FOREVER95_CAN_BUILD_PE_FIXTURES)
             "APP_STDOUT: child_shown kept"
             "CHECK: child_shown_window PASS"
             "CHECK: child_shown_kept PASS"
+            "CHECK: child_shown_handed PASS"
             "CHECK: child_shown_hidden PASS"
             "CHECK: child_shown_stack_balance PASS"
             "CHECK: view_ended PASS"

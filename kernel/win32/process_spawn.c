@@ -485,7 +485,7 @@ static void give_console_handle(ProcessHandles *handles, uint32_t selector, Cons
     } else {
         console_buffer_hold(console->active);
     }
-    handle_table_set_std_handle(handles, selector, handle);
+    handle_table_give_std_handle(handles, selector, handle);
 }
 
 /*

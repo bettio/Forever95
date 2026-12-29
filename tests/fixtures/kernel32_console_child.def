@@ -8,6 +8,7 @@ CloseHandle@4
 GetCommandLineA@0
 GetStdHandle@4
 GetConsoleMode@8
+ReadConsoleOutputCharacterA@20
 WriteFile@20
 CreateFileA@28
 Sleep@4

@@ -14,7 +14,9 @@
  * a windowed program has none, a child gets a window titled after it and
  * reported as its own, and its standard handles are its console's, what it
  * writes mirrored; one its starter gave standard handles keeps them, and
- * what it writes on its console is not mirrored. Each child reports through
+ * what it writes on its console is not mirrored. A child of its own that is
+ * handed its standard output writes on that console, as a Windows program
+ * started at the MS-DOS Prompt has to. Each child reports through
  * its exit code, and the program in its exit status (ADR-029).
  */
 
@@ -66,6 +68,11 @@ __declspec(dllimport) int __stdcall GetExitCodeProcess(void *hProcess, unsigned 
 __declspec(dllimport) int __stdcall CloseHandle(void *hObject);
 __declspec(dllimport) char *__stdcall GetCommandLineA(void);
 __declspec(dllimport) void *__stdcall GetStdHandle(unsigned long nStdHandle);
+__declspec(dllimport) int __stdcall ReadConsoleOutputCharacterA(void *hConsoleOutput,
+                                                                char *lpCharacter,
+                                                                unsigned long nLength,
+                                                                unsigned long dwReadCoord,
+                                                                unsigned long *lpNumberOfCharsRead);
 __declspec(dllimport) int __stdcall GetConsoleMode(void *hConsoleHandle, unsigned long *lpMode);
 __declspec(dllimport) int __stdcall WriteFile(void *hFile, const void *lpBuffer,
                                               unsigned long nNumberOfBytesToWrite,
@@ -94,6 +101,7 @@ __declspec(dllimport) unsigned long __stdcall GetWindowThreadProcessId(void *hWn
 #define SW_HIDE 0
 #define SW_SHOWNORMAL 1
 #define STD_OUTPUT_HANDLE ((unsigned long) (-11))
+#define GENERIC_READ 0x80000000UL
 #define GENERIC_WRITE 0x40000000UL
 #define OPEN_EXISTING 3UL
 #define INVALID_HANDLE ((void *) -1)
@@ -107,6 +115,9 @@ __declspec(dllimport) unsigned long __stdcall GetWindowThreadProcessId(void *hWn
 #define CHILD_SHOWN '1'
 #define CHILD_KEPT '2'
 #define CHILD_HIDDEN '3'
+/* It is started by the one that is shown, with that one's output. */
+#define CHILD_HANDED '4'
+#define HANDED "child_shown handed"
 
 /* What each child found, in its exit code. */
 #define FOUND_ORIGIN 0x01UL
@@ -115,6 +126,8 @@ __declspec(dllimport) unsigned long __stdcall GetWindowThreadProcessId(void *hWn
 #define FOUND_OWNER 0x08UL
 #define FOUND_WRITTEN 0x10UL
 #define FOUND_ALL 0x1FUL
+/* The one that is shown alone: what its own child wrote is on its console. */
+#define FOUND_HANDED 0x20UL
 
 void mainCRTStartup(void);
 
@@ -177,6 +190,31 @@ static int write_to(void *file, const char *text)
     return ok && written == app_strlen(text);
 }
 
+static unsigned long run_child(char part, unsigned long flags, int show, int give_output);
+
+/* Whether the console's second row begins with what the child was to write there. */
+static int handed_shown(void)
+{
+    char cells[sizeof(HANDED) - 1];
+    unsigned long read = 0;
+    void *console;
+    int ok;
+    int right;
+
+    CALL(console = CreateFileA("CONOUT$", GENERIC_READ | GENERIC_WRITE, 3, 0, OPEN_EXISTING, 0, 0));
+    if (console == INVALID_HANDLE) {
+        return 0;
+    }
+    CALL(ok = ReadConsoleOutputCharacterA(console, cells, sizeof(cells), 1UL << 16, &read));
+    right = ok && read == sizeof(cells);
+    for (unsigned long i = 0; right && i < sizeof(cells); i++) {
+        right = cells[i] == HANDED[i];
+    }
+    CALL(CloseHandle(console));
+
+    return right;
+}
+
 static unsigned long child(char part)
 {
     unsigned long found = origin() == ORIGIN_OWN_WINDOW ? FOUND_ORIGIN : 0;
@@ -189,6 +227,9 @@ static unsigned long child(char part)
 
     CALL(output = GetStdHandle(STD_OUTPUT_HANDLE));
     CALL(ok = GetConsoleMode(output, &mode));
+    if (part == CHILD_HANDED) {
+        return write_to(output, HANDED "\r\n") && ok && stack_balanced ? FOUND_ALL : 0;
+    }
     window = console_window(part != CHILD_HIDDEN);
     if (window != 0) {
         found |= FOUND_WINDOW;
@@ -201,6 +242,9 @@ static unsigned long child(char part)
     case CHILD_SHOWN:
         found |= ok ? FOUND_HANDLES : 0;
         found |= write_to(output, "child_shown mirrored\r\n") ? FOUND_WRITTEN : 0;
+        if (run_child(CHILD_HANDED, 0, SW_SHOWNORMAL, 1) == FOUND_ALL && handed_shown()) {
+            found |= FOUND_HANDED;
+        }
         break;
     case CHILD_KEPT:
         found |= !ok ? FOUND_HANDLES : 0;
@@ -294,8 +338,12 @@ void mainCRTStartup(void)
         checks |= APP_CHILD_SHOWN_HIDDEN;
     }
     CALL(ok = FreeConsole());
-    if (ok && run_child(CHILD_SHOWN, 0, SW_SHOWNORMAL, 0) == FOUND_ALL) {
-        checks |= APP_CHILD_SHOWN_WINDOW;
+    if (ok) {
+        unsigned long found = run_child(CHILD_SHOWN, 0, SW_SHOWNORMAL, 0);
+
+        checks |= (found & FOUND_ALL) == FOUND_ALL && found != CHILD_FAILED ? APP_CHILD_SHOWN_WINDOW
+                                                                            : 0;
+        checks |= found == (FOUND_ALL | FOUND_HANDED) ? APP_CHILD_SHOWN_HANDED : 0;
     }
     if (ok && run_child(CHILD_KEPT, 0, SW_SHOWNORMAL, 1) == FOUND_ALL) {
         checks |= APP_CHILD_SHOWN_KEPT;

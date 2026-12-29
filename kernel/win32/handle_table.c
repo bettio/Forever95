@@ -339,6 +339,12 @@ static bool shareable(const Win32HandleEntry *entry)
            entry->type != Win32HandleSnapshot;
 }
 
+void handle_table_give_std_handle(ProcessHandles *handles, uint32_t selector, uint32_t handle)
+{
+    (void) handle_table_set_inheritable(handles, handle, true);
+    handle_table_set_std_handle(handles, selector, handle);
+}
+
 uint32_t handle_table_duplicate(ProcessHandles *handles, uint32_t handle)
 {
     return handle_table_copy(handles, handle, handles, false);

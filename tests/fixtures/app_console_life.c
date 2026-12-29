@@ -118,6 +118,7 @@ __declspec(dllimport) void __stdcall SetLastError(unsigned long dwErrCode);
 #define CHILD_OWN '2'
 #define CHILD_DETACHED '3'
 #define CHILD_INHERITED '4'
+#define CHILD_GIVEN '5'
 #define CHILD_RIGHT 1UL
 #define CHILD_WRONG 2UL
 
@@ -213,6 +214,8 @@ static char child_part(void)
     return 0;
 }
 
+static unsigned long run_child(char part, unsigned long flags, void *output);
+
 /* The children: each checks its console and ends with CHILD_RIGHT or CHILD_WRONG. */
 static void child(char part)
 {
@@ -235,11 +238,17 @@ static void child(char part)
             out = open_console("CONOUT$", 0);
             right = out == INVALID_HANDLE && GetLastError() == KEPT;
             CALL(right = right && AllocConsole());
+            /* Its standard output is that console's now, for a child it hands it to as well. */
+            CALL(out = GetStdHandle(STD_OUTPUT_HANDLE));
+            right = right && run_child(CHILD_GIVEN, 0, out) == CHILD_RIGHT;
             right = right && console_writes(0, 0, "D", 1);
             break;
         case CHILD_INHERITED:
             CALL(right = WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), "INHERIT", 7, &count, 0));
             right = right && count == 7;
+            break;
+        case CHILD_GIVEN:
+            CALL(right = GetConsoleMode(GetStdHandle(STD_OUTPUT_HANDLE), &count));
             break;
         default:
             break;

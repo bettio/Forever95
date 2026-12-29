@@ -511,15 +511,15 @@ static bool give_std_handles(Console *console)
 
     if (input != WIN32_HANDLE_NONE) {
         console_hold(console);
-        handle_table_set_std_handle(handles, STD_INPUT_HANDLE, input);
+        handle_table_give_std_handle(handles, STD_INPUT_HANDLE, input);
     }
     if (output != WIN32_HANDLE_NONE) {
         console_buffer_hold(console->active);
-        handle_table_set_std_handle(handles, STD_OUTPUT_HANDLE, output);
+        handle_table_give_std_handle(handles, STD_OUTPUT_HANDLE, output);
     }
     if (error != WIN32_HANDLE_NONE) {
         console_buffer_hold(console->active);
-        handle_table_set_std_handle(handles, STD_ERROR_HANDLE, error);
+        handle_table_give_std_handle(handles, STD_ERROR_HANDLE, error);
     }
 
     return true;

@@ -9196,6 +9196,7 @@ static void run_console_child_shown_checks(const SuiteContext *context)
     static const AppCheck child_shown_checks[] = {
         {"child_shown_window", APP_CHILD_SHOWN_WINDOW},
         {"child_shown_kept", APP_CHILD_SHOWN_KEPT},
+        {"child_shown_handed", APP_CHILD_SHOWN_HANDED},
         {"child_shown_hidden", APP_CHILD_SHOWN_HIDDEN},
         {"child_shown_stack_balance", APP_CHILD_SHOWN_STACK_BALANCE},
     };
