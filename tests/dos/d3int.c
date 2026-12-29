@@ -305,6 +305,16 @@ static void state(const char *what)
     dos_flush();
 }
 
+/* A wait that never leaves protected mode: the BIOS's count read through its selector. */
+static void spin(WORD ticks)
+{
+    DWORD from = dos_ticks();
+    DWORD bound = 20000000UL;
+
+    while (dos_ticks() - from < ticks && --bound != 0) {
+    }
+}
+
 /* A software interrupt to a protected-mode handler, with the virtual flag on and off. */
 static void software(void)
 {
@@ -325,6 +335,10 @@ static void software(void)
 
             pm_regs(&regs, 0x1234);
             regs.flags_in = DOS_CARRY;
+            /* The timer calls this one too: right behind a tick there is time until the next. */
+            if (vectors[i] == 0x1C) {
+                spin(1);
+            }
             from = pm_frame_next;
             esp = pm_esp();
             dpmi_if(off ? 0x0900 : 0x0901);
@@ -451,14 +465,17 @@ static void flags(void)
     state("end");
 }
 
-/* A wait that never leaves protected mode: the BIOS's count read through its selector. */
-static void spin(WORD ticks)
+/* How many handlers of a tick @p with names. */
+static WORD handlers(int with)
 {
-    DWORD from = dos_ticks();
-    DWORD bound = 20000000UL;
+    WORD count = 0;
+    int one;
 
-    while (dos_ticks() - from < ticks && --bound != 0) {
+    for (one = TIMER_PM_08; one < TIMER_IN_REAL_MODE; one <<= 1) {
+        count += (with & one) != 0;
     }
+
+    return count;
 }
 
 /* Two ticks with handlers on INT 8 and 1Ch, in protected mode, real mode or both. */
@@ -524,8 +541,11 @@ static void timer(const char *what, int with)
         dos_dec("count", count);
         dos_flush();
     }
-    /* A tick is as many frames as there are handlers: the first tick's, at most four. */
-    for (i = 0; i < count && i < 4; i++) {
+    /*
+     * A tick is as many frames as there are handlers: the two ticks', at most
+     * four. A busy host may bring another tick right behind them.
+     */
+    for (i = 0; i < count && i < 2 * handlers(with) && i < 4; i++) {
         show_frame(what, (WORD) (from + i), esp);
     }
 }
