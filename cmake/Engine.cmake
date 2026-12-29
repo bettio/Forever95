@@ -85,7 +85,7 @@ if(FOREVER95_FIXTURE_CLANG)
     foreach(file i386.c fpu.c)
         engine_machine_object("${tiny386_dir}/${file}" ${tiny386_flags})
     endforeach()
-    foreach(file engine/tiny386.c)
+    foreach(file engine/tiny386.c vmhost/emulated.c vmhost/real.c)
         engine_machine_object("${CMAKE_SOURCE_DIR}/programs/${file}" -std=c11 -O2 -Wall -Wextra
                               -Werror)
     endforeach()
