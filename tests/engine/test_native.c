@@ -29,8 +29,6 @@
 #include "i386.h"
 #include "native.h"
 
-/* How many cases still come out otherwise. */
-#define WRONG_KNOWN 425U
 #define CASES 200000U
 #define SEED 0x9E3779B97F4A7C15ULL
 
@@ -1004,9 +1002,8 @@ void test_engine_native(uint32_t examples)
     }
     native_end();
     cpui386_delete(engine);
-    host_expect_u32("cases that come out otherwise than on this processor", wrong_count,
-                    WRONG_KNOWN);
-    for (uint32_t row = 0; wrong_count != WRONG_KNOWN && row < ROWS_LEN; row++) {
+    host_expect_u32("cases that come out otherwise than on this processor", wrong_count, 0);
+    for (uint32_t row = 0; wrong_count != 0 && row < ROWS_LEN; row++) {
         for (uint32_t differs = 1; differs < 16; differs++) {
             if (wrong[row][differs] != 0) {
                 printf("%04X-%04X /%02X: %u differ in%s%s%s%s\n", rows[row].first, rows[row].last,

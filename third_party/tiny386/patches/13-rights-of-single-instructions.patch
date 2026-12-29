@@ -1,0 +1,87 @@
+BOUND asked for its bounds to be written too, so that it failed over data that
+is only read, and looked for the upper one before it compared the lower. ARPL
+asked for nothing, and wrote where nothing may be written; it needs that right
+only where it changes something. VERW took a code segment for one that can be
+written. POP to memory looked at the stack before all of the instruction was
+there.
+
+--- a/i386.c
++++ b/i386.c
+@@ -2564,17 +2564,18 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 	int mod = modrm >> 6; \
+ 	int rm = modrm & 7; \
+ 	uword sp = lreg32(4); \
++	/* an address over ESP counts what is popped */ \
++	set_sp(sp + BIT / 8, sp_mask); \
++	bool there = mod == 3 || modsib(cpu, adsz16, mod, rm, &addr, &curr_seg); \
++	set_sp(sp, sp_mask); \
++	TRY(there); \
+ 	TRY(translate ## BIT(cpu, &meml1, 1, SEG_SS, sp & sp_mask)); \
+ 	u ## BIT src = laddr ## BIT(&meml1); \
++	if (mod != 3) TRY(translate ## BIT(cpu, &meml, 2, curr_seg, addr)); \
+ 	set_sp(sp + BIT / 8, sp_mask); \
+ 	if (mod == 3) { \
+ 		sreg ## BIT(rm, src); \
+ 	} else { \
+-		if (!modsib(cpu, adsz16, mod, rm, &addr, &curr_seg) || \
+-		    !translate ## BIT(cpu, &meml, 2, curr_seg, addr)) { \
+-			set_sp(sp, sp_mask); \
+-			return false; \
+-		} \
+ 		saddr ## BIT(&meml, src); \
+ 	}
+ 
+@@ -2693,6 +2694,8 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 	TRY(translate ## BIT(cpu, &meml1, 1, SEG_SS, (sp + BYTE * 0) & sp_mask)); \
+ 	TRY(translate ## BIT(cpu, &meml2, 1, SEG_SS, (sp + BYTE * 1) & sp_mask)); \
+ 	TRY(translate ## BIT(cpu, &meml3, 1, SEG_SS, (sp + BYTE * 2) & sp_mask)); \
++	/* ESP's, which is passed over, has to be there too */ \
++	TRY(translate ## BIT(cpu, &meml4, 1, SEG_SS, (sp + BYTE * 3) & sp_mask)); \
+ 	TRY(translate ## BIT(cpu, &meml4, 1, SEG_SS, (sp + BYTE * 4) & sp_mask)); \
+ 	TRY(translate ## BIT(cpu, &meml5, 1, SEG_SS, (sp + BYTE * 5) & sp_mask)); \
+ 	TRY(translate ## BIT(cpu, &meml6, 1, SEG_SS, (sp + BYTE * 6) & sp_mask)); \
+@@ -3713,7 +3716,7 @@ static bool verrw_helper(CPUI386 *cpu, int sel, int wr, int *zf)
+ 		}
+ 	} else {
+ 		/* code */
+-		if (!wr && ((w2 >> 9) & 0x1) == 0) {
++		if (wr || ((w2 >> 9) & 0x1) == 0) {
+ 			*zf = 0;
+ 			return true;
+ 		}
+@@ -3766,6 +3769,8 @@ static bool verrw_helper(CPUI386 *cpu, int sel, int wr, int *zf)
+ 	u16 dst = la(a); \
+ 	u16 src = lb(b); \
+ 	if ((dst & 3) < (src & 3)) { \
++		/* written only where it changes */ \
++		if (modrm < 0xc0) TRY(translate16(cpu, &meml, 2, curr_seg, addr)); \
+ 		cpu->flags |= ZF; \
+ 		sa(a, ((dst & ~3) | (src & 3))); \
+ 	} else { \
+@@ -3778,11 +3783,12 @@ static bool verrw_helper(CPUI386 *cpu, int sel, int wr, int *zf)
+ 	OptAddr meml1, meml2; \
+ 	s ## BIT idx = la(a); \
+ 	uword addr1 = lb(b); \
+-	TRY(translate ## BIT(cpu, &meml1, 3, curr_seg, addr1)); \
+-	TRY(translate ## BIT(cpu, &meml2, 3, curr_seg, addr1 + BIT / 8)); \
++	TRY(translate ## BIT(cpu, &meml1, 1, curr_seg, addr1)); \
+ 	s ## BIT lo = load ## BIT(cpu, &meml1); \
++	if (idx < lo) THROW0(EX_BR); \
++	TRY(translate ## BIT(cpu, &meml2, 1, curr_seg, addr1 + BIT / 8)); \
+ 	s ## BIT hi = load ## BIT(cpu, &meml2); \
+-	if (idx < lo || idx > hi) THROW0(EX_BR);
++	if (idx > hi) THROW0(EX_BR);
+ #define BOUNDw(...) BOUND_helper(16, __VA_ARGS__)
+ #define BOUNDd(...) BOUND_helper(32, __VA_ARGS__)
+ 
+--- a/i386ins.def
++++ b/i386ins.def
+@@ -78,7 +78,7 @@ I(C(0x58, 0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x5e, 0x5f), PlusRegv, 0, POPReg)
+ I(C(0x60), _,      0, PUSHA)
+ I(C(0x61), _,      0, POPA)
+ I(C(0x62), GvMa,   0, BOUND)
+-I(C(0x63), PMEwGw,   0, ARPL)
++I(C(0x63), PMEwGw,   1, ARPL)
+ //  0x64   SEG FS
+ //  0x65   SEG GS
+ //  0x66   Operand Size
