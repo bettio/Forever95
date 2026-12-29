@@ -10,7 +10,8 @@ Whoever gets a kernel or a CD of Forever95's gets these parts too, and most of
 their licences ask to come along. Each folder of third_party/ is one part: its
 SOURCE.txt says in its first paragraph what it is and whose, and its licence is
 beside it, as LICENSE or LICENSE.txt, or as NOTICES.txt where its files have
-many. A folder with no licence there is an error, so none is forgotten.
+many. A folder with no licence there is an error, so none is forgotten. A part
+that no release carries says so, with a line "Releases: none", and is left out.
 --crlf ends the lines as DOS and Windows do, for the copy on a CD.
 """
 import os
@@ -50,6 +51,8 @@ def parts(third_party):
         if len(licences) != 1 or not os.path.isfile(source):
             raise NoLicence(f"{folder}: a SOURCE.txt and one of {', '.join(LICENCES)} are to "
                             "be there")
+        if any(line.split() == ["Releases:", "none"] for line in read(source).splitlines()):
+            continue
         what = read(source).strip().split("\n\n")[0]
         found.append((what, read(os.path.join(folder, licences[0])).strip("\n")))
     if not found:

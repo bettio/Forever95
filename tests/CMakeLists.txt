@@ -798,6 +798,9 @@ else()
     message(STATUS "no host C compiler found, host-native tests disabled")
 endif()
 
+# The x86 engines that stand in for a real processor, on this machine too.
+add_subdirectory(engine)
+
 # Module discovery does not look inside the file, so these stand in for a real
 # Windows executable until the PE loader needs one.
 set(FOREVER95_MODULE_PROBE "${CMAKE_BINARY_DIR}/tests/fixtures/module_probe.bin")

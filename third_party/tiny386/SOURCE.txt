@@ -1,0 +1,28 @@
+Tiny386's processor, a 386 and its successors in portable C, by Chunhui He
+
+Upstream:  https://github.com/hchunhui/tiny386
+Version:   commit 10003c36b948662e5851cff5ca448aaeea78c207 (December 20, 2026)
+License:   BSD-3-Clause, see LICENSE in this directory
+Releases:  none
+
+Files, copied unmodified from the repository's root:
+
+sha256 295677863e9e361a52dd0436b0d2a581b442b6a37d5b2af4da59023246d8fcb0 i386.c
+sha256 f6688dc0b59a98190c040553d93a6a20c35d08470c72675b8088cc3178f64ba3 i386.h
+sha256 2bf6dc35a981a39f8773e05eae57fbbab9369a35d6837c82b3a3a87a514dd5db i386ins.def
+sha256 09c5e14791f1724d6ebb3ab041bd434315e2ae241826f61033f229b95b2c1919 fpu.c
+sha256 064a91702292de56c1de910f85ea11a5c7ea424ccb17572277ffc026ea20c5fc fpu.h
+sha256 a3ea12b66a89e6567d5e5ca16b138f78d9fa16b5d4d163375a2041ddd2614fed LICENSE
+
+The repository is a whole PC. Its devices are left out, and so are what the
+processor needs for MMX and SSE (simd.inc), its 64-bit relative and its fast
+mode (fast/).
+
+It takes a real processor's place under the DOS and 16-bit Windows hosts on a
+machine that has none (ADR-950). So far only the tests build it, for the
+machine they run on (cmake/Engine.cmake), from copies that tools/third_party.py
+makes in the build directory, refusing any file whose hash differs from the one
+above. Where it does not do what an Intel processor does, or does not suit a
+host, the change is a patch file of its own in patches/, named for what it
+changes and opening with the reason, applied to those copies in its number's
+order, never to these files.

@@ -45,6 +45,8 @@ def check_small(folder):
     write(f"{third_party}/two", "NOTICES.txt", "\nNo warranty.\n")
     write(f"{third_party}/one", "SOURCE.txt", "One, by Ann\n")
     write(f"{third_party}/one", "LICENSE", "Do as you like.\n\n")
+    write(f"{third_party}/zero", "SOURCE.txt", "Zero, for the tests\n\nReleases:  none\n")
+    write(f"{third_party}/zero", "LICENSE", "Tests only.\n")
     expect("two parts are gathered", gather(third_party, output).returncode == 0)
     text = read(output)
     expect("a list of them first", "\n  - One, by Ann\n  - Two, by somebody\n"
@@ -55,6 +57,13 @@ def check_small(folder):
     gather(third_party, f"{output}.cd", "--crlf")
     expect("DOS's line ends for a CD", read(f"{output}.cd") == text.replace("\n", "\r\n"))
 
+    expect("a part no release carries is left out", "Zero" not in text and "Tests" not in text)
+
+    os.unlink(f"{third_party}/zero/LICENSE")
+    without = gather(third_party, f"{output}.none")
+    expect("but not without its licence", without.returncode == 1
+           and "parts/zero:" in without.stderr and not os.path.exists(f"{output}.none"))
+    write(f"{third_party}/zero", "LICENSE", "Tests only.\n")
     os.unlink(f"{third_party}/one/LICENSE")
     without = gather(third_party, f"{output}.none")
     expect("a part with no licence is an error", without.returncode == 1
@@ -65,8 +74,11 @@ def check_ours(folder, third_party):
     output = os.path.join(folder, "ours.txt")
     expect("ours are gathered", gather(third_party, output).returncode == 0)
     text = read(output)
-    parts = sum(entry.is_dir() for entry in os.scandir(third_party))
-    expect("every one", text.count(RULE) == 2 * parts)
+    parts = [entry.name for entry in os.scandir(third_party) if entry.is_dir()]
+    unreleased = [name for name in parts if "\nReleases:  none\n"
+                  in read(os.path.join(third_party, name, "SOURCE.txt"))]
+    expect("every one but the tests' own", text.count(RULE) == 2 * (len(parts) - len(unreleased)))
+    expect("which is the engine", unreleased == ["tiny386"] and "Tiny386" not in text)
     for words in ("ChaN", "Frederic Cambus", "The NetBSD Foundation", "Wine's bitmap fonts",
                   "the Wine project authors", "UNSW", "Breakaway Consulting", "Stuart Caie",
                   "Mark Adler", "GNU GENERAL PUBLIC LICENSE", "GNU LESSER GENERAL PUBLIC LICENSE"):
