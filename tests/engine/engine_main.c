@@ -31,10 +31,16 @@ static void run_native(void)
     test_engine_native(suite_argument != NULL ? (uint32_t) strtoul(suite_argument, NULL, 10) : 0);
 }
 
+static void run_program(void)
+{
+    test_engine_program(suite_argument != NULL ? suite_argument : "sums.bin");
+}
+
 static const Suite suites[] = {
     {"tiny386", test_engine_tiny386}, {"interface", test_engine_interface},
     {"real", test_engine_real},       {"protected", test_engine_protected},
     {"recorded", run_recorded},       {"native", run_native},
+    {"program", run_program},
 };
 
 #define SUITES_LEN (sizeof(suites) / sizeof(suites[0]))

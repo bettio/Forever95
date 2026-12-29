@@ -17,6 +17,8 @@ void test_engine_tiny386(void);
 void test_engine_interface(void);
 void test_engine_real(void);
 void test_engine_protected(void);
+/* @p path is guest/sums.c's program, its bytes alone. */
+void test_engine_program(const char *path);
 
 /* With no @p path to the recorded cases it has nothing to do. */
 void test_engine_recorded(const char *path);

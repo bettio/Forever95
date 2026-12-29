@@ -26,6 +26,7 @@ set(engine_test_sources
     "${CMAKE_CURRENT_SOURCE_DIR}/native.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_engine.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_native.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/test_program.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_protected.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_real.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_recorded.c"
@@ -57,6 +58,23 @@ foreach(suite IN LISTS engine_test_suites)
     add_test(NAME host.engine_${suite} COMMAND "${engine_test_binary}" "${suite}")
     set_tests_properties(host.engine_${suite} PROPERTIES LABELS "host;engine")
 endforeach()
+
+# A program for a guest, by the kernel's own compiler: its bytes alone.
+set(engine_guest "${CMAKE_CURRENT_BINARY_DIR}/sums.bin")
+add_custom_command(
+    OUTPUT "${engine_guest}"
+    COMMAND "${CMAKE_C_COMPILER}" -march=i386 -mfpmath=387 -std=gnu11 -O2 -Wall -Wextra -Werror
+            -ffreestanding -fno-pic -fno-tree-loop-distribute-patterns
+            -fno-asynchronous-unwind-tables -nostdlib -static -Wl,--build-id=none
+            -Wl,--no-warn-rwx-segments -Wl,-T,${CMAKE_CURRENT_SOURCE_DIR}/guest/flat.ld
+            -o "${engine_guest}.elf" "${CMAKE_CURRENT_SOURCE_DIR}/guest/sums.c" -lgcc
+    COMMAND "${CMAKE_OBJCOPY}" -O binary "${engine_guest}.elf" "${engine_guest}"
+    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/guest/sums.c" "${CMAKE_CURRENT_SOURCE_DIR}/guest/flat.ld"
+    COMMENT "Building the engines' guest program"
+    VERBATIM)
+add_custom_target(engine_guest_program ALL DEPENDS "${engine_guest}")
+add_test(NAME host.engine_program COMMAND "${engine_test_binary}" program "${engine_guest}")
+set_tests_properties(host.engine_program PROPERTIES LABELS "host;engine")
 
 # What an Intel 386 did with 106,776 single instructions: public data, but too
 # large for git (tools/real386_cases.py fetches it).
