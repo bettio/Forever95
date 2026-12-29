@@ -7,9 +7,10 @@
 /*
  * Tiny386's processor held to what an Intel 386EX did in real mode with some
  * 106,000 single instructions: every register, the flags that the instruction
- * defines, and memory, the exceptions included. A shift or a rotate is held to
- * more, to what the 386 left in flags that Intel calls undefined, all but AF:
- * it does so many single places. The cases come from tools/real386_cases.py,
+ * defines, and memory, the exceptions included. Two kinds are held to more, to
+ * what the 386 left in flags that Intel calls undefined: a shift or a rotate,
+ * which does so many single places, in all but AF; and AND, OR, XOR and TEST in
+ * AF, which they clear. The cases come from tools/real386_cases.py,
  * whose head has the file's layout, and are never in git. Three SIB bytes that scale an index they
  * do not name are left out: what they address is undefined, and later processors do otherwise.
  *
@@ -37,6 +38,7 @@
 #define NO_EXCEPTION 255U
 /* Carry, parity, zero, sign and overflow. */
 #define FLAGS_OF_SHIFTS 0x08C5U
+#define FLAG_AUXILIARY 0x0010U
 #define HALT 0xF4U
 /* The instruction, its exception, and the HLT; one more shows a case that never ends. */
 #define STEPS_MOST 4
@@ -222,15 +224,22 @@ static uint8_t defined_at(const RecordedCase *recorded, uint32_t address)
     return 0xFFU;
 }
 
-/* Whether @p name, an instruction's bytes in hexadecimal, is a shift or a rotate. */
+/* What comes behind the prefixes in @p name, an instruction's bytes in hexadecimal. */
+static const char *opcode_of(const char *name)
+{
+    while (strncmp(name, "66", 2) == 0 || strncmp(name, "67", 2) == 0) {
+        name += 2;
+    }
+
+    return name;
+}
+
 static bool is_shift(const char *name)
 {
     static const char *const shifts[] = {"C0", "C1",   "D0",   "D1",   "D2",
                                          "D3", "0FA4", "0FA5", "0FAC", "0FAD"};
 
-    while (strncmp(name, "66", 2) == 0 || strncmp(name, "67", 2) == 0) {
-        name += 2;
-    }
+    name = opcode_of(name);
     for (size_t at = 0; at < sizeof(shifts) / sizeof(shifts[0]); at++) {
         if (strncmp(name, shifts[at], strlen(shifts[at])) == 0) {
             return true;
@@ -238,6 +247,39 @@ static bool is_shift(const char *name)
     }
 
     return false;
+}
+
+/* Of the eight of arithmetic, in the order of their opcodes: OR, AND and XOR. */
+static bool is_logical_row(uint32_t row)
+{
+    return row == 1U || row == 4U || row == 6U;
+}
+
+/* AND, OR, XOR and TEST, in every form that they have. */
+static bool is_logical(const char *name)
+{
+    const char *opcode = opcode_of(name);
+    const char digits[] = {opcode[0], opcode[1], '\0'};
+    uint32_t first = (uint32_t) strtoul(digits, NULL, 16);
+    uint32_t row = opcode[2] == '.' ? (uint32_t) (opcode[3] - '0') : 0U;
+
+    switch (first) {
+    case 0x80U:
+    case 0x81U:
+    case 0x82U:
+    case 0x83U:
+        return is_logical_row(row);
+    case 0x84U:
+    case 0x85U:
+    case 0xA8U:
+    case 0xA9U:
+        return true;
+    case 0xF6U:
+    case 0xF7U:
+        return row <= 1U;
+    default:
+        return first < 0x40U && (first & 7U) < 6U && is_logical_row(first >> 3);
+    }
 }
 
 /* What the engine is held to beyond Intel's word, and what not: see the head of this file. */
@@ -251,6 +293,9 @@ static void hold_to(RecordedCase *recorded, const char *name, const uint32_t *re
     }
     if (recorded->exception == NO_EXCEPTION && is_shift(name)) {
         recorded->defined |= FLAGS_OF_SHIFTS;
+    }
+    if (recorded->exception == NO_EXCEPTION && is_logical(name)) {
+        recorded->defined |= FLAG_AUXILIARY;
     }
 }
 

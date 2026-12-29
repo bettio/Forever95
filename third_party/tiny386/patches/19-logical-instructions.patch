@@ -1,0 +1,16 @@
+AND, OR, XOR and TEST left AF as it was. A processor clears it. Intel calls it
+undefined there, but it was 0 behind every one of them in SingleStepTests'
+cases, recorded from a 386, and is so on processors of today; and a program
+that prints or keeps its flags shows it.
+
+--- a/i386.c
++++ b/i386.c
+@@ -1853,7 +1853,7 @@ GEN___GE_helper(32)
+ #define LOP0_helper(NAME, BIT, OP, a, b, la, sa, lb, sb) \
+ 	cpu->cc.dst = sext ## BIT(la(a) OP lb(b)); \
+ 	cpu->cc.op = CC_ ## NAME; \
+-	cpu->cc.mask = CF | PF | ZF | SF | OF;
++	cpu->cc.mask = CF | PF | AF | ZF | SF | OF;
+ 
+ #define AOP_helper(NAME1, BIT, OP, a, b, la, sa, lb, sb) \
+ 	AOP0_helper(NAME1, BIT, OP, a, b, la, sa, lb, sb) \
