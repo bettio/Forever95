@@ -33,8 +33,10 @@ add_custom_command(
     VERBATIM)
 
 # Its x87 computes in double, and must give the same on every machine: no
-# product and sum in one step, which some processors round differently.
-set(tiny386_flags -std=gnu11 -O2 -g -w -fno-strict-aliasing -ffp-contract=off -DI386_ENABLE_FPU)
+# product and sum in one step, which some processors round differently, and no
+# function but the one that is written, which a compiler may put another for.
+set(tiny386_flags -std=gnu11 -O2 -g -w -fno-strict-aliasing -ffp-contract=off -fno-builtin-malloc
+    -fno-builtin-pow -DI386_ENABLE_FPU)
 
 # As one object, for the tests that run on this machine.
 set(tiny386_host_object "${tiny386_dir}/tiny386.o")
@@ -46,4 +48,46 @@ if(FOREVER95_HOST_CC)
         DEPENDS ${tiny386_outputs}
         COMMENT "Building Tiny386's processor for this machine's tests"
         VERBATIM)
+endif()
+
+# For the machines that it is meant for: objects and no further, with whatever
+# of ours goes with it, so that what a compiler refuses there is seen here.
+# programs/engine/libc stands in for a C library, with all that they may use.
+set(engine_machines thumbv7-none-eabihf riscv32-unknown-elf)
+file(GLOB engine_machine_headers CONFIGURE_DEPENDS
+    "${CMAKE_SOURCE_DIR}/programs/engine/include/*.h"
+    "${CMAKE_SOURCE_DIR}/programs/engine/libc/*.h"
+    "${CMAKE_SOURCE_DIR}/programs/vmhost/include/*.h")
+set(engine_machine_objects "")
+
+function(engine_machine_object source)
+    set(objects "")
+    get_filename_component(name "${source}" NAME_WE)
+    foreach(machine IN LISTS engine_machines)
+        set(object "${CMAKE_CURRENT_BINARY_DIR}/${machine}/${name}.o")
+        add_custom_command(
+            OUTPUT "${object}"
+            COMMAND ${CMAKE_COMMAND} -E make_directory "${CMAKE_CURRENT_BINARY_DIR}/${machine}"
+            COMMAND "${FOREVER95_FIXTURE_CLANG}" --target=${machine} -nostdlibinc
+                    -isystem "${CMAKE_SOURCE_DIR}/programs/engine/libc" -I "${tiny386_dir}"
+                    -I "${CMAKE_SOURCE_DIR}/programs/engine/include"
+                    -I "${CMAKE_SOURCE_DIR}/programs/vmhost/include"
+                    ${ARGN} -c -o "${object}" "${source}"
+            DEPENDS "${source}" ${tiny386_outputs} ${engine_machine_headers}
+            COMMENT "Compiling ${name}.c for ${machine}"
+            VERBATIM)
+        list(APPEND objects "${object}")
+    endforeach()
+    set(engine_machine_objects ${engine_machine_objects} ${objects} PARENT_SCOPE)
+endfunction()
+
+if(FOREVER95_FIXTURE_CLANG)
+    foreach(file i386.c fpu.c)
+        engine_machine_object("${tiny386_dir}/${file}" ${tiny386_flags})
+    endforeach()
+    foreach(file engine/tiny386.c)
+        engine_machine_object("${CMAKE_SOURCE_DIR}/programs/${file}" -std=c11 -O2 -Wall -Wextra
+                              -Werror)
+    endforeach()
+    add_custom_target(engine_machine_objects ALL DEPENDS ${engine_machine_objects})
 endif()
