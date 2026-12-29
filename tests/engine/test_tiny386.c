@@ -9,7 +9,8 @@
  * that a tree without the results recorded from a real 386 still runs it.
  * Arithmetic and a loop, a string copied, a divide error that its handler
  * takes, and the x87. Then a divide error that nobody can take, and at
- * privilege 3 what a program may not do or the processor does not know.
+ * privilege 3 what a program may not do or the processor does not know, and
+ * memory that a host keeps in place of page tables.
  */
 #include <string.h>
 #include <stdint.h>
@@ -35,6 +36,7 @@ typedef enum
     RegisterSp
 } register_index_t;
 #define SEGMENT_CS 1
+#define SEGMENT_DS 3
 
 static uint8_t memory[MEMORY_SIZE];
 
@@ -196,6 +198,70 @@ static void test_later_instructions(void)
     }
 }
 
+/* The guest's page at HOST_LINEAR is the memory's first; what may be done with it is the host's. */
+#define HOST_LINEAR 0x40000000U
+
+typedef struct
+{
+    int rights;
+    uint32_t asked;
+} HostPage;
+
+static int host_page(void *host, uint32_t linear, uint32_t *at_out)
+{
+    HostPage *page = host;
+
+    page->asked++;
+    *at_out = 0;
+
+    return linear == HOST_LINEAR ? page->rights : 0;
+}
+
+/* Asked for once, and again when the host has said that it has changed. */
+static void test_memory_of_a_host(void)
+{
+    static const uint8_t code[] = {
+        0xA1, 0x00, 0x03, 0x00, 0x00, /* mov eax, [300h] */
+        0xA3, 0x04, 0x03, 0x00, 0x00, /* mov [304h], eax */
+        HALT,
+    };
+    /* Null, then code and data of a page from HOST_LINEAR on, for privilege 3. */
+    static const uint32_t table[] = {0, 0, 0x00000FFFU, 0x4040FB00U, 0x00000FFFU, 0x4040F300U};
+    CPU_CB *calls;
+    CPUI386 *cpu = cpui386_new(4, (char *) memory, MEMORY_SIZE, &calls);
+    CPUI386_State state = {.flags = 2, .cr0 = 0x80000001U};
+    HostPage page = {.rights = 1};
+
+    memset(memory, 0x5A, 0x1000U);
+    memcpy(memory, code, sizeof(code));
+    memset(&memory[0x304], 0, 4);
+    calls->host = &page;
+    calls->page = host_page;
+    calls->tables[1] = table;
+    calls->table_limits[1] = sizeof(table) - 1U;
+    cpui386_set_state(cpu, &state);
+    host_expect("a CS from the host's table", cpui386_load_seg(cpu, SEGMENT_CS, 0x0F));
+    host_expect("a DS from it", cpui386_load_seg(cpu, SEGMENT_DS, 0x17));
+    host_expect("none past its end", !cpui386_load_seg(cpu, SEGMENT_DS, 0x1F));
+
+    host_expect("a store into a page to read", !cpui386_exec(cpu, STEPS_MOST));
+    cpui386_get_state(cpu, &state);
+    host_expect_u32("is a page fault", (uint32_t) cpui386_get_excno(cpu), 14);
+    host_expect_u32("of a program's write", cpui386_get_excerr(cpu), 7);
+    host_expect_u32("where it wrote", state.cr2, HOST_LINEAR + 0x304U);
+    host_expect_u32("at the store", state.ip, 5);
+    host_expect_u32("behind the load", state.gpr[RegisterAx], 0x5A5A5A5AU);
+    host_expect_u32("a page is asked for once", page.asked, 1);
+
+    page.rights = 3;
+    cpui386_forget(cpu, HOST_LINEAR + 0xFFFU, 1);
+    host_expect("once it can be written, the HLT", !cpui386_exec(cpu, STEPS_MOST));
+    host_expect_u32("which a program may not", (uint32_t) cpui386_get_excno(cpu), 13);
+    host_expect_u32("the page is asked for again", page.asked, 2);
+    host_expect("the store has come through", memcmp(&memory[0x304], "ZZZZ", 4) == 0);
+    cpui386_delete(cpu);
+}
+
 /* A real processor shuts down for it: the program stands still, and its host goes on. */
 static void test_shutdown(void)
 {
@@ -227,4 +293,5 @@ void test_engine_tiny386(void)
     test_shutdown();
     test_gates();
     test_later_instructions();
+    test_memory_of_a_host();
 }
