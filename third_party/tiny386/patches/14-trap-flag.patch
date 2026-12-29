@@ -4,7 +4,7 @@ program, and how our DPMI host lets one more instruction run after an STI
 before it takes an interrupt to the program.
 
 It costs an instruction nothing while it is off. A repeated string instruction
-runs whole before the exception, where a processor stops after each round.
+is another patch's (rounds-under-the-trap-flag).
 
 --- a/i386.c
 +++ b/i386.c

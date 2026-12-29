@@ -35,6 +35,7 @@
 #define PAGE_FAULT 14U
 #define DEBUG_EXCEPTION 1U
 #define INVALID_OPCODE 6U
+#define FLAGS_ARITHMETIC 0x08D5U
 #define FLAG_IOPL 0x3000U
 #define FLAG_NESTED 0x4000U
 #define FLAG_RESUME 0x10000U
@@ -262,6 +263,53 @@ static void test_count(void)
     run_to_fault(false);
     expect_fault("a guest that steps by itself", DEBUG_EXCEPTION, 0, 0);
     host_expect_u32("behind the first after its POPF", regs.eip, 9);
+}
+
+/* A repeated string instruction under the trap flag: a round at a time, at itself till the last. */
+static void test_rounds(void)
+{
+    static const uint8_t search[] = {0xF2, 0xAE}; /* repne scasb */
+    static const uint8_t fill[] = {0xF3, 0xAA};   /* rep stosb */
+
+    begin(search, sizeof(search), CODE32);
+    memory[DATA_AT + 1U] = 0x5A;
+    regs.es = DATA;
+    regs.eax = 0x5A;
+    regs.ecx = 3;
+    regs.eflags |= CPU_FLAG_TRAP;
+    run_to_fault(false);
+    expect_fault("a round and its trap", DEBUG_EXCEPTION, 0, 0);
+    host_expect("at the search again", regs.eip == 0 && regs.ecx == 2 && regs.edi == 1);
+    host_expect("and no flags of its own yet", (regs.eflags & FLAGS_ARITHMETIC) == 0);
+    run_to_fault(false);
+    expect_fault("the round that finds it", DEBUG_EXCEPTION, 0, 0);
+    host_expect("behind the search", regs.eip == 2 && regs.ecx == 1 && regs.edi == 2);
+    host_expect("with its flags", (regs.eflags & CPU_FLAG_ZERO) != 0);
+
+    begin(fill, sizeof(fill), CODE32);
+    regs.es = DATA;
+    regs.ecx = 2;
+    regs.eflags |= CPU_FLAG_TRAP;
+    run_to_fault(false);
+    host_expect("at the store again", regs.eip == 0 && regs.ecx == 1 && regs.edi == 1);
+    host_expect("one byte stored", memory[DATA_AT] == 0 && memory[DATA_AT + 1U] == 0xF4);
+    run_to_fault(false);
+    expect_fault("the last round", DEBUG_EXCEPTION, 0, 0);
+    host_expect("behind the store", regs.eip == 2 && regs.ecx == 0 && regs.edi == 2);
+
+    regs.eip = 0;
+    run_to_fault(false);
+    expect_fault("no round at all, and the trap", DEBUG_EXCEPTION, 0, 0);
+    host_expect("behind it at once", regs.eip == 2 && regs.ecx == 0 && regs.edi == 2);
+
+    /* A round that faults is not one: the count is as it was. */
+    begin(fill, sizeof(fill), CODE32);
+    regs.es = 0;
+    regs.ecx = 2;
+    regs.eflags |= CPU_FLAG_TRAP;
+    run_to_fault(false);
+    expect_fault("a round that cannot be", GENERAL_PROTECTION, 0, 0);
+    host_expect("still at the store", regs.eip == 0 && regs.ecx == 2 && regs.edi == 0);
 }
 
 /* 40, then what comes at the very end of the segment, cut by it or not. */
@@ -585,6 +633,7 @@ void test_engine_interface(void)
     test_beginning();
     test_far_jumps();
     test_count();
+    test_rounds();
     test_segment_end();
     test_long_instructions();
     test_down_to_nothing();

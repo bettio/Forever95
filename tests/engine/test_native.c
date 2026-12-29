@@ -549,8 +549,8 @@ static void draw(Case *drawn)
         draw_registers(&drawn->regs);
         drawn->lock = chance(4);
         drawn->repeat = row->shape == ShapeString && chance(60);
-        /* A repeated instruction would be trapped each time round, which the engine is not. */
-        if (row->shape != ShapeString && chance(3)) {
+        /* A repeated one is trapped behind each of its rounds. */
+        if (chance(3)) {
             drawn->regs.eflags |= CPU_FLAG_TRAP;
         }
         if (chance(25)) {

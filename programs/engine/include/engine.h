@@ -90,9 +90,9 @@ typedef struct
      * as on every return to a program. With one in CS or SS nothing runs, and
      * the fault is the one that loading it raises.
      *
-     * With CPU_FLAG_TRAP in the flags one instruction runs, and a debug
-     * exception follows it. The guest's interrupt flag is its host's to keep:
-     * the one in @p regs comes back on, whatever it was.
+     * With CPU_FLAG_TRAP in the flags one instruction runs, of a repeated one
+     * a round, and a debug exception follows it. The guest's interrupt flag is
+     * its host's to keep: the one in @p regs comes back on, whatever it was.
      *
      * @param table The guest's descriptor table, CPU_SELECTORS entries that are
      *              read where they are, or NULL for real-mode code. One that is

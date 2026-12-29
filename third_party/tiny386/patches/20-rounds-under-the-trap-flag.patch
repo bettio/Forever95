@@ -1,0 +1,84 @@
+With the trap flag on, a repeated string instruction ran to its end before the
+debug exception came. A processor stops behind each round, at the instruction
+itself while there are more, and a host that has one instruction run by itself
+counts on it: ours does, for a program that searches the memory of a graphics
+card, which it shows the program a round at a time.
+
+Between two rounds of a CMPS or SCAS the flags are those from before it, as
+when an access faults on the way.
+
+--- a/i386.c
++++ b/i386.c
+@@ -2977,16 +2977,40 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 		} \
+ 	}
+ 
+-#define STOSb() STOS_helper(8)
+-#define LODSb() LODS_helper(8)
+-#define SCASb() SCAS_helper(8)
+-#define MOVSb() MOVS_helper(8)
+-#define CMPSb() CMPS_helper(8)
+-#define STOS() if (opsz16) { STOS_helper(16) } else { STOS_helper(32) }
+-#define LODS() if (opsz16) { LODS_helper(16) } else { LODS_helper(32) }
+-#define SCAS() if (opsz16) { SCAS_helper(16) } else { SCAS_helper(32) }
+-#define MOVS() if (opsz16) { MOVS_helper(16) } else { MOVS_helper(32) }
+-#define CMPS() if (opsz16) { CMPS_helper(16) } else { CMPS_helper(32) }
++/* The trap flag has a repeated instruction stop behind each of its rounds, at
++   itself while there are more, and with the flags from before it. A round is the
++   instruction without its prefix: where it faults, the count is as it was. */
++#define ROUNDS(INST, goes_on) \
++	int repeated = rep; \
++	bool one = rep && unlikely(cpu->flags & TF); \
++	uword left = 1; \
++	__typeof__(cpu->cc) before; \
++	if (one) { \
++		left = adsz16 ? lreg16(1) : lreg32(1); \
++		before = cpu->cc; \
++		rep = 0; \
++	} \
++	if (left) { INST } \
++	if (one && left) { \
++		left--; \
++		if (adsz16) { sreg16(1, left); } else { sreg32(1, left); } \
++		if (left && (goes_on)) { \
++			cpu->next_ip = cpu->ip; \
++			cpu->cc = before; \
++		} \
++	}
++#define UNLIKE_SO_FAR ((cpu->cc.dst == 0) != (repeated == 2))
++
++#define STOSb() ROUNDS(STOS_helper(8), true)
++#define LODSb() ROUNDS(LODS_helper(8), true)
++#define SCASb() ROUNDS(SCAS_helper(8), UNLIKE_SO_FAR)
++#define MOVSb() ROUNDS(MOVS_helper(8), true)
++#define CMPSb() ROUNDS(CMPS_helper(8), UNLIKE_SO_FAR)
++#define STOS() ROUNDS(if (opsz16) { STOS_helper(16) } else { STOS_helper(32) }, true)
++#define LODS() ROUNDS(if (opsz16) { LODS_helper(16) } else { LODS_helper(32) }, true)
++#define SCAS() ROUNDS(if (opsz16) { SCAS_helper(16) } else { SCAS_helper(32) }, UNLIKE_SO_FAR)
++#define MOVS() ROUNDS(if (opsz16) { MOVS_helper(16) } else { MOVS_helper(32) }, true)
++#define CMPS() ROUNDS(if (opsz16) { CMPS_helper(16) } else { CMPS_helper(32) }, UNLIKE_SO_FAR)
+ 
+ #define indxstdi(BIT, ABIT) \
+ 	TRY(translate ## BIT(cpu, &meml, 2, SEG_ES, lreg ## ABIT(7))); \
+@@ -3048,8 +3072,8 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 		if (adsz16) { INS_helper2(BIT, 16) } else { INS_helper2(BIT, 32) } \
+ 	}
+ 
+-#define INSb() INS_helper(8)
+-#define INS() if (opsz16) { INS_helper(16) } else { INS_helper(32) }
++#define INSb() ROUNDS(INS_helper(8), true)
++#define INS() ROUNDS(if (opsz16) { INS_helper(16) } else { INS_helper(32) }, true)
+ 
+ #define ldsioutdx(BIT, ABIT) \
+ 	TRY(translate ## BIT(cpu, &meml, 1, curr_seg, lreg ## ABIT(6))); \
+@@ -3116,8 +3140,8 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 		} \
+ 	}
+ 
+-#define OUTSb() OUTS_helper(8)
+-#define OUTS() if (opsz16) { OUTS_helper(16) } else { OUTS_helper(32) }
++#define OUTSb() ROUNDS(OUTS_helper(8), true)
++#define OUTS() ROUNDS(if (opsz16) { OUTS_helper(16) } else { OUTS_helper(32) }, true)
+ 
+ /* where a near jump goes: 16 bits of it count with a 16-bit operand, and one
+    past the segment's end is the jump's own fault */
