@@ -1,0 +1,151 @@
+CMPS and SCAS repeated until something is found or not leave the flags of
+their last comparison, but those from before the instruction when an access
+faults on the way, so that it can be begun again. Tiny386 left the last ones.
+Where both operands of a CMPS are bad, the fault is the second's.
+
+INS and OUTS go on with a REPNE prefix as with a REP; they were refused as
+invalid.
+
+--- a/i386.c
++++ b/i386.c
+@@ -2723,11 +2723,12 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 	sreg ## ABIT(6, lreg ## ABIT(6) + dir); \
+ 	sreg ## ABIT(7, lreg ## ABIT(7) + dir);
+ 
++/* of two bad ones the destination's fault is the one that comes */
+ #define ldsilddi(BIT, ABIT) \
+-	TRY(translate ## BIT(cpu, &meml, 1, curr_seg, lreg ## ABIT(6))); \
+-	ax0 = laddr ## BIT(&meml); \
+ 	TRY(translate ## BIT(cpu, &meml, 1, SEG_ES, lreg ## ABIT(7))); \
+ 	ax = laddr ## BIT(&meml); \
++	TRY(translate ## BIT(cpu, &meml, 1, curr_seg, lreg ## ABIT(6))); \
++	ax0 = laddr ## BIT(&meml); \
+ 	sreg ## ABIT(6, lreg ## ABIT(6) + dir); \
+ 	sreg ## ABIT(7, lreg ## ABIT(7) + dir);
+ 
+@@ -2803,6 +2804,29 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 		} \
+ 	}
+ 
++/* compare and go on; the flags are the last comparison's, but the first
++   instruction's own when one of them faults */
++#define REP_compare(BIT, ABIT, STEP, left, right) \
++	bool compared = false; \
++	uword src1, src2, dst; \
++	while (lreg ## ABIT(1)) { \
++		STEP(BIT, ABIT) \
++		sreg ## ABIT(1, lreg ## ABIT(1) - 1); \
++		src1 = sext ## BIT(left); \
++		src2 = sext ## BIT(right); \
++		dst = sext ## BIT(src1 - src2); \
++		compared = true; \
++		if ((dst == 0) == (rep == 2)) break; \
++	} \
++	if (compared) { COMPARED(src1, src2, dst) }
++
++#define COMPARED(a, b, c) \
++	cpu->cc.src1 = a; \
++	cpu->cc.src2 = b; \
++	cpu->cc.dst = c; \
++	cpu->cc.op = CC_SUB; \
++	cpu->cc.mask = CF | PF | AF | ZF | SF | OF;
++
+ #define SCAS_helper(BIT) \
+ 	if (curr_seg == -1) curr_seg = SEG_DS; \
+ 	xdir ## BIT \
+@@ -2810,36 +2834,12 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 	u ## BIT ax; \
+ 	if (rep == 0) { \
+ 		if (adsz16) { lddi(BIT, 16) } else { lddi(BIT, 32) } \
+-		cpu->cc.src1 = sext ## BIT(ax0); \
+-		cpu->cc.src2 = sext ## BIT(ax); \
+-		cpu->cc.dst = sext ## BIT(cpu->cc.src1 - cpu->cc.src2); \
+-		cpu->cc.op = CC_SUB; \
+-		cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
++		COMPARED(sext ## BIT(ax0), sext ## BIT(ax), sext ## BIT(sext ## BIT(ax0) - sext ## BIT(ax))) \
+ 	} else { \
+ 		if (adsz16) { \
+-			while (lreg16(1)) { \
+-				lddi(BIT, 16) \
+-				sreg16(1, lreg16(1) - 1); \
+-				cpu->cc.src1 = sext ## BIT(ax0); \
+-				cpu->cc.src2 = sext ## BIT(ax); \
+-				cpu->cc.dst = sext ## BIT(cpu->cc.src1 - cpu->cc.src2); \
+-				cpu->cc.op = CC_SUB; \
+-				cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
+-				bool zf = get_ZF(cpu); \
+-				if ((zf && rep == 2) || (!zf && rep == 1)) break; \
+-			} \
++			REP_compare(BIT, 16, lddi, ax0, ax) \
+ 		} else { \
+-			while (lreg32(1)) { \
+-				lddi(BIT, 32) \
+-				sreg32(1, lreg32(1) - 1); \
+-				cpu->cc.src1 = sext ## BIT(ax0); \
+-				cpu->cc.src2 = sext ## BIT(ax); \
+-				cpu->cc.dst = sext ## BIT(cpu->cc.src1 - cpu->cc.src2); \
+-				cpu->cc.op = CC_SUB; \
+-				cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
+-				bool zf = get_ZF(cpu); \
+-				if ((zf && rep == 2) || (!zf && rep == 1)) break; \
+-			} \
++			REP_compare(BIT, 32, lddi, ax0, ax) \
+ 		} \
+ 	}
+ 
+@@ -2913,36 +2913,12 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 	u ## BIT ax0, ax; \
+ 	if (rep == 0) { \
+ 		if (adsz16) { ldsilddi(BIT, 16) } else { ldsilddi(BIT, 32) } \
+-		cpu->cc.src1 = sext ## BIT(ax0); \
+-		cpu->cc.src2 = sext ## BIT(ax); \
+-		cpu->cc.dst = sext ## BIT(cpu->cc.src1 - cpu->cc.src2); \
+-		cpu->cc.op = CC_SUB; \
+-		cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
++		COMPARED(sext ## BIT(ax0), sext ## BIT(ax), sext ## BIT(sext ## BIT(ax0) - sext ## BIT(ax))) \
+ 	} else { \
+ 		if (adsz16) { \
+-			while (lreg16(1)) { \
+-				ldsilddi(BIT, 16) \
+-				sreg16(1, lreg16(1) - 1); \
+-				cpu->cc.src1 = sext ## BIT(ax0); \
+-				cpu->cc.src2 = sext ## BIT(ax); \
+-				cpu->cc.dst = sext ## BIT(cpu->cc.src1 - cpu->cc.src2); \
+-				cpu->cc.op = CC_SUB; \
+-				cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
+-				bool zf = get_ZF(cpu); \
+-				if ((zf && rep == 2) || (!zf && rep == 1)) break; \
+-			} \
++			REP_compare(BIT, 16, ldsilddi, ax0, ax) \
+ 		} else { \
+-			while (lreg32(1)) { \
+-				ldsilddi(BIT, 32) \
+-				sreg32(1, lreg32(1) - 1); \
+-				cpu->cc.src1 = sext ## BIT(ax0); \
+-				cpu->cc.src2 = sext ## BIT(ax); \
+-				cpu->cc.dst = sext ## BIT(cpu->cc.src1 - cpu->cc.src2); \
+-				cpu->cc.op = CC_SUB; \
+-				cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
+-				bool zf = get_ZF(cpu); \
+-				if ((zf && rep == 2) || (!zf && rep == 1)) break; \
+-			} \
++			REP_compare(BIT, 32, ldsilddi, ax0, ax) \
+ 		} \
+ 	}
+ 
+@@ -3014,7 +2990,6 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 	if (rep == 0) { \
+ 		if (adsz16) { indxstdi(BIT, 16) } else { indxstdi(BIT, 32) } \
+ 	} else { \
+-		if (rep != 1) THROW0(EX_UD); \
+ 		if (adsz16) { INS_helper2(BIT, 16) } else { INS_helper2(BIT, 32) } \
+ 	}
+ 
+@@ -3079,7 +3054,6 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 	if (rep == 0) { \
+ 		if (adsz16) { ldsioutdx(BIT, 16) } else { ldsioutdx(BIT, 32) } \
+ 	} else { \
+-		if (rep != 1) THROW0(EX_UD); \
+ 		if (adsz16) { \
+ 			OUTS_helper2(BIT, 16) \
+ 		} else { \
