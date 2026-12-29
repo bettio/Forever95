@@ -1,0 +1,114 @@
+A selector was loaded into a segment register whatever it named. A processor
+takes data or readable code for DS, ES, FS and GS, writable data of the
+code's own privilege for SS, and code for CS, each only for who is privileged
+enough, and refuses the rest with the selector as the error code: with the
+stack's fault or the one for an absent segment where the present bit alone is
+missing, else with a general protection fault. The null selector is taken
+without a look at the table, but not for SS.
+
+--- a/i386.c
++++ b/i386.c
+@@ -1148,7 +1148,8 @@ static void seg_settle(CPUI386 *cpu, int seg)
+ 	}
+ }
+ 
+-static bool set_seg(CPUI386 *cpu, int seg, int sel)
++/* pl is the privilege that a stack segment must have: the inner one's, on the way there */
++static bool set_seg_pl(CPUI386 *cpu, int seg, int sel, int pl)
+ {
+ 	sel = sel & 0xffff;
+ 	if (!(cpu->cr0 & 1) || (cpu->flags & VM)) {
+@@ -1167,22 +1168,34 @@ static bool set_seg(CPUI386 *cpu, int seg, int sel)
+ 		return true;
+ 	}
+ 
+-	uword w1, w2;
+-	TRY(read_desc(cpu, sel, &w1, &w2));
+-
+-	// TODO: various permission checks
+-	bool s = (w2 >> 12) & 1;
+-	bool p = (w2 >> 15) & 1;
+-	if (sel & ~0x3) {
++	uword w1 = 0, w2 = 0;
++	int err = sel & ~0x3;
++	if (err || seg == SEG_CS) {
++		TRY(read_desc(cpu, sel, &w1, &w2));
++		bool s = (w2 >> 12) & 1;
++		bool p = (w2 >> 15) & 1;
++		bool code = (w2 >> 11) & 1;
++		bool conforming = (w2 >> 10) & 1;
++		bool rw = (w2 >> 9) & 1;	/* code to read, data to write */
++		int dpl = (w2 >> 13) & 3;
++		int rpl = sel & 3;
+ 		switch(seg) {
++		case SEG_CS:
++			if (!s || !code) THROW(EX_GP, err);
++			break;
++		case SEG_SS:
++			if (!s || code || !rw || rpl != pl || dpl != pl)
++				THROW(EX_GP, err);
++			break;
+ 		case SEG_DS: case SEG_ES: case SEG_FS: case SEG_GS:
+-			if (!s) {
+-				// to avoid win95 BSOD...
+-				THROW(EX_GP, sel & ~0x3);
+-			}
++			if (!s || (code && !rw)) THROW(EX_GP, err);
++			if (!(code && conforming) && (rpl > dpl || cpu->cpl > dpl))
++				THROW(EX_GP, err);
++			break;
+ 		}
+-
+-		if (!p) THROW((seg == SEG_SS ? EX_SS : EX_NP), sel & ~0x3);
++		if (!p) THROW((seg == SEG_SS ? EX_SS : EX_NP), err);
++	} else if (seg == SEG_SS) {
++		THROW(EX_GP, 0);
+ 	}
+ 
+ 	cpu->seg[seg].sel = sel;
+@@ -1210,6 +1223,11 @@ static bool set_seg(CPUI386 *cpu, int seg, int sel)
+ 	return true;
+ }
+ 
++static bool set_seg(CPUI386 *cpu, int seg, int sel)
++{
++	return set_seg_pl(cpu, seg, sel, cpu->cpl);
++}
++
+ static inline void clear_segs(CPUI386 *cpu)
+ {
+ 	int segs[] = { SEG_DS, SEG_ES, SEG_FS, SEG_GS };
+@@ -4591,13 +4609,13 @@ static bool pmcall(CPUI386 *cpu, bool opsz16, uword addr, int sel, bool isjmp)
+ 				TRY(translate(cpu, &mss0, 1, SEG_TR, 4 + 4 * newdpl, 2, 0));
+ 				// TODO: Check SS...
+ 				REGi(4) = load16(cpu, &msp0);
+-				TRY(set_seg(cpu, SEG_SS, load16(cpu, &mss0)));
++				TRY(set_seg_pl(cpu, SEG_SS, load16(cpu, &mss0), newdpl));
+ 			} else {
+ 				TRY(translate(cpu, &msp0, 1, SEG_TR, 4 + 8 * newdpl, 4, 0));
+ 				TRY(translate(cpu, &mss0, 1, SEG_TR, 8 + 8 * newdpl, 4, 0));
+ 				// TODO: Check SS...
+ 				REGi(4) = load32(cpu, &msp0);
+-				TRY(set_seg(cpu, SEG_SS, load32(cpu, &mss0)));
++				TRY(set_seg_pl(cpu, SEG_SS, load32(cpu, &mss0), newdpl));
+ 			}
+ 			sp_mask = cpu->seg[SEG_SS].flags & SEG_B_BIT ? 0xffffffff : 0xffff;
+ 
+@@ -4887,7 +4905,7 @@ static bool IRAM_ATTR call_isr(CPUI386 *cpu, int no, bool pusherr, int ext)
+ 		}
+ 
+ 		REGi(4) = newsp;
+-		TRY(set_seg(cpu, SEG_SS, newss));
++		TRY(set_seg_pl(cpu, SEG_SS, newss, newpl));
+ 		uword sp_mask = cpu->seg[SEG_SS].flags & SEG_B_BIT ? 0xffffffff : 0xffff;
+ 		OptAddr meml1, meml2, meml3, meml4, meml5, meml6;
+ 		uword sp = lreg32(4);
+@@ -4961,7 +4979,7 @@ static bool IRAM_ATTR call_isr(CPUI386 *cpu, int no, bool pusherr, int ext)
+ 		uword oldflags = cpu->flags;
+ 		cpu->flags &= ~VM;
+ 		REGi(4) = newsp;
+-		if (!set_seg(cpu, SEG_SS, newss)) {
++		if (!set_seg_pl(cpu, SEG_SS, newss, newpl)) {
+ 			cpu->flags = oldflags;
+ 			REGi(4) = oldsp;
+ 			return false;
