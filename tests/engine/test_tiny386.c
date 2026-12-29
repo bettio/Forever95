@@ -5,10 +5,10 @@
  */
 
 /*
- * Tiny386's processor as it comes, in real mode: a few small programs, each to
- * its HLT, so that a tree without the results recorded from a real 386 still
- * runs it. Arithmetic and a loop, a string copied, a divide error that its
- * handler takes, and the x87.
+ * Tiny386's processor in real mode: a few small programs, each to its HLT, so
+ * that a tree without the results recorded from a real 386 still runs it.
+ * Arithmetic and a loop, a string copied, a divide error that its handler
+ * takes, and the x87. Then a divide error that nobody can take.
  */
 #include <string.h>
 #include <stdint.h>
@@ -129,10 +129,33 @@ static void test_x87(void)
     host_expect_u32("the square root of 7, to the nearest", memory[CODE_AT + 0x300U], 3);
 }
 
+/* A real processor shuts down for it: the program stands still, and its host goes on. */
+static void test_shutdown(void)
+{
+    static const uint8_t code[] = {
+        0x31, 0xDB, /* xor ebx, ebx */
+        0xF7, 0xF3, /* div ebx */
+        HALT,
+    };
+    CPUI386 *cpu = cpui386_new(3, (char *) memory, MEMORY_SIZE, NULL);
+    CPUI386_State state = {.ip = CODE_AT, .flags = 2, .cr0 = 1};
+
+    memcpy(&memory[CODE_AT], code, sizeof(code));
+    cpui386_set_state(cpu, &state);
+    for (int step = 0; step < 5; step++) {
+        cpui386_step(cpu, 1);
+    }
+    cpui386_get_state(cpu, &state);
+    host_expect_u32("a divide error in protected mode, with no table of handlers", state.ip,
+                    CODE_AT + 2U);
+    cpui386_delete(cpu);
+}
+
 void test_engine_tiny386(void)
 {
     test_arithmetic();
     test_string();
     test_divide_error();
     test_x87();
+    test_shutdown();
 }

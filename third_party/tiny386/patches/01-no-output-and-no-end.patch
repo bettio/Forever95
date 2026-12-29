@@ -1,0 +1,134 @@
+A guest's program may do anything, and must never end the host it runs in or
+write into its output. Where Tiny386 printed a message it does nothing now,
+and where it printed one and called abort(), for what it has not built or
+takes for impossible, the instruction is refused with a general protection
+fault, as a processor refuses what it cannot do. An exception that cannot be
+delivered stops the processor, as it does a real one.
+
+It reads no clock and never sleeps: both are the host's business. RDTSC
+counts the instructions run.
+
+--- a/i386.c
++++ b/i386.c
+@@ -1,8 +1,6 @@
+ #include "i386.h"
+-#include <stdio.h>
+ #include <stdlib.h>
+ #include <assert.h>
+-#include <unistd.h>
+ #include <string.h>
+ 
+ #ifdef BUILD_ESP32
+@@ -127,13 +125,13 @@ struct CPUI386 {
+ #endif
+ };
+ 
+-#define dolog(...) fprintf(stderr, __VA_ARGS__)
++#define dolog(...) ((void) 0)
+ #define likely(x) __builtin_expect(!!(x), 1)
+ #define unlikely(x) __builtin_expect(!!(x), 0)
+ #define wordmask ((uword) ((sword) -1))
+ #define TRY(f) if(!(f)) { return false; }
+ #define TRYL(f) if(unlikely(!(f))) { return false; }
+-#define TRY1(f) if(unlikely(!(f))) { dolog("@ %s %s %d\n", __FILE__, __FUNCTION__, __LINE__); cpu_abort(cpu, -1); }
++#define TRY1(f) TRYL(f)
+ #define THROW(ex, err) do { cpu->excno = (ex); cpu->excerr = (err); return false; } while(0)
+ #define THROW0(ex) do { cpu->excno = (ex); return false; } while(0)
+ 
+@@ -205,12 +203,8 @@ enum {
+ 
+ static void cpu_debug(CPUI386 *cpu);
+ 
+-void cpu_abort(CPUI386 *cpu, int code)
+-{
+-	dolog("abort: %d %x cycle %ld\n", code, code, cpu->cycle);
+-	cpu_debug(cpu);
+-	abort();
+-}
++/* what is not built refuses the instruction */
++#define cpu_abort(cpu, code) THROW(EX_GP, 0)
+ 
+ static uword sext8(u8 a)
+ {
+@@ -3837,17 +3831,9 @@ static bool verrw_helper(CPUI386 *cpu, int sel, int wr, int *zf)
+ 		break; \
+ 	}
+ 
+-#include <time.h>
+-static uint64_t get_nticks()
+-{
+-	struct timespec ts;
+-	clock_gettime(CLOCK_MONOTONIC, &ts);
+-	return ((uint64_t) ts.tv_sec * 1000000000ull +
+-		(uint64_t) ts.tv_nsec);
+-}
+-
++/* one a cycle: no clock of the host's */
+ #define RDTSC() \
+-	uint64_t tsc = get_nticks(); \
++	uint64_t tsc = cpu->cycle; \
+ 	REGi(0) = tsc; \
+ 	REGi(2) = tsc >> 32;
+ 
+@@ -4436,7 +4422,6 @@ static bool pmcall(CPUI386 *cpu, bool opsz16, uword addr, int sel, bool isjmp)
+ 		}
+ 
+ 		if (gt != 4 && gt != 12) {
+-			fprintf(stderr, "gate type = %d\n", gt);
+ 			cpu_abort(cpu, -203);
+ 		}
+ 
+@@ -5157,13 +5142,12 @@ void cpui386_step(CPUI386 *cpu, int stepcount)
+ 		cpu->halt = false;
+ 		int no = cpu->cb.pic_read_irq(cpu->cb.pic);
+ 		cpu->ip = cpu->next_ip;
+-		TRY1(call_isr(cpu, no, false, 1));
++		if (!call_isr(cpu, no, false, 1))
++			cpu->halt = true;
+ 	}
+ 
+-	if (cpu->halt) {
+-		usleep(1);
++	if (cpu->halt)
+ 		return;
+-	}
+ 
+ 	int ret = cpu_exec1(cpu, stepcount);
+ 	cpu->ifetch.paddr = 0;
+@@ -5180,7 +5164,9 @@ void cpui386_step(CPUI386 *cpu, int stepcount)
+ 		}
+ 		cpu->next_ip = cpu->ip;
+ 
+-		TRY1(call_isr(cpu, cpu->excno, pusherr, 1));
++		/* an exception that cannot be delivered stops a real one too */
++		if (!call_isr(cpu, cpu->excno, pusherr, 1))
++			cpu->halt = true;
+ 	}
+ }
+ 
+@@ -5413,15 +5399,6 @@ int cpui386_get_excno(CPUI386 *cpu)
+ 	return cpu->excno;
+ }
+ 
+-#if !defined(_WIN32) && !defined(__wasm__)
+-void cpui386_set_verbose() // for debugging
+-{
+-	verbose = true;
+-	freopen("/tmp/xlog", "w", stderr);
+-	setlinebuf(stderr);
+-}
+-#endif
+-
+ static void cpu_debug(CPUI386 *cpu)
+ {
+ 	static int nest;
+--- a/i386.h
++++ b/i386.h
+@@ -88,7 +88,6 @@ u16 cpu_getax(CPUI386 *cpu);
+ void cpu_setexc(CPUI386 *cpu, int excno, uword excerr);
+ void cpu_setflags(CPUI386 *cpu, uword set_mask, uword clear_mask);
+ uword cpu_getflags(CPUI386 *cpu);
+-void cpu_abort(CPUI386 *cpu, int code);
+ #else
+ #undef CPU_CB
+ #undef uword
