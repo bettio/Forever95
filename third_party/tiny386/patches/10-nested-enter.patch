@@ -1,0 +1,118 @@
+ENTER for a nested procedure pushed its own frame pointer over and over, where
+it has to copy those of the procedures around it. It looks now, as a processor
+does, whether the stack is there where its pointer ends up, and leaves the
+registers as they were when anything faults. A 32-bit one gives EBP the whole
+of ESP, whatever the stack's width.
+
+--- a/i386.c
++++ b/i386.c
+@@ -3271,78 +3271,43 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ static bool enter_helper(CPUI386 *cpu, bool opsz16, uword sp_mask,
+ 			 int level, int allocsz)
+ {
+-	assert(level != 0);
+-	uword temp;
+-	OptAddr meml1;
+-
++	int size = opsz16 ? 2 : 4;
+ 	uword sp = lreg32(4);
+-	if (opsz16) {
+-		TRY(translate16(cpu, &meml1, 2, SEG_SS, (sp - 2) & sp_mask));
+-		set_sp(sp - 2, sp_mask);
+-		saddr16(&meml1, lreg16(5));
+-		temp = lreg16(4);
+-	} else {
+-		TRY(translate32(cpu, &meml1, 2, SEG_SS, (sp - 4) & sp_mask));
+-		set_sp(sp - 4, sp_mask);
+-		saddr32(&meml1, lreg32(5));
+-		temp = lreg32(4);
+-	}
+-
+-	for (int i = 0; i < level - 1; i++) {
+-		if (opsz16) {
+-			if (sp_mask == 0xffff) {
+-				sreg16(5, lreg16(5) - 2);
+-			} else {
+-				sreg32(5, lreg32(5) - 2);
+-			}
+-			TRY(translate16(cpu, &meml1, 2, SEG_SS, (sp - 2) & sp_mask));
+-			set_sp(sp - 2, sp_mask);
+-			saddr16(&meml1, lreg16(5));
+-		} else {
+-			if (sp_mask == 0xffff) {
+-				sreg16(5, lreg16(5) - 4);
+-			} else {
+-				sreg32(5, lreg32(5) - 4);
+-			}
+-			TRY(translate32(cpu, &meml1, 2, SEG_SS, (sp - 4) & sp_mask));
+-			set_sp(sp - 4, sp_mask);
+-			saddr32(&meml1, lreg32(5));
++	uword bp = lreg32(5);
++	uword frame;
++	OptAddr from, to;
++
++	/* the registers stay as they are until nothing can fault any more */
++	for (int i = 0; i <= level; i++) {
++		uword word = i ? frame : lreg32(5);
++		if (i && i < level) {
++			/* the frame pointer of a procedure around this one */
++			bp -= size;
++			TRY(translate(cpu, &from, 1, SEG_SS, bp & sp_mask, size, cpu->cpl));
++			word = opsz16 ? load16(cpu, &from) : load32(cpu, &from);
+ 		}
+-	}
+-
+-	if (opsz16) {
+-		TRY(translate16(cpu, &meml1, 2, SEG_SS, (sp - 2) & sp_mask));
+-		set_sp(sp - 2 - allocsz, sp_mask);
+-		saddr16(&meml1, temp);
+-		sreg16(5, temp);
+-	} else {
+-		TRY(translate32(cpu, &meml1, 2, SEG_SS, (sp - 4) & sp_mask));
+-		set_sp(sp - 4 - allocsz, sp_mask);
+-		saddr32(&meml1, temp);
+-		sreg32(5, temp);
+-	}
++		sp = (sp & ~sp_mask) | ((sp - size) & sp_mask);
++		TRY(translate(cpu, &to, 2, SEG_SS, sp & sp_mask, size, cpu->cpl));
++		if (opsz16)
++			store16(cpu, &to, word);
++		else
++			store32(cpu, &to, word);
++		if (!i)
++			frame = lreg32(4) - size;
++	}
++	sp = (sp & ~sp_mask) | ((sp - allocsz) & sp_mask);
++	/* where the stack ends up has to be there */
++	TRY(translate(cpu, &to, 2, SEG_SS, sp & sp_mask, size, cpu->cpl));
++	sreg32(4, sp);
++	if (opsz16)
++		sreg16(5, frame);
++	else
++		sreg32(5, frame);
+ 	return true;
+ }
+ 
+ #define ENTER(i16, i8, l16, s16, l8, s8) \
+-	OptAddr meml1; \
+-	int level = l8(i8) % 32; \
+-	if (level == 0) { \
+-	uword sp = lreg32(4); \
+-	if (opsz16) { \
+-		TRY(translate16(cpu, &meml1, 2, SEG_SS, (sp - 2) & sp_mask)); \
+-		set_sp(sp - 2 - l16(i16), sp_mask); \
+-		saddr16(&meml1, lreg16(5)); \
+-		sreg16(5, (sp - 2) & sp_mask); \
+-	} else { \
+-		TRY(translate32(cpu, &meml1, 2, SEG_SS, (sp - 4) & sp_mask)); \
+-		set_sp(sp - 4 - l16(i16), sp_mask); \
+-		saddr32(&meml1, lreg32(5)); \
+-		sreg32(5, (sp - 4) & sp_mask); \
+-	} \
+-	} else { \
+-		TRY(enter_helper(cpu, opsz16, sp_mask, level, l16(i16))); \
+-	}
++	TRY(enter_helper(cpu, opsz16, sp_mask, l8(i8) % 32, l16(i16)));
+ 
+ #define LEAVE() \
+ 	uword sp = lreg32(5); \
