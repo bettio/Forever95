@@ -1,0 +1,91 @@
+CLTS, WBINVD and the moves to and from debug and test registers ran at any
+privilege, and INVD was not there. A processor refuses them outside privilege
+0 with a general protection fault, which is what a DPMI host passes over them
+by. LLDT, LTR, LGDT, LIDT, LMSW and INVLPG are refused before the memory they
+name is looked at, and the group of the first two is not there at all in real
+and virtual-8086 mode.
+
+--- a/i386.c
++++ b/i386.c
+@@ -3358,20 +3358,24 @@ static bool enter_helper(CPUI386 *cpu, bool opsz16, uword sp_mask,
+ 	sa(a, cpu->seg[SEG_TR].sel);
+ 
+ #define MOVFD() \
++	if (cpu->cpl != 0) THROW(EX_GP, 0); \
+ 	TRY(fetch8(cpu, &modrm)); \
+ 	int reg = (modrm >> 3) & 7; \
+ 	int rm = modrm & 7; \
+ 	sreg32(rm, cpu->dr[reg]);
+ 
+ #define MOVTD() \
++	if (cpu->cpl != 0) THROW(EX_GP, 0); \
+ 	TRY(fetch8(cpu, &modrm)); \
+ 	int reg = (modrm >> 3) & 7; \
+ 	int rm = modrm & 7; \
+ 	cpu->dr[reg] = lreg32(rm);
+ 
+ #define MOVFT() \
++	if (cpu->cpl != 0) THROW(EX_GP, 0); \
+ 	TRY(fetch8(cpu, &modrm));
+ #define MOVTT() \
++	if (cpu->cpl != 0) THROW(EX_GP, 0); \
+ 	TRY(fetch8(cpu, &modrm));
+ 
+ #define SMSW(addr, laddr, saddr) \
+@@ -3476,6 +3480,7 @@ static bool check_ioperm(CPUI386 *cpu, int port, int bit)
+ 	cpu->cb.io_write32(cpu->cb.io, port, lb(b));
+ 
+ #define CLTS() \
++	if (cpu->cpl != 0) THROW(EX_GP, 0); \
+ 	cpu->cr0 &= ~(1 << 3);
+ 
+ #define ESC() \
+@@ -3824,7 +3829,9 @@ static bool verrw_helper(CPUI386 *cpu, int sel, int wr, int *zf)
+ 	u32 dst = ((src & 0xff) << 24) | (((src >> 8) & 0xff) << 16) | (((src >> 16) & 0xff) << 8) | ((src >> 24) & 0xff); \
+ 	sa(a, dst);
+ 
+-#define WBINVD()
++#define WBINVD() \
++	if (cpu->cpl != 0) THROW(EX_GP, 0);
++#define INVD WBINVD
+ 
+ // 586 and later...
+ #define UD0() THROW0(EX_UD);
+@@ -4179,6 +4186,10 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
+ #define GRPBEG TRY(peek8a(cpu, &modrm)); switch((modrm >> 3) & 7) {
+ #define GRPCASE(_case, _rm, _rwm, _op) _case { _rm(_rwm, _op); ebreak; }
+ #define GRPEND default: default_ud; } ebreak;
++/* those of a group that are the system's, refused before their operand is looked at */
++#define GRPSYSTEM(members) \
++	TRY(peek8a(cpu, &modrm)); \
++	if (cpu->cpl != 0 && ((members) >> ((modrm >> 3) & 7) & 1)) THROW(EX_GP, 0);
+ 
+ 	ecase(0x80): ecase(0x82): { // G1b
+ GRPBEG
+@@ -4292,6 +4303,8 @@ GRPEND
+ #undef I2
+ 
+ 		case 0x00: { // G6
++			if (!(cpu->cr0 & 1) || (cpu->flags & VM)) THROW0(EX_UD);
++			GRPSYSTEM(0x0c)
+ GRPBEG
+ #define IG6 GRPCASE
+ #include "i386ins.def"
+@@ -4300,6 +4313,7 @@ GRPEND
+ 		}
+ 
+ 		case 0x01: { // G7
++			GRPSYSTEM(0xcc)
+ GRPBEG
+ #define IG7 GRPCASE
+ #include "i386ins.def"
+--- a/i386ins.def
++++ b/i386ins.def
+@@ -416,6 +416,7 @@ I2(C(0xb1), EvGv,    3, CMPXCH)
+ I2(C(0xc0), EbGb,    3, XADDb)
+ I2(C(0xc1), EvGv,    3, XADD)
+ I2(C(0xc8, 0xc9, 0xca, 0xcb, 0xcc, 0xcd, 0xce, 0xcf), PlusRegv, _, BSWAP)
++I2(C(0x08), _,       0, INVD)
+ I2(C(0x09), _,       0, WBINVD)
+ #endif
+ #ifdef IG7

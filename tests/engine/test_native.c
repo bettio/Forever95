@@ -30,7 +30,7 @@
 #include "native.h"
 
 /* How many cases still come out otherwise. */
-#define WRONG_KNOWN 9466U
+#define WRONG_KNOWN 4688U
 #define CASES 200000U
 #define SEED 0x9E3779B97F4A7C15ULL
 
