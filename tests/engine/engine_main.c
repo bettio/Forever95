@@ -40,6 +40,7 @@ static const Suite suites[] = {
     {"tiny386", test_engine_tiny386}, {"interface", test_engine_interface},
     {"real", test_engine_real},       {"protected", test_engine_protected},
     {"libc", test_engine_libc},       {"plain", test_engine_plain},
+    {"x87", test_engine_x87},
     {"recorded", run_recorded},       {"native", run_native},
     {"program", run_program},
 };

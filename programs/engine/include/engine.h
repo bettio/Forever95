@@ -19,8 +19,8 @@
  * stops it with the fault that a real one raises, and nothing here decodes it.
  *
  * The functions are in a table, so that a host can have one engine or another.
- * What no host asks for yet is not here: the x87's state, being stopped from
- * outside, and what an engine can and cannot do.
+ * What no host asks for yet is not here: being stopped by another thread, and
+ * what an engine can and cannot do.
  */
 
 #include <stdint.h>
@@ -67,6 +67,12 @@ typedef enum
     EngineFaulted
 } engine_end_t;
 
+/* The x87's state as FNSAVE stores it for 32-bit code in protected mode. */
+typedef struct
+{
+    uint8_t bytes[108];
+} EngineX87;
+
 /* An engine's own: one processor, with its registers between two runs but not the guest's. */
 typedef struct EngineProcessor EngineProcessor;
 
@@ -107,6 +113,10 @@ typedef struct
 
     /** @brief What page() answered for @p size bytes from @p linear holds no longer. */
     void (*changed)(EngineProcessor *processor, uint32_t linear, uint32_t size);
+
+    void (*x87_give)(EngineProcessor *processor, EngineX87 *state_out);
+
+    void (*x87_take)(EngineProcessor *processor, const EngineX87 *state);
 } Engine;
 
 /* Tiny386's interpreter, as a 486 with its x87 (tiny386.c). */

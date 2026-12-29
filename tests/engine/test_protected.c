@@ -676,7 +676,13 @@ static void deaf_changed(EngineProcessor *own, uint32_t linear, uint32_t size)
     tellings++;
 }
 
-static const Engine deaf_engine = {"deaf", deaf_make, deaf_end, deaf_run, deaf_changed};
+static const Engine deaf_engine = {
+    .name = "deaf",
+    .make = deaf_make,
+    .end = deaf_end,
+    .run = deaf_run,
+    .changed = deaf_changed,
+};
 
 /* Whether the engine heard once that the page at @p linear may be another now. */
 static bool was_told(uint32_t linear)

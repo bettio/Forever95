@@ -220,10 +220,22 @@ static void changed(EngineProcessor *processor, uint32_t linear, uint32_t size)
     cpui386_forget(processor->cpu, linear, size);
 }
 
+static void x87_give(EngineProcessor *processor, EngineX87 *state_out)
+{
+    cpui386_get_fpu(processor->cpu, state_out->bytes);
+}
+
+static void x87_take(EngineProcessor *processor, const EngineX87 *state)
+{
+    cpui386_set_fpu(processor->cpu, state->bytes);
+}
+
 const Engine tiny386_engine = {
     .name = "tiny386",
     .make = make,
     .end = end,
     .run = run,
     .changed = changed,
+    .x87_give = x87_give,
+    .x87_take = x87_take,
 };
