@@ -33,8 +33,8 @@ static void run_native(void)
 
 static const Suite suites[] = {
     {"tiny386", test_engine_tiny386}, {"interface", test_engine_interface},
-    {"real", test_engine_real},       {"recorded", run_recorded},
-    {"native", run_native},
+    {"real", test_engine_real},       {"protected", test_engine_protected},
+    {"recorded", run_recorded},       {"native", run_native},
 };
 
 #define SUITES_LEN (sizeof(suites) / sizeof(suites[0]))

@@ -17,6 +17,7 @@ set(engine_test_sources
     "${CMAKE_SOURCE_DIR}/programs/vmhost/cpu.c"
     "${CMAKE_SOURCE_DIR}/programs/vmhost/decode16.c"
     "${CMAKE_SOURCE_DIR}/programs/vmhost/emulated.c"
+    "${CMAKE_SOURCE_DIR}/programs/vmhost/protected.c"
     "${CMAKE_SOURCE_DIR}/programs/vmhost/real.c"
     "${CMAKE_SOURCE_DIR}/programs/vmhost/segments.c"
     "${CMAKE_SOURCE_DIR}/kernel/arch/i386/ldt_check.c"
@@ -25,10 +26,11 @@ set(engine_test_sources
     "${CMAKE_CURRENT_SOURCE_DIR}/native.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_engine.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_native.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/test_protected.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_real.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_recorded.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_tiny386.c")
-set(engine_test_suites tiny386 interface real native)
+set(engine_test_suites tiny386 interface real protected native)
 
 # Compiled in one command with no dependency file, as tests/host is.
 file(GLOB engine_test_headers CONFIGURE_DEPENDS

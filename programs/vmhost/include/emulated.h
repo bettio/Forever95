@@ -37,10 +37,14 @@ typedef struct
     EngineHost host;
     uint32_t (*clock)(void);
     Vm *vm;
+    /* A bit for each selector that names a block of entry stubs. */
+    uint32_t entry_blocks[CPU_SELECTORS / 32U];
 } Emulated;
 
 /**
  * @brief Have @p engine run @p vm's guest from now on
+ *
+ * The VM is as its host has made it ready, a Windows host's in protected mode.
  *
  * @param own Kept as long as the VM is
  * @param host Where the guest's memory is. What the VM has closed (Vm.closed)
