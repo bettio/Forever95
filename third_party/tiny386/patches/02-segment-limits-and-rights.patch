@@ -1,0 +1,413 @@
+Nothing looked at a segment's limit, at what may be done with it or at the
+instruction's length. 16-bit Windows programs and DOS extenders count on the
+fault for each, and so do the hosts, which tell a bad access from a good one
+by it.
+
+Every access is held to the offsets its segment has, expand-down ones
+included, and to what its type allows; a refusal is the stack's own fault for
+the stack segment and a general protection fault for the others. The two are
+worked out when the segment is loaded, so that an access costs a comparison.
+In real mode a segment ends at FFFFh, as a 386's does.
+
+What is run is read from the page that has it while that page is inside the
+code segment, and looked at byte by byte near its end. An instruction of more
+than fifteen bytes is refused.
+
+A repeated string instruction goes on in one piece only up to the segment's
+end, and to where a 16-bit index starts again at 0.
+
+--- a/i386.c
++++ b/i386.c
+@@ -53,6 +53,11 @@ struct CPUI386 {
+ 		uword base;
+ 		uword limit;
+ 		uword flags;
++		/* what segcheck() goes by: the first offset, how many
++		   follow it, and the accesses refused (1 read, 2 write) */
++		uword low;
++		uword span;
++		int deny;
+ 	} seg[8];
+ 
+ 	struct {
+@@ -65,8 +70,12 @@ struct CPUI386 {
+ 	uword dr[8];
+ 
+ 	struct {
+-		unsigned long laddr;
+-		uword xaddr;
++		/* the offsets of CS from ip on, size of them, are at base;
++		   from the first ahead of them a whole instruction is, too */
++		uword ip;
++		uword size;
++		uword ahead;
++		uword base;
+ 		uword paddr;
+ 	} ifetch;
+ 
+@@ -541,13 +550,19 @@ typedef struct {
+ 
+ static unsigned tlb_gen; /* counts TLB clears (fast/fast.h keeps a TLB of its own) */
+ 
++static void ifetch_clear(CPUI386 *cpu)
++{
++	cpu->ifetch.size = 0;
++	cpu->ifetch.ahead = 0;
++}
++
+ static void tlb_clear(CPUI386 *cpu)
+ {
+ 	tlb_gen++;
+ 	for (int i = 0; i < tlb_size; i++) {
+ 		cpu->tlb.tab[i].lpgno = -1;
+ 	}
+-	cpu->ifetch.laddr = -1;
++	ifetch_clear(cpu);
+ 	cpu->ifetch.paddr = 0;
+ }
+ 
+@@ -659,30 +674,27 @@ static bool IRAM_ATTR translate_laddr(CPUI386 *cpu, OptAddr *res, int rwm, uword
+ 	return true;
+ }
+ 
++/* rwm is 0 for what is run */
+ static bool IRAM_ATTR segcheck(CPUI386 *cpu, int rwm, int seg, uword addr, int size)
+ {
+-	if (cpu->cr0 & 1) {
+-		/* null selector check */
+-		if (cpu->seg[seg].limit == 0 && (cpu->seg[seg].sel & ~0x3) == 0) {
+-//			dolog("segcheck: seg %d is null %x\n", seg, cpu->seg[seg].sel);
+-			THROW(EX_GP, 0);
+-		}
+-#if 0
+-		/* limit check */
+-		bool expand_down = (cpu->seg[seg].flags & 0xc) == 0x4;
+-		bool over = addr + size - 1 > cpu->seg[seg].limit;
+-		if (expand_down)
+-			over = addr <= cpu->seg[seg].limit;
+-		if (over) {
+-			dolog("over: addr %08x size %08x limit %08x\n", addr, size, cpu->seg[seg].limit);
+-			THROW(EX_GP, 0);
+-		}
+-		/* todo: readonly check */
+-#endif
+-	}
++	uword off = addr - cpu->seg[seg].low;
++	uword span = cpu->seg[seg].span;
++	if (unlikely(off > span || (uword) (size - 1) > span - off || (rwm & cpu->seg[seg].deny)))
++		THROW(seg == SEG_SS ? EX_SS : EX_GP, 0);
+ 	return true;
+ }
+ 
++/* how many elements of a string follow each other from off on, to the end of
++   the segment and of a 16-bit index; dir is their size, below 0 backwards */
++static uword seg_left(CPUI386 *cpu, int seg, uword off, int dir, uword last)
++{
++	uword low = cpu->seg[seg].low;
++	uword high = low + cpu->seg[seg].span;
++	if (high > last)
++		high = last;
++	return dir > 0 ? (high - off - (dir - 1)) / dir + 1 : (off - low) / -dir + 1;
++}
++
+ static bool IRAM_ATTR translate(CPUI386 *cpu, OptAddr *res, int rwm, int seg, uword addr, int size, int cpl)
+ {
+ 	assert(seg != -1);
+@@ -698,7 +710,7 @@ static bool IRAM_ATTR translate8r(CPUI386 *cpu, OptAddr *res, int seg, uword add
+ 	assert(seg != -1);
+ 	uword laddr = cpu->seg[seg].base + addr;
+ 
+-	TRYL(segcheck(cpu, 1, seg, addr, 1));
++	TRYL(segcheck(cpu, 0, seg, addr, 1));
+ 
+ 	if (cpu->cr0 & CR0_PG) {
+ 		uword lpgno = laddr >> 12;
+@@ -882,11 +894,14 @@ LOADSTORE(8)
+ LOADSTORE(16)
+ LOADSTORE(32)
+ 
++/* an instruction has fifteen bytes at most */
++#define TRYFETCH(n) if (unlikely(cpu->next_ip + (n) - cpu->ip > 15)) THROW(EX_GP, 0)
++
+ static bool IRAM_ATTR peek8(CPUI386 *cpu, u8 *val)
+ {
+-	uword laddr = cpu->seg[SEG_CS].base + cpu->next_ip;
+-	if (likely((laddr ^ cpu->ifetch.laddr) < 4096)) {
+-		*val = pload8(cpu, cpu->ifetch.xaddr ^ laddr);
++	uword off = cpu->next_ip - cpu->ifetch.ip;
++	if (likely(off < cpu->ifetch.size)) {
++		*val = pload8(cpu, cpu->ifetch.base + off);
+ 		return true;
+ 	}
+ 	OptAddr res;
+@@ -902,8 +917,17 @@ static bool IRAM_ATTR peek8(CPUI386 *cpu, u8 *val)
+ 	}
+ 	*val = pload8(cpu, paddr);
+ 	if (likely(paddr <= cpu->phys_mem_last - 4096 && !in_iomem(paddr + 16))) {
+-		cpu->ifetch.laddr = laddr & (~4095ul);
+-		cpu->ifetch.xaddr = paddr ^ laddr;
++		/* what of the page is in the segment */
++		uword before = paddr & 4095;
++		uword after = 4095 - before;
++		uword left = cpu->seg[SEG_CS].limit - cpu->next_ip;
++		if (before > cpu->next_ip) before = cpu->next_ip;
++		if (after > left) after = left;
++		cpu->ifetch.ip = cpu->next_ip - before;
++		cpu->ifetch.size = before + after + 1;
++		/* 15 bytes, and the two of a jump behind them (try_jcc8) */
++		cpu->ifetch.ahead = cpu->ifetch.size > 17 ? cpu->ifetch.size - 17 : 0;
++		cpu->ifetch.base = paddr - before;
+ 	}
+ 	return true;
+ }
+@@ -914,6 +938,7 @@ static bool IRAM_ATTR peek8a(CPUI386 *cpu, u8 *val)
+ 		*val = pload8(cpu, cpu->ifetch.paddr);
+ 		return true;
+ 	}
++	TRYFETCH(1);
+ 	TRY(peek8(cpu, val));
+ 	return true;
+ }
+@@ -926,6 +951,7 @@ static bool IRAM_ATTR fetch8(CPUI386 *cpu, u8 *val)
+ 		cpu->next_ip++;
+ 		return true;
+ 	}
++	TRYFETCH(1);
+ 	TRY(peek8(cpu, val));
+ 	cpu->next_ip++;
+ 	return true;
+@@ -933,9 +959,9 @@ static bool IRAM_ATTR fetch8(CPUI386 *cpu, u8 *val)
+ 
+ static bool IRAM_ATTR fetch8pf(CPUI386 *cpu, u8 *val)
+ {
+-	uword laddr = cpu->seg[SEG_CS].base + cpu->next_ip;
+-	if (likely((laddr ^ cpu->ifetch.laddr) < 4096 - 16)) {
+-		uword paddr = cpu->ifetch.xaddr ^ laddr;
++	uword off = cpu->next_ip - cpu->ifetch.ip;
++	if (likely(off < cpu->ifetch.ahead)) {
++		uword paddr = cpu->ifetch.base + off;
+ 		*val = pload8(cpu, paddr);
+ 		cpu->ifetch.paddr = paddr + 1;
+ 		cpu->next_ip++;
+@@ -955,14 +981,10 @@ static bool IRAM_ATTR fetch16(CPUI386 *cpu, u16 *val)
+ 		cpu->next_ip += 2;
+ 		return true;
+ 	}
+-	uword laddr = cpu->seg[SEG_CS].base + cpu->next_ip;
+-	if (likely((laddr ^ cpu->ifetch.laddr) < 4095)) {
+-		*val = pload16(cpu, cpu->ifetch.xaddr ^ laddr);
+-	} else {
+-		OptAddr res;
+-		TRY(translate16(cpu, &res, 1, SEG_CS, cpu->next_ip));
+-		*val = load16(cpu, &res);
+-	}
++	TRYFETCH(2);
++	OptAddr res;
++	TRY(translate16(cpu, &res, 0, SEG_CS, cpu->next_ip));
++	*val = load16(cpu, &res);
+ 	cpu->next_ip += 2;
+ 	return true;
+ }
+@@ -975,14 +997,10 @@ static bool IRAM_ATTR fetch32(CPUI386 *cpu, u32 *val)
+ 		cpu->next_ip += 4;
+ 		return true;
+ 	}
+-	uword laddr = cpu->seg[SEG_CS].base + cpu->next_ip;
+-	if (likely((laddr ^ cpu->ifetch.laddr) < 4093)) {
+-		*val = pload32(cpu, cpu->ifetch.xaddr ^ laddr);
+-	} else {
+-		OptAddr res;
+-		TRY(translate32(cpu, &res, 1, SEG_CS, cpu->next_ip));
+-		*val = load32(cpu, &res);
+-	}
++	TRYFETCH(4);
++	OptAddr res;
++	TRY(translate32(cpu, &res, 0, SEG_CS, cpu->next_ip));
++	*val = load32(cpu, &res);
+ 	cpu->next_ip += 4;
+ 	return true;
+ }
+@@ -1100,6 +1118,36 @@ static bool read_desc(CPUI386 *cpu, int sel, uword *w1, uword *w2)
+ 	return true;
+ }
+ 
++/* after a segment's limit or flags have changed */
++static void seg_settle(CPUI386 *cpu, int seg)
++{
++	uword flags = cpu->seg[seg].flags;
++	uword limit = cpu->seg[seg].limit;
++	cpu->seg[seg].low = 0;
++	cpu->seg[seg].span = limit;
++	cpu->seg[seg].deny = 0;
++	if (seg == SEG_CS)
++		ifetch_clear(cpu);
++	if (seg >= SEG_LDT || !(cpu->cr0 & 1) || (cpu->flags & VM))
++		return;
++	if (!(flags & 0x10)) {
++		/* the null selector's */
++		cpu->seg[seg].deny = 3;
++	} else if (flags & 8) {
++		cpu->seg[seg].deny = flags & 2 ? 2 : 3;
++	} else {
++		cpu->seg[seg].deny = flags & 2 ? 0 : 2;
++		if (flags & 4) {
++			/* expand-down: what is past the limit */
++			uword last = flags & SEG_B_BIT ? 0xffffffff : 0xffff;
++			if (limit >= last)
++				cpu->seg[seg].deny = 3;
++			cpu->seg[seg].low = limit + 1;
++			cpu->seg[seg].span = last - (limit + 1);
++		}
++	}
++}
++
+ static bool set_seg(CPUI386 *cpu, int seg, int sel)
+ {
+ 	sel = sel & 0xffff;
+@@ -1115,6 +1163,7 @@ static bool set_seg(CPUI386 *cpu, int seg, int sel)
+ 		if (seg == SEG_SS) {
+ 			cpu->sp_mask = 0xffff;
+ 		}
++		seg_settle(cpu, seg);
+ 		return true;
+ 	}
+ 
+@@ -1157,6 +1206,7 @@ static bool set_seg(CPUI386 *cpu, int seg, int sel)
+ 	if (seg == SEG_SS) {
+ 		cpu->sp_mask = cpu->seg[SEG_SS].flags & SEG_B_BIT ? 0xffffffff : 0xffff;
+ 	}
++	seg_settle(cpu, seg);
+ 	return true;
+ }
+ 
+@@ -1174,6 +1224,7 @@ static inline void clear_segs(CPUI386 *cpu)
+ 				cpu->seg[segs[i]].base = 0;
+ 				cpu->seg[segs[i]].limit = 0;
+ 				cpu->seg[segs[i]].flags = 0;
++				seg_settle(cpu, segs[i]);
+ 			}
+ 		}
+ 	}
+@@ -2640,6 +2691,12 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ #define xdir16 int dir = (cpu->flags & DF) ? -2 : 2;
+ #define xdir32 int dir = (cpu->flags & DF) ? -4 : 4;
+ 
++#define SEG_LEFT(seg, reg, ABIT) { \
++		uword left = seg_left(cpu, seg, lreg ## ABIT(reg), dir, ABIT == 16 ? 0xffff : 0xffffffff); \
++		if (left < count) \
++			count = left; \
++	}
++
+ #define STOS_helper2(BIT, ABIT) \
+ 	OptAddr memld; \
+ 	uword cx = lreg ## ABIT(1); \
+@@ -2659,6 +2716,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 		else countd = 1 + (memld.addr1 & 4095) / (BIT / 8); \
+ 		if (countd < count) \
+ 			count = countd; \
++		SEG_LEFT(SEG_ES, 7, ABIT) \
+ 		for (uword i = 0; i <= count - 1; i++) { \
+ 			saddr ## BIT(&memld, ax); \
+ 			memld.addr1 += dir; \
+@@ -2768,6 +2826,8 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 			count = counts; \
+ 		if (countd < count) \
+ 			count = countd; \
++		SEG_LEFT(curr_seg, 6, ABIT) \
++		SEG_LEFT(SEG_ES, 7, ABIT) \
+ 		if (cpu->cb.iomem_write_string && in_iomem(memld.addr1) && \
+ 		    dir > 0  && in_iomem(memld.addr1 + count - 1) && \
+ 		    (memls.addr1 | 4095) <= cpu->phys_mem_last && \
+@@ -2878,6 +2938,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 		else countd = 1 + (memld.addr1 & 4095) / (BIT / 8); \
+ 		if (countd < count) \
+ 			count = countd; \
++		SEG_LEFT(SEG_ES, 7, ABIT) \
+ 		if (cpu->cb.io_read_string && dir > 0 && \
+ 		    (memld.addr1 | 4095) <= cpu->phys_mem_last && \
+ 		    !in_iomem(memld.addr1) && !in_iomem(memld.addr1 | 4095)) { \
+@@ -2941,6 +3002,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 		else counts = 1 + (memls.addr1 & 4095) / (BIT / 8); \
+ 		if (counts < count) \
+ 			count = counts; \
++		SEG_LEFT(curr_seg, 6, ABIT) \
+ 		if (cpu->cb.io_write_string && dir > 0 && \
+ 		    (memls.addr1 | 4095) <= cpu->phys_mem_last && \
+ 		    !in_iomem(memls.addr1) && !in_iomem(memls.addr1 | 4095)) { \
+@@ -3896,6 +3958,8 @@ static void __sysenter(CPUI386 *cpu, int pl, int cs)
+ 	cpu->seg[SEG_SS].base = 0;
+ 	cpu->seg[SEG_SS].limit = 0xffffffff;
+ 	cpu->seg[SEG_SS].flags = SEG_B_BIT | 0x53 | (pl << 5);
++	seg_settle(cpu, SEG_CS);
++	seg_settle(cpu, SEG_SS);
+ }
+ 
+ #define SYSENTER() \
+@@ -3993,6 +4057,7 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
+ #define HANDLE_PREFIX(C, STMT) \
+ 		if (b1 == C) { \
+ 			STMT; \
++			if (unlikely(cpu->next_ip - cpu->ip > 4)) cpu->ifetch.paddr = 0; \
+ 			TRY(fetch8(cpu, &b1)); \
+ 			continue; \
+ 		}
+@@ -4049,6 +4114,7 @@ static bool IRAM_ATTR_CPU_EXEC1 cpu_exec1(CPUI386 *cpu, int stepcount)
+ #define HANDLE_PREFIX(C, STMT) \
+ 		pfx ## C: { \
+ 			STMT; \
++			if (unlikely(cpu->next_ip - cpu->ip > 4)) cpu->ifetch.paddr = 0; \
+ 			TRY(fetch8(cpu, &b1)); \
+ 			goto *pfxlabel[b1]; \
+ 		}
+@@ -5239,6 +5305,11 @@ void cpui386_reset(CPUI386 *cpu)
+ 	cpu->cr0 = cpu->fpu ? 0x10 : 0;
+ 	cpu->cr2 = 0;
+ 	cpu->cr3 = 0;
++	for (int i = 0; i < 8; i++) {
++		if (i < SEG_LDT)
++			cpu->seg[i].limit = 0xffff;
++		seg_settle(cpu, i);
++	}
+ 	for (int i = 0; i < 8; i++)
+ 		cpu->dr[i] = 0;
+ 
+@@ -5260,7 +5331,7 @@ void cpui386_reset_pm(CPUI386 *cpu, uint32_t start_addr)
+ 	cpu->seg[SEG_CS].sel = 0x8;
+ 	cpu->seg[SEG_CS].base = 0;
+ 	cpu->seg[SEG_CS].limit = 0xffffffff;
+-	cpu->seg[SEG_CS].flags = SEG_D_BIT;
++	cpu->seg[SEG_CS].flags = SEG_D_BIT | 0x9b;
+ 	cpu->next_ip = start_addr;
+ 	cpu->cpl = 0;
+ 	cpu->code16 = false;
+@@ -5268,7 +5339,9 @@ void cpui386_reset_pm(CPUI386 *cpu, uint32_t start_addr)
+ 	cpu->seg[SEG_SS].sel = 0x10;
+ 	cpu->seg[SEG_SS].base = 0;
+ 	cpu->seg[SEG_SS].limit = 0xffffffff;
+-	cpu->seg[SEG_SS].flags = SEG_B_BIT;
++	cpu->seg[SEG_SS].flags = SEG_B_BIT | 0x93;
++	seg_settle(cpu, SEG_CS);
++	seg_settle(cpu, SEG_SS);
+ 
+ 	cpu->seg[SEG_DS] = cpu->seg[SEG_SS];
+ 	cpu->seg[SEG_ES] = cpu->seg[SEG_SS];
+@@ -5374,8 +5447,8 @@ void cpui386_set_state(CPUI386 *cpu, CPUI386_State *state)
+ 		cpu->seg[i].sel = state->seg[i];
+ 		// XXX
+ 		cpu->seg[i].base = 0;
+-		cpu->seg[i].limit = 0xffffffff;
+-		cpu->seg[i].flags = SEG_D_BIT;
++		cpu->seg[i].limit = i < SEG_LDT ? 0xffffffff : 0;
++		cpu->seg[i].flags = SEG_D_BIT | (i == SEG_CS ? 0x9b : 0x93);
+ 	}
+ 	cpu->code16 = false;
+ 	cpu->sp_mask = 0xffffffff;
+@@ -5391,6 +5464,8 @@ void cpui386_set_state(CPUI386 *cpu, CPUI386_State *state)
+ 	cpu->cr3 = state->cr3;
+ 	SET_LM_EFER(cpu, state->efer);
+ 	cpu->cpl = cpu->seg[SEG_CS].sel & 3;
++	for (int i = 0; i < 8; i++)
++		seg_settle(cpu, i);
+ 	tlb_clear(cpu);
+ }
+ 
