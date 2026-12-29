@@ -28,6 +28,7 @@
 
 /* The highest address that real mode reaches is 10FFEFh. */
 #define MEMORY_SIZE 0x110000U
+#define SEGMENT_LAST 0xFFFFU
 #define NAME_SIZE 12U
 #define NAMES_MOST 1024U
 #define REGISTERS 17
@@ -182,8 +183,15 @@ static bool run(CPUI386 *cpu, const RecordedCase *recorded, uint32_t *registers)
     }
     for (int step = 0; step < STEPS_MOST; step++) {
         cpui386_step(cpu, 1);
+        /* No step at all, to have the place of the next instruction. */
+        cpui386_exec(cpu, 0);
         cpui386_get_state(cpu, &state);
-        if (memory[((state.seg[SEGMENT_CS] << 4) + state.ip) % MEMORY_SIZE] == HALT) {
+
+        /* A load of SS has run the instruction behind it as well. */
+        bool halted = cpui386_halted(cpu);
+
+        if (halted ||
+            (state.ip <= SEGMENT_LAST && memory[(state.seg[SEGMENT_CS] << 4) + state.ip] == HALT)) {
             for (int at = 0; at < 8; at++) {
                 registers[general[at]] = state.gpr[at];
             }
@@ -191,7 +199,7 @@ static bool run(CPUI386 *cpu, const RecordedCase *recorded, uint32_t *registers)
                 registers[segments[at]] = state.seg[at];
             }
             registers[Cr0] = state.cr0;
-            registers[Eip] = state.ip + 1U;
+            registers[Eip] = halted ? state.ip : state.ip + 1U;
             registers[Eflags] = state.flags;
             return true;
         }

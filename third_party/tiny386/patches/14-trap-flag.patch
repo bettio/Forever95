@@ -1,0 +1,115 @@
+The trap flag did nothing. A processor raises a debug exception behind the
+instruction after the one that sets it, which is how a debugger goes through a
+program, and how our DPMI host lets one more instruction run after an STI
+before it takes an interrupt to the program.
+
+It costs an instruction nothing while it is off. A repeated string instruction
+runs whole before the exception, where a processor stops after each round.
+
+--- a/i386.c
++++ b/i386.c
+@@ -1842,7 +1842,7 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 	if (likely(cpu->ifetch.paddr)) {
+ 		u8 op = pload8(cpu, cpu->ifetch.paddr);
+ 		// catches ~60%
+-		if ((op & ~1) == 0x74) {
++		if ((op & ~1) == 0x74 && !(cpu->flags & TF)) {
+ 			if ((cpu->cc.dst == 0) ^ (op & 1)) {
+ 				sword d = sext8(pload8(cpu, cpu->ifetch.paddr + 1));
+ 				uword to = cpu->next_ip + d + 2;
+@@ -2412,6 +2412,9 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 		return false; \
+ 	}
+ 
++/* after the flags have changed: see exec_traced() */
++#define TRACED() if (cpu->flags & TF) stepcount = 1;
++
+ #define IRET() \
+ 	if ((cpu->cr0 & 1) && (!(cpu->flags & VM) || get_IOPL(cpu) < 3)) { \
+ 		TRY(pmret(cpu, opsz16, 0, true)); \
+@@ -2435,6 +2438,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 		set_sp(sp + 6, sp_mask); \
+ 		cpu->next_ip = newip; \
+ 	} \
++	TRACED() \
+ 	if (cpu->intr && (cpu->flags & IF)) return true;
+ 
+ #define RETFARw(i, li, _) \
+@@ -2625,6 +2629,7 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 	cpu->flags &= EFLAGS_MASK; \
+ 	cpu->flags |= 0x2; \
+ 	cpu->cc.mask = 0; \
++	TRACED() \
+ 	if (cpu->intr && (cpu->flags & IF)) return true;
+ 
+ #define PUSHSeg(seg) \
+@@ -5260,6 +5265,27 @@ static bool pmret(CPUI386 *cpu, bool opsz16, int off, bool isiret)
+ 	return true;
+ }
+ 
++/* The trap flag has the instruction after the one that set it followed by a
++   debug exception. So it is looked at here, one instruction at a time while it
++   is on, and by those that set it, which end the row they are in. */
++static bool exec_traced(CPUI386 *cpu, int stepcount)
++{
++	bool trap = (cpu->flags & TF) && stepcount > 0;
++	bool ret = cpu_exec1(cpu, trap ? 1 : stepcount);
++	cpu->ifetch.paddr = 0;
++	if (ret && !trap && (cpu->flags & TF) && stepcount > 1) {
++		trap = true;
++		ret = cpu_exec1(cpu, 1);
++		cpu->ifetch.paddr = 0;
++	}
++	if (ret && trap) {
++		cpu->ip = cpu->next_ip;
++		cpu->excno = EX_DB;
++		return false;
++	}
++	return ret;
++}
++
+ void cpui386_step(CPUI386 *cpu, int stepcount)
+ {
+ 	if ((cpu->flags & IF) && cpu->intr) {
+@@ -5274,8 +5300,7 @@ void cpui386_step(CPUI386 *cpu, int stepcount)
+ 	if (cpu->halt)
+ 		return;
+ 
+-	int ret = cpu_exec1(cpu, stepcount);
+-	cpu->ifetch.paddr = 0;
++	int ret = exec_traced(cpu, stepcount);
+ 	if (!ret) {
+ #ifdef AMD64_ENABLE_LEG32
+ 		if (cpu->excno == 0x8664)
+@@ -5406,6 +5431,11 @@ void cpui386_reset_pm(CPUI386 *cpu, uint32_t start_addr)
+ 	cpu->seg[SEG_ES] = cpu->seg[SEG_SS];
+ }
+ 
++bool cpui386_halted(CPUI386 *cpu)
++{
++	return cpu->halt;
++}
++
+ void IRAM_ATTR cpui386_raise_irq(CPUI386 *cpu)
+ {
+ 	cpu->intr = true;
+@@ -5595,8 +5625,7 @@ static void cpu_debug(CPUI386 *cpu)
+ 
+ bool cpui386_exec(CPUI386 *cpu, int stepcount)
+ {
+-	bool ret = cpu_exec1(cpu, stepcount);
+-	cpu->ifetch.paddr = 0;
++	bool ret = exec_traced(cpu, stepcount);
+ 	if (ret)
+ 		cpu->ip = cpu->next_ip;
+ 	else
+--- a/i386.h
++++ b/i386.h
+@@ -72,6 +72,7 @@ void cpui386_enable_fpu(CPUI386 *cpu);
+ void cpui386_reset(CPUI386 *cpu);
+ void cpui386_reset_pm(CPUI386 *cpu, uint32_t start_addr);
+ void cpui386_step(CPUI386 *cpu, int stepcount);
++bool cpui386_halted(CPUI386 *cpu);
+ void cpui386_raise_irq(CPUI386 *cpu);
+ void cpui386_set_gpr(CPUI386 *cpu, int i, u32 val);
+ long cpui386_get_cycle(CPUI386 *cpu);
