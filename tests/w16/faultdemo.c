@@ -6,10 +6,12 @@
 
 /*
  * Windows 95's fault table for 16-bit programs, shown by hand: the hand
- * image's C:\WIN16\FAULTS.EXE (ADR-293 to ADR-297), a button per case, each
- * run in this task from its dialog. Where the table goes on, a box says what
- * the program found after it, and a line says the same for the demo's test;
- * where it ends the task, the fatal box comes first.
+ * image's C:\WIN16\FAULTS.EXE (ADR-294, ADR-295, ADR-297, ADR-959), a button
+ * per case, each run in this task from its dialog. Where the program goes on, a
+ * box says what it found after the fault, and a line says the same for the
+ * demo's test; where the table ends the task, the fatal box comes first. On a
+ * PC every write through a segment that forbids it asks first; QEMU's own
+ * processor lets those just past a limit and through CS land.
  */
 #include "kit.h"
 

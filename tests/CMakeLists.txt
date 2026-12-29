@@ -10293,7 +10293,7 @@ if(FOREVER95_GUI)
     # In C:\WIN16, to run from the Run box, a 16-bit "Hello, world!" box
     # (ADR-278), a 16-bit window program with its menu, painting, clock and
     # About box (ADR-283), and the fault demo, a button for each case of
-    # Windows 95's fault table (ADR-293 to ADR-297).
+    # Windows 95's fault table (ADR-294, ADR-295, ADR-297, ADR-959).
     if(FOREVER95_CAN_BUILD_NE_FIXTURES)
         string(APPEND shell_disk_entries
             "dir WIN16\n"
@@ -34452,7 +34452,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "USER_EXCEPTION:")
 
             # A divide error asks in the white box, as Windows 95 does (W3's F2;
-            # ADR-293, ADR-294); Close, then the fatal box's Close, end the task
+            # ADR-959, ADR-294); Close, then the fatal box's Close, end the task
             # with the divide's exception.
             forever95_add_runtime_test(
                 NAME run.w16_fault
@@ -34476,19 +34476,27 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "PANIC:"
                     "CPU_EXCEPTION:")
 
-            # Windows 95's fault table (ADR-293), W3's Q103FLT case by case: 4, a
-            # write through a null ES, is skipped and the task goes on.
+            # Windows 95's fault table (ADR-959), the cases that are faults on
+            # QEMU's processor too, one after the other: a divide by zero, a
+            # write through a null ES, a bad selector loaded, a write far past
+            # DGROUP, a read through a null ES, one where a selector reaches and
+            # no memory is, and a bad selector popped. Each asks in the white box
+            # (ADR-294), and Ignore passes over the instruction. A read of CR0
+            # and HLT are passed over unasked. The lines are what Windows 95 gave
+            # (Q126), but for the byte past DGROUP's end, which was not 0 there.
             forever95_add_runtime_test(
-                NAME run.w16_flt4
+                NAME run.w16_flt_ignored
                 APP "${w16_flt_program}"
-                ARGS "4"
+                ARGS "2458BHOU6"
                 LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
-                LABELS "runtime;process;win32;win16"
-                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16FLT4.txt"
+                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/ignore_boxes.script"
+                INPUT_READY "RUN: waiting for input"
+                LABELS "runtime;process;win32;win16;gui;input"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16FLT.txt"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"
-                    "APP_EXIT: 24"
+                    "APP_EXIT: 26"
                     "RUN: done"
                 REJECT
                     "DLL_STUB:"
@@ -34524,29 +34532,6 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "PANIC:"
                     "CPU_EXCEPTION:")
 
-            # 2, a divide by zero, asks in the white box (ADR-294); Ignore goes on
-            # past the DIV, its quotient left as it was, 5 (W3's F2).
-            forever95_add_runtime_test(
-                NAME run.w16_flt2
-                APP "${w16_flt_program}"
-                ARGS "2"
-                LIBRARIES "${FOREVER95_W16HOST_PROGRAM}"
-                INPUT_SCRIPT "${CMAKE_CURRENT_SOURCE_DIR}/input_events/ignore_box.script"
-                INPUT_READY "RUN: waiting for input"
-                LABELS "runtime;process;win32;win16;gui;input"
-                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/w16/expect/W16FLT2.txt"
-                EXPECT
-                    "APP: entered"
-                    "RUN: exited"
-                    "APP_EXIT: 22"
-                    "RUN: done"
-                REJECT
-                    "DLL_STUB:"
-                    "PE_ERROR:"
-                    "PANIC:"
-                    "CPU_EXCEPTION:"
-                    "USER_EXCEPTION:")
-
             # 5, a bad selector loaded into ES, asks too, and Close shows the fatal
             # box, whose Close ends the task (W3's F5).
             forever95_add_runtime_test(
@@ -34571,8 +34556,8 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "PANIC:"
                     "CPU_EXCEPTION:")
 
-            # 8, a write at FFF0h past DGROUP's committed pages, page faults:
-            # the white box, then the fatal box (W3's F8).
+            # 8, a write at FFF0h, far past DGROUP's end, asks as well, and
+            # Close ends the task the same way (W3's F8, Q126).
             forever95_add_runtime_test(
                 NAME run.w16_flt8
                 APP "${w16_flt_program}"

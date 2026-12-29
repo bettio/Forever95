@@ -7,10 +7,11 @@
 /*
  * The fatal box's texts (ADR-295): W3's x12 details, from x12's own registers
  * and bytes, line for line but the first, which the box's edit wraps; the
- * caption, the module's name with its first letter alone upper case; and a
- * room too small, cut and still ended. And those of a DOS program's box
- * (ADR-357): the exceptions Windows 95 tells apart and the one sentence for
- * the rest, places as D3 read them and one past 64 KB, the interrupts.
+ * caption, the module's name with its first letter alone upper case; a room
+ * too small, cut and still ended; and code that is no module's (Q126's Y).
+ * And those of a DOS program's box (ADR-357): the exceptions Windows 95 tells
+ * apart and the one sentence for the rest, places as D3 read them and one
+ * past 64 KB, the interrupts.
  */
 
 #include "host_test.h"
@@ -129,6 +130,11 @@ void test_faultbox(void)
     host_expect("a small room is cut and ended",
                 length == sizeof(expected) - 1U && strlen(small) == sizeof(small) - 1U &&
                     memcmp(small, expected, sizeof(small) - 1U) == 0);
+    details.segment = 0;
+    (void) faultbox_details(&details, text, sizeof(text));
+    host_expect("code that is no module's (Q126)",
+                strstr(text, "Q103FLT executed an invalid instruction in module <unknown> at "
+                             "0000:0000046c.\r\n") == text);
     faultbox_caption("Q103FLT", caption, sizeof(caption));
     host_expect("the caption: Q103flt", strcmp(caption, "Q103flt") == 0);
     faultbox_caption("W16FLT", caption, sizeof(caption));
