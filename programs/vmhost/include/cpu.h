@@ -216,6 +216,22 @@ typedef enum
     CpuSegmentData32
 } cpu_segment_t;
 
+/*
+ * A DPMI client between a PUSHF with a CLI right behind it and the POPF for
+ * those flags, which is to give it its interrupts back (protected.c).
+ */
+typedef struct
+{
+    /* The steps that the POPF may still be away; 0 while there is no such section. */
+    uint32_t left;
+    /* Where the flags are. */
+    uint16_t ss;
+    uint32_t esp;
+    /* The next instruction is that POPF, or it is a PUSHF. */
+    bool popf_next;
+    bool pushf_next;
+} CpuSection;
+
 struct Vm
 {
     const CpuBackend *backend;
@@ -237,6 +253,9 @@ struct Vm
     bool wide;
     /* An STI turned the interrupts on: the window it opens waits for one more instruction. */
     bool shadow;
+    /* A POPF gives a client its interrupts back, which it does not on Windows 95 (ADR-719). */
+    bool popf_restores;
+    CpuSection section;
     /* The return stub's address, once cpu_entries_make has written it. */
     uint16_t return_cs;
     uint16_t return_ip;

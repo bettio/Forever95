@@ -17,6 +17,14 @@ extern "C" {
 #include "cpu.h"
 
 /**
+ * @brief Called before each run of protected-mode guest code
+ *
+ * @param regs What the run starts from: with the trap flag set where it is to
+ *        be one instruction alone
+ */
+void protected_begins(Vm *vm, GuestRegs *regs);
+
+/**
  * @brief What ended a run of protected-mode guest code, as the layers above
  * know it (ADR-336)
  *

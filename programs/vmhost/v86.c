@@ -192,8 +192,10 @@ static cpu_step_t protected_step(Vm *vm, GuestRegs *regs, CpuEvent *event)
 
     for (;;) {
         uint32_t interrupts = regs->eflags & CPU_FLAG_INTERRUPT;
-        cpu_step_t step = run_block(SYSCALL_PROTECTED_RUN, vm->until, regs, event);
+        cpu_step_t step;
 
+        protected_begins(vm, regs);
+        step = run_block(SYSCALL_PROTECTED_RUN, vm->until, regs, event);
         regs->eflags =
             (regs->eflags & ~(uint32_t) (CPU_FLAG_INTERRUPT | CPU_FLAG_WINDOW)) | interrupts;
         if (step == CpuStepNotRun || protected_ended(vm, regs, event, window, &step)) {

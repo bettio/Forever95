@@ -1972,6 +1972,7 @@ void mainCRTStartup(void)
     dpmi_amounts.machine = extended_kilobytes();
     dpmi_amounts.limit = pif || primary ? settings.dpmi_kilobytes : DPMI_NO_LIMIT;
     dpmi_start(&host.dpmi, &dpmi_os, &host, &dos, &host.memory, &dpmi_amounts);
+    vm.popf_restores = true;
     host.machine.dpmi = &host.dpmi;
 
     BOOL ran = cpu_run(&vm, &loaded.regs);

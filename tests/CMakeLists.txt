@@ -1409,6 +1409,8 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
                                 OUT_VARIABLE dos_d3sel_program)
     forever95_build_dos_fixture(NAME D3INT SOURCES d3int.c d3int_a.asm kit/pm_a.asm kit/pm.c
                                 OUT_VARIABLE dos_d3int_program)
+    forever95_build_dos_fixture(NAME POPF SOURCES popf.c popf_a.asm kit/pm_a.asm kit/pm.c
+                                OUT_VARIABLE dos_popf_program)
     forever95_build_dos_fixture(NAME D3REAL SOURCES d3real.c d3real_a.asm kit/pm_a.asm kit/pm.c
                                 OUT_VARIABLE dos_d3real_program)
     forever95_build_dos_fixture(NAME D3EXC SOURCES d3exc.c d3exc_a.asm kit/pm_a.asm kit/pm.c
@@ -33172,6 +33174,29 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     # Two seconds by the clock chip, or as many reads of it as come first:
                     # they did on Windows 95.
                     "(:held[|])clock=[01]" "\\1clock=*"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
+            # The interrupts that a client turns off by "pushf, cli" come back
+            # at the popf, which on Windows 95 they do not (ADR-719; D3INT's
+            # cli_popf_on, whose cli stands by itself, is as there).
+            forever95_add_runtime_test(
+                NAME run.dpmi_popf${bits}
+                APP "${dos_popf_program}"
+                LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+                ARGS "/B:${bits}"
+                LABELS "runtime;process;win32"
+                REAL_TIME "counts the timer's ticks in loops that never wait"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/POPF.txt"
+                STDOUT_MASK "bits=${bits}" "bits=*"
                 EXPECT
                     "APP: entered"
                     "RUN: exited"
