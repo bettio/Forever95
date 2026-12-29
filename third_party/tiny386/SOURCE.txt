@@ -19,8 +19,9 @@ processor needs for MMX and SSE (simd.inc), its 64-bit relative and its fast
 mode (fast/).
 
 It takes a real processor's place under the DOS and 16-bit Windows hosts on a
-machine that has none (ADR-950). So far only the tests build it, for the
-machine they run on (cmake/Engine.cmake), from copies that tools/third_party.py
+machine that has none (ADR-950). So far only tests have it: some for the
+machine that they are built on, and a second DOS host, which no release has
+(cmake/Engine.cmake). It is built from copies that tools/third_party.py
 makes in the build directory, refusing any file whose hash differs from the one
 above. Where it does not do what an Intel processor does, or does not suit a
 host, the change is a patch file of its own in patches/, named for what it

@@ -20,14 +20,28 @@
 # LIBRARY makes it a DLL instead: EXPORTS is its .def of exports, with their
 # ordinals, IMAGE_BASE where it asks to be loaded, ENTRY its DllMain's
 # symbol; it keeps its relocations, as a DLL must, and is checked as one.
+#
+# A test can link one of them again with something in it changed (ADR-955):
+# OUT_OBJECTS names the variable for a program's object files; OBJECTS are such
+# files, linked beside what SOURCES makes; LINK_OPTIONS go to the linker. PLACE
+# is then a folder of its own in the build, for the program and all it is made
+# of, and LATER_PROCESSOR says why it need not run on a 386: the audit leaves
+# it out.
 function(forever95_build_program)
     cmake_parse_arguments(PROGRAM "CONSOLE;LIBRARY"
-        "NAME;DIRECTORY;RESOURCES;OUT_VARIABLE;EXPORTS;IMAGE_BASE;ENTRY"
-        "SOURCES;IMPORTS;INCLUDES;HEADERS;RESOURCE_INPUTS" ${ARGN})
+        "NAME;DIRECTORY;RESOURCES;OUT_VARIABLE;EXPORTS;IMAGE_BASE;ENTRY;OUT_OBJECTS;PLACE;LATER_PROCESSOR"
+        "SOURCES;IMPORTS;INCLUDES;HEADERS;RESOURCE_INPUTS;OBJECTS;LINK_OPTIONS" ${ARGN})
 
     set(source_dir "${CMAKE_SOURCE_DIR}/programs/${PROGRAM_DIRECTORY}")
     set(build_dir "${CMAKE_BINARY_DIR}/programs/${PROGRAM_DIRECTORY}")
     set(program_file "${CMAKE_BINARY_DIR}/programs/${PROGRAM_NAME}")
+    set(target_name "${PROGRAM_NAME}")
+    if(PROGRAM_PLACE)
+        set(build_dir "${PROGRAM_PLACE}")
+        set(program_file "${PROGRAM_PLACE}/${PROGRAM_NAME}")
+        get_filename_component(place_name "${PROGRAM_PLACE}" NAME)
+        set(target_name "${place_name}/${PROGRAM_NAME}")
+    endif()
 
     if(PROGRAM_LIBRARY)
         set(subsystem windows:4.0)
@@ -90,6 +104,10 @@ function(forever95_build_program)
             VERBATIM)
         list(APPEND objects "${object}")
     endforeach()
+    if(PROGRAM_OUT_OBJECTS)
+        set(${PROGRAM_OUT_OBJECTS} "${objects}" PARENT_SCOPE)
+    endif()
+    list(APPEND objects ${PROGRAM_OBJECTS})
 
     set(import_libraries "")
     set(verify_imports "")
@@ -134,7 +152,7 @@ function(forever95_build_program)
     add_custom_command(
         OUTPUT "${program_file}"
         COMMAND "${FOREVER95_FIXTURE_LD}" -m i386pe --no-insert-timestamp
-                --subsystem ${subsystem} -e ${entry} ${link_shape}
+                --subsystem ${subsystem} -e ${entry} ${link_shape} ${PROGRAM_LINK_OPTIONS}
                 ${objects} ${link_exports} ${resource_inputs} ${import_libraries}
                 -o "${linked_file}"
         COMMAND ${Python3_EXECUTABLE} "${CMAKE_SOURCE_DIR}/tools/make_pe_fixture.py"
@@ -146,10 +164,12 @@ function(forever95_build_program)
         COMMENT "Linking and checking ${PROGRAM_NAME}"
         VERBATIM)
 
-    string(MAKE_C_IDENTIFIER "${PROGRAM_NAME}" target_stem)
+    string(MAKE_C_IDENTIFIER "${target_name}" target_stem)
     add_custom_target(program_${target_stem} ALL DEPENDS "${program_file}")
 
-    set_property(GLOBAL APPEND PROPERTY FOREVER95_AUDIT_PE_FILES "${program_file}")
+    if(NOT PROGRAM_LATER_PROCESSOR)
+        set_property(GLOBAL APPEND PROPERTY FOREVER95_AUDIT_PE_FILES "${program_file}")
+    endif()
     # Those of programs/, not a test's, are for a system's disk (forever95_own_files).
     if(CMAKE_CURRENT_SOURCE_DIR STREQUAL "${CMAKE_SOURCE_DIR}/programs")
         set_property(GLOBAL APPEND PROPERTY FOREVER95_OWN_PROGRAMS "${program_file}")

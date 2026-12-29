@@ -50,6 +50,50 @@ if(FOREVER95_HOST_CC)
         VERBATIM)
 endif()
 
+# For a program of ours (ADR-955): his two files, the one of ours that knows
+# them, and what they take of a C library, as objects for
+# forever95_build_program to link. Their numbers are SSE2's, so that a double is
+# computed as on every other machine, with none of the x87's 80 bits in between.
+# So whatever they are in needs a processor of 2001 or later: it is for tests.
+set(tiny386_program_dir "${CMAKE_CURRENT_BINARY_DIR}/program")
+set(tiny386_program_objects "")
+file(GLOB tiny386_program_headers CONFIGURE_DEPENDS
+    "${CMAKE_SOURCE_DIR}/programs/engine/include/*.h"
+    "${CMAKE_SOURCE_DIR}/programs/engine/libc/*.h"
+    "${CMAKE_SOURCE_DIR}/programs/include/*.h"
+    "${CMAKE_SOURCE_DIR}/programs/vmhost/include/*.h")
+
+function(tiny386_program_object source)
+    get_filename_component(name "${source}" NAME_WE)
+    set(object "${tiny386_program_dir}/${name}.o")
+    add_custom_command(
+        OUTPUT "${object}"
+        COMMAND ${CMAKE_COMMAND} -E make_directory "${tiny386_program_dir}"
+        COMMAND "${FOREVER95_FIXTURE_CLANG}" --target=i386-pc-windows-gnu -ffreestanding
+                -march=pentium4 -mfpmath=sse -fno-stack-protector -fno-delete-null-pointer-checks
+                ${ARGN} -nostdlibinc -isystem "${CMAKE_SOURCE_DIR}/programs/engine/libc"
+                -I "${tiny386_dir}" -I "${CMAKE_SOURCE_DIR}/programs/engine/include"
+                -I "${CMAKE_SOURCE_DIR}/programs/include"
+                -I "${CMAKE_SOURCE_DIR}/programs/vmhost/include" -c -o "${object}" "${source}"
+        DEPENDS "${source}" ${tiny386_outputs} ${tiny386_program_headers}
+        COMMENT "Compiling ${name}.c for a program with an engine"
+        VERBATIM)
+    set(tiny386_program_objects ${tiny386_program_objects} "${object}" PARENT_SCOPE)
+endfunction()
+
+if(FOREVER95_CAN_BUILD_PE_FIXTURES)
+    # Debug records would name the folder that they were made in.
+    set(tiny386_program_flags ${tiny386_flags})
+    list(REMOVE_ITEM tiny386_program_flags -g)
+    foreach(file i386.c fpu.c)
+        tiny386_program_object("${tiny386_dir}/${file}" ${tiny386_program_flags})
+    endforeach()
+    foreach(file tiny386.c libc/math.c libc/divide.c libc/heap.c)
+        tiny386_program_object("${CMAKE_SOURCE_DIR}/programs/engine/${file}" -std=c11 -O2
+                               -fno-strict-aliasing -Wall -Wextra -Werror)
+    endforeach()
+endif()
+
 # For the machines that it is meant for: objects and no further, with whatever
 # of ours goes with it, so that what a compiler refuses there is seen here.
 # programs/engine/libc stands in for a C library, with all that they may use.
@@ -88,6 +132,13 @@ if(FOREVER95_FIXTURE_CLANG)
     foreach(file engine/tiny386.c vmhost/emulated.c vmhost/real.c)
         engine_machine_object("${CMAKE_SOURCE_DIR}/programs/${file}" -std=c11 -O2 -Wall -Wextra
                               -Werror)
+    endforeach()
+    # What asks something of Windows: how a PC's program imports a call and makes
+    # it, which win32.h says, is nothing to these.
+    foreach(file vmhost/plain.c vmhost/on_engine.c)
+        engine_machine_object("${CMAKE_SOURCE_DIR}/programs/${file}" -std=c11 -O2 -Wall -Wextra
+                              -Werror -fdeclspec -Wno-ignored-attributes
+                              -I "${CMAKE_SOURCE_DIR}/programs/include")
     endforeach()
     add_custom_target(engine_machine_objects ALL DEPENDS ${engine_machine_objects})
 endif()

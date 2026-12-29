@@ -1368,7 +1368,7 @@ set_tests_properties(tools.foreign_files PROPERTIES
 set(FOREVER95_DOS_DIR "${CMAKE_BINARY_DIR}/dos")
 set(dos_outputs "")
 foreach(program HELLO.COM HELLO.EXE VECTORS.COM CONTROL.COM CAPITAL.COM FAULT.COM SPIN.EXE FILES.COM
-        DIRS.COM NOOUT.COM EX80.COM EXFF.COM RC.COM HOOK10.COM BADOP.COM)
+        DIRS.COM NOOUT.COM EX80.COM EXFF.COM RC.COM HOOK10.COM BADOP.COM CPU.COM)
     string(TOLOWER "${program}" stem)
     string(REPLACE "." "_" stem "${stem}")
     add_custom_command(

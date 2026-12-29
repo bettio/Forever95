@@ -5,10 +5,11 @@
 # The x86 engines, which take a real processor's place under the hosts, tried
 # on the machine that builds them: no kernel and no QEMU. A runner of its own,
 # since an engine is somebody else's code, compiled as they mean it to be.
+include("${CMAKE_SOURCE_DIR}/cmake/Engine.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/doshost.cmake")
 if(NOT FOREVER95_HOST_CC)
     return()
 endif()
-include("${CMAKE_SOURCE_DIR}/cmake/Engine.cmake")
 
 set(engine_test_binary "${CMAKE_CURRENT_BINARY_DIR}/engine_tests_runner")
 set(engine_test_sources

@@ -289,8 +289,11 @@ forever95_build_program(
             "${CMAKE_CURRENT_SOURCE_DIR}/setup/template.h"
             "${CMAKE_SOURCE_DIR}/kernel/arch/i386/ldt_check.h"
             ${network_call_headers}
+    OUT_OBJECTS doshost_objects
     OUT_VARIABLE doshost_program)
 set(FOREVER95_DOSHOST_PROGRAM "${doshost_program}" PARENT_SCOPE)
+# For the second one, which only tests have (tests/engine).
+set(FOREVER95_DOSHOST_OBJECTS "${doshost_objects}" PARENT_SCOPE)
 
 if(NOT FOREVER95_GUI)
     return()

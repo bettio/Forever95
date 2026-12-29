@@ -1,0 +1,78 @@
+# Copyright 2026 Davide Bettio <davide@uninstall.it>
+#
+# SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+
+# A second DOSHOST.EXE, whose guest runs on an engine and not on the PC's own
+# processor (ADR-955): the first one's object files, linked again. It has a
+# folder of its own here, where neither a disk nor a CD nor a release looks for
+# programs of ours, and none may have it.
+if(NOT FOREVER95_DOSHOST_OBJECTS)
+    return()
+endif()
+set(vmhost_dir "${CMAKE_SOURCE_DIR}/programs/vmhost")
+file(GLOB engine_doshost_headers CONFIGURE_DEPENDS "${vmhost_dir}/*.h" "${vmhost_dir}/include/*.h"
+    "${CMAKE_SOURCE_DIR}/programs/engine/include/*.h"
+    "${CMAKE_SOURCE_DIR}/programs/engine/libc/*.h")
+forever95_build_program(
+    NAME DOSHOST.EXE
+    DIRECTORY vmhost
+    PLACE "${CMAKE_CURRENT_BINARY_DIR}/doshost"
+    CONSOLE
+    SOURCES on_engine.c plain.c emulated.c real.c ../wsock32/memory.c
+    OBJECTS ${FOREVER95_DOSHOST_OBJECTS} ${tiny386_program_objects}
+    LINK_OPTIONS --wrap=v86_start
+    LATER_PROCESSOR "the engine's numbers are SSE2's (cmake/Engine.cmake)"
+    IMPORTS kernel32.def
+    HEADERS ${engine_doshost_headers}
+    OUT_VARIABLE engine_doshost)
+
+# engine_run_test(NAME PROGRAM ...) boots one of tests/dos's programs with it,
+# in every tree: a few, so that whoever changes the host sees at once that this
+# one still works. The rest is forever95_add_runtime_test's.
+function(engine_run_test name program)
+    forever95_add_runtime_test(
+        NAME run.engine_${name}
+        APP "${CMAKE_BINARY_DIR}/dos/${program}"
+        LIBRARIES "${engine_doshost}"
+        LABELS "runtime;engine"
+        EXPECT "APP: entered" "RUN: exited" "RUN: done"
+        REJECT "DLL_STUB:" "PE_ERROR:" "PANIC:" "CPU_EXCEPTION:" "USER_EXCEPTION:"
+        ${ARGN})
+endfunction()
+
+# CPU.COM finds no CPUID, for the engine is a 486 without it; the first host's
+# guest has the PC's own processor, which has it.
+engine_run_test(cpu CPU.COM
+    EXPECT "APP_STDOUT: This processor has no CPUID, as a 486." "APP_EXIT: 0")
+forever95_add_runtime_test(
+    NAME run.dos_cpu
+    APP "${CMAKE_BINARY_DIR}/dos/CPU.COM"
+    LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+    LABELS "runtime;process;win32"
+    EXPECT "APP: entered" "APP_STDOUT: This processor has CPUID." "RUN: exited" "APP_EXIT: 1"
+           "RUN: done"
+    REJECT "DLL_STUB:" "PE_ERROR:" "PANIC:" "CPU_EXCEPTION:" "USER_EXCEPTION:")
+if(NOT FOREVER95_CAN_BUILD_NE_FIXTURES)
+    return()
+endif()
+
+# The guest's memory, each part held to the lines that the first host is held to
+# (tests/CMakeLists.txt says what each mask is for): what lies behind the
+# megabyte, blocks of extended memory and copies between them, and a client's
+# blocks that grow, shrink and go.
+#
+# HIGH waits for eight ticks in a loop that is over before them here: an engine
+# reaches that memory as any other, while the V86 backend takes two calls of the
+# kernel a round.
+set(dos_expect "${CMAKE_SOURCE_DIR}/tests/dos/expect")
+engine_run_test(high HIGH.EXE ARGS "/W" EXPECT "APP_EXIT: 0"
+    STDOUT_EXACT "${dos_expect}/HIGH.txt"
+    STDOUT_MASK "(:ticks[|]seen=)0" "\\g<1>1")
+engine_run_test(xms D3XMS.EXE EXPECT "APP_EXIT: 0" STDOUT_EXACT "${dos_expect}/D3XMS.txt")
+engine_run_test(memory D3MEM.EXE ARGS "/B:32 /T" EXPECT "APP_EXIT: 0"
+    STDOUT_EXACT "${dos_expect}/D3MEM32.txt"
+    STDOUT_MASK
+        "(:dos_(smaller|larger)[|]of=[0-9a-f]+[|]cf=0[|])ax=[0-9A-F]+" "\\1ax=*"
+        "(:block_.*zero)=[01]" "\\1=*"
+        "fff0=[0-9A-F]+" "fff0=*"
+        "(:physical[|]of=00200000[|])cf=[01]" "\\1cf=*")
