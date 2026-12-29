@@ -8,6 +8,7 @@
 include("${CMAKE_SOURCE_DIR}/cmake/Engine.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/doshost.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/w16host.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/w32host.cmake")
 if(NOT FOREVER95_HOST_CC)
     return()
 endif()
@@ -37,8 +38,9 @@ set(engine_test_sources
     "${CMAKE_CURRENT_SOURCE_DIR}/test_real.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_recorded.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_tiny386.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/test_w32host.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_x87.c")
-set(engine_test_suites tiny386 interface real protected libc plain flat x87 native)
+set(engine_test_suites tiny386 interface real protected libc plain flat x87 w32host native)
 
 # Compiled in one command with no dependency file, as tests/host is.
 file(GLOB engine_test_headers CONFIGURE_DEPENDS
@@ -48,6 +50,8 @@ file(GLOB engine_test_headers CONFIGURE_DEPENDS
     "${CMAKE_SOURCE_DIR}/programs/vmhost/plain.[ch]"
     "${CMAKE_SOURCE_DIR}/programs/vmhost/on_engine*.c"
     "${CMAKE_SOURCE_DIR}/programs/vmhost/include/*.h"
+    "${CMAKE_SOURCE_DIR}/programs/w32host/*.[ch]"
+    "${CMAKE_SOURCE_DIR}/programs/w32host/include/*.h"
     "${CMAKE_SOURCE_DIR}/kernel/arch/i386/ldt_check.h"
     "${CMAKE_SOURCE_DIR}/tests/host/*.h"
     "${CMAKE_CURRENT_SOURCE_DIR}/*.h")
@@ -58,6 +62,8 @@ add_custom_command(
             -I "${CMAKE_SOURCE_DIR}/programs/engine/include"
             -I "${CMAKE_SOURCE_DIR}/programs/vmhost/include"
             -I "${CMAKE_SOURCE_DIR}/programs/vmhost"
+            -I "${CMAKE_SOURCE_DIR}/programs/w32host"
+            -I "${CMAKE_SOURCE_DIR}/programs/w32host/include"
             -I "${CMAKE_SOURCE_DIR}/programs/include"
             -I "${CMAKE_SOURCE_DIR}/kernel/arch/i386"
             -I "${CMAKE_SOURCE_DIR}/tests/host"

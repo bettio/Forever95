@@ -11301,7 +11301,8 @@ if(FOREVER95_GUI)
         set(never_released "")
         if(NOT FOREVER95_ENGINE)
             set(never_released --never "${FOREVER95_ENGINE_DOSHOST}"
-                               --never "${FOREVER95_ENGINE_W16HOST}")
+                               --never "${FOREVER95_ENGINE_W16HOST}"
+                               --never "${CMAKE_BINARY_DIR}/tests/engine/kernel/forever95.elf")
         endif()
         add_test(NAME tools.release
             COMMAND ${Python3_EXECUTABLE} -I "${CMAKE_SOURCE_DIR}/tests/tools/test_release.py"

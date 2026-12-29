@@ -41,8 +41,8 @@ static const Suite suites[] = {
     {"real", test_engine_real},       {"protected", test_engine_protected},
     {"libc", test_engine_libc},       {"plain", test_engine_plain},
     {"flat", test_engine_flat},       {"x87", test_engine_x87},
-    {"recorded", run_recorded},       {"native", run_native},
-    {"program", run_program},
+    {"w32host", test_engine_w32host}, {"recorded", run_recorded},
+    {"native", run_native},           {"program", run_program},
 };
 
 #define SUITES_LEN (sizeof(suites) / sizeof(suites[0]))

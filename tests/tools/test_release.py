@@ -33,8 +33,8 @@ The build's own graph says what each target reaches:
     the package it is from on its CD, with the sources (ADR-712);
   - a release's CD waits three seconds in its GRUB menu, whose last entry is
     the first with the word messages, which none but it has (ADR-800);
-  - no release reaches a --never file, the DOSHOST.EXE and the W16HOST.EXE that
-    only tests have (ADR-955, ADR-958).
+  - no release reaches a --never file, the DOSHOST.EXE, the W16HOST.EXE and the
+    kernel that only tests have (ADR-955, ADR-958, ADR-961).
 """
 import argparse
 import os

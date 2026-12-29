@@ -1,0 +1,118 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ *
+ * STYLE EXCEPTION: this is a Windows program, not kernel code. It is built by
+ * a different compiler for a different target and keeps the Windows spelling
+ * of the API it calls.
+ */
+
+/*
+ * Calls that the kernel makes into a program, with no window system: each of
+ * EnumDateFormatsA's asks for them once more, as deep as such calls go, and the
+ * text that each was given has to be the same when all below it are over. Then
+ * so many one after another that whatever one left behind would show. A bit of
+ * the exit code each.
+ */
+
+#define NESTED_AS_DEEP 0x01U
+#define NESTED_TEXT_KEPT 0x02U
+#define NESTED_LEVELS_LEFT 0x04U
+#define NESTED_MANY 0x08U
+
+/* THREAD_USER_CALL_DEPTH. */
+#define DEEPEST 24
+#define ROUNDS 3000
+#define TEXT_SIZE 64
+
+#define LOCALE_ENGLISH 0x0409UL
+#define DATE_SHORTDATE 1UL
+
+typedef int(__stdcall *FormatProc)(char *format);
+
+__declspec(dllimport) int __stdcall EnumDateFormatsA(FormatProc lpDateFmtEnumProc,
+                                                     unsigned long Locale, unsigned long dwFlags);
+__declspec(dllimport) void __stdcall ExitProcess(unsigned int uExitCode);
+
+static int depth;
+static int deepest;
+static int changed;
+static unsigned int calls;
+
+static void copy_text(char *to, const char *from)
+{
+    int at = 0;
+
+    while (at < TEXT_SIZE - 1 && from[at] != '\0') {
+        to[at] = from[at];
+        at++;
+    }
+    to[at] = '\0';
+}
+
+static int is_same(const char *left, const char *right)
+{
+    while (*left != '\0' && *left == *right) {
+        left++;
+        right++;
+    }
+
+    return *left == *right;
+}
+
+/* One format is enough at every depth: the answer ends the enumeration. */
+static int __stdcall deeper(char *format)
+{
+    char before[TEXT_SIZE];
+
+    copy_text(before, format);
+    depth++;
+    if (depth > deepest) {
+        deepest = depth;
+    }
+    if (depth < DEEPEST) {
+        EnumDateFormatsA(deeper, LOCALE_ENGLISH, DATE_SHORTDATE);
+    }
+    depth--;
+    if (before[0] == '\0' || !is_same(before, format)) {
+        changed = 1;
+    }
+
+    return 0;
+}
+
+static int __stdcall count(char *format)
+{
+    (void) format;
+    calls++;
+
+    return 1;
+}
+
+void mainCRTStartup(void)
+{
+    unsigned int bits = 0;
+    unsigned int formats;
+
+    EnumDateFormatsA(deeper, LOCALE_ENGLISH, DATE_SHORTDATE);
+    if (deepest == DEEPEST) {
+        bits |= NESTED_AS_DEEP;
+    }
+    if (!changed) {
+        bits |= NESTED_TEXT_KEPT;
+    }
+    if (depth == 0) {
+        bits |= NESTED_LEVELS_LEFT;
+    }
+
+    EnumDateFormatsA(count, LOCALE_ENGLISH, DATE_SHORTDATE);
+    formats = calls;
+    for (int round = 1; round < ROUNDS; round++) {
+        EnumDateFormatsA(count, LOCALE_ENGLISH, DATE_SHORTDATE);
+    }
+    if (formats > 1 && calls == formats * ROUNDS) {
+        bits |= NESTED_MANY;
+    }
+    ExitProcess(bits);
+}

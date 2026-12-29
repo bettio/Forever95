@@ -40,6 +40,8 @@
 # with the test controller. COMMAND_LINE replaces the suite name as the
 # kernel's command line, and DONE_MARKER the line that says the guest
 # finished well, for a kernel that has no suites and prints no verdict.
+# ENGINE boots the same kernel's second one, in which the code of every Win32
+# program runs on an engine (ADR-961, tests/engine/w32host.cmake).
 # A test boots through QEMU's own Multiboot loader (-kernel), its program and
 # libraries passed as modules, unless it takes SHOTS dumps (SHOT_DUMPS) or says
 # ISO, for a test of GRUB's own path (its command line, its framebuffer;
@@ -272,7 +274,7 @@ function(forever95_build_boot_image)
 endfunction()
 
 function(forever95_add_qemu_test)
-    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT;BOOT_WINDOW;SLAVE_SNAPSHOT;GUEST_TIME;FM;TEXT_SCREEN" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;CPU;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;REAL_TIME;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SCREENDUMP_AT;SOUND;SOUND_EXPECT;CD_MEDIA;NET"
+    cmake_parse_arguments(TEST "EXPECT_FAILURE;DIRECT;ISO;GOLDEN_MISMATCH;STDOUT_UNINDEX;CONSOLE_VIEW;INIT;BOOT_WINDOW;SLAVE_SNAPSHOT;GUEST_TIME;FM;TEXT_SCREEN;ENGINE" "NAME;SUITE;APP;SHELL;SHELL_ARGS;SYSTEM;ARGS;NEXT_APP;NEXT_ARGS;INPUT;MEMORY;CPU;ALSO_CPU;VGA;KERNEL;COMMAND_LINE;DONE_MARKER;SCREENDUMP;STDOUT_EXACT;STDOUT_UNTIL;INPUT_SCRIPT;INPUT_READY;EVENTS_EXACT;TIMEOUT;RTC;REAL_TIME;DRIVE;SLAVE_DRIVE;BOOTS;SHOT_DUMPS;SCREENDUMP_AT;SOUND;SOUND_EXPECT;CD_MEDIA;NET"
         "EXPECT;REJECT;LABELS;LIBRARIES;STDOUT_SKIP;STDOUT_MASK;STDOUT_INTERLEAVED;ALLOW_FAULTS;BOOT_EXPECT;CD;PCI_CARDS" ${ARGN})
 
     if(NOT TEST_NAME)
@@ -327,6 +329,9 @@ function(forever95_add_qemu_test)
         if(display_first)
             set(TEST_COMMAND_LINE "display ${TEST_SUITE}")
         endif()
+    endif()
+    if(TEST_ENGINE)
+        set(TEST_KERNEL "engine_${TEST_KERNEL}")
     endif()
 
     set(log_dir "${CMAKE_BINARY_DIR}/tests/logs")
