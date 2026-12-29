@@ -9,8 +9,9 @@
  * that a tree without the results recorded from a real 386 still runs it.
  * Arithmetic and a loop, a string copied, a divide error that its handler
  * takes, and the x87. Then a divide error that nobody can take, and at
- * privilege 3 what a program may not do or the processor does not know, and
- * memory that a host keeps in place of page tables.
+ * privilege 3 what a program may not do or the processor does not know, memory
+ * that a host keeps in place of page tables, and the way to a system inside the
+ * guest and back.
  */
 #include <string.h>
 #include <stdint.h>
@@ -286,6 +287,105 @@ static void test_accessed(void)
     cpui386_delete(cpu);
 }
 
+/* Where the system of test_inner_privilege() has what is its own. */
+#define SYSTEM_GDT 0x2000U
+#define SYSTEM_IDT 0x2800U
+#define SYSTEM_TASK 0x3000U
+#define SYSTEM_STACK 0x8000U
+#define SYSTEM_CODE 0x1800U
+#define SEGMENT_SS 2
+#define SEGMENT_TASK 7
+#define FLAG_IOPL 0x3000U
+#define FLAG_VIRTUAL_8086 0x20000U
+
+static void put(uint32_t at, uint32_t low, uint32_t high)
+{
+    memcpy(&memory[at], &low, sizeof(low));
+    memcpy(&memory[at + 4U], &high, sizeof(high));
+}
+
+/*
+ * A program that calls its own system, by an INT and through a call gate, with
+ * the 386's kind of task state segment or the 286's: the inner stack is of the
+ * inner privilege, and the way back has the program's own again. None of our
+ * hosts has a system inside the guest, but the processor is whole.
+ */
+static void test_inner_privilege(void)
+{
+    static const uint8_t program[] = {
+        0xCD, 0x40,                               /* int 40h */
+        0x9A, 0x00, 0x00, 0x00, 0x00, 0x33, 0x00, /* call through the gate */
+        HALT,
+    };
+    static const uint8_t handlers[] = {
+        0x89, 0xE2, 0x43, 0xCF, /* mov edx, esp; inc ebx; iretd */
+        0x89, 0xE1, 0x43, 0xCB, /* mov ecx, esp; inc ebx; retf */
+    };
+
+    for (uint32_t is_286 = 0; is_286 < 2; is_286++) {
+        CPUI386 *cpu = cpui386_new(4, (char *) memory, MEMORY_SIZE, NULL);
+        CPUI386_State state = {.seg = {[SEGMENT_CS] = 3},
+                               .ip = CODE_AT,
+                               .flags = 2,
+                               .cr0 = 1,
+                               .gdt_base = SYSTEM_GDT,
+                               .gdt_limit = 0x37,
+                               .idt_base = SYSTEM_IDT,
+                               .idt_limit = 0x7FF};
+
+        memset(memory, 0, 0x9000);
+        memcpy(&memory[CODE_AT], program, sizeof(program));
+        memcpy(&memory[SYSTEM_CODE], handlers, sizeof(handlers));
+        put(SYSTEM_GDT + 0x08, 0x0000FFFFU, 0x00CF9B00U);
+        put(SYSTEM_GDT + 0x10, 0x0000FFFFU, 0x00CF9300U);
+        put(SYSTEM_GDT + 0x18, 0x0000FFFFU, 0x00CFFB00U);
+        put(SYSTEM_GDT + 0x20, 0x0000FFFFU, 0x00CFF300U);
+        put(SYSTEM_GDT + 0x28, (SYSTEM_TASK << 16) | 0x67U, is_286 != 0 ? 0x8100U : 0x8900U);
+        put(SYSTEM_GDT + 0x30, (0x08U << 16) | (SYSTEM_CODE + 4U), 0xEC00U);
+        put(SYSTEM_IDT + 0x40U * 8U, (0x08U << 16) | SYSTEM_CODE, 0xEE00U);
+        if (is_286 != 0) {
+            put(SYSTEM_TASK + 2U, SYSTEM_STACK | (0x10U << 16), 0);
+        } else {
+            put(SYSTEM_TASK + 4U, SYSTEM_STACK, 0x10);
+        }
+        state.gpr[RegisterSp] = 0x7000;
+        cpui386_set_state(cpu, &state);
+        host_expect("the program's segments", cpui386_load_seg(cpu, SEGMENT_TASK, 0x28) &&
+                                                  cpui386_load_seg(cpu, SEGMENT_CS, 0x1B) &&
+                                                  cpui386_load_seg(cpu, SEGMENT_SS, 0x23) &&
+                                                  cpui386_load_seg(cpu, SEGMENT_DS, 0x23));
+        host_expect("to its HLT", !cpui386_exec(cpu, STEPS_MOST));
+        cpui386_get_state(cpu, &state);
+        host_expect_u32("which is refused", (uint32_t) cpui386_get_excno(cpu), 13);
+        host_expect_u32("where it is", state.ip, CODE_AT + 9U);
+        host_expect_u32("both have answered", state.gpr[RegisterBx], 2);
+        host_expect_u32("the INT on the system's stack", state.gpr[RegisterDx], SYSTEM_STACK - 20U);
+        host_expect_u32("the call on it too", state.gpr[RegisterCx], SYSTEM_STACK - 16U);
+        host_expect("and the program on its own", state.gpr[RegisterSp] == 0x7000 &&
+                                                      state.seg[SEGMENT_SS] == 0x23 &&
+                                                      state.seg[SEGMENT_CS] == 0x1B);
+
+        /* The same INT from virtual-8086 mode, whose way in is another; a 386's task alone. */
+        if (is_286 == 0) {
+            state.flags = 2;
+            cpui386_set_state(cpu, &state);
+            host_expect("the task", cpui386_load_seg(cpu, SEGMENT_TASK, 0x28));
+            state.flags = FLAG_VIRTUAL_8086 | FLAG_IOPL | 2U;
+            state.ip = 0;
+            cpui386_set_registers(cpu, &state);
+            for (int segment = 0; segment < 6; segment++) {
+                cpui386_load_seg(cpu, segment, CODE_SEGMENT);
+            }
+            host_expect("one instruction", cpui386_exec(cpu, 1));
+            cpui386_get_state(cpu, &state);
+            host_expect_u32("into the system", state.ip, SYSTEM_CODE);
+            host_expect_u32("on its stack, the segments too", state.gpr[RegisterSp],
+                            SYSTEM_STACK - 36U);
+        }
+        cpui386_delete(cpu);
+    }
+}
+
 /* A real processor shuts down for it: the program stands still, and its host goes on. */
 static void test_shutdown(void)
 {
@@ -320,4 +420,5 @@ void test_engine_tiny386(void)
     test_later_instructions();
     test_memory_of_a_host();
     test_accessed();
+    test_inner_privilege();
 }
