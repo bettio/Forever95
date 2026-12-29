@@ -12,6 +12,8 @@
  * its count so, as those for plain DOS do.
  *
  *   /B:16 or /B:32   the client's width
+ *   /S   the program writes the setting into SYSTEM.INI, as an editor does,
+ *        and starts itself as /Q after each change: only the first line
  */
 #include "pm.h"
 
@@ -20,6 +22,7 @@ const char dos_name[] = "POPF";
 #define TRAP_FLAG 0x0100U
 /* The timer's count goes down twice in a tick, 2 at a time: more than two ticks. */
 #define COUNTED_AT_MOST 0x50000UL
+#define SYSTEM_INI "C:\\WINDOWS\\SYSTEM.INI"
 
 void plain(void);
 WORD popped(void);
@@ -107,6 +110,9 @@ static void client(void)
     interrupts(0x0901);
     plain();
     after("popf");
+    if (dos_flag('Q')) {
+        return;
+    }
     popped();
     after("pop");
     put_back();
@@ -133,8 +139,61 @@ static void client(void)
     dos_flush();
 }
 
+/* The whole file made anew, as an editor saves it: nobody tells the system, which knows the text. */
+static WORD save(const char *text)
+{
+    DosRegs regs;
+    WORD file;
+    WORD length = 0;
+    WORD written;
+
+    while (text[length] != '\0') {
+        length++;
+    }
+    dos_regs(&regs, 0x3C00);
+    regs.dx = (WORD) SYSTEM_INI;
+    dos_int(0x21, &regs);
+    file = regs.ax;
+    dos_regs(&regs, 0x4000);
+    regs.bx = file;
+    regs.cx = length;
+    regs.dx = (WORD) text;
+    dos_int(0x21, &regs);
+    written = regs.ax;
+    dos_regs(&regs, 0x3E00);
+    regs.bx = file;
+    dos_int(0x21, &regs);
+
+    return written == length;
+}
+
+/* As the file was; then classic, not, classic as the last section of several, and without a word. */
+static void settings(void)
+{
+    static const char *const texts[] = {
+        "[Forever95]\r\nClassic=1\r\n", "[Forever95]\r\nClassic=0\r\n",
+        "[boot]\r\nshell=X.EXE\r\n\r\n[Forever95]\r\n; A comment.\r\nclassic = 1\r\n",
+        "[boot]\r\nshell=X.EXE\r\nClassic=1\r\n"};
+    WORD saved = 0;
+    WORD i;
+
+    dos_run_self('Q');
+    for (i = 0; i < sizeof(texts) / sizeof(texts[0]); i++) {
+        saved += save(texts[i]);
+        dos_run_self('Q');
+    }
+    dos_line("saved");
+    dos_dec("times", saved);
+    dos_flush();
+}
+
 int dos_main(void)
 {
+    if (dos_flag('S')) {
+        settings();
+        dos_end(0);
+        return 0;
+    }
     if (!pm_enter()) {
         dos_end(0);
         return 1;

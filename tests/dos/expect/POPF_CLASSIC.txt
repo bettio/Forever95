@@ -1,0 +1,12 @@
+=POPF:client|bits=*
+=POPF:after|of=popf|on=0
+=POPF:after|of=pop|on=0
+=POPF:after|of=pop_push_popf|on=0
+=POPF:inside|on=0
+=POPF:after|of=both|on=0
+=POPF:seen_inside|trap=0
+=POPF:after|of=int_21|on=0
+=POPF:after|of=long_way|on=0
+=POPF:after|of=big|on=0
+=POPF:timer|ticks=0
+=POPF:END|verdict=0

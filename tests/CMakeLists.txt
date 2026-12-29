@@ -1409,7 +1409,7 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
                                 OUT_VARIABLE dos_d3sel_program)
     forever95_build_dos_fixture(NAME D3INT SOURCES d3int.c d3int_a.asm kit/pm_a.asm kit/pm.c
                                 OUT_VARIABLE dos_d3int_program)
-    forever95_build_dos_fixture(NAME POPF SOURCES popf.c popf_a.asm kit/pm_a.asm kit/pm.c
+    forever95_build_dos_fixture(NAME POPF SOURCES popf.c popf_a.asm kit/self.c kit/pm_a.asm kit/pm.c
                                 OUT_VARIABLE dos_popf_program)
     forever95_build_dos_fixture(NAME D3REAL SOURCES d3real.c d3real_a.asm kit/pm_a.asm kit/pm.c
                                 OUT_VARIABLE dos_d3real_program)
@@ -33208,6 +33208,28 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "PANIC:"
                     "CPU_EXCEPTION:"
                     "USER_EXCEPTION:")
+            # With Classic=1 in SYSTEM.INI they stay off here as well.
+            forever95_add_runtime_test(
+                NAME run.dpmi_popf_classic${bits}
+                APP "${dos_popf_program}"
+                LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
+                    "${CMAKE_CURRENT_SOURCE_DIR}/dos/data/classic/SYSTEM.INI"
+                ARGS "/B:${bits}"
+                LABELS "runtime;process;win32"
+                REAL_TIME "counts the timer's ticks in loops that never wait"
+                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/POPF_CLASSIC.txt"
+                STDOUT_MASK "bits=${bits}" "bits=*"
+                EXPECT
+                    "APP: entered"
+                    "RUN: exited"
+                    "APP_EXIT: 0"
+                    "RUN: done"
+                REJECT
+                    "DLL_STUB:"
+                    "PE_ERROR:"
+                    "PANIC:"
+                    "CPU_EXCEPTION:"
+                    "USER_EXCEPTION:")
             # Masked: the block's reserved field, which Windows 95 wrote over;
             # the callback's stack selector once it is over, made anew with
             # base 0 on Windows 95 and here still that stack's; and the
@@ -36288,6 +36310,40 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             EXPECT
                 "CHECK: volume_offered PASS"
                 "LOADED: C:\\DOS\\EXEC.EXE"
+                "CHECK: dos_run_ended PASS"
+                "CHECK: space_destroyed PASS"
+                "CHECK: volumes_released PASS"
+                "TEST_RESULT: PASS"
+            REJECT
+                "DLL_STUB:"
+                "APP: fault"
+                "USER_EXCEPTION:"
+                "PANIC:")
+
+        # ADR-719: the setting that has DOS programs find what they find on
+        # Windows 95, read for every one that starts, a program's own children
+        # too, and as the file is by then, however it was changed: here by DOS's
+        # own calls, as an editor saves it.
+        file(CONFIGURE OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_classic.txt"
+            CONTENT "dir DOS\nfile DOS\\POPF.EXE ${dos_popf_program}\ndir WINDOWS\ndir WINDOWS\\SYSTEM\nfile WINDOWS\\SYSTEM\\DOSHOST.EXE ${FOREVER95_DOSHOST_PROGRAM}\n"
+            @ONLY)
+        forever95_build_disk(
+            NAME dos_classic
+            MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_classic.txt"
+            FILES "${dos_popf_program}" "${FOREVER95_DOSHOST_PROGRAM}"
+            OUT_VARIABLE FOREVER95_DISK_DOS_CLASSIC)
+        forever95_add_qemu_test(
+            NAME k32.dos_classic
+            SUITE k32.dos_run
+            APP "${FOREVER95_APP_DOS_RUN_FIXTURE}"
+            ARGS "POPF /S"
+            SYSTEM c_drive
+            LIBRARIES "${FOREVER95_DISK_DOS_CLASSIC}"
+            LABELS "component;win32;process"
+            STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/POPF_SETTINGS.txt"
+            EXPECT
+                "CHECK: volume_offered PASS"
+                "LOADED: C:\\DOS\\POPF.EXE"
                 "CHECK: dos_run_ended PASS"
                 "CHECK: space_destroyed PASS"
                 "CHECK: volumes_released PASS"

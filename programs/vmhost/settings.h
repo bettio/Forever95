@@ -17,6 +17,8 @@
  * .PIF, from the first of five places that has one (D2, W8). For a program
  * with none, it is the settings APPS.INF, in the Windows directory's INF,
  * keeps for a program it knows by its file's name (D2, W6).
+ *
+ * And what the user has set for all of them, in SYSTEM.INI (ADR-719).
  */
 
 #include "win32.h"
@@ -56,6 +58,15 @@ typedef struct
  * only a PIF takes away.
  */
 void settings_read(const char *path, DosSettings *settings_out);
+
+/**
+ * @brief Whether DOS programs are to find all as on Windows 95, its limits
+ *        too, where Forever95 has a more modern default
+ *
+ * It is the line Classic=1 in SYSTEM.INI's section [Forever95], read anew at
+ * each call.
+ */
+BOOL settings_classic(void);
 
 /** @brief The settings @p pif keeps, all of them: a PIF is all of a program's settings */
 void settings_from_pif(const PifFile *pif, DosSettings *settings_out);
