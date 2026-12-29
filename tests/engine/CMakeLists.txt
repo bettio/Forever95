@@ -143,12 +143,15 @@ if(FOREVER95_CAN_BUILD_NE_FIXTURES)
     engine_dos_test(environment D1ENV.EXE 0 --tail "a b c" --expect "${expect}/D1ENV.txt")
     engine_dos_test(entry_com D1ENTC.COM 0 --tail "a b c" --expect "${expect}/D1ENTC.txt")
     engine_dos_test(ticks D1TMR.EXE 0 --expect "${expect}/D1TMR.txt")
-    engine_dos_test(timer INSTEP.EXE 0 --expect "${expect}/INSTEP.txt")
-    # Its loop is over before the box's clock has made its eight ticks.
-    engine_dos_test(high HIGH.EXE 0 --tail /W --expect "${expect}/HIGH.txt"
-        --mask "(:ticks[|]seen=)[01]" "\\1*")
     engine_dos_test(xms D3XMS.EXE 0 --expect "${expect}/D3XMS.txt")
     engine_dos_test(dpmi_timer D3TMR.EXE 0 --tail "/B:32 /T" --expect "${expect}/D3TMR.txt")
+    # These two are ours alone, and never ran on Windows 95: their lines are what
+    # they have to find. HIGH's loop is over before the box's clock has made its
+    # eight ticks.
+    engine_dos_test(timer INSTEP.EXE 0 --expect "${expect}/INSTEP.txt")
+    engine_dos_test(high HIGH.EXE 0 --tail /W --expect "${expect}/HIGH.txt"
+        --mask "(:ticks[|]seen=)[01]" "\\1*")
+
     foreach(bits IN ITEMS 16 32)
         set(client --tail "/B:${bits} /T" --mask "bits=${bits}" "bits=*")
 
