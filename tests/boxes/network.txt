@@ -32,6 +32,36 @@ text 1061 255
 text 1062 255
 text 1063 255
 text 1064 0
+click 1061 8 8
+settle
+keys 255.255.0.0
+text 1061 255
+text 1062 255
+text 1063 0
+text 1064 0
+click 1061 8 8
+settle
+click 1061 8 8
+settle
+keys 99
+text 1061 255
+text 1062 255
+click 1062 8 8
+settle
+keys 128
+text 1062 128
+click 1061 8 8
+settle
+keys 255
+click 1064 8 8
+settle
+click 1062 8 8
+settle
+keys .7
+text 1062 128
+text 1063 7
+type 1062 255
+type 1063 255
 page 1
 gray 202
 type 2011 10

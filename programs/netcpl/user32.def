@@ -11,6 +11,7 @@ FillRect@12
 FrameRect@12
 GetClientRect@8
 GetDlgItem@8
+GetFocus@0
 GetParent@4
 GetSysColor@4
 GetSysColorBrush@4

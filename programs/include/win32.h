@@ -945,6 +945,7 @@ __declspec(dllimport) int WINAPI lstrlenA(const char *lpString);
 #define LB_GETCURSEL 0x0188
 #define LB_GETITEMDATA 0x0199
 #define LBN_DBLCLK 2
+#define EM_GETSEL 0x00B0
 #define EM_SETSEL 0x00B1
 #define IDOK 1
 #define IDCANCEL 2

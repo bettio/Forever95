@@ -21,7 +21,7 @@
 /* The edit control's own procedure, below ours. */
 static WNDPROC edit_procedure;
 
-/* The part that a full number before it led to, until something is typed there. */
+/* The part that a full number before it led to, until something is typed or clicked. */
 static HWND led_to;
 
 static HWND part_of(HWND field, int part)
@@ -71,6 +71,14 @@ BOOL address_field_get(HWND field, DWORD *address)
     return TRUE;
 }
 
+/* The focus, and all of its number selected: what is typed next takes its place. */
+static void enter(HWND part)
+{
+    led_to = 0;
+    SetFocus(part);
+    SendMessageA(part, EM_SETSEL, 0, -1);
+}
+
 /* The part @p step from this one, which has the focus then; 0 when there is none. */
 static HWND go_to(HWND from, int step)
 {
@@ -78,23 +86,39 @@ static HWND go_to(HWND from, int step)
     HWND part = GetDlgItem(field, GetWindowLongA(from, GWL_ID) + step);
 
     if (part != 0) {
-        SetFocus(part);
-        SendMessageA(part, EM_SETSEL, 0, -1);
+        enter(part);
     }
 
     return part;
 }
 
+/* Whether one more digit goes in, or takes the place of some. */
+static BOOL has_room(HWND part)
+{
+    DWORD selected = (DWORD) SendMessageA(part, EM_GETSEL, 0, 0);
+
+    return GetWindowTextLengthA(part) < DIGITS || LOWORD(selected) != HIWORD(selected);
+}
+
 /*
- * Digits alone go in; what ends a number, or is one too many for it, leads to
- * the next. A dot typed behind a number that was full has been answered then:
- * it does not lead one further.
+ * Digits alone go in, and the third leads to the next number, as a dot does. A
+ * dot typed behind a number that was full has been answered then: it does not
+ * lead one further. A click that brings the focus selects the number, and the
+ * next sets the caret in it (PROVISIONAL: what Windows 95's own field does with
+ * either).
  */
 static LRESULT WINAPI part_procedure(HWND part, UINT message, WPARAM first, LPARAM second)
 {
     LRESULT result;
+    BOOL room;
 
     switch (message) {
+    case WM_LBUTTONDOWN:
+        if (GetFocus() != part) {
+            enter(part);
+            return 0;
+        }
+        break;
     case WM_CHAR:
         if (first == '.' || first == ' ') {
             if (part != led_to && GetWindowTextLengthA(part) != 0) {
@@ -111,8 +135,9 @@ static LRESULT WINAPI part_procedure(HWND part, UINT message, WPARAM first, LPAR
         if (first >= ' ' && (first < '0' || first > '9')) {
             return 0;
         }
+        room = has_room(part);
         result = CallWindowProcA(edit_procedure, part, message, first, second);
-        if (first >= '0' && GetWindowTextLengthA(part) == DIGITS) {
+        if (first >= '0' && room && GetWindowTextLengthA(part) == DIGITS) {
             led_to = go_to(part, 1);
         }
         return result;
@@ -201,8 +226,7 @@ static void clicked(HWND field, LONG x)
             wanted = part;
         }
     }
-    SetFocus(part_of(field, wanted));
-    SendMessageA(part_of(field, wanted), EM_SETSEL, 0, -1);
+    enter(part_of(field, wanted));
 }
 
 static LRESULT WINAPI field_procedure(HWND field, UINT message, WPARAM first, LPARAM second)
@@ -229,8 +253,7 @@ static LRESULT WINAPI field_procedure(HWND field, UINT message, WPARAM first, LP
         InvalidateRect(field, 0, FALSE);
         return 0;
     case WM_SETFOCUS:
-        SetFocus(part_of(field, 0));
-        SendMessageA(part_of(field, 0), EM_SETSEL, 0, -1);
+        enter(part_of(field, 0));
         return 0;
     case WM_COMMAND:
         if (HIWORD(first) == EN_CHANGE) {
