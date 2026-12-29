@@ -8,7 +8,8 @@
  * C's headers as far as the engines go, for the machines where they run
  * without a C library of their own: these four, with the compiler's stddef.h,
  * stdint.h and stdbool.h, name everything that an engine takes from outside.
- * Whoever links one there gives it these functions.
+ * Whoever links one there gives it these functions. For a program of ours on a
+ * PC they are in math.c, with what the compiler asks for by itself in divide.c.
  */
 #ifndef _ENGINE_LIBC_MATH_H_
 #define _ENGINE_LIBC_MATH_H_
