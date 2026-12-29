@@ -10,6 +10,34 @@
 if(NOT FOREVER95_DOSHOST_OBJECTS)
     return()
 endif()
+
+# engine_lines(<variable> <file> [<from> <to>]...) sets <variable> to the lines
+# a DOS test is held to: <file>, and in a tree with an engine (FOREVER95_ENGINE)
+# a copy of it in which each <from>, which has to be there, is <to>. That is for
+# what a PC's processor does and QEMU's own leaves out. The lines of our tests
+# are what Windows 95 gave in QEMU, while an engine is held to a PC.
+function(engine_lines lines_variable file)
+    if(NOT FOREVER95_ENGINE OR NOT ARGN)
+        set(${lines_variable} "${file}" PARENT_SCOPE)
+        return()
+    endif()
+    file(READ "${file}" lines)
+    set(changes ${ARGN})
+    while(changes)
+        list(POP_FRONT changes from to)
+        string(FIND "${lines}" "${from}" at)
+        if(at EQUAL -1)
+            message(FATAL_ERROR "${file} does not have ${from}")
+        endif()
+        string(REPLACE "${from}" "${to}" lines "${lines}")
+    endwhile()
+    get_filename_component(name "${file}" NAME)
+    set(copy "${CMAKE_BINARY_DIR}/tests/engine/expect/${name}")
+    forever95_write_if_changed("${copy}" "${lines}")
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${file}")
+    set(${lines_variable} "${copy}" PARENT_SCOPE)
+endfunction()
+
 set(vmhost_dir "${CMAKE_SOURCE_DIR}/programs/vmhost")
 get_filename_component(engine_doshost_dir "${FOREVER95_ENGINE_DOSHOST}" DIRECTORY)
 file(GLOB engine_doshost_headers CONFIGURE_DEPENDS "${vmhost_dir}/*.h" "${vmhost_dir}/include/*.h"

@@ -33085,7 +33085,12 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         # finds the A20 line on as DOS/4GW looks for it, reads there by every
         # data segment, writes, copies, loads a segment from there, and has
         # its own segments whenever a tick comes in between; and a tick that
-        # waited for its STI comes with it, whatever it read there before.
+        # waited for its STI comes with it, whatever it read there before. On an
+        # engine the copies are over before a tick comes.
+        set(high_mask "")
+        if(FOREVER95_ENGINE)
+            set(high_mask "(:ticks[|]seen=)0" "\\g<1>1")
+        endif()
         forever95_add_runtime_test(
             NAME run.dos_high
             APP "${dos_high_program}"
@@ -33094,6 +33099,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
             LABELS "runtime;process;win32"
             REAL_TIME "copies through many ticks, and never waits"
             STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/HIGH.txt"
+            STDOUT_MASK ${high_mask}
             EXPECT
                 "APP: entered"
                 "RUN: exited"
@@ -33121,14 +33127,35 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
         # skipped a selector half-way: the privilege each asks for is held; and
         # the interrupt flag as PUSHF shows it, on Windows 95 the virtual one,
         # here always on: the virtual one stands beside it.
+        #
+        # On an engine, as on a PC: a code segment that has run is marked as
+        # used, and four faults come that QEMU's own processor lets pass, past
+        # the end of a stack and of a data segment, through no segment, and at a
+        # write into code.
+        set(used_code "|of=cs|ldt=1|rpl=3|rights=00FA|" "|of=cs|ldt=1|rpl=3|rights=00FB|")
+        set(let_pass "")
+        set(faults stack limit null code)
+        set(vectors 0C 0D 0D 0D)
+        set(places 3 4 4 0)
+        foreach(fault vector place IN ZIP_LISTS faults vectors places)
+            string(CONCAT comes
+                "=D3EXC:tried|of=${fault}|came=1|handled=1\n"
+                "=D3EXC:exception|of=${fault}|vector=${vector}|error=0000|at=+0000000${place}|"
+                "cs_ours=1|ss_ours=1|sp_below=0\n"
+                "=D3EXC:exception_2|of=${fault}|own_ss=0|vif=0000|ret_if=1|ret_tf=0|ds_ours=1\n")
+            list(APPEND let_pass "=D3EXC:tried|of=${fault}|came=0|handled=0\n" "${comes}")
+        endforeach()
+        engine_lines(exc_lines "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D3EXC.txt" ${let_pass})
         foreach(bits IN ITEMS 16 32)
+            engine_lines(entry_lines "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D3ENTRY${bits}.txt"
+                ${used_code})
             forever95_add_runtime_test(
                 NAME run.dpmi_entry${bits}
                 APP "${dos_d3entry_program}"
                 LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
                 ARGS "/B:${bits} /T"
                 LABELS "runtime;process;win32"
-                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D3ENTRY${bits}.txt"
+                STDOUT_EXACT "${entry_lines}"
                 STDOUT_MASK
                     "esp_high=[0-9A-F]+" "esp_high=*"
                     "(:environment.*)limit=[0-9A-F]+" "\\1limit=*"
@@ -33229,7 +33256,7 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                 LIBRARIES "${FOREVER95_DOSHOST_PROGRAM}"
                 ARGS "/B:${bits} /T"
                 LABELS "runtime;process;win32"
-                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D3EXC.txt"
+                STDOUT_EXACT "${exc_lines}"
                 STDOUT_MASK
                     "bits=${bits}" "bits=*"
                     "(vector=0[013456][|]error=)[0-9A-F]+" "\\1*"
@@ -36447,6 +36474,9 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                     "APP: fault"
                     "USER_EXCEPTION:"
                     "PANIC:")
+            # On an engine a code segment that has run is marked as used, as on a PC.
+            engine_lines(inside_lines "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D3IN${bits}.txt"
+                "|of=cs|ldt=1|rpl=3|rights=00FA|" "|of=cs|ldt=1|rpl=3|rights=00FB|")
             forever95_add_qemu_test(
                 NAME k32.dpmi_inside${bits}
                 SUITE k32.dos_run
@@ -36455,7 +36485,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 SYSTEM c_drive
                 LIBRARIES "${FOREVER95_DISK_DOS_DPMI}"
                 LABELS "component;win32;process"
-                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/D3IN${bits}.txt"
+                STDOUT_EXACT "${inside_lines}"
                 STDOUT_MASK
                     "esp_high=[0-9A-F]+" "esp_high=*"
                     "(:environment.*)limit=[0-9A-F]+" "\\1limit=*"
@@ -37620,7 +37650,8 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
     # to protected mode through DPMI: its selectors, a file of 100,000 bytes in
     # one call each way, memory past the megabyte and below it, and the timer.
     # Under DOS/32A, and under DOS/4GW, which is not ours to publish (local).
-    # Its lines are Windows 95's; masked, where DOS/4GW lies.
+    # Its lines are Windows 95's; masked, where DOS/4GW lies. On an engine a code
+    # segment that has run is marked as used, as on a PC: DOS/32A's is not before.
     if(dos_d3le_program)
         foreach(extender IN ITEMS EXTENDER DOS4GW)
             string(TOLOWER "${extender}" extender_test)
@@ -37628,7 +37659,9 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
             set(extender_line "")
             set(extender_labels "component;win32;process")
             set(extender_mask "")
+            set(used_code "|of=cs|null=0|rights=C0FA|" "|of=cs|null=0|rights=C0FB|")
             if(extender STREQUAL "DOS4GW")
+                set(used_code "")
                 forever95_local_binary(extender_dos4gw "dos/extenders/DOS4GW.EXE"
                     "b8265123ac8a189637448618409ef3ecd2e9f3e1a47062c685a02240f688dec1")
                 if(NOT extender_dos4gw)
@@ -37647,6 +37680,8 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 MANIFEST "${CMAKE_CURRENT_BINARY_DIR}/disks/dos_${extender_test}.txt"
                 FILES ${extender_files}
                 OUT_VARIABLE extender_disk)
+            engine_lines(extender_lines
+                "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/SESSION_${extender}.txt" ${used_code})
             forever95_add_qemu_test(
                 NAME k32.dpmi_${extender_test}
                 SUITE k32.dos_session
@@ -37656,7 +37691,7 @@ file ISDEL\\B.TMP ${isdel_files_dir}/B.TMP
                 LIBRARIES "${extender_disk}"
                 LABELS "${extender_labels}"
                 TIMEOUT 60
-                STDOUT_EXACT "${CMAKE_CURRENT_SOURCE_DIR}/dos/expect/SESSION_${extender}.txt"
+                STDOUT_EXACT "${extender_lines}"
                 STDOUT_MASK ${extender_mask}
                 EXPECT
                     "CHECK: dos_session_done PASS"

@@ -17,6 +17,8 @@
  * It reports what it found in its exit status (ADR-029).
  */
 
+/* Half a minute a step: an engine that a DOS program runs on draws DRAWBOTH's picture slowly. */
+#define TRIES 3000UL
 #include "app_checks.h"
 #include "app_dos_view_text.h"
 

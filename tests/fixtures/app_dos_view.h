@@ -131,9 +131,11 @@ __declspec(dllimport) unsigned long __stdcall GetPixel(void *hdc, int x, int y);
 
 /* A suite takes the picture once it is whole: nothing changes for so long. */
 #define HELD 500UL
-/* How long each step may take, and how often it is looked at. */
+/* How long each step may take, unless the program has said, and how often it is looked at. */
 #define STEP 10UL
+#ifndef TRIES
 #define TRIES 1000UL
+#endif
 #define END_WAIT 20000UL
 
 static unsigned long before_call;
