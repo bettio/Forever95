@@ -1,0 +1,118 @@
+/*
+ * Copyright 2026 Davide Bettio <davide@uninstall.it>
+ *
+ * SPDX-License-Identifier: Apache-2.0 OR LGPL-2.1-or-later
+ */
+
+#ifndef _ENGINE_H_
+#define _ENGINE_H_
+
+/*
+ * An x86 engine (ADR-951): a processor in software, for a guest's code on a
+ * machine whose own cannot run it, or on a PC in place of its own, so that the
+ * two can be held to each other. It takes the processor's place and nothing
+ * else: a host's DOS, its devices and its Windows calls stay above it.
+ *
+ * It behaves as a processor does under our hosts: real-mode code runs in
+ * virtual-8086 mode with IOPL 0, protected-mode code at privilege 3, with no
+ * gate open to it. So what is the host's to do, an INT, a port, CLI or HLT,
+ * stops it with the fault that a real one raises, and nothing here decodes it.
+ *
+ * The functions are in a table, so that a host can have one engine or another.
+ * What no host asks for yet is not here: the x87's state, being stopped from
+ * outside, and what an engine can and cannot do.
+ */
+
+#include <stdint.h>
+
+#include "cpu.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+#define ENGINE_PAGE_SIZE 0x1000U
+
+/* What guest code may do with a page of its memory. */
+typedef enum
+{
+    /* Nothing: a page fault. */
+    EnginePageNone,
+    EnginePageRead,
+    EnginePageWrite
+} engine_page_t;
+
+/* What a host lends its engine. */
+typedef struct
+{
+    /*
+     * Every page's place is in the 4 GB from here: NULL where the host's own
+     * addresses have 32 bits.
+     */
+    uint8_t *base;
+    /*
+     * What there is at the guest's page at @p linear, and in @p place_out
+     * where the host has it. It is asked when guest code first gets there, and
+     * the answer holds until the host says that it has changed.
+     */
+    engine_page_t (*page)(void *context, uint32_t linear, uint8_t **place_out);
+    void *context;
+} EngineHost;
+
+typedef enum
+{
+    /* As many instructions as were asked have run. */
+    EngineRan,
+    /* One of them faulted, or guest code could not begin where the registers say. */
+    EngineFaulted
+} engine_end_t;
+
+/* An engine's own: one processor, with its registers between two runs but not the guest's. */
+typedef struct EngineProcessor EngineProcessor;
+
+typedef struct
+{
+    const char *name;
+
+    /**
+     * @brief Make a processor for the guest whose memory @p host keeps
+     *
+     * @return NULL when there is no memory for it
+     */
+    EngineProcessor *(*make)(const EngineHost *host);
+
+    void (*end)(EngineProcessor *processor);
+
+    /**
+     * @brief Run guest code from @p regs, @p instructions of them at most
+     *
+     * A selector in DS, ES, FS or GS that cannot be loaded is made null first,
+     * as on every return to a program. With one in CS or SS nothing runs, and
+     * the fault is the one that loading it raises.
+     *
+     * With CPU_FLAG_TRAP in the flags one instruction runs, and a debug
+     * exception follows it. The guest's interrupt flag is its host's to keep:
+     * the one in @p regs comes back on, whatever it was.
+     *
+     * @param table The guest's descriptor table, CPU_SELECTORS entries that are
+     *              read where they are, or NULL for real-mode code
+     * @param[in,out] regs Where it starts, then where it is: at the instruction
+     *                     that faulted, behind the last one otherwise
+     * @param[out] event With EngineFaulted, the vector, the error code, 0 for a
+     *                   vector without one, and a page fault's address
+     */
+    engine_end_t (*run)(EngineProcessor *processor, const CpuDescriptor *table, GuestRegs *regs,
+                        uint32_t instructions, CpuEvent *event);
+
+    /** @brief What page() answered for @p size bytes from @p linear holds no longer. */
+    void (*changed)(EngineProcessor *processor, uint32_t linear, uint32_t size);
+} Engine;
+
+/* Tiny386's interpreter, as a 486 with its x87 (tiny386.c). */
+extern const Engine tiny386_engine;
+
+#ifdef __cplusplus
+}
+#endif
+
+#endif /* _ENGINE_H_ */

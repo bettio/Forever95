@@ -14,6 +14,7 @@ extern "C" {
 #endif
 
 void test_engine_tiny386(void);
+void test_engine_interface(void);
 
 /* With no @p path to the recorded cases it has nothing to do. */
 void test_engine_recorded(const char *path);

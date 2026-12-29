@@ -24,9 +24,9 @@
 
 #include "cpu.h"
 #include "decode16.h"
+#include "engine.h"
 #include "engine_test.h"
 #include "host_test.h"
-#include "i386.h"
 #include "native.h"
 
 #define CASES 200000U
@@ -125,118 +125,40 @@ static const SegmentShape shapes[SEGMENTS] = {
     [SegmentDownRead] = {DATA_BASE, 0x0FFFU, TYPE_DOWN_READ, HIGH_PRESENT},
 };
 
-static CpuDescriptor table[SEGMENTS];
+static CpuDescriptor table[CPU_SELECTORS];
 static uint8_t *native_memory;
 
-/*
- * The engine's side: Tiny386 with paging on, the same linear addresses over
- * memory of its own, and its tables where a guest cannot reach.
- */
-#define TABLES_LINEAR 0xF0000000U
-#define TABLES_AT NATIVE_SIZE
-#define PAGE_PRESENT 0x1U
-#define PAGE_WRITE 0x2U
-#define PAGE_USER 0x4U
-#define CR0_PROTECTED 0x80000011U
-/* Where the guest's table has its descriptor: at a place of Linux's, which no case asks about. */
-#define TABLE_ENTRY 5U
-#define SEGMENT_LDT 6
-#define SEGMENT_TASK 7
-#define STEPS_MOST 300000
+/* The engine's side: the same linear addresses over memory of its own, a page's rights with it. */
+static uint8_t engine_memory[NATIVE_SIZE];
+static engine_page_t engine_pages[NATIVE_SIZE / NATIVE_PAGE];
+static const Engine *const engine = &tiny386_engine;
+static EngineProcessor *processor;
+#define STEPS_MOST 300000U
 
-typedef struct
+static engine_page_t engine_page(void *context, uint32_t linear, uint8_t **place_out)
 {
-    uint32_t directory[1024];
-    uint32_t guest_pages[1024];
-    uint32_t table_pages[1024];
-    CpuDescriptor gdt[512];
-    CpuDescriptor ldt[512];
-} EngineTables;
+    uint32_t at = linear - NATIVE_BASE;
 
-static uint8_t engine_memory[NATIVE_SIZE + sizeof(EngineTables)] __attribute__((aligned(4096)));
-static EngineTables *const tables = (EngineTables *) &engine_memory[TABLES_AT];
-static CPUI386 *engine;
-
-static void engine_page(uint32_t linear, bool readable, bool writable)
-{
-    tables->guest_pages[(linear >> 12) & 1023U] =
-        (linear - NATIVE_BASE) |
-        (readable ? PAGE_USER | PAGE_PRESENT | (writable ? PAGE_WRITE : 0) : 0);
-}
-
-static uint32_t table_at(const void *place)
-{
-    return (uint32_t) ((const uint8_t *) place - engine_memory);
-}
-
-static void engine_start(void)
-{
-    const uint32_t limit = sizeof(table) - 1U;
-
-    tables->directory[NATIVE_BASE >> 22] =
-        table_at(tables->guest_pages) | PAGE_USER | PAGE_WRITE | PAGE_PRESENT;
-    tables->directory[TABLES_LINEAR >> 22] =
-        table_at(tables->table_pages) | PAGE_WRITE | PAGE_PRESENT;
-    tables->table_pages[0] = table_at(tables->gdt) | PAGE_WRITE | PAGE_PRESENT;
-    tables->table_pages[1] = table_at(tables->ldt) | PAGE_WRITE | PAGE_PRESENT;
-    for (uint32_t at = 0; at < NATIVE_SIZE; at += NATIVE_PAGE) {
-        engine_page(NATIVE_BASE + at, true, true);
+    (void) context;
+    if (at >= NATIVE_SIZE) {
+        return EnginePageNone;
     }
-    tables->gdt[TABLE_ENTRY].low = ((TABLES_LINEAR + 0x1000U) << 16) | limit;
-    tables->gdt[TABLE_ENTRY].high =
-        ((TABLES_LINEAR >> 16) & 0xFFU) | 0x8200U | (TABLES_LINEAR & 0xFF000000U);
-    memcpy(tables->ldt, table, sizeof(table));
-    engine = cpui386_new(4, (char *) engine_memory, sizeof(engine_memory), NULL);
+    *place_out = &engine_memory[at];
+
+    return engine_pages[at / NATIVE_PAGE];
+}
+
+/* The same rights on both sides. */
+static void set_page(uint32_t linear, engine_page_t page)
+{
+    native_page(linear, page != EnginePageNone, page == EnginePageWrite);
+    engine_pages[(linear - NATIVE_BASE) / NATIVE_PAGE] = page;
 }
 
 static void engine_run(GuestRegs *regs, CpuEvent *event)
 {
-    CPUI386_State state = {
-        .gpr = {regs->eax, regs->ecx, regs->edx, regs->ebx, regs->esp, regs->ebp, regs->esi,
-                regs->edi},
-        .seg = {0, regs->cs},
-        .ip = regs->eip,
-        .flags = regs->eflags | FLAG_FIXED | CPU_FLAG_INTERRUPT,
-        .gdt_base = TABLES_LINEAR,
-        .gdt_limit = TABLE_ENTRY * 8U + 7U,
-        .cr0 = CR0_PROTECTED,
-        .cr3 = table_at(tables->directory),
-    };
-
-    cpui386_set_state(engine, &state);
-    cpui386_load_seg(engine, SEGMENT_TASK, 0);
-    cpui386_load_seg(engine, SEGMENT_LDT, TABLE_ENTRY * 8U);
-    cpui386_load_seg(engine, 0, regs->es);
-    cpui386_load_seg(engine, 1, regs->cs);
-    cpui386_load_seg(engine, 2, regs->ss);
-    cpui386_load_seg(engine, 3, regs->ds);
-    cpui386_load_seg(engine, 4, regs->fs);
-    cpui386_load_seg(engine, 5, regs->gs);
-
-    bool endless = cpui386_exec(engine, STEPS_MOST);
-    uint32_t vector = endless ? NATIVE_ENDLESS : (uint32_t) cpui386_get_excno(engine);
-
-    cpui386_get_state(engine, &state);
-    regs->eax = state.gpr[0];
-    regs->ecx = state.gpr[1];
-    regs->edx = state.gpr[2];
-    regs->ebx = state.gpr[3];
-    regs->esp = state.gpr[4];
-    regs->ebp = state.gpr[5];
-    regs->esi = state.gpr[6];
-    regs->edi = state.gpr[7];
-    regs->es = (uint16_t) state.seg[0];
-    regs->cs = (uint16_t) state.seg[1];
-    regs->ss = (uint16_t) state.seg[2];
-    regs->ds = (uint16_t) state.seg[3];
-    regs->fs = (uint16_t) state.seg[4];
-    regs->gs = (uint16_t) state.seg[5];
-    regs->eip = state.ip;
-    regs->eflags = state.flags;
-    event->vector = vector;
-    /* Only these push an error code. */
-    event->error = vector >= 10 && vector <= 14 ? cpui386_get_excerr(engine) : 0;
-    event->address = vector == 14 ? state.cr2 : 0;
+    *event = (CpuEvent) {NATIVE_ENDLESS, 0, 0};
+    (void) engine->run(processor, table, regs, STEPS_MOST, event);
 }
 
 /* The same numbers each time (xorshift64*). */
@@ -785,10 +707,10 @@ static unsigned compare(const Case *drawn, const GuestRegs *native, const CpuEve
 
 /*
  * Whether the case is none to compare: it loads, or asks about, a segment of
- * Linux's, which the engine refuses; it goes to run data; Linux has taken an
- * instruction on itself that it read past the segment's end, and may have made
- * a fault of its own of it; or it is a CALL into itself, which may fault with
- * its address already pushed.
+ * Linux's, or an entry of ours where Linux has one of its own; it goes to run
+ * data; Linux has taken an instruction on itself that it read past the
+ * segment's end, and may have made a fault of its own of it; or it is a CALL
+ * into itself, which may fault with its address already pushed.
  */
 static bool is_nothing_to_compare(const Case *drawn, const GuestRegs *native,
                                   const CpuEvent *native_event, const CpuEvent *event)
@@ -806,6 +728,7 @@ static bool is_nothing_to_compare(const Case *drawn, const GuestRegs *native,
         is_linux_selector(native->fs) || is_linux_selector(native->gs) ||
         CPU_SELECTOR_INDEX(native->cs) == SegmentCodeData ||
         (event->vector == 13U && is_linux_selector((uint16_t) event->error)) ||
+        (native_event->vector == 13U && is_linux_selector((uint16_t) native_event->error)) ||
         native->eip > code_end(native->cs) + 1U ||
         (native_event->vector == 14U && event->vector == 13U &&
          drawn->regs.eip + drawn->length > code_end(drawn->regs.cs)) ||
@@ -954,13 +877,14 @@ void test_engine_native(uint32_t examples)
     }
     fill_memory();
     memcpy(engine_memory, native_memory, NATIVE_SIZE);
-    engine_start();
-    native_page(DATA_READ_ONLY, true, false);
-    engine_page(DATA_READ_ONLY, true, false);
-    native_page(DATA_CLOSED, false, false);
-    engine_page(DATA_CLOSED, false, false);
-    native_page(STACK_CLOSED, false, false);
-    engine_page(STACK_CLOSED, false, false);
+    for (uint32_t at = 0; at < NATIVE_SIZE; at += NATIVE_PAGE) {
+        engine_pages[at / NATIVE_PAGE] = EnginePageWrite;
+    }
+    set_page(DATA_READ_ONLY, EnginePageRead);
+    set_page(DATA_CLOSED, EnginePageNone);
+    set_page(STACK_CLOSED, EnginePageNone);
+    processor = engine->make(&(EngineHost) {engine_memory, engine_page, NULL});
+    host_expect("a processor", processor != NULL);
 
     for (uint32_t number = 0; number < CASES; number++) {
         Case drawn;
@@ -1005,7 +929,7 @@ void test_engine_native(uint32_t examples)
         memset(&engine_memory[at], HALT, size);
     }
     native_end();
-    cpui386_delete(engine);
+    engine->end(processor);
     host_expect_u32("cases that come out otherwise than on this processor", wrong_count, 0);
     for (uint32_t row = 0; wrong_count != 0 && row < ROWS_LEN; row++) {
         for (uint32_t differs = 1; differs < 16; differs++) {

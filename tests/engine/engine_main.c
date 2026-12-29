@@ -33,6 +33,7 @@ static void run_native(void)
 
 static const Suite suites[] = {
     {"tiny386", test_engine_tiny386},
+    {"interface", test_engine_interface},
     {"recorded", run_recorded},
     {"native", run_native},
 };
