@@ -34358,6 +34358,39 @@ if(FOREVER95_CAN_BUILD_PE_FIXTURES)
                     "APP: fault"
                     "PANIC:")
 
+            # A write through a null ES (case 4) asks first; Close leads to the
+            # fatal box, whose details say what it was, in which module and
+            # segment, the null ES, and the instruction's bytes. On QEMU's own
+            # processor it is a page fault at 0, which goes by the name that a
+            # 386 gives it (ADR-959).
+            forever95_add_qemu_test(
+                NAME gui.w16_fatal_words
+                SUITE gui.w16_run
+                APP "${FOREVER95_APP_W16_RUN_FIXTURE}"
+                SYSTEM c_drive
+                LIBRARIES "${FOREVER95_DISK_W16}"
+                INPUT "${CMAKE_CURRENT_SOURCE_DIR}/w16/run/flt4.txt"
+                LABELS "component;win32;process;gui;win16;input"
+                ALLOW_FAULTS "raised code=C0000005"
+                EXPECT
+                    "CHECK: volume_offered PASS"
+                    "LOADED: C:\\W16\\W16FLT.EXE"
+                    "APP_STDOUT: W16FLT:before|case=4|byte=00"
+                    "CHECK: w16_started PASS"
+                    "CHECK: w16_ended PASS"
+                    "CHECK: w16_code PASS"
+                    "CHECK: w16_keys PASS"
+                    "CHECK: w16_unlisted PASS"
+                    "CHECK: w16_text PASS"
+                    "CHECK: space_destroyed PASS"
+                    "CHECK: volumes_released PASS"
+                    "TEST_RESULT: PASS"
+                REJECT
+                    "W16FLT:after"
+                    "DLL_STUB:"
+                    "APP: fault"
+                    "PANIC:")
+
             # W1's Q101DOS from C:\W16, by DOS3Call and by a raw INT 21h, which
             # answer alike: drive, directory, transfer area, a search, a
             # temporary file, space, version, CON, a file read.

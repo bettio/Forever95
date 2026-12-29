@@ -1,0 +1,8 @@
+C:\W16\W16FLT.EXE 4
+C:\W16
+4294967295
+W16flt
+0D:1C 0D:1C
+W16FLT caused a general protection fault in module W16FLT.EXE at 0002:
+ES=0000 EDI=
+26 c6 06 00 00 55

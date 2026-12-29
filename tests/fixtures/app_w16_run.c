@@ -18,7 +18,9 @@
  * person's would be; that every key answered a window that then went is a
  * check of its own, and that no such window had a taskbar button (it was
  * owned, or a tool window) another, both passed at once when no keys are
- * given.
+ * given. Each line after these is a text that a control of one of the windows
+ * has to have somewhere in its own, looked for before the window's key; that
+ * all of them were found is the last check, passed at once when none is given.
  */
 
 #include "app_checks.h"
@@ -77,6 +79,8 @@ __declspec(dllimport) void *__stdcall FindWindowA(const char *lpClassName, const
 __declspec(dllimport) int __stdcall IsWindow(void *hWnd);
 __declspec(dllimport) void *__stdcall GetWindow(void *hWnd, unsigned int uCmd);
 __declspec(dllimport) long __stdcall GetWindowLongA(void *hWnd, int nIndex);
+__declspec(dllimport) long __stdcall SendMessageA(void *hWnd, unsigned int Msg,
+                                                  unsigned int wParam, long lParam);
 __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned char bScan,
                                                  unsigned long dwFlags, unsigned long dwExtraInfo);
 
@@ -84,9 +88,13 @@ __declspec(dllimport) void __stdcall keybd_event(unsigned char bVk, unsigned cha
 #define WAIT_OBJECT_0 0UL
 #define CHILD_WAIT 60000UL
 #define LINES 3
-#define MOST_LINES 5
+#define KEY_LINES 5
+#define MOST_LINES 9
 #define KEYEVENTF_KEYUP 0x0002UL
+#define WM_GETTEXT 0x000DU
+#define GW_HWNDNEXT 2U
 #define GW_OWNER 4U
+#define GW_CHILD 5U
 #define GWL_EXSTYLE (-20)
 #define WS_EX_TOOLWINDOW 0x00000080L
 /* How long a box may take to come or go, in steps of STEP milliseconds. */
@@ -149,13 +157,41 @@ static unsigned long hex(const char **text)
     }
 }
 
+/* Whether @p text is somewhere in the text of a control of @p window, another process's. */
+static int has_text(void *window, const char *text)
+{
+    static char found[1024];
+    void *control;
+
+    for (control = GetWindow(window, GW_CHILD); control != 0;
+         control = GetWindow(control, GW_HWNDNEXT)) {
+        const char *from;
+
+        found[0] = '\0';
+        SendMessageA(control, WM_GETTEXT, sizeof(found), (long) found);
+        for (from = found; *from != '\0'; from++) {
+            unsigned long same = 0;
+
+            while (text[same] != '\0' && from[same] == text[same]) {
+                same++;
+            }
+            if (text[same] == '\0') {
+                return 1;
+            }
+        }
+    }
+
+    return 0;
+}
+
 /*
  * Each VK:SCAN pair typed into the next window titled @p title, once it is
  * up; then it is waited out. True when each key found its window, and the
  * window went; @p unlisted is cleared for a window a taskbar would list (an
- * unowned one, not a tool window).
+ * unowned one, not a tool window), and what a window has of the first
+ * @p left of @p texts is taken off them.
  */
-static int type_keys(const char *title, const char *keys, int *unlisted)
+static int type_keys(const char *title, const char *keys, int *unlisted, char **texts, int *left)
 {
     while (*keys != '\0') {
         const char *pair = keys;
@@ -163,6 +199,7 @@ static int type_keys(const char *title, const char *keys, int *unlisted)
         unsigned char scan = 0;
         void *window = 0;
         int step;
+        int at;
 
         if (keys == pair) {
             return 0;
@@ -186,6 +223,11 @@ static int type_keys(const char *title, const char *keys, int *unlisted)
         if (GetWindow(window, GW_OWNER) == 0 &&
             (GetWindowLongA(window, GWL_EXSTYLE) & WS_EX_TOOLWINDOW) == 0) {
             *unlisted = 0;
+        }
+        for (at = *left; at > 0; at--) {
+            if (has_text(window, texts[at - 1])) {
+                texts[at - 1] = texts[--*left];
+            }
         }
         keybd_event(vk, scan, 0, 0);
         keybd_event(vk, scan, KEYEVENTF_KEYUP, 0);
@@ -214,11 +256,16 @@ void mainCRTStartup(void)
         app_fill(&startup, 0, sizeof(startup));
         startup.cb = sizeof(startup);
         if (CreateProcessA(0, lines[0], 0, 0, 0, 0, 0, lines[1], &startup, &process)) {
+            int left = count > KEY_LINES ? count - KEY_LINES : 0;
             int unlisted = 1;
 
             checks |= APP_W16_RUN_STARTED;
-            if (count < MOST_LINES || type_keys(lines[3], lines[4], &unlisted)) {
+            if (count < KEY_LINES ||
+                type_keys(lines[3], lines[4], &unlisted, &lines[KEY_LINES], &left)) {
                 checks |= APP_W16_RUN_KEYS;
+            }
+            if (left == 0) {
+                checks |= APP_W16_RUN_TEXT;
             }
             if (unlisted) {
                 checks |= APP_W16_RUN_UNLISTED;
