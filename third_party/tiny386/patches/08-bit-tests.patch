@@ -1,0 +1,28 @@
+BT and its kin with the bit's number in a register reach memory before the
+address too, for a number below 0, and with 16-bit addresses they go round
+inside the segment. With the number in the instruction only its low bits
+count, and the address is the one named.
+
+--- a/i386.c
++++ b/i386.c
+@@ -1282,7 +1282,11 @@ static inline void clear_segs(CPUI386 *cpu)
+ 		INST ## SUFFIX(rm, reg, lreg ## BIT, sreg ## BIT, lreg ## BIT, sreg ## BIT) \
+ 	} else { \
+ 		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
+-		if (BT) addr += lreg ## BIT(reg) / BIT * (BIT / 8); \
++		if (BT) { \
++			/* a register counts bits from there on, before it too */ \
++			addr += ((s ## BIT) lreg ## BIT(reg) >> (BIT == 16 ? 4 : 5)) * (BIT / 8); \
++			if (adsz16) addr &= 0xffff; \
++		} \
+ 		TRY(translate ## BIT(cpu, &meml, rwm, curr_seg, addr)); \
+ 		INST ## SUFFIX(&meml, reg, laddr ## BIT, saddr ## BIT, lreg ## BIT, sreg ## BIT) \
+ 	}
+@@ -1358,7 +1362,6 @@ static inline void clear_segs(CPUI386 *cpu)
+ 		TRY(modsib(cpu, adsz16, mod, rm, &addr, &curr_seg)); \
+ 		TRY(fetch8(cpu, &imm8)); \
+ 		imm ## BIT = (s ## BIT) ((s8) imm8); \
+-		if (BT) addr += imm ## BIT / BIT * (BIT / 8); \
+ 		TRY(translate ## BIT(cpu, &meml, rwm, curr_seg, addr)); \
+ 		INST ## SUFFIX(&meml, imm ## BIT, laddr ## BIT, saddr ## BIT, limm, 0) \
+ 	}
