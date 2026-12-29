@@ -101,8 +101,9 @@ typedef struct
      * its host's to keep: the one in @p regs comes back on, whatever it was.
      *
      * @param table The guest's descriptor table, CPU_SELECTORS entries that are
-     *              read where they are, or NULL for real-mode code. One that is
-     *              loaded has its accessed bit set, as by any processor
+     *              read where they are. One that is loaded has its accessed bit
+     *              set, as by any processor. NULL for real-mode code, or, once
+     *              system() was called, for protected-mode code without a table
      * @param[in,out] regs Where it starts, then where it is: at the instruction
      *                     that faulted, behind the last one otherwise
      * @param[out] event With EngineFaulted, the vector, the error code, 0 for a
@@ -114,9 +115,28 @@ typedef struct
     /** @brief What page() answered for @p size bytes from @p linear holds no longer. */
     void (*changed)(EngineProcessor *processor, uint32_t linear, uint32_t size);
 
+    /**
+     * @brief Have the system's descriptors from @p table, for a program whose
+     *        flat segments are its system's
+     *
+     * They are read and marked where they are, as the guest's own. Without
+     * this there is the BIOS's data at 40h among them, and nothing else.
+     */
+    void (*system)(EngineProcessor *processor, CpuDescriptor *table, uint32_t count);
+
     void (*x87_give)(EngineProcessor *processor, EngineX87 *state_out);
 
     void (*x87_take)(EngineProcessor *processor, const EngineX87 *state);
+
+    /**
+     * @brief Where guest code was when run() was left from outside
+     *
+     * For a host whose page has gone after page() had said that it is there: the
+     * access that the engine then makes is a fault of the host's own, out of
+     * which it does not go back into run(). The instruction can be begun again
+     * with @p regs, as if nothing of it had been done.
+     */
+    void (*left)(EngineProcessor *processor, GuestRegs *regs);
 } Engine;
 
 /* Tiny386's interpreter, as a 486 with its x87 (tiny386.c). */

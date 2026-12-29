@@ -28,6 +28,7 @@ set(engine_test_sources
     "${CMAKE_CURRENT_SOURCE_DIR}/libc_renamed.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/native.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_engine.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/test_flat.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_libc.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_native.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_plain.c"
@@ -37,7 +38,7 @@ set(engine_test_sources
     "${CMAKE_CURRENT_SOURCE_DIR}/test_recorded.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_tiny386.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/test_x87.c")
-set(engine_test_suites tiny386 interface real protected libc plain x87 native)
+set(engine_test_suites tiny386 interface real protected libc plain flat x87 native)
 
 # Compiled in one command with no dependency file, as tests/host is.
 file(GLOB engine_test_headers CONFIGURE_DEPENDS

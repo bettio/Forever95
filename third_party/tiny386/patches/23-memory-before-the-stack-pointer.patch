@@ -1,0 +1,187 @@
+PUSH, CALL and their kin moved the stack pointer once they knew where in
+memory they would store, and stored then; LEAVE and POPF moved it and read
+then. So an access that failed all the same, for the host had lost the page
+since it said that it was there, left the instruction half done, and it could
+not be begun again. Memory comes first now, as it does in the others.
+
+--- a/i386.c
++++ b/i386.c
+@@ -2567,12 +2567,12 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 	uword val = sext8(la(a)); \
+ 	if (opsz16) { \
+ 		TRY(translate16(cpu, &meml1, 2, SEG_SS, (sp - 2) & sp_mask)); \
+-		set_sp(sp - 2, sp_mask); \
+ 		saddr16(&meml1, val); \
++		set_sp(sp - 2, sp_mask); \
+ 	} else { \
+ 		TRY(translate32(cpu, &meml1, 2, SEG_SS, (sp - 4) & sp_mask)); \
+-		set_sp(sp - 4, sp_mask); \
+ 		saddr32(&meml1, val); \
++		set_sp(sp - 4, sp_mask); \
+ 	}
+ 
+ #define PUSHw(a, la, sa) \
+@@ -2580,16 +2580,16 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 	uword sp = lreg32(4); \
+ 	uword val = sext16(la(a)); \
+ 	TRY(translate16(cpu, &meml1, 2, SEG_SS, (sp - 2) & sp_mask)); \
+-	set_sp(sp - 2, sp_mask); \
+-	saddr16(&meml1, val);
++	saddr16(&meml1, val); \
++	set_sp(sp - 2, sp_mask);
+ 
+ #define PUSHd(a, la, sa) \
+ 	OptAddr meml1; \
+ 	uword sp = lreg32(4); \
+ 	uword val = sext32(la(a)); \
+ 	TRY(translate32(cpu, &meml1, 2, SEG_SS, (sp - 4) & sp_mask)); \
+-	set_sp(sp - 4, sp_mask); \
+-	saddr32(&meml1, val);
++	saddr32(&meml1, val); \
++	set_sp(sp - 4, sp_mask);
+ 
+ #define POPRegw(a, la, sa) \
+ 	OptAddr meml1; \
+@@ -2637,15 +2637,15 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 		TRY(translate16(cpu, &meml, 2, SEG_SS, (sp - 2) & sp_mask)); \
+ 		refresh_flags(cpu); \
+ 		cpu->cc.mask = 0; \
+-		set_sp(sp - 2, sp_mask); \
+ 		saddr16(&meml, cpu->flags); \
++		set_sp(sp - 2, sp_mask); \
+ 	} else { \
+ 		uword sp = lreg32(4); \
+ 		TRY(translate32(cpu, &meml, 2, SEG_SS, (sp - 4) & sp_mask)); \
+ 		refresh_flags(cpu); \
+ 		cpu->cc.mask = 0; \
+-		set_sp(sp - 4, sp_mask); \
+ 		saddr32(&meml, cpu->flags & ~(RF | VM)); \
++		set_sp(sp - 4, sp_mask); \
+ 	}
+ 
+ #define EFLAGS_MASK_386 0x37fd7
+@@ -2663,13 +2663,13 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 	if (opsz16) { \
+ 		uword sp = lreg32(4); \
+ 		TRY(translate16(cpu, &meml, 1, SEG_SS, sp & sp_mask)); \
+-		set_sp(sp + 2, sp_mask); \
+ 		cpu->flags = (cpu->flags & (0xffff0000 | mask)) | (laddr16(&meml) & ~mask); \
++		set_sp(sp + 2, sp_mask); \
+ 	} else { \
+ 		uword sp = lreg32(4); \
+ 		TRY(translate32(cpu, &meml, 1, SEG_SS, sp & sp_mask)); \
+-		set_sp(sp + 4, sp_mask); \
+ 		cpu->flags = (cpu->flags & mask) | (laddr32(&meml) & ~mask); \
++		set_sp(sp + 4, sp_mask); \
+ 	} \
+ 	cpu->flags &= EFLAGS_MASK; \
+ 	cpu->flags |= 0x2; \
+@@ -2681,13 +2681,13 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 	if (opsz16) { \
+ 		uword sp = lreg32(4); \
+ 		TRY(translate16(cpu, &meml, 2, SEG_SS, (sp - 2) & sp_mask)); \
+-		set_sp(sp - 2, sp_mask); \
+ 		saddr16(&meml, lseg(seg)); \
++		set_sp(sp - 2, sp_mask); \
+ 	} else { \
+ 		uword sp = lreg32(4); \
+ 		TRY(translate16(cpu, &meml, 2, SEG_SS, (sp - 4) & sp_mask)); \
+-		set_sp(sp - 4, sp_mask); \
+ 		saddr16(&meml, lseg(seg)); \
++		set_sp(sp - 4, sp_mask); \
+ 	}
+ #define PUSH_ES() PUSHSeg(SEG_ES)
+ #define PUSH_CS() PUSHSeg(SEG_CS)
+@@ -3259,16 +3259,16 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 		TRY(translate16(cpu, &meml1, 2, SEG_SS, (sp - 2) & sp_mask)); \
+ 		TRY(translate16(cpu, &meml2, 2, SEG_SS, (sp - 4) & sp_mask)); \
+ 		if (addr > 0xffff) THROW(EX_GP, 0); \
+-		set_sp(sp - 4, sp_mask); \
+ 		saddr16(&meml1, cpu->seg[SEG_CS].sel); \
+ 		saddr16(&meml2, cpu->next_ip); \
++		set_sp(sp - 4, sp_mask); \
+ 	} else { \
+ 		TRY(translate32(cpu, &meml1, 2, SEG_SS, (sp - 4) & sp_mask)); \
+ 		TRY(translate32(cpu, &meml2, 2, SEG_SS, (sp - 8) & sp_mask)); \
+ 		if (addr > 0xffff) THROW(EX_GP, 0); \
+-		set_sp(sp - 8, sp_mask); \
+ 		saddr32(&meml1, cpu->seg[SEG_CS].sel); \
+ 		saddr32(&meml2, cpu->next_ip); \
++		set_sp(sp - 8, sp_mask); \
+ 	} \
+ 	TRY(set_seg(cpu, SEG_CS, seg)); \
+ 	cpu->next_ip = addr; \
+@@ -3279,8 +3279,8 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 	uword sp = lreg32(4); \
+ 	TRY(translate16(cpu, &meml, 2, SEG_SS, (sp - 2) & sp_mask)); \
+ 	NEAR(to, cpu->next_ip + d) \
+-	set_sp(sp - 2, sp_mask); \
+ 	saddr16(&meml, cpu->next_ip); \
++	set_sp(sp - 2, sp_mask); \
+ 	cpu->next_ip = to;
+ 
+ #define CALLd(i, li, _) \
+@@ -3288,8 +3288,8 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 	uword sp = lreg32(4); \
+ 	TRY(translate32(cpu, &meml, 2, SEG_SS, (sp - 4) & sp_mask)); \
+ 	NEAR(to, cpu->next_ip + d) \
+-	set_sp(sp - 4, sp_mask); \
+ 	saddr32(&meml, cpu->next_ip); \
++	set_sp(sp - 4, sp_mask); \
+ 	cpu->next_ip = to;
+ 
+ #define CALLABSw(i, li, _) \
+@@ -3297,8 +3297,8 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 	uword target = li(i); \
+ 	TRY(translate16(cpu, &meml, 2, SEG_SS, (sp - 2) & sp_mask)); \
+ 	NEAR(nip, target) \
+-	set_sp(sp - 2, sp_mask); \
+ 	saddr16(&meml, cpu->next_ip); \
++	set_sp(sp - 2, sp_mask); \
+ 	cpu->next_ip = nip;
+ 
+ #define CALLABSd(i, li, _) \
+@@ -3306,8 +3306,8 @@ static bool call_isr(CPUI386 *cpu, int no, bool pusherr, int ext);
+ 	uword target = li(i); \
+ 	TRY(translate32(cpu, &meml, 2, SEG_SS, (sp - 4) & sp_mask)); \
+ 	NEAR(nip, target) \
+-	set_sp(sp - 4, sp_mask); \
+ 	saddr32(&meml, cpu->next_ip); \
++	set_sp(sp - 4, sp_mask); \
+ 	cpu->next_ip = nip;
+ 
+ #define RETw(i, li, _) \
+@@ -3372,12 +3372,12 @@ static bool enter_helper(CPUI386 *cpu, bool opsz16, uword sp_mask,
+ 	uword sp = lreg32(5); \
+ 	if (opsz16) { \
+ 		TRY(translate16(cpu, &meml, 1, SEG_SS, sp & sp_mask)); \
+-		set_sp(sp + 2, sp_mask); \
+ 		sreg16(5, laddr16(&meml)); \
++		set_sp(sp + 2, sp_mask); \
+ 	} else { \
+ 		TRY(translate32(cpu, &meml, 1, SEG_SS, sp & sp_mask)); \
+-		set_sp(sp + 4, sp_mask); \
+ 		sreg32(5, laddr32(&meml)); \
++		set_sp(sp + 4, sp_mask); \
+ 	}
+ 
+ #define SXXX(addr) \
+@@ -4577,16 +4577,16 @@ static bool pmcall(CPUI386 *cpu, bool opsz16, uword addr, int sel, bool isjmp)
+ 				TRY(translate(cpu, &meml1, 2, SEG_SS, (sp - 2) & sp_mask, 2, cpu->cpl));
+ 				TRY(translate(cpu, &meml2, 2, SEG_SS, (sp - 4) & sp_mask, 2, cpu->cpl));
+ 				if (addr > desc_limit(w1, w2)) THROW(EX_GP, 0);
+-				set_sp(sp - 4, sp_mask);
+ 				saddr16(&meml1, cpu->seg[SEG_CS].sel);
+ 				saddr16(&meml2, cpu->next_ip);
++				set_sp(sp - 4, sp_mask);
+ 			} else {
+ 				TRY(translate(cpu, &meml1, 2, SEG_SS, (sp - 4) & sp_mask, 4, cpu->cpl));
+ 				TRY(translate(cpu, &meml2, 2, SEG_SS, (sp - 8) & sp_mask, 4, cpu->cpl));
+ 				if (addr > desc_limit(w1, w2)) THROW(EX_GP, 0);
+-				set_sp(sp - 8, sp_mask);
+ 				saddr32(&meml1, cpu->seg[SEG_CS].sel);
+ 				saddr32(&meml2, cpu->next_ip);
++				set_sp(sp - 8, sp_mask);
+ 			}
+ 		}
+ 		if (addr > desc_limit(w1, w2)) THROW(EX_GP, 0);

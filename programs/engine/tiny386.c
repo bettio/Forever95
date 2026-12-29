@@ -32,6 +32,7 @@
 #define GENERAL_PROTECTION 13U
 #define PAGE_FAULT 14U
 #define PRIVILEGE_3 3U
+#define SELECTOR_LOCAL 4U
 #define TABLE_LIMIT (CPU_SELECTORS * sizeof(CpuDescriptor) - 1U)
 #define DESCRIPTOR_PAGES 0x00800000U
 
@@ -51,6 +52,9 @@ struct EngineProcessor
     EngineHost host;
     CPUI386 *cpu;
     CPU_CB *calls;
+    /* The system's descriptors, and whether they are the host's (system()). */
+    CpuDescriptor *system;
+    bool is_flat;
 };
 
 /*
@@ -93,9 +97,10 @@ static EngineProcessor *make(const EngineHost *host)
     cpui386_enable_fpu(processor->cpu);
     processor->calls->host = processor;
     processor->calls->page = page;
+    processor->system = system_table;
+    processor->is_flat = false;
     processor->calls->tables[0] = &system_table[0].low;
     processor->calls->table_limits[0] = sizeof(system_table) - 1U;
-    processor->calls->table_limits[1] = TABLE_LIMIT;
     cpui386_set_state(processor->cpu, &state);
 
     return processor;
@@ -122,26 +127,30 @@ static bool refuse(CpuEvent *event, uint32_t vector, uint32_t error)
     return false;
 }
 
-/* The last offset of the segment that @p selector names, one of the guest's own table. */
-static uint32_t segment_end(const CpuDescriptor *table, uint16_t selector)
+/* The last offset of the segment that @p selector names, one that has just been loaded. */
+static uint32_t segment_end(const EngineProcessor *processor, const CpuDescriptor *table,
+                            uint16_t selector)
 {
-    CpuDescriptor descriptor = table[CPU_SELECTOR_INDEX(selector)];
+    const CpuDescriptor *from = (selector & SELECTOR_LOCAL) != 0 ? table : processor->system;
+    CpuDescriptor descriptor = from[CPU_SELECTOR_INDEX(selector)];
     uint32_t limit = (descriptor.low & 0xFFFFU) | (descriptor.high & 0x000F0000U);
 
     return (descriptor.high & DESCRIPTOR_PAGES) != 0 ? (limit << 12) | 0xFFFU : limit;
 }
 
 /* Whether guest code can begin: CS first, then EIP inside it, then SS, as our kernel looks. */
-static bool load_segments(CPUI386 *cpu, const CpuDescriptor *table, const GuestRegs *regs,
-                          CpuEvent *event)
+static bool load_segments(const EngineProcessor *processor, const CpuDescriptor *table,
+                          bool is_real, const GuestRegs *regs, CpuEvent *event)
 {
-    if (table != NULL && (regs->cs & PRIVILEGE_3) != PRIVILEGE_3) {
+    CPUI386 *cpu = processor->cpu;
+
+    if (!is_real && (regs->cs & PRIVILEGE_3) != PRIVILEGE_3) {
         return refuse(event, GENERAL_PROTECTION, regs->cs & ~PRIVILEGE_3);
     }
     if (!cpui386_load_seg(cpu, IndexCs, regs->cs)) {
         return refuse(event, (uint32_t) cpui386_get_excno(cpu), cpui386_get_excerr(cpu));
     }
-    if (table != NULL && regs->eip > segment_end(table, regs->cs)) {
+    if (!is_real && regs->eip > segment_end(processor, table, regs->cs)) {
         return refuse(event, GENERAL_PROTECTION, 0);
     }
     if (!cpui386_load_seg(cpu, IndexSs, regs->ss)) {
@@ -189,18 +198,20 @@ static engine_end_t run(EngineProcessor *processor, CpuDescriptor *table, GuestR
                         uint32_t instructions, CpuEvent *event)
 {
     CPUI386 *cpu = processor->cpu;
+    bool is_real = table == NULL && !processor->is_flat;
     CPUI386_State state = {
         .gpr = {regs->eax, regs->ecx, regs->edx, regs->ebx, regs->esp, regs->ebp, regs->esi,
                 regs->edi},
         .ip = regs->eip,
         .flags = (regs->eflags & ~FLAGS_OF_THE_SYSTEM) | FLAG_FIXED | CPU_FLAG_INTERRUPT |
-                 (table == NULL ? FLAG_VIRTUAL_8086 : 0),
+                 (is_real ? FLAG_VIRTUAL_8086 : 0),
     };
     uint32_t address;
 
     processor->calls->tables[1] = table != NULL ? &table[0].low : NULL;
+    processor->calls->table_limits[1] = table != NULL ? TABLE_LIMIT : 0;
     cpui386_set_registers(cpu, &state);
-    if (!load_segments(cpu, table, regs, event)) {
+    if (!load_segments(processor, table, is_real, regs, event)) {
         return EngineFaulted;
     }
     if (cpui386_exec(cpu, (int) instructions)) {
@@ -220,6 +231,14 @@ static void changed(EngineProcessor *processor, uint32_t linear, uint32_t size)
     cpui386_forget(processor->cpu, linear, size);
 }
 
+static void take_system(EngineProcessor *processor, CpuDescriptor *table, uint32_t count)
+{
+    processor->system = table;
+    processor->is_flat = true;
+    processor->calls->tables[0] = &table[0].low;
+    processor->calls->table_limits[0] = count * (uint32_t) sizeof(*table) - 1U;
+}
+
 static void x87_give(EngineProcessor *processor, EngineX87 *state_out)
 {
     cpui386_get_fpu(processor->cpu, state_out->bytes);
@@ -230,12 +249,26 @@ static void x87_take(EngineProcessor *processor, const EngineX87 *state)
     cpui386_set_fpu(processor->cpu, state->bytes);
 }
 
+/*
+ * He keeps the place of the instruction that he is at, and looks where all of
+ * its memory is before he changes a register. The flags alone are an
+ * instruction's own by the time that it stores what it has read and worked out.
+ */
+static void left(EngineProcessor *processor, GuestRegs *regs)
+{
+    uint32_t address;
+
+    give_registers(processor->cpu, regs, &address);
+}
+
 const Engine tiny386_engine = {
     .name = "tiny386",
     .make = make,
     .end = end,
     .run = run,
     .changed = changed,
+    .system = take_system,
     .x87_give = x87_give,
     .x87_take = x87_take,
+    .left = left,
 };
