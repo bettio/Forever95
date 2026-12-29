@@ -5,8 +5,8 @@
  */
 
 /*
- * The DOS host for an engine's own files (programs/vmhost/plain.c, on_engine.c,
- * and the heap of programs/engine/libc) on this machine, where Linux stands in
+ * The hosts for an engine's own files (programs/vmhost/plain.c, on_engine.c and
+ * on_engine16.c, and the heap of programs/engine/libc) on this machine, where Linux stands in
  * for the calls of Windows that they make: what a guest and what a copy of the
  * host's may reach, to the byte, and what an engine is told of. This one runs
  * nothing, but keeps what it was told.
@@ -26,6 +26,7 @@
 #define tiny386_engine recorder
 static const Engine recorder;
 #include "../../programs/vmhost/on_engine.c"
+#include "../../programs/vmhost/on_engine16.c"
 #undef tiny386_engine
 
 #define malloc engine_malloc
@@ -168,6 +169,8 @@ typedef struct
 /* What the engine has been told of since it was last looked at. */
 static Told told[4];
 static uint32_t told_count;
+/* A DOS program's guest has memory at 0, a Windows program's none. */
+static bool has_megabyte = true;
 
 static EngineProcessor *recorder_make(const EngineHost *host)
 {
@@ -175,7 +178,9 @@ static EngineProcessor *recorder_make(const EngineHost *host)
 
     host_expect("addresses are the host's own", host->base == NULL);
     host_expect("a page through the backend",
-                host->page(host->context, 0, &place) == EnginePageWrite && place != NULL);
+                host->page(host->context, 0, &place) ==
+                        (has_megabyte ? EnginePageWrite : EnginePageNone) &&
+                    (place != NULL) == has_megabyte);
 
     return (EngineProcessor *) told;
 }
@@ -333,6 +338,7 @@ static void test_blocks(void)
 
     host_expect("a block", backend->memory_reserve(&vm, 0x3000, &first));
     host_expect_u32("reserved alone", reserved_at(first)->committed, 0);
+    host_expect("which is no memory", page_at(first) == NULL && !copies(first, 1));
     host_expect("made memory", backend->memory_commit(&vm, first, 0x3000));
     host_expect_u32("all of it", reserved_at(first)->committed, 0x3000);
     host_expect("another", backend->memory_reserve(&vm, 0x4000, &second) &&
@@ -402,7 +408,8 @@ static void test_card(void)
 
     host_expect("a guest on an engine", __wrap_v86_start(&vm));
     host_expect_u32("by this PC's clock", emulated.clock(), 77);
-    host_expect("a block before the card's", vm.backend->memory_reserve(&vm, PLACE_PAGE, &block));
+    host_expect("a block before the card's", vm.backend->memory_reserve(&vm, PLACE_PAGE, &block) &&
+                                                 vm.backend->memory_commit(&vm, block, PLACE_PAGE));
     told_count = 0;
     host_expect("no card's memory yet", !__wrap_viewer_window(&viewer, 0) && told_count == 0);
     host_expect("the guest's own", __wrap_viewer_window(&viewer, VIDEO_WINDOW_OWN));
@@ -446,6 +453,54 @@ static void test_card(void)
                 page_at(block) == NULL && page_at(card_at) == card);
 }
 
+/* A Windows program's guest, in a process of its own as it were. */
+static void test_task(void)
+{
+    static CpuSegments segments;
+    const CpuBackend *backend;
+    uint32_t block = 0;
+    uint8_t stub = 0;
+
+    low = NULL;
+    blocks = NULL;
+    vm = (Vm) {.mode = CpuModeReal};
+    has_megabyte = false;
+    host_expect("a task on an engine", __wrap_pm16_start(&vm, &segments));
+    backend = vm.backend;
+    host_expect("in protected mode, a level at a time",
+                vm.mode == CpuModeProtected && !vm.low && backend->run != NULL);
+    host_expect("with its interrupts on", vm.interrupts);
+    host_expect("over the table it was given", vm.segments == &segments);
+    host_expect_u32("by this PC's clock", ((const Emulated *) backend)->clock(), 77);
+    host_expect("a place that calls into it come back to",
+                cpu_read(&vm, vm.return_cs, vm.return_ip, &stub, 1) && stub == 0xF4);
+    host_expect("no megabyte", page_at(0) == NULL && page_at(LOW_END - PLACE_PAGE) == NULL);
+    host_expect("nor anything to copy there", !copies(0x1000, 16));
+
+    /* Two selectors' worth of addresses, and as much memory as was asked for. */
+    host_expect("a block", backend->memory_reserve(&vm, 0x20000, &block));
+    host_expect("which is no memory yet", page_at(block) == NULL);
+    told_count = 0;
+    host_expect("made memory", backend->memory_commit(&vm, block, 0x2000));
+    host_expect("which the engine is told",
+                told_count == 1 && told[0].at == block && told[0].size == 0x2000);
+    host_expect("up to its end", page_at(block + 0x1000U) != NULL && copies(block + 0x1FF0U, 16));
+    host_expect("and no further", page_at(block + 0x2000U) == NULL);
+    host_expect("not a byte", !copies(block + 0x1FF0U, 17));
+    host_expect("a pointer to all of it", backend->host_at(&vm, block, 0x2000) != NULL);
+    host_expect("none to more", backend->host_at(&vm, block, 0x2001) == NULL);
+    host_expect("grown where it is", backend->memory_commit(&vm, block, 0x5000) &&
+                                         page_at(block + 0x4000U) != NULL &&
+                                         page_at(block + 0x5000U) == NULL);
+    host_expect("what it has it keeps",
+                backend->memory_commit(&vm, block, 0x1000) && page_at(block + 0x4000U) != NULL);
+    host_expect("from its first byte on alone",
+                !backend->memory_commit(&vm, block + 0x5000U, 0x1000) &&
+                    page_at(block + 0x5000U) == NULL);
+    backend->memory_release(&vm, block);
+    host_expect("and gone", page_at(block) == NULL && reserved_at(block) == NULL);
+}
+
 /* The engine's own memory comes from the program's heap, and goes back there. */
 static void test_engine_heap(void)
 {
@@ -472,6 +527,7 @@ void test_engine_plain(void)
     test_window();
     test_blocks();
     test_card();
+    test_task();
     test_engine_heap();
 }
 

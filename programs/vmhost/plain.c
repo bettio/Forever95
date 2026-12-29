@@ -5,11 +5,12 @@
  */
 
 /*
- * The megabyte is one block, and the high memory area lies behind it, as on a
- * PC with its A20 line on. What a program is given past that is a reservation
- * of its own, as under the V86 backend, at one address for the guest and for
- * the host: the linear address that DPMI names is good for both. The host's
- * own memory is out of the guest's reach, and of every copy's.
+ * A DOS program's megabyte is one block, and the high memory area lies behind
+ * it, as on a PC with its A20 line on. What a program is given past that is a
+ * reservation of its own, as under the V86 backend, at one address for the
+ * guest and for the host: the linear address that DPMI names is good for both.
+ * All of a Windows program's memory is such blocks, for it has no megabyte. The
+ * host's own memory is out of the guest's reach, and of every copy's.
  */
 #include "plain.h"
 
@@ -31,9 +32,11 @@ struct Block
 {
     Block *next;
     uint32_t linear;
+    /* How far it is memory, from its first byte on: reserved, it is none yet. */
     uint32_t size;
 };
 
+/* NULL to a Windows program, as is the window below. */
 static uint8_t *low;
 static Block *blocks;
 /* What is in the card's window; NULL while it is the megabyte's own memory. */
@@ -49,7 +52,7 @@ static uint8_t *place_of(uint32_t linear, uint32_t *length_out)
         *length_out = window_size - in_window;
         return in_window < window_size ? &window[in_window] : NULL;
     }
-    if (linear < LOW_SIZE) {
+    if (low != NULL && linear < LOW_SIZE) {
         *length_out = (window != NULL && linear < PLAIN_WINDOW ? PLAIN_WINDOW : LOW_SIZE) - linear;
         return &low[linear];
     }
@@ -144,7 +147,7 @@ static bool memory_reserve(Vm *vm, uint32_t size, uint32_t *linear_out)
         return false;
     }
     block->linear = (uint32_t) (uintptr_t) at;
-    block->size = size;
+    block->size = 0;
     block->next = blocks;
     blocks = block;
     *linear_out = block->linear;
@@ -152,11 +155,26 @@ static bool memory_reserve(Vm *vm, uint32_t size, uint32_t *linear_out)
     return true;
 }
 
+/*
+ * From a block's first byte on, as both hosts commit: a Windows program's block
+ * reserves whole 64 KB for its selectors and is memory only as far as it was
+ * asked for, so that an access behind that is a page fault.
+ */
 static bool memory_commit(Vm *vm, uint32_t linear, uint32_t size)
 {
     (void) vm;
+    for (Block *block = blocks; block != NULL; block = block->next) {
+        if (block->linear == linear) {
+            if (VirtualAlloc((void *) (uintptr_t) linear, size, MEM_COMMIT, PAGE_READWRITE) ==
+                NULL) {
+                return false;
+            }
+            block->size = size > block->size ? size : block->size;
+            return true;
+        }
+    }
 
-    return VirtualAlloc((void *) (uintptr_t) linear, size, MEM_COMMIT, PAGE_READWRITE) != NULL;
+    return false;
 }
 
 static void memory_release(Vm *vm, uint32_t linear)
@@ -246,9 +264,14 @@ bool plain_start(Vm *vm)
         return false;
     }
     memset(&low[CPU_MEMORY_SIZE], HIGH_AREA_BYTE, LOW_SIZE - CPU_MEMORY_SIZE);
-    vm->backend = &plain_backend;
-    vm->backend_context = NULL;
+    plain_start_blocks(vm);
     vm->low = true;
 
     return true;
+}
+
+void plain_start_blocks(Vm *vm)
+{
+    vm->backend = &plain_backend;
+    vm->backend_context = NULL;
 }

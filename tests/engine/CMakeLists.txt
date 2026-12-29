@@ -7,6 +7,7 @@
 # since an engine is somebody else's code, compiled as they mean it to be.
 include("${CMAKE_SOURCE_DIR}/cmake/Engine.cmake")
 include("${CMAKE_CURRENT_SOURCE_DIR}/doshost.cmake")
+include("${CMAKE_CURRENT_SOURCE_DIR}/w16host.cmake")
 if(NOT FOREVER95_HOST_CC)
     return()
 endif()
@@ -43,6 +44,7 @@ file(GLOB engine_test_headers CONFIGURE_DEPENDS
     "${CMAKE_SOURCE_DIR}/programs/engine/libc/*.[ch]"
     "${CMAKE_SOURCE_DIR}/programs/include/*.h"
     "${CMAKE_SOURCE_DIR}/programs/vmhost/plain.[ch]"
+    "${CMAKE_SOURCE_DIR}/programs/vmhost/on_engine*.c"
     "${CMAKE_SOURCE_DIR}/programs/vmhost/include/*.h"
     "${CMAKE_SOURCE_DIR}/kernel/arch/i386/ldt_check.h"
     "${CMAKE_SOURCE_DIR}/tests/host/*.h"

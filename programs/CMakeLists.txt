@@ -397,9 +397,12 @@ forever95_build_program(
     HEADERS ${w16host_headers}
             "${CMAKE_SOURCE_DIR}/kernel/arch/i386/ldt_check.h"
             "${FOREVER95_W16_MODULE_DATA}"
+    OUT_OBJECTS w16host_objects
     OUT_VARIABLE w16host_program)
 add_dependencies(program_W16HOST_EXE w16_module_data)
 set(FOREVER95_W16HOST_PROGRAM "${w16host_program}" PARENT_SCOPE)
+# For the second one, as DOSHOST.EXE's.
+set(FOREVER95_W16HOST_OBJECTS "${w16host_objects}" PARENT_SCOPE)
 
 # COMDLG32.DLL, ours, in ring 3 at Windows 95's base and with its ordinals
 # (ADR-209). Every GUI boot carries it as the catalog's built-in library, a

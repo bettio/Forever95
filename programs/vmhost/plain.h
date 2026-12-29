@@ -8,8 +8,8 @@
 #define _VMHOST_PLAIN_H_
 
 /*
- * A DOS host's guest in plain memory of the host's own, for an engine to run
- * (ADR-956). What v86.c asks of an x86 kernel, a megabyte at address 0 and a
+ * A guest in plain memory of its host's own, for an engine to run (ADR-956).
+ * What v86.c and pm16.c ask of an x86 kernel, a megabyte at address 0 and a
  * descriptor table, is asked of nobody here, so it is the same on any machine.
  */
 
@@ -28,12 +28,15 @@ extern "C" {
 #define PLAIN_WINDOW_SIZE 0x10000U
 
 /**
- * @brief Give @p vm its megabyte and a backend that keeps its memory, but
- * runs nothing: that is for emulated_start() to add
+ * @brief Give @p vm, a DOS program's, its megabyte and a backend that keeps its
+ * memory, but runs nothing: that is for emulated_start() to add
  *
  * @return false when there is no memory for it
  */
 bool plain_start(Vm *vm);
+
+/** @brief The same for a Windows program's, which has no megabyte. */
+void plain_start_blocks(Vm *vm);
 
 /** @brief An EngineHost's page(): where that memory is; it needs no context. */
 engine_page_t plain_page(void *context, uint32_t linear, uint8_t **place_out);

@@ -135,7 +135,7 @@ if(FOREVER95_FIXTURE_CLANG)
     endforeach()
     # What asks something of Windows: how a PC's program imports a call and makes
     # it, which win32.h says, is nothing to these.
-    foreach(file vmhost/plain.c vmhost/on_engine.c)
+    foreach(file vmhost/plain.c vmhost/on_engine.c vmhost/on_engine16.c)
         engine_machine_object("${CMAKE_SOURCE_DIR}/programs/${file}" -std=c11 -O2 -Wall -Wextra
                               -Werror -fdeclspec -Wno-ignored-attributes
                               -I "${CMAKE_SOURCE_DIR}/programs/include")

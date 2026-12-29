@@ -752,7 +752,9 @@ endif()
 
 # The DOSHOST.EXE that tests/engine links from the first one's object files. In
 # a tree that tries an engine it is the one that every disk, CD and boot has.
+# And the W16HOST.EXE that it links the same way.
 set(FOREVER95_ENGINE_DOSHOST "${CMAKE_BINARY_DIR}/tests/engine/doshost/DOSHOST.EXE")
+set(FOREVER95_ENGINE_W16HOST "${CMAKE_BINARY_DIR}/tests/engine/w16host/W16HOST.EXE")
 set(FOREVER95_NATIVE_DOSHOST "${FOREVER95_DOSHOST_PROGRAM}")
 if(FOREVER95_ENGINE)
     set(FOREVER95_DOSHOST_PROGRAM "${FOREVER95_ENGINE_DOSHOST}")
