@@ -24,13 +24,14 @@ PROGRAM is an .EXE or .COM file, or a folder holding one, whose DLLs come
 with it; each FILE is another file the program loads (a DLL); the ARGUMENTs
 go to the program.
   --cd FILE   a CD in the CD-ROM drive (D:)
-  --classic   DOS programs as on Windows 95, its limits too, where Forever95
-              does more than it did
   --list      list the folders under local/ that hold a program
   --messages  show Forever95's messages as it starts, not its small window
   --no-network
               leave the network card out of the machine
   --port PORT let this computer reach the machine's PORT, at 127.0.0.1:PORT
+  --setting NAME=VALUE
+              one of Forever95's own options, a line in SYSTEM.INI's section
+              [Forever95]; once for each. README.txt has their names
   --print     print the QEMU command instead of running it
 Any other option before PROGRAM goes to QEMU as it is (-full-screen, for one).
 The window is SDL's where QEMU has one; -display gtk gives GTK's, which stands
@@ -83,9 +84,6 @@ while [ $# -gt 0 ]; do
             fi
             cd_drive=(-drive "file=$(realpath "$2"),format=raw,if=ide,index=2,media=cdrom,readonly=on")
             shift 2 ;;
-        --classic)
-            settings=$'\r\n[Forever95]\r\nClassic=1\r\n'
-            shift ;;
         --list)
             if [ -d "$here/local" ]; then
                 find "$here/local" -type f \( -iname '*.exe' -o -iname '*.com' \) -printf '%h\n' |
@@ -104,6 +102,13 @@ while [ $# -gt 0 ]; do
                 exit 2
             fi
             network[1]+=",hostfwd=tcp:127.0.0.1:$2-:$2"
+            shift 2 ;;
+        --setting)
+            if [[ ${2:-} != ?*=* ]]; then
+                echo "run-qemu.sh: --setting needs NAME=VALUE" >&2
+                exit 2
+            fi
+            settings+=$2$'\r\n'
             shift 2 ;;
         --print)
             print=yes
@@ -159,8 +164,10 @@ trap 'rm -rf "$scratch"' EXIT
 ln -s "$here/boot/forever95.elf" "$scratch/k"
 name=$(basename "$program")
 # The program's name, then its arguments: INIT starts what SYSTEM.INI's shell names.
-printf '[boot]\r\nshell=%s%s\r\n%s' "$name" "${arguments[*]+ ${arguments[*]}}" "$settings" \
-    > "$scratch/SYSTEM.INI"
+printf '[boot]\r\nshell=%s%s\r\n' "$name" "${arguments[*]+ ${arguments[*]}}" > "$scratch/SYSTEM.INI"
+if [ -n "$settings" ]; then
+    printf '\r\n[Forever95]\r\n%s' "$settings" >> "$scratch/SYSTEM.INI"
+fi
 
 modules=()
 taken=" ${name^^} SYSTEM.INI "

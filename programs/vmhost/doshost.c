@@ -399,9 +399,9 @@ static void compose_title(void)
 }
 
 /* What the user has set for all DOS programs, which counts from the next that starts (ADR-719). */
-static void take_defaults(void)
+static void take_options(void)
 {
-    vm.popf_restores = !settings_classic();
+    vm.popf_restores = settings_popf_restores();
 }
 
 /*
@@ -424,7 +424,7 @@ static void program_runs(void *context, const char *child, bool windows)
 
     (void) context;
     if (child != NULL) {
-        take_defaults();
+        take_options();
     }
     if (!own_window) {
         if (child != NULL && windows && own_console) {
@@ -1981,7 +1981,7 @@ void mainCRTStartup(void)
     dpmi_amounts.machine = extended_kilobytes();
     dpmi_amounts.limit = pif || primary ? settings.dpmi_kilobytes : DPMI_NO_LIMIT;
     dpmi_start(&host.dpmi, &dpmi_os, &host, &dos, &host.memory, &dpmi_amounts);
-    take_defaults();
+    take_options();
     host.machine.dpmi = &host.dpmi;
 
     BOOL ran = cpu_run(&vm, &loaded.regs);

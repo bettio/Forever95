@@ -60,13 +60,14 @@ typedef struct
 void settings_read(const char *path, DosSettings *settings_out);
 
 /**
- * @brief Whether DOS programs are to find all as on Windows 95, its limits
- *        too, where Forever95 has a more modern default
+ * @brief Whether a POPF gives a DPMI client its interrupts back, as programs
+ *        for plain DOS expect, and as it does not on Windows 95
  *
- * It is the line Classic=1 in SYSTEM.INI's section [Forever95], read anew at
- * each call.
+ * It does but for PopfRestoresInterrupts=0 in SYSTEM.INI's section
+ * [Forever95], where each option of our own has its name. The file is read
+ * anew at each call.
  */
-BOOL settings_classic(void);
+BOOL settings_popf_restores(void);
 
 /** @brief The settings @p pif keeps, all of them: a PIF is all of a program's settings */
 void settings_from_pif(const PifFile *pif, DosSettings *settings_out);

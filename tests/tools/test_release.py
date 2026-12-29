@@ -28,9 +28,10 @@ The build's own graph says what each target reaches:
   - each release has every one of Forever95's own files, which OWN_FILES lists
     as forever95_own_files does (ADR-604), a PATH=FILE a line: on its disk or
     its CD, or in boot/ where it starts one program and no desktop;
-  - a user finds how to have all as on Windows 95 (ADR-719): SYSTEM.INI on a
-    desktop's disk has the section for it, but the live CD's, which nobody
-    edits and which two more lines can be written behind, and each guide tells;
+  - a user finds Forever95's own options (ADR-719): SYSTEM.INI on a desktop's
+    disk has the section with them and what they do, but the live CD's, which
+    nobody edits and which two more lines can be written behind, and each guide
+    tells of them;
   - the Setup CD carries every FreeDOS package tools/freedos-set.txt lists;
   - a release meant to be shared that has FreeDOS's COMMAND.COM on a disk has
     the package it is from on its CD, with the sources (ADR-712);
@@ -84,6 +85,9 @@ WHOLE_DISKS = ("live", "preinstalled-assets")
 # built-in library, which has another name there, and the desktop's applet.
 MODULE_RELEASE = "qemu"
 NO_MODULE = ("COMDLG32.DLL", "DESK.CPL")
+
+# Forever95's own options in SYSTEM.INI, each on where nobody says otherwise.
+OPTIONS = ("PopfRestoresInterrupts",)
 
 # A disk a release is made from, as build.ninja names it: made by the release
 # alone, never by the default build.
@@ -177,15 +181,18 @@ def lacking(name, own, build, carried, reached):
     return missing
 
 
-def classic_faults(build, source, name, on_disks):
-    """What release-@p name does not tell a user of the switch back to Windows 95's ways."""
+def option_faults(build, source, name, on_disks):
+    """What release-@p name does not tell a user of Forever95's own options."""
     faults = []
     guide = os.path.join(source, "tools", "release", name, "README.txt")
     with open(guide, encoding="utf-8") as text:
         lines = text.read()
-    told = "[Forever95]>>c:\\windows\\system.ini" if name == "live" else "Classic=0"
-    if name != MODULE_RELEASE and not ("Classic=1" in lines and told in lines):
-        faults.append(f"release-{name}'s guide does not tell of Classic=1")
+    told = OPTIONS
+    if name == "live":
+        told = ["[Forever95]>>c:\\windows\\system.ini",
+                *(f"{option}=0>>c:\\windows\\system.ini" for option in OPTIONS)]
+    faults.extend(f"release-{name}'s guide does not tell of {words}"
+                  for words in told if words not in lines)
     if name in WHOLE_DISKS:
         files = [os.path.join(build, origin) for path, origin in on_disks
                  if path.upper() == "WINDOWS\\SYSTEM.INI"]
@@ -194,8 +201,9 @@ def classic_faults(build, source, name, on_disks):
             with open(files[-1], "rb") as file:
                 content = file.read()
         rest = content.removeprefix(b"[boot]\r\nshell=SHELL.EXE\r\n")
-        switch = re.fullmatch(rb"\r\n\[Forever95\]\r\n(;[^\r\n]*\r\n)+Classic=0\r\n", rest)
-        if rest == content or (rest if name == "live" else not switch):
+        section = "".join(rf"(;[^\r\n]*\r\n)+{option}=1\r\n" for option in OPTIONS)
+        whole = re.fullmatch(rb"\r\n\[Forever95\]\r\n" + section.encode(), rest)
+        if rest == content or (rest if name == "live" else not whole):
             faults.append(f"release-{name}'s SYSTEM.INI is {content!r}")
     return faults
 
@@ -265,7 +273,7 @@ def main():
         carried = {disk_name.upper() for disk_name, _ in on_disks}
         failures.extend(f"release-{name} does not carry {path}"
                         for path in lacking(name, own, build, carried, reached))
-        failures.extend(classic_faults(build, source, name, on_disks))
+        failures.extend(option_faults(build, source, name, on_disks))
         for path in sorted(reached):
             if DISK.match(path) and path in default:
                 failures.append(f"the default build makes {path}, a disk release-{name} uses")

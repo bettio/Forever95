@@ -28,8 +28,8 @@
 #define DESKTOP_SHELL "SHELL.EXE"
 #define SYSTEM_INI "C:\\WINDOWS\\SYSTEM.INI"
 #define SYSTEM_INI_RESOURCE "SYSTEMINI"
-#define CLASSIC_SECTION "Forever95"
-#define CLASSIC_SECTION_SIZE 1024
+#define OPTIONS_SECTION "Forever95"
+#define OPTIONS_SECTION_SIZE 1024
 #define CD_ARGUMENT "/CD"
 #define SAY_SIZE 160
 
@@ -88,13 +88,13 @@ static BOOL read_cd(HWND backdrop)
 }
 
 /*
- * SYSTEM.INI itself tells how to have all as on Windows 95 where Forever95
- * does more (ADR-719). The section goes behind what the file has: a Windows
- * taken over keeps every line, and a section that is there already its answer.
+ * SYSTEM.INI has a section with Forever95's own options and what each does
+ * (ADR-719). It goes behind what the file has: a Windows taken over keeps every
+ * line, and a section that is there already stays as it is.
  */
-static void add_classic_section(void)
+static void add_options_section(void)
 {
-    static char added[CLASSIC_SECTION_SIZE];
+    static char added[OPTIONS_SECTION_SIZE];
     HANDLE found = FindResourceA(state.instance, SYSTEM_INI_RESOURCE, RT_RCDATA);
     const char *ours = LockResource(LoadResource(state.instance, found));
     DWORD length = 0;
@@ -102,11 +102,11 @@ static void add_classic_section(void)
     uint32_t more = 0;
 
     if (text == 0 ||
-        setup_ini_to_add((const char *) text, length, CLASSIC_SECTION, ours,
+        setup_ini_to_add((const char *) text, length, OPTIONS_SECTION, ours,
                          SizeofResource(state.instance, found), added, sizeof(added),
                          &more) != SetupIniOk ||
         (more != 0 && !setup_file_append(SYSTEM_INI, added, more))) {
-        setup_say("SYSTEM.INI is without its section " CLASSIC_SECTION);
+        setup_say("SYSTEM.INI is without its section " OPTIONS_SECTION);
     }
     setup_file_release(text);
 }
@@ -144,7 +144,7 @@ void WinMainCRTStartup(void)
             WritePrivateProfileStringA("boot", "setup", 0, "SYSTEM.INI");
             WritePrivateProfileStringA("boot", "shell", DESKTOP_SHELL, "SYSTEM.INI");
             WritePrivateProfileStringA(0, 0, 0, "SYSTEM.INI");
-            add_classic_section();
+            add_options_section();
         }
         ExitWindowsEx(EWX_REBOOT, 0);
     }

@@ -112,8 +112,8 @@ static void check_ini_set(void)
 static const char *to_add(const char *text)
 {
     static const char ours[] = "[boot]\r\nshell=SHELL.EXE\r\n\r\n"
-                               "[Forever95]\r\n; Words.\r\n\r\nClassic=0\r\n"
-                               "[last]\r\nClassic=2\r\n";
+                               "[Forever95]\r\n; Words.\r\n\r\nPopfRestoresInterrupts=1\r\n"
+                               "[last]\r\nPopfRestoresInterrupts=2\r\n";
     uint32_t length = sizeof(out);
 
     host_expect("ini.to_add",
@@ -128,15 +128,15 @@ static void check_ini_to_add(void)
     uint32_t length = 0;
 
     host_expect_string("ini.to_add_section", to_add(system_ini),
-                       "\r\n[Forever95]\r\n; Words.\r\n\r\nClassic=0\r\n");
+                       "\r\n[Forever95]\r\n; Words.\r\n\r\nPopfRestoresInterrupts=1\r\n");
     host_expect_string("ini.to_add_unended_last_line", to_add("[boot]\r\nshell=x"),
-                       "\r\n\r\n[Forever95]\r\n; Words.\r\n\r\nClassic=0\r\n");
+                       "\r\n\r\n[Forever95]\r\n; Words.\r\n\r\nPopfRestoresInterrupts=1\r\n");
     host_expect_string("ini.to_add_lf", to_add("[boot]\nshell=x"),
-                       "\n\n[Forever95]\r\n; Words.\r\n\r\nClassic=0\r\n");
+                       "\n\n[Forever95]\r\n; Words.\r\n\r\nPopfRestoresInterrupts=1\r\n");
     host_expect_string("ini.to_add_to_nothing", to_add(""),
-                       "[Forever95]\r\n; Words.\r\n\r\nClassic=0\r\n");
+                       "[Forever95]\r\n; Words.\r\n\r\nPopfRestoresInterrupts=1\r\n");
     host_expect_string("ini.to_add_there_already",
-                       to_add("[ forever95 ]\r\nClassic=1\r\n[boot]\r\n"), "");
+                       to_add("[ forever95 ]\r\nPopfRestoresInterrupts=0\r\n[boot]\r\n"), "");
     host_expect_string("ini.to_add_there_and_empty", to_add("[boot]\r\n[FOREVER95]"), "");
     host_expect("ini.to_add_too_long",
                 setup_ini_to_add("", 0, "boot", system_ini, sizeof(system_ini) - 1, out, 40,

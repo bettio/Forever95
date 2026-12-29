@@ -12,7 +12,7 @@
  * its count so, as those for plain DOS do.
  *
  *   /B:16 or /B:32   the client's width
- *   /S   the program writes the setting into SYSTEM.INI, as an editor does,
+ *   /S   the program writes the option into SYSTEM.INI, as an editor does,
  *        and starts itself as /Q after each change: only the first line
  */
 #include "pm.h"
@@ -167,13 +167,15 @@ static WORD save(const char *text)
     return written == length;
 }
 
-/* As the file was; then classic, not, classic as the last section of several, and without a word. */
+/* As the file was; then off, on, off in the last of several sections, and in another section. */
 static void settings(void)
 {
     static const char *const texts[] = {
-        "[Forever95]\r\nClassic=1\r\n", "[Forever95]\r\nClassic=0\r\n",
-        "[boot]\r\nshell=X.EXE\r\n\r\n[Forever95]\r\n; A comment.\r\nclassic = 1\r\n",
-        "[boot]\r\nshell=X.EXE\r\nClassic=1\r\n"};
+        "[Forever95]\r\nPopfRestoresInterrupts=0\r\n",
+        "[Forever95]\r\nPopfRestoresInterrupts=1\r\n",
+        "[boot]\r\nshell=X.EXE\r\n\r\n"
+        "[Forever95]\r\n; A comment.\r\npopfrestoresinterrupts = 0\r\n",
+        "[boot]\r\nshell=X.EXE\r\nPopfRestoresInterrupts=0\r\n"};
     WORD saved = 0;
     WORD i;
 

@@ -59,11 +59,13 @@ DOS commands and batch files
   that. FreeDOS's games and tools are for FreeDOS's own prompt, which the menu
   offers as the PC starts.
 
-DOS programs as on Windows 95
-  In a few places Forever95 does more than Windows 95 did, so that more DOS
-  programs work. To have it as it was, limits too, change Classic=0 to
-  Classic=1 in C:\WINDOWS\SYSTEM.INI on the PC that Setup installed. That
-  counts for each DOS program you start after it.
+Forever95's own options
+  On the PC that Setup installed, C:\WINDOWS\SYSTEM.INI has them in its section
+  [Forever95], each with what it does. There is one so far,
+  PopfRestoresInterrupts: with 1 a DOS program's interrupts come on again at a
+  POPF, as programs written for plain DOS expect; with 0 they stay off in
+  32-bit ones, as on Windows 95. A change counts for each DOS program you start
+  after it.
 
 INSTALL.TXT on the CD tells the rest, for a real PC too.
 
