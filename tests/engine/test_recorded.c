@@ -9,8 +9,9 @@
  * 106,000 single instructions: every register, the flags that the instruction
  * defines, and memory, the exceptions included. Two kinds are held to more, to
  * what the 386 left in flags that Intel calls undefined: a shift or a rotate,
- * which does so many single places, in all but AF; and AND, OR, XOR and TEST in
- * AF, which they clear. The cases come from tools/real386_cases.py,
+ * which does so many single places, in all but AF, which it sets and later
+ * processors clear, the engine too; and AND, OR, XOR and TEST in AF, which they
+ * clear. The cases come from tools/real386_cases.py,
  * whose head has the file's layout, and are never in git. Three SIB bytes that scale an index they
  * do not name are left out: what they address is undefined, and later processors do otherwise.
  *

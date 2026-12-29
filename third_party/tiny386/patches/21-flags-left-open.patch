@@ -1,0 +1,140 @@
+Behind a shift, BSF, BSR, DAA, DAS, AAA and AAS some flags are undefined, and
+here they were what an instruction long before had left, whichever had its flags
+worked out last. That hangs on where a host lets a stretch end, so a program
+that prints its flags gave now one answer and now another.
+
+They are what a PC of today leaves, which is regular: a shift clears AF (a 386
+sets it), BSF and BSR have all but ZF from their result, and the adjustments
+clear OF and have the others from theirs.
+
+--- a/i386.c
++++ b/i386.c
+@@ -1953,7 +1953,7 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 		cpu->cc.dst = sext ## BIT(x << y); \
+ 		cpu->cc.dst2 = last > BIT ? 0 : (x >> (BIT - last)) & 1; \
+ 		cpu->cc.op = CC_SHL; \
+-		cpu->cc.mask = CF | PF | ZF | SF | OF; \
++		cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
+ 		sa(a, cpu->cc.dst); \
+ 	}
+ 
+@@ -2058,7 +2058,7 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 		cpu->cc.dst = sext ## BIT(x >> y); \
+ 		cpu->cc.dst2 = (x >> (last - 1)) & 1; \
+ 		cpu->cc.op = CC_SHR; \
+-		cpu->cc.mask = CF | PF | ZF | SF | OF; \
++		cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
+ 		sa(a, cpu->cc.dst); \
+ 	}
+ 
+@@ -2085,7 +2085,7 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 		} \
+ 		cpu->cc.src1 = cpu->cc.dst2; \
+ 		cpu->cc.op = CC_SHLD; \
+-		cpu->cc.mask = CF | PF | ZF | SF | OF; \
++		cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
+ 		sa(a, cpu->cc.dst); \
+ 	}
+ 
+@@ -2109,7 +2109,7 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 		} \
+ 		cpu->cc.src1 = cpu->cc.dst2; \
+ 		cpu->cc.op = CC_SHRD; \
+-		cpu->cc.mask = CF | PF | ZF | SF | OF; \
++		cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
+ 		sa(a, cpu->cc.dst); \
+ 	}
+ 
+@@ -2124,7 +2124,7 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ 		cpu->cc.dst = x >> y; \
+ 		cpu->cc.dst2 = (x >> (y - 1)) & 1; \
+ 		cpu->cc.op = CC_SAR; \
+-		cpu->cc.mask = CF | PF | ZF | SF | OF; \
++		cpu->cc.mask = CF | PF | AF | ZF | SF | OF; \
+ 		sa(a, cpu->cc.dst); \
+ 	}
+ 
+@@ -2313,15 +2313,18 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ #define BSF_helper(BIT, a, b, la, sa, lb, sb) \
+ 	u ## BIT src = lb(b); \
+ 	u ## BIT temp = 0; \
+-	cpu->cc.mask = 0; \
++	cpu->cc.op = CC_BSF; \
++	cpu->cc.mask = CF | PF | AF | SF | OF; \
+ 	if (src == 0) { \
+ 		cpu->flags |= ZF; \
++		cpu->cc.dst = 0; \
+ 	} else { \
+ 		cpu->flags &= ~ZF; \
+ 		while ((src & 1) == 0) { \
+ 			temp++; \
+ 			src >>= 1; \
+ 		} \
++		cpu->cc.dst = temp; \
+ 		sa(a, temp); \
+ 	}
+ 
+@@ -2331,15 +2334,18 @@ noinline void IRAM_ATTR try_jcc8(CPUI386 *cpu)
+ #define BSR_helper(BIT, a, b, la, sa, lb, sb) \
+ 	s ## BIT src = lb(b); \
+ 	u ## BIT temp = BIT - 1; \
+-	cpu->cc.mask = 0; \
++	cpu->cc.op = CC_BSR; \
++	cpu->cc.mask = CF | PF | AF | SF | OF; \
+ 	if (src == 0) { \
+ 		cpu->flags |= ZF; \
++		cpu->cc.dst = 0; \
+ 	} else { \
+ 		cpu->flags &= ~ZF; \
+ 		while (src >= 0) { \
+ 			temp--; \
+ 			src <<= 1; \
+ 		} \
++		cpu->cc.dst = temp; \
+ 		sa(a, temp); \
+ 	}
+ 
+@@ -3626,7 +3632,7 @@ noinline static void __DAA_helper(CPUI386 *cpu)
+ {
+ 	u8 al = lreg8(0); \
+ 	int cf = get_CF(cpu); \
+-	cpu->flags &= ~CF; \
++	cpu->flags &= ~(CF | OF); \
+ 	if ((al & 0xf) > 9 || get_AF(cpu)) { \
+ 		sreg8(0, al + 6); \
+ 		if (cf || al > 0xff - 6) cpu->flags |= CF; \
+@@ -3647,7 +3653,7 @@ noinline static void __DAS_helper(CPUI386 *cpu)
+ {
+ 	u8 al = lreg8(0);     \
+ 	int cf = get_CF(cpu); \
+-	cpu->flags &= ~CF; \
++	cpu->flags &= ~(CF | OF); \
+ 	if ((al & 0xf) > 9 || get_AF(cpu)) { \
+ 		sreg8(0, al - 6); \
+ 		if (cf || al < 6) cpu->flags |= CF; \
+@@ -3672,8 +3678,10 @@ noinline static void __AAA_helper(CPUI386 *cpu)
+ 	} else { \
+ 		cpu->flags &= ~(AF | CF); \
+ 	} \
+-	cpu->cc.mask = ZF | SF | PF; \
+-	sreg8(0, lreg8(0) & 0xf);
++	sreg8(0, lreg8(0) & 0xf); \
++	cpu->flags &= ~OF; \
++	cpu->cc.dst = sext8(lreg8(0)); \
++	cpu->cc.mask = ZF | SF | PF;
+ }
+ #define AAA() __AAA_helper(cpu);
+ 
+@@ -3686,8 +3694,10 @@ noinline static void __AAS_helper(CPUI386 *cpu)
+ 	} else { \
+ 		cpu->flags &= ~(AF | CF); \
+ 	} \
+-	cpu->cc.mask = ZF | SF | PF; \
+-	sreg8(0, lreg8(0) & 0xf);
++	sreg8(0, lreg8(0) & 0xf); \
++	cpu->flags &= ~OF; \
++	cpu->cc.dst = sext8(lreg8(0)); \
++	cpu->cc.mask = ZF | SF | PF;
+ }
+ #define AAS() __AAS_helper(cpu);
+ 

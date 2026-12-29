@@ -13,6 +13,7 @@
  * hosts. The instructions themselves are held by test_native.c and
  * test_recorded.c.
  */
+#include <stddef.h>
 #include <string.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -36,6 +37,10 @@
 #define DEBUG_EXCEPTION 1U
 #define INVALID_OPCODE 6U
 #define FLAGS_ARITHMETIC 0x08D5U
+#define FLAG_AUXILIARY 0x0010U
+#define FLAG_OVERFLOW 0x0800U
+/* All that BSF and BSR leave clear: carry, auxiliary, sign and overflow. */
+#define FLAGS_OF_A_SCAN 0x0891U
 #define FLAG_IOPL 0x3000U
 #define FLAG_NESTED 0x4000U
 #define FLAG_RESUME 0x10000U
@@ -310,6 +315,87 @@ static void test_rounds(void)
     run_to_fault(false);
     expect_fault("a round that cannot be", GENERAL_PROTECTION, 0, 0);
     host_expect("still at the store", regs.eip == 0 && regs.ecx == 2 && regs.edi == 0);
+}
+
+/*
+ * A comparison sets every flag of arithmetic, so none behind the instruction
+ * that follows may hang on what was there before the two, also where the manual
+ * leaves a flag open: where a host has a stretch end is no part of a program.
+ * Some that it leaves open are clear on every PC of today.
+ */
+static void test_flags_left_open(void)
+{
+    static const uint8_t compare[] = {0x3B, 0xC3}; /* cmp eax, ebx */
+    static const struct
+    {
+        const char *name;
+        uint8_t code[5];
+        uint32_t clear;
+    } followers[] = {
+        {"SHL by 3", {0xC1, 0xE1, 0x03}, FLAG_AUXILIARY},
+        {"SHR by 3", {0xC1, 0xE9, 0x03}, FLAG_AUXILIARY},
+        {"SAR by 3", {0xC1, 0xF9, 0x03}, FLAG_AUXILIARY},
+        {"SHL by CL", {0xD3, 0xE2}, 0},
+        {"SHL of a byte by 16", {0xC0, 0xE1, 0x10}, FLAG_AUXILIARY},
+        {"SHR by 1", {0xD1, 0xE9}, FLAG_AUXILIARY},
+        {"ROL", {0xC1, 0xC1, 0x03}, 0},
+        {"ROR", {0xC1, 0xC9, 0x03}, 0},
+        {"RCL", {0xC1, 0xD1, 0x03}, 0},
+        {"RCR", {0xC1, 0xD9, 0x03}, 0},
+        {"SHLD", {0x0F, 0xA4, 0xC2, 0x05}, FLAG_AUXILIARY},
+        {"SHRD", {0x0F, 0xAC, 0xC2, 0x05}, FLAG_AUXILIARY},
+        {"SHLD of a word by 20", {0x66, 0x0F, 0xA4, 0xC2, 0x14}, FLAG_AUXILIARY},
+        {"BSF", {0x0F, 0xBC, 0xC1}, FLAGS_OF_A_SCAN},
+        {"BSR", {0x0F, 0xBD, 0xC1}, FLAGS_OF_A_SCAN},
+        {"BSF of nothing", {0x0F, 0xBC, 0xC6}, FLAGS_OF_A_SCAN},
+        {"BT", {0x0F, 0xA3, 0xC2}, 0},
+        {"BTS", {0x0F, 0xAB, 0xC2}, 0},
+        {"DAA", {0x27}, FLAG_OVERFLOW},
+        {"DAS", {0x2F}, FLAG_OVERFLOW},
+        {"AAA", {0x37}, FLAG_OVERFLOW},
+        {"AAS", {0x3F}, FLAG_OVERFLOW},
+        {"AAM", {0xD4, 0x0A}, 0},
+        {"AAD", {0xD5, 0x0A}, 0},
+        {"MUL", {0xF7, 0xE1}, 0},
+        {"IMUL", {0xF7, 0xE9}, 0},
+        {"IMUL of two", {0x0F, 0xAF, 0xC1}, 0},
+        {"IMUL by 7", {0x6B, 0xC1, 0x07}, 0},
+        {"DIV", {0xF7, 0xF1}, 0},
+        {"IDIV", {0xF7, 0xF9}, 0},
+        {"AND", {0x23, 0xC1}, 0},
+        {"OR", {0x0B, 0xC1}, 0},
+        {"XOR", {0x33, 0xC0}, 0},
+        {"TEST", {0x85, 0xC0}, 0},
+        {"NEG", {0xF7, 0xD8}, 0},
+        {"INC", {0x40}, 0},
+        {"DEC", {0x48}, 0},
+        {"ADC", {0x13, 0xC1}, 0},
+        {"SAHF", {0x9E}, 0},
+        {"CMC", {0xF5}, 0},
+    };
+
+    for (size_t at = 0; at < sizeof(followers) / sizeof(followers[0]); at++) {
+        uint8_t code[sizeof(compare) + sizeof(followers[0].code)];
+        uint32_t others = 0;
+
+        memcpy(code, compare, sizeof(compare));
+        memcpy(&code[sizeof(compare)], followers[at].code, sizeof(followers[at].code));
+        for (uint32_t number = 0; number < 64U; number++) {
+            uint32_t flags[2];
+
+            for (uint32_t before = 0; before < 2U; before++) {
+                begin(code, sizeof(code), CODE32);
+                regs.eax = number * 0x01234567U;
+                regs.ebx = number * 0x76543210U;
+                regs.ecx = number * 0x00800001U + 1U;
+                regs.eflags |= before != 0 ? FLAGS_ARITHMETIC : 0U;
+                (void) engine->run(processor, table, &regs, 2, &event);
+                flags[before] = regs.eflags & FLAGS_ARITHMETIC;
+            }
+            others += flags[0] != flags[1] || (flags[0] & followers[at].clear) != 0;
+        }
+        host_expect_u32(followers[at].name, others, 0);
+    }
 }
 
 /* 40, then what comes at the very end of the segment, cut by it or not. */
@@ -634,6 +720,7 @@ void test_engine_interface(void)
     test_far_jumps();
     test_count();
     test_rounds();
+    test_flags_left_open();
     test_segment_end();
     test_long_instructions();
     test_down_to_nothing();
